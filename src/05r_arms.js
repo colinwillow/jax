@@ -50,8 +50,12 @@ const ARMWEAR = (() => { const N = 512, cv = document.createElement('canvas'), b
   const b = new THREE.CanvasTexture(bv); b.wrapS = b.wrapT = THREE.RepeatWrapping; b.anisotropy = 4; t.userData.bump = b; return t; })();
 const ARMMAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55, metalness: .35, map: ARMWEAR, bumpMap: ARMWEAR && ARMWEAR.userData.bump, bumpScale: 1.4 }); ARMMAT.name = 'armBody';
 /* a little SELF-LIGHT (his paint-over reads bright even in the dim title set, which has no real lights): the albedo x RARM.self added as emission */
-ARMMAT.userData.U = { uSelf: { value: .22 } }; ARMMAT.onBeforeCompile = sh => { Object.assign(sh.uniforms, ARMMAT.userData.U); sh.fragmentShader = 'uniform float uSelf;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * uSelf;'); };
-ARMMAT.customProgramCacheKey = () => 'armBody1';
+ARMMAT.userData.U = { uSelf: { value: .22 }, uHotP: { value: new THREE.Vector3(0, -999, 0) }, uHotK: { value: 0 }, uHotC: { value: new THREE.Color(1, .55, .85) } };
+/* + the WORK LIGHT: while a beam / weld burns, the metal near its contact point picks up a flickering hot light (a uniform, not a THREE light) */
+ARMMAT.onBeforeCompile = sh => { Object.assign(sh.uniforms, ARMMAT.userData.U);
+  sh.vertexShader = 'varying vec3 vArmW;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vArmW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+  sh.fragmentShader = 'uniform float uSelf, uHotK; uniform vec3 uHotP, uHotC; varying vec3 vArmW;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * uSelf;\n { float d = length(vArmW - uHotP); totalEmissiveRadiance += uHotC * diffuseColor.rgb * uHotK * 2.2 / (1.0 + d * d * 60.0); }'); };
+ARMMAT.customProgramCacheKey = () => 'armBody2';
 // the strips: unlit vertex colour x a per-arm pulse. aK = how far along the arm (0 = mount, 1 = tool tip): the pulse runs down it while it works.
 function armGlowMat() { const U = { uT: { value: 0 }, uAct: { value: 0 }, uOn: { value: 1 } };
   const m = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); m.name = 'armGlow'; m.userData.U = U;
@@ -288,6 +292,41 @@ function armSparksTick(dt) { if (!ASPK.mesh) return; const L = ASPK.live; let w 
     P[o] = s.p.x; P[o + 1] = s.p.y; P[o + 2] = s.p.z; P[o + 3] = s.p.x - s.v.x * len; P[o + 4] = s.p.y - s.v.y * len; P[o + 5] = s.p.z - s.v.z * len;
     const r = 3 * f + .4, g = 2.2 * f * f + .15, b = 1.4 * f * f * f; C[o] = r; C[o + 1] = g; C[o + 2] = b; C[o + 3] = r * .3; C[o + 4] = g * .2; C[o + 5] = b * .1; }
   ASPK.mesh.geometry.attributes.position.needsUpdate = true; ASPK.mesh.geometry.attributes.color.needsUpdate = true; }
+// ---- THE WORK LASER / WELD (his: "the little laser is kind of cheap"): a focused BEAM (a hot white core, a soft pink falloff, flicker + jitter) from the
+// tool to the CONTACT point; there a molten DECAL (a flat glowing disc on the surface, not a ball), shaped SPARK streaks sprayed off the surface with
+// gravity + bounces, a SMOKE wisp curling up, and the work light pulsing on the nearby metal (ARMMAT uHot*). It SNAPS on (a short overshoot flash) and
+// FADES off. One beam / one contact / one smoke pool shared (one tool burns at a time); all of it hidden when idle and pre-warmed on the title.
+const AFX = { mats: [], beam: null, dot: null, smoke: null, k: 0, on: 0, t: 0, a: new THREE.Vector3(), b: new THREE.Vector3(), n: new THREE.Vector3(0, 1, 0), floor: null, sm: [], live: 0 };
+function armFxInit() { if (AFX.beam) return;
+  const bm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, uniforms: { uK: { value: 0 }, uT: { value: 0 } },
+    vertexShader: 'varying vec3 vN, vV; varying float vY; void main() { vY = position.y; vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
+    fragmentShader: 'uniform float uK, uT; varying vec3 vN, vV; varying float vY; void main() { float f = abs(dot(normalize(vN), normalize(vV))); float core = pow(f, 14.), halo = pow(f, 2.2);\n float fl = .82 + .18 * sin(uT * 97. + vY * 40.) * sin(uT * 61.);\n vec3 c = vec3(1., .3, .85) * halo * 1.2 + vec3(1., .92, 1.) * core * 3.2; gl_FragColor = vec4(c * uK * fl, 1.); }' });
+  const bg = new THREE.CylinderGeometry(1, 1, 1, 10, 6, true); bg.translate(0, .5, 0); AFX.beam = new THREE.Mesh(bg, bm); AFX.beam.frustumCulled = false; AFX.beam.visible = false; AFX.beam.name = 'armBeam'; AFX.beam.renderOrder = 7;
+  const dm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide, uniforms: { uK: { value: 0 }, uT: { value: 0 } },
+    vertexShader: 'varying vec2 vU; void main() { vU = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: 'uniform float uK, uT; varying vec2 vU; void main() { float r = length(vU); if (r > 1.) discard; float a = atan(vU.y, vU.x); float ragged = .78 + .22 * sin(a * 7. + uT * 9.) * sin(a * 3. - uT * 5.);\n float m = smoothstep(ragged, 0., r); vec3 c = mix(vec3(.9, .18, .05), vec3(1., .85, .5), pow(m, 2.)) * m * (1.4 + .4 * sin(uT * 53.)); gl_FragColor = vec4(c * uK, 1.); }' });
+  AFX.dot = new THREE.Mesh(new THREE.PlaneGeometry(.11, .11), dm); AFX.dot.frustumCulled = false; AFX.dot.visible = false; AFX.dot.name = 'armMolten'; AFX.dot.renderOrder = 6;
+  const N = 24, sg = new THREE.BufferGeometry(); AFX.smP = new Float32Array(N * 3); AFX.smA = new Float32Array(N * 2);
+  sg.setAttribute('position', new THREE.BufferAttribute(AFX.smP, 3).setUsage(THREE.DynamicDrawUsage)); sg.setAttribute('aA', new THREE.BufferAttribute(AFX.smA, 2).setUsage(THREE.DynamicDrawUsage));
+  const smM = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: {}, vertexShader: 'attribute vec2 aA; varying float vA; void main() { vA = aA.x; vec4 mv = modelViewMatrix * vec4(position, 1.); gl_PointSize = aA.y * 900. / max(.3, -mv.z); gl_Position = projectionMatrix * mv; }',
+    fragmentShader: 'varying float vA; void main() { vec2 d = gl_PointCoord * 2. - 1.; float r = dot(d, d); if (r > 1.) discard; gl_FragColor = vec4(vec3(.42, .4, .46), vA * (1. - r) * (1. - r)); }' });
+  AFX.smoke = new THREE.Points(sg, smM); AFX.smoke.frustumCulled = false; AFX.smoke.visible = false; AFX.smoke.name = 'armSmoke'; AFX.N = N; for (let i = 0; i < N; i++) AFX.sm.push({ t: 9, life: 1 });
+  bm.name = 'armBeam'; dm.name = 'armMolten'; smM.name = 'armSmoke'; AFX.mats.push(bm, dm, smM); for (const o of [AFX.beam, AFX.dot, AFX.smoke]) scene.add(o); }
+/* a tool burns this frame: from (tool tip) to (contact), the surface normal n (default: back toward the tool); beam = draw the beam (else only the contact) */
+function armFxBurn(from, to, beam, floor, n) { armFxInit(); AFX.on = 1; AFX.beamOn = beam; AFX.a.copy(from); AFX.b.copy(to); AFX.floor = floor; if (n) AFX.n.copy(n); else AFX.n.copy(from).sub(to).normalize(); }
+function armFxTick(dt) { if (!AFX.beam) return; AFX.t += dt; const was = AFX.k; const want = AFX.on ? 1 : 0;
+  if (want > AFX.k) { AFX.k = Math.min(1, AFX.k + dt * 30); if (was === 0) { AFX.flash = .07; try { if (RARM.sfx && typeof sfxSet === 'function') sfxSet('ping', .12, 1.6, 1.8); } catch (e) {} } } else AFX.k = Math.max(0, AFX.k - dt * 4.5);
+  AFX.flash = Math.max(0, (AFX.flash || 0) - dt); const K = AFX.k * (1 + AFX.flash * 9), live = AFX.k > .01; AFX.on = 0;
+  const bm = AFX.beam, dm = AFX.dot; bm.visible = live && AFX.beamOn; dm.visible = live;
+  if (live) { const L = AFX.a.distanceTo(AFX.b), j = .0015 * Math.sin(AFX.t * 83); _aT.copy(AFX.b).sub(AFX.a).normalize(); bm.position.copy(AFX.a); bm.quaternion.setFromUnitVectors(_aY, _aT); bm.scale.set(.012 + j, L, .012 + j);
+    bm.material.uniforms.uK.value = K; bm.material.uniforms.uT.value = AFX.t; dm.position.copy(AFX.b).addScaledVector(AFX.n, .004); dm.quaternion.setFromUnitVectors(_aZ, AFX.n); dm.material.uniforms.uK.value = K; dm.material.uniforms.uT.value = AFX.t;
+    /* sparks: shaped streaks sprayed off the surface (a cone round the normal), now and then a burst */
+    AFX.sk = (AFX.sk || 0) - dt; if (AFX.sk <= 0 && AFX.k > .5) { AFX.sk = .025; const nb = Math.random() < .08 ? 9 : 2 + (Math.random() * 2 | 0); for (let i = 0; i < nb; i++) armSpark(AFX.b, 1, _aW.copy(AFX.n).multiplyScalar(1.6).add(_aP.set(rand(-1, 1), rand(-.3, .6), rand(-1, 1))), AFX.floor); }
+    /* smoke: a wisp every few frames */ AFX.st = (AFX.st || 0) - dt; if (AFX.st <= 0) { AFX.st = .09; const S = AFX.sm.find(q => q.t >= q.life); if (S) { S.t = 0; S.life = rand(1.1, 1.8); S.p = AFX.b.clone().addScaledVector(AFX.n, .02); S.v = new THREE.Vector3(rand(-.05, .05), rand(.18, .3), rand(-.05, .05)); } } }
+  const U = ARMMAT.userData.U; U.uHotK.value = live ? K * (.75 + .25 * Math.sin(AFX.t * 71)) : 0; U.uHotP.value.copy(AFX.b);
+  let any = 0; for (let i = 0; i < AFX.N; i++) { const S = AFX.sm[i]; if (S.t < S.life) { S.t += dt; S.p.addScaledVector(S.v, dt); S.v.x += Math.sin(AFX.t * 2 + i) * dt * .05; const f = S.t / S.life; AFX.smP[i * 3] = S.p.x; AFX.smP[i * 3 + 1] = S.p.y; AFX.smP[i * 3 + 2] = S.p.z; AFX.smA[i * 2] = .35 * Math.sin(Math.PI * Math.min(1, f)); AFX.smA[i * 2 + 1] = .01 + f * .05; any = 1; } else AFX.smA[i * 2] = 0; }
+  AFX.smoke.visible = !!any; if (any) { AFX.smoke.geometry.attributes.position.needsUpdate = true; AFX.smoke.geometry.attributes.aA.needsUpdate = true; } }
+const _aY = new THREE.Vector3(0, 1, 0), _aZ = new THREE.Vector3(0, 0, 1);
 // ---- SOUND: one whirr voice for every arm (its level + pitch follow the fastest joints), the weld crackle, the clunk
 const ASND = { w: null, weld: null, wl: 0, fail: 0, hiss: 0 };
 function armHiss(k = 1) { ASND.hiss = Math.max(ASND.hiss, k); }
@@ -334,7 +373,8 @@ function armStep(A, dt) { const S = A.cur; if (!S) { if (A.steps.length) armNext
   if (S.go === 'reach' || S.go === 'place' || S.go === 'retract') { const e = easeIO(f); A.tgt.lerpVectors(A.from, A.to, e); A.tgt.y += Math.sin(Math.PI * e) * (S.arc != null ? S.arc : .25);
     if (f >= 1) { if (S.go === 'place') armRelease(A, S.into); else armClunk(.35); armNext(A); } return true; }
   if (S.go === 'weld') { const T = S.t || 1.6; A.weld = 1; const a = A.st * 11; A.tgt.copy(A.from); A.tgt.x += Math.cos(a) * .012; A.tgt.z += Math.sin(a * 1.3) * .012;
-    S.k = (S.k || 0) + dt; if (S.k > .03) { S.k = 0; armTipWorld(A, _aP); armSpark(_aP, 2 + (Math.random() * 3 | 0), null, S.floor); } if (A.st >= T) { A.weld = 0; armNext(A); } return true; }
+    armTipWorld(A, _aP); const at = S.at || _aP, beam = !!S.at && _aP.distanceTo(S.at) > .02; armFxBurn(_aP, at, beam, S.floor, null); /* the work laser / weld (AFX) */
+    if (A.st >= T) { A.weld = 0; armNext(A); } return true; }
   if (S.go === 'wait' || S.go === 'grip') { if (A.st >= (S.t || .3)) armNext(A); return S.go === 'grip'; }
   armNext(A); return false; }
 // idle: a slow scan round its home + now and then a quick small servo TWITCH
@@ -355,11 +395,19 @@ function armUpdate(A, dt) { const busy = armStep(A, dt); if (!busy && !A.cur && 
       if (!C.go) { C.c1.copy(_aT); C.c2.copy(_aW); C.go = 1; }
       const k = 26, dmp = 3.2; for (const [c, v, t] of [[C.c1, C.v1, _aT], [C.c2, C.v2, _aW]]) { v.x += ((t.x - c.x) * k - v.x * dmp) * dt; v.y += ((t.y - c.y) * k - v.y * dmp) * dt; v.z += ((t.z - c.z) * k - v.z * dmp) * dt; c.addScaledVector(v, dt); }
       P[b + 1].copy(C.c1); P[b + 2].copy(C.c2); ACAB.G[C.i].w = L * 1.15; } } }
+/* the arms as CAPSULES for anything that should be pushed by them (the chamber's dynamic tube chains): world segments [a, b, radius], updated
+   every tick for every visible arm: shoulder->elbow, elbow->wrist, wrist->tool tip. RARM.capsules() -> the live list (do not keep the vectors). */
+const ACAPS = []; RARM.capsules = () => ACAPS;
+function armCaps() { let n = 0; for (const A of RARM.list) { if (!A.root.visible || !A.root.parent) continue; A.root.updateMatrixWorld();
+    if (!A.cw) A.cw = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    A.shoulder.getWorldPosition(A.cw[0]); A.elbow.getWorldPosition(A.cw[1]); A.wrist.getWorldPosition(A.cw[2]); armTipWorld(A, A.cw[3]);
+    for (const [i, r] of [[0, .17], [1, .13], [2, .11]]) { const c = ACAPS[n] || (ACAPS[n] = { a: new THREE.Vector3(), b: new THREE.Vector3(), r: 0, arm: null }); c.a.copy(A.cw[i]); c.b.copy(A.cw[i + 1]); c.r = r; c.arm = A; n++; } }
+  ACAPS.length = n; }
 RARM.tick = function (dt) { if (!RARM.list.length && !IRIS.list.length && !LBOX.list.length && !ASPK.live.length) return; dt = Math.min(dt, 1 / 20); RARM.t += dt; let sp = 0, weld = 0;
   for (const A of RARM.list) { const vis = RARM.on; A.root.visible = vis; if (!vis) continue; armUpdate(A, dt); sp = Math.max(sp, A.speed); weld = weld || A.weld; }
   if (ACAB.mesh) { ACAB.mesh.visible = RARM.on && RARM.cables; ACAB.mesh.material.uniforms.uT.value = RARM.t; }
   if (IRIS.list.length) sp = Math.max(sp, IRIS.tick(dt)); if (LBOX.list.length) sp = Math.max(sp, LBOX.tick(dt));
-  armSparksTick(dt); armSndTick(sp, weld, dt); };
+  armCaps(); armSparksTick(dt); armFxTick(dt); armSndTick(sp, weld, dt); };
 // reach a point at once (no servo): for set-ups + the frames
 RARM.reachNow = function (A, p, app = null) { armLocal(A, p, A.tgt); A.app = app; armIK(A, A.tgt, A.q, app); A.qt = A.q.slice(); A.qv.fill(0); armPose(A); };
 RARM.ik = armIK; RARM.fk = armFK; RARM.D = ARMD; RARM.CAB = ACAB; RARM.SPK = ASPK;
@@ -676,31 +724,34 @@ function armChamberBuild() { const g = CHB.g; ACH.g = g; const AN = typeof CHAMB
 /* PRE-WARM (the title worker's hitch hunt: the sparks' material compiled on its first weld, ~.8 s): everything of ours that starts HIDDEN -- the weld
    sparks, the iris light spill, the loot boxes' plate / glass / holo -- is compiled against the title stage's lights once, while the title is idle
    (a temporary group, nothing drawn). We add NO lights anywhere (a light-count change would recompile every lit material). */
-function armWarm() { if (ACH.warm || typeof renderer === 'undefined' || typeof stage === 'undefined' || typeof camera === 'undefined') return; ACH.warm = 1; armSparksInit();
-  const g = new THREE.Group(); g.position.set(0, -60, 0); const q = new THREE.PlaneGeometry(.01, .01), tmp = [];
-  for (const m of [IRIS.spillMat, LBM.decal, LBM.glass, LBM.holo].filter(Boolean)) { const o = new THREE.Mesh(q, m); o.frustumCulled = false; g.add(o); tmp.push(o); }
-  const sp = ASPK.mesh, spP = sp.parent, spV = sp.visible; sp.visible = true; g.add(sp);
-  const done = () => { g.remove(sp); (spP || stage).add(sp); sp.visible = spV; for (const o of tmp) g.remove(o); ACH.warmT = performance.now(); };
-  try { if (renderer.compileAsync) renderer.compileAsync(g, camera, stage).then(done, done); else { renderer.compile(g, camera, stage); done(); } } catch (e) { done(); } }
+function armWarm() { if (ACH.warm || typeof stage === 'undefined') return; ACH.warm = 1; armSparksInit(); armFxInit();
+  /* (1202 measured: compileAsync warmed the wrong variant -- the title draws through the look's post target, so the first weld still compiled
+     'armSparks'.) Now a DRAW-TIME warm: every hidden effect drawn for 3 frames right after the set builds, off in a corner (culling off), in idle time. */
+  const g = new THREE.Group(); g.name = 'armWarm'; g.position.set(0, -60, 0); const q = new THREE.PlaneGeometry(.001, .001), tmp = [];
+  for (const m of [IRIS.spillMat, LBM.decal, LBM.glass, LBM.holo, ...AFX.mats].filter(Boolean)) { const o = new THREE.Mesh(q, m); o.frustumCulled = false; g.add(o); tmp.push(o); }
+  const sl = new THREE.LineSegments(ASPK.mesh.geometry, ASPK.mesh.material); sl.frustumCulled = false; g.add(sl); tmp.push(sl);
+  if (AFX.smoke) { const sm = new THREE.Points(AFX.smoke.geometry, AFX.smoke.material); sm.frustumCulled = false; g.add(sm); tmp.push(sm); }
+  stage.add(g); ACH.warmG = g; ACH.warmF = 3; }
+function armWarmTick() { if (!ACH.warmG) return; if (--ACH.warmF <= 0) { ACH.warmG.parent && ACH.warmG.parent.remove(ACH.warmG); ACH.warmG = null; ACH.warmT = performance.now(); } }
 /* the points on her the arms work on (chamber-local: she stands on the deck at the origin, facing +z) */
 const ACHPTS = [[-.24, 1.38, .05], [.24, 1.38, .05], [-.32, 1.0, .1], [.32, 1.0, .1], [-.15, .95, .14], [.15, .95, .14], [0, 1.25, .16], [-.12, .5, .1], [.12, .5, .1]]; /* y above the deck */
 function armChamberWork(dt) { if (!ACH.work || ACH.drop || !ACH.arms.length) return; ACH.workT -= dt; if (ACH.workT > 0) return; ACH.workT = rand(2.2, 4.2);
   const A = ACH.arms[ACH.turn++ % ACH.arms.length]; if (A.cur || A.steps.length) return; const left = A.chamberId === 'arm.L' || A.chamberId === 'arm.BL';
   const P = ACHPTS.filter(p => (p[0] < 0) === left), q = P[Math.floor(Math.random() * P.length)], p = new THREE.Vector3(q[0] + (left ? -.16 : .16), q[1] + (ACH.deckY || .66), q[2] + (A.chamberId.length > 5 ? -.12 : .14));
   const W = ACH.g.localToWorld(p.clone()), near = ACH.g.localToWorld(p.clone().add(new THREE.Vector3(left ? -.2 : .2, .08, .05)));
-  if (A.kind === 'laser') { A.play([{ go: 'reach', p: near, arc: .2 }, { go: 'call', f: X => { X.beamK = .5; } }, { go: 'weld', t: 1.4 }, { go: 'call', f: X => { X.beamK = 0; } }, { go: 'retract', t: 1.3 }]); return; }
+  if (A.kind === 'laser') { A.play([{ go: 'reach', p: near, arc: .2, app: .9 }, { go: 'weld', t: 1.6, at: W, floor: ACH.g.localToWorld(new THREE.Vector3(0, ACH.deckY || .82, 0)).y }, { go: 'retract', t: 1.3 }]); return; }
   if (A.kind === 'drill') { A.play([{ go: 'reach', p: near, arc: .2 }, { go: 'call', f: X => { X.spinV = 30; } }, { go: 'wait', t: 1.1 }, { go: 'call', f: X => { X.spinV = 0; } }, { go: 'retract', t: 1.3 }]); return; }
-  A.play([{ go: 'reach', p: near, arc: .25 }, { go: 'grip', v: .85, t: .25 }, { go: 'reach', p: W, t: .4, arc: 0 }, { go: 'weld', t: 1.2 }, { go: 'grip', v: .1, t: .2 }, { go: 'retract', t: 1.3 }]); }
+  A.play([{ go: 'reach', p: near, arc: .25 }, { go: 'grip', v: .85, t: .25 }, { go: 'reach', p: W, t: .4, arc: 0 }, { go: 'weld', t: 1.2, floor: ACH.g.localToWorld(new THREE.Vector3(0, ACH.deckY || .82, 0)).y }, { go: 'grip', v: .1, t: .2 }, { go: 'retract', t: 1.3 }]); }
 function armChamberDrops(dt) { const I = ACH.iris; if (!ACH.drop || !I) return; if (typeof selRoot !== 'undefined' && selRoot) selRoot.visible = false;
   ACH.dropT -= dt; if (ACH.dropT > 0 || I.st !== 'shut') return; ACH.dropT = 7; for (const X of ACH.live.splice(0)) { const i = LBOX.list.indexOf(X); if (i >= 0) LBOX.list.splice(i, 1); if (X.root.parent) X.root.parent.remove(X.root); }
   const K = ['drum', 'capsule', 'rail']; I.drop(K[ACH.drops++ % K.length], (I2, L) => { if (L && L.x) ACH.live.push(L.x); }); }
 function armChamberTick(dt) { try { ARMMAT.userData.U.uSelf.value = .32; const live = typeof CHB !== 'undefined' && CHB.live && CHB.g && CHB.g.visible && CHB.view !== 'KIT' && RARM.on;
-    if (ACH.g && (typeof CHB === 'undefined' || CHB.g !== ACH.g)) armChamberFree(); if (!live) return; if (!ACH.g) { armChamberBuild(); armWarm(); }
-    const host = typeof stage !== 'undefined' ? stage : scene; if (ACAB.mesh && ACAB.mesh.parent !== host) host.add(ACAB.mesh); if (ASPK.mesh && ASPK.mesh.parent !== host) host.add(ASPK.mesh);
+    if (ACH.g && (typeof CHB === 'undefined' || CHB.g !== ACH.g)) armChamberFree(); if (!live) return; if (!ACH.g) { armChamberBuild(); armWarm(); } armWarmTick();
+    const host = typeof stage !== 'undefined' ? stage : scene; for (const o of [ACAB.mesh, ASPK.mesh, AFX.beam, AFX.dot, AFX.smoke]) if (o && o.parent !== host) host.add(o);
     for (const A of ACH.arms) { if (A.spinV) A.spinA = (A.spinA || 0) + A.spinV * dt; }
     armChamberWork(dt); armChamberDrops(dt); RARM.tick(dt); } catch (e) { if (!RARM.err) { RARM.err = 1; console.warn('arms chamber', e); } } }
 /* back in play: the shared cable + spark meshes return to the play scene */
-function armHostPlay() { if (ACAB.mesh && ACAB.mesh.parent !== scene) scene.add(ACAB.mesh); if (ASPK.mesh && ASPK.mesh.parent !== scene) scene.add(ASPK.mesh); }
+function armHostPlay() { for (const o of [ACAB.mesh, ASPK.mesh, AFX.beam, AFX.dot, AFX.smoke]) if (o && o.parent !== scene) scene.add(o); }
 setTimeout(function hook() { if (typeof stageAnim === 'undefined') { setTimeout(hook, 100); return; } stageAnim.push(() => armChamberTick(Math.min(.05, typeof DBG !== 'undefined' && DBG.dt ? DBG.dt : 1 / 60))); }, 0);
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'ARM WORK ' + (ACH.work ? 'ON' : 'OFF'); lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ACH.work = !ACH.work; try { localStorage.setItem('jax.armwork', ACH.work ? '1' : '0'); } catch (er) {} lb(); }); perfRow('MISC', b);
