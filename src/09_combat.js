@@ -1134,7 +1134,8 @@ function aimPri(from, dir, loc) {
      you") IN THE AIR a target may sit ASSIST.belowAir under her line (was the ground's .3: anything steeper than ~17 deg was dropped), and a target
      clearly BELOW (or above) is judged by its own line of sight, not by where the LEVEL shot stops (high up, the level line meets a building the
      down-line clears). Measured: her 3-8 m up, enemies 6-20 m ahead + 2-8 m below: assisted 9 / 28 -> 28 / 28. */
-  const below = player.grounded ? ASSIST.below : ASSIST.belowAir;
+  const tp = ATP.pitch; if (tp != null) { const h = Math.hypot(dir.x, dir.z) || 1, ch = Math.cos(tp); dir.set(dir.x / h * ch, Math.sin(tp), dir.z / h * ch).normalize(); } /* (ATP) the thumb's pitch is the base aim */
+  const below = tp != null ? 1e9 : player.grounded ? ASSIST.below : ASSIST.belowAir;
   const seen = (pos, y, d) => { const climb = (y - from.y) / Math.max(1, d); return (d < wall || Math.abs(climb) > ASSIST.over) && climb > -below && losClear(fW, W(_v.set(pos.x, y, pos.z))); };
   /* (build 821, his: "the little flying guys are ABOVE me ... I release, it MISSES") the cone was a flat ANGLE: a target close in or nearly overhead (under .5 m
      out, or a metre to the side at 3 m) never locked. It also counts now when it is in front of her within AIMPRI.lat m of her line (out to AIMPRI.latD m) */
@@ -1160,13 +1161,14 @@ function aimPri(from, dir, loc) {
      distance from the muzzle decides, the angle only a small tie-break (AIMV.offK m per rad). The split (below) keeps every seen tier-1 candidate. */
   /* (1064, his: "it locked onto things off screen below me") IN THE AIR, unless he is aiming DOWN (the down gesture / hold, the down-shot pose), only a target
      ON SCREEN can pull the shot: one outside the view (an inch of margin) never locks */
-  const scrOnly = !P.grounded && !input.downShot && !(typeof RF !== 'undefined' && RF.dsHold) && !(P.downT > 0) && !!camera;
+  const scrOnly = tp == null && !P.grounded && !input.downShot && !(typeof RF !== 'undefined' && RF.dsHold) && !(P.downT > 0) && !!camera;
   const onScr = pos => { const w = W(pos).project(camera); return w.z < 1 && Math.abs(w.x) < 1.08 && Math.abs(w.y) < 1.08; };
   const t1 = [];
-  for (const C of aimCands()) { const pos = L(C.pt()); if (cone(pos, C.tier > 1 ? 1.3 : 1) === null) continue; const d = cone.d, off = cone.off, sc = Math.hypot(d, pos.y - from.y) + off * AIMV.offK; if (!lowerOK(pos, d, C.tier)) continue; if (scrOnly && !onScr(pos)) continue;
+  for (const C of aimCands()) { const pos = L(C.pt()); if (cone(pos, C.tier > 1 ? 1.3 : 1) === null) continue; const d = cone.d, off = cone.off, sc = Math.hypot(d, pos.y - from.y) + off * AIMV.offK; if (!lowerOK(pos, d, C.tier)) continue; if (scrOnly && !onScr(pos)) continue; if (tp != null && Math.abs(Math.atan2(pos.y - from.y, Math.max(d, .3)) - tp) > ATP.win) continue; /* (ATP) only near the thumb's pitch */
     if (C.tier !== 1 && pick[C.tier] && sc >= pick[C.tier].sc) continue; if (seenR(pos, d, C.r)) { const q = { pos, sc, d, off, C }; if (C.tier === 1) { t1.push(q); if (!pick[1] || sc < pick[1].sc) pick[1] = q; } else pick[C.tier] = q; } }
   { let ch = pick[1] || pick[2] || pick[3]; for (const t of [2, 3]) { const q = pick[t]; if (q && ch && q !== ch && q.d < ch.d && q.off < ch.off) ch = q; } if (ch) { best = ch.pos; ty = ch.pos.y; } XH.tgtC = ch ? ch.C : null; splitPick(ch, t1, from, W); /* (build 821) the pick itself: the release shot's lock */ }
   if (AIMT.mode === 'ENEMIES') { XH.tgt = best ? W(best.clone()) : null; if (best) { const dd = Math.hypot(best.x - from.x, best.z - from.z), h = Math.hypot(dir.x, dir.z) || 1; dir.x /= h; dir.z /= h; dir.y = (ty - from.y) / Math.max(1, dd); dir.normalize(); } return; }
+  if (tp != null) { XH.tgt = best ? W(best.clone()) : null; if (best) { const dd = Math.hypot(best.x - from.x, best.z - from.z), h = Math.hypot(dir.x, dir.z) || 1; dir.x /= h; dir.z /= h; dir.y = (ty - from.y) / Math.max(.3, dd); dir.normalize(); } return; } /* (ATP) no brick scan: the thumb's aim */
   // TIER 3: a low brick just under her shot line
   if (!best) { const h = Math.hypot(dir.x, dir.z) || 1, hx = dir.x / h, hz = dir.z / h; let crate = null, brick = null;
     for (let t = AIMPRI.near; t <= AIMPRI.far && t < wall && !crate; t += AIMPRI.step) for (let dr = AIMPRI.dstep; dr <= AIMPRI.drop; dr += AIMPRI.dstep) {
@@ -1607,6 +1609,23 @@ window.OH = OH; // (debug)
 const RF = { mode: 'STRICT', fireOn: true, fireHold: .35, hdeg: 3, hdegs: [0, 1.5, 3, 4.5, 6], nudge: true, cancelY: .82, free: new THREE.Vector2(), sx: -1, sy: -1, lockOn: true, semi: 'RELEASE', pis: 'REPEAT', tight: .35, tights: [.2, .35, .5, .7], zoom: .06, zooms: [0, .03, .06, .1], hold: false, dsHold: false, dsPend: 0, downRelT: -9, t: 0, q: 0, pend: 0, pendT: 0, cd0: 0, zk: 0, hitT: 0, perfT: 0, el: null };
 try { const g = k => localStorage.getItem(k); if (g('jax.rfnudge') === '0') RF.nudge = false; if (g('jax.aimease') === 'EASY') RF.mode = 'EASY'; if (g('jax.rffire') === '0') RF.fireOn = false; { const h = parseFloat(g('jax.rfhdeg')); if (RF.hdegs.includes(h)) RF.hdeg = h; } if (g('jax.rfsemi') === 'REPEAT') RF.semi = 'REPEAT'; if (g('jax.rfpis') === 'RELEASE') RF.pis = 'RELEASE';
   const t = parseFloat(g('jax.rftight')); if (RF.tights.includes(t)) RF.tight = t; const z = parseFloat(g('jax.rfzoom')); if (RF.zooms.includes(z)) RF.zoom = z; } catch (e) {}
+// AIR THUMB PITCH (Colin, Dec 6: "in the air, map the aim thumb's vertical position to the aim pitch: thumb fully up = straight ahead, at the bottom = straight
+// down, linear in between"): in the AIR, a gun out, the right thumb on the touch pad past FIRE.at -- the whole pad is the aim (no binary down-shot): its y maps
+// to ATP.pitch (0 at the top, a small deadzone ATP.dead, ^ATP.curve, -90 deg at the bottom). The hold / release-to-fire stays (the pitch is held ATP.keep s
+// after the lift so the release shot uses it). The vertical assist (aimPri) works AROUND it: only targets within ATP.win of the thumb's pitch, the closest wins;
+// none = the thumb's pitch. The camera tips by ATP.cam x the pitch (DSCAM's pivot); past ATP.deep it is the down-shot pose + camera as before.
+// Ground: unchanged. Perf PLAYER & MOVES: AIR THUMB PITCH ON / OFF, its CURVE, its CAMERA FOLLOW.
+const ATP = { on: true, dead: .06, curve: 1, cam: .7, win: .26, keep: .4, deep: -1.1, pitch: null, last: 0, t: -9 };
+try { const g = k => localStorage.getItem(k); if (g('jax.atp') === '0') ATP.on = false; const cv = parseFloat(g('jax.atpcurve')); if (cv >= .4 && cv <= 3) ATP.curve = cv; const cm = parseFloat(g('jax.atpcam')); if (cm >= 0 && cm <= 1) ATP.cam = cm; } catch (e) {}
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'AIR THUMB PITCH: ' + (ATP.on ? 'ON' : 'OFF'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ATP.on = !ATP.on; try { localStorage.setItem('jax.atp', ATP.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b);
+  if (typeof perfStep === 'function') { perfStep('AIR THUMB PITCH CURVE (1 = linear, >1 = finer near level)', () => ATP.curve, x => { ATP.curve = x; try { localStorage.setItem('jax.atpcurve', x); } catch (e) {} }, .1, .4, 3, x => '^' + x.toFixed(1));
+    perfStep('AIR THUMB PITCH CAMERA FOLLOW', () => ATP.cam, x => { ATP.cam = x; try { localStorage.setItem('jax.atpcam', x); } catch (e) {} }, .05, 0, 1, x => Math.round(x * 100) + ' %'); } }, 0);
+// read every frame from the input (06 readInput, KORAJIN's stick): returns true while the thumb is the air aim
+function atpRead(now) { const P = player, touch = pads.R.id !== null, live = ATP.on && !P.grounded && isGun() && touch && Math.hypot(pads.R.x, pads.R.y) > FIRE.at && !(typeof SCOPE !== 'undefined' && SCOPE.want) && !selecting;
+  if (live) { let v = clamp((Math.atan2(pads.R.y, Math.abs(pads.R.x)) + Math.PI / 2) / Math.PI, 0, 1); /* the thumb's height on the stick ring: straight up 0, sideways .5, straight down 1 */ v = v <= ATP.dead ? 0 : (v - ATP.dead) / (1 - ATP.dead); v = Math.pow(v, ATP.curve); ATP.pitch = ATP.last = -v * Math.PI / 2; ATP.t = now;
+    if (ATP.pitch < ATP.deep) P.downT = Math.max(P.downT || 0, .12); /* steep: her down-shot pose (+ its camera) */ return true; }
+  ATP.pitch = !P.grounded && ATP.on && now - ATP.t < ATP.keep * 1000 ? ATP.last : null; return false; }
 const RF_SEMI = ['rifle', 'shotgun', 'rpg', 'homing'] /* (build 822) + the rocket launcher, the seekers */, RF_PIS = ['pistol', 'dual'];
 function relOn() { const w = weapon(); return (RF_SEMI.includes(w) && RF.semi === 'RELEASE') || (RF_PIS.includes(w) && RF.pis === 'RELEASE'); }
 function relFire(held) { const P = player, touch = pads.R.id !== null, dt = P.dtLast || .016;
@@ -1616,12 +1635,13 @@ function relFire(held) { const P = player, touch = pads.R.id !== null, dt = P.dt
      centre without releasing, she just doesn't fire") while held the lock is HERS (RF.holdC, taken from the reticle at the press): the thumb moving DOWN
      (out of the up zone) / back UP steps it to the next candidate that way on screen (rfStep; hysteresis .25 / .45); only a slide FAR down (past the
      pad's bottom, y > RF.cancelY) cancels; anywhere else on the pad keeps the hold, and the lift fires at the current lock */
-  const up = -pads.R.y, farDown = touch && pads.R.y > RF.cancelY && !SCOPE.want; /* (build 891) scoped: the thumb aims, it never cancels (09f) */
+  const up = -pads.R.y, farDown = touch && pads.R.y > RF.cancelY && !SCOPE.want && ATP.pitch == null; /* (ATP) down = aim down, not a cancel */ /* (build 891) scoped: the thumb aims, it never cancels (09f) */
   if ((held && touch) || (RF.hold && touch && !farDown)) { if (!RF.hold) { RF.hold = true; RF.t = 0; RF.holdC = XH.tgt && XH.tgtC && hConeOK(XH.tgtC.pt()) ? XH.tgtC : null; RF.zone = 'up'; RF.free.set(0, 0); RF.n = 2; scopeArm(); /* (build 917) a fresh scope trigger (09f) */ /* the reticle's preview runs on the next frame */ }
     RF.t += dt; RF.q = Math.min(1, RF.t / (weapon() === 'rifle' ? RF.tight * .75 : RF.tight)); input.aiming = true; scopeHoldTick(); /* (build 891) the rifle held past SCOPE.hold: the SCOPE (09f) */
     if (SCOPE.want) { RF.holdC = null; player.shotPitch = SCOPE.pitch; player.shotT = clock; return false; } /* scoped: the scope's own 3-D aim, no lock / nudge */
     if (RF.holdC && (aimGone(RF.holdC) || !hConeOK(RF.holdC.pt()))) RF.holdC = null; if (!RF.holdC && XH.tgt && XH.tgtC && !aimGone(XH.tgtC) && hConeOK(XH.tgtC.pt())) RF.holdC = XH.tgtC; /* (build 823) never sticky sideways: out of the narrow cone = dropped, re-picked from what is in front of her */
     if (RF.holdC) { const tp = RF.holdC.pt(), e = rfEye(), h = Math.hypot(tp.x - e.x, tp.z - e.z); player.shotPitch = Math.atan2(tp.y - e.y, Math.max(h, .5)); player.shotT = clock; } /* her spine + arms tilt onto the lock's height (09 tpsPitch) */
+    if (ATP.pitch != null) { RF.holdC = XH.tgtC && !aimGone(XH.tgtC) ? XH.tgtC : null; if (!RF.holdC) { player.shotPitch = ATP.pitch; player.shotT = clock; } return false; } /* (ATP) the lock follows the thumb's pitch (aimPri's pick around it) */
     if (RF.nudge && !(SCOPE.trig === 'CENTRE' && scopeGun())) { const z = up > .45 ? 'up' : up < .25 ? 'mid' : RF.zone; if (z !== RF.zone) { rfStep(z === 'mid' ? 1 : -1); RF.zone = z; } }
     return false; }
   if (RF.hold) { RF.hold = false; const lifted = !touch;                     /* the thumb came off: fire; slid FAR down while touching: cancel */

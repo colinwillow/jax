@@ -897,6 +897,8 @@ function readInput() {
     // DOWN SHOT: in the air, the stick HELD down (past FIRE.at for DOWN.wait ms -- a flick is over sooner and stays the pickaxe)
     if (-up > FIRE.at) { if (!pads.R.dnT) pads.R.dnT = now; } else if (-up < FIRE.at - .1) pads.R.dnT = 0;
     input.downShot = !player.grounded && pads.R.dnT && now - pads.R.dnT > DOWN.wait && isGun(); // (build 60: every gun shoots down; only the RPG lifts him)
+    /* (ATP, 09) AIR THUMB PITCH: in the air the whole pad aims (its y = the pitch) -- held past FIRE.wait it fires (release guns: hold / lift), never the binary down-shot */
+    if (typeof atpRead === 'function' && atpRead(now)) { if (!pads.R.atT) pads.R.atT = now; input.firing = now - pads.R.atT > FIRE.wait; input.aiming = true; input.downShot = false; pads.R.dnT = 0; } else pads.R.atT = 0;
   }
   /* (968) THE RISING ROCKET's charge: the right stick HELD DOWN on the ground (past FIRE.at for RKT.wait s -- a swipe is over sooner and stays the SLIDE;
      on the ground a held down did nothing in KORAJIN's stick), V held (keyboard), R3 held (gamepad, set below). 05g rktTick reads input.rkHold */

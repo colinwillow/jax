@@ -1424,7 +1424,7 @@ setTimeout(() => { const b = document.createElement('button'), l = () => b.textC
 const CAMAIM = { cap: 25, k: .5, rate: 3, a: 0 };
 try { const c = parseFloat(localStorage.getItem('jax.camaimcap')); if (c >= 0 && c <= 45) CAMAIM.cap = c; } catch (e) {}
 setTimeout(() => { if (typeof perfStep === 'function') perfStep('AIR AIM CAM CAP (deg down toward an auto-aimed target)', () => CAMAIM.cap, x => { CAMAIM.cap = x; try { localStorage.setItem('jax.camaimcap', x); } catch (e) {} }, 5, 0, 45, x => x ? x.toFixed(0) + ' deg' : 'OFF'); }, 0);
-setTimeout(() => { if (window.JAX) Object.assign(window.JAX, { CAMLK, DSCAM, CAMAIM, XH: typeof XH !== 'undefined' ? XH : null }); }, 0); /* debug handles (the air camera harness) */
+setTimeout(() => { if (window.JAX) Object.assign(window.JAX, { CAMLK, DSCAM, CAMAIM, XH: typeof XH !== 'undefined' ? XH : null, ATP: typeof ATP !== 'undefined' ? ATP : null }); window._RF = typeof RF !== 'undefined' ? RF : null; }, 0); /* debug handles (the air camera harness) */
 function camAimTilt(P, dt) { let want = 0; const C = typeof XH !== 'undefined' && XH.tgtC;
   if (CAMAIM.cap > 0 && C && !aimGone(C) && (input.firing || P.fireCd > -.35)) { const pt = C.pt(); if (pt) { const h = Math.hypot(pt.x - P.pos.x, pt.z - P.pos.z), dn = Math.atan2(P.pos.y + 1.2 - pt.y, Math.max(.5, h)); if (dn > 0) want = Math.min(CAMAIM.cap * Math.PI / 180, dn * CAMAIM.k); } }
   CAMAIM.a = damp(CAMAIM.a, want, CAMAIM.rate, dt); return CAMAIM.a; }
@@ -1436,7 +1436,8 @@ function dsCamPre(P, dt) { const D = DSCAM;
      (lkDownOwns: the down-aim, the bend, or one of her shots heading steeply down in the air, held .6 s) the look-down is at least DSCAM.fb x k */
   const own = D.on && !selecting && !P.grounded && TPS.k < .5 && (CAMLK.downT || 0) > 0;
   if (own) tgt = Math.max(tgt, clamp(D.fb * D.k, 0, D.max));
-  else if (!selecting && !P.grounded && TPS.k < .5) tgt = Math.max(tgt, camAimTilt(P, dt)); /* (1064) firing forward in the air at an auto-aimed target below: a partial tilt, capped (CAMAIM) */
+  else if (!selecting && !P.grounded && TPS.k < .5) tgt = Math.max(tgt, camAimTilt(P, dt));
+  if (D.on && !selecting && !P.grounded && TPS.k < .5 && typeof ATP !== 'undefined' && ATP.pitch != null) tgt = Math.max(tgt, clamp(-ATP.pitch * ATP.cam, 0, D.max + .45)); /* (ATP) HIS thumb's pitch: the view follows a fraction of it */ /* (1064) firing forward in the air at an auto-aimed target below: a partial tilt, capped (CAMAIM) */
   /* (build 953, his: "in the air with the jetpack, dual uzis, shooting DOWN, the camera adjusted but not as much as before -- I couldn't see the crosshair"): the
      full look-down follows her spine's measured bend (09 aimDown), which the DUALS never feed (aimChest poses the single pistol / uzi / long guns only), so dual
      down-shots got only the fallback. Every gun now: while a down-shot owns the view, the spot under her (where the down-shot lands) is kept on screen --
