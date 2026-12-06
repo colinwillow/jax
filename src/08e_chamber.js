@@ -341,12 +341,12 @@ const CHKIT = {
     return { h }; },
   // THE FLUID TANK (fluid_tank): an octagonal base (pink side lights, a hazard panel, handles), pink-lit collars, a glass cylinder of cyan fluid with a
   // bunny 03 + bubbles, a stacked cap with a hazard band and a handle on top
-  'mod.tank': () => { const h = [], g = [];
+  'mod.tank': (fl = [.35, 1.7, 2.1]) => { const h = [], g = [];
     const prism = (r, y0, y1, tiles, rot = Math.PI / 8) => { for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 + rot, w = 2 * r * Math.tan(Math.PI / 8); h.push(chbAt(chbChamfer(w + .01, y1 - y0, .14, { s: CHT.DGREY, f: tiles[k % tiles.length], t: CHT.DGREY, c: .025 }), Math.sin(a) * (r - .07), y0, Math.cos(a) * (r - .07), a)); } };
     prism(.5, 0, .1, [CHT.DGREY], 0); prism(.46, .1, .52, [CHT.TANKB, CHT.PVERT, CHT.DGREY, CHT.PVERT], 0); h.push(...chbBand(.46, .52, 0, .52, 8, CHT.DGREY));
     for (const sx of [-1, 1]) h.push(chbRail([[sx * .3, .52, -.12], [sx * .3, .66, -.12], [sx * .3, .66, .12], [sx * .3, .52, .12]], .022, CHT.LGREY));
     h.push(...chbBand(.3, .52, .3, .78, 8, [CHT.PBAR2, CHT.DGREY]), ...chbBand(.3, .78, .27, .78, 8, CHT.DGREY));
-    h.push(...chbBand(.24, .78, .24, 1.6, 2, CHT.TANKF, { glow: [.35, 1.7, 2.1], pulse: .5, sub: 12, a0: -Math.PI / 2 }), ...chbBand(.24, 1.6, 0, 1.6, 4, CHT.GLOW, { glow: CHGL.cyanS }));
+    h.push(...chbBand(.24, .78, .24, 1.6, 2, CHT.TANKF, { glow: fl, pulse: .5, sub: 12, a0: -Math.PI / 2 }), ...chbBand(.24, 1.6, 0, 1.6, 4, CHT.GLOW, { glow: CHGL.cyanS }));
     h.push(...chbBand(.3, 1.6, .3, 1.74, 8, CHT.DGREY), ...chbBand(.32, 1.74, .32, 1.86, 8, [CHT.PBAR2, CHT.HAZ]), ...chbBand(.38, 1.86, .38, 2.04, 8, CHT.DGREY), ...chbBand(.38, 2.04, .24, 2.04, 8, CHT.DGREY), ...chbBand(.24, 2.04, .24, 2.12, 8, CHT.DGREY), ...chbBand(.24, 2.12, 0, 2.12, 4, CHT.DGREY));
     h.push(chbRail([[-.14, 2.12, 0], [-.14, 2.3, 0], [.14, 2.3, 0], [.14, 2.12, 0]], .035, CHT.DGREY));
     const gl = new THREE.CylinderGeometry(.27, .27, .82, 24, 1, true).translate(0, 1.19, 0); chbGlassAttr(gl, [.25, .75, .9], .7); g.push(gl); return { h, g }; },
@@ -400,21 +400,25 @@ const CHKIT = {
   'mod.capsule.pink': () => CHKIT['mod.capsule'](CHGL.pink),
   'mod.panel': () => ({ h: [chbBox(1.2, 1.6, .08, { s: CHT.GUN, f: CHT.RUST })] }),
   'mod.grate': () => ({ h: [chbBox(1.2, .06, 1.2, { s: CHT.GUN, t: CHT.GRATE })] }),
-  'mod.hazard': () => ({ h: [chbBox(1.3, .5, .5, { s: CHT.HAZ, t: CHT.GUN })] }),
+  'mod.hazard': () => ({ h: [chbChamfer(1.3, .44, .5, { s: CHT.HAZ, t: CHT.DGREY, l: CHT.DGREY, r: CHT.DGREY, c: .05 }), ...[-.45, .45].map(x => chbChamfer(.2, .08, .56, { s: CHT.DGREY, c: .02 }).translate(x, -.04, 0))] }),
   'mod.strip': () => ({ h: [chbBox(1.2, .5, .1, { s: CHT.GUN, f: CHT.PINK }, CHGL.white, .7)] }),
   'mod.slab': () => ({ h: [chbBox(1.6, .3, .6, { s: CHT.ARMOR, t: CHT.ARMOR, f: CHT.HAZ })] }),
-  'mod.cab03': () => ({ h: [chbBox(.95, 2.3, .62, { s: CHT.GUN, f: CHT.CAB03, t: CHT.RUST }, CHGL.white, .35).translate(0, 1.15, 0), chbBox(1.05, .1, .72, { s: CHT.HAZ, t: CHT.GUN }).translate(0, 2.35, 0)] }),
+  'mod.cab03': () => ({ h: [chbChamfer(.95, 2.2, .62, { s: CHT.DGREY, f: CHT.CAB03, t: CHT.RUST, l: CHT.PVERT, r: CHT.PVERT, c: .04 }, { pulse: .35 }).translate(0, .08, 0), chbChamfer(1.03, .1, .7, { s: CHT.DGREY, f: CHT.PHAZ, c: .025 }), chbChamfer(1.05, .12, .72, { s: CHT.HAZ, t: CHT.DGREY, c: .03 }).translate(0, 2.28, 0)] }),
   'cable.hose': () => ({ c: chbCable(new THREE.Vector3(0, 2.4, 0), new THREE.Vector3(.5, 2.4, 0), { sag: 2.0, r: .055, collars: [.04, .3, .7, .96] }) }),
   'cable.cyan': () => ({ c: chbCable(new THREE.Vector3(0, 2.4, 0), new THREE.Vector3(.4, 2.4, 0), { sag: 1.8, r: .045, glow: CHGL.cyan, collars: [.04, .5, .96] }) }),
   'cable.pink': () => ({ c: chbCable(new THREE.Vector3(0, 2.4, 0), new THREE.Vector3(.45, 2.4, 0), { sag: 1.9, r: .06, glow: CHGL.pink, collars: [.04, .25, .75, .96] }) }),
   'env.console': () => { const h = [chbBox(.52, 1.0, .42, { s: CHT.GUN, f: CHT.CONSOLE, k: CHT.RUST }).translate(0, .5, 0), chbAt(chbBox(.95, .62, .1, { s: CHT.GUN, f: CHT.SCREEN }), 0, 1.25, .05, 0, -.42), chbAt(chbBox(.7, .06, .5, { s: CHT.GUN, t: CHT.CONSOLE }), 0, .96, .18, 0, .25)];
     return { h }; },
-  'env.desk': () => { const h = [chbBox(1.5, .08, .7, { s: CHT.HAZ, t: CHT.GUN }).translate(0, .82, 0), ...[-1, 1].map(s => chbBox(.1, .8, .6, CHT.GUN).translate(s * .68, .4, 0)), chbAt(chbBox(.9, .55, .08, { s: CHT.GUN, f: CHT.SCREEN }), 0, 1.38, -.15, 0, -.12),
-    chbBox(.08, .45, .08, CHT.GUN).translate(0, 1.05, -.2), chbAt(chbBox(.8, .04, .3, { s: CHT.GUN, t: CHT.CONSOLE }), 0, .88, .1, 0, .12), chbBox(.5, .5, .5, { s: CHT.GUN, f: CHT.FAN }).translate(.45, .25, -.05)]; return { h }; },
-  'env.server': () => ({ h: [chbBox(.8, 1.9, .7, { s: CHT.GUN, f: CHT.SERVER, t: CHT.GRATE, k: CHT.RUST }, CHGL.white, .45).translate(0, .95, 0), chbBox(.84, .08, .74, CHT.HAZ).translate(0, 1.94, 0)] }),
+  'env.desk': () => { const h = [chbChamfer(1.5, .08, .7, { s: CHT.DGREY, f: CHT.PHAZ, t: CHT.KDECK, c: .02 }).translate(0, .8, 0)]; /* (detail pass) two leg cabinets, a chamfered top with the key deck, a framed screen on a stand, a fan box */
+    for (const sx of [-1, 1]) h.push(chbChamfer(.32, .8, .6, { s: CHT.DGREY, f: sx < 0 ? CHT.PVENT : CHT.PVERT, c: .025 }).translate(sx * .58, 0, 0));
+    h.push(chbAt(chbChamfer(.95, .58, .07, { s: CHT.LGREY, f: CHT.KSCR, c: .03 }), 0, 1.08, -.2, 0, -.12), chbChamfer(.1, .26, .1, { s: CHT.DGREY, c: .02 }).translate(0, .88, -.24), chbChamfer(.42, .04, .24, { s: CHT.DGREY, c: .015 }).translate(0, .88, -.24));
+    h.push(chbChamfer(.46, .46, .46, { s: CHT.PURP, f: CHT.VFAN, t: CHT.VMESH, c: .03 }).translate(.95, 0, .05)); return { h }; },
+  'env.server': () => { const h = [chbChamfer(.8, 1.82, .7, { s: CHT.DGREY, f: CHT.SERVER, k: CHT.RUST, t: CHT.PVENT, l: CHT.PVERT, r: CHT.PVERT, c: .04 }).translate(0, .1, 0), chbChamfer(.88, .1, .78, { s: CHT.DGREY, f: CHT.PHAZ, c: .025 }), chbChamfer(.84, .08, .74, { s: CHT.DGREY, t: CHT.GRATE, c: .025 }).translate(0, 1.92, 0)]; /* (detail pass) plinth, cap, side light panels, handles, a cable port */
+    for (const sx of [-1, 1]) h.push(chbRail([[sx * .42, .7, .2], [sx * .47, .7, .2], [sx * .47, 1.3, .2], [sx * .42, 1.3, .2]], .018, CHT.ORNG));
+    h.push(chbChamfer(.26, .12, .2, { s: CHT.DGREY, f: CHT.CWIN, c: .02 }).translate(.2, 2.0, -.15)); return { h }; },
   'env.floorplate': () => ({ h: [chbBox(1.6, .04, 1.6, { s: CHT.GUN, t: CHT.TREAD }).translate(0, .02, 0)] }),
   'env.vent': () => ({ h: [chbBox(1.3, .7, .12, { s: CHT.GUN, f: CHT.GRATE })] }),
-  'env.fanbox': () => ({ h: [chbBox(.72, .72, .55, { s: CHT.GUN, f: CHT.FAN, t: CHT.RUST }).translate(0, .36, 0)] }),
+  'env.fanbox': () => ({ h: [chbChamfer(.72, .7, .55, { s: CHT.PURP, f: CHT.VFAN, t: CHT.VMESH, l: CHT.PURPBAR, r: CHT.PURPBAR, c: .035 }), chbChamfer(.76, .05, .58, { s: CHT.DGREY, c: .015 })] }),
   'env.lamp': () => ({ h: [chbBox(.7, .14, .3, { s: CHT.GUN, b: CHT.GLOW }, CHGL.warm, .0)] }),
   'env.pipes': () => { const h = [], cyl = (r, l, tile, glow) => { const c = new THREE.CylinderGeometry(r, r, l, 12, 1, true); chbTileUV(c, tile); return chbAttr(c, glow || CHGL.white); };
     for (const [x, r] of [[-.6, .22], [0, .14], [.45, .3]]) { h.push(cyl(r, 9, CHT.GUN).translate(x, 4.5, 0)); for (const y of [1.2, 3.4, 5.8, 8.0]) h.push(cyl(r * 1.25, .16, CHT.HAZ).translate(x, y, 0)); }
@@ -567,8 +571,8 @@ function chbBuild() { if (CHB.g) return CHB.g; const t0 = performance.now(), roo
     for (const [A, B, sag, o] of [[V(-2.4, 4.3, .3), V(-7.5, 6.0, -3), 1.6, {}], [V(2.4, 4.2, .2), V(7.6, 5.8, -2.5), 1.9, { r: .07 }], [V(-1.8, 4.7, -1.6), V(-5, 7.5, -7.5), 1.2, {}], [V(1.9, 4.6, -1.7), V(5.5, 7.2, -7.5), 1.5, { glow: CHGL.pinkS, r: .04 }],
       [V(-2.6, .05, .4), V(-3.3, .05, .3), 0, { r: .05, sway: 0 }], [V(2.5, .05, .6), V(3.4, .05, .5), 0, { r: .05, sway: 0 }]]) push(chbCable(A, B, Object.assign({ sag, collars: [.04, .5, .96] }, o))); });
   L('env', a => { chbPlace(a, 'env.kiosk', -3.05, 0, .6, .42); chbPlace(a, 'env.server', -4.3, 0, -1.6, .35); chbPlace(a, 'mod.cab03', -5.25, 0, -2.4, .5); chbPlace(a, 'env.fanbox', -4.7, 0, -.35, .4); chbPlace(a, 'env.fanbox', -4.7, .72, -.35, .3);
-    chbPlace(a, 'env.kiosk', 3.05, 0, .6, -.42); chbPlace(a, 'env.desk', 4.3, 0, 1.6, -.7); chbPlace(a, 'env.server', 4.4, 0, -1.6, -.4); chbPlace(a, 'env.server', 5.2, 0, -.8, -.6); chbPlace(a, 'mod.capsule.pink', 4.95, 0, .3, -.3);
-    chbPlace(a, 'mod.hazard', -3.1, .25, -1.5, .3); chbPlace(a, 'mod.hazard', 3.1, .25, -1.45, -.3); chbPlace(a, 'mod.tank', -5.2, 0, 1.0, .3); chbPlace(a, 'mod.tank', -5.9, 0, .1, .3); chbPlace(a, 'mod.tank', 5.6, 0, 1.5, -.3);
+    chbPlace(a, 'env.kiosk', 3.05, 0, .6, -.42); chbPlace(a, 'env.desk', 4.3, 0, 1.6, -.7); chbPlace(a, 'env.server', 4.4, 0, -1.6, -.4); chbPlace(a, 'env.server', 5.2, 0, -.8, -.6); chbPlace(a, 'mod.tank', 4.95, 0, .3, -.3, 1, [2.0, .35, 1.6]); /* (detail pass) the first-pass pink capsule is a pink tank now */
+    chbPlace(a, 'mod.hazard', -3.1, .04, -1.5, .3); chbPlace(a, 'mod.hazard', 3.1, .04, -1.45, -.3); chbPlace(a, 'mod.tank', -5.2, 0, 1.0, .3); chbPlace(a, 'mod.tank', -5.9, 0, .1, .3); chbPlace(a, 'mod.tank', 5.6, 0, 1.5, -.3);
     for (const [x, z] of [[-3.6, -.8], [3.6, -.6], [-2.2, 3.2], [2.2, 3.2], [0, -3.3], [-3.2, 2.3], [3.2, 2.0]]) chbPlace(a, 'env.floorplate', x, 0, z, 0); chbPlace(a, 'mod.grate', 0, .03, 3.9);
     for (const x of [-6, -2.2, 2.2, 6]) chbPlace(a, 'env.pipes', x, 0, -7.3, 0); for (const [x, y] of [[-4.2, 2.2], [4.0, 2.6], [-1.2, 1.4], [1.4, 1.6]]) chbPlace(a, 'env.vent', x, y, -7.35, 0); for (const [x, y] of [[-3.5, 1.2], [3.4, 1.0]]) chbPlace(a, 'mod.strip', x, y, -7.3, 0);
     for (const [x, z] of [[-3.5, -4.5], [3.5, -4.5], [0, -6.0]]) chbPlace(a, 'env.lamp', x, 7.6, z, 0); chbPlace(a, 'mod.cab03', 5.6, 0, -6.6, -.2); chbPlace(a, 'env.server', -6.2, 0, -6.4, .2); chbPlace(a, 'env.server', -5.4, 0, -6.7, .1); });
