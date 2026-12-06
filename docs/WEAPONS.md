@@ -88,6 +88,16 @@ Every bullet gun has three range rules (`GACC.g` in src/09_combat.js):
 - **Order**: the assist picks the direction first, then the cone is applied. So the assist steers the cone and a spray still misses at range: the hit chance falls as the cone outgrows the target. That is the "probability per range".
 - **Online**: the shooter decides the final direction and the stream carries it (netShot), so every phone sees the same shot.
 - **Perf PLAYER & MOVES**: SPREAD ON / OFF, FALLOFF ON / OFF (damage + assist fade), SPREAD x (a global multiplier, 0.25-2).
+- **Heroes only (fix after 1107; Colin: "on the ground using the minigun ... it's not hitting them as well")**:
+  - The VERTICAL auto-aim vs robots never fades with range: it is the control scheme. 1107 had faded it, which sent mid-range minigun fire over the targets.
+  - RANGE RULES HEROES ONLY (default ON): a shot with no hero in its assist cone (robots, enemies, props) gets 0.35x the cone, and no damage falloff unless it hits a hero. The full rules apply only vs heroes, so spray guns can't snipe heroes across the map.
+  - Minigun vs a strafing golem (hit fraction; 3 runs pooled at 20 / 30 m):
+
+    | | pre-1107 | 1107 | now |
+    |---|---|---|---|
+    | 10 m | 0.49-0.62 | 0.78 | 0.94-0.96 |
+    | 20 m | 0.58 | 0.44 | 0.55 |
+    | 30 m | 0.26 | 0.38 | 0.30 |
 
 Measured headless (5 s of fire at a bot strafing 6 m/s, hit fraction of shots; OFF = the old behaviour):
 

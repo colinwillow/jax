@@ -935,23 +935,26 @@ const WASSIST = { rpg: 0, homing: 0, grenade: 0, arc: 0 };
    The spread is applied AFTER the assist has picked the direction (fireBullet), so the assist steers the cone and a spray still misses at range: the hit
    chance falls as the cone outgrows the target. The shooter decides the direction (the online stream carries it), so every phone sees the same shot.
    Perf PLAYER & MOVES: SPREAD ON / OFF, FALLOFF ON / OFF, SPREAD x (jax.accsp / jax.accfo / jax.acck). */
-const GACC = { spread: true, fall: true, k: 1, st: {},
+const GACC = { spread: true, fall: true, k: 1, st: {}, heroOnly: true, pve: .35, vfade: false, /* (his, after 1107: "the minigun ... not hitting as well") RANGE RULES: HEROES ONLY -- a shot no hero assist picked (robots, enemies, props) gets pve x the cone and no falloff; the full rules only vs heroes */
   g: { pistol: { base: .006, bloom: .006, bmax: .025, rec: .12, eff: 25, far: 50, minK: .5, a0: 20, a1: 40 }, dual: { base: .008, bloom: .006, bmax: .03, rec: .12, eff: 22, far: 45, minK: .5, a0: 18, a1: 36 },
     uzi: { base: .03, bloom: .006, bmax: .07, rec: .25, eff: 14, far: 30, minK: .35, a0: 10, a1: 22 }, mg: { base: .022, bloom: .004, bmax: .06, rec: .2, eff: 18, far: 40, minK: .4, a0: 12, a1: 28 },
     rifle_auto: { base: .012, bloom: .003, bmax: .04, rec: .15, eff: 30, far: 60, minK: .5, a0: 18, a1: 40 }, rifle: { base: .0015, bloom: .004, bmax: .01, rec: .05, eff: 80, far: 140, minK: .7, a0: 40, a1: 90 },
     shotgun: { base: 0, bloom: 0, bmax: 0, rec: 1, eff: 10, far: 25, minK: .25, a0: 8, a1: 16 }, arc: { base: 0, bloom: 0, bmax: 0, rec: 1, eff: 25, far: 40, minK: .5, a0: 0, a1: 0 } } };
-try { const g = k => localStorage.getItem(k); if (g('jax.accsp') === '0') GACC.spread = false; if (g('jax.accfo') === '0') GACC.fall = false; const k = parseFloat(g('jax.acck')); if (k >= .25 && k <= 2) GACC.k = k; } catch (e) {}
+try { const g = k => localStorage.getItem(k); if (g('jax.accho') === '0') GACC.heroOnly = false; if (g('jax.accsp') === '0') GACC.spread = false; if (g('jax.accfo') === '0') GACC.fall = false; const k = parseFloat(g('jax.acck')); if (k >= .25 && k <= 2) GACC.k = k; } catch (e) {}
 const gaccG = w => GACC.g[w] || null;
 function gaccFade(w, d) { const A = gaccG(w); if (!A || !GACC.fall || !(A.a1 > 0)) return 1; return d <= A.a0 ? 1 : d >= A.a1 ? 0 : 1 - (d - A.a0) / (A.a1 - A.a0); }
 function gaccFall(w, d) { const A = gaccG(w); if (!A || !GACC.fall) return 1; return d <= A.eff ? 1 : d >= A.far ? A.minK : 1 - (1 - A.minK) * (d - A.eff) / (A.far - A.eff); }
+function gaccHeroAt(p) { if (typeof BOT !== 'undefined') for (const B of BOT.list) if (!B.down && B.root.visible && Math.hypot(p.x - B.pos.x, p.z - B.pos.z) < .9 && p.y > B.pos.y - .2 && p.y < B.pos.y + 2.1) return true;   /* a bot / versus hero where the bullet is: the range falloff applies */
+  return !!(NET.vs && typeof netPupAt === 'function' && netPupAt(p, .3)); }
 function gaccTick(dt) { for (const w in GACC.st) { const S = GACC.st[w], A = gaccG(w); if (A) S.b = Math.max(0, S.b - A.rec * dt); } }   /* the bloom recovers (10 update) */
 const _gacS1 = new THREE.Vector3(), _gacS2 = new THREE.Vector3(), _gacU = new THREE.Vector3();
-function gaccSpread(w, dir) { const A = gaccG(w); if (!A || !GACC.spread || !(A.base > 0)) return 0; const S = GACC.st[w] || (GACC.st[w] = { b: 0 }), cone = (A.base + S.b) * GACC.k;
+function gaccSpread(w, dir, kx = 1) { const A = gaccG(w); if (!A || !GACC.spread || !(A.base > 0)) return 0; const S = GACC.st[w] || (GACC.st[w] = { b: 0 }), cone = (A.base + S.b) * GACC.k * kx;
   S.b = Math.min(A.bmax, S.b + A.bloom); const r = cone * Math.sqrt(Math.random()), a = Math.random() * 6.283;   /* a uniform point in the cone */
   _gacS1.crossVectors(dir, Math.abs(dir.y) < .9 ? _gacU.set(0, 1, 0) : _gacU.set(1, 0, 0)).normalize(); _gacS2.crossVectors(dir, _gacS1);
   dir.addScaledVector(_gacS1, Math.cos(a) * r).addScaledVector(_gacS2, Math.sin(a) * r).normalize(); return cone; }
 setTimeout(() => { if (typeof perfRow !== 'function') return; const tg = (lbl, get, set, key) => { const b = document.createElement('button'), lb = () => b.textContent = lbl + ': ' + (get() ? 'ON' : 'OFF'); lb();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); set(!get()); lb(); try { localStorage.setItem(key, get() ? '1' : '0'); } catch (er) {} }); perfRow('PLAYER & MOVES', b); };
+  tg('RANGE RULES HEROES ONLY (robots: tight cone, no falloff)', () => GACC.heroOnly, v => GACC.heroOnly = v, 'jax.accho');
   tg('SPREAD (accuracy by range: cone + bloom per gun)', () => GACC.spread, v => GACC.spread = v, 'jax.accsp'); tg('FALLOFF (damage + assist fade with range)', () => GACC.fall, v => GACC.fall = v, 'jax.accfo');
   if (typeof perfStep === 'function') perfStep('SPREAD x (all guns)', () => GACC.k, v => { GACC.k = v; try { localStorage.setItem('jax.acck', v); } catch (er) {} }, .25, .25, 2, v => v.toFixed(2) + 'x'); }, 0);
 function gunAssistK(w = weapon()) { if (w === 'rifle' && typeof scopeE === 'function' && scopeE() > .5) return GUNS.rifle.assistScoped ?? 0; if (GUNS[w] && GUNS[w].assistK != null) return GUNS[w].assistK; return WASSIST[w] ?? 1; }
@@ -1107,7 +1110,7 @@ function safeMuzzle(m, dir, side = 1) { if (AFT.active) return m; /* (build 818)
   const off = _ls.subVectors(m, base); if (off.length() > MUZ.far || off.dot(d) < -.05) m.copy(base).addScaledVector(d, MUZ.out); return m; }
 function aimY(from, dir) {
   if (GF.local) { const lf = gfL(from, new THREE.Vector3()), ld = dir.clone().applyQuaternion(_gqi.copy(GF.Qd).invert()); aimPri(lf, ld, true); dir.copy(ld).applyQuaternion(GF.Qd); return; } // (build 238) her frame
-  const d0 = GACC.fall ? dir.clone() : null; aimPri(from, dir, false); if (d0 && XH.tgt && gaccG(weapon())) { const f = gaccFade(weapon(), XH.tgt.distanceTo(from)); if (f < 1) dir.copy(d0).lerp(dir, f).normalize(); } } /* ACCURACY BY RANGE: the vertical assist fades with distance, per gun */
+  const d0 = GACC.vfade ? dir.clone() : null; aimPri(from, dir, false); if (d0 && XH.tgt && gaccG(weapon())) { const f = gaccFade(weapon(), XH.tgt.distanceTo(from)); if (f < 1) dir.copy(d0).lerp(dir, f).normalize(); } } /* (his AIM RULE: the VERTICAL assist vs robots is the control scheme -- it never fades with range; 1107's fade is off: GACC.vfade, a debug flag kept only to measure what 1107 did) */
 function aimYL(from, dir) { aimPri(from, dir, true); }
 // (build 430, his: "a HIERARCHY of priorities: always ENEMIES (and players) first; under that, things with POWER-UPS in them (barrels, loot crates);
 // last, if you're shooting just above a BRICK, aim down and shoot the bricks -- it would be really bad if it accidentally aimed down at the bricks
@@ -2082,8 +2085,9 @@ try { const v = +localStorage.getItem('jax.bspd'); if (BSPD.opts.includes(v)) BS
 function fireBullet(from, dir, GN = GUNS.pistol) {
   const accW = Object.keys(GUNS).find(k => GUNS[k] === GN) || weapon(), acc0 = (GACC.spread || GACC.fall) && gaccG(accW) ? dir.clone() : null;
   let vsaPick = null; if (typeof vsaShot === 'function') try { vsaPick = vsaShot(from, dir, GN); } catch (e) {} /* (12) VERSUS AIM ASSIST: against a hero the shot bends to it, horizontally too */
+  const heroPick = !!vsaPick; /* RANGE RULES: a hero in the shot's cone */
   if (acc0 && vsaPick && GACC.fall) { const tp = vsaPick.T && (vsaPick.T.pt ? vsaPick.T.pt() : vsaPick.T.pos || vsaPick.T.p); const f = tp && tp.isVector3 ? gaccFade(accW, tp.distanceTo(from)) : 1; if (f < 1) { dir.copy(acc0).lerp(dir, f).normalize(); if (f <= 0) vsaPick = null; else vsaPick.gk = (vsaPick.gk ?? 1) * f * f * f; } }   /* ACCURACY BY RANGE: the hero assist fades with distance, per gun -- the bend by f, the in-flight steer (260 deg/s at full: it would pull a spray back on) by f^3 */
-  if (acc0) gaccSpread(accW, dir);   /* ...and the gun's cone + bloom AFTER the assist picked the direction */
+  if (acc0) gaccSpread(accW, dir, GACC.heroOnly && !heroPick ? GACC.pve : 1);   /* ...and the gun's cone + bloom AFTER the assist picked the direction */
   const m = new THREE.Mesh(bulGeo, bulMat); m.position.copy(from); m.lookAt(from.clone().add(dir)); m.scale.z = Math.sqrt(BSPD.mult); scene.add(m); /* a longer streak at speed */
   if (vsaPick) queueMicrotask(() => { const U = bullets[bullets.length - 1]; if (U && U.m === m) { U.vsa = vsaPick.T; U.vsaK = Math.min(1, vsaPick.gk ?? 1); } }); /* ...and steers to it in flight (12 vsaHome) */
   bullets.push({ m, accW: acc0 ? accW : null, seek: GN.seek || null, rf: GN.rf || 0, rfC: GN.rfC || null, rfMin: 1e9, o: from.clone(), v: dir.clone().multiplyScalar(GN.speed * BSPD.mult), age: 0, dmg: GN.dmg, life: GN.life || PISTOL.life * Math.min(1, 1.2 / BSPD.mult) /* (build 822) a release shot carries far enough for its lock */ }); lootShot(weapon(), bullets[bullets.length - 1], GN); const ptk = ptypeFire(bullets[bullets.length - 1], from, dir, GN) ? PTYPE.k : null; /* PISTOL TYPES (05g) */ /* (build 246) ammo + (247) the bullet power-ups (05g) */
@@ -2153,7 +2157,7 @@ function updateBullets(dt) { streakTick(dt);
     const U = bullets[i]; U.age += dt; if (U.vsa && typeof vsaHome === 'function') vsaHome(U, dt); if (U.seek) arcSeek(U, dt); /* (1029) the arc gun's bend */
     const n = Math.ceil(U.v.length() * dt / .2); _step.copy(U.v).multiplyScalar(dt / n);
     let hit = false; const dir = _step.clone().normalize();
-    for (let s = 0; s < n && !hit; s++) { U.m.position.add(_step); if (U.rfC && !aimGone(U.rfC)) U.rfMin = Math.min(U.rfMin, U.m.position.distanceTo(U.rfC.pt())); hit = bulletHit(U.m.position, dir, U.accW && GACC.fall ? U.dmg * gaccFall(U.accW, U.m.position.distanceTo(U.o)) : U.dmg); } /* ACCURACY BY RANGE: the falloff from the muzzle */
+    for (let s = 0; s < n && !hit; s++) { U.m.position.add(_step); if (U.rfC && !aimGone(U.rfC)) U.rfMin = Math.min(U.rfMin, U.m.position.distanceTo(U.rfC.pt())); hit = bulletHit(U.m.position, dir, U.accW && GACC.fall && (!GACC.heroOnly || gaccHeroAt(U.m.position)) ? U.dmg * gaccFall(U.accW, U.m.position.distanceTo(U.o)) : U.dmg); } /* ACCURACY BY RANGE: the falloff from the muzzle */
     if (U.rf && !U.rfDone && RF.last && (hit || U.age > (U.life || PISTOL.life))) { RF.last.res = (hit === 'golem' || hit === 'robot') && (!U.rfC || U.rfMin < (U.rfC.r || .6) + .6) ? 'HIT' : (hit === 'golem' || hit === 'robot') ? 'hit ANOTHER enemy (lock missed by ' + U.rfMin.toFixed(1) + ' m)' : !U.rfC ? 'miss (no lock: ' + (hit || 'nothing') + ')' : 'miss by ' + (U.rfMin < 1e8 ? U.rfMin.toFixed(1) : '?') + ' m' + (hit ? ' (stopped by ' + hit + ')' : ''); RF.last.min = U.rfMin; U.rfDone = 1; rfChip(); } /* (build 821) LAST SHOT */
     if (hit) { if (U.rf && (hit === 'golem' || hit === 'robot')) { HST.t = Math.max(HST.t, U.rf > 1 ? .085 : .05); RF.hitT = .25; } /* (build 820) a release shot that hits: a short hit-stop */ U.m.position.sub(_step); if (U.pt && typeof sfxGun === 'function') IMPMUTE = 1; try { impactFx(U.m.position, dir, hit); } finally { IMPMUTE = 0; } if (U.age < .06 && U.o) streak(U.o, U.m.position); /* a shot that hits at once still shows its line from the muzzle */ if (U.pt) ptypeHit(U, dir, hit); if (U.pw && lootHit(U, dir, hit)) hit = false; } /* (build 247) EXPLOSIVE / PIERCE (05g) */
     if (hit || U.age > (U.life || PISTOL.life)) { scene.remove(U.m); bullets.splice(i, 1); }
