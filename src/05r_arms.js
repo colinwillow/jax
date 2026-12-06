@@ -17,7 +17,7 @@
 // Perf panel (MISC): ARMS ON/OFF, ARM STRIPS, ARM CABLES, ARM IDLE, ARM SOUND, ARM SPARKS, ARM SHADOWS, ARM DEMO (?sb=armlab: the bench).
 // API: RARM.make(kind, { at, yaw, parent, cableFrom }) -> arm; arm.play(steps); arm.reachNow(p); RARM.tick(dt) (10_update). Debug: window.JAX.arms.
 const RARM = { on: true, strips: true, cables: true, idle: true, sfx: true, sparks: true, shadows: false, list: [], err: 0, t: 0,
-  lab: /[?&]sb=armlab\b/.test(location.search), row: /[?&]row=1\b/.test(location.search), KINDS: ['claw', 'grip3', 'hand', 'drill', 'laser', 'ring'] };
+  lab: /[?&]sb=armlab\b/.test(location.search), row: /[?&]row=1\b/.test(location.search), box: /[?&]box=1\b/.test(location.search), KINDS: ['claw', 'grip3', 'hand', 'drill', 'laser', 'ring'] };
 try { const o = JSON.parse(localStorage.getItem('jax.arms') || 'null'); if (o) for (const k of ['on', 'strips', 'cables', 'idle', 'sfx', 'sparks', 'shadows']) if (o[k] != null) RARM[k] = !!o[k]; } catch (e) {}
 function armsSave() { try { localStorage.setItem('jax.arms', JSON.stringify({ on: RARM.on, strips: RARM.strips, cables: RARM.cables, idle: RARM.idle, sfx: RARM.sfx, sparks: RARM.sparks, shadows: RARM.shadows })); } catch (e) {} }
 // ---- the palette (his sheet): light worn shells, gunmetal + dark internals, hot pink panels, orange joint rings, pink / cyan light
@@ -54,13 +54,15 @@ function raSlab(w, d, h, c = .3, bev = .018) { const s = new THREE.Shape(), cw =
   const g = new THREE.ExtrudeGeometry(s, { depth: Math.max(.001, h - 2 * bev), bevelEnabled: bev > 0, bevelThickness: bev, bevelSize: bev, bevelSegments: 1, curveSegments: 1 });
   g.rotateX(Math.PI / 2); g.translate(0, h / 2 - bev, 0); /* extrude axis -> -Y, centred: spans y = +h/2 .. -h/2 */
   const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 1.6, uv.getY(i) * 1.6); return g; }
-/* a JOINT DRUM along X (the swing axis): an orange outer ring, a dark disc, a hub -- both faces. r = radius, w = width across */
-function armJoint(r, w, parts, bone, ring = RAC.orange) {
-  parts.push([armXf(new THREE.CylinderGeometry(r * .92, r * .92, w, 18), 0, 0, 0, 0, 0, Math.PI / 2), bone, RAC.gun]);
-  for (const sx of [-1, 1]) { const lip = new THREE.LatheGeometry([new THREE.Vector2(r * .62, 0), new THREE.Vector2(r, 0), new THREE.Vector2(r * 1.04, .025), new THREE.Vector2(r * 1.0, .05), new THREE.Vector2(r * .62, .05)], 18);
-    parts.push([armXf(lip, sx * (w / 2 - .01), 0, 0, 0, 0, -sx * Math.PI / 2), bone, ring]);
-    parts.push([armXf(new THREE.CylinderGeometry(r * .62, r * .66, .04, 14), sx * (w / 2 + .02), 0, 0, 0, 0, Math.PI / 2), bone, RAC.hub]);
-    parts.push([armXf(new THREE.CylinderGeometry(r * .24, r * .3, .05, 10), sx * (w / 2 + .05), 0, 0, 0, 0, Math.PI / 2), bone, RAC.dark]); } }
+/* a JOINT HUB along X (the swing axis), his close-up (arm_claw_34 / _side): a dark drum, on each face a THIN orange ring inset round a dark centre cap */
+function armJoint(r, w, parts, bone, ring = RAC.orange, haz = false, y = 0) { const n0 = parts.length;
+  parts.push([armXf(new THREE.CylinderGeometry(r, r, w, 20), 0, 0, 0, 0, 0, Math.PI / 2), bone, RAC.dark]);
+  for (const sx of [-1, 1]) { const rg = new THREE.LatheGeometry([new THREE.Vector2(r * .56, 0), new THREE.Vector2(r * .58, .012), new THREE.Vector2(r * .72, .012), new THREE.Vector2(r * .74, 0)], 20);
+    parts.push([armXf(rg, sx * w / 2, 0, 0, 0, 0, -sx * Math.PI / 2), bone, ring]);
+    parts.push([armXf(new THREE.CylinderGeometry(r * .56, r * .56, .016, 16), sx * (w / 2 + .004), 0, 0, 0, 0, Math.PI / 2), bone, RAC.hub]);
+    parts.push([armXf(new THREE.CylinderGeometry(r * .88, r * .95, .02, 20), sx * (w / 2 - .006), 0, 0, 0, 0, Math.PI / 2), bone, RAC.gun]); }
+  if (haz) for (let k = 0; k < 5; k++) { const a = -.9 + k * .32; parts.push([armXf(new THREE.BoxGeometry(w * .34, .012, r * .16), w * .22, Math.cos(a) * r * 1.003, Math.sin(a) * r * 1.003, a, 0, .5), bone, RAC.orange]); }
+  if (y) for (let i = n0; i < parts.length; i++) parts[i][0].translate(0, y, 0); }
 function raStrip(parts, bone, x, y0, y1, z, k0, k1, col, w = .026, d = .016) { const g = new THREE.BoxGeometry(w, Math.abs(y1 - y0), d, 1, 4, 1); armXf(g, x, (y0 + y1) / 2, z);
   const p = g.attributes.position, K = new Float32Array(p.count); for (let i = 0; i < p.count; i++) { const f = (p.getY(i) - y0) / (y1 - y0); K[i] = k0 + (k1 - k0) * f; } g.userData.K = K; parts.push([g, bone, col, 'glow']); }
 // ---- THE RIG + its look. D = the arm's dimensions; kind = the tool. Returns { root, bones, body, glow, ... }
@@ -70,34 +72,34 @@ function raBuild(kind) { const D = ARMD, root = new THREE.Group(); root.name = '
   const mount = B('mount'), swivel = B('swivel'), shoulder = B('shoulder'), elbow = B('elbow'), wrist = B('wrist'), tool = B('tool');
   mount.add(swivel); swivel.add(shoulder); shoulder.position.y = -D.s0; shoulder.add(elbow); elbow.position.y = -D.L1; elbow.add(wrist); wrist.position.y = -D.L2; wrist.add(tool); tool.position.y = -D.lw;
   const bones = [mount, swivel, shoulder, elbow, wrist, tool], parts = [];
-  // MOUNT: the clamp under the ceiling ring + the swivel housing (dark, a pink band, an orange bearing ring)
-  parts.push([armXf(raSlab(.42, .42, .16, .28), 0, -.03, 0), mount, RAC.gun]);
-  parts.push([armXf(new THREE.CylinderGeometry(.19, .21, .24, 16), 0, -.2, 0), swivel, RAC.shell2]);
-  parts.push([armXf(new THREE.CylinderGeometry(.215, .215, .045, 16), 0, -.12, 0), swivel, RAC.orange]);
-  parts.push([armXf(new THREE.CylinderGeometry(.205, .205, .05, 16), 0, -.25, 0), swivel, RAC.pink]);
-  raStrip(parts, swivel, 0, -.14, -.3, .205, 0, .06, RAC.gCyan, .03, .02);
-  // the shoulder yoke: two cheeks hanging from the swivel, the big joint drum between them
-  for (const sx of [-1, 1]) parts.push([armXf(raSlab(.07, .3, .34, .25), sx * .2, -.36, 0), swivel, RAC.shell]);
-  armJoint(.25, .3, parts, shoulder);
-  // UPPER ARM: a chunky shell (light, worn), a dark spine, a pink panel each side, a pink strip down the back + a cyan one on the front
-  parts.push([armXf(raSlab(.26, .3, D.L1 - .42, .3), 0, -D.L1 / 2, 0), shoulder, RAC.shell]);
-  parts.push([armXf(raSlab(.3, .2, .5, .2), 0, -D.L1 * .42, -.06), shoulder, RAC.shell2]);
-  for (const sx of [-1, 1]) parts.push([armXf(raSlab(.02, .17, .42, .25, .006), sx * .142, -D.L1 * .5, .02), shoulder, RAC.pink]);
-  parts.push([armXf(raSlab(.12, .06, D.L1 - .3, .3, .01), 0, -D.L1 / 2, .16), shoulder, RAC.dark]);
-  raStrip(parts, shoulder, 0, -.3, -D.L1 + .3, .195, .08, .45, RAC.gPink, .03, .02);
-  raStrip(parts, shoulder, 0, -.32, -D.L1 + .34, -.162, .08, .45, RAC.gCyan, .022, .016);
-  // ELBOW + FOREARM (slimmer, a pink armour plate on the outside, a hydraulic ram along the inside)
-  armJoint(.19, .24, parts, elbow);
-  parts.push([armXf(raSlab(.2, .22, D.L2 - .32, .3), 0, -D.L2 / 2 - .02, 0), elbow, RAC.shell]);
-  parts.push([armXf(raSlab(.215, .1, .52, .3, .012), 0, -D.L2 * .45, .1), elbow, RAC.pink]);
-  parts.push([armXf(new THREE.CylinderGeometry(.03, .03, D.L2 - .45, 8), 0, -D.L2 / 2, -.14), elbow, RAC.steel]);
-  parts.push([armXf(new THREE.CylinderGeometry(.045, .045, .3, 8), 0, -.35, -.14), elbow, RAC.dark]);
-  raStrip(parts, elbow, .112, -.25, -D.L2 + .26, 0, .5, .82, RAC.gPink, .016, .05);
-  raStrip(parts, elbow, -.112, -.25, -D.L2 + .26, 0, .5, .82, RAC.gPink, .016, .05);
-  // WRIST: a small drum, the collar the tool turns in
-  armJoint(.12, .2, parts, wrist, RAC.orange);
-  parts.push([armXf(new THREE.CylinderGeometry(.1, .11, .12, 14), 0, -.13, 0), wrist, RAC.gun]);
-  parts.push([armXf(new THREE.CylinderGeometry(.115, .115, .03, 14), 0, -.19, 0), tool, RAC.orange]);
+  // MOUNT (his close-up): a big octagonal plate on the ceiling, pink light ARCS round its rim, a stepped dark collar the swivel turns in
+  parts.push([armXf(raSlab(.84, .84, .14, .29, .02), 0, .02, 0), mount, RAC.gun]);
+  parts.push([armXf(new THREE.CylinderGeometry(.34, .38, .07, 8), 0, -.08, 0, 0, Math.PI / 8), mount, RAC.dark]);
+  for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + .35, arc = new THREE.TorusGeometry(.39, .022, 4, 8, .9).rotateX(Math.PI / 2).rotateY(-a); arc.translate(0, -.03, 0);
+    const K = new Float32Array(arc.attributes.position.count).fill(.02 + k * .01); arc.userData.K = K; parts.push([arc, mount, RAC.gPink, 'glow']); }
+  parts.push([armXf(new THREE.CylinderGeometry(.2, .22, .2, 16), 0, -.2, 0), swivel, RAC.gun]);
+  parts.push([armXf(new THREE.CylinderGeometry(.23, .23, .03, 16), 0, -.13, 0), swivel, RAC.dark]);
+  for (const sx of [-1, 1]) parts.push([armXf(raSlab(.06, .2, .24, .25), sx * .19, -.34, 0), swivel, RAC.dark]);
+  // SHOULDER: the big hub (thin orange ring on each face, a HAZARD band over its top), a dark connector block, then the HOUSING
+  armJoint(.25, .32, parts, shoulder, RAC.orange, true);
+  parts.push([armXf(raSlab(.2, .22, .22, .25), 0, -.3, 0), shoulder, RAC.dark]);
+  parts.push([armXf(raSlab(.06, .12, .06, .3, .006), .11, -.3, .03), shoulder, RAC.gun]);
+  // the housing: light grey, chamfered, a dark window on its back, a HOT PINK panel down the far half of each side, orange hazard ticks
+  parts.push([armXf(raSlab(.29, .3, D.L1 - .58, .32), 0, -D.L1 / 2 - .06, 0), shoulder, RAC.shell]);
+  parts.push([armXf(raSlab(.08, .1, .1, .2, .006), 0, -.52, .15), shoulder, RAC.dark]);
+  for (const sx of [-1, 1]) { parts.push([armXf(raSlab(.022, .22, .42, .12, .006), sx * .15, -D.L1 * .66, -.015), shoulder, RAC.pink]);
+    for (let k = 0; k < 3; k++) parts.push([armXf(new THREE.BoxGeometry(.012, .1, .025), sx * .148, -D.L1 * .42 - k * .045, .08 - k * .02, .6), shoulder, RAC.orange]); }
+  parts.push([armXf(raSlab(.2, .12, .16, .3, .01), 0, -D.L1 + .2, -.05), shoulder, RAC.dark]);
+  raStrip(parts, shoulder, 0, -.36, -.6, .152, .08, .2, RAC.gPink, .05, .012);
+  // ELBOW + FOREARM: hub -> a dark link with a light under-plate -> (the wrist hub)
+  armJoint(.19, .26, parts, elbow);
+  parts.push([armXf(raSlab(.2, .2, D.L2 - .36, .3), 0, -D.L2 / 2, 0), elbow, RAC.gun]);
+  parts.push([armXf(raSlab(.18, .05, D.L2 * .5, .3, .008), 0, -D.L2 / 2, -.115), elbow, RAC.shell]);
+  parts.push([armXf(raSlab(.06, .03, .06, .3, .005), .101, -D.L2 / 2 + .1, .03, 0, 0, Math.PI / 2), elbow, RAC.dark]);
+  raStrip(parts, elbow, 0, -.3, -D.L2 + .3, .102, .5, .78, RAC.gPink, .022, .012);
+  // WRIST: the second hub, then the tool's collar
+  armJoint(.16, .24, parts, wrist, RAC.orange);
+  parts.push([armXf(new THREE.CylinderGeometry(.1, .11, .1, 14), 0, -.14, 0), wrist, RAC.dark]);
   const T = { fingers: [], tip: .3, spin: null, grip: 0 }; armTool(kind, tool, bones, parts, T, B); tool.scale.setScalar(ARMD.ts); T.tip *= ARMD.ts; /* the tools read bigger on his sheet */
   // ---- bind: every part into the arm's rest space, skinned rigidly to its bone
   root.add(mount); root.updateMatrixWorld(true); const bi = new Map(bones.map((b, i) => [b, i]));
@@ -114,16 +116,22 @@ function raBuild(kind) { const D = ARMD, root = new THREE.Group(); root.name = '
   return { root, bones, mount, swivel, shoulder, elbow, wrist, tool, body, glow, gm, T, tris: (body.geometry.index ? body.geometry.index.count : body.geometry.attributes.position.count) / 3 + glow.geometry.attributes.position.count / 3 }; }
 // ---- THE TOOLS (in the tool bone's frame, pointing -Y). Each sets T.tip (the working point's distance down the tool) + its moving bones.
 function armTool(kind, tool, bones, parts, T, B) {
-  if (kind === 'claw') { /* two hooked jaws on side hinges (his sheet, first in the row): they open in X */
-    parts.push([armXf(raSlab(.24, .16, .14, .3), 0, -.27, 0), tool, RAC.gun]);
-    parts.push([armXf(raSlab(.26, .1, .05, .3, .008), 0, -.21, 0), tool, RAC.pink]);
-    raStrip(parts, tool, 0, -.22, -.32, .082, .84, .9, RAC.gCyan, .05, .012);
-    for (const sx of [-1, 1]) { const f = B('jaw' + (sx > 0 ? 'R' : 'L')); f.position.set(sx * .09, -.33, 0); tool.add(f); bones.push(f); T.fingers.push({ b: f, ax: 'z', open: sx * .55, shut: -sx * .12 });
-      parts.push([armXf(new THREE.CylinderGeometry(.04, .04, .1, 10), 0, 0, 0, Math.PI / 2), f, RAC.orange]);
-      parts.push([armXf(raSlab(.06, .08, .2, .3, .008), sx * .02, -.1, 0, 0, 0, sx * .12), f, RAC.shell]);
-      parts.push([armXf(raSlab(.05, .07, .16, .3, .008), -sx * .015, -.25, 0, 0, 0, -sx * .45), f, RAC.shell2]);
-      parts.push([armXf(raSlab(.035, .06, .08, .3, .006), -sx * .07, -.33, 0, 0, 0, -sx * 1.1), f, RAC.dark]); }
-    T.tip = .55; return; }
+  if (kind === 'claw') { /* his close-up: a light WRIST COWL with a pink light pad, a small orange-ring KNUCKLE hub, two TWO-SEGMENT fingers with pink-lit tips */
+    parts.push([armXf(raSlab(.2, .2, .22, .32), 0, -.12, .02), tool, RAC.shell]);
+    parts.push([armXf(raSlab(.12, .1, .14, .3, .008), 0, -.12, .1), tool, RAC.shell2]);
+    raStrip(parts, tool, 0, -.06, -.18, .124, .84, .88, RAC.gPink, .09, .012);
+    parts.push([armXf(raSlab(.14, .16, .1, .3), 0, -.26, 0), tool, RAC.dark]);
+    armJoint(.07, .16, parts, tool, RAC.orange, false, -.34);
+    for (const sx of [-1, 1]) { const f = B('jaw' + (sx > 0 ? 'R' : 'L')), f2 = B('tip' + (sx > 0 ? 'R' : 'L')); f.position.set(0, -.34, sx * .07); tool.add(f); f.add(f2); f2.position.y = -.17; bones.push(f, f2);
+      T.fingers.push({ b: f, ax: 'x', open: -sx * .6, shut: sx * .12 }, { b: f2, ax: 'x', open: sx * .1, shut: sx * .5 });
+      parts.push([armXf(new THREE.CylinderGeometry(.035, .035, .1, 12), 0, 0, 0, 0, 0, Math.PI / 2), f, RAC.dark]);
+      parts.push([armXf(raSlab(.08, .075, .18, .3, .008), 0, -.09, sx * .02), f, RAC.shell]);
+      parts.push([armXf(raSlab(.06, .012, .08, .3, .003), 0, -.09, sx * .062), f, RAC.pink]);
+      raStrip(parts, f, 0, -.06, -.12, sx * .064, .9, .93, RAC.gPink, .04, .008);
+      parts.push([armXf(new THREE.CylinderGeometry(.03, .03, .09, 10), 0, 0, 0, 0, 0, Math.PI / 2), f2, RAC.dark]);
+      parts.push([armXf(raSlab(.07, .065, .14, .3, .008), 0, -.07, -sx * .01, -sx * .2), f2, RAC.shell]);
+      const tp = armXf(new THREE.ConeGeometry(.032, .09, 4), 0, -.17, -sx * .035, Math.PI - sx * .4, Math.PI / 4); const K = new Float32Array(tp.attributes.position.count).fill(.98); tp.userData.K = K; parts.push([tp, f2, RAC.gPink, 'glow']); }
+    T.tip = .62; return; }
   if (kind === 'grip3') { /* three hooked fingers at 120 deg round a round palm (second on his sheet): they close toward the axis */
     parts.push([armXf(new THREE.CylinderGeometry(.12, .1, .12, 14), 0, -.27, 0), tool, RAC.gun]);
     parts.push([armXf(new THREE.CylinderGeometry(.125, .125, .03, 14), 0, -.23, 0), tool, RAC.pink]);
@@ -266,7 +274,9 @@ RARM.make = function (kind = 'claw', o = {}) { const R = raBuild(kind), A = Obje
   const par = o.parent || scene; if (o.at) A.root.position.copy(o.at); if (o.yaw) A.root.rotation.y = o.yaw; par.add(A.root);
   A.tgt.copy(A.home); armIK(A, A.tgt, A.q); A.qt = A.q.slice(); armPose(A);
   /* its cables: from the ceiling (o.cableFrom: points in the MOUNT's frame; default a ring of three round the mount) to the upper arm / forearm */
-  if (RARM.cables) { const C = o.cables || [[new THREE.Vector3(.35, .1, .25), 'shoulder', new THREE.Vector3(0, -.55, .2), RAC.gCyan, .3, .55, .035], [new THREE.Vector3(-.3, .1, .3), 'elbow', new THREE.Vector3(0, -.3, -.15), RAC.gPink, .35, .62, .028], [new THREE.Vector3(0, .1, .42), 'elbow', new THREE.Vector3(.1, -.75, .05), RAC.gPink, .62, .8, .022]];
+  if (RARM.cables) { const C = o.cables || [ /* his close-up: two segmented conduits loop from the mount disc into the housing's inner side, pink bands near the arm end; + one ceiling feed to the forearm */
+      [new THREE.Vector3(.11, -.1, -.3), 'shoulder', new THREE.Vector3(.07, -.8, -.16), RAC.gPink, .8, .9, .042], [new THREE.Vector3(-.11, -.1, -.34), 'shoulder', new THREE.Vector3(-.07, -.66, -.16), RAC.gPink, .84, .93, .042],
+      [new THREE.Vector3(0, .05, .38), 'elbow', new THREE.Vector3(0, -.42, .11), RAC.gCyan, .45, .62, .024]];
     for (const [p0, bn, p3, col, g0, g1, r] of C) { const i = armCableAdd(col, g0, g1, r); if (i >= 0) A.cab.push({ i, p0, bone: A[bn], p3 }); } }
   A.play = steps => { A.steps.push(...steps); if (!A.cur) armNext(A); return A; }; A.stop = () => { A.steps.length = 0; A.cur = null; A.weld = 0; };
   RARM.list.push(A); return A; };
@@ -305,10 +315,10 @@ function armUpdate(A, dt) { const busy = armStep(A, dt); if (!busy && !A.cur && 
   if (A.cab.length) { A.root.updateMatrixWorld(); A.mount.updateMatrixWorld(); for (const C of A.cab) { const P = ACAB.P, b = C.i * 4;
       A.mount.localToWorld(P[b].copy(C.p0)); C.bone.localToWorld(P[b + 3].copy(C.p3)); const L = P[b].distanceTo(P[b + 3]);
       P[b + 1].copy(P[b]); P[b + 1].y -= L * .55; P[b + 2].copy(P[b + 3]); P[b + 2].y -= L * .35; ACAB.G[C.i].w = L * 1.15; } } }
-RARM.tick = function (dt) { if (!RARM.list.length && !IRIS.list.length && !ASPK.live.length) return; dt = Math.min(dt, 1 / 20); RARM.t += dt; let sp = 0, weld = 0;
+RARM.tick = function (dt) { if (!RARM.list.length && !IRIS.list.length && !LBOX.list.length && !ASPK.live.length) return; dt = Math.min(dt, 1 / 20); RARM.t += dt; let sp = 0, weld = 0;
   for (const A of RARM.list) { const vis = RARM.on; A.root.visible = vis; if (!vis) continue; armUpdate(A, dt); sp = Math.max(sp, A.speed); weld = weld || A.weld; }
   if (ACAB.mesh) { ACAB.mesh.visible = RARM.on && RARM.cables; ACAB.mesh.material.uniforms.uT.value = RARM.t; }
-  if (IRIS.list.length) sp = Math.max(sp, IRIS.tick(dt));
+  if (IRIS.list.length) sp = Math.max(sp, IRIS.tick(dt)); if (LBOX.list.length) sp = Math.max(sp, LBOX.tick(dt));
   armSparksTick(dt); armSndTick(sp, weld, dt); };
 // reach a point at once (no servo): for set-ups + the frames
 RARM.reachNow = function (A, p, app = null) { armLocal(A, p, A.tgt); A.app = app; armIK(A, A.tgt, A.q, app); A.qt = A.q.slice(); A.qv.fill(0); armPose(A); };
@@ -337,6 +347,7 @@ function armLabBuild() { if (ALAB.built) return; ALAB.built = true; const c = AL
   // her floor: a solid slab (STATIC) under the room, and she starts on it (the bench is a place to walk round, not only a camera)
   if (typeof STATIC !== 'undefined') STATIC.push({ min: new THREE.Vector3(c.x - 8, c.y - 1, c.z - 8), max: new THREE.Vector3(c.x + 8, c.y + .02, c.z + 8), m: null, surf: 'metal' });
   if (typeof player !== 'undefined' && player.pos) { player.pos.set(c.x - .5, c.y + .1, c.z + 4.5); if (player.vel) player.vel.set(0, 0, 0); }
+  if (RARM.box) { ALAB.row = true; man.visible = rack.visible = piece.visible = false; ALAB.boxes = ['drum', 'capsule', 'rail'].map((k, i) => { const X = LBOX.make(k, { at: new THREE.Vector3(c.x + (i - 1) * 1.6, c.y + .3, c.z + .9) }); X.landed = true; X.autoOpen = 2 + i * .6; return X; }); return; }
   if (RARM.row) { ALAB.row = true; man.visible = rack.visible = piece.visible = plat.visible = pl.visible = ring.visible = rl.visible = false;
     const beam = new THREE.Mesh(new THREE.BoxGeometry(7.4, .3, .5), dark); beam.position.set(0, 5.1, 0); g.add(beam);
     RARM.KINDS.forEach((k, i) => { const x = (i - 2.5) * 1.3, A = RARM.make(k, { at: new THREE.Vector3(c.x + x, c.y + 4.95, c.z), yaw: Math.PI / 2 + .25, home: new THREE.Vector3(-.15, -2.2, -1.25) }); ALAB.arms.push(A); A.gripT = .3; });
@@ -344,11 +355,13 @@ function armLabBuild() { if (ALAB.built) return; ALAB.built = true; const c = AL
   ALAB.iris = IRIS.make({ at: c.clone().add(ALAB.irisAt).setY(c.y + .02), r: .8, depth: 2.6 });
   const A = RARM.make('claw', { at: new THREE.Vector3(c.x + 1.5, c.y + 5, c.z), yaw: -Math.PI / 2, home: new THREE.Vector3(0, -1.5, -.9) }); ALAB.arms.push(A); }
 function armLabReset() { const P = ALAB.piece; ALAB.g.attach(P); P.position.set(1.15, 1.45 + .13, 1.05); P.rotation.set(0, -.6, 0); }
-function armLabDrops(dt) { const I = ALAB.iris; if (!I) return; ALAB.dropT -= dt; if (ALAB.dropT > 0 || I.st !== 'shut') return; ALAB.dropT = 7;
-  for (const L of ALAB.live.splice(0)) armLabGone(L); I.drop(ALAB.drops++ % 3 === 2 ? 'barrel' : 'crate', (I2, L) => { if (L) ALAB.live.push(L); }); }
+function armLabDrops(dt) { const I = ALAB.iris; if (!I) return; ALAB.dropT -= dt; if (ALAB.dropT > 0 || I.st !== 'shut') return; ALAB.dropT = 9;
+  for (const L of ALAB.live.splice(0)) armLabGone(L); const K = ['drum', 'capsule', 'rail', 'drum', 'capsule', 'crate', 'barrel']; I.autoOpen = 1.2; I.drop(K[ALAB.drops++ % K.length], (I2, L) => { if (L) ALAB.live.push(L); }); ALAB.dropT = 9; }
 function armLabGone(L) { try { if (L.g) { scene.remove(L.g); if (typeof PROPS !== 'undefined') { const i = PROPS.findIndex(R => R.g === L.g); if (i >= 0) { const R = PROPS[i]; R.alive = false; PROPS.splice(i, 1); const j = STATIC.indexOf(R.st); if (j >= 0) STATIC.splice(j, 1); } } }
+  if (L.x) { const X = L.x; X.root.parent && X.root.parent.remove(X.root); const i = LBOX.list.indexOf(X); if (i >= 0) LBOX.list.splice(i, 1); if (X.st0) { const j = STATIC.indexOf(X.st0); if (j >= 0) STATIC.splice(j, 1); } }
   if (L.b) { L.b.alive = false; const i = barrels.indexOf(L.b); if (i >= 0) barrels.splice(i, 1); if (L.b.m) scene.remove(L.b.m); } } catch (e) {} }
-function armLabLoop() { if (ALAB.row) return; const A = ALAB.arms[0]; if (!A || A.cur || A.steps.length) return; const g = ALAB.g, W = v => g.localToWorld(v.clone());
+function armLabLoop() { if (ALAB.boxes) { for (const X of ALAB.boxes) if (X.st === 'done' && X.t > 4) Object.assign(X, { st: 'idle', open: 0, k: 0, spinV: 0, landT: 0, t: 0 }); }
+  if (ALAB.row) return; const A = ALAB.arms[0]; if (!A || A.cur || A.steps.length) return; const g = ALAB.g, W = v => g.localToWorld(v.clone());
   const grab = W(new THREE.Vector3(1.15, 1.58 + .02, 1.05)), put = W(new THREE.Vector3(.28, 1.75, .05)), weld = W(new THREE.Vector3(.3, 1.65, .12));
   A.play([{ go: 'wait', t: .6 }, { go: 'reach', p: grab, up: .25, app: .15 }, { go: 'reach', p: grab, t: .45, arc: 0, app: .05 }, { go: 'grab', obj: ALAB.piece }, { go: 'wait', t: .25 },
     { go: 'reach', p: put, up: .1, arc: .45, app: .5 }, { go: 'place', p: put, t: .5, arc: 0, app: .55, into: ALAB.man }, { go: 'reach', p: weld, t: .4, arc: .05, app: .9 }, { go: 'weld', t: 1.8, floor: g.position.y + .3 },
@@ -411,6 +424,7 @@ IRIS.make = function (o = {}) { const r = o.r || .8, depth = o.depth || 2.6, n =
   const spillM = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false, uniforms: { uK: { value: 0 }, uT: { value: 0 }, uC: { value: new THREE.Color(0xff4fe0) }, uC2: { value: new THREE.Color(0x30f0ff) } },
     vertexShader: 'varying vec2 vU; varying vec3 vN, vV; void main() { vU = uv; vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
     fragmentShader: 'uniform float uK, uT; uniform vec3 uC, uC2; varying vec2 vU; varying vec3 vN, vV; void main() { float h = vU.y; float f = pow(1. - h, 2.2) * uK; float edge = pow(1. - abs(dot(vN, vV)), 1.5);\n float ripple = .75 + .25 * sin(h * 18. - uT * 6. + vU.x * 12.56);\n gl_FragColor = vec4(mix(uC2, uC, h) * f * (.25 + .75 * edge) * ripple * 1.6, 1.); }' });
+  if (!IRIS.spillMat) IRIS.spillMat = spillM;
   const spill = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.15, r * .95, 3.2, 20, 1, true), spillM); spill.position.y = 1.6 + .05; spill.name = 'irisSpill'; spill.renderOrder = 5; root.add(spill);
   const I = { root, r, W, depth, n, blades, rim, rimL, rimGm, shaft, ribM, lift, spill, spillM, ap: 0, apT: 0, apV: 0, lightK: 0, lightT: 0, liftY: -depth - .1, liftT: -depth - .1, st: 'shut', t: 0, load: null, kind: null, onDone: null, act: 0, pin, a1 };
   I.open = () => { I.apT = 1; I.lightT = 1; }; I.close = () => { I.apT = 0; I.lightT = 0; }; I.drop = (kind = 'crate', done) => irisDrop(I, kind, done);
@@ -422,10 +436,11 @@ function irisPose(I) { const n = I.n, r = I.r, sw = 2 * Math.asin(clamp(I.ap, 0,
   I.blades.instanceMatrix.needsUpdate = true; const vis = I.ap > .01 || I.lightK > .01 || I.liftY > -I.depth; I.shaft.visible = I.ribM.visible = I.lift.visible = vis; I.spill.visible = I.lightK > .01; }
 function irisDrop(I, kind, done) { if (I.st !== 'shut' && I.st !== 'idle') return false; I.kind = kind; I.onDone = done || null; I.st = 'warn'; I.t = 0; I.liftY = I.liftT = -I.depth - .1;
   const w = I.root.getWorldPosition(new THREE.Vector3());
-  if (kind === 'barrel' && typeof addBarrel === 'function') { addBarrel(w.x, w.z, w.y - I.depth); const b = barrels[barrels.length - 1]; I.load = { b, off: .55 }; }
+  if (kind === 'drum' || kind === 'capsule' || kind === 'rail') { const X = LBOX.make(kind, { at: new THREE.Vector3(w.x, w.y - I.depth, w.z) }); X.root.rotation.y = I.root.rotation.y; X.autoOpen = I.autoOpen; I.load = { x: X, off: 0 }; }
+  else if (kind === 'barrel' && typeof addBarrel === 'function') { addBarrel(w.x, w.z, w.y - I.depth); const b = barrels[barrels.length - 1]; I.load = { b, off: .55 }; }
   else { const g = typeof lootCrate === 'function' ? lootCrate(w.x, w.y - I.depth, w.z) : new THREE.Mesh(new THREE.BoxGeometry(.9, .9, .9), ARMMAT); I.load = { g, off: .45 }; }
   try { if (typeof sfxBeep === 'function' && RARM.sfx) sfxBeep(1200, .05); } catch (e) {} return true; }
-function irisLoadY(I, y) { const L = I.load; if (!L) return; const w = I.root.getWorldPosition(_iP); if (L.g) L.g.position.y = w.y + y + L.off; if (L.b) L.b.pos.y = w.y + y + L.off; }
+function irisLoadY(I, y) { const L = I.load; if (!L) return; const w = I.root.getWorldPosition(_iP); if (L.g) L.g.position.y = w.y + y + L.off; if (L.b) L.b.pos.y = w.y + y + L.off; if (L.x) L.x.root.position.y = w.y + y + L.off; }
 function irisTick(I, dt) { I.t += dt; const S = I.st, lift0 = -I.depth - .1, up = .35;
   if (S === 'warn' && I.t > .7) { I.st = 'open'; I.t = 0; I.open(); }
   if (S === 'open' && I.ap > .97) { I.st = 'rise'; I.t = 0; I.liftT = up; armClunk(.7); }
@@ -445,5 +460,123 @@ function irisTick(I, dt) { I.t += dt; const S = I.st, lift0 = -I.depth - .1, up 
 function irisLand(I) { const L = I.load; I.load = null; if (L && L.g && typeof PROPS !== 'undefined' && typeof STATIC !== 'undefined') { const p = L.g.position, y = p.y - .45;
     const st = { min: new THREE.Vector3(p.x - .45, y, p.z - .45), max: new THREE.Vector3(p.x + .45, y + .9, p.z + .45), m: null, surf: 'metal' }; STATIC.push(st);
     PROPS.push({ g: L.g, st, hp: 2, id: 'crate', alive: true, c: new THREE.Vector3(p.x, y + .45, p.z), home: p.clone(), test: 1 }); }
+  if (L && L.x && typeof STATIC !== 'undefined') { const X = L.x, p = X.root.position, h = X.kind === 'capsule' ? 1.4 : X.kind === 'rail' ? .6 : .9, hw = X.kind === 'rail' ? .55 : .5;
+    X.st0 = { min: new THREE.Vector3(p.x - hw, p.y, p.z - hw), max: new THREE.Vector3(p.x + hw, p.y + h, p.z + hw), m: null, surf: 'metal' }; STATIC.push(X.st0); X.landed = true; X.landT = 0; }
   if (I.onDone) try { I.onDone(I, L); } catch (e) {} }
 RARM.iris = IRIS; IRIS.tick = dt => { let sp = 0; for (const I of IRIS.list) sp = Math.max(sp, irisTick(I, dt)); return sp; };
+// ================================================================ HIS LOOT BOXES (images/reference/assembly_chamber/lootbox_drum.webp, lootbox_capsule.webp, crate_rail.webp:
+// "the last two are ideas for a loot box"): what rises through the IRIS.
+//  * DRUM (common): a chamfered purple-grey octagonal drum on a plinth, a pink neon ring on top (in a dark pipe ring, a cyan pad at the front), pink light
+//    slots on its sides, a dark front plate with HIS BUNNY + "03" + slashes, hazard stripes, an orange LATCH, cyan pads + a pink bar on the plinth.
+//  * CAPSULE (rare): the same base + a crown, a cyan GLASS TUBE between them with a holographic bunny turning inside.
+//  * RAIL CRATE: a purple equipment crate with a yellow pipe rail on top (a drop / set dressing variant).
+//  ONE RIG each (base > lid > ring, latch, glass): body + strips skinned (2 draws) + the front plate (1); the capsule adds the glass + the holo (2).
+//  OPEN (box.open(), or she walks up to it): the latch POPS, the ring spins up, the lid lifts + turns (the capsule's glass slides down into the base and
+//  the bunny rises), light spills out of it -- then the loot pops (05g lootRoll: the drum rolls the crate table twice, the capsule the tank table x3).
+const LBOX = { list: [], near: 1.7 };
+const LBC = { body: new THREE.Color(0x6f5a76), body2: new THREE.Color(0x85708c), dark: new THREE.Color(0x35293b), deep: new THREE.Color(0x241b29), orange: new THREE.Color(0xf0a020),
+  yellow: new THREE.Color(0xf2b31c), pink: RAC.gPink, cyan: RAC.gCyan };
+// the front plate's decal: his bunny (an angry face, two tall ears), "03", the slashes -- pink on a dark plate (one canvas, shared)
+const LBDECAL = (() => { const W = 128, H = 160, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d'); if (!g || !g.fillRect) return null;
+  g.fillStyle = '#2a2030'; g.fillRect(0, 0, W, H); g.strokeStyle = '#4a3a52'; g.lineWidth = 4; g.strokeRect(4, 4, W - 8, H - 8);
+  const pk = '#ff7ae6'; g.fillStyle = pk; g.save(); g.translate(64, 52);
+  for (const sx of [-1, 1]) { g.save(); g.translate(sx * 11, -18); g.rotate(sx * .18); g.beginPath(); g.ellipse(0, -12, 6.5, 17, 0, 0, 6.283); g.fill(); g.restore(); }
+  g.beginPath(); g.ellipse(0, 6, 22, 17, 0, 0, 6.283); g.fill(); g.fillStyle = '#2a2030';
+  for (const sx of [-1, 1]) { g.beginPath(); g.moveTo(sx * 15, 0); g.lineTo(sx * 5, 4); g.lineTo(sx * 13, 6); g.closePath(); g.fill(); }
+  g.beginPath(); g.moveTo(-3, 13); g.lineTo(3, 13); g.lineTo(0, 16); g.fill(); g.restore();
+  g.fillStyle = pk; g.font = 'bold 40px system-ui, sans-serif'; g.textAlign = 'center'; g.fillText('03', 64, 124);
+  for (let k = 0; k < 4; k++) { g.beginPath(); const x = 30 + k * 18; g.moveTo(x, 148); g.lineTo(x + 10, 136); g.lineTo(x + 16, 136); g.lineTo(x + 6, 148); g.fill(); }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+const LBHOLO = (() => { const N = 128, cv = document.createElement('canvas'); cv.width = cv.height = N; const g = cv.getContext('2d'); if (!g || !g.fillRect) return null; g.clearRect(0, 0, N, N);
+  g.fillStyle = '#8ff8ff'; g.save(); g.translate(64, 62); for (const sx of [-1, 1]) { g.save(); g.translate(sx * 12, -20); g.rotate(sx * .18); g.beginPath(); g.ellipse(0, -12, 7, 18, 0, 0, 6.283); g.fill(); g.restore(); }
+  g.beginPath(); g.ellipse(0, 6, 24, 18, 0, 0, 6.283); g.fill(); g.globalCompositeOperation = 'destination-out'; for (const sx of [-1, 1]) { g.beginPath(); g.moveTo(sx * 16, 0); g.lineTo(sx * 5, 4); g.lineTo(sx * 14, 6); g.closePath(); g.fill(); } g.restore();
+  g.globalCompositeOperation = 'source-over'; g.fillStyle = '#8ff8ff'; for (let k = 0; k < 4; k++) { const x = 36 + k * 15; g.beginPath(); g.moveTo(x, 116); g.lineTo(x + 8, 104); g.lineTo(x + 13, 104); g.lineTo(x + 5, 116); g.fill(); }
+  g.globalCompositeOperation = 'destination-out'; for (let y = 0; y < N; y += 4) { g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(0, y, N, 1.5); }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+const LBM = { decal: new THREE.MeshStandardMaterial({ map: LBDECAL, roughness: .55, metalness: .2, emissive: new THREE.Color(0xffffff), emissiveMap: LBDECAL, emissiveIntensity: .55 }),
+  glass: new THREE.MeshStandardMaterial({ color: 0x7ff6ff, transparent: true, opacity: .22, roughness: .1, metalness: .1, depthWrite: false, side: THREE.DoubleSide }),
+  holo: new THREE.MeshBasicMaterial({ map: LBHOLO, color: new THREE.Color(1.6, 1.6, 1.6), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }) };
+LBM.decal.name = 'lboxDecal'; LBM.glass.name = 'lboxGlass'; LBM.holo.name = 'lboxHolo';
+/* skin a parts list ([geo, bone, colour, 'glow'?]) onto a bone tree: body + strips, 2 SkinnedMeshes, one skeleton (the arms' recipe, for props) */
+function raSkin(root, rootBone, bones, parts, R = 1.2) { root.add(rootBone); root.updateMatrixWorld(true); const bi = new Map(bones.map((b, i) => [b, i]));
+  const geoOf = glow => { const L = []; for (const [g0, bone, col, kd] of parts) { if ((kd === 'glow') !== glow) continue; const g = armTag(g0.clone().applyMatrix4(bone.matrixWorld), col), n = g.attributes.position.count;
+      const si = new Uint16Array(n * 4), sw = new Float32Array(n * 4), j = bi.get(bone); for (let i = 0; i < n; i++) { si[i * 4] = j; sw[i * 4] = 1; }
+      g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
+      if (glow) { const K0 = g0.userData.K, idx = g0.index ? g0.index.array : null, K = new Float32Array(n); for (let i = 0; i < n; i++) K[i] = K0 ? K0[idx ? idx[i] : i] : .5; g.setAttribute('aK', new THREE.BufferAttribute(K, 1)); }
+      L.push(g); } return L.length ? mergeGeometries(L) : null; };
+  const skel = new THREE.Skeleton(bones), body = new THREE.SkinnedMesh(geoOf(false), ARMMAT); body.add(rootBone); root.add(body); body.bind(skel);
+  const gm = armGlowMat(), glow = new THREE.SkinnedMesh(geoOf(true), gm); root.add(glow); glow.bind(skel, body.matrixWorld);
+  for (const m of [body, glow]) { m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, R * .5, 0), R); m.castShadow = true; } glow.castShadow = false;
+  return { body, glow, gm, skel }; }
+/* an octagon-faced glow pad / strip on face k (0 = front +Z, counter-clockwise by 45 deg) of an octagon of apothem ap */
+function lbPad(parts, bone, ap, k, y, w, h, col, kk = .5) { const g = new THREE.BoxGeometry(w, h, .014); const a = k * Math.PI / 4; armXf(g, Math.sin(a) * (ap + .006), y, Math.cos(a) * (ap + .006), 0, a);
+  g.userData.K = new Float32Array(g.attributes.position.count).fill(kk); parts.push([g, bone, col, 'glow']); }
+function lbBox(parts, bone, ap, k, y, w, h, d, col) { const a = k * Math.PI / 4; parts.push([armXf(new THREE.BoxGeometry(w, h, d), Math.sin(a) * (ap + d / 2 - .01), y, Math.cos(a) * (ap + d / 2 - .01), 0, a), bone, col]); }
+function lbHaz(parts, bone, x, y, z, w, h, n = 3) { parts.push([armXf(new THREE.BoxGeometry(w, h, .012), x, y, z), bone, LBC.deep]);
+  for (let i = 0; i < n; i++) parts.push([armXf(new THREE.BoxGeometry(w / (n * 2), h * 1.25, .016), x - w / 2 + (i + .5) * w / n, y, z + .002, 0, 0, .7), bone, LBC.orange]); }
+LBOX.make = function (kind = 'drum', o = {}) { const root = new THREE.Group(); root.name = 'lbox_' + kind; const B = n => { const b = new THREE.Bone(); b.name = n; return b; };
+  const base = B('base'), lid = B('lid'), ring = B('ring'), latch = B('latch'), glass = B('glass'); base.add(lid); lid.add(ring); base.add(latch); base.add(glass);
+  const bones = [base, lid, ring, latch, glass], parts = []; const X = { kind, root, base, lid, ring, latch, glass, st: 'idle', t: 0, open: 0, spin: 0, spinV: 0, k: 0, holo: null, glassM: null, rolls: 0, top: 1 };
+  if (kind === 'drum' || kind === 'capsule') { const cap = kind === 'capsule', bodyTop = cap ? .5 : .66, ap = .45;
+    // the PLINTH: a wider octagon, a pink bar front + back, cyan pads at the diagonals
+    parts.push([armXf(raSlab(1.14, 1.14, .12, .29, .015), 0, .06, 0), base, LBC.body2]); parts.push([armXf(raSlab(1.04, 1.04, .05, .29, .01), 0, .145, 0), base, LBC.dark]);
+    lbPad(parts, base, .54, 0, .065, .3, .045, LBC.pink, .1); lbPad(parts, base, .54, 4, .065, .3, .045, LBC.pink, .6); for (const k of [1, 3, 5, 7]) lbPad(parts, base, .54, k, .065, .1, .03, LBC.cyan, .3);
+    // the DRUM body: octagonal, side panels with pink light slots, the dark front plate frame, hazard ticks, the latch seat
+    parts.push([armXf(raSlab(.92, .92, bodyTop - .17, .29, .016), 0, (bodyTop + .17) / 2, 0), base, LBC.body]);
+    for (const k of [1, 2, 6, 7, 3, 5]) { lbBox(parts, base, ap * .97, k, (bodyTop + .17) / 2, .24, bodyTop - .26, .04, LBC.body2); lbPad(parts, base, ap * .97 + .03, k, (bodyTop + .17) / 2 + .02, .05, (bodyTop - .17) * .5, LBC.pink, .2 + k * .1); }
+    lbBox(parts, base, ap, 0, cap ? .33 : .3, .3, cap ? .26 : .22, .045, LBC.body2); lbHaz(parts, base, -.1, .21, ap + .035, .12, .04, 2); lbHaz(parts, base, .1, .21, ap + .035, .12, .04, 2);
+    parts.push([armXf(new THREE.BoxGeometry(.08, .1, .03), 0, .34, ap + .045), latch, LBC.orange]); parts.push([armXf(new THREE.BoxGeometry(.045, .04, .035), 0, .34, ap + .05), latch, LBC.deep]); latch.position.set(0, .4, ap + .02);
+    for (const p of parts.slice(-2)) p[0].translate(0, -.4, -(ap + .02));
+    if (!cap) { /* the plate (decal) on the upper body, hazard ticks either side */ lbHaz(parts, base, -.2, .55, ap + .02, .1, .05, 2); lbHaz(parts, base, .2, .55, ap + .02, .1, .05, 2); }
+    // the LID (crown): a thick octagon band with 8 clamp blocks + light slots, the top disc, the dark PIPE RING with the pink NEON RING inside, a cyan pad at the front
+    const L0 = cap ? 1.12 : bodyTop; lid.position.y = L0;
+    parts.push([armXf(raSlab(1.02, 1.02, .14, .29, .016), 0, .07, 0), lid, LBC.body2]); parts.push([armXf(raSlab(.86, .86, .05, .29, .01), 0, .165, 0), lid, LBC.dark]);
+    for (let k = 0; k < 8; k++) lbBox(parts, lid, .5, k, .06, .14, .18, .05, k % 2 ? LBC.body : LBC.body2); for (const k of [1, 3, 5, 7]) lbPad(parts, lid, .55, k, .04, .06, .06, LBC.pink, .7);
+    if (cap) { parts.push([armXf(raSlab(.96, .96, .12, .29, .014), 0, -.06, 0), lid, LBC.body]); lbPad(parts, lid, .49, 0, -.06, .26, .03, LBC.pink, .8); }
+    ring.position.y = .22; parts.push([armXf(new THREE.TorusGeometry(.4, .05, 6, 24).rotateX(Math.PI / 2), 0, 0, 0), ring, LBC.dark]);
+    const nr = new THREE.TorusGeometry(.4, .028, 4, 32).rotateX(Math.PI / 2); nr.translate(0, .045, 0); { const p = nr.attributes.position, K = new Float32Array(p.count); for (let i = 0; i < p.count; i++) K[i] = (Math.atan2(p.getZ(i), p.getX(i)) / 6.283 + .5) * 1.4; nr.userData.K = K; } parts.push([nr, ring, LBC.pink, 'glow']);
+    parts.push([armXf(raSlab(.14, .1, .08, .3, .008), 0, .02, .42), ring, LBC.body2]); lbPad(parts, ring, .47, 0, .025, .08, .035, LBC.cyan, .4);
+    if (cap) { /* the GLASS: a tube (transparent) + light rings top and bottom, the holo bunny inside (a plane that turns) */
+      glass.position.y = .5; parts.push([armXf(new THREE.CylinderGeometry(.36, .36, .06, 16), 0, .03, 0), base, LBC.dark]);
+      const gr = new THREE.TorusGeometry(.31, .015, 4, 24).rotateX(Math.PI / 2); gr.translate(0, .07, 0); gr.userData.K = new Float32Array(gr.attributes.position.count).fill(.5); parts.push([gr, glass, LBC.cyan, 'glow']);
+      const gr2 = gr.clone(); gr2.translate(0, .5, 0); gr2.userData.K = gr.userData.K; parts.push([gr2, glass, LBC.pink, 'glow']);
+      const gm = new THREE.Mesh(new THREE.CylinderGeometry(.3, .3, .58, 20, 1, true), LBM.glass); gm.position.y = .5 + .33; gm.renderOrder = 4; root.add(gm); X.glassM = gm;
+      const ho = new THREE.Mesh(new THREE.PlaneGeometry(.42, .42), LBM.holo); ho.position.y = .5 + .33; ho.renderOrder = 6; root.add(ho); X.holo = ho;
+      const pl = new THREE.Mesh(new THREE.PlaneGeometry(.2, .1), LBM.decal); pl.position.set(0, 1.13 + .07, .5 + .056); root.add(pl); X.plate = pl; /* "03" on the crown (the decal's lower half) */
+      pl.geometry.attributes.uv.array.set([0, .32, 1, .32, 0, 0, 1, 0]); X.top = 1.5; }
+    else { const pl = new THREE.Mesh(new THREE.PlaneGeometry(.26, .32), LBM.decal); pl.position.set(0, .47, ap + .05); root.add(pl); X.plate = pl; X.top = .95; } }
+  else { /* RAIL CRATE: a purple box, a hinged lid, two latches, the yellow pipe rail on its back edge, pink light slots */
+    parts.push([armXf(raSlab(1.15, .7, .5, .12, .02), 0, .27, 0), base, LBC.body]); parts.push([armXf(raSlab(1.0, .72, .08, .12, .01), 0, .06, 0), base, LBC.dark]);
+    lbHaz(parts, base, .2, .1, .356, .34, .07, 4); { const g = new THREE.BoxGeometry(.2, .06, .014); armXf(g, -.3, .2, .358); g.userData.K = new Float32Array(g.attributes.position.count).fill(.3); parts.push([g, base, LBC.pink, 'glow']); }
+    { const g = new THREE.BoxGeometry(.014, .2, .14); armXf(g, .583, .3, .1); g.userData.K = new Float32Array(g.attributes.position.count).fill(.6); parts.push([g, base, LBC.pink, 'glow']); }
+    lid.position.set(0, .52, -.33); parts.push([armXf(raSlab(1.17, .72, .12, .12, .02), 0, .05, .33), lid, LBC.body2]);
+    for (const sx of [-1, 1]) { parts.push([armXf(new THREE.BoxGeometry(.18, .05, .07), sx * .3, .14, .33), lid, LBC.dark]); const g = new THREE.BoxGeometry(.12, .012, .03); armXf(g, sx * .3, .17, .33); g.userData.K = new Float32Array(g.attributes.position.count).fill(.7); parts.push([g, lid, LBC.pink, 'glow']); }
+    latch.position.set(0, .48, .36); for (const sx of [-1, 0, 1]) parts.push([armXf(new THREE.BoxGeometry(.06, .08, .03), sx * .38, 0, 0), latch, sx ? LBC.orange : LBC.orange]);
+    const pipe = (a, b2, r = .03) => { const d = b2.clone().sub(a), L = d.length(), g = new THREE.CylinderGeometry(r, r, L, 8); g.translate(0, L / 2, 0); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())); g.translate(a.x, a.y, a.z); parts.push([g, base, LBC.yellow]); };
+    const V = (x, y) => new THREE.Vector3(x, y, -.3); pipe(V(-.5, .5), V(-.5, 1.05)); pipe(V(.5, .5), V(.5, 1.05)); pipe(V(-.5, 1.05), V(.5, 1.05)); pipe(V(-.5, .8), V(.5, .8)); pipe(V(-.17, .5), V(-.17, 1.05), .025); pipe(V(.17, .5), V(.17, 1.05), .025);
+    for (const x of [-.3, .3]) { pipe(V(x - .1, 1.05), V(x - .1, 1.2), .025); pipe(V(x + .1, 1.05), V(x + .1, 1.2), .025); pipe(V(x - .1, 1.2), V(x + .1, 1.2), .025); }
+    X.top = .7; }
+  Object.assign(X, raSkin(root, base, bones, parts, 1.1)); X.body.name = 'lboxBody_' + kind; X.glow.name = 'lboxGlow_' + kind;
+  X.spill = new THREE.Mesh(new THREE.CylinderGeometry(.42, .34, 1.6, 16, 1, true), (() => { const m = IRIS.spillMat ? IRIS.spillMat.clone() : null; return m; })() || new THREE.MeshBasicMaterial({ visible: false }));
+  X.spill.position.y = X.top + .75; X.spill.visible = false; X.spill.renderOrder = 5; root.add(X.spill);
+  X.open = () => { if (X.st === 'idle') { X.st = 'unlatch'; X.t = 0; } }; if (o.at) root.position.copy(o.at); (o.parent || scene).add(root); LBOX.list.push(X); lboxPose(X); return X; };
+function lboxPose(X) { const f = X.open, cap = X.kind === 'capsule';
+  if (X.kind === 'rail') { X.lid.rotation.x = -f * 1.9; X.latch.rotation.x = Math.min(1, X.k * 3) * .9; }
+  else { X.lid.position.y = (cap ? 1.12 : .66) + f * (cap ? .3 : .28); X.lid.rotation.y = f * .5; X.ring.rotation.y = X.spin; X.latch.rotation.x = Math.min(1, X.k * 3) * 1.2;
+    if (cap) { X.glass.position.y = .5 - f * .52; X.glass.scale.y = 1; if (X.glassM) { X.glassM.position.y = .83 - f * .52; X.glassM.scale.y = Math.max(.02, 1 - f * .9); X.glassM.position.y = .5 + .29 * (1 - f * .9) + .04; } } } }
+function lboxTick(X, dt) { X.t += dt; const S = X.st;
+  if (X.landed) X.landT = (X.landT || 0) + dt; if (S === 'idle' && X.landed && X.autoOpen != null && X.landT > X.autoOpen) X.open();
+  if (S === 'idle' && X.landed && typeof player !== 'undefined' && player.pos && player.pos.distanceTo(X.root.getWorldPosition(_aP)) < LBOX.near) X.open();
+  if (S === 'unlatch') { X.k = Math.min(1, X.t * 2); if (X.t === dt || X.t < dt * 1.01) { armClunk(.5); try { if (RARM.sfx) sfxSet('ping', .25, 1.2, 1.4); } catch (e) {} } if (X.t > .35) { X.st = 'spin'; X.t = 0; } }
+  if (S === 'spin') { X.spinV = Math.min(14, X.spinV + dt * 22); if (X.t > .6) { X.st = 'lift'; X.t = 0; try { if (RARM.sfx && typeof sfxCrateOpen === 'function') sfxCrateOpen(); } catch (e) {} } }
+  if (S === 'lift') { X.open = Math.min(1, X.open + dt * 1.6); if (X.open >= 1) { X.st = 'loot'; X.t = 0; } }
+  if (S === 'loot' && X.t > .15) { const n = X.kind === 'capsule' ? 3 : X.kind === 'rail' ? 2 : 2, src = X.kind === 'capsule' ? 'tank' : 'crate'; const p = X.root.getWorldPosition(new THREE.Vector3()); p.y += X.top + .1;
+    for (let i = 0; i < n; i++) try { if (typeof lootRoll === 'function') lootRoll(p.clone().add(new THREE.Vector3(rand(-.15, .15), 0, rand(-.15, .15))), src); } catch (e) {} armSpark(p, 14, new THREE.Vector3(0, 1.5, 0)); X.st = 'done'; X.t = 0; }
+  if (S === 'done') X.spinV = Math.max(2, X.spinV - dt * 6);
+  X.spin += X.spinV * dt; const lit = S === 'lift' || S === 'loot' || (S === 'done' && X.t < 2.5) ? 1 : 0; X.lk = (X.lk || 0) + (lit - (X.lk || 0)) * (1 - Math.exp(-4 * dt));
+  if (X.spill.material.uniforms) { X.spill.visible = X.lk > .02; X.spill.material.uniforms.uK.value = X.lk * .8; X.spill.material.uniforms.uT.value = RARM.t; }
+  const U = X.gm.userData.U; U.uT.value = RARM.t * (1 + X.spinV * .2); U.uAct.value = .4 + (S !== 'idle' ? .6 : 0) + X.lk; U.uOn.value = RARM.strips ? 1 : 0;
+  if (X.holo) { X.holo.rotation.y += dt * 1.2; X.holo.position.y = .83 + X.open * .45 + Math.sin(RARM.t * 2) * .02; X.holo.material.opacity = 1; X.holo.visible = (Math.sin(RARM.t * 37) > -.85); }
+  lboxPose(X); return X.spinV * .2; }
+LBOX.tick = dt => { let sp = 0; for (const X of LBOX.list) sp = Math.max(sp, lboxTick(X, dt)); return sp; };
+RARM.lbox = LBOX;
