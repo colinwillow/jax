@@ -563,6 +563,7 @@ function update(dt) {
     taimTarget(Math.atan2(cx, back)); // (466) the cursor's 3-D point, from the camera just placed
     camLook.set(P.pos.x, P.pos.y + 1, P.pos.z);
   }
+  if (!selecting) try { hlaIK(dt); } catch (e) { if (!HLA.err) { HLA.err = 1; console.warn('landing arms', e); } } /* (07b) the hero landing owns BOTH arms: after every weapon solver */
   gravOut(P); rfTick(dt); scopeTick(dt); /* (build 891) the SNIPER SCOPE (09f) */ /* (build 822) the release reticle, drawn off the final camera (09 RF) */ // (build 226) back to the world; her body + the camera drawn through the field's turned frame. FLAT: returns at once
   timeTick(dt);
   sun.position.copy(P.pos).add(gravDirV(TIME.sunOff)); sun.target.position.copy(P.pos);

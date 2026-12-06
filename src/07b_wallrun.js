@@ -489,6 +489,29 @@ function heroLand(P, k) { if (!HERO.on) return;
     if (!soft) { const S = (1.6 + 1.6 * k) * (metal ? .8 : 1), m = new THREE.Mesh(new THREE.PlaneGeometry(S, S), new THREE.MeshBasicMaterial({ map: heroCrackTex(), transparent: true, depthWrite: false, opacity: metal ? .6 : .85, polygonOffset: true, polygonOffsetFactor: -2, color: metal ? 0x40302a : 0xffffff }));
       m.rotation.set(-Math.PI / 2, 0, rand(0, 6.283)); m.position.copy(g).setY(P.pos.y + .025); m.renderOrder = 2; scene.add(m); HERO.decals.push({ m, t: 0, life: 3.5 });
       while (HERO.decals.length > 6) { const d = HERO.decals.shift(); scene.remove(d.m); d.m.geometry.dispose(); d.m.material.dispose(); } } }); }
+/* LANDING ARMS (Colin, Dec 6: "whenever you're holding a rifle or something they don't really do the full stance, they just hold the rifle pose on the
+   ground. I want them to land and put BOTH arms out, even though they're holding the rifle in the right arm or the rocket launcher ... take it out or hold
+   it up ... a very dramatic landing, at least for a second or a split second, then you can get up, run away, go back to your rifle pose"). The crouch (hlIK)
+   ran BEFORE the weapon solvers (gun arm aim, the dual hold, the support-hand grip), which put both arms back on the gun. hlaIK runs LAST (10, just before
+   gravOut): both arms IK'd OUT -- the free arm wide and low toward the floor, the gun arm out to its side and a touch back, elbows soft -- in over
+   HLA.in s with the crouch, held HLA.hold s, then back to the weapon pose over HLA.out s; moving, firing, aiming or the landing's end lets go early (the
+   same .15 s blend). The guns hang off the hand bones, so they go wherever the arms go; the tube rides the shoulder as always. Every hero, every gun.
+   Perf PLAYER & MOVES: HERO LANDING ARMS FULL / OLD (jax.hla) + LANDING ARMS HOLD. */
+const HLA = { mode: 'FULL', hold: .8, in: .08, out: .15, freeOut: .78, freeDown: .55, freeBack: .12, gunOut: .86, gunDown: .18, gunBack: .22 };
+try { const o = JSON.parse(localStorage.getItem('jax.hla') || 'null'); if (o) { if (o.mode === 'OLD' || o.mode === 'FULL') HLA.mode = o.mode; if (o.hold >= .2 && o.hold <= 2) HLA.hold = o.hold; } } catch (e) {}
+const _hlaS = new THREE.Vector3(), _hlaT = new THREE.Vector3(), _hlaP = new THREE.Vector3();
+function hlaIK(dt) { const P = player; if (HLA.mode !== 'FULL' || !model || selecting) { P.hlaW = 0; return; }
+  const live = P.hrdT > 0 && !P.kd && !P.aflip; if (live && !P.hlaOn && P.hlDur - P.hrdT < .1) { P.hlaOn = 1; P.hlaT = 0; } /* a fresh landing */
+  if (!live) P.hlaOn = 0;
+  if (P.hlaOn) { P.hlaT += dt; if (P.hlaT > HLA.hold || input.move.lengthSq() > .09 || input.firing || input.aiming) P.hlaOn = 0; }
+  const want = P.hlaOn ? 1 : 0; P.hlaW = want ? Math.min(1, (P.hlaW || 0) + dt / HLA.in) : Math.max(0, (P.hlaW || 0) - dt / HLA.out); if (P.hlaW < .002) return;
+  const B = wrBones(); if (!B) return; const k = P.hlaW * P.hlaW * (3 - 2 * P.hlaW); model.updateMatrixWorld(true);
+  const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), rx = -fz, rz = fx;
+  for (const [sd, S] of [[-1, 'Left'], [1, 'Right']]) { const gun = sd > 0, up = B[S + 'Arm'], mid = B[S + 'ForeArm'], end = B[S + 'Hand'];
+    up.getWorldPosition(_hlaS); mid.getWorldPosition(_hlaT); end.getWorldPosition(_hlaP); const L = _hlaS.distanceTo(_hlaT) + _hlaT.distanceTo(_hlaP);
+    const out = (gun ? HLA.gunOut : HLA.freeOut) * L, dn = (gun ? HLA.gunDown : HLA.freeDown) * L, bk = (gun ? HLA.gunBack : HLA.freeBack) * L;
+    /* her pose frame (hlaIK runs inside the pose window: GFROOT identity) -- the arm's own shoulder + out / down / back */ _hlaT.set(_hlaS.x + rx * sd * out - fx * bk, _hlaS.y - dn, _hlaS.z + rz * sd * out - fz * bk);
+    _hlaP.set(-fx * .6, -.5, -fz * .6); /* the elbows back + down: soft, not locked */ wrLimb(up, mid, end, _hlaT, _hlaP, k); } }
 function heroTick(P, dt) { P.hlCam = (P.hlCam || 0) * Math.exp(-4 * dt); if (P.hlCam < .002) P.hlCam = 0;
   for (let i = HERO.decals.length - 1; i >= 0; i--) { const d = HERO.decals[i]; d.t += dt; const f = d.t > d.life - 1.5 ? Math.max(0, (d.life - d.t) / 1.5) : 1; d.m.material.opacity = (d.m.material.color.getHex() === 0xffffff ? .85 : .6) * f;
     if (d.t >= d.life) { scene.remove(d.m); d.m.geometry.dispose(); d.m.material.dispose(); HERO.decals.splice(i, 1); } } }
@@ -497,7 +520,12 @@ setTimeout(() => { const b = document.createElement('button'), l = () => b.textC
   perfStep('LANDING HEIGHT', () => HERO.h, x => { HERO.h = x; heroSave(); }, .5, 4, 20, x => x.toFixed(1) + ' m');
   perfStep('LANDING HOLD', () => HERO.hs, x => { HERO.hs = x; heroSave(); }, .1, .2, 2.5, x => x.toFixed(1) + ' s');
   const hb = document.createElement('button'), hl = () => hb.textContent = 'HAND PLANT: ' + (HERO.hand ? 'ON (the free hand flat on the floor)' : 'OFF'); hl();
-  hb.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HERO.hand = !HERO.hand; heroSave(); hl(); }); perfRow('PLAYER & MOVES', hb); }, 0);
+  hb.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HERO.hand = !HERO.hand; heroSave(); hl(); }); perfRow('PLAYER & MOVES', hb);
+  const hlaSave = () => { try { localStorage.setItem('jax.hla', JSON.stringify({ mode: HLA.mode, hold: HLA.hold })); } catch (e) {} };
+  const ab = document.createElement('button'), al = () => ab.textContent = 'HERO LANDING ARMS: ' + (HLA.mode === 'FULL' ? 'FULL (both arms out, the gun too)' : 'OLD (the gun pose held)'); al();
+  ab.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HLA.mode = HLA.mode === 'FULL' ? 'OLD' : 'FULL'; hlaSave(); al(); }); perfRow('PLAYER & MOVES', ab);
+  perfStep('LANDING ARMS HOLD', () => HLA.hold, x => { HLA.hold = x; hlaSave(); }, .1, .2, 2, x => x.toFixed(1) + ' s');
+  if (window.JAX) window.JAX.hla = { HLA, land: (k = 1) => { const P = player; P.dropPeak = 12; hlStart(P, k); return true; }, w: () => player.hlaW || 0 }; }, 0);
 
 // ---------------------------------------------------------------- THE BOOT DASH + SPRINT (build 552, his: "swiping forward on the left stick -- instead of the flip,
 // she BOOSTS forward with her boots. There's nowhere to really run in this game ... a little boost and then a bit of extra speed / momentum"). On the
