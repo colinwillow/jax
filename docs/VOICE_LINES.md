@@ -420,6 +420,20 @@ Wiring in step 2: a hero's def gets `vo: '<key>'`. `voicePlay` looks for `vo_<ke
 | `rh` | ROBOTHEAD | Liam – Energetic (+ robot filter) | `TX3LPaxmHKxFdv7VOQHJ` |
 | `ro` | ROACH | Gideon – Rugged, Gravelly (+ insect filter, whispered) | `q1h5HGdnfVxp4TXTJRNN` |
 
+**MOUSSA casting, round 2 (Colin: the closest was moussa_lasean; he wants LaSean-like variations, plus a fresh design: slightly deep, even-keeled, measured, calm, articulate, composed, a quiet strength; NOT street / slangy / cool-guy).** Each clip reads "Focus wins. … Rest now. … Who is next?". All 6 are first in VO AUDITION while MOUSSA is the hero.
+- **Voice Remix wasn't possible:** ElevenLabs only remixes your OWN custom voices (designed or cloned), not library voices, even when added to the account. LaSean was added for the try and then removed again; the account is unchanged. The LaSean "variations" are the same voice at different eleven_v3 settings + delivery tags.
+
+| file | source | measured character | id |
+|---|---|---|---|
+| `moussa_v2_1` | fresh design | deep-ish (~89 Hz), the most pauses, a little breathy, thoughtful | generated `uTcnTM3GK320V16apEGe` |
+| `moussa_v2_2` | fresh design | deep (~86 Hz), even and smooth, steady pacing | generated `bYvWdKPs0ytdClmpf2nX` |
+| `moussa_v2_3` | fresh design | the DEEPEST (~61 Hz, very low and resonant), the slowest, very even | generated `TXeueKWdlzRogaRRLP4A` |
+| `moussa_v2_4` | LaSean, natural stability, speed 0.9, [calm, measured] | ~119 Hz, slower, relaxed pauses | library `bQxW1c7YCr6VQgQhw8KX` |
+| `moussa_v2_5` | LaSean, robust stability, speed 0.88, [even, composed] | ~116 Hz, the narrowest pitch range = the most even-keeled | library `bQxW1c7YCr6VQgQhw8KX` |
+| `moussa_v2_6` | LaSean, creative stability, speed 0.92, [warm, thoughtful] | ~118 Hz, warmer lift, a bit livelier | library `bQxW1c7YCr6VQgQhw8KX` |
+
+If Colin picks a LaSean variation, his set is rendered with LaSean + those settings (a per-hero `speed` / `stability` in tools/vo_voices.json). If he picks a design, it's saved first.
+
 **MOUSSA casting (open; Colin: MOUSSA is a 24-year-old Black man).** A STAND-IN until his friend's voice clone arrives. Each clip reads three of his existing lines, all within the two-beat rule: "Focus wins. … Rest now. … Who is next?". All 9 are first in VO AUDITION while MOUSSA is the hero.
 - Voice Design (`eleven_ttv_v3`), pass A: *a young Black man around 24; confident, smooth, grounded; a warm mid-low voice, natural American delivery; relaxed and cool, quiet intensity in a fight.* Pass B: *the same age; more energetic, playful swagger, a brighter, livelier delivery; charismatic, a smile in the voice.*
 
