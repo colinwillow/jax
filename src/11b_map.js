@@ -129,6 +129,7 @@ function mapDraw(now) { const g = MAP.cx, d = MAP.dpr, S = MAP.size, RC = !!MAP.
   const dot = (x, z, col, r, rim) => { let X = sx(x, z) - Cx, Y = sy(x, z) - Cy; const L = Math.hypot(X, Y), M = Rp - r - 2; let out = 0; if (L > M) { X *= M / L; Y *= M / L; out = 1; }
     g.beginPath(); g.arc(X + Cx, Y + Cy, out ? r * .8 : r, 0, 6.2832); g.fillStyle = col; g.globalAlpha = out ? .6 : 1; g.fill(); if (rim) { g.lineWidth = 1; g.strokeStyle = 'rgba(0,0,0,.7)'; g.stroke(); } g.globalAlpha = 1; };
   if (MAP.en) for (const G of golems) { if (!G.alive || !G.pos) continue; if (Math.abs(G.pos.x - P.x) > MAP.R * 1.2 || Math.abs(G.pos.z - P.z) > MAP.R * 1.2) continue; dot(G.pos.x, G.pos.z, MAP.col.en, 1.8, 0); }
+  try { drnMapDraw(g, sx, sy, Cx, Cy, Rp, now); } catch (er) {} /* (1029) the RADAR DRONE's reveal (12c) */
   mapMarks(g, sx, sy, Cx, Cy, Rp, 1); try { gbMapMarks(g, sx, sy, Cx, Cy, Rp, 1); } catch (e) {} /* GUN BEACONS (05k) */
   try { for (const B of BOT.list) { if (B.down || !B.pos || (B.root && !B.root.visible) || !mapeShow(B, botHostile(BOT.you, B))) continue; dot(B.pos.x, B.pos.z, botHostile(BOT.you, B) ? MAP.col.foe : '#5affe0', 3, 1); } } catch (er) {}
   if (NET.on) for (const id in NET.peers) { const Q = NET.peers[id], dn = beaconDown(Q); if (!Q.model || ((!Q.model.visible || Q.down || Q.dn) && !dn) || !mapeShow(Q, NET.vs && !netMate(id))) continue; const M = Q.model.position; dot(M.x, M.z, dn ? '#ff3a4a' : mapPeerCol(id), 3.4, 1); }

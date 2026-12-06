@@ -237,6 +237,7 @@ function explode(p, R = 2.3, power = 1, launch = 1, knock = false, snd = 'boom',
   if (p.y < 1) for (let i = 0; i < 10; i++) spawnDebris(p.x + rand(-.5, .5), .1, p.z + rand(-.5, .5), rand(-5, 5), rand(5, 10), rand(-5, 5), jitter(0x5f4a30, .08), rand(.1, .25), rand(1.5, 3), 12);
 
   if (!nh) for (const G of golems) if (G.alive) { const d = Math.hypot(G.pos.x - p.x, G.pos.y + (G.cy || .6) - p.y, G.pos.z - p.z); if (d < R + (G.r || .9)) hurtGolem(G, 3, G.pos.clone().sub(p), p.clone()); enemyHitFx(G, 3, G.pos.clone().sub(p).normalize(), G.pos.clone().setY(G.pos.y + (G.cy || .6)).lerp(p, .35), !G.alive, { blast: 1 }); } // (build 180) the mesh flash + a kill's beat
+  if (!nh) try { drnBlast(p, R); } catch (e) {} /* (1029) drones in reach (12c) */
   if (nh) return;
   for (const PR of PROPS) if (PR.alive && PR.c.distanceTo(p) < R + .9) smashProp(PR, PR.c.clone().sub(p));
   // barrels in range light their fuse

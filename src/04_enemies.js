@@ -1319,9 +1319,9 @@ function mechThink(G, dt, d, dx, dz) { // the ranged PLASMA BOLT: wind-up (arm u
   if (G.wind > 0) { G.wind -= dt; const f = G.rig.armR.localToWorld(new THREE.Vector3(-.05, -.4, .25));
     if (Math.random() < .7) spark(f.clone().add(new THREE.Vector3(rand(-.4, .4), rand(-.4, .4), rand(-.4, .4))), f.clone().sub(new THREE.Vector3()).multiplyScalar(0).add(new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1))), .3, rand(.2, .35), Math.floor(rand(0, 4)), facE([1.6, .6, 2]), { drag: 4 });
     if (G.wind <= 0 && G._los === false) { G.scd = rand(...SH.cd) * .5; return; } /* (build 659) lost sight during the wind-up: no shot */
-    if (G.wind <= 0) { const aim = player.pos.clone().add(new THREE.Vector3(0, .9, 0)).sub(f).normalize(); mshots.push({ p: f, v: aim.multiplyScalar(SH.v), t: 0, by: G }); sfxSet('plasmaHit', .5, 1.3, 1.5); G.scd = rand(...SH.cd); G.aimHold = MARM.hold; G.aimKick = 1; /* the recoil kick + a beat held up (MARM) */ }
+    if (G.wind <= 0) { const aim = drnMechAim(G, f).sub(f).normalize(); /* (1029) a drone it wound up at, else her (12c) */ mshots.push({ p: f, v: aim.multiplyScalar(SH.v), t: 0, by: G }); sfxSet('plasmaHit', .5, 1.3, 1.5); G.scd = rand(...SH.cd); G.aimHold = MARM.hold; G.aimKick = 1; /* the recoil kick + a beat held up (MARM) */ }
     return; }
-  G.scd -= dt; if (G.scd <= 0 && d > SH.min && d < SH.max && G.state === 'chase' && G._los !== false) { G.wind = SH.wind; /* (build 659) only with line of sight (05d engAware) */ sfxSet('whoosh', .3, .6, .7); robotSfx('windup', G.pos, { who: 'M' }); }
+  G.scd -= dt; if (G.scd <= 0 && ((d > SH.min && d < SH.max && G.state === 'chase' && G._los !== false) || drnMechWant(G))) { G.wind = SH.wind; /* (1029) or a DRONE in reach (12c drnMechWant) */ /* (build 659) only with line of sight (05d engAware) */ sfxSet('whoosh', .3, .6, .7); robotSfx('windup', G.pos, { who: 'M' }); }
 }
 function updateMechShots(dt) { const P = player;
   for (let i = mshots.length - 1; i >= 0; i--) { const B = mshots[i]; B.t += dt; B.p.addScaledVector(B.v, dt);
@@ -1330,6 +1330,7 @@ function updateMechShots(dt) { const P = player;
     if (B.by && B.t > .08) { let ff = null; for (const G2 of golems) { if (G2 === B.by || !G2.alive || G2.drop > 0 || !G2.pos) continue; const cy = G2.pos.y + (G2.cy || (G2.h || 1.4) * .55);
         if (Math.hypot(B.p.x - G2.pos.x, B.p.z - G2.pos.z) < (G2.r || .55) + .2 && Math.abs(B.p.y - cy) < (G2.h || 1.4) * .6) { ff = G2; break; } }
       if (ff) { hurtGolem(ff, 1, B.v.clone().setY(0).normalize(), B.p.clone()); try { enemyHitFx(ff, 1, B.v.clone().normalize(), B.p.clone(), !ff.alive, { blast: true }); } catch (e) {} mechOops(B.by); B.dead = true; } } /* FRIENDLY FIRE (MLIFE) */
+    if (!B.dead && B.t > .05 && drnBolt(B)) B.dead = true; /* (1029) a drone in its path (12c) */
     const hitP = B.p.distanceTo(_v.copy(P.pos).setY(P.pos.y + .9)) < MECH2.shot.r && !P.kd, gnd = B.p.y < groundUnder(B.p.x, B.p.z, B.p.y + .5) + .05 || !!cellAt(B.p.x, B.p.y, B.p.z) || STATIC.some(S => !S.sky && B.p.x > S.min.x && B.p.x < S.max.x && B.p.y > S.min.y && B.p.y < S.max.y && B.p.z > S.min.z && B.p.z < S.max.z); /* (build 659) a bolt stops on blocks / walls */
     if (hitP || gnd || B.t > MECH2.shot.life || B.dead) {
       for (let q = 0; q < 12; q++) spark(B.p, new THREE.Vector3(rand(-4, 4), rand(0, 4), rand(-4, 4)), rand(.3, .5), rand(.3, .5), 8 + Math.floor(rand(0, 8)), facE([1.6, .6, 2]), { drag: 2.5 });

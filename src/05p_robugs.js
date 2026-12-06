@@ -105,7 +105,7 @@ function rbgPerksOff() { const b = RBG.b0; if (!b) return; HP.max = b.hp; JET.ma
 function rbgPerkWave() { const K = RBG.perks || {}; if (K.power) try { pwOn(K.power); } catch (e) {} if (K.nades) try { setCharges(K.nades); } catch (e) {} }
 function rbgPick(id) { const P = player, K = RBG.perks || (RBG.perks = {}); rbgCards(false); RBG.cardW = RBG.wave; sfxSet('powerup', .5, 1.1, 1.2); haptic(25); rbgScore('robugs_card', { card: id, wave: RBG.wave });
   if (id === 'tough') { HP.max += 2; P.hp = HP.max; try { hpDraw(); } catch (e) {} } else if (id === 'jet') { JET.max += 2; JET.fuel = JET.max; } else if (id === 'magnet') LOOT.magnet *= 1.6;
-  else if (id === 'power') { const ks = Object.keys(PWD).filter(k => k !== 'shield'); K.power = ks[Math.floor(Math.random() * ks.length)]; try { pwOn(K.power); } catch (e) {} hiveToast('POWER', PWD[K.power].name); }
+  else if (id === 'power') { const ks = Object.keys(PWD).filter(k => k !== 'shield' && !PWD[k].drone); K.power = ks[Math.floor(Math.random() * ks.length)]; try { pwOn(K.power); } catch (e) {} hiveToast('POWER', PWD[K.power].name); }
   else if (id === 'nades') { const ks = Object.keys(ORB_KINDS); K.nades = ks[Math.floor(Math.random() * ks.length)]; try { setCharges(K.nades); } catch (e) {} }
   else if (id === 'revive') { if (typeof NETRV !== 'undefined') NETRV.t = Math.max(.8, NETRV.t * .6); }
   else if (id === 'repair' || id === 'pulse') { if (RBG.guest) netEv('rbc', { c: id }); else rbgTeam(id); } }

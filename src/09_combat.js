@@ -1951,6 +1951,7 @@ function cellSurf(cl) { // the surface a block sounds like
 function bulletHit(p, dir, dmg = PISTOL.dmg) {
   if (NET.vs && netPupShot(p, dir, dmg)) return 'robot'; /* ONLINE VERSUS (11_net): the other player's puppet */
   if (BOT.list.length && botShot(p, dir, dmg)) return 'robot'; /* BOT PLAYERS (12_bots): a bot's body */
+  if (droneShot(p, dir, dmg)) return 'robot'; /* (1029) a DRONE (12c): hers / a bot's / another phone's, if it is hostile to the shooter */
   if (kasaShot(p)) return 'barrel';
   if (flyerShot(p)) return 'robot'; // (build 206) a flyer's bomb, held or dropped
   if (puzzleShot(p, dir, dmg)) return 'block_metal'; /* the puzzle kit: switches, boxes (05h) */

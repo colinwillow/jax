@@ -67,6 +67,7 @@ function netEvent(P, m) { const e = m.e;
   if (e === 'po') { const r = performance.now() - m.t; NET.ping = NET.ping ? Math.round(NET.ping * .6 + r * .4) : Math.round(r); return; }
   if (e === 'sh') { try { mapeFired(P); } catch (er) {} /* (J) they fired: on the map for a beat */ netLater(() => { netGhostShot(P, m); mapPing({ x: m.a[0], z: m.a[2] }, mapPeerCol(P.id)); }); return; }
   if (e === 'bm') { netLater(() => netBoomFx(m)); return; } if (e === 'tn') { netLater(() => netTunnelFx(m)); return; } /* (build 617) a slide tunnel's carved cells */
+  if (e === 'drn' || e === 'drnx' || e === 'drnh') { try { drnNetEv(P, m); } catch (er) { NET.err = 'drn ' + er.message; } return; } /* (1029) DRONES (12c) */
   if (typeof netEvent2 === 'function') netEvent2(P, m); }
 function netDrop(id) { const P = NET.peers[id]; if (!P) return; accDrop(P.acc); /* (963) her accessories (07d) */ if (P.model) scene.remove(P.model); if (P.tag) scene.remove(P.tag); for (const g of P.ghosts.values()) scene.remove(g); delete NET.peers[id]; }
 

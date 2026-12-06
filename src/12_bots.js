@@ -257,6 +257,7 @@ function botCands(B) { const out = [];
   if (ENEMY.on && !NET.freeze) { let n = 0; for (const G of golems) { if (!G.alive || G.drop > 0 || !G.pos) continue; const d = G.pos.distanceTo(B.pos); if (d > (BOT.pve ? BOTB.see : BOTB.golemR)) continue;
     out.push({ ref: G, p: G.pos, v: G.vel || _bZero, hp: G.hp || 3, h: G.cy || (G.h || 1.4) * .55, golem: true }); if (++n >= (BOT.pve ? 6 : 3)) break; } }
   netBotCands(B, out); /* ONLINE (11_net): the remote humans in a match */
+  try { drnBotCands(B, out); } catch (e) {} /* (1029) hostile DRONES (12c): a low-priority target, like a golem */
   return out; }
 const _bZero = new THREE.Vector3(), _bEye = new THREE.Vector3(), _bTp = new THREE.Vector3();
 // (I, Colin: "the AI just kind of knows where I am... it should only know where you are if it literally sees you") BOT SENSES: REAL. SIGHT = line of sight AND a
@@ -288,13 +289,13 @@ function botSense(B, sk) { const br = B.brain, mem = br.mem || (br.mem = new Map
   br.heard = null; for (let i = BOT.noise.length - 1; i >= 0; i--) { const N = BOT.noise[i]; if (BOT.t - N.t > 1.5) break; if (N.by === B || (N.by && !botHostile(B, N.by))) continue; if (N.p.distanceTo(B.pos) < BOTB.ear) { br.heard = N.jp || (N.jp = botJit(N.p)); break; } } } /* (I) heard: roughly where */
 // ---- the drops it wants (health when hurt, guns + ammo it is short of)
 function botLootGoal(B) { let best = null, bd = BOTB.loot; if (typeof drops === 'undefined') return null;
-  for (const D of drops) { if (!D.rest || D.pull) continue; const want = D.type === 'health' ? B.hp < HP.max * .8 : (D.type === 'weapon' || D.type === 'ammo') && D.sub in BOTB.ammo0 ? (B.ammo[D.sub] || 0) < BOTB.ammo0[D.sub] : false;
+  for (const D of drops) { if (!D.rest || D.pull) continue; const want = D.type === 'health' ? B.hp < HP.max * .8 : (D.type === 'weapon' || D.type === 'ammo') && D.sub in BOTB.ammo0 ? (B.ammo[D.sub] || 0) < BOTB.ammo0[D.sub] : drnBotWants(B, D); /* (1029) a drone when it has none (12c) */
     if (!want) continue; const d = D.m.position.distanceTo(B.pos) * (D.type === 'health' && B.hp < HP.max * .5 ? .5 : 1); if (d < bd) { bd = d; best = D; } }
   return best; }
 function botLootTake(B) { if (typeof drops === 'undefined') return; for (let i = drops.length - 1; i >= 0; i--) { const D = drops[i]; if (!D.rest || D.pull) continue; const p = D.m.position;
   if (Math.hypot(p.x - B.pos.x, p.z - B.pos.z) > BOTB.take || Math.abs(p.y - B.pos.y - .3) > 1.4) continue;
   if (D.type === 'health') { B.hp = Math.min(HP.max, B.hp + 3); B.tagDirty = 1; } else if ((D.type === 'weapon' || D.type === 'ammo') && D.sub in BOTB.ammo0) B.ammo[D.sub] = (B.ammo[D.sub] || 0) + AMMO_GIVE[D.sub] * (D.type === 'weapon' ? 2 : 1);
-  else if (D.type === 'volts') {} else if (D.type === 'power' && D.sub === 'shield') { B.shT = Math.min(PWD.shield.dur * 2, (B.shT || 0) + PWD.shield.dur); } /* ONLINE (11_net): a bot's SHIELD, drawn + streamed there */ else continue;
+  else if (D.type === 'volts') {} else if (D.type === 'power' && PWD[D.sub] && PWD[D.sub].drone) { if (!drnBotTake(B, D)) continue; } /* (1029) a DRONE: thrown at once (12c) */ else if (D.type === 'power' && D.sub === 'shield') { B.shT = Math.min(PWD.shield.dur * 2, (B.shT || 0) + PWD.shield.dur); } /* ONLINE (11_net): a bot's SHIELD, drawn + streamed there */ else continue;
   for (let q = 0; q < 8; q++) puff(p.clone(), new THREE.Vector3(rand(-2.5, 2.5), rand(.5, 3.5), rand(-2.5, 2.5)), rand(.2, .45), .08, .01, 0xffffff, LOOT.col[D.sub || D.type] || 0xffffff, true, 1, 2.5);
   drops.splice(i, 1); scene.remove(D.m); } }
 // ---- steering: feelers ahead of the body (the player's own overlaps)

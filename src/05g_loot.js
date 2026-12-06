@@ -10,9 +10,9 @@
 //  10 the update -> lootTick. Debug: window.JAX.loot (drop(type, sub), roll(src), AMMO, LOOT).
 const LOOT = { on: true, life: 30, magnet: 3.4, take: .75, grav: 20, volts: 0,
   tables: { // [what, weight]
-    crate: [['none', 10], ['volts', 32], ['ammo', 20], ['health', 11], ['power', 13], ['orb', 8], ['weapon', 6]],
-    tank: [['volts', 26], ['ammo', 26], ['health', 10], ['power', 18], ['orb', 10], ['weapon', 10]],
-    barrel: [['none', 36], ['volts', 28], ['ammo', 14], ['health', 9], ['power', 9], ['weapon', 4]],
+    crate: [['none', 10], ['volts', 32], ['ammo', 20], ['health', 11], ['power', 13], ['orb', 8], ['weapon', 6], ['drone', 3]],
+    tank: [['volts', 26], ['ammo', 26], ['health', 10], ['power', 18], ['orb', 10], ['weapon', 10], ['drone', 5]],
+    barrel: [['none', 36], ['volts', 28], ['ammo', 14], ['health', 9], ['power', 9], ['weapon', 4], ['drone', 2]], /* (1029) 'drone' x DRN.dropW / 3 (perf DRONE DROPS) */
     cell: [['none', 88], ['volts', 9], ['ammo', 2], ['health', 1]] },
   col: { volts: 0xffd84a, health: 0x5dff9a, rifle: 0xffa030, rifle_auto: 0x7dff3a, mg: 0xff7a20, shotgun: 0xff5a2a, uzi: 0x5affc8, arc: 0x7ff0ff, rpg: 0xff4a5a, homing: 0xff8a2a, pistol: 0x9effe0, dual: 0xff7ad0 } };
 const AMMO = { rifle: 20, rifle_auto: 80, rpg: 4, homing: 4 }; /* homing: one per VOLLEY (09 HOMING) */ // what she starts with (his guns stay testable; they run out now)
@@ -90,7 +90,9 @@ const PWD = {
   rapid: { name: 'RAPID', c: 0xffe23a, dur: 10, glyph: '≋', parts: [['bar', 0, .1, 0, 0, 0, 0], ['bar', 0, 0, 0, 0, 0, 0], ['bar', 0, -.1, 0, 0, 0, 0]] },
   spread: { name: 'SPREAD', c: 0xff3ad2, dur: 10, glyph: '⋔', parts: [['fan', 0, 0, 0, 0, 0, -Math.PI / 2], ['fan', 0, 0, 0, 0, 0, -Math.PI / 2 + .55], ['fan', 0, 0, 0, 0, 0, -Math.PI / 2 - .55]] },
   pierce: { name: 'PIERCE', c: 0xb48cff, dur: 12, glyph: '⟶', parts: [['needle', 0, 0, 0, 0, 0, Math.PI / 2]] },
-  shield: { name: 'SHIELD', c: 0x4aa8ff, dur: 8, glyph: '◎', parts: [['shell', 0, 0, 0, 0, 0, 0], ['core', 0, 0, 0, 0, 0, 0]] } };
+  shield: { name: 'SHIELD', c: 0x4aa8ff, dur: 8, glyph: '◎', parts: [['shell', 0, 0, 0, 0, 0, 0], ['core', 0, 0, 0, 0, 0, 0]] },
+  /* (1029) the DRONE power-ups (12c): thrown up from the rail, never a timed bullet mod (drone: 1 keeps them out of the random power roll + pwOn) */
+  radar: { name: 'RADAR DRONE', c: 0x3aff9a, dur: 20, glyph: '◉', drone: 1, parts: [['core', 0, 0, 0, 0, 0, 0]] } };
 const PW = { on: {}, max: 2, rapidK: .5, dmgK: 2.5, fastK: 1.9, pierceN: 3, spreadA: .13, boomR: 1.25, boomCd: .085, boomT: 0 };
 const PWGEO = { cube: new THREE.BoxGeometry(.24, .24, .24), ico: new THREE.IcosahedronGeometry(.17, 0), arrow: new THREE.ConeGeometry(.11, .26, 4), bar: new THREE.BoxGeometry(.34, .05, .1),
   fan: new THREE.ConeGeometry(.05, .3, 3).translate(0, .15, 0), needle: new THREE.OctahedronGeometry(.1, 0).scale(1, 3.2, 1), shell: new THREE.IcosahedronGeometry(.2, 1), core: new THREE.IcosahedronGeometry(.08, 0),
@@ -101,7 +103,7 @@ PWMAT.shield = new THREE.MeshBasicMaterial({ color: new THREE.Color(PWD.shield.c
 // the game's style a bit more, for all the power-ups"): one shared builder -- a small bevelled block canister in the game's painted-block language (a dark
 // metal body, chunky caps in the power's colour, a glowing core band through the middle with the power's GLYPH on both faces), spinning + bobbing like
 // every drop, the gold rim when she's near. POWERUP_MODELS[kind] = a function returning his custom beacon later (one line per type); null = the canister.
-const POWERUP_MODELS = { power: null, explosive: null, fast: null, rapid: null, spread: null, pierce: null, shield: null };
+const POWERUP_MODELS = { power: null, explosive: null, fast: null, rapid: null, spread: null, pierce: null, shield: null, radar: null };
 const PCAN = { body: bevTag(new THREE.BoxGeometry(.2, .3, .2)), capG: bevTag(new THREE.BoxGeometry(.26, .07, .26)), coreG: new THREE.BoxGeometry(.205, .12, .205), face: new THREE.PlaneGeometry(.15, .15),
   metal: new THREE.MeshStandardMaterial({ color: 0x2c2e3a, roughness: .5, metalness: .55 }), cap: {}, core: {}, icon: {} };
 function pcanGlyph(k) { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.font = '900 46px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(PWD[k].glyph, 32, 35);
@@ -202,7 +204,8 @@ function pwTick(dt) { const P = player;
 // card, a 3-D CANISTER (powerupModel) materializes at that screen point and arcs into her chest (pickFly) -> the splash, its NAME in the banner, the effect
 // on (pwOn), and a CHARGE SHELL on her own mesh (CHG: a fresnel copy of her skinned meshes in its colour, like the shield's) for as long as it lasts.
 // POWER DROPS (perf): how often power tokens roll (x INV.dropK; 3 for now, so he can play with it).
-const POWERUPS = {}; for (const k of ['explosive', 'rapid', 'power', 'spread', 'pierce', 'fast', 'shield']) { const D = PWD[k]; POWERUPS[k] = { id: k, name: D.name, c: D.c, col: '#' + new THREE.Color(D.c).getHexString(), dur: D.dur, glyph: D.glyph, icon: './images/ui/pw_' + k + '.webp', apply: () => pwOn(k), remove: () => pwOff(k) }; }
+const POWERUPS = {}; for (const k of ['explosive', 'rapid', 'power', 'spread', 'pierce', 'fast', 'shield', 'radar']) { const D = PWD[k]; POWERUPS[k] = { id: k, name: D.name, c: D.c, col: '#' + new THREE.Color(D.c).getHexString(), dur: D.dur, glyph: D.glyph, icon: './images/ui/pw_' + k + '.webp', apply: () => pwOn(k), remove: () => pwOff(k) }; }
+for (const k in POWERUPS) if (PWD[k].drone) Object.assign(POWERUPS[k], { drone: 1, apply: () => { if (!droneThrow(k)) INV.n[k] = (INV.n[k] || 0) + 1; }, remove: () => {} }); /* (1029) a DRONE: tapping it = she throws it up (12c) */
 const INV = { n: {}, side: 'left', dropK: 3, el: null, btn: {} };
 /* (779) his three badge sets: '' = COLOUR frames (default), '_p' = PINK frames, '_l' = LABELLED; perf POWER ICONS */ INV.sty = ''; try { const v = localStorage.getItem('jax.pwsty'); if (v === '_p' || v === '_l' || v === '_g') INV.sty = v; } catch (e) {} INV.op = .62; /* (785, his: 'too LOUD') smaller (40px) + semi-transparent; '_g' = the old GLASS glyph buttons */
 const pwIcon = id => './images/ui/pw_' + id + INV.sty + '.webp';
@@ -280,6 +283,7 @@ function invUse(id, b) { if (!(INV.n[id] > 0) || selecting || b._busy) return; I
   b._t.style.display = ''; b._tc.animate([{ strokeDashoffset: 138.2 }, { strokeDashoffset: 0 }], { duration: INV.charge * 1000, easing: 'ease-in', fill: 'forwards' }); sfxSet('powerup', .25, 1.6, 1.8);
   setTimeout(() => { const r = b.getBoundingClientRect(); b._busy = false; b._t.style.display = 'none'; b._tc.getAnimations().forEach(a => a.cancel());
     b.animate([{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(.4)', opacity: 0, offset: .4 }, { transform: 'scale(1)', opacity: 1 }], { duration: 700 });
+    if (U.drone) { U.apply(); lootToast(U.name + '!', U.c); haptic(20); invDraw(); return; } /* (1029) a drone: no tile into her chest -- she throws it (12c) */
     pwTileLaunch(id, r, () => { U.apply(); CHG.c.set(U.c); CHG.t = 1; lootToast(U.name + '!', U.c); if (!sfxSet('powerup', .65, 1.1, 1.25)) sfxPickup(); sfxSet('plasmaHit', .25, 1.5, 1.7); haptic(20); }); }, INV.charge * 1000); }
 // THE POWER TILE: one shared box geometry, his art on the two big faces, its colour round the edges; textures loaded once per icon
 const PWT = { live: [], geo: new THREE.BoxGeometry(.35, .35, .06), tex: {}, mats: {}, edge: {} };
@@ -625,13 +629,14 @@ function ammoHud() { const k = AMMO.rifle + ',' + AMMO.rifle_auto + ',' + AMMO.r
     let b = el.querySelector('.ammo'); if (!b) { b = document.createElement('span'); b.className = 'ammo'; b.style.cssText = 'position:absolute;right:2px;bottom:0;font:800 9px/1 system-ui;color:#fff;text-shadow:0 1px 2px #000;pointer-events:none'; el.style.position = 'relative'; el.appendChild(b); }
     b.textContent = AMMO[w]; el.style.opacity = AMMO[w] > 0 ? '' : '.35'; } }
 // ---- rolling + dropping
-function lootPick(src) { const T = LOOT.tables[src] || LOOT.tables.crate, W = (k, w) => k === 'power' ? w * INV.dropK : w; let s = 0; for (const [k, w] of T) s += W(k, w); let r = Math.random() * s; for (const [k, w] of T) { r -= W(k, w); if (r <= 0) return k; } return 'none'; } /* (inventory) POWER DROPS: the power weight x INV.dropK */
+function lootPick(src) { const T = LOOT.tables[src] || LOOT.tables.crate, W = (k, w) => k === 'power' ? w * INV.dropK : k === 'drone' ? w * DRN.dropW / 3 : w; let s = 0; for (const [k, w] of T) s += W(k, w); let r = Math.random() * s; for (const [k, w] of T) { r -= W(k, w); if (r <= 0) return k; } return 'none'; } /* (inventory) POWER DROPS: the power weight x INV.dropK */
 function lootRoll(p, src = 'crate') { if (!LOOT.on) return; const k = lootPick(src); if (k === 'none') return;
   const at = p.clone ? p.clone() : new THREE.Vector3(p.x, p.y, p.z);
   if (k === 'volts') { const n = src === 'cell' ? 1 + Math.floor(Math.random() * 2) : 3 + Math.floor(Math.random() * 5); for (let i = 0; i < n; i++) lootDrop('volts', at, null, i / n); }
   else if (k === 'ammo') lootDrop('ammo', at, lootAmmoGun());
   else if (k === 'weapon') lootDrop('weapon', at, pickOf(Math.random, ['rifle', 'rifle_auto', 'mg', 'shotgun', 'uzi', 'arc', 'rpg', 'homing']));
-  else if (k === 'power') lootDrop('power', at, pickOf(Math.random, Object.keys(PWD)));
+  else if (k === 'power') lootDrop('power', at, pickOf(Math.random, Object.keys(PWD).filter(q => !PWD[q].drone)));
+  else if (k === 'drone') lootDrop('power', at, droneRollKind()); /* (1029) a drone power-up (12c) */
   else if (k === 'orb') { const kind = pickOf(Math.random, ['plasma', 'cluster', 'vortex', 'plasma', 'cluster']), g = makeOrb(kind); g.position.copy(at).setY(at.y + .4); scene.add(g); ORBS.push({ g, kind, t: -1, drop: 1 }); }
   else lootDrop(k, at);
   if (k !== 'none') sfxSet('pop', .45, 1, 1.25); }
@@ -1347,7 +1352,7 @@ setTimeout(() => {
   roll(src = 'crate', n = 1) { const P = player, f = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)); for (let i = 0; i < n; i++) lootRoll(P.pos.clone().addScaledVector(f, 3), src); },
   LOAD, loadEquip, worldGun, gunCatch, GCAT, SHL, shellHit: (d = 2) => shellHit(player, d), PFL, pickFly, pfSock, jetNozzles, ring: (n, r) => lootRing(n, r), smash(i = 0) { const R = PROPS[i]; if (R) smashProp(R, null); return !!R; },
   get bullets() { return bullets; }, get lookMode() { return LOOK.mode; }, COMBO, combo(n = 6) { for (let i = 0; i < n; i++) comboKill(player.pos.clone().setY(1)); return COMBO.n; },
-  give(k = 'power') { if (PWD[k]) pwOn(k); return Object.keys(PW.on); }, PW, PWD, boom: (x, y, z) => boomHit(new THREE.Vector3(x, y, z)), JFB, VB, MG, MGF, INV, POWERUPS, CHG, get LONGX() { return LONG; }, SG, UZI, DBP, loadEquip: (g) => loadEquip(g, null, true), pickJet, JFLY, invFly: (k = 'explosive') => invAdd(k, player.pos.clone().setY(player.pos.y + 1)), invAdd: (k = 'explosive', n = 1) => { for (let i = 0; i < n; i++) invAdd(k); return INV.n; }, get mgv() { const V = typeof MGSND !== 'undefined' && MGSND.v; return V ? { k: V.k, done: V.done, srcs: V.srcs.length, looping: V.looping } : null; }, mgFlash: (x, y, z, dx, dy, dz) => mgFlash(new THREE.Vector3(x, y, z), new THREE.Vector3(dx, dy, dz).normalize()), PTYPE, ptype: (k) => { if (PTYPE.keys.includes(k)) PTYPE.k = k; return PTYPE.k; },
+  give(k = 'power') { if (PWD[k] && !PWD[k].drone) pwOn(k); return Object.keys(PW.on); }, PW, PWD, boom: (x, y, z) => boomHit(new THREE.Vector3(x, y, z)), JFB, VB, MG, MGF, INV, POWERUPS, CHG, get LONGX() { return LONG; }, SG, UZI, DBP, loadEquip: (g) => loadEquip(g, null, true), pickJet, JFLY, invFly: (k = 'explosive') => invAdd(k, player.pos.clone().setY(player.pos.y + 1)), invAdd: (k = 'explosive', n = 1) => { for (let i = 0; i < n; i++) invAdd(k); return INV.n; }, get mgv() { const V = typeof MGSND !== 'undefined' && MGSND.v; return V ? { k: V.k, done: V.done, srcs: V.srcs.length, looping: V.looping } : null; }, mgFlash: (x, y, z, dx, dy, dz) => mgFlash(new THREE.Vector3(x, y, z), new THREE.Vector3(dx, dy, dz).normalize()), PTYPE, ptype: (k) => { if (PTYPE.keys.includes(k)) PTYPE.k = k; return PTYPE.k; },
   soleFeet, soleAt, PWO, PWT, chargeFly, setCharges: (k = 'plasma') => setCharges(k),
   props: () => PROPS.map(R => ({ id: R.id, alive: R.alive, c: R.c.toArray().map(v => +v.toFixed(1)) })) }; }, 0);
 // ---- (957, his: "an ATTACHMENT-POINT standard, like the gun joints ... standard sockets so cosmetics can attach cleanly later"): THE ATTACH SOCKETS.
