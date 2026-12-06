@@ -82,10 +82,15 @@ function padHurt(P, dmg) { if (P.broken) return; P.hp = (P.hp ?? SKYP.hp) - dmg;
   setTimeout(() => { if (!skyPads.includes(P)) return; P.broken = false; P.hp = SKYP.hp; P.g.visible = true; STATIC.push(P.st); }, SKYP.back * 1000); }
 function padAt(p, pad = .25) { for (const P of skyPads) { if (P.broken || P.blocks) continue; const a = P.st.min, b = P.st.max; if (p.x > a.x - pad && p.x < b.x + pad && p.y > a.y - pad - .4 && p.y < b.y + pad && p.z > a.z - pad && p.z < b.z + pad) return P; } return null; }
 function skyUnload(ch) { for (const P of ch.skies || []) { scene.remove(P.g); if (P.sid) ANCHSID.delete(P.sid); const i = STATIC.indexOf(P.st); if (i >= 0) STATIC.splice(i, 1); const j = skyPads.indexOf(P); if (j >= 0) skyPads.splice(j, 1); } }
-function updateGolems(dt) {
-  const P = player;
-  for (const G of [...golems]) {
+// (the heat hunt, Colin Dec 6) GOLEMS SLEEP FAR: a golem more than GSL.far m from her ticks every GSL.every-th frame with the time banked (its own dt: the walk,
+// the waddle, the timers keep their pace); near: every frame, unchanged. The list is no longer copied every frame. Perf PERFORMANCE: GOLEM SLEEP.
+const GSL = { on: true, far: 70, every: 4 }; try { if (localStorage.getItem('jax.gsleep') === '0') GSL.on = false; } catch (e) {}
+const _gsList = [];
+function updateGolems(dtAll) { let dt = dtAll;
+  const P = player; _gsList.length = 0; for (const G of golems) _gsList.push(G);
+  for (const G of _gsList) {
     if (!G.alive || G.robot || G.kasa || G.wasp || G.flyer || G.centi) continue;
+    dt = dtAll; if (GSL.on && !(G.drop > 0) && !G.spider) { G.slAcc = (G.slAcc || 0) + dtAll; G.slK = (G.slK || 0) + 1; if (Math.hypot(P.pos.x - G.pos.x, P.pos.z - G.pos.z) > GSL.far && G.slK % GSL.every && G.slAcc < .3) continue; dt = G.slAcc; G.slAcc = 0; }
     try { enemyStride(G, G.spider ? 'spider' : G.mech ? 'mech' : 'golem'); } catch (e) {} /* (build 812) its footsteps, by distance covered */
     if (G.spider) { spiderUpdate(G, dt); continue; } // (the spider walker crawls on any surface: its own AI + movement, 05j)
     G.t += dt;
@@ -134,6 +139,7 @@ function updateGolems(dt) {
     if (!G.mech) G.body.scale.setScalar(1 + G.flash * .8); // (build 172, his: "the robot shouldn't do the cute squash")
     if (G.pos.y < -20) removeGolem(G);
   }
+  dt = dtAll;
   // THEY DON'T STACK INTO EACH OTHER (his, build 55): any two golems closer than GOLEM.space shove apart, half each, softly (a body width
   // per ~.15 s), never into a wall; a tiny nudge when they sit exactly on top of each other
   for (let a = 0; a < golems.length; a++) for (let c = a + 1; c < golems.length; c++) {
@@ -711,3 +717,6 @@ function portalArrive() { const P = PORTAL, pl = player;
 function portalTick(dt) { const P = PORTAL; if (!P.g) return; P.U.uT.value += dt; P.flare = Math.max(0, P.flare - dt * .9); P.U.uF.value = P.flare * P.flare;
   if (P.ring.visible) { const k = 1 - P.flare; P.ring.scale.setScalar(P.r * P.S * (1 + k * 2.6)); P.ring.position.z = P.disc.position.z + Math.cos(P.yaw) * k * 6;
     P.ring.u = .2 + .75 * (1 - P.flare); P.ring.a = Math.min(1, P.flare * 1.5); if (P.flare <= 0) P.ring.visible = false; } }
+
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'GOLEM SLEEP: ' + (GSL.on ? 'ON (> ' + GSL.far + ' m: 1/' + GSL.every + ' frames)' : 'OFF'); lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); GSL.on = !GSL.on; lb(); try { localStorage.setItem('jax.gsleep', GSL.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); if (window.JAX) window.JAX.GSL = GSL; }, 0);
