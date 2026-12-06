@@ -817,3 +817,13 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const save = () =>
   inp.addEventListener('input', () => { SPP.t = +inp.value; l(); lb(); save(); }); r.append(t, inp); perfRow('ONLINE', r);
   const k = document.createElement('button'), lk = () => k.textContent = 'RESPAWN SHIELD ENDS ON FIRE: ' + (SPP.brk ? 'ON (her first shot / swing drops it)' : 'OFF (the full time)'); lk(); k.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SPP.brk = !SPP.brk; lk(); save(); }); perfRow('ONLINE', k);
   const g = document.createElement('button'), lg = () => g.textContent = 'RESPAWN SHIELD LOOK: ' + (SPP.look ? 'THE SHIELD POWER-UP GLOW' : 'BLINK ONLY'); lg(); g.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SPP.look = !SPP.look; lg(); save(); }); perfRow('ONLINE', g); }, 0);
+// ---- (the heat hunt, Colin Dec 6) BOT ANIMATION SLEEPS: botAnim (the bots' animation blend + mixers) was ~0.2 ms a bot every frame. A bot off the screen (bodyCull's
+// bcOut) animates every BANIM.off-th frame, one far away (> BANIM.far m) every BANIM.mid-th, each with the time banked meanwhile (its timers + clips keep their
+// pace); on screen and near: every frame, unchanged. Perf PERFORMANCE: BOT ANIM SLEEP.
+const BANIM = { on: true, off: 4, mid: 2, far: 35, k: 0, skipped: 0 }; try { if (localStorage.getItem('jax.banim') === '0') BANIM.on = false; } catch (e) {}
+botAnim = (ba => function (B, dt) { if (!BANIM.on || B.remote) return ba.apply(this, arguments); B.anAcc = (B.anAcc || 0) + dt;
+  const off = !!(B.root && B.root.userData.bcOut), far = !off && Math.hypot(B.pos.x - player.pos.x, B.pos.z - player.pos.z) > BANIM.far, every = off ? BANIM.off : far ? BANIM.mid : 1;
+  B.anK = (B.anK || 0) + 1; if (every > 1 && B.anK % every && B.anAcc < .25) { BANIM.skipped++; return; }
+  const t = B.anAcc; B.anAcc = 0; return ba.call(this, B, t); })(botAnim);
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'BOT ANIM SLEEP: ' + (BANIM.on ? 'ON (off-screen 1/4, far 1/2)' : 'OFF'); lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BANIM.on = !BANIM.on; lb(); try { localStorage.setItem('jax.banim', BANIM.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); if (window.JAX) window.JAX.BANIM = BANIM; }, 0);
