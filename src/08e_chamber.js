@@ -6,9 +6,9 @@
 // No real lights (a new light recompiles every material on the stage): 4 FAKE neon lights in the hard-surface shader. Cables sway in the vertex shader,
 // strips pulse per vertex, holograms scroll + flicker in their shader -- per frame the CPU only sets a few uniforms.
 // The arms, the floor iris + the drop crates are the second worker's: they plug in at CHB.mount (+ CHB.cable / CHB.liveCable for hoses to a moving arm).
-// Switches (perf LOOK): TITLE CHAMBER (default OFF), CHAMBER Q, CHAMBER VIEW (TITLE / WIDE / KIT), CHB <layer> per layer. Sandbox: ?sb=chamber.
+// Switches (perf LOOK): TITLE CHAMBER (default ON since 1170), CHAMBER Q, CHAMBER VIEW (TITLE / WIDE / KIT), CHB <layer> per layer. Sandbox: ?sb=chamber.
 // Debug: JAX.chb.
-const CHB = { on: (() => { try { return localStorage.getItem('jax.chamber') === '1'; } catch (e) { return false; } })(), sb: /[?&]sb=chamber\b/.test(location.search),
+const CHB = { on: (() => { try { return localStorage.getItem('jax.chamber') !== '0'; } catch (e) { return true; } })(), sb: /[?&]sb=chamber\b/.test(location.search),
   q: (() => { try { return localStorage.getItem('jax.chbq') || 'HI'; } catch (e) { return 'HI'; } })(), view: 'TITLE', g: null, kitG: null, atlas: null, mats: null, live: false,
   U: { uT: { value: 0 }, uLP: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) }, uLC: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) }, uFL: { value: 1 } },
   lay: { ring: true, platform: true, beam: true, cables: true, holo: true, env: true, dress: true, back: true }, layers: {}, mount: {}, holoReg: {}, meshes: {}, err: 0, DECK: .82, RY: 3.6, wZoom: 1.4, printer: 'HIDE' };
