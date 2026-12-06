@@ -420,7 +420,7 @@ IRIS.make = function (o = {}) { const r = o.r || .8, depth = o.depth || 2.6, n =
     PB.push(gd(sector(R1 + .02, tab ? R3 : R2, a0, a1, tab ? .2 : .15, 0, .014), tab ? LBC.body2 : LBC.body));
     if (tab) { const am = armXf(new THREE.BoxGeometry(.09, .02, .045), Math.cos(ac) * (R1 + R3) / 2, .205, -Math.sin(ac) * (R1 + R3) / 2, 0, ac + Math.PI / 2); am.userData.k = .1; PG.push([am, LBC.orange.clone().multiplyScalar(1.6), .15 + k * .1]);
       const pb = armXf(new THREE.BoxGeometry(.16, .035, .012), Math.cos(ac) * (R3 + .004), .09, -Math.sin(ac) * (R3 + .004), 0, ac + Math.PI / 2); PG.push([pb, RAC.gPink, .3 + k * .1]); }
-    else { /* the hazard inlay: an annular plate on top, striped by triangle (yellow / dark) */ const hz = sector(R1 + .07, R2 - .05, a0 + .06, a1 - .06, .012, .15, 0).toNonIndexed(); armTag(hz, LBC.orange);
+    else { /* the hazard inlay: an annular plate on top, striped by triangle (yellow / dark) */ let hz = sector(R1 + .07, R2 - .05, a0 + .06, a1 - .06, .012, .15, 0); if (hz.index) hz = hz.toNonIndexed(); armTag(hz, LBC.orange);
       const p = hz.attributes.position, c = hz.attributes.color; for (let i = 0; i < p.count; i += 3) { let cx = 0, cz = 0; for (let j = 0; j < 3; j++) { cx += p.getX(i + j); cz += p.getZ(i + j); } cx /= 3; cz /= 3;
         const along = (-Math.sin(ac) * cx - Math.cos(ac) * cz) * 9 + (Math.cos(ac) * cx - Math.sin(ac) * cz) * 4; const col = (Math.floor(along) & 1) ? LBC.yellow : LBC.deep; for (let j = 0; j < 3; j++) c.setXYZ(i + j, col.r, col.g, col.b); }
       PB.push(hz); } }
@@ -458,7 +458,7 @@ IRIS.make = function (o = {}) { const r = o.r || .8, depth = o.depth || 2.6, n =
     fragmentShader: 'uniform float uK, uT; uniform vec3 uC, uC2; varying vec2 vU; varying vec3 vN, vV; void main() { float h = vU.y; float f = pow(1. - h, 2.2) * uK; float edge = pow(1. - abs(dot(vN, vV)), 1.5);\n float ripple = .75 + .25 * sin(h * 18. - uT * 6. + vU.x * 12.56);\n gl_FragColor = vec4(mix(uC2, uC, h) * f * (.25 + .75 * edge) * ripple * 1.6, 1.); }' });
   if (!IRIS.spillMat) IRIS.spillMat = spillM;
   const spill = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.15, r * .95, 3.2, 20, 1, true), spillM); spill.position.y = 1.6 + .05; spill.name = 'irisSpill'; spill.renderOrder = 5; root.add(spill);
-  const I = { root, r, W, depth, n, blades, rim, drive, rimL, rimGm, shaft, ribM, lift, spill, spillM, ap: 0, apT: 0, apV: 0, lightK: 0, lightT: 0, liftY: -depth - .1, liftT: -depth - .1, st: 'shut', t: 0, load: null, kind: null, onDone: null, act: 0, pin, a1 };
+  const I = { root, r, W, depth, n, blades, rim, drive, rimL, rimGm, shaft, ribM, lift, spill, spillM, ap: 0, apT: 0, apV: 0, lightK: 0, lightT: 0, liftY: -depth - .1, liftT: -depth - .1, st: 'shut', t: 0, load: null, kind: null, onDone: null, act: 0, pin };
   I.open = () => { I.apT = 1; I.lightT = 1; }; I.close = () => { I.apT = 0; I.lightT = 0; }; I.drop = (kind = 'crate', done) => irisDrop(I, kind, done);
   irisPose(I); IRIS.list.push(I); return I; };
 /* the aperture ap (0 shut .. 1 open) -> each blade's swing about its pin; ap -> the radius left open ~ r * ap */
