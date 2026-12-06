@@ -8,7 +8,7 @@
 // a melee, a knock-down, a swap or a weapon change ends it at once (a .12 s blend out). ~.75-1 s, at most one per CELE.gap s. Every hero by default:
 // it uses B.Right* (Mixamo names) + the weapon objects. LOCAL ONLY (the other phones do not see it). Perf: KILL CELEBRATION on / off + TEST per type.
 // The gun transforms are put back EARLY each frame (celeRestore, before the game poses the guns) and laid on LATE (celeApply), so nothing accumulates.
-const CELE = { on: true, gap: 2, last: -9, live: null, w: 0, saved: [], pend: null, outT: .12, hold: null, /* hold: a debug freeze at that fraction of the move (frames) */
+const CELE = { on: true, gap: 2, last: -9, live: null, w: 0, saved: [], pend: null, outT: .12, hold: null, want: -9, quiet: 0, win: 1.5, pause: .3, /* (1049) a kill QUEUES it: it starts once firing has paused CELE.pause s, within CELE.win s of the kill */ /* hold: a debug freeze at that fraction of the move (frames) */
   K: { toss: { d: .95, rel: .2, catch: .72, peak: .6, flips: 2, ax: 'z' }, toss2: { d: 1, rel: .2, catch: .74, peak: .62, flips: 2, ax: 'z', lag: .05 },
     heli: { d: 1, up: .22, down: .78, turns: 2 }, pump: { d: .8, n: 2, lift: .17, pitch: .62 }, arm: { d: .75, n: 2, lift: .1 } },
   map: { pistol: 'toss', uzi: 'toss', dual: 'toss2', rifle: 'heli', rifle_auto: 'heli', mg: 'heli', rpg: 'pump', homing: 'pump' },
@@ -17,9 +17,12 @@ try { if (localStorage.getItem('jax.cele') === '0') CELE.on = false; } catch (e)
 const celeKind = () => CELE.map[weapon()] || 'arm';
 const _ceA = new THREE.Vector3(), _ceB = new THREE.Vector3(), _ceQ = new THREE.Quaternion(), _ceM = new THREE.Matrix4(), _ceM2 = new THREE.Matrix4(), _ceM3 = new THREE.Matrix4(), _ceUp = new THREE.Vector3(0, 1, 0);
 const celeEase = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
-function celeStop() { const P = player; return !model || selecting || P.kd || P.mel || input.firing || P.swapT < SWAP.half * 2 || HOL.on; }
-function celeKill(force) { if (!force && (!CELE.on || clock - CELE.last < CELE.gap)) return false; if (celeStop() || flourLive() || (typeof GCAT !== 'undefined' && GCAT.live)) return false;
-  const k = force || celeKind(), K = CELE.K[k]; CELE.last = clock; CELE.live = { k, K, w: weapon(), t: 0, out: -1, snd: 0 };
+function celeStop() { const P = player; return !model || selecting || P.kd || P.mel || P.down || P.readyT > 0 || input.firing || P.swapT < SWAP.half * 2 || HOL.on; }
+// (1049, Colin never saw one: a kill almost always lands WHILE she is firing, and the old start refused then -- nothing was queued) -> a kill only notes the time;
+// celeApply starts it the first moment firing has paused CELE.pause s (and no melee / swap / knock-down), if that comes within CELE.win s of the latest kill
+function celeKill(force) { if (!force) { if (!CELE.on) return false; CELE.want = clock; return true; } return celeStart(force); }
+function celeStart(k) { if (celeStop() || flourLive() || (typeof GCAT !== 'undefined' && GCAT.live)) return false;
+  const K = CELE.K[k]; CELE.last = clock; CELE.live = { k, K, w: weapon(), t: 0, out: -1, snd: 0 };
   sfxSet('whoosh', .26, 1.25, 1.45); return true; }
 // the TEST button: onto that weapon type (put in her second slot if she does not carry it), then play it once the swap has settled
 function celeTest(k) { const w = CELE.test[k]; if (selecting || !model || (typeof BIKE !== 'undefined' && BIKE.ride)) return; if (HOL.on || weapon() !== w) { HOL.on = false; if (!LOAD.slots.includes(w)) LOAD.slots[1] = w; swapTo(WEAPONS.indexOf(w)); } CELE.pend = { k, t: 0 }; }
@@ -53,8 +56,9 @@ const _ceAx = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z:
 function celeToss(o, C, lag) { const K = C.K, tr = K.rel * K.d + lag, tc = K.catch * K.d + lag, s = (C.t - tr) / (tc - tr); if (s <= 0 || s >= 1) return;
   const k = C.out >= 0 ? Math.max(0, 1 - C.out / CELE.outT) : 1, h = 4 * K.peak * s * (1 - s) * k;
   celePut(o, _ceM.makeTranslation(0, h, 0).clone(), _ceAx[K.ax], -K.flips * 6.2832 * s * k); }
-function celeApply(dt) { const C = CELE.live, P = player;
-  if (CELE.pend) { CELE.pend.t += dt; const pd = CELE.pend; if (pd.t > 4) CELE.pend = null; else if (pd.t > .3 && !celeStop() && !flourLive() && weapon() === CELE.test[pd.k]) { CELE.pend = null; CELE.last = -9; celeKill(pd.k); } }
+function celeApply(dt) { const C = CELE.live, P = player; CELE.quiet = input.firing ? 0 : CELE.quiet + dt;
+  if (CELE.want > -9 && !C) { if (clock - CELE.want > CELE.win || !CELE.on) CELE.want = -9; else if (CELE.quiet >= CELE.pause && clock - CELE.last >= CELE.gap && celeStart(celeKind())) CELE.want = -9; }
+  if (CELE.pend) { CELE.pend.t += dt; const pd = CELE.pend; if (pd.t > 4) CELE.pend = null; else if (pd.t > .3 && !celeStop() && !flourLive() && weapon() === CELE.test[pd.k]) { CELE.pend = null; CELE.last = -9; celeStart(pd.k); } }
   if (!C) return;
   if (C.out < 0 && (celeStop() || weapon() !== C.w)) C.out = 0;   // straight out: a shot, a melee, a knock-down, a swap
   C.t += dt; if (C.out >= 0) C.out += dt; if (CELE.hold != null) { C.t = CELE.hold * C.K.d; C.out = -1; }
@@ -79,4 +83,4 @@ setTimeout(() => { try { if (typeof perfRow !== 'function') return;
   for (const [k, lab] of [['toss', 'PISTOL'], ['toss2', 'DUAL'], ['heli', 'RIFLE'], ['pump', 'LAUNCHER'], ['arm', 'ARM PUMP']]) { const t = document.createElement('button'); t.textContent = 'TEST ' + lab;
     t.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); celeTest(k); }); row.append(t); }
   perfRow('PLAYER & MOVES', row); } catch (e) {} }, 0);
-if (window.JAX) window.JAX.cele = { CELE, wpn: () => weapon(), hol: () => HOL.on, play: k => { CELE.last = -9; return celeKill(k || celeKind()); }, test: celeTest };
+if (window.JAX) window.JAX.cele = { CELE, wpn: () => weapon(), hol: () => HOL.on, play: k => { CELE.last = -9; return celeStart(k || celeKind()); }, test: celeTest };
