@@ -628,15 +628,25 @@ try { const o = JSON.parse(localStorage.getItem('jax.armwork') || 'null'); if (o
 function armChamberFree() { for (const A of ACH.arms) { const i = RARM.list.indexOf(A); if (i >= 0) RARM.list.splice(i, 1); for (const C of A.cab) { ACAB.free.push(C.i); const b = C.i * 4; for (let k = 0; k < 4; k++) ACAB.P[b + k].set(0, -999, 0); } if (A.root.parent) A.root.parent.remove(A.root); }
   ACH.arms.length = 0; if (ACH.iris) { const i = IRIS.list.indexOf(ACH.iris); if (i >= 0) IRIS.list.splice(i, 1); if (ACH.iris.root.parent) ACH.iris.root.parent.remove(ACH.iris.root); ACH.iris = null; }
   for (const X of ACH.live.splice(0)) { const i = LBOX.list.indexOf(X); if (i >= 0) LBOX.list.splice(i, 1); if (X.root.parent) X.root.parent.remove(X.root); } ACH.g = null; }
-function armChamberBuild() { const M = CHB.mount, g = CHB.g; ACH.g = g; if (!M || !M['arm.L']) return;
-  const set = [['arm.L', 'claw', new THREE.Vector3(1.1, -1.75, -.55)], ['arm.R', 'grip3', new THREE.Vector3(-1.1, -1.75, -.55)], ['arm.BL', 'drill', new THREE.Vector3(.9, -1.4, .8)], ['arm.BR', 'laser', new THREE.Vector3(-.9, -1.4, .8)]];
-  for (const [id, kind, home] of set) { const A = RARM.make(kind, { at: M[id].clone(), parent: g, home }); A.chamberId = id; ACH.arms.push(A); }
-  if (ACH.drop || CHB.irisHole) { ACH.iris = IRIS.make({ at: M.iris.clone().add(new THREE.Vector3(0, .005, 0)), r: ACH.r, depth: 2.6, parent: g }); ACH.iris.autoOpen = 1; } }
+/* (1161) the set says when it is (re)built: make ours on it then (the tick's own check stays as the fallback) */
+setTimeout(function reg() { if (typeof CHAMBER === 'undefined') { setTimeout(reg, 200); return; } CHAMBER.onBuild(() => { if (ACH.g && ACH.g !== CHB.g) armChamberFree(); }); }, 0);
+function armChamberBuild() { const g = CHB.g; ACH.g = g; const AN = typeof CHAMBER !== 'undefined' && CHAMBER.ready && CHAMBER.anchors;
+  ACH.deckY = AN && AN.floor ? AN.floor.position.y : CHB.DECK || .66;
+  const kinds = ['claw', 'grip3', 'drill', 'laser'], ids = ['arm.L', 'arm.R', 'arm.BL', 'arm.BR'];
+  if (AN && AN.ring && AN.ring.length >= 4) { /* (1161) the set's own anchors: ring[i] = a mount on the ring (+z at the beam, -y down); cables[i] = that arm's hose end */
+    for (let i = 0; i < 4; i++) { const mnt = AN.ring[i]; g.updateMatrixWorld(true); const cw = AN.cables[i] ? AN.cables[i].getWorldPosition(new THREE.Vector3()) : null, p0 = cw ? mnt.worldToLocal(cw.clone()) : new THREE.Vector3(0, .05, .38);
+      const C = [[new THREE.Vector3(.11, -.1, -.3), 'shoulder', new THREE.Vector3(.07, -.8, -.16), RAC.gPink, .8, .9, .042], [new THREE.Vector3(-.11, -.1, -.34), 'shoulder', new THREE.Vector3(-.07, -.66, -.16), RAC.gPink, .84, .93, .042],
+        [p0, 'elbow', new THREE.Vector3(0, -.42, .11), RAC.gCyan, .45, .62, .026]];
+      const A = RARM.make(kinds[i], { parent: mnt, home: new THREE.Vector3(0, -1.75, i < 2 ? 1.05 : .85), cables: C }); A.chamberId = ids[i]; ACH.arms.push(A); } }
+  else { const M = CHB.mount; if (!M || !M['arm.L']) return; const homes = [new THREE.Vector3(1.1, -1.75, -.55), new THREE.Vector3(-1.1, -1.75, -.55), new THREE.Vector3(.9, -1.4, .8), new THREE.Vector3(-.9, -1.4, .8)];
+    for (let i = 0; i < 4; i++) { const A = RARM.make(kinds[i], { at: M[ids[i]].clone(), parent: g, home: homes[i] }); A.chamberId = ids[i]; ACH.arms.push(A); } }
+  if (ACH.drop || CHB.irisHole) { const fl = AN && AN.floor; ACH.iris = IRIS.make({ at: fl ? new THREE.Vector3(0, .005, 0) : CHB.mount.iris.clone().add(new THREE.Vector3(0, .005, 0)), r: ACH.r, depth: 2.6, parent: fl || g }); ACH.iris.autoOpen = 1;
+    if (typeof CHAMBER !== 'undefined' && CHAMBER.deck) CHAMBER.deck(false); } }
 /* the points on her the arms work on (chamber-local: she stands on the deck at the origin, facing +z) */
-const ACHPTS = [[-.24, 1.38 + .66, .05], [.24, 1.38 + .66, .05], [-.32, 1.0 + .66, .1], [.32, 1.0 + .66, .1], [-.15, .95 + .66, .14], [.15, .95 + .66, .14], [0, 1.25 + .66, .16], [-.12, .5 + .66, .1], [.12, .5 + .66, .1]];
+const ACHPTS = [[-.24, 1.38, .05], [.24, 1.38, .05], [-.32, 1.0, .1], [.32, 1.0, .1], [-.15, .95, .14], [.15, .95, .14], [0, 1.25, .16], [-.12, .5, .1], [.12, .5, .1]]; /* y above the deck */
 function armChamberWork(dt) { if (!ACH.work || ACH.drop || !ACH.arms.length) return; ACH.workT -= dt; if (ACH.workT > 0) return; ACH.workT = rand(2.2, 4.2);
   const A = ACH.arms[ACH.turn++ % ACH.arms.length]; if (A.cur || A.steps.length) return; const left = A.chamberId === 'arm.L' || A.chamberId === 'arm.BL';
-  const P = ACHPTS.filter(p => (p[0] < 0) === left), q = P[Math.floor(Math.random() * P.length)], p = new THREE.Vector3(q[0] + (left ? -.16 : .16), q[1], q[2] + (A.chamberId.length > 5 ? -.12 : .14));
+  const P = ACHPTS.filter(p => (p[0] < 0) === left), q = P[Math.floor(Math.random() * P.length)], p = new THREE.Vector3(q[0] + (left ? -.16 : .16), q[1] + (ACH.deckY || .66), q[2] + (A.chamberId.length > 5 ? -.12 : .14));
   const W = ACH.g.localToWorld(p.clone()), near = ACH.g.localToWorld(p.clone().add(new THREE.Vector3(left ? -.2 : .2, .08, .05)));
   if (A.kind === 'laser') { A.play([{ go: 'reach', p: near, arc: .2 }, { go: 'call', f: X => { X.beamK = .5; } }, { go: 'weld', t: 1.4 }, { go: 'call', f: X => { X.beamK = 0; } }, { go: 'retract', t: 1.3 }]); return; }
   if (A.kind === 'drill') { A.play([{ go: 'reach', p: near, arc: .2 }, { go: 'call', f: X => { X.spinV = 30; } }, { go: 'wait', t: 1.1 }, { go: 'call', f: X => { X.spinV = 0; } }, { go: 'retract', t: 1.3 }]); return; }
