@@ -558,7 +558,7 @@ function updateThrow(dt) {
 // measured surface normal), riding an enemy / bot that carries it. Then STICK.fuse s: three pulses at STICK.at, cyan -> magenta -> RED, each a flash of the core
 // + a rising tick, then the blast (the shared explode: everything in reach, the hive core included). Orbs stick too (their own fuse); cluster bomblets still bounce.
 const STICK = { mode: 'BOUNCE', /* (hive worker, his: 'the standard grenade should be a regular grenade (bounces, rolls, fuse)'): the default; STICKY stays on the perf panel */ fuse: 1.6, at: [0, .7, 1.2], cols: [0x3affe8, 0xff3ad2, 0xff2a20], beep: [1.3, 1.6, 2.05], flash: .16, step: .12, nudge: .05, maxFlight: 4 };
-try { const m = localStorage.getItem('jax.nadeMode2'); if (m === 'STICKY' || m === 'BOUNCE') STICK.mode = m; } catch (e) {} /* (a new key: an old saved STICKY no longer overrides the regular default) */
+try { const m = localStorage.getItem('jax.nadeMode2'); if (m === 'STICKY' || m === 'BOUNCE' || m === 'IMPACT') STICK.mode = m; } catch (e) {} /* (1111) + IMPACT: goes off at the first contact (the sticky's swept flight, no stick) */ /* (a new key: an old saved STICKY no longer overrides the regular default) */
 const stickCoreGeo = new THREE.SphereGeometry(.075, 14, 10), stickRingGeo = new THREE.TorusGeometry(.14, .0055, 5, 40), stickShellGeo = new THREE.SphereGeometry(.1, 14, 10);
 function makeSticky() { const m = new THREE.Group();
   const shell = new THREE.Mesh(stickShellGeo, new THREE.MeshStandardMaterial({ color: 0x1c1830, roughness: .35, metalness: .7, transparent: true, opacity: .55 })); shell.castShadow = true;
@@ -594,7 +594,7 @@ function throwGrenade(p, v, kind = null, Q = null) { // (build 238) Q: thrown in
   else { m = new THREE.Group(); const b = new THREE.Mesh(nadeGeo, nadeMat); b.castShadow = true; led = new THREE.Mesh(new THREE.SphereGeometry(.035, 6, 4), nadeLed); led.position.y = .16; m.add(b, led);
     if (kind === 'bomblet') m.scale.setScalar(.6); }
   m.position.copy(p); scene.add(m);
-  grenades.push({ m, led, v, kind, Q, sticky: STICK.mode === 'STICKY' && kind !== 'bomblet', fuse: kind === 'bomblet' ? rand(.55, 1.0) : STICK.mode === 'STICKY' && !kind ? STICK.maxFlight : 1.7, spin: new THREE.Vector3(rand(-9, 9), rand(-9, 9), rand(-9, 9)) });
+  grenades.push({ m, led, v, kind, Q, sticky: (STICK.mode === 'STICKY' || (STICK.mode === 'IMPACT' && !kind)) && kind !== 'bomblet', impact: STICK.mode === 'IMPACT' && !kind, fuse: kind === 'bomblet' ? rand(.55, 1.0) : (STICK.mode === 'STICKY' || STICK.mode === 'IMPACT') && !kind ? STICK.maxFlight : 1.7, spin: new THREE.Vector3(rand(-9, 9), rand(-9, 9), rand(-9, 9)) });
   if (kind !== 'bomblet') sfxThrow();
 }
 // ---------------------------------------------------------------- POWER ORBS (his, build 64: "little power-up balls... single, double, triple...
@@ -644,7 +644,8 @@ function nadeStep(G, i, dt) {
         const n = Math.max(1, Math.ceil(G.v.length() * dt / STICK.step)); let hit = false;
         for (let k = 0; k < n && !hit; k++) { _stP.copy(p); p.addScaledVector(G.v, dt / n); hit = stickHit(p); if (hit) { /* the contact, to ~2 mm: bisect free (_stP) .. in (p) */ const a = _stP.clone(), b = p.clone();
           for (let j = 0; j < 6; j++) { const m = a.clone().lerp(b, .5); if (stickHit(m)) b.copy(m); else a.copy(m); } p.copy(a); } }
-        if (hit) { const v0 = G.v.clone(); stickTo(G, p, v0, hit); p.addScaledVector(G.stuck.n, STICK.nudge); if (G.stuck.off) G.stuck.off.addScaledVector(G.stuck.n, STICK.nudge); }
+        if (hit && G.impact) { G.fuse = 0; G.v.set(0, 0, 0); } /* (1111) IMPACT: it goes off right there */
+        else if (hit) { const v0 = G.v.clone(); stickTo(G, p, v0, hit); p.addScaledVector(G.stuck.n, STICK.nudge); if (G.stuck.off) G.stuck.off.addScaledVector(G.stuck.n, STICK.nudge); }
         if (G.Q && GF.kind !== 'flat') flyOut(p);
         if (!G.stuck) { G.m.rotation.x += G.spin.x * dt; G.m.rotation.z += G.spin.z * dt; if (Math.random() < .5) puff(p.clone(), new THREE.Vector3(0, 0, 0), .28, .05, .008, facH(0xffffff), G.kind ? facH(0xffd04a) : STICK.cols[0], true, .45, 3); } /* the faint trail */ }
     } else {
