@@ -557,7 +557,6 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const save = () =>
     shoot: (i = 0, lagMs = 200, jit = 2.5) => { const B = BOT.list[i], P = player; if (!B) return null; const h = B.hist || [], now = clock; let p = B.pos; for (let k = h.length - 1; k >= 0; k--) if ((now - h[k][0]) * 1000 >= lagMs) { p = h[k][1]; break; } /* lag in GAME time */
       const from = new THREE.Vector3(P.pos.x, P.pos.y + 1.4, P.pos.z), dir = new THREE.Vector3(p.x, p.y + .95, p.z).sub(from).normalize(), j = jit / 57.3; dir.applyAxisAngle(new THREE.Vector3(0, 1, 0), rand(-j, j)); dir.y += rand(-j, j) * .6; dir.normalize(); fireBullet(from, dir, GUNS.pistol); return true; },
     track: () => { const now = clock; for (const B of BOT.list) { (B.hist || (B.hist = [])).push([now, B.pos.clone()]); while (B.hist.length > 90) B.hist.shift(); } } }; }, 0);
-<<<<<<< Updated upstream
 // ---------------------------------------------------------------- BODY CULL (frame-rate pass, his versus match: "the phone heats up and it slows down mid-match").
 // Every bot and online puppet is a skeleton clone drawn with frustumCulled = false (a skinned mesh's own bounds lag its pose), so a body behind the camera
 // or round a corner still cost its ~10-25 draws, its skinning and its shadow-pass draws, + its 8 armour plates (2 draws each). Now, just before the
@@ -575,7 +574,6 @@ function bodyCull() { BCULL.n = BCULL.t = 0; if (selecting) return; camera.updat
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'BODY CULL: ' + (BCULL.on ? 'ON (bots / players off-screen are not drawn)' : 'OFF'); lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BCULL.on = !BCULL.on; lb(); try { localStorage.setItem('jax.bodycull', BCULL.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
 if (window.JAX) window.JAX.bodyCull = () => ({ on: BCULL.on, culled: BCULL.n, tested: BCULL.t });
-=======
 
 // ---------------------------------------------------------------- MELEE IS STRONG IN VERSUS (Colin, Dec 6: "I want people to USE melee... more powerful than gun shots up close... and a way
 // to BLOCK / counter them"). Every melee / body move on a HERO hits x MELV.dmg (1.5): the flick chain 2 + 2 + 3 -> 3 + 3 + 4.5 = a kill on a 10-health hero; a clean slam
@@ -596,4 +594,3 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const save = () =>
   inp.type = 'range'; inp.min = .5; inp.max = 4; inp.step = .25; inp.value = MELV.dmg; inp.style.flex = '1'; const l = () => t.textContent = 'VS MELEE DMG x' + MELV.dmg; l(); for (const ev of ['pointerdown', 'touchstart']) inp.addEventListener(ev, e => e.stopPropagation());
   inp.addEventListener('input', () => { MELV.dmg = +inp.value; l(); save(); }); r.append(t, inp); perfRow('PLAYER & MOVES', r); }, 0);
 BANNER.msg['COUNTERED'] = ['', 'COUNTERED'];
->>>>>>> Stashed changes
