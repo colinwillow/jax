@@ -541,7 +541,7 @@ function updateThrow(dt) {
   const before = P.throwT; P.throwT += dt;
   const hb = handBone();
   const show = ((weapon() === 'grenade' || nadeQuick()) && !!hb && (nadeShown || QN.held || (P.throwT < THROW.relT))) || (!!hb && AD.on && AD.k > .3 && (AIRNADE.on || !!AD.pend)); /* (09c) the AIR DROP pose holds a grenade */
-  handNade.visible = show && !selecting;
+  handNade.visible = show && !selecting && !(typeof SLSHOT !== 'undefined' && (SLSHOT.live || SLSHOT.whip)); /* (12d) a sling pull: the grenade sits in the pouch instead */
   if (hb) { hb.getWorldPosition(_hand); handNade.position.copy(_hand); }
   if (P.nadePend && before < THROW.relT && P.throwT >= THROW.relT) {
     if (GF.kind !== 'flat') { gravLocalDo(() => handPos(_hand)); const v = throwVel(_hand, P.nadePend, new THREE.Vector3()); // (build 238) off the flat world: the lob in her frame

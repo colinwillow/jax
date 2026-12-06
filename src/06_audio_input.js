@@ -549,7 +549,7 @@ const wbtn = document.getElementById('wswap');
 const QN = { held: false, thr: false };
 const nadeQuick = () => QN.held || (QN.thr && player.throwT < THROW.end);
 function qnTarget(out) { const P = player; if (!TPS.tgt) return null; out.copy(TPS.tgt); const dx = out.x - P.pos.x, dz = out.z - P.pos.z, d = Math.hypot(dx, dz);
-  if (d > 24) { out.x = P.pos.x + dx / d * 24; out.z = P.pos.z + dz / d * 24; out.y = groundUnder(out.x, out.z, 50); } return out; }
+  const mx = typeof gb !== 'undefined' && gb && gb.sling && typeof SLSHOT !== 'undefined' ? SLSHOT.max + 1 : 24; /* (12d) the sling reaches further */ if (d > mx) { out.x = P.pos.x + dx / d * mx; out.z = P.pos.z + dz / d * mx; out.y = groundUnder(out.x, out.z, 50); } return out; }
 function quickNade() { return gravLocalDo(quickNade0); } // (build 238) off the flat world: aimed in her frame (TPS.tgt + nadePend are in it)
 function quickNade0() { // RB: a grenade thrown straight at the crosshair's point (max 24 m), whatever she holds
   const P = player; if (nadeCd > 0 || P.rollT > 0 || !TPS.tgt) return; const t = qnTarget(new THREE.Vector3()), dx = t.x - P.pos.x, dz = t.z - P.pos.z;
@@ -624,23 +624,25 @@ function gsShow(on) { if (on && !BSLING.on) for (const e of gStick.querySelector
    = straight ahead, back-right = ahead-left -- and the pull's length (of the ring) is the distance, GREN.min .. GREN.max (the existing arc + landing marker
    follow it live; her throw arm is wound back while held). Stretch = a rising creak per notch of pull; release = a snap + a whoosh + a haptic.
    In the air the CLASSIC air drop still owns the button (09 AIRNADE), both modes */
-const BSLING = { on: (() => { try { return localStorage.getItem('jax.bombmode') === 'sling'; } catch (e) { return false; } })(), notch: 0 };
-function gsKnob(kx, ky) { if (BSLING.on) slingDraw(kx, ky); const c = GBTN.c, L = gStick.lastChild, ln = gStick.children[2 + (BSLING.on || gStick.querySelector('.slA') ? 3 : 0)]; L.setAttribute('cx', c + kx); L.setAttribute('cy', c + ky); ln.setAttribute('x2', c + kx); ln.setAttribute('y2', c + ky); }
+const BSLING = { on: (() => { try { return localStorage.getItem('jax.bombmode2') !== 'classic'; } catch (e) { return true; } })(), notch: 0 }; /* (12d) on = BOTH: a pull BACK is the slingshot, a push forward the classic stick */
+function gsKnob(kx, ky) { if (gb && gb.sling) slingDraw(kx, ky); const c = GBTN.c, L = gStick.lastChild, ln = gStick.children[2 + (BSLING.on || gStick.querySelector('.slA') ? 3 : 0)]; L.setAttribute('cx', c + kx); L.setAttribute('cy', c + ky); ln.setAttribute('x2', c + kx); ln.setAttribute('y2', c + ky); }
 function slingDraw(kx, ky) { const c = GBTN.c, kr = GBTN.kr || 20, A = gStick.querySelector('.slA'), Lb = gStick.querySelector('.slL'), Rb = gStick.querySelector('.slR'); if (!A) return;
   for (const e of [A, Lb, Rb]) e.style.display = ''; Lb.setAttribute('x1', c - GBTN.R * .78); Lb.setAttribute('y1', c - 6); Rb.setAttribute('x1', c + GBTN.R * .78); Rb.setAttribute('y1', c - 6);
   for (const e of [Lb, Rb]) { e.setAttribute('x2', c + kx); e.setAttribute('y2', c + ky); } const l = Math.hypot(kx, ky), u = l > 1 ? 1 / l : 0, len = l * .9; A.setAttribute('x2', c - kx * u * len); A.setAttribute('y2', c - ky * u * len);
-  const k = Math.min(1, l / GBTN.R); Lb.setAttribute('stroke-width', 4.5 - 2.5 * k); Rb.setAttribute('stroke-width', 4.5 - 2.5 * k); /* the band thins as it stretches */
+  const k = typeof ssPull === 'function' ? ssPull(kx, ky) : Math.min(1, l / GBTN.R); Lb.setAttribute('stroke-width', 4.5 - 2.5 * k); Rb.setAttribute('stroke-width', 4.5 - 2.5 * k); /* the band thins as it stretches */
   const n = Math.floor(k * 8); if (n > BSLING.notch) { if (n === 8) { sfxFullCharge(() => sfxSet('ui', .26, 1.25, 1.3)); haptic(12); try { gStick.animate([{ filter: 'brightness(2.2)', transform: gStick.style.transform + ' scale(1.08)' }, { filter: 'none', transform: gStick.style.transform }], { duration: 180 }); } catch (e) {} } /* (1059) FULL: the clink + a pop of the stick */
     else sfxSet('ui', .12 + .14 * k, .55 + .7 * k, .6 + .7 * k); } BSLING.notch = n; }
-function gbOpen() { if (!gb || gb.stick || gb.air) return; if (airNadeOK() && AIRG.mode !== 'ARC+DOWN') { gb.air = true; airNadeAim(); return; } /* (build 677) in the air: a drag = the DROP AIM (09 AIRNADE) */ gb.stick = true; GREN.d = (GREN.min + GREN.max) / 2; QN.held = true; gsShow(true); gsKnob(gb.kx, gb.ky); sfxSet('ui', .4, 1.2, 1.3); }
+function gbDecide() { if (!gb || gb.decided || Math.hypot(gb.kx, gb.ky) <= 14) return; gb.decided = true; gb.sling = BSLING.on && !airArcOn() && !gb.air && gb.ky > 0 && gb.ky >= Math.abs(gb.kx) * .6; }
+function gbOpen() { if (!gb || gb.stick || gb.air) return; if (airNadeOK() && AIRG.mode !== 'ARC+DOWN') { gb.air = true; airNadeAim(); return; } /* (build 677) in the air: a drag = the DROP AIM (09 AIRNADE) */ gb.stick = true; gbDecide(); /* (12d) pulled BACK = the slingshot (decided on the first real drag: a held press opens the stick before the thumb moves) */ GREN.d = (GREN.min + GREN.max) / 2; QN.held = true; gsShow(true); gsKnob(gb.kx, gb.ky); sfxSet('ui', .4, 1.2, 1.3); }
 bombBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); if (selecting || gb) return; try { bombBtn.setPointerCapture(e.pointerId); } catch (er) {}
   const r = bombBtn.getBoundingClientRect(); gb = { id: e.pointerId, t0: performance.now(), cx: r.left + r.width / 2, cy: r.top + r.height / 2, kx: 0, ky: 0, stick: false, out: false }; });
 bombBtn.addEventListener('pointermove', e => { if (!gb || e.pointerId !== gb.id) return; e.preventDefault(); let dx = e.clientX - gb.cx, dy = e.clientY - gb.cy; const l = Math.hypot(dx, dy);
-  if (l > GBTN.R) { dx *= GBTN.R / l; dy *= GBTN.R / l; } gb.kx = dx; gb.ky = dy; if (!gb.stick && l > 14) gbOpen(); if (gb.stick) { if (l > GBTN.R * GBTN.dead) gb.out = true; gsKnob(dx, dy); } });
+  const lim = gb.sling && typeof ssRange === 'function' ? ssRange() : GBTN.R; if (l > lim) { dx *= lim / l; dy *= lim / l; } gb.kx = dx; gb.ky = dy; /* (12d) the sling pulls far past the ring */ if (!gb.stick && l > 14) gbOpen(); if (gb.stick && !gb.decided) gbDecide(); if (gb.stick) { if (l > GBTN.R * GBTN.dead) gb.out = true; gsKnob(dx, dy); } });
 function gbEnd(e) { if (!gb || e.pointerId !== gb.id) return; e.preventDefault(); e.stopPropagation(); const G = gb; gb = null; QN.held = false; if (G.stick) gsShow(false);
   if (e.type === 'pointercancel' || selecting || !model) return;
   if (G.air) { airNadeRelease(); return; } /* (build 677) the aimed air drop */
-  if (G.stick) { gbTarget(G); airArcRelease(); if (BSLING.on) { sfxSet('whoosh', .55, 1.25, 1.4); sfxClink(); haptic(25); BSLING.notch = 0; } quickNade(); return; } // the aimed throw down the camera at the stick's distance (release: the arm whips through from the wind-up)
+  if (G.stick && G.sling && typeof slingRelease === 'function' && slingRelease(G)) return; /* (12d) the slingshot: straight from the pouch */
+  if (G.stick) { gbTarget(G); airArcRelease(); if (G.sling) { sfxSet('whoosh', .55, 1.25, 1.4); sfxClink(); haptic(25); BSLING.notch = 0; } quickNade(); return; } // the aimed throw down the camera at the stick's distance (release: the arm whips through from the wind-up)
   if (!player.grounded && GF.kind === 'flat') gbDrop(); else { if (!TPS.on) tpsTarget(); quickNade(); } } // a TAP: the quick throw / the air drop
 bombBtn.addEventListener('pointerup', gbEnd); bombBtn.addEventListener('pointercancel', gbEnd);
 // (build 417, his: "you can still turn the camera LEFT and RIGHT, but FORWARD / BACKWARD -- the DISTANCE of the arc -- is mapped to a LIMITED range ...
@@ -649,7 +651,7 @@ bombBtn.addEventListener('pointerup', gbEnd); bombBtn.addEventListener('pointerc
 // GREN.damp s. The arc always runs straight down the camera's forward: thumb wobble never swings it sideways.
 const GREN = { min: 4, max: 16, damp: .08, turnDead: .15, d: 10 };
 try { const g = JSON.parse(localStorage.getItem('jax.gren') || '{}'); if (g.min > 0) GREN.min = g.min; if (g.max > 0) GREN.max = g.max; } catch (e) {}
-function gbTarget(G, dt = 0) { if (BSLING.on && !airArcOn()) { const P = player, l = Math.hypot(G.kx, G.ky), k = clamp(l / GBTN.R, 0, 1), want = GREN.min + k * (GREN.max - GREN.min);
+function gbTarget(G, dt = 0) { if (G.sling) { /* (12d) a sling pull stays a sling (she may leave the ground mid-pull) */ const P = player, l = Math.hypot(G.kx, G.ky), k = ssEase(ssPull(G.kx, G.ky)), want = GREN.min + k * (SLSHOT.max - GREN.min);
     GREN.d = dt > 0 ? GREN.d + (want - GREN.d) * (1 - Math.exp(-dt / GREN.damp)) : want; const ang = l > 4 ? Math.atan2(-G.kx, G.ky) : 0, a = camYaw - ang; /* pulled back-right -> thrown ahead-left */
     const x = P.pos.x + Math.sin(a) * GREN.d, z = P.pos.z + Math.cos(a) * GREN.d, T = TPS.tgt || (TPS.tgt = new THREE.Vector3()); T.set(x, groundUnder(x, z, P.pos.y + 6), z); return T; }
   const P = player, v = clamp(-G.ky / GBTN.R, -1, 1), air = airArcOn(), mid = (GREN.min + GREN.max) / 2, want = air ? (v >= 0 ? mid + v * (GREN.max - mid) : mid * (1 + v)) : GREN.min + (v + 1) / 2 * (GREN.max - GREN.min); /* (09c ARC+DOWN) in the air: neutral = mid, up = out, full DOWN = 0 (straight down) */
@@ -658,12 +660,12 @@ function gbTarget(G, dt = 0) { if (BSLING.on && !airArcOn()) { const P = player,
   T.set(x, groundUnder(x, z, P.pos.y + 6), z); return T; }
 // readInput's tail: while the stick is out she aims (strafes) down the camera, the stick's sideways turns it, never fires
 function gbAimInput() { if (!gb || !gb.stick) return; input.firing = false; input.aiming = true; input.aim.set(0, 1);
-  if (BSLING.on && !airArcOn()) { const l = Math.hypot(gb.kx, gb.ky); if (l > 4) input.aim.set(-gb.kx / l, gb.ky / l); input.turn = 0; gbTarget(gb, player.dtLast || .016); return; } /* she faces the throw; no camera turn */
+  if (gb.sling) { const l = Math.hypot(gb.kx, gb.ky); if (l > 4) input.aim.set(-gb.kx / l, gb.ky / l); input.turn = 0; gbTarget(gb, player.dtLast || .016); return; } /* she faces the throw; no camera turn */
   const h = clamp(gb.kx / GBTN.R, -1, 1), a = Math.abs(h); input.turn = a > GREN.turnDead ? Math.sign(h) * Math.pow((a - GREN.turnDead) / (1 - GREN.turnDead), CTRL.curve) : 0;
   gbTarget(gb, player.dtLast || .016); }
 setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) return; // perf panel: GREN MIN / MAX (remembered: jax.gren)
-  { const b = document.createElement('button'), lbl = () => b.textContent = 'BOMB: ' + (BSLING.on ? 'SLINGSHOT' : 'CLASSIC'); lbl(); /* (1020) */
-    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BSLING.on = !BSLING.on; try { localStorage.setItem('jax.bombmode', BSLING.on ? 'sling' : 'classic'); } catch (er) {} lbl(); sfxSet('ui', .5, 1.1, 1.2); }); row.insertBefore(b, row.firstChild); }
+  { const b = document.createElement('button'), lbl = () => b.textContent = 'BOMB: ' + (BSLING.on ? 'BOTH (pull back = SLINGSHOT)' : 'CLASSIC'); lbl(); /* (1020) */
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BSLING.on = !BSLING.on; try { localStorage.setItem('jax.bombmode2', BSLING.on ? 'both' : 'classic'); } catch (er) {} lbl(); sfxSet('ui', .5, 1.1, 1.2); }); row.insertBefore(b, row.firstChild); }
   { const b = document.createElement('button'), lbl = () => b.textContent = 'GREN STICK x' + GBTN.k + ' (' + GBTN.R + ' px)'; lbl(); /* (build 605) the fold-out ring's size */
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); }); b.addEventListener('pointerup', e => { e.preventDefault(); e.stopPropagation(); gsSize(GBTN.ks[(GBTN.ks.indexOf(GBTN.k) + 1) % GBTN.ks.length]); lbl(); }); row.insertBefore(b, row.firstChild); }
   for (const [k, lab] of [['max', 'GREN MAX'], ['min', 'GREN MIN']]) { const b = document.createElement('button'); const lbl = () => b.textContent = lab + ' ' + GREN[k] + ' m (tap +1, long-press -1)'; lbl();

@@ -454,7 +454,7 @@ function update(dt) {
     }
     { launcher.getWorldQuaternion(_wq); P.tubeEl = gunElv(_a.set(0, 0, 1).applyQuaternion(_wq)); } /* (862) signed in her plane: no fold past vertical (09 gunElv) */ /* (build 509) the barrel as placed: tubeArmAim's feedback next frame */
     if (launcher.visible && P.holdUp && !P.posedRpg) rpgHold(gravVis(right.clone()), gravVis(new THREE.Vector3(fx, 0, fz)));
-    pistolDraw(gravVis(right.clone()), gravVis(new THREE.Vector3(fx, 0, fz))); longGunUpdate(); if ((isPis() && weapon() !== 'dual') || isLong()) { const ge = gunEls(); P.gunEl = ge.length ? ge[0] : null; } /* (612) the barrel as drawn: gunArmAim's feedback */ flourishTick(dt); celeApply(dt) /* (12c) the kill celebration on the guns */; /* (09) the swap flourish, on the weapon's bone */ gunCatchArm(); /* (build 363) the equip catch pose (05g) */ gunLights(dt); headLamps(dt);
+    pistolDraw(gravVis(right.clone()), gravVis(new THREE.Vector3(fx, 0, fz))); longGunUpdate(); if ((isPis() && weapon() !== 'dual') || isLong()) { const ge = gunEls(); P.gunEl = ge.length ? ge[0] : null; } /* (612) the barrel as drawn: gunArmAim's feedback */ flourishTick(dt); celeApply(dt) /* (12c) the kill celebration on the guns */; slingTick(dt) /* (12d) the slingshot: arms + band */; /* (09) the swap flourish, on the weapon's bone */ gunCatchArm(); /* (build 363) the equip catch pose (05g) */ gunLights(dt); headLamps(dt);
   } else { launcher.visible = false; pick.visible = false; swordGlow(dt); }
   try { gripCurl(dt, false); } catch (e) { if (!GRIP.err) { GRIP.err = 1; console.warn('finger grip', e); } } /* (09, his 864) the FINGER GRIP: after every arm / hand / gun placement of the frame */
 

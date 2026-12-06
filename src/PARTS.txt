@@ -59,4 +59,5 @@
 12_bots
 12b_hitfx
 12c_celebrate
+12d_sling
 12c_drone
