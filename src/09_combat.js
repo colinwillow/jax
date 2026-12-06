@@ -1999,7 +1999,8 @@ function pistolDraw(right, fwd) {
     pistol.position.set(0, 0, 0);
   }
   pistol.visible = !!home;
-  if (inHand && gripPis() && gripWorld('Right', _gW)) { pistol.parent.updateWorldMatrix(true, false); _gL.copy(pistol.parent.matrixWorld).invert().multiply(_gW); _gL.decompose(pistol.position, pistol.quaternion, pistol.scale); GRIP.applied = true; } /* (build 375) THE GRIP off her right hand */
+  if (inHand && gripPis() && gmStd() && rec.wR && pistol.parent === rec.wR) { gunMountP().decompose(pistol.position, pistol.quaternion, pistol.scale); GRIP.applied = true; } /* (R0-H4 V2) STANDARD: on its own joint the gun's local IS the mount (joint o M) -- set it, not re-derived from the joint's world each frame (that read came back turned on some frames: his V2 pistol on the back of the hand) */
+  else if (inHand && gripPis() && gripWorld('Right', _gW)) { pistol.parent.updateWorldMatrix(true, false); _gL.copy(pistol.parent.matrixWorld).invert().multiply(_gW); _gL.decompose(pistol.position, pistol.quaternion, pistol.scale); GRIP.applied = true; } /* (build 375) THE GRIP off her right hand */
   else if (GRIP.applied && inHand) { GRIP.applied = false; pistol.position.set(0, 0, 0); pistol.scale.set(1, 1, 1); if (PISTOL.glb) pistol.quaternion.identity(); else pistol.quaternion.copy(PISTOL.grip); } /* back on his joint (the single pistol) */
   // THE DRAW: the right hand out to the holster and back, peaking when the weapon changes (SWAP.half)
   if (P.swapPis && P.swapT < SWAP.half * 2 && !P.kd && rec.holster && B.RightHand && !(flourLive() && P.swapT >= SWAP.half)) { /* (the flourish owns the way back up) */

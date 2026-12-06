@@ -1,3 +1,6 @@
+# R0-H4 V2 (Dec 2026): his new models/characters/R0-H4.glb has NO skull front flap -- r0h4.glb is now his file copied as is
+# (cp models/characters/R0-H4.glb models/characters/r0h4.glb; already Draco + 2048 webp). The flap chain below was V1 only.
+
 # R0-H4: his rigged file -> game hero (models/characters/R0-H4.glb -> r0h4.glb)
 
 His file is already rigged (Auto-Rig Pro + Mixamo names, 53 joints, fingers, A-pose bind, MOUSSA-style 'mixamo' root at 0.01). 'muscular male warrior 3d model.glb'

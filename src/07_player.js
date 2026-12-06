@@ -220,11 +220,12 @@ const CHARS = [
   // TORSO skin, so armAuto / hairCaps measure his body, not a cable hanging at his side. CYANIDE's clips retargeted at load; every default (armAuto 0 / 0, one-hand
   // pistol, gun mount, finger grip, shoulder lamp: no head gear) as is. leanFix -8: his calm clip leaned back 11.6 deg (Hips -> Neck, CYANIDE 3.7): now 3.4
   { id: 'relic', name: 'RELIC', voice: 'male', file: './models/characters/relic.glb?v=' + BUILD, clipsFrom: 'cyber', hairChains: Array.from({ length: 15 }, (_, k) => 'hair_' + k + '_0'), leanFix: -8, poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.56, titleLift: 30, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
-  // R0-H4 (his models/characters/R0-H4.glb, rigged by him with AUTO-RIG PRO + Mixamo names, A-pose bind; R0-H2 'muscular male warrior 3d model.glb' is the same mesh
-  // unrigged): shipped as r0h4.glb = his file + a spring chain down his skull FRONT FLAP (flap_0..3 under the Hips, tools/r0_rig/flapchain.mjs) -> sashChains: the
-  // shared chain sim with bodyCaps (his legs) + the ground, like MOUSSA's sashes. The BIG BOY: torso 2.4x CYANIDE's width; headY 1.52 makes him 1.75 m like the cast,
-  // which puts his torso's half-width (0.326 m, 97th pct) on the shared collision box (HALF 0.32) -- no per-hero collision. heft 1.6: heavy steps + landings (05 HEFT)
-  { id: 'r0h4', name: 'R0-H4', voice: 'brute', file: './models/characters/r0h4.glb?v=' + BUILD, clipsFrom: 'cyber', sashChains: ['flap_0'], heft: 1.6, leanFix: 2, poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.52, titleLift: 30, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
+  // R0-H4 V2 (his models/characters/R0-H4.glb, commit 8375712+: AUTO-RIG PRO + Mixamo names, a 'root' joint over the Hips, A-pose bind): shipped as r0h4.glb =
+  // his file as is (V2 has no skull front flap: no chain, no sashChains). MODERATE now, not the big boy: shoulders ~0.6x V1's width, hips at 0.62 of the head
+  // height (V1 0.50: longer legs). headY 1.55 -> he stands ~1.68 m to the beanie top (V1 1.75): shorter than the cast, as modelled. His torso half-width is
+  // well inside the shared collision box (HALF 0.32) -- no per-hero collision. heft 1.3 (V1 1.6): still heavy steps + landings, less. leanFix 2: idle lean 2.7 deg
+  // (CYANIDE 3.7). Arms: armAuto measured 0 / 0 (idle / calm / walk / run clear); the action clips that cross his body (melee_02, swap, slam) as on V1
+  { id: 'r0h4', name: 'R0-H4', voice: 'brute', file: './models/characters/r0h4.glb?v=' + BUILD, clipsFrom: 'cyber', heft: 1.3, leanFix: 2, poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.55, titleLift: 30, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
   // (STRETCH, his models/characters/stretch.glb: a TRIPO model on a MIXAMO skeleton -- root + mixamorig_* 54 joints with fingers, 1 m tall at a 0.01 armature,
   // Draco, one 362 KB WebP; no clips in the file): the borrowed-clip path like MOUSSA / RELIC -- CYANIDE CLASSIC's whole set + stance poses retargeted at load,
   // sized by headY, weapon joints derived + seated by the GUN MOUNT STANDARD, armAuto, skinOrphans, the one-hand pistol. No voice of his own yet: the generic
