@@ -1632,7 +1632,7 @@ function atpRead(now) { const P = player, touch = pads.R.id !== null, ok = ATP.o
     if (ATP.pitch < ATP.deep) P.downT = Math.max(P.downT || 0, .12); /* steep: her down-shot pose (+ its camera) */ return true; }
   ATP.pitch = !P.grounded && ATP.on && now - ATP.t < ATP.keep * 1000 ? ATP.last : null; return false; }
 const RF_SEMI = ['rifle', 'shotgun', 'rpg', 'homing'] /* (build 822) + the rocket launcher, the seekers */, RF_PIS = ['pistol', 'dual'];
-function relOn() { const w = weapon(); return (RF_SEMI.includes(w) && RF.semi === 'RELEASE') || (RF_PIS.includes(w) && RF.pis === 'RELEASE'); }
+function relOn() { const w = weapon(); if (w === 'rpg' && typeof RKT2 !== 'undefined' && RKT2.mode === 'AUTO') return false; /* ROCKET FIRE: AUTO = hold fires (below) */ return (RF_SEMI.includes(w) && RF.semi === 'RELEASE') || (RF_PIS.includes(w) && RF.pis === 'RELEASE'); }
 function relFire(held) { const P = player, touch = pads.R.id !== null, dt = P.dtLast || .016;
   if (RF.pend > 0) { RF.pendT -= dt; if (P.fireCd > RF.cd0 + .001 || RF.pendT <= 0) { if (RF.pendT <= 0) RF.shotQ = -1; RF.pend--; RF.pendT = .35; } RF.cd0 = P.fireCd; if (RF.pend > 0) return true; }
   if (!relOn() || !isGun()) { RF.hold = false; RF.t = 0; return held; }
@@ -2130,6 +2130,45 @@ function homingSteer(R, dt) { /* (05 updateRockets, WORLD) speed up to vMax; ben
       dir.addScaledVector(s1, Math.cos(w) * k).addScaledVector(s2, Math.sin(w) * k).normalize(); } }
   if (R.aim && R.age < HOMING.leashT) { const off = Math.acos(clamp(dir.dot(R.aim), -1, 1)); if (off > HOMING.leash) { const ax = new THREE.Vector3().crossVectors(R.aim, dir).normalize(); dir.copy(R.aim).applyAxisAngle(ax, HOMING.leash); } }
   R.v.copy(dir).multiplyScalar(sp); R.m.up.copy(homingUp(p)); R.m.lookAt(p.clone().add(dir)); }
+
+// ---------------------------------------------------------------- ROCKET FIRE (his: "The rocket launcher is almost unusable, it's too slow. It needs to be faster, or a
+// lock system that's not 100% accurate: you lock onto them, let go, and the rocket takes off. Maybe turn it back to AUTO FIRE instead of press-release as a first
+// try ... I could see a single-shot heat seeker."). Three modes (perf PLAYER & MOVES: ROCKET FIRE, jax.rktmode):
+//   AUTO (default): hold = fire at its rate, like the other guns (the touch hold-to-aim / release-to-fire no longer applies to it).
+//   PRESS-RELEASE: as before (hold aims, the lift fires once at the reticle's lock).
+//   LOCK: hold on a target inside a small cone (RKT2.cone) -> a lock ring closes over RKT2.lockT s with rising beeps; let go -> ONE homing rocket that steers at
+//     a capped rate (HOMING TURN) at a point jittered round the target, so a sharp strafe or a dodge can shake it; it lives RKT2.life s. Let go without a full
+//     lock = a straight dumb-fire. Targets: the seekers' (robots, golems, hubs) + bots + versus heroes.
+// Every rocket flies at ROCKET SPEED (RKT2.v, default 45 m/s: 15 m in ~.33 s; was 26 m/s accelerating, ~.55 s). Blast radius / damage unchanged (docs/WEAPONS.md).
+const RKT2 = { mode: 'AUTO', modes: ['AUTO', 'RELEASE', 'LOCK'], v: 45, turn: 2.2, cone: .18, range: 60, lockT: .5, lose: .2, jit: .55, prox: 1.1, life: 3 };
+try { const g = k => localStorage.getItem(k), m = g('jax.rktmode'), v = parseFloat(g('jax.rktv')), t = parseFloat(g('jax.rktturn')); if (RKT2.modes.includes(m)) RKT2.mode = m; if (v >= 20 && v <= 90) RKT2.v = v; if (t >= .5 && t <= 6) RKT2.turn = t; } catch (e) {}
+const RKTL = { held: false, t: 0, tgt: null, out: 0, fire: false, fireTgt: null, beep: 0, ring: null, locked: false };
+function rktTargets(o, d) { const out = homingTargets(o, d, RKT2.cone, RKT2.range), ca = Math.cos(RKT2.cone);
+  const add = ref => { const p = homingPos({ ref }), dx = p.x - o.x, dy = p.y - o.y, dz = p.z - o.z, L = Math.hypot(dx, dy, dz); if (L < 1.2 || L > RKT2.range) return; const c = (dx * d.x + dy * d.y + dz * d.z) / L; if (c < ca) return; out.push({ ref, p, s: L * (1.6 - c) }); };
+  if (typeof BOT !== 'undefined') for (const B of BOT.list) { if (B.down || !B.root.visible || !botHostile(BOT.you, B)) continue; add(B._rkRef || (B._rkRef = { get alive() { return !B.down && B.root.visible; }, drop: 0, cy: 1.1, get pos() { return B.pos; }, bot: B })); }
+  if (NET.on && NET.vs) for (const id in NET.peers) { const P = NET.peers[id]; if (!P.model || !P.model.visible || (typeof netMate === 'function' && netMate(id))) continue; add(P._rkRef || (P._rkRef = { get alive() { return !!(P.model && P.model.visible); }, drop: 0, cy: 1.1, get pos() { return P.model ? P.model.position : _hU.set(0, -999, 0); } })); }
+  out.sort((a, b) => a.s - b.s); return out; }
+/* LOCK: every frame before the fire branch (10). held = the touch hold (RF) or the trigger (mouse / pad); the lift fires through RKTL.fire */
+function rktLockTick(dt) { const P = player, on = RKT2.mode === 'LOCK' && weapon() === 'rpg' && !selecting && model, touch = pads.R.id !== null;
+  if (!RKTL.ring) { RKTL.ring = RFX.single('mark', { top: true, tint: [2.4, .5, .3] }); RKTL.ring.u = 1; RKTL.ring.visible = false; RKTL.ring.renderOrder = 9; scene.add(RKTL.ring); }
+  RKTL.fire = false; const held = on && (RF.hold || (!touch && input.firing));
+  if (held) { RKTL.held = true; const o = new THREE.Vector3(), d = new THREE.Vector3(); homingAimLine(P, o, d); const T = rktTargets(o, d);
+    const keep = RKTL.tgt && homingLive(RKTL.tgt) && T.find(t => t.ref === RKTL.tgt.ref);
+    if (keep) RKTL.out = 0; else if (RKTL.tgt && (RKTL.out += dt) > RKT2.lose) { RKTL.tgt = null; RKTL.t = 0; }
+    if (!RKTL.tgt && T[0]) { RKTL.tgt = T[0]; RKTL.t = 0; RKTL.out = 0; }
+    if (RKTL.tgt) { const was = RKTL.t >= RKT2.lockT; RKTL.t += keep || !RKTL.out ? dt : 0; RKTL.locked = RKTL.t >= RKT2.lockT;
+      if (RKTL.locked && !was) sfxSet('ui', .55, 2.1, 2.2); else if (!RKTL.locked && (RKTL.beep -= dt) <= 0) { RKTL.beep = .12; sfxSet('ui', .3, 1.2 + RKTL.t / RKT2.lockT, 1.25 + RKTL.t / RKT2.lockT); } } else RKTL.locked = false; }
+  else if (RKTL.held) { RKTL.held = false; if (on && !(touch && RF.hold === false && pads.R.id !== null)) { RKTL.fire = true; RKTL.fireTgt = RKTL.locked && RKTL.tgt && homingLive(RKTL.tgt) ? RKTL.tgt : null; } RKTL.tgt = null; RKTL.t = 0; RKTL.locked = false; }
+  const r = RKTL.ring, t = RKTL.tgt; r.visible = !!(held && t); if (r.visible) { const k = clamp(RKTL.t / RKT2.lockT, 0, 1); r.position.copy(homingPos(t)); r.quaternion.copy(camera.quaternion); if (GF.local) r.quaternion.premultiply(GF.Qd); r.scale.setScalar(RKTL.locked ? .45 * (1 + .1 * Math.sin(clock * 20)) : 1.3 - .85 * k); } }
+/* a lock rocket (05 updateRockets): constant speed, bends toward its target's jittered point at most HOMING TURN rad/s, goes off within RKT2.prox */
+function rktSteer(R, dt) { const p = R.m.position, dir = R.v.clone().normalize();
+  if (R.tgt && homingLive(R.tgt) && R.age > .05) { const tp = homingPos(R.tgt).add(R.jit); if (tp.distanceTo(p) < RKT2.prox) { R.boom = true; return; }
+    const want = tp.sub(p).normalize(), ang = Math.acos(clamp(dir.dot(want), -1, 1)); if (ang > 1e-4) { const ax = new THREE.Vector3().crossVectors(dir, want); if (ax.lengthSq() < 1e-8) ax.copy(homingUp(p)); dir.applyAxisAngle(ax.normalize(), Math.min(ang, RKT2.turn * dt)); } }
+  R.v.copy(dir).multiplyScalar(RKT2.v); R.m.up.copy(homingUp(p)); R.m.lookAt(p.clone().add(dir)); }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), N = { AUTO: 'AUTO (hold = fire)', RELEASE: 'PRESS-RELEASE', LOCK: 'LOCK (hold on a target, let go = one homing rocket)' }, lb = () => b.textContent = 'ROCKET FIRE: ' + N[RKT2.mode]; lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); RKT2.mode = RKT2.modes[(RKT2.modes.indexOf(RKT2.mode) + 1) % 3]; lb(); try { localStorage.setItem('jax.rktmode', RKT2.mode); } catch (er) {} }); perfRow('PLAYER & MOVES', b);
+  if (typeof perfStep === 'function') { perfStep('ROCKET SPEED', () => RKT2.v, v => { RKT2.v = v; try { localStorage.setItem('jax.rktv', v); } catch (er) {} }, 5, 20, 90, v => v + ' m/s');
+    perfStep('HOMING TURN (lock rocket)', () => RKT2.turn, v => { RKT2.turn = v; try { localStorage.setItem('jax.rktturn', v); } catch (er) {} }, .2, .6, 6, v => v.toFixed(1) + ' rad/s'); } }, 0);
 
 // SWAP FLOURISH (his, build 338: "when you select a new weapon it'd be cool if, like the pistol, she threw them up in the air and spun them"; then, build 351:
 // "When you pull out the pistol, she goes from her HIP, where the pistol is holstered, UP into the air, and the pistol spins around a few times in her hand.

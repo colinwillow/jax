@@ -260,7 +260,7 @@ const noseMat = new THREE.MeshStandardMaterial({ color: 0x8b8f80, roughness: .4,
 function fireRocket(from, dir, launch = 1, extra = false) { if (!extra) lootShot('rpg', null, null, from, dir, launch); /* (build 246) ammo, (247) SPREAD rockets (05g) */
   const m = new THREE.Group(); m.add(new THREE.Mesh(rocketGeo, rocketMat), new THREE.Mesh(noseGeo, noseMat));
   m.position.copy(from); m.lookAt(from.clone().add(dir)); scene.add(m);
-  rockets.push({ m, v: dir.clone().multiplyScalar(26), age: 0, launch });
+  rockets.push({ m, v: dir.clone().multiplyScalar(typeof RKT2 !== 'undefined' ? RKT2.v : 26), age: 0, launch, t0: performance.now(), from: from.clone() }); /* (09 ROCKET FIRE) ROCKET SPEED (was 26 m/s) */
   // back-blast + muzzle
   for (let i = 0; i < 6; i++) puff(from.clone().addScaledVector(dir, -1.2), dir.clone().multiplyScalar(-rand(3, 7)).add(new THREE.Vector3(rand(-1, 1), rand(0, 1), rand(-1, 1))), rand(.5, .9), .3, 1.1, facH(0xbdb6aa), facH(0x777068), false, .6, 2.5, .8);
   puff(from, dir.clone().multiplyScalar(2), .12, .35, .6, facH(0xffe9a0), facH(0xff7020), true);
@@ -282,7 +282,7 @@ const _step = new THREE.Vector3();
 function updateRockets(dt) {
   for (let r = rockets.length - 1; r >= 0; r--) {
     const R = rockets[r]; R.age += dt;
-    if (R.hm) homingSteer(R, dt); else R.v.multiplyScalar(1 + dt * .9); // a little acceleration -- the motor (heat-seekers: 09 homingSteer)
+    if (R.hm) homingSteer(R, dt); else if (R.lk) rktSteer(R, dt); /* (09) a LOCK rocket */ else R.v.multiplyScalar(1 + dt * (typeof RKT2 !== 'undefined' ? .25 : .9)); // a little acceleration -- the motor (heat-seekers: 09 homingSteer); at ROCKET SPEED it starts fast, so only a touch more
     const dist = R.v.length() * dt, n = Math.ceil(dist / .2);
     _step.copy(R.v).multiplyScalar(dt / n);
     let hit = false;

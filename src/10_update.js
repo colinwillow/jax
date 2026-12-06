@@ -323,6 +323,7 @@ function update(dt) {
     P.vel.y = Math.max(P.vel.y, 0) + DOWN.kick;
   }
   P.downT = Math.max(0, (P.downT || 0) - dt);
+  try { rktLockTick(dt); } catch (e) { if (!RKT2.err) { RKT2.err = 1; console.warn('rocket lock', e); } } /* (09 ROCKET FIRE: LOCK) */
   const dualL = weapon() === 'dual' && (DUAL.side === 'L' || (DUAL.side === 'A' && DUAL.next === 'L')); // (build 189) which gun fires this shot
   const GN = GUNS[weapon()], gobj = isPis() ? (dualL ? pistolL : pistol) : LONG[weapon()] && longGun; // (build 61: the auto rifle's muzzle was turned twice -- shots came from beside it)
   if (input.firing && GN && gobj && P.fireCd <= 0 && P.rollT <= 0 && !swinging() && model && P.swapT >= SWAP.half * 2) {
@@ -340,12 +341,13 @@ function update(dt) {
     { const keepR = flashT; fireBullet(muzzle, dir, relShot(dir, GN, muzzle)); /* (build 820) a release shot: its hold's accuracy + damage (09 RF) */ if (dualL) { flashTL = flashT; flashSL = flashS; flashT = keepR; muzzleFlashL.rotation.z = rand(0, 6.28); } }
     if (weapon() === 'dual') DUAL.next = dualL ? 'R' : 'L';
   } else if (input.firing && weapon() === 'homing' && P.fireCd <= 0 && P.rollT <= 0 && !swinging() && model && P.swapT >= SWAP.half * 2) { /* (a press mid-draw waits for it: the trigger is held) */ homingFire(P); /* (09) a volley of heat-seekers */
-  } else if (input.firing && weapon() === 'rpg' && P.fireCd <= 0 && P.rollT <= 0 && !swinging() && model && P.swapT >= SWAP.half * 2) {
+  } else if ((RKT2.mode === 'LOCK' ? RKTL.fire : input.firing) && weapon() === 'rpg' && P.fireCd <= 0 && P.rollT <= 0 && !swinging() && model && P.swapT >= SWAP.half * 2) { /* (09 ROCKET FIRE) LOCK: the lift fires */
     P.fireCd = .42; P.recoil = 1;
     tpsSnap(P); const dir = gravDir(new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)));
     launcher.updateMatrixWorld(); muzzle.set(0, 0, 1).applyMatrix4(launcher.matrixWorld); safeMuzzle(muzzle, dir); /* (his: "shoots at the ground" when fired mid-draw) */
     if (TPS.on && TPS.tgt) dir.subVectors(gravPt(TPS.tgt), muzzle).normalize(); else { aimY(muzzle, dir); P.shotPitch = Math.asin(clamp(dir.y, -1, 1)); P.shotT = clock; } /* (build 612) the touch assist's pitch: her body aims along it (09 tpsPitch) */ // (his, build 59: the rockets still flew over the golems' heads; build 187: at the crosshair)
-    relAim(dir, muzzle, 'rpg'); /* (build 822) a release shot flies at the reticle's lock (09 RF) */ fireRocket(muzzle, dir);
+    if (RKT2.mode === 'RELEASE') relAim(dir, muzzle, 'rpg'); /* (build 822) a release shot flies at the reticle's lock (09 RF) */ fireRocket(muzzle, dir);
+    if (RKT2.mode === 'LOCK' && RKTL.fireTgt) { const R = rockets[rockets.length - 1]; if (R && !R.hm) { R.lk = true; R.tgt = RKTL.fireTgt; R.jit = new THREE.Vector3(rand(-1, 1), rand(-.6, .6), rand(-1, 1)).multiplyScalar(RKT2.jit); RKT2.shots = (RKT2.shots || 0) + 1; } RKTL.fireTgt = null; }
     P.vel.addScaledVector(dir, -1.5);
   }
   P.recoil = damp(P.recoil, 0, 10, dt);

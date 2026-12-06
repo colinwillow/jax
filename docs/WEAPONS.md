@@ -16,7 +16,7 @@ Bullets do the same damage to robots and to heroes. Blasts hit heroes for **5** 
 | Auto rifle | 0.5 | 11.8 / s | ~51 m | 0.035 | 85 m/s | vertical assist | 80 (max 300) | beacons, drops |
 | Machine gun | 0.55 | 18 / s | ~54 m | 0.03 | 90 m/s | vertical assist | heat, no ammo | beacons, drops |
 | Shotgun | 8 pellets x 0.7 | 1.1 / s | short (falloff) | cone 0.085 | 70 m/s | vertical assist | unlimited | beacons, drops |
-| Rocket launcher (RPG) | blast, radius 2.3 m (heroes 5 / 3) | 2.4 / s | until it hits | none | 26 m/s | none | 4 (max 16) | beacons, drops |
+| Rocket launcher (RPG) | blast, radius 2.3 m (heroes 5 / 3) | 2.4 / s, AUTO (hold = fire) | until it hits (3 s) | none | **45 m/s** (ROCKET SPEED; was 26) | vertical assist; LOCK mode: one homing rocket | 4 (max 16) | beacons, drops |
 | Heat-seeker missiles | 4 missiles, blast radius 1.55 m, power 0.7 (heroes ~4 / 2 each) | one volley per 1.1 s | locks out to 48 m | spread 0.16 | 14 -> 26 m/s | homing lock-on (cone 0.45) | 4 volleys (max 12) | beacons, drops |
 
 Everything a strafing hero does breaks a straight-line gun. The pistol is accurate, but at 1 damage it needs 10 hits on a dodging target.
@@ -29,7 +29,7 @@ Everything a strafing hero does breaks a straight-line gun. The pistol is accura
 | Uzi / SMG | spray up close | easy | low per hit, high up close | strong (0.8), short range |
 | Machine gun | sustained fire, some spread | medium | medium | some (0.5) |
 | Sniper (the rifle) | hard, huge damage, scope on aim-hold | hard | huge | little on the hip (0.3), none scoped (0) |
-| Rocket launcher | slow rocket, splash | medium-hard (lead the target) | big | none (0): the splash is the forgiveness |
+| Rocket launcher | fast rocket, splash; or LOCK + one homing rocket | medium (AUTO) / easy-ish (LOCK, a strafe can shake it) | big | none (0) on the shot: the splash + the LOCK mode are the forgiveness |
 | Heat-seekers | assisted volley | easy | low per missile | the missiles home themselves |
 | Shotgun | close burst | medium | huge up close | medium (0.7) |
 | Auto rifle | the all-rounder | medium | medium | medium (0.6) |
@@ -46,6 +46,20 @@ The auto rifle sits between the uzi and the machine gun. It stays for now; if th
 - **Auto rifle**: 0.5 -> **0.6** dmg.
 - **Shotgun / rocket / heat-seekers**: unchanged numbers; assist multipliers as in the table.
 - Every gun now carries an **assist multiplier** (`GUNS[gun].assistK`, and `gunAssistK(gun)` for any weapon including the rocket and missiles). The versus aim-assist (the co-op worker's) reads it, so one strength number can differ per gun. Against ROBOTS the rule stays vertical-only.
+
+## 3b. The rocket launcher rework (Colin: "almost unusable, it's too slow ... or a lock system that's not 100% accurate")
+
+- **ROCKET FIRE** (perf PLAYER & MOVES, `jax.rktmode`):
+  - **AUTO** (default): hold = fire at its rate (2.4 / s), like the other guns. The touch hold-to-aim / release-to-fire no longer applies to the launcher.
+  - **PRESS-RELEASE**: as before (hold aims, the lift fires once at the reticle's lock).
+  - **LOCK**:
+    - Hold on a target inside a small cone (0.18 rad, out to 60 m); a ring closes over 0.5 s with rising beeps, then a high lock tone.
+    - Let go with a full lock: ONE homing rocket. It aims at a point jittered up to ~0.55 m round the target and bends at most **HOMING TURN** (default 2.2 rad/s). It goes off within 1.1 m and lives 3 s.
+    - A sharp strafe or a dodge can shake it: it is not a guaranteed hit.
+    - Let go without a full lock: a straight dumb-fire.
+    - Targets: robots / golems / hubs (the seekers' list) + bots + hostile versus heroes.
+- **ROCKET SPEED** (perf, `jax.rktv`, 20-90): 45 m/s by default with a small motor (+25 % / s). 15 m now takes ~0.32 s (was 26 m/s with +90 % / s: ~0.47 s).
+- Blast radius 2.3 m and damage are unchanged. The vertical assist vs robots and the full assist vs heroes are unchanged.
 
 ## 4. Next builds
 
