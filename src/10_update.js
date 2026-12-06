@@ -1456,18 +1456,18 @@ setTimeout(() => { const b = document.createElement('button'), l = () => b.textC
 const CAMAIM = { cap: 25, k: .5, rate: 3, a: 0 };
 try { const c = parseFloat(localStorage.getItem('jax.camaimcap')); if (c >= 0 && c <= 45) CAMAIM.cap = c; } catch (e) {}
 setTimeout(() => { if (typeof perfStep === 'function') perfStep('AIR AIM CAM CAP (deg down toward an auto-aimed target)', () => CAMAIM.cap, x => { CAMAIM.cap = x; try { localStorage.setItem('jax.camaimcap', x); } catch (e) {} }, 5, 0, 45, x => x ? x.toFixed(0) + ' deg' : 'OFF'); }, 0);
-setTimeout(() => { if (window.JAX) Object.assign(window.JAX, { CAMLK, DSCAM, CAMAIM, XH: typeof XH !== 'undefined' ? XH : null, ATP: typeof ATP !== 'undefined' ? ATP : null, ACF: typeof ACF !== 'undefined' ? ACF : null }); window._RF = typeof RF !== 'undefined' ? RF : null; }, 0); /* debug handles (the air camera harness) */
+setTimeout(() => { if (window.JAX) Object.assign(window.JAX, { CAMLK, DSCAM, CAMAIM, XH: typeof XH !== 'undefined' ? XH : null, ATP: typeof ATP !== 'undefined' ? ATP : null, ACF: typeof ACF !== 'undefined' ? ACF : null, AA: typeof AA !== 'undefined' ? AA : null }); window._RF = typeof RF !== 'undefined' ? RF : null; }, 0); /* debug handles (the air camera harness) */
 function camAimTilt(P, dt) { let want = 0; const C = typeof XH !== 'undefined' && XH.tgtC;
   if (CAMAIM.cap > 0 && C && !aimGone(C) && (input.firing || P.fireCd > -.35)) { const pt = C.pt(); if (pt) { const h = Math.hypot(pt.x - P.pos.x, pt.z - P.pos.z), dn = Math.atan2(P.pos.y + 1.2 - pt.y, Math.max(.5, h)); if (dn > 0) want = Math.min(CAMAIM.cap * Math.PI / 180, dn * CAMAIM.k); } }
   CAMAIM.a = damp(CAMAIM.a, want, CAMAIM.rate, dt); return CAMAIM.a; }
 function dsCamPre(P, dt) { const D = DSCAM;
   if (typeof acfOn === 'function' && acfOn() && D.on && TPS.k < .5) { /* (1109 ACF) the gun's pitch is the ONE writer: the rendered camera pitch is pulled onto it (closed loop) */
-    camera.getWorldDirection(D.gp || (D.gp = new THREE.Vector3())); const cur = Math.asin(clamp(D.gp.y, -1, 1)), want = Math.max(ATP.pitch, ACF.cap);
-    ACF.a = clamp(ACF.a + (cur - want) * Math.min(1, dt * ACF.k), 0, D.max + .6); { const ex = camPos.x - P.pos.x, ez = camPos.z - P.pos.z, el = Math.atan2(camPos.y - P.pos.y - 1, Math.hypot(ex, ez)); ACF.a = Math.min(ACF.a, Math.max(0, 1.48 - el)); }
+    camera.getWorldDirection(D.gp || (D.gp = new THREE.Vector3())); const cur = Math.asin(clamp(D.gp.y, -1, 1)), pk = acfPick(), want = pk && pk.up ? pk.pitch * AA.camUp : Math.max(ATP.pitch, ACF.cap); /* (1116) a flyer above: the view tips up to it */
+    ACF.a = clamp(ACF.a + (cur - want) * Math.min(1, dt * ACF.k), -.9, D.max + .6); { const ex = camPos.x - P.pos.x, ez = camPos.z - P.pos.z, el = Math.atan2(camPos.y - P.pos.y - 1, Math.hypot(ex, ez)); ACF.a = Math.min(ACF.a, Math.max(0, 1.48 - el)); }
     ACF.dbg.gun = +(ATP.pitch * 57.3).toFixed(1); ACF.dbg.cam = +(cur * 57.3).toFixed(1); D.a1 = D.a = ACF.a; D.extra = 0; CAMAIM.a = 0;
-    if (D.a < .002) { D.live = false; return; } D.live = true;
+    if (Math.abs(D.a) < .002) { D.live = false; return; } D.live = true;
     const rec = RECS[charId]; if (rec && rec.spine && model) rec.spine.getWorldPosition(D.piv); else D.piv.set(P.pos.x, P.pos.y + 1, P.pos.z);
-    D.ax.set(camF.z, 0, -camF.x).normalize(); D.q.setFromAxisAngle(D.ax, D.a); D.o.copy(camPos).sub(D.piv).applyQuaternion(D.q); camPos.copy(D.piv).add(D.o); if (camPos.y < D.piv.y + .5) camPos.y = D.piv.y + .5; return; }
+    D.ax.set(camF.z, 0, -camF.x).normalize(); D.q.setFromAxisAngle(D.ax, D.a); D.o.copy(camPos).sub(D.piv).applyQuaternion(D.q); camPos.copy(D.piv).add(D.o); if (D.a > 0 && camPos.y < D.piv.y + .5) camPos.y = D.piv.y + .5; return; }
   if (typeof ACF !== 'undefined') ACF.a = D.a; /* the hand-over back: the normal path eases from where it is */
   let tgt = D.on && !selecting && !P.grounded && TPS.k < .5 ? clamp(-Math.min(P.downBend || 0, P.dropBend || 0) * D.k, 0, D.max) : 0;
   /* (build 833, his on 832: "the downward camera shooting worked for a second, and then as soon as I got the JETPACK it no longer worked") the look-down
@@ -1487,12 +1487,12 @@ function dsCamPre(P, dt) { const D = DSCAM;
     tgt = Math.min(D.max + .45, tgt + D.extra); } else D.extra = Math.max(0, (D.extra || 0) - 2 * dt);
   { const ex = camPos.x - P.pos.x, ez = camPos.z - P.pos.z, el = Math.atan2(camPos.y - P.pos.y - 1, Math.hypot(ex, ez)); tgt = Math.min(tgt, Math.max(0, 1.48 - el)); } /* (953) never tip the camera past ~85 deg over her (a lookAt flip) */ /* (build 677) the air grenade's drop aim tips the camera the same way (09 AIRNADE) */ /* forward bend, radians */
   D.a1 = damp(D.a1, tgt, D.rate, dt); D.a = damp(D.a, D.a1, D.rate, dt); if (!isFinite(D.a)) D.a = D.a1 = 0;
-  if (D.a < .002) { D.live = false; return; } D.live = true;
+  if (Math.abs(D.a) < .002) { D.live = false; return; } D.live = true; /* (1116) an air-assist look-up eases back too */
   const rec = RECS[charId]; if (rec && rec.spine && model) rec.spine.getWorldPosition(D.piv); else D.piv.set(P.pos.x, P.pos.y + 1, P.pos.z);
   if (!isFinite(D.piv.x + D.piv.y + D.piv.z)) D.piv.set(P.pos.x, P.pos.y + 1, P.pos.z);
   D.ax.set(camF.z, 0, -camF.x).normalize(); /* the camera's right: the stick tips about it, over her toward the shot */
   D.q.setFromAxisAngle(D.ax, D.a); /* + about the camera's right: the camera rises over her, the look point tips down */ D.o.copy(camPos).sub(D.piv).applyQuaternion(D.q);
-  camPos.copy(D.piv).add(D.o); if (camPos.y < D.piv.y + .5) camPos.y = D.piv.y + .5; }
+  camPos.copy(D.piv).add(D.o); if (D.a > 0 && camPos.y < D.piv.y + .5) camPos.y = D.piv.y + .5; }
 function dsCamLook(v) { const D = DSCAM; if (!D.live) return; D.o.copy(v).sub(D.piv).applyQuaternion(D.q); v.copy(D.piv).add(D.o); }
 
 // SMART CAM (build 670, his: "the camera often runs into things -- the telephone poles ... take up the whole frame -- and buildings often get between you and

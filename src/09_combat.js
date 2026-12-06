@@ -1169,7 +1169,9 @@ function aimPri(from, dir, loc) {
      you") IN THE AIR a target may sit ASSIST.belowAir under her line (was the ground's .3: anything steeper than ~17 deg was dropped), and a target
      clearly BELOW (or above) is judged by its own line of sight, not by where the LEVEL shot stops (high up, the level line meets a building the
      down-line clears). Measured: her 3-8 m up, enemies 6-20 m ahead + 2-8 m below: assisted 9 / 28 -> 28 / 28. */
-  if (acfOn() && !loc) { const hit = acfCentreHit(new THREE.Vector3()); dir.subVectors(hit, from).normalize(); XH.tgt = null; XH.tgtC = null; ACF.dbg.shot = +(Math.asin(clamp(dir.y, -1, 1)) * 57.3).toFixed(1); return; } /* (1109 ACF) the centre ray, his pitch alone */
+  if (acfOn() && !loc) { const hit = acfCentreHit(new THREE.Vector3()); dir.subVectors(hit, from).normalize(); const pk = acfPick(); /* (1116 AA) the training wheels */
+    if (pk) { const td = pk.pt.clone().sub(from).normalize(); dir.lerp(td, pk.up ? 1 : AA.str).normalize(); XH.tgt = pk.pt.clone(); XH.tgtC = pk.C; } else { XH.tgt = null; XH.tgtC = null; }
+    ACF.dbg.shot = +(Math.asin(clamp(dir.y, -1, 1)) * 57.3).toFixed(1); return; } /* (1109 ACF) the centre ray (his pitch), (1116) bent by the air assist */
   const tp = ATP.pitch; if (tp != null) { const h = Math.hypot(dir.x, dir.z) || 1, ch = Math.cos(tp); dir.set(dir.x / h * ch, Math.sin(tp), dir.z / h * ch).normalize(); } /* (ATP) the thumb's pitch is the base aim */
   const below = tp != null ? 1e9 : player.grounded ? ASSIST.below : ASSIST.belowAir;
   const seen = (pos, y, d) => { const climb = (y - from.y) / Math.max(1, d); return (d < wall || Math.abs(climb) > ASSIST.over) && climb > -below && losClear(fW, W(_v.set(pos.x, y, pos.z))); };
@@ -1227,7 +1229,11 @@ function xhTick() { requestAnimationFrame(xhTick); const el = XH.el; if (!el) re
   const gun = !selecting && typeof isGun === 'function' && isGun() && !P.down;
   if (gun && (input.firing || input.tpsAim || ADS.on || (input.aiming && !TPS.on) || P.holdUp || RF.hold)) XH.last = now;
     airNadeTick(dt); const an = AIRNADE.on; /* (build 677) the air grenade's drop aim */
-  if (gun && acfOn()) { XH.last = now; XH.k += (1 - XH.k) * (1 - Math.exp(-dt * 22)); xsDraw(dt, 0); el.style.opacity = (XH.k * .9).toFixed(2); el.style.transform = `translate(${innerWidth / 2 - 11}px, ${innerHeight / 2 - 11}px)`; return; } /* (1109 ACF) the reticle at screen centre */
+  if (gun && acfOn()) { XH.last = now; XH.k += (1 - XH.k) * (1 - Math.exp(-dt * 22)); xsDraw(dt, 0); /* (1109 ACF) ONE reticle: screen centre -- (1116) eased onto the air assist's pick */
+    let tx = innerWidth / 2, ty = innerHeight / 2; const pk = acfPick(); if (pk) { const v = pk.pt.clone().project(camera); if (v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1) { tx = (v.x + 1) / 2 * innerWidth; ty = (1 - v.y) / 2 * innerHeight; } }
+    if (!(XH.ax > 0) || !XH.acfLive) { XH.ax = innerWidth / 2; XH.ay = innerHeight / 2; } XH.acfLive = true; const a = 1 - Math.exp(-dt * 14); XH.ax += (tx - XH.ax) * a; XH.ay += (ty - XH.ay) * a;
+    el.style.opacity = (XH.k * .9).toFixed(2); el.style.transform = `translate(${XH.ax - 11}px, ${XH.ay - 11}px) scale(${pk ? .85 : 1})`; return; }
+  XH.acfLive = false;
   const ds = (gun && !P.grounded && (input.downShot || P.downT > 0 || RF.dsHold)) || an; /* (build 673) the DOWN-SHOT crosshair */
   const want = ds ? 1 : !gun ? 0 /* the down shot's target shows whatever the setting (the phone standard is OFF) */ : XH.mode === 'OFF' ? 0 : XH.mode === 'ALWAYS' ? 1 : now - XH.last < XH.hold * 1000 ? 1 : 0;
   XH.k += (want - XH.k) * (1 - Math.exp(-dt * (want > XH.k ? 22 : 7))); /* in ~.1 s, out ~.4 s */ xsTick(dt, gun); if (XH.k < .01 && want === 0) { if (el.style.opacity !== '0') el.style.opacity = '0'; xsDraw(dt, 0); return; }
@@ -1670,8 +1676,34 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ACF.on = !ACF.on; try { localStorage.setItem('jax.acf', ACF.on ? 'ON' : 'OLD'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
 // the camera's centre ray -> the world (blocks, the ground), for the shot
 const _acfO = new THREE.Vector3(), _acfD = new THREE.Vector3(), _acfP = new THREE.Vector3();
-function acfCentreHit(out) { if (ACF.hitT === clock && ACF.hit) return out.copy(ACF.hit); camera.updateMatrixWorld(); camera.getWorldPosition(_acfO); camera.getWorldDirection(_acfD); ACF.hitT = clock; ACF.hit = ACF.hit || new THREE.Vector3();
+const acfFrame = () => typeof renderer !== 'undefined' && renderer.info ? renderer.info.render.frame : performance.now(); /* (1116) a per-FRAME key (the game 'clock' does not tick every frame) */
+function acfCentreHit(out) { const fr = acfFrame(); if (ACF.hitT === fr && ACF.hit) return out.copy(ACF.hit); camera.updateMatrixWorld(); camera.getWorldPosition(_acfO); camera.getWorldDirection(_acfD); ACF.hitT = fr; ACF.hit = ACF.hit || new THREE.Vector3();
   for (let t = 1; t < 90; t += t < 20 ? .5 : 1.5) { _acfP.copy(_acfO).addScaledVector(_acfD, t); if (wSolid(_acfP) || _acfP.y < groundUnder(_acfP.x, _acfP.z, _acfP.y + 1)) { ACF.hit.copy(_acfP); return out.copy(_acfP); } } ACF.hit.copy(_acfO).addScaledVector(_acfD, 90); return out.copy(ACF.hit); }
+// (1116, his on 1109: "SOME assist -- training wheels: it knows generally where you're pointing and does the heavy lifting, but it's not 100% automatic" +
+// "once you hook into straight-ahead aim, auto-aim UP for you in the air") AIR ASSIST (AA), while ACF owns the air aim: the thumb sets the intended pitch (the
+// camera follows it); a target within AA.cone deg (3-D) of that aim line and the narrow horizontal cone (AA.hdeg) bends the shot AA.str of the way onto it;
+// with the thumb at / near LEVEL (within AA.top deg) a target ABOVE her in the forward cone (up to AA.upMax deg) gets the FULL aim up (the camera tilts up to
+// it). One pick per frame (acfPick, cached): the shot, the reticle (eased onto it) and the camera read the same. Nothing = the plain centre ray.
+const AA = { on: true, cone: 13, str: .92, hdeg: 8, top: 10, upMax: 78, camUp: .75 };
+try { const o = JSON.parse(localStorage.getItem('jax.aa') || 'null'); if (o) { if (o.on != null) AA.on = !!o.on; if (o.cone >= 3 && o.cone <= 30) AA.cone = +o.cone; if (o.str >= 0 && o.str <= 1) AA.str = +o.str; } } catch (e) {}
+setTimeout(() => { if (typeof perfRow !== 'function') return; const sv = () => { try { localStorage.setItem('jax.aa', JSON.stringify({ on: AA.on, cone: AA.cone, str: AA.str })); } catch (e) {} };
+  const b = document.createElement('button'), l = () => b.textContent = 'AIR ASSIST: ' + (AA.on ? 'ON' : 'OFF'); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); AA.on = !AA.on; sv(); l(); }); perfRow('PLAYER & MOVES', b);
+  if (typeof perfStep === 'function') { perfStep('AIR ASSIST CONE (deg)', () => AA.cone, x => { AA.cone = x; sv(); }, 1, 3, 30, x => x + ' deg'); perfStep('AIR ASSIST STRENGTH', () => AA.str, x => { AA.str = x; sv(); }, .05, 0, 1, x => Math.round(x * 100) + ' %'); } }, 0);
+const _aaD = new THREE.Vector3(), _aaT = new THREE.Vector3();
+function acfPickDbg() { const P = player, from = rfEye(), d = new THREE.Vector3(); acfCentreHit(d); d.sub(from).normalize(); return aimCands().filter(C => C.tier <= 2).map(C => { const pt = C.pt(), dx = pt.x - from.x, dz = pt.z - from.z, dy = pt.y - from.y, h = Math.hypot(dx, dz);
+  const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw))) * 57.3, t = new THREE.Vector3(dx, dy, dz).normalize();
+  return { n: C.name, dist: +Math.hypot(h, dy).toFixed(1), off: +off.toFixed(1), pitch: +(Math.atan2(dy, h) * 57.3).toFixed(1), ang: +(Math.acos(clamp(t.dot(d), -1, 1)) * 57.3).toFixed(1), los: losClearR(from, pt, C.r || .6), aimPitch: +(Math.asin(d.y) * 57.3).toFixed(1) }; }); }
+window._acfDbg = acfPickDbg; window._aimRegister = (...a) => aimRegister(...a); window._acfPick = () => { ACF.pkT = -1; const r = acfPick(); return r ? { up: r.up, pitch: +(r.pitch * 57.3).toFixed(1) } : { none: true, acf: acfOn(), aa: AA.on, atp: ATP.pitch }; };
+function acfPick() { const fr = acfFrame(); if (ACF.pkT === fr) return ACF.pk; ACF.pkT = fr; ACF.pk = null; if (!AA.on || !acfOn()) return null; const P = player;
+  const from = rfEye(); acfCentreHit(_aaD); _aaD.sub(from).normalize(); /* the aim line the shot uses: her eye -> the centre ray's hit */ const upMode = ATP.pitch > -AA.top * Math.PI / 180; let best = null, bs = 1e9;
+  for (const C of aimCands()) { if (C.tier > 2) continue; let pt; try { pt = C.pt(); } catch (e) { continue; } if (!pt) continue;
+    const dx = pt.x - from.x, dz = pt.z - from.z, dy = pt.y - from.y, h = Math.hypot(dx, dz), dist = Math.hypot(h, dy); if (dist > PISTOL.assistR || dist < .8) continue;
+    const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw))); if (!(off < AA.hdeg * Math.PI / 180 || h < 2)) continue;
+    const pitch = Math.atan2(dy, Math.max(h, .3)); let sc, up = false;
+    if (upMode && pitch > .05) { if (pitch > AA.upMax * Math.PI / 180) continue; sc = dist; up = true; }
+    else { _aaT.set(dx, dy, dz).normalize(); const ang = Math.acos(clamp(_aaT.dot(_aaD), -1, 1)); if (ang > AA.cone * Math.PI / 180) continue; sc = ang * 20 + dist * .02; }
+    if (sc < bs && losClearR(from, pt, C.r || .6)) { bs = sc; best = { pt: pt.clone(), C, up, pitch }; } }
+  ACF.pk = best; return best; }
 // read every frame from the input (06 readInput, KORAJIN's stick): returns true while the thumb is the air aim
 function atpRead(now) { const P = player, touch = pads.R.id !== null, ok = ATP.on && !P.grounded && isGun() && touch && !(typeof SCOPE !== 'undefined' && SCOPE.want) && !selecting;
   /* (1086, his on 1080: "I start a shot pressing UP, bring my finger DOWN, and it stops shooting between up and down") it engaged only while the thumb sat past
@@ -1756,7 +1788,7 @@ function rfTick(dt) { const P = player; RF.zk = damp(RF.zk, RF.hold ? 1 : 0, RF.
   /* (build 825, his: "the RETICLE on when you're shooting ... pretty much any weapon, but only when you're actually shooting -- the automatic ones, it just pops up
      while you're shooting it") on touch it also shows while she FIRES any gun (and RF.fireHold s after), closed tight, on the same aim line / pick */
   if (input.firing && isGun() && !TPS.on && !input.downShot) RF.fireT = RF.fireHold; RF.fireT = Math.max(0, (RF.fireT || 0) - dt); const firing = RF.fireT > 0 && RF.fireOn;
-  const show = (RF.hold || RF.perfT > 0 || firing) && !selecting && !TPS.on; if (!show) { if (RF.el.style.opacity !== '0') RF.el.style.opacity = '0'; return; }
+  const show = (RF.hold || RF.perfT > 0 || firing) && !selecting && !TPS.on && !acfOn(); /* (1116) the air aim shows ONE reticle (the centre crosshair) */ if (!show) { if (RF.el.style.opacity !== '0') RF.el.style.opacity = '0'; return; }
   if ((RF.hold || firing) && !TPS.on && (RF.n = (RF.n || 0) + 1) % 3 === 0) { const up = gravUp(P.pos, new THREE.Vector3()), fw = gravDir(new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw))); /* its own preview of the assist's pick (the crosshair may be OFF) */
     const from = P.pos.clone().addScaledVector(up, MUZ.up), dir = fw.clone(); XH.tgt = null; try { gravLocalDo(() => aimY(from, dir)); } catch (e) {} XH.pt.copy(XH.tgt || from.addScaledVector(dir, 12)); }
   /* (build 822, his: "it jitters by about 10 pixels while moving") the point is LIVE (the held lock's own aim point, else the preview) and this runs off the FINAL
