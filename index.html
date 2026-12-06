@@ -437,7 +437,7 @@ body.ringmenu #selplay, body.ringmenu #selmenu { display: none !important; } /* 
   G.ring2 = el('g', {}); G.dots = []; for (var k = 0; k < SPEC.ring2.n; k++) { var a = k / SPEC.ring2.n * 6.2832, x = CX + Math.cos(a) * SPEC.ring2.r, y = CY + Math.sin(a) * SPEC.ring2.r;
     el('circle', { cx: x, cy: y, r: 8, fill: MG, 'fill-opacity': .14 }, G.ring2); G.dots.push(el('circle', { cx: x, cy: y, r: 3.8, fill: HOT }, G.ring2)); }
   /* CROSS: the vertical stroke (a line) + 4 filled tick bars */
-  G.vline = el('g', {}); neon(G.vline, 'M 500 2 L 500 60 M 500 270 L 500 300', 1.4);
+  G.vline = el('g', {}); /* (1043, his: the up/down lines at the triangle's top + bottom "cut the design in half" -- removed; the group stays for the animation code) */
   G.ticks = [[0, -1], [1, 0], [0, 1], [-1, 0]].map(function (u) { var g = el('g', {}), px = -u[1], py = u[0], a = 40, b = 50, w = 4;
     var q = function (r, s) { return (CX + u[0] * r + px * s).toFixed(1) + ' ' + (CY + u[1] * r + py * s).toFixed(1); }; solid(g, 'M ' + q(a, -w) + ' L ' + q(b, -w) + ' L ' + q(b, w) + ' L ' + q(a, w) + ' Z', .8); return { g: g, ux: u[0], uy: u[1] }; });
   /* DOT */
