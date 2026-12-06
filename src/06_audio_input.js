@@ -273,7 +273,7 @@ function voiceHas(slot) { const p = heroVoice(), V = VOICES[p]; if (p !== 'off' 
 const VO = { on: (() => { try { return localStorage.getItem('jax.vo') !== 'old'; } catch (e) { return true; } })(), polish: (() => { try { return localStorage.getItem('jax.vopol') !== '0'; } catch (e) { return true; } })(), loaded: {}, last: {}, annT: 0,
   hero: { kill: 5, death: 3, spawn: 3, taunt: 3, hurt: 3, revive: 1, pickup: 1, effort: 3 },
   ann: { first: 1, double: 1, triple: 1, multi: 1, spree: 1, shatter: 1, revenge: 1, ready: 1, go: 1, fight: 1, win: 2, lose: 2, last: 2, rb_start: 1, rb_wave: 2, rb_clear: 2,
-    rb_boss: 2, rb_over: 1, rar_common: 1, rar_rare: 1, rar_vrare: 1, rar_import: 1, rar_exotic: 1, rar_bm: 1, lvlup: 2 } };
+    rb_boss: 2, rb_over: 1, rar_common: 1, rar_rare: 1, rar_vrare: 1, rar_import: 1, rar_exotic: 1, rar_bm: 1, lvlup: 2, choose: 3 } };
 const VO_HERO = { cyanb: 'cy', cyanrobe: 'cy', cyan: 'cy', cyber: 'cy', cyber2: 'cy', cyber3: 'cy', cyberx: 'cy', cyber4: 'ye', peaches: 'pe', pink: 'pk', pink2: 'pk',
   hero_new: 'gr', moussa: 'mo', relic: 're', r0h4: 'r0', robot: 'rh', roach: 'ro' };
 /* per-hero pool sizes where a hero has more lines than VO.hero (1101: CYAN's quip set) */

@@ -47,6 +47,9 @@ Every spoken line and vocal sound in CYANIDE, in one list. Each one is to be gen
 | `ann_lose_1` | Defeat. | low, grave, not mocking, ~0.8 s |
 | `ann_lose_2` | Round over. | neutral, final, ~0.9 s |
 | `ann_last_1` | Last hero standing! | dramatic, building, ~1.4 s |
+| `ann_choose_1` | Choose your fighter! | huge, hyped arcade announcer shout, ~1.3 s |
+| `ann_choose_2` | Choose your fighter! | booming, drawn-out and dramatic, ~1.5 s (THE PICK: copied to vo_an_choose.mp3 for the CHOOSE YOUR FIGHTER screen; all 3 takes in VO AUDITION) |
+| `ann_choose_3` | Choose your fighter! | excited, punchy and fast, ~1.1 s |
 | `ann_last_2` | One left! | tense, urgent, ~0.7 s |
 
 ### 1.3 ROBUGS waves (05p_robugs: `rbgWave` toasts "WAVE n" / "WAVE n CLEARED" / boss "A ROBOT IS COMING", `rbgOver`)
