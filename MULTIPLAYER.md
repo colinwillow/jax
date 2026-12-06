@@ -214,3 +214,5 @@ Frames: images/feedback/death_shatter_bot.png (a bot shot down, 4 frames).
     **Radar hook for the radar drone:** `JAX.radarReveal(seconds, teamOrAll)`: 'all' (or no team) reveals every hostile hero; a team number
     reveals for that team only.
     Known gap: on a guest's phone, a HOST's bot that fires reveals the host's own dot (the shot arrives under the host's id), not the bot's.
+16. **READY / GO / K.O. card** (Colin: "a little too big"): ~60% of the old size (min(10vw, 55px), was min(17vw, 92px)), moved up to 24vh, clear
+    of the centre of action.
