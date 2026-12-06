@@ -11,7 +11,7 @@
 const CHB = { on: (() => { try { return localStorage.getItem('jax.chamber') === '1'; } catch (e) { return false; } })(), sb: /[?&]sb=chamber\b/.test(location.search),
   q: (() => { try { return localStorage.getItem('jax.chbq') || 'HI'; } catch (e) { return 'HI'; } })(), view: 'TITLE', g: null, kitG: null, atlas: null, mats: null, live: false,
   U: { uT: { value: 0 }, uLP: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) }, uLC: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) }, uFL: { value: 1 } },
-  lay: { ring: true, platform: true, beam: true, cables: true, holo: true, env: true, back: true }, layers: {}, mount: {}, holoReg: {}, meshes: {}, err: 0, DECK: .82, RY: 3.6, printer: 'HIDE' };
+  lay: { ring: true, platform: true, beam: true, cables: true, holo: true, env: true, dress: true, back: true }, layers: {}, mount: {}, holoReg: {}, meshes: {}, err: 0, DECK: .82, RY: 3.6, printer: 'HIDE' };
 if (CHB.sb) CHB.on = true;
 // the public face for the other lanes (the arms / iris worker): CHAMBER.anchors (built with the set; see chbBuild), CHAMBER.onBuild(cb) runs cb(anchors) each
 // time the set is (re)built (the title rebuilds it after a game), CHAMBER.deck(show) hides / shows the deck disc (the iris replaces it), CHAMBER.cable(A, B, opts)
@@ -25,10 +25,11 @@ const CHL = [[0, 3.45, .4, 1, .17, .78, 3.2], [0, 1.9, .6, .2, .9, 1, 2.2], [-2.
 function chbRng(s) { return () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 // ---- THE ATLAS: 4 x 4 tiles of 256 (colour 1024, emissive 512). Every face shows one whole tile, so the painted chipped border reads as a bevel.
 const CHT = { GUN: 0, RUST: 1, HAZ: 2, GRATE: 3, PINK: 4, CYAN: 5, HOSE: 6, YEL: 7, ARMOR: 8, TREAD: 9, CONSOLE: 10, SERVER: 11, CAB03: 12, FAN: 13, SCREEN: 14, GLOW: 15,
-  PBAR: 16, PVENT: 17, LGREY: 18, PHAZ: 19, PWIN: 20, LGHAZ: 21, BIGVENT: 22, CWIN: 23, DECK: 24, SEGD: 25, SEGP: 26, SEGC: 27, ORNG: 28, PBAR2: 29, DGREY: 30, TANKF: 31, KPIL: 32, PVERT: 33, KSCR: 34, KDECK: 35, TANKB: 36 }; // (8 x 5 tiles)
+  PBAR: 16, PVENT: 17, LGREY: 18, PHAZ: 19, PWIN: 20, LGHAZ: 21, BIGVENT: 22, CWIN: 23, DECK: 24, SEGD: 25, SEGP: 26, SEGC: 27, ORNG: 28, PBAR2: 29, DGREY: 30, TANKF: 31, KPIL: 32, PVERT: 33, KSCR: 34, KDECK: 35, TANKB: 36,
+  PURP: 37, PURPBAR: 38, VLOUV: 39, VFAN: 40, VMESH: 41, V03: 42, VFAN2: 43, VFAN3: 44, CRATEF: 45, CRATES: 46, PHAZP: 47 }; // (8 x 6 tiles)
 function chbBunny(g, x, y, s) { g.beginPath(); g.ellipse(x, y + s * .18, s * .36, s * .3, 0, 0, Math.PI * 2); g.fill(); for (const k of [-1, 1]) { g.beginPath(); g.ellipse(x + k * s * .16, y - s * .28, s * .09, s * .3, k * .18, 0, Math.PI * 2); g.fill(); } }
-function chbAtlas() { if (CHB.atlas) return CHB.atlas; const S = 256, cv = document.createElement('canvas'); cv.width = S * 8; cv.height = S * 5; const g = cv.getContext('2d');
-  const ev = document.createElement('canvas'); ev.width = 1024; ev.height = 640; const e = ev.getContext('2d'); e.fillStyle = '#000'; e.fillRect(0, 0, 1024, 640); e.scale(.5, .5);
+function chbAtlas() { if (CHB.atlas) return CHB.atlas; const S = 256, cv = document.createElement('canvas'); cv.width = S * 8; cv.height = S * 6; const g = cv.getContext('2d');
+  const ev = document.createElement('canvas'); ev.width = 1024; ev.height = 768; const e = ev.getContext('2d'); e.fillStyle = '#000'; e.fillRect(0, 0, 1024, 768); e.scale(.5, .5);
   const R = chbRng(1144), at = i => [(i % 8) * S, Math.floor(i / 8) * S];
   const noise = (x, y, w, h, n, a, lum) => { for (let k = 0; k < n; k++) { const v = lum + (R() - .5) * 60 | 0; g.fillStyle = `rgba(${v},${v},${v + 6},${a * R()})`; g.fillRect(x + R() * w, y + R() * h, 1 + R() * 6, 1 + R() * 3); } };
   const grime = (x, y) => { const gr = g.createLinearGradient(0, y, 0, y + S); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(.7, 'rgba(10,6,4,.12)'); gr.addColorStop(1, 'rgba(10,6,4,.45)'); g.fillStyle = gr; g.fillRect(x, y, S, S);
@@ -83,7 +84,7 @@ function chbAtlas() { if (CHB.atlas) return CHB.atlas; const S = 256, cv = docum
       for (let k = 0; k < 8; k++) { const h = 14 + (k * 37 % 60); c.fillStyle = k % 3 ? '#19e6ff' : '#ff2bd6'; c.fillRect(ox + 30 + k * 24, oy + 220 - h, 14, h); } };
     g.fillStyle = '#05090d'; g.fillRect(x, y, S, S); g.globalAlpha = .9; ui(g, x, y); g.globalAlpha = 1; glowE(CHT.SCREEN, c => ui(c, 0, 0)); }
   // GLOW: a full-lit tile (conduits, lamp lenses, the light bands): pale in colour, white in the emissive layer -- the piece's aGlow tints it
-  { const [x, y] = at(CHT.GLOW); g.fillStyle = '#f2f0f6'; g.fillRect(x, y, S, S); glowE(CHT.GLOW, c => { c.fillStyle = '#fff'; c.fillRect(0, 0, S, S); for (let k = 0; k < 16; k++) { c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(k * 16, 0, 4, S); } }); }
+  { const [x, y] = at(CHT.GLOW); g.fillStyle = '#34323c'; g.fillRect(x, y, S, S); glowE(CHT.GLOW, c => { c.fillStyle = '#fff'; c.fillRect(0, 0, S, S); for (let k = 0; k < 16; k++) { c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(k * 16, 0, 4, S); } }); }
 
   // ---- (the close-ups: platform_*, ceiling_ring_*) the chamfered-block faces
   const plate = (i, c, lum) => { const [x, y] = at(i); metal(i, c, lum); for (const [a, b] of [[16, 16], [S - 22, 16], [16, S - 22], [S - 22, S - 22]]) { g.fillStyle = 'rgba(0,0,0,.6)'; g.beginPath(); g.arc(x + a + 1, y + b + 1, 4.5, 0, 7); g.fill(); g.fillStyle = '#c98a3a'; g.beginPath(); g.arc(x + a, y + b, 3.5, 0, 7); g.fill(); } rust(x, y, 3); return [x, y]; };
@@ -126,10 +127,29 @@ function chbAtlas() { if (CHB.atlas) return CHB.atlas; const S = 256, cv = docum
     g.fillStyle = '#8c8692'; g.fillRect(x, y, S, S); g.fillStyle = '#0a1e26'; g.fillRect(x + 16, y + 16, S - 32, S - 32); ui(g, x, y); edge(x, y, 'rgba(255,255,255,.5)', 'rgba(60,56,64,.9)'); glowE(CHT.KSCR, c => { c.fillStyle = '#06343c'; c.fillRect(0, 0, S, S); ui(c, 0, 0); }); }
   { const [x, y] = plate(CHT.KDECK, '#8c8692', 132); for (const k of [0, 1]) bar(CHT.KDECK, x + 22, y + 90 + k * 40, 50, 22, '#ff2bd6', '#ffd2f6'); g.fillStyle = '#16141a'; g.fillRect(x + 92, y + 84, 70, 74); bar(CHT.KDECK, x + 102, y + 112, 50, 18, '#ff2bd6', '#ffd2f6');
     g.fillStyle = '#16141a'; g.fillRect(x + 172, y + 84, 70, 74); for (let a = 0; a < 4; a++) for (let b = 0; b < 3; b++) { g.fillStyle = a === 3 && b > 0 ? '#eba51e' : '#d8d2dc'; g.fillRect(x + 178 + a * 16, y + 92 + b * 21, 12, 15); } edge(x, y, 'rgba(255,255,255,.5)', 'rgba(60,56,64,.9)'); }
+
+  // ---- (kit_vents_ducts, kit_glass_tubes, crate_rail) the purple-grey family: plain plate, plate + pink bar, louvre, fan, mesh, bunny 03 panel, double /
+  // triple fan panels (drawn squashed so the 2:1 / 3:1 faces come out round), the crate's front + side, a hazard band
+  const P0 = '#6e6078', P1 = 112, pinkB = (i, x, y, w, h) => bar(i, x, y, w, h, '#ff2bd6', '#ffd2f6');
+  const fan = (c, cx, cy, rx, ry, hub) => { c.save(); c.translate(cx, cy); c.scale(rx / 100, ry / 100); c.fillStyle = '#16121a'; c.beginPath(); c.arc(0, 0, 100, 0, 7); c.fill(); c.fillStyle = '#5a4e64'; for (let k = 0; k < 5; k++) { c.save(); c.rotate(k * 1.2566); c.beginPath(); c.ellipse(48, 10, 46, 20, .5, 0, 7); c.fill(); c.restore(); }
+    c.strokeStyle = '#3a3044'; c.lineWidth = 6; c.beginPath(); c.arc(0, 0, 96, 0, 7); c.stroke(); c.fillStyle = hub; c.beginPath(); c.arc(0, 0, 18, 0, 7); c.fill(); c.restore(); };
+  { const [x, y] = plate(CHT.PURP, P0, P1); edge(x, y); }
+  { const [x, y] = plate(CHT.PURPBAR, P0, P1); pinkB(CHT.PURPBAR, x + 50, y + S / 2 - 34, S - 100, 68); edge(x, y); }
+  { const [x, y] = plate(CHT.PHAZP, P0, P1); g.save(); g.beginPath(); g.rect(x + 20, y + 170, S - 40, 46); g.clip(); g.fillStyle = '#1a161e'; g.fillRect(x, y + 170, S, 46); g.fillStyle = '#eba51e'; for (let k = -2; k < 10; k++) { g.beginPath(); g.moveTo(x + k * 32, y + 216); g.lineTo(x + 16 + k * 32, y + 216); g.lineTo(x + 40 + k * 32, y + 170); g.lineTo(x + 24 + k * 32, y + 170); g.closePath(); g.fill(); } g.restore(); edge(x, y); }
+  { const [x, y] = plate(CHT.VLOUV, P0, P1); g.fillStyle = '#120e16'; g.fillRect(x + 30, y + 48, S - 60, S - 96); for (let k = 0; k < 6; k++) { g.fillStyle = '#5a4e64'; g.fillRect(x + 34, y + 56 + k * 26, S - 68, 12); g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(x + 34, y + 56 + k * 26, S - 68, 3); }
+    pinkB(CHT.VLOUV, x + 80, y + 20, S - 160, 14); pinkB(CHT.VLOUV, x + 80, y + S - 34, S - 160, 14); edge(x, y); }
+  { const [x, y] = plate(CHT.VFAN, P0, P1); fan(g, x + S / 2, y + S / 2, 100, 100, '#ff3ad8'); glowE(CHT.VFAN, c => { c.fillStyle = '#ff3ad8'; c.beginPath(); c.arc(S / 2, S / 2, 18, 0, 7); c.fill(); }); edge(x, y); }
+  { const [x, y] = plate(CHT.VMESH, P0, P1); g.fillStyle = '#120e16'; g.fillRect(x + 36, y + 36, S - 72, S - 72); g.strokeStyle = '#5a4e64'; g.lineWidth = 3; g.save(); g.beginPath(); g.rect(x + 36, y + 36, S - 72, S - 72); g.clip(); for (let k = -10; k < 20; k++) { g.beginPath(); g.moveTo(x + k * 16, y); g.lineTo(x + k * 16 + S, y + S); g.stroke(); g.beginPath(); g.moveTo(x + k * 16 + S, y); g.lineTo(x + k * 16, y + S); g.stroke(); } g.restore(); edge(x, y); }
+  { const [x, y] = plate(CHT.V03, P0, P1); g.fillStyle = '#2a2230'; g.fillRect(x + 36, y + 30, S - 72, S - 90); g.fillStyle = '#ff3ad8'; chbBunny(g, x + S / 2, y + 90, 64); g.font = '900 48px system-ui, sans-serif'; g.textAlign = 'center'; g.fillText('03', x + S / 2, y + 170); g.textAlign = 'left';
+    glowE(CHT.V03, c => { c.fillStyle = '#d02aae'; chbBunny(c, S / 2, 90, 64); c.font = '900 48px system-ui, sans-serif'; c.textAlign = 'center'; c.fillText('03', S / 2, 170); }); g.fillStyle = '#eba51e'; for (let k = 0; k < 5; k++) { g.beginPath(); g.moveTo(x + 70 + k * 26, y + S - 30); g.lineTo(x + 84 + k * 26, y + S - 30); g.lineTo(x + 100 + k * 26, y + S - 52); g.lineTo(x + 86 + k * 26, y + S - 52); g.closePath(); g.fill(); } edge(x, y); }
+  for (const [i, n] of [[CHT.VFAN2, 2], [CHT.VFAN3, 3]]) { const [x, y] = plate(i, P0, P1); for (let k = 0; k < n; k++) { const cx = x + S * (k + .5) / n; fan(g, cx, y + S / 2, 86 / n, 86, '#ff3ad8'); glowE(i, c => { c.fillStyle = '#ff3ad8'; c.beginPath(); c.ellipse(cx - x, S / 2, 16 / n, 16, 0, 0, 7); c.fill(); }); } pinkB(i, x + 70, y + 12, S - 140, 12); pinkB(i, x + 70, y + S - 24, S - 140, 12); edge(x, y); }
+  { const [x, y] = plate(CHT.CRATEF, P0, P1); g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = 3; g.strokeRect(x + 40, y + 40, 150, 130); pinkB(CHT.CRATEF, x + 50, y + 140, 70, 18); for (const lx of [36, 200]) { g.fillStyle = '#1a161e'; g.fillRect(x + lx, y + 8, 22, 28); g.fillStyle = '#e08a1e'; g.fillRect(x + lx + 4, y + 18, 14, 14); }
+    g.save(); g.beginPath(); g.rect(x + 120, y + 200, 120, 36); g.clip(); g.fillStyle = '#1a161e'; g.fillRect(x + 120, y + 200, 120, 36); g.fillStyle = '#eba51e'; for (let k = -1; k < 6; k++) { g.beginPath(); g.moveTo(x + 120 + k * 28, y + 236); g.lineTo(x + 134 + k * 28, y + 236); g.lineTo(x + 152 + k * 28, y + 200); g.lineTo(x + 138 + k * 28, y + 200); g.closePath(); g.fill(); } g.restore(); g.fillStyle = '#16121a'; g.fillRect(x + 20, y + 205, 80, 40); edge(x, y); }
+  { const [x, y] = plate(CHT.CRATES, P0, P1); g.fillStyle = '#1a161e'; g.fillRect(x + 50, y + 40, 130, 54); pinkB(CHT.CRATES, x + 60, y + 48, 110, 12); slots(x + 80, y + 150, 4, 90); pinkB(CHT.CRATES, x + 210, y + 120, 12, 70); edge(x, y); }
   const map = new THREE.CanvasTexture(cv), emi = new THREE.CanvasTexture(ev); for (const t of [map, emi]) { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; }
   return CHB.atlas = { map, emi, cv, ev }; }
 // UVs: a 0..1 face into the tile (2 texel inset so the mips bleed less)
-function chbTileUV(geo, tile, a = 0, b = geo.attributes.uv.count, rot = false) { const uv = geo.attributes.uv, su = .125, sv = .2, pu = 2 / 2048, pv = 2 / 1280, u0 = (tile % 8) * su, v0 = 1 - (Math.floor(tile / 8) + 1) * sv;
+function chbTileUV(geo, tile, a = 0, b = geo.attributes.uv.count, rot = false) { const uv = geo.attributes.uv, su = .125, sv = 1 / 6, pu = 2 / 2048, pv = 2 / 1536, u0 = (tile % 8) * su, v0 = 1 - (Math.floor(tile / 8) + 1) * sv;
   for (let i = a; i < b; i++) { let u = uv.getX(i), v = uv.getY(i); if (rot) [u, v] = [v, u]; uv.setXY(i, u0 + pu + u * (su - 2 * pu), v0 + pv + v * (sv - 2 * pv)); } return geo; }
 // the per-vertex extras every hard-surface geometry carries: aGlow (emissive tint), aPulse (0 = steady, else a phase), aSway + aPh (cables)
 function chbAttr(geo, glow = [1, 1, 1], pulse = 0, sway = null, ph = 0) { const n = geo.attributes.position.count, G = new Float32Array(n * 3), P = new Float32Array(n).fill(pulse), W = new Float32Array(n), H = new Float32Array(n).fill(ph);
@@ -171,7 +191,21 @@ function chbCable(A, B, o = {}) { const sag = o.sag ?? .6, r = o.r || .045, n = 
 // a bent rail (the yellow guard rails): a polyline with rounded corners, a tube along it
 function chbRail(P, r = .035, tile = CHT.YEL) { const pts = []; for (let i = 0; i < P.length; i++) { const p = new THREE.Vector3(...P[i]); if (i && i < P.length - 1) { const a = new THREE.Vector3(...P[i - 1]), b = new THREE.Vector3(...P[i + 1]), ra = .12;
       pts.push(p.clone().add(a.clone().sub(p).setLength(ra)), p.clone().lerp(a.clone().add(b).multiplyScalar(.5), .04), p.clone().add(b.clone().sub(p).setLength(ra))); } else pts.push(p); }
-  const tube = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'catmullrom', .08), CHB.q === 'LO' ? 24 : 48, r, 8, false); chbTileUV(tube, tile); return chbAttr(tube); }
+  let len = 0; for (let i = 1; i < pts.length; i++) len += pts[i].distanceTo(pts[i - 1]); const tube = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'catmullrom', .08), Math.max(6, Math.round(len * (CHB.q === 'LO' ? 8 : 14))), r, CHB.q === 'LO' ? 6 : 8, false); chbTileUV(tube, tile); return chbAttr(tube); }
+// ---- pipe + cable helpers (the kits): an 8-faced collar (a pink window per face) + its end rings, a glass pipe (collars, glass, the cyan fluid), an
+// elbow (glass torus + fluid + collars), a junction hub with arms, a cable junction, an S-bend
+function chbCollar(r, y0, h, t = CHT.PURPBAR) { return [...chbBand(r, y0, r, y0 + h, 8, t, { sub: 1 }), ...chbBand(r * .78, y0 + h, r, y0 + h, 8, CHT.PURP, { sub: 1 }), ...chbBand(r, y0, r * .78, y0, 8, CHT.PURP, { sub: 1 })]; }
+function chbPipe(L, cap) { const h = [...chbCollar(.22, 0, .16), ...chbCollar(.22, L - .16, .16), ...chbBand(.13, .16, .13, L - .16, 4, CHT.GLOW, { glow: [.06, .55, .7], pulse: .6 })], g = [new THREE.CylinderGeometry(.17, .17, L - .32, 20, 1, true).translate(0, L / 2, 0)];
+  chbGlassAttr(g[0], [.3, .85, 1.0], .8); if (cap) { h.push(...chbBand(.24, L, .24, L + .1, 8, CHT.PURP, { sub: 1 }), ...chbBand(.24, L + .1, 0, L + .1, 4, CHT.PURP)); h.push(chbRail([[-.1, L + .1, 0], [-.1, L + .24, 0], [.1, L + .24, 0], [.1, L + .1, 0]], .03, CHT.PURP)); } return { h, g }; }
+function chbElbow(arc) { const R = .42, fl = new THREE.TorusGeometry(R, .13, 8, 14, arc), gl = new THREE.TorusGeometry(R, .17, 12, 16, arc); chbTileUV(fl, CHT.GLOW); chbGlassAttr(gl, [.3, .85, 1.0], .9);
+  const h = [chbAttr(fl, [.06, .55, .7], .6), ...chbCollar(.22, -.16, .16).map(c => c.translate(R, 0, 0)), ...chbCollar(.22, 0, .16).map(c => c.translate(R, 0, 0).applyMatrix4(new THREE.Matrix4().makeRotationZ(arc)))];
+  return { h, g: [gl] }; }
+function chbJunction(dirs) { const h = [chbChamfer(.4, .4, .38, { s: CHT.GLOW, f: CHT.GLOW, c: .06 }, { glow: [.06, .55, .7] }).translate(0, -.2, 0)], g = [];
+  for (const d of dirs) { const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...d)), m = new THREE.Matrix4().makeRotationFromQuaternion(q);
+    for (const c of chbCollar(.22, .2, .16)) h.push(c.applyMatrix4(m)); const gl = new THREE.CylinderGeometry(.17, .17, .2, 12, 1, true).translate(0, .1, 0).applyMatrix4(m); chbGlassAttr(gl, [.3, .85, 1.0], .8); g.push(gl); } return { h, g }; }
+function chbCJunc(dirs) { const c = [chbChamfer(.2, .2, .16, { s: CHT.PURP, c: .03 }).translate(0, -.1, 0)]; for (const [x, y] of dirs) { const L = .26, cy = new THREE.CylinderGeometry(.055, .055, L, 10, 1, true).translate(0, L / 2 + .08, 0); chbTileUV(cy, CHT.SEGP, 0, undefined, true);
+    const m = new THREE.Matrix4().makeRotationZ(Math.atan2(-x, y)); c.push(chbAttr(cy.applyMatrix4(m), CHGL.white, .3), ...chbCollar(.08, L + .02, .1, CHT.PURP).map(g => chbAttr(g.applyMatrix4(m)))); } return { c }; }
+function chbSBend() { return []; }
 // ---- THE KIT: id -> a bundle { h: hard-surface geos, c: cable geos, g: glass geos, k: beam-core geos, o: hologram cards [{ id, w, h, m }] }
 const CHKIT = {
   // THE CEILING RING (ceiling_ring_a / _b): a stacked disc of chamfered blocks -- a wide flat top disc, an outer band (light grey + hazard + pink bars),
@@ -252,6 +286,53 @@ const CHKIT = {
     h.push(...chbBand(.3, 1.6, .3, 1.74, 8, CHT.DGREY), ...chbBand(.32, 1.74, .32, 1.86, 8, [CHT.PBAR2, CHT.HAZ]), ...chbBand(.38, 1.86, .38, 2.04, 8, CHT.DGREY), ...chbBand(.38, 2.04, .24, 2.04, 8, CHT.DGREY), ...chbBand(.24, 2.04, .24, 2.12, 8, CHT.DGREY), ...chbBand(.24, 2.12, 0, 2.12, 4, CHT.DGREY));
     h.push(chbRail([[-.14, 2.12, 0], [-.14, 2.3, 0], [.14, 2.3, 0], [.14, 2.12, 0]], .035, CHT.DGREY));
     const gl = new THREE.CylinderGeometry(.27, .27, .82, 24, 1, true).translate(0, 1.19, 0); chbGlassAttr(gl, [.25, .75, .9], .7); g.push(gl); return { h, g }; },
+  // ---- THE GLASS PIPE KIT (kit_glass_tubes): cyan glass with fluid in chunky 8-sided collars (a pink window on every face); 45 / 90 elbows, T, cross,
+  // a covered section, the floor flange, rings / an end cap, single + double saddles. Vertical along +y unless named; the kit page lays them out
+  'pipe.straight': (L = 1.0) => chbPipe(L), 'pipe.short': () => chbPipe(.5), 'pipe.long': () => chbPipe(1.7, true),
+  'pipe.covered': () => { const h = [...chbCollar(.21, 0, .14), ...chbBand(.2, .14, .2, .66, 8, [CHT.PURP, CHT.PHAZP, CHT.PURP, CHT.PURPBAR], { sub: 1 }), ...chbCollar(.21, .66, .14)]; return { h }; },
+  'pipe.elbow90': () => chbElbow(Math.PI / 2), 'pipe.elbow45': () => chbElbow(Math.PI / 4),
+  'pipe.t': () => chbJunction([[0, 1, 0], [-1, 0, 0], [1, 0, 0]]), 'pipe.cross': () => chbJunction([[0, 1, 0], [0, -1, 0], [-1, 0, 0], [1, 0, 0]]),
+  'pipe.flange': () => ({ h: [...chbBand(.42, 0, .42, .14, 8, [CHT.PURPBAR, CHT.PHAZP], { sub: 1 }), ...chbBand(.42, .14, .26, .26, 8, CHT.PURP, { sub: 1 }), ...chbBand(.26, .26, .2, .26, 8, CHT.PURP, { sub: 1 }), ...chbCollar(.2, .26, .16)] }),
+  'pipe.ring': () => ({ h: chbCollar(.21, 0, .14) }), 'pipe.cap': () => ({ h: [...chbCollar(.21, 0, .14), ...chbBand(.21, .14, 0, .14, 4, CHT.PURP)] }),
+  'pipe.saddle': (n = 1) => { const h = [chbChamfer(.4 + (n - 1) * .46, .08, .34, { s: CHT.PURP, f: CHT.PHAZP, c: .02 }).translate((n - 1) * .23, 0, 0)];
+    for (let k = 0; k < n; k++) { const t = new THREE.TorusGeometry(.2, .06, 6, 20).translate(k * .46, .28, 0); chbTileUV(t, CHT.PURP); h.push(chbAttr(t)); h.push(chbBox(.14, .1, .14, CHT.PURP).translate(k * .46, .1, 0)); } return { h }; },
+  'pipe.saddle2': () => CHKIT['pipe.saddle'](2),
+  // ---- THE CABLES KIT (kit_cables): ceiling bracket bars with sockets and bundles of sagging conduits (dark / lit pink / lit cyan sections, collars),
+  // S-bends, elbows, U-loops, Y / cross / T junctions, a clamp, hangers, straight runs (ribbed, cyan, segmented pink), strapped bundles
+  'cable.bracket': (n = 3) => { const W = .7 + n * .45, h = [chbChamfer(W, .2, .4, { s: CHT.PURP, f: CHT.PURPBAR, c: .04 }).translate(0, 0, 0)], c = [], T = [CHT.SEGP, CHT.SEGD, CHT.SEGC, CHT.SEGD, CHT.SEGP];
+    const sx = k => -W / 2 + .35 + k * (W - .7) / Math.max(1, n - 1); for (let k = 0; k < n; k++) { h.push(...chbCollar(.09, -.18, .18, CHT.PURP).map(g => g.translate(sx(k), 0, 0))); }
+    for (let k = 0; k < n; k++) { const j = (k + 1 + (k % 2)) % n === k ? (k + 1) % n : (k + 1 + (k % 2)) % n; const A = new THREE.Vector3(sx(k), -.18, 0), B = new THREE.Vector3(sx(j) + .001, -.18, .02 * k);
+      c.push(...chbCable(A, B, { sag: .55 + k * .18, r: .055, tile: T[k % T.length], ctile: CHT.PURP, collars: [.04, .5, .96], pulse: .3 + k * .2, sway: .4 })); } return { h, c }; },
+  'cable.sbend': (t = CHT.SEGP) => ({ c: chbCable(new THREE.Vector3(0, 0, 0), new THREE.Vector3(.5, .9, 0), { sag: 0, bow: new THREE.Vector3(.18, 0, 0), r: .055, tile: t, ctile: CHT.PURP, collars: [.04, .96], sway: 0 }).concat(chbSBend(t)) }),
+  'cable.uloop': (t = CHT.SEGC) => ({ c: chbCable(new THREE.Vector3(0, 0, 0), new THREE.Vector3(.6, 0, 0), { sag: .45, r: .055, tile: t, ctile: CHT.PURP, collars: [.04, .96], sway: 0 }) }),
+  'cable.elbow': () => { const t = new THREE.TorusGeometry(.35, .055, 8, 16, Math.PI / 2); chbTileUV(t, CHT.SEGD); return { c: [chbAttr(t), ...chbCollar(.08, -.07, .14, CHT.PURP).map(g => chbAttr(g.rotateZ(Math.PI / 2).translate(.35, .0, 0)))] }; },
+  'cable.y': () => chbCJunc([[0, 1], [-.87, -.5], [.87, -.5]]), 'cable.cross': () => chbCJunc([[0, 1], [0, -1], [-1, 0], [1, 0]]), 'cable.t': () => chbCJunc([[-1, 0], [1, 0], [0, -1]]),
+  'cable.clamp': () => { const t = new THREE.TorusGeometry(.12, .045, 6, 12, Math.PI).translate(0, .1, 0); chbTileUV(t, CHT.PURP); return { h: [chbAttr(t), chbBox(.36, .04, .16, CHT.PURP).translate(0, .02, 0)] }; },
+  'cable.hanger': () => ({ h: [chbChamfer(.5, .1, .24, { s: CHT.PURP, f: CHT.PURPBAR, c: .02 }).translate(0, .5, 0), chbBox(.1, .45, .1, { s: CHT.PHAZP }).translate(0, .05, 0)] }),
+  'cable.run': (t = CHT.SEGD) => { const c = new THREE.CylinderGeometry(.05, .05, 1.6, 10, 1, true).rotateZ(Math.PI / 2); chbTileUV(c, t, 0, undefined, true); return { c: [chbAttr(c, CHGL.white, .4), ...[-.8, .8].flatMap(x => chbCollar(.075, -.06, .12, CHT.PURP).map(g => chbAttr(g.rotateZ(Math.PI / 2).translate(x, 0, 0))))] }; },
+  'cable.bundle': (n = 3) => { const c = [], T = [CHT.SEGD, CHT.SEGP, CHT.SEGC, CHT.SEGD]; for (let k = 0; k < n; k++) c.push(...chbCable(new THREE.Vector3(-.9, k * .12, 0), new THREE.Vector3(.9, k * .12, 0), { sag: -.05, bow: new THREE.Vector3(0, .06 * (k % 2 ? 1 : -1), 0), r: .05, tile: T[k % 4], collars: [], sway: 0, pulse: .2 * k }));
+    const h = [-.4, .45].map(x => chbChamfer(.18, n * .12 + .08, .16, { s: CHT.PURP, f: CHT.PHAZP, c: .02 }).translate(x, -.08, 0)); return { c, h }; },
+  // ---- THE VENTS / DUCTS KIT (kit_vents_ducts): wall panels (louvre, fan, mesh, bunny 03, double, double / triple fan), square ducts with pink-lit collars,
+  // an elbow, a cross, wall hoods, a roof fan, a turbine cap
+  'vent.louver': () => ({ h: [chbChamfer(.7, .7, .12, { s: CHT.PURP, f: CHT.VLOUV, c: .04 })] }), 'vent.fan': () => ({ h: [chbChamfer(.7, .7, .12, { s: CHT.PURP, f: CHT.VFAN, c: .04 })] }),
+  'vent.mesh': () => ({ h: [chbChamfer(.7, .7, .12, { s: CHT.PURP, f: CHT.VMESH, c: .04 })] }), 'vent.03': () => ({ h: [chbChamfer(.7, .7, .12, { s: CHT.PURP, f: CHT.V03, c: .04 }, { pulse: .3 })] }),
+  'vent.double': () => ({ h: [chbChamfer(1.3, .5, .12, { s: CHT.PURP, f: CHT.VLOUV, c: .04 })] }), 'vent.fan2': () => ({ h: [chbChamfer(1.3, .65, .12, { s: CHT.PURP, f: CHT.VFAN2, c: .04 })] }),
+  'vent.fan3': () => ({ h: [chbChamfer(1.9, .65, .12, { s: CHT.PURP, f: CHT.VFAN3, c: .04 })] }),
+  'duct.straight': () => ({ h: [chbChamfer(.42, .42, .9, { s: CHT.PURP, f: CHT.DGREY, k: CHT.DGREY, l: CHT.PHAZP, c: .03 }), ...[-.4, .4].map(z => chbChamfer(.5, .5, .12, { s: CHT.PURPBAR, f: CHT.DGREY, k: CHT.DGREY, c: .03 }).translate(0, -.04, z))].map(g => g.rotateY(Math.PI / 2)) }),
+  'duct.elbow': () => { const h = []; for (let k = 0; k < 3; k++) h.push(chbAt(chbChamfer(.42, .42, .34, { s: CHT.PURP, c: .03 }), Math.sin(k * Math.PI / 4) * .4 - .4, 0, Math.cos(k * Math.PI / 4) * .4 - .4, k * Math.PI / 4 + Math.PI / 2));
+    h.push(chbAt(chbChamfer(.5, .5, .12, { s: CHT.PURPBAR, c: .03 }), -.4, -.04, .0, Math.PI / 2), chbAt(chbChamfer(.5, .5, .12, { s: CHT.PURPBAR, c: .03 }), 0, -.04, -.4, 0)); return { h }; },
+  'duct.cross': () => ({ h: [chbChamfer(.42, 1.2, .42, { s: CHT.PURP, c: .03 }).translate(0, -.6, 0), chbChamfer(1.2, .42, .42, { s: CHT.PURP, c: .03 }).translate(0, -.21, 0), ...[[0, .55], [0, -.67], [-.6, -.06], [.6, -.06]].map(([x, y]) => chbChamfer(x ? .12 : .5, x ? .5 : .12, .5, { s: CHT.PURPBAR, c: .03 }).translate(x, y - (x ? .19 : 0), 0))] }),
+  'duct.hood': () => ({ h: [chbChamfer(.8, .45, .55, { s: CHT.PURP, f: CHT.VLOUV, t: CHT.PURP, tz: -.6, c: .04 }), chbChamfer(.9, .06, .6, { s: CHT.PURPBAR, c: .02 }).translate(0, -.03, 0)] }),
+  'duct.roof': () => ({ h: [...chbBand(.4, 0, .4, .12, 8, CHT.PURPBAR, { sub: 1 }), ...chbBand(.4, .12, .3, .26, 8, CHT.VMESH, { sub: 1 }), ...chbBand(.22, .26, .22, .5, 8, CHT.VLOUV, { sub: 1 }), ...chbBand(.22, .5, 0, .5, 4, CHT.DGREY)] }),
+  'duct.turbine': () => { const h = [...chbBand(.36, 0, .36, .08, 8, CHT.PURPBAR, { sub: 1 }), ...chbBand(.22, .08, .22, .3, 8, CHT.PURP, { sub: 1 })], d = new THREE.LatheGeometry([0, 1, 2, 3, 4, 5].map(k => new THREE.Vector2(Math.cos(k / 5 * Math.PI / 2) * .3 + .001, .3 + Math.sin(k / 5 * Math.PI / 2) * .26)), 16);
+    chbTileUV(d, CHT.PURP); h.push(chbAttr(d)); for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; h.push(chbAt(chbBox(.03, .26, .06, CHT.DGREY), Math.sin(a) * .29, .43, Math.cos(a) * .29, a, 0, 0)); } return { h }; },
+  // THE RAIL CRATE (crate_rail): a chamfered purple equipment crate (latches, a pink light, a hazard foot panel, pink-lit side handle recess), two handles on
+  // the lid, a yellow pipe rail grid standing on its back edge with two grab loops
+  'mod.crate': () => { const h = [chbChamfer(1.3, .62, .8, { s: CHT.CRATES, f: CHT.CRATEF, k: CHT.CRATEF, t: CHT.PURP, c: .06 }), chbChamfer(1.36, .14, .86, { s: CHT.PURP, t: CHT.PURP, c: .05 }).translate(0, .6, 0)];
+    for (const x of [-.36, .36]) h.push(chbRail([[x - .14, .74, .15], [x - .14, .82, .15], [x + .14, .82, .15], [x + .14, .74, .15]], .025, CHT.PURP));
+    const Y = .74, Z = -.3; h.push(chbRail([[-.6, Y, Z], [-.6, Y + .75, Z], [.6, Y + .75, Z], [.6, Y, Z]], .035, CHT.YEL), chbRail([[-.6, Y + .38, Z], [.6, Y + .38, Z]], .03, CHT.YEL));
+    for (const x of [-.2, .2]) h.push(chbRail([[x, Y, Z], [x, Y + .75, Z]], .03, CHT.YEL)); for (const x of [-.4, .4]) h.push(chbRail([[x - .1, Y + .75, Z], [x - .1, Y + .92, Z], [x + .1, Y + .92, Z], [x + .1, Y + .75, Z]], .03, CHT.YEL));
+    return { h }; },
   'mod.capsule.pink': () => CHKIT['mod.capsule'](CHGL.pink),
   'mod.panel': () => ({ h: [chbBox(1.2, 1.6, .08, { s: CHT.GUN, f: CHT.RUST })] }),
   'mod.grate': () => ({ h: [chbBox(1.2, .06, 1.2, { s: CHT.GUN, t: CHT.GRATE })] }),
@@ -412,6 +493,12 @@ function chbBuild() { if (CHB.g) return CHB.g; const t0 = performance.now(), roo
     for (const [x, z] of [[-3.6, -.8], [3.6, -.6], [-2.2, 3.2], [2.2, 3.2], [0, -3.3], [-3.2, 2.3], [3.2, 2.0]]) chbPlace(a, 'env.floorplate', x, 0, z, 0); chbPlace(a, 'mod.grate', 0, .03, 3.9);
     for (const x of [-6, -2.2, 2.2, 6]) chbPlace(a, 'env.pipes', x, 0, -7.3, 0); for (const [x, y] of [[-4.2, 2.2], [4.0, 2.6], [-1.2, 1.4], [1.4, 1.6]]) chbPlace(a, 'env.vent', x, y, -7.35, 0); for (const [x, y] of [[-3.5, 1.2], [3.4, 1.0]]) chbPlace(a, 'mod.strip', x, y, -7.3, 0);
     for (const [x, z] of [[-3.5, -4.5], [3.5, -4.5], [0, -6.0]]) chbPlace(a, 'env.lamp', x, 7.6, z, 0); chbPlace(a, 'mod.cab03', 5.6, 0, -6.6, -.2); chbPlace(a, 'env.server', -6.2, 0, -6.4, .2); chbPlace(a, 'env.server', -5.4, 0, -6.7, .1); });
+  L('dress', a => { // (the kits in the room, as scene_wide): crates with their rails, wall vents + the big 03 panel, glass pipe runs + ducts on the back wall, cable brackets overhead
+    chbPlace(a, 'mod.crate', 4.6, 0, -2.6, -.35); chbPlace(a, 'mod.crate', -4.9, 0, -2.0, .45); chbPlace(a, 'mod.crate', 5.9, 0, -.9, -.8);
+    for (const [id, x, y, z, ry] of [['vent.03', 6.4, 3.2, -4.2, -.7], ['vent.fan2', -5.6, 2.6, -6.6, .2], ['vent.louver', -6.6, 1.4, -5.6, .5], ['vent.fan3', 3.6, 5.6, -7.2, 0], ['vent.mesh', 5.3, 1.6, -5.9, -.4], ['duct.hood', -2.6, 5.4, -7.1, 0], ['vent.louver', 1.4, 2.6, -7.2, 0]]) chbPlace(a, id, x, y, z, ry, id === 'vent.03' ? 2.2 : 1.3);
+    for (const [x, y, z, L] of [[-4.6, 4.3, -7.0, 3.4], [1.2, 3.6, -7.0, 2.6]]) { const B = chbPipe(L); const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -Math.PI / 2)), new THREE.Vector3(1, 1, 1)); for (const k of ['h', 'g']) for (const geo of B[k]) { geo.applyMatrix4(m); (a[k] || (a[k] = [])).push(geo); } }
+    for (const [x, z, ry] of [[-4.0, -4.6, .2], [4.2, -4.8, -.2]]) { const B = CHKIT['cable.bracket'](3), m = new THREE.Matrix4().compose(new THREE.Vector3(x, 6.4, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0)), new THREE.Vector3(1.4, 1.4, 1.4)); for (const k of ['h', 'c']) for (const geo of B[k]) { geo.applyMatrix4(m); (a[k] || (a[k] = [])).push(geo); } }
+    chbPlace(a, 'pipe.flange', -6.2, 0, -3.6, 0, 1.2); chbPlace(a, 'duct.turbine', 6.6, 0, -6.6, 0, 1.4); });
   L('holo', a => chbCards(a, [chbCard('body', 1.35, 1.89, -2.35, 2.35, .7, .42, { slot: 0 }), chbCard('brain', 1.45, 1.04, 2.4, 2.7, .7, -.42, { slot: 1 }), chbCard('wave', 1.45, .45, 2.4, 1.92, .7, -.42, { slot: 2, scr: .05 }),
     chbCard('bars', .8, .5, -3.2, 1.55, 1.1, .55, { slot: 3 }), chbCard('reticle', .8, .5, 3.25, 3.5, .3, -.5, { slot: 4, col: [.3, .95, 1] }), chbCard('side', .5, 1.37, -3.25, 2.4, .2, .55, { slot: 5, scr: 0 }),
     chbCard('title', 3.6, .66, 0, 7.0, -6.6, 0, { slot: 6 }), chbCard('prog', 3.6, .26, 0, 6.45, -6.6, 0, { slot: 7 })]));
@@ -443,6 +530,20 @@ function chbKitBuild() { if (CHB.kitG) return CHB.kitG; const root = new THREE.G
 // side-by-side frames (&chshot=1 also hides the page's UI)
 const CHPC = { platform: { f: a => { chbPlatformSet(a); chbPlace(a, 'platform.deck'); }, cam: [[5.4, 3.0, 8.8], [0, .55, 0]] }, platformside: { f: a => { chbPlatformSet(a); chbPlace(a, 'platform.deck'); }, cam: [[0, .9, 7.6], [0, .75, 0]] },
   kiosk: { f: a => chbPlace(a, 'env.kiosk', 0, 0, 0, -.6), cam: [[0, 1.1, 3.6], [0, .82, 0]] }, tank: { f: a => chbPlace(a, 'mod.tank'), cam: [[0, 1.3, 5.8], [0, 1.1, 0]] },
+  pipes: { f: a => { const P = (id, x, y, ry = 0, rz = 0) => { const B = CHKIT[id](), m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, rz)), new THREE.Vector3(1, 1, 1)); for (const k of ['h', 'g', 'c']) for (const geo of B[k] || []) { geo.applyMatrix4(m); (a[k] || (a[k] = [])).push(geo); } };
+      P('pipe.long', -3.3, 1.0); P('pipe.short', -2.0, 2.6, 0, Math.PI / 2); P('pipe.straight', .1, 2.6, 0, Math.PI / 2); P('pipe.covered', 2.2, 2.6, 0, Math.PI / 2);
+      P('pipe.elbow45', -2.3, 1.4); P('pipe.elbow90', -1.3, 1.3); P('pipe.cross', .4, 1.6); P('pipe.t', 1.9, 1.6, 0, Math.PI);
+      P('pipe.flange', -3.2, -.2); P('pipe.ring', -2.0, -.1); P('pipe.ring', -1.3, -.1); P('pipe.cap', -.6, -.1); P('pipe.saddle', .8, -.2); P('pipe.saddle2', 1.8, -.2); }, cam: [[0, 1.3, 6.4], [0, 1.25, 0]] },
+  cables: { f: a => { const P = (id, x, y, arg, ry = 0) => { const B = CHKIT[id](arg), m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0)), new THREE.Vector3(1, 1, 1)); for (const k of ['h', 'g', 'c']) for (const geo of B[k] || []) { geo.applyMatrix4(m); (a[k] || (a[k] = [])).push(geo); } };
+      P('cable.bracket', -2.4, 3.0, 4); P('cable.bracket', 1.8, 3.0, 3); P('cable.sbend', -3.6, .9, CHT.SEGC); P('cable.sbend', -2.8, .9, CHT.SEGP); P('cable.sbend', -2.0, .9, CHT.SEGD); P('cable.elbow', -.9, 1.4); P('cable.uloop', .1, 1.8, CHT.SEGC); P('cable.uloop', 1.1, 1.8, CHT.SEGP);
+      P('cable.y', -.6, .5); P('cable.cross', .2, .5); P('cable.t', 1.0, .6); P('cable.clamp', 1.8, .3); P('cable.hanger', 2.6, .2);
+      P('cable.run', -2.6, -.5, CHT.SEGD); P('cable.run', -2.6, -.85, CHT.SEGC); P('cable.run', -2.6, -1.2, CHT.SEGP); P('cable.bundle', .2, -.9, 2); P('cable.bundle', 2.4, -1.0, 4); }, cam: [[0, 1.0, 8.6], [0, 1.0, 0]] },
+  vents: { f: a => { const P = (id, x, y, ry = 0) => chbPlace(a, id, x, y, 0, ry);
+      P('vent.louver', -3.0, 3.0); P('vent.fan', -2.2, 3.0); P('vent.louver', -1.4, 3.0); P('vent.mesh', -.6, 3.0); P('vent.03', .2, 3.0); P('vent.double', 1.4, 3.1);
+      P('duct.straight', -2.9, 1.8, .5); P('duct.straight', -1.8, 1.8, .5); P('duct.elbow', -.4, 1.8, .6); P('duct.cross', 1.0, 2.1); P('duct.cross', 2.3, 2.1, .4);
+      P('duct.hood', -2.9, .6, .5); P('duct.hood', -1.9, .6, .3); P('duct.roof', -.6, .6); P('duct.turbine', .5, .6); P('duct.roof', 1.5, .6);
+      P('vent.louver', -3.0, -.6); P('vent.mesh', -2.2, -.6); P('vent.fan', -1.4, -.6); P('vent.louver', -.6, -.6); P('vent.fan2', .6, -.6); P('vent.fan3', 2.4, -.6); }, cam: [[0, 1.4, 8.0], [0, 1.3, 0]] },
+  crate: { f: a => chbPlace(a, 'mod.crate', 0, 0, 0, -.5), cam: [[0, 1.2, 3.6], [0, .6, 0]] },
   ring: { f: a => { chbPlace(a, 'ring.ceiling'); chbPlace(a, 'ring.emitter'); chbFringe(g => (a.c || (a.c = [])).push(...g)); }, cam: [[0, .4, 10.6], [0, 2.95, 0]] } };
 function chbPieceBuild() { const id = CHB.piece in CHPC ? CHB.piece : 'platform'; if (CHB.pieceG && CHB.pieceG.userData.id === id) return CHB.pieceG; if (CHB.pieceG) { CHB.pieceG.parent && CHB.pieceG.parent.remove(CHB.pieceG); CHB.pieceG = null; }
   const root = new THREE.Group(); root.name = 'chamber.piece'; root.userData.tkeep = 1; root.userData.id = id; const a = {}; CHPC[id].f(a); chbMeshes(a, root); return CHB.pieceG = root; }
