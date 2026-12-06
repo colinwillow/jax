@@ -1260,6 +1260,7 @@ const SANDBOXES = [
   { q: 'sb=grind', name: 'GRIND RAILS', d: 'the generated city with rails grown on every roof edge, ledge and cable: land on one to grind (07c)' },
   { q: 'sb=armlab', name: 'ARM LAB', d: 'the assembly chamber robotic arms: rigged, IK, grab / place / weld (05r)' },
   { q: 'sb=tunnel', name: 'TUNNELS', d: 'manholes into the underground: shoot the plug, drop in, walk the tunnel (01b)' },
+  { q: 'sb=chamber', name: 'ASSEMBLY CHAMBER', d: 'the start-screen set (title / locker / drops): ring, platform, beam, cables, consoles, holograms. perf LOOK: CHAMBER VIEW TITLE / WIDE / KIT (08e)', title: 1 },
 ];
 // (874) the sandbox this page is (by its query), and a small label at the top in play -- "SANDBOX · NAME" (he forgets he's in one). Hidden on the title and in
 // FILM MODE (body.film). QUIT TO TITLE from a sandbox: sbTitleUrl() -- the page without the sandbox query (a sandbox's world is built at boot)
@@ -1271,7 +1272,7 @@ if (SBNOW) { const el = document.createElement('div'); el.id = 'sblabel'; el.inn
     const L = vis('hudstack'), R = ['thudmap', 'mapframe', 'minimap'].map(vis).find(Boolean); const x = L && R && R.left > L.right ? (L.right + R.left) / 2 : innerWidth / 2; el.style.left = Math.round(x) + 'px'; }, 500); } /* centred in the real gap between the health frame and the map */
 function sbOpen() { const box = document.getElementById('sandboxes'), list = document.getElementById('sblist'); if (!box) return;
   if (!list.childElementCount) for (const S of SANDBOXES) { const b = document.createElement('button'); b.className = 'sbx'; b.innerHTML = S.name + '<small>' + S.d + '</small>';
-    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { sfxSet('ui', .5, 1.1, 1.2); } catch (er) {} location.href = './index.html?' + S.q + '&go=1'; /* (874) straight in: no title, no PLAY STORY */ }); list.appendChild(b); }
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { sfxSet('ui', .5, 1.1, 1.2); } catch (er) {} location.href = './index.html?' + S.q + (S.title ? '' : '&go=1'); /* (08e) a title-set sandbox stays on the title */ /* (874) straight in: no title, no PLAY STORY */ }); list.appendChild(b); }
   box.classList.add('on'); }
 { const c = document.getElementById('sbclose'), box = document.getElementById('sandboxes'); if (c) c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); box.classList.remove('on'); });
   if (box) box.addEventListener('pointerdown', e => { if (e.target === box) box.classList.remove('on'); }); }

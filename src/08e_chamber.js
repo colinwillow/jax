@@ -1,0 +1,340 @@
+// ---------------------------------------------------------------- THE ASSEMBLY CHAMBER (docs/ASSEMBLY_CHAMBER.md; his sheet: images/reference/assembly_chamber/
+// sheet_01.webp -- "the robotic arms, the hanging tubes that connect to them, the beam down from the top, the big ring thing at the top and the platform at
+// the bottom, hazard tape everywhere, the little computers, hologram screens, and a background that's mechanical, warehousey, eroded, with tubes and lights")
+// The SET for the title / locker / drops room, as a KIT: every piece a builder with a stable id (CHKIT), drawn with ONE painted atlas (wear, panel lines,
+// chipped edges, rust, hazard stripes are IN the texture) and merged by material: hard surface 1 draw, cables 1, glass 2, holograms 1, back wall + floor 2.
+// No real lights (a new light recompiles every material on the stage): 4 FAKE neon lights in the hard-surface shader. Cables sway in the vertex shader,
+// strips pulse per vertex, holograms scroll + flicker in their shader -- per frame the CPU only sets a few uniforms.
+// The arms, the floor iris + the drop crates are the second worker's: they plug in at CHB.mount (+ CHB.cable / CHB.liveCable for hoses to a moving arm).
+// Switches (perf LOOK): TITLE CHAMBER (default OFF), CHAMBER Q, CHAMBER VIEW (TITLE / WIDE / KIT), CHB <layer> per layer. Sandbox: ?sb=chamber.
+// Debug: JAX.chb.
+const CHB = { on: (() => { try { return localStorage.getItem('jax.chamber') === '1'; } catch (e) { return false; } })(), sb: /[?&]sb=chamber\b/.test(location.search),
+  q: (() => { try { return localStorage.getItem('jax.chbq') || 'HI'; } catch (e) { return 'HI'; } })(), view: 'TITLE', g: null, kitG: null, atlas: null, mats: null, live: false,
+  U: { uT: { value: 0 }, uLP: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) }, uLC: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) }, uFL: { value: 1 } },
+  lay: { ring: true, platform: true, beam: true, cables: true, holo: true, env: true, back: true }, layers: {}, mount: {}, holoReg: {}, meshes: {}, err: 0, DECK: .66, RY: 3.55, printer: 'HIDE' };
+if (CHB.sb) CHB.on = true;
+// the hologram cards per screen shape (offset x y z from where chbBuild placed them, + scale): landscape as built; portrait pulls them in behind the beam,
+// either side of her, smaller (the screen is ~2 m wide at her)
+CHB.cardsL = []; CHB.cardsP = [[1.25, -.15, -2.2, .62], [-1.3, -.3, -2.2, .6], [-1.3, -.45, -2.2, .6], [1.55, .2, -2.4, .6], [-1.5, -.6, -2.2, .7], [1.7, .25, -1.6, .6], [0, 0, 0, 1], [0, 0, 0, 1]];
+// the fake neon lights, chamber-local: the ring's pink band, the beam's cyan, the left hologram's pink, the right console's cyan (rgb x intensity)
+const CHL = [[0, 3.45, .4, 1, .17, .78, 3.2], [0, 1.9, .6, .2, .9, 1, 2.2], [-2.6, 2.4, .8, 1, .2, .8, 1.3], [3.2, 1.3, 1.0, .2, .85, 1, 1.2]];
+function chbRng(s) { return () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+// ---- THE ATLAS: 4 x 4 tiles of 256 (colour 1024, emissive 512). Every face shows one whole tile, so the painted chipped border reads as a bevel.
+const CHT = { GUN: 0, RUST: 1, HAZ: 2, GRATE: 3, PINK: 4, CYAN: 5, HOSE: 6, YEL: 7, ARMOR: 8, TREAD: 9, CONSOLE: 10, SERVER: 11, CAB03: 12, FAN: 13, SCREEN: 14, GLOW: 15 };
+function chbBunny(g, x, y, s) { g.beginPath(); g.ellipse(x, y + s * .18, s * .36, s * .3, 0, 0, Math.PI * 2); g.fill(); for (const k of [-1, 1]) { g.beginPath(); g.ellipse(x + k * s * .16, y - s * .28, s * .09, s * .3, k * .18, 0, Math.PI * 2); g.fill(); } }
+function chbAtlas() { if (CHB.atlas) return CHB.atlas; const S = 256, cv = document.createElement('canvas'); cv.width = cv.height = S * 4; const g = cv.getContext('2d');
+  const ev = document.createElement('canvas'); ev.width = ev.height = 512; const e = ev.getContext('2d'); e.fillStyle = '#000'; e.fillRect(0, 0, 512, 512); e.scale(.5, .5);
+  const R = chbRng(1144), at = i => [(i % 4) * S, Math.floor(i / 4) * S];
+  const noise = (x, y, w, h, n, a, lum) => { for (let k = 0; k < n; k++) { const v = lum + (R() - .5) * 60 | 0; g.fillStyle = `rgba(${v},${v},${v + 6},${a * R()})`; g.fillRect(x + R() * w, y + R() * h, 1 + R() * 6, 1 + R() * 3); } };
+  const grime = (x, y) => { const gr = g.createLinearGradient(0, y, 0, y + S); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(.7, 'rgba(10,6,4,.12)'); gr.addColorStop(1, 'rgba(10,6,4,.45)'); g.fillStyle = gr; g.fillRect(x, y, S, S);
+    for (let k = 0; k < 5; k++) { const cx = x + R() * S, cy = y + R() * S, r = 20 + R() * 60, rg = g.createRadialGradient(cx, cy, 0, cx, cy, r); rg.addColorStop(0, 'rgba(8,6,6,.22)'); rg.addColorStop(1, 'rgba(8,6,6,0)'); g.fillStyle = rg; g.fillRect(cx - r, cy - r, r * 2, r * 2); } };
+  const rust = (x, y, n) => { for (let k = 0; k < n; k++) { const sx = x + 10 + R() * (S - 20), sy = y + R() * S * .7, h = 20 + R() * 90, w = 2 + R() * 7, gr = g.createLinearGradient(0, sy, 0, sy + h); gr.addColorStop(0, 'rgba(150,70,25,.75)'); gr.addColorStop(1, 'rgba(110,50,20,0)'); g.fillStyle = gr; g.fillRect(sx, sy, w, h);
+    g.fillStyle = 'rgba(120,55,22,.6)'; g.beginPath(); g.ellipse(sx + w / 2, sy, w * 1.4, w, 0, 0, 7); g.fill(); } };
+  // the chipped border: a dark seam at the very edge, a lit worn bevel inside it, chips of bare light metal knocked out of it
+  const edge = (x, y, lit = 'rgba(220,214,224,.55)', bare = 'rgba(200,196,206,.85)', b = 7) => { g.fillStyle = 'rgba(0,0,0,.75)'; g.fillRect(x, y, S, 2); g.fillRect(x, y + S - 2, S, 2); g.fillRect(x, y, 2, S); g.fillRect(x + S - 2, y, 2, S);
+    g.fillStyle = lit; g.fillRect(x + 2, y + 2, S - 4, 3); g.fillRect(x + 2, y + 2, 3, S - 4); g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x + 2, y + S - 2 - b, S - 4, b); g.fillRect(x + S - 2 - b, y + 2, b, S - 4);
+    g.fillStyle = bare; for (let k = 0; k < 34; k++) { const s = R() * 4 | 0, t = R() * (S - 8), r = 1.5 + R() * 5; let cx, cy; if (s === 0) { cx = x + 4 + t; cy = y + 3 + R() * 4; } else if (s === 1) { cx = x + 4 + t; cy = y + S - 4 - R() * 4; } else if (s === 2) { cx = x + 3 + R() * 4; cy = y + 4 + t; } else { cx = x + S - 4 - R() * 4; cy = y + 4 + t; }
+      g.beginPath(); g.moveTo(cx - r, cy); g.lineTo(cx - r * .3, cy - r * .8); g.lineTo(cx + r, cy - r * .2); g.lineTo(cx + r * .4, cy + r * .9); g.closePath(); g.fill(); } };
+  const panel = (x, y, ins = 22, rv = true) => { g.strokeStyle = 'rgba(0,0,0,.55)'; g.lineWidth = 2; g.strokeRect(x + ins, y + ins, S - ins * 2, S - ins * 2); g.strokeStyle = 'rgba(255,255,255,.09)'; g.strokeRect(x + ins + 2, y + ins + 2, S - ins * 2, S - ins * 2);
+    g.beginPath(); g.moveTo(x + ins, y + S * .5); g.lineTo(x + S - ins, y + S * .5); g.strokeStyle = 'rgba(0,0,0,.4)'; g.stroke();
+    if (rv) for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const cx = x + ins + 8 + a * (S - ins * 2 - 16), cy = y + ins + 8 + b * (S - ins * 2 - 16); g.fillStyle = 'rgba(0,0,0,.6)'; g.beginPath(); g.arc(cx + 1, cy + 1, 4, 0, 7); g.fill(); g.fillStyle = 'rgba(190,186,196,.8)'; g.beginPath(); g.arc(cx, cy, 3, 0, 7); g.fill(); } };
+  const metal = (i, c, lum) => { const [x, y] = at(i); g.fillStyle = c; g.fillRect(x, y, S, S); noise(x, y, S, S, 900, .18, lum); grime(x, y); };
+  const glowE = (i, draw) => { const [x, y] = at(i); e.save(); e.translate(x, y); draw(e); e.restore(); };
+  const stripTile = (i, col, hot) => { const [x, y] = at(i); metal(i, '#2b2932', 60); g.fillStyle = '#121016'; g.fillRect(x + 10, y + S * .34, S - 20, S * .32); g.fillStyle = col; g.fillRect(x + 16, y + S * .4, S - 32, S * .2); g.fillStyle = hot; g.fillRect(x + 22, y + S * .46, S - 44, S * .08);
+    for (let k = 1; k < 6; k++) { g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(x + 16 + k * (S - 32) / 6 - 1, y + S * .4, 3, S * .2); } edge(x, y);
+    glowE(i, c => { c.fillStyle = col; c.fillRect(16, S * .4, S - 32, S * .2); c.fillStyle = hot; c.fillRect(22, S * .45, S - 44, S * .1); for (let k = 1; k < 6; k++) { c.fillStyle = '#000'; c.fillRect(16 + k * (S - 32) / 6 - 1, S * .4, 3, S * .2); } }); };
+  // GUN + RUST: worn gunmetal panels
+  for (const i of [CHT.GUN, CHT.RUST]) { const [x, y] = at(i); metal(i, i ? '#37343d' : '#3d3a44', 66); panel(x, y); if (i) rust(x, y, 9); else rust(x, y, 2); edge(x, y); }
+  // HAZ: worn diagonal yellow / black
+  { const [x, y] = at(CHT.HAZ); g.save(); g.beginPath(); g.rect(x, y, S, S); g.clip(); g.fillStyle = '#16141a'; g.fillRect(x, y, S, S); g.fillStyle = '#e8b21c'; for (let k = -4; k < 8; k++) { g.beginPath(); g.moveTo(x + k * 64, y + S); g.lineTo(x + k * 64 + 32, y + S); g.lineTo(x + k * 64 + 32 + S, y); g.lineTo(x + k * 64 + S, y); g.closePath(); g.fill(); }
+    noise(x, y, S, S, 1400, .35, 40); for (let k = 0; k < 60; k++) { g.fillStyle = `rgba(${30 + R() * 30 | 0},${26 + R() * 20 | 0},${24},${.5 + R() * .4})`; g.beginPath(); g.ellipse(x + R() * S, y + R() * S, 2 + R() * 9, 1 + R() * 5, R() * 3, 0, 7); g.fill(); } grime(x, y); g.restore(); edge(x, y, 'rgba(240,210,120,.4)', 'rgba(150,146,150,.8)'); }
+  // GRATE: a frame with dark slots
+  { const [x, y] = at(CHT.GRATE); metal(CHT.GRATE, '#34313a', 60); g.fillStyle = '#060508'; for (let k = 0; k < 9; k++) g.fillRect(x + 26, y + 28 + k * 23, S - 52, 13); g.fillStyle = 'rgba(255,255,255,.08)'; for (let k = 0; k < 9; k++) g.fillRect(x + 26, y + 41 + k * 23, S - 52, 2); edge(x, y); }
+  stripTile(CHT.PINK, '#ff2bd6', '#ffd2f6'); stripTile(CHT.CYAN, '#19e6ff', '#d4fbff');
+  // HOSE: dark ribbed rubber (ribs across the length = vertical lines: the tube's u runs along it)
+  { const [x, y] = at(CHT.HOSE); g.fillStyle = '#1a1820'; g.fillRect(x, y, S, S); for (let k = 0; k < 64; k++) { g.fillStyle = k % 2 ? 'rgba(0,0,0,.55)' : 'rgba(120,116,130,.16)'; g.fillRect(x + k * 4, y, 2, S); } const gr = g.createLinearGradient(0, y, 0, y + S); gr.addColorStop(0, 'rgba(0,0,0,.4)'); gr.addColorStop(.35, 'rgba(255,255,255,.08)'); gr.addColorStop(1, 'rgba(0,0,0,.4)'); g.fillStyle = gr; g.fillRect(x, y, S, S); noise(x, y, S, S, 300, .2, 50); }
+  // YEL: hazard-yellow paint, chipped to the dark metal
+  { const [x, y] = at(CHT.YEL); g.fillStyle = '#e2a91a'; g.fillRect(x, y, S, S); noise(x, y, S, S, 1200, .25, 150); for (let k = 0; k < 70; k++) { g.fillStyle = 'rgba(40,36,40,.85)'; g.beginPath(); g.ellipse(x + R() * S, y + R() * S, 1 + R() * 7, 1 + R() * 3, R() * 3, 0, 7); g.fill(); } rust(x, y, 3); grime(x, y); }
+  // ARMOR: the ring's pale mauve-grey plate (chips show the dark metal under the paint)
+  { const [x, y] = at(CHT.ARMOR); metal(CHT.ARMOR, '#9c9099', 150); panel(x, y, 30); edge(x, y, 'rgba(255,250,255,.5)', 'rgba(50,46,54,.85)'); rust(x, y, 2); }
+  // TREAD: diamond plate
+  { const [x, y] = at(CHT.TREAD); metal(CHT.TREAD, '#302e36', 56); for (let a = 0; a < 16; a++) for (let b = 0; b < 16; b++) { const cx = x + a * 16 + (b % 2) * 8 + 4, cy = y + b * 16 + 6; g.save(); g.translate(cx, cy); g.rotate((a + b) % 2 ? .6 : -.6); g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(-5, 0, 10, 3); g.fillStyle = 'rgba(200,196,210,.22)'; g.fillRect(-5, -1, 10, 1.5); g.restore(); } edge(x, y); }
+  // CONSOLE: a panel with buttons + small lights
+  { const [x, y] = at(CHT.CONSOLE); metal(CHT.CONSOLE, '#33303a', 60); panel(x, y, 14, false); const L = []; for (let a = 0; a < 6; a++) for (let b = 0; b < 3; b++) { const bx = x + 28 + a * 34, by = y + 150 + b * 26; g.fillStyle = '#121016'; g.fillRect(bx, by, 24, 16); const c = ['#ff2bd6', '#19e6ff', '#ffc02a', '#222'][(a * 3 + b * 5) % 4]; g.fillStyle = c; g.fillRect(bx + 3, by + 3, 18, 10); L.push([bx - x + 3, by - y + 3, c]); }
+    g.fillStyle = '#08070c'; g.fillRect(x + 24, y + 26, S - 48, 104); g.fillStyle = '#19e6ff'; g.font = '700 14px monospace'; for (let k = 0; k < 6; k++) g.fillText(['SYS 03 ONLINE', 'SYNC 98.2%', 'ARM L  OK', 'ARM R  OK', 'BEAM 4.2 GW', 'NEURAL ---'][k], x + 32, y + 44 + k * 16); edge(x, y);
+    glowE(CHT.CONSOLE, c => { for (const [bx, by, col] of L) if (col !== '#222') { c.fillStyle = col; c.fillRect(bx, by, 18, 10); } c.fillStyle = '#0b5560'; c.fillRect(24, 26, S - 48, 104); c.fillStyle = '#19e6ff'; c.font = '700 14px monospace'; for (let k = 0; k < 6; k++) c.fillText(['SYS 03 ONLINE', 'SYNC 98.2%', 'ARM L  OK', 'ARM R  OK', 'BEAM 4.2 GW', 'NEURAL ---'][k], 32, 44 + k * 16); }); }
+  // SERVER: vents + a pink vertical strip
+  { const [x, y] = at(CHT.SERVER); metal(CHT.SERVER, '#36333d', 62); panel(x, y, 16, true); g.fillStyle = '#08070b'; for (let k = 0; k < 14; k++) g.fillRect(x + 30, y + 30 + k * 14, 120, 7); g.fillStyle = '#ff2bd6'; g.fillRect(x + 176, y + 26, 22, S - 52); g.fillStyle = '#ffd2f6'; g.fillRect(x + 183, y + 30, 8, S - 60); rust(x, y, 3); edge(x, y);
+    glowE(CHT.SERVER, c => { c.fillStyle = '#ff2bd6'; c.fillRect(176, 26, 22, S - 52); c.fillStyle = '#ffd2f6'; c.fillRect(183, 30, 8, S - 60); }); }
+  // CAB03: the "03 bunny" cabinet face
+  { const [x, y] = at(CHT.CAB03); metal(CHT.CAB03, '#8e848e', 140); rust(x, y, 6); g.fillStyle = '#ff2bd6'; g.fillRect(x + 14, y + 20, 12, S - 40); g.fillStyle = '#ff4fe0'; chbBunny(g, x + 140, y + 92, 70); g.font = 'italic 900 64px system-ui, sans-serif'; g.textAlign = 'center'; g.fillText('03', x + 140, y + 200); g.textAlign = 'left'; edge(x, y, 'rgba(255,250,255,.45)', 'rgba(50,46,54,.85)');
+    glowE(CHT.CAB03, c => { c.fillStyle = '#ff2bd6'; c.fillRect(14, 20, 12, S - 40); chbBunny(c, 140, 92, 70); c.font = 'italic 900 64px system-ui, sans-serif'; c.textAlign = 'center'; c.fillText('03', 140, 200); }); }
+  // FAN: a grille over a fan
+  { const [x, y] = at(CHT.FAN); metal(CHT.FAN, '#34313a', 60); const cx = x + S / 2, cy = y + S / 2; g.fillStyle = '#060508'; g.beginPath(); g.arc(cx, cy, 100, 0, 7); g.fill(); g.fillStyle = '#3a3742'; for (let k = 0; k < 7; k++) { g.save(); g.translate(cx, cy); g.rotate(k * .9); g.beginPath(); g.ellipse(46, 0, 48, 16, .5, 0, 7); g.fill(); g.restore(); }
+    g.fillStyle = '#4a4752'; g.beginPath(); g.arc(cx, cy, 22, 0, 7); g.fill(); g.strokeStyle = 'rgba(150,146,160,.7)'; g.lineWidth = 3; for (let r = 30; r <= 100; r += 14) { g.beginPath(); g.arc(cx, cy, r, 0, 7); g.stroke(); } g.beginPath(); g.moveTo(cx - 100, cy); g.lineTo(cx + 100, cy); g.moveTo(cx, cy - 100); g.lineTo(cx, cy + 100); g.stroke(); edge(x, y); }
+  // SCREEN: dark glass, cyan UI (emissive)
+  { const [x, y] = at(CHT.SCREEN); const ui = (c, ox, oy) => { c.strokeStyle = '#19e6ff'; c.lineWidth = 3; c.strokeRect(ox + 14, oy + 14, S - 28, S - 28); c.fillStyle = '#19e6ff'; c.font = '700 18px monospace'; c.fillText('ASSEMBLY 03', ox + 26, oy + 44); c.fillRect(ox + 26, oy + 54, 120, 4);
+      c.lineWidth = 2; c.beginPath(); for (let k = 0; k <= 40; k++) { const px = ox + 26 + k * 5, py = oy + 110 + Math.sin(k * .7) * 14 * Math.sin(k * .21); k ? c.lineTo(px, py) : c.moveTo(px, py); } c.stroke();
+      for (let k = 0; k < 8; k++) { const h = 14 + (k * 37 % 60); c.fillStyle = k % 3 ? '#19e6ff' : '#ff2bd6'; c.fillRect(ox + 30 + k * 24, oy + 220 - h, 14, h); } };
+    g.fillStyle = '#05090d'; g.fillRect(x, y, S, S); g.globalAlpha = .9; ui(g, x, y); g.globalAlpha = 1; glowE(CHT.SCREEN, c => ui(c, 0, 0)); }
+  // GLOW: a full-lit tile (conduits, lamp lenses, the light bands): pale in colour, white in the emissive layer -- the piece's aGlow tints it
+  { const [x, y] = at(CHT.GLOW); g.fillStyle = '#f2f0f6'; g.fillRect(x, y, S, S); glowE(CHT.GLOW, c => { c.fillStyle = '#fff'; c.fillRect(0, 0, S, S); for (let k = 0; k < 16; k++) { c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(k * 16, 0, 4, S); } }); }
+  const map = new THREE.CanvasTexture(cv), emi = new THREE.CanvasTexture(ev); for (const t of [map, emi]) { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; }
+  return CHB.atlas = { map, emi, cv, ev }; }
+// UVs: a 0..1 face into the tile (2 texel inset so the mips bleed less)
+function chbTileUV(geo, tile, a = 0, b = geo.attributes.uv.count, rot = false) { const uv = geo.attributes.uv, s = .25, p = 2 / 1024, u0 = (tile % 4) * s, v0 = 1 - (Math.floor(tile / 4) + 1) * s;
+  for (let i = a; i < b; i++) { let u = uv.getX(i), v = uv.getY(i); if (rot) [u, v] = [v, u]; uv.setXY(i, u0 + p + u * (s - 2 * p), v0 + p + v * (s - 2 * p)); } return geo; }
+// the per-vertex extras every hard-surface geometry carries: aGlow (emissive tint), aPulse (0 = steady, else a phase), aSway + aPh (cables)
+function chbAttr(geo, glow = [1, 1, 1], pulse = 0, sway = null, ph = 0) { const n = geo.attributes.position.count, G = new Float32Array(n * 3), P = new Float32Array(n).fill(pulse), W = new Float32Array(n), H = new Float32Array(n).fill(ph);
+  for (let i = 0; i < n; i++) { G[i * 3] = glow[0]; G[i * 3 + 1] = glow[1]; G[i * 3 + 2] = glow[2]; if (sway) W[i] = sway(i); }
+  geo.setAttribute('aGlow', new THREE.BufferAttribute(G, 3)); geo.setAttribute('aPulse', new THREE.BufferAttribute(P, 1)); geo.setAttribute('aSway', new THREE.BufferAttribute(W, 1)); geo.setAttribute('aPh', new THREE.BufferAttribute(H, 1)); geo.clearGroups(); return geo; }
+const CHGL = { pink: [4, .55, 3.4], pinkS: [2.6, .5, 2.2], cyan: [.6, 3.2, 4], cyanS: [.45, 2.2, 2.8], white: [1, 1, 1], warm: [3, 2.2, 1.2], off: [0, 0, 0] };
+// a box, a tile per face: t = number | { s (sides), t (top), b (bottom), f (front +z), k (back -z), l (-x), r (+x) }; glow + pulse for the whole box
+function chbBox(w, h, d, t, glow, pulse = 0) { const geo = new THREE.BoxGeometry(w, h, d), T = typeof t === 'number' ? { s: t } : t, s = T.s ?? CHT.GUN;
+  [T.r ?? s, T.l ?? s, T.t ?? s, T.b ?? s, T.f ?? s, T.k ?? s].forEach((tile, f) => chbTileUV(geo, tile, f * 4, f * 4 + 4)); return chbAttr(geo, glow || CHGL.white, pulse); }
+// a lathe band (one face of a stepped profile, hard edges): r0,y0 -> r1,y1 walked so the face looks OUT (up the outside, inward across a top), cut into n
+// tiles round (each segment shows one whole tile), sub facets per tile
+function chbBand(r0, y0, r1, y1, n, tile, o = {}) { const out = [], sub = o.sub || Math.max(1, Math.round((CHB.q === 'LO' ? 32 : 64) / n)), a0 = o.a0 || 0, span = o.span || Math.PI * 2;
+  for (let k = 0; k < n; k++) { const geo = new THREE.LatheGeometry([new THREE.Vector2(r0, y0), new THREE.Vector2(r1, y1)], sub, a0 + k * span / n, span / n); chbTileUV(geo, Array.isArray(tile) ? tile[k % tile.length] : tile);
+    out.push(chbAttr(geo, o.glow ? (Array.isArray(o.glow[0]) ? o.glow[k % o.glow.length] : o.glow) : CHGL.white, o.pulse ? o.pulse + k * .07 : 0)); } return out; }
+function chbAt(geo, x, y, z, ry = 0, rx = 0, rz = 0, s = 1) { const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), new THREE.Vector3(s, s, s)); geo.applyMatrix4(m); return geo; }
+// a hanging hose: A -> B sagging `sag` m below the straight line (a U for a big sag), r thick, collars near the ends (+ every `every` of the length);
+// aSway = how free that point is (0 at the ends, 1 mid) -- the shader swings it. glow: a lit conduit (the GLOW tile tinted)
+function chbCable(A, B, o = {}) { const sag = o.sag ?? .6, r = o.r || .045, n = o.n || (CHB.q === 'LO' ? 14 : 26), ph = o.ph ?? Math.random() * 6.283, pts = [];
+  for (let i = 0; i <= 12; i++) { const t = i / 12; pts.push(new THREE.Vector3().lerpVectors(A, B, t).add(new THREE.Vector3(0, -sag * Math.sin(Math.PI * t) * (o.flat ? Math.min(1, Math.sin(Math.PI * t) * 3) : 1), 0)).add(o.bow ? o.bow.clone().multiplyScalar(Math.sin(Math.PI * t)) : new THREE.Vector3())); }
+  const cur = new THREE.CatmullRomCurve3(pts), tube = new THREE.TubeGeometry(cur, n, r, o.rad || 6, false), out = [];
+  const sw = t => Math.pow(Math.sin(Math.PI * t), 1.3) * (o.sway ?? 1);
+  chbTileUV(tube, o.glow ? CHT.GLOW : CHT.HOSE); out.push(chbAttr(tube, o.glow || CHGL.white, o.glow ? (o.pulse || 0) : 0, i => sw(Math.floor(i / ((o.rad || 6) + 1)) / n), ph));
+  const cols = o.collars || [.05, .95]; for (const t of cols) { const p = cur.getPointAt(t), tg = cur.getTangentAt(t), c = new THREE.CylinderGeometry(r * 1.55, r * 1.55, r * 3, 10, 1, true); chbTileUV(c, CHT.GUN);
+    c.applyMatrix4(new THREE.Matrix4().compose(p, new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), tg), new THREE.Vector3(1, 1, 1))); const s = sw(t); out.push(chbAttr(c, CHGL.white, 0, () => s, ph)); }
+  return out; }
+// a bent rail (the yellow guard rails): a polyline with rounded corners, a tube along it
+function chbRail(P, r = .035, tile = CHT.YEL) { const pts = []; for (let i = 0; i < P.length; i++) { const p = new THREE.Vector3(...P[i]); if (i && i < P.length - 1) { const a = new THREE.Vector3(...P[i - 1]), b = new THREE.Vector3(...P[i + 1]), ra = .12;
+      pts.push(p.clone().add(a.clone().sub(p).setLength(ra)), p.clone().lerp(a.clone().add(b).multiplyScalar(.5), .04), p.clone().add(b.clone().sub(p).setLength(ra))); } else pts.push(p); }
+  const tube = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'catmullrom', .08), CHB.q === 'LO' ? 24 : 48, r, 8, false); chbTileUV(tube, tile); return chbAttr(tube); }
+// ---- THE KIT: id -> a bundle { h: hard-surface geos, c: cable geos, g: glass geos, k: beam-core geos, o: hologram cards [{ id, w, h, m }] }
+const CHKIT = {
+  'ring.ceiling': () => { const h = [], Y = CHB.RY;
+    h.push(...chbBand(1.08, Y, 2.3, Y, 16, CHT.GUN));                                   // the underside of the lip (faces down)
+    h.push(...chbBand(1.3, Y - .01, 1.62, Y - .01, 16, CHT.GLOW, { glow: CHGL.pink, pulse: .01 })); // the hot PINK BAND under the lip
+    h.push(...chbBand(2.3, Y, 2.3, Y + .3, 16, CHT.PINK, { pulse: .3 }));                // the lip's side: the pink window band
+    h.push(...chbBand(2.3, Y + .3, 2.22, Y + .38, 16, CHT.GUN), ...chbBand(2.22, Y + .38, 2.0, Y + .38, 16, CHT.HAZ));
+    h.push(...chbBand(2.0, Y + .38, 2.0, Y + 1.25, 12, [CHT.GUN, CHT.RUST]), ...chbBand(1.08, Y + 1.3, 1.08, Y, 16, CHT.GUN)); // the drum + its inner wall (faces in)
+    for (let k = 0; k < 12; k++) { const a = (k + .5) / 12 * Math.PI * 2, arm = k % 3 === 1, b = chbBox(1.02, .85, .78, { s: arm ? CHT.GUN : CHT.ARMOR, f: k % 2 ? CHT.PINK : CHT.ARMOR, t: CHT.GUN, b: CHT.GUN }, CHGL.white, k % 2 ? .2 + k * .11 : 0);
+      h.push(chbAt(b, Math.sin(a) * 2.6, Y + .85, Math.cos(a) * 2.6, a)); const cap = chbBox(1.1, .12, .9, { s: CHT.HAZ, t: CHT.GUN }); h.push(chbAt(cap, Math.sin(a) * 2.6, Y + 1.33, Math.cos(a) * 2.6, a)); }
+    h.push(...chbBand(3.05, Y + 1.39, 1.0, Y + 1.39, 12, CHT.GUN), ...chbBand(3.05, Y + 1.25, 3.05, Y + 1.39, 12, CHT.HAZ));   // the top cap + its hazard rim
+    for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + .26, b = chbBox(.36, 1.4, .36, { s: CHT.GUN, f: CHT.CYAN }, CHGL.white, .5 + k * .2); h.push(chbAt(b, Math.sin(a) * 1.6, Y + 2.0, Math.cos(a) * 1.6, a)); } // the hanger struts up into the dark
+    return { h }; },
+  'ring.emitter': () => { const h = [], Y = CHB.RY - .4; h.push(...chbBand(.84, Y, .84, Y + .42, 8, CHT.GUN), ...chbBand(.84, Y + .42, 1.08, Y + .42, 8, CHT.GUN));
+    h.push(...chbBand(0, Y - .001, .6, Y - .001, 8, CHT.GLOW, { glow: CHGL.cyanS, pulse: .05 }), ...chbBand(.6, Y, .84, Y, 8, CHT.CYAN, { pulse: .05 })); // the cyan disc underneath (a flat disc, never a ball)
+    const lamp = chbBox(.34, .3, .12, { s: CHT.GUN, f: CHT.GLOW }, CHGL.cyan, .8); h.push(chbAt(lamp, 0, Y + 1.0, 2.33)); const lh = chbBox(.5, .46, .1, CHT.GUN); h.push(chbAt(lh, 0, Y + 1.0, 2.28));
+    return { h }; },
+  'platform': () => { const h = [];
+    h.push(...chbBand(2.7, 0, 2.7, .16, 16, CHT.GUN), ...chbBand(2.7, .16, 2.62, .24, 16, CHT.HAZ), ...chbBand(2.62, .24, 2.2, .24, 12, CHT.TREAD));   // tier 1
+    h.push(...chbBand(2.2, .24, 2.2, .44, 12, CHT.PINK, { pulse: .4 }), ...chbBand(2.2, .44, 2.12, .5, 12, CHT.GUN), ...chbBand(2.12, .5, 1.88, .5, 16, CHT.HAZ), ...chbBand(1.88, .5, 1.6, .5, 12, CHT.TREAD)); // tier 2
+    h.push(...chbBand(1.6, .5, 1.6, .62, 10, CHT.PINK, { pulse: .9 }), ...chbBand(1.6, .62, 1.54, CHB.DECK, 10, CHT.GUN), ...chbBand(1.54, CHB.DECK, 1.06, CHB.DECK, 10, [CHT.ARMOR, CHT.GUN])); // tier 3 + the deck rim
+    h.push(...chbBand(1.06, CHB.DECK + .002, .98, CHB.DECK + .002, 8, CHT.GLOW, { glow: CHGL.cyanS, pulse: .15 }));                        // the cyan line round the deck centre
+    for (const [a, w] of [[.88, 1.0], [-.88, 1.0], [1.6, 1.1], [-1.6, 1.1], [2.45, 1.0], [-2.45, 1.0]]) { const b = chbBox(w, .62, .72, { s: CHT.GUN, f: CHT.PINK, t: CHT.HAZ, k: CHT.RUST }, CHGL.white, .3 + a); h.push(chbAt(b, Math.sin(a) * 2.62, .31, Math.cos(a) * 2.62, a)); } // the blocky side modules
+    for (const [z, y, w] of [[2.95, .08, 1.5], [2.62, .2, 1.3]]) { const s = chbBox(w, y * 2 + .04, .42, { s: CHT.GUN, t: CHT.TREAD, f: CHT.HAZ }); h.push(chbAt(s, 0, y / 2 + .02, z)); } // the front steps
+    return { h }; },
+  'platform.deck': () => ({ h: [...chbBand(.98, CHB.DECK, 0, CHB.DECK, 6, CHT.TREAD)] }),
+  'beam': () => { const top = CHB.RY - .4, H = top - CHB.DECK, g = [new THREE.CylinderGeometry(.68, .68, H, CHB.q === 'LO' ? 24 : 48, 1, true).translate(0, (top + CHB.DECK) / 2, 0)], k = CHB.q === 'LO' ? [] : [new THREE.CylinderGeometry(.5, .5, H, 32, 1, true).translate(0, (top + CHB.DECK) / 2, 0)];
+    for (const c of g) chbGlassAttr(c, [.3, .9, 1.05], .55); return { g, k }; },
+  'rails': () => ({ h: [chbRail([[0, 0, .45], [0, .95, .45], [0, .95, -.45], [0, 0, -.45]]), ...[.45, -.45].map(z => chbAt(new THREE.CylinderGeometry(.06, .07, .05, 10), 0, .025, z)).map(c => chbAttr(chbTileUV(c, CHT.GUN)))] }),
+  'mod.ringseg': () => ({ h: [...chbBand(1.5, 0, 1.5, .3, 3, CHT.PINK, { span: 1.4, a0: -.7, pulse: .2 }), ...chbBand(1.5, .3, .9, .3, 3, CHT.GUN, { span: 1.4, a0: -.7 }), ...chbBand(.9, .3, .9, 0, 3, CHT.HAZ, { span: 1.4, a0: -.7 }), ...chbBand(.9, 0, 1.5, 0, 3, CHT.GUN, { span: 1.4, a0: -.7 })] }),
+  'mod.capsule': (col = CHGL.cyan) => { const h = [], g = [];
+    for (const y of [0, 1.15]) { h.push(...chbBand(.3, y, .3, y + .16, 6, CHT.GUN), ...chbBand(.3, y + .16, .2, y + .16, 6, CHT.GUN), ...chbBand(.2, y, .3, y, 6, CHT.GUN)); } h.push(...chbBand(.3, 1.31, 0, 1.31, 4, CHT.GUN));
+    h.push(...chbBand(.17, .16, .17, .95, 6, CHT.GLOW, { glow: col.map(v => v * .55), pulse: .6 }), ...chbBand(.17, .95, 0, .95, 3, CHT.GLOW, { glow: col.map(v => v * .4) }));
+    const gl = new THREE.CylinderGeometry(.24, .24, .99, 24, 1, true).translate(0, .655, 0); chbGlassAttr(gl, col.map(v => v * .3), .9); g.push(gl); return { h, g }; },
+  'mod.capsule.pink': () => CHKIT['mod.capsule'](CHGL.pink),
+  'mod.panel': () => ({ h: [chbBox(1.2, 1.6, .08, { s: CHT.GUN, f: CHT.RUST })] }),
+  'mod.grate': () => ({ h: [chbBox(1.2, .06, 1.2, { s: CHT.GUN, t: CHT.GRATE })] }),
+  'mod.hazard': () => ({ h: [chbBox(1.3, .5, .5, { s: CHT.HAZ, t: CHT.GUN })] }),
+  'mod.strip': () => ({ h: [chbBox(1.2, .5, .1, { s: CHT.GUN, f: CHT.PINK }, CHGL.white, .7)] }),
+  'mod.slab': () => ({ h: [chbBox(1.6, .3, .6, { s: CHT.ARMOR, t: CHT.ARMOR, f: CHT.HAZ })] }),
+  'mod.cab03': () => ({ h: [chbBox(.95, 2.3, .62, { s: CHT.GUN, f: CHT.CAB03, t: CHT.RUST }, CHGL.white, .35).translate(0, 1.15, 0), chbBox(1.05, .1, .72, { s: CHT.HAZ, t: CHT.GUN }).translate(0, 2.35, 0)] }),
+  'cable.hose': () => ({ c: chbCable(new THREE.Vector3(0, 2.4, 0), new THREE.Vector3(.5, 2.4, 0), { sag: 2.0, r: .055, collars: [.04, .3, .7, .96] }) }),
+  'cable.cyan': () => ({ c: chbCable(new THREE.Vector3(0, 2.4, 0), new THREE.Vector3(.4, 2.4, 0), { sag: 1.8, r: .045, glow: CHGL.cyan, collars: [.04, .5, .96] }) }),
+  'cable.pink': () => ({ c: chbCable(new THREE.Vector3(0, 2.4, 0), new THREE.Vector3(.45, 2.4, 0), { sag: 1.9, r: .06, glow: CHGL.pink, collars: [.04, .25, .75, .96] }) }),
+  'env.console': () => { const h = [chbBox(.52, 1.0, .42, { s: CHT.GUN, f: CHT.CONSOLE, k: CHT.RUST }).translate(0, .5, 0), chbAt(chbBox(.95, .62, .1, { s: CHT.GUN, f: CHT.SCREEN }), 0, 1.25, .05, 0, -.42), chbAt(chbBox(.7, .06, .5, { s: CHT.GUN, t: CHT.CONSOLE }), 0, .96, .18, 0, .25)];
+    return { h }; },
+  'env.desk': () => { const h = [chbBox(1.5, .08, .7, { s: CHT.HAZ, t: CHT.GUN }).translate(0, .82, 0), ...[-1, 1].map(s => chbBox(.1, .8, .6, CHT.GUN).translate(s * .68, .4, 0)), chbAt(chbBox(.9, .55, .08, { s: CHT.GUN, f: CHT.SCREEN }), 0, 1.38, -.15, 0, -.12),
+    chbBox(.08, .45, .08, CHT.GUN).translate(0, 1.05, -.2), chbAt(chbBox(.8, .04, .3, { s: CHT.GUN, t: CHT.CONSOLE }), 0, .88, .1, 0, .12), chbBox(.5, .5, .5, { s: CHT.GUN, f: CHT.FAN }).translate(.45, .25, -.05)]; return { h }; },
+  'env.server': () => ({ h: [chbBox(.8, 1.9, .7, { s: CHT.GUN, f: CHT.SERVER, t: CHT.GRATE, k: CHT.RUST }, CHGL.white, .45).translate(0, .95, 0), chbBox(.84, .08, .74, CHT.HAZ).translate(0, 1.94, 0)] }),
+  'env.floorplate': () => ({ h: [chbBox(1.6, .04, 1.6, { s: CHT.GUN, t: CHT.TREAD }).translate(0, .02, 0)] }),
+  'env.vent': () => ({ h: [chbBox(1.3, .7, .12, { s: CHT.GUN, f: CHT.GRATE })] }),
+  'env.fanbox': () => ({ h: [chbBox(.72, .72, .55, { s: CHT.GUN, f: CHT.FAN, t: CHT.RUST }).translate(0, .36, 0)] }),
+  'env.lamp': () => ({ h: [chbBox(.7, .14, .3, { s: CHT.GUN, b: CHT.GLOW }, CHGL.warm, .0)] }),
+  'env.pipes': () => { const h = [], cyl = (r, l, tile, glow) => { const c = new THREE.CylinderGeometry(r, r, l, 12, 1, true); chbTileUV(c, tile); return chbAttr(c, glow || CHGL.white); };
+    for (const [x, r] of [[-.6, .22], [0, .14], [.45, .3]]) { h.push(cyl(r, 9, CHT.GUN).translate(x, 4.5, 0)); for (const y of [1.2, 3.4, 5.8, 8.0]) h.push(cyl(r * 1.25, .16, CHT.HAZ).translate(x, y, 0)); }
+    h.push(chbAt(cyl(.12, 3, CHT.GLOW, CHGL.cyanS), -1.1, 4.5, .1), chbAt(cyl(.17, 1.4, CHT.GUN), -1.1, 4.5, .1)); return { h }; },
+};
+function chbGlassAttr(geo, col, k) { const n = geo.attributes.position.count, C = new Float32Array(n * 3), K = new Float32Array(n).fill(k); for (let i = 0; i < n; i++) C.set(col, i * 3);
+  geo.setAttribute('aCol', new THREE.BufferAttribute(C, 3)); geo.setAttribute('aK', new THREE.BufferAttribute(K, 1)); return geo; }
+// ---- THE HOLOGRAM ATLAS (one canvas, every card's content in its own region; the shader draws the frame, scanlines, flicker + scroll).
+// CHB.holo(id) -> { g (2d context, translated to the region), w, h, commit() }: the menu can draw onto a card later.
+const CHR = { body: [0, 0, 400, 560], brain: [400, 0, 420, 300], wave: [400, 300, 420, 130], bars: [400, 430, 210, 130], reticle: [610, 430, 210, 130], title: [0, 560, 820, 150], prog: [0, 710, 820, 60], menu: [0, 770, 1024, 254], side: [820, 0, 204, 560] };
+function chbHoloAtlas() { if (CHB.holoTex) return CHB.holoTex; const cv = document.createElement('canvas'); cv.width = cv.height = 1024; const g = cv.getContext('2d'), P = '#ff4fe0', PH = '#ffc4f4', C = '#4ff0ff';
+  const reg = (id, f) => { const [x, y, w, h] = CHR[id]; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); f(w, h); g.restore(); };
+  const grid = (w, h, s, a) => { g.strokeStyle = `rgba(255,79,224,${a})`; g.lineWidth = 1; for (let x = 0; x <= w; x += s) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); } for (let y = 0; y <= h; y += s) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); } };
+  const txt = (s, x, y, sz = 14, c = P, b = 700) => { g.fillStyle = c; g.font = `${b} ${sz}px monospace`; g.fillText(s, x, y); };
+  reg('body', (w, h) => { grid(w, h, 20, .12); const cx = w / 2 + 20; g.strokeStyle = PH; g.lineWidth = 2.5; g.fillStyle = 'rgba(255,79,224,.10)';
+    const body = new Path2D(`M${cx} 70 c-24 0 -30 22 -28 40 c2 20 12 30 28 30 c16 0 26 -10 28 -30 c2 -18 -4 -40 -28 -40 z M${cx - 14} 140 l-4 18 c-30 6 -46 14 -52 34 l-14 90 c-4 30 -8 60 -10 80 l12 2 c6 -30 14 -62 22 -92 l8 -30 c4 30 2 60 -4 90 c-6 40 -8 80 -6 120 l6 120 l18 0 l8 -116 l12 -80 l12 80 l8 116 l18 0 l6 -120 c2 -40 0 -80 -6 -120 c-6 -30 -8 -60 -4 -90 l8 30 c8 30 16 62 22 92 l12 -2 c-2 -20 -6 -50 -10 -80 l-14 -90 c-6 -20 -22 -28 -52 -34 l-4 -18 z`);
+    g.fill(body); g.stroke(body); g.strokeStyle = 'rgba(255,196,244,.35)'; g.lineWidth = 1; for (let y = 150; y < 520; y += 26) { g.beginPath(); g.moveTo(cx - 60, y); g.lineTo(cx + 60, y); g.stroke(); }
+    txt('SUBJECT 03', 16, 30, 18, PH); txt('BODY SCAN', 16, 50, 12); for (let k = 0; k < 9; k++) { txt(['HGT 1.68', 'MASS 52', 'SYNC 98%', 'CORE OK', 'L-ARM  ', 'R-ARM  ', 'SPINE  ', 'NEURAL', 'SKIN 03'][k], 14, 110 + k * 34, 12); g.fillStyle = P; g.fillRect(14, 116 + k * 34, 30 + (k * 23 % 50), 4); }
+    g.strokeStyle = C; g.lineWidth = 2; g.beginPath(); g.moveTo(cx + 28, 210); g.lineTo(cx + 110, 180); g.lineTo(w - 10, 180); g.stroke(); txt('ARMOR 72%', cx + 70, 172, 12, C);
+    g.beginPath(); g.moveTo(cx - 10, 420); g.lineTo(cx + 110, 450); g.lineTo(w - 10, 450); g.stroke(); txt('LOCK', cx + 90, 442, 12, C); });
+  reg('brain', (w, h) => { grid(w, h, 22, .1); g.strokeStyle = PH; g.lineWidth = 2.5; const hd = new Path2D('M60 250 c-10 -40 -16 -80 -10 -110 c10 -60 56 -100 120 -104 c62 -4 112 34 120 96 c6 40 -8 66 -22 86 l8 28 l-26 6 l4 30 l-36 4 c-14 2 -24 -6 -30 -18');
+    g.stroke(hd); g.strokeStyle = P; g.lineWidth = 1.5; for (let k = 0; k < 9; k++) { g.beginPath(); g.ellipse(170, 120, 92 - k * 9, 66 - k * 6, -.2, k * .6, Math.PI * 1.6 + k * .4); g.stroke(); }
+    for (let k = 0; k < 7; k++) { const bh = 20 + (k * 41 % 70); g.fillStyle = k % 2 ? P : C; g.fillRect(310 + k * 14, 240 - bh, 9, bh); } txt('NEURAL MAP', 300, 30, 13, PH); txt('0x03F7', 300, 50, 12); txt('ALPHA ' + 72, 300, 120, 12); txt('THETA ' + 41, 300, 140, 12); });
+  reg('wave', (w, h) => { txt('BIO SIGNAL', 10, 20, 12, PH); for (const [c, a, f, o] of [[P, 30, .09, 0], [C, 14, .23, 1.3]]) { g.strokeStyle = c; g.lineWidth = 2.2; g.beginPath(); for (let x = 0; x <= w; x += 3) { const y = h * .58 + Math.sin(x * f + o) * a * Math.sin(x * .013 + o) + (x % 97 < 6 ? -a * 1.2 : 0); x ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); } });
+  reg('bars', (w, h) => { txt('LOAD', 8, 18, 12, PH); for (let k = 0; k < 9; k++) { const bh = 18 + (k * 53 % 80); g.fillStyle = k === 6 ? C : P; g.fillRect(10 + k * 22, h - 8 - bh, 15, bh); } });
+  reg('reticle', (w, h) => { const cx = w / 2, cy = h / 2; g.strokeStyle = P; g.lineWidth = 2; for (const r of [56, 40, 22]) { g.beginPath(); g.arc(cx, cy, r, 0, 7); g.stroke(); } g.strokeStyle = PH; g.lineWidth = 4; for (let k = 0; k < 4; k++) { g.beginPath(); g.arc(cx, cy, 48, k * Math.PI / 2 + .3, k * Math.PI / 2 + 1.1); g.stroke(); }
+    g.lineWidth = 1.5; g.beginPath(); g.moveTo(cx - 64, cy); g.lineTo(cx - 28, cy); g.moveTo(cx + 28, cy); g.lineTo(cx + 64, cy); g.moveTo(cx, cy - 64); g.lineTo(cx, cy - 28); g.moveTo(cx, cy + 28); g.lineTo(cx, cy + 64); g.stroke(); g.fillStyle = C; g.fillRect(cx - 3, cy - 3, 6, 6); });
+  reg('title', (w, h) => { g.fillStyle = 'rgba(255,79,224,.10)'; g.fillRect(0, 0, w, h); g.strokeStyle = P; g.lineWidth = 3; g.strokeRect(6, 10, 440, h - 20);
+    g.fillStyle = PH; g.font = '900 52px system-ui, sans-serif'; g.fillText('SIMULATION', 26, 72); g.fillStyle = P; g.font = '800 30px system-ui, sans-serif'; g.fillText('ASSEMBLY CHAMBER', 26, 112);
+    g.font = 'italic 900 92px system-ui, sans-serif'; g.fillStyle = P; g.fillText('03', 470, 112); g.fillStyle = PH; chbBunny(g, 640, 80, 70); g.fillStyle = P; for (let k = 0; k < 5; k++) { g.beginPath(); g.moveTo(700 + k * 24, 116); g.lineTo(716 + k * 24, 116); g.lineTo(740 + k * 24, 44); g.lineTo(724 + k * 24, 44); g.closePath(); g.fill(); } });
+  reg('prog', (w, h) => { g.strokeStyle = P; g.lineWidth = 3; g.strokeRect(4, 10, w - 8, h - 20); for (let k = 0; k < 30; k++) { g.fillStyle = k < 22 ? P : 'rgba(255,79,224,.25)'; g.beginPath(); g.moveTo(14 + k * 26, h - 16); g.lineTo(30 + k * 26, h - 16); g.lineTo(40 + k * 26, 16); g.lineTo(24 + k * 26, 16); g.closePath(); g.fill(); } });
+  reg('side', (w, h) => { grid(w, h, 16, .1); for (let k = 0; k < 30; k++) txt(['0x' + (k * 4093 % 65535).toString(16).toUpperCase(), 'SEQ ' + (k * 17 % 100), 'ARM.' + (k % 4), '>> OK'][k % 4], 12, 24 + k * 18, 12, k % 5 ? P : C); });
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; CHB.holoCv = cv; return CHB.holoTex = t; }
+CHB.holo = id => { chbHoloAtlas(); const [x, y, w, h] = CHR[id], g = CHB.holoCv.getContext('2d'); g.save(); g.translate(x, y); return { g, w, h, commit() { g.restore(); CHB.holoTex.needsUpdate = true; } }; };
+// ---- MATERIALS
+function chbPatch(m, sway) { m.onBeforeCompile = sh => { Object.assign(sh.uniforms, CHB.U);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aGlow; attribute float aPulse; attribute float aSway; attribute float aPh; uniform float uT; varying vec3 vGlow; varying float vPulse;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = aGlow; vPulse = aPulse;' + (sway ? '\ntransformed += vec3(sin(uT * .8 + aPh) * .07, sin(uT * 1.3 + aPh * 2.) * .018, sin(uT * .63 + aPh * 1.7) * .055) * aSway;' : ''));
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uT; uniform vec3 uLP[4]; uniform vec3 uLC[4]; uniform float uFL; varying vec3 vGlow; varying float vPulse;')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        totalEmissiveRadiance *= vGlow * (vPulse > 0. ? .7 + .3 * sin(uT * 2.1 + vPulse * 6.283) : 1.);
+        if (uFL > 0.) { vec3 Pv = -vViewPosition; for (int i = 0; i < 4; i++) { vec3 L = uLP[i] - Pv; float d2 = dot(L, L); totalEmissiveRadiance += diffuseColor.rgb * uLC[i] * (max(dot(normal, L * inversesqrt(d2)), 0.) * .85 + .15) / (1. + d2 * .4) * uFL; } }`); };
+  m.customProgramCacheKey = () => 'chb' + (sway ? 's' : 'h'); return m; }
+const CHSH = { glassV: 'attribute vec3 aCol; attribute float aK; varying vec3 vC; varying float vK; varying vec2 vU; varying vec3 vN; varying vec3 vV; void main() { vC = aCol; vK = aK; vU = uv; vec4 w = modelMatrix * vec4(position, 1.); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }',
+  glassF: 'uniform float uT; varying vec3 vC; varying float vK; varying vec2 vU; varying vec3 vN; varying vec3 vV; void main() { float f = pow(1. - abs(dot(normalize(vN), vV)), 2.2); float ends = smoothstep(.16, 0., vU.y) + smoothstep(.84, 1., vU.y) * .8;' +
+    ' float st = pow(.5 + .5 * sin(vU.x * 6.283 * 9. + sin(vU.y * 4. + uT * .6) * .6), 24.) * (.55 + .45 * sin(vU.y * 26. - uT * 4.)); float rib = step(.93, fract(vU.y * 7.)) * .35;' +
+    ' float fs = gl_FrontFacing ? .5 : 1.; gl_FragColor = vec4(vC * vK * fs * (.05 + f * 1.1 + ends * .9 + st * .45 + rib * f), 1.); }',
+  coreV: 'varying vec2 vU; varying vec3 vN; varying vec3 vV; void main() { vU = uv; vec4 w = modelMatrix * vec4(position, 1.); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }',
+  coreF: 'uniform float uT; uniform vec3 uCol; varying vec2 vU; varying vec3 vN; varying vec3 vV; float hs(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } void main() { float face = abs(dot(normalize(vN), vV)); vec2 q = vec2(vU.x * 46., vU.y * 34. - uT * 1.6); vec2 c = floor(q); float h = hs(c);' +
+    ' float d = length(fract(q) - .5); float dotp = step(.9, h) * smoothstep(.32, .0, d) * (.6 + .4 * sin(uT * 3. + h * 20.)); float sw = .5 + .5 * sin(vU.y * 9. - uT * 2.2); float ends = smoothstep(.22, 0., vU.y) * 1.3 + smoothstep(.75, 1., vU.y);' +
+    ' float fs = gl_FrontFacing ? .35 : 1.; gl_FragColor = vec4(uCol * fs * (face * face * (.16 + .1 * sw) + ends * .35 * face + dotp * 1.6), 1.); }',
+  holoV: 'attribute vec4 aRect; attribute vec3 aCol; attribute float aPh; attribute float aScr; attribute float aId; attribute vec3 aC; uniform vec4 uCard[10]; varying vec2 vL; varying vec4 vR; varying vec3 vC; varying float vPh; varying float vS;' +
+    ' void main() { vL = uv; vR = aRect; vC = aCol; vPh = aPh; vS = aScr; vec4 o = uCard[int(aId + .5)]; vec3 p = (position - aC) * o.w + aC + o.xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }',
+  holoF: 'uniform sampler2D map; uniform float uT; uniform float uOp; varying vec2 vL; varying vec4 vR; varying vec3 vC; varying float vPh; varying float vS; float hs(float n) { return fract(sin(n) * 43758.5453); }' +
+    ' void main() { vec2 l = vL; l.x = fract(l.x + uT * vS); vec4 t = texture2D(map, vR.xy + l * vR.zw); float sl = .7 + .3 * step(.5, fract(vL.y * 110. - uT * 2.)); float band = smoothstep(.0, .04, fract(vL.y * .6 - uT * .22 + vPh)) * (1. - smoothstep(.04, .1, fract(vL.y * .6 - uT * .22 + vPh)));' +
+    ' float fl = (.88 + .12 * sin(uT * 41. + vPh * 9.)) * (step(.035, hs(floor(uT * 9.) + vPh * 17.)) * .75 + .25); vec2 e = min(vL, 1. - vL); float fr = step(min(e.x * 1.4, e.y), .012); vec2 cn = step(e, vec2(.07)); float crn = step(min(e.x, e.y), .03) * cn.x * cn.y;' +
+    ' vec3 c = t.rgb * t.a * (sl * fl + band * .8) * 1.35 + vC * (.035 + fr * .7 + crn * 1.2 + band * .05) * fl; gl_FragColor = vec4(c * uOp, 1.); }' };
+function chbMats() { if (CHB.mats) return CHB.mats; const A = chbAtlas();
+  const hard = chbPatch(new THREE.MeshStandardMaterial({ map: A.map, emissiveMap: A.emi, emissive: 0xffffff, emissiveIntensity: 1, metalness: .55, roughness: .55 }), false);
+  const cab = chbPatch(new THREE.MeshStandardMaterial({ map: A.map, emissiveMap: A.emi, emissive: 0xffffff, emissiveIntensity: 1, metalness: .35, roughness: .5 }), true);
+  const add = (v, f, u, side = THREE.FrontSide) => new THREE.ShaderMaterial({ uniforms: u, vertexShader: v, fragmentShader: f, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side });
+  const glass = add(CHSH.glassV, CHSH.glassF, { uT: CHB.U.uT }, THREE.DoubleSide), core = add(CHSH.coreV, CHSH.coreF, { uT: CHB.U.uT, uCol: { value: new THREE.Color(.12, .5, .6) } }, THREE.DoubleSide);
+  const holo = add(CHSH.holoV, CHSH.holoF, { map: { value: chbHoloAtlas() }, uT: CHB.U.uT, uOp: { value: 1 }, uCard: { value: Array.from({ length: 10 }, () => new THREE.Vector4(0, 0, 0, 1)) } }, THREE.DoubleSide);
+  return CHB.mats = { hard, cab, glass, core, holo }; }
+// ---- THE BACK: an eroded warehouse wall (painted: columns, girders, pipes, broken panels, grime, small lights) + a worn floor
+function chbBackTex() { const W = 1024, H = 512, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d'), ev = document.createElement('canvas'); ev.width = W / 2; ev.height = H / 2; const e = ev.getContext('2d'); e.fillStyle = '#000'; e.fillRect(0, 0, W / 2, H / 2); e.scale(.5, .5);
+  const R = chbRng(77); g.fillStyle = '#17151c'; g.fillRect(0, 0, W, H);
+  for (let y = 0; y < H; y += 64) for (let x = 0; x < W; x += 96) { const v = 22 + R() * 14 | 0; g.fillStyle = `rgb(${v},${v - 2},${v + 6})`; g.fillRect(x + 2, y + 2, 92, 60); if (R() < .12) { g.fillStyle = '#07060a'; g.fillRect(x + 6, y + 6, 84, 52); g.strokeStyle = 'rgba(80,76,90,.5)'; g.beginPath(); for (let k = 0; k < 6; k++) g.lineTo(x + 6 + R() * 84, y + 6 + R() * 52); g.stroke(); } }
+  for (let k = 0; k < 40; k++) { const x = R() * W, y = R() * H, r = 20 + R() * 90, rg = g.createRadialGradient(x, y, 0, x, y, r); rg.addColorStop(0, R() < .5 ? 'rgba(90,45,20,.28)' : 'rgba(0,0,0,.4)'); rg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = rg; g.fillRect(x - r, y - r, r * 2, r * 2); }
+  for (const x of [0, 256, 512, 768]) { g.fillStyle = '#25222c'; g.fillRect(x + 100, 0, 56, H); g.fillStyle = 'rgba(255,255,255,.06)'; g.fillRect(x + 100, 0, 4, H); g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(x + 152, 0, 4, H); for (let y = 20; y < H; y += 60) { g.fillStyle = 'rgba(180,176,190,.25)'; g.fillRect(x + 108, y, 5, 5); g.fillRect(x + 144, y, 5, 5); } }
+  for (const y of [90, 300]) { g.fillStyle = '#211e27'; g.fillRect(0, y, W, 26); g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(0, y + 22, W, 4); for (let x = 0; x < W; x += 40) { g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = 3; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 20, y + 26); g.lineTo(x + 40, y); g.stroke(); } }
+  for (let k = 0; k < 14; k++) { const x = R() * W | 0, w = 6 + R() * 16 | 0; const gr = g.createLinearGradient(x, 0, x + w, 0); gr.addColorStop(0, '#0c0b10'); gr.addColorStop(.4, '#3a3742'); gr.addColorStop(1, '#0c0b10'); g.fillStyle = gr; g.fillRect(x, 0, w, H); for (let y = R() * 60; y < H; y += 70 + R() * 60) { g.fillStyle = '#4a4752'; g.fillRect(x - 3, y, w + 6, 7); } }
+  for (let k = 0; k < 4; k++) { const y = 150 + R() * 200, gr = g.createLinearGradient(0, y, 0, y + 14); gr.addColorStop(0, '#0c0b10'); gr.addColorStop(.4, '#3a3742'); gr.addColorStop(1, '#0c0b10'); g.fillStyle = gr; g.fillRect(0, y, W, 12 + k * 2); }
+  g.fillStyle = '#e8b21c'; for (let x = 0; x < W; x += 36) { g.beginPath(); g.moveTo(x, H - 30); g.lineTo(x + 18, H - 30); g.lineTo(x + 36, H - 6); g.lineTo(x + 18, H - 6); g.closePath(); g.fill(); } g.fillStyle = 'rgba(0,0,0,.45)'; for (let k = 0; k < 200; k++) g.fillRect(R() * W, H - 32 + R() * 26, 2 + R() * 8, 2 + R() * 4);
+  const lit = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); e.fillStyle = c; e.fillRect(x, y, w, h); };
+  for (let k = 0; k < 46; k++) lit(R() * W, R() * (H - 60), 3 + R() * 7, 2 + R() * 3, ['#ff2bd6', '#19e6ff', '#ffb03a', '#ff2bd6'][k % 4]);
+  for (const x of [40, 430, 860]) { lit(x, 60, 60, 8, '#ff2bd6'); lit(x + 8, 72, 44, 3, '#ffd2f6'); } for (const x of [300, 640]) { lit(x, 220, 8, 50, '#19e6ff'); } for (const x of [180, 560, 940]) lit(x, 40, 24, 10, '#ffe2b0');
+  for (let y = 0; y < H; y += 3) { g.fillStyle = 'rgba(0,0,0,.05)'; g.fillRect(0, y, W, 1); }
+  const map = new THREE.CanvasTexture(cv), emi = new THREE.CanvasTexture(ev); for (const t of [map, emi]) { t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4; } return { map, emi }; }
+function chbFloorTex() { const S = 512, cv = document.createElement('canvas'); cv.width = cv.height = S; const g = cv.getContext('2d'), R = chbRng(9); g.fillStyle = '#1c1a21'; g.fillRect(0, 0, S, S);
+  for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) { const v = 26 + R() * 10 | 0; g.fillStyle = `rgb(${v},${v - 2},${v + 5})`; g.fillRect(a * 128 + 2, b * 128 + 2, 124, 124); g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(a * 128, b * 128, 128, 2); g.fillRect(a * 128, b * 128, 2, 128);
+    if ((a + b) % 3 === 0) { g.fillStyle = '#0a090d'; for (let k = 0; k < 7; k++) g.fillRect(a * 128 + 14, b * 128 + 14 + k * 15, 100, 7); } for (const [x, y] of [[8, 8], [118, 8], [8, 118], [118, 118]]) { g.fillStyle = 'rgba(170,166,180,.4)'; g.fillRect(a * 128 + x, b * 128 + y, 3, 3); } }
+  for (let k = 0; k < 30; k++) { const x = R() * S, y = R() * S, r = 10 + R() * 60, rg = g.createRadialGradient(x, y, 0, x, y, r); rg.addColorStop(0, R() < .4 ? 'rgba(90,45,20,.25)' : 'rgba(0,0,0,.35)'); rg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = rg; g.fillRect(x - r, y - r, r * 2, r * 2); }
+  for (let k = 0; k < 2500; k++) { const v = 40 + R() * 50 | 0; g.fillStyle = `rgba(${v},${v},${v},${R() * .2})`; g.fillRect(R() * S, R() * S, 1 + R() * 3, 1); }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(7, 6); t.anisotropy = 4; return t; }
+// ---- ASSEMBLY: place kit pieces, merge per material
+function chbPlace(acc, id, x = 0, y = 0, z = 0, ry = 0, s = 1, arg) { const B = CHKIT[id](arg), m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0)), new THREE.Vector3(s, s, s));
+  for (const k of ['h', 'c', 'g', 'k']) for (const geo of B[k] || []) { geo.applyMatrix4(m); (acc[k] || (acc[k] = [])).push(geo); } return acc; }
+function chbCards(acc, cards) { acc.o = (acc.o || []).concat(cards); return acc; }
+function chbMeshes(acc, root, layer = 'set') { const M = chbMats(), out = {};
+  const mk = (k, mat, nm) => { if (!acc[k] || !acc[k].length) return; const geo = mergeGeometries(acc[k], false); for (const g of acc[k]) g.dispose(); const me = new THREE.Mesh(geo, mat); me.name = 'chb.' + nm; me.frustumCulled = false; root.add(me); out[nm] = me; };
+  mk('h', M.hard, 'hard'); mk('c', M.cab, 'cables'); mk('g', M.glass, 'glass'); mk('k', M.core, 'core');
+  if (out.glass) out.glass.renderOrder = 3; if (out.core) out.core.renderOrder = 2;
+  if (acc.o && acc.o.length) { const gs = acc.o.map((c, i) => { const [x, y, w, h] = CHR[c.id], geo = new THREE.PlaneGeometry(c.w, c.h), n = 4, rect = [x / 1024, 1 - (y + h) / 1024, w / 1024, h / 1024];
+      geo.applyMatrix4(c.m); const at = (nm, v, s) => geo.setAttribute(nm, new THREE.BufferAttribute(new Float32Array(Array.from({ length: n }, () => v).flat()), s));
+      at('aRect', rect, 4); at('aCol', c.col || [1, .3, .85], 3); at('aPh', [i * .137], 1); at('aScr', [c.scr || 0], 1); at('aId', [c.slot ?? 0], 1); at('aC', new THREE.Vector3().setFromMatrixPosition(c.m).toArray(), 3); return geo; });
+    const me = new THREE.Mesh(mergeGeometries(gs, false), M.holo); me.name = 'chb.holo'; me.frustumCulled = false; me.renderOrder = 4; root.add(me); out.holo = me; }
+  if (out.hard) out.hard.onBeforeRender = (r, s, cam) => chbLights(cam, root); return out; }
+const _chbV = new THREE.Vector3();
+function chbLights(cam, root) { const on = CHB.q !== 'LO'; CHB.U.uFL.value = on ? 1 : 0; if (!on) return; for (let i = 0; i < 4; i++) { const L = CHL[i]; _chbV.set(L[0], L[1], L[2]); root.localToWorld(_chbV); _chbV.applyMatrix4(cam.matrixWorldInverse); CHB.U.uLP.value[i].copy(_chbV);
+    const p = .85 + .15 * Math.sin(CHB.U.uT.value * 2.1 + i); CHB.U.uLC.value[i].set(L[3] * L[6] * p, L[4] * L[6] * p, L[5] * L[6] * p); } }
+const chbCard = (id, w, h, x, y, z, ry = 0, o = {}) => ({ id, w, h, col: o.col, scr: o.scr, slot: o.slot, m: new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(o.rx || 0, ry, 0)), new THREE.Vector3(1, 1, 1)) });
+// THE COMPOSED CHAMBER (chamber-local: origin = the floor under the deck centre, +z toward the title camera). Each layer its own group (CHB <layer> switches)
+function chbBuild() { if (CHB.g) return CHB.g; const t0 = performance.now(), root = new THREE.Group(); root.name = 'chamber'; root.userData.tkeep = 1; CHB.g = root; CHB.layers = {};
+  const L = (nm, f) => { const g = new THREE.Group(); g.name = 'chb.' + nm; root.add(g); const acc = {}; f(acc); CHB.layers[nm] = { g, m: chbMeshes(acc, g) }; g.visible = CHB.lay[nm] !== false; };
+  L('platform', a => { chbPlace(a, 'platform'); chbPlace(a, 'platform.deck'); for (const [x, z, ry] of [[-1.55, .95, -.15], [1.55, .95, .15], [-1.5, -1.05, .15], [1.5, -1.05, -.15]]) chbPlace(a, 'rails', x, .5, z, ry); });
+  L('ring', a => { chbPlace(a, 'ring.ceiling'); chbPlace(a, 'ring.emitter'); });
+  L('beam', a => chbPlace(a, 'beam'));
+  L('cables', a => { const V = (x, y, z) => new THREE.Vector3(x, y, z), push = geos => (a.c || (a.c = [])).push(...geos);
+    // the hanging loops round the beam (dark hoses, one cyan + one pink conduit), from the lip's underside
+    for (const [a0, a1, sag, o] of [[-1.25, -.95, 1.9, {}], [-.7, -.35, 2.3, { r: .06 }], [.3, .62, 2.0, {}], [.95, 1.3, 1.7, {}], [2.2, 2.55, 2.1, { r: .06 }], [-2.5, -2.2, 1.8, {}], [3.0, -3.0, 1.5, {}],
+      [-1.55, -1.3, 2.4, { glow: CHGL.cyan, r: .05, pulse: .3 }], [1.45, 1.7, 2.2, { glow: CHGL.pink, r: .055, pulse: .7 }]]) { const r = 1.75 + (Math.abs(a0) % .4), Y = CHB.RY - .02; push(chbCable(V(Math.sin(a0) * r, Y, Math.cos(a0) * r), V(Math.sin(a1) * r, Y, Math.cos(a1) * r), Object.assign({ sag: sag * .72, collars: [.05, .3, .7, .95] }, o))); }
+    // the long sagging runs off to the walls + the floor runs to the consoles
+    for (const [A, B, sag, o] of [[V(-2.4, 4.3, .3), V(-7.5, 6.0, -3), 1.6, {}], [V(2.4, 4.2, .2), V(7.6, 5.8, -2.5), 1.9, { r: .07 }], [V(-1.8, 4.7, -1.6), V(-5, 7.5, -7.5), 1.2, {}], [V(1.9, 4.6, -1.7), V(5.5, 7.2, -7.5), 1.5, { glow: CHGL.pinkS, r: .04 }],
+      [V(-2.6, .05, .4), V(-3.3, .05, .3), 0, { r: .05, sway: 0 }], [V(2.5, .05, .6), V(3.4, .05, .5), 0, { r: .05, sway: 0 }], [V(-2.0, 4.5, 1.6), V(-4.2, 3.6, 2.6), .7, { glow: CHGL.cyanS, r: .035 }]]) push(chbCable(A, B, Object.assign({ sag, collars: [.04, .5, .96] }, o))); });
+  L('env', a => { chbPlace(a, 'env.console', -3.3, 0, .55, .55); chbPlace(a, 'env.server', -4.3, 0, -1.6, .35); chbPlace(a, 'mod.cab03', -5.25, 0, -2.4, .5); chbPlace(a, 'env.fanbox', -4.7, 0, -.35, .4); chbPlace(a, 'env.fanbox', -4.7, .72, -.35, .3);
+    chbPlace(a, 'env.desk', 3.4, 0, .45, -.55); chbPlace(a, 'env.server', 4.4, 0, -1.6, -.4); chbPlace(a, 'env.server', 5.2, 0, -.8, -.6); chbPlace(a, 'mod.capsule', 4.4, 0, 1.4, -.3); chbPlace(a, 'mod.capsule.pink', 4.95, 0, .9, -.3);
+    chbPlace(a, 'mod.hazard', -3.1, .25, -1.5, .3); chbPlace(a, 'mod.hazard', 3.1, .25, -1.45, -.3); chbPlace(a, 'mod.capsule', -3.9, 0, 1.55, .3);
+    for (const [x, z] of [[-3.6, -.8], [3.6, -.6], [-2.2, 3.2], [2.2, 3.2], [0, -3.3], [-3.2, 2.3], [3.2, 2.0]]) chbPlace(a, 'env.floorplate', x, 0, z, 0); chbPlace(a, 'mod.grate', 0, .03, 3.9);
+    for (const x of [-6, -2.2, 2.2, 6]) chbPlace(a, 'env.pipes', x, 0, -7.3, 0); for (const [x, y] of [[-4.2, 2.2], [4.0, 2.6], [-1.2, 1.4], [1.4, 1.6]]) chbPlace(a, 'env.vent', x, y, -7.35, 0); for (const [x, y] of [[-3.5, 1.2], [3.4, 1.0]]) chbPlace(a, 'mod.strip', x, y, -7.3, 0);
+    for (const [x, z] of [[-3.5, -4.5], [3.5, -4.5], [0, -6.0]]) chbPlace(a, 'env.lamp', x, 7.6, z, 0); chbPlace(a, 'mod.cab03', 5.6, 0, -6.6, -.2); chbPlace(a, 'env.server', -6.2, 0, -6.4, .2); chbPlace(a, 'env.server', -5.4, 0, -6.7, .1); });
+  L('holo', a => chbCards(a, [chbCard('body', 1.35, 1.89, -2.35, 2.35, .7, .42, { slot: 0 }), chbCard('brain', 1.45, 1.04, 2.4, 2.7, .7, -.42, { slot: 1 }), chbCard('wave', 1.45, .45, 2.4, 1.92, .7, -.42, { slot: 2, scr: .05 }),
+    chbCard('bars', .8, .5, -3.2, 1.55, 1.1, .55, { slot: 3 }), chbCard('reticle', .8, .5, 3.25, 3.5, .3, -.5, { slot: 4, col: [.3, .95, 1] }), chbCard('side', .5, 1.37, -3.25, 2.4, .2, .55, { slot: 5, scr: 0 }),
+    chbCard('title', 3.6, .66, 0, 7.0, -6.6, 0, { slot: 6 }), chbCard('prog', 3.6, .26, 0, 6.45, -6.6, 0, { slot: 7 })]));
+  L('back', a => {});
+  { const B = chbBackTex(), bm = chbPatch(new THREE.MeshStandardMaterial({ map: B.map, emissiveMap: B.emi, emissive: 0xffffff, emissiveIntensity: 1.6, metalness: .2, roughness: .85, color: 0x9a94a8 }), false), geos = [];
+    const pl = (w, h, rep, x, y, z, ry) => { const p = new THREE.PlaneGeometry(w, h); const uv = p.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * rep); chbAttr(p); chbAt(p, x, y, z, ry); geos.push(p); };
+    pl(24, 12, 2, 0, 5.6, -7.7, 0); pl(14, 12, 1.2, -10.5, 5.6, -2.2, Math.PI / 2 - .25); pl(14, 12, 1.2, 10.5, 5.6, -2.2, -Math.PI / 2 + .25);
+    const wall = new THREE.Mesh(mergeGeometries(geos, false), bm); wall.name = 'chb.wall'; wall.frustumCulled = false; wall.onBeforeRender = (r, s, cam) => chbLights(cam, root); CHB.layers.back.g.add(wall); CHB.layers.back.m.wall = wall;
+    const fl = new THREE.Mesh(new THREE.PlaneGeometry(26, 20).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: chbFloorTex(), metalness: .7, roughness: .5, color: 0x24212c })); fl.name = 'chb.floor'; fl.position.set(0, -.002, -1.5); CHB.layers.back.g.add(fl); CHB.layers.back.m.floor = fl; }
+  // the anchors the second worker's arms / iris / crates plug into (chamber-local)
+  const Y = CHB.RY - .05; CHB.mount = { 'arm.L': new THREE.Vector3(-2.25, Y, .95), 'arm.R': new THREE.Vector3(2.25, Y, .95), 'arm.BL': new THREE.Vector3(-1.9, Y, -1.5), 'arm.BR': new THREE.Vector3(1.9, Y, -1.5), iris: new THREE.Vector3(0, CHB.DECK, 0), crate: new THREE.Vector3(0, -1.2, 0), emitter: new THREE.Vector3(0, CHB.RY - .4, 0) };
+  CHB.buildMs = Math.round(performance.now() - t0); return root; }
+// THE KIT VIEW (?sb=chamber, CHAMBER VIEW KIT): the pieces laid out in rows like his sheet, each with its id on a label card
+function chbKitBuild() { if (CHB.kitG) return CHB.kitG; const root = new THREE.Group(); root.name = 'chamber.kit'; root.userData.tkeep = 1; CHB.kitG = root; const a = {};
+  const rows = [[['ring.ceiling', 0, 0, 0, .6], ['platform', 0, 0, 0, .55]], [['mod.ringseg', 0, 0, 0, .6], ['mod.capsule', 0, 0, 0, 1], ['mod.capsule.pink', 0, 0, 0, 1], ['mod.panel', 0, .8, 0, 1], ['mod.grate', 0, .1, 0, 1], ['mod.hazard', 0, .25, 0, 1], ['mod.strip', 0, .3, 0, 1], ['mod.slab', 0, .15, 0, 1], ['mod.cab03', 0, 0, 0, 1]],
+    [['cable.hose', 0, 0, 0, 1], ['cable.cyan', 0, 0, 0, 1], ['cable.pink', 0, 0, 0, 1], ['rails', 0, 0, 0, 1], ['env.console', 0, 0, 0, 1], ['env.desk', 0, 0, 0, 1], ['env.server', 0, 0, 0, 1], ['env.fanbox', 0, 0, 0, 1], ['env.vent', 0, .4, 0, 1], ['env.floorplate', 0, 0, 0, 1], ['env.lamp', 0, .3, 0, 1]]];
+  const gap = [3.4, 1.55, 1.45], ys = [4.6, 2.1, -.9]; rows.forEach((r, ri) => { let x = -(r.length - 1) * gap[ri] / 2; for (const [id, , y, , s] of r) { chbPlace(a, id, x + (ri === 0 ? (x < 0 ? -.4 : .4) : 0), ys[ri] + y - (id === 'ring.ceiling' ? CHB.RY * s : 0), 0, ri === 0 ? .35 : .4, s); x += gap[ri]; } });
+  chbCards(a, [chbCard('body', .9, 1.26, -4.6, -2.6, 0, 0, { slot: 0 }), chbCard('brain', 1.1, .78, -3.4, -2.3, 0, 0, { slot: 1 }), chbCard('wave', 1.1, .34, -3.4, -2.95, 0, 0, { slot: 2, scr: .05 }), chbCard('bars', .7, .44, -2.4, -2.3, 0, 0, { slot: 3 }),
+    chbCard('reticle', .7, .44, -2.4, -2.9, 0, 0, { slot: 4, col: [.3, .95, 1] }), chbCard('title', 2.4, .44, .2, -2.3, 0, 0, { slot: 6 }), chbCard('prog', 2.4, .17, .2, -2.75, 0, 0, { slot: 7 }), chbCard('side', .36, 1.0, 2.0, -2.5, 0, 0, { slot: 5 })]);
+  chbMeshes(a, root); return root; }
+CHB.stat = () => { const s = { draws: 0, tris: 0, layers: {} }; for (const R of [CHB.view === 'KIT' ? CHB.kitG : CHB.g]) if (R && R.visible) R.traverse(o => { if (o.isMesh && o.visible && (function v(n) { for (; n; n = n.parent) if (!n.visible) return false; return true; })(o)) { const t = (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; s.draws++; s.tris += t; const ln = o.parent.name; s.layers[ln] = (s.layers[ln] || 0) + Math.round(t); } });
+  s.tris = Math.round(s.tris); s.buildMs = CHB.buildMs; return s; };
+// ---- THE TITLE HOOK: built on demand while the title shows it, anchored on the hero (selRoot), faced to the camera, the deck top under her feet
+const _chbA = new THREE.Vector3(), _chbB = new THREE.Vector3();
+function chbLive() { return CHB.on && typeof selecting !== 'undefined' && selecting; }
+function chbTick(dt) { const live = chbLive(); CHB.live = live; if (typeof TBAY !== 'undefined') TBAY.off = live ? (CHB.printer === 'HIDE' ? 2 : 1) : 0; /* the bay off; 2 = the printer's gantry folded too (08 twPrinterFit: it would stand inside the beam) */
+  if (!live) { if (CHB.g) CHB.g.visible = false; if (CHB.kitG) CHB.kitG.visible = false; return; }
+  try { const kit = CHB.view === 'KIT'; if (kit) chbKitBuild(); else chbBuild(); const R = kit ? CHB.kitG : CHB.g, O = kit ? CHB.g : CHB.kitG; if (!R.parent) stage.add(R); R.visible = true; if (O) O.visible = false;
+    CHB.U.uT.value += dt;
+    if (!kit && CHB.layers.holo && CHB.layers.holo.m.holo) { const port = innerWidth < innerHeight, C = CHB.layers.holo.m.holo.material.uniforms.uCard.value, L = port ? CHB.cardsP : CHB.cardsL;
+      for (let i = 0; i < C.length; i++) { const v = L[i] || [0, 0, 0, 1]; C[i].set(v[0], v[1], v[2], v[3]); } } for (const k in CHB.lay) if (CHB.layers[k]) CHB.layers[k].g.visible = CHB.lay[k];
+    selRoot.getWorldPosition(_chbA); const back = camera.getWorldDirection(_chbB); back.y = 0; back.normalize(); R.position.set(_chbA.x, _chbA.y - CHB.DECK + (CHB.feetY || 0), _chbA.z); R.rotation.set(0, Math.atan2(-back.x, -back.z), 0);
+    if (stage.fog && typeof TBAY !== 'undefined') { if (!TBAY.fog) TBAY.fog = [stage.fog.color.getHex(), stage.fog.near, stage.fog.far]; stage.fog.color.setHex(0x08060d); stage.fog.near = 9; stage.fog.far = 30; }
+    if (CHB.sb && typeof TQ !== 'undefined' && TQ.bg !== 'BAY') TQ.bg = 'BAY'; /* the plain dark backdrop behind the set (BAY's), the moon art off */
+  } catch (e) { if (CHB.err++ < 3) console.warn('chamber', e); } }
+stageAnim.push(() => chbTick(Math.min(.05, typeof DBG !== 'undefined' && DBG.dt ? DBG.dt : 1 / 60)));
+// leaving the title: the set disposed (it rebuilds when the title comes back)
+function chbFree() { for (const k of ['g', 'kitG']) { const R = CHB[k]; if (!R) continue; if (R.parent) R.parent.remove(R); R.traverse(o => { if (o.geometry) o.geometry.dispose(); }); CHB[k] = null; } CHB.layers = {}; }
+setInterval(() => { if (typeof selecting !== 'undefined' && !selecting && (CHB.g || CHB.kitG)) chbFree(); }, 1500);
+// the sandbox views: TITLE = the game's title camera; WIDE = the whole chamber; KIT = the pieces in rows
+function chbCam(cam) { if (!chbLive() || CHB.view === 'TITLE') return; const R = CHB.view === 'KIT' ? CHB.kitG : CHB.g; if (!R) return; const port = innerWidth < innerHeight;
+  const P = CHB.view === 'KIT' ? (port ? [0, 1.4, 26] : [0, 1.6, 15.5]) : (port ? [0, 2.9, 15] : [0, 2.6, 10.5]), T = CHB.view === 'KIT' ? [0, 1.2, 0] : [0, 2.5, 0];
+  cam.position.set(...P); R.localToWorld(cam.position); _chbA.set(...T); R.localToWorld(_chbA); cam.lookAt(_chbA); cam.updateMatrixWorld(true); }
+{ setInterval(() => { if (chbLive() && CHB.view !== 'TITLE') { if (!DBG.camHook) DBG.camHook = chbCam; } else if (DBG.camHook === chbCam) DBG.camHook = null; }, 200); }
+// ---- PERF SWITCHES (LOOK)
+{ const mk = (lbl, get, set) => { const b = document.createElement('button'), d = () => b.textContent = lbl + ' ' + get(); d(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); set(); d(); }); perfRow('LOOK', b); return b; };
+  mk('TITLE CHAMBER', () => CHB.on ? 'ON' : 'OFF', () => { CHB.on = !CHB.on; try { localStorage.setItem('jax.chamber', CHB.on ? '1' : '0'); } catch (e) {} if (CHB.on && typeof TQ !== 'undefined') TQ.bg = 'BAY'; });
+  mk('CHAMBER Q', () => CHB.q, () => { CHB.q = CHB.q === 'HI' ? 'LO' : 'HI'; try { localStorage.setItem('jax.chbq', CHB.q); } catch (e) {} chbFree(); });
+  mk('CHAMBER PRINTER', () => CHB.printer, () => { CHB.printer = CHB.printer === 'HIDE' ? 'SHOW' : 'HIDE'; });
+  mk('CHAMBER VIEW', () => CHB.view, () => { CHB.view = { TITLE: 'WIDE', WIDE: 'KIT', KIT: 'TITLE' }[CHB.view]; });
+  for (const k of Object.keys(CHB.lay)) mk('CHB ' + k.toUpperCase(), () => CHB.lay[k] ? 'ON' : 'OFF', () => { CHB.lay[k] = !CHB.lay[k]; }); }
+if (CHB.sb) { const v = (location.search.match(/[?&]chview=(\w+)/) || [])[1]; if (v) CHB.view = v.toUpperCase(); }
+setTimeout(() => Object.assign(window.JAX, { chb: CHB, chbKit: CHKIT, chbBuild, chbFree }), 0); /* after 10 has made window.JAX */
