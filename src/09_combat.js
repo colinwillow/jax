@@ -1170,8 +1170,9 @@ function aimPri(from, dir, loc) {
      clearly BELOW (or above) is judged by its own line of sight, not by where the LEVEL shot stops (high up, the level line meets a building the
      down-line clears). Measured: her 3-8 m up, enemies 6-20 m ahead + 2-8 m below: assisted 9 / 28 -> 28 / 28. */
   if (acfOn() && !loc) { const hit = acfCentreHit(new THREE.Vector3()); dir.subVectors(hit, from).normalize(); const pk = acfPick(); /* (1116 AA) the training wheels */
-    if (pk) { const td = pk.pt.clone().sub(from).normalize(); dir.lerp(td, pk.up ? 1 : AA.str).normalize(); XH.tgt = pk.pt.clone(); XH.tgtC = pk.C; } else { XH.tgt = null; XH.tgtC = null; }
-    ACF.dbg.shot = +(Math.asin(clamp(dir.y, -1, 1)) * 57.3).toFixed(1); return; } /* (1109 ACF) the centre ray (his pitch), (1116) bent by the air assist */
+    const base = +(Math.asin(clamp(dir.y, -1, 1)) * 57.3).toFixed(1); if (pk) { const td = pk.pt.clone().sub(from).normalize(); dir.lerp(td, pk.up ? 1 : AA.str).normalize(); XH.tgt = pk.pt.clone(); XH.tgtC = pk.C; } else { XH.tgt = null; XH.tgtC = null; }
+    ACF.dbg.shot = +(Math.asin(clamp(dir.y, -1, 1)) * 57.3).toFixed(1); ACF.dbg.base = base; ACF.dbg.delta = +(ACF.dbg.shot - base).toFixed(1); /* (1129) the assist's pitch delta: + = it lifted the shot, - = it pulled it down */
+    ACF.dbg.pick = pk ? (pk.up ? 'UP ' : '') + pk.C.name + ' ' + (pk.pitch * 57.3).toFixed(0) : '-'; ACF.dbg.lead = typeof AIMH !== 'undefined' ? +AIMH.last.toFixed(2) : 0; return; } /* (1109 ACF) the centre ray (his pitch), (1116) bent by the air assist */
   const tp = ATP.pitch; if (tp != null) { const h = Math.hypot(dir.x, dir.z) || 1, ch = Math.cos(tp); dir.set(dir.x / h * ch, Math.sin(tp), dir.z / h * ch).normalize(); } /* (ATP) the thumb's pitch is the base aim */
   const below = tp != null ? 1e9 : player.grounded ? ASSIST.below : ASSIST.belowAir;
   const seen = (pos, y, d) => { const climb = (y - from.y) / Math.max(1, d); return (d < wall || Math.abs(climb) > ASSIST.over) && climb > -below && losClear(fW, W(_v.set(pos.x, y, pos.z))); };
@@ -1687,6 +1688,8 @@ function acfCentreHit(out) { const fr = acfFrame(); if (ACF.hitT === fr && ACF.h
 // it). One pick per frame (acfPick, cached): the shot, the reticle (eased onto it) and the camera read the same. Nothing = the plain centre ray.
 const AA = { on: true, cone: 13, str: .92, hdeg: 8, top: 10, upMax: 78, camUp: .75 };
 try { const o = JSON.parse(localStorage.getItem('jax.aa') || 'null'); if (o) { if (o.on != null) AA.on = !!o.on; if (o.cone >= 3 && o.cone <= 30) AA.cone = +o.cone; if (o.str >= 0 && o.str <= 1) AA.str = +o.str; } } catch (e) {}
+setTimeout(() => { if (typeof perfRow !== 'function') return; const d = document.createElement('div'); d.style.cssText = 'font:600 11px ui-monospace,monospace;color:#bff;padding:4px 6px;white-space:pre'; perfRow('PLAYER & MOVES', d); /* (1129) AIR AIM debug: thumb aim / centre-ray base / pick / its lead / the shot / the assist's delta (+ = up) */
+  setInterval(() => { if (!d.isConnected || d.offsetParent === null) return; const g = ACF.dbg; d.textContent = 'AIR AIM  thumb ' + (ATP.pitch == null ? '-' : (ATP.pitch * 57.3).toFixed(0)) + '  base ' + (g.base ?? '-') + '  pick ' + (g.pick || '-') + ' lead ' + (g.lead ?? 0) + 'm  shot ' + (g.shot ?? '-') + '  delta ' + (g.delta ?? 0); }, 250); }, 0);
 setTimeout(() => { if (typeof perfRow !== 'function') return; const sv = () => { try { localStorage.setItem('jax.aa', JSON.stringify({ on: AA.on, cone: AA.cone, str: AA.str })); } catch (e) {} };
   const b = document.createElement('button'), l = () => b.textContent = 'AIR ASSIST: ' + (AA.on ? 'ON' : 'OFF'); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); AA.on = !AA.on; sv(); l(); }); perfRow('PLAYER & MOVES', b);
   if (typeof perfStep === 'function') { perfStep('AIR ASSIST CONE (deg)', () => AA.cone, x => { AA.cone = x; sv(); }, 1, 3, 30, x => x + ' deg'); perfStep('AIR ASSIST STRENGTH', () => AA.str, x => { AA.str = x; sv(); }, .05, 0, 1, x => Math.round(x * 100) + ' %'); } }, 0);
@@ -1697,13 +1700,14 @@ function acfPickDbg() { const P = player, from = rfEye(), d = new THREE.Vector3(
 window._acfDbg = acfPickDbg; window._aimRegister = (...a) => aimRegister(...a); window._acfPick = () => { ACF.pkT = -1; const r = acfPick(); return r ? { up: r.up, pitch: +(r.pitch * 57.3).toFixed(1) } : { none: true, acf: acfOn(), aa: AA.on, atp: ATP.pitch }; };
 function acfPick() { const fr = acfFrame(); if (ACF.pkT === fr) return ACF.pk; ACF.pkT = fr; ACF.pk = null; if (!AA.on || !acfOn()) return null; const P = player;
   const from = rfEye(); acfCentreHit(_aaD); _aaD.sub(from).normalize(); /* the aim line the shot uses: her eye -> the centre ray's hit */ const upMode = ATP.pitch > -AA.top * Math.PI / 180; let best = null, bs = 1e9;
-  for (const C of aimCands()) { if (C.tier > 2) continue; let pt; try { pt = C.pt(); } catch (e) { continue; } if (!pt) continue;
+  const L0 = typeof AIMH !== 'undefined' ? AIMH.lead : false; if (typeof AIMH !== 'undefined') AIMH.lead = false; /* (1129) in the AIR the assist aims at a hero's body as drawn -- no lead (a jetting hero's lead put the shot metres over him) */
+  try { for (const C of aimCands()) { if (C.tier > 2) continue; let pt; try { pt = C.pt(); } catch (e) { continue; } if (!pt) continue;
     const dx = pt.x - from.x, dz = pt.z - from.z, dy = pt.y - from.y, h = Math.hypot(dx, dz), dist = Math.hypot(h, dy); if (dist > PISTOL.assistR || dist < .8) continue;
     const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw))); if (!(off < AA.hdeg * Math.PI / 180 || h < 2)) continue;
     const pitch = Math.atan2(dy, Math.max(h, .3)); let sc, up = false;
     if (upMode && pitch > .05) { if (pitch > AA.upMax * Math.PI / 180) continue; sc = dist; up = true; }
     else { _aaT.set(dx, dy, dz).normalize(); const ang = Math.acos(clamp(_aaT.dot(_aaD), -1, 1)); if (ang > AA.cone * Math.PI / 180) continue; sc = ang * 20 + dist * .02; }
-    if (sc < bs && losClearR(from, pt, C.r || .6)) { bs = sc; best = { pt: pt.clone(), C, up, pitch }; } }
+    if (sc < bs && losClearR(from, pt, C.r || .6)) { bs = sc; best = { pt: pt.clone(), C, up, pitch }; } } } finally { if (typeof AIMH !== 'undefined') AIMH.lead = L0; }
   ACF.pk = best; return best; }
 // read every frame from the input (06 readInput, KORAJIN's stick): returns true while the thumb is the air aim
 function atpRead(now) { const P = player, touch = pads.R.id !== null, ok = ATP.on && !P.grounded && isGun() && touch && !(typeof SCOPE !== 'undefined' && SCOPE.want) && !selecting;
