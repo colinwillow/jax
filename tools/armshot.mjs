@@ -16,10 +16,13 @@ const page = await browser.newPage({ viewport: { width: +(process.env.ARMW || 54
 page.on('pageerror', e => console.log('pageerror:', e.message));
 page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') console.log('console:', m.text().slice(0, 300)); });
 await page.goto(`http://localhost:${port}/index.html?${q}&x=${Date.now()}`);
-await page.waitForFunction(() => window.JAX && window.JAX.arms && window.JAX.arms.ALAB.built && window.LOADDONE && !document.body.classList.contains('selecting') && window.JAX.PLOAD && window.JAX.PLOAD.on === false && !document.getElementById('load'), null, { timeout: 400000, polling: 250 });
+const CH = /sb=chamber/.test(q);
+if (CH) await page.waitForFunction(() => window.JAX && window.JAX.arms && window.JAX.arms.ACH && window.JAX.arms.ACH.arms.length > 0 && window.LOADDONE && !document.getElementById('load'), null, { timeout: 400000, polling: 250 });
+else await page.waitForFunction(() => window.JAX && window.JAX.arms && window.JAX.arms.ALAB.built && window.LOADDONE && !document.body.classList.contains('selecting') && window.JAX.PLOAD && window.JAX.PLOAD.on === false && !document.getElementById('load'), null, { timeout: 400000, polling: 250 });
 await page.waitForTimeout(+(process.env.ARMWAIT || 3000));
 await page.evaluate(() => { const st = document.createElement('style'); st.textContent = 'body > *:not(canvas) { visibility: hidden !important; }'; document.head.appendChild(st); const R = window.JAX.renderer.domElement; for (const c of document.querySelectorAll('canvas')) if (c !== R) c.style.visibility = 'hidden'; }).catch(() => {});
-await page.evaluate(c => { const J = window.JAX, L = J.arms.ALAB, o = L.at; J.camHook = (cam) => { cam.position.set(o.x + c[0], o.y + c[1], o.z + c[2]); cam.lookAt(o.x + c[3], o.y + c[4], o.z + c[5]); }; }, cam);
+if (CH) { if (process.env.ARMCAM) await page.evaluate(c => { const J = window.JAX, g = () => J.arms.ACH.g; const T = J.THREE; J.camHook = (cam) => { if (!g()) return; cam.position.copy(g().localToWorld(new T.Vector3(c[0], c[1], c[2]))); cam.lookAt(g().localToWorld(new T.Vector3(c[3], c[4], c[5]))); cam.updateMatrixWorld(true); }; setInterval(() => { if (J.camHook === null) {} }, 1000); }, cam); }
+else await page.evaluate(c => { const J = window.JAX, L = J.arms.ALAB, o = L.at; J.camHook = (cam) => { cam.position.set(o.x + c[0], o.y + c[1], o.z + c[2]); cam.lookAt(o.x + c[3], o.y + c[4], o.z + c[5]); }; }, cam);
 let t0 = await page.evaluate(() => performance.now());
 for (const t of times) {
   await page.waitForFunction(([t0, t]) => performance.now() - t0 >= t * 1000, [t0, t], { timeout: 120000, polling: 50 });
@@ -27,7 +30,8 @@ for (const t of times) {
   const info = await page.evaluate(() => { const J = window.JAX, R = J.renderer, P = J.PERF || {}, i = R.info.render; return { calls: i.calls, tris: i.triangles, perfCalls: P.calls, perfTris: P.tris }; });
   console.log('t', t, f, JSON.stringify(info));
 }
-const arms = await page.evaluate(() => { const J = window.JAX, R = J.renderer, S = J.scene, A = J.arms; const keep = new Set(); for (const a of A.RARM.list) keep.add(a.root); if (A.ACAB.mesh) keep.add(A.ACAB.mesh);
+const arms = CH ? await page.evaluate(() => { const A = window.JAX.arms; let d = 0, t = 0; const seen = new Set(); const walk = o => { if (!o.visible) return; if (o.isMesh || o.isLineSegments) { d++; t += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; } for (const c of o.children) walk(c); };
+  for (const a of A.ACH.arms) walk(a.root); if (A.ACH.iris) walk(A.ACH.iris.root); for (const X of A.ACH.live) walk(X.root); if (A.ACAB.mesh && A.ACAB.mesh.visible) d++; return { meshes: d, tris: Math.round(t), chb: window.JAX.chb && window.JAX.chb.stat ? window.JAX.chb.stat() : null }; }) : await page.evaluate(() => { const J = window.JAX, R = J.renderer, S = J.scene, A = J.arms; const keep = new Set(); for (const a of A.RARM.list) keep.add(a.root); if (A.ACAB.mesh) keep.add(A.ACAB.mesh);
   const hid = []; for (const o of S.children) if (!keep.has(o) && o.visible) { o.visible = false; hid.push(o); } for (const a of A.RARM.list) { let p = a.root; } R.info.autoReset = false; R.info.reset(); R.render(S, J.camera || S.userData.cam); const i = R.info.render, r = { calls: i.calls, tris: i.triangles };
   for (const o of hid) o.visible = true; return { ...r, perArm: A.RARM.list.map(a => ({ kind: a.kind, tris: Math.round(a.tris) })) }; }).catch(e => 'err ' + e.message);
 console.log('arms only:', JSON.stringify(arms));

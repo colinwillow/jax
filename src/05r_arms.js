@@ -204,7 +204,7 @@ function armFK(A, q, out) { const D = ARMD, A1 = q[1], A2 = A1 + q[2], A3 = A2 +
   const h = D.L1 * Math.sin(A1) + D.L2 * Math.sin(A2) + tl * Math.sin(A3), v = -D.s0 - D.L1 * Math.cos(A1) - D.L2 * Math.cos(A2) - tl * Math.cos(A3);
   return out.set(-Math.sin(q[0]) * h, v, -Math.cos(q[0]) * h); }
 // ---- THE CABLES: ONE mesh, every cable a cubic bezier in the vertex shader. Slot i: uP[i*4 .. i*4+3] (world), uC[i] = (glow colour), uG[i] = (g0, g1, radius, length)
-const ACAB = { N: 24, seg: 22, sides: 7, used: 0, mesh: null, P: [], C: [], G: [] };
+const ACAB = { N: 24, seg: 22, sides: 7, used: 0, free: [], mesh: null, P: [], C: [], G: [] };
 function armCablesInit() { if (ACAB.mesh) return ACAB.mesh; const N = ACAB.N, S = ACAB.seg, R = ACAB.sides, pos = [], idx = [];
   for (let c = 0; c < N; c++) { const base = pos.length / 3; for (let s = 0; s <= S; s++) for (let r = 0; r < R; r++) pos.push(s / S, r / R * 6.2832, c);
     for (let s = 0; s < S; s++) for (let r = 0; r < R; r++) { const a = base + s * R + r, b = base + s * R + (r + 1) % R, c2 = a + R, d = b + R; idx.push(a, c2, b, b, c2, d); } }
@@ -236,7 +236,7 @@ function armCablesInit() { if (ACAB.mesh) return ACAB.mesh; const N = ACAB.N, S 
     }` });
   m.uniforms.uP = { value: ACAB.P }; m.uniforms.uC = { value: ACAB.C }; m.uniforms.uG = { value: ACAB.G }; m.name = 'armCables';
   const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.name = 'armCables'; mesh.matrixAutoUpdate = false; ACAB.mesh = mesh; scene.add(mesh); return mesh; }
-function armCableAdd(glowCol, g0, g1, r) { armCablesInit(); if (ACAB.used >= ACAB.N) return -1; const i = ACAB.used++; ACAB.C[i].set(glowCol.r * 2.2, glowCol.g * 2.2, glowCol.b * 2.2); ACAB.G[i].set(g0, g1, r, 3); return i; }
+function armCableAdd(glowCol, g0, g1, r) { armCablesInit(); const i = ACAB.free.length ? ACAB.free.pop() : ACAB.used < ACAB.N ? ACAB.used++ : -1; if (i < 0) return -1; ACAB.C[i].set(glowCol.r * 2.2, glowCol.g * 2.2, glowCol.b * 2.2); ACAB.G[i].set(g0, g1, r, 3); return i; }
 // ---- SPARKS: one LineSegments pool (each spark a short streak along its velocity), additive, hot white -> orange
 const ASPK = { N: 120, live: [], mesh: null, pos: null, col: null };
 function armSparksInit() { if (ASPK.mesh) return; const g = new THREE.BufferGeometry(); ASPK.pos = new Float32Array(ASPK.N * 6); ASPK.col = new Float32Array(ASPK.N * 6);
@@ -366,7 +366,7 @@ function armLabLoop() { if (ALAB.boxes) { for (const X of ALAB.boxes) if (X.st =
   A.play([{ go: 'wait', t: .6 }, { go: 'reach', p: grab, up: .25, app: .15 }, { go: 'reach', p: grab, t: .45, arc: 0, app: .05 }, { go: 'grab', obj: ALAB.piece }, { go: 'wait', t: .25 },
     { go: 'reach', p: put, up: .1, arc: .45, app: .5 }, { go: 'place', p: put, t: .5, arc: 0, app: .55, into: ALAB.man }, { go: 'reach', p: weld, t: .4, arc: .05, app: .9 }, { go: 'weld', t: 1.8, floor: g.position.y + .3 },
     { go: 'retract', t: 1.2 }, { go: 'wait', t: 1.2 }, { go: 'call', f: () => armLabReset() }]); }
-function armsTick(dt) { if (RARM.lab && RARM.on) { try { armLabBuild(); armLabLoop(); armLabDrops(Math.min(dt, .05)); } catch (e) { if (!RARM.err) { RARM.err = 1; console.warn('armlab', e); } } }
+function armsTick(dt) { armHostPlay(); if (RARM.lab && RARM.on) { try { armLabBuild(); armLabLoop(); armLabDrops(Math.min(dt, .05)); } catch (e) { if (!RARM.err) { RARM.err = 1; console.warn('armlab', e); } } }
   try { RARM.tick(dt); } catch (e) { if (!RARM.err) { RARM.err = 1; console.warn('arms', e); } } }
 // ---- PERF PANEL (MISC): every switch
 setTimeout(() => { if (typeof perfRow !== 'function') return;
@@ -436,11 +436,11 @@ function irisPose(I) { const n = I.n, r = I.r, sw = 2 * Math.asin(clamp(I.ap, 0,
   I.blades.instanceMatrix.needsUpdate = true; const vis = I.ap > .01 || I.lightK > .01 || I.liftY > -I.depth; I.shaft.visible = I.ribM.visible = I.lift.visible = vis; I.spill.visible = I.lightK > .01; }
 function irisDrop(I, kind, done) { if (I.st !== 'shut' && I.st !== 'idle') return false; I.kind = kind; I.onDone = done || null; I.st = 'warn'; I.t = 0; I.liftY = I.liftT = -I.depth - .1;
   const w = I.root.getWorldPosition(new THREE.Vector3());
-  if (kind === 'drum' || kind === 'capsule' || kind === 'rail') { const X = LBOX.make(kind, { at: new THREE.Vector3(w.x, w.y - I.depth, w.z) }); X.root.rotation.y = I.root.rotation.y; X.autoOpen = I.autoOpen; I.load = { x: X, off: 0 }; }
+  if (kind === 'drum' || kind === 'capsule' || kind === 'rail') { const X = LBOX.make(kind, { at: I.root.position.clone().setY(I.root.position.y - I.depth), parent: I.root.parent }); X.root.rotation.y = I.root.rotation.y; X.autoOpen = I.autoOpen; I.load = { x: X, off: 0 }; }
   else if (kind === 'barrel' && typeof addBarrel === 'function') { addBarrel(w.x, w.z, w.y - I.depth); const b = barrels[barrels.length - 1]; I.load = { b, off: .55 }; }
   else { const g = typeof lootCrate === 'function' ? lootCrate(w.x, w.y - I.depth, w.z) : new THREE.Mesh(new THREE.BoxGeometry(.9, .9, .9), ARMMAT); I.load = { g, off: .45 }; }
   try { if (typeof sfxBeep === 'function' && RARM.sfx) sfxBeep(1200, .05); } catch (e) {} return true; }
-function irisLoadY(I, y) { const L = I.load; if (!L) return; const w = I.root.getWorldPosition(_iP); if (L.g) L.g.position.y = w.y + y + L.off; if (L.b) L.b.pos.y = w.y + y + L.off; if (L.x) L.x.root.position.y = w.y + y + L.off; }
+function irisLoadY(I, y) { const L = I.load; if (!L) return; const w = I.root.getWorldPosition(_iP); if (L.g) L.g.position.y = w.y + y + L.off; if (L.b) L.b.pos.y = w.y + y + L.off; if (L.x) L.x.root.position.y = I.root.position.y + y + L.off; }
 function irisTick(I, dt) { I.t += dt; const S = I.st, lift0 = -I.depth - .1, up = .35;
   if (S === 'warn' && I.t > .7) { I.st = 'open'; I.t = 0; I.open(); }
   if (S === 'open' && I.ap > .97) { I.st = 'rise'; I.t = 0; I.liftT = up; armClunk(.7); }
@@ -460,7 +460,8 @@ function irisTick(I, dt) { I.t += dt; const S = I.st, lift0 = -I.depth - .1, up 
 function irisLand(I) { const L = I.load; I.load = null; if (L && L.g && typeof PROPS !== 'undefined' && typeof STATIC !== 'undefined') { const p = L.g.position, y = p.y - .45;
     const st = { min: new THREE.Vector3(p.x - .45, y, p.z - .45), max: new THREE.Vector3(p.x + .45, y + .9, p.z + .45), m: null, surf: 'metal' }; STATIC.push(st);
     PROPS.push({ g: L.g, st, hp: 2, id: 'crate', alive: true, c: new THREE.Vector3(p.x, y + .45, p.z), home: p.clone(), test: 1 }); }
-  if (L && L.x && typeof STATIC !== 'undefined') { const X = L.x, p = X.root.position, h = X.kind === 'capsule' ? 1.4 : X.kind === 'rail' ? .6 : .9, hw = X.kind === 'rail' ? .55 : .5;
+  if (L && L.x) { L.x.landed = true; L.x.landT = 0; }
+  if (L && L.x && typeof STATIC !== 'undefined' && L.x.root.parent === scene) { const X = L.x, p = X.root.position, h = X.kind === 'capsule' ? 1.4 : X.kind === 'rail' ? .6 : .9, hw = X.kind === 'rail' ? .55 : .5;
     X.st0 = { min: new THREE.Vector3(p.x - hw, p.y, p.z - hw), max: new THREE.Vector3(p.x + hw, p.y + h, p.z + hw), m: null, surf: 'metal' }; STATIC.push(X.st0); X.landed = true; X.landT = 0; }
   if (I.onDone) try { I.onDone(I, L); } catch (e) {} }
 RARM.iris = IRIS; IRIS.tick = dt => { let sp = 0; for (const I of IRIS.list) sp = Math.max(sp, irisTick(I, dt)); return sp; };
@@ -566,12 +567,12 @@ function lboxPose(X) { const f = X.open, cap = X.kind === 'capsule';
     if (cap) { X.glass.position.y = .5 - f * .52; X.glass.scale.y = 1; if (X.glassM) { X.glassM.position.y = .83 - f * .52; X.glassM.scale.y = Math.max(.02, 1 - f * .9); X.glassM.position.y = .5 + .29 * (1 - f * .9) + .04; } } } }
 function lboxTick(X, dt) { X.t += dt; const S = X.st;
   if (X.landed) X.landT = (X.landT || 0) + dt; if (S === 'idle' && X.landed && X.autoOpen != null && X.landT > X.autoOpen) X.open();
-  if (S === 'idle' && X.landed && typeof player !== 'undefined' && player.pos && player.pos.distanceTo(X.root.getWorldPosition(_aP)) < LBOX.near) X.open();
+  if (S === 'idle' && X.landed && X.root.parent === scene && typeof player !== 'undefined' && player.pos && player.pos.distanceTo(X.root.getWorldPosition(_aP)) < LBOX.near) X.open();
   if (S === 'unlatch') { X.k = Math.min(1, X.t * 2); if (X.t === dt || X.t < dt * 1.01) { armClunk(.5); try { if (RARM.sfx) sfxSet('ping', .25, 1.2, 1.4); } catch (e) {} } if (X.t > .35) { X.st = 'spin'; X.t = 0; } }
   if (S === 'spin') { X.spinV = Math.min(14, X.spinV + dt * 22); if (X.t > .6) { X.st = 'lift'; X.t = 0; try { if (RARM.sfx && typeof sfxCrateOpen === 'function') sfxCrateOpen(); } catch (e) {} } }
   if (S === 'lift') { X.open = Math.min(1, X.open + dt * 1.6); if (X.open >= 1) { X.st = 'loot'; X.t = 0; } }
   if (S === 'loot' && X.t > .15) { const n = X.kind === 'capsule' ? 3 : X.kind === 'rail' ? 2 : 2, src = X.kind === 'capsule' ? 'tank' : 'crate'; const p = X.root.getWorldPosition(new THREE.Vector3()); p.y += X.top + .1;
-    for (let i = 0; i < n; i++) try { if (typeof lootRoll === 'function') lootRoll(p.clone().add(new THREE.Vector3(rand(-.15, .15), 0, rand(-.15, .15))), src); } catch (e) {} armSpark(p, 14, new THREE.Vector3(0, 1.5, 0)); X.st = 'done'; X.t = 0; }
+    if (X.root.parent === scene) for (let i = 0; i < n; i++) try { if (typeof lootRoll === 'function') lootRoll(p.clone().add(new THREE.Vector3(rand(-.15, .15), 0, rand(-.15, .15))), src); } catch (e) {} armSpark(p, 14, new THREE.Vector3(0, 1.5, 0)); X.st = 'done'; X.t = 0; }
   if (S === 'done') X.spinV = Math.max(2, X.spinV - dt * 6);
   X.spin += X.spinV * dt; const lit = S === 'lift' || S === 'loot' || (S === 'done' && X.t < 2.5) ? 1 : 0; X.lk = (X.lk || 0) + (lit - (X.lk || 0)) * (1 - Math.exp(-4 * dt));
   if (X.spill.material.uniforms) { X.spill.visible = X.lk > .02; X.spill.material.uniforms.uK.value = X.lk * .8; X.spill.material.uniforms.uT.value = RARM.t; }
@@ -580,3 +581,44 @@ function lboxTick(X, dt) { X.t += dt; const S = X.st;
   lboxPose(X); return X.spinV * .2; }
 LBOX.tick = dt => { let sp = 0; for (const X of LBOX.list) sp = Math.max(sp, lboxTick(X, dt)); return sp; };
 RARM.lbox = LBOX;
+// ================================================================ IN THE CHAMBER (08e, docs/ASSEMBLY_CHAMBER.md): the arms hang off its ceiling ring at CHB.mount, the iris
+// sits at CHB.mount.iris (the deck centre). The chamber lives on the TITLE stage and is rebuilt each time the title comes back: ACH follows CHB.g --
+// a new set = the arms + iris made again on it, the old ones dropped (their cable slots freed). The cables + sparks move to the stage while it shows.
+//  * THE WORK (perf ARM WORK): every few s one arm reaches in to a point on her (shoulder, forearm, hip, chest), welds (sparks), and retracts --
+//    the arms ASSEMBLING her. The others idle (scan + twitches).
+//  * THE DROP DEMO (?sb=chamber&drop=1): she steps out (hidden), the iris in the deck drops his loot boxes one after another (drum, capsule, rail crate):
+//    they rise into the beam, land, open. (On the title no loot is rolled: the game's drops live in the play scene.)
+//  Floor note for the chamber: the iris needs a hole of radius IRIS r + .1 (r = ACH.r = .7 -> .8) through the deck AND the floor, and a clear
+//  shaft (radius .8) from the deck top down to deck - 2.6 m; CHB.irisHole = true tells this the hole is cut (otherwise the iris shows only in &drop=1).
+const ACH = { g: null, arms: [], iris: null, r: .7, workT: 2.5, turn: 0, work: true, drop: /[?&]drop=1\b/.test(location.search), dropT: 2, drops: 0, live: [] };
+try { const o = JSON.parse(localStorage.getItem('jax.armwork') || 'null'); if (o != null) ACH.work = !!o; } catch (e) {}
+function armChamberFree() { for (const A of ACH.arms) { const i = RARM.list.indexOf(A); if (i >= 0) RARM.list.splice(i, 1); for (const C of A.cab) { ACAB.free.push(C.i); const b = C.i * 4; for (let k = 0; k < 4; k++) ACAB.P[b + k].set(0, -999, 0); } if (A.root.parent) A.root.parent.remove(A.root); }
+  ACH.arms.length = 0; if (ACH.iris) { const i = IRIS.list.indexOf(ACH.iris); if (i >= 0) IRIS.list.splice(i, 1); if (ACH.iris.root.parent) ACH.iris.root.parent.remove(ACH.iris.root); ACH.iris = null; }
+  for (const X of ACH.live.splice(0)) { const i = LBOX.list.indexOf(X); if (i >= 0) LBOX.list.splice(i, 1); if (X.root.parent) X.root.parent.remove(X.root); } ACH.g = null; }
+function armChamberBuild() { const M = CHB.mount, g = CHB.g; ACH.g = g; if (!M || !M['arm.L']) return;
+  const set = [['arm.L', 'claw', new THREE.Vector3(1.1, -1.75, -.55)], ['arm.R', 'grip3', new THREE.Vector3(-1.1, -1.75, -.55)], ['arm.BL', 'drill', new THREE.Vector3(.9, -1.4, .8)], ['arm.BR', 'laser', new THREE.Vector3(-.9, -1.4, .8)]];
+  for (const [id, kind, home] of set) { const A = RARM.make(kind, { at: M[id].clone(), parent: g, home }); A.chamberId = id; ACH.arms.push(A); }
+  if (ACH.drop || CHB.irisHole) { ACH.iris = IRIS.make({ at: M.iris.clone().add(new THREE.Vector3(0, .005, 0)), r: ACH.r, depth: 2.6, parent: g }); ACH.iris.autoOpen = 1; } }
+/* the points on her the arms work on (chamber-local: she stands on the deck at the origin, facing +z) */
+const ACHPTS = [[-.24, 1.38 + .66, .05], [.24, 1.38 + .66, .05], [-.32, 1.0 + .66, .1], [.32, 1.0 + .66, .1], [-.15, .95 + .66, .14], [.15, .95 + .66, .14], [0, 1.25 + .66, .16], [-.12, .5 + .66, .1], [.12, .5 + .66, .1]];
+function armChamberWork(dt) { if (!ACH.work || ACH.drop || !ACH.arms.length) return; ACH.workT -= dt; if (ACH.workT > 0) return; ACH.workT = rand(2.2, 4.2);
+  const A = ACH.arms[ACH.turn++ % ACH.arms.length]; if (A.cur || A.steps.length) return; const left = A.chamberId === 'arm.L' || A.chamberId === 'arm.BL';
+  const P = ACHPTS.filter(p => (p[0] < 0) === left), q = P[Math.floor(Math.random() * P.length)], p = new THREE.Vector3(q[0] + (left ? -.16 : .16), q[1], q[2] + (A.chamberId.length > 5 ? -.12 : .14));
+  const W = ACH.g.localToWorld(p.clone()), near = ACH.g.localToWorld(p.clone().add(new THREE.Vector3(left ? -.2 : .2, .08, .05)));
+  if (A.kind === 'laser') { A.play([{ go: 'reach', p: near, arc: .2 }, { go: 'call', f: X => { X.beamK = .5; } }, { go: 'weld', t: 1.4 }, { go: 'call', f: X => { X.beamK = 0; } }, { go: 'retract', t: 1.3 }]); return; }
+  if (A.kind === 'drill') { A.play([{ go: 'reach', p: near, arc: .2 }, { go: 'call', f: X => { X.spinV = 30; } }, { go: 'wait', t: 1.1 }, { go: 'call', f: X => { X.spinV = 0; } }, { go: 'retract', t: 1.3 }]); return; }
+  A.play([{ go: 'reach', p: near, arc: .25 }, { go: 'grip', v: .85, t: .25 }, { go: 'reach', p: W, t: .4, arc: 0 }, { go: 'weld', t: 1.2 }, { go: 'grip', v: .1, t: .2 }, { go: 'retract', t: 1.3 }]); }
+function armChamberDrops(dt) { const I = ACH.iris; if (!ACH.drop || !I) return; if (typeof selRoot !== 'undefined' && selRoot) selRoot.visible = false;
+  ACH.dropT -= dt; if (ACH.dropT > 0 || I.st !== 'shut') return; ACH.dropT = 7; for (const X of ACH.live.splice(0)) { const i = LBOX.list.indexOf(X); if (i >= 0) LBOX.list.splice(i, 1); if (X.root.parent) X.root.parent.remove(X.root); }
+  const K = ['drum', 'capsule', 'rail']; I.drop(K[ACH.drops++ % K.length], (I2, L) => { if (L && L.x) ACH.live.push(L.x); }); }
+function armChamberTick(dt) { try { const live = typeof CHB !== 'undefined' && CHB.live && CHB.g && CHB.g.visible && CHB.view !== 'KIT' && RARM.on;
+    if (ACH.g && (typeof CHB === 'undefined' || CHB.g !== ACH.g)) armChamberFree(); if (!live) return; if (!ACH.g) armChamberBuild();
+    const host = typeof stage !== 'undefined' ? stage : scene; if (ACAB.mesh && ACAB.mesh.parent !== host) host.add(ACAB.mesh); if (ASPK.mesh && ASPK.mesh.parent !== host) host.add(ASPK.mesh);
+    for (const A of ACH.arms) { if (A.spinV) A.spinA = (A.spinA || 0) + A.spinV * dt; }
+    armChamberWork(dt); armChamberDrops(dt); RARM.tick(dt); } catch (e) { if (!RARM.err) { RARM.err = 1; console.warn('arms chamber', e); } } }
+/* back in play: the shared cable + spark meshes return to the play scene */
+function armHostPlay() { if (ACAB.mesh && ACAB.mesh.parent !== scene) scene.add(ACAB.mesh); if (ASPK.mesh && ASPK.mesh.parent !== scene) scene.add(ASPK.mesh); }
+setTimeout(function hook() { if (typeof stageAnim === 'undefined') { setTimeout(hook, 100); return; } stageAnim.push(() => armChamberTick(Math.min(.05, typeof DBG !== 'undefined' && DBG.dt ? DBG.dt : 1 / 60))); }, 0);
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'ARM WORK ' + (ACH.work ? 'ON' : 'OFF'); lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ACH.work = !ACH.work; try { localStorage.setItem('jax.armwork', ACH.work ? '1' : '0'); } catch (er) {} lb(); }); perfRow('MISC', b);
+  if (window.JAX && window.JAX.arms) Object.assign(window.JAX.arms, { ACH, LBOX, IRIS }); }, 50);
