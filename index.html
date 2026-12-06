@@ -180,6 +180,30 @@
   body.artarrows #selprev:active::after, body.artarrows #selnext:active::after, .rarr:active::after, body.artarrows #selprev.press::after, body.artarrows #selnext.press::after, .rarr.press::after { opacity: 1; }
   .rarr { position: absolute; z-index: 6; display: none; pointer-events: auto; touch-action: none; transform-origin: 50% 50%; margin: -25px 0 0 -33px; }
   body.ringarr .rarr { display: block; }
+  /* (1237, his BACK art) the fixed BACK wears his graffiti BACK plate (151 x 44: an easy tap), placed under the CYANIDE logo (its live rect, rarrTick/backfTick) -- too wide
+     for the slot beside it; press = a squash + the baked lit copy */
+  body.artarrows #fixback { width: 151px; height: 44px; border: 0; border-radius: 0; box-shadow: none; background: url(./images/ui/back_btn.webp) center / contain no-repeat; }
+  body.artarrows #fixback svg, body.artarrows #fixback span { display: none; }
+  body.artarrows #fixback::after { content: ''; position: absolute; inset: 0; background: url(./images/ui/back_btn_lit.webp) center / contain no-repeat; opacity: 0; transition: opacity .12s; }
+  body.artarrows #fixback:active::after, body.artarrows #fixback.press::after { opacity: 1; } body.artarrows #fixback:active, body.artarrows #fixback.press { transform: scale(.9); }
+  /* (1237, his: "the arrows don't move at all -- a little pulse, or a WAVE going through them in the arrow's direction that lights them up, like little chevrons")
+     ARROW FX, compositor-only: a slow pulse (the `scale` property -- the press keeps `transform`) + the lit copy breathing (::before opacity), and a light WAVE:
+     a soft-edged window (.wv, a static mask on itself) slides across the arrow in its pointing direction while the lit copy inside it (.wvi) counter-slides, so
+     the light stays registered on the art. Transforms + opacity only. Perf LOOK: ARROW FX (jax.arrowfx) */
+  .wv { display: none; position: absolute; left: 0; top: 0; width: 42%; height: 100%; overflow: hidden; pointer-events: none; will-change: transform;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 40%, #000 60%, transparent); mask-image: linear-gradient(90deg, transparent, #000 40%, #000 60%, transparent); }
+  .wvi { position: absolute; left: 0; top: 0; width: 238.1%; height: 100%; background: center / contain no-repeat; will-change: transform; }
+  body.arrowfx.artarrows #selprev .wv, body.arrowfx.artarrows #selnext .wv, body.arrowfx .rarr .wv { display: block; }
+  body.artarrows #selprev .wvi, .rarr.l .wvi { background-image: url(./images/ui/arrow_left_lit.webp); } body.artarrows #selnext .wvi, .rarr.r .wvi { background-image: url(./images/ui/arrow_right_lit.webp); }
+  @keyframes wvR { 0% { transform: translateX(-100%); } 62%, 100% { transform: translateX(240%); } } @keyframes wviR { 0% { transform: translateX(42%); } 62%, 100% { transform: translateX(-100.8%); } }
+  @keyframes wvL { 0% { transform: translateX(240%); } 62%, 100% { transform: translateX(-100%); } } @keyframes wviL { 0% { transform: translateX(-100.8%); } 62%, 100% { transform: translateX(42%); } }
+  body.arrowfx #selnext .wv, body.arrowfx .rarr.r .wv { animation: wvR 1.7s cubic-bezier(.45,0,.55,1) infinite; } body.arrowfx #selnext .wvi, body.arrowfx .rarr.r .wvi { animation: wviR 1.7s cubic-bezier(.45,0,.55,1) infinite; }
+  body.arrowfx #selprev .wv, body.arrowfx .rarr.l .wv { animation: wvL 1.7s cubic-bezier(.45,0,.55,1) infinite .45s; } body.arrowfx #selprev .wvi, body.arrowfx .rarr.l .wvi { animation: wviL 1.7s cubic-bezier(.45,0,.55,1) infinite .45s; }
+  @keyframes arPulse { 0%, 100% { scale: 1; } 50% { scale: 1.04; } } @keyframes arGlow { 0%, 100% { opacity: 0; } 50% { opacity: .32; } }
+  body.arrowfx.artarrows #selprev, body.arrowfx.artarrows #selnext, body.arrowfx .rarr { animation: arPulse 1.6s ease-in-out infinite; } body.arrowfx.artarrows #selprev, body.arrowfx .rarr.l { animation-delay: .8s; }
+  body.artarrows #selprev::before, body.artarrows #selnext::before, .rarr::before { content: ''; position: absolute; inset: 0; background: center / contain no-repeat; opacity: 0; pointer-events: none; }
+  body.artarrows #selprev::before, .rarr.l::before { background-image: url(./images/ui/arrow_left_lit.webp); } body.artarrows #selnext::before, .rarr.r::before { background-image: url(./images/ui/arrow_right_lit.webp); }
+  body.arrowfx.artarrows #selprev::before, body.arrowfx.artarrows #selnext::before, body.arrowfx .rarr::before { animation: arGlow 1.6s ease-in-out infinite; } body.arrowfx.artarrows #selprev::before, body.arrowfx .rarr.l::before { animation-delay: .8s; }
   body.artarrows #select #selprev, body.artarrows #select #selnext { width: 66px !important; height: 51px !important; border-radius: 0 !important; } /* (1234) over the older size rules: the tap target stays >= 44 px */
   @media (min-aspect-ratio: 1/1) { body.artarrows #select #selprev, body.artarrows #select #selnext { width: 58px !important; height: 45px !important; } }
   body.artarrows #selcard { width: min(calc(100vw - 172px), 440px, 45vh); } /* room for the wider art arrows (66 px + gaps) on a 390 px phone */
