@@ -804,19 +804,36 @@ function ik2(upper, lower, hand, target, pole) {
    hero's support hand was on it at rest). rpgRestIK, LAST in the pose chain (10, after the landing arms): the rested tube's nose is held to RPGR.max (18 deg)
    -- turned down about its grip, so the right hand keeps it -- and the LEFT hand is IK'd onto the tube's front grip (RPG.gripL), both by restUp (aiming /
    firing = the aim pose's own hold, untouched). Every hero (the shared default). Perf PLAYER & MOVES: RPG AT REST ON TUBE / OLD (jax.rpgrest). */
-const RPGR = { on: (() => { try { return localStorage.getItem('jax.rpgrest') !== '0'; } catch (e) { return true; } })(), max: (() => { try { const v = +localStorage.getItem('jax.rpgmax'); return (isFinite(v) && localStorage.getItem('jax.rpgmax') !== null ? v : 10) * Math.PI / 180; } catch (e) { return 10 * Math.PI / 180; } })() }; /* (1134, Colin: the steep tilt is on EVERY hero) the shared cap 18 -> 10 deg; perf RPG REST NOSE MAX */
+const RPGR = { on: (() => { try { return localStorage.getItem('jax.rpgrest') !== '0'; } catch (e) { return true; } })(), max: (() => { try { const v = +localStorage.getItem('jax.rpgmax'); return (isFinite(v) && localStorage.getItem('jax.rpgmax') !== null ? v : 10) * Math.PI / 180; } catch (e) { return 10 * Math.PI / 180; } })(), turn: (() => { try { const v = localStorage.getItem('jax.rpgturn'); return (v !== null && isFinite(+v) ? +v : 25) * Math.PI / 180; } catch (e) { return 25 * Math.PI / 180; } })() }; /* (1134, Colin: the steep tilt is on EVERY hero) the shared cap 18 -> 10 deg; perf RPG REST NOSE MAX */
 const _rrF = new THREE.Vector3(), _rrA = new THREE.Vector3(), _rrP = new THREE.Vector3(), _rrQ = new THREE.Quaternion(), _rrT = new THREE.Vector3(), _rrL = new THREE.Vector3();
-function rpgRestIK() { const P = player; if (!RPGR.on || selecting || !model || !launcher.visible || !launcher.parent || !isTube() || P.downT > 0 || (P.hlaW || 0) > .01 || P.kd || P.rollT > 0) return;
-  const w = clamp(P.restUp || 0, 0, 1); if (w < .02) return; const B = typeof wrBones === 'function' ? wrBones() : null; if (!B) return;
+/* (1139, Colin on 1135 with RELIC: "the fix just made his arm look stupid. It's CUTTING THROUGH HIS BODY to touch the end of the rocket launcher. I think he
+   just needs to be TURNED TO THE SIDE") a real shoulder-launcher carry: the whole body turns SIDE-ON (the hips about up, RPGR.turn (25) deg to her RIGHT, on top of the RPG clip's own ~25 = ~50 side-on (50 more measured too far: the front arm clipped again) -- less
+   on the move), the left shoulder comes forward, the tube keeps pointing ahead (it rides the right shoulder's move, not its turn), then BOTH hands are
+   IK'd onto their grips with each elbow out to its own side: the front hand reaches the tube in FRONT of the chest, never across it. All by restUp. */
+const _rrS0 = new THREE.Vector3(), _rrS1 = new THREE.Vector3(), _rrUp = new THREE.Vector3(0, 1, 0), _rrWq = new THREE.Quaternion(), _rrPq = new THREE.Quaternion();
+function rpgRestIK() { const P = player, B = typeof wrBones === 'function' ? wrBones() : null;
+  /* the turn is applied ON TOP of the clip each frame -- where a clip leaves the Hips' rotation alone it would COMPOUND (measured: STRETCH spun past 90 deg):
+     last frame's turned value still there = put the un-turned one back first */
+  if (B && B.Hips.userData.rrPost && B.Hips.quaternion.equals(B.Hips.userData.rrPost)) B.Hips.quaternion.copy(B.Hips.userData.rrPre); if (B) B.Hips.userData.rrPost = null;
+  if (!RPGR.on || selecting || !model || !launcher.visible || !launcher.parent || !isTube() || P.downT > 0 || (P.hlaW || 0) > .01 || P.kd || P.rollT > 0) { P.rrTurn = 0; return; }
+  const w = clamp(P.restUp || 0, 0, 1); if (w < .02 || !B) return;
+  /* THE TURN: eased, full standing, half at a run */
+  const sp = Math.hypot(P.vel.x, P.vel.z), want = RPGR.turn * w * (1 - .5 * clamp(sp / RUN, 0, 1)); P.rrTurn = damp(P.rrTurn || 0, want, 8, P.dtLast || 1 / 60);
+  if (P.rrTurn > .005) { B.RightHand.getWorldPosition(_rrS0); _rrQ.setFromAxisAngle(_rrUp, -P.rrTurn); /* to her right */
+    const U = B.Hips.userData; (U.rrPre || (U.rrPre = new THREE.Quaternion())).copy(B.Hips.quaternion);
+    B.Hips.getWorldQuaternion(_rrWq); B.Hips.parent.getWorldQuaternion(_rrPq).invert(); B.Hips.quaternion.copy(_rrPq.multiply(_rrQ.multiply(_rrWq))); B.Hips.updateMatrixWorld(true); (U.rrPost || (U.rrPost = new THREE.Quaternion())).copy(B.Hips.quaternion);
+    B.RightHand.getWorldPosition(_rrS1); launcher.position.add(_rrS1.sub(_rrS0)); } /* the tube rides the right HAND's move (its grip stays in the fist; pose frame = its parent's), still pointing ahead */
   launcher.updateMatrix(); _rrF.set(0, 0, 1).applyQuaternion(launcher.quaternion); const pitch = Math.asin(clamp(_rrF.y, -1, 1));
   if (pitch > RPGR.max) { _rrA.crossVectors(_rrF, _rrT.set(0, 1, 0)); if (_rrA.lengthSq() > 1e-6) { _rrA.normalize(); _rrQ.setFromAxisAngle(_rrA, -(pitch - RPGR.max) * w);
       _rrP.copy(RPG.gripR).applyMatrix4(launcher.matrix); launcher.quaternion.premultiply(_rrQ); launcher.position.sub(_rrP).applyQuaternion(_rrQ).add(_rrP); } }
-  launcher.updateMatrixWorld(true); _rrT.copy(RPG.gripL).applyMatrix4(launcher.matrixWorld);
-  const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw); _rrL.set(fz * .55 - fx * .25, -.6, -fx * .55 - fz * .25); /* the elbow down + out to her left, a little back */
-  wrLimb(B.LeftArm, B.LeftForeArm, B.LeftHand, _rrT, _rrL, w); }
+  launcher.updateMatrixWorld(true); const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), rx = -fz, rz = fx;
+  /* the RIGHT arm keeps the clip's pose (IK'ing it to the rear grip after the turn pushed it into the torso: -1 .. -6 cm, measured) */
+  /* the LEFT hand on the front grip, elbow down + out to her left, a little forward (in front of the chest) */
+  _rrT.copy(RPG.gripL).applyMatrix4(launcher.matrixWorld); _rrL.set(-rx * .6 + fx * .25, -.65, -rz * .6 + fz * .25); wrLimb(B.LeftArm, B.LeftForeArm, B.LeftHand, _rrT, _rrL, w); }
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'RPG AT REST: ' + (RPGR.on ? 'ON TUBE (front hand on the grip, nose held down)' : 'OLD (the clip / hand frame)'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); RPGR.on = !RPGR.on; try { localStorage.setItem('jax.rpgrest', RPGR.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b);
-  if (typeof perfStep === 'function') perfStep('RPG REST NOSE MAX', () => Math.round(RPGR.max * 57.3), x => { RPGR.max = x / 57.3; try { localStorage.setItem('jax.rpgmax', String(x)); } catch (e) {} }, 1, 0, 35, x => x + ' deg'); }, 0);
+  if (typeof perfStep === 'function') perfStep('RPG REST NOSE MAX', () => Math.round(RPGR.max * 57.3), x => { RPGR.max = x / 57.3; try { localStorage.setItem('jax.rpgmax', String(x)); } catch (e) {} }, 1, 0, 35, x => x + ' deg');
+  if (typeof perfStep === 'function') perfStep('RPG REST BODY TURN', () => Math.round(RPGR.turn * 57.3), x => { RPGR.turn = x / 57.3; try { localStorage.setItem('jax.rpgturn', String(x)); } catch (e) {} }, 5, 0, 80, x => x + ' deg (side-on)'); }, 0);
 function rpgHold(right, fwd) {
   if (!B.RightArm || !B.LeftArm) return;
   launcher.updateMatrixWorld(true);
