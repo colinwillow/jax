@@ -419,24 +419,44 @@ function vcbPress() { if (!VCB.on || BBX.sb || (typeof selecting !== 'undefined'
   else if (VCB.st === 'hold') vcbThrow(); }
 function vcbThrow() { const P = player, fx = Math.sin(player.yaw), fz = Math.cos(player.yaw); VCB.a.copy(VCB.g.position); let x = P.pos.x + fx * 3.5, z = P.pos.z + fz * 3.5, y = P.pos.y;
   try { const gg = groundUnder(x, z, P.pos.y + 1.2); if (gg > P.pos.y - 3) y = gg; } catch (e) {} VCB.b.set(x, y, z); VCB.yaw = player.yaw; VCB.st = 'fly'; VCB.t = 0; VCB.charge = 0; try { if (typeof sfxThrow === 'function') sfxThrow(); } catch (e) {} }
+/* (1240) A CLEAR LANDING SPOT: the vehicle's footprint (VCB.foot: half length x half width, m) on LEVEL ground (5 floor samples within VCB.level m) with clear
+   headroom (no block / box at .3 / .85 / 1.4 m over 9 footprint points), not far above or below her. The landing point first, then rings out to VCB.reach m,
+   nearest wins. Returns { x, y, z } or null. */
+VCB.foot = [1.2, .5]; VCB.level = .22; VCB.reach = 4;
+const _vcS = new THREE.Vector3();
+function vcbSpotOK(x, z, yRef, yaw) { if (typeof floorBelow !== 'function') return null; const fx = Math.sin(yaw), fz = Math.cos(yaw), rx = -fz, rz = fx, [L, W] = VCB.foot, top = yRef + 1.6;
+  const fl = []; for (const [a, r] of [[0, 0], [L, W], [L, -W], [-L, W], [-L, -W]]) fl.push(floorBelow(x + fx * a + rx * r, z + fz * a + rz * r, top));
+  const lo = Math.min(...fl), hi = Math.max(...fl); if (hi - lo > VCB.level || Math.abs(fl[0] - yRef) > 1.3) return null; const y = fl[0];
+  if (typeof solidAt === 'function') for (const [a, r] of [[0, 0], [L, 0], [-L, 0], [0, W], [0, -W], [L, W], [L, -W], [-L, W], [-L, -W]]) for (const h of [.3, .85, 1.4]) if (solidAt(_vcS.set(x + fx * a + rx * r, y + h, z + fz * a + rz * r))) return null;
+  return { x, y, z }; }
+function vcbSpot(x, z, yRef, yaw) { let s = vcbSpotOK(x, z, yRef, yaw); if (s) return s;
+  for (let r = .75; r <= VCB.reach + 1e-3; r += .75) { let best = null, bd = 1e9; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, cx = x + Math.sin(a) * r, cz = z + Math.cos(a) * r, c = vcbSpotOK(cx, cz, yRef, yaw); if (c) { const d = Math.hypot(cx - player.pos.x, cz - player.pos.z); if (d < bd) { bd = d; best = c; } } } if (best) return best; }
+  return null; }
 function vcbVehicle(k, first) { const pos = VCB.b, yaw = VCB.yaw + (1 - k) * Math.PI * 1.5;
   if (VCB.pick === 'JET' && typeof jetSpawn === 'function') { if (first) { try { VCB.veh = jetSpawn(pos.clone(), VCB.yaw); } catch (e) { VCB.veh = null; console.warn('jetSpawn', e); } } const R = VCB.veh && (VCB.veh.root || VCB.veh.isObject3D && VCB.veh); if (R && R.scale) R.scale.setScalar(Math.max(.05, k)); return; }
   if (typeof BIKE === 'undefined' || !BIKE.root) return; const B = BIKE; if (first) { VCB.spawned = true; if (B.ride) return; } if (B.ride) return;
-  B.pos.copy(pos); B.yaw = B.camYaw = yaw; B.v.set(0, 0, 0); B.speed = 0; B.vy = 0; B.air = false; B.root.visible = true; B.root.scale.setScalar(Math.max(.05, k)); }
+  B.pos.copy(pos); if (VCB.settle) B.pos.y = VCB.settle[0] + (VCB.settle[1] - VCB.settle[0]) * bbxEase(k); B.yaw = B.camYaw = yaw; B.v.set(0, 0, 0); B.speed = 0; B.vy = 0; B.air = false; B.root.visible = true; B.root.scale.setScalar(Math.max(.05, k)); }
 function vcbTick(dt) { if (!VCB.inited) vcbInit(); vcbWorld(); const P = player;
   if (typeof LOOT !== 'undefined') { if (VCB.v0 === null || LOOT.volts < VCB.v0) VCB.v0 = LOOT.volts; if (LOOT.volts > VCB.v0) { if (VCB.st === 'idle') VCB.charge = Math.min(1, VCB.charge + (LOOT.volts - VCB.v0) / VCB.need); VCB.v0 = LOOT.volts; } }
   if (VCB.btn) { const show = VCB.on && !BBX.sb, b = VCB.btn; b.style.display = show ? '' : 'none'; b.style.setProperty('--c', Math.round(VCB.charge * 100) + '%'); b.classList.toggle('ready', VCB.charge >= 1 && VCB.st === 'idle'); b.classList.toggle('hold', VCB.st === 'hold');
     const lb = VCB.st === 'hold' ? 'THROW' : (VCB.pick === 'JET' && typeof jetSpawn === 'function' ? 'JET' : 'BIKE'); if (b.dataset.l !== lb) { b.dataset.l = lb; b.querySelector('small').textContent = lb; } }
-  if (VCB.st === 'idle' || !VCB.g) return; const g = VCB.g; VCB.t += dt;
+  if (VCB.st === 'idle' || !VCB.g) return; VCB.dbg = VCB.st; const g = VCB.g; VCB.t += dt;
   if (typeof selecting !== 'undefined' && selecting) { VCB.st = 'idle'; g.visible = false; VCB.ring.visible = false; return; }
   if (VCB.st === 'hold') { bbgHand(g.position); g.position.y -= VCB.C / 2; g.rotation.set(0, P.yaw + Math.sin(VCB.t * 2) * .2, 0); }
   else if (VCB.st === 'fly') { const k = Math.min(1, VCB.t / .6); g.position.lerpVectors(VCB.a, VCB.b, k); g.position.y += Math.sin(k * Math.PI) * 1.1; g.rotation.set(k * 6.283, VCB.yaw + (1 - k) * 3, 0);
-    if (k >= 1) { g.position.copy(VCB.b); g.rotation.set(0, VCB.yaw, 0); VCB.st = 'open'; VCB.t = 0; VCB.vehK = -1; bbxTone('clunk', 1); VCB.ring.visible = true; try { if (typeof shake !== 'undefined') shake = Math.max(shake, .12); } catch (e) {} } }
+    if (k >= 1) { g.position.copy(VCB.b); g.rotation.set(0, VCB.yaw, 0); bbxTone('clunk', 1); try { if (typeof shake !== 'undefined') shake = Math.max(shake, .12); } catch (e) {}
+      let sp = null; try { sp = vcbSpot(VCB.b.x, VCB.b.z, P.pos.y, VCB.yaw); } catch (e) {} VCB.settle = null;
+      if (sp && Math.hypot(sp.x - VCB.b.x, sp.z - VCB.b.z) > .3) { VCB.a.copy(VCB.b); VCB.b.set(sp.x, sp.y, sp.z); VCB.st = 'hop'; VCB.t = 0; }   /* a bad spot: it hops to the nearest good one */
+      else { if (sp) VCB.b.y = sp.y; else { /* none near: it opens here; the vehicle settles to the floor under it while it grows */ let f = VCB.b.y; try { if (typeof bkGround === 'function' && typeof bkNear === 'function') { bkNear(_vcS.set(VCB.b.x, VCB.b.y, VCB.b.z), 3); const fx = Math.sin(VCB.yaw), fz = Math.cos(VCB.yaw), L = VCB.foot[0] * .8; f = Math.min(...[0, L, -L].map(a => bkGround(VCB.b.x + fx * a, VCB.b.z + fz * a, VCB.b.y + .1))); /* the lowest under its wheels: on a ledge it settles off it, not falls */ } else f = floorBelow(VCB.b.x, VCB.b.z, VCB.b.y + .1); } catch (e) {} VCB.settle = [VCB.b.y, Math.min(VCB.b.y, f)]; /* the bike's own ground (what it will rest on), never upward */ } VCB.st = 'open'; VCB.t = 0; VCB.vehK = -1; VCB.ring.visible = true; } } }
+  else if (VCB.st === 'hop') { const d = Math.hypot(VCB.b.x - VCB.a.x, VCB.b.z - VCB.a.z), T = .28 + d * .07, k = Math.min(1, VCB.t / T); g.position.lerpVectors(VCB.a, VCB.b, k); g.position.y += Math.sin(k * Math.PI) * (.25 + d * .08);
+    const ax = Math.atan2(VCB.b.x - VCB.a.x, VCB.b.z - VCB.a.z); g.rotation.set(k * Math.PI / 2 * Math.max(1, Math.round(d / 1.2)) * Math.cos(ax - VCB.yaw), VCB.yaw, -k * Math.PI / 2 * Math.max(1, Math.round(d / 1.2)) * Math.sin(ax - VCB.yaw));
+    if (k >= 1) { g.position.copy(VCB.b); g.rotation.set(0, VCB.yaw, 0); bbxTone('clunk', .8); VCB.st = 'open'; VCB.t = 0; VCB.vehK = -1; VCB.ring.visible = true; } }
   else if (VCB.st === 'open') { const t = VCB.t, E = bbxEase, k1 = E(t / .45), kv = E((t - .4) / .9), k2 = E((t - 1.25) / .4); g.position.y = VCB.b.y + Math.abs(Math.sin(t * 16)) * .05 * Math.max(0, 1 - t * 4);
     const r = VCB.ring; r.position.set(VCB.b.x, VCB.b.y + .02, VCB.b.z); const rk = Math.min(1, t / .7); r.scale.setScalar(.2 + rk * 2.6); r.material.opacity = 1; r.visible = rk < 1;
     if (t > .02 && !VCB.s1) { VCB.s1 = 1; bbxTone('servo', .9, true); } if (t > .45 && !VCB.s2) { VCB.s2 = 1; bbxTone('clunk', .7); bbxTone('servo', .9, true); }
     vcbLids(k1, k2); if (kv > 0) { vcbVehicle(kv, VCB.vehK < 0); VCB.vehK = kv; }
-    if (t > 1.7) { vcbVehicle(1, false); if (typeof BIKE !== 'undefined' && BIKE.root) BIKE.root.scale.setScalar(1); g.visible = false; VCB.st = 'idle'; VCB.s1 = VCB.s2 = 0; bbxTone('clunk', 1); } } }
+    if (VCB.settle) g.position.y = VCB.settle[0] + (VCB.settle[1] - VCB.settle[0]) * bbxEase((t - .3) / 1.1);
+    if (t > 1.7) { vcbVehicle(1, false); VCB.settle = null; if (typeof BIKE !== 'undefined' && BIKE.root) BIKE.root.scale.setScalar(1); g.visible = false; VCB.st = 'idle'; VCB.s1 = VCB.s2 = 0; bbxTone('clunk', 1); } } }
 function vcbInit() { VCB.inited = true; addEventListener('keydown', e => { if (e.code === 'KeyY' && !e.repeat && !(e.target && /INPUT|TEXTAREA/.test(e.target.tagName))) vcbPress(); });
   const b = document.createElement('button'); b.id = 'vcbbtn'; b.innerHTML = '<span>▣</span><small>BIKE</small>'; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); vcbPress(); }); document.body.appendChild(b); VCB.btn = b;
   const st = document.createElement('style'); st.textContent = '#vcbbtn { position: fixed; left: calc(env(safe-area-inset-left) + 14px); bottom: calc(env(safe-area-inset-bottom) + 34% + 104px); z-index: 6; width: 48px; height: 40px; border-radius: 20px; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;'

@@ -93,3 +93,10 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
 - **WORLD VEHICLES** (default OFF). The parked twin bikes are hidden, and the live bike is parked out of reach until a cube brings it. ON restores the old parked bikes.
 - **Perf MISC.** VEHICLE CUBE, VEHICLE LOADOUT (BIKE / JET), VEHICLE CHARGE FULL (debug), VEHICLE CHARGE NEED, WORLD VEHICLES.
 - **State.** `JAX.bbx.VCB` (st: idle / hold / fly / open).
+- **A clear landing spot (build 1244).**
+  - **The check.** Where the cube lands, it checks the vehicle's footprint, `VCB.foot` (1.2 x 0.5 m half sizes):
+    - level: 5 floor samples within `VCB.level` (0.22 m);
+    - headroom: no block or box at 0.3 / 0.85 / 1.4 m over 9 points;
+    - not far above or below her.
+  - **The search.** If the spot fails, it tries rings every 0.75 m out to `VCB.reach` (4 m), and the nearest good spot wins. The cube then HOPS there: a tumble, then a clunk.
+  - **No good spot.** It opens where it is, and the bike SETTLES smoothly to the lowest bike-ground under its wheels while it grows. No pop-drop.
