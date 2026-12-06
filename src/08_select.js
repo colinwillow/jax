@@ -938,7 +938,7 @@ function heroSil(rec) { try { if (!rec || !rec.def || (TW.sil && TW.sil[rec.def.
     const cam = new THREE.OrthographicCamera(-w / 2, w / 2, h / 2, -h / 2, .01, 50); cam.position.set(c.x, c.y, c.z + 10); cam.lookAt(c);
     const rt = new THREE.WebGLRenderTarget(128, 256); const pc = renderer.getClearColor(new THREE.Color()), pa = renderer.getClearAlpha(), prt = renderer.getRenderTarget(), pbg = S.background; S.background = null;
     renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(S, cam); renderer.setRenderTarget(prt); renderer.setClearColor(pc, pa);
-    S.remove(sc); if (par) par.add(sc); sc.position.copy(keep[0]); sc.quaternion.copy(keep[1]); sc.scale.copy(keep[2]); TW.sil[rec.def.id] = rt.texture;
+    S.remove(sc); if (par) par.add(sc); sc.position.copy(keep[0]); sc.quaternion.copy(keep[1]); sc.scale.copy(keep[2]); TW.sil[rec.def.id] = rt.texture; rt.texture.userData.rt = rt;
     if (TW.pods) for (const p of TW.pods) if (p.def.id === rec.def.id) p.hU.map.value = rt.texture; } catch (e) { console.warn('hero sil', e); } }
 const TWSIL = {};
 function twSync() { TW.theta = TW.target = selIdx * twStepAng(); TW.omega = 0; TW.det = selIdx; TW.st = 'idle'; if (TW.mode === 'PRINTER' && TW.pr) { twInsert(); return; } if (TW.rv.on && TW.pods) TW.rv.pend = true; }
@@ -1254,7 +1254,7 @@ function rmenuLabel(T) { const c = document.createElement('canvas'); c.width = 7
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
 function rmenuBuild() { const root = new THREE.Group(); root.userData.tkeep = 1; stage.add(root); RING.root = root;
   RING.mats = { blk: new THREE.MeshStandardMaterial({ color: 0x1b1a24, metalness: .75, roughness: .32, emissive: new THREE.Color(0, 0, 0) }), rim: new THREE.MeshBasicMaterial({ color: new THREE.Color(.3, 2.2, 2.6), toneMapped: false, depthTest: false, transparent: true }) };
-  rmenuSet('main', true); }
+  rmenuSet('main', true); RING.theta = -RING.span * 2.5; RING.target = 0; RING.st = 'snap'; RING.det = Math.round(RING.theta / RING.span); } /* (1003) it SPINS IN on arrival (clicks) */
 function rmenuSet(at, instant) { const R = RING; for (const s of R.segs) { R.root.remove(s.g); s.lab.material.map.dispose(); s.lab.material.dispose(); s.blk.material.dispose(); }
   R.segs = []; R.at = at; R.items = rmenuItems(at); const n = Math.max(R.items.length, 5), G = rmenuGeo(n); R.n = n; R.span = G.span;
   R.items.forEach((T, i) => { const g = new THREE.Group(), blk = new THREE.Mesh(G.blk, Object.assign(R.mats.blk.clone(), { depthTest: false, transparent: true })), lab = new THREE.Mesh(G.lab, new THREE.MeshBasicMaterial({ map: rmenuLabel(T), transparent: true, toneMapped: false, depthWrite: false, depthTest: false })), rim = new THREE.Mesh(G.rim, R.mats.rim);
@@ -1263,24 +1263,30 @@ function rmenuSet(at, instant) { const R = RING; for (const s of R.segs) { R.roo
 function rmenuFront() { const n = RING.n, i = ((Math.round(RING.theta / RING.span) % n) + n) % n; return i < RING.items.length ? i : -1; }
 function rmenuClick(heavy) { if (heavy) { tsfx('latch'); return; } const now = performance.now() / 1000; if (now - RING.tickT < .035) return; RING.tickT = now; tsfx('rclick', Math.abs(RING.omega)); }
 function rmenuTick(dt) { const R = RING, want = R.on && selecting && !(typeof MM !== 'undefined' && MM.at) && !(typeof LOCK !== 'undefined' && LOCK.open);
-  document.body.classList.toggle('ringmenu', R.on && selecting); if (!want) { if (R.root) R.root.visible = false; return; } if (!R.root) rmenuBuild(); const root = R.root; root.visible = true; dt = Math.min(dt, .05);
+  document.body.classList.toggle('ringmenu', R.on && selecting); if (!want) { if (R.root) R.root.visible = false; if (R.chev) for (const c of R.chev) c.style.display = 'none'; return; } if (!R.root) rmenuBuild(); const root = R.root; root.visible = true; dt = Math.min(dt, .05);
   // the spin: coast -> snap, a click per slot
   if (R.st === 'coast') { R.theta += R.omega * dt; R.omega *= Math.exp(-R.fr * dt); if (Math.abs(R.omega) < R.snapW) { R.st = 'snap'; R.target = Math.round(R.theta / R.span) * R.span; } }
   else if (R.st === 'snap') { const c = 2 * Math.sqrt(R.k) * R.damp, a = R.k * (R.target - R.theta) - c * R.omega; R.omega += a * dt; R.theta += R.omega * dt; if (Math.abs(R.target - R.theta) < .002 && Math.abs(R.omega) < .05) { R.theta = R.target; R.omega = 0; R.st = 'idle'; rmenuClick(true); } }
   const det = Math.round(R.theta / R.span); if (det !== R.det) { R.det = det; if (R.st !== 'idle') rmenuClick(false); }
   // placed at her pad, facing the camera, sized so the front block reads on this screen
   selRoot.getWorldPosition(_tgaX); const back = camera.getWorldDirection(_tgbX); back.y = 0; back.normalize(); root.position.copy(_tgaX); root.rotation.set(0, Math.atan2(-back.x, -back.z), 0);
-  { const r0 = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0), a = _tgaX.clone().project(camera), b = _tgaX.clone().add(r0).project(camera), ppm = Math.max(1, Math.abs(b.x - a.x) * innerWidth / 2), wantPx = Math.min(.36 * innerWidth, .24 * innerHeight); R.sc = clamp(wantPx / (ppm * R.R2 * R.span), .85, 1.7); }
+  { const r0 = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0), a = _tgaX.clone().project(camera), b = _tgaX.clone().add(r0).project(camera), ppm = Math.max(1, Math.abs(b.x - a.x) * innerWidth / 2), wantPx = Math.min(.36 * innerWidth, .24 * innerHeight); R.sc = clamp(Math.min(wantPx / (ppm * R.R2 * R.span), .31 * innerWidth / (ppm * R.R2 * Math.sin(Math.min(1.3, R.span * 1.15)))), .6, 1.7); } /* (1003) the NEIGHBOURS stay on screen: it must read as a wheel */
   root.scale.setScalar(R.sc); root.position.y += R.yo; root.updateMatrixWorld(true);
   { const fp = new THREE.Vector3(0, R.H / 2 * R.sc, R.R2 * R.sc).applyAxisAngle(new THREE.Vector3(0, 1, 0), root.rotation.y).add(root.position).project(camera), cy = (1 - fp.y) / 2 * innerHeight, want = innerHeight * (innerWidth > innerHeight ? .9 : .86), r0 = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1), a = root.position.clone().project(camera), b = root.position.clone().add(r0).project(camera), ppmY = Math.max(1, Math.abs(b.y - a.y) * innerHeight / 2);
     R.yo = clamp(R.yo + (cy - want) / ppmY * Math.min(1, dt * 8), -.6, .25); /* never under the stage floor */ } /* (989) the front block sits low on the screen (where START was), below her name, in either orientation */
   // the fold / unfold of a transform
   let fold = 1; if (R.tr) { R.tr.t += dt; const u = R.tr.t / .42; if (u >= .5 && !R.tr.done) { R.tr.done = true; rmenuSet(R.tr.to); } fold = u < .5 ? 1 - u * 2 : Math.min(1, (u - .5) * 2); if (u >= 1) R.tr = null; }
   const front = rmenuFront(), t = performance.now() / 1000;
-  R.segs.forEach((s, i) => { const a = i * R.span - R.theta, isF = i === front && R.st !== 'coast'; s.pop += ((isF ? 1 : 0) - s.pop) * (1 - Math.exp(-dt * 10)); s.g.rotation.set(0, a, 0);
+  { const idle = R.st === 'idle' && !R.tr && !R.drag; if (!idle || R.lastT === undefined) R.lastT = t; const q = t - R.lastT, ph = (q - 4) % 7; R.nudge = idle && q > 4 && ph < 1.4 ? Math.sin(ph * 9) * .16 * Math.exp(-ph * 2.2) : 0; if (idle && q > 4 && Math.floor((q - 4) / 7) !== R.nudgeN) { R.nudgeN = Math.floor((q - 4) / 7); rmenuClick(false); } } /* (1003) untouched for 4 s: a little NUDGE every 7 s (it can spin) */
+  R.segs.forEach((s, i) => { const a = i * R.span - R.theta - (R.nudge || 0), isF = i === front && R.st !== 'coast'; s.pop += ((isF ? 1 : 0) - s.pop) * (1 - Math.exp(-dt * 10)); s.g.rotation.set(0, a, 0);
     const out = s.pop * .07, e = fold * fold * (3 - 2 * fold); s.g.position.set(Math.sin(a) * out, s.pop * .015, Math.cos(a) * out); s.g.scale.set(1, Math.max(.02, e), 1);
     s.blk.material.emissive.setRGB(0, .18 * s.pop + .02, .22 * s.pop + .03); s.lab.material.opacity = (.55 + .45 * s.pop) * e * (s.T.soon ? .7 : 1); s.rim.visible = s.pop > .05 || R.st !== 'idle'; s.g.visible = Math.cos(a) > -.2; const ro = 20 + Math.round(Math.cos(a) * 10) * 3; s.blk.renderOrder = ro; s.rim.renderOrder = ro + 1; s.lab.renderOrder = ro + 2; }); /* (989) drawn as UI over the stage floor: its front half only, back-to-front */
-  RING.rim = R.mats.rim.color.setRGB(.3, 1.8 + .5 * Math.sin(t * 3), 2.4); }
+  R.mats.rim.color.setRGB(.3, 1.8 + .5 * Math.sin(t * 3), 2.4);
+  // (1003) CHEVRON hints at the wheel's sides (tap = one slot), pulsing toward the spin
+  if (!R.chev) { R.chev = ['left', 'right'].map(d => { const b = document.createElement('div'); b.className = 'ringchev'; b.textContent = d === 'left' ? '\u2039\u2039' : '\u203a\u203a'; b.style.cssText = 'position:fixed;z-index:6;font:900 30px system-ui,sans-serif;color:#7ff6ff;text-shadow:0 0 8px rgba(0,240,255,.8);pointer-events:auto;user-select:none;padding:6px 10px;transform:translate(-50%,-50%)';
+      b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); rmenuAct(d); }); document.body.appendChild(b); return b; }); }
+  { const show = R.st !== 'drag' && !R.tr; for (let k = 0; k < 2; k++) { const sg = k ? 1 : -1, a = sg * Math.min(1.25, R.span * 1.05), v = new THREE.Vector3(Math.sin(a) * (R.R2 + .12), R.H * .5, Math.cos(a) * (R.R2 + .12)).applyMatrix4(root.matrixWorld).project(camera), x = clamp((v.x + 1) / 2 * innerWidth, 22, innerWidth - 22), y = (1 - v.y) / 2 * innerHeight;
+      const el = R.chev[k]; el.style.display = show ? 'block' : 'none'; el.style.left = (x + sg * 6 * Math.sin(t * 4)) + 'px'; el.style.top = y + 'px'; el.style.opacity = .55 + .45 * Math.abs(Math.sin(t * 2)); } } }
 // a press: the front block -> she shoots it -> it acts; a side block -> it turns to the front
 function rmenuPick(i) { const R = RING; if (R.tr || R.busy) return; const f = rmenuFront(); if (i !== f) { R.target = R.theta + ((((i - f) % R.n) + R.n + R.n / 2) % R.n - R.n / 2) * R.span; R.st = 'snap'; rmenuClick(false); return; }
   const T = R.items[i]; if (!T) return; if (T.soon) { mmToast(T.l + ': SOON'); tsfx('cock'); return; }
@@ -1352,7 +1358,12 @@ function twBuildPrinter() { const root = new THREE.Group(); root.userData.tkeep 
 // (916, his: he LIKED the 907/909 side holograms) THE SIDE HOLOGRAMS: every hero as a standing hologram (her own heroSil silhouette in the holo shader:
 // scanlines, a travelling band, flicker) on a minimal emitter base (a dark puck + a ring in her colour + a faint up-light), laid on the wheel's ellipse
 // behind her and turning with the selector (TW.theta); the front one (hers) fades out, the ones behind are skipped. Perf LOOK: TITLE HOLOS ON / OFF (jax.tholo)
-function twHoloBuild() { const G = new THREE.Group(); TW.root.add(G); TW.holoG = G; TW.holos = []; const gen = twGenSil(), cardG = new THREE.PlaneGeometry(.6, 1.2).translate(0, .66, 0), puckG = new THREE.CylinderGeometry(.2, .23, .05, 28).translate(0, .025, 0), ringG = new THREE.TorusGeometry(.19, .008, 4, 40).rotateX(Math.PI / 2).translate(0, .052, 0), coneG = new THREE.CylinderGeometry(.24, .17, 1.3, 24, 1, true).translate(0, .7, 0);
+// (1003, his: "the side holograms sometimes show the heroes' real silhouettes, sometimes the placeholder") a silhouette was only RENDERED from a LOADED hero, and since 972 a
+// phone keeps only her loaded -> the rest fell back to the generic body. Now every hero's real silhouette ships as a small PNG (images/ui/sil/<id>.png, rendered from
+// each hero by a headless pass) and is the fallback; a live render still wins when there is one
+function twSilImgs() { for (const def of CHARS) { const id = def.id; if (TW.sil[id] || (TW.silLoading || (TW.silLoading = {}))[id]) continue; TW.silLoading[id] = 1;
+    new THREE.TextureLoader().load('./images/ui/sil/' + id + '.png?v=' + BUILD, t => { t.colorSpace = THREE.SRGBColorSpace; if (!TW.sil[id]) TW.sil[id] = t; delete TW.silLoading[id]; }, undefined, () => { delete TW.silLoading[id]; }); } }
+function twHoloBuild() { twSilImgs(); const G = new THREE.Group(); TW.root.add(G); TW.holoG = G; TW.holos = []; const gen = twGenSil(), cardG = new THREE.PlaneGeometry(.6, 1.2).translate(0, .66, 0), puckG = new THREE.CylinderGeometry(.2, .23, .05, 28).translate(0, .025, 0), ringG = new THREE.TorusGeometry(.19, .008, 4, 40).rotateX(Math.PI / 2).translate(0, .052, 0), coneG = new THREE.CylinderGeometry(.24, .17, 1.3, 24, 1, true).translate(0, .7, 0);
   const coneT = twCanvas(4, 64, (c, w, h) => { const gr = c.createLinearGradient(0, h, 0, 0); gr.addColorStop(0, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.fillRect(0, 0, w, h); }), puckM = new THREE.MeshStandardMaterial({ color: 0x15131c, metalness: .8, roughness: .35, transparent: true });
   CHARS.forEach(def => { const col = new THREE.Color(TW.col[def.id] || '#36f4ff'), P = new THREE.Group(); G.add(P);
     const hU = { map: { value: TW.sil[def.id] || gen }, uCol: { value: col.clone().multiplyScalar(1.5) }, uOp: { value: .6 }, uT: { value: 0 } }, cardM = twOpProp(new THREE.ShaderMaterial({ uniforms: hU, vertexShader: TWSH.holoV, fragmentShader: TWSH.holoF, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), hU), card = new THREE.Mesh(cardG, cardM);
