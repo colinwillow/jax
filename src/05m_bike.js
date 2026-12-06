@@ -22,7 +22,7 @@ const BKD = { top: 24, acc: 15, brake: 26, coast: 4, rev: 5, steer: 2.6, steerFa
   whOn: 1, whBal: .55, whK: 1, whMax: 1.2, spin: 8, spinHold: 5, spinDamp: 1.2, land: 28, trickBoost: 4, crashOn: 1, assist: 1,
   dbOn: 1, dbCone: 140, dbRange: 40,
   loopGrip: 1, slopeG: 1, lipK: 1.5,
-  turn: 1, latG: 1.8, turnLag: 4, bankLag: 4 };   // (Colin: "its ability to turn is insane") BIKE TURN x, the sideways grip cap (g: the turn rate never beats latG*9.8 / speed), the yaw-rate + lean inertia   // (track pass) the loop's grip (1 = real: v^2/r >= g at the top), slope gravity on banks / pipes, the pipe lip's kick   // (pass 3) drive-by: the button shows, the aim cone (deg, centred on the heading), the reach (m)   // (pass 2) wheelie + air tricks + landings
+  turn: 1, latG: 1.8, turnLag: 4, bankLag: 4, hop: 1, hopT: .6, camBlend: .5 };   // (Colin: "its ability to turn is insane") BIKE TURN x, the sideways grip cap (g: the turn rate never beats latG*9.8 / speed), the yaw-rate + lean inertia   // (track pass) the loop's grip (1 = real: v^2/r >= g at the top), slope gravity on banks / pipes, the pipe lip's kick   // (pass 3) drive-by: the button shows, the aim cone (deg, centred on the heading), the reach (m)   // (pass 2) wheelie + air tricks + landings
 function bkWrap(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
 function bkToward(a, b, s) { return a < b ? Math.min(b, a + s) : Math.max(b, a - s); }
 // the left stick -> throttle / steer / brake. The stick is CAMERA-relative (like her run): the wish direction vs the bike's heading is the steer.
@@ -448,11 +448,11 @@ function bkPrompt() { bkDbBtn(); const B = BIKE, show = (BIKE.on || BIKE.city) &
 function bikeHold(P, dt) { const B = BIKE, R = pads.R, keyH = !!(keys.KeyG || LOAD.padHold); if (B.keyLock && !keyH) B.keyLock = false; if (B.city) bkTwinSwap(P);
   const thumb = R.id !== null && !R.pend && R.trav < .35 && R.t0 > B.armT, held = thumb || (keyH && !B.keyLock);
   B.near = !B.ride && !B.crash && !P.kd && !GF.local && !LOAD.near && P.grounded && Math.hypot(B.pos.x - P.pos.x, B.pos.z - P.pos.z) < 2.4 && Math.abs(B.pos.y - P.pos.y) < 1.2 && Math.abs(B.speed) < 4;
-  if ((B.near || B.ride) && held) { B.hold += dt; if (B.hold >= BK.holdT) { B.hold = 0; B.armT = R.id !== null ? R.t0 : performance.now(); B.keyLock = keyH; if (B.ride) bikeOff(true); else bikeOnRide(P); } }
+  if ((B.near || B.ride) && held) { B.hold += dt; if (B.hold >= BK.holdT) { B.hold = 0; B.armT = R.id !== null ? R.t0 : performance.now(); B.keyLock = keyH; if (B.ride) bikeOff(true); else if (BK.hop && !MHOP.on) bkHop(P); else if (!MHOP.on) bikeOnRide(P); } }
   else B.hold = Math.max(0, B.hold - dt * 4); }
-function bikeOnRide(P) { const B = BIKE; if (B.ride || !B.root) return; B.ride = true; B.hol0 = HOL.on; HOL.on = true; B.camYaw = B.yaw; B.camSnap = true; B.near = false; BKT.live = false;
+function bikeOnRide(P) { const B = BIKE; if (B.ride || !B.root) return; bkCamBlend(); B.ride = true; B.hol0 = HOL.on; HOL.on = true; B.camYaw = B.yaw; B.camSnap = true; B.near = false; BKT.live = false;
   B.speed = B.v.x * Math.sin(B.yaw) + B.v.z * Math.cos(B.yaw); try { sfxSet('clang', .3, .75, .85); } catch (e) {} }
-function bikeOff(place) { const B = BIKE, P = player; if (!B.ride) return; B.ride = false; B.db = false; B.dbTgt = null; HOL.on = B.hol0; B.hold = 0;
+function bikeOff(place) { const B = BIKE, P = player; if (!B.ride) return; bkCamBlend(); B.ride = false; B.db = false; B.dbTgt = null; HOL.on = B.hol0; B.hold = 0;
   if (B.wpn0 !== null) { try { if (wpn !== B.wpn0) swapTo(B.wpn0); } catch (e) {} B.wpn0 = null; }
   if (place) { const lx = Math.cos(B.yaw), lz = -Math.sin(B.yaw); let ok = false;
     for (const s of [1, -1]) { const x = B.pos.x + lx * 1.15 * s, z = B.pos.z + lz * 1.15 * s, y = floorBelow(x, z, B.pos.y + 1.2);
@@ -670,8 +670,33 @@ function bkPuppets() { if (typeof NET === 'undefined') return; const seen = new 
     E.root.visible = true; E.root.position.set(P.model.position.x + k[0], P.model.position.y + k[1], P.model.position.z + k[2]); E.root.quaternion.set(k[3], k[4], k[5], k[6]); E.H.steer.rotation.y = k[7]; E.H.beam.visible = !!BK.beam; }
   for (const [id, E] of BKPUP) if (!seen.has(id)) { if (!NET.peers[id]) { scene.remove(E.root); BKPUP.delete(id); } else E.root.visible = false; } }
 
+// ---- (Colin) GETTING ON / OFF: (3) the CAMERA never pops -- at the switch the camera's pose is kept and the new camera is blended in from it over BK.camBlend
+// s (smoothstep: position, turn, lens); (4) the MOUNT HOP: she jumps up in an arc, flips forward and lands on the seat (mountHop, a shared helper: any
+// vehicle passes its landing point + a done(); the jet's worker can call it too), then rides. Perf BIKE: GET-ON HOP ON / OFF, CAMERA BLEND s.
+const MHOP = { on: false };
+function bkCamBlend() { if (DBG.camHook) return; const B = BIKE; B.cb = { p: camera.position.clone(), q: camera.quaternion.clone(), fov: camera.fov, t: 0 }; }
+function bkCamBlendTick(dt) { const B = BIKE, C = B.cb; if (!C || DBG.camHook) { B.cb = null; return; } C.t += dt; const dur = Math.max(.05, BK.camBlend), u = Math.min(1, C.t / dur), e = u * u * (3 - 2 * u);
+  camera.position.lerpVectors(C.p, _bkA.copy(camera.position), e); camera.quaternion.slerpQuaternions(C.q, _bkQ.copy(camera.quaternion), e);
+  if (Math.abs(camera.fov - C.fov) > .01) { camera.fov = C.fov + (camera.fov - C.fov) * e; camera.updateProjectionMatrix(); } camera.updateMatrixWorld(); if (u >= 1) B.cb = null; }
+/* mountHop(P, to, yaw, dur, done): her feet from where she stands to `to` (world) on an arc over the higher of the two + MHOP.lift, a forward flip about her
+   hips, her heading easing onto `yaw`; the sticks are held; a knockdown cancels; done() when she lands. Ticked in two halves: mhopPre (her position, before
+   the physics) and mhopPost (the flip pose, after everything else posed her). */
+function mountHop(P, to, yaw, dur, done) { if (MHOP.on || !model) return false; const hp = bkBones() && bkBones().hips; let h = .95; if (hp) { root.updateMatrixWorld(true); h = hp.getWorldPosition(_bkA).y - P.pos.y; }
+  Object.assign(MHOP, { on: true, t: 0, dur, from: P.pos.clone(), to: to.clone(), yaw0: P.yaw, yaw, h: clamp(h, .5, 1.3), done, lift: 1.1 }); try { sfxSet('jump', .5, 1, 1.1); } catch (e) {} return true; }
+function mhopPre(P, dt) { const M = MHOP; if (!M.on) return false; if (P.kd || selecting) { mhopEnd(false); return false; } M.t += dt; const u = Math.min(1, M.t / M.dur);
+  const top = Math.max(M.from.y, M.to.y) + M.lift; const a = M.from, b = M.to, cy = 2 * top - .5 * (a.y + b.y); /* the bezier's control point: the arc peaks at `top` */
+  P.pos.set(a.x + (b.x - a.x) * u, (1 - u) * (1 - u) * a.y + 2 * (1 - u) * u * cy + u * u * b.y, a.z + (b.z - a.z) * u); P.vel.set(0, 0, 0); P.grounded = true; P.air = 0;
+  P.yaw = M.yaw0 + bkWrap(M.yaw - M.yaw0) * Math.min(1, u * 1.6);
+  input.move.set(0, 0); input.jump = input.roll = input.swing = input.firing = input.aiming = false; if (u >= 1) mhopEnd(true); return true; }
+function mhopPost() { const M = MHOP; if (!M.on || !model) return; const u = Math.min(1, M.t / M.dur), e = u * u * (3 - 2 * u), th = 2 * Math.PI * e, h = M.h;
+  root.position.copy(player.pos); root.rotation.set(0, player.yaw, 0); model.rotation.set(th, 0, 0); model.position.set(0, h - h * Math.cos(th), -h * Math.sin(th)); }
+function mhopEnd(ok) { const M = MHOP; M.on = false; if (model) { model.rotation.set(0, 0, 0); model.position.set(0, 0, 0); } const f = M.done; M.done = null; if (ok && f) f(); }
+function bkHop(P) { const B = BIKE; bkVisual(B, { thr: 0, steer: 0, brake: 1, mag: 0 }, 1 / 60); B.seat.getWorldPosition(_bkF); const to = _bkF.clone(); to.y = _bkF.y + .1 - (bkBones() ? .95 : .95);
+  { const hp = bkBones() && bkBones().hips; if (hp) { root.updateMatrixWorld(true); to.y = _bkF.y + .1 - (hp.getWorldPosition(_bkA).y - P.pos.y); } }
+  mountHop(P, to, B.yaw, BK.hopT, () => bikeOnRide(P)); }
+
 // ---- the HOOKS (10_update): bikePre at the top of update(), bikePost in the frame loop right after it
-function bikePre(P, dt) { const B = BIKE; if (selecting) return; if (!B.built) { if (B.on) bikeBuild(); else if (bkCityReady()) bkCityBuild(); } if (!B.root) return;
+function bikePre(P, dt) { const B = BIKE; if (selecting) return; mhopPre(P, dt); if (!B.built) { if (B.on) bikeBuild(); else if (bkCityReady()) bkCityBuild(); } if (!B.root) return;
   if (B.ride && (P.kd || GF.local || (P.hp ?? 1) <= 0 || P.readyT > 0)) bikeOff(false);   // knocked off (a shove / a blast): she flies, the bike rolls on; dead / respawning: off
   if (B.on) bikeArena(dt);
   let mx = 0, my = 0, boost = false, T;
@@ -689,7 +714,7 @@ function bikePre(P, dt) { const B = BIKE; if (selecting) return; if (!B.built) {
 function bikePost(cam, P, dt) { const B = BIKE; if (!B.root || selecting) return; bkTrail(B, dt); bkSmoke(B, dt); bkEngine(B);
   if (B.ride) { bkPose(P); if (!DBG.camHook) bkCam(cam, dt);
     _bkUp.set(0, 1, 0).applyQuaternion(B.root.quaternion); B.dot = _bkUp.x * Math.cos(B.yaw) - _bkUp.z * Math.sin(B.yaw); }   // up . LEFT: > 0 = the left side is down
-  bkPrompt(); }
+  mhopPost(); bkCamBlendTick(dt); bkPrompt(); }
 
 // ---- the perf panel: BIKE (every switch + number, remembered in jax.bike)
 function bkTog(label, k) { const b = document.createElement('button'), draw = () => { b.textContent = label + ': ' + (BK[k] ? 'ON' : 'OFF'); }; draw();
@@ -703,8 +728,8 @@ if (BIKE.on || BIKE.city) setTimeout(() => { const draws = [];
   { const b = document.createElement('button'), l = () => b.textContent = 'CITY BIKES: ' + (BIKE.city ? 'ON (parked round the spawn; reload)' : 'OFF (reload)'); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BIKE.city = !BIKE.city; try { localStorage.setItem('jax.citybike', BIKE.city ? '1' : '0'); } catch (er) {} l(); }); perfRow('BIKE', b); }
   { const b = document.createElement('button'); b.textContent = 'BIKE: BRING IT TO ME'; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const B = BIKE, P = player; if (!B.root || B.ride) return;
       B.pos.set(P.pos.x + Math.sin(P.yaw) * 2.2, P.pos.y, P.pos.z + Math.cos(P.yaw) * 2.2); B.yaw = P.yaw; B.v.set(0, 0, 0); B.speed = 0; B.air = false; sfxSet('ui', .4, 1.1, 1.2); }); perfRow('BIKE', b); }
-  bkTog('HEADLIGHT BEAM', 'beam'); bkTog('TAIL STREAKS', 'streaks'); bkTog('DRIFT', 'driftOn'); bkTog('ENGINE SOUND', 'eng'); bkTog('WHEELIE', 'whOn'); bkTog('CRASHES', 'crashOn'); bkTog('DRIVE-BY BUTTON', 'dbOn');
-  for (const [l, k, lo, hi, st, u] of [['BIKE TURN', 'turn', .3, 2, .05, 'x'], ['TURN GRIP (sideways g)', 'latG', .6, 4, .1, ' g'], ['TURN INERTIA', 'turnLag', 1, 15, .5], ['LEAN INERTIA', 'bankLag', 1, 15, .5], ['TOP SPEED', 'top', 10, 45, 1, ' m/s'], ['ACCEL', 'acc', 4, 40, 1], ['BRAKE', 'brake', 6, 50, 2], ['STEER', 'steer', .8, 5, .1], ['STEER FALLOFF (fast)', 'steerFall', 0, .9, .05],
+  bkTog('GET-ON HOP (jump + flip onto the seat)', 'hop'); bkTog('HEADLIGHT BEAM', 'beam'); bkTog('TAIL STREAKS', 'streaks'); bkTog('DRIFT', 'driftOn'); bkTog('ENGINE SOUND', 'eng'); bkTog('WHEELIE', 'whOn'); bkTog('CRASHES', 'crashOn'); bkTog('DRIVE-BY BUTTON', 'dbOn');
+  for (const [l, k, lo, hi, st, u] of [['GET-ON HOP TIME', 'hopT', .3, 1.2, .05, ' s'], ['CAMERA BLEND (on / off)', 'camBlend', .1, 1.2, .05, ' s'], ['BIKE TURN', 'turn', .3, 2, .05, 'x'], ['TURN GRIP (sideways g)', 'latG', .6, 4, .1, ' g'], ['TURN INERTIA', 'turnLag', 1, 15, .5], ['LEAN INERTIA', 'bankLag', 1, 15, .5], ['TOP SPEED', 'top', 10, 45, 1, ' m/s'], ['ACCEL', 'acc', 4, 40, 1], ['BRAKE', 'brake', 6, 50, 2], ['STEER', 'steer', .8, 5, .1], ['STEER FALLOFF (fast)', 'steerFall', 0, .9, .05],
     ['LEAN', 'lean', 0, 2, .1], ['LEAN MAX', 'leanMax', .2, 1.1, .05, ' rad'], ['GRIP', 'grip', 2, 30, 1], ['DRIFT GRIP', 'driftGrip', .5, 8, .1], ['DRIFT FROM', 'driftMin', 4, 30, 1, ' m/s'], ['DRIFT TURN', 'driftTurn', 1, 3, .1],
     ['BOOST x TOP', 'boost', 1, 2.5, .05], ['BOOST KICK', 'boostKick', 0, 20, 1, ' m/s'], ['BOOST TIME', 'boostT', .3, 3, .1, ' s'], ['BOOST COOLDOWN', 'boostCd', 0, 10, .5, ' s'], ['WHEELIE', 'wheelie', 0, .7, .02, ' rad'],
     ['GRAVITY', 'grav', 8, 40, 1], ['RAMP KICK', 'kick', .5, 2.5, .05, 'x'], ['WALL BOUNCE', 'bounce', 0, 1, .05], ['RAM DAMAGE', 'ram', .2, 6, .1], ['CAM DIST', 'camD', 3, 14, .2, ' m'], ['CAM HEIGHT', 'camH', 1, 8, .1, ' m'],
@@ -718,5 +743,5 @@ if (BIKE.on || BIKE.city) setTimeout(() => { const draws = [];
   setInterval(() => { const B = BIKE; if (!B.root) return; st.textContent = `speed ${B.speed.toFixed(1)} m/s ${B.air ? 'AIR' : 'ground'}${B.drift ? ' DRIFT' : ''} | bank ${(B.bank * 57.3).toFixed(0)} deg, up.left ${B.dot.toFixed(2)} | rams ${B.rams} crates ${B.crates} walls ${B.hits} | tricks ${B.tricks} wipeouts ${B.wipes} | drive-by ${B.db ? 'ON' : 'off'} shots ${B.shots} | cleared ${B.cleared || 0}`; }, 500); }, 0);
 setTimeout(() => { if (window.JAX) window.JAX.bike = { B: BIKE, BK, BKD, ride: () => bikeOnRide(player), off: () => bikeOff(true), drive: (x, y) => { BIKE.dbgMove = x === undefined ? null : [x, y]; },
   boost: () => { BIKE.boostCd = 0; bikePhys(0, 0, 0, true); }, tp: (lx, lz, yaw = -Math.PI / 2) => { const B = BIKE; B.pos.set(B.C[0] + lx, 0, B.C[1] + lz); B.yaw = B.camYaw = yaw; B.v.set(0, 0, 0); B.speed = 0; B.air = false; B.camSnap = true; },
-  wipe: () => { bkWipe(BIKE, 'TEST'); return true; }, city: () => ({ city: BIKE.city, built: BIKE.built, spots: BIKE.citySpots, live: BIKE.pos.toArray().map(v => +v.toFixed(1)), twins: BIKE.decoys.map(d => [+d.x.toFixed(1), +d.z.toFixed(1)]), near: BIKE.near, ride: BIKE.ride }),
+  wipe: () => { bkWipe(BIKE, 'TEST'); return true; }, hop: () => { bkHop(player); return MHOP.on; }, mhop: () => ({ on: MHOP.on, t: +(MHOP.t || 0).toFixed(2), flip: model ? +(model.rotation.x * 57.3).toFixed(0) : 0, y: +player.pos.y.toFixed(2) }), city: () => ({ city: BIKE.city, built: BIKE.built, spots: BIKE.citySpots, live: BIKE.pos.toArray().map(v => +v.toFixed(1)), twins: BIKE.decoys.map(d => [+d.x.toFixed(1), +d.z.toFixed(1)]), near: BIKE.near, ride: BIKE.ride }),
   bank: () => ({ yawRate: BIKE.yawRate, bank: BIKE.bank, upDotLeft: BIKE.dot, leansIntoTurn: Math.abs(BIKE.yawRate) < .05 || Math.sign(BIKE.dot) === Math.sign(BIKE.yawRate) }) }; }, 0);
