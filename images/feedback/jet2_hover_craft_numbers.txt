@@ -1,0 +1,10 @@
+THE JET, REBUILT: slice 1 (new hover craft + controls A). Headless, real input path (JAX.jet.move / rpad), waits in GAME time.
+bank > 0 = left side down; dot = up . (heading's left) > 0 = left side down.
+lift held 4 s: 0.55 -> 35 m (9 m/s target)            forward full: vf 21.96 m/s, pods tilted back 0.59 rad, nose -0.17
+turn LEFT  (stick x -1): yaw 0 -> 0.99 -> 3.69, bank +0.51 / +0.55, dot +0.49 / +0.52, tail rudder -0.52, pods split (L back, R forward)
+turn RIGHT (stick x +1): yaw 3.69 -> 2.96 -> 0.99, bank -0.62 / -0.54, dot -0.58 / -0.51
+strafe RIGHT (thumb x +1): vl -11.1 m/s, bank -0.32 (into the slide), gimbals swivel; strafe LEFT: vl +11.07, bank +0.32
+thumb released: sinks 2.37 m/s, then rests on its skids (0.55 m)      thumb pushed down: 7.8 m/s down
+guns (thumb pushed up): fire alternating from the nose; she sits hips-on-saddle (hips 0.10 m from the seat point), feet on pegs, hands on bars
+EXIT: she pops out with a full jetpack; the empty craft sinks, stops and parks where it lands (state park, boardable again).
+Frames: jet2_hover_craft_frames.png.
