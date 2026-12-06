@@ -905,14 +905,18 @@ function aimDown(wr, dt) {
 // THE BULLET GUNS (his, build 58): per gun the rate, damage, speed, spread and sound. The rifles are his models in his rifle stance
 // (pose_rifle, the same for both), drawn over the shoulder like the RPG, held as he aligned them on weapon_root_right.
 const GUNS = {
-  pistol: { cd: .15, dmg: 1, speed: 70, spread: 0, snd: 'shot', vol: .55, kick: .35 },
-  dual: { cd: .1, dmg: 1, speed: 70, spread: 0, snd: 'shot', vol: .5, kick: .3 }, // (build 189) one shot per gun, alternating
-  rifle: { cd: .34, dmg: 2, speed: 95, spread: 0, snd: 'rifle', vol: .6, kick: .6 },
-  rifle_auto: { cd: .085, dmg: .5, speed: 85, spread: .035, snd: 'auto', vol: .42, kick: .25 },
-  uzi: { cd: .077, dmg: .38, speed: 70, spread: .045, snd: 'auto', vol: .3, kick: .14 }, /* (uzi) ~13 rps, one-handed (05g UZI) */
-  shotgun: { cd: .9, dmg: .7, speed: 70, spread: 0, snd: 'rifle', vol: .75, kick: 1.3 }, /* (shotgun) ~1.1 shots/s, 8 pellets (05g SG) */
-  mg: { cd: .055, dmg: .55, speed: 90, spread: .03, snd: 'auto', vol: .36, kick: .32 }, /* (mg) the heavy machine gun: ~18 rps, heat instead of ammo (05g MG) */
+  pistol: { cd: .15, dmg: 1, speed: 70, spread: 0, snd: 'shot', vol: .55, kick: .35, assistK: 1 }, /* (1019 docs/WEAPONS.md) assistK: the versus aim-assist's per-gun strength */
+  dual: { cd: .1, dmg: 1, speed: 70, spread: 0, snd: 'shot', vol: .5, kick: .3, assistK: 1 }, // (build 189) one shot per gun, alternating
+  rifle: { cd: .34, dmg: 4, speed: 140, spread: 0, snd: 'rifle', vol: .6, kick: .6, life: 1, assistK: .3, assistScoped: 0 }, /* (1019) THE SNIPER: hard, huge (2 -> 4 dmg, 95 -> 140 m/s, ~140 m) */
+  rifle_auto: { cd: .085, dmg: .6, speed: 85, spread: .035, snd: 'auto', vol: .42, kick: .25, assistK: .6 }, /* (1019) .5 -> .6 */
+  uzi: { cd: .077, dmg: .45, speed: 70, spread: .045, snd: 'auto', vol: .3, kick: .14, life: .36, assistK: .8 }, /* (1019) .38 -> .45, range ~25 m: it sprays up close */ /* (uzi) ~13 rps, one-handed (05g UZI) */
+  shotgun: { cd: .9, dmg: .7, speed: 70, spread: 0, snd: 'rifle', vol: .75, kick: 1.3, assistK: .7 }, /* (shotgun) ~1.1 shots/s, 8 pellets (05g SG) */
+  mg: { cd: .055, dmg: .55, speed: 90, spread: .03, snd: 'auto', vol: .36, kick: .32, assistK: .5 }, /* (mg) the heavy machine gun: ~18 rps, heat instead of ammo (05g MG) */
 };
+/* (1019) the per-gun ASSIST multiplier for ANY weapon (the versus hero aim-assist reads it; robots stay vertical-only): the scoped sniper = 0, the rocket = 0
+   (its splash is the forgiveness), the heat-seekers = 0 (they home on their own) */
+const WASSIST = { rpg: 0, homing: 0, grenade: 0 };
+function gunAssistK(w = weapon()) { if (w === 'rifle' && typeof scopeE === 'function' && scopeE() > .5) return GUNS.rifle.assistScoped ?? 0; if (GUNS[w] && GUNS[w].assistK != null) return GUNS[w].assistK; return WASSIST[w] ?? 1; }
 const longGun = new THREE.Group(); longGun.visible = false; const LONG = {};
 // the auto rifle came out of his file a quarter turn off the joint (barrel along +Z where the others run along -X): turned back here
 const LONGFIX = { rifle: 0, rifle_auto: -Math.PI / 2 };
