@@ -398,26 +398,41 @@ const IRIS = { n: 9, list: [] };
 const _iM = new THREE.Matrix4(), _iQ = new THREE.Quaternion(), _iP = new THREE.Vector3(), _iY = new THREE.Vector3(0, 1, 0), _iS = new THREE.Vector3(1, 1, 1);
 IRIS.make = function (o = {}) { const r = o.r || .8, depth = o.depth || 2.6, n = IRIS.n, root = new THREE.Group(); root.name = 'iris'; if (o.at) root.position.copy(o.at); (o.parent || scene).add(root);
   const W = r * .62; /* the rim's width (it hides the open blades) */
-  // the RIM: lathe profile (outer wall up, the lip in over the blades, down into the bore); vertex colours: hazard wedges on the bevel, orange lip edge
-  const prof = [[r + W + .06, -.12], [r + W + .06, .05], [r + W, .09], [r + W * .35, .09], [r + .06, .07], [r, .05], [r, -.03], [r - .005, -.12]].map(([x, y]) => new THREE.Vector2(x, y));
-  const lg = new THREE.LatheGeometry(prof, n * 8).toNonIndexed(), lp = lg.attributes.position, lc = new Float32Array(lp.count * 3);
-  for (let i = 0; i < lp.count; i += 3) { let cx = 0, cy = 0, cz = 0; for (let k = 0; k < 3; k++) { cx += lp.getX(i + k); cy += lp.getY(i + k); cz += lp.getZ(i + k); } cx /= 3; cy /= 3; cz /= 3;
-    const rr = Math.hypot(cx, cz), a = Math.atan2(cz, cx), haz = rr > r + W * .4 && rr < r + W + .01 && cy > .065, lip = rr < r + .08 && cy > .03;
-    const c = haz ? ((Math.floor((a / 6.2832 + rr * .6) * 36) & 1) ? RAC.orange : RAC.dark) : lip ? RAC.orange : cy < -.02 ? RAC.dark : RAC.gun;
-    for (let k = 0; k < 3; k++) { lc[(i + k) * 3] = c.r; lc[(i + k) * 3 + 1] = c.g; lc[(i + k) * 3 + 2] = c.b; } }
-  lg.setAttribute('color', new THREE.BufferAttribute(lc, 3)); lg.computeVertexNormals();
-  const rim = new THREE.Mesh(lg, ARMMAT); rim.name = 'irisRim'; root.add(rim);
-  // the RIM LIGHT + the shaft's light ribs: one glow mesh (aK = round the ring: the chase)
-  const gl = [], ring = new THREE.TorusGeometry(r + W * .2, .018, 4, n * 8).rotateX(Math.PI / 2).translate(0, .095, 0).toNonIndexed(), rp = ring.attributes.position, rk = new Float32Array(rp.count);
+  // THE PAD (his floor_pad.webp): round the blades a RECESSED BAND (radial seams, the PINK NEON RING in it), then an OUTER RING of 8 chamfered blocks:
+  // hazard-striped (yellow / black) on the diagonals, raised TAB blocks at N / E / S / W with an amber light on top + a pink bar in the outer face; a dark
+  // mechanical ring under them. Every piece in the pad's frame, merged: ONE body mesh (the arms' material) + ONE glow mesh (the ring chases round).
+  const PB = [], PG = [], R1 = r * 1.48, R2 = r * 1.93, R3 = r * 2.08, gd = (g, c) => { const t = armTag(g, c); return t; };
+  const sector = (ra, rb, a0, a1, h, y0, bev = .012) => { const sh = new THREE.Shape(), n = Math.max(3, Math.ceil((a1 - a0) / .12));
+    if (a1 - a0 > 6.28) { sh.absarc(0, 0, rb, 0, Math.PI * 2, false); const hl = new THREE.Path(); hl.absarc(0, 0, ra, 0, Math.PI * 2, true); sh.holes.push(hl); }
+    else { sh.moveTo(Math.cos(a0) * ra, Math.sin(a0) * ra); for (let k = 0; k <= n; k++) { const a = a0 + (a1 - a0) * k / n; sh.lineTo(Math.cos(a) * rb, Math.sin(a) * rb); }
+    for (let k = n; k >= 0; k--) { const a = a0 + (a1 - a0) * k / n; sh.lineTo(Math.cos(a) * ra, Math.sin(a) * ra); } }
+    const g = new THREE.ExtrudeGeometry(sh, { depth: Math.max(.002, h - 2 * bev), bevelEnabled: bev > 0, bevelThickness: bev, bevelSize: bev, bevelSegments: 1, curveSegments: 48 });
+    g.rotateX(-Math.PI / 2); g.translate(0, y0 + bev, 0); return g; };
+  PB.push(gd(armXf(new THREE.CylinderGeometry(r, r, .2, 24, 1, true), 0, -.06, 0), RAC.dark)); /* the bore wall */
+  PB.push(gd(sector(r, R1, 0, 6.2832, .035, .06, .006), LBC.dark)); /* the recessed band (over the blade pockets) */
+  for (let k = 0; k < 8; k++) { const a = k / 8 * 6.2832 + Math.PI / 8; PB.push(gd(armXf(new THREE.BoxGeometry(R1 - r - .02, .012, .02), Math.cos(a) * (r + R1) / 2, .1, -Math.sin(a) * (r + R1) / 2, 0, a), LBC.deep)); }
+  PB.push(gd(sector(R1, R2 + .02, 0, 6.2832, .07, .0, .006), LBC.deep)); /* the dark mechanical ring under the blocks */
+  for (let k = 0; k < 8; k++) { const tab = k % 2 === 0, ac = k / 8 * 6.2832 + Math.PI / 2, span = tab ? .42 : .62, a0 = ac - span / 2, a1 = ac + span / 2;
+    PB.push(gd(sector(R1 + .02, tab ? R3 : R2, a0, a1, tab ? .2 : .15, 0, .014), tab ? LBC.body2 : LBC.body));
+    if (tab) { const am = armXf(new THREE.BoxGeometry(.09, .02, .045), Math.cos(ac) * (R1 + R3) / 2, .205, -Math.sin(ac) * (R1 + R3) / 2, 0, ac + Math.PI / 2); am.userData.k = .1; PG.push([am, LBC.orange.clone().multiplyScalar(1.6), .15 + k * .1]);
+      const pb = armXf(new THREE.BoxGeometry(.16, .035, .012), Math.cos(ac) * (R3 + .004), .09, -Math.sin(ac) * (R3 + .004), 0, ac + Math.PI / 2); PG.push([pb, RAC.gPink, .3 + k * .1]); }
+    else { /* the hazard inlay: an annular plate on top, striped by triangle (yellow / dark) */ const hz = sector(R1 + .07, R2 - .05, a0 + .06, a1 - .06, .012, .15, 0).toNonIndexed(); armTag(hz, LBC.orange);
+      const p = hz.attributes.position, c = hz.attributes.color; for (let i = 0; i < p.count; i += 3) { let cx = 0, cz = 0; for (let j = 0; j < 3; j++) { cx += p.getX(i + j); cz += p.getZ(i + j); } cx /= 3; cz /= 3;
+        const along = (-Math.sin(ac) * cx - Math.cos(ac) * cz) * 9 + (Math.cos(ac) * cx - Math.sin(ac) * cz) * 4; const col = (Math.floor(along) & 1) ? LBC.yellow : LBC.deep; for (let j = 0; j < 3; j++) c.setXYZ(i + j, col.r, col.g, col.b); }
+      PB.push(hz); } }
+  const rim = new THREE.Mesh(mergeGeometries(PB.map(g => { if (g.index) g = g.toNonIndexed(); return g; })), ARMMAT); rim.name = 'irisRim'; root.add(rim);
+  // the RIM LIGHT (the pink neon ring in the band, aK round it: the chase) + the tabs' amber lights + pink bars: one glow mesh
+  const gl = [], ring = new THREE.TorusGeometry(r * 1.25, .026, 4, 64).rotateX(Math.PI / 2).translate(0, .105, 0).toNonIndexed(), rp = ring.attributes.position, rk = new Float32Array(rp.count);
   for (let i = 0; i < rp.count; i++) rk[i] = (Math.atan2(rp.getZ(i), rp.getX(i)) / 6.2832 + .5) * 2;
-  ring.setAttribute('aK', new THREE.BufferAttribute(rk, 1)); gl.push(armTag(ring, RAC.gPink)); gl[0].setAttribute('aK', new THREE.BufferAttribute(rk, 1));
-  const rimGm = armGlowMat(), rimL = new THREE.Mesh(gl[0], rimGm); rimL.name = 'irisRimLight'; root.add(rimL);
+  gl.push(armTag(ring, RAC.gPink)); gl[0].setAttribute('aK', new THREE.BufferAttribute(rk, 1));
+  for (const [g, c, k] of PG) { const t = armTag(g.index ? g.toNonIndexed() : g, c); t.setAttribute('aK', new THREE.BufferAttribute(new Float32Array(t.attributes.position.count).fill(k), 1)); gl.push(t); }
+  const rimGm = armGlowMat(), rimL = new THREE.Mesh(mergeGeometries(gl), rimGm); rimL.name = 'irisRimLight'; root.add(rimL);
   // the BLADES: one wedge (centre -> rim, a little over 1/n of the turn) in its PIN's frame, n instances
   const da = 6.2832 / n, sh = new THREE.Shape(), seg = 6, a0 = -da * .5, a1 = da * 1.05; const pin = new THREE.Vector2(Math.cos(a1) * r * 1.04, Math.sin(a1) * r * 1.04);
   sh.moveTo(-pin.x, -pin.y); for (let k = 0; k <= seg; k++) { const a = a0 + (a1 - a0) * k / seg; sh.lineTo(Math.cos(a) * r * 1.04 - pin.x, Math.sin(a) * r * 1.04 - pin.y); } sh.closePath();
   const bg = new THREE.ExtrudeGeometry(sh, { depth: .03, bevelEnabled: true, bevelThickness: .006, bevelSize: .006, bevelSegments: 1 }); bg.rotateX(-Math.PI / 2);
   armTag(bg, RAC.shell2); { const p = bg.attributes.position, c = bg.attributes.color; for (let i = 0; i < p.count; i++) { const x = p.getX(i) + pin.x, z = -(p.getZ(i)) + pin.y, rr = Math.hypot(x, z);
-      const col = rr > r * .93 ? RAC.dark : (rr < r * .2 ? RAC.gun : (p.getY(i) > .03 && Math.abs(Math.atan2(z, x) - a1) < .05 ? RAC.orange : RAC.shell2)); c.setXYZ(i, col.r, col.g, col.b); }
+      const col = rr > r * .95 ? LBC.deep : (Math.abs(rr - r * .62) < .025 && p.getY(i) > .03 ? LBC.deep : LBC.body); c.setXYZ(i, col.r, col.g, col.b); }
     const uv = bg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 1.5, uv.getY(i) * 1.5); }
   const blades = new THREE.InstancedMesh(bg, ARMMAT, n); blades.name = 'irisBlades'; root.add(blades);
   // BELOW: the shaft walls (inside faces), the ribs, the lift (plate + piston), the light spill
