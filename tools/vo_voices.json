@@ -8,8 +8,8 @@
     "lufs": -15
   },
   "cy": {
-    "name": "CYANIDE - CYAN (designed): Voice Design cyan_tr_3, Colin's pick for now",
-    "voice_id": "38aNfN3ydO2c1YWBqArq",
+    "name": "CYANIDE - CYAN v2 (designed): remix of cyan_tr_3, younger + more spirited (Colin's pick cyan_remix_2). Fallback: 'CYANIDE - CYAN (designed)' 38aNfN3ydO2c1YWBqArq",
+    "voice_id": "wRKP3POrLEU9jrwsJfD7",
     "stability": 0.5,
     "energy": true
   },

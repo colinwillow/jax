@@ -409,13 +409,13 @@ Wiring in step 2: a hero's def gets `vo: '<key>'`. `voicePlay` looks for `vo_<ke
 | key | who | voice | voice_id |
 |---|---|---|---|
 | `ann` | ANNOUNCER | Jerry B. – Dark Villain & Cinematic (+ arena echo) | `NxGA8X3YhTrnf3TRQf6Q` |
-| `cy` | CYANIDE | CYANIDE - CYAN (designed): Voice Design cyan_tr_3 (a low, smooth, refined alto), Colin's pick "for now" | `38aNfN3ydO2c1YWBqArq` |
+| `cy` | CYANIDE | CYANIDE - CYAN v2 (designed): remix of cyan_tr_3, younger + more spirited (Colin's pick cyan_remix_2), rendered with the energy tags + polish. Fallback: "CYANIDE - CYAN (designed)" `38aNfN3ydO2c1YWBqArq` | `wRKP3POrLEU9jrwsJfD7` |
 | `ye` | YELLOW | Matilda – Knowledgable, Professional | `XrExE9yKIg1WjnnlVkGX` |
 | `pe` | PEACHES | Laura – Enthusiast, Quirky Attitude | `FGY2WhTYpPnrIDTdsKH5` |
 | `pk` | PINK / PINK II | Aerisita – Bubbly, Feminine and Outgoing (Voice Library; Colin's pick from the auditions) | `vGQNBgLaiM3EdZtxIiuY` |
 | `gr` | GRIM | James – Deep, Raspy and Grim | `jtE6dbPUTt2kchN89Uej` |
 | `mo` | MOUSSA | LaSean Pickens (Voice Library), Colin's pick "final_6": creative stability 0.0, speed 0.92, tag [warm, thoughtful] (vo_voices.json `speed` / `tag`). Fallback saved on the account: "CYANIDE - MOUSSA (designed)" `uTcnTM3GK320V16apEGe`. A future clone of his friend's voice replaces this | `bQxW1c7YCr6VQgQhw8KX` |
-| `re` | RELIC | CYANIDE - RELIC spry (designed): Voice Design relic_spry_2 (the jolly booming elder), Colin's pick for now; his zen script is rendered in it. (The earlier pick, "CYANIDE - RELIC (designed)" `nQxr0aUX37csZngf9AMy`, stays on the account as a fallback) | `GV5Wz3bf0ocYOg52kImx` |
+| `re` | RELIC | CYANIDE - RELIC spry (designed): Voice Design relic_spry_2 (the jolly booming elder), Colin's pick for now; his zen script is rendered in it. (The earlier "CYANIDE - RELIC (designed)" was deleted on Colin's approval to free a voice slot) | `GV5Wz3bf0ocYOg52kImx` |
 | `r0` | R0-H4 | Harry – Fierce Warrior | `SOYHLrjzK2X1ezoPC6cr` |
 | `rh` | ROBOTHEAD | Liam – Energetic (+ robot filter) | `TX3LPaxmHKxFdv7VOQHJ` |
 | `ro` | ROACH | Gideon – Rugged, Gravelly (+ insect filter, whispered) | `q1h5HGdnfVxp4TXTJRNN` |
