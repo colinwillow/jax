@@ -99,30 +99,30 @@ Wiring in step 2: a hero's def gets `vo: '<key>'`. `voicePlay` looks for `vo_<ke
 
 ---
 
-### 2.1 CYANIDE (`cy`), the heroine (voice: "CYANIDE - CYAN (designed)" = cyan_tr_3, the cool adventure-heroine alto; script with the cooler swaps applied): SCRIPT (Colin, build 1076), voice pending his pick from the cyan_design auditions
-**Voice character (Colin):** a COOL COMBAT HERO, the best voice in the game. Strong and confident, but sexy and cute, never masculine or harsh; tasteful sex appeal, never over the top. Big attitude: sassy, smooth, self-assured, a little playful. The touchstone is the swagger and charm of a retro 70s action heroine (the attitude only; no imitation of any real performer).
+### 2.1 CYANIDE (`cy`), the heroine (voice: "CYANIDE - CYAN astro (designed)" = cyan_astro_2, the scrappy bold tomboy; Colin's pick, save + render pending). Script re-toned for a heroic, cheeky anime lead: the sultry lines are swapped ("honey", "sugar", "Don't keep me waiting", the dry "Pity.")
+**Voice character (Colin, round 3: "the female equivalent of Astro Boy"):** the MAIN heroine, the best voice in the game. A bright, youthful anime-hero girl in her late teens: scrappy, bold, tomboyish, a confident grin in every line, quick and punchy, a bit of grit in her laugh. Earnest and brave, cheeky rather than sultry; a hero having fun in a fight. (Qualities only; no imitation of any real performer.) The earlier cool-heroine direction ("swagger of a retro action heroine") is retired.
 
 | id | text | delivery |
 |---|---|---|
-| `vo_cy_kill_1` | Too slow. | cool, clipped, ~0.6 s |
-| `vo_cy_kill_2` | Next. | cool, unbothered, ~0.5 s |
-| `vo_cy_kill_3` | Don't get up. | dry, amused, ~0.8 s |
-| `vo_cy_kill_4` | Lights out. | cool, low, final, ~0.7 s |
-| `vo_cy_kill_5` | Hm. Amateur. | dry, unimpressed, ~0.9 s |
+| `vo_cy_kill_1` | Too slow! | cheeky, punchy, ~0.6 s |
+| `vo_cy_kill_2` | Next! | bright, quick, ~0.5 s |
+| `vo_cy_kill_3` | Stay down! | bold, a grin, ~0.7 s |
+| `vo_cy_kill_4` | Lights out! | punchy, triumphant, ~0.7 s |
+| `vo_cy_kill_5` | Ha! Gotcha! | gleeful, ~0.8 s |
 | `vo_cy_death_1` | [gasps] Oh, no you didn't- | indignant, cut off, ~1.0 s |
-| `vo_cy_death_2` | Nngh... rude. | fading, annoyed, ~1.0 s |
+| `vo_cy_death_2` | Nngh... not fair! | fading, indignant, ~1.0 s |
 | `vo_cy_death_3` | [groans] | a falling groan, ~0.9 s |
-| `vo_cy_spawn_1` | Cyan's in the house. | big, confident, ~1.1 s |
-| `vo_cy_spawn_2` | Miss me? | teasing, ~0.6 s |
-| `vo_cy_spawn_3` | Right. Again. | composed, ready, ~0.8 s |
-| `vo_cy_taunt_1` | Pity. | dry, a faint smirk, ~0.5 s |
-| `vo_cy_taunt_2` | [laughs] Too easy, honey. | a warm laugh, then cool, ~1.2 s |
-| `vo_cy_taunt_3` | Don't keep me waiting. | cool, inviting, ~1.0 s |
+| `vo_cy_spawn_1` | Cyan's in the house! | big, heroic shout, ~1.1 s |
+| `vo_cy_spawn_2` | Miss me? | cheeky grin, ~0.6 s |
+| `vo_cy_spawn_3` | Round two! | fired up, ~0.7 s |
+| `vo_cy_taunt_1` | Is that all you've got? | cocky, playful, ~1.1 s |
+| `vo_cy_taunt_2` | [laughs] Too easy! | a gritty little laugh, then bright, ~1.1 s |
+| `vo_cy_taunt_3` | Come on, let's go! | eager, bouncing, ~1.0 s |
 | `vo_cy_hurt_1` | [grunts] Hey! | short, ~0.4 s |
-| `vo_cy_hurt_2` | That was rude. | clipped, annoyed, ~0.7 s |
+| `vo_cy_hurt_2` | Ow, cheap shot! | indignant, quick, ~0.7 s |
 | `vo_cy_hurt_3` | Hnn! | clenched, ~0.3 s |
-| `vo_cy_revive_1` | Thanks, sugar. | warm, a faint smile, ~0.8 s |
-| `vo_cy_pickup_1` | Ooh, shiny. | delighted, ~0.6 s |
+| `vo_cy_revive_1` | Thanks, partner! | warm, sunny, ~0.8 s |
+| `vo_cy_pickup_1` | Ooh, shiny! | delighted, ~0.6 s |
 | `vo_cy_effort_1` | Hup! | jump, light, ~0.25 s |
 | `vo_cy_effort_2` | Hyah! | attack, sharp, ~0.35 s |
 | `vo_cy_effort_3` | Hah! | double jump, bright, ~0.3 s |
@@ -414,13 +414,13 @@ Wiring in step 2: a hero's def gets `vo: '<key>'`. `voicePlay` looks for `vo_<ke
 | `pe` | PEACHES | Laura – Enthusiast, Quirky Attitude | `FGY2WhTYpPnrIDTdsKH5` |
 | `pk` | PINK / PINK II | Aerisita – Bubbly, Feminine and Outgoing (Voice Library; Colin's pick from the auditions) | `vGQNBgLaiM3EdZtxIiuY` |
 | `gr` | GRIM | James – Deep, Raspy and Grim | `jtE6dbPUTt2kchN89Uej` |
-| `mo` | MOUSSA | LaSean Pickens (Voice Library), Colin's pick "final_6": creative stability 0.0, speed 0.92, tag [warm, thoughtful] (vo_voices.json `speed` / `tag`). Fallback saved on the account: "CYANIDE - MOUSSA (designed)" `uTcnTM3GK320V16apEGe`. A future clone of his friend's voice replaces this | `bQxW1c7YCr6VQgQhw8KX` |
+| `mo` | MOUSSA | LaSean Pickens (Voice Library), Colin's pick "final_6": creative stability 0.0, speed 0.92, tag [warm, thoughtful] (vo_voices.json `speed` / `tag`). (The account copy "CYANIDE - MOUSSA (designed)" was deleted on Colin's choice to free a slot for CYAN astro) | `bQxW1c7YCr6VQgQhw8KX` |
 | `re` | RELIC | CYANIDE - RELIC spry (designed): Voice Design relic_spry_2 (the jolly booming elder), Colin's pick for now; his zen script is rendered in it. (The earlier "CYANIDE - RELIC (designed)" was deleted on Colin's approval to free a voice slot) | `GV5Wz3bf0ocYOg52kImx` |
 | `r0` | R0-H4 | Harry – Fierce Warrior | `SOYHLrjzK2X1ezoPC6cr` |
 | `rh` | ROBOTHEAD | Liam – Energetic (+ robot filter) | `TX3LPaxmHKxFdv7VOQHJ` |
 | `ro` | ROACH | Gideon – Rugged, Gravelly (+ insect filter, whispered) | `q1h5HGdnfVxp4TXTJRNN` |
 
-**MOUSSA final comparison (Colin is torn between v2_1, v2_5 and v2_6).** v2_1 is SAVED to the account as **"CYANIDE - MOUSSA (designed)"** (`uTcnTM3GK320V16apEGe`), which also makes remixes possible. Each clip reads the same 5 lines from his script (kill / hurt / spawn / taunt / revive): "Focus wins. … Ugh! … I am ready. … Patience wins. … Thank you, brother." They're first in VO AUDITION while MOUSSA is the hero.
+**MOUSSA final comparison (Colin is torn between v2_1, v2_5 and v2_6).** v2_1 was saved to the account as **"CYANIDE - MOUSSA (designed)"** (`uTcnTM3GK320V16apEGe`; since deleted to free a slot for CYAN astro), which also made remixes possible. Each clip reads the same 5 lines from his script (kill / hurt / spawn / taunt / revive): "Focus wins. … Ugh! … I am ready. … Patience wins. … Thank you, brother." They're first in VO AUDITION while MOUSSA is the hero.
 
 | file | voice | measured character |
 |---|---|---|
@@ -623,10 +623,10 @@ How shooters pace it (Overwatch / Apex / Valorant): most kills get a tiny reacti
 ### 6.2 T1 reacts, every other hero (their own voices)
 | id | text | delivery |
 |---|---|---|
-| `vo_cy_t1_1` | Right. | cool, quick, dry, ~0.4 s |
-| `vo_cy_t1_2` | Oh yeah. | cool, quick, dry, ~0.4 s |
-| `vo_cy_t1_3` | Heh. | cool, quick, dry, ~0.4 s |
-| `vo_cy_t1_4` | Easy. | cool, quick, dry, ~0.4 s |
+| `vo_cy_t1_1` | Yes! | bright, quick, ~0.4 s |
+| `vo_cy_t1_2` | Oh yeah! | bright, quick, ~0.4 s |
+| `vo_cy_t1_3` | Heh! | cheeky, quick, ~0.4 s |
+| `vo_cy_t1_4` | Easy! | bright, quick, ~0.4 s |
 | `vo_ye_t1_1` | Yep. | quiet, quick, under the breath, ~0.4 s |
 | `vo_ye_t1_2` | Mm. | quiet, quick, under the breath, ~0.4 s |
 | `vo_ye_t1_3` | Done. | quiet, quick, under the breath, ~0.4 s |
