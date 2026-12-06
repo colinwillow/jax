@@ -356,6 +356,7 @@ function update(dt) {
   // drive the model
   gravPoseIn(); // (build 240) off the flat world: her body is posed in her own frame (00b)
   root.position.copy(P.pos);
+  if (!(P.kd && P.kd.ph === 'fly')) brIdle(); else if (brTick(P, dt)) { /* (1133) BLAST RECOVER: mashed out of the launch -- the flip takes over */ }
   if (P.kd) {
     const K = P.kd; K.t += dt;
     const hs = Math.hypot(P.vel.x, P.vel.z);
@@ -1457,7 +1458,7 @@ setTimeout(() => { const b = document.createElement('button'), l = () => b.textC
 const CAMAIM = { cap: 25, k: .5, rate: 3, a: 0 };
 try { const c = parseFloat(localStorage.getItem('jax.camaimcap')); if (c >= 0 && c <= 45) CAMAIM.cap = c; } catch (e) {}
 setTimeout(() => { if (typeof perfStep === 'function') perfStep('AIR AIM CAM CAP (deg down toward an auto-aimed target)', () => CAMAIM.cap, x => { CAMAIM.cap = x; try { localStorage.setItem('jax.camaimcap', x); } catch (e) {} }, 5, 0, 45, x => x ? x.toFixed(0) + ' deg' : 'OFF'); }, 0);
-setTimeout(() => { if (window.JAX) Object.assign(window.JAX, { CAMLK, DSCAM, CAMAIM, XH: typeof XH !== 'undefined' ? XH : null, ATP: typeof ATP !== 'undefined' ? ATP : null, ACF: typeof ACF !== 'undefined' ? ACF : null, AA: typeof AA !== 'undefined' ? AA : null, OCC }); window._RF = typeof RF !== 'undefined' ? RF : null; }, 0); /* debug handles (the air camera harness) */
+setTimeout(() => { if (window.JAX) Object.assign(window.JAX, { CAMLK, DSCAM, CAMAIM, XH: typeof XH !== 'undefined' ? XH : null, ATP: typeof ATP !== 'undefined' ? ATP : null, ACF: typeof ACF !== 'undefined' ? ACF : null, AA: typeof AA !== 'undefined' ? AA : null, OCC, BR }); window._RF = typeof RF !== 'undefined' ? RF : null; }, 0); /* debug handles (the air camera harness) */
 function camAimTilt(P, dt) { let want = 0; const C = typeof XH !== 'undefined' && XH.tgtC;
   if (CAMAIM.cap > 0 && C && !aimGone(C) && (input.firing || P.fireCd > -.35)) { const pt = C.pt(); if (pt) { const h = Math.hypot(pt.x - P.pos.x, pt.z - P.pos.z), dn = Math.atan2(P.pos.y + 1.2 - pt.y, Math.max(.5, h)); if (dn > 0) want = Math.min(CAMAIM.cap * Math.PI / 180, dn * CAMAIM.k); } }
   CAMAIM.a = damp(CAMAIM.a, want, CAMAIM.rate, dt); return CAMAIM.a; }
@@ -1842,6 +1843,36 @@ function camInFrame(P) { const O = OCC; O.dbg.yo = +(O.yo * 57.3).toFixed(1); if
   let x = _cif2.copy(_cif).project(camera).x; O.dbg.sx = +((x + 1) / 2).toFixed(2); O.dbg.fix = 0; if (!O.inFrame || TPS.k > .5 || _cif2.z > 1) return;
   for (let i = 0; i < 4 && Math.abs(x) > O.lim; i++) { _v.lerp(_cif, Math.min(.6, (Math.abs(x) - O.lim) * 1.2 + .08)); camera.lookAt(_v); camera.updateMatrixWorld(); x = _cif2.copy(_cif).project(camera).x; O.dbg.fix++; }
   O.dbg.sx = +((x + 1) / 2).toFixed(2); }
+// BLAST RECOVER (Colin, Dec 6: "when you get exploded you fly the whole arc and hit the ground -- a way to RECOVER early: partway through, mashing tap or swipe
+// lets you FLIP OUT of it and land on your feet"). Once BR.start of the predicted flight has passed (her launch speed + height -> the time to the ground), every
+// tap / swipe (any touch on the screen; Space / the pad's A) counts; BR.need of them = she flips out: the knock-down ends, a front flip (09 flipStart), the air
+// is hers again (jets, double jump spent). Before the window nothing counts; without mashing it plays as before. A small ring at the thumb fills with the count
+// (no text, no glow). Bots: a launched bot recovers with BR.botChance at a random moment in its window (its own flip clip); online the pose stream carries
+// the flip to the other phones. Perf PLAYER & MOVES: BLAST RECOVER ON / OFF, its START (of the flight) and TAPS.
+const BR = { on: true, start: .35, need: 3, botChance: .45, n: 0, live: false, el: null, x: 0, y: 0, n0: 0 };
+try { const o = JSON.parse(localStorage.getItem('jax.br') || 'null'); if (o) { if (o.on != null) BR.on = !!o.on; if (o.start >= .1 && o.start <= .95) BR.start = +o.start; if (o.need >= 1 && o.need <= 10) BR.need = +o.need; } } catch (e) {}
+const brSave = () => { try { localStorage.setItem('jax.br', JSON.stringify({ on: BR.on, start: BR.start, need: BR.need })); } catch (e) {} };
+addEventListener('pointerdown', e => { if (BR.live) { BR.n++; BR.x = e.clientX; BR.y = e.clientY; } }, true);
+addEventListener('keydown', e => { if (BR.live && !e.repeat && (e.code === 'Space' || e.code === 'KeyF')) { BR.n++; BR.x = innerWidth * .8; BR.y = innerHeight * .75; } }, true);
+function brFlightT(vy, h) { const g = Math.abs(GRAV) || 24; return Math.max(.35, (vy + Math.sqrt(Math.max(0, vy * vy + 2 * g * Math.max(0, h)))) / g); }
+function brRing(k) { if (!BR.el) { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('width', 64); s.setAttribute('height', 64); s.style.cssText = 'position:fixed;z-index:8;pointer-events:none;opacity:0;transition:opacity .12s';
+    s.innerHTML = '<circle cx="32" cy="32" r="24" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="3"/><circle class="f" cx="32" cy="32" r="24" fill="none" stroke="rgba(255,120,220,.85)" stroke-width="3" stroke-linecap="round" transform="rotate(-90 32 32)" stroke-dasharray="0 151"/>';
+    document.body.appendChild(s); BR.el = s; }
+  if (k < 0) { BR.el.style.opacity = '0'; return; } const x = BR.x || innerWidth * .8, y = BR.y || innerHeight * .75; BR.el.style.left = (x - 32) + 'px'; BR.el.style.top = (y - 32) + 'px'; BR.el.style.opacity = '1';
+  BR.el.querySelector('.f').setAttribute('stroke-dasharray', (151 * clamp(k, 0, 1)).toFixed(1) + ' 151'); }
+function brIdle() { if (BR.live) { BR.live = false; brRing(-1); } }
+function brTick(P, dt) { const K = P.kd; if (K.brT == null) { K.brT = brFlightT(P.vel.y, P.pos.y - groundUnder(P.pos.x, P.pos.z, P.pos.y + .5)); }
+  const open = BR.on && !P.down && !selecting && K.t >= BR.start * K.brT; if (open && !BR.live) BR.n = 0; /* only taps INSIDE the window count */ BR.live = open;
+  if (!open) { brRing(-1); return false; } brRing(BR.n / BR.need);
+  if (BR.n < BR.need) return false;
+  // FLIP OUT: the knock-down ends, a front flip, the air is hers
+  BR.live = false; brRing(-1); P.kd = null; P.jumps = 2; P.vel.y = Math.max(P.vel.y, 3.5); const hs = Math.hypot(P.vel.x, P.vel.z); if (hs > .5) P.yaw = Math.atan2(P.vel.x, P.vel.z);
+  try { flipStart(null); } catch (e) {} sfxSet('whoosh', .6, 1.3, 1.5); haptic(25); BR.n0++;
+  for (let q = 0; q < 10; q++) { const a = q / 10 * 6.283; puff(P.pos.clone().setY(P.pos.y + .9), new THREE.Vector3(Math.cos(a) * 2.5, rand(-.5, .5), Math.sin(a) * 2.5), .35, .15, .5, 0xffffff, 0xff7ad8, true, .6, 3); }
+  return true; }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'BLAST RECOVER: ' + (BR.on ? 'ON' : 'OFF'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BR.on = !BR.on; brSave(); l(); }); perfRow('PLAYER & MOVES', b);
+  if (typeof perfStep === 'function') { perfStep('BLAST RECOVER START (of the flight)', () => BR.start, x => { BR.start = x; brSave(); }, .05, .1, .95, x => Math.round(x * 100) + ' %'); perfStep('BLAST RECOVER TAPS', () => BR.need, x => { BR.need = x; brSave(); }, 1, 1, 10, x => x + ' taps'); } }, 0);
 function occCand(yo, ho, out) { const S = SMC, dx = OCC.base.x - S.piv.x, dz = OCC.base.z - S.piv.z, c = Math.cos(yo), s = Math.sin(yo);
   return out.set(S.piv.x + dx * c + dz * s, OCC.base.y + ho, S.piv.z - dx * s + dz * c); }
 function occClear(p) { const S = SMC, dx = p.x - S.piv.x, dy = p.y - S.piv.y, dz = p.z - S.piv.z, L = Math.hypot(dx, dy, dz); if (L < .01) return true;
