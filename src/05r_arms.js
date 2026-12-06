@@ -330,7 +330,7 @@ function armLabBuild() { if (ALAB.built) return; ALAB.built = true; const c = AL
   g.add(piece); armLabReset();
   // the ROOM: a dark shell round the bench (back side), pink + cyan light bars on its walls, so the frames read like the chamber, not the street
   const room = new THREE.Mesh(new THREE.CylinderGeometry(9, 9, 8, 16, 1, true), new THREE.MeshStandardMaterial({ color: 0x15141b, roughness: .8, metalness: .2, side: THREE.BackSide })); room.position.y = 4; g.add(room);
-  const fsh = new THREE.Shape(); fsh.absarc(0, 0, 9, 0, 6.2832, false); const hole = new THREE.Path(); hole.absarc(ALAB.irisAt.x, -ALAB.irisAt.z, .9, 0, 6.2832, true); fsh.holes.push(hole);
+  const fsh = new THREE.Shape(); fsh.absarc(0, 0, 9, 0, Math.PI * 2, false); const hole = new THREE.Path(); hole.absarc(ALAB.irisAt.x, -ALAB.irisAt.z, .9, 0, Math.PI * 2, true); /* exactly 2 pi: 6.2832 overlaps the start and the triangulation drops most of the floor */ fsh.holes.push(hole);
   const fl = new THREE.Mesh(new THREE.ShapeGeometry(fsh, 24), new THREE.MeshStandardMaterial({ color: 0x1b1b22, roughness: .55, metalness: .5 })); fl.rotation.x = -Math.PI / 2; fl.position.y = .02; g.add(fl);
   const cyL = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x19f2ff).multiplyScalar(1.6), toneMapped: false });
   for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, b = new THREE.Mesh(new THREE.BoxGeometry(.12, 2.4, .12), i % 3 ? pinkL : cyL); b.position.set(Math.sin(a) * 8.8, 3, Math.cos(a) * 8.8); g.add(b); }
