@@ -924,7 +924,7 @@ function tbotLoad() { if (TBOT.loading) return; TBOT.loading = true; gltfLoader.
       const pc = geo.boundingBox.getCenter(new THREE.Vector3()); geo.translate(-pc.x, -pc.y, -pc.z); const m = new THREE.Mesh(geo, mat); m.position.copy(pc); body.add(m);
       TBOT.parts.push({ m, rest: pc.clone(), v: new THREE.Vector3(), w: new THREE.Vector3(), arm: /tripo_part_[13568]$/.test(o.name) ? (/[138]$/.test(o.name) ? -1 : 1) : 0 }); });
     const L = new THREE.PointLight(0x5ff8ff, 0, .9, 2); L.position.set(0, .05, .62); body.add(L); TBOT.light = L; // the eyes' glow on the shell
-    root.visible = false; stage.add(root); TBOT.root = root; TBOT.body = body; TBOT.ok = true; if (SBOT.el) SBOT.el.style.visibility = 'hidden';
+    root.visible = false; stage.add(root); TBOT.root = root; TBOT.body = body; TBOT.ok = true; setTimeout(() => { try { tbotPool(); } catch (e) {} }, 400); /* (1195) its blast pool, compiled while idle */ if (SBOT.el) SBOT.el.style.visibility = 'hidden';
   }, undefined, e => { console.warn('title robot', e); TBOT.loading = false; }); }
 function tbotTick(dt) { if (!selecting) return; if (!TBOT.root) { tbotLoad(); return; } const R = TBOT.root, c = SBOT.cur; TBOT.t += dt; if (!c || !model) { R.visible = false; return; }
   // the drawing's spot: its centre cast onto a plane TBOT.back m behind her; sized to the drawing's height there
@@ -939,17 +939,28 @@ function tbotTick(dt) { if (!selecting) return; if (!TBOT.root) { tbotLoad(); re
   { const top = !!(typeof TBAY !== 'undefined' && TBAY.off); if (TBOT.top !== top) { TBOT.top = top; R.traverse(o => { if (!o.isMesh) return; o.renderOrder = top ? 10000 : 0; for (const m of [].concat(o.material)) { if (m.userData.op0 === undefined) m.userData.op0 = m.transparent; m.transparent = top || m.userData.op0; m.needsUpdate = true; } }); } } /* (1187) in the CHAMBER the logo draws last (9999, no depth test): the bot joins the transparent pass after it, so it sits ON the logo, never under it */
   R.visible = true; R.updateMatrixWorld(true); TBOT.eye.copy(new THREE.Vector3(0, .05, .2)).applyMatrix4(TBOT.body.matrixWorld);
   if (TBOT.blowT >= 0) { TBOT.blowT += dt; const g = 9.8 * H; for (const P of TBOT.parts) { P.v.y -= g * dt; P.m.position.addScaledVector(P.v, dt / R.scale.x); P.m.rotation.x += P.w.x * dt; P.m.rotation.y += P.w.y * dt; P.m.rotation.z += P.w.z * dt; const s = Math.max(0, 1 - Math.max(0, TBOT.blowT - .9) / .5); P.m.scale.setScalar(s); } }
-  for (let i = TBOT.fx.length - 1; i >= 0; i--) { const F = TBOT.fx[i]; F.t += dt; const u = F.t / F.T; if (u >= 1) { stage.remove(F.o); TBOT.fx.splice(i, 1); continue; } F.f(F.o, u, dt); } }
+  for (let i = TBOT.fx.length - 1; i >= 0; i--) { const F = TBOT.fx[i]; F.t += dt; const u = F.t / F.T; if (u >= 1) { if (F.light) F.o.intensity = 0; else if (F.keep) F.o.visible = false; else stage.remove(F.o); TBOT.fx.splice(i, 1); continue; } F.f(F.o, u, dt); } }
 function tbotBlow() { const R = TBOT.root, H = TBOT.h; TBOT.blowT = 0; R.updateMatrixWorld(true); const c = TBOT.eye.clone();
   for (const P of TBOT.parts) { const w = P.m.getWorldPosition(new THREE.Vector3()), d = w.sub(c); d.y += H * .25; d.normalize(); P.v.copy(d.multiplyScalar(H * (2.2 + Math.random() * 1.8))); P.v.y += H * 1.5; P.w.set((Math.random() - .5) * 14, (Math.random() - .5) * 14, (Math.random() - .5) * 14); }
-  const add = (o, T, f) => { o.position.copy(c); stage.add(o); TBOT.fx.push({ o, t: 0, T, f }); };
-  add(new THREE.Mesh(new THREE.SphereGeometry(H * .3, 16, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.3, .7), toneMapped: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })), .35, (o, u) => { o.scale.setScalar(.3 + u * 1.5); o.material.opacity = .8 * (1 - u) * (1 - u); });
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(H * .5, H * .03, 6, 40), new THREE.MeshBasicMaterial({ color: new THREE.Color(.6, 3, 3.2), toneMapped: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); ring.lookAt(camera.position);
-  add(ring, .45, (o, u) => { o.scale.setScalar(.2 + u * 2.4); o.material.opacity = 1 - u; });
-  for (let i = 0; i < 26; i++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(H * .025, H * .025, H * .16), new THREE.MeshBasicMaterial({ color: i % 3 ? new THREE.Color(3, 2.2, .6) : new THREE.Color(3, .5, 2.4), toneMapped: false, transparent: true, depthWrite: false }));
-    const v = new THREE.Vector3(Math.random() - .5, Math.random() - .2, Math.random() - .5).normalize().multiplyScalar(H * (3 + Math.random() * 4)); sp.lookAt(c.clone().add(v));
+  // (1195) the blast's pieces come from a POOL built + shader-compiled when the robot loads (tbotPool): the first blast compiled its sphere / ring / spark materials
+  // on the spot, and its new light recompiled everything lit -- the flash is now TFLASH (07), always in the stage. Nothing is created or disposed here
+  const P = tbotPool(), add = (o, T, f) => { o.position.copy(c); o.visible = true; if (o.parent !== stage) stage.add(o); TBOT.fx.push({ o, t: 0, T, f, keep: 1 }); };
+  add(P.sphere, .35, (o, u) => { o.scale.setScalar((.3 + u * 1.5) * H); o.material.opacity = .8 * (1 - u) * (1 - u); });
+  P.ring.quaternion.identity(); P.ring.position.copy(c); P.ring.lookAt(camera.position); add(P.ring, .45, (o, u) => { o.scale.setScalar((.2 + u * 2.4) * H); o.material.opacity = 1 - u; });
+  for (const sp of P.sparks) { const v = new THREE.Vector3(Math.random() - .5, Math.random() - .2, Math.random() - .5).normalize().multiplyScalar(H * (3 + Math.random() * 4)); sp.scale.setScalar(H); sp.position.copy(c); sp.lookAt(c.clone().add(v));
     add(sp, .5 + Math.random() * .3, (o, u, dt) => { v.y -= 9.8 * H * dt; o.position.addScaledVector(v, dt); o.material.opacity = 1 - u; }); }
-  if (TBOT.light) { const fl = new THREE.PointLight(0xffb070, 0, H * 8, 2); add(fl, .3, (o, u) => { o.intensity = (1 - u) * 30; }); } }
+  if (TBOT.light && typeof TFLASH !== 'undefined') { TFLASH.position.copy(c); TFLASH.distance = H * 8; TBOT.fx.push({ o: TFLASH, t: 0, T: .3, f: (o, u) => { o.intensity = (1 - u) * 30; }, light: 1 }); } }
+function tbotPool() { if (TBOT.pool) return TBOT.pool; const blend = { toneMapped: false, transparent: true, depthWrite: false };
+  const sphere = new THREE.Mesh(new THREE.SphereGeometry(.3, 16, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.3, .7), blending: THREE.AdditiveBlending, ...blend }));
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(.5, .03, 6, 40), new THREE.MeshBasicMaterial({ color: new THREE.Color(.6, 3, 3.2), blending: THREE.AdditiveBlending, ...blend }));
+  const spG = new THREE.BoxGeometry(.025, .025, .16), sparks = []; for (let i = 0; i < 26; i++) sparks.push(new THREE.Mesh(spG, new THREE.MeshBasicMaterial({ color: i % 3 ? new THREE.Color(3, 2.2, .6) : new THREE.Color(3, .5, 2.4), ...blend })));
+  const all = [sphere, ring, ...sparks]; for (const o of all) { o.frustumCulled = false; o.userData.tkeep = 1; }
+  TBOT.pool = { sphere, ring, sparks, all }; tbotPoolWarm(); return TBOT.pool; }
+// compile the pool's shaders against the title's lights (TFLASH included) while she is idle: a temporary group, nothing drawn
+function tbotPoolWarm() { const P = TBOT.pool; if (!P || P.warm || typeof renderer === 'undefined') return; P.warm = 1; const g = new THREE.Group(); for (const o of P.all) { o.visible = true; o.position.set(0, -50, 0); g.add(o); }
+  const done = () => { for (const o of P.all) { g.remove(o); o.visible = false; stage.add(o); } TBOT.poolT = performance.now(); };
+  try { if (renderer.compileAsync) renderer.compileAsync(g, camera, stage).then(done, done); else { renderer.compile(g, camera, stage); done(); } } catch (e) { done(); } }
+
 // (843, his: "the little robot is BEHIND the title -- he should be IN FRONT, so when she reaches up to shoot it, it looks better"): the CYANIDE logo was a DOM
 // image ABOVE the 3-D canvas, so nothing 3-D could pass in front of it. TITLE LOGO 3D (default ON): the logo is drawn IN the title scene instead -- a
 // camera-facing quad TLOGO.d m out (behind her and the robot, in front of the backdrop), every frame copying the DOM logo's on-screen rect + rotation (the DOM

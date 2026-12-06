@@ -1289,6 +1289,7 @@ function useChar(id) {
 // striped balloon drifts behind, big soft clouds cross a warm golden sky, a few cubes orbit him. Own lights; rendered instead of
 // the game scene while `selecting`.
 const stage = new THREE.Scene();
+const TFLASH = new THREE.PointLight(0xffb070, 0, 4, 2); stage.add(TFLASH); /* (1195) the title robot's blast flash: ALWAYS in the stage (intensity 0) -- a light ADDED at the blast changed the light count and recompiled every lit material on the spot (his 'it always freezes as he shoots the bot') */
 var stageSky = null;
 stage.environment = scene.environment; stage.environmentIntensity = .35;
 stage.fog = new THREE.Fog(0x241032, 40, 160); // (build 169) NIGHT, like the loading art
