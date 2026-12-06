@@ -1615,15 +1615,20 @@ try { const g = k => localStorage.getItem(k); if (g('jax.rfnudge') === '0') RF.n
 // after the lift so the release shot uses it). The vertical assist (aimPri) works AROUND it: only targets within ATP.win of the thumb's pitch, the closest wins;
 // none = the thumb's pitch. The camera tips by ATP.cam x the pitch (DSCAM's pivot); past ATP.deep it is the down-shot pose + camera as before.
 // Ground: unchanged. Perf PLAYER & MOVES: AIR THUMB PITCH ON / OFF, its CURVE, its CAMERA FOLLOW.
-const ATP = { on: true, dead: .06, curve: 1, cam: .7, win: .26, keep: .4, deep: -1.1, pitch: null, last: 0, t: -9 };
+const ATP = { on: true, dead: .06, curve: 1, cam: .7, win: .26, keep: .4, deep: -1.1, pitch: null, last: 0, t: -9, latch: false };
 try { const g = k => localStorage.getItem(k); if (g('jax.atp') === '0') ATP.on = false; const cv = parseFloat(g('jax.atpcurve')); if (cv >= .4 && cv <= 3) ATP.curve = cv; const cm = parseFloat(g('jax.atpcam')); if (cm >= 0 && cm <= 1) ATP.cam = cm; } catch (e) {}
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'AIR THUMB PITCH: ' + (ATP.on ? 'ON' : 'OFF'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ATP.on = !ATP.on; try { localStorage.setItem('jax.atp', ATP.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b);
   if (typeof perfStep === 'function') { perfStep('AIR THUMB PITCH CURVE (1 = linear, >1 = finer near level)', () => ATP.curve, x => { ATP.curve = x; try { localStorage.setItem('jax.atpcurve', x); } catch (e) {} }, .1, .4, 3, x => '^' + x.toFixed(1));
     perfStep('AIR THUMB PITCH CAMERA FOLLOW', () => ATP.cam, x => { ATP.cam = x; try { localStorage.setItem('jax.atpcam', x); } catch (e) {} }, .05, 0, 1, x => Math.round(x * 100) + ' %'); } }, 0);
 // read every frame from the input (06 readInput, KORAJIN's stick): returns true while the thumb is the air aim
-function atpRead(now) { const P = player, touch = pads.R.id !== null, live = ATP.on && !P.grounded && isGun() && touch && Math.hypot(pads.R.x, pads.R.y) > FIRE.at && !(typeof SCOPE !== 'undefined' && SCOPE.want) && !selecting;
-  if (live) { let v = clamp((Math.atan2(pads.R.y, Math.abs(pads.R.x)) + Math.PI / 2) / Math.PI, 0, 1); /* the thumb's height on the stick ring: straight up 0, sideways .5, straight down 1 */ v = v <= ATP.dead ? 0 : (v - ATP.dead) / (1 - ATP.dead); v = Math.pow(v, ATP.curve); ATP.pitch = ATP.last = -v * Math.PI / 2; ATP.t = now;
+function atpRead(now) { const P = player, touch = pads.R.id !== null, ok = ATP.on && !P.grounded && isGun() && touch && !(typeof SCOPE !== 'undefined' && SCOPE.want) && !selecting;
+  /* (1086, his on 1080: "I start a shot pressing UP, bring my finger DOWN, and it stops shooting between up and down") it engaged only while the thumb sat past
+     FIRE.at from where it landed, so a slide from the top to the bottom dropped out passing the centre. Now an air shot LATCHES once the thumb goes past FIRE.at
+     and holds until the thumb LIFTS (or she lands): firing / aiming never stops, and the pitch is the thumb's VERTICAL position on the pad (its y: the top =
+     level, the landing point = -45, one pad radius below it = -90; linear, then the deadzone + the curve) -- the centre is just a point on the way. */
+  if (!ok) ATP.latch = false; else if (!ATP.latch && Math.hypot(pads.R.x, pads.R.y) > FIRE.at) ATP.latch = true;
+  if (ATP.latch) { let v = clamp((pads.R.y + 1) / 2, 0, 1); v = v <= ATP.dead ? 0 : (v - ATP.dead) / (1 - ATP.dead); v = Math.pow(v, ATP.curve); ATP.pitch = ATP.last = -v * Math.PI / 2; ATP.t = now;
     if (ATP.pitch < ATP.deep) P.downT = Math.max(P.downT || 0, .12); /* steep: her down-shot pose (+ its camera) */ return true; }
   ATP.pitch = !P.grounded && ATP.on && now - ATP.t < ATP.keep * 1000 ? ATP.last : null; return false; }
 const RF_SEMI = ['rifle', 'shotgun', 'rpg', 'homing'] /* (build 822) + the rocket launcher, the seekers */, RF_PIS = ['pistol', 'dual'];
