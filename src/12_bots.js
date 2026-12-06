@@ -827,3 +827,17 @@ botAnim = (ba => function (B, dt) { if (!BANIM.on || B.remote) return ba.apply(t
   const t = B.anAcc; B.anAcc = 0; return ba.call(this, B, t); })(botAnim);
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'BOT ANIM SLEEP: ' + (BANIM.on ? 'ON (off-screen 1/4, far 1/2)' : 'OFF'); lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BANIM.on = !BANIM.on; lb(); try { localStorage.setItem('jax.banim', BANIM.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); if (window.JAX) window.JAX.BANIM = BANIM; }, 0);
+// ---- (the memory hunt, Colin Dec 6) BOT HERO TEXTURES AT 1024: a bot wearing a hero that isn't hers keeps that hero's 2048 maps resident (~21 MB a body map,
+// x 4/3 with mips) for a body that is small on screen. Once, the first time a bot wears it, that hero's textures over 1024 are resampled to 1024 (rec.botLow);
+// her own hero is never touched. Back at the title, a downsized hero not on the stage is dropped (textures + geometry), so the hero picker reloads it at full
+// size. Perf PERFORMANCE: BOT TEXTURES 1024 (applies to the next bot that wears a hero).
+const BOTLOW = { on: (() => { try { return localStorage.getItem('jax.botlow') !== '0'; } catch (e) { return true; } })(), n: 0, saved: 0, max: 1024 };
+function botLowTex(rec) { if (!BOTLOW.on || !rec || rec.botLow || !rec.scene || rec === RECS[charId] || rec.scene === model) return; rec.botLow = 1; const seen = new Set();
+  rec.scene.traverse(o => { for (const m of o.material ? [].concat(o.material) : []) for (const k in m) { const t = m[k]; if (!t || !t.isTexture || seen.has(t)) continue; seen.add(t); const im = t.image;
+    if (!im || !(im.width > BOTLOW.max) || t.isCompressedTexture || t.isDataTexture) continue; const s = BOTLOW.max / Math.max(im.width, im.height), c = document.createElement('canvas'); c.width = Math.round(im.width * s); c.height = Math.round(im.height * s);
+    try { c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); BOTLOW.saved += (im.width * im.height - c.width * c.height) * 4 * 1.333; t.image = c; t.needsUpdate = true; BOTLOW.n++; } catch (e) {} } }); }
+botMake = (bm => function (i) { const B = bm.apply(this, arguments); try { if (B && B.rec) botLowTex(B.rec); } catch (e) {} return B; })(botMake);
+setInterval(() => { if (!selecting) return; for (const id of Object.keys(RECS)) { const r = RECS[id]; if (!r || !r.botLow || r.scene === model || (r.scene && r.scene.parent)) continue;
+  try { r.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); for (const m of o.material ? [].concat(o.material) : []) for (const k in m) if (m[k] && m[k].isTexture) m[k].dispose(); }); if (r.mixer) r.mixer.stopAllAction(); } catch (e) {} delete RECS[id]; if (typeof LOADP !== 'undefined') delete LOADP[id]; } }, 1500);
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'BOT TEXTURES 1024: ' + (BOTLOW.on ? 'ON (' + BOTLOW.n + ' maps, -' + (BOTLOW.saved / 1048576).toFixed(0) + ' MB)' : 'OFF (2048)'); lb(); setInterval(lb, 3000);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BOTLOW.on = !BOTLOW.on; lb(); try { localStorage.setItem('jax.botlow', BOTLOW.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); if (window.JAX) window.JAX.BOTLOW = BOTLOW; }, 0);
