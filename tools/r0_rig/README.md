@@ -5,7 +5,10 @@
 #   node bindrest.mjs r0.glb        # bind vs rest per bone (0 = consistent)
 #   node jointfit.mjs r0.glb        # each joint vs the centre of its parent/child weight-blend ring (V1: <2.5%; hip + wrist carry a fixed bias, leave them)
 #   node rebind.mjs r0.glb rb.glb '*Shoulder>*Arm' '*Arm>*ForeArm' '*UpLeg>*Leg' '*Leg>*Foot'   # joints onto the blend centres, rotations + weights kept
-#   gltf-transform draco rb.glb r0h4.glb
+#   (1235) + the WRISTS and every FINGER joint ('*ForeArm>*Hand', '*Hand>*Hand<F>1', '<F>1>2', '<F>2>3'; CARRY=1 moves the finger tips with their parent):
+#     his whole hand skeleton sat ~5% of the head height above the mesh's hand (the 'alien hands' + wrist kink); node jf2.mjs r0.glb 'A>B' ... measures any pair
+#   node liftroot.mjs rb.glb rb2.glb 0.045   # his soles sit 4.5% below the rig origin at rest: the 'root' joint lifts rig + skin (the game plants by the Hips height)
+#   gltf-transform draco rb2.glb r0h4.glb
 
 # R0-H4: his rigged file -> game hero (models/characters/R0-H4.glb -> r0h4.glb)
 
