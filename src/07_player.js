@@ -1213,7 +1213,11 @@ function loadChar1(def, srcRec) {
     if (def.id === 'cyber2' || def.id === 'cyber3' || def.id === 'cyber4') rec.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) glowPatch(m, { kC: 3.2, vC: .62, kM: .35, vM: .7, kP: .15 }); }); // (build 143) the base lift (her armour's soft pink + the brightest lights) -- kept under the accents
     if (HERO_PAINT[def.id]) rec.scene.traverse(o => { if (o.isMesh && !o.userData.xray) for (const m of [].concat(o.material)) heroPaintPatch(m, HERO_PAINT[def.id]); }); // HERO PAINT: YELLOW's painted patches
     if (HERO_GLOW[def.id]) rec.scene.traverse(o => { if (o.isMesh && !o.userData.xray) for (const m of [].concat(o.material)) heroGlowPatch(m, HERO_GLOW[def.id]); }); // HERO GLOW: her accent keys, on top
-    rec.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) hitPatch(m); }); // (build 175) the hit flash
+    rec.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) hitPatch(m); });
+    /* (Colin: STRETCH "looks faded and blue-washed, like a haze over him" on the title) his GLB exported its one body material as alphaMode BLEND: three drew
+       the whole hero in the TRANSPARENT pass (no depth write, blended over the stage) -- washed out against the backdrop. Every hero body is opaque: a material
+       that came in transparent is made opaque here unless the row says keepAlpha (none does today; STRETCH is the only BLEND in models/characters) */
+    if (!def.keepAlpha) rec.scene.traverse(o => { if (o.isMesh && !o.userData.xray) for (const m of [].concat(o.material)) if (m && m.transparent && m.opacity >= .99) { m.transparent = false; m.depthWrite = true; m.opacity = 1; m.needsUpdate = true; } }); // (build 175) the hit flash
     if (/^cyber/.test(def.id)) rec.scene.traverse(o => { if (o.isMesh && !o.userData.xray) for (const m of [].concat(o.material)) heroHuePatch(m, def.hue || 'pink'); }); // HERO HUE: every heroine (her own band: def.hue)
     { rec.scene.updateMatrixWorld(true); const qi = rec.scene.getWorldQuaternion(new THREE.Quaternion()).invert(); rec.restMQ = new Map(); rec.scene.traverse(o => { if (o.isBone) rec.restMQ.set(o.name, qi.clone().multiply(o.getWorldQuaternion(new THREE.Quaternion()))); }); } // (build 189) bind pose, model space
     rec.headRest = []; rec.scene.traverse(o => { if (o.isBone && /(Neck|Head)$/.test(o.name)) rec.headRest.push([o, o.quaternion.clone()]); }); // (build 629) the title idle's head, lifted toward rest (08 TQ.head)
