@@ -119,10 +119,14 @@ const CHKIT = {
     h.push(...chbBand(1.3, Y - .01, 1.62, Y - .01, 16, CHT.GLOW, { glow: CHGL.pink, pulse: .01 })); // the hot PINK BAND under the lip
     h.push(...chbBand(2.3, Y, 2.3, Y + .3, 16, CHT.PINK, { pulse: .3 }));                // the lip's side: the pink window band
     h.push(...chbBand(2.3, Y + .3, 2.22, Y + .38, 16, CHT.GUN), ...chbBand(2.22, Y + .38, 2.0, Y + .38, 16, CHT.HAZ));
-    h.push(...chbBand(2.0, Y + .38, 2.0, Y + 1.25, 12, [CHT.GUN, CHT.RUST]), ...chbBand(1.08, Y + 1.3, 1.08, Y, 16, CHT.GUN)); // the drum + its inner wall (faces in)
-    for (let k = 0; k < 12; k++) { const a = (k + .5) / 12 * Math.PI * 2, arm = k % 3 === 1, b = chbBox(1.02, .85, .78, { s: arm ? CHT.GUN : CHT.ARMOR, f: k % 2 ? CHT.PINK : CHT.ARMOR, t: CHT.GUN, b: CHT.GUN }, CHGL.white, k % 2 ? .2 + k * .11 : 0);
-      h.push(chbAt(b, Math.sin(a) * 2.6, Y + .85, Math.cos(a) * 2.6, a)); const cap = chbBox(1.1, .12, .9, { s: CHT.HAZ, t: CHT.GUN }); h.push(chbAt(cap, Math.sin(a) * 2.6, Y + 1.33, Math.cos(a) * 2.6, a)); }
-    h.push(...chbBand(3.05, Y + 1.39, 1.0, Y + 1.39, 12, CHT.GUN), ...chbBand(3.05, Y + 1.25, 3.05, Y + 1.39, 12, CHT.HAZ));   // the top cap + its hazard rim
+    h.push(...chbBand(2.0, Y + .38, 2.0, Y + 1.15, 12, [CHT.GUN, CHT.RUST]), ...chbBand(1.08, Y + 1.15, 1.08, Y, 16, CHT.GUN)); // the drum + its inner wall (faces in)
+    // THE PINK LIGHT BAND (his sheet's big glowing hoop): a hot band hung under the lip on short hangers, lit both faces
+    h.push(...chbBand(1.92, Y - .3, 1.92, Y - .12, 24, CHT.GLOW, { glow: CHGL.pink, pulse: .02, sub: 3 }), ...chbBand(1.9, Y - .12, 1.9, Y - .3, 24, CHT.GLOW, { glow: CHGL.pinkS, sub: 3 }),
+      ...chbBand(1.84, Y - .3, 1.98, Y - .3, 24, CHT.GUN, { sub: 3 }), ...chbBand(1.98, Y - .1, 1.84, Y - .1, 24, CHT.GUN, { sub: 3 }));
+    for (let k = 0; k < 8; k++) { const a = (k + .5) / 8 * Math.PI * 2; h.push(chbAt(chbBox(.08, .14, .08, CHT.GUN), Math.sin(a) * 1.91, Y - .05, Math.cos(a) * 1.91, a)); }
+    for (let k = 0; k < 12; k++) { const a = (k + .5) / 12 * Math.PI * 2, arm = k % 3 === 1, b = chbBox(1.02, .62, .78, { s: arm ? CHT.GUN : CHT.ARMOR, f: k % 2 ? CHT.PINK : CHT.ARMOR, t: CHT.GUN, b: CHT.GUN }, CHGL.white, k % 2 ? .2 + k * .11 : 0);
+      h.push(chbAt(b, Math.sin(a) * 2.6, Y + .72, Math.cos(a) * 2.6, a)); const cap = chbBox(1.1, .12, .9, { s: CHT.HAZ, t: CHT.GUN }); h.push(chbAt(cap, Math.sin(a) * 2.6, Y + 1.09, Math.cos(a) * 2.6, a)); }
+    h.push(...chbBand(3.05, Y + 1.27, 1.0, Y + 1.27, 12, CHT.GUN), ...chbBand(3.05, Y + 1.15, 3.05, Y + 1.27, 12, CHT.HAZ));   // the top cap + its hazard rim
     for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + .26, b = chbBox(.36, 1.4, .36, { s: CHT.GUN, f: CHT.CYAN }, CHGL.white, .5 + k * .2); h.push(chbAt(b, Math.sin(a) * 1.6, Y + 2.0, Math.cos(a) * 1.6, a)); } // the hanger struts up into the dark
     return { h }; },
   'ring.emitter': () => { const h = [], Y = CHB.RY - .4; h.push(...chbBand(.84, Y, .84, Y + .42, 8, CHT.GUN), ...chbBand(.84, Y + .42, 1.08, Y + .42, 8, CHT.GUN));
@@ -132,14 +136,19 @@ const CHKIT = {
   'platform': () => { const h = [];
     h.push(...chbBand(2.7, 0, 2.7, .16, 16, CHT.GUN), ...chbBand(2.7, .16, 2.62, .24, 16, CHT.HAZ), ...chbBand(2.62, .24, 2.2, .24, 12, CHT.TREAD));   // tier 1
     h.push(...chbBand(2.2, .24, 2.2, .44, 12, CHT.PINK, { pulse: .4 }), ...chbBand(2.2, .44, 2.12, .5, 12, CHT.GUN), ...chbBand(2.12, .5, 1.88, .5, 16, CHT.HAZ), ...chbBand(1.88, .5, 1.6, .5, 12, CHT.TREAD)); // tier 2
-    h.push(...chbBand(1.6, .5, 1.6, .62, 10, CHT.PINK, { pulse: .9 }), ...chbBand(1.6, .62, 1.54, CHB.DECK, 10, CHT.GUN), ...chbBand(1.54, CHB.DECK, 1.06, CHB.DECK, 10, [CHT.ARMOR, CHT.GUN])); // tier 3 + the deck rim
+    h.push(...chbBand(1.6, .5, 1.6, .62, 10, CHT.PINK, { pulse: .9 }), ...chbBand(1.6, .62, 1.54, CHB.DECK, 10, CHT.GUN), ...chbBand(1.54, CHB.DECK, 1.06, CHB.DECK, 10, [CHT.GUN, CHT.RUST])); // tier 3 + the deck rim
     h.push(...chbBand(1.06, CHB.DECK + .002, .98, CHB.DECK + .002, 8, CHT.GLOW, { glow: CHGL.cyanS, pulse: .15 }));                        // the cyan line round the deck centre
     for (const [a, w] of [[.88, 1.0], [-.88, 1.0], [1.6, 1.1], [-1.6, 1.1], [2.45, 1.0], [-2.45, 1.0]]) { const b = chbBox(w, .62, .72, { s: CHT.GUN, f: CHT.PINK, t: CHT.HAZ, k: CHT.RUST }, CHGL.white, .3 + a); h.push(chbAt(b, Math.sin(a) * 2.62, .31, Math.cos(a) * 2.62, a)); } // the blocky side modules
     for (const [z, y, w] of [[2.95, .08, 1.5], [2.62, .2, 1.3]]) { const s = chbBox(w, y * 2 + .04, .42, { s: CHT.GUN, t: CHT.TREAD, f: CHT.HAZ }); h.push(chbAt(s, 0, y / 2 + .02, z)); } // the front steps
     return { h }; },
   'platform.deck': () => ({ h: [...chbBand(.98, CHB.DECK, 0, CHB.DECK, 6, CHT.TREAD)] }),
   'beam': () => { const top = CHB.RY - .4, H = top - CHB.DECK, g = [new THREE.CylinderGeometry(.68, .68, H, CHB.q === 'LO' ? 24 : 48, 1, true).translate(0, (top + CHB.DECK) / 2, 0)], k = CHB.q === 'LO' ? [] : [new THREE.CylinderGeometry(.5, .5, H, 32, 1, true).translate(0, (top + CHB.DECK) / 2, 0)];
-    for (const c of g) chbGlassAttr(c, [.3, .9, 1.05], .55); return { g, k }; },
+    for (const c of g) chbGlassAttr(c, [.3, .9, 1.05], .55);
+    const h = [...chbBand(.74, top - .16, .74, top, 8, CHT.CYAN, { pulse: .1 }), ...chbBand(.74, top - .16, .68, top - .16, 8, CHT.GUN),                          // the top collar (a lit band)
+      ...chbBand(.76, CHB.DECK, .76, CHB.DECK + .12, 8, CHT.GUN), ...chbBand(.76, CHB.DECK + .12, .68, CHB.DECK + .12, 8, CHT.HAZ),                              // the foot collar
+      ...chbBand(.72, top - .5, .72, top - .45, 8, CHT.GUN, { sub: 4 })];                                                                                          // a thin hoop over her head
+    for (const a of [1.35, 2.2, 3.14, 4.08, 4.93]) { h.push(chbAt(chbBox(.035, H - .2, .035, CHT.GUN), Math.sin(a) * .71, (top + CHB.DECK) / 2, Math.cos(a) * .71, a)); } // the glass ribs: sides + back only (none across her from the title camera)
+    return { g, k, h }; },
   'rails': () => ({ h: [chbRail([[0, 0, .45], [0, .95, .45], [0, .95, -.45], [0, 0, -.45]]), ...[.45, -.45].map(z => chbAt(new THREE.CylinderGeometry(.06, .07, .05, 10), 0, .025, z)).map(c => chbAttr(chbTileUV(c, CHT.GUN)))] }),
   'mod.ringseg': () => ({ h: [...chbBand(1.5, 0, 1.5, .3, 3, CHT.PINK, { span: 1.4, a0: -.7, pulse: .2 }), ...chbBand(1.5, .3, .9, .3, 3, CHT.GUN, { span: 1.4, a0: -.7 }), ...chbBand(.9, .3, .9, 0, 3, CHT.HAZ, { span: 1.4, a0: -.7 }), ...chbBand(.9, 0, 1.5, 0, 3, CHT.GUN, { span: 1.4, a0: -.7 })] }),
   'mod.capsule': (col = CHGL.cyan) => { const h = [], g = [];
