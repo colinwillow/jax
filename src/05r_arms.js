@@ -24,13 +24,31 @@ function armsSave() { try { localStorage.setItem('jax.arms', JSON.stringify({ on
 const RAC = { shell: new THREE.Color(0xc9c0c8), shell2: new THREE.Color(0x9c949d), gun: new THREE.Color(0x474b55), dark: new THREE.Color(0x1f2127), pink: new THREE.Color(0xd8327f),
   orange: new THREE.Color(0xf09a1c), hub: new THREE.Color(0x2b2d33), steel: new THREE.Color(0xb7bcc4), gPink: new THREE.Color(0xff2bd6), gCyan: new THREE.Color(0x19f2ff) };
 // ---- the WEAR map: one 256 canvas (grime blotches, scratches, chipped edges), multiplied over the vertex colours of every arm body
-const ARMWEAR = (() => { const N = 256, cv = document.createElement('canvas'); cv.width = cv.height = N; const g = cv.getContext('2d'); if (!g || !g.fillRect) return null;
-  g.fillStyle = '#e8e8e8'; g.fillRect(0, 0, N, N); let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < 90; i++) { const x = r() * N, y = r() * N, R = 6 + r() * 26, gr = g.createRadialGradient(x, y, 0, x, y, R); const a = .08 + r() * .18; gr.addColorStop(0, `rgba(40,34,30,${a})`); gr.addColorStop(1, 'rgba(40,34,30,0)'); g.fillStyle = gr; g.fillRect(x - R, y - R, R * 2, R * 2); }
-  for (let i = 0; i < 160; i++) { const x = r() * N, y = r() * N, l = 3 + r() * 18, a = r() * 6.283; g.strokeStyle = r() < .6 ? `rgba(255,255,255,${.25 + r() * .35})` : `rgba(20,18,16,${.2 + r() * .3})`; g.lineWidth = .6 + r(); g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
-  for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(60,40,25,${.15 + r() * .25})`; g.fillRect(r() * N, r() * N, 1 + r() * 4, 1 + r() * 3); }
-  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 2; return t; })();
-const ARMMAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5, metalness: .45, map: ARMWEAR }); ARMMAT.name = 'armBody';
+// ---- THE PANEL MAP (his close-up: "looks unfinished" -> the detail goes in the TEXTURE, not in more parts): one 512 canvas multiplied over the vertex
+// colours + its twin as a BUMP map. Panels from a recursive split (a dark groove with a lit lower lip = a bevel), BOLTS at panel corners, VENT slots,
+// CHIPPED paint along the grooves (lighter metal under it), GRIME pooling low in each panel, RUST streaks from the bolts, fine scratches.
+const ARMWEAR = (() => { const N = 512, cv = document.createElement('canvas'), bv = document.createElement('canvas'); cv.width = cv.height = bv.width = bv.height = N;
+  const g = cv.getContext('2d'), h = bv.getContext('2d'); if (!g || !g.fillRect || !h) return null;
+  let s = 11; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  g.fillStyle = '#e6e3e6'; g.fillRect(0, 0, N, N); h.fillStyle = '#808080'; h.fillRect(0, 0, N, N);
+  const P = []; const split = (x, y, w, hh, d) => { if (d > 3 || (d > 1 && r() < .3) || w < 70 || hh < 70) { P.push([x, y, w, hh]); return; } if (w > hh ? r() < .75 : r() < .25) { const k = Math.round(w * (.35 + r() * .3)); split(x, y, k, hh, d + 1); split(x + k, y, w - k, hh, d + 1); } else { const k = Math.round(hh * (.35 + r() * .3)); split(x, y, w, k, d + 1); split(x, y + k, w, hh - k, d + 1); } };
+  split(0, 0, N, N, 0);
+  for (const [x, y, w, hh] of P) { const t = .9 + r() * .14, v = Math.round(230 * t); g.fillStyle = `rgb(${v},${v - 2},${v})`; g.fillRect(x + 2, y + 2, w - 4, hh - 4);
+    const gr = g.createLinearGradient(0, y, 0, y + hh); gr.addColorStop(0, 'rgba(255,255,255,.06)'); gr.addColorStop(.55, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(30,22,18,.22)'); g.fillStyle = gr; g.fillRect(x + 2, y + 2, w - 4, hh - 4); /* grime low */
+    g.fillStyle = 'rgba(25,22,26,.85)'; g.fillRect(x, y, w, 2); g.fillRect(x, y, 2, hh); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(x + 2, y + 2, w - 4, 1); g.fillRect(x + 2, y + 2, 1, hh - 4); /* groove + lit lip */
+    h.fillStyle = '#383838'; h.fillRect(x, y, w, 2); h.fillRect(x, y, 2, hh); h.fillStyle = '#9a9a9a'; h.fillRect(x + 2, y + 2, w - 4, 1); h.fillRect(x + 2, y + 2, 1, hh - 4);
+    const bolt = (bx, by) => { g.fillStyle = 'rgba(40,36,40,.9)'; g.beginPath(); g.arc(bx, by, 3.2, 0, 6.283); g.fill(); g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.arc(bx - .8, by - .8, 1.3, 0, 6.283); g.fill();
+      h.fillStyle = '#d0d0d0'; h.beginPath(); h.arc(bx, by, 3, 0, 6.283); h.fill();
+      if (r() < .35) { const L = 10 + r() * 30, rg = g.createLinearGradient(0, by, 0, by + L); rg.addColorStop(0, 'rgba(150,70,30,.45)'); rg.addColorStop(1, 'rgba(150,70,30,0)'); g.fillStyle = rg; g.fillRect(bx - 1.5, by + 3, 3, L); } };
+    if (w > 60 && hh > 50) { const m = 8; bolt(x + m, y + m); bolt(x + w - m, y + m); bolt(x + m, y + hh - m); bolt(x + w - m, y + hh - m); }
+    if (r() < .22 && w > 90 && hh > 60) { const vx = x + w * .25, vy = y + hh * .3, n = 4 + (r() * 4 | 0); for (let k = 0; k < n; k++) { g.fillStyle = 'rgba(20,18,22,.85)'; g.fillRect(vx, vy + k * 7, w * .5, 3); h.fillStyle = '#303030'; h.fillRect(vx, vy + k * 7, w * .5, 3); } }
+    for (let k = 0; k < 14; k++) { const side = r() * 4 | 0, u = r(), cx = side === 0 ? x + u * w : side === 1 ? x + u * w : side === 2 ? x : x + w, cy = side === 0 ? y : side === 1 ? y + hh : y + u * hh; /* chips on the edges */
+      g.fillStyle = `rgba(250,248,245,${.35 + r() * .4})`; g.beginPath(); g.ellipse(cx + (r() - .5) * 6, cy + (r() - .5) * 6, 1 + r() * 3.5, .8 + r() * 2.2, r() * 3, 0, 6.283); g.fill(); } }
+  for (let i = 0; i < 260; i++) { const x = r() * N, y = r() * N, l = 3 + r() * 16, a = r() * 6.283; g.strokeStyle = r() < .65 ? `rgba(255,255,255,${.12 + r() * .25})` : `rgba(20,18,16,${.12 + r() * .2})`; g.lineWidth = .5 + r() * .8; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
+  for (let i = 0; i < 40; i++) { const x = r() * N, y = r() * N, R = 10 + r() * 34, gr = g.createRadialGradient(x, y, 0, x, y, R); gr.addColorStop(0, `rgba(45,36,30,${.05 + r() * .12})`); gr.addColorStop(1, 'rgba(45,36,30,0)'); g.fillStyle = gr; g.fillRect(x - R, y - R, R * 2, R * 2); }
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  const b = new THREE.CanvasTexture(bv); b.wrapS = b.wrapT = THREE.RepeatWrapping; b.anisotropy = 4; t.userData.bump = b; return t; })();
+const ARMMAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55, metalness: .35, map: ARMWEAR, bumpMap: ARMWEAR && ARMWEAR.userData.bump, bumpScale: 1.4 }); ARMMAT.name = 'armBody';
 /* a little SELF-LIGHT (his paint-over reads bright even in the dim title set, which has no real lights): the albedo x RARM.self added as emission */
 ARMMAT.userData.U = { uSelf: { value: .22 } }; ARMMAT.onBeforeCompile = sh => { Object.assign(sh.uniforms, ARMMAT.userData.U); sh.fragmentShader = 'uniform float uSelf;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * uSelf;'); };
 ARMMAT.customProgramCacheKey = () => 'armBody1';
@@ -46,11 +64,16 @@ function armGlowMat() { const U = { uT: { value: 0 }, uAct: { value: 0 }, uOn: {
   m.customProgramCacheKey = () => 'armGlow1'; return m; }
 // ---- geometry helpers: every piece is made in its BONE's frame (the segment hangs along -Y), then tagged with that bone + a colour (+ aK for strips)
 const _aM = new THREE.Matrix4(), _aV = new THREE.Vector3(), _aQ = new THREE.Quaternion(), _aE = new THREE.Euler(), _aS = new THREE.Vector3(1, 1, 1);
-function armTag(geo, col, k = null) { geo = geo.index ? geo.toNonIndexed() : geo; for (const n of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv'].includes(n)) geo.deleteAttribute(n);
+function armTag(geo, col, k = null) { armUVFix(geo); geo = geo.index ? geo.toNonIndexed() : geo; for (const n of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv'].includes(n)) geo.deleteAttribute(n);
   if (!geo.attributes.uv) geo.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(geo.attributes.position.count * 2), 2));
   const n = geo.attributes.position.count, c = new Float32Array(n * 3); for (let i = 0; i < n; i++) { c[i * 3] = col.r; c[i * 3 + 1] = col.g; c[i * 3 + 2] = col.b; }
   geo.setAttribute('color', new THREE.BufferAttribute(c, 3)); if (k != null) geo.userData.k = k; return geo; }
-function armXf(geo, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) { _aE.set(rx, ry, rz); _aQ.setFromEuler(_aE); _aM.compose(_aV.set(x, y, z), _aQ, _aS.set(sx, sy, sz)); geo.applyMatrix4(_aM); return geo; }
+/* a lathe / cylinder / torus has 0..1 UVs round its whole circumference: scale them to its real size (~1.6 per m, as the slabs) so the panel map keeps its scale */
+function armUVFix(g) { if (g.userData.uvFixed || !g.attributes.uv) return; g.userData.uvFixed = 1; const t = g.type || ''; if (!/Cylinder|Lathe|Torus|Cone|Circle/.test(t)) return;
+  g.computeBoundingBox(); const bb = g.boundingBox, sx = bb.max.x - bb.min.x, sy = bb.max.y - bb.min.y, sz = bb.max.z - bb.min.z, uv = g.attributes.uv; let U = 1, V = 1;
+  if (/Torus/.test(t)) { U = Math.PI * Math.max(sx, sy); V = Math.PI * Math.max(sz, .02); } else if (/Circle/.test(t)) { U = V = Math.max(sx, sy); } else { U = Math.PI * Math.max(sx, sz); V = Math.max(sy, .03); }
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * U * 1.6, uv.getY(i) * V * 1.6); }
+function armXf(geo, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) { armUVFix(geo); _aE.set(rx, ry, rz); _aQ.setFromEuler(_aE); _aM.compose(_aV.set(x, y, z), _aQ, _aS.set(sx, sy, sz)); geo.applyMatrix4(_aM); return geo; }
 /* a CHAMFERED SLAB: an octagon-cornered w x d profile extruded along the bone (length h, from y0 down), its bevel = the panel edge highlight */
 function raSlab(w, d, h, c = .3, bev = .018) { const s = new THREE.Shape(), cw = Math.min(w, d) * c, x = w / 2, z = d / 2;
   s.moveTo(-x + cw, -z); s.lineTo(x - cw, -z); s.lineTo(x, -z + cw); s.lineTo(x, z - cw); s.lineTo(x - cw, z); s.lineTo(-x + cw, z); s.lineTo(-x, z - cw); s.lineTo(-x, -z + cw); s.closePath();
@@ -65,6 +88,7 @@ function armJoint(r, w, parts, bone, ring = RAC.orange, haz = false, y = 0) { co
     parts.push([armXf(new THREE.CylinderGeometry(r * .56, r * .56, .016, 16), sx * (w / 2 + .004), 0, 0, 0, 0, Math.PI / 2), bone, RAC.hub]);
     parts.push([armXf(new THREE.CylinderGeometry(r * .88, r * .95, .02, 20), sx * (w / 2 - .006), 0, 0, 0, 0, Math.PI / 2), bone, RAC.gun]); }
   if (haz) for (let k = 0; k < 5; k++) { const a = -.9 + k * .32; parts.push([armXf(new THREE.BoxGeometry(w * .34, .012, r * .16), w * .22, Math.cos(a) * r * 1.003, Math.sin(a) * r * 1.003, a, 0, .5), bone, RAC.orange]); }
+  if (r > .14) for (const sx of [-1, 1]) for (let k = 0; k < 8; k++) { const a = k / 8 * 6.2832 + .2; parts.push([armXf(new THREE.CylinderGeometry(.013, .013, .016, 6), sx * (w / 2 + .006), Math.sin(a) * r * .82, Math.cos(a) * r * .82, 0, 0, Math.PI / 2), bone, RAC.steel]); } /* a BOLT RING on each face */
   if (y) for (let i = n0; i < parts.length; i++) parts[i][0].translate(0, y, 0); }
 function raStrip(parts, bone, x, y0, y1, z, k0, k1, col, w = .026, d = .016) { const g = new THREE.BoxGeometry(w, Math.abs(y1 - y0), d, 1, 4, 1); armXf(g, x, (y0 + y1) / 2, z);
   const p = g.attributes.position, K = new Float32Array(p.count); for (let i = 0; i < p.count; i++) { const f = (p.getY(i) - y0) / (y1 - y0); K[i] = k0 + (k1 - k0) * f; } g.userData.K = K; parts.push([g, bone, col, 'glow']); }
@@ -94,12 +118,19 @@ function raBuild(kind) { const D = ARMD, root = new THREE.Group(); root.name = '
     for (let k = 0; k < 3; k++) parts.push([armXf(new THREE.BoxGeometry(.012, .1, .025), sx * .148, -D.L1 * .42 - k * .045, .08 - k * .02, .6), shoulder, RAC.orange]); }
   parts.push([armXf(raSlab(.2, .12, .16, .3, .01), 0, -D.L1 + .2, -.05), shoulder, RAC.dark]);
   raStrip(parts, shoulder, 0, -.36, -.6, .152, .08, .2, RAC.gPink, .05, .012);
+  // the HYDRAULIC RAM under the housing (his close-up: the dark ram on the inner side): a barrel, a polished rod, two clevis blocks
+  parts.push([armXf(new THREE.CylinderGeometry(.045, .045, .42, 10), 0, -.52, -.2), shoulder, RAC.dark]); parts.push([armXf(new THREE.CylinderGeometry(.022, .022, .36, 8), 0, -.9, -.2), shoulder, RAC.steel]);
+  parts.push([armXf(new THREE.CylinderGeometry(.05, .05, .03, 10), 0, -.73, -.2), shoulder, RAC.orange]);
+  for (const yy of [-.3, -1.07]) parts.push([armXf(raSlab(.08, .06, .07, .3, .006), 0, yy, -.18), shoulder, RAC.gun]);
   // ELBOW + FOREARM: hub -> a dark link with a light under-plate -> (the wrist hub)
   armJoint(.19, .26, parts, elbow);
   parts.push([armXf(raSlab(.2, .2, D.L2 - .36, .3), 0, -D.L2 / 2, 0), elbow, RAC.gun]);
   parts.push([armXf(raSlab(.18, .05, D.L2 * .5, .3, .008), 0, -D.L2 / 2, -.115), elbow, RAC.shell]);
   parts.push([armXf(raSlab(.06, .03, .06, .3, .005), .101, -D.L2 / 2 + .1, .03, 0, 0, Math.PI / 2), elbow, RAC.dark]);
   raStrip(parts, elbow, 0, -.3, -D.L2 + .3, .102, .5, .78, RAC.gPink, .022, .012);
+  // a CABLE RUN down the forearm's side, held by three clamps
+  parts.push([armXf(new THREE.CylinderGeometry(.018, .018, D.L2 - .35, 6), .118, -D.L2 / 2, -.04), elbow, RAC.dark]);
+  for (const f of [.28, .5, .72]) parts.push([armXf(new THREE.BoxGeometry(.035, .035, .05), .118, -D.L2 * f, -.04), elbow, RAC.steel]);
   // WRIST: the second hub, then the tool's collar
   armJoint(.16, .24, parts, wrist, RAC.orange);
   parts.push([armXf(new THREE.CylinderGeometry(.1, .11, .1, 14), 0, -.14, 0), wrist, RAC.dark]);
