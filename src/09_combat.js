@@ -1097,6 +1097,33 @@ setTimeout(() => { /* this file's own: the enemies, the barrels, the breakable p
   aimRegister(1, 'enemies', add => { for (const G of golems) if (G.alive && !(G.drop > 0)) add(() => G.c ? G.c.clone() : G.pos.clone().addScaledVector(GF.kind === 'flat' ? _v.set(0, 1, 0) : gravUp(G.pos, _v), G.cy ?? (G.robot ? ROBOT.S * .66 : .75)) /* (build 822) its own body centre (cy) */, Math.min(.8, G.r || .6), G); });
   aimRegister(3, 'barrels', add => { for (const b of barrels) if (b.alive) add(() => b.pos.clone(), .5, b); });
   aimRegister(3, 'props', add => { for (const R of PROPS) if (R.alive && R.c) add(() => R.c.clone(), .8, R); }); }, 0);
+// ---- (AIM, Colin Dec 6) AIMV: the tie-break weight. DUAL SPLIT AIM: with the dual pistols, when TWO tier-1 targets sit on roughly her line (the second within
+// SPLIT.cone deg of the first, horizontally) but at different heights / ranges (SPLIT.dy m / SPLIT.dd m apart), each arm takes one: the RIGHT gun the pick
+// (the closest), the LEFT gun the other -- its arm + gun turn onto it about her left shoulder (splitArm, after dualTick) and its shots fly at it (10 fire).
+// One target: both converge as before. Robots keep the vertical rule (the second must be inside the small cone); in versus the same cone, horizontal too.
+const AIMV = { offK: 2 }, SPLIT = { on: true, cone: 12, dy: .8, dd: 2.5, max: 40, t2: null, c2: null, at: -9, k: 0 };
+try { const o = JSON.parse(localStorage.getItem('jax.split') || 'null'); if (o) { if (o.on != null) SPLIT.on = !!o.on; if (o.cone >= 3 && o.cone <= 30) SPLIT.cone = +o.cone; } } catch (e) {}
+function splitPick(ch, t1, from, W) { SPLIT.t2 = null; SPLIT.c2 = null; if (!SPLIT.on || weapon() !== 'dual' || !ch || ch.C.tier !== 1 || t1.length < 2) return;
+  const a0 = Math.atan2(ch.pos.x - from.x, ch.pos.z - from.z); let best = null;
+  for (const q of t1) { if (q === ch || (q.C.ref && q.C.ref === ch.C.ref)) continue; let da = Math.atan2(q.pos.x - from.x, q.pos.z - from.z) - a0; da = Math.abs(Math.atan2(Math.sin(da), Math.cos(da))) * 57.3; if (da > SPLIT.cone) continue;
+    if (Math.abs(q.pos.y - ch.pos.y) < SPLIT.dy && Math.abs(q.d - ch.d) < SPLIT.dd) continue; if (!best || q.sc < best.sc) best = q; }
+  if (best) { SPLIT.t2 = W(best.pos.clone()); SPLIT.c2 = best.C; SPLIT.at = clock; } }
+// the LEFT gun's target now (a fresh pick whose target is still there)
+function splitT2() { if (!SPLIT.t2 || clock - SPLIT.at > .3 || weapon() !== 'dual' || (SPLIT.c2 && aimGone(SPLIT.c2))) return null; return SPLIT.c2 ? SPLIT.c2.pt() : SPLIT.t2; }
+const _dspA = new THREE.Vector3(), _dspB = new THREE.Vector3(), _dspC = new THREE.Vector3(), _dspQ = new THREE.Quaternion(), _dspQ2 = new THREE.Quaternion(), _dspM = new THREE.Matrix4(), _dspM2 = new THREE.Matrix4();
+// after dualTick: the left arm + its gun turned about her left shoulder so the left barrel points at the second target (eased in / out by SPLIT.k)
+function splitArm(dt) { const P = player, t2 = P.holdUp && (P.dualK || 0) > .5 ? splitT2() : null; SPLIT.k = damp(SPLIT.k, t2 ? 1 : 0, 14, dt); if (t2) SPLIT.last = t2.clone(); const T = t2 || SPLIT.last;
+  if (SPLIT.k < .01 || !T || !model || !B.LeftArm || !pistolL.visible) return;
+  pistolL.updateMatrixWorld && (pistolL.matrixWorld.copy(pistolL.matrix)); const mz = _dspA.copy(PISTOL.muzzle).applyMatrix4(pistolL.matrix), o = _dspB.setFromMatrixPosition(pistolL.matrix);
+  const bar = _dspC.subVectors(mz, o); if (bar.lengthSq() < 1e-8) return; bar.normalize(); const want = new THREE.Vector3().subVectors(T, mz).normalize();
+  _dspQ.setFromUnitVectors(bar, want); { const ang = 2 * Math.acos(clamp(Math.abs(_dspQ.w), -1, 1)) * 57.3; if (ang > SPLIT.max) _dspQ.slerp(_dI.identity(), 1 - SPLIT.max / ang); } _dspQ.slerp(_dI.identity(), 1 - SPLIT.k);
+  const pv = B.LeftArm.getWorldPosition(new THREE.Vector3());
+  B.LeftArm.getWorldQuaternion(_wq); B.LeftArm.parent.getWorldQuaternion(_pq); B.LeftArm.quaternion.copy(_pq.invert().multiply(_dspQ2.copy(_dspQ).multiply(_wq))); B.LeftArm.updateMatrixWorld(true);
+  _dspM.makeTranslation(pv.x, pv.y, pv.z).multiply(_dspM2.makeRotationFromQuaternion(_dspQ)).multiply(new THREE.Matrix4().makeTranslation(-pv.x, -pv.y, -pv.z)); pistolL.matrix.premultiply(_dspM); pistolL.matrixWorld.copy(pistolL.matrix); }
+setTimeout(() => { if (typeof perfRow !== 'function' || typeof smNumRow !== 'function') return; const save = () => { try { localStorage.setItem('jax.split', JSON.stringify({ on: SPLIT.on, cone: SPLIT.cone })); } catch (e) {} };
+  const b = document.createElement('button'), lb = () => b.textContent = 'DUAL SPLIT AIM: ' + (SPLIT.on ? 'ON (two targets on her line: one gun each)' : 'OFF (both guns on one)'); lb(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SPLIT.on = !SPLIT.on; lb(); save(); }); perfRow('PLAYER & MOVES', b);
+  smNumRow('DUAL SPLIT CONE', () => SPLIT.cone, v => { SPLIT.cone = v; save(); }, 3, 30, 1, v => Math.round(v) + ' deg', 'jax.splitC');
+  if (window.JAX) window.JAX.split = { SPLIT, AIMV, t2: () => { const t = splitT2(); return t && t.toArray(); }, pick: () => XH.tgtC && XH.tgtC.pt().toArray(), dirs: () => { pistol.updateMatrixWorld(true); const r = [pistol, pistolL].map(g => { const m = g === pistolL ? g.matrix : g.matrixWorld; const a = PISTOL.muzzle.clone().applyMatrix4(m), o = new THREE.Vector3().setFromMatrixPosition(m); return { mz: a.toArray().map(v => +v.toFixed(2)), bar: a.sub(o).normalize().toArray().map(v => +v.toFixed(3)) }; }); return r; } }; }, 0);
 function aimPri(from, dir, loc) {
   const P = player, L = w => loc ? gfL(w, new THREE.Vector3()) : w.clone(), W = l => loc ? gfW(l, new THREE.Vector3()) : l.clone();
   const fW = W(from), dW = loc ? dir.clone().applyQuaternion(GF.Qd) : dir.clone(), wall = rayHitD(fW, dW, PISTOL.assistR); /* WORLD: the level shot meets a block / the cube first */
@@ -1128,9 +1155,13 @@ function aimPri(from, dir, loc) {
      a barrel / prop down there never pulls her shot. Measured from 14 roofs x 4 headings: 47 / 56 level shots had pitched down (barrels on the street at
      -9 deg, props at -23, the roof's own edge bricks at -59) -> see the low-brick rule below. In the air the old reach holds (the down-shots, build 673). */
   const feetY = L(P.pos).y, lowerOK = (pos, d, tier) => !P.grounded || pos.y > feetY - ROOF.lower || (tier < 3 && (pos.y - from.y) / Math.max(1, d) > -ROOF.pitch);
-  for (const C of aimCands()) { const pos = L(C.pt()), sc = cone(pos, C.tier > 1 ? 1.3 : 1); if (sc === null) continue; const d = cone.d, off = cone.off; if (!lowerOK(pos, d, C.tier)) continue;
-    if (pick[C.tier] && sc >= pick[C.tier].sc) continue; if (seenR(pos, d, C.r)) pick[C.tier] = { pos, sc, d, off, C }; }
-  { let ch = pick[1] || pick[2] || pick[3]; for (const t of [2, 3]) { const q = pick[t]; if (q && ch && q !== ch && q.d < ch.d && q.off < ch.off) ch = q; } if (ch) { best = ch.pos; ty = ch.pos.y; } XH.tgtC = ch ? ch.C : null; /* (build 821) the pick itself: the release shot's lock */ }
+  /* (AIM tie-break, Colin Dec 6: "more than one on my line, one above one below, or near and far -- it must pick the CLOSEST") the score was horizontal range +
+     8 x the angle off her line: a far target dead centre beat a near one a touch off, and two stacked at one range tied (first found won). Now the 3-D
+     distance from the muzzle decides, the angle only a small tie-break (AIMV.offK m per rad). The split (below) keeps every seen tier-1 candidate. */
+  const t1 = [];
+  for (const C of aimCands()) { const pos = L(C.pt()); if (cone(pos, C.tier > 1 ? 1.3 : 1) === null) continue; const d = cone.d, off = cone.off, sc = Math.hypot(d, pos.y - from.y) + off * AIMV.offK; if (!lowerOK(pos, d, C.tier)) continue;
+    if (C.tier !== 1 && pick[C.tier] && sc >= pick[C.tier].sc) continue; if (seenR(pos, d, C.r)) { const q = { pos, sc, d, off, C }; if (C.tier === 1) { t1.push(q); if (!pick[1] || sc < pick[1].sc) pick[1] = q; } else pick[C.tier] = q; } }
+  { let ch = pick[1] || pick[2] || pick[3]; for (const t of [2, 3]) { const q = pick[t]; if (q && ch && q !== ch && q.d < ch.d && q.off < ch.off) ch = q; } if (ch) { best = ch.pos; ty = ch.pos.y; } XH.tgtC = ch ? ch.C : null; splitPick(ch, t1, from, W); /* (build 821) the pick itself: the release shot's lock */ }
   if (AIMT.mode === 'ENEMIES') { XH.tgt = best ? W(best.clone()) : null; if (best) { const dd = Math.hypot(best.x - from.x, best.z - from.z), h = Math.hypot(dir.x, dir.z) || 1; dir.x /= h; dir.z /= h; dir.y = (ty - from.y) / Math.max(1, dd); dir.normalize(); } return; }
   // TIER 3: a low brick just under her shot line
   if (!best) { const h = Math.hypot(dir.x, dir.z) || 1, hx = dir.x / h, hz = dir.z / h; let crate = null, brick = null;

@@ -551,7 +551,7 @@ function vsaTargets(who) { const L = [];
 function vsaBend(from, dir, speed, who, gk = 1) { if (!VSA.on || !(gk > 0)) return null; let best = null, bs = 1e9; /* gk: the gun's own assist factor (09 gunAssistK: pistol 1 ... MG .5, sniper .3 hip / 0 scoped, rockets 0) */
   for (const T of vsaTargets(who)) { if (T.dodge) continue; _vaT.subVectors(T.c, from); const d = _vaT.length(); if (d < .4 || d > 48) continue;
     const ang = Math.acos(clamp(_vaT.dot(dir) / d, -1, 1)) * 57.3, cone = clamp(VSA.near - (d - 3) * (VSA.near - VSA.cone) / 9, VSA.cone * .6, VSA.near); if (ang > cone) continue;
-    const s = ang / cone; if (s < bs) { bs = s; best = { T, d }; } }
+    const s = d + (ang / cone) * 1.5; if (s < bs) { bs = s; best = { T, d }; } } /* (AIM tie-break) the CLOSEST hero in the cone wins; the angle a small tie-break */
   if (!best) return null; const { T, d } = best, t = Math.min(.8, d / Math.max(20, speed)); _vaT.copy(T.c).addScaledVector(T.v, t); if (T.air) _vaT.y -= 9.8 * .5 * t * t;
   _vaD.subVectors(_vaT, from).normalize(); dir.lerp(_vaD, VSA.str * Math.min(1, gk)).normalize(); best.gk = gk; return best; }
 // a bullet in flight, bent to a hero: turn its velocity toward the hero's centre now, at most VSA.home deg / s, while the hero is ahead (< 40 deg off) and not dodging
@@ -734,6 +734,9 @@ lookRender = (f => function (sc) { if (sc !== scene || !RSH.blink) return f.appl
     if (NET.on) for (const id in NET.peers) { const Q = NET.peers[id]; if (Q.spp && Q.model && Q.model.visible) rshGear(Q.model, H); }
     for (const B of BOT.list) if (B.grace > 0 && B.root.visible && !B.down) rshGear(B.root, H); } catch (e) {}
   for (const o of H) o.visible = false; try { return f.apply(this, arguments); } finally { for (const o of H) o.visible = true; } })(lookRender);
+setTimeout(() => { if (window.JAX) window.JAX.aimt = { // (AIM) the measurement: a bot frozen in place ahead of her, her trigger held
+  place: (i, fwd, side, up) => { const B = BOT.list[i]; if (!B) return false; const f = new THREE.Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw)); B.pos.set(player.pos.x + f.x * fwd + f.z * side, player.pos.y + up, player.pos.z + f.z * fwd - f.x * side); B.vel.set(0, 0, 0); B.remote = true; B.grace = 0; B.hp = 1e6; B.root.position.copy(B.pos); B.root.visible = true; B.down = 0; return true; },
+  fire: on => { input.firing = !!on; player.holdUp = !!on; }, hp: () => BOT.list.map(B => B.hp), pos: () => BOT.list.map(B => B.pos.toArray().map(v => +v.toFixed(2))) }; }, 0);
 setTimeout(() => { if (window.JAX) window.JAX.rsh = { SPP, RSH, state: () => ({ spp: player.spp || 0, down: +(player.down || 0).toFixed(1), grace: +(player.grace || 0).toFixed(2), shell: !!(model && model.userData.rsh && model.userData.rsh.some(m => m.visible)), bots: BOT.list.map(B => ({ g: +B.grace.toFixed(2), down: +B.down.toFixed(1), shell: !!(B.m.userData.rsh && B.m.userData.rsh.some(m => m.visible)) })) }) }; }, 0);
 setTimeout(() => { if (typeof perfRow !== 'function') return; const save = () => { try { localStorage.setItem('jax.spp2', JSON.stringify(SPP)); } catch (e) {} };
   const b = document.createElement('button'), lb = () => b.textContent = 'SPAWN PROTECTION: ' + (SPP.on ? 'ON (' + SPP.t + ' s after GO, broken by firing)' : 'OFF'); lb(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SPP.on = !SPP.on; lb(); save(); }); perfRow('PLAYER & MOVES', b);
