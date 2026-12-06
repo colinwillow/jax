@@ -31,6 +31,9 @@ const ARMWEAR = (() => { const N = 256, cv = document.createElement('canvas'); c
   for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(60,40,25,${.15 + r() * .25})`; g.fillRect(r() * N, r() * N, 1 + r() * 4, 1 + r() * 3); }
   const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 2; return t; })();
 const ARMMAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5, metalness: .45, map: ARMWEAR }); ARMMAT.name = 'armBody';
+/* a little SELF-LIGHT (his paint-over reads bright even in the dim title set, which has no real lights): the albedo x RARM.self added as emission */
+ARMMAT.userData.U = { uSelf: { value: .22 } }; ARMMAT.onBeforeCompile = sh => { Object.assign(sh.uniforms, ARMMAT.userData.U); sh.fragmentShader = 'uniform float uSelf;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * uSelf;'); };
+ARMMAT.customProgramCacheKey = () => 'armBody1';
 // the strips: unlit vertex colour x a per-arm pulse. aK = how far along the arm (0 = mount, 1 = tool tip): the pulse runs down it while it works.
 function armGlowMat() { const U = { uT: { value: 0 }, uAct: { value: 0 }, uOn: { value: 1 } };
   const m = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); m.name = 'armGlow'; m.userData.U = U;
@@ -371,7 +374,7 @@ function armLabLoop() { if (ALAB.boxes) { for (const X of ALAB.boxes) if (X.st =
   A.play([{ go: 'wait', t: .6 }, { go: 'reach', p: grab, up: .25, app: .15 }, { go: 'reach', p: grab, t: .45, arc: 0, app: .05 }, { go: 'grab', obj: ALAB.piece }, { go: 'wait', t: .25 },
     { go: 'reach', p: put, up: .1, arc: .45, app: .5 }, { go: 'place', p: put, t: .5, arc: 0, app: .55, into: ALAB.man }, { go: 'reach', p: weld, t: .4, arc: .05, app: .9 }, { go: 'weld', t: 1.8, floor: g.position.y + .3 },
     { go: 'retract', t: 1.2 }, { go: 'wait', t: 1.2 }, { go: 'call', f: () => armLabReset() }]); }
-function armsTick(dt) { armHostPlay(); if (RARM.lab && RARM.on) { try { armLabBuild(); armLabLoop(); armLabDrops(Math.min(dt, .05)); } catch (e) { if (!RARM.err) { RARM.err = 1; console.warn('armlab', e); } } }
+function armsTick(dt) { armHostPlay(); ARMMAT.userData.U.uSelf.value = .14; if (RARM.lab && RARM.on) { try { armLabBuild(); armLabLoop(); armLabDrops(Math.min(dt, .05)); } catch (e) { if (!RARM.err) { RARM.err = 1; console.warn('armlab', e); } } }
   try { RARM.tick(dt); } catch (e) { if (!RARM.err) { RARM.err = 1; console.warn('arms', e); } } }
 // ---- PERF PANEL (MISC): every switch
 setTimeout(() => { if (typeof perfRow !== 'function') return;
@@ -616,7 +619,7 @@ function armChamberWork(dt) { if (!ACH.work || ACH.drop || !ACH.arms.length) ret
 function armChamberDrops(dt) { const I = ACH.iris; if (!ACH.drop || !I) return; if (typeof selRoot !== 'undefined' && selRoot) selRoot.visible = false;
   ACH.dropT -= dt; if (ACH.dropT > 0 || I.st !== 'shut') return; ACH.dropT = 7; for (const X of ACH.live.splice(0)) { const i = LBOX.list.indexOf(X); if (i >= 0) LBOX.list.splice(i, 1); if (X.root.parent) X.root.parent.remove(X.root); }
   const K = ['drum', 'capsule', 'rail']; I.drop(K[ACH.drops++ % K.length], (I2, L) => { if (L && L.x) ACH.live.push(L.x); }); }
-function armChamberTick(dt) { try { const live = typeof CHB !== 'undefined' && CHB.live && CHB.g && CHB.g.visible && CHB.view !== 'KIT' && RARM.on;
+function armChamberTick(dt) { try { ARMMAT.userData.U.uSelf.value = .32; const live = typeof CHB !== 'undefined' && CHB.live && CHB.g && CHB.g.visible && CHB.view !== 'KIT' && RARM.on;
     if (ACH.g && (typeof CHB === 'undefined' || CHB.g !== ACH.g)) armChamberFree(); if (!live) return; if (!ACH.g) armChamberBuild();
     const host = typeof stage !== 'undefined' ? stage : scene; if (ACAB.mesh && ACAB.mesh.parent !== host) host.add(ACAB.mesh); if (ASPK.mesh && ASPK.mesh.parent !== host) host.add(ASPK.mesh);
     for (const A of ACH.arms) { if (A.spinV) A.spinA = (A.spinA || 0) + A.spinV * dt; }

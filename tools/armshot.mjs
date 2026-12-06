@@ -23,6 +23,7 @@ await page.waitForTimeout(+(process.env.ARMWAIT || 3000));
 await page.evaluate(() => { const st = document.createElement('style'); st.textContent = 'body > *:not(canvas) { visibility: hidden !important; }'; document.head.appendChild(st); const R = window.JAX.renderer.domElement; for (const c of document.querySelectorAll('canvas')) if (c !== R) c.style.visibility = 'hidden'; }).catch(() => {});
 if (CH) { if (process.env.ARMCAM) await page.evaluate(c => { const J = window.JAX, g = () => J.arms.ACH.g; const T = J.THREE; J.camHook = (cam) => { if (!g()) return; cam.position.copy(g().localToWorld(new T.Vector3(c[0], c[1], c[2]))); cam.lookAt(g().localToWorld(new T.Vector3(c[3], c[4], c[5]))); cam.updateMatrixWorld(true); }; setInterval(() => { if (J.camHook === null) {} }, 1000); }, cam); }
 else await page.evaluate(c => { const J = window.JAX, L = J.arms.ALAB, o = L.at; J.camHook = (cam) => { cam.position.set(o.x + c[0], o.y + c[1], o.z + c[2]); cam.lookAt(o.x + c[3], o.y + c[4], o.z + c[5]); }; }, cam);
+if (process.env.ARMEVAL) await page.evaluate(process.env.ARMEVAL).catch(e => console.log('eval', e.message));
 let t0 = await page.evaluate(() => performance.now());
 for (const t of times) {
   await page.waitForFunction(([t0, t]) => performance.now() - t0 >= t * 1000, [t0, t], { timeout: 120000, polling: 50 });
