@@ -798,6 +798,23 @@ function ik2(upper, lower, hand, target, pole) {
   lower.getWorldPosition(_b); hand.getWorldPosition(_cc);
   swingBone(lower, _cc.clone().sub(_b), _a.clone().addScaledVector(n, d).sub(_b));
 }
+/* RPG AT REST (Colin on STRETCH, 1132: "the RPG points steeply UP over his shoulder while idle ... his FRONT hand isn't touching the RPG"). Measured idle with
+   the tube: CYANIDE 16.4 deg nose-up, MOUSSA 16.7 -- STRETCH 29.8 (the in-hand tube follows HIS retargeted hand frame); front hand to the tube 16 / 15 / 25 cm (no
+   hero's support hand was on it at rest). rpgRestIK, LAST in the pose chain (10, after the landing arms): the rested tube's nose is held to RPGR.max (18 deg)
+   -- turned down about its grip, so the right hand keeps it -- and the LEFT hand is IK'd onto the tube's front grip (RPG.gripL), both by restUp (aiming /
+   firing = the aim pose's own hold, untouched). Every hero (the shared default). Perf PLAYER & MOVES: RPG AT REST ON TUBE / OLD (jax.rpgrest). */
+const RPGR = { on: (() => { try { return localStorage.getItem('jax.rpgrest') !== '0'; } catch (e) { return true; } })(), max: 18 * Math.PI / 180 };
+const _rrF = new THREE.Vector3(), _rrA = new THREE.Vector3(), _rrP = new THREE.Vector3(), _rrQ = new THREE.Quaternion(), _rrT = new THREE.Vector3(), _rrL = new THREE.Vector3();
+function rpgRestIK() { const P = player; if (!RPGR.on || selecting || !model || !launcher.visible || !launcher.parent || !isTube() || P.downT > 0 || (P.hlaW || 0) > .01 || P.kd || P.rollT > 0) return;
+  const w = clamp(P.restUp || 0, 0, 1); if (w < .02) return; const B = typeof wrBones === 'function' ? wrBones() : null; if (!B) return;
+  launcher.updateMatrix(); _rrF.set(0, 0, 1).applyQuaternion(launcher.quaternion); const pitch = Math.asin(clamp(_rrF.y, -1, 1));
+  if (pitch > RPGR.max) { _rrA.crossVectors(_rrF, _rrT.set(0, 1, 0)); if (_rrA.lengthSq() > 1e-6) { _rrA.normalize(); _rrQ.setFromAxisAngle(_rrA, -(pitch - RPGR.max) * w);
+      _rrP.copy(RPG.gripR).applyMatrix4(launcher.matrix); launcher.quaternion.premultiply(_rrQ); launcher.position.sub(_rrP).applyQuaternion(_rrQ).add(_rrP); } }
+  launcher.updateMatrixWorld(true); _rrT.copy(RPG.gripL).applyMatrix4(launcher.matrixWorld);
+  const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw); _rrL.set(fz * .55 - fx * .25, -.6, -fx * .55 - fz * .25); /* the elbow down + out to her left, a little back */
+  wrLimb(B.LeftArm, B.LeftForeArm, B.LeftHand, _rrT, _rrL, w); }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'RPG AT REST: ' + (RPGR.on ? 'ON TUBE (front hand on the grip, nose <= 18 deg)' : 'OLD (the clip / hand frame)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); RPGR.on = !RPGR.on; try { localStorage.setItem('jax.rpgrest', RPGR.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
 function rpgHold(right, fwd) {
   if (!B.RightArm || !B.LeftArm) return;
   launcher.updateMatrixWorld(true);
