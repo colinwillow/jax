@@ -35,6 +35,7 @@
 05o_secbeacon
 05p_robugs
 05r_arms
+05s_boombox
 06_audio_input
 07_player
 07b_wallrun

@@ -1,0 +1,238 @@
+// ================================================================ THE DEPLOYABLE BOOMBOX (docs/BOOMBOX.md; his concept: images/reference/boombox/boombox_ref.webp)
+// "a highly complex audio system... in pieces, so a guy throws a little pad down and the pad unfolds into this boombox; change the music; hit a button
+// and it folds up into a ball / cube and he grabs it again."
+// Build 1 (this): the MODEL as a modular KIT. Every piece has its own pivot (a Bone): pad, core, woofer L/R, tweeter L/R, side tweeter, side block,
+// right pod, screen, cassette, badge, faders, handle (+ arms + bar), antenna (3 telescoping stages), cables (L / R / front). All the geometry is in ONE
+// rigid-skinned SkinnedMesh per material (each vertex rides one bone, weight 1), so the pieces move freely and it still draws in 3 calls:
+//   body (worn pink armour / plum gunmetal / dark cones: vertex colours x a painted wear map), glow (pink + cyan rims, strips, icons: unlit), glass (the
+//   screen + cassette window). Glow is SHAPED: lathed rims, strips, outlines. No glow balls, no halo sprites.
+// Every panel is a chamfered extrusion with a bevel (no hard box edges).
+// Sandbox ?sb=boombox: a dark stage up in the sky, the kit on a turntable. Perf MISC: BOOMBOX TURNTABLE, BOOMBOX VIEW (TURN / FRONT / FREE), BOOMBOX
+// PIECES (EXPLODE: each piece pushed out along its own offset to show the kit), the sandbox link. Debug: JAX.bbx.
+const BBX = { sb: /[?&]sb=boombox\b/.test(location.search), turn: true, view: 'TURN', explode: 0, built: false, kit: null, err: 0, S: .1,
+  at: new THREE.Vector3(0, 80, 30), spin: 0 };
+// ---- shapes
+function bbxCham(w, h, c) { const x = w / 2, y = h / 2, C = (Array.isArray(c) ? c : [c, c, c, c]).map(v => Math.max(0, Math.min(v, x * .95, y * .95))), P = [];
+  /* corners: bottom-left, bottom-right, top-right, top-left; 0 = square */
+  const pt = (a, b) => { const l = P[P.length - 1]; if (!l || Math.abs(l[0] - a) > 1e-5 || Math.abs(l[1] - b) > 1e-5) P.push([a, b]); };
+  pt(-x + C[0], -y); pt(x - C[1], -y); pt(x, -y + C[1]); pt(x, y - C[2]); pt(x - C[2], y); pt(-x + C[3], y); pt(-x, y - C[3]); pt(-x, -y + C[0]);
+  if (Math.abs(P[0][0] - P[P.length - 1][0]) < 1e-5 && Math.abs(P[0][1] - P[P.length - 1][1]) < 1e-5) P.pop();
+  const s = new THREE.Shape(); s.moveTo(P[0][0], P[0][1]); for (let i = 1; i < P.length; i++) s.lineTo(P[i][0], P[i][1]); s.closePath(); return s; }
+function bbxExt(shape, d, b = .06, cs = 1) { if (!(b > 0)) { const g = new THREE.ExtrudeGeometry(shape, { depth: d, bevelEnabled: false, curveSegments: cs }); g.translate(0, 0, -d / 2); return g; } const g = new THREE.ExtrudeGeometry(shape, { depth: Math.max(.002, d - 2 * b), bevelEnabled: b > 0, bevelThickness: b, bevelSize: b, bevelSegments: 1, curveSegments: cs });
+  g.translate(0, 0, -Math.max(.002, d - 2 * b) / 2); return g; }
+/* a bevelled chamfered slab, centred, w x h on the front (xy), d deep (z) */
+function bbxSlab(w, h, d, c = .15, b = .06) { if (b < .045) return bbxExt(bbxCham(w, h, c), d, 0); return bbxExt(bbxCham(w - 2 * b, h - 2 * b, Array.isArray(c) ? c.map(v => Math.max(0, v - b * .4)) : Math.max(0, c - b * .4)), d, b); }
+/* a chamfered plate with a round hole (the woofer frames) */
+function bbxFrame(w, h, c, r, d, b = .07, n = 28) { const s = bbxCham(w - 2 * b, h - 2 * b, c); const p = new THREE.Path(); p.moveTo(r, 0); for (let i = 1; i < n; i++) { const a = -i / n * Math.PI * 2; p.lineTo(Math.cos(a) * r, Math.sin(a) * r); } p.closePath(); s.holes.push(p); return bbxExt(s, d, b, 1); }
+/* a flat ring band lathed round z (r0 -> r1), with a raised lip: the glow rims */
+function bbxRim(r0, r1, h, n = 40) { const g = new THREE.LatheGeometry([new THREE.Vector2(r1, 0), new THREE.Vector2(r1 - (r1 - r0) * .2, h), new THREE.Vector2(r0 + (r1 - r0) * .2, h), new THREE.Vector2(r0, 0)], n); g.rotateX(Math.PI / 2); return g; }
+/* the same rim with a white-hot core line (vertex colours: outer edge col, top hot) */
+function bbxHotRim(r0, r1, h, n, col, hot) { const g = bbxRim(r0, r1, h, n).toNonIndexed(), p = g.attributes.position, c = new Float32Array(p.count * 3), A = new THREE.Color(col), B = new THREE.Color(hot);
+  for (let i = 0; i < p.count; i++) { const k = p.getZ(i) > h * .5 ? B : A; c[i * 3] = k.r; c[i * 3 + 1] = k.g; c[i * 3 + 2] = k.b; } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g; }
+/* the speaker cone: dust cap dome, the cone, the rolled surround (profile r, z), lathed round z; ring colours alternate (grooves) */
+function bbxCone(R, deep, n = 32) { const P = [[0, .22], [.2, .19], [.34, .08], [.42, -.02], [.6, .02], [.78, .09], [.9, .18], [.97, .25], [1, .2]];
+  const g = new THREE.LatheGeometry(P.map(([r, z]) => new THREE.Vector2(r * R, (z - .1) * deep)).reverse(), n); g.rotateX(Math.PI / 2); return g; }
+function bbxRng(s) { return () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+// ---- the painted wear map (grey, x the vertex colour): mottling, dark cracks + scratches, chipped light flecks
+function bbxWear() { if (BBX.wear) return BBX.wear; const S = 512, cv = document.createElement('canvas'); cv.width = cv.height = S; const g = cv.getContext('2d'), R = bbxRng(77);
+  g.fillStyle = '#f4f2f4'; g.fillRect(0, 0, S, S);
+  for (let k = 0; k < 2200; k++) { const v = 200 + R() * 55 | 0; g.fillStyle = `rgba(${v},${v - 6},${v},${.25 * R()})`; g.fillRect(R() * S, R() * S, 2 + R() * 14, 2 + R() * 8); }
+  for (let k = 0; k < 40; k++) { const cx = R() * S, cy = R() * S, r = 20 + R() * 70, rg = g.createRadialGradient(cx, cy, 0, cx, cy, r); rg.addColorStop(0, 'rgba(120,70,100,.16)'); rg.addColorStop(1, 'rgba(120,70,100,0)'); g.fillStyle = rg; g.fillRect(cx - r, cy - r, r * 2, r * 2); }
+  // cracks: jagged branching dark lines
+  const crack = (x, y, a, len, w) => { g.strokeStyle = 'rgba(70,24,48,.85)'; g.lineWidth = w; g.beginPath(); g.moveTo(x, y); for (let i = 0; i < len; i++) { a += (R() - .5) * 1.1; x += Math.cos(a) * 7; y += Math.sin(a) * 7; g.lineTo(x, y);
+    if (R() < .12 && w > .8) { g.stroke(); crack(x, y, a + (R() - .5) * 2, len * .4 | 0, w * .6); g.beginPath(); g.moveTo(x, y); g.strokeStyle = 'rgba(70,24,48,.85)'; g.lineWidth = w; } } g.stroke(); };
+  for (let k = 0; k < 22; k++) crack(R() * S, R() * S, R() * 6.3, 3 + R() * 7 | 0, .8 + R() * 1.1);
+  // scratches: short straight light + dark pairs
+  for (let k = 0; k < 120; k++) { const x = R() * S, y = R() * S, a = R() * 6.3, l = 6 + R() * 30; g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke();
+    g.strokeStyle = 'rgba(80,30,60,.35)'; g.beginPath(); g.moveTo(x + 1, y + 1); g.lineTo(x + 1 + Math.cos(a) * l, y + 1 + Math.sin(a) * l); g.stroke(); }
+  // chips: light flecks with a dark under-edge
+  for (let k = 0; k < 90; k++) { const x = R() * S, y = R() * S, r = 1.5 + R() * 5; g.fillStyle = 'rgba(60,20,40,.5)'; g.beginPath(); g.ellipse(x + 1, y + 1.5, r, r * .6, R() * 3, 0, 7); g.fill(); g.fillStyle = 'rgba(255,240,248,.85)'; g.beginPath(); g.ellipse(x, y, r, r * .6, R() * 3, 0, 7); g.fill(); }
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return (BBX.wear = t); }
+// ---- palette
+const BBC = { pink: 0xe8689a, pinkL: 0xf4a9c4, pinkD: 0xc04a7c, plum: 0x3a2434, plumD: 0x24161f, black: 0x140d12, grey: 0x8c7f88, cone: 0x4a2b42, coneL: 0x5c3653, dome: 0x7a3c66, domeL: 0x96507e,
+  G: 0xff2fc4, GH: 0xff8ae2, C: 0x36eeff, glass: 0x0c0614 };
+// ---- THE KIT. bbxKit() -> { root (Group, the boombox's base centre on the floor), bones { name: Bone }, rest { name: [pos, quat] }, meshes, tris, draws }
+// Model units: 1 = 10 cm (root.scale = BBX.S puts it in metres: ~1.1 m wide, 0.95 m to the antenna tip).
+const BBX_PIECES = ['root', 'pad', 'core', 'wooferL', 'wooferR', 'tweeterL', 'tweeterR', 'sideTw', 'sideBlock', 'podR', 'screen', 'cassette', 'reelL', 'reelR', 'badge', 'faders',
+  'handle', 'armL', 'armR', 'bar', 'ant0', 'ant1', 'ant2', 'cableL', 'cableR', 'cableF'];
+/* each piece: parent, pivot (model units), the explode offset (the kit view) */
+const BBX_RIG = { root: [null, [0, 0, 0]], pad: ['root', [0, .3, 0]], core: ['pad', [0, .6, 0], [0, 0, -1.2]],
+  wooferL: ['core', [-2.65, 2.85, 1.0], [-1.4, 0, 2.2]], wooferR: ['core', [2.65, 2.85, 1.0], [1.4, 0, 2.2]],
+  tweeterL: ['core', [-2.95, 5.15, .4], [-.6, 1.4, 1.2]], tweeterR: ['core', [2.75, 5.15, .4], [.6, 1.4, 1.2]],
+  sideTw: ['core', [-4.4, 1.6, .6], [-1.8, -.2, 1.2]], sideBlock: ['core', [-4.6, 4.4, 0], [-1.6, 1.2, -.4]], podR: ['core', [4.4, 2, 0], [1.6, 0, .4]],
+  screen: ['core', [0, 4.45, .6], [0, 1.6, 1.8]], cassette: ['core', [0, 2.75, 1.0], [0, 0, 2.6]], reelL: ['cassette', [-.38, 2.8, 1.42]], reelR: ['cassette', [.38, 2.8, 1.42]],
+  badge: ['core', [-.15, 1.1, 1.0], [-.3, -.6, 2.2]], faders: ['core', [1.45, .95, 1.0], [.7, -.6, 2.2]],
+  handle: ['core', [0, 6.1, -.35], [0, 2.2, -.8]], armL: ['handle', [-2.35, 6.1, -.35]], armR: ['handle', [2.0, 6.1, -.35]], bar: ['handle', [-.4, 8.15, -.35]],
+  ant0: ['sideBlock', [-4.55, 6.9, -.5], [0, .8, 0]], ant1: ['ant0', [-4.55, 8.0, -.5]], ant2: ['ant1', [-4.55, 9.0, -.5]],
+  cableL: ['core', [-4.2, 5.6, -.6], [-2.2, .4, -.6]], cableR: ['core', [4.3, 4.2, -.4], [2.2, .2, -.6]], cableF: ['pad', [.4, .5, 1.6], [0, -.3, 2.4]] };
+function bbxKit() { const t0 = performance.now(), wear = bbxWear();
+  const L = { body: [], glow: [], glass: [] }, bi = {}; BBX_PIECES.forEach((n, i) => bi[n] = i);
+  const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(1, 1, 1), _p = new THREE.Vector3();
+  /* add(piece, list, geometry, colour, x, y, z, rx, ry, rz, sx, sy, sz): put it in model space, paint it, tag it with its bone */
+  const add = (pc, li, geo, col, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => { let g = geo.index ? geo.toNonIndexed() : geo;
+    _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz)), _s.set(sx, sy, sz)); g.applyMatrix4(_m); const n = g.attributes.position.count;
+    if (!g.attributes.normal) g.computeVertexNormals(); if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(n * 2), 2));
+    if (!g.attributes.color) { const c = new THREE.Color(col), a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); }
+    const si = new Uint16Array(n * 4), sw = new Float32Array(n * 4), b = bi[pc]; for (let i = 0; i < n; i++) { si[i * 4] = b; sw[i * 4] = 1; }
+    BBX.per = BBX.per || {}; BBX.per[pc] = (BBX.per[pc] || 0) + n / 3; g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
+    for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color', 'skinIndex', 'skinWeight'].includes(k)) g.deleteAttribute(k); L[li].push(g); return g; };
+  /* ring colours on a lathe (alternating light / dark rings: cone grooves) */
+  const rings = (geo, a, b, every = 1) => { const g = geo.toNonIndexed(), p = g.attributes.position, n = p.count, c = new Float32Array(n * 3), A = new THREE.Color(a), B = new THREE.Color(b);
+    for (let i = 0; i < n; i++) { const r = Math.hypot(p.getX(i), p.getY(i)), k = Math.floor(r * 10 / every) % 2 ? A : B; c[i * 3] = k.r; c[i * 3 + 1] = k.g; c[i * 3 + 2] = k.b; } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g; };
+  const cyl = (r, h, n = 12) => new THREE.CylinderGeometry(r, r, h, n, 1);
+  const bar = (w, h, d = .08) => bbxExt(bbxCham(w, h, Math.min(w, h) * .3), d, 0);
+  const P = BBC;
+  // ---------- PAD (the base plinth = the pad he throws down): a chamfered slab, a dark foot, pink light strips in its front face
+  add('pad', 'body', bbxSlab(10.6, .55, 3.0, [.25, .25, .1, .1], .08), P.plum, -.45, .3, -.05);
+  add('pad', 'body', bbxSlab(10.2, .25, 2.8, .1, .05), P.black, -.45, .1, -.05);
+  for (const [x, w] of [[-4.6, 1.2], [-3.0, .25], [3.55, .25], [4.4, .9], [-.15, 1.1]]) add('pad', 'glow', bar(w, .12), P.G, x, .32, 1.47);
+  // ---------- CORE: the chassis box, the upper tier, the centre column + its trim, the transport keys, the knob, the slot grille
+  add('core', 'body', bbxSlab(8.9, 4.3, 2.4, .35, .1), P.plum, 0, 2.85, -.15);                      // main box
+  add('core', 'body', bbxSlab(7.4, 1.7, 2.0, [.1, .1, .5, .5], .1), P.pinkD, -.3, 5.45, -.4);       // upper tier
+  add('core', 'body', bbxSlab(2.5, 3.9, .5, [.2, .2, .3, .3], .07), P.pinkL, 0, 2.45, 1.05);       // centre column armour
+  add('core', 'body', bbxSlab(2.2, 1.05, .25, .12, .04), P.plumD, 0, 4.1, 1.33);                     // transport strip
+  for (const x of [-.72, 0, .72]) add('core', 'body', bbxSlab(.62, .78, .2, .08, .04), P.black, x, 4.1, 1.45);
+  { const tri = (x, d, s = .14) => { const sh = new THREE.Shape(); sh.moveTo(-s * .8 * d, -s); sh.lineTo(s * .8 * d, 0); sh.lineTo(-s * .8 * d, s); sh.closePath(); return new THREE.ShapeGeometry(sh).translate(x, 0, 0); };
+    add('core', 'glow', tri(0, 1, .18), P.G, 0, 4.1, 1.56); add('core', 'glow', tri(-.06, -1), P.G, -.72, 4.1, 1.56); add('core', 'glow', tri(.1, -1), P.G, -.72, 4.1, 1.56);
+    add('core', 'glow', tri(-.1, 1), P.G, .72, 4.1, 1.56); add('core', 'glow', tri(.06, 1), P.G, .72, 4.1, 1.56); }
+  add('core', 'glow', bar(1.3, .13), P.C, 0, 3.47, 1.34); add('core', 'glow', bar(.4, .13), P.G, -.95, 3.47, 1.34); add('core', 'glow', bar(.4, .13), P.G, .95, 3.47, 1.34);
+  add('core', 'body', cyl(.32, .3, 10), P.plumD, -1.55, 4.85, 1.0, Math.PI / 2); add('core', 'body', cyl(.18, .2, 10), P.grey, -1.55, 4.85, 1.2, Math.PI / 2);    // the knob
+  add('core', 'body', cyl(.24, .2, 8), P.black, -1.2, 3.75, 1.36, Math.PI / 2); add('core', 'body', cyl(.24, .2, 8), P.black, 1.2, 3.75, 1.36, Math.PI / 2); // small ports
+  add('core', 'glow', bbxRim(.2, .26, .04, 12), P.G, -1.2, 3.75, 1.44); add('core', 'glow', bbxRim(.2, .26, .04, 12), P.G, 1.2, 3.75, 1.44);
+  add('core', 'body', bbxSlab(.55, 1.2, .4, .08, .04), P.plumD, 1.62, 4.95, 1.0); for (let k = 0; k < 3; k++) add('core', 'body', bbxSlab(.12, .95, .12, .03, .02), P.grey, 1.48 + k * .14, 4.95, 1.22); // slot grille
+  add('core', 'glow', bar(.12, .7), P.C, 1.95, 4.95, 1.0);
+  // back armour: two worn plates, a dark vent with pink slats, a cyan service light
+  for (const x of [-2.4, 2.4]) add('core', 'body', bbxSlab(3.9, 3.5, .4, [.5, .5, .3, .3], .07), P.pink, x, 2.75, -1.35);
+  add('core', 'body', bbxSlab(1.0, 3.0, .3, .15, .05), P.black, 0, 2.6, -1.3);
+  for (let k = 0; k < 5; k++) add('core', 'glow', bar(.7, .1), P.G, 0, 1.6 + k * .45, -1.47);
+  add('core', 'glow', bar(1.2, .12), P.C, -2.4, 4.25, -1.58); add('core', 'glow', bar(.6, .12), P.G, 2.6, 1.3, -1.58);
+  // ---------- WOOFERS: an octagonal armour frame, a dark inner surround, the glow rim, the cone (+ its dust cap), two white tabs on the rim
+  for (const [pc, x, s] of [['wooferL', -2.65, -1], ['wooferR', 2.65, 1]]) { const y = 2.85;
+    add(pc, 'body', bbxFrame(3.7, 3.8, [.95, .95, .8, .8], 1.62, .6, .08, 20), P.pink, x, y, 1.15);
+    add(pc, 'body', new THREE.RingGeometry(1.34, 1.66, 20, 1), P.plumD, x, y, 1.2);
+    add(pc, 'glow', bbxHotRim(1.34, 1.52, .1, 30, P.G, P.GH), 0, x, y, 1.26);
+    add(pc, 'body', rings(bbxCone(1.38, .9, 16), P.cone, P.coneL, 1), 0, x, y, 1.08);
+    add(pc, 'body', rings(new THREE.SphereGeometry(.42, 12, 4, 0, Math.PI * 2, 0, Math.PI * .4).rotateX(Math.PI / 2), P.dome, P.domeL, 2), 0, x, y, .96);
+    for (const a of [Math.PI * .5 - s * .5 + (s > 0 ? Math.PI : 0), Math.PI * 1.08]) add(pc, 'glow', bar(.16, .3, .06), P.GH, x + Math.cos(a) * 1.7, y + Math.sin(a) * 1.7, 1.47, 0, 0, a);
+    add(pc, 'glow', bar(.5, .1), P.G, x + s * .9, y - 1.62, 1.46); }
+  // ---------- TOP TWEETERS: square pods, a dark baffle, a domed tweeter, a glow ring
+  for (const [pc, x] of [['tweeterL', -2.95], ['tweeterR', 2.75]]) { const y = 5.6;
+    add(pc, 'body', bbxSlab(1.75, 1.75, 1.0, .3, .08), P.pink, x, y, .55);
+    add(pc, 'body', bbxFrame(1.45, 1.45, .2, .6, .3, .03, 12), P.plumD, x, y, 1.02);
+    add(pc, 'body', rings(bbxCone(.56, .4, 12), P.dome, P.cone, 1), 0, x, y, 1.1);
+    add(pc, 'glow', bbxHotRim(.47, .58, .06, 20, P.G, P.GH), 0, x, y, 1.16); }
+  // ---------- SIDE TWEETER (front-left, low)
+  add('sideTw', 'body', bbxSlab(1.7, 2.1, 1.6, [.3, .1, .1, .45], .08), P.pink, -5.05, 1.65, .4);
+  add('sideTw', 'body', bbxFrame(1.4, 1.5, .3, .62, .3, .03, 12), P.plumD, -5.05, 1.65, 1.15);
+  add('sideTw', 'body', rings(bbxCone(.6, .5, 12), P.dome, P.cone, 1), 0, -5.05, 1.65, 1.2);
+  add('sideTw', 'glow', bbxHotRim(.5, .62, .06, 20, P.G, P.GH), 0, -5.05, 1.65, 1.28);
+  // ---------- SIDE BLOCK (upper-left): an armour block, pink vent slats, a cyan pill light + a button, the diamond, a cyan strip
+  add('sideBlock', 'body', bbxSlab(1.7, 2.0, 2.2, [.1, .1, .1, .4], .08), P.pinkL, -5.05, 3.65, .05);
+  add('sideBlock', 'body', bbxSlab(2.0, 2.3, 2.3, [.1, .1, .3, .5], .08), P.pink, -4.6, 5.75, -.35);
+  for (let k = 0; k < 3; k++) add('sideBlock', 'glow', bar(.9, .12), P.G, -5.05, 4.2 - k * .24, 1.18);
+  add('sideBlock', 'body', cyl(.22, .2, 12), P.plumD, -5.4, 3.25, 1.15, Math.PI / 2); add('sideBlock', 'glow', bbxRim(.14, .2, .03, 10), P.G, -5.4, 3.25, 1.26);
+  add('sideBlock', 'glow', bar(.14, .5), P.C, -4.85, 3.25, 1.17);
+  { const sh = new THREE.Shape(); sh.moveTo(0, .28); sh.lineTo(.2, 0); sh.lineTo(0, -.28); sh.lineTo(-.2, 0); sh.closePath(); const ho = new THREE.Path(); ho.moveTo(0, .16); ho.lineTo(-.1, 0); ho.lineTo(0, -.16); ho.lineTo(.1, 0); ho.closePath(); sh.holes.push(ho);
+    add('sideBlock', 'glow', new THREE.ShapeGeometry(sh), P.GH, -4.65, 6.1, .83); }
+  add('sideBlock', 'glow', bar(1.1, .16), P.C, -4.65, 5.05, .83);
+  // ---------- RIGHT POD (the right flank): a dark block, pink vertical slats
+  add('podR', 'body', bbxSlab(1.0, 2.6, 2.2, [.3, .1, .1, .3], .08), P.plum, 4.65, 2.1, -.1);
+  add('podR', 'body', bbxSlab(.9, 1.6, .3, .12, .04), P.pink, 4.72, 2.1, 1.0);
+  for (let k = 0; k < 3; k++) add('podR', 'glow', bar(.11, 1.0), P.G, 4.5 + k * .22, 2.1, 1.17);
+  add('podR', 'glow', bar(.5, .12), P.G, 4.7, .9, 1.0);
+  // ---------- SCREEN: a framed panel, the glass, the equalizer bars, grid lines, a pink strip along the top
+  add('screen', 'body', bbxSlab(2.9, 2.0, .7, [.12, .12, .35, .35], .07), P.pinkL, 0, 5.15, .85);
+  add('screen', 'body', bbxSlab(2.45, 1.5, .2, .08, .03), P.black, 0, 5.12, 1.18);
+  add('screen', 'glass', new THREE.PlaneGeometry(2.2, 1.28), P.glass, 0, 5.12, 1.29);
+  add('screen', 'glow', bar(2.2, .1), P.G, 0, 6.0, 1.08);
+  { const H = [.18, .3, .25, .45, .38, .62, .5, .82, .58, .95, .7, .5, .64, .4, .3, .22];
+    H.forEach((h, i) => { const x = -.94 + i * .125, hh = h * .95; add('screen', 'glow', new THREE.PlaneGeometry(.075, hh), i % 5 === 3 ? P.C : P.G, x, 4.55 + hh / 2, 1.31); });
+    for (let k = 0; k < 4; k++) add('screen', 'glow', new THREE.PlaneGeometry(2.1, .012), 0x1a4a66, 0, 4.6 + k * .3, 1.3);
+    add('screen', 'glow', new THREE.PlaneGeometry(.35, .2), 0x245a78, .8, 5.55, 1.305); }
+  // ---------- CASSETTE DECK: a light frame, the dark window, the cassette's glowing outline + label, the two reels (own bones: they spin)
+  add('cassette', 'body', bbxSlab(2.25, 1.55, .5, .15, .06), P.pinkL, 0, 2.75, 1.1);
+  add('cassette', 'body', bbxSlab(1.85, 1.0, .2, .08, .03), P.black, 0, 2.7, 1.28);
+  add('cassette', 'glass', new THREE.PlaneGeometry(1.7, .85), P.glass, 0, 2.7, 1.4);
+  { const sh = bbxCham(1.4, .62, .08), ho = new THREE.Path(); ho.moveTo(-.64, -.25); ho.lineTo(.64, -.25); ho.lineTo(.64, .25); ho.lineTo(-.64, .25); ho.closePath(); sh.holes.push(ho);
+    add('cassette', 'glow', new THREE.ShapeGeometry(sh), P.G, 0, 2.72, 1.41); add('cassette', 'glow', new THREE.PlaneGeometry(.5, .14), P.GH, 0, 2.62, 1.415); }
+  for (const [pc, x] of [['reelL', -.38], ['reelR', .38]]) { add(pc, 'glow', bbxRim(.1, .16, .02, 16), P.GH, x, 2.8, 1.41);
+    for (let k = 0; k < 3; k++) add(pc, 'glow', new THREE.PlaneGeometry(.03, .14), P.G, x + Math.cos(k * 2.09) * .06, 2.8 + Math.sin(k * 2.09) * .06, 1.415, 0, 0, k * 2.09 + Math.PI / 2); }
+  for (let k = 0; k < 4; k++) add('cassette', 'body', bbxSlab(.26, .12, .12, .03, .02), k ? P.plumD : P.grey, -.6 + k * .38, 3.4, 1.28);
+  // ---------- BADGE: a dark plate, the triangle logo (outline + inner), cyan side bars, pink strips under it
+  add('badge', 'body', bbxSlab(1.4, 1.1, .4, .12, .05), P.pinkD, -.15, 1.25, 1.2);
+  add('badge', 'body', bbxSlab(1.05, .8, .15, .06, .03), P.black, -.15, 1.3, 1.4);
+  { const tri = (s, w) => { const sh = new THREE.Shape(); sh.moveTo(-s, s * .6); sh.lineTo(s, s * .6); sh.lineTo(0, -s * .9); sh.closePath(); const ho = new THREE.Path(); const t = s - w; ho.moveTo(-t, t * .6 + w * .1); ho.lineTo(0, -t * .9 + w * .2); ho.lineTo(t, t * .6 + w * .1); ho.closePath(); sh.holes.push(ho); return new THREE.ShapeGeometry(sh); };
+    add('badge', 'glow', tri(.26, .06), P.GH, -.15, 1.32, 1.48); add('badge', 'glow', tri(.1, .035), P.G, -.15, 1.32, 1.48); }
+  add('badge', 'glow', bar(.08, .55), P.C, -.82, 1.3, 1.36); add('badge', 'glow', bar(.08, .55), P.C, .52, 1.3, 1.36);
+  add('badge', 'glow', bar(1.1, .09), P.G, -.15, .78, 1.42); add('badge', 'glow', bar(1.1, .09), P.G, -.15, .6, 1.38);
+  // ---------- FADERS: a dark block, four slots, four caps (at different heights)
+  add('faders', 'body', bbxSlab(.95, 1.15, .5, .1, .05), P.plum, 1.45, 1.15, 1.1);
+  [.2, -.12, .1, -.2].forEach((o, k) => { const x = 1.15 + k * .2; add('faders', 'body', bbxSlab(.06, .85, .1, .02, .01), P.black, x, 1.15, 1.36); add('faders', 'body', bbxSlab(.15, .12, .14, .03, .02), P.grey, x, 1.15 + o, 1.42); });
+  add('faders', 'glow', bar(.75, .08), P.G, 1.45, .5, 1.3);
+  // ---------- HANDLE: two angled arms (armour knuckles + a cyan light at each joint) and the bar with its pink light tube
+  for (const [pc, x, s] of [['armL', -2.35, -1], ['armR', 2.0, 1]]) {
+    add(pc, 'body', bbxSlab(.9, .9, 1.1, .25, .07), P.pinkL, x, 6.4, -.35);                                       // base knuckle
+    add(pc, 'body', bbxSlab(.62, 1.6, .8, [.1, .1, .2, .2], .06), P.pink, x - s * .15, 7.25, -.35, 0, 0, s * .32);   // the riser, leaning in
+    add(pc, 'body', bbxSlab(1.0, .95, 1.0, [.15, .15, .4, .15].map((v, i) => s < 0 ? [.15, .15, .15, .4][i] : v), .07), P.pinkL, x - s * .55, 8.15, -.35); // the top knuckle
+    add(pc, 'glow', bar(.1, .35), P.C, x - s * .05, 6.95, .1, 0, 0, s * .32); }
+  add('bar', 'body', bbxSlab(3.1, .62, .85, .15, .06), P.plumD, -.17, 8.15, -.35);
+  add('bar', 'glow', bar(2.7, .2, .1), P.G, -.17, 8.15, .12); add('bar', 'glow', bar(2.5, .06, .05), P.GH, -.17, 8.15, .18);
+  // ---------- ANTENNA: a socket, three telescoping stages, a tip knob
+  add('ant0', 'body', cyl(.2, .5, 10), P.plumD, -4.55, 7.05, -.5); add('ant0', 'body', cyl(.09, 1.3, 8), P.black, -4.55, 7.8, -.5);
+  add('ant1', 'body', cyl(.065, 1.2, 8), P.plum, -4.55, 8.7, -.5); add('ant2', 'body', cyl(.045, 1.2, 8), P.black, -4.55, 9.6, -.5); add('ant2', 'body', cyl(.1, .22, 8), P.plumD, -4.55, 10.2, -.5);
+  // ---------- CABLES: ribbed hoses (ribs = alternating ring colours), coiling off the left top, the right flank, and out across the floor in front
+  const hose = (pc, pts, r, col) => { const cv = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), seg = Math.max(14, cv.getLength() * 4.5 | 0), g = new THREE.TubeGeometry(cv, seg, r, 4, false).toNonIndexed();
+    const n = g.attributes.position.count, c = new Float32Array(n * 3), uv = g.attributes.uv, A = new THREE.Color(col), B = new THREE.Color(col).multiplyScalar(.45); for (let i = 0; i < n; i++) { const k = Math.floor(uv.getX(i) * seg * 1.5 + .5) % 2 ? A : B; c[i * 3] = k.r; c[i * 3 + 1] = k.g; c[i * 3 + 2] = k.b; }
+    g.setAttribute('color', new THREE.BufferAttribute(c, 3)); add(pc, 'body', g, 0); };
+  hose('cableL', [[-3.9, 6.0, -.6], [-5.4, 6.4, -.5], [-6.2, 5.2, -.2], [-6.1, 3.6, .2], [-5.9, 2.6, .5], [-5.6, 2.4, .7]], .17, P.pinkD);
+  hose('cableR', [[4.2, 4.4, -.6], [5.3, 4.2, -.3], [5.6, 3.0, .1], [5.4, 1.6, .4], [5.0, 1.1, .6]], .16, P.pinkD);
+  hose('cableF', [[.2, .55, 1.3], [.5, .3, 2.2], [1.6, .2, 2.6], [3.0, .18, 2.3], [3.6, .18, 1.9]], .15, P.pinkD);
+  // ---------- merge by material, rig it
+  const root = new THREE.Group(); root.name = 'boombox'; root.scale.setScalar(BBX.S);
+  const bones = {}, list = BBX_PIECES.map(n => { const b = new THREE.Bone(); b.name = 'bbx_' + n; bones[n] = b; return b; });
+  for (const n of BBX_PIECES) { const [par, pv] = BBX_RIG[n], b = bones[n], pp = par ? BBX_RIG[par][1] : [0, 0, 0]; b.position.set(pv[0] - pp[0], pv[1] - pp[1], pv[2] - pp[2]); if (par) bones[par].add(b); }
+  const holder = new THREE.Group(); holder.add(bones.root); holder.updateMatrixWorld(true); const skel = new THREE.Skeleton(list);
+  const mats = bbxMats(wear), meshes = {}; let tris = 0;
+  for (const k of ['body', 'glow', 'glass']) { if (!L[k].length) continue; const g = mergeGeometries(L[k], false); L[k].forEach(x => x.dispose()); g.computeBoundingSphere();
+    const m = new THREE.SkinnedMesh(g, mats[k]); m.name = 'bbx_' + k; m.frustumCulled = false; m.castShadow = k === 'body'; m.receiveShadow = k === 'body'; holder.add(m); m.bind(skel, new THREE.Matrix4()); meshes[k] = m; tris += g.attributes.position.count / 3; }
+  root.add(holder); const rest = {}; for (const n of BBX_PIECES) rest[n] = [bones[n].position.clone(), bones[n].quaternion.clone()];
+  const K = { root, holder, bones, rest, meshes, mats, skel, tris: Math.round(tris), draws: Object.keys(meshes).length, ms: Math.round(performance.now() - t0) };
+  return K; }
+function bbxMats(wear) { if (BBX.mats) return BBX.mats;
+  const body = new THREE.MeshStandardMaterial({ vertexColors: true, map: wear, roughness: .62, metalness: .15 });
+  // the wear map in box-projected model space (every face gets its scratches, at ~2 repeats per metre), not the extrusions' own uvs
+  body.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n vec3 bbxP = position * .2; vec3 bbxN = abs(normal);\n#ifdef USE_MAP\n vMapUv = bbxN.x > bbxN.y && bbxN.x > bbxN.z ? bbxP.zy : bbxN.y > bbxN.z ? bbxP.xz : bbxP.xy;\n#endif'); };
+  body.customProgramCacheKey = () => 'bbxbody';
+  const glow = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide });
+  glow.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= 1.9;'); }; glow.customProgramCacheKey = () => 'bbxglow';
+  const glass = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .08, metalness: .6, transparent: false });
+  return (BBX.mats = { body, glow, glass }); }
+/* pose: explode k (0..1) pushes each piece out along its kit offset */
+function bbxPose(K, ex = 0) { for (const n of BBX_PIECES) { const b = K.bones[n], r = K.rest[n], o = BBX_RIG[n][2]; b.position.copy(r[0]); b.quaternion.copy(r[1]); if (o && ex) b.position.add(_bbxV.set(o[0], o[1], o[2]).multiplyScalar(ex)); } }
+const _bbxV = new THREE.Vector3();
+// ================================================================ GAME HOOKS (the sandbox, the perf panel). Everything above is the pure kit.
+function bbxSandbox() { if (BBX.built) return; BBX.built = true; const c = BBX.at, g = new THREE.Group(); g.position.copy(c); scene.add(g); BBX.g = g;
+  const dark = new THREE.MeshStandardMaterial({ color: 0x1d1820, roughness: .55, metalness: .4 }), pinkL = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff2bd6).multiplyScalar(1.6), toneMapped: false });
+  const room = new THREE.Mesh(new THREE.CylinderGeometry(9, 9, 7, 20, 1, true), new THREE.MeshStandardMaterial({ color: 0x141118, roughness: .9, metalness: .1, side: THREE.BackSide })); room.position.y = 3.5; g.add(room);
+  const fl = new THREE.Mesh(new THREE.CircleGeometry(9, 32), new THREE.MeshStandardMaterial({ color: 0x1a171e, roughness: .45, metalness: .5 })); fl.rotation.x = -Math.PI / 2; fl.position.y = .01; fl.receiveShadow = true; g.add(fl);
+  const tt = new THREE.Mesh(new THREE.CylinderGeometry(.82, .88, .12, 40), dark); tt.position.y = .06; tt.receiveShadow = true; g.add(tt); BBX.tt = tt;
+  const tl = new THREE.Mesh(new THREE.TorusGeometry(.85, .012, 4, 64), pinkL); tl.rotation.x = Math.PI / 2; tl.position.y = .1; g.add(tl);
+  const K = bbxKit(); BBX.kit = K; K.root.position.y = .12; g.add(K.root);
+  K.meshes.body.onBeforeRender = () => bbxFrame1();
+  if (typeof STATIC !== 'undefined') STATIC.push({ min: new THREE.Vector3(c.x - 8, c.y - 1, c.z - 8), max: new THREE.Vector3(c.x + 8, c.y + .02, c.z + 8), m: null, surf: 'metal' });
+  if (typeof player !== 'undefined' && player.pos) { player.pos.set(c.x + 1.6, c.y + .1, c.z + 2.6); if (player.vel) player.vel.set(0, 0, 0); }
+  console.log('boombox kit', K.tris, 'tris', K.draws, 'draws', K.ms, 'ms'); }
+let _bbxT = 0;
+function bbxFrame1() { const now = performance.now(), dt = Math.min(.05, _bbxT ? (now - _bbxT) / 1000 : 0); _bbxT = now; const K = BBX.kit; if (!K) return;
+  if (BBX.turn) BBX.spin += dt * .45; K.root.rotation.y = BBX.spin; if (BBX.tt) BBX.tt.rotation.y = BBX.spin;
+  const ex = BBX.explode; if (ex !== BBX._ex) { BBX._ex = ex; bbxPose(K, ex); } }
+function bbxCam(cam) { const g = BBX.g; if (!g) return; const o = g.position, v = BBX.view;
+  if (v === 'FRONT') { cam.position.set(o.x - .05, o.y + .62, o.z + 1.6); cam.lookAt(o.x - .02, o.y + .53, o.z); } else { cam.position.set(o.x + .25, o.y + .95, o.z + 1.65); cam.lookAt(o.x - .03, o.y + .5, o.z); } }
+function boomboxTick(dt) { if (!BBX.sb) return; try { bbxSandbox(); if (typeof DBG !== 'undefined') { if (BBX.view !== 'FREE') DBG.camHook = bbxCam; else if (DBG.camHook === bbxCam) DBG.camHook = null; } } catch (e) { if (!BBX.err++) console.warn('boombox', e); } }
+setTimeout(() => { if (typeof perfRow !== 'function') return;
+  const sw = (lbl, get, set) => { const b = document.createElement('button'), lb = () => b.textContent = lbl + ' ' + get(); lb(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); set(); lb(); }); perfRow('MISC', b); };
+  sw('BOOMBOX TURNTABLE', () => BBX.turn ? 'ON' : 'OFF', () => { BBX.turn = !BBX.turn; });
+  sw('BOOMBOX VIEW', () => BBX.view, () => { const V = ['TURN', 'FRONT', 'FREE']; BBX.view = V[(V.indexOf(BBX.view) + 1) % V.length]; if (BBX.view === 'FRONT') { BBX.turn = false; BBX.spin = 0; } });
+  sw('BOOMBOX PIECES', () => BBX.explode ? 'EXPLODED' : 'ASSEMBLED', () => { BBX.explode = BBX.explode ? 0 : 1; });
+  const d = document.createElement('button'); d.textContent = 'BOOMBOX (?sb=boombox)'; d.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); location.href = './index.html?sb=boombox&go=1'; }); perfRow('MISC', d);
+  if (window.JAX) window.JAX.bbx = { BBX, bbxKit, bbxPose }; }, 0);
