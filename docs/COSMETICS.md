@@ -215,7 +215,9 @@ THE RL-STYLE MIX (Colin, Dec 6 2026, section 3), one build each:
     (stat tag / glow tier / animated), the locker's finish row. (BUILT, build 1003.)
 11. DIRECT-DROP CRATES + EARNING (3.6, 3.10): SCORE_EVENTS + callouts, XP, levels, a server-rolled drop per level-up (daily drop cap,
     per-run XP max, rate limits), the score screen. A level-up drop gives the item (any rarity); premium BLUEPRINTS (Exotic, Black Market, HOLO / VOID, animated / glow-3,
-    later heroes) drop separately at a small chance, built with CREDITS or a lot of SCRAP; non-premium blueprints players already hold become owned items.
-12. THE CRATE CINEMATIC + EQUIP MOMENT: build-up, rarity reveal, title-stage camera, her pose with the new item, sound.
+    later heroes) drop separately at a small chance, built with CREDITS or a lot of SCRAP; non-premium blueprints players already hold become owned items. (BUILT, build 1013:
+    08d_score.js + supabase/schema.sql STEP 11; tunables in the `earn_rules` table, docs/SUPABASE.md.)
+12. THE CRATE CINEMATIC + EQUIP MOMENT: build-up, rarity reveal, title-stage camera, her pose with the new item, sound. (BUILT, build 1012, 08c_cine.js;
+    her reaction poses still to come.)
 13. SHOP + SEASON PASS for CREDITS: tiers, free + paid track, PASS XP, weekly challenges incl. co-op ones. CREDITS land with the iOS app.
 14. (LATER / OPTIONAL, server switch OFF) THE PAID CRATE with all of 3.7's rules. We may never turn it on.

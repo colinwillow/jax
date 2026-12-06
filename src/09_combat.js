@@ -138,7 +138,7 @@ function slamCarveEnd() { const t0 = performance.now(); if (SLB.sids.size) { col
 setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) return; const b = document.createElement('button'); row.appendChild(b);
   const lbl = () => b.textContent = 'SLAM BREAKS BLOCKS ' + (SLB.on ? 'ON (crush down through buildings)' : 'OFF'); lbl();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SLB.on = !SLB.on; try { localStorage.setItem('jax.slamblk2', SLB.on ? '1' : '0'); } catch (er) {} lbl(); }); }, 0);
-function slamImpact(p, h = 1) {
+function slamImpact(p, h = 1) { cyScore('slam', { h }); /* (1013) the score bus (08d): wall-run slams + multi-kill slams */
   const pl = GF.local ? p.clone() : null; if (pl) gfW(p, p); // (build 238) called from her local frame: the crater digs along HER down (pl), everything else at the world point p
   const k = clamp((h - SLAM.lowH) / (SLAM.highH - SLAM.lowH), 0, 1), RR = SLAM.R * (1 + k * 1.6);
   warpSlam(p, k); voxWarpSlam(p, k); /* GRID WARP (03b): the slam hits the grid; (build 278) the voxel planet's too (02b) */

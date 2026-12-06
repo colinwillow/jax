@@ -588,7 +588,7 @@ comboEl.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-to
 comboEl.innerHTML = '<span></span><div style="margin:3px auto 0;width:70px;height:2px;background:rgba(255,255,255,.15)"><div style="height:100%;background:currentColor"></div></div>';
 document.body.appendChild(comboEl);
 const comboTxt = comboEl.firstElementChild, comboBar = comboEl.lastElementChild.firstElementChild;
-function comboKill(p) { COMBO.n = COMBO.t > 0 ? COMBO.n + 1 : 1; COMBO.t = COMBO.win; COMBO.best = Math.max(COMBO.best, COMBO.n); const lv = comboLv();
+function comboKill(p) { COMBO.n = COMBO.t > 0 ? COMBO.n + 1 : 1; COMBO.t = COMBO.win; COMBO.best = Math.max(COMBO.best, COMBO.n); cyScore('kill', { n: COMBO.n }); /* (1013) the score bus (08d) */ const lv = comboLv();
   if (COMBO.n >= 2) { comboTxt.textContent = 'COMBO ×' + COMBO.n; const col = ['#ffffff', '#9ae8ff', '#4ab0ff', '#7ac8ff'][lv];
     comboEl.style.color = col; comboEl.style.textShadow = lv >= 2 ? `0 0 8px ${col},0 0 18px #1a6aff,0 1px 2px #000` : `0 0 6px ${col},0 1px 2px #000`;
     comboEl.animate([{ transform: `translateX(-50%) scale(${1.25 + lv * .1})` }, { transform: 'translateX(-50%) scale(1)' }], { duration: 180 });

@@ -113,3 +113,21 @@ Success: one row, `CYANIDE schema ready: 106 items (81 finishes, 1 not for sale)
   chrome, neon, holo, toxic, void. Give them by codes / gifts exactly like other items: item_ids `{hat_top:holo}`.
 - MODIFIERS: codes and gifts now have a **mods** column, applied to every item they give: `{anim}` (animated), `{glow1}` / `{glow2}` / `{glow3}`
   (brighter glow tiers), `{stat}` (a tag counting KOs while it's worn). Combine them: `{anim,glow2,stat}`. Never balance.
+
+## Build 1013: run the schema AGAIN (Colin) -- EARNING (points -> XP -> levels -> drops)
+Same as before: SQL Editor > + New query > paste the whole of `supabase/schema.sql` > Run.
+Success: one row ending `... gifts ready, earning ready (levels: 0 players)`.
+Until it is run, the game still works; after a run the score screen just says the server didn't answer, and crates open the old way.
+What it adds (docs/COSMETICS.md 3.6 + 3.10):
+- `player_xp` (XP, level, banked drops) and `runs` (each run's server-stamped start, what the phone claimed, what was granted, its event tally).
+  Both read-only to players, row-level security on.
+- `cos_run_start` / `cos_run_end`: the server BOUNDS the phone's points: at most `xp_per_min` x the run's minutes, `run_max` per run, and a
+  daily cap (`day_solo` / `day_online`). Each level-up pays a crate, at most `drops_day` a day; the rest are BANKED and pay out on later days.
+  Every 5th level's crate is VERY RARE or better, every 10th IMPORT or better. A premium BLUEPRINT (exotic / black market / holo / void) can
+  drop after a 2+ minute run (`bp_chance`, max 1 a day).
+- Crates now give the ITEM directly (any rarity, by the published odds, nudged up 1 % a level on Very Rare+, max +50 %). Blueprints players
+  already hold that are NOT premium become owned items (safe to re-run). Premium blueprints build for 4 x the rarity's SCRAP cost.
+- The 10-minute crate is gone (levels replace it); the daily first-play crate stays.
+- **Tuning without code:** Table Editor > `earn_rules` (one row): `xp_per_min`, `run_max`, `day_solo`, `day_online`, `win_bonus`,
+  `floor_per_min`, `floor_max`, `drops_day`, `runs_hour`, `bp_chance`, and the level curve `lvl_base` + `lvl_step` x (level - 1), up to `lvl_max`.
+  (The game's score screen draws the XP bar with the default curve; if you change the curve, tell us and we update the display.)

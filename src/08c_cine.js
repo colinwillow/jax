@@ -178,7 +178,8 @@ function cineWear(it) { COS.eq[it.slot] = it.id; cosApply(it.slot); LOCK.tmp = i
 function cineCard() { const O = CINE.O, r = O.res, it = CINE.it, R = LKRAR[r.rarity] || LKRAR.common, nm = it ? it.name : r.item_id;
   if (r.duplicate) lkCard({ rc: R[1], em: 'DUPLICATE', b: nm, i: R[0] + ' · you have it already · +' + r.scrap + ' SCRAP' });
   else if (r.blueprint_id) lkCard({ rc: R[1], em: 'BLUEPRINT', b: nm, i: R[0] + ' · ' + String(r.series || '').toUpperCase() + ' SERIES · build it with SCRAP', item: it, bp: r.blueprint_id });
-  else lkCard({ rc: R[1], em: r.test ? 'TEST DROP' : 'NEW ITEM', b: nm, i: R[0] + (r.test ? ' · cinematic test (not kept)' : ' · it\'s yours'), item: it, owned: !r.test }); }
+  else { if (!r.test && it) try { ACCT.owned.add(it.id); } catch (e) {} /* a direct drop: hers now (the server already wrote it; the next sync agrees) */
+  lkCard({ rc: R[1], em: r.test ? 'TEST DROP' : 'NEW ITEM', b: nm, i: R[0] + (r.test ? ' · cinematic test (not kept)' : ' · it\'s yours'), item: it, owned: !r.test }); } }
 
 // ---------------------------------------------------------------- THE CAMERA (from 10_update, after the title camera is placed): blends into the shots
 function cineCam(dt) { const want = CINE.on && CINE.tune.cam ? 1 : 0; CINE.camK = damp(CINE.camK || 0, want, want ? 3.2 : 2.6, dt); const k = cineE(CINE.camK); if (k < .002) return;

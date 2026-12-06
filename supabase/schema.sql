@@ -572,4 +572,213 @@ revoke execute on function public.cos_claim_gifts() from public, anon;
 grant execute on function public.cos_redeem(text) to authenticated;
 grant execute on function public.cos_claim_gifts() to authenticated;
 
-select 'CYANIDE schema ready: ' || (select count(*) from public.items) || ' items (' || (select count(*) from public.items where finish is not null) || ' finishes, ' || (select count(*) from public.items where not_for_sale) || ' not for sale), ' || (select count(*) from public.crate_series) || ' crate series, shop: ' || jsonb_array_length((public.cos_shop())->'daily') || ' daily + ' || jsonb_array_length((public.cos_shop())->'featured') || ' featured, gifts ready' as result;
+-- ================================================================ STEP 11: EARNING (build 1013, docs/COSMETICS.md 3.6 + 3.10)
+-- POINTS (counted on the phone) -> XP -> LEVELS -> a DROP per level-up. The phone only REPORTS a run's points; the server BOUNDS them
+-- (it never trusts the number): the run's start is stamped HERE, so its length is known; XP <= a per-minute rate x the run's minutes,
+-- <= a per-run maximum, <= a DAILY cap (solo lower than online / co-op). DROPS ARE CAPPED PER DAY whatever XP is claimed: level-ups past
+-- the cap are BANKED (pending) and paid out on later days, so a faked score buys no extra rolls, only an honest heavy player's number.
+-- The SERVER rolls every drop (cos_open). Level-up crates give the ITEM directly, any rarity (published odds); every 5th level's crate is
+-- VERY RARE or better, every 10th IMPORT or better. Premium BLUEPRINTS (exotic / black market / holo / void) are a separate small-chance
+-- drop after a run of 2+ minutes, max 1 a day, built with a lot of SCRAP (4 x the build cost; CREDITS later).
+create table if not exists public.player_xp (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  xp bigint not null default 0 check (xp >= 0),         -- total, ever
+  level integer not null default 1 check (level >= 1),
+  pending integer not null default 0 check (pending >= 0),  -- level-up drops banked past the daily cap
+  updated_at timestamptz not null default now()
+);
+alter table public.player_xp enable row level security;
+drop policy if exists "xp: read own" on public.player_xp;
+create policy "xp: read own" on public.player_xp for select to authenticated using (user_id = (select auth.uid()));
+revoke all on table public.player_xp from anon, authenticated;
+grant select on table public.player_xp to authenticated;
+
+create table if not exists public.runs (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  mode text not null default 'solo',
+  started_at timestamptz not null default now(),          -- stamped by the server
+  ended_at timestamptz,
+  claimed integer,                                        -- what the phone said
+  granted integer,                                        -- what the server allowed
+  won boolean not null default false,
+  events jsonb not null default '{}'                      -- the event tally (plausibility log)
+);
+create index if not exists runs_user_time on public.runs (user_id, started_at);
+alter table public.runs enable row level security;
+drop policy if exists "runs: read own" on public.runs;
+create policy "runs: read own" on public.runs for select to authenticated using (user_id = (select auth.uid()));
+revoke all on table public.runs from anon, authenticated;
+grant select on table public.runs to authenticated;
+
+-- a crate can carry a minimum rarity (the milestone levels) and say where it came from
+alter table public.crates_owned add column if not exists min_sort integer not null default 0;
+
+-- the tunables, one row (readable, so the client can show the honest numbers)
+create table if not exists public.earn_rules (
+  id boolean primary key default true check (id),
+  xp_per_min integer not null default 900,       -- the most XP a minute of play can earn
+  run_max integer not null default 20000,        -- the most XP one run can earn
+  day_solo integer not null default 15000,       -- the daily XP cap, solo / story
+  day_online integer not null default 30000,     -- the daily XP cap, online / co-op
+  win_bonus integer not null default 300,
+  floor_per_min integer not null default 25,     -- the time-played floor (a rough run still moves the bar) ...
+  floor_max integer not null default 300,        -- ... up to this
+  drops_day integer not null default 8,          -- level-up drops paid per day (the rest are banked)
+  runs_hour integer not null default 30,
+  bp_chance numeric not null default 0.04,       -- a premium blueprint after a 2+ minute run, max 1 a day
+  lvl_base integer not null default 1000, lvl_step integer not null default 150, lvl_max integer not null default 4000
+);
+alter table public.earn_rules enable row level security;
+drop policy if exists "rules: anyone reads" on public.earn_rules;
+create policy "rules: anyone reads" on public.earn_rules for select to anon, authenticated using (true);
+revoke all on table public.earn_rules from anon, authenticated;
+grant select on table public.earn_rules to anon, authenticated;
+insert into public.earn_rules (id) values (true) on conflict (id) do nothing;
+
+-- premium = the blueprint tier
+create or replace function public.cos_premium(p_item text) returns boolean language sql stable set search_path = '' as $$
+  select exists (select 1 from public.items i where i.id = p_item and (i.rarity in ('exotic', 'black market') or i.finish in ('holo', 'void')));
+$$;
+create or replace function public.cos_level_need(p_level int) returns int language sql stable set search_path = '' as $$
+  select least(r.lvl_max, r.lvl_base + r.lvl_step * (greatest(p_level, 1) - 1)) from public.earn_rules r;
+$$;
+
+-- RUN START: the server stamps the start (rate-limited)
+create or replace function public.cos_run_start(p_mode text default 'solo') returns jsonb language plpgsql security definer set search_path = '' as $$
+declare uid uuid := auth.uid(); n int; rid bigint; m text := case when p_mode in ('solo', 'story', 'robugs', 'coop', 'online') then p_mode else 'solo' end; R record;
+begin
+  if uid is null then raise exception 'not signed in'; end if;
+  select * into R from public.earn_rules;
+  select count(*) into n from public.runs where user_id = uid and started_at > now() - interval '1 hour';
+  if n >= R.runs_hour then return jsonb_build_object('ok', false, 'why', 'too many runs this hour'); end if;
+  insert into public.runs (user_id, mode) values (uid, m) returning id into rid;
+  insert into public.player_xp (user_id) values (uid) on conflict (user_id) do nothing;
+  return jsonb_build_object('ok', true, 'run', rid, 'mode', m);
+end; $$;
+
+-- RUN END: bound the claim, add the XP, level up, pay drops (capped per day, the rest banked), maybe a premium blueprint
+create or replace function public.cos_run_end(p_run bigint, p_points int, p_won boolean default false, p_events jsonb default '{}') returns jsonb language plpgsql security definer set search_path = '' as $$
+declare uid uuid := auth.uid(); R record; ru record; secs numeric; mins numeric; xp int; capd int; day_used bigint; fl int; px record; lvl int; tot bigint; need int; ups int := 0;
+  paid int := 0; today int; crates jsonb := '[]'::jsonb; cid bigint; ser text; ms int; bp jsonb := null; it text; bid bigint; xp0 bigint; lv0 int; capped boolean := false; online boolean;
+begin
+  if uid is null then raise exception 'not signed in'; end if;
+  select * into R from public.earn_rules;
+  select * into ru from public.runs where id = p_run and user_id = uid and ended_at is null for update;
+  if not found then raise exception 'no such run'; end if;
+  secs := extract(epoch from now() - ru.started_at); mins := secs / 60.0; online := ru.mode in ('coop', 'online');
+  -- the bounds: rate x minutes, per-run max, daily cap
+  xp := greatest(0, least(coalesce(p_points, 0), floor(R.xp_per_min * mins)::int, R.run_max));
+  if xp < coalesce(p_points, 0) then capped := true; end if;
+  fl := least(R.floor_max, floor(R.floor_per_min * mins)::int); if secs < 20 then xp := 0; fl := 0; end if;
+  xp := xp + fl + case when p_won and secs >= 60 then R.win_bonus else 0 end;
+  select coalesce(sum(granted), 0) into day_used from public.runs where user_id = uid and ended_at > now() - interval '1 day' and (mode in ('coop', 'online')) = online;
+  capd := greatest(0, least(xp, (case when online then R.day_online else R.day_solo end) - day_used::int)); if capd < xp then capped := true; end if; xp := capd;
+  update public.runs set ended_at = now(), claimed = p_points, granted = xp, won = coalesce(p_won, false), events = case when length(coalesce(p_events, '{}')::text) <= 4000 then coalesce(p_events, '{}') else '{}' end where id = ru.id;
+  -- XP + levels
+  insert into public.player_xp (user_id) values (uid) on conflict (user_id) do nothing;
+  select * into px from public.player_xp where user_id = uid for update; xp0 := px.xp; lv0 := px.level;
+  tot := px.xp + xp; lvl := 1; need := public.cos_level_need(1);
+  -- the level from the total (each level needs a little more, flattening out)
+  declare acc bigint := 0; begin loop need := public.cos_level_need(lvl); exit when acc + need > tot; acc := acc + need; lvl := lvl + 1; end loop; end;
+  ups := lvl - px.level;
+  -- drops: today's paid level drops, then pay up to the cap; the rest are banked
+  select count(*) into today from public.crates_owned where user_id = uid and source like 'level%' and earned_at > now() - interval '1 day';
+  for i in 1 .. (ups + px.pending) loop
+    exit when today + paid >= R.drops_day;
+    select id into ser from public.crate_series where active order by random() limit 1; exit when ser is null;
+    -- the milestone floor belongs to the level that earned it (banked ones pay as normal crates)
+    ms := 0; if i <= ups then if (px.level + i) % 10 = 0 then ms := 3; elsif (px.level + i) % 5 = 0 then ms := 2; end if; end if;
+    insert into public.crates_owned (user_id, series, source, min_sort) values (uid, ser, 'level:' || (px.level + least(i, ups)), ms) returning id into cid;
+    crates := crates || jsonb_build_array(jsonb_build_object('id', cid, 'series', ser, 'min_sort', ms)); paid := paid + 1;
+  end loop;
+  update public.player_xp set xp = tot, level = lvl, pending = greatest(0, px.pending + ups - paid), updated_at = now() where user_id = uid;
+  -- a premium BLUEPRINT: a 2+ minute run, max 1 a day, a small chance; the server rolls it
+  if secs >= 120 and xp > 0 and not exists (select 1 from public.blueprints b where b.user_id = uid and b.created_at > now() - interval '1 day' and public.cos_premium(b.item_id)) and random() < R.bp_chance then
+    select i.id into it from public.items i where not i.not_for_sale and public.cos_premium(i.id) and not exists (select 1 from public.inventory v where v.user_id = uid and v.item_id = i.id) order by random() limit 1;
+    if it is not null then insert into public.blueprints (user_id, item_id) values (uid, it) returning id into bid;
+      bp := jsonb_build_object('id', bid, 'item_id', it, 'rarity', (select rarity from public.items where id = it)); end if;
+  end if;
+  return jsonb_build_object('xp_gained', xp, 'xp', tot, 'xp_before', xp0, 'level', lvl, 'level_before', lv0, 'level_ups', ups, 'crates', crates,
+    'pending', greatest(0, px.pending + ups - paid), 'capped', capped, 'blueprint', bp, 'need', public.cos_level_need(lvl),
+    'into', tot - (select coalesce(sum(public.cos_level_need(g)), 0) from generate_series(1, lvl - 1) g));
+end; $$;
+
+-- OPEN, now DIRECT: the crate gives the ITEM (any rarity, by the published odds; a milestone crate's floor); a duplicate turns into SCRAP.
+-- The odds shift up a little with level (+1 % per level on Very Rare and up, at most +50 %), the same for everyone at that level.
+create or replace function public.cos_open(p_crate bigint) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare uid uuid := auth.uid(); c record; r record; tot numeric; x numeric; rr text; it text; dup boolean; val int := 0; lv int; boost numeric;
+begin
+  if uid is null then raise exception 'not signed in'; end if;
+  select * into c from public.crates_owned where id = p_crate and user_id = uid and opened_at is null for update;
+  if not found then raise exception 'no such crate'; end if;
+  select coalesce((select level from public.player_xp where user_id = uid), 1) into lv; boost := 1 + least(.5, (lv - 1) * .01);
+  select sum(v.weight * case when v.sort >= 2 then boost else 1 end) into tot from public.rarity_values v where v.sort >= c.min_sort and exists (select 1 from public.items i where i.series = c.series and i.rarity = v.rarity and not i.not_for_sale);
+  if tot is null then raise exception 'empty series'; end if;
+  x := random() * tot;
+  for r in select v.rarity, v.weight * case when v.sort >= 2 then boost else 1 end as w from public.rarity_values v where v.sort >= c.min_sort and exists (select 1 from public.items i where i.series = c.series and i.rarity = v.rarity and not i.not_for_sale) order by v.sort loop
+    rr := r.rarity; x := x - r.w; exit when x < 0;
+  end loop;
+  select i.id into it from public.items i where i.series = c.series and i.rarity = rr and not i.not_for_sale order by random() limit 1;
+  dup := exists (select 1 from public.inventory v where v.user_id = uid and v.item_id = it);
+  update public.crates_owned set opened_at = now() where id = c.id;
+  if dup then select dup_scrap into val from public.rarity_values where rarity = rr; update public.profiles set scrap = scrap + val where id = uid;
+  else insert into public.inventory (user_id, item_id, source) values (uid, it, 'crate') on conflict (user_id, item_id) do nothing; end if;
+  insert into public.drops_log (user_id, crate_id, item_id, duplicate, scrap_gained) values (uid, c.id, it, dup, val);
+  return jsonb_build_object('item_id', it, 'rarity', rr, 'series', c.series, 'duplicate', dup, 'scrap', val, 'direct', true);
+end; $$;
+
+-- BUILD: premium blueprints cost a LOT of SCRAP (4 x the rarity's build cost); CREDITS come with in-app purchase
+create or replace function public.cos_build(p_blueprint bigint) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare uid uuid := auth.uid(); b record; cost int; have int;
+begin
+  if uid is null then raise exception 'not signed in'; end if;
+  select bp.id, bp.item_id, i.rarity into b from public.blueprints bp join public.items i on i.id = bp.item_id
+    where bp.id = p_blueprint and bp.user_id = uid and bp.built_at is null for update of bp;
+  if not found then raise exception 'no such blueprint'; end if;
+  select build_cost * case when public.cos_premium(b.item_id) then 4 else 1 end into cost from public.rarity_values where rarity = b.rarity;
+  select scrap into have from public.profiles where id = uid for update;
+  if have is null or have < cost then raise exception 'not enough scrap'; end if;
+  update public.profiles set scrap = scrap - cost where id = uid;
+  insert into public.inventory (user_id, item_id, source) values (uid, b.item_id, 'blueprint') on conflict (user_id, item_id) do nothing;
+  update public.blueprints set built_at = now() where id = b.id;
+  return jsonb_build_object('item_id', b.item_id, 'cost', cost, 'scrap', have - cost);
+end; $$;
+
+-- the 10-minute crate is replaced by levels (the daily first-play crate stays)
+create or replace function public.cos_earn(p_reason text) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare uid uuid := auth.uid(); n int; last timestamptz; ser text; cid bigint;
+begin
+  if uid is null then raise exception 'not signed in'; end if;
+  if p_reason <> 'daily' then return jsonb_build_object('granted', false, 'reason', p_reason, 'why', 'drops come from level-ups now'); end if;
+  perform pg_advisory_xact_lock(hashtext(uid::text || ':daily'));
+  select count(*), max(created_at) into n, last from public.earn_log where user_id = uid and reason = 'daily' and created_at > now() - interval '1 day';
+  if n >= 1 or (last is not null and last > now() - interval '20 hours') then return jsonb_build_object('granted', false, 'reason', p_reason); end if;
+  select id into ser from public.crate_series where active order by random() limit 1;
+  if ser is null then return jsonb_build_object('granted', false, 'reason', p_reason); end if;
+  insert into public.crates_owned (user_id, series, source) values (uid, ser, 'daily') returning id into cid;
+  update public.profiles set scrap = scrap + 50 where id = uid;
+  insert into public.earn_log (user_id, reason, crate_id, scrap) values (uid, 'daily', cid, 50);
+  return jsonb_build_object('granted', true, 'reason', p_reason, 'crate_id', cid, 'series', ser, 'scrap', 50);
+end; $$;
+
+-- MIGRATION (safe to re-run): blueprints players already hold that are NOT premium become owned items
+insert into public.inventory (user_id, item_id, source) select b.user_id, b.item_id, 'migrated' from public.blueprints b where b.built_at is null and not public.cos_premium(b.item_id) on conflict (user_id, item_id) do nothing;
+update public.blueprints set built_at = now() where built_at is null and not public.cos_premium(item_id);
+
+revoke execute on function public.cos_premium(text) from public, anon;
+revoke execute on function public.cos_level_need(int) from public, anon;
+revoke execute on function public.cos_run_start(text) from public, anon;
+revoke execute on function public.cos_run_end(bigint, int, boolean, jsonb) from public, anon;
+revoke execute on function public.cos_open(bigint) from public, anon;
+revoke execute on function public.cos_build(bigint) from public, anon;
+revoke execute on function public.cos_earn(text) from public, anon;
+grant execute on function public.cos_premium(text) to authenticated;
+grant execute on function public.cos_level_need(int) to authenticated;
+grant execute on function public.cos_run_start(text) to authenticated;
+grant execute on function public.cos_run_end(bigint, int, boolean, jsonb) to authenticated;
+grant execute on function public.cos_open(bigint) to authenticated;
+grant execute on function public.cos_build(bigint) to authenticated;
+grant execute on function public.cos_earn(text) to authenticated;
+
+select 'CYANIDE schema ready: ' || (select count(*) from public.items) || ' items (' || (select count(*) from public.items where finish is not null) || ' finishes, ' || (select count(*) from public.items where not_for_sale) || ' not for sale), ' || (select count(*) from public.crate_series) || ' crate series, shop: ' || jsonb_array_length((public.cos_shop())->'daily') || ' daily + ' || jsonb_array_length((public.cos_shop())->'featured') || ' featured, gifts ready, earning ready (levels: ' || (select count(*) from public.player_xp) || ' players)' as result;

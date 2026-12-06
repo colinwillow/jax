@@ -154,7 +154,7 @@ function hiveHurt(H, dmg, p) { if (H.beacon) { H.hurt(dmg, p); return; } if (!H.
 function hiveBlast(p, R) { for (const S of HIVE.live) { if (!S.awake) continue;
     for (const H of S.hubs) if (H.alive && H.c.distanceTo(p) < R + 1.4) hiveHurt(H, 8, H.c.clone().lerp(p, .3));
     if (S.beaconBlast) S.beaconBlast(p, R); } }
-function hubDie(H) { netCoopHubDie(H); /* ONLINE CO-OP: the host tells the guests (11_net) */ if (H.thr) { thrDead(H); return; } /* (build 580) a flyer base's thruster */ if (H.beacon) { coreBlow(H.S); return; } /* (build 557) the beacon's core */ const S = H.S, c = H.c.clone(); H.hp = 0; hiveMem(S.D.id).dead.includes(H.i) || hiveMem(S.D.id).dead.push(H.i);
+function hubDie(H) { cyScore(H.beacon ? 'core_kill' : 'hive_kill'); /* (1013) the score bus (08d) */ netCoopHubDie(H); /* ONLINE CO-OP: the host tells the guests (11_net) */ if (H.thr) { thrDead(H); return; } /* (build 580) a flyer base's thruster */ if (H.beacon) { coreBlow(H.S); return; } /* (build 557) the beacon's core */ const S = H.S, c = H.c.clone(); H.hp = 0; hiveMem(S.D.id).dead.includes(H.i) || hiveMem(S.D.id).dead.push(H.i);
   // its parts fly off (body, fins, collar, petals) as the game's robot bits, then the wreck stays
   // (build 587, his: "the cylinder just lands as a whole piece and sticks, like it's floating -- it needs to break into many pieces") it SHATTERS
   for (const m of H.parts) if (m.visible && m !== H.ring && m !== H.emb) hiveShatter(m, c, 1); for (const h of H.petals) hiveShatter(h.children[0], c, 1); if (H.skin) hiveShatter(H.skin, c, 1.2);

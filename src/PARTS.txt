@@ -41,6 +41,7 @@
 08_select
 08b_locker
 08c_cine
+08d_score
 09_combat
 09b_smash
 09b_chunks

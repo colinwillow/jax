@@ -135,6 +135,7 @@ function lkPreview(id) { if (/^[cbxs]:/.test(id)) { lkCratePick(id); return; } c
 function lkEquip() { if (LOCK.slot === '_crates') { lkCrateAct(); return; } if (LOCK.slot === '_shop') { if ((LOCK.sel || '').startsWith('s:')) lkShopBuy(LOCK.sel.slice(2)); return; } const s = LOCK.slot, id = COS.eq[s]; if (!LOCK.saved || LOCK.saved[s] === id) return;
   if (!cosOwned(id)) { const it = cosItem(id); try { mmToast('LOCKED · a blueprint from ' + ((it && it.series) || '').toUpperCase() + ' SERIES crates'); } catch (e) {} return; } LOCK.saved[s] = id;
   try { localStorage.setItem(COS.key, JSON.stringify(LOCK.saved)); } catch (e) {} try { sfxSet('clang', .25, 1.5, 1.6); } catch (e) {} if (typeof haptic === 'function') haptic(15); lkDraw(true); }
+function cosPremMul(it) { return it && (it.rarity === 'exotic' || it.rarity === 'black market' || /:(holo|void)$/.test(it.id)) ? 4 : 1; } /* (1013) PREMIUM blueprints cost 4 x (the server's cos_premium) */
 function lkSaveSeen() { try { localStorage.setItem('jax.cosseen', JSON.stringify([...LOCK.seen])); } catch (e) {} }
 function lkRestoreScroll() { const sc = LOCK.scroll[LOCK.slot]; if (!sc) return; requestAnimationFrame(() => { LOCK.grid.scrollLeft = sc[0]; LOCK.grid.scrollTop = sc[1]; }); }
 function lkDraw(keepScroll) { const s = LOCK.slot, items = cosStyles(s), cur = COS.eq[s], eq = LOCK.saved ? LOCK.saved[s] : cur;
@@ -165,7 +166,7 @@ function lkDrawCrates() { const C = ACCT.crates, B = ACCT.bps, sel = LOCK.sel ||
   LOCK.grid.innerHTML = h; const bI = LOCK.info.querySelector('b'), iI = LOCK.info.querySelector('i');
   if (sel.startsWith('c:')) { const c = C.find(x => 'c:' + x.id === sel); bI.textContent = c ? String(c.series).toUpperCase() + ' SERIES CRATE' : ''; bI.style.color = '#36f4ff'; iI.textContent = c ? 'ODDS: ' + lkOddsText(c.series) : '';
     LOCK.eqB.textContent = 'OPEN'; LOCK.eqB.className = 'lkeq ' + (c ? 'go' : 'done'); return; }
-  if (sel.startsWith('b:')) { const b = B.find(x => 'b:' + x.id === sel), it = b && cosItem(b.item_id), R = it ? LKRAR[it.rarity] || LKRAR.common : null, cost = it && ACCT.costs[it.rarity] ? ACCT.costs[it.rarity].build_cost : null, have = ACCT.profile ? ACCT.profile.scrap : 0;
+  if (sel.startsWith('b:')) { const b = B.find(x => 'b:' + x.id === sel), it = b && cosItem(b.item_id), R = it ? LKRAR[it.rarity] || LKRAR.common : null, cost = it && ACCT.costs[it.rarity] ? ACCT.costs[it.rarity].build_cost * cosPremMul(it) : null, have = ACCT.profile ? ACCT.profile.scrap : 0;
     bI.textContent = it ? it.name : ''; bI.style.color = R ? R[1] : '#fff'; iI.textContent = it ? 'BLUEPRINT · ' + R[0] + ' · ' + (COS.names[it.slot] || it.slot) + (cost != null ? ' · build ' + cost + ' SCRAP (you have ' + have + ')' : '') : '';
     const ok = cost != null && have >= cost; LOCK.eqB.textContent = cost == null ? 'BUILD' : ok ? 'BUILD ' + cost : 'NEED ' + cost; LOCK.eqB.className = 'lkeq ' + (ok ? 'go' : 'done'); return; }
   bI.textContent = 'CRATES'; bI.style.color = '#fff'; iI.textContent = 'earned free by playing · a crate opens to a BLUEPRINT · build it with SCRAP'; LOCK.eqB.textContent = 'OPEN'; LOCK.eqB.className = 'lkeq done'; }
@@ -174,7 +175,7 @@ function lkCratePick(id) { if (id === 'x:none') return; if (LOCK.tmp) { const t 
   try { sfxSet('ui', .4, 1.3, 1.4); } catch (e) {} lkDraw(true); }
 function lkCrateAct() { const sel = LOCK.sel || ''; if (LOCK.opening) return;
   if (sel.startsWith('c:')) lkOpen(+sel.slice(2)); else if (sel.startsWith('b:')) lkMake(+sel.slice(2)); }
-async function lkMake(id) { const b = ACCT.bps.find(x => x.id === id), it = b && cosItem(b.item_id); if (!it) return; const cost = ACCT.costs[it.rarity] ? ACCT.costs[it.rarity].build_cost : 0;
+async function lkMake(id) { const b = ACCT.bps.find(x => x.id === id), it = b && cosItem(b.item_id); if (!it) return; const cost = ACCT.costs[it.rarity] ? ACCT.costs[it.rarity].build_cost * cosPremMul(it) : 0;
   if (ACCT.profile && ACCT.profile.scrap < cost) { try { mmToast('NOT ENOUGH SCRAP · ' + cost + ' needed'); } catch (e) {} return; }
   try { const r = await acctRpc('cos_build', { p_blueprint: id }); ACCT.owned.add(r.item_id); try { localStorage.setItem('jax.sb.inv', JSON.stringify([...ACCT.owned])); } catch (e) {}
     if (ACCT.profile) ACCT.profile.scrap = r.scrap; LOCK.sel = null; try { sfxSet('clang', .3, 1.2, 1.3); } catch (e) {} if (typeof haptic === 'function') haptic(25);
