@@ -779,6 +779,14 @@ const DRES = { auto: true, r: 1.25, min: matchMedia('(pointer: coarse)').matches
    of the budget: full power, all the time -- the hottest way to run. ON (phones' default): with a cap, AUTO's ceiling is HEAT.max (1.5, ~56 % of the
    pixels of 2.0). OFF = his dmax as before. Perf panel: HEAT SAVER ON / OFF (jax.heatsave). */
 const HEAT = { on: (() => { try { const v = localStorage.getItem('jax.heatsave'); return v === null ? matchMedia('(pointer: coarse)').matches : v === '1'; } catch (e) { return true; } })(), max: 1.5 };
+/* SHADOWS OFF WHEN HOT (frame-rate pass, his versus match heating the phone; the clearest GPU lever measured -- shadows off ~15-20 % of the frame headless):
+   ON = when the heat proxy (dresTick: frames missing the cap, or the minute-on-minute creep) first steps down, the character shadows go before the resolution
+   does; they come back once AUTO is at its ceiling and holding the cap (after the usual hold). Default OFF -- it is his look, he decides on the phone. The saved
+   SHADOWS setting is never changed. Each switch recompiles the lit shaders once (a one-off hitch). Perf PERFORMANCE: SHADOWS OFF WHEN HOT (jax.hotsh). */
+const HOTSH = { on: (() => { try { return localStorage.getItem('jax.hotsh') === '1'; } catch (e) { return false; } })(), dropped: false, n: 0 };
+function hotShadows(on) { if (renderer.shadowMap.enabled === on) return; renderer.shadowMap.enabled = on; HOTSH.n++; scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; }); }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'SHADOWS OFF WHEN HOT: ' + (HOTSH.on ? 'ON' + (HOTSH.dropped ? ' (dropped now)' : '') : 'OFF'); lb(); setInterval(lb, 2000);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HOTSH.on = !HOTSH.on; if (!HOTSH.on && HOTSH.dropped) { HOTSH.dropped = false; hotShadows(true); } lb(); try { localStorage.setItem('jax.hotsh', HOTSH.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
 const heatMax = () => HEAT.on && FCAP.mode ? Math.min(DRES.max, HEAT.max) : DRES.max;
 setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) return; const b = document.createElement('button'), lbl = () => b.textContent = 'HEAT SAVER ' + (HEAT.on ? 'ON (RES MAX ' + HEAT.max + ')' : 'OFF'); lbl();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HEAT.on = !HEAT.on; try { localStorage.setItem('jax.heatsave', HEAT.on ? '1' : '0'); } catch (er) {} DRES.good = 0; lbl(); }); row.insertBefore(b, row.firstChild); }, 0);
@@ -797,6 +805,9 @@ function dresTick(ms) {
   const fast = T ? DRES.good >= 4 : avg < DRES.fast; if (fast && T) DRES.good = 0;
   if ((avg > slow || creep) && typeof gscatShed === 'function' && gscatShed()) { DRES.good = 0; return; }   /* (build 534) the GROUND SCATTER sheds before the resolution drops (01_world) */
   const MX = heatMax(); if (DRES.r > MX + 1e-6) { DRES.r = MX; renderer.setPixelRatio(Math.min(devicePixelRatio, MX)); renderer.setSize(innerWidth, innerHeight); return; }   /* HEAT SAVER switched on: down to its ceiling at once */
+  /* SHADOWS OFF WHEN HOT: the heat proxy's first step down drops the character shadows (before the resolution), back once AUTO is at its ceiling and holding */
+  if ((avg > slow || creep) && HOTSH.on && renderer.shadowMap.enabled && !HOTSH.dropped && !DRES.hold) { HOTSH.dropped = true; hotShadows(false); const now = performance.now(); DRES.holdLen = now - (DRES.lastDown || -1e9) < 180000 ? Math.min(240000, (DRES.holdLen || 60000) * 2) : 60000; DRES.hold = DRES.holdLen; DRES.lastDown = now; DRES.good = 0; return; }
+  if (fast && !DRES.hold && HOTSH.dropped && DRES.r >= MX) { HOTSH.dropped = false; hotShadows(true); DRES.good = 0; return; }
   if (fast && !DRES.hold && DRES.r >= MX && typeof gscatGrow === 'function') gscatGrow();   /* ...and comes back once the resolution is full */
   const down = avg > slow || creep, to = down ? Math.max(DRES.min, DRES.r - DRES.step) : fast && !DRES.hold ? Math.min(MX, DRES.r + DRES.step) : DRES.r;
   if (down && to < DRES.r) { const now = performance.now(); DRES.holdLen = now - (DRES.lastDown || -1e9) < 180000 ? Math.min(240000, (DRES.holdLen || 60000) * 2) : 60000; DRES.hold = DRES.holdLen; DRES.lastDown = now; DRES.good = 0; }
@@ -817,7 +828,7 @@ renderer.info.autoReset = false;
   PERF.el = box.querySelector('#perfnums');
   const apply = () => {
     GI.setOn(st.gi !== 0); if (GI.on) GIM.t = GIM.ft = 0;
-    const was = renderer.shadowMap.enabled; renderer.shadowMap.enabled = st.shadow !== 0; SHMODE.chars = st.shadow === 2; shadowSweep();
+    HOTSH.dropped = false; /* the panel's SHADOWS wins over SHADOWS OFF WHEN HOT */ const was = renderer.shadowMap.enabled; renderer.shadowMap.enabled = st.shadow !== 0; SHMODE.chars = st.shadow === 2; shadowSweep();
     if (was !== renderer.shadowMap.enabled) scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; });
     // RES (build 98, his phone's TEST: RES 1.75 19 fps / RES 1 56 fps, cpu 3-11 ms -- the GPU is filling pixels): AUTO (default) holds
     // the frame near 60 by moving the pixel ratio between DRES.min and DRES.max; or a fixed 1.75 / 1.25 / 1
