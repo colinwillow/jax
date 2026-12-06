@@ -186,3 +186,6 @@ Frames: images/feedback/death_shatter_bot.png (a bot shot down, 4 frames).
     penalty if an enemy can SEE it. It's used for her (bot matches, versus FFA) and for every bot. Team matches keep their own side. The story keeps
     its safe spot. Perf PLAYER & MOVES: SPAWN: SPAWN POINTS (default) / NEAR ACTION (test: the old ways). Checked headless: 4 valid points round the
     start, and the pick lands on the far side from the bot.
+12. **The versus assist x each gun's own factor** (09 `gunAssistK`, from the weapons pass): the bend strength and the in-flight steer scale by it:
+    pistol / dual 1, uzi .8, shotgun .7, auto rifle .6, MG .5, sniper .3 from the hip / 0 scoped, rockets / heat-seekers / grenades 0 (no bend at
+    all). Bots' shots use their gun's `assistK` too.

@@ -1927,7 +1927,7 @@ try { const v = +localStorage.getItem('jax.bspd'); if (BSPD.opts.includes(v)) BS
 function fireBullet(from, dir, GN = GUNS.pistol) {
   let vsaPick = null; if (typeof vsaShot === 'function') try { vsaPick = vsaShot(from, dir, GN); } catch (e) {} /* (12) VERSUS AIM ASSIST: against a hero the shot bends to it, horizontally too */
   const m = new THREE.Mesh(bulGeo, bulMat); m.position.copy(from); m.lookAt(from.clone().add(dir)); m.scale.z = Math.sqrt(BSPD.mult); scene.add(m); /* a longer streak at speed */
-  if (vsaPick) queueMicrotask(() => { const U = bullets[bullets.length - 1]; if (U && U.m === m) U.vsa = vsaPick.T; }); /* ...and steers to it in flight (12 vsaHome) */
+  if (vsaPick) queueMicrotask(() => { const U = bullets[bullets.length - 1]; if (U && U.m === m) { U.vsa = vsaPick.T; U.vsaK = Math.min(1, vsaPick.gk ?? 1); } }); /* ...and steers to it in flight (12 vsaHome) */
   bullets.push({ m, rf: GN.rf || 0, rfC: GN.rfC || null, rfMin: 1e9, o: from.clone(), v: dir.clone().multiplyScalar(GN.speed * BSPD.mult), age: 0, dmg: GN.dmg, life: GN.life || PISTOL.life * Math.min(1, 1.2 / BSPD.mult) /* (build 822) a release shot carries far enough for its lock */ }); lootShot(weapon(), bullets[bullets.length - 1], GN); const ptk = ptypeFire(bullets[bullets.length - 1], from, dir, GN) ? PTYPE.k : null; /* PISTOL TYPES (05g) */ /* (build 246) ammo + (247) the bullet power-ups (05g) */
   // (build 57 fix: a comment had swallowed the scale + light lines -- the light never moved to the muzzle)
   flashT = FLASH.t; muzzleFlash.rotation.z = rand(0, 6.28); flashS = rand(.85, 1.15) * (GN === GUNS.pistol ? 1 : GN === GUNS.rifle ? 1.45 : 1.2); flashLight.position.copy(from);
