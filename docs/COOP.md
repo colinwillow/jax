@@ -113,7 +113,7 @@ things that change the game for the others are sent.
 
 ---
 
-## 2. WAVES / ZOMBIES (horde mode)
+## 2. ROBUGS (the waves mode; Colin, Dec 6: "as Call of Duty calls its waves mode Zombies, ours is called ROBUGS")
 
 Made out of what exists: the hive bases already pump out enemies (roster caps, `ENG.rep*`), the robugs / spiders are fodder by design ("spawning
 like crazy"), bots have a CO-OP / PVE brain, beacons have a safe ring and a supply drop. A wave mode is a DIRECTOR on top of those, run by the host.
@@ -321,6 +321,36 @@ The rule from COSMETICS.md stays: **cosmetics never change balance.** So co-op f
   **The relay needs a redeploy:** `server/worker.js` MODES now has `coop` (`node tools/relaydeploy.mjs`). Until then the Cloudflare match list refuses
   co-op, so every QUICK CO-OP opens its own new room (it still works, just alone).
   Tested headless on a local relay using the lobby path: phone A found nothing and opened a public co-op room, and phone B quick-joined that same room as a guest.
+- **Step 10** (ROBUGS, solo): `src/05p_robugs.js` (RBG). PLAY > **ROBUGS** (it was SURVIVAL) > SOLO, or perf ENEMIES: ROBUGS START.
+  - **The sector:** the pipe-base sector nearest the start. Candidate chunks are built with the real generator (`genChunk`), nearest first, and the
+    hit is remembered (`jax.rb.sec`; with today's seed it's `c0,-1`). She's put next to its machine. Its sector beacon is ARMED QUIETLY for the run
+    (`B.rb`): no dome, no pulse, and nothing written to the sector memory.
+  - **The charge:** 100. Every robug inside the ring (SECS.r + 3 m) drains 1.6 a second.
+  - **The director:** a points budget (10 x 1.4 per wave, x1.3 per extra player, x the perf BUDGET). Robugs cost: spider 1, wasp 3, flyer 3, golem 2,
+    robot 6. Wave 1 is spiders, then wasps, flyers and golems join, and every 5th wave adds a ROBOT. They come out of the sector's own LIVE generators
+    and its pipe, one every ~1.1 s, at most 18 alive, with the beacon as their home. The pipe's own roster spawning is quiet for the run (`rbgQuiet`).
+    Dead generators grow back between waves (`hubRevive`).
+  - **Break:** 20 s (perf ROBUGS BREAK). The supply ship drops a crate (`secDropStart`).
+  - **End:** the charge hits 0, or (solo) she's knocked out. The SCORE CARD shows waves survived, robugs killed and time, with PLAY AGAIN / LEAVE.
+  - **HUD:** one fixed pill, top centre in the safe-zone pill's slot (that pill hides during a run): "WAVE 3 · 12 LEFT · BEACON UNDER ATTACK" with
+    the charge bar under it (it turns red under 30%).
+  - Perf ENEMIES: ROBUGS START / STOP, ROBUGS BREAK, ROBUGS BUDGET, ROBUGS DRAIN.
+  - The title ring image ids changed: `robugs` (main ring, was `survival`), `robugs` (CO-OP ring, was `waves`). images/ui/menu/README.md is updated.
+  - Tested headless (3 fps under swiftshader): it found `c0,-1`, armed the beacon, wave 1 spawned 10 spiders, the debug kill counted 9 kills, and the
+    drain ended the run on the score card (frames: images/feedback/robugs_wave.png, robugs_over.png). Fixed on the way: a spider spawned with a
+    drop-in timer never counts it down, so it couldn't be hurt; spiders now walk out with no drop. One robug of the 10 outlived every debug kill. Not
+    explained yet; watch for a robug that can't be killed.
+
+### SCORE EVENTS (for the points / XP system)
+`window.dispatchEvent(new CustomEvent('cy:score', { detail: { id, mode: 'robugs', t, ... } }))`:
+| id | detail | when |
+|---|---|---|
+| `robugs_start` | | a run starts (the beacon is armed) |
+| `robugs_round_reached` | `wave` | a wave begins |
+| `robugs_kill` | `kind` (spider / wasp / flyer / golem / robot) | a robug of the run dies |
+| `robugs_wave_cleared` | `wave` | every robug of the wave is dead |
+| `robugs_run_over` | `wave`, `kills`, `secs` | the charge ran out or the team went down |
+| `coop_revive` | `who` | (step 12) a teammate got you up |
   Perf ONLINE: **CO-OP ZONES: SHARED / HOST ONLY + LEASH** (the fallback Colin asked for: only the host runs enemies, and a guest past
   **CO-OP LEASH m** (80) from the host is held at that ring with a REGROUP pill), **CO-OP ZONE RADIUS m** (60).
 

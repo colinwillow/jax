@@ -49,7 +49,7 @@ function secTickOne(B, dt) { const P = player; B.t += dt;
     const d = P.pos.distanceTo(B.c); if (!B.hum && AC && d < 30) { B.humG = AC.createGain(); B.humG.gain.value = 0; B.humG.connect(OUT()); B.hum = sndLoop('loop_hum', B.humG); } if (B.humG) B.humG.gain.value = .18 * Math.max(0, 1 - d / 30) * (.8 + .2 * w); }
   if (B.host.kind === 'machine' && B.host.S.M.taken && !B.mounted) { B.mounted = true; for (const m of B.segs) m.position.y = B.c.y + 1.72; }
   if (B.host.kind === 'machine' && B.host.S.blown && !B.repink) { B.repink = true; B.bases.forEach((b, i) => { if (B.lit[i] && b.H) conduitLight(b.H, SECM.lit); }); } /* the machine's own open-state recolour, then pink again */
-  if (B.armed && B.host.S && !B.host.S.M.armed) B.host.S.M.armed = true; /* remembered with the sector */ }
+  if (B.armed && !B.rb && B.host.S && !B.host.S.M.armed) B.host.S.M.armed = true; /* remembered with the sector */ }
 function secArrow() { let el = SEC.el, best = null, bd = SEC.arrowR; for (const B of SEC.list) if (B.ready && !B.armed) { const d = B.c.distanceTo(player.pos); if (d < bd) { bd = d; best = B; } }
   if (!best || selecting) { if (el) el.style.display = 'none'; return; }
   if (!el) { el = SEC.el = document.createElement('div'); el.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;z-index:20;pointer-events:none;border-left:15px solid transparent;border-right:15px solid transparent;border-bottom:28px solid #ff4fc8;margin:-14px 0 0 -15px'; document.body.appendChild(el); }
@@ -188,7 +188,7 @@ function secDomeMat() { const U = { uT: { value: 0 }, uRev: { value: 0 }, uSet: 
  float flash = exp(-front * 14.0); float wave = .5 + .5 * sin(uT * 1.6 - z * 9.0 + jit * 6.28);
  float a = (edge * (.55 + .45 * wave) * .7 + cell * .05) * mix(1.0, .45, uSet) + flash * 1.2 * cell;
  gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.0, .9, 1.0), clamp(flash, 0.0, 1.0)); gl_FragColor.a *= a * (1.0 - smoothstep(.92, 1.0, z) * .6);`); }; m.userData.U = U; return m; }
-function secDomeStart(B) { if (!SECD.on || B.dome) return; const R = (B.pulse && B.pulse.R) || secArea(B), c = B.c;
+function secDomeStart(B) { if (!SECD.on || B.dome || B.rb) return; /* ROBUGS: no dome over the ring you hold (05p) */ const R = (B.pulse && B.pulse.R) || secArea(B), c = B.c;
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(.35, .5, 1, 12, 1, true).translate(0, .5, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, .55, 1.9), transparent: true, opacity: .75, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); beam.position.copy(c); beam.scale.y = .01; beam.frustumCulled = false; scene.add(beam);
   const core = new THREE.Mesh(new THREE.CylinderGeometry(.12, .16, 1, 8, 1, true).translate(0, .5, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(3.4, 2.2, 3.2), toneMapped: false })); core.position.copy(c); core.scale.y = .01; core.frustumCulled = false; scene.add(core);
   const mat = secDomeMat(), dome = new THREE.Mesh(new THREE.SphereGeometry(R, 64, 24, 0, Math.PI * 2, 0, Math.PI / 2), mat); dome.position.copy(c); dome.frustumCulled = false; dome.visible = false; dome.renderOrder = 8; scene.add(dome);
@@ -262,7 +262,7 @@ function secSafeTick(B, dt) { if (!SECS.on || !B.armed || B.pulse) return false;
   if (inR && !P.down) { const hp = P.hp ?? HP.max; if (hp < HP.max) { B.hpAcc = (B.hpAcc || 0) + dt * SECS.hp; if (B.hpAcc >= 1) { B.hpAcc -= 1; P.hp = Math.min(HP.max, hp + 1); try { hpDraw(); } catch (e) {} } } JET.fuel = Math.min(JET.max, JET.fuel + dt * 2); }
   const near = Math.hypot(P.pos.x - B.c.x, P.pos.z - B.c.z) < 60; if (near && !B.drop && (B.dropT = (B.dropT ?? 4) - dt) <= 0) { B.dropT = SECS.every; secDropStart(B); } secDropTick(B, dt); return inR; }
 function secSafePill(show) { let el = SECS.el; if (!el) { if (!show) return; el = SECS.el = document.createElement('div'); el.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 92px);transform:translateX(-50%);z-index:20;pointer-events:none;padding:4px 12px;border-radius:999px;background:rgba(40,8,32,.7);border:1px solid #ff5ad2;color:#ffd6f3;font:900 10px system-ui,sans-serif;letter-spacing:.24em'; el.textContent = 'SAFE ZONE'; document.body.appendChild(el); }
-  el.style.display = show && !selecting ? 'block' : 'none'; }
+  el.style.display = show && !selecting && !(typeof RBG !== 'undefined' && RBG.on) ? 'block' : 'none'; } /* ROBUGS' pill has this slot during a run (05p) */
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'BEACON SAFE ZONE ' + (SECS.on ? 'ON' : 'OFF'); lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SECS.on = !SECS.on; lb(); try { localStorage.setItem('jax.secsafe', SECS.on ? '1' : '0'); } catch (er) {} }); perfRow('ENEMIES', b);
   const r = document.createElement('label'); Object.assign(r.style, { display: 'flex', alignItems: 'center', gap: '6px', color: '#cff', font: '800 10px system-ui, sans-serif', padding: '2px 0' }); const t = document.createElement('span'), inp = document.createElement('input'); t.style.minWidth = '118px';

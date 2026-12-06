@@ -426,7 +426,7 @@ if (window.visualViewport) visualViewport.addEventListener('resize', () => { if 
 //   PLAY: PLAY STORY (today's game) · ONLINE · SURVIVAL · CHARACTER · OPTIONS
 //   ONLINE: QUICK PLAY 1v1 / 2v2 / 3v3 / FREE-FOR-ALL (one tap = 11_net's netQuick: an open match or a new one, bots fill in) · PRIVATE MATCH
 //           (HOST: a mode -> the room code + SHARE INVITE LINK; JOIN: type the code) · CO-OP (HOST CO-OP free roam / JOIN; QUICK CO-OP + WAVES SOON)
-//   SURVIVAL (his "zombies", a placeholder name): SOLO / ONLINE 2-4, both SOON until the waves exist
+//   ROBUGS (his waves mode -- CoD calls theirs Zombies, ours is ROBUGS; 05p): SOLO (live) / ONLINE 2-4
 //   CHARACTER: the hero picker + HERO HUE (SOON)
 // Big tiles (dark glass, neon edge), BACK on every screen, grayed tiles say SOON and go nowhere. The pad / keys walk it (mmNav: the nearest
 // tile in the pushed direction; A = press, B = back, LB / RB = hero). Title -> playing: START, PLAY STORY = 2 taps; START, ONLINE, 2v2 = 3.
@@ -440,16 +440,16 @@ const MMIC = { play: 'M8 5.5v13l10.5-6.5z', globe: 'M12 3a9 9 0 1 0 0 18 9 9 0 0
 const MMODES = [['1v1', '1v1', 'one on one'], ['2v2', '2v2', 'teams of two'], ['3v3', '3v3', 'teams of three'], ['ffa4', 'FREE-FOR-ALL', 'four players, all against all', 1]];
 const MMS = {
   main: { t: 'PLAY', tiles: [{ l: 'PLAY STORY', s: 'the city, the hive, the robots', ic: 'play', wide: 1, hot: 1, f: () => selGo() }, { l: 'ONLINE', s: 'quick play · friends', ic: 'globe', go: 'online' },
-    { l: 'SURVIVAL', s: 'hold out against the waves', ic: 'skull', go: 'survival' }, { l: 'CHARACTER', s: 'pick your hero', ic: 'user', go: 'char' }, { l: 'OPTIONS', s: 'controls · sound · look', ic: 'gear', f: () => mmOptions() }] },
+    { l: 'ROBUGS', s: 'hold the beacon against the waves', ic: 'skull', go: 'robugs' }, { l: 'CHARACTER', s: 'pick your hero', ic: 'user', go: 'char' }, { l: 'OPTIONS', s: 'controls · sound · look', ic: 'gear', f: () => mmOptions() }] },
   online: { t: 'ONLINE', sub: 'QUICK PLAY: an open match, or a new one with bots', tiles: [...MMODES.map(([mo, l, s, sm]) => ({ l, s, sm, big: 1, f: () => mmQuick(mo) })),
     { l: 'PRIVATE MATCH', s: 'host or join friends', ic: 'lock', go: 'private' }, { l: 'CO-OP', s: 'the city together, 2 - 4', ic: 'team', go: 'coop' }] },
   /* (CO-OP build step 1, docs/COOP.md: his "do we have a co-op mode online?") the host-run co-op (11_net STAGE 3: the host runs the enemies, hives and crates) from the
      menu: HOST = a co-op room (its code + the invite link `?match=CODE&mode=coop`), JOIN = the same code screen as a private match (the joiner takes the host's mode). */
   coop: { t: 'CO-OP', sub: 'the open city with friends -- the host runs the enemies', tiles: [{ l: 'HOST CO-OP', s: 'free roam · share the invite', ic: 'plus', wide: 1, hot: 1, f: () => mmHost('coop') },
-    { l: 'JOIN', s: 'type a friend\'s code', ic: 'door', go: 'join' }, { l: 'QUICK CO-OP', s: 'an open co-op room, or a new one', ic: 'globe', f: () => mmQuick('coop') }, { l: 'WAVES', s: 'hold the beacon together', ic: 'skull', soon: 1 }] },
+    { l: 'JOIN', s: 'type a friend\'s code', ic: 'door', go: 'join' }, { l: 'QUICK CO-OP', s: 'an open co-op room, or a new one', ic: 'globe', f: () => mmQuick('coop') }, { l: 'ROBUGS', s: 'hold the beacon together', ic: 'skull', soon: 1 }] },
   private: { t: 'PRIVATE MATCH', tiles: [{ l: 'HOST', s: 'pick a mode, share the invite', ic: 'plus', go: 'host' }, { l: 'JOIN', s: 'type a friend\'s code', ic: 'door', go: 'join' }] },
   host: { t: 'HOST A MATCH', sub: 'pick the mode', tiles: MMODES.map(([mo, l, s, sm]) => ({ l, s, sm, big: 1, f: () => mmHost(mo) })) },
-  survival: { t: 'SURVIVAL', sub: 'the waves are still being built', tiles: [{ l: 'SOLO', s: 'just you', ic: 'user', soon: 1 }, { l: 'ONLINE', s: '2 - 4 players', ic: 'team', soon: 1 }] },
+  robugs: { t: 'ROBUGS', sub: 'the robugs pour out of the hive: hold the beacon', tiles: [{ l: 'SOLO', s: 'just you', ic: 'user', wide: 1, hot: 1, f: () => mmRobugs() }, { l: 'ONLINE', s: '2 - 4 players', ic: 'team', soon: 1 }] },
   char: { t: 'CHARACTER' }, room: { t: 'YOUR ROOM' }, join: { t: 'JOIN A FRIEND' }, finding: { t: 'ONLINE' } };
 function mmToast(t) { const el = document.getElementById('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(MM.toastT); MM.toastT = setTimeout(() => el.classList.remove('on'), 1500); }
 function mmSvg(k) { return k ? '<svg viewBox="0 0 24 24"><path d="' + MMIC[k] + '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>' : ''; }
@@ -490,6 +490,7 @@ function mmOptions() { const b = document.querySelector('#selmenu [data-m=settin
 // ONLINE: QUICK PLAY = 11_net's quick match for that mode; we wait here (status from netStatus(), cancellable) until it has a room, then go in.
 // After a few seconds a PLAY NOW appears: in, and the search carries on in the game (its status chip).
 function mmQuick(mo) { if (typeof netQuick !== 'function') { mmToast('ONLINE IS NOT READY'); return; } MM.mo = mo; MM.t0 = performance.now(); netQuick(mo); mmOpen('finding'); }
+function mmRobugs() { if (typeof rbgStart !== 'function') { mmToast('ROBUGS IS NOT READY'); return; } selGo(); setTimeout(() => { try { rbgStart(); } catch (e) {} }, 0); } // (05p) PLAY > ROBUGS > SOLO
 function mmHost(mo) { netMode(mo, false); const c = netCode(); netJoin(c, 1); MM.code = (NET.room || c).replace(/^CY-/, ''); MM.mo = mo; mmOpen('room'); }
 function mmJoin() { if (MM.code.length < 4) { mmToast('THE CODE IS 4 LETTERS'); return; } const i = document.getElementById('mmcode'); if (i) i.blur();
   netJoin(MM.code, 0); MM.mo = 'join'; MM.t0 = performance.now(); mmOpen('finding'); }
@@ -1252,7 +1253,7 @@ function rmenuLabel(T) { const c = document.createElement('canvas'); c.width = 7
   g.fillStyle = T.soon ? '#7a8a90' : '#ffffff'; g.textBaseline = 'middle'; g.shadowColor = 'rgba(0,240,255,.8)'; g.shadowBlur = 10; g.fillText(T.l, x0 + iw, 66);
   if (T.soon) { g.font = '800 20px system-ui, sans-serif'; g.fillStyle = '#ffb020'; g.shadowBlur = 0; g.fillText('SOON', x0 + iw, 104); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
-// (1005) a swappable TITLE IMAGE per item: images/ui/menu/<id>.webp (id = the label, lower-case, words joined by _ : play_story, online, survival, character, locker,
+// (1005) a swappable TITLE IMAGE per item: images/ui/menu/<id>.webp (id = the label, lower-case, words joined by _ : play_story, online, robugs, character, locker,
 // options, dev, sandbox, cube_zone, extras, back, 1v1, private_match, co_op ...); until he drops one in, the painted text label shows
 function rmenuId(T) { return String(T.l || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, ''); }
 function rmenuImg(T, lab) { const id = rmenuId(T), C = RING.imgs || (RING.imgs = {}); if (C[id] === null) return; const use = t => { if (lab.material.map && lab.material.map !== t && !lab.material.map.userData.shared) lab.material.map.dispose(); lab.material.map = t; lab.material.needsUpdate = true; };

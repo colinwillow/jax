@@ -184,7 +184,7 @@ function hubTick(H, dt, near) { H.t += dt; const P = player;
   const u = H.gen ? (H.t * .55) % 1 /* power pumping up to its conduit */ : H.st === 'idle' ? (near ? clamp(1 - H.cd / Math.max(.1, H.cdMax), 0, 1) : .15) : H.st === 'open' ? 1 : 0;
   H.ring.position.y = .85 + u * (HUB_TOP - 1.0); H.ring.scale.setScalar(1 + (u > .97 ? .08 * Math.sin(H.t * 20) : 0));
   H.emb.visible = H.st !== 'close'; H.emb.scale.setScalar(.25 + .75 * u); H.emb.rotation.y += dt * (1 + 5 * u); H.emb.position.y = 1.85 + (H.st === 'open' ? open * 1.3 : 0); }
-function hiveTick(dt) { engTick(); /* (build 581) who may fight her: leash + caps */ if (selecting) return; chvLoop(dt); /* (8xx) the cube hive */ secTick(dt); /* (9xx) the sector beacons (05o) */
+function hiveTick(dt) { engTick(); /* (build 581) who may fight her: leash + caps */ if (selecting) return; chvLoop(dt); /* (8xx) the cube hive */ secTick(dt); /* (9xx) the sector beacons (05o) */ try { rbgTick(dt); } catch (e) { NET.err = 'robugs ' + e.message; } /* ROBUGS: the waves mode (05p) */
   if (!HIVE.built) { HIVE.built = 1; for (const D of HIVE.sectors) if (!D.sb || /[?&]sb=hive\b/.test(location.search)) { const S = hiveBuild(D);
       if (D.sb === 1) { const P = player; P.pos.set(S.c.x + 10, 0, S.c.z + 17); P.vel.set(0, 0, 0); camYaw = P.yaw = Math.atan2(S.c.x - P.pos.x, S.c.z - P.pos.z); } } } // (build 221, his: "how do I find that area?") ?sb=hive drops her right at the sector, facing the beacon
   if (!HIVE.cubeDone && typeof CZ !== 'undefined' && CZ.on && CZ.built) { HIVE.cubeDone = 1; if (!CZ.bare) hiveCube(); }
@@ -523,8 +523,8 @@ function baseSpawnTick(S, dt) { const P = player, K = HIVE_KINDS[S.D.kind || 'fl
   if (S.sp === 'idle') { if (P.pos.distanceTo(S.c) < HIVE.wake && !P.down) { S.cd -= dt; if (S.cd <= 0) { if (hiveGate(S, K.mine(S.home), HIVE.roster[S.D.kind] || HIVE.baseCap)) { S.sp = 'open'; S.spT = 0; sfxSet('whoosh', .3, .6, .7); flyBeep(S.mouth, 520, .12); } else S.cd = 1; } } }
   else if (S.sp === 'open') { open = Math.min(1, S.spT / .55);
     if (S.spT >= .55) { const out = S.c.clone().add(new THREE.Vector3(rand(-1, 1), 0, rand(-1, 1)).setY(0).normalize().multiplyScalar(4.3)); /* a walker lands beside the drum */
-      const e = netZoneGuest(S.c) ? null : K.spawn(S.mouth.x, S.mouth.y, S.mouth.z, S.home, { out, b0: S.mouth, up: new THREE.Vector3(0, 1, 0) });
-      S.sp = 'close'; S.spT = 0; S.cd = e || netZoneGuest(S.c) ? rand(...HIVE.baseCd) : 1.5; S.coreFlash = .15;
+      const e = netZoneGuest(S.c) || rbgQuiet(S) ? null : K.spawn(S.mouth.x, S.mouth.y, S.mouth.z, S.home, { out, b0: S.mouth, up: new THREE.Vector3(0, 1, 0) }); /* ROBUGS: the director spawns here instead (05p) */
+      S.sp = 'close'; S.spT = 0; S.cd = e || netZoneGuest(S.c) || rbgQuiet(S) ? rand(...HIVE.baseCd) : 1.5; S.coreFlash = .15;
       for (let q = 0; q < 22; q++) spark(S.mouth, new THREE.Vector3(rand(-3, 3), rand(3, 9), rand(-3, 3)), rand(.3, .6), rand(.3, .55), 8 + Math.floor(rand(0, 4)), S.KV.rgb, { drag: 2.5 });
       for (let q = 0; q < 6; q++) puff(S.mouth, new THREE.Vector3(rand(-1.5, 1.5), rand(2, 5), rand(-1.5, 1.5)), rand(.5, .8), .4, 1.6, 0xffffff, parseInt((HIVE_COLORS[S.D.kind] || HIVE_COLORS.flyer).hex.slice(1), 16), true, .8, 2);
       sfxSet('pop', .55, .9, 1.1); sfxSet('whoosh', .35, 1.2, 1.4); if (S.c.distanceTo(P.pos) < 25) shake = Math.max(shake, .08); } }
