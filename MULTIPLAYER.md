@@ -78,3 +78,12 @@ so I don't know if it can LIST rooms.
 - [ ] A human joining replaces a bot; the scoreboard agrees on both phones; a round ends and resets.
 - [ ] ZOMBIES: two players survive three waves together.
 - [ ] **His sign-off, on two phones.**
+
+## Versus feel (Colin, Dec 6 2026: after an online match against a bot)
+1. **Every hero death shatters, on every phone** (build below): a BOT now bursts like a hero (`botDie` -> `netBodyBurst`, hidden until it respawns;
+   perf ENEMIES: BOT DEATH SHATTER / FALL + SHRINK), and the other phones see it too (the bot's `hid` state carries `ko` for 1.5 s after a death: its
+   puppet bursts). Heroes already burst on every phone (`ko` event).
+2. **Guns break apart with the body:** the burst now also takes every gun / gear mesh that shows (each part bursts into chunks of its own colour, sized
+   to the part), and on her own phone those meshes hide with the body until the respawn. Before, only the skinned body burst and her guns stayed
+   floating where she died, which read as a pickup.
+Frames: images/feedback/death_shatter_bot.png (a bot shot down, 4 frames).

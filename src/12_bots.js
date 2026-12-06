@@ -212,6 +212,7 @@ function botHurt(B, dmg, dir, by, kind, at) { if (B.down || B.grace > 0) return 
   onHit(B._hfxT || (B._hfxT = { type: 'bot', ref: B }), dmg, dir, kind, at, { mine: by === BOT.you, killed: B.hp <= 0 }); /* HIT FEEDBACK (12b): flash, flinch, stagger; marker + sound + number when it is yours */
   if (B.hp <= 0) botDie(B, by); return true; }
 function botDie(B, by) { B.hp = 0; B.down = BOTX.downT; B.d++; B.tagDirty = 1; B.I.fire = false; botOnce(B, 'hitback', BOTX.downT);
+  if (NETKO.botBurst) { try { netBodyBurst(B.root, false); } catch (e) {} B.root.visible = false; B.goneFx = 1; B.koT = performance.now(); } /* (Colin) a bot SHATTERS like a hero, its gun with it (11_net); hidden until it respawns (botSpawn) */
   if (by === BOT.you) { BOT.youK++; sfxSet('clang', .7, .6, .7); haptic(30); } else if (by && by !== B && by.k != null) by.k++;
   B.vel.y = Math.max(B.vel.y, 5); B.grounded = false; sfxSet('slam', .5 * clamp(1 - B.pos.distanceTo(player.pos) / 40, 0, 1), .8, .9);
   for (let q = 0; q < 14; q++) spark(_bV.set(B.pos.x, B.pos.y + 1, B.pos.z).clone(), new THREE.Vector3(rand(-3, 3), rand(0, 4), rand(-3, 3)), rand(.3, .6), rand(.25, .4), 8 + Math.floor(rand(0, 4)), [1.6, .4, .8], { drag: 2 }); }
@@ -471,3 +472,6 @@ function botStatus() { if (!BOT.list.length) return ''; return 'BOTS ' + BOT.lis
 if (window.JAX) Object.assign(window.JAX, { BOT, botMatch, botsTick, botMode, botDiff, botBodies, bodyStep, botFrame, botRemote, botHurt }); /* debug handles */
 /* (build 742) the AIM TARGETS (09 aimRegister): hostile bot players are tier 1, like the enemies */
 setTimeout(() => aimRegister(1, 'bots', add => { for (const B of BOT.list) if (!B.down && B.root.visible && botHostile(BOT.you, B)) add(() => new THREE.Vector3(B.pos.x, B.pos.y + .9, B.pos.z), .5, B); }), 0);
+// debug handles (headless checks): the bots, a kill as if she landed it, one put in front of her
+setTimeout(() => { if (window.JAX) window.JAX.bots = { list: () => BOT.list.map(B => ({ i: B.i, hp: B.hp, down: B.down, vis: B.root.visible })), kill: (i = 0) => { const B = BOT.list[i]; if (B && !B.down) botDie(B, BOT.you); return !!B; },
+  front: (i = 0, d = 4) => { const B = BOT.list[i], P = player; if (!B) return false; const f = new THREE.Vector3(P.pos.x - camera.position.x, 0, P.pos.z - camera.position.z).normalize(), sx = -f.z * 1.4, sz = f.x * 1.4; B.pos.set(P.pos.x + f.x * d + sx, P.pos.y, P.pos.z + f.z * d + sz); /* ahead of her as the CAMERA sees it, a little to the side */ B.vel.set(0, 0, 0); return true; } }; }, 0);
