@@ -465,9 +465,9 @@ const CHSH = { glassV: 'attribute vec3 aCol; attribute float aK; varying vec3 vC
     ' float fs = gl_FrontFacing ? .5 : 1.; gl_FragColor = vec4(vC * vK * fs * (.05 + f * 1.1 + ends * .9 + st * .45 + rib * f), 1.); }',
   coreV: 'attribute float aMode; attribute float aSp; attribute float aAmp; uniform float uT; varying vec2 vU; varying vec3 vN; varying vec3 vV; varying float vM; varying float vSp; void main() { vU = uv; vM = aMode; vSp = aSp; vec3 p = position; if (aMode > 1.5) p.y += aAmp * (.5 + .5 * sin(uT * aSp * 3.)); vec4 w = modelMatrix * vec4(p, 1.); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }',
   coreF: 'uniform float uT; uniform vec3 uCol; varying vec2 vU; varying vec3 vN; varying vec3 vV; varying float vM; varying float vSp; float hs(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } void main() { vec3 c;' +
-    ' if (vM > 3.5) { float d = length(vU - .5) * 2.; float rip = .5 + .5 * sin(d * 18. - uT * 2.5); c = uCol * smoothstep(1., .2, d) * (.32 + .1 * rip) + uCol * smoothstep(.06, .0, abs(d - .86)) * .5; }' +
+    ' if (vM > 3.5) { float d = length(vU - .5) * 2.; float rip = .5 + .5 * sin(d * 18. - uT * 2.5); c = uCol * smoothstep(1., .2, d) * (.14 + .05 * rip) + uCol * smoothstep(.06, .0, abs(d - .86)) * .35; }' +
     ' else if (vM > 2.5) { float face = abs(dot(normalize(vN), vV)); float y = vU.y; float src = smoothstep(0., 1., y) * (vSp > .5 ? .8 : 1.); float edge = smoothstep(0., .25, vU.x) * smoothstep(1., .75, vU.x); float mote = pow(.5 + .5 * sin(vU.x * 70. + sin(y * 9. + uT) * 2.), 30.) * (.5 + .5 * sin(y * 14. - uT * 1.6));' +
-    '  c = uCol * (pow(src, 1.6) * .55 + mote * .12 * src) * edge * (.4 + .6 * face); }' +
+    '  c = uCol * (pow(src, 1.6) * .26 + mote * .06 * src) * edge * (.4 + .6 * face); }' +
     ' else if (vM > 1.5) { float d = length(vU - .5) * 2.; float a = smoothstep(1., .93, d) * (.02 + 1.1 * smoothstep(.8, .98, d)); c = uCol * a * 1.5; }' +
     ' else { float face = abs(dot(normalize(vN), vV)); float y = vU.y; float ends = smoothstep(.3, 0., y) * 1.6 + smoothstep(.62, 1., y) * 1.2;' +
     '  if (vM > .5) { c = uCol * pow(face, 3.) * (.05 + ends * .05); } else {' +
@@ -655,9 +655,10 @@ CHB.stat = () => { const s = { draws: 0, tris: 0, layers: {} }; for (const R of 
   s.tris = Math.round(s.tris); s.buildMs = CHB.buildMs; return s; };
 // ---- THE TITLE HOOK: built on demand while the title shows it, anchored on the hero (selRoot), faced to the camera, the deck top under her feet
 const _chbA = new THREE.Vector3(), _chbB = new THREE.Vector3();
+function chbStudioBack() { if (!CHB.studio || typeof TQ === 'undefined' || !TQ.studio) return; CHB.studio = 0; const L = TQ.studio.L; L[0][0].color.setHex(0xfff6ee); L[0][1] = 1.25; L[1][1] = .45; L[2][0].userData.moon = undefined; } /* the title's own rig again (08 re-applies its backdrop tint) */
 function chbLive() { return CHB.on && typeof selecting !== 'undefined' && selecting; }
 function chbTick(dt) { const live = chbLive(); CHB.live = live; if (typeof TBAY !== 'undefined') TBAY.off = live ? (CHB.printer === 'HIDE' ? 2 : 1) : 0; /* the bay off; 2 = the printer's gantry folded too (08 twPrinterFit: it would stand inside the beam) */
-  if (!live) { for (const O of [CHB.g, CHB.kitG, CHB.pieceG]) if (O) O.visible = false; return; }
+  if (!live) { for (const O of [CHB.g, CHB.kitG, CHB.pieceG]) if (O) O.visible = false; chbStudioBack(); return; }
   try { const kit = CHB.view === 'KIT', pc = CHB.view === 'PIECE'; if (pc) chbPieceBuild(); else if (kit) chbKitBuild(); else chbBuild(); const R = pc ? CHB.pieceG : kit ? CHB.kitG : CHB.g;
     for (const O of [CHB.g, CHB.kitG, CHB.pieceG]) if (O && O !== R) O.visible = false; if (!R.parent) stage.add(R); R.visible = true;
     CHB.U.uT.value += dt;
@@ -665,7 +666,10 @@ function chbTick(dt) { const live = chbLive(); CHB.live = live; if (typeof TBAY 
       for (let i = 0; i < C.length; i++) { const v = L[i] || [0, 0, 0, 1]; C[i].set(v[0], v[1], v[2], v[3]); } } for (const k in CHB.lay) if (CHB.layers[k]) CHB.layers[k].g.visible = CHB.lay[k]; if (CHB.layers.deck) CHB.layers.deck.g.visible = CHB.lay.platform && CHB.deckOn !== false;
     selRoot.getWorldPosition(_chbA); const back = camera.getWorldDirection(_chbB); back.y = 0; back.normalize(); R.position.set(_chbA.x, _chbA.y - CHB.DECK + (CHB.feetY || 0) - (pc ? 60 : 0), _chbA.z); /* a PIECE stands alone 60 m under the title stage */ R.rotation.set(0, Math.atan2(-back.x, -back.z), 0);
     if (stage.fog && typeof TBAY !== 'undefined') { if (!TBAY.fog) TBAY.fog = [stage.fog.color.getHex(), stage.fog.near, stage.fog.far]; stage.fog.color.setHex(0x08060d); stage.fog.near = 9; stage.fog.far = 30; }
-    if (typeof TQ !== 'undefined' && TQ.bg !== 'BAY') TQ.bg = 'BAY'; /* the plain dark backdrop behind the set (BAY's), the moon art off */
+    if (typeof TQ !== 'undefined' && TQ.bg !== 'BAY') TQ.bg = 'BAY';
+    /* (his, 1174: "still washed out, the character still has a blue haze") the hero's own light: a warm KEY, a neutral FILL (the moon look's fill was cyan),
+       cyan only as the RIM from behind; set every frame while the chamber shows (08 titleRender sets them only when its backdrop flag flips) */
+    if (typeof TQ !== 'undefined' && TQ.studio) { const L = TQ.studio.L; L[0][0].color.setHex(0xfff0e2); L[0][1] = 1.4; L[1][0].color.setHex(0xf4efe8); L[1][1] = .5; L[2][0].color.setHex(0x7fe6ff); L[2][1] = 1.1; L[2][0].userData.moon = true; CHB.studio = 1; } /* moon = true: 08's backdrop block sees no change and leaves these alone */ /* the plain dark backdrop behind the set (BAY's), the moon art off */
   } catch (e) { if (CHB.err++ < 3) console.warn('chamber', e); /* BOOT SAFETY (it is the start screen now): a set that throws while building is dropped and the title falls back to the old bay for this session */
     if (!CHB.g || !CHB.irisHole || CHB.err > 30) { try { chbFree(); } catch (er) {} CHB.on = false; CHB.live = false; if (typeof TBAY !== 'undefined') TBAY.off = 0; console.warn('chamber: off for this session (fallback to the bay)'); } } }
 stageAnim.push(() => chbTick(Math.min(.05, typeof DBG !== 'undefined' && DBG.dt ? DBG.dt : 1 / 60)));
