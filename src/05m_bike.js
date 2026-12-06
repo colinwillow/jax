@@ -578,13 +578,17 @@ function bkTouch(B, imp) {
     try { hiveToast(words.join(' + ') + '!', 'CLEAN  +' + (BK.trickBoost * k).toFixed(0) + ' SPEED'); } catch (e) {} }
   return true; }
 // the WIPEOUT: she is thrown (the knock-down flight, P.kd -- her own get-up follows), the bike cartwheels on with sparks + debris; it rights itself after ~1.5 s
-function bkWipe(B, why) { const P = player, rode = B.ride; B.crash = { t: 0 }; B.wipes++; B.drift = false; B.boostT = 0; B.wh = B.whv = 0;
+function bkWipe(B, why) { const P = player, rode = B.ride; B.crash = { t: 0 }; if (rode) B.wipeFix = 1; /* (Colin: after a wall crash "her torso turned, looking backwards") she lands facing ~170 deg off the camera's look -- turned round once she's up (bkWipeFix) */ B.wipes++; B.drift = false; B.boostT = 0; B.wh = B.whv = 0;
   if (rode) { bikeOff(false); P.pos.set(B.pos.x, B.pos.y + .9, B.pos.z); P.vel.set(B.v.x * .6, 6.5, B.v.z * .6); P.grounded = false; P.kd = { ph: 'fly', t: 0, back: Math.random() < .5 }; }
   B.fwx = B.fwx * .5 + rand(-6, 6); B.rwz = B.rwz * .5 + (Math.random() < .5 ? -1 : 1) * rand(5, 9); B.air = true; B.vy = Math.max(B.vy, 4.5);
   shake = Math.max(shake, .5); const at = B.pos.clone().setY(B.pos.y + .4); bkSparks(B, 26, at);
   for (let i = 0; i < 8; i++) try { spawnDebris(at.x + rand(-.4, .4), at.y + rand(0, .5), at.z + rand(-.4, .4), B.v.x * rand(.2, .6) + rand(-3, 3), rand(3, 7), B.v.z * rand(.2, .6) + rand(-3, 3), i % 2 ? 0x2d3142 : 0x3b1d4a, rand(.12, .25), rand(2, 3.5), 9); } catch (e) {}
   try { sfxImpact('metal', true); sfxThud(); sfxSet('imp_knock', .7, .7, .85); } catch (e) {}
   if (rode) try { hiveToast(why, ''); } catch (e) {} }
+/* after a wipe's knockdown: the body eases round to face where the camera looks (her upper body's aim turn had her looking back over her shoulder, measured
+   171 deg off; the camera never jumps) */
+function bkWipeFix(P, dt) { const B = BIKE; if (!B.wipeFix || P.kd || B.ride) return; const d = bkWrap(camYaw - P.yaw); if (Math.abs(d) < .03 || input.move.lengthSq() > .05) { B.wipeFix = 0; return; }
+  P.yaw = bkWrap(P.yaw + d * (1 - Math.exp(-10 * dt))); }
 function bkCrashTick(B, dt) { const C = B.crash; C.t += dt;
   if (!B.air) { B.speed = bkToward(B.speed, 0, 9 * dt); const k = Math.exp(-3 * dt); B.fwx *= k; B.rwz *= k; if (Math.abs(B.speed) > 3 && (B.sparkT -= dt) <= 0) { B.sparkT = .05; bkSparks(B, 2, B.pos.clone().setY(B.pos.y + .2)); } }
   if (C.t < 1.1) { B.fx += B.fwx * dt; B.rl += B.rwz * dt; return; }
@@ -676,7 +680,7 @@ function bikePre(P, dt) { const B = BIKE; if (selecting) return; if (!B.built) {
     bkDbKeys(B); mx = input.move.x; my = input.move.y; boost = !!input.jump; if (B.dbgMove) { mx = B.dbgMove[0]; my = B.dbgMove[1]; }
     input.move.set(0, 0); input.jump = input.roll = input.swing = input.slide = input.slam = input.aiming = input.firing = input.fist = input.downShot = input.tpsAim = false; input.turn = 0; input.rollQ = 0; input.swingQ = 0; P.jumpBuf = 0; throwReq.set(0, 0, 0);
     camYaw = B.camYaw; }
-  bikeHold(P, dt);
+  bikeHold(P, dt); bkWipeFix(P, dt);
   bikePhys(dt, mx, my, boost, T);
   if (B.db) bkDriveBy(B, dt, fire, push);
   if (B.ride) { P.pos.set(B.pos.x, floorBelow(B.pos.x, B.pos.z, B.pos.y + .5), B.pos.z); P.vel.set(0, 0, 0); P.yaw = B.yaw; P.grounded = true; P.air = 0; P.jumps = 0; P.rollT = 0; P.slideT = 0; } }
@@ -712,5 +716,5 @@ if (BIKE.on || BIKE.city) setTimeout(() => { const draws = [];
   setInterval(() => { const B = BIKE; if (!B.root) return; st.textContent = `speed ${B.speed.toFixed(1)} m/s ${B.air ? 'AIR' : 'ground'}${B.drift ? ' DRIFT' : ''} | bank ${(B.bank * 57.3).toFixed(0)} deg, up.left ${B.dot.toFixed(2)} | rams ${B.rams} crates ${B.crates} walls ${B.hits} | tricks ${B.tricks} wipeouts ${B.wipes} | drive-by ${B.db ? 'ON' : 'off'} shots ${B.shots} | cleared ${B.cleared || 0}`; }, 500); }, 0);
 setTimeout(() => { if (window.JAX) window.JAX.bike = { B: BIKE, BK, BKD, ride: () => bikeOnRide(player), off: () => bikeOff(true), drive: (x, y) => { BIKE.dbgMove = x === undefined ? null : [x, y]; },
   boost: () => { BIKE.boostCd = 0; bikePhys(0, 0, 0, true); }, tp: (lx, lz, yaw = -Math.PI / 2) => { const B = BIKE; B.pos.set(B.C[0] + lx, 0, B.C[1] + lz); B.yaw = B.camYaw = yaw; B.v.set(0, 0, 0); B.speed = 0; B.air = false; B.camSnap = true; },
-  city: () => ({ city: BIKE.city, built: BIKE.built, spots: BIKE.citySpots, live: BIKE.pos.toArray().map(v => +v.toFixed(1)), twins: BIKE.decoys.map(d => [+d.x.toFixed(1), +d.z.toFixed(1)]), near: BIKE.near, ride: BIKE.ride }),
+  wipe: () => { bkWipe(BIKE, 'TEST'); return true; }, city: () => ({ city: BIKE.city, built: BIKE.built, spots: BIKE.citySpots, live: BIKE.pos.toArray().map(v => +v.toFixed(1)), twins: BIKE.decoys.map(d => [+d.x.toFixed(1), +d.z.toFixed(1)]), near: BIKE.near, ride: BIKE.ride }),
   bank: () => ({ yawRate: BIKE.yawRate, bank: BIKE.bank, upDotLeft: BIKE.dot, leansIntoTurn: Math.abs(BIKE.yawRate) < .05 || Math.sign(BIKE.dot) === Math.sign(BIKE.yawRate) }) }; }, 0);
