@@ -120,7 +120,8 @@ function lkBuild() { if (LOCK.el) return LOCK.el; const L = document.createEleme
   const D = L.querySelector('.lkdrag'); /* THE TURNTABLE: drag sideways to spin her */
   D.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); LOCK.drag = { x: e.clientX, s: LOCK.spin, id: e.pointerId }; try { D.setPointerCapture(e.pointerId); } catch (er) {} });
   D.addEventListener('pointermove', e => { e.stopPropagation(); if (LOCK.drag && LOCK.drag.id === e.pointerId) LOCK.spin = LOCK.drag.s + (e.clientX - LOCK.drag.x) * .012; });
-  for (const ev of ['pointerup', 'pointercancel']) D.addEventListener(ev, () => { LOCK.drag = null; });
+  D.addEventListener('pointerup', e => { const g = LOCK.drag; LOCK.drag = null; if (g && Math.abs(e.clientX - g.x) < 8 && LOCK.slot[0] !== '_') { const s = LOCK.slot; if (LOCK.saved && COS.eq[s] !== LOCK.saved[s]) { lkRevert(s); lkDraw(true); } } }); /* (1004) a TAP on the stage (not a drag) = back to what's equipped */
+  D.addEventListener('pointercancel', () => { LOCK.drag = null; });
   addEventListener('resize', () => { if (LOCK.open) lkRestoreScroll(); }); /* a turn of the phone: CSS re-lays the panel; keep the scroll */
   return L; }
 function lockerOpen() { if (!selecting) return; lkBuild(); try { mmClose(true); } catch (e) {} LOCK.open = true; LOCK.saved = Object.assign({}, COS.eq); LOCK.spin = 0; LOCK.t = 0; if (ACCT.crates.length) LOCK.slot = '_crates'; /* (981) crates waiting: open on them */

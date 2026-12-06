@@ -98,18 +98,50 @@ function accSock(D, src, bone, name, out) { const S = attachBuild(src)[name]; if
 function accBone(src, bone, re) { const C = src._accB || (src._accB = {}); let f = C[re.source]; if (f === undefined) { f = null; src.scene.traverse(o => { if (!f && o.isBone && re.test(o.name)) f = o; }); C[re.source] = f; } return f ? bone(f) : null; } /* found once per hero */
 function accEquipOn(D, eq) { /* (re)build the pieces whose item changed */
   const want = { head: eq.head || 'head_none', back: eq.back || 'back_none', feet: eq.feet || 'feet_none' };
-  if (want.head !== D.eq.head) { if (D.hat) accDetach(D.hat); D.hat = null; const it = cosItem(want.head); if (it && it.acc === 'tophat') { D.hat = accTopHat(cosMats(it)); scene.add(D.hat); } }
-  if (want.back !== D.eq.back) { if (D.cape) accDetach(D.cape.grp); D.cape = null; const it = cosItem(want.back); if (it && it.acc === 'cape') { D.cape = capeMake(it, cosMats(it)); scene.add(D.cape.grp); } }
-  if (want.feet !== D.eq.feet) { if (D.boots) for (const b of D.boots) accDetach(b.o); D.boots = null; const it = cosItem(want.feet); if (it && it.acc === 'boots') { D.boots = [{ s: 'L' }, { s: 'R' }]; for (const b of D.boots) { b.o = accBoot(cosMats(it)); scene.add(b.o); } } }
+  if (want.head !== D.eq.head) { if (D.hat) accDetach(D.hat); D.hat = null; const it = cosItem(want.head); if (it && it.acc === 'tophat') { D.hat = accReg(accTopHat(cosMats(it))); scene.add(D.hat); } }
+  if (want.back !== D.eq.back) { if (D.cape) accDetach(D.cape.grp); D.cape = null; const it = cosItem(want.back); if (it && it.acc === 'cape') { D.cape = capeMake(it, cosMats(it)); accReg(D.cape.grp); scene.add(D.cape.grp); } }
+  if (want.feet !== D.eq.feet) { if (D.boots) for (const b of D.boots) accDetach(b.o); D.boots = null; const it = cosItem(want.feet); if (it && it.acc === 'boots') { D.boots = [{ s: 'L' }, { s: 'R' }]; for (const b of D.boots) { b.o = accReg(accBoot(cosMats(it))); scene.add(b.o); } } }
   D.eq = want; }
+// (1004) THE HEAD FIT, measured once per hero from its skin (bind pose): the head's own vertices (the Head bone + its children), in the body's
+// bind frame (up = hips -> head). r = the upper head's 60th-percentile radius from the head axis (hair spikes and ears don't win), top = the
+// 85th-percentile height. The hat's crown is sized to r and its band seated at top - 0.55 r (round the forehead), stored in the Head bone's frame
+// so it rides every clip. Every hero gets its own numbers (the NEW-HERO rule); a hero without skin data falls back to the socket.
+function accHeadFit(src) { if (src._hatFit !== undefined) return src._hatFit; src._hatFit = null; let sk = null;
+  src.scene.traverse(o => { if (!sk && o.isSkinnedMesh && o.skeleton && o.skeleton.bones.some(b => /Hips$/.test(b.name))) sk = o.skeleton; }); if (!sk) return null;
+  const bi = re => sk.bones.findIndex(b => re.test(b.name)), hi = bi(/Head$/), hip = bi(/Hips$/); if (hi < 0 || hip < 0) return null;
+  const bindPos = i => new THREE.Vector3().setFromMatrixPosition(sk.boneInverses[i].clone().invert()), hp = bindPos(hi), UP = hp.clone().sub(bindPos(hip)).normalize();
+  const set = new Set(), walk = b => { set.add(sk.bones.indexOf(b)); for (const c of b.children) if (c.isBone) walk(c); }; walk(sk.bones[hi]);
+  const V = [], v = new THREE.Vector3(), d = new THREE.Vector3();
+  src.scene.traverse(o => { if (!o.isSkinnedMesh || o.skeleton !== sk) return; const P = o.geometry.attributes.position, SI = o.geometry.attributes.skinIndex, SW = o.geometry.attributes.skinWeight; if (!SI) return;
+    for (let i = 0; i < P.count; i += 3) { let bw = 0, bj = -1; for (let j = 0; j < 4; j++) { const w = SW.getComponent(i, j); if (w > bw) { bw = w; bj = SI.getComponent(i, j); } } if (!set.has(bj)) continue;
+      v.fromBufferAttribute(P, i).applyMatrix4(o.bindMatrix); d.copy(v).sub(hp); const h = d.dot(UP); V.push([h, d.addScaledVector(UP, -h).clone()]); } });
+  if (V.length < 30) return null; const H = V.map(e => e[0]).sort((a, b) => a - b), top = H[Math.floor(H.length * .93)]; if (!(top > 0)) return null;
+  /* (1004 pass 2) the hat sits on her HAIR, not her skull: the crown's centre and width come from the upper head shell (hair included) */
+  const up = V.filter(e => e[0] > top * .35 && e[0] < top * .9); if (up.length < 10) return null; const c = new THREE.Vector3(); /* centred on the head bone: side gear (headphones, antennae) dragged a measured centre sideways */
+  const Rr = up.map(e => e[1].distanceTo(c)).sort((a, b) => a - b), r = Rr[Math.floor(Rr.length * .5)]; if (!(r > 0)) return null;
+  const seatBind = hp.clone().add(c).addScaledVector(UP, top - .35 * r);
+  return src._hatFit = { seat: seatBind.applyMatrix4(sk.boneInverses[hi]), r: r * new THREE.Vector3().setFromMatrixScale(sk.boneInverses[hi]).x }; }
+// (1004) ONE INSTANCE, ALWAYS: every accessory piece ever made is registered; any piece not worn by a current body (her, a puppet) is
+// detached from whichever scene holds it, every frame. A preview can never leave a second hat behind on the title stage or in the game.
+ACCS.live = new Set();
+function accReg(o) { if (o) { ACCS.live.add(o); accStencil(o); } return o; }
+// (1004) her pieces count as HER for the x-ray (07 xrayChar): they write stencil 1 like her body and her guns, so a hat in front of her head no
+// longer shows her see-through silhouette over it (the cyan 'ghost' cap on every hero)
+function accStencil(root) { root.traverse(o => { if (!o.isMesh && !o.isLine && !o.isPoints) return; for (const m of [].concat(o.material)) { if (!m || m.userData.accStw) continue; m.userData.accStw = 1;
+  m.stencilWrite = true; m.stencilRef = 1; m.stencilFunc = THREE.AlwaysStencilFunc; m.stencilZPass = THREE.ReplaceStencilOp; } }); }
+function accSweep() { const keep = new Set(accObjs(ACCS.me || {})); if (typeof NET !== 'undefined' && NET.peers) for (const id in NET.peers) { const P = NET.peers[id]; if (P.acc) for (const o of accObjs(P.acc)) keep.add(o); }
+  for (const o of ACCS.live) if (!keep.has(o)) { accDetach(o); ACCS.live.delete(o); } }
 function accDetach(o) { if (o && o.parent) o.parent.remove(o); } /* (1003) from whichever scene it's in (the title stage or the game) */
 function accHide(D) { if (D.hat) D.hat.visible = false; if (D.cape) { D.cape.grp.visible = false; D.cape.ok = false; } if (D.boots) for (const b of D.boots) b.o.visible = false; }
 function accDrop(D) { if (!D) return; if (D.hat) accDetach(D.hat); if (D.cape) accDetach(D.cape.grp); if (D.boots) for (const b of D.boots) accDetach(b.o); D.hat = D.cape = D.boots = null; D.eq = {}; }
 const _acT = { p: new THREE.Vector3(), q: new THREE.Quaternion() }, _acT2 = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
 function accPlace(D, src, bone, root, dt) { root.updateMatrixWorld(true);
-  if (D.hat) { const S = accSock(D, src, bone, 'headTop', _acT), hb = accBone(src, bone, /Head$/); D.hat.visible = !!S;
-    if (S) { const hr = hb ? hb.getWorldPosition(_acA).distanceTo(S.p) : .13, k = clamp(hr / .13, .7, 1.5) * ACCS.tune.hat; D.hat.position.copy(S.p); D.hat.quaternion.copy(S.q);
-      _acY.set(0, 1, 0).applyQuaternion(S.q); D.hat.position.addScaledVector(_acY, -.28 * hr); D.hat.scale.setScalar(k); } } /* sits down over the crown, not perched on the top vertex */
+  if (D.hat) { const S = accSock(D, src, bone, 'headTop', _acT), hb = accBone(src, bone, /Head$/), F = accHeadFit(src); D.hat.visible = !!(S && hb);
+    if (S && hb) { /* (1004) sized + seated from the head's MEASURED skull (accHeadFit), not the top vertex: hair spikes made it huge + perched */
+      hb.updateWorldMatrix(true, false); const sc = _acS.setFromMatrixScale(hb.matrixWorld).x;
+      if (F) { D.hat.position.copy(F.seat).applyMatrix4(hb.matrixWorld); D.hat.scale.setScalar(clamp(F.r * sc * 1.25 / .102, .5, 2) * ACCS.tune.hat); }
+      else { D.hat.position.copy(S.p); D.hat.scale.setScalar(ACCS.tune.hat); }
+      D.hat.quaternion.copy(S.q); } }
   if (D.boots) for (const b of D.boots) { const S = accSock(D, src, bone, 'sole' + b.s, _acT), fb = accBone(src, bone, b.s === 'L' ? /LeftFoot$/ : /RightFoot$/); b.o.visible = !!(S && fb); if (!b.o.visible) continue;
     const toe = fb.children.find(c => c.isBone); fb.getWorldPosition(_acA); _acY.set(0, -1, 0).applyQuaternion(S.q).normalize(); /* up = against the sole's down */
     if (toe) toe.getWorldPosition(_acB); else _acB.copy(_acA).addScaledVector(_acZ.set(0, 0, 1).applyQuaternion(root.quaternion), .12);
@@ -123,8 +155,11 @@ function accPlace(D, src, bone, root, dt) { root.updateMatrixWorld(true);
     capeTick(D.cape, S, D.body, dt); } }
 // ---- every frame (10, after the pose is final): HER
 function accTick(dt) { const rec = RECS[charId]; if (!ACCS.me) ACCS.me = accBody(); const D = ACCS.me;
-  weaponSkinTick(dt); /* (964) the melee weapon skin */ accMatTick(); cosFxTick(); /* (1003) animated finishes / modifiers */ accEquipOn(D, COS.eq); for (const o of accObjs(D)) accStageIn(o); /* (965) on the title they ride the STAGE scene */
-  if (!rec || !model || !model.visible) { accHide(D); return; } accPlace(D, rec, b => b, model, dt); if (typeof lockerTick === 'function') lockerTick(dt); /* (965) the locker's FX demo (08b) */ }
+  weaponSkinTick(dt); /* (964) the melee weapon skin */ accMatTick(); cosFxTick(); /* (1003) animated finishes / modifiers */ accEquipOn(D, COS.eq); accSweep(); /* (1004) single instance */ for (const o of accObjs(D)) accStageIn(o); /* (965) on the title they ride the STAGE scene */
+  if (typeof lockerTick === 'function') lockerTick(dt); /* (965) the locker's FX demo (08b) */
+  if (!rec || !model || !model.visible || accForming()) { accHide(D); return; } accPlace(D, rec, b => b, model, dt); }
+// (1004) on the title she forms out of the swarm / the scan: her pieces wait until she is solid (they floated in mid-air before)
+function accForming() { if (!selecting) return false; try { const m = TSW.mode; return !!(TW.hidden || (m === 'fin' ? TSW.t < TSW.F.s1 - .06 : m && m !== 'off') || (TW.rv && TW.rv.t >= 0)); } catch (e) { return false; } } /* the FIELD form: they appear on its chime (she is solid) */
 // (965) the title draws its own STAGE scene (07 stage): her pieces move there while she is on it, and back to the game scene for play
 function accStageIn(o) { if (!o) return; const want = selecting && typeof stage !== 'undefined' ? stage : scene; if (o.parent !== want) want.add(o); }
 function accObjs(D) { const L = []; if (D.hat) L.push(D.hat); if (D.cape) L.push(D.cape.grp); if (D.boots) for (const b of D.boots) L.push(b.o); return L; }
@@ -144,7 +179,7 @@ setTimeout(() => { if (typeof perfRow !== 'function') return;
     row.addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (!b) return; e.preventDefault(); e.stopPropagation();
       ACCS.tune[k] = clamp(Math.round((ACCS.tune[k] + +b.dataset.d * st) * 100) / 100, lo, hi); try { localStorage.setItem(ACCS.key, JSON.stringify(ACCS.tune)); } catch (er) {} draw(); if (typeof sfxSet === 'function') sfxSet('ui', .4, 1.1, 1.2); });
     perfRow('COSMETICS', row); } }, 0);
-setTimeout(() => { if (window.JAX) window.JAX.cosacc = { ACCS, CAPE, me: () => ACCS.me }; }, 0);
+setTimeout(() => { if (window.JAX) window.JAX.cosacc = { ACCS, CAPE, me: () => ACCS.me, live: () => ACCS.live.size, hatFit: () => { const r = RECS[charId]; return r ? accHeadFit(r) : null; } }; }, 0);
 
 // ---------------------------------------------------------------- COSMETICS step 3 (build 964): MELEE WEAPON SKINS + HIT STYLES. Same power, only the look / motion.
 //  * WEAPON slot: NONE (her fists / the plasma blade, as before) or the SLEDGEHAMMER. The hammer is held in her melee hand (ARMS.hand, the LEFT: the melee

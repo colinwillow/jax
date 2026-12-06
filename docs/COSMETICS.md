@@ -47,70 +47,83 @@ Supabase gives us login, a database, and small server functions in one place, wi
   Turning the phone mid-pick keeps the slot, the item, and the scroll where they were.
 - It reuses the character select stage (src/08_select) for the preview, so it's one stage, not two.
 
-## 3. Crates, the shop, the season pass (NEW PLAN, Dec 5 2026, waiting for Colin's OK: nothing is built until he approves)
+## 3. Crates, the shop, the season pass (RL-STYLE MIX, Colin Dec 6 2026: "more or less like Rocket League for now")
 
-**Previous decision (replaced):** B, blueprints (a crate showed an item, then you paid SCRAP to build it) + the shop + the pass.
-Colin dropped it: the "open it, see it, then pay to build it" step is lame; shop-only buying is boring; daily free drops would mean
-making new content every day, forever. Builds 981-998 (crates, shop, gifts, accounts) stay; only the crate rules change.
+**History:** first B, blueprints for everything (build 981); then a direct-drop plan with a paid crate at the centre (approved Dec 6:
+pity 30, $50 cap, 9 finishes). Colin's latest call is the Rocket League mix below. Builds 981-1003 (crates, shop, gifts, accounts,
+variants) all stay; only the rules for what a crate gives change. The 9 finishes, the pity of 30 and the $50 cap carry over.
 
-### 3.1 Free crates: you get the item, straight away
-- Crates are still EARNED FREE by playing (3.5). Opening one gives the ITEM DIRECTLY. No blueprint, no build step, no SCRAP cost.
-- The opening stays: it shakes, glows its rarity colour, bursts, and the item card pops up over the hero, worn if you tap SEE IT ON HER.
-- Odds are shown for every series, exactly, and they are the real odds (one table drives both the roll and the screen).
+Four ways to get things, each with one job:
+
+| Way | What you get | Paid with |
+|---|---|---|
+| **Free drops** (3.1) | the ITEM, straight away | nothing: earned by playing |
+| **Blueprints** (3.2) | premium items only, built when you choose | CREDITS, or a lot of SCRAP |
+| **The shop** (3.4) | the EXACT item you pick | SCRAP now, CREDITS later |
+| **The season pass** (3.5) | a track of items over 10 weeks | free track + paid track |
+
+### 3.1 Free drops: the item, straight away
+- A free drop (a crate) comes **every few matches or chunks of play** (3.6), the way Rocket League hands out drops after matches.
+- Opening one gives the **ITEM DIRECTLY**: no build step, no cost. Commons up to Import, and most finishes, land in your inventory at once.
+- The opening is the show: build-up, rarity reveal, she wears it on the title stage (the cinematic, step 12).
+- Exact odds on every series, the real ones (one table drives both the roll and the screen).
 - Duplicates turn into SCRAP, so bad luck always moves you toward something you pick in the shop.
 
-### 3.2 The paid crate: honest rules
-A PAID crate is bought with CREDITS (real money, through Apple / Google in-app purchase only). These rules are hard, not settings:
-- **Cosmetic only, account-bound.** No trading, no selling, no cash-out, ever. Nothing from a crate has money value outside the game.
-- **Exact odds shown before you buy,** on the crate itself, not behind a link.
-- **Duplicate protection:** a paid crate never gives something you already own until you own every item of that rarity in the series.
-- **Pity counter:** an Exotic or better is guaranteed by the 30th paid crate. The counter is on screen ("Exotic in 12 or fewer") and resets when you get one.
-- **No dark patterns:** no fake near-misses (the reel never "almost" stops on a better item), no per-player odds tuning (everyone has the
-  same odds, always), no countdown timers or "last chance" pressure on crates, and the real-money price is shown next to every CREDITS price.
-- **Minors:** paid crates are OFF for under-18s, or behind parental consent; a monthly spend cap on paid crates for everyone (e.g. $50 a month,
-  lower if they choose). The cap is checked on the server.
-- **Regions:** paid crates are OFF in Belgium (paid loot boxes are banned there). A server-side list can switch them off in any other region later.
-- **No chargeback account locks.** A disputed payment removes what it bought; it never locks the player out of the game or their other items.
+### 3.2 Blueprints: the premium tier only
+- Only **premium rolls** come out as a blueprint: **Exotic and Black Market** items, the **special finishes** (HOLO, VOID, and any
+  animated / glow-3 modifier), and later **full heroes or outfits**.
+- A blueprint shows exactly what it builds, on her, before you build it. Build it with **CREDITS** or with **a lot of SCRAP** (the SCRAP price
+  is high on purpose: weeks of play, never impossible). Blueprints never expire and can be built any time.
+- So the "open it, then pay" step only ever happens for the jackpot items, and even then it can be paid with play.
 
 ### 3.3 Currency
-- **SCRAP** (earned, server-only): from duplicates and play rewards. Spent in the shop on exact items.
-- **CREDITS** (real money, in-app purchase only, later): paid crates, shop items, the paid pass. Always shown with the real-money price beside it.
+- **SCRAP** (earned, server-only): from duplicates, play rewards and the free pass track. Spent in the shop and on blueprints.
+- **CREDITS** (real money, Apple / Google in-app purchase only, lands with the iOS app): blueprints, shop items, the paid pass.
+  Always shown with the real-money price beside it.
 - **VOLTS** stay the in-run coins; later they convert to SCRAP at a capped daily rate on the server.
 
-### 3.4 The item shop (as designed)
+### 3.4 The item shop (built, build 983)
 - Exact items, shown on the hero before you buy. 2 FEATURED (new each Monday) + 4 DAILY (new each day), the same for everyone.
-- Prices in SCRAP now (built: build 983), CREDITS later. Owned items show OWNED.
+- Prices in SCRAP now, CREDITS later. Owned items show OWNED.
 
-### 3.5 Earning crates (as built)
-- First play of the day; every 10 minutes actually playing (max 4 a day); boss kills (later); co-op milestones (docs/COOP.md section 3).
-  The server checks cooldowns and daily caps.
-
-### 3.6 The season pass (as designed)
+### 3.5 The season pass (as designed)
 - 10-week seasons, 50 tiers, a free track and a paid track (about 950 CREDITS), PASS XP from play, weekly challenges and co-op challenges.
-  Each season brings a new crate series.
+  Each season brings a new drop series.
 
-### 3.7 Content multipliers (so Colin isn't modelling every day) -- BUILD THIS FIRST
-- **VARIANTS:** every base item comes in about 10 finishes: painted colours (crimson, cobalt, lime, gold), CHROME, NEON, HOLO, TOXIC, VOID.
-  Each finish is its own collectible (e.g. TOP HAT · CHROME). The FX skins are made from numbers (palette, shape, speed), so a new palette or
-  shape is a new item without new art. Rarer finishes sit at higher rarities.
-- **Rare MODIFIERS** on a drop, never changing balance: a stat tag that counts something ("SLIDER · 214 slide kills"), a GLOW tier, an ANIMATED version.
-- **SEASONAL SERIES:** each season has its own crate series. It retires when the season ends and comes back later.
-- **Target:** about 6-10 new base items a season. Variants and modifiers fill the drop pools around them.
+### 3.6 Earning drops (built; the cadence moves to "every few matches")
+- Built now: first play of the day; every 10 minutes actually playing (max 4 a day). Next: one every few matches / runs, boss kills,
+  co-op milestones (docs/COOP.md section 3). The server checks cooldowns and daily caps.
 
-### 3.8 The legal background (short)
-- **FTC v. Epic** (the Fortnite case) was about dark patterns and children's privacy, not about loot boxes as such. Hence the no-dark-patterns
-  and no-chargeback-lock rules above.
-- **Belgium bans paid loot boxes.** Hence the region switch.
-- **Apple and Google require the odds** to be shown for paid random items.
-- Gambling laws usually need three things: **pay + chance + a prize of value**. "Value" means it can be cashed out or traded. Account-bound,
-  no trading, no cash-out is the line we stay behind.
+### 3.7 The PAID crate: kept in the plan, LATER / OPTIONAL, behind a server switch
+Rocket League dropped paid crates in 2019 (they went to blueprints); **we may never turn this on.** It stays designed so the rules are
+ready if Colin ever wants it. It is OFF by a server-side switch, and the client shows nothing of it while the switch is off. If it ever goes on,
+these rules are hard, not settings:
+- **Cosmetic only, account-bound.** No trading, no selling, no cash-out, ever. Nothing from a crate has money value outside the game.
+- **Exact odds shown before you buy,** on the crate itself, not behind a link.
+- **Duplicate protection:** never something you already own until you own every item of that rarity in the series.
+- **Pity counter:** an Exotic or better is guaranteed by the 30th paid crate. The counter is on screen ("Exotic in 12 or fewer") and resets when you get one.
+- **No dark patterns:** no fake near-misses, no per-player odds tuning, no countdown timers or "last chance" pressure, and the real-money price
+  is shown next to every CREDITS price.
+- **Minors:** OFF for under-18s, or behind parental consent; a monthly spend cap for everyone ($50 a month by default, lower if they choose),
+  checked on the server.
+- **Regions:** OFF in Belgium (paid loot boxes are banned there); a server-side list can switch it off in any other region.
+- **No chargeback account locks.** A disputed payment removes what it bought; it never locks the player out of the game or their other items.
+
+### 3.8 Content multipliers (so Colin isn't modelling every day) -- BUILT, build 1003
+- **VARIANTS:** every base item comes in 9 finishes (crimson, cobalt, lime, gold, chrome, neon, holo, toxic, void). Each finish is its own
+  collectible (e.g. TOP HAT · CHROME). FX skins are made from numbers, so a new palette is a new item without new art. Rarer finishes sit higher.
+- **Rare MODIFIERS** on a drop, never changing balance: a stat tag ("SLIDER · 214 slide kills"), a GLOW tier, an ANIMATED version.
+- **SEASONAL SERIES:** each season has its own series. It retires when the season ends and comes back later.
+- **Target:** about 6-10 new base items a season. Variants and modifiers fill the pools around them.
+
+### 3.9 The legal background (short)
+- Free drops have no purchase, so they are not gambling anywhere. Blueprints show exactly what you get before you pay, so they are a purchase,
+  not a chance. That is why Rocket League moved to them, and why this mix is the safe default.
+- **FTC v. Epic** (the Fortnite case) was about dark patterns and children's privacy. Hence the no-dark-patterns and no-chargeback-lock rules.
+- **Belgium bans paid loot boxes;** **Apple and Google require the odds** for paid random items. Both only matter if 3.7 is ever switched on.
+- Gambling laws usually need **pay + chance + a prize of value** ("value" = it can be cashed out or traded). Account-bound, no trading,
+  no cash-out is the line we stay behind.
 - **Check with a games lawyer before real money goes live.**
-
-### 3.9 Build order once Colin approves
-1. **VARIANTS system** (finishes + parametric FX skins + modifiers in the cosmetics table and the locker).
-2. **DIRECT-DROP crates:** drop the build step; any unbuilt blueprints a player holds become owned items.
-3. **The PAID crate** with duplicate protection, pity counter, spend caps, the age gate and the region switch (in-app purchase lands with the iOS app).
-4. **Shop and pass tweaks** for CREDITS.
 
 ## 4. Build order (one small build each)
 Starting OFFLINE, no accounts, so the game side is proven first.
@@ -123,10 +136,11 @@ Starting OFFLINE, no accounts, so the game side is proven first.
 6. LINKING: email, Apple, Google.
 7. CRATES (built as blueprints, build 981; being replaced by direct drops, step 11). 8. THE ITEM SHOP (built, build 983). GIFTS (built, build 988).
 
-THE NEW PLAN (Colin approved Dec 6 2026, section 3), one build each:
+THE RL-STYLE MIX (Colin, Dec 6 2026, section 3), one build each:
 10. VARIANTS: 9 finishes per base item (crimson, cobalt, lime, gold, chrome, neon, holo, toxic, void), parametric FX palettes, modifiers
     (stat tag / glow tier / animated), the locker's finish row. (BUILT, build 1003.)
-11. DIRECT-DROP CRATES: a crate gives the item; the build step goes; unbuilt blueprints become owned items.
-12. THE PAID CRATE: CREDITS via Apple / Google in-app purchase (lands with the iOS app), duplicate protection, the pity counter (Exotic+ by 30),
-    the monthly spend cap ($50 default), the age gate, the region switch (Belgium off), no chargeback locks.
-13. SHOP + SEASON PASS for CREDITS: tiers, free + paid track, PASS XP, weekly challenges incl. co-op ones.
+11. DIRECT-DROP CRATES: a free drop gives the item; only PREMIUM rolls (Exotic, Black Market, HOLO / VOID, animated / glow-3) come out as
+    blueprints, built with CREDITS or a lot of SCRAP; non-premium blueprints players already hold become owned items. Drops every few matches.
+12. THE CRATE CINEMATIC + EQUIP MOMENT: build-up, rarity reveal, title-stage camera, her pose with the new item, sound.
+13. SHOP + SEASON PASS for CREDITS: tiers, free + paid track, PASS XP, weekly challenges incl. co-op ones. CREDITS land with the iOS app.
+14. (LATER / OPTIONAL, server switch OFF) THE PAID CRATE with all of 3.7's rules. We may never turn it on.
