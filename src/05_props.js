@@ -395,7 +395,7 @@ function drawGuide(from, vel, T, dt) {
 const nadeTarget = new THREE.Vector3();
 let nadeCd = 0;
 function throwVel(from, to, out) { // a lob that lands on `to`: the flight is longer the further it goes
-  const dx = to.x - from.x, dz = to.z - from.z, d = Math.hypot(dx, dz), T = .45 + d * .055;
+  const dx = to.x - from.x, dz = to.z - from.z, d = Math.hypot(dx, dz), T = (.45 + d * .055) * (typeof slLoft === 'function' ? slLoft() : 1); /* (12d) the sling's flatter loft: the apex scales by slLoft^2 */
   return out.set(dx / T, (to.y - from.y + .5 * NADE_G * T * T) / T, dz / T);
 }
 const _hand = new THREE.Vector3(), _tv = new THREE.Vector3();

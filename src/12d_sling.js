@@ -8,12 +8,16 @@
 //  * LET GO: the grenade launches straight from the pouch (no wind-up clip), the band WHIPS forward past the fork and wobbles back (a damped overshoot), a
 //    thwip + a haptic; cooldown SLSHOT.cd (tiny) -- pull, let go, pull, let go
 //  * the landing arc preview: the existing guide (perf ARC PREVIEW ON / OFF hides it for the sling); BAND VISUAL ON / OFF
-const SLSHOT = { turn: .55 /* rad: her body side-on to the throw while pulling (the band reads past her from behind) */, range: .55, max: 36, cd: .12, ease: 1.35, band: true, arc: true, w: 0, e: 0, dir: new THREE.Vector3(0, 0, 1), back: 0, pouchW: new THREE.Vector3(), whip: null, live: false };
-try { const o = JSON.parse(localStorage.getItem('jax.sling') || 'null'); if (o) { if (o.range >= .25 && o.range <= .95) SLSHOT.range = +o.range; if (o.max >= 12 && o.max <= 70) SLSHOT.max = +o.max; if (o.band != null) SLSHOT.band = !!o.band; if (o.arc != null) SLSHOT.arc = !!o.arc; } } catch (e) {}
-const ssSave = () => { try { localStorage.setItem('jax.sling', JSON.stringify({ range: SLSHOT.range, max: SLSHOT.max, band: SLSHOT.band, arc: SLSHOT.arc })); } catch (e) {} };
+const SLSHOT = { apex: .4, loft: true, rel: false /* (1113) apex: the arc's height x this (vs the old lob), short pulls flatter still; loft false = OLD high */, turn: .55 /* rad: her body side-on to the throw while pulling (the band reads past her from behind) */, range: .55, max: 36, cd: .12, ease: 1.35, band: true, arc: true, w: 0, e: 0, dir: new THREE.Vector3(0, 0, 1), back: 0, pouchW: new THREE.Vector3(), whip: null, live: false };
+try { const o = JSON.parse(localStorage.getItem('jax.sling') || 'null'); if (o) { if (o.range >= .25 && o.range <= .95) SLSHOT.range = +o.range; if (o.max >= 12 && o.max <= 70) SLSHOT.max = +o.max; if (o.band != null) SLSHOT.band = !!o.band; if (o.arc != null) SLSHOT.arc = !!o.arc; if (o.apex >= .1 && o.apex <= 1) SLSHOT.apex = +o.apex; if (o.loft != null) SLSHOT.loft = !!o.loft; } } catch (e) {}
+const ssSave = () => { try { localStorage.setItem('jax.sling', JSON.stringify({ range: SLSHOT.range, max: SLSHOT.max, band: SLSHOT.band, arc: SLSHOT.arc, apex: SLSHOT.apex, loft: SLSHOT.loft })); } catch (e) {} };
 const ssRange = () => Math.max(90, SLSHOT.range * Math.min(innerWidth, innerHeight));   // the full pull, px
 const ssPull = (kx, ky) => clamp(Math.hypot(kx, ky) / ssRange(), 0, 1);             // 0..1
 const ssEase = k => Math.pow(k, SLSHOT.ease);
+// (1113, his: "I don't like how tall the arc is ... lower, still some distance, a more forward throw -- the way you throw a football") THE LOFT: while a sling is
+// held (the preview) and at its release, throwVel's flight time is scaled by slLoft() = sqrt(apex x (.75 + .25 x pull)) -- the apex height scales by that
+// factor at the same range and gravity (so the landing point is exact, the arc preview + marker match); a short pull flatter still. OLD = the old high lob.
+function slLoft() { const held = typeof gb !== 'undefined' && gb && gb.sling; if (!SLSHOT.loft || !(held || SLSHOT.rel)) return 1; const e = held ? ssPull(gb.kx, gb.ky) : SLSHOT.relE || 1; return Math.sqrt(SLSHOT.apex * (.75 + .25 * e)); }
 // ---- the band (one group: fork prongs + handle, two strands, the pouch, the grenade in it)
 const SSG = (() => { const g = new THREE.Group(); g.visible = false; g.renderOrder = 3;
   const cyl = new THREE.CylinderGeometry(1, 1, 1, 6, 1, false).translate(0, .5, 0);
@@ -54,13 +58,14 @@ function slingTick(dt) { const P = player, held = typeof gb !== 'undefined' && g
 function slingRelease(G) { const P = player; if (!G || !G.sling) return false; SLSHOT.log = { cd: +nadeCd.toFixed(2), roll: P.rollT, gf: GF.kind }; if (nadeCd > 0 || P.rollT > 0 || GF.kind !== 'flat' || !model) return true; /* ours, but not yet (the cooldown): nothing */
   const t = gbTarget(G); if (!t) return true; const from = SLSHOT.pouchW.lengthSq() > 0 ? SLSHOT.pouchW.clone() : handPos(new THREE.Vector3());
   P.yaw = Math.atan2(t.x - P.pos.x, t.z - P.pos.z); P.combatYaw = P.yaw; P.combatT = Math.max(P.combatT || 0, .5);
-  const v0 = throwVel(from, t, new THREE.Vector3()); SLSHOT.log.t = t.toArray().map(x => +x.toFixed(1)); SLSHOT.log.from = from.toArray().map(x => +x.toFixed(2)); SLSHOT.log.v = v0.toArray().map(x => +x.toFixed(1)); SLSHOT.log.p = P.pos.toArray().map(x => +x.toFixed(1));
+  SLSHOT.rel = true; SLSHOT.relE = ssPull(G.kx, G.ky); const v0 = throwVel(from, t, new THREE.Vector3()); SLSHOT.rel = false; SLSHOT.log.t = t.toArray().map(x => +x.toFixed(1)); SLSHOT.log.from = from.toArray().map(x => +x.toFixed(2)); SLSHOT.log.v = v0.toArray().map(x => +x.toFixed(1)); SLSHOT.log.p = P.pos.toArray().map(x => +x.toFixed(1));
   throwGrenade(from, v0, CHARGES.shift() || null); try { cookApply(grenades.at(-1), true); } catch (e) {} nadeHud();
   nadeCd = SLSHOT.cd; SLSHOT.whip = { t: 0, b0: SLSHOT.back }; SLSHOT.e = 0;
   sfxSet('whoosh', .5, 1.55, 1.8); sfxSet('ui', .3, 1.9, 2.1); haptic(22); BSLING.notch = 0; return true; }
 setTimeout(() => { if (typeof perfRow !== 'function') return; const row = document.createElement('div'); row.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px';
   const tog = (lab, k) => { const b = document.createElement('button'), l = () => b.textContent = lab + ': ' + (SLSHOT[k] ? 'ON' : 'OFF'); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SLSHOT[k] = !SLSHOT[k]; ssSave(); l(); }); row.append(b); };
-  tog('SLSHOT BAND VISUAL', 'band'); tog('SLSHOT ARC PREVIEW', 'arc'); perfRow('PLAYER & MOVES', row);
-  if (typeof perfStep === 'function') { perfStep('SLSHOT PULL RANGE (of the screen)', () => SLSHOT.range, x => { SLSHOT.range = x; ssSave(); }, .05, .25, .95, x => Math.round(x * 100) + ' %');
-    perfStep('SLSHOT MAX THROW (m)', () => SLSHOT.max, x => { SLSHOT.max = x; ssSave(); }, 2, 12, 70, x => x + ' m'); } }, 0);
+  tog('SLING BAND VISUAL', 'band'); tog('SLING ARC PREVIEW', 'arc'); tog('SLING LOFT (ON = NEW flat, OFF = OLD high)', 'loft'); perfRow('PLAYER & MOVES', row);
+  if (typeof perfStep === 'function') { perfStep('SLING PULL RANGE (of the screen)', () => SLSHOT.range, x => { SLSHOT.range = x; ssSave(); }, .05, .25, .95, x => Math.round(x * 100) + ' %');
+    perfStep('SLING ARC HEIGHT (x the old lob)', () => SLSHOT.apex, x => { SLSHOT.apex = x; ssSave(); }, .05, .1, 1, x => 'x' + x.toFixed(2));
+    perfStep('SLING MAX THROW (m)', () => SLSHOT.max, x => { SLSHOT.max = x; ssSave(); }, 2, 12, 70, x => x + ' m'); } }, 0);
 if (window.JAX) window.JAX.sling = { SLSHOT, SSG, tick: slingTick, target: (kx, ky) => { const T = gbTarget({ sling: true, kx, ky }); return { T: T.toArray().map(x => +x.toFixed(1)), d: GREN.d, min: GREN.min, pull: ssPull(kx, ky), range: ssRange(), air: airArcOn(), p: player.pos.toArray().map(x => +x.toFixed(1)) }; }, get gb() { return typeof gb !== 'undefined' && gb ? { stick: gb.stick, sling: gb.sling, air: gb.air, kx: Math.round(gb.kx), ky: Math.round(gb.ky) } : null; } };
