@@ -651,7 +651,16 @@ function chbCardTick(dt) { const on = CHNC.mode === '3D' && !!CHNC.m && CHNC.m.p
     if (k >= 1) { CHNC.shown = want; chbCardDraw(want); try { if (typeof tsfx === 'function') tsfx('latch'); } catch (e) {} if (typeof chbSpark === 'function' && CHNC.from > down + .05) for (const x of [-.3, 0, .3]) chbSpark(new THREE.Vector3(x, CHNC.slot + .01, CHNC.Z + .03), new THREE.Vector3(x * .6, .9, .7).normalize());
       CHNC.ph = want ? 'up' : 'idle'; CHNC.t = 0; } }
   else if (CHNC.ph === 'up') { CHNC.t += dt / .32; const k = Math.min(1, CHNC.t); CHNC.off = down + (0 - down) * back(k); if (k >= 1) { CHNC.off = 0; CHNC.ph = 'idle'; } }
-  CHNC.U.uOff.value = CHNC.off; }
+  CHNC.U.uOff.value = CHNC.off; chbCardFit(); }
+// (his, 1223: "the card is CUT OFF by the big SELECT button") FIT: each frame the card + holder are scaled about the card's centre and lifted so the whole card
+// sits in the gap between her soles and the top of the SELECT button on THIS screen (measured: the projected deck point under her feet, #flowgo's rect)
+const _cfC = new THREE.Vector3(), _cfU = new THREE.Vector3(), _cfS = new THREE.Vector3();
+function chbCardFit() { const G = CHNC.m && CHNC.m.parent; if (!G) return; const btn = document.getElementById('flowgo'), r = btn && btn.offsetParent !== null ? btn.getBoundingClientRect() : null, P = G.parent;
+  if (!r || !r.height || !P) { G.scale.setScalar(1); G.position.set(0, 0, 0); CHNC.fit = null; return; }
+  const px = v => { const q = P.localToWorld(v.clone()).project(camera); return (1 - q.y) / 2 * innerHeight; };
+  _cfC.set(0, CHNC.Y, CHNC.Z); _cfU.set(0, CHNC.Y + 1, CHNC.Z); const ppm = px(_cfC) - px(_cfU); if (!(ppm > 1)) return; const sole = px(_cfS.set(0, CHB.DECK + .01, 0)) + 6, bot = r.top + r.height * .06 - 6; /* the plate's art starts a little into its box */
+  const s = THREE.MathUtils.clamp((bot - sole) / ((CHNC.H + .08) * ppm), .45, 1.25), want = bot - (CHNC.H / 2 + .02) * s * ppm, dy = (px(_cfC) - want) / ppm;
+  G.scale.setScalar(s); G.position.set(0, CHNC.Y * (1 - s) + dy, CHNC.Z * (1 - s)); CHNC.fit = { s: +s.toFixed(2), sole: Math.round(sole), selTop: Math.round(r.top), cardTop: Math.round(want - CHNC.H / 2 * s * ppm), cardBot: Math.round(want + CHNC.H / 2 * s * ppm) }; }
 // THE COMPOSED CHAMBER (chamber-local: origin = the floor under the deck centre, +z toward the title camera). Each layer its own group (CHB <layer> switches)
 // (the hitch pass) the build runs as a GENERATOR, ~6 ms of it a frame (chbBuild steps it): the atlas, the decal + hologram canvases, the materials, then a
 // layer per step; the set is shown once it is whole (the title fades in meanwhile). Everything it painted is DISPOSED when play starts (chbFree) --
@@ -764,7 +773,7 @@ const CHPC = { platform: { f: a => { chbPlatformSet(a); chbPlace(a, 'platform.de
 function chbPieceBuild() { const id = CHB.piece in CHPC ? CHB.piece : 'platform'; if (CHB.pieceG && CHB.pieceG.userData.id === id) return CHB.pieceG; if (CHB.pieceG) { CHB.pieceG.parent && CHB.pieceG.parent.remove(CHB.pieceG); CHB.pieceG = null; }
   const root = new THREE.Group(); root.name = 'chamber.piece'; root.userData.tkeep = 1; root.userData.id = id; const a = {}; CHPC[id].f(a); chbMeshes(a, root); return CHB.pieceG = root; }
 CHB.stat = () => { const s = { draws: 0, tris: 0, layers: {} }; for (const R of [CHB.view === 'KIT' ? CHB.kitG : CHB.view === 'PIECE' ? CHB.pieceG : CHB.g]) if (R && R.visible) R.traverse(o => { if (o.isMesh && o.visible && (function v(n) { for (; n; n = n.parent) if (!n.visible) return false; return true; })(o)) { const t = (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; s.draws++; s.tris += t; const ln = o.parent.name; s.layers[ln] = (s.layers[ln] || 0) + Math.round(t); } });
-  s.tris = Math.round(s.tris); s.buildMs = CHB.buildMs; s.steps = CHB.steps; s.worstSlice = Math.round(CHB.slMax || 0); s.feetY = +(CHB.feetY || 0).toFixed(3); return s; };
+  s.tris = Math.round(s.tris); s.buildMs = CHB.buildMs; s.steps = CHB.steps; s.worstSlice = Math.round(CHB.slMax || 0); s.feetY = +(CHB.feetY || 0).toFixed(3); s.cardFit = CHNC.fit; return s; };
 // ---- THE TITLE HOOK: built on demand while the title shows it, anchored on the hero (selRoot), faced to the camera, the deck top under her feet
 const _chbA = new THREE.Vector3(), _chbB = new THREE.Vector3();
 function chbStudioBack() { if (!CHB.studio || typeof TQ === 'undefined' || !TQ.studio) return; CHB.studio = 0; const L = TQ.studio.L; L[0][0].color.setHex(0xfff6ee); L[0][1] = 1.25; L[1][1] = .45; L[2][0].userData.moon = undefined; } /* the title's own rig again (08 re-applies its backdrop tint) */
