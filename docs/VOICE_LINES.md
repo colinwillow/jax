@@ -419,3 +419,93 @@ Wiring in step 2: a hero's def gets `vo: '<key>'`. `voicePlay` looks for `vo_<ke
 
 **PINK casting (done):** Colin auditioned Valf (`XvLoeRMiL61xTijlXYxl`), Aerisita (`vGQNBgLaiM3EdZtxIiuY`), Ayla (`b8JMPeNuVrqqWExQc8e9`) and Jessica (`cgSgspJ2msm6clMCkdW9`) on the same line and picked **Aerisita** ("this one sounded the best"). All 22 PINK lines are rendered in her voice. The audition clips were removed.
 For a future casting round: put clips in `audio/vo_audition/<hero>_<voice>.mp3`, list them in 06 `VO_AUD` (e.g. `{ pk: ['pink_valf', …] }`), and they come first in VO AUDITION while that hero is picked.
+
+## 6. BARKS: the kill-chatter tiers (Colin: "subtle grunts / one-word reactions most of the time, a medium line now and then, a full sentence every third kill or on streaks")
+
+How shooters pace it (Overwatch / Apex / Valorant): most kills get a tiny reaction or nothing, and the big lines are saved for moments.
+
+| tier | what | lines per hero |
+|---|---|---|
+| **T1** | a breath, grunt or one-word react ("Yeah." "Okay." "Heh."), quieter | `vo_<k>_t1_*`: 4 each (PINK 8) |
+| **T2** | a short phrase | the hero's short kill lines (doc target ≤ 0.8 s) + PINK's `vo_pk_t2_*` |
+| **T3** | a full quip, bratty / sarcastic | the longer kill lines (> 0.8 s) + the spoken taunts + PINK's `vo_pk_t3_*` (when a hero's T3 pool is spent, it falls back to T2) |
+
+**Which tier plays (VO CHATTER NORMAL):**
+- **T3:** first blood, revenge, a triple or multi kill, every 3rd kill of a streak, a melee / launch kill (a melee or smash within 0.9 s), and a 6% chance on any other kill. T3 has its own cooldown (20 s); when it's on cooldown, a T3 moment becomes T2.
+- **T2:** every 3rd kill.
+- **T1:** most other kills (70%); the other 30% say nothing.
+
+**Rules so it doesn't nag:**
+- Global cooldown: no hero bark within 4 s of the last one (perf slider).
+- No repeats: a shuffle bag per tier; a line never comes back within the last 5 plays (or n−1 if the tier is smaller).
+- The announcer wins: a T1 is skipped while the announcer talks; a T2 / T3 waits until the announcer has finished. If the announcer starts over a hero line, the hero line ducks to 25%.
+- Only YOUR hero barks. Teammates' and enemies' heroes never bark (the strictest form of "quieter / rarer"; nothing in the game plays other players' voice lines).
+- **LOW:** cooldown ×1.6, T2 every 5th kill, T1 35%, T3 only on big moments with a 35 s cooldown. **HIGH:** cooldown ×0.5, T2 every 2nd kill, T1 90%, T3 cooldown 10 s, 15% random T3. **OFF:** no kill barks (the announcer still calls).
+
+### 6.1 PINK barks (Aerisita)
+| id | text | delivery |
+|---|---|---|
+| `vo_pk_t1_1` | Hehe. | quiet, quick, playful, ~0.4 s |
+| `vo_pk_t1_2` | Yay! | quiet, quick, playful, ~0.4 s |
+| `vo_pk_t1_3` | Mm-hm! | quiet, quick, playful, ~0.4 s |
+| `vo_pk_t1_4` | Got it~ | quiet, quick, playful, ~0.4 s |
+| `vo_pk_t1_5` | Easy! | quiet, quick, playful, ~0.4 s |
+| `vo_pk_t1_6` | Ooh! | quiet, quick, playful, ~0.4 s |
+| `vo_pk_t1_7` | [giggles] Heh! | quiet, quick, playful, ~0.4 s |
+| `vo_pk_t1_8` | Yep! | quiet, quick, playful, ~0.4 s |
+| `vo_pk_t2_1` | Too easy~ | teasing, sing-song, ~0.8 s |
+| `vo_pk_t2_2` | Byeee! | teasing, sing-song, ~0.8 s |
+| `vo_pk_t2_3` | Oopsie! | teasing, sing-song, ~0.8 s |
+| `vo_pk_t2_4` | Nice try! | teasing, sing-song, ~0.8 s |
+| `vo_pk_t2_5` | Tag, you're it! | teasing, sing-song, ~0.8 s |
+| `vo_pk_t2_6` | Ha, missed me! | teasing, sing-song, ~0.8 s |
+| `vo_pk_t2_7` | Sorry~ not sorry! | teasing, sing-song, ~0.8 s |
+| `vo_pk_t2_8` | Pink wins! | teasing, sing-song, ~0.8 s |
+| `vo_pk_t3_1` | Oops, did I do that? | bratty, playful, sarcastic, ~1.4 s |
+| `vo_pk_t3_2` | Aww, did that hurt? My bad~ | bratty, playful, sarcastic, ~1.4 s |
+| `vo_pk_t3_3` | You should've seen your face! | bratty, playful, sarcastic, ~1.4 s |
+| `vo_pk_t3_4` | Was that supposed to be hard? | bratty, playful, sarcastic, ~1.4 s |
+| `vo_pk_t3_5` | Hehe, you're so slow, it's cute! | bratty, playful, sarcastic, ~1.4 s |
+| `vo_pk_t3_6` | Don't cry, it's just a game~ | bratty, playful, sarcastic, ~1.4 s |
+| `vo_pk_t3_7` | I didn't even try that time! | bratty, playful, sarcastic, ~1.4 s |
+| `vo_pk_t3_8` | Wanna go again? Pretty please? | bratty, playful, sarcastic, ~1.4 s |
+
+### 6.2 T1 reacts, every other hero (their own voices)
+| id | text | delivery |
+|---|---|---|
+| `vo_cy_t1_1` | Yeah. | quiet, quick, under the breath, ~0.4 s |
+| `vo_cy_t1_2` | All right. | quiet, quick, under the breath, ~0.4 s |
+| `vo_cy_t1_3` | Okay. | quiet, quick, under the breath, ~0.4 s |
+| `vo_cy_t1_4` | Heh. | quiet, quick, under the breath, ~0.4 s |
+| `vo_ye_t1_1` | Yep. | quiet, quick, under the breath, ~0.4 s |
+| `vo_ye_t1_2` | Mm. | quiet, quick, under the breath, ~0.4 s |
+| `vo_ye_t1_3` | Done. | quiet, quick, under the breath, ~0.4 s |
+| `vo_ye_t1_4` | Easy. | quiet, quick, under the breath, ~0.4 s |
+| `vo_pe_t1_1` | Yay! | quiet, quick, under the breath, ~0.4 s |
+| `vo_pe_t1_2` | Hehe! | quiet, quick, under the breath, ~0.4 s |
+| `vo_pe_t1_3` | Yes! | quiet, quick, under the breath, ~0.4 s |
+| `vo_pe_t1_4` | Ooh! | quiet, quick, under the breath, ~0.4 s |
+| `vo_gr_t1_1` | Hmph. | quiet, quick, under the breath, ~0.4 s |
+| `vo_gr_t1_2` | Heh. | quiet, quick, under the breath, ~0.4 s |
+| `vo_gr_t1_3` | Good. | quiet, quick, under the breath, ~0.4 s |
+| `vo_gr_t1_4` | Hrm. | quiet, quick, under the breath, ~0.4 s |
+| `vo_mo_t1_1` | Hm. | quiet, quick, under the breath, ~0.4 s |
+| `vo_mo_t1_2` | Good. | quiet, quick, under the breath, ~0.4 s |
+| `vo_mo_t1_3` | Yes. | quiet, quick, under the breath, ~0.4 s |
+| `vo_mo_t1_4` | Ha. | quiet, quick, under the breath, ~0.4 s |
+| `vo_re_t1_1` | Yeah. | quiet, quick, under the breath, ~0.4 s |
+| `vo_re_t1_2` | Nice. | quiet, quick, under the breath, ~0.4 s |
+| `vo_re_t1_3` | Heh. | quiet, quick, under the breath, ~0.4 s |
+| `vo_re_t1_4` | Sweet. | quiet, quick, under the breath, ~0.4 s |
+| `vo_r0_t1_1` | HA! | quiet, quick, under the breath, ~0.4 s |
+| `vo_r0_t1_2` | Yes! | quiet, quick, under the breath, ~0.4 s |
+| `vo_r0_t1_3` | Hrah! | quiet, quick, under the breath, ~0.4 s |
+| `vo_r0_t1_4` | Good! | quiet, quick, under the breath, ~0.4 s |
+| `vo_rh_t1_1` | Beep! | quiet, quick, under the breath, ~0.4 s |
+| `vo_rh_t1_2` | Affirmative. | quiet, quick, under the breath, ~0.4 s |
+| `vo_rh_t1_3` | Boop! | quiet, quick, under the breath, ~0.4 s |
+| `vo_rh_t1_4` | Okay! | quiet, quick, under the breath, ~0.4 s |
+| `vo_ro_t1_1` | SFX: "single sharp insect click" | quiet, quick, under the breath, ~0.4 s |
+| `vo_ro_t1_2` | SFX: "short mechanical insect chirr" | quiet, quick, under the breath, ~0.4 s |
+| `vo_ro_t1_3` | SFX: "quick hydraulic hiss, short" | quiet, quick, under the breath, ~0.4 s |
+| `vo_ro_t1_4` | SFX: "two fast mandible clicks" | quiet, quick, under the breath, ~0.4 s |

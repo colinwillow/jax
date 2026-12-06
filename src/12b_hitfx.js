@@ -229,8 +229,8 @@ const KFW = { first: ['FIRST BLOOD', 'ann_first', '#ff3a4a'], revenge: ['REVENGE
 function kfKill(name, key) { try { celeKill(); } catch (e) {} /* (12c) her KILL CELEBRATION */ if (!KF.on) return; const now = performance.now(); KF.multi = now - KF.multiT < KF.win * 1000 ? KF.multi + 1 : 1; KF.multiT = now; KF.streak++; KF.total++;
   let k = 'shatter'; if (KF.total === 1) k = 'first'; else if (key != null && key === KF.lastKiller) { k = 'revenge'; KF.lastKiller = null; } else if (KF.multi >= 4) k = 'multi'; else if (KF.multi === 3) k = 'triple'; else if (KF.multi === 2) k = 'double'; else if (KF.streak === 5 || KF.streak === 10) k = 'spree';
   const [word, snd, col] = KFW[k]; kfSlam(word, (name || 'THEM').toUpperCase(), col, k !== 'shatter'); kfSting(k !== 'shatter');
-  if (KF.ann && now - KF.annT > 700) { KF.annT = now; setTimeout(() => { try { if (!annPlay(snd.slice(4), .95 * KF.vol)) sfxSet(snd, .95 * KF.vol, .99, 1.01); } catch (e) {} }, 110); /* (VO) ElevenLabs first */ }
-  if (KF.hero && (k !== 'shatter' || Math.random() < .75)) setTimeout(() => { try { voicePlay('kill', .9 * KF.vol, .98, 1.02); } catch (e) {} }, KF.ann ? 1050 : 250);
+  if (KF.ann && now - KF.annT > 700) { KF.annT = now; setTimeout(() => { try { if (!annPlay(snd.slice(4), .95 * KF.vol)) { sfxSet(snd, .95 * KF.vol, .99, 1.01); VO.annEnd = AC.currentTime + 1.1; } } catch (e) {} }, 110); /* (VO) ElevenLabs first; annEnd: the hero waits for it */ }
+  if (KF.hero) { const st = KF.streak; setTimeout(() => { try { heroBark({ k, streak: st }, .9 * KF.vol); } catch (e) {} }, KF.ann ? 260 : 120); } /* (BARKS, docs/VOICE_LINES.md 6) a tiered bark, never over the announcer */
   try { window.dispatchEvent(new CustomEvent('cy:score', { detail: { id: 'kill_' + k, mode: NET.on && NET.vs ? 'versus' : 'bots', victim: name || '', streak: KF.streak, multi: KF.multi, t: Date.now() } })); } catch (e) {} }
 function kfDeath(killerKey) { KF.streak = 0; KF.multi = 0; if (killerKey != null) KF.lastKiller = killerKey; }
 // (Colin on 1017: "the black slash blocks my view"; "something froze it for a minute") -> NO slab: the word alone, a heavy dark outline + a pink / cyan bevel edge,

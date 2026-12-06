@@ -1298,6 +1298,13 @@ function enemyHide() { for (const G of golems) if (G.m && G.m.visible) G.m.visib
   b.textContent = 'VO AUDITION: TAP'; back.textContent = 'VO AUDITION <';
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); go(1); }); back.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); go(-1); });
   perfRow('AUDIO', b); perfRow('AUDIO', back); }
+// VO CHATTER (BARKS, docs/VOICE_LINES.md 6): how chatty the hero's kill barks are -- LOW / NORMAL / HIGH / OFF (jax.vochat) + VO COOLDOWN, the global gap between barks (jax.vocd).
+{ const b = document.createElement('button'), lb = () => b.textContent = 'VO CHATTER: ' + CHAT.mode.toUpperCase(); lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); CHAT.mode = CHAT.modes[(CHAT.modes.indexOf(CHAT.mode) + 1) % CHAT.modes.length]; try { localStorage.setItem('jax.vochat', CHAT.mode); } catch (er) {} lb(); });
+  perfRow('AUDIO', b);
+  const r = document.createElement('label'); Object.assign(r.style, { display: 'flex', alignItems: 'center', gap: '6px', color: '#cff', font: '800 10px system-ui, sans-serif', padding: '2px 0' }); const t = document.createElement('span'), inp = document.createElement('input'); t.style.minWidth = '118px';
+  inp.type = 'range'; inp.min = 1; inp.max = 12; inp.step = .5; inp.value = CHAT.cd; inp.style.flex = '1'; const l = () => t.textContent = 'VO COOLDOWN ' + CHAT.cd + ' s'; l(); for (const ev of ['pointerdown', 'touchstart']) inp.addEventListener(ev, e => e.stopPropagation());
+  inp.addEventListener('input', () => { CHAT.cd = +inp.value; l(); try { localStorage.setItem('jax.vocd', CHAT.cd); } catch (er) {} }); r.append(t, inp); perfRow('AUDIO', r); }
 
 // DOWN-SHOT CAM (build 669, his: "in the air when you shoot down you can't see what you're shooting at ... her SPINE bends forward, so the camera could mimic
 // as if there was a stick drawn straight out from that spine joint to where the camera is ... eases to where it would be ... and then eases back. Not jerky"):

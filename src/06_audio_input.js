@@ -276,7 +276,8 @@ const VO_SLOT = { kill: ['kill', 0, 1, 1], down: ['death', 0, 1, 1.1], spawn: ['
 function voKey() { let d = null; try { d = RECS[charId] && RECS[charId].def; } catch (e) {} if (!d) try { d = CHARS.find(c => c.id === charId); } catch (e) {} return (d && d.vo) || VO_HERO[charId] || null; }
 /* VOICE CASTING auditions (audio/vo_audition/<hero>_<voice>.mp3): candidate voices for a hero, first in VO AUDITION when that hero is picked */
 const VO_AUD = {}; /* e.g. { pk: ['pink_valf', ...] } -- empty: PINK's casting is done (Colin picked AERISITA, build 1052) */
-function voIds(k) { const out = []; const T = k === 'ann' ? VO.ann : VO.hero; for (const s in T) for (let i = 1; i <= T[s]; i++) out.push(k === 'ann' ? `ann_${s}_${i}` : `vo_${k}_${s}_${i}`); return out; }
+function voIds(k) { const out = []; const T = k === 'ann' ? VO.ann : VO.hero; for (const s in T) for (let i = 1; i <= T[s]; i++) out.push(k === 'ann' ? `ann_${s}_${i}` : `vo_${k}_${s}_${i}`);
+  if (typeof VO_TIER !== 'undefined' && VO_TIER[k]) for (const t of ['t1', 't2', 't3']) for (const id of VO_TIER[k][t]) if (!out.includes(id)) out.push(id); return out; } /* + the bark tiers */
 function voLoad(k) { if (!k || VO.loaded[k]) return; VO.loaded[k] = true; for (const id of voIds(k).concat((VO_AUD[k] || []).map(a => 'vo_audition/' + a))) { const n = id.includes('/') ? id : 'vo/' + id; if (!SND[n] && !SNDRAW[n]) fetch('./audio/' + n + '.mp3?v=' + BUILD).then(r => r.ok ? r.arrayBuffer() : null).then(b => { if (b) { SNDRAW[n] = b; if (AC) sndGet(n); } }).catch(() => {}); } }
 setTimeout(() => { if (VO.on) { voLoad('ann'); voLoad(voKey()); } }, 5000); setInterval(() => { if (VO.on) voLoad(voKey()); }, 3000); /* (the hero can change on the select screen) */
 function voBuf(id) { const n = id.includes('/') ? id : 'vo/' + id; return SNDRAW[n] || SND[n] ? sndGet(n) : null; }
@@ -285,8 +286,35 @@ function voPick(base, n, fixed) { if (fixed) return fixed; let i = 1 + Math.floo
 function voPlay(k, slot, vol = .8, r0 = .98, r1 = 1.02) { const M = VO_SLOT[slot]; if (!M) return false; voLoad(k); const n = VO.hero[M[0]]; const base = `vo_${k}_${M[0]}`;
   const i = voPick(base, n, M[1]); return voOne(`${base}_${i}`, vol * M[3] * VO.vol, rand(r0, r1) * M[2]); }
 /* the ANNOUNCER: annPlay('first' | 'ready' | 'rb_wave' | 'rar_bm' | ...) -> true when it played (else the caller's old sound) */
-function annPlay(ev, vol = .95) { if (!VO.on || !VO.ann[ev]) return false; voLoad('ann'); const i = voPick('ann_' + ev, VO.ann[ev]); return voOne(`ann_${ev}_${i}`, vol * VO.vol, 1); }
+function annPlay(ev, vol = .95) { if (!VO.on || !VO.ann[ev]) return false; voLoad('ann'); const i = voPick('ann_' + ev, VO.ann[ev]), id = `ann_${ev}_${i}`; const b = voBuf(id);
+  if (!voOne(id, vol * VO.vol, 1)) return false; VO.annEnd = AC.currentTime + (b ? b.duration : 1);
+  if (VO.heroG && AC.currentTime < (VO.heroEnd || 0)) { try { VO.heroG.gain.setTargetAtTime(VO.heroG.gain.value * .25, AC.currentTime, .03); } catch (e) {} } /* the announcer wins: duck the hero */ return true; }
 VO.vol = 1;
+const VO_TIER = {"cy":{"t1":["vo_cy_t1_1","vo_cy_t1_2","vo_cy_t1_3","vo_cy_t1_4"],"t2":["vo_cy_kill_1","vo_cy_kill_2","vo_cy_kill_3","vo_cy_kill_5"],"t3":["vo_cy_kill_4","vo_cy_taunt_1","vo_cy_taunt_2","vo_cy_taunt_3"]},"ye":{"t1":["vo_ye_t1_1","vo_ye_t1_2","vo_ye_t1_3","vo_ye_t1_4"],"t2":["vo_ye_kill_1","vo_ye_kill_2","vo_ye_kill_3","vo_ye_kill_4"],"t3":["vo_ye_kill_5","vo_ye_taunt_1","vo_ye_taunt_2","vo_ye_taunt_3"]},"pe":{"t1":["vo_pe_t1_1","vo_pe_t1_2","vo_pe_t1_3","vo_pe_t1_4"],"t2":["vo_pe_kill_1","vo_pe_kill_3","vo_pe_kill_5"],"t3":["vo_pe_kill_2","vo_pe_kill_4","vo_pe_taunt_1","vo_pe_taunt_3"]},"pk":{"t1":["vo_pk_t1_1","vo_pk_t1_2","vo_pk_t1_3","vo_pk_t1_4","vo_pk_t1_5","vo_pk_t1_6","vo_pk_t1_7","vo_pk_t1_8"],"t2":["vo_pk_kill_1","vo_pk_kill_2","vo_pk_kill_4","vo_pk_kill_5","vo_pk_t2_1","vo_pk_t2_2","vo_pk_t2_3","vo_pk_t2_4","vo_pk_t2_5","vo_pk_t2_6","vo_pk_t2_7","vo_pk_t2_8"],"t3":["vo_pk_kill_3","vo_pk_taunt_2","vo_pk_taunt_3","vo_pk_t3_1","vo_pk_t3_2","vo_pk_t3_3","vo_pk_t3_4","vo_pk_t3_5","vo_pk_t3_6","vo_pk_t3_7","vo_pk_t3_8"]},"gr":{"t1":["vo_gr_t1_1","vo_gr_t1_2","vo_gr_t1_3","vo_gr_t1_4"],"t2":["vo_gr_kill_1","vo_gr_kill_2","vo_gr_kill_4","vo_gr_kill_5"],"t3":["vo_gr_kill_3","vo_gr_taunt_2","vo_gr_taunt_3"]},"mo":{"t1":["vo_mo_t1_1","vo_mo_t1_2","vo_mo_t1_3","vo_mo_t1_4"],"t2":["vo_mo_kill_1","vo_mo_kill_2","vo_mo_kill_3","vo_mo_kill_4","vo_mo_kill_5"],"t3":["vo_mo_taunt_1","vo_mo_taunt_2","vo_mo_taunt_3"]},"re":{"t1":["vo_re_t1_1","vo_re_t1_2","vo_re_t1_3","vo_re_t1_4"],"t2":["vo_re_kill_1","vo_re_kill_3","vo_re_kill_5"],"t3":["vo_re_kill_2","vo_re_kill_4","vo_re_taunt_1","vo_re_taunt_2","vo_re_taunt_3"]},"r0":{"t1":["vo_r0_t1_1","vo_r0_t1_2","vo_r0_t1_3","vo_r0_t1_4"],"t2":["vo_r0_kill_1","vo_r0_kill_2","vo_r0_kill_3","vo_r0_kill_5"],"t3":["vo_r0_kill_4","vo_r0_taunt_1","vo_r0_taunt_3"]},"rh":{"t1":["vo_rh_t1_1","vo_rh_t1_2","vo_rh_t1_3","vo_rh_t1_4"],"t2":["vo_rh_kill_3","vo_rh_kill_5"],"t3":["vo_rh_kill_1","vo_rh_kill_2","vo_rh_kill_4","vo_rh_taunt_2","vo_rh_taunt_3"]},"ro":{"t1":["vo_ro_t1_1","vo_ro_t1_2","vo_ro_t1_3","vo_ro_t1_4"],"t2":["vo_ro_kill_1","vo_ro_kill_2","vo_ro_kill_3","vo_ro_kill_5"],"t3":["vo_ro_kill_4","vo_ro_taunt_3"]}}; /* (generated from docs/VOICE_LINES.md: t1 = vo_<k>_t1_*, t2 = short kill lines (<= .8 s) + vo_pk_t2_*, t3 = longer kill lines + spoken taunts + vo_pk_t3_*) */
+// ================================================================ BARKS (docs/VOICE_LINES.md section 6): the hero's KILL CHATTER, paced like a shooter's.
+// T1 = a one-word react (quieter), T2 = a short phrase, T3 = a full quip. heroBark({ k, streak }) from the kill callout (12b): T3 on first blood / revenge / triple /
+// multi / every 3rd of a streak / a melee-launch kill (a melee within .9 s) / a small random chance (T3 cooldown CHAT_M.t3cd; on cooldown it drops to T2); T2 every
+// CHAT_M.t2-th kill; T1 on CHAT_M.t1 of the rest; else silence. A global cooldown (CHAT.cd s x the mode's factor), a shuffle bag per tier (never within the last 5),
+// and the ANNOUNCER WINS: a T1 is skipped while it talks, a T2 / T3 waits for it to finish, and a hero line it starts over is ducked to 25% (annPlay).
+// Only the local hero barks. VO CHATTER (perf AUDIO): LOW / NORMAL / HIGH / OFF (jax.vochat) + VO COOLDOWN (jax.vocd).
+const CHAT = { mode: (() => { try { return localStorage.getItem('jax.vochat') || 'normal'; } catch (e) { return 'normal'; } })(), cd: (() => { try { const v = +localStorage.getItem('jax.vocd'); return v >= 1 && v <= 12 ? v : 4; } catch (e) { return 4; } })(),
+  modes: ['low', 'normal', 'high', 'off'], lastT: -99, lastT3: -99, kills: 0, bags: {}, meleeAt: -99 };
+const CHAT_M = { low: { cd: 1.6, t2: 5, t1: .35, t3cd: 35, t3r: 0 }, normal: { cd: 1, t2: 3, t1: .7, t3cd: 20, t3r: .06 }, high: { cd: .5, t2: 2, t1: .9, t3cd: 10, t3r: .15 } };
+function voBag(k, tier) { const L = VO_TIER[k] && VO_TIER[k][tier]; if (!L || !L.length) return null; const key = k + tier, recent = CHAT.bags[key] || (CHAT.bags[key] = []);
+  const keep = Math.min(5, L.length - 1), avoid = recent.slice(recent.length - keep); const pool = L.filter(id => !avoid.includes(id) && voBuf(id)); if (!pool.length) return null;
+  const id = pool[Math.floor(Math.random() * pool.length)]; recent.push(id); if (recent.length > 8) recent.shift(); return id; }
+function voHero(id, vol) { const buf = voBuf(id); if (!buf || !AC) return false; const g = AC.createGain(); g.gain.value = vol; g.connect(OUT()); const s = AC.createBufferSource(); s.buffer = buf; s.connect(g); s.start();
+  VO.heroG = g; VO.heroEnd = AC.currentTime + buf.duration; return true; }
+function heroBark(ev = {}, vol = .9) { if (CHAT.mode === 'off' || !AC) return; const M = CHAT_M[CHAT.mode] || CHAT_M.normal, now = performance.now() / 1000; CHAT.kills++;
+  if (now - CHAT.lastT < CHAT.cd * M.cd) return;
+  const melee = now - CHAT.meleeAt < .9, big = ev.k === 'first' || ev.k === 'revenge' || ev.k === 'multi' || ev.k === 'triple' || (ev.streak > 0 && ev.streak % 3 === 0) || melee;
+  let tier = null; if ((big || Math.random() < M.t3r) && now - CHAT.lastT3 > M.t3cd) tier = 't3'; else if (big || CHAT.kills % M.t2 === 0) tier = 't2'; else if (Math.random() < M.t1) tier = 't1';
+  if (!tier) return; const k = voKey();
+  if (!VO.on || VOICE.force !== 'auto' || !k || !VO_TIER[k]) { if (tier !== 't1') { voicePlay('kill', vol, .98, 1.02); CHAT.lastT = now; } return; } /* OLD voices: the phrase tiers only */
+  voLoad(k); const ann = (VO.annEnd || 0) - AC.currentTime; if (ann > 0 && tier === 't1') return;
+  CHAT.lastT = now; if (tier === 't3') CHAT.lastT3 = now;
+  const go = () => { const id = voBag(k, tier) || (tier === 't3' ? voBag(k, 't2') : null) || (tier === 't2' ? voBag(k, 't1') : null); if (id) voHero(id, vol * (tier === 't1' ? .7 : 1) * VO.vol); };
+  if (ann > 0) setTimeout(go, (ann + .15) * 1000); else go(); }
 // ROBOT SOUNDS (build 801, his: "right now it's like those things you blow through as a kid and they spin and go BRRR / vrrrr; that's what I DON'T
 // want. I want more ROBOTIC sounds: beep beep boo-boo, but stylish, cool ones"). What played before (= the OLD option): ROBOTHEAD's voice was the
 // square-wave synth (rbNote: buzzy, kazoo-like) and the robot enemies made no voice sounds at all (only impacts / thuds, a square-wave 'oops' beep
@@ -376,7 +404,7 @@ function sfxFootJet(k = 1, up = 0) { if (!AC) return; const t = AC.currentTime, 
 // MVSND.chance (~65%) except the finisher; one per MVSND.cd s so chains don't stack; pitch +-5%; no immediate repeat; mixed BELOW the impacts.
 // MVSND.on = AUDIO > MELEE VOICE: ON / OFF (jax.mvsnd).
 const MVSND = { on: (() => { try { return localStorage.getItem('jax.mvsnd') !== '0'; } catch (e) { return true; } })(), chance: .65, cd: .25, t: -9, kiai: .42, light: .3, jump: .3, djump: .45, land: .6, landK: .3, pickup: .5 };
-function sfxMeleeVoice(kind = 'swing') { if (!AC || !MVSND.on) return; const now = AC.currentTime; if (now - MVSND.t < MVSND.cd) return;
+function sfxMeleeVoice(kind = 'swing') { try { CHAT.meleeAt = performance.now() / 1000; } catch (e) {} /* (BARKS) a melee / launch kill = T3 */ if (!AC || !MVSND.on) return; const now = AC.currentTime; if (now - MVSND.t < MVSND.cd) return;
   const fin = kind === 'fin'; if (!fin && Math.random() > MVSND.chance) return; MVSND.t = now;
   if (fin) { voicePlay('big', MVSND.kiai, 1.0, 1.05); return; } /* (build 648) the current hero's voice: a finisher shout (or a louder kiai) */
   const k = kind === 'kiai' || (kind === 'swing' && Math.random() < .55); voicePlay(k ? 'kiai' : 'light', k ? MVSND.kiai : MVSND.light, .95, 1.05); }
