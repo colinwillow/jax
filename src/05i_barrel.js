@@ -36,12 +36,13 @@ setTimeout(() => { const t0 = performance.now();   /* deferred: gltfLoader (07) 
     const nv = BARREL.geo.reduce((a, q) => a + q.attributes.position.count, 0), ni = BARREL.geo.reduce((a, q) => a + q.index.count, 0);
     const B = BARREL.batch = new THREE.BatchedMesh(BARREL.hard, nv, ni, BARREL.mat); B.name = 'barrel pieces'; B.castShadow = true; B.frustumCulled = false; B.perObjectFrustumCulled = false; B.userData.shKeep = 1;
     BARREL.gid = BARREL.geo.map(q => B.addGeometry(q)); scene.add(B);
+    try { barrelLow(src.map); } catch (e) { console.warn('[barrel] low-poly', e); }
     BARREL.loadMs = Math.round(performance.now() - t0); BRL.ready = true; barrelShow();
     console.log('[barrel] 30 pieces', nv, 'verts', ni / 3, 'tris', BARREL.loadMs, 'ms');
   }, undefined, e => console.warn('[barrel] load failed', e)); }, 0);
 // which barrels show their OLD group (the model not loaded yet, or OLD picked)
 function barrelShow() { const old = !(BRL.ready && BRL.mode === 'new'); for (const b of barrels) { if (!b.alive) continue; if (old) scene.add(b.m); else scene.remove(b.m); }
-  if (BARREL.mesh) BARREL.mesh.visible = !old; }
+  if (BARREL.mesh) BARREL.mesh.visible = !old; if (old && BLOD.mesh) { BLOD.mesh.visible = false; BLOD.mesh.count = 0; } }
 setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) return; const b = document.createElement('button'); row.appendChild(b);
   const lbl = () => b.textContent = 'BARREL MODEL: ' + (BRL.mode === 'new' ? 'NEW (his red barrel, breaks into 30 pieces)' : 'OLD (cylinder)'); lbl();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BRL.mode = BRL.mode === 'new' ? 'old' : 'new'; try { localStorage.setItem('jax.barrel', BRL.mode); } catch (er) {} lbl(); barrelShow(); }); }, 0);
@@ -64,6 +65,31 @@ function barrelBreak(b) {
 }
 function barrelDrop(k) { const P = BARREL.pieces[k]; BARREL.batch.deleteInstance(P.id); if (P.d && P.d.body) { const j = RPH.bodies.indexOf(P.d); if (j >= 0) rphKill(P.d, j); } BARREL.pieces.splice(k, 1); }
 // every frame (10 update): the intact instances, then the pieces
+/* LOW-POLY RED BARREL (frame-rate pass, his versus match heating the phone): the intact barrel is his 30 welded parts, 4047 tris, drawn per barrel in view in
+   the main AND the shadow pass. Past BLOD.d metres from the camera a ~320-tri stand-in draws instead: a 16-sided lathe whose profile is the model's own outer
+   radius in 10 height slices (so its rims and bulges stay), coloured per vertex from his texture at the nearest point of the real model (same size, same
+   material settings + accent layer; one more draw while both are in use). Up close: his model as before. A blast still throws his 30 pieces; gameplay reads
+   b.pos as before. Perf PERFORMANCE: BARREL LOD: NEAR FULL / ALL LOW / ALL FULL (jax.barrellod). */
+const BLOD = { mode: (() => { try { const v = localStorage.getItem('jax.barrellod'); return ['near', 'low', 'full'].includes(v) ? v : 'near'; } catch (e) { return 'near'; } })(), d: 12, mesh: null, cap: 0, tris: 0 };
+function barrelLow(map) { const G = BARREL.merged, P = G.attributes.position, UV = G.attributes.uv; if (!P || !UV) return; G.computeBoundingBox(); const bb = G.boundingBox, y0 = bb.min.y, y1 = bb.max.y, NS = 10, SEG = 16;
+  const rad = new Float32Array(NS + 1); for (let i = 0; i < P.count; i++) { const y = P.getY(i), r = Math.hypot(P.getX(i), P.getZ(i)), k = Math.round((y - y0) / (y1 - y0) * NS); if (r > rad[k]) rad[k] = r; }
+  for (let k = 0; k <= NS; k++) if (!rad[k]) rad[k] = rad[Math.max(0, k - 1)] || .3;
+  const pts = [new THREE.Vector2(0, y0)]; for (let k = 0; k <= NS; k++) pts.push(new THREE.Vector2(rad[k], y0 + (y1 - y0) * k / NS)); pts.push(new THREE.Vector2(0, y1));
+  const L = new THREE.LatheGeometry(pts, SEG); L.deleteAttribute('uv'); L.computeVertexNormals();
+  /* the colour: his texture at the nearest few points of the real model (a canvas copy of the map, read once) */
+  const img = map && map.image; let px = null, W = 0, H = 0; if (img) { W = img.width; H = img.height; const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c2 = cv.getContext('2d', { willReadFrequently: true }); c2.drawImage(img, 0, 0); px = c2.getImageData(0, 0, W, H).data; }
+  const LP = L.attributes.position, col = new Float32Array(LP.count * 3), C = new THREE.Color(), K = 4, bi = new Int32Array(K), bd = new Float32Array(K);
+  for (let v = 0; v < LP.count; v++) { const x = LP.getX(v), y = LP.getY(v), z = LP.getZ(v); bd.fill(1e9); bi.fill(-1);
+    for (let i = 0; i < P.count; i++) { const dx = P.getX(i) - x, dy = P.getY(i) - y, dz = P.getZ(i) - z, d = dx * dx + dy * dy + dz * dz; if (d >= bd[K - 1]) continue; let j = K - 1; while (j > 0 && bd[j - 1] > d) { bd[j] = bd[j - 1]; bi[j] = bi[j - 1]; j--; } bd[j] = d; bi[j] = i; }
+    let r = 0, g = 0, b = 0, n = 0; for (let j = 0; j < K; j++) { const i = bi[j]; if (i < 0) continue; if (px) { const u = UV.getX(i), w = UV.getY(i), xx = Math.min(W - 1, Math.max(0, Math.floor((u - Math.floor(u)) * W))), yy = Math.min(H - 1, Math.max(0, Math.floor((w - Math.floor(w)) * H))), o = (yy * W + xx) * 4; r += px[o]; g += px[o + 1]; b += px[o + 2]; } else { r += 200; g += 40; b += 40; } n++; }
+    C.setRGB(r / n / 255, g / n / 255, b / n / 255, THREE.SRGBColorSpace); col[v * 3] = C.r; col[v * 3 + 1] = C.g; col[v * 3 + 2] = C.b; }
+  L.setAttribute('color', new THREE.BufferAttribute(col, 3)); BLOD.geo = L; BLOD.tris = (L.index ? L.index.count : LP.count) / 3;
+  const m = BLOD.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5, metalness: .15 }); m.name = 'barrel_red_lo'; if (typeof accentPatch === 'function') accentPatch(m, 'prop');
+  barrelLowMesh(BARREL.cap || 64); console.log('[barrel] low-poly', BLOD.tris, 'tris'); }
+function barrelLowMesh(cap) { const old = BLOD.mesh; BLOD.cap = cap; const m = BLOD.mesh = new THREE.InstancedMesh(BLOD.geo, BLOD.mat, cap); m.name = 'red barrels lo'; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  m.castShadow = m.receiveShadow = true; m.userData.shKeep = 1; m.count = 1; m.setMatrixAt(0, _brM.makeTranslation(0, -1e4, 0)); /* one instance far below: compiled with the first frames, not at the first far barrel */ scene.add(m); if (old) { scene.remove(old); old.dispose(); } }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), N = { near: 'NEAR FULL (low-poly past ' + BLOD.d + ' m)', low: 'ALL LOW', full: 'ALL FULL (4k tris each)' }, lb = () => b.textContent = 'BARREL LOD: ' + N[BLOD.mode]; lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BLOD.mode = { near: 'low', low: 'full', full: 'near' }[BLOD.mode]; lb(); try { localStorage.setItem('jax.barrellod', BLOD.mode); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
 function barrelTick(dt) {
   if (!BRL.ready) return;
   const M = BARREL.mesh;
@@ -72,9 +98,12 @@ function barrelTick(dt) {
        tris were ALL drawn every frame, main + shadow pass (250k of the street view's 860k tris), wherever they stood. Same look: an off-screen barrel
        drew nothing visible. */
     const cm = camera; _brPM.multiplyMatrices(cm.projectionMatrix, cm.matrixWorldInverse); _brF.setFromProjectionMatrix(_brPM); const PP = player.pos;
-    for (const b of barrels) { if (!b.alive) continue; _brSp.center.copy(b.pos); _brSp.center.y += .6; if (b.pos.distanceToSquared(PP) > 144 && !_brF.intersectsSphere(_brSp)) continue; _brQ.setFromAxisAngle(_brY, b.ry || 0); _brM.compose(b.pos, _brQ, _brS.set(1, 1, 1)); BARREL.mesh.setMatrixAt(n++, _brM); }
-    BARREL.mesh.count = n; BARREL.mesh.visible = n > 0; if (n) BARREL.mesh.instanceMatrix.needsUpdate = true; }
-  else if (M.visible) M.visible = false;
+    const LO = BLOD.mesh && BLOD.mode !== 'full' ? BLOD.mesh : null, dLo = BLOD.mode === 'low' ? -1 : BLOD.d * BLOD.d, CP = cm.position; let nl = 0; if (LO && barrels.length > BLOD.cap) barrelLowMesh(barrels.length * 2);
+    for (const b of barrels) { if (!b.alive) continue; _brSp.center.copy(b.pos); _brSp.center.y += .6; if (b.pos.distanceToSquared(PP) > 144 && !_brF.intersectsSphere(_brSp)) continue; _brQ.setFromAxisAngle(_brY, b.ry || 0); _brM.compose(b.pos, _brQ, _brS.set(1, 1, 1));
+      if (LO && b.pos.distanceToSquared(CP) > dLo) BLOD.mesh.setMatrixAt(nl++, _brM); else BARREL.mesh.setMatrixAt(n++, _brM); }
+    BARREL.mesh.count = n; BARREL.mesh.visible = n > 0; if (n) BARREL.mesh.instanceMatrix.needsUpdate = true;
+    if (BLOD.mesh && (LO || BLOD.mesh.count)) { if (BLOD.mesh.userData.warm === undefined) BLOD.mesh.userData.warm = 20; if (BLOD.mesh.userData.warm > 0 && !nl) { BLOD.mesh.userData.warm--; } else { BLOD.mesh.count = nl; BLOD.mesh.visible = nl > 0; if (nl) BLOD.mesh.instanceMatrix.needsUpdate = true; } } }
+  else { if (M.visible) M.visible = false; if (BLOD.mesh && BLOD.mesh.visible) { BLOD.mesh.visible = false; BLOD.mesh.count = 0; } }
   const L = BARREL.pieces, B = BARREL.batch;
   for (let k = L.length - 1; k >= 0; k--) { const P = L[k]; P.age += dt; if (P.age > P.life) { barrelDrop(k); continue; }
     const d = P.d;
