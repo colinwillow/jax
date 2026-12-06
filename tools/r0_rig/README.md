@@ -1,5 +1,11 @@
 # R0-H4 V2 (Dec 2026): his new models/characters/R0-H4.glb has NO skull front flap -- r0h4.glb is now his file copied as is
-# (cp models/characters/R0-H4.glb models/characters/r0h4.glb; already Draco + 2048 webp). The flap chain below was V1 only.
+# (no flap chain: the flap chain below was V1 only) + his JOINTS RE-SEATED on the mesh's bend points. His V2 bones were moved after skinning
+# (bind == rest, but shoulder / elbow / knee / ankle sat 4-7% of the head height off where the skin weights bend: arms squashed, shoulders pinched):
+#   gltf-transform copy R0-H4.glb r0.glb
+#   node bindrest.mjs r0.glb        # bind vs rest per bone (0 = consistent)
+#   node jointfit.mjs r0.glb        # each joint vs the centre of its parent/child weight-blend ring (V1: <2.5%; hip + wrist carry a fixed bias, leave them)
+#   node rebind.mjs r0.glb rb.glb '*Shoulder>*Arm' '*Arm>*ForeArm' '*UpLeg>*Leg' '*Leg>*Foot'   # joints onto the blend centres, rotations + weights kept
+#   gltf-transform draco rb.glb r0h4.glb
 
 # R0-H4: his rigged file -> game hero (models/characters/R0-H4.glb -> r0h4.glb)
 

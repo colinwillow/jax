@@ -221,7 +221,8 @@ const CHARS = [
   // pistol, gun mount, finger grip, shoulder lamp: no head gear) as is. leanFix -8: his calm clip leaned back 11.6 deg (Hips -> Neck, CYANIDE 3.7): now 3.4
   { id: 'relic', name: 'RELIC', voice: 'male', file: './models/characters/relic.glb?v=' + BUILD, clipsFrom: 'cyber', hairChains: Array.from({ length: 15 }, (_, k) => 'hair_' + k + '_0'), leanFix: -8, poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.56, titleLift: 30, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
   // R0-H4 V2 (his models/characters/R0-H4.glb, commit 8375712+: AUTO-RIG PRO + Mixamo names, a 'root' joint over the Hips, A-pose bind): shipped as r0h4.glb =
-  // his file as is (V2 has no skull front flap: no chain, no sashChains). MODERATE now, not the big boy: shoulders ~0.6x V1's width, hips at 0.62 of the head
+  // his file with its shoulder / elbow / knee / ankle joints RE-SEATED on the mesh's own bend points (tools/r0_rig/rebind.mjs: his bones were moved after skinning,
+  // the arms squashed + the shoulders pinched); no skull front flap in V2: no chain, no sashChains. MODERATE now, not the big boy: shoulders ~0.6x V1's width, hips at 0.62 of the head
   // height (V1 0.50: longer legs). headY 1.55 -> he stands ~1.68 m to the beanie top (V1 1.75): shorter than the cast, as modelled. His torso half-width is
   // well inside the shared collision box (HALF 0.32) -- no per-hero collision. heft 1.3 (V1 1.6): still heavy steps + landings, less. leanFix 2: idle lean 2.7 deg
   // (CYANIDE 3.7). Arms: armAuto measured 0 / 0 (idle / calm / walk / run clear); the action clips that cross his body (melee_02, swap, slam) as on V1
