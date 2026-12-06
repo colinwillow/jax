@@ -96,3 +96,4 @@ FULL-CHARGE CLINK, build 1059 (audio/fc_clink.mp3): synthesised offline by tools
 - MOUSSA (vo_mo_*): ElevenLabs Voice Library voice LaSean Pickens (stability 0.0, speed 0.92, [warm, thoughtful]), eleven_v3.
 - CYAN (vo_cy_*): ElevenLabs voice "CYANIDE - CYAN v2 (designed)" (a remix of cyan_tr_3, saved from cyan_remix_2), eleven_v3, energy tags + polish. CYAN remix previews (audio/vo_audition/cyan_remix_*.mp3): remixes of it (eleven_ttv_v3), not saved.
 - VO POLISH (audio/vop/*.mp3): the same voice files mastered offline by tools/vo_polish.py (compression, presence lift, de-ess, short room, normalise).
+- audio/vo_audition/cyan_astro_1..6.mp3: ElevenLabs Voice Design previews (eleven_ttv_v3, designed voices, no real voice cloned), CYAN casting round 3 ("female Astro Boy" direction); VO POLISH applied.
