@@ -434,8 +434,8 @@ window.embMount = function (L, opt) { opt = opt || {};
     var a = Math.atan2(uy, ux), p = function (r, t) { return (cx + Math.cos(a + t) * r).toFixed(1) + ' ' + (cy + Math.sin(a + t) * r).toFixed(1); }, R = h * 2 / 3;
     var g = el('g', {}); solid(g, 'M ' + p(R, 0) + ' L ' + p(R, 2.094) + ' L ' + p(R, -2.094) + ' Z', .6); return { g: g, cx: cx, cy: cy, ux: ux, uy: uy }; });
   /* the rings */
-  function ringG(sp, op) { var g = el('g', {}); for (var k = 0; k < sp.n; k++) { var a0 = (k / sp.n) * 6.2832 - 1.5708, a1 = a0 + sp.arc * D2R; solid(g, sector(sp.r0, sp.r1, a0, a1), op); } return g; }
-  G.ringO = ringG(SPEC.ringO, .42); G.ring1 = ringG(SPEC.ring1, .6); G.ring3 = ringG(SPEC.ring3, .7);
+  function ringG(sp, op, segs) { var g = el('g', {}); for (var k = 0; k < sp.n; k++) { var a0 = (k / sp.n) * 6.2832 - 1.5708, a1 = a0 + sp.arc * D2R, sg = segs ? el('g', {}, g) : g; solid(sg, sector(sp.r0, sp.r1, a0, a1), op); if (segs) segs.push({ g: sg, c: Math.cos((a0 + a1) / 2), s: Math.sin((a0 + a1) / 2), k: k }); } return g; }
+  G.ringOs = []; G.ringO = ringG(SPEC.ringO, .42, G.ringOs); /* (1059) its pieces each in a group: they BREATHE out + in */ G.ring1 = ringG(SPEC.ring1, .6); G.ring3 = ringG(SPEC.ring3, .7);
   G.ring2 = el('g', {}); G.dots = []; for (var k = 0; k < SPEC.ring2.n; k++) { var a = k / SPEC.ring2.n * 6.2832, x = CX + Math.cos(a) * SPEC.ring2.r, y = CY + Math.sin(a) * SPEC.ring2.r;
     el('circle', { cx: x, cy: y, r: 8, fill: MG, 'fill-opacity': .14 }, G.ring2); G.dots.push(el('circle', { cx: x, cy: y, r: 3.8, fill: HOT }, G.ring2)); }
   /* CROSS: the vertical stroke (a line) + 4 filled tick bars */
@@ -453,7 +453,7 @@ window.embMount = function (L, opt) { opt = opt || {};
     A.dia = el('g', {}); solid(A.dia, 'M ' + x(338) + ' 175 L ' + x(355) + ' 158 L ' + x(372) + ' 175 L ' + x(355) + ' 192 Z', .5); el('path', { d: 'M ' + x(347) + ' 175 L ' + x(355) + ' 167 L ' + x(363) + ' 175 L ' + x(355) + ' 183 Z', fill: 'none', stroke: HOT, 'stroke-width': 2 }, A.dia);
     A.tip = el('g', {}); solid(A.tip, 'M ' + x(448) + ' 175 L ' + x(422) + ' 160 L ' + x(428) + ' 175 L ' + x(422) + ' 190 Z', .7); return A; });
   /* ---- the words, the bar, the circuits ---- */
-  var W = {}; W.g = el('g', {});
+  var W = {}; W.g = el('g', { transform: 'translate(500 394) scale(1.38) translate(-500 -394)' }); /* (1059) the words ~1.4x */
   W.load = el('g', {}, W.g); [[22, .1], [12, .22], [5, .9]].forEach(function (k) { var tx = el('text', { x: CX + 15, y: 420, 'text-anchor': 'middle', 'font-family': "system-ui, -apple-system, 'Segoe UI', sans-serif", 'font-weight': 700, 'font-size': 58, 'letter-spacing': 30, fill: 'none', stroke: MG, 'stroke-width': k[0], 'stroke-opacity': k[1], 'stroke-linejoin': 'round' }, W.load); tx.textContent = opt.word || 'LOADING'; });
   (function () { var tx = el('text', { x: CX + 15, y: 420, 'text-anchor': 'middle', 'font-family': "system-ui, -apple-system, 'Segoe UI', sans-serif", 'font-weight': 700, 'font-size': 58, 'letter-spacing': 30, fill: '#fff4fb' }, W.load); tx.textContent = opt.word || 'LOADING'; })();
   W.start = el('g', { opacity: 0 }, W.g);
@@ -463,7 +463,7 @@ window.embMount = function (L, opt) { opt = opt || {};
   var mk = el('mask', { id: 'emb-sm' + ID, maskUnits: 'userSpaceOnUse', x: 300, y: 420, width: 420, height: 72 }); el('image', { href: './images/ui/start_word.webp', x: 324, y: 431, width: 358, height: 50 }, mk);
   var gl = el('linearGradient', { id: 'emb-gl' + ID, x1: 0, x2: 1, y1: 0, y2: 0 }); [[0, 0], [.5, .95], [1, 0]].forEach(function (s) { el('stop', { offset: s[0], 'stop-color': '#ffffff', 'stop-opacity': s[1] }, gl); });
   var gm = el('g', { mask: 'url(#emb-sm' + ID + ')' }, W.start); W.glim = el('rect', { id: 'emb-glim', x: 220, y: 426, width: 90, height: 60, fill: 'url(#emb-gl' + ID + ')' }, gm);
-  var LOW = el('g', { transform: 'translate(0 90)' }), B = {};
+  var LOW = el('g', { transform: 'translate(0 118)' }), B = {}; /* (1059) the bar a touch lower, under the bigger words */
   B.frame = el('g', {}, LOW); neon(B.frame, 'M 230 425 L 252 408 L 748 408 L 770 425 L 748 442 L 252 442 Z', 1.7, null, CYA, CYH); neon(B.frame, 'M 214 425 L 200 425 M 786 425 L 800 425', 1.6, null, CYA, CYH); /* (1044) the bar's frame cyan */
   var cp = el('clipPath', { id: 'emb-clip' + ID }); el('path', { d: 'M 238 425 L 256 412 L 744 412 L 762 425 L 744 438 L 256 438 Z' }, cp);
   var gr = el('linearGradient', { id: 'emb-gr' + ID, x1: 0, x2: 0, y1: 0, y2: 1 }); el('stop', { offset: 0, 'stop-color': '#a6faff' }, gr); el('stop', { offset: .5, 'stop-color': CYA }, gr); el('stop', { offset: 1, 'stop-color': '#0b8aa6' }, gr);
@@ -472,7 +472,11 @@ window.embMount = function (L, opt) { opt = opt || {};
     ['M ' + x(270) + ' 425 L ' + x(300) + ' 392 L ' + x(455) + ' 392', 'M ' + x(300) + ' 425 L ' + x(470) + ' 425', 'M ' + x(130) + ' 520 L ' + x(195) + ' 485 L ' + x(300) + ' 485 L ' + x(330) + ' 470 L ' + x(470) + ' 470'].forEach(function (d) {
       neon(g, d, 1.6); B.sparks.push(el('path', { d: d, fill: 'none', stroke: HOT, 'stroke-width': 7, 'stroke-linecap': 'round', 'stroke-dasharray': '26 900', 'stroke-dashoffset': 926 }, g)); });
     neon(g, 'M ' + x(387) + ' 425 l 7 -7 l 7 7 l -7 7 z', 1.2); });
-  B.stem = el('g', {}, LOW); neon(B.stem, 'M 500 446 L 500 466 M 488 480 L 500 466 L 512 480 L 500 494 Z M 500 494 L 500 560 M 494 530 L 500 524 L 506 530 L 500 536 Z', 1.6);
+  B.stem = el('g', {}, LOW); /* (1059, his: "the stem runs down and touches another line ... a little more of a design pattern down there, not just a line") a TERMINAL ORNAMENT: a short stem off the bar
+     (a gap under its frame), a diamond, a pair of chevrons pointing down, two mirrored curls with dashes, a tail ending in a dot -- every piece separated by a clean gap */
+  neon(B.stem, 'M 500 452 L 500 467', 1.5); neon(B.stem, 'M 500 471 L 508 479 L 500 487 L 492 479 Z', 1.4); neon(B.stem, 'M 487 495 L 500 504 L 513 495 M 491 508 L 500 514 L 509 508', 1.4);
+  neon(B.stem, 'M 480 500 Q 466 501 461 513 M 520 500 Q 534 501 539 513', 1.3); neon(B.stem, 'M 444 516 L 455 516 M 545 516 L 556 516', 1.3); neon(B.stem, 'M 500 521 L 500 532', 1.4);
+  el('circle', { cx: 500, cy: 538, r: 3.2, fill: HOT }, B.stem); el('circle', { cx: 500, cy: 538, r: 7, fill: MG, 'fill-opacity': .18 }, B.stem);
   /* ---- the motion: one rAF loop; LOADING = each group's loop; READY = each group blends to rest in sequence; PRESS = open; RELEASE = burst ---- */
   var state = 'loading', T0 = performance.now(), lockT = 0, readyT0 = 0, charge = 0, cT = 0, burstT = 0, done = null, lastQ = 0, sparks = [], lastNow = 0, par = { x: 0, y: 0, tx: 0, ty: 0 };
   var EMB = { on: true, SPEC: SPEC, G: G, W: W, B: B, get stage() { return state; }, sfx: function () {} };
@@ -498,6 +502,8 @@ window.embMount = function (L, opt) { opt = opt || {};
     var fg = fade * glow;
     /* RING O: clockwise, linear */ var u = lockK('ringO', now), a = (gT('ringO', t) / SPEC.ringO.per) * 360; if (u) a = rotBlend(a, 360 / SPEC.ringO.n, u);
     tr(G.ringO, 'translate(' + (px * 1.3) + ' ' + (py * 1.3) + ') rotate(' + (a + tickA(RD.ringO) + O.ringO * c + 40 * bk) + ' ' + CX + ' ' + CY + ') translate(' + CX + ' ' + CY + ') scale(' + (1 + bk * 3.2 + .05 * flash(111)) + ') translate(' + (-CX) + ' ' + (-CY) + ')'); G.ringO.setAttribute('opacity', fg);
+    /* (1059, his: "the outer ring pieces move further out and back in, every other one out of phase, like breathing, the glow swelling as they go out") a calm sine, 2.6 s; subtle while LOADING, full READY */
+    { var amp = (state === 'loading' ? 3 : 10) * (1 - bk), bt = t / 2.6 * 6.2832; for (var q = 0; q < G.ringOs.length; q++) { var R0 = G.ringOs[q], o = .5 - .5 * Math.cos(bt + (R0.k % 2 ? Math.PI : 0)), dd2 = o * amp; R0.g.setAttribute('transform', 'translate(' + (R0.c * dd2).toFixed(2) + ' ' + (R0.s * dd2).toFixed(2) + ')'); R0.g.setAttribute('opacity', (.72 + .28 * o).toFixed(3)); } }
     /* RING 1: counter-clockwise RATCHET, 45 deg a step, out-back */ u = lockK('ring1', now); var st1 = gT('ring1', t) / SPEC.ring1.step, a1 = -(Math.floor(st1) + oB(cl((st1 % 1) / .45))) * SPEC.ring1.ang; if (u) a1 = rotBlend(a1, 360 / SPEC.ring1.n, u);
     tr(G.ring1, 'translate(' + (px * 1.1) + ' ' + (py * 1.1) + ') rotate(' + (a1 + tickA(RD.ring1) + O.ring1 * c - 60 * bk) + ' ' + CX + ' ' + CY + ') translate(' + CX + ' ' + CY + ') scale(' + (1 + bk * 2.6 + .05 * flash(75)) + ') translate(' + (-CX) + ' ' + (-CY) + ')'); G.ring1.setAttribute('opacity', fg);
     /* RING 2: the dotted ring BREATHES, a brightness wave running round */ u = lockK('ring2', now); var br = SPEC.ring2.lo + (SPEC.ring2.hi - SPEC.ring2.lo) * ioS(.5 + .5 * Math.sin(gT('ring2', t) / SPEC.ring2.per * 6.2832)); var sc2 = br + (1 - br) * oB(u);
@@ -529,6 +535,7 @@ window.embMount = function (L, opt) { opt = opt || {};
       var dq = cl((ap - .55) / .22), turn = (Math.floor(ta / SPEC.arm.per) + oB(dq)) * 90; if (u) turn = rotBlend(turn, 90, u); turn += tickA(RD.dia); var dx = CX + A.s * 355;
       tr(A.dia, base + ' rotate(' + (turn * A.s + 300 * bk) + ' ' + dx + ' 175) translate(' + dx + ' 175) scale(' + (1 + .12 * flash(355)) + ') translate(' + (-dx) + ' -175)'); A.dia.setAttribute('opacity', fg);
       var tn = Math.sin(Math.PI * cl((ap - .78) / .16)) * 6 * live + 7 * flash(435); tr(A.tip, 'translate(' + (A.s * tn + ext + px * 1.6) + ' ' + (py * 1.6) + ')'); A.tip.setAttribute('opacity', fg); });
+    if (state === 'ready' || state === 'press') { var ps = 1.015 + .065 * Math.sin(t / 1.2 * 6.2832); W.press.setAttribute('transform', 'translate(493 369) scale(' + ps.toFixed(3) + ') translate(-493 -369)'); } /* (1059) PRESS pulses, 1.2 s */
     if (state === 'loading') { var wv = 524 * pr; B.rect.setAttribute('width', wv.toFixed(1)); B.hl.setAttribute('width', wv.toFixed(1)); W.load.setAttribute('opacity', (.82 + .18 * Math.sin(t * 2.2)).toFixed(3)); }
     for (var s = sparks.length - 1; s >= 0; s--) { var kk = sparks[s], u2 = (now - kk.t0) / 520; if (u2 >= 1) { kk.el.remove(); sparks.splice(s, 1); continue; } var d0 = 30 + u2 * 260, d1 = d0 + 26 * (1 - u2);
       kk.el.setAttribute('d', 'M ' + (CX + kk.c * d0).toFixed(1) + ' ' + (CY + kk.s * d0).toFixed(1) + ' L ' + (CX + kk.c * d1).toFixed(1) + ' ' + (CY + kk.s * d1).toFixed(1)); kk.el.setAttribute('opacity', (1 - u2).toFixed(2)); }
@@ -571,7 +578,7 @@ window.loadArt = function (L) { var on = true; try { on = localStorage.getItem('
 window.loadArt(document.getElementById('load'));
 
 </script>
-<div id="build">BUILD 1058</div>
+<div id="build">BUILD 1059</div>
 <div id="hud"><button id="menu">MENU</button><button id="reset">REBUILD</button></div>
 <div id="time" aria-label="time of day">
   <div class="t" data-t="DAY"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg></div>
@@ -649,7 +656,7 @@ window.loadArt(document.getElementById('load'));
 // one system each -- core, world, mega, fx, enemies, props, audio+input, player, select, combat, update). They are ONE module: fetched,
 // joined in this order, and run from a blob URL -- exactly the old main.js, no build step. Relative imports are made absolute (a blob has no
 // folder) and 'three' points at the same file the import map does, so every module shares one THREE. The syntax gate: tools/check.sh.
-const V = 'v=1058', PARTS = ['00_core', '00c_backdrop', '00d_skylife', '00b_gravity', '01_world', '01b_under', '02_mega', '02b_voxel', '02c_rapier', '03_fx', '03b_warp', '03c_ring', '03c_accent', '03d_faction', '03d_arrival', '03e_cosmetic', '03f_account', '04_enemies', '04b_flyer', '05_props', '05i_barrel', '05j_spider', '05b_crane_look', '05c_crane_play', '05d_hive', '05k_shaft', '05e_cubezone', '05f_centipede', '05g_loot', '05k_beacon', '05h_puzzle', '05m_bike', '05n_rubik', '05o_secbeacon', '05p_robugs', '06_audio_input', '07_player', '07b_wallrun', '07c_grind', '07d_cosacc', '08_select', '08b_locker', '08c_cine', '08d_score', '09_combat', '09b_smash', '09b_chunks', '09c_throw', '09d_combo', '09e_emp', '09f_mwpn', '09f_scope', '10_update', '10b_weather', '10c_goggles', '11_net', '11b_map', '12_bots', '12b_hitfx', '12c_celebrate', '12c_drone'];
+const V = 'v=1059', PARTS = ['00_core', '00c_backdrop', '00d_skylife', '00b_gravity', '01_world', '01b_under', '02_mega', '02b_voxel', '02c_rapier', '03_fx', '03b_warp', '03c_ring', '03c_accent', '03d_faction', '03d_arrival', '03e_cosmetic', '03f_account', '04_enemies', '04b_flyer', '05_props', '05i_barrel', '05j_spider', '05b_crane_look', '05c_crane_play', '05d_hive', '05k_shaft', '05e_cubezone', '05f_centipede', '05g_loot', '05k_beacon', '05h_puzzle', '05m_bike', '05n_rubik', '05o_secbeacon', '05p_robugs', '06_audio_input', '07_player', '07b_wallrun', '07c_grind', '07d_cosacc', '08_select', '08b_locker', '08c_cine', '08d_score', '09_combat', '09b_smash', '09b_chunks', '09c_throw', '09d_combo', '09e_emp', '09f_mwpn', '09f_scope', '10_update', '10b_weather', '10c_goggles', '11_net', '11b_map', '12_bots', '12b_hitfx', '12c_celebrate', '12c_drone'];
 const base = new URL('./', location.href).href;
 { /* HIS STANDARD (v3 = his export of build 518, his phone). Seeded before the parts read them: a switch never set takes it; a switch still holding the
      value the LAST standard seeded (jax.stdvals) moves to the new one; a switch he changed himself is left alone. Left out: (MELEE STYLE now IN: SMASH, his 550 ask)
