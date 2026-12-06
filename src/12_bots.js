@@ -330,7 +330,7 @@ function botThink(B, dt) { const I = B.I, br = B.brain, sk = botSk(); B.dtLast =
   if (st === 'fight' && T) { const dx = T.p.x - B.pos.x, dz = T.p.z - B.pos.z, d = Math.hypot(dx, dz) || 1, tx = dx / d, tz = dz / d;
     botWeapon(B, d); const want = (BOTB.range[B.w] || 10) * sk.close, rad = clamp((d - want) / 4, -1, 1);
     if (sk.flip) botFlipKick(B, sk, T, d, tx, tz, dt);
-    br.strT = (br.strT || 0) - dt; if (br.strT <= 0) { br.strT = rand(.35, 1.25) / Math.max(.4, sk.strafe); br.str = Math.random() < .5 ? -1 : 1; br.plant = Math.random() < .14; if (B.grounded && d > 5 && Math.random() < sk.hop) I.jump = true; }
+    br.strT = (br.strT || 0) - dt; if (br.strT <= 0) { br.strT = rand(.35, 1.25) / Math.max(.4, sk.strafe) * (AIMH.calm ? 1.7 : 1); /* (AIM HELP) CALM: fewer flip-flops */ br.str = Math.random() < .5 ? -1 : 1; br.plant = Math.random() < .14; if (B.grounded && d > 5 && Math.random() < sk.hop * (AIMH.calm ? .45 : 1)) I.jump = true; }
     const sm = br.plant ? 0 : br.str * sk.strafe; wx = tx * rad + (-tz) * sm; wz = tz * rad + tx * sm;
     if (d < (B.grounded ? 1.9 : 2.4) && sk.melee && (B.melT || 0) <= 0 && !T.golem) { I.melee = true; if (d > 1.1) { wx = tx; wz = tz; } }
     if (br.fk) { wx = tx; wz = tz; }
@@ -472,7 +472,25 @@ function botStatus() { if (!BOT.list.length) return ''; return 'BOTS ' + BOT.lis
     setInterval(() => { const t = botStatus(); chip.style.display = t ? 'block' : 'none'; if (chip.textContent !== t) chip.textContent = t; }, 500); } }
 if (window.JAX) Object.assign(window.JAX, { BOT, botMatch, botsTick, botMode, botDiff, botBodies, bodyStep, botFrame, botRemote, botHurt }); /* debug handles */
 /* (build 742) the AIM TARGETS (09 aimRegister): hostile bot players are tier 1, like the enemies */
-setTimeout(() => aimRegister(1, 'bots', add => { for (const B of BOT.list) if (!B.down && B.root.visible && botHostile(BOT.you, B)) add(() => new THREE.Vector3(B.pos.x, B.pos.y + .9, B.pos.z), .5, B); }), 0);
+setTimeout(() => aimRegister(1, 'bots', add => { for (const B of BOT.list) if (!B.down && B.root.visible && botHostile(BOT.you, B)) add(() => aimLead(new THREE.Vector3(B.pos.x, B.pos.y + .9, B.pos.z), B.grounded ? 0 : B.vel.y), .5, B); }), 0);
+// ---------------------------------------------------------------- AIM HELP vs heroes (Colin, Dec 6: "aiming at fast jumping targets is tough"). THE AIM RULE HOLDS: the
+// assist is UP / DOWN only (09 aimPri), never a horizontal lock. Three gentle helps, each on a switch (perf PLAYER & MOVES):
+//  * HERO HIT SIZE x AIMH.size: the hit volume of a hero (a puppet: 11 NETVS.r, a bot: BOTX.r) is a little wider (base .45 m).
+//  * AIR LEAD: a hero in the AIR is aimed where it will be when the shot gets there -- its vertical speed x the shot's flight time (and gravity), on the
+//    PITCH only. And other PLAYERS (versus puppets) now join the vertical assist's tier 1 like the bots (they were never in it).
+//  * CALM BOTS: a bot hops ~half as often and switches its strafe direction ~1.7x less often (still dodges, less erratic).
+const AIMH = { size: 1.3, lead: true, calm: true, r0: { net: NETVS.r, bot: BOTX.r } };
+try { const o = JSON.parse(localStorage.getItem('jax.aimh') || 'null'); if (o) { if (o.size >= 1 && o.size <= 2) AIMH.size = +o.size; if (o.lead != null) AIMH.lead = !!o.lead; if (o.calm != null) AIMH.calm = !!o.calm; } } catch (e) {}
+function aimhApply() { NETVS.r = AIMH.r0.net * AIMH.size; BOTX.r = AIMH.r0.bot * AIMH.size; } aimhApply();
+function aimLead(p, vy) { if (!AIMH.lead || Math.abs(vy) < .5) return p; const GN = (typeof weapon === 'function' && GUNS[weapon()]) || GUNS.pistol, t = Math.min(.6, p.distanceTo(player.pos) / Math.max(20, GN.speed || 70)); p.y += vy * t - 9.8 * .5 * t * t; return p; }
+function aimPupVy(P) { const b = P.buf, n = b.length; if (n < 2) return 0; const a = b[n - 2], c = b[n - 1], dt = (c.t - a.t) / 1000; return dt > .01 ? (c.P[1] - a.P[1]) / dt : 0; }
+setTimeout(() => aimRegister(1, 'players', add => { if (!NET.on || !NET.vs) return; for (const id of netHumanIds()) { const P = NET.peers[id]; if (!P.model || !P.model.visible || P.dn || netMate(id)) continue; const M = P.model.position; add(() => aimLead(new THREE.Vector3(M.x, M.y + .9, M.z), aimPupVy(P)), .5, P); } }), 0);
+setTimeout(() => { if (typeof perfRow !== 'function') return; const save = () => { try { localStorage.setItem('jax.aimh', JSON.stringify({ size: AIMH.size, lead: AIMH.lead, calm: AIMH.calm })); } catch (e) {} };
+  for (const [k, on, off] of [['lead', 'AIR LEAD ON (aim where a jumping hero will be, up / down only)', 'AIR LEAD OFF'], ['calm', 'CALM BOTS ON (fewer hops + strafe flips)', 'CALM BOTS OFF (wild)']]) { const b = document.createElement('button'), lb = () => b.textContent = AIMH[k] ? on : off; lb();
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); AIMH[k] = !AIMH[k]; lb(); save(); }); perfRow('PLAYER & MOVES', b); }
+  const r = document.createElement('label'); Object.assign(r.style, { display: 'flex', alignItems: 'center', gap: '6px', color: '#cff', font: '800 10px system-ui, sans-serif', padding: '2px 0' }); const t = document.createElement('span'), inp = document.createElement('input'); t.style.minWidth = '118px';
+  inp.type = 'range'; inp.min = 1; inp.max = 2; inp.step = .05; inp.value = AIMH.size; inp.style.flex = '1'; const l = () => t.textContent = 'HERO HIT SIZE x' + AIMH.size.toFixed(2); l(); for (const ev of ['pointerdown', 'touchstart']) inp.addEventListener(ev, e => e.stopPropagation());
+  inp.addEventListener('input', () => { AIMH.size = +inp.value; aimhApply(); l(); save(); }); r.append(t, inp); perfRow('PLAYER & MOVES', r); }, 0);
 // debug handles (headless checks): the bots, a kill as if she landed it, one put in front of her
 setTimeout(() => { if (window.JAX) window.JAX.bots = { list: () => BOT.list.map(B => ({ i: B.i, hp: B.hp, down: B.down, vis: B.root.visible })), hurt: (i = 0, d = 2) => { const B = BOT.list[i]; if (B) botHurt(B, d, new THREE.Vector3(0, 0, 1), BOT.you, 'bullet'); return B ? B.hp : null; }, kill: (i = 0) => { const B = BOT.list[i]; if (B && !B.down) botDie(B, BOT.you); return !!B; },
   front: (i = 0, d = 4) => { const B = BOT.list[i], P = player; if (!B) return false; const f = new THREE.Vector3(P.pos.x - camera.position.x, 0, P.pos.z - camera.position.z).normalize(), sx = -f.z * 1.4, sz = f.x * 1.4; B.pos.set(P.pos.x + f.x * d + sx, P.pos.y, P.pos.z + f.z * d + sz); /* ahead of her as the CAMERA sees it, a little to the side */ B.vel.set(0, 0, 0); return true; } }; }, 0);

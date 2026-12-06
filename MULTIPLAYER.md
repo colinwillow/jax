@@ -95,3 +95,10 @@ Frames: images/feedback/death_shatter_bot.png (a bot shot down, 4 frames).
    back. They burst with the body on a death. The existing hit marker / damage numbers / flinch / victim push still play. Perf PLAYER & MOVES:
    HERO ARMOR ON / OFF, ARMOR PLATES (2-8). Frames: images/feedback/armor_on.png (her plates from behind), armor_bot_hit.png (a bot at 4 hp,
    down to 4 / 8 plates, chunks on the ground).
+4. **AIM HELP vs heroes** (12 `AIMH`). THE AIM RULE HOLDS: the assist is up / down only, never a horizontal lock. All three are ON by default, each
+   on a switch (perf PLAYER & MOVES):
+   - **HERO HIT SIZE x1.3** (slider 1-2): a hero's hit volume (puppets `NETVS.r`, bots `BOTX.r`, base .45 m) is a little wider.
+   - **AIR LEAD**: a hero in the air is aimed where it will be when the shot arrives (vertical speed x the shot's flight time, minus gravity), on the
+     PITCH only. Versus PLAYERS now join the vertical assist's tier 1 the way bots do. Before, they were never in it, so the assist only ever helped
+     against bots.
+   - **CALM BOTS**: a bot hops about half as often and flips its strafe direction about 1.7x less often (it still dodges, just less erratically).
