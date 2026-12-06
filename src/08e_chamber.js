@@ -557,6 +557,67 @@ function chbFringe(push) { const V = (x, y, z) => new THREE.Vector3(x, y, z);
       for (const sx of [-1, 1]) { const x = sx * .55, z = 1.05, L = 1.5; push(chbCable(V(x, Y, z), V(x + sx * .001, Y - L, z), { sag: 0, sway: .25, r: .04, tile: CHT.SEGC, ctile: CHT.ORNG, collars: [.05, .4], pulse: .5 }));
         const cap = new THREE.CylinderGeometry(.05, .05, .22, 10); chbTileUV(cap, CHT.GLOW); cap.translate(x, Y - L - .08, z); push([chbAttr(cap, CHGL.cyan, .5, () => .25)]); } }
 }
+
+// ---- THE CHAIN FRINGE (his: "those thick chunky tubes hanging from the ceiling ... if they're tubes they need to be much thinner, rigged dynamically
+// with joint chains so they get hit around. Maybe spark sometimes"): thin ribbed hoses (2-3 cm) as VERLET chains under the ring, pinned at the SIDES and the
+// BACK only (behind the arm mounts: nothing between the camera and the arms / the hero), U-loops pinned both ends + a few free hanging ends; gravity, a
+// little air, the ARMS' bone segments push them (05r: shoulder > elbow > wrist > tool as capsules); a hard knock on a free (frayed) end throws a short
+// spark -- shaped line streaks, no glow balls. ONE mesh (the cable material, positions rewritten each frame) + one LineSegments pool. Ticks only while
+// the title shows the chamber (chbTick).
+const CHC = { list: [], mesh: null, sp: null, spN: 28, spI: 0, segs: 12, rad: 6, t: 0 };
+function chbChains(root) { const L = CHC.list = [], Y = CHB.RY - .03, P = (a, r) => new THREE.Vector3(Math.sin(a) * r, Y, Math.cos(a) * r), T = [CHT.SEGD, CHT.SEGD, CHT.SEGP, CHT.SEGD, CHT.SEGC, CHT.SEGD];
+  for (const sd of [-1, 1]) { [[1.55, 2.05, 1.45, 1.3], [1.75, 2.35, 1.2, 1.5], [2.1, 2.6, 1.5, 1.15], [2.45, 2.95, 1.3, 1.4], [1.4, 1.9, 1.15, .95]].forEach(([a0, a1, r, sag], k) => L.push({ A: P(sd * a0, r), B: P(sd * a1, r * .95), sag, free: false, tile: T[(k + (sd > 0 ? 1 : 0)) % T.length], rr: .022 + (k % 2) * .008, ph: k * 1.7 + sd }));
+    for (const [a, r, len] of [[1.65, 1.62, 1.6], [2.7, 1.35, 1.9]]) L.push({ A: P(sd * a, r), B: null, len, free: true, tile: CHT.SEGD, rr: .02, ph: a * 3 + sd }); }
+  CHC.root = root; chbChainsGeo(root); }
+// (re)build the one chain mesh for CHC.list (again when the arms' hoses join)
+function chbChainsGeo(root) { const L = CHC.list; if (CHC.mesh) { root.remove(CHC.mesh); CHC.mesh.geometry.dispose(); CHC.mesh = null; } if (CHC.sp) { root.remove(CHC.sp.sl); CHC.sp.sl.geometry.dispose(); CHC.sp.sl.material.dispose(); CHC.sp = null; }
+  const S = CHC.segs, R = CHC.rad, nV = L.length * (S + 1) * (R + 1), pos = new Float32Array(nV * 3), nor = new Float32Array(nV * 3), uv = new Float32Array(nV * 2), idx = [];
+  L.forEach((C, ci) => { const keep = C.p && C.p.length === S + 1; if (!keep) { C.p = []; C.o = []; } const base = ci * (S + 1) * (R + 1);
+    for (let i = 0; i <= S; i++) { const t = i / S, q = keep ? C.p[i] : C.free ? C.A.clone().add(new THREE.Vector3(0, -C.len * t, 0)) : new THREE.Vector3().lerpVectors(C.A, C.B, t).add(new THREE.Vector3(0, -C.sag * Math.sin(Math.PI * t), 0)); if (!keep) { C.p.push(q); C.o.push(q.clone()); }
+      for (let j = 0; j <= R; j++) { const v = base + i * (R + 1) + j; uv[v * 2] = t; uv[v * 2 + 1] = j / R; if (i < S && j < R) { const a = v, b = v + R + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); } } }
+    if (!keep) C.rest = C.p[0].distanceTo(C.p[1]) * (C.free ? 1 : .97); C.v0 = base; });
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3).setUsage(THREE.DynamicDrawUsage)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setIndex(idx);
+  L.forEach(C => { const n = (S + 1) * (R + 1); for (let v = C.v0; v < C.v0 + n; v++) { const u = uv[v * 2], w = uv[v * 2 + 1]; const su = .125, sv = 1 / 6, t = C.tile, u0 = (t % 8) * su, v0 = 1 - (Math.floor(t / 8) + 1) * sv; uv[v * 2] = u0 + .002 + u * (su - .004); uv[v * 2 + 1] = v0 + .002 + w * (sv - .004); } });
+  chbAttr(geo, CHGL.white, .4); geo.setAttribute('aSway', new THREE.BufferAttribute(new Float32Array(nV), 1));
+  const m = new THREE.Mesh(geo, chbMats().cab); m.name = 'chb.chains'; m.frustumCulled = false; root.add(m); CHC.mesh = m;
+  const sg = new THREE.BufferGeometry(), sp = new Float32Array(CHC.spN * 6), sc = new Float32Array(CHC.spN * 6); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3).setUsage(THREE.DynamicDrawUsage)); sg.setAttribute('color', new THREE.BufferAttribute(sc, 3).setUsage(THREE.DynamicDrawUsage));
+  const sl = new THREE.LineSegments(sg, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); sl.frustumCulled = false; sl.name = 'chb.sparks'; root.add(sl);
+  CHC.sp = { sl, P: [], n: 0 }; for (let k = 0; k < CHC.spN; k++) CHC.sp.P.push({ p: new THREE.Vector3(), v: new THREE.Vector3(), life: 0 }); chbChainsDraw(); }
+// THE ARMS' HOSES as chains too (one owner for every hanging tube): per arm a thin cyan FEED from its ring cable anchor (CHAMBER.anchors.cables) to the
+// elbow + two short pink loops from the mount into the shoulder, both ends pinned to the live bones each frame; the arms lane's own shader hoses are
+// switched off while the chamber shows (RARM.cables, runtime only)
+function chbChainsArms(root) { if (CHC.armsOf === (typeof ACH !== 'undefined' && ACH.arms[0])) return; const arms = typeof ACH !== 'undefined' ? ACH.arms : []; if (!arms.length || !CHAMBER.anchors) return; CHC.armsOf = arms[0];
+  CHC.list = CHC.list.filter(C => !C.arm); const W = (o, off) => () => { const v = o.getWorldPosition(new THREE.Vector3()); if (off) v.add(off); return root.worldToLocal(v); };
+  arms.forEach((A, i) => { const cab = CHAMBER.anchors.cables[i], mnt = CHAMBER.anchors.ring[i]; if (!cab || !A.elbow) return;
+    const mk = (pa, pb, slack, tile, rr, ph) => { const a = pa(), b = pb(), d = a.distanceTo(b), S = CHC.segs, p = [], o = []; for (let k = 0; k <= S; k++) { const t = k / S, q = new THREE.Vector3().lerpVectors(a, b, t); q.y -= Math.sin(Math.PI * t) * d * .25; p.push(q); o.push(q.clone()); }
+      CHC.list.push({ arm: 1, pinA: pa, pinB: pb, A: a, B: b, p, o, rest: d * slack / S, free: false, tile, rr, ph }); };
+    mk(W(cab), W(A.elbow), 1.22, CHT.SEGC, .018, i * 2.1);
+    for (const sx of [-1, 1]) mk(W(mnt, new THREE.Vector3(sx * .11, -.06, 0).applyQuaternion(mnt.getWorldQuaternion(new THREE.Quaternion()))), W(A.shoulder), 1.3, CHT.SEGP, .022, i + sx); });
+  chbChainsGeo(root); }
+const _ccA = new THREE.Vector3(), _ccB = new THREE.Vector3(), _ccC = new THREE.Vector3(), _ccT = new THREE.Vector3(), _ccN = new THREE.Vector3(), _ccM = new THREE.Vector3(), _ccUp = new THREE.Vector3(0, 1, 0);
+function chbChainsTick(dt, root) { if (!CHC.mesh || !CHC.list.length) return; dt = Math.min(dt, 1 / 30); CHC.t += dt; const g = -6.5 * dt * dt, damp = .982, t = CHC.t;
+  // the arms as capsules (chamber-local): their bone chain shoulder > elbow > wrist > tool tip
+  const caps = []; if (typeof ACH !== 'undefined' && ACH.arms) for (const A of ACH.arms) { const J = [A.shoulder, A.elbow, A.wrist, A.tool].filter(Boolean); for (let k = 0; k + 1 < J.length; k++) { const a = root.worldToLocal(J[k].getWorldPosition(new THREE.Vector3())), b = root.worldToLocal(J[k + 1].getWorldPosition(new THREE.Vector3())); caps.push([a, b, k ? .13 : .17]); } }
+  chbChainsArms(root); if (typeof RARM !== 'undefined') { if (CHC.rc === undefined) CHC.rc = RARM.cables; RARM.cables = false; }
+  for (const C of CHC.list) { const P = C.p, O = C.o, n = P.length; if (C.pinA) { C.A = C.pinA(); C.B = C.pinB(); }
+    for (let i = 1; i < n; i++) { if (!C.free && i === n - 1) continue; const p = P[i], o = O[i]; _ccA.subVectors(p, o).multiplyScalar(damp); o.copy(p); p.add(_ccA); p.y += g;
+      p.x += Math.sin(t * .7 + C.ph + i * .3) * .00035; p.z += Math.cos(t * .53 + C.ph * 1.3 + i * .2) * .00035; /* a little air */
+      for (const [a, b, r] of caps) { _ccB.subVectors(b, a); const L2 = _ccB.lengthSq(); if (L2 < 1e-6) continue; const u = THREE.MathUtils.clamp(_ccC.subVectors(p, a).dot(_ccB) / L2, 0, 1); _ccM.copy(a).addScaledVector(_ccB, u); _ccC.subVectors(p, _ccM); const d = _ccC.length(), rr = r + C.rr;
+        if (d < rr && d > 1e-5) { const pen = rr - d; p.addScaledVector(_ccC, pen / d); if (C.free && i > n - 4 && pen > .03 && Math.random() < .25) chbSpark(p, _ccC.clone().normalize()); } } }
+    P[0].copy(C.A); if (!C.free) P[n - 1].copy(C.B);
+    for (let it = 0; it < 4; it++) for (let i = 0; i + 1 < n; i++) { const a = P[i], b = P[i + 1]; _ccA.subVectors(b, a); const d = _ccA.length() || 1e-5, k = (d - C.rest) / d * .5; const pa = i === 0 ? 0 : 1, pb = (!C.free && i + 1 === n - 1) ? 0 : 1, w = pa + pb; if (!w) continue; _ccA.multiplyScalar(k * 2 / w); if (pa) a.add(_ccA); if (pb) b.sub(_ccA); }
+    if (C.free && Math.random() < dt * .04) chbSpark(P[n - 1], _ccN.set(Math.random() - .5, -.3, Math.random() - .5).normalize()); } /* a frayed end crackles now and then */
+  chbChainsDraw(); chbSparksTick(dt); }
+function chbChainsDraw() { const S = CHC.segs, R = CHC.rad, pos = CHC.mesh.geometry.attributes.position, nor = CHC.mesh.geometry.attributes.normal;
+  for (const C of CHC.list) { const P = C.p; for (let i = 0; i <= S; i++) { _ccT.subVectors(P[Math.min(S, i + 1)], P[Math.max(0, i - 1)]).normalize(); _ccN.crossVectors(_ccT, _ccUp); if (_ccN.lengthSq() < 1e-6) _ccN.set(1, 0, 0); _ccN.normalize(); _ccM.crossVectors(_ccT, _ccN);
+      const r = C.rr * (C.free && i === S ? .6 : 1); for (let j = 0; j <= R; j++) { const a = j / R * Math.PI * 2, cs = Math.cos(a), sn = Math.sin(a), v = C.v0 + i * (R + 1) + j, nx = _ccN.x * cs + _ccM.x * sn, ny = _ccN.y * cs + _ccM.y * sn, nz = _ccN.z * cs + _ccM.z * sn;
+        pos.setXYZ(v, P[i].x + nx * r, P[i].y + ny * r, P[i].z + nz * r); nor.setXYZ(v, nx, ny, nz); } } }
+  pos.needsUpdate = nor.needsUpdate = true; }
+function chbSpark(p, dir) { const S = CHC.sp; if (!S) return; for (let k = 0; k < 5; k++) { const q = S.P[CHC.spI = (CHC.spI + 1) % CHC.spN]; q.p.copy(p); q.v.copy(dir).multiplyScalar(1.2 + Math.random() * 1.6).add(_ccA.set((Math.random() - .5) * 1.4, Math.random() * .8, (Math.random() - .5) * 1.4)); q.life = .25 + Math.random() * .3; } }
+function chbSparksTick(dt) { const S = CHC.sp; if (!S) return; const pa = S.sl.geometry.attributes.position, ca = S.sl.geometry.attributes.color;
+  S.P.forEach((q, k) => { if (q.life > 0) { q.life -= dt; q.v.y -= 6 * dt; q.p.addScaledVector(q.v, dt); } const on = q.life > 0, f = on ? Math.min(1, q.life * 4) : 0;
+    pa.setXYZ(k * 2, q.p.x, q.p.y, q.p.z); pa.setXYZ(k * 2 + 1, q.p.x - q.v.x * .035, q.p.y - q.v.y * .035, q.p.z - q.v.z * .035); ca.setXYZ(k * 2, 2.4 * f, 2.0 * f, 2.6 * f); ca.setXYZ(k * 2 + 1, 2.2 * f, .4 * f, 1.8 * f); });
+  pa.needsUpdate = ca.needsUpdate = true; }
 // THE COMPOSED CHAMBER (chamber-local: origin = the floor under the deck centre, +z toward the title camera). Each layer its own group (CHB <layer> switches)
 // (the hitch pass) the build runs as a GENERATOR, ~6 ms of it a frame (chbBuild steps it): the atlas, the decal + hologram canvases, the materials, then a
 // layer per step; the set is shown once it is whole (the title fades in meanwhile). Everything it painted is DISPOSED when play starts (chbFree) --
@@ -577,10 +638,11 @@ function* chbBuildGen() { const t0 = performance.now(); yield* chbAtlasGen(); yi
   yield; L('ring', a => { chbPlace(a, 'ring.ceiling'); chbPlace(a, 'ring.emitter'); });
   yield; L('beam', a => chbPlace(a, 'beam'));
   yield; L('cables', a => { const V = (x, y, z) => new THREE.Vector3(x, y, z), push = geos => (a.c || (a.c = [])).push(...geos);
-    chbFringe(push);
+    /* (his, 1194: 'thick chunky tubes... must be much thinner, rigged dynamically, getting hit around') the ring fringe is the CHAIN fringe now (chbChains) */
     // the long sagging runs off to the walls + the floor runs to the consoles
     for (const [A, B, sag, o] of [[V(-2.4, 4.3, .3), V(-7.5, 6.0, -3), 1.6, {}], [V(2.4, 4.2, .2), V(7.6, 5.8, -2.5), 1.9, { r: .07 }], [V(-1.8, 4.7, -1.6), V(-5, 7.5, -7.5), 1.2, {}], [V(1.9, 4.6, -1.7), V(5.5, 7.2, -7.5), 1.5, { glow: CHGL.pinkS, r: .04 }],
       [V(-2.6, .05, .4), V(-3.3, .05, .3), 0, { r: .05, sway: 0 }], [V(2.5, .05, .6), V(3.4, .05, .5), 0, { r: .05, sway: 0 }]]) push(chbCable(A, B, Object.assign({ sag, collars: [.04, .5, .96] }, o))); });
+  yield; chbChains(root);
   yield; L('env', a => { chbPlace(a, 'env.kiosk', -3.05, 0, .6, .42); chbPlace(a, 'env.server', -4.3, 0, -1.6, .35); chbPlace(a, 'mod.cab03', -5.25, 0, -2.4, .5); chbPlace(a, 'env.fanbox', -4.7, 0, -.35, .4); chbPlace(a, 'env.fanbox', -4.7, .72, -.35, .3);
     chbPlace(a, 'env.kiosk', 3.05, 0, .6, -.42); chbPlace(a, 'env.desk', 4.3, 0, 1.6, -.7); chbPlace(a, 'env.server', 4.4, 0, -1.6, -.4); chbPlace(a, 'env.server', 5.2, 0, -.8, -.6); chbPlace(a, 'mod.tank', 4.95, 0, .3, -.3, 1, [2.0, .35, 1.6]); /* (detail pass) the first-pass pink capsule is a pink tank now */
     chbPlace(a, 'mod.hazard', -3.1, .04, -1.5, .3); chbPlace(a, 'mod.hazard', 3.1, .04, -1.45, -.3); chbPlace(a, 'mod.tank', -5.2, 0, 1.0, .3); chbPlace(a, 'mod.tank', -5.9, 0, .1, .3); chbPlace(a, 'mod.tank', 5.6, 0, 1.5, -.3);
@@ -673,11 +735,13 @@ const _chbA = new THREE.Vector3(), _chbB = new THREE.Vector3();
 function chbStudioBack() { if (!CHB.studio || typeof TQ === 'undefined' || !TQ.studio) return; CHB.studio = 0; const L = TQ.studio.L; L[0][0].color.setHex(0xfff6ee); L[0][1] = 1.25; L[1][1] = .45; L[2][0].userData.moon = undefined; } /* the title's own rig again (08 re-applies its backdrop tint) */
 function chbLive() { return CHB.on && typeof selecting !== 'undefined' && selecting; }
 function chbTick(dt) { const live = chbLive(); CHB.live = live; if (typeof TBAY !== 'undefined') TBAY.off = live ? (CHB.printer === 'HIDE' ? 2 : 1) : 0; /* the bay off; 2 = the printer's gantry folded too (08 twPrinterFit: it would stand inside the beam) */
-  if (!live || CHB.heroLight !== 'WARM') chbStudioBack(); /* (the haze was STRETCH's own material, not the light: the title's rig stays as it was unless HERO LIGHT WARM) */
+  if (!live || CHB.heroLight !== 'WARM') chbStudioBack();
+  if (!live && CHC.rc !== undefined && typeof RARM !== 'undefined') { RARM.cables = CHC.rc; CHC.rc = undefined; } /* the arms' own hoses back off the title */ /* (the haze was STRETCH's own material, not the light: the title's rig stays as it was unless HERO LIGHT WARM) */
   if (!live) { for (const O of [CHB.g, CHB.kitG, CHB.pieceG]) if (O) O.visible = false; chbStudioBack(); return; }
   try { const kit = CHB.view === 'KIT', pc = CHB.view === 'PIECE'; if (pc) chbPieceBuild(); else if (kit) chbKitBuild(); else chbBuild(); const R = pc ? CHB.pieceG : kit ? CHB.kitG : CHB.ready ? CHB.g : null; if (!R) { if (CHB.g) CHB.g.visible = false; return; } /* still building (a slice a frame) */
     for (const O of [CHB.g, CHB.kitG, CHB.pieceG]) if (O && O !== R) O.visible = false; if (!R.parent) stage.add(R); R.visible = true;
     CHB.U.uT.value += dt;
+    if (!kit && !pc && CHB.lay.cables) try { chbChainsTick(dt, R); } catch (e) { if (!CHC.err) { CHC.err = 1; console.warn('chamber chains', e); } }
     /* (the title worker, 1186: "the deck top sits a few cm ABOVE the hero's soles") the soles plant on whatever is at the deck centre: the iris pad (05r) if it is
        there, else the deck -- its top measured (re-checked every ~30 frames while the arms lane builds it) and the whole set lowered by it */
     if (!kit && !pc && CHAMBER.anchors && typeof model !== 'undefined' && model && (CHB.feetN = (CHB.feetN || 0) + 1) % 30 === 1) { const F = CHAMBER.anchors.floor, fy = F.getWorldPosition(_chbB).y, b = new THREE.Box3();
@@ -704,7 +768,7 @@ function chbFree() { const T = new Set(), M = new Set(); for (const k of ['g', '
   if (typeof RING !== 'undefined' && RING.capM) { RING.capM.map = RING.capM.emissiveMap = null; RING.capM.needsUpdate = true; } /* the ring menu's posts share the atlas (hidden in play): re-given it by the next build */
   for (const t of T) t.dispose(); for (const m of M) m.dispose();
   for (const c of [CHB.atlas && CHB.atlas.cv, CHB.atlas && CHB.atlas.ev, CHB.decCv, CHB.holoCv]) if (c) { c.width = c.height = 1; } /* release the canvas pixels now (Safari holds them) */
-  CHB.atlas = CHB.decTex = CHB.holoTex = CHB.decCv = CHB.holoCv = CHB.mats = null; CHB.gen = null; CHB.ready = false; CHB.layers = {}; CHAMBER.ready = false; CHAMBER.anchors = null; }
+  CHB.atlas = CHB.decTex = CHB.holoTex = CHB.decCv = CHB.holoCv = CHB.mats = null; CHC.list = []; CHC.mesh = null; CHC.sp = null; CHC.armsOf = null; CHB.gen = null; CHB.ready = false; CHB.layers = {}; CHAMBER.ready = false; CHAMBER.anchors = null; }
 setInterval(() => { if (typeof selecting !== 'undefined' && !selecting && (CHB.g || CHB.kitG || CHB.pieceG)) chbFree(); }, 1500);
 // the sandbox views: TITLE = the game's title camera; WIDE = the whole chamber; KIT = the pieces in rows
 function chbCam(cam) { if (!chbLive() || CHB.view === 'TITLE') return; const R = CHB.view === 'KIT' ? CHB.kitG : CHB.view === 'PIECE' ? CHB.pieceG : CHB.g; if (!R) return; const port = innerWidth < innerHeight;
