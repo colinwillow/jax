@@ -275,7 +275,7 @@ const VO_SLOT = { kill: ['kill', 0, 1, 1], down: ['death', 0, 1, 1.1], spawn: ['
   hurtl: ['hurt', 0, 1, 1], hurth: ['hurt', 0, .92, 1.25], kiai: ['effort', 2, 1, 1], big: ['effort', 2, .97, 1.3], light: ['effort', 0, 1, .9], jump: ['effort', 1, 1, 1], djump: ['effort', 3, 1, 1] };
 function voKey() { let d = null; try { d = RECS[charId] && RECS[charId].def; } catch (e) {} if (!d) try { d = CHARS.find(c => c.id === charId); } catch (e) {} return (d && d.vo) || VO_HERO[charId] || null; }
 /* VOICE CASTING auditions (audio/vo_audition/<hero>_<voice>.mp3): candidate voices for a hero, first in VO AUDITION when that hero is picked */
-const VO_AUD = { pk: ['pink_valf', 'pink_aerisita', 'pink_ayla', 'pink_jessica'] };
+const VO_AUD = {}; /* e.g. { pk: ['pink_valf', ...] } -- empty: PINK's casting is done (Colin picked AERISITA, build 1052) */
 function voIds(k) { const out = []; const T = k === 'ann' ? VO.ann : VO.hero; for (const s in T) for (let i = 1; i <= T[s]; i++) out.push(k === 'ann' ? `ann_${s}_${i}` : `vo_${k}_${s}_${i}`); return out; }
 function voLoad(k) { if (!k || VO.loaded[k]) return; VO.loaded[k] = true; for (const id of voIds(k).concat((VO_AUD[k] || []).map(a => 'vo_audition/' + a))) { const n = id.includes('/') ? id : 'vo/' + id; if (!SND[n] && !SNDRAW[n]) fetch('./audio/' + n + '.mp3?v=' + BUILD).then(r => r.ok ? r.arrayBuffer() : null).then(b => { if (b) { SNDRAW[n] = b; if (AC) sndGet(n); } }).catch(() => {}); } }
 setTimeout(() => { if (VO.on) { voLoad('ann'); voLoad(voKey()); } }, 5000); setInterval(() => { if (VO.on) voLoad(voKey()); }, 3000); /* (the hero can change on the select screen) */

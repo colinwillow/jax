@@ -409,7 +409,7 @@ Wiring in step 2: a hero's def gets `vo: '<key>'`. `voicePlay` looks for `vo_<ke
 | `cy` | CYANIDE | Sarah – Mature, Reassuring, Confident | `EXAVITQu4vr4xnSDxMaL` |
 | `ye` | YELLOW | Matilda – Knowledgable, Professional | `XrExE9yKIg1WjnnlVkGX` |
 | `pe` | PEACHES | Laura – Enthusiast, Quirky Attitude | `FGY2WhTYpPnrIDTdsKH5` |
-| `pk` | PINK / PINK II | Jessica – Playful, Bright, Warm (auditions below) | `cgSgspJ2msm6clMCkdW9` |
+| `pk` | PINK / PINK II | Aerisita – Bubbly, Feminine and Outgoing (Voice Library; Colin's pick from the auditions) | `vGQNBgLaiM3EdZtxIiuY` |
 | `gr` | GRIM | James – Deep, Raspy and Grim | `jtE6dbPUTt2kchN89Uej` |
 | `mo` | MOUSSA | Brian – Deep, Resonant and Comforting | `nPczCjzI2devNBz1zQrb` |
 | `re` | RELIC | Callum – Husky Trickster | `N2lVS1w4EtoT3dr4eOWO` |
@@ -417,10 +417,5 @@ Wiring in step 2: a hero's def gets `vo: '<key>'`. `voicePlay` looks for `vo_<ke
 | `rh` | ROBOTHEAD | Liam – Energetic (+ robot filter) | `TX3LPaxmHKxFdv7VOQHJ` |
 | `ro` | ROACH | Gideon – Rugged, Gravelly (+ insect filter, whispered) | `q1h5HGdnfVxp4TXTJRNN` |
 
-**PINK auditions** (`audio/vo_audition/pink_<voice>.mp3`): the same line in each voice, "Pink, ready! Hehe, too slow~ (giggle) Yatta! Kyaa!". They are the first entries in perf AUDIO > VO AUDITION while PINK is the hero.
-| file | voice (Voice Library) | voice_id |
-|---|---|---|
-| `pink_valf` | Valf – High-Pitched, Cute Anime | `XvLoeRMiL61xTijlXYxl` |
-| `pink_aerisita` | Aerisita – Bubbly, Feminine and Outgoing ("perfect for anime, video games") | `vGQNBgLaiM3EdZtxIiuY` |
-| `pink_ayla` | Ayla – Bubbly, Cute & Expressive | `b8JMPeNuVrqqWExQc8e9` |
-| `pink_jessica` | Jessica (current, now without the +2 st shift) | `cgSgspJ2msm6clMCkdW9` |
+**PINK casting (done):** Colin auditioned Valf (`XvLoeRMiL61xTijlXYxl`), Aerisita (`vGQNBgLaiM3EdZtxIiuY`), Ayla (`b8JMPeNuVrqqWExQc8e9`) and Jessica (`cgSgspJ2msm6clMCkdW9`) on the same line and picked **Aerisita** ("this one sounded the best"). All 22 PINK lines are rendered in her voice. The audition clips were removed.
+For a future casting round: put clips in `audio/vo_audition/<hero>_<voice>.mp3`, list them in 06 `VO_AUD` (e.g. `{ pk: ['pink_valf', …] }`), and they come first in VO AUDITION while that hero is picked.
