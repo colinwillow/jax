@@ -179,7 +179,8 @@ function armTool(kind, tool, bones, parts, T, B) {
       raStrip(parts, f, 0, -.06, -.12, sx * .064, .9, .93, RAC.gPink, .04, .008);
       parts.push([armXf(new THREE.CylinderGeometry(.03, .03, .09, 10), 0, 0, 0, 0, 0, Math.PI / 2), f2, RAC.dark]);
       parts.push([armXf(raSlab(.07, .065, .14, .3, .008), 0, -.07, -sx * .01, -sx * .2), f2, RAC.shell]);
-      const tp = armXf(new THREE.ConeGeometry(.032, .09, 4), 0, -.17, -sx * .035, Math.PI - sx * .4, Math.PI / 4); const K = new Float32Array(tp.attributes.position.count).fill(.98); tp.userData.K = K; parts.push([tp, f2, RAC.gPink, 'glow']); }
+      parts.push([armXf(raSlab(.055, .05, .075, .35, .006), 0, -.165, -sx * .03, -sx * .35), f2, RAC.shell2]); /* the tip: a chamfered shell, a lit pad in its outer face (his close-up), not a cone */
+      const tp = armXf(new THREE.BoxGeometry(.034, .05, .008), 0, -.17, -sx * .057, -sx * .35); tp.userData.K = new Float32Array(tp.attributes.position.count).fill(.98); parts.push([tp, f2, RAC.gPink, 'glow']); }
     T.tip = .62; return; }
   if (kind === 'grip3') { /* three hooked fingers at 120 deg round a round palm (second on his sheet): they close toward the axis */
     parts.push([armXf(new THREE.CylinderGeometry(.12, .1, .12, 14), 0, -.27, 0), tool, RAC.gun]);
@@ -214,16 +215,24 @@ function armTool(kind, tool, bones, parts, T, B) {
     const bit = B('bit'); bit.position.y = -.46; tool.add(bit); bones.push(bit); T.spin = bit;
     parts.push([armXf(new THREE.CylinderGeometry(.045, .05, .05, 10), 0, -.02, 0), bit, RAC.orange]);
     for (let k = 0; k < 6; k++) parts.push([armXf(raSlab(.06 - k * .007, .025, .05, .3, .004), 0, -.07 - k * .045, 0, 0, k * .55), bit, RAC.steel]);
-    parts.push([armXf(new THREE.ConeGeometry(.03, .14, 8), 0, -.4, 0, Math.PI), bit, RAC.steel]);
+    parts.push([armXf(new THREE.ConeGeometry(.03, .14, 16), 0, -.4, 0, Math.PI), bit, RAC.steel]);
     T.tip = .93; return; }
   if (kind === 'laser') { /* the laser cutter (fifth): a long nozzle, a pink beam (a glow strip the length of the cut) */
     parts.push([armXf(raSlab(.16, .16, .22, .3), 0, -.31, 0), tool, RAC.shell]);
-    parts.push([armXf(new THREE.CylinderGeometry(.04, .07, .2, 10), 0, -.52, 0), tool, RAC.gun]);
-    parts.push([armXf(new THREE.CylinderGeometry(.075, .075, .03, 10), 0, -.42, 0), tool, RAC.orange]);
+    /* the EMITTER (his: "the pink tips look like plain triangles"): a stepped, bevelled barrel, a cooling-fin collar, a scorched ring at the mouth, a recessed
+       lens with a pink inner glow ring -- round (20 segments), not faceted */
+    parts.push([armXf(new THREE.CylinderGeometry(.075, .075, .03, 20), 0, -.42, 0), tool, RAC.orange]);
+    parts.push([armXf(new THREE.CylinderGeometry(.062, .068, .06, 20), 0, -.465, 0), tool, RAC.gun]);
+    for (let k = 0; k < 5; k++) parts.push([armXf(new THREE.CylinderGeometry(.072, .072, .007, 20), 0, -.5 - k * .016, 0), tool, k % 2 ? RAC.dark : RAC.gun]); /* the fins */
+    parts.push([armXf(new THREE.CylinderGeometry(.045, .055, .075, 20), 0, -.575, 0), tool, RAC.dark]);
+    parts.push([armXf(new THREE.CylinderGeometry(.04, .045, .035, 20), 0, -.628, 0), tool, RAC.steel]);
+    parts.push([armXf(new THREE.TorusGeometry(.038, .007, 6, 20), 0, -.647, 0, Math.PI / 2), tool, new THREE.Color(0x3a2a33)]); /* the scorched mouth */
+    parts.push([armXf(new THREE.CylinderGeometry(.03, .03, .012, 20), 0, -.642, 0), tool, RAC.hub]); /* the recessed lens */
+    { const lr = armXf(new THREE.TorusGeometry(.021, .005, 5, 20), 0, -.648, 0, Math.PI / 2); lr.userData.K = new Float32Array(lr.attributes.position.count).fill(.97); parts.push([lr, tool, RAC.gPink, 'glow']); }
     parts.push([armXf(raSlab(.17, .05, .1, .3, .006), 0, -.3, .07), tool, RAC.pink]);
     const beam = B('beam'); beam.position.y = -.62; tool.add(beam); bones.push(beam); T.beam = beam;
-    raStrip(parts, beam, 0, 0, -.32, 0, .92, 1, RAC.gPink, .022, .022); raStrip(parts, tool, 0, -.22, -.38, -.082, .84, .9, RAC.gCyan, .035, .012);
-    T.tip = .62; return; }
+    raStrip(parts, tool, 0, -.22, -.38, -.082, .84, .9, RAC.gCyan, .035, .012); /* (the beam itself is the work laser, AFX) */
+    T.tip = .655; return; }
   if (kind === 'ring') { /* the ring tool (sixth): a yoke holding a glowing pink ring that turns */
     parts.push([armXf(raSlab(.14, .14, .16, .3), 0, -.28, 0), tool, RAC.gun]);
     for (const sx of [-1, 1]) parts.push([armXf(raSlab(.04, .06, .26, .3, .006), sx * .19, -.44, 0), tool, RAC.shell]);
@@ -309,9 +318,9 @@ function armSparksTick(dt) { if (!ASPK.mesh) return; const L = ASPK.live; let w 
 // FADES off. One beam / one contact / one smoke pool shared (one tool burns at a time); all of it hidden when idle and pre-warmed on the title.
 const AFX = { mats: [], beam: null, dot: null, smoke: null, k: 0, on: 0, t: 0, a: new THREE.Vector3(), b: new THREE.Vector3(), n: new THREE.Vector3(0, 1, 0), floor: null, sm: [], live: 0 };
 function armFxInit() { if (AFX.beam) return;
-  const bm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, uniforms: { uK: { value: 0 }, uT: { value: 0 } },
+  const bm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, uniforms: { uK: { value: 0 }, uT: { value: 0 }, uFaint: { value: 0 }, uLen: { value: 1 } },
     vertexShader: 'varying vec3 vN, vV; varying float vY; void main() { vY = position.y; vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
-    fragmentShader: 'uniform float uK, uT; varying vec3 vN, vV; varying float vY; void main() { float f = abs(dot(normalize(vN), normalize(vV))); float core = pow(f, 14.), halo = pow(f, 2.2);\n float fl = .82 + .18 * sin(uT * 97. + vY * 40.) * sin(uT * 61.);\n vec3 c = vec3(1., .3, .85) * halo * 1.6 + vec3(1., .94, 1.) * pow(f, 6.) * 4.5; gl_FragColor = vec4(c * uK * fl, 1.); }' });
+    fragmentShader: 'uniform float uK, uT, uFaint, uLen; varying vec3 vN, vV; varying float vY; void main() { float f = abs(dot(normalize(vN), normalize(vV))); float core = pow(f, 14.), halo = pow(f, 2.2);\n float fl = .82 + .18 * sin(uT * 97. + vY * 40.) * sin(uT * 61.);\n vec3 c = vec3(1., .3, .85) * halo * 1.6 + vec3(1., .94, 1.) * pow(f, 6.) * 4.5;\n /* the faint welders beam: a hairline + motes drifting along it */ float mote = pow(max(0., sin(vY * uLen * 38. - uT * 9.)), 18.) * uFaint; c = mix(c, vec3(1., .55, .9) * (halo * .45 + core * 1.4) + vec3(1., .8, .95) * mote * halo * 2.5, uFaint);\n gl_FragColor = vec4(c * uK * fl, 1.); }' });
   const bg = new THREE.CylinderGeometry(1, 1, 1, 10, 6, true); bg.translate(0, .5, 0); AFX.beam = new THREE.Mesh(bg, bm); AFX.beam.frustumCulled = false; AFX.beam.visible = false; AFX.beam.name = 'armBeam'; AFX.beam.renderOrder = 7;
   const dm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide, uniforms: { uK: { value: 0 }, uT: { value: 0 } },
     vertexShader: 'varying vec2 vU; void main() { vU = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
@@ -324,13 +333,13 @@ function armFxInit() { if (AFX.beam) return;
   AFX.smoke = new THREE.Points(sg, smM); AFX.smoke.frustumCulled = false; AFX.smoke.visible = false; AFX.smoke.name = 'armSmoke'; AFX.N = N; for (let i = 0; i < N; i++) AFX.sm.push({ t: 9, life: 1 });
   bm.name = 'armBeam'; dm.name = 'armMolten'; smM.name = 'armSmoke'; AFX.mats.push(bm, dm, smM); for (const o of [AFX.beam, AFX.dot, AFX.smoke]) scene.add(o); }
 /* a tool burns this frame: from (tool tip) to (contact), the surface normal n (default: back toward the tool); beam = draw the beam (else only the contact) */
-function armFxBurn(from, to, beam, floor, n) { armFxInit(); AFX.on = 1; AFX.beamOn = beam; AFX.a.copy(from); AFX.b.copy(to); AFX.floor = floor; if (n) AFX.n.copy(n); else AFX.n.copy(from).sub(to).normalize(); }
+function armFxBurn(from, to, beam, floor, n, faint = false) { armFxInit(); AFX.on = 1; AFX.beamOn = beam; AFX.faint = faint; AFX.a.copy(from); AFX.b.copy(to); AFX.floor = floor; if (n) AFX.n.copy(n); else AFX.n.copy(from).sub(to).normalize(); }
 function armFxTick(dt) { if (!AFX.beam) return; AFX.t += dt; const was = AFX.k; const want = AFX.on ? 1 : 0;
   if (want > AFX.k) { AFX.k = Math.min(1, AFX.k + dt * 30); if (was === 0) { AFX.flash = .07; try { if (RARM.sfx && typeof sfxSet === 'function') sfxSet('ping', .12, 1.6, 1.8); } catch (e) {} } } else AFX.k = Math.max(0, AFX.k - dt * 4.5);
   AFX.flash = Math.max(0, (AFX.flash || 0) - dt); const K = AFX.k * (1 + AFX.flash * 9), live = AFX.k > .01; AFX.on = 0;
   const bm = AFX.beam, dm = AFX.dot; bm.visible = live && AFX.beamOn; dm.visible = live;
-  if (live) { const L = AFX.a.distanceTo(AFX.b), j = .0015 * Math.sin(AFX.t * 83); _aT.copy(AFX.b).sub(AFX.a).normalize(); bm.position.copy(AFX.a); bm.quaternion.setFromUnitVectors(_aY, _aT); bm.scale.set(.022 + j, L, .022 + j);
-    bm.material.uniforms.uK.value = K; bm.material.uniforms.uT.value = AFX.t; dm.position.copy(AFX.b).addScaledVector(AFX.n, .004); dm.quaternion.setFromUnitVectors(_aZ, AFX.n); dm.material.uniforms.uK.value = K; dm.material.uniforms.uT.value = AFX.t;
+  if (live) { const L = AFX.a.distanceTo(AFX.b), j = .0015 * Math.sin(AFX.t * 83); _aT.copy(AFX.b).sub(AFX.a).normalize(); bm.position.copy(AFX.a); bm.quaternion.setFromUnitVectors(_aY, _aT); const R = AFX.faint ? .007 : .022; bm.scale.set(R + j * (AFX.faint ? .3 : 1), L, R + j * (AFX.faint ? .3 : 1));
+    bm.material.uniforms.uK.value = K * (AFX.faint ? .55 : 1); bm.material.uniforms.uFaint.value = AFX.faint ? 1 : 0; bm.material.uniforms.uLen.value = L; bm.material.uniforms.uT.value = AFX.t; dm.position.copy(AFX.b).addScaledVector(AFX.n, .004); dm.quaternion.setFromUnitVectors(_aZ, AFX.n); dm.material.uniforms.uK.value = K; dm.material.uniforms.uT.value = AFX.t;
     /* sparks: shaped streaks sprayed off the surface (a cone round the normal), now and then a burst */
     AFX.sk = (AFX.sk || 0) - dt; if (AFX.sk <= 0 && AFX.k > .5) { AFX.sk = .025; const nb = Math.random() < .08 ? 9 : 2 + (Math.random() * 2 | 0); for (let i = 0; i < nb; i++) armSpark(AFX.b, 1, _aW.copy(AFX.n).multiplyScalar(1.6).add(_aP.set(rand(-1, 1), rand(-.3, .6), rand(-1, 1))), AFX.floor); }
     /* smoke: a wisp every few frames */ AFX.st = (AFX.st || 0) - dt; if (AFX.st <= 0) { AFX.st = .09; const S = AFX.sm.find(q => q.t >= q.life); if (S) { S.t = 0; S.life = rand(1.1, 1.8); S.p = AFX.b.clone().addScaledVector(AFX.n, .02); S.v = new THREE.Vector3(rand(-.05, .05), rand(.18, .3), rand(-.05, .05)); } } }
@@ -384,7 +393,7 @@ function armStep(A, dt) { const S = A.cur; if (!S) { if (A.steps.length) armNext
   if (S.go === 'reach' || S.go === 'place' || S.go === 'retract') { const e = easeIO(f); A.tgt.lerpVectors(A.from, A.to, e); A.tgt.y += Math.sin(Math.PI * e) * (S.arc != null ? S.arc : .25);
     if (f >= 1) { if (S.go === 'place') armRelease(A, S.into); else armClunk(.35); armNext(A); } return true; }
   if (S.go === 'weld') { const T = S.t || 1.6; A.weld = 1; const a = A.st * 11; A.tgt.copy(A.from); A.tgt.x += Math.cos(a) * .012; A.tgt.z += Math.sin(a * 1.3) * .012;
-    armTipWorld(A, _aP); const at = S.at || _aP, beam = !!S.at && _aP.distanceTo(S.at) > .02; armFxBurn(_aP, at, beam, S.floor, null); /* the work laser / weld (AFX) */
+    armTipWorld(A, _aP); const at = S.at || _aP, beam = !!S.at && _aP.distanceTo(S.at) > .02; armFxBurn(_aP, at, beam, S.floor, null, A.kind !== 'laser'); /* the work laser / weld (AFX); welders: the faint beam */
     if (A.st >= T) { A.weld = 0; armNext(A); } return true; }
   if (S.go === 'wait' || S.go === 'grip') { if (A.st >= (S.t || .3)) armNext(A); return S.go === 'grip'; }
   armNext(A); return false; }
@@ -465,7 +474,7 @@ function armLabLoop() { if (ALAB.boxes) { for (const X of ALAB.boxes) if (X.st =
   if (ALAB.row) return; const A = ALAB.arms[0]; if (!A || A.cur || A.steps.length) return; const g = ALAB.g, W = v => g.localToWorld(v.clone());
   const grab = W(new THREE.Vector3(1.15, 1.58 + .02, 1.05)), put = W(new THREE.Vector3(.28, 1.75, .05)), weld = W(new THREE.Vector3(.3, 1.65, .12));
   A.play([{ go: 'wait', t: .6 }, { go: 'reach', p: grab, up: .25, app: .15 }, { go: 'reach', p: grab, t: .45, arc: 0, app: .05 }, { go: 'grab', obj: ALAB.piece }, { go: 'wait', t: .25 },
-    { go: 'reach', p: put, up: .1, arc: .45, app: .5 }, { go: 'place', p: put, t: .5, arc: 0, app: .55, into: ALAB.man }, { go: 'reach', p: weld, t: .4, arc: .05, app: .9 }, { go: 'weld', t: 1.8, floor: g.position.y + .3 },
+    { go: 'reach', p: put, up: .1, arc: .45, app: .5 }, { go: 'place', p: put, t: .5, arc: 0, app: .55, into: ALAB.man }, { go: 'reach', p: weld.clone().add(new THREE.Vector3(.02, .02, .07)), t: .4, arc: .05, app: .9 }, { go: 'weld', t: 1.8, at: weld, floor: g.position.y + .3 },
     { go: 'retract', t: 1.2 }, { go: 'wait', t: 1.2 }, { go: 'call', f: () => armLabReset() }]); }
 function armsTick(dt) { if (ACH.g && (typeof CHB === 'undefined' || CHB.g !== ACH.g || !CHB.live)) armChamberFree(); /* the title's arms leave with the title (they kept ticking in play, unseen) */ armHostPlay(); ARMMAT.userData.U.uSelf.value = .14; if (RARM.lab && RARM.on) { try { armLabBuild(); armLabLoop(); armLabDrops(Math.min(dt, .05)); } catch (e) { if (!RARM.err) { RARM.err = 1; console.warn('armlab', e); } } }
   try { RARM.tick(dt); } catch (e) { if (!RARM.err) { RARM.err = 1; console.warn('arms', e); } } }
@@ -753,7 +762,8 @@ function armChamberWork(dt) { if (!ACH.work || ACH.drop || !ACH.arms.length) ret
   const W = ACH.g.localToWorld(p.clone()), near = ACH.g.localToWorld(p.clone().add(new THREE.Vector3(left ? -.2 : .2, .08, .05)));
   if (A.kind === 'laser') { A.play([{ go: 'reach', p: near, arc: .2, app: .9 }, { go: 'weld', t: 1.6, at: W, floor: ACH.g.localToWorld(new THREE.Vector3(0, ACH.deckY || .82, 0)).y }, { go: 'retract', t: 1.3 }]); return; }
   if (A.kind === 'drill') { A.play([{ go: 'reach', p: near, arc: .2 }, { go: 'call', f: X => { X.spinV = 30; } }, { go: 'wait', t: 1.1 }, { go: 'call', f: X => { X.spinV = 0; } }, { go: 'retract', t: 1.3 }]); return; }
-  A.play([{ go: 'reach', p: near, arc: .25 }, { go: 'grip', v: .85, t: .25 }, { go: 'reach', p: W, t: .4, arc: 0 }, { go: 'weld', t: 1.2, floor: ACH.g.localToWorld(new THREE.Vector3(0, ACH.deckY || .82, 0)).y }, { go: 'grip', v: .1, t: .2 }, { go: 'retract', t: 1.3 }]); }
+  const stand = W.clone().addScaledVector(near.clone().sub(W).normalize(), .07); /* the welders stand off a hand's width and burn a faint beam onto her */
+  A.play([{ go: 'reach', p: near, arc: .25 }, { go: 'grip', v: .85, t: .25 }, { go: 'reach', p: stand, t: .4, arc: 0 }, { go: 'weld', t: 1.2, at: W, floor: ACH.g.localToWorld(new THREE.Vector3(0, ACH.deckY || .82, 0)).y }, { go: 'grip', v: .1, t: .2 }, { go: 'retract', t: 1.3 }]); }
 function armChamberDrops(dt) { const I = ACH.iris; if (!ACH.drop || !I) return; if (typeof selRoot !== 'undefined' && selRoot) selRoot.visible = false;
   ACH.dropT -= dt; if (ACH.dropT > 0 || I.st !== 'shut') return; ACH.dropT = 7; for (const X of ACH.live.splice(0)) { const i = LBOX.list.indexOf(X); if (i >= 0) LBOX.list.splice(i, 1); if (X.root.parent) X.root.parent.remove(X.root); }
   const K = ['drum', 'capsule', 'rail']; I.drop(K[ACH.drops++ % K.length], (I2, L) => { if (L && L.x) ACH.live.push(L.x); }); }
