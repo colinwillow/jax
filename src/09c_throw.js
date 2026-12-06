@@ -122,7 +122,7 @@ const COOKFX = (() => { const g = new THREE.Group(), mk = (geo, op) => new THREE
 function cookApply(G, quickFull) { if (!G || G.sticky || G.kind) { COOK.armed = false; COOK.t = 0; return; }
   if (COOK.armed) G.fuse = Math.max(.05, COOK.F - COOK.t); else if (quickFull) G.fuse = COOK.F; else { COOK.t = 0; return; }
   G.cookF = COOK.F; if (G.led) G.led.material = G.led.material.clone(); COOK.armed = false; COOK.t = 0; }
-function cookHeld() { return !!(QN.held || (typeof gb !== 'undefined' && gb && (gb.stick || gb.air)) || (weapon() === 'grenade' && nadeShown) || (typeof AIRNADE !== 'undefined' && AIRNADE.on)); }
+function cookHeld() { if (typeof gb !== 'undefined' && gb && gb.sling) return false; /* (12d) a slingshot pull never cooks: it can't go off in her hand */ return !!(QN.held || (typeof gb !== 'undefined' && gb && (gb.stick || gb.air)) || (weapon() === 'grenade' && nadeShown) || (typeof AIRNADE !== 'undefined' && AIRNADE.on)); }
 function cookTick(dt) { const P = player, held = cookHeld() && !selecting && !P.kd && STICK.mode !== 'STICKY' && !CHARGES[0];
   if (held && !COOK.held) { COOK.t = 0; COOK.armed = true; COOK.tick = 0; } COOK.held = held;
   if (COOK.armed) { COOK.t += dt; if (!held && !P.nadePend && !(typeof AD !== 'undefined' && AD.pend) && COOK.t > COOK.F + .5) { COOK.armed = false; COOK.t = 0; } } /* a hold let go without a throw: out */

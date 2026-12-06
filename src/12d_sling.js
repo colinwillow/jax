@@ -8,7 +8,7 @@
 //  * LET GO: the grenade launches straight from the pouch (no wind-up clip), the band WHIPS forward past the fork and wobbles back (a damped overshoot), a
 //    thwip + a haptic; cooldown SLSHOT.cd (tiny) -- pull, let go, pull, let go
 //  * the landing arc preview: the existing guide (perf ARC PREVIEW ON / OFF hides it for the sling); BAND VISUAL ON / OFF
-const SLSHOT = { range: .55, max: 36, cd: .12, ease: 1.35, band: true, arc: true, w: 0, e: 0, dir: new THREE.Vector3(0, 0, 1), back: 0, pouchW: new THREE.Vector3(), whip: null, live: false };
+const SLSHOT = { turn: .55 /* rad: her body side-on to the throw while pulling (the band reads past her from behind) */, range: .55, max: 36, cd: .12, ease: 1.35, band: true, arc: true, w: 0, e: 0, dir: new THREE.Vector3(0, 0, 1), back: 0, pouchW: new THREE.Vector3(), whip: null, live: false };
 try { const o = JSON.parse(localStorage.getItem('jax.sling') || 'null'); if (o) { if (o.range >= .25 && o.range <= .95) SLSHOT.range = +o.range; if (o.max >= 12 && o.max <= 70) SLSHOT.max = +o.max; if (o.band != null) SLSHOT.band = !!o.band; if (o.arc != null) SLSHOT.arc = !!o.arc; } } catch (e) {}
 const ssSave = () => { try { localStorage.setItem('jax.sling', JSON.stringify({ range: SLSHOT.range, max: SLSHOT.max, band: SLSHOT.band, arc: SLSHOT.arc })); } catch (e) {} };
 const ssRange = () => Math.max(90, SLSHOT.range * Math.min(innerWidth, innerHeight));   // the full pull, px

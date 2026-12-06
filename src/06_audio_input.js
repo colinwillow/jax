@@ -660,7 +660,7 @@ function gbTarget(G, dt = 0) { if (G.sling) { /* (12d) a sling pull stays a slin
   T.set(x, groundUnder(x, z, P.pos.y + 6), z); return T; }
 // readInput's tail: while the stick is out she aims (strafes) down the camera, the stick's sideways turns it, never fires
 function gbAimInput() { if (!gb || !gb.stick) return; input.firing = false; input.aiming = true; input.aim.set(0, 1);
-  if (gb.sling) { const l = Math.hypot(gb.kx, gb.ky); if (l > 4) input.aim.set(-gb.kx / l, gb.ky / l); input.turn = 0; gbTarget(gb, player.dtLast || .016); return; } /* she faces the throw; no camera turn */
+  if (gb.sling) { const l = Math.hypot(gb.kx, gb.ky); if (l > 4) input.aim.set(-gb.kx / l, gb.ky / l); { const a = typeof SLSHOT !== 'undefined' ? SLSHOT.turn : 0, c = Math.cos(a), s = Math.sin(a), x = input.aim.x, y = input.aim.y; input.aim.set(x * c - y * s, x * s + y * c); } /* (12d) she stands a little SIDE-ON to the pull, so the band reads past her from the chase camera */ input.turn = 0; gbTarget(gb, player.dtLast || .016); return; } /* she faces the throw; no camera turn */
   const h = clamp(gb.kx / GBTN.R, -1, 1), a = Math.abs(h); input.turn = a > GREN.turnDead ? Math.sign(h) * Math.pow((a - GREN.turnDead) / (1 - GREN.turnDead), CTRL.curve) : 0;
   gbTarget(gb, player.dtLast || .016); }
 setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) return; // perf panel: GREN MIN / MAX (remembered: jax.gren)
