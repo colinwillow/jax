@@ -325,7 +325,8 @@ function netEvent3(P, m) { const e = m.e, src = String(m.id);
   if (e === 'ct') { netCrystalIn(m.s, m.w); return; }
   if (e === 'sa') { netArmIn(m.s); return; }
   if (e === 'gt') { netGbIn(m.g); return; }
-  if (e === 'rb') { if (typeof rbgNetIn === 'function') rbgNetIn(src, m); return; }     /* ROBUGS: the host's run state (05p) */
+  if (e === 'rb') { if (typeof rbgNetIn === 'function') rbgNetIn(src, m); return; }
+  if (e === 'rbc') { if (typeof rbgTeam === 'function' && typeof RBG !== 'undefined' && RBG.on && !RBG.guest && (m.c === 'repair' || m.c === 'pulse')) rbgTeam(m.c); return; }     /* ROBUGS: a guest's TEAM card (05p) */     /* ROBUGS: the host's run state (05p) */
   if (e === 'sy') { for (const i of m.pr || []) {     /* (step 8) a smashed crate is smashed for good: anyone's word, so a host coming back after a migration catches up */ const R = netPropBy(i); if (R && R.alive) netAuth(() => smashProp(R, null)); } for (const [sid, i] of m.hd || []) netHdIn(sid, i); netMemIn(m.mem); return; } }
 // a host smash of a crate (host-side, its own or a guest's intent) tells the guests
 function netPropTold(R) { if (!NET.on || !NET.coop || NET.guest || NET.myId == null || NET.replay) return; if (R.nsid != null) netEv('pk', { i: R.nsid }); }

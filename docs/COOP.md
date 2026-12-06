@@ -359,6 +359,16 @@ The rule from COSMETICS.md stays: **cosmetics never change balance.** So co-op f
     the left count matched. The guest mirrored the host's robugs and got the host's score card when the charge ran out
     (frame: images/feedback/robugs_guest.png). Not tested: guests killing robugs (hits across phones), and the takeover mid-run.
 
+- **Step 11** (upgrade cards): after every cleared wave, in the break, each player gets 3 cards and picks ONE: two for herself, one for the TEAM.
+  They last for the RUN, and everything is put back when the run ends (`rbgPerksOff`).
+  - **Personal:** TOUGH (+2 max health, healed), JET TANK (+2 fuel), MAGNET (loot pulls from 1.6x further), POWER (a random bullet power at the start of
+    every wave, `pwOn`), GRENADES (a full slot of an orb kind now and every wave, `setCharges`), QUICK REVIVE (co-op only: teammates get you up 40% faster).
+  - **Team** (the host applies it; a guest's pick goes to the host as `rbc`): BEACON REPAIR (+30 charge), RING PULSE (every robug in the ring shorts out).
+  - **Layout:** a centred modal. Portrait stacks the cards, landscape puts them in a row. If you don't pick, the break just runs out.
+  - Each pick sends a `robugs_card` score event `{ card, wave }`.
+  - Tested headless (solo): wave 1 cleared, the 3 cards showed (frame: images/feedback/robugs_cards.png), a tap picked one and closed them, and STOP
+    restored the base stats.
+
 ### SCORE EVENTS (for the points / XP system)
 `window.dispatchEvent(new CustomEvent('cy:score', { detail: { id, mode: 'robugs', t, ... } }))`:
 | id | detail | when |
@@ -368,7 +378,8 @@ The rule from COSMETICS.md stays: **cosmetics never change balance.** So co-op f
 | `robugs_kill` | `kind` (spider / wasp / flyer / golem / robot) | a robug of the run dies |
 | `robugs_wave_cleared` | `wave` | every robug of the wave is dead |
 | `robugs_run_over` | `wave`, `kills`, `secs` | the charge ran out or the team went down |
-| `coop_revive` | `who` | (step 12) a teammate got you up |
+| `coop_revive` | `who` | a teammate got you up (co-op) |
+| `robugs_card` | `card`, `wave` | an upgrade card was picked |
   Perf ONLINE: **CO-OP ZONES: SHARED / HOST ONLY + LEASH** (the fallback Colin asked for: only the host runs enemies, and a guest past
   **CO-OP LEASH m** (80) from the host is held at that ring with a REGROUP pill), **CO-OP ZONE RADIUS m** (60).
 

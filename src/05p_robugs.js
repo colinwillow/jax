@@ -18,7 +18,7 @@ try { const o = JSON.parse(localStorage.getItem('jax.rb') || 'null'); if (o) { i
 function rbgScore(id, o = {}) { try { window.dispatchEvent(new CustomEvent('cy:score', { detail: Object.assign({ id, mode: 'robugs', t: Date.now() }, o) })); } catch (e) {} }
 function rbgQuiet(S) { return RBG.on && RBG.S === S; }
 // ---- START: find the sector, put her there, arm its beacon quietly
-function rbgStart() { rbgClear(); RBG.on = true; RBG.st = 'find'; RBG.wave = 0; RBG.kills = 0; RBG.charge = RBG.max; RBG.S = RBG.B = null; RBG.t0 = performance.now(); rbgCard(false);
+function rbgStart() { rbgClear(); rbgPerksOff(); rbgPerksOn(); RBG.cardW = 0; RBG.on = true; RBG.st = 'find'; RBG.wave = 0; RBG.kills = 0; RBG.charge = RBG.max; RBG.S = RBG.B = null; RBG.t0 = performance.now(); rbgCard(false);
   let c = null; try { c = JSON.parse(localStorage.getItem('jax.rb.sec2') || 'null'); } catch (e) {}
   const strip = (x, z) => typeof hubStrip === 'function' && hubStrip(x, z); /* the hand-built hub's cross: never generated (01 updateChunks skips it) */
   if (c && strip(c[0], c[1])) c = null; const L = []; if (c) L.push(c); const cs = CH.size; for (let r = 1; r <= 16; r++) for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) { if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
@@ -38,7 +38,7 @@ function rbgBudget(w) { const n = 1 + (typeof netHumanIds === 'function' && NET.
 function rbgKinds(w) { const k = ['spider']; if (w >= 2) k.push('wasp'); if (w >= 3) k.push('flyer'); if (w >= 4) k.push('golem'); return k; }
 function rbgWave() { RBG.wave++; RBG.budget = rbgBudget(RBG.wave); RBG.spent = 0; RBG.boss = RBG.wave % 5 === 0; RBG.spT = 1.5; RBG.st = 'wave'; const S = RBG.S;
   if (RBG.wave > 1) for (const H of S.hubs) if (!H.alive) try { hubRevive(H); } catch (e) {} /* the generators grow back between waves */
-  hiveToast('WAVE ' + RBG.wave, RBG.boss ? 'A ROBOT IS COMING' : 'ROBUGS INCOMING'); rbgScore('robugs_round_reached', { wave: RBG.wave }); }
+  hiveToast('WAVE ' + RBG.wave, RBG.boss ? 'A ROBOT IS COMING' : 'ROBUGS INCOMING'); rbgPerkWave(); rbgCards(false); rbgScore('robugs_round_reached', { wave: RBG.wave }); }
 function rbgSources() { const S = RBG.S, L = []; for (const H of S.hubs) if (H.alive && H.mouth) L.push({ p: H.mouth, H }); if (S.mouth) L.push({ p: S.mouth, H: null, pipe: true }); return L; }
 function rbgSpawnOne(kind, src) { const S = RBG.S, home = Object.assign([S.c.x, S.c.z], { hive: true, rb: true }), p = src.p; let G = null;
   try { if (kind === 'spider' || kind === 'golem') { const o = src.H && src.H.out ? src.H.out : p; G = addGolem(o.x + rand(-1, 1), o.z + rand(-1, 1), kind === 'spider' ? 0 : 1.2); /* a spider walks out (its own step never counts a drop down) */ if (G) { G.hiveHome = home; if (kind === 'spider' && typeof spiderSkin === 'function') spiderSkin(G); } }
@@ -66,11 +66,11 @@ function rbgTick(dt) { if (!RBG.on || selecting) return; const P = player;
         if (kind) { const s = kind === 'robot' ? src[src.length - 1] : src[Math.floor(Math.random() * src.length)]; if (rbgSpawnOne(kind, s)) RBG.spent += RBG.cost[kind]; else RBG.spT = .5; } else RBG.spent = RBG.budget; } else RBG.spent = RBG.budget; }
     if (RBG.spent >= RBG.budget && !RBG.live.length) { RBG.bossOut = false; hiveToast('WAVE ' + RBG.wave + ' CLEARED', 'SUPPLY DROP INBOUND'); rbgScore('robugs_wave_cleared', { wave: RBG.wave }); RBG.st = 'brk'; RBG.brkT = RBG.brk; try { if (!B.drop) secDropStart(B); } catch (e) {} } }
   if (RBG.charge <= 0 || (!rbgCoop() && P.down > 0) || (rbgCoop() && rbgAllDown())) rbgOver(RBG.charge <= 0 ? 'THE BEACON FELL' : rbgCoop() ? 'THE WHOLE TEAM WENT DOWN' : 'YOU WENT DOWN');
-  rbgNetOut(); rbgPill(); }
+  rbgCards(rbgCardsWant()); rbgNetOut(); rbgPill(); }
 function rbgCoop() { return typeof NET !== 'undefined' && NET.on && NET.coop && typeof netHumanIds === 'function' && netHumanIds().length > 0; }
-function rbgOver(why) { RBG.st = 'over'; RBG.netT = 0; const secs = Math.round((performance.now() - RBG.t0) / 1000); rbgScore('robugs_run_over', { wave: RBG.wave, kills: RBG.kills, secs }); RBG.why = why; rbgCard(true); }
+function rbgOver(why) { rbgCards(false); RBG.st = 'over'; RBG.netT = 0; const secs = Math.round((performance.now() - RBG.t0) / 1000); rbgScore('robugs_run_over', { wave: RBG.wave, kills: RBG.kills, secs }); RBG.why = why; rbgCard(true); }
 function rbgClear() { for (const G of RBG.live) { G.rbCull = true; try { if (G.robot) { G.robot.alive = false; if (G.robot.root) G.robot.root.visible = false; } removeGolem(G); } catch (e) {} } RBG.live.length = 0; RBG.bossOut = false; }
-function rbgStop() { if (RBG.on && !RBG.guest && rbgCoop() && typeof netEv === 'function') netEv('rb', { st: 'off' }); rbgClear(); RBG.guest = false; if (RBG.B) { RBG.B.rb = false; if (!(RBG.S && RBG.S.M && RBG.S.M.armed)) { RBG.B.armed = false; } } RBG.on = false; RBG.st = 'off'; RBG.S = RBG.B = null; RBG.find = null; rbgPill(); rbgCard(false); }
+function rbgStop() { rbgPerksOff(); if (RBG.on && !RBG.guest && rbgCoop() && typeof netEv === 'function') netEv('rb', { st: 'off' }); rbgClear(); RBG.guest = false; if (RBG.B) { RBG.B.rb = false; if (!(RBG.S && RBG.S.M && RBG.S.M.armed)) { RBG.B.armed = false; } } RBG.on = false; RBG.st = 'off'; RBG.S = RBG.B = null; RBG.find = null; rbgPill(); rbgCard(false); }
 // ---- ONLINE (CO-OP step 12): the HOST runs the director and tells the room the run's state once a second (and on every change of phase): `rb`. The sector is
 // FORCED to the host's ownership while a run is on (11_net netOwner asks rbgZone), so every robug is the host's and the guests mirror them (step 3); their hits
 // go to the host as intents, the host counts the kills. A GUEST (anyone in the room when the host's run state arrives, or joining mid-run) is put at the beacon,
@@ -84,13 +84,44 @@ function rbgNetOut() { if (!rbgCoop() || typeof netIsHost !== 'function' || !net
 function rbgNetIn(src, m) { if (typeof netHostId === 'function' && String(src) !== netHostId()) return;
   if (m.st === 'off') { if (RBG.on && RBG.guest) { rbgStop(); hiveToast('ROBUGS', 'THE HOST ENDED THE RUN'); } return; }
   if (RBG.on && !RBG.guest) return;     /* my own solo run: a host's word does not take it over */
-  if (!RBG.on) { rbgClear(); RBG.on = true; RBG.guest = true; RBG.t0 = performance.now() - (m.secs || 0) * 1000; RBG.S = RBG.B = null; RBG.cx = m.c[0]; RBG.cz = m.c[1]; rbgCard(false);
+  if (!RBG.on) { rbgClear(); rbgPerksOff(); rbgPerksOn(); RBG.cardW = 0; RBG.on = true; RBG.guest = true; RBG.t0 = performance.now() - (m.secs || 0) * 1000; RBG.S = RBG.B = null; RBG.cx = m.c[0]; RBG.cz = m.c[1]; rbgCard(false);
     const P = player; P.pos.set(m.b[0] - 7, hiveTop(m.b[0] - 7, m.b[1] + 7) + .2, m.b[1] + 7); P.vel.set(0, 0, 0); P.safe = P.pos.clone(); hiveToast('ROBUGS', 'HOLD THE BEACON'); }
+  if (m.w > RBG.wave && RBG.wave >= 0 && RBG.on && RBG.guest && m.st === 'wave') { rbgPerkWave(); rbgCards(false); }
   const wasOver = RBG.st === 'over'; RBG.st = m.st; RBG.wave = m.w; RBG.charge = m.ch; RBG.brkT = m.bt; RBG.gLeft = m.left; RBG.kills = m.k; RBG.inR = m.inR; RBG.why = m.why;
   if (m.st === 'over' && !wasOver) rbgCard(true); if (m.st !== 'over' && wasOver) rbgCard(false); }
 function rbgGuestTick(dt) { if (RBG.st !== 'over' && RBG.st !== 'find') { if (RBG.brkT > 0) RBG.brkT = Math.max(0, RBG.brkT - dt); const S = rbgSecOf(RBG.cx, RBG.cz);
     if (S && (!RBG.B || RBG.B !== S.secB)) { RBG.S = S; const B = S.secB; if (B) { B.rb = true; B.bases.forEach((b, i) => { if (!B.lit[i]) try { secLightQuiet(B, i); } catch (e) {} }); B.ready = B.armed = true; B.saidSecured = B.saidDome = true; B.rim.visible = true; RBG.B = B; } } }
-  rbgPill(); }
+  rbgCards(rbgCardsWant()); rbgPill(); }
+// ---- UPGRADE CARDS (step 11, docs/COOP.md 2.3): after every cleared wave, in the break, each player picks ONE of three cards -- two for herself, one for the
+// TEAM. They last for the RUN (all put back when it ends: rbgPerksOff). Personal: TOUGH (+2 max health, healed), JET TANK (+2 fuel), MAGNET (loot pulls from
+// further), a POWER (a bullet power at the start of every wave, 05g pwOn), GRENADES (a full slot of an orb kind now and every wave, 05_props setCharges),
+// QUICK REVIVE (co-op: teammates get you up faster). Team (the host applies it; a guest's pick goes to the host as `rbc`): BEACON REPAIR (+30 charge),
+// RING PULSE (every robug in the ring shorts out now). Tap a card (portrait: stacked; landscape: a row). Skip = the break runs out.
+const RBC = { me: [['tough', 'TOUGH', '+2 max health, healed now'], ['jet', 'JET TANK', '+2 jetpack fuel'], ['magnet', 'MAGNET', 'loot flies to you from further'],
+  ['power', 'POWER', 'a bullet power every wave'], ['nades', 'GRENADES', 'a full grenade slot every wave'], ['revive', 'QUICK REVIVE', 'teammates get you up faster']],
+  team: [['repair', 'BEACON REPAIR', '+30 beacon charge (TEAM)'], ['pulse', 'RING PULSE', 'every robug in the ring shorts out (TEAM)']] };
+function rbgPerksOn() { if (RBG.b0) return; RBG.b0 = { hp: HP.max, jet: JET.max, mag: LOOT.magnet, rv: typeof NETRV !== 'undefined' ? NETRV.t : null }; RBG.perks = {}; }
+function rbgPerksOff() { const b = RBG.b0; if (!b) return; HP.max = b.hp; JET.max = b.jet; LOOT.magnet = b.mag; if (b.rv != null && typeof NETRV !== 'undefined') NETRV.t = b.rv; player.hp = Math.min(player.hp, HP.max); try { hpDraw(); } catch (e) {} RBG.b0 = null; RBG.perks = {}; rbgCards(false); }
+function rbgPerkWave() { const K = RBG.perks || {}; if (K.power) try { pwOn(K.power); } catch (e) {} if (K.nades) try { setCharges(K.nades); } catch (e) {} }
+function rbgPick(id) { const P = player, K = RBG.perks || (RBG.perks = {}); rbgCards(false); RBG.cardW = RBG.wave; sfxSet('powerup', .5, 1.1, 1.2); haptic(25); rbgScore('robugs_card', { card: id, wave: RBG.wave });
+  if (id === 'tough') { HP.max += 2; P.hp = HP.max; try { hpDraw(); } catch (e) {} } else if (id === 'jet') { JET.max += 2; JET.fuel = JET.max; } else if (id === 'magnet') LOOT.magnet *= 1.6;
+  else if (id === 'power') { const ks = Object.keys(PWD).filter(k => k !== 'shield'); K.power = ks[Math.floor(Math.random() * ks.length)]; try { pwOn(K.power); } catch (e) {} hiveToast('POWER', PWD[K.power].name); }
+  else if (id === 'nades') { const ks = Object.keys(ORB_KINDS); K.nades = ks[Math.floor(Math.random() * ks.length)]; try { setCharges(K.nades); } catch (e) {} }
+  else if (id === 'revive') { if (typeof NETRV !== 'undefined') NETRV.t = Math.max(.8, NETRV.t * .6); }
+  else if (id === 'repair' || id === 'pulse') { if (RBG.guest) netEv('rbc', { c: id }); else rbgTeam(id); } }
+function rbgTeam(id) { if (id === 'repair') { RBG.charge = Math.min(RBG.max, RBG.charge + 30); hiveToast('BEACON REPAIRED', '+30'); }
+  if (id === 'pulse' && RBG.B) { const c = RBG.B.c; ringFx(c.clone().setY(c.y + .3), { kind: 'shock', r: SECS.r + 3, normal: new THREE.Vector3(0, 1, 0), tint: [2.8, .6, 1.9], sparks: 24 }); shake = Math.max(shake, .2);
+    for (const G of RBG.live.slice()) { const p = G.c || G.pos; if (p && Math.hypot(p.x - c.x, p.z - c.z) < SECS.r + 3) try { hurtGolem(G, 999, new THREE.Vector3(p.x - c.x, 0, p.z - c.z), p.clone()); } catch (e) {} } hiveToast('RING PULSE', ''); }
+  RBG.netT = 0; }
+function rbgCardsWant() { return RBG.on && RBG.st === 'brk' && RBG.wave >= 1 && RBG.cardW !== RBG.wave && !selecting; }
+function rbgCards(show) { let el = RBG.cardsEl; if (!show) { if (el) el.style.display = 'none'; return; }
+  if (!el) { el = RBG.cardsEl = document.createElement('div'); el.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:55;width:min(560px,calc(100vw - 32px));pointer-events:auto;text-align:center;font:800 11px system-ui,sans-serif;color:#ffe0f6';
+    const st = document.createElement('style'); st.textContent = '.rbgc{display:flex;gap:10px;justify-content:center}.rbgc button{flex:1;min-width:0;padding:14px 10px;border-radius:12px;border:1px solid #ff5ad2;background:rgba(30,6,24,.9);color:#ffe0f6;font:800 10px system-ui,sans-serif;letter-spacing:.06em;line-height:1.4}.rbgc button b{display:block;font:900 14px system-ui,sans-serif;letter-spacing:.1em;color:#fff;margin-bottom:4px}.rbgc button.team{border-color:#5affe0}@media (orientation:portrait){.rbgc{flex-direction:column}}';
+    document.head.appendChild(st); el.innerHTML = '<div style="font:900 13px system-ui,sans-serif;letter-spacing:.16em;margin-bottom:8px;text-shadow:0 0 6px #000">PICK AN UPGRADE</div><div class="rbgc"></div>'; document.body.appendChild(el); }
+  if (RBG.cardsW === RBG.wave && el.style.display === 'block') return; RBG.cardsW = RBG.wave;
+  const pool = RBC.me.filter(c => c[0] !== 'revive' || rbgCoop()), pick = []; while (pick.length < 2 && pool.length) pick.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]); pick.push(RBC.team[Math.floor(Math.random() * RBC.team.length)]);
+  const row = el.querySelector('.rbgc'); row.innerHTML = ''; for (const c of pick) { const b = document.createElement('button'); if (RBC.team.includes(c)) b.className = 'team'; b.innerHTML = '<b>' + c[1] + '</b>' + c[2];
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); rbgPick(c[0]); }); row.appendChild(b); } el.style.display = 'block'; }
 // ---- THE PILL (top centre, the safe-zone pill's slot: one pill there at a time) + the charge bar under it
 function rbgPill() { let el = RBG.el; if (!RBG.on || selecting) { if (el) el.style.display = 'none'; return; }
   if (!el) { el = RBG.el = document.createElement('div'); el.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 88px);transform:translateX(-50%);z-index:21;pointer-events:none;padding:4px 12px 6px;border-radius:12px;background:rgba(30,6,24,.72);border:1px solid #ff5ad2;color:#ffe0f6;font:900 10px system-ui,sans-serif;letter-spacing:.1em;text-align:center;min-width:170px';
