@@ -105,10 +105,11 @@ function* chbAtlasGen() { if (CHB.atlas) return; const S = 256, cv = document.cr
   yield; { const [x, y] = plate(CHT.BIGVENT, '#4a4550', 72); g.fillStyle = '#100e14'; g.fillRect(x + 50, y + 70, S - 100, 110); g.fillStyle = '#5a5662'; for (let k = 0; k < 8; k++) g.fillRect(x + 56, y + 78 + k * 13, S - 112, 5); edge(x, y); }
   yield; { const [x, y] = at(CHT.DECK); metal(CHT.DECK, '#2e2b34', 52); g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 3; for (let k = 0; k < 4; k++) { g.beginPath(); g.moveTo(x, y + k * 64 + 2); g.lineTo(x + S, y + k * 64 + 2); g.stroke(); } edge(x, y); }
   // segmented conduits (u runs ALONG the tube): dark ribs; the P / C ones have lit sections between dark collars
-  yield; for (const [i, col] of [[CHT.SEGD, null], [CHT.SEGP, '#ff2bd6'], [CHT.SEGC, '#19e6ff']]) { const [x, y] = at(i); g.fillStyle = '#2a2730'; g.fillRect(x, y, S, S);
+  yield; for (const [i, col] of [[CHT.SEGD, null], [CHT.SEGP, '#ff2bd6'], [CHT.SEGC, '#19e6ff']]) { const [x, y] = at(i); metal(i, '#3c3842', 64); rust(x, y, 4); /* (his: 'the tubes look flat -- use the deck cubes' worn gunmetal') the DGREY tile's paint (the pods' sides) under the ribs */
     for (let k = 0; k < 8; k++) { const sx = x + k * 32; if (col && k % 3 === 1) { g.fillStyle = col; g.fillRect(sx, y, 32, S); glowE(i, c => { c.fillStyle = col; c.fillRect(k * 32, 0, 32, S); c.fillStyle = 'rgba(255,255,255,.55)'; c.fillRect(k * 32, S * .35, 32, S * .3); }); }
       g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(sx, y, 3, S); g.fillStyle = 'rgba(160,156,170,.25)'; g.fillRect(sx + 3, y, 2, S); }
-    const gr = g.createLinearGradient(0, y, 0, y + S); gr.addColorStop(0, 'rgba(0,0,0,.45)'); gr.addColorStop(.4, 'rgba(255,255,255,.12)'); gr.addColorStop(1, 'rgba(0,0,0,.45)'); g.fillStyle = gr; g.fillRect(x, y, S, S); }
+    for (let k = 0; k < 40; k++) { g.fillStyle = 'rgba(200,196,206,.5)'; g.fillRect(x + R() * S, y + R() * S, 1 + R() * 3, 1); } /* scuffs */
+    const gr = g.createLinearGradient(0, y, 0, y + S); gr.addColorStop(0, 'rgba(0,0,0,.35)'); gr.addColorStop(.4, 'rgba(255,255,255,.1)'); gr.addColorStop(1, 'rgba(0,0,0,.35)'); g.fillStyle = gr; g.fillRect(x, y, S, S); }
   yield; { const [x, y] = at(CHT.ORNG); g.fillStyle = '#d98a1c'; g.fillRect(x, y, S, S); noise(x, y, S, S, 800, .3, 140); rust(x, y, 4); for (let k = 0; k < 30; k++) { g.fillStyle = 'rgba(50,40,30,.7)'; g.fillRect(x + R() * S, y + R() * S, 2 + R() * 6, 1 + R() * 3); } edge(x, y, 'rgba(255,220,150,.4)', 'rgba(60,50,40,.8)'); }
 
   // ---- (console_kiosk, fluid_tank) the kiosk's pillar face, its screen + key deck, a vertical pink bar, the tank's fluid (bunny 03 inside) + base panel
