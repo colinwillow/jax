@@ -392,7 +392,7 @@ body.ringmenu #selplay, body.ringmenu #selmenu { display: none !important; } /* 
    PLAY LOADER after START (playLoad, 10_update) share this one code path. prog(): 0..1 progress (default window.LOADSHOWN); the loop stops once its box leaves the page */
 window.embMount = function (L, opt) { opt = opt || {};
   var on = true; try { on = localStorage.getItem('jax.lemb') !== '0'; } catch (e) {} if (!on || !L) return { on: false }; var ID = ++window.embMount.n, CYA = '#36f4ff', CYH = '#e6fdff'; /* (1044) the bar's cyan */
-  var NS = 'http://www.w3.org/2000/svg', MG = '#ff3ad2', HOT = '#ffe2f7', CX = 500, CY = 175, WK = 2.7; /* WK: every stroke's weight (viewBox units scale with the screen) */
+  var EMB_glowWrap, EMB_glowEl, NS = 'http://www.w3.org/2000/svg', MG = '#ff3ad2', HOT = '#ffe2f7', CX = 500, CY = 175, WK = 2.7; /* WK: every stroke's weight (viewBox units scale with the screen) */
   var st = document.getElementById('emb-style') || document.createElement('style'); st.id = 'emb-style'; st.textContent = '#emb { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 3vh); transform: translateX(-50%); width: min(94vw, 640px); z-index: 2; pointer-events: none; }'
     + ' #emb svg { display: block; width: 100%; height: auto; overflow: visible; } #load.emb #lbar { visibility: hidden; } #load.emb #lmsg { visibility: visible; }'
     + ' @media (min-aspect-ratio: 1/1) { #emb { width: min(62vw, 620px, 96vh); bottom: calc(env(safe-area-inset-bottom) + 2vh); } }'
@@ -457,7 +457,9 @@ window.embMount = function (L, opt) { opt = opt || {};
   W.load = el('g', {}, W.g); [[22, .1], [12, .22], [5, .9]].forEach(function (k) { var tx = el('text', { x: CX + 15, y: 420, 'text-anchor': 'middle', 'font-family': "system-ui, -apple-system, 'Segoe UI', sans-serif", 'font-weight': 700, 'font-size': 58, 'letter-spacing': 30, fill: 'none', stroke: MG, 'stroke-width': k[0], 'stroke-opacity': k[1], 'stroke-linejoin': 'round' }, W.load); tx.textContent = opt.word || 'LOADING'; });
   (function () { var tx = el('text', { x: CX + 15, y: 420, 'text-anchor': 'middle', 'font-family': "system-ui, -apple-system, 'Segoe UI', sans-serif", 'font-weight': 700, 'font-size': 58, 'letter-spacing': 30, fill: '#fff4fb' }, W.load); tx.textContent = opt.word || 'LOADING'; })();
   W.start = el('g', { opacity: 0 }, W.g);
-  W.press = el('image', { id: 'emb-pressimg', href: './images/ui/press_loaded.webp', x: 304, y: 306, width: 378, height: 126, preserveAspectRatio: 'xMidYMid meet' }, W.start);
+  W.press = el('g', { id: 'emb-pressimg' }, W.start); /* (1093) HOLD (the press-and-hold charge), lettered in the neon: a cyan glow + body + a hot core */
+  [[16, .14], [8, .3], [3.2, 1]].forEach(function (k, ii) { var tx = el('text', { x: 493, y: 400, 'text-anchor': 'middle', 'font-family': "system-ui, -apple-system, 'Segoe UI', sans-serif", 'font-weight': 900, 'font-style': 'italic', 'font-size': 96, 'letter-spacing': 14,
+    fill: ii === 2 ? '#e8fdff' : 'none', stroke: ii === 2 ? '#7ff7ff' : '#22e8ff', 'stroke-width': k[0], 'stroke-opacity': k[1], 'stroke-linejoin': 'round' }, W.press); tx.textContent = 'HOLD'; });
   el('image', { href: './images/ui/start_word.webp', x: 324, y: 431, width: 358, height: 50, preserveAspectRatio: 'xMidYMid meet' }, W.start);
   /* START's glimmer: a soft white band swept across, masked to the lettering (a luminance mask of the same image) */
   var mk = el('mask', { id: 'emb-sm' + ID, maskUnits: 'userSpaceOnUse', x: 300, y: 420, width: 420, height: 72 }); el('image', { href: './images/ui/start_word.webp', x: 324, y: 431, width: 358, height: 50 }, mk);
@@ -477,9 +479,10 @@ window.embMount = function (L, opt) { opt = opt || {};
   neon(B.stem, 'M 500 452 L 500 467', 1.5); neon(B.stem, 'M 500 471 L 508 479 L 500 487 L 492 479 Z', 1.4); neon(B.stem, 'M 487 495 L 500 504 L 513 495 M 491 508 L 500 514 L 509 508', 1.4);
   neon(B.stem, 'M 480 500 Q 466 501 461 513 M 520 500 Q 534 501 539 513', 1.3); neon(B.stem, 'M 444 516 L 455 516 M 545 516 L 556 516', 1.3); neon(B.stem, 'M 500 521 L 500 532', 1.4);
   el('circle', { cx: 500, cy: 538, r: 3.2, fill: HOT }, B.stem); el('circle', { cx: 500, cy: 538, r: 7, fill: MG, 'fill-opacity': .18 }, B.stem);
+  EMB_glowWrap = el('g', {}); EMB_glowEl = el('g', { opacity: 0 }, EMB_glowWrap); [[118, 10, .18], [118, 3, .9], [82, 6, .25], [82, 2, .8]].forEach(function (r) { el('circle', { cx: CX, cy: CY, r: r[0], fill: 'none', stroke: r[2] > .5 ? HOT : MG, 'stroke-width': r[1], 'stroke-opacity': r[2] }, EMB_glowEl); });
   /* ---- the motion: one rAF loop; LOADING = each group's loop; READY = each group blends to rest in sequence; PRESS = open; RELEASE = burst ---- */
-  var state = 'loading', T0 = performance.now(), lockT = 0, readyT0 = 0, charge = 0, cT = 0, burstT = 0, done = null, lastQ = 0, sparks = [], lastNow = 0, par = { x: 0, y: 0, tx: 0, ty: 0 };
-  var EMB = { on: true, SPEC: SPEC, G: G, W: W, B: B, get stage() { return state; }, sfx: function () {} };
+  var cV = 0, spinA = 0, fullT = 0, state = 'loading', T0 = performance.now(), lockT = 0, readyT0 = 0, charge = 0, cT = 0, burstT = 0, done = null, lastQ = 0, sparks = [], lastNow = 0, par = { x: 0, y: 0, tx: 0, ty: 0 };
+  var EMB = { get charge() { return charge; }, glowWrap: EMB_glowWrap, glowEl: EMB_glowEl, on: true, SPEC: SPEC, G: G, W: W, B: B, get stage() { return state; }, sfx: function () {} };
   var snd = function (k, i, at) { setTimeout(function () { try { EMB.sfx(k, i); } catch (e) {} }, at || 0); };
   var cl = function (v) { return v < 0 ? 0 : v > 1 ? 1 : v; }, ioC = function (u) { return u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2; }, ioQ = function (u) { return u < .5 ? 8 * u * u * u * u : 1 - Math.pow(-2 * u + 2, 4) / 2; },
     ioS = function (u) { return -(Math.cos(Math.PI * u) - 1) / 2; }, oC = function (u) { return 1 - Math.pow(1 - u, 3); }, oB = function (u) { var c = 1.7; return 1 + (c + 1) * Math.pow(u - 1, 3) + c * Math.pow(u - 1, 2); };
@@ -490,7 +493,9 @@ window.embMount = function (L, opt) { opt = opt || {};
   function rotBlend(aLoop, sym, u) { var to = snapA(aLoop, sym); return aLoop + (to - aLoop) * oB(u); }
   function tr(g, s) { g.setAttribute('transform', s); }
   function frame(now) { var t = window.__fakeT != null ? window.__fakeT : (now - T0) / 1000, /* __fakeT: a debug clock for frame grabs */ dt = Math.min(.1, lastNow ? (now - lastNow) / 1000 : .016); lastNow = now; var pr = cl(opt.prog ? opt.prog() : (window.LOADSHOWN || 0));
-    charge += (cT - charge) * Math.min(1, (state === 'press' ? 2.4 : 9) * dt); var c = charge;
+    if (state === 'press' && EMB.holdT) { charge = Math.min(1, charge + dt / EMB.holdT); cV = 0; } else if (state === 'ready' && EMB.holdT) { var acc = -90 * charge - 2 * Math.sqrt(90) * .8 * cV; cV += acc * dt; charge = Math.max(0, charge + cV * dt); } /* (1093) HOLD charges linearly; let go = a damped spring back, never a snap */
+    else charge += (cT - charge) * Math.min(1, (state === 'press' ? 2.4 : 9) * dt); if (EMB.debugCharge != null) { charge = EMB.debugCharge; cV = 0; } /* (debug: a frame grab) */ var c = EMB.holdT ? ioS(charge) : charge; spinA += dt * (c * c * 540); if (EMB.onCharge) try { EMB.onCharge(charge, state); } catch (e) {}
+    if (EMB.holdT && state === 'press' && charge >= 1 && !fullT) { fullT = now; snd('latch', 0, 0); snd('tick', 6, 0); if (navigator.vibrate) try { navigator.vibrate(18); } catch (e) {} setTimeout(function () { EMB.release(EMB.onFull); }, 110); } /* FULL: the click, a haptic tick, then the burst */
     if (state === 'press') { var qn = Math.floor(c * 4.2); if (qn > lastQ && qn <= 4) { lastQ = qn; snd('tick', 3 + qn); } }
     par.x += (par.tx - par.x) * Math.min(1, dt * 5); par.y += (par.ty - par.y) * Math.min(1, dt * 5);
     var bu = state === 'burst' ? Math.min(EMB.burstMax || 1, cl((now - burstT) / 720)) : 0, bk = bu * bu, fade = state === 'burst' ? 1 - cl(bu * 1.15) : 1, trem = c > .98 ? Math.sin(t * 46) * .8 : 0, O = SPEC.open;
@@ -499,18 +504,18 @@ window.embMount = function (L, opt) { opt = opt || {};
     var glow = rdy ? RD.glowLo + (1 - RD.glowLo) * (1 - (1 - (.5 + .5 * Math.cos(rph * 6.2832))) * rk) : 1; /* bright on the beat, dimming between */
     var flash = function (R) { if (!rdy) return 0; var f = rph * RD.pulseR - R; return Math.exp(-f * f / (2 * RD.sig * RD.sig)) * rk; }; /* the wave front passing radius R */
     var tickA = function (step) { if (!rdy) return 0; var P = RD.beat * RD.every, n = Math.floor(rt / P), fr = (rt % P) / P; return (n + oB(cl(fr / .22))) * step; }; /* a ratchet step every `every` beats, on the beat */
-    var fg = fade * glow;
+    var fg = fade * Math.min(1, glow + .5 * c); var fl = fullT ? Math.max(0, 1 - (now - fullT) / 260) : 0; S.style.opacity = ''; if (EMB.glowEl) EMB.glowEl.setAttribute('opacity', (Math.max(c * .55, fl)).toFixed(3)); if (fl > 0 || c > 0) tr(EMB.glowWrap, 'translate(' + CX + ' ' + CY + ') scale(' + (1 + .08 * fl + .04 * c) + ') translate(' + (-CX) + ' ' + (-CY) + ')'); /* (1093) the charge glow + the full-charge flash / punch */
     /* RING O: clockwise, linear */ var u = lockK('ringO', now), a = (gT('ringO', t) / SPEC.ringO.per) * 360; if (u) a = rotBlend(a, 360 / SPEC.ringO.n, u);
-    tr(G.ringO, 'translate(' + (px * 1.3) + ' ' + (py * 1.3) + ') rotate(' + (a + tickA(RD.ringO) + O.ringO * c + 40 * bk) + ' ' + CX + ' ' + CY + ') translate(' + CX + ' ' + CY + ') scale(' + (1 + bk * 3.2 + .05 * flash(111)) + ') translate(' + (-CX) + ' ' + (-CY) + ')'); G.ringO.setAttribute('opacity', fg);
+    tr(G.ringO, 'translate(' + (px * 1.3) + ' ' + (py * 1.3) + ') rotate(' + (a + tickA(RD.ringO) + O.ringO * c + spinA + 40 * bk) + ' ' + CX + ' ' + CY + ') translate(' + CX + ' ' + CY + ') scale(' + (1 + .22 * c + bk * 3.2 + .05 * flash(111)) + ') translate(' + (-CX) + ' ' + (-CY) + ')'); G.ringO.setAttribute('opacity', fg);
     /* (1059, his: "the outer ring pieces move further out and back in, every other one out of phase, like breathing, the glow swelling as they go out") a calm sine, 2.6 s; subtle while LOADING, full READY */
     { var amp = (state === 'loading' ? 3 : 10) * (1 - bk), bt = t / 2.6 * 6.2832; for (var q = 0; q < G.ringOs.length; q++) { var R0 = G.ringOs[q], o = .5 - .5 * Math.cos(bt + (R0.k % 2 ? Math.PI : 0)), dd2 = o * amp; R0.g.setAttribute('transform', 'translate(' + (R0.c * dd2).toFixed(2) + ' ' + (R0.s * dd2).toFixed(2) + ')'); R0.g.setAttribute('opacity', (.72 + .28 * o).toFixed(3)); } }
     /* RING 1: counter-clockwise RATCHET, 45 deg a step, out-back */ u = lockK('ring1', now); var st1 = gT('ring1', t) / SPEC.ring1.step, a1 = -(Math.floor(st1) + oB(cl((st1 % 1) / .45))) * SPEC.ring1.ang; if (u) a1 = rotBlend(a1, 360 / SPEC.ring1.n, u);
-    tr(G.ring1, 'translate(' + (px * 1.1) + ' ' + (py * 1.1) + ') rotate(' + (a1 + tickA(RD.ring1) + O.ring1 * c - 60 * bk) + ' ' + CX + ' ' + CY + ') translate(' + CX + ' ' + CY + ') scale(' + (1 + bk * 2.6 + .05 * flash(75)) + ') translate(' + (-CX) + ' ' + (-CY) + ')'); G.ring1.setAttribute('opacity', fg);
+    tr(G.ring1, 'translate(' + (px * 1.1) + ' ' + (py * 1.1) + ') rotate(' + (a1 + tickA(RD.ring1) + O.ring1 * c - spinA * 1.3 - 60 * bk) + ' ' + CX + ' ' + CY + ') translate(' + CX + ' ' + CY + ') scale(' + (1 + bk * 2.6 + .05 * flash(75)) + ') translate(' + (-CX) + ' ' + (-CY) + ')'); G.ring1.setAttribute('opacity', fg);
     /* RING 2: the dotted ring BREATHES, a brightness wave running round */ u = lockK('ring2', now); var br = SPEC.ring2.lo + (SPEC.ring2.hi - SPEC.ring2.lo) * ioS(.5 + .5 * Math.sin(gT('ring2', t) / SPEC.ring2.per * 6.2832)); var sc2 = br + (1 - br) * oB(u);
     tr(G.ring2, 'translate(' + px + ' ' + py + ') translate(' + CX + ' ' + CY + ') scale(' + (sc2 * (1 + (O.ring2 - 1) * c) * (1 + bk * 2.2) * (1 + .07 * flash(54))) + ') translate(' + (-CX) + ' ' + (-CY) + ')'); G.ring2.setAttribute('opacity', fg);
     for (var k = 0; k < G.dots.length; k++) { var w = .35 + .65 * Math.max(0, Math.cos((k / G.dots.length - t / SPEC.ring2.per) * 6.2832)); G.dots[k].setAttribute('opacity', (state === 'loading' ? w : Math.min(1, w + (1 - w) * u - .35 * rk + .6 * flash(54))).toFixed(2)); }
     /* RING 3: clockwise, fast */ u = lockK('ring3', now); var a3 = (gT('ring3', t) / SPEC.ring3.per) * 360; if (u) a3 = rotBlend(a3, 60, u);
-    tr(G.ring3, 'translate(' + (px * .8) + ' ' + (py * .8) + ') rotate(' + (a3 + tickA(RD.ring3) + O.ring3 * c + 90 * bk) + ' ' + CX + ' ' + CY + ') translate(' + CX + ' ' + CY + ') scale(' + (1 + .08 * flash(30)) + ') translate(' + (-CX) + ' ' + (-CY) + ')'); G.ring3.setAttribute('opacity', fg);
+    tr(G.ring3, 'translate(' + (px * .8) + ' ' + (py * .8) + ') rotate(' + (a3 + tickA(RD.ring3) + O.ring3 * c + spinA * 1.8 + 90 * bk) + ' ' + CX + ' ' + CY + ') translate(' + CX + ' ' + CY + ') scale(' + (1 + .08 * flash(30)) + ') translate(' + (-CX) + ' ' + (-CY) + ')'); G.ring3.setAttribute('opacity', fg);
     /* CROSS: the ticks push out one after another */ u = lockK('cross', now);
     var tc = gT('cross', t); G.ticks.forEach(function (T, i) { var ph = ((tc / SPEC.cross.per) - i * .25) % 1; ph = ph < 0 ? ph + 1 : ph; var p = Math.sin(Math.PI * cl(ph * 2)) * SPEC.cross.push * (1 - u) + 5 * flash(45) + O.cross * c + 300 * bk + trem;
       tr(T.g, 'translate(' + (T.ux * p + px * .7) + ' ' + (T.uy * p + py * .7) + ')'); T.g.setAttribute('opacity', fg); });
@@ -549,7 +554,8 @@ window.embMount = function (L, opt) { opt = opt || {};
     setTimeout(function () { if (state !== 'ready') return; W.load.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, fill: 'forwards' });
       W.start.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, delay: 140, fill: 'forwards' });
       setTimeout(function () { W.press.style.animationDuration = SPEC.ready.beat + 's'; W.glim.style.animationDuration = (SPEC.ready.beat * 2) + 's'; W.press.classList.add('blink'); W.glim.classList.add('go'); }, 520); /* on the same beat: PRESS blinks each beat, START glimmers every two */ }, end); };
-  EMB.press = function () { if (state === 'loading') EMB.lock(); if (state !== 'ready') return; state = 'press'; cT = 1; lastQ = 0; snd('unlatch', 0, 0); W.press.classList.remove('blink'); };
+  EMB.press = function () { if (state === 'loading') EMB.lock(); if (state !== 'ready') return; state = 'press'; cT = 1; lastQ = 0; fullT = 0; snd('unlatch', 0, 0); W.press.classList.remove('blink'); };
+  EMB.letGo = function () { if (state !== 'press' || fullT) return; state = 'ready'; cT = 0; cV = 0; lastQ = 0; W.press.classList.add('blink'); }; /* (1093) let go early: it retracts (the spring in the loop) */
   EMB.release = function (cb) { if (state !== 'press' && state !== 'ready') return; if (state === 'ready') EMB.press(); done = cb; state = 'burst'; burstT = performance.now(); snd('tick', 6, 0); snd('latch', 1, 90);
     for (var i = 0; i < 12; i++) { var a = i / 12 * 6.2832 + .26; sparks.push({ c: Math.cos(a), s: Math.sin(a), t0: burstT, el: el('path', { d: '', stroke: HOT, 'stroke-width': 5, 'stroke-linecap': 'round', fill: 'none' }) }); }
     W.start.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' }); [B.frame, B.fill].forEach(function (g) { g.animate([{ opacity: 1, transform: 'translateY(0)' }, { opacity: 0, transform: 'translateY(30px)' }], { duration: 520, fill: 'forwards', easing: 'ease-in' }); });

@@ -39,7 +39,13 @@ function audio() { if (!AC) { try { AC = new (window.AudioContext || window.webk
 function audioWake() { if (!AC || document.hidden) return; audio(); try { if (typeof MUSIC !== 'undefined' && MUSIC.on && MUSIC.started && MUSIC.el && MUSIC.el.paused && !(typeof WARMUP !== 'undefined' && WARMUP.musicHeld)) MUSIC.el.play().catch(() => {}); } catch (e) {} }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) audioWake(); });
 addEventListener('focus', audioWake); addEventListener('pageshow', audioWake);
-for (const ev of ['pointerdown', 'touchend', 'keydown']) addEventListener(ev, () => { if (AC && AC.state !== 'running') audioWake(); }, true);
+/* (1093, his: "sound wouldn't start while I was dragging around -- any swipe should unlock it") browsers unlock audio only on gesture ENDS (pointerup / touchend / click /
+   keydown; not touchstart / touchmove), so EVERY one of these tries: create / resume the context + play a 1-sample silent buffer. Passive, capture, on window, until
+   it runs. A stick drag or a hold's release now unlocks it. AUDIOUNL.ev = the event that won (perf DEBUG readout) */
+const AUDIOUNL = { ev: '', t: 0, n: 0 };
+function audioUnlockTry(e) { if (AC && AC.state === 'running') { if (!AUDIOUNL.ev) AUDIOUNL.ev = e.type + ' (already)'; return; } AUDIOUNL.n++; try { audio(); } catch (er) {} try { if (AC) { const b = AC.createBuffer(1, 1, 22050), s = AC.createBufferSource(); s.buffer = b; s.connect(AC.destination); s.start(0);
+    const r = AC.resume && AC.resume(); const ok = () => { if (AC.state === 'running' && !AUDIOUNL.ev) { AUDIOUNL.ev = e.type; AUDIOUNL.t = Math.round(performance.now()); audioWake(); } }; if (r && r.then) r.then(ok).catch(() => {}); else ok(); } } catch (er) {} }
+for (const ev of ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'click', 'keydown']) addEventListener(ev, audioUnlockTry, { capture: true, passive: true });
 // RECORDED sounds (audio/, CC0 -- audio/CREDITS.txt): fetched at boot, decoded once the audio unlocks; a synth stands in until then
 const SND = {}, SNDRAW = {};
 const SNDS = { ui: ['ui_tick_1', 'ui_tick_2'], fc_clink: ['fc_clink'], /* (1059) the FULL-CHARGE CLINK (tools/sfx_clink.py) */

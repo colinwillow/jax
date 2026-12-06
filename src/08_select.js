@@ -11,6 +11,11 @@ function selShow(i) {
   else { selName.textContent = def.name + '…'; loadChar(def).then(r => { try { heroWarm(r); } catch (e) {} if (CHARS[selIdx] === def) useChar(def.id); }).catch(e => console.warn('hero load failed', def.id, e && e.message)); }
   if (typeof TW !== 'undefined' && !TW.landing && TW.pods) twSync(); // (880) a pick from elsewhere: the wheel faces it
 }
+// (1093) HOLD TO START (perf DEBUG: HOLD TO START 1.1 s / 0.8 / 1.5 / TAP)
+const HOLDS = { on: (() => { try { return localStorage.getItem('jax.holdstart') !== 'TAP'; } catch (e) { return true; } })(), t: (() => { try { const v = +localStorage.getItem('jax.holdstart'); return v > 0 ? v : 1.1; } catch (e) { return 1.1; } })(), hum: null };
+function holdHum(c, st) { try { if (st === 'off' || st === 'burst' || st === 'gone') { if (HOLDS.hum) { const H = HOLDS.hum; H.g.gain.setTargetAtTime(0, AC.currentTime, .05); setTimeout(() => { try { H.o.stop(); H.o2.stop(); } catch (e) {} }, 300); HOLDS.hum = null; } return; }
+    if (!AC || AC.state !== 'running') return; if (!HOLDS.hum && c > .01) { const o = AC.createOscillator(), o2 = AC.createOscillator(), f = AC.createBiquadFilter(), g = AC.createGain(); o.type = 'sawtooth'; o2.type = 'sine'; f.type = 'lowpass'; f.frequency.value = 900; g.gain.value = 0; o.connect(f); o2.connect(f); f.connect(g); g.connect(OUT()); o.start(); o2.start(); HOLDS.hum = { o, o2, f, g }; }
+    const H = HOLDS.hum; if (!H) return; const t = AC.currentTime; H.o.frequency.setTargetAtTime(110 + c * 330, t, .03); H.o2.frequency.setTargetAtTime(220 + c * 660, t, .03); H.f.frequency.setTargetAtTime(500 + c * 3500, t, .05); H.g.gain.setTargetAtTime(c * .07, t, .04); } catch (e) {} } /* the charge hum, rising with the charge (joins once audio runs) */
 for (const [id, d] of [['selprev', -1], ['selnext', 1]]) document.getElementById(id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); selStep(d); });
 // (880) one hero step: the WHEEL turns one detent (its tinks) when it is on, else the old swap
 function selStep(d) { if (typeof TW !== 'undefined' && TW.on && TW.pods) twStep(d); else { selShow(selIdx + d); try { sfxSet('ui', .3, 1.2, 1.3); } catch (e) {} } }
@@ -48,8 +53,11 @@ loadChar(CHARS[selIdx]).then(r => { try { heroWarm(r); } catch (e) {} return r; 
       /* (968) FINGER DOWN = the emblem opens (held = keeps opening / charging); RELEASE = the keystone burst, then the title. The pad / keys: a quick press + release */
       const down = e => { if (pressed) return; pressed = true; if (e && e.cancelable) e.preventDefault();
         try { audio(); } catch (er) {} try { if (typeof MUSIC !== 'undefined' && MUSIC.on && !MUSIC.started) musicStart(); } catch (er) {} window.EMB.press(); };
-      const up = e => { if (!pressed || fired) return; fired = true; if (e && e.cancelable) e.preventDefault(); window.EMB.release(go); };
-      const fire = () => { down(); setTimeout(up, 320); };
+      /* (1093, his: "press and HOLD to charge it ... let go and it retracts; hold long enough, it glows, CLICKS and moves on") HOLD TO START: holding charges the emblem over
+         HOLDS.t s; letting go early springs it back (and re-arms); full = the click + a haptic tick + the burst, then the title. The pad / keys: a press charges too (fire). TAP = the old tap */
+      const hold = HOLDS.on; window.EMB.holdT = hold ? HOLDS.t : 0; window.EMB.onFull = () => { fired = true; holdHum(0, 'off'); go(); }; window.EMB.onCharge = (c, st) => holdHum(c, st);
+      const up = e => { if (!pressed || fired) return; if (e && e.cancelable) e.preventDefault(); if (hold) { pressed = false; window.EMB.letGo(); return; } fired = true; window.EMB.release(go); };
+      const fire = () => { down(); if (!hold) setTimeout(up, 320); };
       setTimeout(() => { L.style.pointerEvents = 'auto'; L.addEventListener('pointerdown', down); L.addEventListener('touchstart', down, { passive: false });
         for (const ev of ['pointerup', 'pointercancel', 'touchend', 'touchcancel']) L.addEventListener(ev, up); window.__lstartFire = fire; }, 600); }
     else setTimeout(() => { const bar = document.getElementById('lbar'); if (bar) bar.style.transition = 'opacity .3s', bar.style.opacity = '0';
@@ -1932,6 +1940,9 @@ function titleLeave() { if (TQ.gunHid) { for (const g of TQ.gunHid) g.visible = 
     const val = () => { const id = charId, H = MOUTH.heroes[id] || MOUTH.heroes.pink, T = MOUTH.tune[id] || {}; return T[k] != null ? T[k] : H[k]; }, lab = document.createElement('span'), show = () => lab.textContent = name + ' ' + (+val()).toFixed(3);
     for (const d of [-1, 1]) { const b = document.createElement('button'); b.textContent = d < 0 ? '-' : '+'; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const id = charId; MOUTH.tune[id] = MOUTH.tune[id] || {}; MOUTH.tune[id][k] = clamp(+val() + d * step, lo, hi); try { localStorage.setItem('jax.mouthtune', JSON.stringify(MOUTH.tune)); } catch (er) {} show(); }); row.appendChild(b); if (d < 0) row.appendChild(lab); }
     show(); perfRow('LOOK', row); }
+  { const b = document.createElement('button'); const L = ['1.1', '0.8', '1.5', 'TAP']; let v = HOLDS.on ? String(HOLDS.t) : 'TAP'; const lbl = () => b.textContent = 'HOLD TO START ' + (v === 'TAP' ? 'OFF (old tap)' : v + ' s') + ' (next load)'; lbl();
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); v = L[(L.indexOf(v) + 1) % L.length]; try { localStorage.setItem('jax.holdstart', v); } catch (er) {} lbl(); }); perfRow('DEBUG', b); }
+  { const d = document.createElement('div'); d.style.cssText = 'font:11px monospace;padding:4px 6px'; const up = () => { d.textContent = 'AUDIO CTX: ' + (typeof AC !== 'undefined' && AC ? AC.state : 'none') + ' · unlocked by: ' + (AUDIOUNL.ev || '-') + (AUDIOUNL.t ? ' @' + AUDIOUNL.t + ' ms' : '') + ' · tries ' + AUDIOUNL.n; }; up(); setInterval(up, 1000); perfRow('DEBUG', d); } /* (1093) */
   { const b = document.createElement('button'); let on = (() => { try { return localStorage.getItem('jax.loadart') !== '0'; } catch (e) { return true; } })(); const lbl = () => b.textContent = 'LOAD ART ' + (on ? 'ON (palm)' : 'OFF') + ' (next load)'; lbl(); /* (1047) his palm painting behind both loading screens */
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); on = !on; try { localStorage.setItem('jax.loadart', on ? '1' : '0'); } catch (er) {} lbl(); }); perfRow('DEBUG', b); }
   { const b = document.createElement('button'); const lbl = () => b.textContent = 'PLATE COLOUR ' + (RING.brand.value ? 'BRAND (cyan / magenta)' : 'COLOUR (as painted)'); lbl(); /* (1008) his menu plates: multicolour, or shifted to the brand */
