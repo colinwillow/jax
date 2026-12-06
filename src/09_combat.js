@@ -145,6 +145,7 @@ function slamImpact(p, h = 1) {
   for (const PR of PROPS) if (PR.alive && Math.hypot(PR.c.x - p.x, PR.c.z - p.z) < RR + .5 && Math.abs(PR.c.y - p.y) < 2) smashProp(PR, PR.c.clone().sub(p));
   for (const G of golems) if (G.alive && G.drop <= 0) { const d = Math.hypot(G.pos.x - p.x, G.pos.z - p.z); if (d < RR && Math.abs(G.pos.y - p.y) < 1.6 + k) { hurtGolem(G, SLAM.dmg + Math.round(k * 3), G.pos.clone().sub(p)); G.vel.y = Math.max(G.vel.y, (7 + k * 6) * (1 - d / RR) + 3); } }
   for (const b of barrels) if (b.alive && b.fuse < 0 && Math.hypot(b.pos.x - p.x, b.pos.z - p.z) < RR) b.fuse = rand(.15, .35);
+  if (typeof heroBodies === 'function') for (const H of heroBodies()) { const d = Math.hypot(H.p.x - p.x, H.p.z - p.z); if (d < RR + .3 && Math.abs(H.p.y - p.y) < 1.8 + k) heroHurt(H, 3 + Math.round(k * 3), _v.set(H.p.x - p.x, 0, H.p.z - p.z), 'blast', (7 + k * 5) * (1 - d / (RR + .3))); } /* (Colin) the SLAM hits heroes too (12 heroHurt) */
   // the crater: the blocks under and around her feet
   const touched = new Set(), R = SLAM.crater * (1 + k * .9);
   const q = pl || p, _cw = new THREE.Vector3();
@@ -453,7 +454,7 @@ function melPeaks(rec, name) {
   for (let i = 1; i < v.length - 1; i++) if (v[i] >= v[i - 1] && v[i] > v[i + 1] && v[i] > mxv * .45) { if (pk.length && (i - pk[pk.length - 1]) * dt < .38) { if (v[i] > v[pk[pk.length - 1]]) pk[pk.length - 1] = i; } else pk.push(i); }
   a.stop(); return (rec.melPk[name] = pk.length ? pk.map(i => i * dt / clip.duration) : [.5]);
 }
-function melTargets(world = false) { const T = []; for (const G of golems) if (G.alive && !(G.drop > 0)) T.push({ p: G.pos, y: G.cy || .8, G }); for (const b of barrels) if (b.alive) T.push({ p: b.pos, y: 0, b });
+function melTargets(world = false) { const T = []; for (const G of golems) if (G.alive && !(G.drop > 0)) T.push({ p: G.pos, y: G.cy || .8, G }); for (const b of barrels) if (b.alive) T.push({ p: b.pos, y: 0, b }); if (typeof heroBodies === 'function') for (const H of heroBodies()) T.push({ p: H.p, y: .9, H }); /* (Colin) HEROES too: the melee lock-on / lunge steers onto a bot / another player (the hit itself: botMelee / netPupMelee) */
   if (GF.local && !world) for (const t of T) t.p = gfL(t.p, new THREE.Vector3()); /* (build 230) off the flat world: where they are in HER frame, for the lock-on + lunge */ return T; }
 function melLock(h, reach, cone) { const P = player; let best = null, bs = Infinity;
   for (const T of melTargets()) { const dx = T.p.x - P.pos.x, dz = T.p.z - P.pos.z, d = Math.hypot(dx, dz); if (d > reach || d < .05 || Math.abs(T.p.y + T.y - P.pos.y - 1) > 2.5) continue;
@@ -557,7 +558,7 @@ function melSweep(m) {
   const sword = MEL.style === 'SWORD' && !m.sm, smG = [], push = gravDir(new THREE.Vector3(Math.sin(m.h), 0, Math.cos(m.h))); // (build 230) her bones are world points: the push too
   let hit = 0, cut = 0, hm = null, kill = false, cutMetal = 0, cutRub = 0; const touched = new Set(), at = new THREE.Vector3();
   for (let i = 0; i < pts.length; i++) { const a = last[i], b = pts[i];
-    for (const T of melTargets(true)) { const c = new THREE.Vector3(T.p.x, T.p.y + (T.G ? .8 : .55), T.p.z), id = T.G || T.b; if (T.G && !T.G.c) c.y = clamp((a.y + b.y) / 2, T.p.y + .25, T.p.y + Math.max(.5, (T.G.h || 1.8) - .2)); /* (ONE MELEE AIM) a body is a CAPSULE base -> its height: a high kick into a mech's chest lands (it was a ball at .8 m) */
+    for (const T of melTargets(true)) { if (T.H) continue; const c = new THREE.Vector3(T.p.x, T.p.y + (T.G ? .8 : .55), T.p.z), id = T.G || T.b; if (T.G && !T.G.c) c.y = clamp((a.y + b.y) / 2, T.p.y + .25, T.p.y + Math.max(.5, (T.G.h || 1.8) - .2)); /* (ONE MELEE AIM) a body is a CAPSULE base -> its height: a high kick into a mech's chest lands (it was a ball at .8 m) */
       if (segDist(c, a, b) > (T.G ? (T.G.r || .6) + .25 : .65)) continue; const lt = m.hitT.get(id); if (lt !== undefined && m.t - lt < MEL.rehit) continue; m.hitT.set(id, m.t);
       if (T.G) { hurtGolem(T.G, m.sm ? m.sm.dmg : (MEL.dmg[MEL.style] || 1) * (m.fin ? 1.5 : 1), push.clone().multiplyScalar(m.fin ? 2 : 1), b.clone()); hm = melMat(T.G); player.melTgt = T.G; player.melTgtT = clock; /* the COMBO target (09b melAim) */ if (m.sm) { smashLaunch(T.G, push, m); smG.push(T.G); }
         if (!T.G.alive || (T.G.robot && T.G.robot.dying)) kill = true; } else { if (T.b.fuse < 0) T.b.fuse = .35; hm = 'metal'; }
@@ -2165,6 +2166,7 @@ function slideTackle(P, dt) { /* (10, while P.slideT > 0, in her frame) the hits
     const hp = G.pos.clone().addScaledVector(up, .6); if (typeof enemyHitFx === 'function') enemyHitFx(G, SLT.dmg, dir, hp, !G.alive);
     if (typeof warpBlast === 'function') { WARP.slide = true; warpBlast(hp, 1.6, 1, 'plasma', '', 1); WARP.slide = false; } sfxSet('mhit', .6, .8, .95); if (SLSND.on) sfxImpact(melMat(G), !G.alive); /* (build 388) + the material smash */ shake = Math.max(shake, .3 * slK('master')); HST.t = Math.max(HST.t, SLT.hs); if (typeof haptic === 'function') haptic(25);
     for (let q = 0; q < 6; q++) slideSpike(hp.clone().addScaledVector(up, -.6).addScaledVector(right, rand(-.5, .5)), up, right.clone().multiplyScalar(q % 2 ? 1 : -1), dir, rand(.9, 1.4)); }
+  /* HEROES in her path (Colin): a bot / another player, once per slide (12 heroHurt) */ if (typeof heroBodies === 'function') for (const H of heroBodies()) { if (P.slideHit.has(H.ref) || H.p.distanceTo(pw) > SLT.reach + .3) continue; P.slideHit.add(H.ref); heroHurt(H, 3, dir.clone(), 'melee', SLT.knock * .6); shake = Math.max(shake, .3); sfxSet('mhit', .6, .8, .95); }
   /* THE TUNNEL (build 617, his: "it should just DESTROY THROUGH BLOCKS ... smash through even four or five layers: however long you go, that's your POWER
      SMASH ... really break INTO buildings, or break out"): every block in a box ahead of her breaks as she passes -- her width (SLT.tunnel.w offsets) x her
      WHOLE collision height (07 HEIGHT 1.7: the old 1.2 m tunnel left a row at chest height that stopped her dead at the first wall) x the step ahead (its

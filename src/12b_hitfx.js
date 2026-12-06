@@ -142,7 +142,10 @@ if (window.JAX) Object.assign(window.JAX, { HFX, onHit });
 // BREAKS OFF -- the plate itself tumbles to the ground as a chunk of its own size, with shards, sparks and a heavy metal THUD (louder near you) and a
 // small camera kick. Any health drop without a plate going still thuds + sparks on the body. A respawn (full health) puts them all back. They burst with
 // the body on a death (11 netBodyBurst takes every gear mesh). Hidden on the title. Perf PLAYER & MOVES: HERO ARMOR ON / OFF, ARMOR PLATES (n).
-const ARM = { on: (() => { try { return localStorage.getItem('jax.armor') !== '0'; } catch (e) { return true; } })(), n: 8, mat: null, geo: null };
+// (Colin, after 1013: "the plates aren't what I meant -- armour that's PART of each character's skin, coming off as pieces", for the hero rebuild as base mesh +
+// armour pieces later) -> the PLATES are OFF by default (the switch stays, for testing), but the HIT FEEL stays for every hero: each health drop thuds, sparks,
+// and throws CHUNKS OFF THE BODY in that hero's OWN colours (sampled once from its skin's textures: armHue), so they read as bits of THEIR armour.
+const ARM = { on: (() => { try { return localStorage.getItem('jax.armor2') === '1'; } catch (e) { return false; } })(), n: 8, mat: null, geo: null, chunks: (() => { try { return localStorage.getItem('jax.armchunk') !== '0'; } catch (e) { return true; } })() };
 try { const v = +localStorage.getItem('jax.armorn'); if (v >= 2 && v <= 8) ARM.n = v; } catch (e) {}
 // the PLATE: a rounded slab with bevelled edges (unit size), gunmetal faces + a thin neon TRIM on its rim (the extrude's side group) -- armour, not a box
 function armMat() { return ARM.mat || (ARM.mat = [new THREE.MeshStandardMaterial({ color: 0x4a5060, metalness: .85, roughness: .32, emissive: 0x0a0610 }), new THREE.MeshStandardMaterial({ color: 0xff4fc8, emissive: 0xff2aa8, emissiveIntensity: .9, metalness: .3, roughness: .4 })]); }
@@ -169,12 +172,27 @@ function armBuild(root) { if (root.userData.arm) return root.userData.arm; const
   const ord = A.plates.map((_, i) => i); for (let i = ord.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ord[i], ord[j]] = [ord[j], ord[i]]; } A.ord = ord; A.ok = A.plates.length > 0; A.T = T; return A; }
 function armStrip(root) { const L = []; root.traverse(o => { if (o.userData && o.userData.armor) L.push(o); }); for (const o of L) o.removeFromParent(); delete root.userData.arm; }     /* a clone of a body carries none of its plates */
 // the plates a body should show for this health: plates go in its own (shuffled) order, come back on a refill
-function armHp(root, hp, max, show) { if (!root) return; const A = ARM.on && show ? armBuild(root) : root.userData.arm; /* built in play, from a play stance (never the title pose) */ if (!A || !A.ok) return; if (A.hp == null) A.hp = hp;
-  const n = Math.min(ARM.n, A.plates.length), keep = ARM.on ? Math.ceil(clamp(hp / Math.max(1, max), 0, 1) * n) : 0;
-  for (let k = 0; k < A.ord.length; k++) { const Pl = A.plates[A.ord[k]], want = k < keep && show;
-    if (Pl.on && !want) { Pl.on = false; Pl.m.visible = false; if (show && hp < A.hp && hp > 0) armBreak(Pl.m, A.T); }
-    else if (!Pl.on && want) { Pl.on = true; Pl.m.visible = true; } }
-  if (show && hp < A.hp && hp > 0) armThud(root, A.T, keep < Math.ceil(clamp(A.hp / Math.max(1, max), 0, 1) * n)); A.hp = hp; }
+function armHp(root, hp, max, show) { if (!root) return; const ud = root.userData; if (ud.hpSeen == null) ud.hpSeen = hp;
+  const A = ARM.on && show ? armBuild(root) : ud.arm; let broke = false;
+  if (A && A.ok) { const n = Math.min(ARM.n, A.plates.length), keep = ARM.on ? Math.ceil(clamp(hp / Math.max(1, max), 0, 1) * n) : 0;
+    for (let k = 0; k < A.ord.length; k++) { const Pl = A.plates[A.ord[k]], want = k < keep && show;
+      if (Pl.on && !want) { Pl.on = false; Pl.m.visible = false; if (show && hp < ud.hpSeen && hp > 0) { armBreak(Pl.m, A.T); broke = true; } }
+      else if (!Pl.on && want) { Pl.on = true; Pl.m.visible = true; } } }
+  if (show && hp < ud.hpSeen && hp > 0) { const T = A && A.T || .27; armThud(root, T, broke); if (ARM.chunks) armChunks(root, T, ud.hpSeen - hp); } ud.hpSeen = hp; }
+// THE HERO'S OWN COLOURS: its skin's base colour textures, sampled once (8 x 8 each), the most coloured few kept (a plain material: its colour)
+function armHue(root) { if (root.userData.hue) return root.userData.hue; const C = []; const cv = document.createElement('canvas'); cv.width = cv.height = 8; const g = cv.getContext('2d', { willReadFrequently: true });
+  root.traverse(o => { if (!o.isSkinnedMesh || o.userData.xray || o.userData.shl) return; for (const m of [].concat(o.material)) { if (!m) continue; const img = m.map && m.map.image;
+      if (img && (img.width || img.videoWidth)) { try { g.clearRect(0, 0, 8, 8); g.drawImage(img, 0, 0, 8, 8); const d = g.getImageData(0, 0, 8, 8).data; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) C.push([d[i], d[i + 1], d[i + 2]]); } catch (e) {} }
+      else if (m.color) { const c = m.color; C.push([c.r * 255, c.g * 255, c.b * 255]); } } });
+  const sat = c => Math.max(...c) - Math.min(...c) + Math.max(...c) * .25; C.sort((a, b) => sat(b) - sat(a)); const out = []; for (const c of C) { if (out.length >= 5) break; if (out.every(o => Math.abs(o[0] - c[0]) + Math.abs(o[1] - c[1]) + Math.abs(o[2] - c[2]) > 90)) out.push(c); }
+  return root.userData.hue = out.length ? out.map(c => (Math.round(c[0]) << 16) | (Math.round(c[1]) << 8) | Math.round(c[2])) : [0x8a8a96, 0x4a4e5c]; }
+// the CHUNKS: from points on its skin, off the side away from the shot's camera, in its colours (more on a bigger hit)
+const _armV = new THREE.Vector3();
+function armChunks(root, T, dmg) { const src = []; root.traverse(o => { if (o.isSkinnedMesh && o.visible && !o.userData.xray && !o.userData.shl && o.geometry && o.geometry.attributes.position) src.push(o); }); if (!src.length) return;
+  const hue = armHue(root), c = root.getWorldPosition(new THREE.Vector3()); c.y += T * 3; const away = c.clone().sub(camera.position).setY(0).normalize(), n = clamp(3 + Math.round(dmg * 1.5), 3, 9);
+  for (let q = 0; q < n; q++) { const m = src[Math.floor(Math.random() * src.length)]; m.getVertexPosition(Math.floor(Math.random() * m.geometry.attributes.position.count), _armV); _armV.applyMatrix4(m.matrixWorld);
+    const out = _armV.clone().sub(c).setY(0).normalize().multiplyScalar(.6).add(away).normalize();
+    spawnDebris(_armV.x, _armV.y, _armV.z, out.x * rand(2.5, 5), rand(2.5, 6), out.z * rand(2.5, 5), hue[Math.floor(Math.random() * hue.length)], Math.max(.05, T * rand(.12, .26)), rand(1.6, 2.6), 13); } }
 const _armP = new THREE.Vector3(), _armS = new THREE.Vector3();
 function armBreak(m, T) { m.getWorldPosition(_armP); m.getWorldScale(_armS); const out = _armP.clone().sub(camera.position).setY(0).normalize().multiplyScalar(-1);     /* off the side facing the shooter's camera, toward... away from it */
   spawnDebris(_armP.x, _armP.y, _armP.z, -out.x * rand(2, 4) + rand(-1.5, 1.5), rand(3, 6), -out.z * rand(2, 4) + rand(-1.5, 1.5), 0x2c2f3a, Math.max(_armS.x, _armS.y) * .8, rand(2.5, 3.5), 12);     /* THE PLATE ITSELF, tumbling down */
@@ -188,8 +206,9 @@ function armTick() { const show = !selecting;
   if (model) { armHp(model, player.hp ?? HP.max, HP.max, show && !NET.koHid); }
   if (NET.on) for (const id in NET.peers) { const P = NET.peers[id]; if (P.model && P.hp != null) armHp(P.model, P.hp, HP.max, P.model.visible); }
   if (typeof BOT !== 'undefined') for (const B of BOT.list) if (B.m) armHp(B.m, B.hp, HP.max, B.root.visible && !B.down); }
-setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'HERO ARMOR: ' + (ARM.on ? 'ON (plates break off as health drops)' : 'OFF'); lb();
-  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ARM.on = !ARM.on; lb(); try { localStorage.setItem('jax.armor', ARM.on ? '1' : '0'); } catch (er) {} }); perfRow('PLAYER & MOVES', b);
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'HERO ARMOR PLATES: ' + (ARM.on ? 'ON (test: plates break off as health drops)' : 'OFF'); lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ARM.on = !ARM.on; lb(); try { localStorage.setItem('jax.armor2', ARM.on ? '1' : '0'); } catch (er) {} }); perfRow('PLAYER & MOVES', b);
+  { const c = document.createElement('button'), lc = () => c.textContent = 'HIT CHUNKS: ' + (ARM.chunks ? 'ON (bits of their armour fly off on every hit)' : 'OFF'); lc(); c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ARM.chunks = !ARM.chunks; lc(); try { localStorage.setItem('jax.armchunk', ARM.chunks ? '1' : '0'); } catch (er) {} }); perfRow('PLAYER & MOVES', c); }
   const r = document.createElement('label'); Object.assign(r.style, { display: 'flex', alignItems: 'center', gap: '6px', color: '#cff', font: '800 10px system-ui, sans-serif', padding: '2px 0' }); const t = document.createElement('span'), inp = document.createElement('input'); t.style.minWidth = '118px';
   inp.type = 'range'; inp.min = 2; inp.max = 8; inp.step = 1; inp.value = ARM.n; inp.style.flex = '1'; const l = () => t.textContent = 'ARMOR PLATES ' + ARM.n; l(); for (const ev of ['pointerdown', 'touchstart']) inp.addEventListener(ev, e => e.stopPropagation());
   inp.addEventListener('input', () => { ARM.n = +inp.value; l(); try { localStorage.setItem('jax.armorn', ARM.n); } catch (er) {} }); r.append(t, inp); perfRow('PLAYER & MOVES', r); }, 0);

@@ -102,3 +102,17 @@ Frames: images/feedback/death_shatter_bot.png (a bot shot down, 4 frames).
      PITCH only. Versus PLAYERS now join the vertical assist's tier 1 the way bots do. Before, they were never in it, so the assist only ever helped
      against bots.
    - **CALM BOTS**: a bot hops about half as often and flips its strafe direction about 1.7x less often (it still dodges, just less erratically).
+5. **Body moves vs heroes** (Colin: "do the melee, the slam, the rising rocket and the slide tackle hurt the bot players?"). AUDIT:
+   - BROKEN, never touched heroes: the **AIR SLAM** (09 slamImpact), the **SLIDE TACKLE** (09 slideTackle) and the **RISING ROCKET** (05g rktRise)
+     only walked `golems`.
+   - Half-broken: the **MELEE / flick chain** did deal damage to heroes (botMelee / netPupMelee), but its LOCK-ON / lunge (melTargets) only looked
+     at enemies, so against a hero the swing never steered onto them and mostly whiffed.
+   - FIX: `heroBodies()` (every hostile bot + every hostile versus player) and `heroHurt()` (a bot: botHurt, with its damage, knockback, KO + kill
+     credit and hit feedback; a player: netHit, the hit event to their phone, with their damage, knockback, KO, the kill credit back to you, and the
+     hit marker here). The slam (3-6 dmg, a launch), the slide tackle (3, a pop) and the rising rocket (2-4, juggled up with her) now walk heroes
+     too, and heroes join the melee lock-on.
+   - The wall-run kick is a jump, not an attack: nothing to fix.
+   - Checked headless: three debug slams next to a bot took it 10 -> 7 -> 4 -> 1 (frame: images/feedback/slam_hits_bot.png).
+6. **Armor, take 2** (Colin: "armour that's PART of each character's skin"): the plates are OFF by default (perf HERO ARMOR PLATES: ON is for testing).
+   The hit feel stays for every hero: each health drop thuds, sparks and throws CHUNKS OFF THE BODY, tinted from that hero's own skin textures
+   (sampled once), so they read as bits of their armour. Perf HIT CHUNKS on / off.
