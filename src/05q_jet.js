@@ -15,7 +15,7 @@ const JETV = { on: true, sb: /[?&]sb=jet\b/.test(location.search), err: 0, root:
   cp: new THREE.Vector3(), camYaw: 0, camSnap: true, dot: 0, dbgMove: null, dbgR: null, dbgFire: false, crashes: 0, shots: 0, ejects: 0, onGround: true, thr: 0, hipH: .95,
   fwd: new THREE.Vector3(), left: new THREE.Vector3(), up: new THREE.Vector3(), jt: {}, sp: {}, deadAt: 0, whyLast: '', ejWhy: '', promptOn: false, cy: 0, cpch: -.12, locks: [], lockC: null, lockP: 0, msT: 0, held: false, fx0: 0, fy0: 0, volleys: 0, bombs: [], bombT: 0, drops: 0, booms: 0, inp: { mx: 0, my: 0, sx: 0, lift: false, down: false, fire: false } };
 const JV = { scale: 1, vF: 22, vB: 9, vS: 12, acc: 2.4, turn: 1.5, turnIn: 5, up: 9, sink: 2.2, down: 10, vAcc: 3, rest: .55, crashV: 20, camD: 7.5, camH: 2.8, camK: 5, fov: 70,
-  gunCd: .09, jK: 60, jZ: .45, respawn: 6, holdT: .4, ctl: 0, bombCd: .6, bombR: 4.5, bombP: 1.6, camS: .006, lockT: .45, lockCone: .2, lockR: 80, msN: 4, msCd: 1 };   /* ctl: 0 = scheme A, 1 = scheme B */
+  gunCd: .09, jK: 60, jZ: .45, respawn: 6, holdT: .4, ctl: 0, bombOn: 1, bombCd: .6, bombR: 4.5, bombP: 1.6, camS: .006, lockT: .45, lockCone: .2, lockR: 80, msN: 4, msCd: 1 };   /* ctl: 0 = scheme A, 1 = scheme B */
 try { const s = JSON.parse(localStorage.getItem('jax.jetv2') || 'null'); if (s) for (const k in JV) if (typeof s[k] === 'number') JV[k] = s[k]; } catch (e) {}
 function jvSave() { try { localStorage.setItem('jax.jetv2', JSON.stringify(JV)); } catch (e) {} }
 const _jvA = new THREE.Vector3(), _jvB = new THREE.Vector3(), _jvC = new THREE.Vector3(), _jvU = new THREE.Vector3(), _jvL = new THREE.Vector3(), _jvF = new THREE.Vector3();
@@ -158,8 +158,8 @@ function jvBombs(dt) { const J = JETV; J.bombT -= dt;
   _jvA.copy(J.pos).add(_jvB.set(0, -.45, 0)); _jvC.copy(J.vel).add(_jvB.set(0, -2, 0));   /* where a bomb dropped now would land */
   for (let i = 0; i < 80; i++) { _jvC.y -= 18 * .04; _jvA.addScaledVector(_jvC, .04); const g = floorBelow(_jvA.x, _jvA.z, _jvA.y + 1); if (_jvA.y <= g + .15 || solidAt(_jvA)) { J.mark.position.set(_jvA.x, Math.max(g, _jvA.y - .1) + .06, _jvA.z); J.mark.visible = true; break; } } }
 /* the grenade button while she rides = the bomb bay (capture phase: before its own throw / slingshot handlers) */
-for (const ev of ['pointerdown', 'touchstart']) addEventListener(ev, e => { if (!JETV.ride || !e.target || !e.target.closest || !e.target.closest('#bombbtn')) return; e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault(); if (ev === 'pointerdown' || e.pointerType === undefined) jvBombDrop(); }, { capture: true, passive: false });
-addEventListener('keydown', e => { if (JETV.ride && e.code === 'KeyB' && !e.repeat) jvBombDrop(); });
+for (const ev of ['pointerdown', 'touchstart']) addEventListener(ev, e => { if (!JETV.ride || !JV.bombOn || !e.target || !e.target.closest || !e.target.closest('#bombbtn')) return; e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault(); if (ev === 'pointerdown' || e.pointerType === undefined) jvBombDrop(); }, { capture: true, passive: false });
+addEventListener('keydown', e => { if (JETV.ride && JV.bombOn && e.code === 'KeyB' && !e.repeat) jvBombDrop(); });
 function jvGuns(dt, fire) { const J = JETV; J.gunT -= dt; if (!fire || !J.ride || flipMountActive()) return;
   if (J.gunT <= 0) { J.gunT = JV.gunCd; J.gunSide = -J.gunSide; const from = (J.gunSide > 0 ? J.gunL : J.gunR).getWorldPosition(new THREE.Vector3()), dir = new THREE.Vector3(Math.sin(J.yaw), 0, Math.cos(J.yaw));
     try { aimPri(from, dir, false); } catch (e) {} try { fireBullet(from, dir, GUNS.mg); J.shots++; } catch (e) {} } }   /* level along the heading; the robot assist is vertical-only (09 aimPri) */
@@ -218,6 +218,7 @@ function jvCamB(cam, dt) { const J = JETV, d = jvCamDir(_jvD), piv = _jvO.set(J.
   const f = JV.fov + 6 * Math.min(1, J.speed / JV.vF); if (Math.abs(cam.fov - f) > .1) { cam.fov += (f - cam.fov) * Math.min(1, 4 * dt); cam.updateProjectionMatrix(); } }
 // ---- perf (BIKE section: vehicles)
 setTimeout(() => { if (typeof perfRow !== 'function') return; const tog = (lbl, get, set) => { const b = document.createElement('button'), lb = () => b.textContent = lbl + ': ' + (get() ? 'ON' : 'OFF'); lb(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); set(!get()); lb(); jvSave(); }); perfRow('BIKE', b); };
+  tog('JET BOMB BAY (the grenade button drops bombs while she rides)', () => !!JV.bombOn, v => JV.bombOn = v ? 1 : 0);
   tog('JET (the hover craft, parked near her in the city)', () => JETV.on, v => { JETV.on = v; if (!v && JETV.root) { if (JETV.ride) jvEject(player, false); JETV.root.visible = false; } else if (v && JETV.root) jvPark(true); });
   if (typeof perfStep === 'function') for (const [l, k, st, lo, hi] of [['JET SPEED', 'vF', 1, 8, 50], ['JET REVERSE', 'vB', 1, 3, 25], ['JET STRAFE', 'vS', 1, 3, 30], ['JET TURN (rad/s)', 'turn', .1, .5, 4],
     ['JET TURN INERTIA', 'turnIn', .5, 1, 15], ['JET ACCEL', 'acc', .2, .6, 8], ['JET LIFT (m/s)', 'up', .5, 3, 25], ['JET SINK (m/s)', 'sink', .2, .3, 8], ['JET JOINT SPRING', 'jK', 5, 10, 200], ['JET JOINT DAMP', 'jZ', .05, .1, 1.2],
@@ -225,7 +226,7 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const tog = (lbl, 
     perfStep(l, () => JV[k], v => { JV[k] = v; jvSave(); }, st, lo, hi, v => (+v).toFixed(2), 'BIKE');
   { const c = document.createElement('button'), lc = () => c.textContent = 'JET CONTROLS: ' + (JV.ctl ? 'B (drag = camera + reticle, hold = lock, let go = heat missiles)' : 'A (left stick fly + turn, right thumb = up / strafe / guns)'); lc();
     c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); JV.ctl = JV.ctl ? 0 : 1; JETV.cy = JETV.yaw; JETV.cpch = -.12; JETV.locks.length = 0; lc(); jvSave(); }); perfRow('PLAYER & MOVES', c); }
-  if (typeof perfStep === 'function') for (const [l, k, st, lo, hi] of [['JET B CAMERA SENS', 'camS', .001, .002, .02], ['JET B LOCK TIME (s)', 'lockT', .05, .1, 2], ['JET B LOCK CONE (rad)', 'lockCone', .02, .05, .6]])
+  if (typeof perfStep === 'function') for (const [l, k, st, lo, hi] of [['JET BOMB COOLDOWN (s)', 'bombCd', .05, .1, 3], ['JET BOMB RADIUS', 'bombR', .25, 1.5, 10], ['JET BOMB POWER', 'bombP', .1, .3, 4], ['JET B CAMERA SENS', 'camS', .001, .002, .02], ['JET B LOCK TIME (s)', 'lockT', .05, .1, 2], ['JET B LOCK CONE (rad)', 'lockCone', .02, .05, .6]])
     perfStep(l, () => JV[k], v => { JV[k] = v; jvSave(); }, st, lo, hi, v => (+v).toFixed(3), 'BIKE');
   const b = document.createElement('button'); b.textContent = 'JET: BACK TO ITS SPOT'; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (JETV.ride) jvEject(player, false); jvPark(false); }); perfRow('BIKE', b); }, 0);
 setTimeout(() => { if (window.JAX) window.JAX.jet = { JETV, JV, board: () => jvBoard(player), eject: () => jvEject(player, false), park: () => jvPark(true), spawn: (x, y, z, yaw) => jetSpawn(new THREE.Vector3(x, y, z), yaw),
