@@ -1285,6 +1285,18 @@ function enemyHide() { for (const G of golems) if (G.m && G.m.visible) G.m.visib
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); i = (i + 1) % SL.length; const ok = voicePlay(SL[i], .6);
     b.textContent = 'VOICE TEST: ' + heroVoice().toUpperCase() + ' ' + SL[i].toUpperCase() + (ok ? '' : ' (none)'); });
   perfRow('AUDIO', b); }
+// VO (build 1037, docs/VOICE_LINES.md): ELEVENLABS = the pre-recorded lines (audio/vo/, 06 VO) first, OLD = the recorded grunt sets + the Piper callouts (jax.vo).
+// VO AUDITION: each tap plays the NEXT line -- the announcer's, then the current hero's -- with its id on the label (VO AUDITION < goes back one).
+{ const b = document.createElement('button'), lb = () => b.textContent = 'VO: ' + (VO.on ? 'ELEVENLABS' : 'OLD (GRUNT SETS + PIPER)'); lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); VO.on = !VO.on; try { localStorage.setItem('jax.vo', VO.on ? 'el' : 'old'); } catch (er) {} lb(); audio(); if (VO.on) { voLoad('ann'); voLoad(voKey()); } });
+  perfRow('AUDIO', b); }
+{ const b = document.createElement('button'), back = document.createElement('button'); let i = -1, lastK = null;
+  const list = () => voIds('ann').concat(voKey() ? voIds(voKey()) : []);
+  const go = d => { audio(); voLoad('ann'); voLoad(voKey()); const L = list(); if (voKey() !== lastK) { lastK = voKey(); i = d > 0 ? -1 : 0; } i = (i + d + L.length) % L.length; const id = L[i];
+    const ok = voOne(id, .9); b.textContent = 'VO AUDITION ' + (i + 1) + '/' + L.length + ': ' + id + (ok ? '' : ' (loading)'); };
+  b.textContent = 'VO AUDITION: TAP'; back.textContent = 'VO AUDITION <';
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); go(1); }); back.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); go(-1); });
+  perfRow('AUDIO', b); perfRow('AUDIO', back); }
 
 // DOWN-SHOT CAM (build 669, his: "in the air when you shoot down you can't see what you're shooting at ... her SPINE bends forward, so the camera could mimic
 // as if there was a stick drawn straight out from that spine joint to where the camera is ... eases to where it would be ... and then eases back. Not jerky"):

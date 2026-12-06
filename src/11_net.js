@@ -409,7 +409,7 @@ function netReviveStep(dt) { const P = player;
   if (P.cd && P.down > 0) { if (P.kd) { if (P.kd.ph === 'up') P.kd.t = 0; } else P.kd = { ph: 'up', t: 0, back: true };     /* held on the ground */
     let near = null; for (const id of netHumanIds()) { const Q = NET.peers[id], b = Q.buf[Q.buf.length - 1]; if (!b || Q.cd || !Q.model) continue; if (Math.hypot(b.P[0] - P.pos.x, b.P[2] - P.pos.z) < NETRV.r && Math.abs(b.P[1] - P.pos.y) < 2) { near = Q; break; } }
     if (near) P.rvT = (P.rvT || 0) + dt;
-    if ((P.rvT || 0) >= NETRV.t) { P.down = 0; P.cd = 0; P.rvT = 0; P.kd = { ph: 'up', t: .01, back: P.kd ? P.kd.back : true }; P.hp = Math.max(1, Math.round(HP.max * NETRV.hp)); P.grace = HP.respawnGrace; P.vel.set(0, 0, 0);
+    if ((P.rvT || 0) >= NETRV.t) { P.down = 0; P.cd = 0; P.rvT = 0; try { setTimeout(() => voicePlay('revive', .8), 350); } catch (e) {} /* (VO) the revive thanks */ P.kd = { ph: 'up', t: .01, back: P.kd ? P.kd.back : true }; P.hp = Math.max(1, Math.round(HP.max * NETRV.hp)); P.grace = HP.respawnGrace; P.vel.set(0, 0, 0);
       try { hpVeil.style.opacity = 0; hpDraw(); } catch (e) {} if (!sfxSet('powerup', .6, 1.1, 1.15)) sfxPickup(); hiveToast('REVIVED', (near.name || 'A TEAMMATE')); if (typeof rbgScore === 'function') rbgScore('coop_revive', { who: near.name || '' }); haptic(40); netRvPill(''); return; }
     netRvPill(near ? 'BEING REVIVED ' + Math.round(P.rvT / NETRV.t * 100) + '%' : 'DOWN ' + Math.ceil(P.down) + ' s -- A TEAMMATE CAN REVIVE YOU', true); return; }
   if (P.cd && !P.down) P.cd = 0;

@@ -60,7 +60,7 @@ Every spoken line and vocal sound in CYANIDE, in one list. Each one is to be gen
 Energy climbs with the rarity.
 | id | text | delivery |
 |---|---|---|
-| `ann_rar_common_1` | Common. | flat, friendly, ~0.6 s |
+| `ann_rar_common_1` | Common item. | friendly, ~0.8 s |
 | `ann_rar_rare_1` | Rare! | pleased, ~0.6 s |
 | `ann_rar_vrare_1` | Very rare! | excited, ~0.8 s |
 | `ann_rar_import_1` | Import! | big, ~0.6 s |

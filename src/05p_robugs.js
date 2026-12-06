@@ -32,13 +32,13 @@ function rbgFindStep() { const F = RBG.find; if (!F) return; for (let k = 0; k <
 function rbgGo(S) { const P = player; RBG.S = S; const c = S.c; P.pos.set(c.x + 7, hiveTop(c.x + 7, c.z + 7) + .2, c.z + 7); P.vel.set(0, 0, 0); P.safe = P.pos.clone(); P.hp = HP.max; try { hpDraw(); } catch (e) {} RBG.st = 'arm'; }
 function rbgArm() { const S = RBG.S && HIVE.live.includes(RBG.S) ? RBG.S : rbgSecOf(RBG.cx, RBG.cz); if (!S) return; RBG.S = S; const B = S.secB; if (!B) return;
   B.rb = true; B.bases.forEach((b, i) => { if (!B.lit[i]) try { secLightQuiet(B, i); } catch (e) {} }); B.ready = B.armed = true; B.saidSecured = B.saidDome = true; B.rim.visible = true; RBG.B = B;
-  RBG.st = 'brk'; RBG.brkT = 6; hiveToast('ROBUGS', 'HOLD THE BEACON'); rbgScore('robugs_start'); }
+  RBG.st = 'brk'; RBG.brkT = 6; hiveToast('ROBUGS', 'HOLD THE BEACON'); try { annPlay('rb_start'); } catch (e) {} rbgScore('robugs_start'); }
 // ---- THE DIRECTOR
 function rbgBudget(w) { const n = 1 + (typeof netHumanIds === 'function' && NET.on ? netHumanIds().length : 0); return Math.round(RBG.base * Math.pow(RBG.grow, w - 1) * (1 + RBG.perP * (n - 1)) * RBG.budgetK); }
 function rbgKinds(w) { const k = ['spider']; if (w >= 2) k.push('wasp'); if (w >= 3) k.push('flyer'); if (w >= 4) k.push('golem'); return k; }
 function rbgWave() { RBG.wave++; RBG.budget = rbgBudget(RBG.wave); RBG.spent = 0; RBG.boss = RBG.wave % 5 === 0; RBG.spT = 1.5; RBG.st = 'wave'; const S = RBG.S;
   if (RBG.wave > 1) for (const H of S.hubs) if (!H.alive) try { hubRevive(H); } catch (e) {} /* the generators grow back between waves */
-  hiveToast('WAVE ' + RBG.wave, RBG.boss ? 'A ROBOT IS COMING' : 'ROBUGS INCOMING'); rbgPerkWave(); rbgCards(false); rbgScore('robugs_round_reached', { wave: RBG.wave }); }
+  hiveToast('WAVE ' + RBG.wave, RBG.boss ? 'A ROBOT IS COMING' : 'ROBUGS INCOMING'); try { annPlay(RBG.boss ? 'rb_boss' : 'rb_wave'); } catch (e) {} rbgPerkWave(); rbgCards(false); rbgScore('robugs_round_reached', { wave: RBG.wave }); }
 function rbgSources() { const S = RBG.S, L = []; for (const H of S.hubs) if (H.alive && H.mouth) L.push({ p: H.mouth, H }); if (S.mouth) L.push({ p: S.mouth, H: null, pipe: true }); return L; }
 function rbgSpawnOne(kind, src) { const S = RBG.S, home = Object.assign([S.c.x, S.c.z], { hive: true, rb: true }), p = src.p; let G = null;
   try { if (kind === 'spider' || kind === 'golem') { const o = src.H && src.H.out ? src.H.out : p; G = addGolem(o.x + rand(-1, 1), o.z + rand(-1, 1), kind === 'spider' ? 0 : 1.2); /* a spider walks out (its own step never counts a drop down) */ if (G) { G.hiveHome = home; if (kind === 'spider' && typeof spiderSkin === 'function') spiderSkin(G); } }
@@ -64,11 +64,11 @@ function rbgTick(dt) { if (!RBG.on || selecting) return; const P = player;
     if (left > 0 && RBG.spT <= 0 && RBG.live.length < RBG.alive) { RBG.spT = Math.max(.35, RBG.every - RBG.wave * .05); const src = rbgSources(); if (src.length) {
         let kind; if (RBG.boss && !RBG.bossOut && left >= RBG.cost.robot) { kind = 'robot'; RBG.bossOut = true; } else { const K = rbgKinds(RBG.wave).filter(k => RBG.cost[k] <= left); kind = K.length ? K[Math.floor(Math.random() * K.length)] : null; }
         if (kind) { const s = kind === 'robot' ? src[src.length - 1] : src[Math.floor(Math.random() * src.length)]; if (rbgSpawnOne(kind, s)) RBG.spent += RBG.cost[kind]; else RBG.spT = .5; } else RBG.spent = RBG.budget; } else RBG.spent = RBG.budget; }
-    if (RBG.spent >= RBG.budget && !RBG.live.length) { RBG.bossOut = false; hiveToast('WAVE ' + RBG.wave + ' CLEARED', 'SUPPLY DROP INBOUND'); rbgScore('robugs_wave_cleared', { wave: RBG.wave }); RBG.st = 'brk'; RBG.brkT = RBG.brk; try { if (!B.drop) secDropStart(B); } catch (e) {} } }
+    if (RBG.spent >= RBG.budget && !RBG.live.length) { RBG.bossOut = false; hiveToast('WAVE ' + RBG.wave + ' CLEARED', 'SUPPLY DROP INBOUND'); try { annPlay('rb_clear'); } catch (e) {} rbgScore('robugs_wave_cleared', { wave: RBG.wave }); RBG.st = 'brk'; RBG.brkT = RBG.brk; try { if (!B.drop) secDropStart(B); } catch (e) {} } }
   if (RBG.charge <= 0 || (!rbgCoop() && P.down > 0) || (rbgCoop() && rbgAllDown())) rbgOver(RBG.charge <= 0 ? 'THE BEACON FELL' : rbgCoop() ? 'THE WHOLE TEAM WENT DOWN' : 'YOU WENT DOWN');
   rbgCards(rbgCardsWant()); rbgNetOut(); rbgPill(); }
 function rbgCoop() { return typeof NET !== 'undefined' && NET.on && NET.coop && typeof netHumanIds === 'function' && netHumanIds().length > 0; }
-function rbgOver(why) { rbgCards(false); RBG.st = 'over'; RBG.netT = 0; const secs = Math.round((performance.now() - RBG.t0) / 1000); rbgScore('robugs_run_over', { wave: RBG.wave, kills: RBG.kills, secs }); RBG.why = why; rbgCard(true); }
+function rbgOver(why) { rbgCards(false); RBG.st = 'over'; RBG.netT = 0; const secs = Math.round((performance.now() - RBG.t0) / 1000); rbgScore('robugs_run_over', { wave: RBG.wave, kills: RBG.kills, secs }); try { annPlay(/BEACON/.test(why || '') ? 'rb_over' : 'lose'); } catch (e) {} RBG.why = why; rbgCard(true); }
 function rbgClear() { for (const G of RBG.live) { G.rbCull = true; try { if (G.robot) { G.robot.alive = false; if (G.robot.root) G.robot.root.visible = false; } removeGolem(G); } catch (e) {} } RBG.live.length = 0; RBG.bossOut = false; }
 function rbgStop() { rbgPerksOff(); if (RBG.on && !RBG.guest && rbgCoop() && typeof netEv === 'function') netEv('rb', { st: 'off' }); rbgClear(); RBG.guest = false; if (RBG.B) { RBG.B.rb = false; if (!(RBG.S && RBG.S.M && RBG.S.M.armed)) { RBG.B.armed = false; } } RBG.on = false; RBG.st = 'off'; RBG.S = RBG.B = null; RBG.find = null; rbgPill(); rbgCard(false); }
 // ---- ONLINE (CO-OP step 12): the HOST runs the director and tells the room the run's state once a second (and on every change of phase): `rb`. The sector is

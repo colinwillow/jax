@@ -254,9 +254,37 @@ function heroVoice() { if (VOICE.force !== 'auto') return VOICE.force; let d = n
   if (!d) try { d = CHARS.find(c => c.id === charId); } catch (e) {} return (d && d.voice) || VOICE_OF[charId] || 'cyanide'; }
 // play a voice slot for the current hero: 'kiai' | 'big' (a finisher; falls back to a louder kiai) | 'light' | 'hurtl' | 'hurth' | 'down'
 function voicePlay(slot, vol, r0 = .97, r1 = 1.03) { const p = heroVoice(); if (p === 'off') return false; const V = VOICES[p] || VOICES.cyanide;
+  if (VO.on && VOICE.force === 'auto') { const k = voKey(); if (k && voPlay(k, slot, vol, r0, r1)) return true; } /* (VO) the ElevenLabs line first; the sets below are the fallback */
   if (V.synth) { robotVoice(slot === 'kill' ? 'big' : slot, vol); return true; } let set = V[slot]; for (let s = slot; !set && VSLOT_FB[s]; ) { s = VSLOT_FB[s]; set = V[s]; } if (!set && VSLOT_OPT[slot]) return false;
   if (!set && slot === 'big') { set = V.kiai; vol *= 1.25; } if (set) { sfxPick(set, vol * (V.g || 1), r0, r1, .05); return true; } return false; }
-function voiceHas(slot) { const p = heroVoice(), V = VOICES[p]; return !!(V && p !== 'off' && (V.synth || V[slot])); }
+function voiceHas(slot) { const p = heroVoice(), V = VOICES[p]; if (p !== 'off' && VO.on && VOICE.force === 'auto' && voKey() && VO_SLOT[slot]) return true; return !!(V && p !== 'off' && (V.synth || V[slot])); }
+// ================================================================ VO: THE PRE-RECORDED VOICE SET (ElevenLabs, docs/VOICE_LINES.md, tools/vo_eleven.py)
+// audio/vo/<id>.mp3: the ANNOUNCER (ann_<event>_<n>) + every hero's lines (vo_<hero>_<slot>_<n>), generated with ElevenLabs (voices: tools/vo_voices.json).
+// VO.on (perf AUDIO > VO: ELEVENLABS / OLD, jax.vo): ELEVENLABS = these lines first, OLD = the recorded grunt sets + the Piper callouts as before. Any line not
+// decoded yet (or a hero with no files) falls back to the old set, so nothing goes silent. LAZY: the announcer + the CURRENT hero's files load (not all 250).
+// Hero key: def.vo, else VO_HERO[charId]. Slots: voicePlay's slots map through VO_SLOT -> the doc's kill / death / spawn / taunt / hurt / revive / pickup /
+// effort (+ index picks: a jump = effort 1 "hup", a kiai / finisher = effort 2 "hyah", a double jump = effort 3). A heavy hurt is the hurt line 8% lower + louder.
+const VO = { on: (() => { try { return localStorage.getItem('jax.vo') !== 'old'; } catch (e) { return true; } })(), loaded: {}, last: {}, annT: 0,
+  hero: { kill: 5, death: 3, spawn: 3, taunt: 3, hurt: 3, revive: 1, pickup: 1, effort: 3 },
+  ann: { first: 1, double: 1, triple: 1, multi: 1, spree: 1, shatter: 1, revenge: 1, ready: 1, go: 1, fight: 1, win: 2, lose: 2, last: 2, rb_start: 1, rb_wave: 2, rb_clear: 2,
+    rb_boss: 2, rb_over: 1, rar_common: 1, rar_rare: 1, rar_vrare: 1, rar_import: 1, rar_exotic: 1, rar_bm: 1, lvlup: 2 } };
+const VO_HERO = { cyanb: 'cy', cyanrobe: 'cy', cyan: 'cy', cyber: 'cy', cyber2: 'cy', cyber3: 'cy', cyberx: 'cy', cyber4: 'ye', peaches: 'pe', pink: 'pk', pink2: 'pk',
+  hero_new: 'gr', moussa: 'mo', relic: 're', r0h4: 'r0', robot: 'rh', roach: 'ro' };
+/* slot -> [doc slot, effort index (1-based) or 0 = any, rate x, vol x] */
+const VO_SLOT = { kill: ['kill', 0, 1, 1], down: ['death', 0, 1, 1.1], spawn: ['spawn', 0, 1, 1], taunt: ['taunt', 0, 1, 1], revive: ['revive', 0, 1, 1.1], pickup: ['pickup', 0, 1, 1],
+  hurtl: ['hurt', 0, 1, 1], hurth: ['hurt', 0, .92, 1.25], kiai: ['effort', 2, 1, 1], big: ['effort', 2, .97, 1.3], light: ['effort', 0, 1, .9], jump: ['effort', 1, 1, 1], djump: ['effort', 3, 1, 1] };
+function voKey() { let d = null; try { d = RECS[charId] && RECS[charId].def; } catch (e) {} if (!d) try { d = CHARS.find(c => c.id === charId); } catch (e) {} return (d && d.vo) || VO_HERO[charId] || null; }
+function voIds(k) { const out = []; const T = k === 'ann' ? VO.ann : VO.hero; for (const s in T) for (let i = 1; i <= T[s]; i++) out.push(k === 'ann' ? `ann_${s}_${i}` : `vo_${k}_${s}_${i}`); return out; }
+function voLoad(k) { if (!k || VO.loaded[k]) return; VO.loaded[k] = true; for (const id of voIds(k)) { const n = 'vo/' + id; if (!SND[n] && !SNDRAW[n]) fetch('./audio/' + n + '.mp3?v=' + BUILD).then(r => r.ok ? r.arrayBuffer() : null).then(b => { if (b) { SNDRAW[n] = b; if (AC) sndGet(n); } }).catch(() => {}); } }
+setTimeout(() => { if (VO.on) { voLoad('ann'); voLoad(voKey()); } }, 5000); setInterval(() => { if (VO.on) voLoad(voKey()); }, 3000); /* (the hero can change on the select screen) */
+function voBuf(id) { const n = 'vo/' + id; return SNDRAW[n] || SND[n] ? sndGet(n) : null; }
+function voOne(id, vol, rate = 1) { const buf = voBuf(id); if (!buf || !AC) return false; const g = AC.createGain(); g.gain.value = vol; g.connect(OUT()); const s = AC.createBufferSource(); s.buffer = buf; s.playbackRate.value = rate; s.connect(g); s.start(); return true; }
+function voPick(base, n, fixed) { if (fixed) return fixed; let i = 1 + Math.floor(Math.random() * n); if (n > 1 && i === VO.last[base]) i = i % n + 1; VO.last[base] = i; return i; }
+function voPlay(k, slot, vol = .8, r0 = .98, r1 = 1.02) { const M = VO_SLOT[slot]; if (!M) return false; voLoad(k); const n = VO.hero[M[0]]; const base = `vo_${k}_${M[0]}`;
+  const i = voPick(base, n, M[1]); return voOne(`${base}_${i}`, vol * M[3] * VO.vol, rand(r0, r1) * M[2]); }
+/* the ANNOUNCER: annPlay('first' | 'ready' | 'rb_wave' | 'rar_bm' | ...) -> true when it played (else the caller's old sound) */
+function annPlay(ev, vol = .95) { if (!VO.on || !VO.ann[ev]) return false; voLoad('ann'); const i = voPick('ann_' + ev, VO.ann[ev]); return voOne(`ann_${ev}_${i}`, vol * VO.vol, 1); }
+VO.vol = 1;
 // ROBOT SOUNDS (build 801, his: "right now it's like those things you blow through as a kid and they spin and go BRRR / vrrrr; that's what I DON'T
 // want. I want more ROBOTIC sounds: beep beep boo-boo, but stylish, cool ones"). What played before (= the OLD option): ROBOTHEAD's voice was the
 // square-wave synth (rbNote: buzzy, kazoo-like) and the robot enemies made no voice sounds at all (only impacts / thuds, a square-wave 'oops' beep
@@ -311,7 +339,8 @@ function sfxLowHp(on = true, k = .5) { if (!AC) return; const H = HURTSND.hb, t 
   if (!H) { const g = AC.createGain(); g.gain.value = 0; const src = sndLoop('loop_heart', g); if (!src) return; g.connect(OUT()); HURTSND.hb = { src, g }; }
   const B = HURTSND.hb; B.g.gain.setTargetAtTime(.35 + .35 * k, t, .15); B.src.playbackRate.setTargetAtTime(1 + .45 * k, t, .2); }
 function sfxDown() { sfxLowHp(false); voicePlay('down', .9, .99, 1.01); } /* (build 648) the current hero's K.O. */
-function sfxReadyGo() { if (!AC) return 0; const buf = sndGet(SNDS.ready_go[0]); if (!buf) return 0; sfxPick('ready_go', .8, 1, 1, 0); return buf.duration; }
+function sfxReadyGo() { if (!AC) return 0; const buf = sndGet(SNDS.ready_go[0]); if (!buf) return 0; sfxPick('ready_go', .8, 1, 1, 0);
+  if (VO.on) { annPlay('ready', .8); setTimeout(() => annPlay(Math.random() < .7 ? 'go' : 'fight', .95), Math.max(300, HURTSND.goAt * 1000 - 120)); } /* (VO) the announcer over the sting */ return buf.duration; }
 // BUILD-IN (build 524, his: "this little tink-ting... when the blocks are falling out of the sky... constantly happening in the background"): it was
 // sfxTick (a stone chip pitched UP, 1.2-1.5x: a metallic 'tink') on 12% of the REBUILD RAIN's landings (02_mega) and 30% of the VOXEL regrow's (02b),
 // unthrottled. Now: a soft, low, muffled stone thock, at most one per BISND.gap s across the whole world, quieter with distance (squared), silent past

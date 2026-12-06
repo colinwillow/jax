@@ -1,0 +1,14 @@
+{
+  "_about": "ElevenLabs voice per speaker for tools/vo_eleven.py (docs/VOICE_LINES.md). Swap any voice_id (GET /v1/voices) and rerun with --only <key> --force. pitch = semitones after (rubberband, formants kept); fx = robot | insect | arena (post treatment); stability = eleven_v3 0.0 creative / 0.5 natural / 1.0 robust.",
+  "ann": { "name": "Jerry B. - Dark Villain & Cinematic", "voice_id": "NxGA8X3YhTrnf3TRQf6Q", "stability": 0.5, "pitch": -1, "fx": "arena", "lufs": -15 },
+  "cy":  { "name": "Sarah - Mature, Reassuring, Confident", "voice_id": "EXAVITQu4vr4xnSDxMaL", "stability": 0.5 },
+  "ye":  { "name": "Matilda - Knowledgable, Professional (alto)", "voice_id": "XrExE9yKIg1WjnnlVkGX", "stability": 0.5, "pitch": -1 },
+  "pe":  { "name": "Laura - Enthusiast, Quirky Attitude", "voice_id": "FGY2WhTYpPnrIDTdsKH5", "stability": 0.5 },
+  "pk":  { "name": "Jessica - Playful, Bright, Warm", "voice_id": "cgSgspJ2msm6clMCkdW9", "stability": 0.5, "pitch": 2 },
+  "gr":  { "name": "James - Deep, Raspy and Grim", "voice_id": "jtE6dbPUTt2kchN89Uej", "stability": 0.5, "pitch": -1 },
+  "mo":  { "name": "Brian - Deep, Resonant and Comforting", "voice_id": "nPczCjzI2devNBz1zQrb", "stability": 0.5 },
+  "re":  { "name": "Callum - Husky Trickster", "voice_id": "N2lVS1w4EtoT3dr4eOWO", "stability": 0.5 },
+  "r0":  { "name": "Harry - Fierce Warrior", "voice_id": "SOYHLrjzK2X1ezoPC6cr", "stability": 0.5, "pitch": -3 },
+  "rh":  { "name": "Liam - Energetic, Social Media Creator (+ robot treatment)", "voice_id": "TX3LPaxmHKxFdv7VOQHJ", "stability": 0.5, "pitch": 2, "fx": "robot" },
+  "ro":  { "name": "Gideon - Rugged, Gravelly & Northern (+ insect treatment, whisper)", "voice_id": "q1h5HGdnfVxp4TXTJRNN", "stability": 0.5, "pitch": -2, "fx": "insect" }
+}

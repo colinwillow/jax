@@ -229,7 +229,7 @@ const KFW = { first: ['FIRST BLOOD', 'ann_first', '#ff3a4a'], revenge: ['REVENGE
 function kfKill(name, key) { try { celeKill(); } catch (e) {} /* (12c) her KILL CELEBRATION */ if (!KF.on) return; const now = performance.now(); KF.multi = now - KF.multiT < KF.win * 1000 ? KF.multi + 1 : 1; KF.multiT = now; KF.streak++; KF.total++;
   let k = 'shatter'; if (KF.total === 1) k = 'first'; else if (key != null && key === KF.lastKiller) { k = 'revenge'; KF.lastKiller = null; } else if (KF.multi >= 4) k = 'multi'; else if (KF.multi === 3) k = 'triple'; else if (KF.multi === 2) k = 'double'; else if (KF.streak === 5 || KF.streak === 10) k = 'spree';
   const [word, snd, col] = KFW[k]; kfSlam(word, (name || 'THEM').toUpperCase(), col, k !== 'shatter'); kfSting(k !== 'shatter');
-  if (KF.ann && now - KF.annT > 700) { KF.annT = now; setTimeout(() => { try { sfxSet(snd, .95 * KF.vol, .99, 1.01); } catch (e) {} }, 110); }
+  if (KF.ann && now - KF.annT > 700) { KF.annT = now; setTimeout(() => { try { if (!annPlay(snd.slice(4), .95 * KF.vol)) sfxSet(snd, .95 * KF.vol, .99, 1.01); } catch (e) {} }, 110); /* (VO) ElevenLabs first */ }
   if (KF.hero && (k !== 'shatter' || Math.random() < .75)) setTimeout(() => { try { voicePlay('kill', .9 * KF.vol, .98, 1.02); } catch (e) {} }, KF.ann ? 1050 : 250);
   try { window.dispatchEvent(new CustomEvent('cy:score', { detail: { id: 'kill_' + k, mode: NET.on && NET.vs ? 'versus' : 'bots', victim: name || '', streak: KF.streak, multi: KF.multi, t: Date.now() } })); } catch (e) {} }
 function kfDeath(killerKey) { KF.streak = 0; KF.multi = 0; if (killerKey != null) KF.lastKiller = killerKey; }
@@ -261,6 +261,6 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const save = () =>
   if (window.JAX) window.JAX.kf = { KF, kill: (n = 'VEX', k = null) => kfKill(n, k), death: k => kfDeath(k), hold: (ms = 450) => { for (const A of [KF.anim, KF.anim2, KF.anim3]) if (A) { A.pause(); A.currentTime = ms; } } }; }, 0);
 
 // (E) the callout voices are DECODED AHEAD (once the audio context exists), not on the first kill
-(function kfPre() { const L = ['ann_shatter', 'ann_double', 'ann_triple', 'ann_multi', 'ann_spree', 'ann_revenge', 'ann_first', 'kv_cy', 'kv_pe', 'kv_ye', 'kv_qt', 'kv_xm', 'kv_br'];
+(function kfPre() { try { voLoad('ann'); } catch (e) {} const L = ['ann_shatter', 'ann_double', 'ann_triple', 'ann_multi', 'ann_spree', 'ann_revenge', 'ann_first', 'kv_cy', 'kv_pe', 'kv_ye', 'kv_qt', 'kv_xm', 'kv_br'];
   const go = () => { if (typeof AC === 'undefined' || !AC || typeof sndGet !== 'function') return false; let all = true; for (const k of L) for (const n of (SNDS[k] || [])) if (!sndGet(n)) all = false; return all; };
   const T = setInterval(() => { try { if (go()) clearInterval(T); } catch (e) {} }, 1500); })();

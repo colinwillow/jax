@@ -77,3 +77,7 @@ then pitch / compression / EQ / a short slap echo with ffmpeg. Only voices whose
 - announcer (ann_*): en_US "norman" (LibriVox, public domain), pitched down 8%
 - kv_xm (male): en_US "bryce" (public domain); kv_br (brute): en_US "john" (LibriVox, public domain), pitched down 16%
 - kv_cy / kv_pe / kv_ye / kv_qt (cute, pitched up 14%): en_US "libritts_r" speakers 15 / 12 / 10 / 9 (LibriTTS-R, CC BY 4.0: Koizumi et al. 2023, openslr.org/141)
+
+VOICE OVER (audio/vo/*.mp3: the announcer ann_* + every hero's lines vo_<hero>_*), Dec 6 2026: generated with ElevenLabs (elevenlabs.io) on Colin's
+account (eleven_v3 TTS + Sound Effects), from the script in docs/VOICE_LINES.md, by tools/vo_eleven.py. Voices: tools/vo_voices.json (ElevenLabs
+library voices). Use is under the account's ElevenLabs plan terms. Processed here (trim, pitch, robot / insect / arena treatment, loudness).

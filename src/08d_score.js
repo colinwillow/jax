@@ -100,7 +100,7 @@ async function scoreScreen(R) { if (!selecting) return; scoreEl(); const S = SCO
   const x0 = +res.xp_before || 0, x1 = +res.xp || 0, gain = +res.xp_gained || 0; S.xpn.textContent = '+' + gain + ' XP';
   const steps = 40; let lastL = scoreLvAt(x0).l; S.lv.textContent = 'LEVEL ' + lastL;
   for (let i = 0; i <= steps; i++) { const x = x0 + (x1 - x0) * (i / steps), A = scoreLvAt(x); S.bar.style.width = (100 * A.into / A.need).toFixed(1) + '%';
-    if (A.l > lastL) { lastL = A.l; S.lv.textContent = 'LEVEL ' + A.l; S.lvl.textContent = 'LEVEL ' + A.l + '!'; S.lvl.classList.remove('on'); void S.lvl.offsetWidth; S.lvl.classList.add('on'); try { cineSnd('stinger', 1); } catch (e) {} if (typeof haptic === 'function') haptic(25); if (!skip) await wait(650); }
+    if (A.l > lastL) { lastL = A.l; S.lv.textContent = 'LEVEL ' + A.l; S.lvl.textContent = 'LEVEL ' + A.l + '!'; S.lvl.classList.remove('on'); void S.lvl.offsetWidth; S.lvl.classList.add('on'); try { cineSnd('stinger', 1); } catch (e) {} try { annPlay('lvlup'); } catch (e) {} /* (VO) */ if (typeof haptic === 'function') haptic(25); if (!skip) await wait(650); }
     if (!skip) await wait(22); }
   const notes = []; const nc = (res.crates || []).length; if (nc) notes.push(nc + (nc > 1 ? ' DROPS' : ' DROP') + ' WAITING'); if (res.pending > 0) notes.push(res.pending + ' BANKED (DAILY DROP CAP: THEY PAY OUT ON LATER DAYS)');
   if (res.capped) notes.push('XP CAPPED (RUN / DAILY LIMIT)'); if (res.blueprint) { const it = cosItem(res.blueprint.item_id); notes.push('PREMIUM BLUEPRINT: ' + (it ? it.name : res.blueprint.item_id)); }
