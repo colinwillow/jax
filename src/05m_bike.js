@@ -21,7 +21,8 @@ const BKD = { top: 24, acc: 15, brake: 26, coast: 4, rev: 5, steer: 2.6, steerFa
   vol: .16, holdT: .4, beam: 1, streaks: 1, driftOn: 1, eng: 1,
   whOn: 1, whBal: .55, whK: 1, whMax: 1.2, spin: 8, spinHold: 5, spinDamp: 1.2, land: 28, trickBoost: 4, crashOn: 1, assist: 1,
   dbOn: 1, dbCone: 140, dbRange: 40,
-  loopGrip: 1, slopeG: 1, lipK: 1.5 };   // (track pass) the loop's grip (1 = real: v^2/r >= g at the top), slope gravity on banks / pipes, the pipe lip's kick   // (pass 3) drive-by: the button shows, the aim cone (deg, centred on the heading), the reach (m)   // (pass 2) wheelie + air tricks + landings
+  loopGrip: 1, slopeG: 1, lipK: 1.5,
+  turn: 1, latG: 1.8, turnLag: 4, bankLag: 4 };   // (Colin: "its ability to turn is insane") BIKE TURN x, the sideways grip cap (g: the turn rate never beats latG*9.8 / speed), the yaw-rate + lean inertia   // (track pass) the loop's grip (1 = real: v^2/r >= g at the top), slope gravity on banks / pipes, the pipe lip's kick   // (pass 3) drive-by: the button shows, the aim cone (deg, centred on the heading), the reach (m)   // (pass 2) wheelie + air tricks + landings
 function bkWrap(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
 function bkToward(a, b, s) { return a < b ? Math.min(b, a + s) : Math.max(b, a - s); }
 // the left stick -> throttle / steer / brake. The stick is CAMERA-relative (like her run): the wish direction vs the bike's heading is the steer.
@@ -44,7 +45,8 @@ function bkDrive(B, c, dt) { const top = BK.top * (B.boostT > 0 ? BK.boost : 1) 
   if (BK.driftOn && B.ride && !B.air && as > BK.driftMin && Math.abs(c.steer) > .85 && c.mag > .7) B.drift = true;
   else if (B.drift && (Math.abs(c.steer) < .4 || as < BK.driftMin * .7 || B.air || !B.ride)) B.drift = false;
   let rate = BK.steer * Math.min(1, as / 4) * (1 - BK.steerFall * Math.min(1, as / BK.top)); if (B.drift) rate *= BK.driftTurn; if (B.air) rate *= .35;
-  B.yawRate = damp(B.yawRate, c.steer * rate * (B.speed < 0 ? -1 : 1), 10, dt); B.yaw = bkWrap(B.yaw + B.yawRate * dt);
+  { const cap = BK.latG * 9.8 / Math.max(4, as) * (B.drift ? BK.driftTurn : 1); rate = Math.min(rate, cap) * BK.turn; } /* the turn at speed limited by grip (was ~3 g at the top speed), x BIKE TURN */
+  B.yawRate = damp(B.yawRate, c.steer * rate * (B.speed < 0 ? -1 : 1), BK.turnLag, dt); B.yaw = bkWrap(B.yaw + B.yawRate * dt);
   const fx = Math.sin(B.yaw), fz = Math.cos(B.yaw), grip = B.air ? .3 : B.drift ? BK.driftGrip : BK.grip, k = 1 - Math.exp(-grip * dt);
   B.v.x += (fx * B.speed - B.v.x) * k; B.v.z += (fz * B.speed - B.v.z) * k;
   if (B.drift) B.speed *= 1 - .12 * dt;
@@ -413,7 +415,7 @@ function bkRam(B, dt) { for (const [G, t] of B.ramCd) { if (t - dt <= 0) B.ramCd
     B.speed *= killed ? .92 : .8; B.rams++; shake = Math.max(shake, .22); try { if (!sfxImpact('robot', killed)) sfxThud(); sfxSet('imp_knock', .5, .8, 1); } catch (e) {} }
   for (const b of barrels) if (b.alive && Math.hypot(b.pos.x - p.x - fx * .5, b.pos.z - p.z - fz * .5) < 1.1 && Math.abs(b.pos.y - p.y) < 1.2) b.fuse = .001; }
 function bkVisual(B, c, dt) { const as = Math.abs(B.speed);
-  B.bank = damp(B.bank, bkBankTarget(B), 7, dt);
+  B.bank = damp(B.bank, bkBankTarget(B), BK.bankLag, dt); /* the lean's inertia (was 7) */
   const hs = Math.hypot(B.v.x, B.v.z), slope = Math.atan2(B.gF - B.gR, 2 * BKG.WB);
   if (!B.loop) B.pitch = damp(B.pitch, B.air ? -Math.atan2(B.vy, Math.max(4, hs)) * .55 : -slope, B.air ? 4 : 14, dt);
   let wt = 0; if (B.ride && !B.air && c.thr > .85 && B.speed > .5 && B.speed < BK.top * .5) wt = BK.wheelie * (1 - B.speed / (BK.top * .5));
@@ -702,7 +704,7 @@ if (BIKE.on || BIKE.city) setTimeout(() => { const draws = [];
   { const b = document.createElement('button'); b.textContent = 'BIKE: BRING IT TO ME'; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const B = BIKE, P = player; if (!B.root || B.ride) return;
       B.pos.set(P.pos.x + Math.sin(P.yaw) * 2.2, P.pos.y, P.pos.z + Math.cos(P.yaw) * 2.2); B.yaw = P.yaw; B.v.set(0, 0, 0); B.speed = 0; B.air = false; sfxSet('ui', .4, 1.1, 1.2); }); perfRow('BIKE', b); }
   bkTog('HEADLIGHT BEAM', 'beam'); bkTog('TAIL STREAKS', 'streaks'); bkTog('DRIFT', 'driftOn'); bkTog('ENGINE SOUND', 'eng'); bkTog('WHEELIE', 'whOn'); bkTog('CRASHES', 'crashOn'); bkTog('DRIVE-BY BUTTON', 'dbOn');
-  for (const [l, k, lo, hi, st, u] of [['TOP SPEED', 'top', 10, 45, 1, ' m/s'], ['ACCEL', 'acc', 4, 40, 1], ['BRAKE', 'brake', 6, 50, 2], ['STEER', 'steer', .8, 5, .1], ['STEER FALLOFF (fast)', 'steerFall', 0, .9, .05],
+  for (const [l, k, lo, hi, st, u] of [['BIKE TURN', 'turn', .3, 2, .05, 'x'], ['TURN GRIP (sideways g)', 'latG', .6, 4, .1, ' g'], ['TURN INERTIA', 'turnLag', 1, 15, .5], ['LEAN INERTIA', 'bankLag', 1, 15, .5], ['TOP SPEED', 'top', 10, 45, 1, ' m/s'], ['ACCEL', 'acc', 4, 40, 1], ['BRAKE', 'brake', 6, 50, 2], ['STEER', 'steer', .8, 5, .1], ['STEER FALLOFF (fast)', 'steerFall', 0, .9, .05],
     ['LEAN', 'lean', 0, 2, .1], ['LEAN MAX', 'leanMax', .2, 1.1, .05, ' rad'], ['GRIP', 'grip', 2, 30, 1], ['DRIFT GRIP', 'driftGrip', .5, 8, .1], ['DRIFT FROM', 'driftMin', 4, 30, 1, ' m/s'], ['DRIFT TURN', 'driftTurn', 1, 3, .1],
     ['BOOST x TOP', 'boost', 1, 2.5, .05], ['BOOST KICK', 'boostKick', 0, 20, 1, ' m/s'], ['BOOST TIME', 'boostT', .3, 3, .1, ' s'], ['BOOST COOLDOWN', 'boostCd', 0, 10, .5, ' s'], ['WHEELIE', 'wheelie', 0, .7, .02, ' rad'],
     ['GRAVITY', 'grav', 8, 40, 1], ['RAMP KICK', 'kick', .5, 2.5, .05, 'x'], ['WALL BOUNCE', 'bounce', 0, 1, .05], ['RAM DAMAGE', 'ram', .2, 6, .1], ['CAM DIST', 'camD', 3, 14, .2, ' m'], ['CAM HEIGHT', 'camH', 1, 8, .1, ' m'],
