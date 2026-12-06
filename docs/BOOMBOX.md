@@ -8,7 +8,7 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
 1. **The model as a modular kit** (build 1167, done).
 2. **Living parts** (build 1168, done).
 3. **The fold** (build 1172, done).
-4. **In game.** Throw the pad, it unfolds, pick a track, fold it up, pick the cube back up. Multiplayer enable / disable in perf.
+4. **In game** (build 1175, done, solo; others don't see the box yet).
 
 ## The kit (build 1)
 - **One rigid-skinned SkinnedMesh per material, sharing one skeleton.** Every vertex rides one bone at weight 1, so each piece moves on its own pivot and the whole box still draws in **3 calls**:
@@ -62,3 +62,22 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
 - **Perf MISC.** BOOMBOX FOLD (OPEN / CUBE), BOOMBOX FOLD CYCLE, BOOMBOX FOLD SOUND, BOOMBOX FOLD TIME.
 - **Cost.** About 8.2k tris with the lids, still 3 draws.
 - **Frames.** `node tools/bbxshot.mjs work/shots TURN:a.png:0 TURN:b.png:0.5` (the third field is f).
+
+## In game (build 4)
+- **Deploy.** Press **N**, or the **♫ MUSIC** button at the front of the HUD.
+  1. She tosses the folded cube about 1.7 m ahead. It flies in a tumbling arc.
+  2. It lands with a clunk and a bounce, turns to face her, and unfolds. The fold timeline runs over `BBG.dur` seconds.
+- **The track panel.** It opens while she is within `BBG.near` m (3.2 m) of the open box.
+  - One card per `MUSN` song, with `musCover` art.
+  - ◀◀ / ▶❚❚ / ▶▶, plus FOLD and ✕. ✕ hides the panel until she walks off and comes back.
+  - It calls the 10d player directly: `musPick` / `musToggle` / `musPlaying` / `MUSIC.i`. Picks are local, per phone. It never ducks the music.
+  - `MUSS.boxOpen` is set while the box is open, for a future vibing idle.
+- **Fold.** FOLD, N again, the button again, or walking off past `BBG.far` m (14 m) all fold it. The cube then flies back to her hand and is gone.
+- **Perf MISC:**
+  - BOOMBOX IN GAME: the key and the button (saved as `jax.bbxg`).
+  - BOOMBOX MULTIPLAYER: allowed while online (saved as `jax.bbxmp`). When OFF and `NET.on`, the button hides and N does nothing.
+- **Not yet built:**
+  - Others seeing the box over the pose stream.
+  - A throw animation on the hero (it reuses `sfxThrow`).
+  - The safety bubble (MUSIC_STATION.md section 2).
+- **State.** `JAX.bbx.BBG` (st: off / fly / land / unfold / open / fold / ret).

@@ -286,7 +286,7 @@ function bbxSandbox() { if (BBX.built) return; BBX.built = true; const c = BBX.a
   console.log('boombox kit', K.tris, 'tris', K.draws, 'draws', K.ms, 'ms'); }
 let _bbxT = 0;
 function bbxFrame1() { const now = performance.now(), dt = Math.min(.05, _bbxT ? (now - _bbxT) / 1000 : 0); _bbxT = now; const K = BBX.kit; if (!K) return;
-  if (BBX.turn) BBX.spin += dt * .45; K.root.rotation.y = BBX.spin; if (BBX.tt) BBX.tt.rotation.y = BBX.spin;
+  if (BBX.sb) { if (BBX.turn) BBX.spin += dt * .45; K.root.rotation.y = BBX.spin; if (BBX.tt) BBX.tt.rotation.y = BBX.spin; }
   if (BBX.cycle) { BBX.cycT += dt; if (BBX.cycT > BBX.fDur + 2.2) { BBX.cycT = 0; BBX.fT = BBX.fT > .5 ? 0 : 1; } }
   const f0 = BBX.f; if (BBX.f !== BBX.fT) { const st = dt / BBX.fDur; BBX.f = BBX.fT > BBX.f ? Math.min(BBX.fT, BBX.f + st) : Math.max(BBX.fT, BBX.f - st); bbxFoldSfx(f0, BBX.f); }
   const ex = BBX.explode; if (ex !== BBX._ex || BBX.f !== BBX._f) { BBX._ex = ex; BBX._f = BBX.f; bbxFoldPose(K, BBX.f, ex); }
@@ -318,17 +318,69 @@ function bbxFoldUI() { if (BBX.ui || !document.body) return; const el = document
   for (const ev of ['pointerdown', 'pointermove', 'touchstart', 'touchmove']) r.addEventListener(ev, e => e.stopPropagation());
   r.addEventListener('input', () => { BBX.cycle = false; const v = r.value / 1000; bbxFoldSfx(BBX.f, v); BBX.f = BBX.fT = v; });
   setInterval(() => { if (document.activeElement !== r) r.value = Math.round(BBX.f * 1000); }, 100); }
-function boomboxTick(dt) { if (BBX.sb) try { bbxFoldUI(); } catch (e) {} if (!BBX.sb) return; try { bbxSandbox(); if (typeof DBG !== 'undefined') { if (BBX.view !== 'FREE') DBG.camHook = bbxCam; else if (DBG.camHook === bbxCam) DBG.camHook = null; } } catch (e) { if (!BBX.err++) console.warn('boombox', e); } }
+// ================================================================ IN GAME (build 4): THROW -> UNFOLD -> PICK A TRACK -> FOLD -> CATCH
+// N (keyboard) or the MUSIC button in the HUD: she tosses the folded cube ~1.7 m ahead (an arc, tumbling); it lands (clunk), turns to face her and UNFOLDS
+// (the fold timeline, BBG.dur s). Open + her within BBG.near m = the track panel (MUSN cards with musCover art, PREV / PLAY / NEXT, FOLD, close). FOLD (the
+// panel, N again, the button again, or walking off past BBG.far m) folds it; the cube then flies back to her hand and is gone. The music itself is the
+// 10d player (musPick / musToggle): picks are local, per phone (docs/MUSIC_STATION.md section 2). Others don't see the box yet (needs the pose stream).
+// Perf MISC: BOOMBOX IN GAME (the button + key), BOOMBOX MULTIPLAYER (allowed while online), BOOMBOX FOLD TIME etc. JAX.bbx.BBG.
+const BBG = { on: (() => { try { return localStorage.getItem('jax.bbxg') !== '0'; } catch (e) { return true; } })(), mp: (() => { try { return localStorage.getItem('jax.bbxmp') !== '0'; } catch (e) { return true; } })(),
+  st: 'off', t: 0, a: new THREE.Vector3(), b: new THREE.Vector3(), yaw: 0, near: 3.2, far: 14, dur: 2.6, panel: null, closed: false, btn: null, inited: false };
+function bbgSave() { try { localStorage.setItem('jax.bbxg', BBG.on ? '1' : '0'); localStorage.setItem('jax.bbxmp', BBG.mp ? '1' : '0'); } catch (e) {} }
+function bbgAllowed() { if (!BBG.on || BBX.sb) return false; if (typeof selecting !== 'undefined' && selecting) return false; if (!BBG.mp && typeof NET !== 'undefined' && NET.on) return false; return true; }
+function bbgKit() { if (BBX.kit) return BBX.kit; const K = bbxKit(); BBX.kit = K; K.root.visible = false; scene.add(K.root); K.meshes.body.onBeforeRender = () => bbxFrame1(); BBX.f = BBX.fT = 0; BBX._f = -1; return K; }
+function bbgHand(v) { const hb = typeof handBone === 'function' && handBone(); if (hb) hb.getWorldPosition(v); else v.copy(player.pos).y += 1.2; return v; }
+/* the button: N or the HUD MUSIC button */
+function bbgPress() { if (!bbgAllowed() && BBG.st === 'off') return; if (BBG.st === 'off') bbgThrow(); else if (BBG.st === 'open' || BBG.st === 'unfold') bbgFold(); }
+function bbgThrow() { const K = bbgKit(), P = player.pos, fx = Math.sin(player.yaw), fz = Math.cos(player.yaw); bbgHand(BBG.a); let x = P.x + fx * 1.7, z = P.z + fz * 1.7, y = P.y;
+  try { const g = groundUnder(x, z, P.y + 1.2); if (g > P.y - 3) y = g; } catch (e) {} BBG.b.set(x, y, z); BBG.yaw = player.yaw + Math.PI; BBX.f = BBX.fT = 0; BBX._f = -1; BBX.fDur = BBG.dur;
+  K.root.visible = true; K.root.position.copy(BBG.a); BBG.st = 'fly'; BBG.t = 0; BBG.closed = false; try { if (typeof sfxThrow === 'function') sfxThrow(); } catch (e) {} }
+function bbgFold() { BBX.fT = 0; BBG.st = 'fold'; bbgPanel(false); }
+function bbgTick(dt) { if (!BBG.inited) bbgInit(); const K = BBX.kit; if (BBG.btn) BBG.btn.style.display = bbgAllowed() || BBG.st !== 'off' ? '' : 'none';
+  if (BBG.st === 'off' || !K) return; const R = K.root;
+  if (typeof selecting !== 'undefined' && selecting) { BBG.st = 'off'; R.visible = false; bbgPanel(false); return; }
+  BBG.t += dt; const P = player.pos, d = Math.hypot(R.position.x - P.x, R.position.z - P.z);
+  if (BBG.st === 'fly') { const k = Math.min(1, BBG.t / .55); R.position.lerpVectors(BBG.a, BBG.b, k); R.position.y += Math.sin(k * Math.PI) * .7; R.rotation.set(k * 6.3 * (1 - k * .0), BBG.yaw + (1 - k) * 4, 0);
+    if (k >= 1) { R.position.copy(BBG.b); R.rotation.set(0, BBG.yaw, 0); BBG.st = 'land'; BBG.t = 0; bbxTone('clunk', 1); } }
+  else if (BBG.st === 'land') { R.position.y = BBG.b.y + Math.abs(Math.sin(BBG.t * 14)) * .06 * Math.max(0, 1 - BBG.t * 3); if (BBG.t > .45) { BBG.st = 'unfold'; BBX.fT = 1; } }
+  else if (BBG.st === 'unfold') { if (BBX.f >= 1) BBG.st = 'open'; }
+  else if (BBG.st === 'open') { const want = d < BBG.near && !BBG.closed; if (d > BBG.near + 1.5) BBG.closed = false; bbgPanel(want); if (d > BBG.far) bbgFold(); }
+  else if (BBG.st === 'fold') { if (BBX.f <= 0) { BBG.st = 'ret'; BBG.t = 0; BBG.a.copy(R.position); } }
+  else if (BBG.st === 'ret') { const k = Math.min(1, BBG.t / .45); bbgHand(BBG.b); R.position.lerpVectors(BBG.a, BBG.b, k * k); R.position.y += Math.sin(k * Math.PI) * .5; R.rotation.y += dt * 9; R.scale.setScalar(BBX.S * (1 - k * .6));
+    if (k >= 1) { R.visible = false; R.scale.setScalar(BBX.S); BBG.st = 'off'; bbxTone('latch', .8); } }
+  try { if (typeof MUSS !== 'undefined') MUSS.boxOpen = BBG.st === 'open'; } catch (e) {} }
+/* the track panel: a strip at the bottom (no CSS filter), MUSN cards + the transport + FOLD + close */
+function bbgPanel(show) { let el = BBG.panel; if (!show) { if (el) el.style.display = 'none'; return; } if (typeof MUSN === 'undefined') return;
+  if (!el) { el = BBG.panel = document.createElement('div'); el.id = 'bbxpanel'; const st = document.createElement('style');
+    st.textContent = '#bbxpanel { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 10px); transform: translateX(-50%); z-index: 31; width: min(94vw, 520px); background: rgba(22,8,24,.86); border: 1px solid #ff2fc4; border-radius: 12px; padding: 8px; font: 700 11px system-ui, sans-serif; color: #fff; }'
+      + '#bbxpanel .bbr { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; } #bbxpanel .bbc { flex: 0 0 auto; width: 82px; background: #2a1028; border: 1px solid #5a2a52; border-radius: 8px; padding: 4px; text-align: center; }'
+      + '#bbxpanel .bbc.on { border-color: #36eeff; } #bbxpanel .bbc canvas { width: 72px; height: 72px; border-radius: 6px; display: block; margin: 0 auto 3px; } #bbxpanel .bbc small { display: block; color: #f6a8d8; font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }'
+      + '#bbxpanel .bbt { display: flex; gap: 6px; justify-content: center; } #bbxpanel button { font: 800 12px system-ui, sans-serif; color: #fff; background: #3a1834; border: 1px solid #ff2fc4; border-radius: 7px; padding: 7px 12px; } #bbxpanel .bbx { position: absolute; right: 6px; top: -30px; }'
+      + '#bbxpanel .bbn { text-align: center; margin: 2px 0 6px; color: #36eeff; letter-spacing: .5px; }';
+    document.head.appendChild(st); el.innerHTML = '<button class="bbx" data-k="x">✕</button><div class="bbr"></div><div class="bbn"></div><div class="bbt"><button data-k="p">◀◀</button><button data-k="t">▶ ❚❚</button><button data-k="n">▶▶</button><button data-k="f">FOLD</button></div>';
+    for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'touchstart', 'touchmove', 'touchend']) el.addEventListener(ev, e => e.stopPropagation());
+    el.addEventListener('pointerdown', e => { const b = e.target.closest('button'), c = e.target.closest('.bbc'); e.preventDefault(); try { if (typeof sfxSet === 'function') sfxSet('ui', .5, 1.1, 1.2); } catch (er) {}
+      if (c) musPick(+c.dataset.i, true); else if (b) { const k = b.dataset.k; if (k === 'p') musPick(MUSIC.i - 1, true); else if (k === 'n') musPick(MUSIC.i + 1, true); else if (k === 't') musToggle(); else if (k === 'f') bbgFold(); else if (k === 'x') { BBG.closed = true; bbgPanel(false); } } bbgPanelSync(); });
+    document.body.appendChild(el); }
+  if (el.dataset.n != MUSN.length) { const r = el.querySelector('.bbr'); r.innerHTML = ''; MUSN.forEach((T, i) => { const c = document.createElement('div'); c.className = 'bbc'; c.dataset.i = i; c.appendChild(musCover(T, 96)); const s1 = document.createElement('small'); s1.textContent = T.t; const s2 = document.createElement('small'); s2.textContent = T.by || ''; c.append(s1, s2); r.appendChild(c); }); el.dataset.n = MUSN.length; }
+  if (el.style.display !== 'block') { el.style.display = 'block'; } bbgPanelSync(); }
+function bbgPanelSync() { const el = BBG.panel; if (!el || typeof MUSN === 'undefined') return; const T = MUSN[MUSIC.i] || {}; el.querySelector('.bbn').textContent = (musPlaying() ? '♪ ' : '❚❚ ') + (T.t || '') + (T.by ? '  ·  ' + T.by : '');
+  el.querySelectorAll('.bbc').forEach(c => c.classList.toggle('on', +c.dataset.i === MUSIC.i)); }
+function bbgInit() { BBG.inited = true; addEventListener('keydown', e => { if (e.code === 'KeyN' && !e.repeat && !(e.target && /INPUT|TEXTAREA/.test(e.target.tagName))) bbgPress(); });
+  const hud = document.getElementById('hud'); if (hud) { const b = document.createElement('button'); b.id = 'bbxbtn'; b.textContent = '♫ MUSIC'; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); bbgPress(); }); hud.insertBefore(b, hud.firstChild); BBG.btn = b; } }
+function boomboxTick(dt) { if (BBX.sb) try { bbxFoldUI(); } catch (e) {} if (!BBX.sb) { try { bbgTick(dt); } catch (e) { if (!BBX.err++) console.warn('boombox game', e); } return; } try { bbxSandbox(); if (typeof DBG !== 'undefined') { if (BBX.view !== 'FREE') DBG.camHook = bbxCam; else if (DBG.camHook === bbxCam) DBG.camHook = null; } } catch (e) { if (!BBX.err++) console.warn('boombox', e); } }
 setTimeout(() => { if (typeof perfRow !== 'function') return;
   const sw = (lbl, get, set) => { const b = document.createElement('button'), lb = () => b.textContent = lbl + ' ' + get(); lb(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); set(); lb(); }); perfRow('MISC', b); };
   sw('BOOMBOX TURNTABLE', () => BBX.turn ? 'ON' : 'OFF', () => { BBX.turn = !BBX.turn; });
   sw('BOOMBOX VIEW', () => BBX.view, () => { const V = ['TURN', 'FRONT', 'FREE']; BBX.view = V[(V.indexOf(BBX.view) + 1) % V.length]; if (BBX.view === 'FRONT') { BBX.turn = false; BBX.spin = 0; } });
   sw('BOOMBOX LIVE', () => BBX.live ? 'ON' : 'OFF', () => { BBX.live = !BBX.live; });
   sw('BOOMBOX DEMO BEAT', () => BBX.demo ? 'ON' : 'OFF', () => { BBX.demo = !BBX.demo; });
+  sw('BOOMBOX IN GAME', () => BBG.on ? 'ON' : 'OFF', () => { BBG.on = !BBG.on; bbgSave(); if (!BBG.on && BBG.st !== 'off') bbgFold(); });
+  sw('BOOMBOX MULTIPLAYER', () => BBG.mp ? 'ON' : 'OFF', () => { BBG.mp = !BBG.mp; bbgSave(); });
   sw('BOOMBOX FOLD', () => BBX.fT > .5 ? 'OPEN' : 'CUBE', () => { BBX.cycle = false; BBX.fT = BBX.fT > .5 ? 0 : 1; });
   sw('BOOMBOX FOLD CYCLE', () => BBX.cycle ? 'ON' : 'OFF', () => { BBX.cycle = !BBX.cycle; });
   sw('BOOMBOX FOLD SOUND', () => BBXS.on ? 'ON' : 'OFF', () => { BBXS.on = !BBXS.on; });
   sw('BOOMBOX FOLD TIME', () => BBX.fDur.toFixed(1) + ' s', () => { const T = [2.2, 3.4, 5, 8]; BBX.fDur = T[(T.indexOf(BBX.fDur) + 1) % T.length]; });
   sw('BOOMBOX PIECES', () => BBX.explode ? 'EXPLODED' : 'ASSEMBLED', () => { BBX.explode = BBX.explode ? 0 : 1; });
   const d = document.createElement('button'); d.textContent = 'BOOMBOX (?sb=boombox)'; d.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); location.href = './index.html?sb=boombox&go=1'; }); perfRow('MISC', d);
-  if (window.JAX) window.JAX.bbx = { BBX, BBXS, bbxKit, bbxPose, bbxFoldPose }; }, 0);
+  if (window.JAX) window.JAX.bbx = { BBX, BBXS, BBG, bbgPress, bbxKit, bbxPose, bbxFoldPose }; }, 0);
