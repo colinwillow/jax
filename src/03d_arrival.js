@@ -179,3 +179,17 @@ setTimeout(() => { const b = document.createElement('button'); arrSet.lbl = () =
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); arrSet(ARR.modes[(ARR.modes.indexOf(ARR.mode) + 1) % ARR.modes.length]); sfxSet('ui', .5, 1.1, 1.2); });
   if (typeof perfRow === 'function') perfRow('LOOK', b); else { const row = document.querySelector('#perf .prow'); if (row) row.appendChild(b); }
   if (window.JAX) window.JAX.arrival = { ARR, look: arrLook, set: arrSet, kick: (x, y, z, pw, R) => arrKick(new THREE.Vector3(x, y, z), pw, R) }; }, 0);
+// ---- (the heat hunt, Colin Dec 6: "the phone gets HOT") THE ARRIVAL PIECE SLEEPS: profiled at ~1.5 ms of CPU EVERY frame (2,840 verts CPU-skinned + a spring
+// each + the collider) wherever she was. Now: out of the camera's view and not near her -> it is skipped (its time banked); far (> ARRS.far m) -> every
+// ARRS.every-th frame with the banked time (the animation keeps its pace); near / on it -> every frame as before. Perf LOOK: ARRIVAL PIECE SLEEP.
+const ARRS = { on: true, far: 60, every: 3, acc: 0, k: 0, skipped: 0, ran: 0 }; try { if (localStorage.getItem('jax.arrsleep') === '0') ARRS.on = false; } catch (e) {}
+const _arsF = new THREE.Frustum(), _arsM = new THREE.Matrix4(), _arsS = new THREE.Sphere(), _arsC = new THREE.Vector3();
+arrTick = (at => function (dt) { const A = ARR.cur; if (!ARRS.on || !A || !A.holder || ARR.mode === 'OFF' || selecting) return at.apply(this, arguments);
+  A.holder.getWorldPosition(_arsC); const P = player, d = Math.hypot(P.pos.x - _arsC.x, P.pos.z - _arsC.z), R = (ARR.W[ARR.mode] || 30) * .75, near = d < R + 12 || A.ride || A.phasing;
+  ARRS.acc += dt; if (near) { const t = ARRS.acc; ARRS.acc = 0; ARRS.ran++; return at.call(this, t); }
+  _arsM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); _arsF.setFromProjectionMatrix(_arsM); _arsS.set(_arsC, R + 6);
+  if (!_arsF.intersectsSphere(_arsS)) { ARRS.skipped++; if (ARRS.acc > 1) ARRS.acc = 1; return; } /* out of view: asleep */
+  if (d > ARRS.far && ++ARRS.k % ARRS.every) { ARRS.skipped++; return; } /* far: a third of the frames */
+  const t = Math.min(ARRS.acc, .2); ARRS.acc = 0; ARRS.ran++; return at.call(this, t); })(arrTick);
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'ARRIVAL PIECE SLEEP: ' + (ARRS.on ? 'ON (off-screen / far it rests)' : 'OFF (every frame)'); lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ARRS.on = !ARRS.on; lb(); try { localStorage.setItem('jax.arrsleep', ARRS.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); if (window.JAX) window.JAX.ARRS = ARRS; }, 0);

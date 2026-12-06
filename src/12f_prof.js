@@ -2,7 +2,7 @@
 // completely optimized"). Rides the existing per-system timers (10 SYS / sysW): JAX.prof.start() then JAX.prof.report() = per-system ms per frame (sorted),
 // the CPU / frame-time spread (avg, p95, worst), draws + triangles (avg), the frames over 33 ms. Headless runs use it; the FPS chip shows the same draws / tris.
 const PROF2 = { on: false, n: 0, sys: new Map(), cpu: [], fr: [], calls: 0, tris: 0, t0: 0, last: 0 };
-try { netStep = sysW('netStep', netStep); } catch (e) {} try { enTick = sysW('enTick', enTick); } catch (e) {} try { rshTick = sysW('rshTick', rshTick); } catch (e) {} try { wmelFxTick = sysW('wmelFxTick', wmelFxTick); } catch (e) {} try { mwpTick = sysW('mwpTick', mwpTick); } catch (e) {}
+try { netStep = sysW('netStep', netStep); } catch (e) {} try { enTick = sysW('enTick', enTick); } catch (e) {} try { rshTick = sysW('rshTick', rshTick); } catch (e) {} try { wmelFxTick = sysW('wmelFxTick', wmelFxTick); } catch (e) {} try { mwpTick = sysW('mwpTick', mwpTick); } catch (e) {} for (const k of ['arrTick', 'wsTick', 'warpFollow', 'warpSweep', 'warpLocal']) try { eval(k + ' = sysW("' + k + '", ' + k + ')'); } catch (e) {}
 sysFrameEnd = (fe => function (cpu) { if (PROF2.on) { const now = performance.now(); PROF2.n++; for (const [k, v] of SYS.f) PROF2.sys.set(k, (PROF2.sys.get(k) || 0) + v); PROF2.cpu.push(cpu); if (PROF2.last) PROF2.fr.push(now - PROF2.last); PROF2.last = now;
     const i = renderer.info.render; PROF2.calls += i.calls; PROF2.tris += i.triangles; } return fe.apply(this, arguments); })(sysFrameEnd);
 setTimeout(() => { if (window.JAX) window.JAX.prof = { start: () => { Object.assign(PROF2, { on: true, n: 0, sys: new Map(), cpu: [], fr: [], calls: 0, tris: 0, t0: performance.now(), last: 0 }); },
