@@ -97,7 +97,7 @@ Four ways to get things, each with one job:
 **1. POINTS in play.** Doing something cool scores points, each event with its own value, and a floating callout like Rocket League's
 "SAVE +50" (big, short, stacked if several land at once). All values live in ONE table, `SCORE_EVENTS` (id, name, value, cap per run),
 so tuning is one place. **One event bus:** every score event is a window `cy:score` CustomEvent, detail `{ id, mode, t, ... }`
-(ROBUGS already fires robugs_start / robugs_round_reached / robugs_kill / robugs_wave_cleared / robugs_run_over / coop_revive, build 1007,
+(ROBUGS already fires robugs_start / robugs_round_reached / robugs_kill / robugs_wave_cleared / robugs_run_over / robugs_card / coop_revive, builds 1007-1009,
 table in docs/COOP.md); the scorer listens there and looks the id up in SCORE_EVENTS. First set (values to tune):
 
 | id | callout | value |
