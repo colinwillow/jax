@@ -25,33 +25,117 @@ grant select on table public.items to anon, authenticated;
 
 -- (build 988) NOT FOR SALE: never in the shop rotation or a crate pool; only a gift code or a direct gift gives it
 alter table public.items add column if not exists not_for_sale boolean not null default false;
-insert into public.items (id, slot, name, rarity, series, not_for_sale) values
-  ('slide_stock', 'slide', 'PLASMA', 'stock', null, false),
-  ('slide_ember', 'slide', 'EMBER', 'rare', 'neon', false),
-  ('slide_toxic', 'slide', 'TOXIC', 'rare', 'toxic', false),
-  ('melee_stock', 'melee', 'PLASMA', 'stock', null, false),
-  ('melee_gold', 'melee', 'GOLD', 'rare', 'neon', false),
-  ('melee_toxic', 'melee', 'TOXIC', 'rare', 'toxic', false),
-  ('jetpack_stock', 'jetpack', 'PLASMA', 'stock', null, false),
-  ('jetpack_ember', 'jetpack', 'EMBER', 'rare', 'neon', false),
-  ('jetpack_toxic', 'jetpack', 'TOXIC', 'rare', 'toxic', false),
-  ('jetfeet_stock', 'jetfeet', 'PLASMA', 'stock', null, false),
-  ('jetfeet_ember', 'jetfeet', 'EMBER', 'rare', 'neon', false),
-  ('jetfeet_violet', 'jetfeet', 'VIOLET', 'rare', 'toxic', false),
-  ('grind_stock', 'grind', 'PLASMA', 'stock', null, false),
-  ('grind_ember', 'grind', 'EMBER', 'rare', 'neon', false),
-  ('head_none', 'head', 'NONE', 'stock', null, false),
-  ('hat_top', 'head', 'TOP HAT', 'very rare', 'neon', false),
-  ('back_none', 'back', 'NONE', 'stock', null, false),
-  ('cape_neon', 'back', 'NEON CAPE', 'import', 'neon', false),
-  ('cape_founder', 'back', 'FOUNDER CAPE', 'black market', null, true),
-  ('feet_none', 'feet', 'NONE', 'stock', null, false),
-  ('boots_mag', 'feet', 'MAG BOOTS', 'very rare', 'neon', false),
-  ('weapon_none', 'weapon', 'FISTS / BLADE', 'stock', null, false),
-  ('weapon_sledge', 'weapon', 'SLEDGEHAMMER', 'exotic', 'neon', false),
-  ('hitstyle_none', 'hitstyle', 'ARCADE', 'stock', null, false),
-  ('hitstyle_brawler', 'hitstyle', 'BRAWLER', 'rare', 'neon', false)
-on conflict (id) do update set slot = excluded.slot, name = excluded.name, rarity = excluded.rarity, series = excluded.series, not_for_sale = excluded.not_for_sale;
+-- (build 1003) VARIANTS: a finish of a base item is its own row ('hat_top:chrome'): base_id + finish
+alter table public.items add column if not exists base_id text;
+alter table public.items add column if not exists finish text;
+insert into public.items (id, slot, name, rarity, series, not_for_sale, base_id, finish) values
+  ('slide_stock', 'slide', 'PLASMA', 'stock', null, false, null, null),
+  ('slide_ember', 'slide', 'EMBER', 'rare', 'neon', false, null, null),
+  ('slide_toxic', 'slide', 'TOXIC', 'rare', 'toxic', false, null, null),
+  ('melee_stock', 'melee', 'PLASMA', 'stock', null, false, null, null),
+  ('melee_gold', 'melee', 'GOLD', 'rare', 'neon', false, null, null),
+  ('melee_toxic', 'melee', 'TOXIC', 'rare', 'toxic', false, null, null),
+  ('jetpack_stock', 'jetpack', 'PLASMA', 'stock', null, false, null, null),
+  ('jetpack_ember', 'jetpack', 'EMBER', 'rare', 'neon', false, null, null),
+  ('jetpack_toxic', 'jetpack', 'TOXIC', 'rare', 'toxic', false, null, null),
+  ('jetfeet_stock', 'jetfeet', 'PLASMA', 'stock', null, false, null, null),
+  ('jetfeet_ember', 'jetfeet', 'EMBER', 'rare', 'neon', false, null, null),
+  ('jetfeet_violet', 'jetfeet', 'VIOLET', 'rare', 'toxic', false, null, null),
+  ('grind_stock', 'grind', 'PLASMA', 'stock', null, false, null, null),
+  ('grind_ember', 'grind', 'EMBER', 'rare', 'neon', false, null, null),
+  ('head_none', 'head', 'NONE', 'stock', null, false, null, null),
+  ('hat_top', 'head', 'TOP HAT', 'very rare', 'neon', false, null, null),
+  ('back_none', 'back', 'NONE', 'stock', null, false, null, null),
+  ('cape_neon', 'back', 'NEON CAPE', 'import', 'neon', false, null, null),
+  ('cape_founder', 'back', 'FOUNDER CAPE', 'black market', null, true, null, null),
+  ('feet_none', 'feet', 'NONE', 'stock', null, false, null, null),
+  ('boots_mag', 'feet', 'MAG BOOTS', 'very rare', 'neon', false, null, null),
+  ('weapon_none', 'weapon', 'FISTS / BLADE', 'stock', null, false, null, null),
+  ('weapon_sledge', 'weapon', 'SLEDGEHAMMER', 'exotic', 'neon', false, null, null),
+  ('hitstyle_none', 'hitstyle', 'ARCADE', 'stock', null, false, null, null),
+  ('hitstyle_brawler', 'hitstyle', 'BRAWLER', 'rare', 'neon', false, null, null),
+  ('slide_stock:crimson', 'slide', 'PLASMA · CRIMSON', 'rare', 'neon', false, 'slide_stock', 'crimson'),
+  ('slide_stock:cobalt', 'slide', 'PLASMA · COBALT', 'rare', 'neon', false, 'slide_stock', 'cobalt'),
+  ('slide_stock:lime', 'slide', 'PLASMA · LIME', 'rare', 'neon', false, 'slide_stock', 'lime'),
+  ('slide_stock:gold', 'slide', 'PLASMA · GOLD', 'very rare', 'neon', false, 'slide_stock', 'gold'),
+  ('slide_stock:chrome', 'slide', 'PLASMA · CHROME', 'very rare', 'neon', false, 'slide_stock', 'chrome'),
+  ('slide_stock:neon', 'slide', 'PLASMA · NEON', 'very rare', 'neon', false, 'slide_stock', 'neon'),
+  ('slide_stock:holo', 'slide', 'PLASMA · HOLO', 'import', 'neon', false, 'slide_stock', 'holo'),
+  ('slide_stock:toxic', 'slide', 'PLASMA · TOXIC', 'very rare', 'neon', false, 'slide_stock', 'toxic'),
+  ('slide_stock:void', 'slide', 'PLASMA · VOID', 'import', 'neon', false, 'slide_stock', 'void'),
+  ('melee_stock:crimson', 'melee', 'PLASMA · CRIMSON', 'rare', 'neon', false, 'melee_stock', 'crimson'),
+  ('melee_stock:cobalt', 'melee', 'PLASMA · COBALT', 'rare', 'neon', false, 'melee_stock', 'cobalt'),
+  ('melee_stock:lime', 'melee', 'PLASMA · LIME', 'rare', 'neon', false, 'melee_stock', 'lime'),
+  ('melee_stock:gold', 'melee', 'PLASMA · GOLD', 'very rare', 'neon', false, 'melee_stock', 'gold'),
+  ('melee_stock:chrome', 'melee', 'PLASMA · CHROME', 'very rare', 'neon', false, 'melee_stock', 'chrome'),
+  ('melee_stock:neon', 'melee', 'PLASMA · NEON', 'very rare', 'neon', false, 'melee_stock', 'neon'),
+  ('melee_stock:holo', 'melee', 'PLASMA · HOLO', 'import', 'neon', false, 'melee_stock', 'holo'),
+  ('melee_stock:toxic', 'melee', 'PLASMA · TOXIC', 'very rare', 'neon', false, 'melee_stock', 'toxic'),
+  ('melee_stock:void', 'melee', 'PLASMA · VOID', 'import', 'neon', false, 'melee_stock', 'void'),
+  ('jetpack_stock:crimson', 'jetpack', 'PLASMA · CRIMSON', 'rare', 'neon', false, 'jetpack_stock', 'crimson'),
+  ('jetpack_stock:cobalt', 'jetpack', 'PLASMA · COBALT', 'rare', 'neon', false, 'jetpack_stock', 'cobalt'),
+  ('jetpack_stock:lime', 'jetpack', 'PLASMA · LIME', 'rare', 'neon', false, 'jetpack_stock', 'lime'),
+  ('jetpack_stock:gold', 'jetpack', 'PLASMA · GOLD', 'very rare', 'neon', false, 'jetpack_stock', 'gold'),
+  ('jetpack_stock:chrome', 'jetpack', 'PLASMA · CHROME', 'very rare', 'neon', false, 'jetpack_stock', 'chrome'),
+  ('jetpack_stock:neon', 'jetpack', 'PLASMA · NEON', 'very rare', 'neon', false, 'jetpack_stock', 'neon'),
+  ('jetpack_stock:holo', 'jetpack', 'PLASMA · HOLO', 'import', 'neon', false, 'jetpack_stock', 'holo'),
+  ('jetpack_stock:toxic', 'jetpack', 'PLASMA · TOXIC', 'very rare', 'neon', false, 'jetpack_stock', 'toxic'),
+  ('jetpack_stock:void', 'jetpack', 'PLASMA · VOID', 'import', 'neon', false, 'jetpack_stock', 'void'),
+  ('jetfeet_stock:crimson', 'jetfeet', 'PLASMA · CRIMSON', 'rare', 'neon', false, 'jetfeet_stock', 'crimson'),
+  ('jetfeet_stock:cobalt', 'jetfeet', 'PLASMA · COBALT', 'rare', 'neon', false, 'jetfeet_stock', 'cobalt'),
+  ('jetfeet_stock:lime', 'jetfeet', 'PLASMA · LIME', 'rare', 'neon', false, 'jetfeet_stock', 'lime'),
+  ('jetfeet_stock:gold', 'jetfeet', 'PLASMA · GOLD', 'very rare', 'neon', false, 'jetfeet_stock', 'gold'),
+  ('jetfeet_stock:chrome', 'jetfeet', 'PLASMA · CHROME', 'very rare', 'neon', false, 'jetfeet_stock', 'chrome'),
+  ('jetfeet_stock:neon', 'jetfeet', 'PLASMA · NEON', 'very rare', 'neon', false, 'jetfeet_stock', 'neon'),
+  ('jetfeet_stock:holo', 'jetfeet', 'PLASMA · HOLO', 'import', 'neon', false, 'jetfeet_stock', 'holo'),
+  ('jetfeet_stock:toxic', 'jetfeet', 'PLASMA · TOXIC', 'very rare', 'neon', false, 'jetfeet_stock', 'toxic'),
+  ('jetfeet_stock:void', 'jetfeet', 'PLASMA · VOID', 'import', 'neon', false, 'jetfeet_stock', 'void'),
+  ('grind_stock:crimson', 'grind', 'PLASMA · CRIMSON', 'rare', 'neon', false, 'grind_stock', 'crimson'),
+  ('grind_stock:cobalt', 'grind', 'PLASMA · COBALT', 'rare', 'neon', false, 'grind_stock', 'cobalt'),
+  ('grind_stock:lime', 'grind', 'PLASMA · LIME', 'rare', 'neon', false, 'grind_stock', 'lime'),
+  ('grind_stock:gold', 'grind', 'PLASMA · GOLD', 'very rare', 'neon', false, 'grind_stock', 'gold'),
+  ('grind_stock:chrome', 'grind', 'PLASMA · CHROME', 'very rare', 'neon', false, 'grind_stock', 'chrome'),
+  ('grind_stock:neon', 'grind', 'PLASMA · NEON', 'very rare', 'neon', false, 'grind_stock', 'neon'),
+  ('grind_stock:holo', 'grind', 'PLASMA · HOLO', 'import', 'neon', false, 'grind_stock', 'holo'),
+  ('grind_stock:toxic', 'grind', 'PLASMA · TOXIC', 'very rare', 'neon', false, 'grind_stock', 'toxic'),
+  ('grind_stock:void', 'grind', 'PLASMA · VOID', 'import', 'neon', false, 'grind_stock', 'void'),
+  ('hat_top:crimson', 'head', 'TOP HAT · CRIMSON', 'very rare', 'neon', false, 'hat_top', 'crimson'),
+  ('hat_top:cobalt', 'head', 'TOP HAT · COBALT', 'very rare', 'neon', false, 'hat_top', 'cobalt'),
+  ('hat_top:lime', 'head', 'TOP HAT · LIME', 'very rare', 'neon', false, 'hat_top', 'lime'),
+  ('hat_top:gold', 'head', 'TOP HAT · GOLD', 'import', 'neon', false, 'hat_top', 'gold'),
+  ('hat_top:chrome', 'head', 'TOP HAT · CHROME', 'import', 'neon', false, 'hat_top', 'chrome'),
+  ('hat_top:neon', 'head', 'TOP HAT · NEON', 'import', 'neon', false, 'hat_top', 'neon'),
+  ('hat_top:holo', 'head', 'TOP HAT · HOLO', 'exotic', 'neon', false, 'hat_top', 'holo'),
+  ('hat_top:toxic', 'head', 'TOP HAT · TOXIC', 'import', 'neon', false, 'hat_top', 'toxic'),
+  ('hat_top:void', 'head', 'TOP HAT · VOID', 'exotic', 'neon', false, 'hat_top', 'void'),
+  ('cape_neon:crimson', 'back', 'NEON CAPE · CRIMSON', 'import', 'neon', false, 'cape_neon', 'crimson'),
+  ('cape_neon:cobalt', 'back', 'NEON CAPE · COBALT', 'import', 'neon', false, 'cape_neon', 'cobalt'),
+  ('cape_neon:lime', 'back', 'NEON CAPE · LIME', 'import', 'neon', false, 'cape_neon', 'lime'),
+  ('cape_neon:gold', 'back', 'NEON CAPE · GOLD', 'exotic', 'neon', false, 'cape_neon', 'gold'),
+  ('cape_neon:chrome', 'back', 'NEON CAPE · CHROME', 'exotic', 'neon', false, 'cape_neon', 'chrome'),
+  ('cape_neon:neon', 'back', 'NEON CAPE · NEON', 'exotic', 'neon', false, 'cape_neon', 'neon'),
+  ('cape_neon:holo', 'back', 'NEON CAPE · HOLO', 'black market', 'neon', false, 'cape_neon', 'holo'),
+  ('cape_neon:toxic', 'back', 'NEON CAPE · TOXIC', 'exotic', 'neon', false, 'cape_neon', 'toxic'),
+  ('cape_neon:void', 'back', 'NEON CAPE · VOID', 'black market', 'neon', false, 'cape_neon', 'void'),
+  ('boots_mag:crimson', 'feet', 'MAG BOOTS · CRIMSON', 'very rare', 'neon', false, 'boots_mag', 'crimson'),
+  ('boots_mag:cobalt', 'feet', 'MAG BOOTS · COBALT', 'very rare', 'neon', false, 'boots_mag', 'cobalt'),
+  ('boots_mag:lime', 'feet', 'MAG BOOTS · LIME', 'very rare', 'neon', false, 'boots_mag', 'lime'),
+  ('boots_mag:gold', 'feet', 'MAG BOOTS · GOLD', 'import', 'neon', false, 'boots_mag', 'gold'),
+  ('boots_mag:chrome', 'feet', 'MAG BOOTS · CHROME', 'import', 'neon', false, 'boots_mag', 'chrome'),
+  ('boots_mag:neon', 'feet', 'MAG BOOTS · NEON', 'import', 'neon', false, 'boots_mag', 'neon'),
+  ('boots_mag:holo', 'feet', 'MAG BOOTS · HOLO', 'exotic', 'neon', false, 'boots_mag', 'holo'),
+  ('boots_mag:toxic', 'feet', 'MAG BOOTS · TOXIC', 'import', 'neon', false, 'boots_mag', 'toxic'),
+  ('boots_mag:void', 'feet', 'MAG BOOTS · VOID', 'exotic', 'neon', false, 'boots_mag', 'void'),
+  ('weapon_sledge:crimson', 'weapon', 'SLEDGEHAMMER · CRIMSON', 'exotic', 'neon', false, 'weapon_sledge', 'crimson'),
+  ('weapon_sledge:cobalt', 'weapon', 'SLEDGEHAMMER · COBALT', 'exotic', 'neon', false, 'weapon_sledge', 'cobalt'),
+  ('weapon_sledge:lime', 'weapon', 'SLEDGEHAMMER · LIME', 'exotic', 'neon', false, 'weapon_sledge', 'lime'),
+  ('weapon_sledge:gold', 'weapon', 'SLEDGEHAMMER · GOLD', 'black market', 'neon', false, 'weapon_sledge', 'gold'),
+  ('weapon_sledge:chrome', 'weapon', 'SLEDGEHAMMER · CHROME', 'black market', 'neon', false, 'weapon_sledge', 'chrome'),
+  ('weapon_sledge:neon', 'weapon', 'SLEDGEHAMMER · NEON', 'black market', 'neon', false, 'weapon_sledge', 'neon'),
+  ('weapon_sledge:holo', 'weapon', 'SLEDGEHAMMER · HOLO', 'black market', 'neon', false, 'weapon_sledge', 'holo'),
+  ('weapon_sledge:toxic', 'weapon', 'SLEDGEHAMMER · TOXIC', 'black market', 'neon', false, 'weapon_sledge', 'toxic'),
+  ('weapon_sledge:void', 'weapon', 'SLEDGEHAMMER · VOID', 'black market', 'neon', false, 'weapon_sledge', 'void')
+on conflict (id) do update set slot = excluded.slot, name = excluded.name, rarity = excluded.rarity, series = excluded.series, not_for_sale = excluded.not_for_sale, base_id = excluded.base_id, finish = excluded.finish;
 
 -- ---------------------------------------------------------------- shared: updated_at
 create or replace function public.touch_updated_at() returns trigger language plpgsql set search_path = '' as $$
@@ -85,6 +169,8 @@ create table if not exists public.inventory (
   primary key (user_id, item_id)
 );
 alter table public.inventory enable row level security;
+-- (build 1003) MODIFIERS on an owned copy: 'stat' (counts KOs while worn), 'glow1' / 'glow2' / 'glow3', 'anim' (animated). Never balance.
+alter table public.inventory add column if not exists mods text[] not null default '{}';
 drop policy if exists "inventory: read own" on public.inventory;
 create policy "inventory: read own" on public.inventory for select to authenticated using (user_id = (select auth.uid()));
 revoke all on table public.inventory from anon, authenticated;
@@ -391,6 +477,7 @@ create table if not exists public.codes (
   created_at timestamptz not null default now()
 );
 alter table public.codes enable row level security;
+alter table public.codes add column if not exists mods text[] not null default '{}';   -- (1003) modifiers for every item it gives, e.g. {anim,glow2}
 revoke all on table public.codes from anon, authenticated;
 create or replace function public.codes_upper() returns trigger language plpgsql set search_path = '' as $$
 begin new.code := upper(btrim(new.code)); return new; end; $$;
@@ -438,7 +525,7 @@ begin
   end if;
   if why is not null then insert into public.redeem_attempts (user_id, ok) values (uid, false); return jsonb_build_object('ok', false, 'reason', why); end if;
   select coalesce(array_agg(i.id), '{}') into got from public.items i where i.id = any (c.item_ids) and i.rarity <> 'stock';
-  insert into public.inventory (user_id, item_id, source) select uid, x, 'code' from unnest(got) x on conflict (user_id, item_id) do nothing;
+  insert into public.inventory (user_id, item_id, source, mods) select uid, x, 'code', c.mods from unnest(got) x on conflict (user_id, item_id) do update set mods = (select array(select distinct unnest(public.inventory.mods || excluded.mods)));
   if c.scrap > 0 then update public.profiles set scrap = scrap + c.scrap where id = uid; end if;
   update public.codes set uses = uses + 1 where code = k;
   insert into public.redemptions (user_id, code, item_ids, scrap) values (uid, k, got, c.scrap);
@@ -458,6 +545,7 @@ create table if not exists public.gifts (
   claimed_by uuid references auth.users (id) on delete set null
 );
 alter table public.gifts enable row level security;
+alter table public.gifts add column if not exists mods text[] not null default '{}';   -- (1003) modifiers for every item it gives
 revoke all on table public.gifts from anon, authenticated;
 create or replace function public.gifts_upper() returns trigger language plpgsql set search_path = '' as $$
 begin new.tag := upper(btrim(new.tag)); return new; end; $$;
@@ -471,7 +559,7 @@ begin
   select tag into t from public.profiles where id = uid; if t is null then return out; end if;
   for g in select * from public.gifts where tag = t and claimed_at is null order by id for update loop
     select coalesce(array_agg(i.id), '{}') into got from public.items i where i.id = any (g.item_ids) and i.rarity <> 'stock';
-    insert into public.inventory (user_id, item_id, source) select uid, x, 'gift' from unnest(got) x on conflict (user_id, item_id) do nothing;
+    insert into public.inventory (user_id, item_id, source, mods) select uid, x, 'gift', g.mods from unnest(got) x on conflict (user_id, item_id) do update set mods = (select array(select distinct unnest(public.inventory.mods || excluded.mods)));
     if g.scrap > 0 then update public.profiles set scrap = scrap + g.scrap where id = uid; end if;
     update public.gifts set claimed_at = now(), claimed_by = uid where id = g.id;
     out := out || jsonb_build_array(jsonb_build_object('items', to_jsonb(got), 'scrap', g.scrap, 'note', g.note));
@@ -484,4 +572,4 @@ revoke execute on function public.cos_claim_gifts() from public, anon;
 grant execute on function public.cos_redeem(text) to authenticated;
 grant execute on function public.cos_claim_gifts() to authenticated;
 
-select 'CYANIDE schema ready: ' || (select count(*) from public.items) || ' items (' || (select count(*) from public.items where not_for_sale) || ' not for sale), ' || (select count(*) from public.crate_series) || ' crate series, shop: ' || jsonb_array_length((public.cos_shop())->'daily') || ' daily + ' || jsonb_array_length((public.cos_shop())->'featured') || ' featured, gifts ready' as result;
+select 'CYANIDE schema ready: ' || (select count(*) from public.items) || ' items (' || (select count(*) from public.items where finish is not null) || ' finishes, ' || (select count(*) from public.items where not_for_sale) || ' not for sale), ' || (select count(*) from public.crate_series) || ' crate series, shop: ' || jsonb_array_length((public.cos_shop())->'daily') || ' daily + ' || jsonb_array_length((public.cos_shop())->'featured') || ' featured, gifts ready' as result;

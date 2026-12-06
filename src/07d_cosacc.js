@@ -21,28 +21,46 @@ const ACCM = {
   glow: new THREE.MeshStandardMaterial({ color: 0x220010, emissive: ACCS.accent, emissiveIntensity: 2.2, roughness: .4, toneMapped: false }),
   capeOut: new THREE.MeshStandardMaterial({ color: 0x17101f, roughness: .8, metalness: .05, side: THREE.FrontSide }),
   capeIn: new THREE.MeshStandardMaterial({ color: 0x7a0c4c, emissive: 0x2a0218, roughness: .7, side: THREE.BackSide }) };
-function accTopHat() { const g = new THREE.Group(), add = (geo, m, y) => { const o = new THREE.Mesh(geo, m); o.position.y = y; o.castShadow = true; g.add(o); return o; };
-  add(new THREE.CylinderGeometry(.168, .168, .012, 28), ACCM.dark, .006); /* the brim */
-  add(new THREE.CylinderGeometry(.104, .1, .17, 24), ACCM.dark, .095); /* the crown */
-  add(new THREE.CylinderGeometry(.103, .102, .028, 24, 1, true), ACCM.glow, .028); /* the neon band */
-  add(new THREE.CylinderGeometry(.106, .106, .006, 24), ACCM.trim, .18); /* the lid rim */
+// (1003) a FINISH's material set (+ a copy's GLOW tier / ANIMATED modifier): procedural PBR, so it reads the same on every hero (NEW-HERO rule).
+// Cached by finish + modifiers; animated glows are pulsed / hue-cycled each frame (accMatTick).
+ACCS.mats = {}; ACCS.animMats = [];
+function cosMats(it) { if (!it) return ACCM; const f = cosFinish(it), M = cosMods(it.id); if (!f && !M.glow && !M.anim) return ACCM;
+  const key = (f ? f.id : 'base') + ':' + M.glow + (M.anim ? 'a' : ''); if (ACCS.mats[key]) return ACCS.mats[key];
+  const P = f ? f.paint : {}, mk = (base, col, o = {}) => { let m; if (P.iri && (base === ACCM.dark || base === ACCM.trim)) m = new THREE.MeshPhysicalMaterial({ color: col, metalness: P.metal ?? .55, roughness: P.rough ?? .15, iridescence: 1, iridescenceIOR: 1.6, iridescenceThicknessRange: [180, 820], side: base.side });
+      else { m = base.clone(); if (col != null) m.color.setHex(col); if (P.metal != null) m.metalness = P.metal; if (P.rough != null) m.roughness = P.rough; } return Object.assign(m, o); };
+  const S = { dark: mk(ACCM.dark, f ? P.dark : null), trim: mk(ACCM.trim, f ? P.trim : null), darkD: mk(ACCM.darkD, f ? P.dark : null), glow: ACCM.glow.clone(),
+    capeOut: mk(ACCM.capeOut, f ? P.dark : null), capeIn: ACCM.capeIn.clone() };
+  if (f && P.darkGlow) { S.dark.emissive = new THREE.Color(P.glow).multiplyScalar(P.darkGlow); S.darkD.emissive = S.dark.emissive.clone(); }
+  if (f) { S.glow.emissive.setHex(P.glow); S.capeIn.color.setHex(P.glow).multiplyScalar(.35); S.capeIn.emissive.setHex(P.glow).multiplyScalar(.12); }
+  S.glow.emissiveIntensity = ((f && P.glowK) || 2.2) * (1 + .45 * M.glow); S.glowK0 = S.glow.emissiveIntensity;
+  if ((f && f.holo) || M.anim) { S.anim = { holo: !!(f && f.holo), speed: (f && f.speed) || .15, base: S.glow.emissive.clone() }; ACCS.animMats.push(S); }
+  return ACCS.mats[key] = S; }
+const _amH = {};
+function accMatTick() { const t = performance.now() / 1000; for (const S of ACCS.animMats) { const A = S.anim;
+    if (A.holo) { A.base.getHSL(_amH); S.glow.emissive.setHSL((_amH.h + t * A.speed) % 1, .9, .55); } else S.glow.emissive.copy(A.base);
+    S.glow.emissiveIntensity = S.glowK0 * (.75 + .45 * (.5 + .5 * Math.sin(t * 4.2))); } }
+function accTopHat(M = ACCM) { const g = new THREE.Group(), add = (geo, m, y) => { const o = new THREE.Mesh(geo, m); o.position.y = y; o.castShadow = true; g.add(o); return o; };
+  add(new THREE.CylinderGeometry(.168, .168, .012, 28), M.dark, .006); /* the brim */
+  add(new THREE.CylinderGeometry(.104, .1, .17, 24), M.dark, .095); /* the crown */
+  add(new THREE.CylinderGeometry(.103, .102, .028, 24, 1, true), M.glow, .028); /* the neon band */
+  add(new THREE.CylinderGeometry(.106, .106, .006, 24), M.trim, .18); /* the lid rim */
   g.userData.kind = 'tophat'; return g; }
-function accBoot() { const g = new THREE.Group(), add = (geo, m, x, y, z, sx = 1, sy = 1, sz = 1) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = true; g.add(o); return o; };
+function accBoot(M = ACCM) { const g = new THREE.Group(), add = (geo, m, x, y, z, sx = 1, sy = 1, sz = 1) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = true; g.add(o); return o; };
   /* unit boot: 1 wide, 1 tall (sole -> ankle top), 1 long, toe at +Z; scaled per frame to her foot */
-  add(new THREE.BoxGeometry(1.08, .14, 1.06), ACCM.trim, 0, .07, 0); /* the mag sole */
-  add(new THREE.BoxGeometry(1.1, .035, 1.08), ACCM.glow, 0, .155, 0); /* the glow strip */
-  add(new THREE.SphereGeometry(.5, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), ACCM.dark, 0, .16, .2, 1.02, .62, .62); /* the toe cap */
-  add(new THREE.BoxGeometry(.98, .5, .62), ACCM.dark, 0, .4, -.14); /* the upper */
-  add(new THREE.CylinderGeometry(.5, .52, .5, 18, 1, true), ACCM.darkD, 0, .82, -.2, 1, 1, .95); /* the cuff (open: two-sided) */
-  add(new THREE.TorusGeometry(.5, .045, 6, 18), ACCM.glow, 0, 1.06, -.2, 1, 1, .95).rotation.x = Math.PI / 2; /* the cuff ring */
+  add(new THREE.BoxGeometry(1.08, .14, 1.06), M.trim, 0, .07, 0); /* the mag sole */
+  add(new THREE.BoxGeometry(1.1, .035, 1.08), M.glow, 0, .155, 0); /* the glow strip */
+  add(new THREE.SphereGeometry(.5, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), M.dark, 0, .16, .2, 1.02, .62, .62); /* the toe cap */
+  add(new THREE.BoxGeometry(.98, .5, .62), M.dark, 0, .4, -.14); /* the upper */
+  add(new THREE.CylinderGeometry(.5, .52, .5, 18, 1, true), M.darkD, 0, .82, -.2, 1, 1, .95); /* the cuff (open: two-sided) */
+  add(new THREE.TorusGeometry(.5, .045, 6, 18), M.glow, 0, 1.06, -.2, 1, 1, .95).rotation.x = Math.PI / 2; /* the cuff ring */
   g.userData.kind = 'boot'; return g; }
 // ---- a CAPE: the cloth state + its two-sided mesh
-function capeMake(it) { const nx = CAPE.nx, ny = CAPE.ny, n = nx * ny, g = new THREE.BufferGeometry(), pos = new Float32Array(n * 3), uv = new Float32Array(n * 2), idx = [];
+function capeMake(it, M = ACCM) { const nx = CAPE.nx, ny = CAPE.ny, n = nx * ny, g = new THREE.BufferGeometry(), pos = new Float32Array(n * 3), uv = new Float32Array(n * 2), idx = [];
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const k = j * nx + i; uv[k * 2] = i / (nx - 1); uv[k * 2 + 1] = 1 - j / (ny - 1);
     if (i < nx - 1 && j < ny - 1) idx.push(k, k + nx, k + 1, k + 1, k + nx, k + nx + 1); }
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(idx);
-  const inM = it && it.lining ? (ACCM['lin' + it.lining] || (ACCM['lin' + it.lining] = Object.assign(ACCM.capeIn.clone(), {}))) : ACCM.capeIn; if (it && it.lining) { inM.color.setHex(it.lining); inM.emissive.setHex(it.lining).multiplyScalar(.25); } /* (988) a coloured lining (the FOUNDER CAPE: gold) */
-  const grp = new THREE.Group(), a = new THREE.Mesh(g, ACCM.capeOut), b = new THREE.Mesh(g, inM); for (const m of [a, b]) { m.frustumCulled = false; m.castShadow = true; grp.add(m); }
+  const inM = it && it.lining ? (M['lin' + it.lining] || (M['lin' + it.lining] = Object.assign(M.capeIn.clone(), {}))) : M.capeIn; if (it && it.lining) { inM.color.setHex(it.lining); inM.emissive.setHex(it.lining).multiplyScalar(.25); } /* (988) a coloured lining (the FOUNDER CAPE: gold) */
+  const grp = new THREE.Group(), a = new THREE.Mesh(g, M.capeOut), b = new THREE.Mesh(g, inM); for (const m of [a, b]) { m.frustumCulled = false; m.castShadow = true; grp.add(m); }
   return { grp, g, p: new Float32Array(n * 3), o: new Float32Array(n * 3), ok: false, last: new THREE.Vector3(), rest: { h: 0, v: 0 } }; }
 // the pinned top row in the world: across the shoulders on the BACK socket (socket +Y = backward, +Z = up)
 function capePins(C, S, w, out) { _acY.set(0, 1, 0).applyQuaternion(S.q); _acZ.set(0, 0, 1).applyQuaternion(S.q); _acX.crossVectors(_acY, _acZ);
@@ -80,12 +98,13 @@ function accSock(D, src, bone, name, out) { const S = attachBuild(src)[name]; if
 function accBone(src, bone, re) { const C = src._accB || (src._accB = {}); let f = C[re.source]; if (f === undefined) { f = null; src.scene.traverse(o => { if (!f && o.isBone && re.test(o.name)) f = o; }); C[re.source] = f; } return f ? bone(f) : null; } /* found once per hero */
 function accEquipOn(D, eq) { /* (re)build the pieces whose item changed */
   const want = { head: eq.head || 'head_none', back: eq.back || 'back_none', feet: eq.feet || 'feet_none' };
-  if (want.head !== D.eq.head) { if (D.hat) scene.remove(D.hat); D.hat = null; const it = cosItem(want.head); if (it && it.acc === 'tophat') { D.hat = accTopHat(); scene.add(D.hat); } }
-  if (want.back !== D.eq.back) { if (D.cape) scene.remove(D.cape.grp); D.cape = null; const it = cosItem(want.back); if (it && it.acc === 'cape') { D.cape = capeMake(it); scene.add(D.cape.grp); } }
-  if (want.feet !== D.eq.feet) { if (D.boots) for (const b of D.boots) scene.remove(b.o); D.boots = null; const it = cosItem(want.feet); if (it && it.acc === 'boots') { D.boots = [{ s: 'L' }, { s: 'R' }]; for (const b of D.boots) { b.o = accBoot(); scene.add(b.o); } } }
+  if (want.head !== D.eq.head) { if (D.hat) accDetach(D.hat); D.hat = null; const it = cosItem(want.head); if (it && it.acc === 'tophat') { D.hat = accTopHat(cosMats(it)); scene.add(D.hat); } }
+  if (want.back !== D.eq.back) { if (D.cape) accDetach(D.cape.grp); D.cape = null; const it = cosItem(want.back); if (it && it.acc === 'cape') { D.cape = capeMake(it, cosMats(it)); scene.add(D.cape.grp); } }
+  if (want.feet !== D.eq.feet) { if (D.boots) for (const b of D.boots) accDetach(b.o); D.boots = null; const it = cosItem(want.feet); if (it && it.acc === 'boots') { D.boots = [{ s: 'L' }, { s: 'R' }]; for (const b of D.boots) { b.o = accBoot(cosMats(it)); scene.add(b.o); } } }
   D.eq = want; }
+function accDetach(o) { if (o && o.parent) o.parent.remove(o); } /* (1003) from whichever scene it's in (the title stage or the game) */
 function accHide(D) { if (D.hat) D.hat.visible = false; if (D.cape) { D.cape.grp.visible = false; D.cape.ok = false; } if (D.boots) for (const b of D.boots) b.o.visible = false; }
-function accDrop(D) { if (!D) return; if (D.hat) scene.remove(D.hat); if (D.cape) scene.remove(D.cape.grp); if (D.boots) for (const b of D.boots) scene.remove(b.o); D.hat = D.cape = D.boots = null; D.eq = {}; }
+function accDrop(D) { if (!D) return; if (D.hat) accDetach(D.hat); if (D.cape) accDetach(D.cape.grp); if (D.boots) for (const b of D.boots) accDetach(b.o); D.hat = D.cape = D.boots = null; D.eq = {}; }
 const _acT = { p: new THREE.Vector3(), q: new THREE.Quaternion() }, _acT2 = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
 function accPlace(D, src, bone, root, dt) { root.updateMatrixWorld(true);
   if (D.hat) { const S = accSock(D, src, bone, 'headTop', _acT), hb = accBone(src, bone, /Head$/); D.hat.visible = !!S;
@@ -104,7 +123,7 @@ function accPlace(D, src, bone, root, dt) { root.updateMatrixWorld(true);
     capeTick(D.cape, S, D.body, dt); } }
 // ---- every frame (10, after the pose is final): HER
 function accTick(dt) { const rec = RECS[charId]; if (!ACCS.me) ACCS.me = accBody(); const D = ACCS.me;
-  weaponSkinTick(dt); /* (964) the melee weapon skin */ accEquipOn(D, COS.eq); for (const o of accObjs(D)) accStageIn(o); /* (965) on the title they ride the STAGE scene */
+  weaponSkinTick(dt); /* (964) the melee weapon skin */ accMatTick(); cosFxTick(); /* (1003) animated finishes / modifiers */ accEquipOn(D, COS.eq); for (const o of accObjs(D)) accStageIn(o); /* (965) on the title they ride the STAGE scene */
   if (!rec || !model || !model.visible) { accHide(D); return; } accPlace(D, rec, b => b, model, dt); if (typeof lockerTick === 'function') lockerTick(dt); /* (965) the locker's FX demo (08b) */ }
 // (965) the title draws its own STAGE scene (07 stage): her pieces move there while she is on it, and back to the game scene for play
 function accStageIn(o) { if (!o) return; const want = selecting && typeof stage !== 'undefined' ? stage : scene; if (o.parent !== want) want.add(o); }
@@ -147,16 +166,17 @@ function cosHitCheck() { const bad = []; for (const id in HITSTY) HITSTY[id].for
     for (const k of ['dmg', 'kb', 'up', 'hold', 'pre', 'post']) if (A[k] !== B[k]) bad.push(id + '#' + ix + '.' + k); if (!(B.t0 < B.a0 && B.a0 < B.hit && B.hit < B.a1 && B.a1 < B.end)) bad.push(id + '#' + ix + ' times'); });
   if (bad.length) console.warn('[cos] hit style power mismatch', bad); return bad; }
 setTimeout(() => { try { cosHitCheck(); if (window.JAX && window.JAX.cos) window.JAX.cos.hitCheck = cosHitCheck; } catch (e) { console.warn('[cos]', e); } }, 0);
-function accSledge() { const g = new THREE.Group(), add = (geo, m, y, sx = 1, sy = 1, sz = 1) => { const o = new THREE.Mesh(geo, m); o.position.y = y; o.scale.set(sx, sy, sz); o.castShadow = true; g.add(o); return o; };
-  add(new THREE.CylinderGeometry(.017, .02, .66, 10), ACCM.trim, .24); /* the haft: from below the fist up the thumb line */
-  add(new THREE.CylinderGeometry(.026, .026, .05, 10), ACCM.dark, -.08); /* the pommel grip */
-  add(new THREE.BoxGeometry(.24, .1, .1), ACCM.dark, .56); /* the head: across the knuckles */
-  for (const x of [-.125, .125]) { const f = add(new THREE.BoxGeometry(.012, .085, .085), ACCM.glow, .56); f.position.x = x; } /* the glowing striking faces */
-  add(new THREE.CylinderGeometry(.03, .03, .025, 10, 1, true), ACCM.glow, .49); /* the neck ring */
+function accSledge(M = ACCM) { const g = new THREE.Group(), add = (geo, m, y, sx = 1, sy = 1, sz = 1) => { const o = new THREE.Mesh(geo, m); o.position.y = y; o.scale.set(sx, sy, sz); o.castShadow = true; g.add(o); return o; };
+  add(new THREE.CylinderGeometry(.017, .02, .66, 10), M.trim, .24); /* the haft: from below the fist up the thumb line */
+  add(new THREE.CylinderGeometry(.026, .026, .05, 10), M.dark, -.08); /* the pommel grip */
+  add(new THREE.BoxGeometry(.24, .1, .1), M.dark, .56); /* the head: across the knuckles */
+  for (const x of [-.125, .125]) { const f = add(new THREE.BoxGeometry(.012, .085, .085), M.glow, .56); f.position.x = x; } /* the glowing striking faces */
+  add(new THREE.CylinderGeometry(.03, .03, .025, 10, 1, true), M.glow, .49); /* the neck ring */
   g.userData.kind = 'sledge'; g.visible = false; return g; }
 const _wkX = new THREE.Vector3(), _wkY = new THREE.Vector3(), _wkZ = new THREE.Vector3(), _wkM = new THREE.Matrix4();
 function weaponSkinTick(dt) { const it = cosStyle('weapon'), P = player, want = it && it.acc === 'sledge';
-  if (!want) { if (ACCS.wpn) ACCS.wpn.visible = false; return; } if (!ACCS.wpn) { ACCS.wpn = accSledge(); scene.add(ACCS.wpn); }
+  if (!want) { if (ACCS.wpn) ACCS.wpn.visible = false; return; } if (ACCS.wpn && ACCS.wpnId !== it.id) { if (ACCS.wpn.parent) ACCS.wpn.parent.remove(ACCS.wpn); ACCS.wpn = null; } /* (1003) a new finish: rebuild */
+  if (!ACCS.wpn) { ACCS.wpn = accSledge(cosMats(it)); ACCS.wpnId = it.id; scene.add(ACCS.wpn); }
   const W = ACCS.wpn, sword = typeof ARMS !== 'undefined' && ARMS.root && ARMS.k > .01 && ARMS.blade, smash = !!(P.mel && P.mel.sm), lk = typeof LOCK !== 'undefined' && LOCK.open && LOCK.slot === 'weapon';
   accStageIn(W); if (!model || !model.visible || (selecting && !lk) || !(sword || smash || lk)) { W.visible = false; return; } /* (965) the locker shows it in her hand */
   const F = typeof gripFrame === 'function' ? gripFrame(typeof ARMS !== 'undefined' ? ARMS.hand : 'Left') : null; if (!F) { W.visible = false; return; }

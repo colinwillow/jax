@@ -121,6 +121,12 @@ Starting OFFLINE, no accounts, so the game side is proven first.
 4. THE LOCKER: the screen, the preview, the demo loops, portrait + landscape. Still local storage.
 5. ACCOUNTS: Supabase guest sign-in, profile, inventory and loadout tables with row-level security; local loadout syncs up. (Needs Colin's project.)
 6. LINKING: email, Apple, Google.
-7. CRATES AS BLUEPRINTS: the server roll (Postgres functions), earned crates from play, the opening scene, the odds screen, duplicates to SCRAP, building with SCRAP.
-8. THE ITEM SHOP: the daily / weekly rotation (server table + scheduled function), CREDITS, Apple / Google in-app purchase (real money last).
-9. THE SEASON PASS: tiers, free + paid track, PASS XP, weekly challenges incl. co-op ones.
+7. CRATES (built as blueprints, build 981; being replaced by direct drops, step 11). 8. THE ITEM SHOP (built, build 983). GIFTS (built, build 988).
+
+THE NEW PLAN (Colin approved Dec 6 2026, section 3), one build each:
+10. VARIANTS: 9 finishes per base item (crimson, cobalt, lime, gold, chrome, neon, holo, toxic, void), parametric FX palettes, modifiers
+    (stat tag / glow tier / animated), the locker's finish row. (BUILT, build 1003.)
+11. DIRECT-DROP CRATES: a crate gives the item; the build step goes; unbuilt blueprints become owned items.
+12. THE PAID CRATE: CREDITS via Apple / Google in-app purchase (lands with the iOS app), duplicate protection, the pity counter (Exotic+ by 30),
+    the monthly spend cap ($50 default), the age gate, the region switch (Belgium off), no chargeback locks.
+13. SHOP + SEASON PASS for CREDITS: tiers, free + paid track, PASS XP, weekly challenges incl. co-op ones.

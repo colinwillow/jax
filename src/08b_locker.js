@@ -59,6 +59,15 @@ body.locker #build { top: calc(max(10px, env(safe-area-inset-top)) + 76px); } /*
 #locker .lkid button { padding: 5px 9px; font-size: 10px; }
 #locker .lkid.err { color: #ff8a9a; letter-spacing: .04em; font-size: 10px; text-transform: none; }
 #locker .lkredeem { display: none; gap: 6px; flex: 0 0 auto; }
+#locker .lkfin { display: none; gap: 6px; flex: 0 0 auto; overflow-x: auto; scrollbar-width: none; padding: 1px; }
+#locker .lkfin::-webkit-scrollbar { display: none; }
+#locker.lkfinon .lkfin { display: flex; }
+#locker .lkfin button { flex: 0 0 auto; position: relative; width: 38px; height: 38px; padding: 0; border-radius: 50%; border: 2px solid rgba(255,255,255,.18); background: var(--fs); }
+#locker .lkfin button.on { border-color: #fff; box-shadow: 0 0 0 2px #36f4ff, 0 0 12px rgba(54,244,255,.6); }
+#locker .lkfin button.lock { opacity: .38; filter: grayscale(.4); }
+#locker .lkfin button.lock::after { content: '🔒'; position: absolute; right: -3px; bottom: -3px; font-size: 10px; }
+#locker .lkfin button.base { background: repeating-linear-gradient(45deg, #2a2a34 0 5px, #15151c 5px 10px); }
+#locker .lkfin button.base::before { content: 'BASE'; position: absolute; inset: 0; display: grid; place-items: center; font: 900 8px/1 system-ui; letter-spacing: .08em; color: #c9d4e0; }
 #locker.lkshop .lkredeem { display: flex; }
 #locker .lkredeem input { flex: 1; min-width: 0; font: 800 13px/1 system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: #fff; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.22); border-radius: 3px; padding: 8px 10px; }
 #locker .lkredeem input::placeholder { color: rgba(255,255,255,.35); letter-spacing: .1em; }
@@ -91,13 +100,13 @@ body.locker #build { top: calc(max(10px, env(safe-area-inset-top)) + 76px); } /*
 function lkSlots() { return ['_crates', '_shop', ...COS.slots, ...COS.accSlots]; } /* (983) + the SHOP */
 COS.names._shop = 'SHOP'; /* (981) CRATES first */
 COS.names._crates = 'CRATES';
-function lkSwatch(it) { if (it.tint) { const c = it.tint.map(v => Math.round(v * 255)).join(','); return 'linear-gradient(135deg, rgba(' + c + ',.95), rgba(' + c + ',.25) 70%, #fff 140%)'; }
+function lkSwatch(it) { if (it.finish) { const f = cosFinish(it); if (f) return lkFinSw(f); } /* (1003) a variant: its finish */ if (it.tint) { const c = it.tint.map(v => Math.round(v * 255)).join(','); return 'linear-gradient(135deg, rgba(' + c + ',.95), rgba(' + c + ',.25) 70%, #fff 140%)'; }
   if (it.rarity === 'stock') return it.slot === 'slide' || it.slot === 'melee' || it.slot === 'jetpack' || it.slot === 'jetfeet' || it.slot === 'grind' ? 'linear-gradient(135deg, #36e8ff, #ff3ad2)' : 'repeating-linear-gradient(45deg, rgba(255,255,255,.06) 0 6px, transparent 6px 12px)';
   return 'linear-gradient(135deg, ' + (LKRAR[it.rarity] || LKRAR.common)[1] + ', #15121c 80%)'; }
 function lkBuild() { if (LOCK.el) return LOCK.el; const L = document.createElement('div'); L.id = 'locker';
   L.innerHTML = '<div class="lkdrag"></div><div class="lkhd"><button class="lkback">&#9664; BACK</button><div class="lktt">LOCKER</div><div class="lkscrap"></div></div><div class="lkcard"></div><div class="lkid"></div><div class="lkacct"></div>'
-    + '<div class="lkpanel"><div class="lktabs"></div><div class="lkredeem"><input maxlength="40" placeholder="GOT A CODE?" autocomplete="off" autocapitalize="characters" spellcheck="false"><button>REDEEM</button></div><div class="lkgrid"></div><div class="lkinfo"><div><b></b><i></i></div><button class="lkeq">EQUIP</button></div></div>';
-  document.body.appendChild(L); LOCK.el = L; LOCK.scrapEl = L.querySelector('.lkscrap'); LOCK.card = L.querySelector('.lkcard'); LOCK.idEl = L.querySelector('.lkid'); LOCK.acctEl = L.querySelector('.lkacct'); LOCK.acctEl.addEventListener('pointerdown', e => e.stopPropagation()); LOCK.acctEl.addEventListener('keydown', e => e.stopPropagation()); LOCK.rdIn = L.querySelector('.lkredeem input');
+    + '<div class="lkpanel"><div class="lktabs"></div><div class="lkfin"></div><div class="lkredeem"><input maxlength="40" placeholder="GOT A CODE?" autocomplete="off" autocapitalize="characters" spellcheck="false"><button>REDEEM</button></div><div class="lkgrid"></div><div class="lkinfo"><div><b></b><i></i></div><button class="lkeq">EQUIP</button></div></div>';
+  document.body.appendChild(L); LOCK.el = L; LOCK.scrapEl = L.querySelector('.lkscrap'); LOCK.card = L.querySelector('.lkcard'); LOCK.idEl = L.querySelector('.lkid'); LOCK.finEl = L.querySelector('.lkfin'); LOCK.finEl.addEventListener('pointerdown', e => { e.stopPropagation(); const b = e.target.closest('button'); if (!b) return; e.preventDefault(); lkPreview(b.dataset.id); }); LOCK.acctEl = L.querySelector('.lkacct'); LOCK.acctEl.addEventListener('pointerdown', e => e.stopPropagation()); LOCK.acctEl.addEventListener('keydown', e => e.stopPropagation()); LOCK.rdIn = L.querySelector('.lkredeem input');
   L.querySelector('.lkredeem').addEventListener('pointerdown', e => { e.stopPropagation(); if (e.target.tagName === 'BUTTON') { e.preventDefault(); lkRedeem(LOCK.rdIn.value); } }); /* (988) the REDEEM box */
   LOCK.rdIn.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') lkRedeem(LOCK.rdIn.value); });
   LOCK.idEl.addEventListener('pointerdown', e => { e.stopPropagation(); const b = e.target.closest('button'); if (!b) return; e.preventDefault(); if (b.dataset.a === 'acct') lkAcct('main'); else lkCopyTag(); }); LOCK.tabs = L.querySelector('.lktabs'); LOCK.grid = L.querySelector('.lkgrid'); LOCK.info = L.querySelector('.lkinfo'); LOCK.eqB = L.querySelector('.lkeq');
@@ -128,21 +137,22 @@ function lkEquip() { if (LOCK.slot === '_crates') { lkCrateAct(); return; } if (
 function lkSaveSeen() { try { localStorage.setItem('jax.cosseen', JSON.stringify([...LOCK.seen])); } catch (e) {} }
 function lkRestoreScroll() { const sc = LOCK.scroll[LOCK.slot]; if (!sc) return; requestAnimationFrame(() => { LOCK.grid.scrollLeft = sc[0]; LOCK.grid.scrollTop = sc[1]; }); }
 function lkDraw(keepScroll) { const s = LOCK.slot, items = cosStyles(s), cur = COS.eq[s], eq = LOCK.saved ? LOCK.saved[s] : cur;
-  if (LOCK.scrapEl) LOCK.scrapEl.textContent = ACCT.profile ? ACCT.profile.scrap + ' SCRAP' : ''; lkDrawId(); LOCK.el.classList.toggle('lkshop', s === '_shop');
+  if (LOCK.scrapEl) LOCK.scrapEl.textContent = ACCT.profile ? ACCT.profile.scrap + ' SCRAP' : ''; lkDrawId(); LOCK.el.classList.toggle('lkshop', s === '_shop'); if (s === '_shop' || s === '_crates') LOCK.el.classList.remove('lkfinon');
   if (s === '_shop') { lkDrawTabs(); lkDrawShop(); if (keepScroll || LOCK.scroll[s]) lkRestoreScroll(); return; }
   if (s === '_crates') { lkDrawTabs(); lkDrawCrates(); if (keepScroll || LOCK.scroll[s]) lkRestoreScroll(); return; }
   lkDrawTabs(); lkDrawItems(keepScroll); }
 function lkDrawTabs() { const s = LOCK.slot;
-  LOCK.tabs.innerHTML = lkSlots().map(k => '<button data-s="' + k + '" class="' + (k === s ? 'on' : '') + '">' + (COS.names[k] || k.toUpperCase()) + (k === '_crates' ? (ACCT.crates.length ? ' ' + ACCT.crates.length : '') : cosStyles(k).some(i => !LOCK.seen.has(i.id) && i.rarity !== 'stock') ? ' &#8226;' : '') + '</button>').join('');
+  LOCK.tabs.innerHTML = lkSlots().map(k => '<button data-s="' + k + '" class="' + (k === s ? 'on' : '') + '">' + (COS.names[k] || k.toUpperCase()) + (k === '_crates' ? (ACCT.crates.length ? ' ' + ACCT.crates.length : '') : cosBases(k).some(i => !LOCK.seen.has(i.id) && i.rarity !== 'stock') ? ' &#8226;' : '') + '</button>').join('');
   { const el = LOCK.tabs.querySelector('.on'); if (el && el.scrollIntoView) try { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) {} } }
-function lkDrawItems(keepScroll) { const s = LOCK.slot, items = cosStyles(s), cur = COS.eq[s], eq = LOCK.saved ? LOCK.saved[s] : cur;
-  LOCK.grid.innerHTML = items.map(it => { const R = LKRAR[it.rarity] || LKRAR.common;
-    return '<button class="lktile' + (it.id === cur ? ' cur' : '') + (it.id === eq ? ' eq' : '') + (!LOCK.seen.has(it.id) && it.rarity !== 'stock' ? ' new' : '') + (cosOwned(it.id) ? '' : ' lock') + '" data-id="' + it.id + '" style="--rc:' + R[1] + ';--sw:' + lkSwatch(it) + '"><span class="sw"></span><b>' + it.name + '</b><i>' + R[0] + '</i></button>'; }).join('');
+function lkDrawItems(keepScroll) { const s = LOCK.slot, items = cosBases(s), cur = COS.eq[s], eq = LOCK.saved ? LOCK.saved[s] : cur, bOf = id => { const x = cosItem(id); return x && x.base ? x.base : id; }, curB = bOf(cur), eqB = bOf(eq); /* (1003) one tile per BASE item; its finishes in the row above */
+  LOCK.grid.innerHTML = items.map(it => { const R = LKRAR[it.rarity] || LKRAR.common, V = cosVariants(it.id), nOwn = V.filter(v => cosOwned(v.id)).length, any = cosOwned(it.id) || nOwn > 0;
+    return '<button class="lktile' + (it.id === curB ? ' cur' : '') + (it.id === eqB ? ' eq' : '') + (!LOCK.seen.has(it.id) && it.rarity !== 'stock' ? ' new' : '') + (any ? '' : ' lock') + '" data-id="' + it.id + '" style="--rc:' + R[1] + ';--sw:' + lkSwatch(it) + '"><span class="sw"></span><b>' + it.name + '</b><i>' + R[0] + (V.length ? ' · ' + nOwn + '/' + V.length + ' FINISHES' : '') + '</i></button>'; }).join('');
+  lkDrawFinishes(curB);
   const it = cosItem(cur), R = it ? LKRAR[it.rarity] || LKRAR.common : null;
   LOCK.info.querySelector('b').textContent = it ? it.name : ''; LOCK.info.querySelector('b').style.color = R ? R[1] : '#fff';
-  LOCK.info.querySelector('i').textContent = (R ? R[0] + ' · ' : '') + (COS.names[s] || s) + ' · ' + (LKDESC[s] || '');
+  LOCK.info.querySelector('i').textContent = (R ? R[0] + ' · ' : '') + (COS.names[s] || s) + ' · ' + (LKDESC[s] || ''); { const mt = it && cosOwned(it.id) ? cosModText(it.id) : ''; if (mt) LOCK.info.querySelector('i').textContent = (R ? R[0] + ' · ' : '') + mt; } /* (1003) her copy's modifiers */
   const own = cosOwned(cur), done = cur === eq; LOCK.eqB.textContent = !own ? 'LOCKED' : done ? 'EQUIPPED' : 'EQUIP'; LOCK.eqB.className = 'lkeq ' + (done || !own ? 'done' : 'go');
-  if (!own && it) LOCK.info.querySelector('i').textContent = (R ? R[0] + ' · ' : '') + (it.nfs ? 'EXCLUSIVE · only from a gift code or a gift' : 'LOCKED · a blueprint from ' + String(it.series || '').toUpperCase() + ' SERIES crates');
+  if (!own && it) LOCK.info.querySelector('i').textContent = (R ? R[0] + ' · ' : '') + (it.nfs ? 'EXCLUSIVE · only from a gift code or a gift' : 'LOCKED · from ' + String(it.series || '').toUpperCase() + ' SERIES crates or the shop');
   if (keepScroll || LOCK.scroll[s]) lkRestoreScroll(); }
 // ---- (981) THE CRATES TAB: her unopened crates (tap = the series' odds, OPEN) and blueprints (tap = preview it on her, BUILD for its SCRAP cost)
 function lkOddsText(series) { const L = ACCT.odds.filter(o => o.series === series); return L.length ? L.map(o => (LKRAR[o.rarity] || [o.rarity.toUpperCase()])[0] + ' ' + (o.chance * 100).toFixed(1) + '%').join(' · ') : 'odds load when online'; }
@@ -214,6 +224,14 @@ async function lkRedeem(code) { code = String(code || '').trim(); if (!code || L
     lkCard({ rc: it ? (LKRAR[it.rarity] || LKRAR.common)[1] : '#ffd23a', em: 'GIFT', b: it ? it.name + more : '+' + r.scrap + ' SCRAP', i: (r.note ? r.note + ' · ' : '') + (it && r.scrap ? '+' + r.scrap + ' SCRAP · ' : '') + (it ? 'yours now · equip it in ' + (COS.names[it.slot] || it.slot) : 'added to your SCRAP'), item: it || undefined });
     acctEco().catch(() => {}); }
   catch (e) { try { mmToast('COULD NOT REDEEM · ' + (e.message || 'offline')); } catch (er) {} } finally { LOCK.redeeming = false; } }
+// ---- (1003) the FINISH row: the selected base item + its 9 finishes as swatches (owned bright, locked dim + a lock); tap = preview it on her
+function lkFinSw(f) { const P = f.paint, h = n => '#' + n.toString(16).padStart(6, '0');
+  if (f.holo) return 'conic-gradient(from 30deg, #ff7ad8, #7bd8ff, #b6ff7a, #ffe07a, #ff7ad8)'; if (f.id === 'chrome') return 'linear-gradient(135deg, #fafcff, #8a90a0 45%, #e8ecf4 60%, #6a707c)';
+  return 'radial-gradient(circle at 35% 30%, ' + h(P.glow) + ', ' + h(P.dark) + ' 70%)'; }
+function lkDrawFinishes(baseId) { const E = LOCK.finEl; if (!E) return; const V = cosVariants(baseId), cur = COS.eq[LOCK.slot];
+  LOCK.el.classList.toggle('lkfinon', V.length > 0); if (!V.length) { E.innerHTML = ''; return; }
+  E.innerHTML = '<button class="base' + (cur === baseId ? ' on' : '') + (cosOwned(baseId) ? '' : ' lock') + '" data-id="' + baseId + '" title="BASE"></button>'
+    + V.map(v => { const f = cosFinish(v); return '<button class="' + (cur === v.id ? 'on' : '') + (cosOwned(v.id) ? '' : ' lock') + '" data-id="' + v.id + '" title="' + f.name + '" style="--fs:' + lkFinSw(f) + '"></button>'; }).join(''); }
 // ---- (998) THE ACCOUNT PANEL (step 6): SAVE YOUR STUFF (link the guest: same player, same items), SIGN IN (another saved account), SIGNED IN + sign out
 function lkAcct(view, msg, cls) { const E = LOCK.acctEl; if (!E) return; LOCK.acctView = view; if (view === 'close') { E.classList.remove('on'); return; }
   const P = ACCT.providers || {}, U = ACCT.user, saved = U && !U.anon, g = acctProv('google'), a = acctProv('apple'), em = P.email !== false;

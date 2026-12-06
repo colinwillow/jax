@@ -19,6 +19,9 @@ try { ACCT.sess = JSON.parse(localStorage.getItem(ACCT.skey) || 'null'); } catch
 // (perf COSMETICS, 'jax.cosdev', for testing). A saved pick she doesn't own falls back to stock (cosEnforce; never during the locker's preview).
 // EARNED CRATES: the first sign-in of the day ('daily') and every 10 minutes actually playing ('session') ask the server; it checks the cooldown +
 // daily cap and grants a crate (+ SCRAP). The locker's CRATES tab opens them (cos_open: a BLUEPRINT, or SCRAP for a duplicate) and builds them (cos_build).
+ACCT.mods = {}; try { ACCT.mods = JSON.parse(localStorage.getItem('jax.sb.mods') || '{}'); } catch (e) {} /* (1003) modifiers per owned item, cached for offline */
+function acctModsSet(inv) { const M = {}; for (const r of inv || []) if (r.mods && r.mods.length) M[r.item_id] = r.mods; const ch = JSON.stringify(M) !== JSON.stringify(ACCT.mods); ACCT.mods = M;
+  try { localStorage.setItem('jax.sb.mods', JSON.stringify(M)); } catch (e) {} if (ch) { for (const s of COS.slots) cosApply(s); if (typeof ACCS !== 'undefined' && ACCS.me) ACCS.me.eq = {}; if (typeof ACCS !== 'undefined') ACCS.wpnId = null; } } /* a change re-dresses her */
 ACCT.crates = []; ACCT.bps = []; ACCT.odds = []; ACCT.costs = {}; ACCT.shop = null; /* (983) the item shop's rotation (cos_shop) */ ACCT.play = 0; ACCT.playEvery = 600;
 try { for (const id of JSON.parse(localStorage.getItem('jax.sb.inv') || '[]')) ACCT.owned.add(id); } catch (e) {}
 COS.dev = false; try { COS.dev = localStorage.getItem('jax.cosdev') === '1'; } catch (e) {}
@@ -107,8 +110,8 @@ async function acctSignIn() { /* the saved guest (refreshed when due), else a NE
     catch (e) { if (e.status !== 400 && e.status !== 401 && e.status !== 403) throw e; /* a dead refresh token: start a new guest below */ } }
   ACCT.sess = null; acctKeep(await acctFetch('/auth/v1/signup', { method: 'POST', body: { data: {} }, noAuth: true })); if (!ACCT.sess) throw new Error('no session'); }
 async function acctPull() { const u = encodeURIComponent(ACCT.uid);
-  const [pr, inv, lo] = await Promise.all([acctFetch('/rest/v1/profiles?select=name,scrap,tag&id=eq.' + u), acctFetch('/rest/v1/inventory?select=item_id&user_id=eq.' + u), acctFetch('/rest/v1/loadout?select=slot,item_id,updated_at&user_id=eq.' + u)]);
-  ACCT.profile = pr && pr[0] || null; ACCT.owned = new Set((inv || []).map(r => r.item_id)); try { localStorage.setItem('jax.sb.inv', JSON.stringify([...ACCT.owned])); } catch (e) {} ACCT.server = {}; let newest = 0; /* (981) the inventory cache */
+  const [pr, inv, lo] = await Promise.all([acctFetch('/rest/v1/profiles?select=name,scrap,tag&id=eq.' + u), acctFetch('/rest/v1/inventory?select=item_id,mods&user_id=eq.' + u), acctFetch('/rest/v1/loadout?select=slot,item_id,updated_at&user_id=eq.' + u)]);
+  ACCT.profile = pr && pr[0] || null; ACCT.owned = new Set((inv || []).map(r => r.item_id)); acctModsSet(inv); /* (1003) each owned copy's MODIFIERS */ try { localStorage.setItem('jax.sb.inv', JSON.stringify([...ACCT.owned])); } catch (e) {} ACCT.server = {}; let newest = 0; /* (981) the inventory cache */
   for (const r of lo || []) { ACCT.server[r.slot] = r.item_id; newest = Math.max(newest, Date.parse(r.updated_at) || 0); }
   let localT = 0; try { localT = +localStorage.getItem('jax.cos.t') || 0; } catch (e) {}
   if (newest > localT && Object.keys(ACCT.server).length) { /* the server's loadout is newer (another device): it wins, slot by slot */

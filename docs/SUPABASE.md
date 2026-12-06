@@ -104,3 +104,12 @@ guest is left behind, the panel warns first). Saved players see ✓ SAVED, and t
 - Keep the .p8 file somewhere safe and private (a password manager). Apple lets you download it only once; losing it means making a new
   key in the Apple Developer site (Keys > +) and using its new Key ID. Never put the .p8 or the token in this repo.
 - Apple may hand the game a private relay address ("Hide My Email", ending in privaterelay.appleid.com) instead of the real email; that's normal.
+
+## Build 1003: run the schema AGAIN (Colin) -- VARIANTS (finishes + modifiers)
+Same as before: SQL Editor > + New query > paste the whole of `supabase/schema.sql` > Run.
+Success: one row, `CYANIDE schema ready: 106 items (81 finishes, 1 not for sale), 2 crate series, shop: 4 daily + 2 featured, gifts ready`.
+(If you skipped the 988 run, this one covers it too: that's what the phone's "column profiles.tag does not exist" meant.)
+- A finish is its own item id: `base:finish`, e.g. `hat_top:chrome`, `cape_neon:holo`, `slide_stock:gold`. Finishes: crimson, cobalt, lime, gold,
+  chrome, neon, holo, toxic, void. Give them by codes / gifts exactly like other items: item_ids `{hat_top:holo}`.
+- MODIFIERS: codes and gifts now have a **mods** column, applied to every item they give: `{anim}` (animated), `{glow1}` / `{glow2}` / `{glow3}`
+  (brighter glow tiers), `{stat}` (a tag counting KOs while it's worn). Combine them: `{anim,glow2,stat}`. Never balance.

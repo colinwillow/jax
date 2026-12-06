@@ -49,6 +49,47 @@ const COS = { key: 'jax.cos', slots: ['slide', 'melee', 'jetpack', 'jetfeet', 'g
   U: {}, eq: {}, hooks: [] };
 for (const s of COS.slots) { COS.U[s] = { uCosT: { value: new THREE.Color(1, 1, 1) }, uCosK: { value: 0 } }; COS.eq[s] = s + '_stock'; }
 for (const s of COS.accSlots) COS.eq[s] = s + '_none';
+// ---------------------------------------------------------------- (1003) VARIANTS (docs/COSMETICS.md 3.7, step 1 of the new plan): every eligible BASE item comes
+// in 9 FINISHES, each its own collectible item (id 'base:finish', e.g. 'hat_top:chrome', name 'TOP HAT · CHROME'). Accessories / the melee skin take a
+// finish's MATERIAL SET (07d cosMats: paint colour, metal, roughness, glow; holo = iridescent; all procedural, so every hero looks the same);
+// FX slots are PARAMETRIC: a finish is a palette (tint) + a speed (holo cycles its hue), applied through the slot's shared uniforms (cosTint).
+// Eligible: accessory + melee-weapon items (not NONE, not NOT-FOR-SALE) and the STOCK item of each FX slot (PLASMA x 9 palettes; the already-tinted
+// EMBER / TOXIC styles don't double up). A finish lifts the rarity (bump): paints +0, gold / chrome / neon / toxic +1, holo / void +2 (stock counts as rare).
+// MODIFIERS live on an OWNED copy (server inventory.mods, ACCT.mods[id]): 'stat' (a counter of KOs while it's worn, shown as a tag), 'glow1-3'
+// (brighter glow / FX), 'anim' (an animated version: the glow pulses, an FX palette drifts). Never balance.
+COS.finishes = [
+  { id: 'crimson', name: 'CRIMSON', bump: 0, tint: [1, .12, .15], paint: { dark: 0x5a0a12, trim: 0x2a0608, glow: 0xff2a3a } },
+  { id: 'cobalt', name: 'COBALT', bump: 0, tint: [.15, .45, 1], paint: { dark: 0x0c1e5a, trim: 0x08122e, glow: 0x2a7bff } },
+  { id: 'lime', name: 'LIME', bump: 0, tint: [.6, 1, .15], paint: { dark: 0x2a4a08, trim: 0x16260a, glow: 0x9dff2a } },
+  { id: 'gold', name: 'GOLD', bump: 1, tint: [1, .78, .2], paint: { dark: 0x9a7414, trim: 0x6a4e0c, glow: 0xffd23a, metal: .95, rough: .22 } },
+  { id: 'chrome', name: 'CHROME', bump: 1, tint: [.85, .9, 1], paint: { dark: 0xd0d4dc, trim: 0x9aa0aa, glow: 0xe8f4ff, metal: 1, rough: .06 } },
+  { id: 'neon', name: 'NEON', bump: 1, tint: [1, .15, .75], paint: { dark: 0x140018, trim: 0x0a000c, glow: 0xff2aa8, glowK: 4.5 } },
+  { id: 'holo', name: 'HOLO', bump: 2, tint: [.6, .4, 1], holo: true, speed: .35, paint: { dark: 0xb8c4ff, trim: 0x8890c0, glow: 0x9a7bff, metal: .55, rough: .14, iri: true } },
+  { id: 'toxic', name: 'TOXIC', bump: 1, tint: [.38, 1, .1], paint: { dark: 0x1a2a08, trim: 0x0e1604, glow: 0x6aff1a, darkGlow: .12 } },
+  { id: 'void', name: 'VOID', bump: 2, tint: [.5, .15, 1], paint: { dark: 0x040008, trim: 0x020004, glow: 0x7a2aff, rough: .95, glowK: 3 } } ];
+COS.rarOrder = ['stock', 'common', 'rare', 'very rare', 'import', 'exotic', 'black market'];
+function cosVariantOk(b) { if (b.base || b.nfs || /_none$/.test(b.id)) return false; if (COS.accSlots.includes(b.slot)) return b.slot !== 'hitstyle'; return COS.slots.includes(b.slot) && b.rarity === 'stock'; }
+for (const b of COS.items.slice()) if (cosVariantOk(b)) for (const f of COS.finishes) { const r0 = Math.max(2, COS.rarOrder.indexOf(b.rarity));
+  COS.items.push({ id: b.id + ':' + f.id, base: b.id, finish: f.id, slot: b.slot, name: b.name + ' · ' + f.name, rarity: COS.rarOrder[Math.min(COS.rarOrder.length - 1, r0 + f.bump)],
+    series: b.series || 'neon', acc: b.acc, lining: b.lining, tint: COS.slots.includes(b.slot) ? f.tint : undefined }); }
+function cosFinish(id) { const it = typeof id === 'string' ? COS.items.find(i => i.id === id) : id; return it && it.finish ? COS.finishes.find(f => f.id === it.finish) || null : null; }
+function cosBases(slot) { return COS.items.filter(i => i.slot === slot && !i.base); }
+function cosVariants(baseId) { return COS.items.filter(i => i.base === baseId); }
+// MODIFIERS of an owned copy: ACCT.mods[id] (03f, from the server inventory) -> { stat, glow 0-3, anim }
+function cosMods(id) { const L = (typeof ACCT !== 'undefined' && ACCT.mods && ACCT.mods[id]) || []; let glow = 0; for (const m of L) { const g = /^glow([1-3])$/.exec(m); if (g) glow = Math.max(glow, +g[1]); }
+  return { stat: L.includes('stat'), glow, anim: L.includes('anim'), list: L }; }
+COS.stats = {}; try { COS.stats = JSON.parse(localStorage.getItem('jax.cosstat') || '{}'); } catch (e) {}
+function cosStatKO() { let ch = false; for (const s of [...COS.slots, ...COS.accSlots]) { const id = COS.eq[s]; if (id && cosMods(id).stat) { COS.stats[id] = (COS.stats[id] || 0) + 1; ch = true; } }
+  if (ch) try { localStorage.setItem('jax.cosstat', JSON.stringify(COS.stats)); } catch (e) {} } /* (09 enemyHitFx, on a kill) */
+COS.statName = { slide: 'SLIDER', melee: 'BRAWLER', jetpack: 'AVIATOR', jetfeet: 'HOVERER', grind: 'GRINDER', head: 'HEADLINER', back: 'CAPED', feet: 'STOMPER', weapon: 'SMASHER' };
+function cosModText(id) { const M = cosMods(id), it = cosItem(id), L = []; if (M.stat) L.push((COS.statName[it && it.slot] || 'TALLY') + ' · ' + (COS.stats[id] || 0) + ' KOs');
+  if (M.glow) L.push('GLOW ' + ['', 'I', 'II', 'III'][M.glow]); if (M.anim) L.push('ANIMATED'); return L.join(' · '); }
+// the FX palette each frame: HOLO + ANIMATED drift their hue, GLOW tiers brighten (07d accTick calls it)
+const _cosHC = new THREE.Color();
+function cosFxTick() { const t = performance.now() / 1000; for (const s of COS.slots) { const S = cosStyle(s), U = COS.U[s]; if (!U || !S || !S.tint) continue; const f = cosFinish(S), M = cosMods(S.id);
+    if (!(f && f.holo) && !M.anim && !M.glow) continue; _cosHC.setRGB(S.tint[0], S.tint[1], S.tint[2]);
+    if ((f && f.holo) || M.anim) { const hsl = {}; _cosHC.getHSL(hsl); _cosHC.setHSL((hsl.h + t * ((f && f.speed) || .12)) % 1, Math.max(.6, hsl.s), Math.max(.5, hsl.l)); }
+    U.uCosT.value.copy(_cosHC).multiplyScalar(1 + .3 * M.glow); } }
 function cosItem(id) { return COS.items.find(i => i.id === id) || null; }
 function cosStyles(slot) { return COS.items.filter(i => i.slot === slot); }
 function cosStyle(slot) { return cosItem(COS.eq[slot]) || cosItem(slot + '_stock') || cosItem(slot + '_none'); }

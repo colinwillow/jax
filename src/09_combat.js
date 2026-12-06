@@ -1832,7 +1832,7 @@ function ehitTick(dt) { for (let i = 0; i < 4; i++) { const S = EHIT.slots[i], u
     if (S.k < .004) { S.k = 0; u.w = 0; continue; } S.k *= Math.exp(-EHIT.decay * dt); S.r = Math.min(S.r1, S.r + S.grow * dt); EHU.uER.value[i] = S.r;
     if (S.G && S.G.alive) S.p.copy(S.G.pos).add(S.off); u.set(S.p.x, S.p.y, S.p.z, S.k); } }
 // o.blast: from an explosion (it brings its own shake, sparks + sound -- only the mesh flash and a kill's beat)
-function enemyHitFx(G, dmg, dir, p, killed, o = {}) {
+function enemyHitFx(G, dmg, dir, p, killed, o = {}) { if (killed && typeof cosStatKO === 'function') cosStatKO(); /* (1003) the STAT-tag cosmetic modifier counts KOs (03e) */
   if (!o.blast && !BOT.shooter) onHit({ type: 'enemy', ref: G }, dmg, dir, 'bullet', p, { mine: true, killed }); /* HIT FEEDBACK (12b): her marker + sound + number */
   const sc = clamp((G.h || 1.6) / 1.6, .6, 3);
   let S = EHIT.slots.find(s => s.G === G && s.k > .004); if (!S) S = EHIT.slots.reduce((a, b) => b.k < a.k ? b : a);
