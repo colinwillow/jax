@@ -161,6 +161,13 @@
   body.ncard3d #selcard { visibility: hidden; } /* (08e) the 3-D name card on the plinth stands in for it (perf NAME CARD) */
   body.namecard #selname { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); min-width: 0; }
   body.namecard #select .row { gap: 10px; }
+  /* (1224, his: "the back button is on the rotating set of buttons -- confusing; we need a back button that's always there") the FIXED BACK: one spot on every
+     ring-menu screen, top-left under the BUILD badge and left of the CYANIDE logo; the arrows' look (a cyan ring), no filter */
+  #fixback { position: absolute; left: calc(env(safe-area-inset-left) + 8px); top: calc(env(safe-area-inset-top) + 40px); width: 48px; height: 48px; border-radius: 50%; border: 2px solid #36f4ff;
+    background: rgba(12,6,30,.6); color: #36f4ff; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 1px; padding: 0; z-index: 30; pointer-events: auto; touch-action: none;
+    box-shadow: 0 0 14px rgba(54,244,255,.55), inset 0 0 10px rgba(54,244,255,.3); font: 900 9px/1 system-ui, sans-serif; letter-spacing: .08em; }
+  #fixback svg { width: 18px; height: 18px; display: block; } #fixback:active { transform: scale(.92); }
+  body.fixback #fixback { display: flex; }
   #selprev, #selnext { width: 50px; height: 50px; border-radius: 50%; border: 2px solid #36f4ff; background: rgba(12,6,30,.55); color: #36f4ff; font-size: 17px;
     box-shadow: 0 0 14px rgba(54,244,255,.55), inset 0 0 10px rgba(54,244,255,.3); }
   /* START (his button art, build 76): the image IS the button -- a slow breathing scale, a squash on press */
@@ -631,7 +638,7 @@ window.embMount = function (L, opt) { opt = opt || {};
       var L2 = layer(G.ring2); L2.org(CX, CY); go(L2.im, lySample(SPEC.ring2.per, 32, function (t) { return { transform: 'scale(' + (SPEC.ring2.lo + (SPEC.ring2.hi - SPEC.ring2.lo) * ioS(.5 + .5 * Math.sin(t / SPEC.ring2.per * 6.2832))).toFixed(4) + ')' }; }), SPEC.ring2.per);
       /* the triangles: the SET turns about the centre (a wrapper), each one slides out along its own line */
       var TW2 = document.createElement('div'); TW2.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;will-change:transform;transform-origin:' + (CX / 10) + '% ' + (CY / 7) + '%;'; wrap.appendChild(TW2);
-      var triF = function (t) { var tp = (t % SPEC.tri.per) / SPEC.tri.per, d = 0, sp = 0; if (tp < .25) d = ioC(tp / .25); else if (tp < .7) { d = 1; sp = ioQ((tp - .25) / .45) * 360; } else if (tp < .95) d = 1 - ioC((tp - .7) / .25); return [d * SPEC.tri.out, sp]; };
+      var triF = function (t) { var tp = (t % SPEC.tri.per) / SPEC.tri.per, d = 0, sp = 0; if (tp < .25) d = ioC(tp / .25); else if (tp < .7) { d = 1; sp = ioQ((tp - .25) / .45) * 360; } else { sp = 360; if (tp < .95) d = 1 - ioC((tp - .7) / .25); } return [d * SPEC.tri.out, sp]; }; /* (1224, his: "they do one full rotation, then speed back to their beginning position") after the turn the set HOLDS at 360 (= 0): the sampled 360 -> 0 step was tweened by the compositor into a one-frame unwind; the loop restarts at 0 = the same pose */
       go(TW2, lySample(SPEC.tri.per, 64, function (t) { return rot(triF(t)[1]); }), SPEC.tri.per);
       G.tri.forEach(function (T) { var Lt = layer(T.g, TW2); go(Lt.im, lySample(SPEC.tri.per, 64, function (t) { var d = triF(t)[0]; return { transform: 'translate(' + (T.ux * d * k).toFixed(2) + 'px,' + (T.uy * d * k).toFixed(2) + 'px)' }; }), SPEC.tri.per); });
       /* the crosshair ticks push out in turn */
