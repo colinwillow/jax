@@ -22,7 +22,7 @@ try { const o = JSON.parse(localStorage.getItem('jax.arms') || 'null'); if (o) f
 function armsSave() { try { localStorage.setItem('jax.arms', JSON.stringify({ on: RARM.on, strips: RARM.strips, cables: RARM.cables, idle: RARM.idle, sfx: RARM.sfx, sparks: RARM.sparks, shadows: RARM.shadows })); } catch (e) {} }
 // ---- the palette (his sheet): light worn shells, gunmetal + dark internals, hot pink panels, orange joint rings, pink / cyan light
 const RAC = { shell: new THREE.Color(0xc9c0c8), shell2: new THREE.Color(0x9c949d), gun: new THREE.Color(0x474b55), dark: new THREE.Color(0x1f2127), pink: new THREE.Color(0xd8327f),
-  orange: new THREE.Color(0xf09a1c), hub: new THREE.Color(0x2b2d33), steel: new THREE.Color(0xb7bcc4), gPink: new THREE.Color(0xff2bd6), gCyan: new THREE.Color(0x19f2ff) };
+  orange: new THREE.Color(0xffa418), hub: new THREE.Color(0x2b2d33), steel: new THREE.Color(0xb7bcc4), gPink: new THREE.Color(0xff2bd6), gCyan: new THREE.Color(0x19f2ff) };
 // ---- the WEAR map: one 256 canvas (grime blotches, scratches, chipped edges), multiplied over the vertex colours of every arm body
 // ---- THE PANEL MAP (his close-up: "looks unfinished" -> the detail goes in the TEXTURE, not in more parts): one 512 canvas multiplied over the vertex
 // colours + its twin as a BUMP map. Panels from a recursive split (a dark groove with a lit lower lip = a bevel), BOLTS at panel corners, VENT slots,
@@ -83,9 +83,9 @@ function raSlab(w, d, h, c = .3, bev = .018) { const s = new THREE.Shape(), cw =
 /* a JOINT HUB along X (the swing axis), his close-up (arm_claw_34 / _side): a dark drum, on each face a THIN orange ring inset round a dark centre cap */
 function armJoint(r, w, parts, bone, ring = RAC.orange, haz = false, y = 0) { const n0 = parts.length;
   parts.push([armXf(new THREE.CylinderGeometry(r, r, w, 20), 0, 0, 0, 0, 0, Math.PI / 2), bone, RAC.dark]);
-  for (const sx of [-1, 1]) { const rg = new THREE.LatheGeometry([new THREE.Vector2(r * .56, 0), new THREE.Vector2(r * .58, .012), new THREE.Vector2(r * .72, .012), new THREE.Vector2(r * .74, 0)], 20);
+  for (const sx of [-1, 1]) { const rg = new THREE.LatheGeometry([new THREE.Vector2(r * .52, 0), new THREE.Vector2(r * .54, .032), new THREE.Vector2(r * .7, .032), new THREE.Vector2(r * .73, 0)], 24); /* proud of the face: his close-up's brightest accent */
     parts.push([armXf(rg, sx * w / 2, 0, 0, 0, 0, -sx * Math.PI / 2), bone, ring]);
-    parts.push([armXf(new THREE.CylinderGeometry(r * .56, r * .56, .016, 16), sx * (w / 2 + .004), 0, 0, 0, 0, Math.PI / 2), bone, RAC.hub]);
+    parts.push([armXf(new THREE.CylinderGeometry(r * .52, r * .52, .02, 16), sx * (w / 2 + .006), 0, 0, 0, 0, Math.PI / 2), bone, RAC.hub]);
     parts.push([armXf(new THREE.CylinderGeometry(r * .88, r * .95, .02, 20), sx * (w / 2 - .006), 0, 0, 0, 0, Math.PI / 2), bone, RAC.gun]); }
   if (haz) for (let k = 0; k < 5; k++) { const a = -.9 + k * .32; parts.push([armXf(new THREE.BoxGeometry(w * .34, .012, r * .16), w * .22, Math.cos(a) * r * 1.003, Math.sin(a) * r * 1.003, a, 0, .5), bone, RAC.orange]); }
   if (r > .14) for (const sx of [-1, 1]) for (let k = 0; k < 8; k++) { const a = k / 8 * 6.2832 + .2; parts.push([armXf(new THREE.CylinderGeometry(.013, .013, .016, 6), sx * (w / 2 + .006), Math.sin(a) * r * .82, Math.cos(a) * r * .82, 0, 0, Math.PI / 2), bone, RAC.steel]); } /* a BOLT RING on each face */
@@ -407,7 +407,7 @@ function armLabLoop() { if (ALAB.boxes) { for (const X of ALAB.boxes) if (X.st =
   A.play([{ go: 'wait', t: .6 }, { go: 'reach', p: grab, up: .25, app: .15 }, { go: 'reach', p: grab, t: .45, arc: 0, app: .05 }, { go: 'grab', obj: ALAB.piece }, { go: 'wait', t: .25 },
     { go: 'reach', p: put, up: .1, arc: .45, app: .5 }, { go: 'place', p: put, t: .5, arc: 0, app: .55, into: ALAB.man }, { go: 'reach', p: weld, t: .4, arc: .05, app: .9 }, { go: 'weld', t: 1.8, floor: g.position.y + .3 },
     { go: 'retract', t: 1.2 }, { go: 'wait', t: 1.2 }, { go: 'call', f: () => armLabReset() }]); }
-function armsTick(dt) { armHostPlay(); ARMMAT.userData.U.uSelf.value = .14; if (RARM.lab && RARM.on) { try { armLabBuild(); armLabLoop(); armLabDrops(Math.min(dt, .05)); } catch (e) { if (!RARM.err) { RARM.err = 1; console.warn('armlab', e); } } }
+function armsTick(dt) { if (ACH.g && (typeof CHB === 'undefined' || CHB.g !== ACH.g || !CHB.live)) armChamberFree(); /* the title's arms leave with the title (they kept ticking in play, unseen) */ armHostPlay(); ARMMAT.userData.U.uSelf.value = .14; if (RARM.lab && RARM.on) { try { armLabBuild(); armLabLoop(); armLabDrops(Math.min(dt, .05)); } catch (e) { if (!RARM.err) { RARM.err = 1; console.warn('armlab', e); } } }
   try { RARM.tick(dt); } catch (e) { if (!RARM.err) { RARM.err = 1; console.warn('arms', e); } } }
 // ---- PERF PANEL (MISC): every switch
 setTimeout(() => { if (typeof perfRow !== 'function') return;
