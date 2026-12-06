@@ -11,7 +11,7 @@
 const CHB = { on: (() => { try { return localStorage.getItem('jax.chamber2') !== '0'; } catch (e) { return true; } })(), /* (his: 'add the new home screen') ON by default now; a fresh key so every phone starts on it */ sb: /[?&]sb=chamber\b/.test(location.search),
   q: (() => { try { return localStorage.getItem('jax.chbq') || 'HI'; } catch (e) { return 'HI'; } })(), view: 'TITLE', g: null, kitG: null, atlas: null, mats: null, live: false,
   U: { uT: { value: 0 }, uLP: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) }, uLC: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) }, uFL: { value: 1 }, uEm: { value: .72 } }, /* uEm: the set's emissive scale (the CALM pass: the hero is the brightest thing) */
-  lay: { ring: true, platform: true, beam: true, cables: true, holo: true, env: true, dress: true, decals: true, back: true }, layers: {}, mount: {}, holoReg: {}, meshes: {}, err: 0, DECK: .82, RY: 3.6, wZoom: 1.4, merge: (() => { try { return localStorage.getItem('jax.chbmerge') !== '0'; } catch (e) { return true; } })(), printer: 'HIDE' };
+  lay: { ring: true, platform: true, beam: true, cables: true, holo: true, env: true, dress: true, decals: true, back: true }, layers: {}, mount: {}, holoReg: {}, meshes: {}, err: 0, DECK: .82, RY: 3.6, wZoom: 1.4, heroLight: (() => { try { return localStorage.getItem('jax.chbhero') || 'TITLE'; } catch (e) { return 'TITLE'; } })(), merge: (() => { try { return localStorage.getItem('jax.chbmerge') !== '0'; } catch (e) { return true; } })(), printer: 'HIDE' };
 if (CHB.sb) CHB.on = true;
 // the public face for the other lanes (the arms / iris worker): CHAMBER.anchors (built with the set; see chbBuild), CHAMBER.onBuild(cb) runs cb(anchors) each
 // time the set is (re)built (the title rebuilds it after a game), CHAMBER.deck(show) hides / shows the deck disc (the iris replaces it), CHAMBER.cable(A, B, opts)
@@ -662,6 +662,7 @@ const _chbA = new THREE.Vector3(), _chbB = new THREE.Vector3();
 function chbStudioBack() { if (!CHB.studio || typeof TQ === 'undefined' || !TQ.studio) return; CHB.studio = 0; const L = TQ.studio.L; L[0][0].color.setHex(0xfff6ee); L[0][1] = 1.25; L[1][1] = .45; L[2][0].userData.moon = undefined; } /* the title's own rig again (08 re-applies its backdrop tint) */
 function chbLive() { return CHB.on && typeof selecting !== 'undefined' && selecting; }
 function chbTick(dt) { const live = chbLive(); CHB.live = live; if (typeof TBAY !== 'undefined') TBAY.off = live ? (CHB.printer === 'HIDE' ? 2 : 1) : 0; /* the bay off; 2 = the printer's gantry folded too (08 twPrinterFit: it would stand inside the beam) */
+  if (!live || CHB.heroLight !== 'WARM') chbStudioBack(); /* (the haze was STRETCH's own material, not the light: the title's rig stays as it was unless HERO LIGHT WARM) */
   if (!live) { for (const O of [CHB.g, CHB.kitG, CHB.pieceG]) if (O) O.visible = false; chbStudioBack(); return; }
   try { const kit = CHB.view === 'KIT', pc = CHB.view === 'PIECE'; if (pc) chbPieceBuild(); else if (kit) chbKitBuild(); else chbBuild(); const R = pc ? CHB.pieceG : kit ? CHB.kitG : CHB.g;
     for (const O of [CHB.g, CHB.kitG, CHB.pieceG]) if (O && O !== R) O.visible = false; if (!R.parent) stage.add(R); R.visible = true;
@@ -673,7 +674,7 @@ function chbTick(dt) { const live = chbLive(); CHB.live = live; if (typeof TBAY 
     if (typeof TQ !== 'undefined' && TQ.bg !== 'BAY') TQ.bg = 'BAY';
     /* (his, 1174: "still washed out, the character still has a blue haze") the hero's own light: a warm KEY, a neutral FILL (the moon look's fill was cyan),
        cyan only as the RIM from behind; set every frame while the chamber shows (08 titleRender sets them only when its backdrop flag flips) */
-    if (typeof TQ !== 'undefined' && TQ.studio) { const L = TQ.studio.L; L[0][0].color.setHex(0xfff0e2); L[0][1] = 1.4; L[1][0].color.setHex(0xf4efe8); L[1][1] = .5; L[2][0].color.setHex(0x7fe6ff); L[2][1] = 1.1; L[2][0].userData.moon = true; CHB.studio = 1; } /* moon = true: 08's backdrop block sees no change and leaves these alone */ /* the plain dark backdrop behind the set (BAY's), the moon art off */
+    if (CHB.heroLight === 'WARM' && typeof TQ !== 'undefined' && TQ.studio) { const L = TQ.studio.L; L[0][0].color.setHex(0xfff0e2); L[0][1] = 1.4; L[1][0].color.setHex(0xf4efe8); L[1][1] = .5; L[2][0].color.setHex(0x7fe6ff); L[2][1] = 1.1; L[2][0].userData.moon = true; CHB.studio = 1; } /* moon = true: 08's backdrop block sees no change and leaves these alone */ /* the plain dark backdrop behind the set (BAY's), the moon art off */
   } catch (e) { if (CHB.err++ < 3) console.warn('chamber', e); /* BOOT SAFETY (it is the start screen now): a set that throws while building is dropped and the title falls back to the old bay for this session */
     if (!CHB.g || !CHB.irisHole || CHB.err > 30) { try { chbFree(); } catch (er) {} CHB.on = false; CHB.live = false; if (typeof TBAY !== 'undefined') TBAY.off = 0; console.warn('chamber: off for this session (fallback to the bay)'); } } }
 stageAnim.push(() => chbTick(Math.min(.05, typeof DBG !== 'undefined' && DBG.dt ? DBG.dt : 1 / 60)));
@@ -690,6 +691,7 @@ function chbCam(cam) { if (!chbLive() || CHB.view === 'TITLE') return; const R =
 { const mk = (lbl, get, set) => { const b = document.createElement('button'), d = () => b.textContent = lbl + ' ' + get(); d(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); set(); d(); }); perfRow('LOOK', b); return b; };
   mk('TITLE CHAMBER', () => CHB.on ? 'ON' : 'OFF', () => { CHB.on = !CHB.on; try { localStorage.setItem('jax.chamber2', CHB.on ? '1' : '0'); } catch (e) {} if (CHB.on && typeof TQ !== 'undefined') TQ.bg = 'BAY'; });
   mk('CHAMBER MERGE', () => CHB.merge ? 'ON' : 'OFF', () => { CHB.merge = !CHB.merge; try { localStorage.setItem('jax.chbmerge', CHB.merge ? '1' : '0'); } catch (e) {} chbFree(); });
+  mk('CHAMBER HERO LIGHT', () => CHB.heroLight, () => { CHB.heroLight = CHB.heroLight === 'WARM' ? 'TITLE' : 'WARM'; try { localStorage.setItem('jax.chbhero', CHB.heroLight); } catch (e) {} });
   mk('CHAMBER Q', () => CHB.q, () => { CHB.q = CHB.q === 'HI' ? 'LO' : 'HI'; try { localStorage.setItem('jax.chbq', CHB.q); } catch (e) {} chbFree(); });
   mk('CHAMBER PRINTER', () => CHB.printer, () => { CHB.printer = CHB.printer === 'HIDE' ? 'SHOW' : 'HIDE'; });
   mk('CHAMBER VIEW', () => CHB.view + (CHB.view === 'PIECE' ? ' ' + CHB.piece : ''), () => { if (CHB.view === 'PIECE') { const K = Object.keys(CHPC), i = K.indexOf(CHB.piece); if (i < K.length - 1) { CHB.piece = K[i + 1]; return; } } CHB.view = { TITLE: 'WIDE', WIDE: 'KIT', KIT: 'PIECE', PIECE: 'TITLE' }[CHB.view]; if (CHB.view === 'PIECE') CHB.piece = 'platform'; });
