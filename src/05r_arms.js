@@ -17,7 +17,7 @@
 // Perf panel (MISC): ARMS ON/OFF, ARM STRIPS, ARM CABLES, ARM IDLE, ARM SOUND, ARM SPARKS, ARM SHADOWS, ARM DEMO (?sb=armlab: the bench).
 // API: RARM.make(kind, { at, yaw, parent, cableFrom }) -> arm; arm.play(steps); arm.reachNow(p); RARM.tick(dt) (10_update). Debug: window.JAX.arms.
 const RARM = { on: true, strips: true, cables: true, idle: true, sfx: true, sparks: true, shadows: false, list: [], err: 0, t: 0,
-  lab: /[?&]sb=armlab\b/.test(location.search), row: /[?&]row=1\b/.test(location.search), box: /[?&]box=1\b/.test(location.search), irisB: /[?&]iris=1\b/.test(location.search), KINDS: ['claw', 'grip3', 'hand', 'drill', 'laser', 'ring'] };
+  lab: /[?&]sb=armlab\b/.test(location.search), feedOff: false, feedOffOK: true, /* (1209) RARM.feedOff: the chamber owns each arm's long feed hose; we keep the two shoulder conduits */ row: /[?&]row=1\b/.test(location.search), box: /[?&]box=1\b/.test(location.search), irisB: /[?&]iris=1\b/.test(location.search), KINDS: ['claw', 'grip3', 'hand', 'drill', 'laser', 'ring'] };
 try { const o = JSON.parse(localStorage.getItem('jax.arms') || 'null'); if (o) for (const k of ['on', 'strips', 'cables', 'idle', 'sfx', 'sparks', 'shadows']) if (o[k] != null) RARM[k] = !!o[k]; } catch (e) {}
 function armsSave() { try { localStorage.setItem('jax.arms', JSON.stringify({ on: RARM.on, strips: RARM.strips, cables: RARM.cables, idle: RARM.idle, sfx: RARM.sfx, sparks: RARM.sparks, shadows: RARM.shadows })); } catch (e) {} }
 // ---- the palette (his sheet): light worn shells, gunmetal + dark internals, hot pink panels, orange joint rings, pink / cyan light
@@ -349,9 +349,9 @@ RARM.make = function (kind = 'claw', o = {}) { const R = raBuild(kind), A = Obje
   A.tgt.copy(A.home); armIK(A, A.tgt, A.q); A.qt = A.q.slice(); armPose(A);
   /* its cables: from the ceiling (o.cableFrom: points in the MOUNT's frame; default a ring of three round the mount) to the upper arm / forearm */
   if (RARM.cables) { const C = o.cables || [ /* his close-up: two segmented conduits loop from the mount disc into the housing's inner side, pink bands near the arm end; + one ceiling feed to the forearm */
-      [new THREE.Vector3(.11, -.1, -.3), 'shoulder', new THREE.Vector3(.07, -.8, -.16), RAC.gPink, .8, .9, .042], [new THREE.Vector3(-.11, -.1, -.34), 'shoulder', new THREE.Vector3(-.07, -.66, -.16), RAC.gPink, .84, .93, .042],
+      [new THREE.Vector3(.11, -.1, -.3), 'shoulder', new THREE.Vector3(.07, -.8, -.16), RAC.gPink, .8, .9, .02], [new THREE.Vector3(-.11, -.1, -.34), 'shoulder', new THREE.Vector3(-.07, -.66, -.16), RAC.gPink, .84, .93, .02],
       [new THREE.Vector3(0, .05, .38), 'elbow', new THREE.Vector3(0, -.42, .11), RAC.gCyan, .45, .62, .024]];
-    for (const [p0, bn, p3, col, g0, g1, r] of C) { const i = armCableAdd(col, g0, g1, r); if (i >= 0) A.cab.push({ i, p0, bone: A[bn], p3 }); } }
+    for (const [p0, bn, p3, col, g0, g1, r] of C) { const i = armCableAdd(col, g0, g1, r); if (i >= 0) A.cab.push({ i, p0, bone: A[bn], p3, r, feed: bn === 'elbow' }); } } /* feed = the long hose into the forearm (the chamber owns it: RARM.feedOff) */
   A.play = steps => { A.steps.push(...steps); if (!A.cur) armNext(A); return A; }; A.stop = () => { A.steps.length = 0; A.cur = null; A.weld = 0; };
   RARM.list.push(A); return A; };
 function armPose(A) { A.swivel.rotation.y = A.q[0]; A.shoulder.rotation.x = A.q[1]; A.elbow.rotation.x = A.q[2]; A.wrist.rotation.x = A.q[3]; A.tool.rotation.y = A.roll;
@@ -388,6 +388,7 @@ function armUpdate(A, dt) { const busy = armStep(A, dt); if (!busy && !A.cur && 
   A.roll += (A.rollT - A.roll) * (1 - Math.exp(-5 * dt)); A.grip += (A.gripT - A.grip) * (1 - Math.exp(-9 * dt)); armPose(A); A.speed = sp;
   A.act += ((busy || A.weld ? 1 : 0) - A.act) * (1 - Math.exp(-4 * dt)); const U = A.gm.userData.U; U.uT.value = RARM.t; U.uAct.value = A.act; U.uOn.value = RARM.strips ? 1 : 0;
   if (A.cab.length) { A.root.updateMatrixWorld(); A.mount.updateMatrixWorld(); for (const C of A.cab) { const P = ACAB.P, b = C.i * 4;
+      if (C.feed && RARM.feedOff) { ACAB.G[C.i].z = 0; for (let k = 0; k < 4; k++) P[b + k].set(0, -999, 0); C.go = 0; continue; } ACAB.G[C.i].z = C.r; /* (1209) the chamber draws the feed as its own chain */
       A.mount.localToWorld(P[b].copy(C.p0)); C.bone.localToWorld(P[b + 3].copy(C.p3)); const L = P[b].distanceTo(P[b + 3]);
       /* the two middle control points HANG (a sag under each end) and SWING: each chases its hang point on a spring, so the hose lags + sways as the arm moves */
       if (!C.c1) { C.c1 = new THREE.Vector3(); C.c2 = new THREE.Vector3(); C.v1 = new THREE.Vector3(); C.v2 = new THREE.Vector3(); C.go = 0; }
@@ -714,7 +715,7 @@ function armChamberBuild() { const g = CHB.g; ACH.g = g; const AN = typeof CHAMB
   const kinds = ['claw', 'grip3', 'drill', 'laser'], ids = ['arm.L', 'arm.R', 'arm.BL', 'arm.BR'];
   if (AN && AN.ring && AN.ring.length >= 4) { /* (1161) the set's own anchors: ring[i] = a mount on the ring (+z at the beam, -y down); cables[i] = that arm's hose end */
     for (let i = 0; i < 4; i++) { const mnt = AN.ring[i]; g.updateMatrixWorld(true); const cw = AN.cables[i] ? AN.cables[i].getWorldPosition(new THREE.Vector3()) : null, p0 = cw ? mnt.worldToLocal(cw.clone()) : new THREE.Vector3(0, .05, .38);
-      const C = [[new THREE.Vector3(.11, -.1, -.3), 'shoulder', new THREE.Vector3(.07, -.8, -.16), RAC.gPink, .8, .9, .042], [new THREE.Vector3(-.11, -.1, -.34), 'shoulder', new THREE.Vector3(-.07, -.66, -.16), RAC.gPink, .84, .93, .042],
+      const C = [[new THREE.Vector3(.11, -.1, -.3), 'shoulder', new THREE.Vector3(.07, -.8, -.16), RAC.gPink, .8, .9, .02], [new THREE.Vector3(-.11, -.1, -.34), 'shoulder', new THREE.Vector3(-.07, -.66, -.16), RAC.gPink, .84, .93, .02],
         [p0, 'elbow', new THREE.Vector3(0, -.42, .11), RAC.gCyan, .45, .62, .026]];
       const A = RARM.make(kinds[i], { parent: mnt, home: new THREE.Vector3(0, -1.75, i < 2 ? 1.05 : .85), cables: C }); A.chamberId = ids[i]; ACH.arms.push(A); } }
   else { const M = CHB.mount; if (!M || !M['arm.L']) return; const homes = [new THREE.Vector3(1.1, -1.75, -.55), new THREE.Vector3(-1.1, -1.75, -.55), new THREE.Vector3(.9, -1.4, .8), new THREE.Vector3(-.9, -1.4, .8)];
