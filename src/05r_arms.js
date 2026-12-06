@@ -84,7 +84,7 @@ function raSlab(w, d, h, c = .3, bev = .018) { const s = new THREE.Shape(), cw =
 function armJoint(r, w, parts, bone, ring = RAC.orange, haz = false, y = 0) { const n0 = parts.length;
   parts.push([armXf(new THREE.CylinderGeometry(r, r, w, 20), 0, 0, 0, 0, 0, Math.PI / 2), bone, RAC.dark]);
   for (const sx of [-1, 1]) { const rg = new THREE.LatheGeometry([new THREE.Vector2(r * .52, 0), new THREE.Vector2(r * .54, .032), new THREE.Vector2(r * .7, .032), new THREE.Vector2(r * .73, 0)], 24); /* proud of the face: his close-up's brightest accent */
-    parts.push([armXf(rg, sx * w / 2, 0, 0, 0, 0, -sx * Math.PI / 2), bone, ring]);
+    armXf(rg, sx * w / 2, 0, 0, 0, 0, -sx * Math.PI / 2); rg.userData.K = new Float32Array(rg.attributes.position.count).fill(.5); parts.push([rg, bone, ring.clone().multiplyScalar(1.25), 'glow']); /* unlit: his amber reads in any light */
     parts.push([armXf(new THREE.CylinderGeometry(r * .52, r * .52, .02, 16), sx * (w / 2 + .006), 0, 0, 0, 0, Math.PI / 2), bone, RAC.hub]);
     parts.push([armXf(new THREE.CylinderGeometry(r * .88, r * .95, .02, 20), sx * (w / 2 - .006), 0, 0, 0, 0, Math.PI / 2), bone, RAC.gun]); }
   if (haz) for (let k = 0; k < 5; k++) { const a = -.9 + k * .32; parts.push([armXf(new THREE.BoxGeometry(w * .34, .012, r * .16), w * .22, Math.cos(a) * r * 1.003, Math.sin(a) * r * 1.003, a, 0, .5), bone, RAC.orange]); }
