@@ -9,3 +9,4 @@ His idea: secondary loading screens / a per-character loading card (pick a hero 
 
 - **His Photoshop edit, `girl07_edit_FAVOURITE.webp`** (Dec 6): the dark-background girl07 card, quickly edited to pop. He likes this one: darker, desaturated background, so the pink character pops. That is the treatment to aim for on these cards.
 - `grim_edit.webp` (Dec 6): his edit of the GRIM card in the same treatment (darker teal background, the character pops).
+- `boxhead_robot_edit.webp` (Dec 6): his edit of the box-head robot card (orange hoodie), same treatment.
