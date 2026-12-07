@@ -6,7 +6,7 @@
 //   flipMountStart(P, seat): seat = her seat's world point now. flipMountTick(P, dt, seat, seatQuat) -> true while she flips (it owns root + model),
 //     false once she lands (the caller then seats her as usual). The arc rises flipH over the higher of start / seat; one front flip (2 pi) on model.rotation.x.
 // Perf (BIKE section): MOUNT FLIP + CAM EASE on / off, CAM EASE s, FLIP s, FLIP HEIGHT. Remembered: jax.rideease.
-const RIDE_EASE = { on: 1, camT: .5, flipT: .55, flipH: 1.6, back: 0 };   /* back: 0 = a FRONT flip (+ about X tips her head forward on these +Z-forward rigs; 1195 had it backwards) */
+const RIDE_EASE = { on: 1, camT: .5, flipT: .55, flipH: 1.6, back: 0, jumpOn: 1, landT: .16 };   /* (1281) jumpOn: landing on / over a seat mounts her (no flip; a landT settle) */   /* back: 0 = a FRONT flip (+ about X tips her head forward on these +Z-forward rigs; 1195 had it backwards) */
 try { const s = JSON.parse(localStorage.getItem('jax.rideease') || 'null'); if (s) for (const k in RIDE_EASE) if (typeof s[k] === 'number') RIDE_EASE[k] = s[k]; } catch (e) {}
 function rideEaseSave() { try { localStorage.setItem('jax.rideease', JSON.stringify(RIDE_EASE)); } catch (e) {} }
 const RE_CAM = { t: -1, who: '', p: new THREE.Vector3(), q: new THREE.Quaternion(), fov: 0 }, RE_FLIP = { t: -1, a: new THREE.Vector3(), q: new THREE.Quaternion(), n: 0 }, _reV = new THREE.Vector3(), _reQ = new THREE.Quaternion();
@@ -16,9 +16,11 @@ function camEaseApply(cam, dt, who) { if (RE_CAM.t < 0 || !cam || (who || '') !=
   cam.position.lerpVectors(RE_CAM.p, _reV.copy(cam.position), s); cam.quaternion.slerpQuaternions(RE_CAM.q, _reQ.copy(cam.quaternion), s); }
 function camEaseActive() { return RE_CAM.t >= 0; }
 function flipMountStop() { if (RE_FLIP.t >= 0 && model) model.rotation.x = 0; RE_FLIP.t = -1; }
-function flipMountStart(P, seat) { if (!RIDE_EASE.on) { RE_FLIP.t = -1; return; } RE_FLIP.a.copy(P.pos); RE_FLIP.q.copy(root.quaternion); RE_FLIP.t = 0; RE_FLIP.n++; try { sfxSet('whoosh', .35, 1.1, .9); } catch (e) {} }
-function flipMountTick(P, dt, seat, seatQuat) { if (RE_FLIP.t < 0) return false; RE_FLIP.t += dt; const u = Math.min(1, RE_FLIP.t / Math.max(.1, RIDE_EASE.flipT));
+function flipMountStart(P, seat, flip = true) { RE_FLIP.flip = !!flip; if (!RIDE_EASE.on && flip) { RE_FLIP.t = -1; return; } RE_FLIP.a.copy(P.pos); RE_FLIP.q.copy(root.quaternion); RE_FLIP.t = 0; RE_FLIP.n++; if (flip) try { sfxSet('whoosh', .35, 1.1, .9); } catch (e) {} }
+function flipMountTick(P, dt, seat, seatQuat) { if (RE_FLIP.t < 0) return false; RE_FLIP.t += dt; const u = Math.min(1, RE_FLIP.t / Math.max(RE_FLIP.flip ? .1 : .02, RE_FLIP.flip ? RIDE_EASE.flipT : RIDE_EASE.landT));
   if (u >= 1) { RE_FLIP.t = -1; if (model) model.rotation.x = 0; return false; }
+  if (!RE_FLIP.flip) { const e = u * u * (3 - 2 * u); root.position.lerpVectors(RE_FLIP.a, seat, e); if (seatQuat) root.quaternion.slerpQuaternions(RE_FLIP.q, seatQuat, e);   /* JUMP ON: a short settle, no flip */
+    if (model) { model.position.set(0, -.75 * e, 0); model.rotation.set(0, 0, 0); } P.pos.copy(root.position); P.vel.set(0, 0, 0); return true; }
   const e = u * u * (3 - 2 * u), top = Math.max(RE_FLIP.a.y, seat.y) + RIDE_EASE.flipH;   /* a quadratic Bezier: start -> (mid, top) -> seat */
   _reV.lerpVectors(RE_FLIP.a, seat, .5).setY(2 * top - .5 * (RE_FLIP.a.y + seat.y));
   const w = 1 - e; root.position.set(w * w * RE_FLIP.a.x + 2 * w * e * _reV.x + e * e * seat.x, w * w * RE_FLIP.a.y + 2 * w * e * _reV.y + e * e * seat.y, w * w * RE_FLIP.a.z + 2 * w * e * _reV.z + e * e * seat.z);
@@ -26,8 +28,12 @@ function flipMountTick(P, dt, seat, seatQuat) { if (RE_FLIP.t < 0) return false;
   if (model) { model.position.set(0, -.75 * e, 0); model.rotation.set((RIDE_EASE.back ? -1 : 1) * Math.PI * 2 * (1 - (1 - u) * (1 - u)), 0, 0); }   /* one front flip, fast off the ground, settling into the seat */
   P.pos.copy(root.position); P.vel.set(0, 0, 0); return true; }
 function flipMountActive() { return RE_FLIP.t >= 0; }
+// (1281) JUMP ON, shared by the bike + the jet: she is in the air, coming down, her feet within r of the seat across and from just under the saddle to ~1 m above it
+function seatLandCheck(P, seatW, r = .8) { if (!RIDE_EASE.jumpOn || P.grounded || P.vel.y > .5) return false;
+  return Math.hypot(P.pos.x - seatW.x, P.pos.z - seatW.z) < r && P.pos.y > seatW.y - .5 && P.pos.y < seatW.y + 1.1; }
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'MOUNT FLIP + CAM EASE (off = the old snap): ' + (RIDE_EASE.on ? 'ON' : 'OFF'); lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); RIDE_EASE.on = RIDE_EASE.on ? 0 : 1; lb(); rideEaseSave(); }); perfRow('BIKE', b);
+  { const c = document.createElement('button'), lc = () => c.textContent = 'JUMP-ON MOUNT (land on the seat = riding, no flip; bike + jet): ' + (RIDE_EASE.jumpOn ? 'ON' : 'OFF'); lc(); c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); RIDE_EASE.jumpOn = RIDE_EASE.jumpOn ? 0 : 1; lc(); rideEaseSave(); }); perfRow('BIKE', c); }
   { const c = document.createElement('button'), lc = () => c.textContent = 'MOUNT FLIP: ' + (RIDE_EASE.back ? 'BACK' : 'FRONT'); lc(); c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); RIDE_EASE.back = RIDE_EASE.back ? 0 : 1; lc(); rideEaseSave(); }); perfRow('BIKE', c); }
-  if (typeof perfStep === 'function') for (const [l, k, st, lo, hi] of [['MOUNT CAM EASE (s)', 'camT', .05, 0, 1.5], ['MOUNT FLIP (s)', 'flipT', .05, .2, 1.5], ['MOUNT FLIP HEIGHT', 'flipH', .1, 0, 4]])
+  if (typeof perfStep === 'function') for (const [l, k, st, lo, hi] of [['MOUNT CAM EASE (s)', 'camT', .05, 0, 1.5], ['MOUNT FLIP (s)', 'flipT', .05, .2, 1.5], ['MOUNT FLIP HEIGHT', 'flipH', .1, 0, 4], ['JUMP-ON SETTLE (s)', 'landT', .02, .02, .6]])
     perfStep(l, () => RIDE_EASE[k], v => { RIDE_EASE[k] = v; rideEaseSave(); }, st, lo, hi, v => (+v).toFixed(2), 'BIKE'); }, 0);
