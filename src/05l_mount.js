@@ -51,7 +51,9 @@ function rideExitBtnOn() { return !RIDE_DT.on || !!RIDE_DT.btn; }   /* BUTTON ON
 function resetOnFoot(P, yaw) { flipMountStop(); RE_FLIP.pv = null;
   if (model) { model.position.set(0, 0, 0); model.rotation.set(0, 0, 0); model.quaternion.identity(); }
   const hs = Math.hypot(P.vel.x, P.vel.z); P.yaw = hs > 1.5 ? Math.atan2(P.vel.x, P.vel.z) : yaw; root.rotation.set(0, P.yaw, 0); root.updateMatrixWorld(true);   /* (the BUG, 1301) never root.quaternion.setFromEuler here: its change callback re-derives the Euler from the quaternion -- for |yaw| > 90 deg that is (180, 180 - yaw, 180), and the on-foot code then sets only .y: she faced 180 - 2 yaw off (sideways / backwards). rotation.set already updates the quaternion. */
-  P.combatT = 0; P.combatYaw = P.yaw; P.aimNow = false; P.throwYaw = null; P.airStickA = null; P.airStickT = 0; P.aflip = null; P.rideOffs = (P.rideOffs || 0) + 1; }
+  P.combatT = 0; P.combatYaw = P.yaw; P.aimNow = false; P.throwYaw = null; P.airStickA = null; P.airStickT = 0; P.aflip = null; P.rideOffs = (P.rideOffs || 0) + 1;
+  try { if (typeof QN !== 'undefined' && QN.held && !gb) QN.held = false; } catch (e) {}   /* a throw aim latched with no thumb on the grenade button: let it go */
+  RIDE_WD.offAt = performance.now(); RIDE_WD.airT = 0; }
 // (Colin, 1301: "the exit button is fine, it's a bit more obvious than double tapping ... it should feel intentional, reachable but not crowded, off to the
 // side, and look like it belongs") ONE EXIT button for every ride (the bike, the jet, any mount: rideExitReg(name, isRiding, getOff)). Its HOME is the
 // right-hand WEAPON column: right-aligned with the weapon pill (#wswap), ABOVE the stack (clear of its - button) when the stack sits low (portrait), BELOW
@@ -76,7 +78,23 @@ function rideExitPlace(b) { const W = innerWidth, H = innerHeight, vis = e => !!
   for (const e of [bb, mp]) { if (!vis(e)) continue; const r = e.getBoundingClientRect(); if (left < r.right + 6 && left + 48 > r.left - 6 && top < r.bottom + 8 && top + 54 > r.top - 8) top = low ? r.top - 62 : r.bottom + 10; }
   top = Math.round(clamp(top, mapB, H * .62 - 54));   /* never in the lower right pad's thumb zone */
   const at = left + ',' + top; if (at !== RIDE_EXIT.at) { RIDE_EXIT.at = at; b.style.left = left + 'px'; b.style.top = top + 'px'; } }
-function rideExitTick() { const b = rideExitEl(), want = RIDE_EXIT.who.some(W => { try { return W.active(); } catch (e) { return false; } }) && rideExitBtnOn() && !(typeof selecting !== 'undefined' && selecting);
+// (Colin, 1305: "got off ... everything twisted ... tried to throw a bomb, it got stuck ... just floating there") THE RIDE WATCHDOG: for 15 s after any
+// dismount it checks (once a frame): a mount FLIP still running while she rides nothing ('flip'); her root's Euler flipped ('euler'); AIRBORNE and moving
+// < .35 m vertically over 1 s while no jetpack / wall run / grind / knockdown and no hover budget left ('float'). Any of them: logged to the FPS chip
+// ("STUCK: <why>"), resetOnFoot, and a float gets a push down (gravity takes her back) and any latched throw aim released.
+const RIDE_WD = { offAt: -1e9, airT: 0, last: 0, note: '', noteT: -1e9, n: 0 };
+function rideWatch(gdt) { const now = performance.now(), dt = Math.min(.25, gdt || 0); RIDE_WD.last = now;   /* GAME time (the frame's dt): a slow frame never fakes a hang */
+  if (now - RIDE_WD.offAt > 15000 || typeof player === 'undefined') return; const P = player;
+  if (RIDE_EXIT.who.some(W => { try { return W.active(); } catch (e) { return false; } })) { RIDE_WD.airT = 0; return; }
+  let why = ''; if (flipMountActive()) why = 'flip'; else if (Math.abs(root.rotation.x) > 1.5 || Math.abs(root.rotation.z) > 1.5) why = 'euler';
+  else { const free = !P.grounded && P.pos.y - floorBelow(P.pos.x, P.pos.z, P.pos.y + .1) > .3 /* resting on a kerb before 'grounded' catches up is not a float */ && !(typeof JET !== 'undefined' && JET.on) && !P.wr && !P.grind && !P.kd && !P.down;
+    let hang = !!P.hoverOn || !!input.firing || !!input.aiming; try { hang = hang || (typeof gb !== 'undefined' && !!gb) || (typeof airNadeHang === 'function' && !!airNadeHang()); } catch (e) {}   /* the designed hangs (her jet feet while shooting / aiming / an air bomb held) are budgeted ~2.6 s: give them 4 */
+    if (!free) RIDE_WD.airT = 0; else { if (!RIDE_WD.airT) RIDE_WD.y0 = RIDE_WD.y1 = P.pos.y; RIDE_WD.airT += dt; RIDE_WD.y0 = Math.min(RIDE_WD.y0, P.pos.y); RIDE_WD.y1 = Math.max(RIDE_WD.y1, P.pos.y);
+      if (RIDE_WD.y1 - RIDE_WD.y0 > .35) RIDE_WD.airT = 0; else if (RIDE_WD.airT > (hang ? 4 : 1)) why = 'float'; } }   /* airborne and her height never moved .35 m in 1 s = hanging there (a jump's arc moves far more) */
+  if (!why) return; RIDE_WD.info = { why, y0: RIDE_WD.y0, y1: RIDE_WD.y1, y: P.pos.y, vy: P.vel.y, airT: RIDE_WD.airT, hov: P.hoverOn, hb: P.hoverB, since: now - RIDE_WD.offAt }; RIDE_WD.airT = 0; RIDE_WD.n++; RIDE_WD.note = 'STUCK: ' + why + ' (' + RIDE_WD.n + ')'; RIDE_WD.noteT = now; try { console.warn('[ride] ' + RIDE_WD.note); } catch (e) {}
+  const t0 = RIDE_WD.offAt; resetOnFoot(P, P.yaw); RIDE_WD.offAt = t0; if (why === 'float') { P.vel.y = Math.min(P.vel.y, -2); P.hoverB = 0; } }
+setTimeout(() => { if (typeof fpsChip !== 'function') return; fpsChip = (fc => function (fps, worst, more) { RIDE_WD.chips = (RIDE_WD.chips || 0) + 1; const n = performance.now() - RIDE_WD.noteT < 12000 ? RIDE_WD.note + ' · ' : ''; const r = fc.call(this, fps, worst, n + (more || '')); try { if (n && typeof FPSC !== 'undefined' && FPSC.el.style.display !== 'none' && !FPSC.el.textContent.includes('STUCK')) { FPSC.el.textContent += '\n' + RIDE_WD.note; FPSC.el.style.whiteSpace = 'pre'; } } catch (e) {} return r; })(fpsChip); }, 0);   /* the mini / clean chip shows only the fps: the note goes on anyway */
+function rideExitTick(dt, watch) { if (watch) try { rideWatch(dt); } catch (e) {}   /* the watchdog: one caller a frame (05m bikePost, the frame's dt) */ const b = rideExitEl(), want = RIDE_EXIT.who.some(W => { try { return W.active(); } catch (e) { return false; } }) && rideExitBtnOn() && !(typeof selecting !== 'undefined' && selecting);
   if (want !== RIDE_EXIT.on) { RIDE_EXIT.on = want; clearTimeout(RIDE_EXIT.ht);
     if (want) { rideExitPlace(b); b.style.display = 'block'; b.style.pointerEvents = 'auto'; requestAnimationFrame(() => requestAnimationFrame(() => { if (RIDE_EXIT.on) { b.style.opacity = '1'; b.style.transform = 'scale(1)'; } })); }
     else { b.style.opacity = '0'; b.style.transform = 'scale(.8)'; b.style.pointerEvents = 'none'; RIDE_EXIT.ht = setTimeout(() => { if (!RIDE_EXIT.on) b.style.display = 'none'; }, 260); } }
