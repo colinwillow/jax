@@ -932,6 +932,10 @@ async function mirrorClip(srcScene, clip) { let ts = performance.now(); /* (902)
 THREE.DefaultLoadingManager.onProgress = (url, n, total) => { window.LOADP = Math.max(window.LOADP || 0, .28 + .72 * n / Math.max(1, total)); };
 const draco = new DRACOLoader().setDecoderPath('./vendor/draco/');
 const gltfLoader = new GLTFLoader().setDRACOLoader(draco);
+// NET RETRY (1263, his "could a bad cell connection cause it?"): a model whose download / parse fails is fetched again (2 more tries, 1 s then 4 s); a final
+// failure counts as 'net fail' in the chip (00 NETF; textures retry the same way) -- so a network failure reads apart from a memory bug.
+{ const ld0 = gltfLoader.load.bind(gltfLoader); gltfLoader.load = function (url, onLoad, onProg, onErr) { const go = n => ld0(url, onLoad, onProg, e => {
+    if (n < 2) { NETF.retry++; console.warn('[netf] model retry', n + 1, url); setTimeout(() => go(n + 1), 1000 * (n + 1) * (n + 1)); } else { NETF.fail++; console.warn('[netf] model FAILED', url); if (onErr) onErr(e); } }); return go(0); }; }
 // (Colin, Dec 7: after an iOS memory crash + reload, R0-H4 played as a black shell -- its one WebP texture had failed to decode under memory pressure, and
 // GLTFLoader leaves a material with NO map when an image fails) TEXTURE RETRY: every GLB load is checked -- each material whose glTF declares a base-color
 // texture but came back without a map gets it reloaded (the parser's caches cleared, up to 3 tries, 0.8 / 1.6 / 2.4 s apart) and put back (clones + bots
@@ -940,12 +944,22 @@ const TEXFIX = { miss: 0, fixed: 0, failed: 0 };
 // HERO MAP PROBE (1258, his: "picked a player, went in game, black again, no textures"): a hero / character model's textures are marked noRel (00 MEMREL never
 // touches them) and every base map is probed as it loads -- drawn into an 8 x 8 canvas (after a red test pixel proves the canvas itself still draws, iOS's
 // canvas cap) -- and a BLACK one is re-decoded from the GLB and its pixels put back into the SAME texture (every clone / x-ray copy shares it). Chip: hero maps.
-const HEROMAP = { ok: 0, black: 0, refetched: 0, unk: 0 };
+const HEROMAP = { ok: 0, black: 0, refetched: 0, unk: 0, other: 0, empty: 0, live: '' };
+function texEmpty(im) { try { if (!im) return true; const w = im.width || im.naturalWidth; if (!w) return true; const c = mapBlack.c || (mapBlack.c = document.createElement('canvas')); c.width = c.height = 8; const g = c.getContext('2d', { willReadFrequently: true }); if (!g) return null;
+  g.fillStyle = '#f00'; g.fillRect(0, 0, 8, 8); if (g.getImageData(0, 0, 1, 1).data[0] < 200) return null; g.clearRect(0, 0, 8, 8); g.drawImage(im, 0, 0, 8, 8); const d = g.getImageData(0, 0, 8, 8).data; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) return false; return true; } catch (e) { return null; } }
+// IN GAME: every texture actually bound to HER (the live model, its clones / x-ray / shell copies included) is probed once per texture version, 3 s after she
+// changes and every 10 s: base maps for black, the rest for empty. The chip shows the verdict (HEROMAP.live).
+setInterval(() => { try { if (typeof model === 'undefined' || !model) return; let ok = 0, bl = 0, em = 0, un = 0; const seen = new Set();
+  model.traverse(o => { for (const m of o.material ? [].concat(o.material) : []) if (m) for (const k in m) { const t = m[k]; if (!t || !t.isTexture || seen.has(t) || t.isRenderTargetTexture) continue; seen.add(t);
+    const key = t.version + ':' + (t.image && (t.image.width || t.image.naturalWidth)); if (t.userData.hp !== key) { t.userData.hp = key; t.userData.hv = k === 'map' ? mapBlack(t.image) : texEmpty(t.image); }
+    const v = t.userData.hv; if (v === null) un++; else if (v) { if (k === 'map') bl++; else em++; } else ok++; } });
+  HEROMAP.live = bl || em ? 'BLACK ' + bl + (em ? ' empty ' + em : '') : 'OK ' + ok + (un ? ' ?' + un : ''); } catch (e) {} }, 3000);
 function mapBlack(im) { try { if (!im || !(im.width || im.naturalWidth)) return true; const c = mapBlack.c || (mapBlack.c = document.createElement('canvas')); c.width = c.height = 8;
   const g = c.getContext('2d', { willReadFrequently: true }); if (!g) return null; g.fillStyle = '#f00'; g.fillRect(0, 0, 8, 8); const r = g.getImageData(0, 0, 1, 1).data; if (r[0] < 200) return null; /* the probe canvas itself is dead: unknown */
   g.clearRect(0, 0, 8, 8); g.drawImage(im, 0, 0, 8, 8); const d = g.getImageData(0, 0, 8, 8).data; let mx = 0; for (let i = 0; i < d.length; i += 4) mx = Math.max(mx, d[i], d[i + 1], d[i + 2]); return mx < 6; } catch (e) { return null; } }
 function heroMapCheck(gltf) { const P = gltf && gltf.parser, J = P && P.json; if (!gltf || !gltf.scene) return; const todo = [], seen = new Set();
   gltf.scene.traverse(o => { for (const m of o.material ? [].concat(o.material) : []) { if (!m) continue; for (const k in m) { const t = m[k]; if (t && t.isTexture) t.userData.noRel = 1; }
+    for (const k in m) { const t = m[k]; if (!t || !t.isTexture || k === 'map' || seen.has(t)) continue; seen.add(t); const e = texEmpty(t.image); if (e === true) { HEROMAP.empty++; console.warn('[heromap] empty', k); } else if (e === false) HEROMAP.other++; }   /* the FULL set: normal / rough / emissive maps may be dark, so only 'no pixels at all' counts */
     if (!m.map || seen.has(m.map)) continue; seen.add(m.map); const b = mapBlack(m.map.image); if (b === null) { HEROMAP.unk++; continue; } if (!b) { HEROMAP.ok++; continue; }
     HEROMAP.black++; const a = J && P.associations && P.associations.get(m), mi = a && a.materials, md = mi != null && J.materials ? J.materials[mi] : null, bt = md && md.pbrMetallicRoughness && md.pbrMetallicRoughness.baseColorTexture;
     if (bt) todo.push({ m, bt, tex: m.map }); } });
@@ -957,7 +971,8 @@ function texFixCheck(gltf) { const P = gltf && gltf.parser, J = P && P.json; if 
 function texFixTry(todo, P, k) { setTimeout(async () => { try { if (P.cache && P.cache.removeAll) P.cache.removeAll(); P.textureCache = {}; P.sourceCache = {}; } catch (e) {}
   for (const t of todo) { if (t.done) continue; const params = {}; try { await P.assignTexture(params, 'map', t.bt, THREE.SRGBColorSpace); } catch (e) {} if (params.map && t.tex) { if (mapBlack(params.map.image) === true) continue; t.tex.image = params.map.image; t.tex.needsUpdate = true; t.done = 1; HEROMAP.refetched++; } else if (params.map) { t.m.map = params.map; t.m.needsUpdate = true; t.done = 1; TEXFIX.fixed++; } }
   const left = todo.filter(t => !t.done); if (left.length && k < 2) texFixTry(left, P, k + 1); else if (left.length) { TEXFIX.failed += left.length; console.warn('[texfix] still missing after retries:', left.length); } }, 800 * (k + 1)); }
-{ const ld = gltfLoader.load.bind(gltfLoader); gltfLoader.load = function (url, onLoad, onProg, onErr) { return ld(url, g => { let miss = 0; try { miss = texFixCheck(g) || 0; } catch (e) {} try { if (/models\/characters\//.test(url) || TEXCAP.keep.test(url)) miss += heroMapCheck(g) || 0; } catch (e) {} if (onLoad) onLoad(g);
+{ const ld = gltfLoader.load.bind(gltfLoader); gltfLoader.load = function (url, onLoad, onProg, onErr) { return ld(url, g => { let miss = 0; try { miss = texFixCheck(g) || 0; } catch (e) {} try { if (/models\/characters\//.test(url) || TEXCAP.keep.test(url)) miss += heroMapCheck(g) || 0;
+      else g.scene.traverse(o => { for (const m of o.material ? [].concat(o.material) : []) if (m) for (const k in m) { const t = m[k]; if (t && t.isTexture && !t.userData.noRel) t.userData.relOK = 1; } }); } catch (e) {}   /* 00 MEMREL is OPT-IN: only these (static model maps) */ if (onLoad) onLoad(g);
     /* (crash build) nothing reads the parser after load: drop its caches so the decoded full-size <img>s are not pinned for the page's life (a retry keeps them) */
     if (!miss && g.parser) setTimeout(() => { try { const P = g.parser; P.cache && P.cache.removeAll(); P.textureCache = {}; P.sourceCache = {}; } catch (e) {} }, 4000); }, onProg, onErr); }; }
 // TEXTURE CAP (frame-rate pass, his: "we have 2K textures but 1K is often enough"): every loaded model's maps over TEXCAP.max are redrawn at
@@ -967,12 +982,7 @@ const TEXCAP = { max: 1024, keep: /models\/(characters\/)?(jax|gillie|cybergirl|
 // (R0-H4 V2, his iPhone after a tab crash + reload: the hero 'a dark shell, no textures') iOS caps the total canvas memory and then hands back a canvas that draws
 // NOTHING (no error): the cut-down map went up black. Probe a few pixels after the draw -- all clear = the canvas failed: keep the original full-size image.
 function texDrawn(g2, w, h) { try { for (let i = 0; i < 9; i++) { const d = g2.getImageData(Math.floor(w * (.1 + .4 * (i % 3))), Math.floor(h * (.1 + .4 * Math.floor(i / 3))), 1, 1).data; if (d[3] > 0) return true; } } catch (e) { return true; } return false; }
-function texCap(root) { root.traverse(o => { if (!o.material) return; for (const m of [].concat(o.material)) for (const k in m) { const t = m[k];
-  if (!t || !t.isTexture || _texCapped.has(t) || !t.image) continue; _texCapped.add(t); const im = t.image, w = im.width || 0, h = im.height || 0;
-  if (Math.max(w, h) <= TEXCAP.max) continue; let cv = _texSmall.get(im);
-  if (!cv) { const s = TEXCAP.max / Math.max(w, h); cv = document.createElement('canvas'); cv.dataset.texcap = 1; cv.width = Math.round(w * s); cv.height = Math.round(h * s);
-    try { const g2 = cv.getContext('2d'); g2.drawImage(im, 0, 0, cv.width, cv.height); if (!texDrawn(g2, cv.width, cv.height)) { TEXCAP.blank = (TEXCAP.blank || 0) + 1; cv.width = cv.height = 0; continue; } } catch (e) { continue; } _texSmall.set(im, cv); TEXCAP.n++; }
-  cv._refs = (cv._refs || 0) + 1; t.image = cv; t.needsUpdate = true; } }); }
+function texCap(root) { texShrinkAll(root, TEXCAP.max, () => { TEXCAP.n++; }); }   /* (1263) BITMAP SHRINK (00), not a canvas: iOS's canvas-memory cap drew these blank */
 { const ld = gltfLoader.load.bind(gltfLoader); gltfLoader.load = (url, onLoad, ...rest) => ld(url, g => { if (!TEXCAP.keep.test(url)) texCap(g.scene); onLoad && onLoad(g); }, ...rest); }
 // THE X-RAY (build 127, his: "when something obstructs the camera's view, see through it -- semi transparent, or an x-ray / illuminated version of her
 // through the wall"): every one of her meshes WRITES 1 to the stencil; a twin of each (same geometry + skeleton) is drawn after the world in a glowing

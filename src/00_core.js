@@ -16,16 +16,46 @@ import { buildSlice, SLICE } from './slice_arch.js?v=612';
 // effect flipbook (sparks, fire, the jet sprays, images/fx + textures/fx) is uploaded WITHOUT mipmaps (a sprite is never minified enough to need them: -25 %),
 // and the ones that are small on screen (sparks, fire, the jet boot / pack sprays) at HALF size. Applied as each loads (after the loader's own callback, so
 // it holds). Perf PERFORMANCE: FX SHEET MEMORY (applies on reload).
-const FXMEM = { on: (() => { try { return localStorage.getItem('jax.fxmem') !== '0'; } catch (e) { return true; } })(), n: 0, half: 0, saved: 0 };
+/* BITMAP SHRINK (1263 black heroes + invisible sprite-sheet attacks): texture downscales used to draw into a <canvas> (07 TEXCAP, 12 BOTLOW). iOS caps TOTAL
+   canvas memory and past it a canvas silently draws NOTHING -- a black / clear map, no error. Now the smaller copy is an ImageBitmap (createImageBitmap's resize:
+   not canvas memory) in a NEW texture (three allocates a texture's GPU storage once at its first size -- a smaller image pushed into the same texture would only
+   fill a corner), swapped into the materials only once it exists; until then (or if the resize is unsupported / fails) the original keeps drawing. */
+const SHRINK = { n: 0, fail: 0, same: 0 };
+function bmpShrinkTex(t, max) { if (t.userData.shr !== undefined) return t.userData.shr; const im = t.image, w = im && (im.width || im.naturalWidth), h = im && (im.height || im.naturalHeight);
+  if (!w || !h || !(Math.max(w, h) > max) || typeof createImageBitmap !== 'function' || t.isCompressedTexture || t.isDataTexture || t.isRenderTargetTexture) return t.userData.shr = null;
+  const s = max / Math.max(w, h), rw = Math.max(1, Math.round(w * s)), rh = Math.max(1, Math.round(h * s));
+  const pr = createImageBitmap(im, { resizeWidth: rw, resizeHeight: rh, resizeQuality: 'high', premultiplyAlpha: 'none', imageOrientation: t.flipY ? 'flipY' : 'none' }).then(bm => {
+    if (bm.width > rw) { SHRINK.same++; return null; } const n = t.clone(); n.source = new THREE.Source(bm); n.flipY = false; n.needsUpdate = true; n.userData.shr = null; n.userData.shrunk = [w, h, rw, rh]; SHRINK.n++; return n; })
+    .catch(() => { SHRINK.fail++; return null; });
+  Object.defineProperty(t.userData, 'shr', { value: pr, enumerable: false, configurable: true, writable: true }); return pr; }
+// every texture on root's materials over max -> its shrunk copy, put in place in each material still holding the original; the original is then disposed (its
+// GPU copy freed; anything else still holding it simply re-uploads it full size -- never blank). cb(w, h, rw, rh) per texture swapped.
+function texShrinkAll(root, max, cb) { const uses = new Map(); root.traverse(o => { for (const m of o.material ? [].concat(o.material) : []) { if (!m) continue; for (const k in m) { const t = m[k];
+    if (t && t.isTexture && t.image) { let u = uses.get(t); if (!u) uses.set(t, u = []); u.push([m, k]); } } } });
+  for (const [t, u] of uses) { const pr = bmpShrinkTex(t, max); if (!pr) continue; pr.then(n => { if (!n) return; let hit = 0; for (const [m, k] of u) if (m[k] === t) { m[k] = n; hit++; }
+    if (hit) { try { t.dispose(); } catch (e) {} if (cb) cb(...n.userData.shrunk); } }); } }
+const FXMEM = { on: (() => { try { return localStorage.getItem('jax.fxmem') !== '0'; } catch (e) { return true; } })(), n: 0, half: 0, saved: 0, blank: 0 };
 { const L0 = THREE.TextureLoader.prototype.load;
   THREE.TextureLoader.prototype.load = function (url, onLoad, onProg, onErr) { const u = String(url || '');
     if (!FXMEM.on || !/(textures\/(spark|fire)_sheet|images\/fx\/|textures\/fx\/)/.test(u)) return L0.call(this, url, onLoad, onProg, onErr);
     const half = /(spark_sheet|fire_sheet|textures\/fx\/jet_(boot|pack))/.test(u);
     const fix = tex => { tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter; const im = tex.image;
-      if (half && im && im.width > 512 && !(im instanceof HTMLCanvasElement && im.userData === 'fxhalf')) { const c = document.createElement('canvas'); c.width = Math.round(im.width / 2); c.height = Math.round(im.height / 2); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); c.userData = 'fxhalf'; tex.image = c; FXMEM.half++; FXMEM.saved += im.width * im.height * 4 * 1.333 - c.width * c.height * 4; }
+      if (half && im && im.width > 512 && !(im instanceof HTMLCanvasElement && im.userData === 'fxhalf')) { const c = document.createElement('canvas'); c.width = Math.round(im.width / 2); c.height = Math.round(im.height / 2);
+        /* (1263, his "I do an attack and there's nothing there") the half copy is PROBED: iOS's canvas cap hands back a canvas that draws nothing -> keep the full sheet */
+        let ok = false; try { const g2 = c.getContext('2d', { willReadFrequently: true }); g2.drawImage(im, 0, 0, c.width, c.height); const d = g2.getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 4 * 97) if (d[i] > 0) { ok = true; break; } } catch (e) {}
+        if (ok) { c.userData = 'fxhalf'; tex.image = c; FXMEM.half++; FXMEM.saved += im.width * im.height * 4 * 1.333 - c.width * c.height * 4; } else { c.width = c.height = 0; FXMEM.blank++; } }
       else if (im && im.width) FXMEM.saved += im.width * im.height * 4 * .333;
       tex.needsUpdate = true; };
     const t = L0.call(this, url, tex => { try { if (onLoad) onLoad(tex); } finally { fix(tex); FXMEM.n++; } }, onProg, onErr); t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t; }; }
+
+/* NET RETRY (1263): a texture whose download fails is fetched again (2 more tries, 1 s then 4 s); a final failure shows a plain white 1 px map (the material's
+   own base colour shows, never black) and counts as 'net fail' in the chip, so a weak connection reads apart from a memory bug. */
+const NETF = { fail: 0, retry: 0 };
+{ const L1 = THREE.TextureLoader.prototype.load;
+  THREE.TextureLoader.prototype.load = function (url, onLoad, onProg, onErr) { const self = this; let tex = null;
+    const again = (n, e) => { if (n > 2) { NETF.fail++; console.warn('[netf] texture FAILED', url); try { const c = document.createElement('canvas'); c.width = c.height = 1; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 1, 1); tex.image = c; tex.needsUpdate = true; } catch (er) {} if (onErr) onErr(e); return; }
+      NETF.retry++; setTimeout(() => new THREE.ImageLoader(self.manager).setCrossOrigin(self.crossOrigin).setPath(self.path).load(url, im => { tex.image = im; tex.needsUpdate = true; if (onLoad) onLoad(tex); }, undefined, er => again(n + 1, er)), 1000 * n * n); };
+    tex = L1.call(this, url, onLoad, onProg, e => again(1, e)); return tex; }; }
 
 /* GOD MODE (his: "we should have God mode on -- turns off health and turns on infinite ammo"): ON by default while he tests; a perf-panel switch. */
 const ENEMY = { on: (() => { try { return localStorage.getItem('jax.enemies') !== '0'; } catch (e) { return true; } })(), cen: true }; /* ENEMIES switch (10_update) */
@@ -35,7 +65,7 @@ const NET = { url: 'wss://robits-server.onrender.com', prefix: 'CY-', hz: 15, de
 /* BOT PLAYERS (12_bots.js): declared here, early, because the shot / blade / blast / KO hooks (03 / 04 / 09) read it -- a const read before its declaration = a blank page */
 const SLOW = { t: 0, k: .3 }; /* (12b) the death's slow-motion beat: real seconds left + the time scale -- read by 10's loop */
 const BOT = { n: 0, match: null, list: [], bul: [], diff: 'medium', youTeam: 0, youK: 0, youD: 0, shooter: null, lastBy: null, lastByT: 0, err: '' };
-const BUILD = 1265; // (build 179) the game is CYANIDE (his working title + her name)
+const BUILD = 1266; // (build 179) the game is CYANIDE (his working title + her name)
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -65,7 +95,7 @@ const MEMREL = { on: (() => { try { return localStorage.getItem('jax.memrel') !=
 // size (bitmaps are not canvas memory), never a canvas: a big decoded <img>/bitmap AND 07 texCap's 1K canvas are both swapped for it, the canvas
 // is zeroed (its backing store freed) and the old bitmap closed. Async + after the upload, so nothing waits on it; the GPU copy is untouched.
 // A re-upload later (dispose / needsUpdate) reads the bitmap: same pixels, flipY baked in (imageOrientation) so the texture's flipY goes false.
-function memRelease(t) { if (!MEMREL.on || !MEMSAFE.cap || !t || !t.userData || t.userData.memRel || t.userData.noRel) return;   /* noRel: hero / character maps are never touched (07, build after 1258) */ const im = t.image, cap = MEMSAFE.cap;
+function memRelease(t) { if (!MEMREL.on || !MEMSAFE.cap || !t || !t.userData || t.userData.memRel || t.userData.noRel || !t.userData.relOK) return;   /* (1263) OPT-IN: only textures 07 marks relOK -- the material maps of static city / prop GLBs; never sprite sheets, FX, UI, heroes */   /* noRel: hero / character maps are never touched (07, build after 1258) */ const im = t.image, cap = MEMSAFE.cap;
   const isBmp = typeof ImageBitmap !== 'undefined' && im instanceof ImageBitmap, isImg = typeof HTMLImageElement !== 'undefined' && im instanceof HTMLImageElement,
     isCv = typeof HTMLCanvasElement !== 'undefined' && im instanceof HTMLCanvasElement && im.dataset && im.dataset.texcap; if (!(isBmp || isImg || isCv) || typeof createImageBitmap !== 'function') return;
   const w = im.width || im.naturalWidth, h = im.height || im.naturalHeight; if (!w || !h || (!isCv && !(Math.max(w, h) > cap))) return;
