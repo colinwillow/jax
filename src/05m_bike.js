@@ -458,6 +458,10 @@ function bikeHold(P, dt) { const B = BIKE, R = pads.R, keyH = !!(keys.KeyG || LO
   else B.hold = Math.max(0, B.hold - dt * 4); }
 function bikeOnRide(P) { const B = BIKE; if (B.ride || !B.root) return; camEaseStart(camera, 'bike'); B.ride = true; B.hol0 = HOL.on; HOL.on = true; B.camYaw = B.yaw; B.camSnap = true; B.near = false; BKT.live = false;
   B.speed = B.v.x * Math.sin(B.yaw) + B.v.z * Math.cos(B.yaw); try { sfxSet('clang', .3, .75, .85); } catch (e) {} }
+function bkJumpOff(P) { const B = BIKE; if (!B.ride) return; const vx = B.v.x, vz = B.v.z; B.body.updateMatrixWorld(true); B.seat.getWorldPosition(_bkG); bikeOff(false);
+  const lx = Math.cos(B.yaw), lz = -Math.sin(B.yaw), s = B.dot > 0 ? -1 : 1;   /* off the high side */
+  P.pos.set(_bkG.x + lx * .3 * s, _bkG.y + .15, _bkG.z + lz * .3 * s); P.vel.set(vx * .9 + lx * 1.6 * s, 7.5, vz * .9 + lz * 1.6 * s); P.grounded = false; P.air = .01; P.jumps = 1;
+  B.jumpOffs = (B.jumpOffs || 0) + 1; try { sfxSet('whoosh', .5, 1.05, 1.2); } catch (e) {} }   /* (1299) a real jump up + off the side with the bike's momentum: airborne (flips / the jetpack still hers) */
 function bikeOff(place) { const B = BIKE, P = player; if (!B.ride) return; camEaseStart(camera, 'bike'); flipMountStop(); B.ride = false; B.offT = .8; B.db = false; B.dbTgt = null; HOL.on = B.hol0; B.hold = 0;
   if (B.wpn0 !== null) { try { if (wpn !== B.wpn0) swapTo(B.wpn0); } catch (e) {} B.wpn0 = null; }
   if (place) { const lx = Math.cos(B.yaw), lz = -Math.sin(B.yaw); let ok = false;
@@ -739,6 +743,7 @@ function bkJumpOn(P) { const B = BIKE; if (B.ride || B.crash || !B.root || !B.ro
 // ---- the HOOKS (10_update): bikePre at the top of update(), bikePost in the frame loop right after it
 function bikePre(P, dt) { const B = BIKE; if (selecting) return; if (!B.built) { if (B.on) bikeBuild(); else if (bkCityReady()) bkCityBuild(); } if (!B.root) return;
   if (B.ride && (P.kd || GF.local || (P.hp ?? 1) <= 0 || P.readyT > 0)) bikeOff(false);   // knocked off (a shove / a blast): she flies, the bike rolls on; dead / respawning: off
+  if (B.ride && rideJumpTap()) { bkJumpOff(P); input.jump = false; }   /* (1299) DOUBLE-TAP JUMP = she jumps off (05l); the first tap was the boost */
   if (B.on) bikeArena(dt);
   let mx = 0, my = 0, boost = false, T;
   let fire = false, push = null;
@@ -793,5 +798,6 @@ setTimeout(() => { if (window.JAX) window.JAX.bike = { B: BIKE, BK, BKD, ride: (
   aimDot: () => { const B = BIKE; if (!B.camAimPt) return null; const f = bkBarrelW(new THREE.Vector3()), m = bkMuzzleW(new THREE.Vector3()), w = B.camAimPt.clone().sub(m).normalize(), z = new THREE.Vector3(0, 0, 1).transformDirection(pistol.matrixWorld);
     const s = B.camAimPt.clone().project(camera); return { dot: +f.dot(w).toFixed(3), plusZ: +z.dot(w).toFixed(3), ndc: [+s.x.toFixed(2), +s.y.toFixed(2)], vis: pistol.visible }; },
   hipRel: () => { const bn = bkBones(); if (!bn) return null; root.updateMatrixWorld(true); const h = bn.hips.getWorldPosition(new THREE.Vector3()).sub(root.position); return [+h.x.toFixed(2), +h.y.toFixed(2), +h.z.toFixed(2), +(model.rotation.x * 57.3).toFixed(0)]; }, camYaw: () => camYaw,
+  ridedt: RIDE_DT,
   ease: RIDE_EASE, hips: () => { const bn = bkBones(); if (!bn) return null; root.updateMatrixWorld(true); return bn.hips.getWorldPosition(new THREE.Vector3()).toArray(); }, seat: () => { BIKE.body.updateMatrixWorld(true); return BIKE.seat.getWorldPosition(new THREE.Vector3()).toArray(); },
   bank: () => ({ yawRate: BIKE.yawRate, bank: BIKE.bank, upDotLeft: BIKE.dot, leansIntoTurn: Math.abs(BIKE.yawRate) < .05 || Math.sign(BIKE.dot) === Math.sign(BIKE.yawRate) }) }; }, 0);

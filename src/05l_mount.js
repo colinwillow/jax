@@ -17,7 +17,7 @@ function camEaseApply(cam, dt, who) { if (RE_CAM.t < 0 || !cam || (who || '') !=
   cam.position.lerpVectors(RE_CAM.p, _reV.copy(cam.position), s); cam.quaternion.slerpQuaternions(RE_CAM.q, _reQ.copy(cam.quaternion), s); }
 function camEaseActive() { return RE_CAM.t >= 0; }
 function flipMountStop() { if (RE_FLIP.t >= 0 && model) model.rotation.x = 0; RE_FLIP.t = -1; }
-function flipMountStart(P, seat, flip = true) { RE_FLIP.flip = !!flip; if (!RIDE_EASE.on && flip) { RE_FLIP.t = -1; return; } RE_FLIP.a.copy(P.pos); RE_FLIP.q.copy(root.quaternion); RE_FLIP.t = 0; RE_FLIP.pv = null; RE_FLIP.n++; if (flip) try { sfxSet('whoosh', .35, 1.1, .9); } catch (e) {} }
+function flipMountStart(P, seat, flip = true) { rideTapReset(); RE_FLIP.flip = !!flip; if (!RIDE_EASE.on && flip) { RE_FLIP.t = -1; return; } RE_FLIP.a.copy(P.pos); RE_FLIP.q.copy(root.quaternion); RE_FLIP.t = 0; RE_FLIP.pv = null; RE_FLIP.n++; if (flip) try { sfxSet('whoosh', .35, 1.1, .9); } catch (e) {} }
 function flipMountTick(P, dt, seat, seatQuat) { if (RE_FLIP.t < 0) return false; RE_FLIP.t += dt; const u = Math.min(1, RE_FLIP.t / Math.max(RE_FLIP.flip ? .1 : .02, RE_FLIP.flip ? RIDE_EASE.flipT : RIDE_EASE.landT));
   if (u >= 1) { RE_FLIP.t = -1; if (model) model.rotation.x = 0; return false; }
   if (!RE_FLIP.flip) { const e = u * u * (3 - 2 * u); root.position.lerpVectors(RE_FLIP.a, seat, e); if (seatQuat) root.quaternion.slerpQuaternions(RE_FLIP.q, seatQuat, e);   /* JUMP ON: a short settle, no flip */
@@ -33,6 +33,16 @@ function flipMountTick(P, dt, seat, seatQuat) { if (RE_FLIP.t < 0) return false;
 function reHipPivot() { let h = null; try { const bn = typeof bkBones === 'function' ? bkBones() : null; h = bn && bn.hips; } catch (e) {}
   if (h) { model.updateMatrixWorld(true); h.getWorldPosition(_reP); model.worldToLocal(_reP); _reP.multiply(model.scale); } else _reP.set(0, .95, 0);
   if (!RE_FLIP.pv) RE_FLIP.pv = _reP.clone(); else RE_FLIP.pv.lerp(_reP, .35); return RE_FLIP.pv; }
+// (Colin, 1299) DISMOUNT = DOUBLE-TAP JUMP, every ride (bike 05m, jet 05q, any future mount): "you double tap jump ... she jumps off the thing". While
+// riding, rideJumpTap() reads this frame's jump tap (input.jump: the right-pad tap, LTAP, Space, pad A): the FIRST tap keeps its ride meaning at once (no
+// wait: the bike's boost, the jet's own), a SECOND within RIDE_DT.win s = true -> the caller throws her off (a real jump, the ride's momentum, airborne).
+// The mount clears it (a tap before getting on never counts). Perf BIKE: DISMOUNT: DOUBLE TAP / BUTTON ONLY, EXIT BUTTON: SHOW / HIDE, DOUBLE TAP WINDOW.
+const RIDE_DT = { on: 1, win: .3, btn: 0, last: -1e9, n: 0 };
+try { const s = JSON.parse(localStorage.getItem('jax.ridedt') || 'null'); if (s) for (const k of ['on', 'win', 'btn']) if (typeof s[k] === 'number') RIDE_DT[k] = s[k]; } catch (e) {}
+function rideDtSave() { try { localStorage.setItem('jax.ridedt', JSON.stringify({ on: RIDE_DT.on, win: RIDE_DT.win, btn: RIDE_DT.btn })); } catch (e) {} }
+function rideTapReset() { RIDE_DT.last = -1e9; }
+function rideJumpTap() { if (!input.jump || !RIDE_DT.on) return false; const now = performance.now(); if (now - RIDE_DT.last < RIDE_DT.win * 1000) { RIDE_DT.last = -1e9; RIDE_DT.n++; return true; } RIDE_DT.last = now; return false; }
+function rideExitBtnOn() { return !RIDE_DT.on || !!RIDE_DT.btn; }   /* BUTTON ONLY always shows it */
 function flipMountActive() { return RE_FLIP.t >= 0; }
 // (1281) JUMP ON, shared by the bike + the jet: she is in the air, coming down, her feet within r of the seat across and from just under the saddle to ~1 m above it
 function seatLandCheck(P, seatW, r = .8) { if (!RIDE_EASE.jumpOn || P.grounded || P.vel.y > .5) return false;
@@ -41,5 +51,8 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); RIDE_EASE.on = RIDE_EASE.on ? 0 : 1; lb(); rideEaseSave(); }); perfRow('BIKE', b);
   { const c = document.createElement('button'), lc = () => c.textContent = 'JUMP-ON MOUNT (land on the seat = riding, no flip; bike + jet): ' + (RIDE_EASE.jumpOn ? 'ON' : 'OFF'); lc(); c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); RIDE_EASE.jumpOn = RIDE_EASE.jumpOn ? 0 : 1; lc(); rideEaseSave(); }); perfRow('BIKE', c); }
   { const c = document.createElement('button'), lc = () => c.textContent = 'MOUNT FLIP: ' + (RIDE_EASE.back ? 'BACK' : 'FRONT'); lc(); c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); RIDE_EASE.back = RIDE_EASE.back ? 0 : 1; lc(); rideEaseSave(); }); perfRow('BIKE', c); }
+  for (const [k, lb] of [['on', v => 'DISMOUNT: ' + (v ? 'DOUBLE TAP JUMP' : 'BUTTON ONLY')], ['btn', v => 'EXIT BUTTON (jet): ' + (v ? 'SHOW' : 'HIDE (shows anyway with BUTTON ONLY)')]]) { const c = document.createElement('button'), l = () => c.textContent = lb(RIDE_DT[k]); l();
+    c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); RIDE_DT[k] = RIDE_DT[k] ? 0 : 1; l(); rideDtSave(); try { if (typeof JETV !== 'undefined' && JETV.ride && JETV.exitEl) JETV.exitEl.style.display = rideExitBtnOn() ? 'flex' : 'none'; } catch (er) {} }); perfRow('BIKE', c); }
+  if (typeof perfStep === 'function') perfStep('DOUBLE TAP WINDOW (s)', () => RIDE_DT.win, v => { RIDE_DT.win = v; rideDtSave(); }, .02, .15, .6, v => (+v).toFixed(2), 'BIKE');
   if (typeof perfStep === 'function') for (const [l, k, st, lo, hi] of [['MOUNT CAM EASE (s)', 'camT', .05, 0, 1.5], ['MOUNT FLIP (s)', 'flipT', .05, .2, 1.5], ['MOUNT FLIP HEIGHT', 'flipH', .1, 0, 4], ['JUMP-ON SETTLE (s)', 'landT', .02, .02, .6]])
     perfStep(l, () => RIDE_EASE[k], v => { RIDE_EASE[k] = v; rideEaseSave(); }, st, lo, hi, v => (+v).toFixed(2), 'BIKE'); }, 0);

@@ -98,9 +98,9 @@ function jvPrompt() { const J = JETV, R = pads.R; if (typeof bkP === 'undefined'
 function jvSeatTarget(out) { /* where her ROOT (her feet) goes so her hips land on the saddle; + the flip's .75 drop (05l) */ JETV.seat.getWorldPosition(out); out.y += -JETV.hipH + .75; return out; }
 function jvBoard(P, flip = true) { const J = JETV; if (J.ride || !J.root) return; try { if (typeof jvSnd === 'function') jvSnd('board'); } catch (e) {} /* (sound, 05v) the spool-up */ J.ride = true; J.hol0 = HOL.on; HOL.on = true; J.state = 'fly'; J.yr = 0; J.near = false; J.camSnap = true; J.camYaw = J.yaw;
   try { const bn = typeof bkBones === 'function' ? bkBones() : null; if (bn && bn.hips && P.grounded) { root.updateMatrixWorld(true); J.hipH = clamp(bn.hips.getWorldPosition(_jvA).y - root.position.y, .6, 1.3); } else if (typeof BIKE !== 'undefined' && BIKE.hipH) J.hipH = clamp(BIKE.hipH, .6, 1.3); /* (1281) a JUMP-ON boards mid-air: keep her standing hip height */ } catch (e) {}
-  camEaseStart(camera, 'jet'); flipMountStart(P, jvSeatTarget(_jvA), flip); jvExitBtn().style.display = 'flex'; J.cy = J.yaw; J.cpch = -.12; J.locks.length = 0; J.skipRel = pads.R.id !== null; J.held = false; try { sfxSet('clang', .35, .7, .8); } catch (e) {} }
+  camEaseStart(camera, 'jet'); flipMountStart(P, jvSeatTarget(_jvA), flip); jvExitBtn().style.display = typeof rideExitBtnOn !== 'function' || rideExitBtnOn() ? 'flex' : 'none'; J.cy = J.yaw; J.cpch = -.12; J.locks.length = 0; J.skipRel = pads.R.id !== null; J.held = false; try { sfxSet('clang', .35, .7, .8); } catch (e) {} }
 function jvEject(P, crash) { const J = JETV; if (!J.ride) return; try { if (typeof jvSnd === 'function') jvSnd('off'); } catch (e) {} /* (sound, 05v) the spool-down */ J.ride = false; J.offT = .8; flipMountStop(); camEaseStart(camera, 'jet'); HOL.on = J.hol0; J.hold = 0; J.ejects += crash ? 0 : 1; if (J.exitEl) J.exitEl.style.display = 'none'; if (J.retEl) J.retEl.style.display = 'none'; J.held = false; J.locks.length = 0;
-  J.seat.getWorldPosition(_jvA); P.pos.copy(_jvA); P.pos.y += 1.2; P.vel.copy(J.vel).multiplyScalar(.5); P.vel.y = Math.max(P.vel.y, crash ? 9 : 8); P.grounded = false; P.air = .01;
+  J.seat.getWorldPosition(_jvA); P.pos.copy(_jvA); P.pos.y += 1.2; P.vel.copy(J.vel).multiplyScalar(J.ejWhy === 'jump' ? .9 : .5); P.vel.y = Math.max(P.vel.y, crash ? 9 : J.ejWhy === 'jump' ? 7 : 8); /* (1299) a double-tap jump-off keeps the jet's momentum */ P.grounded = false; P.air = .01;
   try { JET.fuel = JET.max; } catch (e) {} camYaw = J.yaw; P.yaw = J.yaw; root.rotation.set(0, P.yaw, 0); root.quaternion.setFromEuler(root.rotation); if (model) { model.position.set(0, 0, 0); model.rotation.set(0, 0, 0); }
   try { sfxSet('whoosh', .5, .8, .9); } catch (e) {} }
 function jvCrash(why) { const J = JETV; if (J.state === 'dead') return; J.crashes++; const p = J.pos.clone(), rode = J.ride; J.whyLast = why;
@@ -291,6 +291,7 @@ function jvInput(dt) { const J = JETV, R = pads.R, I = J.inp, t = R.id !== null;
 function jetPre(P, dt) { const J = JETV; if (selecting || !J.on) return; J.t = (J.t || 0) + dt; if (!J.root) { jvBuild(); return; }
   if (J.state === 'dead') { if (performance.now() - (J.deadAt || 0) > JV.respawn * 1000) jvPark(false); jvHold(P, dt); return; }
   if (J.ride && ((P.hp ?? 1) <= 0 || GF.local)) { J.ejWhy = (P.hp ?? 1) <= 0 ? 'hp' : 'gf'; jvEject(P, true); }
+  if (J.ride && typeof rideJumpTap === 'function' && rideJumpTap()) { J.ejWhy = 'jump'; jvEject(P, false); input.jump = false; }   /* (1299) DOUBLE-TAP JUMP = she jumps off, mid-air too (05l); the jet then sinks at JV.sink and parks */
   let I = J.inp; if (J.ride) { I = jvInput(dt); input.move.set(0, 0); input.jump = input.roll = input.swing = input.slide = input.slam = input.aiming = input.firing = input.fist = input.downShot = input.tpsAim = false;
     input.turn = 0; input.rollQ = 0; input.swingQ = 0; P.jumpBuf = 0; }
   jvHold(P, dt);
