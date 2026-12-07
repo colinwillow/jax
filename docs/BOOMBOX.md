@@ -109,3 +109,7 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
 - **LITE.** When the tracked GPU textures are already past `BBX.liteMB` (380 MB), the kit is built without the wear map.
 - **The music** was already streamed: one `<audio>` element through a MediaElementSource, never decodeAudioData of a whole track.
 - **The chip.** A line reads `box +N MB (tex, geo, 1st throw +N progs, warmed / LITE)`.
+- **GOD MODE: ALL VEHICLES** (build 1280, perf ENEMIES & BOTS, default ON).
+  - With god mode on, every vehicle cube is always charged and recharges the moment it's thrown.
+  - A ✈ JET cube button sits beside the bike one, so both vehicles are there at once.
+  - Each button throws its own vehicle; the loadout is left as it is.

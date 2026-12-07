@@ -433,8 +433,11 @@ function vcbWorld() { if (typeof BIKE === 'undefined' || !BIKE.built || !BIKE.ro
   if (VCB.hid && !VCB.spawned && !B.ride && (B.pos.y > -20 || Math.abs(B.pos.x) < 3000)) vcbPark(B); }
 /* out of reach: far off in x / z and under the world, still (its physics keeps ticking; nothing there) */
 function vcbPark(B) { B.pos.set(4000, -60, 4000); B.v.set(0, 0, 0); B.speed = 0; B.vy = 0; B.air = false; }
-function vcbPress() { if (!VCB.on || BBX.sb || (typeof selecting !== 'undefined' && selecting)) return; if (VCB.st === 'idle' && VCB.charge >= 1) { vcbBuild(); VCB.st = 'hold'; VCB.g.visible = true; vcbLids(0, 0); try { sfxSet('ui', .6, .9, 1); } catch (e) {} bbxTone('latch', .8); }
+function vcbGod() { return typeof GOD !== 'undefined' && GOD.on && VCB.godAll; }
+/* kind: 'BIKE' / 'JET' (a button's own vehicle, for this throw only) or undefined = the loadout */
+function vcbPress(kind) { if (!VCB.on || BBX.sb || (typeof selecting !== 'undefined' && selecting)) return; if (VCB.st === 'idle' && (VCB.charge >= 1 || vcbGod())) { VCB.cur = kind || VCB.pick; vcbBuild(); VCB.st = 'hold'; VCB.g.visible = true; vcbLids(0, 0); try { sfxSet('ui', .6, .9, 1); } catch (e) {} bbxTone('latch', .8); }
   else if (VCB.st === 'hold') vcbThrow(); }
+VCB.godAll = (() => { try { return localStorage.getItem('jax.godveh') !== '0'; } catch (e) { return true; } })();
 function vcbThrow() { const P = player, fx = Math.sin(player.yaw), fz = Math.cos(player.yaw); VCB.a.copy(VCB.g.position); let x = P.pos.x + fx * 3.5, z = P.pos.z + fz * 3.5, y = P.pos.y;
   try { const gg = groundUnder(x, z, P.pos.y + 1.2); if (gg > P.pos.y - 3) y = gg; } catch (e) {} VCB.b.set(x, y, z); VCB.yaw = player.yaw; VCB.st = 'fly'; VCB.t = 0; VCB.charge = 0; try { if (typeof sfxThrow === 'function') sfxThrow(); } catch (e) {} }
 /* (1240) A CLEAR LANDING SPOT: the vehicle's footprint (VCB.foot: half length x half width, m) on LEVEL ground (5 floor samples within VCB.level m) with clear
@@ -451,13 +454,15 @@ function vcbSpot(x, z, yRef, yaw) { let s = vcbSpotOK(x, z, yRef, yaw); if (s) r
   for (let r = .75; r <= VCB.reach + 1e-3; r += .75) { let best = null, bd = 1e9; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, cx = x + Math.sin(a) * r, cz = z + Math.cos(a) * r, c = vcbSpotOK(cx, cz, yRef, yaw); if (c) { const d = Math.hypot(cx - player.pos.x, cz - player.pos.z); if (d < bd) { bd = d; best = c; } } } if (best) return best; }
   return null; }
 function vcbVehicle(k, first) { const pos = VCB.b, yaw = VCB.yaw + (1 - k) * Math.PI * 1.5;
-  if (VCB.pick === 'JET' && typeof jetSpawn === 'function') { if (first) { try { VCB.veh = jetSpawn(pos.clone(), VCB.yaw); } catch (e) { VCB.veh = null; console.warn('jetSpawn', e); } } const R = VCB.veh && (VCB.veh.root || VCB.veh.isObject3D && VCB.veh); if (R && R.scale) R.scale.setScalar(Math.max(.05, k)); return; }
+  if (VCB.cur === 'JET' && typeof jetSpawn === 'function') { if (first) { try { VCB.veh = jetSpawn(pos.clone(), VCB.yaw); } catch (e) { VCB.veh = null; console.warn('jetSpawn', e); } } const R = VCB.veh && (VCB.veh.root || VCB.veh.isObject3D && VCB.veh); if (R && R.scale) R.scale.setScalar(Math.max(.05, k)); return; }
   if (typeof BIKE === 'undefined' || !BIKE.root) return; const B = BIKE; if (first) { VCB.spawned = true; if (B.ride) return; } if (B.ride) return;
   B.pos.copy(pos); if (VCB.settle) B.pos.y = VCB.settle[0] + (VCB.settle[1] - VCB.settle[0]) * bbxEase(k); B.yaw = B.camYaw = yaw; B.v.set(0, 0, 0); B.speed = 0; B.vy = 0; B.air = false; B.root.visible = true; B.root.scale.setScalar(Math.max(.05, k)); }
 function vcbTick(dt) { if (!VCB.inited) vcbInit(); vcbWorld(); const P = player;
   if (typeof LOOT !== 'undefined') { if (VCB.v0 === null || LOOT.volts < VCB.v0) VCB.v0 = LOOT.volts; if (LOOT.volts > VCB.v0) { if (VCB.st === 'idle') VCB.charge = Math.min(1, VCB.charge + (LOOT.volts - VCB.v0) / VCB.need); VCB.v0 = LOOT.volts; } }
-  if (VCB.btn) { const show = VCB.on && !BBX.sb, b = VCB.btn; b.style.display = show ? '' : 'none'; b.style.setProperty('--c', Math.round(VCB.charge * 100) + '%'); b.classList.toggle('ready', VCB.charge >= 1 && VCB.st === 'idle'); b.classList.toggle('hold', VCB.st === 'hold');
-    const lb = VCB.st === 'hold' ? 'THROW' : (VCB.pick === 'JET' && typeof jetSpawn === 'function' ? 'JET' : 'BIKE'); if (b.dataset.l !== lb) { b.dataset.l = lb; b.querySelector('small').textContent = lb; } }
+  if (vcbGod() && VCB.st === 'idle') VCB.charge = 1; /* GOD MODE: ALL VEHICLES -- always charged, refills at once */
+  if (VCB.jbtn) { const sj = VCB.on && !BBX.sb && vcbGod() && typeof jetSpawn === 'function'; VCB.jbtn.style.display = sj ? '' : 'none'; VCB.jbtn.classList.toggle('ready', VCB.st === 'idle'); VCB.jbtn.classList.toggle('hold', VCB.st === 'hold' && VCB.cur === 'JET'); }
+  if (VCB.btn) { const show = VCB.on && !BBX.sb, b = VCB.btn; b.style.display = show ? '' : 'none'; b.style.setProperty('--c', Math.round(VCB.charge * 100) + '%'); b.classList.toggle('ready', VCB.charge >= 1 && VCB.st === 'idle'); b.classList.toggle('hold', VCB.st === 'hold' && VCB.cur !== 'JET');
+    const lb = VCB.st === 'hold' && VCB.cur !== 'JET' ? 'THROW' : (vcbGod() ? 'BIKE' : VCB.pick === 'JET' && typeof jetSpawn === 'function' ? 'JET' : 'BIKE'); if (b.dataset.l !== lb) { b.dataset.l = lb; b.querySelector('small').textContent = lb; } }
   if (VCB.st === 'idle' || !VCB.g) return; VCB.dbg = VCB.st; const g = VCB.g; VCB.t += dt;
   if (typeof selecting !== 'undefined' && selecting) { VCB.st = 'idle'; g.visible = false; VCB.ring.visible = false; return; }
   if (VCB.st === 'hold') { bbgHand(g.position); g.position.y -= VCB.C / 2; g.rotation.set(0, P.yaw + Math.sin(VCB.t * 2) * .2, 0); }
@@ -476,15 +481,18 @@ function vcbTick(dt) { if (!VCB.inited) vcbInit(); vcbWorld(); const P = player;
     if (VCB.settle) g.position.y = VCB.settle[0] + (VCB.settle[1] - VCB.settle[0]) * bbxEase((t - .3) / 1.1);
     if (t > 1.7) { vcbVehicle(1, false); VCB.settle = null; if (typeof BIKE !== 'undefined' && BIKE.root) BIKE.root.scale.setScalar(1); g.visible = false; VCB.st = 'idle'; VCB.s1 = VCB.s2 = 0; bbxTone('clunk', 1); } } }
 function vcbInit() { VCB.inited = true; addEventListener('keydown', e => { if (e.code === 'KeyY' && !e.repeat && !(e.target && /INPUT|TEXTAREA/.test(e.target.tagName))) vcbPress(); });
-  const b = document.createElement('button'); b.id = 'vcbbtn'; b.innerHTML = '<span>▣</span><small>BIKE</small>'; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); vcbPress(); }); document.body.appendChild(b); VCB.btn = b;
-  const st = document.createElement('style'); st.textContent = '#vcbbtn { position: fixed; left: calc(env(safe-area-inset-left) + 14px); bottom: calc(env(safe-area-inset-bottom) + 34% + 104px); z-index: 6; width: 48px; height: 40px; border-radius: 20px; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;'
+  const b = document.createElement('button'); b.id = 'vcbbtn'; b.innerHTML = '<span>▣</span><small>BIKE</small>'; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); vcbPress(vcbGod() ? 'BIKE' : undefined); }); document.body.appendChild(b); VCB.btn = b;
+  /* (GOD: ALL VEHICLES) the JET cube's own button, docked beside the bike one */
+  const j = document.createElement('button'); j.id = 'vcbjet'; j.className = 'vcbx'; j.innerHTML = '<span>✈</span><small>JET</small>'; j.style.display = 'none'; j.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (VCB.st === 'hold' && VCB.cur === 'JET') vcbThrow(); else vcbPress('JET'); }); document.body.appendChild(j); VCB.jbtn = j;
+  const st = document.createElement('style'); st.textContent = '#vcbbtn, #vcbjet { position: fixed; left: calc(env(safe-area-inset-left) + 14px); bottom: calc(env(safe-area-inset-bottom) + 34% + 104px); z-index: 6; width: 48px; height: 40px; border-radius: 20px; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;'
     + ' color: rgba(255,255,255,.55); border: 1px solid rgba(255,255,255,.22); touch-action: none; opacity: var(--hudop, .85); --c: 0%;'
     + ' background: linear-gradient(0deg, rgba(54,238,255,.30) var(--c), rgba(10,14,10,.22) var(--c)); }'
-    + ' #vcbbtn span { font: 700 15px/1 system-ui, sans-serif; } #vcbbtn small { font: 800 7px/1 system-ui, sans-serif; letter-spacing: .12em; }'
-    + ' #vcbbtn.ready { color: #fff; border-color: #36eeff; background: rgba(255,47,196,.32); animation: vcbBreath 1.1s ease-in-out infinite; } #vcbbtn.hold { color: #fff; border-color: #ff2fc4; background: rgba(255,47,196,.5); }'
+    + ' #vcbbtn span, #vcbjet span { font: 700 15px/1 system-ui, sans-serif; } #vcbbtn small, #vcbjet small { font: 800 7px/1 system-ui, sans-serif; letter-spacing: .12em; }'
+    + ' #vcbbtn.ready, #vcbjet.ready { color: #fff; border-color: #36eeff; background: rgba(255,47,196,.32); animation: vcbBreath 1.1s ease-in-out infinite; } #vcbbtn.hold, #vcbjet.hold { color: #fff; border-color: #ff2fc4; background: rgba(255,47,196,.5); }'
     + ' @keyframes vcbBreath { 0%,100% { border-color: #36eeff; background-color: rgba(255,47,196,.22); } 50% { border-color: #ff8ae2; background-color: rgba(255,47,196,.5); } }'
-    + ' body.selecting #vcbbtn, body.film #vcbbtn { display: none !important; }'; document.head.appendChild(st);
-  setInterval(() => { const m = document.getElementById('bbxbtn'); if (!m) return; const r = m.getBoundingClientRect(); if (!r.width) return; if (innerWidth > innerHeight) { b.style.left = Math.round(r.right + 8) + 'px'; b.style.top = Math.round(r.top) + 'px'; } else { b.style.left = Math.round(r.left) + 'px'; b.style.top = Math.round(Math.max(8, r.top - 48)) + 'px'; } b.style.bottom = 'auto'; }, 400); }
+    + ' body.selecting #vcbbtn, body.film #vcbbtn, body.selecting #vcbjet, body.film #vcbjet { display: none !important; }'; document.head.appendChild(st);
+  setInterval(() => { const m = document.getElementById('bbxbtn'); if (!m) return; const r = m.getBoundingClientRect(); if (!r.width) return; if (innerWidth > innerHeight) { b.style.left = Math.round(r.right + 8) + 'px'; b.style.top = Math.round(r.top) + 'px'; } else { b.style.left = Math.round(r.left) + 'px'; b.style.top = Math.round(Math.max(8, r.top - 48)) + 'px'; } b.style.bottom = 'auto';
+    const rb = b.getBoundingClientRect(); j.style.left = Math.round(rb.right + 8) + 'px'; j.style.top = Math.round(rb.top) + 'px'; j.style.bottom = 'auto'; }, 400); }
 function boomboxTick(dt) { if (BBX.sb) try { bbxFoldUI(); } catch (e) {} if (!BBX.sb) { try { bbgTick(dt); } catch (e) { if (!BBX.err++) console.warn('boombox game', e); } try { vcbTick(dt); } catch (e) { if (!VCB.err) { VCB.err = 1; console.warn('vehicle cube', e); } } return; } try { bbxSandbox(); if (typeof DBG !== 'undefined') { if (BBX.view !== 'FREE') DBG.camHook = bbxCam; else if (DBG.camHook === bbxCam) DBG.camHook = null; } } catch (e) { if (!BBX.err++) console.warn('boombox', e); } }
 setTimeout(() => { if (typeof perfRow !== 'function') return;
   const sw = (lbl, get, set) => { const b = document.createElement('button'), lb = () => b.textContent = lbl + ' ' + get(); lb(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); set(); lb(); }); perfRow('MISC', b); };
@@ -494,6 +502,7 @@ setTimeout(() => { if (typeof perfRow !== 'function') return;
   sw('BOOMBOX DEMO BEAT', () => BBX.demo ? 'ON' : 'OFF', () => { BBX.demo = !BBX.demo; });
   sw('BOOMBOX IN GAME', () => BBG.on ? 'ON' : 'OFF', () => { BBG.on = !BBG.on; bbgSave(); if (!BBG.on && BBG.st !== 'off') bbgFold(); });
   sw('BOOMBOX MULTIPLAYER', () => BBG.mp ? 'ON' : 'OFF', () => { BBG.mp = !BBG.mp; bbgSave(); });
+  { const g = document.createElement('button'), lg = () => g.textContent = 'GOD MODE: ALL VEHICLES ' + (VCB.godAll ? 'ON (with god mode: every vehicle cube charged, instant recharge, a JET button)' : 'OFF'); lg(); g.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); VCB.godAll = !VCB.godAll; try { localStorage.setItem('jax.godveh', VCB.godAll ? '1' : '0'); } catch (er) {} lg(); }); perfRow('ENEMIES & BOTS', g); }
   sw('VEHICLE CUBE', () => VCB.on ? 'ON' : 'OFF', () => { VCB.on = !VCB.on; vcbSave(); });
   sw('VEHICLE LOADOUT', () => VCB.pick + (VCB.pick === 'JET' && typeof jetSpawn !== 'function' ? ' (jet not wired yet: bike)' : ''), () => { VCB.pick = VCB.pick === 'BIKE' ? 'JET' : 'BIKE'; vcbSave(); });
   sw('VEHICLE CHARGE FULL', () => Math.round(VCB.charge * 100) + '%', () => { VCB.charge = 1; });
