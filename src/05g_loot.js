@@ -690,6 +690,7 @@ function lootShot(w, U = null, GN = null, from = null, dir = null, launch = 1) {
 const _lootP = new THREE.Vector3(), _lootA = new THREE.Vector3();
 function lootTick(dt) {
   try { arTick(dt); } catch (e) { if (!AR.err) { AR.err = 1; console.warn('active reload', e); } } /* (09h) */
+  try { gpTick(dt); } catch (e) { if (!GPW.err) { GPW.err = 1; console.warn("grid power", e); } } /* (05t) */
   ammoHud(); attachTick(); rktTick(dt); gbTick(dt); gbKills(); /* GUN BEACONS (05k) */ pwTick(dt); chgTick(dt); comboTick(dt); vbTick(dt); jfbTick(dt); ptypeTick(dt); mgTick(dt); sgTick(dt); uziTick(); pickFlyTick(dt); loadTick(dt); gunCatchTick(dt); { const want = selecting ? 'none' : ''; if (voltsEl.style.display !== want) voltsEl.style.display = want; }
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) toastEl.style.opacity = 0; }
   { const w = weapon(); if (w in AMMO && AMMO[w] <= 0 && !GOD.on && !selecting && player.swapT >= SWAP.half * 2 && player.swapTo !== 0) { loadDry(w); swapTo(0); sfxClink(); } } // dry: back to the pistol

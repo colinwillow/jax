@@ -1,0 +1,14 @@
+POWER-UPS THAT PLAY THE GRID. Headless (swiftshader, desktop CPU), WARP mode REVEAL (the default), on the city street, a raised camera for the frames.
+DURATIONS (old -> new, x POWER-UP TIME 1.0):
+  timed power-ups (s): POWER 12 -> 18, EXPLOSIVE 10 -> 16, FAST 12 -> 18, RAPID 10 -> 16, SPREAD 10 -> 16, PIERCE 12 -> 18, OVERSHIELD 8 -> 12 (kept under 15: it is invincibility)
+  orb charges (throws; from the props / crane / hive gems, the robug perk, the Kasa core): PLASMA 3 -> 6, CLUSTER 2 -> 4, VORTEX 1 -> 2
+  drones unchanged (RADAR 20 s, HELPER 30 s); the POWER OF GREEN is an instant full heal (no duration).
+SIGNATURES (feeding the real WSheet springs): TRENCH = power / pierce / plasma, RINGS = explosive / spread / cluster, SPIRAL = rapid / fast / vortex.
+  measured per run: pickup = 2 flood rings + a big shock (tint up to 0.83, ~440-500 grid nodes revealed); RINGS: 3-4 impact pops, each 2 rings;
+  SPIRAL: impact vortices (4 live max) twisting the grid; expiry: a contracting drain ring + a snap; STRIDE: 7 kills -> tier 1 (toast, blue ring, fatter blue rounds)
+  first cut twisted the grid up to 17.8 m off its rest (spiral too strong) -> tuned down (path twist 3.5 -> 1.5, impact 7 -> 2.6, eased out).
+COST (the new tick timed itself): avg 0.2-0.4 ms a frame, worst 4.4 ms (the pickup frame: two full-sheet ring passes). Draw calls: none added (the grid
+  lines are the sheets' own meshes; the ring on the weapon icon is one DOM svg). Headless frame times (2-11 fps on swiftshader) are too noisy to compare
+  on / off; on the phone the number to watch is GPW.ms (JAX.gp.GPW.ms / msMax).
+Caps: 6 rounds feed it a frame (nearest), 3 impact pops a frame, 4 live vortices, 6 rings; hidden + far sheets skipped.
+Frames: grid_power_frames.png.
