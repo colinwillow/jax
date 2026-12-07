@@ -361,7 +361,7 @@ function armSndTick(speed, weld, dt) { if (!RARM.sfx || (typeof IMPMUTE !== 'und
   ASND.hiss = Math.max(0, ASND.hiss - dt * 1.6); ASND.weld.ng.gain.setTargetAtTime(weld ? .05 + .09 * Math.random() * Math.random() : .09 * ASND.hiss * ASND.hiss, now, .012); ASND.weld.nb.frequency.setTargetAtTime(weld ? 2600 + 2600 * Math.random() : 5200, now, .01); }
 function armClunk(k = 1) { if (!RARM.sfx || typeof sfxSet !== 'function') return; try { sfxSet('clang', .16 * k, .42, .55); sfxSet('deb_tok', .3 * k, .6, .7); } catch (e) {} }
 // ---- AN ARM: make + its behaviour
-const _aT = new THREE.Vector3(), _aW = new THREE.Vector3(), _aP = new THREE.Vector3(), _aQ2 = new THREE.Quaternion();
+const _aT = new THREE.Vector3(), _aW = new THREE.Vector3(), _aP = new THREE.Vector3(), _aQ2 = new THREE.Quaternion(), _aQ3 = new THREE.Vector3();
 RARM.make = function (kind = 'claw', o = {}) { const R = raBuild(kind), A = Object.assign(R, { kind, q: [0, 0, 0, 0], qv: [0, 0, 0, 0], qt: [0, 0, 0, 0], roll: 0, rollT: 0, grip: 0, gripT: 0,
     tgt: new THREE.Vector3(), from: new THREE.Vector3(), to: new THREE.Vector3(), app: null, steps: [], cur: null, st: 0, act: 0, held: null, weld: 0, idleT: rand(.5, 2), twitch: new THREE.Vector3(), scan: rand(0, 6),
     home: o.home ? o.home.clone() : new THREE.Vector3(0, -1.6, -1.1), cab: [], omega: o.omega || 7.5, zeta: o.zeta || .72, speed: 0 });
@@ -402,6 +402,8 @@ function armIdle(A, dt) { if (!RARM.idle) { A.tgt.lerp(A.home, 1 - Math.exp(-3 *
   if (A.idleT <= 0) { A.idleT = rand(1.1, 3.4); A.twitch.set(rand(-.08, .08), rand(-.05, .05), rand(-.08, .08)); A.rollT = A.roll + rand(-.6, .6); if (Math.random() < .5) A.gripT = rand(0, .5); }
   _aT.copy(A.home).add(A.twitch); _aT.x += Math.sin(A.scan) * .22; _aT.z += Math.sin(A.scan * .7 + 1) * .1; A.tgt.lerp(_aT, 1 - Math.exp(-6 * dt)); }
 function armUpdate(A, dt) { const busy = armStep(A, dt); if (!busy && !A.cur && !A.steps.length) armIdle(A, dt);
+  if (A.chamberId && ACH.cl.ok) { /* the hero's space: the target out of it, and out further if the forearm / tool still came close last frame */
+    A.mount.updateMatrixWorld(); const w = A.mount.localToWorld(_aQ3.copy(A.tgt)); armClear(w, .14); const push = armClearArm(A); if (push) w.addScaledVector(push, 1.6); A.mount.worldToLocal(A.tgt.copy(w)); }
   armIK(A, A.tgt, A.qt, A.app); let sp = 0; const w = A.omega, z = A.zeta;
   for (let j = 0; j < 4; j++) { let d = A.qt[j] - A.q[j]; if (j === 0) d = Math.atan2(Math.sin(d), Math.cos(d)); /* yaw: the short way round */
     const acc = w * w * d - 2 * z * w * A.qv[j]; A.qv[j] += acc * dt; A.qv[j] = clamp(A.qv[j], -4, 4); A.q[j] += A.qv[j] * dt; sp = Math.max(sp, Math.abs(A.qv[j])); }
@@ -754,6 +756,27 @@ function armWarm() { if (ACH.warm || typeof stage === 'undefined') return; ACH.w
   if (AFX.smoke) { const sm = new THREE.Points(AFX.smoke.geometry, AFX.smoke.material); sm.frustumCulled = false; g.add(sm); tmp.push(sm); }
   stage.add(g); ACH.warmG = g; ACH.warmF = 3; }
 function armWarmTick() { if (!ACH.warmG) return; if (--ACH.warmF <= 0) { ACH.warmG.parent && ACH.warmG.parent.remove(ACH.warmG); ACH.warmG = null; ACH.warmT = performance.now(); } }
+/* THE HERO'S SPACE (his 1248 frame: a claw went THROUGH R0-H4's raised left gun arm): no arm may enter it. Every tick, from the hero on the deck
+   (selRoot, whichever hero, whichever hand holds the gun): a CYLINDER round her axis (r ACH.clr, up to her head + .15) + a SPHERE round each hand
+   and forearm (a raised gun hand reaches far out). Every arm target is pushed OUT of it (armClear, in armUpdate), the work points sit on its surface,
+   and an arm whose forearm / tool still comes within reach of a hand sphere is pushed outward. Beams (light) may cross it; metal may not. */
+ACH.clr = .62; ACH.cl = { ok: false, c: new THREE.Vector3(), top: 2.2, sph: [] };
+function armClearUpdate() { const C = ACH.cl; C.ok = false; if (typeof selRoot === 'undefined' || !selRoot || !selRoot.visible) return; selRoot.updateMatrixWorld(true); selRoot.getWorldPosition(C.c);
+  if (ACH.g && ACH.deckY != null) C.c.y = ACH.g.localToWorld(_aT.set(0, ACH.deckY, 0)).y;
+  if (ACH.clRoot !== selRoot.children.length + ':' + (selRoot.children[0] && selRoot.children[0].uuid)) { ACH.clRoot = selRoot.children.length + ':' + (selRoot.children[0] && selRoot.children[0].uuid); ACH.clB = [];
+    selRoot.traverse(o => { if (o.isBone && /(Left|Right)(Hand|ForeArm)$|Head$/i.test(o.name) && !/Index|Thumb|Middle|Ring|Pinky|End/i.test(o.name)) ACH.clB.push(o); }); }
+  let top = C.c.y + 1.9; C.sph.length = 0;
+  for (const b of ACH.clB || []) { const p = b.getWorldPosition(new THREE.Vector3()); if (/Head$/i.test(b.name)) { top = p.y + .2; continue; } C.sph.push({ p, r: /Hand$/i.test(b.name) ? .34 : .24 }); }
+  C.top = top; C.ok = true; }
+/* push a WORLD point out of the hero's space (+ m metres of margin) */
+function armClear(p, m = 0) { const C = ACH.cl; if (!C.ok) return p; const R = ACH.clr + m;
+  for (let it = 0; it < 3; it++) { if (p.y < C.top + m) { const dx = p.x - C.c.x, dz = p.z - C.c.z, d = Math.hypot(dx, dz); if (d < R) { const k = d > 1e-3 ? R / d : 1; p.x = C.c.x + (d > 1e-3 ? dx * k : R); p.z = C.c.z + (d > 1e-3 ? dz * k : 0); } }
+    for (const S of C.sph) { const v = _aW.copy(p).sub(S.p), d = v.length(), r = S.r + m; if (d < r) { if (d < 1e-3) v.set(1, 0, 0); else v.multiplyScalar(1 / d); p.copy(S.p).addScaledVector(v, r); } } }
+  return p; }
+/* an arm's forearm + tool vs the hero's spheres + cylinder: how far its target must move out (world vector), or null */
+function armClearArm(A) { const C = ACH.cl; if (!C.ok || !A.cw) return null; let push = null;
+  for (let i = 1; i < 3; i++) { const a = A.cw[i], b = A.cw[i + 1]; for (let k = 0; k <= 4; k++) { const q = _aP.lerpVectors(a, b, k / 4), q0 = q.clone(); armClear(q, .1); if (q.distanceToSquared(q0) > 1e-6) { const d = q.sub(q0); if (!push || d.lengthSq() > push.lengthSq()) push = d.clone(); } } }
+  return push; }
 /* the points on her the arms work on (chamber-local: she stands on the deck at the origin, facing +z) */
 const ACHPTS = [[-.24, 1.38, .05], [.24, 1.38, .05], [-.32, 1.0, .1], [.32, 1.0, .1], [-.15, .95, .14], [.15, .95, .14], [0, 1.25, .16], [-.12, .5, .1], [.12, .5, .1]]; /* y above the deck */
 function armChamberWork(dt) { if (!ACH.work || ACH.drop || !ACH.arms.length) return; ACH.workT -= dt; if (ACH.workT > 0) return; ACH.workT = rand(2.2, 4.2);
@@ -770,7 +793,7 @@ function armChamberDrops(dt) { const I = ACH.iris; if (!ACH.drop || !I) return; 
 function armChamberTick(dt) { try { ARMMAT.userData.U.uSelf.value = .32; const live = typeof CHB !== 'undefined' && CHB.live && CHB.g && CHB.g.visible && CHB.view !== 'KIT' && RARM.on;
     if (ACH.g && (typeof CHB === 'undefined' || CHB.g !== ACH.g)) armChamberFree(); if (!live) return; if (!ACH.g) { armChamberBuild(); armWarm(); } armWarmTick();
     const host = typeof stage !== 'undefined' ? stage : scene; for (const o of [ACAB.mesh, ASPK.mesh, AFX.beam, AFX.dot, AFX.smoke]) if (o && o.parent !== host) host.add(o);
-    for (const A of ACH.arms) { if (A.spinV) A.spinA = (A.spinA || 0) + A.spinV * dt; }
+    armClearUpdate(); for (const A of ACH.arms) { if (A.spinV) A.spinA = (A.spinA || 0) + A.spinV * dt; }
     armChamberWork(dt); armChamberDrops(dt); RARM.tick(dt); } catch (e) { if (!RARM.err) { RARM.err = 1; console.warn('arms chamber', e); } } }
 /* back in play: the shared cable + spark meshes return to the play scene */
 function armHostPlay() { for (const o of [ACAB.mesh, ASPK.mesh, AFX.beam, AFX.dot, AFX.smoke]) if (o && o.parent !== scene) scene.add(o); }
