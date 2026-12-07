@@ -932,6 +932,21 @@ async function mirrorClip(srcScene, clip) { let ts = performance.now(); /* (902)
 THREE.DefaultLoadingManager.onProgress = (url, n, total) => { window.LOADP = Math.max(window.LOADP || 0, .28 + .72 * n / Math.max(1, total)); };
 const draco = new DRACOLoader().setDecoderPath('./vendor/draco/');
 const gltfLoader = new GLTFLoader().setDRACOLoader(draco);
+// (Colin, Dec 7: after an iOS memory crash + reload, R0-H4 played as a black shell -- its one WebP texture had failed to decode under memory pressure, and
+// GLTFLoader leaves a material with NO map when an image fails) TEXTURE RETRY: every GLB load is checked -- each material whose glTF declares a base-color
+// texture but came back without a map gets it reloaded (the parser's caches cleared, up to 3 tries, 0.8 / 1.6 / 2.4 s apart) and put back (clones + bots
+// share the material, so they're fixed too). TEXFIX.miss / fixed / failed show on the FPS chip ('tex miss').
+const TEXFIX = { miss: 0, fixed: 0, failed: 0 };
+function texFixCheck(gltf) { const P = gltf && gltf.parser, J = P && P.json; if (!J || !J.materials || !gltf.scene) return; const todo = [];
+  gltf.scene.traverse(o => { for (const m of o.material ? [].concat(o.material) : []) { if (!m || m.map || todo.some(t => t.m === m)) continue; const a = P.associations && P.associations.get(m), mi = a && a.materials; if (mi == null) continue;
+    const md = J.materials[mi], bt = md && md.pbrMetallicRoughness && md.pbrMetallicRoughness.baseColorTexture; if (bt) todo.push({ m, bt }); } });
+  if (!todo.length) return; TEXFIX.miss += todo.length; console.warn('[texfix] missing base maps:', todo.length); texFixTry(todo, P, 0); return todo.length; }
+function texFixTry(todo, P, k) { setTimeout(async () => { try { if (P.cache && P.cache.removeAll) P.cache.removeAll(); P.textureCache = {}; P.sourceCache = {}; } catch (e) {}
+  for (const t of todo) { if (t.done) continue; const params = {}; try { await P.assignTexture(params, 'map', t.bt, THREE.SRGBColorSpace); } catch (e) {} if (params.map) { t.m.map = params.map; t.m.needsUpdate = true; t.done = 1; TEXFIX.fixed++; } }
+  const left = todo.filter(t => !t.done); if (left.length && k < 2) texFixTry(left, P, k + 1); else if (left.length) { TEXFIX.failed += left.length; console.warn('[texfix] still missing after retries:', left.length); } }, 800 * (k + 1)); }
+{ const ld = gltfLoader.load.bind(gltfLoader); gltfLoader.load = function (url, onLoad, onProg, onErr) { return ld(url, g => { let miss = 0; try { miss = texFixCheck(g); } catch (e) {} if (onLoad) onLoad(g);
+    /* (crash build) nothing reads the parser after load: drop its caches so the decoded full-size <img>s are not pinned for the page's life (a retry keeps them) */
+    if (!miss && g.parser) setTimeout(() => { try { const P = g.parser; P.cache && P.cache.removeAll(); P.textureCache = {}; P.sourceCache = {}; } catch (e) {} }, 4000); }, onProg, onErr); }; }
 // TEXTURE CAP (frame-rate pass, his: "we have 2K textures but 1K is often enough"): every loaded model's maps over TEXCAP.max are redrawn at
 // 1024 before they reach the GPU (a 2048 map with mips is ~22 MB of phone memory, 1024 ~5.6 MB; enemies / props / guns never fill enough of
 // the screen to show the difference). The heroines (TEXCAP.keep) keep their full maps so her face and hair stay sharp.
@@ -942,9 +957,9 @@ function texDrawn(g2, w, h) { try { for (let i = 0; i < 9; i++) { const d = g2.g
 function texCap(root) { root.traverse(o => { if (!o.material) return; for (const m of [].concat(o.material)) for (const k in m) { const t = m[k];
   if (!t || !t.isTexture || _texCapped.has(t) || !t.image) continue; _texCapped.add(t); const im = t.image, w = im.width || 0, h = im.height || 0;
   if (Math.max(w, h) <= TEXCAP.max) continue; let cv = _texSmall.get(im);
-  if (!cv) { const s = TEXCAP.max / Math.max(w, h); cv = document.createElement('canvas'); cv.width = Math.round(w * s); cv.height = Math.round(h * s);
+  if (!cv) { const s = TEXCAP.max / Math.max(w, h); cv = document.createElement('canvas'); cv.dataset.texcap = 1; cv.width = Math.round(w * s); cv.height = Math.round(h * s);
     try { const g2 = cv.getContext('2d'); g2.drawImage(im, 0, 0, cv.width, cv.height); if (!texDrawn(g2, cv.width, cv.height)) { TEXCAP.blank = (TEXCAP.blank || 0) + 1; cv.width = cv.height = 0; continue; } } catch (e) { continue; } _texSmall.set(im, cv); TEXCAP.n++; }
-  t.image = cv; t.needsUpdate = true; } }); }
+  cv._refs = (cv._refs || 0) + 1; t.image = cv; t.needsUpdate = true; } }); }
 { const ld = gltfLoader.load.bind(gltfLoader); gltfLoader.load = (url, onLoad, ...rest) => ld(url, g => { if (!TEXCAP.keep.test(url)) texCap(g.scene); onLoad && onLoad(g); }, ...rest); }
 // THE X-RAY (build 127, his: "when something obstructs the camera's view, see through it -- semi transparent, or an x-ray / illuminated version of her
 // through the wall"): every one of her meshes WRITES 1 to the stencil; a twin of each (same geometry + skeleton) is drawn after the world in a glowing

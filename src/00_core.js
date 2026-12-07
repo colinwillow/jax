@@ -35,7 +35,7 @@ const NET = { url: 'wss://robits-server.onrender.com', prefix: 'CY-', hz: 15, de
 /* BOT PLAYERS (12_bots.js): declared here, early, because the shot / blade / blast / KO hooks (03 / 04 / 09) read it -- a const read before its declaration = a blank page */
 const SLOW = { t: 0, k: .3 }; /* (12b) the death's slow-motion beat: real seconds left + the time scale -- read by 10's loop */
 const BOT = { n: 0, match: null, list: [], bul: [], diff: 'medium', youTeam: 0, youK: 0, youD: 0, shooter: null, lastBy: null, lastByT: 0, err: '' };
-const BUILD = 1253; // (build 179) the game is CYANIDE (his working title + her name)
+const BUILD = 1254; // (build 179) the game is CYANIDE (his working title + her name)
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -56,6 +56,26 @@ const MEMSAFE = (() => { let mode = 'AUTO', crashes = 0, prev = null; try { mode
   return { mode, crashes, prev, touch, low, cap: low ? 512 : touch && mode !== 'NORMAL' ? 1024 : 0,
     mark(st) { try { localStorage.setItem('jax.alive', st); } catch (e) {} }, clean() { try { localStorage.setItem('jax.crashes', '0'); } catch (e) {} } }; })();
 if (MEMSAFE.cap) renderer.capabilities.maxTextureSize = Math.min(renderer.capabilities.maxTextureSize, MEMSAFE.cap);
+// (Colin, Dec 7: "it loads, shows it's about to start, then it resets" -- iOS killing the tab at the menu -> game handoff) UPLOAD & RELEASE: the cap above
+// shrinks what goes to the GPU, but three kept every texture's ORIGINAL decoded bitmap on the CPU -- a 2048 hero / prop map = 16 MB of pixels held for a 4 MB
+// GPU copy. After a texture's first upload (three's onUpdate), its source bitmap over the cap is replaced by a copy AT the cap (what the GPU already has: a
+// later re-upload gives the same picture) and the original bitmap is closed. Phones only (MEMSAFE.cap). Perf PERFORMANCE: RELEASE TEXTURE BITMAPS.
+const MEMREL = { on: (() => { try { return localStorage.getItem('jax.memrel') !== '0'; } catch (e) { return true; } })(), n: 0, saved: 0, cv: 0 };
+// (orchestrator, Dec 7: iOS also caps TOTAL CANVAS memory -- over it a canvas silently draws nothing) so the kept copy is an ImageBitmap at the cap
+// size (bitmaps are not canvas memory), never a canvas: a big decoded <img>/bitmap AND 07 texCap's 1K canvas are both swapped for it, the canvas
+// is zeroed (its backing store freed) and the old bitmap closed. Async + after the upload, so nothing waits on it; the GPU copy is untouched.
+// A re-upload later (dispose / needsUpdate) reads the bitmap: same pixels, flipY baked in (imageOrientation) so the texture's flipY goes false.
+function memRelease(t) { if (!MEMREL.on || !MEMSAFE.cap || !t || !t.userData || t.userData.memRel) return; const im = t.image, cap = MEMSAFE.cap;
+  const isBmp = typeof ImageBitmap !== 'undefined' && im instanceof ImageBitmap, isImg = typeof HTMLImageElement !== 'undefined' && im instanceof HTMLImageElement,
+    isCv = typeof HTMLCanvasElement !== 'undefined' && im instanceof HTMLCanvasElement && im.dataset && im.dataset.texcap; if (!(isBmp || isImg || isCv) || typeof createImageBitmap !== 'function') return;
+  const w = im.width || im.naturalWidth, h = im.height || im.naturalHeight; if (!w || !h || (!isCv && !(Math.max(w, h) > cap))) return;
+  const k = Math.min(1, cap / Math.max(w, h)), rw = Math.max(1, Math.round(w * k)), rh = Math.max(1, Math.round(h * k)); t.userData.memRel = 1;
+  createImageBitmap(im, { resizeWidth: rw, resizeHeight: rh, resizeQuality: 'high', premultiplyAlpha: 'none', imageOrientation: t.flipY ? 'flipY' : 'none' }).then(bm => {
+    if (t.image !== im) { bm.close(); return; } if (bm.width > rw) { bm.close(); return; } /* resize ignored: keep what we had */
+    t.image = bm; if (t.source) t.source.data = bm; t.flipY = false; MEMREL.n++; MEMREL.saved += isCv ? w * h * 4 : (w * h - rw * rh) * 4; if (isCv) MEMREL.cv++;
+    if (isBmp && im.close) im.close(); if (isCv && !(im._refs = (im._refs || 1) - 1)) { im.width = im.height = 0; } }).catch(() => {}); }
+{ const D = Object.getOwnPropertyDescriptor(THREE.Texture.prototype, 'onUpdate'); if (!D || D.configurable !== false) Object.defineProperty(THREE.Texture.prototype, 'onUpdate', { configurable: true,
+    get() { const own = this._onUpd; return own ? function (t) { try { own.call(this, t); } finally { memRelease(t); } } : memRelease; }, set(v) { this._onUpd = v; } }); }
 if (MEMSAFE.low) renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
 setTimeout(() => { try { if (localStorage.getItem('jax.alive') === 'boot') MEMSAFE.mark('ok'); } catch (e) {} }, 15000); /* the boot + title ran 15 s clean */
 addEventListener('pagehide', () => MEMSAFE.mark('ok')); /* a normal close / reload is not a crash (a killed tab never fires this) */
@@ -379,3 +399,6 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
 
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'SKY HALF SIZE: ' + (SKYLOW.on ? 'ON (-~70 MB)' : 'OFF (full pano)') + (((localStorage.getItem('jax.skylow') !== '0') !== SKYLOW.on) ? ' -- RELOAD' : '');
   lb(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { localStorage.setItem('jax.skylow', localStorage.getItem('jax.skylow') === '0' ? '1' : '0'); } catch (er) {} lb(); }); perfRow('PERFORMANCE', b); }, 0);
+
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'RELEASE TEXTURE BITMAPS: ' + (MEMREL.on ? 'ON (' + MEMREL.n + ' maps, ' + MEMREL.cv + ' canvases, -' + (MEMREL.saved / 1048576).toFixed(0) + ' MB CPU)' : 'OFF') + (MEMSAFE.cap ? '' : ' (phones only)'); lb(); setInterval(lb, 3000);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); MEMREL.on = !MEMREL.on; lb(); try { localStorage.setItem('jax.memrel', MEMREL.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); if (window.JAX) window.JAX.MEMREL = MEMREL; }, 0);

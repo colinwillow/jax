@@ -31,3 +31,11 @@ setTimeout(() => { if (window.JAX) window.JAX.texList = (n = 25) => { const seen
     for (const root of [scene, stage]) root.traverse(o => { for (const m of o.material ? [].concat(o.material) : []) { if (!m) continue; for (const k in m) add(m[k], (o.name || o.type) + '.' + k); if (m.uniforms) for (const u in m.uniforms) { const v = m.uniforms[u] && m.uniforms[u].value; add(v, (o.name || o.type) + '.u.' + u); } } });
     add(scene.environment, 'scene.env'); add(scene.background, 'scene.bg');
     const L = [...seen.values()].sort((a, b) => b.mb - a.mb); return { mb: +L.reduce((s, x) => s + x.mb, 0).toFixed(1), n: L.length, top: L.slice(0, n).map(x => [x.src, x.w + 'x' + x.h, +x.mb.toFixed(1), x.who]) }; }; }, 0);
+setTimeout(() => { if (window.JAX) window.JAX.MEMSAFE = MEMSAFE; }, 0);
+
+// THE MEMORY CHIP (Colin, Dec 7, the iOS crash at the menu -> game handoff): the FPS chip also reads live GPU textures, geometries, the JS heap (where the browser
+// tells it: not on iOS), the tracked texture MB, and the 'tex miss' count (07 TEXFIX: base maps that failed to load; 'fixed' once a retry lands).
+fpsChip = (fc => function (fps, worst, more) { let x = ''; try { const i = renderer.info.memory, h = performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) + ' MB heap · ' : '';
+  let mb = 0; for (const v of GMEM.m.values()) mb += v.b; x = ' · ' + h + i.textures + ' tex ' + Math.round(mb / 1048576) + ' MB · ' + i.geometries + ' geo' + (TEXFIX.miss ? ' · tex miss ' + TEXFIX.miss + (TEXFIX.fixed ? ' (fixed ' + TEXFIX.fixed + ')' : '') + (TEXFIX.failed ? ' FAILED ' + TEXFIX.failed : '') : '') + (typeof TEXCAP !== 'undefined' && TEXCAP.blank ? ' · canvas blank ' + TEXCAP.blank : ''); } catch (e) {}
+  return fc.call(this, fps, worst, (more || '') + x); })(fpsChip);
+setTimeout(() => { if (window.JAX) window.JAX.TEXFIX = TEXFIX; }, 0);
