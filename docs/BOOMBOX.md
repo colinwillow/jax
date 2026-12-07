@@ -129,3 +129,17 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
   - The cylinder goes back to GRENADES after the throw.
   - While a cube is loaded, her hand holds a small cube (pink edges) in place of the grenade.
 - **State.** `JAX.bbx.THR`.
+
+## The PEZ stack (build 1303, Colin: "think of that section like a PEZ machine")
+- **One column on the left** holds the ultimate powers: MUSIC, BIKE, JET, and future summons via `PEZ.add(buttonId, () => ready)`.
+  - Slot 1 sits just above the X-ray goggles button, which stays put above the left thumb's pad zone. Slots stack upward.
+  - A new item enters at the next free slot with a pop-in.
+  - When one leaves (used, loaded into the grenade spot, or not charged), everything above slides down a notch (an eased CSS transition on top).
+  - Buttons never overlap; a too-tall stack runs on upward.
+  - Landscape: the column sits right of the power-up grid when the grid is in the way, down to the goggles' foot.
+- **Vehicle buttons** are in the stack only when ready (charged, or GOD: ALL VEHICLES). The uncharged charge meter therefore has no button showing right now.
+- **The CAMERA button** moves up under the bars, top-left, in portrait (CAMERA BUTTON: HIGH, default / OLD).
+- **THROW SELECT** now defaults to SWAP: no chamber ring. The grenade button is the lock-and-load spot. SPIN and BOTH stay on the switch.
+- **THROW MODE** (perf): THROW (default), AUTO (the swap throws at once, her quick toss at the aim), SKY DROP (it falls out of the sky onto the aim point).
+- **Perf MISC.** LEFT STACK (PEZ / OLD), CAMERA BUTTON, THROW MODE, THROW SELECT.
+- **Future (not built):** press-and-hold a stack item to open a sub-menu "bin" (e.g. projectiles), for when the stack gets too tall.
