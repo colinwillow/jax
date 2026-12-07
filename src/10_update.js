@@ -57,6 +57,7 @@ const SELW = { zoom: (() => { try { const v = parseFloat(localStorage.getItem('j
 try { const t = JSON.parse(localStorage.getItem('jax.tcam') || '{}'); if (isFinite(t.h)) SELW.camH = t.h; if (isFinite(t.p)) SELW.camP = t.p; } catch (e) {} // (474) his own dial (perf panel TITLE CAM)
 function update(dt) {
   readInput();
+  try { if (typeof arPre === 'function') arPre(); } catch (e) {} /* (09h) RELOAD TAP: ANYWHERE -- a tap during the reload sweep is the attempt, not a jump */
   if (WARMUP.hold && !selecting) { player.grace = Math.max(player.grace || 0, .5); } /* (1059) behind the warm-up: no damage */
   if (selecting || player.kd || player.readyT > 0 || WARMUP.hold) { input.move.set(0, 0); /* readyT: READY... GO! after a respawn (12b) */ input.aiming = input.firing = input.jump = input.roll = input.swing = false; throwReq.set(0, 0, 0); }
   const P = player; P.dtLast = dt;
