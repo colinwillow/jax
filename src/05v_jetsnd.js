@@ -40,8 +40,8 @@ function jsEngBuild(ac) { const out = ac.createGain(); out.gain.value = 0; let t
   return JSND.eng = { out, lp, o1, o2, bp, ag, sg, wh, wg, st, sbp, stg, tw, tsb, twg, srcs: [o1, o2, wh, st, tw, s], v: 0 }; }
 function jsEngFree() { const E = JSND.eng; if (!E) return; JSND.eng = null; try { const t = E.out.context.currentTime; E.out.gain.cancelScheduledValues(t); E.out.gain.setTargetAtTime(0, t, .06); for (const s of E.srcs) s.stop(t + .4); } catch (e) {}
   setTimeout(() => { try { E.out.disconnect(); } catch (e) {} }, 600); }
-/* THE WATCHDOG: no jvSndTick for .3 s (the jet gone, the title, a crash) -> the engine fades + is freed; the turret servo and the nose rattle stop too */
-setInterval(() => { if (performance.now() - JSND.tickT > 300) { if (JSND.eng) jsEngFree(); if (JSND.firing) { JSND.firing = false; try { sfxMG(undefined, 'stop'); } catch (e) {} } } }, 250);
+/* THE WATCHDOG: no jvSndTick for .6 s (a frame hitch must not cut it; the jet gone, the title, a crash) -> the engine fades + is freed; the turret servo and the nose rattle stop too */
+setInterval(() => { if (performance.now() - JSND.tickT > 600) { if (JSND.eng) jsEngFree(); if (JSND.firing) { JSND.firing = false; try { sfxMG(undefined, 'stop'); } catch (e) {} } } }, 250);
 function jvSndTick(dt) { const J = typeof JETV !== 'undefined' ? JETV : null; if (!J) return; JSND.tickT = performance.now();
   const ac = jsAC(), on = J.ride && J.state === 'fly'; if (!ac) return;
   /* the nose miniguns: fed every frame while they fire (sfxMG's own watchdog ends a voice nobody feeds) */
