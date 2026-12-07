@@ -693,11 +693,11 @@ const DGFX = { url: './images/fx/dodge_streak.webp', cols: 4, rows: 4, frames: 1
   geo.setAttribute('aA', al); geo.setAttribute('aF', fr); geo.setAttribute('aC', cl);
   const U = { uMap: { value: proc }, uGrid: { value: new THREE.Vector2(1, 1) } };
   const mat = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
-    vertexShader: `attribute float aA; attribute float aF; attribute vec3 aC; uniform vec2 uGrid; varying vec2 vUv; varying float vA; varying vec3 vC;
-      void main() { float f = floor(aF + .5), cc = mod(f, uGrid.x), r = floor(f / uGrid.x); vUv = vec2((cc + uv.x) / uGrid.x, 1. - (r + 1. - uv.y) / uGrid.y); vA = aA; vC = aC;
+    vertexShader: `attribute float aA; attribute float aF; attribute vec3 aC; uniform vec2 uGrid; varying vec2 vUv; varying float vA; varying vec3 vC; varying float vV;
+      void main() { float f = floor(aF + .5), cc = mod(f, uGrid.x), r = floor(f / uGrid.x); vUv = vec2((cc + uv.x) / uGrid.x, 1. - (r + 1. - uv.y) / uGrid.y); vA = aA; vC = aC; vV = uv.y;
         vec3 p0 = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.)).xyz, ax = instanceMatrix[1].xyz, sd = cross(ax, cameraPosition - p0); float w = length(instanceMatrix[0].xyz);
         sd = dot(sd, sd) > 1e-10 ? normalize(sd) * w : instanceMatrix[0].xyz; gl_Position = projectionMatrix * viewMatrix * vec4(p0 + sd * position.x + ax * position.y, 1.); }`,
-    fragmentShader: `uniform sampler2D uMap; varying vec2 vUv; varying float vA; varying vec3 vC; void main() { vec4 t = texture2D(uMap, vUv); gl_FragColor = vec4(vC * t.rgb * t.a * vA, 1.);
+    fragmentShader: `uniform sampler2D uMap; varying vec2 vUv; varying float vA; varying vec3 vC; varying float vV; void main() { vec4 t = texture2D(uMap, vUv); gl_FragColor = vec4(vC * t.rgb * t.a * vA * smoothstep(0., .12, vV), 1.); /* his streak sheet: row-0 frames end flat a few px over the cell bottom -- faded out */
       #include <colorspace_fragment>
       }` });
   const m = new THREE.InstancedMesh(geo, mat, DGFX.n); m.frustumCulled = false; m.count = 0; scene.add(m);
@@ -709,7 +709,7 @@ const _dgC = new THREE.Color(), _dgA = new THREE.Vector3(), _dgP = new THREE.Vec
 // 16 frames over SWL.dur s, additive and UNTINTED (his colours; DODGE FX TINT ON = a gentle mix toward her hero hue). Mirrored when the dodge goes
 // screen-left, so the crescent sweeps the way she moves. UVs inset SWL.inset px per cell (no neighbour bleed). Perf PLAYER & MOVES: DODGE FX (SWIRL /
 // STREAK / BOTH: the 565 streak trail), DODGE FX TINT, DODGE SWIRL ON (DODGES = rolls + flips / + AIR FLIP = also the double-jump flip).
-const DGM = { mode: (() => { try { const v = localStorage.getItem('jax.dgfx'); return v === 'STREAK' || v === 'BOTH' ? v : 'SWIRL'; } catch (e) { return 'SWIRL'; } })(),
+const DGM = { mode: (() => { try { const v = localStorage.getItem('jax.dgfx'); return v === 'STREAK' || v === 'SWIRL' ? v : 'BOTH'; } catch (e) { return 'BOTH'; } })(),   /* (his streak sheet live, 1269) BOTH by default */
   tint: (() => { try { return localStorage.getItem('jax.dgtint') === '1'; } catch (e) { return false; } })(),
   where: (() => { try { return localStorage.getItem('jax.dgwhere') === 'AIR' ? 'AIR' : 'DODGES'; } catch (e) { return 'DODGES'; } })() };
 const SWL = { url: './images/fx/dodge_swirl.webp', n: 4, size: 1.8, dur: .35, inset: 2, tintK: .35, S: null };
