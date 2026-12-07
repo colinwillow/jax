@@ -1373,6 +1373,8 @@ function enemyHide() { for (const G of golems) if (G.m && G.m.visible) G.m.visib
       try { localStorage.setItem('jax.skypick2', n); localStorage.removeItem('jax.skyturn'); } catch (e) {} location.reload(); });
     const nxt = BACKDROPS[(BACKDROPS.indexOf(BACKDROP) + 1) % BACKDROPS.length], bd = document.createElement('button'); bd.textContent = 'BACKDROP: ' + BACKDROP + ' (tap = ' + nxt + ', reloads)'; row.insertBefore(bd, b.nextSibling);
     bd.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { localStorage.setItem('jax.backdrop2', nxt); } catch (e) {} location.reload(); });
+    { const sk = document.createElement('button'); sk.textContent = 'SKYLINE: ' + SKYLINE + (SKYLINE === 'CYBER' ? ' (black towers + squid; tap = MOUNTAINS, the old, reloads)' : ' (old; BACKDROP picks which -- tap = CYBER, reloads)'); row.insertBefore(sk, b.nextSibling); /* (1262) */
+      sk.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { localStorage.setItem('jax.skyline', SKYLINE === 'CYBER' ? 'MOUNTAINS' : 'CYBER'); } catch (e) {} location.reload(); }); }
     const t = document.createElement('button'); t.textContent = 'SKY TURN ' + Math.round(SKY.turn * 180 / Math.PI) + ' deg (tap = +45)'; row.insertBefore(t, b.nextSibling);
     t.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SKY.turn += Math.PI / 4; scene.backgroundRotation.y = SKY.turn; scene.environmentRotation.y = SKY.turn;
       try { localStorage.setItem('jax.skyturn', String(SKY.turn)); } catch (e) {} t.textContent = 'SKY TURN ' + Math.round(SKY.turn * 180 / Math.PI) + ' deg (tap = +45)'; }); } }

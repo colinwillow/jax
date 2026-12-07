@@ -9,7 +9,7 @@
 // ~8 draws. Hazes into the fog colour at the feet, clear and dark higher up; seams and windows glow more at night. BACKDROP switch (perf panel):
 // CYBER (default) / MOUNTAINS (the old mesas + ridges, 00_core).
 const CYB = { par: [.07, .04, .015], parMax: [22, 14, 6], y0: -14, haze: [.08, .16, .24], t: 0 };
-const cybL = [0, 1, 2].map((_, i) => { const g = new THREE.Group(); g.visible = BACKDROP === 'CYBER' || BACKDROP === 'HORIZON'; if (BACKDROP === 'HORIZON' && !i) g.scale.setScalar(.68); scene.add(g); return g; });   /* (build 712) HORIZON: the squat megastructures too, drawn in to ~125 m -- the MEDIUM layer's cyber tops */
+const cybL = [0, 1, 2].map((_, i) => { const g = new THREE.Group(); g.visible = BACKDROP === 'CYBER' || BACKDROP === 'HORIZON' || (BACKDROP === 'SKYLINE' && i === 2); /* (1262) SKYLINE keeps the far ring layer */ if (BACKDROP === 'HORIZON' && !i) g.scale.setScalar(.68); scene.add(g); return g; });   /* (build 712) HORIZON: the squat megastructures too, drawn in to ~125 m -- the MEDIUM layer's cyber tops */
 const CYBU = { uFog: MTNU.uFog, uNight: MTNU.uNight, uEve: MTNU.uEve, uT: { value: 0 } };
 function cybMat(haze, H) { return new THREE.ShaderMaterial({ fog: false, uniforms: { ...CYBU, uHaze: { value: haze }, uY0: { value: CYB.y0 }, uH: { value: H } },
   vertexShader: 'attribute float aS; varying vec3 vN, vW; varying float vS; void main() { vS = aS; vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
@@ -85,7 +85,7 @@ function cybLights(P) { const g = new THREE.BufferGeometry(), ph = new Float32Ar
       for (const g of part) { g.rotateY(bear + Math.PI); g.translate(x0, 84, z0); F.push(g); } }
     const fl = new THREE.Mesh(mergeGeometries(F), cybMat(.1, 200)); fl.frustumCulled = false; fl.renderOrder = -3; CYB.float = fl;
     cybL[2].add(ring, band, fl); } }
-function cybTick(dt) { CYB.t += dt; CYBU.uT.value = CYB.t; cldTick(); blfTick(); if (WX.tick) WX.tick(dt); if (WX.gtick) WX.gtick(dt); if (BACKDROP !== 'CYBER' && BACKDROP !== 'HORIZON') return;
+function cybTick(dt) { CYB.t += dt; CYBU.uT.value = CYB.t; cldTick(); blfTick(); sklTick(); if (WX.tick) WX.tick(dt); if (WX.gtick) WX.gtick(dt); if (BACKDROP !== 'CYBER' && BACKDROP !== 'HORIZON' && BACKDROP !== 'SKYLINE') return;
   cybL.forEach((g, i) => { const s = CYB.par[i], cl = CYB.parMax[i]; let ox = -camera.position.x * s, oz = -camera.position.z * s; const d = Math.hypot(ox, oz); if (d > cl) { ox *= cl / d; oz *= cl / d; }
     g.position.set(camera.position.x + ox, 0, camera.position.z + oz); });
   if (CYB.ring) { CYB.ring.rotation.z = .18 + CYB.t * .012; /* a slow turn about its own axis (~9 min a revolution) */ CYB.band.rotation.z = CYB.ring.rotation.z; CYB.float.position.y = Math.sin(CYB.t * .12) * 3; } }
@@ -114,7 +114,7 @@ function cybTexMat(map, haze, Y0, H) { return new THREE.ShaderMaterial({ fog: fa
       gl_FragColor = vec4(mix(c, uFog, hz), 1.);
       #include <colorspace_fragment>
     }` }); }
-setTimeout(() => { if ((BACKDROP !== 'CYBER' && BACKDROP !== 'HORIZON') || !CYB.ring) return; // (after the module has run: gltfLoader is declared in a later part)
+setTimeout(() => { if ((BACKDROP !== 'CYBER' && BACKDROP !== 'HORIZON' && BACKDROP !== 'SKYLINE') || !CYB.ring) return; // (after the module has run: gltfLoader is declared in a later part)
   libLoad('cyber_ring', e => { const R = CYB.ring, k = 168 / Math.max(e.size.x, e.size.y);          // colossal: ~168 m across, where the procedural ring stood
     const m = new THREE.Mesh(e.geo, cybTexMat(e.map, CYB.haze[2], CYB.y0, 170)); m.scale.setScalar(k); m.position.copy(R.position); m.rotation.copy(R.rotation);
     m.frustumCulled = false; m.renderOrder = -3; m.castShadow = m.receiveShadow = false; R.parent.add(m); R.visible = false; CYB.ring = m; CYB.ringModel = e;
@@ -218,3 +218,75 @@ setTimeout(() => { if (BACKDROP !== 'CYBER' && BACKDROP !== 'HORIZON') return;
 function blfTick() { if (!blfMesh) return; blfMesh.visible = BACKDROP === 'CYBER' || BACKDROP === 'HORIZON';
   [blfU.uOff0, blfU.uOff1].forEach((u, i) => { const s = BLF.par[i], cl = BLF.parMax[i]; let ox = -camera.position.x * s, oz = -camera.position.z * s; const d = Math.hypot(ox, oz); if (d > cl) { ox *= cl / d; oz *= cl / d; }
     u.value.set(camera.position.x + ox, 0, camera.position.z + oz); }); }
+
+// ---------------------------------------------------------------- THE SKYLINE (build 1262, his: "the big background skyline being more BLACK, OMINOUS
+// CYBERPUNK: buildings, towers, generators, creatures, robotic structures"). SKYLINE: CYBER (default; 00_core SKYLINE). Three depth layers of near-BLACK
+// silhouettes against the aurora sky, each ONE merged mesh + one blinking-light Points draw (6 draws, ~11k tris all told), pinned parallax like the rest:
+//   0  ~190-205 m  MEGASTRUCTURE blocks (stepped slabs, wide and low) + GENERATOR STACKS (clustered cylinders banded with collars, vent caps)
+//   1  ~255-275 m  MONOLITH towers: tall black slabs, a crown cut at an angle, one thin accent line up the face, masts
+//   2  ~320-345 m  COLOSSI: the tallest, widest blocks + robotic GANTRY arches (two legs, a beam, braces) -- with the ring layer (cybL[2]) behind them
+// Our block style: near-black steel, THIN cyan / magenta accent lines + sparse slit windows that pulse, a few red blinking lights; no glow balls. Mist rings
+// at each layer's feet (00_core) + the mist cloud cards; hazed into the fog only at the feet, so the tops stand black against the sky by day and by night.
+const SKL = { par: [.06, .035, .015], parMax: [24, 15, 7], g: [0, 1, 2].map(() => { const g = new THREE.Group(); g.visible = BACKDROP === 'SKYLINE'; scene.add(g); return g; }), tris: 0, draws: 0 };
+function sklMat(haze, H) { return new THREE.ShaderMaterial({ fog: false, uniforms: { ...CYBU, uHaze: { value: haze }, uY0: { value: CYB.y0 }, uH: { value: H } },
+  vertexShader: 'attribute float aS; varying vec3 vN, vW; varying float vS; void main() { vS = aS; vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+  fragmentShader: `uniform vec3 uFog; uniform float uNight, uEve, uT, uHaze, uY0, uH; varying vec3 vN, vW; varying float vS;
+    float h1(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    void main() { vec3 n = normalize(vN);
+      vec3 c = mix(mix(vec3(.034, .03, .048), vec3(.045, .028, .045), uEve), vec3(.012, .012, .022), uNight);   // near-black steel
+      c *= .8 + .35 * max(n.y, 0.) + .15 * max(dot(n, normalize(vec3(-.4, .3, -.6))), 0.);
+      float win = 0.; vec2 g = vec2(floor((vW.x + vW.z) * .32), floor(vW.y * .38));
+      if (abs(n.y) < .5 && vS < .5) win = step(.93, h1(g)) * step(.62, fract(vW.y * .38)) * step(.3, fract((vW.x + vW.z) * .32));   // sparse slit windows
+      vec3 wc = mix(vec3(.3, .85, 1.), vec3(1., .4, .8), step(.7, h1(g + 3.)));
+      float pulse = .55 + .45 * sin(uT * 1.1 + vW.y * .05 + vW.x * .013);
+      vec3 sc = vS > 1.5 ? vec3(1., .22, .7) : vec3(.18, .9, 1.);
+      vec3 glow = wc * win * (.12 + .7 * uNight) + sc * step(.5, vS) * pulse * (.45 + 1.4 * uNight);
+      float h = clamp((vW.y - uY0) / uH, 0., 1.), hz = clamp(uHaze * (1. - h) + pow(1. - h, 3.) * .62, 0., .92) * mix(.8, 1., uNight);   // mist ONLY at the feet (the bottom ~70 m), black above -- by day too
+      c = mix(c, uFog, hz) + glow * (1. - hz * .8);
+      gl_FragColor = vec4(c, 1.);
+      #include <colorspace_fragment>
+    }` }); }
+// a piece in its own frame (face toward the city = -z), set at bearing / dist
+function sklPlace(L, part, bear, dist, yaw = 0) { const x = Math.sin(bear) * dist, z = Math.cos(bear) * dist; for (const g of part) { g.rotateY(bear + Math.PI + yaw); g.translate(x, 0, z); L.push(g); } }
+function sklCyl(L, r, h, x, y, z, s = 0, seg = 10) { const g = cybGeo(new THREE.CylinderGeometry(r, r, h, seg, 1), s); g.translate(x, y, z); L.push(g); return g; }
+// MEGASTRUCTURE block: stepped slabs, horizontal accent lines on the face, a roof rig
+function sklBlock(L, R, bear, dist, H, W, lt) { const p = []; let y = CYB.y0, w = W, d = W * (.5 + R() * .3), top = CYB.y0 + H; const n = 2 + Math.floor(R() * 2);
+  for (let i = 0; i < n; i++) { const sh = i === n - 1 ? top - y : (top - y) * (.45 + R() * .2); cybBox(p, w, sh, d, (R() - .5) * W * .15, y + sh / 2, 0);
+    for (let k = 1; k < 4; k++) if (R() < .55) cybBox(p, w * (.55 + R() * .35), .35, .3, 0, y + sh * k / 4, -d / 2 - .15, R() < .7 ? 1 : 2);   // thin accent lines
+    y += sh; w *= .55 + R() * .2; d *= .7 + R() * .2; }
+  cybBox(p, w * .3, 4 + R() * 6, w * .3, 0, y + 3, 0); sklPlace(L, p, bear, dist, (R() - .5) * .3);
+  lt.push([Math.sin(bear) * dist, y + 8, Math.cos(bear) * dist]); }
+// GENERATOR STACK: a cluster of banded cylinders with collars + vent caps
+function sklGen(L, R, bear, dist, H, lt) { const p = [], n = 2 + Math.floor(R() * 2);
+  for (let i = 0; i < n; i++) { const r = 5 + R() * 4, h = H * (.65 + R() * .35), x = (i - (n - 1) / 2) * r * 2.3;
+    sklCyl(p, r, h, x, CYB.y0 + h / 2, 0); sklCyl(p, r * 1.18, 1.4, x, CYB.y0 + h - 1, 0); sklCyl(p, r * .7, 3, x, CYB.y0 + h + 1.5, 0);   // body, cap collar, vent
+    for (const f of [.3, .55, .8]) if (R() < .7) sklCyl(p, r * 1.04, .45, x, CYB.y0 + h * f, 0, i % 2 ? 2 : 1, 12);   // glowing bands
+    lt.push([Math.sin(bear) * dist - Math.cos(bear) * x, CYB.y0 + h + 3.5, Math.cos(bear) * dist + Math.sin(bear) * x]); }   /* local x -> world, as sklPlace turns it */
+  cybBox(p, n * 12, 5, 6, 0, CYB.y0 + H * .42, 0); sklPlace(L, p, bear, dist); }   // a gantry bridge across the stacks
+// MONOLITH tower: a tall black slab, a slanted crown, one thin accent line up the face, a mast
+function sklMono(L, R, bear, dist, H, W, lt) { const p = [], d = W * (.45 + R() * .25), sx = R() < .5 ? -1 : 1;
+  cybBox(p, W, H, d, 0, CYB.y0 + H / 2, 0);
+  const cr = cybBox(p, W * 1.02, W * .9, d * 1.02, 0, CYB.y0 + H + W * .2, 0); cr.translate(0, -(CYB.y0 + H), 0); cr.rotateZ(sx * .5); cr.translate(0, CYB.y0 + H - W * .15, 0);
+  cybBox(p, .45, H * .92, .3, sx * W * .28, CYB.y0 + H * .46, -d / 2 - .15, R() < .6 ? 1 : 2);
+  if (R() < .5) cybBox(p, W * .8, .35, .3, 0, CYB.y0 + H * (.6 + R() * .25), -d / 2 - .15, 1);
+  const mh = 10 + R() * 18; cybBox(p, .7, mh, .7, 0, CYB.y0 + H + mh / 2, 0); sklPlace(L, p, bear, dist, (R() - .5) * .25);
+  lt.push([Math.sin(bear) * dist, CYB.y0 + H + mh, Math.cos(bear) * dist]); }
+// GANTRY arch: a robotic structure -- two legs, a beam, braces, an accent spine
+function sklArch(L, R, bear, dist, H, S, lt) { const p = [], t = 5;
+  for (const sx of [-1, 1]) { cybBox(p, t, H, t * 1.4, sx * S / 2, CYB.y0 + H / 2, 0); const b = cybBox(p, t * .5, S * .5, t * .5, 0, 0, 0); b.rotateZ(sx * .78); b.translate(sx * S * .32, CYB.y0 + H - S * .16, 0); }   /* the braces */
+  cybBox(p, S + t * 2, t * 1.6, t * 1.6, 0, CYB.y0 + H, 0); cybBox(p, S * .8, .4, .3, 0, CYB.y0 + H - t * .2, -t * .85, 2);
+  cybBox(p, 14, 22, 12, 0, CYB.y0 + H + 11 + t * .8, 0); cybBox(p, .4, 18, .3, 0, CYB.y0 + H + 11 + t * .8, -6.2, 1);   // the head block on the beam
+  sklPlace(L, p, bear, dist); lt.push([Math.sin(bear) * dist, CYB.y0 + H + 24, Math.cos(bear) * dist]); }
+if (BACKDROP === 'SKYLINE') { const R = cybRng(1262), haze = [.06, .1, .15], HH = [70, 75, 80], D = [[188, 18], [255, 22], [322, 25]];
+  const add = (li, L, lt) => { const g = mergeGeometries(L); const m = new THREE.Mesh(g, sklMat(haze[li], HH[li])); m.frustumCulled = false; m.renderOrder = -3; m.castShadow = m.receiveShadow = false;
+    SKL.g[li].add(m, cybLights(lt.filter(Boolean))); SKL.tris += g.attributes.position.count / 3; SKL.draws += 2; };
+  { const L = [], lt = []; for (let i = 0; i < 16; i++) { const b = i / 16 * 6.2832 + (R() - .5) * .22, d = D[0][0] + R() * D[0][1];
+      if (R() < .38) sklGen(L, R, b, d, 34 + R() * 26, lt); else sklBlock(L, R, b, d, 28 + R() * 34, 26 + R() * 30, lt); } add(0, L, lt); }
+  { const L = [], lt = []; for (let i = 0; i < 18; i++) { const b = i / 18 * 6.2832 + .17 + (R() - .5) * .2, d = D[1][0] + R() * D[1][1];
+      sklMono(L, R, b, d, 85 + R() * 85, 9 + R() * 9, lt); if (R() < .35) sklMono(L, R, b + .045, d + 8, 55 + R() * 40, 7 + R() * 5, lt); } add(1, L, lt); }
+  { const L = [], lt = []; for (let i = 0; i < 9; i++) { const b = i / 9 * 6.2832 + .4 + (R() - .5) * .25, d = D[2][0] + R() * D[2][1];
+      if (i % 3 === 1) sklArch(L, R, b, d, 120 + R() * 50, 60 + R() * 30, lt); else sklBlock(L, R, b, d, 150 + R() * 110, 45 + R() * 30, lt); } add(2, L, lt); } }
+function sklTick() { if (BACKDROP !== 'SKYLINE') return;
+  SKL.g.forEach((g, i) => { const s = SKL.par[i], cl = SKL.parMax[i]; let ox = -camera.position.x * s, oz = -camera.position.z * s; const d = Math.hypot(ox, oz); if (d > cl) { ox *= cl / d; oz *= cl / d; }
+    g.position.set(camera.position.x + ox, 0, camera.position.z + oz); }); }
+setTimeout(() => { if (window.JAX) window.JAX.skl = { SKL, BACKDROP, SKYLINE, TIME, setTime: typeof setTime === 'function' ? setTime : null, CYB }; }, 0);

@@ -255,7 +255,12 @@ function timeMix(k, out) { const D = TIME.P.DAY, E = TIME.P.EVENING, N = TIME.P.
 // (build 706) + HORIZON (the default): his mountains made COLOSSAL in three ranges round the whole horizon (00_core MTN.hrows), mist at their feet, with
 // the CYBER backdrop's far spires + the giant ring between the ranges and its near bluffs (00c). BACKDROPS: the switch's cycle.
 const BACKDROPS = ['HORIZON', 'CYBER', 'MOUNTAINS'];
-const BACKDROP = (() => { try { const v = localStorage.getItem('jax.backdrop2'); return BACKDROPS.includes(v) ? v : 'HORIZON'; } catch (e) { return 'HORIZON'; } })();
+/* (1262, his: "some of the background mountains have been decimated ... you can see triangles doing weird artifacts. I kind of don't intend to have those mountains
+   in the background ... I was envisioning the big background skyline being more BLACK, OMINOUS CYBERPUNK: buildings, towers, generators, creatures, robotic
+   structures") the SKYLINE switch (perf LOOK, reloads): CYBER (default) = BACKDROP 'SKYLINE' -- the black layered skyline (00c, SKL) + the ring layer + the squid
+   brought into view; no mountains / bluffs are even loaded. MOUNTAINS = the old backdrops (the BACKDROP cycle below: HORIZON / CYBER / MOUNTAINS) */
+const SKYLINE = (() => { try { return localStorage.getItem('jax.skyline') === 'MOUNTAINS' ? 'MOUNTAINS' : 'CYBER'; } catch (e) { return 'CYBER'; } })();
+const BACKDROP = SKYLINE === 'CYBER' ? 'SKYLINE' : (() => { try { const v = localStorage.getItem('jax.backdrop2'); return BACKDROPS.includes(v) ? v : 'HORIZON'; } catch (e) { return 'HORIZON'; } })();
 const FAR = { layers: [{ r: 288, h: 44, col: [0x7d8fb0, 0x8a6a88, 0x101830], k: .55 }, { r: 296, h: 70, col: [0x9fb0cc, 0xa07a98, 0x182444], k: .35 }] }; // (build 178) pushed back: the far wash behind his mountains
 const farG = new THREE.Group(); scene.add(farG);
 const farMats = [];
@@ -352,7 +357,7 @@ setTimeout(() => { if (BACKDROP !== 'MOUNTAINS' && BACKDROP !== 'HORIZON') retur
       const m = new THREE.Mesh(mergeGeometries(M.list), mat); m.frustumCulled = false; m.renderOrder = -3; mtnL[M.li].add(m); M.list.length = 0; } },
     undefined, e => console.warn('mountains', e)); }, 0);
 { // the MIST at each layer's feet
-  for (const [r, h, a] of BACKDROP === 'HORIZON' ? [[200, 14, .6], [248, 20, .55], [285, 26, .5]] : [[200, 34, .75], [248, 46, .7], [285, 60, .65]]) {   /* (build 711) HORIZON: a LOW mist at the ranges' feet -- the tall bands were the flat fog wall across the street's end */ const mist = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 96, 1, true), new THREE.ShaderMaterial({ side: THREE.BackSide, transparent: true, depthWrite: false, fog: false,
+  for (const [r, h, a] of BACKDROP === 'SKYLINE' ? [[196, 18, .7], [262, 26, .62], [330, 34, .55]] : BACKDROP === 'HORIZON' ? [[200, 14, .6], [248, 20, .55], [285, 26, .5]] : [[200, 34, .75], [248, 46, .7], [285, 60, .65]]) {   /* (build 711) HORIZON: a LOW mist at the ranges' feet -- the tall bands were the flat fog wall across the street's end */ const mist = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 96, 1, true), new THREE.ShaderMaterial({ side: THREE.BackSide, transparent: true, depthWrite: false, fog: false,
       uniforms: { uFog: MTNU.uFog, uA: { value: a } }, vertexShader: 'varying float vY; void main() { vY = uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: 'uniform vec3 uFog; uniform float uA; varying float vY; void main() { gl_FragColor = vec4(uFog, pow(max(1.0 - vY, 0.0), 1.6) * uA);\n#include <colorspace_fragment>\n}' }));
     mist.position.y = MTN.y0 + h / 2 + 2; mist.renderOrder = -2; mist.frustumCulled = false; farG.add(mist); } }
