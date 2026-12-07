@@ -528,7 +528,7 @@ window.embMount = function (L, opt) { opt = opt || {};
   if (LWL) el('image', { href: './images/ui/menu/loading_logo.webp', x: 265, y: 345, width: 470, height: 100, preserveAspectRatio: 'xMidYMid meet' }, W.load);
   else { [[22, .1], [12, .22], [5, .9]].forEach(function (k) { var tx = el('text', { x: CX + 15, y: 420, 'text-anchor': 'middle', 'font-family': "system-ui, -apple-system, 'Segoe UI', sans-serif", 'font-weight': 700, 'font-size': 58, 'letter-spacing': 30, fill: 'none', stroke: MG, 'stroke-width': k[0], 'stroke-opacity': k[1], 'stroke-linejoin': 'round' }, W.load); tx.textContent = opt.word || 'LOADING'; });
   (function () { var tx = el('text', { x: CX + 15, y: 420, 'text-anchor': 'middle', 'font-family': "system-ui, -apple-system, 'Segoe UI', sans-serif", 'font-weight': 700, 'font-size': 58, 'letter-spacing': 30, fill: '#fff4fb' }, W.load); tx.textContent = opt.word || 'LOADING'; })(); }
-  W.start = el('g', CAPON ? { opacity: 0, transform: 'translate(500 395) scale(.78) translate(-500 -412)' } : { opacity: 0 }, W.g); /* (1258) START fits the patty slot (its lettering is taller than LOADING's) */
+  W.start = el('g', CAPON ? { opacity: 0, transform: 'translate(500 394.76) scale(.709) translate(-500 -411.93)' } : { opacity: 0 }, W.g); /* (1258) START fits the patty slot (its lettering is taller than LOADING's) */
   W.press = el('g', { id: 'emb-pressimg' }, W.start); /* (1213: class logo when it holds his START logo) */ /* (1093) HOLD (the press-and-hold charge), lettered in the neon: a cyan glow + body + a hot core */
   var HOLDW = (function () { try { var v = localStorage.getItem('jax.holdstart'); return !!(v && v !== 'TAP'); } catch (e) { return false; } })(); /* (1213) */
   if (HOLDW) [[16, .14], [8, .3], [3.2, 1]].forEach(function (k, ii) { var tx = el('text', { x: 493, y: 400, 'text-anchor': 'middle', 'font-family': "system-ui, -apple-system, 'Segoe UI', sans-serif", 'font-weight': 900, 'font-style': 'italic', 'font-size': 96, 'letter-spacing': 14,
@@ -541,15 +541,15 @@ window.embMount = function (L, opt) { opt = opt || {};
   var mk = el('mask', HOLDW ? { id: 'emb-sm' + ID, maskUnits: 'userSpaceOnUse', x: 300, y: 420, width: 420, height: 72 } : { id: 'emb-sm' + ID, maskUnits: 'userSpaceOnUse', x: 260, y: 320, width: 470, height: 170 }); el('image', HOLDW ? { href: './images/ui/start_word.webp', x: 324, y: 431, width: 358, height: 50 } : { href: './images/ui/menu/start_logo.webp', x: 278, y: 333, width: 430, height: 144 }, mk);
   var gl = el('linearGradient', { id: 'emb-gl' + ID, x1: 0, x2: 1, y1: 0, y2: 0 }); [[0, 0], [.5, .95], [1, 0]].forEach(function (s) { el('stop', { offset: s[0], 'stop-color': '#ffffff', 'stop-opacity': s[1] }, gl); });
   var gm = el('g', { mask: 'url(#emb-sm' + ID + ')' }, W.start); W.glim = el('rect', { id: 'emb-glim', x: 220, y: HOLDW ? 426 : 326, width: 90, height: HOLDW ? 60 : 160, fill: 'url(#emb-gl' + ID + ')' }, gm);
-  var LOW = el('g', { transform: 'translate(0 ' + (CAPON ? 48 : 118) + ')' }), B = {}; /* (1258) STACKED: the bar's frame right under the LOADING logo's bottom diamond (the old 118 left a gap -- kept with the cap OFF) */ /* (1059) the bar a touch lower, under the bigger words */
+  var LOW = el('g', { transform: 'translate(0 ' + (CAPON ? 51.24 : 118) + ')' }), B = {}; /* (1258) STACKED: the bar's frame right under the LOADING logo's bottom diamond (the old 118 left a gap -- kept with the cap OFF) */ /* (1059) the bar a touch lower, under the bigger words */
   B.frame = el('g', {}, LOW); neon(B.frame, 'M 230 425 L 252 408 L 748 408 L 770 425 L 748 442 L 252 442 Z', 1.7, null, MG, HOT); neon(B.frame, 'M 214 425 L 200 425 M 786 425 L 800 425', 1.6, null, MG, HOT); /* (his) the bar's frame stays PINK; only the fill is cyan */
   var cp = el('clipPath', { id: 'emb-clip' + ID }); el('path', { d: 'M 238 425 L 256 412 L 744 412 L 762 425 L 744 438 L 256 438 Z' }, cp);
   var gr = el('linearGradient', { id: 'emb-gr' + ID, x1: 0, x2: 0, y1: 0, y2: 1 }); el('stop', { offset: 0, 'stop-color': '#a6faff' }, gr); el('stop', { offset: .5, 'stop-color': CYA }, gr); el('stop', { offset: 1, 'stop-color': '#0b8aa6' }, gr);
   B.fill = el('g', {}, LOW); var fg = el('g', { 'clip-path': 'url(#emb-clip' + ID + ')' }, B.fill); B.rect = el('rect', { x: 238, y: 412, width: 0, height: 26, fill: 'url(#emb-gr' + ID + ')' }, fg); B.hl = el('rect', { x: 238, y: 413, width: 0, height: 5, fill: CYH, 'fill-opacity': .6 }, fg);
   B.sparks = []; [-1, 1].forEach(function (s) { var x = function (v) { return CX + s * v; }, g = B['c' + s] = el('g', {}, LOW);
-    [CAPON ? 'M ' + x(270) + ' 425 L ' + x(309) + ' 386 L ' + x(455) + ' 386' : 'M ' + x(270) + ' 425 L ' + x(300) + ' 392 L ' + x(455) + ' 392', 'M ' + x(300) + ' 425 L ' + x(470) + ' 425', 'M ' + x(130) + ' 520 L ' + x(195) + ' 485 L ' + x(300) + ' 485 L ' + x(330) + ' 470 L ' + x(470) + ' 470'].forEach(function (d) {
+    [CAPON ? 'M ' + x(270) + ' 425 L ' + x(309) + ' 382.76 L ' + x(455) + ' 382.76' : 'M ' + x(270) + ' 425 L ' + x(300) + ' 392 L ' + x(455) + ' 392', 'M ' + x(300) + ' 425 L ' + x(470) + ' 425', 'M ' + x(130) + ' 520 L ' + x(195) + ' 485 L ' + x(300) + ' 485 L ' + x(330) + ' 470 L ' + x(470) + ' 470'].forEach(function (d) {
       neon(g, d, 1.6); B.sparks.push(el('path', { d: d, fill: 'none', stroke: HOT, 'stroke-width': 7, 'stroke-linecap': 'round', 'stroke-dasharray': '26 900', 'stroke-dashoffset': 926 }, g)); });
-    neon(g, 'M ' + x(387) + ' 425 l 7 -7 l 7 7 l -7 7 z', 1.2); if (CAPON) neon(g, 'M ' + x(250) + ' 386 L ' + x(309) + ' 386', 1.6); }); /* (1258) the upper trace runs on from the LOADING frame's bottom line (it ends at X ~744) */
+    neon(g, 'M ' + x(387) + ' 425 l 7 -7 l 7 7 l -7 7 z', 1.2); if (CAPON) neon(g, 'M ' + x(250) + ' 382.76 L ' + x(309) + ' 382.76', 1.6); }); /* (1258) the upper trace runs on from the LOADING frame's bottom line (it ends at X ~744) */
   B.stem = el('g', {}, LOW); /* (1059, his: "the stem runs down and touches another line ... a little more of a design pattern down there, not just a line") a TERMINAL ORNAMENT: a short stem off the bar
      (a gap under its frame), a diamond, a pair of chevrons pointing down, two mirrored curls with dashes, a tail ending in a dot -- every piece separated by a clean gap */
   /* (1114, his: "a little bit lower, and some animation") the ornament sits 60 units lower (its stem starts lower, so it still never touches the bar), and it BREATHES with the
@@ -572,14 +572,17 @@ window.embMount = function (L, opt) { opt = opt || {};
   /* (1258, his BURGER: the cap = the top bun, LOADING + its frame = the patty, the bar + its traces = the bottom bun -- ONE solid stack, no floating gaps) the cap
      is short + wide and SEATED on the logo: its rule runs across right on the logo's top diamond (Y 336), the roof's step-downs land on the logo frame's ends (the top
      line ends at X ~740, the chevrons at ~812), the stem points up at the palm. The bun + patty + bun all ride LOWER: one scale, one position, one drop */
-  if (CAPON) { var CAP = el('g', {}, LOWER); B.cap = CAP; B.capDia = el('g', {}, CAP);
+  /* (1259, his: "the space above LOADING vs below it is not even") EQUAL GAPS, measured from the LOADING logo's own alpha (>= 64 of 255) + the strokes' drawn
+     cores (width included): the logo spans Y 337.15 (its top diamond) .. 452.94 (its bottom diamond) in these units; the cap's rule core bottom sits 4 above (333.15),
+     the bar frame's core top 4 below (456.94). The cap rides up 3.86; the bar's LOW offset is 51.24 */
+  if (CAPON) { var CAP = el('g', { transform: 'translate(0 -3.86)' }, LOWER); B.cap = CAP; B.capDia = el('g', {}, CAP);
     neon(CAP, 'M 500 305 L 500 268', 1.4); neon(CAP, 'M 492 276 L 500 268 L 508 276', 1.3);
     neon(B.capDia, 'M 500 305 L 509 314 L 500 323 L 491 314 Z', 1.4); el('path', { d: 'M 500 309 L 505 314 L 500 319 L 495 314 Z', fill: HOT, 'fill-opacity': .85 }, B.capDia);
     [-1, 1].forEach(function (s) { var x = function (v) { return CX + s * v; }, roof = 'M ' + x(13) + ' 314 L ' + x(56) + ' 314 L ' + x(68) + ' 303 L ' + x(232) + ' 303 L ' + x(254) + ' 325 L ' + x(298) + ' 325 L ' + x(312) + ' 336';
       neon(CAP, roof, 1.5);
       el('path', { d: 'M ' + x(84) + ' 316 L ' + x(224) + ' 316', fill: 'none', stroke: MG, 'stroke-width': 3.4, 'stroke-linecap': 'round', 'stroke-dasharray': '0.1 9', 'stroke-opacity': .9 }, CAP);
       el('path', { d: 'M ' + x(84) + ' 316 L ' + x(224) + ' 316', fill: 'none', stroke: HOT, 'stroke-width': 1.6, 'stroke-linecap': 'round', 'stroke-dasharray': '0.1 9' }, CAP);
-      neon(CAP, 'M ' + x(12) + ' 336 L ' + x(312) + ' 336', .75);
+      if (s > 0) neon(CAP, 'M ' + x(-312) + ' 336 L ' + x(312) + ' 336', .75); /* (1259) ONE unbroken rule: the logo's top diamond hangs under it exactly as its bottom diamond sits on the bar */
       var rp = el('path', { d: roof, fill: 'none', stroke: HOT, 'stroke-width': 6, 'stroke-linecap': 'round', 'stroke-dasharray': '26 700', 'stroke-dashoffset': 726 }, CAP);
       if (rp.animate) rp.animate([{ strokeDashoffset: 726 }, { strokeDashoffset: 0 }], { duration: 2600, iterations: Infinity, easing: 'ease-in' }); });
     var sp0 = el('path', { d: 'M 500 305 L 500 268', fill: 'none', stroke: HOT, 'stroke-width': 6, 'stroke-linecap': 'round', 'stroke-dasharray': '14 300', 'stroke-dashoffset': 14 }, CAP); /* a light runs UP the stem toward the palm, once a beat */
