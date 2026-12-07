@@ -239,7 +239,14 @@ const CHARS = [
   // Robotic arms + lower legs, a bunny headset (its ears are why her head bone is 1.43 of her 1.75 m). The borrowed-clip path like STRETCH; skins: SKIN DROP-IN
   // (images/skins/bunny/1.webp, 2.webp, ... appear on their own: 08 skinFind).
   { id: 'bunny', name: 'BUNNY', voice: 'cute', danceArm: [18, 18], /* (his: her free hand in the thigh in the title dance) measured over the whole loop (work/bdance): 0 deg = forearm 6.6 / 8.7 cm INSIDE the thigh; 18 = clear by ~3 cm every frame */ file: './models/characters/bunny.glb?v=' + BUILD, clipsFrom: 'cyber', leanFix: 0, poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.5, titleLift: 30, ownIdle: true, skins: [{ name: 'DEFAULT' }], kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
-].filter(c => !c.hidden);
+  // BUNNY BASE (his models/characters/bunny_bare_rigged.glb: 'an even more bare version of bunny ... where we'd start with every character'): the same pipeline as
+  // BUNNY -> bunny_base.glb (391 KB). A DEV hero (dev: true): in the roster only with DEV UNLOCK ALL on (perf COSMETICS, then reload). Her own Tripo mesh (9586 verts,
+  // her own UVs: BUNNY's skins do NOT line up on her), her own ARP rig: the same bones + A-pose, proportions within ~1-2% of BUNNY's (docs/CUSTOMIZATION.md).
+  { id: 'bunnybase', name: 'BUNNY BASE', dev: true, voice: 'cute', file: './models/characters/bunny_base.glb?v=' + BUILD, clipsFrom: 'cyber', leanFix: 0, poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.5, titleLift: 30, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
+  // BUNNY MIX (the SEGMENT SWAP prototype, docs/CUSTOMIZATION.md): BUNNY BASE with BUNNY's robotic RIGHT FOREARM swapped in (tools/fx -> work: segswap.mjs: the base's
+  // forearm-R triangles cut by dominant bone, the donor's re-seated into the base's bind space bone by bone, skinned to her skeleton; its own material = 2 draws). DEV hero.
+  { id: 'bunnymix', name: 'BUNNY MIX', dev: true, voice: 'cute', file: './models/characters/bunny_mix.glb?v=' + BUILD, clipsFrom: 'cyber', leanFix: 0, poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.5, titleLift: 30, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
+].filter(c => !c.hidden && (!c.dev || (typeof COS !== 'undefined' && COS.dev)));   /* (BUNNY BASE) a dev hero: only with DEV UNLOCK ALL */
 // RETARGET (build 628): clips authored on one mixamorig skeleton played on another. Per bone, with R = the rest WORLD (model-space) rotation:
 // the target's world rotation follows the source's world delta from rest -- Wt = Ws * Rs^-1 * Rt -- which, through the chain, is a purely LOCAL
 // per-key map: Lt = (Rtp^-1 * Rsp) * Ls * (Rs^-1 * Rt) (p = parent). No per-frame sampling. Only rotations carry over (the source's bone

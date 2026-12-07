@@ -5,6 +5,51 @@ from a different one, midriff exposed ... any forearm could be robotic ... the b
 
 What exists today, what each idea needs, the cost on a phone, and the order to build it in.
 
+## THE DECISION (Dec 2026, with BUNNY BASE): SEGMENTS on one base, not clothes on top
+
+He asked "I don't know what the best approach is":
+- (a) clothes and armour ON TOP of the base mesh, or
+- (b) SWAPPING SEGMENTS.
+
+**Answer: (b) as the backbone, plus rigid armour pieces where they fit.**
+
+1. **ONE BASE MESH** per body type (BUNNY BASE is the first):
+   - Split into the 15 REGION SEGMENTS: head, torso, midriff, upper arm, forearm, hand, thigh, shin and foot, L and R. The regions come from each vertex's dominant bone (section a); no painting.
+   - Every segment is skinned to the same skeleton.
+   - Every seam is a **matched edge loop**: the same vertex count and positions on both sides of the cut, so any two segments meet exactly.
+2. **A SLOT** (a region) shows exactly ONE of:
+   - the base segment
+   - a REPLACEMENT segment (e.g. a robotic forearm), authored on the same base so its seam loops match
+   - NOTHING, when a rigid armour piece covers it completely.
+   Covered body is never drawn, so there are **no double triangles**. That's what kills option (a) on phones: a shirt over a torso is torso + shirt; here it's only the shirt segment.
+3. **RIGID ARMOUR** (helmets, pauldrons, shin guards, chest plates): separate meshes parented to ONE bone, not skinned.
+   - The cheapest thing to draw and to animate.
+   - Hard surface doesn't bend anyway, so it needs no weights.
+   - It hides the slot under it, or sits over a thin segment such as the leotard under-layer.
+4. **SOFT CLOTHING** that must bend (a skirt, a cape, a sleeve): a skinned segment that REPLACES its slot(s) (a skirt replaces both thighs' top halves + the midriff), or a chain sim (capes / sashes: existing).
+5. **EQUIP-TIME MERGE** for phones:
+   - When the loadout changes, merge every visible skinned segment into ONE geometry (index-buffer concat) with ONE atlas texture (bake, section a.1).
+   - Merge the rigid pieces per bone group.
+   - Result: ~2 draws per hero, whatever she wears.
+
+**Proved in this build (BUNNY MIX, a dev hero):** BUNNY's robotic RIGHT FOREARM swapped onto BUNNY BASE, from two meshes that were NOT made to match. The tool is `tools/segswap.mjs`. It:
+- cuts the base's region triangles by dominant bone
+- takes the donor's region and re-seats each vertex bone by bone (donor bind → the bone's frame → scaled by the bone-length ratio → base bind, blended by its own weights)
+- skins it to the base's skeleton by bone name.
+Results:
+- It follows every pose in game (idle, run, pistol: frames `images/feedback/bunny_segment_swap.png`, rest close-ups `bunny_segment_swap_rest.png`).
+- The gun still seats in the hand (0/0/0/0).
+- **Seams:** with two unmatched meshes the region borders don't meet. The prototype hides it by overlap: the hard-surface piece is 12% longer and 3% fatter, which tucks the elbow in, but a thin gap shows at the front of the wrist. **This is exactly why production segments must be authored on ONE base with matched seam loops.** Then no overlap trick is needed and seams can't open under animation, since both sides of a loop have the same vertex positions and the same weights.
+- **Draws / memory:** the prototype is 2 draws and 2 textures (894 KB): the equip-time merge + atlas fixes that.
+
+**What he makes in Blender, per new part:**
+1. Start from the BASE file.
+2. Model the part over its region.
+3. Snap its open edges to the base's seam loop (Blender: the base's seam loop as a separate object, then shrinkwrap or snap the part's border to it).
+4. Transfer weights from the base (Data Transfer).
+5. Export the part alone.
+The game reads `parts/<base>/<region>/<name>.glb`.
+
 ## 0. What ships now (build with BUNNY)
 
 - **Skins = alternate albedo maps on the same mesh and UVs.** A skin swaps one texture; there's no new geometry.
@@ -86,3 +131,45 @@ What it needs:
 3. Per-part COS items + a locker region picker.
 4. The bunny headset split off as the first cross-hero attachment.
 5. Base mesh + clothing (with his base meshes), body hiding by region.
+
+## f. BUNNY BASE: shared skeleton, not shared UVs
+
+Measured:
+- **Skeleton:** BUNNY BASE has the same bones and the same A-pose rest as BUNNY. Proportions match within ~1-2% of head height (each was ARP-rigged on its own).
+- **Not shared:** it's a separate Tripo mesh, with **9,586 verts vs 6,949** and **its own UV layout**, so **BUNNY's skins do NOT line up on BUNNY BASE**.
+- **To make skins and segments interchangeable,** future variants should come FROM the base (sculpt / add onto it in Blender, keeping its UVs), not be regenerated in Tripo.
+
+## g. SUIT-UP CINEMATIC (plan only): the armour grows out of her back, plate by plate
+
+**The assets:**
+- the same model bare + fully armoured, the armour split into RIGID plates in Tripo / Blender
+- each plate parented to a bone, with its rest offset (= section 3 above)
+- a BACK SOCKET bone on the upper spine where the backpack sits.
+
+**The timeline (a per-plate keyframe list, ~2-3 s):**
+- each plate has a start time `t0` (staggered outward from the back: spine → shoulders → upper arms → forearms → hips → thighs → shins → feet, ~40 ms apart)
+- each plate spawns at the BACK SOCKET (scale 0.2, folded)
+- it travels along a curve that hugs the body: back socket → over the shoulder or round the waist → its bone, 0.25-0.35 s, ease-out
+- it unfolds (scale + a rotation from a 'folded' pose to its rest offset) and SNAPS to its bone offset, with a small overshoot + a spark / clank and a pink seam glow along its edge
+- the body animation keeps playing underneath (the title dance or the level-entry pose), so the plates fly to moving targets: each frame the target is the bone's current world transform × the plate's rest offset.
+
+**Cost:** no new rig; a JSON per suit (`plate → bone, t0, path`), one shared FX sheet. It plays at the title (hero picked) and at level entry; skippable.
+
+**Order:** needs (3) rigid armour pieces first.
+
+## h. SHOOTABLE ARMOUR (plan only): plates come off under fire, down to an under-layer
+
+- **Under-layer:** the minimum she always wears, e.g. the leotard + a robotic arm part + a leg part. That's the base segments + whatever replacement segments the suit decides. It's never removable.
+- **Each outer plate** (rigid, section 3) has HP.
+  - **Hit-zone mapping:** a bullet hit on the hero is tested against her plates' bounding boxes in their bones' frames, which is cheap: ~20 OBB tests only after the hero capsule is hit. The nearest plate along the ray takes the damage; no plate → the body.
+  - At 0 HP the plate POPS off: it becomes debris (05 smash-chunk physics), with sparks and a metal clank.
+  - The slot under it is revealed. The segment under a plate is always present (no hole), so nothing needs swapping, it's only shown.
+- **Gameplay hook (optional):** a plate on a region could absorb damage (an armour pool per region), tying into 12e ENERGY.
+- **Network (versus / co-op):** the plate state is a bit mask per hero (≤32 plates = one int).
+  - It goes in the existing pose / state stream (11_net).
+  - A pop is an event (`ap`: hero, plate, impulse) so every phone spawns the same debris.
+  - The authority is the shooter's hit report (as damage is now).
+  - Late joiners read the mask.
+- **Respawn:** all plates back, optionally played with the SUIT-UP timeline (g) in fast-forward (~0.8 s).
+- **Cost:** debris uses the existing pools. Per-plate hits are tested only after the hero's capsule is hit, so there's no per-frame cost.
+- **Order:** rigid plates (3) → hit mapping + pop → net bits → suit-up respawn.
