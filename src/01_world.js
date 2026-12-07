@@ -350,6 +350,43 @@ function gritFlat(m) { m.onBeforeCompile = sh => { sh.uniforms.uWet = WETU.uWet;
   sh.fragmentShader = 'varying vec2 vAW;\n' + GRITH + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n' + gritFS('vAW.x', 'vAW.y', 0)).replace('#include <roughnessmap_fragment>', GRITROUGH)
     .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * vec3(.35, .15, .6) * .35;'); }; /* (build 807) the same self-tint as the road (neonroad2) */
   m.customProgramCacheKey = () => 'gritflat2'; return m; }
+// ---- (Colin, 1297) SHOOT OUT THE STREET LIGHTS: "you can shoot out lights ... one shot and then not targetable after you've shot them out". Every street
+// lamp HEAD (the glowing tube: a capsule round it; never the pole) is in SLAMP's 8 m grid; bulletHit (09) asks slampShot first, so ANY bullet that meets one
+// pops it: a glass pop + a spark shower from the head + a crackle, its tube goes dark and the glow decal under it off, a dying flicker for ~1 s, then dark
+// for good and out of the grid (never eats a shot again). No auto-aim / lock ever looks at lamps (they are not in aimCands). PERF: no draws, no lights,
+// no recompiles -- the street's merged tube + glow meshes carry a per-vertex aDead (0 = lit; a missing attribute reads 0), set once per pop on that lamp's
+// vertex range; the 4 plaza lamps (05 addLamp) swap to a dead glass material and leave the night-light pool's list (its light COUNT never changes).
+// A level reload rebuilds the streets: lamps come back. Perf LOOK: SHOOTABLE LIGHTS.
+const SLAMP = { on: (() => { try { return localStorage.getItem('jax.slamp') !== '0'; } catch (e) { return true; } })(), map: new Map(), n: 0, pops: 0, live: [], sweepT: 3, r: .3 };
+const _slpA = new THREE.Vector3(), _slpB = new THREE.Vector3();
+function slampKey(x, z) { return Math.floor(x / 8) * 4099 + Math.floor(z / 8); }
+function slampAdd(L) { L.dead = false; const ks = new Set(); for (const p of [L.a, L.b]) for (const dx of [-.5, .5]) for (const dz of [-.5, .5]) ks.add(slampKey(p.x + dx, p.z + dz));
+  for (const k of ks) { let a = SLAMP.map.get(k); if (!a) SLAMP.map.set(k, a = []); a.push(L); } L.keys = [...ks]; SLAMP.n++; return L; }
+function slampDrop(L) { for (const k of L.keys) { const a = SLAMP.map.get(k); if (!a) continue; const i = a.indexOf(L); if (i >= 0) a.splice(i, 1); if (!a.length) SLAMP.map.delete(k); } SLAMP.n--; }
+function slampInScene(o) { while (o && o !== scene) o = o.parent; return !!o; }
+function slampSegD2(p, a, b) { _slpA.subVectors(b, a); const t = clamp(_slpB.subVectors(p, a).dot(_slpA) / Math.max(1e-6, _slpA.lengthSq()), 0, 1); return _slpB.copy(a).addScaledVector(_slpA, t).distanceToSquared(p); }
+function slampShot(p) { if (!SLAMP.on || !SLAMP.n) return null; const a = SLAMP.map.get(slampKey(p.x, p.z)); if (!a) return null;
+  for (let i = a.length - 1; i >= 0; i--) { const L = a[i]; if (L.dead || slampSegD2(p, L.a, L.b) > (L.r || SLAMP.r) ** 2) continue;
+    if (!slampInScene(L.obj)) { L.dead = true; slampDrop(L); continue; } slampPop(L, p); return L; } return null; }
+function slampSet(L, v) { if (L.glass) { L.glass.material = v > .5 ? slampDeadGlass() : lampGlassMat; return; }
+  for (const [m, s, n] of L.ranges) { const at = m.geometry.getAttribute('aDead'); if (!at) continue; at.array.fill(v, s, s + n); at.needsUpdate = true; } }
+function slampDeadGlass() { return SLAMP.dg || (SLAMP.dg = new THREE.MeshStandardMaterial({ color: 0x2a2630, emissive: 0x000000, roughness: .3, metalness: .2 })); }
+function slampPop(L, hitP) { L.dead = true; slampDrop(L); SLAMP.pops++; L.fl = 1.1; SLAMP.live.push(L); slampSet(L, 1);
+  if (L.lamp) { const i = LAMPS.indexOf(L.lamp); if (i >= 0) LAMPS.splice(i, 1); }   /* a plaza lamp: out of the night-light pool's list (the pool keeps its count) */
+  const c = _slpA.copy(L.a).lerp(L.b, .5).clone();
+  try { for (let q = 0; q < 22; q++) spark(c.clone().add(new THREE.Vector3(rand(-.3, .3), rand(-.1, .05), rand(-.3, .3))), new THREE.Vector3(rand(-1.8, 1.8), rand(-2, 1.2), rand(-1.8, 1.8)), rand(.7, 1.3), rand(.07, .15), Math.floor(rand(0, 4)), facE(q % 3 ? [2.4, 1.6, .6] : [1.2, 2.2, 2.6]), { drag: 1.2 }); } catch (e) {}
+  try { for (let q = 0; q < 8; q++) spark(c.clone(), new THREE.Vector3(rand(-1, 1), rand(1, 3), rand(-1, 1)), rand(.3, .5), rand(.12, .2), 0, facE([2.6, 2.6, 2.8]), { drag: 3 }); } catch (e) {}   /* the glass: a bright pop */
+  try { puff(c.clone(), new THREE.Vector3(0, .6, 0), .9, .25, 1, facH(0x8a86a0), facH(0x2c2a3a), false, .35, 1.5, .5); } catch (e) {}
+  try { const d = camera.position.distanceTo(c), k = clamp(1.4 - d / 30, .15, 1); sfxSet('imp_glass', .55 * k, 1.15, 1.35); setTimeout(() => { try { sfxSet('plasma', .16 * k, 2.1, 2.5); } catch (e) {} }, 70); } catch (e) {} }
+function slampTick(dt) { if ((SLAMP.sweepT -= dt) < 0) { SLAMP.sweepT = 3; const seen = new Set(); for (const a of SLAMP.map.values()) for (const L of a) seen.add(L); for (const L of seen) if (!slampInScene(L.obj)) { L.dead = true; slampDrop(L); } }   /* chunks that left: out of the grid */
+  for (let i = SLAMP.live.length - 1; i >= 0; i--) { const L = SLAMP.live[i]; L.fl -= dt; if (L.fl <= 0) { slampSet(L, 1); SLAMP.live.splice(i, 1); continue; }
+    if ((L.ft = (L.ft || 0) - dt) <= 0) { L.ft = rand(.04, .12); slampSet(L, Math.random() < .3 * L.fl ? rand(.2, .6) : 1); }   /* the dead bulb's last flickers */
+    if (Math.random() < dt * 6 * L.fl) try { spark(_slpA.copy(L.a).lerp(L.b, Math.random()).clone(), new THREE.Vector3(rand(-.4, .4), rand(-.5, .3), rand(-.4, .4)), rand(.6, 1.2), rand(.05, .09), 0, facE([2.4, 1.5, .5]), { drag: 2 }); } catch (e) {} } }   /* a couple of drifting sparks */
+function slampPatch(m) { m.onBeforeCompile = sh => { sh.vertexShader = 'attribute float aDead; varying float vDead;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vDead = aDead;');
+    sh.fragmentShader = 'varying float vDead;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight *= 1. - .93 * vDead;\n#include <opaque_fragment>'); }; m.customProgramCacheKey = () => 'slamp1'; return m; }
+setTimeout(() => { if (window.JAX) window.JAX.slamp = { S: SLAMP, near: (p, k = 1) => { const seen = new Set(); for (const a of SLAMP.map.values()) for (const L of a) if (!L.dead && slampInScene(L.obj)) seen.add(L); return [...seen].sort((x, y) => x.a.distanceTo(p) - y.a.distanceTo(p)).slice(0, k); }, shot: slampShot }; }, 0);
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'SHOOTABLE LIGHTS (street lamps pop on a hit): ' + (SLAMP.on ? 'ON' : 'OFF'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SLAMP.on = !SLAMP.on; try { localStorage.setItem('jax.slamp', SLAMP.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('LOOK', b); }, 0);
 function streetMats(w) { if (STREETM[w]) return STREETM[w];
   const roadM = new THREE.MeshStandardMaterial({ map: STREETTEX.asphalt, roughness: .55, metalness: .15 });
   roadM.onBeforeCompile = sh => { sh.uniforms.uGT = GLOWU.uGT; sh.uniforms.uWet = WETU.uWet; sh.uniforms.uUGH = UGU.uUGH; /* (958) the manhole holes (01b) */
@@ -371,12 +408,12 @@ function streetMats(w) { if (STREETM[w]) return STREETM[w];
     zebra: new THREE.MeshBasicMaterial({ color: new THREE.Color(.9, 1.6, 2), toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 }),
     edge: new THREE.MeshBasicMaterial({ color: new THREE.Color(.32, 2.4, 3.5), toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 }), dash: new THREE.MeshBasicMaterial({ color: new THREE.Color(3.6, .45, 2.4), toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 }), /* (build 495) the road markings carried through the kit pieces */
     post: new THREE.MeshStandardMaterial({ color: 0x1c1a26, roughness: .4, metalness: .7 }),
-    tubeP: new THREE.MeshBasicMaterial({ color: new THREE.Color(3, .5, 2.2), toneMapped: false }), tubeC: new THREE.MeshBasicMaterial({ color: new THREE.Color(.4, 2.2, 3), toneMapped: false }),
+    tubeP: slampPatch(new THREE.MeshBasicMaterial({ color: new THREE.Color(3, .5, 2.2), toneMapped: false })), tubeC: slampPatch(new THREE.MeshBasicMaterial({ color: new THREE.Color(.4, 2.2, 3), toneMapped: false })),
     glow: new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
-      vertexShader: 'varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-      fragmentShader: 'varying vec2 vU; void main() { float r = length(vU - .5) * 2.; gl_FragColor = vec4(vec3(.9, .35, 1.) * exp(-r * r * 4.) * .45 * (1. - smoothstep(.85, 1., r)), 1.); }' }) }); }
+      vertexShader: 'attribute float aDead; varying float vDead; varying vec2 vU; void main() { vU = uv; vDead = aDead; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      fragmentShader: 'varying vec2 vU; varying float vDead; void main() { float r = length(vU - .5) * 2.; gl_FragColor = vec4(vec3(.9, .35, 1.) * exp(-r * r * 4.) * .45 * (1. - smoothstep(.85, 1., r)) * (1. - vDead), 1.); }' }) }); }   /* (1297) aDead: a shot-out lamp's glow off (SLAMP) */
 function streetGeo(S, acc) {
-  for (const k of ['road', 'walk', 'kerb', 'lip', 'post', 'tubeP', 'tubeC', 'glow', 'para', 'paraLow']) acc[k] = acc[k] || [];
+  for (const k of ['road', 'walk', 'kerb', 'lip', 'post', 'tubeP', 'tubeC', 'glow', 'para', 'paraLow']) acc[k] = acc[k] || []; acc.lampRec = acc.lampRec || []; /* (1297) SLAMP: each lamp's head + its tube / glow index */
   const curve = new THREE.CatmullRomCurve3(S.pts.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal'), L = curve.getLength(), n = Math.max(2, Math.ceil(L / .5));
   const P = [], N = []; for (let i = 0; i <= n; i++) { const u = i / n, p = curve.getPointAt(u), t = curve.getTangentAt(u); P.push(p); N.push(new THREE.Vector3(-t.z, 0, t.x)); }
   const hf = S.hf || (() => 0); // (build 166) a height profile along the street: ramps + raised decks
@@ -404,16 +441,21 @@ function streetGeo(S, acc) {
     const base = p.clone().addScaledVector(nn, W + S.side - .45), yaw = Math.atan2(-nn.x, -nn.z); base.y += hf(u);
     const m4 = (g, x, y, z, rx = 0) => { const o = new THREE.Object3D(); o.position.copy(base); o.rotation.y = yaw; o.updateMatrix(); const l = new THREE.Matrix4().makeTranslation(x, y, z); if (rx) l.multiply(new THREE.Matrix4().makeRotationX(rx)); return g.clone().applyMatrix4(o.matrix.clone().multiply(l)); };
     acc.post.push(m4(postG, 0, SW.h + 2.1, 0), m4(armG, 0, SW.h + 4.15, .6));
-    (k % 2 ? acc.tubeC : acc.tubeP).push(m4(tubeG, 0, SW.h + 4.05, .75, Math.PI / 2));
-    const gl = new THREE.PlaneGeometry(3.2, 3.2); gl.rotateX(-Math.PI / 2); acc.glow.push(m4(gl, 0, SW.h + .012, 1.1)); }
+    const tk = k % 2 ? 'tubeC' : 'tubeP'; acc[tk].push(m4(tubeG, 0, SW.h + 4.05, .75, Math.PI / 2));
+    const gl = new THREE.PlaneGeometry(3.2, 3.2); gl.rotateX(-Math.PI / 2); acc.glow.push(m4(gl, 0, SW.h + .012, 1.1));
+    { const o = new THREE.Object3D(); o.position.copy(base); o.rotation.y = yaw; o.updateMatrix(); acc.lampRec.push({ a: new THREE.Vector3(0, SW.h + 4.05, .2).applyMatrix4(o.matrix), b: new THREE.Vector3(0, SW.h + 4.05, 1.3).applyMatrix4(o.matrix), tk, ti: acc[tk].length - 1, gi: acc.glow.length - 1 }); } }
   return acc; }
 function streetMeshes(acc, w, cx = 0, cz = 0) { const M = streetMats(w), out = [];
   /* ...and the street's own layers: the road stays as it is, every layer drawn ON it (sidewalk, lane lines, the neon lane glow, decals) is pulled toward
      the camera in depth -- they sat .6-1.2 cm above it, close enough to fight on a phone */
   if (!M._po) { M._po = 1; for (const k in M) { const m = M[k]; if (!m || !m.isMaterial || k === 'road') continue; const over = m.transparent || m.isMeshBasicMaterial || m.isShaderMaterial; m.polygonOffset = true; m.polygonOffsetFactor = over ? -2 : -1; m.polygonOffsetUnits = over ? -4 : -2; } }
-  for (const k in acc) { if (!acc[k].length) continue; const geo = mergeGeometries(acc[k].map(g => { g = g.index ? g.toNonIndexed() : g; for (const a of Object.keys(g.attributes)) if (a !== 'position' && a !== 'normal' && a !== 'uv') g.deleteAttribute(a); return g; }));
+  const byK = {};
+  for (const k in acc) { if (k === 'lampRec' || !acc[k].length) continue; const cnt = []; const geo = mergeGeometries(acc[k].map(g => { g = g.index ? g.toNonIndexed() : g; for (const a of Object.keys(g.attributes)) if (a !== 'position' && a !== 'normal' && a !== 'uv') g.deleteAttribute(a); cnt.push(g.attributes.position.count); return g; }));
+    if (k === 'tubeP' || k === 'tubeC' || k === 'glow') { geo.setAttribute('aDead', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count), 1)); const off = [0]; for (const c of cnt) off.push(off[off.length - 1] + c); byK[k] = { off }; }
     geo.translate(-cx, 0, -cz); const m = new THREE.Mesh(geo, M[k]); m.position.set(cx, 0, cz); m.receiveShadow = k !== 'glow'; m.castShadow = k === 'post'; out.push(m);
+    if (byK[k]) byK[k].m = m;
     const sf = { road: 'asphalt', walk: 'concrete', kerb: 'concrete' }[k]; if (sf) { m.userData.surf = sf; SURFM.push(m); } } /* (build 807) her step probe casts down onto these */
+  for (const R of acc.lampRec || []) { const T = byK[R.tk], G = byK.glow; if (!T || !T.m) continue; const rg = [[T.m, T.off[R.ti], T.off[R.ti + 1] - T.off[R.ti]]]; if (G && G.m) rg.push([G.m, G.off[R.gi], G.off[R.gi + 1] - G.off[R.gi]]); slampAdd({ a: R.a, b: R.b, ranges: rg, obj: T.m }); }   /* (1297) SLAMP */
   return out; }
 function streetBuild(S) { const G = new THREE.Group(); G.name = 'street_' + S.id; for (const m of streetMeshes(streetGeo(S, {}), S.road)) G.add(m); scene.add(G); return G; }
 // THE STREET KIT (build 163, his: "where two streets come together it's a cluster -- design a street kit: T joint, + joint, curves... every spot is

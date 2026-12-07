@@ -2180,6 +2180,7 @@ function bulletHit(p, dir, dmg = PISTOL.dmg) {
   if (kasaShot(p)) return 'barrel';
   if (flyerShot(p)) return 'robot'; // (build 206) a flyer's bomb, held or dropped
   if (puzzleShot(p, dir, dmg)) return 'block_metal'; /* the puzzle kit: switches, boxes (05h) */
+  if (slampShot(p)) return 'block_metal'; /* (1297) a street lamp's head pops (01 SLAMP) */
   if (cubeShot(p)) return 'block_metal'; // (build 229) a cube planet switch (05e)
   if (centiShot(p, dmg)) return 'block_metal'; /* (build 251) a centipede's block, before the enemies round it (05f) */
   if (centiBullet(p, dir, dmg)) return 'robot'; /* (build 329) a centipede segment: a sphere on its true centre, any face (05f) */
@@ -2217,7 +2218,7 @@ function arcSeek(U, dt) { const S = U.seek, p = U.m.position, sp = U.v.length();
   if (typeof BOT !== 'undefined' && BOT.list) for (const B of BOT.list) if (!B.down && B.root && B.root.visible && (typeof botHostile !== 'function' || botHostile(BOT.you, B))) look(B.pos.x, B.pos.y + 1, B.pos.z);
   if (!best) return; _arT.set(best[0] - p.x, best[1] - p.y, best[2] - p.z).normalize(); const ang = Math.acos(clamp(h.dot(_arT), -1, 1)), mx = S.turn * dt; if (ang < 1e-4) return;
   const k = Math.min(1, mx / ang); U.v.copy(h.lerp(_arT, k).normalize().multiplyScalar(sp)); U.m.lookAt(_arD.copy(p).add(U.v)); U.arcB = (U.arcB || 0) + Math.min(ang, mx); }
-function updateBullets(dt) { streakTick(dt);
+function updateBullets(dt) { streakTick(dt); slampTick(dt); /* (1297) shot-out lamps: the flicker + the grid's sweep (01) */
   ehitSweep(); ehitTick(dt); if (window.JAX && !window.JAX.enemyHitFx) Object.assign(window.JAX, { enemyHitFx, fireBullet, EHIT }); // (build 180) the hit feel + its debug handles
   for (let i = bullets.length - 1; i >= 0; i--) {
     const U = bullets[i]; U.age += dt; if (U.vsa && typeof vsaHome === 'function') vsaHome(U, dt); if (U.seek) arcSeek(U, dt); /* (1029) the arc gun's bend */

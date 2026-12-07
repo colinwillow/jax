@@ -173,7 +173,7 @@ function addLamp(x, z) {
   g.add(post, arm, glass, cap); g.position.set(x, y, z); g.rotation.y = rand(0, 6.28); scene.add(g);
   const L = { g, pos: new THREE.Vector3(), col: 0xffb060, k: NL.lampI, ph: rand(0, 9) };
   glass.getWorldPosition(L.pos); g.updateMatrixWorld(true); glass.getWorldPosition(L.pos);
-  LAMPS.push(L); if (CUR) CUR.lamps.push(L); return L;
+  LAMPS.push(L); if (CUR) CUR.lamps.push(L); try { slampAdd({ a: L.pos.clone().setY(L.pos.y + .17), b: L.pos.clone().setY(L.pos.y - .17), r: .26, glass, lamp: L, obj: g }); } catch (e) {} /* (1297) shootable (01 SLAMP) */ return L;
 }
 function removeLamp(L) { scene.remove(L.g); const i = LAMPS.indexOf(L); if (i >= 0) LAMPS.splice(i, 1); }
 const CRYSTALS = [];
