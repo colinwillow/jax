@@ -49,3 +49,21 @@ setTimeout(() => { if (!window.JAX) return; window.JAX.fxTest = {
   boom: () => { let best = null, bd = 1e9; for (const b of barrels) if (b.alive) { const d = b.pos.distanceTo(player.pos); if (d < bd) { bd = d; best = b; } }
     if (best && bd < 40) { best.fuse = .01; return 'barrel ' + bd.toFixed(1) + ' m'; } const p = player.pos.clone(); p.x += Math.sin(player.yaw) * 3; p.z += Math.cos(player.yaw) * 3; explode(p, 3.2, 1.35, 1, true); return 'blast (no barrel near)'; },
   slam: (h = 16) => { slamImpact(player.pos.clone(), h); return 'slam ' + h; }, barrels: () => barrels.filter(b => b.alive).length }; }, 0);
+// (1275, his "choose a player, press START, it loads and then it RESETS, the second or third time it gets through") RELOADS: page loads in this tab
+// (sessionStorage survives the reload iOS forces after killing the tab for memory) -- 'RELOADS n' in the chip when > 1, so a jetsam loop shows.
+const RELOADS = (() => { try { const n = +(sessionStorage.getItem('jax.loads') || 0) + 1; sessionStorage.setItem('jax.loads', String(n)); return n; } catch (e) { return 0; } })();
+fpsChip = (fc => function (fps, worst, more) { return fc.call(this, fps, worst, (more || '') + (RELOADS > 1 ? ' · RELOADS ' + RELOADS : '')); })(fpsChip);
+// PROGRAMS MADE IN PLAY (the chip's '+N in play'): which ones -- JAX.progsAfter() lists them (shader name + the material names that use them), and the
+// perf button prints the first few, so the warm-up can cover them.
+let _progsAt = null; setInterval(() => { if (!_progsAt && typeof PLOAD !== 'undefined' && PLOAD.fade) _progsAt = new Set(renderer.info.programs); }, 1000);
+function progsAfter() { if (!_progsAt) return []; const users = new Map(); const P = renderer.properties;
+  const look = root => root.traverse(o => { for (const m of o.material ? [].concat(o.material) : []) { if (!m) continue; let pr = null; try { pr = P.get(m).currentProgram; } catch (e) {} if (pr && !_progsAt.has(pr)) { let L = users.get(pr); if (!L) users.set(pr, L = new Set()); L.add((m.name || m.type) + (o.name ? '@' + o.name : '')); } } });
+  look(scene); try { look(stage); } catch (e) {}
+  return renderer.info.programs.filter(p => !_progsAt.has(p)).map(p => p.name + ': ' + [...(users.get(p) || [])].slice(0, 3).join(', ')); }
+setTimeout(() => { if (!window.JAX || typeof perfRow !== 'function') return; window.JAX.progsAfter = progsAfter; window.JAX.RELOADS = RELOADS;
+  { const b = document.createElement('button'); b.textContent = 'PROGRAMS MADE IN PLAY (tap: list)'; b.style.whiteSpace = 'normal';
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const L = progsAfter(); b.textContent = 'IN PLAY +' + L.length + ': ' + (L.slice(0, 14).join(' | ') || 'none'); console.log('[progs after loader]', L); }); perfRow('PERFORMANCE', b); }
+  { const b = document.createElement('button'); b.textContent = 'TOP TEXTURES (tap: list)'; b.style.whiteSpace = 'normal';
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { const r = window.JAX.mem(10); b.textContent = 'TEX ' + r.mb + ' MB: ' + r.top.map(([k, v]) => k + ' ' + v).join(' | '); } catch (er) { b.textContent = 'TOP TEXTURES: ' + er.message; } }); perfRow('PERFORMANCE', b); }
+  { const b = document.createElement('button'), lb = () => b.textContent = 'PHONE TEXTURES (not hero / guns): ' + TEXCAP.phone + (TEXCAP.saved ? ' (-' + Math.round(TEXCAP.saved / 1048576) + ' MB)' : '') + ' -- reload'; lb(); setInterval(lb, 3000);
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TEXCAP.phone = TEXCAP.phone === 512 ? 1024 : 512; lb(); try { localStorage.setItem('jax.texphone', String(TEXCAP.phone)); } catch (er) {} }); perfRow('PERFORMANCE', b); } }, 0);

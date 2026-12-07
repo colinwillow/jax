@@ -21,17 +21,19 @@ import { buildSlice, SLICE } from './slice_arch.js?v=612';
    not canvas memory) in a NEW texture (three allocates a texture's GPU storage once at its first size -- a smaller image pushed into the same texture would only
    fill a corner), swapped into the materials only once it exists; until then (or if the resize is unsupported / fails) the original keeps drawing. */
 const SHRINK = { n: 0, fail: 0, same: 0 };
-function bmpShrinkTex(t, max) { if (t.userData.shr !== undefined) return t.userData.shr; const im = t.image, w = im && (im.width || im.naturalWidth), h = im && (im.height || im.naturalHeight);
-  if (!w || !h || !(Math.max(w, h) > max) || typeof createImageBitmap !== 'function' || t.isCompressedTexture || t.isDataTexture || t.isRenderTargetTexture) return t.userData.shr = null;
+function bmpShrinkTex(t, max) { const ck = 'shr' + max; if (t.userData[ck] !== undefined) return t.userData[ck]; const im = t.image, w = im && (im.width || im.naturalWidth), h = im && (im.height || im.naturalHeight);
+  if (!w || !h || !(Math.max(w, h) > max) || typeof createImageBitmap !== 'function' || t.isCompressedTexture || t.isDataTexture || t.isRenderTargetTexture) return bmpNo(t, ck);
   const s = max / Math.max(w, h), rw = Math.max(1, Math.round(w * s)), rh = Math.max(1, Math.round(h * s));
   const pr = createImageBitmap(im, { resizeWidth: rw, resizeHeight: rh, resizeQuality: 'high', premultiplyAlpha: 'none', imageOrientation: t.flipY ? 'flipY' : 'none' }).then(bm => {
-    if (bm.width > rw) { SHRINK.same++; return null; } const n = t.clone(); n.source = new THREE.Source(bm); n.flipY = false; n.needsUpdate = true; n.userData.shr = null; n.userData.shrunk = [w, h, rw, rh]; if (n.userData.gsrc) ctxReg('glb', n); SHRINK.n++; return n; })
+    if (bm.width > rw) { SHRINK.same++; return null; } const n = t.clone(); n.source = new THREE.Source(bm); n.flipY = false; n.needsUpdate = true; n.userData.shrunk = [w, h, rw, rh]; if (n.userData.gsrc) ctxReg('glb', n); SHRINK.n++; return n; })
     .catch(() => { SHRINK.fail++; return null; });
-  Object.defineProperty(t.userData, 'shr', { value: pr, enumerable: false, configurable: true, writable: true }); return pr; }
+  Object.defineProperty(t.userData, ck, { value: pr, enumerable: false, configurable: true, writable: true }); return pr; }
+function bmpNo(t, ck) { Object.defineProperty(t.userData, ck, { value: null, enumerable: false, configurable: true, writable: true }); return null; }
 // every texture on root's materials over max -> its shrunk copy, put in place in each material still holding the original; the original is then disposed (its
 // GPU copy freed; anything else still holding it simply re-uploads it full size -- never blank). cb(w, h, rw, rh) per texture swapped.
-function texShrinkAll(root, max, cb) { const uses = new Map(); root.traverse(o => { for (const m of o.material ? [].concat(o.material) : []) { if (!m) continue; for (const k in m) { const t = m[k];
-    if (t && t.isTexture && t.image) { let u = uses.get(t); if (!u) uses.set(t, u = []); u.push([m, k]); } } } });
+function texShrinkAll(root, max, cb, pick) { const uses = new Map(); const use = (t, h, k) => { if (t && t.isTexture && t.image && (!pick || pick(t))) { let u = uses.get(t); if (!u) uses.set(t, u = []); u.push([h, k]); } };
+  root.traverse(o => { for (const m of o.material ? [].concat(o.material) : []) { if (!m) continue; for (const k in m) use(m[k], m, k);
+    if (m.uniforms) for (const k in m.uniforms) { const U = m.uniforms[k]; if (U) use(U.value, U, 'value'); } } });   /* (1275) shader uniforms too: the backdrop / props copy GLB maps into uMap */
   for (const [t, u] of uses) { const pr = bmpShrinkTex(t, max); if (!pr) continue; pr.then(n => { if (!n) return; let hit = 0; for (const [m, k] of u) if (m[k] === t) { m[k] = n; hit++; }
     if (hit) { try { t.dispose(); } catch (e) {} if (cb) cb(...n.userData.shrunk); } }); } }
 const FXMEM = { on: (() => { try { return localStorage.getItem('jax.fxmem') !== '0'; } catch (e) { return true; } })(), n: 0, half: 0, saved: 0, blank: 0 };
@@ -50,7 +52,8 @@ const FXMEM = { on: (() => { try { return localStorage.getItem('jax.fxmem') !== 
 
 /* NET RETRY (1263): a texture whose download fails is fetched again (2 more tries, 1 s then 4 s); a final failure shows a plain white 1 px map (the material's
    own base colour shows, never black) and counts as 'net fail' in the chip, so a weak connection reads apart from a memory bug. */
-const NETF = { fail: 0, retry: 0 };
+globalThis.GLTF_KEEP_BLOBS = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) || (/AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Android/.test(navigator.userAgent));   /* vendor GLTFLoader: keep the <img>s' blob URLs on WebKit (re-decode after a purge / restore) */
+const NETF = { fail: 0, retry: 0 }, TXSRC = new Map(); TXSRC.n = 0;
 /* CONTEXT RESTORE (1271, his: "hit a fire barrel, it exploded, the game FROZE, unfroze, and ALL the textures went BLACK"): a lost + restored WebGL context.
    three re-uploads every texture from texture.image -- but on iOS 17+ a GLB's textures are ImageBitmaps (and our shrinks / MEMREL copies too), and a reset GPU
    process can leave them (and canvases) with no pixels: everything comes back black. So every texture keeps a RECIPE: GLB textures their (url, glTF texture
@@ -62,7 +65,9 @@ function ctxReg(key, t) { if (typeof WeakRef !== 'function') return; let S = CTX
   THREE.TextureLoader.prototype.load = function (url, onLoad, onProg, onErr) { const self = this; let tex = null;
     const again = (n, e) => { if (n > 2) { NETF.fail++; console.warn('[netf] texture FAILED', url); try { const c = document.createElement('canvas'); c.width = c.height = 1; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 1, 1); tex.image = c; tex.needsUpdate = true; } catch (er) {} if (onErr) onErr(e); return; }
       NETF.retry++; setTimeout(() => new THREE.ImageLoader(self.manager).setCrossOrigin(self.crossOrigin).setPath(self.path).load(url, im => { tex.image = im; tex.needsUpdate = true; if (onLoad) onLoad(tex); }, undefined, er => again(n + 1, er)), 1000 * n * n); };
-    tex = L1.call(this, url, onLoad, onProg, e => again(1, e)); try { tex.userData.turl = (self.path || '') + url; ctxReg('url', tex); } catch (e) {} return tex; }; }
+    /* (1275) the SAME file loaded twice (concrete.webp x3 measured) shares one Source: one GPU copy where the texture settings match, one decoded image */
+    const key = (self.path || '') + url, src0 = TXSRC.get(key), onL = t => { try { const S = TXSRC.get(key); if (S && S !== t.source && S.data) { t.source = S; TXSRC.n++; } else if (!S) TXSRC.set(key, t.source); } catch (e) {} if (onLoad) onLoad(t); };
+    tex = L1.call(this, url, onL, onProg, e => again(1, e)); try { tex.userData.turl = (self.path || '') + url; ctxReg('url', tex); } catch (e) {} return tex; }; }
 
 /* GOD MODE (his: "we should have God mode on -- turns off health and turns on infinite ammo"): ON by default while he tests; a perf-panel switch. */
 const ENEMY = { on: (() => { try { return localStorage.getItem('jax.enemies') !== '0'; } catch (e) { return true; } })(), cen: true }; /* ENEMIES switch (10_update) */
@@ -72,7 +77,7 @@ const NET = { url: 'wss://robits-server.onrender.com', prefix: 'CY-', hz: 15, de
 /* BOT PLAYERS (12_bots.js): declared here, early, because the shot / blade / blast / KO hooks (03 / 04 / 09) read it -- a const read before its declaration = a blank page */
 const SLOW = { t: 0, k: .3 }; /* (12b) the death's slow-motion beat: real seconds left + the time scale -- read by 10's loop */
 const BOT = { n: 0, match: null, list: [], bul: [], diff: 'medium', youTeam: 0, youK: 0, youD: 0, shooter: null, lastBy: null, lastByT: 0, err: '' };
-const BUILD = 1275; // (build 179) the game is CYANIDE (his working title + her name)
+const BUILD = 1276; // (build 179) the game is CYANIDE (his working title + her name)
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene

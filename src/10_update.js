@@ -698,7 +698,10 @@ function ploadZooFree(zoo) { zoo.traverse(o => { if (o.skeleton) o.skeleton.disp
    ducks under every voice line. Online: each phone says 'wu' (warming / done); the host holds the round clock and its bots' fire at a match start while
    anyone is still warming (WARMUP.netMax s at most). Perf DEBUG: WARM-UP ON / OFF (jax.warmup; OFF = the 1058 loader, for A/B) + the FIRST 30 s readout:
    the longest frame of the match's first 30 s and what compiled / uploaded in it (WARMUP.stat; JAX.WARMUP). */
-const WARMUP = { on: (() => { try { return localStorage.getItem('jax.warmup') !== '0'; } catch (e) { return true; } })(), hold: false, budget: 8, netMax: 25,
+/* (1275, his START -> reset loop: the tab killed for memory) WARM-UP LEVEL: FULL = everything (1274's first-use FX draws + the hero-death clone), LIGHT = the
+   rehearsal without those two (less held at the peak), OFF = the 1058 loader. Default LIGHT on a phone, FULL elsewhere. Perf DEBUG: WARM-UP (jax.wulvl). */
+const WARMUP = { lvl: (() => { try { const v = localStorage.getItem('jax.wulvl'); if (v === 'FULL' || v === 'LIGHT' || v === 'OFF') return v; if (localStorage.getItem('jax.warmup') === '0') return 'OFF'; } catch (e) {} return MEMSAFE.cap ? 'LIGHT' : 'FULL'; })(),
+  on: (() => { try { const v = localStorage.getItem('jax.wulvl'); if (v) return v !== 'OFF'; return localStorage.getItem('jax.warmup') !== '0'; } catch (e) { return true; } })(), hold: false, budget: 8, netMax: 25,
   music: (() => { try { return localStorage.getItem('jax.ldmusic') !== 'play'; } catch (e) { return true; } })(), peers: new Map(), stat: null, ms: 0, extra: 0 };
 /* the debris meshes (03 famDeb + 02c rphMesh) of every block family in the world, made now (they are kept for play anyway) and drawn one instance each for the
    warm render; returns the restore */
@@ -768,8 +771,8 @@ function musicDuck(dur) { const m = typeof MUSIC !== 'undefined' ? MUSIC : null,
 function wuNetBusy() { if (WARMUP.hold) return true; const now = performance.now(); for (const [id, t] of WARMUP.peers) { if (!NET.peers[id] || now - t > WARMUP.netMax * 1000) WARMUP.peers.delete(id); } return WARMUP.peers.size > 0; }
 function wuBotsHold() { if (!WARMUP.on) return false; if (WARMUP.hold) return true; if (!NET.on || !WARMUP.peers.size) return false; const M = NET.ms, D = NET.match; return !!(M && D && M.st === 'play' && D.dur - M.left < 30) && wuNetBusy(); }
 setTimeout(() => { if (typeof perfRow !== 'function') return;
-  { const b = document.createElement('button'), lb = () => b.textContent = 'WARM-UP: ' + (WARMUP.on ? 'ON (staggered, everything pre-compiled, READY-GO)' : 'OFF (the 1058 loader, A/B)'); lb();
-    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); WARMUP.on = !WARMUP.on; lb(); try { localStorage.setItem('jax.warmup', WARMUP.on ? '1' : '0'); } catch (er) {} }); perfRow('DEBUG', b); }
+  { const b = document.createElement('button'), lb = () => b.textContent = 'WARM-UP: ' + (!WARMUP.on ? 'OFF (the 1058 loader, A/B)' : WARMUP.lvl === 'FULL' ? 'FULL (+ first-use FX draws, hero-death clone)' : 'LIGHT (staggered pre-compile, READY-GO)'); lb();
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const L = ['LIGHT', 'FULL', 'OFF']; WARMUP.lvl = L[(L.indexOf(WARMUP.on ? WARMUP.lvl : 'OFF') + 1) % 3]; WARMUP.on = WARMUP.lvl !== 'OFF'; lb(); try { localStorage.setItem('jax.wulvl', WARMUP.lvl); } catch (er) {} }); perfRow('DEBUG', b); }
   { const b = document.createElement('button'), lb = () => b.textContent = 'LOADER MUSIC: ' + (WARMUP.music ? 'HUSH (fades out under the warm-up, back after GO)' : 'PLAY (keeps playing)'); lb();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); WARMUP.music = !WARMUP.music; lb(); try { localStorage.setItem('jax.ldmusic', WARMUP.music ? 'hush' : 'play'); } catch (er) {} }); perfRow('DEBUG', b); }
   { const d = document.createElement('div'); d.style.cssText = 'color:#cff;font:800 10px system-ui,sans-serif;padding:2px 0;white-space:normal'; perfRow('DEBUG', d); setInterval(() => { if (d.offsetParent) d.innerHTML = wuLine(); }, 500); } }, 0);
@@ -866,14 +869,14 @@ function playLoad() { if (PLOAD.on) return; PLOAD.on = true;
            11 netBodyBurst / heroBoom, on a throwaway clone of her) and the respawn SHIELD shell (12 rshShell) -- all far away, all gone after */
         const wuG = [], wuC = []; if (WU) { const gp = new THREE.Vector3(ax - 3, camera.position.y, az);
           for (const g of ['pistol', 'dual', 'rpg', ...Object.keys(LONG)]) try { const D = worldGun(g, gp.clone().add(new THREE.Vector3(rand(-2, 2), 0, rand(-2, 2)))); if (D) wuG.push(D); } catch (e) {}
-          try { const rec = RECS[charId]; if (rec && rec.scene) { const c = skClone(rec.scene), lz = []; c.traverse(o => { if (o.isLight) lz.push(o); }); for (const l of lz) l.removeFromParent(); /* no light joins the scene (a light count change = every program again) */
+          if (WARMUP.lvl === 'FULL') try { const rec = RECS[charId]; if (rec && rec.scene) { const c = skClone(rec.scene), lz = []; c.traverse(o => { if (o.isLight) lz.push(o); }); for (const l of lz) l.removeFromParent(); /* no light joins the scene (a light count change = every program again) */
               c.position.set(ax + 4, camera.position.y, az + 2); scene.add(c); c.updateMatrixWorld(true); wuC.push(c); netBodyBurst(c, false); heroBoom(c.position.clone(), false); } } catch (e) { console.warn('[warmup] hero burst', e); }
           try { if (model) rshShell(model); } catch (e) {} }
         try { const q = new THREE.Vector3(ax - d.z * 9, camera.position.y + 5, az + d.x * 9); explode(q, ORB_KINDS.plasma.R, .3, 0, false, 'plasma'); plasmaBlast(scene, q); } catch (e) {}   /* the GRENADE's own blast (05 updateGrenades) */
         /* (1272, his: "the FIRST time an enemy shows up and you shoot it there's a freeze; hit something in an explosion: a freeze") the rest of the first-use FX
            are DRAWN here too, far away under the cover: on the phone a program compiled ahead still builds its GPU pipeline on its first real draw. A red BARREL
            breaking (its pieces' batch + fire), its blast, every SMASH sheet card, a spark of each sheet row, a shock ring. */
-        if (WU) { const y0 = camera.position.y;
+        if (WU && WARMUP.lvl === 'FULL') { const y0 = camera.position.y;
           try { const q2 = new THREE.Vector3(ax + 6, y0, az - 3); if (typeof barrelBreak === 'function') barrelBreak({ pos: q2, ry: 0 }); explode(q2.clone(), 3.2, .3, 0, false, 'boom'); } catch (e) {}
           try { if (typeof SMSHEET !== 'undefined') for (const k in SMSHEET) if (SMSHEET[k].ok) smashSheet(k, new THREE.Vector3(ax - 6, y0 + 1, az + 3), {}); } catch (e) {}
           try { for (let i = 0; i < 4; i++) spark(new THREE.Vector3(ax, y0 + 2, az + 5), new THREE.Vector3(0, 2, 0), .5, .3, i * 4); } catch (e) {}

@@ -3428,7 +3428,10 @@ class GLTFParser {
 
 			// Clean up resources and configure Texture.
 
-			if ( isObjectURL === true ) {
+			// KORAJIN (1275, hero BLACK after a context restore even after re-decoding): an <img> from a REVOKED blob URL -- WebKit purges an image's decoded
+			// pixels under memory pressure and re-decodes on the next upload; with its blob gone it came back black. Keep the blob (its compressed bytes, small)
+			// alive while globalThis.GLTF_KEEP_BLOBS (00_core sets it on WebKit / iOS).
+			if ( isObjectURL === true && ! globalThis.GLTF_KEEP_BLOBS ) {
 
 				URL.revokeObjectURL( sourceURI );
 
