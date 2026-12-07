@@ -628,7 +628,7 @@ function chbSparksTick(dt) { const S = CHC.sp; if (!S) return; const pa = S.sl.g
 // shader that clips it at the slot so it slides INTO the plinth. On a hero change: the card drops into the slot (ease-in, ~.18 s), the slot lip spits sparks
 // (the chain fringe's line streaks), a latch clunk, the art swaps, the new card rises with a small overshoot (~.32 s); a quick flick chains cleanly.
 // The DOM card hides while it shows (body.ncard3d). Perf LOOK > NAME CARD 3D / DOM (jax.ncard3d)
-const CHNC = { mode: (() => { try { return localStorage.getItem('jax.ncard3d') || '3D'; } catch (e) { return '3D'; } })(), m: null, cv: null, tex: null, U: null, shown: null, want: null, ph: 'idle', t: 0, off: 0, W: .62, H: .207, Y: .905, Z: 1.8, slot: .797 }; /* the card stands up off the front edge of the deck, in front of the iris housing (the face his circle marks), its slot sunk into the tier's top */
+const CHNC = { mode: (() => { try { return localStorage.getItem('jax.ncard3d') || '3D'; } catch (e) { return '3D'; } })(), m: null, cv: null, tex: null, U: null, shown: null, want: null, ph: 'idle', t: 0, off: 0, W: .62, H: .207, Y: .905, Z: 1.8, slot: .797, lift: .045 }; /* lift: the card rides up out of its slot this far at rest (his: 'conveyor-belt up a little to show it') */ /* the card stands up off the front edge of the deck, in front of the iris housing (the face his circle marks), its slot sunk into the tier's top */
 function chbCardBuild(a, root) { const W = CHNC.W, H = CHNC.H, Y = CHNC.Y, Z = CHNC.Z, h = (a.h || (a.h = []));
   h.push(chbChamfer(W + .1, .055, .12, { s: CHT.DGREY, f: CHT.PHAZ, t: CHT.DGREY, c: .015 }).translate(0, CHNC.slot - .055, Z - .02)); /* the slot lip (hazard) */
   h.push(chbChamfer(W + .1, .03, .1, { s: CHT.DGREY, f: CHT.GLOW, c: .01 }, { glow: CHGL.pinkS, pulse: .4 }).translate(0, Y + H / 2 + .03, Z - .03)); /* the pink light lip on top */
@@ -650,19 +650,24 @@ function chbCardTick(dt) { const on = CHNC.mode === '3D' && !!CHNC.m && CHNC.m.p
   if (CHNC.ph === 'down') { CHNC.t += dt / .18; const k = Math.min(1, CHNC.t); CHNC.off = CHNC.from + (down - CHNC.from) * ease(k);
     if (k >= 1) { CHNC.shown = want; chbCardDraw(want); try { if (typeof tsfx === 'function') tsfx('latch'); } catch (e) {} try { if (typeof sfxCard === 'function') { sfxCard('latch'); if (want) sfxCard('up', .32); } } catch (e) {} /* (sound) the chunk + the extend whirr */ if (typeof chbSpark === 'function' && CHNC.from > down + .05) for (const x of [-.3, 0, .3]) chbSpark(new THREE.Vector3(x, CHNC.slot + .01, CHNC.Z + .03), new THREE.Vector3(x * .6, .9, .7).normalize());
       CHNC.ph = want ? 'up' : 'idle'; CHNC.t = 0; } }
-  else if (CHNC.ph === 'up') { CHNC.t += dt / .32; const k = Math.min(1, CHNC.t); CHNC.off = down + (0 - down) * back(k); if (k >= 1) { CHNC.off = 0; CHNC.ph = 'idle'; } }
+  else if (CHNC.ph === 'up') { CHNC.t += dt / .36; const k = Math.min(1, CHNC.t); CHNC.off = down + (CHNC.lift - down) * back(k); if (k >= 1) { CHNC.off = CHNC.lift; CHNC.ph = 'idle'; } }
   CHNC.U.uOff.value = CHNC.off; chbCardFit(); }
 // (his, 1223: "the card is CUT OFF by the big SELECT button") FIT: each frame the card + holder are scaled about the card's centre and lifted so the whole card
 // sits in the gap between her soles and the top of the SELECT button on THIS screen (measured: the projected deck point under her feet, #flowgo's rect)
 const _cfC = new THREE.Vector3(), _cfU = new THREE.Vector3(), _cfS = new THREE.Vector3();
 function chbCardFit() { const G = CHNC.m && CHNC.m.parent; if (!G) return; const btn = document.getElementById('flowgo'), r = btn && btn.offsetParent !== null ? btn.getBoundingClientRect() : null, P = G.parent;
-  if (!r || !r.height || !P) { G.scale.setScalar(1); G.position.set(0, 0, 0); CHNC.fit = null; return; }
-  const key = innerWidth + 'x' + innerHeight + ':' + Math.round(r.top) + ':' + Math.round(r.height) + ':' + (CHB.feetLock != null ? 1 : 0); if (CHNC.fitKey === key) return; CHNC.fitKey = key; /* ONE fit per screen + SELECT rect, never per hero */
+  if (!r || !r.height || !P || CHB.feetLock == null) return; /* keep whatever fit we have (a hidden SELECT on a sub-page must not reset it) */
+  // (his, 1248: "after BACK it comes back lower") ONE fit per SCREEN SIZE, taken only once the SELECT rect has held still for ~20 frames (no transitions), cached and
+  // re-applied on every return -- never recomputed against a SELECT / camera mid-transition
+  const size = innerWidth + 'x' + innerHeight, C = CHNC.fits || (CHNC.fits = {}); if (C[size]) { if (CHNC.fitKey !== size) { CHNC.fitKey = size; const F = C[size]; G.scale.setScalar(F.s); G.position.copy(F.p); CHNC.fit = F.info; } return; }
+  const rk = Math.round(r.top) + ':' + Math.round(r.height); if (CHNC.rk !== rk) { CHNC.rk = rk; CHNC.rn = 0; return; } if (++CHNC.rn < 20 || !(typeof FLOW === 'undefined' || FLOW.step === 'fighter')) return;
   G.scale.setScalar(1); G.position.set(0, 0, 0); G.updateMatrixWorld(true);
   const px = v => { const q = P.localToWorld(v.clone()).project(camera); return (1 - q.y) / 2 * innerHeight; };
-  _cfC.set(0, CHNC.Y, CHNC.Z); _cfU.set(0, CHNC.Y + 1, CHNC.Z); const ppm = px(_cfC) - px(_cfU); if (!(ppm > 1)) return; const sole = px(_cfS.set(0, CHB.DECK + .01, 0)) + 6, bot = r.top + r.height * .06 - 6; /* the plate's art starts a little into its box */
-  const s = THREE.MathUtils.clamp((bot - sole) / ((CHNC.H + .08) * ppm), 1, 1.2) /* (his, 1224: 'I can't read it') never smaller than full size; overlaps SELECT a touch before it shrinks */, Hp = (CHNC.H + .04) * s * ppm, want = Math.min(bot, sole + Hp) - Hp / 2 /* sits on SELECT when there's room, else its top stays under her soles and it overlaps SELECT */, dy = (px(_cfC) - want) / ppm;
-  G.scale.setScalar(s); G.position.set(0, CHNC.Y * (1 - s) + dy, CHNC.Z * (1 - s)); CHNC.fit = { s: +s.toFixed(2), sole: Math.round(sole), selTop: Math.round(r.top), cardTop: Math.round(want - CHNC.H / 2 * s * ppm), cardBot: Math.round(want + CHNC.H / 2 * s * ppm) }; }
+  _cfC.set(0, CHNC.Y + CHNC.lift, CHNC.Z); _cfU.set(0, CHNC.Y + CHNC.lift + 1, CHNC.Z); const ppm = px(_cfC) - px(_cfU); if (!(ppm > 1)) return;
+  const sole = px(_cfS.set(0, CHB.DECK + .01, 0)) + 6, bot = r.top - 14 * innerHeight / 852; /* (his: 'separate the card from SELECT') a clear ~14 px gap (on 393x852) under the card */
+  const s = THREE.MathUtils.clamp((bot - sole) / ((CHNC.H + .04) * ppm), 1, 1.2), Hp = CHNC.H * s * ppm, want = Math.min(bot, sole + Hp) - Hp / 2, dy = (px(_cfC) - want) / ppm;
+  const pos = new THREE.Vector3(0, (CHNC.Y + CHNC.lift) * (1 - s) + dy, CHNC.Z * (1 - s)), info = { s: +s.toFixed(2), sole: Math.round(sole), selTop: Math.round(r.top), cardTop: Math.round(want - Hp / 2), cardBot: Math.round(want + Hp / 2) };
+  C[size] = { s, p: pos, info }; CHNC.fitKey = size; G.scale.setScalar(s); G.position.copy(pos); CHNC.fit = info; }
 // THE COMPOSED CHAMBER (chamber-local: origin = the floor under the deck centre, +z toward the title camera). Each layer its own group (CHB <layer> switches)
 // (the hitch pass) the build runs as a GENERATOR, ~6 ms of it a frame (chbBuild steps it): the atlas, the decal + hologram canvases, the materials, then a
 // layer per step; the set is shown once it is whole (the title fades in meanwhile). Everything it painted is DISPOSED when play starts (chbFree) --
