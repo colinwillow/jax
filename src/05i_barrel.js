@@ -70,7 +70,7 @@ function barrelDrop(k) { const P = BARREL.pieces[k]; BARREL.batch.deleteInstance
    radius in 10 height slices (so its rims and bulges stay), coloured per vertex from his texture at the nearest point of the real model (same size, same
    material settings + accent layer; one more draw while both are in use). Up close: his model as before. A blast still throws his 30 pieces; gameplay reads
    b.pos as before. Perf PERFORMANCE: BARREL LOD: NEAR FULL / ALL LOW / ALL FULL (jax.barrellod). */
-const BLOD = { mode: (() => { try { const v = localStorage.getItem('jax.barrellod'); return ['near', 'low', 'full'].includes(v) ? v : 'near'; } catch (e) { return 'near'; } })(), d: 12, mesh: null, cap: 0, tris: 0 };
+const BLOD = { file: './models/props/barrel_red_lowpoly.glb', mode: (() => { try { const v = localStorage.getItem('jax.barrellod'); return ['near', 'low', 'full'].includes(v) ? v : typeof MEMSAFE !== 'undefined' && MEMSAFE.cap ? 'low' : 'near'; } catch (e) { return 'near'; } })() /* (his low-poly reads well close up: a phone defaults to ALL LOW -- no swap to see, 552 tris each) */, d: 12, mesh: null, cap: 0, tris: 0 };
 function barrelLow(map) { const G = BARREL.merged, P = G.attributes.position, UV = G.attributes.uv; if (!P || !UV) return; G.computeBoundingBox(); const bb = G.boundingBox, y0 = bb.min.y, y1 = bb.max.y, NS = 10, SEG = 16;
   const rad = new Float32Array(NS + 1); for (let i = 0; i < P.count; i++) { const y = P.getY(i), r = Math.hypot(P.getX(i), P.getZ(i)), k = Math.round((y - y0) / (y1 - y0) * NS); if (r > rad[k]) rad[k] = r; }
   for (let k = 0; k <= NS; k++) if (!rad[k]) rad[k] = rad[Math.max(0, k - 1)] || .3;
@@ -85,7 +85,19 @@ function barrelLow(map) { const G = BARREL.merged, P = G.attributes.position, UV
     C.setRGB(r / n / 255, g / n / 255, b / n / 255, THREE.SRGBColorSpace); col[v * 3] = C.r; col[v * 3 + 1] = C.g; col[v * 3 + 2] = C.b; }
   L.setAttribute('color', new THREE.BufferAttribute(col, 3)); BLOD.geo = L; BLOD.tris = (L.index ? L.index.count : LP.count) / 3;
   const m = BLOD.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5, metalness: .15 }); m.name = 'barrel_red_lo'; if (typeof accentPatch === 'function') accentPatch(m, 'prop');
-  barrelLowMesh(BARREL.cap || 64); console.log('[barrel] low-poly', BLOD.tris, 'tris'); }
+  barrelLowMesh(BARREL.cap || 64); BLOD.src = 'lathe'; console.log('[barrel] low-poly', BLOD.tris, 'tris'); barrelLowHis(); }
+/* (his, Dec 7: "the far version you made by decimating looks bad -- the texture looks horrible ... this is ~500 poly") HIS far barrel: models/props/
+   barrel_red_lowpoly.glb (552 tris, one 2048 JPEG -- the loader's TEXCAP cuts it to 1024, 512 on a phone), scaled to the near barrel's own height and centred
+   like it, drawn by the same one InstancedMesh. The lathe above stays only until it arrives (or if it fails). The blast still throws the 30 segmented pieces. */
+function barrelLowHis() { if (BLOD.his) return; BLOD.his = 1; gltfLoader.load(BLOD.file + '?v=' + BUILD, g => { let M = null; g.scene.updateMatrixWorld(true); g.scene.traverse(o => { if (o.isMesh && !M) M = o; }); if (!M) return;
+    const G = M.geometry.clone(); G.applyMatrix4(M.matrixWorld); G.computeBoundingBox(); BARREL.merged.computeBoundingBox(); const a = G.boundingBox, b = BARREL.merged.boundingBox, s = (b.max.y - b.min.y) / Math.max(1e-3, a.max.y - a.min.y);
+    G.translate(-(a.min.x + a.max.x) / 2, -a.min.y, -(a.min.z + a.max.z) / 2); G.scale(s, s, s); G.translate((b.min.x + b.max.x) / 2, b.min.y, (b.min.z + b.max.z) / 2); if (!G.attributes.normal) G.computeVertexNormals();
+    const src = M.material, mat = new THREE.MeshStandardMaterial({ map: src.map || null, roughness: .5, metalness: .15 }); mat.name = 'barrel_red_lo'; if (mat.map) mat.map.anisotropy = 4; if (typeof accentPatch === 'function') accentPatch(mat, 'prop');
+    try { texShrinkAll({ traverse: f => f({ material: mat }) }, typeof MEMSAFE !== 'undefined' && MEMSAFE.cap ? TEXCAP.phone : TEXCAP.max); } catch (e) {}   /* (the loader's TEXCAP swaps its shrunk copy into the GLB's own material, later: this one takes it too) */
+    const oldG = BLOD.geo, oldM = BLOD.mat; BLOD.geo = G; BLOD.mat = mat; BLOD.tris = (G.index ? G.index.count : G.attributes.position.count) / 3; BLOD.src = 'his'; BLOD.texW = mat.map && mat.map.image ? mat.map.image.width : 0;
+    barrelLowMesh(BLOD.cap || BARREL.cap || 64); try { oldG.dispose(); oldM.dispose(); } catch (e) {} G.computeBoundingBox();
+    console.log('[barrel] far = his low-poly', BLOD.tris, 'tris, tex', BLOD.texW, 'scale', s.toFixed(3), 'r', ((G.boundingBox.max.x - G.boundingBox.min.x) / 2).toFixed(2), 'vs', ((b.max.x - b.min.x) / 2).toFixed(2)); },
+  undefined, e => console.warn('[barrel] his low-poly failed (the lathe stays)', e)); }
 function barrelLowMesh(cap) { const old = BLOD.mesh; BLOD.cap = cap; const m = BLOD.mesh = new THREE.InstancedMesh(BLOD.geo, BLOD.mat, cap); m.name = 'red barrels lo'; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   m.castShadow = m.receiveShadow = true; m.userData.shKeep = 1; m.count = 1; m.setMatrixAt(0, _brM.makeTranslation(0, -1e4, 0)); /* one instance far below: compiled with the first frames, not at the first far barrel */ scene.add(m); if (old) { scene.remove(old); old.dispose(); } }
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), N = { near: 'NEAR FULL (low-poly past ' + BLOD.d + ' m)', low: 'ALL LOW', full: 'ALL FULL (4k tris each)' }, lb = () => b.textContent = 'BARREL LOD: ' + N[BLOD.mode]; lb();
@@ -98,7 +110,7 @@ function barrelTick(dt) {
        tris were ALL drawn every frame, main + shadow pass (250k of the street view's 860k tris), wherever they stood. Same look: an off-screen barrel
        drew nothing visible. */
     const cm = camera; _brPM.multiplyMatrices(cm.projectionMatrix, cm.matrixWorldInverse); _brF.setFromProjectionMatrix(_brPM); const PP = player.pos;
-    const LO = BLOD.mesh && BLOD.mode !== 'full' ? BLOD.mesh : null, dLo = BLOD.mode === 'low' ? -1 : BLOD.d * BLOD.d, CP = cm.position; let nl = 0; if (LO && barrels.length > BLOD.cap) barrelLowMesh(barrels.length * 2);
+    const LO = BLOD.mesh && BLOD.mode !== 'full' ? BLOD.mesh : null, dLo = BLOD.mode === 'low' ? -1 : BLOD.d * BLOD.d, CP = BLOD.camP || cm.position; /* (camP: a test camera only) */ let nl = 0; if (LO && barrels.length > BLOD.cap) barrelLowMesh(barrels.length * 2);
     for (const b of barrels) { if (!b.alive) continue; _brSp.center.copy(b.pos); _brSp.center.y += .6; if (b.pos.distanceToSquared(PP) > 144 && !_brF.intersectsSphere(_brSp)) continue; _brQ.setFromAxisAngle(_brY, b.ry || 0); _brM.compose(b.pos, _brQ, _brS.set(1, 1, 1));
       if (LO && b.pos.distanceToSquared(CP) > dLo) BLOD.mesh.setMatrixAt(nl++, _brM); else BARREL.mesh.setMatrixAt(n++, _brM); }
     BARREL.mesh.count = n; BARREL.mesh.visible = n > 0; if (n) BARREL.mesh.instanceMatrix.needsUpdate = true;

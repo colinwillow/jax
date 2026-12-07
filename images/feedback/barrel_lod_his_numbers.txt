@@ -1,0 +1,9 @@
+BARREL LOD: HIS low-poly (models/props/barrel_red_lowpoly.glb, renamed from "barrel_)red_lowpoly.glb" with git mv; no refs to the old name anywhere).
+His file: 493 verts / 552 tris, already indexed (no Tripo soup: no weld needed), one 2048 x 2048 JPEG (724 KB).
+Texture cap: the loader's TEXCAP shrinks it to 1024 (desktop) / 512 (phone, MEMSAFE.cap = PHONE TEXTURES) -- measured 2048 -> 1024 here. (Found on the way: the
+  shrink is async and swaps into the GLB's own material only; the far barrel's material is re-run through it, else it kept the 2048 copy.)
+Fit: scaled to the near barrel's own height + centred like it. One InstancedMesh, one draw (+ shadow); the lathe only until it loads (or if it fails).
+LOD at 12 m (NEAR FULL): camera 11 m -> 2 full + 4 low on screen; 13 m -> all 6 low. ALL LOW / ALL FULL as before. The blast still throws the 30 segmented pieces.
+Phones now default to ALL LOW (unless a choice is saved): it reads well at 5 m (frame) and then there is no swap to see.
+NOTE for him: his low-poly is painted differently from the segmented model (brighter red, yellow panels, other decals), so at the NEAR FULL switch the
+  look changes, not just the detail. Frames: barrel_lod_his_frames.png (11 m full, 13 m his, 13 m full to compare, 5 m full, 5 m his).
