@@ -639,7 +639,7 @@ Object.assign(bkXH.style, { position: 'fixed', left: '50%', top: '50%', width: '
 { const st = document.createElement('style'); st.textContent = '#bikexh i { position: absolute; inset: 0; border: 2px solid rgba(255,255,255,.75); border-radius: 50%; box-shadow: 0 0 0 1px rgba(0,0,0,.35); } #bikexh b { position: absolute; left: 11px; top: 11px; width: 4px; height: 4px; border-radius: 50%; background: #ff2fb0; } #bikexh.on i { border-color: #ff2fb0; }'; document.head.appendChild(st); }
 document.body.appendChild(bkXH);
 function bkCamAimIn(B, dt) { const R = pads.R, on = R.id !== null, rx = on ? R.x : 0, ry = on ? R.y : 0;
-  if (Math.abs(rx) > .25 && Math.abs(rx) > Math.abs(ry) * .8) { B.camOff = bkWrap((B.camOff || 0) + rx * BK.camTurn * dt); B.camOffT = 1.2; }
+  if (Math.abs(rx) > .25 && Math.abs(rx) > Math.abs(ry) * .8) { B.camOff = bkWrap((B.camOff || 0) + rx * BK.camTurn * dt * camTurnDir());   /* (Colin, 1295: 'the camera spins the opposite way') the on-foot sign (10 camTurnDir) */ B.camOffT = 1.2; }
   else if ((B.camOffT = (B.camOffT || 0) - dt) <= 0) B.camOff = damp(B.camOff || 0, 0, 1.4, dt);
   const up = ry < -.45 && -ry > Math.abs(rx) * .8, down = ry > .45 && ry > Math.abs(rx) * .8;
   return { fire: up || !!input.firing || !!keys.KeyF, wh: down ? ry : 0 }; }
@@ -792,5 +792,6 @@ setTimeout(() => { if (window.JAX) window.JAX.bike = { B: BIKE, BK, BKD, ride: (
   wipe: () => { bkWipe(BIKE, 'TEST'); return true; }, rocket: (k = 1) => { bkRocket(BIKE, k); return true; }, hop: () => { bkMount(player); return flipMountActive(); }, mhop: () => ({ on: flipMountActive(), flip: model ? +(model.rotation.x * 57.3).toFixed(0) : 0, y: +player.pos.y.toFixed(2), ride: BIKE.ride }), city: () => ({ city: BIKE.city, built: BIKE.built, spots: BIKE.citySpots, live: BIKE.pos.toArray().map(v => +v.toFixed(1)), twins: BIKE.decoys.map(d => [+d.x.toFixed(1), +d.z.toFixed(1)]), near: BIKE.near, ride: BIKE.ride }),
   aimDot: () => { const B = BIKE; if (!B.camAimPt) return null; const f = bkBarrelW(new THREE.Vector3()), m = bkMuzzleW(new THREE.Vector3()), w = B.camAimPt.clone().sub(m).normalize(), z = new THREE.Vector3(0, 0, 1).transformDirection(pistol.matrixWorld);
     const s = B.camAimPt.clone().project(camera); return { dot: +f.dot(w).toFixed(3), plusZ: +z.dot(w).toFixed(3), ndc: [+s.x.toFixed(2), +s.y.toFixed(2)], vis: pistol.visible }; },
+  hipRel: () => { const bn = bkBones(); if (!bn) return null; root.updateMatrixWorld(true); const h = bn.hips.getWorldPosition(new THREE.Vector3()).sub(root.position); return [+h.x.toFixed(2), +h.y.toFixed(2), +h.z.toFixed(2), +(model.rotation.x * 57.3).toFixed(0)]; }, camYaw: () => camYaw,
   ease: RIDE_EASE, hips: () => { const bn = bkBones(); if (!bn) return null; root.updateMatrixWorld(true); return bn.hips.getWorldPosition(new THREE.Vector3()).toArray(); }, seat: () => { BIKE.body.updateMatrixWorld(true); return BIKE.seat.getWorldPosition(new THREE.Vector3()).toArray(); },
   bank: () => ({ yawRate: BIKE.yawRate, bank: BIKE.bank, upDotLeft: BIKE.dot, leansIntoTurn: Math.abs(BIKE.yawRate) < .05 || Math.sign(BIKE.dot) === Math.sign(BIKE.yawRate) }) }; }, 0);

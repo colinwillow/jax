@@ -9,6 +9,7 @@
 const RIDE_EASE = { on: 1, camT: .5, flipT: .55, flipH: 1.6, back: 0, jumpOn: 1, landT: .16 };   /* (1281) jumpOn: landing on / over a seat mounts her (no flip; a landT settle) */   /* back: 0 = a FRONT flip (+ about X tips her head forward on these +Z-forward rigs; 1195 had it backwards) */
 try { const s = JSON.parse(localStorage.getItem('jax.rideease') || 'null'); if (s) for (const k in RIDE_EASE) if (typeof s[k] === 'number') RIDE_EASE[k] = s[k]; } catch (e) {}
 function rideEaseSave() { try { localStorage.setItem('jax.rideease', JSON.stringify(RIDE_EASE)); } catch (e) {} }
+const _reP = new THREE.Vector3(), _reR = new THREE.Vector3();
 const RE_CAM = { t: -1, who: '', p: new THREE.Vector3(), q: new THREE.Quaternion(), fov: 0 }, RE_FLIP = { t: -1, a: new THREE.Vector3(), q: new THREE.Quaternion(), n: 0 }, _reV = new THREE.Vector3(), _reQ = new THREE.Quaternion();
 function camEaseStart(cam, who) { if (!RIDE_EASE.on || !cam) { RE_CAM.t = -1; return; } RE_CAM.who = who || ''; RE_CAM.p.copy(cam.position); RE_CAM.q.copy(cam.quaternion); RE_CAM.fov = cam.fov; RE_CAM.t = 0; }
 function camEaseApply(cam, dt, who) { if (RE_CAM.t < 0 || !cam || (who || '') !== RE_CAM.who) return; RE_CAM.t += dt; const u = RIDE_EASE.camT > .01 ? Math.min(1, RE_CAM.t / RIDE_EASE.camT) : 1;
@@ -16,7 +17,7 @@ function camEaseApply(cam, dt, who) { if (RE_CAM.t < 0 || !cam || (who || '') !=
   cam.position.lerpVectors(RE_CAM.p, _reV.copy(cam.position), s); cam.quaternion.slerpQuaternions(RE_CAM.q, _reQ.copy(cam.quaternion), s); }
 function camEaseActive() { return RE_CAM.t >= 0; }
 function flipMountStop() { if (RE_FLIP.t >= 0 && model) model.rotation.x = 0; RE_FLIP.t = -1; }
-function flipMountStart(P, seat, flip = true) { RE_FLIP.flip = !!flip; if (!RIDE_EASE.on && flip) { RE_FLIP.t = -1; return; } RE_FLIP.a.copy(P.pos); RE_FLIP.q.copy(root.quaternion); RE_FLIP.t = 0; RE_FLIP.n++; if (flip) try { sfxSet('whoosh', .35, 1.1, .9); } catch (e) {} }
+function flipMountStart(P, seat, flip = true) { RE_FLIP.flip = !!flip; if (!RIDE_EASE.on && flip) { RE_FLIP.t = -1; return; } RE_FLIP.a.copy(P.pos); RE_FLIP.q.copy(root.quaternion); RE_FLIP.t = 0; RE_FLIP.pv = null; RE_FLIP.n++; if (flip) try { sfxSet('whoosh', .35, 1.1, .9); } catch (e) {} }
 function flipMountTick(P, dt, seat, seatQuat) { if (RE_FLIP.t < 0) return false; RE_FLIP.t += dt; const u = Math.min(1, RE_FLIP.t / Math.max(RE_FLIP.flip ? .1 : .02, RE_FLIP.flip ? RIDE_EASE.flipT : RIDE_EASE.landT));
   if (u >= 1) { RE_FLIP.t = -1; if (model) model.rotation.x = 0; return false; }
   if (!RE_FLIP.flip) { const e = u * u * (3 - 2 * u); root.position.lerpVectors(RE_FLIP.a, seat, e); if (seatQuat) root.quaternion.slerpQuaternions(RE_FLIP.q, seatQuat, e);   /* JUMP ON: a short settle, no flip */
@@ -25,8 +26,13 @@ function flipMountTick(P, dt, seat, seatQuat) { if (RE_FLIP.t < 0) return false;
   _reV.lerpVectors(RE_FLIP.a, seat, .5).setY(2 * top - .5 * (RE_FLIP.a.y + seat.y));
   const w = 1 - e; root.position.set(w * w * RE_FLIP.a.x + 2 * w * e * _reV.x + e * e * seat.x, w * w * RE_FLIP.a.y + 2 * w * e * _reV.y + e * e * seat.y, w * w * RE_FLIP.a.z + 2 * w * e * _reV.z + e * e * seat.z);
   if (seatQuat) root.quaternion.slerpQuaternions(RE_FLIP.q, seatQuat, e);
-  if (model) { model.position.set(0, -.75 * e, 0); model.rotation.set((RIDE_EASE.back ? -1 : 1) * Math.PI * 2 * (1 - (1 - u) * (1 - u)), 0, 0); }   /* one front flip, fast off the ground, settling into the seat */
+  if (model) { const pv = reHipPivot(); model.rotation.set((RIDE_EASE.back ? -1 : 1) * Math.PI * 2 * (1 - (1 - u) * (1 - u)), 0, 0); model.updateMatrix();   /* one front flip, fast off the ground, settling into the seat */
+    _reR.copy(pv).applyEuler(model.rotation); model.position.copy(pv).sub(_reR); model.position.y -= .75 * e; }   /* (Colin, 1295: 'she rotates around her root instead of her hips') pivot = her HIPS: position = pivot - R * pivot (as the on-foot flips, 10) */
   P.pos.copy(root.position); P.vel.set(0, 0, 0); return true; }
+// her hips in the model's own (unrotated) frame, scaled into root's; smoothed so the pose's sway does not jitter the arc (the on-foot flip's method, 10_update)
+function reHipPivot() { let h = null; try { const bn = typeof bkBones === 'function' ? bkBones() : null; h = bn && bn.hips; } catch (e) {}
+  if (h) { model.updateMatrixWorld(true); h.getWorldPosition(_reP); model.worldToLocal(_reP); _reP.multiply(model.scale); } else _reP.set(0, .95, 0);
+  if (!RE_FLIP.pv) RE_FLIP.pv = _reP.clone(); else RE_FLIP.pv.lerp(_reP, .35); return RE_FLIP.pv; }
 function flipMountActive() { return RE_FLIP.t >= 0; }
 // (1281) JUMP ON, shared by the bike + the jet: she is in the air, coming down, her feet within r of the seat across and from just under the saddle to ~1 m above it
 function seatLandCheck(P, seatW, r = .8) { if (!RIDE_EASE.jumpOn || P.grounded || P.vel.y > .5) return false;

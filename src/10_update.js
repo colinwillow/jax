@@ -3,6 +3,7 @@ var PADRING = { on: true }; try { if (localStorage.getItem('jax.padring') === '0
 let camYaw = 0; // the camera's heading (+Z at 0); turned by the right stick in ORBIT controls
 // CONTROLS: 'orbit' = Korajin's right stick (sideways turns the camera, up aims + fires down it); 'twin' = the right stick aims anywhere
 const CTRL = { mode: 'orbit', dead: .22, curve: 1.6, rate: 2.8, upAt: .35, inv: false };
+function camTurnDir() { return CTRL.inv ? 1 : -1; }   /* the right stick's camera-yaw sign (stick right -> camYaw falls = the view swings right; the ⇄ button flips it): on foot AND the bike (05m) */
 try { CTRL.inv = localStorage.getItem('jax.inv') === '1'; } catch (e) {}
 /* (build 391, his: "the one that LOCKS THE CAMERA to one view needs to be gone -- that's no longer a thing"): TWIN AIM (the right stick aims anywhere,
    the camera held at camYaw 0) is retired -- the right stick always turns the camera (orbit); a stored 'twin' is ignored */
@@ -62,7 +63,7 @@ function update(dt) {
   try { jetPre(P, dt); } catch (e) { if (!JETV.err) { JETV.err = 1; console.warn('jet', e); } } /* (05q) THE JET: parked in the city; the ride eats the sticks first */
   if (BIKE.on || BIKE.city) { try { bikePre(P, dt); } catch (e) { if (!BIKE.err) { BIKE.err = 1; console.warn('bike', e); } } } /* (05m) ?sb=bike: the ride eats the sticks first; she sits on it */
   gravTick(dt, P); // (build 224/226) the gravity field: off the flat world she moves in the LOCAL frame of the face she is on (00b_gravity). FLAT: returns at once
-  camYaw -= (input.turn || 0) * CTRL.rate * dt * (CTRL.inv ? -1 : 1); // default: stick right swings the view right; the ⇄ button flips it
+  camYaw += (input.turn || 0) * CTRL.rate * dt * camTurnDir(); // default: stick right swings the view right; the ⇄ button flips it
   try { dcamTick(dt); } catch (e) {} /* (12) DEATH CAM: down, the view swings to her killer */
   camF.set(Math.sin(camYaw), 0, Math.cos(camYaw)); camR.set(-camF.z, 0, camF.x);
   // world-space wishes from the sticks
