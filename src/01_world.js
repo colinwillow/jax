@@ -595,14 +595,24 @@ function bfaceGeo(g) { if (!BFACE.on || !g || !g.index || g.attributes.position.
   q.setIndex(Array.from(g.index.array.slice(24, 30), i => i - 16)); q.computeBoundingSphere(); q.userData.bface = 1; BFACE.geo.set(g, q); return q; }
 function shardMake(T, cap) { const fg = T.userData && T.userData.fm ? T.geometry : bfaceGeo(T.geometry); const m = new THREE.InstancedMesh(fg || T.geometry, T.material, cap); m.userData.fm = !!fg; if (fg) m.userData.fb = []; m.count = 0; m.castShadow = m.receiveShadow = true; m.visible = false;
   m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); m.userData.by = []; return m; }
+/* PJ MERGE (draw cuts, his phone at ~215 draws, GPU-bound): the ten painted block styles pj0..pj9 were ten families = up to ten instanced draws per 32 m square
+   (~35 of a street view's draws). They are ONE program already (uStyle a uniform), so they now share one shard per square: the style rides in each instance's
+   colour (blue + 10 x (style + 1); the kit tint is <= 1, so it decodes cleanly) and the merged material (pjMatI) reads it per instance -- same paint, same
+   jitter, ~1 draw a square instead of ~7. Cells keep their own family (debris, rapier pieces, the crate mix read it). Read at load.
+   Perf PERFORMANCE: BLOCK STYLES (jax.pjm). */
+const PJM = { on: (() => { try { return localStorage.getItem('jax.pjm') !== '0'; } catch (e) { return true; } })() };
+const shardFam = f => PJM.on && f.startsWith('pj') ? 'pjall' : f;
+const pjStyleOf = f => PJM.on && f.startsWith('pj') ? +f.slice(2) : -1;
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'); b.textContent = 'BLOCK STYLES: ' + (PJM.on ? 'MERGED (1 draw per square)' : 'SPLIT (1 draw per style)') + ' -- reload';
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); PJM.on = !PJM.on; try { localStorage.setItem('jax.pjm', PJM.on ? '1' : '0'); } catch (er) {} b.textContent = 'BLOCK STYLES: ' + (PJM.on ? 'MERGED' : 'SPLIT') + ' -- reload to apply'; }); perfRow('PERFORMANCE', b); }, 0);
 // ON THE CUBE PLANET (05e, ?zone=cube) a cell's shard is its FACE (the dominant axis from the cube's centre), not its x/z square -- the top and the bottom
 // face no longer share one mesh, so a face out of view is skipped and the face on the far side of the cube is hidden (shardFaces, every frame)
 function shardFace(c) { let Z = null; try { Z = CZ.on ? CZ : null; } catch (e) { return -1; } if (!Z) return -1;
   const x = (c.i + .5) * CELL - Z.c.x, y = (c.j + .5) * CELL - Z.c.y, z = (c.k + .5) * CELL - Z.c.z, ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z);
   if (Math.max(ax, ay, az) > Z.h + 16) return -1; return ax >= ay && ax >= az ? (x > 0 ? 0 : 1) : ay >= az ? (y > 0 ? 2 : 3) : (z > 0 ? 4 : 5); }
 const SHFN = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
-function shardOf(c) { const f = shardFace(c), cx = Math.round((c.i + .5) * CELL / SHARD.size), cz = Math.round((c.k + .5) * CELL / SHARD.size), K = c.fam + '|' + (f >= 0 ? 'face' + f : cx + '|' + cz);
-  let M = SHARDS.get(K); if (!M) { M = shardMake(famMesh(c.fam), SHARD.cap0); M.userData.box = new THREE.Box3(); M.boundingSphere = new THREE.Sphere(); M.userData.sk = K; M.userData.face = f; SHARDS.set(K, M); scene.add(M); }
+function shardOf(c) { const sf = shardFam(c.fam), f = shardFace(c), cx = Math.round((c.i + .5) * CELL / SHARD.size), cz = Math.round((c.k + .5) * CELL / SHARD.size), K = sf + '|' + (f >= 0 ? 'face' + f : cx + '|' + cz);
+  let M = SHARDS.get(K); if (!M) { M = shardMake(famMesh(sf), SHARD.cap0); M.userData.box = new THREE.Box3(); M.boundingSphere = new THREE.Sphere(); M.userData.sk = K; M.userData.face = f; SHARDS.set(K, M); scene.add(M); }
   return M; }
 // the face on the FAR side: the camera more than SHARD.farK x the half-size beyond the cube's centre, away from that face's side -> the whole face is
 // behind the cube body (its blocks are a few metres tall, the cube 40 m), so its shards are not drawn (frustum culling would still pass them)
@@ -731,9 +741,20 @@ function pjMat(style) {
       totalEmissiveRadiance += pjG * ${PJ.glow.toFixed(2)};`); };
   m.customProgramCacheKey = () => 'pj1'; return m;
 }
+function pjMatI() { // PJ MERGE: pjMat with the style read per INSTANCE (instanceColor.b = tint + 10 x (style + 1)); a colour without it falls back to uStyle
+  const m = pjMat(0), prev = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => { prev(sh, r);
+    sh.vertexShader = 'varying float vPSt;\n' + sh.vertexShader.replace('#include <color_vertex>', `#include <color_vertex>
+      vPSt = -1.;
+      #ifdef USE_INSTANCING_COLOR
+        if (instanceColor.b > 9.5) { vPSt = floor(instanceColor.b / 10.) - 1.; vColor.b *= (instanceColor.b - 10. * (vPSt + 1.)) / instanceColor.b; }
+      #endif`);
+    sh.fragmentShader = 'varying float vPSt;\n' + sh.fragmentShader.replace('pjPaint(uStyle, vPU, vPT, vPW, pc, pjG);', 'pjPaint(vPSt >= 0. ? vPSt : uStyle, vPU, vPT, vPW, pc, pjG);'); };
+  m.customProgramCacheKey = () => 'pjI1'; return m; }
 function famMesh(name) {
   if (FAM[name]) return FAM[name];
   /* the family TEMPLATES: geometry + material only (capacity 1, never in the scene); the drawn meshes are the per-chunk SHARDS (shardOf) */
+  if (name === 'pjall') { const m = new THREE.InstancedMesh(KITCELL, pjMatI(), 1); m.count = 0; m.userData.by = []; return FAM[name] = m; }
   if (name.startsWith('pj')) { const m = new THREE.InstancedMesh(KITCELL, pjMat(+name.slice(2)), 1); m.count = 0; m.userData.by = []; return FAM[name] = m; }
   if (name.startsWith('crate')) { const m = new THREE.InstancedMesh(crateGeo(+name[5]), CRATEMAT, 1); m.count = 0; m.userData.by = []; return FAM[name] = m; }
   const M = kitMats(), mat = { stone: M.stone, moss: M.stoneMoss, tile: M.tile, orange: M.orange }[name] || M.stone;
@@ -841,7 +862,7 @@ function showCell(c) {
   if (M.userData.fm) { c.idx = 0; c.fs = c.fs || [-1, -1, -1, -1, -1, -1]; if (!recording) cellFaces(c); return; }   /* BLOCK FACES: its exposed faces only (while a chunk / the level records, faced in one pass after: cellFacesKeys) */
   const idx = c.idx = M.count++; M.userData.by[idx] = c; if (M === cellMesh) byIndex[idx] = c;
   _m.makeTranslation((c.i + .5) * CELL, (c.j + .5) * CELL, (c.k + .5) * CELL); M.setMatrixAt(idx, _m);
-  if (c.fam === 'base') _c.setHex(c.color); else { const v = .86 + hash01(c.K % 100003) * .14; _c.setRGB(v, v * (.97 + hash01(c.K % 9973) * .03), v); } // kit cells: the painted look, a little value jitter
+  cellColor(c, _c); // kit cells: the painted look, a little value jitter (+ the PJ MERGE style)
   M.setColorAt(idx, _c); M.instanceMatrix.needsUpdate = true; if (M.instanceColor) M.instanceColor.needsUpdate = true;
 }
 function hideCell(c) {
@@ -858,7 +879,8 @@ function hideCell(c) {
 }
 function cullCell(c) { if (c.idx < 0) return; if (c.fs && c.m && c.m.userData.fm) { cellFaces(c); return; } if (!CULL.on) return; for (const [a, b, d] of NB6) if (!cells.has(key(c.i + a, c.j + b, c.k + d))) return; hideCell(c); }
 // ---- BLOCK FACES: a cell's face slots (see BFACE)
-function cellColor(c, out) { if (c.cc) return out.copy(c.cc); if (c.fam === 'base') out.setHex(c.color); else { const v = .86 + hash01(c.K % 100003) * .14; out.setRGB(v, v * (.97 + hash01(c.K % 9973) * .03), v); } return out; }
+function cellColor(c, out) { if (c.cc) out.copy(c.cc); else if (c.fam === 'base') out.setHex(c.color); else { const v = .86 + hash01(c.K % 100003) * .14; out.setRGB(v, v * (.97 + hash01(c.K % 9973) * .03), v); }
+  const st = pjStyleOf(c.fam); if (st >= 0) out.b = Math.min(out.b, 9.99) + 10 * (st + 1); return out; }   /* PJ MERGE: the style rides in blue */
 const _fM = new THREE.Matrix4();
 function faceMat(c, f, out) { return c.pm ? out.multiplyMatrices(c.pm, FROT[f]) : out.makeTranslation((c.i + .5) * CELL, (c.j + .5) * CELL, (c.k + .5) * CELL).multiply(FROT[f]); }
 function faceAdd(c, f) { let M = c.m = shardOf(c); /* the CURRENT shard: a cell with no face slots is not in its shard's list, so a grow never re-pointed its c.m */ if (M.count >= M.instanceMatrix.count) { const cap = (c.fam === 'base' ? MAXCELLS : 14000) * 3; const N = shardGrow(M, cap); if (!N) return; M = c.m = N; /* (this cell is not in the list yet: point it at the new shard too) */ }
