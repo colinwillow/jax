@@ -48,7 +48,7 @@ setTimeout(() => { if (window.JAX) { window.JAX.TEXFIX = TEXFIX; window.JAX.HERO
 setTimeout(() => { if (!window.JAX) return; window.JAX.fxTest = {
   boom: () => { let best = null, bd = 1e9; for (const b of barrels) if (b.alive) { const d = b.pos.distanceTo(player.pos); if (d < bd) { bd = d; best = b; } }
     if (best && bd < 40) { best.fuse = .01; return 'barrel ' + bd.toFixed(1) + ' m'; } const p = player.pos.clone(); p.x += Math.sin(player.yaw) * 3; p.z += Math.cos(player.yaw) * 3; explode(p, 3.2, 1.35, 1, true); return 'blast (no barrel near)'; },
-  slam: (h = 16) => { slamImpact(player.pos.clone(), h); return 'slam ' + h; }, barrels: () => barrels.filter(b => b.alive).length }; }, 0);
+  slam: (h = 16) => { slamImpact(player.pos.clone(), h); return 'slam ' + h; }, pw: k => { pwOn(k); return Object.keys(PW.on); }, sys: (n = 16) => [...SYS.t].sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => k + ' ' + (+v).toFixed(2)), barrels: () => barrels.filter(b => b.alive).length }; }, 0);
 // (1275, his "choose a player, press START, it loads and then it RESETS, the second or third time it gets through") RELOADS: page loads in this tab
 // (sessionStorage survives the reload iOS forces after killing the tab for memory) -- 'RELOADS n' in the chip when > 1, so a jetsam loop shows.
 const RELOADS = (() => { try { const n = +(sessionStorage.getItem('jax.loads') || 0) + 1; sessionStorage.setItem('jax.loads', String(n)); return n; } catch (e) { return 0; } })();
@@ -67,7 +67,7 @@ setTimeout(() => { if (!window.JAX || typeof perfRow !== 'function') return; win
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { const r = window.JAX.mem(10); b.textContent = 'TEX ' + r.mb + ' MB: ' + r.top.map(([k, v]) => k + ' ' + v).join(' | '); } catch (er) { b.textContent = 'TOP TEXTURES: ' + er.message; } }); perfRow('PERFORMANCE', b); }
   { const b = document.createElement('button'), lb = () => b.textContent = 'PHONE TEXTURES (not hero / guns): ' + TEXCAP.phone + (TEXCAP.saved ? ' (-' + Math.round(TEXCAP.saved / 1048576) + ' MB)' : '') + ' -- reload'; lb(); setInterval(lb, 3000);
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TEXCAP.phone = TEXCAP.phone === 512 ? 1024 : 512; lb(); try { localStorage.setItem('jax.texphone', String(TEXCAP.phone)); } catch (er) {} }); perfRow('PERFORMANCE', b); } }, 0);
-setTimeout(() => { if (typeof perfRow !== 'function') return; for (const [k, lab] of [['sky', 'PHONE SKY 1024'], ['fx', 'PHONE FX SHEETS HALF (smash + clouds)'], ['pm', 'PHONE LIGHTING (PMREM) SMALL'], ['sh', 'PHONE SUN SHADOW 1024']]) {
+setTimeout(() => { if (typeof perfRow !== 'function') return; for (const [k, lab] of [['sky', 'PHONE SKY 1024'], ['fx', 'PHONE FX SHEETS HALF (smash + clouds)'], ['pm', 'PHONE LIGHTING (PMREM) SMALL'], ['sh', 'PHONE SUN SHADOW 1024'], ['cpu', 'PHONE FIGHT CPU (shadows every 2nd frame, grid wakes 4 nearest)']]) {
   const b = document.createElement('button'), lb = () => b.textContent = lab + ': ' + (PHLOW[k] ? 'ON' : 'OFF') + (MEMSAFE.cap ? '' : ' (phones only)') + ' -- reload'; lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); PHLOW[k] = !PHLOW[k]; lb(); try { localStorage.setItem('jax.phl.' + k, PHLOW[k] ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); } }, 0);
 // GEOMETRY DUPLICATES (1276 audit): JAX.geoDups() groups the scene's geometries by content (vertex count + a sample of positions) -- each group of > 1 is the
@@ -76,3 +76,8 @@ setTimeout(() => { if (window.JAX) window.JAX.geoDups = (n = 12) => { const G = 
     let h = c + ':'; for (let i = 0; i < Math.min(a.length, 48); i += 7) h += a[i].toFixed(3) + ','; let L = G.get(h); if (!L) G.set(h, L = []); L.push((o.name || o.type) + '/' + c); });
   const d = [...G.values()].filter(L => L.length > 1).sort((x, y) => y.length * +y[0].split('/').pop() - x.length * +x[0].split('/').pop());
   return { geos: seen.size, dupGroups: d.length, dupExtra: d.reduce((s2, L) => s2 + L.length - 1, 0), top: d.slice(0, n).map(L => L.length + 'x ' + L[0]) }; }; }, 0);
+// (1278, his phone in the big fight: cpu 41-51 ms, 15 fps, then the context lost) PHONE FIGHT CPU, measured (iPhone emu, 3 bots, rapid + explosive, firing):
+// lookRender = submitting ~400 draws 12-14 ms a frame, the power-up GRID springs (warpTick + wsTick) 1.8 -> 6.2 ms when firing. So on a phone: the sun's shadow map
+// redraws every SECOND frame (its pass is a draw of every caster), and the grid takes the 4 nearest rounds (was 8) and 3 power sources (was 6). Switch above.
+setTimeout(() => { if (!MEMSAFE.cap || !PHLOW.cpu) return; try { WSH.nearN = Math.min(WSH.nearN, 4); } catch (e) {} try { GPW.maxSrc = Math.min(GPW.maxSrc, 3); } catch (e) {}
+  renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true; let fr = 0; const f = () => { fr++; if (!renderer.shadowMap.autoUpdate) renderer.shadowMap.needsUpdate = renderer.shadowMap.needsUpdate || (fr & 1) === 0 || selecting; requestAnimationFrame(f); }; requestAnimationFrame(f); }, 0);

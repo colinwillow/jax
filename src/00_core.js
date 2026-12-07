@@ -38,7 +38,7 @@ function texShrinkAll(root, max, cb, pick) { const uses = new Map(); const use =
     if (hit) { t.userData.retired = 1; try { t.dispose(); } catch (e) {} if (cb) cb(...n.userData.shrunk); } }); } }
 /* (1276, his phone at ~260 MB of textures, target 150) PHONE LOW, three switches on the perf panel (phones only, apply on reload): SKY 1024 (the pano to 1024 x 512:
    three's background cube is made at its height), FX HALF (the smash sheets + the clouds sheet at half), PMREM SMALL (the lighting made from a 512-wide copy). */
-const PHLOW = (() => { const g = (k) => { try { return localStorage.getItem('jax.phl.' + k) !== '0'; } catch (e) { return true; } }; return { sky: g('sky'), fx: g('fx'), pm: g('pm'), sh: g('sh') }; })();
+const PHLOW = (() => { const g = (k) => { try { return localStorage.getItem('jax.phl.' + k) !== '0'; } catch (e) { return true; } }; return { sky: g('sky'), fx: g('fx'), pm: g('pm'), sh: g('sh'), cpu: g('cpu') }; })();
 const FXMEM = { on: (() => { try { return localStorage.getItem('jax.fxmem') !== '0'; } catch (e) { return true; } })(), n: 0, half: 0, saved: 0, blank: 0 };
 { const L0 = THREE.TextureLoader.prototype.load;
   THREE.TextureLoader.prototype.load = function (url, onLoad, onProg, onErr) { const u = String(url || '');
@@ -81,7 +81,7 @@ const NET = { url: 'wss://robits-server.onrender.com', prefix: 'CY-', hz: 15, de
 /* BOT PLAYERS (12_bots.js): declared here, early, because the shot / blade / blast / KO hooks (03 / 04 / 09) read it -- a const read before its declaration = a blank page */
 const SLOW = { t: 0, k: .3 }; /* (12b) the death's slow-motion beat: real seconds left + the time scale -- read by 10's loop */
 const BOT = { n: 0, match: null, list: [], bul: [], diff: 'medium', youTeam: 0, youK: 0, youD: 0, shooter: null, lastBy: null, lastByT: 0, err: '' };
-const BUILD = 1285; // (build 179) the game is CYANIDE (his working title + her name)
+const BUILD = 1286; // (build 179) the game is CYANIDE (his working title + her name)
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
