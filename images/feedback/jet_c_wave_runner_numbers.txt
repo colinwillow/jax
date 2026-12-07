@@ -1,0 +1,10 @@
+JET CONTROLS C (WAVE RUNNER), the default. Headless, game time, camera held at yaw 0 (bank / dot > 0 = left side down).
+thumb held still: rise +8.8 m/s (0.55 -> 30 m in ~3 s)      stick UP (camera forward): 21.6 m/s along yaw 0
+stick LEFT (camera-relative): carves yaw 0 -> 1.53 rad in 0.7 s, bank +0.50, dot +0.48; settles on 1.57 (the stick's direction), level again
+stick RIGHT: bank -0.61, dot -0.58; carves to -1.6 rad
+released: glides 19.9 -> 7.9 (1 s) -> 1.5 m/s (3 s), then a hover with a soft bob
+NOSE fire with the camera turned to 1.2: the craft yaws onto it (1.05 at 1.2 s), 13 rounds, the minigun barrels spinning, muzzle flash + casings
+ARM: holster off, her pistol out at the aim, 10 rounds in 0.8 s      TURRET: shown on the back, firing on its own (9 rounds in 0.8 s)
+IDLE SINK: -2.2 m/s toward the cruise height (3 m over the ground); IDLE HOLD: vy 0
+A and B unchanged (A stick left: bank +0.48; B: turns to the camera's yaw).
+Frames: jet_c_wave_runner_frames.png (the turret sits behind her from the chase angle -- not well seen in its frame).
