@@ -1,0 +1,9 @@
+JET CONTROLS D (STRAFE), the new default (a one-time migration moves saved C to D). Headless, game time, camera yaw held at 0 (bank / dot > 0 = left side down).
+faces the camera: yaw holds 0 (cy 0) through every move below
+strafe LEFT: vl +11.53 m/s, bank +0.34, dot +0.33     strafe RIGHT: vl -11.49, bank -0.34, dot -0.33     REVERSE: vf -8.75 m/s
+fire LEVEL: camera pitch -0.16, 12 rounds          fire with the aim at -1.0 (debug): camera -1.16, the nose dips (pitch -0.81), the guns follow
+REAL pad latch: pushed UP -> latch + fire; slid DOWN while still held -> aim -0.95 rad, camera -1.11, vy 0 (NO descend); lifted -> levels out (aim -0.03 and easing)
+fresh hold DOWN (no up first): descends 9.4 m/s, no fire        hold the middle: rises 7.7 m/s
+FLAP (JET LIFT: FLAP): floats down 1.4 m/s; one tap of the middle -> vy +1.5 (a lift bump, a puff from the pods, a whoosh)
+Note: the round's own y (-0.74 level) is the robot vertical assist bending onto the street robots below (the AIM RULE), so it is not a clean pitch measure.
+Frames: jet_d_strafe_frames.png (strafe left banked, reverse, firing level, firing pitched down at the street).
