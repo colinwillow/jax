@@ -238,7 +238,7 @@ const CHARS = [
   // feet at 0) -> webp + Draco (532 KB). Joints sit on her mesh's bend points (shoulder .4%, elbow 2%, wrist .5%, knee 2.3%, ankle .5% of the head height).
   // Robotic arms + lower legs, a bunny headset (its ears are why her head bone is 1.43 of her 1.75 m). The borrowed-clip path like STRETCH; skins: SKIN DROP-IN
   // (images/skins/bunny/1.webp, 2.webp, ... appear on their own: 08 skinFind).
-  { id: 'bunny', name: 'BUNNY', voice: 'cute', file: './models/characters/bunny.glb?v=' + BUILD, clipsFrom: 'cyber', leanFix: 0, poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.5, titleLift: 30, ownIdle: true, skins: [{ name: 'DEFAULT' }], kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
+  { id: 'bunny', name: 'BUNNY', voice: 'cute', danceArm: [18, 18], /* (his: her free hand in the thigh in the title dance) measured over the whole loop (work/bdance): 0 deg = forearm 6.6 / 8.7 cm INSIDE the thigh; 18 = clear by ~3 cm every frame */ file: './models/characters/bunny.glb?v=' + BUILD, clipsFrom: 'cyber', leanFix: 0, poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.5, titleLift: 30, ownIdle: true, skins: [{ name: 'DEFAULT' }], kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
 ].filter(c => !c.hidden);
 // RETARGET (build 628): clips authored on one mixamorig skeleton played on another. Per bone, with R = the rest WORLD (model-space) rotation:
 // the target's world rotation follows the source's world delta from rest -- Wt = Ws * Rs^-1 * Rt -- which, through the chain, is a purely LOCAL

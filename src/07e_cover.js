@@ -16,7 +16,7 @@
 // it never fights his camera control). Perf PLAYER & MOVES: AUTO COVER ON / OFF, COVER CAMERA ON / OFF. Debug: JAX.cover.
 const COVER = { on: (() => { try { return localStorage.getItem('jax.acover') !== '0'; } catch (e) { return true; } })(), cam: (() => { try { return localStorage.getItem('jax.ccam') !== '0'; } catch (e) { return true; } })(),
   near: .7, stay: .25, lowMin: .7, lowMax: 1.5, full: 2.0, edge: .6, fast: .5, away: 1.2, every: .1, enterN: 2, exitN: 2, hold: .35,
-  kIn: 10, kOut: 14, kCut: 30, popIn: 18, popOut: 8, leanOut: .3, leanMax: .95, leanRoll: .16, camSide: .32, camDown: .22, camK: 4, camLean: .15,
+  kIn: 10, kOut: 10, kCut: 10, /* (his: 'getting OUT of cover pops') every exit eases like the entry (~.3 s): a cut (jump / sprint / walk away) was 30 = ~.07 s */ popIn: 18, popOut: 8, leanOut: .3, leanMax: .95, leanRoll: .16, camSide: .32, camDown: .22, camK: 4, camLean: .15,
   kind: null, cand: null, nIn: 0, nOut: 0, t: 0, k: 0, pk: 0, holdT: 0, ck: 0, n: new THREE.Vector3(), tg: new THREE.Vector3(), lip: 0, es: 0, d: 0, drop: 0,
   hx: 0, hz: 0, tall: 1.8, near3: [], stat: '', cx: 0, cy: 0, camEase: 10, t3: true, skipOn: true, skipped: 0, wallHits: 0 };
 // (his, on 1262) THE WALL MAGNET: at a wall EDGE she is walked softly onto a cover spot (MAG.gap off the face, MAG.inset inside the edge) and HELD there -- a
@@ -65,7 +65,8 @@ function coverTick(P, dt) { const A = COVER; if (!model) return;
   const lean = A.kind === 'CORNER' || A.lipKind === 'CORNER' ? Math.min(A.leanMax, A.es + A.leanOut) * A.pk * kk : 0; A.hx = P.pos.x + A.tg.x * lean; A.hz = P.pos.z + A.tg.z * lean;
   if (A.kind) A.lipKind = A.kind; if (A.k <= 0) A.lipKind = null;
   A.stat = (A.kind || '-') + ' k' + A.k.toFixed(2) + ' pop' + A.pk.toFixed(2) + (A.kind ? ' lip' + A.lip.toFixed(2) + ' d' + A.d.toFixed(2) + (A.kind === 'CORNER' ? ' edge' + A.es.toFixed(2) : '') : '');
-  if (kk < .003) return; coverPose(P, kk, lean); }
+  if (kk >= .003) coverPose(P, kk, lean);
+  if (A.rec && A.rec.length < 600) { const B = wrBones(); if (B) { model.updateMatrixWorld(true); A.rec.push([B.Hips.getWorldPosition(_cvA).y - P.pos.y, A.k, model.rotation.y]); } } }   /* (debug) JAX.cover.COVER.rec = [] records each tick */
 const _cvQ = new THREE.Quaternion();
 function coverPose(P, k, lean) { const A = COVER, B = wrBones(), rc = RECS[charId]; if (!B) return; model.updateMatrixWorld(true);
   // the turn: back to the wall (facing away from it), blended to his aim while he fires
