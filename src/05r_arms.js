@@ -348,7 +348,11 @@ function armFxTick(dt) { if (!AFX.beam) return; AFX.t += dt; const was = AFX.k; 
   AFX.smoke.visible = !!any; if (any) { AFX.smoke.geometry.attributes.position.needsUpdate = true; AFX.smoke.geometry.attributes.aA.needsUpdate = true; } }
 const _aY = new THREE.Vector3(0, 1, 0), _aZ = new THREE.Vector3(0, 0, 1);
 // ---- SOUND: one whirr voice for every arm (its level + pitch follow the fastest joints), the weld crackle, the clunk
-const ASND = { w: null, weld: null, wl: 0, fail: 0, hiss: 0 };
+const ASND = { w: null, weld: null, wl: 0, fail: 0, hiss: 0, gate: .35, tickT: 0 };
+/* (sound, 1272: Colin's "a BUZZING from the minute you press START ... one tone, it just hums and doesn't stop") the whirr's oscillators run forever and
+   armSndTick only steers their level: when the arms stop ticking (the chamber goes away at START) the last level FROZE on. The WATCHDOG: no tick for
+   .25 s -> both voices fade to silence. */
+setInterval(() => { try { if (ASND.w && performance.now() - ASND.tickT > 250) { const now = AC.currentTime; ASND.w.g.gain.setTargetAtTime(0, now, .04); ASND.weld.ng.gain.setTargetAtTime(0, now, .04); } } catch (e) {} }, 250);
 function armHiss(k = 1) { ASND.hiss = Math.max(ASND.hiss, k); }
 function armSndInit() { if (ASND.w || ASND.fail || typeof AC === 'undefined' || !AC || typeof OUT !== 'function') return !!ASND.w;
   try { const o1 = AC.createOscillator(), o2 = AC.createOscillator(), bp = AC.createBiquadFilter(), g = AC.createGain(); o1.type = 'sawtooth'; o2.type = 'square'; o1.frequency.value = 180; o2.frequency.value = 271;
@@ -356,8 +360,8 @@ function armSndInit() { if (ASND.w || ASND.fail || typeof AC === 'undefined' || 
     const n = AC.createBufferSource(), buf = AC.createBuffer(1, AC.sampleRate, AC.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     n.buffer = buf; n.loop = true; const nb = AC.createBiquadFilter(), ng = AC.createGain(); nb.type = 'bandpass'; nb.frequency.value = 3800; nb.Q.value = .8; ng.gain.value = 0; n.connect(nb); nb.connect(ng); ng.connect(OUT()); n.start();
     ASND.w = { o1, o2, bp, g }; ASND.weld = { ng, nb }; } catch (e) { ASND.fail = 1; } return !!ASND.w; }
-function armSndTick(speed, weld, dt) { if (!RARM.sfx || (typeof IMPMUTE !== 'undefined' && IMPMUTE)) { speed = 0; weld = 0; } if (!armSndInit()) return; const now = AC.currentTime, W = ASND.w;
-  const k = clamp(speed / 3.5, 0, 1); W.g.gain.setTargetAtTime(.055 * k, now, .04); W.o1.frequency.setTargetAtTime(140 + 260 * k, now, .05); W.o2.frequency.setTargetAtTime(211 + 390 * k, now, .05); W.bp.frequency.setTargetAtTime(700 + 1400 * k, now, .05);
+function armSndTick(speed, weld, dt) { if (!RARM.sfx || (typeof IMPMUTE !== 'undefined' && IMPMUTE)) { speed = 0; weld = 0; } if (!armSndInit()) return; const now = AC.currentTime, W = ASND.w; ASND.tickT = performance.now();
+  const k = clamp((speed - ASND.gate) / (3.5 - ASND.gate), 0, 1); /* (sound, 1272 hum fix) the GATE: the arms' idle drift (speed ~.1-.3) made a constant faint tone; below the gate the whirr is silent */ W.g.gain.setTargetAtTime(.055 * k, now, .04); W.o1.frequency.setTargetAtTime(140 + 260 * k, now, .05); W.o2.frequency.setTargetAtTime(211 + 390 * k, now, .05); W.bp.frequency.setTargetAtTime(700 + 1400 * k, now, .05);
   ASND.hiss = Math.max(0, ASND.hiss - dt * 1.6); ASND.weld.ng.gain.setTargetAtTime(weld ? .05 + .09 * Math.random() * Math.random() : .09 * ASND.hiss * ASND.hiss, now, .012); ASND.weld.nb.frequency.setTargetAtTime(weld ? 2600 + 2600 * Math.random() : 5200, now, .01); }
 function armClunk(k = 1) { if (!RARM.sfx || typeof sfxSet !== 'function') return; try { sfxSet('clang', .16 * k, .42, .55); sfxSet('deb_tok', .3 * k, .6, .7); } catch (e) {} }
 // ---- AN ARM: make + its behaviour

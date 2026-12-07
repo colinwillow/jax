@@ -9,6 +9,14 @@ let MASTER = null, VOL = (() => { try { const v = parseFloat(localStorage.getIte
 //     (loops always start). (3) MASTER CHAIN: master gain -> a soft LIMITER (DynamicsCompressor) -> an ANALYSER -> out; AG.dog checks it every
 //     second: a non-finite sample = the chain is poisoned -> it is REBUILT (and the cached loops dropped so they rebuild clean); the context is
 //     resumed whenever it is not 'running' (and again on the next touch). Counters on the perf panel (AUDIO DEBUG).
+/* (sound, 1272 hum fix) THE OSCILLATOR GUARD: every OscillatorNode is counted while it lives (OSCG.live, shown as "osc N" on the fps readouts: a number that
+   climbs or never falls back = a voice left running); and the starts are RATE-CAPPED (OSCG.cap per second, whole game): past it a start is dropped (and its
+   stop() is then a no-op), so a sound fired every frame by mistake can never pile up. Buffer sounds already have the AG guard (per buffer: AG.same per AG.win). */
+const OSCG = { live: 0, rate: 0, t: 0, cap: 90, drop: 0 };
+(() => { try { const O = OscillatorNode.prototype, st = O.start, sp = O.stop;
+  O.start = function (...a) { const now = this.context.currentTime; if (now - OSCG.t >= 1) { OSCG.t = now; OSCG.rate = 0; } if (++OSCG.rate > OSCG.cap) { OSCG.drop++; this.__dead = 1; return; }
+    OSCG.live++; this.addEventListener('ended', () => { OSCG.live = Math.max(0, OSCG.live - 1); }); return st.apply(this, a); };
+  O.stop = function (...a) { if (this.__dead) return; try { return sp.apply(this, a); } catch (e) {} }; } catch (e) {} })();
 const AG = { cap: 28, same: 3, win: .1, live: 0, peak: 0, nan: 0, drop: 0, rebuilds: 0, resumes: 0, rate: 0, rateMax: 0, rateT: 0, recent: new Map(), lim: null, an: null, buf: null };
 (() => { try { const P = AudioParam.prototype, fx = (p, v, pos) => { if (Number.isFinite(v)) return v; AG.nan++; const d = Number.isFinite(p.defaultValue) ? p.defaultValue : 0; return pos ? Math.max(1e-4, d || 1e-4) : d; };
   const dsc = Object.getOwnPropertyDescriptor(P, 'value'); if (dsc && dsc.set) Object.defineProperty(P, 'value', { get: dsc.get, set(v) { dsc.set.call(this, fx(this, v)); }, configurable: true });
