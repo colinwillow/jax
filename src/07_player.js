@@ -932,6 +932,22 @@ async function mirrorClip(srcScene, clip) { let ts = performance.now(); /* (902)
 THREE.DefaultLoadingManager.onProgress = (url, n, total) => { window.LOADP = Math.max(window.LOADP || 0, .28 + .72 * n / Math.max(1, total)); };
 const draco = new DRACOLoader().setDecoderPath('./vendor/draco/');
 const gltfLoader = new GLTFLoader().setDRACOLoader(draco);
+// CONTEXT RESTORE (00 CTXL): the listeners + the re-decode. GLB textures: each GLB that still has live textures is parsed again (a fresh loader, the browser's
+// cache), its textures fetched by glTF index and their images put into the old textures (clones share the Source, so they follow); loader textures whose image
+// is not a plain <img> (bitmaps, canvases) are fetched again by url. One source at a time. Then the environment lighting, then the hero probe.
+renderer.domElement.addEventListener('webglcontextlost', e => { CTXL.lost++; CTXL.at.push(Math.round(performance.now() / 1000)); try { const i = renderer.info; let mb = 0; if (typeof GMEM !== 'undefined') for (const v of GMEM.m.values()) mb += v.b; CTXL.why = (selecting ? 'title' : 'play') + ' t' + Math.round(performance.now() / 1000) + ' tex ' + i.memory.textures + ' (' + Math.round(mb / 1048576) + ' MB) geo ' + i.memory.geometries + ' progs ' + (i.programs ? i.programs.length : '?') + ' draws ' + i.render.calls; } catch (er) {} console.warn('[ctx] WebGL CONTEXT LOST', CTXL.lost); });
+renderer.domElement.addEventListener('webglcontextrestored', () => { CTXL.restored++; console.warn('[ctx] restored: re-decoding textures'); setTimeout(ctxReload, 300); });
+async function ctxReload() { for (const f of CTXL.envRebuild) try { f(); } catch (e) {} /* the environment lighting FIRST (a render target: lost on every restore; without it she is lit by the sun alone -- black in shade) */
+  const live = k => (CTXL.reg.get(k) || []).map(w => w.deref()).filter(Boolean);
+  const byUrl = new Map(); for (const t of live('glb')) { const g = t.userData.gsrc; if (!g) continue; let L = byUrl.get(g[0]); if (!L) byUrl.set(g[0], L = []); L.push(t); }
+  const GL = new GLTFLoader().setDRACOLoader(draco);
+  for (const [url, list] of byUrl) { try { const g = await GL.loadAsync(url), P = g.parser, done = new Map();
+      for (const t of list) { const ti = t.userData.gsrc[1]; let nt = done.get(ti); if (nt === undefined) { try { nt = await P.getDependency('texture', ti); } catch (e) { nt = null; } done.set(ti, nt); }
+        if (nt && nt.image) { t.image = nt.image; t.needsUpdate = true; CTXL.reloaded++; } else CTXL.failed++; } } catch (e) { CTXL.failed += list.length; console.warn('[ctx] reload failed', url); } }
+  const byU = new Map(); for (const t of live('url')) { const im = t.image; if (!t.userData.turl || (typeof HTMLImageElement !== 'undefined' && im instanceof HTMLImageElement)) continue; let L = byU.get(t.userData.turl); if (!L) byU.set(t.userData.turl, L = []); L.push(t); }
+  for (const [url, list] of byU) await new Promise(res => new THREE.ImageLoader().load(url, im => { for (const t of list) { t.image = im; t.needsUpdate = true; CTXL.reloaded++; } res(); }, undefined, () => { CTXL.failed += list.length; res(); }));
+  try { model && model.traverse(o => { for (const m of o.material ? [].concat(o.material) : []) if (m) for (const k in m) if (m[k] && m[k].isTexture) m[k].userData.hp = null; }); } catch (e) {}
+  console.warn('[ctx] restore reload done', CTXL.reloaded, 'failed', CTXL.failed); }
 // NET RETRY (1263, his "could a bad cell connection cause it?"): a model whose download / parse fails is fetched again (2 more tries, 1 s then 4 s); a final
 // failure counts as 'net fail' in the chip (00 NETF; textures retry the same way) -- so a network failure reads apart from a memory bug.
 { const ld0 = gltfLoader.load.bind(gltfLoader); gltfLoader.load = function (url, onLoad, onProg, onErr) { const go = n => ld0(url, onLoad, onProg, e => {
@@ -953,7 +969,11 @@ setInterval(() => { try { if (typeof model === 'undefined' || !model) return; le
   model.traverse(o => { for (const m of o.material ? [].concat(o.material) : []) if (m) for (const k in m) { const t = m[k]; if (!t || !t.isTexture || seen.has(t) || t.isRenderTargetTexture) continue; seen.add(t);
     const key = t.version + ':' + (t.image && (t.image.width || t.image.naturalWidth)); if (t.userData.hp !== key) { t.userData.hp = key; t.userData.hv = k === 'map' ? mapBlack(t.image) : texEmpty(t.image); }
     const v = t.userData.hv; if (v === null) un++; else if (v) { if (k === 'map') bl++; else em++; } else ok++; } });
-  HEROMAP.live = bl || em ? 'BLACK ' + bl + (em ? ' empty ' + em : '') : 'OK ' + ok + (un ? ' ?' + un : ''); } catch (e) {} }, 3000);
+  HEROMAP.live = bl || em ? 'BLACK ' + bl + (em ? ' empty ' + em : '') : 'OK ' + ok + (un ? ' ?' + un : '');
+  /* (1271, his "just starting the game, everything's black") a BLACK hero map re-decodes EVERY texture from its source (00 CTXL), at most once a minute */
+  if (bl && typeof ctxReload === 'function' && performance.now() - (HEROMAP.autoT || -1e9) > 60000) { HEROMAP.autoT = performance.now(); HEROMAP.auto = (HEROMAP.auto || 0) + 1; console.warn('[heromap] BLACK in game: reloading every texture'); ctxReload(); } } catch (e) {} }, 3000);
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'RELOAD TEXTURES' + (CTXL.reloaded ? ' (' + CTXL.reloaded + ' re-decoded' + (CTXL.failed ? ', ' + CTXL.failed + ' failed' : '') + ')' : '') + (HEROMAP.auto ? ' auto x' + HEROMAP.auto : ''); lb(); setInterval(lb, 3000);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); b.textContent = 'RELOADING...'; ctxReload().then(lb); }); perfRow('PERFORMANCE', b); }, 0);
 function mapBlack(im) { try { if (!im || !(im.width || im.naturalWidth)) return true; const c = mapBlack.c || (mapBlack.c = document.createElement('canvas')); c.width = c.height = 8;
   const g = c.getContext('2d', { willReadFrequently: true }); if (!g) return null; g.fillStyle = '#f00'; g.fillRect(0, 0, 8, 8); const r = g.getImageData(0, 0, 1, 1).data; if (r[0] < 200) return null; /* the probe canvas itself is dead: unknown */
   g.clearRect(0, 0, 8, 8); g.drawImage(im, 0, 0, 8, 8); const d = g.getImageData(0, 0, 8, 8).data; let mx = 0; for (let i = 0; i < d.length; i += 4) mx = Math.max(mx, d[i], d[i + 1], d[i + 2]); return mx < 6; } catch (e) { return null; } }
@@ -971,7 +991,7 @@ function texFixCheck(gltf) { const P = gltf && gltf.parser, J = P && P.json; if 
 function texFixTry(todo, P, k) { setTimeout(async () => { try { if (P.cache && P.cache.removeAll) P.cache.removeAll(); P.textureCache = {}; P.sourceCache = {}; } catch (e) {}
   for (const t of todo) { if (t.done) continue; const params = {}; try { await P.assignTexture(params, 'map', t.bt, THREE.SRGBColorSpace); } catch (e) {} if (params.map && t.tex) { if (mapBlack(params.map.image) === true) continue; t.tex.image = params.map.image; t.tex.needsUpdate = true; t.done = 1; HEROMAP.refetched++; } else if (params.map) { t.m.map = params.map; t.m.needsUpdate = true; t.done = 1; TEXFIX.fixed++; } }
   const left = todo.filter(t => !t.done); if (left.length && k < 2) texFixTry(left, P, k + 1); else if (left.length) { TEXFIX.failed += left.length; console.warn('[texfix] still missing after retries:', left.length); } }, 800 * (k + 1)); }
-{ const ld = gltfLoader.load.bind(gltfLoader); gltfLoader.load = function (url, onLoad, onProg, onErr) { return ld(url, g => { let miss = 0; try { miss = texFixCheck(g) || 0; } catch (e) {} try { if (/models\/characters\//.test(url) || TEXCAP.keep.test(url)) miss += heroMapCheck(g) || 0;
+{ const ld = gltfLoader.load.bind(gltfLoader); gltfLoader.load = function (url, onLoad, onProg, onErr) { return ld(url, g => { let miss = 0; try { const P = g.parser; if (P && P.associations) for (const [o, a] of P.associations) if (o && o.isTexture && a && a.textures != null) { o.userData.gsrc = [url, a.textures]; ctxReg('glb', o); } } catch (e) {} /* 00 CONTEXT RESTORE recipe */ try { miss = texFixCheck(g) || 0; } catch (e) {} try { if (/models\/characters\//.test(url) || TEXCAP.keep.test(url)) miss += heroMapCheck(g) || 0;
       else g.scene.traverse(o => { for (const m of o.material ? [].concat(o.material) : []) if (m) for (const k in m) { const t = m[k]; if (t && t.isTexture && !t.userData.noRel) t.userData.relOK = 1; } }); } catch (e) {}   /* 00 MEMREL is OPT-IN: only these (static model maps) */ if (onLoad) onLoad(g);
     /* (crash build) nothing reads the parser after load: drop its caches so the decoded full-size <img>s are not pinned for the page's life (a retry keeps them) */
     if (!miss && g.parser) setTimeout(() => { try { const P = g.parser; P.cache && P.cache.removeAll(); P.textureCache = {}; P.sourceCache = {}; } catch (e) {} }, 4000); }, onProg, onErr); }; }
