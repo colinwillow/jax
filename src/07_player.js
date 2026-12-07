@@ -936,11 +936,14 @@ const gltfLoader = new GLTFLoader().setDRACOLoader(draco);
 // 1024 before they reach the GPU (a 2048 map with mips is ~22 MB of phone memory, 1024 ~5.6 MB; enemies / props / guns never fill enough of
 // the screen to show the difference). The heroines (TEXCAP.keep) keep their full maps so her face and hair stay sharp.
 const TEXCAP = { max: 1024, keep: /models\/(characters\/)?(jax|gillie|cybergirl|robothead|peaches|roach|cyber_suit|cyanide|cyanide_base)/ /* (build 628: build 627 moved them into models/characters -- the old pattern stopped matching and every hero's 2K map was being cut to 1K) */, n: 0 }, _texCapped = new WeakSet(), _texSmall = new WeakMap();
+// (R0-H4 V2, his iPhone after a tab crash + reload: the hero 'a dark shell, no textures') iOS caps the total canvas memory and then hands back a canvas that draws
+// NOTHING (no error): the cut-down map went up black. Probe a few pixels after the draw -- all clear = the canvas failed: keep the original full-size image.
+function texDrawn(g2, w, h) { try { for (let i = 0; i < 9; i++) { const d = g2.getImageData(Math.floor(w * (.1 + .4 * (i % 3))), Math.floor(h * (.1 + .4 * Math.floor(i / 3))), 1, 1).data; if (d[3] > 0) return true; } } catch (e) { return true; } return false; }
 function texCap(root) { root.traverse(o => { if (!o.material) return; for (const m of [].concat(o.material)) for (const k in m) { const t = m[k];
   if (!t || !t.isTexture || _texCapped.has(t) || !t.image) continue; _texCapped.add(t); const im = t.image, w = im.width || 0, h = im.height || 0;
   if (Math.max(w, h) <= TEXCAP.max) continue; let cv = _texSmall.get(im);
   if (!cv) { const s = TEXCAP.max / Math.max(w, h); cv = document.createElement('canvas'); cv.width = Math.round(w * s); cv.height = Math.round(h * s);
-    try { cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); } catch (e) { continue; } _texSmall.set(im, cv); TEXCAP.n++; }
+    try { const g2 = cv.getContext('2d'); g2.drawImage(im, 0, 0, cv.width, cv.height); if (!texDrawn(g2, cv.width, cv.height)) { TEXCAP.blank = (TEXCAP.blank || 0) + 1; cv.width = cv.height = 0; continue; } } catch (e) { continue; } _texSmall.set(im, cv); TEXCAP.n++; }
   t.image = cv; t.needsUpdate = true; } }); }
 { const ld = gltfLoader.load.bind(gltfLoader); gltfLoader.load = (url, onLoad, ...rest) => ld(url, g => { if (!TEXCAP.keep.test(url)) texCap(g.scene); onLoad && onLoad(g); }, ...rest); }
 // THE X-RAY (build 127, his: "when something obstructs the camera's view, see through it -- semi transparent, or an x-ray / illuminated version of her
@@ -1220,6 +1223,7 @@ function loadChar1(def, srcRec) {
     /* (Colin: STRETCH "looks faded and blue-washed, like a haze over him" on the title) his GLB exported its one body material as alphaMode BLEND: three drew
        the whole hero in the TRANSPARENT pass (no depth write, blended over the stage) -- washed out against the backdrop. Every hero body is opaque: a material
        that came in transparent is made opaque here unless the row says keepAlpha (none does today; STRETCH is the only BLEND in models/characters) */
+    rec.scene.traverse(o => { if (o.isMesh && !o.userData.xray) for (const m of [].concat(o.material)) if (m && m.map && !(m.map.image && (m.map.image.width || m.map.image.videoWidth))) { m.map = null; if (m.color) m.color.setHex(0x9a8c80); m.needsUpdate = true; console.warn('hero map missing:', def.id); } }); /* (R0-H4 V2) a hero map that never decoded: a visible base colour, not a black shell */
     if (!def.keepAlpha) rec.scene.traverse(o => { if (o.isMesh && !o.userData.xray) for (const m of [].concat(o.material)) if (m && m.transparent && m.opacity >= .99) { m.transparent = false; m.depthWrite = true; m.opacity = 1; m.needsUpdate = true; } }); // (build 175) the hit flash
     if (/^cyber/.test(def.id)) rec.scene.traverse(o => { if (o.isMesh && !o.userData.xray) for (const m of [].concat(o.material)) heroHuePatch(m, def.hue || 'pink'); }); // HERO HUE: every heroine (her own band: def.hue)
     { rec.scene.updateMatrixWorld(true); const qi = rec.scene.getWorldQuaternion(new THREE.Quaternion()).invert(); rec.restMQ = new Map(); rec.scene.traverse(o => { if (o.isBone) rec.restMQ.set(o.name, qi.clone().multiply(o.getWorldQuaternion(new THREE.Quaternion()))); }); } // (build 189) bind pose, model space
