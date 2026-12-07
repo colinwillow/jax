@@ -550,6 +550,9 @@ function updateThrow(dt) {
   handNade.visible = show && !selecting && !(typeof SLSHOT !== 'undefined' && (SLSHOT.live || SLSHOT.whip)); /* (12d) a sling pull: the grenade sits in the pouch instead */
   if (hb) { hb.getWorldPosition(_hand); handNade.position.copy(_hand); }
   if (P.nadePend && before < THROW.relT && P.throwT >= THROW.relT) {
+    if (GF.kind === 'flat' && typeof thrCubeRelease === 'function' && typeof THR !== 'undefined' && THR.cur !== 'nade') { if (TH2.on && hb) hb.getWorldPosition(_hand); else handPos(_hand); if (thrCubeRelease(_hand.clone(), P.nadePend)) { P.nadePend = null; nadeHud(); } } /* (05s) a loaded CUBE leaves her hand instead of a grenade */
+  }
+  if (P.nadePend && before < THROW.relT && P.throwT >= THROW.relT) {
     if (GF.kind !== 'flat') { gravLocalDo(() => handPos(_hand)); const v = throwVel(_hand, P.nadePend, new THREE.Vector3()); // (build 238) off the flat world: the lob in her frame
       throwGrenade(gfW(_hand, new THREE.Vector3()), v, CHARGES.shift() || null, GF.Qd.clone()); cookApply(grenades.at(-1), true); P.nadePend = null; nadeHud(); }
     else { if (TH2.on && hb) hb.getWorldPosition(_hand); else handPos(_hand); /* (09c NEW) from the ACTUAL hand at the release frame -- the aimed velocity is solved from there */ // from the guide's own start point, so it flies the arc that was shown

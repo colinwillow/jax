@@ -113,3 +113,19 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
   - With god mode on, every vehicle cube is always charged and recharges the moment it's thrown.
   - A ✈ JET cube button sits beside the bike one, so both vehicles are there at once.
   - Each button throws its own vehicle; the loadout is left as it is.
+
+## The THROWABLE REVOLVER (build 1285, Colin: "things that are thrown are all thrown the same way")
+- **The cylinder.** The grenade button holds the loaded throwable:
+  - GRENADES (always);
+  - the BIKE / JET cube when it's charged (both with GOD: ALL VEHICLES);
+  - the BOOMBOX when it isn't out.
+- **The look.** A ring of chambers round the button shows them: one dot each, with the loaded one at the top, lit in its colour. The button wears the loaded item's icon and a badge.
+- **SELECT** (perf THROW SELECT: BOTH default / SWAP / SPIN / OFF).
+  - SWAP: tap MUSIC, BIKE or JET, and a coloured copy of its icon flies into the grenade button and loads, with a revolver click.
+  - SPIN: tap or swipe the chamber ring and it turns one chamber, with clicks.
+  - OFF: the old separate buttons.
+- **The throw.** It uses the grenade button's own input, unchanged: tap, hold-aim or sling. She does her grenade wind-up and throw.
+  - At the release frame (05 updateThrow → thrCubeRelease; the sling via a slingRelease wrap), the cube leaves her hand for the grenade's aimed point instead of a grenade. It then lands, hops clear and unfolds as before.
+  - The cylinder goes back to GRENADES after the throw.
+  - While a cube is loaded, her hand holds a small cube (pink edges) in place of the grenade.
+- **State.** `JAX.bbx.THR`.

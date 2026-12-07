@@ -349,7 +349,7 @@ function bbgKit() { if (BBX.kit) return BBX.kit; const K = bbxKit(); BBX.kit = K
 function bbgHand(v) { const hb = typeof handBone === 'function' && handBone(); if (hb) hb.getWorldPosition(v); else v.copy(player.pos).y += 1.2; return v; }
 /* the button: N or the HUD MUSIC button */
 function bbgPress() { if (!bbgAllowed() && BBG.st === 'off') return; if (BBG.st === 'off') bbgThrow(); else if (BBG.st === 'open' || BBG.st === 'unfold') bbgFold(); }
-function bbgThrow() { const cold = !BBX.kit, p0 = renderer.info.programs.length; if (BBX.throwP0 == null) { BBX.throwP0 = p0; BBX.throwT = performance.now(); } const K = bbgKit(); if (cold) { BBX.warmP0 = p0; BBX.warmT = 0; }
+function bbgThrow() { BBG.T = BBG.H = 0; const cold = !BBX.kit, p0 = renderer.info.programs.length; if (BBX.throwP0 == null) { BBX.throwP0 = p0; BBX.throwT = performance.now(); } const K = bbgKit(); if (cold) { BBX.warmP0 = p0; BBX.warmT = 0; }
   const P = player.pos, fx = Math.sin(player.yaw), fz = Math.cos(player.yaw); bbgHand(BBG.a); let x = P.x + fx * 1.7, z = P.z + fz * 1.7, y = P.y;
   try { const g = groundUnder(x, z, P.y + 1.2); if (g > P.y - 3) y = g; } catch (e) {} BBG.b.set(x, y, z); BBG.yaw = player.yaw + Math.PI; BBX.f = BBX.fT = 0; BBX._f = -1; BBX.fDur = BBG.dur;
   K.root.visible = true; K.root.position.copy(BBG.a); BBG.st = 'fly'; BBG.t = 0; BBG.closed = false; try { if (typeof sfxThrow === 'function') sfxThrow(); } catch (e) {} }
@@ -358,7 +358,7 @@ function bbgTick(dt) { if (!BBG.inited) bbgInit(); try { bbgWarm(); bbgWarmTick(
   if (BBG.st === 'off' || !K) return; const R = K.root;
   if (typeof selecting !== 'undefined' && selecting) { BBG.st = 'off'; R.visible = false; bbgPanel(false); return; }
   BBG.t += dt; const P = player.pos, d = Math.hypot(R.position.x - P.x, R.position.z - P.z);
-  if (BBG.st === 'fly') { const k = Math.min(1, BBG.t / .55); R.position.lerpVectors(BBG.a, BBG.b, k); R.position.y += Math.sin(k * Math.PI) * .7; R.rotation.set(k * 6.3 * (1 - k * .0), BBG.yaw + (1 - k) * 4, 0);
+  if (BBG.st === 'fly') { const k = Math.min(1, BBG.t / (BBG.T || .55)); R.position.lerpVectors(BBG.a, BBG.b, k); R.position.y += Math.sin(k * Math.PI) * (BBG.H || .7); R.rotation.set(k * 6.3 * (1 - k * .0), BBG.yaw + (1 - k) * 4, 0);
     if (k >= 1) { R.position.copy(BBG.b); R.rotation.set(0, BBG.yaw, 0); BBG.st = 'land'; BBG.t = 0; bbxTone('clunk', 1); } }
   else if (BBG.st === 'land') { R.position.y = BBG.b.y + Math.abs(Math.sin(BBG.t * 14)) * .06 * Math.max(0, 1 - BBG.t * 3); if (BBG.t > .45) { BBG.st = 'unfold'; BBX.fT = 1; } }
   else if (BBG.st === 'unfold') { if (BBX.f >= 1) BBG.st = 'open'; }
@@ -387,7 +387,7 @@ function bbgPanelSync() { const el = BBG.panel; if (!el || typeof MUSN === 'unde
 function bbgInit() { BBG.inited = true; addEventListener('keydown', e => { if (e.code === 'KeyN' && !e.repeat && !(e.target && /INPUT|TEXTAREA/.test(e.target.tagName))) bbgPress(); });
   /* (1176) the button is its OWN fixed element, docked just above the camera button (or the goggles, or the left edge): build 1175 put it inside #hud, which
      the top HUD (body.thud, his default) hides -- so on his phone it never showed */
-  const b = document.createElement('button'); b.id = 'bbxbtn'; b.innerHTML = '<span>♫</span><small>MUSIC</small>'; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); bbgPress(); }); document.body.appendChild(b); BBG.btn = b;
+  const b = document.createElement('button'); b.id = 'bbxbtn'; b.innerHTML = '<span>♫</span><small>MUSIC</small>'; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (BBG.st === 'off' && thrSwapOn() && thrSwapIn('box', b)) return; bbgPress(); }); document.body.appendChild(b); BBG.btn = b;
   const st = document.createElement('style'); st.textContent = '#bbxbtn { position: fixed; left: calc(env(safe-area-inset-left) + 14px); bottom: calc(env(safe-area-inset-bottom) + 34% + 52px); z-index: 6; width: 48px; height: 40px; border-radius: 20px; padding: 0;'
     + ' display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; background: rgba(10,14,10,.22); border: 1px solid rgba(255,120,220,.45); color: #ffd6f4; touch-action: none; opacity: var(--hudop, .85); }'
     + ' #bbxbtn span { font: 700 16px/1 system-ui, sans-serif; } #bbxbtn small { font: 800 7px/1 system-ui, sans-serif; letter-spacing: .12em; } #bbxbtn.on { background: rgba(255,47,196,.28); }'
@@ -438,7 +438,7 @@ function vcbGod() { return typeof GOD !== 'undefined' && GOD.on && VCB.godAll; }
 function vcbPress(kind) { if (!VCB.on || BBX.sb || (typeof selecting !== 'undefined' && selecting)) return; if (VCB.st === 'idle' && (VCB.charge >= 1 || vcbGod())) { VCB.cur = kind || VCB.pick; vcbBuild(); VCB.st = 'hold'; VCB.g.visible = true; vcbLids(0, 0); try { sfxSet('ui', .6, .9, 1); } catch (e) {} bbxTone('latch', .8); }
   else if (VCB.st === 'hold') vcbThrow(); }
 VCB.godAll = (() => { try { return localStorage.getItem('jax.godveh') !== '0'; } catch (e) { return true; } })();
-function vcbThrow() { const P = player, fx = Math.sin(player.yaw), fz = Math.cos(player.yaw); VCB.a.copy(VCB.g.position); let x = P.pos.x + fx * 3.5, z = P.pos.z + fz * 3.5, y = P.pos.y;
+function vcbThrow() { VCB.T = VCB.H = 0; const P = player, fx = Math.sin(player.yaw), fz = Math.cos(player.yaw); VCB.a.copy(VCB.g.position); let x = P.pos.x + fx * 3.5, z = P.pos.z + fz * 3.5, y = P.pos.y;
   try { const gg = groundUnder(x, z, P.pos.y + 1.2); if (gg > P.pos.y - 3) y = gg; } catch (e) {} VCB.b.set(x, y, z); VCB.yaw = player.yaw; VCB.st = 'fly'; VCB.t = 0; VCB.charge = 0; try { if (typeof sfxThrow === 'function') sfxThrow(); } catch (e) {} }
 /* (1240) A CLEAR LANDING SPOT: the vehicle's footprint (VCB.foot: half length x half width, m) on LEVEL ground (5 floor samples within VCB.level m) with clear
    headroom (no block / box at .3 / .85 / 1.4 m over 9 footprint points), not far above or below her. The landing point first, then rings out to VCB.reach m,
@@ -466,7 +466,7 @@ function vcbTick(dt) { if (!VCB.inited) vcbInit(); vcbWorld(); const P = player;
   if (VCB.st === 'idle' || !VCB.g) return; VCB.dbg = VCB.st; const g = VCB.g; VCB.t += dt;
   if (typeof selecting !== 'undefined' && selecting) { VCB.st = 'idle'; g.visible = false; VCB.ring.visible = false; return; }
   if (VCB.st === 'hold') { bbgHand(g.position); g.position.y -= VCB.C / 2; g.rotation.set(0, P.yaw + Math.sin(VCB.t * 2) * .2, 0); }
-  else if (VCB.st === 'fly') { const k = Math.min(1, VCB.t / .6); g.position.lerpVectors(VCB.a, VCB.b, k); g.position.y += Math.sin(k * Math.PI) * 1.1; g.rotation.set(k * 6.283, VCB.yaw + (1 - k) * 3, 0);
+  else if (VCB.st === 'fly') { const k = Math.min(1, VCB.t / (VCB.T || .6)); g.position.lerpVectors(VCB.a, VCB.b, k); g.position.y += Math.sin(k * Math.PI) * (VCB.H || 1.1); g.rotation.set(k * 6.283, VCB.yaw + (1 - k) * 3, 0);
     if (k >= 1) { g.position.copy(VCB.b); g.rotation.set(0, VCB.yaw, 0); bbxTone('clunk', 1); try { if (typeof shake !== 'undefined') shake = Math.max(shake, .12); } catch (e) {}
       let sp = null; try { sp = vcbSpot(VCB.b.x, VCB.b.z, P.pos.y, VCB.yaw); } catch (e) {} VCB.settle = null;
       if (sp && Math.hypot(sp.x - VCB.b.x, sp.z - VCB.b.z) > .3) { VCB.a.copy(VCB.b); VCB.b.set(sp.x, sp.y, sp.z); VCB.st = 'hop'; VCB.t = 0; }   /* a bad spot: it hops to the nearest good one */
@@ -481,9 +481,9 @@ function vcbTick(dt) { if (!VCB.inited) vcbInit(); vcbWorld(); const P = player;
     if (VCB.settle) g.position.y = VCB.settle[0] + (VCB.settle[1] - VCB.settle[0]) * bbxEase((t - .3) / 1.1);
     if (t > 1.7) { vcbVehicle(1, false); VCB.settle = null; if (typeof BIKE !== 'undefined' && BIKE.root) BIKE.root.scale.setScalar(1); g.visible = false; VCB.st = 'idle'; VCB.s1 = VCB.s2 = 0; bbxTone('clunk', 1); } } }
 function vcbInit() { VCB.inited = true; addEventListener('keydown', e => { if (e.code === 'KeyY' && !e.repeat && !(e.target && /INPUT|TEXTAREA/.test(e.target.tagName))) vcbPress(); });
-  const b = document.createElement('button'); b.id = 'vcbbtn'; b.innerHTML = '<span>▣</span><small>BIKE</small>'; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); vcbPress(vcbGod() ? 'BIKE' : undefined); }); document.body.appendChild(b); VCB.btn = b;
+  const b = document.createElement('button'); b.id = 'vcbbtn'; b.innerHTML = '<span>▣</span><small>BIKE</small>'; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (VCB.st === 'idle' && thrSwapOn() && thrSwapIn(vcbGod() ? 'bike' : VCB.pick === 'JET' && typeof jetSpawn === 'function' ? 'jet' : 'bike', b)) return; vcbPress(vcbGod() ? 'BIKE' : undefined); }); document.body.appendChild(b); VCB.btn = b;
   /* (GOD: ALL VEHICLES) the JET cube's own button, docked beside the bike one */
-  const j = document.createElement('button'); j.id = 'vcbjet'; j.className = 'vcbx'; j.innerHTML = '<span>✈</span><small>JET</small>'; j.style.display = 'none'; j.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (VCB.st === 'hold' && VCB.cur === 'JET') vcbThrow(); else vcbPress('JET'); }); document.body.appendChild(j); VCB.jbtn = j;
+  const j = document.createElement('button'); j.id = 'vcbjet'; j.className = 'vcbx'; j.innerHTML = '<span>✈</span><small>JET</small>'; j.style.display = 'none'; j.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (VCB.st === 'idle' && thrSwapOn() && thrSwapIn('jet', j)) return; if (VCB.st === 'hold' && VCB.cur === 'JET') vcbThrow(); else vcbPress('JET'); }); document.body.appendChild(j); VCB.jbtn = j;
   const st = document.createElement('style'); st.textContent = '#vcbbtn, #vcbjet { position: fixed; left: calc(env(safe-area-inset-left) + 14px); bottom: calc(env(safe-area-inset-bottom) + 34% + 104px); z-index: 6; width: 48px; height: 40px; border-radius: 20px; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;'
     + ' color: rgba(255,255,255,.55); border: 1px solid rgba(255,255,255,.22); touch-action: none; opacity: var(--hudop, .85); --c: 0%;'
     + ' background: linear-gradient(0deg, rgba(54,238,255,.30) var(--c), rgba(10,14,10,.22) var(--c)); }'
@@ -493,7 +493,70 @@ function vcbInit() { VCB.inited = true; addEventListener('keydown', e => { if (e
     + ' body.selecting #vcbbtn, body.film #vcbbtn, body.selecting #vcbjet, body.film #vcbjet { display: none !important; }'; document.head.appendChild(st);
   setInterval(() => { const m = document.getElementById('bbxbtn'); if (!m) return; const r = m.getBoundingClientRect(); if (!r.width) return; if (innerWidth > innerHeight) { b.style.left = Math.round(r.right + 8) + 'px'; b.style.top = Math.round(r.top) + 'px'; } else { b.style.left = Math.round(r.left) + 'px'; b.style.top = Math.round(Math.max(8, r.top - 48)) + 'px'; } b.style.bottom = 'auto';
     const rb = b.getBoundingClientRect(); j.style.left = Math.round(rb.right + 8) + 'px'; j.style.top = Math.round(rb.top) + 'px'; j.style.bottom = 'auto'; }, 400); }
-function boomboxTick(dt) { if (BBX.sb) try { bbxFoldUI(); } catch (e) {} if (!BBX.sb) { try { bbgTick(dt); } catch (e) { if (!BBX.err++) console.warn('boombox game', e); } try { vcbTick(dt); } catch (e) { if (!VCB.err) { VCB.err = 1; console.warn('vehicle cube', e); } } return; } try { bbxSandbox(); if (typeof DBG !== 'undefined') { if (BBX.view !== 'FREE') DBG.camHook = bbxCam; else if (DBG.camHook === bbxCam) DBG.camHook = null; } } catch (e) { if (!BBX.err++) console.warn('boombox', e); } }
+// ================================================================ THE THROWABLE REVOLVER (Colin, Dec 7: "things that are thrown are all thrown the same way ... the grenade
+// button: click any of the other things that are basically balls (the motorcycle, the jet, the music box) and a coloured version of it flies over, hits the
+// grenade button and swaps places with it. Or a revolver you spin ... and you throw it exactly the way you throw grenades")
+// * THE CYLINDER: the grenade button (06 bombBtn) holds the LOADED throwable: GRENADES (always), the BIKE cube / JET cube (when charged; both with
+//   GOD: ALL VEHICLES), the BOOMBOX (when it isn't out). A ring of chambers round the button shows them (a dot each, the loaded one at the top, lit in
+//   its colour); the button wears the loaded item's icon + a badge.
+// * SELECT (perf THROW SELECT): SWAP = tap the MUSIC / BIKE / JET button: a coloured copy of its icon flies into the grenade button and loads (a revolver
+//   click); SPIN = tap / swipe the chamber ring: it turns one chamber (clicks); BOTH (default); OFF = the old separate buttons.
+// * THROW: the grenade button's own input, untouched (tap = quick toss, hold = the aim stick / the sling, release = throw): her grenade wind-up + throw,
+//   and at the release frame (05 updateThrow -> thrCubeRelease) the cube leaves her hand for the grenade's aimed point instead of a grenade, lands and
+//   unfolds as before. The cylinder then goes back to GRENADES. While a cube is loaded her hand holds a small cube, not a grenade.
+const THR = { sel: (() => { try { const v = localStorage.getItem('jax.thrsel'); return ['BOTH', 'SWAP', 'SPIN', 'OFF'].includes(v) ? v : 'BOTH'; } catch (e) { return 'BOTH'; } })(), cur: 'nade', ring: null, ico: null, badge: null, proxy: null, inited: false,
+  K: { nade: { i: '●', c: '#ffd0ee', n: 'GRENADES' }, bike: { i: '▣', c: '#36eeff', n: 'BIKE' }, jet: { i: '✈', c: '#8fd0ff', n: 'JET' }, box: { i: '♫', c: '#ff5fd2', n: 'BOOMBOX' } } };
+function thrSwapOn() { return THR.sel === 'BOTH' || THR.sel === 'SWAP'; }
+function thrSpinOn() { return THR.sel === 'BOTH' || THR.sel === 'SPIN'; }
+function thrItems() { const L = ['nade']; if (THR.sel === 'OFF' || BBX.sb) return L; const vOK = VCB.on && VCB.st === 'idle' && (VCB.charge >= 1 || vcbGod()), jet = typeof jetSpawn === 'function';
+  if (vOK && (vcbGod() || VCB.pick !== 'JET' || !jet)) L.push('bike'); if (vOK && jet && (vcbGod() || VCB.pick === 'JET')) L.push('jet'); if (typeof bbgAllowed === 'function' && bbgAllowed() && BBG.st === 'off') L.push('box'); return L; }
+function thrLoad(k, quiet) { if (!thrItems().includes(k)) k = 'nade'; const was = THR.cur; THR.cur = k; if (!quiet && k !== was) { try { sfxSet('ui', .5, .7, .75); } catch (e) {} bbxTone('latch', .7); try { haptic(12); } catch (e) {} } thrDraw(true); }
+function thrSpin(d) { const L = thrItems(); if (L.length < 2) { thrLoad('nade', true); return; } const i = Math.max(0, L.indexOf(THR.cur)); THR.dir = d * 360 / L.length; thrLoad(L[(i + d + L.length) % L.length]);
+  for (let q = 0; q < 2; q++) setTimeout(() => { try { sfxSet('ui', .25, 1.5 + q * .2, 1.6 + q * .2); } catch (e) {} }, 40 + q * 55); }
+/* SWAP: the coloured copy of the source button's icon flies into the grenade button, then loads */
+function thrSwapIn(k, src) { if (!thrItems().includes(k) || typeof bombBtn === 'undefined') return false; const a = src.getBoundingClientRect(), b = bombBtn.getBoundingClientRect(); if (!b.width) return false; const K = THR.K[k];
+  const f = document.createElement('div'); f.textContent = K.i; f.style.cssText = `position:fixed;left:${a.left + a.width / 2 - 20}px;top:${a.top + a.height / 2 - 20}px;width:40px;height:40px;border-radius:20px;z-index:40;pointer-events:none;display:flex;align-items:center;justify-content:center;font:800 20px/1 system-ui,sans-serif;color:#fff;background:${K.c};border:2px solid #fff;opacity:.95`;
+  document.body.appendChild(f); THR.flying = f; const dx = b.left + b.width / 2 - (a.left + a.width / 2), dy = b.top + b.height / 2 - (a.top + a.height / 2); try { sfxSet('whoosh', .35, 1.3, 1.45); } catch (e) {}
+  f.animate([{ transform: 'translate(0,0) scale(1) rotate(0)' }, { transform: `translate(${dx * .5}px,${dy * .5 - 40}px) scale(1.25) rotate(200deg)`, offset: .5 }, { transform: `translate(${dx}px,${dy}px) scale(.8) rotate(360deg)` }], { duration: THR.swapMs || 420, easing: 'cubic-bezier(.4,0,.6,1)' }).onfinish = () => { f.remove(); THR.flying = null; THR.dir = 90; thrLoad(k);
+    try { bombBtn.animate([{ transform: 'scale(1.25)' }, { transform: 'scale(1)' }], { duration: 180 }); } catch (e) {} }; return true; }
+/* the release frame (05 updateThrow): a loaded cube leaves her hand for the grenade's aimed point instead of a grenade */
+function thrCubeRelease(hand, tgt) { if (THR.cur === 'nade' || THR.sel === 'OFF') return false; const k = THR.cur; if (!thrItems().includes(k)) { thrLoad('nade', true); return false; }
+  const P = player, to = new THREE.Vector3(tgt.x, tgt.y, tgt.z); try { const g = groundUnder(to.x, to.z, to.y + 1.5); if (g > to.y - 4) to.y = g; } catch (e) {} const d = Math.hypot(to.x - hand.x, to.z - hand.z), T = .45 + d * .035, H = .5 + d * .14;
+  try { if (k === 'box') { const K = bbgKit(); BBG.a.copy(hand); BBG.b.copy(to); BBG.yaw = Math.atan2(P.pos.x - to.x, P.pos.z - to.z); BBX.f = BBX.fT = 0; BBX._f = -1; BBX.fDur = BBG.dur; K.root.visible = true; K.root.position.copy(hand); BBG.st = 'fly'; BBG.t = 0; BBG.closed = false; BBG.T = T; BBG.H = H;
+      if (BBX.throwP0 == null) { BBX.throwP0 = renderer.info.programs.length; BBX.throwT = performance.now(); } }
+    else { vcbBuild(); VCB.cur = k === 'jet' ? 'JET' : 'BIKE'; VCB.g.visible = true; vcbLids(0, 0); VCB.a.copy(hand); VCB.b.copy(to); VCB.yaw = P.yaw; VCB.charge = 0; VCB.st = 'fly'; VCB.t = 0; VCB.T = T; VCB.H = H; VCB.g.position.copy(hand); } } catch (e) { console.warn('throw cube', e); return false; }
+  THR.thrown = (THR.thrown || 0) + 1; thrLoad('nade', true); return true; }
+/* the SLINGSHOT (12d) throws straight from the pouch, no release frame: with a cube loaded the cube leaves the pouch for the sling's target instead */
+setTimeout(() => { if (typeof slingRelease !== 'function') return; slingRelease = (sr => function (G) { if (!G || !G.sling || THR.cur === 'nade' || THR.sel === 'OFF') return sr.apply(this, arguments);
+  const P = player; if (nadeCd > 0 || P.rollT > 0 || GF.kind !== 'flat' || !model) return true; const t = gbTarget(G); if (!t) return true; const from = SLSHOT.pouchW.lengthSq() > 0 ? SLSHOT.pouchW.clone() : handPos(new THREE.Vector3());
+  P.yaw = Math.atan2(t.x - P.pos.x, t.z - P.pos.z); if (!thrCubeRelease(from, t)) return sr.apply(this, arguments); nadeCd = SLSHOT.cd; SLSHOT.whip = { t: 0, b0: SLSHOT.back }; SLSHOT.e = 0;
+  try { sfxSet('whoosh', .5, 1.55, 1.8); haptic(22); } catch (e) {} BSLING.notch = 0; return true; })(slingRelease); }, 0);
+function thrInit() { THR.inited = true; if (typeof bombBtn === 'undefined') return;
+  const NS = 'http://www.w3.org/2000/svg', rg = document.createElementNS(NS, 'svg'); rg.setAttribute('viewBox', '-50 -50 100 100'); rg.id = 'thrring';
+  rg.style.cssText = 'position:fixed;width:96px;height:96px;z-index:5;display:none;touch-action:none;overflow:visible;pointer-events:none'; rg.innerHTML = '<circle r="40" fill="none" stroke="rgba(255,255,255,.001)" stroke-width="20" style="pointer-events:stroke"/><circle r="40" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="1.2" style="pointer-events:none"/><g class="ch" style="pointer-events:none;transition:transform .24s cubic-bezier(.3,1.4,.6,1)"></g>';
+  document.body.appendChild(rg); THR.ring = rg; let sw = null;
+  rg.addEventListener('pointerdown', e => { if (!thrSpinOn()) return; e.preventDefault(); e.stopPropagation(); sw = { x: e.clientX, y: e.clientY, id: e.pointerId }; try { rg.setPointerCapture(e.pointerId); } catch (er) {} });
+  const end = e => { if (!sw || e.pointerId !== sw.id) return; e.preventDefault(); e.stopPropagation(); const r = rg.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, a0 = Math.atan2(sw.y - cy, sw.x - cx), a1 = Math.atan2(e.clientY - cy, e.clientX - cx);
+    let da = a1 - a0; da = Math.atan2(Math.sin(da), Math.cos(da)); const mv = Math.hypot(e.clientX - sw.x, e.clientY - sw.y); sw = null; thrSpin(mv < 10 ? 1 : da >= 0 ? 1 : -1); };
+  rg.addEventListener('pointerup', end); rg.addEventListener('pointercancel', () => { sw = null; });
+  for (const ev of ['pointermove', 'touchstart', 'touchmove']) rg.addEventListener(ev, e => { if (sw) e.stopPropagation(); });
+  const ic = document.createElement('div'); ic.style.cssText = 'position:absolute;inset:0;display:none;align-items:center;justify-content:center;font:800 22px/1 system-ui,sans-serif;pointer-events:none;border-radius:25px'; bombBtn.appendChild(ic); THR.ico = ic;
+  const bd = document.createElement('div'); bd.style.cssText = 'position:absolute;left:-5px;top:-5px;min-width:15px;height:15px;padding:0 3px;box-sizing:border-box;border-radius:8px;font:800 9px/15px system-ui;color:#101018;text-align:center;pointer-events:none;display:none'; bombBtn.appendChild(bd); THR.badge = bd;
+  // the cube in her hand (while a cube is loaded, in place of the grenade)
+  const px = new THREE.Group(), pm = new THREE.Mesh(new THREE.BoxGeometry(.16, .16, .16), new THREE.MeshStandardMaterial({ color: 0x2c2733, roughness: .5, metalness: .5 })), pe = new THREE.LineSegments(new THREE.EdgesGeometry(pm.geometry), new THREE.LineBasicMaterial({ color: 0xff2fc4 }));
+  px.add(pm, pe); px.visible = false; scene.add(px); THR.proxy = px; THR.pe = pe; }
+function thrDraw(force) { const rg = THR.ring; if (!rg || typeof bombBtn === 'undefined') return; const L = thrItems(); if (!L.includes(THR.cur)) THR.cur = 'nade';
+  const key = L.join() + '|' + THR.cur + '|' + THR.sel, vis = bombBtn.style.display !== 'none' && THR.sel !== 'OFF' && L.length > 1 && !(typeof selecting !== 'undefined' && selecting);
+  rg.style.display = vis ? '' : 'none'; rg.firstChild.style.pointerEvents = thrSpinOn() ? 'stroke' : 'none'; const r = bombBtn.getBoundingClientRect(); if (vis && r.width) { rg.style.left = Math.round(r.left + r.width / 2 - 48) + 'px'; rg.style.top = Math.round(r.top + r.height / 2 - 48) + 'px'; }
+  if (key === THR.key && !force) return; THR.key = key; const g = rg.querySelector('.ch'), n = L.length, ci = Math.max(0, L.indexOf(THR.cur));
+  g.innerHTML = L.map((k, i) => { const a = (i - ci) / n * Math.PI * 2 - Math.PI / 2, on = i === ci, K = THR.K[k], x = (Math.cos(a) * 40).toFixed(1), y = (Math.sin(a) * 40).toFixed(1); return `<circle cx="${x}" cy="${y}" r="${on ? 7.5 : 5.5}" fill="${on ? K.c : 'rgba(20,10,24,.75)'}" stroke="${K.c}" stroke-width="1.6"/><text x="${x}" y="${(+y + 3).toFixed(1)}" text-anchor="middle" font-size="${on ? 8 : 6.5}" font-weight="800" fill="${on ? '#101018' : K.c}">${K.i}</text>`; }).join('');
+  /* the turn: the chambers start rotated by the step just taken and spring to rest */
+  g.style.transition = 'none'; g.style.transform = `rotate(${THR.dir || 0}deg)`; THR.dir = 0; requestAnimationFrame(() => requestAnimationFrame(() => { g.style.transition = ''; g.style.transform = 'rotate(0deg)'; }));
+  const svg = bombBtn.querySelector('svg'), K = THR.K[THR.cur], cube = THR.cur !== 'nade'; if (svg) svg.style.display = cube ? 'none' : ''; THR.ico.style.display = cube ? 'flex' : 'none'; THR.ico.textContent = K.i; THR.ico.style.color = K.c;
+  bombBtn.style.borderColor = cube ? K.c : ''; THR.badge.style.display = cube ? 'block' : 'none'; THR.badge.style.background = K.c; THR.badge.textContent = THR.cur === 'box' ? '♪' : (vcbGod() ? '∞' : '1'); }
+function thrTick() { if (!THR.inited) thrInit(); if (!THR.ring) return; const L = thrItems(); if (!L.includes(THR.cur)) thrLoad('nade', true); thrDraw(false);
+  const cube = THR.cur !== 'nade'; try { if (typeof handNade !== 'undefined') { const show = cube && handNade.visible; handNade.scale.setScalar(cube ? .001 : 1); THR.proxy.visible = show; if (show) { THR.proxy.position.copy(handNade.position); THR.proxy.rotation.y += .03; THR.pe.material.color.set(THR.K[THR.cur].c); } } } catch (e) {} }
+function boomboxTick(dt) { if (BBX.sb) try { bbxFoldUI(); } catch (e) {} if (!BBX.sb) { try { bbgTick(dt); } catch (e) { if (!BBX.err++) console.warn('boombox game', e); } try { vcbTick(dt); } catch (e) { if (!VCB.err) { VCB.err = 1; console.warn('vehicle cube', e); } } try { thrTick(); } catch (e) { if (!THR.err) { THR.err = 1; console.warn('throw revolver', e); } } return; } try { bbxSandbox(); if (typeof DBG !== 'undefined') { if (BBX.view !== 'FREE') DBG.camHook = bbxCam; else if (DBG.camHook === bbxCam) DBG.camHook = null; } } catch (e) { if (!BBX.err++) console.warn('boombox', e); } }
 setTimeout(() => { if (typeof perfRow !== 'function') return;
   const sw = (lbl, get, set) => { const b = document.createElement('button'), lb = () => b.textContent = lbl + ' ' + get(); lb(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); set(); lb(); }); perfRow('MISC', b); };
   sw('BOOMBOX TURNTABLE', () => BBX.turn ? 'ON' : 'OFF', () => { BBX.turn = !BBX.turn; });
@@ -503,6 +566,7 @@ setTimeout(() => { if (typeof perfRow !== 'function') return;
   sw('BOOMBOX IN GAME', () => BBG.on ? 'ON' : 'OFF', () => { BBG.on = !BBG.on; bbgSave(); if (!BBG.on && BBG.st !== 'off') bbgFold(); });
   sw('BOOMBOX MULTIPLAYER', () => BBG.mp ? 'ON' : 'OFF', () => { BBG.mp = !BBG.mp; bbgSave(); });
   { const g = document.createElement('button'), lg = () => g.textContent = 'GOD MODE: ALL VEHICLES ' + (VCB.godAll ? 'ON (with god mode: every vehicle cube charged, instant recharge, a JET button)' : 'OFF'); lg(); g.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); VCB.godAll = !VCB.godAll; try { localStorage.setItem('jax.godveh', VCB.godAll ? '1' : '0'); } catch (er) {} lg(); }); perfRow('ENEMIES & BOTS', g); }
+  sw('THROW SELECT', () => THR.sel + ({ BOTH: ' (tap MUSIC / BIKE / JET to swap in + spin the ring)', SWAP: ' (tap a button: it flies into the grenade slot)', SPIN: ' (spin the ring round the grenade button)', OFF: ' (separate buttons, as before)' })[THR.sel], () => { const V = ['BOTH', 'SWAP', 'SPIN', 'OFF']; THR.sel = V[(V.indexOf(THR.sel) + 1) % 4]; try { localStorage.setItem('jax.thrsel', THR.sel); } catch (er) {} thrLoad('nade', true); });
   sw('VEHICLE CUBE', () => VCB.on ? 'ON' : 'OFF', () => { VCB.on = !VCB.on; vcbSave(); });
   sw('VEHICLE LOADOUT', () => VCB.pick + (VCB.pick === 'JET' && typeof jetSpawn !== 'function' ? ' (jet not wired yet: bike)' : ''), () => { VCB.pick = VCB.pick === 'BIKE' ? 'JET' : 'BIKE'; vcbSave(); });
   sw('VEHICLE CHARGE FULL', () => Math.round(VCB.charge * 100) + '%', () => { VCB.charge = 1; });
@@ -514,4 +578,4 @@ setTimeout(() => { if (typeof perfRow !== 'function') return;
   sw('BOOMBOX FOLD TIME', () => BBX.fDur.toFixed(1) + ' s', () => { const T = [2.2, 3.4, 5, 8]; BBX.fDur = T[(T.indexOf(BBX.fDur) + 1) % T.length]; });
   sw('BOOMBOX PIECES', () => BBX.explode ? 'EXPLODED' : 'ASSEMBLED', () => { BBX.explode = BBX.explode ? 0 : 1; });
   const d = document.createElement('button'); d.textContent = 'BOOMBOX (?sb=boombox)'; d.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); location.href = './index.html?sb=boombox&go=1'; }); perfRow('MISC', d);
-  if (window.JAX) window.JAX.bbx = { BBX, BBXS, BBG, bbgPress, VCB, vcbPress, bbxKit, bbxPose, bbxFoldPose }; }, 0);
+  if (window.JAX) window.JAX.bbx = { BBX, BBXS, BBG, bbgPress, VCB, vcbPress, THR, thrLoad, thrSpin, thrSwapIn, bbxKit, bbxPose, bbxFoldPose }; }, 0);
