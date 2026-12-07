@@ -43,6 +43,15 @@ function rideDtSave() { try { localStorage.setItem('jax.ridedt', JSON.stringify(
 function rideTapReset() { RIDE_DT.last = -1e9; }
 function rideJumpTap() { if (!input.jump || !RIDE_DT.on) return false; const now = performance.now(); if (now - RIDE_DT.last < RIDE_DT.win * 1000) { RIDE_DT.last = -1e9; RIDE_DT.n++; return true; } RIDE_DT.last = now; return false; }
 function rideExitBtnOn() { return !RIDE_DT.on || !!RIDE_DT.btn; }   /* BUTTON ONLY always shows it */
+// (Colin, 1301: "once I get off the object my orientation is all screwy ... she's running sideways ... her torso bending, spinning, twisting") ONE clean
+// on-foot state on EVERY dismount (bike: hold / double tap / knocked off / death; jet: button / double tap / eject / crash): the mount flip stopped; the
+// model's local offset + rotation zeroed (the flip's hips pivot, its x spin); her root = only her heading yaw (no vehicle pitch / lean / roll), facing her
+// travel when she leaves moving; the strafe / aim / throw facing locks cleared (combat facing, the air-stick strafe, a flip); the bones are left to her clip
+// (the vehicle IK / twist only ever writes bones her clips key, so the next mixer update replaces it; NOT Skeleton.pose: it restores bind-time WORLD matrices -- her at the origin -- and she vanished).
+function resetOnFoot(P, yaw) { flipMountStop(); RE_FLIP.pv = null;
+  if (model) { model.position.set(0, 0, 0); model.rotation.set(0, 0, 0); model.quaternion.identity(); }
+  const hs = Math.hypot(P.vel.x, P.vel.z); P.yaw = hs > 1.5 ? Math.atan2(P.vel.x, P.vel.z) : yaw; root.rotation.set(0, P.yaw, 0); root.updateMatrixWorld(true);   /* (the BUG, 1301) never root.quaternion.setFromEuler here: its change callback re-derives the Euler from the quaternion -- for |yaw| > 90 deg that is (180, 180 - yaw, 180), and the on-foot code then sets only .y: she faced 180 - 2 yaw off (sideways / backwards). rotation.set already updates the quaternion. */
+  P.combatT = 0; P.combatYaw = P.yaw; P.aimNow = false; P.throwYaw = null; P.airStickA = null; P.airStickT = 0; P.aflip = null; P.rideOffs = (P.rideOffs || 0) + 1; }
 function flipMountActive() { return RE_FLIP.t >= 0; }
 // (1281) JUMP ON, shared by the bike + the jet: she is in the air, coming down, her feet within r of the seat across and from just under the saddle to ~1 m above it
 function seatLandCheck(P, seatW, r = .8) { if (!RIDE_EASE.jumpOn || P.grounded || P.vel.y > .5) return false;

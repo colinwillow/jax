@@ -379,7 +379,7 @@ function update(dt) {
       K.vyPrev = P.vel.y;
     } else { const kw = kdW(); if (K.t >= (K.back ? (kw.backTo - kw.backFrom) : (kw.bellyTo - kw.bellyFrom)) / kw.speed) P.kd = null; }
   }
-  root.rotation.y = P.yaw;
+  if (Math.abs(root.rotation.x) > 1.5 || Math.abs(root.rotation.z) > 1.5) root.rotation.set(0, P.yaw, 0); else root.rotation.y = P.yaw;   /* (1301) a quaternion write (a vehicle's seat pose) leaves the Euler as (180, 180 - yaw, 180) past 90 deg of yaw: setting only .y then turns her sideways -- clear it */
   // WEIGHT: he leans into speeding up / slowing down and banks into turns, and dips on a landing (all damped, all small)
   if (model && !selecting) {
     const fxl = Math.sin(P.yaw), fzl = Math.cos(P.yaw);

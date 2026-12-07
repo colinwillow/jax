@@ -461,7 +461,7 @@ function bikeOnRide(P) { const B = BIKE; if (B.ride || !B.root) return; camEaseS
 function bkJumpOff(P) { const B = BIKE; if (!B.ride) return; const vx = B.v.x, vz = B.v.z; B.body.updateMatrixWorld(true); B.seat.getWorldPosition(_bkG); bikeOff(false);
   const lx = Math.cos(B.yaw), lz = -Math.sin(B.yaw), s = B.dot > 0 ? -1 : 1;   /* off the high side */
   P.pos.set(_bkG.x + lx * .3 * s, _bkG.y + .15, _bkG.z + lz * .3 * s); P.vel.set(vx * .9 + lx * 1.6 * s, 7.5, vz * .9 + lz * 1.6 * s); P.grounded = false; P.air = .01; P.jumps = 1;
-  B.jumpOffs = (B.jumpOffs || 0) + 1; try { sfxSet('whoosh', .5, 1.05, 1.2); } catch (e) {} }   /* (1299) a real jump up + off the side with the bike's momentum: airborne (flips / the jetpack still hers) */
+  B.jumpOffs = (B.jumpOffs || 0) + 1; resetOnFoot(P, B.yaw); try { sfxSet('whoosh', .5, 1.05, 1.2); } catch (e) {} }   /* (1299) a real jump up + off the side with the bike's momentum: airborne (flips / the jetpack still hers) */
 function bikeOff(place) { const B = BIKE, P = player; if (!B.ride) return; camEaseStart(camera, 'bike'); flipMountStop(); B.ride = false; B.offT = .8; B.db = false; B.dbTgt = null; HOL.on = B.hol0; B.hold = 0;
   if (B.wpn0 !== null) { try { if (wpn !== B.wpn0) swapTo(B.wpn0); } catch (e) {} B.wpn0 = null; }
   if (place) { const lx = Math.cos(B.yaw), lz = -Math.sin(B.yaw); let ok = false;
@@ -469,7 +469,7 @@ function bikeOff(place) { const B = BIKE, P = player; if (!B.ride) return; camEa
       if (!solidAt(_bkA.set(x, y + 1, z)) && !solidAt(_bkA.set(x, y + .3, z))) { P.pos.set(x, y, z); ok = true; break; } }
     if (!ok) P.pos.set(B.pos.x, B.pos.y + 1.4, B.pos.z);
     P.vel.set(B.v.x * .4, 3.5, B.v.z * .4); P.grounded = false; }
-  camYaw = B.camYaw; P.yaw = B.yaw; root.rotation.set(0, P.yaw, 0); if (model) { model.position.set(0, 0, 0); model.rotation.set(0, 0, 0); } }
+  camYaw = B.camYaw; P.yaw = B.yaw; root.rotation.set(0, P.yaw, 0); if (model) { model.position.set(0, 0, 0); model.rotation.set(0, 0, 0); } B.camAimT = 0; B.camAimPt = null; resetOnFoot(P, B.yaw); }   /* (1301) the shared clean on-foot state (05l) */
 
 // ---- HER ON IT: the clip plays underneath; the hips go to the seat, the spine leans in, two-bone IK puts the feet on the pegs and the hands on the grips
 function bkBones() { const B = BIKE; if (B.bnM === model) return B.bn; B.bnM = model; B.bn = null; if (!model) return null;
@@ -798,6 +798,10 @@ setTimeout(() => { if (window.JAX) window.JAX.bike = { B: BIKE, BK, BKD, ride: (
   aimDot: () => { const B = BIKE; if (!B.camAimPt) return null; const f = bkBarrelW(new THREE.Vector3()), m = bkMuzzleW(new THREE.Vector3()), w = B.camAimPt.clone().sub(m).normalize(), z = new THREE.Vector3(0, 0, 1).transformDirection(pistol.matrixWorld);
     const s = B.camAimPt.clone().project(camera); return { dot: +f.dot(w).toFixed(3), plusZ: +z.dot(w).toFixed(3), ndc: [+s.x.toFixed(2), +s.y.toFixed(2)], vis: pistol.visible }; },
   hipRel: () => { const bn = bkBones(); if (!bn) return null; root.updateMatrixWorld(true); const h = bn.hips.getWorldPosition(new THREE.Vector3()).sub(root.position); return [+h.x.toFixed(2), +h.y.toFixed(2), +h.z.toFixed(2), +(model.rotation.x * 57.3).toFixed(0)]; }, camYaw: () => camYaw,
-  ridedt: RIDE_DT,
+  rootDbg: () => ({ same: model && model.parent === root, rootRot: root.rotation.toArray().slice(0, 3).map(a => +(a * 57.3).toFixed(0)), parRot: model && model.parent ? model.parent.rotation.toArray().slice(0, 3).map(a => +(a * 57.3).toFixed(0)) : null, parName: model && model.parent && model.parent.name, rootName: root.name, rootKids: root.children.length }),
+  ridedt: RIDE_DT, arcDbg: () => ({ ribbon: ribbon.visible, shadow: ribShadow.visible, mark: mark.visible, qn: !!QN.held, wpn: weapon(), aimNow: !!player.aimNow }),
+  foot: () => { const P = player; if (!model) return null; model.updateMatrixWorld(true); const f = new THREE.Vector3(0, 0, 1).transformDirection(model.matrixWorld), v = new THREE.Vector3(P.vel.x, 0, P.vel.z), vl = v.length(); const bn = bkBones();
+    const bf = b => b ? +new THREE.Vector3(0, 0, 1).transformDirection(b.matrixWorld).setY(0).normalize().dot(vl > .1 ? v.clone().normalize() : f) .toFixed(3) : null;
+    const e = new THREE.Euler().setFromQuaternion(root.quaternion, 'YXZ'); return { fwdDotVel: vl > .5 ? +(f.x * v.x + f.z * v.z) / Math.hypot(f.x, f.z) / vl : null, speed: +vl.toFixed(1), fwdY: +f.y.toFixed(3), rootPitchRoll: [+(e.x * 57.3).toFixed(1), +(e.z * 57.3).toFixed(1)], modelRot: model.rotation.toArray().slice(0, 3).map(a => +(a * 57.3).toFixed(1)), modelPos: model.position.toArray().map(a => +a.toFixed(2)), rootParent: root.parent === scene, hipsDot: bf(bn && bn.hips), chestDot: bf(bn && (bn.sp2 || bn.sp1)), yaw: +(P.yaw * 57.3).toFixed(0), rootYaw: +(e.y * 57.3).toFixed(0), aimNow: !!P.aimNow, combatT: +(P.combatT || 0).toFixed(2), qn: typeof QN !== 'undefined' ? !!QN.held : null, throwT: P.throwT, throwYaw: P.throwYaw, tps: TPS.on, aiming: !!input.aiming, gr: P.grounded, mel: !!P.mel, swingT: P.swingT, wpn: weapon() }; },
   ease: RIDE_EASE, hips: () => { const bn = bkBones(); if (!bn) return null; root.updateMatrixWorld(true); return bn.hips.getWorldPosition(new THREE.Vector3()).toArray(); }, seat: () => { BIKE.body.updateMatrixWorld(true); return BIKE.seat.getWorldPosition(new THREE.Vector3()).toArray(); },
   bank: () => ({ yawRate: BIKE.yawRate, bank: BIKE.bank, upDotLeft: BIKE.dot, leansIntoTurn: Math.abs(BIKE.yawRate) < .05 || Math.sign(BIKE.dot) === Math.sign(BIKE.yawRate) }) }; }, 0);
