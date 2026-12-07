@@ -15,9 +15,10 @@ const JETV = { on: true, sb: /[?&]sb=jet\b/.test(location.search), err: 0, root:
   cp: new THREE.Vector3(), camYaw: 0, camSnap: true, dot: 0, dbgMove: null, dbgR: null, dbgFire: false, crashes: 0, shots: 0, ejects: 0, onGround: true, thr: 0, hipH: .95,
   fwd: new THREE.Vector3(), left: new THREE.Vector3(), up: new THREE.Vector3(), jt: {}, sp: {}, deadAt: 0, whyLast: '', ejWhy: '', promptOn: false, cy: 0, cpch: -.12, locks: [], lockC: null, lockP: 0, msT: 0, held: false, fx0: 0, fy0: 0, volleys: 0, bombs: [], bombT: 0, drops: 0, booms: 0, inp: { mx: 0, my: 0, sx: 0, lift: false, down: false, fire: false } };
 const JV = { scale: 1, vF: 22, vB: 9, vS: 12, acc: 2.4, turn: 1.5, turnIn: 5, up: 9, sink: 2.2, down: 10, vAcc: 3, rest: .55, crashV: 20, camD: 7.5, camH: 2.8, camK: 5, fov: 70,
-  gunCd: .09, jK: 60, jZ: .45, respawn: 6, holdT: .4, ctl: 0, ctl3: 3, ctlv: 0, flap: 0, flapV: 4.5, aimMin: -1.05, guns: 0, idleHold: 0, cruiseH: 3, carve: 2.4, glide: .8, cPitch: -.16, feel: 1, bombOn: 1, bombCd: .6, bombR: 4.5, bombP: 1.6, camS: .006, lockT: .45, lockCone: .2, lockR: 80, msN: 4, msCd: 1 };   /* ctl: 0 = scheme A, 1 = scheme B */
+  gunCd: .09, jK: 60, jZ: .45, respawn: 6, holdT: .4, ctl: 0, ctl3: 3, ctlv: 0, idlev: 0, flap: 0, flapV: 4.5, aimMin: -1.05, guns: 0, idleHold: 1, cruiseH: 3, carve: 2.4, glide: .8, cPitch: -.16, feel: 1, bombOn: 1, bombCd: .6, bombR: 4.5, bombP: 1.6, camS: .006, lockT: .45, lockCone: .2, lockR: 80, msN: 4, msCd: 1 };   /* ctl: 0 = scheme A, 1 = scheme B */
 try { const s = JSON.parse(localStorage.getItem('jax.jetv2') || 'null'); if (s) for (const k in JV) if (typeof s[k] === 'number') JV[k] = s[k]; } catch (e) {}
-if (JV.ctlv !== 2) { JV.ctl3 = 3; JV.ctlv = 2; }   /* (his D ask) one migration: D becomes the default even where C was saved */
+if (JV.ctlv !== 2) { JV.ctl3 = 3; JV.ctlv = 2; }
+if (JV.idlev !== 1) { JV.idleHold = 1; JV.idlev = 1; }   /* (his: "the jet is much better" -- it should stay at its height untouched) one migration: a saved SINK becomes HOLD */   /* (his D ask) one migration: D becomes the default even where C was saved */
 function jvSave() { try { localStorage.setItem('jax.jetv2', JSON.stringify(JV)); } catch (e) {} }
 const _jvA = new THREE.Vector3(), _jvB = new THREE.Vector3(), _jvC = new THREE.Vector3(), _jvU = new THREE.Vector3(), _jvL = new THREE.Vector3(), _jvF = new THREE.Vector3();
 // ---- the craft (local: +Z = nose, +X = its LEFT, +Y = up; the origin = the hull's centre)
@@ -327,7 +328,7 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const tog = (lbl, 
   cyc('JET CONTROLS', () => JV.ctl3, v => { JV.ctl3 = v; JETV.cy = JETV.yaw; JETV.cpch = -.12; JETV.locks.length = 0; }, ['A (left stick fly + turn, right thumb = up / strafe / guns)', 'B (drag = camera + reticle, hold = lock, let go = heat missiles)', 'C WAVE RUNNER (left stick = where to fly, like her run; right = camera / rise / fire)', 'D STRAFE (faces the camera; left stick fwd / back / slide; up = fire, slide down while firing = aim down)']);
   cyc('JET LIFT (D)', () => JV.flap, v => { JV.flap = v; }, ['HOLD (hold the middle = rise)', 'FLAP (tap the middle = a lift bump; it floats down)']);
   cyc('JET GUNS', () => JV.guns, v => { JV.guns = v; }, ['NOSE (twin miniguns)', 'ARM (her pistol, one-handed)', 'TURRET (auto, on the back)']);
-  cyc('JET IDLE (C)', () => JV.idleHold, v => { JV.idleHold = v; }, ['SINK (to a cruise height)', 'HOLD (its height)']);
+  cyc('JET IDLE (C / D)', () => JV.idleHold, v => { JV.idleHold = v; }, ['SINK (to a cruise height)', 'HOLD (its height; the default)']);
   if (typeof perfStep === 'function') for (const [l, k, st, lo, hi] of [['JET BOMB COOLDOWN (s)', 'bombCd', .05, .1, 3], ['JET BOMB RADIUS', 'bombR', .25, 1.5, 10], ['JET BOMB POWER', 'bombP', .1, .3, 4], ['JET B CAMERA SENS', 'camS', .001, .002, .02], ['JET B LOCK TIME (s)', 'lockT', .05, .1, 2], ['JET B LOCK CONE (rad)', 'lockCone', .02, .05, .6]])
     perfStep(l, () => JV[k], v => { JV[k] = v; jvSave(); }, st, lo, hi, v => (+v).toFixed(3), 'BIKE');
   const b = document.createElement('button'); b.textContent = 'JET: BACK TO ITS SPOT'; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (JETV.ride) jvEject(player, false); jvPark(false); }); perfRow('BIKE', b); }, 0);
