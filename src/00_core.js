@@ -35,7 +35,7 @@ const NET = { url: 'wss://robits-server.onrender.com', prefix: 'CY-', hz: 15, de
 /* BOT PLAYERS (12_bots.js): declared here, early, because the shot / blade / blast / KO hooks (03 / 04 / 09) read it -- a const read before its declaration = a blank page */
 const SLOW = { t: 0, k: .3 }; /* (12b) the death's slow-motion beat: real seconds left + the time scale -- read by 10's loop */
 const BOT = { n: 0, match: null, list: [], bul: [], diff: 'medium', youTeam: 0, youK: 0, youD: 0, shooter: null, lastBy: null, lastByT: 0, err: '' };
-const BUILD = 1258; // (build 179) the game is CYANIDE (his working title + her name)
+const BUILD = 1259; // (build 179) the game is CYANIDE (his working title + her name)
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -65,7 +65,7 @@ const MEMREL = { on: (() => { try { return localStorage.getItem('jax.memrel') !=
 // size (bitmaps are not canvas memory), never a canvas: a big decoded <img>/bitmap AND 07 texCap's 1K canvas are both swapped for it, the canvas
 // is zeroed (its backing store freed) and the old bitmap closed. Async + after the upload, so nothing waits on it; the GPU copy is untouched.
 // A re-upload later (dispose / needsUpdate) reads the bitmap: same pixels, flipY baked in (imageOrientation) so the texture's flipY goes false.
-function memRelease(t) { if (!MEMREL.on || !MEMSAFE.cap || !t || !t.userData || t.userData.memRel) return; const im = t.image, cap = MEMSAFE.cap;
+function memRelease(t) { if (!MEMREL.on || !MEMSAFE.cap || !t || !t.userData || t.userData.memRel || t.userData.noRel) return;   /* noRel: hero / character maps are never touched (07, build after 1258) */ const im = t.image, cap = MEMSAFE.cap;
   const isBmp = typeof ImageBitmap !== 'undefined' && im instanceof ImageBitmap, isImg = typeof HTMLImageElement !== 'undefined' && im instanceof HTMLImageElement,
     isCv = typeof HTMLCanvasElement !== 'undefined' && im instanceof HTMLCanvasElement && im.dataset && im.dataset.texcap; if (!(isBmp || isImg || isCv) || typeof createImageBitmap !== 'function') return;
   const w = im.width || im.naturalWidth, h = im.height || im.naturalHeight; if (!w || !h || (!isCv && !(Math.max(w, h) > cap))) return;
@@ -73,7 +73,8 @@ function memRelease(t) { if (!MEMREL.on || !MEMSAFE.cap || !t || !t.userData || 
   createImageBitmap(im, { resizeWidth: rw, resizeHeight: rh, resizeQuality: 'high', premultiplyAlpha: 'none', imageOrientation: t.flipY ? 'flipY' : 'none' }).then(bm => {
     if (t.image !== im) { bm.close(); return; } if (bm.width > rw) { bm.close(); return; } /* resize ignored: keep what we had */
     t.image = bm; if (t.source) t.source.data = bm; t.flipY = false; MEMREL.n++; MEMREL.saved += isCv ? w * h * 4 : (w * h - rw * rh) * 4; if (isCv) MEMREL.cv++;
-    if (isBmp && im.close) im.close(); if (isCv && !(im._refs = (im._refs || 1) - 1)) { im.width = im.height = 0; } }).catch(() => {}); }
+    /* (1258 black heroes) NEVER close() the old bitmap or zero the canvas: GLTFLoader hands the SAME decoded bitmap to several textures, and one not yet uploaded
+      (or re-uploaded) would read dead pixels = a black map. Dropping our reference is enough: the GC frees them once nothing else holds them. */ }).catch(() => {}); }
 { const D = Object.getOwnPropertyDescriptor(THREE.Texture.prototype, 'onUpdate'); if (!D || D.configurable !== false) Object.defineProperty(THREE.Texture.prototype, 'onUpdate', { configurable: true,
     get() { const own = this._onUpd; return own ? function (t) { try { own.call(this, t); } finally { memRelease(t); } } : memRelease; }, set(v) { this._onUpd = v; } }); }
 if (MEMSAFE.low) renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));

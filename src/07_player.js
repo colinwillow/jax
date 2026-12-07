@@ -937,14 +937,27 @@ const gltfLoader = new GLTFLoader().setDRACOLoader(draco);
 // texture but came back without a map gets it reloaded (the parser's caches cleared, up to 3 tries, 0.8 / 1.6 / 2.4 s apart) and put back (clones + bots
 // share the material, so they're fixed too). TEXFIX.miss / fixed / failed show on the FPS chip ('tex miss').
 const TEXFIX = { miss: 0, fixed: 0, failed: 0 };
+// HERO MAP PROBE (1258, his: "picked a player, went in game, black again, no textures"): a hero / character model's textures are marked noRel (00 MEMREL never
+// touches them) and every base map is probed as it loads -- drawn into an 8 x 8 canvas (after a red test pixel proves the canvas itself still draws, iOS's
+// canvas cap) -- and a BLACK one is re-decoded from the GLB and its pixels put back into the SAME texture (every clone / x-ray copy shares it). Chip: hero maps.
+const HEROMAP = { ok: 0, black: 0, refetched: 0, unk: 0 };
+function mapBlack(im) { try { if (!im || !(im.width || im.naturalWidth)) return true; const c = mapBlack.c || (mapBlack.c = document.createElement('canvas')); c.width = c.height = 8;
+  const g = c.getContext('2d', { willReadFrequently: true }); if (!g) return null; g.fillStyle = '#f00'; g.fillRect(0, 0, 8, 8); const r = g.getImageData(0, 0, 1, 1).data; if (r[0] < 200) return null; /* the probe canvas itself is dead: unknown */
+  g.clearRect(0, 0, 8, 8); g.drawImage(im, 0, 0, 8, 8); const d = g.getImageData(0, 0, 8, 8).data; let mx = 0; for (let i = 0; i < d.length; i += 4) mx = Math.max(mx, d[i], d[i + 1], d[i + 2]); return mx < 6; } catch (e) { return null; } }
+function heroMapCheck(gltf) { const P = gltf && gltf.parser, J = P && P.json; if (!gltf || !gltf.scene) return; const todo = [], seen = new Set();
+  gltf.scene.traverse(o => { for (const m of o.material ? [].concat(o.material) : []) { if (!m) continue; for (const k in m) { const t = m[k]; if (t && t.isTexture) t.userData.noRel = 1; }
+    if (!m.map || seen.has(m.map)) continue; seen.add(m.map); const b = mapBlack(m.map.image); if (b === null) { HEROMAP.unk++; continue; } if (!b) { HEROMAP.ok++; continue; }
+    HEROMAP.black++; const a = J && P.associations && P.associations.get(m), mi = a && a.materials, md = mi != null && J.materials ? J.materials[mi] : null, bt = md && md.pbrMetallicRoughness && md.pbrMetallicRoughness.baseColorTexture;
+    if (bt) todo.push({ m, bt, tex: m.map }); } });
+  if (todo.length) { console.warn('[heromap] black base maps:', todo.length); texFixTry(todo, P, 0); } return todo.length; }
 function texFixCheck(gltf) { const P = gltf && gltf.parser, J = P && P.json; if (!J || !J.materials || !gltf.scene) return; const todo = [];
   gltf.scene.traverse(o => { for (const m of o.material ? [].concat(o.material) : []) { if (!m || m.map || todo.some(t => t.m === m)) continue; const a = P.associations && P.associations.get(m), mi = a && a.materials; if (mi == null) continue;
     const md = J.materials[mi], bt = md && md.pbrMetallicRoughness && md.pbrMetallicRoughness.baseColorTexture; if (bt) todo.push({ m, bt }); } });
   if (!todo.length) return; TEXFIX.miss += todo.length; console.warn('[texfix] missing base maps:', todo.length); texFixTry(todo, P, 0); return todo.length; }
 function texFixTry(todo, P, k) { setTimeout(async () => { try { if (P.cache && P.cache.removeAll) P.cache.removeAll(); P.textureCache = {}; P.sourceCache = {}; } catch (e) {}
-  for (const t of todo) { if (t.done) continue; const params = {}; try { await P.assignTexture(params, 'map', t.bt, THREE.SRGBColorSpace); } catch (e) {} if (params.map) { t.m.map = params.map; t.m.needsUpdate = true; t.done = 1; TEXFIX.fixed++; } }
+  for (const t of todo) { if (t.done) continue; const params = {}; try { await P.assignTexture(params, 'map', t.bt, THREE.SRGBColorSpace); } catch (e) {} if (params.map && t.tex) { if (mapBlack(params.map.image) === true) continue; t.tex.image = params.map.image; t.tex.needsUpdate = true; t.done = 1; HEROMAP.refetched++; } else if (params.map) { t.m.map = params.map; t.m.needsUpdate = true; t.done = 1; TEXFIX.fixed++; } }
   const left = todo.filter(t => !t.done); if (left.length && k < 2) texFixTry(left, P, k + 1); else if (left.length) { TEXFIX.failed += left.length; console.warn('[texfix] still missing after retries:', left.length); } }, 800 * (k + 1)); }
-{ const ld = gltfLoader.load.bind(gltfLoader); gltfLoader.load = function (url, onLoad, onProg, onErr) { return ld(url, g => { let miss = 0; try { miss = texFixCheck(g); } catch (e) {} if (onLoad) onLoad(g);
+{ const ld = gltfLoader.load.bind(gltfLoader); gltfLoader.load = function (url, onLoad, onProg, onErr) { return ld(url, g => { let miss = 0; try { miss = texFixCheck(g) || 0; } catch (e) {} try { if (/models\/characters\//.test(url) || TEXCAP.keep.test(url)) miss += heroMapCheck(g) || 0; } catch (e) {} if (onLoad) onLoad(g);
     /* (crash build) nothing reads the parser after load: drop its caches so the decoded full-size <img>s are not pinned for the page's life (a retry keeps them) */
     if (!miss && g.parser) setTimeout(() => { try { const P = g.parser; P.cache && P.cache.removeAll(); P.textureCache = {}; P.sourceCache = {}; } catch (e) {} }, 4000); }, onProg, onErr); }; }
 // TEXTURE CAP (frame-rate pass, his: "we have 2K textures but 1K is often enough"): every loaded model's maps over TEXCAP.max are redrawn at
