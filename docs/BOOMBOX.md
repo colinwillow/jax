@@ -143,3 +143,8 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
 - **THROW MODE** (perf): THROW (default), AUTO (the swap throws at once, her quick toss at the aim), SKY DROP (it falls out of the sky onto the aim point).
 - **Perf MISC.** LEFT STACK (PEZ / OLD), CAMERA BUTTON, THROW MODE, THROW SELECT.
 - **Future (not built):** press-and-hold a stack item to open a sub-menu "bin" (e.g. projectiles), for when the stack gets too tall.
+- **SMART left column** (build 1316, his overlap shots):
+  - Every live left element is an obstacle: each power-up rail button, the camera, the goggles, the bars and the gun label. The stack's slots go bottom-up in the gaps between them.
+  - Out of room: BIKE + JET fold into one VEHICLE slot (tap = the last used, hold = switch, label "BIKE ▴▾" / "JET ▴▾").
+  - Still out of room: the column moves just right of the obstacles.
+  - Perf DEBUG: "left overlap N px" (0 = clean). LEFT STACK: SMART (default) / PEZ (1303) / OLD.
