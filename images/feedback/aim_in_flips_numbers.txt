@@ -1,0 +1,12 @@
+AIM IN FLIPS: RIDE BODY. Headless side flips (the kind that keeps spinning while she fires), sampled every frame while the flip turns (not its settle).
+What held the arms on the world aim: the aim layers in the pose window solve the gun arms in WORLD space (AFT "aim through flips", dualAim / dualReady,
+the one-hand pistol, gunArmAim) and, for the RPG, rpgRestIK after it. Now the arms' local rotations are snapshotted as the animation left them before the
+window and blended back after it: in over 0.08 s for any flip / roll / mount flip, out over 0.15 s (aimed again) when it ends. A straight jump is untouched.
+RESULT: each arm bone's final rotation vs the animation's (the snapshot), worst over the whole spin:
+  firing: dual 0.02 deg, pistol 0.03, uzi 0.03, rifle 0.03, mg 0.02, rpg 0.03          calm: dual 0.00 (0.03), pistol 0, uzi 0, rifle 0, mg 0, rpg 0 (37.7 before the rpgRestIK gate)
+  -> the arm-to-torso relation is exactly the tuck animation's: its own swing over the spin is 9-17 deg (the clip's motion, not the aim).
+  arm turn per body turn (0 = rides the body, 1 = held on the world): RIDE 0.03-0.10 on every weapon (the clip's own motion).
+Mid-flip shots: still down the camera line from the real gun's muzzle (unchanged); the arms are not snapped back.
+Frames: aim_in_flips_frames.png (side view, front flip frozen near upside down: RIDE dual, RIDE pistol, old HOLD dual, old HOLD pistol). The headless freeze did
+  not hold her inverted in every shot (the 2nd + 3rd caught her near upright); the 1st (RIDE dual: the guns tucked along her body) and 4th (old HOLD pistol: the
+  arm out level, held on the aim) show the difference.

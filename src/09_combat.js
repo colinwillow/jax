@@ -811,7 +811,7 @@ const _rrF = new THREE.Vector3(), _rrA = new THREE.Vector3(), _rrP = new THREE.V
    on the move), the left shoulder comes forward, the tube keeps pointing ahead (it rides the right shoulder's move, not its turn), then BOTH hands are
    IK'd onto their grips with each elbow out to its own side: the front hand reaches the tube in FRONT of the chest, never across it. All by restUp. */
 const _rrS0 = new THREE.Vector3(), _rrS1 = new THREE.Vector3(), _rrUp = new THREE.Vector3(0, 1, 0), _rrWq = new THREE.Quaternion(), _rrPq = new THREE.Quaternion();
-function rpgRestIK() { const P = player, B = typeof wrBones === 'function' ? wrBones() : null;
+function rpgRestIK() { if (typeof AFR !== 'undefined' && AFR.on && AFR.k > .01) return; /* (AFR) in a flip the arms + the tube ride her body: no world-held rest pose */ const P = player, B = typeof wrBones === 'function' ? wrBones() : null;
   /* the turn is applied ON TOP of the clip each frame -- where a clip leaves the Hips' rotation alone it would COMPOUND (measured: STRETCH spun past 90 deg):
      last frame's turned value still there = put the un-turned one back first */
   if (B && B.Hips.userData.rrPost && B.Hips.quaternion.equals(B.Hips.userData.rrPost)) B.Hips.quaternion.copy(B.Hips.userData.rrPre); if (B) B.Hips.userData.rrPost = null;
@@ -1927,6 +1927,24 @@ function flipArmAim(dt) { const P = player, rc = RECS[charId];
     if (AFT.k > .9) { HA.getWorldPosition(_afH); FA.getWorldPosition(_afE); const dh = afSegDist(_afH, hips, chest, _afT), de = afSegDist(_afE, hips, chest, _afT); if (Math.min(dh, de) < AFT.minClr) { AFT.minClr = Math.min(dh, de); AFT.minWho = dh < de ? 'hand' : 'elbow'; } } } }
 setTimeout(() => { const b = document.createElement('button'), l = () => b.textContent = 'AIM THROUGH FLIPS: ' + (AFT.on ? 'ON' : 'OFF'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); AFT.on = !AFT.on; try { localStorage.setItem('jax.aft', AFT.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); if (window.JAX) { window.JAX.AFT = AFT; window.JAX.flipStart = flipStart; window.JAX.pistol = pistol; window.JAX.pistolL = pistolL; window.JAX.setWeapon = setWeapon; window.JAX.WEAPONS = WEAPONS; } }, 0);
+// (his, Dec 7: "when you're dual wielding and you jump and she rolls / flips, her arms and guns stay pointing forward and don't rotate with her body")
+// AIM IN FLIPS: RIDE BODY. The aim layers (aimChest, gunArmAim, dualAim / dualReady, the one-hand pistol, AFT above) solve the gun arms in WORLD space, so
+// in a flip the body spun round arms held on the aim line. Now: the arms' LOCAL rotations are snapshotted as the animation left them (the tuck), right
+// before the pose window (10: flipRideSnap), and after the last aim layer (flipRideApply) they are blended back onto that snapshot by AFR.k -- in for any
+// flip / roll / mount flip (AFR.inT .08 s), out once it ends (AFR.outT .15 s, aimed again): the arms ride her body through the turn. The left pistol (placed
+// by matrix from its hand) takes the hand's change. Shots still go down the camera line. HOLD AIM = the old way. A straight jump: nothing changes.
+const AFR = { on: true, k: 0, inT: .08, outT: .15, snap: [], bones: null }; try { if (localStorage.getItem('jax.afr') === '0') AFR.on = false; } catch (e) {}
+function afrBones() { const L = []; for (const n of ['RightShoulder', 'RightArm', 'RightForeArm', 'RightHand', 'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand']) if (B[n]) L.push(B[n]); return L; }
+function afrWant() { const P = player; return AFR.on && !selecting && !!model && (!!P.aflip || P.rollT > 0 || (typeof flipMountActive === 'function' && flipMountActive())); }
+function flipRideSnap(dt) { AFR.k = afrWant() ? Math.min(1, AFR.k + dt / AFR.inT) : Math.max(0, AFR.k - dt / AFR.outT); if (AFR.k <= 0) return; const L = AFR.bones = afrBones();
+  for (let i = 0; i < L.length; i++) (AFR.snap[i] || (AFR.snap[i] = new THREE.Quaternion())).copy(L[i].quaternion); }
+const _afrM = new THREE.Matrix4(), _afrM2 = new THREE.Matrix4();
+function flipRideApply() { if (AFR.k <= 0 || !AFR.bones) return; const L = AFR.bones, e = AFR.k * AFR.k * (3 - 2 * AFR.k), lh = B.LeftHand, dual = weapon() === 'dual' && pistolL.visible && lh;
+  if (dual) { lh.updateMatrixWorld(true); _afrM.copy(lh.matrixWorld); }
+  for (let i = 0; i < L.length; i++) L[i].quaternion.slerp(AFR.snap[i], e); model.updateMatrixWorld(true);
+  if (dual) { _afrM2.copy(_afrM).invert().premultiply(lh.matrixWorld); pistolL.matrix.premultiply(_afrM2); pistolL.matrixWorldNeedsUpdate = true; } }   /* the reflected left gun rides its hand */
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'AIM IN FLIPS: ' + (AFR.on ? 'RIDE BODY (arms turn with her)' : 'HOLD AIM (old: arms held on the aim)'); lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); AFR.on = !AFR.on; try { localStorage.setItem('jax.afr', AFR.on ? '1' : '0'); } catch (er) {} lb(); }); perfRow('PLAYER & MOVES', b); }, 0);
 function dualTick() { const on = weapon() === 'dual' && model && !selecting && pistol.visible && pisHome === handBone();
   pistolL.visible = on; if (!on) { if (!pisOneUse()) player.dualK = 0; player.dualR = 0; return; } /* (906) NOT while the one-hand pistol owns dualK: zeroing it every frame pinned that hold at one damp step (.36) -- the arm ~30 % up, the clip's RIFLE grip showing */ const rec = RECS[charId]; if (!rec || !rec.restMQ) return; dualReady(player.dtLast || .016); dualAim(player.dtLast || .016); flourishArm(); celeArm(); /* (the swap flourish's arm + the kill celebration's (12c), before the mirror) */
   if (!rec.dualB) { rec.dualB = DUALARM.map(([r, l]) => { let R = null, L = null; rec.scene.traverse(o => { if (o.isBone && o.name.endsWith(r)) R = o; if (o.isBone && o.name.endsWith(l)) L = o; }); return [R, L]; }).filter(p => p[0] && p[1]); }
