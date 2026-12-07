@@ -18,7 +18,13 @@ const COVER = { on: (() => { try { return localStorage.getItem('jax.acover') !==
   near: .7, stay: .25, lowMin: .7, lowMax: 1.5, full: 2.0, edge: .6, fast: .5, away: 1.2, every: .1, enterN: 2, exitN: 2, hold: .35,
   kIn: 10, kOut: 14, kCut: 30, popIn: 18, popOut: 8, leanOut: .3, leanMax: .95, leanRoll: .16, camSide: .32, camDown: .22, camK: 4, camLean: .15,
   kind: null, cand: null, nIn: 0, nOut: 0, t: 0, k: 0, pk: 0, holdT: 0, ck: 0, n: new THREE.Vector3(), tg: new THREE.Vector3(), lip: 0, es: 0, d: 0, drop: 0,
-  hx: 0, hz: 0, tall: 1.8, near3: [], stat: '' };
+  hx: 0, hz: 0, tall: 1.8, near3: [], stat: '', cx: 0, cy: 0, camEase: 10, t3: true, skipOn: true, skipped: 0, wallHits: 0 };
+// (his, on 1262) THE WALL MAGNET: at a wall EDGE she is walked softly onto a cover spot (MAG.gap off the face, MAG.inset inside the edge) and HELD there -- a
+// small stick move does not break it; a clear push (over MAG.brk, scaled by MAG.strength), a sprint, a jump / dodge do, and then it stays off for MAG.cool s.
+// While held the camera looks further round the edge (MAG.cam). Movement is only touched while held (the stick's small moves are eaten, a soft walk to the
+// spot): walking away breaks it at once -- not sticky like Gears. Perf: COVER MAGNET ON / OFF, MAGNET STRENGTH, MAGNET RANGE.
+const MAG = { on: (() => { try { return localStorage.getItem('jax.cmag') !== '0'; } catch (e) { return true; } })(), strength: (() => { try { return +(localStorage.getItem('jax.cmagS') || .6); } catch (e) { return .6; } })(),
+  range: (() => { try { return +(localStorage.getItem('jax.cmagR') || 1.1); } catch (e) { return 1.1; } })(), gap: .42, inset: .3, brk: .35, cool: .8, cam: .25, held: false, coolT: 0, spot: new THREE.Vector3() };
 const _cvA = new THREE.Vector3(), _cvB = new THREE.Vector3(), _cvF = [new THREE.Vector3(), new THREE.Vector3()], _cvP = new THREE.Vector3(), _cvR = new THREE.Vector3();
 // the bullets' solids near him (cells + STATIC boxes), without the street plane (the probes stay above his feet)
 function cvSolid(x, y, z) { if (cellAt(x, y, z)) return true; for (const b of COVER.near3) if (x > b.min.x && x < b.max.x && y > b.min.y && y < b.max.y && z > b.min.z && z < b.max.z) return true; return false; }
@@ -27,18 +33,18 @@ function cvFlowCut(P) { return !P.grounded || P.slideT > 0 || P.rollT > 0 || P.f
 // one probe pass: the nearest face in 8 directions at waist height, its height at him, and (a full wall) the nearest vertical edge
 function cvProbe(P) { const x = P.pos.x, y = P.pos.y, z = P.pos.z, A = COVER; A.near3.length = 0;
   for (const b of STATIC) if (b.max.x > x - 3 && b.min.x < x + 3 && b.max.z > z - 3 && b.min.z < z + 3 && b.max.y > y && b.min.y < y + 2.6) A.near3.push(b);
-  let bd = 9, bx = 0, bz = 0; const wy = y + .55, R = A.near + (A.kind ? A.stay : 0);   /* hysteresis: once in, it holds a little further out */
+  let bd = 9, bx = 0, bz = 0; const wy = y + .55, RL = A.near + (A.kind ? A.stay : 0), R = Math.max(RL, MAG.on && MAG.coolT <= 0 ? MAG.range : 0);   /* a wall edge is looked for out to the magnet's range */   /* hysteresis: once in, it holds a little further out */
   for (let a = 0; a < 8; a++) { const dx = Math.sin(a * Math.PI / 4), dz = Math.cos(a * Math.PI / 4);
     for (let t = .1; t <= R + .05 && t < bd; t += .05) if (cvSolid(x + dx * t, wy, z + dz * t)) { bd = t; bx = dx; bz = dz; break; } }
   if (bd > R + .05) return null;
   const qx = x + bx * (bd + .08), qz = z + bz * (bd + .08); let h = .4; while (h < A.full + .05 && cvSolid(qx, y + h, qz)) h += .05;
   const c = { kind: null, nx: -bx, nz: -bz, d: bd, lip: h, es: 0, tx: 0, tz: 0 };
-  if (h >= A.lowMin && h <= A.lowMax) { c.kind = 'LOW'; return c; }
+  if (h >= A.lowMin && h <= A.lowMax) { if (bd > RL + .05) return null; c.kind = 'LOW'; return c; }
   if (h < A.full) return null;
   let best = 9; for (const sd of [1, -1]) { const tx = -bz * sd, tz = bx * sd;   /* along the face */
     for (let s = .1; s <= A.edge + .1; s += .05) { if (cvSolid(qx + tx * s, y + 1.2, qz + tz * s)) continue;
       if (s < best && !cvSolid(x + tx * (s + .3), y + 1.2, z + tz * (s + .3)) && !cvSolid(x + bx * (bd + .2) + tx * (s + .35), y + 1.2, z + bz * (bd + .2) + tz * (s + .35))) { best = s; c.tx = tx; c.tz = tz; } break; } }
-  if (best > A.edge + .1) return null; c.kind = 'CORNER'; c.es = best; return c; }
+  if (best > A.edge + .1) return null; if (bd > RL + .05 && !(MAG.on && MAG.coolT <= 0)) return null; c.kind = 'CORNER'; c.es = best; return c; }
 // (10 update, after the clips + grIK) detection on its clock, the hysteresis, the pose
 function coverTick(P, dt) { const A = COVER; if (!model) return;
   const hv = Math.hypot(P.vel.x, P.vel.z), shoot = !!(P.aimNow || input.firing || P.fireCd > -.25);
@@ -48,7 +54,9 @@ function coverTick(P, dt) { const A = COVER; if (!model) return;
   else if ((A.t -= dt) <= 0) { A.t = A.every; const c = cvProbe(P);
     if (c && (!A.kind || c.kind === A.kind)) { A.nOut = 0; if (!A.kind) { A.nIn = A.cand && A.cand.kind === c.kind ? A.nIn + 1 : 1; A.cand = c; if (A.nIn >= A.enterN) { A.kind = c.kind; A.pk = shoot ? 1 : 0; } } }
     else { A.nIn = 0; A.cand = null; if (A.kind && ++A.nOut >= A.exitN) A.kind = null; }
-    if (c && c.kind === A.kind) { A.n.set(c.nx, 0, c.nz); A.tg.set(c.tx, 0, c.tz); A.lip = c.lip; A.es = c.es; A.d = c.d; } }
+    if (c && c.kind === A.kind) { A.n.set(c.nx, 0, c.nz); A.tg.set(c.tx, 0, c.tz); A.lip = c.lip; A.es = c.es; A.d = c.d;
+      if (c.kind === 'CORNER') MAG.spot.set(P.pos.x - c.nx * (c.d - MAG.gap) + c.tx * (c.es - MAG.inset), P.pos.y, P.pos.z - c.nz * (c.d - MAG.gap) + c.tz * (c.es - MAG.inset)); } }
+  MAG.coolT = Math.max(0, MAG.coolT - dt); if (A.kind !== 'CORNER' || cut) MAG.held = false;
   A.k = damp(A.k, A.kind ? 1 : 0, A.kind ? A.kIn : cut ? A.kCut : A.kOut, dt); if (A.k < .002) { A.k = 0; A.kind = A.kind || null; }
   A.holdT = shoot ? A.hold : Math.max(0, A.holdT - dt); const pop = shoot || A.holdT > 0 ? 1 : 0; A.pk = damp(A.pk, pop, pop ? A.popIn : A.popOut, dt);
   // the hit volume (covIn): crouched under the lip / leaned out with him
@@ -62,8 +70,8 @@ const _cvQ = new THREE.Quaternion();
 function coverPose(P, k, lean) { const A = COVER, B = wrBones(), rc = RECS[charId]; if (!B) return; model.updateMatrixWorld(true);
   // the turn: back to the wall (facing away from it), blended to his aim while he fires
   const away = Math.atan2(A.n.x, A.n.z), tgt = A.pk > .001 ? away + angDelta(P.yaw, away) * A.pk : away;
-  B.LeftFoot.getWorldPosition(_cvF[0]); B.RightFoot.getWorldPosition(_cvF[1]);   /* the clip's feet, kept */
-  model.rotation.y += angDelta(tgt, P.yaw) * k;
+  model.rotation.y += angDelta(tgt, P.yaw) * k; model.updateMatrixWorld(true);
+  B.LeftFoot.getWorldPosition(_cvF[0]); B.RightFoot.getWorldPosition(_cvF[1]);   /* the clip's feet AFTER the turn (taken before it, the IK crossed his legs back to the unturned spots: 'her leg turns around') */
   const cy = Math.cos(P.yaw), sy = Math.sin(P.yaw);
   if (A.lipKind === 'LOW') {   /* the crouch: his head under the lip (A.drop measured standing), out as he pops up */
     if (!A.drop || A.dropFor !== charId) { const hy = rc && rc.head ? rc.head.getWorldPosition(_cvA).y - P.pos.y : 1.5, hip = B.Hips.getWorldPosition(_cvB).y - P.pos.y;
@@ -86,15 +94,29 @@ function coverMuzzle(m) { const A = COVER, P = player; if (A.k < .05 || !A.lipKi
 function covIn(p) { const P = player, A = COVER, x = A.k > 0 ? A.hx : P.pos.x, z = A.k > 0 ? A.hz : P.pos.z, tall = A.k > 0 ? A.tall : BOTX.tall;
   return p.y > P.pos.y - .05 && p.y < P.pos.y + tall && Math.hypot(p.x - x, p.z - z) < BOTX.r; }
 // (10 camera, after the chase cam's lookAt) the eased nudge: translation only, along the camera's own right / up
-function coverCam(P, dt) { const A = COVER, want = A.cam && A.lipKind ? A.k : 0; A.ck = damp(A.ck, want, A.camK, dt); if (A.ck < .002) return;
-  _cvR.setFromMatrixColumn(camera.matrixWorld, 0); let side = 1, down = A.camDown;
-  if (A.lipKind === 'CORNER') { side = Math.sign(_cvR.x * A.tg.x + _cvR.z * A.tg.z) || 1; down = 0; }
-  camera.position.addScaledVector(_cvR, side * (A.camSide + (A.lipKind === 'CORNER' ? A.camLean * A.pk : 0)) * A.ck); camera.position.y -= down * (1 - A.pk) * A.ck; camera.updateMatrixWorld(); }
+// (his, on 1262: 'going from cover on the left to cover on the right the camera adjusts without easing at all') ONE writer, the offset itself eased (A.cx / A.cy,
+// rate camEase ~ .3 s): a side swap, an enter, an exit, a peek all glide -- the side's sign is never multiplied in raw any more
+function coverCam(P, dt) { const A = COVER, want = A.cam && A.lipKind ? A.k : 0; _cvR.setFromMatrixColumn(camera.matrixWorld, 0); let tx = 0, ty = 0;
+  if (want > 0) { if (A.lipKind === 'CORNER') { const side = Math.sign(_cvR.x * A.tg.x + _cvR.z * A.tg.z) || 1; tx = side * (A.camSide + A.camLean * A.pk + (MAG.held ? MAG.cam : 0)) * want; }
+    else { tx = A.camSide * want; ty = A.camDown * (1 - A.pk) * want; } }
+  A.cx = damp(A.cx, tx, A.camEase, dt); A.cy = damp(A.cy, ty, A.camEase, dt); A.ck = Math.abs(A.cx) + Math.abs(A.cy); if (A.ck < .002) return;
+  camera.position.addScaledVector(_cvR, A.cx); camera.position.y -= A.cy; camera.updateMatrixWorld(); }
+// (10 update, after the wishes are made) the magnet: held = the stick's small moves are eaten and she is walked softly onto the spot
+function coverMagnet(P, wish, dt) { const A = COVER; if (!MAG.on || A.kind !== 'CORNER' || A.k < .3 || cvFlowCut(P)) { MAG.held = false; return; }
+  const m = Math.hypot(wish.x, wish.z), brk = MAG.brk + .5 * MAG.strength; if (m > brk) { if (MAG.held) MAG.coolT = MAG.cool; MAG.held = false; return; }   /* a clear push: off */
+  MAG.held = true; const dx = MAG.spot.x - P.pos.x, dz = MAG.spot.z - P.pos.z, d = Math.hypot(dx, dz);
+  if (d < .04) { wish.set(0, 0, 0); return; } const g = Math.min(1, d * (1.5 + 2.5 * MAG.strength)) * .6; wish.set(dx / d * g, 0, dz / d * g); }
+// (09 updateBullets) a shot fired from cover: how far from its origin it ignores the cover piece's solids (0 = not a cover shot)
+function coverShotR() { const A = COVER; A.shots = (A.shots || 0) + 1; return A.k > .05 && A.lipKind ? (A.skipOn ? A.d + 1.2 : -1) : 0; }   /* -1 = a cover shot, skip off (debug) */
 setTimeout(() => {
-  if (typeof perfRow === 'function') for (const [key, lsk, lbl] of [['on', 'jax.acover', 'AUTO COVER'], ['cam', 'jax.ccam', 'COVER CAMERA']]) { const b = document.createElement('button'), l = () => b.textContent = lbl + ': ' + (COVER[key] ? 'ON' : 'OFF'); l();
-    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); COVER[key] = !COVER[key]; try { localStorage.setItem(lsk, COVER[key] ? '1' : '0'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }
-  if (window.JAX) window.JAX.cover = { COVER, probe: () => cvProbe(player), covIn,
+  if (typeof perfRow === 'function') for (const [key, lsk, lbl, O = COVER] of [['on', 'jax.acover', 'AUTO COVER'], ['cam', 'jax.ccam', 'COVER CAMERA'], ['on', 'jax.cmag', 'COVER MAGNET', MAG]]) { const b = document.createElement('button'), l = () => b.textContent = lbl + ': ' + (O[key] ? 'ON' : 'OFF'); l();
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); O[key] = !O[key]; try { localStorage.setItem(lsk, O[key] ? '1' : '0'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }
+  if (typeof perfRow === 'function') for (const [key, lsk, lbl, vals, f] of [['strength', 'jax.cmagS', 'MAGNET STRENGTH', [.3, .6, .9], v => v < .45 ? 'LIGHT' : v < .75 ? 'MEDIUM' : 'STRONG'], ['range', 'jax.cmagR', 'MAGNET RANGE', [.8, 1.1, 1.5], v => v.toFixed(1) + ' m']]) {
+    const b = document.createElement('button'), l = () => b.textContent = lbl + ': ' + f(MAG[key]); l();
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const i = vals.findIndex(v => Math.abs(v - MAG[key]) < 1e-3); MAG[key] = vals[(i + 1) % vals.length]; try { localStorage.setItem(lsk, String(MAG[key])); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }
+  if (window.JAX) window.JAX.cover = { COVER, MAG, probe: () => cvProbe(player), covIn,
     // (headless frames) a half wall + a tall wall with a corner, as STATIC boxes with meshes, beside a spot
+    testCells(x0, z0, x1, z1, h) { let n = 0; for (let i = Math.floor(x0 / CELL); i < Math.ceil(x1 / CELL); i++) for (let k = Math.floor(z0 / CELL); k < Math.ceil(z1 / CELL); k++) for (let j = 0; j < Math.round(h / CELL); j++) { addCell(i, j, k, 0x8a7f96, 1, 'base'); n++; } return n; },
     testWalls(x, z) { const mk = (x0, y0, z0, x1, y1, z1, col) => { STATIC.push({ min: new THREE.Vector3(x0, y0, z0), max: new THREE.Vector3(x1, y1, z1), m: null, hw: 1, surf: 'concrete' });
       const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), new THREE.MeshStandardMaterial({ color: col, roughness: .85 })); m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); m.castShadow = m.receiveShadow = true; scene.add(m); };
       mk(x - 2, 0, z + .6, x + 2, 1.1, z + 1.0, 0x8a8494); mk(x + 4, 0, z + .6, x + 7, 3, z + 1.0, 0x6a6478); } };

@@ -395,7 +395,7 @@ function wrLimb(up, mid, end, target, pole, k) {
 const _wrIkW = (v, out) => out.copy(v).applyMatrix4(GFROOT.matrixWorld); // her local frame -> the world (identity in FLAT)
 const _wrIkD = (v, out) => out.copy(v).transformDirection(GFROOT.matrixWorld);
 const _wrPt = new THREE.Vector3(), _wrPl = new THREE.Vector3(), _wrTw = new THREE.Vector3(), _wrPw = new THREE.Vector3();
-function wrIK(dt) { wrMantleIK(dt); hlIK(); /* (build 438) the hard landing's crouch */ const P = player, W = P.wr, on = !!(W && W.kind === 'cling') && !P.kd && !P.aflip;
+function wrIK(dt) { wrMantleIK(dt); hlIK(); /* (build 438) the hard landing's crouch */ const P = player, W = P.wr, on = !!(W && W.kind === 'cling') && !P.kd && !P.aflip && !P.grounded && !(typeof COVER !== 'undefined' && COVER.k > .05); /* (his, on 1262) the wall perch is AIRBORNE only: never on the ground, never in cover */
   P.wrPerchK = clamp((P.wrPerchK || 0) + (on ? dt : -dt) / WR.perchInT, 0, 1); const e = P.wrPerchK, k = e * e * (3 - 2 * e);
   if (on) { P.wrPerchN = [W.nx, W.nz]; P.wrPerchS = W.ph === 'slide' ? Math.min(1, (P.wrPerchS || 0) + dt / .3) : Math.max(0, (P.wrPerchS || 0) - dt / .3); }
   if (k < .002 || !model || !P.wrPerchN) return; const B = wrBones(); if (!B) return;

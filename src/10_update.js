@@ -73,7 +73,7 @@ function update(dt) {
   { const L = wish.length(); if (L > .02 && L < LOCO.minMove) wish.multiplyScalar(LOCO.minMove / L); } // never slower than a real walk
   if (ADS.k > .01) wish.multiplyScalar(1 - (1 - ADS.move) * ADS.k); if (SCOPE.k > .01) wish.multiplyScalar(1 - .6 * scopeE()); /* (build 891) a slow walk down the scope */ // (build 188) she slows a little down the sights
   heroTick(P, dt); /* (916) the hero landing's camera dip + crack decals */
-  if (hlTick(P, dt) || P.mstunT > clock) wish.set(0, 0, 0); /* (L) MELEE HITSTUN: caught in a string */ /* (build 438) the HARD LANDING's recovery: the stick held for HLAND.dur s (07b) */
+  if (hlTick(P, dt) || P.mstunT > clock) wish.set(0, 0, 0); coverMagnet(P, wish, dt); /* (07e) THE WALL MAGNET: at a wall edge, held against small stick moves */ /* (L) MELEE HITSTUN: caught in a string */ /* (build 438) the HARD LANDING's recovery: the stick held for HLAND.dur s (07b) */
   let aimNow = false; player.aimNow = false;
   if (input.aiming) { aimW.copy(camR).multiplyScalar(input.aim.x).addScaledVector(camF, input.aim.y).normalize(); aimNow = true; }
   if (TPS.on && !selecting) tpsTarget(); // (build 187) where the crosshair really points: a ray from the camera into the world

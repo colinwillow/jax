@@ -535,8 +535,8 @@ function ptypeTick(dt) { /* (2) the RAIL CHARGE: a wind-up while the trigger is 
   for (const U of bullets) if (U.pt === 'plasma' && U.m.visible) { U.age2 = (U.age2 || 0) + dt; U.m.rotation.z += dt * 18; const s = 1 + .18 * Math.sin(U.age2 * 40); U.m.scale.x = U.m.scale.y = U.bs * s; } }
 function ptSnd(k, what, p = null, h = null) { if (typeof sfxGun === 'function') { try { sfxGun(k, what, p ? { d: p.distanceTo(player.pos), mat: typeof h === 'string' ? h.replace(/^block_/, '') : undefined } : undefined); return true; } catch (e) {} } return false; }
 // a hitscan line: steps through bulletHit, impact FX at each hit; pierce = enemies / blocks it passes through before it stops
-function ptTrace(from, dir, R, dmg, pierce, onHit) { const p = from.clone(), st = dir.clone().multiplyScalar(.2); let n = Math.ceil(R / .2), left = pierce;
-  for (let s = 0; s < n; s++) { p.add(st); const h = bulletHit(p, dir, dmg); if (!h) continue; IMPMUTE = typeof sfxGun === 'function' ? 1 : 0; try { impactFx(p.clone(), dir, h); } finally { IMPMUTE = 0; } onHit(p.clone(), h);
+function ptTrace(from, dir, R, dmg, pierce, onHit) { const p = from.clone(), st = dir.clone().multiplyScalar(.2); let n = Math.ceil(R / .2), left = pierce; const cvR = typeof coverShotR === 'function' ? Math.max(0, coverShotR()) : 0; /* (07e) a hitscan shot from cover ignores the cover piece too */
+  for (let s = 0; s < n; s++) { p.add(st); if (cvR && p.distanceToSquared(from) < cvR * cvR && cvSolid(p.x, p.y, p.z)) { COVER.skipped++; continue; } const h = bulletHit(p, dir, dmg); if (!h) continue; IMPMUTE = typeof sfxGun === 'function' ? 1 : 0; try { impactFx(p.clone(), dir, h); } finally { IMPMUTE = 0; } onHit(p.clone(), h);
     if (left > 0 && h !== 'ground' && h !== 'stone') { left--; p.addScaledVector(dir, .8); s += 4; continue; } return p; }
   return p; }
 function ptypeFire(U, from, dir, GN) { const k = PTYPE.k, D = PTYPE.D[k]; if (!D || (GN !== GUNS.pistol && GN !== GUNS.dual) || (GN === GUNS.dual && DUALSND === 'uzi')) return false;
