@@ -44,7 +44,8 @@ function arDone(perfect) { const S = AR.st; if (!S) return; AR.st = null; arBar(
   else if (S.res === 'GOOD') { arSfx('good'); arFlash('GOOD', '#9ff6ff'); } else arSfx('done'); }   /* (the bar was hidden first: the PERFECT / GOOD label then holds it up for its moment) */
 function arCancel() { if (!AR.st) return; AR.st = null; arBar(false); }
 // the stingers: placeholders on the game's own one-shots until the sound lane's land (arSfx is the one hook: 'perfect' / 'good' / 'jam' / 'done')
-function arSfx(k) { try { if (k === 'perfect') { sfxSet('clang', .4, 2.3, 2.5); setTimeout(() => sfxSet('clang', .3, 3.1, 3.3), 70); } else if (k === 'good') sfxSet('clang', .3, 1.7, 1.8); else if (k === 'jam') sfxSet('clang', .5, .45, .5); else sfxSet('clang', .2, 1.2, 1.3); } catch (e) {} }
+function arSfx(k) { try { if (typeof sfxAR === 'function' && sfxAR(k)) return; } catch (e) {} /* (sound) 06 sfxAR: the synth stingers; the clang placeholders below stay as the no-audio fallback */
+  try { if (k === 'perfect') { sfxSet('clang', .4, 2.3, 2.5); setTimeout(() => sfxSet('clang', .3, 3.1, 3.3), 70); } else if (k === 'good') sfxSet('clang', .3, 1.7, 1.8); else if (k === 'jam') sfxSet('clang', .5, .45, .5); else sfxSet('clang', .2, 1.2, 1.3); } catch (e) {} }
 // ---- every frame (05g lootTick)
 function arTick(dt) { const P = player, w = weapon(); if (AR.boost > 0) AR.boost = Math.max(0, AR.boost - dt);
   const S = AR.st; if (!S) { if (arUses(w) && !arRiding() && !selecting && arMag(w) <= 0 && arReserve(w) > 0) arStart(w); arBtn(w); return; }

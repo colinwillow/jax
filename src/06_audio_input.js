@@ -201,7 +201,9 @@ function sfxVolt(k = 1, big = false) { if (!AC) return; const now = AC.currentTi
 // on a chain, gas hiss, breech latch). Returns its length in seconds, so a reload mechanic can time itself to it. The perf panel's RELOAD SOUND button auditions it.
 const RLSND = { pistol: 'rl_pistol', dual: 'rl_pistol', uzi: 'rl_pistol', arc: 'rl_pistol', rifle: 'rl_rifle', rifle_auto: 'rl_auto', mg: 'rl_auto', shotgun: 'rl_rifle', rpg: 'rl_heavy', homing: 'rl_heavy' };
 function sfxReload(w) { const set = RLSND[w]; if (!set || !AC) return 0; const L = SNDS[set], i = Math.floor(Math.random() * L.length), buf = sndGet(L[i]); if (!buf) return 0;
-  const g = AC.createGain(); g.gain.value = .8; g.connect(OUT()); const src = AC.createBufferSource(); src.buffer = buf; src.playbackRate.value = rand(.98, 1.02); src.connect(g); src.start(); return buf.duration; }
+  const g = AC.createGain(); g.gain.value = .8; g.connect(OUT()); const src = AC.createBufferSource(); src.buffer = buf; src.playbackRate.value = rand(.98, 1.02); src.connect(g); src.start(); RLNOW.src = src; RLNOW.g = g; return buf.duration; }
+const RLNOW = { src: null, g: null }; /* (active reload) the reload sound playing now: a PERFECT / GOOD finish cuts its tail (sfxAR) */
+function sfxReloadCut() { const R = RLNOW; if (!R.src || !AC) return; const t = AC.currentTime; try { R.g.gain.cancelScheduledValues(t); R.g.gain.setValueAtTime(R.g.gain.value, t); R.g.gain.linearRampToValueAtTime(0, t + .04); R.src.stop(t + .05); } catch (e) {} R.src = null; }
 // THE PLASMA GRIND (build 388): sfxSlideStart on the slide (the ignite + bite, then the LOOP fades in: electric blade hum + spark crackle + sizzle + a block
 // scraping cinder block), sfxSlideTick every frame of it (pitch + brightness ride her speed, spark spits), sfxSlideEnd when it ends (an 80 ms fade + a
 // power-down tail). The loop is hard-stopped SLSND.cap s after its start whatever happens (a pause mid-slide can't leave it grinding).
@@ -578,7 +580,24 @@ function cardThroat(ac, bus, kind, t0, dur, V) { const nb = CARDSND.nb, end = t0
   /* the ratchet: discrete conveyor teeth */
   let t = t0 + .01, per = (up ? .095 : .055) * k; while (t < end - .015) { const u = (t - t0) / dur; knock(t, (up ? 700 + 500 * u : 1100 - 450 * u) * k, .3 * V, .045); thump(t, 140 * k, 90 * k, .16 * V, .04); t += per; per *= up ? .86 : 1.22; }
   if (up) { thump(end, 120 * k, 60 * k, .3 * V, .08); knock(end, 400 * k, .22 * V, .06); } }
-setTimeout(() => { if (window.JAX) window.JAX.cardsnd = { sfxCard, CARDSND }; if (window.JAX) window.JAX.tosssnd = { sfxToss, TOSSND }; }, 0); /* debug */
+// ACTIVE RELOAD STINGERS (09h arSfx -> sfxAR(k)): synth, each detuned a little per play. 'perfect' = a crisp bright PING (a struck-bell pair, 1.76 / 4.86 kHz,
+// + a quick upward sparkle + a hard click, then a smaller ping a fifth up 60 ms later: the reward); 'good' = a softer two-note confirm (triangle, short);
+// 'jam' = a dull metal CLUNK (a low noise slam + a dropping 140 Hz body + a dead bandpassed clank, then a grinding after-knock); 'done' = a light mag-seat
+// click-click. Returns false without audio (the caller keeps its old sound).
+function sfxAR(k) { let ac; try { ac = audio(); } catch (e) { return false; } if (!ac || ac.state !== 'running') return false;
+  if (!CARDSND.nb) { const b = ac.createBuffer(1, ac.sampleRate, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; CARDSND.nb = b; }
+  if (k === 'perfect' || k === 'good') sfxReloadCut(); /* the reload finished early: its mechanism sound stops */
+  const t0 = ac.currentTime + .004, o = OUT(), r = .96 + Math.random() * .08;
+  const tone = (at, f, peak, d, type = 'sine', f1 = null) => { const os = ac.createOscillator(), g = ac.createGain(); os.type = type; os.frequency.setValueAtTime(f * r, t0 + at); if (f1) os.frequency.exponentialRampToValueAtTime(f1 * r, t0 + at + d * .6);
+    g.gain.setValueAtTime(.0001, t0 + at); g.gain.exponentialRampToValueAtTime(peak, t0 + at + .003); g.gain.exponentialRampToValueAtTime(.0001, t0 + at + d); os.connect(g); g.connect(o); os.start(t0 + at); os.stop(t0 + at + d + .02); };
+  const nz = (at, f, q, peak, d, type = 'bandpass') => { const s = ac.createBufferSource(), bf = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = CARDSND.nb; s.loop = true; bf.type = type; bf.frequency.value = f * r; bf.Q.value = q;
+    g.gain.setValueAtTime(.0001, t0 + at); g.gain.exponentialRampToValueAtTime(peak, t0 + at + .002); g.gain.exponentialRampToValueAtTime(.0001, t0 + at + d); s.connect(bf); bf.connect(g); g.connect(o); s.start(t0 + at, Math.random() * .6); try { s.stop(t0 + at + d + .02); } catch (e) {} };
+  if (k === 'perfect') { nz(0, 5200, 3, .3, .012); tone(0, 1760, .2, .38); tone(0, 4860, .07, .16); tone(0, 2200, .06, .05, 'triangle', 3300); tone(.06, 2640, .13, .3); tone(.06, 7290, .035, .1); }
+  else if (k === 'good') { nz(0, 3800, 3, .16, .01); tone(0, 1175, .1, .14, 'triangle'); tone(.05, 1568, .08, .16, 'triangle'); }
+  else if (k === 'jam') { nz(0, 380, .8, .5, .12, 'lowpass'); tone(0, 140, .34, .16, 'sine', 70); nz(.004, 620, 4, .22, .07); nz(.09, 300, .9, .2, .07, 'lowpass'); nz(.15, 260, .9, .14, .06, 'lowpass'); }
+  else { nz(0, 3400, 4, .2, .009); nz(.035, 2600, 4, .15, .01); tone(.035, 180, .08, .04); }
+  return true; }
+setTimeout(() => { if (window.JAX) window.JAX.arsfx = sfxAR; if (window.JAX) window.JAX.cardsnd = { sfxCard, CARDSND }; if (window.JAX) window.JAX.tosssnd = { sfxToss, TOSSND }; }, 0); /* debug */
 // TITLE GUN TOSS SOUNDS (his: the hero flips the pistol from one hand to the other between menu steps, 08 TGA.toss): sfxToss('throw', T) = a light SWOOSH
 // as the gun leaves the hand (band noise sweeping up then down; level + pitch with the toss: T = its time, ~.75 s); sfxToss('catch') = a crisp gun-into-PALM
 // smack (a short bright noise slap + a small body thump), a metallic CLICK-settle ~45 ms later as the fingers close (two filtered ticks + a tiny ping), and a
