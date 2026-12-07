@@ -15,9 +15,10 @@ const JETV = { on: true, sb: /[?&]sb=jet\b/.test(location.search), err: 0, root:
   cp: new THREE.Vector3(), camYaw: 0, camSnap: true, dot: 0, dbgMove: null, dbgR: null, dbgFire: false, crashes: 0, shots: 0, ejects: 0, onGround: true, thr: 0, hipH: .95,
   fwd: new THREE.Vector3(), left: new THREE.Vector3(), up: new THREE.Vector3(), jt: {}, sp: {}, deadAt: 0, whyLast: '', ejWhy: '', promptOn: false, cy: 0, cpch: -.12, locks: [], lockC: null, lockP: 0, msT: 0, held: false, fx0: 0, fy0: 0, volleys: 0, bombs: [], bombT: 0, drops: 0, booms: 0, inp: { mx: 0, my: 0, sx: 0, lift: false, down: false, fire: false } };
 const JV = { scale: 1, vF: 22, vB: 9, vS: 12, acc: 2.4, turn: 1.5, turnIn: 5, up: 9, sink: 2.2, down: 10, vAcc: 3, rest: .55, crashV: 20, camD: 7.5, camH: 2.8, camK: 5, fov: 70,
-  gunCd: .09, jK: 60, jZ: .45, respawn: 6, holdT: .4, ctl: 0, ctl3: 3, ctlv: 0, idlev: 0, flap: 0, flapV: 4.5, aimMin: -1.05, guns: 0, idleHold: 1, cruiseH: 3, carve: 2.4, glide: .8, cPitch: -.16, feel: 1, bombOn: 1, bombCd: .6, bombR: 4.5, bombP: 1.6, camS: .006, lockT: .45, lockCone: .2, lockR: 80, msN: 4, msCd: 1 };   /* ctl: 0 = scheme A, 1 = scheme B */
+  gunCd: .09, jK: 60, jZ: .45, respawn: 6, holdT: .4, ctl: 0, ctl3: 3, ctlv: 0, idlev: 0, gunsv: 0, assistDeg: 5, assistK: .85, flap: 0, flapV: 4.5, aimMin: -1.05, guns: 0, idleHold: 1, cruiseH: 3, carve: 2.4, glide: .8, cPitch: -.16, feel: 1, bombOn: 1, bombCd: .6, bombR: 4.5, bombP: 1.6, camS: .006, lockT: .45, lockCone: .2, lockR: 80, msN: 4, msCd: 1 };   /* ctl: 0 = scheme A, 1 = scheme B */
 try { const s = JSON.parse(localStorage.getItem('jax.jetv2') || 'null'); if (s) for (const k in JV) if (typeof s[k] === 'number') JV[k] = s[k]; } catch (e) {}
 if (JV.ctlv !== 2) { JV.ctl3 = 3; JV.ctlv = 2; }
+if (JV.gunsv !== 1) { JV.guns = 0; JV.gunsv = 1; }   /* (his: "she's shooting out of her pistol on her hip") one migration: back to the NOSE guns */
 if (JV.idlev !== 1) { JV.idleHold = 1; JV.idlev = 1; }   /* (his: "the jet is much better" -- it should stay at its height untouched) one migration: a saved SINK becomes HOLD */   /* (his D ask) one migration: D becomes the default even where C was saved */
 function jvSave() { try { localStorage.setItem('jax.jetv2', JSON.stringify(JV)); } catch (e) {} }
 const _jvA = new THREE.Vector3(), _jvB = new THREE.Vector3(), _jvC = new THREE.Vector3(), _jvU = new THREE.Vector3(), _jvL = new THREE.Vector3(), _jvF = new THREE.Vector3();
@@ -41,7 +42,7 @@ function jvBuild() { const J = JETV; if (J.root) return; const R = new THREE.Gro
   { const st = box(.07, .5, .07, mPanel, 0, .38, .6); st.rotation.x = -.35; } box(.8, .05, .05, mDark, 0, .6, .52); box(.08, .07, .12, gC, .38, .6, .52); box(.08, .07, .12, gC, -.38, .6, .52);
   for (const s of [1, -1]) { box(.12, .04, .16, mDark, .36 * s, .02, .2); box(.06, .06, 1.5, mDark, .25 * s, -.34, 0); box(.04, .2, .04, mDark, .25 * s, -.24, .45); box(.04, .2, .04, mDark, .25 * s, -.24, -.45);
     const b = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, .42, 8).rotateX(Math.PI / 2), mDark); b.position.set(.22 * s, .02, 1.12); R.add(b); }
-  J.seat = emp(0, .33, -.3); J.gripL = emp(.38, .6, .52); J.gripR = emp(-.38, .6, .52); J.pegL = emp(.36, .06, .22); J.pegR = emp(-.36, .06, .22); J.gunL = emp(.22, .02, 1.36); J.gunR = emp(-.22, .02, 1.36);
+  J.seat = emp(0, .33, -.3); J.gripL = emp(.38, .6, .52); J.gripR = emp(-.38, .6, .52); J.pegL = emp(.36, .06, .22); J.pegR = emp(-.36, .06, .22);
   const flameG = new THREE.ConeGeometry(.17, 1, 10, 1, true); flameG.translate(0, .5, 0); flameG.rotateX(-Math.PI / 2);
   const flameM = (hot, cool) => jvFlameMat(hot || '#f2ffff', cool || '#36f4ff');
   const pod = (par, r) => { const P = new THREE.Group(); par.add(P); const c = new THREE.Mesh(new THREE.CylinderGeometry(r * .78, r, r * 2.5, 10).rotateX(Math.PI / 2), mBody); c.castShadow = true; P.add(c);
@@ -58,9 +59,12 @@ function jvBuild() { const J = JETV; if (J.root) return; const R = new THREE.Gro
   for (const s of [1, -1]) { const sj = new THREE.Group(); sj.position.set(.33 * s, .02, .62); sj.rotation.y = s * Math.PI / 2; R.add(sj);   /* the ATTITUDE jets on the flanks (local -Z = out) */
     const n = new THREE.Mesh(new THREE.CylinderGeometry(.06, .07, .08, 8).rotateX(Math.PI / 2), mDark); sj.add(n); const f = new THREE.Mesh(flameG, flameM('#f6fbff', '#ff3aa0')); f.position.z = -.05; f.scale.set(.45, .45, .5); f.userData.len = .7; sj.add(f);
     J.jt[s > 0 ? 'sjL' : 'sjR'] = f; }
-  for (const s of [1, -1]) { const mg = new THREE.Group(); mg.position.set(.22 * s, .02, 1.18); R.add(mg);   /* NOSE GUNS: a three-barrel minigun each side (spins while it fires) */
-    for (let i = 0; i < 3; i++) { const a = i * 2.094, b = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, .44, 6).rotateX(Math.PI / 2), mDark); b.position.set(Math.cos(a) * .035, Math.sin(a) * .035, 0); mg.add(b); }
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(.05, .012, 5, 10), gC); ring.position.z = .16; mg.add(ring); J[s > 0 ? 'mgL' : 'mgR'] = mg; }
+  for (const s of [1, -1]) { const mt = new THREE.Group(); mt.position.set(.62 * s, -.06, .55); R.add(mt);   /* NOSE GUNS (his: "guns on the front bottom of it"): a pod under each side of the nose, the barrels pitch with the aim */
+    box(.07, .07, .3, mPanel, -.05 * s, .07, -.05, mt); box(.16, .14, .3, mBody, 0, 0, -.05, mt); box(.17, .03, .2, gC, 0, .075, -.05, mt);
+    const mg = new THREE.Group(); mg.position.set(0, 0, .12); mt.add(mg); const sp = new THREE.Group(); mg.add(sp);
+    for (let i = 0; i < 3; i++) { const a = i * 2.094, b = new THREE.Mesh(new THREE.CylinderGeometry(.026, .026, .6, 6).rotateX(Math.PI / 2), mDark); b.position.set(Math.cos(a) * .05, Math.sin(a) * .05, .3); sp.add(b); }
+    for (const z of [.12, .5]) { const ring = new THREE.Mesh(new THREE.TorusGeometry(.075, .014, 5, 12), gC); ring.position.z = z; sp.add(ring); }
+    const tip = new THREE.Object3D(); tip.position.z = .66; mg.add(tip); J[s > 0 ? 'mgL' : 'mgR'] = mg; J[s > 0 ? 'spL' : 'spR'] = sp; J[s > 0 ? 'gunL' : 'gunR'] = tip; }
   { const T = new THREE.Group(); T.position.set(0, .2, -.95); R.add(T); const base = new THREE.Mesh(new THREE.CylinderGeometry(.13, .16, .1, 10), mPanel); T.add(base);   /* TURRET: on the back, yaw + pitch */
     const yaw = new THREE.Group(); yaw.position.y = .1; T.add(yaw); box(.2, .12, .22, mBody, 0, .04, 0, yaw); const pit = new THREE.Group(); pit.position.y = .06; yaw.add(pit);
     const bar = new THREE.Mesh(new THREE.CylinderGeometry(.025, .03, .42, 8).rotateX(Math.PI / 2), mDark); bar.position.z = .2; pit.add(bar); const tip = new THREE.Object3D(); tip.position.z = .43; pit.add(tip);
@@ -224,21 +228,32 @@ addEventListener('keydown', e => { if (JETV.ride && JV.bombOn && e.code === 'Key
 /* JET GUNS (A + C): NOSE = the twin miniguns, alternating, a muzzle flash + spent casings, the barrels spin; ARM = she points the pistol one-handed at the aim
    (her right arm IK'd out, 05m bkIK), the pistol's shots; TURRET = the turret on the back swivels to the nearest robot in front of the camera and fires on its
    own while the trigger is held. C aims where the CAMERA looks (the reticle's line); A along the heading. The robot assist stays vertical-only (09 aimPri). */
-function jvAimPt(out) { const J = JETV; if (JV.ctl3 < 2) return out.copy(J.pos).add(_jvA.set(Math.sin(J.yaw) * 60, .4, Math.cos(J.yaw) * 60)); jvCamDir(_jvD); return out.set(J.pos.x, J.pos.y + JV.camH * 1.1, J.pos.z).addScaledVector(_jvD, 60); }
+function jvAimPt(out) { const J = JETV; if (JV.ctl3 < 2) return out.copy(J.pos).add(_jvA.set(Math.sin(J.yaw) * 60, .4, Math.cos(J.yaw) * 60)); jvCamDir(_jvD);
+  const o = _jvO.set(J.pos.x, J.pos.y + JV.camH * 1.1, J.pos.z);   /* (his: "sometimes it's just not hitting them") the point the reticle is ON: the camera's centre line marched into the world (blocks, the street) */
+  for (let t = 2; t < 150; t += t < 30 ? .5 : 1.5) { out.copy(o).addScaledVector(_jvD, t); if (solidAt(out) || out.y <= floorBelow(out.x, out.z, out.y + .5) + .05) { J.aimHit = t; return out; } } J.aimHit = 0; return out.copy(o).addScaledVector(_jvD, 150); }
+/* the barrels' pitch (in the craft's frame) that points them at the aim point */
+function jvAimPitchLocal() { const J = JETV, a = jvAimPt(new THREE.Vector3()), f = a.sub(J.pos); const h = f.x * Math.sin(J.yaw) + f.z * Math.cos(J.yaw); return clamp(-(Math.atan2(f.y, Math.max(.5, h)) - J.pitch), -1.3, .6); }
+/* (his: "it should be aim ASSIST, not full auto-aim, like we set up for jetpacking") C / D: the shot goes where the reticle is; only a robot within JV.assistDeg
+   of that line bends it (JV.assistK of the way) -- flyers above included, only inside that cone. A keeps the old vertical assist (it has no pitch control). */
+function jvAssist(from, dir) { if (JV.ctl3 < 2) { try { aimPri(from, dir, false); } catch (e) {} return; } let T = null; try { T = homingTargets(from, dir, JV.assistDeg * Math.PI / 180, 120)[0]; } catch (e) {}
+  if (T) { const t = homingPos(T).sub(from).normalize(); dir.lerp(t, JV.assistK).normalize(); JETV.assisted = (JETV.assisted || 0) + 1; } }
+let _jvTM = null; function jvShot(from, dir, GN) { const J = JETV; J.shooting = true; try { fireBullet(from, dir, GN); J.shots++; const U = bullets[bullets.length - 1];
+    if (U && U.m) { if (!_jvTM) _jvTM = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 2.2, 1), toneMapped: false }); U.m.material = _jvTM; U.m.scale.set(2, 2, U.m.scale.z * 2.6); U.jet = 1; } }   /* a bright, long tracer from any jet cam pitch */
+  catch (e) {} J.shooting = false; }
 function jvGuns(dt, fire) { const J = JETV, G = JV.guns; J.gunT -= dt; if (J.tur) J.tur.root.visible = G === 2;
-  if (J.mgL) { J.mgSpin = Math.max(0, (J.mgSpin || 0) + (fire ? 40 : -30) * dt); J.mgSpin = Math.min(J.mgSpin, 30); J.mgL.rotation.z += J.mgSpin * dt; J.mgR.rotation.z -= J.mgSpin * dt; }
+  if (J.mgL) { J.mgSpin = Math.max(0, (J.mgSpin || 0) + (fire ? 40 : -30) * dt); J.mgSpin = Math.min(J.mgSpin, 30); J.spL.rotation.z += J.mgSpin * dt; J.spR.rotation.z -= J.mgSpin * dt; const ap = JV.ctl3 >= 2 && J.ride ? jvAimPitchLocal() : 0; J.mgL.rotation.x += (ap - J.mgL.rotation.x) * Math.min(1, 14 * dt); J.mgR.rotation.x = J.mgL.rotation.x; }
   if (J.armT > 0) { J.armT -= dt; if (J.armT <= 0) HOL.on = true; }
   if (!fire || !J.ride || flipMountActive()) return; const aim = jvAimPt(new THREE.Vector3());
   if (G === 2 && J.tur) { const T = J.tur; let tg = null; try { jvCamDir(_jvD); const t = homingTargets(camera.position, _jvD, .55, 70)[0]; if (t) tg = homingPos(t); } catch (e) {}
     const goal = tg || aim; T.root.updateMatrixWorld(true); const lp = T.root.worldToLocal(goal.clone()); const ya = Math.atan2(lp.x, lp.z), pa = Math.atan2(lp.y - .16, Math.hypot(lp.x, lp.z));
     T.yaw.rotation.y += Math.atan2(Math.sin(ya - T.yaw.rotation.y), Math.cos(ya - T.yaw.rotation.y)) * Math.min(1, 12 * dt); T.pit.rotation.x += (-pa - T.pit.rotation.x) * Math.min(1, 12 * dt);
-    if (J.gunT <= 0) { J.gunT = .11; T.tip.updateMatrixWorld(true); const from = T.tip.getWorldPosition(new THREE.Vector3()), dir = goal.clone().sub(from).normalize(); if (!tg) try { aimPri(from, dir, false); } catch (e) {}
-      try { fireBullet(from, dir, GUNS.mg); J.shots++; if (typeof jvSnd === 'function') jvSnd('tur'); puff(from.clone(), dir.clone().multiplyScalar(3), .06, .08, .2, 0xffffff, 0xffc060, true, 1, 4); } catch (e) {} } return; }
+    if (J.gunT <= 0) { J.gunT = .11; T.tip.updateMatrixWorld(true); const from = T.tip.getWorldPosition(new THREE.Vector3()), dir = goal.clone().sub(from).normalize(); if (!tg) jvAssist(from, dir);
+      jvShot(from, dir, GUNS.mg); try { if (typeof jvSnd === 'function') jvSnd('tur'); puff(from.clone(), dir.clone().multiplyScalar(3), .06, .08, .2, 0xffffff, 0xffc060, true, 1, 4); } catch (e) {} } return; }
   if (G === 1) { HOL.on = false; J.armT = .5; J.armAim = aim; if (J.gunT <= 0) { J.gunT = .16; let from; try { from = pistol.parent && pistol.visible ? pistol.getWorldPosition(new THREE.Vector3()) : null; } catch (e) {}
-      if (!from) { J.seat.getWorldPosition(_jvA); from = _jvA.clone().add(_jvB.set(0, 1.3, 0)); } const dir = aim.clone().sub(from).normalize(); try { aimPri(from, dir, false); } catch (e) {}
-      try { fireBullet(from.addScaledVector(dir, .3), dir, GUNS.pistol); J.shots++; } catch (e) {} } return; }
-  if (J.gunT <= 0) { J.gunT = JV.gunCd; J.gunSide = -J.gunSide; const from = (J.gunSide > 0 ? J.gunL : J.gunR).getWorldPosition(new THREE.Vector3()), dir = JV.ctl3 === 2 ? aim.clone().sub(from).normalize() : new THREE.Vector3(Math.sin(J.yaw), 0, Math.cos(J.yaw));
-    try { aimPri(from, dir, false); } catch (e) {} try { fireBullet(from, dir, GUNS.mg); J.shots++; if (typeof jvSnd === 'function') jvSnd('nose', J.gunSide); } catch (e) {}
+      if (!from) { J.seat.getWorldPosition(_jvA); from = _jvA.clone().add(_jvB.set(0, 1.3, 0)); } const dir = aim.clone().sub(from).normalize(); jvAssist(from, dir);
+      jvShot(from.addScaledVector(dir, .3), dir, GUNS.pistol); } return; }
+  if (J.gunT <= 0) { J.gunT = JV.gunCd; J.gunSide = -J.gunSide; const from = (J.gunSide > 0 ? J.gunL : J.gunR).getWorldPosition(new THREE.Vector3()), dir = JV.ctl3 >= 2 ? aim.clone().sub(from).normalize() : new THREE.Vector3(Math.sin(J.yaw), 0, Math.cos(J.yaw));   /* (C and D: at the reticle's point -- D fired along the heading before) */
+    jvAssist(from, dir); jvShot(from, dir, GUNS.mg); try { if (typeof jvSnd === 'function') jvSnd('nose', J.gunSide); } catch (e) {}
     try { puff(from.clone().addScaledVector(dir, .12), dir.clone().multiplyScalar(4), .05, .1, .22, 0xffffff, 0xffb040, true, 1, 5);   /* the muzzle flash */
       const side = J.gunSide > 0 ? J.left : _jvA.copy(J.left).negate(); spawnDebris(from.x, from.y + .03, from.z, side.x * 2.5 + J.vel.x * .8 + rand(-.4, .4), 1.8 + rand(0, .8), side.z * 2.5 + J.vel.z * .8 + rand(-.4, .4), 0xd8a040, .035, .9, 6); } catch (e) {} } }   /* + a spent casing */
 // ---- her on it: hips on the saddle, feet on the pegs, hands on the bars (the bike's IK, 05m)

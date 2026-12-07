@@ -1218,6 +1218,7 @@ renderer.setAnimationLoop(() => {
   if (NET.on) try { bkPuppets(); } catch (e) {} /* (05m) other players' bikes under their puppets */
   if ((BIKE.on || BIKE.city) && !PAUSE.on) { try { bikePost(camera, player, dt); } catch (e) { if (BIKE.err < 2) { BIKE.err = 2; console.warn('bike post', e); } } } /* (05m) her pose on the bike + the chase cam, after update */
   if (!PAUSE.on) { try { jetPost(camera, player, dt); } catch (e) { if (JETV.err < 2) { JETV.err = 2; console.warn('jet post', e); } } } /* (05q) her seat + the chase cam (after the bike: the jet's prompt wins while near it) */
+  if (!PAUSE.on && ((typeof BIKE !== 'undefined' && BIKE.ride) || (typeof JETV !== 'undefined' && JETV.ride))) { try { headLamps(dt); } catch (e) {} } /* (his: the hero lamps floated off on vehicles) on a ride, the lamps are seated AGAIN after the vehicle's pose moved her: they follow her bones */
   try { scopeCam(camera); } catch (e) { if (!SCOPE.err) { SCOPE.err = 1; console.warn('scope', e); } } /* (build 891) the SNIPER SCOPE's eye + lens + tube (09f) */
   if (DBG.camHook) DBG.camHook(camera, player); else if (SHAFT.on) { try { shaftCam(camera, player, dt); } catch (e) { if (!SHAFT.err) { SHAFT.err = 1; console.warn('shaft', e); } } } /* (05k, build 767) ?sb=shaft: top-down inside + the dark */
   if (!PAUSE.on) try { clothTick(RECS[charId], dt); } catch (e) { if (!WRIB.cerr) { WRIB.cerr = 1; console.warn('cloth', e); } } /* (07, build 759) his own cloth chains */

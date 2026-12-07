@@ -1,0 +1,18 @@
+JET GUNS FIX (his phone, D: "she's shooting out of her pistol on her hip ... I don't see the bullet going down ... sometimes it's just not hitting them ...
+it should be aim assist, not auto-aim ... the flashlights come off on vehicles"). Headless, D, NOSE.
+CAUSES FOUND: (1) every jet round went through fireBullet -> her weapon's lootShot + pistol-type fx + HER PISTOL'S MUZZLE FLASH (flashT): the flash at
+  her hip. (2) in D the NOSE guns fired along the HEADING (the code checked ctl === C only), so pitching the aim down never sent rounds down. (3) the aim
+  point was a fixed 60 m along the camera line (under the street when pitched down) and the full vertical assist bent rounds onto robots.
+FIXES + MEASURED:
+  - a vehicle shot skips her gun's ammo / type / muzzle flash: flashT never set (stays < 0) through every burst; her pistol holstered; HUD "JET MINIGUNS (inf)"
+  - rounds start AT the minigun tips: origin to the nearest tip 0.00-0.10 m (U.o); muzzle flash + casings there; the barrels pitch with the aim
+  - the gun pods moved to the nose's sides (front, low) so they show from the chase cam (they were hidden under / behind the nose)
+  - the aim point = the camera's centre line marched into the world (blocks, the street): pitched-down rounds end 1.05 m (median) from the reticle's
+    ground point (dir y -0.86); at a wall 23 m off they stop at it (last seen one frame of travel before it), level ones fly on past 100 m
+  - C / D assist: only a robot within 5 deg of the reticle line bends a round (85 % of the way) -- the training wheels, not an auto-aim; A keeps the old one
+  - tracers: bright, 2x thick, 2.6x long (a shared unlit material)
+  - one migration: a saved JET GUNS ARM / TURRET -> NOSE
+  - lamps: re-seated after the vehicle's pose each frame on the bike / jet: on the jet 0.13 m from her head bone (same as on foot)
+NOT verified: the bike lamps (the bike sandbox would not mount headless; the same late re-seat runs for BIKE.ride).
+Perf: JET GUNS (existing); assist cone = JV.assistDeg (5) / JV.assistK (.85), saved with the jet's tuning.
+Frames: jet_guns_fix_frames.png.
