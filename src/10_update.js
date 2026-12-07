@@ -1459,6 +1459,10 @@ function enemyHide() { for (const G of golems) if (G.m && G.m.visible) G.m.visib
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); CARDSND.on = !CARDSND.on; try { localStorage.setItem('jax.cardsnd', CARDSND.on ? '1' : '0'); } catch (er) {} lb(); audio();
     if (CARDSND.on) { sfxCard('down', .18); setTimeout(() => { sfxCard('latch'); sfxCard('up', .32); }, 180); } });
   perfRow('AUDIO', b); }
+{ const b = document.createElement('button'), lb = () => b.textContent = 'CARD SOUND: ' + CARDSND.style; lb(); /* (his: "THROATIER") THROATY (default) / SERVO (1230); each tap previews (jax.cardstyle) */
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const L = CARDSND.styles; CARDSND.style = L[(L.indexOf(CARDSND.style) + 1) % L.length]; try { localStorage.setItem('jax.cardstyle', CARDSND.style); } catch (er) {} lb(); audio();
+    if (CARDSND.on) { sfxCard('down', .18); setTimeout(() => { sfxCard('latch'); sfxCard('up', .32); }, 180); } });
+  perfRow('AUDIO', b); }
 // VO POLISH (Colin: "dry, no studio, no energy"): ON = the mastered voice files (audio/vop/, tools/vo_polish.py), OFF = the raw renders (audio/vo/), for A/B. (jax.vopol)
 { const b = document.createElement('button'), lb = () => b.textContent = 'VO POLISH: ' + (VO.polish ? 'ON (MASTERED)' : 'OFF (RAW)'); lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); VO.polish = !VO.polish; try { localStorage.setItem('jax.vopol', VO.polish ? '1' : '0'); } catch (er) {} lb(); audio(); voLoad('ann'); voLoad(voKey()); });
