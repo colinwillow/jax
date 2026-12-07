@@ -22,7 +22,8 @@ const BKD = { top: 24, acc: 15, brake: 26, coast: 4, rev: 5, steer: 2.6, steerFa
   whOn: 1, whBal: .55, whK: 1, whMax: 1.2, spin: 8, spinHold: 5, spinDamp: 1.2, land: 28, trickBoost: 4, crashOn: 1, assist: 1,
   dbOn: 1, dbCone: 140, dbRange: 40,
   loopGrip: 1, slopeG: 1, lipK: 1.5,
-  turn: 1, latG: 1.8, turnLag: 4, bankLag: 4 };   // (Colin: "its ability to turn is insane") BIKE TURN x, the sideways grip cap (g: the turn rate never beats latG*9.8 / speed), the yaw-rate + lean inertia   // (track pass) the loop's grip (1 = real: v^2/r >= g at the top), slope gravity on banks / pipes, the pipe lip's kick   // (pass 3) drive-by: the button shows, the aim cone (deg, centred on the heading), the reach (m)   // (pass 2) wheelie + air tricks + landings
+  turn: 1, latG: 1.8, turnLag: 4, bankLag: 4,
+  camAim: 1, camTurn: 2.6, aimCone: 10, rkOn: 1, rkPow: 1, rkFull: 1, rkV: 13, rkUp: 9 };   // (Colin, 1277) BIKE CONTROLS: CAMERA AIM (1) / OLD (0), the right stick's camera turn (rad/s), the aim assist cone (deg); ROCKET WHEELIE on, power x, charge s, forward / up kick (m/s)   // (Colin: "its ability to turn is insane") BIKE TURN x, the sideways grip cap (g: the turn rate never beats latG*9.8 / speed), the yaw-rate + lean inertia   // (track pass) the loop's grip (1 = real: v^2/r >= g at the top), slope gravity on banks / pipes, the pipe lip's kick   // (pass 3) drive-by: the button shows, the aim cone (deg, centred on the heading), the reach (m)   // (pass 2) wheelie + air tricks + landings
 function bkWrap(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
 function bkToward(a, b, s) { return a < b ? Math.min(b, a + s) : Math.max(b, a - s); }
 // the left stick -> throttle / steer / brake. The stick is CAMERA-relative (like her run): the wish direction vs the bike's heading is the steer.
@@ -134,9 +135,14 @@ function bikeModel(tgt) { const C = BKC, B = tgt || BIKE, W = BKG.WB; /* (city b
   const beam = new THREE.Mesh(bg, BKM.beam); beam.position.set(0, -.04, .2); beam.rotation.x = .386; beam.frustumCulled = false; beam.renderOrder = 5; beam.userData.noLook = true; beam.userData.bk = 1; steer.add(beam);
   const pivF = new THREE.Group(); pivF.position.set(0, 0, .72); body.add(pivF);
   const pool = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 7.5), BKM.pool); pool.rotation.x = -Math.PI / 2; pool.position.set(0, .04, 4.6); pool.renderOrder = 4; pool.userData.noLook = true; pool.userData.bk = 1; pivF.add(pool);
+  // (1277) the ROCKET BOOSTER: on a hinge under the tail, folded up flat (rotated) until a wheelie charges it, then it swings down + back into a nozzle
+  const rkH = new THREE.Group(); rkH.position.set(0, .62, -.88); body.add(rkH);
+  rkH.add(bkMesh([bkBox(.15, .15, .44, 0, 0, -.22, C.GM), bkBox(.04, .2, .14, .09, 0, -.12, C.MID), bkBox(.04, .2, .14, -.09, 0, -.12, C.MID), bkBox(.19, .19, .06, 0, 0, -.44, C.STEEL)], BKM.body, true));
+  const rkN = bkMesh([bkBox(.13, .13, .02, 0, 0, -.475, C.MG, 0, 0, 0, 2.2)], BKM.glow); rkH.add(rkN); const rkTip = new THREE.Object3D(); rkTip.position.set(0, 0, -.5); rkH.add(rkTip);
+  rkH.rotation.x = -1.75; rkH.scale.setScalar(.6); rkN.visible = false;
   // markers: her seat, pegs, grips; the tail light's two ends (the streaks)
   const mk = (par, x, y, z) => { const o = new THREE.Object3D(); o.position.set(x, y, z); par.add(o); return o; };
-  Object.assign(B, { pivot, body, rake, steer, wf, wr, beam, pool, pivF, seat: mk(body, 0, .93, -.3), pegL: mk(body, .24, .42, .03), pegR: mk(body, -.24, .42, .03),
+  Object.assign(B, { rkH, rkN, rkTip, pivot, body, rake, steer, wf, wr, beam, pool, pivF, seat: mk(body, 0, .93, -.3), pegL: mk(body, .24, .42, .03), pegR: mk(body, -.24, .42, .03),
     gripL: mk(steer, .36, .13, -.07), gripR: mk(steer, -.36, .13, -.07), tailL: mk(body, .14, .99, -.97), tailR: mk(body, -.14, .99, -.97) });
   return root; }
 // ---- the TAIL STREAKS: one ribbon of the tail light's last BKT.n positions, additive, fading out behind. Magenta; BOOST turns it cyan and brighter.
@@ -484,7 +490,7 @@ function bkPose(P) { const B = BIKE; if (!model) return;
   for (const s of sp) bkRotW(s, _bkQ.setFromAxisAngle(_bkL, lean / sp.length));
   for (const s of sp) bkRotW(s, _bkQ.setFromAxisAngle(_bkFw, -B.bank * .25 / sp.length));   // her shoulders drop a little further into the turn than the bike
   if (bn.neck) bkRotW(bn.neck, _bkQ.setFromAxisAngle(_bkL, -lean * .6));
-  const aim = B.db ? (B.dbTgt || _bkD.copy(B.pos).addScaledVector(_bkFw, 12).setY(B.pos.y + 1.3)) : null;
+  const aim = B.db ? (B.dbTgt || _bkD.copy(B.pos).addScaledVector(_bkFw, 12).setY(B.pos.y + 1.3)) : (B.camAimT > 0 && B.camAimPt ? B.camAimPt : null); /* (1277) CAMERA AIM: the one-arm shot at the camera's aim */
   if (aim) { const tw = clamp(bkWrap(Math.atan2(aim.x - B.pos.x, aim.z - B.pos.z) - B.yaw), -1.1, 1.1) * .55;   // DRIVE-BY: the torso turns toward the target
     for (const s of sp) bkRotW(s, _bkQ.setFromAxisAngle(_bkUp, tw / sp.length)); B.dbAim.copy(aim); }
   for (const s of [1, -1]) { const L = s > 0;
@@ -501,7 +507,8 @@ function bkPose(P) { const B = BIKE; if (!model) return;
 function bkCam(cam, dt) { const B = BIKE, as = Math.abs(B.speed), hs = Math.hypot(B.v.x, B.v.z); let ty = B.yaw;
   if (B.loop || B.loopCamT > 0) { if (bkLoopCam(cam, dt)) return; }
   if (hs > 4 && B.speed > 0) ty = B.yaw + bkWrap(Math.atan2(B.v.x, B.v.z) - B.yaw) * .6;
-  B.camYaw = bkWrap(B.camYaw + bkWrap(ty - B.camYaw) * (1 - Math.exp(-BK.camRate * dt)));
+  ty += BK.camAim ? (B.camOff || 0) : 0; /* (1277) the right stick's camera turn */
+  B.camYaw = bkWrap(B.camYaw + bkWrap(ty - B.camYaw) * (1 - Math.exp(-(BK.camAim && B.camOffT > 0 ? BK.camRate * 2.5 : BK.camRate) * dt)));
   const fx = Math.sin(B.camYaw), fz = Math.cos(B.camYaw), d = BK.camD + as * BK.camK, h = BK.camH + as * .03;
   _bkA.set(B.pos.x - fx * d, B.pos.y + h, B.pos.z - fz * d); const fl = floorBelow(_bkA.x, _bkA.z, _bkA.y); if (_bkA.y < fl + .8) _bkA.y = fl + .8;
   if (B.camSnap) { B.cp.copy(_bkA); B.camSnap = false; } else B.cp.lerp(_bkA, 1 - Math.exp(-9 * dt));
@@ -558,6 +565,7 @@ function bkTricks(B, T, c, dt) {
   // a spring with a wobble; boost while up kicks it over; past whMax it LOOPS OUT; let go and the front drops with a thunk
   B.fx = damp(B.fx, 0, 12, dt); B.rl = damp(B.rl, 0, 12, dt); B.fwx = B.rwz = 0; B.trk.fx = B.trk.rl = 0;
   const want = BK.whOn && T.hy > .45 && T.hy > Math.abs(T.hx) && c.thr > .3 && B.speed > 1.5;
+  bkRocketCharge(B, want, BK.whOn && T.hy > .45 && T.hy > Math.abs(T.hx), dt);
   if (want) { const deep = clamp((T.hy - .45) / .5, 0, 1), tgt = BK.whBal * (.75 + .5 * deep) + Math.sin(performance.now() * .006) * .05 + (B.boostT > 0 ? .25 : 0);
     B.whv += ((tgt - B.wh) * 22 * BK.whK - B.whv * 4.5) * dt + rand(-.8, .8) * dt; }
   else B.whv += (-B.wh * 40 - B.whv * 3 - 6) * dt;
@@ -598,6 +606,51 @@ function bkCrashTick(B, dt) { const C = B.crash; C.t += dt;
   B.fx = damp(B.fx, tf, 7, dt); B.rl = damp(B.rl, tr, 7, dt);
   if (C.t > 1.6 && !B.air) { B.fx = B.rl = 0; B.crash = null; B.speed = 0; B.v.set(0, 0, 0); } }
 
+// ---- (1277, his happy accident: holding DOWN for a wheelie fired her on-foot rocket charge) THE ROCKET WHEELIE: the wheelie held = it CHARGES (the rising
+// rocket's own cues: pulse rings + sparks at the tail, the rising whine, the full-charge click), the BOOSTER folds out of the tail on its hinge; let go =
+// the rocket FIRES out the back (a shock ring, flame sparks + a smoke trail from the nozzle for .7 s) and the bike jumps FORWARD + UP by the charge; it lands
+// as any jump (squash, dust); the booster folds back in. Under 15 % charge nothing fires. Perf BIKE: ROCKET WHEELIE ON / OFF, ROCKET POWER, CHARGE s.
+function bkRocketCharge(B, want, held, dt) { if (!BK.rkOn) { B.rkC = 0; return; }
+  if (held && !want) return; /* the stick still down but the wheelie dropped (speed / gas dipped): the charge waits -- only LETTING GO fires */
+  if (want) { B.rkC = Math.min(1, (B.rkC || 0) + dt / BK.rkFull); const k = B.rkC, at = B.rkTip.getWorldPosition(_bkE);
+    if ((B.rkRing = (B.rkRing || 0) - dt) <= 0) { B.rkRing = .18 - .09 * k; try { ringFx(at.clone(), { kind: 'pulse', r: .7 - .45 * k, normal: _bkD.set(-Math.sin(B.yaw), 0, -Math.cos(B.yaw)), tint: [1.2 + k, .6 + 1.2 * k, 2.4] }); } catch (e) {} }
+    if (Math.random() < .4 + k) try { spark(at.clone(), _bkD.set(-Math.sin(B.yaw) * rand(1, 3), rand(.5, 2), -Math.cos(B.yaw) * rand(1, 3)), rand(.2, .35), rand(.06, .12) + .05 * k, 8 + Math.floor(rand(0, 4)), [1.6, .8 + k, 2.4], { drag: 2 }); } catch (e) {}
+    if ((B.rkSnd = (B.rkSnd || 0) - dt) <= 0) { B.rkSnd = .14; try { sfxSet('powerup', .1 + .18 * k, .6 + .9 * k, .65 + .9 * k); } catch (e) {} }
+    if (k >= 1 && !B.rkFull) { B.rkFull = 1; try { sfxFullCharge(() => sfxSet('ui', .6, 1.6, 1.7)); } catch (e) {} haptic(20); }
+    return; }
+  if ((B.rkC || 0) > .15 && B.ride && !B.crash) bkRocket(B, B.rkC); B.rkC = 0; B.rkFull = 0; }
+function bkRocket(B, k) { const p = BK.rkPow * k; B.speed = Math.max(B.speed, 0) + BK.rkV * p; B.air = true; B.airT = 0; B.vy = Math.max(B.vy, BK.rkUp * p); B.boostT = Math.max(B.boostT, .6); B.wh = Math.max(B.wh, .2); B.rkFireT = .7; B.rkFires = (B.rkFires || 0) + 1;
+  const at = B.rkTip.getWorldPosition(_bkE).clone(); try { ringFx(at, { kind: 'shock', r: 1 + 1.6 * k, normal: _bkD.set(-Math.sin(B.yaw), 0, -Math.cos(B.yaw)), tint: [2.4, 1.4, .6] }); } catch (e) {}
+  shake = Math.max(shake, .15 + .3 * k); haptic(30); try { sfxSet('whoosh', .8, .6, .7); sfxSet('boom', .45 + .3 * k, .9, 1); } catch (e) {} }
+function bkRocketFx(B, dt) { const u = B.rkU = damp(B.rkU || 0, (B.rkC || 0) > 0 || (B.rkFireT || 0) > 0 ? 1 : 0, (B.rkC || 0) > 0 ? 9 : 4, dt);
+  B.rkH.rotation.x = -1.75 * (1 - u); B.rkH.scale.setScalar(.6 + .4 * u); B.rkN.visible = u > .5;
+  if ((B.rkFireT || 0) <= 0) return; B.rkFireT -= dt; const at = B.rkTip.getWorldPosition(_bkE), bx = -Math.sin(B.yaw), bz = -Math.cos(B.yaw);
+  for (let q = 0; q < 3; q++) try { spark(at.clone(), _bkD.set(bx * rand(6, 10) + rand(-.6, .6), rand(-.5, .8), bz * rand(6, 10) + rand(-.6, .6)), rand(.15, .3), rand(.14, .24), 8 + Math.floor(rand(0, 4)), [2.4, 1.3, .5], { drag: 2 }); } catch (e) {}
+  try { puff(at.clone(), new THREE.Vector3(bx * rand(1.5, 3), rand(.3, 1), bz * rand(1.5, 3)), rand(.6, 1), .25, 1.1, facH(0xfff0e0), facH(0x6a625a), false, .7, 1.6, .6); } catch (e) {} }
+
+// ---- (1277) CAMERA AIM riding (BIKE CONTROLS: CAMERA AIM / OLD): the left stick drives; the RIGHT stick dragged sideways turns the camera round the bike
+// (back to the heading ~1.2 s after it lets go); pushed UP = she SHOOTS where the camera aims, one-armed (the pistol comes out on the mount, the left hand
+// stays on the bars), through the aim rule's assist: the best target within BK.aimCone of the camera's ray (flyers included: it aims up at them), else
+// the ray's own point; pushed DOWN = the wheelie (the rocket wheelie above). A CROSSHAIR sits mid-screen while she rides with it. In the air the right
+// stick still does the flips / rolls. OLD = the drive-by button scheme (moved clear of the gun buttons).
+const bkXH = document.createElement('div'); bkXH.id = 'bikexh'; bkXH.innerHTML = '<i></i><b></b>';
+Object.assign(bkXH.style, { position: 'fixed', left: '50%', top: '50%', width: '26px', height: '26px', marginLeft: '-13px', marginTop: '-13px', display: 'none', pointerEvents: 'none', zIndex: 5 });
+{ const st = document.createElement('style'); st.textContent = '#bikexh i { position: absolute; inset: 0; border: 2px solid rgba(255,255,255,.75); border-radius: 50%; box-shadow: 0 0 0 1px rgba(0,0,0,.35); } #bikexh b { position: absolute; left: 11px; top: 11px; width: 4px; height: 4px; border-radius: 50%; background: #ff2fb0; } #bikexh.on i { border-color: #ff2fb0; }'; document.head.appendChild(st); }
+document.body.appendChild(bkXH);
+function bkCamAimIn(B, dt) { const R = pads.R, on = R.id !== null, rx = on ? R.x : 0, ry = on ? R.y : 0;
+  if (Math.abs(rx) > .25 && Math.abs(rx) > Math.abs(ry) * .8) { B.camOff = bkWrap((B.camOff || 0) + rx * BK.camTurn * dt); B.camOffT = 1.2; }
+  else if ((B.camOffT = (B.camOffT || 0) - dt) <= 0) B.camOff = damp(B.camOff || 0, 0, 1.4, dt);
+  const up = ry < -.45 && -ry > Math.abs(rx) * .8, down = ry > .45 && ry > Math.abs(rx) * .8;
+  return { fire: up || !!input.firing || !!keys.KeyF, wh: down ? ry : 0 }; }
+function bkCamShoot(B, dt, fire) { if (!fire) return; camera.updateMatrixWorld(); const o = camera.getWorldPosition(new THREE.Vector3()), dir = camera.getWorldDirection(new THREE.Vector3()), cos = Math.cos(BK.aimCone * Math.PI / 180);
+  let best = null, bs = -1; try { for (const C of aimCands()) { if (aimGone(C)) continue; const pt = C.pt(), d = _bkD.subVectors(pt, o), L = d.length(); if (L < 2 || L > BK.dbRange + 10) continue; const c = d.dot(dir) / L; if (c < cos || c <= bs) continue;
+      if (!losClearR(o, pt, C.r)) continue; bs = c; best = pt.clone(); } } catch (e) {}
+  B.camAimPt = best || o.clone().addScaledVector(dir, 40); B.camAimT = .6;
+  if ((B.dbT -= dt) > 0) return; B.dbT = PISTOL.cd; const from = muzzleFlash.getWorldPosition(new THREE.Vector3()), d = B.camAimPt.clone().sub(from).normalize();
+  d.add(_bkB.set(rand(-.01, .01), rand(-.007, .007), rand(-.01, .01))).normalize(); fireBullet(from, d, GUNS.pistol); B.shots++; }
+function bkXhTick() { const B = BIKE, show = B.ride && !!BK.camAim && !selecting && !B.crash; const d = show ? 'block' : 'none'; if (bkXH.style.display !== d) bkXH.style.display = d; if (show) bkXH.classList.toggle('on', (B.camAimT || 0) > 0); }
+function bkGunOut(B) { if (B.wpn0 === null) B.wpn0 = wpn; HOL.on = false; const i = WEAPONS.indexOf('pistol'); try { if (i >= 0 && wpn !== i) swapTo(i); } catch (e) {} }
+
 // ---- (pass 3) DRIVE-BY, his: "a little button you press that makes her go into drive-by mode so she can literally shoot her pistol while she's riding".
 // A glass button (riding only; B key; pad d-pad UP) toggles it. ON: the PISTOL comes out (swapTo, its own draw from the thigh), the left hand stays on the
 // grip, steering + throttle stay on the left stick. The right pad is the GUN: pushed (any way past .35) = fire, the push direction (camera-relative) biases
@@ -621,14 +674,14 @@ function bkDriveBy(B, dt, fire, push) { if ((B.dbPick -= dt) <= 0 || push !== nu
   dir.normalize().add(_bkB.set(rand(-.012, .012), rand(-.008, .008), rand(-.012, .012))).normalize(); fireBullet(from, dir, GUNS.pistol); B.shots++; }
 const bkDB = document.createElement('div'); bkDB.id = 'bikedb'; bkDB.setAttribute('aria-label', 'drive-by');
 bkDB.innerHTML = '<svg viewBox="0 0 24 24"><path d="M2 7h16l1.5-1.5H22V11h-4.2l-1.3 2H13l-1.4 6H7l1.5-6H5.5L2 10z"/></svg>';
-Object.assign(bkDB.style, { position: 'fixed', right: 'calc(env(safe-area-inset-right) + 14px)', bottom: 'calc(env(safe-area-inset-bottom) + 34% + 10px)', zIndex: 6, width: '48px', height: '40px', borderRadius: '20px',
+Object.assign(bkDB.style, { position: 'fixed', right: 'calc(env(safe-area-inset-right) + 104px)', bottom: 'calc(env(safe-area-inset-bottom) + 34% + 10px)', /* (1277, his: "the guns are overlapping with something") left of the weapon column, not on it */ zIndex: 6, width: '48px', height: '40px', borderRadius: '20px',
   display: 'none', alignItems: 'center', justifyContent: 'center', background: 'rgba(10,14,10,.22)', border: '1px solid rgba(255,255,255,.22)', touchAction: 'none', opacity: 'var(--hudop, .85)', boxShadow: '0 2px 0 rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.12)' });
 { const st = document.createElement('style'); st.textContent = '#bikedb svg { width: 26px; height: 22px; fill: rgba(255,255,255,.6); } #bikedb.on { background: rgba(255,47,176,.3) !important; border-color: rgba(255,47,176,.85) !important; } #bikedb.on svg { fill: #fde; } body.selecting #bikedb { display: none !important; }'; document.head.appendChild(st); }
 document.body.appendChild(bkDB);
 bkDB.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); bkDriveSet(!BIKE.db); });
 for (const ev of ['touchstart', 'touchmove', 'touchend']) bkDB.addEventListener(ev, e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
 addEventListener('keydown', e => { if (e.code === 'KeyB' && !e.repeat && BIKE.ride) bkDriveSet(!BIKE.db); });
-function bkDbBtn() { const B = BIKE, show = (B.on || B.city) && B.ride && !!BK.dbOn && !selecting, d = show ? 'flex' : 'none'; if (bkDB.style.display !== d) bkDB.style.display = d; if (bkDB._on !== B.db) { bkDB._on = B.db; bkDB.classList.toggle('on', B.db); } }
+function bkDbBtn() { const B = BIKE, show = (B.on || B.city) && B.ride && !!BK.dbOn && !BK.camAim && !selecting, d = show ? 'flex' : 'none'; if (bkDB.style.display !== d) bkDB.style.display = d; if (bkDB._on !== B.db) { bkDB._on = B.db; bkDB.classList.toggle('on', B.db); } }
 
 function bkTrackReset() { const B = BIKE; if (!B.root) return; if (B.ride) bikeOff(false); bkStart(true);
   for (const Cr of B.crateList) if (!Cr.cells.some(([i, j, k]) => cells.has(key(i, j, k)))) bkCrateAdd(Cr); cellsDirty(); bkGolems(); }
@@ -682,20 +735,24 @@ function bikePre(P, dt) { const B = BIKE; if (selecting) return; if (!B.built) {
   if (B.on) bikeArena(dt);
   let mx = 0, my = 0, boost = false, T;
   let fire = false, push = null;
-  if (B.ride) { T = bkTrickIn(B); if (B.db) { T = { fl: null, hx: 0, hy: 0 };   /* drive-by: the right stick is the GUN (no wheelie / air tricks) */
+  let camShot = false;
+  if (B.ride && BK.camAim) { const A = bkCamAimIn(B, dt); T = bkTrickIn(B); if (!B.air) T = { fl: null, hx: 0, hy: A.wh }; camShot = A.fire; if (HOL.on) bkGunOut(B); B.db = false; }
+  if (B.ride && !BK.camAim) { T = bkTrickIn(B); if (B.db) { T = { fl: null, hx: 0, hy: 0 };   /* drive-by: the right stick is the GUN (no wheelie / air tricks) */
       const R = pads.R, m = R.id !== null ? Math.hypot(R.x, R.y) : 0; fire = m > .35 || !!input.firing || !!keys.KeyF;
       if (m > .35) push = bkWrap(B.camYaw + Math.atan2(-R.x, -R.y)); }
-    bkDbKeys(B); mx = input.move.x; my = input.move.y; boost = !!input.jump; if (B.dbgMove) { mx = B.dbgMove[0]; my = B.dbgMove[1]; }
-    input.move.set(0, 0); input.jump = input.roll = input.swing = input.slide = input.slam = input.aiming = input.firing = input.fist = input.downShot = input.tpsAim = false; input.turn = 0; input.rollQ = 0; input.swingQ = 0; P.jumpBuf = 0; throwReq.set(0, 0, 0);
+    bkDbKeys(B); }
+  if (B.ride) { mx = input.move.x; my = input.move.y; boost = !!input.jump; if (B.dbgMove) { mx = B.dbgMove[0]; my = B.dbgMove[1]; }
+    input.move.set(0, 0); input.jump = input.roll = input.swing = input.slide = input.slam = input.aiming = input.firing = input.fist = input.downShot = input.tpsAim = input.rkHold = false; /* rkHold: her on-foot rising rocket (05g) no longer fires from a wheelie */ input.turn = 0; input.rollQ = 0; input.swingQ = 0; P.jumpBuf = 0; throwReq.set(0, 0, 0);
     camYaw = B.camYaw; }
   bikeHold(P, dt); bkWipeFix(P, dt);
   bikePhys(dt, mx, my, boost, T);
   if (B.db) bkDriveBy(B, dt, fire, push);
+  if (B.ride && BK.camAim) bkCamShoot(B, dt, camShot); B.camAimT = Math.max(0, (B.camAimT || 0) - dt);
   if (B.ride) { P.pos.set(B.pos.x, floorBelow(B.pos.x, B.pos.z, B.pos.y + .5), B.pos.z); P.vel.set(0, 0, 0); P.yaw = B.yaw; P.grounded = true; P.air = 0; P.jumps = 0; P.rollT = 0; P.slideT = 0; } }
 function bikePost(cam, P, dt) { const B = BIKE; if (!B.root || selecting) return; bkTrail(B, dt); bkSmoke(B, dt); bkEngine(B);
   if (B.ride) { if (!flipMountTick(P, dt, bkSeatRoot(_bkB).setY(_bkB.y + .75), B.body.getWorldQuaternion(_bkQ3))) bkPose(P); /* +.75: the flip lowers her model .75 by its end (05l) -- so her hips meet the seat exactly when bkPose takes over (no pop) */ if (!DBG.camHook) bkCam(cam, dt);
     _bkUp.set(0, 1, 0).applyQuaternion(B.root.quaternion); B.dot = _bkUp.x * Math.cos(B.yaw) - _bkUp.z * Math.sin(B.yaw); }   // up . LEFT: > 0 = the left side is down
-  camEaseApply(camera, dt, 'bike'); bkPrompt(); }
+  bkRocketFx(B, dt); bkXhTick(); camEaseApply(camera, dt, 'bike'); bkPrompt(); }
 
 // ---- the perf panel: BIKE (every switch + number, remembered in jax.bike)
 function bkTog(label, k) { const b = document.createElement('button'), draw = () => { b.textContent = label + ': ' + (BK[k] ? 'ON' : 'OFF'); }; draw();
@@ -709,8 +766,8 @@ if (BIKE.on || BIKE.city) setTimeout(() => { const draws = [];
   { const b = document.createElement('button'), l = () => b.textContent = 'CITY BIKES: ' + (BIKE.city ? 'ON (parked round the spawn; reload)' : 'OFF (reload)'); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BIKE.city = !BIKE.city; try { localStorage.setItem('jax.citybike', BIKE.city ? '1' : '0'); } catch (er) {} l(); }); perfRow('BIKE', b); }
   { const b = document.createElement('button'); b.textContent = 'BIKE: BRING IT TO ME'; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const B = BIKE, P = player; if (!B.root || B.ride) return;
       B.pos.set(P.pos.x + Math.sin(P.yaw) * 2.2, P.pos.y, P.pos.z + Math.cos(P.yaw) * 2.2); B.yaw = P.yaw; B.v.set(0, 0, 0); B.speed = 0; B.air = false; sfxSet('ui', .4, 1.1, 1.2); }); perfRow('BIKE', b); }
-  bkTog('HEADLIGHT BEAM', 'beam'); bkTog('TAIL STREAKS', 'streaks'); bkTog('DRIFT', 'driftOn'); bkTog('ENGINE SOUND', 'eng'); bkTog('WHEELIE', 'whOn'); bkTog('CRASHES', 'crashOn'); bkTog('DRIVE-BY BUTTON', 'dbOn');
-  for (const [l, k, lo, hi, st, u] of [['BIKE TURN', 'turn', .3, 2, .05, 'x'], ['TURN GRIP (sideways g)', 'latG', .6, 4, .1, ' g'], ['TURN INERTIA', 'turnLag', 1, 15, .5], ['LEAN INERTIA', 'bankLag', 1, 15, .5], ['TOP SPEED', 'top', 10, 45, 1, ' m/s'], ['ACCEL', 'acc', 4, 40, 1], ['BRAKE', 'brake', 6, 50, 2], ['STEER', 'steer', .8, 5, .1], ['STEER FALLOFF (fast)', 'steerFall', 0, .9, .05],
+  bkTog('BIKE CONTROLS CAMERA AIM (off = OLD drive-by)', 'camAim'); bkTog('ROCKET WHEELIE', 'rkOn'); bkTog('HEADLIGHT BEAM', 'beam'); bkTog('TAIL STREAKS', 'streaks'); bkTog('DRIFT', 'driftOn'); bkTog('ENGINE SOUND', 'eng'); bkTog('WHEELIE', 'whOn'); bkTog('CRASHES', 'crashOn'); bkTog('DRIVE-BY BUTTON', 'dbOn');
+  for (const [l, k, lo, hi, st, u] of [['ROCKET POWER', 'rkPow', .2, 3, .1, 'x'], ['ROCKET CHARGE TIME', 'rkFull', .3, 3, .1, ' s'], ['CAMERA AIM TURN', 'camTurn', .5, 6, .1, ' rad/s'], ['CAMERA AIM ASSIST CONE', 'aimCone', 0, 30, 1, ' deg'], ['BIKE TURN', 'turn', .3, 2, .05, 'x'], ['TURN GRIP (sideways g)', 'latG', .6, 4, .1, ' g'], ['TURN INERTIA', 'turnLag', 1, 15, .5], ['LEAN INERTIA', 'bankLag', 1, 15, .5], ['TOP SPEED', 'top', 10, 45, 1, ' m/s'], ['ACCEL', 'acc', 4, 40, 1], ['BRAKE', 'brake', 6, 50, 2], ['STEER', 'steer', .8, 5, .1], ['STEER FALLOFF (fast)', 'steerFall', 0, .9, .05],
     ['LEAN', 'lean', 0, 2, .1], ['LEAN MAX', 'leanMax', .2, 1.1, .05, ' rad'], ['GRIP', 'grip', 2, 30, 1], ['DRIFT GRIP', 'driftGrip', .5, 8, .1], ['DRIFT FROM', 'driftMin', 4, 30, 1, ' m/s'], ['DRIFT TURN', 'driftTurn', 1, 3, .1],
     ['BOOST x TOP', 'boost', 1, 2.5, .05], ['BOOST KICK', 'boostKick', 0, 20, 1, ' m/s'], ['BOOST TIME', 'boostT', .3, 3, .1, ' s'], ['BOOST COOLDOWN', 'boostCd', 0, 10, .5, ' s'], ['WHEELIE', 'wheelie', 0, .7, .02, ' rad'],
     ['GRAVITY', 'grav', 8, 40, 1], ['RAMP KICK', 'kick', .5, 2.5, .05, 'x'], ['WALL BOUNCE', 'bounce', 0, 1, .05], ['RAM DAMAGE', 'ram', .2, 6, .1], ['CAM DIST', 'camD', 3, 14, .2, ' m'], ['CAM HEIGHT', 'camH', 1, 8, .1, ' m'],
@@ -724,5 +781,5 @@ if (BIKE.on || BIKE.city) setTimeout(() => { const draws = [];
   setInterval(() => { const B = BIKE; if (!B.root) return; st.textContent = `speed ${B.speed.toFixed(1)} m/s ${B.air ? 'AIR' : 'ground'}${B.drift ? ' DRIFT' : ''} | bank ${(B.bank * 57.3).toFixed(0)} deg, up.left ${B.dot.toFixed(2)} | rams ${B.rams} crates ${B.crates} walls ${B.hits} | tricks ${B.tricks} wipeouts ${B.wipes} | drive-by ${B.db ? 'ON' : 'off'} shots ${B.shots} | cleared ${B.cleared || 0}`; }, 500); }, 0);
 setTimeout(() => { if (window.JAX) window.JAX.bike = { B: BIKE, BK, BKD, ride: () => bikeOnRide(player), off: () => bikeOff(true), drive: (x, y) => { BIKE.dbgMove = x === undefined ? null : [x, y]; },
   boost: () => { BIKE.boostCd = 0; bikePhys(0, 0, 0, true); }, tp: (lx, lz, yaw = -Math.PI / 2) => { const B = BIKE; B.pos.set(B.C[0] + lx, 0, B.C[1] + lz); B.yaw = B.camYaw = yaw; B.v.set(0, 0, 0); B.speed = 0; B.air = false; B.camSnap = true; },
-  wipe: () => { bkWipe(BIKE, 'TEST'); return true; }, hop: () => { bkMount(player); return flipMountActive(); }, mhop: () => ({ on: flipMountActive(), flip: model ? +(model.rotation.x * 57.3).toFixed(0) : 0, y: +player.pos.y.toFixed(2), ride: BIKE.ride }), city: () => ({ city: BIKE.city, built: BIKE.built, spots: BIKE.citySpots, live: BIKE.pos.toArray().map(v => +v.toFixed(1)), twins: BIKE.decoys.map(d => [+d.x.toFixed(1), +d.z.toFixed(1)]), near: BIKE.near, ride: BIKE.ride }),
+  wipe: () => { bkWipe(BIKE, 'TEST'); return true; }, rocket: (k = 1) => { bkRocket(BIKE, k); return true; }, hop: () => { bkMount(player); return flipMountActive(); }, mhop: () => ({ on: flipMountActive(), flip: model ? +(model.rotation.x * 57.3).toFixed(0) : 0, y: +player.pos.y.toFixed(2), ride: BIKE.ride }), city: () => ({ city: BIKE.city, built: BIKE.built, spots: BIKE.citySpots, live: BIKE.pos.toArray().map(v => +v.toFixed(1)), twins: BIKE.decoys.map(d => [+d.x.toFixed(1), +d.z.toFixed(1)]), near: BIKE.near, ride: BIKE.ride }),
   bank: () => ({ yawRate: BIKE.yawRate, bank: BIKE.bank, upDotLeft: BIKE.dot, leansIntoTurn: Math.abs(BIKE.yawRate) < .05 || Math.sign(BIKE.dot) === Math.sign(BIKE.yawRate) }) }; }, 0);
