@@ -1406,7 +1406,7 @@ function tsfx(kind, a1, a2) { try { const ac = audio(); if (!ac || ac.state !== 
 // (MOUTH.heroes): mode 'anime' (built) or 'visor' (ROBOTHEAD / R0-H4: a visor pulse -- not built yet). Active on the title + when the camera is within MOUTH.far m.
 // Perf LOOK: TALKING MOUTH ON / OFF + MOUTH SIZE / MOUTH UP / MOUTH OUT (tuning, saved)
 const MOUTH = { on: (() => { try { return localStorage.getItem('jax.mouth') !== '0'; } catch (e) { return true; } })(), far: 6, minHold: .065,
-  heroes: { pink: { mode: 'anime', size: 1.7, far: 1.3, up: 0, out: .002, patch: 0, /* size: x her painted mouth's measured width (1081: found in her texture) */ up: 0, out: .004, lip: '#d8687c' }, robot: { mode: 'visor' }, r0h4: { mode: 'visor' } },
+  heroes: { pink: { mode: 'anime', size: 1.7, far: 1.6, up: 0, out: .002, patch: 0, /* size: x her painted mouth's measured width (1081: found in her texture) */ up: 0, out: .004, lip: '#d8687c' }, robot: { mode: 'visor' }, r0h4: { mode: 'visor' } },
   tune: (() => { try { return JSON.parse(localStorage.getItem('jax.mouthtune') || '{}'); } catch (e) { return {}; } })(), cur: null, f: 0, hold: 0, lvl: 0, an: null, buf: null };
 function mouthAtlas(skin, lip) { const c = document.createElement('canvas'); c.width = 512; c.height = 128; const g = c.getContext('2d'); g.clearRect(0, 0, 512, 128);
   for (let k = 0; k < 4; k++) { const x0 = k * 128, cx = x0 + 64, cy = 64; g.save(); g.beginPath(); g.rect(x0, 0, 128, 128); g.clip();
@@ -1438,18 +1438,39 @@ function mouthBuild(rec) { const H = MOUTH.heroes[rec.def.id]; if (!H || H.mode 
     let sn = 0; for (const [dx, dy] of [[-6, 0], [6, 0], [0, -6], [0, 6]]) if (isSkin(at(Math.min(N - 1, Math.max(0, x + dx)), Math.min(N - 1, Math.max(0, y + dy))))) sn++; if (sn < 2) continue; /* inside her skin */
     const w = Math.pow(d + red * .5, 3); bx += x * w; by += y * w; bw += w; if (d > .22) { xa = Math.min(xa, x); xb = Math.max(xb, x); } } /* the DARKEST lip pixels dominate (cubed) */
   MOUTH.dbg = { skinBox: [x0, x1, y0, y1], n, bw: +bw.toFixed(2) }; if (bw <= 0) return null; bx /= bw; by /= bw;
-  const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(bx / N * 2 - 1, -(by / N) * 2 + 1), cam); const hits = rc.intersectObject(sk, false); if (!hits.length) { MOUTH.dbg.miss = [bx, by]; return null; } const hit = hits[0];
-  const inv = head.matrixWorld.clone().invert(), hq = head.getWorldQuaternion(new THREE.Quaternion()).invert(), P = hit.point.clone().applyMatrix4(inv), Nn = (hit.face ? hit.face.normal.clone().transformDirection(sk.matrixWorld) : fwW.clone().negate()).applyQuaternion(hq).normalize();
-  if (Nn.dot(fwW.clone().applyQuaternion(hq)) < 0) Nn.negate(); const up = upW.clone().applyQuaternion(hq), side = new THREE.Vector3().crossVectors(up, Nn).normalize(), up2 = new THREE.Vector3().crossVectors(Nn, side).normalize();
+  /* (1283, his: "not placed right, not even close over her mouth") the darkness-weighted search above landed on the SHADOW beside her lips (her head is turned a
+     little off the body's forward on the title, so the lower face's shading sits to one side). The lips are found by their COLOUR instead: lip pixels (her lip
+     tint: green / red .42-.6, blue / red .5-.75 -- skin is ~.7, her hair ~.25) with skin round them, grouped into clusters (3 px reach); the LARGEST cluster is the
+     mouth (the eyes' and the nose's few reddish pixels make small ones). Its centroid is the spot, its width the painted mouth's. The old search stays the fallback */
+  { const isLip = c => c[0] > 110 && c[1] / c[0] > .42 && c[1] / c[0] < .6 && c[2] / c[0] > .5 && c[2] / c[0] < .75, isSk = c => c[0] > 110 && c[1] / c[0] > .6 && c[1] / c[0] < .93 && c[2] / c[0] > .55 && c[2] / c[0] < .98;
+    const L = new Uint8Array(N * N); for (let y = 6; y < N - 6; y++) for (let x = 6; x < N - 6; x++) { if (!isLip(at(x, y))) continue; let sn = 0; for (const [dx, dy] of [[-6, 0], [6, 0], [0, -6], [0, 6]]) if (isSk(at(x + dx, y + dy))) sn++; if (sn >= 3) L[y * N + x] = 1; }
+    const lab = new Int32Array(N * N); let best = null; for (let i = 0; i < N * N; i++) { if (!L[i] || lab[i]) continue; const q = [i]; lab[i] = 1; const C = { n: 0, sx: 0, sy: 0, xa: N, xb: 0 };
+      while (q.length) { const j = q.pop(), x = j % N, y = (j / N) | 0; C.n++; C.sx += x; C.sy += y; C.xa = Math.min(C.xa, x); C.xb = Math.max(C.xb, x);
+        for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const k2 = (y + dy) * N + x + dx; if (k2 >= 0 && k2 < N * N && L[k2] && !lab[k2]) { lab[k2] = 1; q.push(k2); } } }
+      if (!best || C.n > best.n) best = C; }
+    MOUTH.dbg.lip = best ? [best.n, best.xa, best.xb] : 0; if (best && best.n >= 15) { bx = best.sx / best.n; by = best.sy / best.n; xa = best.xa; xb = best.xb; } }
+  /* (1283, his: "not placed right, not even close over her mouth" -- it sat out on her cheek, low) the 3-D spot is no longer a raycast (the skinned-mesh raycast
+     answered off her lips: a point on the cheek / jaw, and that face's slanted normal turned the quad sideways). Now: her SKINNED vertices as drawn this frame
+     (getVertexPosition = the pose she was just rendered in), projected into the same small camera -- the ones on the lip pixel (within 3 px), the FRONT-most of
+     them (nearest the camera) -> the point. The quad faces the camera that found it (straight out of her face, level with it), in head-bone space */
+  const pc = sk.geometry.attributes.position.count, W3 = new Float32Array(pc * 3), vv = new THREE.Vector3(); for (let i = 0; i < pc; i++) { sk.getVertexPosition(i, vv); vv.applyMatrix4(sk.matrixWorld); W3[i * 3] = vv.x; W3[i * 3 + 1] = vv.y; W3[i * 3 + 2] = vv.z; }
+  const ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(bx / N * 2 - 1, -(by / N) * 2 + 1), cam); const ix = sk.geometry.index, nt = ix ? ix.count / 3 : pc / 3, A = new THREE.Vector3(), B2 = new THREE.Vector3(), C2 = new THREE.Vector3(), X = new THREE.Vector3(); let hp0 = null, hd = 1e9, tri = null;
+  for (let t = 0; t < nt; t++) { const a = ix ? ix.getX(t * 3) : t * 3, b2 = ix ? ix.getX(t * 3 + 1) : t * 3 + 1, c2 = ix ? ix.getX(t * 3 + 2) : t * 3 + 2; A.fromArray(W3, a * 3); B2.fromArray(W3, b2 * 3); C2.fromArray(W3, c2 * 3);
+    if (ray.ray.intersectTriangle(A, B2, C2, false, X)) { const d = X.distanceTo(cam.position); if (d < hd) { hd = d; hp0 = X.clone(); tri = [a, b2, c2, new THREE.Triangle(A.clone(), B2.clone(), C2.clone()).getBarycoord(X, new THREE.Vector3())]; } } }   /* her skinned triangles as drawn: the nearest one under the lip pixel */
+  if (!hp0) { MOUTH.dbg.miss = [bx, by]; return null; } const hit = { point: hp0 }; { const q = hp0.clone().project(cam); MOUTH.dbg.re = [+((q.x * .5 + .5) * N).toFixed(1), +((-q.y * .5 + .5) * N).toFixed(1)]; const h2 = head.getWorldPosition(new THREE.Vector3()).project(cam); MOUTH.dbg.headPx = [+((h2.x * .5 + .5) * N).toFixed(1), +((-h2.y * .5 + .5) * N).toFixed(1)]; }
+  const inv = head.matrixWorld.clone().invert(), hq = head.getWorldQuaternion(new THREE.Quaternion()).invert(), P = hit.point.clone().applyMatrix4(inv), Nn = fwW.clone().applyQuaternion(hq).normalize();
+  const up = upW.clone().applyQuaternion(hq), side = new THREE.Vector3().crossVectors(up, Nn).normalize(), up2 = new THREE.Vector3().crossVectors(Nn, side).normalize();
   const mpp = 2 * Math.tan(cam.fov * Math.PI / 360) * cam.position.distanceTo(hit.point) / N, wPaint = Math.max(.014, Math.min(.03, (xb - xa + 1) * mpp)); MOUTH.dbg.px = [+bx.toFixed(1), +by.toFixed(1)]; MOUTH.dbg.w = +wPaint.toFixed(4); MOUTH.shot = { px, N, bx, by };
   const tx = mouthAtlas('rgb(0,0,0)', H.lip), m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshStandardMaterial({ map: tx, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, roughness: .62, metalness: 0 }));
   m.renderOrder = 3; head.add(m); m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, up2, Nn));
-  const hs = head.getWorldScale(new THREE.Vector3()).x || 1; const M = { m, tex: tx, head, H, base: P, up: up2, fw: Nn, hgt: wPaint / hs, wPaint }; rec.mouth = M; return M; }
+  const hs = head.getWorldScale(new THREE.Vector3()).x || 1; const M = { m, tex: tx, head, H, base: P, up: up2, fw: Nn, hgt: wPaint / hs, wPaint, sk, tri }; rec.mouth = M; return M; }   /* tri: the lip triangle + the spot's barycentric weights -- followed each frame */
 function mouthLevel() { try { if (!AC) return 0; mouthAn(); MOUTH.an.getFloatTimeDomainData(MOUTH.buf); let s = 0; for (let i = 0; i < MOUTH.buf.length; i++) s += MOUTH.buf[i] * MOUTH.buf[i]; return Math.sqrt(s / MOUTH.buf.length); } catch (e) { return 0; } }
 function mouthTick(dt) { const rec = RECS[charId], H = rec && MOUTH.heroes[rec.def.id]; if (MOUTH.cur && (!rec || MOUTH.cur !== rec.mouth)) { MOUTH.cur.m.visible = false; MOUTH.cur = null; }
   if (!rec || !H || H.mode !== 'anime' || !model || rec.scene !== model) return; let M = rec.mouth; if (!M) { const now = performance.now(); if ((rec.mouthN || 0) < 6 && now > (rec.mouthT || 0) && (!selecting || (TSW.mode === 'off' && !TW.hidden))) { rec.mouthN = (rec.mouthN || 0) + 1; rec.mouthT = now + 1200; rec.mouthTried = 1; try { M = mouthBuild(rec); } catch (e) { MOUTH.dbg = { err: String(e) }; } } if (!M) return; } /* (1081) found once she's visible + solid; a few retries */ MOUTH.cur = M;
   const T = Object.assign({}, H, MOUTH.tune[rec.def.id] || {}), hs = M.head.getWorldScale(_tgcX).x || 1, near = selecting || camera.position.distanceTo(M.head.getWorldPosition(_tgdX)) < MOUTH.far;
   M.m.visible = MOUTH.on && near && model.visible; if (!M.m.visible) return;
+  if (M.tri) { const q = M.tri, b3 = q[3], v = _tgcX; let px = 0, py = 0, pz = 0; for (let k = 0; k < 3; k++) { M.sk.getVertexPosition(q[k], v); v.applyMatrix4(M.sk.matrixWorld); const w = b3.getComponent(k); px += v.x * w; py += v.y * w; pz += v.z * w; }
+    M.head.worldToLocal(M.base.set(px, py, pz)); }   /* (1283) ON HER LIPS as they are drawn this frame (they're not all weighted to the head bone: a fixed head-bone spot drifted off them as she moved) */
   M.m.position.copy(M.base).addScaledVector(M.up, T.up * M.hgt).addScaledVector(M.fw, T.out / hs); M.m.scale.setScalar(T.size * (M.wPaint || .03) * (selecting ? (T.far || 1) : 1) / hs); /* the quad: size x her painted mouth's width (x far on the select screen, anime-style) */
   // the drive: her voice's loudness -> a frame, each held >= MOUTH.minHold
   const l = mouthLevel(); MOUTH.lvl += (l - MOUTH.lvl) * Math.min(1, dt * 25); MOUTH.hold -= dt;
