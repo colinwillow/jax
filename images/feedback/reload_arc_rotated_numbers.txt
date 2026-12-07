@@ -1,0 +1,6 @@
+RELOAD ARC ROTATED (his: "rotate the ring a little clockwise ... on the top ... so you see it sooner"). Headless, portrait 390 x 844, thumb at (300, 640).
+The arc's start: 285 deg (about 9:30), sweeping 150 deg clockwise to about 2:30, over the top of the thumb (was 7 o'clock to 12). RELOAD ARC ROTATION dial.
+LEAD-IN 0.12 s: the arc fades in (opacity 0.42 at half of it, measured) before the marker moves; the zones + outcomes shift with it (a tap in the PERFECT
+  zone's middle -> PERFECT, measured); the reload is 0.12 s longer overall. RELOAD LEAD-IN dial (0 = off).
+Note: in portrait the arc's top passes just under the grenade button (frames) -- RELOAD ARC ROTATION / SIZE can move it clear if it bothers him.
+Frames: reload_arc_rotated_frames.png (lead-in, mid-sweep, PERFECT).
