@@ -970,7 +970,9 @@ async function ctxReload() { for (const f of CTXL.envRebuild) try { f(); } catch
   const byU = new Map(); for (const t of live('url')) { const im = t.image; if (!t.userData.turl || (typeof HTMLImageElement !== 'undefined' && im instanceof HTMLImageElement)) continue; let L = byU.get(t.userData.turl); if (!L) byU.set(t.userData.turl, L = []); L.push(t); }
   for (const [url, list] of byU) await new Promise(res => new THREE.ImageLoader().load(url, async im => { for (const t of list) { const ow = t.image && t.image.width, oh = t.image && t.image.height;
       /* (1277) a loader texture that had been made smaller (FX half sheets, the phone sky) keeps its smaller size: the fresh image is resized to it */
-      if (ow > 1 && im.width > ow && typeof createImageBitmap === 'function') { try { const bm = await createImageBitmap(im, { resizeWidth: ow, resizeHeight: oh, resizeQuality: 'high', premultiplyAlpha: 'none', imageOrientation: t.flipY ? 'flipY' : 'none' }); t.image = bm; t.flipY = false; t.needsUpdate = true; CTXL.reloaded++; continue; } catch (e) {} }
+      /* (1300, his 'all the sprites are upside down': a flipY (loader) texture turned into a pre-flipped bitmap + flipY false -- WebKit's bitmap orientation
+         did not match) a flipY texture never becomes a bitmap: the fresh <img> goes in as it is, flipY kept */
+      if (!t.flipY && ow > 1 && im.width > ow && typeof createImageBitmap === 'function') { try { const bm = await createImageBitmap(im, { resizeWidth: ow, resizeHeight: oh, resizeQuality: 'high', premultiplyAlpha: 'none', imageOrientation: t.flipY ? 'flipY' : 'none' }); t.image = bm; t.flipY = false; t.needsUpdate = true; CTXL.reloaded++; continue; } catch (e) {} }
       t.image = im; t.needsUpdate = true; CTXL.reloaded++; } res(); }, undefined, () => { CTXL.failed += list.length; res(); }));
   for (const f of CTXL.envRebuild) try { f(); } catch (e) {} /* again, now the sky's own pixels are back (it is the lighting's source) */
   try { model && model.traverse(o => { for (const m of o.material ? [].concat(o.material) : []) if (m) for (const k in m) if (m[k] && m[k].isTexture) m[k].userData.hp = null; }); } catch (e) {}

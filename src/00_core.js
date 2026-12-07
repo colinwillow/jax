@@ -22,7 +22,7 @@ import { buildSlice, SLICE } from './slice_arch.js?v=612';
    fill a corner), swapped into the materials only once it exists; until then (or if the resize is unsupported / fails) the original keeps drawing. */
 const SHRINK = { n: 0, fail: 0, same: 0 };
 function bmpShrinkTex(t, max) { const ck = 'shr' + max; if (t.userData[ck] !== undefined) return t.userData[ck]; const im = t.image, w = im && (im.width || im.naturalWidth), h = im && (im.height || im.naturalHeight);
-  if (!w || !h || !(Math.max(w, h) > max) || typeof createImageBitmap !== 'function' || t.isCompressedTexture || t.isDataTexture || t.isRenderTargetTexture) return bmpNo(t, ck);
+  if (!w || !h || !(Math.max(w, h) > max) || typeof createImageBitmap !== 'function' || t.isCompressedTexture || t.isDataTexture || t.isRenderTargetTexture || t.flipY) return bmpNo(t, ck);   /* (1300) never a flipY texture: a bitmap's orientation is not reliable on WebKit */
   const s = max / Math.max(w, h), rw = Math.max(1, Math.round(w * s)), rh = Math.max(1, Math.round(h * s));
   const pr = createImageBitmap(im, { resizeWidth: rw, resizeHeight: rh, resizeQuality: 'high', premultiplyAlpha: 'none', imageOrientation: t.flipY ? 'flipY' : 'none' }).then(bm => {
     if (bm.width > rw) { SHRINK.same++; return null; } const n = t.clone(); n.source = new THREE.Source(bm); n.flipY = false; n.needsUpdate = true; n.userData.shrunk = [w, h, rw, rh]; if (n.userData.gsrc) ctxReg('glb', n); SHRINK.n++; return n; })
@@ -81,7 +81,7 @@ const NET = { url: 'wss://robits-server.onrender.com', prefix: 'CY-', hz: 15, de
 /* BOT PLAYERS (12_bots.js): declared here, early, because the shot / blade / blast / KO hooks (03 / 04 / 09) read it -- a const read before its declaration = a blank page */
 const SLOW = { t: 0, k: .3 }; /* (12b) the death's slow-motion beat: real seconds left + the time scale -- read by 10's loop */
 const BOT = { n: 0, match: null, list: [], bul: [], diff: 'medium', youTeam: 0, youK: 0, youD: 0, shooter: null, lastBy: null, lastByT: 0, err: '' };
-const BUILD = 1301; // (build 179) the game is CYANIDE (his working title + her name)
+const BUILD = 1302; // (build 179) the game is CYANIDE (his working title + her name)
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -112,7 +112,7 @@ const MEMREL = { on: (() => { try { return localStorage.getItem('jax.memrel') !=
 // is zeroed (its backing store freed) and the old bitmap closed. Async + after the upload, so nothing waits on it; the GPU copy is untouched.
 // A re-upload later (dispose / needsUpdate) reads the bitmap: same pixels, flipY baked in (imageOrientation) so the texture's flipY goes false.
 function memRelease(t) { if (!MEMREL.on || !MEMSAFE.cap || !t || !t.userData || t.userData.memRel || t.userData.noRel || !t.userData.relOK) return;   /* (1263) OPT-IN: only textures 07 marks relOK -- the material maps of static city / prop GLBs; never sprite sheets, FX, UI, heroes */   /* noRel: hero / character maps are never touched (07, build after 1258) */ const im = t.image, cap = MEMSAFE.cap;
-  const isBmp = typeof ImageBitmap !== 'undefined' && im instanceof ImageBitmap, isImg = typeof HTMLImageElement !== 'undefined' && im instanceof HTMLImageElement,
+  if (t.flipY) return; /* (1300) never a flipY texture (see bmpShrinkTex) */ const isBmp = typeof ImageBitmap !== 'undefined' && im instanceof ImageBitmap, isImg = typeof HTMLImageElement !== 'undefined' && im instanceof HTMLImageElement,
     isCv = typeof HTMLCanvasElement !== 'undefined' && im instanceof HTMLCanvasElement && im.dataset && im.dataset.texcap; if (!(isBmp || isImg || isCv) || typeof createImageBitmap !== 'function') return;
   const w = im.width || im.naturalWidth, h = im.height || im.naturalHeight; if (!w || !h || (!isCv && !(Math.max(w, h) > cap))) return;
   const k = Math.min(1, cap / Math.max(w, h)), rw = Math.max(1, Math.round(w * k)), rh = Math.max(1, Math.round(h * k)); t.userData.memRel = 1;
