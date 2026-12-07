@@ -57,6 +57,7 @@
 09f_mwpn
 09g_wmel
 09f_scope
+09h_reload
 10_update
 10b_weather
 10c_goggles

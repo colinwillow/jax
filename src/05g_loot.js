@@ -678,6 +678,7 @@ function lootBreak(R) { const big = R.id === 'crates' || R.id === 'tank', cols =
 function lootCell(cl, x, y, z) { if (cl && cl.fam && cl.fam.startsWith('crate')) lootRoll(new THREE.Vector3(x, y, z), 'cell'); }
 // ---- a shot spends ammo (pistol / dual: free); the last one locks the trigger until the swap back to the pistol
 function lootShot(w, U = null, GN = null, from = null, dir = null, launch = 1) {
+  try { arShot(w, U); } catch (e) {} /* (09h ACTIVE RELOAD) the magazine */
   if (w === 'mg') mgShot(U, GN); /* (mg) heat + the fire flash + brass */
   if (w === 'shotgun') sgShot(U, GN); /* (shotgun) the pellets, the boom, the pump */
   if (w === 'uzi' && U) U.life = (U.life || PISTOL.life) * UZI.life; /* (uzi) a short reach */
@@ -688,6 +689,7 @@ function lootShot(w, U = null, GN = null, from = null, dir = null, launch = 1) {
 // ---- every frame (from the update)
 const _lootP = new THREE.Vector3(), _lootA = new THREE.Vector3();
 function lootTick(dt) {
+  try { arTick(dt); } catch (e) { if (!AR.err) { AR.err = 1; console.warn('active reload', e); } } /* (09h) */
   ammoHud(); attachTick(); rktTick(dt); gbTick(dt); gbKills(); /* GUN BEACONS (05k) */ pwTick(dt); chgTick(dt); comboTick(dt); vbTick(dt); jfbTick(dt); ptypeTick(dt); mgTick(dt); sgTick(dt); uziTick(); pickFlyTick(dt); loadTick(dt); gunCatchTick(dt); { const want = selecting ? 'none' : ''; if (voltsEl.style.display !== want) voltsEl.style.display = want; }
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) toastEl.style.opacity = 0; }
   { const w = weapon(); if (w in AMMO && AMMO[w] <= 0 && !GOD.on && !selecting && player.swapT >= SWAP.half * 2 && player.swapTo !== 0) { loadDry(w); swapTo(0); sfxClink(); } } // dry: back to the pistol
