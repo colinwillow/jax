@@ -9,14 +9,14 @@
 //   still JUMP: it never counts. ONE try per reload: PERFECT = done at once + a DAMAGE BOOST (x AR.mult, default 1.25) on the next mag (at most AR.boostT s):
 //   tinted rounds, a ping, a flash at the gun; GOOD = done at once; MISS = a JAM (the reload runs to AR.jam x its length, a clunk); NO TAP = the normal time.
 // Online: local (her bullets carry their damage; nothing else needs the boost). Perf PLAYER & MOVES: MAGAZINES, ACTIVE RELOAD, PERFECT DAMAGE x. Debug: JAX.ar.
-const AR = { mags: 1, on: 1, mult: 1.25, boostT: 6, jam: 1.6, mag: {}, st: null, boost: 0, boostLeft: 0, frame: -1, trig0: false, r0: null, n: { perfect: 0, good: 0, jam: 0, plain: 0 },
+const AR = { mags: 1, on: 1, ui: 1, arcR: 80, mult: 1.25, boostT: 6, jam: 1.6, mag: {}, st: null, boost: 0, boostLeft: 0, frame: -1, trig0: false, r0: null, n: { perfect: 0, good: 0, jam: 0, plain: 0 },
   cap: { pistol: 12, dual: 24, uzi: 32, arc: 16, rifle: 6, rifle_auto: 30, mg: 50, shotgun: 5, rpg: 2, homing: 2 },
   len: { pistol: 1.1, dual: 1.4, uzi: 1.3, arc: 1.3, rifle: 1.6, rifle_auto: 1.7, mg: 2.2, shotgun: 1.8, rpg: 1.9, homing: 1.9 },
   /* [the GOOD zone's start, its width, the PERFECT zone's width] as fractions of the sweep: the strong guns get a tighter perfect */
   zone: { pistol: [.5, .22, .07], dual: [.52, .2, .06], uzi: [.55, .2, .06], arc: [.48, .2, .06], rifle: [.58, .17, .04], rifle_auto: [.54, .18, .05], mg: [.6, .17, .045],
     shotgun: [.5, .18, .045], rpg: [.62, .15, .035], homing: [.6, .15, .035] } };
-try { const o = JSON.parse(localStorage.getItem('jax.ar') || 'null'); if (o) for (const k of ['mags', 'on', 'mult']) if (typeof o[k] === 'number') AR[k] = o[k]; } catch (e) {}
-const arSave = () => { try { localStorage.setItem('jax.ar', JSON.stringify({ mags: AR.mags, on: AR.on, mult: AR.mult })); } catch (e) {} };
+try { const o = JSON.parse(localStorage.getItem('jax.ar') || 'null'); if (o) for (const k of ['mags', 'on', 'mult', 'ui', 'arcR']) if (typeof o[k] === 'number') AR[k] = o[k]; } catch (e) {}
+const arSave = () => { try { localStorage.setItem('jax.ar', JSON.stringify({ mags: AR.mags, on: AR.on, mult: AR.mult, ui: AR.ui, arcR: AR.arcR })); } catch (e) {} };
 const arUses = w => AR.mags && w in AR.cap;
 const arReserve = w => typeof AMMO !== 'undefined' && w in AMMO && !GOD.on ? AMMO[w] : Infinity;   /* the mag is part of this */
 function arMag(w) { if (AR.mag[w] == null) AR.mag[w] = Math.min(AR.cap[w], arReserve(w)); return AR.mag[w]; }
@@ -71,20 +71,53 @@ function arEls() { if (AR.el) return AR.el; const bar = document.createElement('
 function arPlace() { const E = arEls(), ws = document.getElementById('wswap'); const r = ws && ws.getBoundingClientRect(); if (!r || !r.width) { E.bar.style.right = '84px'; E.bar.style.top = '55%'; return; }
   E.bar.style.left = Math.max(8, r.left - 142) + 'px'; E.bar.style.top = Math.round(r.top + r.height / 2 - 6) + 'px'; E.bar.style.right = '';
   E.btn.style.left = Math.round(r.left - 46) + 'px'; E.btn.style.top = Math.round(r.top - 40) + 'px'; }   /* above the bar's right end (the slot right above the weapon HUD is taken) */
-function arBar(on) { const E = arEls(); if (!on) { E.bar.style.display = 'none'; return; } arPlace(); const S = AR.st, W = 132;
+function arBar(on) { const E = arEls(); if (AR.ui) { E.bar.style.display = 'none'; return arArc(on); } if (!on) { E.bar.style.display = 'none'; return; } arPlace(); const S = AR.st, W = 132;
   E.good.style.left = (S.good[0] * W) + 'px'; E.good.style.width = ((S.good[1] - S.good[0]) * W) + 'px'; E.perf.style.left = (S.perf[0] * W) + 'px'; E.perf.style.width = Math.max(3, (S.perf[1] - S.perf[0]) * W) + 'px';
   E.good.style.display = E.perf.style.display = AR.on ? '' : 'none'; E.bar.style.display = 'block'; arBarDraw(); }
-function arBarDraw() { const E = AR.el, S = AR.st; if (!E || !S) return; const u = clamp(S.t / S.end, 0, 1); E.mk.style.transform = 'translateX(' + (u * 132).toFixed(1) + 'px)';
+function arBarDraw() { if (AR.ui) return arArcDraw(); const E = AR.el, S = AR.st; if (!E || !S) return; const u = clamp(S.t / S.end, 0, 1); E.mk.style.transform = 'translateX(' + (u * 132).toFixed(1) + 'px)';
   E.mk.style.background = S.res === 'JAM' ? '#ff6a5a' : '#fff'; }
-function arFlash(txt, col) { const E = arEls(); E.lab.textContent = txt; E.lab.style.color = col; E.lab.style.opacity = '1'; E.bar.style.display = 'block'; clearTimeout(AR.labT);
+function arFlash(txt, col) { if (AR.ui) return arArcFlash(txt, col); const E = arEls(); E.lab.textContent = txt; E.lab.style.color = col; E.lab.style.opacity = '1'; E.bar.style.display = 'block'; clearTimeout(AR.labT);
   AR.labT = setTimeout(() => { E.lab.style.opacity = '0'; if (!AR.st) E.bar.style.display = 'none'; }, txt === 'JAM' ? 900 : 650); }
 function arBtn(w) { const E = arEls(), show = !selecting && !arRiding() && arUses(w) && (AR.st || (arMag(w) < AR.cap[w] && arReserve(w) > arMag(w))); const d = show ? 'flex' : 'none';
   if (E.btn.style.display !== d) { E.btn.style.display = d; if (show) arPlace(); } }
+// ---- THE ARC (his, Dec 7: "closer to where your thumb already is, like the pick-up-a-weapon prompt ... a ring, not a full ring: on a clock from about 7 to
+// 12"): the same sweep on a 150-degree arc (7 o'clock round the left side to 12, clockwise) ringing the RIGHT thumb's home, anchored like 05g eqPromptTick
+// (the pad's last touch-down; landscape: the fixed thumb spot + PICKUP X / Y), at AR.arcR px -- outside the thumb. SVG only: a segmented track, the GOOD arc
+// (cyan), the PERFECT arc (magenta), a radial marker riding it. PERFECT: the arc flashes white; JAM: it goes red and the marker stutters. RELOAD UI: ARC / BAR.
+const AR_A0 = 210, AR_SW = 150;   /* clock degrees: 7 o'clock = 210, sweeping clockwise to 360 (12) */
+function arP(c, r, a) { const t = a * Math.PI / 180; return (c + r * Math.sin(t)).toFixed(1) + ' ' + (c - r * Math.cos(t)).toFixed(1); }
+function arPath(c, r, u0, u1) { const a0 = AR_A0 + AR_SW * u0, a1 = AR_A0 + AR_SW * Math.max(u1, u0 + .004); return 'M ' + arP(c, r, a0) + ' A ' + r + ' ' + r + ' 0 ' + (a1 - a0 > 180 ? 1 : 0) + ' 1 ' + arP(c, r, a1); }
+function arArcEls() { if (AR.arc && AR.arc.R === AR.arcR) return AR.arc; if (AR.arc) AR.arc.svg.remove(); const r = AR.arcR, c = r + 34, S = 2 * c, ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('width', S); svg.setAttribute('height', S); svg.setAttribute('viewBox', '0 0 ' + S + ' ' + S); svg.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;z-index:24;display:none;overflow:visible';
+  const mk = (tag, at) => { const e = document.createElementNS(ns, tag); for (const k in at) e.setAttribute(k, at[k]); svg.appendChild(e); return e; };
+  const base = mk('path', { d: arPath(c, r, 0, 1), fill: 'none', stroke: 'rgba(10,12,30,.55)', 'stroke-width': 12, 'stroke-linecap': 'butt' });
+  const track = mk('path', { d: arPath(c, r, 0, 1), fill: 'none', stroke: 'rgba(160,230,255,.55)', 'stroke-width': 5, 'stroke-dasharray': '7 3' });
+  const good = mk('path', { fill: 'none', stroke: '#36f4ff', 'stroke-width': 8 }), perf = mk('path', { fill: 'none', stroke: '#ff3ad2', 'stroke-width': 12 }), core = mk('path', { fill: 'none', stroke: '#ffe0fa', 'stroke-width': 3 });
+  const mkG = document.createElementNS(ns, 'g'); svg.appendChild(mkG); const ln = document.createElementNS(ns, 'line'); for (const [k, v] of Object.entries({ x1: c, y1: c - r + 11, x2: c, y2: c - r - 11, stroke: '#fff', 'stroke-width': 4, 'stroke-linecap': 'round' })) ln.setAttribute(k, v); mkG.appendChild(ln);
+  const lab = mk('text', { x: c, y: c - r - 18, 'text-anchor': 'middle', fill: '#fff', 'font-size': 12, 'font-weight': 900, 'font-family': 'system-ui,sans-serif', 'letter-spacing': '2', opacity: 0 }); lab.textContent = '';
+  document.body.appendChild(svg); AR.arc = { svg, base, track, good, perf, core, mkG, ln, lab, c, R: r }; return AR.arc; }
+function arAnchor() { const R = pads.R, L = innerWidth > innerHeight; let x = R.ox > 0 ? R.ox : innerWidth * .8, y = R.oy > 0 ? R.oy : innerHeight * .72;   /* = 05g eqPromptTick's anchor */
+  if (L) { const o = typeof EQOFF !== 'undefined' ? EQOFF : { x: 0, y: 0 }; x = clamp(innerWidth * (.8 + o.x), 50, innerWidth - 50); y = clamp(innerHeight * (.72 + o.y), 50, innerHeight - 50); } return [x, y]; }
+function arArc(on) { const A = arArcEls(); if (!on) { if (!A.flashing) A.svg.style.display = 'none'; return; } const S = AR.st, c = A.c, r = A.R;
+  A.good.setAttribute('d', arPath(c, r, S.good[0], S.good[1])); A.perf.setAttribute('d', arPath(c, r, S.perf[0], S.perf[1])); A.core.setAttribute('d', arPath(c, r, S.perf[0], S.perf[1]));
+  for (const e of [A.good, A.perf, A.core]) e.style.display = AR.on ? '' : 'none'; A.track.setAttribute('stroke', 'rgba(160,230,255,.55)'); A.ln.setAttribute('stroke', '#fff'); A.good.setAttribute('stroke', '#36f4ff'); A.perf.setAttribute('stroke', '#ff3ad2');
+  A.lab.setAttribute('opacity', 0); A.anc = pads.R.id !== null && pads.R.ox > 0 ? [pads.R.ox, pads.R.oy] : arAnchor(); A.svg.style.display = 'block'; arArcDraw(); }   /* locked for the reload: the live pad if her thumb is on it (STICK.dyn floats it), else the pick-up prompt's spot */
+function arArcDraw() { const A = AR.arc, S = AR.st; if (!A) return; const [x, y] = A.anc || arAnchor(); A.svg.style.left = (x - A.c) + 'px'; A.svg.style.top = (y - A.c) + 'px'; if (!S) return;
+  let a = AR_A0 + AR_SW * clamp(S.t / S.L, 0, 1.06); if (S.res === 'JAM') { a = AR_A0 + AR_SW * clamp(S.t / S.end, 0, 1) + (Math.random() - .5) * 7; }   /* the jam: a red stutter along the arc */
+  A.mkG.setAttribute('transform', 'rotate(' + a.toFixed(1) + ' ' + A.c + ' ' + A.c + ')'); }
+function arArcFlash(txt, col) { const A = arArcEls(); A.lab.textContent = txt; A.lab.setAttribute('fill', col); A.lab.setAttribute('opacity', 1); A.svg.style.display = 'block'; A.flashing = true; arArcDraw(); clearTimeout(AR.labT);
+  if (txt === 'JAM') { A.track.setAttribute('stroke', '#ff4a4a'); A.ln.setAttribute('stroke', '#ff6a5a'); A.good.setAttribute('stroke', '#8a3030'); A.perf.setAttribute('stroke', '#8a3030'); }
+  else { const hot = txt === 'PERFECT'; for (const e of [A.track, A.good, A.perf]) e.setAttribute('stroke', hot ? '#ffffff' : '#9ff6ff'); A.track.removeAttribute('stroke-dasharray');   /* the flash runs the whole arc */
+    setTimeout(() => { A.track.setAttribute('stroke', hot ? '#ff3ad2' : 'rgba(160,230,255,.55)'); A.track.setAttribute('stroke-dasharray', '7 3'); }, hot ? 140 : 90); }
+  AR.labT = setTimeout(() => { A.flashing = false; A.lab.setAttribute('opacity', 0); A.track.setAttribute('stroke-dasharray', '7 3'); if (!AR.st) A.svg.style.display = 'none'; }, txt === 'JAM' ? 900 : 650); }
 addEventListener('keydown', e => { if (e.code !== 'KeyR' || e.repeat || selecting) return; if (AR.st) arTap('key'); else arStart(weapon(), true); });
 addEventListener('resize', () => { if (AR.el) arPlace(); });
 // ---- perf + debug
 setTimeout(() => { if (typeof perfRow !== 'function') return; const tog = (lbl, k) => { const b = document.createElement('button'), lb = () => b.textContent = lbl + ': ' + (AR[k] ? 'ON' : 'OFF'); lb();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); AR[k] = AR[k] ? 0 : 1; if (!AR.mags) { arCancel(); AR.mag = {}; } lb(); arSave(); }); perfRow('PLAYER & MOVES', b); };
   tog('MAGAZINES (off = the old endless mag, no reloads)', 'mags'); tog('ACTIVE RELOAD (the timing bar: off = a plain timed reload)', 'on');
+  { const b = document.createElement('button'), lb = () => b.textContent = 'RELOAD UI: ' + (AR.ui ? 'ARC (round the right thumb)' : 'BAR (by the weapon HUD)'); lb();
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const live = AR.st; arBar(false); AR.ui = AR.ui ? 0 : 1; if (live) arBar(true); lb(); arSave(); }); perfRow('PLAYER & MOVES', b); }
+  if (typeof perfStep === 'function') perfStep('RELOAD ARC SIZE (px)', () => AR.arcR, v => { AR.arcR = v; arSave(); }, 4, 56, 140, v => Math.round(v) + '');
   if (typeof perfStep === 'function') perfStep('PERFECT RELOAD DAMAGE x', () => AR.mult, v => { AR.mult = v; arSave(); }, .05, 1, 2, v => 'x' + (+v).toFixed(2)); }, 0);
 setTimeout(() => { if (window.JAX) window.JAX.ar = { AR, start: (w = weapon()) => arStart(w, true), tap: () => arTap('debug'), mag: (w = weapon()) => arMag(w), state: () => ({ w: weapon(), mag: arMag(weapon()), cap: AR.cap[weapon()], st: AR.st && { t: +AR.st.t.toFixed(2), L: AR.st.L, end: +AR.st.end.toFixed(2), res: AR.st.res }, boost: +AR.boost.toFixed(2), boostLeft: AR.boostLeft, n: AR.n, last: AR.last, fireCd: +player.fireCd.toFixed(2) }) }; }, 0);

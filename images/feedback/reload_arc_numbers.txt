@@ -1,0 +1,9 @@
+ACTIVE RELOAD: the ARC. Headless, a simulated right-thumb pad (its ring shows in the frames), reload state set to the sweep point for each picture.
+Arc: 150 deg, 7 o'clock clockwise round the left side to 12, radius 80 px (RELOAD ARC SIZE) round the pad's centre: outside a thumb (the pad knob ~45 px).
+Portrait 390 x 844: thumb down at (300, 640) -> the arc's centre (300, 640), its box 186..414 x 526..754.
+Landscape 844 x 390: thumb down at (700, 290) -> the arc's centre (700, 290). No thumb down when it starts (a manual R) -> the pick-up prompt's own spot
+  (05g eqPromptTick: landscape 0.8w / 0.72h + PICKUP X / Y; portrait the last touch-down) -- the landscape JAM frame shows that fallback.
+The anchor is LOCKED at the reload's start (it never slides under the thumb mid-sweep).
+PERFECT: the whole arc flashes white, then the track goes magenta for the label's 0.65 s; JAM: the arc + marker turn red and the marker stutters.
+Zones, timing and outcomes are unchanged (the same AR.st good / perf fractions, now arc segments). RELOAD UI: BAR brings the old bar back.
+Frames: reload_arc_frames.png (portrait + landscape: mid-sweep, PERFECT, JAM), reload_arc_portrait_full.png, reload_arc_landscape_full.png.
