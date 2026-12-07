@@ -32,6 +32,7 @@
 05l_mount
 05m_bike
 05q_jet
+05v_jetsnd
 05n_rubik
 05o_secbeacon
 05p_robugs
