@@ -704,17 +704,50 @@ const DGFX = { url: './images/fx/dodge_streak.webp', cols: 4, rows: 4, frames: 1
   DGFX.S = { m, al, fr, cl, U, list: [] };
   new THREE.TextureLoader().load(DGFX.url + '?v=' + BUILD, t => { t.colorSpace = THREE.SRGBColorSpace; U.uMap.value = t; U.uGrid.value.set(DGFX.cols, DGFX.rows); DGFX.sheet = true; }, undefined, () => {}); }
 const _dgC = new THREE.Color(), _dgA = new THREE.Vector3(), _dgP = new THREE.Vector3(), _dgM = new THREE.Matrix4();
+// ---- THE SWIRL (his sheet: images/fx/dodge_swirl.webp, re-cut onto clean 256 cells by tools/fx/regrid_sheet.py -- his 1254 px source sat on uneven gaps).
+// A PINK rising-swirl burst, played ONCE per dodge at take-off at her feet: a card standing upright on Y, turned to the camera, SWL.size m tall, its
+// 16 frames over SWL.dur s, additive and UNTINTED (his colours; DODGE FX TINT ON = a gentle mix toward her hero hue). Mirrored when the dodge goes
+// screen-left, so the crescent sweeps the way she moves. UVs inset SWL.inset px per cell (no neighbour bleed). Perf PLAYER & MOVES: DODGE FX (SWIRL /
+// STREAK / BOTH: the 565 streak trail), DODGE FX TINT, DODGE SWIRL ON (DODGES = rolls + flips / + AIR FLIP = also the double-jump flip).
+const DGM = { mode: (() => { try { const v = localStorage.getItem('jax.dgfx'); return v === 'STREAK' || v === 'BOTH' ? v : 'SWIRL'; } catch (e) { return 'SWIRL'; } })(),
+  tint: (() => { try { return localStorage.getItem('jax.dgtint') === '1'; } catch (e) { return false; } })(),
+  where: (() => { try { return localStorage.getItem('jax.dgwhere') === 'AIR' ? 'AIR' : 'DODGES'; } catch (e) { return 'DODGES'; } })() };
+const SWL = { url: './images/fx/dodge_swirl.webp', n: 4, size: 1.8, dur: .35, inset: 2, tintK: .35, S: null };
+{ const geo = new THREE.PlaneGeometry(1, 1), mk = k => new THREE.InstancedBufferAttribute(new Float32Array(SWL.n * k), k), al = mk(1), fr = mk(1), mi = mk(1), cl = mk(3);
+  geo.setAttribute('aA', al); geo.setAttribute('aF', fr); geo.setAttribute('aM', mi); geo.setAttribute('aC', cl);
+  const U = { uMap: { value: null }, uIn: { value: SWL.inset / 256 }, uTk: { value: 0 } };
+  const mat = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
+    vertexShader: `attribute float aA; attribute float aF; attribute float aM; attribute vec3 aC; uniform float uIn; varying vec2 vUv; varying float vA; varying vec3 vC;
+      void main() { float f = floor(aF + .5), cc = mod(f, 4.), r = floor(f / 4.); vec2 u = vec2(aM > 0. ? uv.x : 1. - uv.x, uv.y); u = mix(vec2(uIn), vec2(1. - uIn), u);
+        vUv = vec2((cc + u.x) / 4., 1. - (r + 1. - u.y) / 4.); vA = aA; vC = aC;
+        vec3 p0 = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.)).xyz; float sz = instanceMatrix[0].x; vec3 tc = cameraPosition - p0; tc.y = 0.;
+        vec3 rt = dot(tc, tc) > 1e-8 ? normalize(cross(vec3(0., 1., 0.), tc)) : vec3(1., 0., 0.);
+        gl_Position = projectionMatrix * viewMatrix * vec4(p0 + rt * position.x * sz + vec3(0., (position.y + .5) * sz, 0.), 1.); }`,
+    fragmentShader: `uniform sampler2D uMap; uniform float uTk; varying vec2 vUv; varying float vA; varying vec3 vC; void main() { vec4 t = texture2D(uMap, vUv);
+      gl_FragColor = vec4(t.rgb * mix(vec3(1.), vC * 1.6, uTk) * t.a * vA, 1.);
+      #include <colorspace_fragment>
+      }` });
+  const m = new THREE.InstancedMesh(geo, mat, SWL.n); m.frustumCulled = false; m.count = 0; m.visible = false; scene.add(m); SWL.S = { m, al, fr, mi, cl, U, list: [] };
+  new THREE.TextureLoader().load(SWL.url + '?v=' + BUILD, t => { t.colorSpace = THREE.SRGBColorSpace; U.uMap.value = t; m.visible = true; }, undefined, () => {}); }
+function swlStart(P, d) { const S = SWL.S; if (!S) return; if (S.list.length >= SWL.n) S.list.shift(); const c = dgTint();
+  let mir = 1; if (d && d.lengthSq() > 1e-4) { _dgA.setFromMatrixColumn(camera.matrixWorld, 0); mir = d.x * _dgA.x + d.z * _dgA.z < 0 ? -1 : 1; }   /* screen-left dodge: mirrored */
+  S.list.push({ p: gravPt(P.pos).clone(), t: 0, mir, r: c.r, g: c.g, b: c.b }); }
+function swlTick(dt) { const S = SWL.S; if (!S) return; S.U.uTk.value = DGM.tint ? SWL.tintK : 0; let n = 0;
+  for (let i = 0; i < S.list.length; i++) { const c = S.list[i]; c.t += dt; const u = c.t / SWL.dur; if (u >= 1) { S.list.splice(i--, 1); continue; }
+    _dgM.makeScale(SWL.size, SWL.size, SWL.size).setPosition(c.p.x, c.p.y + .02, c.p.z); S.m.setMatrixAt(n, _dgM);
+    S.al.array[n] = Math.min(1, u * 14); S.fr.array[n] = Math.min(15, Math.floor(u * 16)); S.mi.array[n] = c.mir; S.cl.setXYZ(n, c.r, c.g, c.b); n++; }
+  S.m.count = n; if (n) { S.m.instanceMatrix.needsUpdate = true; S.al.needsUpdate = S.fr.needsUpdate = S.mi.needsUpdate = S.cl.needsUpdate = true; } }
 function dgTint() { const pr = HUE.presets[HUE.mode]; return _dgC.setHSL((pr ? pr.to : HUE.from) / 360, 1, .62); }
 function dgCard(p, ax, len, wid, life, k = 1) { const S = DGFX.S; if (!S) return; if (S.list.length >= DGFX.n) S.list.shift(); const c = dgTint();
   S.list.push({ p: p.clone(), ax: ax.clone(), len, wid, life, k, t: 0, r: c.r, g: c.g, b: c.b }); }
 // a dodge begins: kind 'roll' (ground), 'flip' (a left-flick flip / evade), 'air' (the double-jump flip)
-function dodgeFx(kind, d) { const P = player; P.dgT = kind === 'air' ? .3 : .4; P.dgAcc = 0; P.dgGnd = kind !== 'air';
+function dodgeFx(kind, d) { const P = player; P.dgT = kind === 'air' ? .3 : .4; P.dgAcc = 0; P.dgGnd = kind !== 'air'; if (DGM.mode !== 'STREAK' && (kind !== 'air' || DGM.where === 'AIR')) swlStart(P, d); /* THE SWIRL: once, at take-off */
   if (kind !== 'air' && P.grounded) dgDust(P, d, .8); }
 function dgDust(P, d, k) { gravFx(() => { const p = P.pos.clone().setY(P.pos.y + .08); for (let q = 0; q < 6 + 4 * k; q++) { const a = q / (6 + 4 * k) * 6.283;
   puff(p, new THREE.Vector3(Math.sin(a) * rand(1.2, 2.4) - (d ? d.x * 1.5 : 0), rand(.2, .6), Math.cos(a) * rand(1.2, 2.4) - (d ? d.z * 1.5 : 0)), rand(.3, .5), .15, .55 * k + .2, facH(0xcfc4b0), facH(0x8a8174), false, .45, 3); } }); }
-function dgTick(dt) { const P = player, S = DGFX.S; if (!S) return;
+function dgTick(dt) { const P = player, S = DGFX.S; swlTick(dt); if (!S) return;
   if (P.dgT > 0) { P.dgT -= dt; const sp = Math.hypot(P.vel.x, P.vel.y, P.vel.z);
-    if (sp > 2.5 && (P.dgAcc = (P.dgAcc || 0) - dt) <= 0) { P.dgAcc = DGFX.every; const pw = gravPt(P.pos).clone(), ax = gravDir(_dgA.set(P.vel.x / sp, P.vel.y / sp, P.vel.z / sp)).normalize();
+    if (DGM.mode !== 'SWIRL' && sp > 2.5 && (P.dgAcc = (P.dgAcc || 0) - dt) <= 0) { /* the 565 streak trail: STREAK / BOTH */ P.dgAcc = DGFX.every; const pw = gravPt(P.pos).clone(), ax = gravDir(_dgA.set(P.vel.x / sp, P.vel.y / sp, P.vel.z / sp)).normalize();
       dgCard(_dgP.copy(pw).addScaledVector(ax, -.35).setY(pw.y + .95), ax, .5 + sp * .05, .55, DGFX.life, .9); /* the smear at her middle */
       if (Math.random() < .5) dgCard(_dgP.copy(pw).set(pw.x + rand(-.5, .5), pw.y + rand(.3, 1.6), pw.z + rand(-.5, .5)).addScaledVector(ax, -.6), ax, .8 + sp * .06, .05, .18, 1); } /* a speed line */
     if (P.dgT <= 0 && P.dgGnd && P.grounded) dgDust(P, null, .5); }
@@ -881,3 +914,9 @@ function hovDbg(P, raw, holdJ, want, dt) { if (!HCATCH.dbg || selecting) { if (H
   HDBG.el.textContent = (P.grounded ? 'GROUND' : 'AIR') + ' j' + P.jumps + ' fuel ' + JET.fuel.toFixed(1) + ' HELD ' + (raw ? 1 : 0) + ' BOOTS ' + (holdJ ? 1 : 0) + ' want ' + (want ? 1 : 0) + (P.bjSpent ? ' SPENT' : '') + ' vy ' + P.vel.y.toFixed(1) + ' | L ' + f(pads.L) + ' | R ' + f(pads.R)
     + '\nboots phase ' + (P.bph || '-') + ' armed ' + (P.hlArm ? 1 : 0) + ' lifts ' + (P.hlN || 0) + ' bht ' + (P.bht || 0).toFixed(2) + ' grav x' + (P.bgm ?? 1).toFixed(2) + ' vyIn ' + (P.vyIn ?? 0).toFixed(1) + (P.wr ? ' WALLRUN' : '') + (P.slam ? ' SLAM' : '') + (P.mel ? ' MELEE' : '') + (P.aflip ? ' FLIP' : '') + (P.kd ? ' KD' : '') + ' ' + BOOTJ.mode
     + '\nLAST AIR PRESSES (newest first):\n' + (AIRLOG.length ? AIRLOG.map(r => r.txt).join('\n') : '-') + '\ncancels ' + (TDBG.cancel || 0) + ' hud ' + TDBG.hud + ' drops ' + TDBG.drop + ' stale ' + TDBG.stale; }
+setTimeout(() => { if (typeof perfRow !== 'function') return;
+  for (const [lbl, key, vals, ls] of [['DODGE FX', 'mode', ['SWIRL', 'STREAK', 'BOTH'], 'jax.dgfx'], ['DODGE SWIRL ON', 'where', ['DODGES', 'AIR'], 'jax.dgwhere']]) { const b = document.createElement('button'), l = () => b.textContent = lbl + ': ' + (key === 'where' ? (DGM.where === 'AIR' ? 'DODGES + AIR FLIP' : 'DODGES') : DGM[key]); l();
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); DGM[key] = vals[(vals.indexOf(DGM[key]) + 1) % vals.length]; try { localStorage.setItem(ls, DGM[key]); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }
+  { const b = document.createElement('button'), l = () => b.textContent = 'DODGE FX TINT: ' + (DGM.tint ? 'ON (her hue, gentle)' : 'OFF (his colours)'); l();
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); DGM.tint = !DGM.tint; try { localStorage.setItem('jax.dgtint', DGM.tint ? '1' : '0'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }
+  if (window.JAX) window.JAX.dgfx = { DGM, SWL, swl: () => swlStart(player, null) }; }, 0);
