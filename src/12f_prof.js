@@ -67,3 +67,12 @@ setTimeout(() => { if (!window.JAX || typeof perfRow !== 'function') return; win
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { const r = window.JAX.mem(10); b.textContent = 'TEX ' + r.mb + ' MB: ' + r.top.map(([k, v]) => k + ' ' + v).join(' | '); } catch (er) { b.textContent = 'TOP TEXTURES: ' + er.message; } }); perfRow('PERFORMANCE', b); }
   { const b = document.createElement('button'), lb = () => b.textContent = 'PHONE TEXTURES (not hero / guns): ' + TEXCAP.phone + (TEXCAP.saved ? ' (-' + Math.round(TEXCAP.saved / 1048576) + ' MB)' : '') + ' -- reload'; lb(); setInterval(lb, 3000);
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TEXCAP.phone = TEXCAP.phone === 512 ? 1024 : 512; lb(); try { localStorage.setItem('jax.texphone', String(TEXCAP.phone)); } catch (er) {} }); perfRow('PERFORMANCE', b); } }, 0);
+setTimeout(() => { if (typeof perfRow !== 'function') return; for (const [k, lab] of [['sky', 'PHONE SKY 1024'], ['fx', 'PHONE FX SHEETS HALF (smash + clouds)'], ['pm', 'PHONE LIGHTING (PMREM) SMALL'], ['sh', 'PHONE SUN SHADOW 1024']]) {
+  const b = document.createElement('button'), lb = () => b.textContent = lab + ': ' + (PHLOW[k] ? 'ON' : 'OFF') + (MEMSAFE.cap ? '' : ' (phones only)') + ' -- reload'; lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); PHLOW[k] = !PHLOW[k]; lb(); try { localStorage.setItem('jax.phl.' + k, PHLOW[k] ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); } }, 0);
+// GEOMETRY DUPLICATES (1276 audit): JAX.geoDups() groups the scene's geometries by content (vertex count + a sample of positions) -- each group of > 1 is the
+// same mesh data uploaded more than once.
+setTimeout(() => { if (window.JAX) window.JAX.geoDups = (n = 12) => { const G = new Map(), seen = new Set(); scene.traverse(o => { const g = o.geometry; if (!g || seen.has(g) || !g.attributes.position) return; seen.add(g); const P = g.attributes.position, a = P.array, c = P.count;
+    let h = c + ':'; for (let i = 0; i < Math.min(a.length, 48); i += 7) h += a[i].toFixed(3) + ','; let L = G.get(h); if (!L) G.set(h, L = []); L.push((o.name || o.type) + '/' + c); });
+  const d = [...G.values()].filter(L => L.length > 1).sort((x, y) => y.length * +y[0].split('/').pop() - x.length * +x[0].split('/').pop());
+  return { geos: seen.size, dupGroups: d.length, dupExtra: d.reduce((s2, L) => s2 + L.length - 1, 0), top: d.slice(0, n).map(L => L.length + 'x ' + L[0]) }; }; }, 0);

@@ -35,20 +35,24 @@ function texShrinkAll(root, max, cb, pick) { const uses = new Map(); const use =
   root.traverse(o => { for (const m of o.material ? [].concat(o.material) : []) { if (!m) continue; for (const k in m) use(m[k], m, k);
     if (m.uniforms) for (const k in m.uniforms) { const U = m.uniforms[k]; if (U) use(U.value, U, 'value'); } } });   /* (1275) shader uniforms too: the backdrop / props copy GLB maps into uMap */
   for (const [t, u] of uses) { const pr = bmpShrinkTex(t, max); if (!pr) continue; pr.then(n => { if (!n) return; let hit = 0; for (const [m, k] of u) if (m[k] === t) { m[k] = n; hit++; }
-    if (hit) { try { t.dispose(); } catch (e) {} if (cb) cb(...n.userData.shrunk); } }); } }
+    if (hit) { t.userData.retired = 1; try { t.dispose(); } catch (e) {} if (cb) cb(...n.userData.shrunk); } }); } }
+/* (1276, his phone at ~260 MB of textures, target 150) PHONE LOW, three switches on the perf panel (phones only, apply on reload): SKY 1024 (the pano to 1024 x 512:
+   three's background cube is made at its height), FX HALF (the smash sheets + the clouds sheet at half), PMREM SMALL (the lighting made from a 512-wide copy). */
+const PHLOW = (() => { const g = (k) => { try { return localStorage.getItem('jax.phl.' + k) !== '0'; } catch (e) { return true; } }; return { sky: g('sky'), fx: g('fx'), pm: g('pm'), sh: g('sh') }; })();
 const FXMEM = { on: (() => { try { return localStorage.getItem('jax.fxmem') !== '0'; } catch (e) { return true; } })(), n: 0, half: 0, saved: 0, blank: 0 };
 { const L0 = THREE.TextureLoader.prototype.load;
   THREE.TextureLoader.prototype.load = function (url, onLoad, onProg, onErr) { const u = String(url || '');
-    if (!FXMEM.on || !/(textures\/(spark|fire)_sheet|images\/fx\/|textures\/fx\/)/.test(u)) return L0.call(this, url, onLoad, onProg, onErr);
-    const half = /(spark_sheet|fire_sheet|textures\/fx\/jet_(boot|pack))/.test(u);
-    const fix = tex => { tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter; const im = tex.image;
+    const sky = /images\/sky\/clouds_/.test(u) && MEMSAFE.cap && PHLOW.fx;   /* (1276) PHONE FX HALF: the clouds sheet (keeps its own mips) */
+    if (!sky && (!FXMEM.on || !/(textures\/(spark|fire)_sheet|images\/fx\/|textures\/fx\/)/.test(u))) return L0.call(this, url, onLoad, onProg, onErr);
+    const half = sky || /(spark_sheet|fire_sheet|textures\/fx\/jet_(boot|pack))/.test(u) || (MEMSAFE.cap && PHLOW.fx && /images\/fx\/smash_/.test(u));   /* (1276) + the SMASH sheets on a phone (2048 x 768 -> 1024 x 384) */
+    const fix = tex => { if (!sky) { tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter; } const im = tex.image;
       if (half && im && im.width > 512 && !(im instanceof HTMLCanvasElement && im.userData === 'fxhalf')) { const c = document.createElement('canvas'); c.width = Math.round(im.width / 2); c.height = Math.round(im.height / 2);
         /* (1263, his "I do an attack and there's nothing there") the half copy is PROBED: iOS's canvas cap hands back a canvas that draws nothing -> keep the full sheet */
         let ok = false; try { const g2 = c.getContext('2d', { willReadFrequently: true }); g2.drawImage(im, 0, 0, c.width, c.height); const d = g2.getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 4 * 97) if (d[i] > 0) { ok = true; break; } } catch (e) {}
         if (ok) { c.userData = 'fxhalf'; tex.image = c; FXMEM.half++; FXMEM.saved += im.width * im.height * 4 * 1.333 - c.width * c.height * 4; } else { c.width = c.height = 0; FXMEM.blank++; } }
       else if (im && im.width) FXMEM.saved += im.width * im.height * 4 * .333;
       tex.needsUpdate = true; };
-    const t = L0.call(this, url, tex => { try { if (onLoad) onLoad(tex); } finally { fix(tex); FXMEM.n++; } }, onProg, onErr); t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t; }; }
+    const t = L0.call(this, url, tex => { try { if (onLoad) onLoad(tex); } finally { fix(tex); FXMEM.n++; } }, onProg, onErr); if (!sky) { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; } return t; }; }
 
 /* NET RETRY (1263): a texture whose download fails is fetched again (2 more tries, 1 s then 4 s); a final failure shows a plain white 1 px map (the material's
    own base colour shows, never black) and counts as 'net fail' in the chip, so a weak connection reads apart from a memory bug. */
@@ -77,7 +81,7 @@ const NET = { url: 'wss://robits-server.onrender.com', prefix: 'CY-', hz: 15, de
 /* BOT PLAYERS (12_bots.js): declared here, early, because the shot / blade / blast / KO hooks (03 / 04 / 09) read it -- a const read before its declaration = a blank page */
 const SLOW = { t: 0, k: .3 }; /* (12b) the death's slow-motion beat: real seconds left + the time scale -- read by 10's loop */
 const BOT = { n: 0, match: null, list: [], bul: [], diff: 'medium', youTeam: 0, youK: 0, youD: 0, shooter: null, lastBy: null, lastByT: 0, err: '' };
-const BUILD = 1277; // (build 179) the game is CYANIDE (his working title + her name)
+const BUILD = 1278; // (build 179) the game is CYANIDE (his working title + her name)
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -186,7 +190,7 @@ function selLights(on, dt) {
 }
 const sun = new THREE.DirectionalLight(0xffdcae, 2.3);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.set(2048, 2048); setTimeout(() => { if (MEMSAFE.cap && PHLOW.sh) sun.shadow.mapSize.set(1024, 1024); }, 0);   /* (1276) PHONE SHADOW 1024: the sun's 2048 map was 21 MB, the biggest single texture left */
 Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 1, far: 90 });
 sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03;
 scene.add(sun, sun.target);
@@ -413,12 +417,14 @@ const SUN_OFF = (() => { const ph = (SKY.u - .5) * Math.PI * 2; return new THREE
 // PERFORMANCE: SKY HALF SIZE (applies on reload; OFF = full size).
 const SKYLOW = { on: (() => { try { return localStorage.getItem('jax.skylow') !== '0'; } catch (e) { return true; } })() };
 new THREE.TextureLoader().load(SKY.file, t => {
-  if (SKYLOW.on && t.image && t.image.width > 1400) { try { const im = t.image, c = document.createElement('canvas'); c.width = Math.round(im.width / 2); c.height = Math.round(im.height / 2); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); t.image = c; t.needsUpdate = true; } catch (e) {} }
+  if (SKYLOW.on && t.image && t.image.width > 1400) { try { const im = t.image, c = document.createElement('canvas'), k = MEMSAFE.cap && PHLOW.sky ? 1024 / im.width : .5; c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); t.image = c; t.needsUpdate = true; } catch (e) {} }
   t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace;
   if (SKYTURN !== null) SKY.turn = SKYTURN; scene.background = t; scene.backgroundRotation.y = SKY.turn; scene.environmentRotation.y = SKY.turn; // (build 75: the start stage keeps its own night-cyber sky -- the painted sky only lights it, below)
-  const pm = new THREE.PMREMGenerator(renderer); const env = pm.fromEquirectangular(t).texture; pm.dispose();
+  const pmSrc = () => { if (!(MEMSAFE.cap && PHLOW.pm) || !t.image || !(t.image.width > 512)) return t; try { const c = document.createElement('canvas'); c.width = 512; c.height = 256; c.getContext('2d').drawImage(t.image, 0, 0, 512, 256);
+      const s = new THREE.CanvasTexture(c); s.mapping = THREE.EquirectangularReflectionMapping; s.colorSpace = THREE.SRGBColorSpace; return s; } catch (e) { return t; } };   /* PMREM SMALL: its size follows the source width */
+  const pm = new THREE.PMREMGenerator(renderer); const ps = pmSrc(), env = pm.fromEquirectangular(ps).texture; pm.dispose(); if (ps !== t) ps.dispose();
   scene.environment = env; scene.environmentIntensity = SKY.env; stage.environment = env; stage.environmentIntensity = SKY.env;
-  CTXL.envRebuild.push(() => { const pm2 = new THREE.PMREMGenerator(renderer), e2 = pm2.fromEquirectangular(t).texture; pm2.dispose(); const old = scene.environment;
+  let envRT = null; CTXL.envRebuild.push(() => { const pm2 = new THREE.PMREMGenerator(renderer), ps2 = pmSrc(), rt2 = pm2.fromEquirectangular(ps2), e2 = rt2.texture; pm2.dispose(); if (ps2 !== t) ps2.dispose(); const old = scene.environment; if (envRT) try { envRT.dispose(); } catch (e) {} envRT = rt2;
     if (scene.environment === old) scene.environment = e2; if (stage.environment === old || stage.environment === env) stage.environment = e2; }); /* CONTEXT RESTORE: the PMREM is a render target -- lost */
 });
 
