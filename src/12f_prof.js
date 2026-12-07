@@ -112,3 +112,34 @@ fpsChip = (fc => function (fps, worst, more) { let x = ''; try { if (SYS.wMs > 5
 setTimeout(() => { if (window.JAX) window.JAX.DCUT = DCUT; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'PHONE DRAW CUTS: ' + (DCUT.on ? 'ON (' + DCUT.shared + ' meshes share ' + DCUT.freed + ' freed geos, ' + DCUT.small + ' small props no shadow, far bots no shadow)' : 'OFF') + (MEMSAFE.cap ? '' : ' (phones only)'); lb(); setInterval(lb, 3000);
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); DCUT.on = !DCUT.on; lb(); try { localStorage.setItem('jax.dcut', DCUT.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
 setTimeout(() => { if (window.JAX) { window.JAX.THREE_NS = THREE; window.JAX.THREE_TL = THREE.TextureLoader; } }, 0);   /* (1300) for tools/fx_orient_check.cjs */
+// ---------------------------------------------------------------- FRAME GOVERNOR (1309, his phone: 0.75x -- AUTO's floor -- and still 10 fps / 207 ms, then the
+// context lost). 10 DRES AUTO steps the resolution every 1.5 s between .75 and its ceiling; at the floor it has nowhere to go. The GOVERNOR (phones, ON by default):
+// frames averaging over FGOV.slow (40 ms) for half a second drop the resolution a step at once, down to an EMERGENCY floor (.5); it climbs back only after
+// FGOV.calm s of frames under FGOV.ok (30 ms), one step at a time, and hands back to AUTO above .75. Perf PERFORMANCE: FRAME GOVERNOR (jax.gov) + its readout.
+const FGOV = { on: (() => { try { const v = localStorage.getItem('jax.gov'); return v === null ? !!MEMSAFE.cap : v === '1'; } catch (e) { return true; } })(), slow: 40, ok: 30, floor: .5, step: .125, calm: 8, t: 0, n: 0, ms: 0, good: 0, drops: 0, low: null };
+{ let last = performance.now(); const f = () => { const now = performance.now(), ms = now - last; last = now; requestAnimationFrame(f);
+    if (!FGOV.on || selecting || typeof DRES === 'undefined' || (typeof WARMUP !== 'undefined' && (WARMUP.hold || WARMUP.noDraw)) || ms > 2000) { FGOV.t = FGOV.n = FGOV.ms = 0; return; }
+    FGOV.t += ms; FGOV.n++; FGOV.ms += ms; if (FGOV.t < 500) return; const avg = FGOV.ms / FGOV.n; FGOV.t = FGOV.n = FGOV.ms = 0; FGOV.avg = avg;
+    const set = r => { DRES.r = r; renderer.setPixelRatio(Math.min(devicePixelRatio, r)); renderer.setSize(innerWidth, innerHeight); };
+    if (avg > FGOV.slow) { FGOV.good = 0; const to = Math.max(FGOV.floor, Math.min(DRES.r, renderer.getPixelRatio()) - FGOV.step); if (to < renderer.getPixelRatio() - 1e-3) { set(to); FGOV.drops++; FGOV.low = to; DRES.min = Math.min(DRES.min, to); DRES.hold = Math.max(DRES.hold || 0, 60000); } return; }
+    if (FGOV.low !== null && avg < FGOV.ok) { FGOV.good += .5; if (FGOV.good >= FGOV.calm) { FGOV.good = 0; const to = Math.min(.75, FGOV.low + FGOV.step); set(to); FGOV.low = to >= .75 - 1e-3 ? null : to; DRES.min = FGOV.low === null ? .75 : FGOV.low; } } else if (avg >= FGOV.ok) FGOV.good = 0; };
+  requestAnimationFrame(f); }
+setTimeout(() => { if (window.JAX) window.JAX.FGOV = FGOV; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'FRAME GOVERNOR: ' + (FGOV.on ? 'ON (res ' + renderer.getPixelRatio().toFixed(2) + 'x' + (FGOV.low !== null ? ' EMERGENCY' : '') + ', ' + Math.round(FGOV.avg || 0) + ' ms, ' + FGOV.drops + ' drops)' : 'OFF'); lb(); setInterval(lb, 1000);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FGOV.on = !FGOV.on; lb(); try { localStorage.setItem('jax.gov', FGOV.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
+// ---------------------------------------------------------------- THE JET IN FEWER DRAWS (1309: the jet is always in 'draws max' -- 53 meshes). After 05q jvBuild,
+// each moving part's plain child meshes (no children, not a flame / shader, not held by the jet code) are MERGED per material into one mesh: the parts still
+// move (arms, gimbals, pods, tail, turret, the spinning miniguns), each is a draw per material instead of a draw per box. Perf: JET MERGE (jax.jetmerge).
+const JMERGE = { on: (() => { try { return localStorage.getItem('jax.jetmerge') !== '0'; } catch (e) { return true; } })(), before: 0, after: 0 };
+function jetMerge(R) { const held = new Set(); const J = JETV; const grab = v => { if (v && v.isObject3D) held.add(v); };
+  for (const k in J) { const v = J[k]; grab(v); if (v && typeof v === 'object' && !v.isObject3D) for (const q in v) grab(v[q]); }
+  R.traverse(o => { if (o.userData && o.userData.flame) held.add(o.userData.flame); });
+  let n0 = 0; R.traverse(o => { if (o.isMesh) n0++; }); const parents = []; R.traverse(o => { if (o.children.some(c => c.isMesh)) parents.push(o); });
+  for (const P of parents) { const by = new Map(); for (const c of P.children) { if (!c.isMesh || c.children.length || held.has(c) || c.material.isShaderMaterial || Array.isArray(c.material) || c.isSkinnedMesh || c.isInstancedMesh) continue; let L = by.get(c.material); if (!L) by.set(c.material, L = []); L.push(c); }
+    for (const [mat, L] of by) { if (L.length < 2) continue; try { const gs = L.map(c => { c.updateMatrix(); const g = c.geometry.index ? c.geometry.clone() : c.geometry.clone(); g.applyMatrix4(c.matrix); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k); return g.index ? g : g; });
+        const allIdx = gs.every(g => g.index), G2 = mergeGeometries(allIdx ? gs : gs.map(g => g.index ? g.toNonIndexed() : g)); if (!G2) continue; const m = new THREE.Mesh(G2, mat); m.castShadow = L.some(c => c.castShadow); m.receiveShadow = L.some(c => c.receiveShadow); m.userData.jetMerged = L.length;
+        for (const c of L) { P.remove(c); c.geometry.dispose(); } for (const g of gs) g.dispose(); P.add(m); } catch (e) { console.warn('[jetmerge]', e); } } }
+  let n1 = 0; R.traverse(o => { if (o.isMesh) n1++; }); JMERGE.before = n0; JMERGE.after = n1; }
+setTimeout(() => { try { if (typeof jvBuild === 'function') jvBuild = (f => function () { const had = !!JETV.root; const r = f.apply(this, arguments); if (!had && JETV.root && JMERGE.on) try { jetMerge(JETV.root); } catch (e) { console.warn('[jetmerge]', e); } return r; })(jvBuild);
+    if (JETV.root && JMERGE.on && !JMERGE.after) jetMerge(JETV.root); } catch (e) {} if (window.JAX) window.JAX.JMERGE = JMERGE;
+  if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'JET MERGE: ' + (JMERGE.on ? 'ON (' + JMERGE.before + ' -> ' + JMERGE.after + ' meshes)' : 'OFF') + ' -- reload'; lb(); setInterval(lb, 3000);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); JMERGE.on = !JMERGE.on; lb(); try { localStorage.setItem('jax.jetmerge', JMERGE.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
