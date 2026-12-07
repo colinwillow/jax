@@ -69,8 +69,8 @@ function barrelDrop(k) { const P = BARREL.pieces[k]; BARREL.batch.deleteInstance
    the main AND the shadow pass. Past BLOD.d metres from the camera a ~320-tri stand-in draws instead: a 16-sided lathe whose profile is the model's own outer
    radius in 10 height slices (so its rims and bulges stay), coloured per vertex from his texture at the nearest point of the real model (same size, same
    material settings + accent layer; one more draw while both are in use). Up close: his model as before. A blast still throws his 30 pieces; gameplay reads
-   b.pos as before. Perf PERFORMANCE: BARREL LOD: NEAR FULL / ALL LOW / ALL FULL (jax.barrellod). */
-const BLOD = { file: './models/props/barrel_red_lowpoly.glb', mode: (() => { try { const v = localStorage.getItem('jax.barrellod'); return ['near', 'low', 'full'].includes(v) ? v : typeof MEMSAFE !== 'undefined' && MEMSAFE.cap ? 'low' : 'near'; } catch (e) { return 'near'; } })() /* (his low-poly reads well close up: a phone defaults to ALL LOW -- no swap to see, 552 tris each) */, d: 12, mesh: null, cap: 0, tris: 0 };
+   b.pos as before. Perf PERFORMANCE: BARREL LOD: NEAR FULL / ALL LOW (default) / ALL FULL (jax.barrellod2). */
+const BLOD = { file: './models/props/barrel_red_lowpoly.glb', mode: (() => { try { const v = localStorage.getItem('jax.barrellod2'); return ['near', 'low', 'full'].includes(v) ? v : 'low'; } catch (e) { return 'low'; } })() /* (his, Dec 7: "that barrel is good enough to look at up close ... just not for explosions") ALL LOW is the default everywhere (a new key, jax.barrellod2, so a saved NEAR FULL does not hold it back) */, d: 12, mesh: null, cap: 0, tris: 0 };
 function barrelLow(map) { const G = BARREL.merged, P = G.attributes.position, UV = G.attributes.uv; if (!P || !UV) return; G.computeBoundingBox(); const bb = G.boundingBox, y0 = bb.min.y, y1 = bb.max.y, NS = 10, SEG = 16;
   const rad = new Float32Array(NS + 1); for (let i = 0; i < P.count; i++) { const y = P.getY(i), r = Math.hypot(P.getX(i), P.getZ(i)), k = Math.round((y - y0) / (y1 - y0) * NS); if (r > rad[k]) rad[k] = r; }
   for (let k = 0; k <= NS; k++) if (!rad[k]) rad[k] = rad[Math.max(0, k - 1)] || .3;
@@ -101,7 +101,7 @@ function barrelLowHis() { if (BLOD.his) return; BLOD.his = 1; gltfLoader.load(BL
 function barrelLowMesh(cap) { const old = BLOD.mesh; BLOD.cap = cap; const m = BLOD.mesh = new THREE.InstancedMesh(BLOD.geo, BLOD.mat, cap); m.name = 'red barrels lo'; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   m.castShadow = m.receiveShadow = true; m.userData.shKeep = 1; m.count = 1; m.setMatrixAt(0, _brM.makeTranslation(0, -1e4, 0)); /* one instance far below: compiled with the first frames, not at the first far barrel */ scene.add(m); if (old) { scene.remove(old); old.dispose(); } }
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), N = { near: 'NEAR FULL (low-poly past ' + BLOD.d + ' m)', low: 'ALL LOW', full: 'ALL FULL (4k tris each)' }, lb = () => b.textContent = 'BARREL LOD: ' + N[BLOD.mode]; lb();
-  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BLOD.mode = { near: 'low', low: 'full', full: 'near' }[BLOD.mode]; lb(); try { localStorage.setItem('jax.barrellod', BLOD.mode); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BLOD.mode = { near: 'low', low: 'full', full: 'near' }[BLOD.mode]; lb(); try { localStorage.setItem('jax.barrellod2', BLOD.mode); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
 function barrelTick(dt) {
   if (!BRL.ready) return;
   const M = BARREL.mesh;
