@@ -110,6 +110,7 @@ The guns have **no magazines and no reload** today: each has one ammo count, ref
 | rl_rifle_1..2 | rifle | assaultriflereload1; gun_reload.2 |
 | rl_auto_1..2 | auto rifle | gunreload1; assaultriflereload1 a little faster |
 | rl_heavy_1..2 | RPG / heat-seeker | designed: latch pops, a heavy tank clunk on a chain rattle, a gas hiss, the breech latches shut + a low thunk |
+| rl_mg_1..2 | heavy MG (its 2.2 s active reload) | built: rl_auto_1 / _2 (cut at 1.38 / 1.30 s) + 0.1 s + the tail of rl_heavy_1 / _2 (the breech latching shut + the low thunk), ~2.2 s |
 Sources: "2 gun reloads" by StarNinjas, https://opengameart.org/content/2-gun-reloads (CC0), plus the reload, lock and metal packs listed above.
 
 ## The slide: plasma grind (build 388): `loop_slide`, `slide_start_*`, `slide_end_*`

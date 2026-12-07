@@ -97,7 +97,7 @@ const SNDS = { ui: ['ui_tick_1', 'ui_tick_2'], fc_clink: ['fc_clink'], /* (1059)
   eq_pistol: ['eq_pistol_1', 'eq_pistol_2', 'eq_pistol_3'], eq_rifle: ['eq_rifle_1', 'eq_rifle_2', 'eq_rifle_3'], eq_heavy: ['eq_heavy_1', 'eq_heavy_2', 'eq_heavy_3'],
   am: ['am_1', 'am_2', 'am_3'], vt: ['vt_1', 'vt_2', 'vt_3'], crate_open: ['crate_open_1', 'crate_open_2'],
   // (build 377) RELOADS per gun class -- READY TO HOOK UP: the guns have no magazines / reload today (one ammo count each), so nothing calls sfxReload yet
-  rl_pistol: ['rl_pistol_1', 'rl_pistol_2'], rl_rifle: ['rl_rifle_1', 'rl_rifle_2'], rl_auto: ['rl_auto_1', 'rl_auto_2'], rl_heavy: ['rl_heavy_1', 'rl_heavy_2'],
+  rl_pistol: ['rl_pistol_1', 'rl_pistol_2'], rl_rifle: ['rl_rifle_1', 'rl_rifle_2'], rl_auto: ['rl_auto_1', 'rl_auto_2'], rl_heavy: ['rl_heavy_1', 'rl_heavy_2'], rl_mg: ['rl_mg_1', 'rl_mg_2'] /* (active reload) the MG's ~2.2 s reload: an auto-rifle reload + the heavy breech rack */,
   // (build 388, his: "a PLASMA GRIND -- almost like a plasma sword cutting through metal or cement") THE SLIDE: an ignite + bite, a grinding LOOP, a tail
   loop_slide: ['loop_slide'], slide_start: ['slide_start_1', 'slide_start_2'], slide_end: ['slide_end_1', 'slide_end_2'],
   // (build 389, his: "more of a CASINO thing -- the cha-ching, the cash... dopamine hits") THE VOLTS PAYOUT: coin + bell ching, a streak payout, a tally
@@ -199,7 +199,7 @@ function sfxVolt(k = 1, big = false) { if (!AC) return; const now = AC.currentTi
   clearTimeout(VSND.tid); const n = VLAD.n; if (n >= VSND.tallyAt) VSND.tid = setTimeout(() => { if (VLAD.n === n) sfxPick('cv_tally', .7, .98, 1.03, .15); }, VLAD.reset * 1000 + 60); }
 // RELOAD (build 377): sfxReload(gun) -> the gun class's full reload (~1.0-1.8 s: mag out, mag in, slide / charging handle; the launcher: latch, tank clunk
 // on a chain, gas hiss, breech latch). Returns its length in seconds, so a reload mechanic can time itself to it. The perf panel's RELOAD SOUND button auditions it.
-const RLSND = { pistol: 'rl_pistol', dual: 'rl_pistol', uzi: 'rl_pistol', arc: 'rl_pistol', rifle: 'rl_rifle', rifle_auto: 'rl_auto', mg: 'rl_auto', shotgun: 'rl_rifle', rpg: 'rl_heavy', homing: 'rl_heavy' };
+const RLSND = { pistol: 'rl_pistol', dual: 'rl_pistol', uzi: 'rl_pistol', arc: 'rl_pistol', rifle: 'rl_rifle', rifle_auto: 'rl_auto', mg: 'rl_mg', shotgun: 'rl_rifle', rpg: 'rl_heavy', homing: 'rl_heavy' };
 function sfxReload(w) { const set = RLSND[w]; if (!set || !AC) return 0; const L = SNDS[set], i = Math.floor(Math.random() * L.length), buf = sndGet(L[i]); if (!buf) return 0;
   const g = AC.createGain(); g.gain.value = .8; g.connect(OUT()); const src = AC.createBufferSource(); src.buffer = buf; src.playbackRate.value = rand(.98, 1.02); src.connect(g); src.start(); RLNOW.src = src; RLNOW.g = g; return buf.duration; }
 const RLNOW = { src: null, g: null }; /* (active reload) the reload sound playing now: a PERFECT / GOOD finish cuts its tail (sfxAR) */
