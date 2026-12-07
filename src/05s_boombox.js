@@ -345,11 +345,13 @@ function bbgWarmTick() { const K = BBX.kit; if (!K || BBX.warmT === undefined ||
 function bbxNote(quiet) { const K = BBX.kit; if (!K) return; const M = BBX.mem || bbxMeasure(K); BBX.mem = M;  BBX.memNote = 'box +' + (M.geoMB + M.texMB).toFixed(1) + ' MB (tex ' + M.texMB.toFixed(1) + ', geo ' + M.geoMB.toFixed(1) + (BBX.throwProgs != null ? ', 1st throw +' + BBX.throwProgs + ' progs' : '') + (BBX.lite ? ', LITE' : '') + (BBX.warmed ? ', warmed' : '') + ')';
   if (!quiet) console.log('[boombox]', BBX.memNote); }
 setTimeout(() => { if (typeof fpsChip !== 'function') return; fpsChip = (fc => function (fps, worst, more) { if (BBX.memNote) { try { bbxNote(true); } catch (e) {} } return fc.call(this, fps, worst, BBX.memNote ? (more ? more + ' · ' : '') + BBX.memNote : more); })(fpsChip); }, 0);
+/* p = a + v t - g t^2 / 2 (the grenades' gravity, NADE_G) */
+function bbxBallistic(out, a, v, t) { const g = typeof NADE_G !== 'undefined' ? NADE_G : 26; return out.set(a.x + v.x * t, a.y + v.y * t - .5 * g * t * t, a.z + v.z * t); }
 function bbgKit() { if (BBX.kit) return BBX.kit; const K = bbxKit(); BBX.kit = K; K.root.visible = false; scene.add(K.root); K.meshes.body.onBeforeRender = () => bbxFrame1(); BBX.f = BBX.fT = 0; BBX._f = -1; return K; }
 function bbgHand(v) { const hb = typeof handBone === 'function' && handBone(); if (hb) hb.getWorldPosition(v); else v.copy(player.pos).y += 1.2; return v; }
 /* the button: N or the HUD MUSIC button */
 function bbgPress() { if (!bbgAllowed() && BBG.st === 'off') return; if (BBG.st === 'off') bbgThrow(); else if (BBG.st === 'open' || BBG.st === 'unfold') bbgFold(); }
-function bbgThrow() { BBG.T = BBG.H = 0; const cold = !BBX.kit, p0 = renderer.info.programs.length; if (BBX.throwP0 == null) { BBX.throwP0 = p0; BBX.throwT = performance.now(); } const K = bbgKit(); if (cold) { BBX.warmP0 = p0; BBX.warmT = 0; }
+function bbgThrow() { BBG.T = BBG.H = 0; BBG.v0 = null; const cold = !BBX.kit, p0 = renderer.info.programs.length; if (BBX.throwP0 == null) { BBX.throwP0 = p0; BBX.throwT = performance.now(); } const K = bbgKit(); if (cold) { BBX.warmP0 = p0; BBX.warmT = 0; }
   const P = player.pos, fx = Math.sin(player.yaw), fz = Math.cos(player.yaw); bbgHand(BBG.a); let x = P.x + fx * 1.7, z = P.z + fz * 1.7, y = P.y;
   try { const g = groundUnder(x, z, P.y + 1.2); if (g > P.y - 3) y = g; } catch (e) {} BBG.b.set(x, y, z); BBG.yaw = player.yaw + Math.PI; BBX.f = BBX.fT = 0; BBX._f = -1; BBX.fDur = BBG.dur;
   K.root.visible = true; K.root.position.copy(BBG.a); BBG.st = 'fly'; BBG.t = 0; BBG.closed = false; try { if (typeof sfxThrow === 'function') sfxThrow(); } catch (e) {} }
@@ -358,7 +360,7 @@ function bbgTick(dt) { if (!BBG.inited) bbgInit(); try { bbgWarm(); bbgWarmTick(
   if (BBG.st === 'off' || !K) return; const R = K.root;
   if (typeof selecting !== 'undefined' && selecting) { BBG.st = 'off'; R.visible = false; bbgPanel(false); return; }
   BBG.t += dt; const P = player.pos, d = Math.hypot(R.position.x - P.x, R.position.z - P.z);
-  if (BBG.st === 'fly') { const k = Math.min(1, BBG.t / (BBG.T || .55)); R.position.lerpVectors(BBG.a, BBG.b, k); R.position.y += Math.sin(k * Math.PI) * (BBG.H || .7); R.rotation.set(k * 6.3 * (1 - k * .0), BBG.yaw + (1 - k) * 4, 0);
+  if (BBG.st === 'fly') { const k = Math.min(1, BBG.t / (BBG.T || .55)); if (BBG.v0) bbxBallistic(R.position, BBG.a, BBG.v0, Math.min(BBG.t, BBG.T)); else { R.position.lerpVectors(BBG.a, BBG.b, k); R.position.y += Math.sin(k * Math.PI) * (BBG.H || .7); } R.rotation.set(k * 6.3 * (1 - k * .0), BBG.yaw + (1 - k) * 4, 0);
     if (k >= 1) { R.position.copy(BBG.b); R.rotation.set(0, BBG.yaw, 0); BBG.st = 'land'; BBG.t = 0; bbxTone('clunk', 1); } }
   else if (BBG.st === 'land') { R.position.y = BBG.b.y + Math.abs(Math.sin(BBG.t * 14)) * .06 * Math.max(0, 1 - BBG.t * 3); if (BBG.t > .45) { BBG.st = 'unfold'; BBX.fT = 1; } }
   else if (BBG.st === 'unfold') { if (BBX.f >= 1) BBG.st = 'open'; }
@@ -438,7 +440,7 @@ function vcbGod() { return typeof GOD !== 'undefined' && GOD.on && VCB.godAll; }
 function vcbPress(kind) { if (!VCB.on || BBX.sb || (typeof selecting !== 'undefined' && selecting)) return; if (VCB.st === 'idle' && (VCB.charge >= 1 || vcbGod())) { VCB.cur = kind || VCB.pick; vcbBuild(); VCB.st = 'hold'; VCB.g.visible = true; vcbLids(0, 0); try { sfxSet('ui', .6, .9, 1); } catch (e) {} bbxTone('latch', .8); }
   else if (VCB.st === 'hold') vcbThrow(); }
 VCB.godAll = (() => { try { return localStorage.getItem('jax.godveh') !== '0'; } catch (e) { return true; } })();
-function vcbThrow() { VCB.T = VCB.H = 0; const P = player, fx = Math.sin(player.yaw), fz = Math.cos(player.yaw); VCB.a.copy(VCB.g.position); let x = P.pos.x + fx * 3.5, z = P.pos.z + fz * 3.5, y = P.pos.y;
+function vcbThrow() { VCB.T = VCB.H = 0; VCB.v0 = null; const P = player, fx = Math.sin(player.yaw), fz = Math.cos(player.yaw); VCB.a.copy(VCB.g.position); let x = P.pos.x + fx * 3.5, z = P.pos.z + fz * 3.5, y = P.pos.y;
   try { const gg = groundUnder(x, z, P.pos.y + 1.2); if (gg > P.pos.y - 3) y = gg; } catch (e) {} VCB.b.set(x, y, z); VCB.yaw = player.yaw; VCB.st = 'fly'; VCB.t = 0; VCB.charge = 0; try { if (typeof sfxThrow === 'function') sfxThrow(); } catch (e) {} }
 /* (1240) A CLEAR LANDING SPOT: the vehicle's footprint (VCB.foot: half length x half width, m) on LEVEL ground (5 floor samples within VCB.level m) with clear
    headroom (no block / box at .3 / .85 / 1.4 m over 9 footprint points), not far above or below her. The landing point first, then rings out to VCB.reach m,
@@ -466,7 +468,7 @@ function vcbTick(dt) { if (!VCB.inited) vcbInit(); vcbWorld(); const P = player;
   if (VCB.st === 'idle' || !VCB.g) return; VCB.dbg = VCB.st; const g = VCB.g; VCB.t += dt;
   if (typeof selecting !== 'undefined' && selecting) { VCB.st = 'idle'; g.visible = false; VCB.ring.visible = false; return; }
   if (VCB.st === 'hold') { bbgHand(g.position); g.position.y -= VCB.C / 2; g.rotation.set(0, P.yaw + Math.sin(VCB.t * 2) * .2, 0); }
-  else if (VCB.st === 'fly') { const k = Math.min(1, VCB.t / (VCB.T || .6)); g.position.lerpVectors(VCB.a, VCB.b, k); g.position.y += Math.sin(k * Math.PI) * (VCB.H || 1.1); g.rotation.set(k * 6.283, VCB.yaw + (1 - k) * 3, 0);
+  else if (VCB.st === 'fly') { const k = Math.min(1, VCB.t / (VCB.T || .6)); if (VCB.v0) bbxBallistic(g.position, VCB.a, VCB.v0, Math.min(VCB.t, VCB.T)); else { g.position.lerpVectors(VCB.a, VCB.b, k); g.position.y += Math.sin(k * Math.PI) * (VCB.H || 1.1); } g.rotation.set(k * 6.283, VCB.yaw + (1 - k) * 3, 0);
     if (k >= 1) { g.position.copy(VCB.b); g.rotation.set(0, VCB.yaw, 0); bbxTone('clunk', 1); try { if (typeof shake !== 'undefined') shake = Math.max(shake, .12); } catch (e) {}
       let sp = null; try { sp = vcbSpot(VCB.b.x, VCB.b.z, P.pos.y, VCB.yaw); } catch (e) {} VCB.settle = null;
       if (sp && Math.hypot(sp.x - VCB.b.x, sp.z - VCB.b.z) > .3) { VCB.a.copy(VCB.b); VCB.b.set(sp.x, sp.y, sp.z); VCB.st = 'hop'; VCB.t = 0; }   /* a bad spot: it hops to the nearest good one */
@@ -521,15 +523,17 @@ function thrSwapIn(k, src) { if (!thrItems().includes(k) || typeof bombBtn === '
     try { bombBtn.animate([{ transform: 'scale(1.25)' }, { transform: 'scale(1)' }], { duration: 180 }); } catch (e) {} }; return true; }
 /* the release frame (05 updateThrow): a loaded cube leaves her hand for the grenade's aimed point instead of a grenade */
 function thrCubeRelease(hand, tgt) { if (THR.cur === 'nade' || THR.sel === 'OFF') return false; const k = THR.cur; if (!thrItems().includes(k)) { thrLoad('nade', true); return false; }
-  const P = player, to = new THREE.Vector3(tgt.x, tgt.y, tgt.z); try { const g = groundUnder(to.x, to.z, to.y + 1.5); if (g > to.y - 4) to.y = g; } catch (e) {} const d = Math.hypot(to.x - hand.x, to.z - hand.z), T = .45 + d * .035, H = .5 + d * .14;
-  try { if (k === 'box') { const K = bbgKit(); BBG.a.copy(hand); BBG.b.copy(to); BBG.yaw = Math.atan2(P.pos.x - to.x, P.pos.z - to.z); BBX.f = BBX.fT = 0; BBX._f = -1; BBX.fDur = BBG.dur; K.root.visible = true; K.root.position.copy(hand); BBG.st = 'fly'; BBG.t = 0; BBG.closed = false; BBG.T = T; BBG.H = H;
+  const P = player, to = new THREE.Vector3(tgt.x, tgt.y, tgt.z); try { const g = groundUnder(to.x, to.z, to.y + 1.5); if (g > to.y - 4) to.y = g; } catch (e) {} const d = Math.hypot(to.x - hand.x, to.z - hand.z), T = (.45 + d * .055) * (typeof slLoft === 'function' ? slLoft() : 1), H = 0;
+  /* (1304, his 'the arc is flat') the GRENADE's own lob: the same velocity solve (05 throwVel), the same gravity, the same flight time -- so the cube flies the dotted arc */
+  const v0 = typeof throwVel === 'function' ? throwVel(hand, to, new THREE.Vector3()) : null;
+  try { if (k === 'box') { const K = bbgKit(); BBG.a.copy(hand); BBG.b.copy(to); BBG.yaw = Math.atan2(P.pos.x - to.x, P.pos.z - to.z); BBX.f = BBX.fT = 0; BBX._f = -1; BBX.fDur = BBG.dur; K.root.visible = true; K.root.position.copy(hand); BBG.st = 'fly'; BBG.t = 0; BBG.closed = false; BBG.T = T; BBG.H = H; BBG.v0 = v0;
       if (BBX.throwP0 == null) { BBX.throwP0 = renderer.info.programs.length; BBX.throwT = performance.now(); } }
-    else { vcbBuild(); VCB.cur = k === 'jet' ? 'JET' : 'BIKE'; VCB.g.visible = true; vcbLids(0, 0); VCB.a.copy(hand); VCB.b.copy(to); VCB.yaw = P.yaw; VCB.charge = 0; VCB.st = 'fly'; VCB.t = 0; VCB.T = T; VCB.H = H; VCB.g.position.copy(hand); } } catch (e) { console.warn('throw cube', e); return false; }
+    else { vcbBuild(); VCB.cur = k === 'jet' ? 'JET' : 'BIKE'; VCB.g.visible = true; vcbLids(0, 0); VCB.a.copy(hand); VCB.b.copy(to); VCB.yaw = P.yaw; VCB.charge = 0; VCB.st = 'fly'; VCB.t = 0; VCB.T = T; VCB.H = H; VCB.v0 = v0; VCB.g.position.copy(hand); } } catch (e) { console.warn('throw cube', e); return false; }
   THR.thrown = (THR.thrown || 0) + 1; thrLoad('nade', true); return true; }
 /* the SLINGSHOT (12d) throws straight from the pouch, no release frame: with a cube loaded the cube leaves the pouch for the sling's target instead */
 setTimeout(() => { if (typeof slingRelease !== 'function') return; slingRelease = (sr => function (G) { if (!G || !G.sling || THR.cur === 'nade' || THR.sel === 'OFF') return sr.apply(this, arguments);
   const P = player; if (nadeCd > 0 || P.rollT > 0 || GF.kind !== 'flat' || !model) return true; const t = gbTarget(G); if (!t) return true; const from = SLSHOT.pouchW.lengthSq() > 0 ? SLSHOT.pouchW.clone() : handPos(new THREE.Vector3());
-  P.yaw = Math.atan2(t.x - P.pos.x, t.z - P.pos.z); if (!thrCubeRelease(from, t)) return sr.apply(this, arguments); nadeCd = SLSHOT.cd; SLSHOT.whip = { t: 0, b0: SLSHOT.back }; SLSHOT.e = 0;
+  P.yaw = Math.atan2(t.x - P.pos.x, t.z - P.pos.z); SLSHOT.rel = true; SLSHOT.relE = typeof ssPull === 'function' ? ssPull(G.kx, G.ky) : 1; let ok = false; try { ok = thrCubeRelease(from, t); } finally { SLSHOT.rel = false; } if (!ok) return sr.apply(this, arguments); /* the sling's own (flatter) loft, as its preview */ nadeCd = SLSHOT.cd; SLSHOT.whip = { t: 0, b0: SLSHOT.back }; SLSHOT.e = 0;
   try { sfxSet('whoosh', .5, 1.55, 1.8); haptic(22); } catch (e) {} BSLING.notch = 0; return true; })(slingRelease); }, 0);
 // ================================================================ THE PEZ STACK (Colin, Dec 7: "think of that section like a PEZ machine: the bottom one is the closest it can
 // get to you, spot number one. Every time you get something it goes into spot two, then three. If you use something in spot two and there's something
@@ -570,7 +574,7 @@ function pezTick() { if (!PEZ.on) { for (const id of PEZ.ids) { const e = docume
    SKY DROP = it falls out of the sky onto the aim point (no throw) */
 function thrAim() { const P = player, v = new THREE.Vector3(); try { if (typeof TPS !== 'undefined' && !TPS.tgt && typeof tpsTarget === 'function') tpsTarget(); if (typeof qnTarget === 'function' && TPS.tgt) return qnTarget(v); } catch (e) {} return v.set(P.pos.x + Math.sin(P.yaw) * 6, P.pos.y, P.pos.z + Math.cos(P.yaw) * 6); }
 function thrAfterLoad(k) { if (k === 'nade' || THR.mode === 'THROW') return; if (THR.mode === 'AUTO') { if (typeof TPS !== 'undefined' && !TPS.on && typeof tpsTarget === 'function') tpsTarget(); if (typeof quickNade === 'function') quickNade(); return; }
-  const t = thrAim(), from = t.clone(); from.y += 28; if (thrCubeRelease(from, t)) { const S = VCB.st === 'fly' ? VCB : BBG; S.T = 1.1; S.H = 0; try { sfxSet('whoosh', .5, .6, .7); } catch (e) {} } }
+  const t = thrAim(), from = t.clone(); from.y += 28; if (thrCubeRelease(from, t)) { const S = VCB.st === 'fly' ? VCB : BBG; S.T = 1.1; S.H = 0; S.v0 = null; try { sfxSet('whoosh', .5, .6, .7); } catch (e) {} } }
 function thrInit() { THR.inited = true; if (typeof bombBtn === 'undefined') return;
   const NS = 'http://www.w3.org/2000/svg', rg = document.createElementNS(NS, 'svg'); rg.setAttribute('viewBox', '-50 -50 100 100'); rg.id = 'thrring';
   rg.style.cssText = 'position:fixed;width:96px;height:96px;z-index:5;display:none;touch-action:none;overflow:visible;pointer-events:none'; rg.innerHTML = '<circle r="40" fill="none" stroke="rgba(255,255,255,.001)" stroke-width="20" style="pointer-events:stroke"/><circle r="40" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="1.2" style="pointer-events:none"/><g class="ch" style="pointer-events:none;transition:transform .24s cubic-bezier(.3,1.4,.6,1)"></g>';
