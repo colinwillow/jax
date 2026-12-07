@@ -42,6 +42,7 @@
 07b_wallrun
 07c_grind
 07d_cosacc
+07e_cover
 08_select
 08b_locker
 08e_chamber

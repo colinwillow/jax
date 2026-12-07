@@ -1143,7 +1143,7 @@ const MUZ = { up: 1.4, side: .22, far: .9, out: .45 };
 function safeMuzzle(m, dir, side = 1) { if (AFT.active) return m; /* (build 818) mid-flip the real gun is aimed (flipArmAim): its own muzzle */ const P = player, fx = Math.sin(P.yaw), fz = Math.cos(P.yaw); /* side: +1 her right shoulder, -1 her LEFT (the dual's left gun) */
   const base = gravPt(new THREE.Vector3(P.pos.x - fz * MUZ.side * side, P.pos.y + MUZ.up, P.pos.z + fx * MUZ.side * side)).clone(); /* her right = (-fz, 0, fx) */
   const d = TPS.on && TPS.tgt ? new THREE.Vector3().subVectors(gravPt(TPS.tgt.clone()), base).normalize() : dir.clone().normalize();
-  const off = _ls.subVectors(m, base); if (off.length() > MUZ.far || off.dot(d) < -.05) m.copy(base).addScaledVector(d, MUZ.out); return m; }
+  const off = _ls.subVectors(m, base); if (off.length() > MUZ.far || off.dot(d) < -.05) m.copy(base).addScaledVector(d, MUZ.out); return coverMuzzle(m); } /* (07e) over the lip / past the corner */
 function aimY(from, dir) {
   if (GF.local) { const lf = gfL(from, new THREE.Vector3()), ld = dir.clone().applyQuaternion(_gqi.copy(GF.Qd).invert()); aimPri(lf, ld, true); dir.copy(ld).applyQuaternion(GF.Qd); return; } // (build 238) her frame
   const d0 = GACC.vfade ? dir.clone() : null; aimPri(from, dir, false); if (d0 && XH.tgt && gaccG(weapon())) { const f = gaccFade(weapon(), XH.tgt.distanceTo(from)); if (f < 1) dir.copy(d0).lerp(dir, f).normalize(); } } /* (his AIM RULE: the VERTICAL assist vs robots is the control scheme -- it never fades with range; 1107's fade is off: GACC.vfade, a debug flag kept only to measure what 1107 did) */

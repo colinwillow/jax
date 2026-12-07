@@ -193,7 +193,7 @@ function botBullets(dt) { const P = player;
   for (let i = BOT.bul.length - 1; i >= 0; i--) { const U = BOT.bul[i]; U.age += dt; const n = Math.ceil(U.v.length() * dt / .2); _bV3.copy(U.v).multiplyScalar(dt / n); const dir = _bV2.copy(U.v).normalize();
     let hit = false; BOT.shooter = U.by;
     try { for (let s = 0; s < n && !hit; s++) { const p = U.m.position.add(_bV3);
-      if (!selecting && !P.down && botHostile(U.by, BOT.you) && p.y > P.pos.y - .05 && p.y < P.pos.y + BOTX.tall && Math.hypot(p.x - P.pos.x, p.z - P.pos.z) < BOTX.r) { botHurtPlayer(U.by, U.dmg * VSA.dmg, dir, 'bullet'); hit = 'robot'; }
+      if (!selecting && !P.down && botHostile(U.by, BOT.you) && covIn(p) /* (07e) his hit volume, cover-aware */) { botHurtPlayer(U.by, U.dmg * VSA.dmg, dir, 'bullet'); hit = 'robot'; }
       else hit = bulletHit(p, dir, U.dmg); } } finally { BOT.shooter = null; }
     if (hit) { U.m.position.sub(_bV3); impactFx(U.m.position, dir, hit); if (U.age < .06) streak(U.o, U.m.position); }
     if (hit || U.age > PISTOL.life) { scene.remove(U.m); BOT.bul.splice(i, 1); } } }
