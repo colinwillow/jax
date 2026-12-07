@@ -81,3 +81,31 @@ setTimeout(() => { if (window.JAX) window.JAX.geoDups = (n = 12) => { const G = 
 // redraws every SECOND frame (its pass is a draw of every caster), and the grid takes the 4 nearest rounds (was 8) and 3 power sources (was 6). Switch above.
 setTimeout(() => { if (!MEMSAFE.cap || !PHLOW.cpu) return; try { WSH.nearN = Math.min(WSH.nearN, 4); } catch (e) {} try { GPW.maxSrc = Math.min(GPW.maxSrc, 3); } catch (e) {}
   renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true; let fr = 0; const f = () => { fr++; if (!renderer.shadowMap.autoUpdate) renderer.shadowMap.needsUpdate = renderer.shadowMap.needsUpdate || (fr & 1) === 0 || selecting; requestAnimationFrame(f); }; requestAnimationFrame(f); }, 0);
+// ---------------------------------------------------------------- DRAW CUTS (1286, phones; PERFORMANCE: PHONE DRAW CUTS, on by default)
+// (1) SHARED GEOMETRY: JAX.geoDups found 284 extra copies of identical mesh data (8 x one 3600-vertex mesh ...). Every 6 s the scene's STATIC meshes (not
+//     skinned / instanced / morphing, not marked dynamic) are grouped by their full vertex data; each copy is pointed at one shared geometry and the copy freed
+//     (one GPU buffer instead of N). (2) SHADOWS: a small prop (bounding radius < .45 m) casts none; a bot beyond 22 m casts none (each caster is one more
+//     draw in the shadow pass). (3) THE CHIP names spikes: the worst CPU frame of the last ~5 s (SYS.w) when > 50 ms, and the most draws seen with what held them.
+const DCUT = { on: (() => { try { return localStorage.getItem('jax.dcut') !== '0'; } catch (e) { return true; } })(), shared: 0, freed: 0, small: 0, dmax: 0, dwhat: '', dT: 0 };
+function geoKey(g) { const P = g.attributes.position; if (!P || !P.array) return null; const a = P.array; let h = 0; for (let i = 0; i < a.length; i += 3) h = (h * 31 + Math.round(a[i] * 1000)) | 0;
+  return P.count + ':' + (g.index ? g.index.count : 0) + ':' + Object.keys(g.attributes).sort().join(',') + ':' + h + ':' + (g.groups.length); }
+function geoSame(a, b) { for (const k in a.attributes) { const x = a.attributes[k], y = b.attributes[k]; if (!y || x.itemSize !== y.itemSize || x.array.length !== y.array.length || x.normalized !== y.normalized) return false;
+    const A = x.array, B = y.array; for (let i = 0; i < A.length; i++) if (A[i] !== B[i]) return false; }
+  if (!!a.index !== !!b.index) return false; if (a.index) { const A = a.index.array, B = b.index.array; if (A.length !== B.length) return false; for (let i = 0; i < A.length; i++) if (A[i] !== B[i]) return false; }
+  if (a.groups.length !== b.groups.length) return false; for (let i = 0; i < a.groups.length; i++) { const p = a.groups[i], q = b.groups[i]; if (p.start !== q.start || p.count !== q.count || p.materialIndex !== q.materialIndex) return false; } return true; }
+function geoShare() { const users = new Map(); scene.traverse(o => { const g = o.geometry; if (!o.isMesh || !g || o.isSkinnedMesh || o.isInstancedMesh || o.isBatchedMesh || o.morphTargetInfluences || g.morphAttributes && Object.keys(g.morphAttributes).length || g.userData.dyn || o.userData.dyn) return;
+    let u = users.get(g); if (!u) users.set(g, u = []); u.push(o); });
+  const canon = new Map(); for (const [g, list] of users) { if (g.userData.canon) continue; const k = g.userData.gk || (g.userData.gk = geoKey(g)); /* hashed once per geometry */ if (!k) continue; let C = canon.get(k); if (!C) { canon.set(k, C = []); }
+    const twin = C.find(c => c !== g && geoSame(c, g)); if (!twin) { C.push(g); continue; } for (const o of list) o.geometry = twin; twin.userData.canon = 1; DCUT.shared += list.length; g.dispose(); DCUT.freed++; } }
+function shadowCuts() { scene.traverse(o => { if (!o.isMesh || !o.castShadow || o.isSkinnedMesh || o.isInstancedMesh || o.userData.shKeep || o.userData.dcS) return; const g = o.geometry; if (!g) return; if (!g.boundingSphere) g.computeBoundingSphere();
+    const s = o.getWorldScale(_dcV), r = g.boundingSphere.radius * Math.max(s.x, s.y, s.z); if (r < .45) { o.castShadow = false; o.userData.dcS = 1; DCUT.small++; } });
+  try { const P = player.pos; for (const B of BOT.list) { const far = !!(B.root && B.root.position.distanceTo(P) > 22); if (B.dcFar === far) continue; B.dcFar = far; (B.root || B.m).traverse(o => { if (o.isMesh) { if (o.userData.dcC === undefined) o.userData.dcC = o.castShadow; o.castShadow = far ? false : o.userData.dcC; } }); } } catch (e) {} }
+const _dcV = new THREE.Vector3();
+setInterval(() => { if (!DCUT.on || !MEMSAFE.cap || selecting) return; try { geoShare(); } catch (e) { console.warn('[dcut] share', e); } }, 6000);
+setInterval(() => { if (!DCUT.on || !MEMSAFE.cap || selecting) return; try { shadowCuts(); } catch (e) {} }, 1000);
+{ const f = () => { try { const c = renderer.info.render.calls, now = performance.now(); if (!selecting && c > DCUT.dmax && now - DCUT.dT > 3000) { DCUT.dmax = c; DCUT.dT = now; const by = new Map();
+      scene.traverse(o => { if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite) || !o.visible) return; let q = o; while (q.parent && q.parent !== scene) q = q.parent; const k = q.name || q.type; by.set(k, (by.get(k) || 0) + 1); });
+      DCUT.dwhat = [...by].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => k.slice(0, 14) + ' ' + v).join(', '); } } catch (e) {} requestAnimationFrame(f); }; requestAnimationFrame(f); }
+fpsChip = (fc => function (fps, worst, more) { let x = ''; try { if (SYS.wMs > 50 && SYS.w) x += '\nspike ' + SYS.w.slice(0, 90); if (DCUT.dmax > 450) x += '\ndraws max ' + DCUT.dmax + ': ' + DCUT.dwhat; } catch (e) {} return fc.call(this, fps, worst, (more || '') + x); })(fpsChip);
+setTimeout(() => { if (window.JAX) window.JAX.DCUT = DCUT; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'PHONE DRAW CUTS: ' + (DCUT.on ? 'ON (' + DCUT.shared + ' meshes share ' + DCUT.freed + ' freed geos, ' + DCUT.small + ' small props no shadow, far bots no shadow)' : 'OFF') + (MEMSAFE.cap ? '' : ' (phones only)'); lb(); setInterval(lb, 3000);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); DCUT.on = !DCUT.on; lb(); try { localStorage.setItem('jax.dcut', DCUT.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
