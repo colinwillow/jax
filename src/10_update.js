@@ -870,6 +870,14 @@ function playLoad() { if (PLOAD.on) return; PLOAD.on = true;
               c.position.set(ax + 4, camera.position.y, az + 2); scene.add(c); c.updateMatrixWorld(true); wuC.push(c); netBodyBurst(c, false); heroBoom(c.position.clone(), false); } } catch (e) { console.warn('[warmup] hero burst', e); }
           try { if (model) rshShell(model); } catch (e) {} }
         try { const q = new THREE.Vector3(ax - d.z * 9, camera.position.y + 5, az + d.x * 9); explode(q, ORB_KINDS.plasma.R, .3, 0, false, 'plasma'); plasmaBlast(scene, q); } catch (e) {}   /* the GRENADE's own blast (05 updateGrenades) */
+        /* (1272, his: "the FIRST time an enemy shows up and you shoot it there's a freeze; hit something in an explosion: a freeze") the rest of the first-use FX
+           are DRAWN here too, far away under the cover: on the phone a program compiled ahead still builds its GPU pipeline on its first real draw. A red BARREL
+           breaking (its pieces' batch + fire), its blast, every SMASH sheet card, a spark of each sheet row, a shock ring. */
+        if (WU) { const y0 = camera.position.y;
+          try { const q2 = new THREE.Vector3(ax + 6, y0, az - 3); if (typeof barrelBreak === 'function') barrelBreak({ pos: q2, ry: 0 }); explode(q2.clone(), 3.2, .3, 0, false, 'boom'); } catch (e) {}
+          try { if (typeof SMSHEET !== 'undefined') for (const k in SMSHEET) if (SMSHEET[k].ok) smashSheet(k, new THREE.Vector3(ax - 6, y0 + 1, az + 3), {}); } catch (e) {}
+          try { for (let i = 0; i < 4; i++) spark(new THREE.Vector3(ax, y0 + 2, az + 5), new THREE.Vector3(0, 2, 0), .5, .3, i * 4); } catch (e) {}
+          try { ringFx(new THREE.Vector3(ax + 2, y0, az + 6), { kind: 'shock' }); } catch (e) {} }
         await frame(); await frame(); newObjPatch(scene); warmAll();
         try { if (W && W.alive !== false) waspDie(W, new THREE.Vector3(0, 1, 0)); } catch (e) {} try { if (F && F.alive) flyerDie(F, new THREE.Vector3(0, 1, 0), 'shot'); } catch (e) {}
         POWER.motes.length = Math.min(POWER.motes.length, motes0); Object.assign(COMBO, combo0);
