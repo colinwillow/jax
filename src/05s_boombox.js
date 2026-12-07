@@ -87,7 +87,7 @@ const BBX_FOLD = { pad: [.12, .34, { s: [.32, 1, 1.15] }], core: [.18, .42, { s:
   cableL: [.86, 1, { s: .05 }], cableR: [.86, 1, { s: .05 }], cableF: [.84, 1, { p: [0, 0, -1.4], s: .1 }] };
 /* the lids run the other way: rest = shut; open = flipped flat (over [0, .14]), then sunk + shrunk under the pad (over [.16, .3]) */
 const BBX_LID = { lidF: [1.5708, 0, 0], lidB: [-1.5708, 0, 0], lidL: [0, 0, 1.5708], lidR: [0, 0, -1.5708], lidT: [-1.5708, 0, 0] };
-function bbxKit() { const t0 = performance.now(), wear = bbxWear();
+function bbxKit() { const t0 = performance.now(), wear = bbxLite() ? null : bbxWear(); BBX.lite = !wear;
   const L = { body: [], glow: [], glass: [] }, bi = {}; BBX_PIECES.forEach((n, i) => bi[n] = i);
   const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(1, 1, 1), _p = new THREE.Vector3();
   /* add(piece, list, geometry, colour, x, y, z, rx, ry, rz, sx, sy, sz): put it in model space, paint it, tag it with its bone */
@@ -226,13 +226,15 @@ function bbxKit() { const t0 = performance.now(), wear = bbxWear();
   for (const n of BBX_PIECES) { const [par, pv] = BBX_RIG[n], b = bones[n], pp = par ? BBX_RIG[par][1] : [0, 0, 0]; b.position.set(pv[0] - pp[0], pv[1] - pp[1], pv[2] - pp[2]); if (par) bones[par].add(b); }
   const holder = new THREE.Group(); holder.add(bones.root); holder.updateMatrixWorld(true); const skel = new THREE.Skeleton(list);
   const mats = bbxMats(wear), meshes = {}; let tris = 0;
+  /* (1276, the iOS memory edge) the glass rides the BODY material now (it was its own program + draw + buffer); no shadow on the box (a skinned depth program) */
+  L.body.push(...L.glass); L.glass = [];
   for (const k of ['body', 'glow', 'glass']) { if (!L[k].length) continue; const g = mergeGeometries(L[k], false); L[k].forEach(x => x.dispose()); g.computeBoundingSphere();
-    const m = new THREE.SkinnedMesh(g, mats[k]); m.name = 'bbx_' + k; m.frustumCulled = false; m.castShadow = k === 'body'; m.receiveShadow = k === 'body'; holder.add(m); m.bind(skel, new THREE.Matrix4()); meshes[k] = m; tris += g.attributes.position.count / 3; }
+    const m = new THREE.SkinnedMesh(g, mats[k]); m.name = 'bbx_' + k; m.frustumCulled = false; m.castShadow = false; m.receiveShadow = false; holder.add(m); m.bind(skel, new THREE.Matrix4()); meshes[k] = m; tris += g.attributes.position.count / 3; }
   root.add(holder); const rest = {}; for (const n of BBX_PIECES) rest[n] = [bones[n].position.clone(), bones[n].quaternion.clone()];
   const K = { root, holder, bones, rest, meshes, mats, skel, tris: Math.round(tris), draws: Object.keys(meshes).length, ms: Math.round(performance.now() - t0) };
   return K; }
 function bbxMats(wear) { if (BBX.mats) return BBX.mats;
-  const body = new THREE.MeshStandardMaterial({ vertexColors: true, map: wear, roughness: .62, metalness: .15 });
+  const body = new THREE.MeshStandardMaterial({ vertexColors: true, map: wear || null, roughness: .62, metalness: .15 });
   // the wear map in box-projected model space (every face gets its scratches, at ~2 repeats per metre), not the extrusions' own uvs
   body.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n vec3 bbxP = position * .2; vec3 bbxN = abs(normal);\n#ifdef USE_MAP\n vMapUv = bbxN.x > bbxN.y && bbxN.x > bbxN.z ? bbxP.zy : bbxN.y > bbxN.z ? bbxP.xz : bbxP.xy;\n#endif'); };
   body.customProgramCacheKey = () => 'bbxbody';
@@ -328,15 +330,31 @@ const BBG = { on: (() => { try { return localStorage.getItem('jax.bbxg') !== '0'
   st: 'off', t: 0, a: new THREE.Vector3(), b: new THREE.Vector3(), yaw: 0, near: 3.2, far: 14, dur: 2.6, panel: null, closed: false, btn: null, inited: false };
 function bbgSave() { try { localStorage.setItem('jax.bbxg', BBG.on ? '1' : '0'); localStorage.setItem('jax.bbxmp', BBG.mp ? '1' : '0'); } catch (e) {} }
 function bbgAllowed() { if (!BBG.on || BBX.sb) return false; if (typeof selecting !== 'undefined' && selecting) return false; if (!BBG.mp && typeof NET !== 'undefined' && NET.on) return false; return true; }
+// (1276) MEMORY. The kit's own cost: the wear map (512^2, ~1.4 MB with mips), its bone texture (tiny), ~1.6 MB of vertex buffers, 2 programs (body, glow).
+// LITE: when the tracked GPU textures are already past BBX.liteMB, the kit is built without the wear map (vertex colours only). WARM: in play, the kit is
+// built + drawn once, hidden far below, while the play loader is still up (it is small), so the first MUSIC tap compiles / uploads nothing. The chip gets a
+// line 'box +N MB' (what the kit added: textures + buffers, + its programs) once it exists.
+BBX.liteMB = 380;
+function bbxTexMB() { let b = 0; try { if (typeof GMEM !== 'undefined') for (const v of GMEM.m.values()) b += v.b; } catch (e) {} return b / 1048576; }
+function bbxLite() { if (BBX.sb) return false; return bbxTexMB() > BBX.liteMB; }
+function bbxMeasure(K) { let geo = 0; for (const m of Object.values(K.meshes)) for (const a of Object.values(m.geometry.attributes)) geo += a.array.byteLength; let tex = 0; if (!BBX.lite) tex += 512 * 512 * 4 * 1.33; const nb = K.skel.bones.length; tex += Math.max(4, Math.pow(2, Math.ceil(Math.log2(Math.sqrt(nb * 4))))) ** 2 * 16;
+  return { geoMB: geo / 1048576, texMB: tex / 1048576 }; }
+function bbgWarm() { if (BBX.kit || BBX.warmed || BBX.sb || !BBG.on) return; if (typeof PLOAD === 'undefined' || !PLOAD.on || (typeof selecting !== 'undefined' && selecting)) return;
+  BBX.warmed = true; const p0 = renderer.info.programs.length; const K = bbgKit(); K.root.visible = true; K.root.position.set(0, -500, 0); BBX.warmP0 = p0; BBX.warmT = 0; }
+function bbgWarmTick() { const K = BBX.kit; if (!K || BBX.warmT === undefined || BBX.warmT < 0) return; if (++BBX.warmT > 30) { if (BBG.st === 'off') K.root.visible = false; BBX.progs = Object.values(K.meshes).filter(m => { try { const q = renderer.properties.get(m.material); return !!(q.currentProgram || (q.programs && q.programs.size)); } catch (e) { return false; } }).length; /* its own programs (a program-count delta is noisy: the loader frees programs meanwhile) */ BBX.warmT = -1; bbxNote(); } }
+function bbxNote(quiet) { const K = BBX.kit; if (!K) return; const M = BBX.mem || bbxMeasure(K); BBX.mem = M;  BBX.memNote = 'box +' + (M.geoMB + M.texMB).toFixed(1) + ' MB (tex ' + M.texMB.toFixed(1) + ', geo ' + M.geoMB.toFixed(1) + (BBX.throwProgs != null ? ', 1st throw +' + BBX.throwProgs + ' progs' : '') + (BBX.lite ? ', LITE' : '') + (BBX.warmed ? ', warmed' : '') + ')';
+  if (!quiet) console.log('[boombox]', BBX.memNote); }
+setTimeout(() => { if (typeof fpsChip !== 'function') return; fpsChip = (fc => function (fps, worst, more) { if (BBX.memNote) { try { bbxNote(true); } catch (e) {} } return fc.call(this, fps, worst, BBX.memNote ? (more ? more + ' · ' : '') + BBX.memNote : more); })(fpsChip); }, 0);
 function bbgKit() { if (BBX.kit) return BBX.kit; const K = bbxKit(); BBX.kit = K; K.root.visible = false; scene.add(K.root); K.meshes.body.onBeforeRender = () => bbxFrame1(); BBX.f = BBX.fT = 0; BBX._f = -1; return K; }
 function bbgHand(v) { const hb = typeof handBone === 'function' && handBone(); if (hb) hb.getWorldPosition(v); else v.copy(player.pos).y += 1.2; return v; }
 /* the button: N or the HUD MUSIC button */
 function bbgPress() { if (!bbgAllowed() && BBG.st === 'off') return; if (BBG.st === 'off') bbgThrow(); else if (BBG.st === 'open' || BBG.st === 'unfold') bbgFold(); }
-function bbgThrow() { const K = bbgKit(), P = player.pos, fx = Math.sin(player.yaw), fz = Math.cos(player.yaw); bbgHand(BBG.a); let x = P.x + fx * 1.7, z = P.z + fz * 1.7, y = P.y;
+function bbgThrow() { const cold = !BBX.kit, p0 = renderer.info.programs.length; if (BBX.throwP0 == null) { BBX.throwP0 = p0; BBX.throwT = performance.now(); } const K = bbgKit(); if (cold) { BBX.warmP0 = p0; BBX.warmT = 0; }
+  const P = player.pos, fx = Math.sin(player.yaw), fz = Math.cos(player.yaw); bbgHand(BBG.a); let x = P.x + fx * 1.7, z = P.z + fz * 1.7, y = P.y;
   try { const g = groundUnder(x, z, P.y + 1.2); if (g > P.y - 3) y = g; } catch (e) {} BBG.b.set(x, y, z); BBG.yaw = player.yaw + Math.PI; BBX.f = BBX.fT = 0; BBX._f = -1; BBX.fDur = BBG.dur;
   K.root.visible = true; K.root.position.copy(BBG.a); BBG.st = 'fly'; BBG.t = 0; BBG.closed = false; try { if (typeof sfxThrow === 'function') sfxThrow(); } catch (e) {} }
 function bbgFold() { BBX.fT = 0; BBG.st = 'fold'; bbgPanel(false); }
-function bbgTick(dt) { if (!BBG.inited) bbgInit(); const K = BBX.kit; if (BBG.btn) BBG.btn.style.display = bbgAllowed() || BBG.st !== 'off' ? '' : 'none';
+function bbgTick(dt) { if (!BBG.inited) bbgInit(); try { bbgWarm(); bbgWarmTick(); if (BBX.throwP0 != null && BBX.throwProgs == null && performance.now() - BBX.throwT > 2500) { BBX.throwProgs = Math.max(0, renderer.info.programs.length - BBX.throwP0); bbxNote(); } } catch (e) {} const K = BBX.kit; if (BBG.btn) BBG.btn.style.display = bbgAllowed() || BBG.st !== 'off' ? '' : 'none';
   if (BBG.st === 'off' || !K) return; const R = K.root;
   if (typeof selecting !== 'undefined' && selecting) { BBG.st = 'off'; R.visible = false; bbgPanel(false); return; }
   BBG.t += dt; const P = player.pos, d = Math.hypot(R.position.x - P.x, R.position.z - P.z);

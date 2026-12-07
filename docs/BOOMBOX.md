@@ -100,3 +100,12 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
     - not far above or below her.
   - **The search.** If the spot fails, it tries rings every 0.75 m out to `VCB.reach` (4 m), and the nearest good spot wins. The cube then HOPS there: a tumble, then a clunk.
   - **No good spot.** It opens where it is, and the bike SETTLES smoothly to the lowest bike-ground under its wheels while it grows. No pop-drop.
+
+## Memory (build 1279, Colin's iPhone reload on the first MUSIC throw)
+- **What the kit costs.**
+  - About 2.9 MB in all: the wear map is 512², about 1.3 MB with mips, plus a tiny bone texture; the vertex buffers are about 1.6 MB.
+  - It uses 2 programs (body, glow). The glass was folded into the body: one fewer program, draw and buffer. No shadow on the box, so no skinned depth program.
+- **Warm.** In play, the kit is built and drawn once, hidden far below, while the play loader is up. The first tap compiles and uploads nothing.
+- **LITE.** When the tracked GPU textures are already past `BBX.liteMB` (380 MB), the kit is built without the wear map.
+- **The music** was already streamed: one `<audio>` element through a MediaElementSource, never decodeAudioData of a whole track.
+- **The chip.** A line reads `box +N MB (tex, geo, 1st throw +N progs, warmed / LITE)`.
