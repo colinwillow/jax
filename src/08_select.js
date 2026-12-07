@@ -7,7 +7,7 @@ let selIdx = 0;
 // (1129, his art: seven framed NAME-CARD banners, images/ui/heroes/<id>.webp, 1200x400) the hero's NAME CARD stands in for the name text on Choose Your Fighter:
 // whatever sets #selname's text (the wheel's detent, the load, the picker), the card for that name shows in its place; a hero with no card (or GRIM: no hero
 // yet) keeps the text. The text stays in the DOM (the menus mirror it). Perf LOOK: NAME CARDS ART / TEXT (jax.ncard)
-const NCARD = { ids: ['cyanb', 'stretch', 'relic', 'r0h4', 'moussa', 'pink2', 'robot'], art: (() => { try { return localStorage.getItem('jax.ncard') !== 'TEXT'; } catch (e) { return true; } })(), img: null, cur: null, ok: {} };
+const NCARD = { ids: ['cyanb', 'stretch', 'relic', 'r0h4', 'moussa', 'pink2', 'robot', 'bunny' /* (her card: images/ui/heroes/bunny.webp when he makes it -- until then her name as text) */], art: (() => { try { return localStorage.getItem('jax.ncard') !== 'TEXT'; } catch (e) { return true; } })(), img: null, cur: null, ok: {} };
 function ncardSync() { const nm = (selName.textContent || '').replace(/\u2026|\.\.\.$/g, '').trim(), def = CHARS.find(c => c.name === nm), id = def && NCARD.ids.includes(def.id) && NCARD.ok[def.id] !== false ? def.id : null, on = !!(NCARD.art && id);
   if (!NCARD.img) { const im = new Image(); im.id = 'selcard'; im.alt = ''; im.decoding = 'async'; im.draggable = false; selName.parentNode.insertBefore(im, selName); NCARD.img = im; }
   if (on && NCARD.cur !== id) { const want = id; NCARD.img.onerror = () => { NCARD.ok[want] = false; ncardSync(); }; NCARD.img.src = './images/ui/heroes/' + id + '.webp?v=' + BUILD; NCARD.img.alt = nm; NCARD.cur = id; }
@@ -2247,10 +2247,11 @@ function hudCleanSet(on) { HUDC.on = on; try { localStorage.setItem('jax.hudclea
     #selskin span { font: 800 11px/1 system-ui, sans-serif; letter-spacing: .2em; color: #ffd6f6; text-shadow: 0 0 6px rgba(255,58,210,.8); min-width: 90px; text-align: center; }
     #selskin button { width: 26px; height: 22px; border-radius: 11px; border: 1.5px solid #ff3ad2; background: rgba(12,6,30,.55); color: #ff8be6; font-size: 10px; padding: 0; }`; document.head.appendChild(st);
   let shown = '';
-  const draw = () => { const rec = RECS[charId], S = rec && rec.def.skins, k = S && S.length > 1 ? charId + ':' + rec.skin : ''; if (k === shown) return; shown = k;
-    el.style.display = k ? 'flex' : 'none'; if (k) el.querySelector('span').textContent = 'SKIN: ' + S[rec.skin || 0].name; };
+  const draw = () => { const rec = RECS[charId], S = rec && rec.def.skins, k = S && S.length > 1 ? charId + ':' + rec.skin + ':' + S.length + ':' + S.filter(e => !skinOwned(e)).length : ''; if (k === shown) return; shown = k;
+    el.style.display = k ? 'flex' : 'none'; if (k) { const lk = S.filter(e => !skinOwned(e)).length; el.querySelector('span').textContent = 'SKIN: ' + S[rec.skin || 0].name + (lk ? '  \u{1F512}' + lk : ''); } };
   el.addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (!b) return; e.preventDefault(); e.stopPropagation(); const rec = RECS[charId]; if (!rec || !rec.def.skins) return;
-    skinSet(charId, (rec.skin || 0) + +b.dataset.d); try { sfxSet('ui', .5, 1.1, 1.2); } catch (er) {} draw(); });
+    const S = rec.def.skins, d = +b.dataset.d; let i = rec.skin || 0; for (let k = 0; k < S.length; k++) { i = (i + d + S.length) % S.length; if (skinOwned(S[i])) break; } /* (SKIN DROP-IN) only the ones she owns */
+    skinSet(charId, i); try { sfxSet('ui', .5, 1.1, 1.2); } catch (er) {} shown = ''; draw(); });
   (function loop() { requestAnimationFrame(loop); if (selecting) try { draw(); } catch (e) {} })(); }
 
 // ---------------------------------------------------------------- (860) HERO MEMORY (his crash on 858: "it blanked, went white, then the game reset" = iOS killed the tab;

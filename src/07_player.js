@@ -233,6 +233,12 @@ const CHARS = [
   // sized by headY, weapon joints derived + seated by the GUN MOUNT STANDARD, armAuto, skinOrphans, the one-hand pistol. No voice of his own yet: the generic
   // male grunts (voice 'male'); his VO code 'st' waits in VO_PENDING (06) until his lines exist.
   { id: 'stretch', name: 'STRETCH', voice: 'male', file: './models/characters/stretch.glb?v=' + BUILD, clipsFrom: 'cyber', leanFix: 0, poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.56, titleLift: 30, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
+  // BUNNY (his models/characters/bunny_rigged_ARP.glb: a TRIPO mesh he rigged with AUTO-RIG PRO, ARP names, no root, 1 m, a 2K jpeg): shipped as bunny.glb after
+  // tools/arp_prep.py (c_ fingers, weapon_root_left/right + tips in both palms, 1.75 m) -> pipeline arp2mix.py (mixamorig_*) -> rootfix.py (root over the Hips,
+  // feet at 0) -> webp + Draco (532 KB). Joints sit on her mesh's bend points (shoulder .4%, elbow 2%, wrist .5%, knee 2.3%, ankle .5% of the head height).
+  // Robotic arms + lower legs, a bunny headset (its ears are why her head bone is 1.43 of her 1.75 m). The borrowed-clip path like STRETCH; skins: SKIN DROP-IN
+  // (images/skins/bunny/1.webp, 2.webp, ... appear on their own: 08 skinFind).
+  { id: 'bunny', name: 'BUNNY', voice: 'cute', file: './models/characters/bunny.glb?v=' + BUILD, clipsFrom: 'cyber', leanFix: 0, poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.5, titleLift: 30, ownIdle: true, skins: [{ name: 'DEFAULT' }], kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
 ].filter(c => !c.hidden);
 // RETARGET (build 628): clips authored on one mixamorig skeleton played on another. Per bone, with R = the rest WORLD (model-space) rotation:
 // the target's world rotation follows the source's world delta from rest -- Wt = Ws * Rs^-1 * Rt -- which, through the chain, is a purely LOCAL
@@ -553,13 +559,27 @@ function tubesTick(rec, dt) { if (!rec || !rec.tubes || !rec.scene.parent) retur
 // so a swap never hitches. The spot glow keys read the texture's own colour per pixel, so they follow the new skin.
 const SKINT = {};
 function skinIdx(id) { try { return Math.max(0, parseInt(localStorage.getItem('jax.skin.' + id) || '0', 10) || 0); } catch (e) { return 0; } }
-function skinApply(rec, i) { const def = rec.def, S = def.skins; if (!S || !S.length) return; i = ((i % S.length) + S.length) % S.length; rec.skin = i;
+function skinApply(rec, i) { const def = rec.def, S = def.skins; if (!S || !S.length) return; i = ((i % S.length) + S.length) % S.length; if (!skinOwned(S[i])) i = 0; rec.skin = i;
   if (!rec.skinMats) { rec.skinMats = []; rec.scene.traverse(o => { if (o.isMesh && !o.userData.xray) for (const m of [].concat(o.material)) if (m && m.map && !rec.skinMats.some(e => e.m === m)) rec.skinMats.push({ m, map0: m.map }); }); }
   const put = t => { if (rec.skin !== i) return; for (const e of rec.skinMats) { const o = e.map0; e.m.map = t; } }; // (no re-upload: flip + colour space were set before its one upload)
   const url = S[i].map; if (!url) { put(rec.skinMats[0] ? rec.skinMats[0].map0 : null); return; }
   if (SKINT[url] && SKINT[url].ready) { put(SKINT[url].t); return; }
-  if (!SKINT[url]) { SKINT[url] = { t: null, ready: false, wait: [] }; texL.load(url + '?v=' + BUILD, t => { const o = rec.skinMats[0] && rec.skinMats[0].map0; if (o) { t.flipY = o.flipY; t.colorSpace = o.colorSpace; t.wrapS = o.wrapS; t.wrapT = o.wrapT; t.minFilter = o.minFilter; t.magFilter = o.magFilter; t.generateMipmaps = o.generateMipmaps; t.anisotropy = o.anisotropy; t.offset.copy(o.offset); t.repeat.copy(o.repeat); t.rotation = o.rotation; t.center.copy(o.center); t.channel = o.channel; } /* every sampler setting BEFORE its one upload (a wrap changed after it stayed clamp: stripes) */ try { renderer.initTexture(t); } catch (e) {} SKINT[url].t = t; SKINT[url].ready = true; for (const f of SKINT[url].wait.splice(0)) f(t); }); }
+  if (!SKINT[url]) { SKINT[url] = { t: null, ready: false, wait: [] }; texL.load(url + '?v=' + BUILD, t0 => { const pr = typeof MEMSAFE !== 'undefined' && MEMSAFE.cap && typeof bmpShrinkTex === 'function' ? bmpShrinkTex(t0, 1024) : null; /* (SKIN DROP-IN) on a phone a skin is 1024, like the heroes' own maps (1275) */ (pr ? pr.then(n => n || t0, () => t0) : Promise.resolve(t0)).then(t => { const o = rec.skinMats[0] && rec.skinMats[0].map0; if (o) { t.flipY = o.flipY; t.colorSpace = o.colorSpace; t.wrapS = o.wrapS; t.wrapT = o.wrapT; t.minFilter = o.minFilter; t.magFilter = o.magFilter; t.generateMipmaps = o.generateMipmaps; t.anisotropy = o.anisotropy; t.offset.copy(o.offset); t.repeat.copy(o.repeat); t.rotation = o.rotation; t.center.copy(o.center); t.channel = o.channel; } /* every sampler setting BEFORE its one upload (a wrap changed after it stayed clamp: stripes) */ try { renderer.initTexture(t); } catch (e) {} SKINT[url].t = t; SKINT[url].ready = true; for (const f of SKINT[url].wait.splice(0)) f(t); }); }); }
   SKINT[url].wait.push(put); }
+// SKIN DROP-IN (BUNNY's three skins, his: they arrive later, no code change): any hero's skins are found at load in images/skins/<hero id>/ -- 1.webp, 2.webp ...
+// (the same UVs as the model's own map; .webp, any size, 2048 is plenty: a phone gets 1024). Only HEAD requests until one is picked: a skin's texture loads
+// when it is chosen. Optional images/skins/<hero id>/skins.json: [{ "file": "1.webp", "name": "NEON", "rarity": "rare" }, ...] names them (else SKIN 1, 2 ...).
+// Each becomes a COSMETICS item (slot 'skin', id skin_<hero>_<n>): wearable when owned (03f cosOwned: STOCK / her inventory / DEV UNLOCK ALL); DEFAULT is free.
+const SKINF = { max: 12, done: {} };
+function skinOwned(e) { return !e || !e.cos || typeof cosOwned !== 'function' || cosOwned(e.cos); }
+async function skinFind(rec) { const def = rec.def, id = def.id; if (SKINF.done[id]) return; SKINF.done[id] = 1; const dir = './images/skins/' + id + '/'; let list = null;
+  try { const r = await fetch(dir + 'skins.json?v=' + BUILD, { cache: 'no-cache' }); if (r.ok) list = await r.json(); } catch (e) {}
+  if (!Array.isArray(list)) { list = []; for (let n = 1; n <= SKINF.max; n++) { let ok = false; try { ok = (await fetch(dir + n + '.webp?v=' + BUILD, { method: 'HEAD', cache: 'no-cache' })).ok; } catch (e) {} if (!ok) break; list.push({ file: n + '.webp' }); } }
+  if (!list.length) return; def.skins = def.skins || [{ name: 'DEFAULT' }];
+  list.forEach((L, k) => { const n = k + 1, cid = 'skin_' + id + '_' + n, name = String(L.name || 'SKIN ' + n).toUpperCase(), map = dir + L.file;
+    if (def.skins.some(e => e.map === map)) return; def.skins.push({ name, map, cos: cid });
+    if (typeof COS !== 'undefined' && !COS.items.some(i => i.id === cid)) COS.items.push({ id: cid, name, slot: 'skin', hero: id, rarity: L.rarity || 'rare', series: L.series || null }); });
+  const want = skinIdx(id); if (want && def.skins[want]) skinApply(rec, want); }
 function skinSet(id, i) { const rec = RECS[id]; if (!rec || !rec.def.skins) return; const n = rec.def.skins.length; i = ((i % n) + n) % n; try { localStorage.setItem('jax.skin.' + id, String(i)); } catch (e) {} skinApply(rec, i); }
 // (build 739) HER WAIST RIBBONS (his: 'one on her waist in the front, one in the back -- dynamic rig joints, and a collider so they don't go through her legs').
 // They are welded into her body mesh (weighted to the thighs / hips), so at load: the cloth is FOUND -- seeded by the verts hanging between her legs (|x| < seedX,
@@ -1321,7 +1341,7 @@ function loadChar1(def, srcRec) {
     // HIS POSES (build 57: posed in Cinema 4D on this skeleton, tools/poses_glb.mjs -> *_poses.glb): pose_pistol / pose_rpg, one frame each,
     // whole-body stances. And the Mixamo gun clips as ADDITIVE motion (each clip's change from its own first frame), laid on top of his
     // pose at POSE.add so it sways / breathes / runs without losing his silhouette.
-    const done = () => { if (gltf.cloth) { rec.cloth = gltf.cloth; rec.ribbons = gltf.cloth; /* (ribStat reads its edges) */ } if (gltf.ribbons) rec.ribbons = gltf.ribbons; if (def.skins) skinApply(rec, skinIdx(def.id)); /* (722) the hero's saved skin, preloaded */ xrayChar(rec); if (gltf.tubes) { rec.tubes = gltf.tubes; for (const T of rec.tubes) { /* (752) the live tubes share the BODY's own material (its whole patch chain: map, glow, hue, look) -- a clone lost the chain and drew grey; the
+    const done = () => { if (gltf.cloth) { rec.cloth = gltf.cloth; rec.ribbons = gltf.cloth; /* (ribStat reads its edges) */ } if (gltf.ribbons) rec.ribbons = gltf.ribbons; if (def.skins) skinApply(rec, skinIdx(def.id)); skinFind(rec); /* (SKIN DROP-IN) images/skins/<id>/ */ /* (722) the hero's saved skin, preloaded */ xrayChar(rec); if (gltf.tubes) { rec.tubes = gltf.tubes; for (const T of rec.tubes) { /* (752) the live tubes share the BODY's own material (its whole patch chain: map, glow, hue, look) -- a clone lost the chain and drew grey; the
       pulse rides that material, gated per vertex (aT: the tube index on the tubes, -1 on the body) */ const bm = T.src.material; rec.scene.traverse(o => { if (o.isMesh && o.material === bm && !o.geometry.attributes.aT) { const nn = o.geometry.attributes.position.count; o.geometry.setAttribute('aT', new THREE.BufferAttribute(new Float32Array(nn).fill(-1), 1)); o.geometry.setAttribute('aS', new THREE.BufferAttribute(new Float32Array(nn), 1)); } });
       if (!bm.userData.tubeP) { bm.userData.tubeP = 1; tubePulsePatch(bm); } T.live.material = bm; rec.scene.add(T.live); } } if (def.id === 'roach' && TUBEGLOW.apply) setTimeout(TUBEGLOW.apply, 0); /* (706) the ROACH GLOW switch's state on his freshly loaded materials */ RECS[def.id] = rec; danceAttach(rec); ok(rec); }; // (686) the live tubes ride the model (added after the clips / x-ray twins are made)
     if (!def.poses) { done(); return; }
