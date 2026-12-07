@@ -458,6 +458,7 @@ function bikeHold(P, dt) { const B = BIKE, R = pads.R, keyH = !!(keys.KeyG || LO
   else B.hold = Math.max(0, B.hold - dt * 4); }
 function bikeOnRide(P) { const B = BIKE; if (B.ride || !B.root) return; camEaseStart(camera, 'bike'); B.ride = true; B.hol0 = HOL.on; HOL.on = true; B.camYaw = B.yaw; B.camSnap = true; B.near = false; BKT.live = false;
   B.speed = B.v.x * Math.sin(B.yaw) + B.v.z * Math.cos(B.yaw); try { sfxSet('clang', .3, .75, .85); } catch (e) {} }
+rideExitReg('bike', () => BIKE.ride, () => bikeOff(true));   /* (1301) the shared EXIT button (05l): off to her side, as the hold */
 function bkJumpOff(P) { const B = BIKE; if (!B.ride) return; const vx = B.v.x, vz = B.v.z; B.body.updateMatrixWorld(true); B.seat.getWorldPosition(_bkG); bikeOff(false);
   const lx = Math.cos(B.yaw), lz = -Math.sin(B.yaw), s = B.dot > 0 ? -1 : 1;   /* off the high side */
   P.pos.set(_bkG.x + lx * .3 * s, _bkG.y + .15, _bkG.z + lz * .3 * s); P.vel.set(vx * .9 + lx * 1.6 * s, 7.5, vz * .9 + lz * 1.6 * s); P.grounded = false; P.air = .01; P.jumps = 1;
@@ -761,7 +762,7 @@ function bikePre(P, dt) { const B = BIKE; if (selecting) return; if (!B.built) {
   if (B.db) bkDriveBy(B, dt, fire, push);
   if (B.ride && BK.camAim) bkCamShoot(B, dt, camShot); B.camAimT = Math.max(0, (B.camAimT || 0) - dt);
   if (B.ride) { P.pos.set(B.pos.x, floorBelow(B.pos.x, B.pos.z, B.pos.y + .5), B.pos.z); P.vel.set(0, 0, 0); P.yaw = B.yaw; P.grounded = true; P.air = 0; P.jumps = 0; P.rollT = 0; P.slideT = 0; } }
-function bikePost(cam, P, dt) { const B = BIKE; if (!B.root || selecting) return; bkTrail(B, dt); bkSmoke(B, dt); bkEngine(B);
+function bikePost(cam, P, dt) { const B = BIKE; try { rideExitTick(); } catch (e) {} /* (1301) the shared EXIT (05l) */ if (!B.root || selecting) return; bkTrail(B, dt); bkSmoke(B, dt); bkEngine(B);
   if (B.ride) { if (!flipMountTick(P, dt, bkSeatRoot(_bkB).setY(_bkB.y + .75), B.body.getWorldQuaternion(_bkQ3))) bkPose(P); /* +.75: the flip lowers her model .75 by its end (05l) -- so her hips meet the seat exactly when bkPose takes over (no pop) */ if (!DBG.camHook) bkCam(cam, dt);
     _bkUp.set(0, 1, 0).applyQuaternion(B.root.quaternion); B.dot = _bkUp.x * Math.cos(B.yaw) - _bkUp.z * Math.sin(B.yaw); }   // up . LEFT: > 0 = the left side is down
   bkRocketFx(B, dt); bkXhTick(); camEaseApply(camera, dt, 'bike'); bkPrompt();
