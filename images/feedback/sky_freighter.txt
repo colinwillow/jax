@@ -1,0 +1,11 @@
+SKY FREIGHTER, first slice (src/05u_freighter.js) -- headless swiftshader, 390x844
+- one freighter: 1 m block hull in pjMat styles by role (keel, portholes, magenta trim, hazard bow, deck), bridge tower at the stern (glass/tech/neon corners, mast + white masthead),
+  4 down-firing thrusters (jet flame shader + cyan rings), running lights (port red / starboard green / amber bow blink).
+- cargo: 64 tetromino drops (seeded), heaped mid-deck, 271 crates, max 6 high -> crate top (9 m over keel) is the high point (bridge roof 7 m).
+- hovers SF.alt 3.5 m over the tallest roofs 16-46 m from spawn (roofline 14.5 here), 3 m drift circle (48 s), 0.32 m bob (6.5 s).
+- carry: stood on the crate top 7 s game time: her offset to the ship changed [0, 0, 0] m (riding = true, carried 0.3 m). Jump off the top: left the box, fell back on.
+- colliders: 53 live STATIC boxes (hull + bow steps + bridge + cargo runs) within 90 m, removed further out; + the crane mast, + the delivered crate while on the bow pad.
+- dock crane: on a flat roof near the ship (here y 14.5), mast + slewing jib + trolley + hook; loop lower/grab/hoist/slew (tracks the drifting ship)/lower/let go/hoist/slew back (~22 s).
+- perf: 41 draws, 11.3k tris (ship + crane). PERFORMANCE: SKY FREIGHTER ON/OFF (jax.skyf) with the draws/tris/colliders readout.
+- frames: 0_wide (street), 1_on_top (her on the stack), 2_crane (mid-slew, crate on the hook over the bow pad), 3_night.
+- not verified: grapple / jet / bike on the deck (the carry moves her by the ship delta whenever she is grounded on its box, so it should hold for any grounded mode).
