@@ -495,7 +495,7 @@ const DBP = { on: true, kR: 'pistol', kL: 'pistol', K: { pistol: { dmg: 1, life:
 var DUALSND = '';
 try { if (localStorage.getItem('jax.dbp') === '0') DBP.on = false; } catch (e) {}
 function dbpShot(U) { const hand = DUAL.side === 'L' || (DUAL.side === 'A' && DUAL.next === 'L') ? 'L' : 'R', k = hand === 'L' ? DBP.kL : DBP.kR, K = DBP.K[k];
-  DUALSND = k; if (U) { U.dmg = K.dmg; U.life = (U.life || PISTOL.life) * K.life; } player.fireCd = K.cd * (PW.on.rapid ? PW.rapidK : 1); }
+  DUALSND = k; if (U) { U.dmg = K.dmg; if (!(typeof BRNG !== 'undefined' && BRNG.on)) U.life = (U.life || PISTOL.life) * K.life; }   /* (Dec 8 BULLET RANGE: ACCURACY -- no shortened reach) */ player.fireCd = K.cd * (PW.on.rapid ? PW.rapidK : 1); }
 function dbpEquip(g, put) { const S = LOAD.slots, w = weapon(), slot = (a, b) => { const i = S.indexOf(a); if (i < 0) return false; S[i] = b; return true; };
   if (g === 'pistol') { if (S.includes('dual')) {} else if (S.includes('uzi') && w === 'uzi') { slot('uzi', 'dual'); DBP.kR = 'uzi'; DBP.kL = 'pistol'; }
     else { if (!slot('pistol', 'dual')) { const i = S.indexOf(null); if (i < 0) return false; S[i] = 'dual'; } DBP.kR = DBP.kL = 'pistol'; } }
@@ -681,7 +681,7 @@ function lootShot(w, U = null, GN = null, from = null, dir = null, launch = 1) {
   try { arShot(w, U); } catch (e) {} /* (09h ACTIVE RELOAD) the magazine */
   if (w === 'mg') mgShot(U, GN); /* (mg) heat + the fire flash + brass */
   if (w === 'shotgun') sgShot(U, GN); /* (shotgun) the pellets, the boom, the pump */
-  if (w === 'uzi' && U) U.life = (U.life || PISTOL.life) * UZI.life; /* (uzi) a short reach */
+  if (w === 'uzi' && U && !(typeof BRNG !== 'undefined' && BRNG.on)) U.life = (U.life || PISTOL.life) * UZI.life; /* (uzi) a short reach -- (Dec 8) only under BULLET RANGE: OLD */
   if (w === 'dual') dbpShot(U); /* (dual by pickup) this hand's kind */
   if (PW.on.rapid) player.fireCd *= PW.rapidK;
   if (U) pwBullet(U, GN); else if (from && PW.on.spread) for (const s of [-1, 1]) fireRocket(from, _lootRot(dir.clone(), s * PW.spreadA), launch, true);

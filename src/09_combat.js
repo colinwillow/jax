@@ -1257,7 +1257,7 @@ function aimPri(from, dir, loc) {
      you") IN THE AIR a target may sit ASSIST.belowAir under her line (was the ground's .3: anything steeper than ~17 deg was dropped), and a target
      clearly BELOW (or above) is judged by its own line of sight, not by where the LEVEL shot stops (high up, the level line meets a building the
      down-line clears). Measured: her 3-8 m up, enemies 6-20 m ahead + 2-8 m below: assisted 9 / 28 -> 28 / 28. */
-  if (acfOn() && !loc) { const hit = acfCentreHit(new THREE.Vector3()); dir.subVectors(hit, from).normalize(); const pk = acfPick(); /* (1116 AA) the training wheels */
+  if (airAimOn() && !loc) { if (!acfOn()) AIRC.n++; const hit = acfCentreHit(new THREE.Vector3()); dir.subVectors(hit, from).normalize(); const pk = acfPick(); /* (1116 AA) the training wheels */
     const base = +(Math.asin(clamp(dir.y, -1, 1)) * 57.3).toFixed(1); if (pk) { const td = pk.pt.clone().sub(from).normalize(); dir.lerp(td, pk.up ? 1 : AA.str).normalize(); XH.tgt = pk.pt.clone(); XH.tgtC = pk.C; } else { XH.tgt = null; XH.tgtC = null; }
     ACF.dbg.shot = +(Math.asin(clamp(dir.y, -1, 1)) * 57.3).toFixed(1); ACF.dbg.base = base; ACF.dbg.delta = +(ACF.dbg.shot - base).toFixed(1); /* (1129) the assist's pitch delta: + = it lifted the shot, - = it pulled it down */
     ACF.dbg.pick = pk ? (pk.up ? 'UP ' : '') + pk.C.name + ' ' + (pk.pitch * 57.3).toFixed(0) : '-'; ACF.dbg.lead = typeof AIMH !== 'undefined' ? +AIMH.last.toFixed(2) : 0; return; } /* (1109 ACF) the centre ray (his pitch), (1116) bent by the air assist */
@@ -1319,7 +1319,7 @@ function xhTick() { requestAnimationFrame(xhTick); const el = XH.el; if (!el) re
   const gun = !selecting && typeof isGun === 'function' && isGun() && !P.down;
   if (gun && (input.firing || input.tpsAim || ADS.on || (input.aiming && !TPS.on) || P.holdUp || RF.hold)) XH.last = now;
     airNadeTick(dt); const an = AIRNADE.on; /* (build 677) the air grenade's drop aim */
-  if (gun && acfOn()) { XH.last = now; XH.k += (1 - XH.k) * (1 - Math.exp(-dt * 22)); xsDraw(dt, 0); /* (1109 ACF) ONE reticle: screen centre -- (1116) eased onto the air assist's pick */
+  if (gun && airAimOn()) { XH.last = now; XH.k += (1 - XH.k) * (1 - Math.exp(-dt * 22)); xsDraw(dt, 0); /* (1109 ACF) ONE reticle: screen centre -- (1116) eased onto the air assist's pick */
     let tx = innerWidth / 2, ty = innerHeight / 2; const pk = acfPick(); if (pk) { const v = pk.pt.clone().project(camera); if (v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1) { tx = (v.x + 1) / 2 * innerWidth; ty = (1 - v.y) / 2 * innerHeight; } }
     if (!(XH.ax > 0) || !XH.acfLive) { XH.ax = innerWidth / 2; XH.ay = innerHeight / 2; } XH.acfLive = true; const a = 1 - Math.exp(-dt * 14); XH.ax += (tx - XH.ax) * a; XH.ay += (ty - XH.ay) * a;
     if (AV.mode === 2) { el.style.opacity = '0'; avRingAt(pk ? pk.pt : acfCentreHit(_avP.clone()), !!pk); return; }   /* (Dec 8) HIGH RETICLE: the world ring, behind her */
@@ -1776,7 +1776,7 @@ const ACF = { on: true, cap: -1.38, k: 14, a: 0, dbg: { gun: 0, cam: 0, shot: 0 
 const AV = { mode: 1, off: .55, up: .9, side: 1, sk: 1, k: 0, names: ['OLD', 'SHOULDER', 'HIGH RETICLE'] };
 try { const o = JSON.parse(localStorage.getItem('jax.airview') || 'null'); if (o) { if (o.mode >= 0 && o.mode <= 2) AV.mode = o.mode; if (o.off >= 0 && o.off <= 2) AV.off = o.off; } } catch (e) {}
 const _avR = new THREE.Vector3(), _avP = new THREE.Vector3();
-function airView(P, dt) { const on = AV.mode > 0 && acfOn() && TPS.k < .5; AV.k += ((on ? 1 : 0) - AV.k) * (1 - Math.exp(-6 * dt)); if (on && AV.mode === 1 && Math.abs(input.move.x) > .35) AV.side = Math.sign(input.move.x);
+function airView(P, dt) { const on = AV.mode > 0 && airAimOn() && TPS.k < .5; AV.k += ((on ? 1 : 0) - AV.k) * (1 - Math.exp(-6 * dt)); if (on && AV.mode === 1 && Math.abs(input.move.x) > .35) AV.side = Math.sign(input.move.x);
   AV.sk += (AV.side - AV.sk) * (1 - Math.exp(-3 * dt)); if (AV.k < .002) return;
   camera.updateMatrixWorld(); if (AV.mode === 2) _avR.set(0, 1, 0).applyQuaternion(camera.quaternion); else _avR.set(1, 0, 0).applyQuaternion(camera.quaternion);
   const want = (AV.mode === 2 ? AV.up : AV.off * AV.sk) * AV.k; let d = want; for (let i = 1; i <= 6; i++) { _avP.copy(camera.position).addScaledVector(_avR, want * i / 6); if (wSolid(_avP)) { d = want * (i - 1) / 6; break; } }
@@ -1791,6 +1791,14 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const sv = () => {
   if (typeof perfStep === 'function') perfStep('AIR SHOULDER OFFSET (m)', () => AV.off, x => { AV.off = x; sv(); }, .05, 0, 2, x => (+x).toFixed(2)); }, 0);
 try { if (localStorage.getItem('jax.acf') === 'OLD') ACF.on = false; } catch (e) {}
 const acfOn = () => ACF.on && ATP.pitch != null && !player.grounded && GF.kind === 'flat' && !selecting;
+/* (Dec 8, his on 1374: "flying with the JETPACK and shooting, her bullets go STRAIGHT ahead while the crosshair is pitched DOWN") THE AIR CENTRE RAY, always:
+   in the air with a gun (flat world, not the mouse / pad TPS aim, not the held down-shot) every shot goes down the camera's centre ray -- the crosshair's
+   point -- even when the thumb-pitch latch is NOT live (the jetpack thumb back at centre, a trigger / F key, a keep that ran out): those used to fall back to
+   the old level shot + its vertical assist while the camera stayed pitched. The air assist (AA, robots first) still bends it. AIR SHOTS: CROSSHAIR / OLD. */
+const AIRC = { on: (() => { try { return localStorage.getItem('jax.airc') !== '0'; } catch (e) { return true; } })(), n: 0 };
+const airAimOn = () => acfOn() || (AIRC.on && ACF.on && !player.grounded && GF.kind === 'flat' && !selecting && !TPS.on && !player.downT && !input.downShot && !(typeof RF !== 'undefined' && RF.dsHold) && isGun());
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'AIR SHOTS: ' + (AIRC.on ? 'CROSSHAIR (every air shot down the centre ray)' : 'OLD (no thumb aim = the level shot)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); AIRC.on = !AIRC.on; try { localStorage.setItem('jax.airc', AIRC.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'AIR CAM FOLLOWS GUN: ' + (ACF.on ? 'ON' : 'OLD'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ACF.on = !ACF.on; try { localStorage.setItem('jax.acf', ACF.on ? 'ON' : 'OLD'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
 // the camera's centre ray -> the world (blocks, the ground), for the shot
@@ -1817,7 +1825,7 @@ function acfPickDbg() { const P = player, from = rfEye(), d = new THREE.Vector3(
   const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw))) * 57.3, t = new THREE.Vector3(dx, dy, dz).normalize();
   return { n: C.name, dist: +Math.hypot(h, dy).toFixed(1), off: +off.toFixed(1), pitch: +(Math.atan2(dy, h) * 57.3).toFixed(1), ang: +(Math.acos(clamp(t.dot(d), -1, 1)) * 57.3).toFixed(1), los: losClearR(from, pt, C.r || .6), aimPitch: +(Math.asin(d.y) * 57.3).toFixed(1) }; }); }
 window._acfDbg = acfPickDbg; window._aimRegister = (...a) => aimRegister(...a); window._acfPick = () => { ACF.pkT = -1; const r = acfPick(); return r ? { up: r.up, pitch: +(r.pitch * 57.3).toFixed(1) } : { none: true, acf: acfOn(), aa: AA.on, atp: ATP.pitch }; };
-function acfPick() { const fr = acfFrame(); if (ACF.pkT === fr) return ACF.pk; ACF.pkT = fr; ACF.pk = null; if (!AA.on || !acfOn()) return null; const P = player;
+function acfPick() { const fr = acfFrame(); if (ACF.pkT === fr) return ACF.pk; ACF.pkT = fr; ACF.pk = null; if (!AA.on || !airAimOn()) return null; const P = player;
   const from = rfEye(); acfCentreHit(_aaD); _aaD.sub(from).normalize(); /* the aim line the shot uses: her eye -> the centre ray's hit */ const upMode = ATP.pitch > -AA.top * Math.PI / 180; let best = null, bs = 1e9;
   const L0 = typeof AIMH !== 'undefined' ? AIMH.lead : false; if (typeof AIMH !== 'undefined') AIMH.lead = false; /* (1129) in the AIR the assist aims at a hero's body as drawn -- no lead (a jetting hero's lead put the shot metres over him) */
   try { for (const C of aimCands()) { if (C.tier > 2) continue; let pt; try { pt = C.pt(); } catch (e) { continue; } if (!pt) continue;
@@ -2245,6 +2253,12 @@ function tpsPitch(dt) { const P = player, rc = RECS[charId]; if (AIMUP.force != 
 // BULLET SPEED (build 465, his: "Make bullets faster; they seem kind of slow."): every bullet gun's speed x BSPD.mult (perf panel BULLET SPEED x1 / x1.5 / x2;
 // default x1.8). The life shrinks to match, so the reach grows only a little (x1.2 at most) -- the hits stay reliable: the .2 m substeps scale with speed.
 const BSPD = { mult: 1.8, opts: [1, 1.5, 1.8, 2] };
+/* (Dec 8, his: "NO hard range on bullets: range should only be ACCURACY (spread grows with distance), bullets fly on") BULLET RANGE: ACCURACY (default) = every
+   gun's round flies BRNG.life s (~200 m at the speed mult) with full damage; the gun's cone (GACC) is what makes far shots miss. OLD = each gun's own life
+   (the uzi died at ~45 m, the pistol ~50) + the damage falloff with distance. */
+const BRNG = { on: (() => { try { return localStorage.getItem('jax.brng') !== 'OLD'; } catch (e) { return true; } })(), life: 1.6 };
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'BULLET RANGE: ' + (BRNG.on ? 'ACCURACY (no cut-off: the spread grows with distance)' : 'OLD (each gun\'s hard range + damage falloff)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BRNG.on = !BRNG.on; try { localStorage.setItem('jax.brng', BRNG.on ? 'ACC' : 'OLD'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
 try { const v = +localStorage.getItem('jax.bspd'); if (BSPD.opts.includes(v)) BSPD.mult = v; } catch (e) {}
 function fireBullet(from, dir, GN = GUNS.pistol) {
   const accW = Object.keys(GUNS).find(k => GUNS[k] === GN) || weapon(), acc0 = (GACC.spread || GACC.fall) && gaccG(accW) ? dir.clone() : null;
@@ -2254,7 +2268,7 @@ function fireBullet(from, dir, GN = GUNS.pistol) {
   if (acc0) gaccSpread(accW, dir, (GACC.heroOnly && !heroPick ? GACC.pve : 1) * (typeof JETV !== 'undefined' && JETV.shooting ? JV.sprK : 1));   /* (Dec 8) the jet's guns: a tighter cone (JET GUN SPREAD x) -- the rounds land on the depth reticle */   /* ...and the gun's cone + bloom AFTER the assist picked the direction */
   const m = new THREE.Mesh(bulGeo, bulMat); m.position.copy(from); m.lookAt(from.clone().add(dir)); m.scale.z = Math.sqrt(BSPD.mult); scene.add(m); /* a longer streak at speed */
   if (vsaPick) queueMicrotask(() => { const U = bullets[bullets.length - 1]; if (U && U.m === m) { U.vsa = vsaPick.T; U.vsaK = Math.min(1, vsaPick.gk ?? 1); } }); /* ...and steers to it in flight (12 vsaHome) */
-  bullets.push({ m, accW: acc0 ? accW : null, seek: GN.seek || null, rf: GN.rf || 0, rfC: GN.rfC || null, rfMin: 1e9, o: from.clone(), v: dir.clone().multiplyScalar(GN.speed * BSPD.mult), age: 0, dmg: GN.dmg, life: GN.life || PISTOL.life * Math.min(1, 1.2 / BSPD.mult) /* (build 822) a release shot carries far enough for its lock */ }); const vehS = typeof JETV !== 'undefined' && JETV.shooting; /* (a vehicle's own gun: not her weapon's ammo / type / muzzle flash) */ if (!vehS) lootShot(weapon(), bullets[bullets.length - 1], GN); const ptk = !vehS && ptypeFire(bullets[bullets.length - 1], from, dir, GN) ? PTYPE.k : null; /* PISTOL TYPES (05g) */ /* (build 246) ammo + (247) the bullet power-ups (05g) */
+  bullets.push({ m, accW: acc0 ? accW : null, seek: GN.seek || null, rf: GN.rf || 0, rfC: GN.rfC || null, rfMin: 1e9, o: from.clone(), v: dir.clone().multiplyScalar(GN.speed * BSPD.mult), age: 0, dmg: GN.dmg, life: BRNG.on && !GN.seek ? Math.max(BRNG.life, GN.life || 0) : GN.life || PISTOL.life * Math.min(1, 1.2 / BSPD.mult) /* (build 822) a release shot carries far enough for its lock */ }); const vehS = typeof JETV !== 'undefined' && JETV.shooting; /* (a vehicle's own gun: not her weapon's ammo / type / muzzle flash) */ if (!vehS) lootShot(weapon(), bullets[bullets.length - 1], GN); const ptk = !vehS && ptypeFire(bullets[bullets.length - 1], from, dir, GN) ? PTYPE.k : null; /* PISTOL TYPES (05g) */ /* (build 246) ammo + (247) the bullet power-ups (05g) */
   // (build 57 fix: a comment had swallowed the scale + light lines -- the light never moved to the muzzle)
   if (!vehS) flashT = FLASH.t; muzzleFlash.rotation.z = rand(0, 6.28); flashS = rand(.85, 1.15) * (GN === GUNS.pistol ? 1 : GN === GUNS.rifle ? 1.45 : 1.2); flashLight.position.copy(from);
   puff(from, dir.clone().multiplyScalar(2.5).add(new THREE.Vector3(0, .4, 0)), .35, .05, .22, facH(0xd8d4cc), facH(0x9a958c), false, .35, 2.5); // a wisp of smoke
@@ -2323,7 +2337,7 @@ function updateBullets(dt) { streakTick(dt); slampTick(dt); /* (1297) shot-out l
     const U = bullets[i]; U.age += dt; if (U.vsa && typeof vsaHome === 'function') vsaHome(U, dt); if (U.seek) arcSeek(U, dt); /* (1029) the arc gun's bend */
     const n = Math.ceil(U.v.length() * dt / .2); _step.copy(U.v).multiplyScalar(dt / n);
     let hit = false; const dir = _step.clone().normalize(); if (U.cvR === undefined) { U.cvR = coverShotR(); U.cvO = U.cvR !== 0; if (U.cvR < 0) U.cvR = 0; } /* (07e) a shot from cover */
-    for (let s = 0; s < n && !hit; s++) { U.m.position.add(_step); if (U.cvR && U.m.position.distanceToSquared(U.o) < U.cvR * U.cvR && cvSolid(U.m.position.x, U.m.position.y, U.m.position.z)) { COVER.skipped++; continue; } /* (his: 'she shoots the cover she's covering on') the cover piece is ignored for its first metre */ if (U.rfC && !aimGone(U.rfC)) U.rfMin = Math.min(U.rfMin, U.m.position.distanceTo(U.rfC.pt())); hit = bulletHit(U.m.position, dir, U.accW && GACC.fall && (!GACC.heroOnly || gaccHeroAt(U.m.position)) ? U.dmg * gaccFall(U.accW, U.m.position.distanceTo(U.o)) : U.dmg); } /* ACCURACY BY RANGE: the falloff from the muzzle */
+    for (let s = 0; s < n && !hit; s++) { U.m.position.add(_step); if (U.cvR && U.m.position.distanceToSquared(U.o) < U.cvR * U.cvR && cvSolid(U.m.position.x, U.m.position.y, U.m.position.z)) { COVER.skipped++; continue; } /* (his: 'she shoots the cover she's covering on') the cover piece is ignored for its first metre */ if (U.rfC && !aimGone(U.rfC)) U.rfMin = Math.min(U.rfMin, U.m.position.distanceTo(U.rfC.pt())); hit = bulletHit(U.m.position, dir, !BRNG.on && U.accW && GACC.fall && (!GACC.heroOnly || gaccHeroAt(U.m.position)) ? U.dmg * gaccFall(U.accW, U.m.position.distanceTo(U.o)) : U.dmg); } /* ACCURACY BY RANGE: the falloff from the muzzle */
     if (U.rf && !U.rfDone && RF.last && (hit || U.age > (U.life || PISTOL.life))) { RF.last.res = (hit === 'golem' || hit === 'robot') && (!U.rfC || U.rfMin < (U.rfC.r || .6) + .6) ? 'HIT' : (hit === 'golem' || hit === 'robot') ? 'hit ANOTHER enemy (lock missed by ' + U.rfMin.toFixed(1) + ' m)' : !U.rfC ? 'miss (no lock: ' + (hit || 'nothing') + ')' : 'miss by ' + (U.rfMin < 1e8 ? U.rfMin.toFixed(1) : '?') + ' m' + (hit ? ' (stopped by ' + hit + ')' : ''); RF.last.min = U.rfMin; U.rfDone = 1; rfChip(); } /* (build 821) LAST SHOT */
     if (hit) { if (U.rf && (hit === 'golem' || hit === 'robot')) { HST.t = Math.max(HST.t, U.rf > 1 ? .085 : .05); RF.hitT = .25; } /* (build 820) a release shot that hits: a short hit-stop */ U.m.position.sub(_step); if (U.pt && typeof sfxGun === 'function') IMPMUTE = 1; try { impactFx(U.m.position, dir, hit); } finally { IMPMUTE = 0; } if (U.age < .06 && U.o) streak(U.o, U.m.position); /* a shot that hits at once still shows its line from the muzzle */ if (U.pt) ptypeHit(U, dir, hit); if (U.pw && lootHit(U, dir, hit)) hit = false; } /* (build 247) EXPLOSIVE / PIERCE (05g) */
     if (hit && U.cvO && hit !== 'golem' && hit !== 'robot' && U.m.position.y > player.pos.y + .1 && cvSolid(U.m.position.x + dir.x * .2, U.m.position.y + dir.y * .2, U.m.position.z + dir.z * .2)) COVER.wallHits++; /* (07e debug) a cover shot that hit a solid near her */

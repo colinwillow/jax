@@ -1,0 +1,13 @@
+JETPACK AIR AIM + BULLET RANGE (09_combat.js, 05g_loot.js) -- headless, uzi, her 9 m up (pinned), mouse-fire so the thumb-pitch latch is NOT live
+1) the bug: the air centre-ray aim only ran while the thumb-pitch latch (ATP) was live. Any other air shot -- the jetpack thumb back at centre, a trigger / key,
+   a keep that ran out -- fell back to the old LEVEL shot + its vertical assist while the camera (and the crosshair) stayed pitched.
+   fix: AIR SHOTS: CROSSHAIR (default, perf PLAYER & MOVES) -- in the air with a gun (flat world, not TPS mouse/pad aim, not the held down-shot) EVERY shot goes
+   down the camera's centre ray to the crosshair's point; the crosshair, the air assist (AA: robots first, the AIM RULE) and the shoulder view follow the same rule.
+   measured (latch off, uzi, 82 m):  CROSSHAIR, cone off: shot pitch -3.0 = crosshair -3.0, median miss 0 cm (10 shots)
+                                     CROSSHAIR, the uzi's cone: median 68 cm at 82 m (its accuracy, nothing else)
+                                     OLD: the shot dived to -41.7 deg (the old vertical assist) while the crosshair sat at -2.6: ~51 m off.
+2) range: BULLET RANGE: ACCURACY (default) / OLD. ACCURACY: every gun's round flies 1.6 s (~202 m at the speed mult), full damage; far shots miss only through
+   the gun's cone (spread grows with distance). OLD: each gun's life (the uzi 0.198 s = 25 m reach; the pistol ~50 m) + the damage falloff with distance.
+   measured: uzi reach 202 m (rounds seen 157 m out) vs OLD 25 m (16 m).
+frame: jetpack_aim_uzi_far_hive.png -- in the air, the assist on a flying hive overhead, the uzi stream going up the crosshair line at it.
+NOT verified on a phone: the real jetpack thumb (synthetic touches would not trigger the headless jump); the path is the same one any non-latched air shot takes.
