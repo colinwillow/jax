@@ -943,12 +943,20 @@ function aimDown(wr, dt) {
   const P = player, rec = RECS[charId];
   P.downK = damp(P.downK || 0, P.downT > 0 && !P.grounded ? 1 : 0, P.downT > 0 ? 22 : 9, dt);
   if (P.downK < .01 || !rec || !rec.spine || !rec.spine1) { P.downBend = 0; return; }
-  if (!(gripPis() && gripBarrel('Right', _a))) { wr.getWorldQuaternion(_wq); _a.set(isTube() ? 0 : -1, isTube() ? 1 : 0, 0).applyQuaternion(_wq); } /* (build 509) the launcher's barrel is the hand's +Y */
-  const el = Math.asin(clamp(_a.y, -1, 1)); let dlt = (-Math.PI / 2 - el) * P.downK; if (isTube() && AIMLIM.on) dlt = Math.max(dlt, -AIMLIM.downTube * P.downK); /* (build 503) the launcher's down shot (the rocket leaves from her body, straight down): a bow, not a fold */
-  const ax = new THREE.Vector3(-Math.cos(P.yaw), 0, Math.sin(P.yaw)); // her right
-  P.downBend = dlt; /* (build 669) the whole bend, read by the DOWN-SHOT CAM (10_update) */
-  for (const b of [rec.spine, rec.spine1, spine2]) { _dq.setFromAxisAngle(ax, dlt / 3); b.getWorldQuaternion(_wq); b.parent.getWorldQuaternion(_pq);
-    b.quaternion.copy(_pq.invert().multiply(_dq.multiply(_wq))); b.updateMatrixWorld(true); }
+  /* (Colin, 1339 shots 1-2: "the minigun aiming DOWN points almost BACKWARDS") a LONG GUN's barrel is its measured barrel (wrBarrel), not the hand's -X: read off
+     the hand, a held rifle / MG pointed up-and-back, so the bend asked for ~180 deg and folded her over backwards. Now: the real barrel, the bend clamped to just past
+     straight down (never beyond vertical into backwards), and for a long gun two passes (measure, bend, measure again) so it lands on the shot. */
+  const longD = isLong() && LGFIX.on, ax = new THREE.Vector3(-Math.cos(P.yaw), 0, Math.sin(P.yaw)); // her right
+  let total = 0;
+  for (let pass = 0; pass < (longD ? 2 : 1); pass++) {
+    if (pass) model.updateMatrixWorld(true);
+    if (!(gripPis() && gripBarrel('Right', _a))) { if (longD || (!isTube() && gmStd() && isLong())) wrBarrel(wr, _a); else { wr.getWorldQuaternion(_wq); _a.set(isTube() ? 0 : -1, isTube() ? 1 : 0, 0).applyQuaternion(_wq); } } /* (build 509) the launcher's barrel is the hand's +Y */
+    const el = Math.asin(clamp(_a.y, -1, 1)); let dlt = (-Math.PI / 2 - el) * P.downK; if (isTube() && AIMLIM.on) dlt = Math.max(dlt, -AIMLIM.downTube * P.downK); /* (build 503) the launcher's down shot (the rocket leaves from her body, straight down): a bow, not a fold */
+    if (longD) dlt = clamp(dlt, -1.75 - total, .35 - total); /* never more than ~100 deg of bend in all, never a backward fold */
+    total += dlt;
+    for (const b of [rec.spine, rec.spine1, spine2]) { _dq.setFromAxisAngle(ax, dlt / 3); b.getWorldQuaternion(_wq); b.parent.getWorldQuaternion(_pq);
+      b.quaternion.copy(_pq.invert().multiply(_dq.multiply(_wq))); b.updateMatrixWorld(true); } }
+  P.downBend = total; /* (build 669) the whole bend, read by the DOWN-SHOT CAM (10_update) */
   // (build 742) the last of it at the WRIST: the bend leaves the barrel 13-17 deg off the shot (its heading); the hand turns it onto straight down (the bullet's own
   // line, 10 fire), weighted by downK -- so the gun and its muzzle flash point where the shot goes, on every hero (not the launcher: it is placed down by 10)
   if (!isTube() && B.RightHand) { model.updateMatrixWorld(true); if (!(gripPis() && gripBarrel('Right', _a))) wrBarrel(wr, _a);
@@ -1586,7 +1594,7 @@ function gripCurl(dt, title) { if (title !== !!selecting) return; /* one writer 
 GRIP.eco = (() => { try { return localStorage.getItem('jax.fgeco') !== '0'; } catch (e) { return true; } })(); GRIP.ecoMove = 300; GRIP.ecoIdle = 1500; GRIP.solves = 0;
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'GRIP ECO: ' + (GRIP.eco ? 'ON (finger grip re-solved less often)' : 'OFF'); lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); GRIP.eco = !GRIP.eco; lb(); try { localStorage.setItem('jax.fgeco', GRIP.eco ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
-const DUALPOSE = { low: -1.25, reach: .92, rate: 20, out: .55, down: 1, inward: 0, spread: .09, back: .2, backDown: 1.6 }; /* low (878): the free barrel UP + a little forward -- the READY hold (dualReady) */ /* spread: each hand held this far out to its own side (his: "TWO STREAMS") */
+const DUALPOSE = { low: -1.25, reach: .96, rate: 22, rateDown: 8, pitchCap: .42, out: .75, down: 1, inward: 0, spread: .1, back: .15, backDown: 1.6 }; /* (1339) reach .92 -> .96 (arms extended), out .55 -> .75 (elbows out, not in), pitchCap: the arms within ~24 deg of level unless a lock, rateDown: eased down */ /* low (878): the free barrel UP + a little forward -- the READY hold (dualReady) */ /* spread: each hand held this far out to its own side (his: "TWO STREAMS") */
 const _dS = new THREE.Vector3(), _dA = new THREE.Vector3(), _dF = new THREE.Vector3(), _dT = new THREE.Vector3(), _dQ = new THREE.Quaternion(), _dI = new THREE.Quaternion();
 // THE DUAL READY HOLD (his, 873: "when they dual wield the two pistols, put their arms out in this wide V. Instead, the upper arms go out a bit, but the
 // FOREARMS go STRAIGHT UP ... It looks really dorky"): with the duals out and not aiming, each arm is put by two-bone IK into the ready hold -- the upper
@@ -1597,7 +1605,9 @@ const _dS = new THREE.Vector3(), _dA = new THREE.Vector3(), _dF = new THREE.Vect
    873 hold (forearms vertical, barrels up, the gun's top turned back toward her) is replaced by a relaxed LOW-READY for every hero: the upper arms DOWN and a
    little out + forward (down / out / fwd), the forearms forward and a touch down + in (foreDn / foreIn), the barrels LEVEL ahead, tipped down a little (barDn),
    the gun's top UP -- so each gun sits in its fist along the forearm line, the wrist straight. Bone lengths are measured per hero (no per-hero numbers needed). */
-const DREADY = { on: (() => { try { return localStorage.getItem('jax.dready') !== '0'; } catch (e) { return true; } })(), down: .95, out: .3, fwd: .5, foreDn: .12, foreIn: .22, barDn: .12, rate: 10, stat: null };
+/* (Colin on 1339, shots 3-4: "while NOT firing she should just RUN / idle with her own run animation, hands down by her sides holding the guns") the ready hold is
+   OFF by default now (jax.dready2: an explicit ON brings it back); the arms come up only while shooting (dualAim), eased up fast, down after AIMUP.hold */
+const DREADY = { on: (() => { try { return localStorage.getItem('jax.dready2') === '1'; } catch (e) { return false; } })(), down: .95, out: .3, fwd: .5, foreDn: .12, foreIn: .22, barDn: .12, rate: 10, stat: null };
 const _drS = new THREE.Vector3(), _drE = new THREE.Vector3(), _drH = new THREE.Vector3(), _drU = new THREE.Vector3(), _drF = new THREE.Vector3(), _drX = new THREE.Vector3(), _drQ = new THREE.Quaternion();
 function dualReady(dt) { const P = player; P.dualR = damp(P.dualR || 0, DREADY.on && !(P.rollT > 0) && !swinging() ? 1 : 0, DREADY.rate, dt); const kk = P.dualK || 0, w = P.dualR * (1 - kk * kk * (3 - 2 * kk)); if (w < .01) return;
   model.updateMatrixWorld(true); const qm = model.getWorldQuaternion(_drQ), up = _drU.set(0, 1, 0).applyQuaternion(qm), fw = _drF.set(0, 0, 1).applyQuaternion(qm); const st = {};
@@ -1614,10 +1624,14 @@ function dualReady(dt) { const P = player; P.dualR = damp(P.dualR || 0, DREADY.o
     const e = Fo.getWorldPosition(new THREE.Vector3()), h = H.getWorldPosition(new THREE.Vector3()), s0 = A.getWorldPosition(new THREE.Vector3()), fa = h.clone().sub(e).normalize(), ua = e.clone().sub(s0).normalize();
     st[side] = { fore: +(Math.acos(clamp(fa.dot(up), -1, 1)) * 57.3).toFixed(1), elbow: +(180 - Math.acos(clamp(ua.dot(fa), -1, 1)) * 57.3).toFixed(1), w: +w.toFixed(2) }; }
   st.k = +kk.toFixed(2); st.r = +P.dualR.toFixed(2); DREADY.stat = st; }
-function dualAim(dt) { const P = player, wr = handBone(); P.dualK = damp(P.dualK || 0, P.holdUp && !P.kd ? 1 : 0, DUALPOSE.rate, dt);
+function dualAim(dt) { const P = player, wr = handBone(); { const up = P.holdUp && !P.kd; P.dualK = damp(P.dualK || 0, up ? 1 : 0, up ? DUALPOSE.rate : DUALPOSE.rateDown, dt); } /* (1339) up fast on fire, down gentler */
   if (!B.RightArm || !B.RightForeArm || !B.RightHand || !wr) return; const k = DUALPOSE.ease ? P.dualK * P.dualK * (3 - 2 * P.dualK) : P.dualK; /* (build 660) the one-hand pistol eases in / out (smoothstep) */
   const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw); _dF.set(fx, 0, fz); model.updateMatrixWorld(true); B.RightArm.getWorldPosition(_dS);
   if (TPS.on && TPS.tgt) _dA.subVectors(TPS.tgt, _dS).normalize(); else { const ap = P.aimWant ?? P.tpsPitch ?? 0; _dA.set(fx * Math.cos(ap), Math.sin(ap), fz * Math.cos(ap)); } /* (612) the FULL aim (the spine's lean is capped; the arms reach the rest) */
+  /* (Colin on 1339 shot 4: firing, "she raises her hands up ... a dorky elbows-in pose"; his not-firing hold, arms forward + guns LEVEL, is the firing pose he wants):
+     the over-the-shoulder crosshair ray climbs into the sky, so the arms reached up with it. The ARMS now stay near level (DUALPOSE.pitchCap) unless a real target
+     lock (XH.tgtC) sits above / below -- the shots still go to the crosshair; the down shot still points both guns down */
+  if (DUALPOSE.pitchCap > 0 && !(XH.tgtC && XH.tgt)) { const el = clamp(Math.asin(clamp(_dA.y, -1, 1)), -DUALPOSE.pitchCap, DUALPOSE.pitchCap), h = Math.hypot(_dA.x, _dA.z) || 1; _dA.set(_dA.x / h * Math.cos(el), Math.sin(el), _dA.z / h * Math.cos(el)); }
   { const hl = Math.hypot(_dA.x, _dA.z); if (hl > .25 && (_dA.x * fx + _dA.z * fz) / hl < .4) { const el = Math.asin(clamp(_dA.y, -1, 1)); _dA.set(fx * Math.cos(el), Math.sin(el), fz * Math.cos(el)); } } /* never behind / beside her (the body turns, the arms point forward) -- (build 509) judged on the FLAT heading, so a steep down aim stays down (it snapped flat) */
   /* (build 509, his: "the DUAL-WIELD pistols don't aim down at all"): the air DOWN SHOT points both guns down along their shot line, as the single pistol does */
   P.dualDown = damp(P.dualDown || 0, P.downT > 0 && !P.grounded ? 1 : 0, P.downT > 0 ? 22 : 9, dt); if (P.dualDown > .01) _dA.lerp(_dT.set(fx * .12, -1, fz * .12).normalize(), P.dualDown).normalize();
