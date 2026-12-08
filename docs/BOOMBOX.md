@@ -183,3 +183,7 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
     - Measured: -58 deg -> -14 deg -> -7 deg -> -4 after release (was stuck at -72).
     - Perf: AIR THROW CAM HAND-BACK.
   - **The yellow DASHED line on the bomb stick** is 06 slingDraw's '.slA': the slingshot's own "the throw goes the other way" pointer, from the knob through the button and on. It's now OFF by default (perf STICK THROW POINTER).
+
+## Left buttons MATCH (1353) and reload NEAR (1354)
+- LEFT BUTTONS: MATCH (default). In portrait, JET / BIKE / goggles are 50 px glass circles like the right column, with SVG icons and no CSS filter. They stack bottom-up from the right column's lowest button (BIKE lowest), 62 px apart. MUSIC sits beside the camera. PILLS = the 1316 layout. Landscape keeps the condensed columns.
+- RELOAD BUTTON: NEAR (default). The magazine tucks beside the bomb button, under the gun pill. It tries right, then left, then below, never over the pill, the map or the revolver ring. LOW = 1351 (under the column, clear of the bomb ring); OLD = above the pill.
