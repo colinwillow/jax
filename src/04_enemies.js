@@ -717,7 +717,7 @@ function updateRobots(dt) {
   updateRobotBits(dt); robotLinksDraw(); updateCores(dt); updateBolts(dt);
   const P = player;
   for (const R of robots) {
-    if (!R.alive) continue; const J = R.J, rp = R.root.position;
+    if (!R.alive) continue; if (R.G && R.G.dorm && DORM.on) continue; /* (1399) left far behind: frozen as it is (05 DORM) */ const J = R.J, rp = R.root.position;
     R.cdP -= dt; R.cdL -= dt; R.cdF -= dt; R.flash = Math.max(0, R.flash - dt);
     for (const H of R.holes) { H.t -= dt; if (H.t > 0) continue; H.t = rand(.05, .11); const p = H.j.getWorldPosition(new THREE.Vector3());   // SMOKING HOLES where a section was
       puff(p, new THREE.Vector3(rand(-.4, .4), rand(1.5, 2.6), rand(-.4, .4)), rand(1, 1.6), .3, 1.4, facE(0x3a3530), facE(0x161412), false, .55, .8, .5);
@@ -1020,6 +1020,7 @@ function updateKasas(dt) {
   const P = player;
   for (let i = kasas.length - 1; i >= 0; i--) { const K = kasas[i];
     if (!K.alive) { K.deadT += dt; if (K.deadT > .5) { kasas.splice(i, 1); const h = K.home; if (HIVE.endless) setTimeout(() => { if (!selecting) spawnKasa(h[0], h[1]); }, KASA.respawn * 1000); } continue; }
+    if (K.G && K.G.dorm && DORM.on) continue; /* (1399) left far behind: frozen (05 DORM) */
     K.t += dt; K.U.t.value = K.t; const r = K.root.position, S = KASA.S;
     const dx = P.pos.x - r.x, dz = P.pos.z - r.z, d = Math.hypot(dx, dz), see = d < KASA.see && !selecting && K.G.eng !== false;
     // drift: close in to `far`, back off inside `near`, circle a little in between; float at `hover` over the ground, bobbing
@@ -1173,6 +1174,7 @@ function updateWasps(dt) {
   const P = player; let near = 99, idle = 99, angry = false, diving = wasps.filter(w => w.alive && (w.st === 'wind' || w.st === 'dive')).length;
   for (let i = wasps.length - 1; i >= 0; i--) { const W = wasps[i];
     if (!W.alive) { W.deadT += dt; if (W.deadT > .5) { wasps.splice(i, 1); const h = W.home; if (!h.hive && HIVE.endless) setTimeout(() => { if (!selecting) spawnWasp(h[0] + rand(-3, 3), h[1] + rand(-3, 3), h); }, WASP.respawn * 1000); } continue; }
+    if (W.G && W.G.dorm && DORM.on) continue; /* (1399) left far behind: frozen (05 DORM) */
     { const q = W.G && W.G.pos; if (q && !isFinite(q.x + q.y + q.z)) { q.set(W.home[0], (GF.kind === 'flat' ? 6 : 0), W.home[1]); if (W.G.vel) W.G.vel.set(0, 0, 0); if (W.vel) W.vel.set(0, 0, 0); } } /* (build 303) a NaN wasp is put back home */
     if (GF.orb && GF.kind !== 'flat') continue; /* (build 614) ?sb=orbit: the world's wasps hold while a cube owns her (step 3: enemy gravity) */
     if (GF.kind === 'flat') waspStep(W); else { if (!W.homeW) W.homeW = new THREE.Vector3(W.home[0], 0, W.home[1]); enemyFramed(W, () => waspStep(W)); } // (build 239) off the flat world: in the frame of the face under it

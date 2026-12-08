@@ -91,11 +91,13 @@ const GSL = { on: true, far: 70, every: 4 }; try { if (localStorage.getItem('jax
 //  * past DORM.r m (beyond the fog: nothing to see) a golem / mech / walker is FROZEN -- not updated at all, kept exactly as it is; back inside, it goes on;
 //  * past DORM.far m, one a hive base SENT OUT (G.hiveHome) is let go (removed): its base refills to its cap (2-3) only when she is back near it, and a
 //    destroyed hub / base stays destroyed (HIVE.mem) -- so no endless spawns, no pile-up. Anything else (placed, chunk-made, bosses) is never removed here.
+// (1399) wasps, flyers, Kasa and the robot bosses freeze past DORM.r too (state kept, never removed).
 // Perf PERFORMANCE: LEFT-BEHIND ENEMIES DORMANT ON / OFF (jax.dorm); OFF = the old path (all of them run, forever).
 const DORM = { on: (() => { try { return localStorage.getItem('jax.dorm') !== '0'; } catch (e) { return true; } })(), r: 125, far: 190, ms: 500, frozen: 0, gone: 0 };
 setInterval(() => { try { if (selecting || typeof player === 'undefined' || !player) return; const P = player.pos; let fz = 0; const drop = [];
-  for (const G of golems) { if (!G.alive || !G.pos || G.robot || G.kasa || G.wasp || G.flyer || G.centi) { G.dorm = false; continue; }
+  for (const G of golems) { if (!G.alive || !G.pos || G.centi) { G.dorm = false; continue; }
     const d = Math.hypot(P.x - G.pos.x, P.z - G.pos.z); G.dorm = DORM.on && d > DORM.r; if (G.dorm) fz++;
+    if (G.robot || G.kasa || G.wasp || G.flyer) continue; /* (1399) wasps / flyers / Kasa / robot bosses: frozen past DORM.r too (their own loops, 04 / 04b), NEVER let go */
     if (DORM.on && d > DORM.far && G.hiveHome !== undefined && G.hiveHome !== null) drop.push(G); }
   for (const G of drop) { try { removeGolem(G); DORM.gone++; } catch (e) {} } DORM.frozen = fz - drop.length; } catch (e) { console.warn('[dorm]', e); } }, DORM.ms);
 setTimeout(() => { if (window.JAX) window.JAX.DORM = DORM; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'LEFT-BEHIND ENEMIES DORMANT: ' + (DORM.on ? 'ON (> ' + DORM.r + ' m frozen: ' + DORM.frozen + '; hive spawns > ' + DORM.far + ' m let go: ' + DORM.gone + ')' : 'OFF (all run)'); lb(); setInterval(lb, 2000);
