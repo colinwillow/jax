@@ -38,7 +38,7 @@ function arTap(src) { const S = AR.st; if (!S || S.tried || !AR.on) return; S.tr
   if (u >= S.perf[0] && u <= S.perf[1]) { S.res = 'PERFECT'; AR.n.perfect++; arDone(true); }
   else if (u >= S.good[0] && u <= S.good[1]) { S.res = 'GOOD'; AR.n.good++; arDone(false); }
   else { S.res = 'JAM'; AR.n.jam++; S.end = S.lead + S.L * AR.jam; arSfx('jam'); arFlash('JAM', '#ff6a5a'); } }
-function arDone(perfect) { const S = AR.st; if (!S) return; AR.st = null; arBar(false); const w = S.w, res = arReserve(w); AR.mag[w] = Math.min(AR.cap[w], res); AR.last = { w, res: S.res || 'plain', t: +S.t.toFixed(2), L: S.L, u: +(S.t / S.L).toFixed(3) };
+function arDone(perfect) { const S = AR.st; if (!S) return; AR.st = null; AR.doneN = (AR.doneN || 0) + 1; arBar(false); const w = S.w, res = arReserve(w); AR.mag[w] = Math.min(AR.cap[w], res); AR.last = { w, res: S.res || 'plain', t: +S.t.toFixed(2), L: S.L, u: +(S.t / S.L).toFixed(3) };
   if (!S.res) AR.n.plain++;
   if (perfect) { AR.boost = AR.boostT; AR.boostLeft = AR.mag[w]; arSfx('perfect'); arFlash('PERFECT', '#ffd0f4'); try { pistol.updateMatrixWorld(true); const p = pistol.getWorldPosition(new THREE.Vector3()); for (let i = 0; i < 8; i++) puff(p, new THREE.Vector3(rand(-1, 1), rand(-.2, 1), rand(-1, 1)).multiplyScalar(2.5), .18, .05, .25, 0xffffff, 0xff3aa0, true, 1, 3); } catch (e) {} }
   else if (S.res === 'GOOD') { arSfx('good'); arFlash('GOOD', '#9ff6ff'); } else arSfx('done'); }   /* (the bar was hidden first: the PERFECT / GOOD label then holds it up for its moment) */
@@ -150,3 +150,91 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const tog = (lbl, 
   if (typeof perfStep === 'function') perfStep('RELOAD ARC SIZE (px)', () => AR.arcR, v => { AR.arcR = v; arSave(); }, 4, 56, 140, v => Math.round(v) + '');
   if (typeof perfStep === 'function') perfStep('PERFECT RELOAD DAMAGE x', () => AR.mult, v => { AR.mult = v; arSave(); }, .05, 1, 2, v => 'x' + (+v).toFixed(2)); }, 0);
 setTimeout(() => { if (window.JAX) window.JAX.ar = { AR, start: (w = weapon()) => arStart(w, true), tap: () => arTap('debug'), mag: (w = weapon()) => arMag(w), state: () => ({ w: weapon(), mag: arMag(weapon()), cap: AR.cap[weapon()], st: AR.st && { t: +AR.st.t.toFixed(2), L: AR.st.L, end: +AR.st.end.toFixed(2), res: AR.st.res }, boost: +AR.boost.toFixed(2), boostLeft: AR.boostLeft, n: AR.n, last: AR.last, fireCd: +player.fireCd.toFixed(2) }) }; }, 0);
+
+// ---------------------------------------------------------------- RELOAD ANIM (his: 'a reload has no animation at all' + 'a GUN JAM animation'). No reload clips
+// in the repo, so PROCEDURAL, on her current pose (any clip, standing / running / in the air), ARMS + HEAD only (legs untouched), every hero (all measured
+// from her bones and the gun's own barrel). One timeline in fractions of the reload's length (AR.len), per family (RLA.fam):
+//   .00-.14  the gun hand brings the gun in front of her chest and TIPS it (muzzle up / in), the off hand reaches to the MAG WELL
+//   .14-.24  pulls the mag: it DROPS (a small falling prop, lands, fades)        .24-.46  the off hand to her belt: a fresh mag appears in it
+//   .46-.56  back to the well: the new mag SLAPS in (a clack)                    .58-.82  the RACK (pistol / uzi: the slide back; rifle: the side handle;
+//   MG: the top cover slammed; launcher: a rocket pushed into the tube's rear)   .82-1    back to her pose
+// A PERFECT / GOOD tap (the reload is done at once) runs the rest from where it is in RLA.snap s (PERFECT) / RLA.good s: snappy. DUAL: both guns tip, two mags
+// drop, both hands to her hips, back, a slap each. THE JAM (a missed tap: the reload runs on to AR.jam x): over the jam's remaining time, the mag finishes
+// going in, then she LOOKS at the gun (head turned to it), shakes it, SMACKS it twice with the off hand, RACKS it HARD, and it clears.
+// Perf PLAYER & MOVES: RELOAD ANIM: ON / OFF. Mixamo clips that would suit (if he downloads real ones): see docs/RELOAD_CLIPS.md.
+const RLA = { on: (() => { try { return localStorage.getItem('jax.rla') !== '0'; } catch (e) { return true; } })(), snap: .22, good: .3, inR: 14, outR: 10, a: null, props: [],
+  fam: { pistol: { work: [.04, .04, .36], tilt: .95, well: [.02, -.09], rack: 'slide', mag: [.03, .1, .045] }, uzi: { work: [.06, .02, .36], tilt: .75, well: [.04, -.1], rack: 'top', mag: [.03, .15, .05] },
+    long: { work: [.1, -.02, .32], tilt: .55, well: [.16, -.12], rack: 'side', mag: [.04, .16, .07] }, mg: { work: [.12, -.08, .3], tilt: .35, well: [.12, -.1], rack: 'cover', mag: [.12, .12, .14] },
+    tube: { work: null, tilt: 0, well: [-.5, 0], rack: 'push', mag: [.07, .07, .32] }, dual: { work: [.1, .03, .36], tilt: .95, well: [.02, -.09], rack: 'slide', mag: [.03, .1, .045] } } };
+const rlaFam = w => w === 'dual' ? 'dual' : w === 'pistol' || w === 'arc' ? 'pistol' : w === 'uzi' ? 'uzi' : w === 'mg' ? 'mg' : w === 'rpg' || w === 'homing' ? 'tube' : 'long';
+const _rA = new THREE.Vector3(), _rB = new THREE.Vector3(), _rC = new THREE.Vector3(), _rD = new THREE.Vector3(), _rF = new THREE.Vector3(), _rR = new THREE.Vector3(), _rU = new THREE.Vector3(0, 1, 0), _rQ = new THREE.Quaternion(), _rQ2 = new THREE.Quaternion();
+const _rMagMat = new THREE.MeshStandardMaterial({ color: 0x2a2c33, metalness: .6, roughness: .45, emissive: 0x0a3a44, emissiveIntensity: .6 }), _rMagGeo = new THREE.BoxGeometry(1, 1, 1);
+const sm01 = (a, b, x) => { const u = clamp((x - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
+function rlaBarrel(side, out) { if (isTube()) { launcher.getWorldQuaternion(_rQ); return out.set(0, 0, 1).applyQuaternion(_rQ).normalize(); }
+  if (!(typeof gripPis === 'function' && gripPis() && gripBarrel(side, out))) wrBarrel(side === 'Left' ? (wrBones() || {}).LeftHand || handBone() : handBone(), out); return out.normalize(); }
+// the off hand's target along the timeline (world), given the gun's hand position h, barrel b, her right r, forward f
+function rlaOffTarget(F, p, h, b, r, f, hipP, side, out) { const well = _rC.copy(h).addScaledVector(b, F.well[0]).addScaledVector(_rU, F.well[1]);
+  const belt = _rD.copy(hipP).addScaledVector(r, -.17 * side).addScaledVector(f, .06).addScaledVector(_rU, .02);
+  if (p < .24) return out.copy(well);
+  if (p < .46) return out.copy(well).lerp(belt, sm01(.24, .34, p) * (1 - sm01(.38, .46, p)));
+  if (p < .58) return out.copy(well).addScaledVector(_rU, -.06 * (1 - sm01(.46, .55, p)));
+  const k = sm01(.6, .68, p), pull = sm01(.68, .74, p) * (1 - sm01(.76, .82, p));   /* the rack: onto its spot, then a sharp pull back */
+  let spot; if (F.rack === 'slide') spot = _rD.copy(h).addScaledVector(b, -.1 * (1 + pull * 1.2)).addScaledVector(_rU, .07);
+  else if (F.rack === 'top') spot = _rD.copy(h).addScaledVector(b, .02 - .1 * pull).addScaledVector(_rU, .1);
+  else if (F.rack === 'side') spot = _rD.copy(h).addScaledVector(b, .1 - .14 * pull).addScaledVector(r, .08 * side).addScaledVector(_rU, .03);
+  else if (F.rack === 'cover') spot = _rD.copy(h).addScaledVector(b, .14).addScaledVector(_rU, .16 - .12 * pull);
+  else spot = _rD.copy(h).addScaledVector(b, -.5 + .14 * pull).addScaledVector(_rU, -.02);
+  return out.copy(well).lerp(spot, k); }
+function rlaProp(p, size, fall) { const m = new THREE.Mesh(_rMagGeo, _rMagMat); m.scale.set(size[0], size[1], size[2]); m.position.copy(p); scene.add(m);
+  const o = { m, v: new THREE.Vector3(rand(-.4, .4), fall ? -.6 : 0, rand(-.4, .4)), w: rand(-6, 6), t: 0, fall, rest: -1 }; RLA.props.push(o); return o; }
+function rlaProps(dt) { for (let i = 0; i < RLA.props.length; i++) { const o = RLA.props[i]; if (!o.fall) continue; o.t += dt;
+  if (o.rest < 0) { o.v.y -= 9.8 * dt; o.m.position.addScaledVector(o.v, dt); o.m.rotation.x += o.w * dt; o.m.rotation.z += o.w * .7 * dt;
+    const fy = typeof floorBelow === 'function' ? floorBelow(o.m.position.x, o.m.position.z, o.m.position.y + .2) : 0; if (o.m.position.y <= fy + .02) { o.m.position.y = fy + .02; o.rest = o.t; o.m.rotation.x = Math.PI / 2; if (o.t < 1.5) sfxSet('deb_tok', .12, 1.6, 2); } }
+  const age = o.rest < 0 ? 0 : o.t - o.rest; if (age > .9 || o.t > 3) { const k = Math.max(0, 1 - (age - .9) / .4); o.m.scale.multiplyScalar(k > 0 ? .92 : 0); if (k <= 0 || o.t > 3.4) { scene.remove(o.m); RLA.props.splice(i--, 1); } } } }
+function rlaTick(dt) { rlaProps(dt); const S = AR.st, P = player;
+  if (!RLA.on || selecting || !model) { RLA.a = null; return; }
+  let A = RLA.a;
+  if (S && (!A || A.w !== S.w || A.gone)) A = RLA.a = { w: S.w, F: RLA.fam[rlaFam(S.w)], p: 0, k: 0, fin: 0, jam: null, dropped: false, slapped: false, racked: false, newMag: null, doneN: AR.doneN || 0 };
+  if (!A) return;
+  if (S && S.w === A.w) { const u = clamp((S.t - S.lead) / S.L, 0, 1);
+    if (S.res === 'JAM' && !A.jam) A.jam = { t: 0, T: Math.max(.4, S.end - S.t), p0: A.p };
+    if (A.jam) { A.jam.t += dt; } else A.p = Math.max(A.p, u); }
+  else if (!A.fin) { if ((AR.doneN || 0) !== A.doneN) { const res = AR.last && AR.last.res; A.fin = res === 'PERFECT' ? RLA.snap : res === 'GOOD' ? RLA.good : .25; A.fp0 = A.p; A.ft = 0; A.jam = null; }
+    else A.gone = true; }   /* a cancel (a swap, a ride, a knockdown): out */
+  if (A.fin && !A.gone) { A.ft += dt; A.p = A.fp0 + (1 - A.fp0) * clamp(A.ft / A.fin, 0, 1); if (A.ft >= A.fin + .2) A.gone = true; }
+  const live = !A.gone && A.p < .99; A.k = damp(A.k, live ? 1 : 0, live ? RLA.inR : RLA.outR, dt); if (A.gone && A.k < .01) { if (A.newMag) { scene.remove(A.newMag.m); A.newMag = null; } RLA.a = null; return; }
+  const B = wrBones(); if (!B) return; model.updateMatrixWorld(true);
+  const F = A.F, yaw = P.visYaw ?? P.yaw; _rF.set(Math.sin(yaw), 0, Math.cos(yaw)); _rR.set(-_rF.z, 0, _rF.x);   /* her forward / right (10's convention) */
+  const J = A.jam, jq = J ? clamp(J.t / J.T, 0, 1) : 0;
+  let p = A.p; if (J) p = Math.max(J.p0, Math.min(.58, J.p0 + (.58 - J.p0) * sm01(0, .18, jq))); if (J && jq > .62) p = .58 + .24 * sm01(.62, .84, jq);   /* the jam: the mag goes in, then the HARD rack at its end */
+  const k = A.k, kw = k * sm01(0, .12, p) * (1 - sm01(.86, 1, p)) * (J ? 1 : 1), kOff = k * sm01(.02, .14, p) * (1 - sm01(.84, .98, p));
+  const ch = (spine2 || B.Hips).getWorldPosition(_rA), hipP = B.Hips.getWorldPosition(new THREE.Vector3()), dual = rlaFam(A.w) === 'dual';
+  // 1) the gun hand(s): to the work spot in front of her chest, the barrel tipped (muzzle up + in)
+  const hands = dual ? [['Right', 1], ['Left', -1]] : [['Right', 1]];
+  for (const [S2, sd] of hands) { if (!F.work || kw < .002) break; const up = B[S2 + 'Arm'], mid = B[S2 + 'ForeArm'], end = B[S2 + 'Hand'];
+    const shake = J ? Math.sin(J.t * 38) * .025 * sm01(.18, .24, jq) * (1 - sm01(.38, .44, jq)) : 0;
+    _rB.copy(ch).addScaledVector(_rR, F.work[0] * sd * (dual ? 1.6 : 1)).addScaledVector(_rU, F.work[1] + shake).addScaledVector(_rF, F.work[2]);
+    _rD.copy(_rR).multiplyScalar(sd * .7).addScaledVector(_rU, -.6).addScaledVector(_rF, -.3); wrLimb(up, mid, end, _rB, _rD, kw);
+    const want = _rD.copy(_rF).multiplyScalar(Math.cos(F.tilt)).addScaledVector(_rU, Math.sin(F.tilt)).addScaledVector(_rR, -.35 * sd).normalize();
+    { const pw = new THREE.Quaternion(); end.parent.getWorldQuaternion(pw); end.getWorldQuaternion(_rQ); const q = new THREE.Quaternion().setFromUnitVectors(rlaBarrel(S2, new THREE.Vector3()), want); q.slerp(new THREE.Quaternion(), 1 - kw); end.quaternion.copy(pw.invert().multiply(q.multiply(_rQ))); end.updateMatrixWorld(true); } }
+  // 2) the off hand(s): the well -> the belt -> the well -> the rack; the props
+  const gh = (isTube() ? launcher : handBone()).getWorldPosition(new THREE.Vector3()), gb = rlaBarrel('Right', new THREE.Vector3());
+  if (!dual && kOff > .002) { let tgt = rlaOffTarget(F, p, gh, gb, _rR, _rF, hipP, 1, new THREE.Vector3());
+    if (J && jq > .4 && jq < .62) { const hit = Math.abs(Math.sin((jq - .4) / .22 * Math.PI * 2)); tgt = tgt.copy(gh).addScaledVector(_rR, -.06 - .16 * hit).addScaledVector(_rU, .05); if (hit < .15 && !J['h' + Math.round((jq - .4) / .11)]) { J['h' + Math.round((jq - .4) / .11)] = 1; sfxSet('imp_knock', .35, .9, 1.1); } }   /* THE SMACKS */
+    _rD.copy(_rR).multiplyScalar(-.6).addScaledVector(_rU, -.7).addScaledVector(_rF, -.2); wrLimb(B.LeftArm, B.LeftForeArm, B.LeftHand, tgt, _rD, kOff); }
+  if (dual && kOff > .002) for (const [S2, sd] of [['Right', 1], ['Left', -1]]) { const h = B[S2 + 'Hand'].getWorldPosition(new THREE.Vector3()); const down = sm01(.24, .34, p) * (1 - sm01(.4, .5, p));
+    if (down > .01) { const tgt = _rB.copy(hipP).addScaledVector(_rR, .2 * sd).addScaledVector(_rU, -.02).addScaledVector(_rF, .04); _rD.copy(_rR).multiplyScalar(sd).addScaledVector(_rF, -.3); h.lerp(tgt, down); wrLimb(B[S2 + 'Arm'], B[S2 + 'ForeArm'], B[S2 + 'Hand'], h, _rD, kOff); } }
+  // 3) the head: through a JAM she looks at the gun
+  if (J) { const rc = RECS[charId]; if (rc && !rc.headB) headYawOff(rc, P.yaw); const hb = rc && (rc.neckB || rc.headB); if (hb) { const lk = sm01(.12, .22, jq) * (1 - sm01(.8, .95, jq)) * k;
+    if (lk > .01) { hb.getWorldPosition(_rB); _rC.subVectors(gh, _rB).normalize(); _rQ.setFromUnitVectors(_rF, _rC); _rQ.slerp(new THREE.Quaternion(), 1 - .7 * lk); stabRot(hb, _rQ); } } }
+  // 4) the beats: the drop, the fresh mag in the off hand, the slap, the rack
+  const offH = B.LeftHand.getWorldPosition(new THREE.Vector3());
+  if (!A.dropped && p >= .2) { A.dropped = true; sfxSet('imp_metal', .12, 1.8, 2.1); rlaProp(_rB.copy(gh).addScaledVector(gb, F.well[0]).addScaledVector(_rU, F.well[1] - .04), F.mag, true);
+    if (dual) rlaProp(B.LeftHand.getWorldPosition(new THREE.Vector3()).addScaledVector(_rU, -.08), F.mag, true); }
+  if (!A.newMag && p >= .36 && p < .55 && !dual) A.newMag = rlaProp(offH, F.mag, false);
+  if (A.newMag) { A.newMag.m.position.copy(offH).addScaledVector(_rU, .03); A.newMag.m.quaternion.copy(B.LeftHand.getWorldQuaternion(_rQ)); }
+  if (!A.slapped && p >= .53) { A.slapped = true; if (A.newMag) { scene.remove(A.newMag.m); RLA.props.splice(RLA.props.indexOf(A.newMag), 1); A.newMag = null; } sfxSet('imp_metal', .28, 1.3, 1.5); sfxSet('clang', .12, 2.4, 2.6); }
+  if (!A.racked && p >= .73) { A.racked = true; sfxSet('clang', J ? .4 : .22, J ? 1.3 : 1.9, J ? 1.4 : 2.1); if (J && typeof haptic === 'function') haptic(20); } }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'RELOAD ANIM: ' + (RLA.on ? 'ON' : 'OFF'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); RLA.on = !RLA.on; try { localStorage.setItem('jax.rla', RLA.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b);
+  if (window.JAX) window.JAX.rla = RLA; }, 0);
