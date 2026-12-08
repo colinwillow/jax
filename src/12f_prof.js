@@ -72,8 +72,8 @@ const RELOADS = (() => { try { const n = +(sessionStorage.getItem('jax.loads') |
    in play -- the chip says so. (MEMSAFE's own 'jax.alive' only covers boot + START.) */
 const KILLED = (() => { try { const v = localStorage.getItem('jax.inplay'); localStorage.removeItem('jax.inplay'); return v; } catch (e) { return null; } })();
 addEventListener('pagehide', () => { try { localStorage.removeItem('jax.inplay'); } catch (e) {} });
-setInterval(() => { try { if (selecting) localStorage.removeItem('jax.inplay'); else localStorage.setItem('jax.inplay', 't' + Math.round(performance.now() / 1000)); } catch (e) {} }, 3000);
-fpsChip = (fc => function (fps, worst, more) { let why = ''; if (RELOADS > 1) why = KILLED ? ' (iOS killed the tab in play, ' + KILLED.slice(1) + ' s in)' : MEMSAFE.prev && MEMSAFE.prev !== 'ok' ? ' (iOS killed the tab at ' + MEMSAFE.prev + ')' : ' (a normal reload)';
+setInterval(() => { try { localStorage.setItem('jax.inplay', (selecting ? 'T' : 't') + Math.round(performance.now() / 1000)); } catch (e) {} }, 3000);   /* (1382) the title too: a kill while browsing heroes said 'a normal reload' */
+fpsChip = (fc => function (fps, worst, more) { let why = ''; if (RELOADS > 1) why = KILLED ? ' (iOS killed the tab ' + (KILLED[0] === 'T' ? 'on the title' : 'in play') + ', ' + KILLED.slice(1) + ' s in)' : MEMSAFE.prev && MEMSAFE.prev !== 'ok' ? ' (iOS killed the tab at ' + MEMSAFE.prev + ')' : ' (a normal reload)';
   return fc.call(this, fps, worst, (more || '') + (RELOADS > 1 ? ' · RELOADS ' + RELOADS + why : '')); })(fpsChip);
 // PROGRAMS MADE IN PLAY (the chip's '+N in play'): which ones -- JAX.progsAfter() lists them (shader name + the material names that use them), and the
 // perf button prints the first few, so the warm-up can cover them.
