@@ -1,0 +1,11 @@
+ON-FOOT AIR AIM (09_combat.js AV / acfCentreHit, 10_update.js) -- headless, pistol, her pinned 8 m up, the air aim (ACF) latched
+- AIR AIM VIEW: SHOULDER (default) / HIGH RETICLE / OLD + AIR SHOULDER OFFSET (m, default .55) on PLAYER & MOVES.
+  SHOULDER: the camera slides sideways (no turn) while the air aim is live, eased in/out; the side follows her strafe (stick sideways past .35), never into a block.
+  HIGH RETICLE: the camera rises .9 m (no turn): she drops below centre; the reticle is a world ring AT the aim point, depth-tested (behind her body).
+  measured, her chest on screen (NDC x / y): OLD 0 / -.08 (= ON the crosshair) | SHOULDER (.85 m test) -.54 / -.07 (.55 default ~ -.35) | HIGH 0 / -.34.
+- rounds land on the crosshair: the camera's centre ray is marched into the world and now bisected to the surface (~1 cm; it was the .5 / 1.5 m step,
+  so the point sat inside the block and the muzzle's offset turned it into a miss); every shot flies muzzle -> that point.
+  median miss (cm), pistol, assist OFF, pitched down at the street:  14 m 3.3 | 33 m 9.4 | 59 m 13.7   (the pistol's own spread cone)
+  spread OFF at 33 m: 0.0 cm (8 shots) -- the parallax is gone; what's left is the gun's designed accuracy cone.
+- the training-wheels air assist (AA, robots + objectives within its cone) is unchanged.
+- frames: 0 shoulder (crosshair at centre, her to the left), 1 firing at 33 m, 2 high reticle. (Her pose in these is the headless hover, not a real jump.)
