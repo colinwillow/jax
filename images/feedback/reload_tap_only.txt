@@ -1,0 +1,6 @@
+RELOAD TAP ONLY (09h_reload.js) -- headless
+- the attempt = a TAP only: a pad touch released < 200 ms (RELOAD AR.tapMs) after it landed, moved < 12 px (AR.tapPx). Either pad, anywhere (the pad's tap);
+  the RELOAD button / R key still count. A trigger pull, a stick push (to shoot), a press-and-slide, a drag or a flick NEVER counts -- the stick still aims.
+- measured (each from a fresh reload):  tap 90 ms 0 px -> counted | tap 150 ms 8 px -> counted | press 400 ms -> not | drag 80 ms 30 px -> not |
+  slide 300 ms 60 px -> not (and that touch's own jump goes through) | stick held UP 1.2 s during the reload -> not counted, no JAM.
+- firing blocked = obvious: a fire push / trigger during a reload pulses the bar (amber glow) + shows RELOADING under it (once per 350 ms). Frame: reload_tap_only_nudge.png.

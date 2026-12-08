@@ -9,7 +9,7 @@
 //   still JUMP: it never counts. ONE try per reload: PERFECT = done at once + a DAMAGE BOOST (x AR.mult, default 1.25) on the next mag (at most AR.boostT s):
 //   tinted rounds, a ping, a flash at the gun; GOOD = done at once; MISS = a JAM (the reload runs to AR.jam x its length, a clunk); NO TAP = the normal time.
 // Online: local (her bullets carry their damage; nothing else needs the boost). Perf PLAYER & MOVES: MAGAZINES, ACTIVE RELOAD, PERFECT DAMAGE x. Debug: JAX.ar.
-const AR = { mags: 1, on: 1, tapAny: 1, ui: 0, arcR: 80, arcRot: 285, lead: .12, mult: 1.25, boostT: 6, jam: 1.6, mag: {}, st: null, boost: 0, boostLeft: 0, frame: -1, trig0: false, r0: null, n: { perfect: 0, good: 0, jam: 0, plain: 0 },
+const AR = { mags: 1, on: 1, tapAny: 1, ui: 0, arcR: 80, arcRot: 285, lead: .12, tapMs: 200, tapPx: 12, mult: 1.25, boostT: 6, jam: 1.6, mag: {}, st: null, boost: 0, boostLeft: 0, frame: -1, trig0: false, r0: null, n: { perfect: 0, good: 0, jam: 0, plain: 0 },
   cap: { pistol: 12, dual: 24, uzi: 32, arc: 16, rifle: 6, rifle_auto: 30, mg: 50, shotgun: 5, rpg: 2, homing: 2 },
   len: { pistol: 1.1, dual: 1.4, uzi: 1.3, arc: 1.3, rifle: 1.6, rifle_auto: 1.7, mg: 2.2, shotgun: 1.8, rpg: 1.9, homing: 1.9 },
   /* [the GOOD zone's start, its width, the PERFECT zone's width] as fractions of the sweep: the strong guns get a tighter perfect */
@@ -32,7 +32,7 @@ let _arBM = null; function arBoostMat() { if (!_arBM) { _arBM = (typeof bulMat !
 // ---- the reload
 function arStart(w, manual) { if (!arUses(w) || AR.st || arRiding()) return false; const m = arMag(w), res = arReserve(w); if (m >= AR.cap[w] || res <= m) return false;
   const L = AR.len[w], z = AR.zone[w]; const ld = Math.max(0, AR.lead || 0); AR.st = { w, t: 0, L, lead: ld, end: L + ld, good: [z[0], z[0] + z[1]], perf: [z[0], z[0] + z[2]], tried: false, res: '', manual: !!manual, t0: performance.now() };
-  AR.trig0 = true; AR.r0 = pads.R.id !== null ? pads.R.t0 : null;   /* a trigger already held, or the touch already down, is not the tap */
+  AR.trig0 = true; AR.pad0 = true; AR.r0 = pads.R.id !== null ? pads.R.t0 : null;   /* a trigger already held, or the touch already down, is not the tap */
   try { sfxReload(w); } catch (e) {} arBar(true); return true; }
 function arTap(src) { const S = AR.st; if (!S || S.tried || !AR.on) return; S.tried = true; S.src = src; const u = (S.t - S.lead) / S.L;   /* (the lead-in: the arc shows, the marker waits) */
   if (u >= S.perf[0] && u <= S.perf[1]) { S.res = 'PERFECT'; AR.n.perfect++; arDone(true); }
@@ -42,6 +42,10 @@ function arDone(perfect) { const S = AR.st; if (!S) return; AR.st = null; arBar(
   if (!S.res) AR.n.plain++;
   if (perfect) { AR.boost = AR.boostT; AR.boostLeft = AR.mag[w]; arSfx('perfect'); arFlash('PERFECT', '#ffd0f4'); try { pistol.updateMatrixWorld(true); const p = pistol.getWorldPosition(new THREE.Vector3()); for (let i = 0; i < 8; i++) puff(p, new THREE.Vector3(rand(-1, 1), rand(-.2, 1), rand(-1, 1)).multiplyScalar(2.5), .18, .05, .25, 0xffffff, 0xff3aa0, true, 1, 3); } catch (e) {} }
   else if (S.res === 'GOOD') { arSfx('good'); arFlash('GOOD', '#9ff6ff'); } else arSfx('done'); }   /* (the bar was hidden first: the PERFECT / GOOD label then holds it up for its moment) */
+function arNudge() { const now = performance.now(); if (now - (AR.nudgeT || 0) < 350) return; AR.nudgeT = now; AR.nudges = (AR.nudges || 0) + 1;
+  if (AR.ui) { const A = AR.arc; if (A) { A.svg.animate([{ transform: 'scale(1.12)' }, { transform: 'scale(1)' }], { duration: 260 }); } return; }
+  const E = arEls(); E.bar.animate([{ boxShadow: '0 0 0 3px #ffb02a, 0 0 18px #ffb02a' }, { boxShadow: '0 0 0 1px rgba(0,0,0,.6),0 2px 10px rgba(0,0,0,.5)' }], { duration: 380 });
+  if (!AR.st || !AR.st.res) { E.lab.textContent = 'RELOADING'; E.lab.style.color = '#ffcf6a'; E.lab.style.opacity = '1'; clearTimeout(AR.nlT); AR.nlT = setTimeout(() => { if (E.lab.textContent === 'RELOADING') E.lab.style.opacity = '0'; }, 500); } }
 function arCancel() { if (!AR.st) return; AR.st = null; arBar(false); }
 // the stingers: placeholders on the game's own one-shots until the sound lane's land (arSfx is the one hook: 'perfect' / 'good' / 'jam' / 'done')
 function arSfx(k) { try { if (typeof sfxAR === 'function' && sfxAR(k)) return; } catch (e) {} /* (sound) 06 sfxAR: the synth stingers; the clang placeholders below stay as the no-audio fallback */
@@ -49,14 +53,17 @@ function arSfx(k) { try { if (typeof sfxAR === 'function' && sfxAR(k)) return; }
 /* (his: "you should just have to tap the screen; the problem is it jumps when you do it") RELOAD TAP: ANYWHERE: while the sweep runs, a pad TAP (either
    pad -- the right one's tap and the left one's LTAP both end as input.jump with a side) is the attempt and is NOT a jump: swallowed right after readInput
    (10 update -> arPre), before the jump is read. Only during the sweep: after it, taps jump again. The R button / R key / a trigger pull still work. */
-function arPre() { if (!AR.st || !AR.tapAny || !input.jump || (input.jumpSide !== 'L' && input.jumpSide !== 'R')) return; input.jump = false; input.jumpHold = false; AR.tapsEaten = (AR.tapsEaten || 0) + 1; if (AR.on && !AR.st.tried) arTap('tap'); }
+/* (Dec 8, his: "the reload attempt must ONLY trigger on a TAP") a TAP = a touch shorter than AR.tapMs and moved less than AR.tapPx px (the pad's release:
+   its touch-down time + its furthest travel). A press-and-slide, a drag, a flick, a held stick or a trigger pull never counts -- the stick still aims. */
+function arIsTap(p) { return !!p && performance.now() - p.t0 < AR.tapMs + 40 && (p.trav || 0) * PAD_R < AR.tapPx; }   /* (+40 ms: the release is read on the next frame) */
+function arPre() { if (!AR.st || !AR.tapAny || !input.jump || (input.jumpSide !== 'L' && input.jumpSide !== 'R')) return; if (!arIsTap(input.jumpSide === 'L' ? pads.L : pads.R)) return; input.jump = false; input.jumpHold = false; AR.tapsEaten = (AR.tapsEaten || 0) + 1; if (AR.on && !AR.st.tried) arTap('tap'); }
 // ---- every frame (05g lootTick)
 function arTick(dt) { const P = player, w = weapon(); if (AR.boost > 0) AR.boost = Math.max(0, AR.boost - dt);
   const S = AR.st; if (!S) { if (arUses(w) && !arRiding() && !selecting && arMag(w) <= 0 && arReserve(w) > 0) arStart(w); arBtn(w); return; }
   if (S.w !== w || arRiding() || selecting || P.kd) { arCancel(); arBtn(w); return; }   /* a swap / getting on a ride / knocked down: the reload is dropped (the mag stays empty: it starts again) */
   P.fireCd = Math.max(P.fireCd, .1); S.t += dt;
-  const R = pads.R, trig = !!(input.firing || keys.KeyF || (mouse.active && mouse.down)), padOut = R.id !== null && R.t0 !== AR.r0 && R.max > FIRE.at;
-  if (AR.on && !S.tried && ((trig && !AR.trig0) || padOut)) arTap(padOut ? 'pad' : 'trigger'); AR.trig0 = trig; if (R.id === null) AR.r0 = null;
+  const R = pads.R, trig = !!(input.firing || keys.KeyF || (mouse.active && mouse.down)), padOut = R.id !== null && R.max > FIRE.at;
+  if ((trig && !AR.trig0) || (padOut && !AR.pad0)) arNudge(); AR.trig0 = trig; AR.pad0 = padOut; if (R.id === null) AR.r0 = null;   /* (Dec 8) a fire push / trigger during a reload is NOT the attempt: the bar pulses 'RELOADING' (firing is blocked) */
   if (S.t >= S.end) arDone(false); else arBarDraw(); arBtn(w); }
 // ---- the HUD: the bar + the RELOAD button (anchored to the weapon HUD, #wswap)
 function arEls() { if (AR.el) return AR.el; const bar = document.createElement('div'); bar.id = 'arBar';
