@@ -1,0 +1,16 @@
+SKY FREIGHTER pass 2, slice 1: CARGO + JETS (05u_freighter.js; hooks 09 bulletHit, 03 explode) -- headless
+CARGO = pallets of the world's breakable blocks (no more Rubik boxes):
+- 36 pallets (9 x 4, 1.5 m, slatted wood decks), each a stack of the world's own 0.5 m painted blocks (01 pjMat styles): a body style + a cap course, mixed per
+  pallet (basic / pillar / foundation / pillar body / vent / tech / trim / hazard, caps roof-yellow / neon frame / trim / tech); shapes block / stepped / pyramid /
+  centre tower; heaped mid-deck, some empty pallets as steps. 1235 blocks. The top of the cargo stays the high point (she stood on it: 7.65 m over the keel).
+- they break like the world's: a bullet takes ONE block (bulletHit -> 'block_<surface>', debris in its colour), a blast takes all in its radius (explode),
+  the blocks above drop into the gap; left alone 7 s the missing ones rebuild lowest course first (18 / s) with a cyan flash.
+  measured: a shot: column 5 -> 4 (returned block_metal); a 2.3 m blast mid-deck: 1234 -> 990 blocks; 9 s later 50 rebuilt and climbing.
+- colliders: per pallet, its columns merged (rows of equal height, then equal rows), rebuilt on every change; 169 boxes, live within 90 m.
+- (not the world's cell grid itself: the ship moves, so its blocks live in the ship's frame -- same blocks, paint, debris, sounds, regen rule.)
+JETS: four nacelles on pylons: a ribbed housing (collar, neon band, 8 ribs), a BELL nozzle flaring DOWN (dark outside, a hot cyan gradient inside, a glowing
+throat disc), the flame WIDE at the throat tapering DOWN (it was flipped), a heat-shimmer plume under it (crossed planes, scrolling noise, additive, faint).
+They gimbal a few degrees with the drift. No glow balls.
+perf: 75 draws (was 41; the jets' parts merged per material per nacelle), 30.4k tris.
+frames: 0 far (street), 1 close (cargo), 2 jets close, 3 after a blast (debris), 4 her on the cargo top, 5 night jets.
+NEXT slice: the crane on the ground (the 05c tower crane, climbable ledges) + the dumbwaiter in its mast.
