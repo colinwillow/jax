@@ -172,3 +172,7 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
   - **START+RING look.** The start piece uses a strip with the old arc's own shader (05 ribbonMat: flowing beads, its colour + clock shared), faded out. The ring is a clone of the old landing reticle. The arrowhead is a soft chevron in the same light.
   - **Air turning.** The held air throw turns the view like the ground pull (past the side edge, toward the throw). So does the jet's held drop.
   - **Pose hook.** Set `THS.poseHook = (pose, dt) => {...}` (`JAX.bbx.THS`) and the built-in torso twist is skipped. `pose = { w, k, held, sling, pull, dir }` every frame from the slingTick slot (after the pose layers).
+
+## HUD clearance (build 1350, his 1344 shot)
+- **hudClear(x, y, w, h)** (05s). The floating weapon-box label (05k, one guarded call) is slid clear of every HUD rect, toward the screen centre, near its box. The rects are cached and re-measured at most every 250 ms.
+- **The RELOAD button** (09h #arBtn, via an arPlace wrap). A magazine icon (inline SVG). It sits in the right column under the weapon pill (landscape: under the weapon row's right end), stepped below the grenade button + its ring zone, never off the bottom. Perf: RELOAD BUTTON LOW / OLD.
