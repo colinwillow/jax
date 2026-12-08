@@ -120,8 +120,8 @@ const SLAMFX = { core: 0xe0fbff, edge: 0x30d8ff, hot: 0xff5ad8, dust: [0xcfc4b0,
 // piece (2 now and then: the debris caps hold -- 03 MAXDEB ring, Rapier's cap), the material crunch (throttled), a plasma kick + dust round her
 // every SLB.kick s, the 'tn' online sync, markHit (regrowth waits). What the shaft leaves unsupported falls: ONE collapse() flood on landing (a
 // flood per frame over a whole building cost up to ~15 ms; a shaft leaves nothing above her unsupported until she lands). SLAM BREAKS BLOCKS ON / OFF on the perf panel, remembered (jax.slamblk). Not in her local gravity.
-const SLB = { on: false /* (888) was true: a slam never passes through a roof / floor -- it stops on the first surface below (his: the slam went all the way down THROUGH the building) */, w: [-.3, 0, .3], kick: .1, sids: new Set(), colT: 0, kickT: 0, n: 0, ms: 0, msMax: 0, deb: 0 };
-try { if (localStorage.getItem('jax.slamblk2') === '1') SLB.on = true; } catch (e) {} /* (888) a fresh key: every phone starts with the slam stopping on the roof */
+const SLB = { on: false /* (888) was true: a slam never passes through a roof / floor -- it stops on the first surface below (his: the slam went all the way down THROUGH the building) */, w: [-.45, -.15, .15, .45], kick: .1, sids: new Set(), colT: 0, kickT: 0, n: 0, ms: 0, msMax: 0, deb: 0 };
+SLB.on = true; try { if (localStorage.getItem('jax.slamblk3') === '0') SLB.on = false; } catch (e) {} /* (1378, his: 'I used to fly above a building, slam down and plough all the way to the street') back ON by default (888 had turned it off at his ask then); a fresh key: jax.slamblk3 */
 function slamCarve(P, dt) {
   if (!SLB.on || GF.local || !P.slam || P.slam.t < SLAM.hang || P.vel.y > -1) return;
   const t0 = performance.now(), x = P.pos.x, z = P.pos.z, yTop = P.pos.y + .45, yBot = P.pos.y + P.vel.y * dt * 1.5 - .35, gone = [], hit = new Set(); let mat = null, n = 0;
@@ -139,10 +139,16 @@ function slamCarve(P, dt) {
     if (SLB.kickT <= 0) { SLB.kickT = SLB.kick; if (typeof warpBlast === 'function') { WARP.slide = true; warpBlast(_sP.set(x, P.pos.y - .3, z), 1.3, .5, 'plasma', '', 1); WARP.slide = false; }
       for (let q = 0; q < 6; q++) { const a = rand(0, 6.283); puff(_sP.set(x, P.pos.y, z), new THREE.Vector3(Math.sin(a) * rand(2, 4), rand(0, 1.5), Math.cos(a) * rand(2, 4)), rand(.4, .7), .25, .9, SLAMFX.dust[0], SLAMFX.dust[1], false, .55, 3); } } }
   const ms = performance.now() - t0; SLB.ms += ms; SLB.msMax = Math.max(SLB.msMax, ms); }
+// (1378) she touched down on blocks mid-slam: the cells under her whole footprint (one course down) go, as slamCarve does; true = something went (keep falling)
+function slamDig(P) { if (!SLB.on || GF.local || !P.slam || P.slam.t < SLAM.hang) return false; const x = P.pos.x, z = P.pos.z, gone = [], hit = new Set(); let n = 0;
+  for (const y of [P.pos.y - .2, P.pos.y - .2 - CELL]) for (const sx of SLB.w) for (const sz of SLB.w) { const ci = Math.floor((x + sx) / CELL), cj = Math.floor(y / CELL), ck = Math.floor((z + sz) / CELL); if (cj < 0) continue;
+    const cl = cells.get(key(ci, cj, ck)); if (!cl) continue; const cx = (ci + .5) * CELL, cy = (cj + .5) * CELL, cz = (ck + .5) * CELL;
+    spawnDebris(cx, cy, cz, (cx - x) * rand(4, 8), rand(1.5, 5), (cz - z) * rand(4, 8), cl.color, CELL * rand(.35, .65), rand(1.5, 3), 10, cl.fam); lootCell(cl, cx, cy, cz); hit.add(cl.sid); SLB.sids.add(cl.sid); gone.push(ci, cj, ck); removeCell(cl); n++; }
+  if (n) { SLB.n += n; markHit(hit); cellsDirty(); if (typeof netTunnel === 'function') netTunnel(gone); shake = Math.max(shake, .25); } return n > 0; }
 function slamCarveEnd() { const t0 = performance.now(); if (SLB.sids.size) { collapse(new Set(SLB.sids)); SLB.sids.clear(); } SLB.colT = 0; SLB.endMs = performance.now() - t0; }
 setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) return; const b = document.createElement('button'); row.appendChild(b);
   const lbl = () => b.textContent = 'SLAM BREAKS BLOCKS ' + (SLB.on ? 'ON (crush down through buildings)' : 'OFF'); lbl();
-  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SLB.on = !SLB.on; try { localStorage.setItem('jax.slamblk2', SLB.on ? '1' : '0'); } catch (er) {} lbl(); }); }, 0);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SLB.on = !SLB.on; try { localStorage.setItem('jax.slamblk3', SLB.on ? '1' : '0'); } catch (er) {} lbl(); }); }, 0);
 function slamImpact(p, h = 1) { cyScore('slam', { h }); /* (1013) the score bus (08d): wall-run slams + multi-kill slams */
   const pl = GF.local ? p.clone() : null; if (pl) gfW(p, p); // (build 238) called from her local frame: the crater digs along HER down (pl), everything else at the world point p
   const k = clamp((h - SLAM.lowH) / (SLAM.highH - SLAM.lowH), 0, 1), RR = SLAM.R * (1 + k * 1.6);

@@ -331,6 +331,9 @@ function genChunk(cx, cz) {
 // air when what held it went. Now the check floods every block TOUCHING the hit area, whatever structure it belongs to, from the hit
 // structures' blocks and the neighbours of every block removed since the last check (REMOVED); what no longer reaches the ground falls.
 const COLL = { cap: 260, full: (() => { try { return localStorage.getItem('jax.collfull') === '1'; } catch (e) { return false; } })() };
+COLL.sideHold = (() => { try { return localStorage.getItem('jax.sidehold') === '1'; } catch (e) { return false; } })();   /* (1378) false = a neighbour's side wall no longer holds a building up; perf PERFORMANCE: BUILDINGS HELD BY NEIGHBOURS */
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'BUILDINGS HELD BY NEIGHBOURS: ' + (COLL.sideHold ? 'YES (old: a shared wall holds it up)' : 'NO (only what is under it)'); lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); COLL.sideHold = !COLL.sideHold; lb(); try { localStorage.setItem('jax.sidehold', COLL.sideHold ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
 setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) return; const b = document.createElement('button'), lbl = () => b.textContent = 'COLLAPSE DEBRIS ' + (COLL.full ? 'FULL' : 'CHUNKED'); lbl();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); COLL.full = !COLL.full; try { localStorage.setItem('jax.collfull', COLL.full ? '1' : '0'); } catch (er) {} lbl(); }); row.appendChild(b); }, 0);
 function collapse(sids) {
@@ -342,10 +345,18 @@ function collapse(sids) {
   for (const c of seeds) if (!region.has(c.K)) { region.add(c.K); stack.push(c); }
   while (stack.length && region.size < 30000) { const c = stack.pop();
     for (const [a, b, d] of NB6) { const K = key(c.i + a, c.j + b, c.k + d); if (region.has(K)) continue; const n = cells.get(K); if (n) { region.add(K); stack.push(n); } } }
-  const held = new Set();
-  for (const K of region) { const c = cells.get(K); if (c.anchored) { held.add(K); stack.push(c); } }
+  /* (1378, his: "shot out the whole BASE of a tower and the building stayed floating") support spreads from the GROUND / a static floor through every touching
+     block -- but a FLOATING structure (ANCHSID: the block sky pads, shafts) used to anchor the same way, so a sky pad touching a tower held the whole tower up
+     after its base was gone (measured: 1,636 blocks over a cut base, held by a pad at j 19-28). Now a floating structure holds only ITS OWN blocks. */
+  const held = new Set(), self = [];
+  for (const K of region) { const c = cells.get(K); if (!c.anchored) continue; if (c.j > 0 && ANCHSID.has(c.sid)) self.push(c); else { held.add(K); stack.push(c); } }
+  /* ...and support passes BETWEEN structures only UPWARD (a building resting ON another stands; one merely touching a neighbour's wall does not -- measured: a
+     45-high tower with its whole base shot out stayed up through two side walls it shared with the next buildings) */
   while (stack.length) { const c = stack.pop();
-    for (const [a, b, d] of NB6) { const K = key(c.i + a, c.j + b, c.k + d); if (held.has(K) || !region.has(K)) continue; held.add(K); stack.push(cells.get(K)); } }
+    for (const [a, b, d] of NB6) { const K = key(c.i + a, c.j + b, c.k + d); if (held.has(K) || !region.has(K)) continue; const n = cells.get(K); if (n.sid !== c.sid && b !== 1 && COLL.sideHold === false) continue; held.add(K); stack.push(n); } }
+  for (const c of self) { if (held.has(c.K)) continue; held.add(c.K); stack.push(c); }
+  while (stack.length) { const c = stack.pop();
+    for (const [a, b, d] of NB6) { const K = key(c.i + a, c.j + b, c.k + d); if (held.has(K) || !region.has(K)) continue; const n = cells.get(K); if (n.sid !== c.sid) continue; held.add(K); stack.push(n); } }
   const drift = new Map(), loose = [];
   for (const K of region) { if (held.has(K)) continue; const c = cells.get(K); if (c) loose.push(c); }
   // (optimization pass) COLLAPSE CHUNKS: one debris piece per loose block let a felled tower spawn the whole 1400-piece ring in one frame (a 2745-block

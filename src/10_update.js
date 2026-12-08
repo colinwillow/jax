@@ -272,6 +272,9 @@ function update(dt) {
   else if (moveAxis('y', P.vel.y * dt)) { if (P.vel.y < 0) P.grounded = true; P.vel.y = 0; }
   // stick to the floor when walking off small drops
   if (!P.grounded && wasGrounded && P.vel.y <= 0) { overlaps(P.pos.x - HALF, P.pos.y - .12, P.pos.z - HALF, P.pos.x + HALF, P.pos.y, P.pos.z + HALF, OV); if (OV.length || (P.pos.y < ugFloor(P.pos.x, P.pos.z, P.pos.y) + .12 && !voxDeep())) { P.grounded = true; } }
+  /* (1378, his: the slam stopped on the first floor it met) landing ON BLOCKS mid-slam with SLAM BREAKS BLOCKS on: they go and she keeps driving down (09 slamDig) --
+     the slam ends only on the street / a static floor / nothing left to break */
+  if (P.grounded && P.slam && typeof slamDig === 'function' && slamDig(P)) { P.grounded = false; P.vel.y = Math.min(P.vel.y, -SLAM.v); }
   if (P.grounded && P.slam) { const sh = Math.max(P.slam.h, (P.slam.y0 ?? P.pos.y) - P.pos.y); P.slam = false; slamCarveEnd(); /* (build 675) the real drop (a crush-down through a building counts it all) */ slamImpact(P.pos.clone(), sh); /* (build 238) from her frame: slamImpact digs along her down */
     if (act.slam) P.slamAfter = SLAM.after; // her own overhead: its follow-through plays on the ground
     else { P.swingDir.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)); P.swingT = Math.max(0, SWING.hitChop - .06); P.swingHit = false; P.swingN = 0; } }
