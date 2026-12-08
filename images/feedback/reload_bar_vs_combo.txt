@@ -1,0 +1,7 @@
+RELOAD BAR vs COMBO (09h_reload.js arAvoid) -- headless, a live 5x combo, then a reload
+- the bar sits 6 px under the lowest combo element (arcade counter / card / pop) that spans its width; the arcade counter's band (58 x combo size + 8 px)
+  is reserved even while hidden, so a combo popping in mid-reload never lands on it; re-checked every 6 frames, moving down only. AR.ovl = live overlap px.
+  portrait 390x844:  size 1   combo [151,140 - 239,197]  bar [95,212 - 299,232]  overlap 0 px
+                     size 1.4 combo [133,130 - 257,208]  bar [95,249 - 299,269]  overlap 0 px
+  landscape 844x390: size 1   combo [400,6 - 471,52]     bar [272,86 - 576,106]  overlap 0 px
+                     size 1.4 combo [387,6 - 486,68]     bar [272,101 - 576,121] overlap 0 px

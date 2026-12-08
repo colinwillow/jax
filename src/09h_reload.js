@@ -83,9 +83,20 @@ function arPlace() { const E = arEls(), ws = document.getElementById('wswap'); c
   E.btn.style.left = Math.round(r.left - 46) + 'px'; E.btn.style.top = Math.round(r.top - 40) + 'px'; }   /* above the bar's right end (the slot right above the weapon HUD is taken) */
 function arBar(on) { const E = arEls(); if (AR.ui) { E.bar.style.display = 'none'; return arArc(on); } if (!on) { E.bar.style.display = 'none'; return; } arPlace(); const S = AR.st, W = AR_BW; E.bar.style.background = 'rgba(8,10,24,.78)'; E.bar.style.borderColor = 'rgba(255,255,255,.8)';
   E.good.style.left = (S.good[0] * W) + 'px'; E.good.style.width = ((S.good[1] - S.good[0]) * W) + 'px'; E.perf.style.left = (S.perf[0] * W) + 'px'; E.perf.style.width = Math.max(3, (S.perf[1] - S.perf[0]) * W) + 'px';
-  E.good.style.display = E.perf.style.display = AR.on ? '' : 'none'; E.bar.style.display = 'block'; arBarDraw(); }
+  E.good.style.display = E.perf.style.display = AR.on ? '' : 'none'; E.bar.style.display = 'block'; arAvoid(true); arBarDraw(); }
+/* (Dec 8, his 1339: "the reload bar sits right ON TOP of the combo counter") the bar never overlaps the combo / multiplier: at each reload's start (and every
+   frame, down only) it sits AR_GAP px under the lowest combo element that spans its width -- the arcade counter's band is reserved even while it is hidden
+   (58 x the combo size), so a combo that pops in mid-reload never lands on it. AR.ovl = the live overlap in px (0 = clear). */
+const AR_BASE = 'calc(env(safe-area-inset-top) + max(86px, 13.5vh))', AR_GAP = 6;
+function arAvoid(reset) { const E = AR.el; if (!E) return; if (reset) { E.bar.style.top = AR_BASE; AR.topPx = 0; } const b = E.bar.getBoundingClientRect(); let y = 0; AR.ovl = 0;
+  for (const el of [typeof arcEl !== 'undefined' ? arcEl : null, typeof cmbEl !== 'undefined' ? cmbEl : null, typeof cmbPop !== 'undefined' ? cmbPop : null]) { if (!el) continue;
+    const hid = el.style.display === 'none' || !el.style.display && getComputedStyle(el).display === 'none'; if (hid && el !== arcEl) continue;
+    let r; if (hid) { el.style.visibility = 'hidden'; el.style.display = 'block'; r = el.getBoundingClientRect(); el.style.display = 'none'; el.style.visibility = ''; } else r = el.getBoundingClientRect();
+    if (r.right < b.left || r.left > b.right) continue; const h = el === arcEl ? Math.max(r.height, 58 * (typeof CMBX !== 'undefined' ? CMBX.size : 1) + 8) : r.height; y = Math.max(y, r.top + h);
+    if (!hid) AR.ovl = Math.max(AR.ovl, Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top)); }
+  const want = Math.max(b.top, y + AR_GAP); if (want > b.top + .5 || reset) { AR.topPx = Math.max(AR.topPx || 0, want); E.bar.style.top = AR.topPx.toFixed(0) + 'px'; } }
 function arBarDraw() { if (AR.ui) return arArcDraw(); const E = AR.el, S = AR.st; if (!E || !S) return; const u = clamp((S.t - S.lead) / (S.end - S.lead), 0, 1); E.mk.style.transform = 'translateX(' + (u * AR_BW).toFixed(1) + 'px)'; E.bar.style.opacity = S.lead > 0 && S.t < S.lead ? Math.min(1, .25 + S.t / S.lead).toFixed(2) : '1';   /* the lead-in: it fades up, the marker waits */
-  E.mk.style.background = S.res === 'JAM' ? '#ff6a5a' : '#fff'; }
+  E.mk.style.background = S.res === 'JAM' ? '#ff6a5a' : '#fff'; if ((AR.avN = (AR.avN || 0) + 1) % 6 === 0) arAvoid(false); }
 function arFlash(txt, col) { if (AR.ui) return arArcFlash(txt, col); const E = arEls(); E.lab.textContent = txt; E.lab.style.color = col; E.lab.style.opacity = '1'; E.bar.style.display = 'block'; E.bar.style.opacity = '1'; clearTimeout(AR.labT); clearTimeout(AR.flT);   /* the flash: PERFECT white-hot, GOOD cyan, JAM red */
   E.bar.style.background = txt === 'JAM' ? 'rgba(120,10,16,.9)' : txt === 'PERFECT' ? '#ffffff' : 'rgba(54,200,255,.9)'; E.bar.style.borderColor = txt === 'JAM' ? '#ff4a4a' : txt === 'PERFECT' ? '#ff3ad2' : '#9ff6ff';
   if (txt !== 'JAM') AR.flT = setTimeout(() => { E.bar.style.background = 'rgba(8,10,24,.78)'; }, txt === 'PERFECT' ? 160 : 100);
