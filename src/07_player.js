@@ -155,7 +155,7 @@ function seamBlend(clip, w) {
 }
 // ---------------------------------------------------------------- the cast: every character carries the same 16 baked clips
 // (Mixamo names), Draco + WebP compressed (tools/rig_*.sh). Each loads into its own record; useChar swaps the live one.
-const CHARS = [
+const CHARS_ALL = [ /* (1371) the FULL list: a hidden hero can still lend its clips (clipsFrom) -- hiding 'cyber' in 1369 broke every borrower */
   { id: 'jax', name: 'JAX', hidden: 1, file: './models/characters/jax.glb?v=' + BUILD }, /* (his, Dec 2: JAX + GILLIE out of the game for now -- kept in the repo; drop `hidden` to bring one back) */
   { id: 'gillie', name: 'GILLIE', hidden: 1, file: './models/characters/gillie.glb?v=' + BUILD },
   // (build 759) CYANIDE BASE: his newer CYANIDE with his OWN cloth rig (cyanide_base.glb: front + back chains, thigh colliders) -- the borrowed-clip path like CYANIDE
@@ -246,7 +246,7 @@ const CHARS = [
   // BUNNY MIX (the SEGMENT SWAP prototype, docs/CUSTOMIZATION.md): BUNNY BASE with BUNNY's robotic RIGHT FOREARM swapped in (tools/fx -> work: segswap.mjs: the base's
   // forearm-R triangles cut by dominant bone, the donor's re-seated into the base's bind space bone by bone, skinned to her skeleton; its own material = 2 draws). DEV hero.
   { id: 'bunnymix', name: 'BUNNY MIX', dev: true, danceArm: [18, 18], /* (1345) BUNNY's measured title spread: the same body */ voice: 'cute', file: './models/characters/bunny_mix.glb?v=' + BUILD, clipsFrom: 'cyber', leanFix: 0, poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.5, titleLift: 30, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
-].filter(c => !c.hidden && (!c.dev || (typeof COS !== 'undefined' && COS.dev)));   /* (BUNNY BASE) a dev hero: only with DEV UNLOCK ALL */
+]; const CHARS = CHARS_ALL.filter(c => !c.hidden && (!c.dev || (typeof COS !== 'undefined' && COS.dev)));   /* (BUNNY BASE) a dev hero: only with DEV UNLOCK ALL */
 // RETARGET (build 628): clips authored on one mixamorig skeleton played on another. Per bone, with R = the rest WORLD (model-space) rotation:
 // the target's world rotation follows the source's world delta from rest -- Wt = Ws * Rs^-1 * Rt -- which, through the chain, is a purely LOCAL
 // per-key map: Lt = (Rtp^-1 * Rsp) * Ls * (Rs^-1 * Rt) (p = parent). No per-frame sampling. Only rotations carry over (the source's bone
@@ -1267,7 +1267,7 @@ function heroGlowPatch(m, keys) { if (!m || m.userData.hgP || !keys || !m.isMesh
   m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|hglow' + n; }; m.needsUpdate = true; }
 function loadChar(def) {
   if (LOADP[def.id]) return LOADP[def.id];
-  const src = def.clipsFrom && CHARS.find(c => c.id === def.clipsFrom);
+  const src = def.clipsFrom && CHARS_ALL.find(c => c.id === def.clipsFrom);
   const p = LOADP[def.id] = (src ? loadChar(src) : Promise.resolve(null)).then(srcRec => loadChar1(def, srcRec)); p.catch(() => { delete LOADP[def.id]; }); return p;
 }
 function loadChar1(def, srcRec) {
@@ -1290,7 +1290,7 @@ function loadChar1(def, srcRec) {
     rec.armAuto = gltf.armAuto || null;
     wjStd(rec); if (gmStd()) for (const c of gltf.animations || []) c.tracks = c.tracks.filter(t => !/weapon_(root|tip)/.test(t.name)); /* (GUN MOUNT STANDARD) the joints on the fist axis, every hero; no clip moves them */
     { const an = Math.min(8, renderer.capabilities.getMaxAnisotropy()); gltf.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) for (const k of ['map', 'emissiveMap', 'normalMap']) if (m[k]) { m[k].anisotropy = an; m[k].needsUpdate = true; } }); } // (build 629) the heroes' maps ANISOTROPIC (was 1: a 3/4 view smeared the texture detail)
-    if (CHARS.some(c => c.clipsFrom === def.id)) { rec.rawAnims = gltf.animations; rec.srcScene = skClone(gltf.scene); } // (build 628) her untouched clips + a rest-pose copy of her rig: what a borrowing hero retargets from
+    if (CHARS_ALL.some(c => c.clipsFrom === def.id)) { rec.rawAnims = gltf.animations; rec.srcScene = skClone(gltf.scene); } // (build 628) her untouched clips + a rest-pose copy of her rig: what a borrowing hero retargets from
     rec.scene.traverse(o => {
       if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; o.userData.shKeep = 1; }
       if (o.isBone && /RightShoulder$/.test(o.name)) rec.shoulderR = o;
