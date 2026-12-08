@@ -1199,6 +1199,7 @@ function longGunUpdate() { // in the right hand (as he aligned it) while a rifle
   const P = player, wr = handBone(), w = weapon(), on = isLong() && wr && !pick.visible && !(P.throwT < THROW.end) && !QN.held && !(P.swapT < SWAP.half);
   if (on && longGun.parent !== wr) wr.add(longGun);
   longGun.visible = !!on; for (const n in LONG) LONG[n].obj.visible = on && n === w;
+  longGun.position.set(0, 0, 0); longGun.quaternion.identity(); if (on && typeof geJoint === 'function') geJoint(longGun, LONG[w] && LONG[w].bar); /* (09i GRIP EDITOR) the long gun nudged on its joint */
 }
 // UP / DOWN ONLY (his, build 58: "I don't want any auto aim" -- it turned shots left / right; build 59: the rockets still went over their
 // heads): a golem straight ahead (inside PISTOL.assist) tilts the shot to its chest; the heading is always exactly where she faces
@@ -1569,11 +1570,11 @@ const gripJoint = side => { const rec = RECS[charId]; return rec ? (side === 'Ri
 const _gjP = new THREE.Vector3(), _gjQ = new THREE.Quaternion(), _gjS = new THREE.Vector3(), _gjO = new THREE.Vector3(1, 1, 1);
 function gripBarrel(side, out) { if (gmStd()) { const j = gripJoint(side); if (!j) return null; j.updateWorldMatrix(true, false); j.getWorldQuaternion(_gjQ); return out.copy(gunBarJ('pistol')).applyQuaternion(_gjQ); } /* (STANDARD) the pistol's barrel as mounted */
   const F = gripFrame(side); if (!F) return null; const t = gripTune(); return out.copy(F.x).applyAxisAngle(F.z, t.rot); }
-function gripWorld(side, outM) { if (gmStd()) { const j = gripJoint(side); if (!j) return null; j.updateWorldMatrix(true, false); j.matrixWorld.decompose(_gjP, _gjQ, _gjS); return outM.compose(_gjP, _gjQ, _gjO).multiply(gunMountP()); } /* (GUN MOUNT STANDARD) the pistol's handle line on the fist axis */
+function gripWorld(side, outM) { if (gmStd()) { const j = gripJoint(side); if (!j) return null; j.updateWorldMatrix(true, false); j.matrixWorld.decompose(_gjP, _gjQ, _gjS); outM.compose(_gjP, _gjQ, _gjO); const gm = typeof geJointM === 'function' && geJointM(); if (gm) outM.multiply(gm); return outM.multiply(gunMountP()); } /* (09i GRIP EDITOR) nudged on the joint */ /* (GUN MOUNT STANDARD) the pistol's handle line on the fist axis */
   const F = gripFrame(side), g = gripLocal(); if (!F || !g) return null; const t = gripTune(), sW = handBone() ? handBone().getWorldScale(_gH).x : 1;
   _gMat.makeBasis(F.x.clone().negate(), F.up, F.z); const q = new THREE.Quaternion().setFromRotationMatrix(_gMat).multiply(new THREE.Quaternion().setFromAxisAngle(_flA.z, t.rot));
   const pos = F.palm.clone().addScaledVector(F.n, GUNGRIP.pistol.hw * sW).addScaledVector(F.x, t.x).addScaledVector(F.up, t.y).addScaledVector(F.n, t.z).sub(g.clone().multiplyScalar(sW).applyQuaternion(q)); /* the handle's centre: half its thickness off the palm */
-  return outM.compose(pos, q, new THREE.Vector3(sW, sW, sW)); }
+  outM.compose(pos, q, new THREE.Vector3(sW, sW, sW)); return typeof geGripM === 'function' ? geGripM(side, F, outM) : outM; } /* (09i GRIP EDITOR) the gun nudged in the palm */
 const _gW = new THREE.Matrix4(), _gL = new THREE.Matrix4();
 // (debug, JAX.gunMountStat) per held gun: its handle root's distance off the hand's fist axis (cm), how far along it (cm), the roll error (deg: the barrel
 // made perpendicular to the axis vs the knuckles' forward) and the handle line's tilt off the axis (deg) -- the standard's measurement, either mode
@@ -2136,7 +2137,7 @@ function pistolDraw(right, fwd) {
     pistol.position.set(0, 0, 0);
   }
   pistol.visible = !!home;
-  if (inHand && gripPis() && gmStd() && rec.wR && pistol.parent === rec.wR) { gunMountP().decompose(pistol.position, pistol.quaternion, pistol.scale); GRIP.applied = true; } /* (R0-H4 V2) STANDARD: on its own joint the gun's local IS the mount (joint o M) -- set it, not re-derived from the joint's world each frame (that read came back turned on some frames: his V2 pistol on the back of the hand) */
+  if (inHand && gripPis() && gmStd() && rec.wR && pistol.parent === rec.wR) { gunMountP().decompose(pistol.position, pistol.quaternion, pistol.scale); if (typeof geJoint === 'function') geJoint(pistol); GRIP.applied = true; } /* (R0-H4 V2) STANDARD: on its own joint the gun's local IS the mount (joint o M) -- set it, not re-derived from the joint's world each frame (that read came back turned on some frames: his V2 pistol on the back of the hand) */
   else if (inHand && gripPis() && gripWorld('Right', _gW)) { pistol.parent.updateWorldMatrix(true, false); _gL.copy(pistol.parent.matrixWorld).invert().multiply(_gW); _gL.decompose(pistol.position, pistol.quaternion, pistol.scale); GRIP.applied = true; } /* (build 375) THE GRIP off her right hand */
   else if (GRIP.applied && inHand) { GRIP.applied = false; pistol.position.set(0, 0, 0); pistol.scale.set(1, 1, 1); if (PISTOL.glb) pistol.quaternion.identity(); else pistol.quaternion.copy(PISTOL.grip); } /* back on his joint (the single pistol) */
   // THE DRAW: the right hand out to the holster and back, peaking when the weapon changes (SWAP.half)
