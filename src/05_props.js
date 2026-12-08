@@ -547,7 +547,7 @@ function updateThrow(dt) {
   const before = P.throwT; P.throwT += dt;
   const hb = handBone();
   const show = ((weapon() === 'grenade' || nadeQuick()) && !!hb && (nadeShown || QN.held || (P.throwT < THROW.relT))) || (!!hb && AD.on && AD.k > .3 && (AIRNADE.on || !!AD.pend)); /* (09c) the AIR DROP pose holds a grenade */
-  handNade.visible = show && !selecting && !(typeof SLSHOT !== 'undefined' && (SLSHOT.live || SLSHOT.whip)); /* (12d) a sling pull: the grenade sits in the pouch instead */
+  handNade.visible = show && !selecting && !(typeof SLSHOT !== 'undefined' && (SLSHOT.live || SLSHOT.whip) && !(typeof THS !== 'undefined' && THS.on)); /* (QB wind-up) the FOOTBALL throw holds the ball in her hand (only the old sling prop hides it in the pouch) */ /* (12d) a sling pull: the grenade sits in the pouch instead */
   if (hb) { hb.getWorldPosition(_hand); handNade.position.copy(_hand); }
   if (P.nadePend && before < THROW.relT && P.throwT >= THROW.relT) {
     if (GF.kind === 'flat' && typeof thrCubeRelease === 'function' && typeof THR !== 'undefined' && THR.cur !== 'nade') { if (TH2.on && hb) hb.getWorldPosition(_hand); else handPos(_hand); if (thrCubeRelease(_hand.clone(), P.nadePend)) { P.nadePend = null; nadeHud(); } } /* (05s) a loaded CUBE leaves her hand instead of a grenade */

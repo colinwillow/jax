@@ -700,6 +700,42 @@ setTimeout(() => {
   if (typeof slLoft === 'function') slLoft = (sl => function () { let k; if (THS.on && THS.relE != null && player.nadePend && !(typeof gb !== 'undefined' && gb)) { if (!SLSHOT.loft) return 1; k = Math.sqrt(SLSHOT.apex * (.75 + .25 * THS.relE)); } else k = sl.apply(this, arguments);
     /* THROW LOFT (his 'not too flat'): the football pull's flight time x THS.lift (its apex x lift^2), never above the old high lob */ if (THS.on && k < 1) k = Math.min(1, k * THS.lift); return k; })(slLoft);
 }, 0);
+// THE QB WIND-UP (his, on 1323: "her animation pose looks dorky as fuck" -- the torso ~90 deg to the RIGHT, side-on to the target; the THROWING arm back, elbow
+// bent, the hand up holding the ball; the OTHER arm NOT raised high and straight ('a Nazi salute') but bent, the hand loosely up in front of her face like a
+// QB's guide arm; then the release follows through). A posed layer AFTER the clips (slingTick, 10), over whatever her legs do (stand / run / air):
+//  * CHEST: turned QBP.chest rad right of the throw line (SLSHOT.dir), spread over Spine / Spine1 / Spine2 about the world's up -- the hips stay the legs'.
+//  * THROWING ARM (right, where the grenade rides: handBone = the fist's grip point): two-bone IK, the hand up + back by her ear (QBP.hand, in arm lengths
+//    from her shoulder), the elbow out at shoulder height (pole: out + a little down), the hand's fingers turned up + back under the ball.
+//  * GUIDE ARM (left): the hand in front of her face toward the target (QBP.guide), the elbow bent + low (pole: down + forward), the hand pointing at the target.
+//  * Sizes in arm lengths (each hero's own), so it fits every hero (NEW-HERO rule); k eased with the hold (THS.w), out with the release (the throw clip).
+const QBP = { chest: 1.45, spread: [.25, .35, .4], hand: { up: .42, back: .38, out: .2 }, elbow: { out: 1, down: .35, back: .25 }, guide: { fwd: .62, up: .3, inn: .18 }, gpole: { down: 1, fwd: .35, out: .3 } };
+const _qbA = new THREE.Vector3(), _qbB = new THREE.Vector3(), _qbC = new THREE.Vector3(), _qbT = new THREE.Vector3(), _qbP = new THREE.Vector3(), _qbQ = new THREE.Quaternion(), _qbW = new THREE.Quaternion(), _qbUp = new THREE.Vector3(0, 1, 0);
+function thsPose(P, k) { const W = wrBones(); if (!W || !model) return; const rc = RECS[charId]; let S2 = null, S1 = null, S0 = null, Hd = null;
+  if (!rc.qbB) { rc.qbB = {}; rc.scene.traverse(o => { if (!o.isBone) return; for (const n of ['Spine2', 'Spine1', 'Spine', 'Head', 'RightHandMiddle1', 'LeftHandMiddle1']) if (!rc.qbB[n] && o.name.endsWith(n) && !o.name.endsWith('Hand' + n)) rc.qbB[n] = o; }); }
+  ({ Spine2: S2, Spine1: S1, Spine: S0, Head: Hd } = rc.qbB);
+  const d = SLSHOT.dir.lengthSq() > .5 ? SLSHOT.dir : _qbT.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)), ty = Math.atan2(d.x, d.z);
+  // 1 the chest: QBP.chest right of the throw line (yaw down = clockwise from above = negative)
+  let dy = ty - QBP.chest - P.yaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI; dy = Math.max(-1.9, Math.min(1.9, dy)) * k;
+  [S0, S1, S2].forEach((b, i) => { if (!b) return; _qbQ.setFromAxisAngle(_qbUp, dy * QBP.spread[i]); b.getWorldQuaternion(_qbW); const pq = b.parent.getWorldQuaternion(new THREE.Quaternion()).invert(); b.quaternion.copy(pq.multiply(_qbQ.multiply(_qbW))); b.updateMatrixWorld(true); });
+  model.updateMatrixWorld(true);
+  const fwd = d, back = _qbB.copy(d).negate(), up = _qbUp;
+  // 2 the throwing arm (right)
+  { W.RightArm.getWorldPosition(_qbA); W.RightForeArm.getWorldPosition(_qbC); const L = _qbA.distanceTo(_qbC) + _qbC.distanceTo(W.RightHand.getWorldPosition(_qbP));
+    const out = _qbP.copy(_qbA).sub(S2 ? S2.getWorldPosition(new THREE.Vector3()) : P.pos.clone().setY(_qbA.y)).setY(0).normalize();
+    _qbT.copy(_qbA).addScaledVector(up, QBP.hand.up * L).addScaledVector(back, QBP.hand.back * L).addScaledVector(out, QBP.hand.out * L);
+    const pole = new THREE.Vector3().copy(out).multiplyScalar(QBP.elbow.out).addScaledVector(up, -QBP.elbow.down).addScaledVector(back, QBP.elbow.back).normalize();
+    wrLimb(W.RightArm, W.RightForeArm, W.RightHand, _qbT, pole, k);
+    if (rc.qbB.RightHandMiddle1) wrAim(W.RightHand, rc.qbB.RightHandMiddle1, new THREE.Vector3().copy(up).addScaledVector(back, .45).addScaledVector(out, .2).normalize(), k * .85); }
+  // 3 the guide arm (left)
+  { W.LeftArm.getWorldPosition(_qbA); W.LeftForeArm.getWorldPosition(_qbC); const L = _qbA.distanceTo(_qbC) + _qbC.distanceTo(W.LeftHand.getWorldPosition(_qbP));
+    const hy = Hd ? Hd.getWorldPosition(new THREE.Vector3()).y : _qbA.y + .15 * L, inn = _qbP.copy(S2 ? S2.getWorldPosition(new THREE.Vector3()) : P.pos).setY(0).sub(_qbC.copy(_qbA).setY(0)).normalize();
+    _qbT.copy(_qbA).addScaledVector(fwd, QBP.guide.fwd * L).addScaledVector(inn, QBP.guide.inn * L); _qbT.y = Math.min(hy, _qbA.y + QBP.guide.up * L);
+    const pole = new THREE.Vector3(0, -QBP.gpole.down, 0).addScaledVector(fwd, QBP.gpole.fwd).addScaledVector(inn, -QBP.gpole.out).normalize();
+    wrLimb(W.LeftArm, W.LeftForeArm, W.LeftHand, _qbT, pole, k);
+    if (rc.qbB.LeftHandMiddle1) wrAim(W.LeftHand, rc.qbB.LeftHandMiddle1, new THREE.Vector3().copy(fwd).addScaledVector(up, .35).normalize(), k * .7); }
+  model.updateMatrixWorld(true); }
+// plugged into the throw worker's stance hook (1331: THS.poseHook(THS.pose, dt), after the clips): the QB wind-up above
+THS.poseHook = (pose) => { if (THS.w > .01 && !(typeof BIKE !== 'undefined' && BIKE.ride) && !(typeof JETV !== 'undefined' && JETV.ride)) { const k = THS.w * THS.w * (3 - 2 * THS.w); try { thsPose(player, k); } catch (e) { if (!THS.perr) { THS.perr = 1; console.warn('thsPose', e); } } } };
 function thsTick() { if (THS.relE != null && !player.nadePend && !(typeof gb !== 'undefined' && gb)) THS.relE = null; }
 // ---- THROW AIM in the AIR + HELD DROPS from the JET (Colin, Dec 8: "in the air, press and hold: with the slingshot, pulling the thumb UP aims straight DOWN ...
 // on vehicles, press and HOLD the bomb button to aim drops, exactly as when jetpacking, not only the tap")
