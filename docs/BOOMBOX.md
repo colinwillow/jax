@@ -184,6 +184,15 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
     - Perf: AIR THROW CAM HAND-BACK.
   - **The yellow DASHED line on the bomb stick** is 06 slingDraw's '.slA': the slingshot's own "the throw goes the other way" pointer, from the knob through the button and on. It's now OFF by default (perf STICK THROW POINTER).
 
-## Left buttons MATCH (1353) and reload NEAR (1354)
+## Left buttons MATCH (1353) and reload NEAR (1355)
 - LEFT BUTTONS: MATCH (default). In portrait, JET / BIKE / goggles are 50 px glass circles like the right column, with SVG icons and no CSS filter. They stack bottom-up from the right column's lowest button (BIKE lowest), 62 px apart. MUSIC sits beside the camera. PILLS = the 1316 layout. Landscape keeps the condensed columns.
-- RELOAD BUTTON: NEAR (default). The magazine tucks beside the bomb button, under the gun pill. It tries right, then left, then below, never over the pill, the map or the revolver ring. LOW = 1351 (under the column, clear of the bomb ring); OLD = above the pill.
+- RELOAD BUTTON: NEAR (default, 1355). The magazine tucks beside the bomb button, under the gun pill. It tries right, then left, then below, never over the pill, the map or the revolver ring. LOW = 1351 (under the column, clear of the bomb ring); OLD = above the pill.
+
+## HUD BUTTONS: PAIRED, the cookie-bite buttons (1367)
+- The weapon is one 54 px circle over the old pill. The pill stays in the layout with one slot, so everything anchored to it still finds it.
+- The SUB-WEAPON is a 36 px circle on the lower-left diagonal. Its outline has a bite cut by an SVG mask: the big circle plus a 4 px gap, subtracted. The mask sits on an untransformed wrapper group, because a mask resolves in the masked element's own space.
+- Tap the small circle: it slides and grows into the main seat while the main shrinks into the small seat (WPAIR.ms), then 06 swapTo runs.
+- Tap the main circle: the small seat steps to the next carried gun.
+- RELOAD nests on the other diagonal the same way (portrait: upper-left; landscape: under the circle).
+- The bomb steps clear (portrait: under the cluster; landscape: left of it).
+- OLD = the pill. SVG only, no CSS filter.
