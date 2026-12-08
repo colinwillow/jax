@@ -96,7 +96,7 @@ function cybTick(dt) { CYB.t += dt; CYBU.uT.value = CYB.t; cldTick(); blfTick();
 const LIB = new Map();
 function libLoad(name, cb) { let e = LIB.get(name); if (e) { if (e.ready) cb(e); else e.q.push(cb); return; }
   LIB.set(name, e = { q: [cb], ready: false });
-  gltfLoader.load('models/environment/' + name + '.glb?v=' + BUILD, g => { g.scene.updateMatrixWorld(true); const parts = [];
+  gltfLoader.load((name.includes('/') ? 'models/' : 'models/environment/') + name + '.glb?v=' + BUILD,   /* (1325) a name with a folder = models/<name> */ g => { g.scene.updateMatrixWorld(true); const parts = [];
     g.scene.traverse(o => { if (o.isMesh) { const q = o.geometry.clone().applyMatrix4(o.matrixWorld); for (const k of Object.keys(q.attributes)) if (!['position', 'normal', 'uv'].includes(k)) q.deleteAttribute(k); parts.push(q.index ? q.toNonIndexed() : q); if (!e.map) e.map = o.material.map; } });
     const geo = parts.length > 1 ? mergeGeometries(parts) : parts[0]; geo.computeBoundingBox(); const bb = geo.boundingBox, c = bb.getCenter(new THREE.Vector3());
     geo.translate(-c.x, -c.y, -c.z); e.size = bb.getSize(new THREE.Vector3()); e.geo = geo; e.tris = (geo.index ? geo.index.count : geo.attributes.position.count) / 3; e.ready = true; e.q.forEach(f => f(e)); e.q = null; },
@@ -227,7 +227,9 @@ function blfTick() { if (!blfMesh) return; blfMesh.visible = BACKDROP === 'CYBER
 //   2  ~320-345 m  COLOSSI: the tallest, widest blocks + robotic GANTRY arches (two legs, a beam, braces) -- with the ring layer (cybL[2]) behind them
 // Our block style: near-black steel, THIN cyan / magenta accent lines + sparse slit windows that pulse, a few red blinking lights; no glow balls. Mist rings
 // at each layer's feet (00_core) + the mist cloud cards; hazed into the fog only at the feet, so the tops stand black against the sky by day and by night.
-const SKL = { par: [.06, .035, .015], parMax: [24, 15, 7], g: [0, 1, 2].map(() => { const g = new THREE.Group(); g.visible = BACKDROP === 'SKYLINE'; scene.add(g); return g; }), tris: 0, draws: 0 };
+/* (1325, his: "those black buildings in the background are covering up our cool TRIPO models like the squid and the ring ... silence those black buildings for now")
+   the towers are OFF by default -- perf LOOK: SKYLINE TOWERS OFF / ON (jax.skltowers, live) */
+const SKL = { on: (() => { try { return localStorage.getItem('jax.skltowers') === '1'; } catch (e) { return false; } })(), par: [.06, .035, .015], parMax: [24, 15, 7], g: [0, 1, 2].map(() => { const g = new THREE.Group(); g.visible = false; scene.add(g); return g; }), tris: 0, draws: 0 };
 function sklMat(haze, H) { return new THREE.ShaderMaterial({ fog: false, uniforms: { ...CYBU, uHaze: { value: haze }, uY0: { value: CYB.y0 }, uH: { value: H } },
   vertexShader: 'attribute float aS; varying vec3 vN, vW; varying float vS; void main() { vS = aS; vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
   fragmentShader: `uniform vec3 uFog; uniform float uNight, uEve, uT, uHaze, uY0, uH; varying vec3 vN, vW; varying float vS;
@@ -286,7 +288,55 @@ if (BACKDROP === 'SKYLINE') { const R = cybRng(1262), haze = [.06, .1, .15], HH 
       sklMono(L, R, b, d, 85 + R() * 85, 9 + R() * 9, lt); if (R() < .35) sklMono(L, R, b + .045, d + 8, 55 + R() * 40, 7 + R() * 5, lt); } add(1, L, lt); }
   { const L = [], lt = []; for (let i = 0; i < 9; i++) { const b = i / 9 * 6.2832 + .4 + (R() - .5) * .25, d = D[2][0] + R() * D[2][1];
       if (i % 3 === 1) sklArch(L, R, b, d, 120 + R() * 50, 60 + R() * 30, lt); else sklBlock(L, R, b, d, 150 + R() * 110, 45 + R() * 30, lt); } add(2, L, lt); } }
-function sklTick() { if (BACKDROP !== 'SKYLINE') return;
+function sklTick() { tbdTick(); if (BACKDROP !== 'SKYLINE') return; for (const g of SKL.g) g.visible = SKL.on; if (!SKL.on) return;
   SKL.g.forEach((g, i) => { const s = SKL.par[i], cl = SKL.parMax[i]; let ox = -camera.position.x * s, oz = -camera.position.z * s; const d = Math.hypot(ox, oz); if (d > cl) { ox *= cl / d; oz *= cl / d; }
     g.position.set(camera.position.x + ox, 0, camera.position.z + oz); }); }
-setTimeout(() => { if (window.JAX) window.JAX.skl = { SKL, BACKDROP, SKYLINE, TIME, setTime: typeof setTime === 'function' ? setTime : null, CYB }; }, 0);
+setTimeout(() => { if (window.JAX) window.JAX.skl = { SKL, TBD, BACKDROP, SKYLINE, TIME, setTime: typeof setTime === 'function' ? setTime : null, CYB }; }, 0);
+
+setTimeout(() => { if (typeof perfRow !== 'function' || BACKDROP !== 'SKYLINE') return; const b = document.createElement('button'), lb = () => b.textContent = 'SKYLINE TOWERS ' + (SKL.on ? 'ON' : 'OFF') + ' (the black blocks)'; lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SKL.on = !SKL.on; try { localStorage.setItem('jax.skltowers', SKL.on ? '1' : '0'); } catch (er) {} lb(); }); perfRow('LOOK', b); }, 0);
+
+// ---------------------------------------------------------------- THE TRIPO BACKDROP (build 1325, his: "I want the squid and the ring and other models like that to show
+// ... do more of the other stuff; we'll make a few more so it's not all the same"). His own Tripo models laid round the horizon at varied distances + sizes,
+// featured (no towers in front of them): floating machine islands with their cables hanging (ceiling_machine), floating pads (platform_machine), giant
+// PORTAL gates standing on the horizon, more broken RINGS hung tilted in the sky, a dormant giant ROBOT + a MECH standing far off like landmarks, and his
+// JET ships crossing the sky slowly. Each model = ONE instanced draw; pinned parallax like the rest; lit soft from the sky, its cyan / magenta bits
+// glowing at night, hazed by its own distance (+ a little at the feet). Under SKYLINE: CYBER. Perf LOOK: TRIPO SKY PIECES ON / OFF (jax.tbd)
+const TBD = { on: (() => { try { return localStorage.getItem('jax.tbd') !== '0'; } catch (e) { return true; } })(), par: .03, parMax: 12, g: new THREE.Group(), live: [], tris: 0, draws: 0,
+  // file, [bearing, dist m, y m (centre; 'G' = standing on the horizon floor), size m (longest side), yaw, tilt x, tilt z], move ({ sp: m/s round her } for ships)
+  rows: [
+    { f: 'ceiling_machine', at: [[-.55, 262, 96, 74, .4, 0, .05], [2.62, 305, 132, 98, 2.1, 0, -.06], [1.68, 222, 72, 46, -.8, 0, .08], [-2.35, 285, 150, 60, 1.2, 0, 0]] },
+    { f: 'platform_machine', at: [[.28, 204, 58, 40, .9, .06, 0], [-1.62, 244, 86, 56, -.3, -.05, .04], [3.02, 282, 108, 62, 1.9, 0, .05], [1.05, 176, 44, 28, 0, .1, 0]] },
+    { f: 'portal', at: [[.92, 298, 'G', 112, Math.PI, 0, 0], [-2.18, 338, 'G', 145, Math.PI, 0, 0]] },
+    { f: 'cyber_ring', at: [[-1.02, 332, 120, 125, .3, .5, .2], [2.22, 252, 92, 72, -.4, -.3, .55], [-.12, 360, 170, 150, .1, 1.2, 0]] },
+    { f: './robot_01', at: [[-2.82, 330, 'G', 150, Math.PI, 0, 0]] },
+    { f: './mech_02', at: [[1.38, 318, 'G', 128, Math.PI, 0, 0]] },
+    { f: 'vehicles/jet', ship: true, at: [[0, 190, 78, 34], [3.1, 236, 104, 44]], sp: 7 } ] };
+TBD.g.name = 'tripo_backdrop'; scene.add(TBD.g);
+function tbdMat(map) { return new THREE.ShaderMaterial({ fog: false, side: THREE.DoubleSide, uniforms: { ...CYBU, uMap: { value: map }, uY0: { value: CYB.y0 } },
+  vertexShader: 'varying vec3 vN, vW; varying vec2 vU; varying float vD; void main() { vU = uv; mat4 M = modelMatrix * instanceMatrix; vN = normalize(mat3(M) * normal); vec4 w = M * vec4(position, 1.); vW = w.xyz; vD = distance(w.xyz, cameraPosition); gl_Position = projectionMatrix * viewMatrix * w; }',
+  fragmentShader: `uniform sampler2D uMap; uniform vec3 uFog; uniform float uNight, uEve, uT, uY0; varying vec3 vN, vW; varying vec2 vU; varying float vD;
+    void main() { vec3 t = texture2D(uMap, vU).rgb, n = normalize(vN);
+      float lit = .55 + .45 * max(dot(n, normalize(vec3(-.3, .8, -.5))), 0.);
+      vec3 c = t * lit * mix(mix(vec3(.9, .85, .98), vec3(1., .78, .88), uEve), vec3(.3, .3, .5), uNight);
+      float l = max(t.r, max(t.g, t.b)), cy = smoothstep(.08, .3, t.b - t.r) * smoothstep(.3, .6, t.g), mg = smoothstep(.55, .85, t.r) * smoothstep(.35, .7, t.b) * step(t.g, .45);   // his cyan panels + magenta lights
+      c += t * (cy + mg * .8) * (.35 + 2.1 * uNight) * (.8 + .2 * sin(uT * 1.1 + vW.y * .05 + vW.x * .02));
+      float hz = clamp(.32 * sqrt(vD / 300.) + pow(1. - clamp((vW.y - uY0) / 40., 0., 1.), 3.) * .45, 0., .85) * (1. - .35 * (cy + mg));   // its own distance + the feet; its lights cut through
+      gl_FragColor = vec4(mix(c, uFog, hz), 1.);
+      #include <colorspace_fragment>
+    }` }); }
+const _tbM = new THREE.Matrix4(), _tbQ = new THREE.Quaternion(), _tbE = new THREE.Euler(), _tbP = new THREE.Vector3(), _tbS = new THREE.Vector3();
+setTimeout(() => { if (BACKDROP !== 'SKYLINE') return; for (const R of TBD.rows) libLoad(R.f, e => { const k = 1 / Math.max(e.size.x, e.size.y, e.size.z), m = new THREE.InstancedMesh(e.geo, tbdMat(e.map || null), R.at.length);
+    m.frustumCulled = false; m.renderOrder = -3; m.castShadow = m.receiveShadow = false; m.userData.noLook = true; const L = { R, m, k, e };
+    R.at.forEach((a, i) => { if (R.ship) return; const [b, d, y, sz, yaw, tx, tz] = a, sc = sz * k, h = e.size.y * sc, yy = y === 'G' ? CYB.y0 + h / 2 - 2 : y;
+      _tbP.set(Math.sin(b) * d, yy, Math.cos(b) * d); _tbE.set(tx, b + Math.PI + yaw, tz); m.setMatrixAt(i, _tbM.compose(_tbP, _tbQ.setFromEuler(_tbE), _tbS.setScalar(sc))); });
+    TBD.g.add(m); TBD.live.push(L); TBD.tris += e.tris * R.at.length; TBD.draws++; try { if (typeof pickWarm === 'function') pickWarm(m); } catch (er) {} }); }, 0);
+function tbdTick() { const G = TBD.g; G.visible = BACKDROP === 'SKYLINE' && TBD.on && TBD.live.length > 0; if (!G.visible) return;
+  let ox = -camera.position.x * TBD.par, oz = -camera.position.z * TBD.par; const dd = Math.hypot(ox, oz); if (dd > TBD.parMax) { ox *= TBD.parMax / dd; oz *= TBD.parMax / dd; } G.position.set(camera.position.x + ox, 0, camera.position.z + oz);
+  for (const L of TBD.live) { if (!L.R.ship) continue; const R = L.R, T = CYB.t;   // the ships: slow loops round the city, a gentle bank + bob
+    R.at.forEach((a, i) => { const [b0, d, y, sz] = a, w = R.sp / d * (i % 2 ? -1 : 1), b = b0 + T * w, sc = sz * L.k; _tbP.set(Math.sin(b) * d, y + 4 * Math.sin(T * .3 + i * 2), Math.cos(b) * d);
+      _tbE.set(.04 * Math.sin(T * .4 + i), b + (w > 0 ? Math.PI / 2 : -Math.PI / 2) + Math.PI, (w > 0 ? -1 : 1) * .12); L.m.setMatrixAt(i, _tbM.compose(_tbP, _tbQ.setFromEuler(_tbE), _tbS.setScalar(sc))); });
+    L.m.instanceMatrix.needsUpdate = true; } }
+setTimeout(() => { if (typeof perfRow !== 'function' || BACKDROP !== 'SKYLINE') return; const b = document.createElement('button'), lb = () => b.textContent = 'TRIPO SKY PIECES ' + (TBD.on ? 'ON' : 'OFF') + (TBD.draws ? ' (' + TBD.draws + ' draws, ' + Math.round(TBD.tris / 1000) + 'k tris)' : ''); lb(); setTimeout(lb, 8000);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TBD.on = !TBD.on; try { localStorage.setItem('jax.tbd', TBD.on ? '1' : '0'); } catch (er) {} lb(); }); perfRow('LOOK', b);
+  if (window.JAX) window.JAX.tbd = TBD; }, 0);
