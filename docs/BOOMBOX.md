@@ -240,3 +240,19 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
 - No warp reallocations: the sheet buffers are fixed DynamicDraw (REVEAL ~1.3 MB a frame re-uploaded, SHEET ~0.67 MB), and the geometry count stays flat.
 - The forced boost mode stays SHEET: lighter than REVEAL (1 sheet vs 2, about half the upload, ~1.6 vs ~3.3 ms headless).
 - Perf: WARP CAP ON / OFF.
+
+## WARP IDLE SKIP (perf pass: REVEAL cost 12.5 ms a frame on his phone)
+- Changes (WARP IDLE SKIP ON by default; OFF = the old path):
+  - In REVEAL her running wake is no longer fed to the sheet. REVEAL never drew it (it stamps no reveal), but it kept the ground sheet stepping, rebuilding and re-uploading all the time she moved.
+  - A settled sheet or field skips its scroll as she crosses a cell. At rest the shifted grid is identical, so there's no wake-up, no full rebuild and no upload.
+  - Phones (coarse pointer, or jax.w30=1): the sheets' rebuild and upload, and the field's step, run at 30 Hz. The springs still step at 60.
+  - The WARP CAP clamp (1391) now only runs on a sheet that stepped. It was looping over every node every frame.
+- Headless REVEAL, warp ms per frame / upload per frame:
+
+  | Scenario | Old path | New | New, 30 Hz |
+  |---|---|---|---|
+  | Idle | 0.47 / 13 KB (1.07 with the 1391 clamp loop) | 0.35 / 11 KB | 0.37 / 12 KB |
+  | Walk | 2.5 / 584 KB | 0.13 / 2 KB | 0.12 / 2 KB |
+  | Fight (MG + blasts) | 4.1 / 700 KB | 4.0 / 637 KB | 2.7 / 327 KB |
+
+- Debug: JAX.bbx.WPROF (per-part ms, uploads, field wake sources), JAX.bbx.WIDLE.
