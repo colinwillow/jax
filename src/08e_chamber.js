@@ -492,7 +492,7 @@ const CHSH = { glassV: 'attribute vec3 aCol; attribute float aK; varying vec3 vC
     ' vec3 c = t.rgb * t.a * (sl * fl + band * .8) * 1.35 + vC * (.035 + fr * .7 + crn * 1.2 + band * .05) * fl; gl_FragColor = vec4(c * uOp, 1.); }' };
 function chbMats() { if (CHB.mats) return CHB.mats; const A = chbAtlas();
   const hard = chbPatch(new THREE.MeshStandardMaterial({ map: A.map, emissiveMap: A.emi, emissive: 0xffffff, emissiveIntensity: 1, metalness: .55, roughness: .55 }), false);
-  const cab = chbPatch(new THREE.MeshStandardMaterial({ map: A.map, emissiveMap: A.emi, emissive: 0xffffff, emissiveIntensity: 1, metalness: .35, roughness: .5 }), true);
+  const cab = chbPatch(new THREE.MeshStandardMaterial({ map: A.map, emissiveMap: A.emi, emissive: 0xffffff, emissiveIntensity: 1, metalness: .45, roughness: .36 }), true); /* (1396) a sheen so the hoses read round */
   const add = (v, f, u, side = THREE.FrontSide) => new THREE.ShaderMaterial({ uniforms: u, vertexShader: v, fragmentShader: f, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side });
   const glass = add(CHSH.glassV, CHSH.glassF, { uT: CHB.U.uT }, THREE.DoubleSide), core = add(CHSH.coreV, CHSH.coreF, { uT: CHB.U.uT, uCol: { value: new THREE.Color(.22, .85, 1.0) } }, THREE.DoubleSide);
   const holo = add(CHSH.holoV, CHSH.holoF, { map: { value: chbHoloAtlas() }, uT: CHB.U.uT, uOp: { value: .62 }, uCard: { value: Array.from({ length: 10 }, () => new THREE.Vector4(0, 0, 0, 1)) } }, THREE.DoubleSide);
@@ -565,20 +565,20 @@ function chbFringe(push) { const V = (x, y, z) => new THREE.Vector3(x, y, z);
 // little air, the ARMS' bone segments push them (05r: shoulder > elbow > wrist > tool as capsules); a hard knock on a free (frayed) end throws a short
 // spark -- shaped line streaks, no glow balls. ONE mesh (the cable material, positions rewritten each frame) + one LineSegments pool. Ticks only while
 // the title shows the chamber (chbTick).
-const CHC = { list: [], mesh: null, sp: null, spN: 28, spI: 0, segs: 12, rad: 6, t: 0 };
+const CHC = { list: [], mesh: null, sp: null, spN: 28, spI: 0, segs: 12, rad: 8, rs: 40, t: 0 };
 function chbChains(root) { const L = CHC.list = [], Y = CHB.RY - .03, P = (a, r) => new THREE.Vector3(Math.sin(a) * r, Y, Math.cos(a) * r), T = [CHT.SEGD, CHT.SEGD, CHT.SEGP, CHT.SEGD, CHT.SEGC, CHT.SEGD];
   for (const sd of [-1, 1]) { [[1.55, 2.05, 1.45, 1.3], [1.75, 2.35, 1.2, 1.5], [2.1, 2.6, 1.5, 1.15], [2.45, 2.95, 1.3, 1.4], [1.4, 1.9, 1.15, .95]].forEach(([a0, a1, r, sag], k) => L.push({ A: P(sd * a0, r), B: P(sd * a1, r * .95), sag, free: false, tile: T[(k + (sd > 0 ? 1 : 0)) % T.length], rr: .022 + (k % 2) * .008, ph: k * 1.7 + sd }));
     for (const [a, r, len] of [[1.65, 1.62, 1.6], [2.7, 1.35, 1.9]]) L.push({ A: P(sd * a, r), B: null, len, free: true, tile: CHT.SEGD, rr: .02, ph: a * 3 + sd }); }
   CHC.root = root; chbChainsGeo(root); }
 // (re)build the one chain mesh for CHC.list (again when the arms' hoses join)
 function chbChainsGeo(root) { const L = CHC.list; if (CHC.mesh) { root.remove(CHC.mesh); CHC.mesh.geometry.dispose(); CHC.mesh = null; } if (CHC.sp) { root.remove(CHC.sp.sl); CHC.sp.sl.geometry.dispose(); CHC.sp.sl.material.dispose(); CHC.sp = null; }
-  const S = CHC.segs, R = CHC.rad, nV = L.length * (S + 1) * (R + 1), pos = new Float32Array(nV * 3), nor = new Float32Array(nV * 3), uv = new Float32Array(nV * 2), idx = [];
-  L.forEach((C, ci) => { const keep = C.p && C.p.length === S + 1; if (!keep) { C.p = []; C.o = []; } const base = ci * (S + 1) * (R + 1);
-    for (let i = 0; i <= S; i++) { const t = i / S, q = keep ? C.p[i] : C.free ? C.A.clone().add(new THREE.Vector3(0, -C.len * t, 0)) : new THREE.Vector3().lerpVectors(C.A, C.B, t).add(new THREE.Vector3(0, -C.sag * Math.sin(Math.PI * t), 0)); if (!keep) { C.p.push(q); C.o.push(q.clone()); }
-      for (let j = 0; j <= R; j++) { const v = base + i * (R + 1) + j; uv[v * 2] = t; uv[v * 2 + 1] = j / R; if (i < S && j < R) { const a = v, b = v + R + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); } } }
+  const S = CHC.segs, R = CHC.rad, RS = CHC.rs, nV = L.length * (RS + 1) * (R + 1), pos = new Float32Array(nV * 3), nor = new Float32Array(nV * 3), uv = new Float32Array(nV * 2), idx = []; /* (his 1396: 'straight segments with kinks') RS render rings along a smooth curve through the S + 1 sim points */
+  L.forEach((C, ci) => { const keep = C.p && C.p.length === S + 1; if (!keep) { C.p = []; C.o = []; } const base = ci * (RS + 1) * (R + 1);
+    if (!keep) for (let i = 0; i <= S; i++) { const t = i / S, q = C.free ? C.A.clone().add(new THREE.Vector3(0, -C.len * t, 0)) : new THREE.Vector3().lerpVectors(C.A, C.B, t).add(new THREE.Vector3(0, -C.sag * Math.sin(Math.PI * t), 0)); C.p.push(q); C.o.push(q.clone()); }
+    for (let i = 0; i <= RS; i++) for (let j = 0; j <= R; j++) { const v = base + i * (R + 1) + j; uv[v * 2] = i / RS; uv[v * 2 + 1] = j / R; if (i < RS && j < R) { const a = v, b = v + R + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); } }
     if (!keep) C.rest = C.p[0].distanceTo(C.p[1]) * (C.free ? 1 : .97); C.v0 = base; });
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3).setUsage(THREE.DynamicDrawUsage)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setIndex(idx);
-  L.forEach(C => { const n = (S + 1) * (R + 1); for (let v = C.v0; v < C.v0 + n; v++) { const u = uv[v * 2], w = uv[v * 2 + 1]; const su = .125, sv = 1 / 6, t = C.tile, u0 = (t % 8) * su, v0 = 1 - (Math.floor(t / 8) + 1) * sv; uv[v * 2] = u0 + .002 + u * (su - .004); uv[v * 2 + 1] = v0 + .002 + w * (sv - .004); } });
+  L.forEach(C => { const n = (RS + 1) * (R + 1); for (let v = C.v0; v < C.v0 + n; v++) { const u = uv[v * 2], w = uv[v * 2 + 1]; const su = .125, sv = 1 / 6, t = C.tile, u0 = (t % 8) * su, v0 = 1 - (Math.floor(t / 8) + 1) * sv; uv[v * 2] = u0 + .002 + u * (su - .004); uv[v * 2 + 1] = v0 + .002 + w * (sv - .004); } });
   chbAttr(geo, CHGL.white, .4); geo.setAttribute('aSway', new THREE.BufferAttribute(new Float32Array(nV), 1));
   const m = new THREE.Mesh(geo, chbMats().cab); m.name = 'chb.chains'; m.frustumCulled = false; root.add(m); CHC.mesh = m;
   const sg = new THREE.BufferGeometry(), sp = new Float32Array(CHC.spN * 6), sc = new Float32Array(CHC.spN * 6); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3).setUsage(THREE.DynamicDrawUsage)); sg.setAttribute('color', new THREE.BufferAttribute(sc, 3).setUsage(THREE.DynamicDrawUsage));
@@ -610,10 +610,17 @@ function chbChainsTick(dt, root) { if (!CHC.mesh || !CHC.list.length) return; dt
     for (let it = 0; it < 4; it++) for (let i = 0; i + 1 < n; i++) { const a = P[i], b = P[i + 1]; _ccA.subVectors(b, a); const d = _ccA.length() || 1e-5, k = (d - C.rest) / d * .5; const pa = i === 0 ? 0 : 1, pb = (!C.free && i + 1 === n - 1) ? 0 : 1, w = pa + pb; if (!w) continue; _ccA.multiplyScalar(k * 2 / w); if (pa) a.add(_ccA); if (pb) b.sub(_ccA); }
     if (C.free && Math.random() < dt * .04) chbSpark(P[n - 1], _ccN.set(Math.random() - .5, -.3, Math.random() - .5).normalize()); } /* a frayed end crackles now and then */
   chbChainsDraw(); chbSparksTick(dt); }
-function chbChainsDraw() { const S = CHC.segs, R = CHC.rad, pos = CHC.mesh.geometry.attributes.position, nor = CHC.mesh.geometry.attributes.normal;
-  for (const C of CHC.list) { const P = C.p; for (let i = 0; i <= S; i++) { _ccT.subVectors(P[Math.min(S, i + 1)], P[Math.max(0, i - 1)]).normalize(); _ccN.crossVectors(_ccT, _ccUp); if (_ccN.lengthSq() < 1e-6) _ccN.set(1, 0, 0); _ccN.normalize(); _ccM.crossVectors(_ccT, _ccN);
-      const r = C.rr * (C.free && i === S ? .6 : 1); for (let j = 0; j <= R; j++) { const a = j / R * Math.PI * 2, cs = Math.cos(a), sn = Math.sin(a), v = C.v0 + i * (R + 1) + j, nx = _ccN.x * cs + _ccM.x * sn, ny = _ccN.y * cs + _ccM.y * sn, nz = _ccN.z * cs + _ccM.z * sn;
-        pos.setXYZ(v, P[i].x + nx * r, P[i].y + ny * r, P[i].z + nz * r); nor.setXYZ(v, nx, ny, nz); } } }
+const _ccP = new THREE.Vector3(), _ccQ = [];
+function chbCR(P, u, out) { const n = P.length - 1, f = u * n, i = Math.min(n - 1, Math.floor(f)), t = f - i, p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(n, i + 2)], t2 = t * t, t3 = t2 * t; /* uniform Catmull-Rom through the chain points */
+  out.x = .5 * (2 * p1.x + (-p0.x + p2.x) * t + (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 + (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3);
+  out.y = .5 * (2 * p1.y + (-p0.y + p2.y) * t + (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 + (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3);
+  out.z = .5 * (2 * p1.z + (-p0.z + p2.z) * t + (2 * p0.z - 5 * p1.z + 4 * p2.z - p3.z) * t2 + (-p0.z + 3 * p1.z - 3 * p2.z + p3.z) * t3); return out; }
+function chbChainsDraw() { const RS = CHC.rs, R = CHC.rad, pos = CHC.mesh.geometry.attributes.position, nor = CHC.mesh.geometry.attributes.normal; while (_ccQ.length <= RS) _ccQ.push(new THREE.Vector3());
+  for (const C of CHC.list) { const P = C.p; for (let i = 0; i <= RS; i++) chbCR(P, i / RS, _ccQ[i]); let prevN = null;
+    for (let i = 0; i <= RS; i++) { _ccT.subVectors(_ccQ[Math.min(RS, i + 1)], _ccQ[Math.max(0, i - 1)]).normalize(); if (i === 0) { _ccN.crossVectors(_ccT, _ccUp); if (_ccN.lengthSq() < 1e-6) _ccN.set(1, 0, 0); } else { _ccN.addScaledVector(_ccT, -_ccN.dot(_ccT)); } _ccN.normalize(); _ccM.crossVectors(_ccT, _ccN); /* parallel transport: no twisting */
+      const u = i / RS, collar = (i === 1 || i === 2 || i === RS - 2 || i === RS - 1 || i === (RS >> 1)) ? 1.45 : 1, rib = 1 + .07 * (i % 2), r = C.rr * collar * rib * (C.free && i === RS ? .6 : 1); /* collars at the ends + the middle, ribbing between */
+      for (let j = 0; j <= R; j++) { const a = j / R * Math.PI * 2, cs = Math.cos(a), sn = Math.sin(a), v = C.v0 + i * (R + 1) + j, nx = _ccN.x * cs + _ccM.x * sn, ny = _ccN.y * cs + _ccM.y * sn, nz = _ccN.z * cs + _ccM.z * sn;
+        pos.setXYZ(v, _ccQ[i].x + nx * r, _ccQ[i].y + ny * r, _ccQ[i].z + nz * r); nor.setXYZ(v, nx, ny, nz); } } }
   pos.needsUpdate = nor.needsUpdate = true; }
 function chbSpark(p, dir) { const S = CHC.sp; if (!S) return; for (let k = 0; k < 5; k++) { const q = S.P[CHC.spI = (CHC.spI + 1) % CHC.spN]; q.p.copy(p); q.v.copy(dir).multiplyScalar(1.2 + Math.random() * 1.6).add(_ccA.set((Math.random() - .5) * 1.4, Math.random() * .8, (Math.random() - .5) * 1.4)); q.life = .25 + Math.random() * .3; } }
 function chbSparksTick(dt) { const S = CHC.sp; if (!S) return; const pa = S.sl.geometry.attributes.position, ca = S.sl.geometry.attributes.color;
