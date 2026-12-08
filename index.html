@@ -535,7 +535,11 @@ window.embMount = function (L, opt) { opt = opt || {};
   var LWL = (opt.word || 'LOADING') === 'LOADING' && (function () { try { return localStorage.getItem('jax.lword') !== 'TEXT'; } catch (e) { return true; } })();
   /* (1261, his: "remove the text of LOADING from the design and rebuild the design with our own pieces") with the CAP on, the word is TEXT ONLY -- loading_text.webp, cut
      clean from his logo (rows 55-153 = between its band lines, x 95-872 = between its chevrons): one swappable image; the frame around it is ours (FR, below) */
-  if (LWL && CAPON) el('image', { href: './images/ui/menu/loading_text.webp', x: 293.48, y: 366.27, width: 413.04, height: 52.56, preserveAspectRatio: 'xMidYMid meet' }, W.load);
+  /* (1369, his LOADING wordmark: images/ui/loading_word.webp, 2000 x 672, its letters at px 112-1895 x 222-455) ART (default): placed so its LETTERS fill the same box
+     as the cut text (570 units wide, centred in the slot) -- the arms / chevrons stay round it. TEXT: the cut lettering. Perf DEBUG: LOADER WORD (jax.lwordart, next loader) */
+  var LWART = (function () { try { return localStorage.getItem('jax.lwordart') !== 'TEXT'; } catch (e) { return true; } })();
+  if (LWL && CAPON && LWART) el('image', { href: './images/ui/loading_word.webp', x: 267.66, y: 314.18, width: 463.06, height: 155.59, preserveAspectRatio: 'xMidYMid meet' }, W.load);
+  else if (LWL && CAPON) el('image', { href: './images/ui/menu/loading_text.webp', x: 293.48, y: 366.27, width: 413.04, height: 52.56, preserveAspectRatio: 'xMidYMid meet' }, W.load);
   else if (LWL) el('image', { href: './images/ui/menu/loading_logo.webp', x: 265, y: 345, width: 470, height: 100, preserveAspectRatio: 'xMidYMid meet' }, W.load);
   else { [[22, .1], [12, .22], [5, .9]].forEach(function (k) { var tx = el('text', { x: CX + 15, y: 420, 'text-anchor': 'middle', 'font-family': "system-ui, -apple-system, 'Segoe UI', sans-serif", 'font-weight': 700, 'font-size': 58, 'letter-spacing': 30, fill: 'none', stroke: MG, 'stroke-width': k[0], 'stroke-opacity': k[1], 'stroke-linejoin': 'round' }, W.load); tx.textContent = opt.word || 'LOADING'; });
   (function () { var tx = el('text', { x: CX + 15, y: 420, 'text-anchor': 'middle', 'font-family': "system-ui, -apple-system, 'Segoe UI', sans-serif", 'font-weight': 700, 'font-size': 58, 'letter-spacing': 30, fill: '#fff4fb' }, W.load); tx.textContent = opt.word || 'LOADING'; })(); }
