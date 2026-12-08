@@ -123,7 +123,7 @@ function update(dt) {
   if (input.slide && P.grounded && P.slideT <= 0 && P.rollT <= 0 && !P.kd) {
     /* (his: "it goes in whatever direction the camera is facing ... because sometimes you want to go that way"): the LEFT STICK's way (camera-relative) when held,
        else the CAMERA's forward -- from a standstill too, with the full slide speed at once (a burst start: a real tackle) */
-    const sd = wish.lengthSq() > .04 ? wish.clone().setY(0).normalize() : SLT.dirMode === 'face' ? new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)) : camF.clone(); /* (1030) no stick: her FACING (SLIDE DIR) */ { P.slideDir.copy(sd); P.vel.x = sd.x * slideV(); P.vel.z = sd.z * slideV(); P.yaw = Math.atan2(sd.x, sd.z); P.slideT = SLIDE.dur; P.slideHit = new Set(); P.slideLoss = 0; if (!sfxSlideStart() && !sfxSet("whoosh", .5, .8, .9)) sfxWhoosh(); sfxMeleeVoice('light'); /* (build 564) the slide tackle: a light effort */ } /* (build 388) NEW: the plasma grind (06); OLD: the whoosh */
+    const sd = wish.lengthSq() > .04 ? wish.clone().setY(0).normalize() : SLT.dirMode === 'face' ? new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)) : camF.clone(); /* (1030) no stick: her FACING (SLIDE DIR) */ { P.slideDir.copy(sd); dodgeFx('slide', sd); /* (DODGE FX 2) the kick-up */ P.vel.x = sd.x * slideV(); P.vel.z = sd.z * slideV(); P.yaw = Math.atan2(sd.x, sd.z); P.slideT = SLIDE.dur; P.slideHit = new Set(); P.slideLoss = 0; if (!sfxSlideStart() && !sfxSet("whoosh", .5, .8, .9)) sfxWhoosh(); sfxMeleeVoice('light'); /* (build 564) the slide tackle: a light effort */ } /* (build 388) NEW: the plasma grind (06); OLD: the whoosh */
   }
   input.slide = false;
   if (P.slideT > 0) { P.slideT -= dt;
