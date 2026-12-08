@@ -348,6 +348,11 @@ function pmShow(sub) { PMENU.sub = sub === 'main' ? '' : sub; const c = document
   const txt = h => { const d = document.createElement('div'); d.className = 'txt'; d.innerHTML = h; c.appendChild(d); };
   const two = (a, b) => { const r = document.createElement('div'); r.className = 'r two'; for (const x of [a, b]) r.appendChild(x.firstChild); c.appendChild(r); };
   if (!PMENU.sub) { c.appendChild(pmBtn('RESUME', pmClose)); c.appendChild(pmBtn('RESTART', () => pmShow('restart'))); c.appendChild(pmBtn('OPTIONS', pmOptions));
+    { const rec = RECS[charId], S = rec && rec.def.skins; if (S && S.length > 1) { /* (1318) her SKIN, switchable in play: ◀ NAME ▶ */ const r = document.createElement('div'); r.className = 'r two';
+        const lab = () => 'SKIN: ' + S[rec.skin || 0].name + '  (' + ((rec.skin || 0) + 1) + '/' + S.length + ')';
+        const mk = (t, d) => { const b = document.createElement('button'); b.textContent = t; if (d) b.style.flex = '0 0 54px'; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); let i = rec.skin || 0;
+          for (let k = 0; k < S.length; k++) { i = (i + (d || 1) + S.length) % S.length; if (skinOwned(S[i])) break; } skinSet(charId, i); try { sfxSet('ui', .5, 1.1, 1.2); } catch (er) {} mid.textContent = lab(); }); return b; };
+        const mid = mk('', 0); mid.textContent = lab(); r.append(mk('\u25C0', -1), mid, mk('\u25B6', 1)); c.appendChild(r); } }
     c.appendChild(pmBtn('CHARACTER', () => pmShow('hero'))); c.appendChild(pmBtn('CONTROLS', () => pmShow('controls'))); c.appendChild(pmBtn('QUIT TO TITLE', () => pmShow('quit'), 'warn')); }
   else if (PMENU.sub === 'restart') { txt('Start the sandbox over? The world is rebuilt, enemies reset, and you go back to the portal with full health.'); two(pmBtn('RESTART', pmRestart, 'warn'), pmBtn('CANCEL', () => pmShow('main'))); }
   else if (PMENU.sub === 'quit') { txt('Quit to the title? There are no saves yet, so this run is lost.'); two(pmBtn('QUIT', pmQuit, 'warn'), pmBtn('CANCEL', () => pmShow('main'))); }
@@ -2264,12 +2269,17 @@ function hudCleanSet(on) { HUDC.on = on; try { localStorage.setItem('jax.hudclea
 // with more than one skin; the choice is saved per hero
 { const row = document.querySelector('#select .row'), el = document.createElement('div'); el.id = 'selskin';
   el.innerHTML = '<button data-d="-1" aria-label="previous skin">&#9664;</button><span></span><button data-d="1" aria-label="next skin">&#9654;</button>'; row.appendChild(el);
-  const st = document.createElement('style'); st.textContent = `#selskin { position: absolute; left: 50%; bottom: calc(100% + 4px); transform: translateX(-50%); display: none; align-items: center; gap: 8px; white-space: nowrap; }
-    #selskin span { font: 800 11px/1 system-ui, sans-serif; letter-spacing: .2em; color: #ffd6f6; text-shadow: 0 0 6px rgba(255,58,210,.8); min-width: 90px; text-align: center; }
-    #selskin button { width: 26px; height: 22px; border-radius: 11px; border: 1.5px solid #ff3ad2; background: rgba(12,6,30,.55); color: #ff8be6; font-size: 10px; padding: 0; }`; document.head.appendChild(st);
+  /* (1318, his: "I still don't see how to change skins") BIG + obvious: under her name (between the name and SELECT), thumb-sized arrows, the skin's name, its n / N */
+  const st = document.createElement('style'); st.textContent = `#selskin { position: absolute; left: 50%; top: calc(100% + 10px); transform: translateX(-50%); display: none; align-items: center; gap: 10px; white-space: nowrap; z-index: 6; pointer-events: auto;
+      padding: 4px 6px; border-radius: 24px; background: rgba(12,6,30,.62); border: 1.5px solid rgba(255,58,210,.75); box-shadow: 0 0 14px rgba(255,58,210,.35); }
+    #selskin span { font: 900 14px/1.1 system-ui, sans-serif; letter-spacing: .14em; color: #ffe6fa; text-shadow: 0 0 8px rgba(255,58,210,.9); min-width: 128px; text-align: center; }
+    #selskin span small { display: block; font: 700 9px/1.2 system-ui, sans-serif; letter-spacing: .3em; color: #ff9fe9; }
+    #selskin button { width: 46px; height: 40px; border-radius: 20px; border: 2px solid #ff3ad2; background: rgba(40,8,52,.85); color: #ffb3f0; font-size: 17px; padding: 0; touch-action: manipulation; }
+    #selskin button:active { background: rgba(255,58,210,.45); color: #fff; }
+    @media (min-aspect-ratio: 1/1) { #selskin { top: calc(100% + 38px); } }   /* landscape: CHOOSE YOUR FIGHTER sits right under the name there -- the picker goes under it */`; document.head.appendChild(st);
   let shown = '';
   const draw = () => { const rec = RECS[charId], S = rec && rec.def.skins, k = S && S.length > 1 ? charId + ':' + rec.skin + ':' + S.length + ':' + S.filter(e => !skinOwned(e)).length : ''; if (k === shown) return; shown = k;
-    el.style.display = k ? 'flex' : 'none'; if (k) { const lk = S.filter(e => !skinOwned(e)).length; el.querySelector('span').textContent = 'SKIN: ' + S[rec.skin || 0].name + (lk ? '  \u{1F512}' + lk : ''); } };
+    el.style.display = k ? 'flex' : 'none'; if (k) { const lk = S.filter(e => !skinOwned(e)).length; el.querySelector('span').innerHTML = '<small>SKIN ' + ((rec.skin || 0) + 1) + ' / ' + S.length + (lk ? ' \u00b7 \u{1F512}' + lk : '') + '</small>' + S[rec.skin || 0].name; } };
   el.addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (!b) return; e.preventDefault(); e.stopPropagation(); const rec = RECS[charId]; if (!rec || !rec.def.skins) return;
     const S = rec.def.skins, d = +b.dataset.d; let i = rec.skin || 0; for (let k = 0; k < S.length; k++) { i = (i + d + S.length) % S.length; if (skinOwned(S[i])) break; } /* (SKIN DROP-IN) only the ones she owns */
     skinSet(charId, i); try { sfxSet('ui', .5, 1.1, 1.2); } catch (er) {} shown = ''; draw(); });

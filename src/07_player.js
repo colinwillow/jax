@@ -593,15 +593,18 @@ function skinApply(rec, i) { const def = rec.def, S = def.skins; if (!S || !S.le
 // (the same UVs as the model's own map; .webp, any size, 2048 is plenty: a phone gets 1024). Only HEAD requests until one is picked: a skin's texture loads
 // when it is chosen. Optional images/skins/<hero id>/skins.json: [{ "file": "1.webp", "name": "NEON", "rarity": "rare" }, ...] names them (else SKIN 1, 2 ...).
 // Each becomes a COSMETICS item (slot 'skin', id skin_<hero>_<n>): wearable when owned (03f cosOwned: STOCK / her inventory / DEV UNLOCK ALL); DEFAULT is free.
+// (1318, his: "I'm on Bunny and I can't change her skin") drop-in skins are FREE (rarity 'stock') until the loot / store goes live -- skins.json can still mark
+// one "rare" (locked). And a probe only counts a REAL file: the live host (Cloudflare Pages, no 404.html) answers a missing path with index.html + 200, so
+// HEAD n.webp "found" skins 4..12 that were the HTML page (locked rares: the arrows skipped every one) -- now a skin needs an image/* content type, skins.json a json one.
 const SKINF = { max: 12, done: {} };
 function skinOwned(e) { return !e || !e.cos || typeof cosOwned !== 'function' || cosOwned(e.cos); }
 async function skinFind(rec) { const def = rec.def, id = def.id; if (SKINF.done[id]) return; SKINF.done[id] = 1; const dir = './images/skins/' + id + '/'; let list = null;
-  try { const r = await fetch(dir + 'skins.json?v=' + BUILD, { cache: 'no-cache' }); if (r.ok) list = await r.json(); } catch (e) {}
-  if (!Array.isArray(list)) { list = []; for (let n = 1; n <= SKINF.max; n++) { let ok = false; try { ok = (await fetch(dir + n + '.webp?v=' + BUILD, { method: 'HEAD', cache: 'no-cache' })).ok; } catch (e) {} if (!ok) break; list.push({ file: n + '.webp' }); } }
+  try { const r = await fetch(dir + 'skins.json?v=' + BUILD, { cache: 'no-cache' }); if (r.ok && /json/i.test(r.headers.get('content-type') || '')) list = await r.json(); } catch (e) {}
+  if (!Array.isArray(list)) { list = []; for (let n = 1; n <= SKINF.max; n++) { let ok = false; try { const r = await fetch(dir + n + '.webp?v=' + BUILD, { method: 'HEAD', cache: 'no-cache' }); ok = r.ok && /^image\//i.test(r.headers.get('content-type') || ''); } catch (e) {} if (!ok) break; list.push({ file: n + '.webp' }); } }
   if (!list.length) return; def.skins = def.skins || [{ name: 'DEFAULT' }];
   list.forEach((L, k) => { const n = k + 1, cid = 'skin_' + id + '_' + n, name = String(L.name || 'SKIN ' + n).toUpperCase(), map = dir + L.file;
     if (def.skins.some(e => e.map === map)) return; def.skins.push({ name, map, cos: cid });
-    if (typeof COS !== 'undefined' && !COS.items.some(i => i.id === cid)) COS.items.push({ id: cid, name, slot: 'skin', hero: id, rarity: L.rarity || 'rare', series: L.series || null }); });
+    if (typeof COS !== 'undefined' && !COS.items.some(i => i.id === cid)) COS.items.push({ id: cid, name, slot: 'skin', hero: id, rarity: L.rarity || 'stock', series: L.series || null }); });
   const want = skinIdx(id); if (want && def.skins[want]) skinApply(rec, want); }
 function skinSet(id, i) { const rec = RECS[id]; if (!rec || !rec.def.skins) return; const n = rec.def.skins.length; i = ((i % n) + n) % n; try { localStorage.setItem('jax.skin.' + id, String(i)); } catch (e) {} skinApply(rec, i); }
 // (build 739) HER WAIST RIBBONS (his: 'one on her waist in the front, one in the back -- dynamic rig joints, and a collider so they don't go through her legs').
