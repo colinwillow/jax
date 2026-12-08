@@ -131,7 +131,7 @@ setInterval(() => { if (!DCUT.on || !MEMSAFE.cap || selecting) return; try { sha
         const top = [...gk].sort((a, b) => b[1] - a[1])[0]; return (nm ? '[' + nm + ']' : q.type) + (q.userData._by ? '<' + q.userData._by + '>' : '') + (wp ? '@' + Math.round(wp.x) + ',' + Math.round(wp.z) : '') + (top ? ' ' + top[0] : ''); };   /* (1307) an unnamed group: where it is + what it is mostly made of */   /* each top-level object on its own (1287 summed every unnamed Group into one) */
       scene.traverseVisible(o => { if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite) || !o.layers.test(camera.layers)) return; let q = o; while (q.parent && q.parent !== scene) q = q.parent; by.set(q, (by.get(q) || 0) + 1); });
       DCUT.dwhat = [...by].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([q, v]) => lab(q).slice(0, 34) + ' ' + v).join(', '); } } catch (e) {} requestAnimationFrame(f); }; requestAnimationFrame(f); }
-fpsChip = (fc => function (fps, worst, more) { let x = ''; try { if (SYS.wMs > 50 && SYS.w) x += '\nspike ' + SYS.w.slice(0, 90); if (DCUT.dmax > 450) x += '\ndraws max ' + DCUT.dmax + ': ' + DCUT.dwhat; } catch (e) {} return fc.call(this, fps, worst, (more || '') + x); })(fpsChip);
+fpsChip = (fc => function (fps, worst, more) { let x = ''; try { if (SYS.wMs > 50 && SYS.w) { const age = (performance.now() - (SYS.wAt || 0)) / 1000; /* (1393) the chip's spike was the ALL-TIME worst (only the open panel reset it): his three 1392 shots showed one 2.5 s spike, the same one. Now with its age, gone after a minute */ if (age > 60) { SYS.wMs = 0; SYS.w = ''; } else x += '\nspike ' + Math.round(age) + ' s ago: ' + SYS.w.slice(0, 110); } if (DCUT.dmax > 450) x += '\ndraws max ' + DCUT.dmax + ': ' + DCUT.dwhat; } catch (e) {} return fc.call(this, fps, worst, (more || '') + x); })(fpsChip);
 setTimeout(() => { if (window.JAX) window.JAX.DCUT = DCUT; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'PHONE DRAW CUTS: ' + (DCUT.on ? 'ON (' + DCUT.shared + ' meshes share ' + DCUT.freed + ' freed geos, ' + DCUT.small + ' small props no shadow, far bots no shadow)' : 'OFF') + (MEMSAFE.cap ? '' : ' (phones only)'); lb(); setInterval(lb, 3000);
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); DCUT.on = !DCUT.on; lb(); try { localStorage.setItem('jax.dcut', DCUT.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
 setTimeout(() => { if (window.JAX) { window.JAX.THREE_NS = THREE; window.JAX.THREE_TL = THREE.TextureLoader; } }, 0);   /* (1300) for tools/fx_orient_check.cjs */
@@ -179,8 +179,51 @@ setInterval(() => { try { if (selecting || !MASTER || (typeof WARMUP !== 'undefi
 fpsChip = (fc => function (fps, worst, more) { let a = ''; try { a = ' · audio ' + (typeof AC !== 'undefined' && AC ? AC.state : 'none (tap)') + (MASTER && MASTER.gain.value < .001 ? ' MUTED' : '') + (typeof AUDIOUNL !== 'undefined' && AUDIOUNL.ev ? ' (' + AUDIOUNL.ev + ')' : '') + (AUDW.fixed ? ' unmuted x' + AUDW.fixed : '') + (typeof MUSIC !== 'undefined' && MUSIC.on && MUSIC.el ? (MUSIC.el.paused ? ' music paused' : ' music on') : ''); } catch (e) {} return fc.call(this, fps, worst, (more || '') + a); })(fpsChip);
 // (1321) WHO MADE IT: every object added straight to the scene is stamped with the function that added it (its caller, from the stack) -- the chip's 'draws max'
 // labels then name the system behind an unnamed group (so it can be batched safely: a merge must not break code that holds its pieces).
-{ const add0 = scene.add; scene.add = function (...o) { let by = ''; try { const L = new Error().stack.split('\n'); for (let i = 2; i < Math.min(L.length, 7); i++) { const m = /at (?:Object\.|Function\.)?([\w$.]+) /.exec(L[i]) || /^([\w$]+)@/.exec(L[i]); if (m && !/^(add|Object3D|Scene|scene\.add)$/.test(m[1])) { by = m[1]; break; } } } catch (e) {}
-    for (const x of o) if (x && x.isObject3D && !x.userData._by) x.userData._by = by; return add0.apply(this, o); }; }
+/* (1392) the scene.add stamp moved to 00_core (right after the scene exists) so load-time objects are named too */
 // (1322, his res 0.63 -> 0.50x despite the .625 floor) ONE floor for every writer: while the governor is on (phones), no setPixelRatio in play goes under FGOV.floor
 // (DRES AUTO, the governor, the title's own TRES all pass through here).
 { const sp = renderer.setPixelRatio.bind(renderer); renderer.setPixelRatio = function (r) { if (FGOV.on && !selecting && r < FGOV.floor - 1e-3) { FGOV.clamped = (FGOV.clamped || 0) + 1; FGOV.clampFrom = r; r = FGOV.floor; } return sp(r); }; }
+// ---------------------------------------------------------------- FAR CULL (1392, his draw-call pass: "cull far things -- the sky freighter's draws while
+// far, hive builds, jets"). The scene fog (00 scene.fog) paints anything past fog.far fully in the fog colour, so a whole set (a top-level scene child: the
+// sky freighter, a hive base, a crane, a robot, a lamp, a kit) whose bounds lie ENTIRELY past fog.far + FARCULL.pad from the camera adds draws and no
+// picture. Every FARCULL.ms its bounds (refreshed every 2 s; a moving set's box rides with it in between) are checked; such a set is left out of the main
+// render (only during it), and drawn again the moment its box comes back in. Never touched: her (GFROOT), anything huge (> FARCULL.big m: the backdrop, the street grid, the sky), anything we didn't
+// hide ourselves, while selecting. The parked jet keeps its own nearer rule (FARCULL.jet m, nobody riding). Perf PERFORMANCE: FAR CULL ON / OFF + how many
+// sets / draws it hides now. OFF = the old path (everything drawn; the frustum alone culls).
+const FARCULL = { on: (() => { try { return localStorage.getItem('jax.farcull') !== '0'; } catch (e) { return true; } })(), jet: 55, pad: 4, big: 150, ms: 300, n: 0, hid: 0, draws: 0,
+  B: new WeakMap(), set: new Set() };
+const _fcB = new THREE.Box3(), _fcV = new THREE.Vector3();
+function fcBox(o, now) { let r = FARCULL.B.get(o); if (r && now - r.t < 2000) return r; if (!r) { r = { box: new THREE.Box3(), t: 0, n: 0, big: false, p0: new THREE.Vector3() }; FARCULL.B.set(o, r); }
+  o.updateMatrixWorld(true); r.box.makeEmpty(); let n = 0;
+  o.traverse(m => { if ((m.isMesh || m.isPoints || m.isLine || m.isSprite) && m.geometry) { if (m.isInstancedMesh) { if (m.count < 1) return; if (!m.boundingBox) m.computeBoundingBox(); _fcB.copy(m.boundingBox); }
+    else { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); _fcB.copy(m.geometry.boundingBox); } _fcB.applyMatrix4(m.matrixWorld); if (!_fcB.isEmpty()) r.box.union(_fcB); n++; } });
+  r.n = n; r.t = now; r.big = r.box.isEmpty() || r.box.getSize(_fcV).length() > FARCULL.big; r.p0.copy(o.position); return r; }
+function farCull() { const F = FARCULL, fog = scene.fog, now = performance.now(); let hid = 0, draws = 0;
+  if (!F.on || selecting || !fog || !(fog.far > 0)) { F.set.clear(); F.hid = F.draws = 0; return; }
+  const lim = fog.far + F.pad, C = camera.position;
+  for (const o of scene.children) { if (o === GFROOT || o.isLight || o.isCamera || (typeof JETV !== 'undefined' && o === JETV.root)) continue;
+    if (!o.visible) { F.set.delete(o); continue; } const r = fcBox(o, now); if (r.big || r.n < 2) { F.set.delete(o); continue; }
+    _fcB.copy(r.box).translate(_fcV.copy(o.position).sub(r.p0)); /* a set that moved since its box was taken: the box rides along */
+    const far = _fcB.distanceToPoint(C) > lim;
+    if (far) { if (!F.set.has(o)) F.n++; F.set.add(o); hid++; draws += r.n; } else F.set.delete(o); }
+  for (const o of F.set) if (o.parent !== scene) F.set.delete(o); F.hid = hid; F.draws = draws; }
+// the hiding happens only AROUND the main scene's render (visible is restored right after): whoever owns a set keeps full say over its own .visible
+{ const r0 = renderer.render.bind(renderer), tmp = []; renderer.render = function (s, c) { if (s !== scene || !FARCULL.set.size) return r0(s, c);
+    for (const o of FARCULL.set) if (o.visible) { o.visible = false; tmp.push(o); } try { return r0(s, c); } finally { for (const o of tmp) o.visible = true; tmp.length = 0; } }; }
+setInterval(() => { try { farCull(); } catch (e) { console.warn('[farcull]', e); } }, FARCULL.ms);
+setInterval(() => { try { if (typeof JETV === 'undefined' || !JETV.root) return; const R = JETV.root; const far = FARCULL.on && !selecting && !JETV.ride && R.position.distanceTo(camera.position) > FARCULL.jet;
+  if (far && R.visible) { R.visible = false; JETV._farHid = true; FARCULL.n++; } else if (!far && JETV._farHid) { R.visible = true; JETV._farHid = false; } } catch (e) {} }, 400);
+setTimeout(() => { if (window.JAX) window.JAX.FARCULL = FARCULL; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'FAR CULL (past the fog; parked jet > ' + FARCULL.jet + ' m): ' + (FARCULL.on ? 'ON (' + FARCULL.hid + ' sets, ~' + FARCULL.draws + ' draws hidden)' : 'OFF'); lb(); setInterval(lb, 2000);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FARCULL.on = !FARCULL.on; lb(); try { localStorage.setItem('jax.farcull', FARCULL.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
+// (1393) collision micro-bench for the headless runs: each piece of overlaps() timed on a golem-sized box at every live golem
+setTimeout(() => { if (!window.JAX) return; window.JAX.mbOv = (n = 2000) => { const G = golems.filter(g => g.alive !== false && g.pos).slice(0, 8), o = [], r = {}; if (!G.length) return 'no golems';
+  const t = (k, f) => { const t0 = performance.now(); for (let i = 0; i < n; i++) for (const g of G) f(g.pos.x - .6, g.pos.y + .05, g.pos.z - .6, g.pos.x + .6, g.pos.y + 2.4, g.pos.z + .6); r[k] = +((performance.now() - t0) / (n * G.length) * 1000).toFixed(2); };
+  t('all', (a, b, c, d, e, f) => overlaps(a, b, c, d, e, f, o)); t('vox', (a, b, c, d, e, f) => voxOverlaps(a, b, c, d, e, f, o)); t('arr', (a, b, c, d, e, f) => arrOverlaps(a, b, c, d, e, f, o)); t('bk', (a, b, c, d, e, f) => bkOverlaps(a, b, c, d, e, f, o));
+  r.golems = G.length; r.static = STATIC.length; r.barrels = barrels.length; r.unit = 'us/call'; return r; }; }, 0);
+setTimeout(() => { if (!window.JAX) return; window.JAX.ovCount = (ms = 2000) => new Promise(res => { const f0 = overlaps, by = new Map(); let n = 0; const fr0 = renderer.info.render.frame;
+  overlaps = function () { n++; if (n % 7 === 0) { const L = new Error().stack.split('\n'); const m = /at ([\w$.]+) /.exec(L[2] || ''); const k = m ? m[1] : '?'; by.set(k, (by.get(k) || 0) + 7); } return f0.apply(this, arguments); };
+  setTimeout(() => { overlaps = f0; const fr = Math.max(1, renderer.info.render.frame - fr0); res({ perFrame: Math.round(n / fr), frames: fr, by: [...by].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k, v]) => [k, Math.round(v / fr)]) }); }, ms); }); }, 0);
+// (1393, his 1392 close-up: "top Golems 42.8" -- not reproduced headless, 8 golems cost ~0.3 ms there) the Golems timer SPLIT: its parts get their own
+// per-system times (they show in the top list / spike line as G.spider, G.pose, ...), so the next screenshot says which part it is
+setTimeout(() => { try { if (typeof sysW !== 'function') return; spiderUpdate = sysW('G.spider', spiderUpdate); golemPose = sysW('G.pose', golemPose); mechThink = sysW('G.think', mechThink);
+  enemyStep = sysW('G.step', enemyStep); golemBlocked = sysW('G.blocked', golemBlocked); mechUnstick = sysW('G.unstick', mechUnstick); mechArm = sysW('G.arm', mechArm); } catch (e) { console.warn('[golem split]', e); } }, 0);

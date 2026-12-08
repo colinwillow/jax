@@ -81,7 +81,7 @@ const NET = { url: 'wss://robits-server.onrender.com', prefix: 'CY-', hz: 15, de
 /* BOT PLAYERS (12_bots.js): declared here, early, because the shot / blade / blast / KO hooks (03 / 04 / 09) read it -- a const read before its declaration = a blank page */
 const SLOW = { t: 0, k: .3 }; /* (12b) the death's slow-motion beat: real seconds left + the time scale -- read by 10's loop */
 const BOT = { n: 0, match: null, list: [], bul: [], diff: 'medium', youTeam: 0, youK: 0, youD: 0, shooter: null, lastBy: null, lastByT: 0, err: '' };
-const BUILD = 1395; // (build 179) the game is CYANIDE (his working title + her name)
+const BUILD = 1396; // (build 179) the game is CYANIDE (his working title + her name)
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -134,6 +134,9 @@ renderer.toneMappingExposure = 1.0;
 document.body.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
+// WHO MADE IT (12f 'draws max' labels): every object added straight to the scene is stamped with the function that added it (its caller, from the stack)
+{ const add0 = scene.add; scene.add = function (...o) { let by = ''; if (o.every(x => !x || !x.isObject3D || x.userData._by !== undefined)) return add0.apply(this, o); try { const L = new Error().stack.split('\n'); for (let i = 2; i < Math.min(L.length, 7); i++) { const m = /at (?:Object\.|Function\.)?([\w$.]+) /.exec(L[i]) || /^([\w$]+)@/.exec(L[i]); if (m && !/^(add|Object3D|Scene|scene\.add)$/.test(m[1])) { by = m[1]; break; } } if (!by) { const m = /:(\d+):\d+\)?$/.exec(L[2] || ''); if (m) by = 'L' + m[1]; } } catch (e) {}
+    for (const x of o) if (x && x.isObject3D && !x.userData._by) x.userData._by = by; return add0.apply(this, o); }; }
 // NEW OBJECTS (frame-rate pass, his: "you get the jetpack... there's a hitch"): every object added anywhere is noted here, so the frame it is first drawn
 // the material patches (look / GI / enemy hit / accent) are applied to it FIRST (10 lookRender, newObjPatch) -- each material then compiles once with its
 // final shader, instead of once bare and again for every patch the half-second sweeps add later (2-3 compiles = 2-3 hitches per new thing)
