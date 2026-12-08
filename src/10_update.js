@@ -97,7 +97,7 @@ function update(dt) {
   // backpedal (side + back runs) instead of turning to run where he is going
   if (aimNow) { faceYaw = Math.atan2(aimW.x, aimW.z); P.combatYaw = faceYaw; P.combatT = weapon() in GUNS ? 0 : COMBAT.hold; } // bullet guns: no lingering strafe
   else if (P.combatT > 0 && isGun()) { P.combatT -= dt; faceYaw = P.combatYaw; }
-  else if (airTurnOK(P, wish, dt) && wish.lengthSq() > .01) faceYaw = Math.atan2(wish.x, wish.z); /* (build 497) in the air a swipe / flip / dash / the float never turns her: STRAFE (07b AIRFACE) */
+  else { const ok = airTurnOK(P, wish, dt); faceYaw = P.yaw; /* (ROTATE) a swipe frame may have put her yaw back */ if (ok && wish.lengthSq() > .01) faceYaw = Math.atan2(wish.x, wish.z); } /* (build 497) in the air a swipe / flip / dash / the float never turns her: STRAFE (07b AIRFACE) */
   // THE THROW'S STRAFE LOCK (build 470, his: "When you release a grenade toss ... she turns around to FACE THE CAMERA while throwing behind her. It makes
   // no sense. She needs to stay in STRAFE while she completes the throw animation."): from the hold (RB / G / the grenade button) through the whole
   // throw-through she faces the throw, whatever the stick says -- the legs strafe / backpedal under her.

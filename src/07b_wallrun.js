@@ -843,17 +843,26 @@ setTimeout(() => { const b = document.createElement('button'), l = () => b.textC
 // heading); the move goes the swipe's way against that facing (flipStart / the evade / the dash already work in her frame). A swipe's own frames do not
 // turn her either: in the air the stick only turns her once it has been held one way for AIRFACE.hold s (a flick is gone well inside that), so ordinary
 // air steering still turns her. TURN: the old turn-to-the-stick. The ground (rolls, running) is untouched. Perf panel PLAYER & MOVES.
-const AIRFACE = { mode: 'STRAFE', hold: .2 };
-try { if (localStorage.getItem('jax.airface') === 'TURN') AIRFACE.mode = 'TURN'; } catch (e) {}
+// (his, Dec 8: 'she needs to be able to ROTATE in the air just like on the ground -- that's how KORAJIN works: you can rotate your jump and rotate your flips.
+// You can still do swipes') ROTATE (the new default): in the air the left stick turns her exactly like on the ground (10's facing, same rate), while she
+// hovers / jetpacks and DURING a flip (the flip spins about her middle in her own frame, so it carries round her new heading: a steered flip). Only a
+// SWIPE's own frames never turn her: the stick must sit one way AIRFACE.rotHold s before it turns her (a flick is read on release, inside ~.15 s), and the
+// frame a swipe fires a dodge her yaw is put back to where it was when that swipe began -- so the dodge reads in her frame as before (a side swipe stays a
+// side flip). The jet dash itself still holds her heading (jdTick). Aiming / shooting faces the aim, as on the ground. STRAFE / TURN: the old modes.
+const AIRFACE = { mode: 'ROTATE', hold: .2, rotHold: .08 };
+try { const v = localStorage.getItem('jax.airface2'); if (v === 'TURN' || v === 'STRAFE') AIRFACE.mode = v; } catch (e) {}
 setTimeout(() => { const b = document.createElement('button'); const lbl = () => b.textContent = 'AIR DODGE FACING ' + AIRFACE.mode; lbl();
-  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); AIRFACE.mode = AIRFACE.mode === 'STRAFE' ? 'TURN' : 'STRAFE'; try { localStorage.setItem('jax.airface', AIRFACE.mode); } catch (er) {} lbl(); });
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); AIRFACE.mode = AIRFACE.mode === 'ROTATE' ? 'STRAFE' : AIRFACE.mode === 'STRAFE' ? 'TURN' : 'ROTATE'; try { localStorage.setItem('jax.airface2', AIRFACE.mode); } catch (er) {} lbl(); });
   perfRow('PLAYER & MOVES', b); }, 0);
 // may the stick turn her this frame? (10's facing; called once per frame before it)
 function airTurnOK(P, wish, dt) {
-  if (P.grounded || P.wr || AIRFACE.mode === 'TURN') { P.airStickT = 0; P.airStickA = null; return true; }
-  if (wish.lengthSq() < .01) { P.airStickT = 0; P.airStickA = null; }
-  else { const a = Math.atan2(wish.x, wish.z); if (P.airStickA == null || Math.abs(Math.atan2(Math.sin(a - P.airStickA), Math.cos(a - P.airStickA))) > 1) { P.airStickT = 0; P.airStickA = a; } /* a new direction: a swipe, not a hold */
+  if (P.grounded || P.wr || AIRFACE.mode === 'TURN') { P.airStickT = 0; P.airStickA = null; P.airYaw0 = null; return true; }
+  if (wish.lengthSq() < .01) { P.airStickT = 0; P.airStickA = null; P.airYaw0 = null; }
+  else { const a = Math.atan2(wish.x, wish.z); if (P.airStickA == null || Math.abs(Math.atan2(Math.sin(a - P.airStickA), Math.cos(a - P.airStickA))) > 1) { P.airStickT = 0; P.airStickA = a; P.airYaw0 = P.yaw; } /* a new direction: maybe a swipe */
     P.airStickT += dt; }
+  if (AIRFACE.mode === 'ROTATE') { AIRFACE.n = AIRFACE.n || { turn: 0, swipe: 0 };
+    if (input.roll) { if (P.airYaw0 != null && P.airStickT < .4) P.yaw = P.airYaw0; AIRFACE.n.swipe++; return false; }   /* the swipe: back to her pre-swipe heading, no turn */
+    const ok = !P.jd && P.airStickT > AIRFACE.rotHold; if (ok && wish.lengthSq() > .01) AIRFACE.n.turn++; return ok; }
   return !P.aflip && !P.jd && !P.hoverOn && P.airStickT > AIRFACE.hold; }
 function jdTry(P) {
   if (JD.mode === 'FLIP' || P.grounded || P.kd || P.slam || !P.hoverOn || P.wr || (P.jdN || 0) >= JD.max || WR.time - (P.jdLast ?? -9) < JD.cd) return false;
@@ -1023,4 +1032,4 @@ setTimeout(() => { if (typeof perfRow !== 'function') return;
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); DGM.tint = !DGM.tint; try { localStorage.setItem('jax.dgtint', DGM.tint ? '1' : '0'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }
   { const b = document.createElement('button'), l = () => b.textContent = 'DODGE FX STYLE: ' + DG2.mode + (DG2.mode === 'NEW' ? ' (electric, light roll)' : DG2.mode === 'BIG' ? ' (electric, 1372 full roll)' : ' (streak + swirl)'); l();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); DG2.mode = DG2.mode === 'NEW' ? 'BIG' : DG2.mode === 'BIG' ? 'OLD' : 'NEW'; try { localStorage.setItem('jax.dgfx2', DG2.mode); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }
-  if (window.JAX) window.JAX.dgfx = { DGM, SWL, DG2, JD, swl: () => swlStart(player, null), fx: dodgeFx }; }, 0);
+  if (window.JAX) window.JAX.dgfx = { DGM, SWL, DG2, JD, AIRFACE, swl: () => swlStart(player, null), fx: dodgeFx }; }, 0);
