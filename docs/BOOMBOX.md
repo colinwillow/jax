@@ -196,3 +196,9 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
 - RELOAD nests on the other diagonal the same way (portrait: upper-left; landscape: under the circle).
 - The bomb steps clear (portrait: under the cluster; landscape: left of it).
 - OLD = the pill. SVG only, no CSS filter.
+
+## THROW POSE CLASSIC, palmed ball, guide offset + curve
+- THROW POSE: CLASSIC (default) = the 1329 wind-up: the clip's own wind-up plus the small FOOTBALL TWIST. QB (1337) is behind the switch. Colin judged the pre-QB pose "pretty much perfect".
+- BALL GRIP: PALMED (default). The ball sits out along the right hand's measured palm normal, (index->pinky) x (wrist->knuckles), by its radius. Each finger and thumb joint curls toward the ball's surface (an angle search per joint: its child onto the sphere, never into it). Every rig works. OLD = centred in the fist. The guide starts from the palmed ball.
+- GUIDE START OFFSET (default 0.5 m): the strip begins that far along the launch and fades in.
+- GUIDE ARC LENGTH (default 35% of the flight): the real bending arc, tapered, with the chevron at its end. The landing ring is kept.
