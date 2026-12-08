@@ -52,7 +52,14 @@ setTimeout(() => { if (!window.JAX) return; window.JAX.fxTest = {
 // (1275, his "choose a player, press START, it loads and then it RESETS, the second or third time it gets through") RELOADS: page loads in this tab
 // (sessionStorage survives the reload iOS forces after killing the tab for memory) -- 'RELOADS n' in the chip when > 1, so a jetsam loop shows.
 const RELOADS = (() => { try { const n = +(sessionStorage.getItem('jax.loads') || 0) + 1; sessionStorage.setItem('jax.loads', String(n)); return n; } catch (e) { return 0; } })();
-fpsChip = (fc => function (fps, worst, more) { return fc.call(this, fps, worst, (more || '') + (RELOADS > 1 ? ' · RELOADS ' + RELOADS : '')); })(fpsChip);
+/* (1321, his 'RELOADS 2': did the game reload itself?) it never does after a loss -- a reload is iOS killing the tab for memory (the page restarts). 'jax.inplay'
+   is '1' while a match runs and cleared when the page closes normally (pagehide) or the title shows: if it is still '1' at the next load, the tab was KILLED
+   in play -- the chip says so. (MEMSAFE's own 'jax.alive' only covers boot + START.) */
+const KILLED = (() => { try { const v = localStorage.getItem('jax.inplay'); localStorage.removeItem('jax.inplay'); return v; } catch (e) { return null; } })();
+addEventListener('pagehide', () => { try { localStorage.removeItem('jax.inplay'); } catch (e) {} });
+setInterval(() => { try { if (selecting) localStorage.removeItem('jax.inplay'); else localStorage.setItem('jax.inplay', 't' + Math.round(performance.now() / 1000)); } catch (e) {} }, 3000);
+fpsChip = (fc => function (fps, worst, more) { let why = ''; if (RELOADS > 1) why = KILLED ? ' (iOS killed the tab in play, ' + KILLED.slice(1) + ' s in)' : MEMSAFE.prev && MEMSAFE.prev !== 'ok' ? ' (iOS killed the tab at ' + MEMSAFE.prev + ')' : ' (a normal reload)';
+  return fc.call(this, fps, worst, (more || '') + (RELOADS > 1 ? ' · RELOADS ' + RELOADS + why : '')); })(fpsChip);
 // PROGRAMS MADE IN PLAY (the chip's '+N in play'): which ones -- JAX.progsAfter() lists them (shader name + the material names that use them), and the
 // perf button prints the first few, so the warm-up can cover them.
 let _progsAt = null; setInterval(() => { if (!_progsAt && typeof PLOAD !== 'undefined' && PLOAD.fade) _progsAt = new Set(renderer.info.programs); }, 1000);
@@ -105,7 +112,7 @@ setInterval(() => { if (!DCUT.on || !MEMSAFE.cap || selecting) return; try { geo
 setInterval(() => { if (!DCUT.on || !MEMSAFE.cap || selecting) return; try { shadowCuts(); } catch (e) {} }, 1000);
 { const f = () => { try { const c = renderer.info.render.calls, now = performance.now(); if (!selecting && !(typeof WARMUP !== 'undefined' && (WARMUP.hold || WARMUP.noDraw)) && c > DCUT.dmax && now - DCUT.dT > 3000) { DCUT.dmax = c; DCUT.dT = now; const by = new Map();   /* (1287) not under the loader: the warm-up draws everything un-culled */
       const lab = q => { if (q.name) return q.name; let nm = ''; const gk = new Map(); let wp = null; q.traverse(x => { if (!nm && x !== q && x.name) nm = x.name; if (x.isMesh) { if (!wp) wp = x.getWorldPosition(new THREE.Vector3()); const k = (x.geometry && x.geometry.type || '').replace('Geometry', '').replace('Buffer', 'Buf') + '/' + (x.material && (x.material.name || x.material.type || '').replace('Material', '').replace('Mesh', '')); gk.set(k, (gk.get(k) || 0) + 1); } });
-        const top = [...gk].sort((a, b) => b[1] - a[1])[0]; return (nm ? '[' + nm + ']' : q.type) + (wp ? '@' + Math.round(wp.x) + ',' + Math.round(wp.z) : '') + (top ? ' ' + top[0] : ''); };   /* (1307) an unnamed group: where it is + what it is mostly made of */   /* each top-level object on its own (1287 summed every unnamed Group into one) */
+        const top = [...gk].sort((a, b) => b[1] - a[1])[0]; return (nm ? '[' + nm + ']' : q.type) + (q.userData._by ? '<' + q.userData._by + '>' : '') + (wp ? '@' + Math.round(wp.x) + ',' + Math.round(wp.z) : '') + (top ? ' ' + top[0] : ''); };   /* (1307) an unnamed group: where it is + what it is mostly made of */   /* each top-level object on its own (1287 summed every unnamed Group into one) */
       scene.traverseVisible(o => { if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite) || !o.layers.test(camera.layers)) return; let q = o; while (q.parent && q.parent !== scene) q = q.parent; by.set(q, (by.get(q) || 0) + 1); });
       DCUT.dwhat = [...by].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([q, v]) => lab(q).slice(0, 34) + ' ' + v).join(', '); } } catch (e) {} requestAnimationFrame(f); }; requestAnimationFrame(f); }
 fpsChip = (fc => function (fps, worst, more) { let x = ''; try { if (SYS.wMs > 50 && SYS.w) x += '\nspike ' + SYS.w.slice(0, 90); if (DCUT.dmax > 450) x += '\ndraws max ' + DCUT.dmax + ': ' + DCUT.dwhat; } catch (e) {} return fc.call(this, fps, worst, (more || '') + x); })(fpsChip);
@@ -116,13 +123,13 @@ setTimeout(() => { if (window.JAX) { window.JAX.THREE_NS = THREE; window.JAX.THR
 // context lost). 10 DRES AUTO steps the resolution every 1.5 s between .75 and its ceiling; at the floor it has nowhere to go. The GOVERNOR (phones, ON by default):
 // frames averaging over FGOV.slow (40 ms) for half a second drop the resolution a step at once, down to an EMERGENCY floor (.5); it climbs back only after
 // FGOV.calm s of frames under FGOV.ok (30 ms), one step at a time, and hands back to AUTO above .75. Perf PERFORMANCE: FRAME GOVERNOR (jax.gov) + its readout.
-const FGOV = { on: (() => { try { const v = localStorage.getItem('jax.gov'); return v === null ? !!MEMSAFE.cap : v === '1'; } catch (e) { return true; } })(), slow: 40, ok: 30, floor: .5, step: .125, calm: 8, t: 0, n: 0, ms: 0, good: 0, drops: 0, low: null };
+const FGOV = { on: (() => { try { const v = localStorage.getItem('jax.gov'); return v === null ? !!MEMSAFE.cap : v === '1'; } catch (e) { return true; } })(), slow: 40, ok: 37, floor: .625, step: .125, calm: 3, t: 0, n: 0, ms: 0, good: 0, drops: 0, low: null };
 { let last = performance.now(); const f = () => { const now = performance.now(), ms = now - last; last = now; requestAnimationFrame(f);
     if (!FGOV.on || selecting || typeof DRES === 'undefined' || (typeof WARMUP !== 'undefined' && (WARMUP.hold || WARMUP.noDraw)) || ms > 2000) { FGOV.t = FGOV.n = FGOV.ms = 0; return; }
     FGOV.t += ms; FGOV.n++; FGOV.ms += ms; if (FGOV.t < 500) return; const avg = FGOV.ms / FGOV.n; FGOV.t = FGOV.n = FGOV.ms = 0; FGOV.avg = avg;
     const set = r => { DRES.r = r; renderer.setPixelRatio(Math.min(devicePixelRatio, r)); renderer.setSize(innerWidth, innerHeight); };
     if (avg > FGOV.slow) { FGOV.good = 0; const to = Math.max(FGOV.floor, Math.min(DRES.r, renderer.getPixelRatio()) - FGOV.step); if (to < renderer.getPixelRatio() - 1e-3) { set(to); FGOV.drops++; FGOV.low = to; DRES.min = Math.min(DRES.min, to); DRES.hold = Math.max(DRES.hold || 0, 60000); } return; }
-    if (FGOV.low !== null && avg < FGOV.ok) { FGOV.good += .5; if (FGOV.good >= FGOV.calm) { FGOV.good = 0; const to = Math.min(.75, FGOV.low + FGOV.step); set(to); FGOV.low = to >= .75 - 1e-3 ? null : to; DRES.min = FGOV.low === null ? .75 : FGOV.low; } } else if (avg >= FGOV.ok) FGOV.good = 0; };
+    if (FGOV.low !== null && avg < FGOV.ok) { FGOV.good += .5; if (FGOV.good >= FGOV.calm) { FGOV.good = 0; const to = Math.min(.75, FGOV.low + FGOV.step);   /* (1321, his 0.50x at 30 fps: the floor was too low (.5 -> .625) and it never climbed (30 ms 'ok' < his 33 ms frames: now 37 ms, 3 s calm) */ set(to); FGOV.low = to >= .75 - 1e-3 ? null : to; DRES.min = FGOV.low === null ? .75 : FGOV.low; } } else if (avg >= FGOV.ok) FGOV.good = 0; };
   requestAnimationFrame(f); }
 setTimeout(() => { if (window.JAX) window.JAX.FGOV = FGOV; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'FRAME GOVERNOR: ' + (FGOV.on ? 'ON (res ' + renderer.getPixelRatio().toFixed(2) + 'x' + (FGOV.low !== null ? ' EMERGENCY' : '') + ', ' + Math.round(FGOV.avg || 0) + ' ms, ' + FGOV.drops + ' drops)' : 'OFF'); lb(); setInterval(lb, 1000);
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FGOV.on = !FGOV.on; lb(); try { localStorage.setItem('jax.gov', FGOV.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
@@ -143,3 +150,13 @@ setTimeout(() => { try { if (typeof jvBuild === 'function') jvBuild = (f => func
     if (JETV.root && JMERGE.on && !JMERGE.after) jetMerge(JETV.root); } catch (e) {} if (window.JAX) window.JAX.JMERGE = JMERGE;
   if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'JET MERGE: ' + (JMERGE.on ? 'ON (' + JMERGE.before + ' -> ' + JMERGE.after + ' meshes)' : 'OFF') + ' -- reload'; lb(); setInterval(lb, 3000);
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); JMERGE.on = !JMERGE.on; lb(); try { localStorage.setItem('jax.jetmerge', JMERGE.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
+// (1321, his 'the sound went out' after the loss + reload) the AudioContext is RESUMED after a context restore, on every touch, and when the page shows again
+// (iOS suspends / interrupts it); the chip says 'audio suspended' / 'interrupted' while it is not running.
+function audioWake2() { try { if (typeof AC !== 'undefined' && AC && AC.state !== 'running' && AC.state !== 'closed') { AC.resume().catch(() => {}); audioWake(); /* 06: + the music back */ } } catch (e) {} }
+for (const ev of ['pointerdown', 'touchend', 'keydown']) addEventListener(ev, audioWake2, { capture: true, passive: true });
+renderer.domElement.addEventListener('webglcontextrestored', () => setTimeout(audioWake2, 500));
+fpsChip = (fc => function (fps, worst, more) { let a = ''; try { if (typeof AC !== 'undefined' && AC && AC.state !== 'running') a = ' · audio ' + AC.state; } catch (e) {} return fc.call(this, fps, worst, (more || '') + a); })(fpsChip);
+// (1321) WHO MADE IT: every object added straight to the scene is stamped with the function that added it (its caller, from the stack) -- the chip's 'draws max'
+// labels then name the system behind an unnamed group (so it can be batched safely: a merge must not break code that holds its pieces).
+{ const add0 = scene.add; scene.add = function (...o) { let by = ''; try { const L = new Error().stack.split('\n'); for (let i = 2; i < Math.min(L.length, 7); i++) { const m = /at (?:Object\.|Function\.)?([\w$.]+) /.exec(L[i]) || /^([\w$]+)@/.exec(L[i]); if (m && !/^(add|Object3D|Scene|scene\.add)$/.test(m[1])) { by = m[1]; break; } } } catch (e) {}
+    for (const x of o) if (x && x.isObject3D && !x.userData._by) x.userData._by = by; return add0.apply(this, o); }; }

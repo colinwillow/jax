@@ -991,11 +991,17 @@ async function ctxReload(fromLoss) { for (const f of CTXL.envRebuild) try { f();
     el.style.cssText = 'position:fixed;left:0;right:0;top:45%;text-align:center;font:700 16px monospace;color:#9ff;z-index:99;pointer-events:none;text-shadow:0 0 6px #000';
     document.body.appendChild(el); WARMUP.hold = true; WARMUP.noDraw = true; const t0 = performance.now();
     try { const her = []; if (model) model.traverse(o => { for (const m of o.material ? [].concat(o.material) : []) if (m) for (const k in m) if (m[k] && m[k].isTexture && m[k].image) her.push(m[k]); });
-      await wuEach(her, t => renderer.initTexture(t)); await wuTextures(); CTXL.staged = WARMUP.tex;
+      await wuEach(her, t => renderer.initTexture(t));
+      /* the PLAY scene's textures only (1321: wuTextures also took the title stage's -- 167 -> 205 MB after his restore) */
+      const T = new Set(); scene.traverse(o => { for (const m of o.material ? [].concat(o.material) : []) { if (!m) continue; for (const k in m) { const t = m[k]; if (t && t.isTexture) T.add(t); } if (m.uniforms) for (const u in m.uniforms) { const v = m.uniforms[u] && m.uniforms[u].value; if (v && v.isTexture) T.add(v); } } });
+      const todo = [...T].filter(t => !t.isRenderTargetTexture && (t.image || t.isDataTexture)); CTXL.staged = todo.length; await wuEach(todo, t => renderer.initTexture(t));
       /* both program variants per top-level object, sliced: the canvas one AND the look path's render-target one (linear, no tone map) -- 1307's
          restore compiled only the first and still made ~150 programs in its first real frame */
       if (!WARMUP.rt) WARMUP.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
-      await wuEach([...scene.children], o => { renderer.compile(o, camera, scene); const pv = renderer.getRenderTarget(); renderer.setRenderTarget(WARMUP.rt); try { renderer.compile(o, camera, scene); } finally { renderer.setRenderTarget(pv); } }); } catch (e) { console.warn('[ctx] staged restore', e); }
+      await wuEach([...scene.children], o => { renderer.compile(o, camera, scene); const pv = renderer.getRenderTarget(); renderer.setRenderTarget(WARMUP.rt); try { renderer.compile(o, camera, scene); } finally { renderer.setRenderTarget(pv); } });
+      /* (1321: lookRender 1460 ms = +8 compiles on the first ride after a restore) compile() makes no SHADOW-DEPTH programs -- only a real render does: one, into
+         the 4 x 4 target, behind the hold (the shadow pass runs whatever the target) */
+      await wuFrame(); { const pv = renderer.getRenderTarget(); renderer.setRenderTarget(WARMUP.rt); try { renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera); } finally { renderer.setRenderTarget(pv); } } } catch (e) { console.warn('[ctx] staged restore', e); }
     finally { WARMUP.noDraw = false; WARMUP.hold = false; el.remove(); CTXL.holdMs = Math.round(performance.now() - t0); setTimeout(() => { try { _progsAt = null; PLOAD.fade = renderer.info.programs.length; } catch (e) {} }, 3000); /* '+N in play' re-based once the restore's own compiles are done */ } }
   const live = k => (CTXL.reg.get(k) || []).map(w => w.deref()).filter(Boolean);
   const byUrl = new Map(); for (const t of live('glb')) { const g = t.userData.gsrc; if (!g) continue; let L = byUrl.get(g[0]); if (!L) byUrl.set(g[0], L = []); L.push(t); }
@@ -1007,13 +1013,17 @@ async function ctxReload(fromLoss) { for (const f of CTXL.envRebuild) try { f();
         if (!nt || !nt.image) { CTXL.failed++; continue; } let im = nt.image; const sz = t.userData.shrunk;
         /* (1277, his MB jumped after a restore) a SHRUNK texture gets its pixels back at its shrunk size (the phone caps hold), not the full decode */
         if (sz && typeof createImageBitmap === 'function') { try { im = await createImageBitmap(im, { resizeWidth: sz[2], resizeHeight: sz[3], resizeQuality: 'high', premultiplyAlpha: 'none', imageOrientation: 'none' }); } catch (e) { im = nt.image; } }
-        t.image = im; t.needsUpdate = true; CTXL.reloaded++; } } catch (e) { CTXL.failed += list.length; console.warn('[ctx] reload failed', url); } }
+        t.image = im; t.needsUpdate = true; CTXL.reloaded++; if (fromLoss) { try { renderer.initTexture(t); } catch (e) {} if (performance.now() - (CTXL.sliceT || 0) > 8) { await wuFrame(); CTXL.sliceT = performance.now(); } } } }   /* (1321) uploaded one by one, a few ms a frame -- not all in the next frame (+157 uploads in one 10 s headless frame) */ catch (e) { CTXL.failed += list.length; console.warn('[ctx] reload failed', url); } }
   const byU = new Map(); for (const t of live('url')) { const im = t.image; if (!t.userData.turl || (typeof HTMLImageElement !== 'undefined' && im instanceof HTMLImageElement)) continue; let L = byU.get(t.userData.turl); if (!L) byU.set(t.userData.turl, L = []); L.push(t); }
   for (const [url, list] of byU) await new Promise(res => new THREE.ImageLoader().load(url, async im => { for (const t of list) { const ow = t.image && t.image.width, oh = t.image && t.image.height;
       /* (1277) a loader texture that had been made smaller (FX half sheets, the phone sky) keeps its smaller size: the fresh image is resized to it */
       /* (1300, his 'all the sprites are upside down': a flipY (loader) texture turned into a pre-flipped bitmap + flipY false -- WebKit's bitmap orientation
          did not match) a flipY texture never becomes a bitmap: the fresh <img> goes in as it is, flipY kept */
       if (!t.flipY && ow > 1 && im.width > ow && typeof createImageBitmap === 'function') { try { const bm = await createImageBitmap(im, { resizeWidth: ow, resizeHeight: oh, resizeQuality: 'high', premultiplyAlpha: 'none', imageOrientation: t.flipY ? 'flipY' : 'none' }); t.image = bm; t.flipY = false; t.needsUpdate = true; CTXL.reloaded++; continue; } catch (e) {} }
+      /* a flipY texture that had been made smaller (the FX half sheets) gets a canvas copy at its smaller size (orientation untouched), probed: a blank canvas
+         (iOS's canvas cap) keeps the full image instead (1321: the full images made the restored set bigger than before) */
+      if (t.flipY && ow > 1 && im.width > ow) { try { const cv = document.createElement('canvas'); cv.width = ow; cv.height = oh; const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, ow, oh);
+          const d = g.getImageData(0, 0, ow, oh).data; let ok = false; for (let i = 3; i < d.length; i += 4 * 97) if (d[i] > 0) { ok = true; break; } if (ok) { cv.userData = 'fxhalf'; t.image = cv; t.needsUpdate = true; CTXL.reloaded++; continue; } cv.width = cv.height = 0; } catch (e) {} }
       t.image = im; t.needsUpdate = true; CTXL.reloaded++; } res(); }, undefined, () => { CTXL.failed += list.length; res(); }));
   for (const f of CTXL.envRebuild) try { f(); } catch (e) {} /* again, now the sky's own pixels are back (it is the lighting's source) */
   try { model && model.traverse(o => { for (const m of o.material ? [].concat(o.material) : []) if (m) for (const k in m) if (m[k] && m[k].isTexture) m[k].userData.hp = null; }); } catch (e) {}
