@@ -208,3 +208,10 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
 - The grid warp (03b) kicks in. If GRID WARP is OFF, the mode is forced to PRX.mode (default SHEET, the cheapest that reads: lines bend under her shots) without saving it. WARP.gain is multiplied by PRX.gain (2.2), and the boosted rounds paint cyan (U.col). When the boost ends, the mode and gain go back.
 - Perf switches: PERFECT RELOAD FX ON / OFF, PRX WARP MODE (SHEET / REVEAL / MIX).
 - Debug: JAX.bbx.prxShoot(n, spread, pitch, slow), JAX.bbx.prxDemo(scale).
+- WEAPON WARP CHARACTER (ON default): whenever the grid warp is live (his mode, or the boost), each round paints its gun's colour (U.col, unless a power-up gave one) and wakes the sheet its own way:
+  - pistol cyan (stock wake)
+  - uzi / arc / auto rifle a busy jittering ripple (yellow / cyan / green)
+  - rifle a thin white-blue slice along the path
+  - minigun red thumps
+  - shotgun wide orange impact rings
+  Each round leaves an impact ring sized per gun. Rockets keep their blast rings.
