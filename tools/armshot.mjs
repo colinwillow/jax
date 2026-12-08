@@ -15,6 +15,7 @@ const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=sw
 const page = await browser.newPage({ viewport: { width: +(process.env.ARMW || 540), height: +(process.env.ARMH || 720) } });
 page.on('pageerror', e => console.log('pageerror:', e.message));
 page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') console.log('console:', m.text().slice(0, 300)); });
+if (process.env.ARMCHAR) await page.addInitScript(h => { try { localStorage.setItem('jax.char', h); } catch (e) {} }, process.env.ARMCHAR); /* (1405) the hero in the chamber */
 await page.goto(`http://localhost:${port}/index.html?${q}&x=${Date.now()}`);
 const CH = /sb=chamber/.test(q);
 if (CH) await page.waitForFunction(() => window.JAX && window.JAX.arms && window.JAX.arms.ACH && window.JAX.arms.ACH.arms.length > 0 && window.LOADDONE && !document.getElementById('load'), null, { timeout: 400000, polling: 250 });

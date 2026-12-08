@@ -16,7 +16,7 @@
 //    when a move lands (the 'clang' set, pitched down), the WELD crackle (band-passed noise, flickered).
 // Perf panel (MISC): ARMS ON/OFF, ARM STRIPS, ARM CABLES, ARM IDLE, ARM SOUND, ARM SPARKS, ARM SHADOWS, ARM DEMO (?sb=armlab: the bench).
 // API: RARM.make(kind, { at, yaw, parent, cableFrom }) -> arm; arm.play(steps); arm.reachNow(p); RARM.tick(dt) (10_update). Debug: window.JAX.arms.
-const RARM = { on: true, strips: true, cables: true, idle: true, sfx: true, sparks: true, shadows: false, list: [], err: 0, t: 0,
+const RARM = { clawGap: .012, onHero: true, on: true, strips: true, cables: true, idle: true, sfx: true, sparks: true, shadows: false, list: [], err: 0, t: 0,
   lab: /[?&]sb=armlab\b/.test(location.search), feedOff: false, feedOffOK: true, /* (1209) RARM.feedOff: the chamber owns each arm's long feed hose; we keep the two shoulder conduits */ row: /[?&]row=1\b/.test(location.search), box: /[?&]box=1\b/.test(location.search), irisB: /[?&]iris=1\b/.test(location.search), KINDS: ['claw', 'grip3', 'hand', 'drill', 'laser', 'ring'] };
 try { const o = JSON.parse(localStorage.getItem('jax.arms') || 'null'); if (o) for (const k of ['on', 'strips', 'cables', 'idle', 'sfx', 'sparks', 'shadows']) if (o[k] != null) RARM[k] = !!o[k]; } catch (e) {}
 function armsSave() { try { localStorage.setItem('jax.arms', JSON.stringify({ on: RARM.on, strips: RARM.strips, cables: RARM.cables, idle: RARM.idle, sfx: RARM.sfx, sparks: RARM.sparks, shadows: RARM.shadows })); } catch (e) {} }
@@ -192,6 +192,13 @@ function armTool(kind, tool, bones, parts, T, B) {
       parts.push([armXf(raSlab(.05, .045, .17, .3, .006), 0, -.09, .01, -.15), f, RAC.shell]);
       parts.push([armXf(raSlab(.04, .04, .13, .3, .006), 0, -.21, -.02, .45), f, RAC.shell2]);
       parts.push([armXf(raSlab(.03, .03, .06, .3, .004), 0, -.28, -.06, 1.0), f, RAC.dark]); }
+    /* (1405, Colin: "the three-prong claw's fingers pass THROUGH each other when they close") the close is CLAMPED from the fingers' own geometry: the largest
+       angle at which every vertex of a finger stays RARM.clawGap off the tool's axis (three fingers at 120 deg: their tips then just meet, never cross) */
+    { const f = T.fingers[0].b, piv = f.parent, vs = []; for (const [g, b] of parts) if (b === f) { const a = g.attributes.position; for (let i = 0; i < a.count; i++) vs.push(new THREE.Vector3().fromBufferAttribute(a, i)); }
+      const m = new THREE.Matrix4(), mp = new THREE.Matrix4().compose(piv.position, new THREE.Quaternion().setFromEuler(piv.rotation), new THREE.Vector3(1, 1, 1)), v = new THREE.Vector3(), q = new THREE.Quaternion(), e = new THREE.Euler();
+      const minR = ang => { e.set(ang, 0, 0); q.setFromEuler(e); m.compose(f.position, q, new THREE.Vector3(1, 1, 1)).premultiply(mp); let r = 1e9; for (const p0 of vs) { v.copy(p0).applyMatrix4(m); r = Math.min(r, Math.hypot(v.x, v.z)); } return r; };
+      let shut = T.fingers[0].open; for (let a = T.fingers[0].open; a <= .9; a += .01) { if (minR(a) < RARM.clawGap) break; shut = a; }
+      for (const F of T.fingers) F.shut = Math.min(F.shut, shut); T.clawShut = +shut.toFixed(3); T.clawMinR = +minR(T.fingers[0].shut).toFixed(4); }
     T.tip = .5; return; }
   if (kind === 'hand') { /* a five-finger hand (third on his sheet): a palm, four two-joint fingers + a thumb, curl to close */
     parts.push([armXf(raSlab(.2, .08, .2, .25, .01), 0, -.33, 0), tool, RAC.shell]);
@@ -391,11 +398,19 @@ function armNext(A) { A.cur = A.steps.shift() || null; A.st = 0; const S = A.cur
   if (S.go === 'release') armRelease(A, S.into);
   if (S.go === 'grip') { A.gripT = S.v != null ? S.v : 1; S.t = S.t || .25; }
   if (S.go === 'call') { try { S.f(A); } catch (e) {} } }
+/* (1405) where the tool stands to work on P (world): back off P along the line from the arm's mount axis to P, tilted down W.tilt -- the tool then points AT it
+   (A.app: the IK's approach angle in that plane) -> world point out */
+function armStandPt(A, W, P, out) { A.mount.updateMatrixWorld(); const Pl = A.mount.worldToLocal(_aSP.copy(P)), h = Math.hypot(Pl.x, Pl.z); if (h < .05) return out.copy(P).add(_aSP.set(0, W.d + W.g.r, 0));
+  const hx = Pl.x / h, hz = Pl.z / h, c = Math.cos(W.tilt), sn = Math.sin(W.tilt), k = W.d + W.g.r; W.app = Math.atan2(c, sn);
+  return A.mount.localToWorld(out.set(Pl.x - hx * c * k, Pl.y + sn * k, Pl.z - hz * c * k)); }
 function armRelease(A, into) { if (!A.held) return; (into || scene).attach(A.held); A.held = null; A.gripT = 0; armClunk(.5); }
 const easeIO = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
 function armStep(A, dt) { const S = A.cur; if (!S) { if (A.steps.length) armNext(A); return false; } S.dt = S.dt || 0; A.st += dt; const f = clamp(A.st / (S.t || .001), 0, 1);
   if (S.go === 'reach' || S.go === 'place' || S.go === 'retract') { const e = easeIO(f); A.tgt.lerpVectors(A.from, A.to, e); A.tgt.y += Math.sin(Math.PI * e) * (S.arc != null ? S.arc : .25);
     if (f >= 1) { if (S.go === 'place') armRelease(A, S.into); else armClunk(.35); armNext(A); } return true; }
+  if (S.go === 'weld' && S.seg) { const T = S.t || 1.6, Wd = S.seg; A.weld = 1; armWeldPt(Wd, A.st, _aBP); armStandPt(A, Wd, _aBP, _aBS); armLocal(A, _aBS, A.tgt); A.app = Wd.app;
+    A.burn = { W: Wd, P: _aBP.clone(), floor: S.floor, faint: A.kind !== 'laser' }; /* the beam itself: after the pose (armUpdate) */
+    if (A.st >= T) { A.weld = 0; A.burn = null; A.app = null; armNext(A); } return true; }
   if (S.go === 'weld') { const T = S.t || 1.6; A.weld = 1; const a = A.st * 11; A.tgt.copy(A.from); A.tgt.x += Math.cos(a) * .012; A.tgt.z += Math.sin(a * 1.3) * .012;
     armTipWorld(A, _aP); const at = S.at || _aP, beam = !!S.at && _aP.distanceTo(S.at) > .02; armFxBurn(_aP, at, beam, S.floor, null, A.kind !== 'laser'); /* the work laser / weld (AFX); welders: the faint beam */
     if (A.st >= T) { A.weld = 0; armNext(A); } return true; }
@@ -412,6 +427,9 @@ function armUpdate(A, dt) { const busy = armStep(A, dt); if (!busy && !A.cur && 
   for (let j = 0; j < 4; j++) { let d = A.qt[j] - A.q[j]; if (j === 0) d = Math.atan2(Math.sin(d), Math.cos(d)); /* yaw: the short way round */
     const acc = w * w * d - 2 * z * w * A.qv[j]; A.qv[j] += acc * dt; A.qv[j] = clamp(A.qv[j], -4, 4); A.q[j] += A.qv[j] * dt; sp = Math.max(sp, Math.abs(A.qv[j])); }
   A.roll += (A.rollT - A.roll) * (1 - Math.exp(-5 * dt)); A.grip += (A.gripT - A.grip) * (1 - Math.exp(-9 * dt)); armPose(A); A.speed = sp;
+  if (A.burn) { const Bn = A.burn; armTipWorld(A, _aBT); _aBD.copy(Bn.P).sub(_aBT); const L0 = _aBD.length(); _aBD.multiplyScalar(1 / Math.max(L0, 1e-4)); Bn.W.g.b0.getWorldPosition(_aRA); Bn.W.g.b1.getWorldPosition(_aRB);
+    const hit = armRayCapsule(_aBT, _aBD, _aRA, _aRB, Bn.W.g.r, _aBH, _aBN); if (!hit) { _aBH.copy(Bn.P); _aBN.copy(_aBD).negate(); } RARM.beamStat = { hit, len: +_aBT.distanceTo(_aBH).toFixed(3), bone: Bn.W.g.name, r: +Bn.W.g.r.toFixed(3) };
+    armFxBurn(_aBT, _aBH, true, Bn.floor, _aBN, Bn.faint); if (!A.weld) A.burn = null; }
   A.act += ((busy || A.weld ? 1 : 0) - A.act) * (1 - Math.exp(-4 * dt)); const U = A.gm.userData.U; U.uT.value = RARM.t; U.uAct.value = A.act; U.uOn.value = RARM.strips ? 1 : 0;
   if (A.cab.length) { A.root.updateMatrixWorld(); A.mount.updateMatrixWorld(); for (const C of A.cab) { const P = ACAB.P, b = C.i * 4;
       if (C.feed && RARM.feedOff) { ACAB.G[C.i].z = 0; for (let k = 0; k < 4; k++) P[b + k].set(0, -999, 0); C.go = 0; continue; } ACAB.G[C.i].z = C.r; /* (1209) the chamber draws the feed as its own chain */
@@ -781,12 +799,42 @@ function armClear(p, m = 0) { const C = ACH.cl; if (!C.ok) return p; const R = A
 function armClearArm(A) { const C = ACH.cl; if (!C.ok || !A.cw) return null; let push = null;
   for (let i = 1; i < 3; i++) { const a = A.cw[i], b = A.cw[i + 1]; for (let k = 0; k <= 4; k++) { const q = _aP.lerpVectors(a, b, k / 4), q0 = q.clone(); armClear(q, .1); if (q.distanceToSquared(q0) > 1e-6) { const d = q.sub(q0); if (!push || d.lengthSq() > push.lengthSq()) push = d.clone(); } } }
   return push; }
+/* (1405, Colin on the select-screen arms: "the LASER beams don't start at the arms' tool tips and don't land on the hero") THE HERO AS CAPSULES: per side, her
+   upper arm, forearm, thigh, shin + the spine, each a capsule round its bone segment, its radius MEASURED once per hero from her own skin (the median distance
+   of the verts riding that bone from the segment). The arms weld at a point on one of these that WANDERS along it; each frame, after the arm is posed, the
+   beam is cast from the tool tip toward that point and stops on the capsule's surface (the molten dot + sparks on its normal). Not RARM.capsules() (the
+   chamber's hoses still see only the arms). */
+const _aBP = new THREE.Vector3(), _aBS = new THREE.Vector3(), _aBT = new THREE.Vector3(), _aBD = new THREE.Vector3(), _aBH = new THREE.Vector3(), _aBN = new THREE.Vector3(), _aSP = new THREE.Vector3();
+const AHERO = { model: null, segs: { Left: [], Right: [] }, n: 0 };
+function armHeroSegs() { const sr = typeof selRoot !== 'undefined' ? selRoot : null; if (!sr) return null; let mdl = null; sr.traverse(o => { if (!mdl && o.isSkinnedMesh && !o.userData.xray) mdl = o; }); if (!mdl) return null;
+  if (AHERO.model === mdl) return AHERO.segs; AHERO.model = mdl; AHERO.segs = { Left: [], Right: [] };
+  const B = {}; sr.traverse(o => { if (!o.isBone) return; const k = o.name.replace(/^.*?(mixamorig[_:]?)/, '').replace(/^.*[:|]/, ''); if (!B[k]) B[k] = o; });
+  let sk = null; sr.traverse(o => { if (o.isSkinnedMesh && !o.userData.xray && (!sk || o.geometry.attributes.position.count > sk.geometry.attributes.position.count)) sk = o; });
+  const pairs = sd => [[sd + 'Arm', sd + 'ForeArm'], [sd + 'ForeArm', sd + 'Hand'], [sd + 'UpLeg', sd + 'Leg'], [sd + 'Leg', sd + 'Foot'], ['Spine', 'Spine2']];
+  sr.updateMatrixWorld(true); const v = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
+  const rad = (b0, b1) => { if (!sk) return .06; const bi = sk.skeleton.bones.indexOf(b0); if (bi < 0) return .06; b0.getWorldPosition(a); b1.getWorldPosition(b); const si = sk.geometry.attributes.skinIndex, sw = sk.geometry.attributes.skinWeight, n = sk.geometry.attributes.position.count, d = [];
+    for (let i = 0; i < n; i += 2) { let wb = 0, ib = -1; for (let c = 0; c < 4; c++) { const w = sw.getComponent(i, c); if (w > wb) { wb = w; ib = si.getComponent(i, c); } } if (ib !== bi) continue; sk.getVertexPosition(i, v); v.applyMatrix4(sk.matrixWorld); d.push(armSegDist(v, a, b)); }
+    if (d.length < 8) return .06; d.sort((x, y) => x - y); return clamp(d[Math.floor(d.length * .55)], .03, .2); };
+  for (const sd of ['Left', 'Right']) for (const [n0, n1] of pairs(sd)) { const b0 = B[n0], b1 = B[n1]; if (b0 && b1) AHERO.segs[sd].push({ b0, b1, r: rad(b0, b1), name: n0 }); }
+  AHERO.n++; return AHERO.segs; }
+function armSegDist(p, a, b) { const ab = _aSD.copy(b).sub(a), t = clamp(_aSD2.copy(p).sub(a).dot(ab) / Math.max(1e-8, ab.lengthSq()), 0, 1); return _aSD2.copy(a).addScaledVector(ab, t).distanceTo(p); }
+const _aSD = new THREE.Vector3(), _aSD2 = new THREE.Vector3(), _aRC = new THREE.Vector3(), _aRA = new THREE.Vector3(), _aRB = new THREE.Vector3();
+/* march from o along unit d onto the capsule (a, b, r): the hit point -> out (+ its normal -> nOut), or false */
+function armRayCapsule(o, d, a, b, r, out, nOut) { let t = 0; for (let k = 0; k < 48; k++) { _aRC.copy(o).addScaledVector(d, t); const s = armSegDist(_aRC, a, b) - r; if (s < .002) { out.copy(_aRC);
+      const ab = _aSD.copy(b).sub(a), u = clamp(_aSD2.copy(out).sub(a).dot(ab) / Math.max(1e-8, ab.lengthSq()), 0, 1); nOut.copy(out).sub(_aSD2.copy(a).addScaledVector(ab, u)).normalize(); return true; } t += s; if (t > 4) break; } return false; }
+/* the welding point this frame: on seg W.g at s (wandering), world -> out */
+function armWeldPt(W, t, out) { const s = clamp(W.s0 + W.sw * Math.sin(t * W.f + W.ph), .08, .92); W.g.b0.getWorldPosition(_aRA); W.g.b1.getWorldPosition(_aRB); return out.lerpVectors(_aRA, _aRB, s); }
 /* the points on her the arms work on (chamber-local: she stands on the deck at the origin, facing +z) */
 const ACHPTS = [[-.24, 1.38, .05], [.24, 1.38, .05], [-.32, 1.0, .1], [.32, 1.0, .1], [-.15, .95, .14], [.15, .95, .14], [0, 1.25, .16], [-.12, .5, .1], [.12, .5, .1]]; /* y above the deck */
 function armChamberWork(dt) { if (!ACH.work || ACH.drop || !ACH.arms.length) return; ACH.workT -= dt; if (ACH.workT > 0) return; ACH.workT = rand(2.2, 4.2);
   const A = ACH.arms[ACH.turn++ % ACH.arms.length]; if (A.cur || A.steps.length) return; const left = A.chamberId === 'arm.L' || A.chamberId === 'arm.BL';
   const P = ACHPTS.filter(p => (p[0] < 0) === left), q = P[Math.floor(Math.random() * P.length)], p = new THREE.Vector3(q[0] + (left ? -.16 : .16), q[1] + (ACH.deckY || .66), q[2] + (A.chamberId.length > 5 ? -.12 : .14));
   const W = ACH.g.localToWorld(p.clone()), near = ACH.g.localToWorld(p.clone().add(new THREE.Vector3(left ? -.2 : .2, .08, .05)));
+  const segs = RARM.onHero && A.kind !== 'drill' ? armHeroSegs() : null, side = segs && segs[left ? 'Left' : 'Right']; /* (1405) a bone of HERS on its side, the point wandering along it */
+  if (side && side.length) { const g = side[Math.floor(Math.random() * side.length)], Wd = { g, s0: rand(.3, .7), sw: rand(.12, .22), f: rand(.7, 1.3), ph: rand(0, 6.28), d: A.kind === 'laser' ? .3 : .08, tilt: A.kind === 'laser' ? .55 : .35 };
+    const fl = ACH.g.localToWorld(new THREE.Vector3(0, ACH.deckY || .82, 0)).y, P0 = armWeldPt(Wd, 0, new THREE.Vector3()), st0 = armStandPt(A, Wd, P0, new THREE.Vector3());
+    if (A.kind === 'laser') { A.play([{ go: 'reach', p: st0, arc: .2, app: .9 }, { go: 'weld', t: 1.8, seg: Wd, floor: fl }, { go: 'retract', t: 1.3 }]); return; }
+    A.play([{ go: 'reach', p: st0, arc: .25 }, { go: 'grip', v: .85, t: .25 }, { go: 'weld', t: 1.4, seg: Wd, floor: fl }, { go: 'grip', v: .1, t: .2 }, { go: 'retract', t: 1.3 }]); return; }
   if (A.kind === 'laser') { A.play([{ go: 'reach', p: near, arc: .2, app: .9 }, { go: 'weld', t: 1.6, at: W, floor: ACH.g.localToWorld(new THREE.Vector3(0, ACH.deckY || .82, 0)).y }, { go: 'retract', t: 1.3 }]); return; }
   if (A.kind === 'drill') { A.play([{ go: 'reach', p: near, arc: .2 }, { go: 'call', f: X => { X.spinV = 30; } }, { go: 'wait', t: 1.1 }, { go: 'call', f: X => { X.spinV = 0; } }, { go: 'retract', t: 1.3 }]); return; }
   const stand = W.clone().addScaledVector(near.clone().sub(W).normalize(), .07); /* the welders stand off a hand's width and burn a faint beam onto her */
@@ -804,4 +852,4 @@ function armHostPlay() { for (const o of [ACAB.mesh, ASPK.mesh, AFX.beam, AFX.do
 setTimeout(function hook() { if (typeof stageAnim === 'undefined') { setTimeout(hook, 100); return; } stageAnim.push(() => armChamberTick(Math.min(.05, typeof DBG !== 'undefined' && DBG.dt ? DBG.dt : 1 / 60))); }, 0);
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'ARM WORK ' + (ACH.work ? 'ON' : 'OFF'); lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ACH.work = !ACH.work; try { localStorage.setItem('jax.armwork', ACH.work ? '1' : '0'); } catch (er) {} lb(); }); perfRow('MISC', b);
-  if (window.JAX && window.JAX.arms) Object.assign(window.JAX.arms, { ACH, LBOX, IRIS }); }, 50);
+  if (window.JAX && window.JAX.arms) Object.assign(window.JAX.arms, { ACH, LBOX, IRIS, AHERO }); }, 50);
