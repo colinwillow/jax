@@ -309,8 +309,8 @@ const TBD = { on: (() => { try { return localStorage.getItem('jax.tbd') !== '0';
     { f: 'platform_machine', at: [[.28, 204, 58, 40, .9, .06, 0], [-1.62, 244, 86, 56, -.3, -.05, .04], [3.02, 282, 108, 62, 1.9, 0, .05], [1.05, 176, 44, 28, 0, .1, 0]] },
     { f: 'portal', at: [[.92, 298, 'G', 112, Math.PI, 0, 0], [-2.18, 338, 'G', 145, Math.PI, 0, 0]] },
     { f: 'cyber_ring', at: [[-1.02, 332, 120, 125, .3, .5, .2], [2.22, 252, 92, 72, -.4, -.3, .55], [-.12, 360, 170, 150, .1, 1.2, 0]] },
-    { f: './robot_01', at: [[-2.82, 330, 'G', 150, Math.PI, 0, 0]] },
-    { f: './mech_02', at: [[1.38, 318, 'G', 128, Math.PI, 0, 0]] },
+    { f: './robot_01', giant: true, at: [[-2.82, 330, 'G', 150, Math.PI, 0, 0]] },
+    { f: './mech_02', giant: true, at: [[1.38, 318, 'G', 128, Math.PI, 0, 0]] },
     { f: 'vehicles/jet', ship: true, at: [[0, 190, 78, 34], [3.1, 236, 104, 44]], sp: 7 } ] };
 TBD.g.name = 'tripo_backdrop'; scene.add(TBD.g);
 function tbdMat(map) { return new THREE.ShaderMaterial({ fog: false, side: THREE.DoubleSide, uniforms: { ...CYBU, uMap: { value: map }, uY0: { value: CYB.y0 } },
@@ -326,7 +326,10 @@ function tbdMat(map) { return new THREE.ShaderMaterial({ fog: false, side: THREE
       #include <colorspace_fragment>
     }` }); }
 const _tbM = new THREE.Matrix4(), _tbQ = new THREE.Quaternion(), _tbE = new THREE.Euler(), _tbP = new THREE.Vector3(), _tbS = new THREE.Vector3();
-setTimeout(() => { if (BACKDROP !== 'SKYLINE') return; for (const R of TBD.rows) libLoad(R.f, e => { const k = 1 / Math.max(e.size.x, e.size.y, e.size.z), m = new THREE.InstancedMesh(e.geo, tbdMat(e.map || null), R.at.length);
+/* (1340, his: the giant ROBOT "stands out -- the wrong colours, way too massive"; the mech is tan / olive too) the GIANTS are off by default, not even loaded:
+   perf LOOK: TRIPO GIANTS OFF / ON (jax.tbdgiants, next load). The rest keeps his cyan / magenta / dark palette */
+TBD.giants = (() => { try { return localStorage.getItem('jax.tbdgiants') === '1'; } catch (e) { return false; } })();
+setTimeout(() => { if (BACKDROP !== 'SKYLINE') return; for (const R of TBD.rows) if (!R.giant || TBD.giants) libLoad(R.f, e => { const k = 1 / Math.max(e.size.x, e.size.y, e.size.z), m = new THREE.InstancedMesh(e.geo, tbdMat(e.map || null), R.at.length);
     m.frustumCulled = false; m.renderOrder = -3; m.castShadow = m.receiveShadow = false; m.userData.noLook = true; const L = { R, m, k, e };
     R.at.forEach((a, i) => { if (R.ship) return; const [b, d, y, sz, yaw, tx, tz] = a, sc = sz * k, h = e.size.y * sc, yy = y === 'G' ? CYB.y0 + h / 2 - 2 : y;
       _tbP.set(Math.sin(b) * d, yy, Math.cos(b) * d); _tbE.set(tx, b + Math.PI + yaw, tz); m.setMatrixAt(i, _tbM.compose(_tbP, _tbQ.setFromEuler(_tbE), _tbS.setScalar(sc))); });
@@ -335,8 +338,10 @@ function tbdTick() { const G = TBD.g; G.visible = BACKDROP === 'SKYLINE' && TBD.
   let ox = -camera.position.x * TBD.par, oz = -camera.position.z * TBD.par; const dd = Math.hypot(ox, oz); if (dd > TBD.parMax) { ox *= TBD.parMax / dd; oz *= TBD.parMax / dd; } G.position.set(camera.position.x + ox, 0, camera.position.z + oz);
   for (const L of TBD.live) { if (!L.R.ship) continue; const R = L.R, T = CYB.t;   // the ships: slow loops round the city, a gentle bank + bob
     R.at.forEach((a, i) => { const [b0, d, y, sz] = a, w = R.sp / d * (i % 2 ? -1 : 1), b = b0 + T * w, sc = sz * L.k; _tbP.set(Math.sin(b) * d, y + 4 * Math.sin(T * .3 + i * 2), Math.cos(b) * d);
-      _tbE.set(.04 * Math.sin(T * .4 + i), b + (w > 0 ? Math.PI / 2 : -Math.PI / 2) + Math.PI, (w > 0 ? -1 : 1) * .12); L.m.setMatrixAt(i, _tbM.compose(_tbP, _tbQ.setFromEuler(_tbE), _tbS.setScalar(sc))); });
+      _tbE.set(.04 * Math.sin(T * .4 + i), b + (w > 0 ? Math.PI / 2 : -Math.PI / 2), (w > 0 ? -1 : 1) * .12);   /* (1340, his: 'the jets fly BACKWARDS') nose along the path (the model's nose is +z), banked INTO the turn */ L.m.setMatrixAt(i, _tbM.compose(_tbP, _tbQ.setFromEuler(_tbE), _tbS.setScalar(sc))); });
     L.m.instanceMatrix.needsUpdate = true; } }
 setTimeout(() => { if (typeof perfRow !== 'function' || BACKDROP !== 'SKYLINE') return; const b = document.createElement('button'), lb = () => b.textContent = 'TRIPO SKY PIECES ' + (TBD.on ? 'ON' : 'OFF') + (TBD.draws ? ' (' + TBD.draws + ' draws, ' + Math.round(TBD.tris / 1000) + 'k tris)' : ''); lb(); setTimeout(lb, 8000);
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TBD.on = !TBD.on; try { localStorage.setItem('jax.tbd', TBD.on ? '1' : '0'); } catch (er) {} lb(); }); perfRow('LOOK', b);
+  const g = document.createElement('button'), lg = () => g.textContent = 'TRIPO GIANTS (robot + mech) ' + (TBD.giants ? 'ON' : 'OFF') + ' -- next load'; lg();
+  g.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TBD.giants = !TBD.giants; try { localStorage.setItem('jax.tbdgiants', TBD.giants ? '1' : '0'); } catch (er) {} lg(); }); perfRow('LOOK', g);
   if (window.JAX) window.JAX.tbd = TBD; }, 0);
