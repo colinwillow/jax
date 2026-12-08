@@ -963,7 +963,7 @@ function tbotTick(dt) { if (!selecting) return; if (!TBOT.root) { tbotLoad(); re
   const D = camera.position.distanceTo(_tgcX), H = hpx / innerHeight * 2 * D * Math.tan(camera.fov * Math.PI / 360); TBOT.h = H; R.scale.setScalar(H / TBOT.hRaw * 1.0);
   let off = 0; if (TBOT.inT >= 0) { TBOT.inT += dt; const u = Math.min(1, TBOT.inT / .7); off = Math.pow(1 - u, 3); if (u >= 1) TBOT.inT = -1; }
   R.position.copy(_tgcX).add(new THREE.Vector3(1.4 * off * H * 2, (Math.sin(TBOT.t * 2) * .06 + 1.8 * off) * H, 0)); // his bob (the drawing's CSS bob), + the fly-in
-  R.lookAt(camera.position); R.rotateY(Math.sin(TBOT.t * .55) * .38 - .25); R.rotateX(Math.sin(TBOT.t * .8) * .06 + .08); // a slow sway, mostly facing her camera
+  if (innerWidth > innerHeight && model) { selRoot.getWorldPosition(_tgaX); _tgaX.y += 1.2; _tgbX.copy(camera.position).lerp(_tgaX, .4); R.lookAt(_tgbX); R.rotateY(Math.sin(TBOT.t * .55) * .16); } /* (1321) landscape: it turns toward her + the camera (a gentle sway), part of the picture */ else { R.lookAt(camera.position); R.rotateY(Math.sin(TBOT.t * .55) * .38 - .25); } R.rotateX(Math.sin(TBOT.t * .8) * .06 + .08); // a slow sway, mostly facing her camera
   for (const P of TBOT.parts) if (P.arm && TBOT.blowT < 0) P.m.rotation.z = Math.sin(TBOT.t * 2 + .6) * .12 * P.arm; // the claws swing with the bob
   if (TBOT.light) TBOT.light.intensity = TBOT.blowT >= 0 ? 0 : (.9 + .3 * Math.sin(TBOT.t * 9) * Math.sin(TBOT.t * 2.3) + (Math.random() < .015 ? -.7 : 0)) * .22; // a flicker
   { const top = !!(typeof TBAY !== 'undefined' && TBAY.off); if (TBOT.top !== top) { TBOT.top = top; R.traverse(o => { if (!o.isMesh) return; o.renderOrder = top ? 10000 : 0; for (const m of [].concat(o.material)) { if (m.userData.op0 === undefined) m.userData.op0 = m.transparent; m.transparent = top || m.userData.op0; m.needsUpdate = true; } }); } } /* (1187) in the CHAMBER the logo draws last (9999, no depth test): the bot joins the transparent pass after it, so it sits ON the logo, never under it */
@@ -1633,7 +1633,7 @@ function rmenuSet(at, instant) { const R = RING; for (const s of R.segs) { R.roo
   R.theta = R.target = 0; R.omega = 0; R.st = 'idle'; R.det = 0; }
 function rmenuFront() { const n = RING.n, i = ((Math.round(RING.theta / RING.span) % n) + n) % n; return i < RING.items.length ? i : -1; }
 function rmenuClick(heavy) { if (heavy) { tsfx('latch'); return; } const now = performance.now() / 1000; if (now - RING.tickT < .035) return; RING.tickT = now; tsfx('rclick', Math.abs(RING.omega)); }
-function rmenuTick(dt) { try { backfTick(); } catch (e) {} if (FLOW.el && document.body.classList.contains('flowfighter')) { const row = document.querySelector('#select .row'), r = row && row.getBoundingClientRect(); if (r && r.height) { FLOW.el.style.top = Math.round(innerWidth > innerHeight ? r.bottom + 6 : r.top - FLOW.el.offsetHeight - 6) + 'px'; /* landscape: the name row sits by the logo -> the title goes UNDER it */ FLOW.el.style.left = Math.round(r.left + r.width / 2) + 'px'; } } /* (1120) the title sits right ABOVE the hero's name row: never over the logo or her */
+function rmenuTick(dt) { try { backfTick(); } catch (e) {} if (FLOW.el && document.body.classList.contains('flowfighter')) { const row = document.querySelector('#select .row'), r = row && row.getBoundingClientRect(); if (r && r.height) { if (innerWidth > innerHeight) { FLOW.el.style.top = FLOW.el.style.left = ''; } /* (1321) landscape: the CSS left panel places it, under the logo */ else { FLOW.el.style.top = Math.round(r.top - FLOW.el.offsetHeight - 6) + 'px'; FLOW.el.style.left = Math.round(r.left + r.width / 2) + 'px'; } } } /* (1120) the title sits right ABOVE the hero's name row: never over the logo or her */
   if (selecting !== FLOW.was) { FLOW.was = selecting; if (selecting && FLOW.steps) flowStart(); else flowUi(); } const R = RING, want = R.on && selecting && !(typeof MM !== 'undefined' && MM.at) && !(typeof LOCK !== 'undefined' && LOCK.open) && !(FLOW.steps && FLOW.step !== 'mode');
   document.body.classList.toggle('ringmenu', R.on && selecting); if (!want) { if (R.root) R.root.visible = false; if (R.chev) for (const c of R.chev) c.style.display = 'none'; return; } if (!R.root) rmenuBuild(); const root = R.root; root.visible = true; dt = Math.min(dt, .05);
   // the spin: coast -> snap, a click per slot
@@ -2284,6 +2284,39 @@ function hudCleanSet(on) { HUDC.on = on; try { localStorage.setItem('jax.hudclea
     const S = rec.def.skins, d = +b.dataset.d; let i = rec.skin || 0; for (let k = 0; k < S.length; k++) { i = (i + d + S.length) % S.length; if (skinOwned(S[i])) break; } /* (SKIN DROP-IN) only the ones she owns */
     skinSet(charId, i); try { sfxSet('ui', .5, 1.1, 1.2); } catch (er) {} shown = ''; draw(); });
   (function loop() { requestAnimationFrame(loop); if (selecting) try { draw(); } catch (e) {} })(); }
+
+// ---------------------------------------------------------------- (1321, his on 1317 iPhone LANDSCAPE: "in wide screen everything is all messed up") CHOOSE YOUR FIGHTER, WIDE:
+// the sides of the wide screen hold the info, the hero stands framed in the middle --
+//   LEFT panel (clear of the safe area + the left HUD column): the CYANIDE logo, CHOOSE YOUR FIGHTER under it
+//   the hero arrows on EITHER SIDE OF HER at mid-height (inner edges 16vw off centre)
+//   RIGHT panel: her name card (the DOM card, compact; the big 3-D plinth card is off in landscape: 08e) or her name, top right; the SKIN picker lower right
+//   SELECT stays bottom centre. Portrait is untouched (every rule is landscape + flowfighter only). Perf DEBUG readout: "select overlap N px" -- the worst overlap
+//   (the smaller side of the largest intersection) among the logo, the title, the arrows, the name / card, the skin picker and the hero's screen box
+{ const st = document.createElement('style'); st.textContent = `@media (orientation: landscape) {
+    body.flowfighter #select .row { left: 0 !important; top: 0 !important; right: 0 !important; bottom: 0 !important; width: auto !important; transform: none !important; display: block !important; pointer-events: none; }
+    body.flowfighter #selprev, body.flowfighter #selnext { position: absolute !important; top: 46% !important; margin: 0 !important; }
+    body.flowfighter #selprev { left: 32vw !important; translate: -100% -50%; } body.flowfighter #selnext { left: 68vw !important; translate: 0 -50%; }
+    body.flowfighter:not(.namecard) #selname { position: absolute !important; right: calc(env(safe-area-inset-right) + 3vw); top: 14%; width: 26vw; min-width: 0; font-size: clamp(18px, 3vw, 28px); text-align: center; }
+    body.flowfighter #selcard { position: absolute !important; right: calc(env(safe-area-inset-right) + 3vw) !important; left: auto !important; top: 9% !important; width: min(26vw, 52vh, 300px) !important; visibility: visible !important; }
+    body.flowfighter #selskin { left: auto !important; right: calc(env(safe-area-inset-right) + 2vw) !important; top: 64% !important; transform: none !important; }
+    body.flowfighter #selskin span { min-width: 104px; } body.flowfighter #selskin button { width: 42px; height: 38px; }
+    body.flowfighter #select .title { left: calc(env(safe-area-inset-left) + 64px) !important; right: auto !important; top: 4% !important; width: min(26vw, 46vh, 300px) !important; transform: none !important; margin: 0 !important; animation: none !important; }
+    body.flowfighter #flowtitle { left: calc(env(safe-area-inset-left) + 64px) !important; top: calc(4% + min(26vw, 46vh, 300px) * .394 + 10px) !important; transform: none !important; align-items: flex-start; }
+    body.flowfighter #flowtitle b { font-size: clamp(13px, 2.2vw, 20px); }
+  }`; document.head.appendChild(st); }
+const SELOV = { n: 0, worst: '' };
+function selOverlap() { const R = []; const add = (name, el) => { if (!el) return; const cs = getComputedStyle(el); if (cs.display === 'none' || cs.visibility === 'hidden') return; const r = el.getBoundingClientRect(); if (r.width < 4 || r.height < 4) return; R.push([name, r.left, r.top, r.right, r.bottom]); };
+  add('logo', document.querySelector('#select .title')); add('title', FLOW.el && FLOW.el.querySelector('b')); add('prev', document.getElementById('selprev')); add('next', document.getElementById('selnext'));
+  add('name', document.getElementById('selname')); add('card', document.getElementById('selcard')); add('skin', document.getElementById('selskin'));
+  if (model && model.visible) { const v = new THREE.Vector3(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;   /* her screen box from her SKINNED vertices as posed (a sample), not the bind-pose bounds */
+    model.traverse(o => { if (!o.isSkinnedMesh || !o.visible || o.userData.xray || !o.geometry || !o.geometry.attributes.position) return;   /* her body (skinned meshes): not the aim / FX helpers her rig carries */ const n = o.geometry.attributes.position.count, st = Math.max(1, Math.floor(n / 600));
+      for (let i = 0; i < n; i += st) { o.getVertexPosition(i, v); v.applyMatrix4(o.matrixWorld).project(camera); if (v.z > 1) continue; const x = (v.x * .5 + .5) * innerWidth, y = (-v.y * .5 + .5) * innerHeight; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } });
+    if (x1 > x0) R.push(['hero', x0, y0, x1, y1]); }
+  let n = 0, worst = ''; for (let i = 0; i < R.length; i++) for (let j = i + 1; j < R.length; j++) { const a = R[i], c = R[j], w = Math.min(a[3], c[3]) - Math.max(a[1], c[1]), h = Math.min(a[4], c[4]) - Math.max(a[2], c[2]); if (w > 0 && h > 0) { const m = Math.min(w, h); if (m > n) { n = m; worst = a[0] + '/' + c[0]; } } }
+  SELOV.n = Math.round(n); SELOV.worst = worst; SELOV.rects = R.map(r => [r[0], ...r.slice(1).map(Math.round)]); return SELOV; }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const d = document.createElement('div'); d.style.cssText = 'color:#cff;font:800 10px system-ui,sans-serif;padding:3px 0'; perfRow('DEBUG', d);
+  setInterval(() => { if (!selecting || !document.body.classList.contains('flowfighter')) { d.textContent = 'select overlap: (on CHOOSE YOUR FIGHTER)'; return; } try { const o = selOverlap(); d.textContent = 'select overlap ' + o.n + ' px' + (o.n ? ' (' + o.worst + ')' : ''); } catch (e) {} }, 600);
+  if (window.JAX) window.JAX.selOverlap = selOverlap; }, 0);
 
 // ---------------------------------------------------------------- (860) HERO MEMORY (his crash on 858: "it blanked, went white, then the game reset" = iOS killed the tab;
 // the page never reloads itself). Every hero in the roster used to load at the title and stay resident: 9 heroes = ~206 MB of GPU texture (2048^2, ~22 MB each)
