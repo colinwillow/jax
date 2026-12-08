@@ -47,9 +47,9 @@ Every spoken line and vocal sound in CYANIDE, in one list. Each one is to be gen
 | `ann_lose_1` | Defeat. | low, grave, not mocking, ~0.8 s |
 | `ann_lose_2` | Round over. | neutral, final, ~0.9 s |
 | `ann_last_1` | Last hero standing! | dramatic, building, ~1.4 s |
-| `ann_choose_1` | Choose your baddie! | huge, hyped arcade announcer shout, ~1.3 s |
-| `ann_choose_2` | Choose your baddie! | booming, drawn-out and dramatic, ~1.5 s |
-| `ann_choose_3` | Choose your baddie! | excited, punchy and fast, ~1.1 s (THE PICK, build 1376+: copied to vo_an_choose.mp3 for the CHOOSE YOUR BADDIE screen; was "Choose your fighter" take 2) |
+| `ann_choose_1` | Who's your daddy? | huge, hyped arcade announcer shout, ~1.3 s (THE PICK, build 1409+: copied to vo_an_choose.mp3 for the WHO'S YOUR DADDY? screen; before: "Choose your baddie" / "Choose your fighter") |
+| `ann_choose_2` | Who's your daddy? | booming, drawn-out and dramatic, ~1.5 s |
+| `ann_choose_3` | Who's your daddy? | excited, punchy and fast, ~1.1 s |
 | `ann_last_2` | One left! | tense, urgent, ~0.7 s |
 
 ### 1.3 ROBUGS waves (05p_robugs: `rbgWave` toasts "WAVE n" / "WAVE n CLEARED" / boss "A ROBOT IS COMING", `rbgOver`)
