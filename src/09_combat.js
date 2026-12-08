@@ -920,6 +920,8 @@ function aimDbg() { const P = player, wr = handBone(); let tr = ''; if (0) try {
 const LGFIX = { on: (() => { try { return localStorage.getItem('jax.lgfix') !== '0'; } catch (e) { return true; } })() }; /* perf PLAYER & MOVES: LONG GUN AIM FIX */
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'LONG GUN AIM FIX ' + (LGFIX.on ? 'ON (full, every frame)' : 'OFF (old eased, 80 deg)'); lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); LGFIX.on = !LGFIX.on; try { localStorage.setItem('jax.lgfix', LGFIX.on ? '1' : '0'); } catch (er) {} lb(); }); perfRow('PLAYER & MOVES', b); }, 0);
+/* (debug, headless pose checks) the held gun's barrel in WORLD, as aimChest / aimDown measure it: JAX.barrelW() -> [x, y, z] */
+setTimeout(() => { if (window.JAX) window.JAX.barrelW = () => { const wr = handBone(); if (!wr || !model) return null; model.updateMatrixWorld(true); const v = new THREE.Vector3(); if (!(gripPis() && gripBarrel('Right', v))) wrBarrel(wr, v); return v.normalize().toArray(); }; }, 0);
 function aimChest() {
   const P = player, wr = handBone(), dt = P.dtLast || .016;
   const on = (P.holdUp || P.downT > 0) && spine2 && wr && !(P.swapT < SWAP.half * 2) && (((weapon() === 'pistol' || weapon() === 'uzi') /* (build 824) the uzi's barrel turned onto her heading too (it pointed 40 deg left) */ && PISTOL.glb && !pick.visible) || P.posedRpg || (isLong() && P.posed && !pick.visible));
