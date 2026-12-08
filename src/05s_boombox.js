@@ -642,26 +642,38 @@ const _tsA = new THREE.Vector3(), _tsB = new THREE.Vector3(), _tsV = new THREE.V
 /* START+RING (Colin, Dec 8: "show the BEGINNING and the END, not the middle"): the first ~1.6 m of the TRUE trajectory from her hand as a tapering ribbon
    (fading to nothing) with a small arrowhead at its tip, and a LANDING RING where the stepped path really hits (a roof, a block, the street); nothing between */
 const THG = { n: 14, len: 1.7, rib: null, head: null, ring: null };
-function thgBuild() { if (THG.rib) return; const n = THG.n, pos = new Float32Array((n + 1) * 2 * 3), col = new Float32Array((n + 1) * 2 * 3), idx = [];
-  for (let i = 0; i < n; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(idx);
-  const m = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
-  THG.rib = new THREE.Mesh(g, m); THG.rib.frustumCulled = false; THG.rib.renderOrder = 4; THG.rib.visible = false; scene.add(THG.rib);
-  THG.head = new THREE.Mesh(new THREE.ConeGeometry(.08, .2, 10).translate(0, .1, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffe6a0).multiplyScalar(1.4), toneMapped: false, transparent: true, opacity: .7, depthWrite: false })); THG.head.renderOrder = 4; THG.head.visible = false; scene.add(THG.head);
-  THG.ring = new THREE.Mesh(new THREE.RingGeometry(.42, .55, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffd070).multiplyScalar(1.5), toneMapped: false, transparent: true, opacity: .85, depthWrite: false })); THG.ring.renderOrder = 8; THG.ring.visible = false;
-  const dot = new THREE.Mesh(new THREE.RingGeometry(.06, .11, 14).rotateX(-Math.PI / 2), THG.ring.material); THG.ring.add(dot); scene.add(THG.ring); }
+function thgBuild() { if (THG.rib) return; const n = THG.n;
+  /* (1331, his: 'it looks like primitive objects thrown together') THE OLD GUIDE'S OWN LOOK: the start piece is a strip with the old arc's shader (05 ribbonMat:
+     the soft-edged strip of flowing beads, additive, its colour + clock shared), faded out along its length; the ring is a clone of the old landing reticle
+     (05 reticle: the turning segments, ticks, pulse, core); the arrowhead a soft chevron drawn in the same light. No cones, no tubes, no balls. */
+  const RU = typeof ribbonMat !== 'undefined' ? ribbonMat.uniforms : { uT: { value: 0 }, uC: { value: new THREE.Color(0x7dffd8) } };
+  const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide, uniforms: { uT: RU.uT, uC: RU.uC, uLen: { value: THG.len } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `uniform float uT, uLen; uniform vec3 uC; varying vec2 vUv;
+      void main(){ float edge = 1. - smoothstep(.35, 1., abs(vUv.y)); float s = vUv.x * uLen / ${(typeof NG !== 'undefined' ? NG.beadLen : .5).toFixed(2)} - uT * ${(typeof NG !== 'undefined' ? NG.beadSpeed : 2).toFixed(2)}; float f = fract(s);
+        float bead = smoothstep(0., .18, f) * (1. - smoothstep(.45, .7, f)); float fade = smoothstep(0., .1, vUv.x) * pow(1. - vUv.x, 1.3);
+        gl_FragColor = vec4(uC * (1.2 + bead * .8), edge * (.35 + .65 * bead) * fade); }` });
+  THG.rib = new THREE.Mesh(stripGeo(n + 1), mat); THG.rib.frustumCulled = false; THG.rib.renderOrder = 6; THG.rib.visible = false; scene.add(THG.rib);
+  const chev = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide, uniforms: { uT: RU.uT, uC: RU.uC },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `uniform float uT; uniform vec3 uC; varying vec2 vUv;
+      float seg(vec2 p, vec2 a, vec2 b){ vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0., 1.); return length(pa - ba * h); }
+      void main(){ float d = min(seg(vUv, vec2(-.7, -.25), vec2(0., .45)), seg(vUv, vec2(.7, -.25), vec2(0., .45))); float core = 1. - smoothstep(.04, .12, d), halo = (1. - smoothstep(.1, .35, d)) * .35;
+        float pulse = .8 + .2 * sin(uT * 6.); gl_FragColor = vec4(uC * (1.3 + core * .6), (core + halo) * .55 * pulse); }` });
+  THG.head = new THREE.Mesh(new THREE.PlaneGeometry(.26, .26), chev); THG.head.renderOrder = 6; THG.head.visible = false; THG.head.frustumCulled = false; scene.add(THG.head);
+  THG.ring = typeof reticle !== 'undefined' ? reticle.clone() : new THREE.Mesh(new THREE.RingGeometry(.42, .55, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd070 })); THG.ring.visible = false; scene.add(THG.ring); }
 const _tgP = new THREE.Vector3(), _tgQ = new THREE.Vector3(), _tgT = new THREE.Vector3(), _tgS = new THREE.Vector3(), _tgC = new THREE.Vector3();
 function thgHide() { if (THG.rib) THG.rib.visible = THG.head.visible = THG.ring.visible = false; }
 /* a, v, g: the start + launch velocity + gravity; draws the start ribbon + the arrowhead, steps the whole path for the impact -> the ring */
-function thgDraw(a, v, g) { thgBuild(); const n = THG.n, P = THG.rib.geometry.attributes.position.array, C = THG.rib.geometry.attributes.color.array, cam = camera.position, sp = Math.max(.5, v.length());
+function thgDraw(a, v, g) { thgBuild(); const n = THG.n, P = THG.rib.geometry.attributes.position.array, cam = camera.position, sp = Math.max(.5, v.length());
   const dtL = THG.len / sp / n; for (let i = 0; i <= n; i++) { const t = i * dtL; _tgP.set(a.x + v.x * t, a.y + v.y * t - .5 * g * t * t, a.z + v.z * t); _tgT.set(v.x, v.y - g * t, v.z).normalize(); _tgC.subVectors(cam, _tgP).normalize(); _tgS.crossVectors(_tgT, _tgC).normalize();
-    const w = .075 * (1 - .5 * i / n), f = Math.pow(1 - i / n, 1.2) * 1.8; for (let s2 = 0; s2 < 2; s2++) { const k = (i * 2 + s2) * 3, sg = s2 ? 1 : -1; P[k] = _tgP.x + _tgS.x * w * sg; P[k + 1] = _tgP.y + _tgS.y * w * sg; P[k + 2] = _tgP.z + _tgS.z * w * sg; C[k] = f; C[k + 1] = .88 * f; C[k + 2] = .5 * f; }
-    if (i === n) { THG.head.position.copy(_tgP); THG.head.quaternion.setFromUnitVectors(_tsY, _tgT); } }
-  THG.rib.geometry.attributes.position.needsUpdate = true; THG.rib.geometry.attributes.color.needsUpdate = true; THG.rib.visible = THG.head.visible = true;
+    const w = .11 * (1 - .45 * i / n); for (let s2 = 0; s2 < 2; s2++) { const k = (i * 2 + s2) * 3, sg = s2 ? 1 : -1; P[k] = _tgP.x + _tgS.x * w * sg; P[k + 1] = _tgP.y + _tgS.y * w * sg; P[k + 2] = _tgP.z + _tgS.z * w * sg; }
+    if (i === n) { /* the chevron faces the camera, pointing along the path */ THG.head.position.copy(_tgP); const z = _tgC.clone(), x = _tgS.clone(), y = _tgT.clone(); THG.head.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, new THREE.Vector3().crossVectors(x, y).normalize())); } }
+  THG.rib.geometry.attributes.position.needsUpdate = true; THG.rib.visible = THG.head.visible = true;
   // the impact: step the true path (blocks / boxes / roofs / the street); the ring sits flat on that top
   let hit = null; _tgP.copy(a); _tgQ.copy(v); for (let i = 0; i < 160; i++) { _tgQ.y -= g * .025; const px = _tgP.x, py = _tgP.y, pz = _tgP.z; _tgP.addScaledVector(_tgQ, .025);
     const fl = typeof floorBelow === 'function' ? floorBelow(_tgP.x, _tgP.z, py + .3) : 0; if (_tgP.y <= fl || (typeof solidAt === 'function' && solidAt(_tgP))) { const top = typeof floorBelow === 'function' ? floorBelow(_tgP.x, _tgP.z, Math.max(py, _tgP.y) + .3) : fl; hit = _tgC.set(_tgP.x, top, _tgP.z); break; } }
-  if (hit) { THG.ring.position.set(hit.x, hit.y + .05, hit.z); THG.ring.visible = true; } else THG.ring.visible = false; }
+  if (hit) { THG.ring.position.set(hit.x, hit.y + .06, hit.z); if (typeof reticle !== 'undefined') THG.ring.scale.copy(reticle.scale); THG.ring.visible = true; } else THG.ring.visible = false; }
 function thsDraw(held) { if (THS.guide !== 'START') thgHide(); const A = thsArrow(); if (!THS.line || !held) { A.visible = false; thgHide(); return; } let tgt = null; try { tgt = gb && gb.sling ? gbTarget(gb) : (typeof TPS !== 'undefined' && TPS.tgt && typeof qnTarget === 'function' ? qnTarget(new THREE.Vector3()) : null); } catch (e) {}
   if (!tgt) { A.visible = false; thgHide(); return; } try { const hb = typeof handBone === 'function' && handBone(); if (hb) hb.getWorldPosition(_tsA); else _tsA.copy(player.pos).y += 1.4; } catch (e) { _tsA.copy(player.pos).y += 1.4; }
   throwVel(_tsA, tgt, _tsV); if (THS.guide === 'START') { A.visible = false; thgDraw(_tsA, _tsV, typeof NADE_G !== 'undefined' ? NADE_G : 24); if (typeof ribbon !== 'undefined') { ribbon.visible = false; if (typeof ribShadow !== 'undefined') ribShadow.visible = false; } if (typeof mark !== 'undefined') mark.visible = false; return; }
@@ -676,7 +688,8 @@ setTimeout(() => {
     const P = player, held = typeof gb !== 'undefined' && gb && gb.stick && !gb.air && !selecting && !!model && !P.kd; try { SSG.g.visible = false; } catch (e) {}
     SLSHOT.live = !!(held && gb.sling); SLSHOT.whip = null; THS.w += ((held ? 1 : 0) - THS.w) * Math.min(1, dt * (held ? 14 : 8));
     if (held && gb.sling) { const l = Math.hypot(gb.kx, gb.ky), ang = l > 4 ? Math.atan2(-gb.kx, gb.ky) : 0, a = camYaw - ang; SLSHOT.dir.set(Math.sin(a), 0, Math.cos(a)); SLSHOT.e = ssEase(ssPull(gb.kx, gb.ky)); }
-    const k = THS.w * (.45 + .55 * (held && gb.sling ? SLSHOT.e : .6)); if (k > .01 && typeof B !== 'undefined' && !(typeof BIKE !== 'undefined' && BIKE.ride) && !(typeof JETV !== 'undefined' && JETV.ride)) { const sp = [B.Spine1 || B.Spine, B.Spine2].filter(Boolean); for (const b of sp) b.rotateY(-THS.twist * k / sp.length); }
+    const k = THS.w * (.45 + .55 * (held && gb.sling ? SLSHOT.e : .6)); THS.pose = { w: THS.w, k, held: !!held, sling: !!(held && gb.sling), pull: SLSHOT.e || 0, dir: SLSHOT.dir }; /* (1331) the QB stance layer's input */
+    if (typeof THS.poseHook === 'function') { try { THS.poseHook(THS.pose, dt); } catch (e) { if (!THS.hookErr) { THS.hookErr = 1; console.warn('throw pose hook', e); } } } else if (k > .01 && typeof B !== 'undefined' && !(typeof BIKE !== 'undefined' && BIKE.ride) && !(typeof JETV !== 'undefined' && JETV.ride)) { const sp = [B.Spine1 || B.Spine, B.Spine2].filter(Boolean); for (const b of sp) b.rotateY(-THS.twist * k / sp.length); }
     thsDraw(held); })(slingTick);
   // RELEASE: the real throw (the clip), launched at its release frame on the pull's loft
   if (typeof slingRelease === 'function') slingRelease = (sr => function (G) { if (!THS.on || !G || !G.sling) return sr.apply(this, arguments);
@@ -697,6 +710,9 @@ function thsTick() { if (THS.relE != null && !player.nadePend && !(typeof gb !==
 //   round the natural landing point; RELEASE = the bomb drops with the velocity that lands it on the ring. Perf: JET DROP AIM ON / OFF.
 const VDROP = { on: (() => { try { return localStorage.getItem('jax.vdrop') !== '0'; } catch (e) { return true; } })(), hold: .18, far: 22, p: null, ring: null, tgt: new THREE.Vector3(), n: 0 };
 THS.aim = (() => { try { return localStorage.getItem('jax.thaim') === 'DIRECT' ? 'DIRECT' : 'SLINGSHOT'; } catch (e) { return 'SLINGSHOT'; } })();
+setTimeout(() => { if (typeof gbAimInput === 'function') gbAimInput = (ga => function () { const r = ga.apply(this, arguments); try { if (THS.on && THS.aim === 'SLINGSHOT' && gb && gb.stick && !gb.sling && typeof airArcOn === 'function' && airArcOn() && typeof SLSHOT !== 'undefined') {
+    /* (1331, his 'in the air it doesn't rotate like on the ground') the air hold turns like the ground pull: past the side edge, toward the throw (pulled left = the view swings right), faster further out */
+    const sx = clamp(gb.kx / GBTN.R, -1, 1), a = Math.abs(sx), E = SLSHOT.edge * .6; input.turn = a > E ? -Math.sign(sx) * Math.min(1, Math.pow((a - E) / (1 - E), CTRL.curve) * SLSHOT.edgeK) : 0; } } catch (e) {} return r; })(gbAimInput); }, 0);
 setTimeout(() => { if (typeof gbTarget === 'function') gbTarget = (gt => function (G, dt) { try { if (THS.aim === 'SLINGSHOT' && G && !G.sling && typeof airArcOn === 'function' && airArcOn()) return gt.call(this, Object.assign({}, G, { ky: -G.ky }), dt); } catch (e) {} return gt.apply(this, arguments); })(gbTarget); }, 0);
 function vdRing() { if (VDROP.ring) return VDROP.ring; const m = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.4, 36).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff3aa0).multiplyScalar(1.6), toneMapped: false, transparent: true, opacity: .85, depthWrite: false }));
   const c = new THREE.Mesh(new THREE.RingGeometry(.12, .22, 16).rotateX(-Math.PI / 2), m.material); m.add(c); m.renderOrder = 8; m.visible = false; scene.add(m); return (VDROP.ring = m); }
@@ -715,7 +731,7 @@ for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, e => { con
   if (typeof jvBombDrop !== 'function' || !jvBombDrop()) return; if (!t) return;
   const J = JETV, b = J.bombs.find(x => x.live && x.age === 0) || J.bombs.filter(x => x.live).at(-1); if (!b) return; const p = b.m.position, vy = b.v.y, dy = p.y - t.y, tt = (vy + Math.sqrt(Math.max(0, vy * vy + 36 * Math.max(.1, dy)))) / 18;
   b.v.x = (t.x - p.x) / tt; b.v.z = (t.z - p.z) / tt; VDROP.n++; }, { capture: true });
-function vdTick() { const V = VDROP.p; if (!V || !vdOn()) { if (VDROP.ring) VDROP.ring.visible = false; if (VDROP.drew) { VDROP.drew = false; thgHide(); } if (V && !vdOn()) VDROP.p = null; return; } const held = (performance.now() - V.t0) / 1000 > VDROP.hold || Math.hypot(V.kx, V.ky) > 14; const R = vdRing(); if (!held) { R.visible = false; return; } VDROP.drew = true;
+function vdTick() { const V = VDROP.p; if (V && vdOn() && typeof SLSHOT !== 'undefined') { try { const sx = V.kx / (typeof ssRange === 'function' ? ssRange() : 200), a = Math.abs(sx), E = SLSHOT.edge; if (a > E) camYaw += -Math.sign(sx) * Math.min(1, Math.pow((a - E) / (1 - E), CTRL.curve) * SLSHOT.edgeK) * CTRL.rate * (player.dtLast || .016) * camTurnDir(); } catch (e) {} } if (!V || !vdOn()) { if (VDROP.ring) VDROP.ring.visible = false; if (VDROP.drew) { VDROP.drew = false; thgHide(); } if (V && !vdOn()) VDROP.p = null; return; } const held = (performance.now() - V.t0) / 1000 > VDROP.hold || Math.hypot(V.kx, V.ky) > 14; const R = vdRing(); if (!held) { R.visible = false; return; } VDROP.drew = true;
   const t = vdAim(); if (!t) return; R.position.set(t.x, t.y + .07, t.z); R.visible = true; try { if (JETV.mark) JETV.mark.visible = false; } catch (e) {}
   if (THS.guide === 'START') { /* the bomb's own start: from the bay, the velocity the release will give it */ const J = JETV, a = new THREE.Vector3().copy(J.pos).add(new THREE.Vector3(0, -.45, 0)), v = new THREE.Vector3().copy(J.vel).add(new THREE.Vector3(0, -2, 0)), dy = a.y - t.y, tt = (v.y + Math.sqrt(Math.max(0, v.y * v.y + 36 * Math.max(.1, dy)))) / 18;
     v.x = (t.x - a.x) / tt; v.z = (t.z - a.z) / tt; thgDraw(a, v, 18); R.visible = false; /* START's own ring = the true impact */ } }

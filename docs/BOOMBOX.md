@@ -168,3 +168,7 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
   - On the bike the bomb button already runs the normal (pull-back) throw; there's no torso twist while riding.
 - **THROW GUIDE: START+RING** (build 1329, default; LINE / ARC on the switch). The first ~1.7 m of the TRUE trajectory from her hand, as a tapering, fading ribbon with an arrowhead, plus a ring where the stepped path really hits (floorBelow / solidAt: a roof, a block, the street), flat on that top. Nothing in between. The jet's held drop shows the same: the bomb's start + its true impact ring.
 - **THROW LOFT** (build 1330, perf dial ×1.0–1.8, default ×1.25). The football pull's flight time × lift, so the apex is × lift² above the flat sling loft (×1.56 by default), capped at the old high lob. The preview, guide and real throw all use it.
+- **Guide restyle + air turn + pose hook** (build 1335).
+  - **START+RING look.** The start piece uses a strip with the old arc's own shader (05 ribbonMat: flowing beads, its colour + clock shared), faded out. The ring is a clone of the old landing reticle. The arrowhead is a soft chevron in the same light.
+  - **Air turning.** The held air throw turns the view like the ground pull (past the side edge, toward the throw). So does the jet's held drop.
+  - **Pose hook.** Set `THS.poseHook = (pose, dt) => {...}` (`JAX.bbx.THS`) and the built-in torso twist is skipped. `pose = { w, k, held, sling, pull, dir }` every frame from the slingTick slot (after the pose layers).
