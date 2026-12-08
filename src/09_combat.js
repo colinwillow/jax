@@ -917,15 +917,24 @@ gunModel('rpg', sc => { // into the launcher's frame (tube +Z, the grip at RPG.g
 // the held gun's barrel (his guns: weapon_root_right's -X) and turn the chest (spine2) back by the heading error, smoothed. Pistol in hand,
 // or his RPG pose; runs before the launcher is placed so the tube follows the hand.
 function aimDbg() { const P = player, wr = handBone(); let tr = ''; if (0) try { aimChest(); tr = 'ok downK ' + P.downK + ' bend ' + P.downBend + ' spine ' + !!(RECS[charId] && RECS[charId].spine) + ' spine1 ' + !!(RECS[charId] && RECS[charId].spine1); } catch (e) { tr = 'THROW ' + e.message; } return { tr, holdUp: P.holdUp, downT: P.downT, swap: P.swapT < SWAP.half * 2, spine2: !!spine2, wr: wr && wr.name, weapon: weapon(), glb: !!PISTOL.glb, pick: pick.visible, posedRpg: P.posedRpg, isLong: isLong(), posed: P.posed }; } // (742, debug: JAX.aimDbg)
+const LGFIX = { on: (() => { try { return localStorage.getItem('jax.lgfix') !== '0'; } catch (e) { return true; } })() }; /* perf PLAYER & MOVES: LONG GUN AIM FIX */
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'LONG GUN AIM FIX ' + (LGFIX.on ? 'ON (full, every frame)' : 'OFF (old eased, 80 deg)'); lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); LGFIX.on = !LGFIX.on; try { localStorage.setItem('jax.lgfix', LGFIX.on ? '1' : '0'); } catch (er) {} lb(); }); perfRow('PLAYER & MOVES', b); }, 0);
 function aimChest() {
   const P = player, wr = handBone(), dt = P.dtLast || .016;
   const on = (P.holdUp || P.downT > 0) && spine2 && wr && !(P.swapT < SWAP.half * 2) && (((weapon() === 'pistol' || weapon() === 'uzi') /* (build 824) the uzi's barrel turned onto her heading too (it pointed 40 deg left) */ && PISTOL.glb && !pick.visible) || P.posedRpg || (isLong() && P.posed && !pick.visible));
   if (!on) { P.aimFix = damp(P.aimFix || 0, 0, 8, dt); P.downK = 0; P.downBend = 0; return; }
-  model.updateMatrixWorld(true); if (!(gripPis() && gripBarrel('Right', _a))) wrBarrel(wr, _a); /* the gun's barrel (the standard grip's, for pistols) */
-  const h = Math.atan2(_a.x, _a.z), hl = Math.hypot(_a.x, _a.z), err = hl < .3 || Math.cos(h - P.yaw) < 0 ? 0 : Math.atan2(Math.sin(h - P.yaw), Math.cos(h - P.yaw)) * Math.min(1, (hl - .3) / .3); /* (862) a barrel tipped back over her head has a BACKWARD heading: never twist her round to it */ /* (build 520) a barrel near vertical (aiming steeply up / down) has no heading: no twist, rather than a +-180 flip */
-  P.aimFix = damp(P.aimFix || 0, clamp(err, -1.4, 1.4), 14, dt); if (!isFinite(P.aimFix)) P.aimFix = 0;
-  _dq.setFromAxisAngle(_up, -P.aimFix); spine2.getWorldQuaternion(_wq); spine2.parent.getWorldQuaternion(_pq);
-  spine2.quaternion.copy(_pq.invert().multiply(_dq.multiply(_wq))); spine2.updateMatrixWorld(true);
+  /* (LONG GUNS, Colin on Bunny's minigun: "it goes from straight to pointing LEFT, like a 90 deg turn") measured: the run's motion swings a two-handed gun up to
+     110 deg off her heading each stride -- past the backward-heading guard (cos < 0 -> no correction at all), past the 80 deg clamp, and the rate-14 ease lagged
+     each swing. A long gun on her pose: the guard only for a STEEP barrel (its flat length short), up to 150 deg, corrected in two passes every frame, no ease. */
+  const longFix = isLong() && P.posed && LGFIX.on, passes = longFix ? 2 : 1;
+  for (let pass = 0; pass < passes; pass++) {
+    model.updateMatrixWorld(true); if (!(gripPis() && gripBarrel('Right', _a))) wrBarrel(wr, _a); /* the gun's barrel (the standard grip's, for pistols) */
+    const h = Math.atan2(_a.x, _a.z), hl = Math.hypot(_a.x, _a.z), back = longFix ? hl < .55 && Math.cos(h - P.yaw) < 0 : Math.cos(h - P.yaw) < 0;
+    const err = hl < .3 || back ? 0 : Math.atan2(Math.sin(h - P.yaw), Math.cos(h - P.yaw)) * Math.min(1, (hl - .3) / .3); /* (862) a barrel tipped back over her head has a BACKWARD heading: never twist her round to it */ /* (build 520) a barrel near vertical (aiming steeply up / down) has no heading: no twist, rather than a +-180 flip */
+    let fix; if (longFix) { fix = clamp(err, -2.6, 2.6); P.aimFix = pass === 0 ? fix : P.aimFix + fix; } else { P.aimFix = damp(P.aimFix || 0, clamp(err, -1.4, 1.4), 14, dt); fix = P.aimFix; } if (!isFinite(fix)) { fix = 0; P.aimFix = 0; }
+    _dq.setFromAxisAngle(_up, -fix); spine2.getWorldQuaternion(_wq); spine2.parent.getWorldQuaternion(_pq);
+    spine2.quaternion.copy(_pq.invert().multiply(_dq.multiply(_wq))); spine2.updateMatrixWorld(true); }
   aimDown(wr, dt);
 }
 // THE DOWN SHOT BENDS HER OVER (his, build 59: "bend her down at the three spine joints so she aims the RPG straight down"): measure the
