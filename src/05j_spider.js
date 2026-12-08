@@ -243,6 +243,9 @@ function spiderHit(G, push) { const S = G.spider; if (!S || S.ball || !(S.wall >
 // unfolded, it FIRES: one plasma bolt (the robots' homing bolt) from its body at her
 function spiderFire(G) { if (netMirrored(G)) return; /* (CO-OP step 3) a copy of somebody else's spider never shoots: its owner's does */ const to = player.pos.clone(); to.y += 1; robotBolt(G.c.clone().addScaledVector(G.spider.U, .15), to); sfxPick('fj_pfft', .3, 1.3, 1.5, .1); }
 function spiderJetFx(G, dt, off, ignite) { const S = G.spider, sc = SPIDER.scale;
+  if (WJET.on) { if (ignite) { S.thOn = true; S.thBoost = 0; const near = Math.max(0, 1 - player.pos.distanceTo(S.P) / 26); if (near > 0) sfxPick('fj_pfft', .45 * near, .8, .95, .1); return; } if (off) { S.thOn = false; if (S.plume) S.plume.visible = false; return; } S.thOn = true;   /* WALKER JETS: SHEETS (below) -- the sound + the smoke puffs stay */
+    S.jetPuff = (S.jetPuff || 0) - dt; if (S.jetPuff <= 0) { S.jetPuff = .07; const n = S.crawl.localToWorld(_spH.set(0, SPIDER.lift0 * sc * .9 - .6 * sc, 0)).clone(); puff(n, new THREE.Vector3(rand(-.4, .4), -rand(2, 3.5), rand(-.4, .4)), rand(.3, .45), .12, .45, 0xbfefff, 0x5a7ad0, true, .5, 3); }
+    S.jetSnd = (S.jetSnd || 0) - dt; const nr = Math.max(0, 1 - player.pos.distanceTo(S.P) / 26); if (S.jetSnd <= 0 && nr > 0) { S.jetSnd = rand(.28, .4); sfxPick('fj_pfft', .16 * nr, .9, 1.15, .05); } return; }
   if (!S.plume) { S.plume = new THREE.Mesh(SPJET.geo, SPJET.mat); S.plume.position.set(0, SPIDER.lift0 * sc * .95, -.02 * sc); S.plume.renderOrder = 6; S.plume.frustumCulled = false; S.plume.visible = false; S.crawl.add(S.plume); }
   const near = Math.max(0, 1 - player.pos.distanceTo(S.P) / 26);
   if (ignite) { S.plume.visible = true; if (near > 0) sfxPick('fj_pfft', .45 * near, .8, .95, .1); for (let q = 0; q < 8; q++) puff(S.P.clone(), new THREE.Vector3(rand(-2, 2), rand(.3, 1.2), rand(-2, 2)), .55, .25, .9, 0xe6f4ff, 0x7c86a0, false, .55, 2); return; }
@@ -260,3 +263,45 @@ function spiderRollDbg(i, go) { const G = golems.filter(g => g.alive && g.spider
     const j = []; S.root.traverse(o => { if (/hip|knee|claw|tip/.test(o.name)) { let v = true; for (let p = o; p && p !== S.root; p = p.parent) if (!p.visible) v = false; if (v) j.push(o.name + ':' + o.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv).toArray().map(a => a.toFixed(2)).join(',')); } });
     return { c: BC.c.toArray().map(a => +a.toFixed(3)), r: +BC.r.toFixed(3), body: [bb.min.toArray().map(a => +a.toFixed(2)), bb.max.toArray().map(a => +a.toFixed(2))], j, scale: SPIDER.scale }; }
   return { lo: +(lo - S.P.y).toFixed(3), body: +(bw - S.P.y).toFixed(3), h: +(w.y - S.P.y).toFixed(3), spin: +S.spin.toFixed(2), x: +S.P.x.toFixed(2), z: +S.P.z.toFixed(2), rw: +BC.rw.toFixed(3), curl: +S.curl.toFixed(2) }; }
+
+// ---------------------------------------------------------------- WALKER JETS: HIS THRUSTER SHEETS (his, Dec 8: images/fx/thruster_loop / _boost / _nozzle, on black,
+// drawn ADDITIVE). The jumping spiders' belly jet: the LOOP (4 x 4) hangs down from the jet while it fires, the BOOST (4 x 2) plays once on ignition, and when the
+// camera looks UP the jet the NOZZLE view (4 x 4, the glowing core + swirl) crossfades in. The sheets draw their own nozzle housing at the top of each cell:
+// additive would leave its pink rim floating, so the loop / boost are CROPPED to the flame below it (WJET.crop of a cell) and the nozzle is masked to its core
+// (the spider keeps its own nozzle). One InstancedMesh per sheet = 3 draws for the whole flock, frames per instance in the shader. Perf ENEMIES: WALKER JETS
+// SHEETS / OLD (the old cone plume; jax.wjets).
+const WJET = { on: (() => { try { return localStorage.getItem('jax.wjets') !== 'old'; } catch (e) { return true; } })(), max: 24, fps: 18, crop: .24, cropB: .2, len: 1.5, wid: .62, ms: [] };
+function wjetMesh(url, cols, rows, crop, nozzle) { const tex = new THREE.TextureLoader().load(url + '?v=' + BUILD); tex.colorSpace = THREE.SRGBColorSpace;
+  const geo = new THREE.PlaneGeometry(1, 1); if (!nozzle) geo.translate(0, -.5, 0); const fr = new THREE.InstancedBufferAttribute(new Float32Array(WJET.max), 1), kk = new THREE.InstancedBufferAttribute(new Float32Array(WJET.max), 1);
+  geo.setAttribute('aFrame', fr); geo.setAttribute('aK', kk);
+  const mat = new THREE.ShaderMaterial({ uniforms: { uMap: { value: tex }, uGrid: { value: new THREE.Vector2(cols, rows) }, uCrop: { value: crop } }, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    vertexShader: `attribute float aFrame; attribute float aK; uniform vec2 uGrid; uniform float uCrop; varying vec2 vUv; varying vec2 vQ; varying float vK;
+      void main() { float f = floor(aFrame + .5), c = mod(f, uGrid.x), r = floor(f / uGrid.x); float top = 1. - r / uGrid.y - uCrop / uGrid.y, bot = 1. - (r + 1.) / uGrid.y;
+        vUv = vec2((c + uv.x) / uGrid.x, mix(bot, top, uv.y)); vQ = uv; vK = aK; vec3 p0 = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.)).xyz;
+        ${nozzle ? `vec3 cr = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), cu = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]); float w = length(instanceMatrix[0].xyz);
+          gl_Position = projectionMatrix * viewMatrix * vec4(p0 + (cr * position.x + cu * position.y) * w, 1.);`
+        : `vec3 ax = instanceMatrix[1].xyz, sd = cross(ax, cameraPosition - p0); float w = length(instanceMatrix[0].xyz); sd = dot(sd, sd) > 1e-10 ? normalize(sd) * w : instanceMatrix[0].xyz;
+          gl_Position = projectionMatrix * viewMatrix * vec4(p0 + sd * position.x - ax * position.y, 1.);`} }`,
+    fragmentShader: `uniform sampler2D uMap; varying vec2 vUv; varying vec2 vQ; varying float vK; void main() { vec3 t = texture2D(uMap, vUv).rgb;
+      ${nozzle ? 'float rr = length(vQ - .5); t *= 1. - smoothstep(.27, .36, rr);' : 't *= smoothstep(1., .9, vQ.y) * smoothstep(0., .08, vQ.y);'}   /* the nozzle masked to its core; the flame's cut edges feathered */
+      gl_FragColor = vec4(t * vK, 1.);
+      #include <colorspace_fragment>
+    }` });
+  const m = new THREE.InstancedMesh(geo, mat, WJET.max); m.count = 0; m.frustumCulled = false; m.renderOrder = 6; m.name = 'walker jets'; m.userData.fr = fr; m.userData.kk = kk; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); return m; }
+const _wjP = new THREE.Vector3(), _wjA = new THREE.Vector3(), _wjM = new THREE.Matrix4(), _wjC = new THREE.Vector3();
+function wjetTick(dt) { if (!WJET.on) { for (const m of WJET.ms) m.count = 0; return; }
+  if (!WJET.ms.length) WJET.ms = [wjetMesh('./images/fx/thruster_loop.webp', 4, 4, WJET.crop), wjetMesh('./images/fx/thruster_boost.webp', 4, 2, WJET.cropB), wjetMesh('./images/fx/thruster_nozzle.webp', 4, 4, 0, true)];
+  const [L, B, N] = WJET.ms, n = [0, 0, 0], sc = SPIDER.scale;
+  const put = (m, i, p, ax, w, f, k) => { _wjM.set(w, ax.x, 0, p.x, 0, ax.y, 0, p.y, 0, ax.z, 1, p.z, 0, 0, 0, 1); m.setMatrixAt(i, _wjM); m.userData.fr.array[i] = f; m.userData.kk.array[i] = k; };
+  for (const G of golems) { const S = G.spider; if (!G.alive || !S || !S.crawl) continue; const boosting = S.thBoost != null && S.thBoost < 8 / WJET.fps; if (!S.thOn && !boosting) continue;
+    S.crawl.updateWorldMatrix(true, false); S.crawl.localToWorld(_wjP.set(0, SPIDER.lift0 * sc * .95, -.02 * sc));   /* the jet's mouth (where the old plume hung) */
+    _wjA.set(0, -1, 0).transformDirection(S.crawl.matrixWorld);   /* down the jet */
+    _wjC.copy((WJET.cam || camera).position).sub(_wjP).normalize(); const up = clamp((_wjC.dot(_wjA) - .55) / .3, 0, 1);   /* the camera BELOW looking up the jet: the nozzle view */
+    S.thT = (S.thT || 0) + dt; const flick = .85 + Math.random() * .3;
+    if (S.thOn && n[0] < WJET.max) put(L, n[0]++, _wjP, _wjA.clone().multiplyScalar(WJET.len * sc * flick), WJET.wid * sc, Math.floor(S.thT * WJET.fps) % 16, 1.25 * (1 - up));
+    if (boosting && n[1] < WJET.max) { S.thBoost += dt; put(B, n[1]++, _wjP, _wjA.clone().multiplyScalar(WJET.len * 1.25 * sc), WJET.wid * 1.4 * sc, Math.min(7, Math.floor(S.thBoost * WJET.fps)), 1.3 * (1 - up * .7)); }
+    if (up > .02 && n[2] < WJET.max) put(N, n[2]++, _wjP.clone().addScaledVector(_wjA, .05 * sc), _wjA, WJET.wid * 1.2 * sc, Math.floor(S.thT * WJET.fps) % 16, 1.4 * up); }
+  WJET.ms.forEach((m, i) => { m.count = n[i]; if (n[i]) { m.instanceMatrix.needsUpdate = true; m.userData.fr.needsUpdate = true; m.userData.kk.needsUpdate = true; } }); WJET.live = n.slice(); }
+{ let last = performance.now(); const f = () => { const now = performance.now(), dt = Math.min(.1, (now - last) / 1000); last = now; try { if (!selecting) wjetTick(dt); } catch (e) {} requestAnimationFrame(f); }; requestAnimationFrame(f); }
+setTimeout(() => { if (window.JAX) window.JAX.WJET = WJET; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'WALKER JETS: ' + (WJET.on ? 'SHEETS (his thruster loop / boost / nozzle)' : 'OLD (the cone plume)'); lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); WJET.on = !WJET.on; lb(); try { localStorage.setItem('jax.wjets', WJET.on ? 'sheets' : 'old'); } catch (er) {} }); perfRow('ENEMIES', b); }, 0);
