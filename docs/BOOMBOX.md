@@ -256,3 +256,10 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
   | Fight (MG + blasts) | 4.1 / 700 KB | 4.0 / 637 KB | 2.7 / 327 KB |
 
 - Debug: JAX.bbx.WPROF (per-part ms, uploads, field wake sources), JAX.bbx.WIDLE.
+
+## GOGGLES SPOT: LOW
+- His complaint: the X-ray goggles were at the top of the left side, out of reach.
+- Cause: in portrait, the 1353 MATCH stack put the goggles last (top) and hopped the stack over the power-up rail. Under the rail there's only room for one 50 px slot above the right column's floor, so JET and the goggles both clamped at the ceiling (y≈192) and overlapped by 50 px.
+- LOW (default): the goggles take the lowest left slot (level with the grenade). What doesn't fit under the rail goes in a second column beside it, bottom-up from the same floor: BIKE level with the goggles, JET above it. Measured overlap 0.
+- TOP = the 1353 order.
+- Landscape is unchanged: the goggles sit under the rail column at ~65% height, where the original layout had them.
