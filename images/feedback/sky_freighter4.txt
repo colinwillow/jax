@@ -1,0 +1,9 @@
+SKY FREIGHTER: breakable cargo on the phone + wall-run on the ship (05u_freighter.js) -- headless, REAL fire (the uzi, mouse path), not a direct hit call
+1) "shooting does nothing": the cargo's colliders were tagged surf 'rock' -- not in the step-sound table, so every footstep ON the cargo threw (his red frame
+   error) and the rest of that frame's update was skipped (bullets included). 1386 maps unknown tags; the cargo now says 'concrete' (the hull 'metal').
+   measured on current main: her on a low stack facing a tall one, 1.2 s of uzi: 25-26 blocks broken (its columns 9 -> 2), no errors. They rebuild after 7 s.
+2) wall-run: the pallets were 1.5 m with 0.3 m gaps -- every face was short and broken up. Now 2 m pallets, 4 x 4 blocks, BUTTED together (one continuous face
+   along a row), and the side rows amidships (x = +-3, z -5..5) are a flat 4-4.5 m wall either side (lower, a jump just lands on top).
+   measured: a jump along the starboard wall: wall-run SIDE from z -3.2 to +3.1 (6.3 m) at ~3 m up, ending where the wall ends.
+3) perf: 2670 blocks now; the buried ones (a block over another, walled in on four sides) aren't drawn (1466 culled): 34.5k tris, 108 draws (as before).
+frames: 0 the stack being shot through (a hole + the flash), 1 her wall-running the side wall above the hull.

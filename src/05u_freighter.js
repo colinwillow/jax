@@ -47,50 +47,57 @@ function sfBuild() { if (SF.built) return; SF.built = true; const G = SF.g = new
 // ONE block (debris in its colour + its surface's impact, 09 bulletHit), a blast takes everything in its radius (03 explode), the blocks above drop into the
 // gap; left alone SF.reb s, the missing ones rebuild lowest first (a cyan flash as each lands). Colliders: per pallet, its columns merged into boxes,
 // rebuilt on every change. (Not the world's cell grid: the ship moves -- its blocks live in the ship's frame, drawn one instanced mesh per style.)
-const SFC = { cell: .5, pal: 1.5, deck: 3, slab: .15, xs: [-2.7, -.9, .9, 2.7], zs: [-7.2, -5.4, -3.6, -1.8, 0, 1.8, 3.6, 5.4, 7.2], reb: 7, rate: 18, flashT: .35, broken: 0, rebuilt: 0, blast: 0 };
+const SFC = { cell: .5, pal: 2, N: 4, deck: 3, slab: .15, xs: [-3, -1, 1, 3], zs: [-7, -5, -3, -1, 1, 3, 5, 7],   /* (Dec 8, his: no wall-run on the crates -- 2 m pallets, 4 x 4 blocks, butted together: long continuous faces, no 0.3 m gaps) */ reb: 7, rate: 18, flashT: .35, broken: 0, rebuilt: 0, blast: 0 };
 const SFC_BODY = [0, 1, 5, 6, 7, 8, 2, 10, 0, 5], SFC_CAP = [3, 9, 2, 3, 8, 3];
 function sfCargoBuild(G) { const R = sfRand(9071); SF.pal = []; let n = 0;
-  for (const z of SFC.zs) for (const x of SFC.xs) { const mound = 1 - Math.abs(x) / 3.6 * .45 - Math.abs(z) / 8 * .55, r = R(), r2 = R();
-    if (r < .1 && Math.abs(z) > 2) { SF.pal.push(sfPalMake(x, z, null, 0, 0, R)); continue; }   /* an empty pallet: a step / a gap to walk */
-    const h = Math.max(1, Math.min(9, Math.round(1 + mound * 8 * (.55 + r2 * .6)))), body = SFC_BODY[Math.floor(R() * SFC_BODY.length)], cap = R() < .7 ? SFC_CAP[Math.floor(R() * SFC_CAP.length)] : body;
-    SF.pal.push(sfPalMake(x, z, body, cap, h, R)); n++; }
+  for (const z of SFC.zs) for (const x of SFC.xs) { const mound = 1 - Math.abs(x) / 3 * .45 - Math.abs(z) / 7 * .55, r = R(), r2 = R();
+    if (r < .1 && Math.abs(z) > 2 && !(Math.abs(x) === 3 && Math.abs(z) <= 5)) { SF.pal.push(sfPalMake(x, z, null, 0, 0, R)); continue; }   /* an empty pallet: a step / a gap to walk */
+    const wall = Math.abs(x) === 3 && Math.abs(z) <= 5;   /* (his: wall-run on the ship) the side rows amidships: a long flat face 4-4.5 m high, either side (a jump clears 3 m: lower, she just lands on top) */
+    const h = wall ? 8 + Math.floor(r2 * 2) : Math.max(1, Math.min(9, Math.round(1 + mound * 8 * (.55 + r2 * .6)))), body = SFC_BODY[Math.floor(R() * SFC_BODY.length)], cap = R() < .7 ? SFC_CAP[Math.floor(R() * SFC_CAP.length)] : body;
+    SF.pal.push(sfPalMake(x, z, body, cap, h, R, wall)); n++; }
   // the pallet decks: wood slats + runners (one merged mesh)
-  { const geos = []; for (const P of SF.pal) { for (let k = 0; k < 5; k++) { const g = new THREE.BoxGeometry(SFC.pal, .05, .22); g.translate(P.x, SFC.deck + SFC.slab - .025, P.z - .64 + k * .32); geos.push(g); }
-      for (const xx of [-.62, 0, .62]) { const g = new THREE.BoxGeometry(.16, .1, SFC.pal); g.translate(P.x + xx, SFC.deck + .05, P.z); geos.push(g); } }
+  { const geos = []; for (const P of SF.pal) { for (let k = 0; k < 6; k++) { const g = new THREE.BoxGeometry(SFC.pal - .04, .05, .24); g.translate(P.x, SFC.deck + SFC.slab - .025, P.z - .85 + k * .34); geos.push(g); }
+      for (const xx of [-.85, 0, .85]) { const g = new THREE.BoxGeometry(.16, .1, SFC.pal - .04); g.translate(P.x + xx, SFC.deck + .05, P.z); geos.push(g); } }
     const m = new THREE.Mesh(sfMerge(geos), new THREE.MeshStandardMaterial({ color: 0x7a5232, roughness: .85, metalness: .05 })); m.castShadow = m.receiveShadow = true; G.add(m); }
   // one instanced mesh per block style (capacity: every block it could ever hold)
   const cap = new Map(); for (const P of SF.pal) for (const c of P.orig) for (const st of c) cap.set(st, (cap.get(st) || 0) + 1);
   SF.cm = new Map(); for (const [st, k] of cap) { const m = new THREE.InstancedMesh(new THREE.BoxGeometry(SFC.cell, SFC.cell, SFC.cell), pjMat(st), k); m.count = 0; m.castShadow = m.receiveShadow = true; m.frustumCulled = false;
     m.setColorAt(0, new THREE.Color(1, 1, 1)); G.add(m); SF.cm.set(st, m); }
   sfCargoDraw(); }
-function sfPalMake(x, z, body, cap, h, R) { const P = { x, z, cols: [], orig: [], boxes: [], hitT: -99, flash: [] };
-  const shape = body === null ? 0 : Math.floor(R() * 4);   /* 0 block, 1 stepped, 2 pyramid, 3 a tower in the middle */
-  for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) { let hh = h; if (body === null) hh = 0; else if (shape === 1) hh = Math.max(1, h - a); else if (shape === 2) hh = Math.max(1, h - (a !== 1) - (b !== 1)); else if (shape === 3 && a === 1 && b === 1) hh = Math.min(10, h + 2);
+function sfPalMake(x, z, body, cap, h, R, wall) { const P = { x, z, cols: [], orig: [], boxes: [], hitT: -99, flash: [] };
+  const shape = body === null || wall ? 0 : Math.floor(R() * 4);   /* 0 block, 1 stepped, 2 pyramid, 3 a tower in the middle */
+  const N = SFC.N, mid = v => v === 1 || v === 2; for (let a = 0; a < N; a++) for (let b = 0; b < N; b++) { let hh = h; if (body === null) hh = 0; else if (shape === 1) hh = Math.max(1, h - Math.floor(a / 2) * 2); else if (shape === 2) hh = Math.max(1, h - (!mid(a)) - (!mid(b))); else if (shape === 3 && mid(a) && mid(b)) hh = Math.min(10, h + 2);
     const col = []; for (let y = 0; y < hh; y++) col.push(y === hh - 1 && hh > 1 ? cap : body); P.cols.push(col); P.orig.push(col.slice()); }
   return P; }
 function sfMerge(geos) { let n = 0; for (const g of geos) n += g.index.count; const pos = [], nor = [], idx = []; let base = 0;
   for (const g of geos) { const p = g.attributes.position.array, q = g.attributes.normal.array; for (let i = 0; i < p.length; i++) { pos.push(p[i]); nor.push(q[i]); } for (const i of g.index.array) idx.push(i + base); base += p.length / 3; g.dispose(); }
   const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); out.setIndex(idx); return out; }
 const _sfC = new THREE.Color(), _sfCW = new THREE.Color(1, 1, 1), _sfCF = new THREE.Color(.55, 2.2, 2.6);
-function sfCargoDraw() { for (const m of SF.cm.values()) m.count = 0; const now = SF.t;
-  for (const P of SF.pal) for (let c = 0; c < 9; c++) { const a = Math.floor(c / 3), b = c % 3, col = P.cols[c];
-    for (let y = 0; y < col.length; y++) { const m = SF.cm.get(col[y]), i = m.count++; m.setMatrixAt(i, _sfM.makeTranslation(P.x - SFC.pal / 2 + (a + .5) * SFC.cell, SFC.deck + SFC.slab + (y + .5) * SFC.cell, P.z - SFC.pal / 2 + (b + .5) * SFC.cell));
+/* the column height at grid (gx, gz) over the whole hold (pallets butt together): for the buried-block cull */
+function sfColH(gx, gz) { const N = SFC.N, pa = Math.floor(gx / N), pb = Math.floor(gz / N); const P = SF.palAt && SF.palAt[pa * 64 + pb]; if (!P) return 0; return P.cols[(gx - pa * N) * N + (gz - pb * N)].length; }
+function sfCargoDraw() { for (const m of SF.cm.values()) m.count = 0; const now = SF.t, N = SFC.N; let culled = 0;
+  if (!SF.palAt) { SF.palAt = {}; SF.gx0 = Math.round((SFC.xs[0] - SFC.pal / 2) / SFC.cell); SF.gz0 = Math.round((SFC.zs[0] - SFC.pal / 2) / SFC.cell);
+    for (const P of SF.pal) { P.ga = Math.round((P.x - SFC.pal / 2) / SFC.cell) - SF.gx0; P.gb = Math.round((P.z - SFC.pal / 2) / SFC.cell) - SF.gz0; SF.palAt[(P.ga / N) * 64 + P.gb / N] = P; } }
+  for (const P of SF.pal) for (let c = 0; c < N * N; c++) { const a = Math.floor(c / N), b = c % N, col = P.cols[c], gx = P.ga + a, gz = P.gb + b;
+    const hm = Math.min(sfColH(gx - 1, gz), sfColH(gx + 1, gz), sfColH(gx, gz - 1), sfColH(gx, gz + 1));   /* a block below this height, under another block, is walled in on every side */
+    for (let y = 0; y < col.length; y++) { if (y < col.length - 1 && y < hm && !(P.flash[c * 16 + y] && now - P.flash[c * 16 + y] < SFC.flashT)) { culled++; continue; }   /* (buried: not drawn; the colliders + hits are unchanged) */
+      const m = SF.cm.get(col[y]), i = m.count++; m.setMatrixAt(i, _sfM.makeTranslation(P.x - SFC.pal / 2 + (a + .5) * SFC.cell, SFC.deck + SFC.slab + (y + .5) * SFC.cell, P.z - SFC.pal / 2 + (b + .5) * SFC.cell));
       const fl = P.flash[c * 16 + y]; m.setColorAt(i, fl && now - fl < SFC.flashT ? _sfC.copy(_sfCF).lerp(_sfCW, (now - fl) / SFC.flashT) : _sfCW); } }
-  for (const m of SF.cm.values()) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; } SF.cargoDirty = false; }
+  for (const m of SF.cm.values()) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; } SF.cargoDirty = false; SFC.culled = culled; }
 // a pallet's colliders: rows of equal-height columns merged, then equal rows merged; + the slatted deck
 function sfPalBoxes(P) { const out = [[P.x - SFC.pal / 2, SFC.deck, P.z - SFC.pal / 2, P.x + SFC.pal / 2, SFC.deck + SFC.slab, P.z + SFC.pal / 2]], runs = [];
-  for (let a = 0; a < 3; a++) { let b = 0; while (b < 3) { const h = P.cols[a * 3 + b].length; if (!h) { b++; continue; } let e = b; while (e + 1 < 3 && P.cols[a * 3 + e + 1].length === h) e++; runs.push([a, a, b, e, h]); b = e + 1; } }
+  const N = SFC.N; for (let a = 0; a < N; a++) { let b = 0; while (b < N) { const h = P.cols[a * N + b].length; if (!h) { b++; continue; } let e = b; while (e + 1 < N && P.cols[a * N + e + 1].length === h) e++; runs.push([a, a, b, e, h]); b = e + 1; } }
   for (let i = 0; i < runs.length; i++) for (let j = i + 1; j < runs.length; j++) { const A = runs[i], B = runs[j]; if (A && B && B[0] === A[1] + 1 && B[2] === A[2] && B[3] === A[3] && B[4] === A[4]) { A[1] = B[0]; runs[j] = null; } }
   for (const r of runs) if (r) out.push([P.x - SFC.pal / 2 + r[0] * SFC.cell, SFC.deck + SFC.slab, P.z - SFC.pal / 2 + r[2] * SFC.cell, P.x - SFC.pal / 2 + (r[1] + 1) * SFC.cell, SFC.deck + SFC.slab + r[4] * SFC.cell, P.z - SFC.pal / 2 + (r[3] + 1) * SFC.cell]);
   const live = SF.live; if (live) for (const b of P.boxes) { const i = STATIC.indexOf(b); if (i >= 0) STATIC.splice(i, 1); }
-  P.boxes = out.map(l => ({ l, min: new THREE.Vector3(), max: new THREE.Vector3(), surf: 'rock', sf: 1, pal: P })); if (SF.pos) sfBoxPlace(P.boxes); if (live) for (const b of P.boxes) STATIC.push(b); }
+  P.boxes = out.map(l => ({ l, min: new THREE.Vector3(), max: new THREE.Vector3(), surf: 'concrete', sf: 1, pal: P })); if (SF.pos) sfBoxPlace(P.boxes); if (live) for (const b of P.boxes) STATIC.push(b); }
 function sfBoxList() { SF.boxes = SF.hullBoxes.slice(); for (const P of SF.pal) for (const b of P.boxes) SF.boxes.push(b); }
 function sfBoxPlace(L) { for (const b of L) { const l = b.l; b.min.set(SF.pos.x + l[0], SF.pos.y + l[1], SF.pos.z + l[2]); b.max.set(SF.pos.x + l[3], SF.pos.y + l[4], SF.pos.z + l[5]); } }
 // which block a world point is in: [pallet, column, level] or null
-function sfCellAt(p) { if (!SF.built || !SF.on || !SF.pal) return null; const lx = p.x - SF.pos.x, ly = p.y - SF.pos.y - SFC.deck - SFC.slab, lz = p.z - SF.pos.z; if (ly < 0 || ly > 6 || Math.abs(lx) > 3.6 || Math.abs(lz) > 8) return null;
-  for (const P of SF.pal) { const u = lx - (P.x - SFC.pal / 2), v = lz - (P.z - SFC.pal / 2); if (u < 0 || v < 0 || u >= SFC.pal || v >= SFC.pal) continue; const c = Math.floor(u / SFC.cell) * 3 + Math.floor(v / SFC.cell), y = Math.floor(ly / SFC.cell);
+function sfCellAt(p) { if (!SF.built || !SF.on || !SF.pal) return null; const lx = p.x - SF.pos.x, ly = p.y - SF.pos.y - SFC.deck - SFC.slab, lz = p.z - SF.pos.z; if (ly < 0 || ly > 6 || Math.abs(lx) > 4.05 || Math.abs(lz) > 8.05) return null;
+  for (const P of SF.pal) { const u = lx - (P.x - SFC.pal / 2), v = lz - (P.z - SFC.pal / 2); if (u < 0 || v < 0 || u >= SFC.pal || v >= SFC.pal) continue; const c = Math.floor(u / SFC.cell) * SFC.N + Math.floor(v / SFC.cell), y = Math.floor(ly / SFC.cell);
     return y < P.cols[c].length ? [P, c, y] : null; } return null; }
-function sfBreak(P, c, y, burst) { const st = P.cols[c][y], a = Math.floor(c / 3), b = c % 3; P.cols[c].splice(y, 1); P.hitT = SF.t; SFC.broken++;
+function sfBreak(P, c, y, burst) { const st = P.cols[c][y], a = Math.floor(c / SFC.N), b = c % SFC.N; P.cols[c].splice(y, 1); P.hitT = SF.t; SFC.broken++;
   const wx = SF.pos.x + P.x - SFC.pal / 2 + (a + .5) * SFC.cell, wy = SF.pos.y + SFC.deck + SFC.slab + (y + .5) * SFC.cell, wz = SF.pos.z + P.z - SFC.pal / 2 + (b + .5) * SFC.cell, col = (typeof FAMCOL !== 'undefined' && FAMCOL['pj' + st]) || 0x6a6470;
   try { for (let i = 0; i < (burst ? 5 : 3); i++) spawnDebris(wx + rand(-.15, .15), wy + rand(-.1, .15), wz + rand(-.15, .15), rand(-2.5, 2.5) * (burst ? 2 : 1), rand(1.5, 4.5), rand(-2.5, 2.5) * (burst ? 2 : 1), col, rand(.09, .16), 2.5, 8, 'pj' + st); } catch (e) {}
   for (let k = y; k < 16; k++) P.flash[c * 16 + k] = undefined;   /* (the blocks above drop one course: no stale flash) */
@@ -99,14 +106,14 @@ function sfBreak(P, c, y, burst) { const st = P.cols[c][y], a = Math.floor(c / 3
 function sfCargoShot(p) { if (sfDwShot(p)) return 'block_metal'; const h = sfCellAt(p); if (!h) return null; const st = sfBreak(h[0], h[1], h[2], false); sfPalBoxes(h[0]); sfBoxList(); SF.cargoDirty = true; return 'block_' + ((typeof PJSURF !== 'undefined' && PJSURF[st]) || 'rock'); }
 // 03 explode: a blast takes every block in its radius
 function sfCargoBlast(p, R) { if (!SF.built || !SF.on || !SF.pal || p.distanceTo(SF.pos) > R + 12) return; let n = 0;
-  for (const P of SF.pal) { let hit = false; for (let c = 0; c < 9; c++) { const a = Math.floor(c / 3), b = c % 3, x = SF.pos.x + P.x - SFC.pal / 2 + (a + .5) * SFC.cell, z = SF.pos.z + P.z - SFC.pal / 2 + (b + .5) * SFC.cell;
+  for (const P of SF.pal) { let hit = false; for (let c = 0; c < SFC.N * SFC.N; c++) { const a = Math.floor(c / SFC.N), b = c % SFC.N, x = SF.pos.x + P.x - SFC.pal / 2 + (a + .5) * SFC.cell, z = SF.pos.z + P.z - SFC.pal / 2 + (b + .5) * SFC.cell;
       for (let y = P.cols[c].length - 1; y >= 0; y--) { const wy = SF.pos.y + SFC.deck + SFC.slab + (y + .5) * SFC.cell; if (Math.hypot(x - p.x, wy - p.y, z - p.z) < R) { sfBreak(P, c, y, true); hit = true; n++; } } }
     if (hit) sfPalBoxes(P); }
   if (n) { sfBoxList(); SF.cargoDirty = true; SFC.blast += n; } }
 // the rebuild: a pallet left alone SFC.reb s gets its blocks back, lowest course first, SFC.rate a second
 function sfCargoTick(dt) { SF.rebAcc = (SF.rebAcc || 0) + dt * SFC.rate; let budget = Math.floor(SF.rebAcc); SF.rebAcc -= budget; let changed = false;
   for (const P of SF.pal) { if (SF.t - P.hitT < SFC.reb) continue; let any = false;
-    while (budget > 0) { let best = -1, by = 99; for (let c = 0; c < 9; c++) { const L = P.cols[c].length; if (L < P.orig[c].length && L < by) { by = L; best = c; } } if (best < 0) break;
+    while (budget > 0) { let best = -1, by = 99; for (let c = 0; c < SFC.N * SFC.N; c++) { const L = P.cols[c].length; if (L < P.orig[c].length && L < by) { by = L; best = c; } } if (best < 0) break;
       P.cols[best].push(P.orig[best][by]); P.flash[best * 16 + by] = SF.t; budget--; any = true; SFC.rebuilt++; }
     if (any) { sfPalBoxes(P); changed = true; } if (budget <= 0) break; }
   if (changed) { sfBoxList(); SF.cargoDirty = true; try { sfxSet('clang', .08, 1.6, 1.8); } catch (e) {} }
