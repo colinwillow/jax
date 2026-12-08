@@ -950,6 +950,22 @@ function aimChest() {
     spine2.quaternion.copy(_pq.invert().multiply(_dq.multiply(_wq))); spine2.updateMatrixWorld(true); }
   aimDown(wr, dt);
 }
+// (1348, Colin on BUNNY BASE: "the MINIGUN is rolled sideways like a barrel roll -- it should sit upright: the handle down, the top up") a long gun's roll is whatever
+// her right hand's roll is after the retargeted rifle pose: a hero on her own rig (BUNNY BASE: Auto-Rig Pro, her own rest) carries the rest difference into the
+// wrist, so the gun lay on its side. LONG GUN LEVEL: after the pose + the aim layers, the hand is turned about the gun's own barrel until the gun's top (the
+// mount joint's +Y: the handle runs down its -Y) is as near world-up as the barrel allows. Faded out for a steep barrel (no 'up' to keep: the down shot).
+const LGLEVEL = { on: (() => { try { return localStorage.getItem('jax.lglevel') !== '0'; } catch (e) { return true; } })(), k: 1, err: 0, max: Math.PI };
+const _lvT = new THREE.Vector3(), _lvW = new THREE.Vector3(), _lvQ = new THREE.Quaternion();
+function lgLevel() { LGLEVEL.err = 0; LGLEVEL.why = !LGLEVEL.on ? 'off' : !isLong() ? 'notLong' : isTube() ? 'tube' : !gmStd() ? 'oldMount' : !longGun.visible ? 'hidden' : !longGun.parent ? 'noParent' : !B.RightHand ? 'noHand' : pick.visible ? 'pick' : ''; if (LGLEVEL.why) return;
+  const wr = handBone(); if (!wr) return; model.updateMatrixWorld(true); wrBarrel(wr, _a); _a.normalize(); const steep = Math.abs(_a.y); if (steep > .95) return;
+  longGun.getWorldQuaternion(_wq); _lvT.set(0, 1, 0).applyQuaternion(_wq); _lvT.addScaledVector(_a, -_lvT.dot(_a)); _lvW.set(0, 1, 0).addScaledVector(_a, -_a.y);
+  if (_lvT.lengthSq() < 1e-6 || _lvW.lengthSq() < 1e-6) return; _lvT.normalize(); _lvW.normalize();
+  const ang = Math.atan2(_cc.crossVectors(_lvT, _lvW).dot(_a), clamp(_lvT.dot(_lvW), -1, 1)); LGLEVEL.err = +(ang * 57.3).toFixed(1);
+  const w = LGLEVEL.k * clamp((.95 - steep) / .25, 0, 1); _lvQ.setFromAxisAngle(_a, clamp(ang, -LGLEVEL.max, LGLEVEL.max) * w);
+  B.RightHand.getWorldQuaternion(_wq); B.RightHand.parent.getWorldQuaternion(_pq); B.RightHand.quaternion.copy(_pq.invert().multiply(_lvQ.multiply(_wq))); B.RightHand.updateMatrixWorld(true); }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'LONG GUN LEVEL ' + (LGLEVEL.on ? 'ON (top up, handle down)' : 'OFF (the pose\'s roll)') + ' · last fix ' + LGLEVEL.err + '°'; lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); LGLEVEL.on = !LGLEVEL.on; try { localStorage.setItem('jax.lglevel', LGLEVEL.on ? '1' : '0'); } catch (er) {} lb(); }); setInterval(() => { if (b.isConnected && b.offsetParent) lb(); }, 1000);
+  try { perfRow('PLAYER & MOVES', b); } catch (e) {} if (window.JAX) { window.JAX.LGLEVEL = LGLEVEL; window.JAX.longGunObj = () => longGun; } }, 0);
 // THE DOWN SHOT BENDS HER OVER (his, build 59: "bend her down at the three spine joints so she aims the RPG straight down"): measure the
 // held gun's barrel after the pose and pitch Spine / Spine1 / Spine2 a third each about her right axis until it points straight down
 function aimDown(wr, dt) {
@@ -1105,7 +1121,7 @@ function headLamps(dt) {
    the housing's radius, so it sits ON the skin / clothes, not inside, not floating. The beam aims where her CHEST faces (the chest bone's forward, measured
    from the bind pose like the head's), pitched a touch down; still the ONE spot light (no recompile). Head lamps only for heroes with def.lampMount: 'head'
    (a helmet / headphones / metal gear); ROBOTHEAD keeps his faceLamp. Perf: LAMP MOUNT AUTO / SHOULDER / HEAD (jax.lampmount) */
-const LMNT = { hMax: .14, mode: (() => { try { return localStorage.getItem('jax.lampmount') || 'auto'; } catch (e) { return 'auto'; } })(), t: .72, r: .05, lift: .024, fwd: .025 };
+const LMNT = { seatBones: /(Shoulder|Arm|Spine\d?|Clavicle)$/i, hMax: .14, mode: (() => { try { return localStorage.getItem('jax.lampmount') || 'auto'; } catch (e) { return 'auto'; } })(), t: .72, r: .05, lift: .024, fwd: .025 };
 function lampMount() { if (LMNT.mode !== 'auto') return LMNT.mode; const d = RECS[charId] && RECS[charId].def; return (d && d.lampMount) || 'shoulder'; }
 function boneAxes(bone) { if (bone.userData.ax !== undefined) return bone.userData.ax; let sk = null; model.traverse(o => { if (!sk && o.isSkinnedMesh && o.skeleton.bones.includes(bone)) sk = o.skeleton; });
   const BW = re => { let b = null; model.traverse(o => { if (!b && o.isBone && re.test(o.name)) b = o; }); const i = sk && b ? sk.bones.indexOf(b) : -1; return i < 0 ? null : new THREE.Vector3().setFromMatrixPosition(sk.boneInverses[i].clone().invert()); };
@@ -1117,14 +1133,17 @@ let lsB = null, laB = null, chB = null, lsModel = null;
 function shoulderLamp(pitch) { if (lsModel !== model) { lsModel = model; lsB = laB = chB = null; model.traverse(o => { if (!o.isBone) return; if (!lsB && /LeftShoulder$/.test(o.name)) lsB = o; else if (!laB && /LeftArm$/.test(o.name)) laB = o; else if (!chB && /Spine2$/.test(o.name)) chB = o; }); /* the FIRST of each (some heroes carry a second rig: x-ray / cloth twins) */ if (!chB) model.traverse(o => { if (!chB && o.isBone && /Spine1?$/.test(o.name)) chB = o; }); }
   if (!lsB || !laB || !chB) return false; const ax = boneAxes(chB); if (!ax) return false;
   chB.getWorldQuaternion(_wq); const R = ax.rt.clone().applyQuaternion(_wq), U = ax.up.clone().applyQuaternion(_wq), F = ax.fw.clone().applyQuaternion(_wq);
-  if (!lsB.userData.lampSeat) { /* measured once: her shoulder's top surface */ const a = lsB.getWorldPosition(new THREE.Vector3()), b = laB.getWorldPosition(new THREE.Vector3()), m = a.clone().lerp(b, LMNT.t), v = new THREE.Vector3();
+  if (!lsB.userData.lampSeat) { /* measured once: her shoulder's top surface */ const a = lsB.getWorldPosition(new THREE.Vector3()), b = laB.getWorldPosition(new THREE.Vector3()), lt = (RECS[charId] && RECS[charId].def.lampT) || LMNT.t, m = a.clone().lerp(b, lt), v = new THREE.Vector3(); lsB.userData.lampT = lt; /* (1348) per hero: def.lampT (how far out from the collar to the shoulder ball) */
     let best = -1e9, bp = null; model.traverse(o => { if (!o.isSkinnedMesh || !o.visible || !o.geometry.attributes.position) return; const n = o.geometry.attributes.position.count;
-      for (let i = 0; i < n; i += 2) { o.getVertexPosition(i, v); v.applyMatrix4(o.matrixWorld); const d = v.clone().sub(m), h = d.dot(U); if (h < -.05 || h > LMNT.hMax) continue; /* the shoulder's own surface -- not the head / beard / hair above it */ const flat = d.addScaledVector(U, -h); if (flat.length() > LMNT.r) continue; if (h > best) { best = h; bp = v.clone(); } } });
+      /* (1348, Colin: Bunny Base's beam "comes out of her MOUTH") only skin that rides the shoulder / arm / chest counts: her long HAIR lies over the shoulder and
+         lifted the seat to the cap, beside her mouth. A vertex counts when its heaviest bone is one of those */
+      const si = o.geometry.attributes.skinIndex, sw = o.geometry.attributes.skinWeight, okB = o.skeleton.bones.map(bn => LMNT.seatBones.test(bn.name));
+      for (let i = 0; i < n; i += 2) { if (si && sw) { let wb = -1, ib = 0; for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (w > wb) { wb = w; ib = si.getComponent(i, k); } } if (!okB[ib]) continue; } o.getVertexPosition(i, v); v.applyMatrix4(o.matrixWorld); const d = v.clone().sub(m), h = d.dot(U); if (h < -.05 || h > LMNT.hMax) continue; /* the shoulder's own surface -- not the head / beard / hair above it */ const flat = d.addScaledVector(U, -h); if (flat.length() > LMNT.r) continue; if (h > best) { best = h; bp = v.clone(); } } });
     const seat = (bp ? m.clone().addScaledVector(U, best) : m.clone().addScaledVector(U, .06)).addScaledVector(U, LMNT.lift).addScaledVector(F, LMNT.fwd); lsB.userData.lampSeat = lsB.worldToLocal(seat); lsB.userData.lampH = +best.toFixed(3); }
   const cp = Math.cos(pitch), sp = Math.sin(pitch); _gd.copy(F).multiplyScalar(cp).addScaledVector(U, -sp); const p = lsB.localToWorld(lsB.userData.lampSeat.clone());
   HLAMPS.forEach((g, i) => { g.visible = i === 0; if (i) return; g.children[0].visible = g.children[1].visible = true; g.position.copy(p); g.up.copy(U); g.lookAt(_lp.copy(p).add(_gd)); g.children[2].scale.set(.5, .5, HLAMP.cone); });
   gunSpot.intensity = HLAMP.I; gunSpot.position.copy(p).addScaledVector(_gd, .05); gunSpot.target.position.copy(p).addScaledVector(_gd, 6); return true; }
-setTimeout(() => { const b = document.createElement('button'), M = ['auto', 'shoulder', 'head'], l = () => b.textContent = 'LAMP MOUNT: ' + LMNT.mode.toUpperCase(); l();
+setTimeout(() => { const b = document.createElement('button'), M = ['auto', 'shoulder', 'head'], l = () => { const m = lampMount(), h = lsB && lsModel === model ? lsB.userData.lampH : undefined; b.textContent = 'LAMP MOUNT: ' + LMNT.mode.toUpperCase() + (LMNT.mode === 'auto' ? ' (' + m + ')' : '') + (m === 'shoulder' ? ' · seat ' + (typeof h === 'number' && h > -1e8 ? (h * 100).toFixed(1) + ' cm up, ' + Math.round((lsB.userData.lampT || LMNT.t) * 100) + '% out' : '--') : ''); }; l(); setInterval(() => { if (b.isConnected && b.offsetParent) l(); }, 1000); /* (1348) the hero's measured shoulder seat height (above the shoulder line), live */
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); LMNT.mode = M[(M.indexOf(LMNT.mode) + 1) % 3]; try { localStorage.setItem('jax.lampmount', LMNT.mode); } catch (er) {} l(); });
   try { perfRow('PLAYER & MOVES', b); } catch (e) {} if (window.JAX) { window.JAX.LMNT = LMNT; window.JAX.lampMount = lampMount; window.JAX.HLAMPS = HLAMPS; } }, 0);
 function gunLights(dt) {
