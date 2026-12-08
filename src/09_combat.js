@@ -615,7 +615,7 @@ function melSweep(m) {
 
 // what an enemy is MADE OF, for the sword's impact sound (build 329): the robots / drones / mechs / centipede are metal machines, the kasa is rock, the wasp is soft
 function melMat(G) { return G.wasp ? 'flesh' : G.kasa ? 'stone' : 'robot'; }
-function propAt(p, pad = 0) { for (const R of PROPS) if (R.alive && p.x > R.st.min.x - pad && p.x < R.st.max.x + pad && p.y > R.st.min.y - pad && p.y < R.st.max.y + pad && p.z > R.st.min.z - pad && p.z < R.st.max.z + pad) return R; return null; }
+function propAt(p, pad = 0, L = PROPS) { for (const R of L) if (R.alive && p.x > R.st.min.x - pad && p.x < R.st.max.x + pad && p.y > R.st.min.y - pad && p.y < R.st.max.y + pad && p.z > R.st.min.z - pad && p.z < R.st.max.z + pad) return R; return null; }
 function hurtProp(R, dmg, push, at) { if (!R.alive) return; if (NET.coop && netCoopProp(R, 'h', dmg, push)) return; /* ONLINE CO-OP (11_net) */ R.hp -= dmg; sfxSet(R.kind === 'set' ? 'stone' : 'imp_wood', .55, .85, 1.1);
   if (R.dcol !== undefined) { const p = at || R.c; for (let q = 0; q < 4; q++) spawnDebris(p.x, p.y, p.z, rand(-2.5, 2.5) - (push ? push.x : 0) * 2, rand(1.5, 4), rand(-2.5, 2.5) - (push ? push.z : 0) * 2, q % 2 ? R.dcol : 0x8a8292, rand(.05, .1), rand(.8, 1.4), 10); /* (build 382) every hit CHIPS it, in its colour */
     for (let q = 0; q < 3; q++) puff(p.clone(), new THREE.Vector3(rand(-1.5, 1.5), rand(.5, 2), rand(-1.5, 1.5)), rand(.3, .5), .08, .3, R.dcol, facH(0x6a6470), false, .7, 2); }
@@ -2332,9 +2332,9 @@ function bulletHit(p, dir, dmg = PISTOL.dmg) {
   { const sfh = typeof sfCargoShot === 'function' ? sfCargoShot(p) : null; if (sfh) return sfh; } /* (Dec 8) the sky freighter's cargo blocks (05u) */
   { const CC = craneAt(p); if (CC) { craneHurt(CC, dmg, p); return 'block_metal'; } } // (build 202) and the crane's parts (05c)
   { const HV = hiveAt(p); if (HV) { hiveHurt(HV, dmg, p.clone()); return 'block_metal'; } } // (build 216) the hive's hubs + beacon (05d)
-  for (const K of kasas) if (K.alive) for (const R of K.rocks) if (R.alive && R.m.getWorldPosition(_t).distanceTo(p) < .42) { kasaHurt(K, dmg, dir.clone(), p.clone()); return 'stone'; }
-  for (const G of golems) if (G.alive && G.drop <= 0 && Math.hypot(p.x - G.pos.x, p.z - G.pos.z) < (G.r || .6) && p.y > G.pos.y && p.y < G.pos.y + (G.h || 1.6)) { hurtGolem(G, dmg, dir.clone(), p.clone()); enemyHitFx(G, dmg, dir, p, !G.alive); return G.robot || G.mech ? 'robot' : 'golem'; } // (build 180) a mech rings as metal
-  { const R = propAt(p); if (R) { hurtProp(R, dmg, dir, p.clone()); return R.kind === 'set' ? 'stone' : 'block_wood'; } }
+  for (const K of kasas) if (K.alive) for (const R of K.rocks) if (R.alive && bhnWP(R.m, _t).distanceTo(p) < .42) { kasaHurt(K, dmg, dir.clone(), p.clone()); return 'stone'; }
+  for (const G of (BHN.gl || golems)) if (G.alive && G.drop <= 0 && Math.hypot(p.x - G.pos.x, p.z - G.pos.z) < (G.r || .6) && p.y > G.pos.y && p.y < G.pos.y + (G.h || 1.6)) { hurtGolem(G, dmg, dir.clone(), p.clone()); enemyHitFx(G, dmg, dir, p, !G.alive); return G.robot || G.mech ? 'robot' : 'golem'; } // (build 180) a mech rings as metal
+  { const R = propAt(p, 0, BHN.pr || PROPS); if (R) { hurtProp(R, dmg, dir, p.clone()); return R.kind === 'set' ? 'stone' : 'block_wood'; } }
   { const vh = voxShot(p, dir); if (vh) return vh; } /* (build 250) the voxel sandbox (02b) */
   if (p.y <= 0 && !ugAir(p.x, p.y, p.z)) return 'ground';
   if (GF.kind === 'cube') { const c = GF.cube.c, h = GF.cube.h; if (Math.abs(p.x - c.x) < h && Math.abs(p.y - c.y) < h && Math.abs(p.z - c.z) < h && !cells.get(key(Math.floor(p.x / CELL), Math.floor(p.y / CELL), Math.floor(p.z / CELL)))) return 'stone'; } /* the cube's body takes the shot (an impact you see); (build 334) it is painted STONE: it sounds like it */
@@ -2345,8 +2345,8 @@ function bulletHit(p, dir, dmg = PISTOL.dmg) {
     const sid = cl.sid, mat = cellSurf(cl); lootCell(cl, p.x, p.y, p.z); removeCell(cl); collapse(new Set([sid])); markHit([sid]);
     cellsDirty(); return 'block_' + mat;
   }
-  for (const b of STATIC) if (p.x > b.min.x && p.x < b.max.x && p.y > b.min.y && p.y < b.max.y && p.z > b.min.z && p.z < b.max.z) return 'stone';
-  for (const b of barrels) if (b.alive && Math.hypot(p.x - b.pos.x, p.z - b.pos.z) < .6 && Math.abs(p.y - b.pos.y) < .75) { b.fuse = .001; return 'barrel'; }
+  for (const b of (BHN.st || STATIC)) if (p.x > b.min.x && p.x < b.max.x && p.y > b.min.y && p.y < b.max.y && p.z > b.min.z && p.z < b.max.z) return 'stone';
+  for (const b of (BHN.br || barrels)) if (b.alive && Math.hypot(p.x - b.pos.x, p.z - b.pos.z) < .6 && Math.abs(p.y - b.pos.y) < .75) { b.fuse = .001; return 'barrel'; }
   return false;
 }
 // THE STREAK (his: "the bullets look like they don't come out of the gun, they just disappear"): a shot that meets something in its first frames
@@ -2363,13 +2363,35 @@ function arcSeek(U, dt) { const S = U.seek, p = U.m.position, sp = U.v.length();
   if (typeof BOT !== 'undefined' && BOT.list) for (const B of BOT.list) if (!B.down && B.root && B.root.visible && (typeof botHostile !== 'function' || botHostile(BOT.you, B))) look(B.pos.x, B.pos.y + 1, B.pos.z);
   if (!best) return; _arT.set(best[0] - p.x, best[1] - p.y, best[2] - p.z).normalize(); const ang = Math.acos(clamp(h.dot(_arT), -1, 1)), mx = S.turn * dt; if (ang < 1e-4) return;
   const k = Math.min(1, mx / ang); U.v.copy(h.lerp(_arT, k).normalize().multiplyScalar(sp)); U.m.lookAt(_arD.copy(p).add(U.v)); U.arcB = (U.arcB || 0) + Math.min(ang, mx); }
-function updateBullets(dt) { streakTick(dt); slampTick(dt); /* (1297) shot-out lamps: the flicker + the grid's sweep (01) */
+/* (1413, his bike + shotgun freeze on 1412: "top Bullets 12.7 -> 28 ms", the screen went black, the context was lost) BULLET NEAR LISTS: a round is
+   tested every 0.2 m of its flight (bulletHit: ~15 us a test headless, most of it walking EVERY static box, every enemy, every barrel), and a slow frame
+   makes more steps (70 m/s at 6 fps = 58 tests per pellet, 8 pellets a shot) -- the slower it got, the more it cost. Now, once per round per frame, the
+   boxes / enemies / barrels near THIS frame's flight segment (its box + BHN.pad m) are picked out, and the 0.2 m steps test only those. Same hits.
+   Perf PERFORMANCE: BULLET NEAR LISTS ON / OFF (jax.bhn); OFF = the old path. */
+const BHN = { on: (() => { try { return localStorage.getItem('jax.bhn') !== '0'; } catch (e) { return true; } })(), pad: 2.5, st: null, gl: null, br: null, pr: null, A: [], B: [], C: [], D: [], wp: new Map(), inUB: false };
+/* ...and a moving part's WORLD position (a Kasa's rocks, a flyer's bomb) is worked out once per bullets frame, not at every 0.2 m step of every round
+   (getWorldPosition re-walks its whole parent chain each call: the top cost in the profile) */
+function bhnWP(o, out) { if (!BHN.on || !BHN.inUB) return o.getWorldPosition(out); let v = BHN.wp.get(o); if (!v) { v = o.getWorldPosition(new THREE.Vector3()); BHN.wp.set(o, v); } return out.copy(v); }
+function bhnNear(p, v, dt) { const k = BHN.pad, ex = p.x + v.x * dt, ey = p.y + v.y * dt, ez = p.z + v.z * dt;
+  const x0 = Math.min(p.x, ex) - k, x1 = Math.max(p.x, ex) + k, y0 = Math.min(p.y, ey) - k, y1 = Math.max(p.y, ey) + k, z0 = Math.min(p.z, ez) - k, z1 = Math.max(p.z, ez) + k;
+  const A = BHN.A, B = BHN.B, C = BHN.C; A.length = B.length = C.length = 0;
+  for (const b of STATIC) if (b.max.x > x0 && b.min.x < x1 && b.max.y > y0 && b.min.y < y1 && b.max.z > z0 && b.min.z < z1) A.push(b);
+  for (const G of golems) { const q = G.pos; if (q && q.x > x0 - 2 && q.x < x1 + 2 && q.z > z0 - 2 && q.z < z1 + 2 && q.y < y1 + 2 && q.y + (G.h || 1.6) + 2 > y0) B.push(G); }
+  for (const b of barrels) { const q = b.pos; if (q && q.x > x0 && q.x < x1 && q.z > z0 && q.z < z1 && q.y < y1 + 1 && q.y > y0 - 1) C.push(b); }
+  const D = BHN.D; D.length = 0; for (const R of PROPS) { const b = R.st; if (R.alive && b.max.x > x0 && b.min.x < x1 && b.max.y > y0 && b.min.y < y1 && b.max.z > z0 && b.min.z < z1) D.push(R); }
+  BHN.st = A; BHN.gl = B; BHN.br = C; BHN.pr = D; }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'BULLET NEAR LISTS: ' + (BHN.on ? 'ON (each round tests only what is near its path)' : 'OFF (every box / enemy at every step)'); lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BHN.on = !BHN.on; lb(); try { localStorage.setItem('jax.bhn', BHN.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
+function updateBullets(dt) { BHN.wp.clear(); BHN.inUB = true; try { updateBullets0(dt); } finally { BHN.inUB = false; } }
+function updateBullets0(dt) { streakTick(dt); slampTick(dt); /* (1297) shot-out lamps: the flicker + the grid's sweep (01) */
   ehitSweep(); ehitTick(dt); if (window.JAX && !window.JAX.enemyHitFx) Object.assign(window.JAX, { enemyHitFx, fireBullet, EHIT }); // (build 180) the hit feel + its debug handles
   for (let i = bullets.length - 1; i >= 0; i--) {
     const U = bullets[i]; U.age += dt; if (U.vsa && typeof vsaHome === 'function') vsaHome(U, dt); if (U.seek) arcSeek(U, dt); /* (1029) the arc gun's bend */
     const n = Math.ceil(U.v.length() * dt / .2); _step.copy(U.v).multiplyScalar(dt / n);
     let hit = false; const dir = _step.clone().normalize(); if (U.cvR === undefined) { U.cvR = coverShotR(); U.cvO = U.cvR !== 0; if (U.cvR < 0) U.cvR = 0; } /* (07e) a shot from cover */
+    if (BHN.on) bhnNear(U.m.position, U.v, dt);
     for (let s = 0; s < n && !hit; s++) { U.m.position.add(_step); if (U.cvR && U.m.position.distanceToSquared(U.o) < U.cvR * U.cvR && cvSolid(U.m.position.x, U.m.position.y, U.m.position.z)) { COVER.skipped++; continue; } /* (his: 'she shoots the cover she's covering on') the cover piece is ignored for its first metre */ if (U.rfC && !aimGone(U.rfC)) U.rfMin = Math.min(U.rfMin, U.m.position.distanceTo(U.rfC.pt())); hit = bulletHit(U.m.position, dir, !BRNG.on && U.accW && GACC.fall && (!GACC.heroOnly || gaccHeroAt(U.m.position)) ? U.dmg * gaccFall(U.accW, U.m.position.distanceTo(U.o)) : U.dmg); } /* ACCURACY BY RANGE: the falloff from the muzzle */
+    BHN.st = BHN.gl = BHN.br = BHN.pr = null; /* the full lists again for every other caller */
     if (U.rf && !U.rfDone && RF.last && (hit || U.age > (U.life || PISTOL.life))) { RF.last.res = (hit === 'golem' || hit === 'robot') && (!U.rfC || U.rfMin < (U.rfC.r || .6) + .6) ? 'HIT' : (hit === 'golem' || hit === 'robot') ? 'hit ANOTHER enemy (lock missed by ' + U.rfMin.toFixed(1) + ' m)' : !U.rfC ? 'miss (no lock: ' + (hit || 'nothing') + ')' : 'miss by ' + (U.rfMin < 1e8 ? U.rfMin.toFixed(1) : '?') + ' m' + (hit ? ' (stopped by ' + hit + ')' : ''); RF.last.min = U.rfMin; U.rfDone = 1; rfChip(); } /* (build 821) LAST SHOT */
     if (hit) { if (U.rf && (hit === 'golem' || hit === 'robot')) { HST.t = Math.max(HST.t, U.rf > 1 ? .085 : .05); RF.hitT = .25; } /* (build 820) a release shot that hits: a short hit-stop */ U.m.position.sub(_step); if (U.pt && typeof sfxGun === 'function') IMPMUTE = 1; try { impactFx(U.m.position, dir, hit); } finally { IMPMUTE = 0; } if (U.age < .06 && U.o) streak(U.o, U.m.position); /* a shot that hits at once still shows its line from the muzzle */ if (U.pt) ptypeHit(U, dir, hit); if (U.pw && lootHit(U, dir, hit)) hit = false; } /* (build 247) EXPLOSIVE / PIERCE (05g) */
     if (hit && U.cvO && hit !== 'golem' && hit !== 'robot' && U.m.position.y > player.pos.y + .1 && cvSolid(U.m.position.x + dir.x * .2, U.m.position.y + dir.y * .2, U.m.position.z + dir.z * .2)) COVER.wallHits++; /* (07e debug) a cover shot that hit a solid near her */

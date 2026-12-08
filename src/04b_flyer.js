@@ -95,7 +95,7 @@ function flyerHurt(F, dmg, push, at) {
   sfxSet('imp_metal', .4, 1.2, 1.4); if (F.hp <= 0) flyerDie(F, push || new THREE.Vector3(), dmg >= 3 ? 'chain' : null);
 }
 function flyerShot(p) { // bulletHit: a shot that meets a bomb -- in the claws it goes off there (the big kill), a dropped one goes off where it is
-  for (const F of flyers) if (F.alive && F.bomb && F.bomb.g.getWorldPosition(_t).distanceTo(p) < FLYER.br * FLYER.S * 1.25 + .12) { flyerDie(F, new THREE.Vector3(), 'bomb'); return true; }
+  for (const F of flyers) if (F.alive && F.bomb && (typeof bhnWP === 'function' ? bhnWP(F.bomb.g, _t) : F.bomb.g.getWorldPosition(_t)).distanceTo(p) < FLYER.br * FLYER.S * 1.25 + .12) { flyerDie(F, new THREE.Vector3(), 'bomb'); return true; }
   for (const B of fbombs) if (!B.gone && B.g.position.distanceTo(p) < FLYER.br * FLYER.S + .2) { B.fuse = 0; B.st = 'rest'; B.now = 1; return true; }
   return false; }
 function flyerDie(F, push, how) {
