@@ -161,3 +161,8 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
 - **Release.** Her real throw clip plays. The grenade / cube leaves her hand at the clip's release frame, on the pull's loft (slLoft), as the preview showed.
 - **Guide** (THROW GUIDE: LINE, default). A short arrow from her hand along the launch velocity (heading + up/down). ARC = the full trajectory.
 - Done by wrapping 06 gbDecide and 12d slingTick / slingRelease / slLoft from 05s; THROW STYLE: SLING PROP restores them all.
+- **Air + vehicles** (build 1326).
+  - THROW AIM (in the air): SLINGSHOT (default) inverts the held stick's vertical, so pull UP = in close / straight down. DIRECT = as before. Done by wrapping 06 gbTarget.
+  - The direction LINE also shows for an air hold.
+  - JET DROP AIM (default ON): on the jet a tap drops a bomb as before. A HOLD opens a pink ring on the ground where it will land, moved by the drag (SLINGSHOT: pull back = further ahead). Release drops the bomb with the velocity that lands it on the ring (05q's capture listener yields with one guarded check).
+  - On the bike the bomb button already runs the normal (pull-back) throw; there's no torso twist while riding.
