@@ -155,7 +155,12 @@ setTimeout(() => { try { if (typeof jvBuild === 'function') jvBuild = (f => func
 function audioWake2() { try { if (typeof AC !== 'undefined' && AC && AC.state !== 'running' && AC.state !== 'closed') { AC.resume().catch(() => {}); audioWake(); /* 06: + the music back */ } } catch (e) {} }
 for (const ev of ['pointerdown', 'touchend', 'keydown']) addEventListener(ev, audioWake2, { capture: true, passive: true });
 renderer.domElement.addEventListener('webglcontextrestored', () => setTimeout(audioWake2, 500));
-fpsChip = (fc => function (fps, worst, more) { let a = ''; try { if (typeof AC !== 'undefined' && AC && AC.state !== 'running') a = ' · audio ' + AC.state; } catch (e) {} return fc.call(this, fps, worst, (more || '') + a); })(fpsChip);
+/* (1330, his 'no sound from the get-go') the chip shows the audio ALWAYS in play: the context state, the master gain when it is 0, what unlocked it (06 AUDIOUNL)
+   and the music; a WATCHDOG un-mutes a master left at 0 while nothing holds it (the loader's mute restores a captured value: a second START inside it, or a
+   graph rebuild, could capture 0 = silent for good) */
+const AUDW = { fixed: 0 };
+setInterval(() => { try { if (selecting || !MASTER || (typeof WARMUP !== 'undefined' && WARMUP.hold) || (typeof PLOAD !== 'undefined' && PLOAD.mute)) return; if (MASTER.gain.value < .001 && VOL > 0) { MASTER.gain.value = VOL; AUDW.fixed++; console.warn('[audio] master was muted in play: restored'); } } catch (e) {} }, 1000);
+fpsChip = (fc => function (fps, worst, more) { let a = ''; try { a = ' · audio ' + (typeof AC !== 'undefined' && AC ? AC.state : 'none (tap)') + (MASTER && MASTER.gain.value < .001 ? ' MUTED' : '') + (typeof AUDIOUNL !== 'undefined' && AUDIOUNL.ev ? ' (' + AUDIOUNL.ev + ')' : '') + (AUDW.fixed ? ' unmuted x' + AUDW.fixed : '') + (typeof MUSIC !== 'undefined' && MUSIC.on && MUSIC.el ? (MUSIC.el.paused ? ' music paused' : ' music on') : ''); } catch (e) {} return fc.call(this, fps, worst, (more || '') + a); })(fpsChip);
 // (1321) WHO MADE IT: every object added straight to the scene is stamped with the function that added it (its caller, from the stack) -- the chip's 'draws max'
 // labels then name the system behind an unnamed group (so it can be batched safely: a merge must not break code that holds its pieces).
 { const add0 = scene.add; scene.add = function (...o) { let by = ''; try { const L = new Error().stack.split('\n'); for (let i = 2; i < Math.min(L.length, 7); i++) { const m = /at (?:Object\.|Function\.)?([\w$.]+) /.exec(L[i]) || /^([\w$]+)@/.exec(L[i]); if (m && !/^(add|Object3D|Scene|scene\.add)$/.test(m[1])) { by = m[1]; break; } } } catch (e) {}

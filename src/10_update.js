@@ -895,7 +895,7 @@ function playLoad() { if (PLOAD.on) return; PLOAD.on = true;
       setP(.95);
       if (PLOAD.zoo) { scene.remove(PLOAD.zoo); ploadZooFree(PLOAD.zoo); PLOAD.zoo = null; }
     } catch (e) { console.warn('[pload]', e); }
-    finally { if (PLOAD.mute) { try { PLOAD.mute[0].gain.value = PLOAD.mute[1]; } catch (e) {} PLOAD.mute = null; } /* the sound back */
+    finally { if (PLOAD.mute) { try { PLOAD.mute[0].gain.value = PLOAD.mute[1] || VOL; if (MASTER && MASTER !== PLOAD.mute[0]) MASTER.gain.value = VOL; } catch (e) {} PLOAD.mute = null; } /* the sound back -- (1330, his 'no sound from the start of the match') never back to a captured 0: the saved volume */
       /* whatever threw, the warm state never outlives the loader: everything put back, the zoo gone, and play fades in */
       for (const o of culled) o.frustumCulled = true; for (const o of shown) o.visible = false; if (PLOAD.zoo) { scene.remove(PLOAD.zoo); ploadZooFree(PLOAD.zoo); PLOAD.zoo = null; } }
     setP(1); want = 1; p = 1; fill.style.width = '58.2%'; clearInterval(iv);
