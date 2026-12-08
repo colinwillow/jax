@@ -215,3 +215,12 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
   - minigun red thumps
   - shotgun wide orange impact rings
   Each round leaves an impact ring sized per gun. Rockets keep their blast rings.
+
+## GRENADE COOK in the slingshot
+- 09c cookHeld refused a sling pull, because the old 12d prop held the grenade in a pouch. The football throw holds the ball in her hand, so GRENADE COOK (slingshot) ON (default) makes the pull cook like every other hold:
+  - the fuse starts at the pull-back;
+  - the hand band (green -> yellow -> red) and the speeding tick show it;
+  - the rest carries into the throw (05 updateThrow -> cookApply);
+  - held to the end = 09c cookOver (HURT: it goes off in her hand; or SAFE THROW, per COOK OVERCOOK).
+- OFF: the fuse starts at the release, full. The press's first frame, before the pull reads as a sling, used to arm a silent cook; OFF clears it.
+- Headless: a 1.8 s cook threw with 1.0 s left (of 2.8); OFF threw with 2.75; a hold past 2.8 s went off in her hand.
