@@ -9,14 +9,14 @@
 //   still JUMP: it never counts. ONE try per reload: PERFECT = done at once + a DAMAGE BOOST (x AR.mult, default 1.25) on the next mag (at most AR.boostT s):
 //   tinted rounds, a ping, a flash at the gun; GOOD = done at once; MISS = a JAM (the reload runs to AR.jam x its length, a clunk); NO TAP = the normal time.
 // Online: local (her bullets carry their damage; nothing else needs the boost). Perf PLAYER & MOVES: MAGAZINES, ACTIVE RELOAD, PERFECT DAMAGE x. Debug: JAX.ar.
-const AR = { mags: 1, on: 1, tapAny: 1, ui: 1, arcR: 80, arcRot: 285, lead: .12, mult: 1.25, boostT: 6, jam: 1.6, mag: {}, st: null, boost: 0, boostLeft: 0, frame: -1, trig0: false, r0: null, n: { perfect: 0, good: 0, jam: 0, plain: 0 },
+const AR = { mags: 1, on: 1, tapAny: 1, ui: 0, arcR: 80, arcRot: 285, lead: .12, mult: 1.25, boostT: 6, jam: 1.6, mag: {}, st: null, boost: 0, boostLeft: 0, frame: -1, trig0: false, r0: null, n: { perfect: 0, good: 0, jam: 0, plain: 0 },
   cap: { pistol: 12, dual: 24, uzi: 32, arc: 16, rifle: 6, rifle_auto: 30, mg: 50, shotgun: 5, rpg: 2, homing: 2 },
   len: { pistol: 1.1, dual: 1.4, uzi: 1.3, arc: 1.3, rifle: 1.6, rifle_auto: 1.7, mg: 2.2, shotgun: 1.8, rpg: 1.9, homing: 1.9 },
   /* [the GOOD zone's start, its width, the PERFECT zone's width] as fractions of the sweep: the strong guns get a tighter perfect */
   zone: { pistol: [.5, .22, .07], dual: [.52, .2, .06], uzi: [.55, .2, .06], arc: [.48, .2, .06], rifle: [.58, .17, .04], rifle_auto: [.54, .18, .05], mg: [.6, .17, .045],
     shotgun: [.5, .18, .045], rpg: [.62, .15, .035], homing: [.6, .15, .035] } };
-try { const o = JSON.parse(localStorage.getItem('jax.ar') || 'null'); if (o) for (const k of ['mags', 'on', 'mult', 'ui', 'arcR', 'tapAny', 'arcRot', 'lead']) if (typeof o[k] === 'number') AR[k] = o[k]; } catch (e) {}
-const arSave = () => { try { localStorage.setItem('jax.ar', JSON.stringify({ mags: AR.mags, on: AR.on, mult: AR.mult, ui: AR.ui, arcR: AR.arcR, tapAny: AR.tapAny, arcRot: AR.arcRot, lead: AR.lead })); } catch (e) {} };
+try { const o = JSON.parse(localStorage.getItem('jax.ar') || 'null'); if (o) for (const k of ['mags', 'on', 'mult', 'ui', 'arcR', 'tapAny', 'arcRot', 'lead']) if (typeof o[k] === 'number') AR[k] = o[k]; if (o && o.uiv !== 2) AR.ui = 0; } catch (e) {}   /* (Dec 8, his: "really hard to see ... it needs to be in the upper middle": the top BAR is everyone's default once; the ring stays as RELOAD UI: RING) */
+const arSave = () => { try { localStorage.setItem('jax.ar', JSON.stringify({ mags: AR.mags, on: AR.on, mult: AR.mult, ui: AR.ui, arcR: AR.arcR, tapAny: AR.tapAny, arcRot: AR.arcRot, lead: AR.lead, uiv: 2 })); } catch (e) {} };
 const arUses = w => AR.mags && w in AR.cap;
 const arReserve = w => typeof AMMO !== 'undefined' && w in AMMO && !GOD.on ? AMMO[w] : Infinity;   /* the mag is part of this */
 function arMag(w) { if (AR.mag[w] == null) AR.mag[w] = Math.min(AR.cap[w], arReserve(w)); return AR.mag[w]; }
@@ -60,34 +60,36 @@ function arTick(dt) { const P = player, w = weapon(); if (AR.boost > 0) AR.boost
   if (S.t >= S.end) arDone(false); else arBarDraw(); arBtn(w); }
 // ---- the HUD: the bar + the RELOAD button (anchored to the weapon HUD, #wswap)
 function arEls() { if (AR.el) return AR.el; const bar = document.createElement('div'); bar.id = 'arBar';
-  bar.style.cssText = 'position:fixed;width:132px;height:12px;border-radius:6px;background:rgba(10,12,28,.62);border:1px solid rgba(255,255,255,.35);z-index:8;pointer-events:none;display:none;overflow:visible';
+  bar.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top) + max(86px, 13.5vh));width:' + AR_BW + 'px;height:16px;margin-left:-' + AR_BW / 2 + 'px;border-radius:8px;background:rgba(8,10,24,.78);border:2px solid rgba(255,255,255,.8);box-shadow:0 0 0 1px rgba(0,0,0,.6),0 2px 10px rgba(0,0,0,.5);z-index:22;pointer-events:none;display:none;overflow:visible;transition:background .12s,border-color .12s';   /* (Dec 8) the upper middle, under the combo line: where her eyes already are */
   const good = document.createElement('div'), perf = document.createElement('div'), mk = document.createElement('div'), lab = document.createElement('div');
-  good.style.cssText = 'position:absolute;top:1px;bottom:1px;background:rgba(54,244,255,.55);border-radius:3px';
-  perf.style.cssText = 'position:absolute;top:-2px;bottom:-2px;background:#ffd0f4;border-radius:2px;box-shadow:0 0 5px #ff3aa0';
-  mk.style.cssText = 'position:absolute;left:0;top:-5px;width:3px;height:22px;margin-left:-1px;background:#fff;border-radius:2px;box-shadow:0 0 4px #fff;will-change:transform';
-  lab.style.cssText = 'position:absolute;left:0;right:0;top:-19px;text-align:center;font:900 11px/1 system-ui,sans-serif;letter-spacing:.14em;color:#fff;text-shadow:0 1px 2px #000;opacity:0;transition:opacity .25s';
+  good.style.cssText = 'position:absolute;top:2px;bottom:2px;background:#36c8ff;border-radius:3px;box-shadow:0 0 6px rgba(54,244,255,.8)';
+  perf.style.cssText = 'position:absolute;top:-4px;bottom:-4px;background:#ff3ad2;border:2px solid #ffe0f8;border-radius:3px;box-shadow:0 0 8px #ff3aa0';
+  mk.style.cssText = 'position:absolute;left:0;top:-8px;width:5px;height:28px;margin-left:-2px;background:#fff;border-radius:3px;box-shadow:0 0 0 1px #000,0 0 8px #fff;will-change:transform';
+  lab.style.cssText = 'position:absolute;left:-40px;right:-40px;top:24px;text-align:center;font:900 15px/1 system-ui,sans-serif;letter-spacing:.16em;color:#fff;text-shadow:0 1px 3px #000,0 0 8px rgba(0,0,0,.7);opacity:0;transition:opacity .25s';   /* (under the bar: the combo line sits above) */
   lab.textContent = 'RELOAD'; bar.append(good, perf, mk, lab); document.body.appendChild(bar);
   const btn = document.createElement('div'); btn.id = 'arBtn'; btn.textContent = 'R';
   btn.style.cssText = 'position:fixed;width:34px;height:34px;border-radius:17px;display:none;align-items:center;justify-content:center;background:rgba(10,14,30,.4);border:1px solid rgba(255,255,255,.45);color:#fff;font:900 13px/1 system-ui,sans-serif;z-index:7;touch-action:none;user-select:none;-webkit-user-select:none';
   const go = e => { e.preventDefault(); e.stopPropagation(); if (AR.st) arTap('button'); else arStart(weapon(), true); };
   btn.addEventListener('pointerdown', go); btn.addEventListener('touchstart', e => e.stopPropagation(), { passive: true }); document.body.appendChild(btn);
   AR.el = { bar, good, perf, mk, lab, btn }; return AR.el; }
-function arPlace() { const E = arEls(), ws = document.getElementById('wswap'); const r = ws && ws.getBoundingClientRect(); if (!r || !r.width) { E.bar.style.right = '84px'; E.bar.style.top = '55%'; return; }
-  E.bar.style.left = Math.max(8, r.left - 142) + 'px'; E.bar.style.top = Math.round(r.top + r.height / 2 - 6) + 'px'; E.bar.style.right = '';
+function arPlace() { const E = arEls(), ws = document.getElementById('wswap'); const r = ws && ws.getBoundingClientRect(); if (!r || !r.width) return;
   E.btn.style.left = Math.round(r.left - 46) + 'px'; E.btn.style.top = Math.round(r.top - 40) + 'px'; }   /* above the bar's right end (the slot right above the weapon HUD is taken) */
-function arBar(on) { const E = arEls(); if (AR.ui) { E.bar.style.display = 'none'; return arArc(on); } if (!on) { E.bar.style.display = 'none'; return; } arPlace(); const S = AR.st, W = 132;
+function arBar(on) { const E = arEls(); if (AR.ui) { E.bar.style.display = 'none'; return arArc(on); } if (!on) { E.bar.style.display = 'none'; return; } arPlace(); const S = AR.st, W = AR_BW; E.bar.style.background = 'rgba(8,10,24,.78)'; E.bar.style.borderColor = 'rgba(255,255,255,.8)';
   E.good.style.left = (S.good[0] * W) + 'px'; E.good.style.width = ((S.good[1] - S.good[0]) * W) + 'px'; E.perf.style.left = (S.perf[0] * W) + 'px'; E.perf.style.width = Math.max(3, (S.perf[1] - S.perf[0]) * W) + 'px';
   E.good.style.display = E.perf.style.display = AR.on ? '' : 'none'; E.bar.style.display = 'block'; arBarDraw(); }
-function arBarDraw() { if (AR.ui) return arArcDraw(); const E = AR.el, S = AR.st; if (!E || !S) return; const u = clamp((S.t - S.lead) / (S.end - S.lead), 0, 1); E.mk.style.transform = 'translateX(' + (u * 132).toFixed(1) + 'px)';
+function arBarDraw() { if (AR.ui) return arArcDraw(); const E = AR.el, S = AR.st; if (!E || !S) return; const u = clamp((S.t - S.lead) / (S.end - S.lead), 0, 1); E.mk.style.transform = 'translateX(' + (u * AR_BW).toFixed(1) + 'px)'; E.bar.style.opacity = S.lead > 0 && S.t < S.lead ? Math.min(1, .25 + S.t / S.lead).toFixed(2) : '1';   /* the lead-in: it fades up, the marker waits */
   E.mk.style.background = S.res === 'JAM' ? '#ff6a5a' : '#fff'; }
-function arFlash(txt, col) { if (AR.ui) return arArcFlash(txt, col); const E = arEls(); E.lab.textContent = txt; E.lab.style.color = col; E.lab.style.opacity = '1'; E.bar.style.display = 'block'; clearTimeout(AR.labT);
-  AR.labT = setTimeout(() => { E.lab.style.opacity = '0'; if (!AR.st) E.bar.style.display = 'none'; }, txt === 'JAM' ? 900 : 650); }
+function arFlash(txt, col) { if (AR.ui) return arArcFlash(txt, col); const E = arEls(); E.lab.textContent = txt; E.lab.style.color = col; E.lab.style.opacity = '1'; E.bar.style.display = 'block'; E.bar.style.opacity = '1'; clearTimeout(AR.labT); clearTimeout(AR.flT);   /* the flash: PERFECT white-hot, GOOD cyan, JAM red */
+  E.bar.style.background = txt === 'JAM' ? 'rgba(120,10,16,.9)' : txt === 'PERFECT' ? '#ffffff' : 'rgba(54,200,255,.9)'; E.bar.style.borderColor = txt === 'JAM' ? '#ff4a4a' : txt === 'PERFECT' ? '#ff3ad2' : '#9ff6ff';
+  if (txt !== 'JAM') AR.flT = setTimeout(() => { E.bar.style.background = 'rgba(8,10,24,.78)'; }, txt === 'PERFECT' ? 160 : 100);
+  AR.labT = setTimeout(() => { E.lab.style.opacity = '0'; E.bar.style.background = 'rgba(8,10,24,.78)'; E.bar.style.borderColor = 'rgba(255,255,255,.8)'; if (!AR.st) E.bar.style.display = 'none'; }, txt === 'JAM' ? 900 : 650); }
 function arBtn(w) { const E = arEls(), show = !selecting && !arRiding() && arUses(w) && (AR.st || (arMag(w) < AR.cap[w] && arReserve(w) > arMag(w))); const d = show ? 'flex' : 'none';
   if (E.btn.style.display !== d) { E.btn.style.display = d; if (show) arPlace(); } }
 // ---- THE ARC (his, Dec 7: "closer to where your thumb already is, like the pick-up-a-weapon prompt ... a ring, not a full ring: on a clock from about 7 to
 // 12"): the same sweep on a 150-degree arc (7 o'clock round the left side to 12, clockwise) ringing the RIGHT thumb's home, anchored like 05g eqPromptTick
 // (the pad's last touch-down; landscape: the fixed thumb spot + PICKUP X / Y), at AR.arcR px -- outside the thumb. SVG only: a segmented track, the GOOD arc
 // (cyan), the PERFECT arc (magenta), a radial marker riding it. PERFECT: the arc flashes white; JAM: it goes red and the marker stutters. RELOAD UI: ARC / BAR.
+const AR_BW = Math.round(Math.min(300, Math.max(200, Math.min(innerWidth, 900) * .5)));   /* the top bar's width (px) */
 const AR_SW = 150;   /* clock degrees, sweeping clockwise. (his: "rotate it a little clockwise ... on the top ... so you see it sooner") the start is AR.arcRot: 285 = about 9:30, ending about 2:30 over the thumb's top (was 210 = 7 o'clock to 12) */
 function arP(c, r, a) { const t = a * Math.PI / 180; return (c + r * Math.sin(t)).toFixed(1) + ' ' + (c - r * Math.cos(t)).toFixed(1); }
 function arPath(c, r, u0, u1) { const a0 = AR.arcRot + AR_SW * u0, a1 = AR.arcRot + AR_SW * Math.max(u1, u0 + .004); return 'M ' + arP(c, r, a0) + ' A ' + r + ' ' + r + ' 0 ' + (a1 - a0 > 180 ? 1 : 0) + ' 1 ' + arP(c, r, a1); }
@@ -123,7 +125,7 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const tog = (lbl, 
   tog('MAGAZINES (off = the old endless mag, no reloads)', 'mags'); tog('ACTIVE RELOAD (the timing bar: off = a plain timed reload)', 'on');
   { const b = document.createElement('button'), lb = () => b.textContent = 'RELOAD TAP: ' + (AR.tapAny ? 'ANYWHERE (a tap = the reload, no jump, while it sweeps)' : 'BUTTON ONLY (R / a trigger pull)'); lb();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); AR.tapAny = AR.tapAny ? 0 : 1; lb(); arSave(); }); perfRow('PLAYER & MOVES', b); }
-  { const b = document.createElement('button'), lb = () => b.textContent = 'RELOAD UI: ' + (AR.ui ? 'ARC (round the right thumb)' : 'BAR (by the weapon HUD)'); lb();
+  { const b = document.createElement('button'), lb = () => b.textContent = 'RELOAD UI: ' + (AR.ui ? 'RING (round the right thumb)' : 'BAR (top middle)'); lb();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const live = AR.st; arBar(false); AR.ui = AR.ui ? 0 : 1; if (live) arBar(true); lb(); arSave(); }); perfRow('PLAYER & MOVES', b); }
   if (typeof perfStep === 'function') { perfStep('RELOAD ARC ROTATION (deg: the start, clockwise from 12)', () => AR.arcRot, v => { AR.arcRot = v; arSave(); }, 5, 150, 330, v => Math.round(v) + ''); perfStep('RELOAD LEAD-IN (s, 0 = off)', () => AR.lead, v => { AR.lead = v; arSave(); }, .02, 0, .4, v => (+v).toFixed(2)); }
   if (typeof perfStep === 'function') perfStep('RELOAD ARC SIZE (px)', () => AR.arcR, v => { AR.arcR = v; arSave(); }, 4, 56, 140, v => Math.round(v) + '');

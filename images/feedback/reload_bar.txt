@@ -1,0 +1,8 @@
+RELOAD BAR (09h_reload.js) -- headless, portrait 390x844 + landscape 844x390
+- RELOAD UI: BAR (default, top middle) / RING (the old arc round the thumb). Saved prefs migrate once to BAR (uiv 2).
+- bar: centred, top = safe-top + max(86px, 13.5vh) -- under the combo line (09d arcEl at max(58px, 9vh)), clear of the top-left HUD + minimap.
+  portrait: x 95..299, y 114..134 (204 x 16 + 2px border). landscape: x 272..576, y 86..106 (304 wide).
+- thick high-contrast: dark fill, white border, cyan GOOD zone, magenta PERFECT zone (taller, outlined), a 5 x 28 white marker; lead-in fades it up.
+- flash: PERFECT = the bar flashes white + magenta border + "PERFECT" under it; GOOD = cyan; JAM = red bar + red marker.
+- run: auto-start at mag 0, tap mid-PERFECT -> PERFECT (u .644); tap at 2% -> JAM. n = {perfect 1, jam 1}.
+- (frames: the debug perf panel overlaps the right of the bar in these captures; the game's "READY" banner is the run start.)
