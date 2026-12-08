@@ -1020,6 +1020,10 @@ async function ctxReload(fromLoss) { for (const f of CTXL.envRebuild) try { f();
      skipped (1322: re-decoding + uploading textures nothing draws grew the set 179 -> 221 MB) -- they re-decode when RELOAD TEXTURES / the probe asks */
   const inScene = new Set(); try { scene.traverse(o => { for (const m of o.material ? [].concat(o.material) : []) if (m) { for (const k in m) if (m[k] && m[k].isTexture) inScene.add(m[k]); if (m.uniforms) for (const u in m.uniforms) { const v = m.uniforms[u] && m.uniforms[u].value; if (v && v.isTexture) inScene.add(v); } } }); } catch (e) {}
   const rank = L => L.some(t => herT.has(t)) ? 2 : L.some(t => inScene.has(t)) ? 1 : 0;
+  /* (1389, his loss -> RESTORING -> back to the start screen = the tab killed DURING the restore) after a LOSS only textures whose image can come back empty
+     (an ImageBitmap / a canvas: the GPU-backed ones) re-decode; a GLB <img> (WebKit, its blob kept since 1276) re-uploads by itself -- re-parsing its whole GLB
+     at the worst memory moment was what the restore cost most */
+  if (fromLoss) for (const [u, L] of byUrl) { const need = L.filter(t => !(typeof HTMLImageElement !== 'undefined' && t.image instanceof HTMLImageElement)); if (need.length) byUrl.set(u, need); else byUrl.delete(u); }
   const urls = [...byUrl].filter(([, L]) => !fromLoss || rank(L) > 0).sort((a, b) => rank(b[1]) - rank(a[1]));
   for (const [url, list] of urls) { try { const g = await GL.loadAsync(url), P = g.parser, done = new Map();
       for (const t of list) { if (t.userData.retired) continue; /* a pre-shrink original the materials no longer hold */ const ti = t.userData.gsrc[1]; let nt = done.get(ti); if (nt === undefined) { try { nt = await P.getDependency('texture', ti); } catch (e) { nt = null; } done.set(ti, nt); }

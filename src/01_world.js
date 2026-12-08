@@ -852,7 +852,15 @@ function glowPatch(m, o) {
   m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + key; }; m.needsUpdate = true;
 }
 const FAMCOL = { stone: 0x5b5162, moss: 0x5f6a3c, tile: 0xb59fa3, orange: 0xe0961c, crate0: 0x6a5f7a, crate1: 0x6a5f7a, crate2: 0x6a5f7a, crate3: 0x6a5f7a, pj0: 0x56525e, pj1: 0x5d6a78, pj2: 0x6a4a66, pj3: 0xc08a20, pj4: 0x3a7c88, pj5: 0x3c3944, pj6: 0x5d5a68, pj7: 0x3a3842, pj8: 0x45424f, pj9: 0x6a4a66, pj10: 0x8a6a20 }; // debris / rain colour per family
-function cellsDirty() { for (const M of SHARDS.values()) { M.instanceMatrix.needsUpdate = true; M.instanceColor.needsUpdate = true; } }
+/* (1389, his context loss firing the heavy MG into an explosion) cellsDirty() re-uploaded EVERY city shard's whole instance buffer -- measured 30 shards, 8.7 MB --
+   on each call (31 call sites: every blast / melee / slam carve), so explosive rounds pushed tens of MB a second to the GPU. Every shard change already flags its
+   own buffer (show / hide / face add / face free / tint); only cellPose (the drop-in pose, the centipede) wrote without a flag -- it now marks its shard in SHDIRTY,
+   and cellsDirty() uploads only those. Perf PERFORMANCE: SHARD UPLOAD: CHANGED / ALL (jax.shardall). */
+const SHDIRTY = new Set(), SHUP = { all: (() => { try { return localStorage.getItem('jax.shardall') === '1'; } catch (e) { return false; } })(), n: 0 };
+function cellsDirty() { if (SHUP.all) { for (const M of SHARDS.values()) { M.instanceMatrix.needsUpdate = true; M.instanceColor.needsUpdate = true; } return; }
+  for (const M of SHDIRTY) { M.instanceMatrix.needsUpdate = true; if (M.instanceColor) M.instanceColor.needsUpdate = true; SHUP.n++; } SHDIRTY.clear(); }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'SHARD UPLOAD: ' + (SHUP.all ? 'ALL (old: every shard on each blast, ~9 MB)' : 'CHANGED ONLY'); lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SHUP.all = !SHUP.all; lb(); try { localStorage.setItem('jax.shardall', SHUP.all ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
 const cells = new Map();        // key -> cell
 const byIndex = [];             // instance index -> cell
 const structs = new Map();      // structure id -> Set(key)
@@ -933,8 +941,8 @@ function faceFree(c, f) { const M = c.m, by = M.userData.by, fb = M.userData.fb,
   by[last] = undefined; fb[last] = undefined; M.count = last; c.fs[f] = -1; BFACE.faces--; if (!last) M.visible = false; M.instanceMatrix.needsUpdate = true; M.instanceColor.needsUpdate = true; }
 function cellFaces(c) { if (c.idx < 0 || !c.fs) return; for (let f = 0; f < 6; f++) { const d = NB6[f], want = !cells.has(key(c.i + d[0], c.j + d[1], c.k + d[2])); if (want && c.fs[f] < 0) faceAdd(c, f); else if (!want && c.fs[f] >= 0) faceFree(c, f); } }
 /* the drop-in pose / a colour, for every slot the cell has (02 appear, 05f centipede) */
-function cellPose(c, m4) { if (m4) (c.pm || (c.pm = new THREE.Matrix4())).copy(m4); else c.pm = null; if (c.idx < 0) return; if (c.fs && c.m.userData.fm) { for (let f = 0; f < 6; f++) if (c.fs[f] >= 0) c.m.setMatrixAt(c.fs[f], faceMat(c, f, _fM)); } else c.m.setMatrixAt(c.idx, m4 || _fM.makeTranslation((c.i + .5) * CELL, (c.j + .5) * CELL, (c.k + .5) * CELL)); }
-function cellTint(c, col) { c.cc = col ? (c.cc || new THREE.Color()).copy(col) : null; if (c.idx < 0) return; const M = c.m; cellColor(c, _c); if (c.fs && M.userData.fm) { for (let f = 0; f < 6; f++) if (c.fs[f] >= 0) M.setColorAt(c.fs[f], _c); } else M.setColorAt(c.idx, _c); if (M.instanceColor) M.instanceColor.needsUpdate = true; }
+function cellPose(c, m4) { if (m4) (c.pm || (c.pm = new THREE.Matrix4())).copy(m4); else c.pm = null; if (c.idx < 0) return; if (c.m) SHDIRTY.add(c.m); if (c.fs && c.m.userData.fm) { for (let f = 0; f < 6; f++) if (c.fs[f] >= 0) c.m.setMatrixAt(c.fs[f], faceMat(c, f, _fM)); } else c.m.setMatrixAt(c.idx, m4 || _fM.makeTranslation((c.i + .5) * CELL, (c.j + .5) * CELL, (c.k + .5) * CELL)); }
+function cellTint(c, col) { c.cc = col ? (c.cc || new THREE.Color()).copy(col) : null; if (c.idx < 0) return; const M = c.m; SHDIRTY.add(M); cellColor(c, _c); if (c.fs && M.userData.fm) { for (let f = 0; f < 6; f++) if (c.fs[f] >= 0) M.setColorAt(c.fs[f], _c); } else M.setColorAt(c.idx, _c); if (M.instanceColor) M.instanceColor.needsUpdate = true; }
 /* a neighbour lost: buried -> drawn again; drawn with faces -> its face toward the hole */
 function cellFacesKeys(keys) { const seen = new Set(keys); for (const K of keys) { const c = cells.get(K); if (!c || c.idx < 0 || !c.fs) continue; cellFaces(c);
     for (const d of NB6) { const nk = key(c.i + d[0], c.j + d[1], c.k + d[2]); if (seen.has(nk)) continue; seen.add(nk); const n = cells.get(nk); if (n && n.idx >= 0 && n.fs) cellFaces(n); } } }   /* + the cells round it (a finished chunk's faces pressed against this one go) */
