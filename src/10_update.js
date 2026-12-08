@@ -144,9 +144,10 @@ function update(dt) {
     // little pop up as any air flip); on the ground the neutral evade is still the backflip away
     if (d.lengthSq() < .01 && !P.grounded) { if (!P.flipPop) { P.vel.y = Math.max(P.vel.y, AFLIP.pop); P.flipPop = true; } flipStart(null); input.roll = false; dodgeFx("flip", null); fwcFlick(P, _v.set(Math.sin(P.yaw), 0, Math.cos(P.yaw))); } /* (941) a neutral / up flick: toward where she faces */
     else { if (d.lengthSq() < .01) d.set(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)); d.setY(0).normalize();
-    if (P.grounded) { P.vel.y = EVADE.v; P.grounded = false; P.jumps = 1; P.air = .1; P.jumpT = 9; P.evadeT = EVADE.t; }
-    else if (!P.flipPop) { P.vel.y = Math.max(P.vel.y, AFLIP.pop); P.flipPop = true; P.evadeT = EVADE.t * .7; }
-    if (P.evadeT > 0) { P.evadeDir = (P.evadeDir || new THREE.Vector3()).copy(d); P.vel.x = d.x * EVADE.h; P.vel.z = d.z * EVADE.h; sfxSet('whoosh', .5, .9, 1.05); }
+    if (P.grounded) { P.vel.y = EVADE.v; P.grounded = false; P.jumps = 1; P.air = .1; P.jumpT = 9; P.evadeT = EVADE.t; P.evadeH = 0; }
+    else if (AIRSW.mode === 'FLIP') { if (!P.flipPop) { P.vel.y = Math.max(P.vel.y, AFLIP.pop); P.flipPop = true; } airSwipeCarry(P); } /* (07b JET FEET SWIPE) every air swipe: the flip + the dash push */
+    else if (!P.flipPop) { P.vel.y = Math.max(P.vel.y, AFLIP.pop); P.flipPop = true; P.evadeT = EVADE.t * .7; P.evadeH = 0; }
+    if (P.evadeT > 0) { const H = P.evadeH || EVADE.h; P.evadeDir = (P.evadeDir || new THREE.Vector3()).copy(d); P.vel.x = d.x * H; P.vel.z = d.z * H; sfxSet('whoosh', .5, .9, 1.05); }
     flipStart(d.lengthSq() > .01 ? d : null); input.roll = false; dodgeFx('flip', d); if (!P.grounded) fwcFlick(P, d); } /* (941) FLIP WALL CATCH: a flip at a wall (07b) */
   }
   if (input.roll && P.rollT <= 0 && P.dashes < (P.grounded ? 9 : 1)) {
@@ -198,7 +199,7 @@ function update(dt) {
   if (bdTick(P, dt)) {} /* (build 552) the BOOT DASH owns her velocity for its .3 s (07b) */
   else if (P.slideT > 0) { const k = Math.max(.15, P.slideT / SLIDE.dur) * (1 - (P.slideLoss || 0)); /* (build 617) each block the tunnel broke costs a little (09 SLT.loss) */ P.vel.x = damp(P.vel.x, P.slideDir.x * slideV() * k, 20, dt); P.vel.z = damp(P.vel.z, P.slideDir.z * slideV() * k, 20, dt); }
   else if (P.rollT > 0) { P.vel.x = damp(P.vel.x, target.x, 30, dt); P.vel.z = damp(P.vel.z, target.z, 30, dt); }
-  else if (P.evadeT > 0 && !P.grounded) { P.evadeT -= dt; const k = Math.max(.75, P.evadeT / EVADE.t); P.vel.x = damp(P.vel.x, P.evadeDir.x * EVADE.h * k, 25, dt); P.vel.z = damp(P.vel.z, P.evadeDir.z * EVADE.h * k, 25, dt); } // (build 167) the evade carries
+  else if (P.evadeT > 0 && !P.grounded) { P.evadeT -= dt; if (P.evadeT <= 0 && P.evadeH) { P.vel.x *= AIRSW.endKeep; P.vel.z *= AIRSW.endKeep; P.evadeH = 0; } /* (07b JET FEET SWIPE) the push settles */ const k = Math.max(.75, P.evadeT / EVADE.t), H = P.evadeH || EVADE.h; P.vel.x = damp(P.vel.x, P.evadeDir.x * H * k, 25, dt); P.vel.z = damp(P.vel.z, P.evadeDir.z * H * k, 25, dt); } // (build 167) the evade carries
   else {
     const asking = target.lengthSq() > .01;
     P.pushT = asking ? P.pushT + dt : 0;

@@ -864,7 +864,16 @@ function airTurnOK(P, wish, dt) {
     if (input.roll) { if (P.airYaw0 != null && P.airStickT < .4) P.yaw = P.airYaw0; AIRFACE.n.swipe++; return false; }   /* the swipe: back to her pre-swipe heading, no turn */
     const ok = !P.jd && P.airStickT > AIRFACE.rotHold; if (ok && wish.lengthSq() > .01) AIRFACE.n.turn++; return ok; }
   return !P.aflip && !P.jd && !P.hoverOn && P.airStickT > AIRFACE.hold; }
+// (his, Dec 8: 'jetpack and jet feet aren't operating the same ... the jet feet don't do the flips, and the jetpack doesn't do the translation left or right
+// ... those all need to be unified') JET FEET SWIPE: FLIP (default) = ONE air swipe everywhere (the jetpack, the jet feet, plain air): the matching flip (10's flip
+// path) PLUS a dash push that way (AIRSW.dist m, every swipe -- the jet dash's cooldown / per-airtime count, not 'once per airtime'); OLD = the jet feet's jet dash.
+const AIRSW = { mode: (() => { try { return localStorage.getItem('jax.airsw') === 'OLD' ? 'OLD' : 'FLIP'; } catch (e) { return 'FLIP'; } })(), dist: 2.8, endKeep: .25, /* (at the push's end her sideways speed drops to endKeep x: it settles like the old jet dash, no long drift) */ last: '' };
+function airSwipeCarry(P) { if (AIRSW.mode !== 'FLIP' || P.grounded) return false; if ((P.jdN || 0) >= JD.max || WR.time - (P.jdLast ?? -9) < JD.cd) return false;
+  P.jdN = (P.jdN || 0) + 1; P.jdLast = WR.time; P.evadeT = EVADE.t * .7; P.evadeH = AIRSW.dist / (.75 * EVADE.t * .7); /* 10's air evade carry runs at .75 x this speed for EVADE.t x .7 s: AIRSW.dist m */ AIRSW.n = (AIRSW.n || 0) + 1; return true; }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'JET FEET SWIPE: ' + (AIRSW.mode === 'FLIP' ? 'FLIP (+ dash push, like the jetpack)' : 'OLD DODGE (the jet dash)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); AIRSW.mode = AIRSW.mode === 'FLIP' ? 'OLD' : 'FLIP'; try { localStorage.setItem('jax.airsw', AIRSW.mode); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
 function jdTry(P) {
+  if (AIRSW.mode === 'FLIP') return false;   /* the unified swipe: the flips take it (10) */
   if (JD.mode === 'FLIP' || P.grounded || P.kd || P.slam || !P.hoverOn || P.wr || (P.jdN || 0) >= JD.max || WR.time - (P.jdLast ?? -9) < JD.cd) return false;
   const d = new THREE.Vector3(), r = input.rollDir;
   if (r.lengthSq() > .01) d.copy(camR).multiplyScalar(r.x).addScaledVector(camF, r.y); else if (wish.lengthSq() > .01) d.copy(wish); else return false; /* (build 446) no direction: the in-place flip */
@@ -1032,4 +1041,4 @@ setTimeout(() => { if (typeof perfRow !== 'function') return;
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); DGM.tint = !DGM.tint; try { localStorage.setItem('jax.dgtint', DGM.tint ? '1' : '0'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }
   { const b = document.createElement('button'), l = () => b.textContent = 'DODGE FX STYLE: ' + DG2.mode + (DG2.mode === 'NEW' ? ' (electric, light roll)' : DG2.mode === 'BIG' ? ' (electric, 1372 full roll)' : ' (streak + swirl)'); l();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); DG2.mode = DG2.mode === 'NEW' ? 'BIG' : DG2.mode === 'BIG' ? 'OLD' : 'NEW'; try { localStorage.setItem('jax.dgfx2', DG2.mode); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }
-  if (window.JAX) window.JAX.dgfx = { DGM, SWL, DG2, JD, AIRFACE, swl: () => swlStart(player, null), fx: dodgeFx }; }, 0);
+  if (window.JAX) window.JAX.dgfx = { DGM, SWL, DG2, JD, AIRFACE, AIRSW, swl: () => swlStart(player, null), fx: dodgeFx }; }, 0);
