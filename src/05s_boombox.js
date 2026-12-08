@@ -633,7 +633,7 @@ function thfTick() { try { if (typeof gb === 'undefined') return; const P = play
 //   ~1.5 m. ARC = the full trajectory as before.
 // Perf PLAYER & MOVES: THROW STYLE (FOOTBALL / SLING PROP), THROW GUIDE (LINE / ARC), FOOTBALL TWIST.
 const THS = { on: (() => { try { return localStorage.getItem('jax.thstyle') !== 'sling'; } catch (e) { return true; } })(), guide: (() => { try { const v = localStorage.getItem('jax.thguide2'); return ['START', 'LINE', 'ARC'].includes(v) ? v : 'START'; } catch (e) { return 'START'; } })(), get line() { return this.guide !== 'ARC'; },
-  twist: .55, w: 0, relE: null, arrow: null, n: 0 };
+  lift: (() => { try { const v = +localStorage.getItem('jax.thlift'); return v >= 1 && v <= 1.8 ? v : 1.25; } catch (e) { return 1.25; } })(), twist: .55, w: 0, relE: null, arrow: null, n: 0 };
 function thsArrow() { if (THS.arrow) return THS.arrow; const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffe6a0).multiplyScalar(1.6), toneMapped: false, transparent: true, opacity: .9, depthWrite: false });
   const shaft = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, 1, 6, 1, true).translate(0, .5, 0), m), head = new THREE.Mesh(new THREE.ConeGeometry(.06, .16, 8).translate(0, .08, 0), m);
   /* the dashes: three short gaps cut by darker rings so it reads as a guide, not a beam */
@@ -684,7 +684,8 @@ setTimeout(() => {
     P.yaw = Math.atan2(t.x - P.pos.x, t.z - P.pos.z); P.throwYaw = P.yaw; P.combatYaw = P.yaw; P.throwT = 0; P.nadePend = t; QN.thr = true; nadeCd = .55; THS.relE = ssPull(G.kx, G.ky); THS.n++;
     try { sfxWhoosh(); haptic(18); } catch (e) {} BSLING.notch = 0; return true; })(slingRelease);
   // the loft at the release frame = the pull's (as the preview showed it)
-  if (typeof slLoft === 'function') slLoft = (sl => function () { if (THS.on && THS.relE != null && player.nadePend && !(typeof gb !== 'undefined' && gb)) { if (!SLSHOT.loft) return 1; return Math.sqrt(SLSHOT.apex * (.75 + .25 * THS.relE)); } return sl.apply(this, arguments); })(slLoft);
+  if (typeof slLoft === 'function') slLoft = (sl => function () { let k; if (THS.on && THS.relE != null && player.nadePend && !(typeof gb !== 'undefined' && gb)) { if (!SLSHOT.loft) return 1; k = Math.sqrt(SLSHOT.apex * (.75 + .25 * THS.relE)); } else k = sl.apply(this, arguments);
+    /* THROW LOFT (his 'not too flat'): the football pull's flight time x THS.lift (its apex x lift^2), never above the old high lob */ if (THS.on && k < 1) k = Math.min(1, k * THS.lift); return k; })(slLoft);
 }, 0);
 function thsTick() { if (THS.relE != null && !player.nadePend && !(typeof gb !== 'undefined' && gb)) THS.relE = null; }
 // ---- THROW AIM in the AIR + HELD DROPS from the JET (Colin, Dec 8: "in the air, press and hold: with the slingshot, pulling the thumb UP aims straight DOWN ...
@@ -758,6 +759,7 @@ setTimeout(() => { if (typeof perfRow !== 'function') return;
     row('THROW GUIDE', () => ({ START: 'START+RING (the first stretch of the arc + the landing ring)', LINE: 'LINE (a short arrow from her hand)', ARC: 'ARC (the full trajectory)' })[THS.guide], () => { const V = ['START', 'LINE', 'ARC']; THS.guide = V[(V.indexOf(THS.guide) + 1) % 3]; try { localStorage.setItem('jax.thguide2', THS.guide); } catch (er) {} });
     row('THROW AIM (in the air)', () => THS.aim === 'SLINGSHOT' ? 'SLINGSHOT (pull UP = straight down)' : 'DIRECT (drag DOWN = down)', () => { THS.aim = THS.aim === 'SLINGSHOT' ? 'DIRECT' : 'SLINGSHOT'; try { localStorage.setItem('jax.thaim', THS.aim); } catch (er) {} });
     row('JET DROP AIM', () => VDROP.on ? 'ON (hold the bomb button: aim the drop ring)' : 'OFF (tap drops only)', () => { VDROP.on = !VDROP.on; try { localStorage.setItem('jax.vdrop', VDROP.on ? '1' : '0'); } catch (er) {} });
+    row('THROW LOFT (ground pull throws)', () => 'x' + THS.lift.toFixed(2) + ' (apex x' + (THS.lift * THS.lift).toFixed(2) + ' of the flat sling)', () => { const V = [1, 1.15, 1.25, 1.4, 1.6, 1.8]; THS.lift = V[(V.indexOf(THS.lift) + 1) % V.length]; try { localStorage.setItem('jax.thlift', String(THS.lift)); } catch (er) {} });
     row('FOOTBALL TWIST', () => THS.twist.toFixed(2) + ' rad', () => { const V = [.3, .55, .8, 1.05]; THS.twist = V[(V.indexOf(THS.twist) + 1) % V.length]; }); }
   sw('LEFT STACK', () => ({ SMART: 'SMART (one column round the rail + camera + goggles, never overlapping)', PEZ: 'PEZ (1303: one even column)', OLD: 'OLD (side by side)' })[PEZ.mode], () => { const V = ['SMART', 'PEZ', 'OLD']; PEZ.mode = V[(V.indexOf(PEZ.mode) + 1) % 3]; PEZ.on = PEZ.mode !== 'OLD'; try { localStorage.setItem('jax.pez2', PEZ.mode); } catch (er) {} });
   { const d = document.createElement('div'); d.style.cssText = 'font-size:11px;color:#2ff;padding:2px 0'; perfRow('DEBUG', d); setInterval(() => { let n = 0; try { n = pezOverlap(); } catch (e) {} PEZ.overlap = n; let w = 0; try { w = pezWidth(); } catch (e) {} PEZ.width = w; d.textContent = 'left overlap ' + n + ' px' + (n ? '' : ' (clean)') + ' · left width ' + w + ' px' + (PEZ.collapsed ? ' · vehicles folded into one slot' : ''); }, 500); }
