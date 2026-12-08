@@ -994,26 +994,36 @@ async function ctxReload(fromLoss) { for (const f of CTXL.envRebuild) try { f();
       await wuEach(her, t => renderer.initTexture(t));
       /* the PLAY scene's textures only (1321: wuTextures also took the title stage's -- 167 -> 205 MB after his restore) */
       const T = new Set(); scene.traverse(o => { for (const m of o.material ? [].concat(o.material) : []) { if (!m) continue; for (const k in m) { const t = m[k]; if (t && t.isTexture) T.add(t); } if (m.uniforms) for (const u in m.uniforms) { const v = m.uniforms[u] && m.uniforms[u].value; if (v && v.isTexture) T.add(v); } } });
-      const todo = [...T].filter(t => !t.isRenderTargetTexture && (t.image || t.isDataTexture)); CTXL.staged = todo.length; await wuEach(todo, t => renderer.initTexture(t));
+      CTXL.sceneT = T; const todo = [...T].filter(t => !t.isRenderTargetTexture && (t.image || t.isDataTexture)); CTXL.staged = todo.length; await wuEach(todo, t => renderer.initTexture(t));
       /* both program variants per top-level object, sliced: the canvas one AND the look path's render-target one (linear, no tone map) -- 1307's
          restore compiled only the first and still made ~150 programs in its first real frame */
       if (!WARMUP.rt) WARMUP.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
       await wuEach([...scene.children], o => { renderer.compile(o, camera, scene); const pv = renderer.getRenderTarget(); renderer.setRenderTarget(WARMUP.rt); try { renderer.compile(o, camera, scene); } finally { renderer.setRenderTarget(pv); } });
       /* (1321: lookRender 1460 ms = +8 compiles on the first ride after a restore) compile() makes no SHADOW-DEPTH programs -- only a real render does: one, into
          the 4 x 4 target, behind the hold (the shadow pass runs whatever the target) */
-      await wuFrame(); { const pv = renderer.getRenderTarget(); renderer.setRenderTarget(WARMUP.rt); try { renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera); } finally { renderer.setRenderTarget(pv); } } } catch (e) { console.warn('[ctx] staged restore', e); }
-    finally { WARMUP.noDraw = false; WARMUP.hold = false; el.remove(); CTXL.holdMs = Math.round(performance.now() - t0); setTimeout(() => { try { _progsAt = null; PLOAD.fade = renderer.info.programs.length; } catch (e) {} }, 3000); /* '+N in play' re-based once the restore's own compiles are done */ } }
+      /* (1322, his HMG pickup: +6 MeshDepthMaterial programs, 3.5 s, after the restore) the 4 x 4 render only drew what was visible: hidden guns, pickups,
+         later spawns never got their shadow-depth programs. The play loader's own warmAll (everything shown + un-culled, real renders, the debris / rain /
+         rocket / grenade pools, the render-target variants) runs here instead, behind the hold */
+      await wuFrame(); try { renderer.shadowMap.needsUpdate = true; warmAll(); } catch (e) { console.warn('[ctx] warmAll', e); } } catch (e) { console.warn('[ctx] staged restore', e); }
+    finally { WARMUP.noDraw = false;
+      /* (1322: the first real frame after the hold still compiled ~160 programs -- the look path's own targets) as the play loader does: ~1.5 s of REAL frames
+         under the cover (still held: no input, no damage) before play resumes */
+      try { await new Promise(r => setTimeout(r, 1500)); } catch (e) {} WARMUP.hold = false; el.remove(); CTXL.holdMs = Math.round(performance.now() - t0); setTimeout(() => { try { _progsAt = null; PLOAD.fade = renderer.info.programs.length; } catch (e) {} }, 3000); /* '+N in play' re-based once the restore's own compiles are done */ } }
   const live = k => (CTXL.reg.get(k) || []).map(w => w.deref()).filter(Boolean);
   const byUrl = new Map(); for (const t of live('glb')) { const g = t.userData.gsrc; if (!g) continue; let L = byUrl.get(g[0]); if (!L) byUrl.set(g[0], L = []); L.push(t); }
   const GL = new GLTFLoader().setDRACOLoader(draco);
   const herT = new Set(); try { if (model) model.traverse(o => { for (const m of o.material ? [].concat(o.material) : []) if (m) for (const k in m) if (m[k] && m[k].isTexture) herT.add(m[k]); }); } catch (e) {}
-  const urls = [...byUrl].sort((a, b) => (b[1].some(t => herT.has(t)) ? 1 : 0) - (a[1].some(t => herT.has(t)) ? 1 : 0));   /* HER model's GLB first */
+  /* HER model's GLB first, then every GLB with a texture in the PLAY scene (the jetpack, the guns, the props in view), the rest last; after a LOSS the rest is
+     skipped (1322: re-decoding + uploading textures nothing draws grew the set 179 -> 221 MB) -- they re-decode when RELOAD TEXTURES / the probe asks */
+  const inScene = new Set(); try { scene.traverse(o => { for (const m of o.material ? [].concat(o.material) : []) if (m) { for (const k in m) if (m[k] && m[k].isTexture) inScene.add(m[k]); if (m.uniforms) for (const u in m.uniforms) { const v = m.uniforms[u] && m.uniforms[u].value; if (v && v.isTexture) inScene.add(v); } } }); } catch (e) {}
+  const rank = L => L.some(t => herT.has(t)) ? 2 : L.some(t => inScene.has(t)) ? 1 : 0;
+  const urls = [...byUrl].filter(([, L]) => !fromLoss || rank(L) > 0).sort((a, b) => rank(b[1]) - rank(a[1]));
   for (const [url, list] of urls) { try { const g = await GL.loadAsync(url), P = g.parser, done = new Map();
       for (const t of list) { if (t.userData.retired) continue; /* a pre-shrink original the materials no longer hold */ const ti = t.userData.gsrc[1]; let nt = done.get(ti); if (nt === undefined) { try { nt = await P.getDependency('texture', ti); } catch (e) { nt = null; } done.set(ti, nt); }
         if (!nt || !nt.image) { CTXL.failed++; continue; } let im = nt.image; const sz = t.userData.shrunk;
         /* (1277, his MB jumped after a restore) a SHRUNK texture gets its pixels back at its shrunk size (the phone caps hold), not the full decode */
         if (sz && typeof createImageBitmap === 'function') { try { im = await createImageBitmap(im, { resizeWidth: sz[2], resizeHeight: sz[3], resizeQuality: 'high', premultiplyAlpha: 'none', imageOrientation: 'none' }); } catch (e) { im = nt.image; } }
-        t.image = im; t.needsUpdate = true; CTXL.reloaded++; if (fromLoss) { try { renderer.initTexture(t); } catch (e) {} if (performance.now() - (CTXL.sliceT || 0) > 8) { await wuFrame(); CTXL.sliceT = performance.now(); } } } }   /* (1321) uploaded one by one, a few ms a frame -- not all in the next frame (+157 uploads in one 10 s headless frame) */ catch (e) { CTXL.failed += list.length; console.warn('[ctx] reload failed', url); } }
+        t.image = im; t.needsUpdate = true; CTXL.reloaded++; if (fromLoss && inScene.has(t)) { try { renderer.initTexture(t); } catch (e) {} if (performance.now() - (CTXL.sliceT || 0) > 8) { await wuFrame(); CTXL.sliceT = performance.now(); } } } }   /* (1321) uploaded one by one, a few ms a frame -- not all in the next frame (+157 uploads in one 10 s headless frame) */ catch (e) { CTXL.failed += list.length; console.warn('[ctx] reload failed', url); } }
   const byU = new Map(); for (const t of live('url')) { const im = t.image; if (!t.userData.turl || (typeof HTMLImageElement !== 'undefined' && im instanceof HTMLImageElement)) continue; let L = byU.get(t.userData.turl); if (!L) byU.set(t.userData.turl, L = []); L.push(t); }
   for (const [url, list] of byU) await new Promise(res => new THREE.ImageLoader().load(url, async im => { for (const t of list) { const ow = t.image && t.image.width, oh = t.image && t.image.height;
       /* (1277) a loader texture that had been made smaller (FX half sheets, the phone sky) keeps its smaller size: the fresh image is resized to it */
