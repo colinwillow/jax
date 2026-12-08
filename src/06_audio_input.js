@@ -605,7 +605,7 @@ function sfxAR(k) { let ac; try { ac = audio(); } catch (e) { return false; } if
   else if (k === 'jam') { nz(0, 380, .8, .5, .12, 'lowpass'); tone(0, 140, .34, .16, 'sine', 70); nz(.004, 620, 4, .22, .07); nz(.09, 300, .9, .2, .07, 'lowpass'); nz(.15, 260, .9, .14, .06, 'lowpass'); }
   else { nz(0, 3400, 4, .2, .009); nz(.035, 2600, 4, .15, .01); tone(.035, 180, .08, .04); }
   return true; }
-setTimeout(() => { if (window.JAX) window.JAX.oscg = OSCG; if (window.JAX) window.JAX.arsfx = sfxAR; if (window.JAX) window.JAX.cardsnd = { sfxCard, CARDSND }; if (window.JAX) window.JAX.tosssnd = { sfxToss, TOSSND }; }, 0); /* debug */
+setTimeout(() => { if (window.JAX) window.JAX.oscg = OSCG; if (window.JAX) window.JAX.rktfull = rktFull; if (window.JAX) window.JAX.arsfx = sfxAR; if (window.JAX) window.JAX.cardsnd = { sfxCard, CARDSND }; if (window.JAX) window.JAX.tosssnd = { sfxToss, TOSSND }; }, 0); /* debug */
 // TITLE GUN TOSS SOUNDS (his: the hero flips the pistol from one hand to the other between menu steps, 08 TGA.toss): sfxToss('throw', T) = a light SWOOSH
 // as the gun leaves the hand (band noise sweeping up then down; level + pitch with the toss: T = its time, ~.75 s); sfxToss('catch') = a crisp gun-into-PALM
 // smack (a short bright noise slap + a small body thump), a metallic CLICK-settle ~45 ms later as the fingers close (two filtered ticks + a tiny ping), and a
@@ -629,6 +629,25 @@ function sfxToss(kind, T = .75) { if (!TOSSND.on) return; let ac; try { ac = aud
     const c = .045 * r(); nz(c, .012, 'bandpass', 4300 * k, 4, .16 * V, .001); nz(c + .016 * r(), .012, 'bandpass', 6100 * k, 5, .1 * V, .001); /* the CLICK-settle: two ticks */
     { const os = ac.createOscillator(), g = ac.createGain(); os.type = 'triangle'; os.frequency.value = 3150 * k; g.gain.setValueAtTime(.035 * V, t0 + c); g.gain.exponentialRampToValueAtTime(.0001, t0 + c + .03); os.connect(g); g.connect(o); os.start(t0 + c); os.stop(t0 + c + .035); } } }
 
+// ROCKET FULL CLICK (his: "a big, satisfying METAL GEAR CLICKING INTO PLACE ... so he knows to let go"): the rising rocket's charge (05g) calls rktFull(old)
+// ONCE at full. Synth: three quick ratchet teeth closing in (bandpassed noise ticks, accelerating), then the LOCK: a heavy low clunk (a lowpassed noise slam
+// + a 110 -> 45 Hz body) with a ringing steel clank (a mid band + a high resonant ring), then a short servo whine that settles (a saw glide through a band).
+// Punchy + distinct from the charge's rising 'powerup' ticks (they already drop to 55 % once full). Perf AUDIO > ROCKET FULL CLICK ON / OFF (jax.rktfull);
+// OFF = the old FULL-CHARGE CLINK path (the old() it is handed).
+const RKTFULL = { on: (() => { try { return localStorage.getItem('jax.rktfull') !== '0'; } catch (e) { return true; } })(), vol: .8 };
+function rktFull(old) { if (!RKTFULL.on) { if (old) old(); return; } let ac; try { ac = audio(); } catch (e) { ac = null; } if (!ac || ac.state !== 'running') { if (old) old(); return; }
+  if (!CARDSND.nb) { const b = ac.createBuffer(1, ac.sampleRate, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; CARDSND.nb = b; }
+  const t0 = ac.currentTime + .004, V = RKTFULL.vol, o = OUT(), r = .97 + Math.random() * .06;
+  const nz = (at, d, type, f, q, peak) => { const s = ac.createBufferSource(), bf = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = CARDSND.nb; s.loop = true; bf.type = type; bf.frequency.value = f * r; bf.Q.value = q;
+    g.gain.setValueAtTime(.0001, t0 + at); g.gain.exponentialRampToValueAtTime(peak * V, t0 + at + .002); g.gain.exponentialRampToValueAtTime(.0001, t0 + at + d); s.connect(bf); bf.connect(g); g.connect(o); s.start(t0 + at, Math.random() * .6); try { s.stop(t0 + at + d + .02); } catch (e) {} };
+  const tone = (at, d, type, f0, f1, peak, att = .003) => { const os = ac.createOscillator(), g = ac.createGain(); os.type = type; os.frequency.setValueAtTime(f0 * r, t0 + at); if (f1) os.frequency.exponentialRampToValueAtTime(f1 * r, t0 + at + d * .8);
+    g.gain.setValueAtTime(.0001, t0 + at); g.gain.exponentialRampToValueAtTime(peak * V, t0 + at + att); g.gain.exponentialRampToValueAtTime(.0001, t0 + at + d); os.connect(g); g.connect(o); os.start(t0 + at); os.stop(t0 + at + d + .02); return os; };
+  for (const [at, f] of [[0, 2000], [.032, 2300], [.056, 2600]]) nz(at, .018, 'bandpass', f, 5, .32);          /* the ratchet teeth */
+  const L = .075; nz(L, .14, 'lowpass', 380, .9, .75); tone(L, .18, 'sine', 110, 45, .55);                       /* the LOCK: the heavy clunk */
+  nz(L + .002, .09, 'bandpass', 950, 3, .35); nz(L + .004, .32, 'bandpass', 2350, 24, .22);                       /* the steel clank + its ring */
+  { const os = tone(L + .1, .26, 'sawtooth', 520, 1350, .05, .03), bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1500; bp.Q.value = 3; os.disconnect(); const g = ac.createGain();
+    g.gain.setValueAtTime(.0001, t0 + L + .1); g.gain.exponentialRampToValueAtTime(.06 * V, t0 + L + .13); g.gain.exponentialRampToValueAtTime(.0001, t0 + L + .36); os.connect(bp); bp.connect(g); g.connect(o); } /* the servo whine tail */
+  try { if (typeof haptic === 'function') setTimeout(() => haptic(12), 75); } catch (e) {} }
 function sfxLaunch() { sfxSet('launch', .75, .92, 1.08); } /* (build 329) a punch + the motor roar (was a noise sweep) */
 
 // ---------------------------------------------------------------- input: two floating pads (left = body, right = verb) + keyboard/mouse

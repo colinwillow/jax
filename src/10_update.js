@@ -1474,6 +1474,10 @@ function enemyHide() { for (const G of golems) if (G.m && G.m.visible) G.m.visib
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TOSSND.on = !TOSSND.on; try { localStorage.setItem('jax.tosssnd', TOSSND.on ? '1' : '0'); } catch (er) {} lb(); audio();
     if (TOSSND.on) { sfxToss('throw'); setTimeout(() => sfxToss('catch'), 560); } });
   perfRow('AUDIO', b); }
+// ROCKET FULL CLICK (06 rktFull): the rising rocket's full-charge gear lock; OFF = the FULL-CHARGE CLINK. Each tap previews. (jax.rktfull)
+{ const b = document.createElement('button'), lb = () => b.textContent = 'ROCKET FULL CLICK: ' + (RKTFULL.on ? 'ON' : 'OFF'); lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); RKTFULL.on = !RKTFULL.on; try { localStorage.setItem('jax.rktfull', RKTFULL.on ? '1' : '0'); } catch (er) {} lb(); audio(); rktFull(() => sfxFullCharge()); });
+  perfRow('AUDIO', b); }
 // CARD SOUND (06 sfxCard): the fighter-select name card's retract whirr / latch chunk / extend whirr. Each tap previews the cycle. (jax.cardsnd)
 { const b = document.createElement('button'), lb = () => b.textContent = 'CARD SOUND: ' + (CARDSND.on ? 'ON' : 'OFF'); lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); CARDSND.on = !CARDSND.on; try { localStorage.setItem('jax.cardsnd', CARDSND.on ? '1' : '0'); } catch (er) {} lb(); audio();
