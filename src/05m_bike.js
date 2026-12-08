@@ -652,7 +652,10 @@ const bkRay = new THREE.Raycaster(), bkNdc = new THREE.Vector2();
 function bkCamShoot(B, dt, fire) { if (!fire) return; camera.updateMatrixWorld(); bkRay.setFromCamera(bkNdc.set(0, BK.xhH || 0), camera); const o = bkRay.ray.origin.clone(), dir = bkRay.ray.direction.clone(), cos = Math.cos(BK.aimCone * Math.PI / 180);
   let best = null, bs = -1; try { for (const C of aimCands()) { if (aimGone(C)) continue; const pt = C.pt(), d = _bkD.subVectors(pt, o), L = d.length(); if (L < 2 || L > BK.dbRange + 10) continue; const c = d.dot(dir) / L; if (c < cos || c <= bs) continue;
       if (!losClearR(o, pt, C.r)) continue; bs = c; best = pt.clone(); } } catch (e) {}
-  B.camAimPt = best || o.clone().addScaledVector(dir, 40); B.camAimT = .6;
+  if (!best) { let a0 = 1, hit = 0; const p = _bkD; for (let t = 1; t < 80; t += t < 30 ? .5 : 1.5) { p.copy(o).addScaledVector(dir, t); if (solidAt(p) || p.y <= floorBelow(p.x, p.z, p.y + .5) + .05) { hit = t; break; } a0 = t; }
+    if (hit) { let lo = a0, hi = hit; for (let i = 0; i < 7; i++) { const m = (lo + hi) / 2; p.copy(o).addScaledVector(dir, m); if (solidAt(p) || p.y <= floorBelow(p.x, p.z, p.y + .5) + .05) hi = m; else lo = m; } hit = hi; }
+    best = o.clone().addScaledVector(dir, hit || 40); }   /* (Dec 8, the jet's fix too) no target: the surface the reticle's line meets, not a fixed 40 m -- a wall at 8 m was missed by the muzzle's offset */
+  B.camAimPt = best; B.camAimT = .6;
   if ((B.dbT -= dt) > 0) return; B.dbT = PISTOL.cd; const from = bkMuzzleW(new THREE.Vector3()), d = B.camAimPt.clone().sub(from).normalize();
   d.add(_bkB.set(rand(-.01, .01), rand(-.007, .007), rand(-.01, .01))).normalize(); fireBullet(from, d, GUNS.pistol); B.shots++; }
 function bkXhTick() { const B = BIKE, show = B.ride && !!BK.camAim && !selecting && !B.crash; const d = show ? 'block' : 'none'; if (bkXH.style.display !== d) bkXH.style.display = d; if (show) { bkXH.classList.toggle('on', (B.camAimT || 0) > 0); const t = (50 - 50 * (BK.xhH || 0)).toFixed(1) + '%'; if (bkXH.style.top !== t) bkXH.style.top = t; } }   /* (1281) the reticle sits BK.xhH up the screen: out in front of her, the shot ray goes through it */

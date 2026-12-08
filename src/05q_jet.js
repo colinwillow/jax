@@ -15,7 +15,7 @@ const JETV = { on: true, sb: /[?&]sb=jet\b/.test(location.search), err: 0, root:
   cp: new THREE.Vector3(), camYaw: 0, camSnap: true, dot: 0, dbgMove: null, dbgR: null, dbgFire: false, crashes: 0, shots: 0, ejects: 0, onGround: true, thr: 0, hipH: .95,
   fwd: new THREE.Vector3(), left: new THREE.Vector3(), up: new THREE.Vector3(), jt: {}, sp: {}, deadAt: 0, whyLast: '', ejWhy: '', promptOn: false, cy: 0, cpch: -.12, locks: [], lockC: null, lockP: 0, msT: 0, held: false, fx0: 0, fy0: 0, volleys: 0, bombs: [], bombT: 0, drops: 0, booms: 0, inp: { mx: 0, my: 0, sx: 0, lift: false, down: false, fire: false } };
 const JV = { scale: 1, vF: 22, vB: 9, vS: 12, acc: 2.4, turn: 1.5, turnIn: 5, up: 9, sink: 2.2, down: 10, vAcc: 3, rest: .55, crashV: 20, camD: 7.5, camH: 2.8, camK: 5, fov: 70,
-  gunCd: .09, jK: 60, jZ: .45, respawn: 6, holdT: .4, ctl: 0, ctl3: 3, ctlv: 0, idlev: 0, gunsv: 0, assistDeg: 5, assistK: .85, flap: 0, flapV: 4.5, aimMin: -1.05, guns: 0, idleHold: 1, cruiseH: 3, carve: 2.4, glide: .8, cPitch: -.16, feel: 1, bombOn: 1, bombCd: .6, bombR: 4.5, bombP: 1.6, camS: .006, lockT: .45, lockCone: .2, lockR: 80, msN: 4, msCd: 1 };   /* ctl: 0 = scheme A, 1 = scheme B */
+  gunCd: .09, jK: 60, jZ: .45, respawn: 6, holdT: .4, ctl: 0, ctl3: 3, ctlv: 0, idlev: 0, gunsv: 0, assistDeg: 5, assistK: .85, retD: 1, ast: 1, astK: .6, retFar: 70, retSz: 1.15, sprK: .2, astMin: 5, flap: 0, flapV: 4.5, aimMin: -1.05, guns: 0, idleHold: 1, cruiseH: 3, carve: 2.4, glide: .8, cPitch: -.16, feel: 1, bombOn: 1, bombCd: .6, bombR: 4.5, bombP: 1.6, camS: .006, lockT: .45, lockCone: .2, lockR: 80, msN: 4, msCd: 1 };   /* ctl: 0 = scheme A, 1 = scheme B */
 try { const s = JSON.parse(localStorage.getItem('jax.jetv2') || 'null'); if (s) for (const k in JV) if (typeof s[k] === 'number') JV[k] = s[k]; } catch (e) {}
 if (JV.ctlv !== 2) { JV.ctl3 = 3; JV.ctlv = 2; }
 if (JV.gunsv !== 1) { JV.guns = 0; JV.gunsv = 1; }   /* (his: "she's shooting out of her pistol on her hip") one migration: back to the NOSE guns */
@@ -230,20 +230,55 @@ addEventListener('keydown', e => { if (JETV.ride && JV.bombOn && e.code === 'Key
    own while the trigger is held. C aims where the CAMERA looks (the reticle's line); A along the heading. The robot assist stays vertical-only (09 aimPri). */
 function jvAimPt(out) { const J = JETV; if (JV.ctl3 < 2) return out.copy(J.pos).add(_jvA.set(Math.sin(J.yaw) * 60, .4, Math.cos(J.yaw) * 60)); jvCamDir(_jvD);
   const o = _jvO.set(J.pos.x, J.pos.y + JV.camH * 1.1, J.pos.z);   /* (his: "sometimes it's just not hitting them") the point the reticle is ON: the camera's centre line marched into the world (blocks, the street) */
-  for (let t = 2; t < 150; t += t < 30 ? .5 : 1.5) { out.copy(o).addScaledVector(_jvD, t); if (solidAt(out) || out.y <= floorBelow(out.x, out.z, out.y + .5) + .05) { J.aimHit = t; return out; } } J.aimHit = 0; return out.copy(o).addScaledVector(_jvD, 150); }
+  const hitAt = p => solidAt(p) || p.y <= floorBelow(p.x, p.z, p.y + .5) + .05; let t0 = 2, hit = 0;
+  for (let t = 2; t < 150; t += t < 30 ? .5 : 1.5) { out.copy(o).addScaledVector(_jvD, t); if (hitAt(out)) { hit = t; break; } t0 = t; }
+  if (hit) { let a = t0, b = hit; for (let i = 0; i < 7; i++) { const m = (a + b) / 2; out.copy(o).addScaledVector(_jvD, m); if (hitAt(out)) b = m; else a = m; } hit = b; }   /* (Dec 8: "the bullets aren't really going right where it is") the surface to ~1 cm, not the march's 0.5 / 1.5 m step */
+  const ob = jvLineObj(o, _jvD, hit || JV.retFar); if (ob) { J.aimHit = ob.t; J.aimObj = ob; return out.copy(o).addScaledVector(_jvD, ob.t); } J.aimObj = null;   /* a barrel / lamp / robot ON the line: the reticle sits on IT */
+  J.aimHit = hit; return out.copy(o).addScaledVector(_jvD, hit || JV.retFar); }
+/* the shootables (09 aimCands: robots, bots, barrels, props, objectives) + the street lamps (01 SLAMP) near a line: [{ p, r, ref, tier }] */
+function jvTargets(o, d, maxT) { const L = []; let cs = []; try { cs = aimCands(); } catch (e) {} for (const C of cs) { try { if (aimGone(C)) continue; const p = C.pt(); if (C.name === 'barrels') p.y += .55;   /* (the registry's barrel point is its base: the jet aims at its middle) */ if (p && p.isVector3) L.push({ p, r: C.r, ref: C.ref, tier: C.tier, name: C.name }); } catch (e) {} }   /* (one bad source never hides the rest) */
+  try { if (SLAMP.on && SLAMP.n) { const seen = new Set(); for (let t = 0; t < maxT; t += 4) { const a = SLAMP.map.get(slampKey(o.x + d.x * t, o.z + d.z * t)); if (a) for (const S of a) if (!S.dead && !seen.has(S)) { seen.add(S); L.push({ p: S.a.clone().add(S.b).multiplyScalar(.5), r: Math.max(.35, S.r || SLAMP.r), ref: S, tier: 3, name: 'lamp' }); } } } } catch (e) {}
+  return L; }
+function jvLineObj(o, d, maxT) { let best = null; for (const T of jvTargets(o, d, maxT)) { const v = _jvB.subVectors(T.p, o), t = v.dot(d); if (t < 2 || t > maxT) continue; const m2 = v.lengthSq() - t * t; if (m2 > T.r * T.r) continue; const th = t - Math.sqrt(T.r * T.r - m2) * .5; if (!best || th < best.t) best = { t: th, T }; } return best; }
+/* THE SOFT MAGNET (Dec 8, his: "some aim assist, I'm trying to shoot basic objects and it's difficult"): the best target within the magnet cone of a line
+   (JV.assistDeg x (.4 + 1.2 x JV.astK) deg; robots first, then the nearest in angle), in sight. The reticle slides onto it, the camera turn slows over it,
+   the rounds go to it. JET AIM ASSIST: ON / OFF + JET AIM ASSIST STRENGTH (0..1) in the debug panel. */
+function jvPick(o, d, maxT) { if (!JV.ast || JV.astK <= 0) return null; const cone = JV.assistDeg * (.4 + 1.2 * JV.astK) * Math.PI / 180; let best = null;
+  for (const T of jvTargets(o, d, maxT)) { const v = _jvB.subVectors(T.p, o), L = v.length(); if (L < JV.astMin || L > maxT || v.dot(d) < JV.astMin) continue;   /* (not the craft's own bow: past JV.astMin m) */ const ang = Math.acos(clamp(v.dot(d) / L, -1, 1)) - Math.atan(T.r / L); if (ang > cone) continue;
+    const sc = Math.max(0, ang) / cone + (T.tier === 1 ? 0 : .35) + L / 60;   /* (the nearer of two on the line wins: it's the one in front) */ if (!best || sc < best.sc) best = { sc, T, L }; }
+  if (best) { try { if (!losClearR(o, best.T.p, best.T.r)) return null; } catch (e) {} } return best; }
+/* THE DEPTH RETICLE (Dec 8, his: "it needs to go BEHIND the ship instead of being drawn on top of it, so it looks like it's in the depth ... further out,
+   slightly smaller"): C / D draw a world-space ring AT the aim point (the surface the camera line meets, the object on it, the magnet's target, or JV.retFar
+   m out in open air), depth-tested -- the hull and her body hide it -- facing the camera, its size a set angle that shrinks a little with range (JV.retSz deg
+   at 10 m). Locked by the magnet: magenta + a touch smaller. JET RETICLE: DEPTH / SCREEN. Every gun aims at jvRetPt (parallax-free: each barrel at the point). */
+function jvRetPt(out) { const J = JETV; if (J.retC === J.retN && J.retP) return out.copy(J.retP); J.retC = J.retN; jvAimPt(out); J.mag = null;
+  if (JV.ctl3 >= 2) { jvCamDir(_jvD); const o = _jvO.set(J.pos.x, J.pos.y + JV.camH * 1.1, J.pos.z), pk = jvPick(o, _jvD, Math.max(J.aimHit || 0, JV.retFar) + 4); if (pk && (!J.aimHit || pk.L <= J.aimHit + 1.5)) { J.mag = pk; out.copy(pk.T.p); } }
+  J.magSlow = J.mag ? 1 - .5 * JV.astK : 1; (J.retP || (J.retP = new THREE.Vector3())).copy(out); return out; }
+function jvRetMesh() { const J = JETV; if (J.ret) return J.ret; const g = new THREE.Group(), mat = c => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .95, depthTest: true, depthWrite: false, toneMapped: false, fog: false, side: THREE.DoubleSide });
+  const ring = new THREE.Mesh(new THREE.RingGeometry(.74, 1, 36), mat(0x36f4ff)), edge = new THREE.Mesh(new THREE.RingGeometry(1, 1.14, 36), mat(0x061018)), dot = new THREE.Mesh(new THREE.CircleGeometry(.16, 12), mat(0xff3aa0));
+  edge.material.opacity = .55; g.add(edge, ring, dot); for (let i = 0; i < 4; i++) { const tk = new THREE.Mesh(new THREE.PlaneGeometry(.12, .42), ring.material); const a = i * Math.PI / 2; tk.position.set(Math.sin(a) * 1.3, Math.cos(a) * 1.3, 0); tk.rotation.z = -a; g.add(tk); }
+  for (const m of g.children) { m.renderOrder = 8; m.frustumCulled = false; } g.visible = false; scene.add(g); J.ret = g; J.retRing = ring; J.retS = new THREE.Vector3(); return g; }
+function jvRetTick(dt) { const J = JETV, g = jvRetMesh(), on = !!(J.ride && JV.retD && JV.ctl3 >= 2 && !flipMountActive()); J.retN = (J.retN || 0) + 1; g.visible = on; if (!on) { J.magSlow = 1; return; }
+  const a = jvRetPt(_jvRA), cp = camera.position; if (!J.retS.lengthSq() || J.retS.distanceTo(a) > 25) J.retS.copy(a); else J.retS.lerp(a, 1 - Math.exp(-22 * dt));   /* (the slide onto a target, not a jump) */
+  const dc = Math.max(1, J.retS.distanceTo(cp)), pull = Math.min(.6, dc * .025); g.position.copy(J.retS).addScaledVector(_jvRB.subVectors(cp, J.retS).normalize(), pull);   /* a hair in front of the surface it's on */
+  const ang = JV.retSz * Math.pow(10 / Math.max(3, dc), .25) * (J.mag ? .85 : 1) * Math.PI / 180; g.scale.setScalar((dc - pull) * Math.tan(ang)); g.quaternion.copy(camera.quaternion);
+  J.retRing.material.color.setHex(J.mag ? (J.mag.T.tier === 1 ? 0xff3a5a : 0xff3ad2) : 0x36f4ff); }
+const _jvRA = new THREE.Vector3(), _jvRB = new THREE.Vector3();
 /* the barrels' pitch (in the craft's frame) that points them at the aim point */
-function jvAimPitchLocal() { const J = JETV, a = jvAimPt(new THREE.Vector3()), f = a.sub(J.pos); const h = f.x * Math.sin(J.yaw) + f.z * Math.cos(J.yaw); return clamp(-(Math.atan2(f.y, Math.max(.5, h)) - J.pitch), -1.3, .6); }
+function jvAimPitchLocal() { const J = JETV, a = jvRetPt(new THREE.Vector3()), f = a.sub(J.pos); const h = f.x * Math.sin(J.yaw) + f.z * Math.cos(J.yaw); return clamp(-(Math.atan2(f.y, Math.max(.5, h)) - J.pitch), -1.3, .6); }
 /* (his: "it should be aim ASSIST, not full auto-aim, like we set up for jetpacking") C / D: the shot goes where the reticle is; only a robot within JV.assistDeg
    of that line bends it (JV.assistK of the way) -- flyers above included, only inside that cone. A keeps the old vertical assist (it has no pitch control). */
-function jvAssist(from, dir) { if (JV.ctl3 < 2) { try { aimPri(from, dir, false); } catch (e) {} return; } let T = null; try { T = homingTargets(from, dir, JV.assistDeg * Math.PI / 180, 120)[0]; } catch (e) {}
-  if (T) { const t = homingPos(T).sub(from).normalize(); dir.lerp(t, JV.assistK).normalize(); JETV.assisted = (JETV.assisted || 0) + 1; } }
+function jvAssist(from, dir) { if (JV.ctl3 < 2) { try { aimPri(from, dir, false); } catch (e) {} return; } const J = JETV;
+  if (J.mag && J.mag.T) { J.assisted = (J.assisted || 0) + 1; return; }   /* the reticle already sits on the magnet's target: the aim point IS it (every gun, parallax-free) */
+  let T = null; if (!JV.ast) try { T = homingTargets(from, dir, JV.assistDeg * Math.PI / 180, 120)[0]; } catch (e) {}   /* (assist OFF: the old robot-only cone) */
+  if (T) { const t = homingPos(T).sub(from).normalize(); dir.lerp(t, JV.assistK).normalize(); J.assisted = (J.assisted || 0) + 1; } }
 let _jvTM = null; function jvShot(from, dir, GN) { const J = JETV; J.shooting = true; try { fireBullet(from, dir, GN); J.shots++; const U = bullets[bullets.length - 1];
     if (U && U.m) { if (!_jvTM) _jvTM = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 2.2, 1), toneMapped: false }); U.m.material = _jvTM; U.m.scale.set(2, 2, U.m.scale.z * 2.6); U.jet = 1; } }   /* a bright, long tracer from any jet cam pitch */
   catch (e) {} J.shooting = false; }
 function jvGuns(dt, fire) { const J = JETV, G = JV.guns; J.gunT -= dt; if (J.tur) J.tur.root.visible = G === 2;
   if (J.mgL) { J.mgSpin = Math.max(0, (J.mgSpin || 0) + (fire ? 40 : -30) * dt); J.mgSpin = Math.min(J.mgSpin, 30); J.spL.rotation.z += J.mgSpin * dt; J.spR.rotation.z -= J.mgSpin * dt; const ap = JV.ctl3 >= 2 && J.ride ? jvAimPitchLocal() : 0; J.mgL.rotation.x += (ap - J.mgL.rotation.x) * Math.min(1, 14 * dt); J.mgR.rotation.x = J.mgL.rotation.x; }
   if (J.armT > 0) { J.armT -= dt; if (J.armT <= 0) HOL.on = true; }
-  if (!fire || !J.ride || flipMountActive()) return; const aim = jvAimPt(new THREE.Vector3());
+  if (!fire || !J.ride || flipMountActive()) return; const aim = jvRetPt(new THREE.Vector3());
   if (G === 2 && J.tur) { const T = J.tur; let tg = null; try { jvCamDir(_jvD); const t = homingTargets(camera.position, _jvD, .55, 70)[0]; if (t) tg = homingPos(t); } catch (e) {}
     const goal = tg || aim; T.root.updateMatrixWorld(true); const lp = T.root.worldToLocal(goal.clone()); const ya = Math.atan2(lp.x, lp.z), pa = Math.atan2(lp.y - .16, Math.hypot(lp.x, lp.z));
     T.yaw.rotation.y += Math.atan2(Math.sin(ya - T.yaw.rotation.y), Math.cos(ya - T.yaw.rotation.y)) * Math.min(1, 12 * dt); T.pit.rotation.x += (-pa - T.pit.rotation.x) * Math.min(1, 12 * dt);
@@ -277,13 +312,13 @@ function jvPose(P) { const J = JETV; if (!model) return; J.root.updateMatrixWorl
    updateRockets steers them), one per lock round-robin, straight down the reticle line with none. */
 function jvInputB(I) { const J = JETV, R = pads.R, t = R.id !== null || !!J.dbgHold; I.mode = 1; I.mx = 0; I.my = input.move.y; I.sx = input.move.x; I.lift = !!keys.Space; I.down = !!keys.KeyC; I.fire = false;
   if (t) { const fx = R.ox + R.x * PAD_R, fy = R.oy + R.y * PAD_R; if (!J.held) { J.held = true; J.fx0 = fx; J.fy0 = fy; J.locks.length = 0; J.lockC = null; J.lockP = 0; }
-    J.cy -= (fx - J.fx0) * JV.camS; J.cpch = clamp(J.cpch - (fy - J.fy0) * JV.camS, -1.2, .7); J.fx0 = fx; J.fy0 = fy; }
+    J.cy -= (fx - J.fx0) * JV.camS * (J.magSlow || 1); J.cpch = clamp(J.cpch - (fy - J.fy0) * JV.camS, -1.2, .7); J.fx0 = fx; J.fy0 = fy; }
   else if (J.held) { J.held = false; if (J.skipRel) J.skipRel = false; else I.release = true; }   /* (the thumb that boarded it does not fire on its lift) */
   if (J.dbgCam) { J.cy = J.dbgCam[0]; J.cpch = J.dbgCam[1]; } if (J.dbgR) Object.assign(I, J.dbgR); return I; }
 function jvInputC(I, dt) { const J = JETV, R = pads.R, t = R.id !== null; I.mode = 2; I.sx = 0; I.mx = 0;
   const mx = J.dbgMove ? J.dbgMove[0] : input.move.x, my = J.dbgMove ? J.dbgMove[1] : input.move.y; I.wx = mx; I.wy = my; I.my = Math.min(1, Math.hypot(mx, my));
   let turn = (keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0); if (t) { const ax = Math.abs(R.x); if (ax > CTRL.dead) turn = Math.sign(R.x) * Math.pow((ax - CTRL.dead) / (1 - CTRL.dead), CTRL.curve); }
-  J.cy -= turn * CTRL.rate * dt * (CTRL.inv ? -1 : 1); J.cpch += (JV.cPitch - J.cpch) * Math.min(1, 4 * dt);   /* on foot's camera turn */
+  J.cy -= turn * CTRL.rate * dt * (CTRL.inv ? -1 : 1) * (J.magSlow || 1); J.cpch += (JV.cPitch - J.cpch) * Math.min(1, 4 * dt);   /* on foot's camera turn */
   const up = t ? -R.y : 0; I.fire = (t && up > FIRE.at) || !!keys.KeyF || !!(mouse.active && mouse.down) || J.dbgFire; I.down = !I.fire && ((t && -up > .55) || !!keys.KeyC);
   I.lift = !I.fire && !I.down && ((t && Math.hypot(R.x, R.y) < .35) || !!keys.Space);   /* held still = rise; firing and rising are either / or (the jetpack's rule) */
   if (J.dbgCam) { J.cy = J.dbgCam[0]; J.cpch = J.dbgCam[1]; } if (J.dbgR) Object.assign(I, J.dbgR); if (I.fire) I.lift = false; return I; }
@@ -292,7 +327,7 @@ function jvInputD(I, dt) { const J = JETV, R = pads.R, t = R.id !== null, now = 
   if (t && !J.rWas) { J.latch = false; J.rDn = J.t || 0; } if (t && !J.latch && -R.y > FIRE.at) J.latch = true;   /* a hold that goes UP first is the trigger until the thumb lifts */
   if (!t && J.rWas) { if (JV.flap && !J.latch && (J.t || 0) - J.rDn < .26 && R.trav < .35) jvFlap();   /* a TAP (game time) */ J.latch = false; } J.rWas = t;
   let turn = (keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0); if (t) { const ax = Math.abs(R.x); if (ax > CTRL.dead) turn = Math.sign(R.x) * Math.pow((ax - CTRL.dead) / (1 - CTRL.dead), CTRL.curve); }
-  J.cy -= turn * CTRL.rate * dt * (CTRL.inv ? -1 : 1);
+  J.cy -= turn * CTRL.rate * dt * (CTRL.inv ? -1 : 1) * (J.magSlow || 1);
   const kf = !!keys.KeyF || !!(mouse.active && mouse.down) || J.dbgFire; I.fire = (t && J.latch) || kf;
   let aimT = 0; if (t && J.latch) aimT = JV.aimMin * clamp((R.y + FIRE.at) / (1 + FIRE.at), 0, 1); if (J.dbgAim != null && I.fire) aimT = J.dbgAim;   /* the thumb's height: up = level, the pad's bottom = JV.aimMin */
   J.aimP = (J.aimP || 0) + (aimT - (J.aimP || 0)) * Math.min(1, (I.fire ? 10 : 4) * dt); J.cpch = JV.cPitch + J.aimP;
@@ -317,9 +352,10 @@ function jetPre(P, dt) { const J = JETV; try { if (typeof rideExitTick === 'func
   if (J.ride) { J.seat.getWorldPosition(_jvA); P.pos.copy(_jvA); P.pos.y -= .9; P.vel.set(0, 0, 0); P.yaw = J.yaw; P.grounded = true; P.air = 0; P.jumps = 0; P.rollT = 0; P.slideT = 0; camYaw = J.yaw; } }
 function jetPost(cam, P, dt) { const J = JETV; if (!J.root || selecting || !J.on) return; if (J.state === 'dead' && performance.now() - (J.deadAt || 0) > JV.respawn * 1000) jvPark(false); jvPrompt();
   if (J.state !== 'dead') { jvJoints(dt); jvOrient(); }
-  if (!J.ride) { camEaseApply(cam, dt, 'jet'); return; }
+  if (!J.ride) { if (J.ret && J.ret.visible) { J.ret.visible = false; J.magSlow = 1; } camEaseApply(cam, dt, 'jet'); return; }
   if (!flipMountTick(P, dt, jvSeatTarget(_jvA), J.root.quaternion)) jvPose(P);
-  if (J.retEl) { const on = JV.ctl3 > 0 && !flipMountActive(); if ((J.retEl.style.display === 'block') !== on) J.retEl.style.display = on ? 'block' : 'none'; }
+  if (J.retEl) { const on = JV.ctl3 > 0 && !flipMountActive() && !(JV.retD && JV.ctl3 >= 2); if ((J.retEl.style.display === 'block') !== on) J.retEl.style.display = on ? 'block' : 'none'; }   /* (C / D: the DEPTH reticle below; B keeps the screen ring) */
+  jvRetTick(dt);
   if (DBG.camHook) return; if (JV.ctl3 > 0) { jvCamB(cam, dt); camEaseApply(cam, dt, 'jet'); return; } J.camYaw += Math.atan2(Math.sin(J.yaw - J.camYaw), Math.cos(J.yaw - J.camYaw)) * (1 - Math.exp(-4 * dt));
   const fx = Math.sin(J.camYaw), fz = Math.cos(J.camYaw), d = JV.camD + J.speed * .06, want = _jvB.set(J.pos.x - fx * d, J.pos.y + JV.camH, J.pos.z - fz * d);
   { const fl = floorBelow(want.x, want.z, want.y + 1); if (want.y < fl + .8) want.y = fl + .8; }
@@ -346,6 +382,9 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const tog = (lbl, 
   const cyc = (lbl, get, set, names) => { const c = document.createElement('button'), lc = () => c.textContent = lbl + ': ' + names[get()]; lc(); c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); set((get() + 1) % names.length); lc(); jvSave(); }); perfRow('PLAYER & MOVES', c); };
   cyc('JET CONTROLS', () => JV.ctl3, v => { JV.ctl3 = v; JETV.cy = JETV.yaw; JETV.cpch = -.12; JETV.locks.length = 0; }, ['A (left stick fly + turn, right thumb = up / strafe / guns)', 'B (drag = camera + reticle, hold = lock, let go = heat missiles)', 'C WAVE RUNNER (left stick = where to fly, like her run; right = camera / rise / fire)', 'D STRAFE (faces the camera; left stick fwd / back / slide; up = fire, slide down while firing = aim down)']);
   cyc('JET LIFT (D)', () => JV.flap, v => { JV.flap = v; }, ['HOLD (hold the middle = rise)', 'FLAP (tap the middle = a lift bump; it floats down)']);
+  cyc('JET RETICLE (C / D)', () => JV.retD, v => { JV.retD = v; }, ['SCREEN (the flat ring, drawn over everything)', 'DEPTH (in the world, at the hit point, behind the hull)']);
+  cyc('JET AIM ASSIST', () => JV.ast, v => { JV.ast = v; }, ['OFF (robots only, the old 5 deg cone)', 'ON (soft magnet: robots + barrels, lamps, crates, props)']);
+  if (typeof perfStep === 'function') { perfStep('JET AIM ASSIST STRENGTH', () => JV.astK, v => { JV.astK = v; jvSave(); }, .05, 0, 1, v => (+v).toFixed(2), 'BIKE'); perfStep('JET GUN SPREAD x (1 = the minigun cone on foot)', () => JV.sprK, v => { JV.sprK = v; jvSave(); }, .05, 0, 1, v => (+v).toFixed(2), 'BIKE'); perfStep('JET RETICLE SIZE (deg at 10 m)', () => JV.retSz, v => { JV.retSz = v; jvSave(); }, .05, .5, 2.5, v => (+v).toFixed(2), 'BIKE'); perfStep('JET RETICLE OPEN-AIR DIST (m)', () => JV.retFar, v => { JV.retFar = v; jvSave(); }, 5, 20, 150, v => Math.round(v) + '', 'BIKE'); }
   cyc('JET GUNS', () => JV.guns, v => { JV.guns = v; }, ['NOSE (twin miniguns)', 'ARM (her pistol, one-handed)', 'TURRET (auto, on the back)']);
   cyc('JET IDLE (C / D)', () => JV.idleHold, v => { JV.idleHold = v; }, ['SINK (to a cruise height)', 'HOLD (its height; the default)']);
   if (typeof perfStep === 'function') for (const [l, k, st, lo, hi] of [['JET BOMB COOLDOWN (s)', 'bombCd', .05, .1, 3], ['JET BOMB RADIUS', 'bombR', .25, 1.5, 10], ['JET BOMB POWER', 'bombP', .1, .3, 4], ['JET B CAMERA SENS', 'camS', .001, .002, .02], ['JET B LOCK TIME (s)', 'lockT', .05, .1, 2], ['JET B LOCK CONE (rad)', 'lockCone', .02, .05, .6]])

@@ -1,0 +1,18 @@
+JET DEPTH RETICLE + AIM ASSIST (05q_jet.js, 09_combat.js fireBullet, 05m_bike.js) -- headless, scheme C, nose miniguns
+- DEPTH reticle (JET RETICLE: DEPTH default / SCREEN): a world-space ring at the aim point -- the surface the camera line meets (bisected to ~1 cm),
+  an object on the line, the magnet's target, or JET RETICLE OPEN-AIR DIST (70 m) in open air. Depth-tested (hull + her hide it), faces the camera,
+  JET RETICLE SIZE 1.15 deg at 10 m, shrinking as (10/d)^.25. Cyan = free, magenta = locked object, red = locked robot. Pulled 2.5% toward the camera off the surface.
+- Rounds land ON it: every gun aims at the same reticle point (parallax-free); JET GUN SPREAD x .2 (was the on-foot minigun cone, ~0.5-1 deg).
+  median miss (cm), 15 shots each, alternating L/R barrels, spread included:
+    level (open air):  10 m 1.8  | 30 m 5.0 | 60 m 10.1
+    pitched down (street):  12 m 2.1 | 30 m 3.7 | 59 m 9.4
+  before (old spread): 12 m 11, 59 m 47; level hit a far wall at 127 m: 83-126.
+- AIM ASSIST (JET AIM ASSIST ON/OFF + STRENGTH 0..1, default .6): soft magnet over robots, bots, barrels, props/crates, objectives (09 aimCands) and street
+  lamps (01 SLAMP). Cone = 5 x (.4 + 1.2 x strength) deg (5.6 at .6); robots first, then nearest angle, nearer wins on a line; in sight (losClearR); past 5 m.
+  Locked: the reticle slides onto it, the camera turn slows to (1 - .5 x strength) (0.7), every round goes to it.
+  barrel at 13 m, aimed 2.5 deg above: locked (reticle 0.05 m from it), destroyed. assist OFF: no lock, reticle 10 m behind it.
+  street lamp at 13 m, same: locked (0.00 m), shot out. assist OFF: 13 m off.
+- frames: 0 = pitched down: the ring is under the nose, hidden by the hull (depth-tested, nothing drawn over the craft); 1 = the barrel blowing up
+  (the big pink arc at the bottom is its blast ring); 2 = the magenta lock ring on the lamp.
+- BIKE: its own path (05m bkCamShoot). It already had a 10 deg object assist; with no target it aimed at a fixed 40 m along the line (a wall at
+  8 m missed by the muzzle offset). Now it marches the line to the surface like the jet. NOT verified headless (the bike won't mount there).
