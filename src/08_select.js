@@ -138,6 +138,12 @@ const COMBAT = { hold: 1.4 };
 // (build 59: no idle layer under his poses -- the rifle-pack aiming idle has a quick ~11 cm shift in it, the title-screen "hitch"; standing in
 // his pose she BREATHES instead: a slow chest rise, POSE.breath rad at POSE.breathT s, fading out as she speeds up)
 const POSTURE = { back: .14, head: .5 }; const _ID = new THREE.Quaternion();
+/* (LGADD, Colin on Bunny's minigun: "it goes from straight to pointing LEFT, like a 90 deg turn") a LONG GUN (rifle / auto / MG / shotgun) on the rifle pose takes
+   the run's additive motion WITHOUT the arms (07 rec.addL): measured on Bunny + MG, running forward firing straight, the gun swung 40-60 deg per stride and
+   80-107 deg in a strafe blend. Perf PLAYER & MOVES: LONG GUN ARM SWAY OFF (gun on aim) / ON (the old swing). */
+const LGADD = { on: (() => { try { return localStorage.getItem('jax.lgadd') !== '0'; } catch (e) { return true; } })() };
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'LONG GUN ARM SWAY ' + (LGADD.on ? 'OFF (gun on aim)' : 'ON (old swing)'); lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); LGADD.on = !LGADD.on; try { localStorage.setItem('jax.lgadd', LGADD.on ? '1' : '0'); } catch (er) {} lb(); }); perfRow('PLAYER & MOVES', b); }, 0);
 const POSE = { add: .55, breath: .012, breathT: 3.6, addPistol: ['p_run', 'p_runb', 'p_strl', 'p_strr'], addRpg: ['run_f', 'run_fl', 'run_l', 'run_bl', 'run_b', 'run_br', 'run_r', 'run_fr'] }; // seconds he keeps his aim facing after letting go of the aim
 // the air DOWN SHOT: stick held down for `wait` ms; its own small kick up, then the blast below does the rest
 const SLING = { at: .35, keep: .2, wait: 130, min: 3, max: 18, mode: 'sling' }; // mode (MENU > BOMB AIM, build 109): 'sling' = opposite the pull, 'direct' = where the thumb points
@@ -268,7 +274,9 @@ function animate(dt, moveLocal, speed01) {
     A.lo.time = A.up.time = t;
   }
   if (rc && rc.spineRest) for (const [b, q, p] of rc.spineRest) { b.quaternion.copy(q); b.position.copy(p); } // last frame's CLIP pose (see loadChar)
-  if (rc && rc.add) for (const n in rc.add) { rc.addW[n] = damp(rc.addW[n], addT[n] || 0, rate, dt); const a = rc.add[n]; a.setEffectiveWeight(rc.addW[n]); if (act[n]) a.time = act[n].up.time; }
+  { const useL = pk === 'pose_rifle' && LGADD.on && rc && rc.addL; /* (LGADD) a long gun's run motion comes from the arm-free copy: the gun stays on her aim */
+    if (rc && rc.add) for (const n in rc.add) { rc.addW[n] = damp(rc.addW[n], useL && rc.addL[n] ? 0 : addT[n] || 0, rate, dt); const a = rc.add[n]; a.setEffectiveWeight(rc.addW[n]); if (act[n]) a.time = act[n].up.time; }
+    if (rc && rc.addL) for (const n in rc.addL) { rc.addLW[n] = damp(rc.addLW[n], useL ? addT[n] || 0 : 0, rate, dt); const a = rc.addL[n]; a.setEffectiveWeight(rc.addLW[n]); if (act[n]) a.time = act[n].up.time; } }
   if (rc && rc.wRoll) rc.wR.quaternion.copy(rc.wRoll.pre); // the clip value, un-rolled (a bone with no track would otherwise spin)
   mixer.update(0);
   if (rc && rc.wRoll) { rc.wRoll.pre.copy(rc.wR.quaternion); rc.wR.quaternion.multiply(rc.wRoll.q); }

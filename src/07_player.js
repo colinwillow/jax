@@ -1424,7 +1424,11 @@ function loadChar1(def, srcRec) {
       rec.poses = { pistol: !!rec.act.pose_pistol, rpg: !!rec.act.pose_rpg, rifle: !!rec.act.pose_rifle }; rec.add = {}; rec.addW = {};
       for (const n of [...POSE.addPistol, ...POSE.addRpg]) { const A = rec.act[n]; if (!A) continue;
         const ac = THREE.AnimationUtils.makeClipAdditive(A.up.getClip().clone(), 0); ac.name = n + '|add';
-        const a = rec.mixer.clipAction(ac); a.blendMode = THREE.AdditiveAnimationBlendMode; a.play(); a.setEffectiveWeight(0); a.timeScale = 0; rec.add[n] = a; rec.addW[n] = 0; }
+        const a = rec.mixer.clipAction(ac); a.blendMode = THREE.AdditiveAnimationBlendMode; a.play(); a.setEffectiveWeight(0); a.timeScale = 0; rec.add[n] = a; rec.addW[n] = 0;
+        /* (Colin: "running forward shooting straight, her MINIGUN goes 90 deg LEFT") the LONG-GUN copy: the same run motion WITHOUT the arm / hand tracks -- the
+           rifle pose alone holds the gun on her aim; the run's arm swing (and a strafe blend's) swung the two-handed gun 40-110 deg off it (08 LGADD) */
+        if (POSE.addRpg.includes(n)) { const al = ac.clone(); al.name = n + '|addL'; al.tracks = al.tracks.filter(t => !/(Shoulder|Arm|Hand|Thumb|Index|Middle|Ring|Pinky)/.test(t.name));
+          const b = rec.mixer.clipAction(al); b.blendMode = THREE.AdditiveAnimationBlendMode; b.play(); b.setEffectiveWeight(0); b.timeScale = 0; (rec.addL = rec.addL || {})[n] = b; (rec.addLW = rec.addLW || {})[n] = 0; } }
       done();
     }), undefined, () => done());
     };
