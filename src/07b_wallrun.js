@@ -426,7 +426,7 @@ function wrIK(dt) { wrMantleIK(dt); hlIK(); /* (build 438) the hard landing's cr
 const HLAND = { h: 6.5, vMin: -12 /* a slow hover / jet descent from up high lands normally */, v: -22, hiH: 20, dur: .32, inT: .05, hold: .13, drop: .44, lean: .6, foot: .3, back: .34, w: .13, hand: .34, handW: .3 };
 /* (build 937) THE TIMER WAS SHARED: the hard landing ran on P.hlT, which the jet feet's HOVER LIFT also uses -- bootTick sets P.hlT = -1 on EVERY grounded frame,
    and it runs before the landing check, so the hard landing's hold died the frame after it started (her crouch never showed). Its own clock now: P.hrdT. */
-function hlStart(P, k) { const hold = HERO.hs * (.7 + .6 * k); P.hlHold = hold; P.hlRise = .3; P.hlDur = HLAND.inT + hold + P.hlRise; P.hrdT = P.hlDur; P.hlK = k; P.frollT = 0; /* (937) ~1 s, by the height */
+function hlStart(P, k) { P.hlInT = 0; const hold = HERO.hs * (.7 + .6 * k); P.hlHold = hold; P.hlRise = .3; P.hlDur = HLAND.inT + hold + P.hlRise; P.hrdT = P.hlDur; P.hlK = k; P.frollT = 0; /* (937) ~1 s, by the height */
   heroLand(P, k); /* (916) THE HERO LANDING's extras: hit-stop, camera dip, the crack decal / surface FX, the layered crunch (below) */
   shake = Math.max(shake, .16 + k * .26); sfxThud(); sfxSet('land', .9, .62 - k * .1, .72 - k * .1); sfxSet('mhit', .25 + .2 * k, .5, .62);
   gravFx(() => { if ((P.lastVy || 0) > HARD.at + .5 * (HARD.big - HARD.at)) groundFx(P.pos, 'land', .75 + .25 * k, 2.3 + k); /* (a faster one already got it from HARD, 10) */
@@ -440,10 +440,10 @@ function hlTick(P, dt) { if (!(P.hrdT > 0)) return false; P.hrdT -= dt;
   if (P.hrdT <= P.hlRise) return false; /* rising: the stick is hers again (she walks out of it) */ // a jump / roll / slide cancels the recovery at once
   return true; }
 function hlIK() { const P = player; if (!(P.hrdT > 0) || !model || P.kd || P.aflip) return; const B = wrBones(); if (!B) return;
-  const D = P.hlDur || HLAND.dur, Hd = P.hlHold || HLAND.hold, t = D - P.hrdT, sm = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
-  const k = t < HLAND.inT ? sm(t / HLAND.inT) : t < HLAND.inT + Hd ? 1 : 1 - sm((t - HLAND.inT - Hd) / (D - HLAND.inT - Hd));
+  const D = P.hlDur || HLAND.dur, Hd = P.hlHold || HLAND.hold, t = D - P.hrdT, sm = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }, inT = P.hlInT || HLAND.inT;   /* (rocket kneel) its own, slower drop-in */
+  const k = t < inT ? sm(t / inT) : t < inT + Hd ? 1 : 1 - sm((t - inT - Hd) / (D - inT - Hd));
   if (k < .002) return; const H = WR.hip * (.8 + .2 * (P.hlK || 0)), fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), rx = -fz, rz = fx; // her right
-  model.position.y -= HLAND.drop * H * k; model.updateMatrixWorld(true);
+  model.position.y -= HLAND.drop * H * k + (P.hlInT && t < inT * 1.6 ? P.hlDip * H * Math.sin(Math.PI * clamp(t / (inT * 1.6), 0, 1)) : 0); model.updateMatrixWorld(true);   /* (rocket kneel) an anticipation DIP past the kneel and back as she drops */
   if (B.Spine) { _wrPl.set(rx, 0, rz); _wrIkD(_wrPl, _wrPw); _ik.q.setFromAxisAngle(_wrPw, -HLAND.lean * k); // the chest over her front knee
     B.Spine.getWorldQuaternion(_ik.wq); B.Spine.parent.getWorldQuaternion(_ik.pq).invert(); B.Spine.quaternion.copy(_ik.pq.multiply(_ik.q.multiply(_ik.wq))); B.Spine.updateMatrixWorld(true); }
   const x = P.pos.x, y = P.pos.y, z = P.pos.z;
