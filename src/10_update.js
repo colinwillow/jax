@@ -204,8 +204,8 @@ function update(dt) {
     P.pushT = asking ? P.pushT + dt : 0;
     const gather = MV.push0 + (1 - MV.push0) * clamp(P.pushT / MV.pushT, 0, 1);
     const air = !P.grounded, blast = P.blastT > 0;
-    const acc = air ? (blast ? MV.airAcc * .25 : JET.on ? MV.airAcc * 1.4 : MV.airAcc) : (asking ? MV.acc * gather : MV.drag);
-    if (air && !asking) { const f = Math.exp(-MV.airDrag * dt); P.vel.x *= f; P.vel.z *= f; }
+    const acc = air ? (P.rktSteer ? 0 : blast ? MV.airAcc * .25 : JET.on ? MV.airAcc * 1.4 : MV.airAcc) : (asking ? MV.acc * gather : MV.drag);   /* (rocket aim) the rise steers by its own curve (05g rktSteer), no strafe */
+    if (air && !asking && !P.rktSteer) { const f = Math.exp(-MV.airDrag * dt); P.vel.x *= f; P.vel.z *= f; }
     else { // step the velocity toward the target by at most acc * dt
       const dx = target.x - P.vel.x, dz = target.z - P.vel.z, dl = Math.hypot(dx, dz), st = acc * dt;
       if (dl <= st) { P.vel.x = target.x; P.vel.z = target.z; } else { P.vel.x += dx / dl * st; P.vel.z += dz / dl * st; }

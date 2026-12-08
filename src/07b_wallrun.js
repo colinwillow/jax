@@ -436,7 +436,7 @@ function hlStart(P, k) { const hold = HERO.hs * (.7 + .6 * k); P.hlHold = hold; 
 function hlTick(P, dt) { if (!(P.hrdT > 0)) return false; P.hrdT -= dt;
   if (input.jump || input.roll || input.slide || P.bd || !P.grounded || P.kd) { P.hrdT = 0; return false; } /* (916) + the boot dash */
   /* (937) the stick breaks the hold after .3 s: straight into the rise (smooth, no snap) */
-  if (P.hlDur - P.hrdT > .3 && P.hrdT > P.hlRise && input.move.lengthSq() > .09) P.hrdT = P.hlRise;
+  if (P.hlDur - P.hrdT > .3 && P.hrdT > P.hlRise && input.move.lengthSq() > .09 && !(typeof RKT !== 'undefined' && RKT.aim && RKT.c > 0)) P.hrdT = P.hlRise;   /* (rocket aim) the stick aims a rocket charge: it does not walk her out of the kneel */
   if (P.hrdT <= P.hlRise) return false; /* rising: the stick is hers again (she walks out of it) */ // a jump / roll / slide cancels the recovery at once
   return true; }
 function hlIK() { const P = player; if (!(P.hrdT > 0) || !model || P.kd || P.aflip) return; const B = wrBones(); if (!B) return;
