@@ -148,3 +148,9 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
   - Out of room: BIKE + JET fold into one VEHICLE slot (tap = the last used, hold = switch, label "BIKE ▴▾" / "JET ▴▾").
   - Still out of room: the column moves just right of the obstacles.
   - Perf DEBUG: "left overlap N px" (0 = clean). LEFT STACK: SMART (default) / PEZ (1303) / OLD.
+- **Landscape condensed** (build 1321, his "the box + the column eat a quarter of the screen"). With LEFT STACK: SMART in landscape (body.pezland):
+  - The power-up grid becomes one narrow frameless column: no frame, no empty-slot circles, 36 px buttons.
+  - The goggles sit right under it.
+  - The ultimates (40 x 34) stack in a second narrow column right beside it, bottom-up from the goggles.
+  - The left HUD is about 2 buttons wide: 97 px against the old 211 px. Overlap stays 0.
+  - Perf DEBUG shows "left width N px" next to the overlap.
