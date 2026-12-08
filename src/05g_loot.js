@@ -1435,17 +1435,49 @@ function rktAimSteer(P, dt) { const S = RKT.st; P.rktSteer = !!(RKT.aim && S && 
   const h2 = Math.min(Math.max(h, RKT.curveMax), h + RKT.curveA * m * dt * Math.max(0, Math.cos(d))), na = ha + turn; P.vel.x = Math.sin(na) * h2; P.vel.z = Math.cos(na) * h2; RKT.turned = (RKT.turned || 0) + Math.abs(turn); }
 try { const g = k => localStorage.getItem('jax.rkt.' + k); if (g('on') === '0') RKT.on = false; if (g('aim') === '0') RKT.aim = false; for (const k of ['full', 'vMin', 'vMax', 'dur', 'dmg', 'hitR', 'lean', 'curve']) { const v = +g(k); if (v > 0) RKT[k] = v; } } catch (e) {}
 function rktBusy(P) { return selecting || !model || P.kd || P.slideT > 0 || P.rollT > 0 || P.bd || P.wr || (typeof swinging === 'function' && swinging()) || weapon() === 'grenade'; }
+// (Colin, Dec 8) ROCKET FX SHEETS (his sheets, images/fx/rocket_*.webp on BLACK, re-cut onto clean 256 cells by tools/fx/regrid_black.py -> *_g.webp;
+// drawn ADDITIVE, his colours x RKF.k, peaks under ~2.2 HDR, no glow balls):
+//   RING  (4x4) flat on the ground under her: plays through as the charge fills, then LOOPS its last row at full; slides + tilts toward the ROCKET AIM.
+//   RISE  (4x4) the climbing energy: a card standing at her feet, turned to the camera: builds with the charge (frames 0-11), holds a looping band at
+//         full (8-11), and on the launch / a cancel plays its die-out (12-15).
+//   FLASH (4x2) the burst: once at FULL charge (on her chest) and once at the launch (at her feet).
+// One mesh each (3 draws only while showing), one shared shader (frame + grid as uniforms). Perf PLAYER & MOVES: ROCKET FX: SHEETS / OLD (the
+// pulse rings + sparks + the full-charge shock ring); ROCKET FX SIZE.
+const RKF = { mode: (() => { try { return localStorage.getItem('jax.rkfx') === 'OLD' ? 'OLD' : 'SHEETS'; } catch (e) { return 'SHEETS'; } })(), k: 2.2, size: 1, ready: 0,
+  ring: { url: 'rocket_ring_g', c: 4, r: 4, m: null }, rise: { url: 'rocket_rise_g', c: 4, r: 4, m: null }, flash: { url: 'rocket_flash_g', c: 4, r: 2, m: null },
+  riseOut: -1, fl: [], _q: new THREE.Quaternion(), _v: new THREE.Vector3() };
+{ const vs = 'uniform float uF, uC, uR, uIn; varying vec2 vUv; void main() { float f = floor(uF + .5), cc = mod(f, uC), r = floor(f / uC); vec2 u = mix(vec2(uIn), vec2(1. - uIn), uv); vUv = vec2((cc + u.x) / uC, 1. - (r + 1. - u.y) / uR); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fs = 'uniform sampler2D uMap; uniform float uA, uK; varying vec2 vUv; void main() { vec3 t = texture2D(uMap, vUv).rgb; gl_FragColor = vec4(t * uK * uA, 1.);\n#include <colorspace_fragment>\n}';
+  for (const key of ['ring', 'rise', 'flash']) { const E = RKF[key], U = { uMap: { value: null }, uF: { value: 0 }, uC: { value: E.c }, uR: { value: E.r }, uIn: { value: 2 / 256 }, uA: { value: 1 }, uK: { value: RKF.k } };
+    const g = new THREE.PlaneGeometry(1, 1); if (key === 'rise') g.translate(0, .5, 0); if (key === 'ring') g.rotateX(-Math.PI / 2);
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: U, vertexShader: vs, fragmentShader: fs, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false }));
+    m.frustumCulled = false; m.visible = false; m.renderOrder = 6; m.userData.noLook = true; scene.add(m); E.m = m; E.U = U;
+    new THREE.TextureLoader().load('./images/fx/' + E.url + '.webp?v=' + BUILD, t => { t.colorSpace = THREE.SRGBColorSpace; U.uMap.value = t; RKF.ready++; }, undefined, () => {}); } }
+function rkfOn() { return RKF.mode === 'SHEETS' && RKF.ready >= 3; }
+function rkfFlash(at, size) { if (!rkfOn()) return; RKF.fl = [{ p: at.clone(), t: 0, size }]; }
+function rkfTick(P, dt, k, charging) { const R = RKF.ring, S = RKF.rise, F = RKF.flash; if (!rkfOn()) { R.m.visible = S.m.visible = F.m.visible = false; return; } const sz = RKF.size, now = performance.now() / 1000;
+  // the RING + the RISE while charging
+  if (charging) { RKF.riseOut = -1; R.m.visible = S.m.visible = true; const a = RKT.aimS;
+    R.m.position.set(P.pos.x + a.x * (.25 + .35 * k), P.pos.y + .04, P.pos.z + a.z * (.25 + .35 * k)); R.m.quaternion.setFromUnitVectors(RKF._v.set(0, 1, 0), RKF._v.clone().set(a.x * .45, 1, a.z * .45).normalize()); R.m.scale.setScalar((1.9 + .7 * k) * sz);
+    R.U.uF.value = k < 1 ? Math.min(11.99, k * 12) : 12 + Math.floor(now * 12) % 4; R.U.uA.value = Math.min(1, .35 + k * 1.2);
+    S.m.position.set(P.pos.x, P.pos.y, P.pos.z); S.m.quaternion.copy(camera.quaternion); RKF._v.set(0, 0, 1).applyQuaternion(camera.quaternion); S.m.rotation.set(0, Math.atan2(RKF._v.x, RKF._v.z), 0); S.m.scale.set(1.7 * sz, 2.5 * sz, 1);
+    S.U.uF.value = k < 1 ? Math.min(11.99, k * 12) : 8 + Math.floor(now * 12) % 4; S.U.uA.value = Math.min(1, .3 + k); }
+  else { R.m.visible = false; if (S.m.visible) { if (RKF.riseOut < 0) RKF.riseOut = 0; RKF.riseOut += dt; const u = RKF.riseOut / .28; if (u >= 1) S.m.visible = false; else { S.U.uF.value = 12 + Math.min(3.99, u * 4); S.m.position.copy(P.pos); } } }
+  // the FLASH bursts
+  const f = RKF.fl[0]; if (f) { f.t += dt; const u = f.t / .42; if (u >= 1) { RKF.fl.length = 0; F.m.visible = false; } else { F.m.visible = true; F.m.position.copy(f.p); F.m.quaternion.copy(camera.quaternion); F.m.scale.setScalar(f.size * sz); F.U.uF.value = Math.min(7.99, u * 8); F.U.uA.value = 1; } } else F.m.visible = false; }
+setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) return; const b = document.createElement('button'), l = () => b.textContent = 'ROCKET FX: ' + (RKF.mode === 'SHEETS' ? 'SHEETS (his ring / rise / flash)' : 'OLD (pulse rings + sparks)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); RKF.mode = RKF.mode === 'SHEETS' ? 'OLD' : 'SHEETS'; try { localStorage.setItem('jax.rkfx', RKF.mode); } catch (er) {} l(); }); row.insertBefore(b, row.firstChild); }, 0);
 function rktTick(dt) { const P = player; if (!RKT.on) { RKT.c = 0; return; } const hold = !!input.rkHold;
   if (RKT.c > 0) { /* CHARGING */ if (!P.grounded || P.kd) { RKT.c = 0; P.hrdT = 0; return; }
     if (hold) { RKT.c += dt; const k = Math.min(1, RKT.c / RKT.full); { const w = RKT.aim ? rktWish(_rkW) : _rkW.set(0, 0, 0); RKT.aimS.lerp(w, 1 - Math.exp(-10 * dt)); } /* (aim) the held direction, smoothed */ P.hrdT = Math.max(P.hlRise + .01, P.hlDur - HLAND.inT - .02); /* her kneel, frozen in its hold */
-      if ((RKT.ringT -= dt) <= 0) { RKT.ringT = .16 - .08 * k; ringFx(P.pos.clone().setY(P.pos.y + .05).addScaledVector(RKT.aimS, .25 + .35 * k), { kind: 'pulse', r: 1.6 - 1.1 * k, normal: new THREE.Vector3(0, 1, 0).addScaledVector(RKT.aimS, .45).normalize(), tint: [1.2 + k, .6 + 1.2 * k, 2.4] }); }   /* (aim) the rings slide + tilt toward it */
-      if (Math.random() < .5 + k) { const a = rand(0, 6.283), r = rand(.3, .7); spark(P.pos.clone().add(new THREE.Vector3(Math.cos(a) * r, rand(0, .4), Math.sin(a) * r)), new THREE.Vector3(-Math.cos(a) * r * 2, rand(2, 4) + 4 * k, -Math.sin(a) * r * 2), rand(.25, .45), rand(.08, .14) + .06 * k, 8 + Math.floor(rand(0, 4)), [.8 + k, 1.4 + .8 * k, 2.4], { drag: 2 }); }
+      rkfTick(P, dt, k, true); if (!rkfOn() && (RKT.ringT -= dt) <= 0) { RKT.ringT = .16 - .08 * k; ringFx(P.pos.clone().setY(P.pos.y + .05).addScaledVector(RKT.aimS, .25 + .35 * k), { kind: 'pulse', r: 1.6 - 1.1 * k, normal: new THREE.Vector3(0, 1, 0).addScaledVector(RKT.aimS, .45).normalize(), tint: [1.2 + k, .6 + 1.2 * k, 2.4] }); }   /* (aim) the rings slide + tilt toward it */
+      if (!rkfOn() && Math.random() < .5 + k) { const a = rand(0, 6.283), r = rand(.3, .7); spark(P.pos.clone().add(new THREE.Vector3(Math.cos(a) * r, rand(0, .4), Math.sin(a) * r)), new THREE.Vector3(-Math.cos(a) * r * 2, rand(2, 4) + 4 * k, -Math.sin(a) * r * 2), rand(.25, .45), rand(.08, .14) + .06 * k, 8 + Math.floor(rand(0, 4)), [.8 + k, 1.4 + .8 * k, 2.4], { drag: 2 }); }
       if ((RKT.sndT = (RKT.sndT || 0) - dt) <= 0) { RKT.sndT = RKT.fullFx ? .2 : .14; sfxSet('powerup', (.12 + .2 * k) * (RKT.fullFx ? .55 : 1), .6 + .9 * k, .65 + .9 * k); } /* (1059) after FULL the whine settles: a steady, quieter hold tone */
-      if (k >= 1 && !RKT.fullFx) { RKT.fullFx = true; ringFx(P.pos.clone().setY(P.pos.y + .1), { kind: 'shock', r: 1.4, normal: new THREE.Vector3(0, 1, 0), tint: [2.4, 2.2, 1] }); sfxFullCharge(() => sfxSet('ui', .6, 1.6, 1.7)); haptic(20); shake = Math.max(shake, .08); } /* (1059) the FULL-CHARGE CLINK (06) */
+      if (k >= 1 && !RKT.fullFx) { RKT.fullFx = true; if (rkfOn()) rkfFlash(P.pos.clone().setY(P.pos.y + 1.05), 2.6); else ringFx(P.pos.clone().setY(P.pos.y + .1), { kind: 'shock', r: 1.4, normal: new THREE.Vector3(0, 1, 0), tint: [2.4, 2.2, 1] }); sfxFullCharge(() => sfxSet('ui', .6, 1.6, 1.7)); haptic(20); shake = Math.max(shake, .08); } /* (1059) the FULL-CHARGE CLINK (06) */
       return; }
     /* RELEASED */ const k = Math.min(1, RKT.c / RKT.full); RKT.c = 0; RKT.fullFx = false; P.hrdT = 0; if (k * RKT.full < RKT.min) return; rktLaunch(P, k); return; }
   if (hold && P.grounded && !rktBusy(P) && !(P.hrdT > 0)) { /* START: her hard-landing kneel, no landing FX */ RKT.aimS.set(0, 0, 0); RKT.c = 1e-4; RKT.ringT = 0; const holdT = 9; P.hlHold = holdT; P.hlRise = .3; P.hlDur = HLAND.inT + holdT + P.hlRise; P.hrdT = P.hlDur; P.hlK = 1; P.frollT = 0; sfxSet('mhit', .25, .55, .6); }
-  if (RKT.st) rktRise(P, dt); try { rktAimSteer(P, dt); } catch (e) { P.rktSteer = false; } }
+  if (RKT.st) rktRise(P, dt); try { rktAimSteer(P, dt); } catch (e) { P.rktSteer = false; } try { if (!(RKT.c > 0)) rkfTick(P, dt, 0, false); } catch (e) {} }
 function rktLaunch(P, k) { RKT.hits = 0; RKT.blocks = 0; const full = k >= RKT.fullAt, v = RKT.vMin + (RKT.vMax - RKT.vMin) * Math.pow(k, 1.3);
   P.grounded = false; P.vel.x *= .2; P.vel.z *= .2; P.vel.addScaledVector(RKT.dir, v - P.vel.dot(RKT.dir)); P.jumps = Math.max(P.jumps || 0, 1); P.air = .01; P.jumpSide = 'R'; P.jumpAt = performance.now(); /* (997, his: "after the rocket I can't use my jetpack or my jet feet"): the jets answer a press that began in the air AFTER player.jumpAt on the jump's stick (06 jetHeldNow / hoverPad) -- the launch never set them (a blast does, 03 groundFx), so every press was 'from before the jump'. Now the launch IS the jump: the right thumb (the one that charged), jumpAt = now */
   try { heroLand(P, .4 + .6 * k); } catch (e) {} /* the crack decal + hit-stop + camera dip of the high landing */
@@ -1454,6 +1486,7 @@ function rktLaunch(P, k) { RKT.hits = 0; RKT.blocks = 0; const full = k >= RKT.f
   const g = P.pos.clone().setY(P.pos.y + .1); for (let q = 0; q < 16 + 18 * k; q++) { const a = q / (16 + 18 * k) * 6.283, sp = rand(5, 9) * (1 + k * .6); puff(g, new THREE.Vector3(Math.sin(a) * sp, rand(0, .5), Math.cos(a) * sp), rand(.3, .5), .3, 1 + k * .8, facH(0xfff0e0), facH(0x806a5a), true, .85, 2.4); }
   shake = Math.max(shake, .2 + .35 * k); sfxThud(); sfxSet('land', .9, .55, .62); sfxSet('whoosh', .6, .7, .8); if (full) sfxSet('boom', .7, .8, .9); haptic(full ? 40 : 20);
   if (RKT.aim && RKT.aimS.lengthSq() > .04) { const a = RKT.aimS; P.vel.x += a.x * v * RKT.lean; P.vel.z += a.z * v * RKT.lean; RKT.aimLast = [+a.x.toFixed(2), +a.z.toFixed(2)]; } else RKT.aimLast = null;   /* (aim) the lean: up + a push toward the held direction */
+  rkfFlash(P.pos.clone().setY(P.pos.y + .35), 2.2 + 1.6 * k); /* (FX sheets) the launch burst */
   RKT.turned = 0; RKT.st = { t: 0, k, full, kicks: 0, lastY: P.pos.y }; rktRise(P, 1 / 60); /* cut + hit at once, at launch */ RKT.last = { k: +k.toFixed(2), v: +v.toFixed(1), full }; }
 /* (978, his: "if I do it under an enemy, it doesn't launch up and kill the enemy ... it's not really working" + "an UPPERCUT like Captain Falcon's"):
    970 only hit at k >= .92, only for .55 s, at 5 points round her head, through bulletHit (no sweep: at 27 m/s she skipped a target in one frame).
