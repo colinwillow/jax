@@ -708,15 +708,17 @@ setTimeout(() => {
 //    from her shoulder), the elbow out at shoulder height (pole: out + a little down), the hand's fingers turned up + back under the ball.
 //  * GUIDE ARM (left): the hand in front of her face toward the target (QBP.guide), the elbow bent + low (pole: down + forward), the hand pointing at the target.
 //  * Sizes in arm lengths (each hero's own), so it fits every hero (NEW-HERO rule); k eased with the hold (THS.w), out with the release (the throw clip).
-const QBP = { chest: 1.45, spread: [.25, .35, .4], hand: { up: .42, back: .38, out: .2 }, elbow: { out: 1, down: .35, back: .25 }, guide: { fwd: .62, up: .3, inn: .18 }, gpole: { down: 1, fwd: .35, out: .3 } };
+const QBP = { chest: 1.45, max: 1.4, head: 1.2, spread: [.25, .35, .4], hand: { up: .42, back: .38, out: .2 }, elbow: { out: 1, down: .35, back: .25 }, guide: { fwd: .62, up: .3, inn: .18 }, gpole: { down: 1, fwd: .35, out: .3 } };
 const _qbA = new THREE.Vector3(), _qbB = new THREE.Vector3(), _qbC = new THREE.Vector3(), _qbT = new THREE.Vector3(), _qbP = new THREE.Vector3(), _qbQ = new THREE.Quaternion(), _qbW = new THREE.Quaternion(), _qbUp = new THREE.Vector3(0, 1, 0);
 function thsPose(P, k) { const W = wrBones(); if (!W || !model) return; const rc = RECS[charId]; let S2 = null, S1 = null, S0 = null, Hd = null;
   if (!rc.qbB) { rc.qbB = {}; rc.scene.traverse(o => { if (!o.isBone) return; for (const n of ['Spine2', 'Spine1', 'Spine', 'Head', 'RightHandMiddle1', 'LeftHandMiddle1']) if (!rc.qbB[n] && o.name.endsWith(n) && !o.name.endsWith('Hand' + n)) rc.qbB[n] = o; }); }
   ({ Spine2: S2, Spine1: S1, Spine: S0, Head: Hd } = rc.qbB);
   const d = SLSHOT.dir.lengthSq() > .5 ? SLSHOT.dir : _qbT.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)), ty = Math.atan2(d.x, d.z);
   // 1 the chest: QBP.chest right of the throw line (yaw down = clockwise from above = negative)
-  let dy = ty - QBP.chest - P.yaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI; dy = Math.max(-1.9, Math.min(1.9, dy)) * k;
+  let dy = ty - QBP.chest - P.yaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI; dy = Math.max(-QBP.max, Math.min(QBP.max, dy)) * k; /* (1352, his RELIC 'over-twisted: the right arm ends on his LEFT side, he looks off to the right') the whole hip -> chest twist is capped at QBP.max (~80 deg) shared over the spine (every hero has the same three Mixamo spine bones; the spread sums to 1) -- it was 1.9 rad (109 deg) */
   [S0, S1, S2].forEach((b, i) => { if (!b) return; _qbQ.setFromAxisAngle(_qbUp, dy * QBP.spread[i]); b.getWorldQuaternion(_qbW); const pq = b.parent.getWorldQuaternion(new THREE.Quaternion()).invert(); b.quaternion.copy(pq.multiply(_qbQ.multiply(_qbW))); b.updateMatrixWorld(true); });
+  /* the HEAD stays toward the aim: counter-turned by what the chest took off it, so the look follows the throw line, not the chest */
+  if (Hd) { const cy = P.yaw + dy, hd = Math.max(-QBP.head, Math.min(QBP.head, Math.atan2(Math.sin(ty - cy), Math.cos(ty - cy)))) * k; _qbQ.setFromAxisAngle(_qbUp, hd); Hd.getWorldQuaternion(_qbW); const pq = Hd.parent.getWorldQuaternion(new THREE.Quaternion()).invert(); Hd.quaternion.copy(pq.multiply(_qbQ.multiply(_qbW))); THS.twistDbg = { dy: +dy.toFixed(2), head: +hd.toFixed(2) }; }
   model.updateMatrixWorld(true);
   const fwd = d, back = _qbB.copy(d).negate(), up = _qbUp;
   // 2 the throwing arm (right)
