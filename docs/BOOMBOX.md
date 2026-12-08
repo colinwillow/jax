@@ -154,3 +154,10 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
   - The ultimates (40 x 34) stack in a second narrow column right beside it, bottom-up from the goggles.
   - The left HUD is about 2 buttons wide: 97 px against the old 211 px. Overlap stays 0.
   - Perf DEBUG shows "left width N px" next to the overlap.
+
+## The FOOTBALL THROW (build 1323, Colin: "slingshot only ... a cocked-back football throw pose ... a short line, not the full arc")
+- **Input** (THROW STYLE: FOOTBALL, default). On the ground every drag on the bomb button is the slingshot pull: pull back = throw ahead, and the pull's length = the distance. The old push-forward stick is muted. Taps are unchanged (ground = quick toss, air = the drop).
+- **Pose.** There's no fork / band / pouch and no arm IK. She holds the grenade or cube in the throw clip's wind-up, side-on, with the torso twisted back (FOOTBALL TWIST).
+- **Release.** Her real throw clip plays. The grenade / cube leaves her hand at the clip's release frame, on the pull's loft (slLoft), as the preview showed.
+- **Guide** (THROW GUIDE: LINE, default). A short arrow from her hand along the launch velocity (heading + up/down). ARC = the full trajectory.
+- Done by wrapping 06 gbDecide and 12d slingTick / slingRelease / slLoft from 05s; THROW STYLE: SLING PROP restores them all.

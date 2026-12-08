@@ -620,6 +620,49 @@ setTimeout(() => { if (typeof gbEnd !== 'function' || typeof bombBtn === 'undefi
   addEventListener('blur', () => thfCancel('blur')); document.addEventListener('visibilitychange', () => { if (document.hidden) thfCancel('hidden'); }); }, 0);
 function thfTick() { try { if (typeof gb === 'undefined') return; const P = player, odd = (typeof selecting !== 'undefined' && selecting) || P.down || P.kd;
   if (gb && odd) thfCancel('odd state'); if (!gb && typeof QN !== 'undefined' && QN.held) { THF.qn = (THF.qn || 0) + 1; if (THF.qn > 20) { QN.held = false; THF.n++; THF.last = 'stale wind-up'; if (typeof gsShow === 'function') gsShow(false); } } else THF.qn = 0; } catch (e) {} }
+// ================================================================ THE FOOTBALL THROW (Colin, Dec 8: "slingshot only ... I never asked to literally slingshot: the CHARACTER goes
+// into a cocked-back FOOTBALL THROW pose while aiming, the torso twisted back, then a real throw on release ... replace the full arc with a short line from her
+// hand showing the initial direction + the up/down angle")
+// * INPUT (THROW STYLE: FOOTBALL, default): on the ground every drag on the bomb button is the slingshot pull (06 gbDecide): pull back = throw ahead, the
+//   pull's length = the distance (12d gbTarget). The old push-forward aim stick is muted. A TAP is unchanged (ground = quick toss, air = the drop).
+// * POSE: no fork / band / pouch and no arm IK (12d slingTick skipped): she holds the grenade (or the loaded cube) in her throwing hand in the throw clip's
+//   wind-up (08 cocked: QN.held), side-on to the throw (12d SLSHOT.live), the torso TWISTED BACK (spine yaw, eased with the pull).
+// * RELEASE: the real throw motion (her throw clip from the wind-up, P.throwT = 0): the grenade / cube leaves her hand at the clip's release frame (05
+//   updateThrow) on the sling's own loft (slLoft at the pull's strength), so it lands where the preview said.
+// * GUIDE (THROW GUIDE: LINE, default): the arc + landing marker hidden; a short arrow from her hand along the launch velocity (heading + up/down angle),
+//   ~1.5 m. ARC = the full trajectory as before.
+// Perf PLAYER & MOVES: THROW STYLE (FOOTBALL / SLING PROP), THROW GUIDE (LINE / ARC), FOOTBALL TWIST.
+const THS = { on: (() => { try { return localStorage.getItem('jax.thstyle') !== 'sling'; } catch (e) { return true; } })(), line: (() => { try { return localStorage.getItem('jax.thguide') !== 'arc'; } catch (e) { return true; } })(),
+  twist: .55, w: 0, relE: null, arrow: null, n: 0 };
+function thsArrow() { if (THS.arrow) return THS.arrow; const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffe6a0).multiplyScalar(1.6), toneMapped: false, transparent: true, opacity: .9, depthWrite: false });
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, 1, 6, 1, true).translate(0, .5, 0), m), head = new THREE.Mesh(new THREE.ConeGeometry(.06, .16, 8).translate(0, .08, 0), m);
+  /* the dashes: three short gaps cut by darker rings so it reads as a guide, not a beam */
+  g.add(shaft, head); g.userData = { shaft, head }; g.visible = false; g.renderOrder = 4; for (const o of [shaft, head]) o.frustumCulled = false; scene.add(g); return (THS.arrow = g); }
+const _tsA = new THREE.Vector3(), _tsB = new THREE.Vector3(), _tsV = new THREE.Vector3(), _tsQ = new THREE.Quaternion(), _tsY = new THREE.Vector3(0, 1, 0);
+function thsDraw(held) { const A = thsArrow(); if (!THS.line || !held) { A.visible = false; return; } let tgt = null; try { tgt = gb && gb.sling ? gbTarget(gb) : (typeof TPS !== 'undefined' && TPS.tgt && typeof qnTarget === 'function' ? qnTarget(new THREE.Vector3()) : null); } catch (e) {}
+  if (!tgt) { A.visible = false; return; } try { const hb = typeof handBone === 'function' && handBone(); if (hb) hb.getWorldPosition(_tsA); else _tsA.copy(player.pos).y += 1.4; } catch (e) { _tsA.copy(player.pos).y += 1.4; }
+  throwVel(_tsA, tgt, _tsV); const L = 1.1 + .5 * Math.min(1, _tsV.length() / 20); _tsV.normalize(); A.position.copy(_tsA); A.quaternion.copy(_tsQ.setFromUnitVectors(_tsY, _tsV));
+  A.userData.shaft.scale.set(1, L, 1); A.userData.head.position.set(0, L, 0); A.visible = true;
+  if (typeof ribbon !== 'undefined') { ribbon.visible = false; if (typeof ribShadow !== 'undefined') ribShadow.visible = false; } if (typeof mark !== 'undefined') mark.visible = false; }
+setTimeout(() => {
+  // INPUT: on the ground every drag is the pull
+  if (typeof gbDecide === 'function') gbDecide = (gd => function () { const r = gd.apply(this, arguments); try { if (THS.on && gb && gb.decided && !gb.air && !(typeof airArcOn === 'function' && airArcOn())) gb.sling = true; } catch (e) {} return r; })(gbDecide);
+  // POSE: the wind-up + the twist, no prop / IK; the guide line
+  if (typeof slingTick === 'function') slingTick = (st => function (dt) { if (!THS.on) { if (THS.arrow) THS.arrow.visible = false; return st.apply(this, arguments); }
+    const P = player, held = typeof gb !== 'undefined' && gb && gb.stick && !gb.air && !selecting && !!model && !P.kd; try { SSG.g.visible = false; } catch (e) {}
+    SLSHOT.live = !!(held && gb.sling); SLSHOT.whip = null; THS.w += ((held ? 1 : 0) - THS.w) * Math.min(1, dt * (held ? 14 : 8));
+    if (held && gb.sling) { const l = Math.hypot(gb.kx, gb.ky), ang = l > 4 ? Math.atan2(-gb.kx, gb.ky) : 0, a = camYaw - ang; SLSHOT.dir.set(Math.sin(a), 0, Math.cos(a)); SLSHOT.e = ssEase(ssPull(gb.kx, gb.ky)); }
+    const k = THS.w * (.45 + .55 * (held && gb.sling ? SLSHOT.e : .6)); if (k > .01 && typeof B !== 'undefined') { const sp = [B.Spine1 || B.Spine, B.Spine2].filter(Boolean); for (const b of sp) b.rotateY(-THS.twist * k / sp.length); }
+    thsDraw(held); })(slingTick);
+  // RELEASE: the real throw (the clip), launched at its release frame on the pull's loft
+  if (typeof slingRelease === 'function') slingRelease = (sr => function (G) { if (!THS.on || !G || !G.sling) return sr.apply(this, arguments);
+    const P = player; if (nadeCd > 0 || P.rollT > 0 || GF.kind !== 'flat' || !model) return true; const t = gbTarget(G); if (!t) return true;
+    P.yaw = Math.atan2(t.x - P.pos.x, t.z - P.pos.z); P.throwYaw = P.yaw; P.combatYaw = P.yaw; P.throwT = 0; P.nadePend = t; QN.thr = true; nadeCd = .55; THS.relE = ssPull(G.kx, G.ky); THS.n++;
+    try { sfxWhoosh(); haptic(18); } catch (e) {} BSLING.notch = 0; return true; })(slingRelease);
+  // the loft at the release frame = the pull's (as the preview showed it)
+  if (typeof slLoft === 'function') slLoft = (sl => function () { if (THS.on && THS.relE != null && player.nadePend && !(typeof gb !== 'undefined' && gb)) { if (!SLSHOT.loft) return 1; return Math.sqrt(SLSHOT.apex * (.75 + .25 * THS.relE)); } return sl.apply(this, arguments); })(slLoft);
+}, 0);
+function thsTick() { if (THS.relE != null && !player.nadePend && !(typeof gb !== 'undefined' && gb)) THS.relE = null; }
 function thrInit() { THR.inited = true; if (typeof bombBtn === 'undefined') return;
   const NS = 'http://www.w3.org/2000/svg', rg = document.createElementNS(NS, 'svg'); rg.setAttribute('viewBox', '-50 -50 100 100'); rg.id = 'thrring';
   rg.style.cssText = 'position:fixed;width:96px;height:96px;z-index:5;display:none;touch-action:none;overflow:visible;pointer-events:none'; rg.innerHTML = '<circle r="40" fill="none" stroke="rgba(255,255,255,.001)" stroke-width="20" style="pointer-events:stroke"/><circle r="40" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="1.2" style="pointer-events:none"/><g class="ch" style="pointer-events:none;transition:transform .24s cubic-bezier(.3,1.4,.6,1)"></g>';
@@ -645,7 +688,7 @@ function thrDraw(force) { const rg = THR.ring; if (!rg || typeof bombBtn === 'un
   bombBtn.style.borderColor = cube ? K.c : ''; THR.badge.style.display = cube ? 'block' : 'none'; THR.badge.style.background = K.c; THR.badge.textContent = THR.cur === 'box' ? '♪' : (vcbGod() ? '∞' : '1'); }
 function thrTick() { if (!THR.inited) thrInit(); if (!THR.ring) return; const L = thrItems(); if (!L.includes(THR.cur)) thrLoad('nade', true); thrDraw(false);
   const cube = THR.cur !== 'nade'; try { if (typeof handNade !== 'undefined') { const show = cube && handNade.visible; handNade.scale.setScalar(cube ? .001 : 1); THR.proxy.visible = show; if (show) { THR.proxy.position.copy(handNade.position); THR.proxy.rotation.y += .03; THR.pe.material.color.set(THR.K[THR.cur].c); } } } catch (e) {} }
-function boomboxTick(dt) { if (BBX.sb) try { bbxFoldUI(); } catch (e) {} if (!BBX.sb) { try { bbgTick(dt); } catch (e) { if (!BBX.err++) console.warn('boombox game', e); } try { vcbTick(dt); } catch (e) { if (!VCB.err) { VCB.err = 1; console.warn('vehicle cube', e); } } try { thrTick(); } catch (e) { if (!THR.err) { THR.err = 1; console.warn('throw revolver', e); } } try { thfTick(); } catch (e) {} try { pezTick(); } catch (e) { if (!PEZ.err) { PEZ.err = 1; console.warn('pez', e); } } return; } try { bbxSandbox(); if (typeof DBG !== 'undefined') { if (BBX.view !== 'FREE') DBG.camHook = bbxCam; else if (DBG.camHook === bbxCam) DBG.camHook = null; } } catch (e) { if (!BBX.err++) console.warn('boombox', e); } }
+function boomboxTick(dt) { if (BBX.sb) try { bbxFoldUI(); } catch (e) {} if (!BBX.sb) { try { bbgTick(dt); } catch (e) { if (!BBX.err++) console.warn('boombox game', e); } try { vcbTick(dt); } catch (e) { if (!VCB.err) { VCB.err = 1; console.warn('vehicle cube', e); } } try { thrTick(); } catch (e) { if (!THR.err) { THR.err = 1; console.warn('throw revolver', e); } } try { thfTick(); thsTick(); } catch (e) {} try { pezTick(); } catch (e) { if (!PEZ.err) { PEZ.err = 1; console.warn('pez', e); } } return; } try { bbxSandbox(); if (typeof DBG !== 'undefined') { if (BBX.view !== 'FREE') DBG.camHook = bbxCam; else if (DBG.camHook === bbxCam) DBG.camHook = null; } } catch (e) { if (!BBX.err++) console.warn('boombox', e); } }
 setTimeout(() => { if (typeof perfRow !== 'function') return;
   const sw = (lbl, get, set) => { const b = document.createElement('button'), lb = () => b.textContent = lbl + ' ' + get(); lb(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); set(); lb(); }); perfRow('MISC', b); };
   sw('BOOMBOX TURNTABLE', () => BBX.turn ? 'ON' : 'OFF', () => { BBX.turn = !BBX.turn; });
@@ -655,6 +698,10 @@ setTimeout(() => { if (typeof perfRow !== 'function') return;
   sw('BOOMBOX IN GAME', () => BBG.on ? 'ON' : 'OFF', () => { BBG.on = !BBG.on; bbgSave(); if (!BBG.on && BBG.st !== 'off') bbgFold(); });
   sw('BOOMBOX MULTIPLAYER', () => BBG.mp ? 'ON' : 'OFF', () => { BBG.mp = !BBG.mp; bbgSave(); });
   { const g = document.createElement('button'), lg = () => g.textContent = 'GOD MODE: ALL VEHICLES ' + (VCB.godAll ? 'ON (with god mode: every vehicle cube charged, instant recharge, a JET button)' : 'OFF'); lg(); g.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); VCB.godAll = !VCB.godAll; try { localStorage.setItem('jax.godveh', VCB.godAll ? '1' : '0'); } catch (er) {} lg(); }); perfRow('ENEMIES & BOTS', g); }
+  { const row = (lab, get, set) => { const b = document.createElement('button'), l = () => b.textContent = lab + ': ' + get(); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); set(); l(); }); perfRow('PLAYER & MOVES', b); };
+    row('THROW STYLE', () => THS.on ? 'FOOTBALL (pull back = aim, her wind-up + throw)' : 'SLING PROP (the fork + band, push = the old stick)', () => { THS.on = !THS.on; try { localStorage.setItem('jax.thstyle', THS.on ? 'football' : 'sling'); } catch (er) {} });
+    row('THROW GUIDE', () => THS.line ? 'LINE (a short arrow from her hand)' : 'ARC (the full trajectory)', () => { THS.line = !THS.line; try { localStorage.setItem('jax.thguide', THS.line ? 'line' : 'arc'); } catch (er) {} });
+    row('FOOTBALL TWIST', () => THS.twist.toFixed(2) + ' rad', () => { const V = [.3, .55, .8, 1.05]; THS.twist = V[(V.indexOf(THS.twist) + 1) % V.length]; }); }
   sw('LEFT STACK', () => ({ SMART: 'SMART (one column round the rail + camera + goggles, never overlapping)', PEZ: 'PEZ (1303: one even column)', OLD: 'OLD (side by side)' })[PEZ.mode], () => { const V = ['SMART', 'PEZ', 'OLD']; PEZ.mode = V[(V.indexOf(PEZ.mode) + 1) % 3]; PEZ.on = PEZ.mode !== 'OLD'; try { localStorage.setItem('jax.pez2', PEZ.mode); } catch (er) {} });
   { const d = document.createElement('div'); d.style.cssText = 'font-size:11px;color:#2ff;padding:2px 0'; perfRow('DEBUG', d); setInterval(() => { let n = 0; try { n = pezOverlap(); } catch (e) {} PEZ.overlap = n; let w = 0; try { w = pezWidth(); } catch (e) {} PEZ.width = w; d.textContent = 'left overlap ' + n + ' px' + (n ? '' : ' (clean)') + ' · left width ' + w + ' px' + (PEZ.collapsed ? ' · vehicles folded into one slot' : ''); }, 500); }
   sw('CAMERA BUTTON', () => PEZ.camHigh ? 'HIGH (under the bars)' : 'OLD', () => { PEZ.camHigh = !PEZ.camHigh; try { localStorage.setItem('jax.camhigh', PEZ.camHigh ? '1' : '0'); } catch (er) {} });
@@ -671,4 +718,4 @@ setTimeout(() => { if (typeof perfRow !== 'function') return;
   sw('BOOMBOX FOLD TIME', () => BBX.fDur.toFixed(1) + ' s', () => { const T = [2.2, 3.4, 5, 8]; BBX.fDur = T[(T.indexOf(BBX.fDur) + 1) % T.length]; });
   sw('BOOMBOX PIECES', () => BBX.explode ? 'EXPLODED' : 'ASSEMBLED', () => { BBX.explode = BBX.explode ? 0 : 1; });
   const d = document.createElement('button'); d.textContent = 'BOOMBOX (?sb=boombox)'; d.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); location.href = './index.html?sb=boombox&go=1'; }); perfRow('MISC', d);
-  if (window.JAX) window.JAX.bbx = { BBX, BBXS, BBG, bbgPress, VCB, vcbPress, PEZ, THF, THR, thrLoad, thrSpin, thrSwapIn, bbxKit, bbxPose, bbxFoldPose }; }, 0);
+  if (window.JAX) window.JAX.bbx = { BBX, BBXS, BBG, bbgPress, VCB, vcbPress, PEZ, THF, THS, THR, thrLoad, thrSpin, thrSwapIn, bbxKit, bbxPose, bbxFoldPose }; }, 0);
