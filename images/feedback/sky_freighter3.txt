@@ -1,0 +1,15 @@
+SKY FREIGHTER pass 2, slice 2: THE GROUNDED CRANE + THE DUMBWAITER (05u_freighter.js) -- headless
+THE CRANE: no more floating crane. The city's own tower crane (05c craneMake: the 05b look, ledges spiralling up the mast, shootable / collapse / rain-back,
+riding tiles on the jib) stands on a clear 6 x 6 m of STREET 10-22 m from the freighter's bow pad, its mast tall enough that the jib clears the cargo
+(here: base y 0, h = 32 m, 10 ledges). Its working cycle (05c craneProgram): a container from the street by its foot -> the freighter's bow pad (the hook
+was measured over the pad, 29 m up, dropping). The ship's drift is now 1.2 m (was 3) so the drops land on it.
+THE DUMBWAITER (his old idea): the mast is hollow -- its solid boxes come out, three thin walls + a ceiling go in, the door face (the one the top ledge sits on)
+stays open. A lift car (yellow deck, neon posts) rides INSIDE it.
+- press LIFT (shows while she stands in / at the car and it's ready) or SHOOT the call panel at the mast's foot (it's in the aim assist list): it ZINGS up
+  (accelerates to 16 m/s) to the top ledge, holds 1.4 s, then sinks back down over 12 s = the RECHARGE (panel lamp red + a filling bar; green when ready).
+- measured: she stood in the car (y = the plinth top 2.06 m); LIFT -> she rode 0 -> 27.0 m (rides 1) and stood at the top; stepped out onto the top ledge
+  (grounded); ~12 s later READY again; a bullet on the panel -> 'block_metal', the car went up (shots 1).
+- (from the top ledge: the cab roof / the jib walkway / the power cache at the jib tip, as the 05c crane always had.)
+perf: 108 draws, 35k tris (ship + cargo + jets + crane + lift).
+frames: 0 the crane full height from the street, 1 her in the car at the bottom with LIFT, 2 her at the top of the shaft by the top ledge, 3 far, 4 close, 5 jets.
+NOT verified: a full manual climb, the crane collapsing with her in the shaft, a jet / bike near the mast. The K-bracing on the door face is visual only (she passes it).

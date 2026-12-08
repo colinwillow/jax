@@ -12,7 +12,7 @@
 //   (tracking the drifting ship), trolley + lower onto the bow pad, let go -- the crate rides the ship a while (a collider too) -- hoist, slew back; a new crate
 //   waits on the dock. Perf PERFORMANCE: SKY FREIGHTER ON / OFF + its draws / tris. NOT YET: lanes / traffic, more ships, shooting crates loose.
 const SF = { on: (() => { try { return localStorage.getItem('jax.skyf') !== '0'; } catch (e) { return true; } })(), built: false, g: null, crane: null, pos: new THREE.Vector3(), home: new THREE.Vector3(), t: 0,
-  alt: 3.5, drift: 3, driftT: 48, bob: .32, bobT: 6.5, near: 90, boxes: [], live: false, rideB: null, carried: 0, draws: 0, tris: 0, cyc: 0, err: 0 };
+  alt: 3.5, drift: 1.2, driftT: 48, bob: .32, bobT: 6.5, near: 90, boxes: [], live: false, rideB: null, carried: 0, draws: 0, tris: 0, cyc: 0, err: 0 };
 const _sfA = new THREE.Vector3(), _sfB = new THREE.Vector3(), _sfM = new THREE.Matrix4(), _sfQ = new THREE.Quaternion(), _sfS = new THREE.Vector3(1, 1, 1);
 function sfRand(s) { return () => (s = (s * 16807) % 2147483647) / 2147483647; }
 // ---- the look
@@ -40,7 +40,7 @@ function sfBuild() { if (SF.built) return; SF.built = true; const G = SF.g = new
   // the colliders (ship-local): the hull + its bow steps, the bridge; the cargo's own (per pallet, rebuilt when a block goes / comes back) follow
   SF.hullBoxes = [[-4.5, 0, -13, 4.5, 3, 8], [-3.7, 0, 8, 3.7, 3, 10], [-2.1, 0, 10, 2.1, 3, 12], [-.9, 0, 12, .9, 3, 13], [-3, 3, -13, 3, 7, -9]].map(l => ({ l, min: new THREE.Vector3(), max: new THREE.Vector3(), surf: 'metal', sf: 1 }));
   for (const P of SF.pal) sfPalBoxes(P); sfBoxList();
-  sfPlace(); scene.add(G); sfCraneBuild(); sfCount(); }
+  sfPlace(); scene.add(G); try { sfCrane2(); } catch (e) { console.error('sf crane', e); } sfCount(); }
 // ---- THE CARGO (pass 2, his on 1318: "PALLETS stacked with our in-game style breakable blocks ... mixed styles ... not the Rubik's-cube boxes ... EVERYTHING
 // BUILDS ON EVERYTHING"): 9 x 4 pallets (1.5 m, a slatted wood deck) on the hold, each a stack of the world's own 0.5 m painted blocks (01 pjMat styles, by
 // role: a body style + a cap course; heights heaped mid-deck so the top of the cargo stays the ship's high point). They break like the world's: a bullet takes
@@ -96,7 +96,7 @@ function sfBreak(P, c, y, burst) { const st = P.cols[c][y], a = Math.floor(c / 3
   for (let k = y; k < 16; k++) P.flash[c * 16 + k] = undefined;   /* (the blocks above drop one course: no stale flash) */
   return st; }
 // 09 bulletHit: a shot inside a cargo block takes it
-function sfCargoShot(p) { const h = sfCellAt(p); if (!h) return null; const st = sfBreak(h[0], h[1], h[2], false); sfPalBoxes(h[0]); sfBoxList(); SF.cargoDirty = true; return 'block_' + ((typeof PJSURF !== 'undefined' && PJSURF[st]) || 'rock'); }
+function sfCargoShot(p) { if (sfDwShot(p)) return 'block_metal'; const h = sfCellAt(p); if (!h) return null; const st = sfBreak(h[0], h[1], h[2], false); sfPalBoxes(h[0]); sfBoxList(); SF.cargoDirty = true; return 'block_' + ((typeof PJSURF !== 'undefined' && PJSURF[st]) || 'rock'); }
 // 03 explode: a blast takes every block in its radius
 function sfCargoBlast(p, R) { if (!SF.built || !SF.on || !SF.pal || p.distanceTo(SF.pos) > R + 12) return; let n = 0;
   for (const P of SF.pal) { let hit = false; for (let c = 0; c < 9; c++) { const a = Math.floor(c / 3), b = c % 3, x = SF.pos.x + P.x - SFC.pal / 2 + (a + .5) * SFC.cell, z = SF.pos.z + P.z - SFC.pal / 2 + (b + .5) * SFC.cell;
@@ -151,65 +151,87 @@ function sfPlace() { const P = player, c = P.pos.clone(); let best = null;
   for (let r = 16; r <= 46; r += 6) for (let a = 0; a < 6.283; a += .5) { const x = c.x + Math.sin(a) * r, z = c.z + Math.cos(a) * r; let top = 0; for (let dx = -8; dx <= 8; dx += 2) for (let dz = -16; dz <= 16; dz += 2) top = Math.max(top, floorBelow(x + dx, z + dz, 80));
     const s = -Math.abs(top - 14) - r * .05; if (!best || s > best.s) best = { s, x, z, top }; }
   SF.home.set(best.x, best.top + SF.alt + 1.2, best.z); SF.pos.copy(SF.home); SF.g.position.copy(SF.pos); SF.roofTop = best.top; }
-// ---- the dock crane
-function sfCraneBuild() { const C = SF.crane = { g: new THREE.Group(), t: 0, st: 'down', crateOn: 'dock' }; const hp = SF.home;
-  let best = null; for (let gx = -36; gx <= 36; gx += 1.5) for (let gz = -36; gz <= 36; gz += 1.5) { const r = Math.hypot(gx, gz); if (r < 11 || r > 36) continue;   /* (the roofs here are towers: a fine grid, not rings) */
-    const x = hp.x + gx, z = hp.z + gz, y = floorBelow(x, z, 80); if (y < 4) continue; let flat = true; for (const [dx, dz] of [[1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5]]) if (Math.abs(floorBelow(x + dx, z + dz, 80) - y) > .4) flat = false;
-    if (!flat) continue; const s = -Math.abs(y - SF.roofTop) - r * .25; if (!best || s > best.s) best = { s, x, y, z }; }   /* (a ROOF near her ship's own roofline, not the street) */
-  if (!best) best = { x: hp.x + 18, y: 0, z: hp.z }; C.base = new THREE.Vector3(best.x, best.y, best.z); C.g.position.copy(C.base); const mastH = Math.max(8, SF.home.y + 8 - best.y); C.mastH = mastH;
-  const box = (st, w, h, d, x, y, z, par) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), pjMat(st)); m.position.set(x, y, z); m.castShadow = true; (par || C.g).add(m); return m; };
-  box(5, 3, .6, 3, 0, .3, 0); box(1, 1, mastH, 1, 0, mastH / 2 + .6, 0);   /* the base + the mast */
-  const slew = C.slew = new THREE.Group(); slew.position.y = mastH + .6; C.g.add(slew); box(8, 1.6, 1.4, 1.8, 0, .7, -.6, slew);   /* the cab */
-  const reach = Math.hypot(hp.x - best.x, hp.z - best.z) + 6; C.reach = reach; box(10, .6, .6, reach + 2, 0, 1.6, reach / 2 - 1, slew); box(5, 1.2, 1, 3, 0, 1.4, -4, slew);   /* the jib (hazard) + the counterweight */
-  const tro = C.tro = new THREE.Group(); tro.position.set(0, 1.25, 6); slew.add(tro); box(0, .8, .35, .9, 0, 0, 0, tro);
-  C.cable = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, 1, 5).translate(0, -.5, 0), new THREE.MeshStandardMaterial({ color: 0x15161f })); tro.add(C.cable);
-  C.hook = new THREE.Group(); tro.add(C.hook); box(10, .6, .25, .6, 0, 0, 0, C.hook);
-  C.crate = new THREE.Mesh(new THREE.BoxGeometry(1.96, .98, .98), new THREE.MeshStandardMaterial({ map: sfCrateTex(), color: 0xff7a2a, roughness: .55, metalness: .25 })); C.crate.castShadow = true; scene.add(C.crate);
-  C.dock = new THREE.Vector3(best.x + 3.2, best.y, best.z); for (const [dx, dz] of [[3.2, 0], [-3.2, 0], [0, 3.2], [0, -3.2], [2.2, 2.2], [-2.2, -2.2], [2.2, -2.2], [-2.2, 2.2]]) if (Math.abs(floorBelow(best.x + dx, best.z + dz, 80) - best.y) < .3) { C.dock.set(best.x + dx, best.y, best.z + dz); break; }   /* (the dock pad: on the same roof) */ { const pad = new THREE.Mesh(new THREE.BoxGeometry(2.6, .1, 2.6), new THREE.MeshBasicMaterial({ color: 0xffd23a, toneMapped: false })); pad.position.copy(C.dock).setY(best.y + .05); scene.add(pad); C.padM = pad; }
-  C.lamp = new THREE.Mesh(new THREE.BoxGeometry(.35, .35, .35), new THREE.MeshBasicMaterial({ color: 0xff2a2a, toneMapped: false })); C.lamp.position.set(0, 2.2, reach + .8); slew.add(C.lamp);
-  C.cbox = { min: new THREE.Vector3(best.x - .5, best.y, best.z - .5), max: new THREE.Vector3(best.x + .5, best.y + mastH + .6, best.z + .5), surf: 'metal', sf: 1 };
-  scene.add(C.g); C.legT = 0; C.leg = 0; }
-// the crane's loop: legs of [what, seconds]; every leg eases (smoothstep); the slew + trolley follow the drifting ship live
-const SF_LEGS = [['lower', 2.6], ['grab', .7], ['hoist', 2.4], ['slew', 4.2], ['lower', 2.8], ['let', .8], ['hoist', 2.2], ['slew', 4]];
-function sfCraneTick(dt) { const C = SF.crane; if (!C) return; C.legT += dt; const L = SF_LEGS[C.leg]; if (C.legT >= L[1]) { C.legT = 0; C.leg = (C.leg + 1) % SF_LEGS.length; sfCraneLeg(C.leg); } const u = Math.min(1, C.legT / L[1]), e = u * u * (3 - 2 * u);
-  const toShip = C.leg >= 3 && C.leg <= 6, shipPad = _sfA.set(0, 3, 10.3).add(SF.pos), dock = C.dock, tgt = toShip ? shipPad : dock;
-  const angOf = p => Math.atan2(p.x - C.base.x, p.z - C.base.z), radOf = p => Math.hypot(p.x - C.base.x, p.z - C.base.z);
-  const aD = angOf(dock), aS = angOf(shipPad), rD = radOf(dock), rS = radOf(shipPad); let ang, rad;
-  if (C.leg === 3) { ang = aD + sfWrap(aS - aD) * e; rad = rD + (rS - rD) * e; } else if (C.leg === 7) { ang = aS + sfWrap(aD - aS) * e; rad = rS + (rD - rS) * e; } else { ang = toShip ? aS : aD; rad = toShip ? rS : rD; }
-  C.slew.rotation.y = ang; C.tro.position.z = Math.min(rad, C.reach);
-  const topY = C.slew.position.y + C.base.y + 1.25, lowY = (toShip ? shipPad.y : dock.y) + 1.6, highY = topY - 2.2; let hy;
-  if (L[0] === 'lower') hy = highY + (lowY - highY) * e; else if (L[0] === 'hoist') hy = lowY + (highY - lowY) * e; else if (L[0] === 'slew') hy = highY; else hy = lowY;
-  const len = Math.max(.5, topY - hy); C.cable.scale.y = len; C.hook.position.y = -len;
-  C.hook.updateMatrixWorld(true); const hw = C.hook.getWorldPosition(_sfB);
-  if (C.carry) C.crate.position.set(hw.x, hw.y - .62, hw.z); else if (C.crateOn === 'ship') C.crate.position.copy(SF.pos).add(_sfA.set(0, 3.5, 10.3)); else C.crate.position.set(dock.x, dock.y + .5, dock.z);
-  C.crate.rotation.y = C.slew.rotation.y; C.lamp.visible = Math.sin(SF.t * 4) > 0; }
-function sfCraneLeg(i) { const C = SF.crane; if (i === 1) { C.carry = true; C.crateOn = 'hook'; try { sfxSet('clang', .25, .8, .9); } catch (e) {} }
-  if (i === 5) { C.carry = false; C.crateOn = 'ship'; SF.cyc++; try { sfxSet('clang', .3, .6, .7); } catch (e) {} }
-  if (i === 0 && C.crateOn === 'ship') { C.crateOn = 'dock'; } }   /* the next cycle: the delivered crate is stowed, a fresh one waits on the dock */
-const sfWrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+// ---- THE DOCK CRANE (pass 2, his: "the crane floats in mid-air with nothing holding it up ... a real grounded tower crane ... really tall, maybe climbable"):
+// the city's own tower crane (05c craneMake: the 05b look, ledges spiralling up the mast, shootable / collapsing / raining back, the riding tiles) on the
+// STREET beside the ship, tall enough that its jib clears the cargo; its working cycle: a container from the street by its foot -> the freighter's bow pad.
+// THE DUMBWAITER (his old idea): the mast is hollow -- a lift car rides INSIDE it. Press LIFT standing in it (or SHOOT the call panel at its foot) and it ZINGS
+// her up to the top ledge (DW.v m/s); then it sinks back down slowly -- the RECHARGE (DW.charge s): the panel is red with a filling bar, green when ready.
+const DW = { v: 16, acc: 30, hold: 1.4, charge: 12, st: 'ready', y: 0, vy: 0, t: 0, ride: false, rides: 0, shots: 0 };
+function sfCrane2() { const hp = SF.home, pad = _sfA.set(hp.x, 0, hp.z + 10.3).clone(); let best = null;
+  for (let gx = -30; gx <= 30; gx += 1.5) for (let gz = -30; gz <= 34; gz += 1.5) { const x = hp.x + gx, z = hp.z + gz; if (Math.abs(gx) < 8 && gz > -17 && gz < 17) continue;   /* (not under the hull) */
+    const d = Math.hypot(x - pad.x, z - pad.z); if (d < 10 || d > 22) continue; if (floorBelow(x, z, 3) > .45) continue; let ok = true;
+    for (let dx = -3; dx <= 3 && ok; dx += 1.5) for (let dz = -3; dz <= 3; dz += 1.5) if (floorBelow(x + dx, z + dz, 60) > .6) { ok = false; break; }   /* a clear 6 x 6 m of street, nothing over it */
+    if (!ok) continue; const sc = Math.abs(d - 15); if (!best || sc < best.sc) best = { sc, x, z, d }; }
+  if (!best) { console.warn('sf crane: no clear street'); return; }
+  const gy = groundUnder(best.x, best.z, 1), h = Math.round(hp.y + 13 - gy), jib = Math.ceil(best.d + 7);
+  const C = SF.crane = craneMake(best.x, best.z, { h, jib }); C.sf = 1;
+  const away = _sfB.set(best.x - pad.x, 0, best.z - pad.z).normalize(); craneProgram(C, [best.x + away.x * 7, best.z + away.z * 7], [pad.x, pad.z]);
+  sfDwBuild(C); }
+// the shaft: the mast's solid boxes come out; three thin walls (the door face open: the one the top ledge sits on) + a ceiling under the mast head
+function sfDwBuild(C) { const mb = new THREE.Box3(); for (const ch of C.chunks) if (/^mast_\d/.test(ch.name)) mb.union(new THREE.Box3().copy(ch.box).applyMatrix4(ch.m.matrixWorld));
+  for (let i = C.tiles.length - 1; i >= 0; i--) { const T = C.tiles[i]; if (T.box && T.ch && /^mast_\d/.test(T.ch.name) && T.obj === T.ch.m) { craneTileOn(T, false); C.tiles.splice(i, 1); } }
+  const cx = (mb.min.x + mb.max.x) / 2, cz = (mb.min.z + mb.max.z) / 2, y0 = Math.max(C.base.y + 1.24, ...C.chunks.filter(ch => ch.name === 'mast_base').map(ch => new THREE.Box3().copy(ch.box).applyMatrix4(ch.m.matrixWorld).max.y)),   /* (the car rests ON the plinth's collider) */ last = C.ledges[C.ledges.length - 1], f = (C.ledges.length - 1) % 4, top = last.getWorldPosition(new THREE.Vector3()).y + .175, yTop = mb.max.y - 1.15;
+  DW.C = C; DW.cx = cx; DW.cz = cz; DW.y0 = y0; DW.top = top; DW.y = y0; DW.face = f; const W = (x0, z0, x1, z1, ya, yb) => ({ min: new THREE.Vector3(x0, ya, z0), max: new THREE.Vector3(x1, yb, z1), m: null, surf: 'metal', dw: 1 });
+  const r0 = .98, r1 = 1.22, walls = []; for (let k = 0; k < 4; k++) { if (k === f) continue; const dx = k === 0 ? 1 : k === 2 ? -1 : 0, dz = k === 1 ? 1 : k === 3 ? -1 : 0;
+    walls.push(dx ? W(cx + (dx > 0 ? r0 : -r1), cz - r1, cx + (dx > 0 ? r1 : -r0), cz + r1, y0, yTop + 1.1) : W(cx - r1, cz + (dz > 0 ? r0 : -r1), cx + r1, cz + (dz > 0 ? r1 : -r0), y0, yTop + 1.1)); }
+  walls.push(W(cx - 1.3, cz - 1.3, cx + 1.3, cz + 1.3, Math.max(top + 2.3, yTop - .1), yTop + 1.1));   /* the ceiling: the mast head */
+  DW.walls = walls; DW.plate = W(cx - .8, cz - .8, cx + .8, cz + .8, y0 - .15, y0); for (const w of walls) STATIC.push(w); STATIC.push(DW.plate);
+  // the car: a yellow deck, four neon posts, a rail ring; the shaft's rails; the call panel on the door face at her chest height
+  const car = DW.car = new THREE.Group(); { const d = new THREE.Mesh(new THREE.BoxGeometry(1.6, .15, 1.6), pjMat(3)); d.position.y = -.075; d.castShadow = d.receiveShadow = true; car.add(d);
+    const pm = new THREE.MeshBasicMaterial({ color: new THREE.Color(.3, 1.6, 1.8), toneMapped: false }); for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(.07, 1.1, .07), pm); p.position.set(sx * .74, .55, sz * .74); car.add(p); }
+    for (const yy of [.02, 1.1]) { const r = new THREE.Mesh(new THREE.TorusGeometry(1.04, .025, 4, 4), pm); r.rotation.set(Math.PI / 2, 0, Math.PI / 4); r.position.y = yy; car.add(r); } }
+  car.position.set(cx, y0, cz); scene.add(car);
+  { const rm = new THREE.MeshBasicMaterial({ color: new THREE.Color(.15, .7, .85), toneMapped: false }), L = yTop - y0; for (const [ax, az] of [[-1, -1], [1, 1]]) { const fx = f === 0 ? -1 : f === 2 ? 1 : ax, fz = f === 1 ? -1 : f === 3 ? 1 : az;
+      const r = new THREE.Mesh(new THREE.BoxGeometry(.05, L, .05), rm); r.position.set(cx + fx * .9, y0 + L / 2, cz + fz * .9); scene.add(r); (DW.rails || (DW.rails = [])).push(r); } }
+  const n = new THREE.Vector3(f === 0 ? 1 : f === 2 ? -1 : 0, 0, f === 1 ? 1 : f === 3 ? -1 : 0), side = new THREE.Vector3(-n.z, 0, n.x);
+  const pan = DW.panel = new THREE.Group(); pan.position.set(cx + n.x * 1.34 + side.x * 1.55, y0 + 1.15, cz + n.z * 1.34 + side.z * 1.55); pan.lookAt(pan.position.clone().add(n)); scene.add(pan);
+  { const bx = new THREE.Mesh(new THREE.BoxGeometry(.5, .7, .16), pjMat(8)); pan.add(bx); DW.lamp = new THREE.Mesh(new THREE.CircleGeometry(.13, 16), new THREE.MeshBasicMaterial({ color: 0x2aff6a, toneMapped: false })); DW.lamp.position.set(0, .12, .085); pan.add(DW.lamp);
+    const bg = new THREE.Mesh(new THREE.PlaneGeometry(.36, .07), new THREE.MeshBasicMaterial({ color: 0x101018 })); bg.position.set(0, -.18, .083); pan.add(bg);
+    DW.bar = new THREE.Mesh(new THREE.PlaneGeometry(.34, .05).translate(.17, 0, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(.3, 1.6, 1.8), toneMapped: false })); DW.bar.position.set(-.17, -.18, .086); pan.add(DW.bar);
+    const ar = new THREE.Mesh(new THREE.ConeGeometry(.08, .12, 3), DW.lamp.material); ar.position.set(0, .3, .085); pan.add(ar); }
+  try { aimRegister(2, 'lift', add => { if (SF.on && DW.st === 'ready' && DW.C && DW.C.state === 'run') add(() => DW.panel.getWorldPosition(new THREE.Vector3()), .4, DW); }); } catch (e) {} }
+function sfDwGo(src) { if (DW.st !== 'ready' || !DW.C || DW.C.state !== 'run') return false; const P = player;
+  DW.ride = Math.abs(P.pos.x - DW.cx) < .85 && Math.abs(P.pos.z - DW.cz) < .85 && P.pos.y > DW.y - .3 && P.pos.y < DW.y + .9; DW.st = 'up'; DW.vy = 0; DW.src = src; if (DW.ride) DW.rides++;
+  try { sfxSet('clang', .3, 1.5, 1.7); if (typeof sfxSet === 'function') sfxSet('powerup', .35, 1.3, 1.4); } catch (e) {} return true; }
+function sfDwShot(p) { if (!DW.panel || !DW.panel.visible) return false; if (DW.panel.getWorldPosition(_sfA).distanceTo(p) > .45) return false; DW.shots++; sfDwGo('shot'); return true; }
+function sfDwTick(dt) { if (!DW.car) return; const C = DW.C, P = player, on = SF.on && C.state === 'run';
+  DW.car.visible = DW.panel.visible = on; for (const r of DW.rails) r.visible = on; for (const w of [...DW.walls, DW.plate]) { const i = STATIC.indexOf(w); if (on && i < 0) STATIC.push(w); else if (!on && i >= 0) STATIC.splice(i, 1); }
+  if (!on) { DW.st = 'ready'; DW.y = DW.y0; DW.ride = false; return; }
+  const onCar = Math.abs(P.pos.x - DW.cx) < .85 && Math.abs(P.pos.z - DW.cz) < .85 && Math.abs(P.pos.y - DW.y) < .2 && P.vel.y <= .5;
+  if (DW.st === 'up') { DW.vy = Math.min(DW.v, DW.vy + DW.acc * dt); DW.y = Math.min(DW.top, DW.y + DW.vy * dt); if (DW.ride || onCar) { P.pos.y = DW.y; P.vel.y = 0; DW.ride = true; }
+    if (Math.random() < dt * 40) try { puff(new THREE.Vector3(DW.cx + rand(-.6, .6), DW.y - .3, DW.cz + rand(-.6, .6)), new THREE.Vector3(0, -3, 0), .35, .06, .2, 0xffffff, 0x36f4ff, true, .8, 2); } catch (e) {}
+    if (DW.y >= DW.top) { DW.st = 'top'; DW.t = DW.hold; try { sfxSet('clang', .3, .9, 1); } catch (e) {} } }
+  else if (DW.st === 'top') { if (onCar) { P.pos.y = DW.y; if (P.vel.y < 0) P.vel.y = 0; } if ((DW.t -= dt) <= 0) { DW.st = 'down'; DW.ride = false; } }
+  else if (DW.st === 'down') { const sp = (DW.top - DW.y0) / DW.charge; DW.y = Math.max(DW.y0, DW.y - sp * dt); if (onCar) { P.pos.y = DW.y; if (P.vel.y < 0) P.vel.y = 0; }
+    if (DW.y <= DW.y0) { DW.st = 'ready'; try { sfxSet('ui', .3, 1.5, 1.6); } catch (e) {} } }
+  else if (onCar && P.vel.y < 0) P.vel.y = 0;
+  DW.car.position.y = DW.y; DW.plate.min.y = DW.y - .15; DW.plate.max.y = DW.y;
+  const k = DW.st === 'ready' ? 1 : DW.st === 'down' ? 1 - (DW.y - DW.y0) / (DW.top - DW.y0) : 0; DW.bar.scale.x = Math.max(.02, k); DW.lamp.material.color.setHex(DW.st === 'ready' ? 0x2aff6a : 0xff3a3a);
+  // the LIFT button: standing in the car (or at its door) while it is ready
+  const near = Math.hypot(P.pos.x - DW.cx, P.pos.z - DW.cz) < 2.2 && Math.abs(P.pos.y - DW.y0) < 1.6 && DW.st === 'ready' && !selecting; const b = sfDwBtn(); const d = near ? 'flex' : 'none'; if (b.style.display !== d) b.style.display = d; }
+function sfDwBtn() { if (DW.btn) return DW.btn; const b = document.createElement('div'); b.textContent = 'LIFT ▲'; b.style.cssText = 'position:fixed;right:18px;top:42%;padding:10px 14px;border-radius:12px;border:2px solid #2aff6a;background:rgba(10,20,16,.6);color:#bfffd8;display:none;align-items:center;justify-content:center;font:800 14px system-ui,sans-serif;letter-spacing:.12em;z-index:41;touch-action:none;user-select:none;-webkit-user-select:none';
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); sfDwGo('button'); }); b.addEventListener('touchstart', e => e.stopPropagation(), { passive: true }); document.body.appendChild(b); return DW.btn = b; }
 // ---- every frame (10 update, after the crane)
-function sfTick(dt) { if (!SF.on) { if (SF.built) { SF.g.visible = false; if (SF.crane) { SF.crane.g.visible = SF.crane.crate.visible = SF.crane.padM.visible = false; } sfLive(false); } return; }
-  if (selecting) return; if (!SF.built) { if (!model || !player) return; sfBuild(); } SF.g.visible = true; SF.crane.g.visible = SF.crane.crate.visible = SF.crane.padM.visible = true; SF.t += dt; const P = player;
+function sfTick(dt) { if (!SF.on) { if (SF.built) { SF.g.visible = false; if (SF.crane) { SF.crane.g.visible = false; for (const T of SF.crane.tiles) craneTileOn(T, false); const i = cranes.indexOf(SF.crane); if (i >= 0) cranes.splice(i, 1); } sfDwTick(0); sfLive(false); } return; }
+  if (selecting) return; if (!SF.built) { if (!model || !player) return; sfBuild(); } SF.g.visible = true; if (SF.crane && !cranes.includes(SF.crane)) { cranes.push(SF.crane); SF.crane.g.visible = true; for (const T of SF.crane.tiles) if (!T.ch || !T.ch.dead) craneTileOn(T, true); } SF.t += dt; const P = player;
   // she rides? (before it moves): grounded on the top of one of its boxes
   SF.rideB = null; if (SF.live && P.grounded) for (const b of SF.boxes) if (Math.abs(P.pos.y - b.max.y) < .15 && P.pos.x > b.min.x - .1 && P.pos.x < b.max.x + .1 && P.pos.z > b.min.z - .1 && P.pos.z < b.max.z + .1) { SF.rideB = b; break; }
   const old = _sfB.copy(SF.pos), w = SF.t / SF.driftT * 6.283; SF.pos.set(SF.home.x + Math.sin(w) * SF.drift, SF.home.y + Math.sin(SF.t / SF.bobT * 6.283) * SF.bob, SF.home.z + Math.cos(w) * SF.drift * .6);
   const dx = SF.pos.x - old.x, dy = SF.pos.y - old.y, dz = SF.pos.z - old.z; SF.g.position.copy(SF.pos); SF.g.rotation.z = Math.sin(SF.t * .7) * .012; SF.g.rotation.x = Math.sin(SF.t * .53) * .008;   /* (a hair of roll for life; the colliders stay level) */
   sfBoxPlace(SF.boxes); SF.vx = dx / Math.max(1e-4, dt); SF.vz = dz / Math.max(1e-4, dt);
-  if (SF.crane.crateOn === 'ship') { if (!SF.dbox) SF.dbox = { min: new THREE.Vector3(), max: new THREE.Vector3(), surf: 'metal', sf: 1 }; SF.dbox.min.set(SF.pos.x - 1, SF.pos.y + 3, SF.pos.z + 9.8); SF.dbox.max.set(SF.pos.x + 1, SF.pos.y + 4, SF.pos.z + 10.8); }
   const near = Math.hypot(P.pos.x - SF.pos.x, P.pos.z - SF.pos.z) < SF.near; sfLive(near);
   if (SF.rideB) { P.pos.x += dx; P.pos.y = SF.rideB.max.y; P.pos.z += dz; if (P.vel.y < 0) P.vel.y = 0; SF.carried += Math.hypot(dx, dz); }   /* carried: its move is hers */
   if (near) for (const b of SF.boxes) { if (b === SF.rideB) continue; if (P.pos.x + HALF <= b.min.x || P.pos.x - HALF >= b.max.x || P.pos.z + HALF <= b.min.z || P.pos.z - HALF >= b.max.z || P.pos.y >= b.max.y || P.pos.y + HEIGHT <= b.min.y) continue;
     if (b.max.y - P.pos.y < .6) { P.pos.y = b.max.y; if (P.vel.y < 0) P.vel.y = 0; continue; }   /* a top that rose into her feet lifts her */
     const px = Math.min(P.pos.x + HALF - b.min.x, b.max.x - (P.pos.x - HALF)), pz = Math.min(P.pos.z + HALF - b.min.z, b.max.z - (P.pos.z - HALF)); if (px < pz) P.pos.x += P.pos.x < (b.min.x + b.max.x) / 2 ? -px : px; else P.pos.z += P.pos.z < (b.min.z + b.max.z) / 2 ? -pz : pz; }
   sfJetsTick(dt); sfCargoTick(dt);
-  SF.blink.visible = Math.sin(SF.t * 3.2) > .2; sfCraneTick(dt); }
-function sfLive(on) { if (on === SF.live) { if (on && SF.crane) sfDelivered(); return; } SF.live = on; const add = b => { if (!STATIC.includes(b)) STATIC.push(b); }, rem = b => { const i = STATIC.indexOf(b); if (i >= 0) STATIC.splice(i, 1); };
-  for (const b of SF.boxes) on ? add(b) : rem(b); if (SF.crane) on ? add(SF.crane.cbox) : rem(SF.crane.cbox); if (!on && SF.dbox) rem(SF.dbox); if (on) sfDelivered(); }
-function sfDelivered() { if (!SF.dbox) return; const want = SF.live && SF.crane.crateOn === 'ship', i = STATIC.indexOf(SF.dbox); if (want && i < 0) STATIC.push(SF.dbox); else if (!want && i >= 0) STATIC.splice(i, 1); }
+  SF.blink.visible = Math.sin(SF.t * 3.2) > .2; sfDwTick(dt); }
+function sfLive(on) { if (on === SF.live) return; SF.live = on; const add = b => { if (!STATIC.includes(b)) STATIC.push(b); }, rem = b => { const i = STATIC.indexOf(b); if (i >= 0) STATIC.splice(i, 1); };
+  for (const b of SF.boxes) on ? add(b) : rem(b); }
 function sfCount() { let d = 0, t = 0; const walk = o => { o.traverse(m => { if (!m.isMesh || !m.visible) return; d++; const g = m.geometry, tr = (g.index ? g.index.count : g.attributes.position.count) / 3; t += tr * (m.isInstancedMesh ? m.count : 1); }); };
-  walk(SF.g); if (SF.crane) { walk(SF.crane.g); d += 2; t += 24; } SF.draws = d; SF.tris = Math.round(t); }
+  walk(SF.g); if (SF.crane) walk(SF.crane.g); if (DW.car) { walk(DW.car); walk(DW.panel); d += 2; } SF.draws = d; SF.tris = Math.round(t); }
 // ---- perf + debug
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'SKY FREIGHTER: ' + (SF.on ? 'ON' : 'OFF') + (SF.built ? '  (' + SF.draws + ' draws, ' + (SF.tris / 1000).toFixed(1) + 'k tris, ' + SF.boxes.length + ' colliders)' : ''); lb(); setInterval(lb, 2000);
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SF.on = !SF.on; try { localStorage.setItem('jax.skyf', SF.on ? '1' : '0'); } catch (er) {} lb(); }); perfRow('PERFORMANCE', b); }, 0);
 setTimeout(() => { if (window.JAX) window.JAX.sf = { SF, top: () => { let best = null; for (const b of SF.boxes) if (b.pal && (!best || b.max.y > best.max.y)) best = b; return best && [(best.min.x + best.max.x) / 2, best.max.y, (best.min.z + best.max.z) / 2]; },
-  info: () => ({ on: SF.on, built: SF.built, pos: SF.pos.toArray().map(v => +v.toFixed(2)), live: SF.live, riding: !!SF.rideB, carried: +SF.carried.toFixed(2), draws: SF.draws, tris: SF.tris, boxes: SF.boxes.length, blocks: SF.pal ? SF.pal.reduce((n, P) => n + P.cols.reduce((m, c) => m + c.length, 0), 0) : 0, broken: SFC.broken, rebuilt: SFC.rebuilt, roof: SF.roofTop, leg: SF.crane && SF_LEGS[SF.crane.leg][0], crate: SF.crane && SF.crane.crateOn, cyc: SF.cyc }) }; }, 0);
+  info: () => ({ on: SF.on, built: SF.built, pos: SF.pos.toArray().map(v => +v.toFixed(2)), live: SF.live, riding: !!SF.rideB, carried: +SF.carried.toFixed(2), draws: SF.draws, tris: SF.tris, boxes: SF.boxes.length, blocks: SF.pal ? SF.pal.reduce((n, P) => n + P.cols.reduce((m, c) => m + c.length, 0), 0) : 0, broken: SFC.broken, rebuilt: SFC.rebuilt, roof: SF.roofTop, crane: SF.crane ? { base: SF.crane.base.toArray().map(v => +v.toFixed(1)), state: SF.crane.state, leg: SF.crane.legs && SF.crane.legs[SF.crane.leg].k, ledges: SF.crane.ledges.length } : null, dw: { st: DW.st, y: +(DW.y - DW.y0).toFixed(2), top: +(DW.top - DW.y0).toFixed(2), rides: DW.rides, shots: DW.shots, face: DW.face } }) }; }, 0);
