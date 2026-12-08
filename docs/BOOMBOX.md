@@ -228,3 +228,15 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
   - The boosted round is a hot core inside a thick outlined DART: a four-sided shell, pointed at the front and flared at the tail. Its facet edges and tail rim are drawn as thick lines; its faces stay empty.
   - Its colour is MAGENTA, the reload bar's PERFECT zone (#ff3ad2). PRX COLOUR switches between MAGENTA and CYAN (1380).
   - The grid paint follows the colour. Each boosted round also pushes the sheet out round it: its negative space, like the Geometry Wars reference.
+
+## WARP CAP (after his 1389 spikes + context loss)
+- His case was heavy MG + a perfect-reload boost into explosions. Measured headless on 1388: REVEAL nodes reached 8.6 m tall and 13.6 m sideways; forced SHEET reached 2.8 m / 10.5 m.
+- The fix (05s):
+  - every sheet node is clamped after each spring step (<= 0.3 m tall, <= 0.4 m sideways, velocities capped);
+  - a kick budget of 10 wsBlast a frame (past it each kick is scaled k/n, past 3x it is dropped);
+  - the boost no longer multiplies WARP.gain, so it no longer compounds with blasts;
+  - the per-round kicks are rate-limited (dart push 10/s a round with no shock ring; minigun thumps 8/s), and at most 6 rounds a frame kick.
+- After: max 0.3 m / 0.4 m in both modes, peak 5-7 kicks a frame, none dropped.
+- No warp reallocations: the sheet buffers are fixed DynamicDraw (REVEAL ~1.3 MB a frame re-uploaded, SHEET ~0.67 MB), and the geometry count stays flat.
+- The forced boost mode stays SHEET: lighter than REVEAL (1 sheet vs 2, about half the upload, ~1.6 vs ~3.3 ms headless).
+- Perf: WARP CAP ON / OFF.
