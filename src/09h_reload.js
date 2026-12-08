@@ -94,6 +94,7 @@ function arAvoid(reset) { const E = AR.el; if (!E) return; if (reset) { E.bar.st
     let r; if (hid) { el.style.visibility = 'hidden'; el.style.display = 'block'; r = el.getBoundingClientRect(); el.style.display = 'none'; el.style.visibility = ''; } else r = el.getBoundingClientRect();
     if (r.right < b.left || r.left > b.right) continue; const h = el === arcEl ? Math.max(r.height, 58 * (typeof CMBX !== 'undefined' ? CMBX.size : 1) + 8) : r.height; y = Math.max(y, r.top + h);
     if (!hid) AR.ovl = Math.max(AR.ovl, Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top)); }
+  const sr = typeof cmbSlotRect === 'function' ? cmbSlotRect() : null; if (sr && !(sr.right < b.left || sr.left > b.right)) y = Math.max(y, sr.bottom);   /* (Dec 8) the combo's planned slot, not its stale hidden spot */
   const want = Math.max(b.top, y + AR_GAP); if (want > b.top + .5 || reset) { AR.topPx = Math.max(AR.topPx || 0, want); E.bar.style.top = AR.topPx.toFixed(0) + 'px'; } }
 function arBarDraw() { if (AR.ui) return arArcDraw(); const E = AR.el, S = AR.st; if (!E || !S) return; const u = clamp((S.t - S.lead) / (S.end - S.lead), 0, 1); E.mk.style.transform = 'translateX(' + (u * AR_BW).toFixed(1) + 'px)'; E.bar.style.opacity = S.lead > 0 && S.t < S.lead ? Math.min(1, .25 + S.t / S.lead).toFixed(2) : '1';   /* the lead-in: it fades up, the marker waits */
   E.mk.style.background = S.res === 'JAM' ? '#ff6a5a' : '#fff'; if ((AR.avN = (AR.avN || 0) + 1) % 6 === 0) arAvoid(false); }
