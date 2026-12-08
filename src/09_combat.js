@@ -966,6 +966,22 @@ function lgLevel() { LGLEVEL.err = 0; LGLEVEL.why = !LGLEVEL.on ? 'off' : !isLon
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'LONG GUN LEVEL ' + (LGLEVEL.on ? 'ON (top up, handle down)' : 'OFF (the pose\'s roll)') + ' · last fix ' + LGLEVEL.err + '°'; lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); LGLEVEL.on = !LGLEVEL.on; try { localStorage.setItem('jax.lglevel', LGLEVEL.on ? '1' : '0'); } catch (er) {} lb(); }); setInterval(() => { if (b.isConnected && b.offsetParent) lb(); }, 1000);
   try { perfRow('PLAYER & MOVES', b); } catch (e) {} if (window.JAX) { window.JAX.LGLEVEL = LGLEVEL; window.JAX.longGunObj = () => longGun; } }, 0);
+// (1385, Colin on BUNNY's pistol idle: "the gun angled inward, the arm far out") PISTOL IN LINE: a pistol held down (not aimed: idle, walk, run) follows the
+// forearm, its barrel along it, the way a relaxed hand carries one. Measured at the calm idle: CYANIDE's barrel 8 deg off her forearm; BUNNY 45 and BUNNY BASE 50
+// deg, pointing in across her thigh (their own rigs' rest roll carried into the wrist). The hand is turned (weight PISLINE.k, eased in / out with the aim) so the
+// barrel lies along hand - forearm. Both hands with dual pistols. Perf PLAYER & MOVES: PISTOL IN LINE (jax.pisline).
+const PISLINE = { fwd: .3, side: .5, on: (() => { try { return localStorage.getItem('jax.pisline') !== '0'; } catch (e) { return true; } })(), k: 1, rate: 10, err: 0, w: 0 };
+const _plR = new THREE.Vector3(), _plF = new THREE.Vector3(), _plB = new THREE.Vector3(), _plQ = new THREE.Quaternion(), _plI = new THREE.Quaternion();
+function pisLine(dt) { const P = player, held = PISLINE.on && model && !selecting && (gripPis() || gripDual()) && !pick.visible && pistol.visible && !(P.swapT < SWAP.half * 2);
+  PISLINE.w = damp(PISLINE.w, held && !P.holdUp && !(P.downT > 0) ? 1 : 0, PISLINE.rate, dt || .016); if (PISLINE.w < .01 || !held) { PISLINE.err = 0; return; }
+  for (const side of gripDual() ? ['Right', 'Left'] : ['Right']) { const hb = B[side + 'Hand'], fb = B[side + 'ForeArm']; if (!hb || !fb) continue; model.updateMatrixWorld(true);
+    if (!gripBarrel(side, _plB)) continue; _plB.normalize(); hb.getWorldPosition(_plF); fb.getWorldPosition(_cc); _plF.sub(_cc).normalize(); _plR.set(-Math.cos(P.yaw), 0, Math.sin(P.yaw)); _plF.addScaledVector(_plR, -_plF.dot(_plR) * (1 - PISLINE.side)).addScaledVector(_cc.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)), PISLINE.fwd).normalize(); /* the forearm's line, its sideways lean halved (a flared forearm swung the muzzle out), the muzzle a little forward */
+    if (side === 'Right') PISLINE.err = +(Math.acos(clamp(_plB.dot(_plF), -1, 1)) * 57.3).toFixed(1);
+    _plQ.setFromUnitVectors(_plB, _plF); _plQ.slerp(_plI.identity(), 1 - PISLINE.k * PISLINE.w);
+    hb.getWorldQuaternion(_wq); hb.parent.getWorldQuaternion(_pq); hb.quaternion.copy(_pq.invert().multiply(_plQ.multiply(_wq))); hb.updateMatrixWorld(true); } }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'PISTOL IN LINE ' + (PISLINE.on ? 'ON (held down: barrel along the forearm)' : 'OFF (the clip\'s wrist)') + ' · last fix ' + PISLINE.err + '°'; lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); PISLINE.on = !PISLINE.on; try { localStorage.setItem('jax.pisline', PISLINE.on ? '1' : '0'); } catch (er) {} lb(); }); setInterval(() => { if (b.isConnected && b.offsetParent) lb(); }, 1000);
+  try { perfRow('PLAYER & MOVES', b); } catch (e) {} if (window.JAX) window.JAX.PISLINE = PISLINE; }, 0);
 // THE DOWN SHOT BENDS HER OVER (his, build 59: "bend her down at the three spine joints so she aims the RPG straight down"): measure the
 // held gun's barrel after the pose and pitch Spine / Spine1 / Spine2 a third each about her right axis until it points straight down
 function aimDown(wr, dt) {
