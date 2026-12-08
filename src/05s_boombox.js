@@ -632,16 +632,40 @@ function thfTick() { try { if (typeof gb === 'undefined') return; const P = play
 // * GUIDE (THROW GUIDE: LINE, default): the arc + landing marker hidden; a short arrow from her hand along the launch velocity (heading + up/down angle),
 //   ~1.5 m. ARC = the full trajectory as before.
 // Perf PLAYER & MOVES: THROW STYLE (FOOTBALL / SLING PROP), THROW GUIDE (LINE / ARC), FOOTBALL TWIST.
-const THS = { on: (() => { try { return localStorage.getItem('jax.thstyle') !== 'sling'; } catch (e) { return true; } })(), line: (() => { try { return localStorage.getItem('jax.thguide') !== 'arc'; } catch (e) { return true; } })(),
+const THS = { on: (() => { try { return localStorage.getItem('jax.thstyle') !== 'sling'; } catch (e) { return true; } })(), guide: (() => { try { const v = localStorage.getItem('jax.thguide2'); return ['START', 'LINE', 'ARC'].includes(v) ? v : 'START'; } catch (e) { return 'START'; } })(), get line() { return this.guide !== 'ARC'; },
   twist: .55, w: 0, relE: null, arrow: null, n: 0 };
 function thsArrow() { if (THS.arrow) return THS.arrow; const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffe6a0).multiplyScalar(1.6), toneMapped: false, transparent: true, opacity: .9, depthWrite: false });
   const shaft = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, 1, 6, 1, true).translate(0, .5, 0), m), head = new THREE.Mesh(new THREE.ConeGeometry(.06, .16, 8).translate(0, .08, 0), m);
   /* the dashes: three short gaps cut by darker rings so it reads as a guide, not a beam */
   g.add(shaft, head); g.userData = { shaft, head }; g.visible = false; g.renderOrder = 4; for (const o of [shaft, head]) o.frustumCulled = false; scene.add(g); return (THS.arrow = g); }
 const _tsA = new THREE.Vector3(), _tsB = new THREE.Vector3(), _tsV = new THREE.Vector3(), _tsQ = new THREE.Quaternion(), _tsY = new THREE.Vector3(0, 1, 0);
-function thsDraw(held) { const A = thsArrow(); if (!THS.line || !held) { A.visible = false; return; } let tgt = null; try { tgt = gb && gb.sling ? gbTarget(gb) : (typeof TPS !== 'undefined' && TPS.tgt && typeof qnTarget === 'function' ? qnTarget(new THREE.Vector3()) : null); } catch (e) {}
-  if (!tgt) { A.visible = false; return; } try { const hb = typeof handBone === 'function' && handBone(); if (hb) hb.getWorldPosition(_tsA); else _tsA.copy(player.pos).y += 1.4; } catch (e) { _tsA.copy(player.pos).y += 1.4; }
-  throwVel(_tsA, tgt, _tsV); const L = 1.1 + .5 * Math.min(1, _tsV.length() / 20); _tsV.normalize(); A.position.copy(_tsA); A.quaternion.copy(_tsQ.setFromUnitVectors(_tsY, _tsV));
+/* START+RING (Colin, Dec 8: "show the BEGINNING and the END, not the middle"): the first ~1.6 m of the TRUE trajectory from her hand as a tapering ribbon
+   (fading to nothing) with a small arrowhead at its tip, and a LANDING RING where the stepped path really hits (a roof, a block, the street); nothing between */
+const THG = { n: 14, len: 1.7, rib: null, head: null, ring: null };
+function thgBuild() { if (THG.rib) return; const n = THG.n, pos = new Float32Array((n + 1) * 2 * 3), col = new Float32Array((n + 1) * 2 * 3), idx = [];
+  for (let i = 0; i < n; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(idx);
+  const m = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+  THG.rib = new THREE.Mesh(g, m); THG.rib.frustumCulled = false; THG.rib.renderOrder = 4; THG.rib.visible = false; scene.add(THG.rib);
+  THG.head = new THREE.Mesh(new THREE.ConeGeometry(.08, .2, 10).translate(0, .1, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffe6a0).multiplyScalar(1.4), toneMapped: false, transparent: true, opacity: .7, depthWrite: false })); THG.head.renderOrder = 4; THG.head.visible = false; scene.add(THG.head);
+  THG.ring = new THREE.Mesh(new THREE.RingGeometry(.42, .55, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffd070).multiplyScalar(1.5), toneMapped: false, transparent: true, opacity: .85, depthWrite: false })); THG.ring.renderOrder = 8; THG.ring.visible = false;
+  const dot = new THREE.Mesh(new THREE.RingGeometry(.06, .11, 14).rotateX(-Math.PI / 2), THG.ring.material); THG.ring.add(dot); scene.add(THG.ring); }
+const _tgP = new THREE.Vector3(), _tgQ = new THREE.Vector3(), _tgT = new THREE.Vector3(), _tgS = new THREE.Vector3(), _tgC = new THREE.Vector3();
+function thgHide() { if (THG.rib) THG.rib.visible = THG.head.visible = THG.ring.visible = false; }
+/* a, v, g: the start + launch velocity + gravity; draws the start ribbon + the arrowhead, steps the whole path for the impact -> the ring */
+function thgDraw(a, v, g) { thgBuild(); const n = THG.n, P = THG.rib.geometry.attributes.position.array, C = THG.rib.geometry.attributes.color.array, cam = camera.position, sp = Math.max(.5, v.length());
+  const dtL = THG.len / sp / n; for (let i = 0; i <= n; i++) { const t = i * dtL; _tgP.set(a.x + v.x * t, a.y + v.y * t - .5 * g * t * t, a.z + v.z * t); _tgT.set(v.x, v.y - g * t, v.z).normalize(); _tgC.subVectors(cam, _tgP).normalize(); _tgS.crossVectors(_tgT, _tgC).normalize();
+    const w = .075 * (1 - .5 * i / n), f = Math.pow(1 - i / n, 1.2) * 1.8; for (let s2 = 0; s2 < 2; s2++) { const k = (i * 2 + s2) * 3, sg = s2 ? 1 : -1; P[k] = _tgP.x + _tgS.x * w * sg; P[k + 1] = _tgP.y + _tgS.y * w * sg; P[k + 2] = _tgP.z + _tgS.z * w * sg; C[k] = f; C[k + 1] = .88 * f; C[k + 2] = .5 * f; }
+    if (i === n) { THG.head.position.copy(_tgP); THG.head.quaternion.setFromUnitVectors(_tsY, _tgT); } }
+  THG.rib.geometry.attributes.position.needsUpdate = true; THG.rib.geometry.attributes.color.needsUpdate = true; THG.rib.visible = THG.head.visible = true;
+  // the impact: step the true path (blocks / boxes / roofs / the street); the ring sits flat on that top
+  let hit = null; _tgP.copy(a); _tgQ.copy(v); for (let i = 0; i < 160; i++) { _tgQ.y -= g * .025; const px = _tgP.x, py = _tgP.y, pz = _tgP.z; _tgP.addScaledVector(_tgQ, .025);
+    const fl = typeof floorBelow === 'function' ? floorBelow(_tgP.x, _tgP.z, py + .3) : 0; if (_tgP.y <= fl || (typeof solidAt === 'function' && solidAt(_tgP))) { const top = typeof floorBelow === 'function' ? floorBelow(_tgP.x, _tgP.z, Math.max(py, _tgP.y) + .3) : fl; hit = _tgC.set(_tgP.x, top, _tgP.z); break; } }
+  if (hit) { THG.ring.position.set(hit.x, hit.y + .05, hit.z); THG.ring.visible = true; } else THG.ring.visible = false; }
+function thsDraw(held) { if (THS.guide !== 'START') thgHide(); const A = thsArrow(); if (!THS.line || !held) { A.visible = false; thgHide(); return; } let tgt = null; try { tgt = gb && gb.sling ? gbTarget(gb) : (typeof TPS !== 'undefined' && TPS.tgt && typeof qnTarget === 'function' ? qnTarget(new THREE.Vector3()) : null); } catch (e) {}
+  if (!tgt) { A.visible = false; thgHide(); return; } try { const hb = typeof handBone === 'function' && handBone(); if (hb) hb.getWorldPosition(_tsA); else _tsA.copy(player.pos).y += 1.4; } catch (e) { _tsA.copy(player.pos).y += 1.4; }
+  throwVel(_tsA, tgt, _tsV); if (THS.guide === 'START') { A.visible = false; thgDraw(_tsA, _tsV, typeof NADE_G !== 'undefined' ? NADE_G : 24); if (typeof ribbon !== 'undefined') { ribbon.visible = false; if (typeof ribShadow !== 'undefined') ribShadow.visible = false; } if (typeof mark !== 'undefined') mark.visible = false; return; }
+  const L = 1.1 + .5 * Math.min(1, _tsV.length() / 20); _tsV.normalize(); A.position.copy(_tsA); A.quaternion.copy(_tsQ.setFromUnitVectors(_tsY, _tsV));
   A.userData.shaft.scale.set(1, L, 1); A.userData.head.position.set(0, L, 0); A.visible = true;
   if (typeof ribbon !== 'undefined') { ribbon.visible = false; if (typeof ribShadow !== 'undefined') ribShadow.visible = false; } if (typeof mark !== 'undefined') mark.visible = false; }
 setTimeout(() => {
@@ -690,8 +714,10 @@ for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, e => { con
   if (typeof jvBombDrop !== 'function' || !jvBombDrop()) return; if (!t) return;
   const J = JETV, b = J.bombs.find(x => x.live && x.age === 0) || J.bombs.filter(x => x.live).at(-1); if (!b) return; const p = b.m.position, vy = b.v.y, dy = p.y - t.y, tt = (vy + Math.sqrt(Math.max(0, vy * vy + 36 * Math.max(.1, dy)))) / 18;
   b.v.x = (t.x - p.x) / tt; b.v.z = (t.z - p.z) / tt; VDROP.n++; }, { capture: true });
-function vdTick() { const V = VDROP.p; if (!V || !vdOn()) { if (VDROP.ring) VDROP.ring.visible = false; if (V && !vdOn()) VDROP.p = null; return; } const held = (performance.now() - V.t0) / 1000 > VDROP.hold || Math.hypot(V.kx, V.ky) > 14; const R = vdRing(); if (!held) { R.visible = false; return; }
-  const t = vdAim(); if (!t) return; R.position.set(t.x, t.y + .07, t.z); R.visible = true; try { if (JETV.mark) JETV.mark.visible = false; } catch (e) {} }
+function vdTick() { const V = VDROP.p; if (!V || !vdOn()) { if (VDROP.ring) VDROP.ring.visible = false; if (VDROP.drew) { VDROP.drew = false; thgHide(); } if (V && !vdOn()) VDROP.p = null; return; } const held = (performance.now() - V.t0) / 1000 > VDROP.hold || Math.hypot(V.kx, V.ky) > 14; const R = vdRing(); if (!held) { R.visible = false; return; } VDROP.drew = true;
+  const t = vdAim(); if (!t) return; R.position.set(t.x, t.y + .07, t.z); R.visible = true; try { if (JETV.mark) JETV.mark.visible = false; } catch (e) {}
+  if (THS.guide === 'START') { /* the bomb's own start: from the bay, the velocity the release will give it */ const J = JETV, a = new THREE.Vector3().copy(J.pos).add(new THREE.Vector3(0, -.45, 0)), v = new THREE.Vector3().copy(J.vel).add(new THREE.Vector3(0, -2, 0)), dy = a.y - t.y, tt = (v.y + Math.sqrt(Math.max(0, v.y * v.y + 36 * Math.max(.1, dy)))) / 18;
+    v.x = (t.x - a.x) / tt; v.z = (t.z - a.z) / tt; thgDraw(a, v, 18); R.visible = false; /* START's own ring = the true impact */ } }
 function thrInit() { THR.inited = true; if (typeof bombBtn === 'undefined') return;
   const NS = 'http://www.w3.org/2000/svg', rg = document.createElementNS(NS, 'svg'); rg.setAttribute('viewBox', '-50 -50 100 100'); rg.id = 'thrring';
   rg.style.cssText = 'position:fixed;width:96px;height:96px;z-index:5;display:none;touch-action:none;overflow:visible;pointer-events:none'; rg.innerHTML = '<circle r="40" fill="none" stroke="rgba(255,255,255,.001)" stroke-width="20" style="pointer-events:stroke"/><circle r="40" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="1.2" style="pointer-events:none"/><g class="ch" style="pointer-events:none;transition:transform .24s cubic-bezier(.3,1.4,.6,1)"></g>';
@@ -729,7 +755,7 @@ setTimeout(() => { if (typeof perfRow !== 'function') return;
   { const g = document.createElement('button'), lg = () => g.textContent = 'GOD MODE: ALL VEHICLES ' + (VCB.godAll ? 'ON (with god mode: every vehicle cube charged, instant recharge, a JET button)' : 'OFF'); lg(); g.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); VCB.godAll = !VCB.godAll; try { localStorage.setItem('jax.godveh', VCB.godAll ? '1' : '0'); } catch (er) {} lg(); }); perfRow('ENEMIES & BOTS', g); }
   { const row = (lab, get, set) => { const b = document.createElement('button'), l = () => b.textContent = lab + ': ' + get(); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); set(); l(); }); perfRow('PLAYER & MOVES', b); };
     row('THROW STYLE', () => THS.on ? 'FOOTBALL (pull back = aim, her wind-up + throw)' : 'SLING PROP (the fork + band, push = the old stick)', () => { THS.on = !THS.on; try { localStorage.setItem('jax.thstyle', THS.on ? 'football' : 'sling'); } catch (er) {} });
-    row('THROW GUIDE', () => THS.line ? 'LINE (a short arrow from her hand)' : 'ARC (the full trajectory)', () => { THS.line = !THS.line; try { localStorage.setItem('jax.thguide', THS.line ? 'line' : 'arc'); } catch (er) {} });
+    row('THROW GUIDE', () => ({ START: 'START+RING (the first stretch of the arc + the landing ring)', LINE: 'LINE (a short arrow from her hand)', ARC: 'ARC (the full trajectory)' })[THS.guide], () => { const V = ['START', 'LINE', 'ARC']; THS.guide = V[(V.indexOf(THS.guide) + 1) % 3]; try { localStorage.setItem('jax.thguide2', THS.guide); } catch (er) {} });
     row('THROW AIM (in the air)', () => THS.aim === 'SLINGSHOT' ? 'SLINGSHOT (pull UP = straight down)' : 'DIRECT (drag DOWN = down)', () => { THS.aim = THS.aim === 'SLINGSHOT' ? 'DIRECT' : 'SLINGSHOT'; try { localStorage.setItem('jax.thaim', THS.aim); } catch (er) {} });
     row('JET DROP AIM', () => VDROP.on ? 'ON (hold the bomb button: aim the drop ring)' : 'OFF (tap drops only)', () => { VDROP.on = !VDROP.on; try { localStorage.setItem('jax.vdrop', VDROP.on ? '1' : '0'); } catch (er) {} });
     row('FOOTBALL TWIST', () => THS.twist.toFixed(2) + ' rad', () => { const V = [.3, .55, .8, 1.05]; THS.twist = V[(V.indexOf(THS.twist) + 1) % V.length]; }); }
@@ -749,4 +775,4 @@ setTimeout(() => { if (typeof perfRow !== 'function') return;
   sw('BOOMBOX FOLD TIME', () => BBX.fDur.toFixed(1) + ' s', () => { const T = [2.2, 3.4, 5, 8]; BBX.fDur = T[(T.indexOf(BBX.fDur) + 1) % T.length]; });
   sw('BOOMBOX PIECES', () => BBX.explode ? 'EXPLODED' : 'ASSEMBLED', () => { BBX.explode = BBX.explode ? 0 : 1; });
   const d = document.createElement('button'); d.textContent = 'BOOMBOX (?sb=boombox)'; d.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); location.href = './index.html?sb=boombox&go=1'; }); perfRow('MISC', d);
-  if (window.JAX) window.JAX.bbx = { BBX, BBXS, BBG, bbgPress, VCB, vcbPress, PEZ, THF, THS, VDROP, THR, thrLoad, thrSpin, thrSwapIn, bbxKit, bbxPose, bbxFoldPose }; }, 0);
+  if (window.JAX) window.JAX.bbx = { BBX, BBXS, BBG, bbgPress, VCB, vcbPress, PEZ, THF, THS, THG, VDROP, THR, thrLoad, thrSpin, thrSwapIn, bbxKit, bbxPose, bbxFoldPose }; }, 0);

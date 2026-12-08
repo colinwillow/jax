@@ -166,3 +166,4 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
   - The direction LINE also shows for an air hold.
   - JET DROP AIM (default ON): on the jet a tap drops a bomb as before. A HOLD opens a pink ring on the ground where it will land, moved by the drag (SLINGSHOT: pull back = further ahead). Release drops the bomb with the velocity that lands it on the ring (05q's capture listener yields with one guarded check).
   - On the bike the bomb button already runs the normal (pull-back) throw; there's no torso twist while riding.
+- **THROW GUIDE: START+RING** (build 1329, default; LINE / ARC on the switch). The first ~1.7 m of the TRUE trajectory from her hand, as a tapering, fading ribbon with an arrowhead, plus a ring where the stepped path really hits (floorBelow / solidAt: a roof, a block, the street), flat on that top. Nothing in between. The jet's held drop shows the same: the bomb's start + its true impact ring.
