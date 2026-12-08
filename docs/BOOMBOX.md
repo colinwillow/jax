@@ -202,3 +202,9 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
 - BALL GRIP: PALMED (default). The ball sits out along the right hand's measured palm normal, (index->pinky) x (wrist->knuckles), by its radius. Each finger and thumb joint curls toward the ball's surface (an angle search per joint: its child onto the sphere, never into it). Every rig works. OLD = centred in the fist. The guide starts from the palmed ball.
 - GUIDE START OFFSET (default 0.5 m): the strip begins that far along the launch and fades in.
 - GUIDE ARC LENGTH (default 35% of the flight): the real bending arc, tapered, with the chevron at its end. The landing ring is kept.
+
+## PERFECT RELOAD FX
+- While the boost lasts (09h AR.boost > 0), her rounds swap to a shelled tracer (05s arShot wrap). The hot core sits inside a cyan outline shell: one merged geometry, one additive shader. The shell draws only its face edges as a cyan frame, with light bands running down its length. No sprites or halos, one draw per round as before.
+- The grid warp (03b) kicks in. If GRID WARP is OFF, the mode is forced to PRX.mode (default SHEET, the cheapest that reads: lines bend under her shots) without saving it. WARP.gain is multiplied by PRX.gain (2.2), and the boosted rounds paint cyan (U.col). When the boost ends, the mode and gain go back.
+- Perf switches: PERFECT RELOAD FX ON / OFF, PRX WARP MODE (SHEET / REVEAL / MIX).
+- Debug: JAX.bbx.prxShoot(n, spread, pitch, slow), JAX.bbx.prxDemo(scale).
