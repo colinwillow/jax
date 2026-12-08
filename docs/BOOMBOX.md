@@ -263,3 +263,13 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
 - LOW (default): the goggles take the lowest left slot (level with the grenade). What doesn't fit under the rail goes in a second column beside it, bottom-up from the same floor: BIKE level with the goggles, JET above it. Measured overlap 0.
 - TOP = the 1353 order.
 - Landscape is unchanged: the goggles sit under the rail column at ~65% height, where the original layout had them.
+
+## AIR THROW AIM: ANGLE
+- His bug: thrown in the air (jetpack / jet feet), the arc launched angled DOWN when high up. Every airborne throw lobbed at a GROUND point (05 throwVel(hand, target)), so altitude tilted the launch.
+- ANGLE (default): in the air the drag sets the launch PITCH relative to the horizon, independent of altitude.
+  - The target's horizontal distance from her (what the drag already sets) maps to the pitch: GREN mid = straight out (0 deg), max = up 35 deg, toward 0 = straight down.
+  - The speed is the ground throw's arm to mid.
+  - The preview (05 drawGuide) runs that launch for its real flight; the landing marker sits where it actually lands (stepped: gravity, blocks, ground).
+  - The release throws the same launch.
+- On the ground nothing changes. GROUND POINT = the old behaviour.
+- Measured, neutral drag, release pitch: ANGLE 0.0 deg at 2 m and 0.0 deg at 15 m (preview 0.0 at both). The old mode gave +39 deg at 2 m and -27 deg at 15 m.
