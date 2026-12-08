@@ -961,17 +961,26 @@ function ngripTick() { NGRIP.live = false; if (!NGRIP.on || typeof handNade === 
 //     edges = a cyan frame, with bands of light running down its length) -- no sprites, no halo balls, the same one draw per bullet;
 //  2) the GRID WARP (03b) kicks in, harder: the mode is forced to PRX.mode for the boost when he has it OFF (not saved), its gain x PRX.gain, and the boosted
 //     rounds paint cyan into the grid (B.col). When the boost ends, the mode + gain go back. Perf: PERFECT RELOAD FX ON / OFF, PRX WARP MODE.
-const PRX = { on: LS('jax.prfx', '1', v => v === '0' || v === '1') === '1', mode: LS('jax.prfxm', 'SHEET', v => ['SHEET', 'REVEAL', 'MIX'].includes(v)), gain: 2.2, col: 0x35f4ff, live: false, forced: false, g0: 1, geo: null, mat: null, t: { value: 0 }, n: 0 };
+const PRXC = { MAGENTA: 0xff3ad2, CYAN: 0x35f4ff };   /* MAGENTA = the reload bar's PERFECT zone (09h) */
+const PRX = { on: LS('jax.prfx', '1', v => v === '0' || v === '1') === '1', mode: LS('jax.prfxm', 'SHEET', v => ['SHEET', 'REVEAL', 'MIX'].includes(v)), colK: LS('jax.prfxc', 'MAGENTA', v => v in PRXC), gain: 2.2, get col() { return PRXC[this.colK]; }, live: false, forced: false, g0: 1, geo: null, mat: null, t: { value: 0 }, n: 0 };
+/* (his, on 1380: 'the cyan outline doesn't read -- the tracers are already white-ish') THE BOOSTED ROUND, v2: a hot core inside a thick outlined DART -- a
+   four-sided shell narrowing to a point at the front, flaring at the tail (a little 'fire bullet'): its facet edges + the tail's rim are drawn as thick
+   lines in the PERFECT zone's magenta (PRX COLOUR), with light running down it; its faces stay empty (the negative space -- the grid is pushed round it, wchTick) */
 function prxBuild() { if (PRX.geo) return;
-  const core = new THREE.BoxGeometry(.03, .03, .55), shell = new THREE.BoxGeometry(.085, .085, .66); core.translate(0, 0, -.27); shell.translate(0, 0, -.29);
-  const lay = (g, v) => g.setAttribute('aLay', new THREE.Float32BufferAttribute(new Array(g.attributes.position.count).fill(v), 1));
-  lay(core, 0); lay(shell, 1); PRX.geo = mergeGeos([core.toNonIndexed(), shell.toNonIndexed()]);
+  const core = new THREE.BoxGeometry(.034, .034, .5); core.translate(0, 0, -.3);
+  const sh = new THREE.CylinderGeometry(.022, .12, .8, 4, 1, false); sh.rotateX(Math.PI / 2); sh.rotateZ(Math.PI / 4); sh.translate(0, 0, -.4);
+  const lay = (g, f) => { const n = g.attributes.position.count, a = new Float32Array(n); for (let i = 0; i < n; i++) a[i] = f(i); g.setAttribute('aLay', new THREE.BufferAttribute(a, 1)); };
+  const shn = sh.toNonIndexed(), side = sh.groups[0] ? sh.groups[0].count : 0; lay(core, () => 0); const cn = core.toNonIndexed(); lay(shn, i => i < side ? 1 : 2);
+  PRX.geo = mergeGeos([cn, shn]);
   PRX.mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide, uniforms: { uT: PRX.t, uC: { value: new THREE.Color(PRX.col) } },
     vertexShader: 'attribute float aLay; varying float vL; varying vec2 vUv; varying float vZ; void main(){ vL = aLay; vUv = uv; vZ = position.z; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: `uniform float uT; uniform vec3 uC; varying float vL; varying vec2 vUv; varying float vZ;
-      void main(){ if (vL < .5) { gl_FragColor = vec4(vec3(1., .95, 1.) * 1.6, 1.); return; }
-        vec2 e = abs(vUv - .5) * 2.; float edge = smoothstep(.62, .92, max(e.x, e.y)); float tail = smoothstep(-.66, -.4, vZ) * (1. - smoothstep(-.06, .04, vZ) * .35);
-        float band = .55 + .45 * smoothstep(.55, 1., sin(vZ * 26. + uT * 38.)); gl_FragColor = vec4(uC * (1.5 + band), edge * band * tail * .95); }` });
+      void main(){ float band = .6 + .4 * smoothstep(.4, 1., sin(vZ * 22. + uT * 34.));
+        if (vL < .5) { gl_FragColor = vec4(mix(vec3(1.), uC, .35) * 1.7, 1.); return; }
+        float edge;
+        if (vL < 1.5) { float f = fract(vUv.x * 4.); float d = min(f, 1. - f); edge = 1. - smoothstep(.07, .15, d); edge = max(edge, 1. - smoothstep(.05, .12, vUv.y)); }
+        else { float r = length(vUv - .5) * 2.; edge = smoothstep(.62, .8, r); }
+        gl_FragColor = vec4(uC * (1.4 + band * .8), edge * band); }` });
   const w = new THREE.Mesh(PRX.geo, PRX.mat); w.visible = false; w.frustumCulled = false; scene.add(w); /* warmAll compiles it at boot */ }
 function mergeGeos(gs) { const out = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'uv', 'aLay']) { const arrs = gs.map(g => g.attributes[k].array), n = arrs.reduce((a, b) => a + b.length, 0), A = new Float32Array(n); let o = 0; for (const a of arrs) { A.set(a, o); o += a.length; } out.setAttribute(k, new THREE.BufferAttribute(A, gs[0].attributes[k].itemSize)); } return out; }
 try { prxBuild(); } catch (e) {}
@@ -994,6 +1003,7 @@ function wchTick(dt) { const L = WCH.live; if (!WCH.on || typeof wSheet !== 'fun
   const seen = new Set(); let n = 0; const g = WARP.gain;
   for (const B of bullets) { if (!B.m || !B.wt) continue; seen.add(B); const K = WCH.K[B.wt], c = hexRGB(B.col != null ? B.col : K.c), p = B.m.position, prev = L.get(B); L.set(B, p.clone());
     if (n++ >= WCH.max || !prev) continue;
+    if (B.prx) wsBlast(p, 3.2 * g, 42, c, { rad: 26, shockMul: .25, carry: 1.4, ky: .5 }); /* the boosted round's negative space: the grid pushed out round it */
     if (K.wake === 'slice') { const d = prev.distanceTo(p), steps = Math.min(8, Math.ceil(d / .7)); for (let i = 1; i <= steps; i++) wsBlast(_wchP.lerpVectors(prev, p, i / steps), 1.6 * g, 34, c, { rad: 9, shockMul: 0, carry: .8, ky: 0 }); }
     else if (K.wake === 'buzz') { _wchP.copy(p).add(_wchQ.set((Math.random() - .5) * .5, 0, (Math.random() - .5) * .5)); wsBlast(_wchP, 1.1 * g, 30, c, { rad: 14, shockMul: .9, carry: .6, ky: .2 }); }
     else if (K.wake === 'chunk') { B._wc = (B._wc || 0) + dt; if (B._wc > .06) { B._wc = 0; wsBlast(p, 2.6 * g, 36, c, { rad: 30, shockMul: .5, carry: 1.6, ky: .4 }); } } }
@@ -1025,6 +1035,7 @@ setTimeout(() => { if (typeof perfRow !== 'function') return;
     row('GRENADE COOK (slingshot)', () => SCOOK.on ? 'ON (the fuse starts at the pull-back, the rest carries into the throw)' : 'OFF (the fuse starts at the release)', () => { SCOOK.on = !SCOOK.on; try { localStorage.setItem('jax.scook', SCOOK.on ? '1' : '0'); } catch (er) {} });
     row('PERFECT RELOAD FX', () => PRX.on ? 'ON (cyan-shelled tracers + the grid warp while the boost lasts)' : 'OFF', () => { PRX.on = !PRX.on; try { localStorage.setItem('jax.prfx', PRX.on ? '1' : '0'); } catch (er) {} });
     row('WEAPON WARP CHARACTER', () => WCH.on ? 'ON (each gun its own warp colour + wake: rifle slices, uzi buzzes, minigun thumps, shotgun wide rings)' : 'OFF', () => { WCH.on = !WCH.on; try { localStorage.setItem('jax.wch', WCH.on ? '1' : '0'); } catch (er) {} });
+    row('PRX COLOUR', () => PRX.colK + (PRX.colK === 'MAGENTA' ? ' (the PERFECT zone)' : ' (1380)'), () => { PRX.colK = PRX.colK === 'MAGENTA' ? 'CYAN' : 'MAGENTA'; try { localStorage.setItem('jax.prfxc', PRX.colK); } catch (er) {} if (PRX.mat) PRX.mat.uniforms.uC.value.setHex(PRX.col); });
     row('PRX WARP MODE (when GRID WARP is OFF)', () => PRX.mode, () => { const V = ['SHEET', 'REVEAL', 'MIX']; PRX.mode = V[(V.indexOf(PRX.mode) + 1) % 3]; try { localStorage.setItem('jax.prfxm', PRX.mode); } catch (er) {} });
     row('THROW POSE', () => THS.pose2 === 'QB' ? 'QB (1337: side-on chest, IK arms)' : 'CLASSIC (1329: the clip wind-up + the small twist)', () => { THS.pose2 = THS.pose2 === 'QB' ? 'CLASSIC' : 'QB'; try { localStorage.setItem('jax.thpose', THS.pose2); } catch (er) {} });
     row('BALL NGRIP', () => NGRIP.on ? 'PALMED (on the palm, fingers round it)' : 'OLD (centred in the fist)', () => { NGRIP.on = !NGRIP.on; try { localStorage.setItem('jax.grip', NGRIP.on ? '1' : '0'); } catch (er) {} });

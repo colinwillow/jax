@@ -224,3 +224,7 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
   - held to the end = 09c cookOver (HURT: it goes off in her hand; or SAFE THROW, per COOK OVERCOOK).
 - OFF: the fuse starts at the release, full. The press's first frame, before the pull reads as a sling, used to arm a silent cook; OFF clears it.
 - Headless: a 1.8 s cook threw with 1.0 s left (of 2.8); OFF threw with 2.75; a hold past 2.8 s went off in her hand.
+- v2 (his, on 1380: 'the cyan outline doesn't read, the tracers are already white-ish'):
+  - The boosted round is a hot core inside a thick outlined DART: a four-sided shell, pointed at the front and flared at the tail. Its facet edges and tail rim are drawn as thick lines; its faces stay empty.
+  - Its colour is MAGENTA, the reload bar's PERFECT zone (#ff3ad2). PRX COLOUR switches between MAGENTA and CYAN (1380).
+  - The grid paint follows the colour. Each boosted round also pushes the sheet out round it: its negative space, like the Geometry Wars reference.
