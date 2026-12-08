@@ -176,3 +176,10 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
 ## HUD clearance (build 1350, his 1344 shot)
 - **hudClear(x, y, w, h)** (05s). The floating weapon-box label (05k, one guarded call) is slid clear of every HUD rect, toward the screen centre, near its box. The rects are cached and re-measured at most every 250 ms.
 - **The RELOAD button** (09h #arBtn, via an arPlace wrap). A magazine icon (inline SVG). It sits in the right column under the weapon pill (landscape: under the weapon row's right end), stepped below the grenade button + its ring zone, never off the bottom. Perf: RELOAD BUTTON LOW / OLD.
+- **Air-throw camera hand-back + the stick pointer** (build 1351).
+  - **Hand-back.** The jetpack drop look (push up) followed by the slingshot pull (pull down) left the view stuck looking down: the down-shot camera's linger (CAMLK.downT) + its +0.45 "keep the floor on screen" extra held it, and on a phone the gun's air-aim loop (09 ACF) would hold the pitch too. Now:
+    - When the grenade's drop look ends (the gesture changed) or the hold is released / cancelled, the linger and the extra are cleared.
+    - ACF is parked while a grenade hold is live in the air.
+    - Measured: -58 deg -> -14 deg -> -7 deg -> -4 after release (was stuck at -72).
+    - Perf: AIR THROW CAM HAND-BACK.
+  - **The yellow DASHED line on the bomb stick** is 06 slingDraw's '.slA': the slingshot's own "the throw goes the other way" pointer, from the knob through the button and on. It's now OFF by default (perf STICK THROW POINTER).

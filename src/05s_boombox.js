@@ -736,7 +736,21 @@ function thsPose(P, k) { const W = wrBones(); if (!W || !model) return; const rc
   model.updateMatrixWorld(true); }
 // plugged into the throw worker's stance hook (1331: THS.poseHook(THS.pose, dt), after the clips): the QB wind-up above
 THS.poseHook = (pose) => { if (THS.w > .01 && !(typeof BIKE !== 'undefined' && BIKE.ride) && !(typeof JETV !== 'undefined' && JETV.ride)) { const k = THS.w * THS.w * (3 - 2 * THS.w); try { thsPose(player, k); } catch (e) { if (!THS.perr) { THS.perr = 1; console.warn('thsPose', e); } } } };
-function thsTick() { if (THS.relE != null && !player.nadePend && !(typeof gb !== 'undefined' && gb)) THS.relE = null; }
+/* (Dec 8, his jetpack hold: push UP = the drop look, then pull DOWN into the slingshot: "the camera never comes back up") THE AIR-THROW CAMERA HAND-BACK:
+   the look-down is the grenade's while its drop-aim is live (P.dropBend); the moment the gesture leaves it (the pull-in eased out), and on any release /
+   cancel, the down-shot camera's linger (CAMLK.downT) + its keep-the-floor extra are cleared, so the view eases straight back to the forward / slingshot
+   view. And the gun's air-aim loop (09 ACF: a closed loop that HOLDS the current pitch) is kept off the grenade hold: ACF.on is parked while a grenade hold
+   is live in the air, restored the moment it ends. Perf: AIR THROW CAM HAND-BACK ON / OFF. */
+THS.camBack = (() => { try { return localStorage.getItem('jax.thcam') !== '0'; } catch (e) { return true; } })();
+function thsCam() { if (!THS.camBack) return; const P = player, hold = typeof gb !== 'undefined' && !!gb && !!gb.stick && !P.grounded, dropLook = (P.dropBend || 0) < -.05 || (typeof AIRG !== 'undefined' && AIRG.cu > .05) || (typeof AIRNADE !== 'undefined' && AIRNADE.on);
+  if (typeof ACF !== 'undefined') { if (hold && ACF.on && THS.acfPark == null) { THS.acfPark = ACF.on; ACF.on = false; } else if (!hold && THS.acfPark != null) { ACF.on = THS.acfPark; THS.acfPark = null; } }
+  if (dropLook && (hold || (typeof QN !== 'undefined' && QN.held))) { THS.dsOwn = true; return; }
+  if (THS.dsOwn) { /* the drop look just ended (the gesture changed, or the hold was released / cancelled): hand the camera back now */ THS.dsOwn = false; THS.handBack = (THS.handBack || 0) + 1;
+    try { if (typeof CAMLK !== 'undefined' && !input.downShot && !(typeof RF !== 'undefined' && RF.dsHold)) CAMLK.downT = 0; if (typeof DSCAM !== 'undefined') DSCAM.extra = 0; } catch (e) {} } }
+THS.pointer = (() => { try { return localStorage.getItem('jax.thpointer') === '1'; } catch (e) { return false; } })();
+/* the bomb stick's yellow DASHED line (06 slingDraw .slA: the slingshot's 'the throw goes the other way' pointer, from the knob through the button and on): OFF by default */
+setTimeout(() => { if (typeof slingDraw === 'function') slingDraw = (sd => function () { const r = sd.apply(this, arguments); try { if (!THS.pointer && typeof gStick !== 'undefined') { const a = gStick.querySelector('.slA'); if (a) a.style.display = 'none'; } } catch (e) {} return r; })(slingDraw); }, 0);
+function thsTick() { try { thsCam(); } catch (e) {} if (THS.relE != null && !player.nadePend && !(typeof gb !== 'undefined' && gb)) THS.relE = null; }
 // ---- THROW AIM in the AIR + HELD DROPS from the JET (Colin, Dec 8: "in the air, press and hold: with the slingshot, pulling the thumb UP aims straight DOWN ...
 // on vehicles, press and HOLD the bomb button to aim drops, exactly as when jetpacking, not only the tap")
 // * THROW AIM: SLINGSHOT (default) = in the air the held stick's vertical is inverted (pull UP = in close / straight down, pull DOWN = out far); DIRECT =
@@ -841,6 +855,8 @@ setTimeout(() => { if (typeof perfRow !== 'function') return;
     row('THROW AIM (in the air)', () => THS.aim === 'SLINGSHOT' ? 'SLINGSHOT (pull UP = straight down)' : 'DIRECT (drag DOWN = down)', () => { THS.aim = THS.aim === 'SLINGSHOT' ? 'DIRECT' : 'SLINGSHOT'; try { localStorage.setItem('jax.thaim', THS.aim); } catch (er) {} });
     row('JET DROP AIM', () => VDROP.on ? 'ON (hold the bomb button: aim the drop ring)' : 'OFF (tap drops only)', () => { VDROP.on = !VDROP.on; try { localStorage.setItem('jax.vdrop', VDROP.on ? '1' : '0'); } catch (er) {} });
     row('THROW LOFT (ground pull throws)', () => 'x' + THS.lift.toFixed(2) + ' (apex x' + (THS.lift * THS.lift).toFixed(2) + ' of the flat sling)', () => { const V = [1, 1.15, 1.25, 1.4, 1.6, 1.8]; THS.lift = V[(V.indexOf(THS.lift) + 1) % V.length]; try { localStorage.setItem('jax.thlift', String(THS.lift)); } catch (er) {} });
+    row('AIR THROW CAM HAND-BACK', () => THS.camBack ? 'ON (the view comes back when the drop aim ends)' : 'OFF', () => { THS.camBack = !THS.camBack; try { localStorage.setItem('jax.thcam', THS.camBack ? '1' : '0'); } catch (er) {} });
+    row('STICK THROW POINTER', () => THS.pointer ? 'ON (the dashed line on the bomb stick)' : 'OFF', () => { THS.pointer = !THS.pointer; try { localStorage.setItem('jax.thpointer', THS.pointer ? '1' : '0'); } catch (er) {} });
     row('FOOTBALL TWIST', () => THS.twist.toFixed(2) + ' rad', () => { const V = [.3, .55, .8, 1.05]; THS.twist = V[(V.indexOf(THS.twist) + 1) % V.length]; }); }
   sw('RELOAD BUTTON', () => HCLR.low ? 'LOW (in the right column, a magazine)' : 'OLD (above the weapon pill)', () => { HCLR.low = !HCLR.low; try { localStorage.setItem('jax.arlow', HCLR.low ? '1' : '0'); } catch (er) {} try { arPlace(); } catch (er) {} });
   sw('LEFT STACK', () => ({ SMART: 'SMART (one column round the rail + camera + goggles, never overlapping)', PEZ: 'PEZ (1303: one even column)', OLD: 'OLD (side by side)' })[PEZ.mode], () => { const V = ['SMART', 'PEZ', 'OLD']; PEZ.mode = V[(V.indexOf(PEZ.mode) + 1) % 3]; PEZ.on = PEZ.mode !== 'OLD'; try { localStorage.setItem('jax.pez2', PEZ.mode); } catch (er) {} });
