@@ -209,16 +209,28 @@ function robotBuild(glb) {
   R.aim.visible = false; scene.add(R.aim);
   return R;
 }
+/* THE BOSS FIGHT (his, 1357: "it mostly just stands there ... if it notices me it fights a little then STOPS ... it stands still and soaks up hits ... a hundred
+   times with the rocket launcher should probably kill him"): every hit used to chip ONE armour plate (a rocket's blast too: a flat 3), and it died only when the chest
+   frame -- exposed after 30 % of the chest plates -- gave: ~100 hits. Now the boss has an HP POOL every hit drains (the plates still fly off as before), a BLAST counts
+   ROBOT.blastK x (rockets chunk it), and a HIT ALWAYS AGGROS it for ROBOT.aggro s: it turns on her and attacks from anywhere, past its sight, its leash and the
+   leash's kind slots (05d engTick); the leash drops it only once she is out of range AND has not hit it for that long. Now and then a hit STAGGERS it (a dip
+   and a jolt) and it comes back fighting. Perf ENEMIES: BOSS HP / BOSS BLAST x / BOSS AGGRO (s) (jax.boss). */
+Object.assign(ROBOT, { bossHp: 26, blastK: 2.2, aggro: 8 }); try { const o = JSON.parse(localStorage.getItem('jax.boss') || 'null'); if (o) for (const k of ['bossHp', 'blastK', 'aggro']) if (o[k] > 0) ROBOT[k] = +o[k]; } catch (e) {}
+const BLASTHIT = { on: false };
 function spawnRobot(x, z) {
   if (!ROBOGLB) { gltfLoader.load(ROBOT.file + '?v=' + BUILD, g => { ROBOGLB = g; spawnRobot(x, z); }, undefined, e => console.warn('robot', e)); return; }
   if (!ROBOANIM.ready) { robotAnimsLoad(() => spawnRobot(x, z)); return; }
   const R = robotBuild(ROBOGLB); R.root.position.set(x, groundUnder(x, z, 40), z); scene.add(R.root); robotRig(R);
-  Object.assign(R, { holes: [], yaw: rand(0, 6.28), ph: 0, cdP: 1, cdL: 2, cdF: 3, act: null, at: 0, hp: ROBOT.hp, flash: 0, home: [x, z], fist: null, fall: 0 });
+  Object.assign(R, { holes: [], yaw: rand(0, 6.28), ph: 0, cdP: 1, cdL: 2, cdF: 3, act: null, at: 0, hp: ROBOT.hp, bhp: ROBOT.bossHp, hits: 0, flash: 0, home: [x, z], fist: null, fall: 0 });
   R.G = { robot: R, pos: R.root.position, alive: true, drop: 0, hp: 1, r: ROBOT.S * .3, h: ROBOT.S, cy: ROBOT.S * .5, vel: new THREE.Vector3(), yaw: 0, m: R.root };
   golems.push(R.G); robots.push(R); return R;
 }
 function robotHurt(R, dmg, push, at) {
   if (!R.alive || R.dying) return; robotSfx('hurt', R.root.position, { who: 'R' }); /* (build 801) ROBOT SOUND (06) */
+  /* THE BOSS FIGHT: the pool, the aggro, the stagger */
+  { const k = BLASTHIT.on ? ROBOT.blastK : 1; R.bhp = (R.bhp ?? ROBOT.bossHp) - dmg * k; R.hits = (R.hits || 0) + 1; R.G.aggroUntil = clock + ROBOT.aggro; R.G.eng = true;
+    if (!R.act && clock > (R.stagT || 0) && Math.random() < (BLASTHIT.on ? .7 : .2)) { R.stagT = clock + 2.5; R.bv = -3.2; R.cdP = Math.min(R.cdP, .4); R.cdL = Math.min(R.cdL, 1); try { robotSfx('alert', R.root.position, { who: 'R', rate: .85 }); } catch (e) {} }
+    if (R.bhp <= 0) { robotFall(R); return; } }
   at = at || R.root.position.clone().setY(R.root.position.y + ROBOT.S * .6);
   // the nearest thing to the hit: a live armour PIECE, or an EXPOSED FRAME
   let best = null, bs = null, bd = Infinity, frameSec = null; const wc = new THREE.Vector3();
@@ -728,7 +740,7 @@ function updateRobots(dt) {
           for (let i = 0; i < pa.count; i += st) { const x = pa.getX(i), y = pa.getY(i), z = pa.getZ(i); const wy = e[1] * x + e[5] * y + e[9] * z + e[13]; if (wy < lo) lo = wy; } });
         if (isFinite(lo)) rp.y = damp(rp.y, rp.y - (lo - groundUnder(rp.x, rp.z, rp.y + 2)), 8, dt); } // (build 120) the body SETTLES on the floor -- it never hovers
       if (u > Math.min(2.6, dd * .85)) robotDie(R, new THREE.Vector3(0, 0, 1)); continue; }
-    const dx = P.pos.x - rp.x, dz = P.pos.z - rp.z, d = Math.hypot(dx, dz), want = Math.atan2(dx, dz), see = d < ROBOT.see && !selecting && !P.kd && R.G.eng !== false;
+    const dx = P.pos.x - rp.x, dz = P.pos.z - rp.z, d = Math.hypot(dx, dz), want = Math.atan2(dx, dz), see = !selecting && !P.kd && ((d < ROBOT.see && R.G.eng !== false) || (R.G.aggroUntil || 0) > clock); /* THE BOSS FIGHT: a hit makes it see her from anywhere for ROBOT.aggro s */
     const armL = !R.sec.wrL.off && !R.sec.elL.off && !R.sec.shL.off, armR = !R.sec.wrR.off && !R.sec.elR.off && !R.sec.shR.off, head = !R.sec.head.off;
     if (R.detour) { R.detour.t -= dt; if (R.detour.t <= 0) R.detour = null; }
     let dy = (R.detour ? R.detour.yaw : see ? want : R.yaw) - R.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); R.yaw += clamp(dy, -ROBOT.turn * dt, ROBOT.turn * dt) * (R.act === 'jump' ? .3 : 1);
@@ -1369,3 +1381,8 @@ spawnKasa = (f => function () { return NOROB.on ? null : f.apply(this, arguments
 
 spawnWasp = (f => function () { return NOROB.on ? null : f.apply(this, arguments); })(spawnWasp); /* NO ROBOTS (04 NOROB) */
 setTimeout(() => { if (window.JAX) window.JAX.norob = { NOROB, count: () => ({ golems: golems.length, robots: robots.length, hives: (typeof HIVE !== 'undefined' && HIVE.list ? HIVE.list.length : null) }) }; }, 0);
+// THE BOSS FIGHT tuning (perf ENEMIES): BOSS HP / BOSS BLAST x / BOSS AGGRO (s), each a stepper (tap = next value), remembered (jax.boss); a live boss's pool follows HP
+setTimeout(() => { if (typeof perfRow !== 'function') return; const save = () => { try { localStorage.setItem('jax.boss', JSON.stringify({ bossHp: ROBOT.bossHp, blastK: ROBOT.blastK, aggro: ROBOT.aggro })); } catch (e) {} };
+  for (const [lab, k, L] of [['BOSS HP', 'bossHp', [16, 20, 26, 34, 44, 60]], ['BOSS BLAST x', 'blastK', [1, 1.5, 2.2, 3, 4]], ['BOSS AGGRO (s)', 'aggro', [4, 6, 8, 12, 20]]]) {
+    const b = document.createElement('button'), lb = () => b.textContent = lab + ': ' + ROBOT[k] + (k === 'bossHp' ? ' (pistol hits; a rocket = 3 x BLAST)' : ''); lb();
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const i = L.indexOf(ROBOT[k]); const old = ROBOT[k]; ROBOT[k] = L[(i + 1) % L.length]; if (k === 'bossHp') for (const R of robots) if (R.alive && !R.dying) R.bhp = Math.max(1, (R.bhp ?? old) + ROBOT.bossHp - old); lb(); save(); }); perfRow('ENEMIES', b); } }, 0);

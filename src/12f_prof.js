@@ -48,7 +48,7 @@ setTimeout(() => { if (window.JAX) { window.JAX.TEXFIX = TEXFIX; window.JAX.HERO
 setTimeout(() => { if (!window.JAX) return; window.JAX.fxTest = {
   boom: () => { let best = null, bd = 1e9; for (const b of barrels) if (b.alive) { const d = b.pos.distanceTo(player.pos); if (d < bd) { bd = d; best = b; } }
     if (best && bd < 40) { best.fuse = .01; return 'barrel ' + bd.toFixed(1) + ' m'; } const p = player.pos.clone(); p.x += Math.sin(player.yaw) * 3; p.z += Math.cos(player.yaw) * 3; explode(p, 3.2, 1.35, 1, true); return 'blast (no barrel near)'; },
-  slam: (h = 16) => { slamImpact(player.pos.clone(), h); return 'slam ' + h; }, pw: k => { pwOn(k); return Object.keys(PW.on); }, sys: (n = 16) => [...SYS.t].sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => k + ' ' + (+v).toFixed(2)), barrels: () => barrels.filter(b => b.alive).length }; }, 0);
+  slam: (h = 16) => { slamImpact(player.pos.clone(), h); return 'slam ' + h; }, pw: k => { pwOn(k); return Object.keys(PW.on); }, rocketAt: (x, y, z) => { explode(new THREE.Vector3(x, y, z), 2.3, 1, 0); return 'rpg blast'; }, sys: (n = 16) => [...SYS.t].sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => k + ' ' + (+v).toFixed(2)), barrels: () => barrels.filter(b => b.alive).length }; }, 0);
 // (1275, his "choose a player, press START, it loads and then it RESETS, the second or third time it gets through") RELOADS: page loads in this tab
 // (sessionStorage survives the reload iOS forces after killing the tab for memory) -- 'RELOADS n' in the chip when > 1, so a jetsam loop shows.
 const RELOADS = (() => { try { const n = +(sessionStorage.getItem('jax.loads') || 0) + 1; sessionStorage.setItem('jax.loads', String(n)); return n; } catch (e) { return 0; } })();

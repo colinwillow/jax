@@ -794,7 +794,7 @@ function engHome(G) { if (G.homePt) return G.homePt; const X = G.robot || G.kasa
   return G._home || (G._home = [G.pos.x, G.pos.z]); }
 function engTick() { const P = player; if (typeof GF !== 'undefined' && GF.kind !== 'flat') { for (const G of golems) G.eng = true; return; }
   const cand = new Map(), list = [];
-  for (const G of golems) { if (!G.alive) continue; const k = engKind(G); if (!k) continue; const h = engHome(G), dh = Math.hypot(P.pos.x - h[0], P.pos.z - h[1]), L = (k === 'flyer' ? ENG.leashF : ENG.leash) * ENG.leash / 35;
+  for (const G of golems) { if (!G.alive) continue; if ((G.aggroUntil || 0) > clock && !selecting && !P.down) { G.eng = true; continue; } /* (04 THE BOSS FIGHT) just hit: engaged, past the leash / awareness / kind slots */ const k = engKind(G); if (!k) continue; const h = engHome(G), dh = Math.hypot(P.pos.x - h[0], P.pos.z - h[1]), L = (k === 'flyer' ? ENG.leashF : ENG.leash) * ENG.leash / 35;
     const inR = dh < L || (G.eng && dh < L + ENG.chase); G._dh = dh; G._k = k; if (!inR || selecting || P.down) { G.eng = false; continue; }
     if (!engAware(G, k)) { G.eng = false; continue; } /* (build 659) a 3D awareness cap + line of sight */
     list.push(G); const c = cand.get(k); if (c === undefined || dh < c) cand.set(k, dh); }
