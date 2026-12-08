@@ -315,14 +315,16 @@ function wvRing(on, x, y, z) { if (typeof scene === 'undefined') return; let R =
   if (!R && on) { R = WVAULT.ring = new THREE.Mesh(new THREE.TorusGeometry(.45, .05, 6, 28), new THREE.MeshBasicMaterial({ color: new THREE.Color(.4, 2.2, 2.6), transparent: true, opacity: .8, toneMapped: false, depthWrite: false })); R.rotation.x = Math.PI / 2; scene.add(R); }
   if (!R) return; R.visible = on; if (on) R.position.set(x, y + .04, z); }
 function wrPop(P, L, tap = false) { sfxMeleeVoice('light'); /* (build 564) the lip pop: a light breath / effort (06) */
+  const spd0 = Math.max(Math.hypot(P.vel.x, P.vel.z), Math.max(0, P.vel.y), P.wr && P.wr.sp ? Math.abs(P.wr.sp) : 0); /* (LEDGE BOOST ANIM) how fast she arrived */
   const fx = -L.nx, fz = -L.nz, g = GRAV * gravMul(1), kS = tap ? 1 : WR.swipeK, vy = Math.max(Math.max(0, P.vel.y), Math.sqrt(2 * g * Math.max(.3, L.top - P.pos.y + WR.lipClear))) * kS;
   P.wr = null; P.wrLip = null; P.vel.set(0, vy, 0); P.yaw = Math.atan2(fx, fz); /* KORAJIN: straight up; wrTick carries her in once she clears the top */
   P.wrVault = { t: 0, fx, fz, x0: P.pos.x, z0: P.pos.z, top: L.top, inK: tap ? 1 : WR.swipeIn }; P.wrPrime = true;
+  lvStart(P, fx, fz, L.top, spd0);
   if (WVAULT.mode === 'ASSIST') { const R = wvRoof(P.pos.x, P.pos.z, fx, fz, L.top); if (R) { const V = P.wrVault; V.tgt = R.d; V.ty = R.y; V.depth = R.depth; WVST.last = 'roof ' + R.depth.toFixed(1) + ' m deep, spot ' + R.d.toFixed(1) + ' m in';
       const ry = Math.max(0, R.y - P.pos.y) + WR.lipClear; P.vel.y = Math.max(P.vel.y, Math.sqrt(2 * g * ry) * (tap ? 1 : 1.1)); /* (657) clears the ROOF's real height */
       wvRing(true, P.pos.x + fx * (HALF + R.d), R.y, P.pos.z + fz * (HALF + R.d)); } else WVST.last = 'no walkable roof: old pop'; }
   P.jumps = 2; P.jumpT = 9; P.air = Math.max(P.air, .1); CAMAUTO.jumped = true; P.bootKick = .3;
-  flipStart(new THREE.Vector3(fx, 0, fz)); /* the FRONT FLIP */ if (typeof wlsStart === 'function') wlsStart(P, L); /* (09c) WALL LAUNCH SMASH: what blocks the climb breaks */ return true; }
+  if (!P.lva) flipStart(new THREE.Vector3(fx, 0, fz)); /* the FRONT FLIP (OLD; NEW: LEDGE BOOST ANIM's vault / handspring, lvIK) */ if (typeof wlsStart === 'function') wlsStart(P, L); /* (09c) WALL LAUNCH SMASH: what blocks the climb breaks */ return true; }
 // ---------------------------------------------------------------- THE WALL-RUN CAMERA (build 280, his: "even if you go over the lip the camera still POPS around and
 // doesn't ease"). The game's follow is an exponential damp on a target that can JUMP: the wall run's sudden velocities swing the lead, the right
 // flick UP (the lip pop) is an AIM in ORBIT controls so the lead flips to the aim for a frame, the over-the-shoulder view rides her feet rigidly
@@ -395,7 +397,7 @@ function wrLimb(up, mid, end, target, pole, k) {
 const _wrIkW = (v, out) => out.copy(v).applyMatrix4(GFROOT.matrixWorld); // her local frame -> the world (identity in FLAT)
 const _wrIkD = (v, out) => out.copy(v).transformDirection(GFROOT.matrixWorld);
 const _wrPt = new THREE.Vector3(), _wrPl = new THREE.Vector3(), _wrTw = new THREE.Vector3(), _wrPw = new THREE.Vector3();
-function wrIK(dt) { wrMantleIK(dt); hlIK(); /* (build 438) the hard landing's crouch */ const P = player, W = P.wr, on = !!(W && W.kind === 'cling') && !P.kd && !P.aflip && !P.grounded && !(typeof COVER !== 'undefined' && COVER.k > .05); /* (his, on 1262) the wall perch is AIRBORNE only: never on the ground, never in cover */
+function wrIK(dt) { wrMantleIK(dt); lvIK(dt); /* (LEDGE BOOST ANIM) */ hlIK(); /* (build 438) the hard landing's crouch */ const P = player, W = P.wr, on = !!(W && W.kind === 'cling') && !P.kd && !P.aflip && !P.grounded && !(typeof COVER !== 'undefined' && COVER.k > .05); /* (his, on 1262) the wall perch is AIRBORNE only: never on the ground, never in cover */
   P.wrPerchK = clamp((P.wrPerchK || 0) + (on ? dt : -dt) / WR.perchInT, 0, 1); const e = P.wrPerchK, k = e * e * (3 - 2 * e);
   if (on) { P.wrPerchN = [W.nx, W.nz]; P.wrPerchS = W.ph === 'slide' ? Math.min(1, (P.wrPerchS || 0) + dt / .3) : Math.max(0, (P.wrPerchS || 0) - dt / .3); }
   if (k < .002 || !model || !P.wrPerchN) return; const B = wrBones(); if (!B) return;
@@ -950,6 +952,47 @@ function wrMantleIK(dt) { const P = player, M = P.mantle; if (!M) return;
       _wrPl.set(fx, .6, fz); _wrIkD(_wrPl, _wrPw); wrLimb(B[S + 'UpLeg'], B[S + 'Leg'], B[S + 'Foot'], _wrTw, _wrPw, k * (sd > 0 ? 1 : clamp((push - .35) / .3, 0, 1))); } } }
 
 
+
+// LEDGE BOOST ANIM (his: the ledge boost 'just sort of boosts you over -- something is missing'): a real move over the lip, on the SAME boost (wrPop's motion is
+// untouched -- this is a pose layer on the drawn body only). The arrival speed (spd0: her run / climb speed at the pop) picks it:
+//   VAULT (slow, under LVA.fast m/s) -- the hands PLANT flat on the lip as she rises past it (two-bone IK onto the top, LVA.handIn in from the face,
+//     LVA.hands apart), knees TUCK up under her and the body pitches over the hands (LVA.pitch, about her hips), the hands peel off once she is past the
+//     edge (LVA.release m in) and she opens out upright for the landing.
+//   HANDSPRING (fast) -- the same plant, short; as she clears the top the body goes into a FRONT FLIP (09 flipStart + a forced finish at LVA.flipRate, at
+//     least one whole turn, so it lands on her feet; the flip system's tuck / settle / release do the rest).
+// The plant: a hand SLAP (sfx) + a little dust off the lip. Perf PLAYER & MOVES: LEDGE BOOST ANIM: NEW / OLD (OLD = the boost with no move).
+const LVA = { mode: (() => { try { return localStorage.getItem('jax.lva') === 'OLD' ? 'OLD' : 'NEW'; } catch (e) { return 'NEW'; } })(), fast: 7.5, reach: 1.15, handIn: .14, hands: .24,
+  release: .5, pitch: .62, tuckUp: .42, flipAt: -.2, flipRate: 15, inR: 22, outR: 12, last: '' };
+function lvStart(P, fx, fz, top, spd0) { if (LVA.mode !== 'NEW') { P.lva = null; return; }
+  P.lva = { kind: spd0 > LVA.fast ? 'flip' : 'vault', fx, fz, ex: P.pos.x + fx * HALF, ez: P.pos.z + fz * HALF, top, t: 0, wp: 0, wt: 0, planted: false, off: false, flipped: false, spd0 };
+  LVA.last = P.lva.kind + ' @' + spd0.toFixed(1) + ' m/s'; }
+const _lvA = new THREE.Vector3(), _lvB = new THREE.Vector3();
+function lvIK(dt) { const P = player, L = P.lva; if (!L) return;
+  L.t += dt; if (P.kd || P.wr || L.t > 2.5 || !model) { P.lva = null; return; } const B = wrBones(); if (!B) { P.lva = null; return; }
+  const rel = P.pos.y - L.top, past = (P.pos.x - L.ex) * L.fx + (P.pos.z - L.ez) * L.fz;   /* her feet vs the top; how far in past the face line */
+  if (!L.off && (past > L.release || rel > .9 || P.grounded || (L.kind === 'flip' && rel > LVA.flipAt))) L.off = true;   /* the hands peel off */
+  const wantP = !L.off && rel > -LVA.reach ? 1 : 0;
+  if (wantP && !L.planted) { L.planted = true; /* THE PLANT: a slap + dust off the lip */
+    sfxSet('imp_knock', .32, 1.5, 1.8); sfxSet('land', .18, 1.6, 1.9);
+    gravFx(() => { for (let q = 0; q < 7; q++) { const s = (q % 2 ? 1 : -1) * LVA.hands, p = new THREE.Vector3(L.ex + L.fx * LVA.handIn - L.fz * s, L.top + .04, L.ez + L.fz * LVA.handIn + L.fx * s);
+      puff(p, new THREE.Vector3(rand(-1, 1) - L.fx * .6, rand(.3, .9), rand(-1, 1) - L.fz * .6), rand(.3, .5), .12, .45, facH(0xcfc4b0), facH(0x8a8174), false, .5, 3); } }); }
+  if (L.kind === 'flip' && L.off && !L.flipped && !P.grounded) { L.flipped = true; flipStart(null); const F = P.aflip; if (F) { F.settle = 1; F.tgt = 6.2832; F.finish = LVA.flipRate; } }   /* the HANDSPRING's flip */
+  const wantT = L.kind === 'vault' && !P.grounded && (wantP || (L.off && P.vel.y > -2.5 && rel > -.1)) ? 1 : 0;
+  L.wp = damp(L.wp, wantP, wantP ? LVA.inR : LVA.outR, dt); L.wt = damp(L.wt, wantT, wantT ? LVA.inR * .7 : LVA.outR, dt);
+  if (P.grounded && L.wp < .01 && L.wt < .01) { P.lva = null; return; }
+  if (P.aflip) return;   /* the flip owns the body */
+  const kp = L.wp * L.wp * (3 - 2 * L.wp), kt = L.wt * L.wt * (3 - 2 * L.wt);
+  if (kt > .002) { const th = LVA.pitch * kt, h = .95; model.rotation.x += th; model.position.y += h - h * Math.cos(th); model.position.z -= h * Math.sin(th); }   /* over the hands, about her hips */
+  model.updateMatrixWorld(true); const rx = -L.fz, rz = L.fx;
+  if (kp > .002) for (const [sd, S] of [[-1, 'Left'], [1, 'Right']]) {   /* the hands flat on the lip */
+    _wrPt.set(L.ex + L.fx * LVA.handIn + rx * sd * LVA.hands, L.top + .03, L.ez + L.fz * LVA.handIn + rz * sd * LVA.hands); _wrIkW(_wrPt, _wrTw);
+    _wrPl.set(-L.fx * .5 + rx * sd * .6, -.2, -L.fz * .5 + rz * sd * .6); _wrIkD(_wrPl, _wrPw); wrLimb(B[S + 'Arm'], B[S + 'ForeArm'], B[S + 'Hand'], _wrTw, _wrPw, kp); }
+  if (kt > .002) { B.Hips.getWorldPosition(_lvA); for (const [sd, S] of [[-1, 'Left'], [1, 'Right']]) {   /* the knees tucked up under her */
+    _lvB.set(_lvA.x + L.fx * .18 + rx * sd * .13, _lvA.y - (.92 - LVA.tuckUp), _lvA.z + L.fz * .18 + rz * sd * .13);
+    _wrPl.set(L.fx, .3, L.fz); _wrIkD(_wrPl, _wrPw); wrLimb(B[S + 'UpLeg'], B[S + 'Leg'], B[S + 'Foot'], _lvB, _wrPw, kt); } } }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'LEDGE BOOST ANIM: ' + (LVA.mode === 'NEW' ? 'NEW (vault / handspring)' : 'OLD (boost only)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); LVA.mode = LVA.mode === 'NEW' ? 'OLD' : 'NEW'; try { localStorage.setItem('jax.lva', LVA.mode); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b);
+  if (window.JAX) window.JAX.lva = { LVA, WVAULT, WR, pop: (top, spd) => { const P = player; P.vel.set(0, 0, spd || 0); return wrPop(P, { nx: 0, nz: -1, t: WR.time, top: top ?? P.pos.y + 1.6 }, false); } }; }, 0);
 
 // TAKEOFF + LANDING GIVE (build 614, his: "the change from walking to going up has no transition. It doesn't feel smooth at all"): the physics still fires on
 // the press; the drawn body dips a few cm as she pushes off (SQ.jump: a half-sine over its first .12 s) and sinks into a landing (SQ.land, deeper the faster
