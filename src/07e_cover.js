@@ -17,7 +17,7 @@
 const COVER = { on: (() => { try { return localStorage.getItem('jax.acover') !== '0'; } catch (e) { return true; } })(), cam: (() => { try { return localStorage.getItem('jax.ccam') !== '0'; } catch (e) { return true; } })(),
   near: .7, stay: .25, lowMin: .7, lowMax: 1.5, full: 2.0, edge: .6, fast: .5, away: 1.2, every: .1, enterN: 2, exitN: 2, hold: .35,
   kIn: 10, kOut: 10, kCut: 10, /* (his: 'getting OUT of cover pops') every exit eases like the entry (~.3 s): a cut (jump / sprint / walk away) was 30 = ~.07 s */ popIn: 18, popOut: 8, leanOut: .3, leanMax: .95, leanRoll: .16, camSide: .32, camDown: .22, camK: 4, camLean: .15,
-  kind: null, cand: null, nIn: 0, nOut: 0, t: 0, k: 0, pk: 0, holdT: 0, ck: 0, n: new THREE.Vector3(), tg: new THREE.Vector3(), lip: 0, es: 0, d: 0, drop: 0,
+  turnS: 0, fyaw: null, kind: null, cand: null, nIn: 0, nOut: 0, t: 0, k: 0, pk: 0, holdT: 0, ck: 0, n: new THREE.Vector3(), tg: new THREE.Vector3(), lip: 0, es: 0, d: 0, drop: 0,
   hx: 0, hz: 0, tall: 1.8, near3: [], stat: '', cx: 0, cy: 0, camEase: 10, t3: true, skipOn: true, skipped: 0, wallHits: 0 };
 // (his, on 1262) THE WALL MAGNET: at a wall EDGE she is walked softly onto a cover spot (MAG.gap off the face, MAG.inset inside the edge) and HELD there -- a
 // small stick move does not break it; a clear push (over MAG.brk, scaled by MAG.strength), a sprint, a jump / dodge do, and then it stays off for MAG.cool s.
@@ -65,13 +65,13 @@ function coverTick(P, dt) { const A = COVER; if (!model) return;
   const lean = A.kind === 'CORNER' || A.lipKind === 'CORNER' ? Math.min(A.leanMax, A.es + A.leanOut) * A.pk * kk : 0; A.hx = P.pos.x + A.tg.x * lean; A.hz = P.pos.z + A.tg.z * lean;
   if (A.kind) A.lipKind = A.kind; if (A.k <= 0) A.lipKind = null;
   A.stat = (A.kind || '-') + ' k' + A.k.toFixed(2) + ' pop' + A.pk.toFixed(2) + (A.kind ? ' lip' + A.lip.toFixed(2) + ' d' + A.d.toFixed(2) + (A.kind === 'CORNER' ? ' edge' + A.es.toFixed(2) : '') : '');
-  if (kk >= .003) coverPose(P, kk, lean);
+  A.fyaw = null; if (kk >= .003) coverPose(P, kk, lean);
   if (A.rec && A.rec.length < 600) { const B = wrBones(); if (B) { model.updateMatrixWorld(true); A.rec.push([B.Hips.getWorldPosition(_cvA).y - P.pos.y, A.k, model.rotation.y]); } } }   /* (debug) JAX.cover.COVER.rec = [] records each tick */
 const _cvQ = new THREE.Quaternion();
 function coverPose(P, k, lean) { const A = COVER, B = wrBones(), rc = RECS[charId]; if (!B) return; model.updateMatrixWorld(true);
   // the turn: back to the wall (facing away from it), blended to his aim while he fires
-  const away = Math.atan2(A.n.x, A.n.z), tgt = A.pk > .001 ? away + angDelta(P.yaw, away) * A.pk : away;
-  model.rotation.y += angDelta(tgt, P.yaw) * k; model.updateMatrixWorld(true);
+  const away = Math.atan2(A.n.x, A.n.z), dT = A.pk > .001 ? coverTurn(P, away) : 0, tgt = away + dT * A.pk; A.dTurn = dT;
+  model.rotation.y += angDelta(tgt, P.yaw) * k; model.updateMatrixWorld(true); A.fyaw = P.yaw + angDelta(tgt, P.yaw) * k;   /* the body's heading: the aim layers (10) follow THIS, not the aim */
   B.LeftFoot.getWorldPosition(_cvF[0]); B.RightFoot.getWorldPosition(_cvF[1]);   /* the clip's feet AFTER the turn (taken before it, the IK crossed his legs back to the unturned spots: 'her leg turns around') */
   const cy = Math.cos(P.yaw), sy = Math.sin(P.yaw);
   if (A.lipKind === 'LOW') {   /* the crouch: his head under the lip (A.drop measured standing), out as he pops up */
@@ -85,6 +85,21 @@ function coverPose(P, k, lean) { const A = COVER, B = wrBones(), rc = RECS[charI
     const side = Math.sign(A.tg.x * Math.cos(model.rotation.y + P.yaw) - A.tg.z * Math.sin(model.rotation.y + P.yaw)) || 1;   /* + = his left */
     model.rotation.z -= side * A.leanRoll * A.pk * k; }
   model.updateMatrixWorld(true); A.dropFor = A.lipKind === 'LOW' ? A.dropFor : null; if (A.k < .01) A.drop = 0; }
+// (his, on 1345: 'breaking out she turns the SHORT way, toward the camera ... roll around the corner with her BACK to the wall') the pop's turn, from facing
+// off the wall (away) to the aim, picks its DIRECTION by the wall, not the shortest angle. Yaw y faces (sin y, cos y); d(facing)/dy = (cos y, -sin y), so at
+// away (facing = n) turning +y moves her front along (n.z, -n.x), and s = sign((n.z, -n.x) . e) is the way that leads her FRONT toward the exit side e --
+// her back slides along the wall behind her. CORNER: e = the edge side (A.tg). LOW: no edge; the side the aim is on when the pop starts, LATCHED until she is
+// back down (an aim near straight over the wall no longer flips the turn mid-way). Only an aim BEHIND the wall plane (aim . n < 0) is forced; an aim still on
+// the open side turns the short way, which never crosses the wall.
+function coverTurn(P, away) { const A = COVER, d0 = angDelta(P.yaw, away), fx = Math.sin(P.yaw), fz = Math.cos(P.yaw);
+  if (A.pk < .02 || A.lipKind !== A.turnK) A.turnS = 0; A.turnK = A.lipKind;
+  if (A.lipKind === 'CORNER') A.turnS = Math.sign(A.n.z * A.tg.x - A.n.x * A.tg.z) || 1;   /* the wall's own geometry, every frame (a latch carried one edge's side to the next cover) */
+  else if (!A.turnS) A.turnS = Math.sign(d0) || 1;
+  if (A.turnFix === false || fx * A.n.x + fz * A.n.z >= 0 || Math.sign(d0) === A.turnS) return d0;   /* (A.turnFix / A.yawFix = false: the old behaviour, A/B debug) */
+  return d0 + A.turnS * 2 * Math.PI; }
+// (his, on 1345: 'in cover the aim keeps her torso pointed down the camera's Z ... twisted at the waist') the aim layers that turn the chest / arms / head to
+// P.yaw run with P.yaw set to the BODY's cover heading (A.fyaw: the wall pose, turning to the aim only as she pops out); restored right after
+function coverYaw(f) { const P = player, A = COVER; if (A.k < .003 || A.fyaw == null || selecting || A.yawFix === false) return f(); const y = P.yaw; P.yaw = A.fyaw; try { return f(); } finally { P.yaw = y; } }
 const angDelta = (a, b) => { let d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
 // (09 safeMuzzle) the shot clears the cover: over the lip / out past the edge
 function coverMuzzle(m) { const A = COVER, P = player; if (A.k < .05 || !A.lipKind) return m;
