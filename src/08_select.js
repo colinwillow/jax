@@ -133,7 +133,7 @@ function jigTick(dt, speed01) { const P = player;
   if (JIG.cur) { const J = JIG.cur; J.t += dt; const stop = !JIG.on || selecting || !P.grounded || P.kd || P.hitT > 0 || jigInput(speed01) || jigThreat();
     if (stop || J.from + J.t * DANCEB.rate() >= J.to) { JIG.cutT = stop ? .35 : 0; JIG.cur = null; } }
   return JIG.cur; }
-const BLEND = { base: 9, move: 13, land: 11, froll: 16, getup: 13, tuck: 16, seamIdle: .6, seamLoop: .1 };
+const BLEND = { flipOut: 15, base: 9, move: 13, land: 11, froll: 16, getup: 13, tuck: 16, seamIdle: .6, seamLoop: .1 };
 const COMBAT = { hold: 1.4 };
 // (build 59: no idle layer under his poses -- the rifle-pack aiming idle has a quick ~11 cm shift in it, the title-screen "hitch"; standing in
 // his pose she BREATHES instead: a slow chest rise, POSE.breath rad at POSE.breathT s, fading out as she speeds up)
@@ -248,7 +248,8 @@ function animate(dt, moveLocal, speed01) {
   if (P.slideJump && (P.grounded || P.jumpT > .2)) P.slideJump = false; const rateJ = P.slideJump ? 26 : (over === 'jump' || over === 'float') && P.jumpT < .25 && P.jumps === 1 ? 16 : 0; /* (614) the takeoff: run -> jump in ~.15 s, not a smear */ /* slide -> jump: a ~.1 s crossfade */
   let sl = 0, su = 0; if (P.melOut) { P.melOut.t -= dt; if (P.melOut.t <= 0 || P.mel) P.melOut = null; }
   const rateD = over === 'dance' ? (jig ? JIG.inR : DANCEB.blend) : JIG.cutT > 0 ? JIG.cut : W.dance && W.dance.lo > .02 ? (selecting ? DANCEB.blend : JIG.outR) : 0; /* (769) the dance eases in / out; a cut jig leaves fast */
-  const rateX = rateD || Math.max(rateJ, P.melOut && !over ? Math.max(rate, P.melOut.k) : rate); /* EARLY EXIT: a quick crossfade out of a cut strike */
+  if (P.flipOutT > 0) P.flipOutT -= dt; const rateF = P.flipOutT > 0 ? BLEND.flipOut : 0; /* (his) out of a finished air flip: tuck -> the live air pose in ~.2 s */
+  const rateX = rateD || Math.max(rateJ, rateF, P.melOut && !over ? Math.max(rate, P.melOut.k) : rate); /* EARLY EXIT: a quick crossfade out of a cut strike */
   for (const n in act) { W[n].lo = damp(W[n].lo, lo[n] || 0, rateX, dt); W[n].up = damp(W[n].up, up[n] || 0, rateX, dt); sl += W[n].lo; su += W[n].up; }
   // ONE STRIDE CYCLE PER STRIDE.LEN METRES travelled (build 25: it was ~4 cycles/s whatever the speed, so Standard Run's .73 s cycle
   // played at ~3x: tiny frantic steps -- "walking is stubby"). At a standstill the phase still drifts slowly so a start is not frozen.

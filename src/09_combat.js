@@ -53,7 +53,7 @@ const pick = new THREE.Group(), pickParts = new THREE.Group(), swordParts = new 
 // lands, finishes on the nearest whole turn so she touches down upright. The stick picks the axis; another flick that way adds a turn;
 // circling the left stick spins her faster.
 const EVADE = { h: 14, v: 8, t: .62 }; // the evade flip's carry speed, its hop, how long the carry holds
-const AFLIP = { aimHold: .22, rate: 9.5, more: 5, pop: 5.5, spinStick: 1.4, settle: .3, hip: .9, strafeV: 8.5, strafeH: 6 };
+const AFLIP = { outT: .3, aimHold: .22, rate: 9.5, more: 5, pop: 5.5, spinStick: 1.4, settle: .3, hip: .9, strafeV: 8.5, strafeH: 6 };
 function flipStart(d, P = player) { // d: a world direction on the ground (null = a front flip)
   const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw); let ax = 'x', sg = 1;
   if (d && d.lengthSq() > .01) { const fw = d.x * fx + d.z * fz, lf = d.x * fz - d.z * fx; // +lf = toward her LEFT (+X)
@@ -81,15 +81,18 @@ function floorBelow(x, z, y) { // the solid top under (x, z): static boxes, grou
 }
 function flipStep(dt) {
   const P = player, F = P.aflip; if (!F) return;
-  if (P.grounded || P.kd || P.slam || P.downT > 0) { P.aflip = null; P.evadeT = 0; return; }
+  if (P.grounded || P.kd || P.slam || P.downT > 0) { P.aflip = null; P.evadeT = 0; P.flipOutT = AFLIP.outT; return; } /* (the stuck tuck) a landing releases it fast too */
   // (build 167, his: "in the air, if I start shooting she should go into her shooting pose, not keep flipping"): shooting / aiming breaks the
   // flip -- she snaps upright in ~.12 s (an EVADE flip plays out its first .45 s first, so the dodge still reads)
   /* (his: "in KORAJIN the flips continue until you hit the ground ... flip kick, flip kick, flip kick") a right-stick FLICK reads as aiming for a few
      frames -- only a HELD aim / shot (AFLIP.aimHold s) breaks the flip, and never during an air kick */
   P.aimHoldT = (input.firing || input.aiming || P.holdUp) && !P.mel ? (P.aimHoldT || 0) + dt : 0;
   if (P.aimHoldT > AFLIP.aimHold && !F.fast && !F.finish && clock - F.t0 > .45 && F.ax !== 'z' /* (build 415) a SIDE flip keeps going while she shoots forward through it */) { F.fast = 1; F.settle = 1; F.tgt = Math.round(F.th / 6.283) * 6.283; }
-  if (F.finish) { const dd = F.tgt - F.th; F.th += Math.sign(dd) * Math.min(Math.abs(dd), F.finish * dt); if (Math.abs(dd) < .005) { F.th = F.tgt; P.aflip = null; P.flipT = 9; } return; } // (build 436) see flipFinish
-  if (F.fast) { const dd = F.tgt - F.th; F.th += Math.sign(dd) * Math.min(Math.abs(dd), 26 * dt); if (Math.abs(dd) < .01) P.aflip = null; return; }
+  /* (his: the AIR BARREL ROLL 'at the END she HOLDS the TUCK ... especially since she's shooting') a SIDE flip while she SHOOTS is one barrel roll: it finishes
+     its turn at its own rate (flipFinish: at least one whole turn), then releases -- it no longer rolls on toward the ground and settles slowly */
+  F.age = (F.age || 0) + dt; if (F.ax === 'z' && !F.finish && !F.fast && P.aimHoldT > AFLIP.aimHold && F.age > .05) { flipFinish(P); const T = 6.2832, n = Math.round(F.th / T); if (n !== 0 && Math.abs(F.th - n * T) < .6) F.tgt = n * T; /* the NEAREST whole turn (a hair back is the unroll), never a second whole roll */ }   /* (its own age: the game clock does not tick every frame) */
+  if (F.finish) { const dd = F.tgt - F.th; F.th += Math.sign(dd) * Math.min(Math.abs(dd), F.finish * dt); if (Math.abs(dd) < .005) { F.th = F.tgt; P.aflip = null; P.flipT = 9; P.flipOutT = AFLIP.outT; } return; } // (build 436) see flipFinish
+  if (F.fast) { const dd = F.tgt - F.th; F.th += Math.sign(dd) * Math.min(Math.abs(dd), 26 * dt); if (Math.abs(dd) < .01) { P.aflip = null; P.flipOutT = AFLIP.outT; } return; }
   const drop = Math.max(0, P.pos.y - floorBelow(P.pos.x, P.pos.z, P.pos.y + .1));
   const tl = (P.vel.y + Math.sqrt(Math.max(0, P.vel.y * P.vel.y + 2 * GRAV * drop))) / GRAV; // seconds until she lands
   const mv = input.move, mag = Math.hypot(mv.x, mv.y), la = Math.atan2(mv.x, mv.y);
@@ -99,8 +102,10 @@ function flipStep(dt) {
   // the flip is back exactly as before 403 (full rate until AFLIP.settle s out, then the rest of the turn onto the nearest whole one); 413's hover kept
   if (tl > AFLIP.settle && !F.settle) F.th += F.w * dt;
   else { if (!F.settle) { F.settle = 1; const k = F.w >= 0 ? Math.ceil(F.th / 6.283 - .02) : Math.floor(F.th / 6.283 + .02); F.tgt = k * 6.283; }
-    const dd = F.tgt - F.th; F.th += Math.sign(dd) * Math.min(Math.abs(dd), Math.abs(dd) / Math.max(tl, dt) * dt); }
+    const dd = F.tgt - F.th; F.th += Math.sign(dd) * Math.min(Math.abs(dd), Math.abs(dd) / Math.max(tl, dt) * dt);
+    if (Math.abs(F.tgt - F.th) < .005) { F.th = F.tgt; P.aflip = null; P.flipT = 9; P.flipOutT = AFLIP.outT; } } /* (his) upright = the flip is OVER: the tuck releases into the live air pose (a hover / a slow fall used to hold it until the ground) */
 }
+setTimeout(() => { if (window.JAX) window.JAX.flipStart = (d) => flipStart(d); }, 0); /* (debug) a flip on demand */
 const HARD = { at: -11, big: -24 }; // a landing faster than `at` m/s is HARD (dust + shake + thud), full at `big`
 const SLAM = { lowH: 2.5, highH: 16, v: 24, R: 2.6, crater: 1.25, dmg: 2, hang: .16, imp: .73, after: .36, afterRate: 1.2 }; // imp = the blow in his overhead: hand top .33 s, lowest .75 s (measured, build 69)
 // THE HEIGHT SLAM (his, build 131: "the higher you slam from the more powerful... earth shattering... a hefty plasma ripple, not a 2-D
