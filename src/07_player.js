@@ -1118,10 +1118,18 @@ function texCap(root, url) { const near = /models\/(guns|weapons|characters|jetp
 // THE X-RAY (build 127, his: "when something obstructs the camera's view, see through it -- semi transparent, or an x-ray / illuminated version of her
 // through the wall"): every one of her meshes WRITES 1 to the stencil; a twin of each (same geometry + skeleton) is drawn after the world in a glowing
 // see-through colour ONLY where it is BEHIND something (depth GREATER) and NOT over her own body (stencil != 1) -- her silhouette through any wall
-const XRAY = { col: new THREE.Color(.35, 1.4, 2.2), op: .55 };
+const XRAY = { col: new THREE.Color(.35, 1.4, 2.2), op: .55, pull: { value: (() => { try { return localStorage.getItem('jax.xslack') === '0' ? 0 : .2; } catch (e) { return .2; } })() } };
+// (1403, Colin on BUNNY BASIC: "her feet disappear under the sidewalk, then the blue X-RAY silhouette blinks on every ~30 frames -- it shouldn't toggle on a few
+// cm of occlusion") X-RAY SLACK: the twin's vertices are pulled XRAY.pull m toward the camera along the view ray (the same pixel on screen, nearer in depth), so
+// its GreaterDepth test only passes where something is MORE than that in front of her -- a kerb over her soles, her own clip bobbing a sole through a step, no
+// longer light her up. Perf LOOK: X-RAY SLACK 20 CM / OFF (jax.xslack). A uniform: the switch never recompiles.
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'X-RAY SLACK ' + (XRAY.pull.value ? Math.round(XRAY.pull.value * 100) + ' CM (shallow cover ignored)' : 'OFF (any cover shows her)'); lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); XRAY.pull.value = XRAY.pull.value ? 0 : .2; try { localStorage.setItem('jax.xslack', XRAY.pull.value ? '1' : '0'); } catch (er) {} lb(); }); try { perfRow('LOOK', b); } catch (e) {} }, 0);
 function xrayChar(rec) {
   const mat = new THREE.MeshBasicMaterial({ color: XRAY.col, transparent: true, opacity: XRAY.op, depthWrite: false, depthFunc: THREE.GreaterDepth, toneMapped: false,
     stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilFail: THREE.KeepStencilOp, stencilZFail: THREE.KeepStencilOp, stencilZPass: THREE.KeepStencilOp });
+  mat.onBeforeCompile = sh => { sh.uniforms.uXPull = XRAY.pull; sh.vertexShader = 'uniform float uXPull;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  { float xl = length(mvPosition.xyz); mvPosition.xyz *= max(.05, 1. - uXPull / max(xl, 1e-3)); gl_Position = projectionMatrix * mvPosition; }'); };
+  mat.customProgramCacheKey = () => 'xrayPull1';
   const twins = [];
   rec.scene.traverse(o => { if (!o.isMesh || o.userData.xray) return;
     for (const m of [].concat(o.material)) { m.stencilWrite = true; m.stencilRef = 1; m.stencilFunc = THREE.AlwaysStencilFunc; m.stencilZPass = THREE.ReplaceStencilOp; }

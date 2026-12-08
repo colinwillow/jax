@@ -512,6 +512,19 @@ function surfAt(x, y, z) {
   if (y > .6) { SURFSND.why = 'high'; return 'concrete'; }
   const k = typeof gLotAt === 'function' ? gLotAt(x, z) : 0; SURFSND.why = 'ground';
   return k === 1 ? 'asphalt' : k === 2 || k === -1 ? 'concrete' : k === 3 ? 'dirt' : 'grass'; }
+// (1403, Colin on BUNNY BASIC: "her FEET SINK through the ground on some surfaces -- feet under the sidewalk") the street's SIDEWALK slabs are drawn SW.h (9 cm)
+// up but have no collider: every hero stood 9 cm into them. SURFACE LIFT: a short ray down onto the drawn street (01 SURFM) under her, every SLIFT.dt s or
+// SLIFT.step m moved (the merged street meshes are not cheap to cast), and her body is lifted by the drawn surface's height over her collider (eased; 0..SLIFT.max).
+// Only on the flat world near the ground, grounded. Perf PLAYER & MOVES: SURFACE LIFT (jax.slift).
+const SLIFT = { on: (() => { try { return localStorage.getItem('jax.slift') !== '0'; } catch (e) { return true; } })(), dt: .1, step: .1, max: .15, rate: 14, t: 0, tgt: 0, cur: 0, lx: 1e9, lz: 1e9, hits: 0 };
+function surfLift(P, dt) { if (!SLIFT.on || !SURFM.length || (typeof gravRound === 'function' && gravRound()) || P.pos.y > .6) { SLIFT.tgt = 0; }
+  else if (P.grounded) { SLIFT.t -= dt; if (SLIFT.t <= 0 || Math.hypot(P.pos.x - SLIFT.lx, P.pos.z - SLIFT.lz) > SLIFT.step) { SLIFT.t = SLIFT.dt; SLIFT.lx = P.pos.x; SLIFT.lz = P.pos.z;
+    _sfO.set(P.pos.x, P.pos.y + .5, P.pos.z); _sfRay.set(_sfO, _sfD); _sfRay.far = .5 + SLIFT.max + .05; const live = SURFM.filter(m => m.parent); if (live.length !== SURFM.length) { SURFM.length = 0; SURFM.push(...live); }
+    const h = _sfRay.intersectObjects(SURFM, false)[0]; SLIFT.tgt = h ? Math.max(0, Math.min(SLIFT.max, h.point.y - P.pos.y)) : 0; if (h) SLIFT.hits++; } }
+  SLIFT.cur += (SLIFT.tgt - SLIFT.cur) * (1 - Math.exp(-SLIFT.rate * dt)); return SLIFT.cur; }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'SURFACE LIFT ' + (SLIFT.on ? 'ON (feet on the drawn sidewalk) · ' + Math.round(SLIFT.cur * 100) + ' cm' : 'OFF (feet on the collider)'); lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SLIFT.on = !SLIFT.on; try { localStorage.setItem('jax.slift', SLIFT.on ? '1' : '0'); } catch (er) {} lb(); }); setInterval(() => { if (b.isConnected && b.offsetParent) lb(); }, 1000);
+  try { perfRow('PLAYER & MOVES', b); } catch (e) {} if (window.JAX) { window.JAX.SLIFT = SLIFT; window.JAX.SURFM = SURFM; } }, 0);
 // (build 810, his: "Let's do it!") PUDDLES: when it rains (WETU.uWet), a foot plant on the OPEN GROUND answers WATER where the ground shader paints a puddle --
 // the same field as 01 WETROUGH's 'pud' term (gHash / gNoise ported 1:1 to JS, float32-rounded like the GPU), weighted by uWet so a dry day never splashes.
 // (The road's wet shader is one even slick, no puddle pattern, so only the open ground puddles.) PUDDLE.at = the threshold on uWet * pud.

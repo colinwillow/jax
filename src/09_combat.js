@@ -942,7 +942,7 @@ function aimChest() {
      each swing. A long gun on her pose: the guard only for a STEEP barrel (its flat length short), up to 150 deg, corrected in two passes every frame, no ease. */
   const longFix = isLong() && P.posed && LGFIX.on, passes = longFix ? 2 : 1;
   for (let pass = 0; pass < passes; pass++) {
-    model.updateMatrixWorld(true); if (!(gripPis() && gripBarrel('Right', _a))) wrBarrel(wr, _a); /* the gun's barrel (the standard grip's, for pistols) */
+    model.updateMatrixWorld(true); if (isTube() && P.posedRpg && RPGHEAD.on) rpgTubeFromHand(wr, _a); /* (1403) the launcher's own tube (it rides the hand in her RPG pose) */ else if (!(gripPis() && gripBarrel('Right', _a))) wrBarrel(wr, _a); /* the gun's barrel (the standard grip's, for pistols) */
     const h = Math.atan2(_a.x, _a.z), hl = Math.hypot(_a.x, _a.z), back = longFix ? hl < .55 && Math.cos(h - P.yaw) < 0 : Math.cos(h - P.yaw) < 0;
     const err = hl < .3 || back ? 0 : Math.atan2(Math.sin(h - P.yaw), Math.cos(h - P.yaw)) * Math.min(1, (hl - .3) / .3); /* (862) a barrel tipped back over her head has a BACKWARD heading: never twist her round to it */ /* (build 520) a barrel near vertical (aiming steeply up / down) has no heading: no twist, rather than a +-180 flip */
     let fix; if (longFix) { fix = clamp(err, -2.6, 2.6); P.aimFix = pass === 0 ? fix : P.aimFix + fix; } else { P.aimFix = damp(P.aimFix || 0, clamp(err, -1.4, 1.4), 14, dt); fix = P.aimFix; } if (!isFinite(fix)) { fix = 0; P.aimFix = 0; }
@@ -982,6 +982,21 @@ function pisLine(dt) { const P = player, held = PISLINE.on && model && !selectin
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'PISTOL IN LINE ' + (PISLINE.on ? 'ON (held down: barrel along the forearm)' : 'OFF (the clip\'s wrist)') + ' · last fix ' + PISLINE.err + '°'; lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); PISLINE.on = !PISLINE.on; try { localStorage.setItem('jax.pisline', PISLINE.on ? '1' : '0'); } catch (er) {} lb(); }); setInterval(() => { if (b.isConnected && b.offsetParent) lb(); }, 1000);
   try { perfRow('PLAYER & MOVES', b); } catch (e) {} if (window.JAX) window.JAX.PISLINE = PISLINE; }, 0);
+// (1403, Colin on BUNNY BASIC: "the SEEKER RPG is held 90 deg to the LEFT while running, and sometimes while firing") while the launcher rides IN HER HAND
+// (running, the RPG pose: P.handK), its tube is the hand's turn x the mount -- a rig whose wrist rolls differently (her own Auto-Rig Pro rig) swung the tube
+// off her heading. RPG HEADING: after the aim layers, the hand turns about world up until the tube's heading is hers (pitch left as posed); faded out for a
+// steep tube (the down shot is placed by 10). Every hero. Perf PLAYER & MOVES: RPG HEADING (jax.rpghead).
+const RPGHEAD = { on: (() => { try { return localStorage.getItem('jax.rpghead') !== '0'; } catch (e) { return true; } })(), err: 0 };
+const _rhQ = new THREE.Quaternion(), _rhM = new THREE.Matrix4(), _rhP = new THREE.Vector3(), _rhS = new THREE.Vector3(), _rhT = new THREE.Vector3();
+function rpgTubeFromHand(wr, out) { wr.updateWorldMatrix(true, false); wr.getWorldQuaternion(_rhQ); if (gmStd() && HANDK.std) { HANDK.std.decompose(_rhP, _wq, _rhS); _rhQ.multiply(_wq); } else _rhQ.multiply(HANDK.q); return out.set(0, 0, 1).applyQuaternion(_rhQ); }
+function rpgHeading() { const P = player; RPGHEAD.err = 0; if (!RPGHEAD.on || !isTube() || !model || selecting || P.downT > 0 || !B.RightHand) return; const wr = handBone(); if (!wr) return;
+  const k = P.holdUp && !P.posedRpg ? 0 : 1; if (!k) return; /* only while it rides in her hand (10: P.handK's target) */
+  model.updateMatrixWorld(true); rpgTubeFromHand(wr, _rhT); const hl = Math.hypot(_rhT.x, _rhT.z); if (hl < .3) return;
+  const err = Math.atan2(Math.sin(Math.atan2(_rhT.x, _rhT.z) - P.yaw), Math.cos(Math.atan2(_rhT.x, _rhT.z) - P.yaw)); RPGHEAD.err = +(err * 57.3).toFixed(1);
+  _dq.setFromAxisAngle(_up, -err * clamp((hl - .3) / .3, 0, 1)); B.RightHand.getWorldQuaternion(_wq); B.RightHand.parent.getWorldQuaternion(_pq); B.RightHand.quaternion.copy(_pq.invert().multiply(_dq.multiply(_wq))); B.RightHand.updateMatrixWorld(true); }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'RPG HEADING ' + (RPGHEAD.on ? 'ON (the tube down her aim)' : 'OFF (the hand\'s own)') + ' · last fix ' + RPGHEAD.err + '°'; lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); RPGHEAD.on = !RPGHEAD.on; try { localStorage.setItem('jax.rpghead', RPGHEAD.on ? '1' : '0'); } catch (er) {} lb(); }); setInterval(() => { if (b.isConnected && b.offsetParent) lb(); }, 1000);
+  try { perfRow('PLAYER & MOVES', b); } catch (e) {} if (window.JAX) window.JAX.RPGHEAD = RPGHEAD; }, 0);
 // THE DOWN SHOT BENDS HER OVER (his, build 59: "bend her down at the three spine joints so she aims the RPG straight down"): measure the
 // held gun's barrel after the pose and pitch Spine / Spine1 / Spine2 a third each about her right axis until it points straight down
 function aimDown(wr, dt) {
