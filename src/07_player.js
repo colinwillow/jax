@@ -242,10 +242,10 @@ const CHARS = [
   // BUNNY BASE (his models/characters/bunny_bare_rigged.glb: 'an even more bare version of bunny ... where we'd start with every character'): the same pipeline as
   // BUNNY -> bunny_base.glb (391 KB). A DEV hero (dev: true): in the roster only with DEV UNLOCK ALL on (perf COSMETICS, then reload). Her own Tripo mesh (9586 verts,
   // her own UVs: BUNNY's skins do NOT line up on her), her own ARP rig: the same bones + A-pose, proportions within ~1-2% of BUNNY's (docs/CUSTOMIZATION.md).
-  { id: 'bunnybase', name: 'BUNNY BASE', /* (Colin wants to compare it: in the roster for everyone) */ dev: false, voice: 'cute', file: './models/characters/bunny_base.glb?v=' + BUILD, clipsFrom: 'cyber', leanFix: 0, poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.5, titleLift: 30, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
+  { id: 'bunnybase', name: 'BUNNY BASE', /* (Colin wants to compare it: in the roster for everyone) */ dev: false, danceArm: [18, 18], /* (1345: her lowered hand cut her thigh on the title) BUNNY's measured spread: the same body */ voice: 'cute', file: './models/characters/bunny_base.glb?v=' + BUILD, clipsFrom: 'cyber', leanFix: 0, poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.5, titleLift: 30, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
   // BUNNY MIX (the SEGMENT SWAP prototype, docs/CUSTOMIZATION.md): BUNNY BASE with BUNNY's robotic RIGHT FOREARM swapped in (tools/fx -> work: segswap.mjs: the base's
   // forearm-R triangles cut by dominant bone, the donor's re-seated into the base's bind space bone by bone, skinned to her skeleton; its own material = 2 draws). DEV hero.
-  { id: 'bunnymix', name: 'BUNNY MIX', dev: true, voice: 'cute', file: './models/characters/bunny_mix.glb?v=' + BUILD, clipsFrom: 'cyber', leanFix: 0, poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.5, titleLift: 30, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
+  { id: 'bunnymix', name: 'BUNNY MIX', dev: true, danceArm: [18, 18], /* (1345) BUNNY's measured title spread: the same body */ voice: 'cute', file: './models/characters/bunny_mix.glb?v=' + BUILD, clipsFrom: 'cyber', leanFix: 0, poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.5, titleLift: 30, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
 ].filter(c => !c.hidden && (!c.dev || (typeof COS !== 'undefined' && COS.dev)));   /* (BUNNY BASE) a dev hero: only with DEV UNLOCK ALL */
 // RETARGET (build 628): clips authored on one mixamorig skeleton played on another. Per bone, with R = the rest WORLD (model-space) rotation:
 // the target's world rotation follows the source's world delta from rest -- Wt = Ws * Rs^-1 * Rt -- which, through the chain, is a purely LOCAL
@@ -340,17 +340,20 @@ function danceArms(rec, c, deg) { rec.scene.updateMatrixWorld(true); const qi = 
 // wrist cocked back -- on her the free hand hid in her thigh until danceArm 18 brought it out. def.danceRelax ['Left'|'Right']: that hand's finger tracks
 // become ONE relaxed curl (DRELAX.curl deg per joint, about the knuckle line in each finger's own rest frame, the way that closes toward the thumb) and its
 // wrist track is pulled DRELAX.wrist of the way back to the straight (rest) wrist. Only the title dance; the gun hand keeps its clip.
-const DRELAX = { curl: [25, 35, 25], wrist: .5 };
-function danceRelax(rec, c, sides) { const sc = rec.scene, keep = rec.restLocal.map(([b]) => [b.quaternion.clone(), b.position.clone()]);
+/* (Colin on 1345, BUNNY BASE: the off hand is "a kinked alien / raptor claw" on the title + in the grenade throw) DEFAULT for every hero now: the title dance's
+   free (left) hand relaxed (def.danceRelax: false opts out), and the THROW clip's off hand OPEN (DRELAX.open: a guiding hand) -- the retargeted finger tracks
+   (clipsFrom heroes wear another rig's fingers) kink on a body whose finger bones rest differently */
+const DRELAX = { curl: [25, 35, 25], wrist: .5, open: [8, 12, 8], openWrist: .35 };
+function danceRelax(rec, c, sides, curl = DRELAX.curl, wristK = DRELAX.wrist) { const sc = rec.scene, keep = rec.restLocal.map(([b]) => [b.quaternion.clone(), b.position.clone()]);
   for (const [b, q, p] of rec.restLocal) { b.quaternion.copy(q); b.position.copy(p); } sc.updateMatrixWorld(true);
   try { const B = n => { let r = null; sc.traverse(o => { if (!r && o.isBone && o.name.endsWith(n)) r = o; }); return r; }, W = o => o.getWorldPosition(new THREE.Vector3());
     for (const S of sides) { const hand = B(S + 'Hand'), i1 = B(S + 'HandIndex1'), p1 = B(S + 'HandPinky1'), th = B(S + 'HandThumb1'); if (!hand || !i1 || !p1 || !th) continue;
       const knuck = W(i1).sub(W(p1)).normalize(), thumb = W(th);
       for (const f of ['Index', 'Middle', 'Ring', 'Pinky']) { let sgn = 0; for (let j = 1; j <= 3; j++) { const b = B(S + 'Hand' + f + j); if (!b) continue; const tr = c.tracks.find(t => t.name === b.name + '.quaternion'); if (!tr) continue;
-        const wq = b.getWorldQuaternion(new THREE.Quaternion()), ax = knuck.clone().applyQuaternion(wq.clone().invert()).normalize(), ang = DRELAX.curl[j - 1] * Math.PI / 180;
+        const wq = b.getWorldQuaternion(new THREE.Quaternion()), ax = knuck.clone().applyQuaternion(wq.clone().invert()).normalize(), ang = curl[j - 1] * Math.PI / 180;
         const tip = (b.children.find(o => o.isBone) || b), t0 = W(tip), pv = W(b), best = [1, -1].map(sg => { const q = new THREE.Quaternion().setFromAxisAngle(knuck, sg * ang); return [sg, t0.clone().sub(pv).applyQuaternion(q).add(pv).distanceTo(thumb)]; }).sort((x, y) => x[1] - y[1])[0][0]; if (!sgn) sgn = best;   /* the finger's first joint decides its curl way: the tip joint has no child to measure */
         const r = b.quaternion.clone().multiply(new THREE.Quaternion().setFromAxisAngle(ax, sgn * ang)); for (let k = 0; k < tr.values.length; k += 4) r.toArray(tr.values, k); } }
-      const ht = c.tracks.find(t => t.name === hand.name + '.quaternion'); if (ht) { const q = new THREE.Quaternion(); for (let k = 0; k < ht.values.length; k += 4) { q.fromArray(ht.values, k).slerp(hand.quaternion, DRELAX.wrist).toArray(ht.values, k); } } } }
+      const ht = c.tracks.find(t => t.name === hand.name + '.quaternion'); if (ht) { const q = new THREE.Quaternion(); for (let k = 0; k < ht.values.length; k += 4) { q.fromArray(ht.values, k).slerp(hand.quaternion, wristK).toArray(ht.values, k); } } } }
   finally { rec.restLocal.forEach(([b], i) => { b.quaternion.copy(keep[i][0]); b.position.copy(keep[i][1]); }); sc.updateMatrixWorld(true); } }
 // (CYANIDE ROBE) ARM SPREAD IN EVERY CLIP: def.armOut [left, right] (deg) -- a hero whose sleeves / cuffs are bulkier than the clips' owner clips her
 // forearms into her belt; each upper arm is turned OUT as danceArms does (about the shoulder's rest forward axis), faded by how far the arm HANGS
@@ -416,7 +419,7 @@ function danceAttach(rec) { danceSrc().then(D => { if (!D || !rec.restLocal || r
   const keep = rec.restLocal.map(([b]) => [b.quaternion.clone(), b.position.clone()]); for (const [b, q, p] of rec.restLocal) { b.quaternion.copy(q); b.position.copy(p); } // her REST for the retarget's rest map
   let c; try { c = retargetClips(D.rig, [D.clip], rec.scene, { lean: rec.def.leanFix || 0 })[0]; } finally { rec.restLocal.forEach(([b], i) => { b.quaternion.copy(keep[i][0]); b.position.copy(keep[i][1]); }); rec.scene.updateMatrixWorld(true); }
   c.tracks = c.tracks.filter(t => !!rec.scene.getObjectByName(t.name.slice(0, t.name.lastIndexOf('.'))));
-  rec.danceRaw = c.clone(); if (rec.def.danceArm) danceArms(rec, c, rec.def.danceArm); if (rec.def.danceRelax) danceRelax(rec, c, rec.def.danceRelax); /* (BUNNY) the free hand: relaxed fingers + a calm wrist */
+  rec.danceRaw = c.clone(); if (rec.def.danceArm) danceArms(rec, c, rec.def.danceArm); if (rec.def.danceRelax !== false) danceRelax(rec, c, rec.def.danceRelax || ['Left']); /* (BUNNY; 1345: every hero) the free hand: relaxed fingers + a calm wrist */
   danceGround(rec, c);
   const half = (keepLo, tag) => { const h = c.clone(); h.name = c.name + tag; h.tracks = h.tracks.filter(t => keepLo(LOWER.test(t.name))); return h; };
   const pair = { lo: rec.mixer.clipAction(half(lo => lo, '|lo')), up: rec.mixer.clipAction(half(lo => !lo, '|up')) };
@@ -1416,6 +1419,7 @@ function loadChar1(def, srcRec) {
       for (const c of own) if (c) { pg.animations = pg.animations.filter(a => a.name !== c.name).concat(seamBlend(c, BLEND.seamIdle)); (rec.loopPose = rec.loopPose || {})[c.name] = true; } // (build 639, his: 'when you press fire he SHRINKS, really flat'): her stance poses carry HER bones' translations -- on his cm-unit bones every bone collapsed to ~1/50; retargeted like the clips (rotations only)
       for (const c of pg.animations) {
         c.tracks = c.tracks.filter(t => !/Hips\.position$/.test(t.name) && !(gmStd() && /weapon_(root|tip)/.test(t.name)) && !!rec.scene.getObjectByName(t.name.slice(0, t.name.lastIndexOf('.')))); /* (build 628) only bones this rig has (ROBOTHEAD wears her poses: no ribbons) */
+        if (c.name === 'throw' && rec.restLocal) try { danceRelax(rec, c, ['Left'], DRELAX.open, DRELAX.openWrist); } catch (e) {} /* (1345) the throw's off hand: OPEN, a guiding hand (every hero) */
         const half = (keep, tag) => { const h = c.clone(); h.name = c.name + tag; h.tracks = h.tracks.filter(t => keep(LOWER.test(t.name))); return h; };
         const pair = { lo: rec.mixer.clipAction(half(lo => lo, '|lo')), up: rec.mixer.clipAction(half(lo => !lo, '|up')) };
         for (const a of [pair.lo, pair.up]) { a.play(); a.setEffectiveWeight(0); a.timeScale = 0; }
