@@ -306,8 +306,8 @@ const TBD = { on: (() => { try { return localStorage.getItem('jax.tbd') !== '0';
   // file, [bearing, dist m, y m (centre; 'G' = standing on the horizon floor), size m (longest side), yaw, tilt x, tilt z], move ({ sp: m/s round her } for ships)
   rows: [
     /* (his: 'a thing in the sky ... looks like the top platform on the ceiling [of the select screen] ... part of it's not solid ... almost a flying saucer') the
-       ceiling_machine islands are OUT of the play sky (off: never loaded) until he makes proper saucer models */
-    { f: 'ceiling_machine', off: true, at: [[-.55, 262, 96, 74, .4, 0, .05], [2.62, 305, 132, 98, 2.1, 0, -.06], [1.68, 222, 72, 46, -.8, 0, .08], [-2.35, 285, 150, 60, 1.2, 0, 0]] },
+       (1422, his: that one he did NOT mind -- the underside faces down, the cables read; restored) */
+    { f: 'ceiling_machine', at: [[-.55, 262, 96, 74, .4, 0, .05], [2.62, 305, 132, 98, 2.1, 0, -.06], [1.68, 222, 72, 46, -.8, 0, .08], [-2.35, 285, 150, 60, 1.2, 0, 0]] },
     { f: 'platform_machine', at: [[.28, 204, 58, 40, .9, .06, 0], [-1.62, 244, 86, 56, -.3, -.05, .04], [3.02, 282, 108, 62, 1.9, 0, .05], [1.05, 176, 44, 28, 0, .1, 0]] },
     { f: 'portal', at: [[.92, 298, 'G', 112, Math.PI, 0, 0], [-2.18, 338, 'G', 145, Math.PI, 0, 0]] },
     { f: 'cyber_ring', at: [[-1.02, 332, 120, 125, .3, .5, .2], [2.22, 252, 92, 72, -.4, -.3, .55], [-.12, 360, 170, 150, .1, 1.2, 0]] },
