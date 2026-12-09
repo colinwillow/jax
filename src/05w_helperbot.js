@@ -13,7 +13,7 @@
 //   the claws opening / closing a little, the head looking around now and then, the antenna lagging the bob.
 const HB = { on: /[?&]sb=robot\b/.test(location.search) || (() => { try { return localStorage.getItem('jax.hbdev') === '1'; } catch (e) { return false; } })(), file: 'models/powerups/helper_robot_01.glb',
   light: (() => { try { return localStorage.getItem('jax.hblight') !== '0'; } catch (e) { return true; } })(), face: (() => { try { return localStorage.getItem('jax.hbface') || 'happy'; } catch (e) { return 'happy'; } })(),
-  faces: null, g: null, loading: false, t: 0, bones: {}, rest: {}, look: { y: 0, p: 0, ty: 0, tp: 0, t: 1.5 }, err: 0, hover: 1.35 };
+  faces: null, g: null, loading: false, t: 0, bones: {}, rest: {}, look: { y: 0, p: 0, ty: 0, tp: 0, t: 1.5 }, err: 0, hover: 1.35, pinkK: .4, glowDay: .8, glowNight: 2.6 };
 /* (Dec 9, his: "generic symbols like alert, searching, warning ... on his face") the faces: HAPPY (his ^ ^), NEUTRAL, TALKING (equaliser bars), EXCITED (^ ^
    chevrons), ALERT (!), SEARCHING (a turning reticle), THINKING (three dots in turn), DIRECTING (>>> marching), WARNING (a pink triangle !), SURPRISED (O o).
    Animated ones (t = seconds) are redrawn ~10 x a second, the strip only. */
@@ -47,8 +47,13 @@ function hbPaint() { const M = HB.mat, img = HB.img; if (!M || !img) return; con
   if (!HB.cv) { HB.cv = document.createElement('canvas'); HB.cv.width = W; HB.cv.height = H; HB.ev = document.createElement('canvas'); HB.ev.width = W; HB.ev.height = H; }
   const g = HB.cv.getContext('2d'); g.drawImage(img, 0, 0, W, H); hbFaceDraw(g, 0, 1027 * k, 512 * k, 250 * k, HB.face, HB.t || 0);
   const d = g.getImageData(0, 0, W, H), e = HB.ev.getContext('2d'), o = e.createImageData(W, H), a = d.data, b = o.data;
-  for (let i = 0; i < a.length; i += 4) { const r = a[i], gg = a[i + 1], bb = a[i + 2], cy = bb > 120 && gg > 110 && r < 150 && bb > r + 50; const pk = r > 200 && bb > 120 && gg < 110;   /* cyan (+ the antenna's pink tip a little) */
-    b[i] = cy ? r : pk ? r * .35 : 0; b[i + 1] = cy ? gg : pk ? gg * .35 : 0; b[i + 2] = cy ? bb : pk ? bb * .35 : 0; b[i + 3] = 255; }
+  /* (Dec 9, his: "thorough glowing bits") by HUE, soft: cyan / teal (the screen, the eye lens, the canisters, the thruster ring, the antenna tube, the
+     vents) glow in full by their brightness; the bright PINK accents (claw tips, the antenna tip, the triangles, the stripes) glow at HB.pinkK */
+  for (let i = 0; i < a.length; i += 4) { const r = a[i] / 255, gg = a[i + 1] / 255, bb = a[i + 2] / 255, mx = Math.max(r, gg, bb), mn = Math.min(r, gg, bb), dd = mx - mn, sat = mx > 0 ? dd / mx : 0; let k = 0;
+    if (dd > 1e-3) { let h = mx === r ? ((gg - bb) / dd) % 6 : mx === gg ? (bb - r) / dd + 2 : (r - gg) / dd + 4; h *= 60; if (h < 0) h += 360;
+      if (h >= 160 && h <= 205 && sat > .35 && mx > .28) k = Math.min(1, (mx - .28) / .5) * Math.min(1, (sat - .35) / .3);
+      else if (h >= 300 && h <= 345 && sat > .55 && mx > .6) k = Math.min(1, (mx - .6) / .3) * HB.pinkK; }
+    b[i] = a[i] * k; b[i + 1] = a[i + 1] * k; b[i + 2] = a[i + 2] * k; b[i + 3] = 255; }
   e.putImageData(o, 0, 0);
   if (!HB.tex) { HB.tex = new THREE.CanvasTexture(HB.cv); HB.etex = new THREE.CanvasTexture(HB.ev); for (const t of [HB.tex, HB.etex]) { t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4; } M.map = HB.tex; M.emissiveMap = HB.etex; M.emissive = new THREE.Color(1, 1, 1); M.needsUpdate = true; }
   else { HB.tex.needsUpdate = true; HB.etex.needsUpdate = true; } }
@@ -92,7 +97,7 @@ function hbTick(dt) { if (!HB.on) { if (HB.g) { HB.g.visible = false; HB.pool.vi
   const L = HB.look; if ((L.t -= dt) <= 0) { L.t = rand(2.2, 5); L.ty = Math.random() < .3 ? 0 : rand(-.9, .9); L.tp = rand(-.25, .18); }
   L.y = damp(L.y, L.ty, 3.2, dt); L.p = damp(L.p, L.tp, 3.2, dt); hbRot('head', L.p, L.y, 0); hbRot('antenna', Math.sin(t * 1.6 - 1.3) * .08, 0, Math.sin(t * 1.1 - 1.6) * .1);
   // glow: brighter at night; the shimmer + the ground ring
-  const night = typeof TIME !== 'undefined' ? Math.max(TIME.f || 0, (TIME.e || 0) * .6) : 0; HB.mat.emissiveIntensity = .45 + 1.6 * night;
+  const night = typeof TIME !== 'undefined' ? Math.max(TIME.f || 0, (TIME.e || 0) * .6) : 0; HB.mat.emissiveIntensity = HB.glowDay + (HB.glowNight - HB.glowDay) * night;
   for (const m of HB.shim) m.material.uniforms.uT.value = t;
   if (HB_ANIM.has(HB.face) && (HB.faceT = (HB.faceT || 0) - dt) <= 0) { HB.faceT = .1; hbFaceStrip(t); }   /* the animated faces, ~10 Hz, the strip only */
   HB.g.updateMatrixWorld(true); const rp = B.root.getWorldPosition(_hbV), gy = groundUnder(rp.x, rp.z, rp.y); HB.pool.position.set(rp.x, gy + .03, rp.z); const hgt = Math.max(.2, rp.y - gy); HB.pool.scale.setScalar(.7 + hgt * .35); HB.pool.material.opacity = clamp(1.1 - hgt * .35, .15, .9) * (.75 + .25 * Math.sin(t * 9)); }

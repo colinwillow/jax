@@ -22,3 +22,8 @@ FACES, pass 2 (his: "generic symbols like alert, searching, warning ... on his f
 ALERT (!), SEARCHING (a turning reticle), THINKING (three dots in turn), DIRECTING (>>> marching), WARNING (a pink blinking triangle !), SURPRISED (O o).
 The animated ones redraw ~10 x a second, the face strip only (its glow too). Perf ROBOT FACE cycles all ten; JAX.hb.face('warning') etc. sets one.
 frame: helper_robot_faces_all.png (a still of each).
+
+GLOW, pass 2 (his: "thorough glowing bits ... his light and parts of his texture glow"): the glow mask is now by HUE, soft: every cyan / teal bit (screen face,
+eye lens, thruster ring, antenna tube, the vents, the canister glass) glows by its brightness (was: only the brightest cyan, 2 % of the map -> 3.2 %), and the
+bright PINK accents (claw tips, antenna tip, triangles, stripes) glow at 0.4 (7.7 % of the map). Glow 0.8 by day (was 0.45), up to 2.6 at night (was ~2).
+The head light stays ON by default (ROBOT HEAD LIGHT). frame: helper_robot_glow.png (day front / 3/4, night front / 3/4, night head light + its pool; studio, no bloom).
