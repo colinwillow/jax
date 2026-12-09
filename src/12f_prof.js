@@ -314,3 +314,5 @@ setInterval(() => { try { if (selecting) return;
   catch (e) { console.warn('[setmerge]', e); } }, 1000);
 setTimeout(() => { if (window.JAX) window.JAX.SETM = SETM; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'SET MERGE: ' + (SETM.on ? 'ON (' + SETM.merged + ' merges, ~' + SETM.saved + ' draws saved; ' + SETM.undone + ' undone)' : 'OFF (every part its own draw)'); lb(); setInterval(lb, 3000);
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SETM.on = !SETM.on; lb(); try { localStorage.setItem('jax.setm', SETM.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
+// (1430) back on the title from play (QUIT): the title watch again (00 MEMSAFE: 'title' until the tab hides or START)
+setTimeout(() => { try { pmQuit = (f => function () { try { MEMSAFE.mark('title'); } catch (e) {} return f.apply(this, arguments); })(pmQuit); } catch (e) {} }, 0);

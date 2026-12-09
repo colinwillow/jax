@@ -81,7 +81,7 @@ const NET = { url: 'wss://robits-server.onrender.com', prefix: 'CY-', hz: 15, de
 /* BOT PLAYERS (12_bots.js): declared here, early, because the shot / blade / blast / KO hooks (03 / 04 / 09) read it -- a const read before its declaration = a blank page */
 const SLOW = { t: 0, k: .3 }; /* (12b) the death's slow-motion beat: real seconds left + the time scale -- read by 10's loop */
 const BOT = { n: 0, match: null, list: [], bul: [], diff: 'medium', youTeam: 0, youK: 0, youD: 0, shooter: null, lastBy: null, lastByT: 0, err: '' };
-const BUILD = 1431; // (build 179) the game is CYANIDE (his working title + her name)
+const BUILD = 1432; // (build 179) the game is CYANIDE (his working title + her name)
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -124,7 +124,12 @@ function memRelease(t) { if (!MEMREL.on || !MEMSAFE.cap || !t || !t.userData || 
 { const D = Object.getOwnPropertyDescriptor(THREE.Texture.prototype, 'onUpdate'); if (!D || D.configurable !== false) Object.defineProperty(THREE.Texture.prototype, 'onUpdate', { configurable: true,
     get() { const own = this._onUpd; return own ? function (t) { try { own.call(this, t); } finally { memRelease(t); } } : memRelease; }, set(v) { this._onUpd = v; } }); }
 if (MEMSAFE.low) renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
-setTimeout(() => { try { if (localStorage.getItem('jax.alive') === 'boot') MEMSAFE.mark('ok'); } catch (e) {} }, 15000); /* the boot + title ran 15 s clean */
+/* (1430, his 2nd "A problem repeatedly occurred" on 1429 -- maybe on the title / select) the TITLE + SELECT are watched too: the mark stays 'title' while she is
+   on them (was 'ok' 15 s after boot: a death while browsing heroes never fell back to LOW). Hidden tab = 'ok' (iOS evicting a background tab is not our crash);
+   shown again on the title = 'title' again. In play the START watch (08) takes over. */
+setTimeout(() => { try { if (localStorage.getItem('jax.alive') === 'boot') MEMSAFE.mark('title'); } catch (e) {} }, 15000);
+document.addEventListener('visibilitychange', () => { try { const a = localStorage.getItem('jax.alive'); if (document.hidden) { if (a === 'title' || a === 'boot') { MEMSAFE.hidT = a; MEMSAFE.mark('ok'); } }
+  else if (MEMSAFE.hidT && a === 'ok' && typeof selecting !== 'undefined' && selecting) { MEMSAFE.mark(MEMSAFE.hidT); MEMSAFE.hidT = null; } } catch (e) {} });
 addEventListener('pagehide', () => MEMSAFE.mark('ok')); /* a normal close / reload is not a crash (a killed tab never fires this) */
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
