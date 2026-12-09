@@ -12,7 +12,10 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 const ACCT = '4e7cb4e14c712eaf3083f8de4bb671cc', BUCKET = 'cyanide-site';
 const API = `https://api.cloudflare.com/client/v4/accounts/${ACCT}/r2/buckets/${BUCKET}/objects/`;
-const STATE = '_deploy/manifest.json';
+// CF_PREFIX=old/ (+ CF_SHA=<commit>): publish that commit UNDER a sub-path (https://cyanide-game.pages.dev/old/) with its own manifest, never touching the live
+// root -- for A/B against an older build (1446: the pre-perf 1412). The game builds every URL from its own page, so a sub-path works.
+const PREFIX = (process.env.CF_PREFIX || '').replace(/^\/+/, '').replace(/([^/])$/, '$1/');
+const STATE = PREFIX ? '_deploy/manifest_' + PREFIX.replace(/\W/g, '_') + '.json' : '_deploy/manifest.json';
 const sh = (c, o = {}) => execSync(c, { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'], ...o });
 const MIME = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', mjs: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8',
   json: 'application/json', webmanifest: 'application/manifest+json', txt: 'text/plain; charset=utf-8', svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg',
@@ -46,20 +49,22 @@ for (let i = 0; i < 4 && old === null; i++) { const raw = (() => { try { return 
   const code = raw.slice(raw.lastIndexOf('\n') + 1), body = raw.slice(0, raw.lastIndexOf('\n'));
   if (code === '200') { try { old = JSON.parse(body); } catch (e) {} } else if (code === '404') old = { files: {}, build: 0 }; }
 if (old === null) { console.error('cfdeploy: could not read the live manifest -- aborting (nothing changed)'); process.exit(1); }
-if (old.build > build) { console.log(`cfdeploy: live is build ${old.build}, this is ${build} -- older, skipping`); process.exit(0); }
+if (!PREFIX && old.build > build) { console.log(`cfdeploy: live is build ${old.build}, this is ${build} -- older, skipping`); process.exit(0); }
 const want = Object.fromEntries(tree.map(f => [f.path, f.sha]));
 const changed = tree.filter(f => old.files[f.path] !== f.sha), gone = Object.keys(old.files).filter(p => !(p in want));
 const tmp = mkdtempSync(join(tmpdir(), 'cfd-'));
 const send = async f => { const ext = (f.path.split('.').pop() || '').toLowerCase(), body = execSync(`git cat-file blob ${f.sha}`, { maxBuffer: 1 << 28 });
   const hd = { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': FRESH.test(f.path) ? 'no-cache' : 'public, max-age=31536000' };
   let data = body; if (GZ.test(f.path)) { data = gzipSync(body, { level: 9 }); hd['Content-Encoding'] = 'gzip'; }
-  const file = join(tmp, f.sha); writeFileSync(file, data); await put(f.path, file, hd); };
+  const file = join(tmp, f.sha); writeFileSync(file, data); await put(PREFIX + f.path, file, hd); };
 const rest = changed.filter(f => f.path !== 'index.html'), idx = changed.find(f => f.path === 'index.html');
 console.log(`cfdeploy: build ${build} (${head.slice(0, 7)}) -- ${changed.length} changed, ${gone.length} removed, ${tree.length} shipped`);
-let done = 0; const N = 8;
-await Promise.all(Array.from({ length: N }, async (_, w) => { for (let i = w; i < rest.length; i += N) { await send(rest[i]); if (++done % 25 === 0) console.log(`  ${done}/${rest.length}`); } }));
+let done = 0; const N = 8, failed = [];
+await Promise.all(Array.from({ length: N }, async (_, w) => { for (let i = w; i < rest.length; i += N) { try { await send(rest[i]); } catch (e) { failed.push(rest[i]); } if (++done % 25 === 0) console.log(`  ${done}/${rest.length}`); } }));
+/* (1446) a file that failed its 5 tries goes again at the end, one at a time; still failing = abort before the page / manifest (nothing half-live) */
+for (const f of failed) { try { await send(f); } catch (e) { console.error('cfdeploy: upload failed twice:', f.path, '-- aborting (the page and manifest were NOT updated)'); process.exit(1); } }
 if (idx) await send(idx);     // the page LAST
-for (const p of gone) await del(p);
+for (const p of gone) await del(PREFIX + p);
 const man = join(tmp, 'manifest.json'); writeFileSync(man, JSON.stringify({ build, head, files: want, at: new Date().toISOString() }));
 await put(STATE, man, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' });
-console.log(`cfdeploy: LIVE build ${build} -> https://cyanide-game.pages.dev/  (raw: https://pub-9582693077174c449e85840dbbdc6d85.r2.dev/index.html)`);
+console.log(`cfdeploy: ${PREFIX ? 'SIDE' : 'LIVE'} build ${build} -> https://cyanide-game.pages.dev/${PREFIX}  (raw: https://pub-9582693077174c449e85840dbbdc6d85.r2.dev/index.html)`);

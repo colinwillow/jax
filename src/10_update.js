@@ -655,24 +655,27 @@ async function warmTitleAsync() { const t0 = performance.now(), ph = TWARM.ph = 
   TWARM.ms = Math.round(performance.now() - t0); console.log('[warm title async] programs', renderer.info.programs.length, TWARM.ms + ' ms'); }
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'TITLE WARM ' + (TWARM.async ? 'ASYNC (compileAsync)' : 'SYNC (old)'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TWARM.async = !TWARM.async; try { localStorage.setItem('jax.twarm', TWARM.async ? 'ASYNC' : 'SYNC'); } catch (er) {} l(); }); perfRow('DEBUG', b); }, 0);
+/* (1446) LOW: the core SFX decode AFTER spawn, one at a time (was all at once at the start of the play load -- the load-time peak his phone died in) */
+function sfxAfterSpawn() { const iv = setInterval(() => { if (selecting || (typeof WARMUP !== 'undefined' && WARMUP.hold)) return; clearInterval(iv); let L = []; try { L = (typeof sndHot === 'function' ? sndHot() : Object.keys(SNDRAW)).filter(n => SNDRAW[n] && !SND[n]); } catch (e) {}
+  let i = 0; const st = setInterval(() => { if (i >= L.length) { clearInterval(st); return; } try { sndGet(L[i++]); } catch (e) {} }, 120); }, 500); }
 function warmAll() {
   giSweep(scene);
-  const t0 = performance.now(), shown = [], tmp = new THREE.Group();
+  const t0 = performance.now(), shown = [], tmp = new THREE.Group(), WST = !(LOADLEAN.on && MEMSAFE.low && !selecting); /* (1446) LOW: the title stage is not warmed during the play load */
   tmp.position.copy(camera.position).addScaledVector(camera.getWorldDirection(new THREE.Vector3()), 6);
   const r = new THREE.Group(); r.add(new THREE.Mesh(rocketGeo, rocketMat), new THREE.Mesh(noseGeo, noseMat)); tmp.add(r);
   const nd = new THREE.Mesh(nadeGeo, nadeMat); nd.position.x = 1; tmp.add(nd, new THREE.Mesh(new THREE.SphereGeometry(.035, 6, 4), nadeLed));
   scene.add(tmp);
   const showAll = root => root.traverse(o => { if (!o.visible && !o.isLight) { o.visible = true; shown.push(o); } });   /* never a hidden LIGHT: that compiled every material once more for a light set play never uses */
-  showAll(scene); showAll(stage);
+  showAll(scene); if (WST) showAll(stage);
   const dc = debMesh.count, rc = rainMesh.count; debMesh.count = Math.max(1, dc); rainMesh.count = Math.max(1, rc);
   const dbx = WARMUP.on ? warmDebris() : null; /* (1059) every block family's falling-debris meshes (own + Rapier), one instance each */
   /* (1059) ...and EVERY instanced mesh that sits at count 0 until its first use (flying chunks 09b, wall-run fx 07b, ring marks 03c ...): a count-0 mesh draws
      nothing, so it never compiled here -- it did on the first blast in play. One instance for this frame. */
-  const z0 = []; if (WARMUP.on) for (const root of [scene, stage]) root.traverse(o => { if (o.isInstancedMesh && o.count === 0 && o.instanceMatrix.count > 0) { o.count = 1; z0.push(o); } });
-  warpSweep(); /* GRID WARP (03b): patched before the compile */ kSweep(scene); kSweep(stage); try { ehitSweep(); accentSweep(true); } catch (e) {} giSweep(scene);
+  const z0 = []; if (WARMUP.on) for (const root of (WST ? [scene, stage] : [scene])) root.traverse(o => { if (o.isInstancedMesh && o.count === 0 && o.instanceMatrix.count > 0) { o.count = 1; z0.push(o); } });
+  warpSweep(); /* GRID WARP (03b): patched before the compile */ kSweep(scene); if (WST) kSweep(stage); try { ehitSweep(); accentSweep(true); } catch (e) {} giSweep(scene);
   // (frame-rate pass) un-culled for this one frame: everything off screen / outside the shadow box compiles its program AND its shadow-depth program too
-  const culled = []; for (const root of [scene, stage]) root.traverse(o => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.frustumCulled) { o.frustumCulled = false; culled.push(o); } });
-  try { postDraw(renderer, scene, camera); renderer.render(scene, camera); postDraw(renderer, stage, camera); renderer.render(stage, camera); } catch (e) { console.warn('warm', e); }
+  const culled = []; for (const root of (WST ? [scene, stage] : [scene])) root.traverse(o => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.frustumCulled) { o.frustumCulled = false; culled.push(o); } });
+  try { postDraw(renderer, scene, camera); renderer.render(scene, camera); if (WST) { postDraw(renderer, stage, camera); renderer.render(stage, camera); } } catch (e) { console.warn('warm', e); }
   /* (1059) and the LOOK path's variants (a render target = linear, no tone map) for everything shown, compiled outright: measured, a count-0 mesh (the flying
      chunks) still came out of this frame with only its canvas variant, and compiled its look variant on the first blast in play */
   if (WARMUP.on) try { if (!WARMUP.rt) WARMUP.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }); const pv = renderer.getRenderTarget(); renderer.setRenderTarget(WARMUP.rt); renderer.compile(scene, camera); renderer.setRenderTarget(pv); } catch (e) { console.warn('warm rt', e); }
@@ -798,14 +801,14 @@ function playLoad() { if (PLOAD.on) return; PLOAD.on = true;
   const wuIv = WU ? setInterval(() => { try { if (NET.on && WARMUP.hold) netEv('wu', { on: 1 }); } catch (e) {} }, 2000) : 0; /* (online) said again while it runs: the room may connect after START */
   (async () => {
     const shown = [], culled = [];
-    if (WU) { WARMUP.noDraw = true; try { await wuSounds(); } finally { WARMUP.noDraw = false; } } else try { for (const n of (typeof sndHot === 'function' ? sndHot() : Object.keys(SNDRAW))) if (SNDRAW[n]) sndGet(n); } catch (e) {} /* every SFX decoded now, not on its first play (1059: a few a frame) */
+    bbStep('sounds'); if (LOADLEAN.on && MEMSAFE.low) sfxAfterSpawn(); else if (WU) { WARMUP.noDraw = true; try { await wuSounds(); } finally { WARMUP.noDraw = false; } } else try { for (const n of (typeof sndHot === 'function' ? sndHot() : Object.keys(SNDRAW))) if (SNDRAW[n]) sndGet(n); } catch (e) {} /* every SFX decoded now, not on its first play (1059: a few a frame) */
     try { await frame(); await frame();
       /* (hitch hunt, his 707: "immediately when the enemies show up there's a hitch... maybe an enemy type I haven't seen") the boot-time spawns (robot
          1.5 s, kasas 2.2, wasps 2.6, flyers 3 s) land BEFORE the warm-up, and every lazily loaded enemy / drop model is fetched now and kept where its
          spawn code looks (so its first spawn neither loads, parses, uploads nor compiles in play); a clone of each joins the warm pass below */
       while (performance.now() - PLOAD.boot < 3600) await wait(100);
       /* a spawn's own model load still in flight would land AFTER ours and replace the warmed model (new textures = uploads at the next spawn): wait for it */
-      { const tq = performance.now(); while ((spawnWasp.q || FLYER.loading) && performance.now() - tq < 8000) await wait(100); } setP(.2);
+      bbStep('enemies'); { const tq = performance.now(); while ((spawnWasp.q || FLYER.loading) && performance.now() - tq < 8000) await wait(100); } setP(.2); bbStep('models');
       const get = f => new Promise(res => { const t = setTimeout(() => res(null), 9000); gltfLoader.load(f + '?v=' + BUILD, g => { clearTimeout(t); res(g); }, undefined, () => { clearTimeout(t); res(null); }); });
       const want = [['wasp', () => WASPGLB, g => { WASPGLB = g; }, WASP.file], ['flyer', () => FLYGLB, g => { flyPrep(g); FLYGLB = g; }, FLYER.file], ['robot', () => ROBOGLB, g => { ROBOGLB = g; }, ROBOT.file],
         ['kasa', () => KASAGLB, g => { KASAGLB = g; }, KASA.file], ['green', () => GREENGLB, g => { GREENGLB = g; }, GREENP.file]];
@@ -837,10 +840,10 @@ function playLoad() { if (PLOAD.on) return; PLOAD.on = true;
       { const box = new THREE.BoxGeometry(.1, .1, .1); box.userData.zooOwn = 1; const _zb = box, seenM = new Set(); for (const c of [...zoo.children]) if (c.userData.zooEnemy) c.traverse(o => { if (o.isSkinnedMesh) for (const m of [].concat(o.material)) if (m && !seenM.has(m)) { seenM.add(m); const p = new THREE.Mesh(box, m); zoo.add(p); enemyP.push(p); } }); }
       scene.add(zoo); PLOAD.zoo = zoo; zoo.traverse(o => { if (o.material) for (const m of [].concat(o.material)) for (const k in m) { const t = m[k]; if (t && t.isTexture) try { renderer.initTexture(t); } catch (e) {} } });
       newObjPatch(scene); try { kSweep(zoo); giSweep(zoo); for (const o of enemyP) o.traverse(q => { if (q.isMesh) for (const m of [].concat(q.material)) ehitPatch(m); }); } catch (e) { console.warn('[pload] ehit', e); }   /* enemies wear the hit flash too: same patch order as in play (look, gi, hit) */
-      setP(.25);
+      setP(.25); bbStep('pools');
       giSweep(scene); warpSweep(); kSweep(scene); kSweep(stage); try { ehitSweep(); accentSweep(true); } catch (e) {}
       for (const root of [scene, stage]) root.traverse(o => { if (!o.visible && !o.isLight) { o.visible = true; shown.push(o); } if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.frustumCulled) { o.frustumCulled = false; culled.push(o); } });
-      setP(.35);
+      setP(.35); bbStep('textures');
       /* three's compile() gathers lights with a plain traverse (hidden ones too): the hidden lights step out of the scene for it, so it compiles the
          light set play really renders with */
       const offL = []; for (const root of [scene, stage]) root.traverse(o => { if (o.isLight && !o.visible && o.parent) offL.push([o, o.parent]); }); for (const [o, p] of offL) p.remove(o);
@@ -853,17 +856,17 @@ function playLoad() { if (PLOAD.on) return; PLOAD.on = true;
       const compileSafe = async (sc) => { let set; try { set = renderer.compile(sc, camera); } catch (e) { console.warn('[pload] compile', e); return; }
         const P = renderer.properties, t0 = performance.now();
         while (set.size && performance.now() - t0 < 6000) { await wait(10); for (const m of set) { let pr = null; try { pr = P.get(m).currentProgram; } catch (e) {} if (!pr || !pr.isReady || pr.isReady()) set.delete(m); } } };
-      if (WU) { WARMUP.noDraw = true; try { await wuTextures(); setP(.45); await wuCompile(scene, compileSafe); setP(.6); await wuCompile(stage, compileSafe); } finally { WARMUP.noDraw = false; } }
+      if (WU) { WARMUP.noDraw = true; try { await wuTextures(); setP(.45); bbStep('compile scene'); await wuCompile(scene, compileSafe); setP(.6); bbStep('compile stage'); if (!(LOADLEAN.on && MEMSAFE.low)) await wuCompile(stage, compileSafe); } finally { WARMUP.noDraw = false; } }
       else { await compileSafe(scene); setP(.6); await compileSafe(stage); }
       for (const [o, p] of offL) p.add(o);
       for (const o of culled.splice(0)) o.frustumCulled = true; for (const o of shown.splice(0)) o.visible = false;
-      setP(.7); await frame(); warmAll(); setP(.8);
+      setP(.7); bbStep('warm 1'); await frame(); warmAll(); setP(.8); bbStep('warm 2');
       await wait(1200); newObjPatch(scene); warmAll(); setP(.9); await frame(); await frame();
       /* (hitch hunt 4, his 720: "a hitch right before the little flying robots show up, and during the fight") the proxies can't reproduce every
          variant a LIVE enemy builds (the wasp's merged skinned body + its hit flash, its death pieces, the grenade's fx): so under the cover, sound muted,
          ONE real wasp + ONE real flyer spawn 7 m ahead, a small real blast goes off above them, a warm render, then both die (death pieces, power burst,
          drops) and another warm render. */
-      if (WU) { try { await wuRoomHeroes(); } catch (e) { console.warn('[warmup] room heroes', e); } } /* (1077) online: every hero in the room, loaded + warmed for play */
+      bbStep('room heroes'); if (WU) { try { await wuRoomHeroes(); } catch (e) { console.warn('[warmup] room heroes', e); } } /* (1077) online: every hero in the room, loaded + warmed for play */
       { const M = (typeof AC !== 'undefined' && AC) ? OUT() : null; PLOAD.mute = M ? [M, M.gain.value] : null; if (M) M.gain.value = 0;
         /* (his, 737: "the wasp always explodes in the very beginning... and then the arch also explodes") the warm-up must leave NO trace: it runs 600 m
            away, outside the loaded chunks (no blocks / props / arch there to carve -- warmAll draws it un-culled, so the compiles still happen); the kills'

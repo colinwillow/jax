@@ -1,0 +1,9 @@
+{
+  "tex": 102,
+  "geo": 22.4,
+  "aud": 22.6,
+  "heap": 93.9,
+  "total": 240.9,
+  "at": "2026-12-09T20:52:34.562Z",
+  "note": "headless iPhone 13 emulation, spawn + 20 s; update on purpose only (node tools/mem_gate.cjs --update)"
+}

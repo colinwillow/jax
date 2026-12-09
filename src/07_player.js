@@ -1001,7 +1001,7 @@ renderer.domElement.addEventListener('webglcontextlost', e => { try { GMEM.m.cle
 /* (1414, his 1412 bike freeze: "spike 3191 ms = lookRender ... +126 compiles" right after RESTORING GRAPHICS -- with Bullets and ws in the same frame, so a
    PLAY frame) the staged restore started 300 ms after the context came back, and in between play kept drawing: the first frame compiled every program at
    once. Now the hold + no-draw start the moment it is restored; ctxReload takes the hold over. Perf PERFORMANCE: RESTORE HOLDS AT ONCE (jax.ctxnow). */
-CTXL.now = (() => { try { return localStorage.getItem('jax.ctxnow') !== '0'; } catch (e) { return true; } })(); CTXL.pend = false;
+CTXL.now = TRICKS.on && (() => { try { return localStorage.getItem('jax.ctxnow') !== '0'; } catch (e) { return true; } })(); CTXL.pend = false;
 renderer.domElement.addEventListener('webglcontextrestored', () => { /* (1438) three REBUILDS its capabilities on a restore (maxTextureSize back to the GPU's 8192): the cap again, first, or every re-upload is full size -- measured 207 -> 216 -> 232 MB over two losses */ try { if (MEMSAFE.cap) renderer.capabilities.maxTextureSize = Math.min(renderer.capabilities.maxTextureSize, MEMSAFE.cap); } catch (e) {} CTXL.restored++; console.warn('[ctx] restored: re-decoding textures');
   try { if (CTXL.now && !selecting && typeof WARMUP !== 'undefined' && !WARMUP.hold) { CTXL.pend = true; WARMUP.hold = true; WARMUP.noDraw = true; } } catch (e) {}
   setTimeout(() => ctxReload(true), 300); });

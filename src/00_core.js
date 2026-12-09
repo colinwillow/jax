@@ -81,7 +81,7 @@ const NET = { url: 'wss://robits-server.onrender.com', prefix: 'CY-', hz: 15, de
 /* BOT PLAYERS (12_bots.js): declared here, early, because the shot / blade / blast / KO hooks (03 / 04 / 09) read it -- a const read before its declaration = a blank page */
 const SLOW = { t: 0, k: .3 }; /* (12b) the death's slow-motion beat: real seconds left + the time scale -- read by 10's loop */
 const BOT = { n: 0, match: null, list: [], bul: [], diff: 'medium', youTeam: 0, youK: 0, youD: 0, shooter: null, lastBy: null, lastByT: 0, err: '' };
-const BUILD = 1449; // (build 179) the game is CYANIDE (his working title + her name)
+const BUILD = 1450; // (build 179) the game is CYANIDE (his working title + her name)
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -96,6 +96,16 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
 // (2) CRASH DETECTION: 'jax.alive' is 'boot' / 'start' while a risky stretch runs and 'ok' once it has run clean (10-15 s) or the page closes normally; a boot
 // that finds it NOT ok counts a crash -> LOW-MEM mode (512 px textures, DPR 1.25, the title keeps only her) until a clean 2-minute play clears it.
 // Perf LOOK: MEMORY MODE AUTO / LOW / NORMAL (jax.memmode)
+/* (1446) LOAD STEP for the black box (12f BB): the play loader names what it is doing (sounds / models / textures / compile / warm ...) -- a death 'loading at 8 s'
+   then says which step. LOAD LEAN (perf PERFORMANCE, jax.loadlean): in LOW the play load skips the title stage's compile + warm draws (the stage was compiled and
+   DRAWN during the play load) and the SFX warm-up runs after spawn, a few at a time. */
+/* (1446, Colin: "before the perf work it got warm but NEVER crashed") MEMORY TRICKS: one master switch for every free-and-rebuild path added since 1413 -- FX IDLE
+   RELEASE, SET MERGE, the restore hold, the voice-line freeing, LOAD LEAN. OFF (default) = the pre-1413 behaviour for them. Kept either way (no churn): the
+   phone texture caps + phone detection, the cap re-applied on a restore, the pre-warms, the black box, LOW skipping the backdrop GLBs. Perf PERFORMANCE: MEMORY
+   TRICKS ON / OFF (jax.memtricks, next load). */
+const TRICKS = { on: (() => { try { return localStorage.getItem('jax.memtricks') === '1'; } catch (e) { return false; } })() };
+const BBSTEP = { s: '', t: 0 }; function bbStep(n) { BBSTEP.s = n; BBSTEP.t = performance.now(); }
+const LOADLEAN = { on: TRICKS.on && (() => { try { return localStorage.getItem('jax.loadlean') !== '0'; } catch (e) { return true; } })() };
 const MEMSAFE = (() => { let mode = 'AUTO', crashes = 0, prev = null; try { mode = localStorage.getItem('jax.memmode') || 'AUTO'; prev = localStorage.getItem('jax.alive'); crashes = +(localStorage.getItem('jax.crashes') || 0);
     if (prev && prev !== 'ok') { crashes++; localStorage.setItem('jax.crashes', String(crashes)); try { const L = JSON.parse(localStorage.getItem('jax.crashlog') || '[]'); L.push({ b: localStorage.getItem('jax.lastbuild') || '?', st: prev, t: Date.now() }); localStorage.setItem('jax.crashlog', JSON.stringify(L.slice(-8))); } catch (e) {} } /* (1118) the CRASH LOG: which build, at which stage (boot / start:story / start:online) the page died */ localStorage.setItem('jax.alive', 'boot'); localStorage.setItem('jax.lastbuild', String(typeof BUILD !== 'undefined' ? BUILD : '?')); } catch (e) {}
   /* (1438) a PHONE, robustly: his iPhone uploaded 1254 px sheets = the cap was 0 = '(pointer: coarse)' said no (Safari's desktop-site mode reports a Mac).

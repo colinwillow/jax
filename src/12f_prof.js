@@ -264,7 +264,7 @@ setTimeout(() => { if (window.JAX) window.JAX.memLabels = () => { const g = {}; 
 // PLAYT.need s of it -- nothing of theirs runs through START and the load (the memory peak his STORY crash on 1424 hit) -- and never run in LOW memory mode.
 const PLAYT = { s: 0, need: 20 }; setInterval(() => { try { PLAYT.s = selecting || (typeof WARMUP !== 'undefined' && WARMUP.hold) ? 0 : PLAYT.s + .5; } catch (e) {} }, 500);
 const playSettled = () => PLAYT.s >= PLAYT.need && !MEMSAFE.low;
-const FXREL = { on: (() => { try { const v = localStorage.getItem('jax.fxrel'); return v === null ? !!MEMSAFE.cap : v === '1'; } catch (e) { return true; } })(), idle: 45, n: 0, mb: 0, T: new Map() };
+const FXREL = { on: TRICKS.on && (() => { try { const v = localStorage.getItem('jax.fxrel'); return v === null ? !!MEMSAFE.cap : v === '1'; } catch (e) { return true; } })(), idle: 45, n: 0, mb: 0, T: new Map() };
 { const R = renderer, rbd = R.renderBufferDirect; R.renderBufferDirect = function (cam, sc, geo, mat, obj) { if (mat && mat.isShaderMaterial && mat.uniforms) { let L = mat.userData._fxT;
       if (L === undefined) { L = []; for (const k in mat.uniforms) { const v = mat.uniforms[k] && mat.uniforms[k].value; if (v && v.isTexture && !v.isRenderTargetTexture) L.push(v); } mat.userData._fxT = L; }
       if (L.length) { const now = performance.now(); for (const t of L) { FXREL.T.set(t, now); t.userData._fxHeld = false; } } }
@@ -283,7 +283,7 @@ setTimeout(() => { if (window.JAX) window.JAX.FXREL = FXREL; if (typeof perfRow 
 // part is checked -- moved inside its set, shown / hidden by its owner, material swapped, or taken out -- and that merge is UNDONE at once (the parts back,
 // marked never to merge again). Never: skinned / instanced / transparent / morphing parts, her, the parked jet (its own merge), enemies, pickups, bots.
 // Perf PERFORMANCE: SET MERGE ON / OFF (jax.setm); OFF undoes every merge (the old path).
-const SETM = { on: (() => { try { return localStorage.getItem('jax.setm') !== '0'; } catch (e) { return true; } })(), calm: 4, minN: 3, sets: new Map(), merged: 0, saved: 0, undone: 0,
+const SETM = { on: TRICKS.on && (() => { try { return localStorage.getItem('jax.setm') !== '0'; } catch (e) { return true; } })(), calm: 4, minN: 3, sets: new Map(), merged: 0, saved: 0, undone: 0,
   skipBy: /^(addGolem|spawnRobot|spawnKasa|spawnFlyer|spawnWasp|botMake|lootDrop|addJetPickup|jvBuild|spawnCenti|L976)$/ };
 const _smI = new THREE.Matrix4(), _smR = new THREE.Matrix4();
 function smRel(R, o, out) { return out.copy(_smI.copy(R.matrixWorld).invert()).multiply(o.matrixWorld); }
@@ -326,15 +326,16 @@ function bbEv(s) { BB.ev.push(s); if (BB.ev.length > 3) BB.ev.shift(); }
 try { const ok = localStorage.getItem('jax.bbok'), rec = localStorage.getItem('jax.bb'); if (ok === '0' && rec) { const r = JSON.parse(rec); BB.died = r; const L = JSON.parse(localStorage.getItem('jax.bblog') || '[]'); L.push(r); localStorage.setItem('jax.bblog', JSON.stringify(L.slice(-5))); } localStorage.setItem('jax.bbok', '0'); } catch (e) {}
 const bbClean = v => { try { localStorage.setItem('jax.bbok', v); } catch (e) {} };
 addEventListener('pagehide', () => bbClean('1')); document.addEventListener('visibilitychange', () => bbClean(document.hidden ? '1' : '0'));
-const bbLine = r => r ? (r.st + ' at ' + r.t + 's · tex ' + r.tex + ' MB/' + r.ntex + ' · aud ' + r.aud + ' MB · geo ' + r.geo + (r.heap ? ' · heap ' + r.heap + ' MB' : '') + ' · ' + r.mode + ' · b' + r.b + (r.ev && r.ev.length ? ' · ' + r.ev.join(', ') : '')) : '';
+const bbLine = r => r ? (r.st + (r.step ? ' [' + r.step + ']' : '') + ' at ' + r.t + 's' + (r.progs ? ' · progs ' + r.progs : '') + (r.adec ? ' · adec ' + r.adec : '') + ' · tex ' + r.tex + ' MB/' + r.ntex + ' · aud ' + r.aud + ' MB · geo ' + r.geo + (r.heap ? ' · heap ' + r.heap + ' MB' : '') + ' · ' + r.mode + ' · b' + r.b + (r.ev && r.ev.length ? ' · ' + r.ev.join(', ') : '')) : '';
 setInterval(() => { try { const st = selecting ? 'title' : (typeof WARMUP !== 'undefined' && WARMUP.hold) ? 'loading' : 'play'; if (st !== BB.st) { BB.st = st; BB.t0 = performance.now(); bbEv(st); }
+    const now = performance.now(); if (st !== 'loading' && now - (BB.wAt || 0) < 1900) return; BB.wAt = now; /* (1446) every 0.5 s while loading, 2 s otherwise */
     const m = JAX.mem ? JAX.mem(1) : { mb: 0, n: 0 }; let aud = 0; try { const A = JAX.audioinfo && JAX.audioinfo(); aud = A ? +(((A.pcm || (A.q2 && A.q2.bytes) || 0)) / 1048576).toFixed(1) : 0; } catch (e) {}
     const k = { b: (typeof BUILD !== 'undefined' ? BUILD : '?'), st, t: Math.round((performance.now() - BB.t0) / 1000), heap: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : 0, tex: Math.round(m.mb), ntex: m.n,
-      geo: renderer.info.memory.geometries, aud, draws: renderer.info.render.calls, mode: MEMSAFE.low ? 'LOW(' + MEMSAFE.why + ')' : 'NORMAL', ev: BB.ev.slice() };
+      geo: renderer.info.memory.geometries, aud, draws: renderer.info.render.calls, mode: MEMSAFE.low ? 'LOW(' + MEMSAFE.why + ')' : 'NORMAL', ev: BB.ev.slice(), step: st === 'loading' ? BBSTEP.s : '', progs: renderer.info.programs.length, adec: typeof SNDQ !== 'undefined' ? SNDQ.live : 0 };
     // events by change: hero, weapon, vehicle, power-ups
     const sig = { h: typeof charId !== 'undefined' ? charId : '', w: typeof weapon === 'function' ? weapon() : '', v: (typeof JETV !== 'undefined' && JETV.ride ? 'jet' : '') + (typeof BIKE !== 'undefined' && BIKE.ride ? 'bike' : ''), p: typeof PW !== 'undefined' ? Object.keys(PW.on).join('+') : '' };
     if (BB.last) { if (sig.h !== BB.last.h) bbEv('hero ' + sig.h); if (sig.w !== BB.last.w) bbEv('gun ' + sig.w); if (sig.v !== BB.last.v) bbEv(sig.v ? 'ride ' + sig.v : 'off vehicle'); if (sig.p !== BB.last.p && sig.p) bbEv('power ' + sig.p); }
-    BB.last = sig; k.ev = BB.ev.slice(); localStorage.setItem('jax.bb', JSON.stringify(k)); } catch (e) {} }, 2000);
+    BB.last = sig; k.ev = BB.ev.slice(); localStorage.setItem('jax.bb', JSON.stringify(k)); } catch (e) {} }, 500);
 setTimeout(() => { try { explode = (f => function () { BB.boom = (BB.boom || 0) + 1; if (BB.boom % 5 === 1) bbEv('blast x' + BB.boom); return f.apply(this, arguments); })(explode); } catch (e) {} }, 0);
 setTimeout(() => { if (window.JAX) window.JAX.BB = BB;
   if (BB.died) { const d = document.createElement('div'); d.textContent = 'LAST RUN DIED: ' + bbLine(BB.died) + (MEMSAFE.low ? ' — SAFE MODE (' + MEMSAFE.why + ')' : '');
@@ -344,3 +345,5 @@ setTimeout(() => { if (window.JAX) window.JAX.BB = BB;
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); let L = []; try { L = JSON.parse(localStorage.getItem('jax.bblog') || '[]'); } catch (er) {} b.textContent = L.length ? L.slice().reverse().map((r, i) => (i + 1) + ') ' + bbLine(r)).join('\n') : 'BLACK BOX: no deaths recorded'; b.style.whiteSpace = 'pre-wrap'; b.style.textAlign = 'left'; });
   perfRow('DEBUG', b); }, 0);
 fpsChip = (fc => function (fps, worst, more) { let x = ''; try { if (MEMSAFE.low) x = '\nMEMORY ' + (/^after/.test(MEMSAFE.why || '') ? 'SAFE MODE ' + MEMSAFE.why + ' (cap ' + MEMSAFE.cap + ')' : 'LOW (' + MEMSAFE.why + ')'); } catch (e) {} return fc.call(this, fps, worst, (more || '') + x); })(fpsChip);
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'MEMORY TRICKS: ' + (TRICKS.on ? 'ON (fx release, set merge, restore hold, voice freeing, load lean)' : 'OFF (pre-1413 behaviour; caps + pre-warms kept)') + ' -- reload';
+  lb(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TRICKS.on = !TRICKS.on; lb(); try { localStorage.setItem('jax.memtricks', TRICKS.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
