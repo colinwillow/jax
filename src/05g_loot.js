@@ -1498,10 +1498,18 @@ function rktTick(dt) { const P = player; if (!RKT.on) { RKT.c = 0; return; } con
     /* RELEASED */ const k = Math.min(1, RKT.c / RKT.full); RKT.c = 0; RKT.fullFx = false; if (k * RKT.full < RKT.min) { P.hrdT = Math.min(P.hrdT, P.hlRise); return; } /* a cancel EASES back up (the kneel's .3 s rise), never a pop */ P.hrdT = 0; rktLaunch(P, k); return; }
   if (hold && P.grounded && !rktBusy(P) && !(P.hrdT > 0)) { /* START: her hard-landing kneel, no landing FX */ RKT.aimS.set(0, 0, 0); RKT.c = 1e-4; RKT.ringT = 0; RKT.settled = false; const holdT = 9; P.hlInT = RKT.inT; P.hlDip = RKT.dip; P.hlHold = holdT; P.hlRise = .3; P.hlDur = P.hlInT + holdT + P.hlRise; P.hrdT = P.hlDur; P.hlK = 1; P.frollT = 0; sfxSet('mhit', .25, .55, .6); }
   if (RKT.st) rktRise(P, dt); try { rktAimSteer(P, dt); } catch (e) { P.rktSteer = false; } try { if (!(RKT.c > 0)) { rkfTick(P, dt, 0, false); rklTick(P, dt, false); } } catch (e) {} }
+const RKTB = { on: (() => { try { return localStorage.getItem('jax.rktblast') !== '0'; } catch (e) { return true; } })(), r0: 1.6, r1: 1.6, dy: .35 };
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'SLAM LAUNCH BLAST: ' + (RKTB.on ? 'ON (the launch blows out the blocks under her)' : 'OFF'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); RKTB.on = !RKTB.on; try { localStorage.setItem('jax.rktblast', RKTB.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
 function rktLaunch(P, k) { RKT.hits = 0; RKT.blocks = 0; const full = k >= RKT.fullAt, v = RKT.vMin + (RKT.vMax - RKT.vMin) * Math.pow(k, 1.3);
   P.grounded = false; P.vel.x *= .2; P.vel.z *= .2; P.vel.addScaledVector(RKT.dir, v - P.vel.dot(RKT.dir)); P.jumps = Math.max(P.jumps || 0, 1); P.air = .01; P.jumpSide = 'R'; P.jumpAt = performance.now(); /* (997, his: "after the rocket I can't use my jetpack or my jet feet"): the jets answer a press that began in the air AFTER player.jumpAt on the jump's stick (06 jetHeldNow / hoverPad) -- the launch never set them (a blast does, 03 groundFx), so every press was 'from before the jump'. Now the launch IS the jump: the right thumb (the one that charged), jumpAt = now */
   try { heroLand(P, .4 + .6 * k); } catch (e) {} /* the crack decal + hit-stop + camera dip of the high landing */
   try { groundFx(P.pos, 'land', .8 + .7 * k, 2.4 + 2.2 * k); } catch (e) {}
+  /* (his, Dec 9: 'I wanted the charge attack to break the blocks under me when I launch ... I'm on a platform made of blocks and they didn't break') SLAM LAUNCH
+     BLAST: the launch is an EXPLOSION at her feet -- 03 explode() (the grenade path: cells carved + collapse + debris, the freighter cargo, props, barrels, enemies
+     in reach), centred RKTB.dy under her soles, radius RKTB.r0 + RKTB.r1 x charge (full ~3.2 m), with launch 0 (it never pushes HER: the rocket launch does).
+     Perf PLAYER & MOVES: SLAM LAUNCH BLAST ON / OFF. */
+  if (RKTB.on) { try { const R = RKTB.r0 + RKTB.r1 * k; RKTB.cells0 = typeof cells !== 'undefined' ? cells.size : 0; explode(P.pos.clone().setY(P.pos.y - RKTB.dy), R, .55 + .55 * k, 0, false, 'boom'); RKTB.last = { R: +R.toFixed(2), carved: RKTB.cells0 - (typeof cells !== 'undefined' ? cells.size : 0) }; } catch (e) { RKTB.err = String(e); } }
   ringFx(P.pos.clone().setY(P.pos.y + .08), { kind: 'shock', r: 1.6 + 2.2 * k, normal: new THREE.Vector3(0, 1, 0), tint: [2.2, 1.6, .8] });
   const g = P.pos.clone().setY(P.pos.y + .1); for (let q = 0; q < 16 + 18 * k; q++) { const a = q / (16 + 18 * k) * 6.283, sp = rand(5, 9) * (1 + k * .6); puff(g, new THREE.Vector3(Math.sin(a) * sp, rand(0, .5), Math.cos(a) * sp), rand(.3, .5), .3, 1 + k * .8, facH(0xfff0e0), facH(0x806a5a), true, .85, 2.4); }
   shake = Math.max(shake, .2 + .35 * k); sfxThud(); sfxSet('land', .9, .55, .62); sfxSet('whoosh', .6, .7, .8); if (full) sfxSet('boom', .7, .8, .9); haptic(full ? 40 : 20);
@@ -1571,4 +1579,4 @@ setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) 
       for (let i = i0 - n; i <= i0 + n; i++) for (let k = k0 - n; k <= k0 + n; k++) { addCell(i, j, k, 0x8a6a5a, sid); c++; } cellsDirty(); return { j, c }; },
     cellsAbove: (h0 = 0, h1 = 6) => { const P = player, i0 = Math.floor(P.pos.x / CELL), k0 = Math.floor(P.pos.z / CELL); let c = 0; for (let j = Math.floor((P.pos.y + h0) / CELL); j <= Math.floor((P.pos.y + h1) / CELL); j++) for (let i = i0 - 2; i <= i0 + 2; i++) for (let k = k0 - 2; k <= k0 + 2; k++) if (cells.get(key(i, j, k))) c++; return c; } }; } }, 0);
 
-setTimeout(() => { if (window.JAX) window.JAX.rkt = { RKT, RKF, SLAMCUE, RKL }; }, 0);   /* (debug) the rising rocket's charge state */
+setTimeout(() => { if (window.JAX) window.JAX.rkt = { RKT, RKF, SLAMCUE, RKL, RKTB }; }, 0);   /* (debug) the rising rocket's charge state */
