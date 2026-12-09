@@ -178,9 +178,12 @@ for (const n of Object.values(SNDS).flat()) fetch('./audio/' + n + '.mp3?v=' + B
        on its next use (that one play is silent, as a first play always was).
    (3) The warm-up / unlock decode only the HOT set (sndHot: the core SFX sets), not every voice / extra file.
    Perf AUDIO line: pcm MB / budget, evictions, refetches. */
-const SNDQ = { q: [], live: 0, max: 3, ok: 0, fail: 0, tries: 3, wait: 2, n: {}, bytes: 0, b: {}, use: {}, ev: 0, refetch: 0, gone: {}, idle: 30,
-  lite: (() => { try { const v = localStorage.getItem('jax.sfxq'); if (v) return v !== 'FULL'; } catch (e) {} return !!(MEMSAFE.touch || MEMSAFE.low); })(), rate: 22050,
-  budget: (MEMSAFE.low ? 24 : MEMSAFE.touch ? 48 : 192) * 1048576 };
+/* (1433) PHONE = any of: a coarse pointer (00 MEMSAFE.touch), touch points, a phone / tablet UA (iPhone, iPad, iPod, Android, Mobile) or iPadOS's desktop UA
+   with touch -- MEMSAFE.touch alone missed an emulated iPhone (UA + viewport, no touch flag): LITE stayed off there (127 MB). */
+const SNDPHONE = (() => { try { const ua = navigator.userAgent || ''; return !!(MEMSAFE.touch || navigator.maxTouchPoints > 0 || /iPhone|iPad|iPod|Android|Mobile/i.test(ua) || (/Macintosh/.test(ua) && 'ontouchend' in document)); } catch (e) { return !!MEMSAFE.touch; } })();
+const SNDQ = { q: [], live: 0, max: 3, ok: 0, fail: 0, tries: 3, wait: 2, n: {}, bytes: 0, b: {}, use: {}, ev: 0, refetch: 0, gone: {}, idle: 30, phone: SNDPHONE,
+  lite: (() => { try { const v = localStorage.getItem('jax.sfxq'); if (v) return v !== 'FULL'; } catch (e) {} return !!(SNDPHONE || MEMSAFE.low); })(), rate: 22050,
+  budget: (MEMSAFE.low ? 24 : SNDPHONE ? 48 : 192) * 1048576 };
 function sndHot() { return Object.values(SNDS).flat(); }
 function sndShrink(d, cb) { if (!SNDQ.lite || (d.numberOfChannels === 1 && d.sampleRate <= SNDQ.rate * 1.05)) return cb(d);
   try { const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext, len = Math.max(1, Math.ceil(d.duration * SNDQ.rate)), oc = new OC(1, len, SNDQ.rate), s = oc.createBufferSource(); s.buffer = d; s.connect(oc.destination); s.start(0);
@@ -668,7 +671,7 @@ function sfxAR(k) { let ac; try { ac = audio(); } catch (e) { return false; } if
   else if (k === 'jam') { nz(0, 380, .8, .5, .12, 'lowpass'); tone(0, 140, .34, .16, 'sine', 70); nz(.004, 620, 4, .22, .07); nz(.09, 300, .9, .2, .07, 'lowpass'); nz(.15, 260, .9, .14, .06, 'lowpass'); }
   else { nz(0, 3400, 4, .2, .009); nz(.035, 2600, 4, .15, .01); tone(.035, 180, .08, .04); }
   return true; }
-setTimeout(() => { if (window.JAX) window.JAX.oscg = OSCG; if (window.JAX) window.JAX.audioinfo = () => ({ ac: AC && AC.state, sr: AC && AC.sampleRate, master: MASTER && MASTER.gain.value, snd: Object.keys(SND).length, raw: Object.values(SNDRAW).filter(Boolean).length, q: SNDQ, chk: AUDCHK, pcm: Object.values(SND).reduce((s, b) => s + (b ? b.length * b.numberOfChannels * 4 : 0), 0), q2: { bytes: SNDQ.bytes, ev: SNDQ.ev, lite: SNDQ.lite }, ch2: Object.values(SND).filter(b => b && b.numberOfChannels > 1).length, unl: AUDIOUNL.ev, sess: navigator.audioSession ? navigator.audioSession.type : 'n/a' }); if (window.JAX) window.JAX.audioRestart = audioRestart; if (window.JAX) window.JAX.rktfull = rktFull; if (window.JAX) window.JAX.arsfx = sfxAR; if (window.JAX) window.JAX.cardsnd = { sfxCard, CARDSND }; if (window.JAX) window.JAX.tosssnd = { sfxToss, TOSSND }; }, 0); /* debug */
+setTimeout(() => { if (window.JAX) window.JAX.oscg = OSCG; if (window.JAX) window.JAX.audioinfo = () => ({ ac: AC && AC.state, sr: AC && AC.sampleRate, master: MASTER && MASTER.gain.value, snd: Object.keys(SND).length, raw: Object.values(SNDRAW).filter(Boolean).length, q: SNDQ, chk: AUDCHK, pcm: Object.values(SND).reduce((s, b) => s + (b ? b.length * b.numberOfChannels * 4 : 0), 0), q2: { bytes: SNDQ.bytes, ev: SNDQ.ev, lite: SNDQ.lite, rates: [...new Set(Object.values(SND).filter(Boolean).map(b => b.sampleRate + 'x' + b.numberOfChannels))].join(',') }, ch2: Object.values(SND).filter(b => b && b.numberOfChannels > 1).length, unl: AUDIOUNL.ev, sess: navigator.audioSession ? navigator.audioSession.type : 'n/a' }); if (window.JAX) window.JAX.audioRestart = audioRestart; if (window.JAX) window.JAX.rktfull = rktFull; if (window.JAX) window.JAX.arsfx = sfxAR; if (window.JAX) window.JAX.cardsnd = { sfxCard, CARDSND }; if (window.JAX) window.JAX.tosssnd = { sfxToss, TOSSND }; }, 0); /* debug */
 // TITLE GUN TOSS SOUNDS (his: the hero flips the pistol from one hand to the other between menu steps, 08 TGA.toss): sfxToss('throw', T) = a light SWOOSH
 // as the gun leaves the hand (band noise sweeping up then down; level + pitch with the toss: T = its time, ~.75 s); sfxToss('catch') = a crisp gun-into-PALM
 // smack (a short bright noise slap + a small body thump), a metallic CLICK-settle ~45 ms later as the fingers close (two filtered ticks + a tiny ping), and a
