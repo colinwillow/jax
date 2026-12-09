@@ -288,7 +288,7 @@ if (BACKDROP === 'SKYLINE') { const R = cybRng(1262), haze = [.06, .1, .15], HH 
       sklMono(L, R, b, d, 85 + R() * 85, 9 + R() * 9, lt); if (R() < .35) sklMono(L, R, b + .045, d + 8, 55 + R() * 40, 7 + R() * 5, lt); } add(1, L, lt); }
   { const L = [], lt = []; for (let i = 0; i < 9; i++) { const b = i / 9 * 6.2832 + .4 + (R() - .5) * .25, d = D[2][0] + R() * D[2][1];
       if (i % 3 === 1) sklArch(L, R, b, d, 120 + R() * 50, 60 + R() * 30, lt); else sklBlock(L, R, b, d, 150 + R() * 110, 45 + R() * 30, lt); } add(2, L, lt); } }
-function sklTick() { tbdTick(); if (BACKDROP !== 'SKYLINE') return; for (const g of SKL.g) g.visible = SKL.on; if (!SKL.on) return;
+function sklTick() { tbdTick(); hznTick(); if (BACKDROP !== 'SKYLINE') return; for (const g of SKL.g) g.visible = SKL.on; if (!SKL.on) return;
   SKL.g.forEach((g, i) => { const s = SKL.par[i], cl = SKL.parMax[i]; let ox = -camera.position.x * s, oz = -camera.position.z * s; const d = Math.hypot(ox, oz); if (d > cl) { ox *= cl / d; oz *= cl / d; }
     g.position.set(camera.position.x + ox, 0, camera.position.z + oz); }); }
 setTimeout(() => { if (window.JAX) window.JAX.skl = { SKL, TBD, BACKDROP, SKYLINE, TIME, setTime: typeof setTime === 'function' ? setTime : null, CYB }; }, 0);
@@ -347,3 +347,132 @@ setTimeout(() => { if (typeof perfRow !== 'function' || BACKDROP !== 'SKYLINE') 
   const g = document.createElement('button'), lg = () => g.textContent = 'TRIPO GIANTS (robot + mech) ' + (TBD.giants ? 'ON' : 'OFF') + ' -- next load'; lg();
   g.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TBD.giants = !TBD.giants; try { localStorage.setItem('jax.tbdgiants', TBD.giants ? '1' : '0'); } catch (er) {} lg(); }); perfRow('LOOK', g);
   if (window.JAX) window.JAX.tbd = TBD; }, 0);
+
+// ---------------------------------------------------------------- THE HORIZON BREAKERS (his, Dec 9: "the biggest thing I wanna do is break up the literal
+// straight line of the horizon ... that horizon line needs to go one way or another"; he flies 100 m+ with the jet, so it must hold from the street AND
+// from high up). Under SKYLINE (the default). The ruler line was the 280 m ground square (01 ground, fogged flat) ending against the sky. Now, all round 360:
+//   FLOOR   a fog-coloured disc out to ~600 m under the ground square (a faint hazed city sprawl on it), so the ground never ENDS in an edge
+//   CITY    ~170-215 m  an irregular skyline: blocks with setbacks, slim towers + spires, antenna clusters, tower CRANES; gaps; the darkest layer
+//   MEGA    ~270-335 m  mechanical megastructures: generator stacks, monoliths, gantry arches, cooling towers, robot frames (the SKL builders + new)
+//   BLUFFS  ~400-470 m  mesas: HZN.rows (his rock_bluffs model now; drop new skyline GLBs in as rows: f, n, dist, h, w, layer)
+//   RIDGE   ~455 + 560 m  two continuous jagged ridges (mesa steps), the lightest: they close the floor's far edge from any height
+// Darker near, lighter far (mixed toward the fog by layer); each layer's FEET melt into the fog so no layer meets the ground in a line; lit windows +
+// thin cyan / magenta accents at night, the red aircraft blinkers; no glow balls. Pinned parallax like the rest. ~7 draws.
+// Perf LOOK: HORIZON <layer> ON / OFF (jax.hzn.<layer>, live).
+const HZN = { on: {}, g: {}, tris: 0, draws: 0, ids: ['floor', 'city', 'mega', 'bluffs', 'ridge'],
+  par: { floor: 0, city: .06, mega: .035, bluffs: .02, ridge: .008 }, parMax: { floor: 0, city: 24, mega: 15, bluffs: 9, ridge: 5 },
+  tone: { city: .14, mega: .3, bluffs: .3, ridge: [.46, .66] },   // how far toward the fog each layer sits (darker near, lighter far)
+  rows: [ { f: 'rock_bluffs_1k', layer: 'bluffs', n: 16, dist: [400, 470], h: [42, 92], w: [130, 220], seed: 77 } ] };
+for (const id of HZN.ids) { HZN.on[id] = (() => { try { return localStorage.getItem('jax.hzn.' + id) !== '0'; } catch (e) { return true; } })();
+  const g = new THREE.Group(); g.name = 'hzn.' + id; g.visible = false; scene.add(g); HZN.g[id] = g; }
+function hznMat(tone, feet) { return new THREE.ShaderMaterial({ fog: false, side: THREE.DoubleSide, uniforms: { ...CYBU, uTone: { value: tone }, uY0: { value: CYB.y0 }, uFeet: { value: feet } },
+  vertexShader: 'attribute float aS; varying vec3 vN, vW; varying float vS; void main() { vS = aS; vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+  fragmentShader: `uniform vec3 uFog; uniform float uNight, uEve, uT, uTone, uY0, uFeet; varying vec3 vN, vW; varying float vS;
+    float h1(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    void main() { vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
+      bool rock = vS > 2.5;
+      vec3 c = rock ? mix(mix(vec3(.16, .12, .22), vec3(.2, .12, .2), uEve), vec3(.05, .045, .09), uNight)
+                    : mix(mix(vec3(.05, .045, .07), vec3(.06, .04, .06), uEve), vec3(.016, .016, .03), uNight);   // ridge rock / near-black steel
+      c *= .78 + .3 * max(n.y, 0.) + .22 * max(dot(n, normalize(vec3(-.4, .35, -.6))), 0.);
+      float win = 0.; vec2 g = vec2(floor((vW.x + vW.z) * .36), floor(vW.y * .42));
+      if (abs(n.y) < .5 && vS < .5) win = step(.88, h1(g)) * step(.55, fract(vW.y * .42)) * step(.25, fract((vW.x + vW.z) * .36));   // slit windows, in floors
+      vec3 wc = mix(vec3(.35, .88, 1.), vec3(1., .42, .8), step(.72, h1(g + 5.)));
+      float pulse = .55 + .45 * sin(uT * 1.1 + vW.y * .05 + vW.x * .013);
+      vec3 sc = vS > 1.5 ? vec3(1., .22, .7) : vec3(.18, .9, 1.);
+      vec3 glow = wc * win * (.1 + .8 * uNight) + (rock ? vec3(0.) : sc * step(.5, vS) * pulse * (.4 + 1.4 * uNight));
+      c = mix(c, uFog, uTone * (1. - .35 * uNight));                                                    // the layer's distance: lighter far
+      float h = clamp((vW.y - uY0) / uFeet, 0., 1.), hz = pow(1. - h, 2.2);                             // the FEET melt into the fog: no ground line
+      c = mix(c, uFog, hz) + glow * (1. - uTone * .6) * (1. - hz * .85);
+      gl_FragColor = vec4(c, 1.);
+      #include <colorspace_fragment>
+    }` }); }
+function hznCone(L, r, h, x, y, z, s = 0, seg = 6) { const g = cybGeo(new THREE.ConeGeometry(r, h, seg, 1), s); g.translate(x, y, z); L.push(g); return g; }
+// THE CITY SKYLINE: one building (or crane) at bearing / dist, face toward the city = -z
+function hznBuilding(L, R, bear, dist, lt) { const p = [], y0 = CYB.y0, r = R(), H = 14 + (r < .6 ? 8 + R() * 22 : r < .92 ? 26 + R() * 22 : 46 + R() * 26), W = 9 + R() * 17, k = R();   /* above the backdrop floor (y0 -14): mostly 8-30 m over the street, a few to 85 */
+  let top = y0 + H;
+  if (k < .5) { let y = y0, w = W, d = W * (.55 + R() * .35); const n = 1 + Math.floor(R() * 3);   // a block with setbacks
+    for (let i = 0; i < n; i++) { const sh = i === n - 1 ? top - y : (top - y) * (.5 + R() * .25); cybBox(p, w, sh, d, (R() - .5) * W * .2, y + sh / 2, 0);
+      if (R() < .45) cybBox(p, w * (.5 + R() * .4), .35, .3, 0, y + sh * (.3 + R() * .6), -d / 2 - .15, R() < .7 ? 1 : 2);
+      y += sh; w *= .55 + R() * .25; d *= .65 + R() * .25; }
+    if (R() < .6) for (let i = 0, m = 1 + Math.floor(R() * 3); i < m; i++) { const ah = 4 + R() * 10; cybBox(p, .5, ah, .5, (R() - .5) * w, top + ah / 2, (R() - .5) * d); top = Math.max(top, y0 + H + ah); }   // antennas
+    else if (R() < .5) cybBox(p, w * .5, 3 + R() * 4, d * .5, 0, top + 2.5, 0); }
+  else if (k < .75) { const w = W * .55, d = w * (.7 + R() * .3); cybBox(p, w, H, d, 0, y0 + H / 2, 0);   // a slim tower + a spire
+    cybBox(p, .4, H * .9, .3, w * .3 * (R() < .5 ? -1 : 1), y0 + H * .45, -d / 2 - .15, R() < .5 ? 1 : 2);
+    const sp = H * (.2 + R() * .3); hznCone(p, w * .42, sp, 0, top + sp / 2, 0, 0, 4); top += sp; }
+  else if (k < .9) { const w = W * .8, d = w * .7, h2 = H * (.55 + R() * .2); cybBox(p, w, h2, d, 0, y0 + h2 / 2, 0); cybBox(p, w * .6, H - h2, d * .7, w * .15, y0 + h2 + (H - h2) / 2, 0);   // a stepped pair + mast cluster
+    for (let i = 0; i < 3; i++) { const ah = 5 + R() * 12; cybBox(p, .6, ah, .6, w * (.0 + .12 * i), top + ah / 2, (i - 1) * 1.5); top = Math.max(top, y0 + H + ah); }
+    cybBox(p, w * .62, .3, .3, w * .15, y0 + H - 1, -d * .35 - .2, 1); }
+  else { const bh = 14 + R() * 22, mh = H + 12 + R() * 14, jl = 28 + R() * 18, cj = 12 + R() * 6, sd = R() < .5 ? 1 : -1;   // a TOWER CRANE over a low block
+    cybBox(p, W, bh, W * .7, 0, y0 + bh / 2, 0); const mx = W * .3 * sd; cybBox(p, 1.8, mh, 1.8, mx, y0 + mh / 2, 0);
+    cybBox(p, jl, 1.3, 1.3, mx + sd * jl / 2, y0 + mh, 0); cybBox(p, cj, 1.3, 1.3, mx - sd * cj / 2, y0 + mh, 0); cybBox(p, 3.2, 3, 2.4, mx - sd * (cj - 1.5), y0 + mh - 2, 0);
+    cybBox(p, 1.4, 5, 1.4, mx, y0 + mh + 2.5, 0); const cl = 10 + R() * 18; cybBox(p, .25, cl, .25, mx + sd * jl * (.45 + R() * .45), y0 + mh - cl / 2, 0); top = y0 + mh + 5; }
+  sklPlace(L, p, bear, dist, (R() - .5) * .5); if (R() < .35) lt.push([Math.sin(bear) * dist, top + .5, Math.cos(bear) * dist]); return top; }
+// MEGA: a cooling tower (a lathe) + a robot frame (an articulated arm on a base) -- next to the SKL generators / monoliths / gantries / blocks
+function hznCool(L, R, bear, dist, H, lt) { const p = [], r = H * (.32 + R() * .1), pts = [];
+  for (let i = 0; i <= 8; i++) { const t = i / 8; pts.push(new THREE.Vector2(r * (1 - .38 * Math.sin(t * Math.PI * .92)) * (1 - .12 * t), CYB.y0 + t * H)); }
+  p.push(cybGeo(new THREE.LatheGeometry(pts, 14), 0)); sklCyl(p, r * .64, 1.2, 0, CYB.y0 + H * .8, 0, 2, 14);
+  sklPlace(L, p, bear, dist); lt.push([Math.sin(bear) * dist, CYB.y0 + H + 1, Math.cos(bear) * dist]); }
+function hznArm(L, R, bear, dist, H, lt) { const p = [], b = H * .22, sd = R() < .5 ? 1 : -1;
+  cybBox(p, b * 1.6, b, b * 1.4, 0, CYB.y0 + b / 2, 0); sklCyl(p, b * .5, b * .5, 0, CYB.y0 + b * 1.2, 0, 0, 10);
+  const segs = [[H * .55, .35 * sd], [H * .45, -1.05 * sd], [H * .2, -1.9 * sd]]; let x = 0, y = CYB.y0 + b * 1.4, a = 0;
+  for (const [l, da] of segs) { a += da; const w = b * .38; const g = cybBox(p, w, l, w, 0, 0, 0); g.translate(0, l / 2, 0); g.rotateZ(-a); g.translate(x, y, 0);
+    cybBox(p, .5, l * .8, .3, 0, 0, 0, sd > 0 ? 1 : 2).translate(0, l / 2, -w / 2 - .2).rotateZ(-a).translate(x, y, 0);
+    x += Math.sin(a) * l; y += Math.cos(a) * l; sklCyl(p, w * .7, w * 1.1, x, y, 0, 0, 8); }
+  sklPlace(L, p, bear, dist, (R() - .5) * .8); lt.push([Math.sin(bear) * dist, y + 2, Math.cos(bear) * dist]); }
+// RIDGE: a continuous jagged ring (periodic sines, so it closes) with mesa steps, leaning back as it rises (a slope seen from above)
+function hznRidge(L, R, r, N, hMin, hMax, stepH) { const fr = [3, 5, 8, 13, 21, 34, 55], A = fr.map((f, i) => 1 / Math.pow(i + 1, .9)), P = fr.map(() => R() * 6.283), H = [];
+  let lo = 1e9, hi = -1e9; for (let i = 0; i < N; i++) { const a = i / N * 6.2832; let v = 0; fr.forEach((f, k) => { v += A[k] * Math.sin(f * a + P[k]); }); H.push(v); lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  const pos = []; const top = i => { let v = (H[i % N] - lo) / (hi - lo); v = Math.pow(v, 1.35); let h = hMin + (hMax - hMin) * v;
+    if (stepH) { const q = h / stepH, f = q - Math.floor(q); h = (Math.floor(q) + THREE.MathUtils.smoothstep(f, .6, .95)) * stepH; } return h; };
+  for (let i = 0; i < N; i++) { const a0 = i / N * 6.2832, a1 = (i + 1) / N * 6.2832, h0 = top(i), h1 = top(i + 1), l0 = r + h0 * .3, l1 = r + h1 * .3;
+    const B0 = [Math.sin(a0) * r, CYB.y0, Math.cos(a0) * r], B1 = [Math.sin(a1) * r, CYB.y0, Math.cos(a1) * r], T0 = [Math.sin(a0) * l0, CYB.y0 + h0, Math.cos(a0) * l0], T1 = [Math.sin(a1) * l1, CYB.y0 + h1, Math.cos(a1) * l1];
+    pos.push(...B0, ...T0, ...B1, ...B1, ...T0, ...T1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
+  g.setAttribute('aS', new THREE.BufferAttribute(new Float32Array(pos.length / 3).fill(3), 1)); L.push(g); }
+function hznMesh(id, L, mat, lt) { const g = mergeGeometries(L); const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = -3; m.castShadow = m.receiveShadow = false; m.userData.noLook = true;
+  HZN.g[id].add(m); HZN.tris += g.attributes.position.count / 3; HZN.draws++; if (lt && lt.length) { HZN.g[id].add(cybLights(lt)); HZN.draws++; } return m; }
+if (BACKDROP === 'SKYLINE') { const R = cybRng(1209);
+  { // FLOOR: an annulus under the ground square (y a hair below it), fog-coloured, a faint hazed sprawl of dark blocks
+    const g = new THREE.RingGeometry(118, 600, 96, 6); g.rotateX(-Math.PI / 2);
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ fog: false, uniforms: { ...CYBU },
+      vertexShader: 'varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: `uniform vec3 uFog; uniform float uNight; varying vec3 vW;
+        float h1(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        void main() { float d = length(vW.xz - cameraPosition.xz); vec2 cl = floor(vW.xz / 22.);
+          float blk = step(.42, h1(cl)) * (.35 + .65 * h1(cl + 3.)), k = smoothstep(150., 240., d) * (1. - smoothstep(380., 560., d));
+          vec3 c = mix(uFog, uFog * .62 + vec3(.01, .008, .02), blk * k * .55);
+          gl_FragColor = vec4(c, 1.);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }` }));
+    m.position.y = -.35; m.frustumCulled = false; m.renderOrder = -3; m.castShadow = m.receiveShadow = false; m.userData.noLook = true; HZN.g.floor.add(m); HZN.floor = m; HZN.tris += 96 * 6 * 2; HZN.draws++; }
+  { // CITY
+    const L = [], lt = []; let a = R() * .1;
+    while (a < 6.2832 - .03) { if (R() < .16) { a += .06 + R() * .14; continue; }   // a gap now and then
+      hznBuilding(L, R, a, 168 + R() * 48, lt); if (R() < .3) hznBuilding(L, R, a + .012, 200 + R() * 18, lt);   // overlaps: a second row behind
+      a += .04 + R() * .06; }
+    hznMesh('city', L, hznMat(HZN.tone.city, 34), lt); }
+  { // MEGA
+    const L = [], lt = []; const n = 22;
+    for (let i = 0; i < n; i++) { const b = i / n * 6.2832 + (R() - .5) * .16, d = 272 + R() * 62, k = R();
+      if (k < .2) sklGen(L, R, b, d, 40 + R() * 30, lt); else if (k < .38) sklMono(L, R, b, d, 48 + R() * 36, 8 + R() * 7, lt);
+      else if (k < .52) sklArch(L, R, b, d, 50 + R() * 35, 45 + R() * 30, lt); else if (k < .68) sklBlock(L, R, b, d, 34 + R() * 34, 34 + R() * 30, lt);
+      else if (k < .84) hznCool(L, R, b, d, 45 + R() * 30, lt); else hznArm(L, R, b, d, 60 + R() * 30, lt); }
+    hznMesh('mega', L, hznMat(HZN.tone.mega, 50), lt); }
+  { // RIDGE: two rings, the front one darker + mesa-stepped, the back one lighter + taller
+    const L0 = [], L1 = []; hznRidge(L0, R, 455, 220, 22, 112, 26); hznRidge(L1, R, 560, 256, 40, 160, 0);   /* inside the night dome (00_core nightG, r ~650): its stars must not paint over them */
+    hznMesh('ridge', L0, hznMat(HZN.tone.ridge[0], 70)); hznMesh('ridge', L1, hznMat(HZN.tone.ridge[1], 90)); } }
+// the GLB rows (bluffs now; new skyline models later): one instanced draw per row, round the ring, his texture graded like the Tripo sky pieces
+setTimeout(() => { if (BACKDROP !== 'SKYLINE') return; for (const W of HZN.rows) libLoad(W.f, e => { const R = cybRng(W.seed || 1), m = new THREE.InstancedMesh(e.geo, tbdMat(e.map || null), W.n);
+    for (let i = 0; i < W.n; i++) { const b = i / W.n * 6.2832 + (R() - .5) * .25, d = W.dist[0] + R() * (W.dist[1] - W.dist[0]), h = W.h[0] + R() * (W.h[1] - W.h[0]), w = W.w[0] + R() * (W.w[1] - W.w[0]);
+      _tbS.set(w / e.size.x, h / e.size.y, w * .35 / e.size.z); _tbP.set(Math.sin(b) * d, CYB.y0 + h * .5 - 3, Math.cos(b) * d); _tbE.set(0, b + Math.PI / 2 + (R() - .5) * .6 + (R() < .5 ? Math.PI : 0), 0);
+      m.setMatrixAt(i, _tbM.compose(_tbP, _tbQ.setFromEuler(_tbE), _tbS)); }
+    m.frustumCulled = false; m.renderOrder = -3; m.castShadow = m.receiveShadow = false; m.userData.noLook = true; HZN.g[W.layer].add(m); HZN.tris += e.tris * W.n; HZN.draws++; }); }, 0);
+function hznTick() { const on = BACKDROP === 'SKYLINE';
+  for (const id of HZN.ids) { const g = HZN.g[id], v = on && HZN.on[id] && g.children.length > 0; g.visible = v; if (!v) continue;
+    const s = HZN.par[id], cl = HZN.parMax[id]; let ox = -camera.position.x * s, oz = -camera.position.z * s; const d = Math.hypot(ox, oz); if (d > cl) { ox *= cl / d; oz *= cl / d; }
+    g.position.set(camera.position.x + ox, 0, camera.position.z + oz); } }
+setTimeout(() => { if (window.JAX) window.JAX.hzn = { HZN, stat: () => ({ draws: HZN.draws, tris: Math.round(HZN.tris), on: { ...HZN.on } }) };
+  if (typeof perfRow !== 'function' || BACKDROP !== 'SKYLINE') return;
+  for (const id of HZN.ids) { const b = document.createElement('button'), lb = () => b.textContent = 'HORIZON ' + id.toUpperCase() + ' ' + (HZN.on[id] ? 'ON' : 'OFF') + (id === 'floor' ? ' (' + HZN.draws + ' draws, ' + Math.round(HZN.tris / 1000) + 'k tris all layers)' : ''); lb(); setTimeout(lb, 8000);
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HZN.on[id] = !HZN.on[id]; try { localStorage.setItem('jax.hzn.' + id, HZN.on[id] ? '1' : '0'); } catch (er) {} lb(); }); perfRow('LOOK', b); } }, 0);

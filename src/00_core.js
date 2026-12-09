@@ -81,7 +81,7 @@ const NET = { url: 'wss://robits-server.onrender.com', prefix: 'CY-', hz: 15, de
 /* BOT PLAYERS (12_bots.js): declared here, early, because the shot / blade / blast / KO hooks (03 / 04 / 09) read it -- a const read before its declaration = a blank page */
 const SLOW = { t: 0, k: .3 }; /* (12b) the death's slow-motion beat: real seconds left + the time scale -- read by 10's loop */
 const BOT = { n: 0, match: null, list: [], bul: [], diff: 'medium', youTeam: 0, youK: 0, youD: 0, shooter: null, lastBy: null, lastByT: 0, err: '' };
-const BUILD = 1424; // (build 179) the game is CYANIDE (his working title + her name)
+const BUILD = 1425; // (build 179) the game is CYANIDE (his working title + her name)
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -264,6 +264,7 @@ const BACKDROPS = ['HORIZON', 'CYBER', 'MOUNTAINS'];
    brought into view; no mountains / bluffs are even loaded. MOUNTAINS = the old backdrops (the BACKDROP cycle below: HORIZON / CYBER / MOUNTAINS) */
 const SKYLINE = (() => { try { return localStorage.getItem('jax.skyline') === 'MOUNTAINS' ? 'MOUNTAINS' : 'CYBER'; } catch (e) { return 'CYBER'; } })();
 const BACKDROP = SKYLINE === 'CYBER' ? 'SKYLINE' : (() => { try { const v = localStorage.getItem('jax.backdrop2'); return BACKDROPS.includes(v) ? v : 'HORIZON'; } catch (e) { return 'HORIZON'; } })();
+if (BACKDROP === 'SKYLINE') nightG.scale.setScalar(.93);   /* (horizon breakers, 00c HZN) under SKYLINE the far ridges stand to ~615 m: the night dome (r ~650) behind them, inside the 700 m far plane, or its stars paint over them */
 const FAR = { layers: [{ r: 288, h: 44, col: [0x7d8fb0, 0x8a6a88, 0x101830], k: .55 }, { r: 296, h: 70, col: [0x9fb0cc, 0xa07a98, 0x182444], k: .35 }] }; // (build 178) pushed back: the far wash behind his mountains
 const farG = new THREE.Group(); scene.add(farG);
 const farMats = [];
