@@ -993,12 +993,21 @@ const gltfLoader = new GLTFLoader().setDRACOLoader(draco);
 // cache), its textures fetched by glTF index and their images put into the old textures (clones share the Source, so they follow); loader textures whose image
 // is not a plain <img> (bitmaps, canvases) are fetched again by url. One source at a time. Then the environment lighting, then the hero probe.
 renderer.domElement.addEventListener('webglcontextlost', e => { try { GMEM.m.clear(); } catch (er) {} /* (1277, his MB 287 -> 455 -> 500 after a restore) the lost context's textures never get deleteTexture: they stayed counted */ try { _progsAt = null; PLOAD.fade = 0; } catch (er) {} /* '+N in play' rebased: the restore rebuilds every program */ CTXL.lost++; CTXL.at.push(Math.round(performance.now() / 1000)); try { const i = renderer.info; let mb = 0; if (typeof GMEM !== 'undefined') for (const v of GMEM.m.values()) mb += v.b; CTXL.why = (selecting ? 'title' : 'play') + ' t' + Math.round(performance.now() / 1000) + ' tex ' + i.memory.textures + ' (' + Math.round(mb / 1048576) + ' MB) geo ' + i.memory.geometries + ' progs ' + (i.programs ? i.programs.length : '?') + ' draws ' + i.render.calls; } catch (er) {} console.warn('[ctx] WebGL CONTEXT LOST', CTXL.lost); });
-renderer.domElement.addEventListener('webglcontextrestored', () => { CTXL.restored++; console.warn('[ctx] restored: re-decoding textures'); setTimeout(() => ctxReload(true), 300); });
+/* (1414, his 1412 bike freeze: "spike 3191 ms = lookRender ... +126 compiles" right after RESTORING GRAPHICS -- with Bullets and ws in the same frame, so a
+   PLAY frame) the staged restore started 300 ms after the context came back, and in between play kept drawing: the first frame compiled every program at
+   once. Now the hold + no-draw start the moment it is restored; ctxReload takes the hold over. Perf PERFORMANCE: RESTORE HOLDS AT ONCE (jax.ctxnow). */
+CTXL.now = (() => { try { return localStorage.getItem('jax.ctxnow') !== '0'; } catch (e) { return true; } })(); CTXL.pend = false;
+renderer.domElement.addEventListener('webglcontextrestored', () => { CTXL.restored++; console.warn('[ctx] restored: re-decoding textures');
+  try { if (CTXL.now && !selecting && typeof WARMUP !== 'undefined' && !WARMUP.hold) { CTXL.pend = true; WARMUP.hold = true; WARMUP.noDraw = true; } } catch (e) {}
+  setTimeout(() => ctxReload(true), 300); });
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'RESTORE HOLDS AT ONCE: ' + (CTXL.now ? 'ON (no frame drawn before the staged restore)' : 'OFF (300 ms of play frames first)'); lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); CTXL.now = !CTXL.now; lb(); try { localStorage.setItem('jax.ctxnow', CTXL.now ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
 async function ctxReload(fromLoss) { for (const f of CTXL.envRebuild) try { f(); } catch (e) {} /* the environment lighting FIRST (a render target: lost on every restore; without it she is lit by the sun alone -- black in shade) */
   /* (1307, his: after a restore one 967 ms frame -- lookRender + 165 compiles / uploads at once -- and the hero black until a later restore) after a LOSS
      the game holds (no draw, no input, no damage, bots hold fire, a 'RESTORING GRAPHICS' line) while every texture re-uploads a few ms a frame -- HER maps
      first -- and the programs recompile in slices (the play loader's own staggered steps), then play resumes: no single giant frame right after a restore. */
-  if (fromLoss && !selecting && typeof WARMUP !== 'undefined' && !WARMUP.hold) { const el = document.createElement('div'); el.textContent = 'RESTORING GRAPHICS…';
+  if (CTXL.pend && !(fromLoss && !selecting)) { CTXL.pend = false; WARMUP.hold = false; WARMUP.noDraw = false; } /* (1414) the early hold, when the staged path won't run */
+  if (fromLoss && !selecting && typeof WARMUP !== 'undefined' && (!WARMUP.hold || CTXL.pend)) { CTXL.pend = false; const el = document.createElement('div'); el.textContent = 'RESTORING GRAPHICS…';
     el.style.cssText = 'position:fixed;left:0;right:0;top:45%;text-align:center;font:700 16px monospace;color:#9ff;z-index:99;pointer-events:none;text-shadow:0 0 6px #000';
     document.body.appendChild(el); WARMUP.hold = true; WARMUP.noDraw = true; const t0 = performance.now();
     try { const her = []; if (model) model.traverse(o => { for (const m of o.material ? [].concat(o.material) : []) if (m) for (const k in m) if (m[k] && m[k].isTexture && m[k].image) her.push(m[k]); });
