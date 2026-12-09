@@ -519,24 +519,33 @@ window.embMount = function (L, opt) { opt = opt || {};
      between: strokes, dots, small circles -- no triangles, they never turn), a fine TICK ring, a ring of MOTES, and a DISSOLVE ring of motes. When it expands
      the solid rings thin out and the mote rings swell past them, so the pattern breaks into drifting particles that keep its shape. SEGMENTS = the old ring.
      Perf DEBUG: LOAD RING (jax.lring, next loader) */
-  G.sigil = null; (function () { if ((function () { try { return localStorage.getItem('jax.lring') !== 'SEGMENTS'; } catch (e) { return true; } })()) { G.ringO.style.display = 'none'; G.ringOs.length = 0;
-    var SC = '#36f4ff', SW = '#e8feff', sr = cybRngL(1419), circ = function (par, r, w, extra) { el('circle', Object.assign({ cx: CX, cy: CY, r: r, fill: 'none', stroke: SC, 'stroke-width': w * 3.2, 'stroke-opacity': .26 }, extra || {}), par); el('circle', Object.assign({ cx: CX, cy: CY, r: r, fill: 'none', stroke: SW, 'stroke-width': w, 'stroke-opacity': .85 }, extra || {}), par); };
-    var line = function (par, d, w, op) { el('path', { d: d, fill: 'none', stroke: SC, 'stroke-width': w * 3, 'stroke-opacity': .28 * (op || 1), 'stroke-linecap': 'round' }, par); el('path', { d: d, fill: 'none', stroke: SW, 'stroke-width': w, 'stroke-opacity': .9 * (op || 1), 'stroke-linecap': 'round' }, par); };
-    var P = function (r, a) { return [CX + Math.cos(a) * r, CY + Math.sin(a) * r]; }, f1 = function (v) { return v.toFixed(1); };
+  /* (1440, his notes on 1439: "the ovals are wrong" + "emanation, not glitz" + "keep it GEOMETRIC") LOAD RING: SIGIL -- every ring a TRUE CIRCLE, flat, concentric,
+     symmetric (glyphs in a fixed repeating sequence, evenly spaced): a steady RUNE ring turning slowly, and four RIPPLES -- a tick ring, a mote ring, a rune ring,
+     a fine mote ring -- each launched from near the centre with its own period + offset, carried outward, fading, relaunched: energy pulsing out of her palm in
+     staggered waves. The emanation sends them further + brighter. The middle ring's chunky segments become the same style (G.ring1: hairline circles + glyph
+     ticks; it keeps its ratchet turn). Perf DEBUG: LOAD RING: SIGIL / SEGMENTS (jax.lring, next loader) */
+  G.sigil = null; (function () { if ((function () { try { return localStorage.getItem('jax.lring') !== 'SEGMENTS'; } catch (e) { return true; } })()) {
+    G.ringO.style.display = 'none'; G.ringOs.length = 0; /* the old block ring: off */
+    var SC = '#36f4ff', SW = '#e8feff', f1 = function (v) { return v.toFixed(1); }, P = function (r, a) { return [CX + Math.cos(a) * r, CY + Math.sin(a) * r]; };
+    var circ = function (par, r, w, extra) { el('circle', Object.assign({ cx: CX, cy: CY, r: r, fill: 'none', stroke: SC, 'stroke-width': w * 3.2, 'stroke-opacity': .26 }, extra || {}), par); el('circle', Object.assign({ cx: CX, cy: CY, r: r, fill: 'none', stroke: SW, 'stroke-width': w, 'stroke-opacity': .88 }, extra || {}), par); };
+    var path = function (par, d, w) { el('path', { d: d, fill: 'none', stroke: SC, 'stroke-width': w * 3, 'stroke-opacity': .28, 'stroke-linecap': 'round' }, par); el('path', { d: d, fill: 'none', stroke: SW, 'stroke-width': w, 'stroke-opacity': .92, 'stroke-linecap': 'round' }, par); };
+    var seg = function (r0, r1, a) { var A = P(r0, a), B = P(r1, a); return 'M ' + f1(A[0]) + ' ' + f1(A[1]) + ' L ' + f1(B[0]) + ' ' + f1(B[1]) + ' '; };
+    var runes = function (par, r0, r1, n, w) { var d = '', rm = (r0 + r1) / 2, h = r1 - r0, da = function (x) { return x / rm; }; circ(par, r0, w * .9); circ(par, r1, w * .7);
+      for (var i = 0; i < n; i++) { var a = i / n * 6.2832, k = [0, 1, 2, 1][i % 4];   /* a fixed sequence: | -- || -- ^ -- || ... symmetric round the ring */
+        if (k === 0) { d += seg(r0 + h * .15, r1 - h * .15, a); d += seg(rm, rm, a); var C = P(rm, a - da(h * .25)), E = P(rm, a + da(h * .25)); d += 'M ' + f1(C[0]) + ' ' + f1(C[1]) + ' L ' + f1(E[0]) + ' ' + f1(E[1]) + ' '; }
+        else if (k === 1) { d += seg(r0 + h * .2, r1 - h * .2, a - da(h * .16)) + seg(r0 + h * .2, r1 - h * .2, a + da(h * .16)); }
+        else { var A2 = P(r0 + h * .2, a - da(h * .22)), B2 = P(r1 - h * .2, a), C2 = P(r0 + h * .2, a + da(h * .22)); d += 'M ' + f1(A2[0]) + ' ' + f1(A2[1]) + ' L ' + f1(B2[0]) + ' ' + f1(B2[1]) + ' L ' + f1(C2[0]) + ' ' + f1(C2[1]) + ' '; } }
+      path(par, d, w); };
+    var ticks = function (par, r, n, L, w) { var d = ''; for (var i = 0; i < n; i++) { var a = i / n * 6.2832, l = i % 6 === 0 ? L * 1.9 : i % 2 ? L * .6 : L; d += seg(r, r + l, a); } circ(par, r, w * .6); path(par, d, w); };
+    var motes = function (par, r, n, w) { circ(par, r, w, { 'stroke-dasharray': '0.1 ' + (6.2832 * r / n).toFixed(3), 'stroke-linecap': 'round' }); };
     var mk = function () { var g = el('g', {}); S.insertBefore(g, G.frame[0].g); return g; };
-    var g0 = mk(); circ(g0, 103, .9); circ(g0, 118, .7);   /* RUNES */
-    for (var i = 0; i < 22; i++) { var a = i / 22 * 6.2832, kind = Math.floor(sr() * 5), q = function (r, da) { return P(r, a + da / 110); }, d = '';
-      if (kind === 0) { var A = q(106, 0), B = q(115, 0); d = 'M ' + f1(A[0]) + ' ' + f1(A[1]) + ' L ' + f1(B[0]) + ' ' + f1(B[1]); var C = q(110.5, 3), E = q(110.5, -3); d += ' M ' + f1(C[0]) + ' ' + f1(C[1]) + ' L ' + f1(E[0]) + ' ' + f1(E[1]); }
-      else if (kind === 1) { for (var j = -1; j <= 1; j += 2) { var A2 = q(106, j * 2.2), B2 = q(115, j * 2.2); d += 'M ' + f1(A2[0]) + ' ' + f1(A2[1]) + ' L ' + f1(B2[0]) + ' ' + f1(B2[1]) + ' '; } }
-      else if (kind === 2) { var A3 = q(106, -3), B3 = q(115, 0), C3 = q(106, 3); d = 'M ' + f1(A3[0]) + ' ' + f1(A3[1]) + ' L ' + f1(B3[0]) + ' ' + f1(B3[1]) + ' M ' + f1(B3[0]) + ' ' + f1(B3[1]) + ' L ' + f1(C3[0]) + ' ' + f1(C3[1]); var D3 = q(110, 0); d += ' M ' + f1(D3[0]) + ' ' + f1(D3[1]) + ' L ' + f1(q(106, 0)[0]) + ' ' + f1(q(106, 0)[1]); }
-      else if (kind === 3) { var c3 = q(110.5, 0); el('circle', { cx: f1(c3[0]), cy: f1(c3[1]), r: 2.6, fill: 'none', stroke: SW, 'stroke-width': .8, 'stroke-opacity': .9 }, g0); var A4 = q(106, 0), B4 = q(107.6, 0); d = 'M ' + f1(A4[0]) + ' ' + f1(A4[1]) + ' L ' + f1(B4[0]) + ' ' + f1(B4[1]); }
-      else { var A5 = q(106, -2.5), B5 = q(115, 2.5), C5 = q(106, 2.5), D5 = q(115, -2.5); d = 'M ' + f1(A5[0]) + ' ' + f1(A5[1]) + ' L ' + f1(B5[0]) + ' ' + f1(B5[1]) + ' M ' + f1(C5[0]) + ' ' + f1(C5[1]) + ' L ' + f1(D5[0]) + ' ' + f1(D5[1]); }
-      if (d) line(g0, d, .8); }
-    var g1 = mk(); circ(g1, 124, .5); var td = '';   /* TICKS */ for (var i2 = 0; i2 < 96; i2++) { var a2 = i2 / 96 * 6.2832, L2 = i2 % 8 === 0 ? 10 : i2 % 2 ? 3.5 : 5.5, A6 = P(125, a2), B6 = P(125 + L2, a2); td += 'M ' + f1(A6[0]) + ' ' + f1(A6[1]) + ' L ' + f1(B6[0]) + ' ' + f1(B6[1]) + ' '; } line(g1, td, .6);
-    var g2 = mk(); circ(g2, 95, 1.6, { 'stroke-dasharray': '0.1 7.5', 'stroke-linecap': 'round' }); circ(g2, 89, .45);   /* MOTES */
-    var g3 = mk(); circ(g3, 112, 2.2, { 'stroke-dasharray': '0.1 11', 'stroke-linecap': 'round' }); circ(g3, 127, 1.6, { 'stroke-dasharray': '0.1 6', 'stroke-linecap': 'round' }); circ(g3, 138, 1.2, { 'stroke-dasharray': '0.1 17', 'stroke-linecap': 'round' });   /* DISSOLVE motes */
-    // per disc: [group, tilt axis deg, squash (cos tilt), spin period s (sign = way), expand gain, solid (fades as it expands) or motes (shows as it expands)]
-    G.sigil = [[g0, 18, .84, 46, 1.35, 1], [g1, -32, .78, -26, 1.75, 1], [g2, 64, .9, 15, 1.0, 1], [g3, -8, .82, -34, 2.4, 0]].map(function (q) { return { g: q[0], ax: q[1], k: q[2], per: q[3], gain: q[4], solid: q[5] }; }); } })();
+    var g0 = mk(); runes(g0, 104, 117, 24, .8);
+    var w1 = mk(); ticks(w1, 100, 72, 6, 1.0); var w2 = mk(); motes(w2, 100, 48, 3.4); var w3 = mk(); runes(w3, 94, 106, 24, .95); var w4 = mk(); motes(w4, 100, 96, 2.2);
+    // base: the steady rune ring; waves: [group, period s, phase 0-1, start scale, end scale, spin s/turn (sign = way)]
+    G.sigil = [{ g: g0, base: true, spin: 60 }].concat([[w1, 3.0, 0, .78, 2.1, -40], [w2, 3.0, .5, .82, 2.3, 30], [w3, 4.6, .25, .85, 2.0, 70], [w4, 4.6, .75, .75, 2.6, -50]].map(function (q) { return { g: q[0], per: q[1], ph: q[2], s0: q[3], s1: q[4], spin: q[5] }; }));
+    /* the MIDDLE ring in the same style (was 8 chunky sectors, r 70-80): hairline circles + 16 glyph ticks; G.ring1 keeps its ratchet turn + its expansion */
+    while (G.ring1.firstChild) G.ring1.removeChild(G.ring1.firstChild); runes(G.ring1, 70, 80, 16, .75); } })();
+  function sigWave(Q, t, e) { var u = ((t / Q.per + Q.ph) % 1 + 1) % 1, env = Math.min(1, u / .12) * (1 - Math.pow(u, 2.4));   /* bright as it travels, fading out at the end */ return [Q.s0 + (Q.s1 * (1 + .5 * e) - Q.s0) * u, env * (.8 + .2 * e), t / Q.spin * 360]; } /* [scale, opacity, spin deg]: launched, carried out, faded */
 
   /* CROSS: the vertical stroke (a line) + 4 filled tick bars */
   G.vline = el('g', {}); /* (1043, his: the up/down lines at the triangle's top + bottom "cut the design in half" -- removed; the group stays for the animation code) */
@@ -693,8 +702,8 @@ window.embMount = function (L, opt) { opt = opt || {};
     var fg = fade * Math.min(1, glow + .5 * c); var fl = fullT ? Math.max(0, 1 - (now - fullT) / 260) : 0; S.style.opacity = ''; if (EMB.glowEl) EMB.glowEl.setAttribute('opacity', (Math.max(c * .55, fl)).toFixed(3)); if (fl > 0 || c > 0) tr(EMB.glowWrap, 'translate(' + CX + ' ' + CY + ') scale(' + (1 + .08 * fl + .04 * c) + ') translate(' + (-CX) + ' ' + (-CY) + ')'); /* (1093) the charge glow + the full-charge flash / punch */
     var EMv = function (nm) { var r = emE(gT(nm, t), EOFF[nm]), m = state === 'loading' ? 1 : 1 - oC(lockK(nm, now)); return [r[0] * m, r[1] * m]; }; /* (1256) the emanation, blended out by each group's lock */
     var eO = EMv('ringO'), e1 = EMv('ring1'), e2 = EMv('ring2'), e3 = EMv('ring3'), eD = EMv('dot'), eC = EMv('cross'), eT = EMv('tri'), eF = EMv('frame'), eA = EMv('arm');
-    if (G.sigil) G.sigil.forEach(function (Q, i) { var sc = (1 + Q.gain * eO[0] + bk * 3.2 + .22 * c) * (1 + .025 * Math.sin(t * .9 + i)), sp = t / Q.per * 360 + spinA * (Q.per > 0 ? 1 : -1) * .4, op = Q.solid ? 1 - .6 * eO[0] : Math.min(1, .25 + 1.2 * eO[0]);
-      tr(Q.g, 'translate(' + (px * 1.3) + ' ' + (py * 1.3) + ') translate(' + CX + ' ' + CY + ') scale(' + sc.toFixed(4) + ') rotate(' + Q.ax + ') scale(1 ' + Q.k + ') rotate(' + (-Q.ax) + ') rotate(' + sp.toFixed(2) + ') translate(' + (-CX) + ' ' + (-CY) + ')'); Q.g.setAttribute('opacity', (op * fg).toFixed(3)); }); /* (1419) the spell circle: each disc tilted + spinning its own way */
+    if (G.sigil) G.sigil.forEach(function (Q) { var sc, op, sp; if (Q.base) { sc = 1 + .35 * eO[0]; op = 1 - .3 * eO[0]; sp = t / Q.spin * 360; } else { var w = sigWave(Q, t, eO[0]); sc = w[0]; op = w[1]; sp = w[2]; }
+      sc = sc * (1 + bk * 3.2 + .22 * c); tr(Q.g, 'translate(' + (px * 1.3) + ' ' + (py * 1.3) + ') translate(' + CX + ' ' + CY + ') scale(' + sc.toFixed(4) + ') rotate(' + sp.toFixed(2) + ') translate(' + (-CX) + ' ' + (-CY) + ')'); Q.g.setAttribute('opacity', (op * fg).toFixed(3)); }); /* (1440) the base ring turns; the ripples launch, travel out, fade */
     /* RING O: clockwise, linear */ var u = lockK('ringO', now), a = (gT('ringO', t) / SPEC.ringO.per) * 360; if (u) a = rotBlend(a, 360 / SPEC.ringO.n, u);
     tr(G.ringO, 'translate(' + (px * 1.3) + ' ' + (py * 1.3) + ') rotate(' + (a + tickA(RD.ringO) + O.ringO * c + spinA + 40 * bk + 90 * eO[1]) + ' ' + CX + ' ' + CY + ') translate(' + CX + ' ' + CY + ') scale(' + ((1 + .22 * c + bk * 3.2 + .05 * flash(111)) * (1 + 1.5 * eO[0])) + ') translate(' + (-CX) + ' ' + (-CY) + ')'); G.ringO.setAttribute('opacity', fg * (1 - .3 * eO[0]));
     { var ob = .5 - .5 * Math.cos(t / 2.6 * 6.2832); B.orn.dia.setAttribute('transform', 'translate(500 479) scale(' + (1 + .2 * ob).toFixed(3) + ') translate(-500 -479)'); B.orn.dia.setAttribute('opacity', (.75 + .25 * ob).toFixed(3));
@@ -787,9 +796,10 @@ window.embMount = function (L, opt) { opt = opt || {};
       (par0 || wrap).appendChild(d); go(d, lySample(EP, 112, function (t) { var r = emE(t, EOFF[nm]); return f(r[0], r[1], t); }), EP); return d; };
     var sr2 = function (sc, deg, op) { var o = { transform: 'rotate(' + (deg || 0).toFixed(2) + 'deg) scale(' + sc.toFixed(4) + ')' }; if (op != null) o.opacity = op.toFixed(3); return o; };
     try {
-      /* the rings */ if (G.sigil) G.sigil.forEach(function (Q, i) { /* (1419) the spell circle: an expand wrapper > a static TILT (a squashed disc) > the disc image spinning */
-        var ew = EW('ringO', function (e) { return sr2(1 + Q.gain * e, 0, Q.solid ? 1 - .6 * e : Math.min(1, .25 + 1.2 * e)); }), td = document.createElement('div'); td.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;transform-origin:' + (CX / 10) + '% ' + (CY / 7) + '%;transform:rotate(' + Q.ax + 'deg) scaleY(' + Q.k + ') rotate(' + (-Q.ax) + 'deg);';
-        (ew || wrap).appendChild(td); if (!ew && !Q.solid) td.style.opacity = '.25'; var Ls = layer(Q.g, td); Ls.org(CX, CY); go(Ls.im, [rot(0), rot(Q.per > 0 ? 360 : -360)], Math.abs(Q.per)); });
+      /* the rings */ if (G.sigil) G.sigil.forEach(function (Q) { /* (1440) an expand wrapper (the emanation) > the ring: the base turns; each ripple's own launch -> out -> fade loop */
+        var ew = EW('ringO', function (e) { return Q.base ? sr2(1 + .35 * e, 0, 1 - .3 * e) : sr2(1 + .5 * e * .6, 0, .8 + .2 * e); }), Ls = layer(Q.g, ew); Ls.org(CX, CY);
+        if (Q.base) go(Ls.im, [rot(0), rot(Q.spin > 0 ? 360 : -360)], Math.abs(Q.spin));
+        else go(Ls.im, lySample(Q.per, 48, function (t) { var w = sigWave(Q, t, 0); return { transform: 'scale(' + w[0].toFixed(4) + ') rotate(' + w[2].toFixed(2) + 'deg)', opacity: Math.min(1, w[1] / .8).toFixed(3) }; }), Q.per); });
       else { var L0 = layer(G.ringO, EW('ringO', function (e, R) { return sr2(1 + 1.5 * e, 90 * R, 1 - .3 * e); })); L0.org(CX, CY); go(L0.im, [rot(0), rot(360)], SPEC.ringO.per); }
       var L3 = layer(G.ring3, EW('ring3', function (e, R) { return sr2(1 + .7 * e, 120 * R); })); L3.org(CX, CY); go(L3.im, [rot(0), rot(360)], SPEC.ring3.per);
       var L1 = layer(G.ring1, EW('ring1', function (e, R) { return sr2(1 + 1.05 * e, -90 * R); })), n1 = Math.round(360 / SPEC.ring1.ang); L1.org(CX, CY); go(L1.im, lySample(SPEC.ring1.step * n1, n1 * 24, function (t) { var st = t / SPEC.ring1.step; return rot(-(Math.floor(st) + oB(cl((st % 1) / .45))) * SPEC.ring1.ang); }), SPEC.ring1.step * n1);
