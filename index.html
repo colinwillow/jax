@@ -186,6 +186,17 @@
   body.artarrows #fixback svg, body.artarrows #fixback span { display: none; }
   body.artarrows #fixback::after { content: ''; position: absolute; inset: 0; background: url(./images/ui/back_btn_lit.webp) center / contain no-repeat; opacity: 0; transition: opacity .12s; }
   body.artarrows #fixback:active::after, body.artarrows #fixback.press::after { opacity: 1; } body.artarrows #fixback:active, body.artarrows #fixback.press { transform: scale(.9); }
+  /* (1446, his new BACK art: images/ui/back_btn_new.webp, cropped tight, its drop shadow baked in) top-left, tucked against the CYANIDE logo's left edge (his comp:
+     images/feedback/colin_back_button_comp_select.webp). Perf LOOK: BACK ART NEW / OLD (body.backnew) */
+  body.backnew #fixback { width: 106px; height: 42px; border: 0; border-radius: 0; box-shadow: none; background: url(./images/ui/back_btn_new.webp) center / contain no-repeat; top: calc(env(safe-area-inset-top) + 38px); left: calc(env(safe-area-inset-left) + 4px); }
+  body.backnew #fixback svg, body.backnew #fixback span { display: none; }
+  body.backnew #fixback::after { content: ''; position: absolute; inset: 0; background: url(./images/ui/back_btn_new_lit.webp) center / contain no-repeat; opacity: 0; transition: opacity .12s; }
+  body.backnew #fixback:active::after, body.backnew #fixback.press::after { opacity: 1; } body.backnew #fixback:active, body.backnew #fixback.press { transform: scale(.9); }
+  @media (orientation: landscape) { body.backnew #fixback { top: calc(env(safe-area-inset-top) + 34px); } }
+  /* (1446, his: "don't show the build number on the start / select screens"; in game only behind the debug menu) the BUILD badge is a tiny unlabelled PILL (top-left
+     corner, out of footage); tap it = the perf panel as before, and while the panel is open it shows BUILD n. The boot / loading screen keeps its own BUILD label */
+  #build:not(.full) { font-size: 0; padding: 0; width: 22px; height: 8px; border-radius: 4px; opacity: .5; background: rgba(40,255,255,.35); }
+  #build:not(.full)::before { content: ''; position: absolute; left: -10px; right: -10px; top: -12px; bottom: -14px; } /* a thumb-sized tap target round the little pill */
   /* (1237, his: "the arrows don't move at all -- a little pulse, or a WAVE going through them in the arrow's direction that lights them up, like little chevrons")
      ARROW FX, compositor-only: a slow pulse (the `scale` property -- the press keeps `transform`) + the lit copy breathing (::before opacity), and a light WAVE:
      a soft-edged window (.wv, a static mask on itself) slides across the arrow in its pointing direction while the lit copy inside it (.wvi) counter-slides, so

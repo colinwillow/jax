@@ -1028,7 +1028,7 @@ renderer.info.autoReset = false;
     if (k === 'bench') { benchStart(); return; }
     if (k === 'drawrep') { drawReport(); return; }
     save(); apply(); sfxSet('ui', .5, 1.1, 1.2); });
-  badge.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); PERF.on = !PERF.on; box.classList.toggle('on', PERF.on); st.open = PERF.on ? 1 : 0; save(); });
+  badge.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); PERF.on = !PERF.on; box.classList.toggle('on', PERF.on); badge.classList.toggle('full', PERF.on); st.open = PERF.on ? 1 : 0; save(); }); /* (1446) the badge is a tiny pill; it shows BUILD n only while the perf panel is open */ setTimeout(() => badge.classList.toggle('full', !!PERF.on), 0);
   /* (build 753, his: "I don't need to see the build number while I'm playing -- footage -- just on the first screen, and in the debug menu in case I need to check"):
      in PLAY the BUILD badge hides (it shows on the title, and while the debug panel is open so it can close it); the panel opens from MENU > DEBUG MENU: OPEN.
      Perf DEBUG: BUILD IN PLAY: HIDDEN / SHOWN (jax.buildplay) */
