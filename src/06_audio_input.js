@@ -56,7 +56,7 @@ function audioUnlockTry(e) { if (AC && AC.state === 'running') { if (!AUDIOUNL.e
 for (const ev of ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'click', 'keydown']) addEventListener(ev, audioUnlockTry, { capture: true, passive: true });
 // RECORDED sounds (audio/, CC0 -- audio/CREDITS.txt): fetched at boot, decoded once the audio unlocks; a synth stands in until then
 const SND = {}, SNDRAW = {};
-const SNDS = { ui: ['ui_tick_1', 'ui_tick_2'], fc_clink: ['fc_clink'], /* (1059) the FULL-CHARGE CLINK (tools/sfx_clink.py) */
+const SNDS = { ui: ['ui_tick_1', 'ui_tick_2'], fc_clink: ['fc_clink'], /* (1059) the FULL-CHARGE CLINK (tools/sfx_clink.py) */ fc_revolver: ['fc_revolver'], /* (Dec 9) the slam charge's FULL: a revolver cylinder clicking into place (tools/sfx_revolver.py) */
   // (KILL CALLOUTS, 12b KF) the ANNOUNCER's lines + each voice set's KILL lines (audio/ann_* / kv_*: Piper TTS, public-domain / CC0 / CC BY voices, audio/CREDITS.txt)
   ann_shatter: ['ann_shatter_1'], ann_double: ['ann_double_1'], ann_triple: ['ann_triple_1'], ann_multi: ['ann_multi_1'], ann_spree: ['ann_spree_1'], ann_revenge: ['ann_revenge_1'], ann_first: ['ann_first_1'],
   kv_cy: ['kv_cy_1', 'kv_cy_2', 'kv_cy_3'], kv_pe: ['kv_pe_1', 'kv_pe_2', 'kv_pe_3'], kv_ye: ['kv_ye_1', 'kv_ye_2', 'kv_ye_3'], kv_qt: ['kv_qt_1', 'kv_qt_2', 'kv_qt_3'], kv_xm: ['kv_xm_1', 'kv_xm_2', 'kv_xm_3'], kv_br: ['kv_br_1', 'kv_br_2', 'kv_br_3'],
@@ -534,7 +534,7 @@ function sfxClink() { sfxSet('ping', .3, 1.1, 1.3); }
 // The grenade COOK is not one of these: its full = the fuse runs out (a warning, not 'release now'). Perf AUDIO > FULL-CHARGE CLINK ON / OFF (jax.fcclink).
 const FCLINK = { on: (() => { try { return localStorage.getItem('jax.fcclink') !== '0'; } catch (e) { return true; } })(), vol: .6 };
 function sfxFullCharge(old) { if (FCLINK.on && sfxSet('fc_clink', FCLINK.vol, .995, 1.005)) return; if (old) old(); }
-{ const T = setInterval(() => { try { if (AC && sndGet('fc_clink')) clearInterval(T); } catch (e) {} }, 1000); } /* decoded AHEAD (sndGet decodes on first ask): the first full charge already clinks */
+{ const T = setInterval(() => { try { if (AC && sndGet('fc_clink') && sndGet('fc_revolver')) clearInterval(T); } catch (e) {} }, 1000); } /* decoded AHEAD (sndGet decodes on first ask): the first full charge already clinks */
 // NAME-CARD MECHANISM (his: "a robotic retracting noise, like a conveyor belt, every time the card switches"): the fighter-select card (08e chbCardTick)
 // drops into its slot (~.18 s), latches, and the next one rises (~.32 s). Synth, no files: sfxCard('down', s) = a RETRACT whirr (a falling servo
 // saw through a lowpass + a gear-tooth rattle: band noise chopped by a square LFO, both sweeping DOWN); 'latch' = a low chunk under the tsfx latch click;
