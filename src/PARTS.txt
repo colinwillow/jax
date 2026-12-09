@@ -41,6 +41,7 @@
 05t_gridpow
 05u_freighter
 05w_helperbot
+05x_puck
 06_audio_input
 07_player
 07b_wallrun

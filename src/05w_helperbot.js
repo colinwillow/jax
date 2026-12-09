@@ -85,10 +85,11 @@ function hbPlace() { if (!HB.g || !player) return; const P = player; let best = 
 function hbLight() { if (!HB.spot) return; HB.spot.intensity = HB.light ? 14 : 0; HB.beam.visible = HB.light; }
 const _hbQ = new THREE.Quaternion(), _hbE = new THREE.Euler(), _hbV = new THREE.Vector3();
 function hbRot(name, x, y, z) { const b = HB.bones[name], r = HB.rest[name]; if (!b) return; b.quaternion.copy(r.q).multiply(_hbQ.setFromEuler(_hbE.set(x, y, z))); }
-function hbTick(dt) { if (!HB.on) { if (HB.g) { HB.g.visible = false; HB.pool.visible = false; if (HB.spot) HB.spot.intensity = 0; } return; } if (selecting) return;
-  if (!HB.g) { if (model && player) hbBuild(); return; } if (!HB.home) hbPlace(); if (!HB.home) return; HB.g.visible = true; HB.pool.visible = true; if (HB.spot) HB.spot.intensity = HB.light ? 14 : 0; const t = HB.t += dt;
+/* HB.ext = { home, dy, vis, yaw } -- another system drives where it is (the 05x summon puck): it shows + idles there, whatever HB.on says */
+function hbTick(dt) { const X = HB.ext; if (!HB.on && !X) { if (HB.g) { HB.g.visible = false; HB.pool.visible = false; if (HB.spot) HB.spot.intensity = 0; } return; } if (selecting) return;
+  if (!HB.g) { if (model && player) hbBuild(); return; } if (X) { HB.home = X.home; HB.yaw = X.yaw ?? HB.yaw; } if (!HB.home) hbPlace(); if (!HB.home) return; const vis = X ? X.vis !== false : true; HB.g.visible = vis; HB.pool.visible = vis; if (!vis) { if (HB.spot) HB.spot.intensity = 0; return; } if (HB.spot) HB.spot.intensity = HB.light ? 14 : 0; const t = HB.t += dt;
   // the hover: a bob + a lazy sway, facing its yaw
-  const bob = Math.sin(t * 1.6) * .07, B = HB.bones; HB.g.position.set(HB.home.x, HB.home.y + bob, HB.home.z); HB.g.rotation.set(Math.sin(t * .9 + 1) * .04, HB.yaw + Math.sin(t * .37) * .12, Math.sin(t * .7) * .05);
+  const bob = Math.sin(t * 1.6) * .07, B = HB.bones; HB.g.position.set(HB.home.x, HB.home.y + bob + (X ? X.dy || 0 : 0), HB.home.z); HB.g.rotation.set(Math.sin(t * .9 + 1) * .04, HB.yaw + Math.sin(t * .37) * .12, Math.sin(t * .7) * .05);
   // the arms: hang (the T-pose's arms down), float with a lag behind the bob; the forearms forward + in; the claws open / close
   for (const s of ['L', 'R']) { const sg = s === 'L' ? -1 : 1, lag = Math.sin(t * 1.6 - .7 + (s === 'L' ? 0 : .4)) * .09;
     hbRot('arm_' + s, 0, sg * -.15, sg * (1.05 + lag)); hbRot('fore_' + s, sg * .0, sg * -.55, sg * (.35 + lag * .6)); hbRot('hand_' + s, 0, 0, sg * .1 + Math.sin(t * 1.1 + (s === 'L' ? 0 : 2)) * .08);
@@ -97,7 +98,7 @@ function hbTick(dt) { if (!HB.on) { if (HB.g) { HB.g.visible = false; HB.pool.vi
   const L = HB.look; if ((L.t -= dt) <= 0) { L.t = rand(2.2, 5); L.ty = Math.random() < .3 ? 0 : rand(-.9, .9); L.tp = rand(-.25, .18); }
   L.y = damp(L.y, L.ty, 3.2, dt); L.p = damp(L.p, L.tp, 3.2, dt); hbRot('head', L.p, L.y, 0); hbRot('antenna', Math.sin(t * 1.6 - 1.3) * .08, 0, Math.sin(t * 1.1 - 1.6) * .1);
   // glow: brighter at night; the shimmer + the ground ring
-  const night = typeof TIME !== 'undefined' ? Math.max(TIME.f || 0, (TIME.e || 0) * .6) : 0; HB.mat.emissiveIntensity = HB.glowDay + (HB.glowNight - HB.glowDay) * night;
+  const night = typeof TIME !== 'undefined' ? Math.max(TIME.f || 0, (TIME.e || 0) * .6) : 0; HB.mat.emissiveIntensity = HB.glowDay + (HB.glowNight - HB.glowDay) * night + (HB.flick || 0);   /* (+ HB.flick: the 05x puck's materialise flicker) */
   for (const m of HB.shim) m.material.uniforms.uT.value = t;
   if (HB_ANIM.has(HB.face) && (HB.faceT = (HB.faceT || 0) - dt) <= 0) { HB.faceT = .1; hbFaceStrip(t); }   /* the animated faces, ~10 Hz, the strip only */
   HB.g.updateMatrixWorld(true); const rp = B.root.getWorldPosition(_hbV), gy = groundUnder(rp.x, rp.z, rp.y); HB.pool.position.set(rp.x, gy + .03, rp.z); const hgt = Math.max(.2, rp.y - gy); HB.pool.scale.setScalar(.7 + hgt * .35); HB.pool.material.opacity = clamp(1.1 - hgt * .35, .15, .9) * (.75 + .25 * Math.sin(t * 9)); }

@@ -1,0 +1,8 @@
+SUMMON PUCK (05x_puck.js), DEV only: ?sb=puck, or the perf switch "SUMMON PUCK (DEV LOOP)" (+ "SUMMON PUCK SPEED"). Not wired to power-ups/HUD.
+Sequence (x1 speed): throw .55, split .22, slide .5, lock .18, pillars .45, holo .3, beam .35, robot .75 -> unfold + robot out = 2.75 s; hold .7, beam off .35, pillars down .35, slide in .42, close .15, sink .45, rest 1.2 (loop).
+A clang/thunk per stage (sfxSet 'clang' pitched per stage). Eases are out-back with a small overshoot. Pillars hinge on the tangent, arms telescope; nothing scales up from zero.
+Light: scrolling-streak beam column, 2 rotating dashed holo rings, lit concentric floor rings, a ground pool. No glow ball.
+Robot: 05w helper robot driven via HB.ext (rises out of the column with a materialise flicker, then hovers).
+Landing: collider floor raised to the visible surface (5 down-rays, once per throw; the walkway tiles here are 0.24 m above the collider).
+Perf (headless swiftshader): pkTick 0.077 ms/frame; materials pre-compiled at build via renderer.compile (warm = true), so no new program on the first throw. Draws by construction: 14 (6 instanced parts + core, tri, floor, rings, 2 holo, beam, pool).
+Frames: 1 land/split, 2 slide out, 3 lock + rings, 4 pillars + holo, 5 beam with the robot rising, 6 robot out, 7 fold back, 8 sink.
