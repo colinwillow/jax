@@ -9,14 +9,14 @@
 //   still JUMP: it never counts. ONE try per reload: PERFECT = done at once + a DAMAGE BOOST (x AR.mult, default 1.25) on the next mag (at most AR.boostT s):
 //   tinted rounds, a ping, a flash at the gun; GOOD = done at once; MISS = a JAM (the reload runs to AR.jam x its length, a clunk); NO TAP = the normal time.
 // Online: local (her bullets carry their damage; nothing else needs the boost). Perf PLAYER & MOVES: MAGAZINES, ACTIVE RELOAD, PERFECT DAMAGE x. Debug: JAX.ar.
-const AR = { mags: 1, on: 1, tapAny: 1, ui: 0, arcR: 80, arcRot: 285, lead: .12, tapMs: 200, tapPx: 12, mult: 1.25, boostT: 6, jam: 1.6, mag: {}, st: null, boost: 0, boostLeft: 0, frame: -1, trig0: false, r0: null, n: { perfect: 0, good: 0, jam: 0, plain: 0 },
+const AR = { eatAll: 0, mags: 1, on: 1, tapAny: 1, ui: 0, arcR: 80, arcRot: 285, lead: .12, tapMs: 200, tapPx: 12, mult: 1.25, boostT: 6, jam: 1.6, mag: {}, st: null, boost: 0, boostLeft: 0, frame: -1, trig0: false, r0: null, n: { perfect: 0, good: 0, jam: 0, plain: 0 },
   cap: { pistol: 12, dual: 24, uzi: 32, arc: 16, rifle: 6, rifle_auto: 30, mg: 50, shotgun: 5, rpg: 2, homing: 2 },
   len: { pistol: 1.1, dual: 1.4, uzi: 1.3, arc: 1.3, rifle: 1.6, rifle_auto: 1.7, mg: 2.2, shotgun: 1.8, rpg: 1.9, homing: 1.9 },
   /* [the GOOD zone's start, its width, the PERFECT zone's width] as fractions of the sweep: the strong guns get a tighter perfect */
   zone: { pistol: [.5, .22, .07], dual: [.52, .2, .06], uzi: [.55, .2, .06], arc: [.48, .2, .06], rifle: [.58, .17, .04], rifle_auto: [.54, .18, .05], mg: [.6, .17, .045],
     shotgun: [.5, .18, .045], rpg: [.62, .15, .035], homing: [.6, .15, .035] } };
-try { const o = JSON.parse(localStorage.getItem('jax.ar') || 'null'); if (o) for (const k of ['mags', 'on', 'mult', 'ui', 'arcR', 'tapAny', 'arcRot', 'lead']) if (typeof o[k] === 'number') AR[k] = o[k]; if (o && o.uiv !== 2) AR.ui = 0; } catch (e) {}   /* (Dec 8, his: "really hard to see ... it needs to be in the upper middle": the top BAR is everyone's default once; the ring stays as RELOAD UI: RING) */
-const arSave = () => { try { localStorage.setItem('jax.ar', JSON.stringify({ mags: AR.mags, on: AR.on, mult: AR.mult, ui: AR.ui, arcR: AR.arcR, tapAny: AR.tapAny, arcRot: AR.arcRot, lead: AR.lead, uiv: 2 })); } catch (e) {} };
+try { const o = JSON.parse(localStorage.getItem('jax.ar') || 'null'); if (o) for (const k of ['mags', 'on', 'mult', 'ui', 'arcR', 'tapAny', 'arcRot', 'lead', 'eatAll']) if (typeof o[k] === 'number') AR[k] = o[k]; if (o && o.uiv !== 2) AR.ui = 0; } catch (e) {}   /* (Dec 8, his: "really hard to see ... it needs to be in the upper middle": the top BAR is everyone's default once; the ring stays as RELOAD UI: RING) */
+const arSave = () => { try { localStorage.setItem('jax.ar', JSON.stringify({ mags: AR.mags, on: AR.on, mult: AR.mult, ui: AR.ui, arcR: AR.arcR, tapAny: AR.tapAny, arcRot: AR.arcRot, lead: AR.lead, eatAll: AR.eatAll, uiv: 2 })); } catch (e) {} };
 const arUses = w => AR.mags && w in AR.cap;
 const arReserve = w => typeof AMMO !== 'undefined' && w in AMMO && !GOD.on ? AMMO[w] : Infinity;   /* the mag is part of this */
 function arMag(w) { if (AR.mag[w] == null) AR.mag[w] = Math.min(AR.cap[w], arReserve(w)); return AR.mag[w]; }
@@ -56,7 +56,10 @@ function arSfx(k) { try { if (typeof sfxAR === 'function' && sfxAR(k)) return; }
 /* (Dec 8, his: "the reload attempt must ONLY trigger on a TAP") a TAP = a touch shorter than AR.tapMs and moved less than AR.tapPx px (the pad's release:
    its touch-down time + its furthest travel). A press-and-slide, a drag, a flick, a held stick or a trigger pull never counts -- the stick still aims. */
 function arIsTap(p) { return !!p && performance.now() - p.t0 < AR.tapMs + 40 && (p.trav || 0) * PAD_R < AR.tapPx; }   /* (+40 ms: the release is read on the next frame) */
-function arPre() { if (!AR.st || !AR.tapAny || !input.jump || (input.jumpSide !== 'L' && input.jumpSide !== 'R')) return; if (!arIsTap(input.jumpSide === 'L' ? pads.L : pads.R)) return; input.jump = false; input.jumpHold = false; AR.tapsEaten = (AR.tapsEaten || 0) + 1; if (AR.on && !AR.st.tried) arTap('tap'); }
+/* (Dec 9, his: 'while it reloads I can't jump until the whole reload finishes') only the FIRST tap of a reload is the attempt (perfect / good / jam): that
+   touch is eaten (so it never also jumps); once the attempt is placed, every later tap in the same reload is a plain JUMP again (AR.eatAll = the old
+   'every tap during the sweep', perf RELOAD TAPS AFTER THE TRY). With ACTIVE RELOAD off, no tap is eaten at all. Swipes / flicks / holds never were. */
+function arPre() { if (!AR.st || !AR.tapAny || !input.jump || (input.jumpSide !== 'L' && input.jumpSide !== 'R')) return; if (!AR.eatAll && (!AR.on || AR.st.tried)) return; if (!arIsTap(input.jumpSide === 'L' ? pads.L : pads.R)) return; input.jump = false; input.jumpHold = false; AR.tapsEaten = (AR.tapsEaten || 0) + 1; if (AR.on && !AR.st.tried) arTap('tap'); }
 // ---- every frame (05g lootTick)
 function arTick(dt) { const P = player, w = weapon(); if (AR.boost > 0) AR.boost = Math.max(0, AR.boost - dt);
   const S = AR.st; if (!S) { if (arUses(w) && !arRiding() && !selecting && arMag(w) <= 0 && arReserve(w) > 0) arStart(w); arBtn(w); return; }
@@ -144,6 +147,8 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const tog = (lbl, 
   tog('MAGAZINES (off = the old endless mag, no reloads)', 'mags'); tog('ACTIVE RELOAD (the timing bar: off = a plain timed reload)', 'on');
   { const b = document.createElement('button'), lb = () => b.textContent = 'RELOAD TAP: ' + (AR.tapAny ? 'ANYWHERE (a tap = the reload, no jump, while it sweeps)' : 'BUTTON ONLY (R / a trigger pull)'); lb();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); AR.tapAny = AR.tapAny ? 0 : 1; lb(); arSave(); }); perfRow('PLAYER & MOVES', b); }
+  { const b = document.createElement('button'), lb = () => b.textContent = 'RELOAD TAPS AFTER THE TRY: ' + (AR.eatAll ? 'EATEN (old: no jump until the reload ends)' : 'JUMP (only the first tap is the reload try)'); lb();
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); AR.eatAll = AR.eatAll ? 0 : 1; lb(); arSave(); }); perfRow('PLAYER & MOVES', b); }
   { const b = document.createElement('button'), lb = () => b.textContent = 'RELOAD UI: ' + (AR.ui ? 'RING (round the right thumb)' : 'BAR (top middle)'); lb();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const live = AR.st; arBar(false); AR.ui = AR.ui ? 0 : 1; if (live) arBar(true); lb(); arSave(); }); perfRow('PLAYER & MOVES', b); }
   if (typeof perfStep === 'function') { perfStep('RELOAD ARC ROTATION (deg: the start, clockwise from 12)', () => AR.arcRot, v => { AR.arcRot = v; arSave(); }, 5, 150, 330, v => Math.round(v) + ''); perfStep('RELOAD LEAD-IN (s, 0 = off)', () => AR.lead, v => { AR.lead = v; arSave(); }, .02, 0, .4, v => (+v).toFixed(2)); }

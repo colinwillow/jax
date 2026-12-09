@@ -303,3 +303,11 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
 - 16 px text, so no zoom on focus. While the keyboard is up, the panel is sized to the visual viewport so it scrolls above it. Typing never reaches the game's keys.
 - The index (~1450 control rows) is built when the panel opens. No CSS filter.
 - Headless iPhone 13: 'robot' -> 9 matches over LOOK / PLAYER & MOVES / ONLINE / AUDIO; 'helper' -> 6; 'grenade cook' -> 1. Tapping HELPER ROBOT in the results toggles it OFF -> ON.
+
+## RELOAD TAP vs JUMP (09h arPre)
+- His note: while a reload ran, every right-pad tap went to the reload, so he couldn't jump until it finished.
+- Now only the FIRST tap of a reload is the attempt (perfect / good / jam), and that touch is eaten so it never also jumps. Every later tap in the same reload is a plain jump. With ACTIVE RELOAD off, no tap is eaten. Swipes / flicks / holds never were.
+- Perf RELOAD TAPS AFTER THE TRY: JUMP (default) / EATEN (the old behaviour).
+- Headless touch taps on iPhone 13 during a reload:
+  - JUMP: tap 1 = the try (JAM, still on the ground); tap 2 jumped (y 1.7 m); tap 3 jumped again.
+  - EATEN: all three eaten, no jump.
