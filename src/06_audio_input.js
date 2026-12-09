@@ -1,6 +1,12 @@
 // ---------------------------------------------------------------- audio (tiny synth, unlocked on the first input)
 let AC = null;
 let MASTER = null, VOL = (() => { try { const v = parseFloat(localStorage.getItem('jax.vol')); return isFinite(v) ? v : 1; } catch (e) { return 1; } })();
+/* (1445, his: "since the audio memory work it crashes, sound dies, textures go black") AUDIO MODE (perf AUDIO, jax.audmode): CLASSIC (the default) = the
+   audio of build 1426 -- every sound decoded at the device's native rate and KEPT: no LITE resampling, no LRU budget / eviction, no AUDIO LEAN freeing,
+   no auto-restart (AUDCHK / heal), no decode timeouts, the preload mute never force-cleared; the play tick only READS (the perf AUDIO line / chain).
+   Kept in both: the decode queue (3 at a time: 1426 decoded every sound at once on the first tap), the announcer fixes, the passive readout.
+   LEAN = the 1427-1444 machinery as it was. */
+const AUDM = { lean: (() => { try { return localStorage.getItem('jax.audmode') === 'LEAN'; } catch (e) { return false; } })() };
 // AUDIO GUARD (build 865, his: "lots of explosions going on, and then all of a sudden the sound didn't work anymore... maybe it's overloaded"):
 // (1) VALUE GUARD: every AudioParam write (.value, setValueAtTime / setTargetAtTime / linear + exponential ramps) is finite-checked; a NaN / Infinity
 //     is replaced (0 or the param's default; exponential ramps never to <= 0) and counted -- one NaN reaching a filter on WebKit poisons its state
@@ -17,6 +23,24 @@ const OSCG = { live: 0, rate: 0, t: 0, cap: 90, drop: 0 };
   O.start = function (...a) { const now = this.context.currentTime; if (now - OSCG.t >= 1) { OSCG.t = now; OSCG.rate = 0; } if (++OSCG.rate > OSCG.cap) { OSCG.drop++; this.__dead = 1; return; }
     OSCG.live++; this.addEventListener('ended', () => { OSCG.live = Math.max(0, OSCG.live - 1); }); return st.apply(this, a); };
   O.stop = function (...a) { if (this.__dead) return; try { return sp.apply(this, a); } catch (e) {} }; } catch (e) {} })();
+/* (1445, his live 1443: in-game silence with the ctx RUNNING, master > 0 and 714 decodes) THE GRAPH TRACE. Web Audio cannot list a node's outputs, so every
+   connect / disconnect is recorded here (AGT.out: node -> the nodes it feeds). The heal walks the LAST one-shot that started, node by node, to AC.destination:
+   AGT.chain = 'sfx > gain .5 > master 1 > lim > an > dest'; a gain < .001, a node of an OLD context, or a node that feeds nothing is marked (!) and counted
+   in AGT.bad. AGT.pk = the loudest sample the analyser (just before dest) saw since the last heal, AGT.st = one-shots started since then, AGT.adv = how far
+   the context's clock moved vs the wall clock (a 'running' context whose clock stands still outputs nothing). All on the perf AUDIO line + the fps chip. */
+const AGT = { out: new WeakMap(), last: null, chain: '', bad: 0, pk: 0, st: 0, adv: 1, ct0: -1, w0: 0, fixed: '', lastT: 0 };
+(() => { try { const N = AudioNode.prototype, c = N.connect, d = N.disconnect;
+  N.connect = function (dst, ...a) { const r = c.call(this, dst, ...a); try { if (dst instanceof AudioNode) { let o = AGT.out.get(this); if (!o) AGT.out.set(this, o = new Set()); o.add(dst); } } catch (e) {} return r; };
+  N.disconnect = function (...a) { const r = d.apply(this, a); try { const o = AGT.out.get(this); if (o) { if (!a.length || typeof a[0] === 'number') o.clear(); else o.delete(a[0]); } } catch (e) {} return r; }; } catch (e) {} })();
+function agChain(n) { const out = []; let bad = 0, k = 0;
+  try { while (n && k++ < 12) { if (AC && n === AC.destination) { out.push('dest'); return { s: out.join(' > '), bad }; }
+      let lb = n === MASTER ? 'master' : n === AG.lim ? 'lim' : n === AG.an ? 'an' : (typeof AudioBufferSourceNode !== 'undefined' && n instanceof AudioBufferSourceNode) ? 'sfx' : (typeof GainNode !== 'undefined' && n instanceof GainNode) ? 'gain' : ((n.constructor && n.constructor.name) || 'node').replace(/Node$/, '').toLowerCase();
+      if (typeof GainNode !== 'undefined' && n instanceof GainNode) { const v = n.gain.value; lb += ' ' + (+v.toFixed(3)); if (!(v >= .001)) { lb += ' (!)'; bad++; } }
+      if (AC && n.context !== AC) { lb += ' (!old ctx)'; bad++; }
+      out.push(lb); const o = AGT.out.get(n); if (!o || !o.size) { out.push('X (!feeds nothing)'); bad++; break; }
+      let nx = null; for (const x of o) { nx = x; if (x === MASTER || (AC && x === AC.destination)) break; } n = nx; } } catch (e) { out.push('err ' + (e && e.message)); bad++; }
+  return { s: out.join(' > '), bad }; }
+function agTrace(n) { const r = agChain(n); AGT.chain = r.s; AGT.bad = r.bad; AGT.walks = (AGT.walks || 0) + 1; if (r.bad) { AGT.badN = (AGT.badN || 0) + 1; AGT.badS = r.s; if (AGT.badN < 6) console.warn('[audio trace] broken:', r.s); } }
 const AG = { cap: 28, same: 3, win: .1, live: 0, peak: 0, nan: 0, drop: 0, rebuilds: 0, resumes: 0, rate: 0, rateMax: 0, rateT: 0, recent: new Map(), lim: null, an: null, buf: null };
 (() => { try { const P = AudioParam.prototype, fx = (p, v, pos) => { if (Number.isFinite(v)) return v; AG.nan++; const d = Number.isFinite(p.defaultValue) ? p.defaultValue : 0; return pos ? Math.max(1e-4, d || 1e-4) : d; };
   const dsc = Object.getOwnPropertyDescriptor(P, 'value'); if (dsc && dsc.set) Object.defineProperty(P, 'value', { get: dsc.get, set(v) { dsc.set.call(this, fx(this, v)); }, configurable: true });
@@ -25,7 +49,7 @@ const AG = { cap: 28, same: 3, win: .1, live: 0, peak: 0, nan: 0, drop: 0, rebui
   const S = AudioBufferSourceNode.prototype, st = S.start; S.start = function (w, o, d) { if (!this.loop && this.buffer) { const now = this.context.currentTime;
       if (now - AG.rateT >= 1) { AG.rateMax = Math.max(AG.rateMax, AG.rate); AG.rate = 0; AG.rateT = now; } AG.rate++;   /* the demand: one-shot starts asked for per second */
       if (AG.live >= AG.cap) { AG.drop++; return; } const r = AG.recent.get(this.buffer); if (r && now - r.t < AG.win) { if (r.n >= AG.same) { AG.drop++; return; } r.n++; } else AG.recent.set(this.buffer, { t: now, n: 1 });
-      AG.live++; AG.peak = Math.max(AG.peak, AG.live); let done = false; const end = () => { if (!done) { done = true; AG.live = Math.max(0, AG.live - 1); } }; this.addEventListener('ended', end);
+      AG.live++; AG.peak = Math.max(AG.peak, AG.live); AGT.st++; if (now - AGT.lastT > .25) { AGT.lastT = now; agTrace(this); } /* (1445) walked AT START (an ended voice may already be unhooked) */ let done = false; const end = () => { if (!done) { done = true; AG.live = Math.max(0, AG.live - 1); } }; this.addEventListener('ended', end);
       setTimeout(end, ((this.buffer.duration / Math.max(.25, this.playbackRate.value || 1)) + .5 + (Number.isFinite(w) ? Math.max(0, w - now) : 0)) * 1000); }   /* the timer: a voice never stays counted if 'ended' is lost */
     return st.call(this, Number.isFinite(w) ? w : 0, Number.isFinite(o) ? o : 0, ...(d === undefined ? [] : [Number.isFinite(d) ? d : 0])); }; } catch (e) {} })();
 function OUT() { if (!MASTER) { MASTER = AC.createGain(); MASTER.gain.value = VOL;
@@ -54,8 +78,8 @@ function setVol(v) { VOL = v; if (MASTER) MASTER.gain.value = v; try { localStor
    again if he is picked again). Perf AUDIO: AUDIO LEAN ON / OFF (jax.audlean). */
 const AUDL = { on: (() => { try { return localStorage.getItem('jax.audlean') !== '0'; } catch (e) { return true; } })(), freed: 0, rate: 0 };
 function sndVoHero(n) { const m = /(?:^|\/)vo_([a-z0-9]+)_/.exec(n); return /^vo_audition\//.test(n) ? 'aud' : m && m[1] !== 'an' ? m[1] : null; } /* (1437) vo_an_* = the ANNOUNCER ("Who's your daddy?"), never a hero's: it was freed every 4 s */ /* the hero a voice line belongs to (null = not a hero line) */
-function voKeepLine(n) { if (!AUDL.on) return true; const h = sndVoHero(n); if (!h) return true; if (h === 'aud') return !!VO.aud; let k = null; try { k = voKey(); } catch (e) {} return h === k; }
-setInterval(() => { if (!AUDL.on) return; let k = null; try { k = voKey(); } catch (e) { return; } const drop = new Set();
+function voKeepLine(n) { if (!AUDL.on || !AUDM.lean) return true; const h = sndVoHero(n); if (!h) return true; if (h === 'aud') return !!VO.aud; let k = null; try { k = voKey(); } catch (e) {} return h === k; }
+setInterval(() => { if (!AUDL.on || !AUDM.lean) return; let k = null; try { k = voKey(); } catch (e) { return; } const drop = new Set();
   for (const n of new Set([...Object.keys(SND), ...Object.keys(SNDRAW)])) { const h = sndVoHero(n); if (!h || h === k || (h === 'aud' && VO.aud)) continue; if (SND[n] || SNDRAW[n]) { if (SND[n] && typeof SNDQ !== 'undefined' && SNDQ.b) { SNDQ.bytes -= SNDQ.b[n] || 0; delete SNDQ.b[n]; } SND[n] = null; SNDRAW[n] = null; delete SND[n]; delete SNDRAW[n]; AUDL.freed++; drop.add(h); } } /* (1431's byte budget kept true) */
   for (const h of drop) { delete VO.loaded[h]; delete VO.loaded[h + ':p']; } }, 4000);
 function audio() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); setTimeout(() => { for (const n of sndHot()) if (SNDRAW[n]) sndGet(n); }, 0); /* (1431) the HOT set only */ } catch (e) {} } if (AC && AC.state !== 'running' && AC.state !== 'closed') { try { const r = AC.resume(); if (r && r.catch) r.catch(() => {}); } catch (e) {} } return AC; }
@@ -80,12 +104,12 @@ function audioSessionPlay() { try { if (navigator.audioSession && navigator.audi
 const AUDCHK = { done: false, why: '', firstPlay: false, muteT: 0, muteMax: 10, t: 0 };
 function audioCheck(tag) { clearTimeout(AUDCHK.t); AUDCHK.t = setTimeout(() => { try {
     const raw = Object.values(SNDRAW).filter(Boolean).length, bad = !AC ? 'no ctx' : AC.state !== 'running' ? 'ctx ' + AC.state : (SNDQ.ok === 0 && raw > 0 && !SNDQ.live) ? 'nothing decoded' : '';
-    if (bad && !AUDCHK.done) { AUDCHK.done = true; AUDCHK.why = tag + ': ' + bad + ' -> restart'; console.warn('[audio]', AUDCHK.why); audioRestart(); }
+    if (bad && !AUDCHK.done) { AUDCHK.done = true; AUDCHK.why = tag + ': ' + bad + (AUDM.lean ? ' -> restart' : ' (seen)'); console.warn('[audio]', AUDCHK.why); if (AUDM.lean) audioRestart(); }
     else if (!bad) AUDCHK.why = AUDCHK.why || tag + ': ok'; } catch (e) {} }, 2000); }
 for (const ev of ['pointerdown', 'touchend', 'keydown']) addEventListener(ev, () => { if (AUDCHK.firstPlay || typeof selecting === 'undefined' || selecting) return; AUDCHK.firstPlay = true;
   try { audioUnlockTry({ type: ev + ' (first in play)' }); } catch (e) {} audioCheck('first touch in play'); }, { capture: true, passive: true });
 setInterval(() => { try { if (typeof PLOAD === 'undefined' || !PLOAD.mute) { AUDCHK.muteT = 0; return; } if (!AUDCHK.muteT) AUDCHK.muteT = performance.now();
-    else if (performance.now() - AUDCHK.muteT > AUDCHK.muteMax * 1000) { try { PLOAD.mute[0].gain.value = PLOAD.mute[1] || VOL; } catch (e) {} if (MASTER) MASTER.gain.value = VOL; PLOAD.mute = null; AUDCHK.muteT = 0; AUDCHK.why = 'preload mute stuck ' + AUDCHK.muteMax + ' s -> cleared'; console.warn('[audio]', AUDCHK.why); } } catch (e) {} }, 1000);
+    else if (AUDM.lean && performance.now() - AUDCHK.muteT > AUDCHK.muteMax * 1000) { try { PLOAD.mute[0].gain.value = PLOAD.mute[1] || VOL; } catch (e) {} if (MASTER) MASTER.gain.value = VOL; PLOAD.mute = null; AUDCHK.muteT = 0; AUDCHK.why = 'preload mute stuck ' + AUDCHK.muteMax + ' s -> cleared'; console.warn('[audio]', AUDCHK.why); } } catch (e) {} }, 1000);
 function audioUnlockTry(e) { audioSessionPlay(); if (AC && AC.state === 'running') { if (!AUDIOUNL.ev) AUDIOUNL.ev = e.type + ' (already)'; return; } AUDIOUNL.n++; try { audio(); } catch (er) {} try { if (AC) { const b = AC.createBuffer(1, 1, 22050), s = AC.createBufferSource(); s.buffer = b; s.connect(AC.destination); s.start(0);
     const r = AC.resume && AC.resume(); const ok = () => { if (AC.state === 'running' && !AUDIOUNL.ev) { AUDIOUNL.ev = e.type; AUDIOUNL.t = Math.round(performance.now()); audioWake(); } }; audioCheck('unlock ' + e.type); if (r && r.then) r.then(ok).catch(() => {}); else ok(); } } catch (er) {} }
 for (const ev of ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'click', 'keydown']) addEventListener(ev, audioUnlockTry, { capture: true, passive: true });
@@ -184,9 +208,9 @@ const SNDPHONE = (() => { try { const ua = navigator.userAgent || ''; return !!(
 const SNDQ = { q: [], live: 0, max: 3, ok: 0, fail: 0, tries: 3, wait: 2, n: {}, bytes: 0, b: {}, use: {}, ev: 0, refetch: 0, gone: {}, idle: 30, phone: SNDPHONE,
   lite: (() => { try { const v = localStorage.getItem('jax.sfxq'); if (v) return v !== 'FULL'; } catch (e) {} return !!(SNDPHONE || MEMSAFE.low); })(), rate: 22050,
   budget: (MEMSAFE.low ? 24 : SNDPHONE ? 48 : 192) * 1048576 };
-function sndHot() { return Object.values(SNDS).flat(); }
+function sndHot() { return AUDM.lean ? Object.values(SNDS).flat() : Object.keys(SNDRAW); } /* CLASSIC: everything that arrived, as 1426 */
 function sndShrink(d, cb0) { let fin = false; const cb = b => { if (fin) return; fin = true; cb0(b); }; /* (1438) once only + a TIMEOUT: an offline render that never finishes (iOS under memory pressure) falls back to the full buffer */
-  if (!SNDQ.lite || (d.numberOfChannels === 1 && d.sampleRate <= SNDQ.rate * 1.05)) return cb(d); setTimeout(() => { if (!fin) { SNDQ.shrinkTo = (SNDQ.shrinkTo || 0) + 1; cb(d); } }, 1500);
+  if (!AUDM.lean || !SNDQ.lite || (d.numberOfChannels === 1 && d.sampleRate <= SNDQ.rate * 1.05)) return cb(d); setTimeout(() => { if (!fin) { SNDQ.shrinkTo = (SNDQ.shrinkTo || 0) + 1; cb(d); } }, 1500);
   try { const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext, len = Math.max(1, Math.ceil(d.duration * SNDQ.rate)), oc = new OC(1, len, SNDQ.rate), s = oc.createBufferSource(); s.buffer = d; s.connect(oc.destination); s.start(0);
     const r = oc.startRendering(); const ok = b => cb(b && b.length ? b : d); if (r && r.then) r.then(ok).catch(() => cb(d)); else oc.oncomplete = e => ok(e.renderedBuffer); } catch (e) { cb(d); } }
 function sndKeep(n, d) { if (SND[n]) SNDQ.bytes -= SNDQ.b[n] || 0; SND[n] = d; SNDQ.b[n] = d.length * d.numberOfChannels * 4; SNDQ.bytes += SNDQ.b[n]; SNDQ.use[n] = performance.now(); delete SNDQ.gone[n]; }
@@ -194,7 +218,7 @@ function sndKeep(n, d) { if (SND[n]) SNDQ.bytes -= SNDQ.b[n] || 0; SND[n] = d; S
    dropped every one before its next play -- and an evicted sound's next play is silent: every announcer call was. AUDIO LEAN (AUDL) already keeps voice to the
    announcer + the current hero; the budget only trims SFX. */
 function sndPinned(n) { return /^(vo|vop|vo_audition)\//.test(n) || /(^|\/)(ann_|vo_an_)/.test(n); }
-function sndEvict() { if (SNDQ.bytes <= SNDQ.budget) return; const now = performance.now(), L = Object.keys(SND).filter(n => SND[n] && !sndPinned(n) && now - (SNDQ.use[n] || 0) > SNDQ.idle * 1000).sort((a, b) => (SNDQ.use[a] || 0) - (SNDQ.use[b] || 0));
+function sndEvict() { if (!AUDM.lean || SNDQ.bytes <= SNDQ.budget) return; const now = performance.now(), L = Object.keys(SND).filter(n => SND[n] && !sndPinned(n) && now - (SNDQ.use[n] || 0) > SNDQ.idle * 1000).sort((a, b) => (SNDQ.use[a] || 0) - (SNDQ.use[b] || 0));
   for (const n of L) { if (SNDQ.bytes <= SNDQ.budget * .85) break; SNDQ.bytes -= SNDQ.b[n] || 0; delete SND[n]; delete SNDQ.b[n]; SNDQ.gone[n] = 1; SNDQ.ev++; } }
 setInterval(sndEvict, 2000);
 /* (1437) ANNOUNCER CHECK: 8 s after play starts (and again every 20 s while some are missing) every announcer clip the game calls (VO.ann's ann_* + vo_an_choose)
@@ -213,9 +237,42 @@ function audHeal() { const acts = []; try {
     const hit = SFXH.hit - AUDHEAL.h0, miss = SFXH.miss - AUDHEAL.m0; AUDHEAL.h0 = SFXH.hit; AUDHEAL.m0 = SFXH.miss;
     if (miss >= 4 && hit === 0) { const stalled = SNDQ.ok === AUDHEAL.ok0 && (SNDQ.live > 0 || SNDQ.q.length); if (stalled) { SNDQ.live = 0; acts.push('decode queue stalled -> freed'); }
       for (const n of sndHot()) if (!SND[n]) sndGet(n); acts.push(miss + ' sfx had no buffer (' + SFXH.lastMiss + ') -> hot set re-requested'); }
-    AUDHEAL.ok0 = SNDQ.ok; } catch (e) { acts.push('err ' + (e && e.message)); }
+    AUDHEAL.ok0 = SNDQ.ok;
+    /* (1445) the graph, end to end -- see AGT */
+    if (typeof IMPMUTE !== 'undefined' && IMPMUTE) { IMPMUTE = 0; acts.push('IMPMUTE stuck on (every sfxSet silenced) -> cleared'); }   /* set + cleared in one call: on at a tick = stuck */
+    const w = performance.now(); if (AC && AGT.ct0 >= 0 && w - AGT.w0 > 500) AGT.adv = (AC.currentTime - AGT.ct0) / ((w - AGT.w0) / 1000); AGT.ct0 = AC ? AC.currentTime : -1; AGT.w0 = w;
+    AGT.pkL = AGT.pk; AGT.stL = AGT.st; AGT.pk = 0; AGT.st = 0; AGT.mOk = AGT.mWas && MASTER && MASTER.gain.value >= .001 && !(typeof PLOAD !== 'undefined' && PLOAD.mute); AGT.mWas = MASTER && MASTER.gain.value >= .001 && !(typeof PLOAD !== 'undefined' && PLOAD.mute);   /* a window counts only if the master was up at both ends */
+    if (AC && AC.state === 'running' && AGT.adv < .2) { if (AUDHEAL.restarts < AUDHEAL.max) { AUDHEAL.restarts++; acts.push('ctx running but its clock stood still (x' + AGT.adv.toFixed(2) + ') -> restart'); audioRestart(); AGT.ct0 = -1; } else acts.push('ctx clock stood still (restarts used up)'); }
+    else if (AC && MASTER && VOL > 0 && !(typeof PLOAD !== 'undefined' && PLOAD.mute)) { const m = agChain(MASTER); AGT.mchain = m.s;
+      if (m.bad) { acts.push('master path broken (' + m.s + ') -> rebuilt'); agRebuild(); AGT.mchain = agChain(MASTER).s; AGT.fixed = 'rebuilt'; }
+      else if (AGT.stL >= 3 && AGT.pkL < 1e-5 && AGT.m && MASTER.gain.value >= .001 && AGT.mOk) { AUDHEAL.mute = (AUDHEAL.mute || 0) + 1; const act = AUDHEAL.mute === 2 ? ' -> rebuilt' : AUDHEAL.mute === 3 && AUDHEAL.restarts < AUDHEAL.max ? ' -> restart' : '';
+        acts.push(AGT.stL + ' sfx started, NO signal at the output x' + AUDHEAL.mute + ' (' + AGT.chain + ')' + act);   /* acted on only when it holds two windows running */
+        if (AUDHEAL.mute === 2) agRebuild(); else if (act && AUDHEAL.mute === 3) { AUDHEAL.restarts++; audioRestart(); AGT.ct0 = -1; } }
+      else if (AGT.pkL >= 1e-5) AUDHEAL.mute = 0; }
+    if (AGT.bad && AGT.badS) acts.push('last sfx path: ' + AGT.badS); AGT.badS = '';
+  } catch (e) { acts.push('err ' + (e && e.message)); }
   if (acts.length) { AUDHEAL.n++; AUDHEAL.why = acts.join(', '); console.warn('[audio heal]', AUDHEAL.why); } }
-setInterval(() => { try { if (typeof selecting === 'undefined' || selecting) { AUDHEAL.t = 0; return; } AUDHEAL.t += 1; if (AUDHEAL.t === 2 || (AUDHEAL.t > 2 && (AUDHEAL.t - 2) % 5 === 0)) audHeal(); } catch (e) {} }, 1000);
+/* (1445) CLASSIC's play tick: the same checks as audHeal, READ ONLY -- what it sees goes on the perf AUDIO line ('seen: ...'), nothing is touched */
+function audLook() { const acts = []; try {
+    if (!AC) acts.push('no ctx'); else if (AC.state !== 'running') acts.push('ctx ' + AC.state);
+    if (MASTER && MASTER.gain.value < .001) acts.push('master 0' + (typeof PLOAD !== 'undefined' && PLOAD.mute ? ' (preload mute on)' : ''));
+    const hit = SFXH.hit - AUDHEAL.h0, miss = SFXH.miss - AUDHEAL.m0; AUDHEAL.h0 = SFXH.hit; AUDHEAL.m0 = SFXH.miss; if (miss >= 4 && hit === 0) acts.push(miss + ' sfx had no buffer (' + SFXH.lastMiss + ')');
+    if (typeof IMPMUTE !== 'undefined' && IMPMUTE) acts.push('IMPMUTE stuck on');
+    const w = performance.now(); if (AC && AGT.ct0 >= 0 && w - AGT.w0 > 500) AGT.adv = (AC.currentTime - AGT.ct0) / ((w - AGT.w0) / 1000); AGT.ct0 = AC ? AC.currentTime : -1; AGT.w0 = w;
+    AGT.pkL = AGT.pk; AGT.stL = AGT.st; AGT.pk = 0; AGT.st = 0; const up = MASTER && MASTER.gain.value >= .001 && !(typeof PLOAD !== 'undefined' && PLOAD.mute); AGT.mOk = AGT.mWas && up; AGT.mWas = up;
+    if (AC && AC.state === 'running' && AGT.adv < .2) acts.push('ctx clock stood still (x' + AGT.adv.toFixed(2) + ')');
+    if (MASTER) { const m = agChain(MASTER); AGT.mchain = m.s; if (m.bad) acts.push('master path broken (' + m.s + ')'); }
+    if (AGT.stL >= 3 && AGT.pkL < 1e-5 && AGT.m && AGT.mOk) acts.push(AGT.stL + ' sfx started, NO signal at the output (' + AGT.chain + ')');
+    if (AGT.bad && AGT.badS) acts.push('last sfx path: ' + AGT.badS); AGT.badS = '';
+  } catch (e) { acts.push('err ' + (e && e.message)); }
+  if (acts.length) { AUDHEAL.n++; AUDHEAL.why = 'seen: ' + acts.join(', '); console.warn('[audio look]', AUDHEAL.why); } else if (/^seen/.test(AUDHEAL.why)) AUDHEAL.why = 'ok now (earlier ' + AUDHEAL.why.slice(6, 60) + ')'; }
+setInterval(() => { try { if (typeof selecting === 'undefined' || selecting) { AUDHEAL.t = 0; return; } AUDHEAL.t += 1; if (AUDHEAL.t === 2 || (AUDHEAL.t > 2 && (AUDHEAL.t - 2) % 5 === 0)) (AUDM.lean ? audHeal() : audLook()); } catch (e) {} }, 1000);
+setInterval(() => { try { if (!AG.an || !AC || AC.state !== 'running' || typeof selecting === 'undefined' || selecting) return;
+    if (!AGT.m || AGT.m.context !== AC || AGT.mOf !== AG.an) { AGT.m = AC.createAnalyser(); AGT.m.fftSize = 32768; AGT.mb = new Float32Array(AGT.m.fftSize); AG.an.connect(AGT.m); AGT.mOf = AG.an; }
+    AGT.m.getFloatTimeDomainData(AGT.mb); let m = 0; const b = AGT.mb; for (let i = 0; i < b.length; i += 3) { const v = b[i] < 0 ? -b[i] : b[i]; if (v > m) m = v; } if (m > AGT.pk) AGT.pk = m; } catch (e) {} }, 400);
+/* (1445) the output meter: its own tap off the analyser, a 32768-sample window (~0.7 s) read every 0.4 s, so no sound slips between two reads */
+function agLine() { let ses = '-'; try { ses = navigator.audioSession ? navigator.audioSession.type : 'n/a'; } catch (e) {}
+  return (AUDM.lean ? 'LEAN' : 'CLASSIC') + ' | chain ' + (AGT.chain || '(no sfx yet)') + (AGT.badN ? ' (!x' + AGT.badN + ')' : '') + ' | master ' + (AGT.mchain || (MASTER ? agChain(MASTER).s : 'none')) + ' | out pk ' + (AGT.pkL === undefined ? '-' : AGT.pkL.toFixed(3)) + ' / ' + (AGT.stL || 0) + ' sfx | clock x' + AGT.adv.toFixed(2) + ' | sess ' + ses + ' | IMPMUTE ' + (typeof IMPMUTE !== 'undefined' ? IMPMUTE : '-') + ' | drop ' + AG.drop + ' live ' + AG.live + (typeof MUSIC !== 'undefined' && MUSIC.g ? ' | music g ' + (+MUSIC.g.gain.value.toFixed(2)) : ''); }
 const ANNCHK = { ok: 0, n: 0, miss: [], t: 0, runs: 0 };
 function annCheck() { try { const ids = voIds('ann').concat(['vo_an_choose']); ANNCHK.miss = []; let ok = 0;
     for (const id of ids) { const n = voPath(id); if (SND[n]) { ok++; continue; } ANNCHK.miss.push(id); if (SNDRAW[n]) sndGet(n); else if (!(n in SNDQ.n)) { SNDQ.n[n] = 0; fetch('./audio/' + n + '.mp3?v=' + BUILD).then(r => r.ok ? r.arrayBuffer() : null).then(b => { delete SNDQ.n[n]; if (b) { SNDRAW[n] = b; sndGet(n); } }).catch(() => { delete SNDQ.n[n]; }); } }
@@ -223,7 +280,7 @@ function annCheck() { try { const ids = voIds('ann').concat(['vo_an_choose']); A
 setInterval(() => { try { if (typeof selecting === 'undefined' || selecting || !AC) { ANNCHK.t = 0; return; } ANNCHK.t += 2; if (ANNCHK.t === 8 || (ANNCHK.t > 8 && ANNCHK.miss.length && ANNCHK.t % 20 === 8)) annCheck(); } catch (e) {} }, 2000);
 function sndPump() { while (SNDQ.live < SNDQ.max && SNDQ.q.length && AC) { const n = SNDQ.q.shift(), b = SNDRAW[n]; if (!b || SND[n]) { delete SNDQ.n[n]; continue; } SNDQ.live++; let cp; try { cp = b.slice(0); } catch (e) { cp = b; }
     let fin = false; const done = ok => { if (fin) return; fin = true; SNDQ.live--; if (ok) { SNDQ.ok++; SNDRAW[n] = null; delete SNDQ.n[n]; } else { SNDQ.fail++; const t = (SNDQ.n[n] = (SNDQ.n[n] || 0) + 1); if (t < SNDQ.tries) setTimeout(() => { SNDQ.q.push(n); sndPump(); }, SNDQ.wait * 1000 * t); else delete SNDQ.n[n]; } sndPump(); };
-    setTimeout(() => { if (!fin) { SNDQ.stuck = (SNDQ.stuck || 0) + 1; done(false); } }, 6000); /* (1438) a decode that never calls back frees its slot: the queue never stalls */
+    if (AUDM.lean) setTimeout(() => { if (!fin) { SNDQ.stuck = (SNDQ.stuck || 0) + 1; done(false); } }, 6000); /* (1438) a decode that never calls back frees its slot: the queue never stalls */
     try { const r = AC.decodeAudioData(cp, d => { if (fin) return; sndShrink(d, s => { sndKeep(n, s); done(true); }); }, () => done(false)); if (r && r.catch) r.catch(() => {}); } catch (e) { done(false); } } }
 function sndGet(n) {
   if (SND[n]) { SNDQ.use[n] = performance.now(); return SND[n]; } if (!AC) return SND[n];
@@ -701,7 +758,7 @@ function sfxAR(k) { let ac; try { ac = audio(); } catch (e) { return false; } if
   else if (k === 'jam') { nz(0, 380, .8, .5, .12, 'lowpass'); tone(0, 140, .34, .16, 'sine', 70); nz(.004, 620, 4, .22, .07); nz(.09, 300, .9, .2, .07, 'lowpass'); nz(.15, 260, .9, .14, .06, 'lowpass'); }
   else { nz(0, 3400, 4, .2, .009); nz(.035, 2600, 4, .15, .01); tone(.035, 180, .08, .04); }
   return true; }
-setTimeout(() => { if (window.JAX) window.JAX.oscg = OSCG; if (window.JAX) window.JAX.audioinfo = () => ({ ac: AC && AC.state, sr: AC && AC.sampleRate, master: MASTER && MASTER.gain.value, snd: Object.keys(SND).length, raw: Object.values(SNDRAW).filter(Boolean).length, q: SNDQ, chk: AUDCHK, ann: ANNCHK, heal: AUDHEAL, sfxh: SFXH, sel: typeof selecting !== 'undefined' ? selecting : null, pcm: Object.values(SND).reduce((s, b) => s + (b ? b.length * b.numberOfChannels * 4 : 0), 0), q2: { bytes: SNDQ.bytes, ev: SNDQ.ev, lite: SNDQ.lite, rates: [...new Set(Object.values(SND).filter(Boolean).map(b => b.sampleRate + 'x' + b.numberOfChannels))].join(',') }, ch2: Object.values(SND).filter(b => b && b.numberOfChannels > 1).length, unl: AUDIOUNL.ev, sess: navigator.audioSession ? navigator.audioSession.type : 'n/a' }); if (window.JAX) window.JAX.audioRestart = audioRestart; if (window.JAX) window.JAX.rktfull = rktFull; if (window.JAX) window.JAX.arsfx = sfxAR; if (window.JAX) window.JAX.cardsnd = { sfxCard, CARDSND }; if (window.JAX) window.JAX.tosssnd = { sfxToss, TOSSND }; }, 0); /* debug */
+setTimeout(() => { if (window.JAX) window.JAX.oscg = OSCG; if (window.JAX) { window.JAX.sfxtest = (s, v) => sfxSet(s || 'powerup', v || .8); window.JAX.agline = agLine; window.JAX.agt = AGT; window.JAX.ag = AG; window.JAX.master = () => MASTER; window.JAX.ac = () => AC; } if (window.JAX) window.JAX.audioinfo = () => ({ ac: AC && AC.state, sr: AC && AC.sampleRate, master: MASTER && MASTER.gain.value, snd: Object.keys(SND).length, raw: Object.values(SNDRAW).filter(Boolean).length, q: SNDQ, chk: AUDCHK, ann: ANNCHK, heal: AUDHEAL, sfxh: SFXH, agline: agLine(), agt: { chain: AGT.chain, bad: AGT.bad, badN: AGT.badN, pkL: AGT.pkL, stL: AGT.stL, adv: AGT.adv, mchain: AGT.mchain, walks: AGT.walks }, sel: typeof selecting !== 'undefined' ? selecting : null, pcm: Object.values(SND).reduce((s, b) => s + (b ? b.length * b.numberOfChannels * 4 : 0), 0), q2: { bytes: SNDQ.bytes, ev: SNDQ.ev, lite: SNDQ.lite, rates: [...new Set(Object.values(SND).filter(Boolean).map(b => b.sampleRate + 'x' + b.numberOfChannels))].join(',') }, ch2: Object.values(SND).filter(b => b && b.numberOfChannels > 1).length, unl: AUDIOUNL.ev, sess: navigator.audioSession ? navigator.audioSession.type : 'n/a' }); if (window.JAX) window.JAX.audioRestart = audioRestart; if (window.JAX) window.JAX.rktfull = rktFull; if (window.JAX) window.JAX.arsfx = sfxAR; if (window.JAX) window.JAX.cardsnd = { sfxCard, CARDSND }; if (window.JAX) window.JAX.tosssnd = { sfxToss, TOSSND }; }, 0); /* debug */
 // TITLE GUN TOSS SOUNDS (his: the hero flips the pistol from one hand to the other between menu steps, 08 TGA.toss): sfxToss('throw', T) = a light SWOOSH
 // as the gun leaves the hand (band noise sweeping up then down; level + pitch with the toss: T = its time, ~.75 s); sfxToss('catch') = a crisp gun-into-PALM
 // smack (a short bright noise slap + a small body thump), a metallic CLICK-settle ~45 ms later as the fingers close (two filtered ticks + a tiny ping), and a
