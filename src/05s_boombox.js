@@ -1038,7 +1038,7 @@ function prxBuild() { if (PRX.geoF) return;
     vertexShader: 'attribute float aLay; varying float vL; varying vec2 vUv; varying float vZ; varying float vS; void main(){ vL = aLay; vUv = uv; vZ = position.z; vS = modelMatrix[3].x * 1.7 + modelMatrix[3].z * 2.3; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: `uniform float uT; uniform vec3 uC; varying float vL; varying vec2 vUv; varying float vZ; varying float vS;
       void main(){
-        if (vL > 3.5) { float t = clamp(-vZ / .43, 0., 1.); vec3 c = mix(vec3(1., .97, 1.) * 2.2, uC * 1.8 + .25, smoothstep(.35, 1., t)); gl_FragColor = vec4(c, 1.); return; }   /* the spindle: white-hot head, the colour at the tail */
+        if (vL > 3.5) { float t = clamp(-vZ / .43, 0., 1.); vec3 c = mix(vec3(1., .97, 1.) * 3.2, uC * 2.2 + .3, smoothstep(.45, 1., t)); gl_FragColor = vec4(c, 1.); return; }   /* the spindle: white-hot head, the colour at the tail */
         if (vL > 2.5) { float t = vUv.y, s = abs(vUv.x - .5) * 2.;   /* the heat streak: t 0 = just behind the core .. 1 = its end */
           float n = .5 + .5 * sin(t * 15. - uT * 41. + vS), n2 = .5 + .5 * sin(t * 33. + uT * 57. + vS * 1.7);
           float w = (1. - t) * (.55 + .45 * smoothstep(0., .25, t)) * (.85 + .2 * n);   /* widest a little behind the root, tapering out */
@@ -1059,8 +1059,20 @@ function prxBuild() { if (PRX.geoF) return;
 function mergeGeos(gs) { const out = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'uv', 'aLay']) { const arrs = gs.map(g => g.attributes[k].array), n = arrs.reduce((a, b) => a + b.length, 0), A = new Float32Array(n); let o = 0; for (const a of arrs) { A.set(a, o); o += a.length; } out.setAttribute(k, new THREE.BufferAttribute(A, gs[0].attributes[k].itemSize)); } return out; }
 try { prxBuild(); } catch (e) {}
 setTimeout(() => { if (typeof arShot === 'function') arShot = (as => function (w, U) { const was = typeof AR !== 'undefined' && AR.boost > 0; const r = as.apply(this, arguments);
-  try { if (was && PRX.on && U && U.m) { prxBuild(); U.m.geometry = PRX.geo; U.m.material = PRX.mat; U.col = PRX.col; U.prx = 1; PRX.n++; } } catch (e) {} return r; })(arShot); }, 0);
-function prxTick(dt) { PRX.t.value += dt; const on = PRX.on && typeof AR !== 'undefined' && AR.boost > 0 && !selecting && typeof WARP !== 'undefined';
+  try { if (was && PRX.on && U && U.m) { prxBuild(); U.m.geometry = PRX.geo; U.m.material = PRX.mat; U.col = PRX.col; U.prx = 1; PRX.n++; prxShotFx(U); } } catch (e) {} return r; })(arShot); }, 0);
+/* (his, on 1446: 'I can't tell the perfect-reload rounds apart in a firefight') THE BOOST, LOUDER: each boosted shot -- the round PRX.big (x1.8 thick, x2.4
+   long: the heat streak ~2.6 m), a MAGENTA muzzle flash (the gun light tinted, bigger) + a small magenta burst at the muzzle, a low THUMP layered on the
+   shot (rate-limited); each boosted hit -- a magenta + white burst and a bigger grid ring (wchTick); while the boost lasts the weapon button / pill pulses
+   magenta (body.prxb). Puffs, the light and the sound reuse what exists: no new material, no new program. Perf: BOOST LOUD ON / OFF. */
+const PRXL = { on: LS('jax.prxl', '1', v => v === '0' || v === '1') === '1', big: [1.8, 1.8, 2.4], thumpT: 0 };
+function prxShotFx(U) { if (!PRXL.on || PRX.style !== 'FLAME') return; try { U.m.scale.x *= PRXL.big[0]; U.m.scale.y *= PRXL.big[1]; U.m.scale.z *= PRXL.big[2];
+    if (typeof flashLight !== 'undefined') { flashLight.color.setHex(PRX.col); flashT = FLASH.t * 1.8; flashS = Math.max(flashS, 1.5); PRXL.flashUntil = performance.now() + 140; }
+    const o = U.o || U.m.position, d = U.v ? _pxD.copy(U.v).normalize() : _pxD.set(0, 0, 1);
+    for (let i = 0; i < 3; i++) puff(o.clone().addScaledVector(d, .25 + i * .18), d.clone().multiplyScalar(3 + i * 2).add(_pxR.set(rand(-.6, .6), rand(-.3, .6), rand(-.6, .6))), .16 + i * .04, .08, .3 - i * .05, PRX.col, 0xffffff, true, .9, 4);
+    const now = performance.now(); if (now - PRXL.thumpT > 90) { PRXL.thumpT = now; sfxSet('boom', .2, .42, .5); } } catch (e) {} }
+function prxHitFx(q) { if (!PRXL.on || PRX.style !== 'FLAME') return; try { for (let i = 0; i < 5; i++) puff(q.clone(), _pxR.set(rand(-3, 3), rand(.5, 3.5), rand(-3, 3)).clone(), rand(.18, .3), .1, .4, i < 2 ? 0xffffff : PRX.col, PRX.col, true, .95, 3); } catch (e) {} }
+const _pxD = new THREE.Vector3(), _pxR = new THREE.Vector3();
+function prxTick(dt) { PRX.t.value += dt; if (PRXL.flashUntil && performance.now() < PRXL.flashUntil && typeof flashLight !== 'undefined') flashLight.color.setHex(PRX.col); /* 05g mgTick resets the gun light to white every frame (non-MG): the boosted flash stays magenta for its moment */ { const b = PRXL.on && typeof AR !== 'undefined' && AR.boost > 0 && !selecting; if (b !== PRXL.hud) { PRXL.hud = b; document.body.classList.toggle('prxb', b); if (!PRXL.st) { PRXL.st = document.createElement('style'); PRXL.st.textContent = '@keyframes prxpulse { from { border-color: rgba(255,58,210,.35); } to { border-color: rgba(255,58,210,1); } } @keyframes prxpulse2 { from { stroke-opacity: .35; } to { stroke-opacity: 1; } } body.prxb #wswap { border-color: #ff3ad2 !important; animation: prxpulse .32s ease-in-out infinite alternate; } body.prxb #wpair .main circle { stroke: #ff3ad2; stroke-width: 3; animation: prxpulse2 .32s ease-in-out infinite alternate; } body.prxb #wpair .main text { fill: #ff8ae6; }'; document.head.appendChild(PRXL.st); } } } const on = PRX.on && typeof AR !== 'undefined' && AR.boost > 0 && !selecting && typeof WARP !== 'undefined';
   if (on && !PRX.live) { PRX.live = true; if (WARP.mode === 'OFF') { PRX.forced = true; WARP.mode = PRX.mode; for (const S of WSH.list) { S._full = true; S._atRest = false; S._dirty = true; } } }
   else if (!on && PRX.live) { PRX.live = false; if (PRX.forced) { PRX.forced = false; WARP.mode = 'OFF'; try { WGF.clear(); WRINGS.length = 0; KL.wsrc.n = 0; } catch (e) {} } } }
 // ---- WEAPON WARP CHARACTER (his follow-up: 'each WEAPON TYPE gets its own warp COLOUR and character'): whenever the grid warp is live (his GRID WARP mode, or
@@ -1088,7 +1100,7 @@ function wchTick(dt) { const L = WCH.live; if (!WCH.on || typeof wSheet !== 'fun
     if (K.wake === 'slice') { const d = prev.distanceTo(p), steps = Math.min(8, Math.ceil(d / .7)); for (let i = 1; i <= steps; i++) wsBlast(_wchP.lerpVectors(prev, p, i / steps), 1.6 * g, 34, c, { rad: 9, shockMul: 0, carry: .8, ky: 0 }); }
     else if (K.wake === 'buzz') { _wchP.copy(p).add(_wchQ.set((Math.random() - .5) * .5, 0, (Math.random() - .5) * .5)); wsBlast(_wchP, 1.1 * g, 30, c, { rad: 14, shockMul: .9, carry: .6, ky: .2 }); }
     else if (K.wake === 'chunk') { B._wc = (B._wc || 0) + dt; if (B._wc > .12) { B._wc = 0; wsBlast(p, 1.8 * g, 36, c, { rad: 28, shockMul: .2, carry: 1.2, ky: .25 }); } } }
-  for (const [B, q] of L) if (!seen.has(B)) { L.delete(B); const K = WCH.K[B.wt]; if (K) wsBlast(q, K.ring[1] * g, 40, hexRGB(B.col != null ? B.col : K.c), { rad: K.ring[0], shockMul: .6, carry: 2, ky: .3, rv: K.ring[0] / 22 }); } }
+  for (const [B, q] of L) if (!seen.has(B)) { L.delete(B); const K = WCH.K[B.wt], bk = B.prx && PRXL.on ? 1.5 : 1; if (B.prx) prxHitFx(q); if (K) wsBlast(q, K.ring[1] * g * bk, 40, hexRGB(B.col != null ? B.col : K.c), { rad: K.ring[0] * bk, shockMul: .6, carry: 2, ky: .3, rv: K.ring[0] * bk / 22 }); } }
 const _wchP = new THREE.Vector3(), _wchQ = new THREE.Vector3();
 // ---- GRENADE COOK in the slingshot (his: 'the fuse used to start the moment you PULL IT BACK'): 09c cookHeld refuses a sling pull (the 12d prop held it in a
 // pouch, it could not go off in her hand). The FOOTBALL throw holds the ball in her hand, so its pull cooks like every other hold: the fuse starts at the pull,
@@ -1218,6 +1230,7 @@ setTimeout(() => { if (typeof perfRow !== 'function') return;
     row('WEAPON WARP CHARACTER', () => WCH.on ? 'ON (each gun its own warp colour + wake: rifle slices, uzi buzzes, minigun thumps, shotgun wide rings)' : 'OFF', () => { WCH.on = !WCH.on; try { localStorage.setItem('jax.wch', WCH.on ? '1' : '0'); } catch (er) {} });
     row('WARP IDLE SKIP', () => WIDLE.on ? 'ON (no step / rebuild / upload while settled; 30 Hz on phones)' : 'OFF (the old path)', () => { WIDLE.on = !WIDLE.on; try { localStorage.setItem('jax.widle', WIDLE.on ? '1' : '0'); } catch (er) {} });
     row('WARP CAP', () => WCAP.on ? 'ON (sheet nodes <= ' + WCAP.y + ' m tall / ' + WCAP.xz + ' m sideways, ' + WCAP.kicks + ' kicks a frame)' : 'OFF (uncapped: can spike)', () => { WCAP.on = !WCAP.on; try { localStorage.setItem('jax.wcap', WCAP.on ? '1' : '0'); } catch (er) {} });
+    row('BOOST LOUD', () => PRXL.on ? 'ON (bigger rounds, magenta muzzle flash + hit bursts, a thump, the weapon button pulses)' : 'OFF (1446)', () => { PRXL.on = !PRXL.on; try { localStorage.setItem('jax.prxl', PRXL.on ? '1' : '0'); } catch (er) {} });
     row('BOOST ROUND', () => PRX.style === 'FLAME' ? 'FLAME (a shaped core + a heat streak; the grid carves a flame arc)' : 'OUTLINE (1388: the outlined dart)', () => { PRX.style = PRX.style === 'FLAME' ? 'OUTLINE' : 'FLAME'; try { localStorage.setItem('jax.prxst', PRX.style); } catch (er) {} });
     row('PRX COLOUR', () => PRX.colK + (PRX.colK === 'MAGENTA' ? ' (the PERFECT zone)' : ' (1380)'), () => { PRX.colK = PRX.colK === 'MAGENTA' ? 'CYAN' : 'MAGENTA'; try { localStorage.setItem('jax.prfxc', PRX.colK); } catch (er) {} if (PRX.mat) PRX.mat.uniforms.uC.value.setHex(PRX.col); });
     row('PRX WARP MODE (when GRID WARP is OFF)', () => PRX.mode, () => { const V = ['SHEET', 'REVEAL', 'MIX']; PRX.mode = V[(V.indexOf(PRX.mode) + 1) % 3]; try { localStorage.setItem('jax.prfxm', PRX.mode); } catch (er) {} });

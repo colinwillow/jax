@@ -311,3 +311,13 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
 - Headless touch taps on iPhone 13 during a reload:
   - JUMP: tap 1 = the try (JAM, still on the ground); tap 2 jumped (y 1.7 m); tap 3 jumped again.
   - EATEN: all three eaten, no jump.
+
+## BOOST LOUD (his, on 1446: 'can't tell the perfect-reload rounds apart in a firefight')
+- Each boosted shot:
+  - the round x1.8 thick / x2.4 long (the heat streak ~2.6 m), with a brighter white-hot core;
+  - a MAGENTA muzzle flash: the gun light tinted and bigger, held magenta for its moment (05g mgTick resets it white every frame), plus a small magenta burst at the muzzle;
+  - a low thump layered on the shot (rate-limited).
+- Each boosted hit: a magenta + white burst and a x1.5 grid ring.
+- While the boost lasts: the weapon button (PAIRED circle or the pill) pulses magenta (body.prxb, a CSS stroke / border pulse, no filter).
+- Reuses the puffs, the gun light and the sound: no new material, no new program. Measured: programs unchanged across the first boosted shots, day + night.
+- Perf: BOOST LOUD ON / OFF (OFF = 1446).
