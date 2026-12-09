@@ -52,11 +52,19 @@ function hbFaceStrip(t) { if (!HB.ready || !HB.mat || !HB.mat.map) return; if (!
   try { renderer.copyTextureToTexture(HB.fct, HB.mat.map, null, at); if (HB.mat.emissiveMap) renderer.copyTextureToTexture(HB.fct, HB.mat.emissiveMap, null, at); } catch (e) { HB.err++; } }
 /* THE HEAD LIGHT, faked (was a real SpotLight: adding it changed the scene's light count = EVERY lit material recompiled, 68 programs in one frame): the
    visible cone from the eye + a lit pool on the ground where the cone lands (an additive soft ellipse, stretched along the beam). No light, no recompile. */
+/* his glow keys, in the heroes' format (07 HERO_GLOW): the cyan lights (screen glyphs, eye, canisters, thruster ring, antenna tube) like CYANIDE's, the
+   bright pink accents softer, and RED (the ALERT / WARNING glyphs) */
+const HB_GLOW = [{ hue: [160, 168, 200, 208], sat: [.4, .55], val: [.45, .65], k: 2.6, pulse: .3 }, { hue: [300, 308, 335, 342], sat: [.5, .65], val: [.75, .9], k: .9, pulse: .25 },
+  { hue: [343, 348, 359.5, 361], sat: [.6, .7], val: [.8, .9], k: 2.4, pulse: 0 }];
 function hbGlowTex(stops) { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 2, 64, 64, 62); for (const [o, col] of stops) gr.addColorStop(o, col); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); }
 function hbBuild() { if (HB.g || HB.loading) return; HB.loading = true; HB.tLoad = performance.now();
   gltfLoader.load(HB.file + '?v=' + BUILD, gl => { const root = HB.g = new THREE.Group(); root.name = 'helper robot'; const sc = gl.scene; root.add(sc);
     sc.traverse(o => { if (o.isSkinnedMesh) { HB.mesh = o; o.frustumCulled = false; o.castShadow = true; o.receiveShadow = true; HB.mat = o.material; } if (o.isBone) { HB.bones[o.name] = o; HB.rest[o.name] = { p: o.position.clone(), q: o.quaternion.clone() }; } });
-    HB.mat.roughness = .55; HB.mat.metalness = .25; HB.mat.emissive.setRGB(1, 1, 1);
+    HB.mat.roughness = .55; HB.mat.metalness = .25;
+    /* (Dec 9, his: "the glow should work EXACTLY like the heroes' glow") THE HEROES' GLOW (07 heroGlowPatch): colour keys read off his own texture in the
+       shader, x the heroes' night ramp (HGU: TIME.f) + their pulse clock, the same bloom response -- not the baked mask any more (dropped) */
+    if (HB.mat.emissiveMap) { HB.mat.emissiveMap.dispose(); HB.mat.emissiveMap = null; } HB.mat.emissive.setRGB(0, 0, 0);
+    try { heroGlowPatch(HB.mat, HB_GLOW); HB.hg = HB.mat.userData.hgU; } catch (e) { HB.err++; }
     const eye = HB.bones.eye;
     { const L = 3.2, geo = new THREE.ConeGeometry(L * Math.tan(.38), L, 24, 1, true); geo.translate(0, -L / 2, 0); geo.rotateX(-Math.PI / 2 - Math.atan2(1.7, 3.2)); const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
         uniforms: { uK: { value: .12 } }, vertexShader: 'varying float vD; void main(){ vD = clamp(length(position) / 3.2, 0., 1.); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
@@ -210,8 +218,10 @@ function hbTick(dt) { const X = HB.ext; if (!HB.on && !X) { if (HB.g) { HB.g.vis
   const L = HB.look; if ((L.t -= dt) <= 0) { L.t = rand(2.2, 5); L.ty = Math.random() < .3 ? 0 : rand(-.9, .9); L.tp = rand(-.25, .18); }
   L.y = damp(L.y, L.ty, 3.2, dt); L.p = damp(L.p, L.tp, 3.2, dt); hbRot('head', L.p + GX[13], L.y, GX[12]); hbRot('antenna', Math.sin(t * 1.6 - 1.3) * .08, 0, Math.sin(t * 1.1 - 1.6) * .1);
   // glow: brighter at night; the shimmer + the ground ring
-  const night = typeof TIME !== 'undefined' ? Math.max(TIME.f || 0, (TIME.e || 0) * .6) : 0; HB.mat.emissiveIntensity = HB.glowDay + (HB.glowNight - HB.glowDay) * night + (HB.flick || 0);
-  { const red = HB.face === 'alert' || HB.face === 'warning'; HBM.red = damp(HBM.red || 0, red ? 1 : 0, 6, dt); HB.mat.emissive.setRGB(1, 1 - .68 * HBM.red, 1 - .68 * HBM.red); }   /* (pass 3: ALERT / WARNING tint his glow RED) */   /* (+ HB.flick: the 05x puck's materialise flicker) */
+  /* the glow: the heroes' own (their night ramp is in the shader); here only his two live touches on its keys -- ALERT / WARNING tint the cyan key RED,
+     and the 05x puck's materialise flicker (HB.flick) multiplies every key */
+  if (HB.hg) { const red = HB.face === 'alert' || HB.face === 'warning'; HBM.red = damp(HBM.red || 0, red ? 1 : 0, 6, dt); const fk = 1 + (HB.flick || 0), K = HB.hg.uHGK.value, Pp = HB.hg.uHGP.value;
+    K[0].set(1, .22, .28, HB_GLOW[0].k * fk); Pp[0].z = .85 * HBM.red; K[1].w = HB_GLOW[1].k * fk; K[2].w = HB_GLOW[2].k * fk; }
   for (const m of HB.shim) m.material.uniforms.uT.value = t;
   if (HB_ANIM.has(HB.face) && (HB.faceT = (HB.faceT || 0) - dt) <= 0) { HB.faceT = .125; hbFaceStrip(t); }   /* the animated faces, ~8 Hz, the strip only */
   HB.g.updateMatrixWorld(true); const rp = B.root.getWorldPosition(_hbV), gy = groundUnder(rp.x, rp.z, rp.y); HB.pool.position.set(rp.x, gy + .03, rp.z); const hgt = Math.max(.2, rp.y - gy); HB.pool.scale.setScalar(.7 + hgt * .35); HB.pool.material.opacity = clamp(1.1 - hgt * .35, .15, .9) * (.75 + .25 * Math.sin(t * 9));
@@ -219,7 +229,7 @@ function hbTick(dt) { const X = HB.ext; if (!HB.on && !X) { if (HB.g) { HB.g.vis
   if (HB.light) { const E = B.eye.getWorldPosition(_hbT), A = HB.aim.getWorldPosition(_hbW).sub(E); let ok = A.y < -.05;
     if (ok) { let g = groundUnder(E.x, E.z, E.y), k = (g - E.y) / A.y; const hx = E.x + A.x * k, hz = E.z + A.z * k; g = groundUnder(hx, hz, E.y); k = (g - E.y) / A.y; ok = k > 0 && k < 3.2;
       if (ok) { const d = A.length() * k, hor = Math.hypot(A.x, A.z) || 1, str = clamp(A.length() / Math.max(.2, -A.y), 1, 2.6); HB.lit.position.set(E.x + A.x * k, g + .035, E.z + A.z * k); HB.lit.rotation.set(0, Math.atan2(A.x, A.z), 0);
-        const w = .55 + d * .32; HB.lit.scale.set(w, 1, w * str); HB.lit.material.opacity = clamp(1.25 - d * .16, .2, 1) * (HB.mat.emissiveIntensity > 1.5 ? 1 : .75); } }
+        const w = .55 + d * .32; HB.lit.scale.set(w, 1, w * str); HB.lit.material.opacity = clamp(1.25 - d * .16, .2, 1) * (.75 + .25 * (TIME.f || 0)); } }
     HB.lit.visible = ok; } }
 // ---- perf + debug
 setTimeout(() => { if (typeof perfRow !== 'function') return; const row = (lbl, fn, tap) => { const b = document.createElement('button'), l = () => b.textContent = lbl + ': ' + fn(); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); tap(); l(); }); perfRow('PLAYER & MOVES', b); };
