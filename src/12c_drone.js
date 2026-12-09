@@ -189,6 +189,32 @@ function droneRollKind() { return pickOf(Math.random, DRN.kinds); }
 // throw = HELPER.n discs (perf 1-3; more = each weaker). HELPER.dur s, then it powers down. Bullets: its own list through the real bulletHit (09), the
 // owner as the shooter (BOT.shooter for a bot's), so hits / kills / co-op enemy damage go where the owner's would; the far phones see tracers (netShot).
 const HELPER = { dur: 30, hp: 4, n: 1, hitR: .42, dmg: .35, cd: .2, cdHero: .55, err: .025, errHero: .07, range: 22, vmax: 13, amax: 34, near: 4, far: 8, scale: 1.15, open: .5 };
+/* (Dec 9, his: "you see it maybe 5% of the time because it's elsewhere") DRONE LEASH: CLOSE (default) = HER drone keeps IN FRAME: a home spot over her shoulder
+   on the camera side (HCL.side m out, HCL.up up, HCL.back toward the camera; more discs spread round it), a little lag + bob; vs a target it DARTS out
+   (< HCL.dart s, < HCL.dartR m from her) to strafe, then comes home (HCL.gap s between darts); out of the camera's view > HCL.off s = it is pulled back into
+   view, hard. ROAM = the old orbit (HELPER.near..far, leading her run). A bot's drones keep ROAM. */
+const HCL = { sx: .5, sy: .38, on: (() => { try { return localStorage.getItem('jax.dleash') !== 'ROAM'; } catch (e) { return true; } })(), side: 1.5, up: 1.9, back: .9, dart: .85, dartR: 7, gap: 2.4, off: .5, K: 16, C: 7, inView: 0, frames: 0 };
+const _hcR = new THREE.Vector3(), _hcB = new THREE.Vector3(), _hcV = new THREE.Vector3();
+function drnClose(D, dt, own, ov) {   /* -> [wx, wy, wz, K, C] */
+  const cp = camera.position; _hcB.set(cp.x - own.x, 0, cp.z - own.z); if (_hcB.lengthSq() < 1e-4) _hcB.set(0, 0, -1); _hcB.normalize(); _hcR.set(-_hcB.z, 0, _hcB.x);   /* toward the camera; its right */
+  const k = D.sib || 0, sd = (k % 2 ? -1 : 1) * (k > 1 ? .6 : 1), bob = Math.sin(D.t * 2.2 + D.seed) * .18;
+  /* the home spot is placed IN THE CAMERA'S FRAME: HCL.sx / HCL.sy of the screen's half-width / height out from the centre, a little nearer than her -- in frame
+     in portrait (narrow) and landscape alike (a fixed 1.5 m sideways was off a phone's portrait screen) */
+  camera.updateMatrixWorld(); const dep = Math.max(2.2, cp.distanceTo(_hcV.set(own.x, own.y + 1.2, own.z)) - HCL.back), tv = Math.tan(camera.fov * Math.PI / 360), th = tv * camera.aspect;
+  _hcV.set(HCL.sx * sd * th * dep, (HCL.sy + (k > 1 ? .15 : 0)) * tv * dep, -dep).applyMatrix4(camera.matrixWorld);
+  let wx = _hcV.x + ov.x * .08, wz = _hcV.z + ov.z * .08, wy = Math.max(own.y + 1.3, _hcV.y) + bob;
+  D.dartCd = (D.dartCd ?? rand(.6, 1.4)) - dt; if (D.dartT > 0) D.dartT -= dt;
+  if (D.tgt && D.dartCd <= 0 && !(D.dartT > 0)) { D.dartT = HCL.dart; D.dartCd = HCL.gap + rand(0, 1); D.dartS = Math.random() < .5 ? -1 : 1; D.darts = (D.darts || 0) + 1; }
+  if (D.tgt && D.dartT > 0) { const tp = D.tgt.p, dx = tp.x - own.x, dz = tp.z - own.z, L = Math.hypot(dx, dz) || 1, r = Math.min(HCL.dartR, Math.max(2, L - 2.5)), u = 1 - D.dartT / HCL.dart;
+    wx = own.x + dx / L * r * Math.sin(u * Math.PI) - dz / L * D.dartS * 2.2 * u + wx * 0; wz = own.z + dz / L * r * Math.sin(u * Math.PI) + dx / L * D.dartS * 2.2 * u; wy = own.y + 2.4 + bob;
+    wx += (own.x + _hcR.x * HCL.side * sd - own.x) * (1 - Math.sin(u * Math.PI)); wz += (own.z + _hcR.z * HCL.side * sd - own.z) * (1 - Math.sin(u * Math.PI)); }   /* out along the line to it, a strafe across, and back */
+  // in view? (her drone only; the camera's frustum, a margin in from the edges)
+  _hcV.copy(D.pos).project(camera); const vis = _hcV.z < 1 && _hcV.z > -1 && Math.abs(_hcV.x) < .92 && Math.abs(_hcV.y) < .92; HCL.frames++; if (vis) HCL.inView++;
+  D.offT = vis ? 0 : (D.offT || 0) + dt; let K = HCL.K, C = HCL.C;
+  if (D.offT > HCL.off) { D.dartT = 0; wx = own.x + _hcR.x * HCL.side * .7 * sd + _hcB.x * HCL.back; wz = own.z + _hcR.z * HCL.side * .7 * sd + _hcB.z * HCL.back; wy = own.y + HCL.up; K = 22; C = 7.5; D.pulled = (D.pulled || 0) + dt; }   /* back into view, hard */
+  return [wx, wy, wz, K, C]; }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'DRONE LEASH: ' + (HCL.on ? 'CLOSE (in frame, darts out to strafe)' : 'ROAM (the old orbit round her)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HCL.on = !HCL.on; try { localStorage.setItem('jax.dleash', HCL.on ? 'CLOSE' : 'ROAM'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
 try { const o = JSON.parse(localStorage.getItem('jax.drone') || '{}'); if (o.hdur > 0) HELPER.dur = o.hdur; if (o.hn >= 1) HELPER.n = o.hn; if (o.hhp > 0) HELPER.hp = o.hhp; } catch (e) {}
 const DRB = [];
 function drnHelperMesh() { const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
@@ -234,11 +260,13 @@ function drnHelperStep(D, dt) { const own = D.bot ? D.bot.pos : player.pos, ov =
   D.ang += D.angW * dt; let wx = own.x + Math.sin(D.ang) * D.rr + ov.x * .45, wz = own.z + Math.cos(D.ang) * D.rr + ov.z * .45, wy = own.y + D.hh;
   if (D.tgt) { const tp = D.tgt.p, a = Math.atan2(tp.x - own.x, tp.z - own.z) + D.st * .9 + Math.sin(D.t * 1.7 + D.seed) * .45, r = Math.min(D.rr, 6);
     wx = own.x + Math.sin(a) * r + ov.x * .3; wz = own.z + Math.cos(a) * r + ov.z * .3; wy = own.y + 2.2 + 1.2 * (.5 + .5 * Math.sin(D.t * 2.3)); if (Math.random() < dt * .4) D.st = rand(-1, 1); }
+  let cK = 0, cC = 0; if (HCL.on && !D.bot) { const r = drnClose(D, dt, own, ov); wx = r[0]; wy = r[1]; wz = r[2]; cK = r[3]; cC = r[4]; }
   { const g = groundUnder(wx, wz, wy + 1); if (wy < g + 1.4) wy = g + 1.4; }
-  const dOwn = Math.hypot(D.pos.x - own.x, D.pos.z - own.z); if (dOwn > 22 || Math.abs(D.pos.y - own.y) > 18) { D.pos.set(own.x - Math.sin(D.ang) * 2, own.y + 3, own.z - Math.cos(D.ang) * 2); D.vel.set(0, 0, 0); }
-  const K = dOwn > HELPER.far * 1.6 ? 16 : 9, C = dOwn > HELPER.far * 1.6 ? 4.5 : 4.2;
-  let ax = (wx - D.pos.x) * K - D.vel.x * C, ay = (wy - D.pos.y) * K * .8 - D.vel.y * C, az = (wz - D.pos.z) * K - D.vel.z * C; const al = Math.hypot(ax, ay, az); if (al > HELPER.amax) { const k = HELPER.amax / al; ax *= k; ay *= k; az *= k; }
-  D.vel.x += ax * dt; D.vel.y += ay * dt; D.vel.z += az * dt; const vl = D.vel.length(); if (vl > HELPER.vmax) D.vel.multiplyScalar(HELPER.vmax / vl);
+  const dOwn = Math.hypot(D.pos.x - own.x, D.pos.z - own.z); if (dOwn > (cK ? 14 : 22) || Math.abs(D.pos.y - own.y) > 18) { D.pos.set(own.x - Math.sin(D.ang) * 2, own.y + 3, own.z - Math.cos(D.ang) * 2); D.vel.set(0, 0, 0); }
+  const K = cK || (dOwn > HELPER.far * 1.6 ? 16 : 9), C = cC || (dOwn > HELPER.far * 1.6 ? 4.5 : 4.2);
+  const ffx = cK ? ov.x : 0, ffy = cK ? ov.y : 0, ffz = cK ? ov.z : 0, amx = cK ? 70 : HELPER.amax;   /* (CLOSE: damped against HER motion -- it keeps pace with her run instead of trailing it) */
+  let ax = (wx - D.pos.x) * K - (D.vel.x - ffx) * C, ay = (wy - D.pos.y) * K * .8 - (D.vel.y - ffy) * C, az = (wz - D.pos.z) * K - (D.vel.z - ffz) * C; const al = Math.hypot(ax, ay, az); if (al > amx) { const k = amx / al; ax *= k; ay *= k; az *= k; }
+  D.vel.x += ax * dt; D.vel.y += ay * dt; D.vel.z += az * dt; const vl = D.vel.length(); const vmx = HCL.on && !D.bot ? Math.max(HELPER.vmax, 20) : HELPER.vmax; if (vl > vmx) D.vel.multiplyScalar(vmx / vl);
   // walls: a probe ahead lifts it over / slides it along
   _hA.copy(D.pos).addScaledVector(D.vel, .25); if (wSolid(_hA)) { D.vel.y = Math.max(D.vel.y, 5); D.vel.x *= .5; D.vel.z *= .5; }
   D.pos.addScaledVector(D.vel, dt); if (wSolid(D.pos)) D.pos.y += 4 * dt;

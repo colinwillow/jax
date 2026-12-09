@@ -1,0 +1,11 @@
+DRONE LEASH: CLOSE (12c_drone.js drnClose) -- headless, portrait 390x844, her helper drone, her running (forward + turns) then standing, then 10 m from an enemy
+- CLOSE (default; ROAM = the old 4-8 m orbit that leads her run, on PLAYER & MOVES): her drone's home is placed IN THE CAMERA'S FRAME -- half the screen's
+  half-width out to the side, 0.38 of its half-height up, a little nearer than her (a fixed 1.5 m sideways was off a portrait screen); damped against HER
+  motion so it keeps pace with her run (no trailing); a bob. vs a target: DARTS out along the line + a strafe across (< 0.85 s, < 7 m from her), every ~2.4-3.4 s,
+  then home. Out of view > 0.5 s: pulled back into view hard. Further than 14 m (was 22) = it blinks back. A bot's drones keep ROAM.
+- measured, on screen (projected inside the view) share of its flying frames:
+    run + turns:   CLOSE 93 % (median 3.9 m from her, p90 4.4, max 5.5; pulled back 0.05 s)   ROAM 23-24 % (median 5.8-8.4 m)
+    fighting:      CLOSE 85 %: 3 darts of 0.4-0.6 s, max 5.1 m from her; the enemy died
+  (step by step: 58 % with a fixed shoulder offset -> 77 % placed in the camera frame -> 93 % with her motion fed forward)
+- frames: drone_close_0_run, 1_run, 2_stand, 3_dart. NOTE: the disc is small (~0.35 m) -- in these 390 px frames it reads as a dark dot over her shoulder
+  (top-left of her in 0_run); the % above is the measure.
