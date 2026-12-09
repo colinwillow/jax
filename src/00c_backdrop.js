@@ -305,7 +305,9 @@ setTimeout(() => { if (typeof perfRow !== 'function' || BACKDROP !== 'SKYLINE') 
 const TBD = { on: (() => { try { return localStorage.getItem('jax.tbd') !== '0'; } catch (e) { return true; } })(), par: .03, parMax: 12, g: new THREE.Group(), live: [], tris: 0, draws: 0,
   // file, [bearing, dist m, y m (centre; 'G' = standing on the horizon floor), size m (longest side), yaw, tilt x, tilt z], move ({ sp: m/s round her } for ships)
   rows: [
-    { f: 'ceiling_machine', at: [[-.55, 262, 96, 74, .4, 0, .05], [2.62, 305, 132, 98, 2.1, 0, -.06], [1.68, 222, 72, 46, -.8, 0, .08], [-2.35, 285, 150, 60, 1.2, 0, 0]] },
+    /* (his: 'a thing in the sky ... looks like the top platform on the ceiling [of the select screen] ... part of it's not solid ... almost a flying saucer') the
+       ceiling_machine islands are OUT of the play sky (off: never loaded) until he makes proper saucer models */
+    { f: 'ceiling_machine', off: true, at: [[-.55, 262, 96, 74, .4, 0, .05], [2.62, 305, 132, 98, 2.1, 0, -.06], [1.68, 222, 72, 46, -.8, 0, .08], [-2.35, 285, 150, 60, 1.2, 0, 0]] },
     { f: 'platform_machine', at: [[.28, 204, 58, 40, .9, .06, 0], [-1.62, 244, 86, 56, -.3, -.05, .04], [3.02, 282, 108, 62, 1.9, 0, .05], [1.05, 176, 44, 28, 0, .1, 0]] },
     { f: 'portal', at: [[.92, 298, 'G', 112, Math.PI, 0, 0], [-2.18, 338, 'G', 145, Math.PI, 0, 0]] },
     { f: 'cyber_ring', at: [[-1.02, 332, 120, 125, .3, .5, .2], [2.22, 252, 92, 72, -.4, -.3, .55], [-.12, 360, 170, 150, .1, 1.2, 0]] },
@@ -329,7 +331,7 @@ const _tbM = new THREE.Matrix4(), _tbQ = new THREE.Quaternion(), _tbE = new THRE
 /* (1340, his: the giant ROBOT "stands out -- the wrong colours, way too massive"; the mech is tan / olive too) the GIANTS are off by default, not even loaded:
    perf LOOK: TRIPO GIANTS OFF / ON (jax.tbdgiants, next load). The rest keeps his cyan / magenta / dark palette */
 TBD.giants = (() => { try { return localStorage.getItem('jax.tbdgiants') === '1'; } catch (e) { return false; } })();
-setTimeout(() => { if (BACKDROP !== 'SKYLINE') return; for (const R of TBD.rows) if (!R.giant || TBD.giants) libLoad(R.f, e => { const k = 1 / Math.max(e.size.x, e.size.y, e.size.z), m = new THREE.InstancedMesh(e.geo, tbdMat(e.map || null), R.at.length);
+setTimeout(() => { if (BACKDROP !== 'SKYLINE') return; for (const R of TBD.rows) if (!R.off && (!R.giant || TBD.giants)) libLoad(R.f, e => { const k = 1 / Math.max(e.size.x, e.size.y, e.size.z), m = new THREE.InstancedMesh(e.geo, tbdMat(e.map || null), R.at.length);
     m.frustumCulled = false; m.renderOrder = -3; m.castShadow = m.receiveShadow = false; m.userData.noLook = true; const L = { R, m, k, e };
     R.at.forEach((a, i) => { if (R.ship) return; const [b, d, y, sz, yaw, tx, tz] = a, sc = sz * k, h = e.size.y * sc, yy = y === 'G' ? CYB.y0 + h / 2 - 2 : y;
       _tbP.set(Math.sin(b) * d, yy, Math.cos(b) * d); _tbE.set(tx, b + Math.PI + yaw, tz); m.setMatrixAt(i, _tbM.compose(_tbP, _tbQ.setFromEuler(_tbE), _tbS.setScalar(sc))); });
