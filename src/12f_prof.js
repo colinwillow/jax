@@ -260,6 +260,10 @@ setTimeout(() => { if (window.JAX) window.JAX.memLabels = () => { const g = {}; 
 // cards...). ON (phones): a shader texture not drawn for FXREL.idle s gives its GPU copy back (texture.dispose: the image is kept, three uploads it again on
 // its next draw -- one upload then, never a black sprite). Only textures with a live image (never a released / closed bitmap). The chip's MEM line: GPU
 // textures / MB and the top 3 by size. Perf PERFORMANCE: FX IDLE RELEASE (jax.fxrel).
+// (1425) PLAY SETTLED: seconds she has been in play since the cover lifted (0 on the title / under the loader's hold). The memory / merge jobs below wait for
+// PLAYT.need s of it -- nothing of theirs runs through START and the load (the memory peak his STORY crash on 1424 hit) -- and never run in LOW memory mode.
+const PLAYT = { s: 0, need: 20 }; setInterval(() => { try { PLAYT.s = selecting || (typeof WARMUP !== 'undefined' && WARMUP.hold) ? 0 : PLAYT.s + .5; } catch (e) {} }, 500);
+const playSettled = () => PLAYT.s >= PLAYT.need && !MEMSAFE.low;
 const FXREL = { on: (() => { try { const v = localStorage.getItem('jax.fxrel'); return v === null ? !!MEMSAFE.cap : v === '1'; } catch (e) { return true; } })(), idle: 45, n: 0, mb: 0, T: new Map() };
 { const R = renderer, rbd = R.renderBufferDirect; R.renderBufferDirect = function (cam, sc, geo, mat, obj) { if (mat && mat.isShaderMaterial && mat.uniforms) { let L = mat.userData._fxT;
       if (L === undefined) { L = []; for (const k in mat.uniforms) { const v = mat.uniforms[k] && mat.uniforms[k].value; if (v && v.isTexture && !v.isRenderTargetTexture) L.push(v); } mat.userData._fxT = L; }
@@ -267,7 +271,7 @@ const FXREL = { on: (() => { try { const v = localStorage.getItem('jax.fxrel'); 
     else if (mat && mat.map && FXREL.T.has(mat.map)) { FXREL.T.set(mat.map, performance.now()); mat.map.userData._fxHeld = false; } /* the same sheet on a plain material: in use too */
     return rbd.apply(this, arguments); }; }
 function fxImgOk(t) { const im = t.image; if (!im) return false; if (typeof ImageBitmap !== 'undefined' && im instanceof ImageBitmap) return im.width > 0; return (im.width || im.naturalWidth || 0) > 0; }
-setInterval(() => { if (!FXREL.on || selecting || (typeof WARMUP !== 'undefined' && WARMUP.hold)) return; const now = performance.now();
+setInterval(() => { if (!FXREL.on || !playSettled()) return; const now = performance.now();
   for (const [t, at] of FXREL.T) { if (t.userData._fxHeld || now - at < FXREL.idle * 1000) continue; if (t.userData.memRel || !fxImgOk(t)) { FXREL.T.delete(t); continue; }
     const im = t.image, w = im.width || im.naturalWidth || 0, h = im.height || im.naturalHeight || 0; try { t.dispose(); t.userData._fxHeld = true; FXREL.n++; FXREL.mb += w * h * 4 / 1048576; } catch (e) {} } }, 5000);
 fpsChip = (fc => function (fps, worst, more) { let x = ''; try { if (window.JAX && JAX.mem) { const m = JAX.mem(3); x = '\nMEM ' + m.n + ' tex ' + m.mb + ' MB: ' + m.top.map(([k, b]) => k.replace(/\/[^ ]*/, '').slice(0, 14) + ' ' + b).join(', ') + (FXREL.on ? ' · fx idle freed ' + FXREL.n : ''); } } catch (e) {} return fc.call(this, fps, worst, (more || '') + x); })(fpsChip);
@@ -305,6 +309,7 @@ setInterval(() => { try { if (selecting) return;
     if (!SETM.on) { for (const [R, S] of SETM.sets) { for (const G of [...S.groups]) smUndo(S, G, true); S.seen.clear(); } return; }
     for (const [R, S] of SETM.sets) { if (R.parent !== scene) { for (const G of [...S.groups]) smUndo(S, G, true); SETM.sets.delete(R); continue; } smCheck(R, S); }
     for (const R of scene.children) { if (R === GFROOT || (typeof JETV !== 'undefined' && R === JETV.root) || !R.visible || SETM.skipBy.test(R.userData._by || '') || R.isMesh) continue;
+      if (!playSettled()) continue; /* (1425) no NEW merging through START + the load, or in LOW (the checks above still run) */
       let S = SETM.sets.get(R); if (!S) { let n = 0; R.traverse(o => { if (o.isMesh && !o.isInstancedMesh) n++; }); if (n < 6) continue; SETM.sets.set(R, S = { seen: new Map(), groups: [] }); } smMerge(R, S); } }
   catch (e) { console.warn('[setmerge]', e); } }, 1000);
 setTimeout(() => { if (window.JAX) window.JAX.SETM = SETM; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'SET MERGE: ' + (SETM.on ? 'ON (' + SETM.merged + ' merges, ~' + SETM.saved + ' draws saved; ' + SETM.undone + ' undone)' : 'OFF (every part its own draw)'); lb(); setInterval(lb, 3000);
