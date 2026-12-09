@@ -961,11 +961,11 @@ const LGFIX = { on: (() => { try { return localStorage.getItem('jax.lgfix') !== 
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'LONG GUN AIM FIX ' + (LGFIX.on ? 'ON (full, every frame)' : 'OFF (old eased, 80 deg)'); lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); LGFIX.on = !LGFIX.on; try { localStorage.setItem('jax.lgfix', LGFIX.on ? '1' : '0'); } catch (er) {} lb(); }); perfRow('PLAYER & MOVES', b); }, 0);
 /* (debug, headless pose checks) the held gun's barrel in WORLD, as aimChest / aimDown measure it: JAX.barrelW() -> [x, y, z] */
-setTimeout(() => { if (window.JAX) window.JAX.barrelW = () => { const wr = handBone(); if (!wr || !model) return null; model.updateMatrixWorld(true); const v = new THREE.Vector3(); if (!(gripPis() && gripBarrel('Right', v))) wrBarrel(wr, v); return v.normalize().toArray(); }; }, 0);
+setTimeout(() => { if (window.JAX) window.JAX.barrelW = () => { const wr = handBone(); if (!wr || !model) return null; model.updateMatrixWorld(true); const v = new THREE.Vector3(); if (!((gripPis() || gripDual()) && gripBarrel('Right', v))) wrBarrel(wr, v); return v.normalize().toArray(); }; }, 0);
 function aimChest() {
   const P = player, wr = handBone(), dt = P.dtLast || .016;
   const on = (P.holdUp || P.downT > 0) && spine2 && wr && !(P.swapT < SWAP.half * 2) && (((weapon() === 'pistol' || weapon() === 'uzi') /* (build 824) the uzi's barrel turned onto her heading too (it pointed 40 deg left) */ && PISTOL.glb && !pick.visible) || P.posedRpg || (isLong() && P.posed && !pick.visible));
-  if (!on) { P.aimFix = damp(P.aimFix || 0, 0, 8, dt); P.downK = 0; P.downBend = 0; return; }
+  if (!on) { P.aimFix = damp(P.aimFix || 0, 0, 8, dt); if (DOWNARM.on && weapon() === 'dual' && spine2 && wr && !(P.swapT < SWAP.half * 2)) { aimDown(wr, dt); return; } /* (1453) dual pistols' down shot too */ P.downK = 0; P.downBend = 0; return; }
   /* (LONG GUNS, Colin on Bunny's minigun: "it goes from straight to pointing LEFT, like a 90 deg turn") measured: the run's motion swings a two-handed gun up to
      110 deg off her heading each stride -- past the backward-heading guard (cos < 0 -> no correction at all), past the 80 deg clamp, and the rate-14 ease lagged
      each swing. A long gun on her pose: the guard only for a STEEP barrel (its flat length short), up to 150 deg, corrected in two passes every frame, no ease. */
@@ -1032,6 +1032,9 @@ function aimDown(wr, dt) {
   const P = player, rec = RECS[charId];
   P.downK = damp(P.downK || 0, P.downT > 0 && !P.grounded ? 1 : 0, P.downT > 0 ? 22 : 9, dt);
   if (P.downK < .01 || !rec || !rec.spine || !rec.spine1) { P.downBend = 0; return; }
+  /* (1453) a target BELOW + BEHIND her: she turns (yaw) to face it -- the arms never reach back past vertical for it */
+  if (DOWNARM.on && P.downT > 0 && typeof melTargets === 'function') { let best = null, bd = 1e9; try { for (const T of melTargets()) { const dx = T.p.x - P.pos.x, dz = T.p.z - P.pos.z, dy = P.pos.y - T.p.y, h = Math.hypot(dx, dz); if (dy < .5 || h > dy * Math.tan(DOWNARM.cone)) continue; const d = h * h + dy * dy; if (d < bd) { bd = d; best = [dx, dz, h]; } } } catch (e) {}
+    if (best && best[2] > .4) { const want = Math.atan2(best[0], best[1]), err = Math.atan2(Math.sin(want - P.yaw), Math.cos(want - P.yaw)); if (Math.abs(err) > Math.PI / 2) P.downTurnT = .5; if ((P.downTurnT || 0) > 0) { P.downTurnT -= dt; P.yaw += err * (1 - Math.exp(-DOWNARM.turn * dt)); } } } /* once behind her: she keeps turning until she faces it */
   /* (Colin, 1339 shots 1-2: "the minigun aiming DOWN points almost BACKWARDS") a LONG GUN's barrel is its measured barrel (wrBarrel), not the hand's -X: read off
      the hand, a held rifle / MG pointed up-and-back, so the bend asked for ~180 deg and folded her over backwards. Now: the real barrel, the bend clamped to just past
      straight down (never beyond vertical into backwards), and for a long gun two passes (measure, bend, measure again) so it lands on the shot. */
@@ -1039,19 +1042,33 @@ function aimDown(wr, dt) {
   let total = 0;
   for (let pass = 0; pass < (longD ? 2 : 1); pass++) {
     if (pass) model.updateMatrixWorld(true);
-    if (!(gripPis() && gripBarrel('Right', _a))) { if (longD || (!isTube() && gmStd() && isLong())) wrBarrel(wr, _a); else { wr.getWorldQuaternion(_wq); _a.set(isTube() ? 0 : -1, isTube() ? 1 : 0, 0).applyQuaternion(_wq); } } /* (build 509) the launcher's barrel is the hand's +Y */
-    const el = Math.asin(clamp(_a.y, -1, 1)); let dlt = (-Math.PI / 2 - el) * P.downK; if (isTube() && AIMLIM.on) dlt = Math.max(dlt, -AIMLIM.downTube * P.downK); /* (build 503) the launcher's down shot (the rocket leaves from her body, straight down): a bow, not a fold */
-    if (longD) dlt = clamp(dlt, -1.75 - total, .35 - total); /* never more than ~100 deg of bend in all, never a backward fold */
+    if (!((gripPis() || (DOWNARM.on && gripDual())) && gripBarrel('Right', _a))) { if (longD || (!isTube() && gmStd() && isLong())) wrBarrel(wr, _a); else { wr.getWorldQuaternion(_wq); _a.set(isTube() ? 0 : -1, isTube() ? 1 : 0, 0).applyQuaternion(_wq); } } /* (build 509) the launcher's barrel is the hand's +Y */
+    const fw = _cc.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)), el = DOWNARM.on && !isTube() ? Math.atan2(_a.y, _a.dot(fw)) : Math.asin(clamp(_a.y, -1, 1)); /* (1453) SIGNED in her plane: a barrel down-and-BEHIND reads past -90 (it asked for more bend: the fold past vertical) */
+    let dlt = (-Math.PI / 2 - el); if (DOWNARM.on) dlt = Math.atan2(Math.sin(dlt), Math.cos(dlt)); dlt *= P.downK; if (isTube() && AIMLIM.on) dlt = Math.max(dlt, -AIMLIM.downTube * P.downK); /* (build 503) the launcher's down shot (the rocket leaves from her body, straight down): a bow, not a fold */
+    if (DOWNARM.on && !isTube()) dlt = pass ? 0 : -DOWNARM.bend * P.downK; /* (1453) every gun: a fixed bow of DOWNARM.bend (to look down), the ARMS aim it (below) -- not read off the barrel */ /* (1453) every gun: the spine bows only DOWNARM.bend, the ARMS take the rest (below) */ else if (longD) dlt = clamp(dlt, -1.75 - total, .35 - total); /* never more than ~100 deg of bend in all, never a backward fold */
     total += dlt;
     for (const b of [rec.spine, rec.spine1, spine2]) { _dq.setFromAxisAngle(ax, dlt / 3); b.getWorldQuaternion(_wq); b.parent.getWorldQuaternion(_pq);
       b.quaternion.copy(_pq.invert().multiply(_dq.multiply(_wq))); b.updateMatrixWorld(true); } }
   P.downBend = total; /* (build 669) the whole bend, read by the DOWN-SHOT CAM (10_update) */
   // (build 742) the last of it at the WRIST: the bend leaves the barrel 13-17 deg off the shot (its heading); the hand turns it onto straight down (the bullet's own
   // line, 10 fire), weighted by downK -- so the gun and its muzzle flash point where the shot goes, on every hero (not the launcher: it is placed down by 10)
-  if (!isTube() && B.RightHand) { model.updateMatrixWorld(true); if (!(gripPis() && gripBarrel('Right', _a))) wrBarrel(wr, _a);
-    _dq.setFromUnitVectors(_a.normalize(), _cc.set(0, -1, 0)); _dq.slerp(_dI.identity(), 1 - P.downK); B.RightHand.getWorldQuaternion(_wq); B.RightHand.parent.getWorldQuaternion(_pq);
-    B.RightHand.quaternion.copy(_pq.invert().multiply(_dq.multiply(_wq))); B.RightHand.updateMatrixWorld(true); }
+  /* (1453, Colin: "aiming STRAIGHT DOWN while flying, her gun arm swings PAST vertical and ends up pointing backwards ~45 deg") DOWN-SHOT ARMS: the gun arm(s) swing
+     about her right axis until the arm (shoulder -> hand) hangs STRAIGHT DOWN under her -- never behind (measured: Cyanide's pistol arm 26 deg behind, the spine
+     folded 97 deg) -- then the wrist puts the barrel on the shot. A two-hand gun (long guns, dual) turns BOTH arms by the gun arm's angle; dual: both wrists. */
+  if (weapon() !== 'dual' || !DOWNARM.on) downArms(wr, ax); } /* dual: after its own arm layer (10: dualTick, then downArms) */
+function downArms(wr, ax) { const P = player; if (!(P.downK > .01) || !wr) return; ax = ax || new THREE.Vector3(-Math.cos(P.yaw), 0, Math.sin(P.yaw));
+  if (DOWNARM.on && !isTube() && B.RightArm && B.RightHand) { const two = isLong() || weapon() === 'dual', fw = _cc.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)).clone(); model.updateMatrixWorld(true);
+    const sag = side => { B[side + 'Hand'].getWorldPosition(_b); B[side + 'Arm'].getWorldPosition(_t); _b.sub(_t); return Math.atan2(_b.dot(fw), -_b.y); };
+    const sides = weapon() === 'dual' ? ['Right', 'Left'] : two ? ['Right', 'Left'] : ['Right'];
+    for (let it = 0; it < 2; it++) { const phi = sag('Right'); P.downArm = +(phi * 57.3).toFixed(1); if (Math.abs(phi) < .01) break;
+      for (const sd of sides) { const bn = B[sd + 'Arm']; if (!bn) continue; const ph = weapon() === 'dual' ? sag(sd) : phi; _dq.setFromAxisAngle(ax, -ph * P.downK); bn.getWorldQuaternion(_wq); bn.parent.getWorldQuaternion(_pq); bn.quaternion.copy(_pq.invert().multiply(_dq.multiply(_wq))); bn.updateMatrixWorld(true); } } }
+  if (!isTube() && B.RightHand) for (const sd of weapon() === 'dual' && DOWNARM.on ? ['Right', 'Left'] : ['Right']) { const H = B[sd + 'Hand']; if (!H) continue; model.updateMatrixWorld(true); if (!((weapon() === 'dual' ? gripDual() : gripPis()) && gripBarrel(sd, _a))) wrBarrel(wr, _a);
+    _dq.setFromUnitVectors(_a.normalize(), _cc.set(0, -1, 0)); _dq.slerp(_dI.identity(), 1 - P.downK); H.getWorldQuaternion(_wq); H.parent.getWorldQuaternion(_pq);
+    H.quaternion.copy(_pq.invert().multiply(_dq.multiply(_wq))); H.updateMatrixWorld(true); }
 }
+const DOWNARM = { on: (() => { try { return localStorage.getItem('jax.downarm') !== '0'; } catch (e) { return true; } })(), bend: 1.05, cone: 1.05, turn: 10 };
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'DOWN-SHOT ARMS ' + (DOWNARM.on ? 'STRAIGHT DOWN (spine bows ' + Math.round(DOWNARM.bend * 57.3) + ' deg, the arms hang under her)' : 'OLD (the spine folds, the arm past vertical)'); lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); DOWNARM.on = !DOWNARM.on; try { localStorage.setItem('jax.downarm', DOWNARM.on ? '1' : '0'); } catch (er) {} lb(); }); try { perfRow('PLAYER & MOVES', b); } catch (e) {} if (window.JAX) window.JAX.DOWNARM = DOWNARM; }, 0);
 // THE BULLET GUNS (his, build 58): per gun the rate, damage, speed, spread and sound. The rifles are his models in his rifle stance
 // (pose_rifle, the same for both), drawn over the shoulder like the RPG, held as he aligned them on weapon_root_right.
 const GUNS = {

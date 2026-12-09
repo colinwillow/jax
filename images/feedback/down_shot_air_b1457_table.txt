@@ -1,0 +1,14 @@
+Down shot in the air (arm: shoulder->hand angle from straight down in her plane, + forward / - BEHIND; spine: bend deg; barrel: deg off straight down)
+hero      | gun    | OLD: gun arm / spine / barrel off down | NEW: gun arm / spine / barrel off down
+cyanb     | pistol |    -27 /  -96.6 /   1.1   (downK 1) |      0 /  -60.1 /   2.8
+cyanb     | rifle  |  -28.1 /  -86.3 /     0   (downK 1) |      0 /  -60.1 /     0
+cyanb     | dual   |    8.1 /      0 /  25.4   (downK 0) |      0 /  -60.1 /     0
+bunny     | pistol |  -21.2 /  -86.8 /   1.2   (downK 1) |      0 /  -60.1 /   1.8
+bunny     | rifle  |  -38.9 /  -78.3 /     0   (downK 1) |      0 /  -60.1 /     0
+bunny     | dual   |    8.2 /      0 /  25.2   (downK 0) |      0 /  -60.1 /     0
+hero_new  | pistol |  -22.6 /  -88.2 /   2.3   (downK 1) |      0 /  -60.1 /   3.1
+hero_new  | rifle  |  -21.4 /  -78.2 /     0   (downK 1) |      0 /  -60.1 /     0
+hero_new  | dual   |    8.1 /      0 /  25.4   (downK 0) |      0 /  -59.9 /   0.1
+r0h4      | pistol |  -34.6 / -103.2 /   0.8   (downK 1) |      0 /  -60.1 /   2.7
+r0h4      | rifle  |  -36.2 /  -93.9 /     0   (downK 1) |      0 /  -60.1 /     0
+r0h4      | dual   |    8.1 /      0 /    26   (downK 0) |      0 /  -60.1 /     0
