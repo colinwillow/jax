@@ -331,7 +331,7 @@ const _tbM = new THREE.Matrix4(), _tbQ = new THREE.Quaternion(), _tbE = new THRE
 /* (1340, his: the giant ROBOT "stands out -- the wrong colours, way too massive"; the mech is tan / olive too) the GIANTS are off by default, not even loaded:
    perf LOOK: TRIPO GIANTS OFF / ON (jax.tbdgiants, next load). The rest keeps his cyan / magenta / dark palette */
 TBD.giants = (() => { try { return localStorage.getItem('jax.tbdgiants') === '1'; } catch (e) { return false; } })();
-setTimeout(() => { if (BACKDROP !== 'SKYLINE') return; for (const R of TBD.rows) if (!R.off && (!R.giant || TBD.giants)) libLoad(R.f, e => { const k = 1 / Math.max(e.size.x, e.size.y, e.size.z), m = new THREE.InstancedMesh(e.geo, tbdMat(e.map || null), R.at.length);
+setTimeout(() => { if (BACKDROP !== 'SKYLINE' || MEMSAFE.low) return; /* (1433) LOW MEMORY: no backdrop GLBs (their meshes + maps) */ for (const R of TBD.rows) if (!R.off && (!R.giant || TBD.giants)) libLoad(R.f, e => { const k = 1 / Math.max(e.size.x, e.size.y, e.size.z), m = new THREE.InstancedMesh(e.geo, tbdMat(e.map || null), R.at.length);
     m.frustumCulled = false; m.renderOrder = -3; m.castShadow = m.receiveShadow = false; m.userData.noLook = true; const L = { R, m, k, e };
     R.at.forEach((a, i) => { if (R.ship) return; const [b, d, y, sz, yaw, tx, tz] = a, sc = sz * k, h = e.size.y * sc, yy = y === 'G' ? CYB.y0 + h / 2 - 2 : y;
       _tbP.set(Math.sin(b) * d, yy, Math.cos(b) * d); _tbE.set(tx, b + Math.PI + yaw, tz); m.setMatrixAt(i, _tbM.compose(_tbP, _tbQ.setFromEuler(_tbE), _tbS.setScalar(sc))); });
@@ -463,7 +463,7 @@ if (BACKDROP === 'SKYLINE') { const R = cybRng(1209);
     const L0 = [], L1 = []; hznRidge(L0, R, 455, 220, 22, 112, 26); hznRidge(L1, R, 560, 256, 40, 160, 0);   /* inside the night dome (00_core nightG, r ~650): its stars must not paint over them */
     hznMesh('ridge', L0, hznMat(HZN.tone.ridge[0], 70)); hznMesh('ridge', L1, hznMat(HZN.tone.ridge[1], 90)); } }
 // the GLB rows (bluffs now; new skyline models later): one instanced draw per row, round the ring, his texture graded like the Tripo sky pieces
-setTimeout(() => { if (BACKDROP !== 'SKYLINE') return; for (const W of HZN.rows) libLoad(W.f, e => { const R = cybRng(W.seed || 1), m = new THREE.InstancedMesh(e.geo, tbdMat(e.map || null), W.n);
+setTimeout(() => { if (BACKDROP !== 'SKYLINE' || MEMSAFE.low) return; /* (1433) LOW MEMORY: no horizon GLB rows */ for (const W of HZN.rows) libLoad(W.f, e => { const R = cybRng(W.seed || 1), m = new THREE.InstancedMesh(e.geo, tbdMat(e.map || null), W.n);
     for (let i = 0; i < W.n; i++) { const b = i / W.n * 6.2832 + (R() - .5) * .25, d = W.dist[0] + R() * (W.dist[1] - W.dist[0]), h = W.h[0] + R() * (W.h[1] - W.h[0]), w = W.w[0] + R() * (W.w[1] - W.w[0]);
       _tbS.set(w / e.size.x, h / e.size.y, w * .35 / e.size.z); _tbP.set(Math.sin(b) * d, CYB.y0 + h * .5 - 3, Math.cos(b) * d); _tbE.set(0, b + Math.PI / 2 + (R() - .5) * .6 + (R() < .5 ? Math.PI : 0), 0);
       m.setMatrixAt(i, _tbM.compose(_tbP, _tbQ.setFromEuler(_tbE), _tbS)); }
