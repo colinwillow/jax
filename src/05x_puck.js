@@ -11,7 +11,7 @@
 //   DRAWS: instanced per part (segments, strips, arms, pillars x 2, caps) + core + floor + rings + 2 holo + beam + pool = ~13; every material compiled
 //   against the scene's lights when the puck is built (renderer.compile) -- no new program on a throw.
 //   TIMING: PK.T (s per stage, scaled by perf SUMMON PUCK SPEED); unfold + robot out ~2.9 s.
-const PK = { on: /[?&]sb=puck\b/.test(location.search) || (() => { try { return localStorage.getItem('jax.pkdev') === '1'; } catch (e) { return false; } })(), speed: (() => { try { return +localStorage.getItem('jax.pkspeed') || 1; } catch (e) { return 1; } })(),
+const PK = { pre: true, play: false, on: /[?&]sb=puck\b/.test(location.search) || (() => { try { return localStorage.getItem('jax.pkdev') === '1'; } catch (e) { return false; } })(), speed: (() => { try { return +localStorage.getItem('jax.pkspeed') || 1; } catch (e) { return 1; } })(),
   N: 8, r0: .3, r1: .52, out: .62, built: false, t: 0, st: 'idle', err: 0, stages: [], log: [],
   T: { throw: .55, split: .22, slide: .5, lock: .18, pillars: .45, holo: .3, beam: .35, robot: .75, hold: .7, beamOff: .35, pillarsDn: .35, slideIn: .42, close: .15, sink: .45, rest: 1.2 } };
 const _pkM = new THREE.Matrix4(), _pkQ = new THREE.Quaternion(), _pkV = new THREE.Vector3(), _pkS = new THREE.Vector3(1, 1, 1), _pkE = new THREE.Euler(), _pkY = new THREE.Vector3(0, 1, 0);
@@ -100,17 +100,23 @@ function pkGround(x, z, top) { const y0 = floorBelow(x, z, top); let y = y0; try
       walk(scene); }
     for (const h of hits) { if (!h.face || h.point.y > top) continue; const ny = h.face.normal.clone().transformDirection(h.object.matrixWorld).y; if (ny > .6 && h.point.y - y0 < .8) y = Math.max(y, h.point.y); } } catch (e) {} return y; }
 function pkStart() { const P = player, fx = Math.sin(P.yaw), fz = Math.cos(P.yaw); let ax = P.pos.x + fx * 3.2, az = P.pos.z + fz * 3.2;
+  for (const r of [3.2, 2.4, 1.6, 1]) { ax = P.pos.x + fx * r; az = P.pos.z + fz * r; if (!wSolid(_pkV.set(ax, P.pos.y + .6, az)) && !wSolid(_pkV.set(ax, P.pos.y + 1.6, az))) break; }   /* (a clear spot ahead: never into a wall) */
   PK.from = new THREE.Vector3(P.pos.x + fx * .4, P.pos.y + 1.3, P.pos.z + fz * .4); PK.at = new THREE.Vector3(ax, pkGround(ax, az, P.pos.y + 2), az); PK.yaw = Math.atan2(P.pos.x - ax, P.pos.z - az);
   pkPlan(); PK.si = 0; PK.st = PK.stages[0].n; PK.u = 0; PK.g.visible = true; PK.cycles = (PK.cycles || 0) + 1; PK.played = []; }
-function pkTick(dt) { if (!PK.on) { if (PK.g) PK.g.visible = false; if (PK.ownBot && typeof HB !== 'undefined') { HB.ext = null; HB.flick = 0; PK.ownBot = false; } return; } if (selecting || !player || !model) return;
-  if (!PK.built) { pkBuild(); return; } if (!PK.stages.length || PK.si >= PK.stages.length) pkStart();
+/* (Dec 9) THE SUMMON (05w's HUD button): PK.play = ONE real run -- she throws it, it unfolds, he rises out of the beam and is RELEASED to follow her as
+   the beam goes (HB.sum), the puck folds + sinks, done. Built + pre-warmed at spawn (PK.pre) so the first press never hitches. */
+function pkSummon() { if (PK.play || !PK.built) return false; PK.play = true; PK.released = false; PK.stages = []; PK.si = 0; return true; }
+function pkTick(dt) { if (!PK.on && !PK.play) { if (!PK.built && PK.pre && !selecting && player && model) { pkBuild(); return; } if (PK.g) PK.g.visible = false; if (PK.ownBot && typeof HB !== 'undefined') { HB.ext = null; HB.flick = 0; PK.ownBot = false; } return; } if (selecting || !player || !model) return;
+  if (!PK.built) { pkBuild(); return; } if (!PK.stages.length || PK.si >= PK.stages.length) { if (PK.play && PK.stages.length) { PK.play = false; PK.stages = []; PK.g.visible = false; return; } pkStart(); }
+  if (PK.play && PK.stages[PK.si].n === 'rest') { PK.play = false; PK.stages = []; PK.g.visible = false; return; }   /* (one run: no rest, no loop) */
   const S = PK.stages[PK.si]; PK.u += dt / S.d; const u = Math.min(1, PK.u); if (!PK.played.includes(PK.si)) { PK.played.push(PK.si); if (S.snd) pkClick(...S.snd); if (S.n === 'split') pkClick(.36, .5, .55); PK.log.push(S.n); if (PK.log.length > 20) PK.log.shift(); }
   S.fn(u); PK.st = S.n; if (PK.hold) PK.u = PK.hold.u; else if (PK.u >= 1) { PK.si++; PK.u = 0; }
   const V = PK.v; if (S.n !== 'throw') { PK.g.position.x = PK.at.x; PK.g.position.z = PK.at.z; if (S.n !== 'split') PK.g.position.y = PK.at.y - V.sink * .3; PK.g.rotation.set(0, PK.yaw, 0); }
   pkPose(V.sp, V.o, V.lk, V.p, V.ho, V.bm); PK.g.visible = !(S.n === 'rest' || (S.n === 'sink' && V.sink > .98));
   const t = (PK.tt = (PK.tt || 0) + dt); PK.beam.material.uniforms.uT.value = t; PK.holo.forEach((m, k) => { m.rotation.y = t * (k ? -1.2 : .8); m.material.uniforms.uT.value = t; }); PK.tri.material.color.setRGB(.5 + V.lk * .3, 2.2, 2.6);
   // the robot: out of the beam column (05w HB.ext), then hovering on; gone for the next cycle
-  if (typeof HB !== 'undefined') { PK.ownBot = true; const r = V.rob, home = _pkV.set(PK.at.x, PK.at.y + HB.hover, PK.at.z); if (!HB.ext) HB.ext = { home: new THREE.Vector3(), dy: 0, vis: false, yaw: 0 };
+  if (PK.play && !PK.released && PK.si > PK.stages.findIndex(q => q.n === 'hold')) { PK.released = true; PK.ownBot = false; if (typeof HB !== 'undefined') { HB.flick = 0; hbSummoned(HB.ext ? HB.ext.home : null); HB.ext = null; } }   /* (released: he follows her from here) */
+  if (typeof HB !== 'undefined' && !(PK.play && PK.released)) { PK.ownBot = true; const r = V.rob, home = _pkV.set(PK.at.x, PK.at.y + HB.hover, PK.at.z); if (!HB.ext) HB.ext = { home: new THREE.Vector3(), dy: 0, vis: false, yaw: 0 };
     HB.ext.home.copy(home); HB.ext.yaw = PK.yaw; HB.ext.vis = r >= 0; HB.ext.dy = r < 0 ? 0 : -(1 - r) * (HB.hover + .2); HB.flick = r >= 0 && r < 1 ? (1 - r) * 3 * (Math.sin(t * 40) > 0 ? 1 : .4) : 0;   /* (a materialise flicker as it rises) */
     if (S.n === 'rest' && u > .9) HB.ext.vis = false; } }
 // ---- perf + debug

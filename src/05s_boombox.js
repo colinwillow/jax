@@ -555,6 +555,8 @@ function pezWants(id) { const e = document.getElementById(id); if (!e) return fa
   if (id === 'vcbjet') { if (!VCB.on || BBX.sb || !vcbGod() || typeof jetSpawn !== 'function') return false; if (VCB.st === 'hold' && VCB.cur === 'JET') return true; return VCB.st === 'idle' && THR.cur !== 'jet'; }
   if (PEZ.extra[id]) { try { return !!PEZ.extra[id](); } catch (e) { return false; } } return false; }
 /* a future summon / power item joins the stack: PEZ.add('its-button-id', () => is it ready) */
+/* (Dec 9) the robot SUMMON button ('hbsum', 05w) sits DIRECTLY ABOVE the goggles in every layout (the stack is built bottom-up) */
+function pezAboveGog(w) { const i = w.indexOf('hbsum'); if (i < 0 || w.indexOf('gog') < 0) return w; w.splice(i, 1); w.splice(w.indexOf('gog') + 1, 0, 'hbsum'); return w; }
 PEZ.on = PEZ.mode !== 'OLD'; PEZ.extra = {}; PEZ.add = (id, wants) => { PEZ.extra[id] = wants; if (!PEZ.ids.includes(id)) PEZ.ids.push(id); };
 function pezStyle() { if (PEZ.st) return; PEZ.st = document.createElement('style'); PEZ.st.textContent = /* (1318, his landscape: 'that box + the column eat a quarter of the screen') LANDSCAPE SMART: the power-up grid becomes ONE narrow frameless column (no frame, no empty-slot circles, 36 px buttons); the ultimates sit in a second narrow column right beside it, 40 x 34 */
     'body.pezland #pwrail.lgrid { display: flex !important; flex-direction: column !important; width: auto !important; min-height: 0 !important; height: auto !important; padding: 0 !important; gap: 6px !important; background: none !important; border-color: transparent !important; clip-path: none !important; }'
@@ -592,7 +594,7 @@ function pezMatch() { const land = innerWidth > innerHeight, on = PEZ.on && PEZ.
   // the band: down to the right column's lowest button (the grenade / the reload)
   let floor = innerHeight * .73; const rb = ['bombbtn', 'arBtn'].map(id => document.getElementById(id)).filter(vis).map(e => e.getBoundingClientRect()); if (rb.length) floor = Math.max(...rb.map(r => r.bottom));
   const gog = document.getElementById('gog'), hasG = vis(gog) || (gog && gog.dataset.pz === '1'), veh = [...['vcbbtn', 'vcbjet'].filter(pezWants), ...PEZ.ids.filter(id => PEZ.extra[id] && pezWants(id))];
-  const want = PEZ.gogLow ? [...(hasG ? ['gog'] : []), ...veh] : [...veh, ...(hasG ? ['gog'] : [])];
+  const want = pezAboveGog(PEZ.gogLow ? [...(hasG ? ['gog'] : []), ...veh] : [...veh, ...(hasG ? ['gog'] : [])]);
   const obs = pezObstacles().filter(r => !r.el || (r.el.id !== 'gog' && r.el.id !== 'hudstack' && r.el.id !== 'wpnlabel'));
   const hs = document.getElementById('hudstack'), ceil = hs && hs.getBoundingClientRect().height ? hs.getBoundingClientRect().bottom + 90 : 120; const pos = [], xs = []; let y = floor;
   const hitAt = (xx, top) => obs.find(r => r.left < xx + S && r.right > xx - 2 && r.top < top + S + 3 && r.bottom > top - 3);
@@ -636,7 +638,7 @@ function pezOne() { const land = innerWidth > innerHeight, sel = typeof selectin
   if (land && pezWants('bbxbtn')) veh.push('bbxbtn');
   const railH = rail && vis(rail) ? Math.min(rail.scrollHeight, 400) : 0, railMin = Math.min(railH, land ? 82 : 92) /* the rail may scroll: at least two power-ups showing */, need = list => list.reduce((a, id) => a + H(id) + G, 0) + (railMin ? railMin + G : 0);
   PEZ.collapsed = false; if (need([...(hasG ? ['gog'] : []), ...veh]) > floor - ceil && veh.includes('vcbbtn') && veh.includes('vcbjet')) { PEZ.collapsed = true; veh = veh.filter(id => id !== 'vcbjet'); }
-  const want = [...(hasG ? ['gog'] : []), ...veh]; let y = floor; PEZ.order = want.slice();
+  const want = pezAboveGog([...(hasG ? ['gog'] : []), ...veh]); let y = floor; PEZ.order = want.slice();
   for (const id of [...PEZ.ids, 'gog']) { const e = document.getElementById(id); if (!e) continue; if (!land && id === 'bbxbtn') continue; const i = want.indexOf(id);
     if (i < 0) { if (id !== 'gog') { e.classList.add('pezo'); e.dataset.pz = ''; } continue; } }
   for (const id of want) { const e = document.getElementById(id); if (!e) continue; const top = Math.round(Math.max(ceil, y - H(id))), left = Math.round(x + (land ? (48 - W(id)) / 2 : 0));
