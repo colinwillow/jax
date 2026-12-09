@@ -13,14 +13,14 @@
 //   the claws opening / closing a little, the head looking around now and then, the antenna lagging the bob.
 const HB = { on: /[?&]sb=robot\b/.test(location.search) || (() => { try { return localStorage.getItem('jax.hbdev') === '1'; } catch (e) { return false; } })(), file: 'models/powerups/helper_robot_01.glb',
   light: (() => { try { return localStorage.getItem('jax.hblight') !== '0'; } catch (e) { return true; } })(), face: (() => { try { return localStorage.getItem('jax.hbface') || 'happy'; } catch (e) { return 'happy'; } })(),
-  faces: null, g: null, loading: false, t: 0, bones: {}, rest: {}, look: { y: 0, p: 0, ty: 0, tp: 0, t: 1.5 }, err: 0, hover: 1.35, follow: !/[?&]still\b/.test(location.search), fol: { sx: .62, back: .4, up: .85, K: 11, C: 5.2 }, ready: false, warm: 0, pose: { armY: .18, armZ: .38, foreY: .22, foreZ: 1.12 }, pinkK: .4, glowDay: .8, glowNight: 2.6 };
+  faces: null, g: null, loading: false, t: 0, bones: {}, rest: {}, look: { y: 0, p: 0, ty: 0, tp: 0, t: 1.5 }, err: 0, hover: 1.35, scale: (() => { try { return +localStorage.getItem('jax.hbscale') || .78; } catch (e) { return .78; } })(), follow: !/[?&]still\b/.test(location.search), fol: { sx: .62, back: .4, up: .85, K: 4.2, C: 2.9 }, ready: false, warm: 0, pose: { armY: .18, armZ: .38, foreY: .22, foreZ: 1.12 }, pinkK: .4, glowDay: .8, glowNight: 2.6 };
 /* (Dec 9, his: "generic symbols like alert, searching, warning ... on his face") the faces: HAPPY (his ^ ^), NEUTRAL, TALKING (equaliser bars), EXCITED (^ ^
    chevrons), ALERT (!), SEARCHING (a turning reticle), THINKING (three dots in turn), DIRECTING (>>> marching), WARNING (a pink triangle !), SURPRISED (O o).
    Animated ones (t = seconds) are redrawn ~10 x a second, the strip only. */
-const HB_FACES = ['happy', 'neutral', 'talking', 'excited', 'alert', 'searching', 'thinking', 'directing', 'warning', 'surprised'], HB_ANIM = new Set(['talking', 'searching', 'thinking', 'directing', 'warning']);
+const HB_FACES = ['happy', 'neutral', 'talking', 'excited', 'alert', 'searching', 'curious', 'thinking', 'directing', 'warning', 'surprised', 'scared', 'dazed'], HB_ANIM = new Set(['talking', 'searching', 'thinking', 'directing', 'warning', 'scared', 'dazed', 'alert']);
 function hbFaceDraw(g, x0, y0, W, H, kind, t = 0) { g.save(); g.translate(x0, y0); g.fillStyle = '#05070c'; g.fillRect(0, 0, W, H);
   g.fillStyle = 'rgba(60,240,255,.05)'; for (let y = 0; y < H; y += 6) g.fillRect(0, y, W, 2);
-  const warn = kind === 'warning', C = warn ? '#ff3aa8' : '#46f4ff', cx = W / 2, cy = H / 2, ex = W * .22, ey = H * .44, lw = H * .085; g.strokeStyle = C; g.fillStyle = C; g.lineWidth = lw; g.lineCap = 'round'; g.lineJoin = 'round'; g.shadowColor = C; g.shadowBlur = H * .12;
+  const warn = kind === 'warning', red = warn || kind === 'alert', C = red ? '#ff3048' : '#46f4ff',   /* (pass 3: ALERT + WARNING are RED) */ cx = W / 2, cy = H / 2, ex = W * .22, ey = H * .44, lw = H * .085; g.strokeStyle = C; g.fillStyle = C; g.lineWidth = lw; g.lineCap = 'round'; g.lineJoin = 'round'; g.shadowColor = C; g.shadowBlur = H * .12;
   const arcEye = s => { g.beginPath(); g.arc(cx + s * ex, ey + H * .1, H * .16, Math.PI * 1.08, Math.PI * 1.92); g.stroke(); };
   const bang = (h, y) => { g.beginPath(); g.moveTo(cx, y - h * .5); g.lineTo(cx, y + h * .2); g.stroke(); g.beginPath(); g.arc(cx, y + h * .45, lw * .62, 0, Math.PI * 2); g.fill(); };
   if (kind === 'happy') { arcEye(-1); arcEye(1); g.lineWidth = lw * .7; g.beginPath(); g.arc(cx, cy + H * .14, H * .07, Math.PI * .15, Math.PI * .85); g.stroke(); }
@@ -29,7 +29,13 @@ function hbFaceDraw(g, x0, y0, W, H, kind, t = 0) { g.save(); g.translate(x0, y0
   else if (kind === 'excited') { for (const s of [-1, 1]) { const x = cx + s * ex, w = H * .17; g.beginPath(); g.moveTo(x - w, ey + w * .55); g.lineTo(x, ey - w * .45); g.lineTo(x + w, ey + w * .55); g.stroke(); } }
   else if (kind === 'talking') { const n = 7, bw = W * .045, gap = W * .022, x0b = cx - (n * bw + (n - 1) * gap) / 2; g.shadowBlur = H * .08;
     for (let k = 0; k < n; k++) { const v = .25 + .75 * Math.abs(Math.sin(t * 7.3 + k * 1.9) * Math.sin(t * 3.1 + k * .7)), h = H * .55 * v * (1 - Math.abs(k - (n - 1) / 2) / n * .9); g.fillRect(x0b + k * (bw + gap), cy + H * .2 - h, bw, h); } }
-  else if (kind === 'alert') bang(H * .62, cy - H * .06);
+  else if (kind === 'alert') { g.globalAlpha = .75 + .25 * Math.sin(t * 10); bang(H * .62, cy - H * .06); g.globalAlpha = 1; }
+  else if (kind === 'scared') { const j = Math.sin(t * 37) * H * .012; for (const s of [-1, 1]) { g.beginPath(); g.arc(cx + s * ex + j, ey, H * .15, 0, Math.PI * 2); g.stroke(); g.beginPath(); g.arc(cx + s * ex + j * 2, ey + H * .03, H * .035, 0, Math.PI * 2); g.fill(); }
+    g.lineWidth = lw * .6; g.beginPath(); for (let k = 0; k <= 8; k++) { const x = cx - W * .13 + k * W * .26 / 8, y = cy + H * .25 + (k % 2 ? -1 : 1) * H * .035; k ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); }
+  else if (kind === 'dazed') { g.lineWidth = lw * .55; for (const s of [-1, 1]) { g.save(); g.translate(cx + s * ex, ey); g.rotate(t * 5 * s); g.beginPath(); for (let a = 0; a < 12; a += .3) { const r = a * H * .013; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.stroke(); g.restore(); }
+    g.beginPath(); g.arc(cx, cy + H * .24, H * .06, Math.PI * 1.1, Math.PI * 1.9); g.stroke(); }
+  else if (kind === 'curious') { g.beginPath(); g.arc(cx - ex, ey, H * .1, 0, Math.PI * 2); g.fill(); g.beginPath(); g.arc(cx + ex, ey - H * .03, H * .15, 0, Math.PI * 2); g.stroke(); g.beginPath(); g.arc(cx + ex, ey - H * .03, H * .05, 0, Math.PI * 2); g.fill();
+    g.lineWidth = lw * .7; g.beginPath(); g.arc(cx + W * .36, cy - H * .2, H * .09, Math.PI * 1.05, Math.PI * 2.35); g.lineTo(cx + W * .36, cy - H * .02); g.stroke(); g.beginPath(); g.arc(cx + W * .36, cy + H * .1, lw * .45, 0, Math.PI * 2); g.fill(); }
   else if (kind === 'searching') { const r = H * .26; g.lineWidth = lw * .75; g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke(); g.beginPath(); g.arc(cx, cy, lw * .5, 0, Math.PI * 2); g.fill();
     g.save(); g.translate(cx, cy); g.rotate(t * 1.6); for (let k = 0; k < 4; k++) { g.rotate(Math.PI / 2); g.beginPath(); g.moveTo(0, -r * .55); g.lineTo(0, -r * 1.32); g.stroke(); } g.restore(); }
   else if (kind === 'thinking') { for (let k = -1; k <= 1; k++) { const on = Math.floor(t * 3) % 3 === k + 1; g.globalAlpha = on ? 1 : .35; g.beginPath(); g.arc(cx + k * W * .12, cy + (on ? -H * .04 : 0), H * .055, 0, Math.PI * 2); g.fill(); } g.globalAlpha = 1; }
@@ -95,34 +101,117 @@ function hbFollow(dt) { const P = player, F = HB.fol; if (!HB.home || !HB.vel) {
   const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw); let side = HB.side || -1; camera.updateMatrixWorld();
   const dep = Math.max(2, camera.position.distanceTo(_hbW.set(P.pos.x, P.pos.y + 1.2, P.pos.z)) - F.back), tv = Math.tan(camera.fov * Math.PI / 360), th = tv * camera.aspect;
   const hc = _hbW.set(P.pos.x, P.pos.y + 1.2, P.pos.z).applyMatrix4(camera.matrixWorldInverse), hx0 = hc.z < -.1 ? hc.x * dep / -hc.z : 0;   /* (her own place on screen: the camera does not centre her) */
-  const spot = sd => { _hbT.set(clamp(hx0 + F.sx * sd * th * dep, -.68 * th * dep, .68 * th * dep), 0, -dep).applyMatrix4(camera.matrixWorld); _hbT.y = P.pos.y + F.up; return _hbT; }, clear = v => !wSolid(_hbW.set(v.x, v.y, v.z)) && !wSolid(_hbW.set(v.x, v.y + .45, v.z)) && !wSolid(_hbW.set((v.x + P.pos.x) / 2, v.y + .2, (v.z + P.pos.z) / 2));   /* (his body's own height: a probe under him hit the floor tiles = 'blocked' everywhere) */
+  const wt = HB.t, wsx = F.sx + .16 * Math.sin(wt * .29), wdp = dep + .7 * Math.sin(wt * .21 + 1), wup = F.up + .18 * Math.sin(wt * .37 + 2);   /* (pass 3: he WANDERS a little round his spot) */
+  const spot = sd => { _hbT.set(clamp(hx0 + wsx * sd * th * dep, -.68 * th * dep, .68 * th * dep), 0, -wdp).applyMatrix4(camera.matrixWorld); _hbT.y = P.pos.y + wup; return _hbT; }, clear = v => !wSolid(_hbW.set(v.x, v.y, v.z)) && !wSolid(_hbW.set(v.x, v.y + .45, v.z)) && !wSolid(_hbW.set((v.x + P.pos.x) / 2, v.y + .2, (v.z + P.pos.z) / 2));   /* (his body's own height: a probe under him hit the floor tiles = 'blocked' everywhere) */
   if (!clear(spot(side))) { if (clear(spot(-side))) side = -side; else _hbT.set(P.pos.x - fx * .5, P.pos.y + 2.25, P.pos.z - fz * .5); }   /* (no room either side: just over her head, never in front of her) */ else spot(side); HB.side = side;
+  if (HBM.insp) { const I = HBM.insp; if ((I.t -= dt) <= 0 || (I.o.alive === false)) HBM.insp = null; else _hbT.set(HBM.ip.x, HBM.ip.y + 1.25, HBM.ip.z); }   /* (inspecting: hovering over it) */
   _hbT.y = Math.max(_hbT.y, groundUnder(_hbT.x, _hbT.z, _hbT.y + 1) + .45);
   if (HB.home.distanceTo(_hbT) > 14) { HB.home.copy(_hbT); HB.vel.set(0, 0, 0); }   /* (left behind: a warp, a respawn) */
-  HB.vel.addScaledVector(_hbW.subVectors(_hbT, HB.home), F.K * dt).multiplyScalar(Math.max(0, 1 - F.C * dt)); HB.home.addScaledVector(HB.vel, dt);
-  const sp = Math.hypot(P.vel.x, P.vel.z), want = sp > 1.2 ? Math.atan2(P.vel.x, P.vel.z) : Math.atan2(P.pos.x - HB.home.x, P.pos.z - HB.home.z); let dy = want - HB.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); HB.yaw += dy * Math.min(1, dt * 3.2);
+  /* (pass 3, his: "looser and lazier ... trails and catches up") a soft spring; off screen > .5 s = pulled back in, harder */
+  _hbA.copy(HB.home).project(camera); HBM.offT = (Math.abs(_hbA.x) > .95 || Math.abs(_hbA.y) > .95 || _hbA.z > 1) ? (HBM.offT || 0) + dt : 0; const K = HBM.offT > .5 ? F.K * 3 : F.K, Cd = HBM.dazedT > 0 ? F.C * .6 : F.C;
+  _hbC.copy(HB.home); HB.vel.addScaledVector(_hbW.subVectors(_hbT, HB.home), (HBM.dazedT > 0 ? .3 : 1) * K * dt).multiplyScalar(Math.max(0, 1 - Cd * dt)); HB.home.addScaledVector(HB.vel, dt);
+  HB.home.addScaledVector(HBM.kv, dt); HBM.kv.multiplyScalar(Math.exp(-2.4 * dt));   /* (a knock: he is shoved, it bleeds off) */
+  // her body bumps him
+  { const dx = HB.home.x - P.pos.x, dz = HB.home.z - P.pos.z, dh = Math.hypot(dx, dz), r = .45 + .45 * HB.scale; if (dh < r && HB.home.y > P.pos.y - .2 && HB.home.y < P.pos.y + 2) { const k = (r - dh) / Math.max(dh, .05); HB.home.x += dx * k; HB.home.z += dz * k; HBM.kv.x += dx / Math.max(dh, .05) * 1.5; HBM.kv.z += dz / Math.max(dh, .05) * 1.5; if (HBM.face !== 'scared') hbMood('surprised', 2, .8); } }
+  // the world stops him: no flying into a wall (back to where he was, the push bounced off)
+  if (wSolid(_hbW.set(HB.home.x, HB.home.y + .2, HB.home.z)) || wSolid(_hbW.set(HB.home.x, HB.home.y + .8 * HB.scale, HB.home.z))) { HB.home.copy(_hbC); HB.vel.multiplyScalar(-.2); if (HBM.kv.lengthSq() > 1) { HBM.kv.multiplyScalar(-.35); HBM.spin.x += rand(-2, 2); try { sfxSet('imp_metal', .3, 1.2, 1.4); } catch (e) {} } }
+  { const g = groundUnder(HB.home.x, HB.home.z, HB.home.y + .5) + .35; if (HB.home.y < g) { HB.home.y = g; if (HB.vel.y < 0) HB.vel.y = 0; if (HBM.kv.y < 0) HBM.kv.y *= -.3; } }
+  const sp = Math.hypot(P.vel.x, P.vel.z), want = HBM.hasP && HBM.face === 'alert' ? Math.atan2(HBM.ptgt.x - HB.home.x, HBM.ptgt.z - HB.home.z) : HBM.insp ? Math.atan2(HBM.ip.x - HB.home.x, HBM.ip.z - HB.home.z) : sp > 1.2 ? Math.atan2(P.vel.x, P.vel.z) : Math.atan2(P.pos.x - HB.home.x, P.pos.z - HB.home.z); let dy = want - HB.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); HB.yaw += dy * Math.min(1, dt * 3.2);
   // the head's target: the nearest standing robot in 18 m, else her head
-  let tg = null, best = 18 * 18; if (typeof BOT !== 'undefined' && BOT.list) for (const B of BOT.list) { if (B.down) continue; const d = B.pos.distanceToSquared(HB.home); if (d < best) { best = d; tg = B.pos; } }
-  if (tg) _hbW.set(tg.x, tg.y + 1.2, tg.z); else _hbW.set(P.pos.x, P.pos.y + 1.5, P.pos.z); const hx = _hbW.x - HB.home.x, hz = _hbW.z - HB.home.z, hy = _hbW.y - (HB.home.y + .5);
+  const tg = HBM.hasP ? HBM.ptgt : null; if (tg) _hbW.copy(tg); else if (HBM.insp) _hbW.set(HBM.ip.x + Math.sin(HB.t * 2.2) * .5, HBM.ip.y, HBM.ip.z + Math.cos(HB.t * 1.7) * .4); else _hbW.set(P.pos.x, P.pos.y + 1.5, P.pos.z);   /* (inspecting: the head light SCANS it) */ const hx = _hbW.x - HB.home.x, hz = _hbW.z - HB.home.z, hy = _hbW.y - (HB.home.y + .5);
   let ly = Math.atan2(hx, hz) - HB.yaw; ly = Math.atan2(Math.sin(ly), Math.cos(ly)); HB.look.ty = clamp(ly, -1.2, 1.2); HB.look.tp = clamp(-Math.atan2(hy, Math.hypot(hx, hz)), -.5, .4); HB.look.t = 1; HB.lookAt = tg ? 'robot' : 'her'; }
+/* ================= PASS 3 (Dec 9, his: "more ALIVE and interactive, still a non-combatant") =================
+   MOOD: a reaction system. Events (a blast near him / her, a hit on him, a kill, a pickup, she lands a shot) ask for a face with a priority + a hold;
+   between events a STATE face is read every .25 s: robots / enemies near -> ALERT (red, the arm points at the nearest); inspecting a crate / pickup ->
+   CURIOUS; she has stood still a while -> THINKING; else HAPPY / NEUTRAL. A face holds at least HBM.minHold s (no flicker); a higher priority cuts in.
+   GESTURES: every face has an arm / head pose (procedural, the rigid rig), chased by damped springs that overshoot a little (HBM.k / c): alert = arms
+   up, claws open (or one arm POINTING at the enemy); scared = arms pulled in, cowering; happy = a wave; excited = a claw clap; curious = a head tilt +
+   a claw reaching; thinking = a claw to the chin; surprised = arms flung out; dazed = limp, the head lolling.
+   BEEPS: a short synth chirp per face change (R2-ish, small), made ONCE into the sound table (06 SND / SNDS, played by sfxSet), HBM.beepGap s apart.
+   HITS: her bullets, the bots' bullets (bulletHit), her melee, every blast (explode) -- sparks, a knock (he tumbles, spins, rights himself on his thruster),
+   SCARED + a beep; a hard one = DAZED for HBM.dazed s. No death. Enemies do not target him (he is in no target list).
+   THE WORLD: he will not fly into a wall (it stops him); a blast shoves him; she can bump him; now and then he drifts over to a crate / barrel / pickup
+   near her, hovers over it and scans it with his head light (CURIOUS). Every vector below is preallocated: nothing is allocated per frame. */
+const HBM = { face: 'happy', pri: 0, until: 0, since: -9, minHold: .9, beepGap: 1.3, beepT: 0, k: 70, c: 9.5, dazed: 2.2, stT: 0, idleT: 0, nE: 0, insp: null, inspCd: 4, auto: true, kv: new THREE.Vector3(), spin: new THREE.Vector3(), tilt: new THREE.Vector3(), dazedT: 0, ptgt: new THREE.Vector3(), hasP: false, gx: new Float32Array(15), gv: new Float32Array(15), gt: new Float32Array(15), hitN: 0 };
+const _hbA = new THREE.Vector3(), _hbB = new THREE.Vector3(), _hbC = new THREE.Vector3();
+function hbMood(face, pri, hold) { const now = HB.t; if (!HBM.auto) return; if (face === HBM.face) { HBM.until = Math.max(HBM.until, now + hold); HBM.pri = Math.max(HBM.pri, pri); return; }
+  if (now < HBM.until && pri <= HBM.pri) return; if (now < HBM.since + HBM.minHold && pri <= HBM.pri + 1) return;
+  HBM.face = face; HBM.pri = pri; HBM.until = now + hold; HBM.since = now; HB.face = face; hbFaceStrip(now); hbBeep(face); }
+function hbEvent(kind, p, k = 1) { if (!HB.ready || !HB.g || !HB.g.visible) return;
+  if (kind === 'pickup') hbMood('excited', 3, 1.6); else if (kind === 'kill') hbMood('happy', 3, 1.5); else if (kind === 'hit') hbMood(k > 1.5 ? 'dazed' : 'scared', 4, k > 1.5 ? HBM.dazed : 1.4);
+  else if (kind === 'blast') { const d = p ? p.distanceTo(HB.g.position) : 99; if (d < 6) hbMood('scared', 4, 1.5); else if (d < 22) hbMood('surprised', 3, 1.1); } }
+// ---- the beeps: made once (a tiny additive synth into a buffer), played through the sound table
+const HB_BEEPS = { alert: [[1400, 2100, .06, 1], [0, 0, .03], [1500, 2300, .07, 1]], scared: [[1700, 700, .14, 2, 38], [900, 500, .1, 2, 30]], happy: [[900, 1300, .05], [1300, 1700, .05], [1100, 1900, .08, 0, 18]],
+  excited: [[1000, 1600, .04], [1600, 1200, .04], [1300, 2200, .07, 0, 24]], curious: [[700, 900, .07], [900, 1500, .12, 0, 9]], surprised: [[600, 2400, .11, 1]], dazed: [[1200, 400, .35, 2, 7]], thinking: [[800, 760, .06], [0, 0, .04], [820, 860, .06]], searching: [[1000, 1400, .06], [1400, 1000, .06]] };
+function hbBeepBuf(name) { if (typeof AC === 'undefined' || !AC || typeof SND === 'undefined') return false; const key = 'hb_' + name; if (SND[key]) return true; const segs = HB_BEEPS[name]; if (!segs) return false;
+  const sr = AC.sampleRate, n = Math.ceil(sr * (segs.reduce((a, q) => a + q[2], 0) + .03)), b = AC.createBuffer(1, n, sr), d = b.getChannelData(0); let i0 = 0, ph = 0;
+  for (const [f0, f1, dur, wav = 0, vib = 0] of segs) { const m = Math.floor(dur * sr); for (let i = 0; i < m && i0 + i < n; i++) { const u = i / m, f = f0 + (f1 - f0) * u + (vib ? Math.sin(i / sr * vib * 6.283) * f0 * .12 : 0); ph += f / sr;
+      const env = Math.min(1, i / (sr * .004)) * Math.min(1, (m - i) / (sr * .012)), x = ph % 1, w = wav === 1 ? (x < .5 ? 1 : -1) * .55 : wav === 2 ? (2 * x - 1) * .6 : Math.sin(ph * 6.283); d[i0 + i] = f0 ? w * env * .5 : 0; } i0 += m; }
+  SND[key] = b; SNDS[key] = [key]; return true; }
+function hbBeep(name) { if (HB.t - HBM.beepT < HBM.beepGap) return; const nm = HB_BEEPS[name] ? name : null; if (!nm) return; try { if (hbBeepBuf(nm)) { HBM.beepT = HB.t; sfxSet('hb_' + nm, .28, .96, 1.05); } } catch (e) {} }
+// ---- hits
+function hbBody(out) { return out.set(HB.g.position.x, HB.g.position.y + .55 * HB.scale, HB.g.position.z); }
+function hbHit(dir, k, p) { if (!HB.ready || !HB.g.visible) return; const S = HBM; HBM.hitN++;
+  S.kv.addScaledVector(_hbC.copy(dir).setY(Math.max(dir.y, 0) + .25).normalize(), 2.2 * k); S.spin.x += rand(-4, 4) * k; S.spin.z += rand(-4, 4) * k; S.spin.y += rand(-3, 3) * k;
+  if (p) for (let q = 0; q < 6; q++) spark(p, _hbA.set(rand(-4, 4), rand(1, 5), rand(-4, 4)), rand(.15, .3), rand(.2, .4), q, [2, 1.4, .6], { drag: 3 });
+  try { sfxSet('imp_metal', .45, 1.1, 1.3); } catch (e) {} if (k > 1.5) S.dazedT = HBM.dazed; hbEvent('hit', p, k); }
+function hbShot(p, dir) { if (!HB.ready || !HB.g || !HB.g.visible) return false; const r = .5 * HB.scale; if (hbBody(_hbB).distanceToSquared(p) > r * r) return false; hbHit(dir, .7, p); return true; }
+function hbMelee(p, push) { if (!HB.ready || !HB.g || !HB.g.visible) return false; const r = .7 * HB.scale; if (hbBody(_hbB).distanceToSquared(p) > r * r) return false; hbHit(push && push.lengthSq() > 0 ? _hbA.copy(push).normalize() : _hbA.set(0, 0, 1), 1.6, p); return true; }
+function hbBlast(p, R) { if (!HB.ready || !HB.g || !HB.g.visible) return; const d = hbBody(_hbB).distanceTo(p); if (d < R + 1.2) hbHit(_hbA.subVectors(_hbB, p).normalize(), clamp(2.4 - d / (R + 1.2) * 1.6, .6, 2.4), null); else hbEvent('blast', p); }
+// ---- the gestures: 15 targets [aLy aLz fLy fLz hL oL  aRy aRz fRy fRz hR oR  headRoll headPitch bodyDy], springs to them
+const _hbGL = new Float32Array(6), _hbGR = new Float32Array(6);
+const hbG6 = (o, a, b, c, d, e, f) => { o[0] = a; o[1] = b; o[2] = c; o[3] = d; o[4] = e; o[5] = f; };
+function hbGestureTargets(face, t, out) { const L = _hbGL, R = _hbGR; hbG6(L, .18, .38, .22, 1.12, .08, .3); hbG6(R, .18, .38, .22, 1.12, .08, .3); let roll = 0, pitch = 0, dy = 0;
+  if (face === 'alert' || face === 'warning' || face === 'directing') { if (HBM.hasP) { const loc = HB.g.worldToLocal(_hbC.copy(HBM.ptgt)), toL = loc.x >= 0, yaw = Math.atan2(loc.x, loc.z), up = Math.atan2(loc.y - .5, Math.hypot(loc.x, loc.z));
+      hbG6(toL ? L : R, clamp(Math.PI / 2 - Math.abs(yaw), -.3, 1.5), -.15 - up, .05, .05, 0, .2); hbG6(toL ? R : L, .35, -.1, .3, .7, 0, .9); }   /* (one arm POINTS at it, the other up) */
+    else { hbG6(L, .35, -.28, .3, .55, 0, .95); hbG6(R, .35, -.28, .3, .55, 0, .95); } pitch = -.08; }
+  else if (face === 'scared') { hbG6(L, .95, .85, .6, 1.75, .2, 0); hbG6(R, .95, .85, .6, 1.75, .2, 0); pitch = .32; dy = -.12; roll = Math.sin(t * 31) * .03; }
+  else if (face === 'happy') hbG6(R, .3, -.75, .2, .35 + .55 * Math.sin(t * 9), 0, .7);
+  else if (face === 'excited') { const c = Math.sin(t * 14); hbG6(L, .95, .45, .45 + .25 * c, .6, 0, .5 + .5 * c); hbG6(R, .95, .45, .45 + .25 * c, .6, 0, .5 + .5 * c); dy = Math.abs(Math.sin(t * 7)) * .06; }
+  else if (face === 'curious' || face === 'searching') { roll = .3; hbG6(R, .75, .35, .35, .45, 0, .6 + .3 * Math.sin(t * 3)); pitch = .12; }
+  else if (face === 'thinking') { roll = .14; hbG6(R, 1.05, .95, 1.25, 1.55, 0, .1); }
+  else if (face === 'surprised') { hbG6(L, -.1, -.12, .1, .3, 0, 1); hbG6(R, -.1, -.12, .1, .3, 0, 1); dy = .1; pitch = -.12; }
+  else if (face === 'dazed') { hbG6(L, 0, 1.25, 0, .3, 0, .2); hbG6(R, 0, 1.25, 0, .3, 0, .2); roll = Math.sin(t * 2.6) * .35; pitch = .2 + Math.sin(t * 1.9) * .1; dy = -.08; }
+  for (let i = 0; i < 6; i++) { out[i] = L[i]; out[6 + i] = R[i]; } out[12] = roll; out[13] = pitch; out[14] = dy; }
+function hbGestureStep(dt) { const X = HBM.gx, V = HBM.gv, T = HBM.gt; hbGestureTargets(HB.face, HB.t, T); const h = Math.min(dt, 1 / 30);
+  for (let i = 0; i < 15; i++) { V[i] += (HBM.k * (T[i] - X[i]) - HBM.c * V[i]) * h; X[i] += V[i] * h; } }
+// ---- the state face (every .25 s) + the inspect drift
+function hbState(dt) { const P = player; if (HBM.dazedT > 0) return; let nE = 0, best = 15 * 15; HBM.hasP = false;
+  for (const G of golems) { if (!G.alive) continue; const d = G.pos.distanceToSquared(HB.home); if (d < 30 * 30) nE++; if (d < best) { best = d; HBM.ptgt.set(G.pos.x, G.pos.y + 1, G.pos.z); HBM.hasP = true; } }
+  if (typeof BOT !== 'undefined' && BOT.list) for (const B of BOT.list) { if (B.down) continue; const d = B.pos.distanceToSquared(HB.home); if (d < 30 * 30) nE++; if (d < best) { best = d; HBM.ptgt.set(B.pos.x, B.pos.y + 1.1, B.pos.z); HBM.hasP = true; } }
+  if (nE < HBM.nE) hbEvent('kill'); HBM.nE = nE;
+  const mv = Math.hypot(P.vel.x, P.vel.z) > .6 || !P.grounded; HBM.idleT = mv ? 0 : HBM.idleT + .25;
+  if (HBM.hasP) { hbMood('alert', 2, .8); HBM.insp = null; return; }
+  if (HBM.insp) { hbMood('curious', 1, .6); return; }
+  if (HBM.idleT > 3.5) hbMood('thinking', 1, .6); else hbMood(HBM.idleT > 1.5 ? 'neutral' : 'happy', 0, .5);
+  // the inspect: a crate / barrel / pickup near her, on screen, not one he looked at last
+  if ((HBM.inspCd -= .25) <= 0 && !mv) { HBM.inspCd = rand(6, 10); let pick = null, pd = 7 * 7;
+    const tryP = (x, y, z, o) => { if (o === HBM.lastInsp) return; const d = (x - P.pos.x) ** 2 + (z - P.pos.z) ** 2; if (d > pd || d < 1) return; _hbA.set(x, y, z).project(camera); if (Math.abs(_hbA.x) > .8 || Math.abs(_hbA.y) > .8 || _hbA.z > 1) return; pd = d; pick = o; HBM.ip = HBM.ip || new THREE.Vector3(); HBM.ip.set(x, y, z); };
+    for (const R of PROPS) if (R.alive && R.c) tryP(R.c.x, R.c.y, R.c.z, R); for (const b of barrels) if (b.alive) tryP(b.pos.x, b.pos.y, b.pos.z, b); if (typeof drops !== 'undefined') for (const d of drops) tryP(d.m.position.x, d.m.position.y, d.m.position.z, d);
+    if (pick) { HBM.insp = { o: pick, t: rand(2.6, 3.6) }; HBM.lastInsp = pick; } } }
 function hbTick(dt) { const X = HB.ext; if (!HB.on && !X) { if (HB.g) { HB.g.visible = false; if (HB.pool) { HB.pool.visible = false; HB.lit.visible = false; } } return; } if (selecting) return;
   if (!HB.g) { if (model && player) hbBuild(); return; } if (!HB.ready) { if (HB.warm > 0 && HB.warm < 4) hbWarmStep(); return; }
   const t = (HB.t += dt); if (X) { HB.home = X.home; HB.yaw = X.yaw ?? HB.yaw; } else if (HB.follow) hbFollow(dt); else if (!HB.home) hbPlace(); if (!HB.home) return;
   const vis = X ? X.vis !== false : true; HB.g.visible = vis; HB.pool.visible = vis; HB.lit.visible = vis && HB.light; if (!vis) return;
+  // (pass 3) the mood (her / the world, 4 x a second), the dazed timer, the knock's tumble (a damped spring back upright on his thruster), the gestures
+  HB.g.scale.setScalar(HB.scale); if (!X && (HBM.stT -= dt) <= 0) { HBM.stT = .25; hbState(dt); } if (HBM.dazedT > 0) HBM.dazedT -= dt;
+  if (!HBM.init) { HBM.init = true; hbGestureTargets(HB.face, t, HBM.gx); } hbGestureStep(dt); const GX = HBM.gx;
+  { const S = HBM.spin, T = HBM.tilt; S.x += (-38 * T.x - 5 * S.x) * Math.min(dt, .05); S.z += (-38 * T.z - 5 * S.z) * Math.min(dt, .05); T.x += S.x * dt; T.z += S.z * dt; HB.yaw += S.y * dt; S.y *= Math.exp(-2 * dt); }
   // the hover: a bob + a lazy sway, facing its yaw
-  const bob = Math.sin(t * 1.6) * .07, B = HB.bones; HB.g.position.set(HB.home.x, HB.home.y + bob + (X ? X.dy || 0 : 0), HB.home.z); HB.g.rotation.set(Math.sin(t * .9 + 1) * .04, HB.yaw + Math.sin(t * .37) * .12, Math.sin(t * .7) * .05);
+  const bob = Math.sin(t * 1.6) * .07, B = HB.bones; HB.g.position.set(HB.home.x, HB.home.y + bob + (X ? X.dy || 0 : 0) + GX[14], HB.home.z); HB.g.rotation.set(Math.sin(t * .9 + 1) * .04 + HBM.tilt.x, HB.yaw + Math.sin(t * .37) * .12, Math.sin(t * .7) * .05 + HBM.tilt.z);
   /* (Dec 9 fix, his: "forearms bend the wrong way") the arm bones rest along +-x with identity frames, the robot faces +z: a +y turn swings +x toward -z,
      so for the L arm (+x, sg -1) FORWARD is a -y turn = sg * (+); it was sg * (-) = the elbows bent backward. (1453's pose still read wrong on his phone: the upper arm hung 60 deg and the forearm swung forward.) NOW HIS SHEET'S POSE: the upper arm OUT with a small droop, the forearm hanging DOWN from the elbow (+ a little forward), the claws under it. The
      forearm's pivot is now the ELBOW (the GLB rebuilt: his FBX forearm origin sat at its wrist end, so it swung off the upper arm). */
   // the arms: hang (the T-pose's arms down), float with a lag behind the bob; the forearms forward + in; the claws open / close
-  for (const s of ['L', 'R']) { const sg = s === 'L' ? -1 : 1, lag = Math.sin(t * 1.6 - .7 + (s === 'L' ? 0 : .4)) * .09;
-    hbRot('arm_' + s, 0, sg * HB.pose.armY, sg * (HB.pose.armZ + lag)); hbRot('fore_' + s, 0, sg * HB.pose.foreY, sg * (HB.pose.foreZ + lag * .6)); hbRot('hand_' + s, 0, 0, sg * .1 + Math.sin(t * 1.1 + (s === 'L' ? 0 : 2)) * .08);
-    const open = .22 + .18 * Math.sin(t * .8 + (s === 'L' ? 0 : 1.7)); for (let i = 0; i < 3; i++) { const f = B['fing_' + s + '_' + i], r = HB.rest[f.name]; f.quaternion.copy(r.q).multiply(_hbQ.setFromAxisAngle(f.userData.ax, -open + .2)); } }
+  for (const s of ['L', 'R']) { const sg = s === 'L' ? -1 : 1, lag = Math.sin(t * 1.6 - .7 + (s === 'L' ? 0 : .4)) * .09, o = s === 'L' ? 0 : 6;   /* (pass 3: the gesture springs drive them; the base = his sheet's pose) */
+    hbRot('arm_' + s, 0, sg * GX[o], sg * (GX[o + 1] + lag)); hbRot('fore_' + s, 0, sg * GX[o + 2], sg * (GX[o + 3] + lag * .6)); hbRot('hand_' + s, 0, 0, sg * .1 + Math.sin(t * 1.1 + (s === 'L' ? 0 : 2)) * .08);
+    const open = GX[o + 5] * .6 + .06 * Math.sin(t * .8 + (s === 'L' ? 0 : 1.7)); for (let i = 0; i < 3; i++) { const f = B['fing_' + s + '_' + i], r = HB.rest[f.name]; f.quaternion.copy(r.q).multiply(_hbQ.setFromAxisAngle(f.userData.ax, -open + .2)); } }
   // the head: looks around now and then (eased) -- or, following, at a robot / her; the antenna lags the bob
   const L = HB.look; if ((L.t -= dt) <= 0) { L.t = rand(2.2, 5); L.ty = Math.random() < .3 ? 0 : rand(-.9, .9); L.tp = rand(-.25, .18); }
-  L.y = damp(L.y, L.ty, 3.2, dt); L.p = damp(L.p, L.tp, 3.2, dt); hbRot('head', L.p, L.y, 0); hbRot('antenna', Math.sin(t * 1.6 - 1.3) * .08, 0, Math.sin(t * 1.1 - 1.6) * .1);
+  L.y = damp(L.y, L.ty, 3.2, dt); L.p = damp(L.p, L.tp, 3.2, dt); hbRot('head', L.p + GX[13], L.y, GX[12]); hbRot('antenna', Math.sin(t * 1.6 - 1.3) * .08, 0, Math.sin(t * 1.1 - 1.6) * .1);
   // glow: brighter at night; the shimmer + the ground ring
-  const night = typeof TIME !== 'undefined' ? Math.max(TIME.f || 0, (TIME.e || 0) * .6) : 0; HB.mat.emissiveIntensity = HB.glowDay + (HB.glowNight - HB.glowDay) * night + (HB.flick || 0);   /* (+ HB.flick: the 05x puck's materialise flicker) */
+  const night = typeof TIME !== 'undefined' ? Math.max(TIME.f || 0, (TIME.e || 0) * .6) : 0; HB.mat.emissiveIntensity = HB.glowDay + (HB.glowNight - HB.glowDay) * night + (HB.flick || 0);
+  { const red = HB.face === 'alert' || HB.face === 'warning'; HBM.red = damp(HBM.red || 0, red ? 1 : 0, 6, dt); HB.mat.emissive.setRGB(1, 1 - .68 * HBM.red, 1 - .68 * HBM.red); }   /* (pass 3: ALERT / WARNING tint his glow RED) */   /* (+ HB.flick: the 05x puck's materialise flicker) */
   for (const m of HB.shim) m.material.uniforms.uT.value = t;
   if (HB_ANIM.has(HB.face) && (HB.faceT = (HB.faceT || 0) - dt) <= 0) { HB.faceT = .125; hbFaceStrip(t); }   /* the animated faces, ~8 Hz, the strip only */
   HB.g.updateMatrixWorld(true); const rp = B.root.getWorldPosition(_hbV), gy = groundUnder(rp.x, rp.z, rp.y); HB.pool.position.set(rp.x, gy + .03, rp.z); const hgt = Math.max(.2, rp.y - gy); HB.pool.scale.setScalar(.7 + hgt * .35); HB.pool.material.opacity = clamp(1.1 - hgt * .35, .15, .9) * (.75 + .25 * Math.sin(t * 9));
@@ -136,5 +225,6 @@ function hbTick(dt) { const X = HB.ext; if (!HB.on && !X) { if (HB.g) { HB.g.vis
 setTimeout(() => { if (typeof perfRow !== 'function') return; const row = (lbl, fn, tap) => { const b = document.createElement('button'), l = () => b.textContent = lbl + ': ' + fn(); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); tap(); l(); }); perfRow('PLAYER & MOVES', b); };
   row('HELPER ROBOT (DEV: follows her)', () => HB.on ? 'ON' : 'OFF', () => { HB.on = !HB.on; try { localStorage.setItem('jax.hbdev', HB.on ? '1' : '0'); } catch (e) {} HB.home = null; });
   row('ROBOT HEAD LIGHT', () => HB.light ? 'ON (spot + beam)' : 'OFF', () => { HB.light = !HB.light; try { localStorage.setItem('jax.hblight', HB.light ? '1' : '0'); } catch (e) {} hbLight(); });
-  row('ROBOT FACE', () => HB.face.toUpperCase(), () => { HB.face = HB_FACES[(HB_FACES.indexOf(HB.face) + 1) % HB_FACES.length]; try { localStorage.setItem('jax.hbface', HB.face); } catch (e) {} hbFaceStrip(HB.t); }); }, 0);
-setTimeout(() => { if (window.JAX) window.JAX.hb = { HB, face: f => { HB.face = f; hbFaceStrip(HB.t); }, faces: HB_FACES, light: on => { HB.light = !!on; hbLight(); }, place: () => hbPlace(), look: (y, p) => { HB.look.ty = y; HB.look.tp = p; HB.look.t = 99; }, follow: on => { HB.follow = !!on; if (!on) HB.home = null; } }; }, 0);
+  row('ROBOT FACE', () => HBM.auto ? 'AUTO (reacts)' : HB.face.toUpperCase(), () => { if (HBM.auto) { HBM.auto = false; HB.face = HB_FACES[0]; } else { const i = HB_FACES.indexOf(HB.face) + 1; if (i >= HB_FACES.length) HBM.auto = true; else HB.face = HB_FACES[i]; } hbFaceStrip(HB.t); });
+  if (typeof perfStep === 'function') perfStep('HELPER ROBOT SCALE', () => HB.scale, v => { HB.scale = v; try { localStorage.setItem('jax.hbscale', v); } catch (e) {} }, .02, .5, 1.3, v => (+v).toFixed(2) + 'x'); }, 0);
+setTimeout(() => { if (window.JAX) window.JAX.hb = { HB, face: f => { HB.face = f; hbFaceStrip(HB.t); }, faces: HB_FACES, light: on => { HB.light = !!on; hbLight(); }, place: () => hbPlace(), look: (y, p) => { HB.look.ty = y; HB.look.tp = p; HB.look.t = 99; }, follow: on => { HB.follow = !!on; if (!on) HB.home = null; }, HBM, mood: (f, p = 5, h = 3) => hbMood(f, p, h), hit: (k = 1) => hbHit(new THREE.Vector3(1, 0, 0), k, HB.g.position.clone().setY(HB.g.position.y + .5)) }; }, 0);

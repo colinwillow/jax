@@ -615,6 +615,7 @@ function melSweep(m) {
     if (BOT.list.length) { const bh = botMelee(a, b, m, push); if (bh) { at.copy(bh); hit++; hm = 'robot'; } } /* BOT PLAYERS (12_bots) */
     { const PR = propAt(b, .15); if (PR && !m.hitT.has(PR)) { m.hitT.set(PR, m.t); hurtProp(PR, 3, push); at.copy(b); hit++; hm = 'wood'; if (!PR.alive) kill = true; } }
     { const dh = typeof drnMelee === 'function' ? drnMelee(a, b, m, push) : null; if (dh) { at.copy(dh); hit++; hm = 'metal'; } } /* (1138) a hostile DRONE (12c) */
+    { if (typeof hbMelee === 'function' && !m.hitT.has(HB) && hbMelee(b, push)) { m.hitT.set(HB, m.t); at.copy(b); hit++; hm = 'metal'; } } /* (Dec 9) her melee knocks the helper robot (05w) */
     { const CC = craneAt(b, .15); if (CC && !m.hitT.has(CC)) { m.hitT.set(CC, m.t); craneHurt(CC, CR.melee, b.clone()); at.copy(b); hit++; hm = 'metal'; } } // (build 202) the crane (05c)
     { const HV = hiveAt(b, .15); if (HV && !m.hitT.has(HV)) { m.hitT.set(HV, m.t); hiveHurt(HV, 3, b.clone()); at.copy(b); hit++; hm = 'robot'; } } // (build 216) the hive (05d)
     // the blocks it passes through (the sword cuts; fists knock out a few)
@@ -2383,6 +2384,7 @@ function bulletHit(p, dir, dmg = PISTOL.dmg) {
   if (centiBullet(p, dir, dmg)) return 'robot'; /* (build 329) a centipede segment: a sphere on its true centre, any face (05f) */
   { const SP = padAt(p); if (SP) { padHurt(SP, dmg); return 'block_metal'; } } // (build 171) the sky pads take shots
   { const sfh = typeof sfCargoShot === 'function' ? sfCargoShot(p) : null; if (sfh) return sfh; } /* (Dec 8) the sky freighter's cargo blocks (05u) */
+  if (typeof hbShot === 'function' && hbShot(p, dir)) return 'block_metal'; /* (Dec 9) the helper robot takes shots (05w): hers + the bots' */
   { const RC = typeof craneRopeAt === 'function' ? craneRopeAt(p) : null; if (RC) { craneRopeHurt(RC, dmg, p); return 'block_metal'; } } /* (Dec 9) the crane's ROPE first: cut, the crate falls (05c) */
   { const CC = craneAt(p); if (CC) { craneHurt(CC, dmg, p); return 'block_metal'; } } // (build 202) and the crane's parts (05c)
   { const HV = hiveAt(p); if (HV) { hiveHurt(HV, dmg, p.clone()); return 'block_metal'; } } // (build 216) the hive's hubs + beacon (05d)
