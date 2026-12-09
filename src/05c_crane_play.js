@@ -122,7 +122,8 @@ function craneNextLeg(C) { C.leg = (C.leg + 1) % C.legs.length; const L = C.legs
   else if (L.k === 'drop' || L.k === 'lift') { let tgt = CR.lenMin;
     if (L.k === 'drop') { const T = C.trolley.getWorldPosition(_cv), live = C.load.visible && C.load.parent === C.hook, low = T.y - C.len - C.hookHalf - (live ? C.loadH + .1 : 0);
       tgt = T.y - groundUnder(T.x, T.z, low - .05) - C.hookHalf - (live ? C.loadH + .1 : 0) - .02;
-      if (!live && L.at === 'A' && C.sup && C.sup.st !== 'ready' && C.pad) tgt = T.y - (C.pad.y + C.loadH + 1.6) - C.hookHalf; }   /* (an empty hook waits over a crate still coming up) */
+      if (!live && L.at === 'A' && C.sup && C.pad) { const Tc = C.trolley.localToWorld(_cw.set(0, C.cable0, 0)), off = -C.by('load').pos.y;   /* (the cable length runs from the CABLE TOP, not the trolley origin: */
+        tgt = Tc.y - (C.sup.st === 'ready' ? C.load.position.y + off : C.pad.y + C.loadH / 2 + .05 + off + 1.6); } }   /* the empty hook stops exactly at the crate's hanging height -- or waits 1.6 m over a crate still coming up) */
     L.tgt = Math.max(CR.lenMin, tgt); L.dur = Math.max(1.5, Math.abs(L.tgt - C.len) / CR.hoistV); }
   else L.tgt = L.from; }
 function craneSandbox() { if (CR.sbDone) return; CR.sbDone = true; if (!/[?&]sb=crane\b/.test(location.search)) return; const S = CR.sb, cur = CUR; CUR = null;
