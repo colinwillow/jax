@@ -292,3 +292,14 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
   - Grid wake (prxArc, 20/s a round): the sheet is parted round the round's last 2.4 m, narrow at the round, widening into a rounded arc and closing. It stays inside the 1391 cap.
 - One ShaderMaterial for both looks (aLay picks the part), so it's one program, compiled at boot. Both geometries are pre-warmed hidden.
 - Perf: the forced SHEET warp used to compile its line + fill materials on the first boosted shot, mid-fight. Two tiny hidden sheets (the fill both un-patched and GI-patched, the two variants the real one compiles) are now warmed at boot. Measured: 0 new programs on the first boosted shots (it was +2).
+
+## PERF PANEL SEARCH
+- His ask: '~1000 switches across the sub-menus, I can't find anything' (e.g. HELPER ROBOT (DEV) in PLAYER & MOVES).
+- #psrch is a text field pinned (sticky) at the top of the perf panel.
+  - Typing filters live across every section and sub-menu: case-insensitive, matching the label, its current value text and its section name.
+  - The matches are the real controls, left in place, so a tap works as before. Every other row and the section heads are hidden. Sub-menus holding a match are opened for the search only.
+  - Each match carries its section as a small grey breadcrumb.
+  - Empty = the normal panel. The x (or Escape) clears it. The query is kept for the session (sessionStorage jax.psq).
+- 16 px text, so no zoom on focus. While the keyboard is up, the panel is sized to the visual viewport so it scrolls above it. Typing never reaches the game's keys.
+- The index (~1450 control rows) is built when the panel opens. No CSS filter.
+- Headless iPhone 13: 'robot' -> 9 matches over LOOK / PLAYER & MOVES / ONLINE / AUDIO; 'helper' -> 6; 'grenade cook' -> 1. Tapping HELPER ROBOT in the results toggles it OFF -> ON.
