@@ -13,7 +13,7 @@
 //   the claws opening / closing a little, the head looking around now and then, the antenna lagging the bob.
 const HB = { on: /[?&]sb=robot\b/.test(location.search) || (() => { try { return localStorage.getItem('jax.hbdev') === '1'; } catch (e) { return false; } })(), file: 'models/powerups/helper_robot_01.glb',
   light: (() => { try { return localStorage.getItem('jax.hblight') !== '0'; } catch (e) { return true; } })(), face: (() => { try { return localStorage.getItem('jax.hbface') || 'happy'; } catch (e) { return 'happy'; } })(),
-  faces: null, g: null, loading: false, t: 0, bones: {}, rest: {}, look: { y: 0, p: 0, ty: 0, tp: 0, t: 1.5 }, err: 0, hover: 1.35, follow: !/[?&]still\b/.test(location.search), fol: { side: 1.5, back: 1.6, up: .85, K: 11, C: 5.2 }, ready: false, warm: 0, pose: { armY: .2, armZ: 1.05, foreY: .75, foreZ: .3 }, pinkK: .4, glowDay: .8, glowNight: 2.6 };
+  faces: null, g: null, loading: false, t: 0, bones: {}, rest: {}, look: { y: 0, p: 0, ty: 0, tp: 0, t: 1.5 }, err: 0, hover: 1.35, follow: !/[?&]still\b/.test(location.search), fol: { sx: .62, back: .4, up: .85, K: 11, C: 5.2 }, ready: false, warm: 0, pose: { armY: .18, armZ: .38, foreY: .22, foreZ: 1.12 }, pinkK: .4, glowDay: .8, glowNight: 2.6 };
 /* (Dec 9, his: "generic symbols like alert, searching, warning ... on his face") the faces: HAPPY (his ^ ^), NEUTRAL, TALKING (equaliser bars), EXCITED (^ ^
    chevrons), ALERT (!), SEARCHING (a turning reticle), THINKING (three dots in turn), DIRECTING (>>> marching), WARNING (a pink triangle !), SURPRISED (O o).
    Animated ones (t = seconds) are redrawn ~10 x a second, the strip only. */
@@ -83,15 +83,20 @@ function hbLight() { if (!HB.beam) return; HB.beam.visible = HB.light; HB.lit.vi
 const _hbQ = new THREE.Quaternion(), _hbE = new THREE.Euler(), _hbV = new THREE.Vector3();
 function hbRot(name, x, y, z) { const b = HB.bones[name], r = HB.rest[name]; if (!b) return; b.quaternion.copy(r.q).multiply(_hbQ.setFromEuler(_hbE.set(x, y, z))); }
 /* HB.ext = { home, dy, vis, yaw } -- another system drives where it is (the 05x summon puck): it shows + idles there, whatever HB.on says */
-/* (Dec 9, his "he doesn't follow") THE FOLLOW (HB.on, HB.follow): 2-3 m beside + behind her at about her shoulder height (HB.fol: side / back / up), on
+/* (Dec 9, his "he doesn't follow") THE FOLLOW (HB.on, HB.follow): beside her in the camera's frame at her shoulder height (HB.fol: sx / back / up), on
    the side with room (flips when a wall is there; over her shoulder when both are blocked), pulled by a damped spring like the drone's CLOSE leash
    (HB.fol.K / C), facing where she is going (her heading when she moves, her when she stands); the head looks at the nearest robot within 18 m, else her.
    Nothing more yet: no combat, no tasks. */
 const _hbT = new THREE.Vector3(), _hbW = new THREE.Vector3();
 function hbFollow(dt) { const P = player, F = HB.fol; if (!HB.home || !HB.vel) { HB.vel = new THREE.Vector3(); hbPlace(); if (!HB.home) return; }
-  const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), rx = fz, rz = -fx; let side = HB.side || 1;
-  const spot = sd => _hbT.set(P.pos.x - fx * F.back + rx * F.side * sd, P.pos.y + F.up, P.pos.z - fz * F.back + rz * F.side * sd), clear = v => !wSolid(_hbW.set(v.x, v.y, v.z)) && !wSolid(_hbW.set(v.x, v.y - .5, v.z)) && !wSolid(_hbW.set((v.x + P.pos.x) / 2, v.y, (v.z + P.pos.z) / 2));
-  if (!clear(spot(side))) { if (clear(spot(-side))) side = -side; else _hbT.set(P.pos.x - fx * 1.1, P.pos.y + F.up + .7, P.pos.z - fz * 1.1); } else spot(side); HB.side = side;
+  /* (Dec 9, 1453 on his phone: "he doesn't follow me, he doesn't do anything") 1.5 m beside + 1.6 m behind her is OFF SCREEN in portrait (her camera
+     shows ~1.4 m either side of her): the spot is now placed IN THE CAMERA'S FRAME like the drone's CLOSE leash -- F.sx of the screen's half-width to
+     one side, F.back m nearer the camera than her, at her shoulder height (F.up) -- so he is always in view beside her */
+  const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw); let side = HB.side || -1; camera.updateMatrixWorld();
+  const dep = Math.max(2, camera.position.distanceTo(_hbW.set(P.pos.x, P.pos.y + 1.2, P.pos.z)) - F.back), tv = Math.tan(camera.fov * Math.PI / 360), th = tv * camera.aspect;
+  const hc = _hbW.set(P.pos.x, P.pos.y + 1.2, P.pos.z).applyMatrix4(camera.matrixWorldInverse), hx0 = hc.z < -.1 ? hc.x * dep / -hc.z : 0;   /* (her own place on screen: the camera does not centre her) */
+  const spot = sd => { _hbT.set(clamp(hx0 + F.sx * sd * th * dep, -.68 * th * dep, .68 * th * dep), 0, -dep).applyMatrix4(camera.matrixWorld); _hbT.y = P.pos.y + F.up; return _hbT; }, clear = v => !wSolid(_hbW.set(v.x, v.y, v.z)) && !wSolid(_hbW.set(v.x, v.y + .45, v.z)) && !wSolid(_hbW.set((v.x + P.pos.x) / 2, v.y + .2, (v.z + P.pos.z) / 2));   /* (his body's own height: a probe under him hit the floor tiles = 'blocked' everywhere) */
+  if (!clear(spot(side))) { if (clear(spot(-side))) side = -side; else _hbT.set(P.pos.x - fx * .5, P.pos.y + 2.25, P.pos.z - fz * .5); }   /* (no room either side: just over her head, never in front of her) */ else spot(side); HB.side = side;
   _hbT.y = Math.max(_hbT.y, groundUnder(_hbT.x, _hbT.z, _hbT.y + 1) + .45);
   if (HB.home.distanceTo(_hbT) > 14) { HB.home.copy(_hbT); HB.vel.set(0, 0, 0); }   /* (left behind: a warp, a respawn) */
   HB.vel.addScaledVector(_hbW.subVectors(_hbT, HB.home), F.K * dt).multiplyScalar(Math.max(0, 1 - F.C * dt)); HB.home.addScaledVector(HB.vel, dt);
@@ -107,7 +112,7 @@ function hbTick(dt) { const X = HB.ext; if (!HB.on && !X) { if (HB.g) { HB.g.vis
   // the hover: a bob + a lazy sway, facing its yaw
   const bob = Math.sin(t * 1.6) * .07, B = HB.bones; HB.g.position.set(HB.home.x, HB.home.y + bob + (X ? X.dy || 0 : 0), HB.home.z); HB.g.rotation.set(Math.sin(t * .9 + 1) * .04, HB.yaw + Math.sin(t * .37) * .12, Math.sin(t * .7) * .05);
   /* (Dec 9 fix, his: "forearms bend the wrong way") the arm bones rest along +-x with identity frames, the robot faces +z: a +y turn swings +x toward -z,
-     so for the L arm (+x, sg -1) FORWARD is a -y turn = sg * (+); it was sg * (-) = the elbows bent backward. Both now reach toward the screen side. The
+     so for the L arm (+x, sg -1) FORWARD is a -y turn = sg * (+); it was sg * (-) = the elbows bent backward. (1453's pose still read wrong on his phone: the upper arm hung 60 deg and the forearm swung forward.) NOW HIS SHEET'S POSE: the upper arm OUT with a small droop, the forearm hanging DOWN from the elbow (+ a little forward), the claws under it. The
      forearm's pivot is now the ELBOW (the GLB rebuilt: his FBX forearm origin sat at its wrist end, so it swung off the upper arm). */
   // the arms: hang (the T-pose's arms down), float with a lag behind the bob; the forearms forward + in; the claws open / close
   for (const s of ['L', 'R']) { const sg = s === 'L' ? -1 : 1, lag = Math.sin(t * 1.6 - .7 + (s === 'L' ? 0 : .4)) * .09;
