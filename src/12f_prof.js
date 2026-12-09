@@ -249,3 +249,27 @@ setTimeout(() => { if (!window.JAX) return; const snap = () => { const I = rende
     return { tex: I.memory.textures, geo: I.memory.geometries, progs: I.programs.length, mats: mats.size, visMeshes: meshes, transparent: tr, transmission: trans, calls: I.render.calls }; };
   window.JAX.fxStorm = async (n = 20) => { const a = snap(), P = player.pos; for (let i = 0; i < n; i++) { const q = new THREE.Vector3(P.x + Math.sin(i) * 5, P.y + 1, P.z + 4 + Math.cos(i) * 3); try { explode(q, 3.2, .3, 0, false, i % 2 ? 'boom' : 'plasma'); if (i % 3 === 0 && typeof barrelBreak === 'function') barrelBreak({ pos: q, ry: 0 }); } catch (e) {} await new Promise(r => setTimeout(r, 150)); }
     const b = snap(); await new Promise(r => setTimeout(r, 6000)); return { before: a, during: b, after6s: snap() }; }; }, 0);
+// (1416) long-session hooks for the headless texture-budget runs: back to the title (the pause menu's QUIT), the select screen's step
+setTimeout(() => { if (window.JAX) window.JAX.sess = { quit: () => pmQuit(), step: d => selStep(d), sel: () => selecting }; }, 0);
+// (1416) JAX.memLabels(): GPU textures counted by label (what drew them + size), for start-vs-end diffs in the headless runs
+setTimeout(() => { if (window.JAX) window.JAX.memLabels = () => { const g = {}; for (const v of GMEM.m.values()) g[v.lab] = (g[v.lab] || 0) + 1; return g; }; }, 0);
+// ---------------------------------------------------------------- FX IDLE RELEASE + MEM line (1416, his 1412 context loss at 243 tex / 215 MB). A long
+// headless session (title, 8 heroes, play, bike, jet, every weapon, title, play again; and a 160 s ride) showed texture MB does NOT grow in play
+// (206 -> 208 MB); the count does, by 8 x 8 bone textures of the live enemies (~1 KB each). The weight is the base, and its biggest block is the effect
+// flipbooks (shader textures: ~72 MB at 1024 x 1024, ~24 MB at 512) -- most of them idle most of the time (the dodge sheets, the walker jets, the smash
+// cards...). ON (phones): a shader texture not drawn for FXREL.idle s gives its GPU copy back (texture.dispose: the image is kept, three uploads it again on
+// its next draw -- one upload then, never a black sprite). Only textures with a live image (never a released / closed bitmap). The chip's MEM line: GPU
+// textures / MB and the top 3 by size. Perf PERFORMANCE: FX IDLE RELEASE (jax.fxrel).
+const FXREL = { on: (() => { try { const v = localStorage.getItem('jax.fxrel'); return v === null ? !!MEMSAFE.cap : v === '1'; } catch (e) { return true; } })(), idle: 45, n: 0, mb: 0, T: new Map() };
+{ const R = renderer, rbd = R.renderBufferDirect; R.renderBufferDirect = function (cam, sc, geo, mat, obj) { if (mat && mat.isShaderMaterial && mat.uniforms) { let L = mat.userData._fxT;
+      if (L === undefined) { L = []; for (const k in mat.uniforms) { const v = mat.uniforms[k] && mat.uniforms[k].value; if (v && v.isTexture && !v.isRenderTargetTexture) L.push(v); } mat.userData._fxT = L; }
+      if (L.length) { const now = performance.now(); for (const t of L) { FXREL.T.set(t, now); t.userData._fxHeld = false; } } }
+    else if (mat && mat.map && FXREL.T.has(mat.map)) { FXREL.T.set(mat.map, performance.now()); mat.map.userData._fxHeld = false; } /* the same sheet on a plain material: in use too */
+    return rbd.apply(this, arguments); }; }
+function fxImgOk(t) { const im = t.image; if (!im) return false; if (typeof ImageBitmap !== 'undefined' && im instanceof ImageBitmap) return im.width > 0; return (im.width || im.naturalWidth || 0) > 0; }
+setInterval(() => { if (!FXREL.on || selecting || (typeof WARMUP !== 'undefined' && WARMUP.hold)) return; const now = performance.now();
+  for (const [t, at] of FXREL.T) { if (t.userData._fxHeld || now - at < FXREL.idle * 1000) continue; if (t.userData.memRel || !fxImgOk(t)) { FXREL.T.delete(t); continue; }
+    const im = t.image, w = im.width || im.naturalWidth || 0, h = im.height || im.naturalHeight || 0; try { t.dispose(); t.userData._fxHeld = true; FXREL.n++; FXREL.mb += w * h * 4 / 1048576; } catch (e) {} } }, 5000);
+fpsChip = (fc => function (fps, worst, more) { let x = ''; try { if (window.JAX && JAX.mem) { const m = JAX.mem(3); x = '\nMEM ' + m.n + ' tex ' + m.mb + ' MB: ' + m.top.map(([k, b]) => k.replace(/\/[^ ]*/, '').slice(0, 14) + ' ' + b).join(', ') + (FXREL.on ? ' · fx idle freed ' + FXREL.n : ''); } } catch (e) {} return fc.call(this, fps, worst, (more || '') + x); })(fpsChip);
+setTimeout(() => { if (window.JAX) window.JAX.FXREL = FXREL; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'FX IDLE RELEASE: ' + (FXREL.on ? 'ON (' + FXREL.idle + ' s unused -> GPU copy freed; ' + FXREL.n + ' so far, ~' + Math.round(FXREL.mb) + ' MB)' : 'OFF (every sheet stays on the GPU)'); lb(); setInterval(lb, 3000);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FXREL.on = !FXREL.on; lb(); try { localStorage.setItem('jax.fxrel', FXREL.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
