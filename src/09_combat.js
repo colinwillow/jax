@@ -459,10 +459,17 @@ function saberHitFx(at, dir, fin) { const n = fin ? 30 : 18;
   for (const s of [1.6, 2.6]) spark(at, new THREE.Vector3(), .16, s * (fin ? 1.4 : 1), 0, facH([2.4, 1.4, 2.4]), { spin: 0, drag: 0 }); // the white-pink slash flash
   for (let q = 0; q < 3; q++) spark(at, dir.clone().multiplyScalar(rand(2, 4)).add(new THREE.Vector3(0, rand(0, 1), 0)), .35, rand(.6, 1), 12 + q, facH([1.6, .5, 1.4]), { drag: 2 }); }
 // BEATS: the right hand's speed off the hips through the clip (Korajin strikeSplit / handSpeed): peaks (> .45 of the top, >= .38 s apart) = beats
+const MELCL = { lite: (() => { try { return localStorage.getItem('jax.melcl') !== '0'; } catch (e) { return true; } })() };
+function melClone0(root) { if (!MELCL.lite) return skClone(root); const ud = []; root.traverse(o => { ud.push([o, o.userData]); o.userData = {}; }); try { return skClone(root); } finally { for (const [o, u] of ud) o.userData = u; } }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'MELEE CLONE LITE: ' + (MELCL.lite ? 'ON (no userData copy: no first-swipe hitch)' : 'OFF (old: full copy)'); lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); MELCL.lite = !MELCL.lite; lb(); try { localStorage.setItem('jax.melcl', MELCL.lite ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
 function melPeaks(rec, name) {
   rec.melPk = rec.melPk || {}; if (rec.melPk[name]) return rec.melPk[name];
   const clip = rec.full && rec.full[name]; if (!clip) return (rec.melPk[name] = [.5]);
-  if (!rec.melClone) { rec.melClone = skClone(rec.scene); rec.melMx = new THREE.AnimationMixer(rec.melClone); rec.melLimbs = []; rec.melClone.traverse(o => { if (o.isBone && /RightHand$/.test(o.name)) rec.melHand = o; if (o.isBone && /Hips$/.test(o.name)) rec.melHips = o; if (o.isBone && /(RightHand|LeftHand|RightFoot|LeftFoot)$/.test(o.name)) rec.melLimbs.push(o); }); }
+  /* (1427, his: "the FIRST right-stick swipe that brings out the melee weapon always HITCHES") the clone below only samples bones, but three's copy deep-copies
+     every object's userData through JSON -- and some hold TEXTURES, so each image was turned into a data URL (canvas.toDataURL): ~0.5 s on the first swipe.
+     Cloned with the userData set aside for that moment (MELCL.lite; perf PERFORMANCE: MELEE CLONE LITE) */
+  if (!rec.melClone) { rec.melClone = melClone0(rec.scene); rec.melMx = new THREE.AnimationMixer(rec.melClone); rec.melLimbs = []; rec.melClone.traverse(o => { if (o.isBone && /RightHand$/.test(o.name)) rec.melHand = o; if (o.isBone && /Hips$/.test(o.name)) rec.melHips = o; if (o.isBone && /(RightHand|LeftHand|RightFoot|LeftFoot)$/.test(o.name)) rec.melLimbs.push(o); }); }
   if (!rec.melHandL) rec.melClone.traverse(o => { if (o.isBone && /LeftHand$/.test(o.name)) rec.melHandL = o; });
   const limbs = !name.startsWith('katana') ? rec.melLimbs : [MIRROR.on ? rec.melHandL : rec.melHand]; // (build 169) the mirrored swings lead with the LEFT hand // (build 111) unarmed: hands AND feet -- a kick's beat is in the foot
   const mx = rec.melMx, a = mx.clipAction(clip); mx.stopAllAction(); a.reset().play(); a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true;
