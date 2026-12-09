@@ -13,21 +13,39 @@
 //   the claws opening / closing a little, the head looking around now and then, the antenna lagging the bob.
 const HB = { on: /[?&]sb=robot\b/.test(location.search) || (() => { try { return localStorage.getItem('jax.hbdev') === '1'; } catch (e) { return false; } })(), file: 'models/powerups/helper_robot_01.glb',
   light: (() => { try { return localStorage.getItem('jax.hblight') !== '0'; } catch (e) { return true; } })(), face: (() => { try { return localStorage.getItem('jax.hbface') || 'happy'; } catch (e) { return 'happy'; } })(),
-  faces: ['happy', 'neutral', 'alert'], g: null, loading: false, t: 0, bones: {}, rest: {}, look: { y: 0, p: 0, ty: 0, tp: 0, t: 1.5 }, err: 0, hover: 1.35 };
-function hbFaceDraw(g, x0, y0, W, H, kind) { g.save(); g.translate(x0, y0); g.fillStyle = '#05070c'; g.fillRect(0, 0, W, H);
+  faces: null, g: null, loading: false, t: 0, bones: {}, rest: {}, look: { y: 0, p: 0, ty: 0, tp: 0, t: 1.5 }, err: 0, hover: 1.35 };
+/* (Dec 9, his: "generic symbols like alert, searching, warning ... on his face") the faces: HAPPY (his ^ ^), NEUTRAL, TALKING (equaliser bars), EXCITED (^ ^
+   chevrons), ALERT (!), SEARCHING (a turning reticle), THINKING (three dots in turn), DIRECTING (>>> marching), WARNING (a pink triangle !), SURPRISED (O o).
+   Animated ones (t = seconds) are redrawn ~10 x a second, the strip only. */
+const HB_FACES = ['happy', 'neutral', 'talking', 'excited', 'alert', 'searching', 'thinking', 'directing', 'warning', 'surprised'], HB_ANIM = new Set(['talking', 'searching', 'thinking', 'directing', 'warning']);
+function hbFaceDraw(g, x0, y0, W, H, kind, t = 0) { g.save(); g.translate(x0, y0); g.fillStyle = '#05070c'; g.fillRect(0, 0, W, H);
   g.fillStyle = 'rgba(60,240,255,.05)'; for (let y = 0; y < H; y += 6) g.fillRect(0, y, W, 2);
-  const C = '#46f4ff', cx = W / 2, cy = H / 2, ex = W * .22, ey = H * .44, lw = H * .085; g.strokeStyle = C; g.fillStyle = C; g.lineWidth = lw; g.lineCap = 'round'; g.shadowColor = C; g.shadowBlur = H * .12;
+  const warn = kind === 'warning', C = warn ? '#ff3aa8' : '#46f4ff', cx = W / 2, cy = H / 2, ex = W * .22, ey = H * .44, lw = H * .085; g.strokeStyle = C; g.fillStyle = C; g.lineWidth = lw; g.lineCap = 'round'; g.lineJoin = 'round'; g.shadowColor = C; g.shadowBlur = H * .12;
   const arcEye = s => { g.beginPath(); g.arc(cx + s * ex, ey + H * .1, H * .16, Math.PI * 1.08, Math.PI * 1.92); g.stroke(); };
+  const bang = (h, y) => { g.beginPath(); g.moveTo(cx, y - h * .5); g.lineTo(cx, y + h * .2); g.stroke(); g.beginPath(); g.arc(cx, y + h * .45, lw * .62, 0, Math.PI * 2); g.fill(); };
   if (kind === 'happy') { arcEye(-1); arcEye(1); g.lineWidth = lw * .7; g.beginPath(); g.arc(cx, cy + H * .14, H * .07, Math.PI * .15, Math.PI * .85); g.stroke(); }
-  else if (kind === 'alert') { for (const s of [-1, 1]) { g.beginPath(); g.arc(cx + s * ex, ey, H * .13, 0, Math.PI * 2); g.stroke(); g.beginPath(); g.arc(cx + s * ex, ey, H * .045, 0, Math.PI * 2); g.fill(); }
+  else if (kind === 'surprised') { for (const s of [-1, 1]) { g.beginPath(); g.arc(cx + s * ex, ey, H * .13, 0, Math.PI * 2); g.stroke(); g.beginPath(); g.arc(cx + s * ex, ey, H * .045, 0, Math.PI * 2); g.fill(); }
     g.lineWidth = lw * .7; g.beginPath(); g.arc(cx, cy + H * .24, H * .055, 0, Math.PI * 2); g.stroke(); }
+  else if (kind === 'excited') { for (const s of [-1, 1]) { const x = cx + s * ex, w = H * .17; g.beginPath(); g.moveTo(x - w, ey + w * .55); g.lineTo(x, ey - w * .45); g.lineTo(x + w, ey + w * .55); g.stroke(); } }
+  else if (kind === 'talking') { const n = 7, bw = W * .045, gap = W * .022, x0b = cx - (n * bw + (n - 1) * gap) / 2; g.shadowBlur = H * .08;
+    for (let k = 0; k < n; k++) { const v = .25 + .75 * Math.abs(Math.sin(t * 7.3 + k * 1.9) * Math.sin(t * 3.1 + k * .7)), h = H * .55 * v * (1 - Math.abs(k - (n - 1) / 2) / n * .9); g.fillRect(x0b + k * (bw + gap), cy + H * .2 - h, bw, h); } }
+  else if (kind === 'alert') bang(H * .62, cy - H * .06);
+  else if (kind === 'searching') { const r = H * .26; g.lineWidth = lw * .75; g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke(); g.beginPath(); g.arc(cx, cy, lw * .5, 0, Math.PI * 2); g.fill();
+    g.save(); g.translate(cx, cy); g.rotate(t * 1.6); for (let k = 0; k < 4; k++) { g.rotate(Math.PI / 2); g.beginPath(); g.moveTo(0, -r * .55); g.lineTo(0, -r * 1.32); g.stroke(); } g.restore(); }
+  else if (kind === 'thinking') { for (let k = -1; k <= 1; k++) { const on = Math.floor(t * 3) % 3 === k + 1; g.globalAlpha = on ? 1 : .35; g.beginPath(); g.arc(cx + k * W * .12, cy + (on ? -H * .04 : 0), H * .055, 0, Math.PI * 2); g.fill(); } g.globalAlpha = 1; }
+  else if (kind === 'directing') { const w = H * .13, s0 = (t * 1.8) % 1; for (let k = 0; k < 3; k++) { const ph = (k + s0) / 3, x = cx - W * .2 + ph * W * .4; g.globalAlpha = Math.sin(ph * Math.PI); g.beginPath(); g.moveTo(x - w * .5, cy - w); g.lineTo(x + w * .5, cy); g.lineTo(x - w * .5, cy + w); g.stroke(); } g.globalAlpha = 1; }
+  else if (warn) { const r = H * .36, blink = .7 + .3 * Math.sin(t * 6); g.globalAlpha = blink; g.lineWidth = lw * .8; g.beginPath(); g.moveTo(cx, cy - r); g.lineTo(cx + r * 1.1, cy + r * .78); g.lineTo(cx - r * 1.1, cy + r * .78); g.closePath(); g.stroke(); g.lineWidth = lw * .7; bang(r * .8, cy + r * .1); g.globalAlpha = 1; }
   else { for (const s of [-1, 1]) { const w = H * .26, h = H * .16; g.beginPath(); g.roundRect(cx + s * ex - w / 2, ey - h / 2, w, h, h / 2); g.fill(); }
     g.lineWidth = lw * .7; g.beginPath(); g.moveTo(cx - H * .09, cy + H * .2); g.lineTo(cx + H * .09, cy + H * .2); g.stroke(); }
   g.restore(); }
+/* the strip only (the colour map + its glow), for the animated faces + a swap after the first paint */
+function hbFaceStrip(t) { if (!HB.cv) return hbPaint(); const k = HB.cv.width / 1024, a = [0, 1027 * k, 512 * k, 250 * k];
+  hbFaceDraw(HB.cv.getContext('2d'), ...a, HB.face, t); hbFaceDraw(HB.ev.getContext('2d'), ...a, HB.face, t);   /* (the glow map's strip: the same face -- its glass is near-black, its glyphs glow) */
+  HB.tex.needsUpdate = true; HB.etex.needsUpdate = true; }
 // the map -> a canvas (the face repainted in its strip) + the emissive mask (its cyan pixels)
 function hbPaint() { const M = HB.mat, img = HB.img; if (!M || !img) return; const W = img.width, H = img.height, k = W / 1024;
   if (!HB.cv) { HB.cv = document.createElement('canvas'); HB.cv.width = W; HB.cv.height = H; HB.ev = document.createElement('canvas'); HB.ev.width = W; HB.ev.height = H; }
-  const g = HB.cv.getContext('2d'); g.drawImage(img, 0, 0, W, H); hbFaceDraw(g, 0, 1027 * k, 512 * k, 250 * k, HB.face);
+  const g = HB.cv.getContext('2d'); g.drawImage(img, 0, 0, W, H); hbFaceDraw(g, 0, 1027 * k, 512 * k, 250 * k, HB.face, HB.t || 0);
   const d = g.getImageData(0, 0, W, H), e = HB.ev.getContext('2d'), o = e.createImageData(W, H), a = d.data, b = o.data;
   for (let i = 0; i < a.length; i += 4) { const r = a[i], gg = a[i + 1], bb = a[i + 2], cy = bb > 120 && gg > 110 && r < 150 && bb > r + 50; const pk = r > 200 && bb > 120 && gg < 110;   /* cyan (+ the antenna's pink tip a little) */
     b[i] = cy ? r : pk ? r * .35 : 0; b[i + 1] = cy ? gg : pk ? gg * .35 : 0; b[i + 2] = cy ? bb : pk ? bb * .35 : 0; b[i + 3] = 255; }
@@ -76,10 +94,11 @@ function hbTick(dt) { if (!HB.on) { if (HB.g) { HB.g.visible = false; HB.pool.vi
   // glow: brighter at night; the shimmer + the ground ring
   const night = typeof TIME !== 'undefined' ? Math.max(TIME.f || 0, (TIME.e || 0) * .6) : 0; HB.mat.emissiveIntensity = .45 + 1.6 * night;
   for (const m of HB.shim) m.material.uniforms.uT.value = t;
+  if (HB_ANIM.has(HB.face) && (HB.faceT = (HB.faceT || 0) - dt) <= 0) { HB.faceT = .1; hbFaceStrip(t); }   /* the animated faces, ~10 Hz, the strip only */
   HB.g.updateMatrixWorld(true); const rp = B.root.getWorldPosition(_hbV), gy = groundUnder(rp.x, rp.z, rp.y); HB.pool.position.set(rp.x, gy + .03, rp.z); const hgt = Math.max(.2, rp.y - gy); HB.pool.scale.setScalar(.7 + hgt * .35); HB.pool.material.opacity = clamp(1.1 - hgt * .35, .15, .9) * (.75 + .25 * Math.sin(t * 9)); }
 // ---- perf + debug
 setTimeout(() => { if (typeof perfRow !== 'function') return; const row = (lbl, fn, tap) => { const b = document.createElement('button'), l = () => b.textContent = lbl + ': ' + fn(); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); tap(); l(); }); perfRow('PLAYER & MOVES', b); };
   row('HELPER ROBOT (DEV, 3 m in front of her)', () => HB.on ? 'ON' : 'OFF', () => { HB.on = !HB.on; try { localStorage.setItem('jax.hbdev', HB.on ? '1' : '0'); } catch (e) {} HB.home = null; });
   row('ROBOT HEAD LIGHT', () => HB.light ? 'ON (spot + beam)' : 'OFF', () => { HB.light = !HB.light; try { localStorage.setItem('jax.hblight', HB.light ? '1' : '0'); } catch (e) {} hbLight(); });
-  row('ROBOT FACE', () => HB.face.toUpperCase(), () => { HB.face = HB.faces[(HB.faces.indexOf(HB.face) + 1) % HB.faces.length]; try { localStorage.setItem('jax.hbface', HB.face); } catch (e) {} hbPaint(); }); }, 0);
-setTimeout(() => { if (window.JAX) window.JAX.hb = { HB, face: f => { HB.face = f; hbPaint(); }, light: on => { HB.light = !!on; hbLight(); }, place: () => hbPlace(), look: (y, p) => { HB.look.ty = y; HB.look.tp = p; HB.look.t = 99; } }; }, 0);
+  row('ROBOT FACE', () => HB.face.toUpperCase(), () => { HB.face = HB_FACES[(HB_FACES.indexOf(HB.face) + 1) % HB_FACES.length]; try { localStorage.setItem('jax.hbface', HB.face); } catch (e) {} hbFaceStrip(HB.t); }); }, 0);
+setTimeout(() => { if (window.JAX) window.JAX.hb = { HB, face: f => { HB.face = f; hbFaceStrip(HB.t); }, faces: HB_FACES, light: on => { HB.light = !!on; hbLight(); }, place: () => hbPlace(), look: (y, p) => { HB.look.ty = y; HB.look.tp = p; HB.look.t = 99; } }; }, 0);

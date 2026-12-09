@@ -17,3 +17,8 @@ frames: helper_robot_vs_sheet.png (his sheet over the GLB front / 3/4 / side / b
 spotlight's pool on the floor; the three faces), helper_robot_ingame_night.png (in the game at night: the face glowing, the light pool under it).
 NOT done: the arms are posed by the idle, not re-modelled (they hang a little straighter than his sheet); the cables are rigid (they're part of the body chunk).
 The studio frames use the same GLB + pose + faces + glow + spot as the game, in a separate render page (the headless game held its loading overlay too long).
+
+FACES, pass 2 (his: "generic symbols like alert, searching, warning ... on his face"): HAPPY, NEUTRAL, TALKING (equaliser bars, moving), EXCITED (^ ^ chevrons),
+ALERT (!), SEARCHING (a turning reticle), THINKING (three dots in turn), DIRECTING (>>> marching), WARNING (a pink blinking triangle !), SURPRISED (O o).
+The animated ones redraw ~10 x a second, the face strip only (its glow too). Perf ROBOT FACE cycles all ten; JAX.hb.face('warning') etc. sets one.
+frame: helper_robot_faces_all.png (a still of each).
