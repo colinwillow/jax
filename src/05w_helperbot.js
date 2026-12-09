@@ -141,7 +141,7 @@ function hbFollow(dt) { const P = player, F = HB.fol; if (!HB.home || !HB.vel) {
    SCARED + a beep; a hard one = DAZED for HBM.dazed s. No death. Enemies do not target him (he is in no target list).
    THE WORLD: he will not fly into a wall (it stops him); a blast shoves him; she can bump him; now and then he drifts over to a crate / barrel / pickup
    near her, hovers over it and scans it with his head light (CURIOUS). Every vector below is preallocated: nothing is allocated per frame. */
-const HBM = { face: 'happy', pri: 0, until: 0, since: -9, minHold: .9, beepGap: 1.3, beepT: 0, k: 70, c: 9.5, dazed: 2.2, stT: 0, idleT: 0, nE: 0, insp: null, inspCd: 4, auto: true, kv: new THREE.Vector3(), spin: new THREE.Vector3(), tilt: new THREE.Vector3(), dazedT: 0, ptgt: new THREE.Vector3(), hasP: false, gx: new Float32Array(15), gv: new Float32Array(15), gt: new Float32Array(15), hitN: 0 };
+const HBM = { face: 'happy', pri: 0, until: 0, since: -9, minHold: .9, beepGap: 1.3, beepT: 0, k: 120, c: 14, dazed: 2.2, stT: 0, idleT: 0, nE: 0, insp: null, inspCd: 4, auto: true, kv: new THREE.Vector3(), spin: new THREE.Vector3(), tilt: new THREE.Vector3(), dazedT: 0, ptgt: new THREE.Vector3(), hasP: false, gx: new Float32Array(15), gv: new Float32Array(15), gt: new Float32Array(15), hitN: 0 };
 const _hbA = new THREE.Vector3(), _hbB = new THREE.Vector3(), _hbC = new THREE.Vector3();
 function hbMood(face, pri, hold) { const now = HB.t; if (!HBM.auto) return; if (face === HBM.face) { HBM.until = Math.max(HBM.until, now + hold); HBM.pri = Math.max(HBM.pri, pri); return; }
   if (now < HBM.until && pri <= HBM.pri) return; if (now < HBM.since + HBM.minHold && pri <= HBM.pri + 1) return;
@@ -170,17 +170,27 @@ function hbBlast(p, R) { if (!HB.ready || !HB.g || !HB.g.visible) return; const 
 // ---- the gestures: 15 targets [aLy aLz fLy fLz hL oL  aRy aRz fRy fRz hR oR  headRoll headPitch bodyDy], springs to them
 const _hbGL = new Float32Array(6), _hbGR = new Float32Array(6);
 const hbG6 = (o, a, b, c, d, e, f) => { o[0] = a; o[1] = b; o[2] = c; o[3] = d; o[4] = e; o[5] = f; };
-function hbGestureTargets(face, t, out) { const L = _hbGL, R = _hbGR; hbG6(L, .18, .38, .22, 1.12, .08, .3); hbG6(R, .18, .38, .22, 1.12, .08, .3); let roll = 0, pitch = 0, dy = 0;
-  if (face === 'alert' || face === 'warning' || face === 'directing') { if (HBM.hasP) { const loc = HB.g.worldToLocal(_hbC.copy(HBM.ptgt)), toL = loc.x >= 0, yaw = Math.atan2(loc.x, loc.z), up = Math.atan2(loc.y - .5, Math.hypot(loc.x, loc.z));
-      hbG6(toL ? L : R, clamp(Math.PI / 2 - Math.abs(yaw), -.3, 1.5), -.15 - up, .05, .05, 0, .2); hbG6(toL ? R : L, .35, -.1, .3, .7, 0, .9); }   /* (one arm POINTS at it, the other up) */
-    else { hbG6(L, .35, -.28, .3, .55, 0, .95); hbG6(R, .35, -.28, .3, .55, 0, .95); } pitch = -.08; }
-  else if (face === 'scared') { hbG6(L, .95, .85, .6, 1.75, .2, 0); hbG6(R, .95, .85, .6, 1.75, .2, 0); pitch = .32; dy = -.12; roll = Math.sin(t * 31) * .03; }
-  else if (face === 'happy') hbG6(R, .3, -.75, .2, .35 + .55 * Math.sin(t * 9), 0, .7);
-  else if (face === 'excited') { const c = Math.sin(t * 14); hbG6(L, .95, .45, .45 + .25 * c, .6, 0, .5 + .5 * c); hbG6(R, .95, .45, .45 + .25 * c, .6, 0, .5 + .5 * c); dy = Math.abs(Math.sin(t * 7)) * .06; }
-  else if (face === 'curious' || face === 'searching') { roll = .3; hbG6(R, .75, .35, .35, .45, 0, .6 + .3 * Math.sin(t * 3)); pitch = .12; }
-  else if (face === 'thinking') { roll = .14; hbG6(R, 1.05, .95, 1.25, 1.55, 0, .1); }
-  else if (face === 'surprised') { hbG6(L, -.1, -.12, .1, .3, 0, 1); hbG6(R, -.1, -.12, .1, .3, 0, 1); dy = .1; pitch = -.12; }
-  else if (face === 'dazed') { hbG6(L, 0, 1.25, 0, .3, 0, .2); hbG6(R, 0, 1.25, 0, .3, 0, .2); roll = Math.sin(t * 2.6) * .35; pitch = .2 + Math.sin(t * 1.9) * .1; dy = -.08; }
+/* (Dec 9, on 1459, his: "he keeps putting his arms OUT STRAIGHT") REST = HIS SHEET'S FRONT VIEW: the upper arm a little down + out, the ELBOW BENT, the
+   forearm angled IN + down, the claws held in front of him, relaxed. Every gesture starts from it and eases back to it; they are small, quick and keep the
+   elbows bent (the old ALERT / SURPRISED raised the upper arm to / over horizontal with a near-straight elbow -- and ALERT fires whenever a robot is
+   within 30 m, so that WAS the "arms out straight"). The shoulder is clamped: the upper arm never rises above HB_ARM.zMin (just under horizontal).
+   Idle life: small asymmetric drifts, the elbows doing most of it, the claws fidgeting. */
+const HB_ARM = { y: .28, z: .5, fy: .5, fz: 1.55, zMin: .12 };
+function hbGestureTargets(face, t, out) { const L = _hbGL, R = _hbGR, A = HB_ARM; let roll = 0, pitch = 0, dy = 0;
+  // rest + the idle drift (asymmetric: two speeds per side; the forearms move most)
+  hbG6(L, A.y + .04 * Math.sin(t * .53), A.z + .05 * Math.sin(t * .41 + 1), A.fy + .12 * Math.sin(t * .77 + .4), A.fz + .1 * Math.sin(t * .63), .06 * Math.sin(t * 1.3), .35 + .2 * Math.sin(t * 1.7) * Math.sin(t * .6));
+  hbG6(R, A.y + .04 * Math.sin(t * .47 + 2), A.z + .05 * Math.sin(t * .37 + 3), A.fy + .12 * Math.sin(t * .69 + 2.2), A.fz + .1 * Math.sin(t * .58 + 1.4), .06 * Math.sin(t * 1.1 + 1), .35 + .2 * Math.sin(t * 1.9 + 1) * Math.sin(t * .5 + 2));
+  if (face === 'alert' || face === 'warning' || face === 'directing') { if (HBM.hasP) { const loc = HB.g.worldToLocal(_hbC.copy(HBM.ptgt)), toL = loc.x >= 0, yaw = Math.atan2(loc.x, loc.z);
+      hbG6(toL ? L : R, clamp(Math.PI / 2 - Math.abs(yaw), .2, 1.2), .2, .25, .75, 0, .15); hbG6(toL ? R : L, .45, .3, .6, 1.25, 0, .8); }   /* (one arm POINTS -- elbow still bent; the other claw up + open) */
+    else { hbG6(L, .45, .3, .6, 1.2, 0, .85); hbG6(R, .45, .3, .6, 1.2, 0, .85); } pitch = -.06; }
+  else if (face === 'scared') { hbG6(L, .65, .72, .95, 1.95, .2, 0); hbG6(R, .65, .72, .95, 1.95, .2, 0); pitch = .28; dy = -.1; roll = Math.sin(t * 31) * .03; }
+  else if (face === 'happy') hbG6(R, .4, .2, .35, .85 + .3 * Math.sin(t * 10), 0, .7);   /* (a small wave: the forearm, from the elbow) */
+  else if (face === 'excited') { const c = Math.sin(t * 15); hbG6(L, .55, .45, .75 + .18 * c, 1.35, 0, .5 + .5 * c); hbG6(R, .55, .45, .75 + .18 * c, 1.35, 0, .5 + .5 * c); dy = Math.abs(Math.sin(t * 7)) * .05; }
+  else if (face === 'curious' || face === 'searching') { roll = .26; hbG6(R, .55, .38, .7, 1.05, 0, .55 + .3 * Math.sin(t * 3.4)); pitch = .1; }
+  else if (face === 'thinking') { roll = .12; hbG6(R, .7, .7, 1.15, 1.95, 0, .1); }
+  else if (face === 'surprised') { hbG6(L, .3, .25, .35, 1.0, 0, 1); hbG6(R, .3, .25, .35, 1.0, 0, 1); dy = .08; pitch = -.1; }
+  else if (face === 'dazed') { hbG6(L, .15, .8, .25, 1.15, 0, .2); hbG6(R, .15, .8, .25, 1.15, 0, .2); roll = Math.sin(t * 2.6) * .3; pitch = .18 + Math.sin(t * 1.9) * .08; dy = -.07; }
+  L[1] = Math.max(L[1], A.zMin); R[1] = Math.max(R[1], A.zMin);   /* (the shoulder clamp) */
   for (let i = 0; i < 6; i++) { out[i] = L[i]; out[6 + i] = R[i]; } out[12] = roll; out[13] = pitch; out[14] = dy; }
 function hbGestureStep(dt) { const X = HBM.gx, V = HBM.gv, T = HBM.gt; hbGestureTargets(HB.face, HB.t, T); const h = Math.min(dt, 1 / 30);
   for (let i = 0; i < 15; i++) { V[i] += (HBM.k * (T[i] - X[i]) - HBM.c * V[i]) * h; X[i] += V[i] * h; } }
@@ -213,8 +223,8 @@ function hbTick(dt) { const X = HB.ext; if (!HB.on && !X) { if (HB.g) { HB.g.vis
      forearm's pivot is now the ELBOW (the GLB rebuilt: his FBX forearm origin sat at its wrist end, so it swung off the upper arm). */
   // the arms: hang (the T-pose's arms down), float with a lag behind the bob; the forearms forward + in; the claws open / close
   for (const s of ['L', 'R']) { const sg = s === 'L' ? -1 : 1, lag = Math.sin(t * 1.6 - .7 + (s === 'L' ? 0 : .4)) * .09, o = s === 'L' ? 0 : 6;   /* (pass 3: the gesture springs drive them; the base = his sheet's pose) */
-    hbRot('arm_' + s, 0, sg * GX[o], sg * (GX[o + 1] + lag)); hbRot('fore_' + s, 0, sg * GX[o + 2], sg * (GX[o + 3] + lag * .6)); hbRot('hand_' + s, 0, 0, sg * .1 + Math.sin(t * 1.1 + (s === 'L' ? 0 : 2)) * .08);
-    const open = GX[o + 5] * .6 + .06 * Math.sin(t * .8 + (s === 'L' ? 0 : 1.7)); for (let i = 0; i < 3; i++) { const f = B['fing_' + s + '_' + i], r = HB.rest[f.name]; f.quaternion.copy(r.q).multiply(_hbQ.setFromAxisAngle(f.userData.ax, -open + .2)); } }
+    hbRot('arm_' + s, 0, sg * GX[o], sg * (Math.max(GX[o + 1], HB_ARM.zMin) + lag * .4)); hbRot('fore_' + s, 0, sg * GX[o + 2], sg * (GX[o + 3] + lag * .5)); hbRot('hand_' + s, 0, 0, sg * .1 + Math.sin(t * 1.1 + (s === 'L' ? 0 : 2)) * .08);
+    const open = GX[o + 5] * .6; for (let i = 0; i < 3; i++) { const f = B['fing_' + s + '_' + i], r = HB.rest[f.name]; f.quaternion.copy(r.q).multiply(_hbQ.setFromAxisAngle(f.userData.ax, -open + .2)); } }
   // the head: looks around now and then (eased) -- or, following, at a robot / her; the antenna lags the bob
   const L = HB.look; if ((L.t -= dt) <= 0) { L.t = rand(2.2, 5); L.ty = Math.random() < .3 ? 0 : rand(-.9, .9); L.tp = rand(-.25, .18); }
   L.y = damp(L.y, L.ty, 3.2, dt); L.p = damp(L.p, L.tp, 3.2, dt); hbRot('head', L.p + GX[13], L.y, GX[12]); hbRot('antenna', Math.sin(t * 1.6 - 1.3) * .08, 0, Math.sin(t * 1.1 - 1.6) * .1);
