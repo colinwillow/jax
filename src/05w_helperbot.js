@@ -47,8 +47,9 @@ function hbFaceDraw(g, x0, y0, W, H, kind, t = 0) { g.save(); g.translate(x0, y0
 /* (Dec 9, his "load hitches") THE FACE: a small 512 x 250 canvas, copied into the map's + the glow map's face strip on the GPU (copyTextureToTexture: one
    sub-upload of the strip, not a 1024 x 1280 re-upload). Drawn only when the face changes; the animated faces at ~8 Hz. The glow mask itself is baked into
    the GLB (was a 1.3 M-pixel loop at run time). */
-function hbFaceStrip(t) { if (!HB.ready || !HB.mat || !HB.mat.map) return; if (!HB.fcv) { HB.fcv = document.createElement('canvas'); HB.fcv.width = 512; HB.fcv.height = 250; HB.fct = new THREE.CanvasTexture(HB.fcv); HB.fct.flipY = false; }
-  hbFaceDraw(HB.fcv.getContext('2d'), 0, 0, 512, 250, HB.face, t || 0); const k = HB.mat.map.image.width / 1024, at = new THREE.Vector2(0, Math.round(1027 * k));
+function hbFaceStrip(t) { if (!HB.ready || !HB.mat || !HB.mat.map) return; const k = HB.mat.map.image.width / 1024;   /* (the game's loader can scale the map down: 1024 -> 819 here -- the strip scales with it, or the copy overruns the texture = a GL error, no face) */
+  if (!HB.fcv || HB.fcK !== k) { HB.fcK = k; HB.fcv = document.createElement('canvas'); HB.fcv.width = Math.round(512 * k); HB.fcv.height = Math.min(Math.round(250 * k), HB.mat.map.image.height - Math.round(1027 * k)); HB.fct = new THREE.CanvasTexture(HB.fcv); HB.fct.flipY = false; HB.fcAt = new THREE.Vector2(0, Math.round(1027 * k)); }
+  hbFaceDraw(HB.fcv.getContext('2d'), 0, 0, HB.fcv.width, HB.fcv.height, HB.face, t || 0); const at = HB.fcAt;
   try { renderer.copyTextureToTexture(HB.fct, HB.mat.map, null, at); if (HB.mat.emissiveMap) renderer.copyTextureToTexture(HB.fct, HB.mat.emissiveMap, null, at); } catch (e) { HB.err++; } }
 /* THE HEAD LIGHT, faked (was a real SpotLight: adding it changed the scene's light count = EVERY lit material recompiled, 68 programs in one frame): the
    visible cone from the eye + a lit pool on the ground where the cone lands (an additive soft ellipse, stretched along the beam). No light, no recompile. */
