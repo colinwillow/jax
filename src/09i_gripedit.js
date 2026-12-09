@@ -15,17 +15,21 @@ const GRIPS = {
 };
 const GE = { on: (() => { try { return localStorage.getItem('jax.gripedit') !== '0'; } catch (e) { return true; } })(),
   saved: (() => { try { return JSON.parse(localStorage.getItem('jax.grips') || '{}') || {}; } catch (e) { return {}; } })(), ui: null, cam: false, handP: null, cls: null };
-const GECLS = ['pistol', 'dual', 'long', 'mg', 'title'];
+const GECLS = ['pistol', 'dual', 'long', 'mg', 'title', 'melee']; /* (1427) melee: the sword in her fist (the wrist sliders turn the BLADE; the fingers her sword hand) */
 const GE0 = () => ({ w: [0, 0, 0], o: [0, 0, 0, 0], f: [0, 0, 0, 0, 0], trig: 0 });
-function geClass() { if (typeof selecting !== 'undefined' && selecting) return 'title'; const w = weapon(); if (w === 'dual') return 'dual'; if (w === 'mg') return 'mg'; if (isLong()) return 'long'; if (isPis()) return 'pistol'; return null; }
+function geClass() { if (typeof selecting !== 'undefined' && selecting) return 'title'; if (player.mel && !player.mel.sm && MEL.style === 'SWORD') return 'melee'; const w = weapon(); if (w === 'dual') return 'dual'; if (w === 'mg') return 'mg'; if (isLong()) return 'long'; if (isPis()) return 'pistol'; return null; }
 function geRow(hero, cls) { const s = GE.saved[hero] && GE.saved[hero][cls]; if (s) return s.auto ? null : s; return (GRIPS[hero] && GRIPS[hero][cls]) || null; }
 function geGet(cls = geClass()) { if (!GE.on || !cls) return null; const r = geRow(charId, cls); if (!r) return null; const e = GE0(); for (const k of ['w', 'o', 'f']) if (r[k]) r[k].forEach((v, i) => { e[k][i] = +v || 0; }); e.trig = +r.trig || 0; return e; }
 function geSave() { try { localStorage.setItem('jax.grips', JSON.stringify(GE.saved)); } catch (e) {} }
 const GEX = new THREE.Vector3(1, 0, 0), _geQ = new THREE.Quaternion(), _geQ2 = new THREE.Quaternion(), _geA = new THREE.Vector3(), _geB = new THREE.Vector3(), _geW = new THREE.Quaternion(), _geP = new THREE.Quaternion();
-function geSides(cls) { return cls === 'dual' ? ['Right', 'Left'] : cls === 'title' && typeof TGA !== 'undefined' ? [TGA.side] : ['Right']; }
+function geSides(cls) { return cls === 'melee' ? [ARMS.hand] : cls === 'dual' ? ['Right', 'Left'] : cls === 'title' && typeof TGA !== 'undefined' ? [TGA.side] : ['Right']; }
 function geRotBone(b, axis, ang) { if (!ang) return; _geQ.setFromAxisAngle(axis, ang); b.getWorldQuaternion(_geW); b.parent.getWorldQuaternion(_geP); b.quaternion.copy(_geP.invert().multiply(_geQ.multiply(_geW))); b.updateMatrixWorld(true); }
 // THE WRIST: after the arm layers, before the guns are placed from the hands (10, 08 titleGunArm)
-function geWrist(clsIn) { const cls = clsIn || geClass(), e = geGet(cls); if (!e || !(e.w[0] || e.w[1] || e.w[2])) return; const D = Math.PI / 180;
+// THE BLADE (melee class): the sword is placed off the fist BEFORE the arm layers (09 armSaberPlace), so its 'wrist' turns the blade itself in the palm frame:
+// pitch about the knuckle line, yaw about the fingers' line, roll about the blade
+function geBlade(F, up, e) { const E = geGet('melee'); if (geClass() !== 'melee' || !E || !(E.w[0] || E.w[1] || E.w[2])) return; const D = Math.PI / 180;
+  for (const [ax, a] of [[F.z, E.w[0]], [F.x, E.w[1]], [up, E.w[2]]]) { if (!a) continue; _geQ.setFromAxisAngle(ax.clone().normalize(), a * D); up.applyQuaternion(_geQ); e.applyQuaternion(_geQ); } e.addScaledVector(up, -e.dot(up)).normalize(); }
+function geWrist(clsIn) { const cls = clsIn || geClass(); if (cls === 'melee') return; const e = geGet(cls); if (!e || !(e.w[0] || e.w[1] || e.w[2])) return; const D = Math.PI / 180;
   for (const side of geSides(cls)) { const b = gripBones(side); if (!b) continue; model.updateMatrixWorld(true); const F = gripFrame(side); if (!F) continue;
     geRotBone(b.hand, F.up.clone().normalize(), e.w[1] * D); const F2 = gripFrame(side); geRotBone(b.hand, F2.z.clone().normalize(), e.w[0] * D); const F3 = gripFrame(side); geRotBone(b.hand, F3.x.clone().normalize(), e.w[2] * D); } }
 // THE GUN IN THE PALM: a world matrix from the grip (09 gripWorld) -> nudged in the palm frame F; a gun on a standard joint: its local transform nudged
@@ -63,6 +67,7 @@ function geOpen() { if (GE.ui) { GE.ui.remove(); GE.ui = null; geCam(false); ret
   const inputs = GESL.map(([k, i, lab, lo, hi, st]) => { const r = document.createElement('label'); r.style.cssText = 'display:flex;align-items:center;gap:6px;margin:3px 0'; const n = document.createElement('span'); n.textContent = lab; n.style.cssText = 'width:96px;flex:none';
     const s = document.createElement('input'); s.type = 'range'; s.min = lo; s.max = hi; s.step = st; s.style.cssText = 'flex:1;min-width:0'; const v = document.createElement('span'); v.style.cssText = 'width:40px;text-align:right;flex:none';
     s.oninput = () => { const R = row(); if (i == null) R[k] = +s.value; else { R[k] = R[k] || GE0()[k]; R[k][i] = +s.value; } v.textContent = s.value; geSave(); }; r.append(n, s, v); list.append(r); return { k, i, s, v }; });
+  const rd = document.createElement('div'); rd.style.cssText = 'margin:2px 0 4px;color:#ffd'; d.insertBefore(rd, list); setInterval(() => { if (!GE.ui) return; const L = typeof BAIM !== 'undefined' && BAIM.last; rd.textContent = live() === 'melee' ? 'MELEE: wrist sliders turn the BLADE. Last peak: ' + (L ? L.clip + '  blade off level-outward ' + L.before + '° (clip) -> ' + L.after + '° (now), elevation ' + L.elev + '°' : '(swing to measure)') : ''; }, 500);
   const paint = () => { cls.textContent = charId + ' · ' + live() + (GE.cls ? '' : ' (live)'); onB.textContent = 'EDITS ' + (GE.on ? 'ON' : 'OFF'); camB.textContent = 'CLOSE-UP ' + (GE.cam ? 'ON' : 'OFF');
     const r = geRow(charId, live()); for (const I of inputs) { const val = r ? (I.i == null ? +r[I.k] || 0 : (r[I.k] && +r[I.k][I.i]) || 0) : 0; I.s.value = val; I.v.textContent = val; } };
   paint(); document.body.append(d); }

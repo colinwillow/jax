@@ -352,10 +352,32 @@ const _amB = new THREE.Matrix4();
 // is the thumb-side direction made PERPENDICULAR to her forearm (elbow -> wrist), its edge leading along the forearm: ~90 deg out of the top of the fist
 // whatever the wrist does. ARMS.grip 'HAND' = the old hand-axis mount (perf PLAYER & MOVES: SABER GRIP).
 const _sgpF = new THREE.Vector3(), _sgpH = new THREE.Vector3(), _sgpU = new THREE.Vector3(), _sgpE = new THREE.Vector3(), _sgpL = new THREE.Vector3();
+// (1427, Colin: "some of the melee swings -- the sword isn't pointed out at the optimal angle ... pointed down or in or up instead of getting optimal reach. At
+// its peak the swing should point as far outward as it can ... if we standardized the guns we should be able to standardize the melee weapon") MELEE BLADE
+// AIM: the blade's direction came from each clip's wrist + forearm on each rig (the grip above), so some swings peaked pointing down / in / up. Around every
+// sword swing's CONTACT (P.mel.at, its strike time) the blade axis is turned toward LEVEL + OUTWARD: horizontal, along the line from her body's vertical axis
+// through the fist (the swing's own heading when the fist is near her axis), eased in over BAIM.in before the contact, held to BAIM.hold after, out by BAIM.out.
+// The edge turns with it. Every hero, every swing clip (the combo steps, the side 360, the air swings through the same blade). Perf PLAYER & MOVES:
+// MELEE BLADE AIM STANDARD / OLD (jax.baim). BAIM.log: per contact {hero, clip, before (the clip's own angle off level-outward), after}.
+const BAIM = { on: (() => { try { return localStorage.getItem('jax.baim') !== 'OLD'; } catch (e) { return true; } })(), in: .2, hold: .08, out: .18, log: [], hips: {}, clipK: {} }; /* clipK[clip]: a per-swing strength (1 when unset; 0 = that swing keeps its own angle) */
+const _baD = new THREE.Vector3(), _baQ = new THREE.Quaternion(), _baI = new THREE.Quaternion(), _baC = new THREE.Vector3();
+function bladeAim(F, up, e) { const P = player, m = P.mel; if (!m || m.sm || !ARMS.root || selecting) return; const rec = RECS[charId]; if (!rec) return;
+  let hips = BAIM.hips[charId]; if (!hips || hips.parent === null) { hips = null; rec.scene.traverse(o => { if (!hips && o.isBone && /Hips$/.test(o.name)) hips = o; }); BAIM.hips[charId] = hips; } if (!hips) return;
+  hips.getWorldPosition(_baC); _baD.copy(F.palm).sub(_baC); _baD.y = 0; const r = _baD.length(); const hd = _sgpH.set(Math.sin(m.h), 0, Math.cos(m.h));
+  if (r < .12) _baD.copy(hd); else { _baD.multiplyScalar(1 / r); if (r < .25) _baD.lerp(hd, (.25 - r) / .13).normalize(); } /* outward from her axis through the fist */
+  const u = m.u || 0, a = m.at || .4, w = u < a ? clamp((u - (a - BAIM.in)) / BAIM.in, 0, 1) : u < a + BAIM.hold ? 1 : clamp(1 - (u - a - BAIM.hold) / BAIM.out, 0, 1), ws = w * w * (3 - 2 * w);
+  if (!m.baimDone && u >= a) { m.baimDone = 1; const before = Math.acos(clamp(up.dot(_baD), -1, 1)) * 57.3; m.baimBefore = before; m.baimLog = 1; } /* the contact frame: the clip's own angle */
+  const ck = BAIM.clipK[m.clip] ?? 1; if (BAIM.on && ws * ck > .001) { const wk = ws * ck; _baQ.setFromUnitVectors(_sgpU.copy(up).normalize(), _baD); _baQ.slerp(_baI.identity(), 1 - wk); up.applyQuaternion(_baQ); e.applyQuaternion(_baQ); e.addScaledVector(up, -e.dot(up)).normalize(); }
+  if (m.baimLog === 1) { m.baimLog = 2; const after = Math.acos(clamp(up.dot(_baD), -1, 1)) * 57.3; BAIM.last = { hero: charId, clip: m.clip, before: +m.baimBefore.toFixed(1), after: +after.toFixed(1), elev: +(Math.asin(clamp(up.y, -1, 1)) * 57.3).toFixed(1) }; BAIM.log.push(BAIM.last); if (BAIM.log.length > 200) BAIM.log.shift(); } }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'MELEE BLADE AIM ' + (BAIM.on ? 'STANDARD (level + outward at the peak)' : 'OLD (the clip\'s own wrist)') + (BAIM.last ? ' · last ' + BAIM.last.clip + ' ' + BAIM.last.before + '° -> ' + BAIM.last.after + '°' : ''); lb();
+  b.addEventListener('pointerdown', ev => { ev.preventDefault(); ev.stopPropagation(); BAIM.on = !BAIM.on; try { localStorage.setItem('jax.baim', BAIM.on ? 'STANDARD' : 'OLD'); } catch (er) {} lb(); }); setInterval(() => { if (b.isConnected && b.offsetParent) lb(); }, 1000);
+  try { perfRow('PLAYER & MOVES', b); } catch (er) {} if (window.JAX) { window.JAX.BAIM = BAIM; window.JAX.meleeGo = meleeGo; window.JAX.MEL = MEL; if (typeof WMEL !== 'undefined') { window.JAX.WMEL = WMEL; window.JAX.wmelKatana = wmelKatana; } } }, 0);
 function armSaberPlace() { const F = gripFrame(ARMS.hand); if (!F || !ARMS.root) return false;
   let up = F.up, e = F.x.clone().addScaledVector(F.up, -F.x.dot(F.up)).normalize();
   if (ARMS.grip !== 'HAND') { const rec = RECS[charId], key = ARMS.hand; rec.amFA = rec.amFA || {}; let fa = rec.amFA[key]; if (fa === undefined) { fa = null; rec.scene.traverse(o => { if (!fa && o.isBone && o.name.endsWith(key + 'ForeArm')) fa = o; }); rec.amFA[key] = fa; }
     if (fa) { fa.getWorldPosition(_sgpF); const fd = _sgpH.copy(F.palm).sub(_sgpF).normalize(); const u = _sgpU.copy(F.up).addScaledVector(fd, -F.up.dot(fd)); if (u.lengthSq() < 1e-4) u.copy(F.z).addScaledVector(fd, -F.z.dot(fd)); u.normalize(); up = u; e = _sgpE.copy(fd).addScaledVector(u, -fd.dot(u)).normalize(); } }
+  bladeAim(F, up, e); /* (1427) MELEE BLADE AIM: at the swing's peak, level + outward */
+  if (typeof geBlade === 'function') geBlade(F, up, e); /* (09i GRIP EDITOR, melee class) the blade's own angle nudges, on top */
   const fl = _sgpL.crossVectors(up, e);
   _amB.makeBasis(up, e, fl).multiply(ARMS.localInv); const q = new THREE.Quaternion().setFromRotationMatrix(_amB);
   const base = F.palm.clone().addScaledVector(up, ARMS.base); ARMS.root.matrix.compose(base, q, new THREE.Vector3(1, 1, 1)); ARMS.root.matrixWorldNeedsUpdate = true; ARMS.root.updateMatrixWorld(true); return true; }
