@@ -1,0 +1,9 @@
+GRAVITY HANDOFF: IF-ELSE (00b_gravity.js gravOrbit) -- headless, ?sb=orbit (the flat world + cubes A [0,40,-78] and B), her pinned along a sweep, then dropped
+the limbo: past a body's reach its pull FADED (smoothstep over the band) and past every reach the owner's pull fell to O.drift = 0.12: she floated.
+fix (default; OLD on PLAYER & MOVES): she always belongs to exactly ONE body and its pull is always FULL. Ownership still changes on the weights (the strongest
+other body, by O.hyst), so a gap nobody reaches keeps the LAST owner at full pull: she falls back to it. The hand-off stays smooth: the gravity DIRECTION turns
+at O.turn rad/s as before (gravTickRound); the size never dips. The rounded-box blend over a cube's edges is untouched. Same tick for the cube hive + the rubik.
+sweep at y 40 from A's side (z -70.5) out to z -46.5 (above the world's 26 + 12 m band, past A's 10 m reach = the old dead zone):
+  IF-ELSE: owner A all the way, pull 1.0 (gravMul 0.95 = the cube's g) at every sample; minimum over the run 1.0
+  OLD:     1.0 -> 0.78 -> 0.35 -> 0.12 from z -61.5 on (gravMul 0.114): the limbo
+drop at (0, 40, -50), still, 2 s:  IF-ELSE: fell 21.0 m back onto A (landed)   OLD: drifted 1.77 m

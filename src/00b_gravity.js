@@ -191,6 +191,9 @@ const _gpU = new THREE.Vector3(), _gpD = new THREE.Vector3(), _gpV = new THREE.V
 //     held stick and camera all carry. ESCAPE: the world owns her again; her frame turns back upright the same way, and once frame, body and camera
 //     are all upright the kind goes back to 'flat' (nothing to see: they already are).
 GF.orb = null;
+const GIFE = { on: (() => { try { return localStorage.getItem('jax.gife') !== '0'; } catch (e) { return true; } })() };
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'GRAVITY HANDOFF: ' + (GIFE.on ? 'IF-ELSE (always exactly one body, full pull)' : 'OLD (faded at the edge, weak drift between)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); GIFE.on = !GIFE.on; try { localStorage.setItem('jax.gife', GIFE.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
 // (step 2) O.bodies = the cubes ({ c, h, r }); an owner is 'world' or a body's index. GF.cube is always the cube she is (or was last) in the frame of.
 function orbDist(B, p, up) { const hi = B.h - B.r, d = _gpD.subVectors(p, B.c), qx = Math.max(-hi, Math.min(hi, d.x)), qy = Math.max(-hi, Math.min(hi, d.y)), qz = Math.max(-hi, Math.min(hi, d.z));
   const v = (up || _gpV).set(d.x - qx, d.y - qy, d.z - qz), L = v.length(); if (L > 1e-6) v.divideScalar(L); else v.set(0, 1, 0); return L - B.r; }
@@ -204,7 +207,10 @@ function gravOrbit(dt, P) { const O = GF.orb, bad = v => !isFinite(v.x + v.y + v
   if (!P.grounded) { let cand = null, cw = 0; for (const k of ['world', ...ws.keys()]) if (k !== O.own && wOf(k) > cw) { cw = wOf(k); cand = k; }   /* the strongest OTHER body */
     if (cand !== null && cw > O.hyst * wOf(O.own) && cw > .05) orbTake(cand, P);
     else O.bodies.forEach((B, k) => { if (k !== O.own && O.own !== k && orbDist(B, P.pos) < O.touch) orbTake(k, P); }); }   /* TOUCH: within O.touch m of a cube that does not own her, it does -- she can never pass into one */
-  O.wOwn = Math.max(O.drift, Math.min(1, O.own === 'world' ? ww : ws[O.own] / O.gC));
+  O.wOwn = GIFE.on ? 1 : Math.max(O.drift, Math.min(1, O.own === 'world' ? ww : ws[O.own] / O.gC));   /* (Dec 9, his: "an if-else ... there can't be a limbo state") IF-ELSE: the owner ALWAYS pulls in full -- the old fade over the
+     influence edge + the weak O.drift past it floated her. Who owns her still changes on the weights (the strongest other body, O.hyst x), so a gap nobody reaches
+     keeps the LAST owner at full g: she falls back to it. The hand-off stays smooth: the direction turns at O.turn rad/s (gravTickRound), the size never dips. */
+  O.gMin = Math.min(O.gMin ?? 9, O.wOwn);
   if (O.own === 'world' && GF.kind === 'cube') { const a = q => 2 * Math.acos(Math.min(1, Math.abs(q.w)));     /* the escape turn done: back to flat */
     if (a(GF.Qd) < .01 && a(GF.Qv) < .01 && a(GF.Qc) < .01) orbFlat(false); } }
 function orbTake(who, P) { const O = GF.orb, from = O.own; O.own = who; O.switches = (O.switches || 0) + 1;
