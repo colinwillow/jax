@@ -1350,7 +1350,11 @@ setTimeout(() => {
     f.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); PFL.on = !PFL.on; try { localStorage.setItem('jax.pflo', PFL.on ? '1' : '0'); } catch (er) {} fl(); sfxSet('ui', .5, 1.1, 1.2); }); row.insertBefore(f, row.firstChild); }
   if (row) { const b = document.createElement('button'); const lbl = () => b.textContent = 'COMBO WARP ' + (COMBO.warp ? 'ON' : 'OFF'); lbl();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); COMBO.warp = !COMBO.warp; try { localStorage.setItem('jax.cwarp', COMBO.warp ? '1' : '0'); } catch (er) {} lbl(); sfxSet('ui', .5, 1.1, 1.2); }); row.insertBefore(b, row.firstChild); }
-  try { const w = new THREE.Group(); w.position.set(0, -60, 0); for (const k in PWD) { const c = powerupModel(k); rimPatchAll(c); w.add(c); } scene.add(w); pickWarm(w); setTimeout(() => scene.remove(w), 3000); } catch (e) { console.warn('pcan warm', e); } /* (build 403) the canisters' rim programs, at boot */
+  try { const w = new THREE.Group(); w.position.set(0, -60, 0); for (const k in PWD) { const c = powerupModel(k); rimPatchAll(c); w.add(c); }
+    /* (1437, his iPhone died as a SPREAD power-up hit him: a powered round's look (BLOOK core / trail / fire / tip materials) was first drawn on the first
+       powered shot -- its programs compiled mid-fight. Every one of them is drawn once here too, both render paths (pickWarm). */
+    { const L = [...Object.values(BLOOK.core), ...Object.values(BLOOK.tr), BLOOK.fire, BLOOK.fireIn, BLOOK.tipM].filter(m => m && m.isMaterial); for (const m of L) w.add(new THREE.Mesh(m === BLOOK.tipM && BLOOK.tip ? BLOOK.tip : BLOOK.trail, m)); }
+    scene.add(w); pickWarm(w); setTimeout(() => scene.remove(w), 3000); } catch (e) { console.warn('pcan warm', e); } /* (build 403) the canisters' rim programs, at boot */
   if (window.JAX) window.JAX.loot = { LOOT, AMMO, drops,
   drop(type = 'volts', sub = null) { const P = player, f = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)); return lootDrop(type, gravPt(P.pos.clone().addScaledVector(f, 2.5)), sub || (type === 'ammo' || type === 'weapon' ? 'rifle' : null)); },
   roll(src = 'crate', n = 1) { const P = player, f = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)); for (let i = 0; i < n; i++) lootRoll(P.pos.clone().addScaledVector(f, 3), src); },

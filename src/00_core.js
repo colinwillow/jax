@@ -81,7 +81,7 @@ const NET = { url: 'wss://robits-server.onrender.com', prefix: 'CY-', hz: 15, de
 /* BOT PLAYERS (12_bots.js): declared here, early, because the shot / blade / blast / KO hooks (03 / 04 / 09) read it -- a const read before its declaration = a blank page */
 const SLOW = { t: 0, k: .3 }; /* (12b) the death's slow-motion beat: real seconds left + the time scale -- read by 10's loop */
 const BOT = { n: 0, match: null, list: [], bul: [], diff: 'medium', youTeam: 0, youK: 0, youD: 0, shooter: null, lastBy: null, lastByT: 0, err: '' };
-const BUILD = 1444; // (build 179) the game is CYANIDE (his working title + her name)
+const BUILD = 1445; // (build 179) the game is CYANIDE (his working title + her name)
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -98,8 +98,16 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
 // Perf LOOK: MEMORY MODE AUTO / LOW / NORMAL (jax.memmode)
 const MEMSAFE = (() => { let mode = 'AUTO', crashes = 0, prev = null; try { mode = localStorage.getItem('jax.memmode') || 'AUTO'; prev = localStorage.getItem('jax.alive'); crashes = +(localStorage.getItem('jax.crashes') || 0);
     if (prev && prev !== 'ok') { crashes++; localStorage.setItem('jax.crashes', String(crashes)); try { const L = JSON.parse(localStorage.getItem('jax.crashlog') || '[]'); L.push({ b: localStorage.getItem('jax.lastbuild') || '?', st: prev, t: Date.now() }); localStorage.setItem('jax.crashlog', JSON.stringify(L.slice(-8))); } catch (e) {} } /* (1118) the CRASH LOG: which build, at which stage (boot / start:story / start:online) the page died */ localStorage.setItem('jax.alive', 'boot'); localStorage.setItem('jax.lastbuild', String(typeof BUILD !== 'undefined' ? BUILD : '?')); } catch (e) {}
-  const touch = matchMedia('(pointer: coarse)').matches, low = mode === 'LOW' || (mode === 'AUTO' && crashes > 0);
-  return { mode, crashes, prev, touch, low, cap: low ? 512 : touch && mode !== 'NORMAL' ? 1024 : 0,
+  /* (1438) a PHONE, robustly: his iPhone uploaded 1254 px sheets = the cap was 0 = '(pointer: coarse)' said no (Safari's desktop-site mode reports a Mac).
+     Touch points / the iOS UA count too. LOW RUNS: a crash or a GPU context loss keeps the next 3 boots in LOW (jax.lowruns), whatever a clean play does. */
+  const touch = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1 || /iP(hone|ad|od)/.test(navigator.userAgent);
+  let lowRuns = 0; try { lowRuns = +(localStorage.getItem('jax.lowruns') || 0); if (prev && prev !== 'ok') lowRuns = 3; if (lowRuns > 0) localStorage.setItem('jax.lowruns', String(lowRuns - 1)); } catch (e) {}
+  /* (1437, his iPhone on 1436: killed in play 45 s in, 200 MB of textures, NOT in LOW; and "it loads, drops me back to START, works the 2nd time" = iOS killing the
+     tab at spawn) PHONES DEFAULT TO LOW until the normal mode fits: AUTO on a touch device = LOW. A saved NORMAL is reset ONCE (jax.memv) so his phone gets it;
+     choosing NORMAL again in the panel sticks. A crash (or two reloads) = LOW as before, with a 'SAFE MODE after crash' chip. */
+  if (touch) { try { if (localStorage.getItem('jax.memv') !== '1437') { localStorage.setItem('jax.memv', '1437'); if (mode === 'NORMAL') { mode = 'AUTO'; localStorage.setItem('jax.memmode', 'AUTO'); } } } catch (e) {} }
+  const low = mode === 'LOW' || (mode === 'AUTO' && (crashes > 0 || lowRuns > 0 || touch)), why = mode === 'LOW' ? 'set by hand' : crashes > 0 || lowRuns > 0 ? 'after crash' : touch ? 'phone default' : '';
+  return { mode, crashes, prev, touch, low, why, cap: low ? 512 : touch && mode !== 'NORMAL' ? 1024 : 0,
     mark(st) { try { localStorage.setItem('jax.alive', st); } catch (e) {} }, clean() { try { localStorage.setItem('jax.crashes', '0'); } catch (e) {} } }; })();
 if (MEMSAFE.cap) renderer.capabilities.maxTextureSize = Math.min(renderer.capabilities.maxTextureSize, MEMSAFE.cap);
 // (Colin, Dec 7: "it loads, shows it's about to start, then it resets" -- iOS killing the tab at the menu -> game handoff) UPLOAD & RELEASE: the cap above

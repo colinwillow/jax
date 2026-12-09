@@ -316,3 +316,31 @@ setTimeout(() => { if (window.JAX) window.JAX.SETM = SETM; if (typeof perfRow !=
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SETM.on = !SETM.on; lb(); try { localStorage.setItem('jax.setm', SETM.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
 // (1430) back on the title from play (QUIT): the title watch again (00 MEMSAFE: 'title' until the tab hides or START)
 setTimeout(() => { try { pmQuit = (f => function () { try { MEMSAFE.mark('title'); } catch (e) {} return f.apply(this, arguments); })(pmQuit); } catch (e) {} }, 0);
+// ---------------------------------------------------------------- BLACK BOX (1437, after his 1436 kill: "stop guessing"). Every 2 s the run's state goes to
+// localStorage (jax.bb): build, stage (title / loading / play), seconds in it, JS heap (where the browser has it), GPU textures n / MB, geometries, decoded
+// audio MB, draws, the memory mode, and the last 3 events (hero, weapon, vehicle, power-up, blasts). jax.bbok = 0 while the page lives, 1 when it hides /
+// closes cleanly. A boot that finds 0 = the last run DIED: a chip on the title "LAST RUN DIED: <stage> at <t>s · <MB> · <events>" for 12 s, and the record
+// goes to the last-5 list (jax.bblog) -- perf DEBUG: BLACK BOX (tap: show the last 5).
+const BB = { ev: [], st: '', t0: performance.now(), last: null, died: null };
+function bbEv(s) { BB.ev.push(s); if (BB.ev.length > 3) BB.ev.shift(); }
+try { const ok = localStorage.getItem('jax.bbok'), rec = localStorage.getItem('jax.bb'); if (ok === '0' && rec) { const r = JSON.parse(rec); BB.died = r; const L = JSON.parse(localStorage.getItem('jax.bblog') || '[]'); L.push(r); localStorage.setItem('jax.bblog', JSON.stringify(L.slice(-5))); } localStorage.setItem('jax.bbok', '0'); } catch (e) {}
+const bbClean = v => { try { localStorage.setItem('jax.bbok', v); } catch (e) {} };
+addEventListener('pagehide', () => bbClean('1')); document.addEventListener('visibilitychange', () => bbClean(document.hidden ? '1' : '0'));
+const bbLine = r => r ? (r.st + ' at ' + r.t + 's · tex ' + r.tex + ' MB/' + r.ntex + ' · aud ' + r.aud + ' MB · geo ' + r.geo + (r.heap ? ' · heap ' + r.heap + ' MB' : '') + ' · ' + r.mode + ' · b' + r.b + (r.ev && r.ev.length ? ' · ' + r.ev.join(', ') : '')) : '';
+setInterval(() => { try { const st = selecting ? 'title' : (typeof WARMUP !== 'undefined' && WARMUP.hold) ? 'loading' : 'play'; if (st !== BB.st) { BB.st = st; BB.t0 = performance.now(); bbEv(st); }
+    const m = JAX.mem ? JAX.mem(1) : { mb: 0, n: 0 }; let aud = 0; try { const A = JAX.audioinfo && JAX.audioinfo(); aud = A ? +(((A.pcm || (A.q2 && A.q2.bytes) || 0)) / 1048576).toFixed(1) : 0; } catch (e) {}
+    const k = { b: (typeof BUILD !== 'undefined' ? BUILD : '?'), st, t: Math.round((performance.now() - BB.t0) / 1000), heap: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : 0, tex: Math.round(m.mb), ntex: m.n,
+      geo: renderer.info.memory.geometries, aud, draws: renderer.info.render.calls, mode: MEMSAFE.low ? 'LOW(' + MEMSAFE.why + ')' : 'NORMAL', ev: BB.ev.slice() };
+    // events by change: hero, weapon, vehicle, power-ups
+    const sig = { h: typeof charId !== 'undefined' ? charId : '', w: typeof weapon === 'function' ? weapon() : '', v: (typeof JETV !== 'undefined' && JETV.ride ? 'jet' : '') + (typeof BIKE !== 'undefined' && BIKE.ride ? 'bike' : ''), p: typeof PW !== 'undefined' ? Object.keys(PW.on).join('+') : '' };
+    if (BB.last) { if (sig.h !== BB.last.h) bbEv('hero ' + sig.h); if (sig.w !== BB.last.w) bbEv('gun ' + sig.w); if (sig.v !== BB.last.v) bbEv(sig.v ? 'ride ' + sig.v : 'off vehicle'); if (sig.p !== BB.last.p && sig.p) bbEv('power ' + sig.p); }
+    BB.last = sig; k.ev = BB.ev.slice(); localStorage.setItem('jax.bb', JSON.stringify(k)); } catch (e) {} }, 2000);
+setTimeout(() => { try { explode = (f => function () { BB.boom = (BB.boom || 0) + 1; if (BB.boom % 5 === 1) bbEv('blast x' + BB.boom); return f.apply(this, arguments); })(explode); } catch (e) {} }, 0);
+setTimeout(() => { if (window.JAX) window.JAX.BB = BB;
+  if (BB.died) { const d = document.createElement('div'); d.textContent = 'LAST RUN DIED: ' + bbLine(BB.died) + (MEMSAFE.low ? ' — SAFE MODE (' + MEMSAFE.why + ')' : '');
+    d.style.cssText = 'position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 6px);z-index:9999;font:600 11px/1.35 monospace;color:#ffd6f0;background:rgba(40,0,30,.82);border:1px solid #ff3aa0;border-radius:6px;padding:6px 8px;pointer-events:none';
+    document.body.appendChild(d); setTimeout(() => d.remove(), 12000); }
+  if (typeof perfRow !== 'function') return; const b = document.createElement('button'); b.textContent = 'BLACK BOX: LAST RUNS DIED (tap)';
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); let L = []; try { L = JSON.parse(localStorage.getItem('jax.bblog') || '[]'); } catch (er) {} b.textContent = L.length ? L.slice().reverse().map((r, i) => (i + 1) + ') ' + bbLine(r)).join('\n') : 'BLACK BOX: no deaths recorded'; b.style.whiteSpace = 'pre-wrap'; b.style.textAlign = 'left'; });
+  perfRow('DEBUG', b); }, 0);
+fpsChip = (fc => function (fps, worst, more) { let x = ''; try { if (MEMSAFE.low) x = '\nMEMORY ' + (/^after/.test(MEMSAFE.why || '') ? 'SAFE MODE ' + MEMSAFE.why + ' (cap ' + MEMSAFE.cap + ')' : 'LOW (' + MEMSAFE.why + ')'); } catch (e) {} return fc.call(this, fps, worst, (more || '') + x); })(fpsChip);
