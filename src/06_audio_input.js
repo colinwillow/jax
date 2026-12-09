@@ -39,6 +39,13 @@ function agRebuild() { AG.rebuilds++; try { MASTER.disconnect(); } catch (e) {} 
     if (typeof saberHum !== 'undefined') { kill(saberHum); saberHum = null; } if (typeof jetSnd !== 'undefined') { kill(jetSnd); jetSnd = null; } } catch (e) {} OUT(); }
 setInterval(() => { if (!AC) return; if (AC.state !== 'running' && AC.state !== 'closed' && !document.hidden) { AG.resumes++; try { const r = AC.resume(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
   if (AG.an && AC.state === 'running') { try { AG.an.getFloatTimeDomainData(AG.buf); for (let i = 0; i < AG.buf.length; i += 8) if (!Number.isFinite(AG.buf[i])) { agRebuild(); break; } } catch (e) {} } }, 1000);
+/* (1427) RESTART AUDIO (perf AUDIO): a context that says 'running' but outputs nothing (WebKit after an audio-route change / a crash recovery) only
+   comes back as a NEW context. Old one closed; master, cached loops, the music element and the arm / jet / card voices are dropped so each rebuilds on the new
+   one; decoded AudioBuffers are kept (they are not tied to a context). Then a fresh audio() + OUT() + the music. */
+function audioRestart() { const old = AC; try { agRebuild(); } catch (e) {} MASTER = null; AC = null;
+  try { if (typeof MUSIC !== 'undefined' && MUSIC.el) { MUSIC.el.pause(); MUSIC.el = null; MUSIC.g = null; MUSIC.started = false; } } catch (e) {} try { if (typeof MUSS !== 'undefined') MUSS.an = null; } catch (e) {}
+  try { if (typeof ASND !== 'undefined') { ASND.w = null; ASND.weld = null; } } catch (e) {} try { if (typeof JSND !== 'undefined') JSND.eng = null; } catch (e) {} try { CARDSND.bus = null; } catch (e) {}
+  try { if (old && old.close) old.close().catch(() => {}); } catch (e) {} AG.restarts = (AG.restarts || 0) + 1; audio(); try { OUT(); } catch (e) {} try { if (typeof MUSIC !== 'undefined' && MUSIC.on) musicStart(); } catch (e) {} }
 function setVol(v) { VOL = v; if (MASTER) MASTER.gain.value = v; try { localStorage.setItem('jax.vol', v); } catch (e) {} }
 function audio() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); setTimeout(() => { for (const n in SNDRAW) sndGet(n); }, 0); } catch (e) {} } if (AC && AC.state !== 'running' && AC.state !== 'closed') { try { const r = AC.resume(); if (r && r.catch) r.catch(() => {}); } catch (e) {} } return AC; }
 /* (Dec 3, his: "if I leave the game for one second and go back, all the sounds are just off permanently") iOS puts the AudioContext in 'interrupted'
@@ -51,7 +58,11 @@ addEventListener('focus', audioWake); addEventListener('pageshow', audioWake);
    keydown; not touchstart / touchmove), so EVERY one of these tries: create / resume the context + play a 1-sample silent buffer. Passive, capture, on window, until
    it runs. A stick drag or a hold's release now unlocks it. AUDIOUNL.ev = the event that won (perf DEBUG readout) */
 const AUDIOUNL = { ev: '', t: 0, n: 0 };
-function audioUnlockTry(e) { if (AC && AC.state === 'running') { if (!AUDIOUNL.ev) AUDIOUNL.ev = e.type + ' (already)'; return; } AUDIOUNL.n++; try { audio(); } catch (er) {} try { if (AC) { const b = AC.createBuffer(1, 1, 22050), s = AC.createBufferSource(); s.buffer = b; s.connect(AC.destination); s.start(0);
+/* (1427) iOS: WebAudio follows the RING / SILENT switch unless the page's audio session is 'playback' -- with the switch on silent the whole game is mute
+   ('sometimes it does this'). Safari 16.4+: navigator.audioSession.type = 'playback' (set now and again on every unlock). */
+function audioSessionPlay() { try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) {} }
+audioSessionPlay();
+function audioUnlockTry(e) { audioSessionPlay(); if (AC && AC.state === 'running') { if (!AUDIOUNL.ev) AUDIOUNL.ev = e.type + ' (already)'; return; } AUDIOUNL.n++; try { audio(); } catch (er) {} try { if (AC) { const b = AC.createBuffer(1, 1, 22050), s = AC.createBufferSource(); s.buffer = b; s.connect(AC.destination); s.start(0);
     const r = AC.resume && AC.resume(); const ok = () => { if (AC.state === 'running' && !AUDIOUNL.ev) { AUDIOUNL.ev = e.type; AUDIOUNL.t = Math.round(performance.now()); audioWake(); } }; if (r && r.then) r.then(ok).catch(() => {}); else ok(); } } catch (er) {} }
 for (const ev of ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'click', 'keydown']) addEventListener(ev, audioUnlockTry, { capture: true, passive: true });
 // RECORDED sounds (audio/, CC0 -- audio/CREDITS.txt): fetched at boot, decoded once the audio unlocks; a synth stands in until then
@@ -130,9 +141,17 @@ const SNDS = { ui: ['ui_tick_1', 'ui_tick_2'], fc_clink: ['fc_clink'], /* (1059)
     for (const [k, n] of [['kiai', 6], ['big', 4], ['light', 4], ['jump', 6], ['djump', 3], ['land', 3], ['hurtl', 6], ['hurth', 4], ['down', 2], ['pickup', 4], ['taunt', 4]]) o['qv_' + k] = Array.from({ length: n }, (_, i) => 'qv_' + k + '_' + (i + 1));
     return o; })() };
 for (const n of Object.values(SNDS).flat()) fetch('./audio/' + n + '.mp3?v=' + BUILD).then(r => r.arrayBuffer()).then(b => { SNDRAW[n] = b; }).catch(() => {});
+/* (1427, his on live 1426: "got into Story Mode ... NONE of the sounds work", after a crash loop -> a MEMORY MODE LOW boot) the old sndGet dropped the raw file
+   BEFORE its decode and ignored a failed decode: every file whose decode failed was gone for the session -- and the first audio() decoded ALL ~300 files at
+   once, the worst moment on a phone that just ran out of memory. Now a DECODE QUEUE: at most SNDQ.max decodes in flight; the raw file is kept until its decode
+   succeeds (a copy is decoded: WebKit detaches the buffer it is given); a failure is retried (SNDQ.tries) after SNDQ.wait s. SNDQ counts on the perf AUDIO line. */
+const SNDQ = { q: [], live: 0, max: 3, ok: 0, fail: 0, tries: 3, wait: 2, n: {} };
+function sndPump() { while (SNDQ.live < SNDQ.max && SNDQ.q.length && AC) { const n = SNDQ.q.shift(), b = SNDRAW[n]; if (!b || SND[n]) { delete SNDQ.n[n]; continue; } SNDQ.live++; let cp; try { cp = b.slice(0); } catch (e) { cp = b; }
+    const done = ok => { SNDQ.live--; if (ok) { SNDQ.ok++; SNDRAW[n] = null; delete SNDQ.n[n]; } else { SNDQ.fail++; const t = (SNDQ.n[n] = (SNDQ.n[n] || 0) + 1); if (t < SNDQ.tries) setTimeout(() => { SNDQ.q.push(n); sndPump(); }, SNDQ.wait * 1000 * t); else delete SNDQ.n[n]; } sndPump(); };
+    try { const r = AC.decodeAudioData(cp, d => { SND[n] = d; done(true); }, () => done(false)); if (r && r.catch) r.catch(() => {}); } catch (e) { done(false); } } }
 function sndGet(n) {
   if (SND[n] || !AC || !SNDRAW[n]) return SND[n];
-  const b = SNDRAW[n]; SNDRAW[n] = null; AC.decodeAudioData(b, d => { SND[n] = d; }, () => {}); return null;
+  if (!(n in SNDQ.n)) { SNDQ.n[n] = 0; SNDQ.q.push(n); sndPump(); } return null;
 }
 // play one of a set (never the same one twice running), a little pitch variety; false if none is decoded yet
 const SLAST = {};
@@ -605,7 +624,7 @@ function sfxAR(k) { let ac; try { ac = audio(); } catch (e) { return false; } if
   else if (k === 'jam') { nz(0, 380, .8, .5, .12, 'lowpass'); tone(0, 140, .34, .16, 'sine', 70); nz(.004, 620, 4, .22, .07); nz(.09, 300, .9, .2, .07, 'lowpass'); nz(.15, 260, .9, .14, .06, 'lowpass'); }
   else { nz(0, 3400, 4, .2, .009); nz(.035, 2600, 4, .15, .01); tone(.035, 180, .08, .04); }
   return true; }
-setTimeout(() => { if (window.JAX) window.JAX.oscg = OSCG; if (window.JAX) window.JAX.rktfull = rktFull; if (window.JAX) window.JAX.arsfx = sfxAR; if (window.JAX) window.JAX.cardsnd = { sfxCard, CARDSND }; if (window.JAX) window.JAX.tosssnd = { sfxToss, TOSSND }; }, 0); /* debug */
+setTimeout(() => { if (window.JAX) window.JAX.oscg = OSCG; if (window.JAX) window.JAX.audioinfo = () => ({ ac: AC && AC.state, sr: AC && AC.sampleRate, master: MASTER && MASTER.gain.value, snd: Object.keys(SND).length, raw: Object.values(SNDRAW).filter(Boolean).length, q: SNDQ }); if (window.JAX) window.JAX.audioRestart = audioRestart; if (window.JAX) window.JAX.rktfull = rktFull; if (window.JAX) window.JAX.arsfx = sfxAR; if (window.JAX) window.JAX.cardsnd = { sfxCard, CARDSND }; if (window.JAX) window.JAX.tosssnd = { sfxToss, TOSSND }; }, 0); /* debug */
 // TITLE GUN TOSS SOUNDS (his: the hero flips the pistol from one hand to the other between menu steps, 08 TGA.toss): sfxToss('throw', T) = a light SWOOSH
 // as the gun leaves the hand (band noise sweeping up then down; level + pitch with the toss: T = its time, ~.75 s); sfxToss('catch') = a crisp gun-into-PALM
 // smack (a short bright noise slap + a small body thump), a metallic CLICK-settle ~45 ms later as the fingers close (two filtered ticks + a tiny ping), and a
