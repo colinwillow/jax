@@ -1,0 +1,6 @@
+HELPER ROBOT ARMS (on 1459, his: "he keeps putting his arms OUT STRAIGHT"). Not a T-pose fallback: the old ALERT (which fires whenever a robot is within 30 m) and SURPRISED raised the upper arm to / over horizontal with a near-straight elbow, and the pointing arm was straight.
+REST = his sheet's FRONT: upper arm a little down + out (z .5, y .28), elbow BENT, forearm angled IN + down (z 1.55, y .5), claws in front, relaxed. Every gesture starts from it and springs back to it (quicker springs: k 120, c 14).
+Gestures smaller, elbows always bent: alert = claws up + open (or one arm points, elbow still bent), happy = a small wave from the elbow, scared = pulled in, curious = a claw reaching, thinking = a claw to the chin, surprised = a small flinch out, dazed = slack but bent.
+SHOULDER CLAMP: the upper arm never rises above z .12 (just under horizontal), whatever the gesture / spring / lag.
+IDLE LIFE: small asymmetric drifts (two speeds per side), the forearms doing most of it, the claws fidgeting.
+Strip (in game, headless): his sheet's FRONT | REST | ALERT | HAPPY (wave) | SCARED | CURIOUS.
