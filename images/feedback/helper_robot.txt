@@ -1,0 +1,19 @@
+HELPER ROBOT, rig + look pass (models/powerups/helper_robot_01.glb, src/05w_helperbot.js) -- DEV only: ?sb=robot or perf HELPER ROBOT (DEV): ON
+THE ASSET (converted from his FBX; the embedded Tripo texture pulled out of it):
+- ONE SkinnedMesh, one material, ONE draw: 3354 tris, 4749 verts, 600 KB (texture 1024 x 1280 jpeg). RIGID rig, 21 bones: root (thruster) > body > head
+  (SPLIT off the body chunk: the small box with the camera-eye lens, 219 tris) > eye; antenna (split too, 117 tris: it sways); arm_/fore_/hand_/fing_{L,R}_0..2
+  at the FBX pivots; per hand the two prop bones weapon_{L,R} + prop_{L,R}. L = the robot's left (+x; it faces +z = its screen). The FBX's UVs (bottom-up)
+  were flipped for glTF.
+- SCREEN FACE: a quad on the screen glass, part of the same mesh, mapped to a 1024 x 256 strip under the atlas -> hbFaceDraw repaints it at run time:
+  HAPPY (his ^ ^ + smile), NEUTRAL (two bars + a line), ALERT (two rings + an o). Perf ROBOT FACE cycles them.
+- GLOW: an emissive mask made from the map's cyan pixels (screen face, eye, canisters, thruster ring, antenna tube): 0.45 by day, up to ~2 at night.
+- HEAD LIGHT: a real SpotLight just in front of the eye lens, turning with the head bone, aimed forward + down (it lights a pool on the ground / walls), a
+  faint additive beam cone; perf ROBOT HEAD LIGHT ON / OFF (off = intensity 0: no shader recompile).
+- THRUSTER: a heat shimmer under the bottom ring (the freighter's crossed-plane shader) + a soft cyan ring of light on the ground under it. No glow ball.
+- IDLE: a hover bob + sway; the arms hang (from the FBX's T-pose) and float with a lag; the forearms swing; the claws open / close a little; the head looks
+  around every 2-5 s (eased); the antenna lags the bob.
+- PLACEMENT (dev): the nearest clear flat 3 m patch round her, facing her. No behaviour (follow / dock / carry / tasks / summon are his to decide).
+frames: helper_robot_vs_sheet.png (his sheet over the GLB front / 3/4 / side / back, studio-lit), helper_robot_light_faces.png (night, head turned, the
+spotlight's pool on the floor; the three faces), helper_robot_ingame_night.png (in the game at night: the face glowing, the light pool under it).
+NOT done: the arms are posed by the idle, not re-modelled (they hang a little straighter than his sheet); the cables are rigid (they're part of the body chunk).
+The studio frames use the same GLB + pose + faces + glow + spot as the game, in a separate render page (the headless game held its loading overlay too long).
