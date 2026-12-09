@@ -273,3 +273,39 @@ setInterval(() => { if (!FXREL.on || selecting || (typeof WARMUP !== 'undefined'
 fpsChip = (fc => function (fps, worst, more) { let x = ''; try { if (window.JAX && JAX.mem) { const m = JAX.mem(3); x = '\nMEM ' + m.n + ' tex ' + m.mb + ' MB: ' + m.top.map(([k, b]) => k.replace(/\/[^ ]*/, '').slice(0, 14) + ' ' + b).join(', ') + (FXREL.on ? ' · fx idle freed ' + FXREL.n : ''); } } catch (e) {} return fc.call(this, fps, worst, (more || '') + x); })(fpsChip);
 setTimeout(() => { if (window.JAX) window.JAX.FXREL = FXREL; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'FX IDLE RELEASE: ' + (FXREL.on ? 'ON (' + FXREL.idle + ' s unused -> GPU copy freed; ' + FXREL.n + ' so far, ~' + Math.round(FXREL.mb) + ' MB)' : 'OFF (every sheet stays on the GPU)'); lb(); setInterval(lb, 3000);
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FXREL.on = !FXREL.on; lb(); try { localStorage.setItem('jax.fxrel', FXREL.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
+// ---------------------------------------------------------------- SET MERGE (1417, draw-call slice 2; his 1392 chip: "sky freighter 63-64, Group@-3,-68 36,
+// Group<hiveBuild> 32-33, crane 30"). Inside a top-level set, the plain parts that NEVER move or blink (same place in the set, same material, shown, for
+// SETM.calm s) are merged: one mesh per material in the set (it rides with the set: the freighter's drift, a hive's bob). Guarded: every second each merged
+// part is checked -- moved inside its set, shown / hidden by its owner, material swapped, or taken out -- and that merge is UNDONE at once (the parts back,
+// marked never to merge again). Never: skinned / instanced / transparent / morphing parts, her, the parked jet (its own merge), enemies, pickups, bots.
+// Perf PERFORMANCE: SET MERGE ON / OFF (jax.setm); OFF undoes every merge (the old path).
+const SETM = { on: (() => { try { return localStorage.getItem('jax.setm') !== '0'; } catch (e) { return true; } })(), calm: 4, minN: 3, sets: new Map(), merged: 0, saved: 0, undone: 0,
+  skipBy: /^(addGolem|spawnRobot|spawnKasa|spawnFlyer|spawnWasp|botMake|lootDrop|addJetPickup|jvBuild|spawnCenti|L976)$/ };
+const _smI = new THREE.Matrix4(), _smR = new THREE.Matrix4();
+function smRel(R, o, out) { return out.copy(_smI.copy(R.matrixWorld).invert()).multiply(o.matrixWorld); }
+function smSame(a, b) { const x = a.elements, y = b.elements; for (let i = 0; i < 16; i++) if (Math.abs(x[i] - y[i]) > 1e-4) return false; return true; }
+function smCand(o) { if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || !o.visible || o.userData._mgNo || o.userData._mgHid || o.morphTargetInfluences) return false; const m = o.material;
+  if (!m || Array.isArray(m) || m.transparent || m.isShaderMaterial || m.isRawShaderMaterial || !o.geometry || !o.geometry.attributes.position || o.geometry.morphAttributes.position) return false;
+  for (let q = o; q; q = q.parent) if (!q.visible) return false; return true; }
+function smUndo(S, G, keep) { if (G.mesh) { if (G.mesh.parent) G.mesh.parent.remove(G.mesh); G.mesh.geometry.dispose(); G.mesh = null; } for (const o of G.parts) { if (o.userData._mgHid) { o.userData._mgHid = false; o.visible = true; } if (!keep) o.userData._mgNo = true; } /* keep: the switch / the set leaving -- not the part's fault */
+  SETM.saved -= G.parts.length - 1; if (!keep) SETM.undone++; S.groups.splice(S.groups.indexOf(G), 1); }
+function smMerge(R, S) { R.updateMatrixWorld(true); const now = performance.now(), byKey = new Map();
+  R.traverse(o => { if (!smCand(o)) { if (!o.userData._mgHid) S.seen.delete(o); return; } /* a part seen hidden (a blink) starts its calm over */ const rel = smRel(R, o, new THREE.Matrix4()), seen = S.seen.get(o);
+    if (!seen || !smSame(seen.rel, rel)) { S.seen.set(o, { rel, t: now }); return; } if (now - seen.t < SETM.calm * 1000) return;
+    const g = o.geometry, sig = Object.keys(g.attributes).sort().join(',') + (g.index ? ':i' : ':n'), k = o.material.uuid + '|' + sig + '|' + (o.castShadow ? 1 : 0) + (o.receiveShadow ? 1 : 0) + '|' + o.renderOrder;
+    let L = byKey.get(k); if (!L) byKey.set(k, L = []); L.push([o, rel]); });
+  for (const L of byKey.values()) { if (L.length < SETM.minN) continue; let geo = null;
+    try { geo = mergeGeometries(L.map(([o, rel]) => { const c = o.geometry.clone(); c.applyMatrix4(rel); return c; }), false); } catch (e) { geo = null; } if (!geo) { for (const [o] of L) o.userData._mgNo = true; continue; }
+    const o0 = L[0][0], M = new THREE.Mesh(geo, o0.material); M.castShadow = o0.castShadow; M.receiveShadow = o0.receiveShadow; M.renderOrder = o0.renderOrder; M.name = 'set merge'; M.userData._mgM = true; M.userData.noFar = true; R.add(M);
+    const G = { mesh: M, parts: L.map(x => x[0]), rel: L.map(x => x[1]), mat: o0.material }; for (const o of G.parts) { o.visible = false; o.userData._mgHid = true; } S.groups.push(G); SETM.merged++; SETM.saved += L.length - 1; } }
+function smCheck(R, S) { R.updateMatrixWorld(true); for (const G of [...S.groups]) { let bad = false;
+    for (let i = 0; i < G.parts.length && !bad; i++) { const o = G.parts[i]; let q = o; while (q && q !== R) q = q.parent; if (!q || o.visible || o.material !== G.mat || !smSame(smRel(R, o, _smR), G.rel[i])) bad = true; }
+    if (bad) smUndo(S, G); } }
+setInterval(() => { try { if (selecting) return;
+    if (!SETM.on) { for (const [R, S] of SETM.sets) { for (const G of [...S.groups]) smUndo(S, G, true); S.seen.clear(); } return; }
+    for (const [R, S] of SETM.sets) { if (R.parent !== scene) { for (const G of [...S.groups]) smUndo(S, G, true); SETM.sets.delete(R); continue; } smCheck(R, S); }
+    for (const R of scene.children) { if (R === GFROOT || (typeof JETV !== 'undefined' && R === JETV.root) || !R.visible || SETM.skipBy.test(R.userData._by || '') || R.isMesh) continue;
+      let S = SETM.sets.get(R); if (!S) { let n = 0; R.traverse(o => { if (o.isMesh && !o.isInstancedMesh) n++; }); if (n < 6) continue; SETM.sets.set(R, S = { seen: new Map(), groups: [] }); } smMerge(R, S); } }
+  catch (e) { console.warn('[setmerge]', e); } }, 1000);
+setTimeout(() => { if (window.JAX) window.JAX.SETM = SETM; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'SET MERGE: ' + (SETM.on ? 'ON (' + SETM.merged + ' merges, ~' + SETM.saved + ' draws saved; ' + SETM.undone + ' undone)' : 'OFF (every part its own draw)'); lb(); setInterval(lb, 3000);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SETM.on = !SETM.on; lb(); try { localStorage.setItem('jax.setm', SETM.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
