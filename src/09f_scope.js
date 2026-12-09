@@ -65,7 +65,7 @@ function scopeTick(dt) { const P = player, gun = scopeGun();
 // the level / the cube, else 300 m out) -- parallax-correct, zero spread
 function scopeShot(dir, muzzle) { const tps = SCOPE.want && SCOPE.src === 'tps'; if (!SCOPE.fire && !tps) return false; SCOPE.fire = false;
   const eye = scopeEye(_scE).clone(), d = scopeDir(new THREE.Vector3()), far = Math.min(300, rayHitD(eye, d, 300)); let hit = far, who = 'world';
-  for (const C of aimCands()) { if (aimGone(C)) continue; const p = C.pt(), t = _scT.copy(p).sub(eye).dot(d); if (t < .5 || t > hit) continue; const off = _scT.copy(eye).addScaledVector(d, t).distanceTo(p); if (off < (C.r || .6) * 1.1) { hit = t; who = C.name; } }
+  for (const C of aimCands(true)) { if (aimGone(C)) continue; const p = C.pt(), t = _scT.copy(p).sub(eye).dot(d); if (t < .5 || t > hit) continue; const off = _scT.copy(eye).addScaledVector(d, t).distanceTo(p); if (off < (C.r || .6) * 1.1) { hit = t; who = C.name; } }
   const at = eye.addScaledVector(d, isFinite(hit) ? hit : 300); dir.copy(at).sub(muzzle).normalize(); SCOPE.last = { d: +(isFinite(hit) ? hit : 300).toFixed(1), who, zoom: scopeZoom() }; return true; }
 // THE CAMERA (the loop, after the frame's own camera): her eye, the scope's line, the narrow lens -- blended in on the tube's ease
 function scopeCam(cam) { const e = scopeE(); if (e <= .001) { if (SCOPE.tm) SCOPE.tm.visible = false; return; }

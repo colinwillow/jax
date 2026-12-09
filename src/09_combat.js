@@ -1273,8 +1273,14 @@ const AIMPRI = { lat: .45, latD: 3, drop: 1.5, near: .9, far: 8, step: .3, dstep
 // AIM TARGETS: ALL / ENEMIES ONLY on PLAYER & MOVES (ENEMIES ONLY = tier 1, no brick scan).
 var AIMSRC; const AIMT = { mode: 'ALL' }; try { if (localStorage.getItem('jax.aimtgt') === 'ENEMIES') AIMT.mode = 'ENEMIES'; } catch (e) {}
 function aimRegister(tier, name, list) { (AIMSRC || (AIMSRC = [])).push({ tier, name, list }); }
-function aimCands() { const out = [], only1 = AIMT.mode === 'ENEMIES';
-  for (const S of AIMSRC || []) { if (only1 && S.tier > 1) continue; try { S.list((pt, r = .6, ref = null) => out.push({ pt, r, ref, tier: S.tier, name: S.name })); } catch (e) {} } return out; }
+/* (Dec 9, his: "I always auto aim up to the crane ... 200-300 yards away ... why am I aiming at that when I'm clearly not trying to shoot at it") the
+   NON-ENEMY RANGE: an objective / prop / structure (tier 2 + 3: the crane's parts + its load, hives, switches, barrels, crates) only joins the list within
+   AIMNE.r m of her (perf AIM: NON-ENEMY RANGE); enemies / bots / heroes (tier 1) keep the full assist range, and every pick below takes a tier-1 target over
+   any of these (never a structure over a real enemy). */
+const AIMNE = { r: (() => { try { return +localStorage.getItem('jax.aimne') || 28; } catch (e) { return 28; } })() };
+function aimCands(far = false) { const out = [], only1 = AIMT.mode === 'ENEMIES', P = player, r2 = far ? 1e12 : AIMNE.r * AIMNE.r;   /* (far: the jet's lock + the sniper scope keep every range) */
+  for (const S of AIMSRC || []) { if (only1 && S.tier > 1) continue; try { S.list((pt, r = .6, ref = null) => { if (S.tier > 1 && P) { const p = pt(); if (!p || p.distanceToSquared(P.pos) > r2) return; } out.push({ pt, r, ref, tier: S.tier, name: S.name }); }); } catch (e) {} } return out; }
+setTimeout(() => { if (typeof perfStep === 'function') perfStep('AIM: NON-ENEMY RANGE (crane / props / objectives, m)', () => AIMNE.r, v => { AIMNE.r = v; try { localStorage.setItem('jax.aimne', v); } catch (e) {} }, 2, 6, 80, v => (+v).toFixed(0) + ' m'); }, 0);
 const aimGone = C => !!C.ref && (C.ref.alive === false || !!C.ref.down || !!C.ref.dead);
 function losClearR(a, b, r) { const d = a.distanceTo(b) - Math.max(ASSIST.near, r + .25); for (let t = .3; t < d; t += ASSIST.step) { _ls.copy(b).sub(a).normalize().multiplyScalar(t).add(a); if (wSolid(_ls)) return false; } return true; }
 setTimeout(() => { /* this file's own: the enemies, the barrels, the breakable props */
@@ -1354,7 +1360,7 @@ function aimPri(from, dir, loc) {
   const t1 = [];
   for (const C of aimCands()) { const pos = L(C.pt()); if (cone(pos, C.tier > 1 ? 1.3 : 1) === null) continue; const d = cone.d, off = cone.off, sc = Math.hypot(d, pos.y - from.y) + off * AIMV.offK; if (!lowerOK(pos, d, C.tier)) continue; if (scrOnly && !onScr(pos)) continue; if (tp != null && Math.abs(Math.atan2(pos.y - from.y, Math.max(d, .3)) - tp) > ATP.win) continue; /* (ATP) only near the thumb's pitch */
     if (C.tier !== 1 && pick[C.tier] && sc >= pick[C.tier].sc) continue; if (seenR(pos, d, C.r)) { const q = { pos, sc, d, off, C }; if (C.tier === 1) { t1.push(q); if (!pick[1] || sc < pick[1].sc) pick[1] = q; } else pick[C.tier] = q; } }
-  { let ch = pick[1] || pick[2] || pick[3]; for (const t of [2, 3]) { const q = pick[t]; if (q && ch && q !== ch && q.d < ch.d && q.off < ch.off) ch = q; } if (ch) { best = ch.pos; ty = ch.pos.y; } XH.tgtC = ch ? ch.C : null; splitPick(ch, t1, from, W); /* (build 821) the pick itself: the release shot's lock */ }
+  { let ch = pick[1] || pick[2] || pick[3]; for (const t of [2, 3]) { const q = pick[t]; if (q && ch && q !== ch && ch.C.tier !== 1 && q.d < ch.d && q.off < ch.off) ch = q; }   /* (Dec 9) a nearer prop never steals from an enemy */ if (ch) { best = ch.pos; ty = ch.pos.y; } XH.tgtC = ch ? ch.C : null; splitPick(ch, t1, from, W); /* (build 821) the pick itself: the release shot's lock */ }
   if (AIMT.mode === 'ENEMIES') { XH.tgt = best ? W(best.clone()) : null; if (best) { const dd = Math.hypot(best.x - from.x, best.z - from.z), h = Math.hypot(dir.x, dir.z) || 1; dir.x /= h; dir.z /= h; dir.y = (ty - from.y) / Math.max(1, dd); dir.normalize(); } return; }
   if (tp != null) { XH.tgt = best ? W(best.clone()) : null; if (best) { const dd = Math.hypot(best.x - from.x, best.z - from.z), h = Math.hypot(dir.x, dir.z) || 1; dir.x /= h; dir.z /= h; dir.y = (ty - from.y) / Math.max(.3, dd); dir.normalize(); } return; } /* (ATP) no brick scan: the thumb's aim */
   // TIER 3: a low brick just under her shot line
@@ -1895,7 +1901,8 @@ function acfPick() { const fr = acfFrame(); if (ACF.pkT === fr) return ACF.pk; A
     const pitch = Math.atan2(dy, Math.max(h, .3)); let sc, up = false;
     if (upMode && pitch > .05) { if (pitch > AA.upMax * Math.PI / 180) continue; sc = dist; up = true; }
     else { _aaT.set(dx, dy, dz).normalize(); const ang = Math.acos(clamp(_aaT.dot(_aaD), -1, 1)); if (ang > AA.cone * Math.PI / 180) continue; sc = ang * 20 + dist * .02; }
-    if (sc < bs && losClearR(from, pt, C.r || .6)) { bs = sc; best = { pt: pt.clone(), C, up, pitch }; } } } finally { if (typeof AIMH !== 'undefined') AIMH.lead = L0; }
+    if (C.tier > 1 && best && best.C.tier === 1) continue; const over = C.tier === 1 && best && best.C.tier > 1;   /* (Dec 9) an enemy always beats a structure */
+    if ((over || sc < bs) && losClearR(from, pt, C.r || .6)) { bs = sc; best = { pt: pt.clone(), C, up, pitch }; } } } finally { if (typeof AIMH !== 'undefined') AIMH.lead = L0; }
   ACF.pk = best; return best; }
 // (his note on 1147: "aiming up and down is too sensitive" in the air) AIR PITCH SENS (AIRP): the pitch moves by the FINGER'S travel (its real screen y:
 // the pad base trails the thumb, so oy + y * PAD_R) x AIRP.sens of the old slope (old: 90 deg per 2 pad radii), from wherever the aim already was (a re-grip
@@ -2359,6 +2366,7 @@ function bulletHit(p, dir, dmg = PISTOL.dmg) {
   if (centiBullet(p, dir, dmg)) return 'robot'; /* (build 329) a centipede segment: a sphere on its true centre, any face (05f) */
   { const SP = padAt(p); if (SP) { padHurt(SP, dmg); return 'block_metal'; } } // (build 171) the sky pads take shots
   { const sfh = typeof sfCargoShot === 'function' ? sfCargoShot(p) : null; if (sfh) return sfh; } /* (Dec 8) the sky freighter's cargo blocks (05u) */
+  { const RC = typeof craneRopeAt === 'function' ? craneRopeAt(p) : null; if (RC) { craneRopeHurt(RC, dmg, p); return 'block_metal'; } } /* (Dec 9) the crane's ROPE first: cut, the crate falls (05c) */
   { const CC = craneAt(p); if (CC) { craneHurt(CC, dmg, p); return 'block_metal'; } } // (build 202) and the crane's parts (05c)
   { const HV = hiveAt(p); if (HV) { hiveHurt(HV, dmg, p.clone()); return 'block_metal'; } } // (build 216) the hive's hubs + beacon (05d)
   for (const K of kasas) if (K.alive) for (const R of K.rocks) if (R.alive && bhnWP(R.m, _t).distanceTo(p) < .42) { kasaHurt(K, dmg, dir.clone(), p.clone()); return 'stone'; }
