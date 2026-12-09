@@ -60,10 +60,23 @@ addEventListener('focus', audioWake); addEventListener('pageshow', audioWake);
 const AUDIOUNL = { ev: '', t: 0, n: 0 };
 /* (1427) iOS: WebAudio follows the RING / SILENT switch unless the page's audio session is 'playback' -- with the switch on silent the whole game is mute
    ('sometimes it does this'). Safari 16.4+: navigator.audioSession.type = 'playback' (set now and again on every unlock). */
-function audioSessionPlay() { try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) {} }
-audioSessionPlay();
+function audioSessionPlay() { try { if (navigator.audioSession && navigator.audioSession.type !== 'playback' && !(AC && AC.state === 'running')) navigator.audioSession.type = 'playback'; } catch (e) {} }
+/* (1430) set ONLY inside a gesture, before the context is created / resumed (not at boot, and never under a running context: a session change there can
+   interrupt it) */
+/* (1430, his live 1429: a crash-recovery boot, playing, NO sound again) THE AUDIO SELF-CHECK: 2 s after any unlock, and after the FIRST touch in play, the
+   sound must be up -- a context 'running' and sounds decoding. If not: audioRestart() ONCE per boot (a new context; AUDCHK.why says what failed). A
+   preloader mute (10 PLOAD.mute) that never got its 'finally' (a hung warm-up: the 12f watchdog skips while it is set) is cleared after AUDCHK.muteMax s. */
+const AUDCHK = { done: false, why: '', firstPlay: false, muteT: 0, muteMax: 10, t: 0 };
+function audioCheck(tag) { clearTimeout(AUDCHK.t); AUDCHK.t = setTimeout(() => { try {
+    const raw = Object.values(SNDRAW).filter(Boolean).length, bad = !AC ? 'no ctx' : AC.state !== 'running' ? 'ctx ' + AC.state : (SNDQ.ok === 0 && raw > 0 && !SNDQ.live) ? 'nothing decoded' : '';
+    if (bad && !AUDCHK.done) { AUDCHK.done = true; AUDCHK.why = tag + ': ' + bad + ' -> restart'; console.warn('[audio]', AUDCHK.why); audioRestart(); }
+    else if (!bad) AUDCHK.why = AUDCHK.why || tag + ': ok'; } catch (e) {} }, 2000); }
+for (const ev of ['pointerdown', 'touchend', 'keydown']) addEventListener(ev, () => { if (AUDCHK.firstPlay || typeof selecting === 'undefined' || selecting) return; AUDCHK.firstPlay = true;
+  try { audioUnlockTry({ type: ev + ' (first in play)' }); } catch (e) {} audioCheck('first touch in play'); }, { capture: true, passive: true });
+setInterval(() => { try { if (typeof PLOAD === 'undefined' || !PLOAD.mute) { AUDCHK.muteT = 0; return; } if (!AUDCHK.muteT) AUDCHK.muteT = performance.now();
+    else if (performance.now() - AUDCHK.muteT > AUDCHK.muteMax * 1000) { try { PLOAD.mute[0].gain.value = PLOAD.mute[1] || VOL; } catch (e) {} if (MASTER) MASTER.gain.value = VOL; PLOAD.mute = null; AUDCHK.muteT = 0; AUDCHK.why = 'preload mute stuck ' + AUDCHK.muteMax + ' s -> cleared'; console.warn('[audio]', AUDCHK.why); } } catch (e) {} }, 1000);
 function audioUnlockTry(e) { audioSessionPlay(); if (AC && AC.state === 'running') { if (!AUDIOUNL.ev) AUDIOUNL.ev = e.type + ' (already)'; return; } AUDIOUNL.n++; try { audio(); } catch (er) {} try { if (AC) { const b = AC.createBuffer(1, 1, 22050), s = AC.createBufferSource(); s.buffer = b; s.connect(AC.destination); s.start(0);
-    const r = AC.resume && AC.resume(); const ok = () => { if (AC.state === 'running' && !AUDIOUNL.ev) { AUDIOUNL.ev = e.type; AUDIOUNL.t = Math.round(performance.now()); audioWake(); } }; if (r && r.then) r.then(ok).catch(() => {}); else ok(); } } catch (er) {} }
+    const r = AC.resume && AC.resume(); const ok = () => { if (AC.state === 'running' && !AUDIOUNL.ev) { AUDIOUNL.ev = e.type; AUDIOUNL.t = Math.round(performance.now()); audioWake(); } }; audioCheck('unlock ' + e.type); if (r && r.then) r.then(ok).catch(() => {}); else ok(); } } catch (er) {} }
 for (const ev of ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'click', 'keydown']) addEventListener(ev, audioUnlockTry, { capture: true, passive: true });
 // RECORDED sounds (audio/, CC0 -- audio/CREDITS.txt): fetched at boot, decoded once the audio unlocks; a synth stands in until then
 const SND = {}, SNDRAW = {};
@@ -624,7 +637,7 @@ function sfxAR(k) { let ac; try { ac = audio(); } catch (e) { return false; } if
   else if (k === 'jam') { nz(0, 380, .8, .5, .12, 'lowpass'); tone(0, 140, .34, .16, 'sine', 70); nz(.004, 620, 4, .22, .07); nz(.09, 300, .9, .2, .07, 'lowpass'); nz(.15, 260, .9, .14, .06, 'lowpass'); }
   else { nz(0, 3400, 4, .2, .009); nz(.035, 2600, 4, .15, .01); tone(.035, 180, .08, .04); }
   return true; }
-setTimeout(() => { if (window.JAX) window.JAX.oscg = OSCG; if (window.JAX) window.JAX.audioinfo = () => ({ ac: AC && AC.state, sr: AC && AC.sampleRate, master: MASTER && MASTER.gain.value, snd: Object.keys(SND).length, raw: Object.values(SNDRAW).filter(Boolean).length, q: SNDQ }); if (window.JAX) window.JAX.audioRestart = audioRestart; if (window.JAX) window.JAX.rktfull = rktFull; if (window.JAX) window.JAX.arsfx = sfxAR; if (window.JAX) window.JAX.cardsnd = { sfxCard, CARDSND }; if (window.JAX) window.JAX.tosssnd = { sfxToss, TOSSND }; }, 0); /* debug */
+setTimeout(() => { if (window.JAX) window.JAX.oscg = OSCG; if (window.JAX) window.JAX.audioinfo = () => ({ ac: AC && AC.state, sr: AC && AC.sampleRate, master: MASTER && MASTER.gain.value, snd: Object.keys(SND).length, raw: Object.values(SNDRAW).filter(Boolean).length, q: SNDQ, chk: AUDCHK, unl: AUDIOUNL.ev, sess: navigator.audioSession ? navigator.audioSession.type : 'n/a' }); if (window.JAX) window.JAX.audioRestart = audioRestart; if (window.JAX) window.JAX.rktfull = rktFull; if (window.JAX) window.JAX.arsfx = sfxAR; if (window.JAX) window.JAX.cardsnd = { sfxCard, CARDSND }; if (window.JAX) window.JAX.tosssnd = { sfxToss, TOSSND }; }, 0); /* debug */
 // TITLE GUN TOSS SOUNDS (his: the hero flips the pistol from one hand to the other between menu steps, 08 TGA.toss): sfxToss('throw', T) = a light SWOOSH
 // as the gun leaves the hand (band noise sweeping up then down; level + pitch with the toss: T = its time, ~.75 s); sfxToss('catch') = a crisp gun-into-PALM
 // smack (a short bright noise slap + a small body thump), a metallic CLICK-settle ~45 ms later as the fingers close (two filtered ticks + a tiny ping), and a
