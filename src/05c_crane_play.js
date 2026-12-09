@@ -20,7 +20,14 @@
 //    from CR.rain.h above its home in turn, lowest first, lands with a clank + dust, then the crane resumes its cycle.
 //  * THE SANDBOX: ?sb=crane builds one beside her start (base CR.sb), a tower stub + sky bridge to show where it plugs into the city.
 // Debug: JAX.crane = { C, info(), hurt(name, dmg), boom(name), tp(where) }.
-const CR = { h: 26, jib: 26, hp: { load: 8 }, blast: 6, melee: 2,
+/* (Dec 9, his: "rethink how it breaks ... he doesn't want the whole crane toppling") THE CRANE STAYS STANDING (CR.solid): the mast, slew, jib, cab,
+   trolley + hook spark and clang under fire but never break, never fall, never rain back. THE ROPE is the target: the slings (hook -> container) +
+   the cable over them take CR.rope hits (a rocket's blast next to it cuts it at once); cut, the CONTAINER falls (its real tumble, its riding tiles
+   with it the whole way down), smashes on impact (block debris, a slam), and is gone. THE RESPAWN IS MECHANICAL: CR.sup.wait s later a fresh crate
+   rises out of the LIFT PAD under the pickup (CR.sup.rise s, eased, a clank), and the crane, still running its cycle with the empty hook, lowers
+   onto it at the pickup, the slings clip on, and it lifts it away. Colliders = what is drawn: the crate's tiles follow it hanging, falling, rising.
+   (The collapse / rain-back code below is kept but only runs with CR.solid off.) */
+const CR = { solid: true, rope: 3, sup: { wait: 4, rise: 2.6 }, h: 26, jib: 26, hp: { load: 8 }, blast: 6, melee: 2,
   back: 12, chunkBack: 22, rain: { h: 16, fall: .7, gap: .35 }, sleep: 160, swingK: .35, restK: 6, lenMin: 2.2, wait: 3.5,
   slewV: .3, trolV: 2.2, hoistV: 2.6, tile: 1.2, ledge: { w: 1.8, d: 1.3, th: .35, first: 2.2, step: 3.3 }, gemBack: 45,
   sb: { base: [-20, -40], pick: [-12, -36], tower: [-36, -30, 6, 14], far: [-36, -9, 5] } };
@@ -50,6 +57,10 @@ function craneMake(x, z, o = {}) {
   const load = new THREE.Group(); load.name = 'load'; const lb = new THREE.Mesh(craneLoadGeo.box, SKYM.deck); lb.castShadow = lb.receiveShadow = true; load.add(lb);
   for (const zz of [-1.05, 1.05]) for (const yy of [-.55, .55]) { const b = new THREE.Mesh(craneLoadGeo.band, SKYM.rim); b.position.set(0, yy, zz); load.add(b); }
   const hb = craneLocalBox(C.hook, new Set(), new THREE.Box3()); C.hookHalf = -hb.min.y; load.position.y = hb.min.y - .7; C.hook.add(load); C.load = load; C.loadH = 1.25;
+  { const sg = new THREE.Group(); sg.name = 'sling'; const hy = hb.min.y + .03, ty = load.position.y + .62, rm = C.cable.material || SKYM.rim;
+    for (const [sx, sz] of [[-.5, -1.02], [.5, -1.02], [-.5, 1.02], [.5, 1.02]]) { const a = new THREE.Vector3(0, hy, 0), b = new THREE.Vector3(sx, ty, sz), d = b.clone().sub(a), m = new THREE.Mesh(craneLedgeGeo, rm);
+      m.scale.set(.035, d.length(), .035); m.position.copy(a).add(b).multiplyScalar(.5); m.quaternion.setFromUnitVectors(CUP, d.normalize()); m.castShadow = true; sg.add(m); }
+    C.hook.add(sg); C.sling = sg; C.slingTop = ty; C.ropeHp = CR.rope; }
   // chunks: the look's list (its HP) + our container
   const list = [...(g.userData.chunks || []), { m: load, hp: CR.hp.load }], skip = new Set([...list.map(c => c.m), C.cable]);
   for (const { m, hp } of list) { const ch = { m, name: m.name, hp0: CR.hp[m.name] ?? hp ?? 8, hp: 0, dead: false, box: craneLocalBox(m, skip, new THREE.Box3()), inv: new THREE.Matrix4(), jolt: 0,
@@ -95,14 +106,23 @@ function craneMake(x, z, o = {}) {
 // the working cycle: pickup (ground) <-> drop-off (a roof), both as world points
 function craneProgram(C, A, B) { const pol = p => { const dx = p[0] - C.base.x, dz = p[1] - C.base.z; return [Math.atan2(dx, dz), Math.max(4, Math.min((C.jibZ ? C.jibZ[1] : CR.jib) - 2.5, Math.hypot(dx, dz)))]; };
   const [aA, rA] = pol(A), [aB, rB] = pol(B), mid = (rA + rB) / 2;
-  C.legs = [{ k: 'slew', to: aA }, { k: 'trol', to: rA }, { k: 'drop' }, { k: 'wait', dur: CR.wait }, { k: 'lift' }, { k: 'trol', to: mid }, { k: 'wait', dur: 1 },
-    { k: 'slew', to: aB }, { k: 'trol', to: rB }, { k: 'drop' }, { k: 'wait', dur: CR.wait }, { k: 'lift' }, { k: 'trol', to: mid }, { k: 'wait', dur: 1.5 }]; C.leg = -1; craneNextLeg(C); }
+  C.legs = [{ k: 'slew', to: aA }, { k: 'trol', to: rA }, { k: 'drop', at: 'A' }, { k: 'wait', dur: CR.wait, at: 'A' }, { k: 'lift' }, { k: 'trol', to: mid }, { k: 'wait', dur: 1 },
+    { k: 'slew', to: aB }, { k: 'trol', to: rB }, { k: 'drop' }, { k: 'wait', dur: CR.wait }, { k: 'lift' }, { k: 'trol', to: mid }, { k: 'wait', dur: 1.5 }]; cranePad(C, aA, rA); C.leg = -1; craneNextLeg(C); }
+/* THE LIFT PAD under the pickup: a hazard-striped slab with a dark shaft hatch; the fresh crate rises out of it (CR.sup) */
+let _crPadMat = null;
+function cranePad(C, a, r) { const x = C.base.x + Math.sin(a) * r, z = C.base.z + Math.cos(a) * r, y = groundUnder(x, z, C.base.y + 4); C.pad = new THREE.Vector3(x, y, z); C.padYaw = a;
+  if (!_crPadMat) { const c = document.createElement('canvas'); c.width = 128; c.height = 192; const g = c.getContext('2d'); g.fillStyle = '#e0a21e'; g.fillRect(0, 0, 128, 192); g.fillStyle = '#1b1a20';
+      for (let k = -192; k < 192; k += 28) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k + 14, 0); g.lineTo(k + 14 + 192, 192); g.lineTo(k + 192, 192); g.fill(); }
+      g.fillStyle = '#121117'; g.fillRect(16, 16, 96, 160); g.strokeStyle = '#3a3846'; g.lineWidth = 3; g.strokeRect(22, 22, 84, 148); g.beginPath(); g.moveTo(64, 22); g.lineTo(64, 170); g.stroke();
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; _crPadMat = new THREE.MeshStandardMaterial({ map: t, roughness: .8, metalness: .3 }); }
+  const m = new THREE.Mesh(craneLedgeGeo, _crPadMat); m.scale.set(1.9, .05, 3.0); m.position.set(x, y + .025, z); m.rotation.y = a; m.receiveShadow = true; scene.add(m); C.padM = m; }
 function craneNextLeg(C) { C.leg = (C.leg + 1) % C.legs.length; const L = C.legs[C.leg]; C.legT = 0; L.from = L.k === 'slew' ? C.ang : L.k === 'trol' ? C.r : C.len;
   if (L.k === 'slew') { let d = L.to - C.ang; d = Math.atan2(Math.sin(d), Math.cos(d)); L.tgt = C.ang + d; L.dur = Math.max(2.5, Math.abs(d) / CR.slewV); }
   else if (L.k === 'trol') { L.tgt = L.to; L.dur = Math.max(2, Math.abs(L.to - C.r) / CR.trolV); }
   else if (L.k === 'drop' || L.k === 'lift') { let tgt = CR.lenMin;
     if (L.k === 'drop') { const T = C.trolley.getWorldPosition(_cv), live = C.load.visible && C.load.parent === C.hook, low = T.y - C.len - C.hookHalf - (live ? C.loadH + .1 : 0);
-      tgt = T.y - groundUnder(T.x, T.z, low - .05) - C.hookHalf - (live ? C.loadH + .1 : 0) - .02; }
+      tgt = T.y - groundUnder(T.x, T.z, low - .05) - C.hookHalf - (live ? C.loadH + .1 : 0) - .02;
+      if (!live && L.at === 'A' && C.sup && C.sup.st !== 'ready' && C.pad) tgt = T.y - (C.pad.y + C.loadH + 1.6) - C.hookHalf; }   /* (an empty hook waits over a crate still coming up) */
     L.tgt = Math.max(CR.lenMin, tgt); L.dur = Math.max(1.5, Math.abs(L.tgt - C.len) / CR.hoistV); }
   else L.tgt = L.from; }
 function craneSandbox() { if (CR.sbDone) return; CR.sbDone = true; if (!/[?&]sb=crane\b/.test(location.search)) return; const S = CR.sb, cur = CUR; CUR = null;
@@ -119,7 +139,7 @@ function craneTick(dt) { if (selecting) return; craneSandbox(); const P = player
     // she rides: on top of one of our tiles = keep her position in that part's frame
     C.rideT = null; if (P.grounded && C.state === 'run') for (const T of C.tiles) { if (!T.on || !T.moving) continue; const s = T.st;
       if (Math.abs(P.pos.y - s.max.y) < .15 && P.pos.x > s.min.x - .1 && P.pos.x < s.max.x + .1 && P.pos.z > s.min.z - .1 && P.pos.z < s.max.z + .1) { C.rideT = T; T.obj.worldToLocal(C.rideL.copy(P.pos)); break; } }
-    if (C.state === 'run') craneRun(C, dt); else if (C.state === 'down') { C.t -= dt; if (C.t <= 0) craneRebuild(C); } else if (C.state === 'rebuild') craneRain(C, dt);
+    if (C.state === 'run') { craneRun(C, dt); craneSupply(C, dt); } else if (C.state === 'down') { C.t -= dt; if (C.t <= 0) craneRebuild(C); } else if (C.state === 'rebuild') craneRain(C, dt);
     if (C.fall.length || C.state === 'fall') craneFall(C, dt);
     // single chunks coming back on their own
     if (C.state === 'run') for (const ch of C.chunks) if (ch.dead && ch.back > 0 && (ch.back -= dt) <= 0) { if (ch.name === 'load' && (C.by('hook')?.dead || C.by('trolley_body')?.dead)) { ch.back = .5; continue; } ch.back = -1; craneChunkRain(ch); }
@@ -147,6 +167,7 @@ function craneTick(dt) { if (selecting) return; craneSandbox(); const P = player
 function craneRun(C, dt) {
   const L = C.legs[C.leg]; C.legT += dt; const u = Math.min(1, C.legT / (L.dur || 1)), e = u * u * (3 - 2 * u);
   if (L.k === 'slew') C.ang = L.from + (L.tgt - L.from) * e; else if (L.k === 'trol') C.r = L.from + (L.tgt - L.from) * e; else if (L.k === 'drop' || L.k === 'lift') C.len = L.from + (L.tgt - L.from) * e;
+  if (L.k === 'wait' && L.at === 'A' && C.sup && C.sup.st === 'ready' && C.load.parent !== C.hook && u > .3) craneHookOn(C);
   if (u >= 1) craneNextLeg(C);
   C.slew.rotation.y = C.ang; C.trolley.position.z = C.r;
   // the hook: a damped pendulum under the trolley (position-based: gravity, then the cable length as a constraint)
@@ -164,10 +185,30 @@ function craneRun(C, dt) {
 function craneAt(p, pad = 0) { for (const C of cranes) { if (!C.awake || C.state !== 'run' || Math.abs(p.x - C.base.x) > 60 || Math.abs(p.z - C.base.z) > 60) continue;
     for (const ch of C.chunks) { if (ch.dead || ch.drop >= 0 || !ch.m.visible) continue; _cu.copy(p).applyMatrix4(ch.inv); const b = ch.box;
       if (_cu.x > b.min.x - pad && _cu.x < b.max.x + pad && _cu.y > b.min.y - pad && _cu.y < b.max.y + pad && _cu.z > b.min.z - pad && _cu.z < b.max.z + pad) return ch; } } return null; }
-function craneHurt(ch, dmg, p) { const C = ch.crane; if (ch.dead || C.state !== 'run') return; ch.hp -= dmg; ch.jolt = .12;
+function craneHurt(ch, dmg, p) { const C = ch.crane; if (ch.dead || C.state !== 'run') return; if (!CR.solid) { ch.hp -= dmg; ch.jolt = .12; }
   for (let q = 0; q < 5; q++) spark(p, new THREE.Vector3(rand(-4, 4), rand(1, 5), rand(-4, 4)), rand(.2, .4), rand(.25, .45), q < 3 ? q : 12 + (q % 4), [2, 1.3, .5], { drag: 3 });
-  sfxSet('imp_metal', .5, .85, 1.1); if (ch.hp <= 0) craneBreak(ch); }
-function craneBlast(p, R) { for (const C of cranes) { if (C.state !== 'run' || !C.awake) continue;
+  sfxSet('imp_metal', .5, .85, 1.1); if (CR.solid) { if (ch.name === 'load' && C.load.parent === C.hook) C.Hv.add(_cv.set(rand(-.6, .6), 0, rand(-.6, .6))); return; } if (ch.hp <= 0) craneBreak(ch); }   /* (solid: a hit on the hanging crate only rocks it) */
+/* THE ROPE: the cable from the trolley down to the hook + the slings down to the crate -- a 0.32 m capsule round that line (bullets step 0.2 m) */
+const _crA = new THREE.Vector3(), _crB = new THREE.Vector3(), _crP = new THREE.Vector3();
+function craneRopeSeg(C) { C.trolley.localToWorld(_crA.set(0, C.cable0, 0)); _crB.set(0, C.slingTop, 0); C.hook.localToWorld(_crB); return C; }
+function craneRopeD(p) { const ab = _crP.subVectors(_crB, _crA), t = clamp(_cu.subVectors(p, _crA).dot(ab) / Math.max(1e-6, ab.lengthSq()), 0, 1); return _cu.copy(_crA).addScaledVector(ab, t).distanceTo(p); }
+function craneRopeLive(C) { return CR.solid && C.awake && C.state === 'run' && C.load.parent === C.hook && C.sling && C.sling.visible && C.by('load') && !C.by('load').dead; }
+function craneRopeAt(p, r = .32) { for (const C of cranes) { if (!craneRopeLive(C) || Math.abs(p.x - C.base.x) > 60 || Math.abs(p.z - C.base.z) > 60) continue; craneRopeSeg(C); if (craneRopeD(p) < r) return C; } return null; }
+function craneRopeHurt(C, dmg, p) { for (let q = 0; q < 4; q++) spark(p, new THREE.Vector3(rand(-3, 3), rand(0, 3), rand(-3, 3)), rand(.12, .25), rand(.2, .35), q, [2, 1.5, .6], { drag: 3 });
+  sfxSet('imp_metal', .35, 1.4, 1.7); C.Hv.add(_cv.set(rand(-.8, .8), 0, rand(-.8, .8))); C.ropeHp -= Math.max(.5, dmg); if (C.ropeHp <= 0) craneCut(C); }
+function craneCut(C) { if (!craneRopeLive(C)) return; craneRopeSeg(C); const p = _crB.clone(); C.sling.visible = false; C.cuts = (C.cuts || 0) + 1;
+  for (let q = 0; q < 6; q++) spawnDebris(p.x + rand(-.4, .4), p.y + rand(-.2, .3), p.z + rand(-.6, .6), rand(-3, 3), rand(1, 4), rand(-3, 3), 0x2a2622, rand(.08, .16), rand(1.5, 3), 10);   /* (the snapped sling ends) */
+  sfxSet('clang', .7, 1.5, 1.8); sfxSet('imp_metal', .6, .6, .7); craneDropLoad(C); }
+/* the fresh crate: out of the lift pad, eased up with a settle; then it waits for the hook */
+function craneSupply(C, dt) { const S = C.sup; if (!S || !C.pad) return; const ld = C.by('load'); if (!ld) return;
+  if (S.st === 'wait') { if ((S.t -= dt) > 0) return; S.st = 'rise'; S.t = 0; if (C.load.parent !== scene) scene.attach(C.load); C.load.rotation.set(0, C.padYaw, 0); C.load.visible = true; ld.dead = false; ld.drop = -1;
+    C.load.position.set(C.pad.x, C.pad.y - C.loadH / 2 - .1, C.pad.z); for (const T of C.tiles) if (T.ch === ld) craneTileOn(T, true); sfxSet('clang', .4, .55, .65); }
+  if (S.st === 'rise') { S.t += dt; const u = Math.min(1, S.t / CR.sup.rise), c1 = 1.4, e = 1 + (c1 + 1) * Math.pow(u - 1, 3) + c1 * Math.pow(u - 1, 2);
+    C.load.position.y = C.pad.y + .05 + C.loadH / 2 - (1 - e) * (C.loadH + .15); if (u >= 1) { S.st = 'ready'; C.load.position.y = C.pad.y + .05 + C.loadH / 2; sfxSet('clang', .5, .9, 1); shake = Math.max(shake, .04); } } }
+function craneHookOn(C) { const ld = C.by('load'); craneRopeSeg(C); const top = _cv.set(C.load.position.x, C.load.position.y + C.loadH / 2, C.load.position.z); C.hook.getWorldPosition(_cw);
+  if (Math.hypot(_cw.x - top.x, _cw.z - top.z) > 1.4 || Math.abs(_cw.y - C.hookHalf - top.y) > 1.2) return;   /* (not over it yet) */
+  C.hook.add(C.load); C.load.position.copy(ld.pos); C.load.quaternion.copy(ld.quat); C.sling.visible = true; C.ropeHp = CR.rope; C.sup = null; ld.hp = ld.hp0; sfxSet('clang', .6, 1.1, 1.25); }
+function craneBlast(p, R) { for (const C of cranes) { if (C.state !== 'run' || !C.awake) continue; if (CR.solid) { if (craneRopeLive(C)) { craneRopeSeg(C); if (craneRopeD(p) < R + .5) craneCut(C); } continue; }
     for (const ch of C.chunks) { if (ch.dead || ch.drop >= 0) continue; _cu.copy(p).applyMatrix4(ch.inv); ch.box.clampPoint(_cu, _cw); if (_cu.distanceTo(_cw) < R + .4) craneHurt(ch, CR.blast, ch.m.localToWorld(_cw.clone())); } } }
 // debris along a part's world box, in its colour
 function craneDebris(ch, n, burst = 1) { const b = ch.box; for (let q = 0; q < n; q++) { _cv.set(rand(b.min.x, b.max.x), rand(b.min.y, b.max.y), rand(b.min.z, b.max.z)); ch.m.localToWorld(_cv);
@@ -201,9 +242,11 @@ function craneFall(C, dt) { let live = 0;
   if (C.state === 'fall' && !C.fall.length) { C.state = 'down'; C.t = CR.back; } }
 function craneCrash(C, F) { let n = 0;
   for (const ch of F.chs) { if (ch.dead) continue; const big = /^(mast_|jib_|cjib|counter)/.test(ch.name);
-    craneDebris(ch, big ? 34 : 12, 1.4); if (big || F.kind === 'load') { const b = ch.box; for (const f of [.25, .75]) { _cv.set(0, 0, 0).lerpVectors(b.min, b.max, f); ch.m.localToWorld(_cv); if (n++ < 4) explode(_cv.clone(), 2.4, 1, .6, false, 'boom'); } }
+    craneDebris(ch, big ? 34 : F.kind === 'load' ? 26 : 12, 1.4); if (F.kind === 'load' && CR.solid) { const b = ch.box; _cv.set(0, 0, 0).lerpVectors(b.min, b.max, .5); ch.m.localToWorld(_cv); explode(_cv.clone(), 1.8, .8, .5, false, 'boom');
+      for (let q = 0; q < 12; q++) puff(_cv, new THREE.Vector3(rand(-3, 3), rand(0, 1.5), rand(-3, 3)), rand(.6, 1), .35, 1.4, 0xcfc4b0, 0x8a8174, false, .6, 3); }
+    else if (big || F.kind === 'load') { const b = ch.box; for (const f of [.25, .75]) { _cv.set(0, 0, 0).lerpVectors(b.min, b.max, f); ch.m.localToWorld(_cv); if (n++ < 4) explode(_cv.clone(), 2.4, 1, .6, false, 'boom'); } }
     craneHide(ch); }
-  if (F.kind === 'load') { F.chs[0].back = CR.chunkBack; sfxSet('crash', .9, .8, .95); shake = Math.max(shake, .3); return; }
+  if (F.kind === 'load') { if (CR.solid) { F.chs[0].back = -1; C.sup = { st: 'wait', t: CR.sup.wait }; } else F.chs[0].back = CR.chunkBack; sfxSet('crash', .9, .8, .95); sfxSet('slam', .6, .8, .9); shake = Math.max(shake, .3); return; }
   C.cable.visible = false; shake = Math.max(shake, .9); sfxSet('slam', .9, .55, .65); sfxSet('crash', 1, .55, .7); }
 // ---- regeneration: everything back to its home transform, hidden, then the parts rain in lowest first
 function craneRebuild(C) { for (const T of C.tiles) craneTileOn(T, false); { const hk = C.by('hook'); if (hk) hk.pos.set(0, C.cable0 - CR.lenMin, 0); }
@@ -226,5 +269,6 @@ function craneRain(C, dt) { C.t -= dt; if (C.t <= 0 && C.queue.length) { craneCh
   if (!busy) { C.state = 'run'; for (const T of C.tiles) if (!T.ch) craneTileOn(T, true); if (C.gem) { C.gem.visible = true; C.gemT = 0; } C.leg = -1; craneNextLeg(C); } }
 // (build 742) the AIM TARGETS (09 aimRegister): a running crane's breakable parts are objectives
 setTimeout(() => aimRegister(2, 'crane', add => { for (const C of cranes) { if (!C.awake || C.state !== 'run') continue;
+  if (CR.solid) { if (craneRopeLive(C)) add(() => { craneRopeSeg(C); return _crA.clone().lerp(_crB, .82); }, .3, null); continue; }   /* (Dec 9) solid: the ROPE is its only target (+ 09's non-enemy range) */
   for (const ch of C.chunks) { if (ch.dead || ch.drop >= 0 || !ch.m.visible) continue; const sz = ch.box.getSize(new THREE.Vector3());
     add(() => ch.box.getCenter(new THREE.Vector3()).applyMatrix4(ch.m.matrixWorld), Math.min(1.5, Math.max(sz.x, sz.y, sz.z) * .5), ch); } } }), 0);
