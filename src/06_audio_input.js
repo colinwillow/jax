@@ -1033,6 +1033,7 @@ function hudAt(x, y) { for (const el of document.querySelectorAll(HUDSEL)) { con
 function onDown(e) {
   audio();
   if (selecting) return;
+  if (faDown(e)) return; /* (FREE 3D AIM) a touch on the FIRE button */
   if (e.pointerType !== 'mouse' && e.isTrusted) { const h = hudAt(e.clientX, e.clientY);
     if (h) { TDBG.hud++; TDBG.last = 'HUD ' + (h.id || h.className); HUDFWD.set(e.pointerId, h); h.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: e.pointerId, pointerType: e.pointerType, isPrimary: e.isPrimary, clientX: e.clientX, clientY: e.clientY })); return; } }
   if (e.pointerType === 'mouse') return;
@@ -1045,11 +1046,12 @@ function onDown(e) {
   const p = pads[side];
   if (p.id !== null) { TDBG.drop++; TDBG.last = 'DROPPED (both sticks busy)'; return; }
   TDBG.down++; TDBG.last = 'stick ' + side + (e.isPrimary ? ' (primary)' : '');
-  p.djDone = false; p.holdOK = false; p.boots = 0; p.id = e.pointerId; p.ox = e.clientX; p.oy = e.clientY; p.x = p.y = 0; p.t0 = performance.now(); p.max = 0; p.trav = 0; p.pend = null; p.hist = [{ x: 0, y: 0, t: p.t0 }]; p.outT = 0; p.air = !player.grounded;
+  p.djDone = false; p.holdOK = false; p.boots = 0; p.id = e.pointerId; p.ox = e.clientX; p.oy = e.clientY; p.cx = e.clientX; p.cy = e.clientY; p.x = p.y = 0; p.t0 = performance.now(); p.max = 0; p.trav = 0; p.pend = null; p.hist = [{ x: 0, y: 0, t: p.t0 }]; p.outT = 0; p.air = !player.grounded;
   padShow(p); padKnob(p);
   cv.setPointerCapture?.(e.pointerId);
 }
 function onMove(e) {
+  if (faMove(e)) return;
   for (const p of Object.values(pads)) {
     if (p.id !== e.pointerId) continue;
     let dx = (e.clientX - p.ox) / PAD_R, dy = (e.clientY - p.oy) / PAD_R;
@@ -1057,7 +1059,7 @@ function onMove(e) {
     if (l > 1) { // the base trails the thumb so the pad never runs out
       p.ox += (dx / l) * (l - 1) * PAD_R; p.oy += (dy / l) * (l - 1) * PAD_R; dx /= l; dy /= l; padShow(p);
     }
-    p.x = dx; p.y = dy; p.max = Math.max(p.max, Math.hypot(dx, dy)); p.trav = Math.max(p.trav, Math.hypot(dx, dy));
+    p.cx = e.clientX; p.cy = e.clientY; p.x = dx; p.y = dy; p.max = Math.max(p.max, Math.hypot(dx, dy)); p.trav = Math.max(p.trav, Math.hypot(dx, dy));
     const now = performance.now();
     p.hist.push({ x: dx, y: dy, t: now });
     while (p.hist.length > 1 && now - p.hist[0].t > FLICK.within * 1000) p.hist.shift();
@@ -1067,6 +1069,7 @@ function onMove(e) {
   }
 }
 function onUp(e) {
+  if (faUp(e)) return;
   { const h = HUDFWD.get(e.pointerId); if (h) { HUDFWD.delete(e.pointerId); if (e.target !== h && !h.contains(e.target)) h.dispatchEvent(new PointerEvent(e.type, { bubbles: true, cancelable: true, pointerId: e.pointerId, pointerType: e.pointerType, isPrimary: e.isPrimary, clientX: e.clientX, clientY: e.clientY })); return; } }
   for (const [side, p] of Object.entries(pads)) {
     if (p.id !== e.pointerId) continue;
@@ -1118,6 +1121,47 @@ document.getElementById('reset').addEventListener('click', () => buildLevel());
 //                 LB = sprint, RB = quick grenade, slide R3 (running), down shot LT+RT in the air... d-pad left / right = weapons too
 const TPS = { on: false, pad: false, lock: false, pitch: .18, sensX: .0026, sensY: .0022, padX: 2.6, padY: 1.8, dist: 4.6, side: .62, hgt: 1.55, aimD: 30 };
 const xhair = document.createElement('div'); xhair.id = 'xhair'; document.body.appendChild(xhair);
+// ---------------------------------------------------------------- FREE 3D AIM (his, Dec 9: 'genuine 3-D aim, on a switch, so I can compare its feel'). AIM MODE: CLASSIC (the
+// Geometry-Wars right stick + vertical assist, default) / FREE 3D = the TPS mode (the mouse / pad's over-the-shoulder camera, the screen-centre aim, XS spread)
+// on TOUCH:
+//   * the RIGHT PAD DRAGS THE CAMERA (yaw + pitch, FA.sens px -> rad); a TAP is still the jump; a FLICK (FLICK.at of the pad in FLICK.within s, read on the
+//     release) is still the melee / slide / slam -- and the camera the flick dragged is PUT BACK to where that touch began (so a swipe never turns the view);
+//   * the FIRE BUTTON (right side, above the pad): held = firing (each gun's own rate: autos stream, semis repeat at their rate); a thumb on it DRAGS the aim too;
+//   * ASSIST: only friction -- the drag is slowed x (1 - FA.assist) while the reticle sits on a target (XH.tgt); no snap, no vertical lock;
+//   * the RETICLE: four crisp ticks round the centre, opened by the live spread (XS.cur, rad -> px by the camera's fov);
+//   * the right pad's own aim / fire / down shot / slam-charge hold are off (the charge: V / R3 / the pad's hold in CLASSIC only).
+// Perf PLAYER & MOVES: AIM MODE, FREE AIM ASSIST, FREE AIM SPEED, FLICK SPEED. Movement / the left pad unchanged.
+const FA = { mode: (() => { try { return localStorage.getItem('jax.aim3d') === 'FREE3D' ? 'FREE3D' : 'CLASSIC'; } catch (e) { return 'CLASSIC'; } })(),
+  assist: (() => { try { const v = parseFloat(localStorage.getItem('jax.aim3dAssist')); return v >= 0 && v <= 1 ? v : .3; } catch (e) { return .3; } })(),
+  speed: (() => { try { const v = parseFloat(localStorage.getItem('jax.aim3dSpeed')); return v >= .3 && v <= 3 ? v : 1; } catch (e) { return 1; } })(),
+  sensX: .0048, sensY: .0036, restoreT: .4, fire: false, fid: null, flx: 0, fly: 0, fdx: 0, fdy: 0, gid: null, g0: null, gt0: 0, lx: 0, ly: 0, n: { swipe: 0, drag: 0, fire: 0 } };
+const faOn = () => FA.mode === 'FREE3D' && !selecting && !TPS.lock && !TPS.pad;
+const faBtn = document.createElement('div'); faBtn.id = 'fa3fire'; faBtn.textContent = 'FIRE';
+faBtn.style.cssText = 'position:fixed;right:calc(env(safe-area-inset-right) + 6vw);bottom:calc(env(safe-area-inset-bottom) + 33vh);width:78px;height:78px;margin:0;border-radius:50%;border:2px solid rgba(255,255,255,.75);background:rgba(255,58,210,.22);color:#fff;font:700 13px system-ui,sans-serif;letter-spacing:.12em;display:none;align-items:center;justify-content:center;z-index:5;pointer-events:none;user-select:none;-webkit-user-select:none;touch-action:none';
+document.body.appendChild(faBtn);
+const faRet = document.createElement('div'); faRet.id = 'fa3ret'; faRet.style.cssText = 'position:fixed;left:50%;top:50%;width:0;height:0;z-index:4;pointer-events:none;display:none';
+faRet.innerHTML = ['0', '90', '180', '270'].map(a => `<i style="position:absolute;left:-1px;top:-14px;width:2px;height:7px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.55);transform:rotate(${a}deg) translateY(var(--g,-4px));transform-origin:1px 14px"></i>`).join('') + '<i style="position:absolute;left:-1.5px;top:-1.5px;width:3px;height:3px;background:#fff;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.55)"></i>';
+document.body.appendChild(faRet);
+function faInBtn(x, y) { if (!faOn() || faBtn.style.display === 'none') return false; const r = faBtn.getBoundingClientRect(), cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2; return Math.hypot(x - cx, y - cy) < r.width / 2 + 14; }
+function faDown(e) { if (e.pointerType === 'mouse' || FA.fid !== null || !faInBtn(e.clientX, e.clientY)) return false; FA.fid = e.pointerId; FA.fire = true; FA.flx = e.clientX; FA.fly = e.clientY; FA.n.fire++;
+  faBtn.style.background = 'rgba(255,58,210,.55)'; try { cv.setPointerCapture?.(e.pointerId); } catch (er) {} return true; }
+function faMove(e) { if (e.pointerId !== FA.fid) return false; FA.fdx += e.clientX - FA.flx; FA.fdy += e.clientY - FA.fly; FA.flx = e.clientX; FA.fly = e.clientY; return true; }
+function faUp(e) { if (e.pointerId !== FA.fid) return false; FA.fid = null; FA.fire = false; faBtn.style.background = 'rgba(255,58,210,.22)'; return true; }
+function faRead(now) { const on = faOn(); faBtn.style.display = on ? 'flex' : 'none'; faRet.style.display = on ? 'block' : 'none'; if (!on) { FA.fire = false; FA.fid = null; FA.g0 = null; return; }
+  const R = pads.R; let dx = 0, dy = 0;
+  if (R.id !== null) { if (FA.gid !== R.id) { FA.gid = R.id; FA.g0 = [camYaw, TPS.pitch]; FA.gt0 = now; FA.lx = R.cx ?? R.ox; FA.ly = R.cy ?? R.oy; } dx += (R.cx ?? FA.lx) - FA.lx; dy += (R.cy ?? FA.ly) - FA.ly; FA.lx = R.cx ?? FA.lx; FA.ly = R.cy ?? FA.ly; }
+  else { if (FA.g0) FA.dbg = { sw: !!(input.swing || input.slide || input.slam), age: Math.round(now - FA.gt0) }; if (FA.g0 && (input.swing || input.slide || input.slam) && now - FA.gt0 < FA.restoreT * 1000) { camYaw = FA.g0[0]; TPS.pitch = FA.g0[1]; FA.n.swipe++; } FA.g0 = null; FA.gid = null; }
+  dx += FA.fdx; dy += FA.fdy; FA.fdx = FA.fdy = 0;
+  if (dx || dy) { const fr = (typeof XH !== 'undefined' && XH.tgt ? 1 - FA.assist : 1) * FA.speed * (typeof scopeSens === 'function' ? scopeSens() : 1); camYaw -= dx * FA.sensX * fr; TPS.pitch = clamp(TPS.pitch + dy * FA.sensY * fr, -.55, 1.15); FA.n.drag++; }
+  input.aiming = false; input.downShot = false; input.turn = 0; input.rkHold = (typeof RKT !== 'undefined' && RKT.on) && (!!keys.KeyV || !!GP.r3Hold);
+  input.firing = FA.fire && isGun(); input.tpsAim = FA.fire; if (FA.fire && weapon() === 'none') input.fist = true;
+  { let g = 4; try { const sp = typeof XS !== 'undefined' ? XS.cur : .02; g = 4 + Math.tan(sp) * innerHeight / (2 * Math.tan(camera.fov * Math.PI / 360)); } catch (er) {} faRet.style.setProperty('--g', (-Math.min(60, g)).toFixed(1) + 'px'); } }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'AIM MODE: ' + (FA.mode === 'FREE3D' ? 'FREE 3D (drag = camera, FIRE button)' : 'CLASSIC'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FA.mode = FA.mode === 'FREE3D' ? 'CLASSIC' : 'FREE3D'; try { localStorage.setItem('jax.aim3d', FA.mode); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b);
+  if (typeof perfStep === 'function') { perfStep('FREE AIM ASSIST (0 = none, 1 = strong friction)', () => FA.assist, v => { FA.assist = v; try { localStorage.setItem('jax.aim3dAssist', v); } catch (e) {} }, .1, 0, 1, v => (+v).toFixed(1));
+    perfStep('FREE AIM SPEED (drag sensitivity x)', () => FA.speed, v => { FA.speed = v; try { localStorage.setItem('jax.aim3dSpeed', v); } catch (e) {} }, .1, .3, 3, v => 'x' + (+v).toFixed(1));
+    perfStep('FLICK SPEED (pad travel in .16 s that makes a swipe; lower = swipes easier, drags read as swipes sooner)', () => FLICK.at, v => { FLICK.at = v; }, .05, .4, 1.4, v => (+v).toFixed(2)); }
+  if (window.JAX) { window.JAX.fa = FA; window.JAX.faYaw = () => camYaw; } }, 0);
 const GP = { prev: [], idx: -1, id: '', conn: false, lastT: 0, n: 0, why: '', toasted: false, gone: 0 };
 cv.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && !document.pointerLockElement && !selecting) { try { const r = cv.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (er) {} } });
 document.addEventListener('pointerlockchange', () => { TPS.lock = document.pointerLockElement === cv; if (!TPS.lock) mouse.down = mouse.aim = false; });
@@ -1204,6 +1248,7 @@ function readInput() {
   input.tpsAim = false;
   ADS.on = false;
   if (TPS.lock) { input.tpsAim = mouse.aim || mouse.down; if (isGun()) input.firing = mouse.down; ADS.on = mouse.aim && !HOL.on; }
+  faRead(now); /* (FREE 3D AIM) touch TPS: the drag turns the camera, the FIRE button fires */
   const g = readPad();
   if (!(g && TPS.pad && !menuOpen()) && (LOAD.padHold || input.sprintPad || padA.held || GP.yT || AIRNADE.btn === 'pad' || GP.qn)) gpReset('pad off'); /* (build 864) the pad block not running = nothing it latched stays held */
   if (g && TPS.pad && !menuOpen()) { // (build 208) the menu card owns the pad while it is open (src/08_select.js)
@@ -1244,6 +1289,6 @@ function readInput() {
   // with no weapon out the fire input -- RT, the left click, the right pad's fire hold -- is input.fist: held, the SMASH chain plays on (10_update)
   input.fist = weapon() === 'none' && !selecting && !!((CTRL.mode === 'orbit' ? pads.R.outT2 && now - pads.R.outT2 > FIRE.wait : rl > FIRE.at && pads.R.outT && now - pads.R.outT > FIRE.wait)
     || (mouse.down && (TPS.lock || (mouse.active && pads.R.id === null))) || (g && TPS.pad && !menuOpen() && g.rt > .4));
-  TPS.on = TPS.lock || TPS.pad; xhair.classList.toggle('on', TPS.on && !selecting);
+  TPS.on = TPS.lock || TPS.pad || faOn(); xhair.classList.toggle('on', TPS.on && !selecting);
 }
 
