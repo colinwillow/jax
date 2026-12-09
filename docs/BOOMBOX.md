@@ -273,3 +273,13 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
   - The release throws the same launch.
 - On the ground nothing changes. GROUND POINT = the old behaviour.
 - Measured, neutral drag, release pitch: ANGLE 0.0 deg at 2 m and 0.0 deg at 15 m (preview 0.0 at both). The old mode gave +39 deg at 2 m and -27 deg at 15 m.
+
+## LEFT COLUMN: ONE + no weapon fold button
+- His notes: on 1403 'the JET sits one column over -- nothing should really be sticking out'; and on the '-' over the weapon buttons, 'I don't know why you would minimize two buttons into one... it's just extra stuff'.
+- LEFT COLUMN: ONE (default; TWO = 1403). Every left button is in one aligned column at the safe edge. Bottom-up from the floor (portrait: the right column's lowest button; landscape: near the bottom):
+  - the goggles, BIKE, JET (+ other summons; in landscape also MUSIC, as the camera is hidden there);
+  - then the power-up rail, moved up to sit right on the stack. Its visible height snaps to whole power-ups and it scrolls for the rest (at least two show);
+  - then the camera on top (portrait, MUSIC beside it as in 1353).
+  - Only if even that can't fit do BIKE and JET fold into the one vehicle slot (1308).
+  - Measured: overlap 0 in both orientations. The rail shows 2 of 3 power-ups and scrolls for the third.
+- WEAPON FOLD BUTTON: OFF (default). 08 #railfold is hidden, and a rack already folded is unfolded once. ON = back.
