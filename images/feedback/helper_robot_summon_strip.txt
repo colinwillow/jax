@@ -1,0 +1,6 @@
+SUMMON BUTTON (his: "a HUD button directly ABOVE the X-RAY goggles ... press = she throws the summon puck, he rises out, then follows; press again = he flies back, docks on her back, folds away").
+THE BUTTON ('hbsum', a robot-head glyph): in the left column, directly above the goggles in every layout -- 05s PEZ places it (pezAboveGog: the stack is built bottom-up, so it goes right after 'gog'); its style follows that column (glass pill / the round 50 px portrait MATCH style / the 40 x 34 landscape style). Measured (portrait MATCH): hbsum 52 x 52 at top 501, the goggles 52 x 52 at top 561 -- same size, the column's 8 px gap. Cyan = he is out; dimmed while the puck runs / he docks.
+PRESS (he is not out): a REAL run of the 1451 puck (PK.play, one shot, no loop): she throws it to a clear spot ahead (never into a wall), it unfolds, he rises out of the beam, and when the beam goes he is RELEASED (HB.sum) and follows her from there; the puck folds + sinks.
+PRESS AGAIN: he flies to her back (a stiff spring), folds (arms in + shrinks into her pack, 0.42 s, a clank) and is gone. A simple version; the transform gets refined later.
+OFF until summoned. The DEV switch HELPER ROBOT (DEV) stays for testing.
+PRE-WARM: the robot (GLB, textures, programs) and the puck are built hidden at spawn; the first press made 0 new shader programs (measured).

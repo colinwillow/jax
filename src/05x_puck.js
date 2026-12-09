@@ -107,8 +107,8 @@ function pkStart() { const P = player, fx = Math.sin(P.yaw), fz = Math.cos(P.yaw
    the beam goes (HB.sum), the puck folds + sinks, done. Built + pre-warmed at spawn (PK.pre) so the first press never hitches. */
 function pkSummon() { if (PK.play || !PK.built) return false; PK.play = true; PK.released = false; PK.stages = []; PK.si = 0; return true; }
 function pkTick(dt) { if (!PK.on && !PK.play) { if (!PK.built && PK.pre && !selecting && player && model) { pkBuild(); return; } if (PK.g) PK.g.visible = false; if (PK.ownBot && typeof HB !== 'undefined') { HB.ext = null; HB.flick = 0; PK.ownBot = false; } return; } if (selecting || !player || !model) return;
-  if (!PK.built) { pkBuild(); return; } if (!PK.stages.length || PK.si >= PK.stages.length) { if (PK.play && PK.stages.length) { PK.play = false; PK.stages = []; PK.g.visible = false; return; } pkStart(); }
-  if (PK.play && PK.stages[PK.si].n === 'rest') { PK.play = false; PK.stages = []; PK.g.visible = false; return; }   /* (one run: no rest, no loop) */
+  if (!PK.built) { pkBuild(); return; } if (!PK.stages.length || PK.si >= PK.stages.length) { if (PK.play && PK.stages.length) { PK.play = false; PK.stages = []; PK.g.visible = false; if (typeof hbSumUI === 'function') hbSumUI(); return; } pkStart(); }
+  if (PK.play && PK.stages[PK.si].n === 'rest') { PK.play = false; PK.stages = []; PK.g.visible = false; if (typeof hbSumUI === 'function') hbSumUI(); return; }   /* (one run: no rest, no loop) */
   const S = PK.stages[PK.si]; PK.u += dt / S.d; const u = Math.min(1, PK.u); if (!PK.played.includes(PK.si)) { PK.played.push(PK.si); if (S.snd) pkClick(...S.snd); if (S.n === 'split') pkClick(.36, .5, .55); PK.log.push(S.n); if (PK.log.length > 20) PK.log.shift(); }
   S.fn(u); PK.st = S.n; if (PK.hold) PK.u = PK.hold.u; else if (PK.u >= 1) { PK.si++; PK.u = 0; }
   const V = PK.v; if (S.n !== 'throw') { PK.g.position.x = PK.at.x; PK.g.position.z = PK.at.z; if (S.n !== 'split') PK.g.position.y = PK.at.y - V.sink * .3; PK.g.rotation.set(0, PK.yaw, 0); }
