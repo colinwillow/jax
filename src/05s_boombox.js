@@ -1009,27 +1009,53 @@ function ngripTick() { NGRIP.live = false; if (!NGRIP.on || typeof handNade === 
 //     edges = a cyan frame, with bands of light running down its length) -- no sprites, no halo balls, the same one draw per bullet;
 //  2) the GRID WARP (03b) kicks in, harder: the mode is forced to PRX.mode for the boost when he has it OFF (not saved), its gain x PRX.gain, and the boosted
 //     rounds paint cyan into the grid (B.col). When the boost ends, the mode + gain go back. Perf: PERFECT RELOAD FX ON / OFF, PRX WARP MODE.
-const PRXC = { MAGENTA: 0xff3ad2, CYAN: 0x35f4ff };   /* MAGENTA = the reload bar's PERFECT zone (09h) */
-const PRX = { on: LS('jax.prfx', '1', v => v === '0' || v === '1') === '1', mode: LS('jax.prfxm', 'SHEET', v => ['SHEET', 'REVEAL', 'MIX'].includes(v)), colK: LS('jax.prfxc', 'MAGENTA', v => v in PRXC), gain: 2.2, get col() { return PRXC[this.colK]; }, live: false, forced: false, g0: 1, geo: null, mat: null, t: { value: 0 }, n: 0 };
+const PRXC = { MAGENTA: 0xff3ad2, CYAN: 0x35f4ff };
+const PRX_STYLE0 = LS('jax.prxst', 'FLAME', v => v === 'FLAME' || v === 'OUTLINE');   /* MAGENTA = the reload bar's PERFECT zone (09h) */
+const PRX = { on: LS('jax.prfx', '1', v => v === '0' || v === '1') === '1', mode: LS('jax.prfxm', 'SHEET', v => ['SHEET', 'REVEAL', 'MIX'].includes(v)), colK: LS('jax.prfxc', 'MAGENTA', v => v in PRXC), gain: 2.2, get col() { return PRXC[this.colK]; }, live: false, forced: false, g0: 1, style: PRX_STYLE0, geoO: null, geoF: null, mat: null, t: { value: 0 }, n: 0 };
 /* (his, on 1380: 'the cyan outline doesn't read -- the tracers are already white-ish') THE BOOSTED ROUND, v2: a hot core inside a thick outlined DART -- a
    four-sided shell narrowing to a point at the front, flaring at the tail (a little 'fire bullet'): its facet edges + the tail's rim are drawn as thick
    lines in the PERFECT zone's magenta (PRX COLOUR), with light running down it; its faces stay empty (the negative space -- the grid is pushed round it, wchTick) */
-function prxBuild() { if (PRX.geo) return;
+/* (his, on 1388: 'the outline reads as an outlined rectangle -- a blockout. Put a bit of heat behind them, a fire streak, so they feel powerful') THE BOOSTED
+   ROUND, v3 FLAME (default; OUTLINE = the 1388 dart, perf BOOST ROUND): a SHAPED core -- a lathed spindle, pointed head, rounded body, soft tail, white-hot
+   shading to the boost colour -- and a short HEAT STREAK behind it: two crossed tapered planes with a flame shader (widest just behind the core, thinning
+   to nothing, flickering, white at the root -> the boost colour -> gone). No sprites, no dots. ONE material for both looks (aLay picks the part), so the
+   program compiles once at boot (both meshes are pre-warmed hidden): no compile on the first boosted shot; still one draw a round. The grid's wake is
+   shaped to match (wchTick: a narrow push at the round widening into a rounded flame arc behind it, then closing). */
+function prxBuild() { if (PRX.geoF) return;
+  const lay = (g, f) => { const n = g.attributes.position.count, a = new Float32Array(n); for (let i = 0; i < n; i++) a[i] = f(i); g.setAttribute('aLay', new THREE.BufferAttribute(a, 1)); return g; };
+  // OUTLINE (1388)
   const core = new THREE.BoxGeometry(.034, .034, .5); core.translate(0, 0, -.3);
   const sh = new THREE.CylinderGeometry(.022, .12, .8, 4, 1, false); sh.rotateX(Math.PI / 2); sh.rotateZ(Math.PI / 4); sh.translate(0, 0, -.4);
-  const lay = (g, f) => { const n = g.attributes.position.count, a = new Float32Array(n); for (let i = 0; i < n; i++) a[i] = f(i); g.setAttribute('aLay', new THREE.BufferAttribute(a, 1)); };
-  const shn = sh.toNonIndexed(), side = sh.groups[0] ? sh.groups[0].count : 0; lay(core, () => 0); const cn = core.toNonIndexed(); lay(shn, i => i < side ? 1 : 2);
-  PRX.geo = mergeGeos([cn, shn]);
+  const shn = sh.toNonIndexed(), side = sh.groups[0] ? sh.groups[0].count : 0; const cn = lay(core.toNonIndexed(), () => 0); lay(shn, i => i < side ? 1 : 2);
+  PRX.geoO = mergeGeos([cn, shn]);
+  // FLAME (1420s): the lathed spindle + the crossed flame planes
+  const prof = [[0, 0], [.016, -.03], [.028, -.08], [.034, -.15], [.03, -.25], [.018, -.36], [0, -.43]].map(([r, y]) => new THREE.Vector2(r, y));
+  const sp = new THREE.LatheGeometry(prof, 10); sp.rotateX(Math.PI / 2); const spn = lay(sp.toNonIndexed(), () => 4);
+  const f1 = new THREE.PlaneGeometry(.2, 1.1, 1, 8); f1.rotateX(-Math.PI / 2); f1.translate(0, 0, -.66); const f2 = f1.clone(); f2.rotateZ(Math.PI / 2);
+  const fl = [f1, f2].map(g => lay(g.toNonIndexed(), () => 3)); PRX.geoF = mergeGeos([spn, ...fl]);
+  Object.defineProperty(PRX, 'geo', { get() { return PRX.style === 'OUTLINE' ? PRX.geoO : PRX.geoF; }, configurable: true });
   PRX.mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide, uniforms: { uT: PRX.t, uC: { value: new THREE.Color(PRX.col) } },
-    vertexShader: 'attribute float aLay; varying float vL; varying vec2 vUv; varying float vZ; void main(){ vL = aLay; vUv = uv; vZ = position.z; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: `uniform float uT; uniform vec3 uC; varying float vL; varying vec2 vUv; varying float vZ;
-      void main(){ float band = .6 + .4 * smoothstep(.4, 1., sin(vZ * 22. + uT * 34.));
+    vertexShader: 'attribute float aLay; varying float vL; varying vec2 vUv; varying float vZ; varying float vS; void main(){ vL = aLay; vUv = uv; vZ = position.z; vS = modelMatrix[3].x * 1.7 + modelMatrix[3].z * 2.3; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `uniform float uT; uniform vec3 uC; varying float vL; varying vec2 vUv; varying float vZ; varying float vS;
+      void main(){
+        if (vL > 3.5) { float t = clamp(-vZ / .43, 0., 1.); vec3 c = mix(vec3(1., .97, 1.) * 2.2, uC * 1.8 + .25, smoothstep(.35, 1., t)); gl_FragColor = vec4(c, 1.); return; }   /* the spindle: white-hot head, the colour at the tail */
+        if (vL > 2.5) { float t = vUv.y, s = abs(vUv.x - .5) * 2.;   /* the heat streak: t 0 = just behind the core .. 1 = its end */
+          float n = .5 + .5 * sin(t * 15. - uT * 41. + vS), n2 = .5 + .5 * sin(t * 33. + uT * 57. + vS * 1.7);
+          float w = (1. - t) * (.55 + .45 * smoothstep(0., .25, t)) * (.85 + .2 * n);   /* widest a little behind the root, tapering out */
+          float e = 1. - smoothstep(w * .35, w, s + (n2 - .5) * .16 * t);
+          float a = e * pow(1. - t, 1.5) * smoothstep(0., .05, t) * (.7 + .3 * n);
+          vec3 c = mix(vec3(1., .95, 1.) * 1.9, uC * 1.7, smoothstep(0., .5, t + s * .5));
+          gl_FragColor = vec4(c, a * .9); return; }
+        float band = .6 + .4 * smoothstep(.4, 1., sin(vZ * 22. + uT * 34.));
         if (vL < .5) { gl_FragColor = vec4(mix(vec3(1.), uC, .35) * 1.7, 1.); return; }
         float edge;
         if (vL < 1.5) { float f = fract(vUv.x * 4.); float d = min(f, 1. - f); edge = 1. - smoothstep(.07, .15, d); edge = max(edge, 1. - smoothstep(.05, .12, vUv.y)); }
         else { float r = length(vUv - .5) * 2.; edge = smoothstep(.62, .8, r); }
         gl_FragColor = vec4(uC * (1.4 + band * .8), edge * band); }` });
-  const w = new THREE.Mesh(PRX.geo, PRX.mat); w.visible = false; w.frustumCulled = false; scene.add(w); /* warmAll compiles it at boot */ }
+  for (const g of [PRX.geoO, PRX.geoF]) { const w = new THREE.Mesh(g, PRX.mat); w.visible = false; w.frustumCulled = false; scene.add(w); } /* warmAll compiles the one program at boot */
+  /* (perf) the boost FORCES the SHEET warp when he has it OFF: its line + fill materials were then created -- and compiled -- on the first boosted shot,
+     mid-fight (+2 programs measured). A tiny hidden sheet built the same way (03b WSheet, its own materials) is compiled by warmAll at boot instead. */
+  try { if (typeof WSheet === 'function' && !PRX.warmSheet) { PRX.warmSheet = [0, 1].map(k => { const S = new WSheet({ cols: 3, rows: 3, radial: .72, fill: true }); S.group.visible = false; if (k && S.fill) S.fill.material.userData.gi = 1; return S; }); /* the real sheet's fill compiles BOTH ways (un-patched at its first draw, GI-patched a little later): one warm copy of each */ } } catch (e) {} }
 function mergeGeos(gs) { const out = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'uv', 'aLay']) { const arrs = gs.map(g => g.attributes[k].array), n = arrs.reduce((a, b) => a + b.length, 0), A = new Float32Array(n); let o = 0; for (const a of arrs) { A.set(a, o); o += a.length; } out.setAttribute(k, new THREE.BufferAttribute(A, gs[0].attributes[k].itemSize)); } return out; }
 try { prxBuild(); } catch (e) {}
 setTimeout(() => { if (typeof arShot === 'function') arShot = (as => function (w, U) { const was = typeof AR !== 'undefined' && AR.boost > 0; const r = as.apply(this, arguments);
@@ -1047,11 +1073,18 @@ const WCH = { on: LS('jax.wch', '1', v => v === '0' || v === '1') === '1', max: 
     arc: { c: 0x7ff0ff, wake: 'buzz', ring: [30, 1.8] }, rifle: { c: 0xd8e4ff, wake: 'slice', ring: [18, 5] }, rifle_auto: { c: 0x40ffb0, wake: 'buzz', ring: [30, 2.2] },
     mg: { c: 0xff5a3a, wake: 'chunk', ring: [46, 3.2] }, shotgun: { c: 0xff9a2a, wake: 'none', ring: [52, 1.6] } } };
 setTimeout(() => { if (typeof arShot === 'function') arShot = (as => function (w, U) { const r = as.apply(this, arguments); try { if (WCH.on && U && WCH.K[w]) { U.wt = w; if (U.col == null) U.col = WCH.K[w].c; } } catch (e) {} return r; })(arShot); }, 0);
+/* the FLAME ARC wake: the sheet parted round the round's recent path (03b swell: lines bowed out from the flight line), narrow at the round, widening
+   into a rounded arc behind it, closing at its end -- the negative space reads as a flame behind it. Within the 1391 cap; a few swells a round, 20 /s. */
+const PRXARC = { L: 2.4, pts: [.12, .35, .6, .85], r0: .3, r1: 1.05, k: 2.2 }, _paD = new THREE.Vector3(), _paQ = new THREE.Quaternion();
+function prxArc(B, c, g) { if (typeof WSH === 'undefined' || !B.v) return; for (const S of WSH.list) { if (!S.group.visible || S.far) continue; const L = S.toLocal(B.m.position), m = 16 * S.uk; if (Math.abs(L.y) > 3 * m) continue;
+    const D = _paD.copy(B.v).applyQuaternion(_paQ.copy(S.group.quaternion).invert()); const dl = Math.hypot(D.x, D.z) || 1, fx = D.x / dl, fz = D.z / dl, lift = 1 - Math.max(0, L.y) / (3 * m);
+    for (const t of PRXARC.pts) { const R = PRXARC.r0 + (PRXARC.r1 - PRXARC.r0) * Math.sin(Math.PI * t), back = t * PRXARC.L * m;
+      S.swell(L.x - fx * back, L.z - fz * back, fx, fz, R * 16, PRXARC.k * g * lift * (1 - t * .5), 0); } if (c) S.tintLocal(L.x, L.z, 18, c, .5); } }
 function wchTick(dt) { const L = WCH.live; if (!WCH.on || typeof wSheet !== 'function' || !wSheet() || !WSH.list.length) { if (L.size) L.clear(); return; }
   const seen = new Set(); let n = 0; const g = WARP.gain;
   for (const B of bullets) { if (!B.m || !B.wt) continue; seen.add(B); const K = WCH.K[B.wt], c = hexRGB(B.col != null ? B.col : K.c), p = B.m.position, prev = L.get(B); L.set(B, p.clone());
     if (n++ >= WCH.max || !prev) continue;
-    if (B.prx) { B._wp2 = (B._wp2 || 0) + dt; if (B._wp2 > .1) { B._wp2 = 0; wsBlast(p, 1.6 * g * PRX.gain * .5, 42, c, { rad: 26, shockMul: 0, carry: 1.2, ky: .3 }); } } /* the boosted round's negative space: the grid pushed out round it (no shock ring: rate-limited, 10 /s a round) */
+    if (B.prx) { B._wp2 = (B._wp2 || 0) + dt; if (B._wp2 > (PRX.style === 'FLAME' ? .05 : .1)) { B._wp2 = 0; if (PRX.style === 'FLAME') prxArc(B, c, g); else wsBlast(p, 1.6 * g * PRX.gain * .5, 42, c, { rad: 26, shockMul: 0, carry: 1.2, ky: .3 }); } } /* the boosted round's negative space (rate-limited) */
     if (K.wake === 'slice') { const d = prev.distanceTo(p), steps = Math.min(8, Math.ceil(d / .7)); for (let i = 1; i <= steps; i++) wsBlast(_wchP.lerpVectors(prev, p, i / steps), 1.6 * g, 34, c, { rad: 9, shockMul: 0, carry: .8, ky: 0 }); }
     else if (K.wake === 'buzz') { _wchP.copy(p).add(_wchQ.set((Math.random() - .5) * .5, 0, (Math.random() - .5) * .5)); wsBlast(_wchP, 1.1 * g, 30, c, { rad: 14, shockMul: .9, carry: .6, ky: .2 }); }
     else if (K.wake === 'chunk') { B._wc = (B._wc || 0) + dt; if (B._wc > .12) { B._wc = 0; wsBlast(p, 1.8 * g, 36, c, { rad: 28, shockMul: .2, carry: 1.2, ky: .25 }); } } }
@@ -1148,6 +1181,7 @@ setTimeout(() => { if (typeof perfRow !== 'function') return;
     row('WEAPON WARP CHARACTER', () => WCH.on ? 'ON (each gun its own warp colour + wake: rifle slices, uzi buzzes, minigun thumps, shotgun wide rings)' : 'OFF', () => { WCH.on = !WCH.on; try { localStorage.setItem('jax.wch', WCH.on ? '1' : '0'); } catch (er) {} });
     row('WARP IDLE SKIP', () => WIDLE.on ? 'ON (no step / rebuild / upload while settled; 30 Hz on phones)' : 'OFF (the old path)', () => { WIDLE.on = !WIDLE.on; try { localStorage.setItem('jax.widle', WIDLE.on ? '1' : '0'); } catch (er) {} });
     row('WARP CAP', () => WCAP.on ? 'ON (sheet nodes <= ' + WCAP.y + ' m tall / ' + WCAP.xz + ' m sideways, ' + WCAP.kicks + ' kicks a frame)' : 'OFF (uncapped: can spike)', () => { WCAP.on = !WCAP.on; try { localStorage.setItem('jax.wcap', WCAP.on ? '1' : '0'); } catch (er) {} });
+    row('BOOST ROUND', () => PRX.style === 'FLAME' ? 'FLAME (a shaped core + a heat streak; the grid carves a flame arc)' : 'OUTLINE (1388: the outlined dart)', () => { PRX.style = PRX.style === 'FLAME' ? 'OUTLINE' : 'FLAME'; try { localStorage.setItem('jax.prxst', PRX.style); } catch (er) {} });
     row('PRX COLOUR', () => PRX.colK + (PRX.colK === 'MAGENTA' ? ' (the PERFECT zone)' : ' (1380)'), () => { PRX.colK = PRX.colK === 'MAGENTA' ? 'CYAN' : 'MAGENTA'; try { localStorage.setItem('jax.prfxc', PRX.colK); } catch (er) {} if (PRX.mat) PRX.mat.uniforms.uC.value.setHex(PRX.col); });
     row('PRX WARP MODE (when GRID WARP is OFF)', () => PRX.mode, () => { const V = ['SHEET', 'REVEAL', 'MIX']; PRX.mode = V[(V.indexOf(PRX.mode) + 1) % 3]; try { localStorage.setItem('jax.prfxm', PRX.mode); } catch (er) {} });
     row('THROW POSE', () => THS.pose2 === 'QB' ? 'QB (1337: side-on chest, IK arms)' : 'CLASSIC (1329: the clip wind-up + the small twist)', () => { THS.pose2 = THS.pose2 === 'QB' ? 'CLASSIC' : 'QB'; try { localStorage.setItem('jax.thpose', THS.pose2); } catch (er) {} });

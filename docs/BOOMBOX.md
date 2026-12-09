@@ -283,3 +283,12 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
   - Only if even that can't fit do BIKE and JET fold into the one vehicle slot (1308).
   - Measured: overlap 0 in both orientations. The rail shows 2 of 3 power-ups and scrolls for the third.
 - WEAPON FOLD BUTTON: OFF (default). 08 #railfold is hidden, and a rack already folded is unfolded once. ON = back.
+
+## BOOST ROUND: FLAME
+- His note (1388): 'the outline reads as an outlined rectangle, a blockout; put a bit of heat behind them, a fire streak, so they feel powerful'. His reference is the Geometry Wars grid, where the round's wake carves a rounded flame-shaped negative space.
+- FLAME (default; OUTLINE = the 1388 dart):
+  - Core: a lathed spindle with a pointed head, rounded body and soft tail, white-hot shading to the boost colour.
+  - Heat streak: two crossed tapered planes with a flame shader, widest just behind the core, thinning out, flickering, white -> the boost colour -> gone. No sprites, no dots.
+  - Grid wake (prxArc, 20/s a round): the sheet is parted round the round's last 2.4 m, narrow at the round, widening into a rounded arc and closing. It stays inside the 1391 cap.
+- One ShaderMaterial for both looks (aLay picks the part), so it's one program, compiled at boot. Both geometries are pre-warmed hidden.
+- Perf: the forced SHEET warp used to compile its line + fill materials on the first boosted shot, mid-fight. Two tiny hidden sheets (the fill both un-patched and GI-patched, the two variants the real one compiles) are now warmed at boot. Measured: 0 new programs on the first boosted shots (it was +2).
