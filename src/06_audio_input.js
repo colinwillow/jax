@@ -185,7 +185,8 @@ const SNDQ = { q: [], live: 0, max: 3, ok: 0, fail: 0, tries: 3, wait: 2, n: {},
   lite: (() => { try { const v = localStorage.getItem('jax.sfxq'); if (v) return v !== 'FULL'; } catch (e) {} return !!(SNDPHONE || MEMSAFE.low); })(), rate: 22050,
   budget: (MEMSAFE.low ? 24 : SNDPHONE ? 48 : 192) * 1048576 };
 function sndHot() { return Object.values(SNDS).flat(); }
-function sndShrink(d, cb) { if (!SNDQ.lite || (d.numberOfChannels === 1 && d.sampleRate <= SNDQ.rate * 1.05)) return cb(d);
+function sndShrink(d, cb0) { let fin = false; const cb = b => { if (fin) return; fin = true; cb0(b); }; /* (1438) once only + a TIMEOUT: an offline render that never finishes (iOS under memory pressure) falls back to the full buffer */
+  if (!SNDQ.lite || (d.numberOfChannels === 1 && d.sampleRate <= SNDQ.rate * 1.05)) return cb(d); setTimeout(() => { if (!fin) { SNDQ.shrinkTo = (SNDQ.shrinkTo || 0) + 1; cb(d); } }, 1500);
   try { const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext, len = Math.max(1, Math.ceil(d.duration * SNDQ.rate)), oc = new OC(1, len, SNDQ.rate), s = oc.createBufferSource(); s.buffer = d; s.connect(oc.destination); s.start(0);
     const r = oc.startRendering(); const ok = b => cb(b && b.length ? b : d); if (r && r.then) r.then(ok).catch(() => cb(d)); else oc.oncomplete = e => ok(e.renderedBuffer); } catch (e) { cb(d); } }
 function sndKeep(n, d) { if (SND[n]) SNDQ.bytes -= SNDQ.b[n] || 0; SND[n] = d; SNDQ.b[n] = d.length * d.numberOfChannels * 4; SNDQ.bytes += SNDQ.b[n]; SNDQ.use[n] = performance.now(); delete SNDQ.gone[n]; }
@@ -198,14 +199,32 @@ function sndEvict() { if (SNDQ.bytes <= SNDQ.budget) return; const now = perform
 setInterval(sndEvict, 2000);
 /* (1437) ANNOUNCER CHECK: 8 s after play starts (and again every 20 s while some are missing) every announcer clip the game calls (VO.ann's ann_* + vo_an_choose)
    must be decoded; a missing one is requested again (raw -> decode, or re-fetched). ANNCHK.miss / .ok on the perf AUDIO line. */
+/* (1438, his live 1437: select-screen sounds fine, then IN THE GAME no sound at all -- the recurring one) THE PLAY HEALTH TICK: 2 s after play starts and every 5 s
+   in play: (1) the context must be 'running' (else resume; still not on the next tick -> audioRestart, at most AUDHEAL.max per session); (2) the master gain > 0
+   (else restored, whatever muted it); (3) the SFX asked for since the last tick must have HAD buffers (SFXH hit / miss): all misses -> the hot set is requested
+   again, and if the decode queue made no progress -> its slots are freed. Every action is logged on the perf AUDIO line ('heal: ...'). */
+const SFXH = { hit: 0, miss: 0, lastMiss: '' };
+const AUDHEAL = { t: 0, why: '', n: 0, restarts: 0, max: 3, bad: 0, h0: 0, m0: 0, ok0: 0 };
+function audHeal() { const acts = []; try {
+    if (!AC) { audio(); acts.push('no ctx -> created'); }
+    if (AC && AC.state !== 'running') { if (AUDHEAL.bad && AUDHEAL.restarts < AUDHEAL.max) { AUDHEAL.restarts++; acts.push('ctx ' + AC.state + ' twice -> restart'); audioRestart(); AUDHEAL.bad = 0; }
+      else { AUDHEAL.bad = 1; acts.push('ctx ' + AC.state + ' -> resumed'); try { audioSessionPlay(); const r = AC.resume(); if (r && r.catch) r.catch(() => {}); } catch (e) {} } } else AUDHEAL.bad = 0;
+    if (MASTER && VOL > 0 && MASTER.gain.value < .001 && !(typeof PLOAD !== 'undefined' && PLOAD.mute && AUDCHK.muteT && performance.now() - AUDCHK.muteT < 4000)) { MASTER.gain.value = VOL; acts.push('master 0 -> restored'); }
+    const hit = SFXH.hit - AUDHEAL.h0, miss = SFXH.miss - AUDHEAL.m0; AUDHEAL.h0 = SFXH.hit; AUDHEAL.m0 = SFXH.miss;
+    if (miss >= 4 && hit === 0) { const stalled = SNDQ.ok === AUDHEAL.ok0 && (SNDQ.live > 0 || SNDQ.q.length); if (stalled) { SNDQ.live = 0; acts.push('decode queue stalled -> freed'); }
+      for (const n of sndHot()) if (!SND[n]) sndGet(n); acts.push(miss + ' sfx had no buffer (' + SFXH.lastMiss + ') -> hot set re-requested'); }
+    AUDHEAL.ok0 = SNDQ.ok; } catch (e) { acts.push('err ' + (e && e.message)); }
+  if (acts.length) { AUDHEAL.n++; AUDHEAL.why = acts.join(', '); console.warn('[audio heal]', AUDHEAL.why); } }
+setInterval(() => { try { if (typeof selecting === 'undefined' || selecting) { AUDHEAL.t = 0; return; } AUDHEAL.t += 1; if (AUDHEAL.t === 2 || (AUDHEAL.t > 2 && (AUDHEAL.t - 2) % 5 === 0)) audHeal(); } catch (e) {} }, 1000);
 const ANNCHK = { ok: 0, n: 0, miss: [], t: 0, runs: 0 };
 function annCheck() { try { const ids = voIds('ann').concat(['vo_an_choose']); ANNCHK.miss = []; let ok = 0;
     for (const id of ids) { const n = voPath(id); if (SND[n]) { ok++; continue; } ANNCHK.miss.push(id); if (SNDRAW[n]) sndGet(n); else if (!(n in SNDQ.n)) { SNDQ.n[n] = 0; fetch('./audio/' + n + '.mp3?v=' + BUILD).then(r => r.ok ? r.arrayBuffer() : null).then(b => { delete SNDQ.n[n]; if (b) { SNDRAW[n] = b; sndGet(n); } }).catch(() => { delete SNDQ.n[n]; }); } }
     ANNCHK.ok = ok; ANNCHK.n = ids.length; ANNCHK.runs++; if (ANNCHK.miss.length) console.warn('[audio] announcer clips missing, re-requested:', ANNCHK.miss.join(' ')); } catch (e) {} }
 setInterval(() => { try { if (typeof selecting === 'undefined' || selecting || !AC) { ANNCHK.t = 0; return; } ANNCHK.t += 2; if (ANNCHK.t === 8 || (ANNCHK.t > 8 && ANNCHK.miss.length && ANNCHK.t % 20 === 8)) annCheck(); } catch (e) {} }, 2000);
 function sndPump() { while (SNDQ.live < SNDQ.max && SNDQ.q.length && AC) { const n = SNDQ.q.shift(), b = SNDRAW[n]; if (!b || SND[n]) { delete SNDQ.n[n]; continue; } SNDQ.live++; let cp; try { cp = b.slice(0); } catch (e) { cp = b; }
-    const done = ok => { SNDQ.live--; if (ok) { SNDQ.ok++; SNDRAW[n] = null; delete SNDQ.n[n]; } else { SNDQ.fail++; const t = (SNDQ.n[n] = (SNDQ.n[n] || 0) + 1); if (t < SNDQ.tries) setTimeout(() => { SNDQ.q.push(n); sndPump(); }, SNDQ.wait * 1000 * t); else delete SNDQ.n[n]; } sndPump(); };
-    try { const r = AC.decodeAudioData(cp, d => sndShrink(d, s => { sndKeep(n, s); done(true); }), () => done(false)); if (r && r.catch) r.catch(() => {}); } catch (e) { done(false); } } }
+    let fin = false; const done = ok => { if (fin) return; fin = true; SNDQ.live--; if (ok) { SNDQ.ok++; SNDRAW[n] = null; delete SNDQ.n[n]; } else { SNDQ.fail++; const t = (SNDQ.n[n] = (SNDQ.n[n] || 0) + 1); if (t < SNDQ.tries) setTimeout(() => { SNDQ.q.push(n); sndPump(); }, SNDQ.wait * 1000 * t); else delete SNDQ.n[n]; } sndPump(); };
+    setTimeout(() => { if (!fin) { SNDQ.stuck = (SNDQ.stuck || 0) + 1; done(false); } }, 6000); /* (1438) a decode that never calls back frees its slot: the queue never stalls */
+    try { const r = AC.decodeAudioData(cp, d => { if (fin) return; sndShrink(d, s => { sndKeep(n, s); done(true); }); }, () => done(false)); if (r && r.catch) r.catch(() => {}); } catch (e) { done(false); } } }
 function sndGet(n) {
   if (SND[n]) { SNDQ.use[n] = performance.now(); return SND[n]; } if (!AC) return SND[n];
   if (!SNDRAW[n]) { if (SNDQ.gone[n] && !(n in SNDQ.n)) { SNDQ.n[n] = 0; SNDQ.refetch++; fetch('./audio/' + n + '.mp3?v=' + BUILD).then(r => r.arrayBuffer()).then(b => { SNDRAW[n] = b; delete SNDQ.n[n]; sndGet(n); }).catch(() => { delete SNDQ.n[n]; }); } return null; }
@@ -224,7 +243,7 @@ function sfxDebris(p) { if (!RATTLE.on) { sfxThud(); return; } if (!AC) return; 
   RATTLE.t = now; sfxSet('deb_tok', .35 * (.25 + .75 * k), .9, 1.1); }
 function sfxSet(set, vol, r0 = .94, r1 = 1.06) { if (IMPMUTE) return null; if (set === 'powerup') { try { sfxVoicePickup(); } catch (e) {} } /* (870) the hero's pickup line (BRUTE / ROBOT) */ if (set === 'powerup' && RATTLE.on && SNDS.pu_chime) set = 'pu_chime'; /* (build 834) the rattle fix */ /* (pistol types, 05g) */
   if (!AC) return false; const L = SNDS[set]; if (!L || !L.length) return false; /* an unknown set name plays nothing, never throws */ let i = Math.floor(Math.random() * L.length); if (i === SLAST[set]) i = (i + 1) % L.length; SLAST[set] = i;
-  let buf = sndGet(L[i]); for (let k = 1; !buf && k < L.length; k++) buf = sndGet(L[(i + k) % L.length]); if (!buf) return false;
+  let buf = sndGet(L[i]); for (let k = 1; !buf && k < L.length; k++) buf = sndGet(L[(i + k) % L.length]); if (!buf) { SFXH.miss++; SFXH.lastMiss = set; return false; } SFXH.hit++;
   const gn = AC.createGain(); gn.gain.value = vol; gn.connect(OUT()); const src = AC.createBufferSource(); src.buffer = buf; src.playbackRate.value = rand(r0, r1); src.connect(gn); src.start(); return true;
 }
 // (build 834) sfxSure: like sfxSet, but if nothing of the set is decoded yet (the very first tap: the AudioContext was just made), it waits for the
@@ -682,7 +701,7 @@ function sfxAR(k) { let ac; try { ac = audio(); } catch (e) { return false; } if
   else if (k === 'jam') { nz(0, 380, .8, .5, .12, 'lowpass'); tone(0, 140, .34, .16, 'sine', 70); nz(.004, 620, 4, .22, .07); nz(.09, 300, .9, .2, .07, 'lowpass'); nz(.15, 260, .9, .14, .06, 'lowpass'); }
   else { nz(0, 3400, 4, .2, .009); nz(.035, 2600, 4, .15, .01); tone(.035, 180, .08, .04); }
   return true; }
-setTimeout(() => { if (window.JAX) window.JAX.oscg = OSCG; if (window.JAX) window.JAX.audioinfo = () => ({ ac: AC && AC.state, sr: AC && AC.sampleRate, master: MASTER && MASTER.gain.value, snd: Object.keys(SND).length, raw: Object.values(SNDRAW).filter(Boolean).length, q: SNDQ, chk: AUDCHK, ann: ANNCHK, pcm: Object.values(SND).reduce((s, b) => s + (b ? b.length * b.numberOfChannels * 4 : 0), 0), q2: { bytes: SNDQ.bytes, ev: SNDQ.ev, lite: SNDQ.lite, rates: [...new Set(Object.values(SND).filter(Boolean).map(b => b.sampleRate + 'x' + b.numberOfChannels))].join(',') }, ch2: Object.values(SND).filter(b => b && b.numberOfChannels > 1).length, unl: AUDIOUNL.ev, sess: navigator.audioSession ? navigator.audioSession.type : 'n/a' }); if (window.JAX) window.JAX.audioRestart = audioRestart; if (window.JAX) window.JAX.rktfull = rktFull; if (window.JAX) window.JAX.arsfx = sfxAR; if (window.JAX) window.JAX.cardsnd = { sfxCard, CARDSND }; if (window.JAX) window.JAX.tosssnd = { sfxToss, TOSSND }; }, 0); /* debug */
+setTimeout(() => { if (window.JAX) window.JAX.oscg = OSCG; if (window.JAX) window.JAX.audioinfo = () => ({ ac: AC && AC.state, sr: AC && AC.sampleRate, master: MASTER && MASTER.gain.value, snd: Object.keys(SND).length, raw: Object.values(SNDRAW).filter(Boolean).length, q: SNDQ, chk: AUDCHK, ann: ANNCHK, heal: AUDHEAL, sfxh: SFXH, sel: typeof selecting !== 'undefined' ? selecting : null, pcm: Object.values(SND).reduce((s, b) => s + (b ? b.length * b.numberOfChannels * 4 : 0), 0), q2: { bytes: SNDQ.bytes, ev: SNDQ.ev, lite: SNDQ.lite, rates: [...new Set(Object.values(SND).filter(Boolean).map(b => b.sampleRate + 'x' + b.numberOfChannels))].join(',') }, ch2: Object.values(SND).filter(b => b && b.numberOfChannels > 1).length, unl: AUDIOUNL.ev, sess: navigator.audioSession ? navigator.audioSession.type : 'n/a' }); if (window.JAX) window.JAX.audioRestart = audioRestart; if (window.JAX) window.JAX.rktfull = rktFull; if (window.JAX) window.JAX.arsfx = sfxAR; if (window.JAX) window.JAX.cardsnd = { sfxCard, CARDSND }; if (window.JAX) window.JAX.tosssnd = { sfxToss, TOSSND }; }, 0); /* debug */
 // TITLE GUN TOSS SOUNDS (his: the hero flips the pistol from one hand to the other between menu steps, 08 TGA.toss): sfxToss('throw', T) = a light SWOOSH
 // as the gun leaves the hand (band noise sweeping up then down; level + pitch with the toss: T = its time, ~.75 s); sfxToss('catch') = a crisp gun-into-PALM
 // smack (a short bright noise slap + a small body thump), a metallic CLICK-settle ~45 ms later as the fingers close (two filtered ticks + a tiny ping), and a
