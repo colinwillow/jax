@@ -1134,20 +1134,36 @@ const xhair = document.createElement('div'); xhair.id = 'xhair'; document.body.a
 const FA = { mode: (() => { try { return localStorage.getItem('jax.aim3d') === 'FREE3D' ? 'FREE3D' : 'CLASSIC'; } catch (e) { return 'CLASSIC'; } })(),
   assist: (() => { try { const v = parseFloat(localStorage.getItem('jax.aim3dAssist')); return v >= 0 && v <= 1 ? v : .3; } catch (e) { return .3; } })(),
   speed: (() => { try { const v = parseFloat(localStorage.getItem('jax.aim3dSpeed')); return v >= .3 && v <= 3 ? v : 1; } catch (e) { return 1; } })(),
+  cam: (() => { try { return localStorage.getItem('jax.aim3dCam') === 'SHOULDER' ? 'SHOULDER' : 'CLASSIC'; } catch (e) { return 'CLASSIC'; } })(), p0: .18, pk: 0, rect: null, rectT: 0,
   sensX: .0048, sensY: .0036, restoreT: .4, fire: false, fid: null, flx: 0, fly: 0, fdx: 0, fdy: 0, gid: null, g0: null, gt0: 0, lx: 0, ly: 0, n: { swipe: 0, drag: 0, fire: 0 } };
 const faOn = () => FA.mode === 'FREE3D' && !selecting && !TPS.lock && !TPS.pad;
+/* (his, on 1462) FREE 3D CAMERA: CLASSIC (default) = the normal game camera (TPS.k held at 0: no over-the-shoulder zoom / side offset, both orientations the
+   same as the CLASSIC aim mode's) with the drag's PITCH applied as a final tilt of that camera (faCam, after every other camera writer), so the centre reticle
+   still aims up / down; SHOULDER = 1455's over-the-shoulder TPS rig. */
+const faClassicCam = () => faOn() && FA.cam === 'CLASSIC';
+function faCam(dt) { const on = faClassicCam(); FA.pk = damp(FA.pk, on ? clamp(TPS.pitch - FA.p0, -.9, .9) : 0, 14, dt); if (Math.abs(FA.pk) < 1e-4) return; camera.rotateX(-FA.pk); camera.updateMatrixWorld(); }
+/* THE FIRE BUTTON'S PLACE: ONE rect (FA.rect = { x, y, r } px, its centre + radius), from faRect() only -- a later calibration / drag-to-place just writes it.
+   PORTRAIT: the right thumb's natural spot (64 % across, 70 % down), stepped LEFT then UP until it overlaps no HUD control (the weapon / grenade cluster, the
+   pills, the map...); LANDSCAPE: 1455's spot (he: 'fairly decently placed'), the same overlap check. Re-placed on a resize / rotate and every ~.5 s. */
+function faRect() { const W = innerWidth, H = innerHeight, port = H > W, r = 39, m = 10;
+  let x = port ? W * .64 : W - W * .06 - r, y = port ? H * .70 : H - H * .33 - r;
+  const huds = []; for (const el of document.querySelectorAll(HUDSEL)) { const b = el.getBoundingClientRect(); if (b.width && b.height && getComputedStyle(el).visibility !== 'hidden' && getComputedStyle(el).display !== 'none') huds.push(b); }
+  const hit = (x, y) => huds.some(b => x + r + m > b.left && x - r - m < b.right && y + r + m > b.top && y - r - m < b.bottom);
+  for (let i = 0; i < 24 && hit(x, y); i++) { if (i < 12) x -= 18; else { if (i === 12) x += 18 * 12; y -= 18; } }
+  x = clamp(x, W / 2 + r + 8, W - r - 6); y = clamp(y, r + 6, H - r - 6); FA.rect = { x, y, r }; faBtn.style.left = (x - r) + 'px'; faBtn.style.top = (y - r) + 'px'; return FA.rect; }
+addEventListener('resize', () => { FA.rectT = 0; });
 const faBtn = document.createElement('div'); faBtn.id = 'fa3fire'; faBtn.textContent = 'FIRE';
-faBtn.style.cssText = 'position:fixed;right:calc(env(safe-area-inset-right) + 6vw);bottom:calc(env(safe-area-inset-bottom) + 33vh);width:78px;height:78px;margin:0;border-radius:50%;border:2px solid rgba(255,255,255,.75);background:rgba(255,58,210,.22);color:#fff;font:700 13px system-ui,sans-serif;letter-spacing:.12em;display:none;align-items:center;justify-content:center;z-index:5;pointer-events:none;user-select:none;-webkit-user-select:none;touch-action:none';
+faBtn.style.cssText = 'position:fixed;left:0;top:0;width:78px;height:78px;margin:0;border-radius:50%;border:2px solid rgba(255,255,255,.75);background:rgba(255,58,210,.22);color:#fff;font:700 13px system-ui,sans-serif;letter-spacing:.12em;display:none;align-items:center;justify-content:center;z-index:5;pointer-events:none;user-select:none;-webkit-user-select:none;touch-action:none';
 document.body.appendChild(faBtn);
 const faRet = document.createElement('div'); faRet.id = 'fa3ret'; faRet.style.cssText = 'position:fixed;left:50%;top:50%;width:0;height:0;z-index:4;pointer-events:none;display:none';
 faRet.innerHTML = ['0', '90', '180', '270'].map(a => `<i style="position:absolute;left:-1px;top:-14px;width:2px;height:7px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.55);transform:rotate(${a}deg) translateY(var(--g,-4px));transform-origin:1px 14px"></i>`).join('') + '<i style="position:absolute;left:-1.5px;top:-1.5px;width:3px;height:3px;background:#fff;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.55)"></i>';
 document.body.appendChild(faRet);
-function faInBtn(x, y) { if (!faOn() || faBtn.style.display === 'none') return false; const r = faBtn.getBoundingClientRect(), cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2; return Math.hypot(x - cx, y - cy) < r.width / 2 + 14; }
+function faInBtn(x, y) { if (!faOn() || faBtn.style.display === 'none') return false; const R = FA.rect || faRect(); return Math.hypot(x - R.x, y - R.y) < R.r + 14; }
 function faDown(e) { if (e.pointerType === 'mouse' || FA.fid !== null || !faInBtn(e.clientX, e.clientY)) return false; FA.fid = e.pointerId; FA.fire = true; FA.flx = e.clientX; FA.fly = e.clientY; FA.n.fire++;
   faBtn.style.background = 'rgba(255,58,210,.55)'; try { cv.setPointerCapture?.(e.pointerId); } catch (er) {} return true; }
 function faMove(e) { if (e.pointerId !== FA.fid) return false; FA.fdx += e.clientX - FA.flx; FA.fdy += e.clientY - FA.fly; FA.flx = e.clientX; FA.fly = e.clientY; return true; }
 function faUp(e) { if (e.pointerId !== FA.fid) return false; FA.fid = null; FA.fire = false; faBtn.style.background = 'rgba(255,58,210,.22)'; return true; }
-function faRead(now) { const on = faOn(); faBtn.style.display = on ? 'flex' : 'none'; faRet.style.display = on ? 'block' : 'none'; if (!on) { FA.fire = false; FA.fid = null; FA.g0 = null; return; }
+function faRead(now) { const on = faOn(); if (on && now - FA.rectT > 500) { FA.rectT = now; faBtn.style.display = 'none'; faRect(); } faBtn.style.display = on ? 'flex' : 'none'; faRet.style.display = on ? 'block' : 'none'; if (!on) { FA.fire = false; FA.fid = null; FA.g0 = null; return; }
   const R = pads.R; let dx = 0, dy = 0;
   if (R.id !== null) { if (FA.gid !== R.id) { FA.gid = R.id; FA.g0 = [camYaw, TPS.pitch]; FA.gt0 = now; FA.lx = R.cx ?? R.ox; FA.ly = R.cy ?? R.oy; } dx += (R.cx ?? FA.lx) - FA.lx; dy += (R.cy ?? FA.ly) - FA.ly; FA.lx = R.cx ?? FA.lx; FA.ly = R.cy ?? FA.ly; }
   else { if (FA.g0) FA.dbg = { sw: !!(input.swing || input.slide || input.slam), age: Math.round(now - FA.gt0) }; if (FA.g0 && (input.swing || input.slide || input.slam) && now - FA.gt0 < FA.restoreT * 1000) { camYaw = FA.g0[0]; TPS.pitch = FA.g0[1]; FA.n.swipe++; } FA.g0 = null; FA.gid = null; }
@@ -1158,6 +1174,8 @@ function faRead(now) { const on = faOn(); faBtn.style.display = on ? 'flex' : 'n
   { let g = 4; try { const sp = typeof XS !== 'undefined' ? XS.cur : .02; g = 4 + Math.tan(sp) * innerHeight / (2 * Math.tan(camera.fov * Math.PI / 360)); } catch (er) {} faRet.style.setProperty('--g', (-Math.min(60, g)).toFixed(1) + 'px'); } }
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'AIM MODE: ' + (FA.mode === 'FREE3D' ? 'FREE 3D (drag = camera, FIRE button)' : 'CLASSIC'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FA.mode = FA.mode === 'FREE3D' ? 'CLASSIC' : 'FREE3D'; try { localStorage.setItem('jax.aim3d', FA.mode); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b);
+  { const c = document.createElement('button'), lc = () => c.textContent = 'FREE 3D CAMERA: ' + (FA.cam === 'CLASSIC' ? 'CLASSIC (the normal camera)' : 'SHOULDER (over-the-shoulder zoom)'); lc();
+    c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FA.cam = FA.cam === 'CLASSIC' ? 'SHOULDER' : 'CLASSIC'; try { localStorage.setItem('jax.aim3dCam', FA.cam); } catch (er) {} lc(); }); perfRow('PLAYER & MOVES', c); }
   if (typeof perfStep === 'function') { perfStep('FREE AIM ASSIST (0 = none, 1 = strong friction)', () => FA.assist, v => { FA.assist = v; try { localStorage.setItem('jax.aim3dAssist', v); } catch (e) {} }, .1, 0, 1, v => (+v).toFixed(1));
     perfStep('FREE AIM SPEED (drag sensitivity x)', () => FA.speed, v => { FA.speed = v; try { localStorage.setItem('jax.aim3dSpeed', v); } catch (e) {} }, .1, .3, 3, v => 'x' + (+v).toFixed(1));
     perfStep('FLICK SPEED (pad travel in .16 s that makes a swipe; lower = swipes easier, drags read as swipes sooner)', () => FLICK.at, v => { FLICK.at = v; }, .05, .4, 1.4, v => (+v).toFixed(2)); }
