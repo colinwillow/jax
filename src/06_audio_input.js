@@ -47,7 +47,7 @@ function audioRestart() { const old = AC; try { agRebuild(); } catch (e) {} MAST
   try { if (typeof ASND !== 'undefined') { ASND.w = null; ASND.weld = null; } } catch (e) {} try { if (typeof JSND !== 'undefined') JSND.eng = null; } catch (e) {} try { CARDSND.bus = null; } catch (e) {}
   try { if (old && old.close) old.close().catch(() => {}); } catch (e) {} AG.restarts = (AG.restarts || 0) + 1; audio(); try { OUT(); } catch (e) {} try { if (typeof MUSIC !== 'undefined' && MUSIC.on) musicStart(); } catch (e) {} }
 function setVol(v) { VOL = v; if (MASTER) MASTER.gain.value = v; try { localStorage.setItem('jax.vol', v); } catch (e) {} }
-function audio() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); setTimeout(() => { for (const n in SNDRAW) sndGet(n); }, 0); } catch (e) {} } if (AC && AC.state !== 'running' && AC.state !== 'closed') { try { const r = AC.resume(); if (r && r.catch) r.catch(() => {}); } catch (e) {} } return AC; }
+function audio() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); setTimeout(() => { for (const n of sndHot()) if (SNDRAW[n]) sndGet(n); }, 0); /* (1431) the HOT set only */ } catch (e) {} } if (AC && AC.state !== 'running' && AC.state !== 'closed') { try { const r = AC.resume(); if (r && r.catch) r.catch(() => {}); } catch (e) {} } return AC; }
 /* (Dec 3, his: "if I leave the game for one second and go back, all the sounds are just off permanently") iOS puts the AudioContext in 'interrupted'
    (not 'suspended') when the app goes to the background, and the old check only resumed 'suspended'. Now any non-running state resumes -- on coming
    back (visibility / focus / pageshow) and on EVERY touch (iOS only allows resume inside a gesture), and the music element is restarted with it. */
@@ -158,12 +158,32 @@ for (const n of Object.values(SNDS).flat()) fetch('./audio/' + n + '.mp3?v=' + B
    BEFORE its decode and ignored a failed decode: every file whose decode failed was gone for the session -- and the first audio() decoded ALL ~300 files at
    once, the worst moment on a phone that just ran out of memory. Now a DECODE QUEUE: at most SNDQ.max decodes in flight; the raw file is kept until its decode
    succeeds (a copy is decoded: WebKit detaches the buffer it is given); a failure is retried (SNDQ.tries) after SNDQ.wait s. SNDQ counts on the perf AUDIO line. */
-const SNDQ = { q: [], live: 0, max: 3, ok: 0, fail: 0, tries: 3, wait: 2, n: {} };
+/* (1431, the orchestrator: "644 sounds decoded ... likely THE cause of Colin's Safari tab crashes") DECODED-AUDIO MEMORY. Measured: after START every file was
+   decoded = ~122 MB of float PCM (44.1 kHz; more on a 48 kHz iPhone) for ~19 MB of mp3. Now:
+   (1) SHRINK: in LITE (phones / LOW; perf AUDIO > SFX QUALITY) each decoded sound is rendered through an OfflineAudioContext to MONO at SNDQ.rate (22.05 kHz,
+       band-limited by the resampler: no aliasing) -- ~2.2x smaller on a 48 kHz phone, 4x+ for a stereo file. FULL = as decoded.
+   (2) BUDGET: decoded bytes are counted (SNDQ.bytes); over SNDQ.budget (touch 48 MB, LOW 24 MB, desktop 192 MB) the least-recently-used sounds idle for
+       SNDQ.idle s are EVICTED (their buffer dropped). The raw mp3 is dropped once decoded; an evicted sound is re-fetched (the HTTP cache) and decoded again
+       on its next use (that one play is silent, as a first play always was).
+   (3) The warm-up / unlock decode only the HOT set (sndHot: the core SFX sets), not every voice / extra file.
+   Perf AUDIO line: pcm MB / budget, evictions, refetches. */
+const SNDQ = { q: [], live: 0, max: 3, ok: 0, fail: 0, tries: 3, wait: 2, n: {}, bytes: 0, b: {}, use: {}, ev: 0, refetch: 0, gone: {}, idle: 30,
+  lite: (() => { try { const v = localStorage.getItem('jax.sfxq'); if (v) return v !== 'FULL'; } catch (e) {} return !!(MEMSAFE.touch || MEMSAFE.low); })(), rate: 22050,
+  budget: (MEMSAFE.low ? 24 : MEMSAFE.touch ? 48 : 192) * 1048576 };
+function sndHot() { return Object.values(SNDS).flat(); }
+function sndShrink(d, cb) { if (!SNDQ.lite || (d.numberOfChannels === 1 && d.sampleRate <= SNDQ.rate * 1.05)) return cb(d);
+  try { const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext, len = Math.max(1, Math.ceil(d.duration * SNDQ.rate)), oc = new OC(1, len, SNDQ.rate), s = oc.createBufferSource(); s.buffer = d; s.connect(oc.destination); s.start(0);
+    const r = oc.startRendering(); const ok = b => cb(b && b.length ? b : d); if (r && r.then) r.then(ok).catch(() => cb(d)); else oc.oncomplete = e => ok(e.renderedBuffer); } catch (e) { cb(d); } }
+function sndKeep(n, d) { if (SND[n]) SNDQ.bytes -= SNDQ.b[n] || 0; SND[n] = d; SNDQ.b[n] = d.length * d.numberOfChannels * 4; SNDQ.bytes += SNDQ.b[n]; SNDQ.use[n] = performance.now(); delete SNDQ.gone[n]; }
+function sndEvict() { if (SNDQ.bytes <= SNDQ.budget) return; const now = performance.now(), L = Object.keys(SND).filter(n => SND[n] && now - (SNDQ.use[n] || 0) > SNDQ.idle * 1000).sort((a, b) => (SNDQ.use[a] || 0) - (SNDQ.use[b] || 0));
+  for (const n of L) { if (SNDQ.bytes <= SNDQ.budget * .85) break; SNDQ.bytes -= SNDQ.b[n] || 0; delete SND[n]; delete SNDQ.b[n]; SNDQ.gone[n] = 1; SNDQ.ev++; } }
+setInterval(sndEvict, 2000);
 function sndPump() { while (SNDQ.live < SNDQ.max && SNDQ.q.length && AC) { const n = SNDQ.q.shift(), b = SNDRAW[n]; if (!b || SND[n]) { delete SNDQ.n[n]; continue; } SNDQ.live++; let cp; try { cp = b.slice(0); } catch (e) { cp = b; }
     const done = ok => { SNDQ.live--; if (ok) { SNDQ.ok++; SNDRAW[n] = null; delete SNDQ.n[n]; } else { SNDQ.fail++; const t = (SNDQ.n[n] = (SNDQ.n[n] || 0) + 1); if (t < SNDQ.tries) setTimeout(() => { SNDQ.q.push(n); sndPump(); }, SNDQ.wait * 1000 * t); else delete SNDQ.n[n]; } sndPump(); };
-    try { const r = AC.decodeAudioData(cp, d => { SND[n] = d; done(true); }, () => done(false)); if (r && r.catch) r.catch(() => {}); } catch (e) { done(false); } } }
+    try { const r = AC.decodeAudioData(cp, d => sndShrink(d, s => { sndKeep(n, s); done(true); }), () => done(false)); if (r && r.catch) r.catch(() => {}); } catch (e) { done(false); } } }
 function sndGet(n) {
-  if (SND[n] || !AC || !SNDRAW[n]) return SND[n];
+  if (SND[n]) { SNDQ.use[n] = performance.now(); return SND[n]; } if (!AC) return SND[n];
+  if (!SNDRAW[n]) { if (SNDQ.gone[n] && !(n in SNDQ.n)) { SNDQ.n[n] = 0; SNDQ.refetch++; fetch('./audio/' + n + '.mp3?v=' + BUILD).then(r => r.arrayBuffer()).then(b => { SNDRAW[n] = b; delete SNDQ.n[n]; sndGet(n); }).catch(() => { delete SNDQ.n[n]; }); } return null; }
   if (!(n in SNDQ.n)) { SNDQ.n[n] = 0; SNDQ.q.push(n); sndPump(); } return null;
 }
 // play one of a set (never the same one twice running), a little pitch variety; false if none is decoded yet
@@ -334,7 +354,7 @@ function voIds(k) { const out = []; const T = k === 'ann' ? VO.ann : VO.hero; fo
 function voPath(id) { return id.includes('/') ? id : (VO.polish ? 'vop/' : 'vo/') + id; }
 function voLoad(k) { const lk = k + (VO.polish ? ':p' : ''); if (!k || VO.loaded[lk]) return; VO.loaded[lk] = true; for (const id of voIds(k).concat((VO_AUD[k] || []).map(a => 'vo_audition/' + a))) { const n = voPath(id); if (!SND[n] && !SNDRAW[n]) fetch('./audio/' + n + '.mp3?v=' + BUILD).then(r => r.ok ? r.arrayBuffer() : null).then(b => { if (b) { SNDRAW[n] = b; if (AC) sndGet(n); } }).catch(() => {}); } }
 setTimeout(() => { if (VO.on) { voLoad('ann'); voLoad(voKey()); } }, 5000); setInterval(() => { if (VO.on) voLoad(voKey()); }, 3000); /* (the hero can change on the select screen) */
-function voBuf(id) { const n = voPath(id); return SNDRAW[n] || SND[n] ? sndGet(n) : null; }
+function voBuf(id) { const n = voPath(id); return SNDRAW[n] || SND[n] || SNDQ.gone[n] ? sndGet(n) : null; }
 function voOne(id, vol, rate = 1) { const buf = voBuf(id); if (!buf || !AC) return false; const g = AC.createGain(); g.gain.value = vol; g.connect(OUT()); const s = AC.createBufferSource(); s.buffer = buf; s.playbackRate.value = rate; s.connect(g); s.start(); VO.lastS = s; try { if (typeof musicDuck === 'function') musicDuck(buf.duration / rate); } catch (e) {} /* (1076) the music ducks under every voice line (10 musicDuck) */ try { if (typeof MOUTH !== 'undefined' && MOUTH.on && /^vo_/.test(id) && !/^ann_/.test(id)) { g.connect(mouthAn()); } } catch (e) {} /* (1062) her lines feed the talking mouth */ return true; } /* (1060) the last line's source, so a hero-select line can be cut off */
 function mouthAn() { if (!MOUTH.an) { MOUTH.an = AC.createAnalyser(); MOUTH.an.fftSize = 256; MOUTH.buf = new Float32Array(256); const z = AC.createGain(); z.gain.value = 0; MOUTH.an.connect(z); z.connect(AC.destination); } return MOUTH.an; } /* (1062) pulled through a silent gain so it always processes */
 function voPick(base, n, fixed) { if (fixed) return fixed; let i = 1 + Math.floor(Math.random() * n); if (n > 1 && i === VO.last[base]) i = i % n + 1; VO.last[base] = i; return i; }
@@ -637,7 +657,7 @@ function sfxAR(k) { let ac; try { ac = audio(); } catch (e) { return false; } if
   else if (k === 'jam') { nz(0, 380, .8, .5, .12, 'lowpass'); tone(0, 140, .34, .16, 'sine', 70); nz(.004, 620, 4, .22, .07); nz(.09, 300, .9, .2, .07, 'lowpass'); nz(.15, 260, .9, .14, .06, 'lowpass'); }
   else { nz(0, 3400, 4, .2, .009); nz(.035, 2600, 4, .15, .01); tone(.035, 180, .08, .04); }
   return true; }
-setTimeout(() => { if (window.JAX) window.JAX.oscg = OSCG; if (window.JAX) window.JAX.audioinfo = () => ({ ac: AC && AC.state, sr: AC && AC.sampleRate, master: MASTER && MASTER.gain.value, snd: Object.keys(SND).length, raw: Object.values(SNDRAW).filter(Boolean).length, q: SNDQ, chk: AUDCHK, unl: AUDIOUNL.ev, sess: navigator.audioSession ? navigator.audioSession.type : 'n/a' }); if (window.JAX) window.JAX.audioRestart = audioRestart; if (window.JAX) window.JAX.rktfull = rktFull; if (window.JAX) window.JAX.arsfx = sfxAR; if (window.JAX) window.JAX.cardsnd = { sfxCard, CARDSND }; if (window.JAX) window.JAX.tosssnd = { sfxToss, TOSSND }; }, 0); /* debug */
+setTimeout(() => { if (window.JAX) window.JAX.oscg = OSCG; if (window.JAX) window.JAX.audioinfo = () => ({ ac: AC && AC.state, sr: AC && AC.sampleRate, master: MASTER && MASTER.gain.value, snd: Object.keys(SND).length, raw: Object.values(SNDRAW).filter(Boolean).length, q: SNDQ, chk: AUDCHK, pcm: Object.values(SND).reduce((s, b) => s + (b ? b.length * b.numberOfChannels * 4 : 0), 0), q2: { bytes: SNDQ.bytes, ev: SNDQ.ev, lite: SNDQ.lite }, ch2: Object.values(SND).filter(b => b && b.numberOfChannels > 1).length, unl: AUDIOUNL.ev, sess: navigator.audioSession ? navigator.audioSession.type : 'n/a' }); if (window.JAX) window.JAX.audioRestart = audioRestart; if (window.JAX) window.JAX.rktfull = rktFull; if (window.JAX) window.JAX.arsfx = sfxAR; if (window.JAX) window.JAX.cardsnd = { sfxCard, CARDSND }; if (window.JAX) window.JAX.tosssnd = { sfxToss, TOSSND }; }, 0); /* debug */
 // TITLE GUN TOSS SOUNDS (his: the hero flips the pistol from one hand to the other between menu steps, 08 TGA.toss): sfxToss('throw', T) = a light SWOOSH
 // as the gun leaves the hand (band noise sweeping up then down; level + pitch with the toss: T = its time, ~.75 s); sfxToss('catch') = a crisp gun-into-PALM
 // smack (a short bright noise slap + a small body thump), a metallic CLICK-settle ~45 ms later as the fingers close (two filtered ticks + a tiny ping), and a
