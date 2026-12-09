@@ -1908,7 +1908,7 @@ function atpRead(now) { const P = player, touch = pads.R.id !== null, ok = ATP.o
     if (ATP.pitch < ATP.deep) P.downT = Math.max(P.downT || 0, .12); /* steep: her down-shot pose (+ its camera) */ return true; }
   ATP.pitch = !P.grounded && ATP.on && now - ATP.t < ATP.keep * 1000 ? ATP.last : null; return false; }
 const RF_SEMI = ['rifle', 'shotgun', 'rpg', 'homing'] /* (build 822) + the rocket launcher, the seekers */, RF_PIS = ['pistol', 'dual'];
-function relOn() { const w = weapon(); if (w === 'rpg' && typeof RKT2 !== 'undefined' && RKT2.mode === 'AUTO') return false; /* ROCKET FIRE: AUTO = hold fires (below) */ return (RF_SEMI.includes(w) && RF.semi === 'RELEASE') || (RF_PIS.includes(w) && RF.pis === 'RELEASE'); }
+function relOn() { const w = weapon(); if (w === 'rpg' && typeof RKT2 !== 'undefined' && RKT2.mode === 'AUTO') return false; /* ROCKET FIRE: AUTO = hold fires (below) */ if (w === 'rpg' && typeof RKT2 !== 'undefined' && RKT2.mode === 'RELEASE') return true; /* (Dec 9) the rocket's own PRESS-RELEASE, whatever SEMI FIRE says */ return (RF_SEMI.includes(w) && RF.semi === 'RELEASE') || (RF_PIS.includes(w) && RF.pis === 'RELEASE'); }
 function relFire(held) { const P = player, touch = pads.R.id !== null, dt = P.dtLast || .016;
   if (RF.pend > 0) { RF.pendT -= dt; if (P.fireCd > RF.cd0 + .001 || RF.pendT <= 0) { if (RF.pendT <= 0) RF.shotQ = -1; RF.pend--; RF.pendT = .35; } RF.cd0 = P.fireCd; if (RF.pend > 0) return true; }
   if (!relOn() || !isGun()) { RF.hold = false; RF.t = 0; return held; }
@@ -2470,8 +2470,10 @@ function homingSteer(R, dt) { /* (05 updateRockets, WORLD) speed up to vMax; ben
 //     a capped rate (HOMING TURN) at a point jittered round the target, so a sharp strafe or a dodge can shake it; it lives RKT2.life s. Let go without a full
 //     lock = a straight dumb-fire. Targets: the seekers' (robots, golems, hubs) + bots + versus heroes.
 // Every rocket flies at ROCKET SPEED (RKT2.v, default 45 m/s: 15 m in ~.33 s; was 26 m/s accelerating, ~.55 s). Blast radius / damage unchanged (docs/WEAPONS.md).
-const RKT2 = { mode: 'AUTO', modes: ['AUTO', 'RELEASE', 'LOCK'], v: 45, turn: 2.2, cone: .18, range: 60, lockT: .5, lose: .2, jit: .55, prox: 1.1, life: 3 };
-try { const g = k => localStorage.getItem(k), m = g('jax.rktmode'), v = parseFloat(g('jax.rktv')), t = parseFloat(g('jax.rktturn')); if (RKT2.modes.includes(m)) RKT2.mode = m; if (v >= 20 && v <= 90) RKT2.v = v; if (t >= .5 && t <= 6) RKT2.turn = t; } catch (e) {}
+/* (his, Dec 9: 'now that the shooting works a bit better' -- the rocket back to PRESS-RELEASE: one rocket per release) RELEASE is the default again (a new
+   key, jax.rktmode2, so an old AUTO choice does not linger); AUTO + CURVE and LOCK stay on ROCKET FIRE. */
+const RKT2 = { mode: 'RELEASE', modes: ['RELEASE', 'AUTO', 'LOCK'], v: 45, turn: 2.2, cone: .18, range: 60, lockT: .5, lose: .2, jit: .55, prox: 1.1, life: 3 };
+try { const g = k => localStorage.getItem(k), m = g('jax.rktmode2'), v = parseFloat(g('jax.rktv')), t = parseFloat(g('jax.rktturn')); if (RKT2.modes.includes(m)) RKT2.mode = m; if (v >= 20 && v <= 90) RKT2.v = v; if (t >= .5 && t <= 6) RKT2.turn = t; } catch (e) {}
 /* ROCKET CURVE (his on 1093: "the rocket launchers shouldn't be heatseeking, but add a very subtle curve to their path, so if you shoot and they're moving by
    somebody, they curve a little bit into hitting them"): the default AUTO + CURVE -- every plain rocket bends gently toward the nearest valid target inside a
    small cone AHEAD of it (RKT2.cc deg), at most RKT2.ct rad/s, and goes off within RKT2.cprox m of it: a rocket passing ~1-2 m from someone bends in and connects, one aimed 5 m off never turns. No lock, no ring, no
@@ -2506,7 +2508,7 @@ function rktSteer(R, dt) { const p = R.m.position, dir = R.v.clone().normalize()
     const want = tp.sub(p).normalize(), ang = Math.acos(clamp(dir.dot(want), -1, 1)); if (ang > 1e-4) { const ax = new THREE.Vector3().crossVectors(dir, want); if (ax.lengthSq() < 1e-8) ax.copy(homingUp(p)); dir.applyAxisAngle(ax.normalize(), Math.min(ang, RKT2.turn * dt)); } }
   R.v.copy(dir).multiplyScalar(RKT2.v); R.m.up.copy(homingUp(p)); R.m.lookAt(p.clone().add(dir)); }
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), N = { AUTO: 'AUTO + CURVE (hold = fire; a gentle bend onto a near miss)', RELEASE: 'PRESS-RELEASE', LOCK: 'LOCK (hold on a target, let go = one homing rocket)' }, lb = () => b.textContent = 'ROCKET FIRE: ' + N[RKT2.mode]; lb();
-  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); RKT2.mode = RKT2.modes[(RKT2.modes.indexOf(RKT2.mode) + 1) % 3]; lb(); try { localStorage.setItem('jax.rktmode', RKT2.mode); } catch (er) {} }); perfRow('PLAYER & MOVES', b);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); RKT2.mode = RKT2.modes[(RKT2.modes.indexOf(RKT2.mode) + 1) % 3]; lb(); try { localStorage.setItem('jax.rktmode2', RKT2.mode); } catch (er) {} }); perfRow('PLAYER & MOVES', b);
   if (typeof perfStep === 'function') { perfStep('ROCKET SPEED', () => RKT2.v, v => { RKT2.v = v; try { localStorage.setItem('jax.rktv', v); } catch (er) {} }, 5, 20, 90, v => v + ' m/s');
     { const c = document.createElement('button'), lc = () => c.textContent = 'ROCKET CURVE: ' + (RKT2.curve ? 'ON' : 'OFF'); lc(); c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); RKT2.curve = !RKT2.curve; lc(); try { localStorage.setItem('jax.rktcurve', RKT2.curve ? '1' : '0'); } catch (er) {} }); perfRow('PLAYER & MOVES', c); }
     perfStep('CURVE CONE', () => RKT2.cc, v => { RKT2.cc = v; try { localStorage.setItem('jax.rktcc', v); } catch (er) {} }, 1, 3, 25, v => v + ' deg');
