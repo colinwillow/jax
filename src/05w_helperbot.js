@@ -13,7 +13,7 @@
 //   the claws opening / closing a little, the head looking around now and then, the antenna lagging the bob.
 const HB = { on: /[?&]sb=robot\b/.test(location.search) || (() => { try { return localStorage.getItem('jax.hbdev') === '1'; } catch (e) { return false; } })(), file: 'models/powerups/helper_robot_01.glb',
   light: (() => { try { return localStorage.getItem('jax.hblight') !== '0'; } catch (e) { return true; } })(), face: (() => { try { return localStorage.getItem('jax.hbface') || 'happy'; } catch (e) { return 'happy'; } })(),
-  faces: null, g: null, loading: false, t: 0, bones: {}, rest: {}, look: { y: 0, p: 0, ty: 0, tp: 0, t: 1.5 }, err: 0, hover: 1.35, scale: (() => { try { return +localStorage.getItem('jax.hbscale') || .78; } catch (e) { return .78; } })(), follow: !/[?&]still\b/.test(location.search), fol: { sx: .62, back: .4, up: .85, K: 4.2, C: 2.9 }, ready: false, warm: 0, pose: { armY: .18, armZ: .38, foreY: .22, foreZ: 1.12 }, pinkK: .4, glowDay: .8, glowNight: 2.6 };
+  faces: null, g: null, loading: false, t: 0, bones: {}, rest: {}, look: { y: 0, p: 0, ty: 0, tp: 0, t: 1.5 }, err: 0, hover: 1.35, glowGain: (() => { try { return +localStorage.getItem('jax.hbglow') || 2.2; } catch (e) { return 2.2; } })(), rimK: .5, rimU: { value: .5 }, scale: (() => { try { return +localStorage.getItem('jax.hbscale') || .78; } catch (e) { return .78; } })(), follow: !/[?&]still\b/.test(location.search), fol: { sx: .62, back: .4, up: .85, K: 4.2, C: 2.9 }, ready: false, warm: 0, pose: { armY: .18, armZ: .38, foreY: .22, foreZ: 1.12 }, pinkK: .4, glowDay: .8, glowNight: 2.6 };
 /* (Dec 9, his: "generic symbols like alert, searching, warning ... on his face") the faces: HAPPY (his ^ ^), NEUTRAL, TALKING (equaliser bars), EXCITED (^ ^
    chevrons), ALERT (!), SEARCHING (a turning reticle), THINKING (three dots in turn), DIRECTING (>>> marching), WARNING (a pink triangle !), SURPRISED (O o).
    Animated ones (t = seconds) are redrawn ~10 x a second, the strip only. */
@@ -66,6 +66,10 @@ function hbBuild() { if (HB.g || HB.loading) return; HB.loading = true; HB.tLoad
        shader, x the heroes' night ramp (HGU: TIME.f) + their pulse clock, the same bloom response -- not the baked mask any more (dropped) */
     if (HB.mat.emissiveMap) { HB.mat.emissiveMap.dispose(); HB.mat.emissiveMap = null; } HB.mat.emissive.setRGB(0, 0, 0);
     try { heroGlowPatch(HB.mat, HB_GLOW); HB.hg = HB.mat.userData.hgU; } catch (e) { HB.err++; }
+    /* (Dec 9, his screenshot: hard to read on dark blocks) a faint cyan FRESNEL RIM on top, x the heroes' night ramp (uHGNight) */
+    { const M = HB.mat, prev = M.onBeforeCompile, pk = M.customProgramCacheKey; M.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); sh.uniforms.uHBRim = HB.rimU;
+        sh.fragmentShader = 'uniform float uHBRim;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vec3(.25, .85, 1.) * pow(1. - abs(dot(normal, normalize(vViewPosition))), 3.) * uHBRim * uHGNight;'); };
+      M.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|hbrim'; }; M.needsUpdate = true; }
     const eye = HB.bones.eye;
     { const L = 3.2, geo = new THREE.ConeGeometry(L * Math.tan(.38), L, 24, 1, true); geo.translate(0, -L / 2, 0); geo.rotateX(-Math.PI / 2 - Math.atan2(1.7, 3.2)); const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
         uniforms: { uK: { value: .12 } }, vertexShader: 'varying float vD; void main(){ vD = clamp(length(position) / 3.2, 0., 1.); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
@@ -103,6 +107,9 @@ function hbRot(name, x, y, z) { const b = HB.bones[name], r = HB.rest[name]; if 
    (HB.fol.K / C), facing where she is going (her heading when she moves, her when she stands); the head looks at the nearest robot within 18 m, else her.
    Nothing more yet: no combat, no tasks. */
 const _hbT = new THREE.Vector3(), _hbW = new THREE.Vector3();
+/* the first solid cell on the camera's line to p (its distance from the camera), or -1: clear */
+const _hbO = new THREE.Vector3();
+function hbOccl(p) { const c = camera.position, d = c.distanceTo(p); for (let t = .8; t < d - .3; t += .35) { _hbO.subVectors(p, c).multiplyScalar(t / d).add(c); if (wSolid(_hbO)) return t; } return -1; }
 function hbFollow(dt) { const P = player, F = HB.fol; if (!HB.home || !HB.vel) { HB.vel = new THREE.Vector3(); hbPlace(); if (!HB.home) return; }
   /* (Dec 9, 1453 on his phone: "he doesn't follow me, he doesn't do anything") 1.5 m beside + 1.6 m behind her is OFF SCREEN in portrait (her camera
      shows ~1.4 m either side of her): the spot is now placed IN THE CAMERA'S FRAME like the drone's CLOSE leash -- F.sx of the screen's half-width to
@@ -110,18 +117,19 @@ function hbFollow(dt) { const P = player, F = HB.fol; if (!HB.home || !HB.vel) {
   const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw); let side = HB.side || -1; camera.updateMatrixWorld();
   const dep = Math.max(2, camera.position.distanceTo(_hbW.set(P.pos.x, P.pos.y + 1.2, P.pos.z)) - F.back), tv = Math.tan(camera.fov * Math.PI / 360), th = tv * camera.aspect;
   const hc = _hbW.set(P.pos.x, P.pos.y + 1.2, P.pos.z).applyMatrix4(camera.matrixWorldInverse), hx0 = hc.z < -.1 ? hc.x * dep / -hc.z : 0;   /* (her own place on screen: the camera does not centre her) */
-  const wt = HB.t, wsx = F.sx + .16 * Math.sin(wt * .29), wdp = dep + .7 * Math.sin(wt * .21 + 1), wup = F.up + .18 * Math.sin(wt * .37 + 2);   /* (pass 3: he WANDERS a little round his spot) */
+  const wt = HB.t, wsx = F.sx + .16 * Math.sin(wt * .29), wdp = dep - .35 + .35 * Math.sin(wt * .21 + 1), wup = F.up + .18 * Math.sin(wt * .37 + 2);   /* (pass 3: he WANDERS a little round his spot) */
   const spot = sd => { _hbT.set(clamp(hx0 + wsx * sd * th * dep, -.68 * th * dep, .68 * th * dep), 0, -wdp).applyMatrix4(camera.matrixWorld); _hbT.y = P.pos.y + wup; return _hbT; }, clear = v => !wSolid(_hbW.set(v.x, v.y, v.z)) && !wSolid(_hbW.set(v.x, v.y + .45, v.z)) && !wSolid(_hbW.set((v.x + P.pos.x) / 2, v.y + .2, (v.z + P.pos.z) / 2));   /* (his body's own height: a probe under him hit the floor tiles = 'blocked' everywhere) */
-  if (!clear(spot(side))) { if (clear(spot(-side))) side = -side; else _hbT.set(P.pos.x - fx * .5, P.pos.y + 2.25, P.pos.z - fz * .5); }   /* (no room either side: just over her head, never in front of her) */ else spot(side); HB.side = side;
+  if (!clear(spot(side))) { if (clear(spot(-side))) side = -side; else { _hbW.subVectors(camera.position, P.pos).setY(0).normalize(); _hbT.set(P.pos.x + _hbW.x * .9, P.pos.y + 2, P.pos.z + _hbW.z * .9); } }   /* (no room either side: over her shoulder on the CAMERA side, never behind her) */ else spot(side); HB.side = side;
   if (HBM.insp) { const I = HBM.insp; if ((I.t -= dt) <= 0 || (I.o.alive === false)) HBM.insp = null; else _hbT.set(HBM.ip.x, HBM.ip.y + 1.25, HBM.ip.z); }   /* (inspecting: hovering over it) */
   _hbT.y = Math.max(_hbT.y, groundUnder(_hbT.x, _hbT.z, _hbT.y + 1) + .45);
+  { const dO = hbOccl(_hbT); if (dO >= 0) { _hbW.subVectors(_hbT, camera.position).normalize(); _hbT.copy(camera.position).addScaledVector(_hbW, Math.max(1.2, dO - .8)); } }   /* (Dec 9, his screenshot: never INSIDE / BEHIND a block: pulled along the camera ray to in front of it) */
   if (HB.home.distanceTo(_hbT) > 14) { HB.home.copy(_hbT); HB.vel.set(0, 0, 0); }   /* (left behind: a warp, a respawn) */
   /* (pass 3, his: "looser and lazier ... trails and catches up") a soft spring; off screen > .5 s = pulled back in, harder */
-  _hbA.copy(HB.home).project(camera); HBM.offT = (Math.abs(_hbA.x) > .95 || Math.abs(_hbA.y) > .95 || _hbA.z > 1) ? (HBM.offT || 0) + dt : 0; const K = HBM.offT > .5 ? F.K * 3 : F.K, Cd = HBM.dazedT > 0 ? F.C * .6 : F.C;
+  _hbA.copy(HB.home).project(camera); HBM.offT = (Math.abs(_hbA.x) > .95 || Math.abs(_hbA.y) > .95 || _hbA.z > 1 || hbOccl(HB.home) >= 0) ? (HBM.offT || 0) + dt : 0; const K = HBM.offT > .5 ? F.K * 3 : F.K, Cd = HBM.dazedT > 0 ? F.C * .6 : F.C;
   _hbC.copy(HB.home); HB.vel.addScaledVector(_hbW.subVectors(_hbT, HB.home), (HBM.dazedT > 0 ? .3 : 1) * K * dt).multiplyScalar(Math.max(0, 1 - Cd * dt)); HB.home.addScaledVector(HB.vel, dt);
   HB.home.addScaledVector(HBM.kv, dt); HBM.kv.multiplyScalar(Math.exp(-2.4 * dt));   /* (a knock: he is shoved, it bleeds off) */
   // her body bumps him
-  { const dx = HB.home.x - P.pos.x, dz = HB.home.z - P.pos.z, dh = Math.hypot(dx, dz), r = .45 + .45 * HB.scale; if (dh < r && HB.home.y > P.pos.y - .2 && HB.home.y < P.pos.y + 2) { const k = (r - dh) / Math.max(dh, .05); HB.home.x += dx * k; HB.home.z += dz * k; HBM.kv.x += dx / Math.max(dh, .05) * 1.5; HBM.kv.z += dz / Math.max(dh, .05) * 1.5; if (HBM.face !== 'scared') hbMood('surprised', 2, .8); } }
+  { const dx = HB.home.x - P.pos.x, dz = HB.home.z - P.pos.z, dh = Math.hypot(dx, dz), r = .45 + .45 * HB.scale; if (dh < r && HB.home.y > P.pos.y - .2 && HB.home.y < P.pos.y + 2) { const k = (r - dh) / Math.max(dh, .05); HB.home.x += dx * k; HB.home.z += dz * k; HBM.kv.x += dx / Math.max(dh, .05) * 1.5; HBM.kv.z += dz / Math.max(dh, .05) * 1.5; if (HBM.face !== 'scared') { HBM.hitBeep = true; hbMood('surprised', 2, .8, true); HBM.hitBeep = false; } } }
   // the world stops him: no flying into a wall (back to where he was, the push bounced off)
   if (wSolid(_hbW.set(HB.home.x, HB.home.y + .2, HB.home.z)) || wSolid(_hbW.set(HB.home.x, HB.home.y + .8 * HB.scale, HB.home.z))) { HB.home.copy(_hbC); HB.vel.multiplyScalar(-.2); if (HBM.kv.lengthSq() > 1) { HBM.kv.multiplyScalar(-.35); HBM.spin.x += rand(-2, 2); try { sfxSet('imp_metal', .3, 1.2, 1.4); } catch (e) {} } }
   { const g = groundUnder(HB.home.x, HB.home.z, HB.home.y + .5) + .35; if (HB.home.y < g) { HB.home.y = g; if (HB.vel.y < 0) HB.vel.y = 0; if (HBM.kv.y < 0) HBM.kv.y *= -.3; } }
@@ -141,13 +149,13 @@ function hbFollow(dt) { const P = player, F = HB.fol; if (!HB.home || !HB.vel) {
    SCARED + a beep; a hard one = DAZED for HBM.dazed s. No death. Enemies do not target him (he is in no target list).
    THE WORLD: he will not fly into a wall (it stops him); a blast shoves him; she can bump him; now and then he drifts over to a crate / barrel / pickup
    near her, hovers over it and scans it with his head light (CURIOUS). Every vector below is preallocated: nothing is allocated per frame. */
-const HBM = { face: 'happy', pri: 0, until: 0, since: -9, minHold: .9, beepGap: 1.3, beepT: 0, k: 120, c: 14, dazed: 2.2, stT: 0, idleT: 0, nE: 0, insp: null, inspCd: 4, auto: true, kv: new THREE.Vector3(), spin: new THREE.Vector3(), tilt: new THREE.Vector3(), dazedT: 0, ptgt: new THREE.Vector3(), hasP: false, gx: new Float32Array(15), gv: new Float32Array(15), gt: new Float32Array(15), hitN: 0 };
+const HBM = { face: 'happy', pri: 0, until: 0, since: -9, minHold: .9, beepGap: 3, beepT: 0, k: 120, c: 14, dazed: 2.2, stT: 0, idleT: 0, nE: 0, insp: null, inspCd: 4, auto: true, kv: new THREE.Vector3(), spin: new THREE.Vector3(), tilt: new THREE.Vector3(), dazedT: 0, ptgt: new THREE.Vector3(), hasP: false, gx: new Float32Array(15), gv: new Float32Array(15), gt: new Float32Array(15), hitN: 0 };
 const _hbA = new THREE.Vector3(), _hbB = new THREE.Vector3(), _hbC = new THREE.Vector3();
-function hbMood(face, pri, hold) { const now = HB.t; if (!HBM.auto) return; if (face === HBM.face) { HBM.until = Math.max(HBM.until, now + hold); HBM.pri = Math.max(HBM.pri, pri); return; }
+function hbMood(face, pri, hold, beep = false) { const now = HB.t; if (!HBM.auto) return; if (face === HBM.face) { HBM.until = Math.max(HBM.until, now + hold); HBM.pri = Math.max(HBM.pri, pri); return; }
   if (now < HBM.until && pri <= HBM.pri) return; if (now < HBM.since + HBM.minHold && pri <= HBM.pri + 1) return;
-  HBM.face = face; HBM.pri = pri; HBM.until = now + hold; HBM.since = now; HB.face = face; hbFaceStrip(now); hbBeep(face); }
+  HBM.face = face; HBM.pri = pri; HBM.until = now + hold; HBM.since = now; HB.face = face; hbFaceStrip(now); if (beep) hbBeep(face); }   /* (Dec 9, his: 'too many beeps'): a beep only on an EVENT's face, never an ambient one */
 function hbEvent(kind, p, k = 1) { if (!HB.ready || !HB.g || !HB.g.visible) return;
-  if (kind === 'pickup') hbMood('excited', 3, 1.6); else if (kind === 'kill') hbMood('happy', 3, 1.5); else if (kind === 'hit') hbMood(k > 1.5 ? 'dazed' : 'scared', 4, k > 1.5 ? HBM.dazed : 1.4);
+  if (kind === 'pickup') hbMood('excited', 3, 1.6, true); else if (kind === 'kill') hbMood('happy', 3, 1.5, true); else if (kind === 'hit') { HBM.hitBeep = true; hbMood(k > 1.5 ? 'dazed' : 'scared', 4, k > 1.5 ? HBM.dazed : 1.4, true); HBM.hitBeep = false; }
   else if (kind === 'blast') { const d = p ? p.distanceTo(HB.g.position) : 99; if (d < 6) hbMood('scared', 4, 1.5); else if (d < 22) hbMood('surprised', 3, 1.1); } }
 // ---- the beeps: made once (a tiny additive synth into a buffer), played through the sound table
 const HB_BEEPS = { alert: [[1400, 2100, .06, 1], [0, 0, .03], [1500, 2300, .07, 1]], scared: [[1700, 700, .14, 2, 38], [900, 500, .1, 2, 30]], happy: [[900, 1300, .05], [1300, 1700, .05], [1100, 1900, .08, 0, 18]],
@@ -157,7 +165,7 @@ function hbBeepBuf(name) { if (typeof AC === 'undefined' || !AC || typeof SND ==
   for (const [f0, f1, dur, wav = 0, vib = 0] of segs) { const m = Math.floor(dur * sr); for (let i = 0; i < m && i0 + i < n; i++) { const u = i / m, f = f0 + (f1 - f0) * u + (vib ? Math.sin(i / sr * vib * 6.283) * f0 * .12 : 0); ph += f / sr;
       const env = Math.min(1, i / (sr * .004)) * Math.min(1, (m - i) / (sr * .012)), x = ph % 1, w = wav === 1 ? (x < .5 ? 1 : -1) * .55 : wav === 2 ? (2 * x - 1) * .6 : Math.sin(ph * 6.283); d[i0 + i] = f0 ? w * env * .5 : 0; } i0 += m; }
   SND[key] = b; SNDS[key] = [key]; return true; }
-function hbBeep(name) { if (HB.t - HBM.beepT < HBM.beepGap) return; const nm = HB_BEEPS[name] ? name : null; if (!nm) return; try { if (hbBeepBuf(nm)) { HBM.beepT = HB.t; sfxSet('hb_' + nm, .28, .96, 1.05); } } catch (e) {} }
+function hbBeep(name) { const last = (HBM.lastB = HBM.lastB || {})[name] ?? -99; if (!HBM.hitBeep && (HB.t - HBM.beepT < HBM.beepGap || HB.t - last < 8)) return; HBM.lastB[name] = HB.t; const nm = HB_BEEPS[name] ? name : null; if (!nm) return; try { if (hbBeepBuf(nm)) { HBM.beepT = HB.t; sfxSet('hb_' + nm, .28, .96, 1.05); } } catch (e) {} }
 // ---- hits
 function hbBody(out) { return out.set(HB.g.position.x, HB.g.position.y + .55 * HB.scale, HB.g.position.z); }
 function hbHit(dir, k, p) { if (!HB.ready || !HB.g.visible) return; const S = HBM; HBM.hitN++;
@@ -200,12 +208,12 @@ function hbState(dt) { const P = player; if (HBM.dazedT > 0) return; let nE = 0,
   if (typeof BOT !== 'undefined' && BOT.list) for (const B of BOT.list) { if (B.down) continue; const d = B.pos.distanceToSquared(HB.home); if (d < 30 * 30) nE++; if (d < best) { best = d; HBM.ptgt.set(B.pos.x, B.pos.y + 1.1, B.pos.z); HBM.hasP = true; } }
   if (nE < HBM.nE) hbEvent('kill'); HBM.nE = nE;
   const mv = Math.hypot(P.vel.x, P.vel.z) > .6 || !P.grounded; HBM.idleT = mv ? 0 : HBM.idleT + .25;
-  if (HBM.hasP) { hbMood('alert', 2, .8); HBM.insp = null; return; }
-  if (HBM.insp) { hbMood('curious', 1, .6); return; }
+  if (HBM.hasP) { hbMood('alert', 2, .8, true); HBM.insp = null; return; }   /* (beeps on the ONSET only: hbMood beeps on a change) */
+  if (HBM.insp) { hbMood('curious', 1, .6, true); return; }
   if (HBM.idleT > 3.5) hbMood('thinking', 1, .6); else hbMood(HBM.idleT > 1.5 ? 'neutral' : 'happy', 0, .5);
   // the inspect: a crate / barrel / pickup near her, on screen, not one he looked at last
   if ((HBM.inspCd -= .25) <= 0 && !mv) { HBM.inspCd = rand(6, 10); let pick = null, pd = 7 * 7;
-    const tryP = (x, y, z, o) => { if (o === HBM.lastInsp) return; const d = (x - P.pos.x) ** 2 + (z - P.pos.z) ** 2; if (d > pd || d < 1) return; _hbA.set(x, y, z).project(camera); if (Math.abs(_hbA.x) > .8 || Math.abs(_hbA.y) > .8 || _hbA.z > 1) return; pd = d; pick = o; HBM.ip = HBM.ip || new THREE.Vector3(); HBM.ip.set(x, y, z); };
+    const tryP = (x, y, z, o) => { if (o === HBM.lastInsp) return; const d = (x - P.pos.x) ** 2 + (z - P.pos.z) ** 2; if (d > pd || d < 1) return; _hbA.set(x, y, z).project(camera); if (Math.abs(_hbA.x) > .8 || Math.abs(_hbA.y) > .8 || _hbA.z > 1 || y - P.pos.y > 2.5 || hbOccl(_hbB.set(x, y + 1.2, z)) >= 0) return; pd = d; pick = o; HBM.ip = HBM.ip || new THREE.Vector3(); HBM.ip.set(x, y, z); };
     for (const R of PROPS) if (R.alive && R.c) tryP(R.c.x, R.c.y, R.c.z, R); for (const b of barrels) if (b.alive) tryP(b.pos.x, b.pos.y, b.pos.z, b); if (typeof drops !== 'undefined') for (const d of drops) tryP(d.m.position.x, d.m.position.y, d.m.position.z, d);
     if (pick) { HBM.insp = { o: pick, t: rand(2.6, 3.6) }; HBM.lastInsp = pick; } } }
 function hbTick(dt) { const X = HB.ext; if (!HB.on && !X) { if (HB.g) { HB.g.visible = false; if (HB.pool) { HB.pool.visible = false; HB.lit.visible = false; } } return; } if (selecting) return;
@@ -232,7 +240,7 @@ function hbTick(dt) { const X = HB.ext; if (!HB.on && !X) { if (HB.g) { HB.g.vis
   /* the glow: the heroes' own (their night ramp is in the shader); here only his two live touches on its keys -- ALERT / WARNING tint the cyan key RED,
      and the 05x puck's materialise flicker (HB.flick) multiplies every key */
   if (HB.hg) { const red = HB.face === 'alert' || HB.face === 'warning'; HBM.red = damp(HBM.red || 0, red ? 1 : 0, 6, dt); const fk = 1 + (HB.flick || 0), K = HB.hg.uHGK.value, Pp = HB.hg.uHGP.value;
-    K[0].set(1, .22, .28, HB_GLOW[0].k * fk); Pp[0].z = .85 * HBM.red; K[1].w = HB_GLOW[1].k * fk; K[2].w = HB_GLOW[2].k * fk; }
+    const gk = fk * HB.glowGain; K[0].set(1, .22, .28, HB_GLOW[0].k * gk); Pp[0].z = .85 * HBM.red; K[1].w = HB_GLOW[1].k * gk; K[2].w = HB_GLOW[2].k * gk; HB.rimU.value = HB.rimK; }
   for (const m of HB.shim) m.material.uniforms.uT.value = t;
   if (HB_ANIM.has(HB.face) && (HB.faceT = (HB.faceT || 0) - dt) <= 0) { HB.faceT = .125; hbFaceStrip(t); }   /* the animated faces, ~8 Hz, the strip only */
   HB.g.updateMatrixWorld(true); const rp = B.root.getWorldPosition(_hbV), gy = groundUnder(rp.x, rp.z, rp.y); HB.pool.position.set(rp.x, gy + .03, rp.z); const hgt = Math.max(.2, rp.y - gy); HB.pool.scale.setScalar(.7 + hgt * .35); HB.pool.material.opacity = clamp(1.1 - hgt * .35, .15, .9) * (.75 + .25 * Math.sin(t * 9));
@@ -247,5 +255,6 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const row = (lbl, 
   row('HELPER ROBOT (DEV: follows her)', () => HB.on ? 'ON' : 'OFF', () => { HB.on = !HB.on; try { localStorage.setItem('jax.hbdev', HB.on ? '1' : '0'); } catch (e) {} HB.home = null; });
   row('ROBOT HEAD LIGHT', () => HB.light ? 'ON (spot + beam)' : 'OFF', () => { HB.light = !HB.light; try { localStorage.setItem('jax.hblight', HB.light ? '1' : '0'); } catch (e) {} hbLight(); });
   row('ROBOT FACE', () => HBM.auto ? 'AUTO (reacts)' : HB.face.toUpperCase(), () => { if (HBM.auto) { HBM.auto = false; HB.face = HB_FACES[0]; } else { const i = HB_FACES.indexOf(HB.face) + 1; if (i >= HB_FACES.length) HBM.auto = true; else HB.face = HB_FACES[i]; } hbFaceStrip(HB.t); });
+  if (typeof perfStep === 'function') perfStep('ROBOT GLOW GAIN (x his keys: match hers)', () => HB.glowGain, v => { HB.glowGain = v; try { localStorage.setItem('jax.hbglow', v); } catch (e) {} }, .1, .5, 5, v => 'x' + (+v).toFixed(1));
   if (typeof perfStep === 'function') perfStep('HELPER ROBOT SCALE', () => HB.scale, v => { HB.scale = v; try { localStorage.setItem('jax.hbscale', v); } catch (e) {} }, .02, .5, 1.3, v => (+v).toFixed(2) + 'x'); }, 0);
 setTimeout(() => { if (window.JAX) window.JAX.hb = { HB, face: f => { HB.face = f; hbFaceStrip(HB.t); }, faces: HB_FACES, light: on => { HB.light = !!on; hbLight(); }, place: () => hbPlace(), look: (y, p) => { HB.look.ty = y; HB.look.tp = p; HB.look.t = 99; }, follow: on => { HB.follow = !!on; if (!on) HB.home = null; }, HBM, mood: (f, p = 5, h = 3) => hbMood(f, p, h), hit: (k = 1) => hbHit(new THREE.Vector3(1, 0, 0), k, HB.g.position.clone().setY(HB.g.position.y + .5)) }; }, 0);
