@@ -1140,8 +1140,8 @@ const faOn = () => FA.mode === 'FREE3D' && !selecting && !TPS.lock && !TPS.pad;
 /* (his, on 1462) FREE 3D CAMERA: SHOULDER (default again since 1464's feedback) / CLASSIC = the normal game camera (TPS.k held at 0: no over-the-shoulder zoom / side offset, both orientations the
    same as the CLASSIC aim mode's) with the drag's PITCH applied as a final tilt of that camera (faCam, after every other camera writer), so the centre reticle
    still aims up / down; SHOULDER = 1455's over-the-shoulder TPS rig. */
-const faClassicCam = () => faOn() && FA.cam === 'CLASSIC';
-function faCam(dt) { const on = faClassicCam(), lk = LI.locked && player.grounded; FA.pk = damp(FA.pk, on ? clamp(TPS.pitch - FA.p0, -.9, .9) : lk ? clamp(-LI.pitch * LI.cam, -.7, .7) : 0, 14, dt); if (Math.abs(FA.pk) < 1e-4) return; camera.rotateX(-FA.pk); camera.updateMatrixWorld(); }
+const faClassicCam = () => (faOn() && FA.cam === 'CLASSIC') || LI.locked;   /* LOCK-IN locked: the normal camera, tilted by the aim */
+function faCam(dt) { const on = faClassicCam(); FA.pk = damp(FA.pk, on ? clamp(TPS.pitch - FA.p0, -1.4, 1.4) : 0, LI.locked ? 30 : 14, dt); if (Math.abs(FA.pk) < 1e-4) return; camera.rotateX(-FA.pk); camera.updateMatrixWorld(); }
 /* THE FIRE BUTTON'S PLACE: ONE rect (FA.rect = { x, y, r } px, its centre + radius), from faRect() only -- a later calibration / drag-to-place just writes it.
    PORTRAIT: the right thumb's natural spot (64 % across, 70 % down), stepped LEFT then UP until it overlaps no HUD control (the weapon / grenade cluster, the
    pills, the map...); LANDSCAPE: 1455's spot (he: 'fairly decently placed'), the same overlap check. Re-placed on a resize / rotate and every ~.5 s. */
@@ -1160,10 +1160,10 @@ addEventListener('resize', () => { FA.rectT = 0; });
 // LI.down rad down -- off a ledge), fed through ATP.pitch (09: the shot's base aim; the standing vertical assist vs robots still runs after it). The ground
 // camera tips LI.cam of the pitch (faCam); in the air the air-aim camera follows it already. LIFT = stop + unlock. A thumb coming down while firing never
 // starts the slam charge in this mode (it only arms from a not-firing thumb). Release-to-fire guns never lock (they do not fire while held).
-const LI = { centre: .32, yawRate: 2.4, dead: .14, up: 1.05, down: -1.25, cam: .55, locked: false, fired: false, pitch: 0, aim0: new THREE.Vector2(0, 1), n: 0, rings: null };
+const LI = { centre: .32, yawRate: 2.4, dead: .14, up: 1.05, down: -1.25, cam: 1, pitchK: 16, locked: false, fired: false, pitch: 0, aim0: new THREE.Vector2(0, 1), n: 0, rings: null };
 function liRings() { if (LI.rings) return LI.rings; const mk = (sz, bw) => { const d = document.createElement('div'); d.style.cssText = `position:fixed;left:0;top:0;width:${sz}px;height:${sz}px;margin:${-sz / 2}px 0 0 ${-sz / 2}px;border-radius:50%;border:${bw}px solid rgba(255,255,255,.55);z-index:6;pointer-events:none;display:none;transition:border-color .08s, box-shadow .08s`; document.body.appendChild(d); return d; };
   LI.rings = { o: mk(92, 2), i: mk(64, 3) }; return LI.rings; }
-function liUnlock() { LI.locked = false; LI.fired = false; if (typeof ATP !== 'undefined' && LI.ownsAtp) { ATP.pitch = null; LI.ownsAtp = false; } }
+function liUnlock() { if (LI.locked) TPS.pitch = FA.p0; LI.locked = false; LI.fired = false; LI.pitch = 0; if (typeof ATP !== 'undefined' && LI.ownsAtp) { ATP.pitch = null; LI.ownsAtp = false; } }
 function liRead(now, dt) { const R = pads.R, on = FA.mode === 'LOCKIN' && !selecting && !TPS.lock && !TPS.pad, G = liRings();
   if (!on) { if (LI.locked || LI.fired) liUnlock(); G.o.style.display = G.i.style.display = 'none'; return; }
   const rl = Math.hypot(R.x, R.y);
@@ -1172,10 +1172,16 @@ function liRead(now, dt) { const R = pads.R, on = FA.mode === 'LOCKIN' && !selec
     input.rkHold = input.rkHold && !LI.fired;   /* the slam charge only from a not-firing thumb */
     if (LI.fired && rl < LI.centre) { LI.locked = true; LI.n++; LI.pitch = 0; try { if (!sfxSet('fc_revolver', .42, 1.3, 1.4)) sfxSet('ui', .5, 1.8, 1.9); } catch (e) {} haptic(18); } }
   if (LI.locked) { const x = Math.abs(R.x) > LI.dead ? (R.x - Math.sign(R.x) * LI.dead) / (1 - LI.dead) : 0, y = -R.y;
-    camYaw -= x * Math.abs(x) * LI.yawRate * dt;   /* left / right: the camera turns (curved) */
-    LI.pitch = y >= 0 ? y * LI.up : -y * LI.down;
-    input.aiming = true; input.aim.copy(LI.aim0); input.firing = isGun(); input.downShot = false; input.rkHold = false; input.turn = 0;
-    if (typeof ATP !== 'undefined') { ATP.pitch = LI.pitch; ATP.t = now; LI.ownsAtp = true; } player.shotPitch = LI.pitch; player.shotT = clock; }
+    /* (his, on 1469: 'once you lock in, the reticle needs to be locked in the middle of the screen') LOCKED = the TPS aim on the NORMAL camera: the thumb's
+       pitch IS the camera's pitch (TPS.pitch -> faCam tilts the camera fully), its yaw turns camYaw; the shot goes from her gun to the CENTRE ray's hit
+       (09 tpsTarget: enemies, blocks, props, ground, 90 m out) -- the centre reticle shows exactly that. Near a target (the reticle on one, XH.tgt) the
+       thumb's rates slow (FREE AIM ASSIST friction): the robots' assist as a nudge the reticle shows, never a hidden aim. */
+    const fr = typeof XH !== 'undefined' && XH.tgt ? 1 - FA.assist * .7 : 1;
+    camYaw -= x * Math.abs(x) * LI.yawRate * dt * fr;   /* left / right: the camera turns (curved) */
+    const want = y >= 0 ? y * LI.up : -y * LI.down; LI.pitch += (want - LI.pitch) * (1 - Math.exp(-LI.pitchK * fr * dt));
+    TPS.pitch = FA.p0 - LI.pitch;
+    input.aiming = false; input.tpsAim = true; input.firing = isGun(); input.downShot = false; input.rkHold = false; input.turn = 0; }
+  if (LI.locked) { faRet.style.display = 'block'; faRetTick(); }
   // the rings: the outer on the pad's base, the inner on the thumb -- locked, both centred, bright
   const bx = R.ox, by = R.oy, tx = R.cx ?? bx, ty = R.cy ?? by, L = LI.locked;
   G.o.style.display = G.i.style.display = 'block'; G.o.style.transform = `translate(${bx}px,${by}px)`;
@@ -1193,7 +1199,7 @@ function faDown(e) { if (e.pointerType === 'mouse' || FA.fid !== null || !faInBt
   faBtn.style.background = 'rgba(255,58,210,.55)'; try { cv.setPointerCapture?.(e.pointerId); } catch (er) {} return true; }
 function faMove(e) { if (e.pointerId !== FA.fid) return false; FA.fdx += e.clientX - FA.flx; FA.fdy += e.clientY - FA.fly; FA.flx = e.clientX; FA.fly = e.clientY; return true; }
 function faUp(e) { if (e.pointerId !== FA.fid) return false; FA.fid = null; FA.fire = false; faBtn.style.background = 'rgba(255,58,210,.22)'; return true; }
-function faRead(now) { const on = faOn(); if (on && now - FA.rectT > 500) { FA.rectT = now; faBtn.style.display = 'none'; faRect(); } faBtn.style.display = on ? 'flex' : 'none'; faRet.style.display = on ? 'block' : 'none'; if (!on) { FA.fire = false; FA.fid = null; FA.g0 = null; return; }
+function faRead(now) { const on = faOn(); if (on && now - FA.rectT > 500) { FA.rectT = now; faBtn.style.display = 'none'; faRect(); } faBtn.style.display = on ? 'flex' : 'none'; faRet.style.display = on || LI.locked ? 'block' : 'none'; if (!on) { FA.fire = false; FA.fid = null; FA.g0 = null; return; }
   const R = pads.R; let dx = 0, dy = 0;
   if (R.id !== null) { if (FA.gid !== R.id) { FA.gid = R.id; FA.g0 = [camYaw, TPS.pitch]; FA.gt0 = now; FA.lx = R.cx ?? R.ox; FA.ly = R.cy ?? R.oy; } dx += (R.cx ?? FA.lx) - FA.lx; dy += (R.cy ?? FA.ly) - FA.ly; FA.lx = R.cx ?? FA.lx; FA.ly = R.cy ?? FA.ly; }
   else { if (FA.g0) FA.dbg = { sw: !!(input.swing || input.slide || input.slam), age: Math.round(now - FA.gt0) }; if (FA.g0 && (input.swing || input.slide || input.slam) && now - FA.gt0 < FA.restoreT * 1000) { camYaw = FA.g0[0]; TPS.pitch = FA.g0[1]; FA.n.swipe++; } FA.g0 = null; FA.gid = null; }
@@ -1201,7 +1207,8 @@ function faRead(now) { const on = faOn(); if (on && now - FA.rectT > 500) { FA.r
   if (dx || dy) { const fr = (typeof XH !== 'undefined' && XH.tgt ? 1 - FA.assist : 1) * FA.speed * (typeof scopeSens === 'function' ? scopeSens() : 1); camYaw -= dx * FA.sensX * fr; TPS.pitch = clamp(TPS.pitch + dy * FA.sensY * fr, -.55, 1.15); FA.n.drag++; }
   input.aiming = false; input.downShot = false; input.turn = 0; input.rkHold = (typeof RKT !== 'undefined' && RKT.on) && (!!keys.KeyV || !!GP.r3Hold);
   input.firing = FA.fire && isGun(); input.tpsAim = FA.fire; if (FA.fire && weapon() === 'none') input.fist = true;
-  { let g = 4; try { const sp = typeof XS !== 'undefined' ? XS.cur : .02; g = 4 + Math.tan(sp) * innerHeight / (2 * Math.tan(camera.fov * Math.PI / 360)); } catch (er) {} faRet.style.setProperty('--g', (-Math.min(60, g)).toFixed(1) + 'px'); } }
+  faRetTick(); }
+function faRetTick() { let g = 4; try { const sp = typeof XS !== 'undefined' ? XS.cur : .02; g = 4 + Math.tan(sp) * innerHeight / (2 * Math.tan(camera.fov * Math.PI / 360)); } catch (er) {} faRet.style.setProperty('--g', (-Math.min(60, g)).toFixed(1) + 'px'); }
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'AIM MODE: ' + (FA.mode === 'FREE3D' ? 'FREE 3D (drag = camera, FIRE button)' : FA.mode === 'LOCKIN' ? 'LOCK-IN (fire, back to centre = locked 3-D aim)' : 'CLASSIC'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FA.mode = FA.mode === 'CLASSIC' ? 'FREE3D' : FA.mode === 'FREE3D' ? 'LOCKIN' : 'CLASSIC'; if (FA.mode !== 'LOCKIN') liUnlock(); try { localStorage.setItem('jax.aim3d', FA.mode); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b);
   { const c = document.createElement('button'), lc = () => c.textContent = 'FREE 3D CAMERA: ' + (FA.cam === 'CLASSIC' ? 'CLASSIC (the normal camera)' : 'SHOULDER (over-the-shoulder zoom)'); lc();
@@ -1338,6 +1345,6 @@ function readInput() {
   // with no weapon out the fire input -- RT, the left click, the right pad's fire hold -- is input.fist: held, the SMASH chain plays on (10_update)
   input.fist = weapon() === 'none' && !selecting && !!((CTRL.mode === 'orbit' ? pads.R.outT2 && now - pads.R.outT2 > FIRE.wait : rl > FIRE.at && pads.R.outT && now - pads.R.outT > FIRE.wait)
     || (mouse.down && (TPS.lock || (mouse.active && pads.R.id === null))) || (g && TPS.pad && !menuOpen() && g.rt > .4));
-  TPS.on = TPS.lock || TPS.pad || faOn(); xhair.classList.toggle('on', TPS.on && !selecting);
+  TPS.on = TPS.lock || TPS.pad || faOn() || LI.locked; xhair.classList.toggle('on', TPS.on && !selecting);
 }
 

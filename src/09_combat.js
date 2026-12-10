@@ -2313,7 +2313,7 @@ const _tr = new THREE.Vector3(), _td = new THREE.Vector3(), _tw = new THREE.Vect
 // (camF, from camYaw) -- never the rendered camera's forward vector, whose flat part means nothing once the view tips steeply (or the camera is shoved about)
 function tpsYaw(P) { const hx = camF.x, hz = camF.z, hl = Math.hypot(hx, hz) || 1; /* a point 30 m out along the camera's flat heading */
   const px = camera.position.x + hx / hl * TPS.aimD - P.pos.x, pz = camera.position.z + hz / hl * TPS.aimD - P.pos.z; return Math.atan2(px, pz); }
-function tpsTarget() { camera.getWorldDirection(_td); _tr.copy(camera.position); const T = TPS.tgt || (TPS.tgt = new THREE.Vector3()); const P = player;
+function tpsTarget() { camera.updateMatrixWorld(); _td.set(0, 0, .5).unproject(camera).sub(camera.position).normalize(); /* (Dec 10, LOCK-IN: 'the reticle needs to be in the middle') the TRUE screen-centre ray: the portrait lens shift (a projection view offset) moves the screen centre off the camera's forward axis -- getWorldDirection missed the reticle by ~84 px */ _tr.copy(camera.position); const T = TPS.tgt || (TPS.tgt = new THREE.Vector3()); const P = player;
   if (TPS.forceP != null) return T.set(P.pos.x + Math.sin(P.yaw) * Math.cos(TPS.forceP) * 12, P.pos.y + 1.35 + Math.sin(TPS.forceP) * 12, P.pos.z + Math.cos(P.yaw) * Math.cos(TPS.forceP) * 12); /* (debug: the sheets' forced aim -- the crosshair's point at that pitch) */
   const d0 = Math.max(2, (P.pos.x - camera.position.x) * _td.x + (P.pos.y + 1.2 - camera.position.y) * _td.y + (P.pos.z - camera.position.z) * _td.z + .6);
   for (let d = d0; d <= 90; d += .5) { _tr.copy(camera.position).addScaledVector(_td, d);
