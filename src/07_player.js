@@ -208,7 +208,7 @@ const CHARS_ALL = [ /* (1371) the FULL list: a hidden hero can still lend its cl
   // its own row, not a `skins` entry (that mechanism swaps a texture on the same mesh; this is another mesh + rig). Cloak: 9 chains round her (cloak_0..8, denser at the back, roots on
   // Spine2, 6 joints each, just under the hood to the hem), the two front buckle tails on their own chains (strap_L / strap_R, off the cloak's front edges), the side
   // straps + D-rings riding the cloak; all on the shared chain sim (SASH) with bodyCaps incl. the arms (bodyArms: her arms hang inside it). The hood stays on the Head.
-  { id: 'pink2', name: 'PINK II', lampMount: 'head', danceArm: [32, 32], /* (978) her arms OUT of the cloak in the title dance: her hands showed nowhere */ voice: 'cute', file: './models/characters/pink_skin_02_game.glb?v=' + BUILD, clipsFrom: 'cyber', sashChains: ['cloak_0_0', 'cloak_1_0', 'cloak_2_0', 'cloak_3_0', 'cloak_4_0', 'cloak_5_0', 'cloak_6_0', 'cloak_7_0', 'cloak_8_0', 'strap_L_0', 'strap_R_0'], bodyArms: true, chainTune: { k: 2.6, rootK: 1.4, tipK: .35, cap: 1.2, maxAng: 105, gk: .6, rootTurn: .35, pad: .05 }, /* (960 feedback: 'stiff') a big light cloak: softer toward the hem, a wider swing */ leanFix: 15, poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.505, titleLift: 30, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
+  { id: 'pink2', name: 'PINK II', lampMount: 'head', danceArm: [32, 32], /* (978) her arms OUT of the cloak in the title dance: her hands showed nowhere */ voice: 'cute', file: './models/characters/pink_skin_02_game.glb?v=' + BUILD, clipsFrom: 'cyber', sashChains: ['cloak_0_0', 'cloak_1_0', 'cloak_2_0', 'cloak_3_0', 'cloak_4_0', 'cloak_5_0', 'cloak_6_0', 'cloak_7_0', 'cloak_8_0', 'strap_L_0', 'strap_R_0'], bodyArms: true, chainTune: { k: 2.6, rootK: 2.4, tipK: .4, cap: .85, maxAng: 70, gk: .85, rootTurn: .3, pad: .05, ring: 1, ringTol: 1.06, ringMin: .7, ringFinal: true, dampK: 1.6, windK: .25 }, /* (960 feedback: 'stiff') a big cloak: softer toward the hem. (1488, Colin: 'her dynamic rigging is really messed up ... horrendous, especially on the dark screen') measured: neighbouring chains tore apart to 2.7x their rest spacing -- the cloak flew as separate ribbons. Now a SHEET: every neighbour link at full strength from 6 % stretch (and no closer than 70 %), stiffer at the shoulders, heavier (more gravity, more damping), a smaller swing, a quarter of the wind -- it reads calm and heavy */ leanFix: 15, poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.505, titleLift: 30, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
   // MOUSSA (his models/characters/moussa.glb: Mixamo rig, bones mixamorig_X under moussa_MIX, one skin, no clips; two SASHES already skinned to their own joint
   // chains, no colliders): CYANIDE's clips retargeted at load like PINK; sashChains: the chain ROOTS swung by the shared chain sim (clothBuild / clothTick, SASH
   // numbers) and pushed out of his body by bone-following capsules measured off his own skin (bodyCaps) + the ground. Cloth = the belt / hip-front sash, Cloth_2_2 = the back one
@@ -924,7 +924,7 @@ function sashPush(p, Cp, off, out) { // out = the push that takes p out of colli
   if (d >= R) return 0; if (d > 1e-6) out.copy(_skA).multiplyScalar((R - d) / d); else out.set(0, (R - d), 0); return R - d; }
 function sashTick(C, dt, ws, bcaps, t, gy) {
   const T0 = C.tune || {}, P = { k: T0.k != null ? T0.k : SASH.k, rootK: T0.rootK != null ? T0.rootK : 1.7, tipK: T0.tipK != null ? T0.tipK : .7, cap: T0.cap != null ? T0.cap : SASH.cap, maxAng: T0.maxAng != null ? T0.maxAng : SASH.maxAng,
-    gk: T0.gk != null ? T0.gk : SASH.gk, rootTurn: T0.rootTurn != null ? T0.rootTurn : 1, damp: SASH.damp * (T0.dampK || 1), iters: SASH.iters, subStep: SASH.subStep, subMax: SASH.subMax, ring: T0.ring != null ? T0.ring : .6 };
+    gk: T0.gk != null ? T0.gk : SASH.gk, rootTurn: T0.rootTurn != null ? T0.rootTurn : 1, damp: SASH.damp * (T0.dampK || 1), iters: SASH.iters, subStep: SASH.subStep, subMax: SASH.subMax, ring: T0.ring != null ? T0.ring : .6, ringTol: T0.ringTol || 1.25, ringMin: T0.ringMin || .4, windK: T0.windK != null ? T0.windK : 1 }; /* (1488) ringTol / ringMin: the stretch / squash a neighbour link allows before it pulls (a heavy cloak: tight); windK: the wind's share */
   const sw = 1 / SASH.stiff, cur = bcaps.map(x => ({ a: x.a.clone(), b: x.b.clone(), u: x.u.clone(), v: x.v.clone() }));
   if (!C.bprev || C.bprev.length !== cur.length) C.bprev = cur.map(x => ({ a: x.a.clone(), b: x.b.clone(), u: x.u.clone(), v: x.v.clone() }));
   const groups = []; for (const ch of C.chains) if (ch.sash) (groups[ch.depth || 0] = groups[ch.depth || 0] || []).push(ch);
@@ -937,9 +937,10 @@ function sashTick(C, dt, ws, bcaps, t, gy) {
     let mv = 0; cur.forEach((x, i) => { mv = Math.max(mv, x.a.distanceTo(C.bprev[i].a), x.b.distanceTo(C.bprev[i].b)); }); for (const ch of G) ch.Tc.forEach((p, k) => { mv = Math.max(mv, p.distanceTo(ch.Tp[k])); });
     const n = Math.max(1, Math.min(P.subMax, Math.ceil(mv / (P.subStep * ws)))), h = dt / n, damp = Math.exp(-P.damp * h), g = 9.8 * h * h * ws * P.gk; SASH.subs = Math.max(SASH.subs || 0, n);
     const caps = bcaps.map(x => ({ c: x.c, rs: x.rs, a: new THREE.Vector3(), b: new THREE.Vector3(), u: new THREE.Vector3(), v: new THREE.Vector3() }));
+    let lenPass = null, ringPass = null;
     for (let s = 1; s <= n; s++) { const f = s / n;
       caps.forEach((x, i) => { const A = C.bprev[i], B = cur[i]; x.a.lerpVectors(A.a, B.a, f); x.b.lerpVectors(A.b, B.b, f); x.u.lerpVectors(A.u, B.u, f).normalize(); x.v.lerpVectors(A.v, B.v, f).normalize(); });
-      for (const ch of G) { const N = ch.bones.length, T = ch.T = ch.Tc.map((p, k) => p.clone().lerp(ch.Tp[k], 1 - f)), LL = ch.L.reduce((x, y) => x + y, 0), wind = SASH.wind * ws * h * h;
+      for (const ch of G) { const N = ch.bones.length, T = ch.T = ch.Tc.map((p, k) => p.clone().lerp(ch.Tp[k], 1 - f)), LL = ch.L.reduce((x, y) => x + y, 0), wind = SASH.wind * P.windK * ws * h * h;
         ch.p[0].copy(T[0]); ch.o[0].copy(T[0]);
         for (let k = 1; k < N; k++) { const p = ch.p[k], o = ch.o[k], q = k / (N - 1); _skA.subVectors(p, o).multiplyScalar(damp); o.copy(p); p.add(_skA); p.y -= g;
           p.lerp(T[k], 1 - Math.exp(-h * P.k * (P.rootK + (P.tipK - P.rootK) * q) / Math.max(.25, sw))); p.x += wind * Math.sin(t * 1.7 + k); p.z += wind * .6 * Math.sin(t * 1.3 + k * .7);
@@ -947,13 +948,15 @@ function sashTick(C, dt, ws, bcaps, t, gy) {
       for (let it = 0; it < Math.max(2, Math.ceil(P.iters / n)); it++) {
         for (const ch of G) { const N = ch.bones.length; for (let k = 0; k < N - 1; k++) { const a = ch.p[k], b = ch.p[k + 1]; _skA.subVectors(b, a); const d = _skA.length() || 1e-6, ff = (d - ch.L[k]) / d; if (k === 0) b.addScaledVector(_skA, -ff); else { a.addScaledVector(_skA, ff * .5); b.addScaledVector(_skA, -ff * .5); } } }
         // ring links: neighbouring chains keep (loosely) their rest spacing -- the cloak stays a sheet, it does not split round a leg
-        for (const ch of G) { const nx = ch.ring; if (!nx || !nx.p) continue; const N = Math.min(ch.bones.length, nx.bones.length); for (let k = 1; k < N; k++) { const a = ch.p[k], b = nx.p[k], r0 = ch.T[k].distanceTo(nx.T[k]);
-            _skA.subVectors(b, a); const d = _skA.length() || 1e-6; let ff = 0; if (d > r0 * 1.25) ff = (d - r0 * 1.25) / d; else if (d < r0 * .4) ff = (d - r0 * .4) / d; if (ff) { a.addScaledVector(_skA, ff * .5 * P.ring); b.addScaledVector(_skA, -ff * .5 * P.ring); } } } }
+        lenPass = () => { for (const ch of G) { const N = ch.bones.length; for (let k = 0; k < N - 1; k++) { const a = ch.p[k], b = ch.p[k + 1]; _skA.subVectors(b, a); const d = _skA.length() || 1e-6, ff = (d - ch.L[k]) / d; if (k === 0) b.addScaledVector(_skA, -ff); else { a.addScaledVector(_skA, ff * .5); b.addScaledVector(_skA, -ff * .5); } } } };
+        ringPass = () => { for (const ch of G) { const nx = ch.ring; if (!nx || !nx.p) continue; const N = Math.min(ch.bones.length, nx.bones.length); for (let k = 1; k < N; k++) { const a = ch.p[k], b = nx.p[k], r0 = ch.T[k].distanceTo(nx.T[k]);
+            _skA.subVectors(b, a); const d = _skA.length() || 1e-6; let ff = 0; if (d > r0 * P.ringTol) ff = (d - r0 * P.ringTol) / d; else if (d < r0 * P.ringMin) ff = (d - r0 * P.ringMin) / d; if (ff) { a.addScaledVector(_skA, ff * .5 * P.ring); b.addScaledVector(_skA, -ff * .5 * P.ring); } } } };
+        ringPass(); }
       // the angle cap, root down
       { const amax = P.maxAng * Math.PI / 180; for (const ch of G) for (let k = 1; k < ch.bones.length; k++) { _skA.subVectors(ch.T[k], ch.T[k - 1]).normalize(); _skB.subVectors(ch.p[k], ch.p[k - 1]).normalize(); const an = Math.acos(Math.max(-1, Math.min(1, _skA.dot(_skB))));
         if (an > amax) { _skQ.setFromUnitVectors(_skA, _skB); _skI.identity().slerp(_skQ, amax / an); _skB.copy(_skA).applyQuaternion(_skI); ch.p[k].copy(ch.p[k - 1]).addScaledVector(_skB, ch.L[k - 1]); } } }
       // the body wins: joints, segment midpoints, ring midpoints; the keep-side plane; the ground (two passes)
-      if (SASH.col) for (let pass = 0; pass < 2; pass++) for (const ch of G) { const N = ch.bones.length, bc = ch.bc || [], sd = ch.side, sn = sd ? _clD.copy(sd.n).transformDirection(sd.bone.matrixWorld) : null, s0 = sd ? sd.bone.getWorldPosition(_clE) : null;
+      const colPass = pass => { for (const ch of G) { const N = ch.bones.length, bc = ch.bc || [], sd = ch.side, sn = sd ? _clD.copy(sd.n).transformDirection(sd.bone.matrixWorld) : null, s0 = sd ? sd.bone.getWorldPosition(_clE) : null;
         for (let k = 1; k < N; k++) { const p = ch.p[k];
           if (sd && sd.d[k]) { const want = sd.d[k] * ws / sd.w0, c0 = _skA.subVectors(p, s0).dot(sn); if (Math.sign(want) * (c0 - want) < 0) p.addScaledVector(sn, want - c0); }
           for (let ci = 0; ci < caps.length; ci++) { const rr = bc[ci]; if (!rr || rr[k] == null) continue; const Cp = caps[ci];
@@ -961,7 +964,11 @@ function sashTick(C, dt, ws, bcaps, t, gy) {
             const mid = _clA.addVectors(ch.p[k - 1], p).multiplyScalar(.5), ro = k > 1 && rr[k - 1] != null ? (rr[k - 1] + rr[k]) / 2 : rr[k]; dp = sashPush(mid, Cp, ro, _skD);
             if (dp) { if (k > 1) { ch.p[k - 1].add(_skD); p.add(_skD); } else p.addScaledVector(_skD, 2); }
             const nx = ch.ring; if (nx && nx.p && k < nx.bones.length && nx.bc && nx.bc[ci] && nx.bc[ci][k] != null) { const m2 = _clB.addVectors(nx.p[k], p).multiplyScalar(.5); dp = sashPush(m2, Cp, (rr[k] + nx.bc[ci][k]) / 2, _skD); if (dp) { p.add(_skD); nx.p[k].add(_skD); } } }
-          if (p.y < gy) p.y = gy; } } }
+          if (p.y < gy) p.y = gy; } } };
+      if (SASH.col) for (let pass = 0; pass < 2; pass++) colPass(pass);
+      /* (1488) RING FINAL (a cloak, chainTune.ringFinal): the body's push above can open the sheet again (a leg between two chains) -- two more rounds of the
+         neighbour links + the segment lengths, then the body once more (it still wins) */
+      if (T0.ringFinal && ringPass) { for (let r = 0; r < 2; r++) { ringPass(); lenPass(); } if (SASH.col) colPass(1); } }
     for (const ch of G) { ch.Tp = ch.Tc.map(p => p.clone()); const N = ch.bones.length, T = ch.Tc;
       { let m = 0; for (let k = 0; k < N - 1; k++) { _skA.subVectors(T[k + 1], T[k]).normalize(); _skB.subVectors(ch.p[k + 1], ch.p[k]).normalize(); m = Math.max(m, Math.acos(Math.max(-1, Math.min(1, _skA.dot(_skB))))); } ch.dev = m * 57.3; SASH.peak = Math.max(SASH.peak, ch.dev); }
       // the bones onto the sim, top-down (the root bone only P.rootTurn of the way: a cloak's top edge moves a little, the swing grows down it)
