@@ -2302,23 +2302,34 @@ function hudCleanSet(on) { HUDC.on = on; try { localStorage.setItem('jax.hudclea
 
 // ---------------------------------------------------------------- SKIN PICKER (build 722, 07 skinApply): a small ◀ SKIN NAME ▶ row just above the hero's name, only for a hero
 // with more than one skin; the choice is saved per hero
-{ const row = document.querySelector('#select .row'), el = document.createElement('div'); el.id = 'selskin';
-  el.innerHTML = '<button data-d="-1" aria-label="previous skin">&#9664;</button><span></span><button data-d="1" aria-label="next skin">&#9654;</button>'; row.appendChild(el);
-  /* (1318, his: "I still don't see how to change skins") BIG + obvious: under her name (between the name and SELECT), thumb-sized arrows, the skin's name, its n / N */
-  const st = document.createElement('style'); st.textContent = `#selskin { position: absolute; left: 50%; top: calc(100% + 10px); transform: translateX(-50%); display: none; align-items: center; gap: 10px; white-space: nowrap; z-index: 6; pointer-events: auto;
-      padding: 4px 6px; border-radius: 24px; background: rgba(12,6,30,.62); border: 1.5px solid rgba(255,58,210,.75); box-shadow: 0 0 14px rgba(255,58,210,.35); }
-    #selskin span { font: 900 14px/1.1 system-ui, sans-serif; letter-spacing: .14em; color: #ffe6fa; text-shadow: 0 0 8px rgba(255,58,210,.9); min-width: 128px; text-align: center; }
-    #selskin span small { display: block; font: 700 9px/1.2 system-ui, sans-serif; letter-spacing: .3em; color: #ff9fe9; }
-    #selskin button { width: 46px; height: 40px; border-radius: 20px; border: 2px solid #ff3ad2; background: rgba(40,8,52,.85); color: #ffb3f0; font-size: 17px; padding: 0; touch-action: manipulation; }
-    #selskin button:active { background: rgba(255,58,210,.45); color: #fff; }
-    @media (min-aspect-ratio: 1/1) { #selskin { top: calc(100% + 38px); } }   /* landscape: CHOOSE YOUR FIGHTER sits right under the name there -- the picker goes under it */`; document.head.appendChild(st);
-  let shown = '';
-  const draw = () => { const rec = RECS[charId], S = rec && rec.def.skins, k = S && S.length > 1 ? charId + ':' + rec.skin + ':' + S.length + ':' + S.filter(e => !skinOwned(e)).length : ''; if (k === shown) return; shown = k;
-    el.style.display = k ? 'flex' : 'none'; if (k) { const lk = S.filter(e => !skinOwned(e)).length; el.querySelector('span').innerHTML = '<small>SKIN ' + ((rec.skin || 0) + 1) + ' / ' + S.length + (lk ? ' \u00b7 \u{1F512}' + lk : '') + '</small>' + S[rec.skin || 0].name; } };
+/* (1514, his: "I need a better place for the skin arrows -- it's covering up the normal stuff; maybe up next to the character") the picker leaves the name card: two
+   SMALL skin arrows flank HER at hip height (inside the big hero arrows, round + thin: clearly a different control) and the skin's name + n / N sits in small type
+   just above her head. Placed from her screen box (her skinned vertices, sampled ~4x a second) in portrait AND landscape; never on the name card / title / SELECT */
+{ const sel = document.getElementById('select'), el = document.createElement('div'); el.id = 'selskin';
+  el.innerHTML = '<button data-d="-1" aria-label="previous skin">&#9664;</button><button data-d="1" aria-label="next skin">&#9654;</button><span></span>'; sel.appendChild(el);
+  const st = document.createElement('style'); st.textContent = `#selskin { position: absolute; inset: 0; display: none; pointer-events: none; z-index: 6; }
+    #selskin button { position: absolute; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; border: 1.5px solid rgba(255,140,230,.9); background: rgba(30,6,40,.55); color: #ffc6f2; font-size: 12px; padding: 0; pointer-events: auto; touch-action: manipulation; box-shadow: 0 0 10px rgba(255,58,210,.35); }
+    #selskin button:active { background: rgba(255,58,210,.5); color: #fff; }
+    #selskin span { position: absolute; transform: translate(-50%, -100%); white-space: nowrap; font: 800 11px/1.2 system-ui, sans-serif; letter-spacing: .16em; color: #ffe6fa; text-shadow: 0 0 6px rgba(255,58,210,.9), 0 1px 2px #000; text-align: center; pointer-events: none; }
+    #selskin span small { font: 700 9px/1 system-ui, sans-serif; letter-spacing: .24em; color: #ff9fe9; margin-right: 6px; }`; document.head.appendChild(st);
+  let shown = '', box = null, boxT = 0; const v = new THREE.Vector3();
+  const heroBox = () => { const now = performance.now(); if (box && now - boxT < 250) return box; boxT = now; if (!model || !model.visible) return box = null; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    model.traverse(o => { if (!o.isSkinnedMesh || !o.visible || o.userData.xray || !o.geometry || !o.geometry.attributes.position) return; const n = o.geometry.attributes.position.count, stp = Math.max(1, Math.floor(n / 300));
+      for (let i = 0; i < n; i += stp) { o.getVertexPosition(i, v); v.applyMatrix4(o.matrixWorld).project(camera); if (v.z > 1) continue; const x = (v.x * .5 + .5) * innerWidth, y = (-v.y * .5 + .5) * innerHeight; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } });
+    return box = x1 > x0 ? { x0, y0, x1, y1 } : null; };
+  const draw = () => { const rec = RECS[charId], S = rec && rec.def.skins, on = !!(S && S.length > 1 && document.body.classList.contains('flowfighter')), k = on ? charId + ':' + rec.skin + ':' + S.length + ':' + S.filter(e => !skinOwned(e)).length : '';
+    el.style.display = on ? 'block' : 'none'; if (!on) { shown = ''; return; }
+    if (k !== shown) { shown = k; const lk = S.filter(e => !skinOwned(e)).length; el.querySelector('span').innerHTML = '<small>SKIN ' + ((rec.skin || 0) + 1) + ' / ' + S.length + (lk ? ' · \u{1F512}' + lk : '') + '</small>' + S[rec.skin || 0].name; }
+    const B = heroBox(); if (!B) return; const [bl, br] = el.querySelectorAll('button'), lab = el.querySelector('span'), hy = B.y0 + (B.y1 - B.y0) * .55, cx = (B.x0 + B.x1) / 2, hw = Math.max(46, (B.x1 - B.x0) * .5 + 24);
+    const P = document.getElementById('selprev'), N = document.getElementById('selnext'), pr = P && P.getBoundingClientRect(), nr = N && N.getBoundingClientRect();
+    let lx = cx - hw, rx = cx + hw; if (pr && pr.width && Math.abs(hy - (pr.top + pr.height / 2)) < 40) lx = Math.max(lx, pr.right + 22); if (nr && nr.width && Math.abs(hy - (nr.top + nr.height / 2)) < 40) rx = Math.min(rx, nr.left - 22); /* inside the big hero arrows */
+    lx = Math.max(22, lx); rx = Math.min(innerWidth - 22, rx);
+    bl.style.left = lx.toFixed(0) + 'px'; bl.style.top = hy.toFixed(0) + 'px'; br.style.left = rx.toFixed(0) + 'px'; br.style.top = hy.toFixed(0) + 'px';
+    lab.style.left = cx.toFixed(0) + 'px'; lab.style.top = Math.max(24, B.y0 - 6).toFixed(0) + 'px'; };
   el.addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (!b) return; e.preventDefault(); e.stopPropagation(); const rec = RECS[charId]; if (!rec || !rec.def.skins) return;
     const S = rec.def.skins, d = +b.dataset.d; let i = rec.skin || 0; for (let k = 0; k < S.length; k++) { i = (i + d + S.length) % S.length; if (skinOwned(S[i])) break; } /* (SKIN DROP-IN) only the ones she owns */
     skinSet(charId, i); try { sfxSet('ui', .5, 1.1, 1.2); } catch (er) {} shown = ''; draw(); });
-  (function loop() { requestAnimationFrame(loop); if (selecting) try { draw(); } catch (e) {} })(); }
+  (function loop() { requestAnimationFrame(loop); if (selecting) try { draw(); } catch (e) {} else el.style.display = 'none'; })(); }
 
 // ---------------------------------------------------------------- (1321, his on 1317 iPhone LANDSCAPE: "in wide screen everything is all messed up") CHOOSE YOUR FIGHTER, WIDE:
 // the sides of the wide screen hold the info, the hero stands framed in the middle --
@@ -2333,8 +2344,6 @@ function hudCleanSet(on) { HUDC.on = on; try { localStorage.setItem('jax.hudclea
     body.flowfighter #selprev { left: 32vw !important; translate: -100% -50%; } body.flowfighter #selnext { left: 68vw !important; translate: 0 -50%; }
     body.flowfighter:not(.namecard) #selname { position: absolute !important; right: calc(env(safe-area-inset-right) + 3vw); top: 14%; width: 26vw; min-width: 0; font-size: clamp(18px, 3vw, 28px); text-align: center; }
     body.flowfighter #selcard { position: absolute !important; right: calc(env(safe-area-inset-right) + 3vw) !important; left: auto !important; top: 9% !important; width: min(26vw, 52vh, 300px) !important; visibility: visible !important; }
-    body.flowfighter #selskin { left: auto !important; right: calc(env(safe-area-inset-right) + 2vw) !important; top: 64% !important; transform: none !important; }
-    body.flowfighter #selskin span { min-width: 104px; } body.flowfighter #selskin button { width: 42px; height: 38px; }
     body.flowfighter #select .title { left: calc(env(safe-area-inset-left) + 64px) !important; right: auto !important; top: 4% !important; width: min(26vw, 46vh, 300px) !important; transform: none !important; margin: 0 !important; animation: none !important; }
     body.flowfighter #flowtitle { left: calc(env(safe-area-inset-left) + 64px) !important; top: calc(4% + min(26vw, 46vh, 300px) * .394 + 10px) !important; transform: none !important; align-items: flex-start; }
     body.flowfighter #flowtitle b { font-size: clamp(13px, 2.2vw, 20px); }
@@ -2342,12 +2351,12 @@ function hudCleanSet(on) { HUDC.on = on; try { localStorage.setItem('jax.hudclea
 const SELOV = { n: 0, worst: '' };
 function selOverlap() { const R = []; const add = (name, el) => { if (!el) return; const cs = getComputedStyle(el); if (cs.display === 'none' || cs.visibility === 'hidden') return; const r = el.getBoundingClientRect(); if (r.width < 4 || r.height < 4) return; R.push([name, r.left, r.top, r.right, r.bottom]); };
   add('logo', document.querySelector('#select .title')); add('title', FLOW.el && (FLOW.el.classList.contains('logo') ? FLOW.el.querySelector('img.stl') : FLOW.el.querySelector('b'))); add('prev', document.getElementById('selprev')); add('next', document.getElementById('selnext'));
-  add('name', document.getElementById('selname')); add('card', document.getElementById('selcard')); add('skin', document.getElementById('selskin'));
+  add('name', document.getElementById('selname')); add('card', document.getElementById('selcard')); { const sk = document.getElementById('selskin'); if (sk && sk.style.display !== 'none') { const bs = sk.querySelectorAll('button'); add('skinL', bs[0]); add('skinR', bs[1]); add('skinName', sk.querySelector('span')); } } add('select', document.getElementById('flowgo')); /* (1514) the skin control's own pieces + SELECT */
   if (model && model.visible) { const v = new THREE.Vector3(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;   /* her screen box from her SKINNED vertices as posed (a sample), not the bind-pose bounds */
     model.traverse(o => { if (!o.isSkinnedMesh || !o.visible || o.userData.xray || !o.geometry || !o.geometry.attributes.position) return;   /* her body (skinned meshes): not the aim / FX helpers her rig carries */ const n = o.geometry.attributes.position.count, st = Math.max(1, Math.floor(n / 600));
       for (let i = 0; i < n; i += st) { o.getVertexPosition(i, v); v.applyMatrix4(o.matrixWorld).project(camera); if (v.z > 1) continue; const x = (v.x * .5 + .5) * innerWidth, y = (-v.y * .5 + .5) * innerHeight; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } });
     if (x1 > x0) R.push(['hero', x0, y0, x1, y1]); }
-  let n = 0, worst = ''; for (let i = 0; i < R.length; i++) for (let j = i + 1; j < R.length; j++) { const a = R[i], c = R[j], w = Math.min(a[3], c[3]) - Math.max(a[1], c[1]), h = Math.min(a[4], c[4]) - Math.max(a[2], c[2]); if (w > 0 && h > 0) { const m = Math.min(w, h); if (m > n) { n = m; worst = a[0] + '/' + c[0]; } } }
+  let n = 0, worst = ''; for (let i = 0; i < R.length; i++) for (let j = i + 1; j < R.length; j++) { const a = R[i], c = R[j]; if ((a[0] === 'hero' || c[0] === 'hero') && /^(skin|select)/.test(a[0] === 'hero' ? c[0] : a[0])) continue; /* (1514) beside her is the point */ const w = Math.min(a[3], c[3]) - Math.max(a[1], c[1]), h = Math.min(a[4], c[4]) - Math.max(a[2], c[2]); if (w > 0 && h > 0) { const m = Math.min(w, h); if (m > n) { n = m; worst = a[0] + '/' + c[0]; } } }
   SELOV.n = Math.round(n); SELOV.worst = worst; SELOV.rects = R.map(r => [r[0], ...r.slice(1).map(Math.round)]); return SELOV; }
 setTimeout(() => { if (typeof perfRow !== 'function') return; const d = document.createElement('div'); d.style.cssText = 'color:#cff;font:800 10px system-ui,sans-serif;padding:3px 0'; perfRow('DEBUG', d);
   setInterval(() => { if (!selecting || !document.body.classList.contains('flowfighter')) { d.textContent = 'select overlap: (on CHOOSE YOUR FIGHTER)'; return; } try { const o = selOverlap(); d.textContent = 'select overlap ' + o.n + ' px' + (o.n ? ' (' + o.worst + ')' : ''); } catch (e) {} }, 600);
