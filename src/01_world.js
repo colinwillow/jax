@@ -859,11 +859,21 @@ function cellRot(m) { if (!m || m.userData.rotP) return; m.userData.rotP = 1; co
       #endif
       ` + THREE.ShaderChunk.uv_vertex.replace(/\buv\b|\b\w*MAP_UV\b/g, 'cUv')).replace(/= uv;/g, '= cUv;'); };
   m.customProgramCacheKey = () => (pk ? pk.call(m) : '') + '|rot1'; }
+/* (Dec 10, his, at night on 1530: "my little helper robot, his actual colour texture, not just his glowing paint, is not glowing as much as my character,
+   and the enemies ... the illuminated parts should always be brighter, but they should still have a subtle illumination to the texture map as well")
+   ENEMY SELF-LIT: the HEROES' own albedo self-illumination (04 HLU.uHLum: her texture x HLUM.lum, brighter at night) as a shared default for every
+   enemy (their glowPatch, o.self) + the helper robot (05w), x ESL.k (perf LOOK: ENEMY SELF-LIT on / off + level). One uniform, inside the patch each of
+   them already has: no new shader program per enemy (the variant changes, the count does not). Their glow keys stay brighter on top. */
+const ESL = { on: (() => { try { return localStorage.getItem('jax.esl') !== '0'; } catch (e) { return true; } })(), k: (() => { try { return +localStorage.getItem('jax.eslk') || 1.25; } catch (e) { return 1.25; } })() };
+const ESLU = { uELum: { get value() { return ESL.on && typeof HLU !== 'undefined' ? ESL.k * HLU.uHLum.value : 0; } } };
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'ENEMY SELF-LIT: ' + (ESL.on ? 'ON' : 'OFF'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ESL.on = !ESL.on; try { localStorage.setItem('jax.esl', ESL.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('LOOK', b);
+  if (typeof perfStep === 'function') perfStep('ENEMY SELF-LIT LEVEL (x the hero\'s)', () => ESL.k, v => { ESL.k = v; try { localStorage.setItem('jax.eslk', v); } catch (e) {} }, .05, 0, 3, v => 'x' + (+v).toFixed(2)); }, 0);
 function glowPatch(m, o) {
   if (!m || m.userData.glowP) return; m.userData.glowP = 1;
   const prev = m.onBeforeCompile, pk = m.customProgramCacheKey;
-  const key = `g|${o.kC || 0}|${o.vC || 0}|${o.kM || 0}|${o.vM || 0}|${o.kP || 0}|${o.cells ? 1 : 0}|${o.pulse ? 1 : 0}`;
-  m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); Object.assign(sh.uniforms, GLOWU, o.kP ? HPAINT : {}); if (o.pulse) sh.uniforms.uGlowPulse = o.pulse;
+  const key = `g|${o.kC || 0}|${o.vC || 0}|${o.kM || 0}|${o.vM || 0}|${o.kP || 0}|${o.cells ? 1 : 0}|${o.pulse ? 1 : 0}${o.self ? '|esl' : ''}`;
+  m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); Object.assign(sh.uniforms, GLOWU, o.kP ? HPAINT : {}); if (o.pulse) sh.uniforms.uGlowPulse = o.pulse; if (o.self) Object.assign(sh.uniforms, ESLU);
     if (o.cells) sh.vertexShader = 'varying vec2 vGUv; varying float vGSeed; varying float vGTop;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       vGUv = uv; vGSeed = -2.; vGTop = 0.; // -2 = not a block cell (the slice's merged set pieces share the material)
       #ifdef USE_INSTANCING
@@ -878,7 +888,8 @@ function glowPatch(m, o) {
         ${o.kP ? `{ float d = mx - mn, hue = d < 1e-4 ? 0. : (mx == s.r ? mod((s.g - s.b) / d, 6.) : mx == s.g ? (s.b - s.r) / d + 2. : (s.r - s.g) / d + 4.) * 60.;
           float band = smoothstep(262., 280., hue) * (1. - smoothstep(330., 342., hue)) * smoothstep(.22, .38, sat) * smoothstep(.28, .45, mx);   // pink / magenta / violet: armour, not skin
           totalEmissiveRadiance += diffuseColor.rgb * band * ${o.kP.toFixed(2)} * uHPaint; }` : ''} }
-      ${o.cells ? `totalEmissiveRadiance += gGlow * ${GLOW.cellK.toFixed(2)};` : ''}`); };
+      ${o.cells ? `totalEmissiveRadiance += gGlow * ${GLOW.cellK.toFixed(2)};` : ''}`);
+    if (o.self) sh.fragmentShader = 'uniform float uELum;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * uELum; /* ENEMY SELF-LIT: the hero\'s albedo self-light */\n#include <opaque_fragment>'); };
   m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + key; }; m.needsUpdate = true;
 }
 const FAMCOL = { stone: 0x5b5162, moss: 0x5f6a3c, tile: 0xb59fa3, orange: 0xe0961c, crate0: 0x6a5f7a, crate1: 0x6a5f7a, crate2: 0x6a5f7a, crate3: 0x6a5f7a, pj0: 0x56525e, pj1: 0x5d6a78, pj2: 0x6a4a66, pj3: 0xc08a20, pj4: 0x3a7c88, pj5: 0x3c3944, pj6: 0x5d5a68, pj7: 0x3a3842, pj8: 0x45424f, pj9: 0x6a4a66, pj10: 0x8a6a20 }; // debris / rain colour per family

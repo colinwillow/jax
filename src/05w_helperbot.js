@@ -78,9 +78,9 @@ function hbBuild() { if (HB.g || HB.loading) return; HB.loading = true; HB.tLoad
     if (HB.mat.emissiveMap) { HB.mat.emissiveMap.dispose(); HB.mat.emissiveMap = null; } HB.mat.emissive.setRGB(0, 0, 0);
     try { heroGlowPatch(HB.mat, HB_GLOW); HB.hg = HB.mat.userData.hgU; } catch (e) { HB.err++; }
     /* (Dec 9, his screenshot: hard to read on dark blocks) a faint cyan FRESNEL RIM on top, x the heroes' night ramp (uHGNight) */
-    { const M = HB.mat, prev = M.onBeforeCompile, pk = M.customProgramCacheKey; M.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); sh.uniforms.uHBRim = HB.rimU;
-        sh.fragmentShader = 'uniform float uHBRim;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vec3(.25, .85, 1.) * pow(1. - abs(dot(normal, normalize(vViewPosition))), 3.) * uHBRim * uHGNight;'); };
-      M.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|hbrim'; }; M.needsUpdate = true; }
+    { const M = HB.mat, prev = M.onBeforeCompile, pk = M.customProgramCacheKey; M.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); sh.uniforms.uHBRim = HB.rimU; sh.uniforms.uELum = ESLU.uELum;   /* (+ ENEMY SELF-LIT, 01: the heroes' albedo self-light, on his whole texture) */
+        sh.fragmentShader = 'uniform float uHBRim; uniform float uELum;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * uELum;\n#include <opaque_fragment>').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vec3(.25, .85, 1.) * pow(1. - abs(dot(normal, normalize(vViewPosition))), 3.) * uHBRim * uHGNight;'); };
+      M.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|hbrim2'; }; M.needsUpdate = true; }
     const eye = HB.bones.eye;
     /* (Dec 10, HINTS) THE BACK SCREEN: the face strip again on the back of his body (his own material + the strip's UVs, mirrored so it reads from behind:
        the same canvas, no new texture), in a tan frame; + a thin cyan RIM round each screen that pulses while he hints. Bind frame: the body bone at (0, .45, 0). */

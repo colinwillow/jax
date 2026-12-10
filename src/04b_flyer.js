@@ -29,7 +29,7 @@ function flyPivot(g) { const p = g.attributes.position; let y0 = 1e9, y1 = -1e9;
 function flyPrep(g) { // once per GLB: the baked part geometries, the measured pivots, each segment's geometry moved onto its own pivot
   g.scene.updateMatrixWorld(true); const raw = {}; let mat = null;
   g.scene.traverse(o => { if (!o.isMesh) return; for (const k in FLYPART) if (FLYPART[k] === o.name) { raw[k] = o.geometry.clone().applyMatrix4(o.matrixWorld); mat = o.material; } });
-  mat = mat.clone(); glowPatch(mat, { kC: 2.2, vC: .45 }); // the cyan eyes / lights glow at night (not the pink shell), one shared material for every flyer
+  mat = mat.clone(); glowPatch(mat, { self: 1, kC: 2.2, vC: .45 }); // the cyan eyes / lights glow at night (not the pink shell), one shared material for every flyer
   const T = new THREE.Vector3(0, .56, 0), P = { T }; for (const s of ['L', 'R']) { P['sh' + s] = flyPivot(raw['up' + s]); P['el' + s] = flyPivot(raw['lo' + s]); P['wr' + s] = flyPivot(raw['hd' + s]); }
   const at = (geo, v) => geo.clone().translate(-v.x, -v.y, -v.z), body = ['body', 'top', 'nub'].map(k => at(raw[k], T));
   const G = { body: mergeGeometries(body.map(x => x.index ? x.toNonIndexed() : x)), bodyPieces: body };

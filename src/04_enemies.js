@@ -190,7 +190,7 @@ function robotBuild(glb) {
     const sec = robotSection(c.toArray()); const g = o.geometry.clone().applyMatrix4(o.matrixWorld); g.scale(S, S, S); const jw = J[sec].getWorldPosition(new THREE.Vector3()); g.translate(-jw.x, -jw.y, -jw.z);
     for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k); (lists[sec] = lists[sec] || []).push(g.index ? g.toNonIndexed() : g); });
   const rmat = mat.clone(); rmat.emissive = new THREE.Color(0, 0, 0); R.mat = rmat;
-  glowPatch(rmat, ROBOT.glow); // (build 122, his: "she has parts glowing... I'd love the robot to have the same vibe") HER glow: its painted cyan + bright magenta glow
+  glowPatch(rmat, Object.assign({ self: 1 }, ROBOT.glow)); // (build 122, his: "she has parts glowing... I'd love the robot to have the same vibe") HER glow: its painted cyan + bright magenta glow
   // (build 107) PIECES: every Tripo part keeps its vertex range inside its section's merged mesh -- shot off = its range collapsed in place and a
   // free copy of it flies (still 15 draws), its centre + radius (section-local) for the hit test
   for (const sec in lists) { const m = new THREE.Mesh(mergeGeometries(lists[sec]), rmat); m.castShadow = m.receiveShadow = true; m.userData.shKeep = 1; J[sec].add(m); /* (frame-rate pass) culled again: off-screen / outside the shadow box = no draw */
@@ -962,7 +962,7 @@ function spawnKasa(x, z) {
     rocks: [], cloth: [], flames: [], body: null, yaw: 0, orb: rand(0, 6.28), dead: null, flash: 0 };
   const mats = new Map(), clothMats = new Map();
   root.traverse(o => { if (!o.isMesh) return; o.castShadow = true; o.frustumCulled = !!o.isSkinnedMesh === false; /* rigid parts cull (frame-rate pass) */ const kind = o.name.split('_')[0];
-    let m = mats.get(o.material); if (!m) { m = o.material.clone(); glowPatch(m, { kC: 2.6, vC: .45 }); m.emissive = new THREE.Color(0); mats.set(o.material, m); }
+    let m = mats.get(o.material); if (!m) { m = o.material.clone(); glowPatch(m, { self: 1, kC: 2.6, vC: .45 }); m.emissive = new THREE.Color(0); mats.set(o.material, m); }
     if (kind === 'rib' || kind === 'banner') { let c = clothMats.get(o.material); if (!c) { c = kasaClothMat(m, U); clothMats.set(o.material, c); } c.side = THREE.DoubleSide;
       const pa = o.geometry.attributes.position, n = pa.count; o.geometry.computeBoundingBox(); const len = Math.max(.02, -o.geometry.boundingBox.min.y), w = new Float32Array(n);
       for (let i = 0; i < n; i++) w[i] = Math.pow(clamp(-pa.getY(i) / len, 0, 1), 1.4); o.geometry = o.geometry.clone(); o.geometry.setAttribute('aSw', new THREE.BufferAttribute(w, 1)); o.material = c; K.cloth.push(o); }
@@ -1085,7 +1085,7 @@ function spawnWasp(x, z, home) {
   if (!WASPGLB) { if (spawnWasp.q) { spawnWasp.q.push([x, z, home]); return; } spawnWasp.q = [[x, z, home]];
     gltfLoader.load(WASP.file + '?v=' + BUILD, g => { WASPGLB = g; const q = spawnWasp.q; spawnWasp.q = null; for (const a of q) spawnWasp(...a); }, undefined, e => { spawnWasp.q = null; console.warn('wasp', e); }); return; }
   const root = new THREE.Group(), model = skClone(WASPGLB.scene); root.add(model); model.scale.setScalar(WASP.S);
-  const B = {}; model.traverse(o => { if (o.isBone) B[o.name] = o; if (o.isMesh) { o.castShadow = true; o.frustumCulled = !!o.isSkinnedMesh === false; /* the rigid wing / claw / blade parts cull; the skinned body keeps drawing */ if (!o.material.userData.wg) { o.material = o.material.clone(); o.material.userData.wg = 1; glowPatch(o.material, { kC: 2.2, vC: .45, kM: 1.6, vM: .4 }); waspYellow(o.material); /* (build 590) wasps are YELLOW (05d HIVE_COLORS) */ o.material.emissive = new THREE.Color(0); } } });
+  const B = {}; model.traverse(o => { if (o.isBone) B[o.name] = o; if (o.isMesh) { o.castShadow = true; o.frustumCulled = !!o.isSkinnedMesh === false; /* the rigid wing / claw / blade parts cull; the skinned body keeps drawing */ if (!o.material.userData.wg) { o.material = o.material.clone(); o.material.userData.wg = 1; glowPatch(o.material, { self: 1, kC: 2.2, vC: .45, kM: 1.6, vM: .4 }); waspYellow(o.material); /* (build 590) wasps are YELLOW (05d HIVE_COLORS) */ o.material.emissive = new THREE.Color(0); } } });
   model.updateMatrixWorld(true); const P = {};
   for (const n of ['wing_up_L', 'wing_up_R', 'wing_lo_L', 'wing_lo_R', 'ant_L', 'ant_R', 'blade_L', 'blade_R', 'claw_L', 'claw_R']) { const o = model.getObjectByName(n); if (!o) continue;
     (n.startsWith('ant') ? B.head : B.thorax).attach(o); P[n] = { o, q: o.quaternion.clone() }; }
@@ -1267,7 +1267,7 @@ function dropGreen(p) {
   const g = new THREE.Group(), m = GREENGLB.scene.clone(true), S = GREENP.S, U = { uT: { value: 0 }, uK: { value: 1 } }; m.scale.setScalar(S); g.add(m);
   const T = {}; m.traverse(o => { if (!o.isMesh) return; o.castShadow = true; T[o.name] = o;
     if (o.name === 'glass') { o.material = new THREE.ShaderMaterial({ uniforms: U, vertexShader: CRYSTAL_VS, fragmentShader: GLASS_FS, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }); o.renderOrder = 3; }
-    else { o.material = o.material.clone(); glowPatch(o.material, { kC: 1.1, vC: .45 }); } });
+    else { o.material = o.material.clone(); glowPatch(o.material, { self: 1, kC: 1.1, vC: .45 }); } });
   const [y0, y1] = GREENP.glassY, h = y1 - y0, r = GREENP.glassR;
   const sw = new THREE.Mesh(new THREE.CylinderGeometry(r * .82, r * .82, h * .96, 24, 1, true), new THREE.ShaderMaterial({ uniforms: U, vertexShader: SWIRL_VS, fragmentShader: SWIRL_FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide }));
   sw.position.y = (y0 + y1) / 2; sw.renderOrder = 2; m.add(sw);
@@ -1312,7 +1312,7 @@ setTimeout(() => gltfLoader.load(MECH2.file + '?v=' + BUILD, g => { MECH2.glb = 
     o.userData.grp = c.y > .82 ? 'head' : (c.y < .3 || (c.y < .5 && Math.abs(c.x) < .2)) ? (c.x > 0 ? 'legL' : 'legR') : Math.abs(c.x) > .2 ? (c.x > 0 ? 'armL' : 'armR') : 'torso';
     const gc = o.geometry.boundingBox.getCenter(new THREE.Vector3()); o.geometry = o.geometry.clone(); o.geometry.translate(-gc.x, -gc.y, -gc.z); o.geometry.computeBoundingBox(); o.geometry.computeBoundingSphere();
     o.userData.wm = o.matrixWorld.clone().multiply(new THREE.Matrix4().makeTranslation(gc.x, gc.y, gc.z)); // (build 144) each piece pivots on its OWN centre: a flying piece lands ON the ground, not its origin
-    if (!seen.has(o.material)) { seen.add(o.material); glowPatch(o.material, { kC: 2.2, vC: .45, kM: 1.4, vM: .5 }); } });
+    if (!seen.has(o.material)) { seen.add(o.material); glowPatch(o.material, { self: 1, kC: 2.2, vC: .45, kM: 1.4, vM: .5 }); } });
   for (const G of golems) if (G.alive && !G.robot && !G.kasa && !G.wasp && !G.flyer && !G.centi && !G.mech) mechSkin(G);
 }, undefined, e => console.warn('mech02', e)), 0); // (after the module has run: gltfLoader is declared further down)
 function mechSkin(G) { // swap a golem's stone body for MECH-02
