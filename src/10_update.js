@@ -883,7 +883,6 @@ function playLoad() { if (PLOAD.on) return; PLOAD.on = true;
            power motes are dropped and the COMBO restored */
         let W = null, F = null; const d = camera.getWorldDirection(new THREE.Vector3()); d.y = 0; d.normalize(); const ax = camera.position.x + 600, az = camera.position.z + 600;
         const combo0 = { n: COMBO.n, t: COMBO.t, best: COMBO.best }, motes0 = POWER.motes.length;
-        try { layWarm(); } catch (e) { console.warn('[warmup] lay', e); } /* (1552) the street lay's programs (02) */
         try { W = spawnWasp(ax, az); if (W && W.root && typeof pickWarm === 'function') pickWarm(W.root); /* (1530) its skinned body, both paths: 600 m off it is culled and never drew -- the first real wasp compiled it */ } catch (e) {} try { F = spawnFlyer(ax + 1.5, az); } catch (e) {}
         try { explode(new THREE.Vector3(ax, camera.position.y + 4, az), 1.6, .3, 0, false, 'boom'); } catch (e) {}
         /* (1059) the rest of a fight's firsts: one DROPPED GUN of each kind (the rim-lit pickup clone, 05g worldGun), a HERO DEATH (her shatter + the boom,
