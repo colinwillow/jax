@@ -83,7 +83,7 @@ const NET = { url: 'wss://robits-server.onrender.com', prefix: 'CY-', hz: 15, de
 /* BOT PLAYERS (12_bots.js): declared here, early, because the shot / blade / blast / KO hooks (03 / 04 / 09) read it -- a const read before its declaration = a blank page */
 const SLOW = { t: 0, k: .3 }; /* (12b) the death's slow-motion beat: real seconds left + the time scale -- read by 10's loop */
 const BOT = { n: 0, match: null, list: [], bul: [], diff: 'medium', youTeam: 0, youK: 0, youD: 0, shooter: null, lastBy: null, lastByT: 0, err: '' };
-const BUILD = 1515; // (build 179) the game is CYANIDE (his working title + her name)
+const BUILD = 1516; // (build 179) the game is CYANIDE (his working title + her name)
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -435,7 +435,8 @@ function timeTick(dt) {
   timeMix('fog', scene.fog.color); fill.intensity = timeMix('fillI'); scene.environmentIntensity = timeMix('env'); KL.exposure = timeMix('exp');
   if (WX.dark > .001) { scene.fog.color.multiplyScalar(1 - WX.dark * .28); KL.exposure *= 1 - WX.dark * .12; }   /* (weather) the storm's gloom */
   if (WX.flash > .001) { scene.fog.color.lerp(WX.fc, WX.flash * .5); KL.exposure *= 1 + WX.flash * .6; hemi.intensity += WX.flash * 1.6; }   /* a lightning flash lifts the sky + fog */
-  if (typeof sewLight === 'function') sewLight();   /* (01c) below the street: the sun / sky light nearly out, a dark fog */
+  if (typeof sewLight === 'function') sewLight();
+  if (typeof hznFog === 'function') hznFog();   /* (00c) from the jetpack the fog goes dark: no bright void under the horizon */   /* (01c) below the street: the sun / sky light nearly out, a dark fog */
   // the evening sun sinks; at night the light comes from the moon
   const dusk = new THREE.Vector3(SUN_OFF.x, SUN_OFF.y * .45, SUN_OFF.z).normalize().multiplyScalar(45);
   TIME.sunOff.copy(SUN_OFF).lerp(dusk, TIME.e).lerp(MOON_OFF, TIME.f);

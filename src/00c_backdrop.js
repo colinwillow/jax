@@ -138,6 +138,7 @@ const CLD = { W: 2000, H: 667, par: [.012, .03, .05], parMax: [5, 10, 14], spin:
 if (BACKDROP === 'HORIZON') { const near = [['F1', .9, 168, 16, 150, 2], ['M2', -.5, 84, 58, 46, 2], ['F3', -1.25, 165, 13, 140, 2], ['S1', .4, 78, 72, 26, 2], ['F2', 2.5, 232, 24, 120, 2],
     ['M4', 2.2, 88, 50, 40, 2], ['F1', -2.3, 170, 18, 150, 2], ['M1', -2.75, 80, 64, 34, 2], ['F2', 1.6, 236, 26, 110, 2], ['M3', 1.15, 90, 46, 44, 2], ['F3', -.05, 230, 22, 130, 2]];
   CLD.list.splice(2, 0, ...near); CLD.nearN = near.length; }
+if (BACKDROP === 'SKYLINE') for (const c of CLD.list) if (c[5] === 0) { c[2] = 605; c[3] += 40; c[4] *= 1.6; }   /* (horizon follow-up) the big cumulus BEHIND the far ring (they hid its towers) -- in front of the fog wall */
 CLD.n = { DENSE: CLD.list.length, NORMAL: 13 + (CLD.nearN || 0), SPARSE: 7 + Math.min(4, CLD.nearN || 0), OFF: 0 };
 const cldU = { uMap: { value: null }, uT: CYBU.uT, uFog: MTNU.uFog, uNight: MTNU.uNight, uEve: MTNU.uEve, uOff0: { value: new THREE.Vector3() }, uOff1: { value: new THREE.Vector3() }, uOff2: { value: new THREE.Vector3() }, uStorm: WETU.uStorm, uFlash: WETU.uFlash };
 const cldMesh = (() => { const P = new THREE.PlaneGeometry(1, 1), g = new THREE.InstancedBufferGeometry(); g.index = P.index; g.setAttribute('position', P.attributes.position);
@@ -148,15 +149,15 @@ const cldMesh = (() => { const P = new THREE.PlaneGeometry(1, 1), g = new THREE.
   g.instanceCount = CLD.n[CLD.mode];
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: cldU, transparent: true, depthWrite: false, fog: false,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-    vertexShader: `attribute vec4 aP, aR; attribute vec2 aS; uniform float uT; uniform vec3 uOff0, uOff1, uOff2; varying vec2 vU; varying float vHz;
+    vertexShader: `attribute vec4 aP, aR; attribute vec2 aS; uniform float uT; uniform vec3 uOff0, uOff1, uOff2; varying vec2 vU; varying float vHz, vB, vWY;
       void main() { float L = aP.w, b = aP.x + uT * (L < .5 ? ${CLD.spin[0]} : L < 1.5 ? ${CLD.spin[1]} : ${CLD.spin[2]});
         vec3 c = vec3(sin(b) * aP.y, aP.z, cos(b) * aP.y) + (L < .5 ? uOff0 : L < 1.5 ? uOff1 : uOff2);
         vec3 right = normalize(vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]));   // upright: faces the camera, stays level
         vec3 wp = c + right * position.x * aS.x + vec3(0., 1., 0.) * position.y * aS.y;
-        vU = mix(aR.xy, aR.zw, position.xy + .5); vHz = L < .5 ? .22 : L < 1.5 ? .1 : .3;
+        vU = mix(aR.xy, aR.zw, position.xy + .5); vB = position.y + .5; vWY = wp.y; vHz = L < .5 ? .22 : L < 1.5 ? .1 : .3;
         gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.); }`,
-    fragmentShader: `uniform sampler2D uMap; uniform vec3 uFog; uniform float uNight, uEve, uStorm, uFlash; varying vec2 vU; varying float vHz;
-      void main() { vec4 t = texture2D(uMap, vU); if (t.a < .004) discard;
+    fragmentShader: `uniform sampler2D uMap; uniform vec3 uFog; uniform float uNight, uEve, uStorm, uFlash; varying vec2 vU; varying float vHz, vB, vWY;
+      void main() { vec4 t = texture2D(uMap, vU); t.a *= smoothstep(0., .22, vB) * smoothstep(0., 10., vWY);   /* + gone before the street: from above, the ground cut their low edge straight */ if (t.a < .004) discard;   /* (horizon follow-up) a soft bottom: no flat-cut cloud base from above */
         vec3 tint = mix(mix(vec3(1.), vec3(1.06, .86, .92), uEve), vec3(.8, .72, 1.05), uNight);
         vec3 c = mix(t.rgb * tint * (1. + .3 * uNight), uFog, vHz * (1. - .6 * uNight));   // a little haze by day; at night they keep their magenta and glow
         c = c * (1. - .5 * uStorm) + (t.rgb * .6 + vec3(.5, .45, .8)) * uFlash * 1.3;   // (weather) a storm darkens them, the lightning lights them from inside
@@ -363,7 +364,7 @@ const HZN = { on: {}, g: {}, tris: 0, draws: 0, ids: ['floor', 'city', 'mega', '
   cards: (() => { try { return localStorage.getItem('jax.hzcards') !== '0'; } catch (e) { return true; } })(), cdraws: 0, ctris: 0, cardIds: ['cfar', 'cmark', 'cmid', 'cnear'],
   /* (follow-up) the cards RIDE UP as she climbs (this share of her height over 20 m): a far skyline stays on the horizon line from any height, sitting on the
      fog wall -- so from the jetpack she never looks DOWN on a ring of cards (a ring seen from above bows into a hump); at street level nothing moves */
-  lift: { cfar: 1, cmark: .95, cmid: .9, cnear: .82 },
+  lift: { cfar: 1, cmark: .97, cmid: .97, cnear: .94 },
   par: { floor: 0, city: .06, mega: .035, bluffs: .02, ridge: .008, cfar: .006, cmark: .012, cmid: .02, cnear: .04 }, parMax: { floor: 0, city: 24, mega: 15, bluffs: 9, ridge: 5, cfar: 4, cmark: 6, cmid: 9, cnear: 14 },
   tone: { city: .14, mega: .3, bluffs: .3, ridge: [.46, .66] },   // how far toward the fog each layer sits (darker near, lighter far)
   rows: [ { f: 'rock_bluffs_1k', layer: 'bluffs', n: 16, dist: [400, 470], h: [42, 92], w: [130, 220], seed: 77 } ] };
@@ -442,11 +443,14 @@ if (BACKDROP === 'SKYLINE') { const R = cybRng(1209);
       vertexShader: 'varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
       fragmentShader: `uniform vec3 uFog; uniform float uNight; varying vec3 vW;
         float h1(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-        void main() { float d = length(vW.xz - cameraPosition.xz); vec2 cl = floor(vW.xz / 22.);
-          float blk = step(.42, h1(cl)) * (.35 + .65 * h1(cl + 3.)), k = smoothstep(150., 240., d) * (1. - smoothstep(300., 520., d)) * .6;
+        void main() { float d = length(vW.xz - cameraPosition.xz); vec2 cl = floor(vW.xz / 22.);   /* + (follow-up) road grid + street-light speckle, at night */
+          float blk = step(.42, h1(cl)) * (.35 + .65 * h1(cl + 3.)), k = smoothstep(290., 370., d) * (1. - smoothstep(440., 580., d)) * .6;   /* (from past the streamed city's own ground, ~290 m: no seam where it ends) */
           vec3 c = mix(uFog, uFog * .62 + vec3(.01, .008, .02), blk * k * .55);
-          gl_FragColor = vec4(c, 1.);
-          #include <tonemapping_fragment>
+          { vec2 p = vW.xz; float fw = fwidth(p.x) + 1e-3, rd = min(abs(fract(p.x / 46.) - .5), abs(fract(p.y / 46.) - .5)) * 46., road = (1. - smoothstep(.7, .7 + fw * 1.5, rd)) * clamp(1.6 / fw, 0., 1.);   // a faint road grid (fades out where it would shimmer)
+            vec2 q = p / 11.5, f = fract(q) - .5; float lt = step(.83, h1(floor(q) + 9.)) * (1. - smoothstep(.06, .06 + fwidth(q.x) * 1.5, length(f)));   // street-light speckle
+            float far = smoothstep(290., 380., d), nt = uNight;
+            c += (vec3(1., .66, .34) * lt * (.7 + .5 * h1(floor(q) + 3.)) + vec3(.25, .6, .9) * road * .07) * far * (.12 + .88 * nt); }
+          gl_FragColor = vec4(c, 1.);   /* (no tone mapping: the ground's own fog is mixed after it -- matching it, no seam at the ground square) */
           #include <colorspace_fragment>
         }` }));
     m.position.y = -.35; m.frustumCulled = false; m.renderOrder = -3; m.castShadow = m.receiveShadow = false; m.userData.noLook = true; HZN.g.floor.add(m); HZN.floor = m; HZN.tris += 96 * 6 * 2; HZN.draws++; }
@@ -485,9 +489,10 @@ setTimeout(() => { if (BACKDROP !== 'SKYLINE' || MEMSAFE.low) return; /* (1433) 
 // procedural layers above (city / mega / bluffs / ridge); the floor disc stays in both.
 function hzcMat(file, haze, feet) { const t = new THREE.TextureLoader().load('./images/horizon/' + file + '.webp?v=' + BUILD); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return new THREE.ShaderMaterial({ fog: false, transparent: true, depthWrite: true, side: THREE.DoubleSide, uniforms: { ...CYBU, uMap: { value: t }, uHaze: { value: haze }, uY0: { value: CYB.y0 }, uFeet: { value: feet } },
-    vertexShader: 'varying vec2 vU; varying vec3 vW; void main() { vU = uv; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `uniform sampler2D uMap; uniform vec3 uFog; uniform float uNight, uEve, uHaze, uY0, uFeet; varying vec2 vU; varying vec3 vW;
-      void main() { vec4 t = texture2D(uMap, vU); if (t.a < .015) discard; vec3 c = t.rgb;
+    vertexShader: 'attribute vec2 aE; varying vec2 vU, vE; varying vec3 vW; void main() { vU = uv; vE = aE; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: `uniform sampler2D uMap; uniform vec3 uFog; uniform float uNight, uEve, uHaze, uY0, uFeet; varying vec2 vU, vE; varying vec3 vW;
+      void main() { vec4 t = texture2D(uMap, vU); t.a *= smoothstep(0., .07, vE.x) * smoothstep(1., .93, vE.x) * smoothstep(1., .94, vE.y);   // every card edge that isn't art fades to nothing (sides + top; the feet go into the mist)
+        if (t.a < .015) discard; vec3 c = t.rgb;
         float lum = max(c.r, max(c.g, c.b)), sat = lum - min(c.r, min(c.g, c.b)), glow = smoothstep(.42, .85, lum) * smoothstep(.12, .35, sat);   // the windows / neon / signs
         vec3 day = c * mix(vec3(.82, .78, .92), vec3(1., .82, .88), uEve) + glow * c * .25;
         vec3 ngt = c * .42 + glow * c * 1.9;
@@ -499,22 +504,22 @@ function hzcMat(file, haze, feet) { const t = new THREE.TextureLoader().load('./
       }` }); }
 // a ring of curved cards: n cards round the ring (overlapping), each a window [u0, u0 + w] of the strip (flipped or not), its height from the window's
 // aspect x a scale, its base at y0
-function hzcRing(R, n, aspect, y0, seed, over = 1.14, lean = .25) { const rnd = cybRng(seed), P = [], UV = [], I = []; let v = 0;   /* lean: the top leans back (outward) by H x lean, so a card keeps presenting as she climbs */
+function hzcRing(R, n, aspect, y0, seed, over = 1.2, lean = .25) { const rnd = cybRng(seed), P = [], UV = [], E = [], I = []; let v = 0;   /* lean: the top leans back (outward) by H x lean, so a card keeps presenting as she climbs */
   for (let k = 0; k < n; k++) { const th = 6.2832 / n * over, a0 = k / n * 6.2832 + (rnd() - .5) * .08, r = R + (k % 2 ? 7 : -7) + (rnd() - .5) * 4;
     const w = .62 + rnd() * .38, u0 = rnd() * (1 - w), flip = rnd() < .5, L = r * th, H = L / (aspect * w) * (.88 + rnd() * .3), S = 18;
     for (let i = 0; i <= S; i++) { const a = a0 + th * (i / S - .5), x = Math.sin(a) * r, z = Math.cos(a) * r, u = u0 + w * (flip ? 1 - i / S : i / S), k = 1 + H * lean / r;
-      P.push(x, y0, z, x * k, y0 + H, z * k); UV.push(u, 0, u, 1);
+      P.push(x, y0, z, x * k, y0 + H, z * k); UV.push(u, 0, u, 1); E.push(i / S, 0, i / S, 1);
       if (i < S) I.push(v, v + 2, v + 1, v + 1, v + 2, v + 3); v += 2; } }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); g.setIndex(I); return g; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); g.setAttribute('aE', new THREE.Float32BufferAttribute(E, 2)); g.setIndex(I); return g; }
 if (BACKDROP === 'SKYLINE') {
   const add = (id, g, mat, ro) => { const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = ro; m.castShadow = m.receiveShadow = false; m.userData.noLook = true; HZN.g[id].add(m); HZN.cdraws++; HZN.ctris += g.index.count / 3; HZN.cm = HZN.cm || {}; HZN.cm[id] = m; };
-  add('cfar', hzcRing(560, 7, 2048 / 544, CYB.y0 - 16, 31), hzcMat('far_mountains_megastructures', .16, 30), -5);
-  add('cmid', hzcRing(430, 9, 2048 / 555, CYB.y0 - 4, 47), hzcMat('mid_city_skyline', .16, 26), -4.4);
-  add('cnear', hzcRing(310, 13, 2048 / 321, CYB.y0 + 4, 59, 1.1), hzcMat('near_industrial', .07, 14), -4.2);
+  add('cfar', hzcRing(560, 7, 2048 / 544, CYB.y0 - 16, 31), hzcMat('far_mountains_megastructures', .1, 30), -5);
+  add('cmid', hzcRing(430, 9, 2048 / 555, CYB.y0 - 4, 47), hzcMat('mid_city_skyline', .08, 26), -4.4);
+  add('cnear', hzcRing(310, 8, 2048 / 321, CYB.y0 + 4, 59, 1.2), hzcMat('near_industrial', .07, 14), -4.2);
   { // THE MECH: one card at the bearing that opens up from the spawn (west-south-west, over the canal), between the city and the mountains
-    const b = -1.72, r = 400, th = 1.15, L = r * th, H = L / (1536 / 985), S = 16, P = [], UV = [], I = [], k = 1 + H * .2 / r;   /* ~460 m wide, ~295 m tall: the biggest thing on the horizon */
-    for (let i = 0; i <= S; i++) { const a = b + th * (i / S - .5), x = Math.sin(a) * r, z = Math.cos(a) * r; P.push(x, CYB.y0 - 12, z, x * k, CYB.y0 - 12 + H, z * k); UV.push(i / S, 0, i / S, 1); if (i < S) I.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); g.setIndex(I);
+    const b = -1.72, r = 400, th = 1.15, L = r * th, H = L / (1536 / 985), S = 16, P = [], UV = [], E = [], I = [], k = 1 + H * .2 / r;   /* ~460 m wide, ~295 m tall: the biggest thing on the horizon */
+    for (let i = 0; i <= S; i++) { const a = b + th * (i / S - .5), x = Math.sin(a) * r, z = Math.cos(a) * r; P.push(x, CYB.y0 - 12, z, x * k, CYB.y0 - 12 + H, z * k); UV.push(i / S, 0, i / S, 1); E.push(.5, 0, .5, .5); if (i < S) I.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); g.setAttribute('aE', new THREE.Float32BufferAttribute(E, 2)); g.setIndex(I);
     add('cmark', g, hzcMat('landmark_mech', .2, 40), -4.7); } }
 // ---------------------------------------------------------------- SKY TRAFFIC (his sheet, Dec 10: images/reference/horizon/sky_traffic_ships.png -> six keyed
 // sprites in ONE atlas, images/sky/traffic_atlas.webp: a jet, a saucer, a hauler, a freighter, a gunship, a twin-rotor drone). Slow distant traffic
@@ -527,8 +532,8 @@ const SKT = { on: (() => { try { return localStorage.getItem('jax.skytraffic') !
   // atlas rects [u0, v0, u1, v1, aspect]
   A: { jet: [.002, .7256, .3311, .9961, 2.433], saucer: [.335, .6797, .6289, .9961, 1.858], hauler: [.668, .6934, .9917, .9961, 2.139], freighter: [.002, .2793, .3311, .4961, 3.036], gunship: [.335, .207, .6641, .4961, 2.277], drone: [.668, .2061, .9849, .4961, 2.185] },
   // [sprite, bearing0, dist m, height m, speed m/s (sign = direction), width m, bob m, hover]
-  L: [['jet', .4, 300, 118, 22, 56, 1.5, 0], ['freighter', 2.1, 400, 150, -9, 135, 2, 0], ['hauler', 3.6, 270, 92, 11, 64, 1.6, 0], ['gunship', 5.0, 340, 132, -14, 72, 1.8, 0],
-      ['drone', 1.3, 240, 78, -7, 38, 2.2, 0], ['saucer', -1.95, 300, 108, 0, 60, 3, 1], ['jet', 4.3, 430, 172, -20, 52, 1.2, 0], ['hauler', .9, 360, 104, 9, 60, 1.4, 0]],
+  L: [['jet', .4, 200, 165, 20, 82, 1.5, 0], ['freighter', 2.1, 280, 150, -8, 190, 2, 0], ['hauler', 3.6, 190, 92, 10, 96, 1.6, 0], ['gunship', 5.0, 240, 128, -13, 108, 1.8, 0],
+      ['drone', 1.3, 150, 72, -7, 58, 2.2, 0], ['saucer', -1.95, 220, 104, 0, 92, 3, 1], ['jet', 4.3, 270, 185, -18, 78, 1.2, 0], ['hauler', .9, 250, 110, 8, 90, 1.4, 0]],   /* (follow-up) in to 150-280 m + ~1.5x: they read on a phone; the jets fly HIGH (~40 deg up) over the hub's towers */
   U: { uMap: { value: null }, uCen: { value: new THREE.Vector3() }, uT: CYBU.uT, uFog: MTNU.uFog, uNight: MTNU.uNight, uEve: MTNU.uEve }, mesh: null };
 if (BACKDROP === 'SKYLINE') { const P = new THREE.PlaneGeometry(1, 1), g = new THREE.InstancedBufferGeometry(), n = SKT.L.length; g.index = P.index; g.setAttribute('position', P.attributes.position);
   const aR = new Float32Array(n * 4), aL = new Float32Array(n * 4), aM = new Float32Array(n * 4);
@@ -548,7 +553,7 @@ if (BACKDROP === 'SKYLINE') { const P = new THREE.PlaneGeometry(1, 1), g = new T
       void main() { vec4 t = texture2D(uMap, vU); if (t.a < .02) discard; vec3 c = t.rgb;
         float lum = max(c.r, max(c.g, c.b)), sat = lum - min(c.r, min(c.g, c.b)), glow = smoothstep(.45, .85, lum) * smoothstep(.15, .4, sat);   // thrusters / neon
         c = mix(c * mix(vec3(.86, .82, .95), vec3(1., .84, .9), uEve) + glow * c * .3, c * .38 + glow * c * 2.2, uNight);
-        c = mix(c, uFog, clamp((vD - 220.) / 300. * .38, 0., .4) * (1. - .55 * uNight) * (1. - glow * uNight));
+        c = mix(c, uFog, clamp((vD - 160.) / 200. * .3, 0., .3) * (1. - .55 * uNight) * (1. - glow * uNight));
         gl_FragColor = vec4(c, t.a);
         #include <colorspace_fragment>
       }` }));
@@ -569,10 +574,16 @@ if (BACKDROP === 'SKYLINE') { const g = new THREE.CylinderGeometry(640, 640, 1, 
     fragmentShader: `uniform vec3 uFog; uniform float uEye; varying vec3 vW;
       void main() { float e = (vW.y - uEye) / 640., a = 1. - smoothstep(-.035, .004, e); if (a < .01) discard;
         gl_FragColor = vec4(uFog, a);
-        #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }` }));
   m.scale.set(1, 700, 1); m.frustumCulled = false; m.renderOrder = -10; m.userData.noLook = true; scene.add(m); }
+// THE HIGH FOG (follow-up, his jet shots: "a flat, bright lavender void" under the skyline): the distance fog is what paints everything past ~110 m, and
+// from the jetpack EVERYTHING below is past it -- the real city, the floor, the wall all went the bright fog colour. As she climbs (20 -> 90 m) the fog
+// eases toward a DARK violet (mid violet by day, near-black blue at night), so the ground under the horizon reads as a night city floor and the skyline
+// cards (their own shading, unfogged) stand out against it. At street level nothing changes. Called after the time of day (00 timeTick).
+const _hzF = new THREE.Color();
+function hznFog() { if (BACKDROP !== 'SKYLINE' || !HZN.cards) return; const cy = HZN.dbgY ?? camera.position.y, k = Math.min(1, Math.max(0, (cy - 20) / 70)); if (k <= 0) return;
+  const n = TIME.f; _hzF.copy(scene.fog.color).multiplyScalar(.46 - .2 * n); _hzF.r *= .95; _hzF.g *= .82; _hzF.b *= 1.04; scene.fog.color.lerp(_hzF, k * k * (3 - 2 * k)); }
 function hznTick() { const on = BACKDROP === 'SKYLINE'; sktTick();
   const cy = HZN.dbgY ?? camera.position.y;   /* (dbgY: a headless test's eye height) */
   if (HZW.m) { HZW.m.visible = on && HZN.on.floor; HZW.m.position.set(camera.position.x, cy + .02, camera.position.z); HZW.m.material.uniforms.uEye.value = cy; }
