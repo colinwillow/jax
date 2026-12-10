@@ -1890,7 +1890,7 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
 // the camera's centre ray -> the world (blocks, the ground), for the shot
 const _acfO = new THREE.Vector3(), _acfD = new THREE.Vector3(), _acfP = new THREE.Vector3();
 const acfFrame = () => typeof renderer !== 'undefined' && renderer.info ? renderer.info.render.frame : performance.now(); /* (1116) a per-FRAME key (the game 'clock' does not tick every frame) */
-function acfCentreHit(out) { const fr = acfFrame(); if (ACF.hitT === fr && ACF.hit) return out.copy(ACF.hit); camera.updateMatrixWorld(); camera.getWorldPosition(_acfO); camera.getWorldDirection(_acfD); ACF.hitT = fr; ACF.hit = ACF.hit || new THREE.Vector3();
+function acfCentreHit(out) { const fr = acfFrame(); if (ACF.hitT === fr && ACF.hit) return out.copy(ACF.hit); camera.updateMatrixWorld(); camera.getWorldPosition(_acfO); _acfD.set(0, 0, .5).unproject(camera).sub(_acfO).normalize(); /* (Dec 10, his 'shooting straight DOWN from high on the jetpack mostly MISSES'): the TRUE screen-centre ray -- the portrait lens shift moves the screen centre off the camera's forward axis (getWorldDirection), a miss that grew with the height (15 m: ~half; 50 m: all) */ ACF.hitT = fr; ACF.hit = ACF.hit || new THREE.Vector3();
   const hitAt = p => wSolid(p) || p.y < groundUnder(p.x, p.z, p.y + 1); let t0 = 1;
   for (let t = 1; t < 90; t += t < 20 ? .5 : 1.5) { _acfP.copy(_acfO).addScaledVector(_acfD, t); if (hitAt(_acfP)) { let a = t0, b = t; for (let i = 0; i < 7; i++) { const m = (a + b) / 2; _acfP.copy(_acfO).addScaledVector(_acfD, m); if (hitAt(_acfP)) b = m; else a = m; }   /* (Dec 8) the surface to ~1 cm (the march's .5 / 1.5 m step put the point inside the block: the muzzle's offset turned that into a miss) */
     _acfP.copy(_acfO).addScaledVector(_acfD, b); ACF.hit.copy(_acfP); return out.copy(_acfP); } t0 = t; } ACF.hit.copy(_acfO).addScaledVector(_acfD, 90); return out.copy(ACF.hit); }
@@ -1916,7 +1916,7 @@ function acfPick() { const fr = acfFrame(); if (ACF.pkT === fr) return ACF.pk; A
   const L0 = typeof AIMH !== 'undefined' ? AIMH.lead : false; if (typeof AIMH !== 'undefined') AIMH.lead = false; /* (1129) in the AIR the assist aims at a hero's body as drawn -- no lead (a jetting hero's lead put the shot metres over him) */
   try { for (const C of aimCands()) { if (C.tier > 2) continue; let pt; try { pt = C.pt(); } catch (e) { continue; } if (!pt) continue;
     const dx = pt.x - from.x, dz = pt.z - from.z, dy = pt.y - from.y, h = Math.hypot(dx, dz), dist = Math.hypot(h, dy); if (dist > PISTOL.assistR || dist < .8) continue;
-    const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw))); if (!(off < AA.hdeg * Math.PI / 180 || h < 2)) continue;
+    const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw))); if (!(off < AA.hdeg * Math.PI / 180 || h < 2 || -dy > h * 1.2)) continue; /* (Dec 10) a target well BELOW her (steeper than ~50 deg) is judged by the 3-D cone round the aim line only -- looking straight down from height, its heading off her facing means nothing */
     const pitch = Math.atan2(dy, Math.max(h, .3)); let sc, up = false;
     if (upMode && pitch > .05) { if (pitch > AA.upMax * Math.PI / 180) continue; sc = dist; up = true; }
     else { _aaT.set(dx, dy, dz).normalize(); const ang = Math.acos(clamp(_aaT.dot(_aaD), -1, 1)); if (ang > AA.cone * Math.PI / 180) continue; sc = ang * 20 + dist * .02; }
