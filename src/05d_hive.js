@@ -89,7 +89,7 @@ const _hv = new THREE.Vector3(), _hw = new THREE.Vector3();
 function hiveMem(id) { return HIVE.mem[id] || (HIVE.mem[id] = { dead: [], open: false, taken: false }); }
 /* (1538) FLAT MAT FIX: the hub plinth + the pipe base's drum, painted with the city's block styles (01_world fmCyl / fmGeoMesh: the pjall program, no new shader) */
 const HVFM = { geo: {}, tint: { hub: [.5, .46, .62], drum: [.5, .46, .62] }, dead: [.16, .14, .18] };
-function hvFm(k, par) { const G = HVFM.geo[k] || (HVFM.geo[k] = k === 'hub' ? fmCyl(HVG.hubBase, 1.1, .7) : fmCyl(HVB.base, 3.3, 1.6)); const m = fmGeoMesh(G, 0, HVFM.tint[k]); m.userData.shC = 0x2a2833; par.add(m); return m; }
+function hvFm(k, par) { const G = HVFM.geo[k] || (HVFM.geo[k] = k === 'hub' ? fmCyl(HVG.hubBase, 1.1, .7) : fmCyl(HVB.base, 3.3, 1.6)); const m = fmGeoMesh(G, 0, HVFM.tint[k], 'metal'); m.userData.shC = 0x2a2833; par.add(m); return m; }
 function hvBaseMat(H, dead) { if (H.base.userData.fmf != null) fmTint(H.base, dead ? HVFM.dead : HVFM.tint.hub); else H.base.material = dead ? HVM.wreck : HVM.metal; }
 function hubMake(S, i, D) { const g = new THREE.Group(), [x, y, z] = D.p, up = new THREE.Vector3(...(D.up || [0, 1, 0])).normalize(), k = D.k || 1, kind = D.kind || 'flyer', KV = HVK[kind] || HVK.flyer; g.position.set(x, y, z); /* (build 328) any surface: its axis along D.up (a cube face), D.k its size */
   g.quaternion.setFromUnitVectors(_hY, up).multiply(_hq0.setFromAxisAngle(_hY, rand(0, 6.28))); g.scale.setScalar(k);
@@ -553,9 +553,9 @@ const HWG = { box: new THREE.BoxGeometry(1, 1, 1), col: new THREE.CylinderGeomet
 function hiveWalkerMake(S) { walkerPlinth(S); const R = S.root = new THREE.Group(), B = new THREE.Group(), c = S.c, KV = HVK[S.D.kind] || HVK.golem; S.KV = KV; scene.add(R); R.add(B); S.bg = B;
   const face = Math.round((S.D.face || 0) / (Math.PI / 2)) * Math.PI / 2; S.face = face; B.position.copy(c); B.rotation.y = face; S.style = 'walker';
   /* (1525) FLAT MAT FIX: the shell's metal + trim boxes are painted with the city's block styles (01_world fmBox: same program as the city, real-size uv) */
-  const FMT = FMF.on ? new Map([[HVM.metal, [0, [.5, .46, .62], 0x2a2833]], [HVM.trim, [0, [.8, .75, .92], 0x5b5866]]]) : null;
+  const FMT = FMF.on ? new Map([[HVM.metal, [0, [.5, .46, .62], 0x2a2833, 'plate']], [HVM.trim, [0, [.8, .75, .92], 0x5b5866, 'metal']]]) : null; /* (1549) TEXTURED: riveted plate walls, metal trim */
   const { w, d, h, t, dw, dh } = HWB, box = (sx, sy, sz, x, y, z, mat, par = B, sh = true) => { const F = FMT && FMT.get(mat); let m;
-    if (F) { m = fmBox(sx, sy, sz, F[0], F[1]); m.userData.shC = F[2]; } else { m = new THREE.Mesh(HWG.box, mat); m.scale.set(sx, sy, sz); }
+    if (F) { m = fmBox(sx, sy, sz, F[0], F[1], F[3]); m.userData.shC = F[2]; } else { m = new THREE.Mesh(HWG.box, mat); m.scale.set(sx, sy, sz); }
     m.position.set(x, y, z); m.castShadow = sh; m.receiveShadow = true; par.add(m); return m; };
   S.walls = [box(w, h, t, 0, h / 2, -d / 2 + t / 2, HVM.metal), box(t, h, d, -w / 2 + t / 2, h / 2, 0, HVM.metal), box(t, h, d, w / 2 - t / 2, h / 2, 0, HVM.metal),
     box((w - dw) / 2, h, t, -(dw / 2 + (w - dw) / 4), h / 2, d / 2 - t / 2, HVM.trim), box((w - dw) / 2, h, t, dw / 2 + (w - dw) / 4, h / 2, d / 2 - t / 2, HVM.trim), box(dw, h - dh, t, 0, dh + (h - dh) / 2, d / 2 - t / 2, HVM.trim)];
@@ -1137,12 +1137,12 @@ function walkerPlinth(S) { if (S.plinth) return; const c = S.c, f = Math.round((
   // the FALSE BOTTOM: a lid flush with the floor, a touch lighter, a dark seam round it
   let [lid, lidCol] = blk(-a, -a, a, a, H - HPL.lid, H, HPLM.lid);
   if (fB) { /* the mound + the stair: bolted grey stone, a violet cast (the street's light); the TREADS get a lighter nosing course; the false bottom a touch lighter (as before) */
-    g.add(fmMesh(fB[HPLM.base.id], 0, [.74, .69, .86])); lid = fmMesh(fB[HPLM.lid.id], 0, [.86, .81, .98]); lid.userData.shC = 0x7a7088; g.add(lid);
+    g.add(fmMesh(fB[HPLM.base.id], 0, [.74, .69, .86], 'concrete')); lid = fmMesh(fB[HPLM.lid.id], 0, [.86, .81, .98], 'concreteLid'); lid.userData.shC = 0x7a7088; g.add(lid);
     const fw0 = [[0, 1], [1, 0], [0, -1], [-1, 0]][f], sw0 = HWB.dw / 2 + .5, nS0 = Math.round(H / HPL.stepH) - 1, N = [], nd = .16, nh = .035;
     for (let q = 1; q <= nS0; q++) { const tp = y0 + H - q * HPL.stepH, o = q * HPL.stepD; /* the front lip of tread q: o metres out from the mound */
       if (fw0[0]) { const xe = fw0[0] > 0 ? c.x + hx + o : c.x - hx - o, xi = xe - fw0[0] * nd; N.push([Math.min(xe, xi), tp, c.z - sw0, Math.max(xe, xi), tp + nh, c.z + sw0]); }
       else { const ze = fw0[1] > 0 ? c.z + hz + o : c.z - hz - o, zi = ze - fw0[1] * nd; N.push([c.x - sw0, tp, Math.min(ze, zi), c.x + sw0, tp + nh, Math.max(ze, zi)]); } }
-    g.add(fmMesh(N, 3, [1.25, 1.2, 1.1])); } const seam = new THREE.Mesh(HWG.box, HPLM.seam); seam.scale.set(2 * a + .06, .02, 2 * a + .06); seam.position.set(c.x, y0 + H - .005, c.z); g.add(seam);
+    g.add(fmMesh(N, 3, [1.25, 1.2, 1.1], 'nosing')); } const seam = new THREE.Mesh(HWG.box, HPLM.seam); seam.scale.set(2 * a + .06, .02, 2 * a + .06); seam.position.set(c.x, y0 + H - .005, c.z); g.add(seam);
   const pit = new THREE.Mesh(HWG.box, HPLM.pit); pit.scale.set(2 * a - .02, H - .02, 2 * a - .02); pit.position.set(c.x, y0 + H / 2, c.z); pit.visible = false; g.add(pit); /* the hole's dark walls, once open */
   // the way OUT: a jump pad on the pit floor, in a corner (lit once the lid is gone)
   const pad = new THREE.Mesh(new THREE.TorusGeometry(.5, .07, 6, 24).rotateX(Math.PI / 2), HVK.golem.neon); const pp = new THREE.Vector3(c.x + (-fw[0] - fw[1]) * (a - .7), y0 + .05, c.z + (-fw[1] + fw[0]) * (a - .7)); /* the back corner, away from the door */ pad.position.copy(pp); pad.visible = false; g.add(pad);

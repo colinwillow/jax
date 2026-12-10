@@ -297,6 +297,7 @@ console.log('[slice] arch gate', SL.tris, 'tris,', SL.draws, 'merged draws,', SL
 const SW = { h: .09 };
 /* (1530) FLAT MAT FIX, read here too: the street kit is built at load, before FMF (below) exists */
 var FMREADY = false; const FMDEFER = []; /* (1538) see fmGeoMesh */
+function FMF_MODE() { try { const v = localStorage.getItem('jax.flatmat'); return v === '0' ? 'off' : v === 'block' ? 'block' : 'tex'; } catch (e) { return 'tex'; } }
 function FMF0() { try { return localStorage.getItem('jax.flatmat') !== '0'; } catch (e) { return true; } }
 let STPOLE_ = null; function STPOLE(postG, armG) { return STPOLE_ || (STPOLE_ = { post: fmCyl(postG, .075, 4.2), arm: fmLocalBox(.08, .08, 1.3) }); }   /* (1538) the street lamp's pole (uv in metres round + up) and arm */
 function kerbUV(g, k) { const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setX(i, u.getX(i) * k); return g; } /* a strip's across-uv (0..1) in the same 4-6 m tiles as its length */
@@ -463,8 +464,8 @@ function streetMeshes(acc, w, cx = 0, cz = 0) { const M = streetMats(w), out = [
     if (byK[k]) byK[k].m = m;
     const sf = { road: 'asphalt', walk: 'concrete', kerb: 'concrete' }[k]; if (sf) { m.userData.surf = sf; SURFM.push(m); } } /* (build 807) her step probe casts down onto these */
   const fmOut = make => { if (FMREADY) { out.push(make()); return; } const grp = new THREE.Group(); grp.userData.fmf = -1; FMDEFER.push(() => grp.add(make())); out.push(grp); };   /* (1538) at load: a group the painted draw joins once it exists */
-  if (acc.pjBox && acc.pjBox.length) { const B = acc.pjBox; fmOut(() => { const m = fmMesh(B, 6, [.62, .58, .74]); m.geometry.translate(-cx, 0, -cz); m.position.set(cx, 0, cz); m.geometry.computeBoundingSphere(); m.computeBoundingSphere(); return m; }); }
-  if (acc.pjPost && acc.pjPost.length) { const geo = mergeGeometries(acc.pjPost); geo.translate(-cx, 0, -cz); geo.computeBoundingSphere(); fmOut(() => { const m = fmGeoMesh(geo, 6, [.34, .32, .42]); m.position.set(cx, 0, cz); m.computeBoundingSphere(); return m; }); }   /* (1538) the lamp POLES: the pillar style (a collar every 2 m), dark metal */   /* (1530) the skyway pillars: the city's pillar style (a collar every 2 m); not a lay-in layer (no material swap) */
+  if (acc.pjBox && acc.pjBox.length) { const B = acc.pjBox; fmOut(() => { const m = fmMesh(B, 6, [.62, .58, .74], 'concrete'); m.geometry.translate(-cx, 0, -cz); m.position.set(cx, 0, cz); m.geometry.computeBoundingSphere(); if (m.isInstancedMesh) m.computeBoundingSphere(); return m; }); }
+  if (acc.pjPost && acc.pjPost.length) { const geo = mergeGeometries(acc.pjPost); geo.translate(-cx, 0, -cz); geo.computeBoundingSphere(); fmOut(() => { const m = fmGeoMesh(geo, 6, [.34, .32, .42], 'metal'); m.position.set(cx, 0, cz); if (m.isInstancedMesh) m.computeBoundingSphere(); return m; }); }   /* (1538) the lamp POLES: the pillar style (a collar every 2 m), dark metal */   /* (1530) the skyway pillars: the city's pillar style (a collar every 2 m); not a lay-in layer (no material swap) */
   for (const R of acc.lampRec || []) { const T = byK[R.tk], G = byK.glow; if (!T || !T.m) continue; const rg = [[T.m, T.off[R.ti], T.off[R.ti + 1] - T.off[R.ti]]]; if (G && G.m) rg.push([G.m, G.off[R.gi], G.off[R.gi + 1] - G.off[R.gi]]); slampAdd({ a: R.a, b: R.b, ranges: rg, obj: T.m }); }   /* (1297) SLAMP */
   return out; }
 function streetBuild(S) { const G = new THREE.Group(); G.name = 'street_' + S.id; for (const m of streetMeshes(streetGeo(S, {}), S.road)) G.add(m); scene.add(G); return G; }
@@ -809,9 +810,13 @@ function pjMatI() { // PJ MERGE: pjMat with the style read per INSTANCE (instanc
    instance colour), so no new shader. UVs are BOX-PROJECTED IN WORLD SPACE: one uv unit = one .5 m cell (the pj paint takes fract(uv)), so a 6 m plinth
    reads as 12 bolted cells across like the buildings beside it, and the seams run on across neighbouring boxes. Each box keeps its own shader bevel (bevTag).
    Audit: node tools/flatmat.mjs. Perf DEBUG: FLAT MAT FIX: ON / OFF (jax.flatmat, reload). */
-const FMF = { on: (() => { try { return localStorage.getItem('jax.flatmat') !== '0'; } catch (e) { return true; } })() };
-setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'FLAT MAT FIX: ' + (FMF.on ? 'ON (plain boxes painted with the block styles)' : 'OFF (the old flat colours)') + ' -- reload'; lb();
-  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FMF.on = !FMF.on; try { localStorage.setItem('jax.flatmat', FMF.on ? '1' : '0'); } catch (er) {} lb(); }); perfRow('DEBUG', b); }, 0);
+/* (1549) Colin: "I just mean TEXTURED... a metal pole has a metal texture, a wood post has a wood texture". THREE MODES now: TEXTURED (default) = each piece's
+   TRUE MATERIAL -- metal (textures/mat_metal.webp, baked by tools/mat_tex.py), concrete (ground/concrete), riveted plate (ground/plating) -- on plain
+   textured MeshStandard materials that all share ONE program (only the map + colour differ), uv in world metres as before; BLOCK PAINT = the 1525-1538
+   city block-cell paint; OFF = the old flat colours. jax.flatmat: 'tex' (or unset / '1') | 'block' | '0'. */
+const FMF = { mode: FMF_MODE() }; FMF.on = FMF.mode !== 'off'; FMF.tex = FMF.mode === 'tex';
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), M = { tex: 'TEXTURED (real materials: metal, concrete)', block: 'BLOCK PAINT (the city block cells)', off: 'OFF (the old flat colours)' }, lb = () => b.textContent = 'FLAT MAT FIX: ' + M[FMF.mode] + ' -- reload'; lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FMF.mode = { tex: 'block', block: 'off', off: 'tex' }[FMF.mode]; try { localStorage.setItem('jax.flatmat', { tex: 'tex', block: 'block', off: '0' }[FMF.mode]); } catch (er) {} lb(); }); perfRow('DEBUG', b); }, 0);
 // boxes: [x0, y0, z0, x1, y1, z1] in WORLD metres (axis-aligned) -> one geometry, uv = world / .5 (CELL; a literal: the street kit calls this at load, before CELL exists) on each face's plane, each box bevel-tagged
 function fmBoxGeo(boxes) { const L = [];
   for (const [x0, y0, z0, x1, y1, z1] of boxes) { const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); bevTag(g);
@@ -821,14 +826,14 @@ function fmBoxGeo(boxes) { const L = [];
     L.push(g); }
   const m = mergeGeometries(L); for (const g of L) g.dispose(); m.computeBoundingSphere(); m.userData.own = 1; return m; }
 // style: a PJ style (0 bolted grey stone, 2 magenta trim band, 3 yellow painted course, 5 dark foundation, 6 pillar body, 7 vent, 8 tech, 10 hazard); tint: rgb, each <= ~3
-function fmMesh(boxes, style, tint = [1, 1, 1]) { const m = new THREE.InstancedMesh(fmBoxGeo(boxes), famMesh('pjall').material, 1); m.setMatrixAt(0, new THREE.Matrix4());
+function fmMesh(boxes, style, tint = [1, 1, 1], fam) { if (FMF.tex && fam) return fmTexMesh(fmBoxGeo(boxes), fam, style); const m = new THREE.InstancedMesh(fmBoxGeo(boxes), famMesh('pjall').material, 1); m.setMatrixAt(0, new THREE.Matrix4());
   m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array([tint[0], tint[1], tint[2] + 10 * (style + 1)]), 3); m.castShadow = m.receiveShadow = true; m.userData.fmf = style;
   m.computeBoundingSphere(); return m; }
 // one box CENTRED on its own origin (sx x sy x sz metres): a drop-in for a scaled unit box (position / rotation / fling keep working; scale stays 1)
-function fmBox(sx, sy, sz, style, tint) { return fmMesh([[-sx / 2, -sy / 2, -sz / 2, sx / 2, sy / 2, sz / 2]], style, tint); }
+function fmBox(sx, sy, sz, style, tint, fam) { return fmMesh([[-sx / 2, -sy / 2, -sz / 2, sx / 2, sy / 2, sz / 2]], style, tint, fam); }
 // re-tint an fmMesh (a wreck going dark), keeping its style
 // any merged geometry whose uv is already in CELL units (fmUV / fmBoxGeo) -> the same painted instanced draw
-function fmGeoMesh(geo, style, tint = [1, 1, 1]) { const m = new THREE.InstancedMesh(geo, famMesh('pjall').material, 1); m.setMatrixAt(0, new THREE.Matrix4());
+function fmGeoMesh(geo, style, tint = [1, 1, 1], fam) { if (FMF.tex && fam) return fmTexMesh(geo, fam, style); const m = new THREE.InstancedMesh(geo, famMesh('pjall').material, 1); m.setMatrixAt(0, new THREE.Matrix4());
   m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array([tint[0], tint[1], tint[2] + 10 * (style + 1)]), 3); m.castShadow = m.receiveShadow = true; m.userData.fmf = style; m.computeBoundingSphere(); return m; }
 // a pole / cone / any primitive: its 0..1 uv stretched to metres (su across, sv along), only position / normal / uv kept (so the pieces merge)
 function fmUV(g, su, sv) { g = g.index ? g.toNonIndexed() : g.clone(); const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * su / .5, u.getY(i) * sv / .5);
@@ -838,8 +843,19 @@ function fmCyl(g0, r, h) { const g = fmUV(g0, 1, 1), u = g.attributes.uv, G = g.
   G.forEach((q, gi) => { const su = gi ? 2 * r : 2 * Math.PI * r, sv = gi ? 2 * r : h; for (let i = q.start; i < q.start + q.count; i++) u.setXY(i, u.getX(i) * su / .5, u.getY(i) * sv / .5); }); g.clearGroups(); return g; }
 function fmLocalBox(sx, sy, sz) { const g = fmBoxGeo([[-sx / 2, -sy / 2, -sz / 2, sx / 2, sy / 2, sz / 2]]); return fmUV(g, .5, .5); }   /* uv already in cells; bevel tags dropped (merges with poles) */
 // (1538) the street kit is built at LOAD, before this part of the file has run: its painted pieces wait in FMDEFER until here
+// (1549) TEXTURED: one MeshStandard per material family, all one program (map + colour + roughness / metalness are uniforms); a family's map is a
+// clone of the shared texture (same image, one upload) with its own repeat: uv is in .5 m cells, rep = cells per tile (metal 2 m, concrete / plate 4 m)
+const FMTEX = { D: { metal: { t: 'metal', rep: 4, c: 0xffffff, r: .55, m: .3 }, concrete: { t: 'cem', rep: 8, c: 0xa59cb8, r: .92, m: 0 }, concreteLid: { t: 'cem', rep: 8, c: 0xbab2cc, r: .9, m: 0 },
+  plate: { t: 'plate', rep: 8, c: 0xd8d0e8, r: .5, m: .5 }, nosing: { t: 'metal', rep: 4, c: 0xffffff, lin: [2.6, 1.75, .35], r: .5, m: .2 }, dead: { t: 'metal', rep: 4, c: 0x3a3440, r: .8, m: .3 } }, M: {}, T: {} };
+function fmTexMat(fam) { if (FMTEX.M[fam]) return FMTEX.M[fam]; const D = FMTEX.D[fam] || FMTEX.D.metal;
+  let T = FMTEX.T[D.t + D.rep]; if (!T) { if (D.t === 'metal') T = painted('mat_metal', 1 / D.rep); /* its own load: the repeat set up front */
+    else { const src = GTEX[D.t]; T = src.clone(); T.repeat.set(1 / D.rep, 1 / D.rep); /* same image (one source); flagged for upload once that image has loaded */
+      const up = () => { if (src.image && src.image.width) T.needsUpdate = true; else setTimeout(up, 250); }; up(); }
+    FMTEX.T[D.t + D.rep] = T; }
+  const M = FMTEX.M[fam] = new THREE.MeshStandardMaterial({ map: T, color: D.c, roughness: D.r, metalness: D.m }); if (D.lin) M.color.setRGB(...D.lin); /* (a bright accent: linear, over 1) */ return M; }
+function fmTexMesh(geo, fam, style) { const m = new THREE.Mesh(geo, fmTexMat(fam)); m.castShadow = m.receiveShadow = true; m.userData.fmf = style; m.userData.fmTex = fam; geo.computeBoundingSphere(); return m; }
 FMREADY = true; for (const f of FMDEFER.splice(0)) { try { f(); } catch (e) { console.warn('fmdefer', e); } }
-function fmTint(m, tint) { const a = m.instanceColor; if (!a || m.userData.fmf == null) return; a.setXYZ(0, tint[0], tint[1], tint[2] + 10 * (m.userData.fmf + 1)); a.needsUpdate = true; }
+function fmTint(m, tint) { if (m.userData.fmTex) { m.material = fmTexMat(Math.max(...tint) < .3 ? 'dead' : m.userData.fmTex); return; } const a = m.instanceColor; if (!a || m.userData.fmf == null) return; a.setXYZ(0, tint[0], tint[1], tint[2] + 10 * (m.userData.fmf + 1)); a.needsUpdate = true; }
 function famMesh(name) {
   if (FAM[name]) return FAM[name];
   /* the family TEMPLATES: geometry + material only (capacity 1, never in the scene); the drawn meshes are the per-chunk SHARDS (shardOf) */

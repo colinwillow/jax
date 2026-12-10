@@ -186,7 +186,7 @@ let LAMPFM = null; function lampFmGeo() { return LAMPFM || (LAMPFM = mergeGeomet
 function addLamp(x, z) {
   const y = groundUnder(x, z, 40), g = new THREE.Group();
   const glass = new THREE.Mesh(lampGeo.glass, lampGlassMat); glass.position.set(.5, 2.68, 0);
-  if (FMF.on) { g.add(fmGeoMesh(lampFmGeo(), 6, [.42, .4, .48]), glass); }   /* (1538) FLAT MAT FIX: post + arm + cap one painted draw (the glass stays its own: the shootable head, SLAMP) */
+  if (FMF.on) { g.add(fmGeoMesh(lampFmGeo(), 6, [.42, .4, .48], 'metal'), glass); }   /* (1538) FLAT MAT FIX: post + arm + cap one painted draw (the glass stays its own: the shootable head, SLAMP) */
   else { const post = new THREE.Mesh(lampGeo.post, lampPostMat); post.position.y = 1.5; post.castShadow = true;
     const arm = new THREE.Mesh(lampGeo.arm, lampPostMat); arm.position.set(.25, 2.9, 0);
     const cap = new THREE.Mesh(lampGeo.cap, lampPostMat); cap.position.set(.5, 2.92, 0);
