@@ -149,7 +149,7 @@ function hbFollow(dt) { const P = player, F = HB.fol; if (!HB.home || !HB.vel) {
   if (!HB.dock) { const dO = hbOccl(_hbT); if (dO >= 0) { _hbW.subVectors(_hbT, camera.position).normalize(); _hbT.copy(camera.position).addScaledVector(_hbW, Math.max(1.2, dO - .8)); } }   /* (Dec 9, his screenshot: never INSIDE / BEHIND a block: pulled along the camera ray to in front of it) */
   if (HB.home.distanceTo(_hbT) > 14) { HB.home.copy(_hbT); HB.vel.set(0, 0, 0); }   /* (left behind: a warp, a respawn) */
   /* (pass 3, his: "looser and lazier ... trails and catches up") a soft spring; off screen > .5 s = pulled back in, harder */
-  _hbA.copy(HB.home).project(camera); HBM.offT = (Math.abs(_hbA.x) > .95 || Math.abs(_hbA.y) > .95 || _hbA.z > 1 || hbOccl(HB.home) >= 0) ? (HBM.offT || 0) + dt : 0; const K = HB.dock ? 26 : HBM.offT > .5 ? F.K * 3 : F.K, Cd = HBM.dazedT > 0 ? F.C * .6 : F.C;
+  _hbA.copy(HB.home).project(camera); HBM.offT = (Math.abs(_hbA.x) > .95 || Math.abs(_hbA.y) > .95 || _hbA.z > 1 || hbOccl(HB.home) >= 0) ? (HBM.offT || 0) + dt : 0; const K = HB.dock ? 26 : HBH.active ? F.K * 2.6 : HBM.offT > .5 ? F.K * 3 : F.K,   /* (a hint: he gets there promptly) */ Cd = HBM.dazedT > 0 ? F.C * .6 : F.C;
   _hbC.copy(HB.home); HB.vel.addScaledVector(_hbW.subVectors(_hbT, HB.home), (HBM.dazedT > 0 ? .3 : 1) * K * dt).multiplyScalar(Math.max(0, 1 - Cd * dt)); HB.home.addScaledVector(HB.vel, dt);
   HB.home.addScaledVector(HBM.kv, dt); HBM.kv.multiplyScalar(Math.exp(-2.4 * dt));   /* (a knock: he is shoved, it bleeds off) */
   // her body bumps him
