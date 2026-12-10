@@ -899,14 +899,18 @@ function cellRot(m) { if (!m || m.userData.rotP) return; m.userData.rotP = 1; co
    them already has: no new shader program per enemy (the variant changes, the count does not). Their glow keys stay brighter on top. */
 const ESL = { on: (() => { try { return localStorage.getItem('jax.esl') !== '0'; } catch (e) { return true; } })(), k: (() => { try { return +localStorage.getItem('jax.eslk') || 1.25; } catch (e) { return 1.25; } })() };
 const ESLU = { uELum: { get value() { return ESL.on && typeof HLU !== 'undefined' ? ESL.k * HLU.uHLum.value : 0; } } };
+/* (Dec 10, his: "the VEHICLES need a subtle glow" -- the bike, the jet) VEHICLE SELF-LIT: the same term, its own switch (glowPatch o.self = 'veh'); the same shader code, so their programs are shared too */
+const VSL = { on: (() => { try { return localStorage.getItem('jax.vsl') !== '0'; } catch (e) { return true; } })() };
+const VESLU = { uELum: { get value() { return VSL.on && typeof HLU !== 'undefined' ? ESL.k * HLU.uHLum.value : 0; } } };
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'ENEMY SELF-LIT: ' + (ESL.on ? 'ON' : 'OFF'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ESL.on = !ESL.on; try { localStorage.setItem('jax.esl', ESL.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('LOOK', b);
+  { const v = document.createElement('button'), lv = () => v.textContent = 'VEHICLE SELF-LIT: ' + (VSL.on ? 'ON' : 'OFF'); lv(); v.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); VSL.on = !VSL.on; try { localStorage.setItem('jax.vsl', VSL.on ? '1' : '0'); } catch (er) {} lv(); }); perfRow('LOOK', v); }
   if (typeof perfStep === 'function') perfStep('ENEMY SELF-LIT LEVEL (x the hero\'s)', () => ESL.k, v => { ESL.k = v; try { localStorage.setItem('jax.eslk', v); } catch (e) {} }, .05, 0, 3, v => 'x' + (+v).toFixed(2)); }, 0);
 function glowPatch(m, o) {
   if (!m || m.userData.glowP) return; m.userData.glowP = 1;
   const prev = m.onBeforeCompile, pk = m.customProgramCacheKey;
-  const key = `g|${o.kC || 0}|${o.vC || 0}|${o.kM || 0}|${o.vM || 0}|${o.kP || 0}|${o.cells ? 1 : 0}|${o.pulse ? 1 : 0}${o.self ? '|esl' : ''}`;
-  m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); Object.assign(sh.uniforms, GLOWU, o.kP ? HPAINT : {}); if (o.pulse) sh.uniforms.uGlowPulse = o.pulse; if (o.self) Object.assign(sh.uniforms, ESLU);
+  const key = `g|${o.kC || 0}|${o.vC || 0}|${o.kM || 0}|${o.vM || 0}|${o.kP || 0}|${o.cells ? 1 : 0}|${o.pulse ? 1 : 0}${o.self ? '|esl' : ''}${o.kW ? '|w' + o.kW : ''}${o.kR ? '|r' + o.kR : ''}`;
+  m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); Object.assign(sh.uniforms, GLOWU, o.kP ? HPAINT : {}); if (o.pulse) sh.uniforms.uGlowPulse = o.pulse; if (o.self) Object.assign(sh.uniforms, o.self === 'veh' ? VESLU : ESLU);
     if (o.cells) sh.vertexShader = 'varying vec2 vGUv; varying float vGSeed; varying float vGTop;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       vGUv = uv; vGSeed = -2.; vGTop = 0.; // -2 = not a block cell (the slice's merged set pieces share the material)
       #ifdef USE_INSTANCING
@@ -918,6 +922,8 @@ function glowPatch(m, o) {
         float cy = smoothstep(.5, .7, sat) * smoothstep(${(o.vC || .7).toFixed(2)} - .08, ${(o.vC || .7).toFixed(2)} + .04, mx) * step(s.r, .62 * max(s.g, s.b));
         float mg = smoothstep(.5, .7, sat) * smoothstep(${(o.vM || .9).toFixed(2)} - .05, ${(o.vM || .9).toFixed(2)} + .04, mx) * step(s.g, .55 * min(s.r, s.b));
         totalEmissiveRadiance += diffuseColor.rgb * (cy * ${(o.kC || 0).toFixed(2)}${o.pulse ? ' * uGlowPulse' : ''} + mg * ${(o.kM || 0).toFixed(2)});
+        ${o.kW ? `totalEmissiveRadiance += diffuseColor.rgb * smoothstep(.8, .94, mx) * (1. - smoothstep(.1, .24, sat)) * ${o.kW.toFixed(2)};   /* a WHITE key: lenses / lamps */` : ''}
+        ${o.kR ? `totalEmissiveRadiance += diffuseColor.rgb * smoothstep(.55, .7, sat) * smoothstep(.55, .7, mx) * step(max(s.g, s.b), .45 * s.r) * ${o.kR.toFixed(2)};   /* a RED key: tail lights */` : ''}
         ${o.kP ? `{ float d = mx - mn, hue = d < 1e-4 ? 0. : (mx == s.r ? mod((s.g - s.b) / d, 6.) : mx == s.g ? (s.b - s.r) / d + 2. : (s.r - s.g) / d + 4.) * 60.;
           float band = smoothstep(262., 280., hue) * (1. - smoothstep(330., 342., hue)) * smoothstep(.22, .38, sat) * smoothstep(.28, .45, mx);   // pink / magenta / violet: armour, not skin
           totalEmissiveRadiance += diffuseColor.rgb * band * ${o.kP.toFixed(2)} * uHPaint; }` : ''} }

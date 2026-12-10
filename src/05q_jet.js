@@ -33,6 +33,7 @@ function jvFlameMat(hot, cool) { return new THREE.ShaderMaterial({ transparent: 
 function jvBuild() { const J = JETV; if (J.root) return; const R = new THREE.Group(); R.name = 'jet';
   const M = (c, o) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: .45, metalness: .35, flatShading: true }, o || {})), G = c => new THREE.MeshBasicMaterial({ color: c, toneMapped: false });
   const mBody = M(0x2a2e44), mPanel = M(0x464c70), mDark = M(0x15161f, { roughness: .8, metalness: .1 }), gC = G(0x36f4ff), gP = G(0xff3aa0);
+  try { for (const m of [mBody, mPanel, mDark]) glowPatch(m, { self: 'veh' }); } catch (e) {}   /* (Dec 10) VEHICLE SELF-LIT (01): the hero's albedo self-light; its cyan / pink strips (basic, unlit) stay brighter */
   const box = (w, h, d, m, x, y, z, par) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = true; (par || R).add(o); return o; };
   const emp = (x, y, z, par) => { const o = new THREE.Object3D(); o.position.set(x, y, z); (par || R).add(o); return o; };
   box(.62, .3, 2, mBody, 0, 0, 0); box(.5, .08, 1.7, mPanel, 0, .17, -.05);
