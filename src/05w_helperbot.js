@@ -244,9 +244,9 @@ function hbPBBuild() { if (HBPB.cone) return;
   HBPB.cone = new THREE.Mesh(geo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false, uniforms: { uA: { value: 0 }, uT: { value: 0 } },
     vertexShader: 'varying float vY; varying vec2 vU; varying vec3 vN, vV; void main(){ vY = -position.y; vU = uv; vec4 mv = modelViewMatrix * vec4(position, 1.); vN = normalMatrix * normal; vV = -mv.xyz; gl_Position = projectionMatrix * mv; }',
     fragmentShader: 'uniform float uA, uT; varying float vY; varying vec2 vU; varying vec3 vN, vV; float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }' +
-      ' void main(){ float e = pow(abs(dot(normalize(vN), normalize(vV))), 1.4); float a = uA * .5 * (1. - vY * .55) * e * smoothstep(0., .04, vY);' +
-      ' vec2 q = vec2(vU.x * 46., vY * 16. - uT * .7 + sin(vU.x * 40. + uT) * .3); float m = step(.94, h(floor(q))) * smoothstep(.45, .0, length(fract(q) - .5)) * e; a += uA * m * .9;' +
-      ' gl_FragColor = vec4(vec3(.72, .95, 1.) * a, a); }' }));
+      ' void main(){ float e = pow(abs(dot(normalize(vN), normalize(vV))), 1.4); float a = uA * 1.15 * (1. - vY * .5) * (.25 + .75 * e) * smoothstep(0., .04, vY);' +
+      ' vec2 q = vec2(vU.x * 46., vY * 16. - uT * .7 + sin(vU.x * 40. + uT) * .3); float m = step(.94, h(floor(q))) * smoothstep(.45, .0, length(fract(q) - .5)) * e; a += uA * m * 1.6;' +
+      ' gl_FragColor = vec4(vec3(.85, .98, 1.) * a * 1.6, a); }' }));
   HBPB.cone.renderOrder = 6; HBPB.cone.frustumCulled = false;
   { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 2, 64, 64, 62); gr.addColorStop(0, 'rgba(235,252,255,.95)'); gr.addColorStop(.35, 'rgba(160,240,255,.55)'); gr.addColorStop(.62, 'rgba(90,220,255,.18)'); gr.addColorStop(.8, 'rgba(90,220,255,.38)'); gr.addColorStop(.86, 'rgba(90,220,255,.0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
     HBPB.spot = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3 })); HBPB.spot.renderOrder = 5; }
@@ -264,9 +264,9 @@ function hbPBTick(dt) { const A = HBH.active, B = HB.bones, pointing = !!(A && A
   if (pointing) { A.bt += dt; const u = A.bt, flick = u < .12 ? u / .12 : (u > .32 && u < .44) || (u > .62 && u < .74) ? .05 : 1; HBPB.k = flick; HBPB.fade = 1; }   /* (snap, flick-flick, hold) */
   else { HBPB.fade = Math.max(0, HBPB.fade - dt / .6); HBPB.k = HBPB.fade; if (HBPB.k <= 0) hbPBDrop(); }
   const on = HBPB.k > .001 && HBPB.tgt; HBPB.cone.visible = HBPB.spot.visible = !!on; if (HB.beam) HB.beam.visible = HB.light && !on; if (!on) return;
-  const E = B.eye.getWorldPosition(_pbA), T = HBPB.tgt, d = _pbB.subVectors(T, E), len = d.length(); HBPB.cone.position.copy(E); HBPB.cone.quaternion.setFromUnitVectors(_pbY, d.multiplyScalar(1 / Math.max(len, 1e-3))); HBPB.cone.scale.set(Math.max(.6, len * .16), len, Math.max(.6, len * .16));
+  const E = B.eye.getWorldPosition(_pbA), T = HBPB.tgt, d = _pbB.subVectors(T, E), len = d.length(); HBPB.cone.position.copy(E); HBPB.cone.quaternion.setFromUnitVectors(_pbY, d.multiplyScalar(1 / Math.max(len, 1e-3))); HBPB.cone.scale.set(Math.max(.8, len * .2), len, Math.max(.8, len * .2));
   HBPB.cone.material.uniforms.uA.value = HBPB.k; HBPB.cone.material.uniforms.uT.value = HB.t;
-  const gy = T.y - .04, pul = 1 + .12 * Math.sin(HB.t * 2.2); HBPB.spot.position.set(T.x, gy + .04, T.z); HBPB.spot.scale.set(2.2 * pul, 1, 2.2 * pul); HBPB.spot.material.opacity = HBPB.k * (.75 + .25 * Math.sin(HB.t * 2.2));
+  const gy = T.y - .04, pul = 1 + .12 * Math.sin(HB.t * 2.2); HBPB.spot.position.set(T.x, gy + .04, T.z); HBPB.spot.scale.set(3 * pul, 1, 3 * pul); HBPB.spot.material.opacity = Math.min(1, HBPB.k * (.85 + .3 * Math.sin(HB.t * 2.2)));
   if (HB.lit) HB.lit.visible = false;
   if (HBPB.twin) { for (const t of HBPB.twin.children) { t.userData.src.updateWorldMatrix(true, false); t.matrix.copy(t.userData.src.matrixWorld); t.matrixWorld.copy(t.matrix); } if (HBPB.xm) HBPB.xm.uniforms.uK.value = HBPB.k; } }
 // ---- THE HINTS: he flies BETWEEN her and the camera (off to one side, never over her), turns to face HER, shows the icon on both screens (the BACK one
