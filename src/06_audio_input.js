@@ -1198,7 +1198,12 @@ const faOn = () => FA.mode === 'FREE3D' && !selecting && !TPS.lock && !TPS.pad;
    same as the CLASSIC aim mode's) with the drag's PITCH applied as a final tilt of that camera (faCam, after every other camera writer), so the centre reticle
    still aims up / down; SHOULDER = 1455's over-the-shoulder TPS rig. */
 const faClassicCam = () => (faOn() && FA.cam === 'CLASSIC') || LI.locked;   /* LOCK-IN locked: the normal camera, tilted by the aim */
-function faCam(dt) { const on = faClassicCam(); FA.pk = damp(FA.pk, on ? clamp(TPS.pitch - FA.p0, -1.4, 1.4) : 0, LI.locked ? 30 : 14, dt); if (Math.abs(FA.pk) < 1e-4) return; camera.rotateX(-FA.pk); camera.updateMatrixWorld(); }
+/* (his: 'holding down keeps pitching ... round behind her ... she isn't on screen') LOCKED: the camera's FINAL pitch = the locked pitch exactly (the tilt is the
+   camera's own base pitch - LI.pitch), so the view, the reticle and the aim share LI's clamp (+LI.upDeg / -LI.downDeg) -- never past it, she stays on screen */
+const _faD = new THREE.Vector3();
+function faCam(dt) { const on = faClassicCam(); let tgt = on ? clamp(TPS.pitch - FA.p0, -1.4, 1.4) : 0;
+  if (LI.locked) { camera.updateMatrixWorld(); camera.getWorldDirection(_faD); tgt = Math.asin(clamp(_faD.y, -1, 1)) - LI.pitch; }
+  FA.pk = damp(FA.pk, tgt, LI.locked ? 30 : 14, dt); if (Math.abs(FA.pk) < 1e-4) return; camera.rotateX(-FA.pk); camera.updateMatrixWorld(); }
 /* THE FIRE BUTTON'S PLACE: ONE rect (FA.rect = { x, y, r } px, its centre + radius), from faRect() only -- a later calibration / drag-to-place just writes it.
    PORTRAIT: the right thumb's natural spot (64 % across, 70 % down), stepped LEFT then UP until it overlaps no HUD control (the weapon / grenade cluster, the
    pills, the map...); LANDSCAPE: 1455's spot (he: 'fairly decently placed'), the same overlap check. Re-placed on a resize / rotate and every ~.5 s. */
@@ -1220,7 +1225,9 @@ addEventListener('resize', () => { FA.rectT = 0; });
 /* (his, on 1475: 'the up / down is crazy') the locked PITCH is a RATE like the yaw (was absolute: the whole range in a small thumb travel): the thumb's offset
    from the LOCK point, past LI.dead, curved (^LI.pcurve), at up to LI.pitchRate rad/s; LI.yawRate the same for the turn. Perf: LOCK-IN PITCH SPEED / YAW SPEED. */
 const LI = { yawRate: (() => { try { const v = parseFloat(localStorage.getItem('jax.liYaw')); return v >= .5 && v <= 6 ? v : 2.4; } catch (e) { return 2.4; } })(), pitchRate: (() => { try { const v = parseFloat(localStorage.getItem('jax.liPitch')); return v >= .2 && v <= 4 ? v : 1.1; } catch (e) { return 1.1; } })(), pcurve: 2, lx: 0, ly: 0,
-  centre: .32, dead: .14, up: 1.05, down: -1.25, cam: 1, pitchK: 16, locked: false, fired: false, pitch: 0, aim0: new THREE.Vector2(0, 1), n: 0, rings: null };
+  upDeg: (() => { try { const v = parseFloat(localStorage.getItem('jax.liUp')); return v >= 10 && v <= 85 ? v : 60; } catch (e) { return 60; } })(), downDeg: (() => { try { const v = parseFloat(localStorage.getItem('jax.liDown')); return v >= 10 && v <= 89 ? v : 75; } catch (e) { return 75; } })(),
+  get up() { return this.upDeg * Math.PI / 180; }, get down() { return -this.downDeg * Math.PI / 180; },
+  centre: .32, dead: .14, cam: 1, pitchK: 16, locked: false, fired: false, pitch: 0, aim0: new THREE.Vector2(0, 1), n: 0, rings: null };
 function liRings() { if (LI.rings) return LI.rings; const mk = (sz, bw) => { const d = document.createElement('div'); d.style.cssText = `position:fixed;left:0;top:0;width:${sz}px;height:${sz}px;margin:${-sz / 2}px 0 0 ${-sz / 2}px;border-radius:50%;border:${bw}px solid rgba(255,255,255,.55);z-index:6;pointer-events:none;display:none;transition:border-color .08s, box-shadow .08s`; document.body.appendChild(d); return d; };
   LI.rings = { o: mk(92, 2), i: mk(64, 3) }; return LI.rings; }
 function liUnlock() { if (LI.locked) TPS.pitch = FA.p0; LI.locked = false; LI.fired = false; LI.pitch = 0; if (typeof ATP !== 'undefined' && LI.ownsAtp) { ATP.pitch = null; LI.ownsAtp = false; } }
@@ -1228,7 +1235,10 @@ function liRead(now, dt) { const R = pads.R, on = FA.mode === 'LOCKIN' && !selec
   if (!on) { if (LI.locked || LI.fired) liUnlock(); G.o.style.display = G.i.style.display = 'none'; return; }
   const rl = Math.hypot(R.x, R.y);
   if (R.id === null) { if (LI.locked || LI.fired) liUnlock(); G.o.style.display = G.i.style.display = 'none'; return; }
-  if (!LI.locked) { if (input.firing) { LI.fired = true; if (input.aiming && input.aim.lengthSq() > .01) LI.aim0.copy(input.aim); }
+  /* (his: 'the heat-seeking TRIPLE launcher does NOT enter lock-in') a release gun (the rocket / the seekers / the rifle on RELEASE) never 'fires' while held:
+     the shot has STARTED once the thumb has sat out past FIRE.at for FIRE.wait -- every weapon can lock; locked, it fires held at its own rate */
+  const started = input.firing || (R.outT && now - R.outT > FIRE.wait && isGun());
+  if (!LI.locked) { if (started) { LI.fired = true; if (input.aiming && input.aim.lengthSq() > .01) LI.aim0.copy(input.aim); }
     input.rkHold = input.rkHold && !LI.fired;   /* the slam charge only from a not-firing thumb */
     if (LI.fired && rl < LI.centre) { LI.locked = true; LI.n++; LI.pitch = 0; LI.lx = R.x; LI.ly = -R.y; try { if (!sfxSet('fc_revolver', .42, 1.3, 1.4)) sfxSet('ui', .5, 1.8, 1.9); } catch (e) {} haptic(18); } }
   if (LI.locked) { const ox = R.x - LI.lx, x = Math.abs(ox) > LI.dead ? (ox - Math.sign(ox) * LI.dead) / (1 - LI.dead) : 0, y = -R.y;
@@ -1279,6 +1289,8 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
     perfStep('FREE 3D TURN SPEED (deg/s at the edge: held out = it keeps spinning)', () => FA.turnDeg, v => { FA.turnDeg = v; try { localStorage.setItem('jax.aim3dTurn', v); } catch (e) {} }, 15, 60, 400, v => Math.round(v) + '');
     perfStep('FREE 3D TURN CURVE (1 = linear, higher = finer near the centre)', () => FA.curve, v => { FA.curve = v; try { localStorage.setItem('jax.aim3dCurve', v); } catch (e) {} }, .1, 1, 3, v => (+v).toFixed(1));
     perfStep('LOCK-IN PITCH SPEED (rad/s at the edge)', () => LI.pitchRate, v => { LI.pitchRate = v; try { localStorage.setItem('jax.liPitch', v); } catch (e) {} }, .1, .2, 4, v => (+v).toFixed(1));
+    perfStep('LOCK-IN PITCH UP (deg)', () => LI.upDeg, v => { LI.upDeg = v; try { localStorage.setItem('jax.liUp', v); } catch (e) {} }, 5, 10, 85, v => Math.round(v) + '');
+    perfStep('LOCK-IN PITCH DOWN (deg; 90 = straight down)', () => LI.downDeg, v => { LI.downDeg = v; try { localStorage.setItem('jax.liDown', v); } catch (e) {} }, 5, 10, 89, v => Math.round(v) + '');
     perfStep('LOCK-IN YAW SPEED (rad/s at the edge)', () => LI.yawRate, v => { LI.yawRate = v; try { localStorage.setItem('jax.liYaw', v); } catch (e) {} }, .1, .5, 6, v => (+v).toFixed(1));
     perfStep('FLICK SPEED (pad travel in .16 s that makes a swipe; lower = swipes easier, drags read as swipes sooner)', () => FLICK.at, v => { FLICK.at = v; }, .05, .4, 1.4, v => (+v).toFixed(2)); }
   if (window.JAX) { window.JAX.fa = FA; window.JAX.li = LI; window.JAX.faYaw = () => camYaw; } }, 0);
