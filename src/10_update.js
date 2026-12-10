@@ -424,7 +424,7 @@ function update(dt) {
   const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw);
   moveLocal.set(hv.x * fz - hv.z * fx, hv.x * fx + hv.z * fz);
   animate(dt, moveLocal, sp);
-  wrIK(dt); /* (build 359) the wall PERCH: feet + hands solved onto the face, after the clips (07b) */
+  wrIK(dt); /* (build 359) the wall PERCH: feet + hands solved onto the face, after the clips (07b) */ try { plantTick(dt); } catch (e) { if (!PLANT.err) { PLANT.err = 1; console.warn('plant', e); } } /* (07b) IDLE FEET PLANT: standing, both soles flush */
   if (!selecting) grIK(dt); /* (974) THE GRIND STANCE: side-on, crouched, feet on the rail, arms out (07c) */
   if (!selecting) coverTick(P, dt); /* SMART AUTO-COVER (07e): a pose layer only -- his moves are never touched */
 

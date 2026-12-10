@@ -501,6 +501,36 @@ function hlfNet(D, y) { const lo = Math.min(D.Left ? hlfLow(D.Left) : 1e9, D.Rig
   if (lo < HLF.net && lo > -.5) { model.position.y += HLF.net - lo; model.updateMatrixWorld(true); } }   /* (a few mm over: the hull is the skin's, the skinning blends a little) */
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'SLAM KNEEL FEET: ' + (HLF.on ? 'PLANTED (front flat, back toes tucked, on the floor)' : 'OLD (ankles at 9 cm, feet through the floor)'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HLF.on = !HLF.on; try { localStorage.setItem('jax.hlfeet', HLF.on ? 'PLANTED' : 'OLD'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); if (window.JAX) { window.JAX.HLF = HLF; window.JAX.floorBelow = (x, z, y) => floorBelow(x, z, y); } }, 0);
+/* IDLE FEET PLANT (Colin, Dec 10: "BUNNY ... her feet on the dark screen are not flush with the floor"; and in game every hero's idle stance sat 1-4 cm
+   into the street). The select stage put her on the pad from her foot / toe BONES + a one-off bounding-box constant, and the game from her collider:
+   neither looks at the actual soles. Now, for every hero (the skin hull of hlfData: foot + toe bones, any shoes):
+     * each foot's LOWEST skin point now, and the floor under it -- the select stage: its own floor mesh (a ray down onto the stage's large opaque
+       meshes, never y = 0); in game: floorBelow (+ the drawn-surface lift)
+     * her body is moved up / down so the LOWER foot sits exactly on its floor (floating or sunk: both)
+     * the other foot, if it hovers PLANT.tol .. PLANT.reach over its floor (a planted foot the clip holds a little high), is brought down with the leg IK
+       (its angle kept); higher than that is a lifted foot (a step, a dance kick): left alone
+   In game only while she STANDS (grounded, slow, no kneel / slide / roll / flip / vehicle), eased in / out over PLANT.blend s; on the select stage always.
+   Perf PLAYER & MOVES: IDLE FEET PLANT: ON / OFF (jax.plant). */
+const PLANT = { on: (() => { try { return localStorage.getItem('jax.plant') !== '0'; } catch (e) { return true; } })(), tol: .004, reach: .06, max: .12, blend: .18, w: 0, dbg: null };
+const _plV = new THREE.Vector3(), _plW = new THREE.Vector3();
+function plantLow(F) { let lo = 1e9, at = null; for (const E of F.fb) { E.b.updateMatrixWorld(true); for (const p of E.ps) { _plV.copy(p).applyMatrix4(E.b.matrixWorld); if (_plV.y < lo) { lo = _plV.y; at = _plV.clone(); } } } return { y: lo, at }; }
+/* floorAt(x, z, yNear) -> the floor height under a foot. k: the weight (1 = full). Returns the shift applied. */
+function plantFeetNow(floorAt, k) { if (!PLANT.on || !model || k <= .001) { PLANT.dbg = null; return 0; } const D = hlfData(); if (!D || !D.Left || !D.Right) return 0; model.updateMatrixWorld(true);
+  const lo = { Left: plantLow(D.Left), Right: plantLow(D.Right) }; if (!lo.Left.at || !lo.Right.at) return 0;
+  const f = { Left: floorAt(lo.Left.at.x, lo.Left.at.z, lo.Left.y), Right: floorAt(lo.Right.at.x, lo.Right.at.z, lo.Right.y) };
+  const gL = lo.Left.y - f.Left, gR = lo.Right.y - f.Right, low = gL < gR ? 'Left' : 'Right', hi = low === 'Left' ? 'Right' : 'Left', shift = clamp(-(Math.min(gL, gR)), -PLANT.max, PLANT.max) * k;
+  model.position.y += shift; model.updateMatrixWorld(true);
+  const e = (low === 'Left' ? gR : gL) - Math.min(gL, gR); let drop = 0;   /* the other foot's hover after the shift */
+  if (e > PLANT.tol && e < PLANT.reach && typeof legIK === 'function') { const B = wrBones(); if (B) { drop = e * k; legIK(B[hi + 'UpLeg'], B[hi + 'Leg'], B[hi + 'Foot'], drop); model.updateMatrixWorld(true); } }
+  PLANT.dbg = { gap: [+(gL * 100).toFixed(1), +(gR * 100).toFixed(1)], shift: +(shift * 100).toFixed(1), drop: +(drop * 100).toFixed(1) }; return shift; }
+/* in game: after the clips + the IK layers (10, after wrIK) */
+function plantTick(dt) { const P = player; const stand = PLANT.on && !selecting && model && P.grounded && !(P.hrdT > 0) && !P.kd && !P.aflip && !(P.slideT > 0) && !(P.rollT > 0) && !P.bd && !P.wr && !P.mel && !(typeof GF !== 'undefined' && GF.local)
+    && Math.hypot(P.vel.x, P.vel.z) < .35 && !(typeof BIKE !== 'undefined' && BIKE.ride) && !(typeof JETV !== 'undefined' && JETV.ride);
+  PLANT.w = clamp(PLANT.w + (stand ? 1 : -1) * dt / PLANT.blend, 0, 1); if (PLANT.w <= .001) return; const k = PLANT.w * PLANT.w * (3 - 2 * PLANT.w);
+  const y0 = P.pos.y, lift = (typeof SLIFT !== 'undefined' && SLIFT.cur) || 0;
+  plantFeetNow((x, z, y) => { if (typeof floorBelow !== 'function') return y0 + lift; const fy = floorBelow(x, z, y0 + .45); return (Math.abs(fy - y0) < .06 ? y0 : fy > y0 ? fy : y0) + lift; }, k); }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'IDLE FEET PLANT: ' + (PLANT.on ? 'ON (soles flush: select stage + standing)' : 'OFF'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); PLANT.on = !PLANT.on; try { localStorage.setItem('jax.plant', PLANT.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); if (window.JAX) window.JAX.PLANT = PLANT; }, 0);
 function hlIK() { const P = player; if (!(P.hrdT > 0) || !model || P.kd || P.aflip) return; const B = wrBones(); if (!B) return;
   const D = P.hlDur || HLAND.dur, Hd = P.hlHold || HLAND.hold, t = D - P.hrdT, sm = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }, inT = P.hlInT || HLAND.inT;   /* (rocket kneel) its own, slower drop-in */
   const k = t < inT ? sm(t / inT) : t < inT + Hd ? 1 : 1 - sm((t - inT - Hd) / (D - inT - Hd));

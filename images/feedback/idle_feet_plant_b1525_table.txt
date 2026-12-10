@@ -1,0 +1,28 @@
+SELECT STAGE (the title idle, 10 samples over 2.5 s): each foot's lowest skin point (toe or heel) vs the stage's floor mesh, cm -- range over both feet, every sample
+hero                 before            after
+bunny        +1.6 ..  +1.9     +0.0 ..  +0.4
+bunnybase    -1.8 ..  -1.3     +0.0 ..  +0.3
+rodeo        +0.5 ..  +1.2     -0.0 ..  +0.4
+havoc        -1.9 ..  -1.4     -0.3 ..  +0.1
+bug          -2.4 ..  -1.8     +0.0 ..  +0.3
+cyanb        -3.1 ..  -2.3     +0.0 ..  +0.3
+cyanrobe     -2.2 ..  -0.8     +0.0 ..  +0.0
+cyberx       -2.0 ..  -0.3     +0.0 ..  +0.4
+cyber4       -2.8 ..  -2.2     -0.3 ..  +0.1
+robot        +0.2 ..  +1.4     -0.0 ..  +0.4
+roach        -3.3 ..  -1.4     +0.0 ..  +0.3
+peaches      -0.8 ..  +0.4     -0.1 ..  +0.1
+hero_new     -2.5 ..  -1.8     +0.0 ..  +0.3
+pink         -0.5 ..  -0.0     +0.0 ..  +0.3
+pink2        +1.5 ..  +2.2     -0.2 ..  +0.2
+moussa       -1.1 ..  +0.1     +0.0 ..  +0.4
+relic        -1.1 ..  -0.6     +0.0 ..  +0.4
+r0h4         -0.4 ..  +0.5     +0.0 ..  +0.4
+stretch      -0.3 ..  +0.3     +0.0 ..  +0.2
+
+IN GAME (standing idle, 6 s, every frame): lowest toe / heel vs the drawn street under her, cm (worst)
+hero        before         after
+bunny       heel -1.9      heel 0.0  (toe +4.1: her idle foot is pitched)
+bunnybase   -1.2           -0.2
+cyanb       -1.1           0.0
+robot       -3.9           -0.1 .. +0.6

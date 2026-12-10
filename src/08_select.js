@@ -615,7 +615,16 @@ function selGround() { if (!model || !selecting) return; const id = charId; let 
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; // (build 419) a soft CONTACT SHADOW on the floor under her feet: flat, so it foreshortens with the deck
     const m = SELG.shadow = new THREE.Mesh(new THREE.PlaneGeometry(.95, .95), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false, fog: false }));
     m.rotation.x = -Math.PI / 2; m.position.y = .006; m.renderOrder = 2; selRoot.add(m); }
+  if (typeof PLANT !== 'undefined' && PLANT.on) { model.position.y = 0; model.updateMatrixWorld(true); const sh = plantFeetNow(selFloorAt, 1); SELG.y = model.position.y; SELG.last = { id, lift: +sh.toFixed(3), plant: PLANT.dbg }; return; }   /* (07b IDLE FEET PLANT) her real soles onto the stage's own floor mesh */
   SELG.y = SELG.y == null ? want : SELG.y + (want - SELG.y) * .35; model.position.y = isFinite(SELG.y) ? SELG.y : y0; SELG.last = { id, lift: +want.toFixed(3), k: +SELG.k[id].toFixed(3) }; }
+/* the select stage's floor under a point: a ray down onto the stage's own large opaque meshes (its floor / pad), not hers, not a prop; refreshed every
+   ~.5 s per foot (the stage holds still); none found: the stage root's height */
+const _sflR = new THREE.Raycaster(), _sflO = new THREE.Vector3(), _sflD = new THREE.Vector3(0, -1, 0), SFLOOR = { cand: null, t: 0, cache: new Map() };
+function selFloorAt(x, z, y) { const now = performance.now(); if (!SFLOOR.cand || now - SFLOOR.t > 2000) { SFLOOR.t = now; SFLOOR.cache.clear(); const hers = new Set(); model.traverse(o => hers.add(o)); SFLOOR.cand = [];
+    scene.traverse(o => { if (!o.isMesh || o.isSkinnedMesh || hers.has(o) || !o.visible || !o.geometry) return; const m = o.material; if (!m || m.transparent || m.depthWrite === false || Array.isArray(m)) return; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); if (o.geometry.boundingSphere.radius * o.getWorldScale(_sflO).x > .5) SFLOOR.cand.push(o); }); }
+  const key = Math.round(x * 50) + ',' + Math.round(z * 50), c = SFLOOR.cache.get(key); if (c && now - c.t < 500) return c.y;
+  _sflR.camera = camera; _sflR.set(_sflO.set(x, y + .3, z), _sflD); _sflR.far = 1.5; let fy = selRoot.getWorldPosition(_sflO).y; try { const h = _sflR.intersectObjects(SFLOOR.cand, false)[0]; if (h) fy = h.point.y; } catch (e) {}
+  SFLOOR.cache.set(key, { y: fy, t: now }); if (SFLOOR.cache.size > 64) SFLOOR.cache.clear(); return fy; }
 window.SELG = SELG; // (debug: the last lift per hero)
 
 // ---------------------------------------------------------------- THE TOP HUD STACK (build 429, his: "the UI in the upper middle and upper right is overlapping ... nothing
