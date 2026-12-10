@@ -1387,10 +1387,10 @@ function tgaTossStart() { const R = TGA.tossReq; if (!R) return; if (R.c !== cha
    The announcer line is unchanged. Perf LOOK: SELECT TITLE: NEON / GRAFFITI / TEXT (jax.seltitle) */
 function selTitleMode() { try { const v = localStorage.getItem('jax.seltitle'); return v === 'GRAFFITI' || v === 'TEXT' ? v : 'NEON'; } catch (e) { return 'NEON'; } }
 function selTitleSet(m, el) { const t = el || document.getElementById('flowtitle'); if (!t) return; const im = t.querySelector('img.stl'); t.classList.toggle('logo', m !== 'TEXT'); if (im && m !== 'TEXT') { const u = './images/ui/select_title_' + (m === 'GRAFFITI' ? 'graffiti' : 'neon') + '.webp?v=' + BUILD; if (im.getAttribute('src') !== u) im.src = u; } }
-{ const st = document.createElement('style'); st.textContent = `#flowtitle img.stl { display: none; width: min(80vw, 340px); height: auto; pointer-events: none; user-select: none; animation: stlFlick 4.6s linear infinite; }
+{ const st = document.createElement('style'); st.textContent = `#flowtitle img.stl { display: none; width: min(56vw, 240px); height: auto; pointer-events: none; user-select: none; animation: stlFlick 4.6s linear infinite; }
   #flowtitle.logo b { display: none; } #flowtitle.logo img.stl { display: block; }
   @keyframes stlFlick { 0%, 41%, 44%, 46%, 88%, 100% { opacity: 1; } 42% { opacity: .62; } 45% { opacity: .82; } 89% { opacity: .74; } 90% { opacity: .96; } 91% { opacity: .7; } }
-  @media (orientation: landscape) { body.flowfighter #flowtitle img.stl { width: min(26vw, 46vh, 300px); } }`; document.head.appendChild(st); }
+  @media (orientation: landscape) { body.flowfighter #flowtitle img.stl { width: min(18vw, 32vh, 210px); } }`; document.head.appendChild(st); }
 function flowUi() { if (!FLOW.el) { const t = document.createElement('div'); t.id = 'flowtitle'; t.innerHTML = '<b>WHO&rsquo;S YOUR DADDY?</b><img class="stl" alt="CHOOSE YOUR BADDIE" draggable="false">'; selTitleSet(selTitleMode(), t); document.getElementById('select').appendChild(t); FLOW.el = t;
     const b = document.createElement('button'); b.id = 'flowgo'; b.innerHTML = '<img src="./images/ui/select_btn.webp" alt="SELECT" draggable="false">'; b.setAttribute('aria-label', 'select'); /* (1125) his graffiti SELECT plate */ document.getElementById('select').appendChild(b); FLOW.btn = b; b.dataset.noshot = '1';
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); b.classList.remove('press'); void b.offsetWidth; b.classList.add('press'); flowSelect(); }); }
