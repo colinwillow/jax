@@ -1255,7 +1255,10 @@ function liRead(now, dt) { const R = pads.R, on = FA.mode === 'LOCKIN' && !selec
   if (R.id === null) { if (LI.locked || LI.fired) liUnlock(); G.o.style.display = G.i.style.display = 'none'; return; }
   /* (his: 'the heat-seeking TRIPLE launcher does NOT enter lock-in') a release gun (the rocket / the seekers / the rifle on RELEASE) never 'fires' while held:
      the shot has STARTED once the thumb has sat out past FIRE.at for FIRE.wait -- every weapon can lock; locked, it fires held at its own rate */
-  const started = input.firing || (R.outT && now - R.outT > FIRE.wait && isGun());
+  /* (his, on 1562: 'pulling down on the right stick and hold isn't doing the charge launch') ONLY the fire arc may start it -- the gun's own UP predicate
+     (orbit: outT2 = up past FIRE.at; twin-stick: out past FIRE.at, not a down hold); a held DOWN stays the rising-rocket charge / the down shot */
+  const upT = CTRL.mode === 'orbit' ? R.outT2 : (R.y > FIRE.at && R.y > Math.abs(R.x) ? 0 : R.outT);
+  const started = input.firing || (upT && now - upT > FIRE.wait && isGun());
   if (!LI.locked) { if (started) { LI.fired = true; if (input.aiming && input.aim.lengthSq() > .01) LI.aim0.copy(input.aim); }
     input.rkHold = input.rkHold && !LI.fired;   /* the slam charge only from a not-firing thumb */
     if (LI.fired && rl < LI.centre) { LI.locked = true; LI.n++; LI.pitch = 0; LI.lx = R.x; LI.ly = -R.y; try { if (!sfxSet('fc_revolver', .42, 1.3, 1.4)) sfxSet('ui', .5, 1.8, 1.9); } catch (e) {} haptic(18); } }
