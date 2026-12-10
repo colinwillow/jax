@@ -20,5 +20,8 @@ Files are named by hero id (src/07_player.js CHARS).
 | pink.webp | PEACHES |
 | cyanrobe.webp | CYANIDE ROBE |
 | cyberx.webp | CYAN ULTRA |
+| roach.webp | ROACH |
+| bunny.webp | BUNNY (also BUNNY BASIC; BUNNY MIX is dev-only) |
+| r0h4.webp | R0-H4 |
 
-Still to make: ROACH, R0-H4, BUNNY (+ BUNNY BASIC / BUNNY MIX).
+All 18 roster heroes covered (Dec 10).
