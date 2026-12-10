@@ -149,15 +149,15 @@ const cldMesh = (() => { const P = new THREE.PlaneGeometry(1, 1), g = new THREE.
   g.instanceCount = CLD.n[CLD.mode];
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: cldU, transparent: true, depthWrite: false, fog: false,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-    vertexShader: `attribute vec4 aP, aR; attribute vec2 aS; uniform float uT; uniform vec3 uOff0, uOff1, uOff2; varying vec2 vU; varying float vHz, vB, vWY;
+    vertexShader: `attribute vec4 aP, aR; attribute vec2 aS; uniform float uT; uniform vec3 uOff0, uOff1, uOff2; varying vec2 vU; varying float vHz, vB, vX, vWY;
       void main() { float L = aP.w, b = aP.x + uT * (L < .5 ? ${CLD.spin[0]} : L < 1.5 ? ${CLD.spin[1]} : ${CLD.spin[2]});
         vec3 c = vec3(sin(b) * aP.y, aP.z, cos(b) * aP.y) + (L < .5 ? uOff0 : L < 1.5 ? uOff1 : uOff2);
         vec3 right = normalize(vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]));   // upright: faces the camera, stays level
         vec3 wp = c + right * position.x * aS.x + vec3(0., 1., 0.) * position.y * aS.y;
-        vU = mix(aR.xy, aR.zw, position.xy + .5); vB = position.y + .5; vWY = wp.y; vHz = L < .5 ? .22 : L < 1.5 ? .1 : .3;
+        vU = mix(aR.xy, aR.zw, position.xy + .5); vB = position.y + .5; vX = position.x + .5; vWY = wp.y; vHz = L < .5 ? .22 : L < 1.5 ? .1 : .3;
         gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.); }`,
-    fragmentShader: `uniform sampler2D uMap; uniform vec3 uFog; uniform float uNight, uEve, uStorm, uFlash; varying vec2 vU; varying float vHz, vB, vWY;
-      void main() { vec4 t = texture2D(uMap, vU); t.a *= smoothstep(0., .22, vB) * smoothstep(0., 10., vWY);   /* + gone before the street: from above, the ground cut their low edge straight */ if (t.a < .004) discard;   /* (horizon follow-up) a soft bottom: no flat-cut cloud base from above */
+    fragmentShader: `uniform sampler2D uMap; uniform vec3 uFog; uniform float uNight, uEve, uStorm, uFlash; varying vec2 vU; varying float vHz, vB, vX, vWY;
+      void main() { vec4 t = texture2D(uMap, vU); t.a *= smoothstep(0., .22, vB) * smoothstep(0., 10., vWY) * smoothstep(0., .1, vX) * smoothstep(1., .9, vX);   /* + both sides fade (a card's atlas rect could cut a cloud straight) */   /* + gone before the street: from above, the ground cut their low edge straight */ if (t.a < .004) discard;   /* (horizon follow-up) a soft bottom: no flat-cut cloud base from above */
         vec3 tint = mix(mix(vec3(1.), vec3(1.06, .86, .92), uEve), vec3(.8, .72, 1.05), uNight);
         vec3 c = mix(t.rgb * tint * (1. + .3 * uNight), uFog, vHz * (1. - .6 * uNight));   // a little haze by day; at night they keep their magenta and glow
         c = c * (1. - .5 * uStorm) + (t.rgb * .6 + vec3(.5, .45, .8)) * uFlash * 1.3;   // (weather) a storm darkens them, the lightning lights them from inside
@@ -555,6 +555,9 @@ if (BACKDROP === 'SKYLINE' && HZN.terrain) {
           vec3 c = mix(uFog, d * .62 * sh * mix(.95, .8, vT) + vec3(.35, .18, .55) * rim * .18, smoothstep(.0, .18, vT));   // darker than the feet; its inner edge in the real fog colour (no ring at the city's edge)
           vec2 q = vW.xz / 9.; float lt = step(.93, h1(floor(q))) * (1. - smoothstep(.07, .07 + fwidth(q.x) * 1.5, length(fract(q) - .5)));   // a few lit windows on the slopes
           c += vec3(1., .62, .32) * lt * (.1 + .9 * uNight) * (1. - vT * .6);
+          { vec2 p = vW.xz; float fw = fwidth(p.x) + 1e-3, rd = min(abs(fract(p.x / 46.) - .5), abs(fract(p.y / 46.) - .5)) * 46., road = (1. - smoothstep(.7, .7 + fw * 1.5, rd)) * clamp(1.6 / fw, 0., 1.);   // the floor's night grid carries on over the hills
+            vec2 q2 = p / 11.5; float l2 = step(.83, h1(floor(q2) + 9.)) * (1. - smoothstep(.06, .06 + fwidth(q2.x) * 1.5, length(fract(q2) - .5)));
+            c += (vec3(1., .66, .34) * l2 * (.7 + .5 * h1(floor(q2) + 3.)) + vec3(.25, .6, .9) * road * .07) * smoothstep(.04, .2, vT) * (.12 + .88 * uNight); }
           c = mix(c, d, smoothstep(.75, 1., vT) * .5);                                                         // the far rim melts into the wall
           gl_FragColor = vec4(c, 1.);
           #include <colorspace_fragment>
