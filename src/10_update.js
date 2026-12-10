@@ -787,7 +787,7 @@ setTimeout(() => { if (typeof perfRow !== 'function') return;
   { const b = document.createElement('button'), lb = () => b.textContent = 'LOADER MUSIC: ' + (WARMUP.music ? 'HUSH (fades out under the warm-up, back after GO)' : 'PLAY (keeps playing)'); lb();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); WARMUP.music = !WARMUP.music; lb(); try { localStorage.setItem('jax.ldmusic', WARMUP.music ? 'hush' : 'play'); } catch (er) {} }); perfRow('DEBUG', b); }
   { const d = document.createElement('div'); d.style.cssText = 'color:#cff;font:800 10px system-ui,sans-serif;padding:2px 0;white-space:normal'; perfRow('DEBUG', d); setInterval(() => { if (d.offsetParent) d.innerHTML = wuLine(); }, 500); } }, 0);
-const PLOAD = { boot: performance.now(), on: false, art: './images/ui/loading_play.webp', artWide: './images/ui/loading_play_wide.webp' };
+const PLOAD = { cards: ['bug', 'bunny', 'cyanb', 'cyanrobe', 'cyber4', 'cyberx', 'havoc', 'hero_new', 'moussa', 'peaches', 'pink', 'pink2', 'r0h4', 'relic', 'roach', 'robot', 'rodeo', 'stretch'], boot: performance.now(), on: false, art: './images/ui/loading_play.webp', artWide: './images/ui/loading_play_wide.webp' };
 function playLoad() { if (PLOAD.on) return; PLOAD.on = true;
   const el = document.createElement('div'); el.id = 'load'; el.innerHTML = '<div id="lbuild">BUILD ' + BUILD + '</div><div id="lbar"><div id="lfill"></div><img src="./ui/loading_frame.webp" alt=""><div id="lmsg">ENTERING THE CITY</div></div>';
   /* (his, 702: the health / power / volts bars showed ON TOP of it) above EVERY gameplay HUD element until it fades; and its OWN art (his: "we'll need to
@@ -796,7 +796,11 @@ function playLoad() { if (PLOAD.on) return; PLOAD.on = true;
     Object.assign(el.style, { zIndex: '2147483000', background: `url(${art}) ${pos} / cover no-repeat, url(${boot}) ${pos} / cover no-repeat, #0f0d19` }); }
   document.body.appendChild(el); const fill = el.querySelector('#lfill'); let p = 0, want = .15; const setP = v => { want = Math.max(want, v); };
   const iv = setInterval(() => { p += (Math.min(want, .97) - p) * .15; fill.style.width = (p * 58.2).toFixed(2) + '%'; PLOAD.prog = p; }, 50);
-  try { if (window.embMount) PLOAD.emb = window.embMount(el, { prog: () => PLOAD.prog || 0 }); } catch (e) { console.warn('play loader emblem', e); } try { if (window.loadArt) window.loadArt(el); } catch (e) {} /* (1047) his palm art behind it too */ /* (1044, his: the second loading screen still had the old bar) the same animated EMBLEM, following this loader's progress, fading with it */
+  try { if (window.embMount) PLOAD.emb = window.embMount(el, { prog: () => PLOAD.prog || 0 }); } catch (e) { console.warn('play loader emblem', e); } { /* (1492, his per-hero LOADING CARDS: images/ui/hero_load/<id>.webp) the picked hero's card replaces the palm art here; BUNNY BASIC / MIX use bunny's; a hero
+     without a card keeps the palm. Only this hero's card is fetched. Perf LOOK: LOAD CARD: HERO / PALM (jax.loadcard) */
+    let on = true; try { on = localStorage.getItem('jax.loadcard') !== 'PALM'; } catch (e) {} const id = /^bunny/.test(charId) ? 'bunny' : charId;
+    if (on && PLOAD.cards.includes(id)) el.__card = { art: './images/ui/hero_load/' + id + '.webp?v=' + BUILD, blur: './images/ui/hero_load/' + id + '_blur.webp?v=' + BUILD }; }
+  try { if (window.loadArt) window.loadArt(el); } catch (e) {} /* (1047) his palm art behind it too */ /* (1044, his: the second loading screen still had the old bar) the same animated EMBLEM, following this loader's progress, fading with it */
   const t0 = performance.now(), p0 = renderer.info.programs.length, frame = () => new Promise(r => requestAnimationFrame(() => r())), wait = ms => new Promise(r => setTimeout(r, ms));
   const WU = WARMUP.on; WARMUP.hold = WU; WARMUP.extra = 0; if (WU) { wuMusic(false); try { if (NET.on) netEv('wu', { on: 1 }); } catch (e) {} }
   const wuIv = WU ? setInterval(() => { try { if (NET.on && WARMUP.hold) netEv('wu', { on: 1 }); } catch (e) {} }, 2000) : 0; /* (online) said again while it runs: the room may connect after START */
