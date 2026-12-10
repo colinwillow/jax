@@ -361,7 +361,7 @@ setTimeout(() => { if (typeof perfRow !== 'function' || BACKDROP !== 'SKYLINE') 
 // thin cyan / magenta accents at night, the red aircraft blinkers; no glow balls. Pinned parallax like the rest. ~7 draws.
 // Perf LOOK: HORIZON <layer> ON / OFF (jax.hzn.<layer>, live).
 const HZN = { on: {}, g: {}, tris: 0, draws: 0, ids: ['floor', 'city', 'mega', 'bluffs', 'ridge', 'cfar', 'cmark', 'cmid', 'cnear'],
-  cards: (() => { try { return localStorage.getItem('jax.hzcards') !== '0'; } catch (e) { return true; } })(), cdraws: 0, ctris: 0, cardIds: ['cfar', 'cmark', 'cmid', 'cnear'],
+  cards: (() => { try { return localStorage.getItem('jax.hzcards') !== '0'; } catch (e) { return true; } })(), cdraws: 0, ctris: 0, cardIds: ['cfar', 'cmark', 'cmid', 'cnear'], fogStreet: .8,
   /* (follow-up) the cards RIDE UP as she climbs (this share of her height over 20 m): a far skyline stays on the horizon line from any height, sitting on the
      fog wall -- so from the jetpack she never looks DOWN on a ring of cards (a ring seen from above bows into a hump); at street level nothing moves */
   lift: { cfar: 1, cmark: .97, cmid: .97, cnear: .94 },
@@ -498,8 +498,9 @@ function hzcMat(file, haze, feet) { const t = new THREE.TextureLoader().load('./
         vec3 ngt = c * .42 + glow * c * 1.9;
         c = mix(day, ngt, uNight);
         float mist = 1. - smoothstep(uY0, uY0 + uFeet, vW.y);                                         // the feet in the mist
-        float hz = clamp(uHaze * (1. - .5 * uNight) * (1. - .6 * glow * uNight) + mist * .9, 0., .96);
-        gl_FragColor = vec4(mix(c, uFog, hz), t.a);
+        c = mix(c, uFog, clamp(uHaze * (1. - .5 * uNight) * (1. - .6 * glow * uNight), 0., .9));
+        vec3 fd = uFog * mix(.6, .42, uNight) * vec3(.95, .84, 1.05);                                    // the feet melt into the DEEP violet the fog wall uses (never a pale band)
+        gl_FragColor = vec4(mix(c, fd, mist * .92), t.a);
         #include <colorspace_fragment>
       }` }); }
 // a ring of curved cards: n cards round the ring (overlapping), each a window [u0, u0 + w] of the strip (flipped or not), its height from the window's
@@ -569,11 +570,12 @@ setTimeout(() => { if (window.JAX) window.JAX.skt = SKT; if (typeof perfRow !== 
 // true horizon -- a level line -- and the rim never shows. Depth-writing, drawn first of the backdrop (the dome's low stars stay behind it). 1 draw.
 const HZW = { m: null };
 if (BACKDROP === 'SKYLINE') { const g = new THREE.CylinderGeometry(640, 640, 1, 96, 1, true); g.translate(0, -.5, 0);   /* top at 0 (moved to her eye), scaled down 700 m */
-  const m = HZW.m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { uFog: MTNU.uFog, uEye: { value: 0 } }, side: THREE.BackSide, transparent: true, depthWrite: true, fog: false,
+  const m = HZW.m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { uFog: MTNU.uFog, uNight: MTNU.uNight, uEye: { value: 0 }, uKA: { value: 0 } }, side: THREE.BackSide, transparent: true, depthWrite: true, fog: false,
     vertexShader: 'varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `uniform vec3 uFog; uniform float uEye; varying vec3 vW;
+    fragmentShader: `uniform vec3 uFog; uniform float uNight, uEye, uKA; varying vec3 vW;
       void main() { float e = (vW.y - uEye) / 640., a = 1. - smoothstep(-.035, .004, e); if (a < .01) discard;
-        gl_FragColor = vec4(uFog, a);
+        vec3 d = uFog * mix(.6, .42, uNight) * vec3(.95, .84, 1.05);   // (Colin, 1505 street: "a pale wall band") a DEEP violet near the street, never brighter than the skyline's feet;
+        gl_FragColor = vec4(mix(d, uFog, uKA), a);                       // up high the fog itself is already dark (hznFog): the wall matches the floor there
         #include <colorspace_fragment>
       }` }));
   m.scale.set(1, 700, 1); m.frustumCulled = false; m.renderOrder = -10; m.userData.noLook = true; scene.add(m); }
@@ -582,13 +584,14 @@ if (BACKDROP === 'SKYLINE') { const g = new THREE.CylinderGeometry(640, 640, 1, 
 // eases toward a DARK violet (mid violet by day, near-black blue at night), so the ground under the horizon reads as a night city floor and the skyline
 // cards (their own shading, unfogged) stand out against it. At street level nothing changes. Called after the time of day (00 timeTick).
 const _hzF = new THREE.Color();
-function hznFog() { if (BACKDROP !== 'SKYLINE' || !HZN.cards) return; const cy = HZN.dbgY ?? camera.position.y, k = Math.min(1, Math.max(0, (cy - 20) / 70)); if (k <= 0) return;
+function hznFog() { if (BACKDROP !== 'SKYLINE' || !HZN.cards) return; const cy = HZN.dbgY ?? camera.position.y, k = Math.max(HZN.fogStreet, Math.min(1, Math.max(0, (cy - 20) / 70)));   /* (Colin, 1505 street: the fogged ground at the street's end read as a PALE band) part-dark at street level too */
   const n = TIME.f; _hzF.copy(scene.fog.color).multiplyScalar(.46 - .2 * n); _hzF.r *= .95; _hzF.g *= .82; _hzF.b *= 1.04; scene.fog.color.lerp(_hzF, k * k * (3 - 2 * k)); }
 function hznTick() { const on = BACKDROP === 'SKYLINE'; sktTick();
   const cy = HZN.dbgY ?? camera.position.y;   /* (dbgY: a headless test's eye height) */
-  if (HZW.m) { HZW.m.visible = on && HZN.on.floor; HZW.m.position.set(camera.position.x, cy + .02, camera.position.z); HZW.m.material.uniforms.uEye.value = cy; }
+  const ka = Math.min(1, Math.max(0, (cy - 30) / 60));   /* (street) the wall's top stays BELOW the street (under the near cards' feet) until she climbs; at 90 m+ it's at her eye */
+  if (HZW.m) { const top = -8 + (cy + 8) * ka; HZW.m.visible = on && HZN.on.floor; HZW.m.position.set(camera.position.x, top + .02, camera.position.z); HZW.m.material.uniforms.uEye.value = top; HZW.m.material.uniforms.uKA.value = ka; }
   if (on) { const k = 1 - Math.min(1, Math.max(0, (cy - 25) / 70)); if (!HZN.mist) { HZN.mist = []; farG.traverse(o => { const u = o.geometry && o.geometry.type === 'CylinderGeometry' && o.material && o.material.uniforms && o.material.uniforms.uA; if (u) HZN.mist.push([u, u.value]); }); }
-    for (const [u, a] of HZN.mist) u.value = a * (.25 + .75 * k); }   /* the mist rings at the backdrop's feet thin out as she climbs (from high up they drew rings) */
+    for (const [u, a] of HZN.mist) u.value = a * (.25 + .75 * k) * (HZN.cards ? .35 : 1); }   /* + under CARDS they're faint (they read as a pale band at the street's end) */   /* the mist rings at the backdrop's feet thin out as she climbs (from high up they drew rings) */
   for (const id of HZN.ids) { const card = HZN.cardIds.includes(id) /* (not id[0] === 'c': 'city' starts with a c -- 1502 showed the old towers in CARDS) */, g = HZN.g[id], v = on && HZN.on[id] && g.children.length > 0 && (id === 'floor' || card === HZN.cards); g.visible = v; if (!v) continue;
     const s = HZN.par[id], cl = HZN.parMax[id]; let ox = -camera.position.x * s, oz = -camera.position.z * s; const d = Math.hypot(ox, oz); if (d > cl) { ox *= cl / d; oz *= cl / d; }
     let ly = 0; if (card) { ly = Math.max(0, cy - 20) * HZN.lift[id]; const m = HZN.cm && HZN.cm[id]; if (m) m.material.uniforms.uY0.value = CYB.y0 + ly; }
