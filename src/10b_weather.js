@@ -91,7 +91,7 @@ WX.tick = dt => { const M = WXC.mode, on = M !== 'CLEAR', st = M === 'STORM';
   if (!on && WXC.k < .001 && WXC.wet < .002 && WXC.storm < .001 && WXC.strike < 0) { if (wxRain.visible) { wxRain.visible = wxSplash.visible = wxBolt.visible = false; WETU.uWet.value = WETU.uStorm.value = WX.dark = WX.flash = WETU.uFlash.value = 0; WX.fogK = 1; } return; }   /* CLEAR: zero cost */
   WXC.k = damp(WXC.k, on ? 1 : 0, 1.2, dt); WXC.storm = damp(WXC.storm, st ? 1 : 0, .8, dt); WXC.wet = damp(WXC.wet, on ? 1 : 0, on ? .25 : .06, dt);   /* wet in ~8 s, dries over ~40 */
   WETU.uWet.value = WXC.wet < .002 ? 0 : WXC.wet; WETU.uStorm.value = WXC.storm; WX.dark = WXC.storm; WXC.fk = damp(WXC.fk, WXC.fogK[M], 1, dt); WX.fogK = WXC.fk;
-  const vis = WXC.k > .01 && !selecting; wxRain.visible = wxSplash.visible = vis;
+  const vis = WXC.k > .01 && !selecting && !(typeof SEW !== 'undefined' && SEW.on && SEW.k > .4); /* (01c) no rain below the street */ wxRain.visible = wxSplash.visible = vis;
   if (vis) { WXC.t += dt; WXU.uT.value = WXC.t; WXU.uCam.value.copy(camera.position); WXU.uNight.value = TIME.f; WXU.uK.value = WXC.k;
     const fall = WXC.fall.RAIN + (WXC.fall.STORM - WXC.fall.RAIN) * WXC.storm, wind = WXC.wind.RAIN + (WXC.wind.STORM - WXC.wind.RAIN) * WXC.storm;
     WXU.uVel.value.set(Math.sin(WXC.windA) * wind, -fall, Math.cos(WXC.windA) * wind);

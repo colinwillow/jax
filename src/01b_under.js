@@ -61,7 +61,7 @@ function ugChunk(ch) { if (!UG.on) return; const cs = CH.size, { cx, cz } = ch, 
 const UGCLIP = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1e4);   /* keeps y <= -constant... set in ugCam */
 const UGM = { wall: new THREE.MeshStandardMaterial({ color: 0x4a4658, roughness: .9, metalness: .05, clippingPlanes: [UGCLIP] }) };
 // ---- the two questions (hot: groundUnder / solidAt ask them) -- a street-line test first: every hole and tunnel lies within 3 m of a street centre line
-function ugNearLine(x, z) { const cs = CH.size, mx = ((x + cs / 2) % cs + cs) % cs, mz = ((z + cs / 2) % cs + cs) % cs; return Math.min(mx, cs - mx) < 3.05 || Math.min(mz, cs - mz) < 3.05; }
+function ugNearLine(x, z) { if (UG.any) return true; /* (01c) the sewer's spaces are wider than a street */ const cs = CH.size, mx = ((x + cs / 2) % cs + cs) % cs, mz = ((z + cs / 2) % cs + cs) % cs; return Math.min(mx, cs - mx) < 3.05 || Math.min(mz, cs - mz) < 3.05; }
 function ugHole(x, z) { if (!UG.on || !UG.holes.length || !ugNearLine(x, z)) return false; for (const H of UG.holes) if (x > H.x0 && x < H.x1 && z > H.z0 && z < H.z1) return true; return false; }
 function ugAir(x, y, z) { if (!UG.on || y > 0 || y < UG.floor || !UG.air.length || !ugNearLine(x, z)) return false;
   for (const A of UG.air) { const b = A.b; if (x > b[0] && x < b[3] && y > b[1] && y < b[4] && z > b[2] && z < b[5]) return true; } return false; }
@@ -70,7 +70,7 @@ function ugFloor(x, z, y) { if (!UG.on) return 0; if (y < -.05 || ugHole(x, z)) 
 // debris that would land on Rapier's one big ground slab over a hole (or below the street) keeps to the own debris path instead (it reads groundUnder)
 const ugDeep = (x, y, z) => UG.on && y < .6 && (y < 0 || ugHole(x, z));
 // ---- the tick: prune what unloaded, feed the 8 nearest holes to the ground / road shaders, show a chunk's tunnel only when it can be seen, the sandbox start
-function ugTick(dt) { if (!UG.on) return; const live = o => chunks.get(o.ch.cx + ',' + o.ch.cz) === o.ch;
+function ugTick(dt) { if (!UG.on) return; if (typeof SEW !== 'undefined' && SEW.on) sewTick(dt); /* (01c) the sewer sandbox */ const live = o => o.keep || chunks.get(o.ch.cx + ',' + o.ch.cz) === o.ch;
   if ((UG.t += dt) > .5) { UG.t = 0; UG.holes = UG.holes.filter(live); UG.air = UG.air.filter(live); if (UG.meshes) UG.meshes = UG.meshes.filter(live); }
   const cp = camera.position, H = UG.holes.slice().sort((a, b) => Math.hypot(a.x - cp.x, a.z - cp.z) - Math.hypot(b.x - cp.x, b.z - cp.z)), U = UGU.uUGH.value;
   for (let i = 0; i < 8; i++) { const h = H[i]; if (h) U[i].set(h.x0, h.z0, h.x1, h.z1); else U[i].set(1e9, 1e9, -1e9, -1e9); }
@@ -84,7 +84,7 @@ function ugTick(dt) { if (!UG.on) return; const live = o => chunks.get(o.ch.cx +
 // Nothing changes on the street, however close to a manhole.
 const ugBelow = P => UG.on && P.pos.y < -.3 && (ugAir(P.pos.x, P.pos.y + .5, P.pos.z) || ugHole(P.pos.x, P.pos.z));
 const _ugC = new THREE.Vector3(), _ugL = new THREE.Vector3();
-function ugCam(P, dt) { if (!UG.on) return; const want = ugBelow(P) ? 1 : P.pos.y > -.25 ? 0 : UG.ck || 0;   /* back on the street (out of the shaft): the chase cam again */ UG.ck = damp(UG.ck || 0, want, want > (UG.ck || 0) ? 6 : 4, dt);
+function ugCam(P, dt) { if (!UG.on) return; if (typeof SEW !== 'undefined' && SEW.on) { sewCam(P, dt); return; } /* (01c) the sewer's own third-person rig */ const want = ugBelow(P) ? 1 : P.pos.y > -.25 ? 0 : UG.ck || 0;   /* back on the street (out of the shaft): the chase cam again */ UG.ck = damp(UG.ck || 0, want, want > (UG.ck || 0) ? 6 : 4, dt);
   ugDim(UG.ck); UGCLIP.constant = UG.ck > .02 ? UG.ceil + .02 : 1e4; if (UG.ck > .02) renderer.localClippingEnabled = true;   /* THE CUTAWAY: the camera rides inside the ceiling mass, so the tunnel mesh is cut above the ceiling line
      (else the ceiling blocks' own faces fill the whole screen -- the flat dark screen) */
   if (UG.ck < .002) return;

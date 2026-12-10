@@ -227,12 +227,13 @@ function updateNightLights(dt) {
       _nlc.push([d2, b.pos.clone().setY(b.pos.y + .9), 0xff7a28, NL.fireI * fl]); }
     _nlc.sort((a, b) => a[0] - b[0]);
   }
+  const sewOn = typeof sewNL === 'function' && sewNL(_nlc, P); if (sewOn) _nlc.sort((a, b) => a[0] - b[0]);   /* (01c) below the street: the sewer's lamps, full strength day or night */
   /* (optimization pass) LAMP LIGHTS: each pool light is one more light in every lit pixel's shader. NEAREST 2 (default) keeps only the 2 nearest lamps /
      crystals / burning barrels lit; ALL 4 as before. The count never changes with the time of day (a change recompiles every lit material);
      only the switch changes it. Perf panel LAMP LIGHTS NEAREST 2 / ALL 4 (jax.lamp4). */
   const nOn = NL.all ? NLIGHTS.length : 2;   /* a fixed count, day and night (dark by day): a count change recompiles every lit material */
   for (let i = 0; i < NLIGHTS.length; i++) { const L = NLIGHTS[i], c = _nlc[i], v = i < nOn; if (L.visible !== v) L.visible = v;
-    if (c && v) { L.position.copy(c[1]); L.color.setHex(c[2]); L.intensity = c[3] * f; } else L.intensity = 0; }
+    if (c && v) { L.position.copy(c[1]); L.color.setHex(c[2]); L.intensity = c[3] * (sewOn ? 1 : f); } else L.intensity = 0; }
 }
 
 // ---------------------------------------------------------------- FLYING SAUCERS: drifting overhead, wobbling, a ring of blinking lights under
