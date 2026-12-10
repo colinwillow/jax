@@ -1175,7 +1175,7 @@ function updateChunks() {
   const P = player, cs = CH.size;
   const pcx = Math.round(P.pos.x / cs), pcz = Math.round(P.pos.z / cs);
   // unload far ones
-  for (const [k, ch] of chunks) if (Math.hypot(ch.cx * cs - P.pos.x, ch.cz * cs - P.pos.z) > CH.unload) { unloadChunk(ch); chunks.delete(k); }
+  for (const [k, ch] of chunks) if (Math.hypot(ch.cx * cs - P.pos.x, ch.cz * cs - P.pos.z) > CH.unload) { const t0 = performance.now(); unloadChunk(ch); chunks.delete(k); if (typeof GENT !== 'undefined') { GENT.unl.push([Math.round(performance.now()), k, Math.round(performance.now() - t0)]); if (GENT.unl.length > 40) GENT.unl.shift(); } }
   // load the nearest missing one
   let best = null, bd = 1e9;
   for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) {

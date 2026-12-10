@@ -283,7 +283,7 @@ function updateAppear(dt) { const n = appearing.length; if (!n) return; const t0
   for (const [ch, done] of fin) { if (done) cullKeys(ch.keys); const j = appearing.indexOf(ch); if (j >= 0) appearing.splice(j, 1); } }
 
 /* (1530) GENT: where a chunk's build time goes (the stress run's 418 / 311 ms "Chunks" frames); JAX.gent */
-const GENT = { last: null, log: [] }; setTimeout(() => { if (window.JAX) window.JAX.gent = GENT; }, 0);
+const GENT = { last: null, log: [], unl: [] }; setTimeout(() => { if (window.JAX) window.JAX.gent = GENT; }, 0);
 function genChunk(cx, cz) {
   const R = rng(cx, cz), cs = CH.size, x0 = cx * cs - cs / 2, z0 = cz * cs - cs / 2;
   const ch = { cx, cz, keys: [], sids: [], statics: [], barrels: [], pickups: [], decor: [], golems: [], lamps: [], crystals: [] };
