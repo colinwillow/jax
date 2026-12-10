@@ -108,6 +108,9 @@ function armJoint(r, w, parts, bone, ring = RAC.orange, haz = false, y = 0) { co
 function raStrip(parts, bone, x, y0, y1, z, k0, k1, col, w = .026, d = .016) { const g = new THREE.BoxGeometry(w, Math.abs(y1 - y0), d, 1, 4, 1); armXf(g, x, (y0 + y1) / 2, z);
   const p = g.attributes.position, K = new Float32Array(p.count); for (let i = 0; i < p.count; i++) { const f = (p.getY(i) - y0) / (y1 - y0); K[i] = k0 + (k1 - k0) * f; } g.userData.K = K; parts.push([g, bone, col, 'glow']); }
 // ---- THE RIG + its look. D = the arm's dimensions; kind = the tool. Returns { root, bones, body, glow, ... }
+const ARMFORE = { light: (() => { try { return localStorage.getItem('jax.armfore') !== 'DARK'; } catch (e) { return true; } })() };
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'); b.textContent = 'ARM FOREARM SHELL: ' + (ARMFORE.light ? 'LIGHT' : 'DARK (old)');
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { localStorage.setItem('jax.armfore', ARMFORE.light ? 'DARK' : 'LIGHT'); } catch (er) {} b.textContent += ' (reloading)'; setTimeout(() => location.reload(), 250); }); perfRow('LOOK', b); }, 0);
 const ARMD = { s0: .42, L1: 1.25, L2: 1.12, lw: .2, ts: 1.32 };
 function raBuild(kind) { const D = ARMD, root = new THREE.Group(); root.name = 'arm_' + kind;
   const B = n => { const b = new THREE.Bone(); b.name = n; return b; };
@@ -139,8 +142,12 @@ function raBuild(kind) { const D = ARMD, root = new THREE.Group(); root.name = '
   for (const yy of [-.3, -1.07]) parts.push([armXf(raSlab(.08, .06, .07, .3, .006), 0, yy, -.18), shoulder, RAC.gun]);
   // ELBOW + FOREARM: hub -> a dark link with a light under-plate -> (the wrist hub)
   armJoint(.19, .26, parts, elbow);
-  parts.push([armXf(raSlab(.2, .2, D.L2 - .36, .3), 0, -D.L2 / 2, 0), elbow, RAC.gun]);
-  parts.push([armXf(raSlab(.18, .05, D.L2 * .5, .3, .008), 0, -D.L2 / 2, -.115), elbow, RAC.shell]);
+  /* (1560, his: 'the forearm is just invisible on a lot of the arms') it WAS there (wound outward, unit scale, no mirror -- checked on all 4 arms) but it was
+     the one long segment in near-black gunmetal: between the light housing and the light tool it sank into the dark chamber and read as a missing piece.
+     FOREARM SHELL (perf LOOK, jax.armfore, a reload): LIGHT = a light shell like the housing over a dark under-plate; DARK = the old gunmetal link */
+  const foreL = ARMFORE.light; parts.push([armXf(raSlab(.2, .2, D.L2 - .36, .3), 0, -D.L2 / 2, 0), elbow, foreL ? RAC.shell : RAC.gun]);
+  if (foreL) for (const sx of [-1, 1]) parts.push([armXf(raSlab(.022, .16, D.L2 * .44, .12, .006), sx * .101, -D.L2 / 2 - .04, -.01), elbow, RAC.pink]); /* a hot-pink side panel, as on the housing */
+  parts.push([armXf(raSlab(.18, .05, D.L2 * .5, .3, .008), 0, -D.L2 / 2, -.115), elbow, foreL ? RAC.gun : RAC.shell]);
   parts.push([armXf(raSlab(.06, .03, .06, .3, .005), .101, -D.L2 / 2 + .1, .03, 0, 0, Math.PI / 2), elbow, RAC.dark]);
   raStrip(parts, elbow, 0, -.3, -D.L2 + .3, .102, .5, .78, RAC.gPink, .022, .012);
   // a CABLE RUN down the forearm's side, held by three clamps
