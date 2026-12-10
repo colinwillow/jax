@@ -382,3 +382,10 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
   - The core bar's bottom uses the app height.
   - Perf DEBUG line: canvas + gap top / bottom, innerH, screen WxH, vvH, lvh, env top / bottom, appH (fits N), home-screen / browser.
   - Headless, home-screen forced, the viewport stuck 47 px short of an 844 screen: #load 844, html 844, canvas 844 at y 0, aspect .462 = 390 / 844, 0 resizes (no thrash). Browser mode is unchanged (797). The 1519 launch scenarios (cold / resume / rotate / lock-unlock / scroll) all still OK.
+
+## BOTTOM DOCK (his, on 1530: 'along the bottom bottom... the bottoms flat against the wall, side to side')
+- BOTTOM DOCK: ON (default) puts the core row (robot / goggles / jet / bike) ON the bottom safe edge: y = app height - env(safe-area-inset-bottom) - 46, using the app height from APP FILL.
+- Each button is a 58 x 46 tab: rounded top (16 px), flat bottom with no bottom border, a baked top sheen (gradients + an inset highlight; no CSS filter). They sit side by side with 4 px gaps, so the row reads as one strip built into the edge.
+- Same icons and ready / hold states.
+- Portrait and landscape both bottom centre (between the floating sticks' halves). OFF = the raised circles.
+- Emulated safe areas (portrait b34, landscape notch left / right b21): flush on the safe edge, overlap 0, nothing outside the safe area.
