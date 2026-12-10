@@ -1155,6 +1155,10 @@ const FA = { mode: (() => { try { const v = localStorage.getItem('jax.aim3d'); r
   assist: (() => { try { const v = parseFloat(localStorage.getItem('jax.aim3dAssist')); return v >= 0 && v <= 1 ? v : .3; } catch (e) { return .3; } })(),
   speed: (() => { try { const v = parseFloat(localStorage.getItem('jax.aim3dSpeed')); return v >= .3 && v <= 3 ? v : 1; } catch (e) { return 1; } })(),
   cam: (() => { try { return localStorage.getItem('jax.aim3dCam2') === 'CLASSIC' ? 'CLASSIC' : 'SHOULDER'; } catch (e) { return 'SHOULDER'; } })(), /* (his, on 1464: 'put the 3-D version back to the other camera angle') SHOULDER is the default again (a new key) */ p0: .18, pk: 0, rect: null, rectT: 0,
+  /* (his, on 1475: 'it'll nudge to the right but it won't spin') + a JOYSTICK yaw: the thumb's offset from where the touch began (pad radii), past FA.dead,
+     curved (^FA.curve), turns the camera at up to FA.turnDeg deg/s -- held out = it keeps spinning (full 360s); back to the start = stops; the drag's own
+     fine 1:1 move stays on top for precise aiming. Perf: FREE 3D TURN SPEED, FREE 3D TURN CURVE. */
+  turnDeg: (() => { try { const v = parseFloat(localStorage.getItem('jax.aim3dTurn')); return v >= 60 && v <= 400 ? v : 210; } catch (e) { return 210; } })(), curve: (() => { try { const v = parseFloat(localStorage.getItem('jax.aim3dCurve')); return v >= 1 && v <= 3 ? v : 1.8; } catch (e) { return 1.8; } })(), dead: .22, sx: 0,
   sensX: .0048, sensY: .0036, restoreT: .4, fire: false, fid: null, flx: 0, fly: 0, fdx: 0, fdy: 0, gid: null, g0: null, gt0: 0, lx: 0, ly: 0, n: { swipe: 0, drag: 0, fire: 0 } };
 const faOn = () => FA.mode === 'FREE3D' && !selecting && !TPS.lock && !TPS.pad;
 /* (his, on 1462) FREE 3D CAMERA: SHOULDER (default again since 1464's feedback) / CLASSIC = the normal game camera (TPS.k held at 0: no over-the-shoulder zoom / side offset, both orientations the
@@ -1180,7 +1184,10 @@ addEventListener('resize', () => { FA.rectT = 0; });
 // LI.down rad down -- off a ledge), fed through ATP.pitch (09: the shot's base aim; the standing vertical assist vs robots still runs after it). The ground
 // camera tips LI.cam of the pitch (faCam); in the air the air-aim camera follows it already. LIFT = stop + unlock. A thumb coming down while firing never
 // starts the slam charge in this mode (it only arms from a not-firing thumb). Release-to-fire guns never lock (they do not fire while held).
-const LI = { centre: .32, yawRate: 2.4, dead: .14, up: 1.05, down: -1.25, cam: 1, pitchK: 16, locked: false, fired: false, pitch: 0, aim0: new THREE.Vector2(0, 1), n: 0, rings: null };
+/* (his, on 1475: 'the up / down is crazy') the locked PITCH is a RATE like the yaw (was absolute: the whole range in a small thumb travel): the thumb's offset
+   from the LOCK point, past LI.dead, curved (^LI.pcurve), at up to LI.pitchRate rad/s; LI.yawRate the same for the turn. Perf: LOCK-IN PITCH SPEED / YAW SPEED. */
+const LI = { yawRate: (() => { try { const v = parseFloat(localStorage.getItem('jax.liYaw')); return v >= .5 && v <= 6 ? v : 2.4; } catch (e) { return 2.4; } })(), pitchRate: (() => { try { const v = parseFloat(localStorage.getItem('jax.liPitch')); return v >= .2 && v <= 4 ? v : 1.1; } catch (e) { return 1.1; } })(), pcurve: 2, lx: 0, ly: 0,
+  centre: .32, dead: .14, up: 1.05, down: -1.25, cam: 1, pitchK: 16, locked: false, fired: false, pitch: 0, aim0: new THREE.Vector2(0, 1), n: 0, rings: null };
 function liRings() { if (LI.rings) return LI.rings; const mk = (sz, bw) => { const d = document.createElement('div'); d.style.cssText = `position:fixed;left:0;top:0;width:${sz}px;height:${sz}px;margin:${-sz / 2}px 0 0 ${-sz / 2}px;border-radius:50%;border:${bw}px solid rgba(255,255,255,.55);z-index:6;pointer-events:none;display:none;transition:border-color .08s, box-shadow .08s`; document.body.appendChild(d); return d; };
   LI.rings = { o: mk(92, 2), i: mk(64, 3) }; return LI.rings; }
 function liUnlock() { if (LI.locked) TPS.pitch = FA.p0; LI.locked = false; LI.fired = false; LI.pitch = 0; if (typeof ATP !== 'undefined' && LI.ownsAtp) { ATP.pitch = null; LI.ownsAtp = false; } }
@@ -1190,15 +1197,15 @@ function liRead(now, dt) { const R = pads.R, on = FA.mode === 'LOCKIN' && !selec
   if (R.id === null) { if (LI.locked || LI.fired) liUnlock(); G.o.style.display = G.i.style.display = 'none'; return; }
   if (!LI.locked) { if (input.firing) { LI.fired = true; if (input.aiming && input.aim.lengthSq() > .01) LI.aim0.copy(input.aim); }
     input.rkHold = input.rkHold && !LI.fired;   /* the slam charge only from a not-firing thumb */
-    if (LI.fired && rl < LI.centre) { LI.locked = true; LI.n++; LI.pitch = 0; try { if (!sfxSet('fc_revolver', .42, 1.3, 1.4)) sfxSet('ui', .5, 1.8, 1.9); } catch (e) {} haptic(18); } }
-  if (LI.locked) { const x = Math.abs(R.x) > LI.dead ? (R.x - Math.sign(R.x) * LI.dead) / (1 - LI.dead) : 0, y = -R.y;
+    if (LI.fired && rl < LI.centre) { LI.locked = true; LI.n++; LI.pitch = 0; LI.lx = R.x; LI.ly = -R.y; try { if (!sfxSet('fc_revolver', .42, 1.3, 1.4)) sfxSet('ui', .5, 1.8, 1.9); } catch (e) {} haptic(18); } }
+  if (LI.locked) { const ox = R.x - LI.lx, x = Math.abs(ox) > LI.dead ? (ox - Math.sign(ox) * LI.dead) / (1 - LI.dead) : 0, y = -R.y;
     /* (his, on 1469: 'once you lock in, the reticle needs to be locked in the middle of the screen') LOCKED = the TPS aim on the NORMAL camera: the thumb's
        pitch IS the camera's pitch (TPS.pitch -> faCam tilts the camera fully), its yaw turns camYaw; the shot goes from her gun to the CENTRE ray's hit
        (09 tpsTarget: enemies, blocks, props, ground, 90 m out) -- the centre reticle shows exactly that. Near a target (the reticle on one, XH.tgt) the
        thumb's rates slow (FREE AIM ASSIST friction): the robots' assist as a nudge the reticle shows, never a hidden aim. */
     const fr = typeof XH !== 'undefined' && XH.tgt ? 1 - FA.assist * .7 : 1;
     camYaw -= x * Math.abs(x) * LI.yawRate * dt * fr;   /* left / right: the camera turns (curved) */
-    const want = y >= 0 ? y * LI.up : -y * LI.down; LI.pitch += (want - LI.pitch) * (1 - Math.exp(-LI.pitchK * fr * dt));
+    { const oy = y - LI.ly, a = Math.abs(oy); if (a > LI.dead) { const k = Math.pow(Math.min(1, (a - LI.dead) / (1 - LI.dead)), LI.pcurve); LI.pitch = clamp(LI.pitch + Math.sign(oy) * k * LI.pitchRate * dt * fr, LI.down, LI.up); } }   /* a RATE from the lock point */
     TPS.pitch = FA.p0 - LI.pitch;
     input.aiming = false; input.tpsAim = true; input.firing = isGun(); input.downShot = false; input.rkHold = false; input.turn = 0; }
   if (LI.locked) { faRet.style.display = 'block'; faRetTick(); }
@@ -1221,7 +1228,8 @@ function faMove(e) { if (e.pointerId !== FA.fid) return false; FA.fdx += e.clien
 function faUp(e) { if (e.pointerId !== FA.fid) return false; FA.fid = null; FA.fire = false; faBtn.style.background = 'rgba(255,58,210,.22)'; return true; }
 function faRead(now) { const on = faOn(); if (on && now - FA.rectT > 500) { FA.rectT = now; faBtn.style.display = 'none'; faRect(); } faBtn.style.display = on ? 'flex' : 'none'; faRet.style.display = on || LI.locked ? 'block' : 'none'; if (!on) { FA.fire = false; FA.fid = null; FA.g0 = null; return; }
   const R = pads.R; let dx = 0, dy = 0;
-  if (R.id !== null) { if (FA.gid !== R.id) { FA.gid = R.id; FA.g0 = [camYaw, TPS.pitch]; FA.gt0 = now; FA.lx = R.cx ?? R.ox; FA.ly = R.cy ?? R.oy; } dx += (R.cx ?? FA.lx) - FA.lx; dy += (R.cy ?? FA.ly) - FA.ly; FA.lx = R.cx ?? FA.lx; FA.ly = R.cy ?? FA.ly; }
+  if (R.id !== null) { if (FA.gid !== R.id) { FA.gid = R.id; FA.g0 = [camYaw, TPS.pitch]; FA.gt0 = now; FA.lx = R.cx ?? R.ox; FA.ly = R.cy ?? R.oy; FA.sx = FA.lx; } dx += (R.cx ?? FA.lx) - FA.lx; dy += (R.cy ?? FA.ly) - FA.ly; FA.lx = R.cx ?? FA.lx; FA.ly = R.cy ?? FA.ly;
+    { const off = ((R.cx ?? FA.sx) - FA.sx) / PAD_R, a = Math.abs(off); if (a > FA.dead) { const k = Math.pow(Math.min(1, (a - FA.dead) / (1 - FA.dead)), FA.curve), fr0 = (typeof XH !== 'undefined' && XH.tgt ? 1 - FA.assist : 1) * FA.speed; camYaw -= Math.sign(off) * k * FA.turnDeg * Math.PI / 180 * (player.dtLast || .016) * fr0; FA.n.spin = (FA.n.spin || 0) + 1; } } }   /* the JOYSTICK yaw: held out = it keeps turning */
   else { if (FA.g0) FA.dbg = { sw: !!(input.swing || input.slide || input.slam), age: Math.round(now - FA.gt0) }; if (FA.g0 && (input.swing || input.slide || input.slam) && now - FA.gt0 < FA.restoreT * 1000) { camYaw = FA.g0[0]; TPS.pitch = FA.g0[1]; FA.n.swipe++; } FA.g0 = null; FA.gid = null; }
   dx += FA.fdx; dy += FA.fdy; FA.fdx = FA.fdy = 0;
   if (dx || dy) { const fr = (typeof XH !== 'undefined' && XH.tgt ? 1 - FA.assist : 1) * FA.speed * (typeof scopeSens === 'function' ? scopeSens() : 1); camYaw -= dx * FA.sensX * fr; TPS.pitch = clamp(TPS.pitch + dy * FA.sensY * fr, -.55, 1.15); FA.n.drag++; }
@@ -1235,6 +1243,10 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
     c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FA.cam = FA.cam === 'CLASSIC' ? 'SHOULDER' : 'CLASSIC'; try { localStorage.setItem('jax.aim3dCam2', FA.cam); } catch (er) {} lc(); }); perfRow('PLAYER & MOVES', c); }
   if (typeof perfStep === 'function') { perfStep('FREE AIM ASSIST (0 = none, 1 = strong friction)', () => FA.assist, v => { FA.assist = v; try { localStorage.setItem('jax.aim3dAssist', v); } catch (e) {} }, .1, 0, 1, v => (+v).toFixed(1));
     perfStep('FREE AIM SPEED (drag sensitivity x)', () => FA.speed, v => { FA.speed = v; try { localStorage.setItem('jax.aim3dSpeed', v); } catch (e) {} }, .1, .3, 3, v => 'x' + (+v).toFixed(1));
+    perfStep('FREE 3D TURN SPEED (deg/s at the edge: held out = it keeps spinning)', () => FA.turnDeg, v => { FA.turnDeg = v; try { localStorage.setItem('jax.aim3dTurn', v); } catch (e) {} }, 15, 60, 400, v => Math.round(v) + '');
+    perfStep('FREE 3D TURN CURVE (1 = linear, higher = finer near the centre)', () => FA.curve, v => { FA.curve = v; try { localStorage.setItem('jax.aim3dCurve', v); } catch (e) {} }, .1, 1, 3, v => (+v).toFixed(1));
+    perfStep('LOCK-IN PITCH SPEED (rad/s at the edge)', () => LI.pitchRate, v => { LI.pitchRate = v; try { localStorage.setItem('jax.liPitch', v); } catch (e) {} }, .1, .2, 4, v => (+v).toFixed(1));
+    perfStep('LOCK-IN YAW SPEED (rad/s at the edge)', () => LI.yawRate, v => { LI.yawRate = v; try { localStorage.setItem('jax.liYaw', v); } catch (e) {} }, .1, .5, 6, v => (+v).toFixed(1));
     perfStep('FLICK SPEED (pad travel in .16 s that makes a swipe; lower = swipes easier, drags read as swipes sooner)', () => FLICK.at, v => { FLICK.at = v; }, .05, .4, 1.4, v => (+v).toFixed(2)); }
   if (window.JAX) { window.JAX.fa = FA; window.JAX.li = LI; window.JAX.faYaw = () => camYaw; } }, 0);
 const GP = { prev: [], idx: -1, id: '', conn: false, lastT: 0, n: 0, why: '', toasted: false, gone: 0 };
