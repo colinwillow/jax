@@ -1918,7 +1918,7 @@ const OCC = { maxYo: .6, back: .5, cool: .8, coolT: 0, inFrame: true, lim: .7, d
 try { const m = localStorage.getItem('jax.occmode'); if (['PULL-IN', 'SWING', 'BOTH'].includes(m)) OCC.mode = m; if (localStorage.getItem('jax.occxray') === 'OFF') OCC.xrayIn = false; const y = parseFloat(localStorage.getItem('jax.occmaxyo')); if (y >= 0 && y <= .9) OCC.maxYo = y; if (localStorage.getItem('jax.occframe') === 'OFF') OCC.inFrame = false; } catch (e) {}
 const _cif = new THREE.Vector3(), _cif2 = new THREE.Vector3();
 function camInFrame(P) { const O = OCC; O.dbg.yo = +(O.yo * 57.3).toFixed(1); if (selecting || GF.local || !model) return; camera.updateMatrixWorld(); _cif.set(P.pos.x, P.pos.y + 1.1, P.pos.z);
-  let x = _cif2.copy(_cif).project(camera).x; O.dbg.sx = +((x + 1) / 2).toFixed(2); O.dbg.fix = 0; if (!O.inFrame || TPS.k > .5 || _cif2.z > 1) return;
+  let x = _cif2.copy(_cif).project(camera).x; O.dbg.sx = +((x + 1) / 2).toFixed(2); O.dbg.fix = 0; if (!O.inFrame || TPS.k > .5 || faOn() || _cif2.z > 1) return; /* (FREE 3D) never re-aimed: the drag owns it */
   for (let i = 0; i < 4 && Math.abs(x) > O.lim; i++) { _v.lerp(_cif, Math.min(.6, (Math.abs(x) - O.lim) * 1.2 + .08)); camera.lookAt(_v); camera.updateMatrixWorld(); x = _cif2.copy(_cif).project(camera).x; O.dbg.fix++; }
   O.dbg.sx = +((x + 1) / 2).toFixed(2); }
 // BLAST RECOVER (Colin, Dec 6: "when you get exploded you fly the whole arc and hit the ground -- a way to RECOVER early: partway through, mashing tap or swipe
@@ -1956,7 +1956,7 @@ function occCand(yo, ho, out) { const S = SMC, dx = OCC.base.x - S.piv.x, dz = O
 function occClear(p) { const S = SMC, dx = p.x - S.piv.x, dy = p.y - S.piv.y, dz = p.z - S.piv.z, L = Math.hypot(dx, dy, dz); if (L < .01) return true;
   return !(smcCast(S.piv.x, S.piv.y, S.piv.z, dx / L, dy / L, dz / L, S.skip, L, S.r) < L); }
 function occSwing(P, dt, inside) { const O = OCC; O.base.copy(camPos);
-  const swing = SMC.mode === 'SMART' && !inside && (O.mode === 'SWING' || O.mode === 'BOTH') && TPS.k < .5;
+  const swing = SMC.mode === 'SMART' && !inside && (O.mode === 'SWING' || O.mode === 'BOTH') && TPS.k < .5 && !faOn(); /* (FREE 3D) no auto-yaw: the drag owns the camera */
   if (swing && (O.probeT -= dt) <= 0) { O.probeT = .2; /* 5 Hz */
     const cur = occClear(occCand(O.yo, O.ho, O.c)), base = O.yo === 0 && O.ho === 0 ? cur : occClear(O.base);
     O.blk = cur ? 0 : O.blk + .2; O.clr = base ? O.clr + .2 : 0;

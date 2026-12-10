@@ -1134,10 +1134,10 @@ const xhair = document.createElement('div'); xhair.id = 'xhair'; document.body.a
 const FA = { mode: (() => { try { return localStorage.getItem('jax.aim3d') === 'FREE3D' ? 'FREE3D' : 'CLASSIC'; } catch (e) { return 'CLASSIC'; } })(),
   assist: (() => { try { const v = parseFloat(localStorage.getItem('jax.aim3dAssist')); return v >= 0 && v <= 1 ? v : .3; } catch (e) { return .3; } })(),
   speed: (() => { try { const v = parseFloat(localStorage.getItem('jax.aim3dSpeed')); return v >= .3 && v <= 3 ? v : 1; } catch (e) { return 1; } })(),
-  cam: (() => { try { return localStorage.getItem('jax.aim3dCam') === 'SHOULDER' ? 'SHOULDER' : 'CLASSIC'; } catch (e) { return 'CLASSIC'; } })(), p0: .18, pk: 0, rect: null, rectT: 0,
+  cam: (() => { try { return localStorage.getItem('jax.aim3dCam2') === 'CLASSIC' ? 'CLASSIC' : 'SHOULDER'; } catch (e) { return 'SHOULDER'; } })(), /* (his, on 1464: 'put the 3-D version back to the other camera angle') SHOULDER is the default again (a new key) */ p0: .18, pk: 0, rect: null, rectT: 0,
   sensX: .0048, sensY: .0036, restoreT: .4, fire: false, fid: null, flx: 0, fly: 0, fdx: 0, fdy: 0, gid: null, g0: null, gt0: 0, lx: 0, ly: 0, n: { swipe: 0, drag: 0, fire: 0 } };
 const faOn = () => FA.mode === 'FREE3D' && !selecting && !TPS.lock && !TPS.pad;
-/* (his, on 1462) FREE 3D CAMERA: CLASSIC (default) = the normal game camera (TPS.k held at 0: no over-the-shoulder zoom / side offset, both orientations the
+/* (his, on 1462) FREE 3D CAMERA: SHOULDER (default again since 1464's feedback) / CLASSIC = the normal game camera (TPS.k held at 0: no over-the-shoulder zoom / side offset, both orientations the
    same as the CLASSIC aim mode's) with the drag's PITCH applied as a final tilt of that camera (faCam, after every other camera writer), so the centre reticle
    still aims up / down; SHOULDER = 1455's over-the-shoulder TPS rig. */
 const faClassicCam = () => faOn() && FA.cam === 'CLASSIC';
@@ -1175,7 +1175,7 @@ function faRead(now) { const on = faOn(); if (on && now - FA.rectT > 500) { FA.r
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'AIM MODE: ' + (FA.mode === 'FREE3D' ? 'FREE 3D (drag = camera, FIRE button)' : 'CLASSIC'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FA.mode = FA.mode === 'FREE3D' ? 'CLASSIC' : 'FREE3D'; try { localStorage.setItem('jax.aim3d', FA.mode); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b);
   { const c = document.createElement('button'), lc = () => c.textContent = 'FREE 3D CAMERA: ' + (FA.cam === 'CLASSIC' ? 'CLASSIC (the normal camera)' : 'SHOULDER (over-the-shoulder zoom)'); lc();
-    c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FA.cam = FA.cam === 'CLASSIC' ? 'SHOULDER' : 'CLASSIC'; try { localStorage.setItem('jax.aim3dCam', FA.cam); } catch (er) {} lc(); }); perfRow('PLAYER & MOVES', c); }
+    c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FA.cam = FA.cam === 'CLASSIC' ? 'SHOULDER' : 'CLASSIC'; try { localStorage.setItem('jax.aim3dCam2', FA.cam); } catch (er) {} lc(); }); perfRow('PLAYER & MOVES', c); }
   if (typeof perfStep === 'function') { perfStep('FREE AIM ASSIST (0 = none, 1 = strong friction)', () => FA.assist, v => { FA.assist = v; try { localStorage.setItem('jax.aim3dAssist', v); } catch (e) {} }, .1, 0, 1, v => (+v).toFixed(1));
     perfStep('FREE AIM SPEED (drag sensitivity x)', () => FA.speed, v => { FA.speed = v; try { localStorage.setItem('jax.aim3dSpeed', v); } catch (e) {} }, .1, .3, 3, v => 'x' + (+v).toFixed(1));
     perfStep('FLICK SPEED (pad travel in .16 s that makes a swipe; lower = swipes easier, drags read as swipes sooner)', () => FLICK.at, v => { FLICK.at = v; }, .05, .4, 1.4, v => (+v).toFixed(2)); }
