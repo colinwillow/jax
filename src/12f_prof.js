@@ -268,7 +268,7 @@ setTimeout(() => { if (!window.JAX) return; const snap = () => { const I = rende
   window.JAX.fxStorm = async (n = 20) => { const a = snap(), P = player.pos; for (let i = 0; i < n; i++) { const q = new THREE.Vector3(P.x + Math.sin(i) * 5, P.y + 1, P.z + 4 + Math.cos(i) * 3); try { explode(q, 3.2, .3, 0, false, i % 2 ? 'boom' : 'plasma'); if (i % 3 === 0 && typeof barrelBreak === 'function') barrelBreak({ pos: q, ry: 0 }); } catch (e) {} await new Promise(r => setTimeout(r, 150)); }
     const b = snap(); await new Promise(r => setTimeout(r, 6000)); return { before: a, during: b, after6s: snap() }; }; }, 0);
 // (1416) long-session hooks for the headless texture-budget runs: back to the title (the pause menu's QUIT), the select screen's step
-setTimeout(() => { if (window.JAX) window.JAX.sess = { quit: () => pmQuit(), step: d => selStep(d), sel: () => selecting }; }, 0);
+setTimeout(() => { if (window.JAX) window.JAX.sess = { quit: () => pmQuit(), step: d => selStep(d), sel: () => selecting, show: i => selShow(i), idx: () => selIdx, n: () => CHARS.length }; /* (1561) show = what a wheel landing calls (08 twLand) */ }, 0);
 // (1416) JAX.memLabels(): GPU textures counted by label (what drew them + size), for start-vs-end diffs in the headless runs
 setTimeout(() => { if (window.JAX) window.JAX.memLabels = () => { const g = {}; for (const v of GMEM.m.values()) g[v.lab] = (g[v.lab] || 0) + 1; return g; }; }, 0);
 // ---------------------------------------------------------------- FX IDLE RELEASE + MEM line (1416, his 1412 context loss at 243 tex / 215 MB). A long
