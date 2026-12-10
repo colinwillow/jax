@@ -241,6 +241,13 @@ function layStreets(ch, T) {
    program, so three deleted the program and EVERY new chunk compiled its ~9 street programs again (and freed them). One finished clone per street
    material is KEPT (never drawn): its programs stay cached, a new chunk's lay compiles nothing. ~9 small materials, no textures of their own. */
 const LAYKEEP = new Map();
+/* (1552) ...and the FIRST lay of each street material compiles too (the bike's first ride: +10, all streetGrid): the play loader warms one lay clone per
+   street material on a real street mesh (its own geometry's attributes), both paths, and keeps it here */
+function layWarm() { const U = { value: new THREE.Vector4(0, 0, 0, 0) }, done = new Set(); if (!WARMUP.rt) WARMUP.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
+  scene.traverse(o => { if (!o.isMesh || !o.userData.street) return; const m0 = o.userData.mat0 || o.material; if (!m0 || done.has(m0.uuid)) return; done.add(m0.uuid);
+    let lm = LAYKEEP.get(m0.uuid); if (!lm) { lm = layMat(m0, U); LAYKEEP.set(m0.uuid, lm); } const cur = o.material, was = o.visible; o.material = lm; o.visible = true;
+    try { renderer.compile(o, camera, scene); const pv = renderer.getRenderTarget(); renderer.setRenderTarget(WARMUP.rt); try { renderer.compile(o, camera, scene); } finally { renderer.setRenderTarget(pv); } } catch (e) {}
+    o.material = cur; o.visible = was; }); return done.size; }
 const appearing = [];
 const hash01 = k => { const x = Math.sin(k * 12.9898) * 43758.5453; return x - Math.floor(x); };
 const _apM = new Set();
