@@ -524,7 +524,7 @@ setTimeout(() => { if (typeof perfRow !== 'function') return;
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); RARM[key] = !RARM[key]; armsSave(); lb(); if (after) after(); }); perfRow('MISC', b); };
   sw('ARMS', 'on'); sw('ARM STRIPS', 'strips'); sw('ARM CABLES', 'cables'); sw('ARM IDLE', 'idle'); sw('ARM SOUND', 'sfx'); sw('ARM SPARKS', 'sparks');
   sw('ARM SHADOWS', 'shadows', () => { for (const A of RARM.list) A.body.castShadow = RARM.shadows; });
-  const d = document.createElement('button'); d.textContent = 'ARM LAB (?sb=armlab)'; d.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); location.href = './index.html?sb=armlab&go=1'; }); perfRow('MISC', d);
+  const d = document.createElement('button'); d.textContent = 'ARM LAB (?sb=armlab)'; d.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); navGo('./index.html?sb=armlab&go=1'); }); perfRow('MISC', d);
   if (window.JAX) window.JAX.arms = { RARM, ALAB, ACAB, ASPK }; }, 0);
 // ================================================================ THE FLOOR IRIS (his sheet: the platform's porthole; "loot drops come up through it")
 // IRIS.make({ at: floor centre (world), r: the opening's radius, depth: the shaft, parent }) -> iris: { root, open(), close(), drop('crate' | 'barrel'), st }

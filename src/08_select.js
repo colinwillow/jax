@@ -386,7 +386,7 @@ function pmReset() { const G0 = new Set(), T0 = new Set(), K0 = new Set(); pmGpu
     for (const g of G0) if (!G1.has(g)) g.dispose(); for (const t of T0) if (!T1.has(t)) t.dispose(); /* a pooled one that comes back just uploads again */ }, 50); const P = player; P.hp = HP.max; if (P.vel) P.vel.set(0, 0, 0); try { hpDraw(); } catch (e) {} try { gpReset('pause'); } catch (e) {}
   try { if (typeof MG !== 'undefined' && MG.sndOn) { mgSnd('stop'); MG.sndOn = false; } } catch (e) {} try { for (const g of grenades.splice(0)) if (g.m) scene.remove(g.m); } catch (e) {} }
 function pmRestart() { pmClose(); pmReset(); try { portalArrive(); } catch (e) {} }
-function pmQuit() { if (typeof sbTitleUrl === 'function' && sbTitleUrl()) { location.href = sbTitleUrl(); return; } /* (874) from a SANDBOX: its world is built at boot -- the plain page is the title */ pmClose(); pmReset(); try { if (NET.on && typeof netLeave === 'function') netLeave(); } catch (e) {}
+function pmQuit() { if (typeof sbTitleUrl === 'function' && sbTitleUrl()) { navGo(sbTitleUrl()); return; } /* (874) from a SANDBOX: its world is built at boot -- the plain page is the title */ pmClose(); pmReset(); try { if (NET.on && typeof netLeave === 'function') netLeave(); } catch (e) {}
   selecting = true; document.body.classList.add('selecting'); try { titleLeave(); } catch (e) {}
   if (model) { model.removeFromParent(); model.position.set(0, 0, 0); model.visible = true; } useChar(charId); /* back on the title stage (useChar parents to selRoot while selecting) */
   try { heroPreload(); } catch (e) {} mnavSet(null); PMENU.quits = (PMENU.quits || 0) + 1; }
