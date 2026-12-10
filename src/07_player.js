@@ -770,6 +770,11 @@ function clothBuild(sc, hairNames, sashNames, bodyCols, bodyArms, tune) {
   const bcaps = sk ? bodyCaps(sc, sk, chains.filter(c => c.sash || (bodyCols && !c.hair)), bodyArms, tune && tune.pad) : [];
   { const sash = chains.filter(c => c.sash), byBone = new Map(); for (const c of sash) for (const b of c.bones) byBone.set(b, c);
     for (const c of sash) { let d = 0; for (let o = c.bones[0].parent; o; o = o.parent) if (byBone.has(o)) d++; c.depth = d; } // a chain hung off another is stepped after it
+    /* (Colin, Dec 10 on BUG: 'the antennae bounce around weird, kind of glitchy') FEELERS: a sash chain rooted on the HEAD / neck (antennae, a feeler, an ear)
+       is not cloth -- the hips' keep-side plane and the body colliders (built for a cloak / sash round the hips and legs) yanked BUG's antennae 53-82 deg
+       off their modelled shape standing still, and the spring fought that every frame (the jitter). They swing free of the body (c.free) and get a FEELER
+       spring (SASH.feel: a stiffer root, more damping, no hard caps snapping them). The new-hero rule: any head-rooted chain, no flag needed. */
+    for (const c of sash) { for (let o = c.bones[0].parent; o; o = o.parent) if (o.isBone && /(Head|Neck)$/.test(o.name)) { c.free = true; break; } }
     for (const c of sash) { const m = /^(.+)_(\d+)_0$/.exec(c.name || ''); if (!m) continue; const nx = sash.find(x => x.name === m[1] + '_' + (+m[2] + 1) + '_0'); if (nx && nx.depth === c.depth) c.ring = nx; } } // ring links: cloak_0 - cloak_1 - ...
   return { hips, chains, caps, hcaps, bcaps, mesh: sk, edges, R: [], cloth: 1, tune: tune || null }; }
 // (MOUSSA) BODY COLLIDERS FOR ANY CHAIN (generic: a row's sashChains always get them; def.bodyCols gives them to its cloth_* chains too): capsules that ride
@@ -933,6 +938,33 @@ function sashPush(p, Cp, off, out) { // out = the push that takes p out of colli
   const ab = _skB.subVectors(Cp.b, Cp.a), u = Math.max(0, Math.min(1, _skA.subVectors(p, Cp.a).dot(ab) / Math.max(1e-9, ab.lengthSq())));
   _skC.copy(Cp.a).addScaledVector(ab, u); _skA.subVectors(p, _skC); const d = _skA.length(), R = (bcR(Cp.c, u, Math.atan2(_skA.dot(Cp.v), _skA.dot(Cp.u))) + off) * Cp.rs;
   if (d >= R) return 0; if (d > 1e-6) out.copy(_skA).multiplyScalar((R - d) / d); else out.set(0, (R - d), 0); return R - d; }
+/* (FEELERS, Colin Dec 10 on BUG: 'the antennae bounce around weird, they look kind of glitchy' -- 'springy-but-smooth feelers: a little lag and a small
+   overshoot that settles, no jitter'). Measured: on a run their tips reversed direction ~12x a second and sat pinned on the 35 deg cap: the cloak's verlet
+   pulls each joint toward its hang by a position snap (k 9 x 2.2 = 63% of the gap per step at the root) and the next step reads that snap as velocity --
+   an overshoot every two or three frames. A head-rooted chain (c.free) now runs a real DAMPED SPRING per joint toward its animated hang: angular frequency
+   FEEL.w0 rad/s at the root down to FEEL.w1 at the tip, damping ratio FEEL.zeta (.7: a small overshoot that settles in a swing), damped against the
+   hang's own velocity (a steady run carries them along; a start / stop / turn / landing makes them lag and swing), a little gravity sag (the hero's gk),
+   semi-implicit, substepped so w x h stays under FEEL.wh (stable at any frame rate). The segment lengths + the angle cap still hold them (rarely touched).
+   Perf LOOK: FEELERS: SPRING / OLD (jax.feel). */
+/* (SELECT CALM, Colin Dec 10 on PINK II's cloak on the select / start screen: 'just jumping around, bouncing ... like a joint chain not damped enough').
+   Measured on the select screen (standing still): one panel (cloak_1) folded ~90 deg at its first joint, swinging 74 <-> 103 deg frame to frame, the strap
+   29 <-> 68 -- her title pose moves her ARMS through the cloak and the arm colliders (bodyArms, built for the game's runs / aims) shoved those joints from
+   side to side every frame. On the select screen the arm colliders are off (the body, legs, ground still collide: her hands are out of it there) and the
+   cloak is damped harder (SELCLOAK.damp per second: heavy, settles in well under a second). In game: unchanged. Perf LOOK: CLOAK ON SELECT: CALM / OLD. */
+const SELCLOAK = { on: (() => { try { return localStorage.getItem('jax.selcloak') !== 'OLD'; } catch (e) { return true; } })(), damp: 7 };
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'CLOAK ON SELECT: ' + (SELCLOAK.on ? 'CALM (no arm push, heavy damping)' : 'OLD'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SELCLOAK.on = !SELCLOAK.on; try { localStorage.setItem('jax.selcloak', SELCLOAK.on ? 'CALM' : 'OLD'); } catch (er) {} l(); }); perfRow('LOOK', b); if (window.JAX) window.JAX.SELCLOAK = SELCLOAK; }, 0);
+const FEEL = { on: (() => { try { return localStorage.getItem('jax.feel') !== 'OLD'; } catch (e) { return true; } })(), w0: 50, w1: 28, zeta: .7, wh: .45 };   /* (measured on a run / turn / stop / jump vs w 30-11 z .5 and 40-20 z .6: the least jerk, tips 4-7 cm off the hang, a ~5% overshoot) */
+const _feA = new THREE.Vector3(), _feB = new THREE.Vector3();
+function feelStep(ch, T, h, dt, P) { const N = ch.bones.length; if (!ch.v || ch.v.length !== N) ch.v = ch.p.map(() => new THREE.Vector3());
+  ch.p[0].copy(T[0]); ch.o[0].copy(T[0]);
+  for (let k = 1; k < N; k++) { const p = ch.p[k], v = ch.v[k], q = k / (N - 1), w = FEEL.w0 + (FEEL.w1 - FEEL.w0) * q, c = 2 * FEEL.zeta * w;
+    _feB.subVectors(ch.Tc[k], ch.Tp[k]).divideScalar(Math.max(1e-4, dt));   /* the hang's velocity this frame */
+    _feA.subVectors(p, T[k]).multiplyScalar(-w * w).addScaledVector(_feB.sub(v), c); _feA.y -= 9.8 * P.gk;
+    ch.o[k].copy(p); v.addScaledVector(_feA, h); p.addScaledVector(v, h); } }   /* o = the joint at the substep's start: feelSync turns the constrained move back into velocity */
+function feelSync(G, h) { for (const ch of G) { if (!ch.free || !ch.v) continue; for (let k = 1; k < ch.p.length; k++) ch.v[k].subVectors(ch.p[k], ch.o[k]).divideScalar(h); } }   /* (the lengths / the angle cap moved the joints: their velocity follows, or each correction pumps energy back in -- the zig-zag) */
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'FEELERS (antennae): ' + (FEEL.on ? 'SPRING (smooth lag + small overshoot)' : 'OLD (cloak verlet)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FEEL.on = !FEEL.on; try { localStorage.setItem('jax.feel', FEEL.on ? 'SPRING' : 'OLD'); } catch (er) {} l(); }); perfRow('LOOK', b); if (window.JAX) window.JAX.FEEL = FEEL; }, 0);
 function sashTick(C, dt, ws, bcaps, t, gy) {
   const T0 = C.tune || {}, P = { k: T0.k != null ? T0.k : SASH.k, rootK: T0.rootK != null ? T0.rootK : 1.7, tipK: T0.tipK != null ? T0.tipK : .7, cap: T0.cap != null ? T0.cap : SASH.cap, maxAng: T0.maxAng != null ? T0.maxAng : SASH.maxAng,
     gk: T0.gk != null ? T0.gk : SASH.gk, rootTurn: T0.rootTurn != null ? T0.rootTurn : 1, damp: SASH.damp * (T0.dampK || 1), iters: SASH.iters, subStep: SASH.subStep, subMax: SASH.subMax, ring: T0.ring != null ? T0.ring : .6, ringTol: T0.ringTol || 1.25, ringMin: T0.ringMin || .4, windK: T0.windK != null ? T0.windK : 1 }; /* (1488) ringTol / ringMin: the stretch / squash a neighbour link allows before it pulls (a heavy cloak: tight); windK: the wind's share */
@@ -943,16 +975,18 @@ function sashTick(C, dt, ws, bcaps, t, gy) {
   for (const G of groups) { if (!G) continue;
     // this frame's targets (the animated hang; a dependent chain's from its parent, already stepped)
     for (const ch of G) { ch.Tc = ch.bones.map(b => b.getWorldPosition(new THREE.Vector3())); ch.L = ch.Tc.slice(1).map((p, k) => p.distanceTo(ch.Tc[k]));
-      if (!ch.p || ch.p[0].distanceTo(ch.Tc[0]) > 1.5 * ws) { ch.p = ch.Tc.map(p => p.clone()); ch.o = ch.Tc.map(p => p.clone()); ch.Tp = ch.Tc.map(p => p.clone()); C.bprev = cur.map(x => ({ a: x.a.clone(), b: x.b.clone(), u: x.u.clone(), v: x.v.clone() })); }
+      if (!ch.p || ch.p[0].distanceTo(ch.Tc[0]) > 1.5 * ws) { ch.p = ch.Tc.map(p => p.clone()); ch.o = ch.Tc.map(p => p.clone()); ch.Tp = ch.Tc.map(p => p.clone()); ch.v = null; C.bprev = cur.map(x => ({ a: x.a.clone(), b: x.b.clone(), u: x.u.clone(), v: x.v.clone() })); }
       if (!ch.Tp) ch.Tp = ch.Tc.map(p => p.clone()); }
     let mv = 0; cur.forEach((x, i) => { mv = Math.max(mv, x.a.distanceTo(C.bprev[i].a), x.b.distanceTo(C.bprev[i].b)); }); for (const ch of G) ch.Tc.forEach((p, k) => { mv = Math.max(mv, p.distanceTo(ch.Tp[k])); });
-    const n = Math.max(1, Math.min(P.subMax, Math.ceil(mv / (P.subStep * ws)))), h = dt / n, damp = Math.exp(-P.damp * h), g = 9.8 * h * h * ws * P.gk; SASH.subs = Math.max(SASH.subs || 0, n);
-    const caps = bcaps.map(x => ({ c: x.c, rs: x.rs, a: new THREE.Vector3(), b: new THREE.Vector3(), u: new THREE.Vector3(), v: new THREE.Vector3() }));
+    const selCalm = SELCLOAK.on && typeof selecting !== 'undefined' && selecting; if (selCalm) P.damp = Math.max(P.damp, SELCLOAK.damp);   /* (SELECT CALM) */
+    const n = Math.max(1, Math.min(P.subMax + 3, Math.max(Math.ceil(mv / (P.subStep * ws)), G.some(c => c.free) && FEEL.on ? Math.ceil(FEEL.w0 * dt / FEEL.wh) : 1))), h = dt / n, damp = Math.exp(-P.damp * h), g = 9.8 * h * h * ws * P.gk; SASH.subs = Math.max(SASH.subs || 0, n);
+    const caps = bcaps.map(x => ({ c: x.c, rs: x.rs, arm: /(Arm|Hand)$/.test(x.c.bone.name), a: new THREE.Vector3(), b: new THREE.Vector3(), u: new THREE.Vector3(), v: new THREE.Vector3() }));
     let lenPass = null, ringPass = null;
     for (let s = 1; s <= n; s++) { const f = s / n;
       caps.forEach((x, i) => { const A = C.bprev[i], B = cur[i]; x.a.lerpVectors(A.a, B.a, f); x.b.lerpVectors(A.b, B.b, f); x.u.lerpVectors(A.u, B.u, f).normalize(); x.v.lerpVectors(A.v, B.v, f).normalize(); });
       for (const ch of G) { const N = ch.bones.length, T = ch.T = ch.Tc.map((p, k) => p.clone().lerp(ch.Tp[k], 1 - f)), LL = ch.L.reduce((x, y) => x + y, 0), wind = SASH.wind * P.windK * ws * h * h;
         ch.p[0].copy(T[0]); ch.o[0].copy(T[0]);
+        if (ch.free && FEEL.on) { feelStep(ch, T, h, dt, P); continue; }   /* (FEELERS) a damped spring, not the cloak's verlet */
         for (let k = 1; k < N; k++) { const p = ch.p[k], o = ch.o[k], q = k / (N - 1); _skA.subVectors(p, o).multiplyScalar(damp); o.copy(p); p.add(_skA); p.y -= g;
           p.lerp(T[k], 1 - Math.exp(-h * P.k * (P.rootK + (P.tipK - P.rootK) * q) / Math.max(.25, sw))); p.x += wind * Math.sin(t * 1.7 + k); p.z += wind * .6 * Math.sin(t * 1.3 + k * .7);
           const mx = P.cap * Math.min(1, sw) * LL * q; _skA.subVectors(p, T[k]); if (_skA.length() > mx) p.copy(T[k]).addScaledVector(_skA.normalize(), mx); } }
@@ -967,10 +1001,10 @@ function sashTick(C, dt, ws, bcaps, t, gy) {
       { const amax = P.maxAng * Math.PI / 180; for (const ch of G) for (let k = 1; k < ch.bones.length; k++) { _skA.subVectors(ch.T[k], ch.T[k - 1]).normalize(); _skB.subVectors(ch.p[k], ch.p[k - 1]).normalize(); const an = Math.acos(Math.max(-1, Math.min(1, _skA.dot(_skB))));
         if (an > amax) { _skQ.setFromUnitVectors(_skA, _skB); _skI.identity().slerp(_skQ, amax / an); _skB.copy(_skA).applyQuaternion(_skI); ch.p[k].copy(ch.p[k - 1]).addScaledVector(_skB, ch.L[k - 1]); } } }
       // the body wins: joints, segment midpoints, ring midpoints; the keep-side plane; the ground (two passes)
-      const colPass = pass => { for (const ch of G) { const N = ch.bones.length, bc = ch.bc || [], sd = ch.side, sn = sd ? _clD.copy(sd.n).transformDirection(sd.bone.matrixWorld) : null, s0 = sd ? sd.bone.getWorldPosition(_clE) : null;
+      const colPass = pass => { for (const ch of G) { const N = ch.bones.length, bc = (!ch.free && ch.bc) || [], sd = ch.free ? null : ch.side, sn = sd ? _clD.copy(sd.n).transformDirection(sd.bone.matrixWorld) : null, s0 = sd ? sd.bone.getWorldPosition(_clE) : null;
         for (let k = 1; k < N; k++) { const p = ch.p[k];
           if (sd && sd.d[k]) { const want = sd.d[k] * ws / sd.w0, c0 = _skA.subVectors(p, s0).dot(sn); if (Math.sign(want) * (c0 - want) < 0) p.addScaledVector(sn, want - c0); }
-          for (let ci = 0; ci < caps.length; ci++) { const rr = bc[ci]; if (!rr || rr[k] == null) continue; const Cp = caps[ci];
+          for (let ci = 0; ci < caps.length; ci++) { const rr = bc[ci]; if (!rr || rr[k] == null) continue; const Cp = caps[ci]; if (selCalm && Cp.arm) continue;
             let dp = sashPush(p, Cp, rr[k], _skD); if (dp) { p.add(_skD); if (pass) pen = Math.max(pen, dp); }
             const mid = _clA.addVectors(ch.p[k - 1], p).multiplyScalar(.5), ro = k > 1 && rr[k - 1] != null ? (rr[k - 1] + rr[k]) / 2 : rr[k]; dp = sashPush(mid, Cp, ro, _skD);
             if (dp) { if (k > 1) { ch.p[k - 1].add(_skD); p.add(_skD); } else p.addScaledVector(_skD, 2); }
@@ -979,7 +1013,8 @@ function sashTick(C, dt, ws, bcaps, t, gy) {
       if (SASH.col) for (let pass = 0; pass < 2; pass++) colPass(pass);
       /* (1488) RING FINAL (a cloak, chainTune.ringFinal): the body's push above can open the sheet again (a leg between two chains) -- two more rounds of the
          neighbour links + the segment lengths, then the body once more (it still wins) */
-      if (T0.ringFinal && ringPass) { for (let r = 0; r < 2; r++) { ringPass(); lenPass(); } if (SASH.col) colPass(1); } }
+      if (T0.ringFinal && ringPass) { for (let r = 0; r < 2; r++) { ringPass(); lenPass(); } if (SASH.col) colPass(1); }
+      if (FEEL.on) feelSync(G, h); }
     for (const ch of G) { ch.Tp = ch.Tc.map(p => p.clone()); const N = ch.bones.length, T = ch.Tc;
       { let m = 0; for (let k = 0; k < N - 1; k++) { _skA.subVectors(T[k + 1], T[k]).normalize(); _skB.subVectors(ch.p[k + 1], ch.p[k]).normalize(); m = Math.max(m, Math.acos(Math.max(-1, Math.min(1, _skA.dot(_skB))))); } ch.dev = m * 57.3; SASH.peak = Math.max(SASH.peak, ch.dev); }
       // the bones onto the sim, top-down (the root bone only P.rootTurn of the way: a cloak's top edge moves a little, the swing grows down it)

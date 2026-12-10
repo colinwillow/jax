@@ -504,7 +504,8 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
 function hlIK() { const P = player; if (!(P.hrdT > 0) || !model || P.kd || P.aflip) return; const B = wrBones(); if (!B) return;
   const D = P.hlDur || HLAND.dur, Hd = P.hlHold || HLAND.hold, t = D - P.hrdT, sm = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }, inT = P.hlInT || HLAND.inT;   /* (rocket kneel) its own, slower drop-in */
   const k = t < inT ? sm(t / inT) : t < inT + Hd ? 1 : 1 - sm((t - inT - Hd) / (D - inT - Hd));
-  if (k < .002) return; const H = WR.hip * (.8 + .2 * (P.hlK || 0)), fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), rx = -fz, rz = fx; // her right
+  if (k < .002) { if (HLF.on) { const FD = hlfData(); if (FD && FD.Left && FD.Right) { FD.Left.fy = FD.Right.fy = P.pos.y; hlfNet(FD); } } return; }   /* (SLAM FEET) the touchdown frame (weight 0: the fall clip's toes) gets the net too */
+  const H = WR.hip * (.8 + .2 * (P.hlK || 0)), fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), rx = -fz, rz = fx; // her right
   model.position.y -= HLAND.drop * H * k + (P.hlInT && t < inT * 1.6 ? P.hlDip * H * Math.sin(Math.PI * clamp(t / (inT * 1.6), 0, 1)) : 0); model.updateMatrixWorld(true);   /* (rocket kneel) an anticipation DIP past the kneel and back as she drops */
   if (B.Spine) { _wrPl.set(rx, 0, rz); _wrIkD(_wrPl, _wrPw); _ik.q.setFromAxisAngle(_wrPw, -HLAND.lean * k); // the chest over her front knee
     B.Spine.getWorldQuaternion(_ik.wq); B.Spine.parent.getWorldQuaternion(_ik.pq).invert(); B.Spine.quaternion.copy(_ik.pq.multiply(_ik.q.multiply(_ik.wq))); B.Spine.updateMatrixWorld(true); }

@@ -1,0 +1,29 @@
+Build 1501 -- headless probes (game dt = .05 per frame; numbers in the hero's body frame)
+
+PINK II CLOAK on the SELECT screen (standing in her title idle), same session, CLOAK ON SELECT: OLD (= b1499) vs CALM
+  per-panel max fold angle vs its modelled hang, 8 consecutive frames:
+    cloak_1 (the one that jumped): OLD 54 / 79 / 83 / 93 / 93 / 95 / 99 / 102 deg   CALM 23-25 deg, steady
+    strap_L:                       OLD 16-72 deg                                   CALM 13-36 deg
+    the other 9 panels:            unchanged, steady (26-37 deg = their sag at the hem, not motion)
+  full probe (5 s idle + the hero swap / spawn-in), b1499 vs b1501:
+    worst fold 103 -> 37 deg; tip offset speed max 1.79 -> 0.65 m/s, mean .26 -> .18 m/s
+    hem tips now move SLOWER than her own idle sway (0.12 vs 0.20 m/s): nothing bounces past her motion; the spawn-in matches the idle (no settle bounce)
+  cause: her title pose moves her ARMS through the cloak; the arm colliders shoved cloak_1's top joint / the strap side to side each frame
+
+BUG ANTENNAE in game (tip offset from the modelled hang, m/s; angle off the modelled shape, deg), b1499 -> b1501:
+  idle    offset .02 -> .001   angle mean 67 -> 1
+  run     offset mean 1.83 -> 0.38, p95 3.49 -> 1.22   angle mean 46 -> 22
+  stop    1.45 -> 0.56          jump 2.37 -> 0.72       turn 1.73 -> 0.74       settle angle 62 -> 7
+  controlled A/B in one session (same start, run 2.5 s + turn + stop + jump), frame-to-frame jerk of the tip (cm/frame^2):
+    ORIG run 24.6 turn 28.9 stop 23.9 jump 26.4  ->  SHIPPED run 9.8 turn 16.1 stop 4.8 jump 7.6
+    tip off the hang (avg): ORIG 10.5 / 19.2 / 27.9 / 24.9 cm  ->  4.3 / 6.7 / 6.3 / 5.3 cm
+  cause: (1) the cloak's hips keep-side plane + body colliders applied to head-rooted antennae (pulled them 53-82 deg off, standing still);
+         (2) the cloak verlet's position-snap spring re-reads each snap as velocity (overshoot every 2-3 frames)
+
+SLAM / HARD LANDING feet (b1499 fix, now also measured through the hard landing), worst toe/heel depth, kneel + rise, cm:
+  hero       slam before / after      hard landing before / after
+  CYANIDE    -26.4 / 0.0              -22.1 / +0.2
+  STRETCH    -28.7 / 0.0              -24.6 / +0.4
+  BUNNY      -23.7 / 0.0              -19.3 / +0.4
+  FUSE       -29.8 / -0.1             -25.8 / +0.4
+  (after she rises she is back in her own stance, which already sits -1.1 / -3.2 / -1.9 / -3.9 cm in every idle -- not touched)
