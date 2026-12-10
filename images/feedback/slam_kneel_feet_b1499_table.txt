@@ -1,0 +1,12 @@
+SLAM CHARGE kneel (right stick held down) -- lowest skin point of each foot (toe + heel), cm vs the floor under her,
+every frame of the charge: blend in, the hold, the release, and a cancel's ease back up.  (neg = below the floor)
+headless probe, b1491 tree (before) vs b1499 (after)
+
+hero              before front / back / shin-knee     after front / back / shin-knee
+CYANIDE           -21.3 / -26.4 / -5.5                  0.0 /  0.0 / +9.9
+STRETCH (tall)    -23.7 / -28.7 / -7.1                  0.0 /  0.0 / +3.1
+BUNNY (short)     -21.5 / -23.7 / -8.9                 +0.1 /  0.0 / +6.2
+FUSE (robot)      -24.2 / -29.8 / -9.4                 -0.1 / -0.1 / +0.5   (+0.4 cm safety margin added after this run)
+
+block edge (CYANIDE standing on a 16 cm block, back foot over its edge): front foot +0.4 cm on the top, back foot 14.5-16 cm clear, nothing inside the block.
+(their plain idle stance, for reference: -1.1 / -3.2 / -1.8 / -3.9 cm -- not touched by this build)

@@ -441,6 +441,66 @@ function hlTick(P, dt) { if (!(P.hrdT > 0)) return false; P.hrdT -= dt;
   if (P.hlDur - P.hrdT > .3 && P.hrdT > P.hlRise && input.move.lengthSq() > .09 && !(typeof RKT !== 'undefined' && RKT.aim && RKT.c > 0)) P.hrdT = P.hlRise;   /* (rocket aim) the stick aims a rocket charge: it does not walk her out of the kneel */
   if (P.hrdT <= P.hlRise) return false; /* rising: the stick is hers again (she walks out of it) */ // a jump / roll / slide cancels the recovery at once
   return true; }
+/* (SLAM FEET, Colin Dec 10: the SLAM CHARGE kneel -- 'the back leg goes into the ground quite a bit'). Measured: hlIK put the ANKLE BONE at a fixed 9 cm over
+   the floor on every hero and left the foot locked to the shin -- on CYANIDE's platform boots (ankle ~17 cm over the sole) both feet pointed down into the
+   floor: the back toes -17 cm, the front toes -10 cm. Now, every hero (the new-hero rule), measured from her own skin at first use:
+     * each foot's REST orientation (the bind pose = how she stands in those shoes) and a hull of its skin (foot + toe bones, the shin + thigh too),
+       ~HLF.dirs support points per bone in the bone's own frame -- cheap to test any pose
+     * the FRONT foot is turned flat (her rest foot, her facing), the BACK foot toes-tucked (the rest foot pitched heel-up HLF.tuck rad: the kneel's
+       loaded back foot); the ankle target = the floor under that foot (floorBelow: blocks / boxes / a step up; never reaches down off an edge) + the
+       ankle's height over that foot's lowest skin point in that orientation, so the sole / the toes land ON the floor
+     * the NET: after both legs, the lowest point of either leg (shin, knee, foot, toes) under its floor lifts her (model y) by exactly that
+   Same pose otherwise (the deep loaded crouch, hand down). Perf PLAYER & MOVES: SLAM KNEEL FEET: PLANTED / OLD (jax.hlfeet). */
+const HLF = { on: (() => { try { return localStorage.getItem('jax.hlfeet') !== 'OLD'; } catch (e) { return true; } })(), tuck: 1.05, gap: .008, net: .004, dirs: 96, log: null };
+const _hlfM = new THREE.Matrix4(), _hlfM2 = new THREE.Matrix4(), _hlfV = new THREE.Vector3(), _hlfS = new THREE.Vector3(), _hlfQ = new THREE.Quaternion(), _hlfA = new THREE.Vector3();
+function hlfHull(pts) { /* the support points along HLF.dirs directions (a fibonacci sphere): the lowest skin point of a rigid bone in ANY pose is one of them */
+  if (pts.length <= HLF.dirs) return pts; const keep = new Set(), n = HLF.dirs, d = new THREE.Vector3();
+  for (let i = 0; i < n; i++) { const yy = 1 - 2 * (i + .5) / n, r = Math.sqrt(1 - yy * yy), a = i * 2.39996; d.set(Math.cos(a) * r, yy, Math.sin(a) * r); let bi = 0, bv = -1e9; for (let j = 0; j < pts.length; j++) { const v = pts[j].dot(d); if (v > bv) { bv = v; bi = j; } } keep.add(bi); }
+  return [...keep].map(j => pts[j]); }
+function hlfData() { const rc = RECS[charId]; if (!rc) return null; if (rc.hlf !== undefined) return rc.hlf; rc.hlf = null;
+  try { let sk = null, mesh = null; rc.scene.traverse(o => { if (!sk && o.isSkinnedMesh && o.skeleton && o.skeleton.bones.some(b => /(Left|Right)Foot$/.test(b.name))) { sk = o.skeleton; mesh = o; } }); if (!sk) return null;
+    /* the BIND frame from the skeleton itself (immune to whatever turns the nodes after binding): up = hips -> head, right = left hip -> right hip */
+    const bp = re => { const bn = sk.bones.find(x => re.test(x.name)); return bn ? new THREE.Vector3().setFromMatrixPosition(new THREE.Matrix4().copy(sk.boneInverses[sk.bones.indexOf(bn)]).invert()) : null; };
+    const hp = bp(/Hips$/), hd = bp(/Head$/) || bp(/Neck$/), lu = bp(/LeftUpLeg$/), ru = bp(/RightUpLeg$/); if (!hp || !hd || !lu || !ru) return null;
+    const bu = hd.sub(hp).normalize(), br = ru.sub(lu); br.addScaledVector(bu, -br.dot(bu)).normalize(); const bf = new THREE.Vector3().crossVectors(br, bu);   /* right x up (= -fwd): a proper, right-handed basis, the same on both sides */
+    const out = { mesh, MbT: new THREE.Matrix4().makeBasis(br, bu, bf).transpose() };
+    for (const S of ['Left', 'Right']) { const foot = sk.bones.find(b => new RegExp(S + 'Foot$').test(b.name)), leg = sk.bones.find(b => new RegExp(S + 'Leg$').test(b.name)), up = sk.bones.find(b => new RegExp(S + 'UpLeg$').test(b.name)); if (!foot || !leg || !up) return null;
+      const footSet = new Set(); const walk = b => { footSet.add(b); for (const c of b.children) if (c.isBone) walk(c); }; walk(foot); const per = new Map(); for (const b of [...footSet, leg, up]) per.set(b, []);
+      rc.scene.traverse(o => { if (!o.isSkinnedMesh || o.skeleton !== sk || o.userData.xray) return; const Pa = o.geometry.attributes.position, SI = o.geometry.attributes.skinIndex, SW = o.geometry.attributes.skinWeight; if (!SI || !SW) return;
+        for (let i = 0; i < Pa.count; i++) { let wb = 0, ib = -1; for (let j = 0; j < 4; j++) { const w = SW.getComponent(i, j); if (w > wb) { wb = w; ib = SI.getComponent(i, j); } } const b = sk.bones[ib], L = b && per.get(b); if (!L) continue;
+          L.push(new THREE.Vector3().fromBufferAttribute(Pa, i).applyMatrix4(o.bindMatrix).applyMatrix4(sk.boneInverses[ib])); } });   /* bind space -> that bone's own frame */
+      const fb = [...footSet].filter(b => per.get(b).length).map(b => ({ b, ps: hlfHull(per.get(b)) })), lb = [leg, up].filter(b => per.get(b).length).map(b => ({ b, ps: hlfHull(per.get(b)) }));
+      if (!fb.length) return null; const fi = sk.bones.indexOf(foot);
+      const rq = new THREE.Quaternion(); new THREE.Matrix4().copy(sk.boneInverses[fi]).invert().decompose(new THREE.Vector3(), rq, new THREE.Vector3());
+      out[S] = { foot, fb, lb, rest: new THREE.Quaternion().setFromRotationMatrix(out.MbT).multiply(rq), q: new THREE.Quaternion(), fy: 0 }; }   /* rest: the foot's bind rotation in her bind FRAME (right, up, fwd) */
+    rc.hlf = out; } catch (e) { console.warn('hlf', e); rc.hlf = null; } return rc.hlf; }
+/* the floor under a foot: floorBelow (ground, boxes, blocks) -- a step UP within reach is stood on; lower than her own floor (an edge) keeps her floor */
+function hlfFloor(x, z, y) { if (typeof floorBelow !== 'function') return y; const fy = floorBelow(x, z, y + .45); return fy > y && fy - y < .4 ? fy : y; }
+/* the wanted foot orientation (world): her REST foot carried by the mesh now (meshW x bind^-1 x rest) -- the back one pitched heel-up about her right */
+function hlfFootQ(F, back, rx, rz) { _wrPl.set(rx, 0, rz); _wrIkD(_wrPl, _hlfS); _wrPl.set(0, 1, 0); _wrIkD(_wrPl, _hlfV); _hlfA.crossVectors(_hlfS, _hlfV);   /* her frame now: right, up, right x up (matches the bind basis) */
+  F.q.setFromRotationMatrix(_hlfM.makeBasis(_hlfS, _hlfV, _hlfA)).multiply(F.rest);
+  if (F.flat === undefined) F.flat = hlfFlat(F, rx, rz);   /* once per hero: the pitch that sets her rest sole level (heel and toe on one plane) */
+  _wrPl.set(rx, 0, rz); _wrIkD(_wrPl, _wrPw); _hlfQ.setFromAxisAngle(_wrPw, F.flat - (back ? HLF.tuck : 0));   /* (+ about her right = the toes UP) */ F.q.premultiply(_hlfQ); return F.q; }
+/* the rest foot's sole, levelled: its lowest skin point in the back third (the heel) and the front third (the ball / toe) brought to one height --
+   a bind pose can stand a little toe-down (CYANIDE's platform boots: the heel 4.6 cm up when only the rest pose was used) */
+function hlfFlat(F, rx, rz) { try { const f = F.foot; f.updateMatrixWorld(true); f.matrixWorld.decompose(_hlfV, _hlfQ, _hlfS); _hlfM.compose(_hlfA.set(0, 0, 0), F.q, _hlfS);
+    const inv = _hlfM2.copy(f.matrixWorld).invert(), R = new THREE.Matrix4(), up = new THREE.Vector3(0, 1, 0), fw = new THREE.Vector3(rz, 0, -rx), pts = [];
+    _wrIkD(up, up); _wrIkD(fw, fw);
+    for (const E of F.fb) { R.copy(_hlfM).multiply(inv).multiply(E.b.matrixWorld); for (const p of E.ps) { const v = p.clone().applyMatrix4(R); pts.push([v.dot(fw), v.dot(up)]); } }
+    let a = 1e9, b = -1e9; for (const [s] of pts) { a = Math.min(a, s); b = Math.max(b, s); } const L = b - a; if (L < .03) return 0;
+    let hb = [1e9, 0], hf = [1e9, 0]; for (const [s, h] of pts) { if (s < a + L / 3 && h < hb[0]) hb = [h, s]; if (s > b - L / 3 && h < hf[0]) hf = [h, s]; }
+    const ang = Math.atan2(hb[0] - hf[0], hf[1] - hb[1]);   /* heel high -> heel down, toes up (+ about her right) */ return clamp(ang, -.5, .5); } catch (e) { return 0; } }
+/* the ankle's height over the lowest skin point of the foot (+ toes, their current bends) with the foot at F.q (along her up) */
+function hlfAnkleH(F) { const f = F.foot; f.updateMatrixWorld(true); f.matrixWorld.decompose(_hlfV, _hlfQ, _hlfS); _hlfM.compose(_hlfA.set(0, 0, 0), F.q, _hlfS); _wrPl.set(0, 1, 0); _wrIkD(_wrPl, _wrPw);
+  const inv = _hlfM2.copy(f.matrixWorld).invert(); let lo = 1e9; const R = new THREE.Matrix4();
+  for (const E of F.fb) { R.copy(_hlfM).multiply(inv).multiply(E.b.matrixWorld); for (const p of E.ps) { const v = _hlfV.copy(p).applyMatrix4(R).dot(_wrPw); if (v < lo) lo = v; } } return lo < 1e8 ? -lo : .09; }
+/* the lowest point of a leg (shin, thigh, foot, toes) over its floor, now (along her up; her local floor height fy) */
+function hlfLow(F) { _wrPl.set(0, 1, 0); _wrIkD(_wrPl, _wrPw); _hlfA.set(0, F.fy, 0); _wrIkW(_hlfA, _hlfS); const f0 = _hlfS.dot(_wrPw); let lo = 1e9;
+  for (const L of [F.fb, F.lb]) for (const E of L) { E.b.updateMatrixWorld(true); for (const p of E.ps) { const v = _hlfV.copy(p).applyMatrix4(E.b.matrixWorld).dot(_wrPw); if (v < lo) lo = v; } } return lo - f0; }
+function hlfNet(D, y) { const lo = Math.min(D.Left ? hlfLow(D.Left) : 1e9, D.Right ? hlfLow(D.Right) : 1e9); if (HLF.log) HLF.log.push(lo);
+  if (lo < HLF.net && lo > -.5) { model.position.y += HLF.net - lo; model.updateMatrixWorld(true); } }   /* (a few mm over: the hull is the skin's, the skinning blends a little) */
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'SLAM KNEEL FEET: ' + (HLF.on ? 'PLANTED (front flat, back toes tucked, on the floor)' : 'OLD (ankles at 9 cm, feet through the floor)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HLF.on = !HLF.on; try { localStorage.setItem('jax.hlfeet', HLF.on ? 'PLANTED' : 'OLD'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); if (window.JAX) { window.JAX.HLF = HLF; window.JAX.floorBelow = (x, z, y) => floorBelow(x, z, y); } }, 0);
 function hlIK() { const P = player; if (!(P.hrdT > 0) || !model || P.kd || P.aflip) return; const B = wrBones(); if (!B) return;
   const D = P.hlDur || HLAND.dur, Hd = P.hlHold || HLAND.hold, t = D - P.hrdT, sm = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }, inT = P.hlInT || HLAND.inT;   /* (rocket kneel) its own, slower drop-in */
   const k = t < inT ? sm(t / inT) : t < inT + Hd ? 1 : 1 - sm((t - inT - Hd) / (D - inT - Hd));
@@ -448,10 +508,14 @@ function hlIK() { const P = player; if (!(P.hrdT > 0) || !model || P.kd || P.afl
   model.position.y -= HLAND.drop * H * k + (P.hlInT && t < inT * 1.6 ? P.hlDip * H * Math.sin(Math.PI * clamp(t / (inT * 1.6), 0, 1)) : 0); model.updateMatrixWorld(true);   /* (rocket kneel) an anticipation DIP past the kneel and back as she drops */
   if (B.Spine) { _wrPl.set(rx, 0, rz); _wrIkD(_wrPl, _wrPw); _ik.q.setFromAxisAngle(_wrPw, -HLAND.lean * k); // the chest over her front knee
     B.Spine.getWorldQuaternion(_ik.wq); B.Spine.parent.getWorldQuaternion(_ik.pq).invert(); B.Spine.quaternion.copy(_ik.pq.multiply(_ik.q.multiply(_ik.wq))); B.Spine.updateMatrixWorld(true); }
-  const x = P.pos.x, y = P.pos.y, z = P.pos.z;
+  const x = P.pos.x, y = P.pos.y, z = P.pos.z, FD = HLF.on ? hlfData() : null;
   for (const [sd, S] of [[-1, 'Left'], [1, 'Right']]) { // the LEFT foot planted out in front, the RIGHT knee down behind her
-    const along = sd < 0 ? HLAND.foot * H : -HLAND.back * H; _wrPt.set(x + fx * along + rx * sd * HLAND.w * H, y + .09, z + fz * along + rz * sd * HLAND.w * H); _wrIkW(_wrPt, _wrTw);
-    _wrPl.set(fx + rx * sd * .25, sd < 0 ? .3 : -.6, fz + rz * sd * .25); _wrIkD(_wrPl, _wrPw); wrLimb(B[S + 'UpLeg'], B[S + 'Leg'], B[S + 'Foot'], _wrTw, _wrPw, k); }
+    const along = sd < 0 ? HLAND.foot * H : -HLAND.back * H, tx = x + fx * along + rx * sd * HLAND.w * H, tz = z + fz * along + rz * sd * HLAND.w * H, F = FD && FD[S];
+    if (!F) { _wrPt.set(tx, y + .09, tz); _wrIkW(_wrPt, _wrTw); }
+    else { const fy = hlfFloor(tx, tz, y); F.fy = fy; hlfFootQ(F, sd > 0, rx, rz); _wrPt.set(tx, fy + hlfAnkleH(F) + HLF.gap, tz); _wrIkW(_wrPt, _wrTw); }   /* (SLAM FEET) the ankle at THIS hero's ankle height over the floor under it */
+    _wrPl.set(fx + rx * sd * .25, sd < 0 ? .3 : -.6, fz + rz * sd * .25); _wrIkD(_wrPl, _wrPw); wrLimb(B[S + 'UpLeg'], B[S + 'Leg'], B[S + 'Foot'], _wrTw, _wrPw, k);
+    if (F) { const f = F.foot; f.getWorldQuaternion(_ik.wq).slerp(F.q, k); f.parent.getWorldQuaternion(_ik.pq).invert(); f.quaternion.copy(_ik.pq.multiply(_ik.wq)); f.updateMatrixWorld(true); } }   /* the foot turned flat (front) / toes tucked (back) */
+  if (FD) hlfNet(FD, y);   /* the safety net: anything of the legs still under the floor lifts her by exactly that */
   /* (937, his: "I want her to actually put a HAND DOWN to the ground and stay there for a second") the THREE-POINT landing: the FREE hand (the LEFT; the gun
      hand stays as the clip holds it) planted flat on the floor between her feet, in front -- the target is the real floor under it (floorBelow: blocks,
      boxes, ground) + the palm's thickness, so the palm sits ON the surface, never hovering or through it; the head tips down */
