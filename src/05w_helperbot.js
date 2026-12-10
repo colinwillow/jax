@@ -103,14 +103,15 @@ function hbBuild() { if (HB.g || HB.loading) return; HB.loading = true; HB.tLoad
     HB.lit = decal(hbGlowTex([[0, 'rgba(225,252,255,.85)'], [.45, 'rgba(170,240,255,.38)'], [1, 'rgba(120,220,255,0)']]), 1);
     for (const s of ['L', 'R']) { const hp = HB.bones['hand_' + s].getWorldPosition(new THREE.Vector3()), ds = [0, 1, 2].map(i => HB.bones['fing_' + s + '_' + i].getWorldPosition(new THREE.Vector3()).sub(hp)), avg = ds.reduce((a, b) => a.clone().add(b), new THREE.Vector3()).normalize();
       ds.forEach((d, i) => { const ax = new THREE.Vector3().crossVectors(d, avg); if (ax.lengthSq() < 1e-8) ax.set(0, 0, 1); HB.bones['fing_' + s + '_' + i].userData.ax = ax.normalize(); }); }
+    hbPBBuild();
     HB.loading = false; HB.warm = 1; HB.tParsed = performance.now(); }, undefined, e => { HB.loading = false; HB.err++; console.warn('helper robot', e); }); }
 /* the pre-warm, one step a frame, hidden (not in the scene yet): the map, the glow map, then every program (async: KHR_parallel_shader_compile where
    the device has it); only then is it added. Steps it took are timed (HB.warmLog). */
 function hbWarmStep() { const t0 = performance.now(), M = HB.mat, step = HB.warm;
   if (step === 1) { if (M.map) renderer.initTexture(M.map); HB.warm = 2; }
   else if (step === 2) { if (M.emissiveMap) renderer.initTexture(M.emissiveMap); HB.warm = 3; }
-  else if (step === 3) { HB.warm = 4; const G = new THREE.Group(); G.add(HB.pool, HB.lit); HB.g.add(G);
-    const done = () => { HB.g.remove(G); scene.add(HB.pool, HB.lit); scene.add(HB.g); HB.ready = true; HB.warm = 9; hbFaceStrip(HB.t); hbLight(); if (HB.on && !HB.ext) hbPlace(); HB.tReady = performance.now(); };
+  else if (step === 3) { HB.warm = 4; const G = new THREE.Group(); G.add(HB.pool, HB.lit); if (HBPB.cone) G.add(HBPB.cone, HBPB.spot, HBPB.dummy); HB.g.add(G);
+    const done = () => { HB.g.remove(G); scene.add(HB.pool, HB.lit); if (HBPB.cone) { scene.add(HBPB.cone, HBPB.spot); HBPB.cone.visible = HBPB.spot.visible = false; } scene.add(HB.g); HB.ready = true; HB.warm = 9; hbFaceStrip(HB.t); hbLight(); if (HB.on && !HB.ext) hbPlace(); HB.tReady = performance.now(); };
     (renderer.compileAsync ? renderer.compileAsync(HB.g, camera, scene) : Promise.resolve(renderer.compile(HB.g, camera, scene))).then(done, done); }
   (HB.warmLog = HB.warmLog || []).push([step, +(performance.now() - t0).toFixed(1)]); }
 function hbPlace() { if (!HB.g || !player) return; const P = player; let best = null;   /* (on its own: the nearest clear, flat 3 m patch round her -- not against a wall / in crates) */
@@ -141,7 +142,9 @@ function hbFollow(dt) { const P = player, F = HB.fol; if (!HB.home || !HB.vel) {
   const wt = HB.t, wsx = F.sx + .16 * Math.sin(wt * .29), wdp = dep - .35 + .35 * Math.sin(wt * .21 + 1), wup = F.up + .18 * Math.sin(wt * .37 + 2);   /* (pass 3: he WANDERS a little round his spot) */
   const spot = sd => { _hbT.set(clamp(hx0 + wsx * sd * th * dep, -.68 * th * dep, .68 * th * dep), 0, -wdp).applyMatrix4(camera.matrixWorld); _hbT.y = P.pos.y + wup; return _hbT; }, clear = v => !wSolid(_hbW.set(v.x, v.y, v.z)) && !wSolid(_hbW.set(v.x, v.y + .45, v.z)) && !wSolid(_hbW.set((v.x + P.pos.x) / 2, v.y + .2, (v.z + P.pos.z) / 2));   /* (his body's own height: a probe under him hit the floor tiles = 'blocked' everywhere) */
   if (!clear(spot(side))) { if (clear(spot(-side))) side = -side; else { _hbW.subVectors(camera.position, P.pos).setY(0).normalize(); _hbT.set(P.pos.x + _hbW.x * .9, P.pos.y + 2, P.pos.z + _hbW.z * .9); } }   /* (no room either side: over her shoulder on the CAMERA side, never behind her) */ else spot(side); HB.side = side;
-  if (HBH.active && !HB.dock) { const c = camera.position; _hbW.subVectors(c, P.pos); const dc = Math.hypot(_hbW.x, _hbW.z) || 1; _hbW.multiplyScalar(1 / dc);
+  if (HBH.active && HBH.active.pb && !HB.dock) { const Ap = HBH.active.p; _hbW.set(Ap.x - P.pos.x, 0, Ap.z - P.pos.z); const dl = Math.hypot(_hbW.x, _hbW.z) || 1; _hbW.multiplyScalar(1 / dl); const k = Math.min(dl * .45, 6), sd = HB.side || 1;
+    _hbT.set(P.pos.x + _hbW.x * k - _hbW.z * .9 * sd, Math.max(P.pos.y, Ap.y) + 2.3, P.pos.z + _hbW.z * k + _hbW.x * .9 * sd); }   /* (point beam: between her + it, a little to one side, up high) */
+  else if (HBH.active && !HB.dock) { const c = camera.position; _hbW.subVectors(c, P.pos); const dc = Math.hypot(_hbW.x, _hbW.z) || 1; _hbW.multiplyScalar(1 / dc);
     const rx = _hbW.z, rz = -_hbW.x, sd = HB.side || 1, k = Math.min(1.9, dc * .42); _hbT.set(P.pos.x + _hbW.x * k + rx * .95 * sd, P.pos.y + 1.35, P.pos.z + _hbW.z * k + rz * .95 * sd); }   /* (the hint spot: between her + the camera, to one side) */
   if (HB.dock) { _hbW.subVectors(camera.position, P.pos).setY(0).normalize(); _hbT.set(P.pos.x - _hbW.x * .3, P.pos.y + 1.25, P.pos.z - _hbW.z * .3); }   /* (recall: to her back) */
   if (HBM.insp && !HB.dock) { const I = HBM.insp; if ((I.t -= dt) <= 0 || (I.o.alive === false)) HBM.insp = null; else _hbT.set(HBM.ip.x, HBM.ip.y + 1.25, HBM.ip.z); }   /* (inspecting: hovering over it) */
@@ -157,9 +160,9 @@ function hbFollow(dt) { const P = player, F = HB.fol; if (!HB.home || !HB.vel) {
   // the world stops him: no flying into a wall (back to where he was, the push bounced off)
   if (wSolid(_hbW.set(HB.home.x, HB.home.y + .2, HB.home.z)) || wSolid(_hbW.set(HB.home.x, HB.home.y + .8 * HB.scale, HB.home.z))) { HB.home.copy(_hbC); HB.vel.multiplyScalar(-.2); if (HBM.kv.lengthSq() > 1) { HBM.kv.multiplyScalar(-.35); HBM.spin.x += rand(-2, 2); try { sfxSet('imp_metal', .3, 1.2, 1.4); } catch (e) {} } }
   { const g = groundUnder(HB.home.x, HB.home.z, HB.home.y + .5) + .35; if (HB.home.y < g) { HB.home.y = g; if (HB.vel.y < 0) HB.vel.y = 0; if (HBM.kv.y < 0) HBM.kv.y *= -.3; } }
-  const sp = Math.hypot(P.vel.x, P.vel.z), want = HBH.active ? Math.atan2(P.pos.x - HB.home.x, P.pos.z - HB.home.z) : HBM.hasP && HBM.face === 'alert' ? Math.atan2(HBM.ptgt.x - HB.home.x, HBM.ptgt.z - HB.home.z) : HBM.insp ? Math.atan2(HBM.ip.x - HB.home.x, HBM.ip.z - HB.home.z) : sp > 1.2 ? Math.atan2(P.vel.x, P.vel.z) : Math.atan2(P.pos.x - HB.home.x, P.pos.z - HB.home.z); let dy = want - HB.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); HB.yaw += dy * Math.min(1, dt * 3.2);
+  const sp = Math.hypot(P.vel.x, P.vel.z), want = HBH.active ? (HBH.active.pb ? Math.atan2(HBH.active.p.x - HB.home.x, HBH.active.p.z - HB.home.z) : Math.atan2(P.pos.x - HB.home.x, P.pos.z - HB.home.z)) : HBM.hasP && HBM.face === 'alert' ? Math.atan2(HBM.ptgt.x - HB.home.x, HBM.ptgt.z - HB.home.z) : HBM.insp ? Math.atan2(HBM.ip.x - HB.home.x, HBM.ip.z - HB.home.z) : sp > 1.2 ? Math.atan2(P.vel.x, P.vel.z) : Math.atan2(P.pos.x - HB.home.x, P.pos.z - HB.home.z); let dy = want - HB.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); HB.yaw += dy * Math.min(1, dt * 3.2);
   // the head's target: the nearest standing robot in 18 m, else her head
-  const tg = HBH.active ? null : HBM.hasP ? HBM.ptgt : null; if (tg) _hbW.copy(tg); else if (HBM.insp) _hbW.set(HBM.ip.x + Math.sin(HB.t * 2.2) * .5, HBM.ip.y, HBM.ip.z + Math.cos(HB.t * 1.7) * .4); else _hbW.set(P.pos.x, P.pos.y + 1.5, P.pos.z);   /* (inspecting: the head light SCANS it) */ const hx = _hbW.x - HB.home.x, hz = _hbW.z - HB.home.z, hy = _hbW.y - (HB.home.y + .5);
+  const tg = HBH.active ? (HBH.active.pb ? HBH.active.p : null) : HBM.hasP ? HBM.ptgt : null; if (tg) _hbW.copy(tg); else if (HBM.insp) _hbW.set(HBM.ip.x + Math.sin(HB.t * 2.2) * .5, HBM.ip.y, HBM.ip.z + Math.cos(HB.t * 1.7) * .4); else _hbW.set(P.pos.x, P.pos.y + 1.5, P.pos.z);   /* (inspecting: the head light SCANS it) */ const hx = _hbW.x - HB.home.x, hz = _hbW.z - HB.home.z, hy = _hbW.y - (HB.home.y + .5);
   let ly = Math.atan2(hx, hz) - HB.yaw; ly = Math.atan2(Math.sin(ly), Math.cos(ly)); HB.look.ty = clamp(ly, -1.2, 1.2); HB.look.tp = clamp(-Math.atan2(hy, Math.hypot(hx, hz)), -.5, .4); HB.look.t = 1; HB.lookAt = tg ? 'robot' : 'her'; }
 /* ================= PASS 3 (Dec 9, his: "more ALIVE and interactive, still a non-combatant") =================
    MOOD: a reaction system. Events (a blast near him / her, a hit on him, a kill, a pickup, she lands a shot) ask for a face with a priority + a hold;
@@ -229,15 +232,52 @@ function hbGestureTargets(face, t, out) { const L = _hbGL, R = _hbGR, A = HB_ARM
 const _hbQ2 = new THREE.Quaternion();
 function hbGestureStep(dt) { const X = HBM.gx, V = HBM.gv, T = HBM.gt; hbGestureTargets(HB.face, HB.t, T); const h = Math.min(dt, 1 / 30);
   for (let i = 0; i < 15; i++) { V[i] += (HBM.k * (T[i] - X[i]) - HBM.c * V[i]) * h; X[i] += V[i] * h; } }
+/* (Dec 10, his: "his little flashlight should turn into a high-beam spotlight and he should shine it on things to point at them ... the thing buried under the
+   hive ... it's just not very apparent that he's trying to signal it") THE POINT BEAM (HBPB, switch ROBOT POINT BEAM): with a hint target he flies BETWEEN
+   HER AND IT, faces it, and his head light SNAPS into a narrow bright HIGH BEAM: ONE cone mesh from his eye to it (soft falloff, a soft edge, dust motes
+   drifting in it), ONE hot-spot decal on the real surface over it (a slow pulse), and the thing itself drawn through the ground as an X-RAY TWIN in the
+   goggles' own material (10c xrMat) -- only while he points. It flicks off / on twice to get her attention, then holds; until she puts the goggles on,
+   walks there, or HBPB.hold s pass, then eases back to the soft flashlight. Everything built + compiled hidden at spawn (the pre-warm). No light, no ball. */
+const HBPB = { on: (() => { try { return localStorage.getItem('jax.hbpb') !== '0'; } catch (e) { return true; } })(), hold: 20, near: 3, k: 0, cone: null, spot: null, twin: null, xm: null, fade: 0 };
+function hbPBBuild() { if (HBPB.cone) return;
+  const geo = new THREE.CylinderGeometry(.05, .5, 1, 28, 1, true).translate(0, -.5, 0);
+  HBPB.cone = new THREE.Mesh(geo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false, uniforms: { uA: { value: 0 }, uT: { value: 0 } },
+    vertexShader: 'varying float vY; varying vec2 vU; varying vec3 vN, vV; void main(){ vY = -position.y; vU = uv; vec4 mv = modelViewMatrix * vec4(position, 1.); vN = normalMatrix * normal; vV = -mv.xyz; gl_Position = projectionMatrix * mv; }',
+    fragmentShader: 'uniform float uA, uT; varying float vY; varying vec2 vU; varying vec3 vN, vV; float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }' +
+      ' void main(){ float e = pow(abs(dot(normalize(vN), normalize(vV))), 1.4); float a = uA * .5 * (1. - vY * .55) * e * smoothstep(0., .04, vY);' +
+      ' vec2 q = vec2(vU.x * 46., vY * 16. - uT * .7 + sin(vU.x * 40. + uT) * .3); float m = step(.94, h(floor(q))) * smoothstep(.45, .0, length(fract(q) - .5)) * e; a += uA * m * .9;' +
+      ' gl_FragColor = vec4(vec3(.72, .95, 1.) * a, a); }' }));
+  HBPB.cone.renderOrder = 6; HBPB.cone.frustumCulled = false;
+  { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 2, 64, 64, 62); gr.addColorStop(0, 'rgba(235,252,255,.95)'); gr.addColorStop(.35, 'rgba(160,240,255,.55)'); gr.addColorStop(.62, 'rgba(90,220,255,.18)'); gr.addColorStop(.8, 'rgba(90,220,255,.38)'); gr.addColorStop(.86, 'rgba(90,220,255,.0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+    HBPB.spot = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3 })); HBPB.spot.renderOrder = 5; }
+  try { if (typeof xrMat === 'function') { HBPB.xm = xrMat(typeof GOGC !== 'undefined' ? GOGC.pick : [.2, .9, 1.05], 0); HBPB.xm.uniforms = Object.assign({}, HBPB.xm.uniforms, { uK: { value: 0 } }); } } catch (e) { HBPB.xm = null; }
+  HBPB.dummy = new THREE.Mesh(new THREE.BoxGeometry(.01, .01, .01), HBPB.xm || HBPB.spot.material); }
+/* the x-ray twin of the thing (its own meshes, the goggles' x-ray material, through the ground) -- made when he starts pointing, dropped after */
+function hbPBTwin(o) { if (!HBPB.xm || !o || !o.traverse) return null; const g = new THREE.Group(); g.matrixAutoUpdate = false; const L = [];
+  o.updateMatrixWorld(true); o.traverse(m => { if (!m.isMesh || !m.geometry) return; const t = new THREE.Mesh(m.geometry, HBPB.xm); t.matrixAutoUpdate = false; t.frustumCulled = false; t.renderOrder = 7; t.userData.src = m; g.add(t); L.push(t); });
+  if (!L.length) return null; scene.add(g); return g; }
+function hbPBDrop() { if (HBPB.twin) { scene.remove(HBPB.twin); HBPB.twin = null; } }
+const _pbA = new THREE.Vector3(), _pbB = new THREE.Vector3(), _pbY = new THREE.Vector3(0, -1, 0);
+function hbPBTick(dt) { const A = HBH.active, B = HB.bones, pointing = !!(A && A.pb);
+  if (pointing) { A.bt += dt; const u = A.bt, flick = u < .12 ? u / .12 : (u > .32 && u < .44) || (u > .62 && u < .74) ? .05 : 1; HBPB.k = flick; HBPB.fade = 1; }   /* (snap, flick-flick, hold) */
+  else { HBPB.fade = Math.max(0, HBPB.fade - dt / .6); HBPB.k = HBPB.fade; if (HBPB.k <= 0) hbPBDrop(); }
+  const on = HBPB.k > .001 && HBPB.tgt; HBPB.cone.visible = HBPB.spot.visible = !!on; if (HB.beam) HB.beam.visible = HB.light && !on; if (!on) return;
+  const E = B.eye.getWorldPosition(_pbA), T = HBPB.tgt, d = _pbB.subVectors(T, E), len = d.length(); HBPB.cone.position.copy(E); HBPB.cone.quaternion.setFromUnitVectors(_pbY, d.multiplyScalar(1 / Math.max(len, 1e-3))); HBPB.cone.scale.set(Math.max(.6, len * .16), len, Math.max(.6, len * .16));
+  HBPB.cone.material.uniforms.uA.value = HBPB.k; HBPB.cone.material.uniforms.uT.value = HB.t;
+  const gy = groundUnder(T.x, T.z, E.y), pul = 1 + .12 * Math.sin(HB.t * 2.2); HBPB.spot.position.set(T.x, gy + .04, T.z); HBPB.spot.scale.set(2.2 * pul, 1, 2.2 * pul); HBPB.spot.material.opacity = HBPB.k * (.75 + .25 * Math.sin(HB.t * 2.2));
+  if (HB.lit) HB.lit.visible = false;
+  if (HBPB.twin) { for (const t of HBPB.twin.children) { t.userData.src.updateWorldMatrix(true, false); t.matrix.copy(t.userData.src.matrixWorld); t.matrixWorld.copy(t.matrix); } if (HBPB.xm) HBPB.xm.uniforms.uK.value = HBPB.k; } }
 // ---- THE HINTS: he flies BETWEEN her and the camera (off to one side, never over her), turns to face HER, shows the icon on both screens (the BACK one
 // faces the camera), the screen RIMS pulse cyan, a beep (an event); he points at it; holds HBH.hold s or until she puts the goggles on (= USED: that
 // thing is never hinted again), then back to following. The same thing again only after HBH.again s. Switch: ROBOT HINTS.
 const HBH = { on: (() => { try { return localStorage.getItem('jax.hbhint') !== '0'; } catch (e) { return true; } })(), r: 25, hold: 3, again: 30, active: null, scanT: 0, seen: new Map(), used: new Set(), n: 0 };
 function hbHintTick(dt) { const A = HBH.active;
-  if (A) { A.t -= dt; const gog = typeof GOG !== 'undefined' && GOG.on; if (gog) HBH.used.add(A.o); if (A.t <= 0 || gog || !A.o.parent) { HBH.active = null; HBM.until = 0; HBM.pri = 0; return; }
+  if (A) { A.t -= dt; const gog = typeof GOG !== 'undefined' && GOG.on; if (gog) HBH.used.add(A.o); const there = A.pb && Math.hypot(player.pos.x - A.p.x, player.pos.z - A.p.z) < HBPB.near; if (there) HBH.used.add(A.o); if (A.pb) HBPB.tgt.copy(A.p);
+    if (A.t <= 0 || gog || there || !A.o.parent) { HBH.active = null; HBM.until = 0; HBM.pri = 0; return; }
     HBM.ptgt.copy(A.p); HBM.hasP = true; HB.face = 'hint_' + A.kind; HBM.face = HB.face; HBM.until = HB.t + .5; HBM.pri = 6; return; }
   if (!HBH.on || HB.dock || HBM.dazedT > 0 || (HBH.scanT -= dt) > 0) return; HBH.scanT = .5;
-  for (const k in HB_HINTS) { const f = HB_HINTS[k].find(player); if (!f) continue; HBH.active = { kind: k, p: f.p, o: f.o, t: HBH.hold }; HBH.seen.set(f.o, HB.t); HBH.n++; HBM.insp = null;
+  for (const k in HB_HINTS) { const f = HB_HINTS[k].find(player); if (!f) continue; const pb = HBPB.on && !!HBPB.cone; HBH.active = { kind: k, p: f.p, o: f.o, t: pb ? HBPB.hold : HBH.hold, pb, bt: 0 };
+    if (pb) { hbPBDrop(); HBPB.tgt = (HBPB.tv = HBPB.tv || new THREE.Vector3()).copy(f.p); HBPB.twin = hbPBTwin(f.o); } HBH.seen.set(f.o, HB.t); HBH.n++; HBM.insp = null;
     HBM.since = -9; HBM.until = 0; HBM.pri = 0; hbMood('hint_' + k, 6, HBH.hold, true); return; } }
 // ---- the state face (every .25 s) + the inspect drift
 function hbState(dt) { const P = player; if (HBM.dazedT > 0 || HBH.active) return; let nE = 0, best = 15 * 15; HBM.hasP = false;
@@ -270,7 +310,7 @@ function hbTick(dt) { const X = HB.ext; if (!HB.on && !X && !HB.sum) { if (!HB.g
   // (pass 3) the mood (her / the world, 4 x a second), the dazed timer, the knock's tumble (a damped spring back upright on his thruster), the gestures
   if (HB.dock) { const d = HB.home.distanceTo(_hbA.set(player.pos.x, player.pos.y + 1.25, player.pos.z)); if (d < .9 || HB.foldT > 0) HB.foldT += dt / .42; HB.face = 'happy';
     if (HB.foldT >= 1) { HB.sum = false; HB.dock = false; HB.foldT = 0; HB.home = null; HB.vel = null; HB.g.visible = false; HB.pool.visible = false; HB.lit.visible = false; try { sfxSet('clang', .45, 1.2, 1.35); } catch (e) {} hbSumUI(); return; } }
-  { const f = HB.foldT, e = f * f * (3 - 2 * f); HB.g.scale.setScalar(HB.scale * (1 - .92 * e)); } if (!X) hbHintTick(dt); if (!X && (HBM.stT -= dt) <= 0) { HBM.stT = .25; hbState(dt); } if (HBM.dazedT > 0) HBM.dazedT -= dt;
+  { const f = HB.foldT, e = f * f * (3 - 2 * f); HB.g.scale.setScalar(HB.scale * (1 - .92 * e)); } if (!X) hbHintTick(dt); if (HBPB.cone) hbPBTick(dt); if (!X && (HBM.stT -= dt) <= 0) { HBM.stT = .25; hbState(dt); } if (HBM.dazedT > 0) HBM.dazedT -= dt;
   if (!HBM.init) { HBM.init = true; hbGestureTargets(HB.face, t, HBM.gx); } if (HB.dock) HB.face = 'scared'; hbGestureStep(dt); const GX = HBM.gx;   /* (the fold: the cower pose = arms + claws pulled in) */
   { const S = HBM.spin, T = HBM.tilt; S.x += (-38 * T.x - 5 * S.x) * Math.min(dt, .05); S.z += (-38 * T.z - 5 * S.z) * Math.min(dt, .05); T.x += S.x * dt; T.z += S.z * dt; HB.yaw += S.y * dt; S.y *= Math.exp(-2 * dt); }
   // the hover: a bob + a lazy sway, facing its yaw
@@ -297,7 +337,7 @@ function hbTick(dt) { const X = HB.ext; if (!HB.on && !X && !HB.sum) { if (!HB.g
   if ((HB_ANIM.has(HB.face) || HB.face.startsWith('hint_')) && (HB.faceT = (HB.faceT || 0) - dt) <= 0) { HB.faceT = .125; hbFaceStrip(t); }   /* the animated faces, ~8 Hz, the strip only */
   HB.g.updateMatrixWorld(true); const rp = B.root.getWorldPosition(_hbV), gy = groundUnder(rp.x, rp.z, rp.y); HB.pool.position.set(rp.x, gy + .03, rp.z); const hgt = Math.max(.2, rp.y - gy); HB.pool.scale.setScalar(.7 + hgt * .35); HB.pool.material.opacity = clamp(1.1 - hgt * .35, .15, .9) * (.75 + .25 * Math.sin(t * 9));
   // the head light's pool: where the eye's cone meets the ground (stretched along it, fading with range)
-  if (HB.light) { const E = B.eye.getWorldPosition(_hbT), A = HB.aim.getWorldPosition(_hbW).sub(E); let ok = A.y < -.05;
+  if (HBPB.k > .001 && HBPB.tgt) HB.lit.visible = false; else if (HB.light) { const E = B.eye.getWorldPosition(_hbT), A = HB.aim.getWorldPosition(_hbW).sub(E); let ok = A.y < -.05;
     if (ok) { let g = groundUnder(E.x, E.z, E.y), k = (g - E.y) / A.y; const hx = E.x + A.x * k, hz = E.z + A.z * k; g = groundUnder(hx, hz, E.y); k = (g - E.y) / A.y; ok = k > 0 && k < 3.2;
       if (ok) { const d = A.length() * k, hor = Math.hypot(A.x, A.z) || 1, str = clamp(A.length() / Math.max(.2, -A.y), 1, 2.6); HB.lit.position.set(E.x + A.x * k, g + .035, E.z + A.z * k); HB.lit.rotation.set(0, Math.atan2(A.x, A.z), 0);
         const w = .55 + d * .32; HB.lit.scale.set(w, 1, w * str); HB.lit.material.opacity = clamp(1.25 - d * .16, .2, 1) * (.75 + .25 * (TIME.f || 0)); } }
@@ -318,6 +358,7 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const row = (lbl, 
   row('HELPER ROBOT (DEV: follows her)', () => HB.on ? 'ON' : 'OFF', () => { HB.on = !HB.on; try { localStorage.setItem('jax.hbdev', HB.on ? '1' : '0'); } catch (e) {} HB.home = null; });
   row('ROBOT HEAD LIGHT', () => HB.light ? 'ON (spot + beam)' : 'OFF', () => { HB.light = !HB.light; try { localStorage.setItem('jax.hblight', HB.light ? '1' : '0'); } catch (e) {} hbLight(); });
   row('ROBOT FACE', () => HBM.auto ? 'AUTO (reacts)' : HB.face.toUpperCase(), () => { if (HBM.auto) { HBM.auto = false; HB.face = HB_FACES[0]; } else { const i = HB_FACES.indexOf(HB.face) + 1; if (i >= HB_FACES.length) HBM.auto = true; else HB.face = HB_FACES[i]; } hbFaceStrip(HB.t); });
+  row('ROBOT POINT BEAM', () => HBPB.on ? 'ON (high beam + x-ray outline)' : 'OFF', () => { HBPB.on = !HBPB.on; try { localStorage.setItem('jax.hbpb', HBPB.on ? '1' : '0'); } catch (e) {} });
   row('ROBOT HINTS', () => HBH.on ? 'ON (x-ray: hidden caches near her)' : 'OFF', () => { HBH.on = !HBH.on; try { localStorage.setItem('jax.hbhint', HBH.on ? '1' : '0'); } catch (e) {} if (!HBH.on) HBH.active = null; });
   if (typeof perfStep === 'function') perfStep('ROBOT GLOW GAIN (x his keys: match hers)', () => HB.glowGain, v => { HB.glowGain = v; try { localStorage.setItem('jax.hbglow', v); } catch (e) {} }, .1, .5, 5, v => 'x' + (+v).toFixed(1));
   if (typeof perfStep === 'function') perfStep('HELPER ROBOT SCALE', () => HB.scale, v => { HB.scale = v; try { localStorage.setItem('jax.hbscale', v); } catch (e) {} }, .02, .5, 1.3, v => (+v).toFixed(2) + 'x'); }, 0);
