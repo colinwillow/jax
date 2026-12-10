@@ -438,9 +438,9 @@ const VO = { on: (() => { try { return localStorage.getItem('jax.vo') !== 'old';
   ann: { first: 1, double: 1, triple: 1, multi: 1, spree: 1, shatter: 1, revenge: 1, ready: 1, go: 1, fight: 1, win: 2, lose: 2, last: 2, rb_start: 1, rb_wave: 2, rb_clear: 2,
     rb_boss: 2, rb_over: 1, rar_common: 1, rar_rare: 1, rar_vrare: 1, rar_import: 1, rar_exotic: 1, rar_bm: 1, lvlup: 2, choose: 3 } };
 const VO_HERO = { cyanb: 'cy', cyanrobe: 'cy', cyan: 'cy', cyber: 'cy', cyber2: 'cy', cyber3: 'cy', cyberx: 'cy', cyber4: 'ye', peaches: 'pe', pink: 'pk', pink2: 'pk',
-  hero_new: 'gr', moussa: 'mo', relic: 're', r0h4: 'r0', robot: 'rh', roach: 'ro', stretch: 'st', rodeo: 'rd' };
+  hero_new: 'gr', moussa: 'mo', relic: 're', r0h4: 'r0', robot: 'rh', roach: 'ro', stretch: 'st', rodeo: 'rd', havoc: 'hv' };
 /* a hero's VO code whose lines don't exist yet: no fetches (no 404s), voicePlay falls back to his VOICES set (STRETCH: 'male'). Drop it from here when his files land. */
-const VO_PENDING = new Set(['st', 'rd']); /* (Dec 10) RODEO: no lines yet -> her VOICES set (peaches) */
+const VO_PENDING = new Set(['st', 'rd', 'hv']); /* (Dec 10) RODEO, HAVOC: no lines yet -> their VOICES sets (peaches, yellow) */
 /* per-hero pool sizes where a hero has more lines than VO.hero (1101: CYAN's quip set) */
 const VO_HCNT = { cy: { kill: 9, spawn: 4, taunt: 12, hurt: 5, revive: 2, pickup: 3 } };
 /* slot -> [doc slot, effort index (1-based) or 0 = any, rate x, vol x] */
