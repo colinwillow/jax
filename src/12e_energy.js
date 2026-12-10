@@ -93,7 +93,7 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const save = () =>
 // sweep from her BACK round to the front (+ a burst off her back) over SHD.inT s, LOWER the reverse; each block = a RIPPLE ring spreading over the shell from
 // the hit side (4 slots) + a deflect spark + a 'thwum'. HUD: a thin meter under the health bar. Perf PLAYER & MOVES: HOLD SHIELD, + MAX / REGEN DELAY / REGEN
 // RATE / BREAK COOLDOWN.
-const SHD = { on: (() => { try { return localStorage.getItem('jax.hshield') !== '0'; } catch (e) { return true; } })(), max: 8, delay: 2, rate: 3, breakCd: 1.5, raiseT: .22, inT: .25, push: .045,
+const SHD = { on: (() => { try { return localStorage.getItem('jax.hshield') !== '0'; } catch (e) { return true; } })(), air: (() => { try { const v = localStorage.getItem('jax.hshieldAir'); return v === 'ON' || v === 'JETS' ? v : 'OFF'; } catch (e) { return 'OFF'; } })(), max: 8, delay: 2, rate: 3, breakCd: 1.5, raiseT: .22, inT: .25, push: .045,
   up: false, k: 0, cur: 8, holdT: 0, lock: false, breakT: 0, hitT: -99, blocks: 0, breaks: 0, shells: [], built: null, mat: null, slot: 0, vel: new THREE.Vector3(), kd0: null, bar: null };
 try { const g = k => parseFloat(localStorage.getItem('jax.hshield.' + k)); for (const k of ['max', 'delay', 'rate', 'breakCd']) { const v = g(k); if (v > 0) SHD[k] = v; } SHD.cur = SHD.max; } catch (e) {}
 function shdMat() { if (SHD.mat) return SHD.mat; const U = { uT: { value: 0 }, uK: { value: 0 }, uRev: { value: 0 }, uPush: { value: SHD.push }, uCol: { value: new THREE.Color(.35, 1.6, 2.1) },
@@ -136,7 +136,12 @@ function shTick(dt) { const P = player, R = pads.R; if (!SHD.on || selecting || 
   const busy = input.firing || input.aiming || !!P.mel || (P.swingT < .3) || (typeof RKT !== 'undefined' && RKT.c > 0) || (typeof QN !== 'undefined' && QN.held) || P.throwT < .3 || P.kd || P.down;
   const still = R.id !== null && (R.max || 0) < .3 && Math.hypot(R.x, R.y) < .2;   /* (06: past .25 the classic stick already aims) */
   if (R.id === null) SHD.lock = SHD.breakT > 0; if (busy && SHD.up) { SHD.up = false; SHD.lock = true; try { sfxSet('whoosh', .2, 1.6, 1.8); } catch (e) {} }   /* fire / melee / charge / throw: it dissipates */
-  SHD.holdT = still && !busy && !shdNear() && !SHD.lock && SHD.breakT <= 0 && SHD.cur > .5 ? SHD.holdT + dt : 0;
+  /* (his, Dec 10: 'you shouldn't be able to use your shield in the air -- otherwise you're just flying around always using shield ... not sold either way')
+     SHIELD IN AIR (perf CONTROLS): OFF (default) = never while airborne (a still thumb in the air does what it did before the shield); JETS OFF = plain jumps /
+     falls yes, never while the jetpack thrusts / hovers or the jet feet hover; ON = anywhere. Raised on the ground and then airborne = it drops. */
+  const airOK = P.grounded || SHD.air === 'ON' || (SHD.air === 'JETS' && !(typeof JET !== 'undefined' && JET.on) && !P.jetHov && !P.hoverOn);
+  if (!airOK && SHD.up) SHD.up = false;
+  SHD.holdT = still && !busy && airOK && !shdNear() && !SHD.lock && SHD.breakT <= 0 && SHD.cur > .5 ? SHD.holdT + dt : 0;
   if (!SHD.up && SHD.holdT >= SHD.raiseT) { SHD.up = true; try { const b = shdBack(new THREE.Vector3()); for (let q = 0; q < 14; q++) spark(b, new THREE.Vector3(rand(-1.5, 1.5) - Math.sin(P.yaw) * 2, rand(.5, 3), rand(-1.5, 1.5) - Math.cos(P.yaw) * 2), rand(.3, .5), rand(.05, .1), 8, [.7, 1.9, 2.4], { drag: 2 }); sfxSet('plasma', .28, 1.5, 1.6); } catch (e) {} }
   if (SHD.up && (R.id === null || !still)) SHD.up = false;
   // the meter: refills SHD.delay s after the last hit (x2 while lowered)
@@ -157,6 +162,8 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SHD.on = !SHD.on; try { localStorage.setItem('jax.hshield', SHD.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b);
   if (typeof perfStep === 'function') for (const [k, lbl, st, lo, hi] of [['max', 'HOLD SHIELD MAX (damage it takes)', 1, 2, 30], ['delay', 'HOLD SHIELD REGEN DELAY (s)', .25, .25, 8], ['rate', 'HOLD SHIELD REGEN RATE (/s)', .5, .5, 15], ['breakCd', 'HOLD SHIELD BREAK COOLDOWN (s)', .25, .25, 6]])
     perfStep(lbl, () => SHD[k], v => { SHD[k] = v; if (k === 'max') SHD.cur = Math.min(SHD.cur, v); try { localStorage.setItem('jax.hshield.' + k, v); } catch (e) {} }, st, lo, hi, v => (+v).toFixed(2).replace(/\.?0+$/, ''));
+  { const c = document.createElement('button'), lc = () => c.textContent = 'SHIELD IN AIR: ' + (SHD.air === 'OFF' ? 'OFF (ground only)' : SHD.air === 'JETS' ? 'JETS OFF (jumps / falls yes, never on the jets)' : 'ON (anywhere)'); lc();
+    c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SHD.air = SHD.air === 'OFF' ? 'JETS' : SHD.air === 'JETS' ? 'ON' : 'OFF'; try { localStorage.setItem('jax.hshieldAir', SHD.air); } catch (er) {} lc(); }); perfRow('CONTROLS', c); }
   if (window.JAX) window.JAX.hshield = { SHD, block: shBlock }; }, 0);
 
 // (his, on 1491: 'she should have a specific pose ... if she's just stationary ... like she's using the force') THE SHIELD POSE: shield up + standing still (under
