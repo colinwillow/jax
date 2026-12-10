@@ -374,3 +374,11 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
   - Any scroll offset is zeroed (the TOP case). The HUD keeps the safe-area insets for its buttons only.
   - Perf DEBUG line: 'canvas WxH at y N . window . lvh . gap top N / bottom N px . resizes'.
 - manifest.webmanifest: "display" fullscreen -> standalone (what iOS actually runs; fullscreen isn't honoured there and falls back), plus "display_override": ["fullscreen", "standalone"] so Android Chrome keeps fullscreen.
+- v3, APP FILL (his 1538: a ~59.7 pt band at the bottom of the LOADING / select screens = safe-area-inset-top). This is the WebKit standalone bug: on some launches the layout viewport (innerHeight, 100vh / 100lvh / 100 %, fixed bottom:0) is SHORT by the status-bar inset. 1519's poll could not see it, because innerHeight / lvh themselves were the short numbers.
+  - An inline head script (index.html, before anything else) sizes the app from the SCREEN in a home-screen app: --appW / --appH from screen.width / height, orientation-aware, plus class appfill on html. It runs only when innerWidth matches the screen width, so an iPad split window is left alone.
+  - html / body / #load / #select / the game canvas use them (CSS !important).
+  - Re-fit on resize / orientationchange / pageshow / load / visible, and every 250 ms for 6 s.
+  - In-game: renderer.setSize (every caller: boot, the dynamic resolution) and camera.setViewOffset (title framing / lens shift / cine) were fed innerWidth / innerHeight. Both are wrapped to the app's real size while it's on; setViewOffset re-sets the camera ASPECT every frame, which undid the first try.
+  - The core bar's bottom uses the app height.
+  - Perf DEBUG line: canvas + gap top / bottom, innerH, screen WxH, vvH, lvh, env top / bottom, appH (fits N), home-screen / browser.
+  - Headless, home-screen forced, the viewport stuck 47 px short of an 844 screen: #load 844, html 844, canvas 844 at y 0, aspect .462 = 390 / 844, 0 resizes (no thrash). Browser mode is unchanged (797). The 1519 launch scenarios (cold / resume / rotate / lock-unlock / scroll) all still OK.

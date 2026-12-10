@@ -10,6 +10,19 @@
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=747">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=747">
 <link rel="manifest" href="manifest.webmanifest">
+<script>/* APP FILL (his home-screen launches: a ~59 pt band at the bottom on the LOADING screen = the WebKit standalone bug where the layout viewport -- innerHeight,
+  100vh / 100lvh / 100%, fixed bottom:0 -- comes up short by safe-area-inset-top on some launches). In a home-screen app the app is sized from the SCREEN
+  (orientation-aware) instead: --appW / --appH on html + class appfill; html / body / #load / #select / the game canvas use them. Only when innerWidth matches
+  the screen's width (an iPad split / Stage Manager window is left alone). Re-fit on resize / rotation / pageshow / load / visible, + every 250 ms for 6 s. */
+(function () { var d = document.documentElement;
+  function sa() { try { return !!(navigator.standalone || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches); } catch (e) { return false; } }
+  function fit() { var sw = screen.width, sh = screen.height, p = matchMedia('(orientation: portrait)').matches, W = p ? Math.min(sw, sh) : Math.max(sw, sh), H = p ? Math.max(sw, sh) : Math.min(sw, sh), on = sa() && Math.abs(innerWidth - W) <= 2;
+    window.__APPFIT = { on: on, W: W, H: H, iw: innerWidth, ih: innerHeight, sw: sw, sh: sh, vh: window.visualViewport ? Math.round(visualViewport.height) : 0, sa: sa(), n: ((window.__APPFIT && window.__APPFIT.n) || 0) + 1 };
+    if (!on) { d.classList.remove('appfill'); return; } d.style.setProperty('--appW', W + 'px'); d.style.setProperty('--appH', H + 'px'); d.classList.add('appfill'); if (window.scrollX || window.scrollY) scrollTo(0, 0); }
+  window.__appFit = fit; fit();
+  ['resize', 'orientationchange', 'pageshow', 'load'].forEach(function (e) { addEventListener(e, function () { fit(); setTimeout(fit, 150); setTimeout(fit, 500); }); });
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { fit(); setTimeout(fit, 300); } });
+  var n = 0, iv = setInterval(function () { fit(); if (++n > 24) clearInterval(iv); }, 250); })();</script>
 <meta name="apple-mobile-web-app-title" content="CYANIDE">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0b0a14">
@@ -20,6 +33,10 @@
   html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0a14; touch-action: none;
     -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; }
   canvas { display: block; touch-action: none; }
+  /* APP FILL (the head script): a home-screen app sized from the SCREEN, not the (sometimes short) layout viewport */
+  html.appfill, html.appfill body { height: var(--appH) !important; min-height: var(--appH) !important; }
+  html.appfill #load, html.appfill #select { top: 0 !important; left: 0 !important; right: auto !important; bottom: auto !important; width: var(--appW) !important; height: var(--appH) !important; }
+  html.appfill canvas.maincv { position: fixed !important; left: 0 !important; top: 0 !important; width: var(--appW) !important; height: var(--appH) !important; }
   #build { position: fixed; left: calc(env(safe-area-inset-left) + 10px); top: calc(env(safe-area-inset-top) + 8px); color: #2ff; font: 800 12px/1 system-ui, sans-serif;
     letter-spacing: .06em; padding: 5px 9px; border-radius: 10px; background: rgba(0,0,0,.45); border: 1px solid rgba(40,255,255,.5); pointer-events: none; z-index: 5; }
   #xhair { position: fixed; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; z-index: 4; pointer-events: none; display: none;
@@ -917,7 +934,7 @@ window.loadArt = function (L) { var on = true; try { on = localStorage.getItem('
 window.loadArt(document.getElementById('load'));
 
 </script>
-<div id="build">BUILD 1544</div>
+<div id="build">BUILD 1545</div>
 <div id="hud"><button id="menu">MENU</button><button id="reset">REBUILD</button></div>
 <div id="time" aria-label="time of day">
   <div class="t" data-t="DAY"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg></div>
@@ -995,7 +1012,7 @@ window.loadArt(document.getElementById('load'));
 // one system each -- core, world, mega, fx, enemies, props, audio+input, player, select, combat, update). They are ONE module: fetched,
 // joined in this order, and run from a blob URL -- exactly the old main.js, no build step. Relative imports are made absolute (a blob has no
 // folder) and 'three' points at the same file the import map does, so every module shares one THREE. The syntax gate: tools/check.sh.
-const V = 'v=1544', PARTS = ['00_core', '00c_backdrop', '00d_skylife', '00b_gravity', '01_world', '01b_under', '01c_sewer', '02_mega', '02b_voxel', '02c_rapier', '03_fx', '03b_warp', '03c_ring', '03c_accent', '03d_faction', '03d_arrival', '03e_cosmetic', '03f_account', '04_enemies', '04b_flyer', '05_props', '05i_barrel', '05j_spider', '05b_crane_look', '05c_crane_play', '05d_hive', '05k_shaft', '05e_cubezone', '05f_centipede', '05g_loot', '05k_beacon', '05h_puzzle', '05l_mount', '05m_bike', '05q_jet', '05v_jetsnd', '05n_rubik', '05o_secbeacon', '05p_robugs', '05r_arms', '05s_boombox', '05t_gridpow', '05u_freighter', '05w_helperbot', '05x_puck', '06_audio_input', '07_player', '07b_wallrun', '07c_grind', '07d_cosacc', '07e_cover', '08_select', '08b_locker', '08e_chamber', '08c_cine', '08d_score', '09_combat', '09b_smash', '09b_chunks', '09c_throw', '09d_combo', '09e_emp', '09f_mwpn', '09g_wmel', '09f_scope', '09h_reload', '09i_gripedit', '10_update', '10b_weather', '10c_goggles', '10d_music', '11_net', '11b_map', '12_bots', '12b_hitfx', '12c_celebrate', '12d_sling', '12c_drone', '12e_energy', '12f_prof'];
+const V = 'v=1545', PARTS = ['00_core', '00c_backdrop', '00d_skylife', '00b_gravity', '01_world', '01b_under', '01c_sewer', '02_mega', '02b_voxel', '02c_rapier', '03_fx', '03b_warp', '03c_ring', '03c_accent', '03d_faction', '03d_arrival', '03e_cosmetic', '03f_account', '04_enemies', '04b_flyer', '05_props', '05i_barrel', '05j_spider', '05b_crane_look', '05c_crane_play', '05d_hive', '05k_shaft', '05e_cubezone', '05f_centipede', '05g_loot', '05k_beacon', '05h_puzzle', '05l_mount', '05m_bike', '05q_jet', '05v_jetsnd', '05n_rubik', '05o_secbeacon', '05p_robugs', '05r_arms', '05s_boombox', '05t_gridpow', '05u_freighter', '05w_helperbot', '05x_puck', '06_audio_input', '07_player', '07b_wallrun', '07c_grind', '07d_cosacc', '07e_cover', '08_select', '08b_locker', '08e_chamber', '08c_cine', '08d_score', '09_combat', '09b_smash', '09b_chunks', '09c_throw', '09d_combo', '09e_emp', '09f_mwpn', '09g_wmel', '09f_scope', '09h_reload', '09i_gripedit', '10_update', '10b_weather', '10c_goggles', '10d_music', '11_net', '11b_map', '12_bots', '12b_hitfx', '12c_celebrate', '12d_sling', '12c_drone', '12e_energy', '12f_prof'];
 const base = new URL('./', location.href).href;
 { /* HIS STANDARD (v3 = his export of build 518, his phone). Seeded before the parts read them: a switch never set takes it; a switch still holding the
      value the LAST standard seeded (jax.stdvals) moves to the new one; a switch he changed himself is left alone. Left out: (MELEE STYLE now IN: SMASH, his 550 ask)
