@@ -61,5 +61,25 @@
     "voice_id": "q1h5HGdnfVxp4TXTJRNN",
     "stability": 0.5,
     "fx": "insect"
+  },
+  "rd": {
+    "name": "Allison - Cowgirl with a Southern Accent (Voice Library): RODEO, the twangy, playful Daisy-Duke cowgirl",
+    "voice_id": "FNhoq0qHG3T8YOWzBtd6",
+    "stability": 0.5,
+    "energy": true,
+    "tag": "Southern drawl, twangy, playful"
+  },
+  "hv": {
+    "name": "Juliet - Dark Villain Character (Voice Library): HAVOC, armoured + masked -- cool, clipped, menacing (no energy tags: she never shouts)",
+    "voice_id": "Zcmn5ok6KSaf2Tikziif",
+    "stability": 0.5,
+    "tag": "cold, clipped, menacing"
+  },
+  "bg": {
+    "name": "Lulu Lolipop - High-Pitched and Bubbly (Voice Library): BUG, the bubbly bee-girl",
+    "voice_id": "ocZQ262SsZb9RIxcQBOj",
+    "stability": 0.5,
+    "energy": true,
+    "tag": "bubbly, buzzy"
   }
 }

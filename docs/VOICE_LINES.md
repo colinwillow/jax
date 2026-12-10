@@ -403,6 +403,108 @@ Wiring in step 2: a hero's def gets `vo: '<key>'`. `voicePlay` looks for `vo_<ke
 | `vo_ro_effort_2` | SFX: "aggressive mandible snap" | ~0.3 s |
 | `vo_ro_effort_3` | SFX: "wing buzz burst" | ~0.35 s |
 
+### 2.11 RODEO (`rd`), the cowgirl (voice: Allison, Voice Library, a young Southern cowgirl; Colin: "a Southern belle / Daisy-Duke cowgirl, twangy, playful, confident, a Yeehaw for sure")
+Per-hero pools (06 `VO_HCNT`): kill 7, spawn 4, taunt 6. She never says her own name or speaks in the third person.
+
+| id | text / prompt | delivery |
+|---|---|---|
+| `vo_rd_kill_1` | Yeehaw! | whooping holler, ~0.6 s |
+| `vo_rd_kill_2` | Yee-haw, that's a bullseye! | delighted, ~1.3 s |
+| `vo_rd_kill_3` | Wrangled ya! | sassy, ~0.6 s |
+| `vo_rd_kill_4` | Down ya go, sugar. | sweet and sly, ~0.9 s |
+| `vo_rd_kill_5` | Well, butter my biscuit! | tickled, ~1.1 s |
+| `vo_rd_kill_6` | Hogtied and done. | proud, ~0.9 s |
+| `vo_rd_kill_7` | Shoulda stayed in the barn! | teasing, ~1.1 s |
+| `vo_rd_death_1` | Aw, shoot—! | cut off, ~0.6 s |
+| `vo_rd_death_2` | Thrown clean off my horse… | fading, wry, ~1.3 s |
+| `vo_rd_death_3` | [groans] Dang it… | pained, ~0.9 s |
+| `vo_rd_spawn_1` | Giddy up! | bright holler, ~0.6 s |
+| `vo_rd_spawn_2` | Saddle up, partner! | confident, ~0.9 s |
+| `vo_rd_spawn_3` | Ride 'em out! | rallying, ~0.7 s |
+| `vo_rd_spawn_4` | Let's wrangle 'em up! | eager, ~0.9 s |
+| `vo_rd_taunt_1` | Hold yer horses! | playful, ~0.8 s |
+| `vo_rd_taunt_2` | That's a heap o' trouble, darlin'. | sly drawl, ~1.4 s |
+| `vo_rd_taunt_3` | Well, bless your heart. | sugary-mean, ~1.1 s |
+| `vo_rd_taunt_4` | [laughs] Too slow, cowpoke! | playful, ~1.2 s |
+| `vo_rd_taunt_5` | This town ain't big enough for the both of us. | mock-serious, ~2.0 s |
+| `vo_rd_taunt_6` | Y'all ain't ready for me. | confident, ~1.1 s |
+| `vo_rd_hurt_1` | Ow, dang! | sharp, ~0.4 s |
+| `vo_rd_hurt_2` | Yowch! | quick, ~0.3 s |
+| `vo_rd_hurt_3` | Whoa there! | startled, ~0.5 s |
+| `vo_rd_revive_1` | Much obliged, partner! | warm, ~0.9 s |
+| `vo_rd_pickup_1` | Well, ain't that a treat! | tickled, ~1.0 s |
+| `vo_rd_effort_1` | Hyah! | jump, ~0.25 s |
+| `vo_rd_effort_2` | Yah! | attack, ~0.3 s |
+| `vo_rd_effort_3` | Whoo! | double jump, ~0.3 s |
+
+### 2.12 HAVOC (`hv`), the armoured, masked heroine (voice: Juliet, Voice Library, dark villain; cool, clipped, menacing tactical lines, never cute, never shouting)
+Per-hero pools (06 `VO_HCNT`): kill 7, spawn 4, taunt 6. She never says her own name or speaks in the third person.
+
+| id | text / prompt | delivery |
+|---|---|---|
+| `vo_hv_kill_1` | Target down. | flat, clipped, ~0.7 s |
+| `vo_hv_kill_2` | Eliminated. | cold, ~0.7 s |
+| `vo_hv_kill_3` | Clean. | quiet, ~0.5 s |
+| `vo_hv_kill_4` | You were never a threat. | cold contempt, ~1.2 s |
+| `vo_hv_kill_5` | Next. | bored, ~0.4 s |
+| `vo_hv_kill_6` | Kill confirmed. | clipped report, ~0.8 s |
+| `vo_hv_kill_7` | Stay down. | low, menacing, ~0.6 s |
+| `vo_hv_death_1` | Compromised… | strained, ~1.0 s |
+| `vo_hv_death_2` | Not… finished. | pained, defiant, ~1.0 s |
+| `vo_hv_death_3` | [grunts] Armor's breached. | pained, ~1.0 s |
+| `vo_hv_spawn_1` | Weapons hot. | calm, ready, ~0.7 s |
+| `vo_hv_spawn_2` | Moving in. | low, focused, ~0.6 s |
+| `vo_hv_spawn_3` | Online. Hunting. | cold, ~0.9 s |
+| `vo_hv_spawn_4` | Let's make this quick. | cool, ~0.9 s |
+| `vo_hv_taunt_1` | Run. It won't help. | menacing, slow, ~1.2 s |
+| `vo_hv_taunt_2` | I see you. | whisper-cold, ~0.6 s |
+| `vo_hv_taunt_3` | You're outmatched. | flat, ~0.8 s |
+| `vo_hv_taunt_4` | Fear is the right call. | quiet menace, ~1.1 s |
+| `vo_hv_taunt_5` | Is that all? | unimpressed, ~0.7 s |
+| `vo_hv_taunt_6` | Pathetic. | disdainful, ~0.6 s |
+| `vo_hv_hurt_1` | Tch. | sharp, irritated, ~0.3 s |
+| `vo_hv_hurt_2` | Hit. | clipped report, ~0.3 s |
+| `vo_hv_hurt_3` | Ngh. | short grunt, ~0.3 s |
+| `vo_hv_revive_1` | Back in it. Thanks. | curt, ~0.9 s |
+| `vo_hv_pickup_1` | Useful. | cool, ~0.5 s |
+| `vo_hv_effort_1` | Hup. | jump, ~0.25 s |
+| `vo_hv_effort_2` | Hah! | attack, ~0.3 s |
+| `vo_hv_effort_3` | Hngh. | double jump, ~0.3 s |
+
+### 2.13 BUG (`bg`), the bee-girl (voice: Lulu Lolipop, Voice Library, high-pitched and bubbly; buzzy, little bee puns)
+Per-hero pools (06 `VO_HCNT`): kill 7, spawn 4, taunt 6. She never says her own name or speaks in the third person.
+
+| id | text / prompt | delivery |
+|---|---|---|
+| `vo_bg_kill_1` | Buzz off! | cheeky, ~0.6 s |
+| `vo_bg_kill_2` | Bee-utiful! | delighted, ~0.7 s |
+| `vo_bg_kill_3` | That stings, huh? | teasing, ~0.9 s |
+| `vo_bg_kill_4` | Un-bee-lievable! | gleeful, ~0.9 s |
+| `vo_bg_kill_5` | That's how I bee! | bouncy, ~0.9 s |
+| `vo_bg_kill_6` | Bzzzt! Gotcha! | buzzy, ~0.9 s |
+| `vo_bg_kill_7` | Sweet as honey! | sing-song, ~0.9 s |
+| `vo_bg_death_1` | Bzz… ow… | fading, ~0.9 s |
+| `vo_bg_death_2` | My wings—! | cut off, ~0.6 s |
+| `vo_bg_death_3` | Aww, bee-trayed… | pouty, fading, ~1.1 s |
+| `vo_bg_spawn_1` | Ready to bee-gin! | eager, ~0.9 s |
+| `vo_bg_spawn_2` | Let's buzz! | bright, ~0.6 s |
+| `vo_bg_spawn_3` | Time to bring the sting! | bold-cute, ~1.1 s |
+| `vo_bg_spawn_4` | Hive five, let's go! | bouncy, ~1.0 s |
+| `vo_bg_taunt_1` | Mind your own beeswax! | sassy, ~1.1 s |
+| `vo_bg_taunt_2` | [giggles] Bzz bzz! | playful, ~0.9 s |
+| `vo_bg_taunt_3` | I'm the bee's knees! | proud, ~1.0 s |
+| `vo_bg_taunt_4` | You're un-bee-lievably slow! | teasing, ~1.3 s |
+| `vo_bg_taunt_5` | Float like a butterfly, sting like me! | sing-song, ~1.7 s |
+| `vo_bg_taunt_6` | Catch me if you can! | playful, ~1.0 s |
+| `vo_bg_hurt_1` | Eek! | tiny squeak, ~0.3 s |
+| `vo_bg_hurt_2` | Ow, rude! | sharp, ~0.4 s |
+| `vo_bg_hurt_3` | Bzzt! | startled buzz, ~0.3 s |
+| `vo_bg_revive_1` | Thanks, honey! | sweet, ~0.7 s |
+| `vo_bg_pickup_1` | Ooh, sweet nectar! | delighted, ~0.9 s |
+| `vo_bg_effort_1` | Hup! | jump, ~0.25 s |
+| `vo_bg_effort_2` | Hah! | attack, ~0.3 s |
+| `vo_bg_effort_3` | Yip! | double jump, ~0.4 s |
+
 ---
 
 ## 3. Totals
@@ -694,6 +796,18 @@ How shooters pace it (Overwatch / Apex / Valorant): most kills get a tiny reacti
 | `vo_ro_t1_2` | SFX: "short mechanical insect chirr" | quiet, quick, under the breath, ~0.4 s |
 | `vo_ro_t1_3` | SFX: "quick hydraulic hiss, short" | quiet, quick, under the breath, ~0.4 s |
 | `vo_ro_t1_4` | SFX: "two fast mandible clicks" | quiet, quick, under the breath, ~0.4 s |
+| `vo_rd_t1_1` | Ha! | quiet, quick, under the breath, ~0.4 s |
+| `vo_rd_t1_2` | Woo! | quiet, quick, under the breath, ~0.4 s |
+| `vo_rd_t1_3` | Yup! | quiet, quick, under the breath, ~0.4 s |
+| `vo_rd_t1_4` | Easy! | quiet, quick, under the breath, ~0.4 s |
+| `vo_hv_t1_1` | Down. | quiet, quick, under the breath, ~0.4 s |
+| `vo_hv_t1_2` | Clean. | quiet, quick, under the breath, ~0.4 s |
+| `vo_hv_t1_3` | Done. | quiet, quick, under the breath, ~0.4 s |
+| `vo_hv_t1_4` | Next. | quiet, quick, under the breath, ~0.4 s |
+| `vo_bg_t1_1` | Bzz! | quiet, quick, under the breath, ~0.4 s |
+| `vo_bg_t1_2` | Hehe! | quiet, quick, under the breath, ~0.4 s |
+| `vo_bg_t1_3` | Yay! | quiet, quick, under the breath, ~0.4 s |
+| `vo_bg_t1_4` | Sweet! | quiet, quick, under the breath, ~0.4 s |
 
 ## 7. HOUSE STANDARD: energy + polish (Colin: "dry, no sound studio environment, no energy")
 - **Energy per line type** (tools/vo_eleven.py, voices with `"energy": true` in vo_voices.json; CYAN is on, other heroes get it on their next re-render):
