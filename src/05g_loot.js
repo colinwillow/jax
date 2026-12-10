@@ -576,10 +576,12 @@ function pwBullet(U, GN) { const on = PW.on, ks = Object.keys(on), lv = comboLv(
 // each impact is a real small blast (explode: carves blocks in PW.boomR, hurts what is in it, kicks the grid as a 'rocket' kind) + a punchy layered BOOM
 // (voice-capped: at most one full boom per PW.boomCd s, the rest a lighter pop, so the auto rifle cannot stack 12 at once), an orange shock RING facing the
 // camera and a burst of hot orange / magenta sparks
-function boomHit(p) { explode(p.clone(), PW.boomR, .6, .3, false, 'pop', null);
+/* (1544, his 1538 crash: explosive rounds held on the robot boss at full fire rate, screen recording) a FULL round blast at most every BLB.roundGap s; the
+   rounds between are cheap (03 BLAST BUDGET: same damage + carving, no warp / ring / ground fx) with 3 sparks and no shock ring */
+function boomHit(p) { const full = !BLB.on || clock - (PW.boomFx || -9) >= BLB.roundGap; if (full) PW.boomFx = clock; BLB.force = !full; try { explode(p.clone(), PW.boomR, .6, .3, false, 'pop', null); } finally { BLB.force = false; }
   const v = Math.max(.25, 1 - p.distanceTo(player.pos) / 40); if (clock - PW.boomT > PW.boomCd) { PW.boomT = clock; sfxSet('boom', .55 * v, 1.45, 1.9); } else sfxSet('pop', .35 * v, 1.1, 1.5);
-  for (let q = 0; q < 14; q++) spark(p, new THREE.Vector3(rand(-5, 5), rand(-1, 5), rand(-5, 5)), rand(.25, .45), rand(.12, .24), q % 4, q % 3 ? [2.4, .9, .2] : [2.2, .4, 1.6], { drag: 3, rise: -5 });
-  ringFx(p, { kind: 'shock', r: 1.5, T: .38, tint: [1.7, .85, .35], sparks: 8 }); } /* (build 449) the shared ring (03c), hot orange, facing the camera */
+  for (let q = 0; q < (full ? 14 : 3); q++) spark(p, new THREE.Vector3(rand(-5, 5), rand(-1, 5), rand(-5, 5)), rand(.25, .45), rand(.12, .24), q % 4, q % 3 ? [2.4, .9, .2] : [2.2, .4, 1.6], { drag: 3, rise: -5 });
+  if (full) ringFx(p, { kind: 'shock', r: 1.5, T: .38, tint: [1.7, .85, .35], sparks: 8 }); } /* (build 449) the shared ring (03c), hot orange, facing the camera */
 function lootHit(U, dir, hit) { // a powered bullet hit something: its colour bursts there; true = it flies on
   const p = U.m.position, c = U.col || COMBO.blue, lv = comboLv();
   for (let q = 0; q < 6 + lv * 2; q++) puff(p, new THREE.Vector3(rand(-4, 4), rand(-1, 4), rand(-4, 4)).addScaledVector(dir, -3), rand(.12, .25), .12, .02, 0xffffff, c, true, 1, 3);

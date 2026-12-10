@@ -246,8 +246,8 @@ function groundFx(p, kind, power = 1, R = 2.3) {
 /* (1543) BLAST BUDGET (his 1538 black box: died ~57 s after a GPU-loss restore, in a storm of 66+ blasts). The 3rd+ blast inside BLB.win s is CHEAP: its
    gameplay is whole (carving, damage, pushes, the barrels it lights, the sound) but no grid warp, no shock ring, no ground fx, a quarter of the puffs and few
    chips; and at most BLB.frame barrels go off in one frame (the rest wait a frame, so a chain can't fan out at once). Perf PERFORMANCE: BLAST BUDGET. */
-const BLB = { on: (() => { try { return localStorage.getItem('jax.blb') !== '0'; } catch (e) { return true; } })(), win: .25, full: 2, frame: 2, q: [], n: 0, cheap: 0 };
-function blbCheap() { const t = performance.now(), q = BLB.q; while (q.length && t - q[0] > BLB.win * 1000) q.shift(); const c = BLB.on && q.length >= BLB.full; q.push(t); BLB.n++; if (c) BLB.cheap++; return c; }
+const BLB = { on: (() => { try { return localStorage.getItem('jax.blb') !== '0'; } catch (e) { return true; } })(), win: .25, full: 2, frame: 2, force: false, roundGap: .2, q: [], n: 0, cheap: 0 };
+function blbCheap() { const t = performance.now(), q = BLB.q; while (q.length && t - q[0] > BLB.win * 1000) q.shift(); const c = BLB.on && (BLB.force || q.length >= BLB.full); q.push(t); BLB.n++; if (c) BLB.cheap++; return c; }
 setTimeout(() => { if (window.JAX) window.JAX.BLB = BLB; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'BLAST BUDGET: ' + (BLB.on ? 'ON (3rd+ blast in ' + BLB.win + ' s cheap: no warp / ring / ground fx, 1/4 puffs; ' + BLB.frame + ' barrels a frame; ' + BLB.cheap + ' of ' + BLB.n + ' cheap)' : 'OFF (every blast full)'); lb(); setInterval(lb, 2000);
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BLB.on = !BLB.on; lb(); try { localStorage.setItem('jax.blb', BLB.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
 function explode(p, R = 2.3, power = 1, launch = 1, knock = false, snd = 'boom', fx = null) { const cheap = blbCheap();
