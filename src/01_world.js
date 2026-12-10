@@ -1175,7 +1175,9 @@ function updateChunks() {
   const P = player, cs = CH.size;
   const pcx = Math.round(P.pos.x / cs), pcz = Math.round(P.pos.z / cs);
   // unload far ones
-  for (const [k, ch] of chunks) if (Math.hypot(ch.cx * cs - P.pos.x, ch.cz * cs - P.pos.z) > CH.unload) { const t0 = performance.now(); unloadChunk(ch); chunks.delete(k); if (typeof GENT !== 'undefined') { GENT.unl.push([Math.round(performance.now()), k, Math.round(performance.now() - t0)]); if (GENT.unl.length > 40) GENT.unl.shift(); } }
+  /* (1545, the stress run's 427 / 433 ms "Chunks" frames: a jet / bike / teleport left 5-9 chunks behind and ALL unloaded in one frame, 28-90 ms each, then
+     a new one built) at most ONE unload a frame, and a frame that unloaded builds nothing: a far chunk lingering a few frames costs nothing */
+  for (const [k, ch] of chunks) if (Math.hypot(ch.cx * cs - P.pos.x, ch.cz * cs - P.pos.z) > CH.unload) { const t0 = performance.now(); unloadChunk(ch); chunks.delete(k); if (typeof GENT !== 'undefined') { GENT.unl.push([Math.round(performance.now()), k, Math.round(performance.now() - t0)]); if (GENT.unl.length > 40) GENT.unl.shift(); } return; }
   // load the nearest missing one
   let best = null, bd = 1e9;
   for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) {
