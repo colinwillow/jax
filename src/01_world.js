@@ -296,7 +296,9 @@ console.log('[slice] arch gate', SL.tris, 'tris,', SL.draws, 'merged draws,', SL
 //         material (a handful of draws per street).
 const SW = { h: .09 };
 /* (1530) FLAT MAT FIX, read here too: the street kit is built at load, before FMF (below) exists */
+var FMREADY = false; const FMDEFER = []; /* (1538) see fmGeoMesh */
 function FMF0() { try { return localStorage.getItem('jax.flatmat') !== '0'; } catch (e) { return true; } }
+let STPOLE_ = null; function STPOLE(postG, armG) { return STPOLE_ || (STPOLE_ = { post: fmCyl(postG, .075, 4.2), arm: fmLocalBox(.08, .08, 1.3) }); }   /* (1538) the street lamp's pole (uv in metres round + up) and arm */
 function kerbUV(g, k) { const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setX(i, u.getX(i) * k); return g; } /* a strip's across-uv (0..1) in the same 4-6 m tiles as its length */
 const STREETS = []; // (build 610) the old neon_ave (the slice's spawn round to the sandbox) is retired: the Gate's way in is the S avenue now
 // (build 607) THE PLUS: four avenues from the dais's foot out to the hub's edge (N +z, E +x, S -z, W -x), and the LOOP between the arms -- four arcs at
@@ -444,7 +446,8 @@ function streetGeo(S, acc) {
   for (let d = S.lampEvery * .5; d < L - 2; d += S.lampEvery, side = -side, k++) { const u = d / L, p = curve.getPointAt(u), t = curve.getTangentAt(u), nn = new THREE.Vector3(-t.z, 0, t.x).multiplyScalar(side);
     const base = p.clone().addScaledVector(nn, W + S.side - .45), yaw = Math.atan2(-nn.x, -nn.z); base.y += hf(u);
     const m4 = (g, x, y, z, rx = 0) => { const o = new THREE.Object3D(); o.position.copy(base); o.rotation.y = yaw; o.updateMatrix(); const l = new THREE.Matrix4().makeTranslation(x, y, z); if (rx) l.multiply(new THREE.Matrix4().makeRotationX(rx)); return g.clone().applyMatrix4(o.matrix.clone().multiply(l)); };
-    acc.post.push(m4(postG, 0, SW.h + 2.1, 0), m4(armG, 0, SW.h + 4.15, .6));
+    if (FMF0()) { const U = STPOLE(postG, armG); (acc.pjPost = acc.pjPost || []).push(m4(U.post, 0, SW.h + 2.1, 0), m4(U.arm, 0, SW.h + 4.15, .6)); }   /* (1538) FLAT MAT FIX: the pole + arm painted (the head / tube / glow untouched: SLAMP) */
+    else acc.post.push(m4(postG, 0, SW.h + 2.1, 0), m4(armG, 0, SW.h + 4.15, .6));
     const tk = k % 2 ? 'tubeC' : 'tubeP'; acc[tk].push(m4(tubeG, 0, SW.h + 4.05, .75, Math.PI / 2));
     const gl = new THREE.PlaneGeometry(3.2, 3.2); gl.rotateX(-Math.PI / 2); acc.glow.push(m4(gl, 0, SW.h + .012, 1.1));
     { const o = new THREE.Object3D(); o.position.copy(base); o.rotation.y = yaw; o.updateMatrix(); acc.lampRec.push({ a: new THREE.Vector3(0, SW.h + 4.05, .2).applyMatrix4(o.matrix), b: new THREE.Vector3(0, SW.h + 4.05, 1.3).applyMatrix4(o.matrix), tk, ti: acc[tk].length - 1, gi: acc.glow.length - 1 }); } }
@@ -454,12 +457,14 @@ function streetMeshes(acc, w, cx = 0, cz = 0) { const M = streetMats(w), out = [
      the camera in depth -- they sat .6-1.2 cm above it, close enough to fight on a phone */
   if (!M._po) { M._po = 1; for (const k in M) { const m = M[k]; if (!m || !m.isMaterial || k === 'road') continue; const over = m.transparent || m.isMeshBasicMaterial || m.isShaderMaterial; m.polygonOffset = true; m.polygonOffsetFactor = over ? -2 : -1; m.polygonOffsetUnits = over ? -4 : -2; } }
   const byK = {};
-  for (const k in acc) { if (k === 'lampRec' || k === 'pjBox' || !acc[k].length) continue; const cnt = []; const geo = mergeGeometries(acc[k].map(g => { g = g.index ? g.toNonIndexed() : g; for (const a of Object.keys(g.attributes)) if (a !== 'position' && a !== 'normal' && a !== 'uv') g.deleteAttribute(a); cnt.push(g.attributes.position.count); return g; }));
+  for (const k in acc) { if (k === 'lampRec' || k === 'pjBox' || k === 'pjPost' || !acc[k].length) continue; const cnt = []; const geo = mergeGeometries(acc[k].map(g => { g = g.index ? g.toNonIndexed() : g; for (const a of Object.keys(g.attributes)) if (a !== 'position' && a !== 'normal' && a !== 'uv') g.deleteAttribute(a); cnt.push(g.attributes.position.count); return g; }));
     if (k === 'tubeP' || k === 'tubeC' || k === 'glow') { geo.setAttribute('aDead', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count), 1)); const off = [0]; for (const c of cnt) off.push(off[off.length - 1] + c); byK[k] = { off }; }
     geo.translate(-cx, 0, -cz); const m = new THREE.Mesh(geo, M[k]); m.position.set(cx, 0, cz); m.receiveShadow = k !== 'glow'; m.castShadow = k === 'post'; out.push(m);
     if (byK[k]) byK[k].m = m;
     const sf = { road: 'asphalt', walk: 'concrete', kerb: 'concrete' }[k]; if (sf) { m.userData.surf = sf; SURFM.push(m); } } /* (build 807) her step probe casts down onto these */
-  if (acc.pjBox && acc.pjBox.length) { const m = fmMesh(acc.pjBox, 6, [.62, .58, .74]); m.geometry.translate(-cx, 0, -cz); m.position.set(cx, 0, cz); m.geometry.computeBoundingSphere(); m.computeBoundingSphere(); out.push(m); }   /* (1530) the skyway pillars: the city's pillar style (a collar every 2 m); not a lay-in layer (no material swap) */
+  const fmOut = make => { if (FMREADY) { out.push(make()); return; } const grp = new THREE.Group(); grp.userData.fmf = -1; FMDEFER.push(() => grp.add(make())); out.push(grp); };   /* (1538) at load: a group the painted draw joins once it exists */
+  if (acc.pjBox && acc.pjBox.length) { const B = acc.pjBox; fmOut(() => { const m = fmMesh(B, 6, [.62, .58, .74]); m.geometry.translate(-cx, 0, -cz); m.position.set(cx, 0, cz); m.geometry.computeBoundingSphere(); m.computeBoundingSphere(); return m; }); }
+  if (acc.pjPost && acc.pjPost.length) { const geo = mergeGeometries(acc.pjPost); geo.translate(-cx, 0, -cz); geo.computeBoundingSphere(); fmOut(() => { const m = fmGeoMesh(geo, 6, [.34, .32, .42]); m.position.set(cx, 0, cz); m.computeBoundingSphere(); return m; }); }   /* (1538) the lamp POLES: the pillar style (a collar every 2 m), dark metal */   /* (1530) the skyway pillars: the city's pillar style (a collar every 2 m); not a lay-in layer (no material swap) */
   for (const R of acc.lampRec || []) { const T = byK[R.tk], G = byK.glow; if (!T || !T.m) continue; const rg = [[T.m, T.off[R.ti], T.off[R.ti + 1] - T.off[R.ti]]]; if (G && G.m) rg.push([G.m, G.off[R.gi], G.off[R.gi + 1] - G.off[R.gi]]); slampAdd({ a: R.a, b: R.b, ranges: rg, obj: T.m }); }   /* (1297) SLAMP */
   return out; }
 function streetBuild(S) { const G = new THREE.Group(); G.name = 'street_' + S.id; for (const m of streetMeshes(streetGeo(S, {}), S.road)) G.add(m); scene.add(G); return G; }
@@ -807,12 +812,12 @@ function pjMatI() { // PJ MERGE: pjMat with the style read per INSTANCE (instanc
 const FMF = { on: (() => { try { return localStorage.getItem('jax.flatmat') !== '0'; } catch (e) { return true; } })() };
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'FLAT MAT FIX: ' + (FMF.on ? 'ON (plain boxes painted with the block styles)' : 'OFF (the old flat colours)') + ' -- reload'; lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FMF.on = !FMF.on; try { localStorage.setItem('jax.flatmat', FMF.on ? '1' : '0'); } catch (er) {} lb(); }); perfRow('DEBUG', b); }, 0);
-// boxes: [x0, y0, z0, x1, y1, z1] in WORLD metres (axis-aligned) -> one geometry, uv = world / CELL on each face's plane, each box bevel-tagged
+// boxes: [x0, y0, z0, x1, y1, z1] in WORLD metres (axis-aligned) -> one geometry, uv = world / .5 (CELL; a literal: the street kit calls this at load, before CELL exists) on each face's plane, each box bevel-tagged
 function fmBoxGeo(boxes) { const L = [];
   for (const [x0, y0, z0, x1, y1, z1] of boxes) { const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); bevTag(g);
     const P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv;
     for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), nx = N.getX(i), ny = N.getY(i);
-      if (Math.abs(nx) > .5) U.setXY(i, z * Math.sign(-nx) / CELL, y / CELL); else if (Math.abs(ny) > .5) U.setXY(i, x / CELL, z / CELL); else U.setXY(i, x * Math.sign(N.getZ(i)) / CELL, y / CELL); }
+      if (Math.abs(nx) > .5) U.setXY(i, z * Math.sign(-nx) / .5, y / .5); else if (Math.abs(ny) > .5) U.setXY(i, x / .5, z / .5); else U.setXY(i, x * Math.sign(N.getZ(i)) / .5, y / .5); }
     L.push(g); }
   const m = mergeGeometries(L); for (const g of L) g.dispose(); m.computeBoundingSphere(); m.userData.own = 1; return m; }
 // style: a PJ style (0 bolted grey stone, 2 magenta trim band, 3 yellow painted course, 5 dark foundation, 6 pillar body, 7 vent, 8 tech, 10 hazard); tint: rgb, each <= ~3
@@ -822,6 +827,18 @@ function fmMesh(boxes, style, tint = [1, 1, 1]) { const m = new THREE.InstancedM
 // one box CENTRED on its own origin (sx x sy x sz metres): a drop-in for a scaled unit box (position / rotation / fling keep working; scale stays 1)
 function fmBox(sx, sy, sz, style, tint) { return fmMesh([[-sx / 2, -sy / 2, -sz / 2, sx / 2, sy / 2, sz / 2]], style, tint); }
 // re-tint an fmMesh (a wreck going dark), keeping its style
+// any merged geometry whose uv is already in CELL units (fmUV / fmBoxGeo) -> the same painted instanced draw
+function fmGeoMesh(geo, style, tint = [1, 1, 1]) { const m = new THREE.InstancedMesh(geo, famMesh('pjall').material, 1); m.setMatrixAt(0, new THREE.Matrix4());
+  m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array([tint[0], tint[1], tint[2] + 10 * (style + 1)]), 3); m.castShadow = m.receiveShadow = true; m.userData.fmf = style; m.computeBoundingSphere(); return m; }
+// a pole / cone / any primitive: its 0..1 uv stretched to metres (su across, sv along), only position / normal / uv kept (so the pieces merge)
+function fmUV(g, su, sv) { g = g.index ? g.toNonIndexed() : g.clone(); const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * su / .5, u.getY(i) * sv / .5);
+  for (const a of Object.keys(g.attributes)) if (a !== 'position' && a !== 'normal' && a !== 'uv') g.deleteAttribute(a); return g; }
+// a CylinderGeometry / ConeGeometry (radius r, height h): the side's uv round + up in metres, the caps' (radial 0..1 over the diameter) at 2r -- groups 0 side, 1-2 caps
+function fmCyl(g0, r, h) { const g = fmUV(g0, 1, 1), u = g.attributes.uv, G = g.groups.length ? g.groups : [{ start: 0, count: u.count }];
+  G.forEach((q, gi) => { const su = gi ? 2 * r : 2 * Math.PI * r, sv = gi ? 2 * r : h; for (let i = q.start; i < q.start + q.count; i++) u.setXY(i, u.getX(i) * su / .5, u.getY(i) * sv / .5); }); g.clearGroups(); return g; }
+function fmLocalBox(sx, sy, sz) { const g = fmBoxGeo([[-sx / 2, -sy / 2, -sz / 2, sx / 2, sy / 2, sz / 2]]); return fmUV(g, .5, .5); }   /* uv already in cells; bevel tags dropped (merges with poles) */
+// (1538) the street kit is built at LOAD, before this part of the file has run: its painted pieces wait in FMDEFER until here
+FMREADY = true; for (const f of FMDEFER.splice(0)) { try { f(); } catch (e) { console.warn('fmdefer', e); } }
 function fmTint(m, tint) { const a = m.instanceColor; if (!a || m.userData.fmf == null) return; a.setXYZ(0, tint[0], tint[1], tint[2] + 10 * (m.userData.fmf + 1)); a.needsUpdate = true; }
 function famMesh(name) {
   if (FAM[name]) return FAM[name];

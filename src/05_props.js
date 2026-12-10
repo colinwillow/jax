@@ -182,13 +182,15 @@ const LAMP_HOME = [[11.7, 11.7], [-11.7, 11.7], [11.7, -11.7], [-11.7, -11.7]]; 
 const lampPostMat = new THREE.MeshStandardMaterial({ color: 0x2b2a28, roughness: .6, metalness: .4 });
 const lampGlassMat = new THREE.MeshStandardMaterial({ color: 0xffe0a0, emissive: 0xffb050, emissiveIntensity: .2, roughness: .4 });
 const lampGeo = { post: new THREE.CylinderGeometry(.07, .1, 3, 8), arm: new THREE.BoxGeometry(.6, .08, .08), glass: new THREE.CylinderGeometry(.16, .12, .34, 8), cap: new THREE.ConeGeometry(.24, .16, 8) };
+let LAMPFM = null; function lampFmGeo() { return LAMPFM || (LAMPFM = mergeGeometries([fmCyl(lampGeo.post, .085, 3).translate(0, 1.5, 0), fmLocalBox(.6, .08, .08).translate(.25, 2.9, 0), fmCyl(lampGeo.cap, .24, .16).translate(.5, 2.92, 0)])); }   /* (1538) the plaza lamp's post / arm / cap, uv in metres */
 function addLamp(x, z) {
   const y = groundUnder(x, z, 40), g = new THREE.Group();
-  const post = new THREE.Mesh(lampGeo.post, lampPostMat); post.position.y = 1.5; post.castShadow = true;
-  const arm = new THREE.Mesh(lampGeo.arm, lampPostMat); arm.position.set(.25, 2.9, 0);
   const glass = new THREE.Mesh(lampGeo.glass, lampGlassMat); glass.position.set(.5, 2.68, 0);
-  const cap = new THREE.Mesh(lampGeo.cap, lampPostMat); cap.position.set(.5, 2.92, 0);
-  g.add(post, arm, glass, cap); g.position.set(x, y, z); g.rotation.y = rand(0, 6.28); scene.add(g);
+  if (FMF.on) { g.add(fmGeoMesh(lampFmGeo(), 6, [.42, .4, .48]), glass); }   /* (1538) FLAT MAT FIX: post + arm + cap one painted draw (the glass stays its own: the shootable head, SLAMP) */
+  else { const post = new THREE.Mesh(lampGeo.post, lampPostMat); post.position.y = 1.5; post.castShadow = true;
+    const arm = new THREE.Mesh(lampGeo.arm, lampPostMat); arm.position.set(.25, 2.9, 0);
+    const cap = new THREE.Mesh(lampGeo.cap, lampPostMat); cap.position.set(.5, 2.92, 0);
+    g.add(post, arm, glass, cap); } g.position.set(x, y, z); g.rotation.y = rand(0, 6.28); scene.add(g);
   const L = { g, pos: new THREE.Vector3(), col: 0xffb060, k: NL.lampI, ph: rand(0, 9) };
   glass.getWorldPosition(L.pos); g.updateMatrixWorld(true); glass.getWorldPosition(L.pos);
   LAMPS.push(L); if (CUR) CUR.lamps.push(L); try { slampAdd({ a: L.pos.clone().setY(L.pos.y + .17), b: L.pos.clone().setY(L.pos.y - .17), r: .26, glass, lamp: L, obj: g }); } catch (e) {} /* (1297) shootable (01 SLAMP) */ return L;

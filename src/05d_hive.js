@@ -87,10 +87,14 @@ HIVE.glb = { flyer: null, wasp: null, golem: null }; // his hive models: a path 
 const _hq0 = new THREE.Quaternion(), _hY = new THREE.Vector3(0, 1, 0);
 const _hv = new THREE.Vector3(), _hw = new THREE.Vector3();
 function hiveMem(id) { return HIVE.mem[id] || (HIVE.mem[id] = { dead: [], open: false, taken: false }); }
+/* (1538) FLAT MAT FIX: the hub plinth + the pipe base's drum, painted with the city's block styles (01_world fmCyl / fmGeoMesh: the pjall program, no new shader) */
+const HVFM = { geo: {}, tint: { hub: [.5, .46, .62], drum: [.5, .46, .62] }, dead: [.16, .14, .18] };
+function hvFm(k, par) { const G = HVFM.geo[k] || (HVFM.geo[k] = k === 'hub' ? fmCyl(HVG.hubBase, 1.1, .7) : fmCyl(HVB.base, 3.3, 1.6)); const m = fmGeoMesh(G, 0, HVFM.tint[k]); m.userData.shC = 0x2a2833; par.add(m); return m; }
+function hvBaseMat(H, dead) { if (H.base.userData.fmf != null) fmTint(H.base, dead ? HVFM.dead : HVFM.tint.hub); else H.base.material = dead ? HVM.wreck : HVM.metal; }
 function hubMake(S, i, D) { const g = new THREE.Group(), [x, y, z] = D.p, up = new THREE.Vector3(...(D.up || [0, 1, 0])).normalize(), k = D.k || 1, kind = D.kind || 'flyer', KV = HVK[kind] || HVK.flyer; g.position.set(x, y, z); /* (build 328) any surface: its axis along D.up (a cube face), D.k its size */
   g.quaternion.setFromUnitVectors(_hY, up).multiply(_hq0.setFromAxisAngle(_hY, rand(0, 6.28))); g.scale.setScalar(k);
   const mk = (geo, mat, par = g, sh = true) => { const m = new THREE.Mesh(geo, mat); m.castShadow = sh; par.add(m); return m; };
-  const base = mk(HVG.hubBase, HVM.metal), parts = [], neon = [];
+  const base = FMF.on ? hvFm('hub', g) : mk(HVG.hubBase, HVM.metal), parts = [], neon = []; /* (1538) FLAT MAT FIX: the hub's plinth painted (wreck = darker paint, fmTint) */
   for (let q = 0; q < 4; q++) { const c = mk(HVG.clamp, HVM.trim), a = q * Math.PI / 2 + Math.PI / 4; c.position.set(Math.sin(a) * 1.05, 0, Math.cos(a) * 1.05); c.rotation.y = a; parts.push(c); }
   const tube = mk(HVG.tube, KV.glassM, g, false); parts.push(tube);
   for (const ry of [.95, 1.5, 2.05, 2.6]) { const r = mk(HVG.rib, HVM.trim); r.position.y = ry; parts.push(r); }
@@ -119,11 +123,11 @@ function hubSkin(H) { const f = HIVE.glb[H.kind]; if (!f) return; const L = HIVE
 function hubCol(H, h) { const k = H.k, a = new THREE.Vector3(Math.abs(H.up.x), Math.abs(H.up.y), Math.abs(H.up.z)), half = new THREE.Vector3();
   for (const ax of ['x', 'y', 'z']) half[ax] = a[ax] > .5 ? h * k / 2 : .85 * k; const ctr = H.b0.clone().addScaledVector(H.up, h * k / 2); H.col.min.copy(ctr).sub(half); H.col.max.copy(ctr).add(half); }
 function hubWreck(H) { // what is left of a dead hub: the plinth, dark; everything else gone
-  H.alive = false; for (const m of H.parts) m.visible = false; for (const h of H.petals) h.visible = false; if (H.skin) H.skin.visible = false; H.base.visible = true; H.base.material = HVM.wreck;
+  H.alive = false; for (const m of H.parts) m.visible = false; for (const h of H.petals) h.visible = false; if (H.skin) H.skin.visible = false; H.base.visible = true; hvBaseMat(H, true);
   hubCol(H, .7); }
 function hubRevive(H) { // (build 328) everything regenerates: the hub grows back whole (cube hives, after HIVE.regen s)
   H.alive = true; H.hp = HIVE.hubHp; H.st = 'idle'; H.cd = H.cdMax = HIVE.first; H.deadT = 0; for (const m of H.parts) m.visible = !H.skin || m === H.ring || m === H.eye; for (const h of H.petals) h.visible = true;
-  if (H.skin) { H.skin.visible = true; H.base.visible = false; } H.base.material = HVM.metal; hubCol(H, HUB_TOP);
+  if (H.skin) { H.skin.visible = true; H.base.visible = false; } hvBaseMat(H, false); hubCol(H, HUB_TOP);
   const M = hiveMem(H.S.D.id), j = M.dead.indexOf(H.i); if (j >= 0) M.dead.splice(j, 1); if (H.S.onHubBack) H.S.onHubBack(H);
   for (let q = 0; q < 20; q++) spark(H.c, H.up.clone().multiplyScalar(rand(2, 6)).add(new THREE.Vector3(rand(-2, 2), rand(-2, 2), rand(-2, 2))), rand(.4, .7), rand(.3, .5), 8 + Math.floor(rand(0, 4)), H.KV.rgb, { drag: 2 }); sfxSet('powerup', .3, .6, .7); }
 // ---- the sandbox: the structures his hubs sit on (a tower, a platform + step, a pillar with a ledge) -- in the world these are the city's own
@@ -278,7 +282,7 @@ function hiveRipple(S, p, k = 1) { const U = S.fieldU; if (!U) return; U.uDir.va
   const live = S.rk.filter(R => R.st === 'spin').length; U.uK.value = (.35 + .65 * live / Math.max(1, S.rk.length)) * k; }
 function hiveBeaconMake(S) { const R = S.root = new THREE.Group(), B = new THREE.Group(), n = S.hubs.length, c = S.c, cy = HVC.cy; scene.add(R); B.position.copy(c); R.add(B); S.bg = B;
   const mk = (geo, mat, par = B, sh = true) => { const m = new THREE.Mesh(geo, mat); m.castShadow = sh; par.add(m); return m; };
-  mk(HVB.base, HVM.metal); const KV = HVK[S.D.kind] || HVK.flyer; S.KV = KV;
+  if (FMF.on) hvFm('drum', B); else mk(HVB.base, HVM.metal); const KV = HVK[S.D.kind] || HVK.flyer; S.KV = KV;
   S.core = [mk(HVB.pipe, HVM.trim), mk(HVB.pipeLip, HVM.metal), mk(HVB.pipeThroat, HVM.cable, B, false)]; S.pipeNeon = [];
   for (const by of [2.1, 3.0, 3.85]) { const b = mk(HVB.pipeBand, KV.neon, B, false); b.position.y = by; S.core.push(b); S.pipeNeon.push(b); }
   for (let q = 0; q < 6; q++) { const a = q / 6 * Math.PI * 2, cl = mk(HVB.pipeClamp, HVM.metal); cl.position.set(Math.sin(a) * 1.12, 1.85, Math.cos(a) * 1.12); cl.rotation.y = a; S.core.push(cl); }
