@@ -308,7 +308,7 @@ const TBD = { on: (() => { try { return localStorage.getItem('jax.tbd') !== '0';
     /* (his: 'a thing in the sky ... looks like the top platform on the ceiling [of the select screen] ... part of it's not solid ... almost a flying saucer') the
        (1422, his: that one he did NOT mind -- the underside faces down, the cables read; restored) */
     { f: 'ceiling_machine', at: [[-.55, 262, 96, 74, .4, 0, .05], [2.62, 305, 132, 98, 2.1, 0, -.06], [1.68, 222, 72, 46, -.8, 0, .08], [-2.35, 285, 150, 60, 1.2, 0, 0]] },
-    { f: 'platform_machine', at: [[.28, 204, 58, 40, .9, .06, 0], [-1.62, 244, 86, 56, -.3, -.05, .04], [3.02, 282, 108, 62, 1.9, 0, .05], [1.05, 176, 44, 28, 0, .1, 0]] },
+    { f: 'platform_machine', skyOff: 1, at: [[.28, 204, 58, 40, .9, .06, 0], [-1.62, 244, 86, 56, -.3, -.05, .04], [3.02, 282, 108, 62, 1.9, 0, .05], [1.05, 176, 44, 28, 0, .1, 0]] },
     { f: 'portal', at: [[.92, 298, 'G', 112, Math.PI, 0, 0], [-2.18, 338, 'G', 145, Math.PI, 0, 0]] },
     { f: 'cyber_ring', at: [[-1.02, 332, 120, 125, .3, .5, .2], [2.22, 252, 92, 72, -.4, -.3, .55], [-.12, 360, 170, 150, .1, 1.2, 0]] },
     { f: './robot_01', giant: true, at: [[-2.82, 330, 'G', 150, Math.PI, 0, 0]] },
@@ -331,7 +331,7 @@ const _tbM = new THREE.Matrix4(), _tbQ = new THREE.Quaternion(), _tbE = new THRE
 /* (1340, his: the giant ROBOT "stands out -- the wrong colours, way too massive"; the mech is tan / olive too) the GIANTS are off by default, not even loaded:
    perf LOOK: TRIPO GIANTS OFF / ON (jax.tbdgiants, next load). The rest keeps his cyan / magenta / dark palette */
 TBD.giants = (() => { try { return localStorage.getItem('jax.tbdgiants') === '1'; } catch (e) { return false; } })();
-setTimeout(() => { if (BACKDROP !== 'SKYLINE' || MEMSAFE.low) return; /* (1433) LOW MEMORY: no backdrop GLBs (their meshes + maps) */ for (const R of TBD.rows) if (!R.off && (!R.giant || TBD.giants)) libLoad(R.f, e => { const k = 1 / Math.max(e.size.x, e.size.y, e.size.z), m = new THREE.InstancedMesh(e.geo, tbdMat(e.map || null), R.at.length);
+setTimeout(() => { if (BACKDROP !== 'SKYLINE' || MEMSAFE.low) return; /* (1433) LOW MEMORY: no backdrop GLBs (their meshes + maps) */ for (const R of TBD.rows) if (!R.off && !(R.skyOff && SKT.on) /* (sky traffic) his ships replace the floating pads */ && (!R.giant || TBD.giants)) libLoad(R.f, e => { const k = 1 / Math.max(e.size.x, e.size.y, e.size.z), m = new THREE.InstancedMesh(e.geo, tbdMat(e.map || null), R.at.length);
     m.frustumCulled = false; m.renderOrder = -3; m.castShadow = m.receiveShadow = false; m.userData.noLook = true; const L = { R, m, k, e };
     R.at.forEach((a, i) => { if (R.ship) return; const [b, d, y, sz, yaw, tx, tz] = a, sc = sz * k, h = e.size.y * sc, yy = y === 'G' ? CYB.y0 + h / 2 - 2 : y;
       _tbP.set(Math.sin(b) * d, yy, Math.cos(b) * d); _tbE.set(tx, b + Math.PI + yaw, tz); m.setMatrixAt(i, _tbM.compose(_tbP, _tbQ.setFromEuler(_tbE), _tbS.setScalar(sc))); });
@@ -513,7 +513,49 @@ if (BACKDROP === 'SKYLINE') {
     for (let i = 0; i <= S; i++) { const a = b + th * (i / S - .5), x = Math.sin(a) * r, z = Math.cos(a) * r; P.push(x, CYB.y0 - 12, z, x, CYB.y0 - 12 + H, z); UV.push(i / S, 0, i / S, 1); if (i < S) I.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); g.setIndex(I);
     add('cmark', g, hzcMat('landmark_mech', .2, 40), -4.7); } }
-function hznTick() { const on = BACKDROP === 'SKYLINE';
+// ---------------------------------------------------------------- SKY TRAFFIC (his sheet, Dec 10: images/reference/horizon/sky_traffic_ships.png -> six keyed
+// sprites in ONE atlas, images/sky/traffic_atlas.webp: a jet, a saucer, a hauler, a freighter, a gunship, a twin-rotor drone). Slow distant traffic
+// between the horizon cards and the sky: upright billboards on lanes at a few heights + depths round her, drifting across in BOTH directions (each
+// sprite mirrored so its nose leads on screen), a gentle bob; the saucer HOVERS and drifts instead of crossing. Composed, never busy: 8 craft round the
+// whole ring, so a couple are in view at once. Their engines / neon lift at night; hazed toward the fog by distance by day. The lanes are pure functions of
+// time in the vertex shader: ONE instanced draw, no per-frame cost but a centre uniform. They replace the floating pads (platform_machine) in the sky.
+// Perf LOOK: SKY TRAFFIC ON / OFF (jax.skytraffic).
+const SKT = { on: (() => { try { return localStorage.getItem('jax.skytraffic') !== '0'; } catch (e) { return true; } })(),
+  // atlas rects [u0, v0, u1, v1, aspect]
+  A: { jet: [.002, .7256, .3311, .9961, 2.433], saucer: [.335, .6797, .6289, .9961, 1.858], hauler: [.668, .6934, .9917, .9961, 2.139], freighter: [.002, .2793, .3311, .4961, 3.036], gunship: [.335, .207, .6641, .4961, 2.277], drone: [.668, .2061, .9849, .4961, 2.185] },
+  // [sprite, bearing0, dist m, height m, speed m/s (sign = direction), width m, bob m, hover]
+  L: [['jet', .4, 300, 118, 22, 56, 1.5, 0], ['freighter', 2.1, 400, 150, -9, 135, 2, 0], ['hauler', 3.6, 270, 92, 11, 64, 1.6, 0], ['gunship', 5.0, 340, 132, -14, 72, 1.8, 0],
+      ['drone', 1.3, 240, 78, -7, 38, 2.2, 0], ['saucer', -1.95, 300, 108, 0, 60, 3, 1], ['jet', 4.3, 430, 172, -20, 52, 1.2, 0], ['hauler', .9, 360, 104, 9, 60, 1.4, 0]],
+  U: { uMap: { value: null }, uCen: { value: new THREE.Vector3() }, uT: CYBU.uT, uFog: MTNU.uFog, uNight: MTNU.uNight, uEve: MTNU.uEve }, mesh: null };
+if (BACKDROP === 'SKYLINE') { const P = new THREE.PlaneGeometry(1, 1), g = new THREE.InstancedBufferGeometry(), n = SKT.L.length; g.index = P.index; g.setAttribute('position', P.attributes.position);
+  const aR = new Float32Array(n * 4), aL = new Float32Array(n * 4), aM = new Float32Array(n * 4);
+  SKT.L.forEach(([k, b, d, y, v, w, bob, hov], i) => { const r = SKT.A[k]; aR.set(r.slice(0, 4), i * 4); aL.set([b, d, y, v / d], i * 4); aM.set([w, w / r[4], bob, hov], i * 4); });
+  g.setAttribute('aR', new THREE.InstancedBufferAttribute(aR, 4)); g.setAttribute('aL', new THREE.InstancedBufferAttribute(aL, 4)); g.setAttribute('aM', new THREE.InstancedBufferAttribute(aM, 4)); g.instanceCount = n;
+  const m = SKT.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: SKT.U, transparent: true, depthWrite: true /* the night dome draws later: it must not paint over them */, fog: false,
+    vertexShader: `attribute vec4 aR, aL, aM; uniform vec3 uCen; uniform float uT; varying vec2 vU; varying float vD;
+      void main() { float ph = aL.x * 7.31, b = aM.w > .5 ? aL.x + .05 * sin(uT * .03 + ph) : aL.x + aL.w * uT;   // the saucer: a slow drift to and fro
+        vec3 c = uCen + vec3(sin(b) * aL.y, aL.z + sin(uT * .55 + ph) * aM.z, cos(b) * aL.y);
+        vec3 right = normalize(vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]));
+        float dir = aM.w > .5 ? cos(uT * .03 + ph) : aL.w, s = dot(vec3(cos(b), 0., -sin(b)) * sign(dir), right);   // its travel across the screen
+        float u = position.x + .5; if (s > 0.) u = 1. - u;                                                         // the sprites face LEFT: mirrored to lead
+        vU = mix(aR.xy, aR.zw, vec2(u, position.y + .5)); vD = aL.y;
+        vec3 wp = c + right * position.x * aM.x + vec3(0., 1., 0.) * position.y * aM.y;
+        gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.); }`,
+    fragmentShader: `uniform sampler2D uMap; uniform vec3 uFog; uniform float uNight, uEve; varying vec2 vU; varying float vD;
+      void main() { vec4 t = texture2D(uMap, vU); if (t.a < .02) discard; vec3 c = t.rgb;
+        float lum = max(c.r, max(c.g, c.b)), sat = lum - min(c.r, min(c.g, c.b)), glow = smoothstep(.45, .85, lum) * smoothstep(.15, .4, sat);   // thrusters / neon
+        c = mix(c * mix(vec3(.86, .82, .95), vec3(1., .84, .9), uEve) + glow * c * .3, c * .38 + glow * c * 2.2, uNight);
+        c = mix(c, uFog, clamp((vD - 220.) / 300. * .38, 0., .4) * (1. - .55 * uNight) * (1. - glow * uNight));
+        gl_FragColor = vec4(c, t.a);
+        #include <colorspace_fragment>
+      }` }));
+  m.frustumCulled = false; m.renderOrder = -3.9; m.userData.noLook = true; m.visible = SKT.on; scene.add(m);
+  new THREE.TextureLoader().load('./images/sky/traffic_atlas.webp?v=' + BUILD, t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; SKT.U.uMap.value = t; }); }
+function sktTick() { const m = SKT.mesh; if (!m) return; m.visible = SKT.on && !!SKT.U.uMap.value; if (!m.visible) return;
+  SKT.U.uCen.value.set(camera.position.x * .985, 0, camera.position.z * .985); }   /* centred on her (a hair of parallax) */
+setTimeout(() => { if (window.JAX) window.JAX.skt = SKT; if (typeof perfRow !== 'function' || BACKDROP !== 'SKYLINE') return; const b = document.createElement('button'), lb = () => b.textContent = 'SKY TRAFFIC ' + (SKT.on ? 'ON' : 'OFF') + ' (' + SKT.L.length + ' craft, 1 draw)'; lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SKT.on = !SKT.on; try { localStorage.setItem('jax.skytraffic', SKT.on ? '1' : '0'); } catch (er) {} lb(); }); perfRow('LOOK', b); }, 0);
+function hznTick() { const on = BACKDROP === 'SKYLINE'; sktTick();
   for (const id of HZN.ids) { const card = id[0] === 'c', g = HZN.g[id], v = on && HZN.on[id] && g.children.length > 0 && (id === 'floor' || card === HZN.cards); g.visible = v; if (!v) continue;
     const s = HZN.par[id], cl = HZN.parMax[id]; let ox = -camera.position.x * s, oz = -camera.position.z * s; const d = Math.hypot(ox, oz); if (d > cl) { ox *= cl / d; oz *= cl / d; }
     g.position.set(camera.position.x + ox, 0, camera.position.z + oz); } }
