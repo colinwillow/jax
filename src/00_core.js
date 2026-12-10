@@ -81,7 +81,7 @@ const NET = { url: 'wss://robits-server.onrender.com', prefix: 'CY-', hz: 15, de
 /* BOT PLAYERS (12_bots.js): declared here, early, because the shot / blade / blast / KO hooks (03 / 04 / 09) read it -- a const read before its declaration = a blank page */
 const SLOW = { t: 0, k: .3 }; /* (12b) the death's slow-motion beat: real seconds left + the time scale -- read by 10's loop */
 const BOT = { n: 0, match: null, list: [], bul: [], diff: 'medium', youTeam: 0, youK: 0, youD: 0, shooter: null, lastBy: null, lastByT: 0, err: '' };
-const BUILD = 1464; // (build 179) the game is CYANIDE (his working title + her name)
+const BUILD = 1465; // (build 179) the game is CYANIDE (his working title + her name)
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -460,10 +460,17 @@ new THREE.TextureLoader().load(SKY.file, t => {
     if (scene.environment === old) scene.environment = e2; if (stage.environment === old || stage.environment === env) stage.environment = e2; }); /* CONTEXT RESTORE: the PMREM is a render target -- lost */
 });
 
-addEventListener('resize', () => {
-  renderer.setSize(innerWidth, innerHeight);
-  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
-});
+/* (1463, his crash after turning the phone portrait -> landscape -> portrait: 1820 ms lookRender + 41 programs, then two context losses) RESIZE, SETTLED: iOS fires
+   several resize events per turn (the bars animating, intermediate sizes); each one reallocated the canvas drawing buffer AND the look's full-res MSAA scene
+   target + bloom targets (look.js postDraw re-makes them when the size differs). Now the canvas keeps filling the screen through CSS while the size moves;
+   the camera's aspect follows at once (cheap); the drawing buffer + targets are reallocated ONCE, RSZ.ms after the last event, and only if the size really
+   changed. The render path is never switched mid-turn (no other program variants). Perf PERFORMANCE: RESIZE SETTLE (jax.rsz). */
+const RSZ = { on: (() => { try { return localStorage.getItem('jax.rsz') !== '0'; } catch (e) { return true; } })(), ms: 250, t: 0, w: innerWidth, h: innerHeight, n: 0, applied: 0 };
+function rszApply() { RSZ.t = 0; const w = innerWidth, h = innerHeight; camera.aspect = w / h; camera.updateProjectionMatrix(); if (w === RSZ.w && h === RSZ.h) return; RSZ.w = w; RSZ.h = h; RSZ.applied++; renderer.setSize(w, h); }
+addEventListener('resize', () => { RSZ.n++;
+  if (!RSZ.on) { renderer.setSize(innerWidth, innerHeight); RSZ.w = innerWidth; RSZ.h = innerHeight; camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); return; }
+  const el = renderer.domElement; el.style.width = '100vw'; el.style.height = '100vh'; /* fill the screen meanwhile (scaled, one frame of softness) */
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); clearTimeout(RSZ.t); RSZ.t = setTimeout(rszApply, RSZ.ms); });
 
 // ---------------------------------------------------------------- helpers
 const rand = (a, b) => a + Math.random() * (b - a);
