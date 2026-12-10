@@ -4,7 +4,7 @@
 // in tools/texfit.done.json, so a run only looks at new / changed uploads. bump.sh runs it when its tools are installed:
 //   cd tools && npm i     (once: @gltf-transform/*, sharp, draco3dgltf -- tools/package.json)
 //   node tools/texfit.mjs [--dry] [--all]
-import { NodeIO } from '@gltf-transform/core'; import { ALL_EXTENSIONS } from '@gltf-transform/extensions'; import draco3d from 'draco3dgltf'; import sharp from 'sharp';
+import { NodeIO, VertexLayout } from '@gltf-transform/core'; import { ALL_EXTENSIONS } from '@gltf-transform/extensions'; import draco3d from 'draco3dgltf'; import sharp from 'sharp';
 import { execSync } from 'child_process'; import { readFileSync, writeFileSync, existsSync } from 'fs'; import { join, dirname } from 'path'; import { fileURLToPath } from 'url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..'), DRY = process.argv.includes('--dry'), ALL = process.argv.includes('--all');
 const R = JSON.parse(readFileSync(join(ROOT, 'tools/texfit.json'), 'utf8')).rules.map(([re, max]) => [new RegExp(re), max]);
@@ -17,6 +17,9 @@ async function fit(buf, mime, max) { const im = sharp(buf), m = await im.metadat
   const out = mime === 'image/png' ? await r.png({ compressionLevel: 9 }).toBuffer() : mime === 'image/webp' ? await r.webp({ quality: 88, alphaQuality: 95 }).toBuffer() : await r.jpeg({ quality: 86, mozjpeg: true }).toBuffer();
   return { out, from: m.width + 'x' + m.height }; }
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'draco3d.decoder': await draco3d.createDecoderModule(), 'draco3d.encoder': await draco3d.createEncoderModule() });
+/* (1482) SEPARATE vertex buffers, as the exporters write them: gltf-transform's default INTERLEAVED layout loads as InterleavedBufferAttributes, which three's
+   mergeGeometries refuses to mix with plain ones -- the wasp's wing merge fell back to the body alone (no wings) */
+io.setVertexLayout(VertexLayout.SEPARATE);
 const files = sh(`git ls-files '*.glb' '*.webp' '*.png' '*.jpg' '*.jpeg'`).split('\n').filter(Boolean);
 let n = 0, b0 = 0, b1 = 0;
 for (const p of files) { const max = maxFor(p); if (!max) continue; const sha = blob(p); if (!ALL && done[p] === sha) continue; const before = readFileSync(join(ROOT, p)).length; let changed = [];

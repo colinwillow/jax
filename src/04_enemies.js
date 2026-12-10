@@ -1106,10 +1106,13 @@ function waspMerge(W) {
     o.parent.add(b); b.updateMatrixWorld(true); const bi = bones.length; bones.push(b); inv.push(b.matrixWorld.clone().invert());
     if (!WASPGLB.merged) { const g = o.geometry.clone(); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
       g.applyMatrix4(bindInv.clone().multiply(o.matrixWorld)); const c = g.attributes.position.count, I = new si0.array.constructor(c * 4), Wt = new sw0.array.constructor(c * 4);
-      for (let v = 0; v < c; v++) { I[v * 4] = bi; Wt[v * 4] = one; } g.setAttribute('skinIndex', new THREE.BufferAttribute(I, 4, si0.normalized)); g.setAttribute('skinWeight', new THREE.BufferAttribute(Wt, 4, sw0.normalized)); parts.push(g); }
+      for (let v = 0; v < c; v++) { I[v * 4] = bi; Wt[v * 4] = one; } const ia = new THREE.BufferAttribute(I, 4, si0.normalized), wa = new THREE.BufferAttribute(Wt, 4, sw0.normalized); if (si0.gpuType !== undefined) ia.gpuType = si0.gpuType; if (sw0.gpuType !== undefined) wa.gpuType = sw0.gpuType;
+      /* (1482, his 1481: "the wasps' wings draw on one side / from below they look wingless") the re-encoded wasp GLB (1470 texfit) loads its JOINTS with another gpuType: the merge
+         refused ("gpuType must be consistent") and fell back to the BODY ALONE -- no wings. The parts' skin attributes now copy the body's gpuType, whatever the file */
+      g.setAttribute('skinIndex', ia); g.setAttribute('skinWeight', wa); parts.push(g); }
     W.P[n].geo = o.geometry; W.P[n].mat = o.material; o.parent.remove(o); W.P[n].o = b; }
   if (!WASPGLB.merged) { const base = body.geometry.clone(); for (const k of Object.keys(base.attributes)) if (!['position', 'normal', 'uv', 'skinIndex', 'skinWeight'].includes(k)) base.deleteAttribute(k);
-    WASPGLB.bodyGeo = body.geometry; WASPGLB.merged = mergeGeometries([base, ...parts], false) || body.geometry; parts.forEach(g => g.dispose()); }
+    WASPGLB.bodyGeo = body.geometry; WASPGLB.merged = mergeGeometries([base, ...parts], false) || (console.warn('[wasp] part merge FAILED -- wings / claws missing'), body.geometry); parts.forEach(g => g.dispose()); }
   body.geometry = WASPGLB.merged; body.bind(new THREE.Skeleton(bones, inv), body.bindMatrix);
   /* (frame-rate pass) culled again: the merged body's rest-pose bounds x1.6 (the wing flap, the dive curl) in bind space -- a wasp behind her or off screen no longer draws */
   if (!WASPGLB.sphere) { WASPGLB.merged.computeBoundingSphere(); WASPGLB.sphere = WASPGLB.merged.boundingSphere.clone(); WASPGLB.sphere.radius *= 1.6; }
