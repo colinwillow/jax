@@ -338,3 +338,15 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
 - Emptied crates fade out after 20 s.
 - Pre-warmed: the crate (one clone at y -60) and the hologram material, so no new programs on the first open (measured).
 - Debug: JAX.bbx.crateAt(item, dist), crateOpen(C), crateBreak(C), lookCam(...).
+
+## HUD LAYOUT: CORE BAR (his, on 1491)
+- CORE BAR (default): ROBOT (05w #hbsum), GOGGLES, JET, BIKE in one row at the bottom middle, centred between the safe edges, just above the home bar. The pads float (a touch on either half becomes that stick), so the bottom middle is the least-used strip.
+  - One style in both orientations: 46 px glass circles, the same SVG icons. JET + BIKE sit together, ready to fold into a BACKPACK slot later.
+  - The LEFT COLUMN is the power-up rail (all of it) + MUSIC + the camera.
+  - OLD = the 1421 one-column layout.
+- SAFE AREAS: --sal / --sar / --sat / --sab were never defined, so every JS-placed HUD item ignored the notch. A probe with env(safe-area-inset-*) padding now writes them in px on :root (resize / rotation / every 2 s). The debug override is JAX.bbx.SAFE.ov.
+- Readouts:
+  - The '30' badge he saw floating in portrait is the FPS mini pill (not ammo). Collapsed, it now sits under the map with 'fps' on it.
+  - The duplicate 'fps . worst . res' line (ghosted behind the bars) shows on the title only.
+- Fix: a module-order bug while building this. HUDL used LS before LS was declared, which aborted the rest of the module at load. Caught headless (TDZ errors on player / PSEC / gltfLoader) before shipping.
+- Tested with Chromium's safe-area override (CDP Emulation.setSafeAreaInsetsOverride), iPhone 13: portrait (t47 b34), landscape notch-left (l47 b21), notch-right (r47 b21). Overlap 0 between the HUD buttons, nothing outside the safe area. (The debug FPS chip overlapping the bomb in landscape is the debug overlay only.)
