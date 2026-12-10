@@ -149,25 +149,61 @@ function arnBuild() { if (ARN.built) return; ARN.built = true; const G = ARN.g =
           float line = smoothstep(.43, .5, e), near = exp(-pow(distance(vW, uB) / 7., 2.)) * 2.5, wave = .5 + .5 * sin(uT * 1.2 + vW.x * .08 + vW.z * .05);
           gl_FragColor = vec4(vec3(.4, 1.6, 2.2) * (line * (.12 + .08 * wave + near) + near * .1), line * (.18 + near * .6) + near * .05); }` }));
     m.renderOrder = 6; m.userData.noLook = true; G.add(m); ARN.dome = m; ARN.draws++; ARN.tris += 2; }
-  // ---- THE BALL: a machine orb (one shader: panels + seams + cyan / pink bands, lit by a simple key light + a rim, the bands pulse and flare on a hit)
-  { const g = new THREE.IcosahedronGeometry(ARN.R, 4);
+  // ---- THE BALL: Colin's armoured orb (arnBallGeo below + its toon shader + an outline hull)
+  { const g = arnBallGeo(ARN.R);
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 }, uF: { value: 0 }, uNight: MTNU.uNight }, fog: false,
-      vertexShader: 'varying vec3 vO, vN, vV; void main() { vO = normalize(position); vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
-      fragmentShader: `uniform float uT, uF, uNight; varying vec3 vO, vN, vV;
-        void main() { vec3 o = vO, a = abs(o); float lat = asin(clamp(o.y, -1., 1.)), lon = atan(o.z, o.x);
-          float pu = fract(lon / 6.2832 * 12.), pv = fract(lat / 3.1416 * 8. + .5), seam = 1. - smoothstep(.0, .06, min(min(pu, 1. - pu), min(pv, 1. - pv)));   // the panel seams
-          float band = 1. - smoothstep(.02, .06, abs(o.y)), band2 = 1. - smoothstep(.02, .05, abs(dot(o, normalize(vec3(.6, .3, .74)))));                     // the equator + a tilted band
-          float pole = smoothstep(.86, .9, a.y);
-          vec3 base = mix(vec3(.16, .14, .2), vec3(.85, .58, .36), step(.62, fract(sin(dot(floor(vec2(lon / 6.2832 * 12., lat / 3.1416 * 8.)), vec2(12.9, 78.2))) * 437.5)));   // charcoal + tan panels
-          float lt = .45 + .55 * max(dot(normalize(vN), normalize(vec3(-.3, .8, .5))), 0.), rim = pow(1. - max(dot(normalize(vN), vV), 0.), 2.5);
-          vec3 c = base * lt * (1. - seam * .7) * (1. - .45 * uNight);
-          float pulse = .65 + .35 * sin(uT * 4. - o.y * 6.);
-          c += vec3(.35, 2.2, 2.8) * band * pulse * (1. + uF * 3.) + vec3(2.6, .45, 1.7) * band2 * (.7 + uF * 3.) + vec3(.35, 2., 2.6) * pole * .8;
-          c += vec3(.4, 1.2, 1.8) * rim * (.25 + .4 * uNight) + vec3(2.5, 2.2, 2.) * uF * .35;
+      vertexShader: `attribute float aK, aI, aT; attribute vec2 aL; varying vec3 vO, vN, vV; varying vec2 vL; varying float vK, vI, vT;
+        void main() { vO = position; vN = normalize(normalMatrix * normal); vL = aL; vK = aK; vI = aI; vT = aT; vec4 mv = modelViewMatrix * vec4(position, 1.); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: `uniform float uT, uF, uNight; varying vec3 vO, vN, vV; varying vec2 vL; varying float vK, vI, vT;
+        float hs(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
+        float nz(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hs(i.x + i.y * 57.), hs(i.x + 1. + i.y * 57.), f.x), mix(hs(i.x + (i.y + 1.) * 57.), hs(i.x + 1. + (i.y + 1.) * 57.), f.x), f.y); }
+        float box(vec2 p, vec2 c, vec2 h) { vec2 d = abs(p - c) - h; return 1. - step(0., max(d.x, d.y)); }
+        float seg7(vec2 p, float dg) {   // a stencil digit (0 or 3) in a unit box
+          float s = 0.; float t = .14;
+          s += box(p, vec2(0., .8), vec2(.42, t));                                     // top
+          s += box(p, vec2(0., -.8), vec2(.42, t));                                    // bottom
+          s += box(p, vec2(.42, .4), vec2(t, .36)) + box(p, vec2(.42, -.4), vec2(t, .36));   // right
+          if (dg < .5) s += box(p, vec2(-.42, .4), vec2(t, .36)) + box(p, vec2(-.42, -.4), vec2(t, .36)); else s += box(p, vec2(.1, 0.), vec2(.32, t));
+          return min(s, 1.); }
+        void main() { vec3 o = normalize(vO); vec3 n = normalize(vN); vec2 l = vL; float k = floor(vK + .5);
+          float ndl = dot(n, normalize(vec3(-.35, .8, .5))), lt = mix(.55, 1., smoothstep(.05, .25, ndl)) * (1. - .1 * step(ndl, -.3));   // toon: two flat bands
+          float rim = pow(1. - max(dot(n, vV), 0.), 3.);
+          vec3 tan = vec3(.6, .43, .34), pink = vec3(.78, .1, .34), dark = vec3(.13, .09, .12), cy = vec3(.3, 2.3, 2.6);
+          vec3 c; vec3 glow = vec3(0.);
+          float side = step(.5, vT);   // the bevel ring + the sides
+          float pulse = .75 + .25 * sin(uT * 3.5);
+          if (k < .5) { c = dark * .8;   // the CORE: the seams, with cyan strips (the equator + two meridians)
+            float st = max(max(1. - smoothstep(.025, .05, abs(o.y)), 1. - smoothstep(.02, .045, abs(o.x)) * 1.), 1. - smoothstep(.02, .045, abs(o.z)));
+            glow = cy * st * pulse * .8; }
+          else if (k < 1.5) {   // a TAN plate: worn, scuffed, rivets near the corners, a stencil on a few
+            float h = hs(vI); c = tan * (.86 + .16 * h);
+            float sc = nz(l * 2.2 + vI * 7.) * nz(l * 5. - vI); c *= 1. - .12 * smoothstep(.45, .8, sc);
+            vec2 a = abs(l); float rv = 1. - smoothstep(.06, .09, length(a - vec2(.78)));  c = mix(c, vec3(.45, .32, .26), rv * (1. - side));
+            if (h > .72) { vec2 p = (l - vec2(-.1, .05)) * vec2(2.6, 2.2); float tx = seg7(p + vec2(.6, 0.), 0.) + seg7(p - vec2(.6, 0.), 1.); c = mix(c, vec3(.95, .88, .82), min(tx, 1.) * .55 * (1. - side)); }
+            else if (h < .28) { float sl = step(.55, fract((l.x + l.y) * 3.)) * box(l, vec2(.1, -.35), vec2(.45, .18)); c = mix(c, vec3(.95, .88, .82), sl * .5 * (1. - side)); }
+            c *= mix(1., .62, side); }
+          else if (k < 2.5) { c = pink * (1. - .25 * side); float sc = nz(l * 3. + vI * 3.); c *= 1. - .1 * smoothstep(.6, .85, sc);
+            c = mix(c, dark, (1. - side) * (1. - smoothstep(.04, .08, abs(l.x * l.y) - .5)) * 0.); }
+          else if (k < 5.5) {   // a HUB: a pink ring round a dark socket; the glyph: a cyan TRIANGLE (front) or a RING (back / bottom)
+            float r = length(l); vec3 sock = dark * .7; c = mix(sock, pink, smoothstep(.6, .64, r)); c = mix(c, dark, smoothstep(.97, 1.0, r));   // (the corners outside the ring: dark)
+            c = mix(c, pink * .7, smoothstep(.6, .64, r) * (1. - smoothstep(.7, .74, r)));   // the ring's inner lip
+            if (k < 3.5) { vec2 p = l * 1.35; p.y = -p.y; float e = max(-p.y - .42, max(p.x * .866 + p.y * .5, -p.x * .866 + p.y * .5) - .21);   /* point down */
+              float ef = max(-p.y - .2, max(p.x * .866 + p.y * .5, -p.x * .866 + p.y * .5) - .0);
+              float tri = (1. - smoothstep(0., .03, e)) * smoothstep(0., .03, ef);
+              glow = cy * tri * (pulse + .3) * 1.1; c = mix(c, vec3(.5, 1., 1.), tri * .4); }
+            else { float rg = 1. - smoothstep(.03, .07, abs(r - .42)); glow = cy * rg * (pulse + .3) * 1.1; }
+            c *= mix(1., .6, side); }
+          else {   // a VENT block (the sides): pink, three dark slots, a cyan slit each side of it
+            c = pink * mix(1., .72, side); float sl = 0.; for (int i = -1; i <= 1; i++) sl += box(l, vec2(float(i) * .34, 0.), vec2(.09, .38)); c = mix(c, dark * .6, min(sl, 1.) * (1. - side));
+            float slit = box(abs(l), vec2(.9, 0.), vec2(.04, .55)) * (1. - side); glow += cy * slit * pulse; }
+          c = c * lt * (1. - .42 * uNight) + glow * (1. + uF * 2.5 + uNight * .6);
+          c += vec3(.4, 1.2, 1.8) * rim * (.15 + .35 * uNight) + vec3(2.5, 2.2, 2.) * uF * .3;
           gl_FragColor = vec4(c, 1.);
           #include <colorspace_fragment>
         }` }));
-    m.castShadow = true; m.userData.noLook = true; G.add(m); ARN.ball = m; ARN.draws++; ARN.tris += g.attributes.position.count / 3; }
+    const hull = new THREE.Mesh(new THREE.IcosahedronGeometry(ARN.R * 1.055, 3), new THREE.MeshBasicMaterial({ color: 0x120c16, side: THREE.BackSide, fog: false }));   /* the outline: the game's thick dark line */
+    hull.userData.noLook = true; m.add(hull); ARN.draws++; ARN.tris += 1280;
+    m.castShadow = true; m.userData.noLook = true; G.add(m); ARN.ball = m; ARN.draws++; ARN.tris += g.index.count / 3; }
   // ---- THE BOARD: the score in-world, hung over the halfway line (a canvas, redrawn on a goal only)
   { const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128; ARN.bcv = cv; const t = ARN.btex = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
     const g = new THREE.PlaneGeometry(16, 4); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: t, toneMapped: false, side: THREE.DoubleSide, transparent: true }));
@@ -175,6 +211,42 @@ function arnBuild() { if (ARN.built) return; ARN.built = true; const G = ARN.g =
   arnSpawn(true);
   try { renderer.compile(G, camera, scene); } catch (e) {}   /* every program now: none mid-play */
   if (typeof STY !== 'undefined' && STY.mesh) { try { renderer.compile(STY.mesh, camera, scene); } catch (e) {} } }
+// ---- THE BALL (Colin's concept sheet, images/reference/arena/ball_refsheet.webp): a CUBE-SPHERE of chunky raised armour over a dark core. Each of the six faces
+// is a 3 x 3 of cells: the four CORNER cells are tan / sand plates (bevelled tiles, scuffed, rivets, a stencil "03" or slash stripes on a few); the four EDGE cells
+// are hot-pink CLAMPS (narrower, raised, bridging over to the next face: the pink bands); the CENTRE cell is the face's piece -- FRONT (+z): a pink-ringed hub
+// with a glowing cyan TRIANGLE (point down) in a dark socket; BACK (-z) + BOTTOM (-y): a cyan RING in a dark socket; TOP (+y): the pink cross; LEFT / RIGHT:
+// a tall pink block with vent slots. The dark core shows in every seam, with thin cyan light strips running in it (the equator + the two meridians). Toon-flat
+// shading, an inverted-hull OUTLINE (the game's thick dark line). 2 draws, ~5k tris, one program each, warmed at the arena build. Keeps the hit flash (uF) + roll.
+function arnBallGeo(R) { const P = [], K = [], L = [], I = [], X = [], T = []; let v = 0;
+  const F = [   // n, a, b, the centre's kind (3 hub-triangle, 5 hub-ring, 2 pink cross, 6 vent block)
+    [[0, 0, 1], [1, 0, 0], [0, 1, 0], 3], [[0, 0, -1], [-1, 0, 0], [0, 1, 0], 5], [[0, 1, 0], [1, 0, 0], [0, 0, -1], 2],
+    [[0, -1, 0], [1, 0, 0], [0, 0, 1], 5], [[1, 0, 0], [0, 0, -1], [0, 1, 0], 6], [[-1, 0, 0], [0, 0, 1], [0, 1, 0], 6]];
+  const dir = (f, tu, tv, out) => { const [n, a, b] = f, x = n[0] + a[0] * tu + b[0] * tv, y = n[1] + a[1] * tu + b[1] * tv, z = n[2] + a[2] * tu + b[2] * tv, l = Math.hypot(x, y, z); out[0] = x / l; out[1] = y / l; out[2] = z / l; return out; };
+  const d = [0, 0, 0], N = 3, q = Math.PI / 4;
+  // one raised tile over the angle box [u0,u1] x [v0,v1] of face f: top (inset + bevel) at rT, a bevel ring at rT - bv, the sides down to the core
+  const tile = (f, u0, u1, v0, v1, rT, kind, id) => { const bv = .07 * R / 2.2, rB = R * .86, inT = .035, top = v;
+    const at = (s, t, ins, r) => { const tu = Math.tan(u0 + ins + (u1 - u0 - 2 * ins) * s), tv = Math.tan(v0 + ins + (v1 - v0 - 2 * ins) * t); dir(f, tu, tv, d); P.push(d[0] * r, d[1] * r, d[2] * r); K.push(kind); L.push(s * 2 - 1, t * 2 - 1); X.push(id); T.push(0); return v++; };
+    for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) at(i / N, j / N, inT + .02, rT);
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = top + j * (N + 1) + i, b = a + 1, c = a + N + 1, e = c + 1; I.push(a, b, e, a, e, c); }
+    const loop = []; for (let i = 0; i < N; i++) loop.push([i / N, 0]); for (let j = 0; j < N; j++) loop.push([1, j / N]); for (let i = N; i > 0; i--) loop.push([i / N, 1]); for (let j = N; j > 0; j--) loop.push([0, j / N]);
+    const idx = ([s, t]) => top + Math.round(t * N) * (N + 1) + Math.round(s * N);
+    const rim = loop.map(([s, t]) => at(s, t, inT, rT - bv)), base = loop.map(([s, t]) => at(s, t, inT, rB)); for (const k of rim) T[k] = 1; for (const k of base) T[k] = 2;
+    for (let k = 0; k < loop.length; k++) { const k2 = (k + 1) % loop.length, a = idx(loop[k]), b = idx(loop[k2]); I.push(a, rim[k], rim[k2], a, rim[k2], b, rim[k], base[k], base[k2], rim[k], base[k2], rim[k2]); } };
+  let id = 0; const B = [-q, -q * .4, q * .4, q];   /* the cells: corners 30 %, the middle 40 % (a big hub) */
+  for (const f of F) { const top = f[3] === 2, sideF = f[3] === 6;
+    for (let cj = 0; cj < 3; cj++) for (let ci = 0; ci < 3; ci++) { const u0 = B[ci], u1 = B[ci + 1], v0 = B[cj], v1 = B[cj + 1], edge = (ci === 1) !== (cj === 1), mid = ci === 1 && cj === 1; id++;
+      if (mid) { const k = f[3]; tile(f, u0 + .02, u1 - .02, v0 + .02, v1 - .02, R * (k === 6 ? 1.035 : 1.0), k, id); }
+      else if (edge) { const au = ci === 1, w = (au ? u1 - u0 : v1 - v0) * .3;   /* along u (top / bottom of the face) or along v */
+        if (top) { if (au) tile(f, u0 + w, u1 - w, v0 + .01, v1 - .01, R * 1.02, 2, id); else tile(f, u0 + .01, u1 - .01, v0 + w, v1 - w, R * 1.02, 2, id); }   /* the pink CROSS over the top */
+        else { tile(f, u0 + .015, u1 - .015, v0 + .015, v1 - .015, R * .985, 1, id);   /* a tan plate, and a short pink TAB at its hub end */
+          const L = (au ? v1 - v0 : u1 - u0) * (sideF ? .62 : .55), inn = au ? (cj === 0 ? [v1 - L, v1] : [v0, v0 + L]) : (ci === 0 ? [u1 - L, u1] : [u0, u0 + L]);
+          if (au) tile(f, u0 + w * .75, u1 - w * .75, inn[0], inn[1] - .005, R * 1.03, 2, id + 100); else tile(f, inn[0], inn[1] - .005, v0 + w * .75, v1 - w * .75, R * 1.03, 2, id + 100); } }
+      else tile(f, u0 + .015, u1 - .015, v0 + .015, v1 - .015, R * .985, 1, id); } }
+  const core = new THREE.IcosahedronGeometry(R * .9, 2), cp = core.attributes.position, cn = core.index ? core.index.count : cp.count;
+  for (let i = 0; i < cp.count; i++) { P.push(cp.getX(i), cp.getY(i), cp.getZ(i)); K.push(0); L.push(0, 0); X.push(0); T.push(0); }
+  if (core.index) for (let i = 0; i < cn; i++) I.push(v + core.index.getX(i)); else for (let i = 0; i < cp.count; i++) I.push(v + i); core.dispose();
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aK', new THREE.Float32BufferAttribute(K, 1)); g.setAttribute('aL', new THREE.Float32BufferAttribute(L, 2));
+  g.setAttribute('aI', new THREE.Float32BufferAttribute(X, 1)); g.setAttribute('aT', new THREE.Float32BufferAttribute(T, 1)); g.setIndex(I); g.computeVertexNormals(); return g; }
 function arnBoard(flash = 0) { const x = ARN.bcv.getContext('2d'), [a, b] = ARN.score; x.clearRect(0, 0, 512, 128);
   x.fillStyle = 'rgba(14,10,22,.88)'; x.fillRect(4, 8, 504, 112); x.strokeStyle = '#d9965c'; x.lineWidth = 4; x.strokeRect(6, 10, 500, 108);
   x.font = '900 72px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
