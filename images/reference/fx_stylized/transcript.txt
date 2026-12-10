@@ -1,0 +1,20 @@
+[0 s] Here's an example of how I make stylized effects in Blender with techniques I use 90% of the time.
+[5 s] For almost all my animations my go-to setup is a scene time node into a map range
+[9 s] so I can convert frame range into a float value and that lets me use a float curve for adjusting
+[14 s] the animation easing. If I want to use the same combo on a different object then I will add a
+[19 s] color amp which lets me adjust the start and end timing within the same range.
+[25 s] In the shader editor I normally start with a noise or boronno texture
+[28 s] and I run that for a map node set to greater or less than to create a really sharp mask
+[33 s] and if I want to roughen up the edges I'll mix noise into the texture mapping using a mixed color
+[37 s] node set to linear light. If I store the timing from my geometry node setup and save that as an
+[42 s] actual vehicle age I can reference that in my material to animate the mask over time.
+[48 s] Once I worked out swells I use them for everything and they're easier than you might think.
+[52 s] It's important that you center the texture mapping so you're rotating around the center of the
+[56 s] texture and that sets you up to multiply a gradient to drive increasing rotation towards the middle.
+[62 s] A cheap way to get a gradient on a round object is to split a generated coordinate using a separate
+[66 s] xyz. Plug in the new shader scene time node into a combined xyz and you have an animated swirl.
+[73 s] I keep the rest of the shader pretty simple starting with an emission and then use my mask to drive
+[78 s] the alpha before mixing a contrasting color into the backlaces. And from here it's just
+[83 s] for using the same techniques repeatedly adding layers until I think it looks cool.
+[87 s] If you want to know more I'll be sharing some of my experiments along with the full tutorial on my
+[90 s] Patreon this month.
