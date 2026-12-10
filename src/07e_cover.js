@@ -15,8 +15,8 @@
 // CAMERA (COVER.cam): a small eased nudge -- over the open shoulder, a little lower in low cover -- added after the chase camera has looked (no rotation:
 // it never fights his camera control). Perf PLAYER & MOVES: AUTO COVER ON / OFF, COVER CAMERA ON / OFF. Debug: JAX.cover.
 const COVER = { on: (() => { try { return localStorage.getItem('jax.acover') !== '0'; } catch (e) { return true; } })(), cam: (() => { try { return localStorage.getItem('jax.ccam') !== '0'; } catch (e) { return true; } })(),
-  near: .7, stay: .25, lowMin: .7, lowMax: 1.5, full: 2.0, edge: .6, fast: .5, away: 1.2, every: .1, enterN: 2, exitN: 2, hold: .35,
-  kIn: 10, kOut: 10, kCut: 10, /* (his: 'getting OUT of cover pops') every exit eases like the entry (~.3 s): a cut (jump / sprint / walk away) was 30 = ~.07 s */ popIn: 18, popOut: 8, leanOut: .3, leanMax: .95, leanRoll: .16, camSide: .32, camDown: .22, camK: 4, camLean: .15,
+  near: .7, stay: .25, lowMin: .7, lowMax: 1.5, full: 2.0, edge: .6, fast: .5, away: 1.2, every: .1, enterN: 2, exitN: 2, hold: .15, /* (his, Dec 10: 'stop shooting, they should go back into cover quicker') was .35: a short grace so tapped fire does not bob */
+  kIn: 10, kOut: 10, kCut: 10, /* (his: 'getting OUT of cover pops') every exit eases like the entry (~.3 s): a cut (jump / sprint / walk away) was 30 = ~.07 s */ popIn: 18, popOut: 16, leanOut: .3, leanMax: .95, leanRoll: .16, camSide: .32, camDown: .22, camK: 4, camLean: .15,
   turnS: 0, fyaw: null, kind: null, cand: null, nIn: 0, nOut: 0, t: 0, k: 0, pk: 0, holdT: 0, ck: 0, n: new THREE.Vector3(), tg: new THREE.Vector3(), lip: 0, es: 0, d: 0, drop: 0,
   hx: 0, hz: 0, tall: 1.8, near3: [], stat: '', cx: 0, cy: 0, camEase: 10, t3: true, skipOn: true, skipped: 0, wallHits: 0 };
 // (his, on 1262) THE WALL MAGNET: at a wall EDGE she is walked softly onto a cover spot (MAG.gap off the face, MAG.inset inside the edge) and HELD there -- a
@@ -47,7 +47,7 @@ function cvProbe(P) { const x = P.pos.x, y = P.pos.y, z = P.pos.z, A = COVER; A.
   if (best > A.edge + .1) return null; if (bd > RL + .05 && !(MAG.on && MAG.coolT <= 0)) return null; c.kind = 'CORNER'; c.es = best; return c; }
 // (10 update, after the clips + grIK) detection on its clock, the hysteresis, the pose
 function coverTick(P, dt) { const A = COVER; if (!model) return;
-  const hv = Math.hypot(P.vel.x, P.vel.z), shoot = !!(P.aimNow || input.firing || P.fireCd > -.25);
+  const hv = Math.hypot(P.vel.x, P.vel.z), shoot = !!(P.aimNow || input.firing || P.fireCd > -.05);   /* (Dec 10) was -.25 after the last shot's cooldown: with .35 hold + the slow ease she lingered out ~.8 s */
   let cut = !A.on || cvFlowCut(P) || hv > A.fast * RUN * (A.kind ? 1.4 : 1);
   if (!cut && A.kind && A.pk < .5 && (P.vel.x * A.n.x + P.vel.z * A.n.z) > A.away) cut = true;   /* walking AWAY from the wall: out at once (not a shot's push while popped out) */
   if (cut) { A.kind = null; A.cand = null; A.nIn = A.nOut = 0; A.t = 0; }
@@ -137,3 +137,29 @@ setTimeout(() => {
       const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), new THREE.MeshStandardMaterial({ color: col, roughness: .85 })); m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); m.castShadow = m.receiveShadow = true; scene.add(m); };
       mk(x - 2, 0, z + .6, x + 2, 1.1, z + 1.0, 0x8a8494); mk(x + 4, 0, z + .6, x + 7, 3, z + 1.0, 0x6a6478); } };
 }, 0);
+
+// (his, Dec 10: 'it'd be cool if they held their gun up, pointed up, when they were against the wall ... and then when you shoot you step out') COVER GUN UP:
+// pressed to the wall and NOT shooting (weight COVER.k x (1 - COVER.pk)), the gun is held UP: muzzle to the sky, close in at her right shoulder, back to the wall.
+// ONE-HAND (pistol, uzi, arc): the gun hand up by the shoulder; DUAL: each hand by its own shoulder; TWO-HAND (rifles, MG, shotgun, the launcher): the grip
+// hand at the chest, the off hand above it on the barrel, the barrel vertical beside her head. Runs AFTER the aim layers (10, with the reload / shield poses)
+// so they never pull the arms back down; the step-out (pk -> 1, COVER.popIn ~.1 s) swings it down to the aim by itself, the tuck back up. Two-bone IK on her
+// own arm bones, the barrel measured off the gun (09h rlaBarrel), targets out in front of the chest (the arm-clearance rule). Perf: COVER GUN UP ON / OFF.
+const CGU = { on: (() => { try { return localStorage.getItem('jax.cgunup') !== '0'; } catch (e) { return true; } })(), k: 0, one: [.2, .2, .17], two: [.15, -.02, .2], up2: .3, tilt: .12, clr: null };
+const _cguXA = new THREE.Vector3(), _cguXB = new THREE.Vector3(), _cguXF = new THREE.Vector3(), _cguXR = new THREE.Vector3(), _cguXU = new THREE.Vector3(0, 1, 0), _cguXW = new THREE.Vector3(), _cguXQ = new THREE.Quaternion(), _cguXP = new THREE.Quaternion();
+function cgHandUp(end, side, want, k) { if (typeof rlaBarrel !== 'function') return; const b = rlaBarrel(side, _cguXA); if (!b || b.lengthSq() < .5) return; _cguXQ.setFromUnitVectors(b, want); _cguXQ.slerp(_cguXP.identity(), 1 - k);
+  end.getWorldQuaternion(_cguXP); const pw = new THREE.Quaternion(); end.parent.getWorldQuaternion(pw); end.quaternion.copy(pw.invert().multiply(_cguXQ.multiply(_cguXP))); end.updateMatrixWorld(true); }
+function coverGunUp(dt) { const A = COVER, P = player, B = typeof wrBones === 'function' && wrBones(); if (!B || !model) return;
+  const want = CGU.on && A.lipKind && !selecting && isGun() && !(typeof AR !== 'undefined' && AR.st) ? A.k * (1 - A.pk) : 0; CGU.k = damp(CGU.k, want, 20, dt); if (CGU.k < .003) { CGU.k = 0; return; }
+  const k = CGU.k * CGU.k * (3 - 2 * CGU.k), yaw = A.fyaw ?? P.visYaw ?? P.yaw; _cguXF.set(Math.sin(yaw), 0, Math.cos(yaw)); _cguXR.set(-_cguXF.z, 0, _cguXF.x); model.updateMatrixWorld(true);
+  const ch = (spine2 || B.Hips).getWorldPosition(_cguXB).clone(), w = weapon(), two = isLong() || isTube(), dual = w === 'dual';
+  _cguXW.copy(_cguXU).addScaledVector(_cguXF, CGU.tilt).normalize();   /* the barrel: straight up, a touch forward (off the wall) */
+  const pole = sd => new THREE.Vector3().copy(_cguXR).multiplyScalar(.75 * sd).addScaledVector(_cguXU, -.55).addScaledVector(_cguXF, -.1);
+  if (two) { const g = ch.clone().addScaledVector(_cguXR, CGU.two[0]).addScaledVector(_cguXU, CGU.two[1]).addScaledVector(_cguXF, CGU.two[2]);
+    wrLimb(B.RightArm, B.RightForeArm, B.RightHand, g, pole(1), k); cgHandUp(B.RightHand, 'Right', _cguXW, k);
+    const o = g.clone().addScaledVector(_cguXW, CGU.up2).addScaledVector(_cguXR, -.04); wrLimb(B.LeftArm, B.LeftForeArm, B.LeftHand, o, pole(-1), k); }
+  else for (const [S, sd] of dual ? [['Right', 1], ['Left', -1]] : [['Right', 1]]) { const g = ch.clone().addScaledVector(_cguXR, CGU.one[0] * sd).addScaledVector(_cguXU, CGU.one[1]).addScaledVector(_cguXF, CGU.one[2]);
+    wrLimb(B[S + 'Arm'], B[S + 'ForeArm'], B[S + 'Hand'], g, pole(sd), k); cgHandUp(B[S + 'Hand'], S, _cguXW, k); }
+  /* (debug) the clearance: each hand's distance from the chest axis */ const hr = B.RightHand.getWorldPosition(new THREE.Vector3()), hl = B.LeftHand.getWorldPosition(new THREE.Vector3());
+  CGU.clr = { r: +Math.hypot(hr.x - ch.x, hr.z - ch.z).toFixed(2), l: +Math.hypot(hl.x - ch.x, hl.z - ch.z).toFixed(2), bar: +(rlaBarrel ? rlaBarrel('Right', new THREE.Vector3()).y : 0).toFixed(2) }; }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'COVER GUN UP: ' + (CGU.on ? 'ON (gun up against the wall, down to shoot)' : 'OFF'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); CGU.on = !CGU.on; try { localStorage.setItem('jax.cgunup', CGU.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); if (window.JAX) window.JAX.cgu = CGU; }, 0);
