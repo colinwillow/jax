@@ -250,7 +250,13 @@ const CHARS_ALL = [ /* (1371) the FULL list: a hidden hero can still lend its cl
     sashChains: ['sash_F_0', 'sash_B_0'], clipsFrom: 'cyber', leanFix: 0, poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.5, titleLift: 30, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
   // (Dec 10) HAVOC (his models/characters/havoc.glb, commit f0dc76d): the same TRIPO-on-MIXAMO kind as RODEO (54 joints with fingers, no own clips, one 2K
   // WebP map -> 1K at load), onboarded the same way.
-  { id: 'havoc', name: 'HAVOC', voice: 'yellow', lampMount: 'posts', lampPosts: { bone: 'Shoulder', up: .012, fwd: 0 }, /* (Dec 10, his: her two lamps on the tops of her backpack posts -- 09 postLamps measures each post's tip off her skin) */ /* (an armoured heroine: a heroine's voice set until her own lines land) */ file: './models/characters/havoc.glb?v=' + BUILD, clipsFrom: 'cyber', leanFix: 0, poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.5, titleLift: 30, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
+  { id: 'havoc', name: 'HAVOC', voice: 'yellow', lampMount: 'posts', lampPosts: { bone: 'Shoulder', up: .012, fwd: 0 }, /* (Dec 10, his: her two lamps on the tops of her backpack posts -- 09 postLamps measures each post's tip off her skin) */ /* (an armoured heroine: a heroine's voice set until her own lines land) */ file: './models/characters/havoc_game.glb?v=' + BUILD,
+    /* (Dec 10, his: "Havoc has at least some fabric in the front, if not in the back too ... she definitely should get some dynamic fabric") her LOINCLOTH: the front
+       panel (hips-skinned) + the back strip (it was skinned to her LEFT thigh) are part of her body mesh -- tools/cloak/panel_rig.mjs cut the mesh under her belt
+       (CUT .56), found each as its own island, and gave each a 4-joint chain under her Hips (skirt_F / skirt_B), its top 15% blending into the belt's own
+       weights (no seam). The sash sim with her thigh / hip colliders, stiffer + damped harder than the default (it hangs BETWEEN her thighs: a soft panel was whipped into them on a run), folds capped at 40 deg.
+       Perf LOOK: HAVOC CLOTH DYNAMIC / STATIC. */
+    sashChains: ['skirt_F_0', 'skirt_B_0'], chainTune: { k: 8, rootK: 3, tipK: 1.6, cap: .4, maxAng: 40, gk: .35, rootTurn: .85, dampK: 4.5, windK: .4, colFrom: 2, noSide: true }, clothSwitch: 'havoc',   /* (tuned live on her runs / vault / slide: the sash defaults whipped it 40-105 deg with joints 13-16 cm inside a thigh. Stiffer + damped; rootTurn .85 = the panel swings from the belt as one piece; colFrom 2 = the joint at the belt is never shoved by a thigh lifting through it; noSide = no keep-in-front plane (it fought the thigh push: joints stuck inside)) */ clipsFrom: 'cyber', leanFix: 0, poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.5, titleLift: 30, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
   // (Dec 10) BUG (his models/characters/bug.glb, commit 1e04aa0): the same TRIPO-on-MIXAMO kind (no HeadTop_End), + two ANTENNA chains off the head
   // (antenna_R -> Joint .. Joint_11 -> tip, antenna_L -> Joint_12 ..) on the sash verlet: stiff springs, little gravity, a tight swing -- they keep their shape
   // and bob with her motion (chainTune). Onboarded like RODEO / HAVOC.
@@ -882,10 +888,14 @@ const HAIR = { mode: (() => { try { return localStorage.getItem('jax.hair') === 
 const SASH = { mode: (() => { try { return localStorage.getItem('jax.sash') === 'OFF' ? 'OFF' : 'LIVE'; } catch (e) { return 'LIVE'; } })(), col: (() => { try { return localStorage.getItem('jax.sashcol') !== 'OFF'; } catch (e) { return true; } })(),
   stiff: (() => { try { const v = parseFloat(localStorage.getItem('jax.sashstiff')); return v >= .25 && v <= 3 ? v : 1; } catch (e) { return 1; } })(), damp: (() => { try { const v = parseFloat(localStorage.getItem('jax.sashdamp')); return v >= .5 && v <= 8 ? v : 2.4; } catch (e) { return 2.4; } })(),
   k: 3.6, grav: 9.8, gk: .5, cap: .7, maxAng: 70, iters: 6, wind: .2, pad: .01, ground: .01, side: .6, subStep: .035, subMax: 5, peak: 0, pen: 0 }; // pen: the deepest joint left inside a collider after the step (cm, perf readout)
+/* per-hero cloth switches (def.clothSwitch: a key) -- HAVOC CLOTH: DYNAMIC / STATIC (jax.cloth.havoc) */
+const HEROCLOTH = { havoc: (() => { try { return localStorage.getItem('jax.cloth.havoc') !== 'STATIC'; } catch (e) { return true; } })() };
+setTimeout(() => { if (typeof perfRow !== 'function') return; for (const k of Object.keys(HEROCLOTH)) { const b = document.createElement('button'), l = () => b.textContent = k.toUpperCase() + ' CLOTH: ' + (HEROCLOTH[k] ? 'DYNAMIC' : 'STATIC'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HEROCLOTH[k] = !HEROCLOTH[k]; try { localStorage.setItem('jax.cloth.' + k, HEROCLOTH[k] ? 'DYNAMIC' : 'STATIC'); } catch (er) {} l(); }); perfRow('LOOK', b); } if (window.JAX) window.JAX.HEROCLOTH = HEROCLOTH; }, 0);
 const _clA = new THREE.Vector3(), _clB = new THREE.Vector3(), _clQ = new THREE.Quaternion(), _clP = new THREE.Quaternion(), _clC = new THREE.Vector3(), _clD = new THREE.Vector3(), _clE = new THREE.Vector3();
 function clothTick(rec, dt) { const C = rec && rec.cloth; if (!C || !rec.scene.parent) return; dt = Math.min(.05, Math.max(1e-4, dt)); const sc = rec.scene, ws = sc.getWorldScale(new THREE.Vector3()).x || 1;
   for (const ch of C.chains) ch.bones.forEach((b, k) => { b.quaternion.copy(ch.restQ[k]); b.position.copy(ch.restP[k]); }); C.hips.updateMatrixWorld(true);
-  const clothOn = CLOTH.mode === 'LIVE' && CLOTH.swing > 0, hairOn = HAIR.mode === 'LIVE', sashOn = SASH.mode === 'LIVE', on = ch => ch.sash ? sashOn : ch.hair ? hairOn : clothOn;
+  const clothOn = CLOTH.mode === 'LIVE' && CLOTH.swing > 0, hairOn = HAIR.mode === 'LIVE', sashOn = SASH.mode === 'LIVE' && !(rec.def.clothSwitch && HEROCLOTH[rec.def.clothSwitch] === false), on = ch => ch.sash ? sashOn : ch.hair ? hairOn : clothOn;
   for (const ch of C.chains) if (!on(ch)) { ch.p = null; ch.dev = 0; }   // OFF: his modelled pose, riding the hips / head
   if (!C.chains.some(on)) return;
   const cw = c => ({ c, a: c.bone.localToWorld(c.a.clone()), b: c.bone.localToWorld(c.b.clone()), rs: c.bone.getWorldScale(new THREE.Vector3()).x });
@@ -1010,8 +1020,8 @@ function sashTick(C, dt, ws, bcaps, t, gy) {
       // the body wins: joints, segment midpoints, ring midpoints; the keep-side plane; the ground (two passes)
       const colPass = pass => { for (const ch of G) { const N = ch.bones.length, bc = (!ch.free && ch.bc) || [], sd = ch.free ? null : ch.side, sn = sd ? _clD.copy(sd.n).transformDirection(sd.bone.matrixWorld) : null, s0 = sd ? sd.bone.getWorldPosition(_clE) : null;
         for (let k = 1; k < N; k++) { const p = ch.p[k];
-          if (sd && sd.d[k]) { const want = sd.d[k] * ws / sd.w0, c0 = _skA.subVectors(p, s0).dot(sn); if (Math.sign(want) * (c0 - want) < 0) p.addScaledVector(sn, want - c0); }
-          for (let ci = 0; ci < caps.length; ci++) { const rr = bc[ci]; if (!rr || rr[k] == null) continue; const Cp = caps[ci]; if (selCalm && Cp.arm) continue;
+          if (sd && sd.d[k] && !T0.noSide) { const want = sd.d[k] * ws / sd.w0, c0 = _skA.subVectors(p, s0).dot(sn); if (Math.sign(want) * (c0 - want) < 0) p.addScaledVector(sn, want - c0); }
+          for (let ci = 0; ci < caps.length; ci++) { const rr = bc[ci]; if (!rr || rr[k] == null || k < (T0.colFrom || 1)) continue; const Cp = caps[ci]; if (selCalm && Cp.arm) continue;   /* (chainTune.colFrom: the joints above it -- at the belt -- ride their hang, never shoved by a thigh lifting through them) */
             let dp = sashPush(p, Cp, rr[k], _skD); if (dp) { p.add(_skD); if (pass) pen = Math.max(pen, dp); }
             const mid = _clA.addVectors(ch.p[k - 1], p).multiplyScalar(.5), ro = k > 1 && rr[k - 1] != null ? (rr[k - 1] + rr[k]) / 2 : rr[k]; dp = sashPush(mid, Cp, ro, _skD);
             if (dp) { if (k > 1) { ch.p[k - 1].add(_skD); p.add(_skD); } else p.addScaledVector(_skD, 2); }

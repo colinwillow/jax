@@ -1,0 +1,20 @@
+HAVOC loincloth (havoc_game.glb: front panel skirt_F 4 joints, back strip skirt_B 4 joints, both under Hips), headless probe, per segment:
+hem speed = the hem tip's speed RELATIVE to her hips (m/s; her own hips speed alongside); fold = max segment angle vs its modelled hang;
+thigh clearance = panel skin vs thigh skin (radial, cm; < 0 = into the thigh); sim pen = deepest sim joint inside a collider (cm)
+
+FINAL (fresh load; this route runs her up a ramp and VAULTS a block during "slide")
+seg     hem rel (mean/max)   hips    fold   thigh clear   sim pen
+idle    0.01 / 0.02          0.01     4      +2.5          0
+run     1.56 / 5.71          6.01    57      -2.8          0.3
+slide*  4.45 / 16.3          7.68    89      -5.0          5.2      (* the vault: knees up through the panel)
+stop    0.63 / 1.11          1.78    19      clear         0
+jump    0.15 / 0.55          1.31    14      clear         0
+land    0.05 / 0.15          0.69     8      clear         0
+idle    0.02 / 0.04          0.56     6      clear         0
+
+STATIC (the switch; the panel rigid on her hips, = her original mesh): run thigh clearance -3.3 cm, vault +2.2, idle +2.4
+
+Flat runs / slides (live A/B in one session, repeated): run folds 14-37 deg, hem .6-1.1 m/s rel, sim pen 0, thigh clearance +1..+5 cm;
+slide 8-13 deg; stop 6-9 deg. The sash DEFAULT tuning on the same runs: folds 40-105 deg, joints 11-16 cm inside a thigh.
+OPEN: a fresh 180-degree turn into a run / the vault still folds the front panel 50-90 deg for a moment and its skin crosses a thigh by 3-5 cm
+(her original mesh already crosses it by 3.3 cm on every run stride).
