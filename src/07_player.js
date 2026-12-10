@@ -1023,7 +1023,7 @@ async function ctxReload(fromLoss) { for (const f of CTXL.envRebuild) try { f();
   if (CTXL.pend && !(fromLoss && !selecting)) { CTXL.pend = false; WARMUP.hold = false; WARMUP.noDraw = false; } /* (1414) the early hold, when the staged path won't run */
   if (fromLoss && !selecting && typeof WARMUP !== 'undefined' && (!WARMUP.hold || CTXL.pend)) { CTXL.pend = false; const el = document.createElement('div'); el.textContent = 'RESTORING GRAPHICS…';
     el.style.cssText = 'position:fixed;left:0;right:0;top:45%;text-align:center;font:700 16px monospace;color:#9ff;z-index:99;pointer-events:none;text-shadow:0 0 6px #000';
-    document.body.appendChild(el); WARMUP.hold = true; WARMUP.noDraw = true; const t0 = performance.now();
+    document.body.appendChild(el); WARMUP.hold = true; WARMUP.noDraw = true; const t0 = performance.now(); try { bbStep('restore after GPU loss'); } catch (e) {} /* (1474) the black box's step (was the last LOADER step: 'room heroes', stale) */
     try { const her = []; if (model) model.traverse(o => { for (const m of o.material ? [].concat(o.material) : []) if (m) for (const k in m) if (m[k] && m[k].isTexture && m[k].image) her.push(m[k]); });
       await wuEach(her, t => renderer.initTexture(t));
       /* the PLAY scene's textures only (1321: wuTextures also took the title stage's -- 167 -> 205 MB after his restore) */
