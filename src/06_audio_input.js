@@ -155,18 +155,16 @@ function jxaBuf(b) { const t0 = performance.now(), kind = jxaIs(b), dv = new Dat
    first seconds play is built mid-fight. SAFE BOOT (the black box says the last run died, 10 CRUMB.last): no bulk build at all -- each sound builds on
    its first play. SNDT on the perf AUDIO line. */
 const SNDT = { pre: 0, ms: 0, safe: null, deferred: 0,
-  /* the CORE built in the loader: what the first seconds of a match play (an explosion, her hits + steps, impacts, hurt, pickups, the callouts' stingers, UI).
+  /* (1567: trimmed to ~10 s of play: no Piper kv_ / ann_ fallbacks, break layers, robot hits, launch, reload, heartbeat) the CORE built in the loader: what the first seconds of a match play (an explosion, her hits + steps, impacts, hurt, pickups, the callouts' stingers, UI).
      Every other set (the 500 alternates: reload kits, vehicles, rare guns, A/B sets) builds on its first play: ~0.2 ms, in the same call, never silent. */
-  core: ['xboom', 'boom', 'launch', 'sw_stone', 'sw_metal', 'sw_robot', 'sw_rubble', 'sw_flesh', 'sw_break_stone', 'sw_break_metal', 'bh_stone', 'bh_metal', 'bh_dirt', 'bh_wood', 'bh_rico',
-    'imp_rock', 'imp_metal', 'imp_wood', 'imp_knock', 'deb_tok', 'hurt_light', 'hurt_heavy', 'hurt_down', 'powerup', 'pu_chime', 'swing', 'whoosh', 'throw', 'slam', 'land', 'body',
-    'step_stone', 'step_metal', 'step_wood', 'step_grass', 'mv_kiai', 'mv_light', 'ui', 'ready_go', 'fc_clink', 'fc_revolver', 'fc_cock', 'kv_cy', 'kv_pe', 'kv_ye', 'kv_qt', 'kv_xm', 'kv_br',
-    'ann_shatter', 'ann_double', 'ann_triple', 'ann_multi', 'ann_spree', 'ann_revenge', 'ann_first', 'eq_pistol', 'shot', 'pistol_shot', 'rl_pistol', 'loop_footjet', 'loop_jet', 'loop_heart', 'am', 'pop', 'ping'] };
+  core: ['xboom', 'boom', 'sw_stone', 'sw_metal', 'sw_rubble', 'sw_flesh', 'bh_stone', 'bh_metal', 'bh_dirt', 'bh_wood', 'bh_rico', 'imp_rock', 'imp_metal', 'imp_wood', 'imp_knock', 'deb_tok', 'hurt_light', 'hurt_heavy', 'hurt_down', 'powerup', 'pu_chime', 'swing', 'whoosh', 'throw', 'slam', 'land', 'body', 'step_stone', 'step_metal', 'step_wood', 'step_grass', 'mv_kiai', 'mv_light', 'ui', 'ready_go', 'fc_clink', 'fc_revolver', 'fc_cock', 'eq_pistol', 'shot', 'pistol_shot', 'loop_footjet', 'loop_jet', 'am', 'pop', 'ping'] };
 function sndSafe() { if (SNDT.safe === null) { try { SNDT.safe = !!(typeof CRUMB !== 'undefined' && CRUMB.last); } catch (e) { return false; } } return SNDT.safe; }
 function sndDefer() { try { return !!selecting; } catch (e) { return true; } }
 function sndWarm(n) { if (!SND[n] && jxaIs(SNDRAW[n]) && sndDefer()) { SNDT.deferred++; return true; } return sndGet(n); }
 async function sndPrebuild(frame) { SNDT.calls = (SNDT.calls || 0) + 1; if (sndSafe()) return; const t0 = performance.now(); let k = null; try { k = voKey(); } catch (e) {}
   const core = SNDT.core.flatMap(x => SNDS[x] || []), ann = ['first', 'double', 'triple', 'multi', 'spree', 'shatter', 'revenge', 'ready', 'go', 'fight', 'last'].flatMap(e => voIds('ann').filter(id => id.startsWith('ann_' + e + '_')));
-  const L = new Set([...core, ...(k ? voIds(k).map(voPath) : []), ...ann.map(voPath)]); let i = 0;
+  const hv = k ? voIds(k).filter(id => /_(spawn|t1)_\d+$|_kill_[123]$/.test(id)) : []; /* (1567) the hero's VO: only the spawn lines, the T1 reacts + 3 kill callouts (the rest on first play) */
+  const L = new Set([...core, ...hv.map(voPath), ...ann.map(voPath)]); let i = 0;
   for (const n of L) { if (SND[n] || !jxaIs(SNDRAW[n])) continue; sndGet(n); SNDT.pre++; if (++i % 24 === 0) await frame(); } SNDT.ms = Math.round(performance.now() - t0); }
 function sndFetch(n) { const mp3 = () => fetch('./audio/' + n + '.mp3?v=' + BUILD); if (AUDM.lean) return mp3(); return fetch('./audio/' + n + '.jxa?v=' + BUILD).then(r => r.ok ? r : mp3()).catch(mp3); }
 const SNDS = { ui: ['ui_tick_1', 'ui_tick_2'], fc_clink: ['fc_clink'], /* (1059) the FULL-CHARGE CLINK (tools/sfx_clink.py) */ fc_revolver: ['fc_revolver'], fc_cock: ['fc_cock'], /* (1481) the CHARGE CLICK: hammer + cylinder ratchet + 'ka-CHUNK' (tools/sfx_cock.py) */ /* (Dec 9) the slam charge's FULL: a revolver cylinder clicking into place (tools/sfx_revolver.py) */
