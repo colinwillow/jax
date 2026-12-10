@@ -654,6 +654,9 @@ const nextFrame = () => new Promise(r => requestAnimationFrame(() => r()));
 async function warmTitleAsync() { const t0 = performance.now(), ph = TWARM.ph = [['start', Math.round(t0)]]; warpSweep(); kSweep(scene); kSweep(stage); try { ehitSweep(); accentSweep(true); } catch (e) {} giSweep(scene); ph.push(['sweeps', Math.round(performance.now())]); await nextFrame();
   const culled = []; stage.traverse(o => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.frustumCulled) { o.frustumCulled = false; culled.push(o); } });
   ph.push(['compile0', Math.round(performance.now())]); try { if (renderer.compileAsync) await renderer.compileAsync(stage, camera); } catch (e) { console.warn('warm title async', e); } ph.push(['compiled', Math.round(performance.now())]); await nextFrame();
+  /* (1530, the stress run: a 1.4 s frame right after STORY, +10 programs: the stage's chamber pieces, her, the pistol and her arm drawn through the LOOK's
+     render target -- the title only compiled the canvas variant) the render-target variant too, one top-level piece per frame while the title idles */
+  try { if (!WARMUP.rt) WARMUP.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }); for (const o of [...stage.children]) { const pv = renderer.getRenderTarget(); renderer.setRenderTarget(WARMUP.rt); try { renderer.compile(o, camera, stage); } finally { renderer.setRenderTarget(pv); } await nextFrame(); } } catch (e) { console.warn('warm title rt', e); } ph.push(['compiled rt', Math.round(performance.now())]);
   try { postDraw(renderer, stage, camera); renderer.render(stage, camera); } catch (e) { console.warn('warm title', e); } for (const o of culled) o.frustumCulled = true; ph.push(['rendered', Math.round(performance.now())]);
   TWARM.ms = Math.round(performance.now() - t0); console.log('[warm title async] programs', renderer.info.programs.length, TWARM.ms + ' ms'); }
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'TITLE WARM ' + (TWARM.async ? 'ASYNC (compileAsync)' : 'SYNC (old)'); l();
@@ -880,7 +883,7 @@ function playLoad() { if (PLOAD.on) return; PLOAD.on = true;
            power motes are dropped and the COMBO restored */
         let W = null, F = null; const d = camera.getWorldDirection(new THREE.Vector3()); d.y = 0; d.normalize(); const ax = camera.position.x + 600, az = camera.position.z + 600;
         const combo0 = { n: COMBO.n, t: COMBO.t, best: COMBO.best }, motes0 = POWER.motes.length;
-        try { W = spawnWasp(ax, az); } catch (e) {} try { F = spawnFlyer(ax + 1.5, az); } catch (e) {}
+        try { W = spawnWasp(ax, az); if (W && W.root && typeof pickWarm === 'function') pickWarm(W.root); /* (1530) its skinned body, both paths: 600 m off it is culled and never drew -- the first real wasp compiled it */ } catch (e) {} try { F = spawnFlyer(ax + 1.5, az); } catch (e) {}
         try { explode(new THREE.Vector3(ax, camera.position.y + 4, az), 1.6, .3, 0, false, 'boom'); } catch (e) {}
         /* (1059) the rest of a fight's firsts: one DROPPED GUN of each kind (the rim-lit pickup clone, 05g worldGun), a HERO DEATH (her shatter + the boom,
            11 netBodyBurst / heroBoom, on a throwaway clone of her) and the respawn SHIELD shell (12 rshShell) -- all far away, all gone after */
