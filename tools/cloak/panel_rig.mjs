@@ -29,15 +29,26 @@ function addChain(name, pts) { const made = []; let parent = parentNode, parentW
   return made; }
 const MW = new THREE.Matrix4();   /* the vertices are already in the skeleton's bind space (the inverse binds map them straight to each bone; the mesh node's own matrix is not part of it) */
 if (spec === 'list') { order.slice(0, 16).forEach((r, k) => { const vs = []; for (let i = 0; i < n; i++) if (f(i) === r && Y(i) < CUT) vs.push(i); const p = vs.map(i => P.getElement(i, [])), mn = [0, 1, 2].map(a => Math.min(...p.map(q => q[a])).toFixed(2)), mx = [0, 1, 2].map(a => Math.max(...p.map(q => q[a])).toFixed(2)); console.log(k, 'tris', isl.get(r), 'verts', vs.length, 'min', mn.join(','), 'max', mx.join(',')); }); process.exit(0); }
-for (const part of spec.split(',')) { const [name, ix] = part.split(':'), r = order[+ix]; const vs = []; for (let i = 0; i < n; i++) if (f(i) === r && Y(i) < CUT) vs.push(i);
-  const wp = vs.map(i => new THREE.Vector3(...P.getElement(i, [])).applyMatrix4(MW)), ys = wp.map(p => p.y).sort((a, b) => a - b), top = ys[Math.floor(ys.length * .97)], bot = ys[Math.floor(ys.length * .03)], pts = [];
-  for (let j = 0; j < NJ; j++) { const y = top - (top - bot) * j / (NJ - 1), h = (top - bot) / (NJ - 1) * .6, nb = wp.filter(p => Math.abs(p.y - y) < h); const m = nb.reduce((s, p) => s.add(p), new THREE.Vector3()).multiplyScalar(1 / Math.max(1, nb.length)); m.y = y; pts.push(m); }
-  const jj = addChain(name, pts), segs = NJ - 1;
+// a part is name:islandIdx (one chain) or name:islandIdx:L / :R (that island SPLIT at its centre line x = SPLITX (env, default its median x): a chain per half
+// through that half's own vertices; every vertex shared between the two chains by its side, smoothstep over SPLITW (env, default 15% of its width) -- the
+// middle stretches, never tears; a lifted thigh pushes one half without dragging the other)
+const groups = new Map(); for (const part of spec.split(',')) { const [name, ix, side] = part.split(':'); (groups.get(ix) || groups.set(ix, []).get(ix)).push({ name, side }); }
+const smooth = (e0, e1, x) => { const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+const chainOf = (wp, top, bot) => { const pts = []; for (let j = 0; j < NJ; j++) { const y = top - (top - bot) * j / (NJ - 1), h = (top - bot) / (NJ - 1) * .6, nb = wp.filter(p => Math.abs(p.y - y) < h); const m = nb.reduce((s, p) => s.add(p), new THREE.Vector3()).multiplyScalar(1 / Math.max(1, nb.length)); m.y = y; pts.push(m); } return pts; };
+for (const [ix, parts] of groups) { const r = order[+ix]; const vs = []; for (let i = 0; i < n; i++) if (f(i) === r && Y(i) < CUT) vs.push(i);
+  const wp = vs.map(i => new THREE.Vector3(...P.getElement(i, [])).applyMatrix4(MW)), ys = wp.map(p => p.y).sort((a, b) => a - b), top = ys[Math.floor(ys.length * .97)], bot = ys[Math.floor(ys.length * .03)], segs = NJ - 1;
+  const xs = wp.map(p => p.x).sort((a, b) => a - b), xm = process.env.SPLITX ? +process.env.SPLITX : xs[xs.length >> 1], hw = process.env.SPLITW ? +process.env.SPLITW : (xs[xs.length - 1] - xs[0]) * .15;
+  const split = parts.length === 2 && parts.every(q => q.side), ch = {};
+  for (const q of parts) { const sub = !split ? wp : wp.filter(p => q.side === 'L' ? p.x >= xm : p.x < xm); ch[q.side || 'one'] = addChain(q.name, chainOf(sub.length >= 4 ? sub : wp, top, bot)); }
   vs.forEach((i, k) => { const t = Math.max(0, Math.min(1, (top - wp[k].y) / (top - bot))), x = t * segs, b = Math.min(segs - 1, Math.floor(x)), fr = x - b, a = BLEND > 0 ? Math.min(1, t / BLEND) : 1;
-    if (a >= 1) { jarr.set([jj[b], jj[b + 1], 0, 0], i * 4); warr.set([1 - fr, fr, 0, 0], i * 4); return; }
-    const o = [0, 1, 2, 3].map(q => [jarr[i * 4 + q], warr[i * 4 + q]]).sort((u, v) => v[1] - u[1]), os = o[0][1] + o[1][1] || 1;   /* the top band: its own two strongest weights fading out, the chain fading in */
-    jarr.set([o[0][0], o[1][0], jj[b], jj[b + 1]], i * 4); warr.set([o[0][1] / os * (1 - a), o[1][1] / os * (1 - a), (1 - fr) * a, fr * a], i * 4); });
-  console.log(name, 'island', ix, 'verts', vs.length, 'y', top.toFixed(3), '->', bot.toFixed(3), 'joints', NJ); }
+    const o = [0, 1, 2, 3].map(q => [jarr[i * 4 + q], warr[i * 4 + q]]).sort((u, v) => v[1] - u[1]), os = o[0][1] + o[1][1] || 1;
+    if (!split) { const jj = ch.one; if (a >= 1) { jarr.set([jj[b], jj[b + 1], 0, 0], i * 4); warr.set([1 - fr, fr, 0, 0], i * 4); return; }
+      jarr.set([o[0][0], o[1][0], jj[b], jj[b + 1]], i * 4); warr.set([o[0][1] / os * (1 - a), o[1][1] / os * (1 - a), (1 - fr) * a, fr * a], i * 4); return; }
+    const sL = smooth(xm - hw, xm + hw, wp[k].x), L = ch.L, R = ch.R;   /* (Mixamo: her LEFT is +x) */
+    if (a >= 1) { jarr.set([L[b], L[b + 1], R[b], R[b + 1]], i * 4); warr.set([(1 - fr) * sL, fr * sL, (1 - fr) * (1 - sL), fr * (1 - sL)], i * 4); return; }
+    const nb = fr < .5 ? b : b + 1;   /* the top band: four slots -- her own strongest weight + the nearer joint of each chain */
+    jarr.set([o[0][0], L[nb], R[nb], o[1][0]], i * 4); warr.set([(1 - a) * o[0][1] / os, a * sL, a * (1 - sL), (1 - a) * o[1][1] / os], i * 4); });
+  console.log(parts.map(q => q.name + (q.side ? ':' + q.side : '')).join('+'), 'island', ix, 'verts', vs.length, 'y', top.toFixed(3), '->', bot.toFixed(3), 'joints', NJ, split ? 'split at x ' + xm.toFixed(3) + ' +-' + hw.toFixed(3) : ''); }
 // write back: the joint list + inverse binds + the widened skin attributes
 for (const j of skin.listJoints()) skin.removeJoint(j); for (const j of joints) skin.addJoint(j);
 IBMacc.setArray(new Float32Array(ibm.flat())).setType('MAT4');
