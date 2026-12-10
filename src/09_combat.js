@@ -846,7 +846,7 @@ function ik2(upper, lower, hand, target, pole) {
    hero's support hand was on it at rest). rpgRestIK, LAST in the pose chain (10, after the landing arms): the rested tube's nose is held to RPGR.max (18 deg)
    -- turned down about its grip, so the right hand keeps it -- and the LEFT hand is IK'd onto the tube's front grip (RPG.gripL), both by restUp (aiming /
    firing = the aim pose's own hold, untouched). Every hero (the shared default). Perf PLAYER & MOVES: RPG AT REST ON TUBE / OLD (jax.rpgrest). */
-const RPGR = { on: (() => { try { return localStorage.getItem('jax.rpgrest') !== '0'; } catch (e) { return true; } })(), max: (() => { try { const v = +localStorage.getItem('jax.rpgmax'); return (isFinite(v) && localStorage.getItem('jax.rpgmax') !== null ? v : 10) * Math.PI / 180; } catch (e) { return 10 * Math.PI / 180; } })(), turn: (() => { try { const v = localStorage.getItem('jax.rpgturn'); return (v !== null && isFinite(+v) ? +v : 25) * Math.PI / 180; } catch (e) { return 25 * Math.PI / 180; } })() }; /* (1134, Colin: the steep tilt is on EVERY hero) the shared cap 18 -> 10 deg; perf RPG REST NOSE MAX */
+const RPGR = { airRel: (() => { try { return localStorage.getItem('jax.rpgair') !== 'OLD'; } catch (e) { return true; } })(), airAfter: .12, airOut: .14, airIn: .18, on: (() => { try { return localStorage.getItem('jax.rpgrest') !== '0'; } catch (e) { return true; } })(), max: (() => { try { const v = +localStorage.getItem('jax.rpgmax'); return (isFinite(v) && localStorage.getItem('jax.rpgmax') !== null ? v : 10) * Math.PI / 180; } catch (e) { return 10 * Math.PI / 180; } })(), turn: (() => { try { const v = localStorage.getItem('jax.rpgturn'); return (v !== null && isFinite(+v) ? +v : 25) * Math.PI / 180; } catch (e) { return 25 * Math.PI / 180; } })() }; /* (1134, Colin: the steep tilt is on EVERY hero) the shared cap 18 -> 10 deg; perf RPG REST NOSE MAX */
 const _rrF = new THREE.Vector3(), _rrA = new THREE.Vector3(), _rrP = new THREE.Vector3(), _rrQ = new THREE.Quaternion(), _rrT = new THREE.Vector3(), _rrL = new THREE.Vector3();
 /* (1139, Colin on 1135 with RELIC: "the fix just made his arm look stupid. It's CUTTING THROUGH HIS BODY to touch the end of the rocket launcher. I think he
    just needs to be TURNED TO THE SIDE") a real shoulder-launcher carry: the whole body turns SIDE-ON (the hips about up, RPGR.turn (25) deg to her RIGHT, on top of the RPG clip's own ~25 = ~50 side-on (50 more measured too far: the front arm clipped again) -- less
@@ -858,7 +858,11 @@ function rpgRestIK() { if (typeof AFR !== 'undefined' && AFR.on && AFR.k > .01) 
      last frame's turned value still there = put the un-turned one back first */
   if (B && B.Hips.userData.rrPost && B.Hips.quaternion.equals(B.Hips.userData.rrPost)) B.Hips.quaternion.copy(B.Hips.userData.rrPre); if (B) B.Hips.userData.rrPost = null;
   if (!RPGR.on || selecting || !model || !launcher.visible || !launcher.parent || !isTube() || P.downT > 0 || (P.hlaW || 0) > .01 || P.kd || P.rollT > 0) { P.rrTurn = 0; return; }
-  const w = clamp(P.restUp || 0, 0, 1); if (w < .02 || !B) return;
+  /* (Colin, Dec 10 on HAVOC + the triple homing launcher, earlier on ROACH: "when I jump in the air ... she's holding the gun with both hands in the air and it looks
+     really goofy") AIR RELEASE: in the air (past RPGR.airAfter s -- a stair hop keeps it) the rest grip + the side-on turn let go (eased, RPGR.airOut s) so
+     the off-hand takes the normal air pose like every other gun's; on landing it eases back onto the tube. Firing = the aim pose's own two-hand hold. */
+  const air = !P.grounded && (P.air || 0) > RPGR.airAfter; P.rrAirK = clamp((P.rrAirK ?? 1) + (air ? -1 : 1) * (P.dtLast || 1 / 60) / (air ? RPGR.airOut : RPGR.airIn), 0, 1);
+  const w = clamp(P.restUp || 0, 0, 1) * (RPGR.airRel ? P.rrAirK * P.rrAirK * (3 - 2 * P.rrAirK) : 1); if (w < .02 || !B) { P.rrTurn = 0; return; }
   /* THE TURN: eased, full standing, half at a run */
   const sp = Math.hypot(P.vel.x, P.vel.z), want = RPGR.turn * w * (1 - .5 * clamp(sp / RUN, 0, 1)); P.rrTurn = damp(P.rrTurn || 0, want, 8, P.dtLast || 1 / 60);
   if (P.rrTurn > .005) { B.RightHand.getWorldPosition(_rrS0); _rrQ.setFromAxisAngle(_rrUp, -P.rrTurn); /* to her right */
@@ -874,6 +878,8 @@ function rpgRestIK() { if (typeof AFR !== 'undefined' && AFR.on && AFR.k > .01) 
   _rrT.copy(RPG.gripL).applyMatrix4(launcher.matrixWorld); _rrL.set(-rx * .6 + fx * .25, -.65, -rz * .6 + fz * .25); wrLimb(B.LeftArm, B.LeftForeArm, B.LeftHand, _rrT, _rrL, w); }
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'RPG AT REST: ' + (RPGR.on ? 'ON TUBE (front hand on the grip, nose held down)' : 'OLD (the clip / hand frame)'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); RPGR.on = !RPGR.on; try { localStorage.setItem('jax.rpgrest', RPGR.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b);
+  { const b2 = document.createElement('button'), l2 = () => b2.textContent = 'LAUNCHER IN THE AIR: ' + (RPGR.airRel ? 'RELEASE (off-hand to the air pose)' : 'OLD (both hands stay on the tube)'); l2();
+    b2.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); RPGR.airRel = !RPGR.airRel; try { localStorage.setItem('jax.rpgair', RPGR.airRel ? 'RELEASE' : 'OLD'); } catch (er) {} l2(); }); perfRow('PLAYER & MOVES', b2); if (window.JAX) window.JAX.RPGR = RPGR; }
   if (typeof perfStep === 'function') perfStep('RPG REST NOSE MAX', () => Math.round(RPGR.max * 57.3), x => { RPGR.max = x / 57.3; try { localStorage.setItem('jax.rpgmax', String(x)); } catch (e) {} }, 1, 0, 35, x => x + ' deg');
   if (typeof perfStep === 'function') perfStep('RPG REST BODY TURN', () => Math.round(RPGR.turn * 57.3), x => { RPGR.turn = x / 57.3; try { localStorage.setItem('jax.rpgturn', String(x)); } catch (e) {} }, 5, 0, 80, x => x + ' deg (side-on)'); }, 0);
 function rpgHold(right, fwd) {
