@@ -367,3 +367,10 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
 - Guard: in a home-screen app only (navigator.standalone / display-mode standalone or fullscreen), a probe of the large viewport (100lvh) is checked twice a second, and a canvas shorter than it is resized to fill (camera aspect too). Browser tabs are left alone.
 - Perf DEBUG: CANVAS FILL ON / OFF, plus a line 'canvas WxH . window WxH . lvh . home-screen / browser . refills N', so his phone shows what happened if it ever comes back.
 - Headless check with standalone forced: a canvas shrunk by 60 px was back to full height within 0.5 s.
+- v2 (his: the home-screen app launches with a bar at the BOTTOM, a bar at the TOP, or truly full screen):
+  - The cause: 00 rszApply sized the canvas from innerWidth / innerHeight, which iOS can report before the standalone window is final (minus the status-bar or home-indicator strip).
+  - In a home-screen app the main canvas (class maincv) is now laid out by CSS: fixed, left / top 0, 100vw x 100lvh, !important over the renderer's inline px. It's never sized from an early innerHeight.
+  - The renderer + camera are sized from the canvas's own box (or the lvh probe / visualViewport if larger). Re-measured on load, pageshow, visibilitychange -> visible, resize, orientationchange, every 250 ms for the first 3 s, then twice a second. rszApply is routed through the same measure.
+  - Any scroll offset is zeroed (the TOP case). The HUD keeps the safe-area insets for its buttons only.
+  - Perf DEBUG line: 'canvas WxH at y N . window . lvh . gap top N / bottom N px . resizes'.
+- manifest.webmanifest: "display" fullscreen -> standalone (what iOS actually runs; fullscreen isn't honoured there and falls back), plus "display_override": ["fullscreen", "standalone"] so Android Chrome keeps fullscreen.
