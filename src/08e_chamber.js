@@ -662,16 +662,20 @@ function chbCardTick(dt) { const on = CHNC.mode === '3D' && !!CHNC.m && CHNC.m.p
 // (his, 1223: "the card is CUT OFF by the big SELECT button") FIT: each frame the card + holder are scaled about the card's centre and lifted so the whole card
 // sits in the gap between her soles and the top of the SELECT button on THIS screen (measured: the projected deck point under her feet, #flowgo's rect)
 const _cfC = new THREE.Vector3(), _cfU = new THREE.Vector3(), _cfS = new THREE.Vector3();
+function chbTitleTop() { const t = typeof FLOW !== 'undefined' && FLOW.el; if (!t || innerWidth > innerHeight || !t.classList.contains('logo') || t.offsetParent === null || !document.body.classList.contains('flowfighter') || !SELLOGO.low) return null; return t.getBoundingClientRect().top; } /* (1540) portrait: the CHOOSE YOUR BADDIE logo sits between the card and SELECT -- the card fits above it */
 function chbCardFit() { const G = CHNC.m && CHNC.m.parent; if (!G) return; const btn = document.getElementById('flowgo'), r = btn && btn.offsetParent !== null ? btn.getBoundingClientRect() : null, P = G.parent;
   if (!r || !r.height || !P || CHB.feetLock == null) return; /* keep whatever fit we have (a hidden SELECT on a sub-page must not reset it) */
   // (his, 1248: "after BACK it comes back lower") ONE fit per SCREEN SIZE, taken only once the SELECT rect has held still for ~20 frames (no transitions), cached and
   // re-applied on every return -- never recomputed against a SELECT / camera mid-transition
-  const size = innerWidth + 'x' + innerHeight, C = CHNC.fits || (CHNC.fits = {}); if (C[size]) { if (CHNC.fitKey !== size) { CHNC.fitKey = size; const F = C[size]; G.scale.setScalar(F.s); G.position.copy(F.p); CHNC.fit = F.info; } return; }
+  // (1540, his 1538 iPhone shot: the card sat LOWER, under SELECT) the key was the window size only, but the 1519 canvas fill resizes the canvas + camera
+  // after boot (window size unchanged) -- a fit taken against the old canvas was re-applied for good. The key is now the canvas's OWN box + the camera aspect +
+  // SELECT's top + the title logo's top; every projection maps into the canvas's real box, not innerHeight
+  const cv = renderer.domElement.getBoundingClientRect(), tl = chbTitleTop(), size = [cv.left, cv.top, cv.width, cv.height, r.top, r.height, tl || 0].map(Math.round).join(':') + ':' + camera.aspect.toFixed(3), C = CHNC.fits || (CHNC.fits = {}); if (C[size]) { if (CHNC.fitKey !== size) { CHNC.fitKey = size; const F = C[size]; G.scale.setScalar(F.s); G.position.copy(F.p); CHNC.fit = F.info; } return; }
   const rk = Math.round(r.top) + ':' + Math.round(r.height); if (CHNC.rk !== rk) { CHNC.rk = rk; CHNC.rn = 0; return; } if (++CHNC.rn < 20 || !(typeof FLOW === 'undefined' || FLOW.step === 'fighter')) return;
   G.scale.setScalar(1); G.position.set(0, 0, 0); G.updateMatrixWorld(true);
-  const px = v => { const q = P.localToWorld(v.clone()).project(camera); return (1 - q.y) / 2 * innerHeight; };
+  const px = v => { const q = P.localToWorld(v.clone()).project(camera); return cv.top + (1 - q.y) / 2 * cv.height; };
   _cfC.set(0, CHNC.Y + CHNC.lift, CHNC.Z); _cfU.set(0, CHNC.Y + CHNC.lift + 1, CHNC.Z); const ppm = px(_cfC) - px(_cfU); if (!(ppm > 1)) return;
-  const sole = px(_cfS.set(0, CHB.DECK + .01, 0)) + 6, bot = r.top - 14 * innerHeight / 852; /* (his: 'separate the card from SELECT') a clear ~14 px gap (on 393x852) under the card */
+  const sole = px(_cfS.set(0, CHB.DECK + .01, 0)) + 6, bot = (tl != null ? Math.min(r.top, tl) : r.top) - 14 * innerHeight / 852; /* (his: 'separate the card from SELECT') a clear ~14 px gap (on 393x852) under the card */
   const s = THREE.MathUtils.clamp((bot - sole) / ((CHNC.H + .04) * ppm), 1, 1.2), Hp = CHNC.H * s * ppm, want = Math.min(bot, sole + Hp) - Hp / 2, dy = (px(_cfC) - want) / ppm;
   const pos = new THREE.Vector3(0, (CHNC.Y + CHNC.lift) * (1 - s) + dy, CHNC.Z * (1 - s)), info = { s: +s.toFixed(2), sole: Math.round(sole), selTop: Math.round(r.top), cardTop: Math.round(want - Hp / 2), cardBot: Math.round(want + Hp / 2) };
   C[size] = { s, p: pos, info }; CHNC.fitKey = size; G.scale.setScalar(s); G.position.copy(pos); CHNC.fit = info; }
