@@ -236,7 +236,11 @@ function layStreets(ch, T) {
   const L = ch.lay; if (!L.on) return true;
   const R = T * LAY.v; L.U.value.z = R; L.U.value.w = R - LAY.lag;
   if (T < L.end) return false;
-  for (const m of S) { if (m.userData.mat0) { m.material.dispose(); m.material = m.userData.mat0; m.userData.mat0 = null; } } L.on = false; return true; }
+  for (const m of S) { if (m.userData.mat0) { const k = m.userData.mat0.uuid; if (LAYKEEP.has(k)) m.material.dispose(); else LAYKEEP.set(k, m.material); m.material = m.userData.mat0; m.userData.mat0 = null; } } L.on = false; return true; }
+/* (1549, the stress run's 1.3 s BIKE frame: +9 programs, all streetGrid) the lay clones were all disposed when a lay ended -- the last user of each lay
+   program, so three deleted the program and EVERY new chunk compiled its ~9 street programs again (and freed them). One finished clone per street
+   material is KEPT (never drawn): its programs stay cached, a new chunk's lay compiles nothing. ~9 small materials, no textures of their own. */
+const LAYKEEP = new Map();
 const appearing = [];
 const hash01 = k => { const x = Math.sin(k * 12.9898) * 43758.5453; return x - Math.floor(x); };
 const _apM = new Set();
