@@ -601,7 +601,7 @@ function update(dt) {
   updateNightLights(dt);
   updateSaucers(dt);
   cubeZoneTick(dt); voxTick(dt); /* (build 248) the voxel sandbox (02b) */ if (ENEMY.on) updateCentipedes(dt); /* (build 241) the centipede (05f) */ puzzleTick(dt); /* the puzzle kit (05h) */ rubikTick(dt); /* the RUBIK CUBE sandbox (05n) */ armsTick(dt); /* the chamber RARM + IRIS (05r) */ if (typeof boomboxTick === 'function') boomboxTick(dt); /* the deployable boombox sandbox (05s) */ try { netCoopAfter(dt); } catch (e) { NET.err = 'coop ' + e.message; } /* ONLINE CO-OP: the guest's enemies put where the host's are (11_net) */ // (build 229) the cube planet's switches + its POWERED glow (05e)
-  updateChunks(); ugTick(dt); /* (958) the underground (01b) */
+  updateChunks(); ugTick(dt); try { arnTick(dt); } catch (e) { if (!ARN.err) { ARN.err = 1; console.warn('arena', e); } } /* (05y) the ball arena sandbox */ /* (958) the underground (01b) */
   updateAppear(dt);
   ground.position.set(Math.round(P.pos.x / 8) * 8, 0, Math.round(P.pos.z / 8) * 8);
   updateDebris(dt); barrelTick(dt); /* (build 576) the red barrels: intact instances + flying pieces (05i) */
@@ -1316,6 +1316,7 @@ const SANDBOXES = [
   { q: 'sb=grind', name: 'GRIND RAILS', d: 'the generated city with rails grown on every roof edge, ledge and cable: land on one to grind (07c)' },
   { q: 'sb=boombox', name: 'BOOMBOX', d: 'the deployable boombox kit on a turntable: every piece on its own pivot. perf MISC: BOOMBOX VIEW / TURNTABLE / PIECES (05s)' },
   { q: 'sb=armlab', name: 'ARM LAB', d: 'the assembly chamber robotic arms: rigged, IK, grab / place / weld (05r)' },
+  { q: 'sb=arena', name: 'BALL ARENA', d: 'slice 1: the stadium (a skate-bowl curve all round, two goals, an energy dome) + the giant machine ball -- melee it, shoot it, rocket it, slam it, run into it; score = a stylized goal burst (05y)' },
   { q: 'sb=sewer', name: 'SEWERS', d: 'break the manhole, drop 13 m into the arched sewer: the water channel, the lamps, her head lamps, the lived-in junction + the crystal; the pad under the far hole pops her back up (01c)' },
   { q: 'sb=tunnel', name: 'TUNNELS', d: 'manholes into the underground: shoot the plug, drop in, walk the tunnel (01b)' },
   { q: 'sb=chamber', name: 'ASSEMBLY CHAMBER', d: 'the start-screen set (title / locker / drops): ring, platform, beam, cables, consoles, holograms. perf LOOK: CHAMBER VIEW TITLE / WIDE / KIT (08e)', title: 1 },

@@ -256,6 +256,7 @@ function explode(p, R = 2.3, power = 1, launch = 1, knock = false, snd = 'boom',
   const styQ = STY.quiet; /* (1571) a STYLIZED grenade (03g) draws its own burst: no puffs / shock ring / ground fx here (the gameplay, debris, flash, shake, sound stay) */
   if (!styQ && !cheap && fx !== 'pop' && R >= 1.5) ringFx(p.clone(), { kind: 'shock', r: R * 1.35, T: .5, normal: gravDir(new THREE.Vector3(0, 1, 0)), tint: facH([1.6, .95, .55]), sparks: 12 }); /* (build 449) a ground SHOCKWAVE (03c ring) */
   try { lootBlast(p, R); } catch (e) {} /* (build 518) a blast tosses loot / world guns: they fall back and settle (05g) */
+  if (!nh) try { if (typeof arnBlast === 'function') arnBlast(p, R, power); } catch (e) {} /* (05y) rockets / grenades push the arena ball */
   // fireball + smoke + sparks
   const pn = styQ ? 0 : cheap ? .25 : 1;
   for (let i = 0; i < 16 * pn; i++) puff(p, new THREE.Vector3(rand(-1, 1), rand(-.3, 1.2), rand(-1, 1)).multiplyScalar(rand(2, 6) * power), rand(.35, .6), .8 * R * .5, R * 1.3, facH(0xffe9a0), facH(0xff4a10), true, 1, 3.5);

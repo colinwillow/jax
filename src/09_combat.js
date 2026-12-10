@@ -149,7 +149,7 @@ function slamCarveEnd() { const t0 = performance.now(); if (SLB.sids.size) { col
 setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) return; const b = document.createElement('button'); row.appendChild(b);
   const lbl = () => b.textContent = 'SLAM BREAKS BLOCKS ' + (SLB.on ? 'ON (crush down through buildings)' : 'OFF'); lbl();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SLB.on = !SLB.on; try { localStorage.setItem('jax.slamblk3', SLB.on ? '1' : '0'); } catch (er) {} lbl(); }); }, 0);
-function slamImpact(p, h = 1) { cyScore('slam', { h }); /* (1013) the score bus (08d): wall-run slams + multi-kill slams */
+function slamImpact(p, h = 1) { try { if (typeof arnBlast === 'function') arnBlast(p, 2.2 + Math.min(4, h * .25), 1.2); } catch (e) {} /* (05y) the slam launches the arena ball */ cyScore('slam', { h }); /* (1013) the score bus (08d): wall-run slams + multi-kill slams */
   const pl = GF.local ? p.clone() : null; if (pl) gfW(p, p); // (build 238) called from her local frame: the crater digs along HER down (pl), everything else at the world point p
   const k = clamp((h - SLAM.lowH) / (SLAM.highH - SLAM.lowH), 0, 1), RR = SLAM.R * (1 + k * 1.6);
   warpSlam(p, k); voxWarpSlam(p, k); /* GRID WARP (03b): the slam hits the grid; (build 278) the voxel planet's too (02b) */
@@ -613,6 +613,7 @@ function melSweep(m) {
       at.copy(c); hit++; }
     if (NET.vs) { const nh = netPupMelee(a, b, m, push); if (nh) { at.copy(nh); hit++; hm = 'robot'; } } /* ONLINE VERSUS (11_net) */
     if (BOT.list.length) { const bh = botMelee(a, b, m, push); if (bh) { at.copy(bh); hit++; hm = 'robot'; } } /* BOT PLAYERS (12_bots) */
+    if (typeof arnMelee === 'function') { const ah = arnMelee(a, b, m, push); if (ah) { at.copy(ah); hit++; hm = 'metal'; } } /* (05y) the arena ball */
     { const PR = propAt(b, .15); if (PR && !m.hitT.has(PR)) { m.hitT.set(PR, m.t); hurtProp(PR, 3, push); at.copy(b); hit++; hm = 'wood'; if (!PR.alive) kill = true; } }
     { const dh = typeof drnMelee === 'function' ? drnMelee(a, b, m, push) : null; if (dh) { at.copy(dh); hit++; hm = 'metal'; } } /* (1138) a hostile DRONE (12c) */
     { if (typeof hbMelee === 'function' && !m.hitT.has(HB) && hbMelee(b, push)) { m.hitT.set(HB, m.t); at.copy(b); hit++; hm = 'metal'; } } /* (Dec 9) her melee knocks the helper robot (05w) */
@@ -2412,6 +2413,7 @@ function cellSurf(cl) { // the surface a block sounds like
   _mc.setHex(cl.color).getHSL(_hsl); const hd = _hsl.h * 360;
   if (_hsl.s > .25 && hd > 15 && hd < 45 && _hsl.l < .55) return 'wood'; if (hd > 170 && hd < 230 && _hsl.l > .5) return 'glass'; if (_hsl.s < .12 && _hsl.l < .45) return 'metal'; return 'rock'; }
 function bulletHit(p, dir, dmg = PISTOL.dmg) {
+  if (typeof arnShot === 'function' && arnShot(p, dir, dmg)) return 'block_metal'; /* (05y) the arena ball: every gun pushes it */
   if (NET.vs && netPupShot(p, dir, dmg)) return 'robot'; /* ONLINE VERSUS (11_net): the other player's puppet */
   if (BOT.list.length && botShot(p, dir, dmg)) return 'robot'; /* BOT PLAYERS (12_bots): a bot's body */
   if (droneShot(p, dir, dmg)) return 'robot'; /* (1029) a DRONE (12c): hers / a bot's / another phone's, if it is hostile to the shooter */

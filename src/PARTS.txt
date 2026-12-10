@@ -44,6 +44,7 @@
 05u_freighter
 05w_helperbot
 05x_puck
+05y_arena
 06_audio_input
 07_player
 07b_wallrun

@@ -1320,7 +1320,7 @@ function gScatMk() { if (GSCAT.mk) return; GSCAT.mk = 1; const ms = [];
 const _gsO = new THREE.Object3D(), _gsC = new THREE.Color();
 function gscatBuild(px, pz) { gScatMk(); const S = GSCAT, st = S.step, R = S.RB, n = { peb: 0, scrap: 0, tuft: 0, crys: 0 };
   const put = (k, x, y, z, s, sy, ry, rx = 0, col = null, pr = .5) => { if (n[k] >= S.max[k]) return; _gsO.position.set(x, y, z); _gsO.rotation.set(rx, ry, 0); _gsO.scale.set(s, sy, s); _gsO.updateMatrix(); S[k].setMatrixAt(n[k], _gsO.matrix); if (col) S[k].setColorAt(n[k], col); S[k].geometry.attributes.aGsP.array[n[k]] = pr; n[k]++; };
-  const blocked = (x, z) => gHome(x, z) || cells.has(key(Math.floor(x / CELL), 0, Math.floor(z / CELL))) || STATIC.some(b => b.min.y < .6 && x > b.min.x - .2 && x < b.max.x + .2 && z > b.min.z - .2 && z < b.max.z + .2)
+  const blocked = (x, z) => gHome(x, z) || (typeof arnFloor === 'function' && arnFloor(x, z, 1) !== null) /* (05y) none on the arena's pitch */ || cells.has(key(Math.floor(x / CELL), 0, Math.floor(z / CELL))) || STATIC.some(b => b.min.y < .6 && x > b.min.x - .2 && x < b.max.x + .2 && z > b.min.z - .2 && z < b.max.z + .2)
     || STREETS.some(S2 => S2.pts.some(([sx, sz]) => Math.hypot(sx - x, sz - z) < 7));
   const x0 = Math.floor((px - R) / st) * st, z0 = Math.floor((pz - R) / st) * st;
   for (let gx = x0; gx <= px + R; gx += st) for (let gz = z0; gz <= pz + R; gz += st) {

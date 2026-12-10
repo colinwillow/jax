@@ -1,0 +1,231 @@
+// ================================================================ THE BALL ARENA, slice 1 (his idea, Dec 10: a Rocket-League-style mode -- heroes on foot with
+// guns, a giant floaty ball, goals; his first game ROBITS had it as "ROBIT BALL": a big physics ball in a stadium whose walls you can run up a little, melee
+// it, shoot it, shoot each other). DESIGNED IN ISOLATION: the sandbox ?sb=arena (DEV PLACES: BALL ARENA), inside the game on its real systems. No teams /
+// bots / online / timers / menus yet.
+//   THE STADIUM (~330 m south of the hub, the city kept clear round it): a ROUNDED BOX bowl -- a flat floor that curves up into the walls (a 6 m quarter
+//   pipe all the way round, spherical in the corners: rideable now, the skate bowl for the rollerblades later), sheer walls above it to 24 m, an ENERGY
+//   DOME lid (contained: no wall-run + jump or jetpack gets out). Two GOAL tunnels cut through the end walls. Block-built in our style (bevelled panels by
+//   role: charcoal steel walls, tan + hazard trim, cyan / pink team neon), stands + light pylons outside, a neon pitch on the floor.
+//   THE BALL: a giant glowing MACHINE ORB (R 2.2 m; its panels, seams + cyan / pink bands in its own shader; no glow ball). Floaty, heavy-ish, bouncy:
+//   light gravity, air drag, rolling friction, restitution .74 off the bowl (the arena's signed-distance shape, so the curves throw it up the walls the
+//   way a bowl does). It reacts to EVERYTHING: melee swings (her strike's segments, 09 melSweep), every gun's bullets (09 bulletHit), rockets / grenades
+//   (03 explode), the slam (09 slamImpact), body contact (a brush barely nudges it, a dash / strike sends it), the jetpack's thrust under her. A big hit
+//   = hit-stop + shake + a thud + a flash on the ball.
+//   THE GOAL: the ball fully over a goal line = the CELEBRATION (a pluggable slot, ARN.cel -- the default 'nova' fires the stylized FX kit's dome / ring /
+//   crown (03g styNade) in the goal mouth, three staggered bursts; a cosmetic later), the score on the in-world board, the ball re-spawns over the centre.
+// Crash-safe: built once at the sandbox's first frame (every material compiled against the scene then: renderer.compile), nothing allocated per hit.
+// Debug: JAX.arena (ARN, hit(x, y, z), goal(side), stat()).
+var ARN = { on: /[?&]sb=arena\b/.test(location.search), built: false, c: new THREE.Vector3(0, 0, -330), ax: 36, az: 22, rc: 6, H: 24, gw: 6, gh: 7, gd: 7,
+  R: 2.2, grav: 9, drag: .93, rest: .74, fric: .82, grip: .97, top: 30, pos: new THREE.Vector3(), vel: new THREE.Vector3(), spin: new THREE.Quaternion(), hitCd: 0, flash: 0,
+  score: [0, 0], goalT: 0, cel: 'nova', CEL: {}, draws: 0, tris: 0, hits: 0, g: null };
+// ---- the arena's shape: a signed distance (negative INSIDE) -- the rounded box bowl, unioned with the two goal tunnels
+function arnSDF(x, y, z) { const c = ARN.c, px = x - c.x, py = y, pz = z - c.z, r = ARN.rc;
+  const qx = Math.abs(px) - (ARN.ax - r), qy = Math.abs(py - ARN.H / 2) - (ARN.H / 2 - r), qz = Math.abs(pz) - (ARN.az - r);
+  const out = Math.hypot(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qy, qz), 0) - r;
+  // a goal tunnel (a box from where the curve starts out through the wall)
+  const gx = Math.abs(px) - (ARN.ax + ARN.gd / 2 - (r + 1) / 2), gxh = (ARN.gd + r + 1) / 2, gq = [Math.abs(gx) - gxh, Math.abs(py - ARN.gh / 2) - ARN.gh / 2, Math.abs(pz) - ARN.gw];
+  const gd = Math.hypot(Math.max(gq[0], 0), Math.max(gq[1], 0), Math.max(gq[2], 0)) + Math.min(Math.max(gq[0], gq[1], gq[2]), 0);
+  return Math.min(out, gd); }
+const _arnN = new THREE.Vector3();
+function arnGrad(x, y, z) { const e = .05; _arnN.set(arnSDF(x + e, y, z) - arnSDF(x - e, y, z), arnSDF(x, y + e, z) - arnSDF(x, y - e, z), arnSDF(x, y, z + e) - arnSDF(x, y, z - e)).normalize(); return _arnN; }
+// her floor inside the stadium: the bowl's curve (the quarter pipe; flat in the goal mouths), null outside it
+function arnFloor(x, z, y) { if (!ARN || !ARN.on || !ARN.built) return null;   /* (var ARN: ugFloor asks while the parts still load) */ const c = ARN.c, px = Math.abs(x - c.x), pz = Math.abs(z - c.z);
+  if (px > ARN.ax + ARN.gd + 1 || pz > ARN.az + 1) return null;
+  if (pz < ARN.gw - .3 && px > ARN.ax - ARN.rc - 1) return 0;   /* a goal mouth: flat into the net */
+  const sx = Math.max(0, px - (ARN.ax - ARN.rc)), sz = Math.max(0, pz - (ARN.az - ARN.rc)), s = Math.min(ARN.rc - .02, Math.hypot(sx, sz));
+  return ARN.rc - Math.sqrt(ARN.rc * ARN.rc - s * s); }
+// the city keeps clear of it (02 genChunk)
+function arnChunkSkip(cx, cz) { if (!ARN || !ARN.on) return false; const cs = CH.size, x0 = cx * cs - cs / 2, z0 = cz * cs - cs / 2, c = ARN.c, mx = ARN.ax + ARN.gd + 26, mz = ARN.az + 30;
+  return x0 + cs > c.x - mx && x0 < c.x + mx && z0 + cs > c.z - mz && z0 < c.z + mz; }
+// ---- materials: Standard + a stadium-light patch (the pitch lit by the flood lights at night: an even lift of the albedo, uniforms only)
+const ARNU = { uFl: { value: 0 } };
+function arnPatch(m) { m.onBeforeCompile = sh => { sh.uniforms.uFl = ARNU.uFl; sh.fragmentShader = 'uniform float uFl;\n' + sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n  totalEmissiveRadiance += diffuseColor.rgb * uFl * vec3(.62, .6, .78);'); }; m.customProgramCacheKey = () => 'arena1'; return m; }
+const _bArM = new THREE.Matrix4(), _bArQ = new THREE.Quaternion(), _bArE = new THREE.Euler(), _bArP = new THREE.Vector3(), _bArS = new THREE.Vector3(), _bArC = new THREE.Color();
+function arnInst(geo, mat, L) { const m = new THREE.InstancedMesh(geo, mat, L.length);
+  L.forEach(([x, y, z, rx, ry, rz, sx, sy, sz, col], i) => { _bArE.set(rx, ry, rz); m.setMatrixAt(i, _bArM.compose(_bArP.set(x, y, z), _bArQ.setFromEuler(_bArE), _bArS.set(sx, sy, sz))); m.setColorAt(i, _bArC.setHex(col)); });
+  m.frustumCulled = false; m.castShadow = false; m.receiveShadow = true; m.userData.noLook = true; ARN.draws++; ARN.tris += (geo.index ? geo.index.count : geo.attributes.position.count) / 3 * L.length; return m; }
+function arnGlow(L, col, x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0, mul = 2.2) { const g = new THREE.BoxGeometry(1, 1, 1).toNonIndexed(); g.deleteAttribute('uv');
+  _bArE.set(rx, ry, rz); g.applyMatrix4(_bArM.compose(_bArP.set(x, y, z), _bArQ.setFromEuler(_bArE), _bArS.set(sx, sy, sz))); const c = new THREE.Color(col).multiplyScalar(mul), n = g.attributes.position.count, a = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); L.push(g); }
+// ---- THE BUILD
+function arnBuild() { if (ARN.built) return; ARN.built = true; const G = ARN.g = new THREE.Group(); G.name = 'ball arena'; scene.add(G);
+  const c = ARN.c, ax = ARN.ax, az = ARN.az, r = ARN.rc, H = ARN.H, gw = ARN.gw, gh = ARN.gh, gd = ARN.gd, ST = [];
+  const S = (x0, x1, y0, y1, z0, z1, surf = 'metal') => { const st = { min: new THREE.Vector3(c.x + x0, y0, c.z + z0), max: new THREE.Vector3(c.x + x1, y1, c.z + z1), m: null, surf, arena: 1 }; STATIC.push(st); ST.push(st); };
+  // COLLIDERS: the walls (outside the curve's top, cut at the goal mouths), the goal tunnels' sides / top / back, the dome lid
+  const T = 3;
+  S(-ax - T, ax + T, 0, H + 1, az, az + T); S(-ax - T, ax + T, 0, H + 1, -az - T, -az);
+  for (const s of [-1, 1]) { const x0 = s > 0 ? ax : -ax - T, x1 = s > 0 ? ax + T : -ax;
+    S(x0, x1, 0, H + 1, gw, az); S(x0, x1, 0, H + 1, -az, -gw); S(x0, x1, gh, H + 1, -gw, gw);   // the end wall round the goal mouth
+    const b0 = s > 0 ? ax : -ax - gd, b1 = s > 0 ? ax + gd : -ax;
+    S(b0, b1, 0, gh + 1.5, gw, gw + 1.5); S(b0, b1, 0, gh + 1.5, -gw - 1.5, -gw); S(b0, b1, gh, gh + 1.5, -gw, gw);   // the tunnel: sides + roof
+    const k0 = s > 0 ? ax + gd : -ax - gd - 1.5, k1 = s > 0 ? ax + gd + 1.5 : -ax - gd; S(k0, k1, 0, gh + 1.5, -gw - 1.5, gw + 1.5); }   // its back
+  S(-ax - T, ax + T, H, H + 1.5, -az - T, az + T);   // the lid (behind the energy dome)
+  // ---- THE BOWL: the floor + the curve + the walls, one swept surface (the profile swept round the inner rectangle; corners turn round a point)
+  { const ix = ax - r, iz = az - r, P = [], N = [], C = [], I = [], prof = [];
+    for (let k = 0; k <= 8; k++) { const f = k / 8 * Math.PI / 2; prof.push([Math.sin(f) * r, r * (1 - Math.cos(f)), f]); }   /* the quarter pipe */
+    for (const y of [r + 3, 12, 18, H]) prof.push([r, y, Math.PI / 2]);                                                      /* the sheer wall */
+    const path = []; const seg = (bx, bz, a0, a1, n) => { for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; path.push([bx, bz, Math.cos(a), Math.sin(a)]); } };
+    const edge = (x0, z0, x1, z1, nx, nz, n) => { for (let i = 0; i <= n; i++) { const t = i / n; path.push([x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, nx, nz]); } };
+    edge(ix, -iz, ix, iz, 1, 0, 14); seg(ix, iz, 0, Math.PI / 2, 6); edge(ix, iz, -ix, iz, 0, 1, 24); seg(-ix, iz, Math.PI / 2, Math.PI, 6);
+    edge(-ix, iz, -ix, -iz, -1, 0, 14); seg(-ix, -iz, Math.PI, Math.PI * 1.5, 6); edge(-ix, -iz, ix, -iz, 0, -1, 24); seg(ix, -iz, Math.PI * 1.5, Math.PI * 2, 6);
+    let v = 0; const W = prof.length;
+    for (let i = 0; i < path.length; i++) { const [bx, bz, nx, nz] = path[i], end = Math.abs(nx) > .99 && Math.abs(bz) < gw + .2;   // (in a goal mouth the bowl is cut away)
+      for (const [o, y, f] of prof) { P.push(c.x + bx + nx * o, y, c.z + bz + nz * o); N.push(-nx * Math.sin(f), Math.cos(f), -nz * Math.sin(f));
+        const tone = y < .3 ? .26 : y < r ? .3 : .22; C.push(tone, tone * .92, tone * 1.18); }
+      if (i < path.length - 1) { const nb = path[i + 1]; const cut = end || (Math.abs(nb[2]) > .99 && Math.abs(nb[1]) < gw + .2);
+        for (let k = 0; k < W - 1; k++) { if (cut && prof[k + 1][1] <= gh + .01) continue; const a = v + k, b = v + k + 1, d = v + W + k, e = v + W + k + 1; I.push(a, d, b, b, d, e); } }
+      v += W; }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I);
+    const m = new THREE.Mesh(g, arnPatch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55, metalness: .35, side: THREE.DoubleSide }))); m.receiveShadow = true; m.userData.noLook = true; G.add(m); ARN.draws++; ARN.tris += I.length / 3; }
+  // ---- THE PITCH: the flat floor with its markings (one shader: block tiles, the halfway line, the centre circle, the goal boxes, team tints)
+  { const g = new THREE.PlaneGeometry(2 * (ax - r) + .02, 2 * (az - r) + .02); g.rotateX(-Math.PI / 2); g.translate(c.x, .02, c.z);
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog), { uC: { value: new THREE.Vector2(c.x, c.z) }, uFl: ARNU.uFl, uT: { value: 0 } }), fog: true,
+      vertexShader: 'varying vec2 vP;\n#include <fog_pars_vertex>\nvoid main() { vec4 w = modelMatrix * vec4(position, 1.); vP = w.xz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}',
+      fragmentShader: `uniform vec2 uC; uniform float uFl, uT; varying vec2 vP;
+        #include <fog_pars_fragment>
+        float ln(float d, float w) { float f = fwidth(d) + 1e-4; return 1. - smoothstep(w - f, w + f, abs(d)); }
+        void main() { vec2 p = vP - uC; vec2 t = abs(fract(p / 3.) - .5) * 3.; float seam = 1. - smoothstep(.0, .06 + fwidth(p.x) * 2., min(t.x, t.y));   // block seams, 3 m
+          float h = fract(sin(dot(floor(p / 3.), vec2(12.9898, 78.233))) * 43758.5453);
+          vec3 c = mix(vec3(.11, .1, .15), vec3(.15, .13, .2), h) * (1. - seam * .55);
+          vec3 tm = p.x < 0. ? vec3(.2, .8, 1.) : vec3(1., .25, .75); c += tm * .025;                                                       // the two halves, tinted
+          float lines = ln(p.x, .18) + ln(length(p) - 7., .18) + ln(length(p), .5);
+          float bx = 30. - abs(p.x); lines += ln(bx, .15) * step(abs(p.y), 10.) + ln(abs(p.y) - 10., .15) * step(0., bx) * step(bx, 6.);       // the goal boxes
+          lines += ln(abs(p.y) - (${(az - r).toFixed(1)} - .6), .12) + ln(abs(p.x) - (${(ax - r).toFixed(1)} - .6), .12);                   // the touchline
+          vec3 lc = mix(vec3(.55, 1.6, 2.), vec3(2., .6, 1.5), step(0., p.x)) * (.55 + .2 * sin(uT * 1.5 + length(p) * .2));
+          c = c * (1. + uFl * 2.2) + lc * min(lines, 1.);
+          gl_FragColor = vec4(c, 1.);
+          #include <colorspace_fragment>
+          #include <fog_fragment>
+        }` }));
+    m.userData.noLook = true; G.add(m); ARN.pitch = m; ARN.draws++; ARN.tris += 2; }
+  // ---- THE BLOCKS: wall panels (charcoal steel, by role) on the walls' outer faces + the stands; trim (tan / hazard); neon (team colours) -- instanced + one glow mesh
+  const panels = [], trim = [], glow = [];
+  for (const [s, L] of [[1, ax], [-1, ax]]) for (let z = -az + 2; z < az; z += 4) for (let y = 2; y < H; y += 4) if (!(Math.abs(z) < gw + 2 && y < gh + 2)) panels.push([c.x + s * (L + T + .2), y, c.z + z, 0, 0, 0, .4, 3.8, 3.8, y > H - 5 ? 0x3d3946 : 0x2c2934]);
+  for (const s of [-1, 1]) for (let x = -ax + 2; x < ax; x += 4) for (let y = 2; y < H; y += 4) panels.push([c.x + x, y, c.z + s * (az + T + .2), 0, 0, 0, 3.8, 3.8, .4, y > H - 5 ? 0x3d3946 : 0x2c2934]);
+  // the stands: stepped blocks outside both long sides, a light pylon at each corner
+  for (const s of [-1, 1]) for (let i = 0; i < 6; i++) for (let x = -ax + 3; x < ax - 2; x += 6) { const y = 1 + i * 1.6, d = az + T + 2 + i * 2.2; panels.push([c.x + x, y / 2 + .2, c.z + s * d, 0, 0, 0, 5.8, y, 2.1, i % 2 ? 0x34303d : 0x2a2733]); }
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const px = c.x + sx * (ax + 8), pz = c.z + sz * (az + 18);
+    for (let y = 0; y < 34; y += 4) trim.push([px, y + 2, pz, 0, 0, 0, 1.6, 3.9, 1.6, 0x3b3744]);
+    trim.push([px, 35, pz, 0, Math.atan2(-sx, -sz), 0, 6, 2.6, 1.4, 0x2a2733]); arnGlow(glow, 0xfff2d8, px - sx * .4, 35, pz - sz * .75, 5, 1.6, .2, 0, Math.atan2(-sx, -sz), 0, 3.2); }
+  // trim: tan caps along the wall tops + the hazard-striped goal frames
+  for (const s of [-1, 1]) { for (let x = -ax; x < ax; x += 4) trim.push([c.x + x + 2, H + .75, c.z + s * (az + T / 2), 0, 0, 0, 3.9, 1.5, T + .4, 0xd9965c]);
+    for (let z = -az; z < az; z += 4) trim.push([c.x + s * (ax + T / 2), H + .75, c.z + z + 2, 0, 0, 0, T + .4, 1.5, 3.9, 0xd9965c]);
+    for (let k = 0; k < 7; k++) { const z = -gw + (k + .5) * (2 * gw / 7); trim.push([c.x + s * (ax - .1), gh + .45, c.z + z, 0, 0, 0, .7, .9, 2 * gw / 7 - .05, k % 2 ? 0x1c1b22 : 0xe0b020]); }
+    for (const sz of [-1, 1]) for (let y = 0; y < gh; y += 1) trim.push([c.x + s * (ax - .1), y + .5, c.z + sz * (gw + .35), 0, 0, 0, .7, .98, .7, (y % 2) ? 0x1c1b22 : 0xe0b020]); }
+  // neon: a team line along each half's walls at the curve's top, the goal mouths framed, a band round the top of the walls
+  for (const s of [-1, 1]) { const col = s < 0 ? 0x35e6ff : 0xff3ab0;
+    for (const sz of [-1, 1]) arnGlow(glow, col, c.x + s * ax / 2, r + .15, c.z + sz * (az - .05), ax - .6, .18, .1);
+    arnGlow(glow, col, c.x + s * (ax - .05), r + .15, c.z + (az + gw) / 2, .1, .18, az - gw - .6); arnGlow(glow, col, c.x + s * (ax - .05), r + .15, c.z - (az + gw) / 2, .1, .18, az - gw - .6);
+    arnGlow(glow, col, c.x + s * (ax - .35), gh + .05, c.z, .14, .14, 2 * gw + .6); for (const sz of [-1, 1]) arnGlow(glow, col, c.x + s * (ax - .35), gh / 2, c.z + sz * (gw + .05), .14, gh, .14);
+    // the net: a glowing grid on the tunnel's back wall
+    for (let k = 0; k <= 8; k++) arnGlow(glow, col, c.x + s * (ax + gd - .05), gh / 2, c.z - gw + k * (2 * gw / 8), .06, gh, .06, 0, 0, 0, 1.1);
+    for (let k = 0; k <= 5; k++) arnGlow(glow, col, c.x + s * (ax + gd - .05), .2 + k * (gh - .4) / 5, c.z, .06, .06, 2 * gw, 0, 0, 0, 1.1);
+    for (const sz of [-1, 1]) arnGlow(glow, col, c.x + s * ax / 2, H - .4, c.z + sz * (az - .05), ax - .6, .25, .1, 0, 0, 0, 1.6); }
+  // the goal tunnels' insides: dark panels (sides, roof, floor)
+  for (const s of [-1, 1]) { const x = c.x + s * (ax + gd / 2); panels.push([x, gh + .5, c.z, 0, 0, 0, gd, .9, 2 * gw + 3, 0x1c1b22]);
+    for (const sz of [-1, 1]) panels.push([x, gh / 2, c.z + sz * (gw + .75), 0, 0, 0, gd, gh, 1.3, 0x1c1b22]); panels.push([x, .03, c.z, 0, 0, 0, gd, .06, 2 * gw, 0x16151b]); }
+  const pg = cbox(1, 1, 1, .05);
+  G.add(arnInst(pg, arnPatch(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .6, metalness: .35 })), panels), arnInst(pg, arnPatch(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .45, metalness: .45 })), trim));
+  { const g = mergeGeometries(glow); glow.forEach(q => q.dispose()); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })); m.userData.noLook = true; G.add(m); ARN.draws++; ARN.tris += g.attributes.position.count / 3; }
+  // ---- THE ENERGY DOME: a hex field over the top (transparent, faint, brighter where the ball is near it)
+  { const g = new THREE.PlaneGeometry(2 * ax, 2 * az, 1, 1); g.rotateX(Math.PI / 2); g.translate(c.x, H - .2, c.z);
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 }, uB: { value: new THREE.Vector3() } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
+      vertexShader: 'varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: `uniform float uT; uniform vec3 uB; varying vec3 vW;
+        void main() { vec2 p = vW.xz / 2.2; vec2 q = vec2(p.x + p.y * .577, p.y * 1.155); vec2 f = fract(q) - .5; float e = max(abs(f.x), abs(f.y));   // a hex-ish lattice
+          float line = smoothstep(.43, .5, e), near = exp(-pow(distance(vW, uB) / 7., 2.)) * 2.5, wave = .5 + .5 * sin(uT * 1.2 + vW.x * .08 + vW.z * .05);
+          gl_FragColor = vec4(vec3(.4, 1.6, 2.2) * (line * (.12 + .08 * wave + near) + near * .1), line * (.18 + near * .6) + near * .05); }` }));
+    m.renderOrder = 6; m.userData.noLook = true; G.add(m); ARN.dome = m; ARN.draws++; ARN.tris += 2; }
+  // ---- THE BALL: a machine orb (one shader: panels + seams + cyan / pink bands, lit by a simple key light + a rim, the bands pulse and flare on a hit)
+  { const g = new THREE.IcosahedronGeometry(ARN.R, 4);
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 }, uF: { value: 0 }, uNight: MTNU.uNight }, fog: false,
+      vertexShader: 'varying vec3 vO, vN, vV; void main() { vO = normalize(position); vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
+      fragmentShader: `uniform float uT, uF, uNight; varying vec3 vO, vN, vV;
+        void main() { vec3 o = vO, a = abs(o); float lat = asin(clamp(o.y, -1., 1.)), lon = atan(o.z, o.x);
+          float pu = fract(lon / 6.2832 * 12.), pv = fract(lat / 3.1416 * 8. + .5), seam = 1. - smoothstep(.0, .06, min(min(pu, 1. - pu), min(pv, 1. - pv)));   // the panel seams
+          float band = 1. - smoothstep(.02, .06, abs(o.y)), band2 = 1. - smoothstep(.02, .05, abs(dot(o, normalize(vec3(.6, .3, .74)))));                     // the equator + a tilted band
+          float pole = smoothstep(.86, .9, a.y);
+          vec3 base = mix(vec3(.16, .14, .2), vec3(.85, .58, .36), step(.62, fract(sin(dot(floor(vec2(lon / 6.2832 * 12., lat / 3.1416 * 8.)), vec2(12.9, 78.2))) * 437.5)));   // charcoal + tan panels
+          float lt = .45 + .55 * max(dot(normalize(vN), normalize(vec3(-.3, .8, .5))), 0.), rim = pow(1. - max(dot(normalize(vN), vV), 0.), 2.5);
+          vec3 c = base * lt * (1. - seam * .7) * (1. - .45 * uNight);
+          float pulse = .65 + .35 * sin(uT * 4. - o.y * 6.);
+          c += vec3(.35, 2.2, 2.8) * band * pulse * (1. + uF * 3.) + vec3(2.6, .45, 1.7) * band2 * (.7 + uF * 3.) + vec3(.35, 2., 2.6) * pole * .8;
+          c += vec3(.4, 1.2, 1.8) * rim * (.25 + .4 * uNight) + vec3(2.5, 2.2, 2.) * uF * .35;
+          gl_FragColor = vec4(c, 1.);
+          #include <colorspace_fragment>
+        }` }));
+    m.castShadow = true; m.userData.noLook = true; G.add(m); ARN.ball = m; ARN.draws++; ARN.tris += g.attributes.position.count / 3; }
+  // ---- THE BOARD: the score in-world, hung over the halfway line (a canvas, redrawn on a goal only)
+  { const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128; ARN.bcv = cv; const t = ARN.btex = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+    const g = new THREE.PlaneGeometry(16, 4); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: t, toneMapped: false, side: THREE.DoubleSide, transparent: true }));
+    m.position.set(c.x, H - 5, c.z); m.userData.noLook = true; G.add(m); ARN.board = m; ARN.draws++; ARN.tris += 2; arnBoard(); }
+  arnSpawn(true);
+  try { renderer.compile(G, camera, scene); } catch (e) {}   /* every program now: none mid-play */
+  if (typeof STY !== 'undefined' && STY.mesh) { try { renderer.compile(STY.mesh, camera, scene); } catch (e) {} } }
+function arnBoard(flash = 0) { const x = ARN.bcv.getContext('2d'), [a, b] = ARN.score; x.clearRect(0, 0, 512, 128);
+  x.fillStyle = 'rgba(14,10,22,.88)'; x.fillRect(4, 8, 504, 112); x.strokeStyle = '#d9965c'; x.lineWidth = 4; x.strokeRect(6, 10, 500, 108);
+  x.font = '900 72px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillStyle = '#5ff0ff'; x.fillText(String(a), 128, 66); x.fillStyle = '#ff5ac0'; x.fillText(String(b), 384, 66); x.fillStyle = flash ? '#ffffff' : '#d9965c'; x.font = '900 40px system-ui, sans-serif'; x.fillText(flash ? 'GOAL!' : ':', 256, 66);
+  ARN.btex.needsUpdate = true; }
+function arnSpawn(first) { ARN.pos.set(ARN.c.x, first ? ARN.R : 9, ARN.c.z); ARN.vel.set(0, first ? 0 : -2, 0); ARN.hitCd = .3; ARN.goalT = 0; if (ARN.ball) ARN.ball.visible = true; }
+// ---- the HITS (every source lands here): a push at a point, its size picks the feel
+function arnKick(dv, big, at) { if (!ARN.built || ARN.goalT > 0) return; ARN.vel.add(dv); if (ARN.vel.length() > ARN.top) ARN.vel.setLength(ARN.top); ARN.hits++;
+  const m = dv.length(); ARN.flash = Math.max(ARN.flash, Math.min(1, m / 14));
+  if (big || m > 11) { HST.t = Math.max(HST.t, .05 + Math.min(.06, m * .003)); shake = Math.max(shake, Math.min(.35, .08 + m * .012)); try { sfxSet('body', .55, .7, .8); sfxSet('crash', .3, 1.3, 1.5); } catch (e) {} }
+  else if (m > 3) { try { sfxSet('stone', .25, 1.1, 1.3); } catch (e) {} } }
+// a melee strike's segment (09 melSweep): the swing's sweep sends it along her push, up a little
+function arnMelee(a, b, m, push) { if (!ARN || !ARN.on || !ARN.built || ARN.goalT > 0) return null; const p = ARN.pos; if (segDist(p, a, b) > ARN.R + .35) return null;
+  const k = m.hitT.get('arenaBall'); if (k !== undefined && m.t - k < .25) return null; m.hitT.set('arenaBall', m.t);
+  const n = _bArP.copy(p).sub(b).setY(0).normalize().multiplyScalar(.35).add(push).normalize(); const f = (m.fin ? 16 : 11.5) * (m.air ? 1.1 : 1);
+  arnKick(new THREE.Vector3(n.x * f, 4.5 + (m.air ? 2 : 0), n.z * f), true, b); return p.clone().addScaledVector(n, -ARN.R); }
+// rockets / grenades meet it as a solid (05 solidAt): they burst on it / bounce off it
+function arnSolid(p) { return !!(ARN && ARN.on && ARN.built && ARN.goalT <= 0 && p.distanceToSquared(ARN.pos) < ARN.R * ARN.R); }
+// a bullet (09 bulletHit): its direction, scaled by the round's damage
+function arnShot(p, dir, dmg) { if (!ARN || !ARN.on || !ARN.built || ARN.goalT > 0) return false; if (p.distanceToSquared(ARN.pos) > ARN.R * ARN.R) return false;
+  const f = Math.min(7, .9 + Math.sqrt(Math.max(0, dmg || 1)) * 1.1); arnKick(new THREE.Vector3(dir.x * f, dir.y * f + .5, dir.z * f), false, p); return true; }
+// a blast (03 explode: rockets / grenades; the slam): away from the blast, falling off with distance
+function arnBlast(p, R, power = 1) { if (!ARN || !ARN.on || !ARN.built || ARN.goalT > 0) return; const d = ARN.pos.distanceTo(p), reach = R * 3.2 + ARN.R; if (d > reach) return;
+  const k = (1 - d / reach) * 30 * power, n = _bArP.copy(ARN.pos).sub(p); n.y = Math.max(n.y, 0) + d * .35; n.normalize();
+  arnKick(new THREE.Vector3(n.x * k, n.y * k, n.z * k), k > 9, p); }
+// ---- THE TICK (from the update loop): the build + her start, the physics, her body + the jetpack, the goals, the look
+function arnTick(dt) { if (!ARN || !ARN.on || selecting || !model) return; if (!ARN.built) { arnBuild(); const P = player; P.pos.set(ARN.c.x - 12, .2, ARN.c.z); P.vel.set(0, 0, 0); camYaw = P.yaw = Math.PI / 2; }
+  const b = ARN.pos, v = ARN.vel, R = ARN.R, P = player, d = Math.min(dt, 1 / 30);
+  ARNU.uFl.value = .05 + .22 * MTNU.uNight.value;
+  if (Math.abs(P.pos.x - ARN.c.x) < ARN.ax + 20 && Math.abs(P.pos.z - ARN.c.z) < ARN.az + 20) { scene.fog.near = Math.max(scene.fog.near, 85); scene.fog.far = Math.max(scene.fog.far, 240); }   /* in the stadium the whole pitch reads (72 m end to end: the street's 45-110 m fog washed it) */ if (ARN.pitch) ARN.pitch.material.uniforms.uT.value += d;
+  if (ARN.goalT > 0) { ARN.goalT -= d; if (ARN.goalT <= 0) { arnSpawn(false); arnBoard(); } arnLook(d); return; }
+  if (ARN.hitCd > 0) ARN.hitCd -= d;
+  // flight: light gravity, air drag
+  v.y -= ARN.grav * d; v.multiplyScalar(Math.pow(ARN.drag, d)); b.addScaledVector(v, d);
+  // the bowl (the arena's shape): push out of the surface, bounce with restitution, a little tangential bite; rolling friction while touching
+  for (let it = 0; it < 2; it++) { const s = arnSDF(b.x, b.y, b.z); if (s <= -R) break; const n = arnGrad(b.x, b.y, b.z); b.addScaledVector(n, -(s + R));
+    const vn = v.dot(n); if (vn > 0) { v.addScaledVector(n, -(1 + ARN.rest) * vn); const vt = v.clone().addScaledVector(n, -v.dot(n)); v.addScaledVector(vt, ARN.grip - 1);
+      if (vn > 5) { try { sfxSet('stone', Math.min(.4, vn * .03), .7, .85); } catch (e) {} if (vn > 9) shake = Math.max(shake, Math.min(.12, vn * .006)); } } }
+  if (arnSDF(b.x, b.y, b.z) > -R - .08) { const n = arnGrad(b.x, b.y, b.z), vn = v.dot(n), fr = Math.pow(ARN.fric, d); v.set((v.x - n.x * vn) * fr + n.x * vn, (v.y - n.y * vn) * fr + n.y * vn, (v.z - n.z * vn) * fr + n.z * vn); }
+  // her BODY: a brush barely nudges it; running / dashing / striking into it sends it (closing speed drives it); it bounces off her too
+  { const bc = _bArP.set(P.pos.x, P.pos.y + .95, P.pos.z), dd = b.distanceTo(bc), PR = .6;
+    if (dd < R + PR) { const n = _bArS.copy(b).sub(bc).divideScalar(dd || 1); b.addScaledVector(n, Math.min(.3, R + PR - dd));
+      if (ARN.hitCd <= 0) { const pv = P.vel, along = Math.max(0, pv.dot(n)), hard = !!P.mel || (P.dashT || 0) > 0 || Math.hypot(pv.x, pv.z) > 9, pas = hard ? 1 : .28;
+        const vin = -v.dot(n); if (vin > 0) v.addScaledVector(n, (1 + .72) * vin);
+        arnKick(new THREE.Vector3(n.x, Math.max(n.y, .25), n.z).multiplyScalar((2.5 + along * 1.25) * pas).addScaledVector(pv, .3 * pas), hard && along > 6, b); ARN.hitCd = hard ? .12 : .45; } } }
+  // the JETPACK's thrust: the ball under her is blown down and away
+  if (typeof JET !== 'undefined' && JET.on) { const dx = b.x - P.pos.x, dz = b.z - P.pos.z, h = Math.hypot(dx, dz), dy = P.pos.y - b.y;
+    if (dy > 0 && dy < 9 && h < 3.5) { const k = (1 - dy / 9) * 26 * d; v.x += dx / (h || 1) * k * .6; v.z += dz / (h || 1) * k * .6; v.y -= k; } }
+  // the GOAL: the whole ball over a goal line (inside a tunnel) -- the left goal (x-) is the CYAN team's: a ball in it scores for PINK
+  { const px = b.x - ARN.c.x; if (Math.abs(px) > ARN.ax + R * .9 && Math.abs(b.z - ARN.c.z) < ARN.gw) arnGoal(px > 0 ? 0 : 1); }
+  arnLook(d); }
+function arnLook(d) { const m = ARN.ball; if (!m) return; const v = ARN.vel, sp = Math.hypot(v.x, v.z);
+  if (sp > .05 && ARN.goalT <= 0) { _bArS.set(v.z, 0, -v.x).normalize(); _bArQ.setFromAxisAngle(_bArS, sp * d / ARN.R); m.quaternion.premultiply(_bArQ); }   /* it ROLLS */
+  m.position.copy(ARN.pos); ARN.flash = Math.max(0, ARN.flash - d * 2.5); m.material.uniforms.uF.value = ARN.flash; m.material.uniforms.uT.value += d;
+  if (ARN.dome) { ARN.dome.material.uniforms.uT.value += d; ARN.dome.material.uniforms.uB.value.copy(ARN.pos); } }
+// ---- THE GOAL + the CELEBRATION slot (ARN.CEL[id](at, side): a cosmetic later). The default: three stylized bursts in the goal mouth (03g), staggered
+function arnGoal(side) { if (ARN.goalT > 0) return; ARN.score[side]++; arnBoard(1); ARN.goalT = 2.4; const s = side === 0 ? 1 : -1, at = new THREE.Vector3(ARN.c.x + s * (ARN.ax + 1), 2.5, ARN.c.z);
+  try { (ARN.CEL[ARN.cel] || ARN.CEL.nova)(at, side); } catch (e) { console.warn('arena celebration', e); }
+  if (ARN.ball) ARN.ball.visible = false; ARN.vel.set(0, 0, 0); shake = Math.max(shake, .4); HST.t = Math.max(HST.t, .08);
+  try { sfxSet('powerup', .6, .9, 1); sfxSet('crash', .45, .8, .9); } catch (e) {} }
+ARN.CEL.nova = (at, side) => { if (typeof styNade !== 'function') return; const s = at.x > ARN.c.x ? -1 : 1;
+  styNade(at.clone(), null, 6.5); setTimeout(() => styNade(at.clone().add(new THREE.Vector3(s * 4, 1.5, -4)), null, 4.5), 180); setTimeout(() => styNade(at.clone().add(new THREE.Vector3(s * 4, 1.5, 4)), null, 4.5), 340); };
+// ---- debug + perf
+setTimeout(() => { if (window.JAX) window.JAX.arena = { ARN, goal: s => arnGoal(s), kick: (x, y, z) => arnKick(new THREE.Vector3(x, y, z), true), blast: (x, y, z, R = 3) => arnBlast(new THREE.Vector3(x, y, z), R, 1),
+  place: (x, y, z, vx = 0, vy = 0, vz = 0) => { ARN.pos.set(x, y, z); ARN.vel.set(vx, vy, vz); ARN.goalT = 0; if (ARN.ball) ARN.ball.visible = true; },
+  rocket: (x, y, z, dx, dy, dz) => fireRocket(new THREE.Vector3(x, y, z), new THREE.Vector3(dx, dy, dz).normalize()),
+  stat: () => ({ draws: ARN.draws, tris: Math.round(ARN.tris), hits: ARN.hits, score: ARN.score.join(':'), ball: ARN.pos.toArray().map(q => +q.toFixed(2)), v: +ARN.vel.length().toFixed(2) }) }; }, 0);
