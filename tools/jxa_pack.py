@@ -11,6 +11,7 @@ Per file (every audio/**/*.mp3 except audio/music/):
   leading silence trimmed (below -50 dB of the file's peak), the tail cut 60 ms after the last sound above -50 dB with a 40 ms fade
   (loops -- names with 'loop' -- are NOT trimmed: their length is their period).
 Format (little endian): 'JXA1' | u32 rate | u32 samples | i16 predictor | u8 step index | u8 0 | nibbles (low nibble first) = IMA ADPCM (SFX);
+        'JXA3' | u32 rate | u32 samples | 4 x 0 | int16 (HIFI: the charge click -- full quality);
         'JXA2' | u32 rate | u32 samples | 4 x 0 | int8 mu-law, one a sample (voice + tonal UI: chimes, beeps, clicks -- TONAL).
 
   python3 tools/jxa_pack.py            # only files whose .mp3 is newer than its .jxa
@@ -25,6 +26,7 @@ WEAPON = re.compile(r'^(pistol|rifle|rl_|gn_|mg_|mg$|shot|k_plasma|launch|eq_|uz
 STEP = [7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107, 118, 130, 143, 157, 173, 190, 209, 230,
         253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796, 876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327,
         3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767]
+HIFI = re.compile(r'^fc_cock$')
 TONAL = re.compile(r'chime|beep|ui|pu_|bell|ping|card|ready|tick|blip|coin|menu|sel|tone|hum|whirr')
 IDX = [-1, -1, -1, -1, 2, 4, 6, 8, -1, -1, -1, -1, 2, 4, 6, 8]
 
@@ -77,6 +79,10 @@ def pack(mp3, jxa):
     rate = max(22050, min(src_rate(mp3), 32000 if (not vo and WEAPON.match(base)) else 22050))  # (Safari's createBuffer: 22050 at least)
     x = trim(pcm(mp3, rate), rate, 'loop' in base)
     if not len(x): x = np.zeros(1, np.float32)
+    if HIFI.match(base):   # (1481) cues that must stay CRISP: 16-bit at the source rate, untrimmed
+        r = src_rate(mp3); y = pcm(mp3, r); q = np.clip(np.round(y * 32767), -32768, 32767).astype('<i2')
+        with open(jxa, 'wb') as fh: fh.write(b'JXA3' + struct.pack('<IIhBB', r, len(q), 0, 0, 0) + q.tobytes())
+        return r, len(q)
     if vo or TONAL.search(base):   # voice + tonal UI: 8-bit mu-law (~38 dB; ADPCM's ~25 dB grit is audible on these)
         q = np.clip(np.round(np.sign(x) * np.log1p(255 * np.minimum(1, np.abs(x))) / np.log(256) * 127), -127, 127).astype(np.int8)
         with open(jxa, 'wb') as fh: fh.write(b'JXA2' + struct.pack('<IIhBB', rate, len(x), 0, 0, 0) + q.tobytes())

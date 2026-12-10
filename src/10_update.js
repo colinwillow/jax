@@ -1475,6 +1475,10 @@ function enemyHide() { for (const G of golems) if (G.m && G.m.visible) G.m.visib
   b.textContent = 'VO AUDITION: TAP'; back.textContent = 'VO AUDITION <';
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); go(1); }); back.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); go(-1); });
   perfRow('AUDIO', b); perfRow('AUDIO', back); }
+// CHARGE CLICK (1481, 06 CCLK): the slam charge's FULL cue. NEW = the movie revolver 'ka-CHUNK' (fc_cock), OLD = the 1418 click. Each tap previews it.
+{ const b = document.createElement('button'), lb = () => b.textContent = 'CHARGE CLICK: ' + CCLK.mode + (CCLK.mode === 'NEW' ? ' (hammer + ratchet + ka-CHUNK)' : ' (1418 click)'); lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); CCLK.mode = CCLK.mode === 'NEW' ? 'OLD' : 'NEW'; try { localStorage.setItem('jax.cclk', CCLK.mode); } catch (er) {} lb(); audio(); if (CCLK.mode === 'NEW') sfxChargeClick(); else sfxSet('fc_revolver', SLAMCUE.vol, .99, 1.01); }); perfRow('PLAYER & MOVES', b); }
+perfStep('CHARGE CLICK VOL', () => CCLK.vol, v => { CCLK.vol = v; try { localStorage.setItem('jax.cclkv', String(v)); } catch (e) {} try { audio(); sfxChargeClick(); } catch (e) {} }, .1, 0, 2, v => v.toFixed(1));
 // FULL-CHARGE CLINK (build 1059, 06 FCLINK): the 'ting' at the instant a held charge is full (rising rocket / uppercut, slingshot bomb). Each tap previews it. (jax.fcclink)
 { const b = document.createElement('button'), lb = () => b.textContent = 'FULL-CHARGE CLINK: ' + (FCLINK.on ? 'ON' : 'OFF'); lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FCLINK.on = !FCLINK.on; try { localStorage.setItem('jax.fcclink', FCLINK.on ? '1' : '0'); } catch (er) {} lb(); audio(); if (FCLINK.on) sfxFullCharge(); });
