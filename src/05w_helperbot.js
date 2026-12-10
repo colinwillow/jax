@@ -143,7 +143,7 @@ function hbFollow(dt) { const P = player, F = HB.fol; if (!HB.home || !HB.vel) {
   const spot = sd => { _hbT.set(clamp(hx0 + wsx * sd * th * dep, -.68 * th * dep, .68 * th * dep), 0, -wdp).applyMatrix4(camera.matrixWorld); _hbT.y = P.pos.y + wup; return _hbT; }, clear = v => !wSolid(_hbW.set(v.x, v.y, v.z)) && !wSolid(_hbW.set(v.x, v.y + .45, v.z)) && !wSolid(_hbW.set((v.x + P.pos.x) / 2, v.y + .2, (v.z + P.pos.z) / 2));   /* (his body's own height: a probe under him hit the floor tiles = 'blocked' everywhere) */
   if (!clear(spot(side))) { if (clear(spot(-side))) side = -side; else { _hbW.subVectors(camera.position, P.pos).setY(0).normalize(); _hbT.set(P.pos.x + _hbW.x * .9, P.pos.y + 2, P.pos.z + _hbW.z * .9); } }   /* (no room either side: over her shoulder on the CAMERA side, never behind her) */ else spot(side); HB.side = side;
   if (HBH.active && HBH.active.pb && !HB.dock) { const Ap = HBH.active.p; _hbW.set(Ap.x - P.pos.x, 0, Ap.z - P.pos.z); const dl = Math.hypot(_hbW.x, _hbW.z) || 1; _hbW.multiplyScalar(1 / dl); const k = Math.min(dl * .45, 6), sd = HB.side || 1;
-    _hbT.set(P.pos.x + _hbW.x * k - _hbW.z * .9 * sd, Math.max(P.pos.y, Ap.y) + 2.3, P.pos.z + _hbW.z * k + _hbW.x * .9 * sd); }   /* (point beam: between her + it, a little to one side, up high) */
+    _hbT.set(P.pos.x + _hbW.x * k - _hbW.z * .9 * sd, Math.max(P.pos.y, HBH.active.top ?? Ap.y) + 2.3, P.pos.z + _hbW.z * k + _hbW.x * .9 * sd); }   /* (point beam: between her + it, a little to one side, up high) */
   else if (HBH.active && !HB.dock) { const c = camera.position; _hbW.subVectors(c, P.pos); const dc = Math.hypot(_hbW.x, _hbW.z) || 1; _hbW.multiplyScalar(1 / dc);
     const rx = _hbW.z, rz = -_hbW.x, sd = HB.side || 1, k = Math.min(1.9, dc * .42); _hbT.set(P.pos.x + _hbW.x * k + rx * .95 * sd, P.pos.y + 1.35, P.pos.z + _hbW.z * k + rz * .95 * sd); }   /* (the hint spot: between her + the camera, to one side) */
   if (HB.dock) { _hbW.subVectors(camera.position, P.pos).setY(0).normalize(); _hbT.set(P.pos.x - _hbW.x * .3, P.pos.y + 1.25, P.pos.z - _hbW.z * .3); }   /* (recall: to her back) */
@@ -256,6 +256,8 @@ function hbPBBuild() { if (HBPB.cone) return;
 function hbPBTwin(o) { if (!HBPB.xm || !o || !o.traverse) return null; const g = new THREE.Group(); g.matrixAutoUpdate = false; const L = [];
   o.updateMatrixWorld(true); o.traverse(m => { if (!m.isMesh || !m.geometry) return; const t = new THREE.Mesh(m.geometry, HBPB.xm); t.matrixAutoUpdate = false; t.frustumCulled = false; t.renderOrder = 7; t.userData.src = m; g.add(t); L.push(t); });
   if (!L.length) return null; scene.add(g); return g; }
+/* the top of the solid column over a buried thing (block cells: groundUnder only knows the street + static boxes) -- the beam + the spot go THERE */
+function hbColTop(x, z, y0, top) { let y = groundUnder(x, z, top); for (let h = top; h > y0 - .5; h -= .25) if (wSolid(_pbA.set(x, h, z))) { let t = h; while (t < h + .3 && wSolid(_pbA.set(x, t + .05, z))) t += .05; return Math.max(y, t + .05); } return y; }
 function hbPBDrop() { if (HBPB.twin) { scene.remove(HBPB.twin); HBPB.twin = null; } }
 const _pbA = new THREE.Vector3(), _pbB = new THREE.Vector3(), _pbY = new THREE.Vector3(0, -1, 0);
 function hbPBTick(dt) { const A = HBH.active, B = HB.bones, pointing = !!(A && A.pb);
@@ -264,7 +266,7 @@ function hbPBTick(dt) { const A = HBH.active, B = HB.bones, pointing = !!(A && A
   const on = HBPB.k > .001 && HBPB.tgt; HBPB.cone.visible = HBPB.spot.visible = !!on; if (HB.beam) HB.beam.visible = HB.light && !on; if (!on) return;
   const E = B.eye.getWorldPosition(_pbA), T = HBPB.tgt, d = _pbB.subVectors(T, E), len = d.length(); HBPB.cone.position.copy(E); HBPB.cone.quaternion.setFromUnitVectors(_pbY, d.multiplyScalar(1 / Math.max(len, 1e-3))); HBPB.cone.scale.set(Math.max(.6, len * .16), len, Math.max(.6, len * .16));
   HBPB.cone.material.uniforms.uA.value = HBPB.k; HBPB.cone.material.uniforms.uT.value = HB.t;
-  const gy = groundUnder(T.x, T.z, E.y), pul = 1 + .12 * Math.sin(HB.t * 2.2); HBPB.spot.position.set(T.x, gy + .04, T.z); HBPB.spot.scale.set(2.2 * pul, 1, 2.2 * pul); HBPB.spot.material.opacity = HBPB.k * (.75 + .25 * Math.sin(HB.t * 2.2));
+  const gy = T.y - .04, pul = 1 + .12 * Math.sin(HB.t * 2.2); HBPB.spot.position.set(T.x, gy + .04, T.z); HBPB.spot.scale.set(2.2 * pul, 1, 2.2 * pul); HBPB.spot.material.opacity = HBPB.k * (.75 + .25 * Math.sin(HB.t * 2.2));
   if (HB.lit) HB.lit.visible = false;
   if (HBPB.twin) { for (const t of HBPB.twin.children) { t.userData.src.updateWorldMatrix(true, false); t.matrix.copy(t.userData.src.matrixWorld); t.matrixWorld.copy(t.matrix); } if (HBPB.xm) HBPB.xm.uniforms.uK.value = HBPB.k; } }
 // ---- THE HINTS: he flies BETWEEN her and the camera (off to one side, never over her), turns to face HER, shows the icon on both screens (the BACK one
@@ -272,12 +274,12 @@ function hbPBTick(dt) { const A = HBH.active, B = HB.bones, pointing = !!(A && A
 // thing is never hinted again), then back to following. The same thing again only after HBH.again s. Switch: ROBOT HINTS.
 const HBH = { on: (() => { try { return localStorage.getItem('jax.hbhint') !== '0'; } catch (e) { return true; } })(), r: 25, hold: 3, again: 30, active: null, scanT: 0, seen: new Map(), used: new Set(), n: 0 };
 function hbHintTick(dt) { const A = HBH.active;
-  if (A) { A.t -= dt; const gog = typeof GOG !== 'undefined' && GOG.on; if (gog) HBH.used.add(A.o); const there = A.pb && Math.hypot(player.pos.x - A.p.x, player.pos.z - A.p.z) < HBPB.near; if (there) HBH.used.add(A.o); if (A.pb) HBPB.tgt.copy(A.p);
+  if (A) { A.t -= dt; const gog = typeof GOG !== 'undefined' && GOG.on; if (gog) HBH.used.add(A.o); const there = A.pb && Math.hypot(player.pos.x - A.p.x, player.pos.z - A.p.z) < HBPB.near; if (there) HBH.used.add(A.o); if (A.pb) HBPB.tgt.set(A.p.x, A.top, A.p.z);
     if (A.t <= 0 || gog || there || !A.o.parent) { HBH.active = null; HBM.until = 0; HBM.pri = 0; return; }
     HBM.ptgt.copy(A.p); HBM.hasP = true; HB.face = 'hint_' + A.kind; HBM.face = HB.face; HBM.until = HB.t + .5; HBM.pri = 6; return; }
   if (!HBH.on || HB.dock || HBM.dazedT > 0 || (HBH.scanT -= dt) > 0) return; HBH.scanT = .5;
   for (const k in HB_HINTS) { const f = HB_HINTS[k].find(player); if (!f) continue; const pb = HBPB.on && !!HBPB.cone; HBH.active = { kind: k, p: f.p, o: f.o, t: pb ? HBPB.hold : HBH.hold, pb, bt: 0 };
-    if (pb) { hbPBDrop(); HBPB.tgt = (HBPB.tv = HBPB.tv || new THREE.Vector3()).copy(f.p); HBPB.twin = hbPBTwin(f.o); } HBH.seen.set(f.o, HB.t); HBH.n++; HBM.insp = null;
+    if (pb) { hbPBDrop(); HBH.active.top = hbColTop(f.p.x, f.p.z, f.p.y, f.p.y + 12); HBPB.tgt = (HBPB.tv = HBPB.tv || new THREE.Vector3()).set(f.p.x, HBH.active.top, f.p.z); HBPB.twin = hbPBTwin(f.o); } HBH.seen.set(f.o, HB.t); HBH.n++; HBM.insp = null;
     HBM.since = -9; HBM.until = 0; HBM.pri = 0; hbMood('hint_' + k, 6, HBH.hold, true); return; } }
 // ---- the state face (every .25 s) + the inspect drift
 function hbState(dt) { const P = player; if (HBM.dazedT > 0 || HBH.active) return; let nE = 0, best = 15 * 15; HBM.hasP = false;
