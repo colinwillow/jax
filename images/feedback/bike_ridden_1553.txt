@@ -1,0 +1,3 @@
+THE BIKE ON 1553, SUMMONED THE NORMAL WAY (the call-box: vcbPress hold -> throw -> it lands, the bike grows out) + RIDDEN, in the city, headless, NIGHT + DAY.
+It renders: root visible; the GLB bike parts + (riding) the beam + the pool visible -- the other meshes are the old box bike's, hidden on purpose by the new-model swap. Its materials COMPILED with the new variant (the motorcycle_01 material: ...|esl|w2.4|r2.2|..., the box body: ...|esl|...); no shader error in the console (the only console error: an unrelated 404).
+The 1553 frame's invisible bike was the TEST: it called ride() without summoning, and the call-box (05s VCB) keeps an un-summoned bike hidden + parked off the map. Nothing changed in code.
