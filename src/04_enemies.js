@@ -217,7 +217,10 @@ function robotBuild(glb) {
    and a jolt) and it comes back fighting. Perf ENEMIES: BOSS HP / BOSS BLAST x / BOSS AGGRO (s) (jax.boss). */
 /* (1469, Colin: ~112 shots was too many, the 1364 pool of 26 too few -- "there's a lot of in-between") the pool is 35 PISTOL shots by default; a saved 26 (the old
    default) moves to 35; anything else he picked stays. Perf ENEMIES: BOSS HP shows it as pistol shots-to-kill. */
-Object.assign(ROBOT, { bossHp: 35, blastK: 2.2, aggro: 8 }); try { const o = JSON.parse(localStorage.getItem('jax.boss') || 'null'); if (o) { if (+o.bossHp === 26) o.bossHp = 35; for (const k of ['bossHp', 'blastK', 'aggro']) if (o[k] > 0) ROBOT[k] = +o[k]; } } catch (e) {}
+/* (his, Dec 10: 'I just killed him in like two or three hits with the rockets') the boss's pool 35 -> 45 (a saved 26 / 35 moves up) + on HIM only: BLAST RESIST % off every
+   explosion's hit (3 x blastK), ONE blast hit per frame (a cluster's pops / a rocket + a barrel in the same frame count once), and any single hit capped at hitCap.
+   Targets: pistol ~45 hits, rockets / grenades ~10 (45 / (3 x 2.2 x .75)). Perf: BOSS HP, BOSS BLAST RESIST %. */
+Object.assign(ROBOT, { bossHp: 45, blastK: 2.2, aggro: 8, resist: 25, hitCap: 6, blastOnce: true }); try { const o = JSON.parse(localStorage.getItem('jax.boss') || 'null'); if (o) { if (+o.bossHp === 26 || +o.bossHp === 35) o.bossHp = 45; for (const k of ['bossHp', 'blastK', 'aggro']) if (o[k] > 0) ROBOT[k] = +o[k]; if (o.resist >= 0) ROBOT.resist = +o.resist; } } catch (e) {}
 const BLASTHIT = { on: false };
 function spawnRobot(x, z) {
   if (!ROBOGLB) { gltfLoader.load(ROBOT.file + '?v=' + BUILD, g => { ROBOGLB = g; spawnRobot(x, z); }, undefined, e => console.warn('robot', e)); return; }
@@ -230,7 +233,8 @@ function spawnRobot(x, z) {
 function robotHurt(R, dmg, push, at) {
   if (!R.alive || R.dying) return; robotSfx('hurt', R.root.position, { who: 'R' }); /* (build 801) ROBOT SOUND (06) */
   /* THE BOSS FIGHT: the pool, the aggro, the stagger */
-  { const k = BLASTHIT.on ? ROBOT.blastK : 1; R.bhp = (R.bhp ?? ROBOT.bossHp) - dmg * k; R.hits = (R.hits || 0) + 1; R.G.aggroUntil = clock + ROBOT.aggro; R.G.eng = true;
+  { if (BLASTHIT.on && ROBOT.blastOnce) { const f = typeof renderer !== 'undefined' && renderer.info ? renderer.info.render.frame : clock; if (R.blastF === f) return; R.blastF = f; }   /* one blast hit a frame */
+    const k = BLASTHIT.on ? ROBOT.blastK * (1 - ROBOT.resist / 100) : 1; R.bhp = (R.bhp ?? ROBOT.bossHp) - Math.min(ROBOT.hitCap, dmg * k); R.hits = (R.hits || 0) + 1; R.G.aggroUntil = clock + ROBOT.aggro; R.G.eng = true;
     if (!R.act && clock > (R.stagT || 0) && Math.random() < (BLASTHIT.on ? .7 : .2)) { R.stagT = clock + 2.5; R.bv = -3.2; R.cdP = Math.min(R.cdP, .4); R.cdL = Math.min(R.cdL, 1); try { robotSfx('alert', R.root.position, { who: 'R', rate: .85 }); } catch (e) {} }
     if (R.bhp <= 0) { robotFall(R); return; } }
   at = at || R.root.position.clone().setY(R.root.position.y + ROBOT.S * .6);
@@ -1390,7 +1394,8 @@ spawnKasa = (f => function () { return NOROB.on ? null : f.apply(this, arguments
 spawnWasp = (f => function () { return NOROB.on ? null : f.apply(this, arguments); })(spawnWasp); /* NO ROBOTS (04 NOROB) */
 setTimeout(() => { if (window.JAX) window.JAX.norob = { NOROB, count: () => ({ golems: golems.length, robots: robots.length, hives: (typeof HIVE !== 'undefined' && HIVE.list ? HIVE.list.length : null) }) }; }, 0);
 // THE BOSS FIGHT tuning (perf ENEMIES): BOSS HP / BOSS BLAST x / BOSS AGGRO (s), each a stepper (tap = next value), remembered (jax.boss); a live boss's pool follows HP
-setTimeout(() => { if (typeof perfRow !== 'function') return; const save = () => { try { localStorage.setItem('jax.boss', JSON.stringify({ bossHp: ROBOT.bossHp, blastK: ROBOT.blastK, aggro: ROBOT.aggro })); } catch (e) {} };
-  for (const [lab, k, L] of [['BOSS HP', 'bossHp', [15, 20, 26, 35, 45, 60, 80, 112]], ['BOSS BLAST x', 'blastK', [1, 1.5, 2.2, 3, 4]], ['BOSS AGGRO (s)', 'aggro', [4, 6, 8, 12, 20]]]) {
+setTimeout(() => { if (typeof perfRow !== 'function') return; const save = () => { try { localStorage.setItem('jax.boss', JSON.stringify({ bossHp: ROBOT.bossHp, blastK: ROBOT.blastK, aggro: ROBOT.aggro, resist: ROBOT.resist })); } catch (e) {} };
+  for (const [lab, k, L] of [['BOSS HP', 'bossHp', [15, 20, 26, 35, 45, 60, 80, 112]], ['BOSS BLAST x', 'blastK', [1, 1.5, 2.2, 3, 4]], ['BOSS AGGRO (s)', 'aggro', [4, 6, 8, 12, 20]], ['BOSS BLAST RESIST %', 'resist', [0, 10, 25, 40, 55, 70]]]) {
     const b = document.createElement('button'), lb = () => b.textContent = lab + ': ' + ROBOT[k] + (k === 'bossHp' ? ' (= ' + Math.ceil(ROBOT[k] / ((typeof PISTOL !== 'undefined' && PISTOL.dmg) || 1)) + ' pistol shots to kill; a rocket = 3 x BLAST)' : ''); lb();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const i = L.indexOf(ROBOT[k]); const old = ROBOT[k]; ROBOT[k] = L[(i + 1) % L.length]; if (k === 'bossHp') for (const R of robots) if (R.alive && !R.dying) R.bhp = Math.max(1, (R.bhp ?? old) + ROBOT.bossHp - old); lb(); save(); }); perfRow('ENEMIES', b); } }, 0);
+setTimeout(() => { if (window.JAX) window.JAX.boss = { MEL: () => MEL, SLAM: () => SLAM, GUNS: () => GUNS, ROBOT, BLASTHIT, spawn: (x, z) => spawnRobot(x, z), list: () => robots, explode: (...a) => explode(...a), hurt: (G, d) => hurtGolem(G, d, new THREE.Vector3(0, 0, 1)) }; }, 0);   /* (debug) the boss fight's numbers */
