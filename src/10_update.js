@@ -656,7 +656,7 @@ async function warmTitleAsync() { const t0 = performance.now(), ph = TWARM.ph = 
   ph.push(['compile0', Math.round(performance.now())]); try { if (renderer.compileAsync) await renderer.compileAsync(stage, camera); } catch (e) { console.warn('warm title async', e); } ph.push(['compiled', Math.round(performance.now())]); await nextFrame();
   /* (1530, the stress run: a 1.4 s frame right after STORY, +10 programs: the stage's chamber pieces, her, the pistol and her arm drawn through the LOOK's
      render target -- the title only compiled the canvas variant) the render-target variant too, one top-level piece per frame while the title idles */
-  try { if (!WARMUP.rt) WARMUP.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }); for (const o of [...stage.children]) { const pv = renderer.getRenderTarget(); renderer.setRenderTarget(WARMUP.rt); try { renderer.compile(o, camera, stage); } finally { renderer.setRenderTarget(pv); } await nextFrame(); } } catch (e) { console.warn('warm title rt', e); } ph.push(['compiled rt', Math.round(performance.now())]);
+  if (!SAFEBOOT.on) try { if (!WARMUP.rt) WARMUP.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }); for (const o of [...stage.children]) { const pv = renderer.getRenderTarget(); renderer.setRenderTarget(WARMUP.rt); try { renderer.compile(o, camera, stage); } finally { renderer.setRenderTarget(pv); } await nextFrame(); } } catch (e) { console.warn('warm title rt', e); } ph.push(['compiled rt', Math.round(performance.now())]);
   try { postDraw(renderer, stage, camera); renderer.render(stage, camera); } catch (e) { console.warn('warm title', e); } for (const o of culled) o.frustumCulled = true; ph.push(['rendered', Math.round(performance.now())]);
   TWARM.ms = Math.round(performance.now() - t0); console.log('[warm title async] programs', renderer.info.programs.length, TWARM.ms + ' ms'); }
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'TITLE WARM ' + (TWARM.async ? 'ASYNC (compileAsync)' : 'SYNC (old)'); l();
@@ -811,6 +811,7 @@ function playLoad() { if (PLOAD.on) return; PLOAD.on = true;
   const wuIv = WU ? setInterval(() => { try { if (NET.on && WARMUP.hold) netEv('wu', { on: 1 }); } catch (e) {} }, 2000) : 0; /* (online) said again while it runs: the room may connect after START */
   (async () => {
     const shown = [], culled = [];
+    bbStep('hero clips'); for (const id in RECS) try { await heroClipsFull(RECS[id]); } catch (e) {} /* (1562) the clips the select screen skipped (07 CLIP LAZY), under the loader */
     bbStep('sounds'); if (LOADLEAN.on && MEMSAFE.low) sfxAfterSpawn(); else if (WU) { WARMUP.noDraw = true; try { await wuSounds(); } finally { WARMUP.noDraw = false; } } else try { for (const n of (typeof sndHot === 'function' ? sndHot() : Object.keys(SNDRAW))) if (SNDRAW[n]) sndGet(n); } catch (e) {} /* every SFX decoded now, not on its first play (1059: a few a frame) */
     try { await frame(); await frame();
       /* (hitch hunt, his 707: "immediately when the enemies show up there's a hitch... maybe an enemy type I haven't seen") the boot-time spawns (robot

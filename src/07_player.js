@@ -1423,10 +1423,18 @@ function heroGlowPatch(m, keys) { if (!m || m.userData.hgP || !keys || !m.isMesh
           vec3 c = mix(bright, uHGK[i].rgb, uHGP[i].z);
           totalEmissiveRadiance += c * m * uHGK[i].w * pul * uHGNight; } }`); };
   m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|hglow' + n; }; m.needsUpdate = true; }
+/* perf switch below */ const CLIPLAZY = { on: (() => { try { return localStorage.getItem('jax.cliplazy') !== '0'; } catch (e) { return true; } })(), title: ['idle', 'calm'], lazy: 0, full: 0 };
+setTimeout(() => { if (window.JAX) window.JAX.CLIPLAZY = CLIPLAZY; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'HERO CLIPS ON SELECT: ' + (CLIPLAZY.on ? 'IDLE ONLY (the rest at the game load; ' + CLIPLAZY.lazy + ' lazy, ' + CLIPLAZY.full + ' completed)' : 'ALL 62 (old)') + ' -- reload'; lb(); setInterval(lb, 3000);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); CLIPLAZY.on = !CLIPLAZY.on; lb(); try { localStorage.setItem('jax.cliplazy', CLIPLAZY.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
+async function heroClipsFull(rec) { if (!rec || !rec.clipRest) return rec; const f = rec.clipRest; rec.clipRest = null; try { await f(); if (rec.addBuild) rec.addBuild(); CLIPLAZY.full++; } catch (e) { console.warn('hero clips', rec.def && rec.def.id, e); } return rec; }
+/* (1562) HERO LOADS ONE AT A TIME: a landing, the wheel's coasting guess and a preload never parse + set up two heroes at once (each is a GLB parse, an arm
+   fit and its clips: the heap's swings) */
+const HEROQ = { p: Promise.resolve(), busy: 0 };
 function loadChar(def) {
-  if (LOADP[def.id]) return LOADP[def.id];
+  if (LOADP[def.id]) return selecting ? LOADP[def.id] : LOADP[def.id].then(heroClipsFull); /* (1562) outside the title: every clip */
   const src = def.clipsFrom && CHARS_ALL.find(c => c.id === def.clipsFrom);
-  const p = LOADP[def.id] = (src ? loadChar(src) : Promise.resolve(null)).then(srcRec => loadChar1(def, srcRec)); p.catch(() => { delete LOADP[def.id]; }); return p;
+  const run = srcRec => { HEROQ.busy++; const q = HEROQ.p.then(() => loadChar1(def, srcRec)); HEROQ.p = q.catch(() => {}).then(() => { HEROQ.busy--; }); return q; };
+  const p = LOADP[def.id] = (src ? loadChar(src) : Promise.resolve(null)).then(run); p.catch(() => { delete LOADP[def.id]; }); return selecting ? p : p.then(heroClipsFull);
 }
 function loadChar1(def, srcRec) {
   return new Promise((ok, fail) => gltfLoader.load(def.file, gltf => {
@@ -1586,22 +1594,28 @@ function loadChar1(def, srcRec) {
         rec.act[c.name] = pair; rec.W[c.name] = { lo: 0, up: 0 };
       }
       rec.poses = { pistol: !!rec.act.pose_pistol, rpg: !!rec.act.pose_rpg, rifle: !!rec.act.pose_rifle }; rec.add = {}; rec.addW = {};
-      for (const n of [...POSE.addPistol, ...POSE.addRpg]) { const A = rec.act[n]; if (!A) continue;
+      rec.addBuild = () => { for (const n of [...POSE.addPistol, ...POSE.addRpg]) { const A = rec.act[n]; if (!A || rec.add[n]) continue; /* (1562) re-run once the lazy clips exist */
         const ac = THREE.AnimationUtils.makeClipAdditive(A.up.getClip().clone(), 0); ac.name = n + '|add';
         const a = rec.mixer.clipAction(ac); a.blendMode = THREE.AdditiveAnimationBlendMode; a.play(); a.setEffectiveWeight(0); a.timeScale = 0; rec.add[n] = a; rec.addW[n] = 0;
         /* (Colin: "running forward shooting straight, her MINIGUN goes 90 deg LEFT") the LONG-GUN copy: the same run motion WITHOUT the arm / hand tracks -- the
            rifle pose alone holds the gun on her aim; the run's arm swing (and a strafe blend's) swung the two-handed gun 40-110 deg off it (08 LGADD) */
         if (POSE.addRpg.includes(n)) { const al = ac.clone(); al.name = n + '|addL'; al.tracks = al.tracks.filter(t => !/(Shoulder|Arm|Hand|Thumb|Index|Middle|Ring|Pinky)/.test(t.name));
-          const b = rec.mixer.clipAction(al); b.blendMode = THREE.AdditiveAnimationBlendMode; b.play(); b.setEffectiveWeight(0); b.timeScale = 0; (rec.addL = rec.addL || {})[n] = b; (rec.addLW = rec.addLW || {})[n] = 0; } }
+          const b = rec.mixer.clipAction(al); b.blendMode = THREE.AdditiveAnimationBlendMode; b.play(); b.setEffectiveWeight(0); b.timeScale = 0; (rec.addL = rec.addL || {})[n] = b; (rec.addLW = rec.addLW || {})[n] = 0; } } }; rec.addBuild();
       done();
     }), undefined, () => done());
     };
-    (async () => { let t0 = performance.now(); for (const name of CLIPS) { await clipStep(name); if (CLIPSLICE.on && performance.now() - t0 > CLIPSLICE.ms) { await clipYield(); t0 = performance.now(); } } rest(); })().catch(e => { console.warn(def.id, 'clip setup', e); fail(e); });
+    /* (1562, his title deaths: the JS heap swung to 117-256 MB flipping heroes -- each landing built all 62 clip pairs: retarget, mirror, seam, two halves +
+       actions) CLIP LAZY: on the select screen only CLIPLAZY.title are built (the title plays idle + its own dance); the rest are built when the hero is first
+       needed in play (heroClipsFull: the play loader, or loadChar outside the title), time-sliced the same way. Perf PERFORMANCE: HERO CLIPS ON SELECT. */
+    const lazy = CLIPLAZY.on && selecting, first = lazy ? CLIPS.filter(n => CLIPLAZY.title.includes(n)) : CLIPS, later = lazy ? CLIPS.filter(n => !CLIPLAZY.title.includes(n)) : [];
+    const sliced = async L => { let t0 = performance.now(); for (const name of L) { await clipStep(name); if (CLIPSLICE.on && performance.now() - t0 > CLIPSLICE.ms) { await clipYield(); t0 = performance.now(); } } };
+    if (later.length) { rec.clipRest = () => sliced(later); CLIPLAZY.lazy++; }
+    (async () => { await sliced(first); rest(); })().catch(e => { console.warn(def.id, 'clip setup', e); fail(e); });
   }, undefined, fail));
 }
 let charId = null;
 function useChar(id) {
-  const rec = RECS[id]; if (!rec) return;
+  const rec = RECS[id]; if (!rec) return; if (!selecting && rec.clipRest) heroClipsFull(rec); /* (1562) a title-loaded hero used in play: her other clips now */
   if (model) model.removeFromParent(); // from the world OR the select stage (it used to stay on the stage: two characters at once)
   model = rec.scene; mixer = rec.mixer; shoulderR = rec.shoulderR; spine2 = rec.spine2;
   for (const o of [act, W, B]) for (const k in o) delete o[k];

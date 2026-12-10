@@ -83,7 +83,7 @@ const NET = { url: 'wss://robits-server.onrender.com', prefix: 'CY-', hz: 15, de
 /* BOT PLAYERS (12_bots.js): declared here, early, because the shot / blade / blast / KO hooks (03 / 04 / 09) read it -- a const read before its declaration = a blank page */
 const SLOW = { t: 0, k: .3 }; /* (12b) the death's slow-motion beat: real seconds left + the time scale -- read by 10's loop */
 const BOT = { n: 0, match: null, list: [], bul: [], diff: 'medium', youTeam: 0, youK: 0, youD: 0, shooter: null, lastBy: null, lastByT: 0, err: '' };
-const BUILD = 1562; // (build 179) the game is CYANIDE (his working title + her name)
+const BUILD = 1563; // (build 179) the game is CYANIDE (his working title + her name)
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -122,6 +122,13 @@ const MEMSAFE = (() => { let mode = 'AUTO', crashes = 0, prev = null; try { mode
   return { mode, crashes, prev, touch, low, why, cap: low ? 512 : touch && mode !== 'NORMAL' ? 1024 : 0,
     mark(st) { try { localStorage.setItem('jax.alive', st); } catch (e) {} }, clean() { try { localStorage.setItem('jax.crashes', '0'); } catch (e) {} } }; })();
 if (MEMSAFE.cap) renderer.capabilities.maxTextureSize = Math.min(renderer.capabilities.maxTextureSize, MEMSAFE.cap);
+/* (1562, his 1553 / 1555 chain: the safe-mode relaunch died at once -- safe mode was only LOW, which a phone boots in anyway) SAFE BOOT: after a crash the boot
+   is leaner still -- no title look-path program warm (10 warmTitleAsync; STORY's first frames compile those instead), no hero preloading beyond her (08).
+   Perf PERFORMANCE: SAFE BOOT (jax.safeboot: AUTO = after a crash / ON / OFF). */
+const SAFEBOOT = { mode: (() => { try { return localStorage.getItem('jax.safeboot') || 'AUTO'; } catch (e) { return 'AUTO'; } })() };
+SAFEBOOT.on = SAFEBOOT.mode === 'ON' || (SAFEBOOT.mode === 'AUTO' && MEMSAFE.why === 'after crash');
+setTimeout(() => { if (window.JAX) window.JAX.SAFEBOOT = SAFEBOOT; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), M = ['AUTO', 'ON', 'OFF'], lb = () => b.textContent = 'SAFE BOOT: ' + SAFEBOOT.mode + (SAFEBOOT.on ? ' (this boot is lean: no title program warm, no hero preload)' : ' (normal boot)') + ' -- reload'; lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SAFEBOOT.mode = M[(M.indexOf(SAFEBOOT.mode) + 1) % 3]; lb(); try { localStorage.setItem('jax.safeboot', SAFEBOOT.mode); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
 // (Colin, Dec 7: "it loads, shows it's about to start, then it resets" -- iOS killing the tab at the menu -> game handoff) UPLOAD & RELEASE: the cap above
 // shrinks what goes to the GPU, but three kept every texture's ORIGINAL decoded bitmap on the CPU -- a 2048 hero / prop map = 16 MB of pixels held for a 4 MB
 // GPU copy. After a texture's first upload (three's onUpdate), its source bitmap over the cap is replaced by a copy AT the cap (what the GPU already has: a
