@@ -295,6 +295,9 @@ console.log('[slice] arch gate', SL.tris, 'tris,', SL.draws, 'merged draws,', SL
 //         lights: a light-count change recompiles every shader). Textures from gpt-image-2 (tools/street_tex_prompt.json). Everything merges per
 //         material (a handful of draws per street).
 const SW = { h: .09 };
+/* (1530) FLAT MAT FIX, read here too: the street kit is built at load, before FMF (below) exists */
+function FMF0() { try { return localStorage.getItem('jax.flatmat') !== '0'; } catch (e) { return true; } }
+function kerbUV(g, k) { const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setX(i, u.getX(i) * k); return g; } /* a strip's across-uv (0..1) in the same 4-6 m tiles as its length */
 const STREETS = []; // (build 610) the old neon_ave (the slice's spawn round to the sandbox) is retired: the Gate's way in is the S avenue now
 // (build 607) THE PLUS: four avenues from the dais's foot out to the hub's edge (N +z, E +x, S -z, W -x), and the LOOP between the arms -- four arcs at
 // HUB.loopR that stop at the avenues' outer sidewalk edges. (build 610) The S avenue is in two runs: the hub to the Gate's tower front, and from behind its entry plaza out to the edge.
@@ -401,7 +404,7 @@ function streetMats(w) { if (STREETM[w]) return STREETM[w];
         totalEmissiveRadiance += diffuseColor.rgb * vec3(.35, .15, .6) * .35; }`); };
   roadM.customProgramCacheKey = () => 'neonroad3' + w;
   return (STREETM[w] = { road: roadM, walk: new THREE.MeshStandardMaterial({ map: STREETTEX.walk, roughness: .8 }),
-    kerb: new THREE.MeshStandardMaterial({ color: 0x3a3450, roughness: .6, metalness: .2, side: THREE.DoubleSide }),
+    kerb: FMF0() ? new THREE.MeshStandardMaterial({ map: GTEX.cem, color: 0x7a7094, roughness: .85, side: THREE.DoubleSide }) /* (1530) FLAT MAT FIX: the parapet's painted concrete (its program), uv in real metres */ : new THREE.MeshStandardMaterial({ color: 0x3a3450, roughness: .6, metalness: .2, side: THREE.DoubleSide }),
     lip: new THREE.MeshBasicMaterial({ color: new THREE.Color(.25, 1.6, 2.3), toneMapped: false }),
     flat: gritFlat(new THREE.MeshStandardMaterial({ map: STREETTEX.asphalt, roughness: .55, metalness: .15 })), /* (build 807) no flat violet emissive: the road's own tint, below */ // node asphalt: no markings (build 427: gritty, in world metres)
     para: new THREE.MeshStandardMaterial({ map: GTEX.cem, color: 0xc4bcd4, roughness: .85, side: THREE.DoubleSide }), paraLow: new THREE.MeshStandardMaterial({ map: GTEX.cem, color: 0x6a6280, roughness: .95, side: THREE.DoubleSide }),
@@ -426,15 +429,16 @@ function streetGeo(S, acc) {
   const W = S.road / 2;
   const ry = S.y ?? .02; acc.road.push(strip(-W, W, ry, ry, 6));
   for (const s of [-1, 1]) { const a = s * W, b = s * (W + S.side); acc.walk.push(strip(Math.min(a, b), Math.max(a, b), SW.h, SW.h, S.side * 2));
-    acc.kerb.push(strip(a, a, ry, SW.h, 4)); const l1 = s * (W + .02), l2 = s * (W + .09); acc.lip.push(strip(Math.min(l1, l2), Math.max(l1, l2), SW.h + .004, SW.h + .004, 4)); }
+    acc.kerb.push(FMF0() ? kerbUV(strip(a, a, ry, SW.h, 4), (SW.h - ry) / 4) : strip(a, a, ry, SW.h, 4)); const l1 = s * (W + .02), l2 = s * (W + .09); acc.lip.push(strip(Math.min(l1, l2), Math.max(l1, l2), SW.h + .004, SW.h + .004, 4)); }
   if (S.raised) { const E = W + S.side; // (build 166) RAISED: a barrier wall + fascia on both outer edges, the underside, PILLARS where it is high
     for (const s2 of [-1, 1]) { const b0 = SW.h, PR = [[E - .42, b0], [E - .36, b0 + .1], [E - .26, b0 + .3], [E - .19, b0 + .92], [E - .15, b0 + .99], [E - .03, b0 + .99], [E, b0 + .94], [E, ry - .5]];   /* (build 427) a real PARAPET: a Jersey profile (foot lip, slope, steep face, chamfered cap, outer fascia) in the painted concrete, its foot grimy, a cyan strip on the cap */
       for (let q = 0; q < PR.length - 1; q++) { const g = strip(s2 * PR[q][0], s2 * PR[q + 1][0], PR[q][1], PR[q + 1][1], 3), fw = Math.hypot(PR[q + 1][0] - PR[q][0], PR[q + 1][1] - PR[q][1]) / 3, uv = g.attributes.uv;
         for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * fw + q * .13);   /* the face's true width in texture units (3 m a tile), so the paint is not squeezed */
         acc[q < 2 ? 'paraLow' : 'para'].push(g); }
       const l1 = s2 * (E - .14), l2 = s2 * (E - .1); acc.lip.push(strip(Math.min(l1, l2), Math.max(l1, l2), b0 + .995, b0 + .995, 4)); }
-    acc.kerb.push(strip(-E, E, ry - .5, ry - .5, 6));
-    for (let d = 4; d < L - 1; d += 8) { const u = d / L, h = hf(u); if (h < 1.2) continue; const p = curve.getPointAt(u), pg = new THREE.BoxGeometry(.9, h - .5, .9); pg.translate(p.x, (h - .5) / 2, p.z); acc.post.push(pg); } }
+    acc.kerb.push(FMF0() ? kerbUV(strip(-E, E, ry - .5, ry - .5, 6), 2 * E / 6) : strip(-E, E, ry - .5, ry - .5, 6));
+    for (let d = 4; d < L - 1; d += 8) { const u = d / L, h = hf(u); if (h < 1.2) continue; const p = curve.getPointAt(u), pg = new THREE.BoxGeometry(.9, h - .5, .9); pg.translate(p.x, (h - .5) / 2, p.z);
+      if (FMF0()) (acc.pjBox = acc.pjBox || []).push([p.x - .45, 0, p.z - .45, p.x + .45, h - .5, p.z + .45]); else acc.post.push(pg); } } /* (1530) FLAT MAT FIX: the skyway PILLARS painted (streetMeshes) */
   const postG = new THREE.CylinderGeometry(.06, .09, 4.2, 8), armG = new THREE.BoxGeometry(.08, .08, 1.3), tubeG = new THREE.CylinderGeometry(.05, .05, 1.1, 8);
   let side = 1, k = 0;
   for (let d = S.lampEvery * .5; d < L - 2; d += S.lampEvery, side = -side, k++) { const u = d / L, p = curve.getPointAt(u), t = curve.getTangentAt(u), nn = new THREE.Vector3(-t.z, 0, t.x).multiplyScalar(side);
@@ -450,11 +454,12 @@ function streetMeshes(acc, w, cx = 0, cz = 0) { const M = streetMats(w), out = [
      the camera in depth -- they sat .6-1.2 cm above it, close enough to fight on a phone */
   if (!M._po) { M._po = 1; for (const k in M) { const m = M[k]; if (!m || !m.isMaterial || k === 'road') continue; const over = m.transparent || m.isMeshBasicMaterial || m.isShaderMaterial; m.polygonOffset = true; m.polygonOffsetFactor = over ? -2 : -1; m.polygonOffsetUnits = over ? -4 : -2; } }
   const byK = {};
-  for (const k in acc) { if (k === 'lampRec' || !acc[k].length) continue; const cnt = []; const geo = mergeGeometries(acc[k].map(g => { g = g.index ? g.toNonIndexed() : g; for (const a of Object.keys(g.attributes)) if (a !== 'position' && a !== 'normal' && a !== 'uv') g.deleteAttribute(a); cnt.push(g.attributes.position.count); return g; }));
+  for (const k in acc) { if (k === 'lampRec' || k === 'pjBox' || !acc[k].length) continue; const cnt = []; const geo = mergeGeometries(acc[k].map(g => { g = g.index ? g.toNonIndexed() : g; for (const a of Object.keys(g.attributes)) if (a !== 'position' && a !== 'normal' && a !== 'uv') g.deleteAttribute(a); cnt.push(g.attributes.position.count); return g; }));
     if (k === 'tubeP' || k === 'tubeC' || k === 'glow') { geo.setAttribute('aDead', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count), 1)); const off = [0]; for (const c of cnt) off.push(off[off.length - 1] + c); byK[k] = { off }; }
     geo.translate(-cx, 0, -cz); const m = new THREE.Mesh(geo, M[k]); m.position.set(cx, 0, cz); m.receiveShadow = k !== 'glow'; m.castShadow = k === 'post'; out.push(m);
     if (byK[k]) byK[k].m = m;
     const sf = { road: 'asphalt', walk: 'concrete', kerb: 'concrete' }[k]; if (sf) { m.userData.surf = sf; SURFM.push(m); } } /* (build 807) her step probe casts down onto these */
+  if (acc.pjBox && acc.pjBox.length) { const m = fmMesh(acc.pjBox, 6, [.62, .58, .74]); m.geometry.translate(-cx, 0, -cz); m.position.set(cx, 0, cz); m.geometry.computeBoundingSphere(); m.computeBoundingSphere(); out.push(m); }   /* (1530) the skyway pillars: the city's pillar style (a collar every 2 m); not a lay-in layer (no material swap) */
   for (const R of acc.lampRec || []) { const T = byK[R.tk], G = byK.glow; if (!T || !T.m) continue; const rg = [[T.m, T.off[R.ti], T.off[R.ti + 1] - T.off[R.ti]]]; if (G && G.m) rg.push([G.m, G.off[R.gi], G.off[R.gi + 1] - G.off[R.gi]]); slampAdd({ a: R.a, b: R.b, ranges: rg, obj: T.m }); }   /* (1297) SLAMP */
   return out; }
 function streetBuild(S) { const G = new THREE.Group(); G.name = 'street_' + S.id; for (const m of streetMeshes(streetGeo(S, {}), S.road)) G.add(m); scene.add(G); return G; }
@@ -479,7 +484,7 @@ const cityAt = (a, b) => !!THEMES[themeOf(a, b)].mega && !hubStrip(a, b) && Math
 function kitQuad(acc, k, xa, za, xb, zb, y, uvS = 0) { const g = new THREE.PlaneGeometry(Math.abs(xb - xa), Math.abs(zb - za)); g.rotateX(-Math.PI / 2); g.translate((xa + xb) / 2, y, (za + zb) / 2);
   if (uvS) { const pa = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, pa.getX(i) / uvS, pa.getZ(i) / uvS); } (acc[k] = acc[k] || []).push(g.toNonIndexed()); }
 function kitKerb(acc, x0, z0, x1, z1, out) { // a kerb face from (x0,z0) to (x1,z1) facing `out` (the road side), + its glowing lip on top
-  const L = Math.hypot(x1 - x0, z1 - z0), g = new THREE.PlaneGeometry(L, SW.h - GRID.y); g.rotateY(Math.atan2(out[0], out[1])); g.translate((x0 + x1) / 2, (SW.h + GRID.y) / 2, (z0 + z1) / 2); (acc.kerb = acc.kerb || []).push(g.toNonIndexed());
+  const L = Math.hypot(x1 - x0, z1 - z0), g = new THREE.PlaneGeometry(L, SW.h - GRID.y); g.rotateY(Math.atan2(out[0], out[1])); g.translate((x0 + x1) / 2, (SW.h + GRID.y) / 2, (z0 + z1) / 2); if (FMF0()) { const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * L / 4, u.getY(i) * (SW.h - GRID.y) / 4); } (acc.kerb = acc.kerb || []).push(g.toNonIndexed());
   const lw = .07, lx = out[0] * -lw / 2, lz = out[1] * -lw / 2; kitQuad(acc, 'lip', Math.min(x0, x1) + lx - (out[0] ? lw / 2 : 0), Math.min(z0, z1) + lz - (out[1] ? lw / 2 : 0), Math.max(x0, x1) + lx + (out[0] ? lw / 2 : 0), Math.max(z0, z1) + lz + (out[1] ? lw / 2 : 0), SW.h + .004); }
 // (build 164) the CORNER piece is a real CURVE: the road sweeps round a quarter ANNULUS (inner radius = the sidewalk width, outer = sidewalk +
 // road) centred on the inside corner, so it meets both arms' edges exactly; the outside sidewalk is the square minus the big quarter disc, the
@@ -569,7 +574,7 @@ function streetGrid(cx, cz) { const cs = CH.size, x0 = cx * cs - cs / 2, z0 = cz
     hwStatic(ch, x0 - H, y0 + Hh - .5, z0 - H, x0 + H, y0 + Hh, z0 + H);
     for (const s2 of [-1, 1]) hwStatic(ch, x0 - H, y0 + Hh - .5, z0 + s2 * H - (s2 > 0 ? .25 : 0), x0 + H, y0 + Hh + .9 + SW.h, z0 + s2 * H + (s2 < 0 ? .25 : 0)); }
   let piece = ''; if (arms.N || arms.S || arms.E || arms.W) { piece = kitNode(acc, x0, z0, arms); n++; }
-  if (!n) return 0; for (const m of streetMeshes(acc, GRID.road, cx * cs, cz * cs)) { m.userData.street = 1; scene.add(m); CUR.decor.push(m); } /* (build 489) a street LAYS ITSELF in (02_mega layStreets) */ return piece || n; }
+  if (!n) return 0; for (const m of streetMeshes(acc, GRID.road, cx * cs, cz * cs)) { if (m.userData.fmf == null) m.userData.street = 1; scene.add(m); CUR.decor.push(m); } /* (build 489) a street LAYS ITSELF in (02_mega layStreets) */ return piece || n; }
 for (const S of STREETS) streetBuild(S);
 // ---------------------------------------------------------------- breakable voxels
 const CELL = 0.5;
