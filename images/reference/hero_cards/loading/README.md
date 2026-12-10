@@ -13,5 +13,12 @@ Files are named by hero id (src/07_player.js CHARS).
 | havoc.webp | HAVOC (gas mask, skulls) |
 | pink2.webp | PINK II (the hooded "Dark Pink") |
 | moussa.webp | MOUSSA |
+| cyber4.webp | HONEY |
+| stretch.webp | STRETCH |
+| cyanb.webp | CYANIDE (the CYAN card: teal hair, red scarf) |
+| relic.webp | RELIC |
+| pink.webp | PEACHES |
+| cyanrobe.webp | CYANIDE ROBE |
+| cyberx.webp | CYAN ULTRA |
 
-Still to make: CYANIDE (has the palm loader), CYANIDE ROBE, CYAN ULTRA, HONEY, ROACH, PEACHES, RELIC, R0-H4, STRETCH, BUNNY (+ BUNNY BASIC / BUNNY MIX).
+Still to make: ROACH, R0-H4, BUNNY (+ BUNNY BASIC / BUNNY MIX).
