@@ -768,7 +768,7 @@ function thgBuild() { if (THG.rib) return; const n = THG.n;
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: `uniform float uT, uLen; uniform vec3 uC; varying vec2 vUv;
       void main(){ float edge = 1. - smoothstep(.35, 1., abs(vUv.y)); float s = vUv.x * uLen / ${(typeof NG !== 'undefined' ? NG.beadLen : .5).toFixed(2)} - uT * ${(typeof NG !== 'undefined' ? NG.beadSpeed : 2).toFixed(2)}; float f = fract(s);
-        float bead = smoothstep(0., .18, f) * (1. - smoothstep(.45, .7, f)); float fade = smoothstep(0., .3, vUv.x) * pow(1. - vUv.x, 1.1); /* (his: start a bit IN FRONT of the ball, fade in, then thin) */
+        float bead = smoothstep(0., .18, f) * (1. - smoothstep(.45, .7, f)); float fade = smoothstep(0., .3, vUv.x) * pow(max(1. - vUv.x, 0.), 1.1); /* (his: start a bit IN FRONT of the ball, fade in, then thin) */
         gl_FragColor = vec4(uC * (1.2 + bead * .8), edge * (.35 + .65 * bead) * fade); }` });
   THG.rib = new THREE.Mesh(stripGeo(n + 1), mat); THG.rib.frustumCulled = false; THG.rib.renderOrder = 6; THG.rib.visible = false; scene.add(THG.rib);
   const chev = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide, uniforms: { uT: RU.uT, uC: RU.uC },
