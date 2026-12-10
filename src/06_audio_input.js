@@ -1131,7 +1131,7 @@ const xhair = document.createElement('div'); xhair.id = 'xhair'; document.body.a
 //   * the RETICLE: four crisp ticks round the centre, opened by the live spread (XS.cur, rad -> px by the camera's fov);
 //   * the right pad's own aim / fire / down shot / slam-charge hold are off (the charge: V / R3 / the pad's hold in CLASSIC only).
 // Perf PLAYER & MOVES: AIM MODE, FREE AIM ASSIST, FREE AIM SPEED, FLICK SPEED. Movement / the left pad unchanged.
-const FA = { mode: (() => { try { return localStorage.getItem('jax.aim3d') === 'FREE3D' ? 'FREE3D' : 'CLASSIC'; } catch (e) { return 'CLASSIC'; } })(),
+const FA = { mode: (() => { try { const v = localStorage.getItem('jax.aim3d'); return v === 'FREE3D' || v === 'LOCKIN' ? v : 'CLASSIC'; } catch (e) { return 'CLASSIC'; } })(),
   assist: (() => { try { const v = parseFloat(localStorage.getItem('jax.aim3dAssist')); return v >= 0 && v <= 1 ? v : .3; } catch (e) { return .3; } })(),
   speed: (() => { try { const v = parseFloat(localStorage.getItem('jax.aim3dSpeed')); return v >= .3 && v <= 3 ? v : 1; } catch (e) { return 1; } })(),
   cam: (() => { try { return localStorage.getItem('jax.aim3dCam2') === 'CLASSIC' ? 'CLASSIC' : 'SHOULDER'; } catch (e) { return 'SHOULDER'; } })(), /* (his, on 1464: 'put the 3-D version back to the other camera angle') SHOULDER is the default again (a new key) */ p0: .18, pk: 0, rect: null, rectT: 0,
@@ -1141,7 +1141,7 @@ const faOn = () => FA.mode === 'FREE3D' && !selecting && !TPS.lock && !TPS.pad;
    same as the CLASSIC aim mode's) with the drag's PITCH applied as a final tilt of that camera (faCam, after every other camera writer), so the centre reticle
    still aims up / down; SHOULDER = 1455's over-the-shoulder TPS rig. */
 const faClassicCam = () => faOn() && FA.cam === 'CLASSIC';
-function faCam(dt) { const on = faClassicCam(); FA.pk = damp(FA.pk, on ? clamp(TPS.pitch - FA.p0, -.9, .9) : 0, 14, dt); if (Math.abs(FA.pk) < 1e-4) return; camera.rotateX(-FA.pk); camera.updateMatrixWorld(); }
+function faCam(dt) { const on = faClassicCam(), lk = LI.locked && player.grounded; FA.pk = damp(FA.pk, on ? clamp(TPS.pitch - FA.p0, -.9, .9) : lk ? clamp(-LI.pitch * LI.cam, -.7, .7) : 0, 14, dt); if (Math.abs(FA.pk) < 1e-4) return; camera.rotateX(-FA.pk); camera.updateMatrixWorld(); }
 /* THE FIRE BUTTON'S PLACE: ONE rect (FA.rect = { x, y, r } px, its centre + radius), from faRect() only -- a later calibration / drag-to-place just writes it.
    PORTRAIT: the right thumb's natural spot (64 % across, 70 % down), stepped LEFT then UP until it overlaps no HUD control (the weapon / grenade cluster, the
    pills, the map...); LANDSCAPE: 1455's spot (he: 'fairly decently placed'), the same overlap check. Re-placed on a resize / rotate and every ~.5 s. */
@@ -1152,6 +1152,36 @@ function faRect() { const W = innerWidth, H = innerHeight, port = H > W, r = 39,
   for (let i = 0; i < 24 && hit(x, y); i++) { if (i < 12) x -= 18; else { if (i === 12) x += 18 * 12; y -= 18; } }
   x = clamp(x, W / 2 + r + 8, W - r - 6); y = clamp(y, r + 6, H - r - 6); FA.rect = { x, y, r }; faBtn.style.left = (x - r) + 'px'; faBtn.style.top = (y - r) + 'px'; return FA.rect; }
 addEventListener('resize', () => { FA.rectT = 0; });
+// ---------------------------------------------------------------- LOCK-IN AIM (his design, from his bow in KORAJIN). AIM MODE: LOCK-IN. Until the lock it IS the CLASSIC
+// right stick (push = the 2-D Geometry-Wars aim, held out = fire). While FIRING, bring the thumb back to the pad's CENTRE (under LI.centre of the pad) = LOCKED:
+// a mechanical CLICK (the revolver sample, lighter), a short haptic (navigator.vibrate -- iOS ignores it, so the sound + the rings carry it) and the TWO RINGS
+// on the pad slide together and line up. Locked, the same thumb aims in 3-D and keeps firing: left / right = the CAMERA turns (LI.yawRate rad/s at the edge;
+// the aim's screen heading is held, so the aim turns with the view), up / down = the PITCH (absolute: the top = LI.up rad up -- a rooftop; the bottom =
+// LI.down rad down -- off a ledge), fed through ATP.pitch (09: the shot's base aim; the standing vertical assist vs robots still runs after it). The ground
+// camera tips LI.cam of the pitch (faCam); in the air the air-aim camera follows it already. LIFT = stop + unlock. A thumb coming down while firing never
+// starts the slam charge in this mode (it only arms from a not-firing thumb). Release-to-fire guns never lock (they do not fire while held).
+const LI = { centre: .32, yawRate: 2.4, dead: .14, up: 1.05, down: -1.25, cam: .55, locked: false, fired: false, pitch: 0, aim0: new THREE.Vector2(0, 1), n: 0, rings: null };
+function liRings() { if (LI.rings) return LI.rings; const mk = (sz, bw) => { const d = document.createElement('div'); d.style.cssText = `position:fixed;left:0;top:0;width:${sz}px;height:${sz}px;margin:${-sz / 2}px 0 0 ${-sz / 2}px;border-radius:50%;border:${bw}px solid rgba(255,255,255,.55);z-index:6;pointer-events:none;display:none;transition:border-color .08s, box-shadow .08s`; document.body.appendChild(d); return d; };
+  LI.rings = { o: mk(92, 2), i: mk(64, 3) }; return LI.rings; }
+function liUnlock() { LI.locked = false; LI.fired = false; if (typeof ATP !== 'undefined' && LI.ownsAtp) { ATP.pitch = null; LI.ownsAtp = false; } }
+function liRead(now, dt) { const R = pads.R, on = FA.mode === 'LOCKIN' && !selecting && !TPS.lock && !TPS.pad, G = liRings();
+  if (!on) { if (LI.locked || LI.fired) liUnlock(); G.o.style.display = G.i.style.display = 'none'; return; }
+  const rl = Math.hypot(R.x, R.y);
+  if (R.id === null) { if (LI.locked || LI.fired) liUnlock(); G.o.style.display = G.i.style.display = 'none'; return; }
+  if (!LI.locked) { if (input.firing) { LI.fired = true; if (input.aiming && input.aim.lengthSq() > .01) LI.aim0.copy(input.aim); }
+    input.rkHold = input.rkHold && !LI.fired;   /* the slam charge only from a not-firing thumb */
+    if (LI.fired && rl < LI.centre) { LI.locked = true; LI.n++; LI.pitch = 0; try { if (!sfxSet('fc_revolver', .42, 1.3, 1.4)) sfxSet('ui', .5, 1.8, 1.9); } catch (e) {} haptic(18); } }
+  if (LI.locked) { const x = Math.abs(R.x) > LI.dead ? (R.x - Math.sign(R.x) * LI.dead) / (1 - LI.dead) : 0, y = -R.y;
+    camYaw -= x * Math.abs(x) * LI.yawRate * dt;   /* left / right: the camera turns (curved) */
+    LI.pitch = y >= 0 ? y * LI.up : -y * LI.down;
+    input.aiming = true; input.aim.copy(LI.aim0); input.firing = isGun(); input.downShot = false; input.rkHold = false; input.turn = 0;
+    if (typeof ATP !== 'undefined') { ATP.pitch = LI.pitch; ATP.t = now; LI.ownsAtp = true; } player.shotPitch = LI.pitch; player.shotT = clock; }
+  // the rings: the outer on the pad's base, the inner on the thumb -- locked, both centred, bright
+  const bx = R.ox, by = R.oy, tx = R.cx ?? bx, ty = R.cy ?? by, L = LI.locked;
+  G.o.style.display = G.i.style.display = 'block'; G.o.style.transform = `translate(${bx}px,${by}px)`;
+  G.i.style.transform = L ? `translate(${bx}px,${by}px)` : `translate(${tx}px,${ty}px)`;
+  const c = L ? 'rgba(140,255,255,.95)' : 'rgba(255,255,255,.5)', sh = L ? '0 0 0 2px rgba(0,0,0,.45), 0 0 10px rgba(120,240,255,.7)' : 'none';
+  G.o.style.borderColor = c; G.i.style.borderColor = c; G.o.style.boxShadow = sh; G.i.style.boxShadow = sh; }
 const faBtn = document.createElement('div'); faBtn.id = 'fa3fire'; faBtn.textContent = 'FIRE';
 faBtn.style.cssText = 'position:fixed;left:0;top:0;width:78px;height:78px;margin:0;border-radius:50%;border:2px solid rgba(255,255,255,.75);background:rgba(255,58,210,.22);color:#fff;font:700 13px system-ui,sans-serif;letter-spacing:.12em;display:none;align-items:center;justify-content:center;z-index:5;pointer-events:none;user-select:none;-webkit-user-select:none;touch-action:none';
 document.body.appendChild(faBtn);
@@ -1172,14 +1202,14 @@ function faRead(now) { const on = faOn(); if (on && now - FA.rectT > 500) { FA.r
   input.aiming = false; input.downShot = false; input.turn = 0; input.rkHold = (typeof RKT !== 'undefined' && RKT.on) && (!!keys.KeyV || !!GP.r3Hold);
   input.firing = FA.fire && isGun(); input.tpsAim = FA.fire; if (FA.fire && weapon() === 'none') input.fist = true;
   { let g = 4; try { const sp = typeof XS !== 'undefined' ? XS.cur : .02; g = 4 + Math.tan(sp) * innerHeight / (2 * Math.tan(camera.fov * Math.PI / 360)); } catch (er) {} faRet.style.setProperty('--g', (-Math.min(60, g)).toFixed(1) + 'px'); } }
-setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'AIM MODE: ' + (FA.mode === 'FREE3D' ? 'FREE 3D (drag = camera, FIRE button)' : 'CLASSIC'); l();
-  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FA.mode = FA.mode === 'FREE3D' ? 'CLASSIC' : 'FREE3D'; try { localStorage.setItem('jax.aim3d', FA.mode); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b);
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'AIM MODE: ' + (FA.mode === 'FREE3D' ? 'FREE 3D (drag = camera, FIRE button)' : FA.mode === 'LOCKIN' ? 'LOCK-IN (fire, back to centre = locked 3-D aim)' : 'CLASSIC'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FA.mode = FA.mode === 'CLASSIC' ? 'FREE3D' : FA.mode === 'FREE3D' ? 'LOCKIN' : 'CLASSIC'; if (FA.mode !== 'LOCKIN') liUnlock(); try { localStorage.setItem('jax.aim3d', FA.mode); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b);
   { const c = document.createElement('button'), lc = () => c.textContent = 'FREE 3D CAMERA: ' + (FA.cam === 'CLASSIC' ? 'CLASSIC (the normal camera)' : 'SHOULDER (over-the-shoulder zoom)'); lc();
     c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FA.cam = FA.cam === 'CLASSIC' ? 'SHOULDER' : 'CLASSIC'; try { localStorage.setItem('jax.aim3dCam2', FA.cam); } catch (er) {} lc(); }); perfRow('PLAYER & MOVES', c); }
   if (typeof perfStep === 'function') { perfStep('FREE AIM ASSIST (0 = none, 1 = strong friction)', () => FA.assist, v => { FA.assist = v; try { localStorage.setItem('jax.aim3dAssist', v); } catch (e) {} }, .1, 0, 1, v => (+v).toFixed(1));
     perfStep('FREE AIM SPEED (drag sensitivity x)', () => FA.speed, v => { FA.speed = v; try { localStorage.setItem('jax.aim3dSpeed', v); } catch (e) {} }, .1, .3, 3, v => 'x' + (+v).toFixed(1));
     perfStep('FLICK SPEED (pad travel in .16 s that makes a swipe; lower = swipes easier, drags read as swipes sooner)', () => FLICK.at, v => { FLICK.at = v; }, .05, .4, 1.4, v => (+v).toFixed(2)); }
-  if (window.JAX) { window.JAX.fa = FA; window.JAX.faYaw = () => camYaw; } }, 0);
+  if (window.JAX) { window.JAX.fa = FA; window.JAX.li = LI; window.JAX.faYaw = () => camYaw; } }, 0);
 const GP = { prev: [], idx: -1, id: '', conn: false, lastT: 0, n: 0, why: '', toasted: false, gone: 0 };
 cv.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && !document.pointerLockElement && !selecting) { try { const r = cv.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (er) {} } });
 document.addEventListener('pointerlockchange', () => { TPS.lock = document.pointerLockElement === cv; if (!TPS.lock) mouse.down = mouse.aim = false; });
@@ -1267,6 +1297,7 @@ function readInput() {
   ADS.on = false;
   if (TPS.lock) { input.tpsAim = mouse.aim || mouse.down; if (isGun()) input.firing = mouse.down; ADS.on = mouse.aim && !HOL.on; }
   faRead(now); /* (FREE 3D AIM) touch TPS: the drag turns the camera, the FIRE button fires */
+  liRead(now, player.dtLast || .016); /* (LOCK-IN AIM) fire, back to the centre = the locked 3-D aim */
   const g = readPad();
   if (!(g && TPS.pad && !menuOpen()) && (LOAD.padHold || input.sprintPad || padA.held || GP.yT || AIRNADE.btn === 'pad' || GP.qn)) gpReset('pad off'); /* (build 864) the pad block not running = nothing it latched stays held */
   if (g && TPS.pad && !menuOpen()) { // (build 208) the menu card owns the pad while it is open (src/08_select.js)
