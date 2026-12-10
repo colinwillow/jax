@@ -17,7 +17,17 @@ const HB = { on: /[?&]sb=robot\b/.test(location.search) || (() => { try { return
 /* (Dec 9, his: "generic symbols like alert, searching, warning ... on his face") the faces: HAPPY (his ^ ^), NEUTRAL, TALKING (equaliser bars), EXCITED (^ ^
    chevrons), ALERT (!), SEARCHING (a turning reticle), THINKING (three dots in turn), DIRECTING (>>> marching), WARNING (a pink triangle !), SURPRISED (O o).
    Animated ones (t = seconds) are redrawn ~10 x a second, the strip only. */
-const HB_FACES = ['happy', 'neutral', 'talking', 'excited', 'alert', 'searching', 'curious', 'thinking', 'directing', 'warning', 'surprised', 'scared', 'dazed'], HB_ANIM = new Set(['talking', 'searching', 'thinking', 'directing', 'warning', 'scared', 'dazed', 'alert']);
+const HB_FACES = ['hint_xray', 'happy', 'neutral', 'talking', 'excited', 'alert', 'searching', 'curious', 'thinking', 'directing', 'warning', 'surprised', 'scared', 'dazed'], HB_ANIM = new Set(['talking', 'searching', 'thinking', 'directing', 'warning', 'scared', 'dazed', 'alert']);
+/* (Dec 10, his: "HINTS") THE HINT KINDS: an icon (drawn on both screens) + find(her) -> the nearest thing it points at { p, o } or null. More kinds later
+   (jetpack, grapple, danger, this-way arrow ...): add a row. XRAY: things only the X-RAY goggles show -- a blown base's buried cache (05d S.cache: the
+   'basement' object) -- within HBH.r m of her, hidden from the camera (a block on the line), the goggles off. */
+const _hbGP = typeof Path2D !== 'undefined' ? new Path2D('M3 9.5c0-1.4 1.1-2.5 2.5-2.5h13c1.4 0 2.5 1.1 2.5 2.5V13c0 2-1.6 3.5-3.6 3.5h-1.6c-1.2 0-2.2-.7-2.7-1.8l-.4-.9c-.3-.6-1.1-.6-1.4 0l-.4.9c-.5 1.1-1.5 1.8-2.7 1.8H6.6C4.6 16.5 3 15 3 13z') : null;
+const HB_HINTS = {
+  xray: { beep: 'curious', draw: (g, cx, cy, W) => { if (!_hbGP) return; const k = W * .022; g.save(); g.translate(cx - 12 * k, cy - 12.5 * k); g.scale(k, k); g.fill(_hbGP); g.fillStyle = '#05070c'; g.beginPath(); g.arc(7.6, 11.8, 2.1, 0, 6.283); g.arc(16.4, 11.8, 2.1, 0, 6.283); g.fill(); g.restore(); },
+    find: P => { if (typeof HIVE === 'undefined' || (typeof GOG !== 'undefined' && GOG.on)) return null; let best = null, bd = HBH.r * HBH.r;
+      for (const S of HIVE.live) { const c = S.cache; if (!c || !c.parent || HBH.used.has(c)) continue; const d = (c.position.x - P.pos.x) ** 2 + (c.position.z - P.pos.z) ** 2; if (d > bd) continue;
+        if ((HBH.seen.get(c) ?? -99) > HB.t - HBH.again) continue; if (hbOccl(_hbB.copy(c.position).setY(c.position.y + .5)) < 0) continue; bd = d; best = c; }
+      return best ? { p: best.position, o: best } : null; } } };
 function hbFaceDraw(g, x0, y0, W, H, kind, t = 0) { g.save(); g.translate(x0, y0); g.fillStyle = '#05070c'; g.fillRect(0, 0, W, H);
   g.fillStyle = 'rgba(60,240,255,.05)'; for (let y = 0; y < H; y += 6) g.fillRect(0, y, W, 2);
   const warn = kind === 'warning', red = warn || kind === 'alert', C = red ? '#ff3048' : '#46f4ff',   /* (pass 3: ALERT + WARNING are RED) */ cx = W / 2, cy = H / 2, ex = W * .22, ey = H * .44, lw = H * .085; g.strokeStyle = C; g.fillStyle = C; g.lineWidth = lw; g.lineCap = 'round'; g.lineJoin = 'round'; g.shadowColor = C; g.shadowBlur = H * .12;
@@ -34,6 +44,7 @@ function hbFaceDraw(g, x0, y0, W, H, kind, t = 0) { g.save(); g.translate(x0, y0
     g.lineWidth = lw * .6; g.beginPath(); for (let k = 0; k <= 8; k++) { const x = cx - W * .13 + k * W * .26 / 8, y = cy + H * .25 + (k % 2 ? -1 : 1) * H * .035; k ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); }
   else if (kind === 'dazed') { g.lineWidth = lw * .55; for (const s of [-1, 1]) { g.save(); g.translate(cx + s * ex, ey); g.rotate(t * 5 * s); g.beginPath(); for (let a = 0; a < 12; a += .3) { const r = a * H * .013; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.stroke(); g.restore(); }
     g.beginPath(); g.arc(cx, cy + H * .24, H * .06, Math.PI * 1.1, Math.PI * 1.9); g.stroke(); }
+  else if (kind.startsWith('hint_')) { const HK = HB_HINTS[kind.slice(5)]; g.globalAlpha = .75 + .25 * Math.sin(t * 8); if (HK && HK.draw) HK.draw(g, cx, cy, W); g.globalAlpha = 1; }
   else if (kind === 'curious') { g.beginPath(); g.arc(cx - ex, ey, H * .1, 0, Math.PI * 2); g.fill(); g.beginPath(); g.arc(cx + ex, ey - H * .03, H * .15, 0, Math.PI * 2); g.stroke(); g.beginPath(); g.arc(cx + ex, ey - H * .03, H * .05, 0, Math.PI * 2); g.fill();
     g.lineWidth = lw * .7; g.beginPath(); g.arc(cx + W * .36, cy - H * .2, H * .09, Math.PI * 1.05, Math.PI * 2.35); g.lineTo(cx + W * .36, cy - H * .02); g.stroke(); g.beginPath(); g.arc(cx + W * .36, cy + H * .1, lw * .45, 0, Math.PI * 2); g.fill(); }
   else if (kind === 'searching') { const r = H * .26; g.lineWidth = lw * .75; g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke(); g.beginPath(); g.arc(cx, cy, lw * .5, 0, Math.PI * 2); g.fill();
@@ -71,6 +82,16 @@ function hbBuild() { if (HB.g || HB.loading) return; HB.loading = true; HB.tLoad
         sh.fragmentShader = 'uniform float uHBRim;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vec3(.25, .85, 1.) * pow(1. - abs(dot(normal, normalize(vViewPosition))), 3.) * uHBRim * uHGNight;'); };
       M.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|hbrim'; }; M.needsUpdate = true; }
     const eye = HB.bones.eye;
+    /* (Dec 10, HINTS) THE BACK SCREEN: the face strip again on the back of his body (his own material + the strip's UVs, mirrored so it reads from behind:
+       the same canvas, no new texture), in a tan frame; + a thin cyan RIM round each screen that pulses while he hints. Bind frame: the body bone at (0, .45, 0). */
+    { const bd = HB.bones.body, cy = .5665 - .45, ring = (ow, oh, iw, ih) => { const sh = new THREE.Shape(); sh.moveTo(-ow / 2, -oh / 2); sh.lineTo(ow / 2, -oh / 2); sh.lineTo(ow / 2, oh / 2); sh.lineTo(-ow / 2, oh / 2); sh.closePath();
+        const ho = new THREE.Path(); ho.moveTo(-iw / 2, -ih / 2); ho.lineTo(-iw / 2, ih / 2); ho.lineTo(iw / 2, ih / 2); ho.lineTo(iw / 2, -ih / 2); ho.closePath(); sh.holes.push(ho); return new THREE.ShapeGeometry(sh); };
+      const sg = new THREE.PlaneGeometry(.32, .157).rotateY(Math.PI), uv = sg.attributes.uv, v0 = 1027 / 1280, v1 = 1277 / 1280; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * .5, v1 + (v0 - v1) * uv.getY(i));
+      HB.back = new THREE.Mesh(sg, HB.mat); HB.back.position.set(.01, cy, -.205); bd.add(HB.back);
+      const fr = new THREE.Mesh(ring(.37, .205, .318, .155).rotateY(Math.PI), new THREE.MeshStandardMaterial({ color: 0xd8924a, roughness: .6, metalness: .2 })); fr.position.set(.01, cy, -.207); bd.add(fr);
+      HB.rimMat = new THREE.MeshBasicMaterial({ color: 0x46f4ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+      HB.rims = [new THREE.Mesh(ring(.405, .24, .37, .205), HB.rimMat), new THREE.Mesh(ring(.405, .24, .37, .205), HB.rimMat)]; HB.rims[0].position.set(.01, cy, .2); HB.rims[1].position.set(.01, cy, -.211);
+      for (const r of HB.rims) { r.renderOrder = 6; bd.add(r); } }
     { const L = 3.2, geo = new THREE.ConeGeometry(L * Math.tan(.38), L, 24, 1, true); geo.translate(0, -L / 2, 0); geo.rotateX(-Math.PI / 2 - Math.atan2(1.7, 3.2)); const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
         uniforms: { uK: { value: .12 } }, vertexShader: 'varying float vD; void main(){ vD = clamp(length(position) / 3.2, 0., 1.); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
         fragmentShader: 'uniform float uK; varying float vD; void main(){ float a = uK * (1. - vD) * (1. - vD) * smoothstep(0., .08, vD); gl_FragColor = vec4(vec3(.55, .95, 1.) * a, a); }' });
@@ -120,6 +141,8 @@ function hbFollow(dt) { const P = player, F = HB.fol; if (!HB.home || !HB.vel) {
   const wt = HB.t, wsx = F.sx + .16 * Math.sin(wt * .29), wdp = dep - .35 + .35 * Math.sin(wt * .21 + 1), wup = F.up + .18 * Math.sin(wt * .37 + 2);   /* (pass 3: he WANDERS a little round his spot) */
   const spot = sd => { _hbT.set(clamp(hx0 + wsx * sd * th * dep, -.68 * th * dep, .68 * th * dep), 0, -wdp).applyMatrix4(camera.matrixWorld); _hbT.y = P.pos.y + wup; return _hbT; }, clear = v => !wSolid(_hbW.set(v.x, v.y, v.z)) && !wSolid(_hbW.set(v.x, v.y + .45, v.z)) && !wSolid(_hbW.set((v.x + P.pos.x) / 2, v.y + .2, (v.z + P.pos.z) / 2));   /* (his body's own height: a probe under him hit the floor tiles = 'blocked' everywhere) */
   if (!clear(spot(side))) { if (clear(spot(-side))) side = -side; else { _hbW.subVectors(camera.position, P.pos).setY(0).normalize(); _hbT.set(P.pos.x + _hbW.x * .9, P.pos.y + 2, P.pos.z + _hbW.z * .9); } }   /* (no room either side: over her shoulder on the CAMERA side, never behind her) */ else spot(side); HB.side = side;
+  if (HBH.active && !HB.dock) { const c = camera.position; _hbW.subVectors(c, P.pos); const dc = Math.hypot(_hbW.x, _hbW.z) || 1; _hbW.multiplyScalar(1 / dc);
+    const rx = _hbW.z, rz = -_hbW.x, sd = HB.side || 1, k = Math.min(1.9, dc * .42); _hbT.set(P.pos.x + _hbW.x * k + rx * .95 * sd, P.pos.y + 1.35, P.pos.z + _hbW.z * k + rz * .95 * sd); }   /* (the hint spot: between her + the camera, to one side) */
   if (HB.dock) { _hbW.subVectors(camera.position, P.pos).setY(0).normalize(); _hbT.set(P.pos.x - _hbW.x * .3, P.pos.y + 1.25, P.pos.z - _hbW.z * .3); }   /* (recall: to her back) */
   if (HBM.insp && !HB.dock) { const I = HBM.insp; if ((I.t -= dt) <= 0 || (I.o.alive === false)) HBM.insp = null; else _hbT.set(HBM.ip.x, HBM.ip.y + 1.25, HBM.ip.z); }   /* (inspecting: hovering over it) */
   _hbT.y = Math.max(_hbT.y, groundUnder(_hbT.x, _hbT.z, _hbT.y + 1) + .45);
@@ -134,9 +157,9 @@ function hbFollow(dt) { const P = player, F = HB.fol; if (!HB.home || !HB.vel) {
   // the world stops him: no flying into a wall (back to where he was, the push bounced off)
   if (wSolid(_hbW.set(HB.home.x, HB.home.y + .2, HB.home.z)) || wSolid(_hbW.set(HB.home.x, HB.home.y + .8 * HB.scale, HB.home.z))) { HB.home.copy(_hbC); HB.vel.multiplyScalar(-.2); if (HBM.kv.lengthSq() > 1) { HBM.kv.multiplyScalar(-.35); HBM.spin.x += rand(-2, 2); try { sfxSet('imp_metal', .3, 1.2, 1.4); } catch (e) {} } }
   { const g = groundUnder(HB.home.x, HB.home.z, HB.home.y + .5) + .35; if (HB.home.y < g) { HB.home.y = g; if (HB.vel.y < 0) HB.vel.y = 0; if (HBM.kv.y < 0) HBM.kv.y *= -.3; } }
-  const sp = Math.hypot(P.vel.x, P.vel.z), want = HBM.hasP && HBM.face === 'alert' ? Math.atan2(HBM.ptgt.x - HB.home.x, HBM.ptgt.z - HB.home.z) : HBM.insp ? Math.atan2(HBM.ip.x - HB.home.x, HBM.ip.z - HB.home.z) : sp > 1.2 ? Math.atan2(P.vel.x, P.vel.z) : Math.atan2(P.pos.x - HB.home.x, P.pos.z - HB.home.z); let dy = want - HB.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); HB.yaw += dy * Math.min(1, dt * 3.2);
+  const sp = Math.hypot(P.vel.x, P.vel.z), want = HBH.active ? Math.atan2(P.pos.x - HB.home.x, P.pos.z - HB.home.z) : HBM.hasP && HBM.face === 'alert' ? Math.atan2(HBM.ptgt.x - HB.home.x, HBM.ptgt.z - HB.home.z) : HBM.insp ? Math.atan2(HBM.ip.x - HB.home.x, HBM.ip.z - HB.home.z) : sp > 1.2 ? Math.atan2(P.vel.x, P.vel.z) : Math.atan2(P.pos.x - HB.home.x, P.pos.z - HB.home.z); let dy = want - HB.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); HB.yaw += dy * Math.min(1, dt * 3.2);
   // the head's target: the nearest standing robot in 18 m, else her head
-  const tg = HBM.hasP ? HBM.ptgt : null; if (tg) _hbW.copy(tg); else if (HBM.insp) _hbW.set(HBM.ip.x + Math.sin(HB.t * 2.2) * .5, HBM.ip.y, HBM.ip.z + Math.cos(HB.t * 1.7) * .4); else _hbW.set(P.pos.x, P.pos.y + 1.5, P.pos.z);   /* (inspecting: the head light SCANS it) */ const hx = _hbW.x - HB.home.x, hz = _hbW.z - HB.home.z, hy = _hbW.y - (HB.home.y + .5);
+  const tg = HBH.active ? null : HBM.hasP ? HBM.ptgt : null; if (tg) _hbW.copy(tg); else if (HBM.insp) _hbW.set(HBM.ip.x + Math.sin(HB.t * 2.2) * .5, HBM.ip.y, HBM.ip.z + Math.cos(HB.t * 1.7) * .4); else _hbW.set(P.pos.x, P.pos.y + 1.5, P.pos.z);   /* (inspecting: the head light SCANS it) */ const hx = _hbW.x - HB.home.x, hz = _hbW.z - HB.home.z, hy = _hbW.y - (HB.home.y + .5);
   let ly = Math.atan2(hx, hz) - HB.yaw; ly = Math.atan2(Math.sin(ly), Math.cos(ly)); HB.look.ty = clamp(ly, -1.2, 1.2); HB.look.tp = clamp(-Math.atan2(hy, Math.hypot(hx, hz)), -.5, .4); HB.look.t = 1; HB.lookAt = tg ? 'robot' : 'her'; }
 /* ================= PASS 3 (Dec 9, his: "more ALIVE and interactive, still a non-combatant") =================
    MOOD: a reaction system. Events (a blast near him / her, a hit on him, a kill, a pickup, she lands a shot) ask for a face with a priority + a hold;
@@ -166,7 +189,7 @@ function hbBeepBuf(name) { if (typeof AC === 'undefined' || !AC || typeof SND ==
   for (const [f0, f1, dur, wav = 0, vib = 0] of segs) { const m = Math.floor(dur * sr); for (let i = 0; i < m && i0 + i < n; i++) { const u = i / m, f = f0 + (f1 - f0) * u + (vib ? Math.sin(i / sr * vib * 6.283) * f0 * .12 : 0); ph += f / sr;
       const env = Math.min(1, i / (sr * .004)) * Math.min(1, (m - i) / (sr * .012)), x = ph % 1, w = wav === 1 ? (x < .5 ? 1 : -1) * .55 : wav === 2 ? (2 * x - 1) * .6 : Math.sin(ph * 6.283); d[i0 + i] = f0 ? w * env * .5 : 0; } i0 += m; }
   SND[key] = b; SNDS[key] = [key]; return true; }
-function hbBeep(name) { const last = (HBM.lastB = HBM.lastB || {})[name] ?? -99; if (!HBM.hitBeep && (HB.t - HBM.beepT < HBM.beepGap || HB.t - last < 8)) return; HBM.lastB[name] = HB.t; const nm = HB_BEEPS[name] ? name : null; if (!nm) return; try { if (hbBeepBuf(nm)) { HBM.beepT = HB.t; sfxSet('hb_' + nm, .28, .96, 1.05); } } catch (e) {} }
+function hbBeep(name) { if (name.startsWith('hint_')) name = (HB_HINTS[name.slice(5)] || {}).beep || 'curious'; const last = (HBM.lastB = HBM.lastB || {})[name] ?? -99; if (!HBM.hitBeep && (HB.t - HBM.beepT < HBM.beepGap || HB.t - last < 8)) return; HBM.lastB[name] = HB.t; const nm = HB_BEEPS[name] ? name : null; if (!nm) return; try { if (hbBeepBuf(nm)) { HBM.beepT = HB.t; sfxSet('hb_' + nm, .28, .96, 1.05); } } catch (e) {} }
 // ---- hits
 function hbBody(out) { return out.set(HB.g.position.x, HB.g.position.y + .55 * HB.scale, HB.g.position.z); }
 function hbHit(dir, k, p) { if (!HB.ready || !HB.g.visible) return; const S = HBM; HBM.hitN++;
@@ -189,7 +212,7 @@ function hbGestureTargets(face, t, out) { const L = _hbGL, R = _hbGR, A = HB_ARM
   // rest + the idle drift (asymmetric: two speeds per side; the forearms move most)
   hbG6(L, A.y + .04 * Math.sin(t * .53), A.z + .05 * Math.sin(t * .41 + 1), A.fy + .12 * Math.sin(t * .77 + .4), A.fz + .1 * Math.sin(t * .63), .06 * Math.sin(t * 1.3), .35 + .2 * Math.sin(t * 1.7) * Math.sin(t * .6));
   hbG6(R, A.y + .04 * Math.sin(t * .47 + 2), A.z + .05 * Math.sin(t * .37 + 3), A.fy + .12 * Math.sin(t * .69 + 2.2), A.fz + .1 * Math.sin(t * .58 + 1.4), .06 * Math.sin(t * 1.1 + 1), .35 + .2 * Math.sin(t * 1.9 + 1) * Math.sin(t * .5 + 2));
-  if (face === 'alert' || face === 'warning' || face === 'directing') { if (HBM.hasP) { const loc = HB.g.worldToLocal(_hbC.copy(HBM.ptgt)), toL = loc.x >= 0, yaw = Math.atan2(loc.x, loc.z);
+  if (face === 'alert' || face === 'warning' || face === 'directing' || face.startsWith('hint_')) { if (HBM.hasP) { const loc = HB.g.worldToLocal(_hbC.copy(HBM.ptgt)), toL = loc.x >= 0, yaw = Math.atan2(loc.x, loc.z);
       hbG6(toL ? L : R, clamp(Math.PI / 2 - Math.abs(yaw), .2, 1.2), .2, .25, .75, 0, .15); hbG6(toL ? R : L, .45, .3, .6, 1.25, 0, .8); }   /* (one arm POINTS -- elbow still bent; the other claw up + open) */
     else { hbG6(L, .45, .3, .6, 1.2, 0, .85); hbG6(R, .45, .3, .6, 1.2, 0, .85); } pitch = -.06; }
   else if (face === 'scared') { hbG6(L, .65, .72, .95, 1.95, .2, 0); hbG6(R, .65, .72, .95, 1.95, .2, 0); pitch = .28; dy = -.1; roll = Math.sin(t * 31) * .03; }
@@ -203,8 +226,18 @@ function hbGestureTargets(face, t, out) { const L = _hbGL, R = _hbGR, A = HB_ARM
   for (let i = 0; i < 6; i++) { out[i] = L[i]; out[6 + i] = R[i]; } out[12] = roll; out[13] = pitch; out[14] = dy; }
 function hbGestureStep(dt) { const X = HBM.gx, V = HBM.gv, T = HBM.gt; hbGestureTargets(HB.face, HB.t, T); const h = Math.min(dt, 1 / 30);
   for (let i = 0; i < 15; i++) { V[i] += (HBM.k * (T[i] - X[i]) - HBM.c * V[i]) * h; X[i] += V[i] * h; } }
+// ---- THE HINTS: he flies BETWEEN her and the camera (off to one side, never over her), turns to face HER, shows the icon on both screens (the BACK one
+// faces the camera), the screen RIMS pulse cyan, a beep (an event); he points at it; holds HBH.hold s or until she puts the goggles on (= USED: that
+// thing is never hinted again), then back to following. The same thing again only after HBH.again s. Switch: ROBOT HINTS.
+const HBH = { on: (() => { try { return localStorage.getItem('jax.hbhint') !== '0'; } catch (e) { return true; } })(), r: 25, hold: 3, again: 30, active: null, scanT: 0, seen: new Map(), used: new Set(), n: 0 };
+function hbHintTick(dt) { const A = HBH.active;
+  if (A) { A.t -= dt; const gog = typeof GOG !== 'undefined' && GOG.on; if (gog) HBH.used.add(A.o); if (A.t <= 0 || gog || !A.o.parent) { HBH.active = null; HBM.until = 0; HBM.pri = 0; return; }
+    HBM.ptgt.copy(A.p); HBM.hasP = true; HB.face = 'hint_' + A.kind; HBM.face = HB.face; HBM.until = HB.t + .5; HBM.pri = 6; return; }
+  if (!HBH.on || HB.dock || HBM.dazedT > 0 || (HBH.scanT -= dt) > 0) return; HBH.scanT = .5;
+  for (const k in HB_HINTS) { const f = HB_HINTS[k].find(player); if (!f) continue; HBH.active = { kind: k, p: f.p, o: f.o, t: HBH.hold }; HBH.seen.set(f.o, HB.t); HBH.n++; HBM.insp = null;
+    HBM.since = -9; HBM.until = 0; HBM.pri = 0; hbMood('hint_' + k, 6, HBH.hold, true); return; } }
 // ---- the state face (every .25 s) + the inspect drift
-function hbState(dt) { const P = player; if (HBM.dazedT > 0) return; let nE = 0, best = 15 * 15; HBM.hasP = false;
+function hbState(dt) { const P = player; if (HBM.dazedT > 0 || HBH.active) return; let nE = 0, best = 15 * 15; HBM.hasP = false;
   for (const G of golems) { if (!G.alive) continue; const d = G.pos.distanceToSquared(HB.home); if (d < 30 * 30) nE++; if (d < best) { best = d; HBM.ptgt.set(G.pos.x, G.pos.y + 1, G.pos.z); HBM.hasP = true; } }
   if (typeof BOT !== 'undefined' && BOT.list) for (const B of BOT.list) { if (B.down) continue; const d = B.pos.distanceToSquared(HB.home); if (d < 30 * 30) nE++; if (d < best) { best = d; HBM.ptgt.set(B.pos.x, B.pos.y + 1.1, B.pos.z); HBM.hasP = true; } }
   if (nE < HBM.nE) hbEvent('kill'); HBM.nE = nE;
@@ -234,7 +267,7 @@ function hbTick(dt) { const X = HB.ext; if (!HB.on && !X && !HB.sum) { if (!HB.g
   // (pass 3) the mood (her / the world, 4 x a second), the dazed timer, the knock's tumble (a damped spring back upright on his thruster), the gestures
   if (HB.dock) { const d = HB.home.distanceTo(_hbA.set(player.pos.x, player.pos.y + 1.25, player.pos.z)); if (d < .9 || HB.foldT > 0) HB.foldT += dt / .42; HB.face = 'happy';
     if (HB.foldT >= 1) { HB.sum = false; HB.dock = false; HB.foldT = 0; HB.home = null; HB.vel = null; HB.g.visible = false; HB.pool.visible = false; HB.lit.visible = false; try { sfxSet('clang', .45, 1.2, 1.35); } catch (e) {} hbSumUI(); return; } }
-  { const f = HB.foldT, e = f * f * (3 - 2 * f); HB.g.scale.setScalar(HB.scale * (1 - .92 * e)); } if (!X && (HBM.stT -= dt) <= 0) { HBM.stT = .25; hbState(dt); } if (HBM.dazedT > 0) HBM.dazedT -= dt;
+  { const f = HB.foldT, e = f * f * (3 - 2 * f); HB.g.scale.setScalar(HB.scale * (1 - .92 * e)); } if (!X) hbHintTick(dt); if (!X && (HBM.stT -= dt) <= 0) { HBM.stT = .25; hbState(dt); } if (HBM.dazedT > 0) HBM.dazedT -= dt;
   if (!HBM.init) { HBM.init = true; hbGestureTargets(HB.face, t, HBM.gx); } if (HB.dock) HB.face = 'scared'; hbGestureStep(dt); const GX = HBM.gx;   /* (the fold: the cower pose = arms + claws pulled in) */
   { const S = HBM.spin, T = HBM.tilt; S.x += (-38 * T.x - 5 * S.x) * Math.min(dt, .05); S.z += (-38 * T.z - 5 * S.z) * Math.min(dt, .05); T.x += S.x * dt; T.z += S.z * dt; HB.yaw += S.y * dt; S.y *= Math.exp(-2 * dt); }
   // the hover: a bob + a lazy sway, facing its yaw
@@ -252,10 +285,11 @@ function hbTick(dt) { const X = HB.ext; if (!HB.on && !X && !HB.sum) { if (!HB.g
   // glow: brighter at night; the shimmer + the ground ring
   /* the glow: the heroes' own (their night ramp is in the shader); here only his two live touches on its keys -- ALERT / WARNING tint the cyan key RED,
      and the 05x puck's materialise flicker (HB.flick) multiplies every key */
+  if (HB.rimMat) { const on = !!HBH.active; HB.rimMat.opacity = on ? 1.3 * (.55 + .45 * Math.sin(HB.t * 9)) : 0; for (const r of HB.rims) r.visible = on; }   /* (a hint: the screen rims pulse cyan) */
   if (HB.hg) { const red = HB.face === 'alert' || HB.face === 'warning'; HBM.red = damp(HBM.red || 0, red ? 1 : 0, 6, dt); const fk = 1 + (HB.flick || 0), K = HB.hg.uHGK.value, Pp = HB.hg.uHGP.value;
     const gk = fk * HB.glowGain; K[0].set(1, .22, .28, HB_GLOW[0].k * gk); Pp[0].z = .85 * HBM.red; K[1].w = HB_GLOW[1].k * gk; K[2].w = HB_GLOW[2].k * gk; HB.rimU.value = HB.rimK; }
   for (const m of HB.shim) m.material.uniforms.uT.value = t;
-  if (HB_ANIM.has(HB.face) && (HB.faceT = (HB.faceT || 0) - dt) <= 0) { HB.faceT = .125; hbFaceStrip(t); }   /* the animated faces, ~8 Hz, the strip only */
+  if ((HB_ANIM.has(HB.face) || HB.face.startsWith('hint_')) && (HB.faceT = (HB.faceT || 0) - dt) <= 0) { HB.faceT = .125; hbFaceStrip(t); }   /* the animated faces, ~8 Hz, the strip only */
   HB.g.updateMatrixWorld(true); const rp = B.root.getWorldPosition(_hbV), gy = groundUnder(rp.x, rp.z, rp.y); HB.pool.position.set(rp.x, gy + .03, rp.z); const hgt = Math.max(.2, rp.y - gy); HB.pool.scale.setScalar(.7 + hgt * .35); HB.pool.material.opacity = clamp(1.1 - hgt * .35, .15, .9) * (.75 + .25 * Math.sin(t * 9));
   // the head light's pool: where the eye's cone meets the ground (stretched along it, fading with range)
   if (HB.light) { const E = B.eye.getWorldPosition(_hbT), A = HB.aim.getWorldPosition(_hbW).sub(E); let ok = A.y < -.05;
@@ -279,6 +313,7 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const row = (lbl, 
   row('HELPER ROBOT (DEV: follows her)', () => HB.on ? 'ON' : 'OFF', () => { HB.on = !HB.on; try { localStorage.setItem('jax.hbdev', HB.on ? '1' : '0'); } catch (e) {} HB.home = null; });
   row('ROBOT HEAD LIGHT', () => HB.light ? 'ON (spot + beam)' : 'OFF', () => { HB.light = !HB.light; try { localStorage.setItem('jax.hblight', HB.light ? '1' : '0'); } catch (e) {} hbLight(); });
   row('ROBOT FACE', () => HBM.auto ? 'AUTO (reacts)' : HB.face.toUpperCase(), () => { if (HBM.auto) { HBM.auto = false; HB.face = HB_FACES[0]; } else { const i = HB_FACES.indexOf(HB.face) + 1; if (i >= HB_FACES.length) HBM.auto = true; else HB.face = HB_FACES[i]; } hbFaceStrip(HB.t); });
+  row('ROBOT HINTS', () => HBH.on ? 'ON (x-ray: hidden caches near her)' : 'OFF', () => { HBH.on = !HBH.on; try { localStorage.setItem('jax.hbhint', HBH.on ? '1' : '0'); } catch (e) {} if (!HBH.on) HBH.active = null; });
   if (typeof perfStep === 'function') perfStep('ROBOT GLOW GAIN (x his keys: match hers)', () => HB.glowGain, v => { HB.glowGain = v; try { localStorage.setItem('jax.hbglow', v); } catch (e) {} }, .1, .5, 5, v => 'x' + (+v).toFixed(1));
   if (typeof perfStep === 'function') perfStep('HELPER ROBOT SCALE', () => HB.scale, v => { HB.scale = v; try { localStorage.setItem('jax.hbscale', v); } catch (e) {} }, .02, .5, 1.3, v => (+v).toFixed(2) + 'x'); }, 0);
-setTimeout(() => { if (window.JAX) window.JAX.hb = { HB, face: f => { HB.face = f; hbFaceStrip(HB.t); }, faces: HB_FACES, light: on => { HB.light = !!on; hbLight(); }, place: () => hbPlace(), look: (y, p) => { HB.look.ty = y; HB.look.tp = p; HB.look.t = 99; }, follow: on => { HB.follow = !!on; if (!on) HB.home = null; }, summon: () => hbSumPress(), HBM, mood: (f, p = 5, h = 3) => hbMood(f, p, h), hit: (k = 1) => hbHit(new THREE.Vector3(1, 0, 0), k, HB.g.position.clone().setY(HB.g.position.y + .5)) }; }, 0);
+setTimeout(() => { if (window.JAX) window.JAX.hb = { HB, face: f => { HB.face = f; hbFaceStrip(HB.t); }, faces: HB_FACES, light: on => { HB.light = !!on; hbLight(); }, place: () => hbPlace(), look: (y, p) => { HB.look.ty = y; HB.look.tp = p; HB.look.t = 99; }, follow: on => { HB.follow = !!on; if (!on) HB.home = null; }, summon: () => hbSumPress(), HBH, hint: (k = 'xray', p) => { HBH.active = { kind: k, p: p || HB.home.clone(), o: { parent: 1 }, t: 6 }; hbMood('hint_' + k, 7, 6, true); }, HBM, mood: (f, p = 5, h = 3) => hbMood(f, p, h), hit: (k = 1) => hbHit(new THREE.Vector3(1, 0, 0), k, HB.g.position.clone().setY(HB.g.position.y + .5)) }; }, 0);
