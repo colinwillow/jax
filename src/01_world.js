@@ -779,7 +779,7 @@ function pjMat(style) {
         if (abs(nu) < .5) { vec3 Hh = cross(U, objectNormal); vPU = vec2(dot(position, Hh), dot(position, U)) / ${(CELL * .985).toFixed(4)} + .5; }   /* a side: across, up the face */
         vPW = vec3(vPW.x + vPW.z, dot(d, U) - uCZ.w, vPW.y); } }   /* .y = the height over the face (the collars); the rest only seeds the wear */`);
     sh.fragmentShader = 'uniform float uStyle; uniform float uGT; uniform sampler2D uPJGrain; varying vec2 vPU; varying float vPT; varying vec3 vPW;\n' + PJCODE + '\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-      vec3 pjG; { vec3 pc; pjPaint(uStyle, vPU, vPT, vPW, pc, pjG); diffuseColor.rgb *= pc; }`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      vec3 pjG; { vec3 pc; pjPaint(uStyle, fract(vPU), vPT, vPW, pc, pjG); diffuseColor.rgb *= pc; }`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       totalEmissiveRadiance += pjG * ${PJ.glow.toFixed(2)};`); };
   m.customProgramCacheKey = () => 'pj1'; return m;
 }
@@ -791,8 +791,33 @@ function pjMatI() { // PJ MERGE: pjMat with the style read per INSTANCE (instanc
       #ifdef USE_INSTANCING_COLOR
         if (instanceColor.b > 9.5) { vPSt = floor(instanceColor.b / 10.) - 1.; vColor.b *= (instanceColor.b - 10. * (vPSt + 1.)) / instanceColor.b; }
       #endif`);
-    sh.fragmentShader = 'varying float vPSt;\n' + sh.fragmentShader.replace('pjPaint(uStyle, vPU, vPT, vPW, pc, pjG);', 'pjPaint(vPSt >= 0. ? vPSt : uStyle, vPU, vPT, vPW, pc, pjG);'); };
+    sh.fragmentShader = 'varying float vPSt;\n' + sh.fragmentShader.replace('pjPaint(uStyle, fract(vPU), vPT, vPW, pc, pjG);', 'pjPaint(vPSt >= 0. ? vPSt : uStyle, fract(vPU), vPT, vPW, pc, pjG);'); };
   m.customProgramCacheKey = () => 'pjI1'; return m; }
+/* FLAT MAT FIX (1525, the texture pass; Colin: "the base structure that hive is sitting on, and the stairs: it's just a plain colour. There shouldn't be many
+   things in the game that are just a square with no texture on it"). A builder's plain boxes (one flat MeshStandardMaterial each) become ONE draw painted
+   with the city's own PJ block styles -- the SAME program as the city's merged block shards (pjMatI: an instanced mesh of 1, its style + tint in the
+   instance colour), so no new shader. UVs are BOX-PROJECTED IN WORLD SPACE: one uv unit = one .5 m cell (the pj paint takes fract(uv)), so a 6 m plinth
+   reads as 12 bolted cells across like the buildings beside it, and the seams run on across neighbouring boxes. Each box keeps its own shader bevel (bevTag).
+   Audit: node tools/flatmat.mjs. Perf DEBUG: FLAT MAT FIX: ON / OFF (jax.flatmat, reload). */
+const FMF = { on: (() => { try { return localStorage.getItem('jax.flatmat') !== '0'; } catch (e) { return true; } })() };
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'FLAT MAT FIX: ' + (FMF.on ? 'ON (plain boxes painted with the block styles)' : 'OFF (the old flat colours)') + ' -- reload'; lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FMF.on = !FMF.on; try { localStorage.setItem('jax.flatmat', FMF.on ? '1' : '0'); } catch (er) {} lb(); }); perfRow('DEBUG', b); }, 0);
+// boxes: [x0, y0, z0, x1, y1, z1] in WORLD metres (axis-aligned) -> one geometry, uv = world / CELL on each face's plane, each box bevel-tagged
+function fmBoxGeo(boxes) { const L = [];
+  for (const [x0, y0, z0, x1, y1, z1] of boxes) { const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); bevTag(g);
+    const P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv;
+    for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), nx = N.getX(i), ny = N.getY(i);
+      if (Math.abs(nx) > .5) U.setXY(i, z * Math.sign(-nx) / CELL, y / CELL); else if (Math.abs(ny) > .5) U.setXY(i, x / CELL, z / CELL); else U.setXY(i, x * Math.sign(N.getZ(i)) / CELL, y / CELL); }
+    L.push(g); }
+  const m = mergeGeometries(L); for (const g of L) g.dispose(); m.computeBoundingSphere(); m.userData.own = 1; return m; }
+// style: a PJ style (0 bolted grey stone, 2 magenta trim band, 3 yellow painted course, 5 dark foundation, 6 pillar body, 7 vent, 8 tech, 10 hazard); tint: rgb, each <= ~3
+function fmMesh(boxes, style, tint = [1, 1, 1]) { const m = new THREE.InstancedMesh(fmBoxGeo(boxes), famMesh('pjall').material, 1); m.setMatrixAt(0, new THREE.Matrix4());
+  m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array([tint[0], tint[1], tint[2] + 10 * (style + 1)]), 3); m.castShadow = m.receiveShadow = true; m.userData.fmf = style;
+  m.computeBoundingSphere(); return m; }
+// one box CENTRED on its own origin (sx x sy x sz metres): a drop-in for a scaled unit box (position / rotation / fling keep working; scale stays 1)
+function fmBox(sx, sy, sz, style, tint) { return fmMesh([[-sx / 2, -sy / 2, -sz / 2, sx / 2, sy / 2, sz / 2]], style, tint); }
+// re-tint an fmMesh (a wreck going dark), keeping its style
+function fmTint(m, tint) { const a = m.instanceColor; if (!a || m.userData.fmf == null) return; a.setXYZ(0, tint[0], tint[1], tint[2] + 10 * (m.userData.fmf + 1)); a.needsUpdate = true; }
 function famMesh(name) {
   if (FAM[name]) return FAM[name];
   /* the family TEMPLATES: geometry + material only (capacity 1, never in the scene); the drawn meshes are the per-chunk SHARDS (shardOf) */

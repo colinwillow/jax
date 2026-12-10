@@ -548,7 +548,11 @@ const HWG = { box: new THREE.BoxGeometry(1, 1, 1), col: new THREE.CylinderGeomet
   colRing: new THREE.TorusGeometry(.52, .05, 5, 18).rotateX(Math.PI / 2), shell: new THREE.CylinderGeometry(.58, .58, 1.8, 12, 1, true).translate(0, .9, 0) };
 function hiveWalkerMake(S) { walkerPlinth(S); const R = S.root = new THREE.Group(), B = new THREE.Group(), c = S.c, KV = HVK[S.D.kind] || HVK.golem; S.KV = KV; scene.add(R); R.add(B); S.bg = B;
   const face = Math.round((S.D.face || 0) / (Math.PI / 2)) * Math.PI / 2; S.face = face; B.position.copy(c); B.rotation.y = face; S.style = 'walker';
-  const { w, d, h, t, dw, dh } = HWB, box = (sx, sy, sz, x, y, z, mat, par = B, sh = true) => { const m = new THREE.Mesh(HWG.box, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); m.castShadow = sh; m.receiveShadow = true; par.add(m); return m; };
+  /* (1525) FLAT MAT FIX: the shell's metal + trim boxes are painted with the city's block styles (01_world fmBox: same program as the city, real-size uv) */
+  const FMT = FMF.on ? new Map([[HVM.metal, [0, [.5, .46, .62], 0x2a2833]], [HVM.trim, [0, [.8, .75, .92], 0x5b5866]]]) : null;
+  const { w, d, h, t, dw, dh } = HWB, box = (sx, sy, sz, x, y, z, mat, par = B, sh = true) => { const F = FMT && FMT.get(mat); let m;
+    if (F) { m = fmBox(sx, sy, sz, F[0], F[1]); m.userData.shC = F[2]; } else { m = new THREE.Mesh(HWG.box, mat); m.scale.set(sx, sy, sz); }
+    m.position.set(x, y, z); m.castShadow = sh; m.receiveShadow = true; par.add(m); return m; };
   S.walls = [box(w, h, t, 0, h / 2, -d / 2 + t / 2, HVM.metal), box(t, h, d, -w / 2 + t / 2, h / 2, 0, HVM.metal), box(t, h, d, w / 2 - t / 2, h / 2, 0, HVM.metal),
     box((w - dw) / 2, h, t, -(dw / 2 + (w - dw) / 4), h / 2, d / 2 - t / 2, HVM.trim), box((w - dw) / 2, h, t, dw / 2 + (w - dw) / 4, h / 2, d / 2 - t / 2, HVM.trim), box(dw, h - dh, t, 0, dh + (h - dh) / 2, d / 2 - t / 2, HVM.trim)];
   S.roof = new THREE.Group(); B.add(S.roof); box(w + .5, .4, d + .5, 0, h + .2, 0, HVM.trim, S.roof); box(w * .45, .3, d + .3, -w * .22, h + .5, 0, HVM.metal, S.roof).rotation.z = .12; box(w * .45, .3, d + .3, w * .22, h + .5, 0, HVM.metal, S.roof).rotation.z = -.12;
@@ -562,7 +566,7 @@ function hiveWalkerMake(S) { walkerPlinth(S); const R = S.root = new THREE.Group
     const acc = new THREE.Mesh(mergeGeometries(L), KV.neon); acc.geometry.userData.own = 1; B.add(acc); S.neon.push(acc); }
   S.lamps = [box(.32, .22, .22, -dw / 2 - .35, dh + .35, d / 2 + .05, HVM.dead, B, false), box(.32, .22, .22, dw / 2 + .35, dh + .35, d / 2 + .05, HVM.dead, B, false)];
   S.doors = [box(dw / 2, dh, .2, -dw / 4, dh / 2, d / 2 - t / 2, HVM.metal), box(dw / 2, dh, .2, dw / 4, dh / 2, d / 2 - t / 2, HVM.metal)];
-  for (const D2 of S.doors) box(.06, dh * .8, .22, 0, 0, 0, KV.neon, D2, false).scale.set(.06 / (dw / 2), .8, 1.1); // a neon seam down each half
+  for (const D2 of S.doors) { const sm = box(.06, dh * .8, .22, 0, 0, 0, KV.neon, D2, false); if (D2.scale.x === 1) sm.scale.set(.06, dh * .8, .22); else sm.scale.set(.06 / (dw / 2), .8, 1.1); } // a neon seam down each half (a painted door is real size: scale 1)
   // the PLASMA CORE at the back
   S.coreG = new THREE.Group(); S.coreG.position.set(0, .2, -d / 2 + 1.0); B.add(S.coreG); const cm = (geo, mat, y = 0, sh = false) => { const m = new THREE.Mesh(geo, mat); m.position.y = y; m.castShadow = sh; S.coreG.add(m); return m; };
   cm(HWG.colBase, HVM.trim, 0, true); S.plasma = cm(HWG.col, KV.neon, .4); cm(HWG.shell, KV.glassM, .4); S.coreRings = [cm(HWG.colRing, HVM.trim, .9), cm(HWG.colRing, HVM.trim, 1.5)]; cm(HWG.colBase, HVM.trim, 2.1, true).scale.set(.8, .6, .8);
@@ -631,7 +635,7 @@ function walkerBlow(S) { if (S.blown) return; S.blown = true; S.B.alive = false;
   flash.color.setHex(0xff8030); flash.position.copy(mid); flash.intensity = 120; shake = Math.max(shake, 1); haptic(70); sfxSet('crash', .7, .8, .9);
   powerBurst(mid, HIVE.power.crystal); hiveToast('WALKER BASE DESTROYED', 'NO MORE WALKERS'); walkerWreck(S, false); S.fireT = 5;
   setTimeout(() => { if (!S.M.loot && !S.cache && HIVE.live.includes(S)) walkerReveal(S, false); }, 900); } /* (build 8xx) the TREASURE: its false bottom gives way, after the after-blasts */
-function walkerWreck(S, quiet) { S.blown = true; S.B.alive = false; for (const w of S.walls) w.material = HVM.wreck; if (S.plinth && S.plinth.neon) S.plinth.neon.material = HVM.dead; for (const m of S.neon) m.visible = false; for (const l of S.lamps) l.material = HVM.dead; S.coreG.visible = false;
+function walkerWreck(S, quiet) { S.blown = true; S.B.alive = false; for (const w of S.walls) { if (w.userData.fmf != null) fmTint(w, [.16, .14, .18]); else w.material = HVM.wreck; } if (S.plinth && S.plinth.neon) S.plinth.neon.material = HVM.dead; for (const m of S.neon) m.visible = false; for (const l of S.lamps) l.material = HVM.dead; S.coreG.visible = false;
   if (quiet) { S.roof.visible = false; for (const m of S.doors) m.visible = false; if (!S.M.loot) walkerReveal(S, true); } for (const b of [S.doorCol, S.cols[S.cols.length - 1], S.cols[S.cols.length - 2]]) { const i = STATIC.indexOf(b); if (i >= 0) STATIC.splice(i, 1); } hiveCoreBar(S); }
 
 // ================================================================ BURIED GENERATORS + ROUTED LINES (build 577; docs/HIVES.md step 3, his: "coloured lines show the
@@ -817,7 +821,7 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const save = () =>
 const _hsB = new THREE.Box3(), _hsC = new THREE.Color();
 function hiveShatter(m, from, k = 1) { if (!m) return; m.updateWorldMatrix(true, true); _hsB.setFromObject(m); m.visible = false; if (_hsB.isEmpty()) return;
   const sz = _hsB.getSize(new THREE.Vector3()), ctr = _hsB.getCenter(new THREE.Vector3()), mat = Array.isArray(m.material) ? m.material[0] : m.material;
-  if (mat && mat.color) _hsC.copy(mat.color); else _hsC.set(0x2a2833); const r = Math.max(_hsC.r, _hsC.g, _hsC.b); if (r > 1) _hsC.multiplyScalar(1 / r); const col = _hsC.getHex();
+  if (m.userData.shC != null) _hsC.set(m.userData.shC); else if (mat && mat.color) _hsC.copy(mat.color); else _hsC.set(0x2a2833); const r = Math.max(_hsC.r, _hsC.g, _hsC.b); if (r > 1) _hsC.multiplyScalar(1 / r); const col = _hsC.getHex();
   const push = ctr.clone().sub(from).setY(0); if (push.lengthSq() < .01) push.set(rand(-1, 1), 0, rand(-1, 1)); push.normalize().multiplyScalar(rand(3, 6) * k).setY(rand(2, 5) * k);
   const glass = mat && mat.transparent, vol = sz.x * sz.y * sz.z, big = !glass && vol > .12 && Math.min(sz.x, sz.y, sz.z) > .12;
   if (glass) { for (let q = 0; q < 14; q++) spark(new THREE.Vector3(ctr.x + rand(-sz.x, sz.x) * .4, ctr.y + rand(-sz.y, sz.y) * .4, ctr.z + rand(-sz.z, sz.z) * .4), new THREE.Vector3(push.x + rand(-4, 4), push.y + rand(0, 4), push.z + rand(-4, 4)), rand(.4, .8), rand(.2, .4), 8 + Math.floor(rand(0, 4)), [2, 1.4, 2.2], { drag: 2, rise: -9 }); sfxSet('imp_glass', .35, .9, 1.1); } /* glass: SHARDS */
@@ -1116,7 +1120,9 @@ const HPL = { h: 3.0, apron: .3, hole: 1.75, lid: .3, stepH: .5, stepD: .7, padV
 const HPLM = { base: new THREE.MeshStandardMaterial({ color: 0x5a5463, roughness: .92, metalness: .05 }), lid: new THREE.MeshStandardMaterial({ color: 0x625a6c, roughness: .9, metalness: .05 }), seam: new THREE.MeshBasicMaterial({ color: 0x1c1822 }), pit: new THREE.MeshBasicMaterial({ color: 0x0c0a10, side: THREE.BackSide }) };
 function walkerPlinth(S) { if (S.plinth) return; const c = S.c, f = Math.round((S.D.face || 0) / (Math.PI / 2)) & 3, odd = f & 1, hx = (odd ? HWB.d : HWB.w) / 2 + HPL.apron, hz = (odd ? HWB.w : HWB.d) / 2 + HPL.apron, a = HPL.hole, H = HPL.h, y0 = c.y;
   const g = new THREE.Group(); scene.add(g); const cols = [];
-  const blk = (x0, z0, x1, z1, ya, yb, mat) => { const m = new THREE.Mesh(HWG.box, mat); m.scale.set(x1 - x0, yb - ya, z1 - z0); m.position.set(c.x + (x0 + x1) / 2, y0 + (ya + yb) / 2, c.z + (z0 + z1) / 2); m.castShadow = m.receiveShadow = true; g.add(m);
+  const fB = FMF.on ? { [HPLM.base.id]: [], [HPLM.lid.id]: [] } : null; /* (1525) FLAT MAT FIX: the blocks gather into one painted draw (01_world fmMesh) */
+  const blk = (x0, z0, x1, z1, ya, yb, mat) => { if (fB) { fB[mat.id].push([c.x + x0, y0 + ya, c.z + z0, c.x + x1, y0 + yb, c.z + z1]); const col = { min: new THREE.Vector3(c.x + x0, y0 + ya, c.z + z0), max: new THREE.Vector3(c.x + x1, y0 + yb, c.z + z1), surf: 'concrete' }; STATIC.push(col); cols.push(col); return [null, col]; }
+    const m = new THREE.Mesh(HWG.box, mat); m.scale.set(x1 - x0, yb - ya, z1 - z0); m.position.set(c.x + (x0 + x1) / 2, y0 + (ya + yb) / 2, c.z + (z0 + z1) / 2); m.castShadow = m.receiveShadow = true; g.add(m);
     const col = { min: new THREE.Vector3(c.x + x0, y0 + ya, c.z + z0), max: new THREE.Vector3(c.x + x1, y0 + yb, c.z + z1), surf: 'concrete' }; STATIC.push(col); cols.push(col); return [m, col]; };
   // the brick ground round the CAVITY (four blocks), the cavity's floor is the street (y0)
   blk(-hx, -hz, -a, hz, 0, H, HPLM.base); blk(a, -hz, hx, hz, 0, H, HPLM.base); blk(-a, a, a, hz, 0, H, HPLM.base); blk(-a, -hz, a, -a, 0, H, HPLM.base);
@@ -1125,7 +1131,14 @@ function walkerPlinth(S) { if (S.plinth) return; const c = S.c, f = Math.round((
   const fw = [[0, 1], [1, 0], [0, -1], [-1, 0]][f], sw = HWB.dw / 2 + .5, nS = Math.round(H / HPL.stepH) - 1;
   for (let q = 1; q <= nS; q++) { const top = H - q * HPL.stepH, o0 = (q - 1) * HPL.stepD, o1 = q * HPL.stepD; if (fw[0]) { const x0 = fw[0] > 0 ? hx + o0 : -hx - o1; blk(x0, -sw, x0 + HPL.stepD, sw, 0, top, HPLM.base); } else { const z0 = fw[1] > 0 ? hz + o0 : -hz - o1; blk(-sw, z0, sw, z0 + HPL.stepD, 0, top, HPLM.base); } }
   // the FALSE BOTTOM: a lid flush with the floor, a touch lighter, a dark seam round it
-  const [lid, lidCol] = blk(-a, -a, a, a, H - HPL.lid, H, HPLM.lid); const seam = new THREE.Mesh(HWG.box, HPLM.seam); seam.scale.set(2 * a + .06, .02, 2 * a + .06); seam.position.set(c.x, y0 + H - .005, c.z); g.add(seam);
+  let [lid, lidCol] = blk(-a, -a, a, a, H - HPL.lid, H, HPLM.lid);
+  if (fB) { /* the mound + the stair: bolted grey stone, a violet cast (the street's light); the TREADS get a lighter nosing course; the false bottom a touch lighter (as before) */
+    g.add(fmMesh(fB[HPLM.base.id], 0, [.74, .69, .86])); lid = fmMesh(fB[HPLM.lid.id], 0, [.86, .81, .98]); lid.userData.shC = 0x7a7088; g.add(lid);
+    const fw0 = [[0, 1], [1, 0], [0, -1], [-1, 0]][f], sw0 = HWB.dw / 2 + .5, nS0 = Math.round(H / HPL.stepH) - 1, N = [], nd = .16, nh = .035;
+    for (let q = 1; q <= nS0; q++) { const tp = y0 + H - q * HPL.stepH, o = q * HPL.stepD; /* the front lip of tread q: o metres out from the mound */
+      if (fw0[0]) { const xe = fw0[0] > 0 ? c.x + hx + o : c.x - hx - o, xi = xe - fw0[0] * nd; N.push([Math.min(xe, xi), tp, c.z - sw0, Math.max(xe, xi), tp + nh, c.z + sw0]); }
+      else { const ze = fw0[1] > 0 ? c.z + hz + o : c.z - hz - o, zi = ze - fw0[1] * nd; N.push([c.x - sw0, tp, Math.min(ze, zi), c.x + sw0, tp + nh, Math.max(ze, zi)]); } }
+    g.add(fmMesh(N, 3, [1.25, 1.2, 1.1])); } const seam = new THREE.Mesh(HWG.box, HPLM.seam); seam.scale.set(2 * a + .06, .02, 2 * a + .06); seam.position.set(c.x, y0 + H - .005, c.z); g.add(seam);
   const pit = new THREE.Mesh(HWG.box, HPLM.pit); pit.scale.set(2 * a - .02, H - .02, 2 * a - .02); pit.position.set(c.x, y0 + H / 2, c.z); pit.visible = false; g.add(pit); /* the hole's dark walls, once open */
   // the way OUT: a jump pad on the pit floor, in a corner (lit once the lid is gone)
   const pad = new THREE.Mesh(new THREE.TorusGeometry(.5, .07, 6, 24).rotateX(Math.PI / 2), HVK.golem.neon); const pp = new THREE.Vector3(c.x + (-fw[0] - fw[1]) * (a - .7), y0 + .05, c.z + (-fw[1] + fw[0]) * (a - .7)); /* the back corner, away from the door */ pad.position.copy(pp); pad.visible = false; g.add(pad);
