@@ -360,3 +360,10 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
 - PARTICLES ONLY = the streaks alone. OLD BOX = the 05k plinth.
 - Cheap: two InstancedMeshes, one material each, all motion in the shaders. Measured: no new programs with CONE (the OLD box itself compiles its 4 materials when first shown).
 - Power-ups don't use that box (they float as orbs); the crates' risen items are untouched.
+
+## CANVAS FILL (his 1509: a dark band across the bottom of the portrait screen)
+- Not reproducible headless (it needs an iPhone home-screen app), and nothing in the canvas / viewport sizing changed between 1505 and 1509.
+- The band is the root background (#0b0a14) showing under a canvas sized to innerWidth x innerHeight (00 rszApply) when iOS reports innerHeight short of the full window.
+- Guard: in a home-screen app only (navigator.standalone / display-mode standalone or fullscreen), a probe of the large viewport (100lvh) is checked twice a second, and a canvas shorter than it is resized to fill (camera aspect too). Browser tabs are left alone.
+- Perf DEBUG: CANVAS FILL ON / OFF, plus a line 'canvas WxH . window WxH . lvh . home-screen / browser . refills N', so his phone shows what happened if it ever comes back.
+- Headless check with standalone forced: a canvas shrunk by 60 px was back to full height within 0.5 s.
