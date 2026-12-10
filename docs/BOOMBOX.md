@@ -321,3 +321,20 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
 - While the boost lasts: the weapon button (PAIRED circle or the pill) pulses magenta (body.prxb, a CSS stroke / border pulse, no filter).
 - Reuses the puffs, the gun light and the sound: no new material, no new program. Measured: programs unchanged across the first boosted shots, day + night.
 - Perf: BOOST LOUD ON / OFF (OFF = 1446).
+
+## THE LOOT CRATE
+- Asset: his models/powerups/crate.glb -> tools/crate_prep.py -> crate_1k.glb (texture 2048 -> 1024 webp; 151 -> 88 KB). Body + LID (a child, its pivot on the hinge). The planes have no thickness, so the materials are DoubleSide.
+- Placement (CRATES ON, default):
+  - the 6 start guns (05g LOAD.start) go in crates, spread x1.7 so the crates don't touch;
+  - 4 power-up crates go in a ring round the start;
+  - every gun beacon (05k gbSpawn) spawns a crate holding its gun; the beacon gets the gun back once it has risen, so its respawn logic is unchanged.
+  - Seated with groundUnder.
+- OPEN:
+  - Near a closed crate (< 1.9 m) it glows. The equip hold (right thumb down + still, G, or gamepad X) for 0.35 s opens it.
+  - She turns to it and KICKS (a procedural leg flick on RightUpLeg / RightLeg after the clips). It SHAKES, and the lid swings ~112 deg on its hinge with an overshoot.
+  - The item RISES ~1 m out of it as a HOLOGRAM: one shared scanline shader (cyan -> magenta, fresnel, flicker), x1.5 scale, the drop's own slow spin.
+  - The normal pickup takes it: a gun with the equip hold / slide, a power-up by walking in (the hologram switches off as it flies in).
+- BREAK: each crate is a PROP (id 'crate'), so shots / melee / blasts reach it. 09 smashProp (wrapped) -> lcrBreak: the lid + body fly off as tumbling double-sided pieces, plus debris + dust, and the hologram item is there. There's no random loot roll for these.
+- Emptied crates fade out after 20 s.
+- Pre-warmed: the crate (one clone at y -60) and the hologram material, so no new programs on the first open (measured).
+- Debug: JAX.bbx.crateAt(item, dist), crateOpen(C), crateBreak(C), lookCam(...).
