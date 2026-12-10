@@ -321,3 +321,9 @@ pu_chime_1..3 (a rising 3-4 note FM-bell arpeggio + shimmer, ~0.7 s) replaces 'p
 ## Build 1059 — FULL-CHARGE CLINK (06 FCLINK / sfxFullCharge; AUDIO > FULL-CHARGE CLINK)
 - One 'ting' meaning "full, let go": the rising rocket / uppercut (05g rktTick, at k = 1, with its shock ring + haptic) and the slingshot bomb (gsKnob's 8th notch, + a stick flash + haptic). After full, the rocket's charge whine settles to a steady, quieter hold. Not on the grenade cook (its full = the fuse ends). No jet charge exists to tag.
 - audio/fc_clink.mp3: tools/sfx_clink.py, .32 s, decoded ahead so the first full charge already clinks. OFF = the old UI blip.
+
+## .jxa — pre-decoded sounds (build 1475)
+Every `audio/**/*.mp3` except `audio/music/` has a `.jxa` twin made by `python3 tools/jxa_pack.py` (re-run after adding or changing an mp3; `--all` redoes every file).
+A .jxa is the sound already decoded: mono, 22.05 kHz (weapons 32 kHz), silence trimmed, 4-bit IMA ADPCM (SFX) or 8-bit mu-law (voice, tonal UI).
+The game (06 `jxaBuf`) builds an AudioBuffer at that rate on the sound's first play and keeps it (no decodeAudioData: Safari decodes every mp3 to 48 kHz float32).
+AUDIO MODE CLASSIC fetches .jxa (falls back to the .mp3 when one is missing); LEAN keeps the mp3 path.
