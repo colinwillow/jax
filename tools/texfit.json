@@ -1,0 +1,60 @@
+{
+  "_doc": "TEXFIT (tools/texfit.mjs): the largest side, in px, a texture may ship at. First matching rule wins (regex on the repo path). 0 = keep as uploaded. Colin uploads 2K; these size it by how big the thing is on screen in normal play. Override a file by adding a rule ABOVE the general ones.",
+  "rules": [
+    [
+      "^models/characters/",
+      0,
+      "heroes: their own path (07 texCap); never touched here"
+    ],
+    [
+      "^(gillie_suit|jax_outfit_01_rigged_ARP)\\.glb$",
+      0,
+      "hero sources"
+    ],
+    [
+      "^models/environment/",
+      0,
+      "big set pieces / the sky: keep"
+    ],
+    [
+      "^images/(sky|ui|skins|title|logo|icon|ui_src)",
+      0,
+      "sky, UI, hero skins: keep"
+    ],
+    [
+      "^images/sky_",
+      0,
+      "sky: keep"
+    ],
+    [
+      "^models/powerups/(battle_drone|helper_robot)",
+      1024,
+      "her companions fly beside her: medium"
+    ],
+    [
+      "^models/(powerups|props)/",
+      512,
+      "small props / pickups"
+    ],
+    [
+      "^models/(enemies|vehicles|weapons|guns)/",
+      1024,
+      "enemies, vehicles, held weapons"
+    ],
+    [
+      "^models/(robot_01|mech_02|mech_02_w|jetpack)\\.glb$",
+      1024,
+      "the robot boss, mechs, the jetpack"
+    ],
+    [
+      "^images/fx/",
+      1024,
+      "FX sheets (phones already upload them at 1024)"
+    ],
+    [
+      "^textures/",
+      1024,
+      "loose material / FX textures"
+    ]
+  ]
+}
