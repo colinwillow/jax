@@ -16,6 +16,7 @@
 03d_arrival
 03e_cosmetic
 03f_account
+03g_styfx
 04_enemies
 04b_flyer
 05_props

@@ -253,15 +253,16 @@ setTimeout(() => { if (window.JAX) window.JAX.BLB = BLB; if (typeof perfRow !== 
 function explode(p, R = 2.3, power = 1, launch = 1, knock = false, snd = 'boom', fx = null) { const cheap = blbCheap();
   for (const SP of [...skyPads]) if (!SP.broken && SP.g.position.distanceTo(p) < R + SKYP.r) padHurt(SP, 3); // (build 171) a blast breaks pads
   const nh = NET.noHurt; /* ONLINE (11_net): a blast replayed from another phone carves + shows, but hurts / pushes nothing here */ if (!nh) { craneBlast(p, R); hiveBlast(p, R); try { if (typeof hbBlast === 'function') hbBlast(p, R); } catch (e) {} try { if (typeof sfCargoBlast === 'function') sfCargoBlast(p, R); } catch (e) {} /* (Dec 8) the freighter's cargo (05u) */ if (BOT.list.length) botBlast(p, R, power); /* BOT PLAYERS (12_bots) */ } voxBlast(p, R, power); /* (build 250) the voxel sandbox (02b) */ puzzleBlast(p, R); /* the puzzle kit: boxes, keyed doors, cracks (05h) */ if (!cheap) warpBlast(p, R, power, fx, snd, launch); /* GRID WARP (03b) */ // (build 202) and crane parts (05c), (build 216) the hive (05d)
-  if (!cheap && fx !== 'pop' && R >= 1.5) ringFx(p.clone(), { kind: 'shock', r: R * 1.35, T: .5, normal: gravDir(new THREE.Vector3(0, 1, 0)), tint: facH([1.6, .95, .55]), sparks: 12 }); /* (build 449) a ground SHOCKWAVE (03c ring) */
+  const styQ = STY.quiet; /* (1571) a STYLIZED grenade (03g) draws its own burst: no puffs / shock ring / ground fx here (the gameplay, debris, flash, shake, sound stay) */
+  if (!styQ && !cheap && fx !== 'pop' && R >= 1.5) ringFx(p.clone(), { kind: 'shock', r: R * 1.35, T: .5, normal: gravDir(new THREE.Vector3(0, 1, 0)), tint: facH([1.6, .95, .55]), sparks: 12 }); /* (build 449) a ground SHOCKWAVE (03c ring) */
   try { lootBlast(p, R); } catch (e) {} /* (build 518) a blast tosses loot / world guns: they fall back and settle (05g) */
   // fireball + smoke + sparks
-  const pn = cheap ? .25 : 1;
+  const pn = styQ ? 0 : cheap ? .25 : 1;
   for (let i = 0; i < 16 * pn; i++) puff(p, new THREE.Vector3(rand(-1, 1), rand(-.3, 1.2), rand(-1, 1)).multiplyScalar(rand(2, 6) * power), rand(.35, .6), .8 * R * .5, R * 1.3, facH(0xffe9a0), facH(0xff4a10), true, 1, 3.5);
   for (let i = 0; i < 14 * pn; i++) puff(p, new THREE.Vector3(rand(-1, 1), rand(0, 1.4), rand(-1, 1)).multiplyScalar(rand(1, 4) * power), rand(1.4, 2.6), R * .5, R * 1.8, facH(0x5a5048), facH(0x2c2a28), false, .75, 1.6, 1.2);
   for (let i = 0; i < 18 * pn; i++) puff(p, new THREE.Vector3(rand(-1, 1), rand(.2, 1.5), rand(-1, 1)).multiplyScalar(rand(8, 16)), rand(.25, .5), .18, .05, facH(0xffffd0), facH(0xff8020), true, 1, 1.5, -12);
   flash.color.setHex(0xffa040); flash.position.copy(p).y += .6; flash.intensity = 60 * power;
-  if (!cheap) groundFx(p, fx || (snd === 'plasma' ? 'plasma' : snd === 'pop' ? 'pop' : 'blast'), power, R);
+  if (!cheap && !styQ) groundFx(p, fx || (snd === 'plasma' ? 'plasma' : snd === 'pop' ? 'pop' : 'blast'), power, R);
   const dCam = player.pos.distanceTo(p); shake = Math.max(shake, clamp(1.1 - dCam / 25, .15, 1) * power);
   { const v = clamp(1.15 - dCam / 45, .2, 1) * Math.min(1.2, power); // the recorded blast by kind (plasma / zap / pop), the synth only until it decodes
     if (snd === 'boom' && typeof gsyn === 'function' && gsyn('gs_boom', .9 * v, power > 1.2 ? .85 : .95, power > 1.2 ? .93 : 1.06)) {} /* (build 828) GUN SOUNDS: SYNTH */ else if (!sfxSet(snd, .9 * v, snd === 'pop' ? 1.2 : .9, snd === 'pop' ? 1.5 : 1.08)) sfxBoom(power, dCam); else if (snd === 'boom' && power > .75) sfxBoom(power * (power > 1 ? .8 : .55), dCam); } /* (build 329) the recorded blast's weight (crack + sub + rolling tail) under every real explosion */
