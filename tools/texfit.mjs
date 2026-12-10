@@ -20,7 +20,7 @@ const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies(
 /* (1482) SEPARATE vertex buffers, as the exporters write them: gltf-transform's default INTERLEAVED layout loads as InterleavedBufferAttributes, which three's
    mergeGeometries refuses to mix with plain ones -- the wasp's wing merge fell back to the body alone (no wings) */
 io.setVertexLayout(VertexLayout.SEPARATE);
-const files = sh(`git ls-files '*.glb' '*.webp' '*.png' '*.jpg' '*.jpeg'`).split('\n').filter(Boolean);
+const files = sh(`git ls-files '*.glb' '*.webp' '*.png' '*.jpg' '*.jpeg'`).split('\n').filter(Boolean).filter(p => !p.endsWith('.k2.glb')); /* the KTX2 copies (ktx2conv) are made from the fitted originals */
 let n = 0, b0 = 0, b1 = 0;
 for (const p of files) { const max = maxFor(p); if (!max) continue; const sha = blob(p); if (!ALL && done[p] === sha) continue; const before = readFileSync(join(ROOT, p)).length; let changed = [];
   try {
