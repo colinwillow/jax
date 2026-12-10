@@ -656,6 +656,7 @@ function updateOrbs(dt) {
   const P = player;
   for (const O of ORBS) {
     if (O.t > 0) { O.t -= dt; if (O.t <= 0) O.g.visible = true; }
+    if (O.g.visible) { if (O.fy == null) O.fy = O.g.position.y - .9; pseatTick(O, 'fy', O.g, 1, dt); O.g.position.y = O.fy + .9; } /* (03 PICKUP SEAT) */
     tickOrb(O.g, clock + O.g.position.x);
     if (O.g.visible && P.pos.distanceTo(_v.copy(O.g.position).setY(O.g.position.y - .9)) < 1.2) {
       O.g.visible = false; O.t = O.drop ? 1e9 : 25; if (O.drop) scene.remove(O.g); setCharges(O.kind); if (!sfxSet('powerup', .6)) sfxPickup();

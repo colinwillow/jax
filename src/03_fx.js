@@ -39,6 +39,55 @@ function groundUnder(x, z, y) { // highest solid top at or below y (static boxes
   top = Math.max(top, bkGroundAt(x, z, y)); /* (05m) the bike track's surface (?sb=bike) */
   return top;
 }
+// ---------------------------------------------------------------- PICKUP SEAT (his, Dec 9: "pickups sometimes sit half inside the ground ... where there's a
+// layer of blocks on the floor ... a smart general fix"). groundUnder sees the street + the solid boxes but NOT the breakable voxel CELLS (the block layers),
+// so a pickup seated by it sat inside them. pickFloor = the highest real top at or below y under a pickup's FOOTPRINT (its centre + 4 points PSEAT.r out):
+// the street / tunnel floor, every static box (roofs, platforms, decks), the arrival piece, the bike track, and the voxel cells. seatPickup(p, h, from) puts a
+// pickup on it: cast down from `from` m over its spot (3 at a spawn, its own height on a re-check, so a ceiling over it is never taken for its floor); deep
+// inside a solid (a wall, a tall block) it is NUDGED to the nearest clear column within 2 m instead of lifted onto the top. Every pickup family uses it: the
+// jetpacks (09), the power orbs (05), the loot drops -- guns / ammo / health / power-ups / volts / world guns (05g lootFloor) -- and the kill drops, cores +
+// greens (04); each RE-CHECKS ~4x a second, so a pickup whose block is broken falls and re-seats, and one a block grows into is lifted out.
+// Perf MISC: PICKUP SEAT ON / OFF (jax.pseat) + the readout: pickups re-seated N, max lift X m.
+const PSEAT = { on: (() => { try { return localStorage.getItem('jax.pseat') !== '0'; } catch (e) { return true; } })(), r: .28, n: 0, max: 0, nudged: 0 };
+function pickCellTop(x, z, y, f) { if (typeof cells === 'undefined' || !cells.size) return f; const i = Math.floor(x / CELL), k = Math.floor(z / CELL);
+  for (let j = Math.floor((y + .1) / CELL), j0 = Math.floor(f / CELL); j >= j0; j--) if (cells.has(key(i, j, k))) return Math.max(f, (j + 1) * CELL); return f; }
+function pickFloor(x, z, y) { const g = groundUnder(x, z, y), c = pickCellTop(x, z, y, g), r = PSEAT.r; let f = c;
+  for (const [dx, dz] of [[r, 0], [-r, 0], [0, r], [0, -r]]) { const e = pickCellTop(x + dx, z + dz, y, g); if (e <= c + .6) f = Math.max(f, e); }   // a low ledge it straddles counts; a WALL beside it does not (it would climb it)
+  return f; }
+function seatPickup(p, h = 1, from = 3) { if (!PSEAT.on) return p.y;   // p: { x, y (its floor now), z } -- may move p.x / p.z; returns its floor
+  let f = pickFloor(p.x, p.z, p.y + from);
+  if (f - p.y > Math.min(1.6, from * .85)) { let best = null, bd = 1e9;   // deep in a solid: the nearest clear column (1-2 m round) beats climbing onto the top
+    for (const r of [1, 2]) for (let a = 0; a < 8; a++) { const nx = p.x + Math.cos(a * Math.PI / 4) * r, nz = p.z + Math.sin(a * Math.PI / 4) * r, f2 = pickFloor(nx, nz, p.y + from);
+      if (f2 - p.y <= .6 && r < bd) { bd = r; best = [nx, nz, f2]; } if (best) break; }
+    if (best) { p.x = best[0]; p.z = best[1]; f = best[2]; PSEAT.nudged++; } }
+  f = pseatFree(p, f, h);   // its body still in a block (a block's edge, a deck over it): the nearest clear spot
+  pseatNote(f - p.y); return f; }
+// the RE-CHECK for a pickup that holds its own floor (o[k]): ~4x a second (staggered) its real floor under its own height; lower -> it FALLS there
+// (gravity, a frame at a time), higher (a block grew into it) -> lifted out / nudged; m = its object (x / z read, moved by a nudge)
+function pseatTick(o, k, m, h, dt) { if (!PSEAT.on) return;
+  if (o.pfT != null) { o.pfV = (o.pfV || 0) - 20 * dt; o[k] += o.pfV * dt; if (o[k] <= o.pfT) { o[k] = o.pfT; o.pfT = null; o.pfV = 0; } return; }
+  if ((o.pfC = (o.pfC ?? Math.random() * .25) - dt) > 0) return; o.pfC = .25;
+  const p = { x: m.position.x, y: o[k], z: m.position.z }, f = pickFloor(p.x, p.z, p.y + Math.min(h, .9));
+  if (f < p.y - .03) { o.pfT = f; o.pfV = 0; PSEAT.n++; return; }
+  if (f > p.y + .03 || pseatHit(p.x, p.y, p.z, h)) { o[k] = seatPickup(p, h, h); m.position.x = p.x; m.position.z = p.z; } }
+// its BODY in a block? (the footprint, centre + 4 points .2 m out, at three heights over its floor f) -- the test a buried pickup fails
+function pseatHit(x, f, z, h) { if (typeof cells === 'undefined' || !cells.size) return false;
+  for (const [dx, dz] of [[0, 0], [.2, 0], [-.2, 0], [0, .2], [0, -.2]]) { const i = Math.floor((x + dx) / CELL), k = Math.floor((z + dz) / CELL);
+    for (const y of [f + .08, f + h * .5, f + h - .05]) if (cells.has(key(i, Math.floor(y / CELL), k))) return true; }
+  return false; }
+// a body in a block: the NEAREST clear spot (rings .35-2 m, 12 ways; a step up / down of .6 at most), else climbed out on top; returns its floor (p.x / p.z moved)
+function pseatFree(p, f, h = 1) { if (!PSEAT.on || !pseatHit(p.x, f, p.z, h)) return f;
+  for (const r of [.35, .7, 1, 1.5, 2]) for (let a = 0; a < 12; a++) { const nx = p.x + Math.cos(a * Math.PI / 6) * r, nz = p.z + Math.sin(a * Math.PI / 6) * r, f2 = pickFloor(nx, nz, f + .6);
+    if (Math.abs(f2 - f) <= .6 && !pseatHit(nx, f2, nz, h)) { p.x = nx; p.z = nz; PSEAT.nudged++; return f2; } }
+  let f2 = f; while (pseatHit(p.x, f2, p.z, h) && f2 < f + 6) f2 = (Math.floor(f2 / CELL) + 1) * CELL; return f2; }
+function pseatClear(p, f, h = 1) { const x = p.x, z = p.z, f2 = pseatFree(p, f, h); if (f2 === f && x === p.x && z === p.z) return false; pseatNote(f2 - f); p.y = p.y + (f2 - f); return true; }
+function pseatNote(lift) { if (lift > .03) { PSEAT.n++; PSEAT.max = Math.max(PSEAT.max, lift); } }
+setTimeout(() => { if (window.JAX) window.JAX.pseat = { PSEAT, pickFloor, seatPickup, groundUnder, cells, CELL,   /* the headless pickup test: every spawner + list */
+    addJet: typeof addJetPickup === 'function' ? addJetPickup : null, jets: typeof jetPickups !== 'undefined' ? jetPickups : null, ORBS: typeof ORBS !== 'undefined' ? ORBS : null,
+    makeOrb: typeof makeOrb === 'function' ? makeOrb : null, lootDrop: typeof lootDrop === 'function' ? lootDrop : null, drops: typeof drops !== 'undefined' ? drops : null,
+    dropCore: typeof dropCore === 'function' ? dropCore : null, dropGreen: typeof dropGreen === 'function' ? dropGreen : null, CORES: typeof CORES !== 'undefined' ? CORES : null, GREENS: typeof GREENS !== 'undefined' ? GREENS : null }; if (typeof perfRow !== 'function') return;
+  const b = document.createElement('button'), lb = () => { const t = 'PICKUP SEAT ' + (PSEAT.on ? 'ON' : 'OFF') + ' -- re-seated ' + PSEAT.n + ', max lift ' + PSEAT.max.toFixed(2) + ' m' + (PSEAT.nudged ? ', nudged ' + PSEAT.nudged : ''); if (b.textContent !== t) b.textContent = t; }; lb(); setInterval(lb, 1000);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); PSEAT.on = !PSEAT.on; try { localStorage.setItem('jax.pseat', PSEAT.on ? '1' : '0'); } catch (er) {} lb(); }); perfRow('MISC', b); }, 0);
 // RUBBLE THAT PILES (his, build 66: "when this building falls all of the cubes go through each other"): no rigid bodies -- two cheap rules.
 // 1. a HEIGHT MAP of rubble on a PILE.cell grid: a piece that comes to rest sits on what is already there and raises the columns under it
 //    (by its footprint), so a collapse heaps into a mound; when it fades it gives the height back.

@@ -749,7 +749,7 @@ function jetFlex(dt, has) {
 const jetPickups = [];
 const padMat = new THREE.MeshBasicMaterial({ color: 0x66e0ff, transparent: true, opacity: .55, side: THREE.DoubleSide, depthWrite: false });
 function addJetPickup(x, z) {
-  const y = groundUnder(x, z, 50);
+  const sp = { x, y: groundUnder(x, z, 50), z }, y = seatPickup(sp, 1.6, 3); x = sp.x; z = sp.z; /* (03 PICKUP SEAT) on the block layer, not inside it */
   const m = jetModel(); if (JETPK.gltf) jetPickupModel(m); m.position.set(x, y + 1.1, z); m.scale.setScalar(1.4); scene.add(m);
   const ring = new THREE.Mesh(new THREE.RingGeometry(.55, .7, 32), padMat); ring.rotation.x = -Math.PI / 2; ring.position.set(x, y + .04, z); ring.visible = false; /* (build 372, his: no glow discs under pickups) */
   const J = { m, ring, y, t: 0, taken: -1 }; jetPickups.push(J); if (CUR) CUR.pickups.push(J);
@@ -760,6 +760,7 @@ function updateJet(dt) {
   for (const J of jetPickups) {
     J.t += dt;
     if (J.taken >= 0) { J.taken -= dt; if (J.taken < 0) { J.m.visible = J.ring.visible = true; } continue; }
+    pseatTick(J, 'y', J.m, 1.6, dt); /* (03 PICKUP SEAT) its blocks broken -> it falls; blocks grown into it -> lifted out */
     J.m.rotation.y += dt * 1.6; J.m.position.y = J.y + 1.1 + Math.sin(J.t * 2.4) * .12;
     if (Math.hypot(P.pos.x - J.m.position.x, P.pos.z - J.m.position.z) < 1.1 && Math.abs(P.pos.y + .9 - J.m.position.y) < 1.4) {
       J.taken = 20; J.m.visible = J.ring.visible = false; if (pickJet(J)) continue; /* (build 344) THE PICKUP FLOURISH (05g): it flies up, flips, lands on her back; the fuel comes when it attaches */

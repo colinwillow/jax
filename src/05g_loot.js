@@ -653,7 +653,7 @@ function lootDrop(type, p, sub = null, u = Math.random()) {
 function lootBlast(p, R) { const r2 = (R * 1.7) * (R * 1.7);
   for (const D of drops) { if (D.pull) continue; const m = D.m, dx = m.position.x - p.x, dy = m.position.y - p.y, dz = m.position.z - p.z, d2 = dx * dx + dy * dy + dz * dz; if (d2 > r2) continue;
     const d = Math.sqrt(d2) || .01, k = (1 - d / (R * 1.7)) * (D.type === 'weapon' ? 5 : 7); D.rest = false; D.v.set(dx / d * k, 3 + k * .8, dz / d * k); D.spin = (D.spin || 4) * 1.5; } }
-function lootFloor(x, y, z) { let f = groundUnder(x, z, y + .2);
+function lootFloor(x, y, z) { if (PSEAT.on) return pickFloor(x, z, y + .2); /* (03 PICKUP SEAT) the footprint, every block layer */ let f = groundUnder(x, z, y + .2);
   const i = Math.floor(x / CELL), k = Math.floor(z / CELL); for (let j = Math.floor((y + .1) / CELL); j >= Math.max(0, Math.floor(f / CELL)); j--) if (cells.has(key(i, j, k))) { f = Math.max(f, (j + 1) * CELL); break; }
   return f; }
 // ---- taking one
@@ -703,12 +703,12 @@ function lootTick(dt) {
     if (D.pull) { const k = 10 + 30 * D.t; _lootA.subVectors(_lootP, m.position).normalize(); D.v.lerp(_lootA.multiplyScalar(Math.max(6, 14 - d * 2)), Math.min(1, k * dt * .3)); m.position.addScaledVector(D.v, dt);
       if (d < LOOT.take) { drops.splice(i, 1); if (PFL.on && D.type === 'weapon') { gunCatch(D); continue; } /* (inventory) a power token is STORED (lootTake -> invAdd), never flown in + applied */ lootTake(D); scene.remove(m); continue; } }
     else if (!D.rest) { D.v.y -= LOOT.grav * dt; m.position.addScaledVector(D.v, dt); const f = lootFloor(m.position.x, m.position.y, m.position.z) + .25;
-      if (m.position.y < f) { m.position.y = f; if (D.v.y < -2) { D.v.y *= -.42; D.v.x *= .65; D.v.z *= .65; if (D.type !== 'volts') sfxSet('stone', .12, 1.3, 1.6); } else { D.rest = true; D.floor = f; D.v.set(0, 0, 0); } } }
+      if (m.position.y < f) { m.position.y = f; if (D.v.y < -2) { D.v.y *= -.42; D.v.x *= .65; D.v.z *= .65; if (D.type !== 'volts') sfxSet('stone', .12, 1.3, 1.6); } else { D.rest = true; D.floor = f; D.v.set(0, 0, 0); if (pseatClear(m.position, f - .25, .7)) { D.rest = false; } } } } /* (03 PICKUP SEAT) landed against a block's edge: off it, and settle again */
     else { m.position.y = D.floor + .08 + Math.sin(D.t * 3 + i) * .07;
       /* (build 518, his: "guns shouldn't be floating in the air"): a resting drop RE-CHECKS what holds it (~4x a second, staggered): its crate / block /
          deck broken or the building rebuilt under it -> it falls again (and bounces + settles); something built up under it -> it rides up */
       if (!D.hold && (D.chk = (D.chk ?? i * .037) - dt) <= 0) { /* (847) a holo plinth's gun HOVERS: not re-checked */ D.chk = .25; const f = lootFloor(m.position.x, D.floor + .05, m.position.z) + .25;
-        if (f < D.floor - .04) { D.rest = false; D.v.set(0, 0, 0); m.position.y = D.floor; } else if (f > D.floor + .04) D.floor = f; } }
+        if (f < D.floor - .04) { D.rest = false; D.v.set(0, 0, 0); m.position.y = D.floor; } else if (f > D.floor + .04) { pseatNote(f - D.floor); D.floor = f; } else if (pseatClear(m.position, D.floor - .25, .7)) D.rest = false; } }
     if (D.rim && D.type === 'power') D.rim.uRim.value = d < LOOT.magnet + 1.5 ? .6 + .3 * Math.sin(clock * 7) : .12; /* (build 403) gold as she nears it */
     const B = m.userData.body; B.rotation.y += D.spin * dt; if (!D.rest && !D.pull) B.rotation.x += D.spin * .6 * dt; else B.rotation.x = damp(B.rotation.x, 0, 6, dt);
     if (D.t > (D.life || LOOT.life) && (!wg || D.life)) { const s = 1 - (D.t - (D.life || LOOT.life)) / 1.5; /* (N) a dead hero's dropped gun: D.life s */ if (s <= 0) { scene.remove(m); drops.splice(i, 1); continue; } m.scale.setScalar(s); }

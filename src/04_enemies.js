@@ -656,7 +656,7 @@ function pickLightTick() { let best = null, bd = 40;
   if (!best) { PICKLIGHT.intensity = 0; return; } PICKLIGHT.position.copy(best.g.position).y += .5; PICKLIGHT.color.setHex(best.light.color); PICKLIGHT.intensity = best.light.intensity; }
 function updateCores(dt) { const P = player; pickLightTick();
   for (let i = CORES.length - 1; i >= 0; i--) { const C = CORES[i], g = C.g; C.t += dt;
-    if (C.warm) { if (C.t > .4) { dropFree(g, C.beam, C.floor); CORES.splice(i, 1); } continue; } const gy = groundUnder(g.position.x, g.position.z, g.position.y + 1), fl = gy + 1.1;
+    if (C.warm) { if (C.t > .4) { dropFree(g, C.beam, C.floor); CORES.splice(i, 1); } continue; } const gy = (PSEAT.on ? pickFloor : groundUnder)(g.position.x, g.position.z, g.position.y + 1), fl = gy + 1.1; if (C.rest) { if (C.fl != null && fl > C.fl + .03) pseatNote(fl - C.fl); C.fl = fl; if ((C.pfC = (C.pfC ?? i * .037) - dt) <= 0) { C.pfC = .25; pseatClear(g.position, gy, 1); } } /* (03 PICKUP SEAT) the block layers too; off a block's edge */
     if (!C.rest) { C.v.y -= 20 * dt; g.position.addScaledVector(C.v, dt); if (g.position.y < fl && C.v.y < 0) { g.position.y = fl; C.v.set(0, 0, 0); C.rest = true; C.restT = 0;
         for (let q = 0; q < 24; q++) { const a = q / 24 * 6.283; spark(new THREE.Vector3(g.position.x, gy + .2, g.position.z), new THREE.Vector3(Math.sin(a) * 4, rand(.2, 1.4), Math.cos(a) * 4), rand(.5, .8), rand(.35, .6), 8 + (q % 4), 1.3, { drag: 2.5, rise: -4 }); }
         for (let q = 0; q < 4; q++) spark(g.position, new THREE.Vector3(0, 0, 0), .5, 2.2 + q * .4, q, 1.6, { spin: 0 }); } }
@@ -1277,7 +1277,7 @@ function warmPickups() { // build one of each far under the level, every mesh un
 }
 function updateGreens(dt) { const P = player;
   for (let i = GREENS.length - 1; i >= 0; i--) { const C = GREENS[i], g = C.g; C.t += dt;
-    if (C.warm) { if (C.t > .4) { dropFree(g); GREENS.splice(i, 1); } continue; } const gy = groundUnder(g.position.x, g.position.z, g.position.y + 1), fl = gy + .45;
+    if (C.warm) { if (C.t > .4) { dropFree(g); GREENS.splice(i, 1); } continue; } const gy = (PSEAT.on ? pickFloor : groundUnder)(g.position.x, g.position.z, g.position.y + 1), fl = gy + .45; if (C.rest) { if (C.fl != null && fl > C.fl + .03) pseatNote(fl - C.fl); C.fl = fl; if ((C.pfC = (C.pfC ?? i * .037) - dt) <= 0) { C.pfC = .25; pseatClear(g.position, gy, .9); } } /* (03 PICKUP SEAT) */
     if (!C.rest) { C.v.y -= 20 * dt; g.position.addScaledVector(C.v, dt); if (g.position.y < fl && C.v.y < 0) { g.position.y = fl; C.v.set(0, 0, 0); C.rest = true;
         for (let q = 0; q < 18; q++) { const a = q / 18 * 6.283; spark(new THREE.Vector3(g.position.x, gy + .15, g.position.z), new THREE.Vector3(Math.sin(a) * 3.5, rand(.2, 1.2), Math.cos(a) * 3.5), rand(.5, .8), rand(.3, .5), 8 + (q % 4), facE([.5, 1.6, .7]), { drag: 2.5, rise: -4 }); } } }
     else g.position.y = fl + .12 + Math.sin(C.t * 2) * .1;
