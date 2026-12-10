@@ -341,9 +341,14 @@ setTimeout(() => { try { pmQuit = (f => function () { try { MEMSAFE.mark('title'
 // goes to the last-5 list (jax.bblog) -- perf DEBUG: BLACK BOX (tap: show the last 5).
 const BB = { ev: [], st: '', t0: performance.now(), last: null, died: null };
 function bbEv(s) { BB.ev.push(s); if (BB.ev.length > 3) BB.ev.shift(); }
-try { const ok = localStorage.getItem('jax.bbok'), rec = localStorage.getItem('jax.bb'); if (ok === '0' && rec) { const r = JSON.parse(rec); BB.died = r; const L = JSON.parse(localStorage.getItem('jax.bblog') || '[]'); L.push(r); localStorage.setItem('jax.bblog', JSON.stringify(L.slice(-5))); } localStorage.setItem('jax.bbok', '0'); } catch (e) {}
+/* (1557, his 1553 "title at 0s" death) the record is written every 2 s at best, and not at all while boot loading holds the main thread -- so its t can be far
+   behind the real moment of death. A HEARTBEAT (jax.bbhb, every 0.5 s: uptime, visibility, what was on the GPU) says how long the page really lived and
+   whether it was in the FOREGROUND; the chip says "died in foreground" or "closed / killed in background", and chains the death before it. */
+try { const ok = localStorage.getItem('jax.bbok'), rec = localStorage.getItem('jax.bb'); let hb = null; try { hb = JSON.parse(localStorage.getItem('jax.bbhb') || 'null'); } catch (e) {}
+  if (ok === '0' && rec) { const r = JSON.parse(rec); if (hb && hb.b === r.b) { r.hb = hb; r.gapS = Math.round((Date.now() - hb.at) / 1000); r.kind = hb.vis === 'hidden' ? 'closed / killed in background' : 'died in foreground'; } BB.died = r; const L = JSON.parse(localStorage.getItem('jax.bblog') || '[]'); L.push(r); localStorage.setItem('jax.bblog', JSON.stringify(L.slice(-5))); } localStorage.setItem('jax.bbok', '0'); } catch (e) {}
 const bbClean = v => { try { localStorage.setItem('jax.bbok', v); } catch (e) {} };
-addEventListener('pagehide', () => bbClean('1')); document.addEventListener('visibilitychange', () => bbClean(document.hidden ? '1' : '0'));
+addEventListener('pagehide', () => bbClean('1'));
+setInterval(() => { try { localStorage.setItem('jax.bbhb', JSON.stringify({ at: Date.now(), up: Math.round(performance.now() / 100) / 10, vis: document.visibilityState, b: typeof BUILD !== 'undefined' ? BUILD : '?', st: BB.st || 'boot', progs: renderer.info.programs.length, ntex: renderer.info.memory.textures, geo: renderer.info.memory.geometries, step: typeof BBSTEP !== 'undefined' ? BBSTEP.s : '' })); } catch (e) {} }, 500); document.addEventListener('visibilitychange', () => bbClean(document.hidden ? '1' : '0'));
 const bbLine = r => r ? (r.st + (r.step ? ' [' + r.step + ']' : '') + ' at ' + r.t + 's' + (r.progs ? ' · progs ' + r.progs : '') + (r.adec ? ' · adec ' + r.adec : '') + ' · tex ' + r.tex + ' MB/' + r.ntex + ' · aud ' + r.aud + ' MB · geo ' + r.geo + (r.heap ? ' · heap ' + r.heap + ' MB' : '') + ' · ' + r.mode + ' · b' + r.b + (r.ev && r.ev.length ? ' · ' + r.ev.join(', ') : '')) : '';
 setInterval(() => { try { const st = selecting ? 'title' : (typeof WARMUP !== 'undefined' && WARMUP.hold) ? 'loading' : 'play'; if (st !== BB.st) { BB.st = st; BB.t0 = performance.now(); bbEv(st); }
     const now = performance.now(); if (st !== 'loading' && now - (BB.wAt || 0) < 1900) return; BB.wAt = now; /* (1446) every 0.5 s while loading, 2 s otherwise */
@@ -356,7 +361,9 @@ setInterval(() => { try { const st = selecting ? 'title' : (typeof WARMUP !== 'u
     BB.last = sig; k.ev = BB.ev.slice(); localStorage.setItem('jax.bb', JSON.stringify(k)); } catch (e) {} }, 500);
 setTimeout(() => { try { explode = (f => function () { BB.boom = (BB.boom || 0) + 1; if (BB.boom % 5 === 1) bbEv('blast x' + BB.boom); return f.apply(this, arguments); })(explode); } catch (e) {} }, 0);
 setTimeout(() => { if (window.JAX) window.JAX.BB = BB;
-  if (BB.died) { const d = document.createElement('div'); d.textContent = 'LAST RUN DIED: ' + bbLine(BB.died) + (MEMSAFE.low ? ' — SAFE MODE (' + MEMSAFE.why + ')' : '');
+  if (BB.died) { const D = BB.died, H = D.hb; let prev = null; try { const L = JSON.parse(localStorage.getItem('jax.bblog') || '[]'); prev = L.length > 1 ? L[L.length - 2] : null; } catch (e) {}
+    const d = document.createElement('div'); d.textContent = 'LAST RUN DIED' + (D.kind ? ' (' + D.kind + ')' : '') + ': ' + bbLine(D) + (H ? ' · last alive ' + H.up + 's after launch, ' + H.st + (H.step ? ' [' + H.step + ']' : '') + ', progs ' + H.progs + ' tex ' + H.ntex + ' geo ' + H.geo : '') + (MEMSAFE.low ? ' — SAFE MODE (' + MEMSAFE.why + ')' : '') + (prev ? '\nBEFORE THAT: ' + (prev.kind ? '(' + prev.kind + ') ' : '') + bbLine(prev) : '');
+    d.style.whiteSpace = 'pre-wrap';
     d.style.cssText = 'position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 6px);z-index:9999;font:600 11px/1.35 monospace;color:#ffd6f0;background:rgba(40,0,30,.82);border:1px solid #ff3aa0;border-radius:6px;padding:6px 8px;pointer-events:none';
     document.body.appendChild(d); setTimeout(() => d.remove(), 12000); }
   if (typeof perfRow !== 'function') return; const b = document.createElement('button'); b.textContent = 'BLACK BOX: LAST RUNS DIED (tap)';
