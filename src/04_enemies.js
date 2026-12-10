@@ -504,13 +504,14 @@ function shieldHit(dmg) { const P = player, U = SHIELD.U; const d = new THREE.Ve
 function shieldTick(dt) { const P = player, U = SHIELD.U; HITU.uHitK.value *= Math.exp(-6 * dt); HITU.uHitR.value = Math.min(.9, HITU.uHitR.value + dt * 2.6); // the spot blooms out + fades U.uT.value += dt; U.uG.value = damp(U.uG.value, P.grace > 0 && !P.down ? 1 : 0, 8, dt);
   SHIELD.m.visible = false; if (SHIELD.m.visible) SHIELD.m.position.set(P.pos.x, P.pos.y + .95, P.pos.z);
   if (model && !model.visible && !selecting) model.visible = true; }
-function hpTick(dt) { const P = player; { const want = selecting ? 'none' : 'flex'; if (hpEl.style.display !== want) hpEl.style.display = want; } /* (build 145) only in play: not over the loading or select screens */ if (!P.safe) { P.hp = HP.max; P.hitSeen = P.hitN || 0; P.grace = 0; P.safe = P.pos.clone(); hpDraw(); }
+function hpTick(dt) { const P = player; try { if (typeof shTick === 'function') shTick(dt); } catch (e) { if (!window._shErr) { window._shErr = 1; console.warn('hold shield', e); } } { const want = selecting ? 'none' : 'flex'; if (hpEl.style.display !== want) hpEl.style.display = want; } /* (build 145) only in play: not over the loading or select screens */ if (!P.safe) { P.hp = HP.max; P.hitSeen = P.hitN || 0; P.grace = 0; P.safe = P.pos.clone(); hpDraw(); }
   P.grace = Math.max(0, P.grace - dt);
   // the last safe spot: on the ground, alive, nothing hostile within HP.safeR
   P.safeT = (P.safeT || 0) - dt; if (P.safeT <= 0 && P.grounded && !P.down && P.pos.y > -5) { P.safeT = HP.safeEvery; let near = false;
     if (GF.kind === 'flat') for (const G of golems) if (G.alive && Math.hypot(G.pos.x - P.pos.x, G.pos.z - P.pos.z) < HP.safeR) { near = true; break; } if (!near) P.safe.copy(P.pos); } // (build 237) off the flat world the safe spot always follows her (a cube is all 'near': it stayed on an old face and a knock-out sent her back there)
   const n = (P.hitN || 0) - P.hitSeen; P.hitSeen = P.hitN || 0;
-  if (n > 0 && !P.down) { const dmg = P.grace > 0 || (GOD.on && !P.netHit) ? 0 : Math.max(1, P.hitDmg || 1); if (dmg > 0 && typeof comboHurt === 'function') comboHurt(); /* (09d) a hit on her drops / halves the COMBO */ /* GOD MODE: no damage (offline only: a VERSUS hit lands anyway, 11_net) */ P.hitDmg = 0; P.netHit = 0;
+  if (n > 0 && !P.down && typeof shBlock === 'function' && shBlock(P)) { P.hitDmg = 0; P.netHit = 0; P.hitKind = null; } /* (12e) THE HOLD SHIELD took it */
+  else if (n > 0 && !P.down) { const dmg = P.grace > 0 || (GOD.on && !P.netHit) ? 0 : Math.max(1, P.hitDmg || 1); if (dmg > 0 && typeof comboHurt === 'function') comboHurt(); /* (09d) a hit on her drops / halves the COMBO */ /* GOD MODE: no damage (offline only: a VERSUS hit lands anyway, 11_net) */ P.hitDmg = 0; P.netHit = 0;
     if (dmg > 0) { P.hp = Math.max(0, P.hp - (typeof enAbsorbMe === 'function' ? enAbsorbMe(dmg, P.hitKind) : dmg)); P.hitKind = null; /* (12e) ENERGY first */ P.grace = HP.iframes; hpDraw(true); shieldHit(dmg); setTimeout(() => hpDraw(), 120); hpVeil.style.opacity = .7; setTimeout(() => { if (!P.down) hpVeil.style.opacity = 0; }, 120);
       if (P.hp <= 0) { try { const nb = NET.lastBy && performance.now() - (NET.lastByT || 0) < 6000 ? String(NET.lastBy) : null, bb = BOT.lastBy && performance.now() - (BOT.lastByT || 0) < 6000 ? 'b' + BOT.lastBy.i : null; kfDeath(nb || bb); } catch (e) {} try { dcamStart(); } catch (e) {} /* (12) DEATH CAM: the view turns to her killer (before botKO clears who) */ /* KILL CALLOUTS: her streak ends; who did it (REVENGE) */ P.down = netDownT() || HP.downT; /* (CO-OP step 7) DOWNED: a teammate can revive her before she bleeds out (11_net) */ netKO(); /* ONLINE VERSUS: KO, then a spawn point (11_net) */ botKO(); /* BOT PLAYERS: the bot that downed her scores (12_bots) */ hpVeil.style.opacity = 1; /* the K.O. sound: 12b pfbDeath -> 06 sfxDown */
         if (!P.kd) { P.kd = { ph: 'fly', t: 0, back: true }; P.vel.y = Math.max(P.vel.y, KD.lift); P.grounded = false; } } } }
@@ -779,7 +780,7 @@ function updateRobots(dt) {
     const cd = R.acts[R.cur] ? ROBOANIM.clips[R.cur].duration / (ROBOT.ts[R.cur] || 1) : 1, u = R.clipT / cd;
     if (R.act === 'punch' || R.act === 'swipe') {
       if (u >= (R.act === 'punch' ? .42 : .5) && !R.hitDone) { R.hitDone = true; const fx = Math.sin(R.yaw), fz = Math.cos(R.yaw), ahead = dx * fx + dz * fz;
-        if (d < ROBOT.punchR + .8 && ahead > 0 && Math.abs(P.pos.y - rp.y) < 3 && !P.kd) { P.vel.x += fx * 13; P.vel.z += fz * 13; P.vel.y = Math.max(P.vel.y, 6); P.grounded = false; P.blastT = .4; P.hitT = .55; P.hitN++; P.hitDmg = Math.max(P.hitDmg || 0, 3); shake = Math.max(shake, .35); sfxSet('mhit', .8, .7, .8); sfxSet('clang', .5, .7, .8); }
+        if (d < ROBOT.punchR + .8 && ahead > 0 && Math.abs(P.pos.y - rp.y) < 3 && !P.kd) { P.vel.x += fx * 13; P.vel.z += fz * 13; P.vel.y = Math.max(P.vel.y, 6); P.grounded = false; P.blastT = .4; P.hitT = .55; P.hitKind = 'melee'; /* (SHIELD) a punch is melee: it goes through */ P.hitN++; P.hitDmg = Math.max(P.hitDmg || 0, 3); shake = Math.max(shake, .35); sfxSet('mhit', .8, .7, .8); sfxSet('clang', .5, .7, .8); }
         else sfxSet('whoosh', .55, .55, .7); robotCrush(R, rp.x + Math.sin(R.yaw) * 2.6, rp.z + Math.cos(R.yaw) * 2.6, 1.4); }
       if (u > .92) { R.act = null; R.hitDone = false; } }
     else if (R.act === 'jump') { // the LEAP: it flies the arc at her (the clip rises + drops), and lands in a crushing SLAM
@@ -787,7 +788,7 @@ function updateRobots(dt) {
       rp.y = damp(rp.y, groundUnder(rp.x, rp.z, rp.y + 3), 14, dt); // (the clip carries the rise + fall)
       if (u >= k1 && !R.hitDone) { R.hitDone = true; const p = rp.clone().setY(rp.y + .4); robotCrush(R, rp.x, rp.z, 2.6);
         explode(p, 2.6, 1, 1, false, 'boom', 'robot'); shake = Math.max(shake, .5); sfxSet('slam', .8, .6, .7);
-        if (Math.hypot(P.pos.x - rp.x, P.pos.z - rp.z) < 4.5 && !P.kd) { const k = P.pos.clone().sub(rp).setY(0).normalize(); P.vel.x += k.x * 11; P.vel.z += k.z * 11; P.vel.y = Math.max(P.vel.y, 7); P.grounded = false; P.blastT = .4; P.hitT = .55; P.hitN++; P.hitDmg = Math.max(P.hitDmg || 0, 3); } }
+        if (Math.hypot(P.pos.x - rp.x, P.pos.z - rp.z) < 4.5 && !P.kd) { const k = P.pos.clone().sub(rp).setY(0).normalize(); P.vel.x += k.x * 11; P.vel.z += k.z * 11; P.vel.y = Math.max(P.vel.y, 7); P.grounded = false; P.blastT = .4; P.hitT = .55; P.hitKind = 'melee'; P.hitN++; P.hitDmg = Math.max(P.hitDmg || 0, 3); } }
       if (u > Math.min(.95, (ROBOANIM.jk ? ROBOANIM.jk[1] : .55) + .12)) { R.act = null; R.hitDone = false; } }
     else if (R.act === 'laser') { R.at += dt; const t = R.at, eye = R.eye.getWorldPosition(new THREE.Vector3());
       // (build 125, his: "I don't love his laser eye... just straight lines") THE PLASMA VOLLEY: the eye CHARGES (it flares, sparks are drawn into it), then

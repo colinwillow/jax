@@ -56,6 +56,7 @@ const _flipPv = new THREE.Vector3(), _flipR = new THREE.Vector3(), _flipQ = new 
 const SELW = { zoom: (() => { try { const v = parseFloat(localStorage.getItem('jax.tzoom')); return isFinite(v) ? v : 1.25; } catch (e) { return 1.25; } })() /* (build 767, his: 'make the characters on the start screen bigger -- a lot of negative space above her head'): 1.25x closer, perf LOOK > TITLE HERO SIZE */, camH: .95, camP: 2, feet: [.64, .8], wFov: 40, back: 4.8, x: -.5, pBack: 7.9, pFov: 34, pFeet: .62, pitch: 8 * Math.PI / 180, lookY: .9 }; // (build 208) the wide title framing: camera distance / height, look height, her place across the screen (ndc)
 try { const t = JSON.parse(localStorage.getItem('jax.tcam') || '{}'); if (isFinite(t.h)) SELW.camH = t.h; if (isFinite(t.p)) SELW.camP = t.p; } catch (e) {} // (474) his own dial (perf panel TITLE CAM)
 function update(dt) {
+  try { if (typeof shPre === 'function') shPre(); } catch (e) {} /* (12e HOLD SHIELD) her velocity before any hit this frame */
   readInput();
   try { if (typeof arPre === 'function') arPre(); } catch (e) {} /* (09h) RELOAD TAP: ANYWHERE -- a tap during the reload sweep is the attempt, not a jump */
   if (WARMUP.hold && !selecting) { player.grace = Math.max(player.grace || 0, .5); } /* (1059) behind the warm-up: no damage */

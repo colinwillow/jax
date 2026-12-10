@@ -80,3 +80,78 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const save = () =>
   const cp = document.createElement('button'), lcp = () => cp.textContent = 'SHIELD CAP TO HEALTH: ' + (EN.cap ? 'ON (the shield bar refills to the health mark)' : 'OFF (it spans the whole track)'); lcp(); cp.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); EN.cap = !EN.cap; EN.shown = -1; lcp(); save(); }); perfRow('PLAYER & MOVES', cp);
   const m = document.createElement('button'), lm = () => m.textContent = 'MELEE BREAKS SHIELD: ' + (EN.melee ? 'ON (a blow drains it + lands in full)' : 'OFF (the shield takes melee too)'); lm(); m.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); EN.melee = !EN.melee; lm(); save(); }); perfRow('PLAYER & MOVES', m);
   if (window.JAX) window.JAX.energy = window.JAX.shield = { EN, hit: (d, k = 'bullet') => { const P = player; P.hitKind = k; P.hitN = (P.hitN || 0) + 1; P.hitDmg = d; P.netHit = 1; P.grace = 0; }, me: () => ({ en: +EN.me.toFixed(2), hp: player.hp, grace: +(player.grace || 0).toFixed(2) }), over: () => pwOn('shield') }; }, 0);
+
+// ---------------------------------------------------------------- THE HOLD SHIELD (his design, Dec 10). INPUT: the RIGHT stick pressed and HELD STILL (not pulled to shoot, not down to
+// charge, not swiped) for SHD.raiseT s = the shield UP (.22 s: a press under 220 ms is still the JUMP tap, 06 onUp, so a tap never raises it and a shield hold never
+// ends in a jump); lift = down. Standing or running (the left stick moves her). FIRE / melee / the slam charge / a throw = it DISSIPATES at once (back on the
+// next still hold). A still hold beside something to interact with (a world gun LOAD.near, the bike, the jet, a loot crate) stays the INTERACT.
+// BLOCKS every projectile + blast hit on her (04 hpTick: before ENERGY / health -- 0 damage, the hit's knockback + a fresh knockdown cancelled); NOT melee
+// (hitKind 'melee': bots, versus, the robots' punches) -- melee > shield > guns. ITS OWN METER (SHD.cur of SHD.max; the 12e ENERGY bar is a separate passive
+// layer that only sees what the shield lets through): each block drains the hit's damage; at 0 it BREAKS (shards + a glassy crack, SHD.breakCd s before it
+// can rise again); SHD.delay s after the last hit it refills at SHD.rate /s (x2 while lowered). LOOK: a hologram SHELL = her own skinned meshes again on the
+// same skeleton, pushed out along the normals, one shared additive fresnel + scanline material (cyan -> magenta -> red flicker as it drains); RAISE = a reveal
+// sweep from her BACK round to the front (+ a burst off her back) over SHD.inT s, LOWER the reverse; each block = a RIPPLE ring spreading over the shell from
+// the hit side (4 slots) + a deflect spark + a 'thwum'. HUD: a thin meter under the health bar. Perf PLAYER & MOVES: HOLD SHIELD, + MAX / REGEN DELAY / REGEN
+// RATE / BREAK COOLDOWN.
+const SHD = { on: (() => { try { return localStorage.getItem('jax.hshield') !== '0'; } catch (e) { return true; } })(), max: 8, delay: 2, rate: 3, breakCd: 1.5, raiseT: .22, inT: .25, push: .045,
+  up: false, k: 0, cur: 8, holdT: 0, lock: false, breakT: 0, hitT: -99, blocks: 0, breaks: 0, shells: [], built: null, mat: null, slot: 0, vel: new THREE.Vector3(), kd0: null, bar: null };
+try { const g = k => parseFloat(localStorage.getItem('jax.hshield.' + k)); for (const k of ['max', 'delay', 'rate', 'breakCd']) { const v = g(k); if (v > 0) SHD[k] = v; } SHD.cur = SHD.max; } catch (e) {}
+function shdMat() { if (SHD.mat) return SHD.mat; const U = { uT: { value: 0 }, uK: { value: 0 }, uRev: { value: 0 }, uPush: { value: SHD.push }, uCol: { value: new THREE.Color(.35, 1.6, 2.1) },
+    uHit: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] }, uHitT: { value: [-9, -9, -9, -9] } };
+  const m = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+  m.onBeforeCompile = sh => { Object.assign(sh.uniforms, U);
+    sh.vertexShader = 'uniform float uPush; varying vec3 vWP; varying vec3 vWN; varying float vZ;\n' + sh.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n  transformed += normalize(objectNormal) * uPush; vZ = transformed.z;')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n  vWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);');
+    sh.fragmentShader = 'uniform float uT, uK, uRev; uniform vec3 uCol; uniform vec3 uHit[4]; uniform float uHitT[4]; varying vec3 vWP; varying vec3 vWN; varying float vZ;\n' + sh.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>
+      float fr = pow(1.0 - abs(dot(normalize(vWN), normalize(cameraPosition - vWP))), 2.2);
+      float scan = .5 + .5 * sin(vWP.y * 70.0 - uT * 7.0);
+      float ring = 0.0; for (int i = 0; i < 4; i++) { float a = uT - uHitT[i]; if (a > 0.0 && a < .7) { float d = distance(vWP, uHit[i]), r = a * 2.6; ring += exp(-pow((d - r) * 11.0, 2.0)) * (1.0 - a / .7); } }
+      float edge = mix(-.45, .55, uRev), vis = 1.0 - smoothstep(edge - .05, edge, vZ), band = exp(-pow((vZ - edge) * 18.0, 2.0)) * step(.001, uRev) * step(uRev, .999);
+      gl_FragColor = vec4(uCol * (.04 + fr * 1.0 + scan * .06 + ring * 2.2) * vis * uK + uCol * band * 1.6 * uK, 1.0);`); };
+  m.customProgramCacheKey = () => 'hshield1'; m.userData.U = U; SHD.mat = m; return m; }
+function shdBuild() { const rc = RECS[charId]; if (!rc || !model) return false; if (SHD.built === rc.scene) return true;
+  for (const s of SHD.shells) s.parent && s.parent.remove(s); SHD.shells = []; const mat = shdMat();
+  rc.scene.traverse(o => { if (!o.isSkinnedMesh || !o.visible || o.userData.shdShell) return; const s = new THREE.SkinnedMesh(o.geometry, mat); s.bind(o.skeleton, o.bindMatrix); s.position.copy(o.position); s.quaternion.copy(o.quaternion); s.scale.copy(o.scale);
+    s.frustumCulled = false; s.renderOrder = 8; s.userData.shdShell = true; s.userData.noLook = true; s.visible = false; o.parent.add(s); SHD.shells.push(s); });
+  SHD.built = rc.scene; SHD.warm = 2; return true; }   /* warm: shown at uK 0 for two frames = the program compiles now, not mid-fight */
+function shdNear() { return !!((typeof LOAD !== 'undefined' && LOAD.near) || (typeof BIKE !== 'undefined' && BIKE.near) || (typeof JETV !== 'undefined' && JETV.near) || (typeof LCR !== 'undefined' && LCR.near)); }
+function shdBack(out) { const P = player, f = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)); (spine2 || model).getWorldPosition(out); return out.addScaledVector(f, -.22); }
+function shdBreak() { const P = player; SHD.up = false; SHD.cur = 0; SHD.breakT = SHD.breakCd; SHD.lock = true; SHD.breaks++; SHD.k = 0;
+  try { const c = shdBack(new THREE.Vector3()).addScaledVector(new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)), .25); for (let q = 0; q < 26; q++) spark(c, new THREE.Vector3(rand(-4, 4), rand(-1, 4), rand(-4, 4)), rand(.35, .6), rand(.08, .16), 8 + Math.floor(rand(0, 4)), [.9, 2, 2.4], { drag: 2 });
+    sfxSet('imp_glass', .7, .85, 1); sfxSet('imp_glass', .4, 1.4, 1.6); haptic(30); } catch (e) {} }
+/* (04 hpTick) a hit on her this frame: the shield takes it (true) or not */
+function shBlock(P) { if (!SHD.up || SHD.k < .5 || SHD.cur <= 0 || P.hitKind === 'melee') return false; const dmg = Math.max(1, P.hitDmg || 1);
+  const kick = new THREE.Vector3().subVectors(P.vel, SHD.vel); P.vel.copy(SHD.vel); if (P.kd && P.kd !== SHD.kd0) P.kd = null;   /* its knockback + a fresh knockdown, cancelled */
+  const from = kick.lengthSq() > .01 ? kick.normalize().negate() : new THREE.Vector3(rand(-1, 1), 0, rand(-1, 1)).normalize();
+  const at = new THREE.Vector3(P.pos.x, P.pos.y + 1.1, P.pos.z).addScaledVector(from, .35); const U = SHD.mat && SHD.mat.userData.U;
+  if (U) { const i = SHD.slot++ % 4; U.uHit.value[i].copy(at); U.uHitT.value[i] = U.uT.value; }
+  try { for (let q = 0; q < 8; q++) spark(at, from.clone().multiplyScalar(rand(3, 6)).add(new THREE.Vector3(rand(-2, 2), rand(0, 3), rand(-2, 2))), rand(.15, .3), rand(.05, .1), 8, [.8, 1.9, 2.4], { drag: 3 }); sfxSet('imp_metal', .38, .5, .58); haptic(12); } catch (e) {}
+  SHD.cur -= dmg; SHD.hitT = clock; SHD.blocks++; if (SHD.cur <= 0) shdBreak(); return true; }
+function shPre() { const P = player; SHD.vel.copy(P.vel); SHD.kd0 = P.kd; }   /* (10 update, at its top) her velocity before anything hits her this frame */
+function shTick(dt) { const P = player, R = pads.R; if (!SHD.on || selecting || !model) { SHD.up = false; SHD.k = 0; for (const s of SHD.shells) s.visible = false; shdBar(); return; }
+  shdBuild(); SHD.breakT = Math.max(0, SHD.breakT - dt);
+  const busy = input.firing || input.aiming || !!P.mel || (P.swingT < .3) || (typeof RKT !== 'undefined' && RKT.c > 0) || (typeof QN !== 'undefined' && QN.held) || P.throwT < .3 || P.kd || P.down;
+  const still = R.id !== null && (R.max || 0) < .3 && Math.hypot(R.x, R.y) < .2;   /* (06: past .25 the classic stick already aims) */
+  if (R.id === null) SHD.lock = SHD.breakT > 0; if (busy && SHD.up) { SHD.up = false; SHD.lock = true; try { sfxSet('whoosh', .2, 1.6, 1.8); } catch (e) {} }   /* fire / melee / charge / throw: it dissipates */
+  SHD.holdT = still && !busy && !shdNear() && !SHD.lock && SHD.breakT <= 0 && SHD.cur > .5 ? SHD.holdT + dt : 0;
+  if (!SHD.up && SHD.holdT >= SHD.raiseT) { SHD.up = true; try { const b = shdBack(new THREE.Vector3()); for (let q = 0; q < 14; q++) spark(b, new THREE.Vector3(rand(-1.5, 1.5) - Math.sin(P.yaw) * 2, rand(.5, 3), rand(-1.5, 1.5) - Math.cos(P.yaw) * 2), rand(.3, .5), rand(.05, .1), 8, [.7, 1.9, 2.4], { drag: 2 }); sfxSet('plasma', .28, 1.5, 1.6); } catch (e) {} }
+  if (SHD.up && (R.id === null || !still)) SHD.up = false;
+  // the meter: refills SHD.delay s after the last hit (x2 while lowered)
+  if (clock - SHD.hitT > SHD.delay && SHD.breakT <= 0) SHD.cur = Math.min(SHD.max, SHD.cur + SHD.rate * (SHD.up ? 1 : 2) * dt);
+  SHD.k = clamp(SHD.k + (SHD.up ? 1 : -1) * dt / SHD.inT, 0, 1);
+  const U = SHD.mat && SHD.mat.userData.U, show = SHD.k > .001 || SHD.warm > 0; if (SHD.warm > 0) SHD.warm--;
+  for (const s of SHD.shells) s.visible = show;
+  if (U) { U.uT.value = clock; U.uRev.value = SHD.k; const f = SHD.cur / SHD.max, fl = f < .2 ? (.6 + .4 * Math.sin(clock * 40)) : 1;
+    if (f > .45) U.uCol.value.setRGB(.35 + (1 - f) * 2, 1.6 - (1 - f) * 1.6, 2.1); else U.uCol.value.setRGB(1.9 * fl, (.25 + f) * .5 * fl, (f > .2 ? 1.6 : .3) * fl);
+    U.uK.value = SHD.warm > 0 && SHD.k < .001 ? 0 : Math.min(1, SHD.k * 1.4) * (.55 + .45 * Math.sin(clock * 5) * .3 + .45); }
+  shdBar(); }
+function shdBar() { if (!SHD.bar) { const b = document.createElement('div'); b.id = 'hshieldbar'; b.style.cssText = 'position:fixed;height:4px;border-radius:2px;background:rgba(0,0,0,.45);z-index:6;pointer-events:none;overflow:hidden;display:none';
+    b.innerHTML = '<i style="display:block;height:100%;width:100%;background:#7ff4ff;transform-origin:0 50%"></i>'; document.body.appendChild(b); SHD.bar = b; }
+  const show = SHD.on && !selecting && (SHD.up || SHD.cur < SHD.max - .01 || SHD.breakT > 0); SHD.bar.style.display = show ? 'block' : 'none'; if (!show) return;
+  const h = document.getElementById('hp'); if (h) { const r = h.getBoundingClientRect(); SHD.bar.style.left = r.left + 'px'; SHD.bar.style.top = (r.bottom + 4) + 'px'; SHD.bar.style.width = Math.max(60, r.width) + 'px'; }
+  const f = SHD.cur / SHD.max, i = SHD.bar.firstChild; i.style.transform = 'scaleX(' + f.toFixed(3) + ')'; i.style.background = SHD.breakT > 0 ? '#ff3a4a' : f > .45 ? '#7ff4ff' : f > .2 ? '#ff4ad8' : '#ff3a4a'; }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'HOLD SHIELD: ' + (SHD.on ? 'ON (right stick held still)' : 'OFF'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SHD.on = !SHD.on; try { localStorage.setItem('jax.hshield', SHD.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b);
+  if (typeof perfStep === 'function') for (const [k, lbl, st, lo, hi] of [['max', 'HOLD SHIELD MAX (damage it takes)', 1, 2, 30], ['delay', 'HOLD SHIELD REGEN DELAY (s)', .25, .25, 8], ['rate', 'HOLD SHIELD REGEN RATE (/s)', .5, .5, 15], ['breakCd', 'HOLD SHIELD BREAK COOLDOWN (s)', .25, .25, 6]])
+    perfStep(lbl, () => SHD[k], v => { SHD[k] = v; if (k === 'max') SHD.cur = Math.min(SHD.cur, v); try { localStorage.setItem('jax.hshield.' + k, v); } catch (e) {} }, st, lo, hi, v => (+v).toFixed(2).replace(/\.?0+$/, ''));
+  if (window.JAX) window.JAX.hshield = { SHD, block: shBlock }; }, 0);
