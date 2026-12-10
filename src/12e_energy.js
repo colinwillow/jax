@@ -120,14 +120,17 @@ function shdBreak() { const P = player; SHD.up = false; SHD.cur = 0; SHD.breakT 
   try { const c = shdBack(new THREE.Vector3()).addScaledVector(new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)), .25); for (let q = 0; q < 26; q++) spark(c, new THREE.Vector3(rand(-4, 4), rand(-1, 4), rand(-4, 4)), rand(.35, .6), rand(.08, .16), 8 + Math.floor(rand(0, 4)), [.9, 2, 2.4], { drag: 2 });
     sfxSet('imp_glass', .7, .85, 1); sfxSet('imp_glass', .4, 1.4, 1.6); haptic(30); } catch (e) {} }
 /* (04 hpTick) a hit on her this frame: the shield takes it (true) or not */
-function shBlock(P) { if (!SHD.up || SHD.k < .5 || SHD.cur <= 0 || P.hitKind === 'melee') return false; const dmg = Math.max(1, P.hitDmg || 1);
-  const kick = new THREE.Vector3().subVectors(P.vel, SHD.vel); P.vel.copy(SHD.vel); if (P.kd && P.kd !== SHD.kd0) P.kd = null;   /* its knockback + a fresh knockdown, cancelled */
+/* (his, on 1491: 'when I got hit I still did a reaction') shWouldBlock: the same rule, asked by every hit reaction BEFORE the damage step (12b pfbHurt: the grunt /
+   red vignette / arc / shake; 08 animate: the hithead flinch). Blocks from the moment it is UP (was: from half-revealed, ~.35 s after the press) */
+function shWouldBlock(P) { return SHD.on && SHD.up && SHD.cur > 0 && P.hitKind !== 'melee'; }
+function shBlock(P) { if (!shWouldBlock(P)) return false; const dmg = Math.max(1, P.hitDmg || 1);
+  const kick = new THREE.Vector3().subVectors(P.vel, SHD.vel); P.vel.copy(SHD.vel); if (P.kd && P.kd !== SHD.kd0) P.kd = null; P.hitT = 0; P.blastT = 0; P.shBlockedN = P.hitN || 0; if (typeof shake !== 'undefined') shake = Math.min(shake, SHD.shake0 + .02);   /* no flinch / blast state / shake from it */   /* its knockback + a fresh knockdown, cancelled */
   const from = kick.lengthSq() > .01 ? kick.normalize().negate() : new THREE.Vector3(rand(-1, 1), 0, rand(-1, 1)).normalize();
   const at = new THREE.Vector3(P.pos.x, P.pos.y + 1.1, P.pos.z).addScaledVector(from, .35); const U = SHD.mat && SHD.mat.userData.U;
   if (U) { const i = SHD.slot++ % 4; U.uHit.value[i].copy(at); U.uHitT.value[i] = U.uT.value; }
   try { for (let q = 0; q < 8; q++) spark(at, from.clone().multiplyScalar(rand(3, 6)).add(new THREE.Vector3(rand(-2, 2), rand(0, 3), rand(-2, 2))), rand(.15, .3), rand(.05, .1), 8, [.8, 1.9, 2.4], { drag: 3 }); sfxSet('imp_metal', .38, .5, .58); haptic(12); } catch (e) {}
   SHD.cur -= dmg; SHD.hitT = clock; SHD.blocks++; if (SHD.cur <= 0) shdBreak(); return true; }
-function shPre() { const P = player; SHD.vel.copy(P.vel); SHD.kd0 = P.kd; }   /* (10 update, at its top) her velocity before anything hits her this frame */
+function shPre() { const P = player; SHD.vel.copy(P.vel); SHD.kd0 = P.kd; SHD.shake0 = typeof shake !== 'undefined' ? shake : 0; }   /* (10 update, at its top) her velocity before anything hits her this frame */
 function shTick(dt) { const P = player, R = pads.R; if (!SHD.on || selecting || !model) { SHD.up = false; SHD.k = 0; for (const s of SHD.shells) s.visible = false; shdBar(); return; }
   shdBuild(); SHD.breakT = Math.max(0, SHD.breakT - dt);
   const busy = input.firing || input.aiming || !!P.mel || (P.swingT < .3) || (typeof RKT !== 'undefined' && RKT.c > 0) || (typeof QN !== 'undefined' && QN.held) || P.throwT < .3 || P.kd || P.down;
@@ -155,3 +158,32 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
   if (typeof perfStep === 'function') for (const [k, lbl, st, lo, hi] of [['max', 'HOLD SHIELD MAX (damage it takes)', 1, 2, 30], ['delay', 'HOLD SHIELD REGEN DELAY (s)', .25, .25, 8], ['rate', 'HOLD SHIELD REGEN RATE (/s)', .5, .5, 15], ['breakCd', 'HOLD SHIELD BREAK COOLDOWN (s)', .25, .25, 6]])
     perfStep(lbl, () => SHD[k], v => { SHD[k] = v; if (k === 'max') SHD.cur = Math.min(SHD.cur, v); try { localStorage.setItem('jax.hshield.' + k, v); } catch (e) {} }, st, lo, hi, v => (+v).toFixed(2).replace(/\.?0+$/, ''));
   if (window.JAX) window.JAX.hshield = { SHD, block: shBlock }; }, 0);
+
+// (his, on 1491: 'she should have a specific pose ... if she's just stationary ... like she's using the force') THE SHIELD POSE: shield up + standing still (under
+// SHP.still m/s on the ground) = an arm + chest layer over her idle, blended in / out over ~.2 s: the OFF (left) hand pushed out in front of her chest, fingers
+// UP (the palm toward her facing -- 'holding back a force'), fingers a little spread; the gun arm drawn back and low; the chest leaned a touch forward.
+// Targets well out from the torso (the arm-clearance rule). Bone-name based (wrBones + the hand's finger roots): every hero. Moving = her run, as before.
+// Perf PLAYER & MOVES: SHIELD POSE ON / OFF.
+const SHP = { on: (() => { try { return localStorage.getItem('jax.shpose') !== '0'; } catch (e) { return true; } })(), k: 0, still: .6, rate: 11, push: .5, lean: .12, spread: .14 };
+const _shA = new THREE.Vector3(), _shB = new THREE.Vector3(), _shF = new THREE.Vector3(), _shR = new THREE.Vector3(), _shU = new THREE.Vector3(0, 1, 0), _shQ = new THREE.Quaternion();
+function shFingers(rc) { if (rc.shFg !== undefined) return rc.shFg; const F = []; rc.scene.traverse(o => { if (o.isBone && /LeftHand(Index|Middle|Ring|Pinky)1$/.test(o.name)) F.push(o); }); rc.shFg = F; return F; }
+function shPose(dt) { const P = player, B = typeof wrBones === 'function' && wrBones(); if (!B || !model) return;
+  const want = SHP.on && SHD.on && SHD.up && P.grounded && Math.hypot(P.vel.x, P.vel.z) < SHP.still && !P.kd ? 1 : 0; SHP.k = damp(SHP.k, want, SHP.rate, dt); if (SHP.k < .003) { SHP.k = 0; return; }
+  const k = SHP.k * SHP.k * (3 - 2 * SHP.k), yaw = P.visYaw ?? P.yaw; _shF.set(Math.sin(yaw), 0, Math.cos(yaw)); _shR.set(-_shF.z, 0, _shF.x); model.updateMatrixWorld(true);
+  const ch = (spine2 || B.Hips).getWorldPosition(_shA);
+  if (spine2) { _shQ.setFromAxisAngle(_shR, -SHP.lean * k); stabRot(spine2, _shQ); }   /* braced: the chest a touch forward */
+  // the OFF hand: out in front of the chest, a little to her left, fingers up
+  _shB.copy(ch).addScaledVector(_shF, SHP.push).addScaledVector(_shR, -.12).addScaledVector(_shU, .02); const pole = new THREE.Vector3().copy(_shR).multiplyScalar(-.7).addScaledVector(_shU, -.6);
+  wrLimb(B.LeftArm, B.LeftForeArm, B.LeftHand, _shB, pole, k);
+  { const rc = RECS[charId], F = rc ? shFingers(rc) : []; const mid = F.find(b => /Middle1$/.test(b.name)) || F[0];
+    if (mid) { const up = new THREE.Vector3().copy(_shU).addScaledVector(_shF, .25).normalize(); wrAim(B.LeftHand, mid, up, k); }   /* fingers UP: the palm faces forward */
+    F.forEach((b, i) => { const s = (i - 1.5) * SHP.spread * k; if (Math.abs(s) > 1e-4) { _shQ.setFromAxisAngle(_shF, s); stabRot(b, _shQ); } }); }   /* spread */
+  // the GUN arm: drawn back + low, clear of her side
+  _shB.copy(B.Hips.getWorldPosition(new THREE.Vector3())).addScaledVector(_shR, .3).addScaledVector(_shF, -.12).addScaledVector(_shU, .05);
+  wrLimb(B.RightArm, B.RightForeArm, B.RightHand, _shB, new THREE.Vector3().copy(_shR).multiplyScalar(.5).addScaledVector(_shF, -.6), k * .8); }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'SHIELD POSE: ' + (SHP.on ? 'ON (standing: a force-push hold)' : 'OFF'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SHP.on = !SHP.on; try { localStorage.setItem('jax.shpose', SHP.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b);
+  /* the DEBUG CHIP: the shield's state, so it can be read on the phone */
+  if (typeof fpsChip === 'function') fpsChip = (fc => function (fps, worst, more) { const st = !SHD.on ? '' : 'SHD ' + (SHD.breakT > 0 ? 'BROKEN ' + SHD.breakT.toFixed(1) + 's' : SHD.up ? 'UP' : SHD.holdT > 0 ? 'RAISING' : 'down') + ' ' + Math.round(SHD.cur / SHD.max * 100) + '% b' + SHD.blocks;
+    return fc.call(this, fps, worst, st ? (more ? more + ' · ' : '') + st : more); })(fpsChip);
+  if (window.JAX) window.JAX.shpose = SHP; }, 0);

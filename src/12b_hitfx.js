@@ -111,7 +111,7 @@ function pfbRespawn(P) { pfbDim.style.opacity = 0; sfxReadyGo(); /* the READY...
 function pfbTick(dt) { const P = player, now = performance.now();
   if (selecting) { if (PFB.phase) { PFB.phase = ''; pfbCard.style.opacity = 0; pfbDim.style.opacity = 0; } pfbVig.style.opacity = 0; pfbDesat.style.opacity = 0; PFB.seen = null; return; }
   const n = P.hitN || 0; if (PFB.seen == null) PFB.seen = n; const hp = P.hp ?? HP.max;
-  if (n > PFB.seen && !P.down) pfbHurt(P, Math.max(0, (PFB.hp ?? hp) - hp)); PFB.seen = n;
+  if (n > PFB.seen && !P.down && !((P.shBlockedN || 0) >= n) && !(typeof shWouldBlock === 'function' && shWouldBlock(P))) pfbHurt(P, Math.max(0, (PFB.hp ?? hp) - hp)); PFB.seen = n; /* (12e HOLD SHIELD) a blocked hit: no grunt / vignette / arc / shake */
   const isDown = P.down > 0; if (isDown && !PFB.wasDown) pfbDeath(); if (!isDown && PFB.wasDown) pfbRespawn(P); PFB.wasDown = isDown;
   PFB.hp = hp; PFB.pvx = P.vel.x; PFB.pvz = P.vel.z;
   // READY... GO!
