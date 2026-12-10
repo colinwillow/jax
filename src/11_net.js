@@ -128,7 +128,7 @@ function netBoomFx(m) { const p = new THREE.Vector3(...m.p); NET.replay = 1; NET
 function visIntended(s, ko) { if (s.userData.sppV !== undefined) return s.userData.sppV; if (ko.has(s) || NETDH.hid.has(s)) return true; return s.visible; }
 function cloneVis(src, clone) { const S = [], C = []; src.traverse(o => S.push(o)); clone.traverse(o => C.push(o)); if (S.length !== C.length) return false; const ko = new Set(NET.koHid || []);
   for (let i = 0; i < S.length; i++) { const s = S[i], c = C[i]; c.visible = visIntended(s, ko); delete c.userData.sppV; delete c.userData.bcOut; if (c.userData.bcL !== undefined) { c.layers.mask = c.userData.bcL; delete c.userData.bcL; } } return true; }
-function netPuppet(P) { const rec = RECS[P.c]; if (!rec) { const d = CHARS.find(c => c.id === P.c); if (d && !LOADP[d.id]) loadChar(d).then(r => { if (WARMUP.on) wuHero(r); }).catch(() => {}); return; } /* (860) heroes load on demand now (08 HEROMEM): it draws once loaded */
+function netPuppet(P) { const rec = RECS[P.c]; if (!rec) { const d = CHARS_ALL.find(c => c.id === P.c); if (d && !LOADP[d.id]) loadChar(d).then(r => { if (WARMUP.on) wuHero(r); }).catch(() => {}); return; } /* (860) heroes load on demand now (08 HEROMEM): it draws once loaded */
   if (WARMUP.on && P.c !== charId && !rec.playWarmDone) { wuHero(rec); if (!P.wuW) P.wuW = performance.now(); if (performance.now() - P.wuW < 1000) return; } /* (1077) ...and once WARMED for play (10 wuHero, a mesh a frame): the first bot on screen compiled its whole hero in one frame. (1086) the wait is ONE SECOND at most: then it is drawn unwarmed rather than invisible */
   P.wuW = 0;
   if (P.model) { scene.remove(P.model); P.model = null; P.gear = {}; }

@@ -273,7 +273,16 @@ const CHARS_ALL = [ /* (1371) the FULL list: a hidden hero can still lend its cl
 ]; const ROSTERF = (() => { const ls = k => { try { return localStorage.getItem(k) === '1'; } catch (e) { return false; } }; return { dev: (typeof COS !== 'undefined' && COS.dev) || ls('jax.cosdev'), bb: ls('jax.showbb') }; })();
 /* (1516) the roster is fixed at boot: DEV UNLOCK ALL (dev heroes: BUNNY MIX) and SHOW BUNNY BASIC (perf COSMETICS, jax.showbb, default OFF -- his: 'off the normal roster but switchable back')
    both RELOAD the page when flipped (03f), so the list is rebuilt with them; read straight from storage so the order the parts load in can't drop them */
-const CHARS = CHARS_ALL.filter(c => (c.id === 'bunnybase' ? ROSTERF.bb : !c.hidden) && (!c.dev || ROSTERF.dev));   /* (BUNNY BASE) a dev hero: only with DEV UNLOCK ALL */
+/* (1579, his: SKINS = VARIANT MODELS OF ONE HERO) a skin can be a whole other model of the same hero: the roster shows ONE card per hero (the LEAD), the skin arrows
+   flip through the lead's texture skins + every variant model (08 hvarList / hvarPick). The chosen variant (jax.var.<lead>) is what is shown + loads into play.
+   Perf PLAYER & MOVES: HERO VARIANTS ON / OFF (jax.hvar, a reload; OFF = the old roster, each a hero of its own) */
+const HVAR = { on: (() => { try { return localStorage.getItem('jax.hvar') !== '0'; } catch (e) { return true; } })(),
+  g: { cyanb: ['cyanb', 'cyanrobe', 'cyber2', 'cyberx', 'cyber', 'cyber3', 'cyan'], bunny: ['bunny', 'bunnybase', 'bunnymix'], pink: ['pink', 'pink2'] }, lead: {} };
+if (HVAR.on) for (const L in HVAR.g) for (const v of HVAR.g[L]) HVAR.lead[v] = L;
+function hvarDefs(lead) { return (HVAR.on && HVAR.g[lead] || [lead]).map(id => CHARS_ALL.find(c => c.id === id)).filter(c => c && (!c.dev || ROSTERF.dev)); } /* a dev variant (BUNNY MIX): only with DEV UNLOCK ALL */
+function hvarCur(lead) { if (lead && lead.id) lead = lead.id; const L = hvarDefs(lead); let v = null; try { v = localStorage.getItem('jax.var.' + lead); } catch (e) {} return L.find(c => c.id === v) || L[0] || CHARS_ALL.find(c => c.id === lead); }
+function hvarLeadOf(id) { return HVAR.lead[id] || id; }
+const CHARS = CHARS_ALL.filter(c => (HVAR.lead[c.id] ? HVAR.lead[c.id] === c.id : (c.id === 'bunnybase' ? ROSTERF.bb : !c.hidden)) && (!c.dev || ROSTERF.dev));   /* (BUNNY BASE) a dev hero: only with DEV UNLOCK ALL */
 // RETARGET (build 628): clips authored on one mixamorig skeleton played on another. Per bone, with R = the rest WORLD (model-space) rotation:
 // the target's world rotation follows the source's world delta from rest -- Wt = Ws * Rs^-1 * Rt -- which, through the chain, is a purely LOCAL
 // per-key map: Lt = (Rtp^-1 * Rsp) * Ls * (Rs^-1 * Rt) (p = parent). No per-frame sampling. Only rotations carry over (the source's bone
@@ -1429,7 +1438,14 @@ setTimeout(() => { if (window.JAX) window.JAX.CLIPLAZY = CLIPLAZY; if (typeof pe
 async function heroClipsFull(rec) { if (!rec || !rec.clipRest) return rec; const f = rec.clipRest; rec.clipRest = null; try { await f(); if (rec.addBuild) rec.addBuild(); if (model === rec.scene) { for (const k in rec.act) if (!act[k]) { act[k] = rec.act[k]; W[k] = rec.W[k]; } } /* (1567) the live hero: useChar copied her clips into act / W before these existed -- the animator only drives those */ CLIPLAZY.full++; } catch (e) { console.warn('hero clips', rec.def && rec.def.id, e); } return rec; }
 /* (1562) HERO LOADS ONE AT A TIME: a landing, the wheel's coasting guess and a preload never parse + set up two heroes at once (each is a GLB parse, an arm
    fit and its clips: the heap's swings) */
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'); b.textContent = 'HERO VARIANTS: ' + (HVAR.on ? 'ON (one card per hero; skins = models)' : 'OFF (old roster)');
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { localStorage.setItem('jax.hvar', HVAR.on ? '0' : '1'); } catch (er) {} b.textContent += ' (reloading)'; setTimeout(() => location.reload(), 250); }); perfRow('PLAYER & MOVES', b); }, 0);
 const HEROQ = { p: Promise.resolve(), busy: 0 };
+/* (1579) the URL the loader really fetches (the KTX2 copy when that is on) -- for the variant byte PREFETCH (HTTP cache only, nothing built) */
+function heroURL(def) { let url = def.file; try { if (TEXFMT.ktx2) { const u = String(url).split('?')[0].replace(/^\.\//, ''); if (TEXFMT.set.has(u)) url = String(url).replace(/\.glb(\?|$)/, '.k2.glb$1'); } } catch (e) {} return url; }
+const HVPRE = { done: new Set() };
+function hvarPrefetch(defs) { for (const d of defs) { if (!d || RECS[d.id] || LOADP[d.id] || HVPRE.done.has(d.id)) continue; HVPRE.done.add(d.id); const u = heroURL(d);
+  HEROQ.p = HEROQ.p.then(() => fetch(u).then(r => r.arrayBuffer()).then(() => {}, () => { HVPRE.done.delete(d.id); })); } } /* one at a time, on the hero queue: never beside a build */
 function loadChar(def) {
   if (LOADP[def.id]) return selecting ? LOADP[def.id] : LOADP[def.id].then(heroClipsFull); /* (1562) outside the title: every clip */
   const src = def.clipsFrom && CHARS_ALL.find(c => c.id === def.clipsFrom);
@@ -1624,7 +1640,7 @@ function useChar(id) {
   if (rec.pick && B.RightHand) { (rec.pick.bone || B.RightHand).add(pick); pick.quaternion.copy(rec.pick.q); pick.scale.copy(rec.pick.s); pick.position.copy(rec.pick.p); }
   swordPivot.quaternion.copy(rec.swordQ || _ID); // (build 151) the blade on the heroine's katana line
   charId = id; try { localStorage.setItem('jax.char', id); } catch (e) {}
-  selName.textContent = rec.def.name;
+  selName.textContent = (selecting && HVAR.lead[id] ? CHARS_ALL.find(c => c.id === HVAR.lead[id]) || rec.def : rec.def).name; /* (1579) a variant shows its HERO's name (+ the hero's name card) */
 }
 
 // ---------------------------------------------------------------- THE SELECT STAGE: its own little sky world (the icon's world)
