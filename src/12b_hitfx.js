@@ -262,5 +262,5 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const save = () =>
 
 // (E) the callout voices are DECODED AHEAD (once the audio context exists), not on the first kill
 (function kfPre() { try { voLoad('ann'); } catch (e) {} const L = ['ann_shatter', 'ann_double', 'ann_triple', 'ann_multi', 'ann_spree', 'ann_revenge', 'ann_first', 'kv_cy', 'kv_pe', 'kv_ye', 'kv_qt', 'kv_xm', 'kv_br'];
-  const go = () => { if (typeof AC === 'undefined' || !AC || typeof sndGet !== 'function') return false; let all = true; for (const k of L) for (const n of (SNDS[k] || [])) if (!sndGet(n)) all = false; return all; };
+  const go = () => { if (typeof AC === 'undefined' || !AC || typeof sndGet !== 'function') return false; let all = true; for (const k of L) for (const n of (SNDS[k] || [])) if (!(typeof sndWarm === 'function' ? sndWarm(n) : sndGet(n))) all = false; return all; };
   const T = setInterval(() => { try { if (go()) clearInterval(T); } catch (e) {} }, 1500); })();
