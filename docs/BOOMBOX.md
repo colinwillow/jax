@@ -350,3 +350,13 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
   - The duplicate 'fps . worst . res' line (ghosted behind the bars) shows on the title only.
 - Fix: a module-order bug while building this. HUDL used LS before LS was declared, which aborted the rest of the module at load. Caught headless (TDZ errors on player / PSEC / gltfLoader) before shipping.
 - Tested with Chromium's safe-area override (CDP Emulation.setSafeAreaInsetsOverride), iPhone 13: portrait (t47 b34), landscape notch-left (l47 b21), notch-right (r47 b21). Overlap 0 between the HUD buttons, nothing outside the safe area. (The debug FPS chip overlapping the bomb in landscape is the debug overlay only.)
+
+## PICKUP LOOK: CONE
+- His note: 'the hologram BOX around them that's always been there, I don't love it -- just the gun floating, a little beam up from the ground, more like a cone, or just some particles'.
+- PICKUP LOOK: CONE (default) hides the gun beacons' holo plinth (05k: base rings + laser lines + wireframe cage + scan plane). Per live beacon it draws instead:
+  - a soft light CONE: narrow at the floor, opening up to hip height, fading at its top, brighter at its rim, a slow scanline climbing it, tinted by the gun's tier colour (05k GB.tierCol);
+  - 8 small rising streaks inside it.
+- No ground disc. The long sky column of the rare guns is kept.
+- PARTICLES ONLY = the streaks alone. OLD BOX = the 05k plinth.
+- Cheap: two InstancedMeshes, one material each, all motion in the shaders. Measured: no new programs with CONE (the OLD box itself compiles its 4 materials when first shown).
+- Power-ups don't use that box (they float as orbs); the crates' risen items are untouched.
