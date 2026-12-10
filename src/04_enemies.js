@@ -1085,7 +1085,11 @@ function spawnWasp(x, z, home) {
   if (!WASPGLB) { if (spawnWasp.q) { spawnWasp.q.push([x, z, home]); return; } spawnWasp.q = [[x, z, home]];
     gltfLoader.load(WASP.file + '?v=' + BUILD, g => { WASPGLB = g; const q = spawnWasp.q; spawnWasp.q = null; for (const a of q) spawnWasp(...a); }, undefined, e => { spawnWasp.q = null; console.warn('wasp', e); }); return; }
   const root = new THREE.Group(), model = skClone(WASPGLB.scene); root.add(model); model.scale.setScalar(WASP.S);
+<<<<<<< Updated upstream
   const B = {}; model.traverse(o => { if (o.isBone) B[o.name] = o; if (o.isMesh) { o.castShadow = true; o.frustumCulled = !!o.isSkinnedMesh === false; /* the rigid wing / claw / blade parts cull; the skinned body keeps drawing */ if (!o.material.userData.wg) { o.material = o.material.clone(); o.material.userData.wg = 1; glowPatch(o.material, { self: 1, kC: 2.2, vC: .45, kM: 1.6, vM: .4 }); waspYellow(o.material); /* (build 590) wasps are YELLOW (05d HIVE_COLORS) */ o.material.emissive = new THREE.Color(0); } } });
+=======
+  const B = {}; model.traverse(o => { if (o.isBone) B[o.name] = o; if (o.isMesh) { o.castShadow = true; o.frustumCulled = !!o.isSkinnedMesh === false; /* the rigid wing / claw / blade parts cull; the skinned body keeps drawing */ if (!o.material.userData.wg) { o.material = o.material.clone(); o.material.userData.wg = 1; glowPatch(o.material, { kC: 2.2, vC: .45, kM: 1.6, vM: .4 }); waspYellow(o.material); /* (build 590) wasps are YELLOW (05d HIVE_COLORS) */ if (typeof facPatch === 'function') facPatch(o.material, 'paint', FAC.kindHue.wasp); /* (1532) the faction patch NOW, not at facSweep's next 1 s tick: the body's program is the same from its first draw (the loader warms exactly it; it compiled twice before) */ o.material.emissive = new THREE.Color(0); } } });
+>>>>>>> Stashed changes
   model.updateMatrixWorld(true); const P = {};
   for (const n of ['wing_up_L', 'wing_up_R', 'wing_lo_L', 'wing_lo_R', 'ant_L', 'ant_R', 'blade_L', 'blade_R', 'claw_L', 'claw_R']) { const o = model.getObjectByName(n); if (!o) continue;
     (n.startsWith('ant') ? B.head : B.thorax).attach(o); P[n] = { o, q: o.quaternion.clone() }; }
