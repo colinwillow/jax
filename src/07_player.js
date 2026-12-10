@@ -250,6 +250,11 @@ const CHARS_ALL = [ /* (1371) the FULL list: a hidden hero can still lend its cl
   // (Dec 10) HAVOC (his models/characters/havoc.glb, commit f0dc76d): the same TRIPO-on-MIXAMO kind as RODEO (54 joints with fingers, no own clips, one 2K
   // WebP map -> 1K at load), onboarded the same way.
   { id: 'havoc', name: 'HAVOC', voice: 'yellow', /* (an armoured heroine: a heroine's voice set until her own lines land) */ file: './models/characters/havoc.glb?v=' + BUILD, clipsFrom: 'cyber', leanFix: 0, poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.5, titleLift: 30, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
+  // (Dec 10) BUG (his models/characters/bug.glb, commit 1e04aa0): the same TRIPO-on-MIXAMO kind (no HeadTop_End), + two ANTENNA chains off the head
+  // (antenna_R -> Joint .. Joint_11 -> tip, antenna_L -> Joint_12 ..) on the sash verlet: stiff springs, little gravity, a tight swing -- they keep their shape
+  // and bob with her motion (chainTune). Onboarded like RODEO / HAVOC.
+  { id: 'bug', name: 'BUG', voice: 'cute', /* (a bee-girl: the small anime voice set until her own lines land) */ file: './models/characters/bug.glb?v=' + BUILD, clipsFrom: 'cyber', leanFix: 0, poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.5, titleLift: 30, ownIdle: true,
+    sashChains: ['antenna_R', 'antenna_L'], chainTune: { k: 9, rootK: 2.2, tipK: .7, gk: .15, maxAng: 35, cap: .9 }, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
   // BUNNY MIX (the SEGMENT SWAP prototype, docs/CUSTOMIZATION.md): BUNNY BASE with BUNNY's robotic RIGHT FOREARM swapped in (tools/fx -> work: segswap.mjs: the base's
   // forearm-R triangles cut by dominant bone, the donor's re-seated into the base's bind space bone by bone, skinned to her skeleton; its own material = 2 draws). DEV hero.
   { id: 'bunnymix', name: 'BUNNY MIX', dev: true, danceArm: [18, 18], /* (1345) BUNNY's measured title spread: the same body */ voice: 'cute', file: './models/characters/bunny_mix.glb?v=' + BUILD, clipsFrom: 'cyber', leanFix: 0, poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.5, titleLift: 30, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
