@@ -1,0 +1,12 @@
+{
+  "_doc": "BUDGETS (crash prevention step 3): the ceilings tools/stress.mjs checks its PEAKS against (headless iPhone 13 emulation, phone defaults). Set with headroom under what crashed his iPhone (~200-230 MB textures, ~500 programs at a restore, ~90 MB decoded audio). Raise one only on purpose, with a reason here.",
+  "texMB": 150,
+  "programs": 650,
+  "geometries": 1400,
+  "heapMB": 220,
+  "audMB": 60,
+  "worstFrameMs": 2500,
+  "framesOver50msPerMin": 40,
+  "contextLosses": 0,
+  "mapAuditMisses": 0
+}
