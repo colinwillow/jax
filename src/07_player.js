@@ -1005,12 +1005,17 @@ renderer.domElement.addEventListener('webglcontextlost', e => { try { GMEM.m.cle
 /* (1414, his 1412 bike freeze: "spike 3191 ms = lookRender ... +126 compiles" right after RESTORING GRAPHICS -- with Bullets and ws in the same frame, so a
    PLAY frame) the staged restore started 300 ms after the context came back, and in between play kept drawing: the first frame compiled every program at
    once. Now the hold + no-draw start the moment it is restored; ctxReload takes the hold over. Perf PERFORMANCE: RESTORE HOLDS AT ONCE (jax.ctxnow). */
-CTXL.now = TRICKS.on && (() => { try { return localStorage.getItem('jax.ctxnow') !== '0'; } catch (e) { return true; } })(); CTXL.pend = false;
+CTXL.now = (() => { try { return localStorage.getItem('jax.ctxnow') !== '0'; } catch (e) { return true; } })(); /* (1471) out of MEMORY TRICKS: it frees nothing -- it only stops play frames drawing (and compiling everything in view at once) in the 300 ms before the restore takes over */ CTXL.pend = false;
 renderer.domElement.addEventListener('webglcontextrestored', () => { /* (1438) three REBUILDS its capabilities on a restore (maxTextureSize back to the GPU's 8192): the cap again, first, or every re-upload is full size -- measured 207 -> 216 -> 232 MB over two losses */ try { if (MEMSAFE.cap) renderer.capabilities.maxTextureSize = Math.min(renderer.capabilities.maxTextureSize, MEMSAFE.cap); } catch (e) {} CTXL.restored++; console.warn('[ctx] restored: re-decoding textures');
   try { if (CTXL.now && !selecting && typeof WARMUP !== 'undefined' && !WARMUP.hold) { CTXL.pend = true; WARMUP.hold = true; WARMUP.noDraw = true; } } catch (e) {}
   setTimeout(() => ctxReload(true), 300); });
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'RESTORE HOLDS AT ONCE: ' + (CTXL.now ? 'ON (no frame drawn before the staged restore)' : 'OFF (300 ms of play frames first)'); lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); CTXL.now = !CTXL.now; lb(); try { localStorage.setItem('jax.ctxnow', CTXL.now ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
+const RSTL = { on: (() => { try { return localStorage.getItem('jax.rstl') !== '0'; } catch (e) { return true; } })(), r: 60, last: 0 };
+const _rsB = new THREE.Box3(), _rsF = new THREE.Frustum(), _rsM = new THREE.Matrix4();
+function rstlNear() { camera.updateMatrixWorld(); _rsF.setFromProjectionMatrix(_rsM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); const C = camera.position, out = [GFROOT];
+  for (const o of scene.children) { if (o === GFROOT || !o.visible || o.isLight) continue; _rsB.setFromObject(o); if (_rsB.isEmpty()) continue; const d = _rsB.distanceToPoint(C);
+    if (d < 12 || (d < RSTL.r && _rsF.intersectsBox(_rsB))) out.push(o); } return out; }
 async function ctxReload(fromLoss) { for (const f of CTXL.envRebuild) try { f(); } catch (e) {} /* the environment lighting FIRST (a render target: lost on every restore; without it she is lit by the sun alone -- black in shade) */
   /* (1307, his: after a restore one 967 ms frame -- lookRender + 165 compiles / uploads at once -- and the hero black until a later restore) after a LOSS
      the game holds (no draw, no input, no damage, bots hold fire, a 'RESTORING GRAPHICS' line) while every texture re-uploads a few ms a frame -- HER maps
@@ -1027,13 +1032,18 @@ async function ctxReload(fromLoss) { for (const f of CTXL.envRebuild) try { f();
       /* both program variants per top-level object, sliced: the canvas one AND the look path's render-target one (linear, no tone map) -- 1307's
          restore compiled only the first and still made ~150 programs in its first real frame */
       if (!WARMUP.rt) WARMUP.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
-      await wuEach([...scene.children], o => { renderer.compile(o, camera, scene); const pv = renderer.getRenderTarget(); renderer.setRenderTarget(WARMUP.rt); try { renderer.compile(o, camera, scene); } finally { renderer.setRenderTarget(pv); } });
+      /* (1471, his 1469 crashes: after a loss the restore compiled ~480 programs -- the staged pass + warmAll (everything shown, un-culled, real renders): one
+         14.8 s frame headless, and what it missed compiled in play in 100+-program frames, right before the SECOND loss) RESTORE LIGHT: only what is NEAR + VISIBLE
+         (top-level sets within RSTL.r m of the camera, in view or round her) plus her + the held gun are compiled, a slice per frame under the hold, for the path
+         play draws with (the look's target when the look is on); no warmAll. Everything else compiles when it first shows. Perf PERFORMANCE: RESTORE LIGHT (jax.rstl). */
+      if (RSTL.on) { const near = rstlNear(); RSTL.last = near.length; await wuEach(near, o => { if (KL.on) { const pv = renderer.getRenderTarget(); renderer.setRenderTarget(WARMUP.rt); try { renderer.compile(o, camera, scene); } finally { renderer.setRenderTarget(pv); } } else renderer.compile(o, camera, scene); }); }
+      else await wuEach([...scene.children], o => { renderer.compile(o, camera, scene); const pv = renderer.getRenderTarget(); renderer.setRenderTarget(WARMUP.rt); try { renderer.compile(o, camera, scene); } finally { renderer.setRenderTarget(pv); } });
       /* (1321: lookRender 1460 ms = +8 compiles on the first ride after a restore) compile() makes no SHADOW-DEPTH programs -- only a real render does: one, into
          the 4 x 4 target, behind the hold (the shadow pass runs whatever the target) */
       /* (1322, his HMG pickup: +6 MeshDepthMaterial programs, 3.5 s, after the restore) the 4 x 4 render only drew what was visible: hidden guns, pickups,
          later spawns never got their shadow-depth programs. The play loader's own warmAll (everything shown + un-culled, real renders, the debris / rain /
          rocket / grenade pools, the render-target variants) runs here instead, behind the hold */
-      await wuFrame(); try { renderer.shadowMap.needsUpdate = true; warmAll(); } catch (e) { console.warn('[ctx] warmAll', e); } } catch (e) { console.warn('[ctx] staged restore', e); }
+      await wuFrame(); try { renderer.shadowMap.needsUpdate = true; if (!RSTL.on) warmAll(); } catch (e) { console.warn('[ctx] warmAll', e); } } catch (e) { console.warn('[ctx] staged restore', e); }
     finally { WARMUP.noDraw = false;
       /* (1322: the first real frame after the hold still compiled ~160 programs -- the look path's own targets) as the play loader does: ~1.5 s of REAL frames
          under the cover (still held: no input, no damage) before play resumes */
