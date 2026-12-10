@@ -329,7 +329,11 @@ function update(dt) {
     muzzle.set(P.pos.x + Math.sin(P.yaw) * .2, P.pos.y + .5, P.pos.z + Math.cos(P.yaw) * .2);
     fireRocket(gravPt(muzzle), gravDir(new THREE.Vector3(0, -1, 0)), DOWN.launch); pads.R.pend = null; if (RF.dsPend > 0) { RF.dsPend = 0; RF.downRelT = performance.now(); } // the held-down shot is not also a pickaxe flick
     P.vel.y = Math.max(P.vel.y, 0) + DOWN.kick;
+  } else if (input.downShot && weapon() === 'homing' && HOMING.downOn && P.fireCd <= 0 && P.rollT <= 0 && !P.kd && model) { /* (Colin, Dec 10: "pressed DOWN to aim down, my character didn't bend down") the triple launcher's DOWN shot, like the RPG's: the body bends over it (downT), the volley leaves straight down (HOMING.downT steers homingAimLine), a lift like the RPG's */
+    HOMING.downT = DOWN.pose + HOMING.n * HOMING.gap + .05; homingFire(P); P.downT = DOWN.pose; pads.R.pend = null; if (RF.dsPend > 0) { RF.dsPend = 0; RF.downRelT = performance.now(); }
+    P.vel.y = Math.max(P.vel.y, 0) + DOWN.kick;
   }
+  HOMING.downT = Math.max(0, (HOMING.downT || 0) - dt);
   P.downT = Math.max(0, (P.downT || 0) - dt);
   try { rktLockTick(dt); } catch (e) { if (!RKT2.err) { RKT2.err = 1; console.warn('rocket lock', e); } } /* (09 ROCKET FIRE: LOCK) */
   const dualL = weapon() === 'dual' && (DUAL.side === 'L' || (DUAL.side === 'A' && DUAL.next === 'L')); // (build 189) which gun fires this shot

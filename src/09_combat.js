@@ -880,6 +880,8 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); RPGR.on = !RPGR.on; try { localStorage.setItem('jax.rpgrest', RPGR.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b);
   { const b2 = document.createElement('button'), l2 = () => b2.textContent = 'LAUNCHER IN THE AIR: ' + (RPGR.airRel ? 'RELEASE (off-hand to the air pose)' : 'OLD (both hands stay on the tube)'); l2();
     b2.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); RPGR.airRel = !RPGR.airRel; try { localStorage.setItem('jax.rpgair', RPGR.airRel ? 'RELEASE' : 'OLD'); } catch (er) {} l2(); }); perfRow('PLAYER & MOVES', b2); if (window.JAX) window.JAX.RPGR = RPGR; }
+  { const b3 = document.createElement('button'), l3 = () => b3.textContent = 'TRIPLE LAUNCHER DOWN SHOT: ' + (HOMING.downOn ? 'ON (bends + fires down; air aim pitches fully)' : 'OLD (none; aim clamped level)'); l3();
+    b3.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HOMING.downOn = !HOMING.downOn; try { localStorage.setItem('jax.homdown', HOMING.downOn ? 'ON' : 'OLD'); } catch (er) {} l3(); }); perfRow('PLAYER & MOVES', b3); }
   if (typeof perfStep === 'function') perfStep('RPG REST NOSE MAX', () => Math.round(RPGR.max * 57.3), x => { RPGR.max = x / 57.3; try { localStorage.setItem('jax.rpgmax', String(x)); } catch (e) {} }, 1, 0, 35, x => x + ' deg');
   if (typeof perfStep === 'function') perfStep('RPG REST BODY TURN', () => Math.round(RPGR.turn * 57.3), x => { RPGR.turn = x / 57.3; try { localStorage.setItem('jax.rpgturn', String(x)); } catch (e) {} }, 5, 0, 80, x => x + ' deg (side-on)'); }, 0);
 function rpgHold(right, fwd) {
@@ -973,7 +975,7 @@ setTimeout(() => { if (window.JAX) window.JAX.barrelW = () => { const wr = handB
 function aimChest() {
   const P = player, wr = handBone(), dt = P.dtLast || .016;
   const on = (P.holdUp || P.downT > 0) && spine2 && wr && !(P.swapT < SWAP.half * 2) && (((weapon() === 'pistol' || weapon() === 'uzi') /* (build 824) the uzi's barrel turned onto her heading too (it pointed 40 deg left) */ && PISTOL.glb && !pick.visible) || P.posedRpg || (isLong() && P.posed && !pick.visible));
-  if (!on) { P.aimFix = damp(P.aimFix || 0, 0, 8, dt); if (DOWNARM.on && weapon() === 'dual' && spine2 && wr && !(P.swapT < SWAP.half * 2)) { aimDown(wr, dt); return; } /* (1453) dual pistols' down shot too */ P.downK = 0; P.downBend = 0; return; }
+  if (!on) { P.aimFix = damp(P.aimFix || 0, 0, 8, dt); if (DOWNARM.on && (weapon() === 'dual' || (isTube() && HOMING.downOn && (P.downT > 0 || (P.downK || 0) > .01))) && spine2 && wr && !(P.swapT < SWAP.half * 2)) { aimDown(wr, dt); return; } /* (1453) dual pistols' down shot too; (Dec 10, Colin: "my character didn't bend down") the LAUNCHERS' down shot too -- in the air she is not in the RPG pose, so the bow (AIMLIM.downTube) never ran for either launcher */ P.downK = 0; P.downBend = 0; return; }
   /* (LONG GUNS, Colin on Bunny's minigun: "it goes from straight to pointing LEFT, like a 90 deg turn") measured: the run's motion swings a two-handed gun up to
      110 deg off her heading each stride -- past the backward-heading guard (cos < 0 -> no correction at all), past the 80 deg clamp, and the rate-14 ease lagged
      each swing. A long gun on her pose: the guard only for a STEEP barrel (its flat length short), up to 150 deg, corrected in two passes every frame, no ease. */
@@ -2505,7 +2507,7 @@ function updateBullets0(dt) { streakTick(dt); slampTick(dt); /* (1297) shot-out 
 // space (off the flat world her pos + the camera are LOCAL while she updates -- the old aim line mixed the two); they launch down the aim line with a
 // small spread, never stray more than HOMING.leash rad off it for the first HOMING.leashT s, lock only targets in FRONT inside HOMING.cone of the aim
 // line, bend toward them at a modest capped rate, detonate on contact with the cube's body (solidAt) or within HOMING.prox of the locked target.
-const HOMING = { n: 4, gap: .08, cd: 1.1, cone: .45, range: 48, spread: .16, v0: 14, vMax: 26, acc: 18, turn0: 1.6, turnK: 2.4, turnMax: 4.5, wob: 4, wobF: 13,
+const HOMING = { downOn: (() => { try { return localStorage.getItem('jax.homdown') !== 'OLD'; } catch (e) { return true; } })(), downT: 0, n: 4, gap: .08, cd: 1.1, cone: .45, range: 48, spread: .16, v0: 14, vMax: 26, acc: 18, turn0: 1.6, turnK: 2.4, turnMax: 4.5, wob: 4, wobF: 13,
   leash: 1.1, leashT: .35, prox: 1.1, life: 4.5, R: 1.55, power: .7, queue: [], rings: [] };
 { const pm = new THREE.MeshStandardMaterial({ color: 0x3a3e46, roughness: .5, metalness: .6 }), tip = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, .7, .25), toneMapped: false });
   const pod = new THREE.Group(); pod.add(new THREE.Mesh(new THREE.BoxGeometry(.2, .14, .42), pm)); pod.position.set(0, .17, .05);
@@ -2516,7 +2518,7 @@ const HOMING = { n: 4, gap: .08, cd: 1.1, cone: .45, range: 48, spread: .16, v0:
 const homingMat = new THREE.MeshStandardMaterial({ color: 0x8a3a1e, roughness: .5, metalness: .4, emissive: 0x401000 });
 const _hU = new THREE.Vector3();
 function homingAimLine(P, o, d) { /* WORLD: her chest + the camera's look (or her facing), mapped out of her local frame off the flat world */
-  o.set(P.pos.x, P.pos.y + 1.3, P.pos.z); if (TPS.on) { camera.getWorldDirection(d); d.y = Math.max(d.y, -.12); } else d.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)); d.normalize();
+  o.set(P.pos.x, P.pos.y + 1.3, P.pos.z); if (HOMING.downOn && HOMING.downT > 0) d.set(0, -1, 0); /* (the down shot) straight down */ else if (TPS.on) { camera.getWorldDirection(d); d.y = Math.max(d.y, P.grounded || !HOMING.downOn ? -.12 : -1); /* (Dec 10) in the AIR the aim may pitch all the way down (it was clamped to 7 deg below level everywhere) */ } else d.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)); d.normalize();
   if (GF.local) { gfW(o, o); d.applyQuaternion(GF.Qv); } /* the camera is drawn through the VIEW frame Qv */ return d; }
 function homingUp(p) { return GF.kind === 'flat' ? _hU.set(0, 1, 0) : gravUp(p, _hU); }
 function homingTargets(o, d, cone = HOMING.cone, range = HOMING.range) { const out = []; const ca = Math.cos(cone);
