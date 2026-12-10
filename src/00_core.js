@@ -83,7 +83,7 @@ const NET = { url: 'wss://robits-server.onrender.com', prefix: 'CY-', hz: 15, de
 /* BOT PLAYERS (12_bots.js): declared here, early, because the shot / blade / blast / KO hooks (03 / 04 / 09) read it -- a const read before its declaration = a blank page */
 const SLOW = { t: 0, k: .3 }; /* (12b) the death's slow-motion beat: real seconds left + the time scale -- read by 10's loop */
 const BOT = { n: 0, match: null, list: [], bul: [], diff: 'medium', youTeam: 0, youK: 0, youD: 0, shooter: null, lastBy: null, lastByT: 0, err: '' };
-const BUILD = 1574; // (build 179) the game is CYANIDE (his working title + her name)
+const BUILD = 1575; // (build 179) the game is CYANIDE (his working title + her name)
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
@@ -109,6 +109,10 @@ const TRICKS = { on: (() => { try { return localStorage.getItem('jax.memtricks')
 const BBSTEP = { s: '', t: 0 }; function bbStep(n) { BBSTEP.s = n; BBSTEP.t = performance.now(); }
 const LOADLEAN = { on: TRICKS.on && (() => { try { return localStorage.getItem('jax.loadlean') !== '0'; } catch (e) { return true; } })() };
 const MEMSAFE = (() => { let mode = 'AUTO', crashes = 0, prev = null; try { mode = localStorage.getItem('jax.memmode') || 'AUTO'; prev = localStorage.getItem('jax.alive'); crashes = +(localStorage.getItem('jax.crashes') || 0);
+    /* (1571, his 1570 chain: two 'deaths' that were the app going to the BACKGROUND on the title, then killed / closed) a run whose last heartbeat (12f jax.bbhb)
+       says HIDDEN is not a crash: logged as bg, no crash count, no LOW-after-crash, no safe mode. Only a foreground death trips them. */
+    let bg = false; try { const h = JSON.parse(localStorage.getItem('jax.bbhb') || 'null'); bg = !!(h && h.vis === 'hidden'); } catch (e) {}
+    if (prev && prev !== 'ok' && bg) { try { const L = JSON.parse(localStorage.getItem('jax.crashlog') || '[]'); L.push({ b: localStorage.getItem('jax.lastbuild') || '?', st: prev, t: Date.now(), bg: 1 }); localStorage.setItem('jax.crashlog', JSON.stringify(L.slice(-8))); } catch (e) {} prev = 'ok'; }
     if (prev && prev !== 'ok') { crashes++; localStorage.setItem('jax.crashes', String(crashes)); try { const L = JSON.parse(localStorage.getItem('jax.crashlog') || '[]'); L.push({ b: localStorage.getItem('jax.lastbuild') || '?', st: prev, t: Date.now() }); localStorage.setItem('jax.crashlog', JSON.stringify(L.slice(-8))); } catch (e) {} } /* (1118) the CRASH LOG: which build, at which stage (boot / start:story / start:online) the page died */ localStorage.setItem('jax.alive', 'boot'); localStorage.setItem('jax.lastbuild', String(typeof BUILD !== 'undefined' ? BUILD : '?')); } catch (e) {}
   /* (1438) a PHONE, robustly: his iPhone uploaded 1254 px sheets = the cap was 0 = '(pointer: coarse)' said no (Safari's desktop-site mode reports a Mac).
      Touch points / the iOS UA count too. LOW RUNS: a crash or a GPU context loss keeps the next 3 boots in LOW (jax.lowruns), whatever a clean play does. */
