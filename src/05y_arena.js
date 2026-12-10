@@ -17,7 +17,7 @@
 // Debug: JAX.arena (ARN, hit(x, y, z), goal(side), stat()).
 var ARN = { on: /[?&]sb=arena\b/.test(location.search), built: false, c: new THREE.Vector3(0, 0, -330), ax: 36, az: 22, rc: 6, H: 24, gw: 6, gh: 7, gd: 7,
   R: 2.2, grav: 9, drag: .93, rest: .74, fric: .82, grip: .97, top: 30, pos: new THREE.Vector3(), vel: new THREE.Vector3(), spin: new THREE.Quaternion(), hitCd: 0, flash: 0,
-  score: [0, 0], goalT: 0, cel: 'nova', CEL: {}, draws: 0, tris: 0, hits: 0, g: null };
+  score: [0, 0], GOALS: [], prev: new THREE.Vector3(), goalT: 0, cel: 'nova', CEL: {}, draws: 0, tris: 0, hits: 0, g: null };
 // ---- the arena's shape: a signed distance (negative INSIDE) -- the rounded box bowl, unioned with the two goal tunnels
 function arnSDF(x, y, z) { const c = ARN.c, px = x - c.x, py = y, pz = z - c.z, r = ARN.rc;
   const qx = Math.abs(px) - (ARN.ax - r), qy = Math.abs(py - ARN.H / 2) - (ARN.H / 2 - r), qz = Math.abs(pz) - (ARN.az - r);
@@ -167,7 +167,7 @@ function arnBoard(flash = 0) { const x = ARN.bcv.getContext('2d'), [a, b] = ARN.
   x.font = '900 72px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
   x.fillStyle = '#5ff0ff'; x.fillText(String(a), 128, 66); x.fillStyle = '#ff5ac0'; x.fillText(String(b), 384, 66); x.fillStyle = flash ? '#ffffff' : '#d9965c'; x.font = '900 40px system-ui, sans-serif'; x.fillText(flash ? 'GOAL!' : ':', 256, 66);
   ARN.btex.needsUpdate = true; }
-function arnSpawn(first) { ARN.pos.set(ARN.c.x, first ? ARN.R : 9, ARN.c.z); ARN.vel.set(0, first ? 0 : -2, 0); ARN.hitCd = .3; ARN.goalT = 0; if (ARN.ball) ARN.ball.visible = true; }
+function arnSpawn(first) { ARN.pos.set(ARN.c.x, first ? ARN.R : 9, ARN.c.z); ARN.vel.set(0, first ? 0 : -2, 0); ARN.hitCd = .3; ARN.goalT = 0; ARN.prev.copy(ARN.pos); if (ARN.ball) ARN.ball.visible = true; }
 // ---- the HITS (every source lands here): a push at a point, its size picks the feel
 function arnKick(dv, big, at) { if (!ARN.built || ARN.goalT > 0) return; ARN.vel.add(dv); if (ARN.vel.length() > ARN.top) ARN.vel.setLength(ARN.top); ARN.hits++;
   const m = dv.length(); ARN.flash = Math.max(ARN.flash, Math.min(1, m / 14));
@@ -211,21 +211,38 @@ function arnTick(dt) { if (!ARN || !ARN.on || selecting || !model) return; if (!
   if (typeof JET !== 'undefined' && JET.on) { const dx = b.x - P.pos.x, dz = b.z - P.pos.z, h = Math.hypot(dx, dz), dy = P.pos.y - b.y;
     if (dy > 0 && dy < 9 && h < 3.5) { const k = (1 - dy / 9) * 26 * d; v.x += dx / (h || 1) * k * .6; v.z += dz / (h || 1) * k * .6; v.y -= k; } }
   // the GOAL: the whole ball over a goal line (inside a tunnel) -- the left goal (x-) is the CYAN team's: a ball in it scores for PINK
-  { const px = b.x - ARN.c.x; if (Math.abs(px) > ARN.ax + R * .9 && Math.abs(b.z - ARN.c.z) < ARN.gw) arnGoal(px > 0 ? 0 : 1); }
+  if (!ARN.GOALS.length) arnGoalRows(); for (const g of ARN.GOALS) if (arnGoalIn(g, b, ARN.prev, R)) { arnGoal(g.side, g); break; }
+  ARN.prev.copy(b);
   arnLook(d); }
 function arnLook(d) { const m = ARN.ball; if (!m) return; const v = ARN.vel, sp = Math.hypot(v.x, v.z);
   if (sp > .05 && ARN.goalT <= 0) { _bArS.set(v.z, 0, -v.x).normalize(); _bArQ.setFromAxisAngle(_bArS, sp * d / ARN.R); m.quaternion.premultiply(_bArQ); }   /* it ROLLS */
   m.position.copy(ARN.pos); ARN.flash = Math.max(0, ARN.flash - d * 2.5); m.material.uniforms.uF.value = ARN.flash; m.material.uniforms.uT.value += d;
   if (ARN.dome) { ARN.dome.material.uniforms.uT.value += d; ARN.dome.material.uniforms.uB.value.copy(ARN.pos); } }
+// ---- GOALS ARE DATA ROWS: { id, shape: 'ground' | 'ring', x, y, z (the goal LINE / ring centre, relative to ARN.c), fx, fz (the facing: the way the ball travels to
+//   score), w (ground: half width), h (ground: height), r (ring: radius), side (the team it scores for) }. The scoring test reads only the row, so a ring/hoop
+//   in the air later is a new row (+ its look), not a rewrite. Only the two GROUND goals are built (the stadium geometry around them is arnBuild's).
+var ARN_GOALS_DEF = () => [
+  { id: 'pink', shape: 'ground', x: ARN.ax, y: 0, z: 0, fx: 1, fz: 0, w: ARN.gw, h: ARN.gh, r: 0, side: 0 },     // the x+ goal: a ball in it scores for CYAN (0)
+  { id: 'cyan', shape: 'ground', x: -ARN.ax, y: 0, z: 0, fx: -1, fz: 0, w: ARN.gw, h: ARN.gh, r: 0, side: 1 } ]; // the x- goal (cyan's own): scores for PINK (1)
+function arnGoalRows() { ARN.GOALS = ARN_GOALS_DEF(); }
+// is the ball (b, last frame at p) IN goal row g?  ground: the WHOLE ball past the line, inside the mouth.  ring: its centre crossed the ring's plane, in the
+// facing direction, inside the hoop (radius minus the ball).
+function arnGoalIn(g, b, p, R) { const ox = ARN.c.x + g.x, oz = ARN.c.z + g.z, d = (b.x - ox) * g.fx + (b.z - oz) * g.fz, lat = (b.x - ox) * -g.fz + (b.z - oz) * g.fx;
+  if (g.shape === 'ground') return d > R * .9 && Math.abs(lat) < g.w && b.y - g.y < g.h;
+  if (g.shape === 'ring') { const d0 = (p.x - ox) * g.fx + (p.z - oz) * g.fz; if (!(d0 < 0 && d >= 0)) return false;
+    const t = d0 / (d0 - d), cx = p.x + (b.x - p.x) * t, cy = p.y + (b.y - p.y) * t, cz = p.z + (b.z - p.z) * t, l = (cx - ox) * -g.fz + (cz - oz) * g.fx;
+    return Math.hypot(l, cy - g.y) < g.r - R * .8; }
+  return false; }
 // ---- THE GOAL + the CELEBRATION slot (ARN.CEL[id](at, side): a cosmetic later). The default: three stylized bursts in the goal mouth (03g), staggered
-function arnGoal(side) { if (ARN.goalT > 0) return; ARN.score[side]++; arnBoard(1); ARN.goalT = 2.4; const s = side === 0 ? 1 : -1, at = new THREE.Vector3(ARN.c.x + s * (ARN.ax + 1), 2.5, ARN.c.z);
+function arnGoal(side, g) { if (ARN.goalT > 0) return; g = g || ARN.GOALS.find(r => r.side === side); if (!g) { arnGoalRows(); g = ARN.GOALS.find(r => r.side === side); }
+  ARN.score[side]++; arnBoard(1); ARN.goalT = 2.4; const at = new THREE.Vector3(ARN.c.x + g.x + g.fx * 1, g.shape === 'ring' ? g.y : 2.5, ARN.c.z + g.z + g.fz * 1);
   try { (ARN.CEL[ARN.cel] || ARN.CEL.nova)(at, side); } catch (e) { console.warn('arena celebration', e); }
   if (ARN.ball) ARN.ball.visible = false; ARN.vel.set(0, 0, 0); shake = Math.max(shake, .4); HST.t = Math.max(HST.t, .08);
   try { sfxSet('powerup', .6, .9, 1); sfxSet('crash', .45, .8, .9); } catch (e) {} }
 ARN.CEL.nova = (at, side) => { if (typeof styNade !== 'function') return; const s = at.x > ARN.c.x ? -1 : 1;
   styNade(at.clone(), null, 6.5); setTimeout(() => styNade(at.clone().add(new THREE.Vector3(s * 4, 1.5, -4)), null, 4.5), 180); setTimeout(() => styNade(at.clone().add(new THREE.Vector3(s * 4, 1.5, 4)), null, 4.5), 340); };
 // ---- debug + perf
-setTimeout(() => { if (window.JAX) window.JAX.arena = { ARN, goal: s => arnGoal(s), kick: (x, y, z) => arnKick(new THREE.Vector3(x, y, z), true), blast: (x, y, z, R = 3) => arnBlast(new THREE.Vector3(x, y, z), R, 1),
-  place: (x, y, z, vx = 0, vy = 0, vz = 0) => { ARN.pos.set(x, y, z); ARN.vel.set(vx, vy, vz); ARN.goalT = 0; if (ARN.ball) ARN.ball.visible = true; },
+setTimeout(() => { if (window.JAX) window.JAX.arena = { ARN, goal: s => arnGoal(s), goals: () => ARN.GOALS, goalIn: arnGoalIn, kick: (x, y, z) => arnKick(new THREE.Vector3(x, y, z), true), blast: (x, y, z, R = 3) => arnBlast(new THREE.Vector3(x, y, z), R, 1),
+  place: (x, y, z, vx = 0, vy = 0, vz = 0) => { ARN.pos.set(x, y, z); ARN.prev.copy(ARN.pos); ARN.vel.set(vx, vy, vz); ARN.goalT = 0; if (ARN.ball) ARN.ball.visible = true; },
   rocket: (x, y, z, dx, dy, dz) => fireRocket(new THREE.Vector3(x, y, z), new THREE.Vector3(dx, dy, dz).normalize()),
   stat: () => ({ draws: ARN.draws, tris: Math.round(ARN.tris), hits: ARN.hits, score: ARN.score.join(':'), ball: ARN.pos.toArray().map(q => +q.toFixed(2)), v: +ARN.vel.length().toFixed(2) }) }; }, 0);
