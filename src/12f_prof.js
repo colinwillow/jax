@@ -179,16 +179,16 @@ renderer.domElement.addEventListener('webglcontextrestored', () => setTimeout(au
    context is REPLACED on the very next touch (audioRestart: the old one closed FIRST, so never two; the decoded sounds and the music come back on the
    new one; a touch, because iOS only starts a new context inside one). AUDR.why on the perf AUDIO line. */
 const AUDR = { n: 0, why: '', pend: false, t: 0 }; setTimeout(() => { if (window.JAX) window.JAX.audr = AUDR; }, 0);
-function audProbe(tag) { if (typeof AC === 'undefined' || !AC || AUDR.t) return; const c0 = AC.currentTime, w0 = performance.now(), st0 = AC.state;
+function audProbe(tag) { if (typeof AC === 'undefined' || !AC || AUDR.t) return; const C0 = AC, c0 = AC.currentTime, w0 = performance.now(), st0 = AC.state;
   try { if (AC.state !== 'running' && AC.state !== 'closed') AC.resume().catch(() => {}); } catch (e) {}
-  AUDR.t = setTimeout(() => { AUDR.t = 0; try { if (!AC) return; const adv = (AC.currentTime - c0) / Math.max(.001, (performance.now() - w0) / 1000);
+  AUDR.t = setTimeout(() => { AUDR.t = 0; try { if (!AC || AC !== C0) return; /* (1515) replaced meanwhile: a clock across two contexts reads negative (it queued a 2nd replace) */ const adv = (AC.currentTime - c0) / Math.max(.001, (performance.now() - w0) / 1000);
     if (AC.state === 'running' && adv > .5) { AUDR.why = tag + ': ok (' + st0 + ', clock x' + adv.toFixed(2) + ')'; return; }
-    if (AC.state === 'closed' || (AC.state === 'running' && adv < .2)) { AUDR.pend = true; AUDR.why = tag + ': ctx ' + AC.state + ' clock x' + adv.toFixed(2) + ' -> new context on the next touch'; }
+    if (AC.state === 'closed' || (AC.state === 'running' && adv < .2)) { AUDR.pend = true; AUDR.pendAC = AC; AUDR.why = tag + ': ctx ' + AC.state + ' clock x' + adv.toFixed(2) + ' -> new context on the next touch'; }
     else AUDR.why = tag + ': ctx ' + AC.state + ' -> resume on the next touch'; console.warn('[audio restore]', AUDR.why); } catch (e) {} }, 600); }
 renderer.domElement.addEventListener('webglcontextrestored', () => setTimeout(() => audProbe('gpu restore'), 300));
 renderer.domElement.addEventListener('webglcontextlost', () => { AUDR.lost = (AUDR.lost || 0) + 1; });
 setInterval(() => { try { if (!selecting && typeof AC !== 'undefined' && AC && (AC.state === 'closed' || (typeof AGT !== 'undefined' && AC.state === 'running' && AGT.adv < .2))) audProbe('play check'); } catch (e) {} }, 5000);
-for (const ev of ['pointerdown', 'touchend', 'keydown']) addEventListener(ev, () => { if (!AUDR.pend) return; AUDR.pend = false; AUDR.n++; try { audioRestart(); AUDR.why += ' -> REPLACED (x' + AUDR.n + ')'; } catch (e) { AUDR.why += ' -> replace failed ' + (e && e.message); } }, { capture: true, passive: true });
+for (const ev of ['pointerdown', 'touchend', 'keydown']) addEventListener(ev, () => { if (!AUDR.pend) return; if (AUDR.pendAC && AUDR.pendAC !== AC) { AUDR.pend = false; return; } /* already replaced */ AUDR.pend = false; AUDR.n++; try { audioRestart(); AUDR.why += ' -> REPLACED (x' + AUDR.n + ')'; } catch (e) { AUDR.why += ' -> replace failed ' + (e && e.message); } }, { capture: true, passive: true });
 /* (1330, his 'no sound from the get-go') the chip shows the audio ALWAYS in play: the context state, the master gain when it is 0, what unlocked it (06 AUDIOUNL)
    and the music; a WATCHDOG un-mutes a master left at 0 while nothing holds it (the loader's mute restores a captured value: a second START inside it, or a
    graph rebuild, could capture 0 = silent for good) */
