@@ -1055,6 +1055,13 @@ async function mirrorClip(srcScene, clip) { let ts = performance.now(); /* (902)
 THREE.DefaultLoadingManager.onProgress = (url, n, total) => { window.LOADP = Math.max(window.LOADP || 0, .28 + .72 * n / Math.max(1, total)); };
 const draco = new DRACOLoader().setDecoderPath('./vendor/draco/');
 const gltfLoader = new GLTFLoader().setDRACOLoader(draco);
+/* (1508, crash prevention step 1) KTX2 / BASIS TEXTURES: a model with a KTX2 copy (tools/ktx2conv.mjs -> <name>.k2.glb, vendor/ktx2/list.js) loads that copy: its
+   textures transcode to the GPU's own compressed format (ASTC / ETC2 on a phone: a quarter of RGBA's bytes, with mips) instead of raw RGBA. The originals stay
+   (OLD; desktop by default). The transcoder is vendored (vendor/ktx2/basis, three r180's), no CDN. Perf LOOK: TEXTURES KTX2 / OLD (jax.texfmt, next load). */
+const TEXFMT = { ktx2: (() => { try { return localStorage.getItem('jax.texfmt') === 'KTX2'; } catch (e) { return false; } })(), /* default OLD until the look check: KTX2 by hand (perf LOOK) */ set: new Set(KTX2LIST), n: 0, fmt: '' };
+const ktx2L = new KTX2Loader().setTranscoderPath(new URL('./vendor/ktx2/basis/', location.href).href); try { ktx2L.detectSupport(renderer); } catch (e) { console.warn('[ktx2] support', e); TEXFMT.ktx2 = false; }
+gltfLoader.setKTX2Loader(ktx2L);
+{ const ld0 = gltfLoader.load.bind(gltfLoader); gltfLoader.load = function (url, ...rest) { if (TEXFMT.ktx2) { const u = String(url).split('?')[0].replace(/^\.\//, ''); if (TEXFMT.set.has(u)) { url = String(url).replace(/\.glb(\?|$)/, '.k2.glb$1'); TEXFMT.n++; } } return ld0(url, ...rest); }; }
 // CONTEXT RESTORE (00 CTXL): the listeners + the re-decode. GLB textures: each GLB that still has live textures is parsed again (a fresh loader, the browser's
 // cache), its textures fetched by glTF index and their images put into the old textures (clones share the Source, so they follow); loader textures whose image
 // is not a plain <img> (bitmaps, canvases) are fetched again by url. One source at a time. Then the environment lighting, then the hero probe.
@@ -1111,8 +1118,8 @@ async function ctxReload(fromLoss) { for (const f of CTXL.envRebuild) try { f();
          under the cover (still held: no input, no damage) before play resumes */
       try { await new Promise(r => setTimeout(r, 1500)); } catch (e) {} WARMUP.hold = false; el.remove(); CTXL.holdMs = Math.round(performance.now() - t0); setTimeout(() => { try { _progsAt = null; PLOAD.fade = renderer.info.programs.length; } catch (e) {} }, 3000); /* '+N in play' re-based once the restore's own compiles are done */ } }
   const live = k => (CTXL.reg.get(k) || []).map(w => w.deref()).filter(Boolean);
-  const byUrl = new Map(); for (const t of live('glb')) { const g = t.userData.gsrc; if (!g) continue; let L = byUrl.get(g[0]); if (!L) byUrl.set(g[0], L = []); L.push(t); }
-  const GL = new GLTFLoader().setDRACOLoader(draco);
+  const byUrl = new Map(); for (const t of live('glb')) { const g = t.userData.gsrc; if (!g || t.isCompressedTexture) continue; /* (1508) KTX2: three re-uploads its kept mips by itself */ let L = byUrl.get(g[0]); if (!L) byUrl.set(g[0], L = []); L.push(t); }
+  const GL = new GLTFLoader().setDRACOLoader(draco).setKTX2Loader(ktx2L);
   const herT = new Set(); try { if (model) model.traverse(o => { for (const m of o.material ? [].concat(o.material) : []) if (m) for (const k in m) if (m[k] && m[k].isTexture) herT.add(m[k]); }); } catch (e) {}
   /* HER model's GLB first, then every GLB with a texture in the PLAY scene (the jetpack, the guns, the props in view), the rest last; after a LOSS the rest is
      skipped (1322: re-decoding + uploading textures nothing draws grew the set 179 -> 221 MB) -- they re-decode when RELOAD TEXTURES / the probe asks */

@@ -14,7 +14,8 @@ setTimeout(() => { if (window.JAX) window.JAX.prof = { start: () => { Object.ass
 // calls are watched: every texture's level-0 upload size (x 4/3 with mips) keyed by its WebGLTexture, labelled with what was drawing (10 CUPL.cur), dropped on
 // deleteTexture. JAX.mem() = { mb, n, top: [[label, MB]...] } -- the title vs play numbers.
 const GMEM = { m: new Map(), cur: null };
-{ const gl = renderer.getContext(), bt = gl.bindTexture.bind(gl), del = gl.deleteTexture.bind(gl), BPP = { 6408: 4, 32856: 4, 6407: 3, 32849: 3, 6409: 1, 6406: 1, 33321: 1, 33323: 2, 34842: 8, 34836: 16, 35907: 4 };
+{ const gl = renderer.getContext(), bt = gl.bindTexture.bind(gl), del = gl.deleteTexture.bind(gl), BPP = { 6408: 4, 32856: 4, 6407: 3, 32849: 3, 6409: 1, 6406: 1, 33321: 1, 33323: 2, 34842: 8, 34836: 16, 35907: 4,
+    /* (1508) compressed (KTX2 transcodes): ASTC 4x4 / ETC2 RGBA / BC7 / BC3 = 1 byte a pixel; ETC2 RGB / ETC1 / BC1 / PVRTC 4bpp = half */ 37808: 1, 37840: 1, 37496: 1, 37497: 1, 36492: 1, 36493: 1, 33779: 1, 33778: 1, 37492: .5, 37493: .5, 36196: .5, 33776: .5, 33777: .5, 35840: .5, 35842: .5 };
   gl.bindTexture = function (t, tex) { if (t === gl.TEXTURE_2D || t === gl.TEXTURE_CUBE_MAP || t === gl.TEXTURE_2D_ARRAY || t === gl.TEXTURE_3D) GMEM.cur = tex; return bt(t, tex); };
   gl.deleteTexture = function (tex) { GMEM.m.delete(tex); return del(tex); };
   const rec = (w, h, d, fmt, levels, face) => { if (!GMEM.cur || !(w > 0)) return; const b = w * h * (d || 1) * (BPP[fmt] || 4) * (levels > 1 ? 1.333 : 1) * (face ? 6 : 1), lab = (typeof CUPL !== 'undefined' && CUPL.cur) || '?';
@@ -374,3 +375,5 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); RSTL.on = !RSTL.on; lb(); try { localStorage.setItem('jax.rstl', RSTL.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
 // (1506) chain test hook: n barrels in a row beside her, the first one lit (his 1505 crash: melee -> a barrel -> a 3-barrel chain -> launched)
 setTimeout(() => { if (window.JAX) window.JAX.fu = Object.assign(window.JAX.fu || {}, { chain: (n = 3) => { const P = player.pos, L = []; for (let i = 0; i < n; i++) { addBarrel(P.x + 2 + i * 1.1, P.z + 1.5, P.y); L.push(barrels[barrels.length - 1]); } if (L[0]) L[0].fuse = .001; return L.length; } }); }, 0);
+setTimeout(() => { if (window.JAX) window.JAX.TEXFMT = TEXFMT; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'TEXTURES: ' + (TEXFMT.ktx2 ? 'KTX2 (' + TEXFMT.n + ' models from their compressed copies)' : 'OLD (png / jpg / webp, raw RGBA on the GPU)') + ' -- reload'; lb(); setInterval(lb, 3000);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TEXFMT.ktx2 = !TEXFMT.ktx2; lb(); try { localStorage.setItem('jax.texfmt', TEXFMT.ktx2 ? 'KTX2' : 'OLD'); } catch (er) {} }); perfRow('LOOK', b); }, 0);
