@@ -8,5 +8,9 @@
   "worstFrameMs": 2500,
   "framesOver50msPerMin": 40,
   "contextLosses": 0,
-  "mapAuditMisses": 0
+  "mapAuditMisses": 0,
+  "stormBlastsMin": 70,
+  "stormWorstFrameMs": 1500,
+  "restoreTexGrowthMB": 10,
+  "restoreGeoGrowth": 100
 }
