@@ -1186,7 +1186,9 @@ function headLamps(dt) {
   // (ROBOTHEAD) gets no side lamps -- ONE beam from the lens on the front of his TV head (fwd / up off the head bone, measured from his mesh), aimed
   // where the head faces (pitch: a touch down), and the same single spot light (no shadow) from there
   const FL = RECS[charId] && RECS[charId].def.faceLamp, pitch = FL ? FL.pitch : HLAMP.pitch;
+  if (lampMount() !== 'posts') for (const g of HLAMPS) if (g.userData.post) { g.userData.post = false; g.children[0].scale.setScalar(1); g.children[1].scale.setScalar(1); g.children[1].position.z = .018; }
   if (!FL && lampMount() === 'shoulder' && shoulderLamp(pitch)) return;
+  if (!FL && lampMount() === 'posts' && postLamps(pitch)) return;   /* (HAVOC) her two lamps on her backpack posts */
   const cp = Math.cos(pitch), sp = Math.sin(pitch); _gd.copy(F).multiplyScalar(cp).addScaledVector(U, -sp);
   HLAMPS.forEach((g, i) => { const s = i ? 1 : -1; g.visible = !FL || i === 0; g.children[0].visible = g.children[1].visible = !FL; /* the face lamp: the beam only (the lens is in his texture) */
     if (FL) g.position.copy(_gp).addScaledVector(F, FL.fwd).addScaledVector(U, FL.up); else g.position.copy(_gp).addScaledVector(R, HLAMP.side * s).addScaledVector(F, HLAMP.fwd).addScaledVector(U, HLAMP.up);
@@ -1222,8 +1224,37 @@ function shoulderLamp(pitch) { if (lsModel !== model) { lsModel = model; lsB = l
   const cp = Math.cos(pitch), sp = Math.sin(pitch); _gd.copy(F).multiplyScalar(cp).addScaledVector(U, -sp); const p = lsB.localToWorld(lsB.userData.lampSeat.clone());
   HLAMPS.forEach((g, i) => { g.visible = i === 0; if (i) return; g.children[0].visible = g.children[1].visible = true; g.position.copy(p); g.up.copy(U); g.lookAt(_lp.copy(p).add(_gd)); g.children[2].scale.set(.5, .5, HLAMP.cone); });
   gunSpot.intensity = HLAMP.I; gunSpot.position.copy(p).addScaledVector(_gd, .05); gunSpot.target.position.copy(p).addScaledVector(_gd, 6); return true; }
-setTimeout(() => { const b = document.createElement('button'), M = ['auto', 'shoulder', 'head'], l = () => { const m = lampMount(), h = lsB && lsModel === model ? lsB.userData.lampH : undefined; b.textContent = 'LAMP MOUNT: ' + LMNT.mode.toUpperCase() + (LMNT.mode === 'auto' ? ' (' + m + ')' : '') + (m === 'shoulder' ? ' · seat ' + (typeof h === 'number' && h > -1e8 ? (h * 100).toFixed(1) + ' cm up, ' + Math.round((lsB.userData.lampT || LMNT.t) * 100) + '% out' : '--') : ''); }; l(); setInterval(() => { if (b.isConnected && b.offsetParent) l(); }, 1000); /* (1348) the hero's measured shoulder seat height (above the shoulder line), live */
-  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); LMNT.mode = M[(M.indexOf(LMNT.mode) + 1) % 3]; try { localStorage.setItem('jax.lampmount', LMNT.mode); } catch (er) {} l(); });
+/* (Colin, Dec 10 on HAVOC: "she has a backpack with these two things that stick up by her head ... put the two lights on them, mounted to those posts.
+   They're perfect"). THE POST LAMPS: def.lampMount 'posts' + def.lampPosts { bone, up, fwd } in her row (the same table as every hero's lamp mount). Each post's
+   TIP is MEASURED once per hero off her own posed skin: the highest vertex (along her chest's up) of the skin whose heaviest bone is that side's lampPosts.bone
+   (HAVOC: Left / RightShoulder, the clavicles the posts are skinned to), then the centre of that cap (the vertices within 1.5 cm of the top) -- stored in
+   that bone's own frame, so the lamp rides the post through every clip. The housing + lens (the same lamp as the head / shoulder ones, no glow ball) sits on
+   the cap (+ up), its lens and beam facing where her chest faces, pitched a touch down; the ONE spot light leaves from between the two. */
+const POSTL = { cap: .015, scale: 1.35 };
+let plB = null, plModel = null;
+function postLamps(pitch) { const def = RECS[charId] && RECS[charId].def, LP = (def && def.lampPosts) || {}; const bn = LP.bone || 'Shoulder';
+  if (plModel !== model) { plModel = model; plB = { L: null, R: null, ch: null }; model.traverse(o => { if (!o.isBone) return; if (!plB.L && new RegExp('Left' + bn + '$').test(o.name)) plB.L = o; else if (!plB.R && new RegExp('Right' + bn + '$').test(o.name)) plB.R = o; else if (!plB.ch && /Spine2$/.test(o.name)) plB.ch = o; }); if (!plB.ch) model.traverse(o => { if (!plB.ch && o.isBone && /Spine1?$/.test(o.name)) plB.ch = o; }); }
+  if (!plB.L || !plB.R || !plB.ch) return false; const ax = boneAxes(plB.ch); if (!ax) return false;
+  plB.ch.getWorldQuaternion(_wq); const U = ax.up.clone().applyQuaternion(_wq), F = ax.fw.clone().applyQuaternion(_wq);
+  for (const S of ['L', 'R']) { const B = plB[S]; if (B.userData.postTip) continue; B.userData.postTip = 'none'; /* measured in the BIND pose (deterministic, whatever clip she is in): up = her hips -> head there */
+    let sk = null, sm = null; model.traverse(o => { if (!sk && o.isSkinnedMesh && o.skeleton.bones.includes(B)) { sk = o.skeleton; sm = o; } }); if (!sk) continue;
+    const bpos = re => { const bb = sk.bones.find(x => re.test(x.name)); return bb ? new THREE.Vector3().setFromMatrixPosition(new THREE.Matrix4().copy(sk.boneInverses[sk.bones.indexOf(bb)]).invert()) : null; };
+    const hp = bpos(/Hips$/), hd = bpos(/Head$/), ra = bpos(/RightArm$/), la = bpos(/LeftArm$/); if (!hp || !hd || !ra || !la) continue; const ub = hd.clone().sub(hp).normalize(), rb = ra.clone().sub(la); rb.addScaledVector(ub, -rb.dot(ub)).normalize(); const fb = new THREE.Vector3().crossVectors(ub, rb);
+    const k0 = sk.bones.indexOf(B), v = new THREE.Vector3(), pts = [];
+    model.traverse(o => { if (!o.isSkinnedMesh || o.skeleton !== sk || !o.geometry.attributes.position) return; const si = o.geometry.attributes.skinIndex, sw = o.geometry.attributes.skinWeight; if (!si || !sw) return;
+      for (let i = 0; i < o.geometry.attributes.position.count; i++) { let wb = -1, ib = 0; for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (w > wb) { wb = w; ib = si.getComponent(i, k); } } if (ib !== k0) continue; pts.push(v.fromBufferAttribute(o.geometry.attributes.position, i).clone().applyMatrix4(o.bindMatrix)); } });
+    if (!pts.length) continue; let hi = -1e9; for (const q of pts) hi = Math.max(hi, q.dot(ub)); const c = new THREE.Vector3(); let n = 0;
+    const sc = (() => { let wsc = 1; const hB = sk.bones.find(x => /Hips$/.test(x.name)), dB = sk.bones.find(x => /Head$/.test(x.name)); if (hB && dB) { const dw = hB.getWorldPosition(new THREE.Vector3()).distanceTo(dB.getWorldPosition(new THREE.Vector3())); if (dw > 1e-4) wsc = hd.distanceTo(hp) / dw; } return wsc; })();   /* bind units per metre */
+    for (const q of pts) if (q.dot(ub) > hi - POSTL.cap * sc) { c.add(q); n++; } c.divideScalar(n);
+    c.addScaledVector(ub, hi - c.dot(ub) + (LP.up != null ? LP.up : .012) * sc).addScaledVector(fb, (LP.fwd || 0) * sc);
+    B.userData.postTip = c.applyMatrix4(sk.boneInverses[k0]); B.userData.postN = n; }
+  if (plB.L.userData.postTip === 'none' || plB.R.userData.postTip === 'none') return false;
+  const cp = Math.cos(pitch), sp = Math.sin(pitch); _gd.copy(F).multiplyScalar(cp).addScaledVector(U, -sp); const mid = new THREE.Vector3();
+  HLAMPS.forEach((g, i) => { const B = i ? plB.R : plB.L, p = B.localToWorld(B.userData.postTip.clone()); mid.addScaledVector(p, .5); g.visible = true; g.children[0].visible = g.children[1].visible = true; g.position.copy(p); g.up.copy(U); g.lookAt(_lp.copy(p).add(_gd));
+    g.children[0].scale.setScalar(POSTL.scale); g.children[1].scale.setScalar(POSTL.scale); g.children[1].position.z = .018 * POSTL.scale; g.children[2].scale.set(.5, .5, HLAMP.cone); g.userData.post = true; });
+  gunSpot.intensity = HLAMP.I; gunSpot.position.copy(mid).addScaledVector(_gd, .06); gunSpot.target.position.copy(mid).addScaledVector(_gd, 6); return true; }
+setTimeout(() => { const b = document.createElement('button'), M = ['auto', 'shoulder', 'head', 'posts'], l = () => { const m = lampMount(), h = lsB && lsModel === model ? lsB.userData.lampH : undefined; b.textContent = 'LAMP MOUNT: ' + LMNT.mode.toUpperCase() + (LMNT.mode === 'auto' ? ' (' + m + ')' : '') + (m === 'shoulder' ? ' · seat ' + (typeof h === 'number' && h > -1e8 ? (h * 100).toFixed(1) + ' cm up, ' + Math.round((lsB.userData.lampT || LMNT.t) * 100) + '% out' : '--') : ''); }; l(); setInterval(() => { if (b.isConnected && b.offsetParent) l(); }, 1000); /* (1348) the hero's measured shoulder seat height (above the shoulder line), live */
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); LMNT.mode = M[(M.indexOf(LMNT.mode) + 1) % M.length]; try { localStorage.setItem('jax.lampmount', LMNT.mode); } catch (er) {} l(); });
   try { perfRow('PLAYER & MOVES', b); } catch (e) {} if (window.JAX) { window.JAX.LMNT = LMNT; window.JAX.lampMount = lampMount; window.JAX.HLAMPS = HLAMPS; } }, 0);
 function gunLights(dt) {
   const P = player, w = weapon(), wr = handBone(); let on = false;
