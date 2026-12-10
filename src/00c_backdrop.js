@@ -359,8 +359,9 @@ setTimeout(() => { if (typeof perfRow !== 'function' || BACKDROP !== 'SKYLINE') 
 // Darker near, lighter far (mixed toward the fog by layer); each layer's FEET melt into the fog so no layer meets the ground in a line; lit windows +
 // thin cyan / magenta accents at night, the red aircraft blinkers; no glow balls. Pinned parallax like the rest. ~7 draws.
 // Perf LOOK: HORIZON <layer> ON / OFF (jax.hzn.<layer>, live).
-const HZN = { on: {}, g: {}, tris: 0, draws: 0, ids: ['floor', 'city', 'mega', 'bluffs', 'ridge'],
-  par: { floor: 0, city: .06, mega: .035, bluffs: .02, ridge: .008 }, parMax: { floor: 0, city: 24, mega: 15, bluffs: 9, ridge: 5 },
+const HZN = { on: {}, g: {}, tris: 0, draws: 0, ids: ['floor', 'city', 'mega', 'bluffs', 'ridge', 'cfar', 'cmark', 'cmid', 'cnear'],
+  cards: (() => { try { return localStorage.getItem('jax.hzcards') !== '0'; } catch (e) { return true; } })(), cdraws: 0, ctris: 0,
+  par: { floor: 0, city: .06, mega: .035, bluffs: .02, ridge: .008, cfar: .006, cmark: .012, cmid: .02, cnear: .04 }, parMax: { floor: 0, city: 24, mega: 15, bluffs: 9, ridge: 5, cfar: 4, cmark: 6, cmid: 9, cnear: 14 },
   tone: { city: .14, mega: .3, bluffs: .3, ridge: [.46, .66] },   // how far toward the fog each layer sits (darker near, lighter far)
   rows: [ { f: 'rock_bluffs_1k', layer: 'bluffs', n: 16, dist: [400, 470], h: [42, 92], w: [130, 220], seed: 77 } ] };
 for (const id of HZN.ids) { HZN.on[id] = (() => { try { return localStorage.getItem('jax.hzn.' + id) !== '0'; } catch (e) { return true; } })();
@@ -468,11 +469,57 @@ setTimeout(() => { if (BACKDROP !== 'SKYLINE' || MEMSAFE.low) return; /* (1433) 
       _tbS.set(w / e.size.x, h / e.size.y, w * .35 / e.size.z); _tbP.set(Math.sin(b) * d, CYB.y0 + h * .5 - 3, Math.cos(b) * d); _tbE.set(0, b + Math.PI / 2 + (R() - .5) * .6 + (R() < .5 ? Math.PI : 0), 0);
       m.setMatrixAt(i, _tbM.compose(_tbP, _tbQ.setFromEuler(_tbE), _tbS)); }
     m.frustumCulled = false; m.renderOrder = -3; m.castShadow = m.receiveShadow = false; m.userData.noLook = true; HZN.g[W.layer].add(m); HZN.tris += e.tris * W.n; HZN.draws++; }); }, 0);
+// ---------------------------------------------------------------- THE HORIZON CARDS (his art, Dec 10: images/reference/horizon -> keyed runtime copies in
+// images/horizon, alpha from luminance with the colour bled out under it so no mip level pulls black in). Layered CURVED CARDS ringing the whole map, 360:
+//   FAR    ~565 m  hazy violet mountains + cathedral megatowers, rings sitting ON towers, the space-elevator spire (its base fades into the sky)
+//   MARK   ~500 m  the colossal seated MECH built into a mountain -- ONE, at the bearing that opens up from the spawn (WSW, over the canal)
+//   MID    ~430 m  the blocky neon city: billboards, cranes, water tanks, skybridges
+//   NEAR   ~310 m  industrial: cooling towers, pylons + cables, a gantry crane, pipes, hazard blocks -- the lowest
+// Each strip is tiled round its ring with VARIETY (a random window of the strip, flipped or not, scaled .85-1.2, cards overlapping and staggered in
+// radius) so the repeat doesn't read. Every card's BASE sits under the street (the floor disc + the mist hide it from any height) and melts into the fog
+// toward its feet; the layer is pushed toward the fog colour by its depth (farther = hazier), the bodies darken and the windows / neon lift at night.
+// One draw per layer (4), textures <= 2048, no per-frame cost beyond the pinned parallax. Perf LOOK: HORIZON: CARDS / OLD (jax.hzcards) -- OLD = the
+// procedural layers above (city / mega / bluffs / ridge); the floor disc stays in both.
+function hzcMat(file, haze, feet) { const t = new THREE.TextureLoader().load('./images/horizon/' + file + '.webp?v=' + BUILD); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return new THREE.ShaderMaterial({ fog: false, transparent: true, depthWrite: true, side: THREE.DoubleSide, uniforms: { ...CYBU, uMap: { value: t }, uHaze: { value: haze }, uY0: { value: CYB.y0 }, uFeet: { value: feet } },
+    vertexShader: 'varying vec2 vU; varying vec3 vW; void main() { vU = uv; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: `uniform sampler2D uMap; uniform vec3 uFog; uniform float uNight, uEve, uHaze, uY0, uFeet; varying vec2 vU; varying vec3 vW;
+      void main() { vec4 t = texture2D(uMap, vU); if (t.a < .015) discard; vec3 c = t.rgb;
+        float lum = max(c.r, max(c.g, c.b)), sat = lum - min(c.r, min(c.g, c.b)), glow = smoothstep(.42, .85, lum) * smoothstep(.12, .35, sat);   // the windows / neon / signs
+        vec3 day = c * mix(vec3(.82, .78, .92), vec3(1., .82, .88), uEve) + glow * c * .25;
+        vec3 ngt = c * .42 + glow * c * 1.9;
+        c = mix(day, ngt, uNight);
+        float mist = 1. - smoothstep(uY0, uY0 + uFeet, vW.y);                                         // the feet in the mist
+        float hz = clamp(uHaze * (1. - .5 * uNight) * (1. - .6 * glow * uNight) + mist * .9, 0., .96);
+        gl_FragColor = vec4(mix(c, uFog, hz), t.a);
+        #include <colorspace_fragment>
+      }` }); }
+// a ring of curved cards: n cards round the ring (overlapping), each a window [u0, u0 + w] of the strip (flipped or not), its height from the window's
+// aspect x a scale, its base at y0
+function hzcRing(R, n, aspect, y0, seed, over = 1.14) { const rnd = cybRng(seed), P = [], UV = [], I = []; let v = 0;
+  for (let k = 0; k < n; k++) { const th = 6.2832 / n * over, a0 = k / n * 6.2832 + (rnd() - .5) * .08, r = R + (k % 2 ? 7 : -7) + (rnd() - .5) * 4;
+    const w = .62 + rnd() * .38, u0 = rnd() * (1 - w), flip = rnd() < .5, L = r * th, H = L / (aspect * w) * (.88 + rnd() * .3), S = 18;
+    for (let i = 0; i <= S; i++) { const a = a0 + th * (i / S - .5), x = Math.sin(a) * r, z = Math.cos(a) * r, u = u0 + w * (flip ? 1 - i / S : i / S);
+      P.push(x, y0, z, x, y0 + H, z); UV.push(u, 0, u, 1);
+      if (i < S) I.push(v, v + 2, v + 1, v + 1, v + 2, v + 3); v += 2; } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); g.setIndex(I); return g; }
+if (BACKDROP === 'SKYLINE') {
+  const add = (id, g, mat, ro) => { const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = ro; m.castShadow = m.receiveShadow = false; m.userData.noLook = true; HZN.g[id].add(m); HZN.cdraws++; HZN.ctris += g.index.count / 3; HZN.cm = HZN.cm || {}; HZN.cm[id] = m; };
+  add('cfar', hzcRing(565, 9, 2048 / 544, CYB.y0 - 16, 31), hzcMat('far_mountains_megastructures', .16, 30), -5);
+  add('cmid', hzcRing(430, 11, 2048 / 555, CYB.y0 - 4, 47), hzcMat('mid_city_skyline', .16, 26), -4.4);
+  add('cnear', hzcRing(310, 13, 2048 / 321, CYB.y0 + 4, 59, 1.1), hzcMat('near_industrial', .07, 14), -4.2);
+  { // THE MECH: one card at the bearing that opens up from the spawn (west-south-west, over the canal), between the city and the mountains
+    const b = -1.72, r = 500, th = .8, L = r * th, H = L / (1536 / 985), S = 16, P = [], UV = [], I = [];
+    for (let i = 0; i <= S; i++) { const a = b + th * (i / S - .5), x = Math.sin(a) * r, z = Math.cos(a) * r; P.push(x, CYB.y0 - 12, z, x, CYB.y0 - 12 + H, z); UV.push(i / S, 0, i / S, 1); if (i < S) I.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); g.setIndex(I);
+    add('cmark', g, hzcMat('landmark_mech', .2, 40), -4.7); } }
 function hznTick() { const on = BACKDROP === 'SKYLINE';
-  for (const id of HZN.ids) { const g = HZN.g[id], v = on && HZN.on[id] && g.children.length > 0; g.visible = v; if (!v) continue;
+  for (const id of HZN.ids) { const card = id[0] === 'c', g = HZN.g[id], v = on && HZN.on[id] && g.children.length > 0 && (id === 'floor' || card === HZN.cards); g.visible = v; if (!v) continue;
     const s = HZN.par[id], cl = HZN.parMax[id]; let ox = -camera.position.x * s, oz = -camera.position.z * s; const d = Math.hypot(ox, oz); if (d > cl) { ox *= cl / d; oz *= cl / d; }
     g.position.set(camera.position.x + ox, 0, camera.position.z + oz); } }
-setTimeout(() => { if (window.JAX) window.JAX.hzn = { HZN, stat: () => ({ draws: HZN.draws, tris: Math.round(HZN.tris), on: { ...HZN.on } }) };
+setTimeout(() => { if (window.JAX) window.JAX.hzn = { HZN, stat: () => ({ cards: HZN.cards, draws: HZN.draws, tris: Math.round(HZN.tris), cdraws: HZN.cdraws, ctris: HZN.ctris, on: { ...HZN.on } }) };
+  if (typeof perfRow === 'function' && BACKDROP === 'SKYLINE') { const b = document.createElement('button'), lb = () => b.textContent = 'HORIZON: ' + (HZN.cards ? 'CARDS (his art, ' + HZN.cdraws + ' draws)' : 'OLD (the procedural layers)'); lb();
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HZN.cards = !HZN.cards; try { localStorage.setItem('jax.hzcards', HZN.cards ? '1' : '0'); } catch (er) {} lb(); }); perfRow('LOOK', b); }
   if (typeof perfRow !== 'function' || BACKDROP !== 'SKYLINE') return;
   for (const id of HZN.ids) { const b = document.createElement('button'), lb = () => b.textContent = 'HORIZON ' + id.toUpperCase() + ' ' + (HZN.on[id] ? 'ON' : 'OFF') + (id === 'floor' ? ' (' + HZN.draws + ' draws, ' + Math.round(HZN.tris / 1000) + 'k tris all layers)' : ''); lb(); setTimeout(lb, 8000);
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HZN.on[id] = !HZN.on[id]; try { localStorage.setItem('jax.hzn.' + id, HZN.on[id] ? '1' : '0'); } catch (er) {} lb(); }); perfRow('LOOK', b); } }, 0);
