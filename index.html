@@ -703,7 +703,9 @@ window.embMount = function (L, opt) { opt = opt || {};
     G.arm.forEach(function (A) { var sg = el('g', { transform: 'translate(' + (CX + A.s * ax) + ' 392) scale(' + ak + ') translate(' + (-(CX + A.s * 150)) + ' -175)' }, LOWER);
       [A.line, A.pulse].concat(A.chev.map(function (C) { return C.g; }), [A.dia, A.tip]).forEach(function (g) { sg.appendChild(g); }); A.wrap = sg; });
     if (EMB.arms === 'REPLACE' && B.frCh) B.frCh.forEach(function (g) { g.style.display = 'none'; }); }
-  EMB.lowerBot = function () { return LOWER.getBoundingClientRect().bottom - EMB.lowerPx; }; /* the lower parts' drawn bottom, unshifted */
+  EMB.lowerBot = function () { return LOWER.getBoundingClientRect().bottom - EMB.lowerPx; };
+  EMB.lowerTop = function () { return LOWER.getBoundingClientRect().top - EMB.lowerPx; }; /* (1585) the frame's top line (the cap's roof), unshifted */
+  EMB.sigilBot = function () { var b = 0; try { [G.frameIn, G.sigil && G.sigil[0] && G.sigil[0].g].concat(G.frame || []).forEach(function (g) { if (!g || !g.getBBox) return; var r = g.getBBox(); if (r.height) b = Math.max(b, r.y + r.height); }); } catch (e) {} return b || (CY + 95); }; /* (1585) the sigil's (triangle + its base ring) lowest point, viewBox units */ /* the lower parts' drawn bottom, unshifted */
   EMB.lowerDy = function (px) { px = Math.max(-60, px || 0); if (Math.abs(px - EMB.lowerPx) < .5) return; EMB.lowerPx = px; var w = S.getBoundingClientRect().width || 1; LOWER.setAttribute('transform', 'translate(0 ' + (px * 1000 / w).toFixed(1) + ')');
     if (EMB.layersOff && EMB.layers) { EMB.layersOff(); requestAnimationFrame(function () { if (EMB.layersOn) EMB.layersOn(); }); } };
   box.__emb = EMB;
@@ -914,10 +916,28 @@ window.loadArt = function (L) { var on = true; try { on = localStorage.getItem('
     var CD = L.__card; if (CD) { var cw = 720, ch = 1279, cs, cx2, cy2, box2 = L.querySelector('#emb');
       if (!wide) { cs = Math.max(W / cw, H / ch); cx2 = (W - cw * cs) / 2; cy2 = Math.min(0, Math.max(H - ch * cs, H * .3 - .3 * ch * cs)); L.style.background = 'url(' + CD.art + ') ' + cx2.toFixed(1) + 'px ' + cy2.toFixed(1) + 'px / ' + (cw * cs).toFixed(1) + 'px ' + (ch * cs).toFixed(1) + 'px no-repeat, #07050d'; }
       else { cs = H / ch; cx2 = (W - cw * cs) / 2; L.style.background = 'url(' + CD.art + ') ' + cx2.toFixed(1) + 'px 0px / ' + (cw * cs).toFixed(1) + 'px ' + H.toFixed(1) + 'px no-repeat, linear-gradient(rgba(8,5,16,.5), rgba(8,5,16,.5)), url(' + CD.blur + ') center / cover no-repeat, #07050d'; }
-      if (box2) { var w2, px2, py2; if (!wide) { w2 = Math.min(W * .96, 460); px2 = W / 2; py2 = H * .66; w2 = Math.min(w2, (H - py2 - 8) / .56); }
+      /* (1585, his: 'why is it so low on the second one?') the card used the OLD stack (sigil + LOADING frame together, the sigil's bottom on the frame's top lines).
+         Now as on the title: the SAME sigil size as the title screen at this size, the frame dropped to the title's bottom line, and the sigil ON the card's anchor
+         (CD.anchor = { sx, sy }: a fraction of the card image, 10 PLOAD.anchor) or, with none, centred just above the frame -- never closer than 3 % of the screen
+         height above the frame's top line. Perf LOOK: LOAD CARD SIGIL: CLEAR / OLD (jax.cardsig) */
+      var csOld = false; try { csOld = localStorage.getItem('jax.cardsig') === 'OLD'; } catch (e) {}
+      if (box2 && csOld) { var w2, px2, py2; if (!wide) { w2 = Math.min(W * .96, 460); px2 = W / 2; py2 = H * .66; w2 = Math.min(w2, (H - py2 - 8) / .56); }
         else { var band = (W - cw * cs) / 2, bx = W - band / 2; w2 = Math.min(band * .98 + 40, 420, (H * .62) / .56); px2 = Math.max(bx, W - w2 / 2 - 6); py2 = H * .36; w2 = Math.min(w2, (H - py2 - 8) / .56); }
         box2.style.width = w2.toFixed(1) + 'px'; box2.style.left = (px2 - w2 * .5).toFixed(1) + 'px'; box2.style.top = (py2 - w2 * .175).toFixed(1) + 'px'; box2.style.bottom = 'auto'; box2.style.transform = 'none';
-        if (box2.__emb && box2.__emb.lowerDy) box2.__emb.lowerDy(0); }   /* the words + bar stay with the emblem (no drop: there's no palm to keep it on) */
+        if (box2.__emb && box2.__emb.lowerDy) box2.__emb.lowerDy(0); }
+      else if (box2) { var E2 = box2.__emb, tw, tpx, tpy, ts;
+        if (!wide) { ts = Math.max(W / IW, H / IH); tw = Math.min(W * .98, Math.max(260, IW * ts * .62 / .3)); }
+        else if (WIDE) { ts = H / WIDE.IH; tpy = WIDE.PY * WIDE.IH * ts; tw = Math.min(W * .98, Math.max(230, WIDE.IW * ts * WIDE.hand / .38)); tw = Math.max(200, Math.min(tw, (H - tpy - 6) / .525)); }
+        else { ts = H / IH * 1.12; tw = Math.min(W * .98, Math.max(230, IW * ts * .62 / .38)); } /* = the title's emblem width on this screen */
+        var A = CD.anchor, ax = A ? cx2 + A.sx * cw * cs : W / 2, ay = A ? (wide ? 0 : cy2) + A.sy * ch * cs : null;
+        if (wide && !A) { var band2 = (W - cw * cs) / 2; ax = Math.max(W - band2 / 2, W - tw / 2 - 6); } /* landscape, no anchor: the right-hand band (clear of the face) */
+        ax = Math.max(tw * .5 + 4, Math.min(W - tw * .5 - 4, ax));
+        var sbU = E2 && E2.sigilBot ? E2.sigilBot() : 270, sigOff = (sbU - 175) / 1000 * tw, gap = H * .03, sb2 = 0; try { var pr2 = L.__sp || (L.__sp = (function () { var d = document.createElement('div'); d.style.cssText = 'position:absolute;left:0;bottom:0;width:1px;height:env(safe-area-inset-bottom);pointer-events:none;visibility:hidden'; L.appendChild(d); return d; })()); sb2 = pr2.offsetHeight || 0; } catch (e) {}
+        var place = function (ry) { box2.style.width = tw.toFixed(1) + 'px'; box2.style.left = (ax - tw * .5).toFixed(1) + 'px'; box2.style.top = (ry - tw * .175).toFixed(1) + 'px'; box2.style.bottom = 'auto'; box2.style.transform = 'none'; };
+        var ry = ay != null ? ay : H * .5; place(ry); var dy = 0, ft = H;
+        for (var it = 0; it < 3 && E2 && E2.lowerDy; it++) { E2.lowerDy(0); var wantB = H - sb2 - H * (wide ? .02 : .03) - 4 - (wide ? 16 : 0); /* landscape: room for the caption under the bar */ dy = wantB - E2.lowerBot(); E2.lowerDy(dy); ft = E2.lowerTop() + dy; /* the frame on the title's bottom line */
+          var maxRy = ft - gap - sigOff; var nry = ay != null ? Math.min(ay, maxRy) : maxRy; nry = Math.max(tw * .175 + 4, nry); if (Math.abs(nry - ry) < .5) break; ry = nry; place(ry); }
+        L.__cardSig = { w: Math.round(tw), ringY: Math.round(ry), sigBot: Math.round(ry + sigOff), frameTop: Math.round(ft), gapPct: +((ft - ry - sigOff) / H * 100).toFixed(1), anchor: !!A }; }
       return; } /* (1054) the loader's OWN box (iOS: 100dvh / the safe areas vs innerHeight), not the window */
     if (!wide) { s = Math.max(W / IW, H / IH); ox = Math.min(0, Math.max(W - IW * s, W / 2 - PX * IW * s)); oy = Math.min(0, Math.max(H - IH * s, H / 2 - PY * IH * s)); L.style.background = 'url(' + ART + ') ' + ox.toFixed(1) + 'px ' + oy.toFixed(1) + 'px / ' + (IW * s).toFixed(1) + 'px ' + (IH * s).toFixed(1) + 'px no-repeat, #0f0d19'; }
     else if (WIDE) { /* (1215) his WIDESCREEN painting */ var iw = WIDE.IW, ih = WIDE.IH; s = H / ih; oy = 0; ox = iw * s > W ? Math.min(0, Math.max(W - iw * s, W / 2 - WIDE.PX * iw * s)) : (W - iw * s) / 2; /* HEIGHT-fit: her whole figure, face to palm, at any aspect (a phone wider than 16:9 shows its own blurred copy in the side bands; a narrower screen crops the sides toward the palm) */
