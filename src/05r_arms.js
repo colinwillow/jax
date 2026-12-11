@@ -98,7 +98,7 @@ function raSlab(w, d, h, c = .3, bev = .018) { const s = new THREE.Shape(), cw =
 /* a JOINT HUB along X (the swing axis), his close-up (arm_claw_34 / _side): a dark drum, on each face a THIN orange ring inset round a dark centre cap */
 function armJoint(r, w, parts, bone, ring = RAC.orange, haz = false, y = 0) { const n0 = parts.length;
   parts.push([armXf(new THREE.CylinderGeometry(r, r, w, 20), 0, 0, 0, 0, 0, Math.PI / 2), bone, RAC.dark]);
-  for (const sx of [-1, 1]) { const rg = new THREE.LatheGeometry([new THREE.Vector2(r * .52, 0), new THREE.Vector2(r * .54, .032), new THREE.Vector2(r * .7, .032), new THREE.Vector2(r * .73, 0)], 24); /* proud of the face: his close-up's brightest accent */
+  for (const sx of [-1, 1]) { const rg = new THREE.LatheGeometry([new THREE.Vector2(r * .73, 0), new THREE.Vector2(r * .7, .032), new THREE.Vector2(r * .54, .032), new THREE.Vector2(r * .52, 0)], 24); /* (1612) profile outer -> inner: wound to face OUT of the hub (it was inward: the rings only showed double-sided) */ /* proud of the face: his close-up's brightest accent */
     armXf(rg, sx * w / 2, 0, 0, 0, 0, -sx * Math.PI / 2); rg.userData.K = new Float32Array(rg.attributes.position.count).fill(.5); parts.push([rg, bone, ring.clone().multiplyScalar(1.25), 'glow']); /* unlit: his amber reads in any light */
     parts.push([armXf(new THREE.CylinderGeometry(r * .52, r * .52, .02, 16), sx * (w / 2 + .006), 0, 0, 0, 0, Math.PI / 2), bone, RAC.hub]);
     parts.push([armXf(new THREE.CylinderGeometry(r * .88, r * .95, .02, 20), sx * (w / 2 - .006), 0, 0, 0, 0, Math.PI / 2), bone, RAC.gun]); }
@@ -132,8 +132,8 @@ function raBuild(kind) { const D = ARMD, root = new THREE.Group(); root.name = '
   // the housing: light grey, chamfered, a dark window on its back, a HOT PINK panel down the far half of each side, orange hazard ticks
   parts.push([armXf(raSlab(.29, .3, D.L1 - .58, .32), 0, -D.L1 / 2 - .06, 0), shoulder, RAC.shell]);
   parts.push([armXf(raSlab(.08, .1, .1, .2, .006), 0, -.52, .15), shoulder, RAC.dark]);
-  for (const sx of [-1, 1]) { parts.push([armXf(raSlab(.022, .22, .42, .12, .006), sx * .15, -D.L1 * .66, -.015), shoulder, RAC.pink]);
-    for (let k = 0; k < 3; k++) parts.push([armXf(new THREE.BoxGeometry(.012, .1, .025), sx * .148, -D.L1 * .42 - k * .045, .08 - k * .02, .6), shoulder, RAC.orange]); }
+  for (const sx of [-1, 1]) { parts.push([armXf(raSlab(.022, .22, .42, .12, .006), sx * .156, -D.L1 * .66, -.015), shoulder, RAC.pink]); /* (1612) 1 cm proud of the housing (was 4 mm: it flickered on the phone) */
+    for (let k = 0; k < 3; k++) parts.push([armXf(new THREE.BoxGeometry(.012, .1, .025), sx * (.148 + k * .003), -D.L1 * .42 - k * .045, .08 - k * .02, .6), shoulder, RAC.orange]); } /* (1612) the ticks stepped 3 mm apart: they overlapped flush */
   parts.push([armXf(raSlab(.2, .12, .16, .3, .01), 0, -D.L1 + .2, -.05), shoulder, RAC.dark]);
   raStrip(parts, shoulder, 0, -.36, -.6, .152, .08, .2, RAC.gPink, .05, .012);
   // the HYDRAULIC RAM under the housing (his close-up: the dark ram on the inner side): a barrel, a polished rod, two clevis blocks
@@ -146,17 +146,26 @@ function raBuild(kind) { const D = ARMD, root = new THREE.Group(); root.name = '
      the one long segment in near-black gunmetal: between the light housing and the light tool it sank into the dark chamber and read as a missing piece.
      FOREARM SHELL (perf LOOK, jax.armfore, a reload): LIGHT = a light shell like the housing over a dark under-plate; DARK = the old gunmetal link */
   const foreL = ARMFORE.light; parts.push([armXf(raSlab(.2, .2, D.L2 - .36, .3), 0, -D.L2 / 2, 0), elbow, foreL ? RAC.shell : RAC.gun]);
-  if (foreL) for (const sx of [-1, 1]) parts.push([armXf(raSlab(.022, .16, D.L2 * .44, .12, .006), sx * .101, -D.L2 / 2 - .04, -.01), elbow, RAC.pink]); /* a hot-pink side panel, as on the housing */
+  if (foreL) for (const sx of [-1, 1]) parts.push([armXf(raSlab(.022, .1, D.L2 * .44, .12, .006), sx * .123, -D.L2 / 2 - .04, .042), elbow, RAC.pink]); /* a hot-pink side panel, as on the housing. (1612, his: 'the pink accent piece... conflicting with its own plane'): its outer face sat EXACTLY on the shell's (raSlab's bevel grows the walls by .018: the shell's side is at .118, the panel's was too) = z-fighting. Now 2 cm proud, and up clear of the cable run */
   parts.push([armXf(raSlab(.18, .05, D.L2 * .5, .3, .008), 0, -D.L2 / 2, -.115), elbow, foreL ? RAC.gun : RAC.shell]);
   parts.push([armXf(raSlab(.06, .03, .06, .3, .005), .101, -D.L2 / 2 + .1, .03, 0, 0, Math.PI / 2), elbow, RAC.dark]);
   raStrip(parts, elbow, 0, -.3, -D.L2 + .3, .102, .5, .78, RAC.gPink, .022, .012);
   // a CABLE RUN down the forearm's side, held by three clamps
-  parts.push([armXf(new THREE.CylinderGeometry(.018, .018, D.L2 - .35, 6), .118, -D.L2 / 2, -.04), elbow, RAC.dark]);
-  for (const f of [.28, .5, .72]) parts.push([armXf(new THREE.BoxGeometry(.035, .035, .05), .118, -D.L2 * f, -.04), elbow, RAC.steel]);
+  parts.push([armXf(new THREE.CylinderGeometry(.018, .018, D.L2 - .4, 6), .118, -D.L2 / 2 - .025, -.042), elbow, RAC.dark]); /* (1612) its top clear of the elbow hub's face */
+  for (const f of [.28, .5, .72]) parts.push([armXf(new THREE.BoxGeometry(.046, .046, .046), .118, -D.L2 * f, -.042), elbow, RAC.steel]); /* (1612) bigger than the cable, not flush with it */
   // WRIST: the second hub, then the tool's collar
   armJoint(.16, .24, parts, wrist, RAC.orange);
   parts.push([armXf(new THREE.CylinderGeometry(.1, .11, .1, 14), 0, -.14, 0), wrist, RAC.dark]);
-  const T = { fingers: [], tip: .3, spin: null, grip: 0 }; armTool(kind, tool, bones, parts, T, B); tool.scale.setScalar(ARMD.ts); T.tip *= ARMD.ts; /* the tools read bigger on his sheet */
+  const T = { fingers: [], tip: .3, spin: null, grip: 0 }; armTool(kind, tool, bones, parts, T, B);
+  /* (1612, Colin, 4th-5th ask: "the forearm, right before the hand... the three-prong claw and the spike... a big missing piece, invisible"). It was never built: the
+     tool bone hangs ARMD.lw below the wrist and is scaled ARMD.ts, but the grip3 / drill / laser (and hand, ring) tools START .2 m down their own frame -- a
+     ~.28 m EMPTY gap under the wrist collar (the claw's cowl starts at the origin, so it looked whole). A NECK now fills any such gap: a dark core from the wrist
+     collar to the tool's top, a light shell collar, a pink band. RARM.audit checks the gap (> .03 fails). */
+  { let top = -1e9; for (const q of parts) if (q[1] === tool) { q[0].computeBoundingBox(); top = Math.max(top, q[0].boundingBox.max.y); }
+    if (top < -.03) { const L = -top + .04; parts.push([armXf(new THREE.CylinderGeometry(.078, .088, L, 14), 0, .03 - L / 2, 0), tool, RAC.gun]);
+      parts.push([armXf(new THREE.CylinderGeometry(.1, .1, .05, 14), 0, -.005, 0), tool, RAC.shell]);
+      parts.push([armXf(new THREE.CylinderGeometry(.093, .093, .022, 14), 0, top * .55, 0), tool, RAC.pink]); T.neck = +L.toFixed(3); } }
+  if (RARM.keepParts) RARM.keepParts.push(...parts.map(q => ({ g: q[0], bone: q[1].name, kd: q[3] || 'body', col: q[2] }))); tool.scale.setScalar(ARMD.ts); T.tip *= ARMD.ts; /* the tools read bigger on his sheet */
   // ---- bind: every part into the arm's rest space, skinned rigidly to its bone
   root.add(mount); root.updateMatrixWorld(true); const bi = new Map(bones.map((b, i) => [b, i]));
   const geoOf = which => { const L = []; for (const [g0, bone, col, kd] of parts) { if ((kd === 'glow') !== (which === 'glow')) continue;
@@ -869,3 +878,27 @@ setTimeout(function hook() { if (typeof stageAnim === 'undefined') { setTimeout(
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'ARM WORK ' + (ACH.work ? 'ON' : 'OFF'); lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ACH.work = !ACH.work; try { localStorage.setItem('jax.armwork', ACH.work ? '1' : '0'); } catch (er) {} lb(); }); perfRow('MISC', b);
   if (window.JAX && window.JAX.arms) Object.assign(window.JAX.arms, { ACH, LBOX, IRIS, AHERO }); }, 50);
+/* (1612) THE ARM AUDIT (Colin, the 4th-5th ask: "the forearm right before the hand... a big missing piece, invisible" + "the pink accent piece... conflicting with its
+   own plane"). RARM.audit(kind) rebuilds that arm kind and checks EVERY PART: (1) WINDING -- the share of its triangles whose winding normal points back into
+   the part's own centre (a part wound inside-out is culled from outside = invisible; > .5 inward fails), (2) COPLANAR overlap -- a part whose outer face lies
+   within .002 m of another part's face on the same bone, facing the same way, with overlapping area (z-fighting). Returns { kind, parts, bad: [...] }.
+   tools/armcheck.mjs runs it for every kind (and renders the per-kind frames) so a missing segment can't come back silently. */
+RARM.audit = function (kind) { RARM.keepParts = []; let R; try { R = raBuild(kind); } finally { } const P = RARM.keepParts; RARM.keepParts = null;
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), m = new THREE.Vector3(), ctr = new THREE.Vector3(), bad = [], faces = [];
+  P.forEach((q, i) => { const g = q.g.index ? q.g.toNonIndexed() : q.g, pos = g.attributes.position; g.computeBoundingBox(); g.boundingBox.getCenter(ctr); let inw = 0, tot = 0;
+    for (let t = 0; t < pos.count; t += 3) { a.fromBufferAttribute(pos, t); b.fromBufferAttribute(pos, t + 1); c.fromBufferAttribute(pos, t + 2);
+      n.subVectors(c, b).cross(m.subVectors(a, b)); const ar = n.length(); if (ar < 1e-10) continue; n.divideScalar(ar); m.copy(a).add(b).add(c).divideScalar(3);
+      const d = m.sub(ctr); if (d.length() < 1e-5) continue; tot++; if (n.dot(d.normalize()) < -.2) inw++;
+      if (Math.abs(n.x) > .99 || Math.abs(n.y) > .99 || Math.abs(n.z) > .99) { const ax = Math.abs(n.x) > .99 ? 'x' : Math.abs(n.y) > .99 ? 'y' : 'z'; faces.push({ i, ax, s: Math.sign(n[ax]), v: a[ax], ar: ar / 2, lo: [Math.min(a.x, b.x, c.x), Math.min(a.y, b.y, c.y), Math.min(a.z, b.z, c.z)], hi: [Math.max(a.x, b.x, c.x), Math.max(a.y, b.y, c.y), Math.max(a.z, b.z, c.z)] }); } }
+    if (q.g.type === 'LatheGeometry') { let lin = 0, lt = 0; for (let t = 0; t < pos.count; t += 3) { a.fromBufferAttribute(pos, t); b.fromBufferAttribute(pos, t + 1); c.fromBufferAttribute(pos, t + 2);
+        n.subVectors(c, b).cross(m.subVectors(a, b)); if (n.lengthSq() < 1e-20) continue; n.normalize(); m.copy(a).add(b).add(c).divideScalar(3); if (m.lengthSq() < 1e-8) continue; lt++; if (n.dot(m.normalize()) < -.2) lin++; }
+      if (lt && lin / lt > .5) { inw = lin; tot = lt; } } /* an OPEN ring: it must face away from its bone's pivot (the hub it sits on) */
+    const f = tot ? inw / tot : 0; q.inward = +f.toFixed(2); if (f > .5) bad.push({ part: i, bone: q.bone, kd: q.kd, why: 'inside-out ' + Math.round(f * 100) + '% of ' + tot + ' tris', size: g.boundingBox.getSize(new THREE.Vector3()).toArray().map(v => +v.toFixed(3)) }); });
+  const desc = i => { const g = P[i].g; g.computeBoundingBox(); const B = g.boundingBox; return { c: B.getCenter(new THREE.Vector3()).toArray().map(v => +v.toFixed(3)), s: B.getSize(new THREE.Vector3()).toArray().map(v => +v.toFixed(3)), col: P[i].col && P[i].col.getHexString ? P[i].col.getHexString() : '' }; };
+  const seen = new Set(); for (let x = 0; x < faces.length; x++) for (let y = x + 1; y < faces.length; y++) { const F = faces[x], G = faces[y]; if (F.i === G.i || F.ax !== G.ax || F.s !== G.s || P[F.i].bone !== P[G.i].bone || Math.abs(F.v - G.v) > .002) continue;
+    const K = ['x', 'y', 'z'].map((k, j) => k === F.ax ? 1 : Math.max(0, Math.min(F.hi[j], G.hi[j]) - Math.max(F.lo[j], G.lo[j]))); const ov = K[0] * K[1] * K[2]; if (ov < 1e-5) continue;
+    const key = Math.min(F.i, G.i) + '/' + Math.max(F.i, G.i); if (seen.has(key)) continue; seen.add(key); bad.push({ part: F.i, with: G.i, bone: P[F.i].bone, why: 'coplanar ' + F.ax + (F.s > 0 ? '+' : '-') + ' gap ' + Math.abs(F.v - G.v).toFixed(4), a: desc(F.i), b: desc(G.i) }); }
+  { let top = -1e9; for (const q of P) if (q.bone === 'tool' && q.kd !== 'glow') { q.g.computeBoundingBox(); top = Math.max(top, q.g.boundingBox.max.y); }
+    if (top < -.03) bad.push({ bone: 'tool', why: 'GAP under the wrist: the tool body starts ' + (-top).toFixed(3) + ' m down its frame (the missing forearm piece)' }); }
+  try { R.body.geometry.dispose(); R.glow.geometry.dispose(); R.gm.dispose(); } catch (e) {}
+  return { kind, parts: P.length, bad }; };
