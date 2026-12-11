@@ -55,6 +55,9 @@ function facSet(m) { if (!FAC.modes.includes(m)) return; const was = FAC.mode; F
   if (typeof heroHueSet === 'function' && typeof HUE !== 'undefined') { if (on) { if (HUE.mode !== 'MAGENTA') { FAC.hueWas = HUE.mode; heroHueSet('MAGENTA'); } } else if (was === 'CVM' && FAC.hueWas) { heroHueSet(FAC.hueWas); FAC.hueWas = null; } }
   document.body.classList.toggle('fac', on); if (facSet.lbl) facSet.lbl();
   scene.traverse(o => { const m = o.material; if (m && m.userData && m.userData.facBase !== undefined && m.uniforms && m.uniforms.col) m.uniforms.col.value.set(facH(m.userData.facBase)); }); }   /* (build 602) the waypoint beacon */
+/* (1653, the combat A/B's worst frame: a new ROBOT's first draw compiled its body + glass -- the same as the wasp in 1534: the faction patch came on facSweep's
+   1 s tick, after the first draw) every enemy that joins golems is patched AT ONCE (facSweep skips what is already patched): its first program is its last */
+setTimeout(() => { try { if (typeof golems !== 'undefined' && !golems._facP) { const gp = golems.push.bind(golems); golems.push = (...a) => { const r = gp(...a); try { facSweep(); } catch (e) {} return r; }; golems._facP = 1; } } catch (e) {} }, 0);
 setTimeout(() => { facSweep(); facSet(FAC.mode); setInterval(facSweep, 1000);
   const row = document.querySelector('#perf .prow'); if (!row) return; const b = document.createElement('button'); facSet.lbl = () => b.textContent = 'FACTION ' + FAC.label[FAC.mode]; facSet.lbl();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); facSet(FAC.modes[(FAC.modes.indexOf(FAC.mode) + 1) % FAC.modes.length]); }); row.appendChild(b);
