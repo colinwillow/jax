@@ -110,3 +110,18 @@ on a full tank (no fuel pickups needed here: the tank refills on the ground in t
 - WALL RUN on the round wall: the game's own wall run (07b). The wall answers the wall-run probes as the nearest axis face (07 overlaps hook, short
   boxes only); her moves keep the radial clamp; a hit at the clamp calls wrHit. Probe: run + jump at the south wall = run up tier 0, chain into
   tier 1, land on the 16 m gallery.
+
+## Layout 2 (Colin, Dec 11): ONE GATE + PADS (replaces the bay arches)
+- **The gate** (north, r 27, facing her arrival): a giant portal ring (inner r 6.4, outer 8.4, centre 7.3 m; its lowest arc sunk in a 1.2 m plinth so the
+  threshold is walkable) in the hub's purple + tan, 9 chevrons, an inner DIAL ring, a MEMBRANE. Stairs + two tan feet. Its ring sides are colliders, its top walkable.
+- **The pads** (before the centerpiece, r 12.8: STORY on her left, BALL ARENA on her right; rows in `CON_DEST`): a socket ring + a weighted PLATE + a tiny
+  holo miniature of the place floating on a light cone ("a preview of the preview"). **Step on** = the plate sinks + latches (click, its light up), the other pops up.
+- **Armed**: the centerpiece's dais shows that place's **hologram miniature** (scans up out of the dais, turns; the beam steps back); the gate's dial turns
+  and locks (1.4 s), its chevrons light, the membrane opens in that colour. **Pre-warm starts on the step**: STORY compiles the city's resident pieces
+  (hub slice, statics, streets: look + GI patches + programs) a few objects a frame (headless: 28-38 ms of work spread over ~0.5 s); BALL ARENA builds the
+  stadium now (arnBuild: geometry + colliders + its programs, 47-49 ms, kept hidden until arrival).
+- **Through the open membrane**: the dissolve (the Construct drops out in cells from the gate) -> she arrives (`conArrive`: the story's SLICE.spawn, or the
+  stadium with ARN.on) -> the build-up (chunks let in from her outward, each materialising; the white front recedes; the sky + backdrops held back until
+  the front is far) -> play. No page load. One destination previews / loads at a time.
+- **The centerpiece** is lower: 3 tiers (top 6 m) + a round holo DAIS at 6.5 m, the beam rises from it (seen from her eye height); the ring at 16 m.
+- Known: arriving at the arena in place, the skates (attached at page load on ?sb=arena) and the ball-cam button are not there.
