@@ -78,7 +78,7 @@ loadChar(hvarCur(CHARS[selIdx])).then(r => { try { heroWarm(r); } catch (e) {} r
       const up = e => { if (!pressed || fired) return; if (e && e.cancelable) e.preventDefault(); if (hold) { pressed = false; window.EMB.letGo(); return; } fired = true; window.EMB.release(go); };
       const fire = () => { down(); if (!hold) setTimeout(up, 320); };
       setTimeout(() => { L.style.pointerEvents = 'auto'; L.addEventListener('pointerdown', down); L.addEventListener('touchstart', down, { passive: false });
-        for (const ev of ['pointerup', 'pointercancel', 'touchend', 'touchcancel']) L.addEventListener(ev, up); window.__lstartFire = fire; }, 600); }
+        for (const ev of ['pointerup', 'pointercancel', 'touchend', 'touchcancel']) L.addEventListener(ev, up); window.__lstartFire = fire; startPadHint(L, () => fired || pressed); }, 600); }
     else setTimeout(() => { const bar = document.getElementById('lbar'); if (bar) bar.style.transition = 'opacity .3s', bar.style.opacity = '0';
       const st = document.createElement('style'); st.textContent = `#lstart { position: absolute; left: 50%; top: 52%; transform: translateX(-50%); width: min(86vw, 560px); pointer-events: none; }
         #lstart img { display: block; width: 58%; height: auto; margin: 0 auto 2%; animation: lpressB 1.1s steps(1, end) infinite; } @keyframes lpressB { 50% { opacity: .15; } }
@@ -95,7 +95,8 @@ loadChar(hvarCur(CHARS[selIdx])).then(r => { try { heroWarm(r); } catch (e) {} r
         pr.style.animation = 'none'; pr.style.transition = 'opacity .2s'; pr.style.opacity = '0'; cv.className = '';
         if (!cw) { go(); return; } const t0 = performance.now();
         (function step(now) { const f = Math.floor((now - t0) / 1000 * FLIPS.fps); if (f >= 16) { setTimeout(go, 90); return; } frame(f); requestAnimationFrame(step); })(t0); };
-      L.style.pointerEvents = 'auto'; L.addEventListener('pointerdown', fire); L.addEventListener('touchstart', fire, { passive: false }); window.__lstartFire = fire; }, 350); }
+      L.style.pointerEvents = 'auto'; L.addEventListener('pointerdown', fire); L.addEventListener('touchstart', fire, { passive: false }); window.__lstartFire = fire;
+      startPadHint(L, () => fired); }, 350); }
   heroPreload(); /* (860) only the neighbours now (HERO PRELOAD), not the whole roster: every hero kept resident cost ~22 MB of GPU texture each (206 MB at 859) */
 }, err => { document.getElementById('lmsg').textContent = 'could not load ' + CHARS[selIdx].name + ': ' + (err.message || err); });
 
@@ -401,6 +402,10 @@ setTimeout(() => { const m = document.getElementById('menu'); if (m) m.addEventL
   if (window.JAX) Object.assign(window.JAX, { pmOpen, pmClose, pmQuit, pmRestart, PAUSE }); }, 0);
 function menuOpen() { return MNAV.card.classList.contains('on') || PMENU.el.classList.contains('on'); }
 function mnavCardEl() { return MNAV.card.classList.contains('on') ? MNAV.card : PMENU.el; } /* (872) the SETTINGS card over the PAUSE card when both are up */
+/* (1594, desktop pass 2: the title) with a GAMEPAD connected the START screen says how: the caption under the emblem reads "Ⓐ START" (the pad's A / START / B already
+   fire it, 862) -- the one control on this screen, so the hint is its focus. Gone the moment START is pressed */
+function startPadHint(L, done) { const msg = L.querySelector('#lmsg'); if (!msg) return; const iv = setInterval(() => { if (!L.isConnected || done()) { clearInterval(iv); msg.textContent = ''; msg.classList.remove('padhint'); return; }
+  let pad = false; try { pad = [...(navigator.getGamepads ? navigator.getGamepads() : [])].some(p => p && p.connected); } catch (er) {} const t = pad ? '\u24B6  START' : ''; if (msg.textContent !== t) msg.textContent = t; msg.classList.toggle('padhint', pad); }, 300); }
 function loadUp() { const L = document.getElementById('load'); return !!L && !L.classList.contains('out'); } // (862) the load / TAP TO START screen is still over the title
 function mnavPress(el) { if (el) el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })); }
 function mnavSet(el) { if (MNAV.focus === el) return; if (MNAV.focus) MNAV.focus.classList.remove('gpf'); MNAV.focus = el; if (el) el.classList.add('gpf'); }

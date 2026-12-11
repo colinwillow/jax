@@ -445,7 +445,9 @@
     #load.emb #lmsg { top: auto; bottom: calc(8px - 2vh); line-height: 14px; } /* (1586) ENTERING THE CITY: it hung under the (hidden) bar, off the bottom edge -- now its bottom sits 8 px above the safe area, title + hero cards */ }
   #load::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 38%; pointer-events: none; background: linear-gradient(to top, rgba(8,4,18,.85), rgba(8,4,18,0)); }
   #lbar, #lbuild { z-index: 1; }
-  html.dk #lbuild { transform: scale(var(--dk)); transform-origin: 0 0; } html.dk #load.emb #lmsg { font-size: calc(11px * var(--dk)); line-height: calc(14px * var(--dk)); } /* (1593) desktop: the loader's badge + caption scale with the screen */
+  html.dk #lbuild { transform: scale(var(--dk)); transform-origin: 0 0; }
+  html.dk #build:not(.full) { transform: scale(var(--dk)); transform-origin: 0 0; } /* (1594) desktop: the BUILD pill scales too */
+  #lmsg.padhint { font: 800 13px/18px system-ui, sans-serif; letter-spacing: .28em; color: #7ff; opacity: .95; text-shadow: 0 0 6px rgba(40,255,255,.7), 0 1px 2px #000; } html.dk #lmsg.padhint { font-size: calc(13px * var(--dk)); line-height: calc(18px * var(--dk)); } /* (1594) the pad's START hint */ html.dk #load.emb #lmsg { font-size: calc(11px * var(--dk)); line-height: calc(14px * var(--dk)); } /* (1593) desktop: the loader's badge + caption scale with the screen */
   #lbar { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 4vh); transform: translateX(-50%); width: min(94vw, 620px); aspect-ratio: 3 / 1; }
   #lbar img { position: absolute; inset: 0; width: 100%; height: 100%; }
   #lfill { position: absolute; left: 20.9%; top: 65.2%; height: 5%; width: 0; max-width: 58.2%; border-radius: 2px;
