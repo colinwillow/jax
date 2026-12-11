@@ -36,7 +36,7 @@ function arnGrad(x, y, z) { const e = .05; _arnN.set(arnSDF(x + e, y, z) - arnSD
 // her floor inside the stadium: the bowl's curve (the quarter pipe; flat in the goal mouths), null outside it
 function arnFloor(x, z, y) { if (!ARN || !ARN.on || !ARN.built) return null;   /* (var ARN: ugFloor asks while the parts still load) */ const c = ARN.c, px = Math.abs(x - c.x), pz = Math.abs(z - c.z);
   if (px > ARN.ax + ARN.gd + 1 || pz > ARN.az + 1) return null;
-  if (ABK && ABK.holes && px < ARN.ax - ARN.rc && pz < ARN.az - ARN.rc) return abkTop(x, z);   /* the breakable pitch: a pothole's floor, or a rising block's top */
+  if (ABK && ABK.holes && px < ABK.HX && pz < ABK.HZ) return abkTop(x, z);   /* the breakable pitch: a pothole's floor, or a rising block's top */
   if (pz < ARN.gw - .3 && px > ARN.ax - ARN.rc - 1) return 0;   /* a goal mouth: flat into the net */
   const sx = Math.max(0, px - (ARN.ax - ARN.rc)), sz = Math.max(0, pz - (ARN.az - ARN.rc)), s = Math.min(ARN.rc - .02, Math.hypot(sx, sz));
   return ARN.rc - Math.sqrt(ARN.rc * ARN.rc - s * s); }
@@ -214,6 +214,7 @@ function arnBuild() { if (ARN.built) return; ARN.built = true; const G = ARN.g =
     const g = new THREE.PlaneGeometry(16, 4); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: t, toneMapped: false, side: THREE.DoubleSide, transparent: true }));
     m.position.set(c.x, H - 5, c.z); m.userData.noLook = true; G.add(m); ARN.board = m; ARN.draws++; ARN.tris += 2; arnBoard(); }
   arnSpawn(true);
+  try { if (typeof famDeb === 'function') { const fd = famDeb('pj0'); if (fd) renderer.compile(fd, camera, scene); } } catch (e) {}   /* the crater chips' painted debris mesh: made + compiled now, not on the first break */
   try { renderer.compile(G, camera, scene); } catch (e) {}   /* every program now: none mid-play */
   if (typeof STY !== 'undefined' && STY.mesh) { try { renderer.compile(STY.mesh, camera, scene); } catch (e) {} } }
 // ---- THE BALL (Colin's concept sheet, images/reference/arena/ball_refsheet.webp): a CUBE-SPHERE of chunky raised armour over a dark core. Each of the six faces
@@ -284,6 +285,9 @@ function arnTick(dt) { if (!ARN || !ARN.on || selecting || !model) return; if (!
   const b = ARN.pos, v = ARN.vel, R = ARN.R, P = player, d = Math.min(dt, 1 / 30);
   ARNU.uFl.value = .05 + .22 * MTNU.uNight.value;
   if (Math.abs(P.pos.x - ARN.c.x) < ARN.ax + 20 && Math.abs(P.pos.z - ARN.c.z) < ARN.az + 20) { scene.fog.near = Math.max(scene.fog.near, 85); scene.fog.far = Math.max(scene.fog.far, 240); }   /* in the stadium the whole pitch reads (72 m end to end: the street's 45-110 m fog washed it) */ if (ARN.pitch) ARN.pitch.material.uniforms.uT.value += d; abkTick(d);
+  /* (Colin on 1581: "there's still a FILM / PLANE over the hole") it was the city's STREET PLANE (01 ground, y 0, it follows her): inside the closed stadium the
+     pitch's cubes are the floor, so the street plane is not drawn there (outside the walls it is, as ever) */
+  { const inS = Math.abs(P.pos.x - ARN.c.x) < ARN.ax + ARN.gd + 2 && Math.abs(P.pos.z - ARN.c.z) < ARN.az + 2 && P.pos.y < ARN.H; if (inS !== ARN.inS) { ARN.inS = inS; ground.visible = !inS || !ABK.on; } }
   if (ARN.goalT > 0) { ARN.goalT -= d; if (ARN.goalT <= 0) { arnSpawn(false); arnBoard(); } arnLook(d); return; }
   if (ARN.hitCd > 0) ARN.hitCd -= d;
   // flight + the bowl, in SUBSTEPS (a 55 m/s strike moves 1.8 m a frame: never more than half the ball per step)
@@ -336,112 +340,106 @@ function arnGoal(side, g) { if (ARN.goalT > 0) return; g = g || ARN.GOALS.find(r
 ARN.CEL.nova = (at, side) => { if (typeof styNade !== 'function') return; const s = at.x > ARN.c.x ? -1 : 1;
   styNade(at.clone(), null, 6.5); setTimeout(() => styNade(at.clone().add(new THREE.Vector3(s * 4, 1.5, -4)), null, 4.5), 180); setTimeout(() => styNade(at.clone().add(new THREE.Vector3(s * 4, 1.5, 4)), null, 4.5), 340); };
 
-// ================================================================ THE BREAKABLE PITCH (slice 2, Colin: "our game is made of blocks and you can burst the blocks...
-// you slam the ground and there's a pothole, and then it regenerates"). The flat pitch's TOP LAYER is real blocks: 30 x 16 cells of 2 x 1 x 2 m, ONE InstancedMesh
-// (the same neon pitch drawn on their tops from the world position, so the lines run across them). Under them the old pitch plane drops to -1 m as the pothole
-// FLOOR (a dark frame grid, shown only while a hole is open): a hole is a 1 m dip, never a fall-through. The slam, rockets / grenades (03 explode -> arnBlast) and a
-// melee FINISHER knock out the cells in a radius (the instance drops away, the game's own debris chips fly, stone sound). Bullets don't. The ball's SDF and her
-// floor read the holes (she falls in; the hole's sides are walls to her, 1 m: she hops out). After ~7 s a hole REBUILDS: its blocks rise up out of the floor, outer
-// ring first, overshoot and click home with a cyan seam flash -- never under the ball or her (a cell waits till it's clear). Hiding / moving instances only, no new
-// geometry or materials mid-play; the program is compiled at the build. Perf ARENA BREAKABLE PITCH ON / OFF (jax.arenabreak; OFF = the flat plane, as slice 1).
-var ABK = { on: (() => { try { return localStorage.getItem('jax.arenabreak') !== '0'; } catch (e) { return true; } })(), NX: 30, NZ: 16, S: 2, holes: 0, mesh: null, regen: 7, rise: .55,
-  st: null, h: null, t: null, dl: null, f: null, dirty: false, broke: 0, rebuilt: 0 };
+// ================================================================ THE BREAKABLE PITCH, v2 (Colin on 1581: "the ground isn't made of the game's REAL CUBES, and when you
+// break them there's still a FILM over the hole"). The pitch is now the game's own block cubes: the cube sandbox's 0.5 m cell (KITCELL) in its painted block
+// material (pjMat, style 0 = the voxel sandbox's VOXCELL), 120 x 64 columns, one InstancedMesh. Each column is a stack from the bedrock (-1 m) up to its top h
+// (0 = whole). A break cuts a crater: the outer ring one cube deep, the inside two -- and NOTHING covers it: the cubes under and beside it are real cubes too (a
+// pooled second mesh draws the second layer + the bedrock only where a hole exposes them). No plane is drawn while the pitch is ON. The neon pitch markings are
+// lit into the cubes' tops (the same material + one patch). Rebuild: after ~7 s each column rises back up (outer ring first), overshoots, clicks home and flashes
+// cyan (its instance colour), never under the ball or her. Breaking: the slam, rockets / grenades, melee finishers; the chips are the family's own painted
+// debris. Collision: her floor + the hole's sides (a 0.5 m step she walks up, 1 m she jumps), the ball's SDF. Perf LOOK: ARENA BREAKABLE PITCH ON / OFF.
+var ABK = { on: (() => { try { return localStorage.getItem('jax.arenabreak') !== '0'; } catch (e) { return true; } })(), HX: 30, HZ: 16, S: .5, NI: 120, NJ: 64, holes: 0, mesh: null, sub: null,
+  regen: 7, rise: .5, h: null, st: null, t: null, dl: null, h0: null, f: null, act: new Set(), broke: 0, rebuilt: 0, cap: 3200 };
 function arnPitchGLSL(ax, az, r) { return `float ln(float d, float w) { float f = fwidth(d) + 1e-4; return 1. - smoothstep(w - f, w + f, abs(d)); }
-  vec3 pitchCol(vec2 p, vec2 cell, float seam, float uT, float uFl) { float h = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
-    vec3 c = mix(vec3(.11, .1, .15), vec3(.15, .13, .2), h) * (1. - seam * .55);
-    vec3 tm = p.x < 0. ? vec3(.2, .8, 1.) : vec3(1., .25, .75); c += tm * .025;                                                       // the two halves, tinted
-    float lines = ln(p.x, .18) + ln(length(p) - 7., .18) + ln(length(p), .5);
+  vec3 pitchLines(vec2 p, float uT) { float lines = ln(p.x, .18) + ln(length(p) - 7., .18) + ln(length(p), .5);
     float bx = 30. - abs(p.x); lines += ln(bx, .15) * step(abs(p.y), 10.) + ln(abs(p.y) - 10., .15) * step(0., bx) * step(bx, 6.);       // the goal boxes
     lines += ln(abs(p.y) - (${(az - r).toFixed(1)} - .6), .12) + ln(abs(p.x) - (${(ax - r).toFixed(1)} - .6), .12);                   // the touchline
-    vec3 lc = mix(vec3(.55, 1.6, 2.), vec3(2., .6, 1.5), step(0., p.x)) * (.55 + .2 * sin(uT * 1.5 + length(p) * .2));
-    return c * (1. + uFl * 2.2) + lc * min(lines, 1.); }`; }
-function abkCX(i) { return ARN.c.x - ABK.NX + ABK.S * i + 1; }
-function abkCZ(j) { return ARN.c.z - ABK.NZ + ABK.S * j + 1; }
-function abkIdx(x, z) { const i = Math.floor((x - (ARN.c.x - ABK.NX)) / ABK.S), j = Math.floor((z - (ARN.c.z - ABK.NZ)) / ABK.S); return i < 0 || j < 0 || i >= ABK.NX || j >= ABK.NZ ? -1 : i * ABK.NZ + j; }
-function abkTop(x, z) { const k = abkIdx(x, z); return k < 0 ? 0 : ABK.h[k]; }
-function abkBuild(G) { const n = ABK.NX * ABK.NZ; ABK.st = new Uint8Array(n); ABK.h = new Float32Array(n); ABK.t = new Float32Array(n); ABK.dl = new Float32Array(n); ABK.f = new Float32Array(n);
-  const g = new THREE.BoxGeometry(ABK.S - .02, 1, ABK.S - .02); g.deleteAttribute('uv');
-  const m = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({ uniforms: Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog), { uC: ARN.pitch.material.uniforms.uC, uFl: ARNU.uFl, uT: ARN.pitch.material.uniforms.uT }), fog: true,
-    vertexShader: `attribute float aF; varying vec3 vW, vL, vN; varying float vF;
-      #include <fog_pars_vertex>
-      void main() { vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.); vW = w.xyz; vL = position; vN = normal; vF = aF; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;
-      #include <fog_vertex>
-      }`,
-    fragmentShader: `uniform vec2 uC; uniform float uFl, uT; varying vec3 vW, vL, vN; varying float vF;
-      #include <fog_pars_fragment>
-      ${arnPitchGLSL(ARN.ax, ARN.az, ARN.rc)}
-      void main() { vec2 p = vW.xz - uC; vec3 c; float e = max(abs(vL.x), abs(vL.z)) / ${((ABK.S - .02) / 2).toFixed(3)};
-        if (vN.y > .5) { float seam = smoothstep(.9, .985, e); c = pitchCol(p, floor(p / 2.), seam, uT, uFl); c += vec3(.4, 1.8, 2.4) * seam * vF * 1.6; }   // the top: the pitch + the seam flash
-        else { float tp = smoothstep(.3, .47, vL.y), ed = smoothstep(.93, .99, max(abs(vL.x), abs(vL.z)) / ${((ABK.S - .02) / 2).toFixed(3)});      // the sides: charcoal steel, a lit lip, cyan when it lands
-          c = vec3(.07, .065, .09) * (1. + uFl * 2.) * (1. - ed * .5) + vec3(.85, .58, .36) * tp * .18 + vec3(.3, 1.4, 1.9) * (tp * .25 + vF * 1.2) * (.6 + .4 * tp); }
-        gl_FragColor = vec4(c, 1.);
-        #include <colorspace_fragment>
-        #include <fog_fragment>
-      }` }), n);
-  m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); const af = new THREE.InstancedBufferAttribute(ABK.f, 1); af.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aF', af); ABK.aF = af;
-  m.frustumCulled = false; m.userData.noLook = true; G.add(m); ABK.mesh = m; ARN.draws++; ARN.tris += 12 * n;
-  for (let k = 0; k < n; k++) abkPlace(k); m.instanceMatrix.needsUpdate = true; abkMode(ABK.on); }
-function abkPlace(k) { const i = Math.floor(k / ABK.NZ), j = k % ABK.NZ, y = ABK.st[k] === 1 ? -4 : ABK.h[k] - .5; ABK.mesh.setMatrixAt(k, _bArM.makeTranslation(abkCX(i), y, abkCZ(j))); }
-// ON: the blocks are the pitch (the plane is the pothole floor at -1, shown while a hole is open). OFF: the flat plane at the top, as slice 1; every hole closed
-function abkMode(on) { ABK.on = on; if (!ABK.mesh) return; const n = ABK.st.length; ABK.st.fill(0); ABK.h.fill(0); ABK.f.fill(0); ABK.holes = 0; for (let k = 0; k < n; k++) abkPlace(k);
-  ABK.mesh.instanceMatrix.needsUpdate = true; ABK.aF.needsUpdate = true; ABK.mesh.visible = on; abkFloorShow(); }
-function abkFloorShow() { const P = ARN.pitch; if (!P) return; const hole = ABK.on && ABK.holes > 0; P.visible = !ABK.on || hole; P.position.y = ABK.on ? -1.02 : 0; P.material.uniforms.uHole.value = ABK.on ? 1 : 0; }
-// knock out the cells within rad of p (a blast near the floor only); the outer ring rebuilds first
-function abkBreak(p, rad) { if (!ABK.on || !ABK.mesh || p.y > rad + .6) return 0; const r = rad - Math.max(0, p.y) * .5; if (r < .8) return 0;
-  const k0 = abkIdx(p.x - r, p.z - r), k1 = abkIdx(p.x + r, p.z + r); let n = 0, chips = 0;
-  const i0 = Math.max(0, Math.floor((p.x - r - (ARN.c.x - ABK.NX)) / ABK.S)), i1 = Math.min(ABK.NX - 1, Math.floor((p.x + r - (ARN.c.x - ABK.NX)) / ABK.S));
-  const j0 = Math.max(0, Math.floor((p.z - r - (ARN.c.z - ABK.NZ)) / ABK.S)), j1 = Math.min(ABK.NZ - 1, Math.floor((p.z + r - (ARN.c.z - ABK.NZ)) / ABK.S));
-  for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const k = i * ABK.NZ + j, x = abkCX(i), z = abkCZ(j), d = Math.hypot(x - p.x, z - p.z); if (d > r || ABK.st[k] === 1) continue;
-    if (ABK.st[k] === 0) ABK.holes++; ABK.st[k] = 1; ABK.h[k] = -1; ABK.t[k] = 0; ABK.dl[k] = (1 - d / r) * .9 + Math.random() * .25; ABK.f[k] = 0; abkPlace(k); n++;
-    if (chips < 22 && typeof spawnDebris === 'function') for (let q = 0; q < 2 && chips < 22; q++, chips++) { const a = Math.random() * 6.283, s = 2 + Math.random() * 4;
-      spawnDebris(x + Math.cos(a) * .5, .3, z + Math.sin(a) * .5, Math.cos(a) * s + (x - p.x) * .8, 5 + Math.random() * 6, Math.sin(a) * s + (z - p.z) * .8, Math.random() < .3 ? 0x2a6f86 : 0x26232e, .35 + Math.random() * .35, 2.5 + Math.random()); } }
-  if (!n) return 0; ABK.broke += n; ABK.mesh.instanceMatrix.needsUpdate = true; ABK.aF.needsUpdate = true; abkFloorShow();
-  try { sfxSet('sw_stone', .55, .85, 1); sfxSet('imp_rock', .5, .7, .9); } catch (e) {} shake = Math.max(shake, Math.min(.3, .08 + n * .012)); return n; }
-// the tick: holes wait, then rise (only where clear of the ball + her), overshoot, click home and flash
-function abkTick(d) { if (!ABK.on || !ABK.mesh) return; let mv = false, fl = false, click = 0; const n = ABK.st.length, b = ARN.pos, P = player;
-  if (ABK.holes || ABK.anyF) { ABK.anyF = false;
-    for (let k = 0; k < n; k++) { const s = ABK.st[k];
-      if (ABK.f[k] > 0) { ABK.f[k] = Math.max(0, ABK.f[k] - d * 1.6); fl = true; ABK.anyF = true; }
-      if (s === 0) continue; ABK.t[k] += d; const i = Math.floor(k / ABK.NZ), j = k % ABK.NZ, x = abkCX(i), z = abkCZ(j);
-      if (s === 1) { if (ABK.t[k] < ABK.regen + ABK.dl[k]) continue;
-        const bx = Math.max(0, Math.abs(b.x - x) - 1), bz = Math.max(0, Math.abs(b.z - z) - 1), px = Math.max(0, Math.abs(P.pos.x - x) - 1), pz = Math.max(0, Math.abs(P.pos.z - z) - 1);
-        if ((b.y < ARN.R + 1.2 && Math.hypot(bx, bz) < ARN.R + .3) || (P.pos.y < 1.5 && Math.hypot(px, pz) < .6)) continue;   /* never under the ball or her: wait */
-        ABK.st[k] = 2; ABK.t[k] = 0; ABK.h[k] = -1.05; }
-      if (ABK.st[k] === 2) { const u = Math.min(1, ABK.t[k] / ABK.rise), c1 = 2.2, e = 1 + (c1 + 1) * Math.pow(u - 1, 3) + c1 * Math.pow(u - 1, 2);   /* ease out, with an overshoot */
-        ABK.h[k] = -1.05 + 1.05 * e; mv = true;
-        if (u >= 1) { ABK.st[k] = 0; ABK.h[k] = 0; ABK.f[k] = 1; ABK.anyF = true; fl = true; ABK.holes--; ABK.rebuilt++; click++; }
-        abkPlace(k); } } }
-  if (mv) ABK.mesh.instanceMatrix.needsUpdate = true; if (fl) ABK.aF.needsUpdate = true;
-  if (click) { abkFloorShow(); try { sfxSet('imp_knock', Math.min(.5, .18 + click * .04), 1.25, 1.45); if (!ABK.holes) sfxSet('ping', .14, 1.4, 1.6); } catch (e) {} } }
-// the ball's SDF near a hole: the free space ABOVE the pothole floor (y > -1) MINUS the solid blocks still in place (each one a box down from its top), clipped to
-// the pitch's rectangle -- unioned with the bowl's inside. (Only when an open / rising cell is within reach: else the bowl alone)
-function abkSDF(px, py, pz) { if (py > 3.4) return 1e9; const x = ARN.c.x + px, z = ARN.c.z + pz; let solid = 1e9, open = false;
-  const i0 = Math.max(0, Math.floor((x - 3.4 - (ARN.c.x - ABK.NX)) / ABK.S)), i1 = Math.min(ABK.NX - 1, Math.floor((x + 3.4 - (ARN.c.x - ABK.NX)) / ABK.S));
-  const j0 = Math.max(0, Math.floor((z - 3.4 - (ARN.c.z - ABK.NZ)) / ABK.S)), j1 = Math.min(ABK.NZ - 1, Math.floor((z + 3.4 - (ARN.c.z - ABK.NZ)) / ABK.S));
-  for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const k = i * ABK.NZ + j; if (ABK.st[k] === 1) { open = true; continue; } if (ABK.st[k] === 2) open = true; const h = ABK.h[k];
-    const qx = Math.abs(x - abkCX(i)) - 1, qz = Math.abs(z - abkCZ(j)) - 1, qy = Math.abs(py - (h - 3) / 2) - (h + 3) / 2;   /* a block: from -3 up to its top */
+    return mix(vec3(.55, 1.6, 2.), vec3(2., .6, 1.5), step(0., p.x)) * (.55 + .2 * sin(uT * 1.5 + length(p) * .2)) * min(lines, 1.); }
+  vec3 pitchCol(vec2 p, vec2 cell, float seam, float uT, float uFl) { float h = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
+    vec3 c = mix(vec3(.11, .1, .15), vec3(.15, .13, .2), h) * (1. - seam * .55);
+    vec3 tm = p.x < 0. ? vec3(.2, .8, 1.) : vec3(1., .25, .75); c += tm * .025;
+    return c * (1. + uFl * 2.2) + pitchLines(p, uT); }`; }
+const abkX = i => ARN.c.x - ABK.HX + ABK.S * (i + .5), abkZ = j => ARN.c.z - ABK.HZ + ABK.S * (j + .5);
+function abkI(x) { return Math.floor((x - (ARN.c.x - ABK.HX)) / ABK.S); }
+function abkJ(z) { return Math.floor((z - (ARN.c.z - ABK.HZ)) / ABK.S); }
+function abkTop(x, z) { const i = abkI(x), j = abkJ(z); return i < 0 || j < 0 || i >= ABK.NI || j >= ABK.NJ ? 0 : ABK.h[i * ABK.NJ + j]; }
+function abkTint(k, out) { const i = Math.floor(k / ABK.NJ), j = k % ABK.NJ, x = abkX(i) - ARN.c.x, ch = ((Math.floor(i / 4) + Math.floor(j / 4)) & 1) ? .94 : 1.04;   /* 2 m tiles, the two team halves */
+  return x < 0 ? out.setRGB(.9 * ch, .98 * ch, 1.08 * ch) : out.setRGB(1.08 * ch, .92 * ch, 1.0 * ch); }
+function abkMat() { const m = pjMat(0), prev = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => { prev(sh, r); sh.uniforms.uC = ARN.pitch.material.uniforms.uC; sh.uniforms.uT = ARN.pitch.material.uniforms.uT; sh.uniforms.uFl = ARNU.uFl;
+    sh.fragmentShader = 'uniform vec2 uC; uniform float uT, uFl;\n' + arnPitchGLSL(ARN.ax, ARN.az, ARN.rc) + '\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      totalEmissiveRadiance += pitchLines(vPW.xz - uC, uT) * vPT * step(-.04, vPW.y) + diffuseColor.rgb * uFl * vec3(.62, .6, .78);`); };   /* the markings on the tops at street level only (not on a crater's floor) + the flood-light lift */
+  m.customProgramCacheKey = () => 'pj1|arena'; return m; }
+function abkBuild(G) { const n = ABK.NI * ABK.NJ; ABK.st = new Uint8Array(n); ABK.h = new Float32Array(n); ABK.t = new Float32Array(n); ABK.dl = new Float32Array(n); ABK.h0 = new Float32Array(n); ABK.f = new Float32Array(n);
+  const mat = abkMat(), geo = KITCELL;
+  const m = new THREE.InstancedMesh(geo, mat, n); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.receiveShadow = true; m.userData.noLook = true;
+  for (let k = 0; k < n; k++) { abkPlace(m, k); m.setColorAt(k, abkTint(k, _bArC)); } m.instanceColor.setUsage(THREE.DynamicDrawUsage); G.add(m); ABK.mesh = m;
+  const s = new THREE.InstancedMesh(geo, mat, ABK.cap); s.instanceMatrix.setUsage(THREE.DynamicDrawUsage); s.count = 0; s.frustumCulled = false; s.receiveShadow = true; s.userData.noLook = true;
+  for (let k = 0; k < ABK.cap; k++) s.setColorAt(k, _bArC.setRGB(.82, .8, .86)); G.add(s); ABK.sub = s;
+  ARN.draws += 2; ARN.tris += 12 * n; abkMode(ABK.on); }
+// a column's top cube: centred half a cube under its top (hidden while the column is down at the bedrock)
+function abkPlace(m, k) { const i = Math.floor(k / ABK.NJ), j = k % ABK.NJ, h = ABK.h[k]; m.setMatrixAt(k, _bArM.makeTranslation(abkX(i), h > -.97 ? h - .25 : -60, abkZ(j))); }
+// the pooled under-cubes: for every active column (+ its 4 neighbours) the cube under its top cube, and the bedrock cube where the crater reaches it
+function abkSub() { const s = ABK.sub, NJ = ABK.NJ, NI = ABK.NI; let c = 0; const seen = ABK._seen || (ABK._seen = new Uint8Array(NI * NJ)); seen.fill(0);
+  const put = (k, y) => { if (c >= ABK.cap) return; s.setMatrixAt(c++, _bArM.makeTranslation(abkX(Math.floor(k / NJ)), y, abkZ(k % NJ))); };
+  for (const k of ABK.act) { const i = Math.floor(k / NJ), j = k % NJ;
+    for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const ii = i + a, jj = j + b; if (ii < 0 || jj < 0 || ii >= NI || jj >= NJ) continue; const q = ii * NJ + jj; if (seen[q]) continue; seen[q] = 1;
+      const h = ABK.h[q]; if (h > -.47) put(q, h - .75); if (h < -.5 + 1e-3 || q === k) put(q, -1.25); } }
+  s.count = c; s.instanceMatrix.needsUpdate = true; }
+// ON: the cubes are the pitch, nothing else (the plane hidden); OFF: the flat plane at the top, as slice 1, every hole closed
+function abkMode(on) { ABK.on = on; if (!ABK.mesh) return; ABK.st.fill(0); ABK.h.fill(0); ABK.f.fill(0); ABK.act.clear(); ABK.holes = 0;
+  for (let k = 0; k < ABK.h.length; k++) { abkPlace(ABK.mesh, k); ABK.mesh.setColorAt(k, abkTint(k, _bArC)); }
+  ABK.mesh.instanceMatrix.needsUpdate = true; ABK.mesh.instanceColor.needsUpdate = true; ABK.sub.count = 0; ABK.mesh.visible = ABK.sub.visible = on;
+  if (ARN.pitch) { ARN.pitch.visible = !on; ARN.pitch.position.y = 0; ARN.pitch.material.uniforms.uHole.value = 0; } ARN.inS = undefined; }
+// cut a crater: within r one cube deep, within .6 r two (down to the bedrock); the chips are the block family's own painted debris
+function abkBreak(p, rad) { if (!ABK.on || !ABK.mesh || p.y > rad + .6) return 0; const r = rad - Math.max(0, p.y) * .5; if (r < .7) return 0;
+  const i0 = Math.max(0, abkI(p.x - r)), i1 = Math.min(ABK.NI - 1, abkI(p.x + r)), j0 = Math.max(0, abkJ(p.z - r)), j1 = Math.min(ABK.NJ - 1, abkJ(p.z + r)); let n = 0, chips = 0;
+  for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const k = i * ABK.NJ + j, x = abkX(i), z = abkZ(j), d = Math.hypot(x - p.x, z - p.z); if (d > r) continue;
+    const to = d < r * .6 ? -1 : -.5; if (ABK.h[k] <= to + 1e-3 && ABK.st[k] === 1) { ABK.t[k] = 0; continue; }
+    const cut = Math.round((Math.min(0, ABK.h[k]) - to) / .5); ABK.h[k] = Math.min(ABK.h[k], to); ABK.st[k] = 1; ABK.t[k] = 0; ABK.dl[k] = (1 - d / r) * .9 + Math.random() * .25; ABK.f[k] = 0;
+    ABK.act.add(k); abkPlace(ABK.mesh, k); ABK.mesh.setColorAt(k, abkTint(k, _bArC)); n++;
+    if (chips < 24 && cut > 0 && Math.random() < 30 / Math.max(30, (r / ABK.S) ** 2 * 3.2) && typeof spawnDebris === 'function') { chips++; const a = Math.random() * 6.283, s = 2 + Math.random() * 4;
+      spawnDebris(x, .3, z, Math.cos(a) * s + (x - p.x) * 1.2, 5 + Math.random() * 6, Math.sin(a) * s + (z - p.z) * 1.2, 0x56525e, .3 + Math.random() * .25, 2.5 + Math.random(), 6, 'pj0'); } }
+  if (!n) return 0; ABK.holes = ABK.act.size; ABK.broke += n; ABK.mesh.instanceMatrix.needsUpdate = true; ABK.mesh.instanceColor.needsUpdate = true; abkSub();
+  try { sfxSet('sw_stone', .55, .85, 1); sfxSet('imp_rock', .5, .7, .9); } catch (e) {} shake = Math.max(shake, Math.min(.3, .08 + n * .003)); return n; }
+// the tick: a column waits, then rises from its crater floor to the top (only where clear of the ball + her), overshoots, clicks home and flashes
+function abkTick(d) { if (!ABK.on || !ABK.mesh || !ABK.act.size) return; let mv = false, fl = false, click = 0; const b = ARN.pos, P = player, done = [];
+  for (const k of ABK.act) { const s = ABK.st[k];
+    if (s === 0) { ABK.f[k] = Math.max(0, ABK.f[k] - d * 1.8); const f = ABK.f[k]; abkTint(k, _bArC); ABK.mesh.setColorAt(k, _bArC.setRGB(_bArC.r + (.5 - _bArC.r * .3) * f * 1.6, _bArC.g + 1.6 * f, _bArC.b + 1.9 * f)); fl = true; if (f <= 0) done.push(k); continue; }
+    ABK.t[k] += d; const x = abkX(Math.floor(k / ABK.NJ)), z = abkZ(k % ABK.NJ);
+    if (s === 1) { if (ABK.t[k] < ABK.regen + ABK.dl[k]) continue;
+      const bx = Math.max(0, Math.abs(b.x - x) - .25), bz = Math.max(0, Math.abs(b.z - z) - .25), px = Math.max(0, Math.abs(P.pos.x - x) - .25), pz = Math.max(0, Math.abs(P.pos.z - z) - .25);
+      if ((b.y < ARN.R + 1.2 && Math.hypot(bx, bz) < ARN.R + .2) || (P.pos.y < 1.5 && Math.hypot(px, pz) < .45)) continue;   /* never under the ball or her: wait */
+      ABK.st[k] = 2; ABK.t[k] = 0; ABK.h0[k] = ABK.h[k]; }
+    if (ABK.st[k] === 2) { const u = Math.min(1, ABK.t[k] / ABK.rise), c1 = 2.2, e = 1 + (c1 + 1) * Math.pow(u - 1, 3) + c1 * Math.pow(u - 1, 2), h0 = ABK.h0[k] - .05;   /* ease out, an overshoot */
+      ABK.h[k] = h0 * (1 - e); mv = true;
+      if (u >= 1) { ABK.st[k] = 0; ABK.h[k] = 0; ABK.f[k] = 1; ABK.rebuilt++; click++; }
+      abkPlace(ABK.mesh, k); } }
+  for (const k of done) { ABK.act.delete(k); ABK.mesh.setColorAt(k, abkTint(k, _bArC)); }
+  ABK.holes = 0; for (const k of ABK.act) if (ABK.st[k]) ABK.holes++;
+  if (mv) ABK.mesh.instanceMatrix.needsUpdate = true; if (fl || done.length) ABK.mesh.instanceColor.needsUpdate = true; if (mv || click || done.length) abkSub();
+  if (click) { try { sfxSet('imp_knock', Math.min(.5, .16 + click * .02), 1.25, 1.45); if (!ABK.holes) sfxSet('ping', .14, 1.4, 1.6); } catch (e) {} } }
+// the ball's SDF near a crater: the free space above the bedrock (y > -1) MINUS the columns still standing (each a box from deep down to its top), clipped to the
+// pitch rectangle -- unioned with the bowl's inside. Only when an open / rising column is within reach of the ball
+function abkSDF(px, py, pz) { const R = ARN.R; if (py > R + 1.2) return 1e9; const x = ARN.c.x + px, z = ARN.c.z + pz, rr = R + .6; let solid = 1e9, open = false;
+  const i0 = Math.max(0, abkI(x - rr)), i1 = Math.min(ABK.NI - 1, abkI(x + rr)), j0 = Math.max(0, abkJ(z - rr)), j1 = Math.min(ABK.NJ - 1, abkJ(z + rr));
+  for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const k = i * ABK.NJ + j, h = ABK.h[k]; if (h < -.999) { open = true; continue; } if (h < -.001) open = true;
+    const qx = Math.abs(x - abkX(i)) - .25, qz = Math.abs(z - abkZ(j)) - .25, qy = Math.abs(py - (h - 3) / 2) - (h + 3) / 2;
     const dd = Math.hypot(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qy, qz), 0); if (dd < solid) solid = dd; }
   if (!open) return 1e9;
-  const rx = Math.abs(px) - ABK.NX, rz = Math.abs(pz) - ABK.NZ, rect = Math.max(rx, rz);   /* the pitch's rectangle (an infinite column) */
-  return Math.max(-(py + 1), -solid, rect); }
-// her body: a hole's present neighbours are walls to anything below their tops (07 overlaps) -- 1 m, over her step: she hops out
+  return Math.max(-(py + 1), -solid, Math.max(Math.abs(px) - ABK.HX, Math.abs(pz) - ABK.HZ)); }
+// her body: the standing columns are walls to anything below their tops (07 overlaps): half a cube is a step, a whole cube a jump
 function arnOverlaps(minx, miny, minz, maxx, maxy, maxz, out) { if (!ABK || !ABK.holes || !ARN.on || miny > -.02) return;
-  const i0 = Math.max(0, Math.floor((minx - (ARN.c.x - ABK.NX)) / ABK.S)), i1 = Math.min(ABK.NX - 1, Math.floor((maxx - (ARN.c.x - ABK.NX)) / ABK.S));
-  const j0 = Math.max(0, Math.floor((minz - (ARN.c.z - ABK.NZ)) / ABK.S)), j1 = Math.min(ABK.NZ - 1, Math.floor((maxz - (ARN.c.z - ABK.NZ)) / ABK.S));
-  for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const k = i * ABK.NZ + j, h = ABK.h[k]; if (h <= miny + 1e-3) continue;
-    out.push(abkCX(i) - 1, -1.05, abkCZ(j) - 1, abkCX(i) + 1, h, abkCZ(j) + 1); } }
-setTimeout(() => { if (!ARN.on || typeof perfStep !== 'function') return; const sv = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
-  perfStep('ARENA BALL SIZE (diameter, m; her 1.7)', () => +(ARN.R * 2).toFixed(2), v => { ARN.R = v / 2; sv('jax.arenaR', ARN.R); }, .1, 1, 4.4, v => (+v).toFixed(1) + ' m');
-  perfStep('ARENA HIT POWER', () => ARN.pow, v => { ARN.pow = v; sv('jax.arenaPow', v); }, .1, .3, 3, v => 'x' + (+v).toFixed(1));
-  perfStep('ARENA BALL DRAG (speed kept per second)', () => ARN.drag, v => { ARN.drag = v; sv('jax.arenaDrag', v); }, .005, .85, 1, v => (+v * 100).toFixed(1) + '%');
-  perfStep('ARENA BALL BOUNCE', () => ARN.rest, v => { ARN.rest = v; sv('jax.arenaRest', v); }, .02, .4, .98, v => (+v).toFixed(2)); }, 0);
-setTimeout(() => { if (!ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'ARENA BREAKABLE PITCH ' + (ABK.on ? 'ON (480 blocks, 1 draw: slam / rockets / finishers make potholes, they rebuild)' : 'OFF (the flat pitch)'); lb();
+  const i0 = Math.max(0, abkI(minx)), i1 = Math.min(ABK.NI - 1, abkI(maxx - 1e-6)), j0 = Math.max(0, abkJ(minz)), j1 = Math.min(ABK.NJ - 1, abkJ(maxz - 1e-6));
+  for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const h = ABK.h[i * ABK.NJ + j]; if (h <= miny + 1e-3) continue;
+    out.push(abkX(i) - .25, -1.5, abkZ(j) - .25, abkX(i) + .25, h, abkZ(j) + .25); } }
+setTimeout(() => { if (!ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'ARENA BREAKABLE PITCH ' + (ABK.on ? 'ON (the real 0.5 m block cubes, 2 draws: slam / rockets / finishers cut craters, they rebuild)' : 'OFF (the flat pitch)'); lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); abkMode(!ABK.on); try { localStorage.setItem('jax.arenabreak', ABK.on ? '1' : '0'); } catch (er) {} lb(); }); perfRow('LOOK', b); }, 0);
 // ---- debug + perf
 setTimeout(() => { if (window.JAX) window.JAX.arena = { ARN, goal: s => arnGoal(s), goals: () => ARN.GOALS, goalIn: arnGoalIn, kick: (x, y, z) => arnKick(new THREE.Vector3(x, y, z), true), blast: (x, y, z, R = 3) => arnBlast(new THREE.Vector3(x, y, z), R, 1),
   place: (x, y, z, vx = 0, vy = 0, vz = 0) => { ARN.pos.set(x, y, z); ARN.prev.copy(ARN.pos); ARN.vel.set(vx, vy, vz); ARN.goalT = 0; if (ARN.ball) ARN.ball.visible = true; },
   rocket: (x, y, z, dx, dy, dz) => fireRocket(new THREE.Vector3(x, y, z), new THREE.Vector3(dx, dy, dz).normalize()),
-  brk: (x, z, r = 3) => abkBreak(new THREE.Vector3(x, 0, z), r), sim: (n = 120, dt = 1 / 60) => { const tr = []; for (let i = 0; i < n; i++) { arnTick(dt); tr.push([+(ARN.pos.x - ARN.c.x).toFixed(2), +ARN.pos.y.toFixed(2), +(ARN.pos.z - ARN.c.z).toFixed(2), +ARN.vel.length().toFixed(1), ARN.score.join(':')]); } return tr; }, abk: ABK, stat: () => ({ holes: ABK.holes, broke: ABK.broke, rebuilt: ABK.rebuilt, draws: ARN.draws, tris: Math.round(ARN.tris), hits: ARN.hits, score: ARN.score.join(':'), ball: ARN.pos.toArray().map(q => +q.toFixed(2)), v: +ARN.vel.length().toFixed(2) }) }; }, 0);
+  brk: (x, z, r = 3) => abkBreak(new THREE.Vector3(ARN.c.x + x, 0, ARN.c.z + z), r), sim: (n = 120, dt = 1 / 60) => { const tr = []; for (let i = 0; i < n; i++) { arnTick(dt); tr.push([+(ARN.pos.x - ARN.c.x).toFixed(2), +ARN.pos.y.toFixed(2), +(ARN.pos.z - ARN.c.z).toFixed(2), +ARN.vel.length().toFixed(1), ARN.score.join(':')]); } return tr; }, abk: ABK, stat: () => ({ holes: ABK.holes, broke: ABK.broke, rebuilt: ABK.rebuilt, draws: ARN.draws, tris: Math.round(ARN.tris), hits: ARN.hits, score: ARN.score.join(':'), ball: ARN.pos.toArray().map(q => +q.toFixed(2)), v: +ARN.vel.length().toFixed(2) }) }; }, 0);
 
 // AIM AT BALL (his, in the arena: "your gun doesn't target the ball ... there's no auto aim up and down"): the ball joins the AIM TARGET REGISTRY (09
 // aimRegister) as a tier-2 OBJECTIVE -- never an enemy (no kill count, never over a real enemy, no dual split) -- at the full assist range (opt.far: the
