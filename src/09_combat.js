@@ -1331,14 +1331,14 @@ const AIMPRI = { lat: .45, latD: 3, drop: 1.5, near: .9, far: 8, step: .3, dstep
 // The touch assist (aimPri), the desktop / pad ADS snap (xsPick) read the same list. Tier 1 enemies, 2 objectives, 3 barrels / props.
 // AIM TARGETS: ALL / ENEMIES ONLY on PLAYER & MOVES (ENEMIES ONLY = tier 1, no brick scan).
 var AIMSRC; const AIMT = { mode: 'ALL' }; try { if (localStorage.getItem('jax.aimtgt') === 'ENEMIES') AIMT.mode = 'ENEMIES'; } catch (e) {}
-function aimRegister(tier, name, list) { (AIMSRC || (AIMSRC = [])).push({ tier, name, list }); }
+function aimRegister(tier, name, list, opt) { (AIMSRC || (AIMSRC = [])).push({ tier, name, list, far: !!(opt && opt.far) }); } /* opt.far: a non-enemy kept at the full assist range (the arena ball) */
 /* (Dec 9, his: "I always auto aim up to the crane ... 200-300 yards away ... why am I aiming at that when I'm clearly not trying to shoot at it") the
    NON-ENEMY RANGE: an objective / prop / structure (tier 2 + 3: the crane's parts + its load, hives, switches, barrels, crates) only joins the list within
    AIMNE.r m of her (perf AIM: NON-ENEMY RANGE); enemies / bots / heroes (tier 1) keep the full assist range, and every pick below takes a tier-1 target over
    any of these (never a structure over a real enemy). */
 const AIMNE = { r: (() => { try { return +localStorage.getItem('jax.aimne') || 28; } catch (e) { return 28; } })() };
 function aimCands(far = false) { const out = [], only1 = AIMT.mode === 'ENEMIES', P = player, r2 = far ? 1e12 : AIMNE.r * AIMNE.r;   /* (far: the jet's lock + the sniper scope keep every range) */
-  for (const S of AIMSRC || []) { if (only1 && S.tier > 1) continue; try { S.list((pt, r = .6, ref = null) => { if (S.tier > 1 && P) { const p = pt(); if (!p || p.distanceToSquared(P.pos) > r2) return; } out.push({ pt, r, ref, tier: S.tier, name: S.name }); }); } catch (e) {} } return out; }
+  for (const S of AIMSRC || []) { if (only1 && S.tier > 1) continue; try { S.list((pt, r = .6, ref = null) => { if (S.tier > 1 && P && !S.far) { const p = pt(); if (!p || p.distanceToSquared(P.pos) > r2) return; } out.push({ pt, r, ref, tier: S.tier, name: S.name }); }); } catch (e) {} } return out; }
 setTimeout(() => { if (typeof perfStep === 'function') perfStep('AIM: NON-ENEMY RANGE (crane / props / objectives, m)', () => AIMNE.r, v => { AIMNE.r = v; try { localStorage.setItem('jax.aimne', v); } catch (e) {} }, 2, 6, 80, v => (+v).toFixed(0) + ' m'); }, 0);
 const aimGone = C => !!C.ref && (C.ref.alive === false || !!C.ref.down || !!C.ref.dead);
 function losClearR(a, b, r) { const d = a.distanceTo(b) - Math.max(ASSIST.near, r + .25); for (let t = .3; t < d; t += ASSIST.step) { _ls.copy(b).sub(a).normalize().multiplyScalar(t).add(a); if (wSolid(_ls)) return false; } return true; }

@@ -430,3 +430,16 @@ setTimeout(() => { if (window.JAX) window.JAX.arena = { ARN, goal: s => arnGoal(
   place: (x, y, z, vx = 0, vy = 0, vz = 0) => { ARN.pos.set(x, y, z); ARN.prev.copy(ARN.pos); ARN.vel.set(vx, vy, vz); ARN.goalT = 0; if (ARN.ball) ARN.ball.visible = true; },
   rocket: (x, y, z, dx, dy, dz) => fireRocket(new THREE.Vector3(x, y, z), new THREE.Vector3(dx, dy, dz).normalize()),
   brk: (x, z, r = 3) => abkBreak(new THREE.Vector3(x, 0, z), r), abk: ABK, stat: () => ({ holes: ABK.holes, broke: ABK.broke, rebuilt: ABK.rebuilt, draws: ARN.draws, tris: Math.round(ARN.tris), hits: ARN.hits, score: ARN.score.join(':'), ball: ARN.pos.toArray().map(q => +q.toFixed(2)), v: +ARN.vel.length().toFixed(2) }) }; }, 0);
+
+// AIM AT BALL (his, in the arena: "your gun doesn't target the ball ... there's no auto aim up and down"): the ball joins the AIM TARGET REGISTRY (09
+// aimRegister) as a tier-2 OBJECTIVE -- never an enemy (no kill count, never over a real enemy, no dual split) -- at the full assist range (opt.far: the
+// pitch is 72 x 44 m), only while the arena is on and the ball in play. The house rule: it lends the shot its PITCH only, never her heading -- its aim
+// point is the ball's centre slid sideways onto her own heading line while that line still crosses the ball (|lateral| < .85 R, R read live: the arena
+// resizes it), so the vertical assist and the air assist (ACF, LOCK-IN in the air) pitch onto it and the yaw stays hers. Perf: AIM AT BALL: ON / OFF.
+var ARNAIM = { on: (() => { try { return localStorage.getItem('jax.arnaim') !== '0'; } catch (e) { return true; } })() };
+function arnAimPt() { const P = player, b = ARN.pos, R = ARN.R, p = b.clone(); if (!P) return p; const sy = Math.sin(P.yaw), cy = Math.cos(P.yaw), dx = b.x - P.pos.x, dz = b.z - P.pos.z;
+  const lat = dx * cy - dz * sy; if (Math.abs(lat) < R * .85) { p.x -= lat * cy; p.z += lat * sy; } return p; }
+setTimeout(() => { try { aimRegister(2, 'ball', add => { if (!ARNAIM.on || !ARN || !ARN.on || !ARN.built || ARN.goalT > 0 || !ARN.ball || !ARN.ball.visible) return; add(arnAimPt, ARN.R, null); }, { far: true }); } catch (e) {}
+  if (typeof perfRow === 'function' && ARN.on) { const b = document.createElement('button'), l = () => b.textContent = 'AIM AT BALL (vertical assist): ' + (ARNAIM.on ? 'ON' : 'OFF'); l();
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ARNAIM.on = !ARNAIM.on; try { localStorage.setItem('jax.arnaim', ARNAIM.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }
+  if (window.JAX) { window.JAX.ARN = ARN; window.JAX.ARNAIM = ARNAIM; } }, 0);
