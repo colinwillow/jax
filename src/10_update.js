@@ -1558,6 +1558,11 @@ function enemyHide() { for (const G of golems) if (G.m && G.m.visible) G.m.visib
   b.textContent = 'VO AUDITION: TAP'; back.textContent = 'VO AUDITION <';
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); go(1); }); back.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); go(-1); });
   perfRow('AUDIO', b); perfRow('AUDIO', back); }
+// LOCK CLICK (1623, 06 LOCKCLK): the ready click of the press-and-release guns (sniper / pistols / shotgun / homing / rocket). A tap previews sniper -> rocket.
+{ const b = document.createElement('button'), lb = () => b.textContent = 'LOCK CLICK: ' + (LOCKCLK.on ? 'ON (ready click: sniper bright ... rocket clunk)' : 'OFF'); lb();
+  const demo = () => { audio(); ['rifle', 'pistol', 'shotgun', 'homing', 'rpg'].forEach((w, i) => setTimeout(() => sfxLockClick(w), i * 450)); };
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); LOCKCLK.on = !LOCKCLK.on; try { localStorage.setItem('jax.lockclk', LOCKCLK.on ? '1' : '0'); } catch (er) {} lb(); if (LOCKCLK.on) demo(); }); perfRow('AUDIO', b);
+  perfStep('LOCK CLICK VOL', () => LOCKCLK.vol, v => { LOCKCLK.vol = v; try { localStorage.setItem('jax.lockclkv', String(v)); } catch (e) {} if (LOCKCLK.on) demo(); }, .1, 0, 2, v => v.toFixed(1), 'AUDIO'); }
 // BALL SOUND (1571, 06 BALLSND): the arena ball's synth set (touch / medium / hard by impact speed, the bullet ping, the bounces). Each tap previews the three tiers. (jax.ballsnd, jax.ballv)
 { const b = document.createElement('button'), lb = () => b.textContent = 'BALL SOUND: ' + (BALLSND.on ? 'NEW (touch / kick / smash + ping + bounce)' : 'OLD (stone / body / crash)'); lb();
   const demo = () => { audio(); [[4, 0], [12, 350], [26, 750], [0, 1250]].forEach(([v, ms]) => setTimeout(() => { BALLSND.last = {}; sfxBall(ms === 1250 ? 'shot' : 'hit', v, null); }, ms)); };

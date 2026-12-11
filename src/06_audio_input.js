@@ -833,7 +833,7 @@ function sfxAR(k) { let ac; try { ac = audio(); } catch (e) { return false; } if
   else if (k === 'jam') { nz(0, 380, .8, .5, .12, 'lowpass'); tone(0, 140, .34, .16, 'sine', 70); nz(.004, 620, 4, .22, .07); nz(.09, 300, .9, .2, .07, 'lowpass'); nz(.15, 260, .9, .14, .06, 'lowpass'); }
   else { nz(0, 3400, 4, .2, .009); nz(.035, 2600, 4, .15, .01); tone(.035, 180, .08, .04); }
   return true; }
-setTimeout(() => { if (window.JAX) window.JAX.oscg = OSCG; if (window.JAX) { window.JAX.sfxtest = (s, v) => sfxSet(s || 'powerup', v || .8); window.JAX.agline = agLine; window.JAX.agt = AGT; window.JAX.ag = AG; window.JAX.master = () => MASTER; window.JAX.cclk = () => sfxChargeClick(); window.JAX.ball = { BALLSND, play: (k, v) => sfxBall(k, v, null) }; window.JAX.sndt = () => ({ ...SNDT, raw: Object.values(SNDS).flat().filter(n => jxaIs(SNDRAW[n])).length, all: Object.values(SNDS).flat().length, rawMB: +(Object.values(SNDRAW).reduce((a, b) => a + ((b && b.byteLength) || 0), 0) / 1e6).toFixed(2) }); window.JAX.sndcat = c => { const P = player.pos; switch (c) { /* (1507) a debug probe: one REAL call per sound category (the restore test) */
+setTimeout(() => { if (window.JAX) window.JAX.oscg = OSCG; if (window.JAX) { window.JAX.sfxtest = (s, v) => sfxSet(s || 'powerup', v || .8); window.JAX.agline = agLine; window.JAX.agt = AGT; window.JAX.ag = AG; window.JAX.master = () => MASTER; window.JAX.cclk = () => sfxChargeClick(); window.JAX.ball = { BALLSND, play: (k, v) => sfxBall(k, v, null) }; window.JAX.sndbuf = n => sndGet(n); window.JAX.lockclk = { LOCKCLK, play: w => sfxLockClick(w), peak: () => { const b = sndGet('fc_cock'); if (!b) return -1; const d = b.getChannelData(0); let m = 0; for (let i = 0; i < d.length; i++) m = Math.max(m, Math.abs(d[i])); return m; } }; window.JAX.sndt = () => ({ ...SNDT, raw: Object.values(SNDS).flat().filter(n => jxaIs(SNDRAW[n])).length, all: Object.values(SNDS).flat().length, rawMB: +(Object.values(SNDRAW).reduce((a, b) => a + ((b && b.byteLength) || 0), 0) / 1e6).toFixed(2) }); window.JAX.sndcat = c => { const P = player.pos; switch (c) { /* (1507) a debug probe: one REAL call per sound category (the restore test) */
     case 'explosion': sfxBoom(1.2, 4); return true; case 'boom set': return !!sfxSet('boom', .9); case 'gun synth sub': return !!gsyn('gs_boom', .9, .9, 1);
     case 'gun': return !!sfxGun('classic', 'fire'); case 'rifle': return !!sfxSet('rifle', .8); case 'impact': return !!sfxImpact('stone', true); case 'bullet hit': sfxBullet('metal', 3); return true;
     case 'debris': sfxDebris(null); return true; case 'kill sting (osc sub)': kfSting(true); return true; case 'robot': return !!robotSfx('hurt', null, { force: true });
@@ -1524,3 +1524,24 @@ function sfxBall(kind, speed, at) { if (!BALLSND.on) return false; const ac = AC
     if (tier === 'hard') { ballOsc(ac, o, 'sine', 70 * r, 35 * r, t0, .2, .26, .8 * V); ballNz(ac, o, t0, .025, 'highpass', 2500, .7, .45 * V);
       for (const [p, a] of [[880, .09], [1335, .06], [2015, .04]]) ballOsc(ac, o, 'sine', p * r * mix, p * r * mix * .94, t0 + .01, .35, .35, a * V); } }
   BALLSND.n++; return true; }
+/* (1623, Colin: every PRESS-AND-RELEASE gun needs "a really satisfying, slightly metallic click or clink" the moment it is READY, so he knows when to let go)
+   THE LOCK CLICK: built on the slam charge's revolver-hammer cue (fc_cock, tools/sfx_cock.py), straight to the output (past the limiter, like CCLK),
+   varied per gun -- playback rate (pitch + length) and a small synth layer:
+     rifle (the sniper)  1.32x, bright: + a 3.4 kHz tick          -- crisp, precise
+     pistol / dual       1.2x, light
+     shotgun             1.05x
+     homing              .92x, + a short 160 Hz knock
+     rpg                 .78x, heavier: + a low clunk (95 -> 45 Hz) -- the lock
+   Fired ONCE per hold, at READY: the release reticle fully closed (09 RF.q = 1, the PERFECT shot), or the rocket's LOCK mode lock (09 rktLockTick). + a
+   light haptic tick. Perf AUDIO: LOCK CLICK ON / OFF + LOCK CLICK VOL. (jax.lockclk, jax.lockclkv) */
+const LOCKCLK = { on: (() => { try { return localStorage.getItem('jax.lockclk') !== '0'; } catch (e) { return true; } })(),
+  vol: (() => { try { const v = parseFloat(localStorage.getItem('jax.lockclkv')); return isFinite(v) ? v : .8; } catch (e) { return .8; } })(), n: 0, last: '',
+  W: { rifle: [1.32, .8, 'tick'], pistol: [1.2, .6, ''], dual: [1.2, .6, ''], shotgun: [1.05, .85, ''], homing: [.92, .9, 'knock'], rpg: [.78, 1, 'clunk'] } };
+function sfxLockClick(w) { if (!LOCKCLK.on || !AC || AC.state !== 'running') return false; const P = LOCKCLK.W[w] || [1, .8, ''], buf = sndGet('fc_cock'); if (!buf) return false;
+  const ac = AC, t0 = ac.currentTime + .002, V = LOCKCLK.vol * (VOL > 0 ? VOL : 0) * P[1], g = ac.createGain(); g.gain.value = V; g.connect(ac.destination);
+  const s = ac.createBufferSource(); s.buffer = buf; s.playbackRate.value = P[0] * (.99 + Math.random() * .02); s.connect(g); s.onended = () => { try { g.disconnect(); } catch (e) {} };
+  s.start(t0, .1);   /* from .1 s in (past the 'ka' + the first ratchet ticks): the last tick + the CHUNK, not the whole wind-up */
+  const osc = (f0, f1, dur, peak, type = 'sine') => { const o = ac.createOscillator(), og = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t0 + .06 / P[0]); o.frequency.exponentialRampToValueAtTime(f1, t0 + .06 / P[0] + dur);
+    og.gain.setValueAtTime(.0001, t0 + .06 / P[0]); og.gain.exponentialRampToValueAtTime(peak * V, t0 + .06 / P[0] + .003); og.gain.exponentialRampToValueAtTime(.0001, t0 + .06 / P[0] + dur); o.connect(og); og.connect(ac.destination); o.start(t0 + .06 / P[0]); o.stop(t0 + .06 / P[0] + dur + .02); };
+  if (P[2] === 'tick') osc(3400, 3100, .03, .22); else if (P[2] === 'knock') osc(160, 90, .07, .5); else if (P[2] === 'clunk') { osc(95, 45, .13, .8); osc(220, 120, .06, .3, 'triangle'); }
+  LOCKCLK.n++; LOCKCLK.last = w; try { haptic(w === 'rpg' ? 14 : 8); } catch (e) {} return true; }
