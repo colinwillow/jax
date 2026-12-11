@@ -232,10 +232,12 @@ function layStreets(ch, T) {
   if (!ch.lay) { const cs = CH.size, P = player.pos; let ox = 0, oz = 0, bd = 1e9;   // the corner nearest her: the streets run out from there
       for (const a of [-.5, .5]) for (const b of [-.5, .5]) { const x = (ch.cx + a) * cs, z = (ch.cz + b) * cs, d = Math.hypot(x - P.x, z - P.z); if (d < bd) { bd = d; ox = x; oz = z; } }
     ch.lay = { U: { value: new THREE.Vector4(ox, oz, 0, -LAY.lag) }, end: (Math.hypot(cs, cs) + LAY.lag + LAY.band) / LAY.v + .2, on: true };
-    for (const m of S) { m.userData.mat0 = m.material; m.material = layMat(m.material, ch.lay.U); } }
+    for (const m of S) { m.userData.mat0 = m.material; m.material = layMat(m.material, ch.lay.U); }
+    if (LAYQ.on) { ch.lay.pend = S.slice(); ch.lay.T0 = null; for (const m of S) m.visible = false; LAYQ.list.push(ch); } else ch.lay.T0 = 0; }
   const L = ch.lay; if (!L.on) return true;
-  const R = T * LAY.v; L.U.value.z = R; L.U.value.w = R - LAY.lag;
-  if (T < L.end) return false;
+  if (L.T0 == null) { if (L.pend.length) return false; L.T0 = T; for (const m of S) m.visible = true; } /* (1610) its programs are ready: the lay starts now */
+  const R = (T - L.T0) * LAY.v; L.U.value.z = R; L.U.value.w = R - LAY.lag;
+  if (T - L.T0 < L.end) return false;
   for (const m of S) { if (m.userData.mat0) { const k = m.userData.mat0.uuid; if (LAYKEEP.has(k)) m.material.dispose(); else LAYKEEP.set(k, m.material); m.material = m.userData.mat0; m.userData.mat0 = null; } } L.on = false; return true; }
 /* (1549, the stress run's 1.3 s BIKE frame: +9 programs, all streetGrid) the lay clones were all disposed when a lay ended -- the last user of each lay
    program, so three deleted the program and EVERY new chunk compiled its ~9 street programs again (and freed them). One finished clone per street
@@ -279,7 +281,20 @@ function appearStep(ch, dt) {
    keeps its pace. And a finished chunk no longer calls cellsDirty() -- that re-sent EVERY shard's matrices + colours; the cells its cull hides mark
    their own shard already. */
 const APB = { ms: 6, i: 0 };
-function updateAppear(dt) { const n = appearing.length; if (!n) return; const t0 = performance.now(), fin = []; let k = 0;
+/* (1610, the stress run's 1.8 s BIKE frame: +10 programs, every first lay of a street kind -- also any first visit to a new street kind in play) LAY
+   PRE-COMPILE: a chunk's streets stay hidden while their lay clones get the same patches play gives them (look, GI) and compile in the path play draws with,
+   LAYQ.ms a frame (a cached program is ~free; at most one real compile runs past it); then the lay starts. Perf PERFORMANCE: STREET LAY PRE-COMPILE. */
+const LAYQ = { on: (() => { try { return localStorage.getItem('jax.layq') !== '0'; } catch (e) { return true; } })(), list: [], ms: 4, n: 0 };
+function layPump() { if (!LAYQ.list.length) return; const t0 = performance.now();
+  while (LAYQ.list.length && performance.now() - t0 < LAYQ.ms) { const ch = LAYQ.list[0], L = ch.lay; if (!L || !L.pend || !L.pend.length || !chunks.has(ch.cx + ',' + ch.cz)) { if (L && L.pend) L.pend.length = 0; LAYQ.list.shift(); continue; }
+    const m = L.pend.shift(); if (!m.parent) continue; m.visible = true;
+    try { if (typeof kSweep === 'function') kSweep(m); if (typeof giSweep === 'function') giSweep(m);
+      if (KL.on) { if (!WARMUP.rt) WARMUP.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }); const pv = renderer.getRenderTarget(); renderer.setRenderTarget(WARMUP.rt); try { renderer.compile(m, camera, scene); } finally { renderer.setRenderTarget(pv); } }
+      else renderer.compile(m, camera, scene); } catch (e) {}
+    m.visible = false; LAYQ.n++; } }
+setTimeout(() => { if (window.JAX) window.JAX.LAYQ = LAYQ; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'STREET LAY PRE-COMPILE: ' + (LAYQ.on ? 'ON (a new street kind compiles before it lays, ' + LAYQ.ms + ' ms a frame; ' + LAYQ.n + ' done)' : 'OFF (compiles on its first draw)'); lb(); setInterval(lb, 3000);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); LAYQ.on = !LAYQ.on; lb(); try { localStorage.setItem('jax.layq', LAYQ.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
+function updateAppear(dt) { layPump(); const n = appearing.length; if (!n) return; const t0 = performance.now(), fin = []; let k = 0;
   for (const ch of appearing) ch._pd = (ch._pd || 0) + dt;
   for (; k < n; k++) { if (k > 0 && performance.now() - t0 > APB.ms) break; const ch = appearing[(APB.i + k) % n], done = appearStep(ch, ch._pd); ch._pd = 0;
     if (done || !chunks.has(ch.cx + ',' + ch.cz)) fin.push([ch, done]); }
