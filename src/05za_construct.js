@@ -313,7 +313,7 @@ function conArrive(id) { const P = player;
 // face her; its eyes come up as she nears; when she steps on a pad it glances at that pad and speaks a beat. THE CALL PLATE (the walk-on zone at the hub's
 // foot, between the pads): stepping on it CALLS it -- it descends toward her eye line and speaks (the mouth bars + soft beeps), the RING tilts down toward
 // her, the BEAM warms to magenta, a hologram steps aside while it talks. One holo draw (its own small shader), the plate one more.
-const CONP = { y0: 12.6, yCall: 9.4, yHolo: 14.2, near: 18, talk: 0, look: null, lookT: 0, call: 0, eye: .3, mouth: 0, tilt: 0, yaw: 0, beeps: 0 };
+const CONP = { y0: 12.8, yCall: 10, yHolo: 15, near: 18, talk: 0, look: null, lookT: 0, call: 0, eye: .3, mouth: 0, tilt: 0, yaw: 0, beeps: 0 };
 function conPresenceGeo() { const L = [], add = (w, h, d, x, y, z, r, rz = 0, m = 0) => { const g = new THREE.BoxGeometry(w, h, d).toNonIndexed(); g.deleteAttribute('uv'); if (rz) g.rotateZ(rz); g.translate(x, y, z);
     const n = g.attributes.position.count; g.setAttribute('aR', new THREE.BufferAttribute(new Float32Array(n).fill(r), 1)); g.setAttribute('aM', new THREE.BufferAttribute(new Float32Array(n).fill(m), 1)); L.push(g); };
   for (let i = 0; i < 26; i++) { const a = i * Math.PI * 2 / 26, x = 1.55 * Math.sin(a), y = 1.95 * Math.cos(a) - .1; add(.34, .34, .34, x, y, -.12 * Math.abs(Math.cos(a)), 0); }   /* the face's outline */
@@ -328,8 +328,10 @@ function conPresenceBuild(G) { const m = new THREE.Mesh(conPresenceGeo(), new TH
         vR = aR; vY = p.y; vec4 mv = modelViewMatrix * vec4(p, 1.); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `uniform float uT, uEye, uMouth, uA; uniform vec3 uCol; varying float vR, vY; varying vec3 vN, vV;
       void main() { float fr = pow(1. - abs(dot(normalize(vN), normalize(vV))), 2.), scan = .75 + .25 * step(.5, fract(vY * 7. - uT * 1.3)), flick = .94 + .06 * sin(uT * 31.);
-        float k = vR < .5 ? .75 : vR < 1.5 ? .35 + 1.6 * uEye : .8 + .8 * uMouth;
-        gl_FragColor = vec4(uCol * k * (.65 + .6 * fr) * scan * flick + vec3(.8, 1., 1.) * step(.5, vR) * step(vR, 1.5) * uEye * .5, (.55 + .4 * fr) * scan * uA); }` }));
+        /* on a WHITE room a light hologram vanishes: the body is a deep navy volume edged in its colour, the eyes + mouth glow past the bloom */
+        vec3 body = mix(vec3(.015, .03, .09), uCol * .9, .25 + .75 * fr) * scan * flick;
+        vec3 c = vR < .5 ? body : vR < 1.5 ? uCol * (1. + 2.4 * uEye) + vec3(.6, .8, .8) * uEye : uCol * (1.2 + 1.6 * uMouth);
+        gl_FragColor = vec4(c, (vR < .5 ? .93 + .07 * fr : 1.) * uA); }` }));
   m.position.set(CON.c.x, CONP.y0, CON.c.z); m.frustumCulled = false; m.renderOrder = 6; G.add(m); CON.pres = m;
   // the CALL plate: a socket ring (pink) + a plate that sinks (the hub's front foot, between the pads)
   const x = CON.c.x, z = CON.c.z + 10.4 * CON.s, PL = [], col = CONC.pink;
@@ -354,10 +356,11 @@ function conPresenceTick(dt) { const P = player, M = CON.pres, U = M.material.un
   if (CONP.lookT > 0) CONP.lookT -= dt;
   let ty; if (CONP.lookT > 0 && CONP.look) ty = Math.atan2(CONP.look.x - c.x, CONP.look.z - c.z); else if (d < CONP.near + 10) ty = Math.atan2(dx, dz); else ty = Math.sin(CON.t * .2) * .8;
   let dy = ty - CONP.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); CONP.yaw += dy * Math.min(1, dt * 2.5); M.rotation.y = CONP.yaw;
+  const fo = 1.7 + .5 * CONP.call; M.position.x = c.x + Math.sin(CONP.yaw) * fo; M.position.z = c.z + Math.cos(CONP.yaw) * fo;   /* it floats OUT of the beam toward whoever it faces (inside the column the beam washed its face) */
   const near = Math.min(1, Math.max(0, (CONP.near + 8 - d) / 10)); CONP.eye += ((.3 + .5 * near + .8 * CONP.call) - CONP.eye) * Math.min(1, dt * 4); U.uEye.value = CONP.eye;
   // how high: low when called, high while a hologram shows, else its rest; it leans toward her when called
   const holo = !!CON.arm && CONP.call < .05, yT = CONP.call > .05 ? CONP.y0 + (CONP.yCall - CONP.y0) * CONP.call : holo ? CONP.yHolo : CONP.y0;
-  M.position.y += (yT + Math.sin(CON.t * 1.1) * .12 - M.position.y) * Math.min(1, dt * 2.2); M.rotation.x = -.22 * CONP.call; M.scale.setScalar(1 + .15 * CONP.call);
+  M.position.y += (yT + Math.sin(CON.t * 1.1) * .12 - M.position.y) * Math.min(1, dt * 2.2); M.rotation.x = -.22 * CONP.call; M.scale.setScalar(1.45 * (1 + .12 * CONP.call));
   U.uCol.value.copy(_cpW).lerp(_cpM, CONP.call * .7);
   // THE TRANSFORM: the ring tilts down toward her (its ride paused while tilted), the beam warms
   CONP.tilt += (CONP.call * .26 - CONP.tilt) * Math.min(1, dt * 1.8); const ta = Math.atan2(dx, dz);
