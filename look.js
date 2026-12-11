@@ -119,21 +119,42 @@ function postQuad(R) {
   Q = { s, me, m, bp, bl, cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), rt: null, B: [], sz: new THREE.Vector2() };
   return Q;
 }
+/* (1636, his phone at the lowest auto resolution: everything soft, the HTML HUD sharp) PLAYER HI-RES: KL.hiK < 1 (set by 10 PLAYER HI-RES) = the canvas stays at
+   its native size and only the WORLD renders at hiK of it; HER layer (KL.heroLayer: her root, every gun / arm / fx on her) is drawn at full size into her
+   own target over the world's depth (upsampled, so walls in front still hide her), merged, and the bloom + grade + warps run on the merged image (so the
+   post applies to her exactly as to the world). */
+function hiPass(R, S, cam, q, W, H, hf, ms) { const k = KL.hiK, Wl = Math.max(1, Math.round(W * k)), Hl = Math.max(1, Math.round(H * k)), L = KL.heroLayer;
+  const mk = (w, h, depth, dt) => { const t = new THREE.WebGLRenderTarget(w, h, { type: hf ? THREE.HalfFloatType : THREE.UnsignedByteType, depthBuffer: depth, stencilBuffer: depth }); if (dt) { t.depthTexture = new THREE.DepthTexture(w, h); t.depthTexture.format = THREE.DepthStencilFormat; t.depthTexture.type = THREE.UnsignedInt248Type; } return t; };
+  if (!q.wr || q.wr.width !== Wl || q.wr.height !== Hl) { if (q.wr) { q.wr.depthTexture && q.wr.depthTexture.dispose(); q.wr.dispose(); } q.wr = mk(Wl, Hl, true, true); }
+  if (!q.hr || q.hr.width !== W || q.hr.height !== H) { if (q.hr) q.hr.dispose(); q.hr = mk(W, H, true, false); }
+  if (!q.rt || !q.rt.userData.hi || q.rt.width !== W || q.rt.height !== H) { if (q.rt) q.rt.dispose(); q.rt = mk(W, H, false, false); q.rt.userData.hi = 1; }   /* the MERGED image the post reads */
+  if (!q.dz) { q.dz = new THREE.ShaderMaterial({ uniforms: { tZ: { value: null } }, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: 'uniform sampler2D tZ; varying vec2 vUv; void main() { gl_FragDepth = texture2D(tZ, vUv).r; gl_FragColor = vec4(0.0); }', depthTest: true, depthFunc: THREE.AlwaysDepth, depthWrite: true, colorWrite: false, toneMapped: false });
+    q.mg = new THREE.ShaderMaterial({ uniforms: { tW: { value: null }, tH: { value: null } }, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: 'uniform sampler2D tW; uniform sampler2D tH; varying vec2 vUv; void main() { vec4 h = texture2D(tH, vUv); vec3 w = texture2D(tW, vUv).rgb; gl_FragColor = vec4(w * (1.0 - clamp(h.a, 0.0, 1.0)) + h.rgb, 1.0); }', depthTest: false, depthWrite: false, toneMapped: false }); }
+  const mask = cam.layers.mask, ac = R.autoClear, bg = S.background, sau = R.shadowMap.autoUpdate, cc = R.getClearColor(new THREE.Color()), ca = R.getClearAlpha();
+  try { cam.layers.disable(L); R.setRenderTarget(q.wr); R.render(S, cam);                       /* 1. the world, low res, without her */
+    R.setRenderTarget(q.hr); R.setClearColor(0x000000, 0); R.clear(true, true, true);            /* 2. her target: clear, then the world's depth upsampled in */
+    q.dz.uniforms.tZ.value = q.wr.depthTexture; q.me.material = q.dz; R.render(q.s, q.cam);
+    cam.layers.set(L); R.autoClear = false; S.background = null; R.shadowMap.autoUpdate = false; R.render(S, cam);   /* 3. her, full res, depth-tested against it */
+  } finally { cam.layers.mask = mask; R.autoClear = ac; S.background = bg; R.shadowMap.autoUpdate = sau; R.setClearColor(cc, ca); }
+  q.mg.uniforms.tW.value = q.wr.texture; q.mg.uniforms.tH.value = q.hr.texture; q.me.material = q.mg; R.setRenderTarget(q.rt); R.render(q.s, q.cam); }   /* 4. merged */
 export function postDraw(R, S, cam) {
   const q = postQuad(R); R.getDrawingBufferSize(q.sz); const W = q.sz.x, H = q.sz.y, ex = R.extensions, hf = ex.has('EXT_color_buffer_half_float') || ex.has('EXT_color_buffer_float');
   /* (optimization pass) MSAA AT LOW RES: below a 1.0 pixel ratio (RES AUTO sinking toward its floor = the GPU can't keep up) the scene target takes 2
      samples, not 4 (KL.msaaLow, default on; perf panel MSAA AT LOW RES 2x / 4x) */
   const ms = (KL.aa === 'MSAA' || KL.aa === 'MSAA+FXAA') && R.capabilities.isWebGL2 ? (KL.msaaLow && R.getPixelRatio() < .999 ? 2 : 4) : 0;
   const mk = (w, h, depth, smp = 0) => new THREE.WebGLRenderTarget(w, h, { type: hf ? THREE.HalfFloatType : THREE.UnsignedByteType, depthBuffer: depth, stencilBuffer: depth, samples: smp }); // (stencil: the x-ray, build 127)
-  if (!q.rt || q.rt.width !== W || q.rt.height !== H || q.rt.samples !== ms) { if (q.rt) q.rt.dispose(); q.rt = mk(W, H, true, ms); }
+  const hi = KL.hiK > 0 && KL.hiK < .999 && KL.heroLayer && R.capabilities.isWebGL2;
+  if (!hi && (!q.rt || q.rt.userData.hi || q.rt.width !== W || q.rt.height !== H || q.rt.samples !== ms)) { if (q.rt) q.rt.dispose(); q.rt = mk(W, H, true, ms); }
   const bd = KL.bloomDiv === 4 ? 2 : 1, bw = W >> bd, bh = H >> bd; /* bloom target size */
   if (!q.B.length || q.B[0].width !== bw || q.B[0].height !== bh) { for (const b of q.B) b.dispose(); q.B = [mk(bw, bh, false), mk(bw, bh, false)]; }
   const prevT = R.getRenderTarget();
-  R.setRenderTarget(q.rt); R.render(S, cam);
+  if (hi) hiPass(R, S, cam, q, W, H, hf, ms); else { R.setRenderTarget(q.rt); R.render(S, cam); }
   /* (frame-rate pass, his AA A/B: MSAA 56 fps, OFF 40, FXAA 39-52) the MSAA path ends with three's resolve, which INVALIDATES the multisample depth +
      stencil -- on a tile GPU they are never written out. The plain (OFF / FXAA) target kept its depth + stencil, so every frame the GPU stored a full-
      screen depth-stencil buffer nobody reads again. Nothing after this samples it (bloom + composite read the colour only): drop it the same way. */
-  if (!ms && R.capabilities.isWebGL2) { const gl = R.getContext(); R.setRenderTarget(q.rt); try { gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_STENCIL_ATTACHMENT]); } catch (e) {} }
+  if (!hi && !ms && R.capabilities.isWebGL2) { const gl = R.getContext(); R.setRenderTarget(q.rt); try { gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_STENCIL_ATTACHMENT]); } catch (e) {} }
   // BLOOM: half-res bright pass, then a horizontal and a vertical blur
   q.me.material = q.bp; q.bp.uniforms.tD.value = q.rt.texture; q.bp.uniforms.uT.value = KL.bloomT; q.bp.uniforms.uOff.value.set(bd === 2 ? 1 / W : 0, bd === 2 ? 1 / H : 0); R.setRenderTarget(q.B[0]); R.render(q.s, q.cam);
   q.me.material = q.bl; q.bl.uniforms.tD.value = q.B[0].texture; q.bl.uniforms.uDir.value.set(1 / (W >> 1), 0); /* the same step in screen space at either size */ R.setRenderTarget(q.B[1]); R.render(q.s, q.cam);

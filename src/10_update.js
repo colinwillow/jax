@@ -1320,7 +1320,27 @@ function newObjPatch(sc) { const L = NEWOBJ.splice(0); let enemy = false, fresh 
   if (!fresh && !enemy) return;
   for (const o of L) { if (!o.parent) continue; kSweep(o); if (sc === scene) giSweep(o); }
   try { ehitSweep(); warpSweep(); } catch (e) {} /* + the grid-warp patch: a new street chunk's materials (03b) */ if (enemy || fresh) { try { accentSweep(true); } catch (e) {} } }
-function lookRender(sc, dt) {
+/* (1636, his phone at the lowest auto resolution 100% of the time: everything soft, the HUD sharp) PLAYER HI-RES: the canvas stays at its native ratio and only
+   the WORLD renders at what the resolution governor asks; HER (her root GFROOT: body, every gun, the arm + its fx) on layer HIRES.L is drawn at full res over
+   the world's upsampled depth, then merged before the post (look.js hiPass). Every setPixelRatio still 'works' (the governor's number becomes the world's
+   scale; getPixelRatio reports it), lights + shadow cameras see both layers (same programs, her shadow kept). Perf LOOK: PLAYER HI-RES (jax.hires), default OFF. */
+const HIRES = { on: (() => { try { return localStorage.getItem('jax.hires') === '1'; } catch (e) { return false; } })(), L: 5, virt: 0, was: false, lights: [], lt: 0 };
+HIRES.native = () => Math.min(devicePixelRatio, MEMSAFE.low ? 1.25 : 1.75); HIRES.act = () => HIRES.on && !selecting && KL.on;
+setTimeout(() => { const sp = renderer.setPixelRatio.bind(renderer), gp = renderer.getPixelRatio.bind(renderer);
+  const clampV = r => { if (MEMSAFE.low) r = Math.min(r, 1.25); try { if (FGOV.on && !selecting) r = Math.max(r, FGOV.floor); } catch (e) {} return Math.min(r, devicePixelRatio); };
+  renderer.setPixelRatio = r => { if (!HIRES.act()) { HIRES.virt = 0; return sp(r); } HIRES.virt = clampV(r); if (Math.abs(gp() - HIRES.native()) > 1e-3) sp(HIRES.native()); };
+  renderer.getPixelRatio = () => HIRES.act() && HIRES.virt ? HIRES.virt : gp();
+  HIRES.sync = () => { const a = HIRES.act(); if (a === HIRES.was) return; HIRES.was = a;
+    if (a) { HIRES.virt = gp(); sp(HIRES.native()); renderer.setSize(innerWidth, innerHeight); }
+    else { const v = HIRES.virt || gp(); HIRES.virt = 0; KL.hiK = 0; KL.heroLayer = 0; GFROOT.traverse(o => { if (!o.isLight) o.layers.set(0); }); sp(v); renderer.setSize(innerWidth, innerHeight); } };
+  setInterval(() => { try { HIRES.sync(); } catch (e) {} }, 250);
+  if (window.JAX) window.JAX.HIRES = HIRES; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'PLAYER HI-RES: ' + (HIRES.on ? 'ON (her at ' + HIRES.native() + 'x, the world at ' + (HIRES.virt || gp()).toFixed(2) + 'x)' : 'OFF (her at the world\'s resolution)'); lb(); setInterval(lb, 2000);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HIRES.on = !HIRES.on; lb(); try { localStorage.setItem('jax.hires', HIRES.on ? '1' : '0'); } catch (er) {} HIRES.sync(); }); perfRow('LOOK', b); }, 0);
+function hiresTick() { if (!HIRES.act() || !HIRES.virt) { KL.hiK = 0; return; } const L = HIRES.L, k = HIRES.virt / HIRES.native(); if (k >= .999) { if (KL.hiK) { KL.hiK = 0; GFROOT.traverse(o => { if (!o.isLight) o.layers.set(0); }); } return; } /* full res anyway: the plain path, her on layer 0 */ KL.heroLayer = L; KL.hiK = k;
+  GFROOT.traverse(o => { if (o.isLight) o.layers.enable(L); else if (o.layers.mask !== 1 << L) o.layers.set(L); });
+  if ((HIRES.lt -= 1) <= 0) { HIRES.lt = 60; HIRES.lights.length = 0; scene.traverse(o => { if (o.isLight) HIRES.lights.push(o); }); }
+  for (const l of HIRES.lights) { l.layers.enable(L); if (l.shadow && l.shadow.camera) l.shadow.camera.layers.enable(L); } }
+function lookRender(sc, dt) { if (sc === scene) hiresTick();
   if (NEWOBJ.length) newObjPatch(sc);
   lookSweep -= dt; if (lookSweep <= 0) { lookSweep = .5; kSweep(sc); xraySweep(); for (const id in RECS) { const R = RECS[id], x = R.xray; if (x) x.visible = !selecting; if (R.scene && (selecting || R.xrayOn !== true)) { R.xrayOn = !selecting; R.scene.traverse(o => { if (o.userData.xray) o.visible = !selecting; }); } } /* (1218) the twin MESHES themselves: on the PLAY STORY ring (and every title screen) her x-ray still showed -- the hero build's material patch gave the twins a material other than rec.xray */ /* (1178) no X-RAY silhouette on the title: his soles dip under the chamber deck and showed as glowing blue feet */ if (SHMODE.chars) shadowSweep(); if (sc === scene) giSweep(sc); }
   // (heat pass) the GI field lies on the ground (its light fades with height over ~1.6 m): with her far above it -- the cube planet, 300 m up -- nothing
