@@ -513,8 +513,8 @@ function rideTilt(N, dt, Q) { const P = player; P.rideCam = P.rideCam || new THR
   { const k = N && !P.sk ? Math.max(0, 1 - N.y) : 0; /* (1626: on blades the WALL CAMERA owns this) */ _rdO.set(N ? N.x : 0, 0, N ? N.z : 0).multiplyScalar(7 * k); _rdO.y = 2.5 * k; P.rideCam.lerp(_rdO, 1 - Math.exp(-4 * dt)); if (!N && P.rideCam.lengthSq() < 1e-4) P.rideCam.set(0, 0, 0); }
   if (GF.kind !== 'flat' || GF.pose) return; const T = RIDE.tq || (RIDE.tq = new THREE.Quaternion());
   if (Q) _rdQ.copy(Q); else if (N) _rdQ.setFromUnitVectors(_rdY, N); else _rdQ.identity(); if (!N && !Q && T.w > .99999) { if (RIDE.tilted) { GFROOT.matrix.identity(); GFROOT.updateMatrixWorld(true); RIDE.tilted = false; } return; }
-  T.slerp(_rdQ, 1 - Math.exp(-14 * dt)); const p = player.pos;
-  GFROOT.matrix.makeTranslation(p.x, p.y, p.z).multiply(_rdM.makeRotationFromQuaternion(T)).multiply(_rdM2.makeTranslation(-p.x, -p.y, -p.z)); GFROOT.updateMatrixWorld(true); RIDE.tilted = true; }
+  T.slerp(_rdQ, 1 - Math.exp(-14 * dt)); const p = player.pos, py = p.y + (player.skPiv || 0);   /* (1630) the pivot: her soles on a surface, her middle in the blades' air */
+  GFROOT.matrix.makeTranslation(p.x, py, p.z).multiply(_rdM.makeRotationFromQuaternion(T)).multiply(_rdM2.makeTranslation(-p.x, -py, -p.z)); GFROOT.updateMatrixWorld(true); RIDE.tilted = true; }
 setTimeout(() => { if (!ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'ARENA WALL RIDE: ' + (RIDE.on ? 'ON (momentum carries her up the bowl + along the walls)' : 'OFF'); lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); RIDE.on = !RIDE.on; if (!RIDE.on) player.ride = null; try { localStorage.setItem('jax.arnride', RIDE.on ? '1' : '0'); } catch (er) {} lb(); }); perfRow('PLAYER & MOVES', b);
   if (typeof perfStep === 'function') { perfStep('WALL RIDE: ENTER SPEED (m/s; run 6.8)', () => RIDE.enter, v => { RIDE.enter = v; }, .5, 4, 14, v => (+v).toFixed(1));

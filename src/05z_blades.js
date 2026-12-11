@@ -55,7 +55,7 @@ function skcAttach(rec) { return skcSrc().then(D => { if (!D || !rec.restLocal |
 var BLADES = { want: (() => { try { return localStorage.getItem('jax.arenablades') !== '0'; } catch (e) { return true; } })(),
   g: 20, roll: .04, coast: .12, coastAfter: 1.2, grip: 7, gripA: 40, turn: 10, turnV: 3.3, turnRef: 14, turnBrake: .09, pushV: 7.4, softAt: .45, hardAt: .85, softK: .8, hardK: 1.45,
   softP: 1.1, hardP: .62, hardFade: 20, taper: .86, pushMax: 27, pushFast: .52, pushDur: 1.05, pushEase: 15, strokeDur: .34, plant: .30, grace: .45, ahead: .2,
-  back: -.35, brake: 20, fakieAt: 1.2, swivRate: 6, boostPose: (() => { try { return localStorage.getItem('jax.skboostpose') !== 'SKATE'; } catch (e) { return true; } })(), sprintHeld: false, sprintAt: .12, sprintPush: 1.45, sprintMax: 1.35, armsFree: (() => { try { return localStorage.getItem('jax.skarms') !== 'GUN'; } catch (e) { return true; } })(), airRot: (() => { try { return localStorage.getItem('jax.skair') !== 'DRIFT'; } catch (e) { return true; } })(), airPitch: 4.2, airYaw: 3.4, uprightD: 12, uprightT: .42, uprightRate: 10, carve: (() => { try { return localStorage.getItem('jax.skcarve') === 'SKID' ? 0 : 1.05; } catch (e) { return 1.05; } })(), creep: 1, creepV: 2.5, restV: .45, restG: 1.4, brakeHold: 4.2, pumpAt: .22, pump: 9, leave: .6, vertAt: .423, vertIn: .6,
+  back: -.35, brake: 20, fakieAt: 1.2, swivRate: 6, boostPose: (() => { try { return localStorage.getItem('jax.skboostpose') !== 'SKATE'; } catch (e) { return true; } })(), sprintHeld: false, sprintAt: .12, sprintPush: 1.45, sprintMax: 1.35, armsFree: (() => { try { return localStorage.getItem('jax.skarms') !== 'GUN'; } catch (e) { return true; } })(), airRot: (() => { try { return localStorage.getItem('jax.skair') !== 'DRIFT'; } catch (e) { return true; } })(), airPitch: 6.5, airYaw: 9, airTuck: (() => { try { return localStorage.getItem('jax.sktuck') !== '0'; } catch (e) { return true; } })(), tuckAt: .12, uprightD: 12, uprightT: .42, uprightRate: 10, carve: (() => { try { return localStorage.getItem('jax.skcarve') === 'SKID' ? 0 : 1.05; } catch (e) { return 1.05; } })(), creep: 1, creepV: 2.5, restV: .45, restG: 1.4, brakeHold: 4.2, pumpAt: .22, pump: 9, leave: .6, vertAt: .423, vertIn: .6,
   wallMin: 3, strafeFwd: 12, strafeBack: 9, strafeSide: 8, strafeAcc: 12, strafeGrip: .6, jump: 12.5, aimRate: 14, airAcc: 11, airMax: 8, landOk: 55, landMinV: 2, landYaw: 7, faceRate: 32, max: 42, dead: .14, curve: 1.35,
   cam: { auto: (() => { try { return localStorage.getItem('jax.skcamauto') === '1'; } catch (e) { return false; } })(), follow: 2.6, followAir: .5, idle: .55, distV: .17, boost: .7, fov: 11, fovBoost: 9, rush0: 8, rushSpan: 14, steerRe: .5 } };
 const BOOST2 = { fuel: 33, use: 33, acc: 20, cap: 34, small: 12, big: 100, smallT: 4, bigT: 10, pads: [], mesh: null, held: false, on: false, fx: 0 };
@@ -90,6 +90,7 @@ function bladeStep(P, dt, wish0) { if (!bladesOn() || P !== player) { if (P.sk) 
   for (let k = 0; k < n; k++) { if (S.gnd) bladeGround(P, S, h, wish, mag, boosting); else bladeAir(P, S, h, wish, mag); }
   // the body: up = the surface (eased by rideTilt), facing = her nose in that frame
   const rot = !S.gnd && B.airRot && S.bq && !(S.vertTurn > 0);
+  P.skPiv = (P.skPiv || 0) + ((rot ? (S.tuck ? .72 : .95) : 0) - (P.skPiv || 0)) * (1 - Math.exp(-8 * dt));   /* (1630) in the air she turns about her MIDDLE (tucked: lower), not her soles; eased back to the feet for the landing */
   if (rot) { const f = _zbT.set(0, 0, 1).applyQuaternion(S.bq); if (f.x * f.x + f.z * f.z > .04) P.yaw = Math.atan2(f.x, f.z); _zbQ2.copy(S.bq).multiply(_zbQ.setFromAxisAngle(_zbY, -P.yaw)); if (typeof rideTilt === 'function') rideTilt(null, dt, _zbQ2); }
   else { bladeN(p, _zbN); const upN = S.gnd ? _zbN : null; _zbQ.setFromUnitVectors(_zbY, S.gnd ? _zbN : _zbY); const f = _zbT.copy(S.H).applyQuaternion(_zbQ.invert()); if (f.x * f.x + f.z * f.z > .01) P.yaw = Math.atan2(f.x, f.z) + (S.swiv || 0); if (S.swiv) { S.swiv *= Math.exp(-BLADES.swivRate * dt); if (Math.abs(S.swiv) < .01) S.swiv = 0; }
   if (typeof rideTilt === 'function') rideTilt(upN, dt); }
@@ -197,8 +198,9 @@ function bladeAir(P, S, dt, wish, mag) { const B = BLADES, p = P.pos, v = S.v; S
     { const sd = -arnSDF(p.x, p.y, p.z), g = arnGrad(p.x, p.y, p.z), ap = v.dot(g); S.landK = sd < B.uprightD && ap > .1 && sd / ap < B.uprightT ? 1 : 0;   /* (time-gated: from a 20 m fall at 25 m/s, a 2 m gate left .08 s to come upright) */
       if (S.landK) { _zbU.copy(g).negate(); _zbF.set(0, 0, 1).applyQuaternion(S.bq).addScaledVector(_zbU, -_zbF.dot(_zbU)); if (_zbF.lengthSq() < 1e-3) _zbF.copy(v).addScaledVector(_zbU, -v.dot(_zbU)); if (_zbF.lengthSq() < 1e-6) _zbF.set(0, 0, 1);
         _zbF.normalize(); _zbR.crossVectors(_zbU, _zbF); _zbQ2.setFromRotationMatrix(_zbM2.makeBasis(_zbR, _zbU, _zbF)); S.bq.slerp(_zbQ2, 1 - Math.exp(-B.uprightRate * dt)); } }
+    S.tuck = B.airTuck && Math.abs(sy) > B.tuckAt && !S.landK;   /* (Colin on 1628: "the minute you push up or down she goes into a TUCK ... a roll instead of a full-body flip") the flip input held = knees in (skBrain); open on release / near landing. Spin alone: no tuck */
     S.bq.normalize(); S.H.set(0, 0, 1).applyQuaternion(S.bq); }
-  else {
+  else { S.tuck = false;
   if (S.vertTurn > 0) S.bq = null;
   // her nose: upright in the air; the VERT auto-turn, else the stick is a HEADING (14 rad/s) once moved off the take-off thumb
   if (S.H.y * S.H.y > 1e-4) { S.H.y = 0; if (S.H.lengthSq() < 1e-6) S.H.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)); S.H.normalize(); }
@@ -236,7 +238,7 @@ const SKB = { idleFwd: ['idle_normal', 'idle_arms_out', 'idle_arms_crossed', 'id
 function skBrain(P, dt, act) { const S = P.sk, A = P.skA || (P.skA = { t: {}, sc: {}, prev: {}, idle: null, style: null, wait: 0, last: null }), T = {}, has = n => !!act['sk_' + n];
   const add = (n, w) => { if (w > 0 && has(n)) T['sk_' + n] = (T['sk_' + n] || 0) + w; }, scale = (n, s) => { A.sc['sk_' + n] = s; };
   const back = S.stance < 0, v = P.vel.length();
-  if (!S.gnd) { add('in_air', 1); scale('in_air', 1); }
+  if (!S.gnd) { if (S.tuck && has('tuck')) { add('tuck', 1); scale('tuck', 1); } else { add('in_air', 1); scale('in_air', 1); } }
   else { const still = 1 - zbSm(SKB.idleV, SKB.idleV + 1.2, v), move = 1 - still;
     if (still > .001) { const L = back ? SKB.idleBack : SKB.idleFwd; if (!A.idle || A.idle.back !== back) A.idle = { nm: L[0], t: 0, back }; A.idle.t += dt;
       if (A.idle.t > SKB.idleHold && L.length > 1) { let nx; do nx = L[Math.floor(Math.random() * L.length)]; while (nx === A.idle.nm); A.idle.nm = nx; A.idle.t = 0; }
@@ -272,19 +274,29 @@ function bpadShow(p) { const m = BOOST2.mesh, live = p.t <= 0, y = (typeof abkTo
   m.setMatrixAt(p.i * 2 + 1, _zbM.makeScale(p.r, 1.3, p.r).setPosition(p.x, y + .012, p.z)); m.setColorAt(p.i * 2 + 1, live ? _zbC.setRGB(2.2, 1.5, .4) : _zbC.setRGB(.18, .15, .2));   /* the disc */
   m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
 // the HUD meter: bottom right, a ring of fuel + the number (arena + blades only)
+/* (Colin on 1627/1628: "it needs to fit neatly into the UI ... geometrically into stuff that's already up there") THE BOOST METER is a 4th ROW of the top-left HUD
+   panel: a slanted, segmented bar (the health row's pips, boost orange) in the free notch under the panel's bottom row, right of its tab -- placed from the
+   panel's live rect (portrait + landscape, any safe area), the same frame lines as the panel, no CSS filter */
 function bmeterEl() { if (BOOST2.el) return BOOST2.el; const d = document.createElement('div'); d.id = 'boostm';
-  const st = document.createElement('style'); st.textContent = `#boostm{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 112px);width:52px;height:52px;z-index:29;pointer-events:none;display:none}
-    #boostm svg{width:100%;height:100%;transform:rotate(-90deg)} #boostm b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:900 16px/1 system-ui,sans-serif;color:#ffd27a;text-shadow:0 1px 0 #000}
-    #boostm i{position:absolute;left:0;right:0;bottom:-13px;text-align:center;font:800 9px/1 system-ui,sans-serif;letter-spacing:.2em;color:#ffb347;font-style:normal}`; document.head.appendChild(st);
-  d.innerHTML = '<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="rgba(14,10,26,.72)" stroke="rgba(255,179,71,.25)" stroke-width="4"/><circle id="boostarc" cx="20" cy="20" r="16" fill="none" stroke="#ffb347" stroke-width="4" stroke-dasharray="100.5" stroke-dashoffset="100.5" stroke-linecap="round"/></svg><b>0</b><i>BOOST</i>';
-  document.body.appendChild(d); BOOST2.el = d; return d; }
+  const st = document.createElement('style'); st.textContent = `#boostm{position:fixed;z-index:29;pointer-events:none;display:none;height:11px}
+    #boostm .fr{position:absolute;inset:0;transform:skewX(-38deg);border:1.5px solid rgba(178,190,214,.62);border-radius:2px;background:rgba(14,10,26,.62);display:flex;gap:2px;padding:2px 3px;box-sizing:border-box}
+    #boostm .fr s{flex:1;background:rgba(255,179,71,.14);border-radius:1px} #boostm .fr s.on{background:#ffb347;box-shadow:0 0 0 1px rgba(255,210,122,.35) inset}
+    #boostm b{position:absolute;left:100%;top:50%;transform:translate(7px,-50%);font:900 10px/1 system-ui,sans-serif;color:#ffd27a;letter-spacing:.06em;white-space:nowrap}
+    #boostm b i{font-style:normal;font-weight:800;font-size:7px;letter-spacing:.18em;color:#ffb347;margin-left:3px}`; document.head.appendChild(st);
+  d.innerHTML = '<div class="fr">' + '<s></s>'.repeat(10) + '</div><b>0<i>BOOST</i></b>';
+  document.body.appendChild(d); BOOST2.el = d; BOOST2.pips = [...d.querySelectorAll('s')]; BOOST2.num = d.querySelector('b'); BOOST2.posT = 0; return d; }
+function bmeterPlace(d) { const h = document.getElementById('hudstack'); if (!h) { Object.assign(d.style, { left: '90px', top: 'calc(env(safe-area-inset-top,0px) + 84px)', width: '80px' }); return; }
+  const r = h.getBoundingClientRect(); if (r.width < 20) return; d.style.left = Math.round(r.left + r.width * .47) + 'px'; d.style.top = Math.round(r.top + r.height * .79) + 'px'; d.style.width = Math.round(r.width * .44) + 'px'; d.style.height = Math.max(9, Math.round(r.height * .11)) + 'px'; }
 function bladesTick(dt) { const on = bladesOn(); const el = bmeterEl(); el.style.display = on && !selecting ? 'block' : 'none'; /* (Colin, Dec 11: no boost BUTTON -- but keep the boost METER, up top with the HUD, not where a button would be) */ if (!on) return; bpadBuild();
   const P = player; for (const p of BOOST2.pads) { if (p.t > 0) { p.t -= dt; if (p.t <= 0) bpadShow(p); continue; }
     if (P.pos.y < 2 && (P.pos.x - p.x) ** 2 + (P.pos.z - p.z) ** 2 < (p.r + .3) ** 2 && BOOST2.fuel < 100) { BOOST2.fuel = Math.min(100, BOOST2.fuel + (p.big ? BOOST2.big : BOOST2.small)); p.t = p.big ? BOOST2.bigT : BOOST2.smallT; bpadShow(p);
       try { sfxSet(p.big ? 'powerup' : 'pu_chime', p.big ? .45 : .3, p.big ? 1.1 : 1.4, p.big ? 1.2 : 1.6); } catch (e) {} } }
-  const f = BOOST2.fuel; el.querySelector('b').textContent = Math.round(f); el.querySelector('#boostarc').setAttribute('stroke-dashoffset', (100.5 * (1 - f / 100)).toFixed(1)); el.style.filter = '';
+  const f = BOOST2.fuel, n = Math.round(f / 10); if ((BOOST2.posT -= dt) <= 0) { BOOST2.posT = .5; bmeterPlace(el); } if (BOOST2.shown !== n) { BOOST2.shown = n; BOOST2.pips.forEach((p, i) => p.classList.toggle('on', i < n)); } if (BOOST2.numV !== Math.round(f)) { BOOST2.numV = Math.round(f); BOOST2.num.firstChild.nodeValue = BOOST2.numV; }
   // boosting: a flame trail off her heels (the existing puff fx), a hum
   if (BOOST2.on && (BOOST2.fx = (BOOST2.fx || 0) - dt) <= 0) { BOOST2.fx = .03; try { const b = P.pos.clone().setY(P.pos.y + .25); puff(b, P.vel.clone().multiplyScalar(-.25).add(new THREE.Vector3(rand(-.4, .4), rand(.2, .6), rand(-.4, .4))), rand(.2, .32), .1, .32, 0xfff0c0, Math.random() < .5 ? 0xffa030 : 0xff3ab0, true, .7, 2); } catch (e) {} } }
+setTimeout(() => { if (typeof ARN === 'undefined' || !ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'BLADES AIR TUCK: ' + (BLADES.airTuck ? 'ON (flip input = knees in)' : 'OFF'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BLADES.airTuck = !BLADES.airTuck; try { localStorage.setItem('jax.sktuck', BLADES.airTuck ? '1' : '0'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b);
+  if (typeof perfStep === 'function') { perfStep('BLADES AIR SPIN RATE (rad/s)', () => BLADES.airYaw, v => { BLADES.airYaw = v; }, .5, 2, 16, v => (+v).toFixed(1)); perfStep('BLADES AIR FLIP RATE (rad/s)', () => BLADES.airPitch, v => { BLADES.airPitch = v; }, .5, 2, 14, v => (+v).toFixed(1)); } }, 0);
 setTimeout(() => { if (typeof ARN === 'undefined' || !ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'BOOST POSE: ' + (BLADES.boostPose ? 'BRACE (planted, the jets push)' : 'SKATE (hard strides)'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BLADES.boostPose = !BLADES.boostPose; try { localStorage.setItem('jax.skboostpose', BLADES.boostPose ? 'BRACE' : 'SKATE'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
 setTimeout(() => { if (typeof ARN === 'undefined' || !ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'BLADES ARMS: ' + (BLADES.armsFree ? 'SKATING (gun pose only while aiming)' : 'GUN UP (always)'); l();
