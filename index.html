@@ -435,7 +435,8 @@
      height over a blurred, darkened copy of itself; a dark gradient under the bar keeps the BUILD / bar / text readable */
   #load { background: #0f0d19 url(./images/ui/loading_cyanide.webp) 50% 30% / cover no-repeat; }
   @media (min-aspect-ratio: 1/1) { #load { background: #0f0d19 url(./images/ui/loading_pink_palm_wide.webp) 46% 64% / cover no-repeat; } /* (1215) his widescreen palm art (loadArt places it exactly) */ /* (541) his WIDE art, focal on her face + hand */
-    #load #lbar { left: auto; right: 3%; transform: none; width: min(40vw, 520px, 90vh); bottom: calc(env(safe-area-inset-bottom) + 2vh); } /* the bar bottom-right, clear of her face + hand */ }
+    #load #lbar { left: auto; right: 3%; transform: none; width: min(40vw, 520px, 90vh); bottom: calc(env(safe-area-inset-bottom) + 2vh); } /* the bar bottom-right, clear of her face + hand */
+    #load.emb #lmsg { top: auto; bottom: calc(8px - 2vh); line-height: 14px; } /* (1586) ENTERING THE CITY: it hung under the (hidden) bar, off the bottom edge -- now its bottom sits 8 px above the safe area, title + hero cards */ }
   #load::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 38%; pointer-events: none; background: linear-gradient(to top, rgba(8,4,18,.85), rgba(8,4,18,0)); }
   #lbar, #lbuild { z-index: 1; }
   #lbar { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 4vh); transform: translateX(-50%); width: min(94vw, 620px); aspect-ratio: 3 / 1; }
