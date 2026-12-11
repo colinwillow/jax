@@ -1,0 +1,20 @@
+Select dances, build 1647 vs main before this job (1644-era, commit 1f44b4c): 10 s from the hero swap (cs run: 7 s), headless swiftshader.
+slide = horizontal extent of the ankle path (cm, model space, dance at full weight); yaw rng = how far the foot turns (deg); gun hold = max title gun-arm hold weight; flips = hold weight crossing .3, per window.
+
+hero      dance     | BEFORE slide L/R  yaw rng L/R  hold flips | AFTER slide L/R  yaw rng L/R  hold flips
+cyanb     groove    |  27.7/31      73/77    0.8 0       |    0/0      0/0      0 0
+cyber4    bounce    |  26.1/18.3    34/20    0.8 0       |    2/1.1    2/2      0 0
+robot     dance_01  |   2.5/2.9      3/3     0.8 0       |  0.3/0.8    1/3      0 0
+roach     shuffle   |  69.4/74.7   184/143   0.8 0       |  1.6/1.9    2/5      0 0
+peaches   twist     |    14/7.3     73/3     0.8 0       |  0.4/2.2    2/6      0 0
+hero_new  pump      |   8.8/8.3      6/5     0.8 0       |  0.3/0.6    2/4      0 0
+pink      bounce    |  22.6/17.4    34/20    0.8 0       |  1.8/0.8    1/3      0 0
+moussa    shuffle   |  71.8/74.6   231/144   0.8 0       |  0.9/1.3    2/5      0 0
+relic     dance_01  |    (not in before run)             |    1/0.4    1/3      0 0
+r0h4      pump      |    (not in before run)             |  0.8/0.3    2/4      0 0
+stretch   shuffle   |    (not in before run)             |    1/1.2    3/4      0 0
+bunny     bounce    |    (not in before run)             |  1.8/0.9    1/3      0 0
+rodeo     shuffle   |    (not in before run)             |  0.9/1.3    2/5      0 0
+havoc     groove    |    (not in before run)             |  0.6/0.4    0/3      0 0
+bug       bounce    |    (not in before run)             |  1.7/0.8    2/3      0 0
+mammoth   pump      |    (not in before run)             |  2.2/1.4    3/3      0 0
