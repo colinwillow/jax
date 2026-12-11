@@ -23,6 +23,12 @@
   ['resize', 'orientationchange', 'pageshow', 'load'].forEach(function (e) { addEventListener(e, function () { fit(); setTimeout(fit, 150); setTimeout(fit, 500); }); });
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { fit(); setTimeout(fit, 300); } });
   var n = 0, iv = setInterval(function () { fit(); if (++n > 24) clearInterval(iv); }, 250); })();</script>
+<script>/* (1593, his desktop pass: "buttons are super small and off to the side") ONE DESKTOP SCALE: on a wide window with a fine pointer (a desktop / laptop, not a
+   phone in landscape) <html> gets class dk and --dk = max(1, min(W / 1440, H / 810)) -- 1 up to ~1440 x 810, 1.33 at 1920 x 1080, 1.78 at 2560 x 1440. Fixed-pixel
+   controls size from it (calc(N px * var(--dk))); phones never get it (portrait + landscape unchanged). Perf LOOK: DESKTOP SCALE ON / OFF (jax.dkscale) */
+(function () { function dkSet() { var on = true; try { on = localStorage.getItem('jax.dkscale') !== '0'; } catch (e) {} var W = innerWidth, H = innerHeight, desk = on && W > H && !!(window.matchMedia && matchMedia('(pointer: fine)').matches && !matchMedia('(pointer: coarse)').matches);
+  var r = document.documentElement; r.classList.toggle('dk', desk); r.style.setProperty('--dk', desk ? Math.max(1, Math.min(W / 1440, H / 810)).toFixed(3) : '1'); window.DKS = desk ? Math.max(1, Math.min(W / 1440, H / 810)) : 1; }
+  window.dkSet = dkSet; dkSet(); addEventListener('resize', dkSet); })();</script>
 <meta name="apple-mobile-web-app-title" content="CYANIDE">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0b0a14">
@@ -439,6 +445,7 @@
     #load.emb #lmsg { top: auto; bottom: calc(8px - 2vh); line-height: 14px; } /* (1586) ENTERING THE CITY: it hung under the (hidden) bar, off the bottom edge -- now its bottom sits 8 px above the safe area, title + hero cards */ }
   #load::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 38%; pointer-events: none; background: linear-gradient(to top, rgba(8,4,18,.85), rgba(8,4,18,0)); }
   #lbar, #lbuild { z-index: 1; }
+  html.dk #lbuild { transform: scale(var(--dk)); transform-origin: 0 0; } html.dk #load.emb #lmsg { font-size: calc(11px * var(--dk)); line-height: calc(14px * var(--dk)); } /* (1593) desktop: the loader's badge + caption scale with the screen */
   #lbar { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 4vh); transform: translateX(-50%); width: min(94vw, 620px); aspect-ratio: 3 / 1; }
   #lbar img { position: absolute; inset: 0; width: 100%; height: 100%; }
   #lfill { position: absolute; left: 20.9%; top: 65.2%; height: 5%; width: 0; max-width: 58.2%; border-radius: 2px;
@@ -960,7 +967,7 @@ window.loadArt = function (L) { var on = true; try { on = localStorage.getItem('
     else { s = H / IH * 1.12; ox = W / 2 - PX * IW * s; oy = H / 2 - PY * IH * s; L.style.background = 'url(' + ART + ') ' + ox.toFixed(1) + 'px ' + oy.toFixed(1) + 'px / ' + (IW * s).toFixed(1) + 'px ' + (IH * s).toFixed(1) + 'px no-repeat, linear-gradient(rgba(10,6,20,.55), rgba(10,6,20,.55)), url(' + BLUR + ') center / cover no-repeat, #0f0d19'; }
     var px = ox + (wide && WIDE ? WIDE.PX * WIDE.IW : PX * IW) * s, py = oy + (wide && WIDE ? WIDE.PY * WIDE.IH : PY * IH) * s, box = L.querySelector('#emb'); if (box) { var hand = wide && WIDE ? WIDE.IW * s * WIDE.hand : IW * s * .62, w = Math.min(W * .98, Math.max(wide ? 230 : 260, hand / (wide ? .38 : .3)));
       if (wide) w = Math.max(200, Math.min(w, (H - py - 6) / .525)); /* (1215) the words + bar under the emblem stay on screen (the box runs .525 w below its ring centre) */ /* the triangle (~.3 of the emblem's width) about her hand's span */
-      box.style.width = w.toFixed(1) + 'px'; box.style.left = (px - w * .5).toFixed(1) + 'px'; box.style.top = (py - w * .175).toFixed(1) + 'px'; /* (1054) the emblem's CENTRE RING (viewBox 500, 175 of 1000 x 700 = .5 w, .175 w) ON the disc -- it was .25 w: the ring sat ~7% of the width above her palm */ box.style.bottom = 'auto'; box.style.transform = 'none';
+      box.style.width = w.toFixed(1) + 'px'; box.style.left = (px - w * .5).toFixed(1) + 'px'; box.style.top = (py - w * .175).toFixed(1) + 'px'; { var lb0 = L.querySelector('#lbar'); if (lb0) { if (wide && document.documentElement.classList.contains('dk')) { lb0.style.right = 'auto'; lb0.style.transform = 'none'; lb0.style.left = (px - lb0.offsetWidth / 2).toFixed(1) + 'px'; } else { lb0.style.left = lb0.style.right = lb0.style.transform = ''; } } } /* (1593) desktop: the caption under the emblem, not the window's right corner */ /* (1054) the emblem's CENTRE RING (viewBox 500, 175 of 1000 x 700 = .5 w, .175 w) ON the disc -- it was .25 w: the ring sat ~7% of the width above her palm */ box.style.bottom = 'auto'; box.style.transform = 'none';
       /* (1238) LOADER LOWER PARTS: LOW (default) = the words / bar / ornament back down where the old bottom-anchored layout had them (the SVG's bottom at the
          safe area + 3vh, 2vh landscape) -- the emblem stays on her palm; HIGH = everything moves with the emblem (1054). Perf LOOK (jax.lparts) */
       var drop = .6; try { var dv = localStorage.getItem('jax.ldrop'); if (dv !== null && isFinite(+dv)) drop = Math.max(0, Math.min(1, +dv)); else if (localStorage.getItem('jax.lparts') === 'HIGH') drop = 0; } catch (e) {} /* (1239, his: 'a little too low') the share of the full drop: default 60 % */ if (box.__emb && box.__emb.lowerDy) { var sb = 0; try { var pr = L.__sp || (L.__sp = (function () { var d = document.createElement('div'); d.style.cssText = 'position:absolute;left:0;bottom:0;width:1px;height:env(safe-area-inset-bottom);pointer-events:none;visibility:hidden'; L.appendChild(d); return d; })()); sb = pr.offsetHeight || 0; } catch (e) {}
