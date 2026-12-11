@@ -1,0 +1,78 @@
+# THE CONSTRUCT: plan (step 1, no code yet)
+
+Colin's brief: the neutral zone / home base. You pick your hero, then arrive here: no combat, explore, relax. A white-box boot zone
+crossed with a machine architect's room: sanitized, polished, white, clean enough to feel angelic and a little dystopian. It is the
+deliberate opposite of the game's dark rainy neon city. Portal arches around the hall lead to each mode.
+References: `images/reference/construct/hall_overview.webp` (the space), `portal_arch.webp` (one arch), `hub_tower.webp` (tower + ring).
+
+Slice 1 is **the hall only**: floor, hub tower + ring + beam, 6 empty glowing arch frames, floating cubes, lighting, her spawn.
+Not in this slice: hologram glimpses, the cube-build transition, destinations, shop, NPCs, lobby.
+
+## Where it lives
+Sandbox `?sb=construct` + a **DEV PLACES: THE CONSTRUCT** button, built in `src/05za_construct.js` (one new part, own lane). It is its own
+"dimension": with the sandbox on, **no city chunks generate** (the chunk-skip hook the arena uses, here for every chunk), the night sky,
+backdrop and weather are hidden, and a pale white fog + white clear colour stand in for them. Draws are then the hall plus her.
+Centre `CON.c = (0, 0, 0)`. Debug: `JAX.construct` (CON, stat()).
+
+## Layout (top view, metres; her = 1.75 m tall)
+| piece | size | notes |
+|---|---|---|
+| Hall floor | round, **R 36 m** (72 m across) | polished white tiles 2 x 2 m, thin grey grout. Neon INLAY RINGS at r 9 (cyan), 14 (pink), 22 (cyan, broken into arcs at the arch axes) + short spokes toward each arch |
+| Outer wall | r 36 to 39, **24 m tall** | white bevelled blocks in tiers (shown in the ref as curved white bands). Two walkable GALLERY LEDGES (r 34 to 36) at **8 m** and **16 m**, cyan strip under each lip. Above 24 m: white haze, no ceiling |
+| 6 arch bays | every 60 deg on r 30, facing the centre | spawn bay at 180 deg (behind her start), so she faces the hub with 2 arches left and 2 right, matching the ref framing (the 6th is behind the camera) |
+| Arch plinth + stairs | plinth 10 w x 5 d x **1.2 m**, 6 steps 0.2 rise x 0.4 tread, cyan riser strips | flanking stepped buttresses (ref: portal_arch) |
+| Arch | outer 8.5 w x **10 m** tall, opening **4.2 w x 6.8 m** (about 3.9x her height) | segmented white voussoirs, cyan neon trim inside the jamb, keystone block with the inverted-triangle sigil. Per-mode trim colour (cyan / amber / magenta / violet / ice blue / gold), same as the ref. Opening = a flat dark-glass panel for now (the hologram goes here later) |
+| Hub tower | stepped ziggurat, base **16 x 16 m**, 5 tiers of **2.0 m** (top 10 m), core column to 13 m | purple stone blocks, tan corner slabs, pink + cyan neon slots, the triangle sigil on the front faces (ref: hub_tower). Cyan glowing stair strip up the front |
+| Ring | floats at **y 18 m**, radius 12 m (centre line), cross-section 2.4 w x 1.6 h, 12 segments | purple with tan armour blocks every 30 deg, a pink neon band inner + outer, a sigil block at 4 points. Turns slowly (one turn ~90 s), carries her if she lands on it (GF.mover, like the rubik layers) |
+| Beam | cyan column, r 1.2 m, tower top (13 m) up through the ring to ~30 m | one additive cylinder + 2 helix ribbon strips spiralling (ref). No glow ball / disc anywhere |
+| Floating cubes | ~140, edge 0.6 to 2.5 m | white with a cyan or pink edge strip. Three bands: decorative high cubes (y 20 to 34, slow bob + spin), a mid band near the wall (y 6 to 18), and **hop cubes** placed as routes (below) |
+| Floor blocks | ~14 low white block clusters (benches / planters), 0.8 to 1.6 m | the ref's foreground cubes with triangle sigils; they double as first steps |
+
+## Movement + verticality (her move table)
+Run 6.8 m/s; jump **2.4 m**, double jump **+2.4 m (4.8 m)**; dodge roll; wall-run; jetpack 5 s fuel, 8.5 m/s climb cap, ~30 m of lift
+on a full tank (no fuel pickups needed here: the tank refills on the ground in the Construct).
+- Every rise meant to be walked is **<= 2.0 m** (one jump with margin): tower tiers, plinths, floor blocks.
+- Hop routes: floor block (1.2) -> hop cubes 3.5 to 4 m apart rising <= 2 m each -> the **8 m gallery**; the gallery -> cubes -> the **16 m gallery**.
+  Arch tops (10 m) are reachable from the 8 m gallery.
+- Tower top (10 to 13 m) -> jetpack (+8 m) -> the **ring** (18 m). From the ring, the high cubes. Nothing is required: it's a playground.
+- Outer wall is wall-runnable. Falls never hurt here (no combat, no fall damage).
+
+## Palette
+- Hall: pearl white `#f4f3f7`, pale grey `#d9d8e0` (grout, bevel shade), cool lavender shadow `#c9c3d8`.
+- Neon: soft cyan `#3fe8ff`, magenta `#ff3fd2`. Per-arch trims: cyan, amber `#ffb84a`, magenta, violet `#9b6bff`, ice `#9fd8ff`, gold `#ffd25a`.
+- Hub: the game's purple `#5a2f63` / `#7a3f7f`, tan `#d9a36a`, pink neon `#ff4fb8`, cyan accents.
+
+## Lighting (bright, soft, high-key; no night look)
+- A hemisphere light (white sky, pale lavender ground) + one soft directional for her shadow only. Block creases get **baked vertex AO**
+  (darker in corners + under lips) so the white reads as shapes, not a flat sheet.
+- Exposure a touch up, white fog from ~60 m. **Bloom threshold kept above the white** so only the neon blooms (white must not blow out).
+- Neon = emissive in the block material (no extra lights). At most one or two real point lights (cyan at the beam base).
+
+## Budget (iPhone first)
+| | target |
+|---|---|
+| Draw calls, main view | **< 80** (expected ~30 to 40 for the hall + her) |
+| Triangles, main view | **< 150k** (hall ~60k: tower 8k, ring 6k, arches 6 x 4k, wall 15k, cubes 7k) |
+| Programs | **4 to 5**: one block material (vertex colour + emissive) shared by hall, arches, tower, ring; the floor; the beam (additive); her own |
+- **Merged geometry**: wall, tower, ring each one mesh. The 6 arches + plinths: one geometry drawn as one InstancedMesh (6 instances, per-instance trim colour).
+- **Cubes**: one InstancedMesh (bob / spin by matrix update, ~140 instances).
+- **Floor reflection, one cheap technique**: a low-roughness floor with a small static env map of the white room (PMREM, built once) for the sheen, plus a **painted emissive reflection map** (the chamber's trick, 08e `chbFloorGlow`): the hub's purple + pink, the beam's cyan streak, each arch's coloured streak toward the centre, the inlay rings, painted once into a 1024 texture. Zero extra passes. A **MIRROR** option (her + the hub flipped under a 70 % opaque floor, ~+8 to 15 draws) behind a perf switch, default OFF on phones.
+- Built once on the sandbox's first frame, every material compiled then (`renderer.compile`), nothing allocated per frame.
+- Perf panel: CONSTRUCT row with switches for FLOOR REFLECT (painted / mirror / off), CUBES (count), RING SPIN, BEAM, FOG, AO, EXPOSURE.
+
+## DONE WHEN (slice 1)
+- [ ] `?sb=construct` and DEV PLACES: THE CONSTRUCT load the hall with no city, sky or weather behind it; she spawns at the south bay, facing the hub.
+- [ ] Hub tower, turning ring and cyan beam (with helix) read like `hub_tower.webp`; the ring carries her.
+- [ ] 6 arches on plinths with stairs, empty glowing frames in their 6 colours, like `portal_arch.webp`.
+- [ ] Floating cubes in three bands, bobbing; hop routes to both galleries and the arch tops are climbable with jump / double jump.
+- [ ] The tower can be climbed tier by tier; the ring can be reached by jetpack from the top.
+- [ ] Polished white floor with the inlay rings and a believable painted reflection.
+- [ ] High-key and soft: white reads as white (not grey, not blown out), only the neon blooms.
+- [ ] Side-by-side frame vs `hall_overview.webp` at the same angle (her back to camera, hub centred, 2 arches each side) + a top view + a high view from the ring.
+- [ ] Numbers in the main view on the perf readout: draws < 80, tris < 150k, programs counted, no new program compiles while playing.
+- [ ] Every tuning switch is in the perf debug panel. `bash tools/check.sh` passes.
+
+## Open questions for Colin
+1. A separate dimension (no city at all, white void), as planned here, or a hall sitting somewhere in the city?
+2. Should the ring be a walkable surface that turns (and carries her), or decoration only?
+3. Is 72 m across right, or should it feel bigger and emptier (around 90 m) for the angelic scale?
