@@ -55,11 +55,11 @@ function skcAttach(rec) { return skcSrc().then(D => { if (!D || !rec.restLocal |
 var BLADES = { want: (() => { try { return localStorage.getItem('jax.arenablades') !== '0'; } catch (e) { return true; } })(),
   g: 20, roll: .04, coast: .12, coastAfter: 1.2, grip: 7, gripA: 40, turn: 10, turnV: 3.3, turnRef: 14, turnBrake: .09, pushV: 7.4, softAt: .45, hardAt: .85, softK: .8, hardK: 1.45,
   softP: 1.1, hardP: .62, hardFade: 20, taper: .86, pushMax: 27, pushFast: .52, pushDur: 1.05, pushEase: 15, strokeDur: .34, plant: .30, grace: .45, ahead: .2,
-  back: -.35, brake: 20, fakieAt: 1.2, swivRate: 6, idleMode: (() => { try { return localStorage.getItem('jax.skidle2') || 'VAR'; } catch (e) { return 'VAR'; } })(),  boostPose: (() => { try { return localStorage.getItem('jax.skboostpose') !== 'SKATE'; } catch (e) { return true; } })(), sprintHeld: false, rhHold: false, rightBoost: (() => { try { return localStorage.getItem('jax.skrhold') !== 'SPRINT'; } catch (e) { return true; } })(), sprintAt: .12, sprintPush: 1.45, sprintMax: 1.35, armsFree: (() => { try { return localStorage.getItem('jax.skarms') !== 'GUN'; } catch (e) { return true; } })(), airRot: (() => { try { return localStorage.getItem('jax.skair') !== 'DRIFT'; } catch (e) { return true; } })(), airPitch: 6.5, airYaw: 9, airTuck: (() => { try { return localStorage.getItem('jax.sktuck2') || 'DJ'; } catch (e) { return 'DJ'; } })(), djV: 9, djDur: .55, tuckAt: .12, uprightD: 12, uprightT: .42, uprightRate: 10, carve: (() => { try { return localStorage.getItem('jax.skcarve') === 'SKID' ? 0 : 1.05; } catch (e) { return 1.05; } })(), creep: 1, creepV: 2.5, restV: .45, restG: 1.4, brakeHold: 4.2, pumpAt: .22, pump: 9, leave: .6, vertAt: .423, vertIn: .6,
+  back: -.35, brake: 20, fakieAt: 1.2, swivRate: 6, foldT: .35, skScale: 1.35, lift: .153, idleMode: (() => { try { return localStorage.getItem('jax.skidle2') || 'VAR'; } catch (e) { return 'VAR'; } })(),  boostPose: (() => { try { return localStorage.getItem('jax.skboostpose') !== 'SKATE'; } catch (e) { return true; } })(), sprintHeld: false, rhHold: false, rightBoost: (() => { try { return localStorage.getItem('jax.skrhold') !== 'SPRINT'; } catch (e) { return true; } })(), sprintAt: .12, sprintPush: 1.45, sprintMax: 1.35, armsFree: (() => { try { return localStorage.getItem('jax.skarms') !== 'GUN'; } catch (e) { return true; } })(), airRot: (() => { try { return localStorage.getItem('jax.skair') !== 'DRIFT'; } catch (e) { return true; } })(), airPitch: 6.5, airYaw: 9, airTuck: (() => { try { return localStorage.getItem('jax.sktuck2') || 'DJ'; } catch (e) { return 'DJ'; } })(), djV: 9, djDur: .55, tuckAt: .12, uprightD: 12, uprightT: .42, uprightRate: 10, carve: (() => { try { return localStorage.getItem('jax.skcarve') === 'SKID' ? 0 : 1.05; } catch (e) { return 1.05; } })(), creep: 1, creepV: 2.5, restV: .45, restG: 1.4, brakeHold: 4.2, pumpAt: .22, pump: 9, leave: .6, vertAt: .423, vertIn: .6,
   wallMin: 3, strafeFwd: 12, strafeBack: 9, strafeSide: 8, strafeAcc: 12, strafeGrip: .6, jump: 12.5, aimRate: 14, airAcc: 11, airMax: 8, landOk: 55, landMinV: 2, landYaw: 7, faceRate: 32, max: 42, dead: .14, curve: 1.35,
   cam: { auto: (() => { try { return localStorage.getItem('jax.skcamauto') === '1'; } catch (e) { return false; } })(), follow: 2.6, followAir: .5, idle: .55, distV: .17, boost: .7, fov: 11, fovBoost: 9, rush0: 8, rushSpan: 14, steerRe: .5 } };
 const BOOST2 = { fuel: 33, use: 33, acc: 20, cap: 34, small: 12, big: 100, smallT: 4, bigT: 10, pads: [], mesh: null, held: false, on: false, fx: 0 };
-function bladesOn() { return BLADES.want && typeof ARN !== 'undefined' && ARN && ARN.on && ARN.built && typeof player !== 'undefined' && !(typeof bkOn === 'function' && bkOn()); }
+function bladesOn() { return BLADES.want && (typeof SKFD === 'undefined' || SKFD.k > .6) && typeof ARN !== 'undefined' && ARN && ARN.on && ARN.built && typeof player !== 'undefined' && !(typeof bkOn === 'function' && bkOn()); }
 const _zbX = new THREE.Vector3(1, 0, 0), _zbQ2 = new THREE.Quaternion(), _zbM2 = new THREE.Matrix4(), _zbU = new THREE.Vector3(), _zbStk = new THREE.Vector3(), _zbN = new THREE.Vector3(), _zbF = new THREE.Vector3(), _zbR = new THREE.Vector3(), _zbS = new THREE.Vector3(), _zbG = new THREE.Vector3(), _zbQ = new THREE.Quaternion(), _zbY = new THREE.Vector3(0, 1, 0), _zbT = new THREE.Vector3(), _zbW = new THREE.Vector3();
 const zbSm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const zbWrap = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -313,8 +313,8 @@ function bladesTick(dt) { const on = bladesOn(); const el = bmeterEl(); el.style
   if (BOOST2.on) { if (!BOOST2.lit) { BOOST2.lit = true; try { sfxSet('whoosh', .35, 1.3, 1.5); } catch (e) {} } try { sfxFootJet(1, 0); } catch (e) {}
     const d = BOOST2.dir || _zbF.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)), H = SKF.heel && SKF.mesh && SKF.mesh.visible ? SKF.heel : [P.pos];
     if (BOOSTFX.draw) { for (const h of H) BOOSTFX.draw(h, d, 1, dt); }
-    else if ((BOOST2.fxT = (BOOST2.fxT || 0) - dt) <= 0) { BOOST2.fxT = .025; try { for (const h of H) { for (let q = 0; q < 2; q++) puff(h.clone().addScaledVector(d, -.1 * q), d.clone().multiplyScalar(-rand(4, 7)).add(new THREE.Vector3(rand(-.25, .25), rand(-.15, .25), rand(-.25, .25))).add(P.vel.clone().multiplyScalar(.75)), rand(.22, .34), .1, .3, 0xfff4d0, Math.random() < .6 ? 0xff8a20 : 0xff3ab0, true, .95, 2);
-      if (Math.random() < .8) spark(h.clone(), d.clone().multiplyScalar(-rand(6, 10)).add(P.vel.clone().multiplyScalar(.75)), rand(.18, .3), rand(.06, .11), 8, [2.4, 1.3, .5], { drag: 2 }); } } catch (e) {} } }
+    else if ((BOOST2.fxT = (BOOST2.fxT || 0) - dt) <= 0) { BOOST2.fxT = .025; try { for (const h of H) { for (let q = 0; q < 2; q++) puff(h.clone().addScaledVector(d, -.1 * q), d.clone().multiplyScalar(-rand(4, 7)).add(new THREE.Vector3(rand(-.25, .25), rand(-.15, .25), rand(-.25, .25))).add(P.vel.clone().multiplyScalar(.75)), rand(.2, .32), .1, .3, 0xeafeff, Math.random() < .7 ? 0x40e8ff : 0x9af6ff, true, .95, 2);   /* (sheet B: a CYAN flame out of the heel nozzle) */
+      if (Math.random() < .8) spark(h.clone(), d.clone().multiplyScalar(-rand(6, 10)).add(P.vel.clone().multiplyScalar(.75)), rand(.18, .3), rand(.06, .11), 8, [.7, 2.2, 2.6], { drag: 2 }); } } catch (e) {} } }
   else BOOST2.lit = false; }
 var BOOSTFX = { draw: null };   /* (his flame sheet drops in here) */
 arnLater(() => { if (typeof ARN === 'undefined' || !ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'BLADES AIR TUCK: ' + ({ DJ: 'DOUBLE JUMP (the 2nd jump = a tucked flip)', ANY: 'ANY ROTATION', OFF: 'OFF' })[BLADES.airTuck]; l();
@@ -336,7 +336,7 @@ arnLater(() => { if (typeof ARN === 'undefined' || !ARN.on || typeof perfRow !==
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BLADES.cam.auto = !BLADES.cam.auto; try { localStorage.setItem('jax.skcamauto', BLADES.cam.auto ? '1' : '0'); } catch (er) {} l(); }); perfRow('CAMERA', b); }, 0);
 arnLater(() => { if (typeof ARN === 'undefined' || !ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'ARENA BLADES: ' + (BLADES.want ? 'ON (rollergirl skating + boost; right stick held down = BOOST)' : 'OFF (running)'); lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BLADES.want = !BLADES.want; if (!BLADES.want && player.sk) bladeOff(player); try { localStorage.setItem('jax.arenablades', BLADES.want ? '1' : '0'); } catch (er) {} lb(); }); perfRow('PLAYER & MOVES', b);
-  if (window.JAX) window.JAX.blades = { BLADES, BOOST2, boost: on => { BOOST2.dbg = !!on; }, P: () => player.sk, lamps: () => ({ L: HLAMPS, head: headBone, root }), BCAM: () => BCAM, fuel: f => { BOOST2.fuel = f; }, aim: y => { BLADES.forceAim = y; }, clips: () => Object.keys(act).filter(k => k.startsWith('sk_')).length, probe: () => { const P = player; if (!model) return null; root.updateMatrixWorld(true); const f = n => { let b = null; model.traverse(o => { if (!b && o.isBone && n.test(o.name)) b = o; }); return b; };
+  if (window.JAX) window.JAX.blades = { BLADES, BOOST2, skf: () => SKFD, boost: on => { BOOST2.dbg = !!on; }, P: () => player.sk, lamps: () => ({ L: HLAMPS, head: headBone, root }), BCAM: () => BCAM, fuel: f => { BOOST2.fuel = f; }, aim: y => { BLADES.forceAim = y; }, clips: () => Object.keys(act).filter(k => k.startsWith('sk_')).length, probe: () => { const P = player; if (!model) return null; root.updateMatrixWorld(true); const f = n => { let b = null; model.traverse(o => { if (!b && o.isBone && n.test(o.name)) b = o; }); return b; };
     const hips = f(/Hips$/), sp = f(/Spine2$/) || f(/Spine1$/), hl = f(/LeftHand$/), hr = f(/RightHand$/), v = P.vel, hs = Math.hypot(v.x, v.z), nose = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw));
     const mf = new THREE.Vector3(0, 0, 1).applyQuaternion(model.getWorldQuaternion(new THREE.Quaternion())).setY(0).normalize(), hw = hips.getWorldPosition(new THREE.Vector3()), st = sp.getWorldPosition(new THREE.Vector3());
     const td = hs > .5 ? new THREE.Vector3(v.x / hs, 0, v.z / hs) : nose;
@@ -347,14 +347,25 @@ arnLater(() => { if (typeof ARN === 'undefined' || !ARN.on || typeof perfRow !==
 // a cyan rail line, four pink wheels in a row -- placed each frame from her own FOOT + TOE bones (after the clips, beside the head lamps): along the foot, under
 // the sole, square to her body's up (the tilt on a wall). One instanced mesh (2 instances), built + compiled once; shown only while she is on blades.
 const SKF = { mesh: null, bones: null, model: null, U: new THREE.Vector3(), A: new THREE.Vector3(), T: new THREE.Vector3(), F: new THREE.Vector3(), R: new THREE.Vector3(), C: new THREE.Vector3(), M: new THREE.Matrix4() };
-function skfBuild() { const parts = [], col = (g, c) => { const n = g.attributes.position.count, a = new Float32Array(n * 3), k = new THREE.Color(c); for (let i = 0; i < n; i++) a.set([k.r, k.g, k.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.deleteAttribute('uv'); return g; };
-  parts.push(col(new THREE.BoxGeometry(.07, .03, .27).translate(0, -.012, 0), 0x24202c));          /* the boot plate */
-  parts.push(col(new THREE.BoxGeometry(.03, .05, .25).translate(0, -.05, 0), 0x1a1820));            /* the frame */
-  parts.push(col(new THREE.BoxGeometry(.034, .008, .22).translate(0, -.03, 0), 0x40e8ff));          /* the cyan rail line */
-  for (let i = 0; i < 4; i++) parts.push(col(new THREE.CylinderGeometry(.036, .036, .024, 12).rotateZ(Math.PI / 2).translate(0, -.082, -.09 + i * .06), 0xc8f6ff));   /* the wheels (pale cyan: they read against pink boots) */
-  const g = mergeGeometries(parts); parts.forEach(p => p.dispose());
-  const m = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .45, metalness: .3, emissive: 0x000000 }), 2);
-  m.frustumCulled = false; m.castShadow = true; m.userData.noLook = true; m.visible = false; scene.add(m); SKF.mesh = m; try { renderer.compile(m, camera, scene); } catch (e) {} }
+/* (Colin's JET SKATE, sheet B, 1657) THE UNIT under each sole, procedural + bevelled (the kit's cbox chamfers), in the seat frame (X right, Y her up, Z to the toe):
+   the armoured SOLE PLATE (gunmetal, tan side armour, a magenta accent), two hinged TRUCKS (front + rear: tan side plates + a gunmetal strut) that FOLD up into
+   the plate, 4 WHEELS (dark hubs, glowing CYAN RIMS) that turn flat when folded and spin with her speed, the round heel JET NOZZLE (cyan ring; the boost
+   flames come out of it). Six instanced draws for both feet; ~1.6k tris a foot. SKF.k = 0 folded .. 1 deployed (the fold-out, skfFold) */
+const SKFD = { plate: null, truck: null, hub: null, rim: null, noz: null, ring: null, k: 0, want: 0, spin: 0, t0: 0, click: 0, land: 0, Q: new THREE.Quaternion(), M2: new THREE.Matrix4(), M3: new THREE.Matrix4(), V: new THREE.Vector3(), E: new THREE.Euler() };
+function skfBuild() { const P = (g, c, em) => { let q = g.index ? g.toNonIndexed() : g.clone(); q.deleteAttribute('uv'); q.clearGroups(); const n = q.attributes.position.count, a = new Float32Array(n * 3), k = new THREE.Color(c); for (let i = 0; i < n; i++) a.set([k.r, k.g, k.b], i * 3); q.setAttribute('color', new THREE.BufferAttribute(a, 3)); return q; };
+  const B = (w, h, d, x, y, z, c) => P(cbox(w, h, d, Math.min(w, h, d) * .22).clone().translate(x, y, z), c);
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5, metalness: .5 }), glow = new THREE.MeshBasicMaterial({ color: 0x5ff4ff, toneMapped: false });
+  const mk = (parts, m, n) => { const g = mergeGeometries(parts); parts.forEach(q => q.dispose()); const im = new THREE.InstancedMesh(g, m, n); im.frustumCulled = false; im.castShadow = true; im.userData.noLook = true; im.visible = false; scene.add(im); return im; };
+  const GM = 0x2b2833, TAN = 0xd08a3c, MAG = 0xff3ab0, DK = 0x1a1820;
+  SKFD.plate = mk([B(.086, .03, .29, 0, -.016, 0, GM), B(.006, .022, .11, .045, -.016, .07, TAN), B(.006, .022, .11, -.045, -.016, .07, TAN), B(.006, .022, .09, .045, -.016, -.085, TAN), B(.006, .022, .09, -.045, -.016, -.085, TAN),
+    B(.005, .006, .07, .047, -.008, -.005, MAG), B(.005, .006, .07, -.047, -.008, -.005, MAG), B(.07, .008, .2, 0, -.033, 0, DK)], mat, 2);                                 /* the sole plate + armour + accents + the under-plate */
+  SKFD.truck = mk([B(.005, .04, .12, .021, -.03, 0, TAN), B(.005, .04, .12, -.021, -.03, 0, TAN), B(.03, .03, .03, 0, -.012, 0, GM), B(.012, .03, .012, 0, -.03, .042, DK), B(.012, .03, .012, 0, -.03, -.042, DK)], mat, 4);   /* a truck (pivot at its top) */
+  SKFD.hub = mk([P(new THREE.CylinderGeometry(.031, .031, .022, 14).rotateZ(Math.PI / 2), DK), P(new THREE.CylinderGeometry(.012, .012, .03, 8).rotateZ(Math.PI / 2), GM)], mat, 8);
+  SKFD.rim = mk([P(new THREE.TorusGeometry(.031, .0055, 6, 16).rotateY(Math.PI / 2), 0xffffff)], glow, 8);
+  SKFD.noz = mk([P(new THREE.CylinderGeometry(.024, .02, .045, 14).rotateX(Math.PI / 2), GM), B(.05, .012, .03, 0, .012, .01, TAN)], mat, 2);
+  SKFD.ring = mk([P(new THREE.TorusGeometry(.016, .004, 6, 14), 0xffffff)], glow, 2);
+  SKF.mesh = SKFD.plate; try { for (const m of [SKFD.plate, SKFD.truck, SKFD.hub, SKFD.rim, SKFD.noz, SKFD.ring]) renderer.compile(m, camera, scene); } catch (e) {} }
+const skfE = (a, b, u) => Math.min(1, Math.max(0, (u - a) / (b - a))), skfS = x => x * x * (3 - 2 * x);
 // (Colin on 1616: "the blades don't align with the bottom of her feet ... they're aligning with the ground ... when her foot kicks out the blade should turn out
 // with it") THE SKATE IS ON THE FOOT BONE, rigid like a boot: once per hero, in her REST pose (feet flat), the skate is seated under each sole exactly as before
 // (along foot -> toe, square to her up) and that seat is stored in the FOOT BONE's own frame; every frame it rides the foot bone's full world matrix -- the
@@ -366,13 +377,30 @@ function skfSeat() { const rec = RECS[charId]; if (!rec || !rec.restLocal) retur
     const sole = SKF.T.dot(up) - .045; SKF.C.copy(SKF.A).addScaledVector(SKF.F, L * .32); SKF.C.addScaledVector(up, sole - SKF.C.dot(up));
     const M = new THREE.Matrix4().makeBasis(SKF.R, up, SKF.F).setPosition(SKF.C); return a.matrixWorld.clone().invert().multiply(M); });   /* the seat, in the foot's own frame */
   rec.restLocal.forEach(([b], i) => { b.quaternion.copy(keep[i][0]); b.position.copy(keep[i][1]); }); root.updateMatrixWorld(true); return out; }
-function skateFeet(dt) { const on = !!(player && player.sk && model && !selecting); if (!on) { if (SKF.mesh) SKF.mesh.visible = false; return; } if (!SKF.mesh) skfBuild();
+function skateFeet(dt) { const want = !!(BLADES.want && typeof ARN !== 'undefined' && ARN && ARN.on && ARN.built), show = !!(model && !selecting);   /* (1657) the folded plate is part of her boots in the arena (sheet B, left) */
+  const all = () => [SKFD.plate, SKFD.truck, SKFD.hub, SKFD.rim, SKFD.noz, SKFD.ring];
+  /* THE FOLD-OUT (.35 s each way): the plate unlatches (a click), the trucks swing down from the toe + the heel, the wheels turn into line, spin up, touch (a puff + sparks) */
+  const k0 = SKFD.k; SKFD.k = Math.max(0, Math.min(1, SKFD.k + (want ? 1 : -1) * dt / BLADES.foldT));
+  if (want && k0 === 0 && SKFD.k > 0) { try { sfxSet('ping', .32, 1.5, 1.7); } catch (e) {} SKFD.land = 0; }   /* the latch */
+  if (!want && k0 === 1 && SKFD.k < 1) { try { sfxSet('ping', .28, 1.3, 1.45); } catch (e) {} }
+  if (!show || !(ARN && ARN.on)) { for (const m of all()) if (m) m.visible = false; return; } if (!SKFD.plate) skfBuild();
   if (SKF.model !== model) { SKF.model = model; const f = re => { let b = null; model.traverse(o => { if (!b && o.isBone && re.test(o.name)) b = o; }); return b; };
     SKF.bones = [[f(/LeftFoot$/), f(/LeftToeBase$/)], [f(/RightFoot$/), f(/RightToeBase$/)]]; SKF.seat = SKF.bones.every(([a, t]) => a && t) ? skfSeat() : null; }
-  if (!SKF.seat) { SKF.mesh.visible = false; return; }
-  root.updateMatrixWorld(true);
-  SKF.heel = SKF.heel || [new THREE.Vector3(), new THREE.Vector3()]; SKF.bones.forEach(([a], i) => { SKF.M.multiplyMatrices(a.matrixWorld, SKF.seat[i]); SKF.mesh.setMatrixAt(i, SKF.M); SKF.heel[i].set(0, -.055, -.145).applyMatrix4(SKF.M); });   /* (the heel ends: the boost flames' nozzles) */
-  SKF.mesh.instanceMatrix.needsUpdate = true; SKF.mesh.visible = true; }
+  if (!SKF.seat) { for (const m of all()) m.visible = false; return; }
+  root.updateMatrixWorld(true); const k = SKFD.k, u = k, sw = skfS(skfE(.1, .8, u)), flat = 1 - skfS(skfE(.35, .95, u)), drop = .004 * skfS(skfE(0, .15, u));
+  if (want && k === 1 && !SKFD.land) { SKFD.land = 1; try { sfxSet('imp_knock', .4, 1.15, 1.3); } catch (e) {} SKF.touch = true; }
+  SKFD.spin += (player.sk ? player.vel.length() : 0) * dt / .031 * (player.sk && player.sk.stance < 0 ? -1 : 1);
+  SKF.heel = SKF.heel || [new THREE.Vector3(), new THREE.Vector3()]; const W = [];
+  SKF.bones.forEach(([a], i) => { const M = SKF.M.multiplyMatrices(a.matrixWorld, SKF.seat[i]).multiply(SKFD.M2.makeScale(BLADES.skScale, BLADES.skScale, BLADES.skScale));   /* (the unit at her boots' scale: sheet B's wheels ~1/3 of the boot's height) */
+    SKFD.M2.makeTranslation(0, -drop, 0); SKFD.plate.setMatrixAt(i, SKFD.M3.multiplyMatrices(M, SKFD.M2));
+    SKFD.noz.setMatrixAt(i, SKFD.M3.multiplyMatrices(M, SKFD.M2.makeTranslation(0, -.012, -.163))); SKFD.ring.setMatrixAt(i, SKFD.M3.multiplyMatrices(M, SKFD.M2.makeTranslation(0, -.012, -.188)));
+    SKF.heel[i].set(0, -.012, -.2).applyMatrix4(M);   /* the nozzle's mouth: the boost flames */
+    [1, -1].forEach((sg, t) => { const ang = -sg * (1 - sw) * Math.PI / 2, hid = k < .02;   /* front truck (+Z) swings out toward the toe, rear toward the heel; folded flat into the plate */
+      const T = SKFD.M3.multiplyMatrices(M, SKFD.M2.makeTranslation(0, -.03 - drop, sg * .06)).multiply(SKFD.M2.makeRotationX(ang)); SKFD.truck.setMatrixAt(i * 2 + t, hid ? SKFD.M2.makeScale(0, 0, 0) : T);
+      [-1, 1].forEach((wz, w) => { const Tw = T.clone().multiply(SKFD.M2.makeTranslation(0, -.052, wz * .03)).multiply(SKFD.M2.makeRotationY(flat * Math.PI / 2)).multiply(SKFD.M2.makeRotationX(SKFD.spin));
+        const n = i * 4 + t * 2 + w; SKFD.hub.setMatrixAt(n, hid ? SKFD.M2.makeScale(0, 0, 0) : Tw); SKFD.rim.setMatrixAt(n, hid ? SKFD.M2.makeScale(0, 0, 0) : Tw); if (SKF.touch) W.push(new THREE.Vector3().setFromMatrixPosition(Tw)); }); }); });
+  if (SKF.touch) { SKF.touch = false; try { for (const p of W) { puff(p.clone(), new THREE.Vector3(rand(-.6, .6), rand(.2, .8), rand(-.6, .6)), rand(.08, .14), .1, .3, 0xe8e0f0, 0x6a6078, false, .6, 2); if (Math.random() < .6) spark(p.clone(), new THREE.Vector3(rand(-2, 2), rand(1, 3), rand(-2, 2)), rand(.15, .25), rand(.04, .07), 8, [.8, 2.2, 2.6], { drag: 2 }); } } catch (e) {} }
+  for (const m of all()) { m.instanceMatrix.needsUpdate = true; m.visible = true; } }
 // (Colin on 1602: "she's all contorted") RETARGET CHECK (debug): the source rig posed by his raw clip vs this hero posed by her retargeted copy, at the same time:
 // each limb segment's direction in model space (facing-free: both face +Z), the angle between them per segment. A correct retarget agrees to a few degrees
 function skcCheck(name, u = .3) { return skcSrc().then(D => { const rec = RECS[charId]; if (!D || !rec || !rec.act['sk_' + name]) return null;
@@ -410,3 +438,16 @@ function skcRestMap() { return skcSrc().then(D => { const rec = RECS[charId], M 
     skcAlign(D.rig, null); D.rig.traverse(o => { if (sv[o.name]) o.quaternion.copy(sv[o.name]); }); rec.restLocal.forEach(([b], i) => b.quaternion.copy(keep[i])); rec.scene.updateMatrixWorld(true); }
   out.tracks = D.clips[0].tracks.filter(t => /Spine|Neck|Head/.test(t.name)).map(t => t.name + ':' + t.times.length); return out; }); }
 setTimeout(() => { if (window.JAX && window.JAX.blades) { window.JAX.blades.check = skcCheck; window.JAX.blades.bones = skcBones; window.JAX.blades.restMap = skcRestMap; } }, 50);
+
+/* (Colin, 1657) THE SKATES BUTTON: a tile at the end of the bottom CORE BAR (its own style: 05s HUDL), shown in the arena: tap = the skates fold out of her soles
+   / fold back in (SKFD, .35 s); off = the on-foot game (charge launch, shield ...), on = blades. Saved (jax.arenablades) */
+if (typeof HUDL !== 'undefined' && !HUDL.ids.includes('skbtn')) HUDL.ids.push('skbtn');
+const SKBTN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h4l1 6h5a3 3 0 0 1 3 3v2H5V4z"/><path d="M4 16h17"/><circle cx="6.5" cy="19" r="1.7"/><circle cx="11" cy="19" r="1.7"/><circle cx="15.5" cy="19" r="1.7"/><circle cx="20" cy="19" r="1.3"/></svg>';
+arnLater(() => { if (!ARN.on || document.getElementById('skbtn')) return; const b = document.createElement('button'); b.id = 'skbtn'; b.title = 'SKATES'; b.innerHTML = SKBTN_SVG;
+  const st = document.createElement('style'); st.textContent = '#skbtn { position: fixed; z-index: 30; width: 46px; height: 46px; border-radius: 23px; border: 1px solid rgba(255,255,255,.34); background: rgba(10,14,10,.3); color: rgba(255,214,244,.92); display: flex; align-items: center; justify-content: center; padding: 0; touch-action: none; pointer-events: auto }'
+    + ' #skbtn svg { width: 24px; height: 24px } #skbtn.on { border-color: #36eeff !important; color: #bff8ff !important; } body.selecting #skbtn, body.film #skbtn { display: none !important; }'; document.head.appendChild(st);
+  const lit = () => b.classList.toggle('on', !!BLADES.want); lit();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (SKFD.k > 0 && SKFD.k < 1) return; BLADES.want = !BLADES.want; if (!BLADES.want && player.sk) bladeOff(player); try { localStorage.setItem('jax.arenablades', BLADES.want ? '1' : '0'); } catch (er) {} lit(); });
+  ['pointerup', 'touchstart', 'touchend', 'click'].forEach(ev => b.addEventListener(ev, e => e.stopPropagation()));
+  if (!(typeof HUDL !== 'undefined' && HUDL.core)) Object.assign(b.style, { right: '14px', bottom: 'calc(env(safe-area-inset-bottom) + 34%)' });
+  document.body.appendChild(b); setInterval(() => { b.style.display = selecting || !ARN.on ? 'none' : 'flex'; lit(); }, 400); });
