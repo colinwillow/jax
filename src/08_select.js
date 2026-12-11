@@ -231,7 +231,7 @@ function animate(dt, moveLocal, speed01) {
   if (over && holdUp) { // the legs do the move, the arms keep the launcher
     if (over === 'jump' || over === 'land') up[pis(over)] = 1; else up[pis('idle')] = 1;
   }
-  if (skT && holdUp) up[pis('idle')] = 1; /* on blades with a gun up: the skating legs, the gun's upper body */
+  if (skT && holdUp && (shooting || P.aimNow || !BLADES.armsFree)) up[pis('idle')] = 1; /* (Colin on 1625, CYAN: 'the pose is wrong' -- her pistol's raised hold sat over the skating body: arm up at her head, chest twisted) BLADES ARMS FREE (default): the gun's upper body only while she aims / shoots; else his skating arms */ /* on blades with a gun up: the skating legs, the gun's upper body */
   if (!holdUp) Object.assign(up, lo); // whole body together
   // GRENADE: holding the stick up = the arm comes up and back and HOLDS (Throw's wind-up); letting go = the throw plays through
   const throwing = P.throwT < THROW.end, cocked = (nade && (nadeShown || throwing) || QN.held || (QN.thr && throwing)) && over !== 'roll' && over !== 'flip'; // (build 416) the grenade button's hold = the wind-up held, its release = the throw through, whatever gun she carries

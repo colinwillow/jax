@@ -1,0 +1,21 @@
+hero | char loaded | max leg deg | max arm deg | spine | head
+cyber4 | cyber4 | 0 | 0 | 7 | 7
+cyber | cyber | 0 | 0 | 4 | 1
+cyber2 | cyber2 | 0 | 0 | 7 | 7
+cyber3 | cyber3 | 0 | 0 | 4 | 1
+cyanb | cyanb | 0 | 0 | 1 | 15
+havoc | havoc | 0 | 0 | 3 | 1
+peaches | peaches | 0 | 0 | 7 | 6
+robot | robot | 0 | 0 | 8 | 6
+roach | roach | 0 | 0 | 2 | 7
+pink | pink | 0 | 0 | 3 | 20
+pink2 | pink2 | 0 | 0 | 6 | 15
+moussa | moussa | 0 | 0 | 4 | 1
+relic | relic | 0 | 0 | 5 | 8
+r0h4 | r0h4 | 0 | 0 | 3 | 3
+stretch | stretch | 0 | 0 | 2 | 4
+bunny | bunny | 0 | 0 | 8 | 5
+rodeo | rodeo | 0 | 0 | 7 | 6
+bug | bug | 0 | 0 | 4 | 2
+mammoth | mammoth | 0 | 0 | 6 | 5
+(blades skate clips; 6 clips x 3 times each; r2 rows for heroes not rerun after the 1628 fix were already 0 / 0)

@@ -15,7 +15,7 @@ function skcSrc() { return SKC.p || (SKC.p = fetch(SKC.url).then(r => r.json()).
     for (const [bn, q] of Object.entries(C.qc || {})) { const v = q.map(x => x / 32767); tracks.push(new THREE.QuaternionKeyframeTrack(bn + '.quaternion', [0, C.dur], [...v, ...v])); }   /* a still bone: one key */
     if (hips && C.hp) tracks.push(new THREE.VectorKeyframeTrack(hips[0] + '.position', times, new Float32Array(un(C.hp))));
     clips.push(new THREE.AnimationClip('sk_' + name, C.dur, tracks)); }
-  return { rig: g, clips }; }).catch(e => { console.warn('skate clips', e); return null; })); }
+  const rest = {}; g.traverse(o => { if (o.isBone) rest[o.name] = o.quaternion.clone(); }); return { rig: g, clips, rest }; }).catch(e => { console.warn('skate clips', e); return null; })); }
 // (Colin on 1602) THE FRAME: the retarget maps each bone's MODEL-space rotation from rest, so two rigs whose rests stand in different model frames (an Armature turned
 // one way on one, the other way on the other) would get every turn conjugated -- contorted. The source rig's root is turned so its rest UP (hips -> head) and
 // RIGHT (the hip line) are hers, before the retarget (and back after: the source is shared by every hero)
@@ -28,7 +28,7 @@ function skcAlign(src, tgt) { const r = src.children.find(o => o.name === 'root'
 function skcAttach(rec) { return skcSrc().then(D => { if (!D || !rec.restLocal || rec.act.sk_coasting) return;
   const keep = rec.restLocal.map(([b]) => [b.quaternion.clone(), b.position.clone()]); for (const [b, q, p] of rec.restLocal) { b.quaternion.copy(q); b.position.copy(p); }
   skcAlign(D.rig, rec.scene);   /* the source's rest frame turned onto hers (identity where they already agree) */
-  let cs; try { cs = retargetClips(D.rig, D.clips, rec.scene, { lean: rec.def.leanFix || 0 }); } finally { skcAlign(D.rig, null); rec.restLocal.forEach(([b], i) => { b.quaternion.copy(keep[i][0]); b.position.copy(keep[i][1]); }); rec.scene.updateMatrixWorld(true); }
+  let cs; try { cs = retargetClips(D.rig, D.clips, rec.scene, rec.skcCache = { lean: rec.def.leanFix || 0, modelDirs: true }); } finally { skcAlign(D.rig, null); rec.restLocal.forEach(([b], i) => { b.quaternion.copy(keep[i][0]); b.position.copy(keep[i][1]); }); rec.scene.updateMatrixWorld(true); }
   for (const c of cs) { c.tracks = c.tracks.filter(t => !!rec.scene.getObjectByName(t.name.slice(0, t.name.lastIndexOf('.'))));
     try { if (typeof danceGround === 'function') danceGround(rec, c); } catch (e) {}   /* (feet on the floor: the same hips-height correction as the dance) */
     const half = (keepLo, tag) => { const h = c.clone(); h.name = c.name + tag; h.tracks = h.tracks.filter(t => keepLo(LOWER.test(t.name))); return h; };
@@ -55,12 +55,12 @@ function skcAttach(rec) { return skcSrc().then(D => { if (!D || !rec.restLocal |
 var BLADES = { want: (() => { try { return localStorage.getItem('jax.arenablades') !== '0'; } catch (e) { return true; } })(),
   g: 20, roll: .04, coast: .12, coastAfter: 1.2, grip: 7, gripA: 40, turn: 10, turnV: 3.3, turnRef: 14, turnBrake: .09, pushV: 7.4, softAt: .45, hardAt: .85, softK: .8, hardK: 1.45,
   softP: 1.1, hardP: .62, hardFade: 20, taper: .86, pushMax: 27, pushFast: .52, pushDur: 1.05, pushEase: 15, strokeDur: .34, plant: .30, grace: .45, ahead: .2,
-  back: -.35, brake: 20, fakieAt: 1.2, swivRate: 6, carve: (() => { try { return localStorage.getItem('jax.skcarve') === 'SKID' ? 0 : 1.05; } catch (e) { return 1.05; } })(), creep: 1, creepV: 2.5, restV: .45, restG: 1.4, brakeHold: 4.2, pumpAt: .22, pump: 9, leave: .6, vertAt: .423, vertIn: .6,
+  back: -.35, brake: 20, fakieAt: 1.2, swivRate: 6, armsFree: (() => { try { return localStorage.getItem('jax.skarms') !== 'GUN'; } catch (e) { return true; } })(), airRot: (() => { try { return localStorage.getItem('jax.skair') !== 'DRIFT'; } catch (e) { return true; } })(), airPitch: 4.2, airYaw: 3.4, uprightD: 12, uprightT: .42, uprightRate: 10, carve: (() => { try { return localStorage.getItem('jax.skcarve') === 'SKID' ? 0 : 1.05; } catch (e) { return 1.05; } })(), creep: 1, creepV: 2.5, restV: .45, restG: 1.4, brakeHold: 4.2, pumpAt: .22, pump: 9, leave: .6, vertAt: .423, vertIn: .6,
   wallMin: 3, strafeFwd: 12, strafeBack: 9, strafeSide: 8, strafeAcc: 12, strafeGrip: .6, jump: 12.5, aimRate: 14, airAcc: 11, airMax: 8, landOk: 55, landMinV: 2, landYaw: 7, faceRate: 32, max: 42, dead: .14, curve: 1.35,
   cam: { auto: (() => { try { return localStorage.getItem('jax.skcamauto') === '1'; } catch (e) { return false; } })(), follow: 2.6, followAir: .5, idle: .55, distV: .17, boost: .7, fov: 11, fovBoost: 9, rush0: 8, rushSpan: 14, steerRe: .5 } };
 const BOOST2 = { fuel: 33, use: 33, acc: 20, cap: 34, small: 12, big: 100, smallT: 4, bigT: 10, pads: [], mesh: null, held: false, on: false, fx: 0 };
 function bladesOn() { return BLADES.want && typeof ARN !== 'undefined' && ARN && ARN.on && ARN.built && typeof player !== 'undefined' && !(typeof bkOn === 'function' && bkOn()); }
-const _zbN = new THREE.Vector3(), _zbF = new THREE.Vector3(), _zbR = new THREE.Vector3(), _zbS = new THREE.Vector3(), _zbG = new THREE.Vector3(), _zbQ = new THREE.Quaternion(), _zbY = new THREE.Vector3(0, 1, 0), _zbT = new THREE.Vector3(), _zbW = new THREE.Vector3();
+const _zbX = new THREE.Vector3(1, 0, 0), _zbQ2 = new THREE.Quaternion(), _zbM2 = new THREE.Matrix4(), _zbU = new THREE.Vector3(), _zbStk = new THREE.Vector3(), _zbN = new THREE.Vector3(), _zbF = new THREE.Vector3(), _zbR = new THREE.Vector3(), _zbS = new THREE.Vector3(), _zbG = new THREE.Vector3(), _zbQ = new THREE.Quaternion(), _zbY = new THREE.Vector3(0, 1, 0), _zbT = new THREE.Vector3(), _zbW = new THREE.Vector3();
 const zbSm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const zbWrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 function bladeN(p, out) { return out.copy(arnGrad(p.x, p.y, p.z)).negate(); }   /* the surface normal at her feet (into the bowl) */
@@ -77,6 +77,7 @@ function bladeStep(P, dt, wish0) { if (!bladesOn() || P !== player) { if (P.sk) 
   const raw = Math.min(1, wish0.length()), held = raw > 1e-3, mag = held ? Math.pow(Math.min(1, Math.max(0, (raw - B.dead) / (1 - B.dead))), B.curve) : 0;
   if (!held) { S.steerAz = camYaw; S.thA = null; }
   else { const a = zbWrap(Math.atan2(wish0.x, wish0.z) - camYaw); if (S.thA != null) S.steerAz += zbWrap(camYaw - S.steerAz) * Math.min(1, Math.abs(zbWrap(a - S.thA)) / B.cam.steerRe); S.thA = a; }
+  _zbStk.copy(wish0).multiplyScalar(held ? mag / raw : 0); if (S.gnd) { S.bqG = true; S.landK = 0; }   /* (AIR ROTATE: the raw thumb, camera-relative; on the ground the air frame is re-taken at the next take-off) */
   const wish = _zbW.copy(wish0); if (held) { const d = S.steerAz - camYaw, c = Math.cos(d), s = Math.sin(d); wish.set(wish0.x * c + wish0.z * s, 0, -wish0.x * s + wish0.z * c).normalize(); } else wish.set(0, 0, 0);
   // a JUMP from 10 this frame (it set her vel.y): his popDir, ADDED
   if (S.gnd && P.jumps > 0) { bladeN(p, _zbN); _zbS.copy(v).addScaledVector(_zbN, -v.dot(_zbN)); const k = _zbS.lengthSq() > 1e-4 ? Math.min(1, Math.max(0, _zbS.normalize().y)) : 0;
@@ -87,8 +88,10 @@ function bladeStep(P, dt, wish0) { if (!bladesOn() || P !== player) { if (P.sk) 
   const sp0 = v.length(), n = Math.min(6, Math.max(1, Math.ceil(sp0 * dt / .18))), h = dt / n;
   for (let k = 0; k < n; k++) { if (S.gnd) bladeGround(P, S, h, wish, mag, boosting); else bladeAir(P, S, h, wish, mag); }
   // the body: up = the surface (eased by rideTilt), facing = her nose in that frame
-  bladeN(p, _zbN); const upN = S.gnd ? _zbN : null; _zbQ.setFromUnitVectors(_zbY, S.gnd ? _zbN : _zbY); const f = _zbT.copy(S.H).applyQuaternion(_zbQ.invert()); if (f.x * f.x + f.z * f.z > .01) P.yaw = Math.atan2(f.x, f.z) + (S.swiv || 0); if (S.swiv) { S.swiv *= Math.exp(-BLADES.swivRate * dt); if (Math.abs(S.swiv) < .01) S.swiv = 0; }
-  if (typeof rideTilt === 'function') rideTilt(upN, dt);
+  const rot = !S.gnd && B.airRot && S.bq && !(S.vertTurn > 0);
+  if (rot) { const f = _zbT.set(0, 0, 1).applyQuaternion(S.bq); if (f.x * f.x + f.z * f.z > .04) P.yaw = Math.atan2(f.x, f.z); _zbQ2.copy(S.bq).multiply(_zbQ.setFromAxisAngle(_zbY, -P.yaw)); if (typeof rideTilt === 'function') rideTilt(null, dt, _zbQ2); }
+  else { bladeN(p, _zbN); const upN = S.gnd ? _zbN : null; _zbQ.setFromUnitVectors(_zbY, S.gnd ? _zbN : _zbY); const f = _zbT.copy(S.H).applyQuaternion(_zbQ.invert()); if (f.x * f.x + f.z * f.z > .01) P.yaw = Math.atan2(f.x, f.z) + (S.swiv || 0); if (S.swiv) { S.swiv *= Math.exp(-BLADES.swivRate * dt); if (Math.abs(S.swiv) < .01) S.swiv = 0; }
+  if (typeof rideTilt === 'function') rideTilt(upN, dt); }
   P.vel.copy(v); P.grounded = S.gnd; P.air = S.gnd ? 0 : S.air; if (S.gnd) { P.jumps = 0; } else { P.jumpT = (P.jumpT || 0) + dt; }
   bladeCam(P, S, dt, boosting);
   return true; }
@@ -181,13 +184,28 @@ function bladeLeave(P, S, nrm) { S.gnd = false; S.air = 0; S.drift = 0; S.aimArm
   else S.vertTurn = 0; }
 function bladeAir(P, S, dt, wish, mag) { const B = BLADES, p = P.pos, v = S.v; S.air += dt;
   v.y = Math.max(-34, v.y - B.g * dt);
+  /* (Colin on 1625: "if it thinks you've left the wall it turns you from 90 deg straight to upright. You need to STAY ALIGNED with the wall and orient yourself")
+     AIR ROTATE (perf BLADES AIR CONTROL, default): off a surface she KEEPS her body's orientation (S.bq, taken at the take-off from what is drawn); the left
+     stick ROTATES her, Rocket League's way -- up / down = pitch (nose down / up), left / right = yaw about her own up; no air drift. Only near a landing (the
+     surface within uprightD m and < uprightT s away) she is eased onto it, so she lands on her skates. The VERT (the auto 180 off a lip) keeps his rule. */
+  if (B.airRot && !(S.vertTurn > 0)) { if (!S.bq || S.bqG) { S.bqG = false; S.bq = (S.bq || new THREE.Quaternion()).copy(RIDE.tq || _zbQ2.identity()).multiply(_zbQ.setFromAxisAngle(_zbY, P.yaw - (S.swiv || 0))); }
+    const sy = _zbStk.x * camF.x + _zbStk.z * camF.z, sx = _zbStk.x * camR.x + _zbStk.z * camR.z;
+    if (Math.abs(sy) > .12) S.bq.multiply(_zbQ.setFromAxisAngle(_zbX, sy * B.airPitch * dt));
+    if (Math.abs(sx) > .12) S.bq.multiply(_zbQ.setFromAxisAngle(_zbY, -sx * B.airYaw * dt));
+    { const sd = -arnSDF(p.x, p.y, p.z), g = arnGrad(p.x, p.y, p.z), ap = v.dot(g); S.landK = sd < B.uprightD && ap > .1 && sd / ap < B.uprightT ? 1 : 0;   /* (time-gated: from a 20 m fall at 25 m/s, a 2 m gate left .08 s to come upright) */
+      if (S.landK) { _zbU.copy(g).negate(); _zbF.set(0, 0, 1).applyQuaternion(S.bq).addScaledVector(_zbU, -_zbF.dot(_zbU)); if (_zbF.lengthSq() < 1e-3) _zbF.copy(v).addScaledVector(_zbU, -v.dot(_zbU)); if (_zbF.lengthSq() < 1e-6) _zbF.set(0, 0, 1);
+        _zbF.normalize(); _zbR.crossVectors(_zbU, _zbF); _zbQ2.setFromRotationMatrix(_zbM2.makeBasis(_zbR, _zbU, _zbF)); S.bq.slerp(_zbQ2, 1 - Math.exp(-B.uprightRate * dt)); } }
+    S.bq.normalize(); S.H.set(0, 0, 1).applyQuaternion(S.bq); }
+  else {
+  if (S.vertTurn > 0) S.bq = null;
   // her nose: upright in the air; the VERT auto-turn, else the stick is a HEADING (14 rad/s) once moved off the take-off thumb
   if (S.H.y * S.H.y > 1e-4) { S.H.y = 0; if (S.H.lengthSq() < 1e-6) S.H.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)); S.H.normalize(); }
   if (S.vertTurn > 0) { const d = Math.min(S.vertTurn, S.vertRate * dt); S.vertTurn -= d; _zbQ.setFromAxisAngle(_zbY, d); S.H.applyQuaternion(_zbQ); }
   else if (mag > .1) { const want = Math.atan2(wish.x, wish.z) + (S.stance < 0 ? Math.PI : 0), cur = Math.atan2(S.H.x, S.H.z), e = zbWrap(want - cur);
     if (!S.aimArm || Math.abs(e) > .5) { S.aimArm = false; const d = Math.max(-B.aimRate * dt, Math.min(B.aimRate * dt, e * 18 * dt)); _zbQ.setFromAxisAngle(_zbY, d); S.H.applyQuaternion(_zbQ); } }
-  // his air drift along the stick: 11 m/s2, 8 m/s a flight (none outward in a vert)
-  if (mag > .1 && S.drift < B.airMax && !(S.vertTurn > 0)) { const a = B.airAcc * dt * mag; _zbT.copy(wish).setY(0); if (_zbT.lengthSq() > 1e-6) { _zbT.normalize(); v.addScaledVector(_zbT, a); S.drift += a; } }
+  }
+  // his air drift along the stick: 11 m/s2, 8 m/s a flight (none outward in a vert) -- not with AIR ROTATE (Rocket League has none)
+  if (!B.airRot && mag > .1 && S.drift < B.airMax && !(S.vertTurn > 0)) { const a = B.airAcc * dt * mag; _zbT.copy(wish).setY(0); if (_zbT.lengthSq() > 1e-6) { _zbT.normalize(); v.addScaledVector(_zbT, a); S.drift += a; } }
   { const hs = Math.hypot(v.x, v.z); if (hs > B.max) { v.x *= B.max / hs; v.z *= B.max / hs; } }
   p.addScaledVector(v, dt);
   const top = ARN.H - ARN.rc - .8;   /* above the drawn wall there is no surface (the SDF's ceiling curve is the dome): the walls only keep her in */
@@ -264,6 +282,10 @@ function bladesTick(dt) { const on = bladesOn(); const el = bmeterEl(); el.style
   const f = BOOST2.fuel; el.querySelector('b').textContent = Math.round(f); el.querySelector('#boostarc').setAttribute('stroke-dashoffset', (100.5 * (1 - f / 100)).toFixed(1)); el.style.filter = '';
   // boosting: a flame trail off her heels (the existing puff fx), a hum
   if (BOOST2.on && (BOOST2.fx = (BOOST2.fx || 0) - dt) <= 0) { BOOST2.fx = .03; try { const b = P.pos.clone().setY(P.pos.y + .25); puff(b, P.vel.clone().multiplyScalar(-.25).add(new THREE.Vector3(rand(-.4, .4), rand(.2, .6), rand(-.4, .4))), rand(.2, .32), .1, .32, 0xfff0c0, Math.random() < .5 ? 0xffa030 : 0xff3ab0, true, .7, 2); } catch (e) {} } }
+setTimeout(() => { if (typeof ARN === 'undefined' || !ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'BLADES ARMS: ' + (BLADES.armsFree ? 'SKATING (gun pose only while aiming)' : 'GUN UP (always)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BLADES.armsFree = !BLADES.armsFree; try { localStorage.setItem('jax.skarms', BLADES.armsFree ? 'FREE' : 'GUN'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
+setTimeout(() => { if (typeof ARN === 'undefined' || !ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'BLADES AIR CONTROL: ' + (BLADES.airRot ? 'ROTATE (keeps her wall angle; stick = pitch / yaw)' : 'DRIFT (old: upright + air drift)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BLADES.airRot = !BLADES.airRot; player.sk && (player.sk.bq = null); try { localStorage.setItem('jax.skair', BLADES.airRot ? 'ROTATE' : 'DRIFT'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
 setTimeout(() => { if (typeof ARN === 'undefined' || !ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'BLADES TURN: ' + (BLADES.carve ? 'CARVE (her nose stays on her travel)' : 'SKID (his: the nose outruns the wheels)'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BLADES.carve = BLADES.carve ? 0 : 1.05; try { localStorage.setItem('jax.skcarve', BLADES.carve ? 'CARVE' : 'SKID'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
 setTimeout(() => { if (typeof ARN === 'undefined' || !ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'BLADES CAM AUTO-FOLLOW: ' + (BLADES.cam.auto ? 'ON (turns to her travel)' : 'OFF (right stick only)'); l();
@@ -320,4 +342,27 @@ function skcCheck(name, u = .3) { return skcSrc().then(D => { const rec = RECS[c
   for (const [b, q, p] of rec.restLocal) { b.quaternion.copy(q); b.position.copy(p); } skcAlign(D.rig, rec.scene); const S = pose(D.rig, [src]); skcAlign(D.rig, null); for (const [b, q, p] of rec.restLocal) { b.quaternion.copy(q); b.position.copy(p); } const T = pose(rec.scene, [dst, up]);
   rec.restLocal.forEach(([b], i) => { b.quaternion.copy(keep[i][0]); b.position.copy(keep[i][1]); }); rec.scene.updateMatrixWorld(true);
   return ['align ' + JSON.stringify(SKC.align || {})].concat(SEG.map((s, i) => s.join('>').replace(/(Left|Right)/g, m => m[0]) + ' ' + (S[i] && T[i] ? (Math.acos(Math.max(-1, Math.min(1, S[i].dot(T[i])))) * 180 / Math.PI).toFixed(0) : '-'))); }); }
-setTimeout(() => { if (window.JAX && window.JAX.blades) window.JAX.blades.check = skcCheck; }, 50);
+/* (1628 debug) per-bone: the angle between the source's and her MODEL-space rotation-from-rest at clip time u (0 = a faithful retarget for a non-limb bone) */
+function skcBones(name, u = .5) { return skcSrc().then(D => { const rec = RECS[charId]; if (!D || !rec || !rec.act['sk_' + name]) return null;
+  const src = D.clips.find(c => c.name === 'sk_' + name), dst = rec.act['sk_' + name].lo.getClip(), up = rec.act['sk_' + name].up.getClip(), t = src.duration * u;
+  const BN = ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftUpLeg'];
+  const W = sc => { const qi = sc.getWorldQuaternion(new THREE.Quaternion()).invert(), m = {}; for (const n of BN) { let b = null; sc.traverse(x => { if (!b && x.isBone && x.name.endsWith(n) && !x.name.endsWith('_End')) b = x; }); if (b) m[n] = qi.clone().multiply(b.getWorldQuaternion(new THREE.Quaternion())); } return m; };
+  const at = (scene, clips) => { const mx = new THREE.AnimationMixer(scene); for (const c of clips) mx.clipAction(c).play(); mx.setTime(t); scene.updateMatrixWorld(true); const w = W(scene); mx.stopAllAction(); mx.uncacheRoot(scene); return w; };
+  const rest = () => { for (const [b, q, p] of rec.restLocal) { b.quaternion.copy(q); b.position.copy(p); } };
+  const keep = rec.restLocal.map(([b]) => [b.quaternion.clone(), b.position.clone()]);
+  rest(); skcAlign(D.rig, rec.scene); const sR = W(D.rig); const sP = at(D.rig, [src]); skcAlign(D.rig, null); rest(); rec.scene.updateMatrixWorld(true); const tR = W(rec.scene); const tP = at(rec.scene, [dst, up]);
+  rec.restLocal.forEach(([b], i) => { b.quaternion.copy(keep[i][0]); b.position.copy(keep[i][1]); }); rec.scene.updateMatrixWorld(true);
+  const out = {}; for (const n of BN) { if (!sP[n] || !tP[n]) { out[n] = 'missing ' + (!sP[n] ? 'src' : 'tgt'); continue; } const ds = sP[n].clone().multiply(sR[n].clone().invert()), dt = tP[n].clone().multiply(tR[n].clone().invert()); out[n] = +(2 * Math.acos(Math.min(1, Math.abs(ds.dot(dt)))) * 180 / Math.PI).toFixed(1); }
+  return out; }); }
+function skcRestMap() { return skcSrc().then(D => { const rec = RECS[charId], M = rec.skcCache && rec.skcCache.map; if (!M) return null; const out = {};
+  const sb = {}; D.rig.traverse(o => { if (o.isBone || o.name === 'root') sb[o.name] = o; }); const tb = {}; for (const [b, q] of rec.restLocal) tb[b.name] = q;
+  for (const [n, m] of M) { if (!/(Hips|Spine\d?|Neck|Head)$/.test(n)) continue; const s0 = sb[n]; if (!s0 || !tb[n]) { out[n] = 'no rest'; continue; } const q = (D.rest[n] || s0.quaternion).clone().premultiply(m.A).multiply(m.B); out[n] = +(2 * Math.acos(Math.min(1, Math.abs(q.dot(tb[n])))) * 180 / Math.PI).toFixed(1) + (s0.parent ? ' srcParent ' + s0.parent.name : ''); }
+  { const rest = () => { for (const [b, q, p] of rec.restLocal) { b.quaternion.copy(q); b.position.copy(p); } }; const keep = rec.restLocal.map(([b]) => b.quaternion.clone()); rest();
+    const sv = {}; D.rig.traverse(o => { if (o.isBone) { sv[o.name] = o.quaternion.clone(); if (D.rest[o.name]) o.quaternion.copy(D.rest[o.name]); } }); skcAlign(D.rig, rec.scene);
+    const W = sc => { sc.updateMatrixWorld(true); const qi = sc.getWorldQuaternion(new THREE.Quaternion()).invert(), m = {}; sc.traverse(o => { if (o.isBone && /(Spine1|Spine2)$/.test(o.name)) m[o.name] = qi.clone().multiply(o.getWorldQuaternion(new THREE.Quaternion())); }); return m; };
+    const Sw = W(D.rig), Tw = W(rec.scene); const ang = (a, b) => +(2 * Math.acos(Math.min(1, Math.abs(a.dot(b)))) * 180 / Math.PI).toFixed(1);
+    const n1 = 'mixamorig_Spine1', n2 = 'mixamorig_Spine2'; const A = Tw[n1].clone().invert().multiply(Sw[n1]), B = Sw[n2].clone().invert().multiply(Tw[n2]); const q = D.rest[n2].clone().premultiply(A).multiply(B);
+    out.recomputed = { spine2: ang(q, rec.restLocal.find(([b]) => b.name === n2)[1]), mapA: ang(A, M.get(n2).A), mapB: ang(B, M.get(n2).B), srcLocalChain: ang(Sw[n1].clone().invert().multiply(Sw[n2]), D.rest[n2]), tgtLocalChain: ang(Tw[n1].clone().invert().multiply(Tw[n2]), rec.restLocal.find(([b]) => b.name === n2)[1]) };
+    skcAlign(D.rig, null); D.rig.traverse(o => { if (sv[o.name]) o.quaternion.copy(sv[o.name]); }); rec.restLocal.forEach(([b], i) => b.quaternion.copy(keep[i])); rec.scene.updateMatrixWorld(true); }
+  out.tracks = D.clips[0].tracks.filter(t => /Spine|Neck|Head/.test(t.name)).map(t => t.name + ':' + t.times.length); return out; }); }
+setTimeout(() => { if (window.JAX && window.JAX.blades) { window.JAX.blades.check = skcCheck; window.JAX.blades.bones = skcBones; window.JAX.blades.restMap = skcRestMap; } }, 50);

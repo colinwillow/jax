@@ -288,7 +288,7 @@ const CHARS = CHARS_ALL.filter(c => (HVAR.lead[c.id] ? HVAR.lead[c.id] === c.id 
 // per-key map: Lt = (Rtp^-1 * Rsp) * Ls * (Rs^-1 * Rt) (p = parent). No per-frame sampling. Only rotations carry over (the source's bone
 // translations / scales are HER proportions); the hips' path is scaled by the ratio of the two rest hip offsets, so the feet keep their stride.
 function retargetClips(srcScene, anims, tgtScene, cache) {
-  const restW = sc => { sc.updateMatrixWorld(true); const qi = sc.getWorldQuaternion(new THREE.Quaternion()).invert(), m = new Map(); sc.traverse(o => { if (o.isBone || /^root$/.test(o.name)) m.set(o.name, { o, w: qi.clone().multiply(o.getWorldQuaternion(new THREE.Quaternion())) }); }); return m; };
+  const restW = sc => { sc.updateMatrixWorld(true); const qi = sc.getWorldQuaternion(new THREE.Quaternion()).invert(), m = new Map(); sc.traverse(o => { if ((o.isBone || /^root$/.test(o.name)) && !m.has(o.name)) m.set(o.name, { o, w: qi.clone().multiply(o.getWorldQuaternion(new THREE.Quaternion())) }); }); return m; }; /* (1628) the FIRST of a name: HONEY's jet pack hangs under her Spine2 carrying its OWN 'mixamorig_Spine2' -- the last-found copy won, and every bone above her Spine2 was 91.5 deg off (skates: arms ~90, head ~95) */
   const map = cache && cache.map || new Map(), id = new THREE.Quaternion(); if (cache && !cache.map) cache.map = map;
   if (!map.size) { const S = restW(srcScene), T = restW(tgtScene);
     // (build 647, PEACHES: her rig rests in an A-POSE, arms ~45 deg down, where CYANIDE's rests in a T): a rest-delta alone carries that offset into every clip
@@ -296,7 +296,10 @@ function retargetClips(srcScene, anims, tgtScene, cache) {
     // child) onto the source's, in model space; a bone with no shared child (hand, foot, fingers) takes its parent's C; spine / neck / head / hips keep theirs.
     // The target then reads as resting in the source's pose: Wt = Ws * Rs^-1 * (C * Rt). Identical rests (ROBOTHEAD) give C = identity.
     const C = new Map(), LIMB = /(Shoulder|Arm|ForeArm|Hand|UpLeg|Leg|Foot|ToeBase|Toe_End|Thumb\d|Index\d|Middle\d|Ring\d|Pinky\d)$/;
-    const wp = (M, o) => o.getWorldPosition(new THREE.Vector3()), walk = o => { const n = o.name, t = T.get(n), sb = S.get(n);
+    /* (1626) cache.modelDirs: the rest directions read in each scene's MODEL frame (C is applied to model-space rests) -- a hero whose scene carries a world turn
+       (the cybergirl rigs) got C from WORLD directions and every limb was off by that turn (skates: arms 100-120 deg). Opt-in (the skate clips); the dance keeps its fits */
+    const qiS = srcScene.getWorldQuaternion(new THREE.Quaternion()).invert(), qiT = tgtScene.getWorldQuaternion(new THREE.Quaternion()).invert();
+    const wp = (M, o) => { const v = o.getWorldPosition(new THREE.Vector3()); if (cache && cache.modelDirs) { const sc = M === S ? srcScene : tgtScene; v.sub(sc.getWorldPosition(new THREE.Vector3())).applyQuaternion(M === S ? qiS : qiT); } return v; }, walk = o => { const n = o.name, t = T.get(n), sb = S.get(n);
       if (t && sb && LIMB.test(n)) { const kid = o.children.find(c => c.isBone && S.has(c.name)); let c = null;
         if (kid) { const dt = wp(T, kid).sub(wp(T, o)), ds = wp(S, S.get(kid.name).o).sub(wp(S, sb.o)); if (dt.lengthSq() > 1e-12 && ds.lengthSq() > 1e-12) c = new THREE.Quaternion().setFromUnitVectors(dt.normalize(), ds.normalize()); }
         C.set(n, c || (o.parent && C.get(o.parent.name)) || id.clone()); }

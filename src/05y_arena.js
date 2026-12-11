@@ -509,10 +509,10 @@ function arnRide(P, dt, wish) { if (!RIDE.on || !ARN || !ARN.on || !ARN.built ||
   { _rdQ.setFromUnitVectors(_rdY, _rdN); const f = _rdT.copy(v).applyQuaternion(_rdQ.clone().invert()); if (f.x * f.x + f.z * f.z > .25) P.yaw = Math.atan2(f.x, f.z); }
   rideTilt(_rdN, dt); return true; }
 // her body tilts to the surface: GFROOT turned about her feet (only in the FLAT world, where it is otherwise the identity)
-function rideTilt(N, dt) { const P = player; P.rideCam = P.rideCam || new THREE.Vector3();   /* the camera layer: back off the wall along its normal (steeper = further), eased */
-  { const k = N ? Math.max(0, 1 - N.y) : 0; _rdO.set(N ? N.x : 0, 0, N ? N.z : 0).multiplyScalar(7 * k); _rdO.y = 2.5 * k; P.rideCam.lerp(_rdO, 1 - Math.exp(-4 * dt)); if (!N && P.rideCam.lengthSq() < 1e-4) P.rideCam.set(0, 0, 0); }
+function rideTilt(N, dt, Q) { const P = player; P.rideCam = P.rideCam || new THREE.Vector3();   /* the camera layer: back off the wall along its normal (steeper = further), eased */
+  { const k = N && !P.sk ? Math.max(0, 1 - N.y) : 0; /* (1626: on blades the WALL CAMERA owns this) */ _rdO.set(N ? N.x : 0, 0, N ? N.z : 0).multiplyScalar(7 * k); _rdO.y = 2.5 * k; P.rideCam.lerp(_rdO, 1 - Math.exp(-4 * dt)); if (!N && P.rideCam.lengthSq() < 1e-4) P.rideCam.set(0, 0, 0); }
   if (GF.kind !== 'flat' || GF.pose) return; const T = RIDE.tq || (RIDE.tq = new THREE.Quaternion());
-  if (N) _rdQ.setFromUnitVectors(_rdY, N); else _rdQ.identity(); if (!N && T.w > .99999) { if (RIDE.tilted) { GFROOT.matrix.identity(); GFROOT.updateMatrixWorld(true); RIDE.tilted = false; } return; }
+  if (Q) _rdQ.copy(Q); else if (N) _rdQ.setFromUnitVectors(_rdY, N); else _rdQ.identity(); if (!N && !Q && T.w > .99999) { if (RIDE.tilted) { GFROOT.matrix.identity(); GFROOT.updateMatrixWorld(true); RIDE.tilted = false; } return; }
   T.slerp(_rdQ, 1 - Math.exp(-14 * dt)); const p = player.pos;
   GFROOT.matrix.makeTranslation(p.x, p.y, p.z).multiply(_rdM.makeRotationFromQuaternion(T)).multiply(_rdM2.makeTranslation(-p.x, -p.y, -p.z)); GFROOT.updateMatrixWorld(true); RIDE.tilted = true; }
 setTimeout(() => { if (!ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'ARENA WALL RIDE: ' + (RIDE.on ? 'ON (momentum carries her up the bowl + along the walls)' : 'OFF'); lb();
@@ -562,26 +562,50 @@ setTimeout(() => { if (!ARN.on) return; const b = document.createElement('button
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); bcamSet(!BCAM.on); }); ['pointerup', 'touchstart', 'touchend', 'click'].forEach(ev => b.addEventListener(ev, e => e.stopPropagation()));
   document.body.appendChild(b); bcamSet(BCAM.on);
   setInterval(() => { b.style.display = selecting ? 'none' : ''; }, 300); }, 0);
-// (Colin, 1588: "the camera goes INTO THE WALL while riding") the camera is kept a margin INSIDE the bowl's surface (the arena SDF), on the wall ride and the blades
+// (Colin, 1588: "the camera goes INTO THE WALL while riding"; on 1625: "the camera's inside the goal frame / the blocks") THE CAMERA SHELL: the bowl's open box
+// alone (the goal tunnels count as SOLID for the camera unless she is in one), kept a margin inside, and a SPHERE-CAST from her head to the camera: the first
+// surface on the way pulls it in front of the hit -- never through a wall, a goal structure or the pitch
+function arnShell(x, y, z) { const c = ARN.c, r = ARN.rc, qx = Math.abs(x - c.x) - (ARN.ax - r), qy = Math.abs(y - ARN.H / 2) - (ARN.H / 2 - r), qz = Math.abs(z - c.z) - (ARN.az - r);
+  return Math.hypot(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qy, qz), 0) - r; }
+const _wcA = new THREE.Vector3(), _wcD = new THREE.Vector3();
+/* (1628, his frame: the camera inside the hazard-striped goal FRAME) the posts + crossbar (05y trim: .7 m boxes at the mouth) are solid for the camera too */
+function arnCamSolid(x, y, z) { const c = ARN.c, px = Math.abs(x - c.x) - (ARN.ax - .1), pz = Math.abs(z - c.z), box = (dx, dy, dz, hx, hy, hz) => { const qx = Math.abs(dx) - hx, qy = Math.abs(dy) - hy, qz = Math.abs(dz) - hz; return Math.hypot(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qy, qz), 0); };
+  const post = box(px, y - ARN.gh / 2, pz - (ARN.gw + .35), .45, ARN.gh / 2 + .1, .45), bar = box(px, y - (ARN.gh + .45), pz, .45, .55, ARN.gw + .8);
+  return Math.max(arnShell(x, y, z), -Math.min(post, bar)); }
+function arnCamCast(from, to, rad, sdf) { _wcD.copy(to).sub(from); const L = _wcD.length(); if (L < 1e-3) return false; _wcD.divideScalar(L); let t = 0, safe = 0;
+  for (let i = 0; i < 48 && t < L; i++) { _wcA.copy(from).addScaledVector(_wcD, t); const d = -sdf(_wcA.x, _wcA.y, _wcA.z) - rad; if (d <= 0) { to.copy(from).addScaledVector(_wcD, Math.max(0, safe)); return true; } safe = t; t += Math.max(.15, d); }
+  return false; }
 function arnCamClamp(c) { if (!ARN || !ARN.on || !ARN.built) return; if (Math.abs(c.x - ARN.c.x) > ARN.ax + ARN.gd + 6 || Math.abs(c.z - ARN.c.z) > ARN.az + 6) return;
-  const m = 1.2 + 2.3 * Math.max(player && player.wallK || 0, player && player.wallWant || 0); /* (3.5 m off the surface while the wall camera holds) */ for (let i = 0; i < 3; i++) { const s = arnSDF(c.x, c.y, c.z); if (s < -m) break; const g = arnGrad(c.x, c.y, c.z); c.addScaledVector(g, -(s + m)); }
-  if (c.y > ARN.H - 1) c.y = ARN.H - 1; }
-// (Colin on 1602: "skate up a wall, the camera goes flush with the wall ... looking through the wall, she's not really in frame") THE WALL CAMERA: while she rides a
-// steep surface (the wall ride or the blades; her body's up from rideTilt's eased tilt), the camera moves to a spot OFF the wall along its normal (4.5 m, toward the
-// bowl's centre, a little above her) and looks AT her -- blended in / out by how steep the surface is (eased), kept inside the bowl, the ball cam keeping priority
+  const P = player, inTun = P && arnShell(P.pos.x, P.pos.y + 1, P.pos.z) > -.3, F = inTun ? arnSDF : arnCamSolid;   /* (in a goal mouth: the full shape, the tunnel open) */
+  const m = 1.2 + 1.3 * Math.max(P && P.wallK || 0, P && P.wallWant || 0);
+  for (let i = 0; i < 3; i++) { const s = F(c.x, c.y, c.z); if (s < -m) break; const e = .05, g = _rdN.set(F(c.x + e, c.y, c.z) - F(c.x - e, c.y, c.z), F(c.x, c.y + e, c.z) - F(c.x, c.y - e, c.z), F(c.x, c.y, c.z + e) - F(c.x, c.y, c.z - e)).normalize(); c.addScaledVector(g, -(s + m)); }
+  if (c.y > ARN.H - 1) c.y = ARN.H - 1;
+  if (P && WCAM.cast) { /* the cast starts OFF the surface she is on (her chest, then out along the surface's inward normal until clear) -- from 1.2 m 'up' on a tilted wall it began inside the margin and pulled the camera onto her (1.2 m) */
+    const h = _rdO.set(P.pos.x, P.pos.y + 1, P.pos.z); for (let i = 0; i < 6 && F(h.x, h.y, h.z) > -.9; i++) { const e = .05, gx = F(h.x + e, h.y, h.z) - F(h.x - e, h.y, h.z), gy = F(h.x, h.y + e, h.z) - F(h.x, h.y - e, h.z), gz = F(h.x, h.y, h.z + e) - F(h.x, h.y, h.z - e), gl = Math.hypot(gx, gy, gz) || 1; h.x -= gx / gl * .35; h.y -= gy / gl * .35; h.z -= gz / gl * .35; }
+    if (F(h.x, h.y, h.z) <= -.9 && arnCamCast(h, c, .5, F)) ARN.camHit = (ARN.camHit || 0) + 1; } }
+// THE WALL CAMERA (Colin on 1625: "ZOOM OUT on the wall ... looking along the play area, never straight at the wall face. Think Rocket League"): while she rides a
+// steep surface (or just left one, in the air near it), the camera stands OUT over the pitch (WCAM.out off the wall), BEHIND her along the wall (WCAM.back, the side
+// the view already faces, latched) and above her, looking at her and a little ahead ALONG the wall -- the wall on one side of the frame, the pitch + its horizon on
+// the other. Blended in / out by steepness, then the shell clamp + sphere-cast (10). The ball cam keeps priority.
+var WCAM = { out: 5.5, back: 8, up: 2.4, ahead: 4, inward: .8, lookY: .3, cast: true, side: 1 };   /* (1628) more ALONG the wall: the view ~21 deg off the wall plane (was 37), pitched a little down onto the pitch */
 function arnWallCam(c, P, dt) { if (!ARN || !ARN.on || !ARN.built) return; const T = RIDE.tq, on = (P.ride || (P.sk && P.sk.gnd)) && T; const N = _rdN.set(0, 1, 0); if (on) N.applyQuaternion(T);
-  /* in the AIR off a wall (the vert at the top, a fall along it): held, on the last wall's normal, while she is up high and near a wall */
   if (on && N.y < .75) P.wallOffT = 0; else P.wallOffT = (P.wallOffT ?? 99) + dt;
-  /* (Colin on 1620: "when I jump the camera points down and goes ABOVE the player") the hold was latched by ANY old wall normal + 'within 4 m of the bowl' -- and the
-     FLOOR is the bowl, so a plain 4 m jump fired it. Now: only within 1.5 s of leaving a steep wall, and with a WALL (not the floor) the nearest surface */
+  /* (1620) the air hold: only within 1.5 s of leaving a steep wall, with a WALL (not the floor) the nearest surface */
   const airWall = !on && P.wallN && !P.grounded && P.wallOffT < 1.5 && P.pos.y > 2.5 && arnSDF(P.pos.x, P.pos.y, P.pos.z) > -4 && Math.abs(arnGrad(P.pos.x, P.pos.y, P.pos.z).y) < .6;
   const want = on ? Math.min(1, Math.max(0, (.75 - N.y) / .45)) : airWall ? 1 : 0, bc = typeof BCAM !== 'undefined' ? BCAM.k : 0; P.wallWant = damp(P.wallWant || 0, want, 3, dt); P.wallK = damp(P.wallK || 0, want * (1 - bc), want > (P.wallK || 0) ? 3.5 : 2.2, dt);
-  if (P.wallK < .002) return; if (on) { P.wallN = (P.wallN || new THREE.Vector3()).copy(N); }
-  const n = P.wallN || N, t = _rdT.copy(P.pos).addScaledVector(n, 4.5).add(_rdU.set(0, 1.4, 0)); c.lerp(t, P.wallK); }
-function arnWallLook(L, P) { if (!(P.wallK > .002)) return; L.lerp(_rdO.set(P.pos.x, P.pos.y + .9, P.pos.z), P.wallK); }
+  if (P.wallK < .002) { P.wallLook = null; return; } if (on) { P.wallN = (P.wallN || new THREE.Vector3()).copy(N); }
+  const n = P.wallN || N; let nx = n.x, nz = n.z; const nl = Math.hypot(nx, nz); if (nl < .2) { nx = -camF.x; nz = -camF.z; } else { nx /= nl; nz /= nl; }
+  const tx = -nz, tz = nx, dc = camF.x * tx + camF.z * tz; if (Math.abs(dc) > .3) WCAM.side = Math.sign(dc); const dx = tx * WCAM.side, dz = tz * WCAM.side;   /* along the wall, the way the view faces */
+  const t = _rdT.set(P.pos.x + nx * WCAM.out - dx * WCAM.back, P.pos.y + WCAM.up, P.pos.z + nz * WCAM.out - dz * WCAM.back);
+  if (!P.wallCP) P.wallCP = t.clone(); P.wallCP.lerp(t, 1 - Math.exp(-6 * dt)); c.lerp(P.wallCP, P.wallK);
+  P.wallLook = (P.wallLook || new THREE.Vector3()).set(P.pos.x + dx * WCAM.ahead + nx * WCAM.inward, P.pos.y + WCAM.lookY, P.pos.z + dz * WCAM.ahead + nz * WCAM.inward); }
+function arnWallLook(L, P) { if (!(P.wallK > .002) || !P.wallLook) return; L.lerp(P.wallLook, P.wallK); }
+setTimeout(() => { if (!ARN.on || typeof perfStep !== 'function') return; perfStep('WALL CAM: OUT FROM THE WALL (m)', () => WCAM.out, v => { WCAM.out = v; }, .5, 2, 14, v => (+v).toFixed(1));
+  perfStep('WALL CAM: BACK ALONG THE WALL (m)', () => WCAM.back, v => { WCAM.back = v; }, .5, 0, 12, v => (+v).toFixed(1));
+  if (typeof perfRow === 'function') { const b = document.createElement('button'), l = () => b.textContent = 'ARENA CAM SPHERE-CAST: ' + (WCAM.cast ? 'ON (never through a wall / goal)' : 'OFF'); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); WCAM.cast = !WCAM.cast; l(); }); perfRow('CAMERA', b); } }, 0);
 function arnPerf() { if (!ARN || !ARN.on) return ''; const P = player; return `<br>ARENA: ${typeof BLADES !== 'undefined' && bladesOn() ? 'BLADES ' + (P.sk ? (P.sk.gnd ? 'rolling ' + P.vel.length().toFixed(1) + ' m/s' : 'air') : '-') + ' · boost ' + Math.round(BOOST2.fuel) : 'WALL RIDE ' + (RIDE.on ? (P.ride ? 'riding ' + P.vel.length().toFixed(1) + ' m/s' : RIDE.why || '-') : 'OFF')}`; }
 // ---- debug + perf
-setTimeout(() => { if (window.JAX) window.JAX.arena = { ARN, sdf: (x, y, z) => arnSDF(x, y, z), BCAM, goal: s => arnGoal(s), goals: () => ARN.GOALS, goalIn: arnGoalIn, kick: (x, y, z) => arnKick(new THREE.Vector3(x, y, z), true), blast: (x, y, z, R = 3) => arnBlast(new THREE.Vector3(x, y, z), R, 1),
+setTimeout(() => { if (window.JAX) window.JAX.arena = { ARN, sdf: (x, y, z) => arnSDF(x, y, z), shell: (x, y, z) => arnShell(x, y, z), tq: () => RIDE.tq, WCAM, BCAM, goal: s => arnGoal(s), goals: () => ARN.GOALS, goalIn: arnGoalIn, kick: (x, y, z) => arnKick(new THREE.Vector3(x, y, z), true), blast: (x, y, z, R = 3) => arnBlast(new THREE.Vector3(x, y, z), R, 1),
   place: (x, y, z, vx = 0, vy = 0, vz = 0) => { ARN.pos.set(x, y, z); ARN.prev.copy(ARN.pos); ARN.vel.set(vx, vy, vz); ARN.goalT = 0; if (ARN.ball) ARN.ball.visible = true; },
   rocket: (x, y, z, dx, dy, dz) => fireRocket(new THREE.Vector3(x, y, z), new THREE.Vector3(dx, dy, dz).normalize()),
   brk: (x, z, r = 3) => abkBreak(new THREE.Vector3(ARN.c.x + x, 0, ARN.c.z + z), r), cube: S => abkResize(S), lampGap: () => { if (typeof HLAMPS === 'undefined' || !model) return null; root.updateMatrixWorld(true); let hb = null; model.traverse(o => { if (!hb && o.isBone && /Head$/.test(o.name)) hb = o; }); const h = hb.getWorldPosition(new THREE.Vector3()); return HLAMPS.filter(g => g.visible).map(g => +g.position.distanceTo(h).toFixed(2)); }, camS: () => +arnSDF(camera.position.x, camera.position.y, camera.position.z).toFixed(2), rideWhy: () => RIDE.why, bcam: on => bcamSet(on), sim: (n = 120, dt = 1 / 60) => { const tr = []; for (let i = 0; i < n; i++) { arnTick(dt); tr.push([+(ARN.pos.x - ARN.c.x).toFixed(2), +ARN.pos.y.toFixed(2), +(ARN.pos.z - ARN.c.z).toFixed(2), +ARN.vel.length().toFixed(1), ARN.score.join(':')]); } return tr; }, abk: ABK, stat: () => ({ holes: ABK.holes, broke: ABK.broke, rebuilt: ABK.rebuilt, draws: ARN.draws, tris: Math.round(ARN.tris), hits: ARN.hits, score: ARN.score.join(':'), ball: ARN.pos.toArray().map(q => +q.toFixed(2)), v: +ARN.vel.length().toFixed(2) }) }; }, 0);
