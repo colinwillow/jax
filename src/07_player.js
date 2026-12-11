@@ -1122,12 +1122,12 @@ function rstlNear() { camera.updateMatrixWorld(); _rsF.setFromProjectionMatrix(_
    COMPILE: once the restore's hold ends, every remaining material in the play scene -- hidden pools too (debris, pickups, enemy parts) -- compiles in the
    background, RSTB.ms4 ms a frame (cache hits are ~free; at most one real compile runs past it), for the path play draws with (the look's target when the look is on). Pre-warm only: nothing is freed. Stops if the GPU
    is lost again. Perf PERFORMANCE: RESTORE BACKGROUND COMPILE (jax.rstb). */
-const RSTB = { on: (() => { try { return localStorage.getItem('jax.rstb') !== '0'; } catch (e) { return true; } })(), ms4: 4, n: 2, cap: (() => { try { return +(localStorage.getItem('jax.rstbcap') || 200); } catch (e) { return 200; } })(), capped: 0, gen: 0, todo: 0, done: 0, ms: 0 };
+const RSTB = { on: (() => { try { return localStorage.getItem('jax.rstb') !== '0'; } catch (e) { return true; } })(), ms4: 4, n: 2, cap: (() => { try { return +(localStorage.getItem('jax.rstbcap') || 170); } catch (e) { return 170; } })(), capped: 0, gen: 0, todo: 0, done: 0, ms: 0 };
 function rstbStart() { if (!RSTB.on) return; const gen = ++RSTB.gen, seen = new Set(), L = [];
   scene.traverse(o => { if (!o.isMesh && !o.isPoints && !o.isLine && !o.isSprite) return; for (const m of o.material ? [].concat(o.material) : []) { if (!m) continue;
     const k = m.uuid + (o.isSkinnedMesh ? 's' : '') + (o.isInstancedMesh ? 'i' : '') + (o.isBatchedMesh ? 'b' : ''); if (seen.has(k)) continue; seen.add(k); L.push(o); break; } });
   /* (1601, his 1600 death: 71 s after a GPU-loss restore with PROGRAMS 418 -- this background pass refilled the whole set on a phone that had just lost its GPU;
-     measured headless: 121 -> 238 with it, 115 -> 135 without, over a minute of RPG) NEAREST FIRST, and it stops at RSTB.cap programs in total */
+     measured headless: 121 -> 238 with it, 115 -> 135 without, over a minute of RPG) NEAREST FIRST, and it stops at RSTB.cap programs in total (170: headroom under the stress gate's 200 for what first shows later) */
   const C = camera.position, _w = new THREE.Vector3(); for (const o of L) { try { o._rsd = o.getWorldPosition(_w).distanceToSquared(C); } catch (e) { o._rsd = 1e12; } } L.sort((a, b) => a._rsd - b._rsd);
   RSTB.todo = L.length; RSTB.done = 0; RSTB.ms = 0; RSTB.capped = 0; let i = 0;
   const step = () => { if (gen !== RSTB.gen || !RSTB.on || renderer.getContext().isContextLost()) return; if (typeof WARMUP !== 'undefined' && WARMUP.hold) { requestAnimationFrame(step); return; }
