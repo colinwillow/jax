@@ -141,7 +141,7 @@ function shTick(dt) { const P = player, R = pads.R; if (!SHD.on || selecting || 
      falls yes, never while the jetpack thrusts / hovers or the jet feet hover; ON = anywhere. Raised on the ground and then airborne = it drops. */
   const airOK = P.grounded || SHD.air === 'ON' || (SHD.air === 'JETS' && !(typeof JET !== 'undefined' && JET.on) && !P.jetHov && !P.hoverOn);
   if (!airOK && SHD.up) SHD.up = false;
-  SHD.holdT = still && !busy && airOK && !shdNear() && !SHD.lock && SHD.breakT <= 0 && SHD.cur > .5 ? SHD.holdT + dt : 0;
+  SHD.holdT = still && !busy && airOK && !P.sk /* (1629) on blades that hold is the SPRINT SKATE */ && !shdNear() && !SHD.lock && SHD.breakT <= 0 && SHD.cur > .5 ? SHD.holdT + dt : 0;
   if (!SHD.up && SHD.holdT >= SHD.raiseT) { SHD.up = true; try { const b = shdBack(new THREE.Vector3()); for (let q = 0; q < 14; q++) spark(b, new THREE.Vector3(rand(-1.5, 1.5) - Math.sin(P.yaw) * 2, rand(.5, 3), rand(-1.5, 1.5) - Math.cos(P.yaw) * 2), rand(.3, .5), rand(.05, .1), 8, [.7, 1.9, 2.4], { drag: 2 }); sfxSet('plasma', .28, 1.5, 1.6); } catch (e) {} }
   if (SHD.up && (R.id === null || !still)) SHD.up = false;
   // the meter: refills SHD.delay s after the last hit (x2 while lowered)

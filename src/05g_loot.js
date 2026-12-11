@@ -1531,6 +1531,7 @@ function rktLaunch(P, k, dir) { RKT.hits = 0; RKT.blocks = 0; const full = k >= 
       sp = Math.sqrt(R * g / (Math.sin(A) * Math.cos(A) * fk)), h = Math.hypot(dir.x, dir.z), ux = dir.x / h, uz = dir.z / h;
     P.vel.set(ux * sp * Math.cos(A), sp * Math.sin(A), uz * sp * Math.cos(A)); P.yaw = Math.atan2(ux, uz); P.dlaunch = true; P.dlT = 0; DL.last = { k: +k.toFixed(2), sp: +sp.toFixed(1), R: +R.toFixed(1), from: [+P.pos.x.toFixed(1), +P.pos.z.toFixed(1)], dir: [+ux.toFixed(2), +uz.toFixed(2)] }; RKT.aimLast = null; }
   else if (RKT.aim && RKT.aimS.lengthSq() > .04) { const a = RKT.aimS; P.vel.x += a.x * v * RKT.lean; P.vel.z += a.z * v * RKT.lean; RKT.aimLast = [+a.x.toFixed(2), +a.z.toFixed(2)]; } else RKT.aimLast = null;   /* (aim) the lean: up + a push toward the held direction */
+  if (P.sk) { P.sk.v.copy(P.vel); P.sk.gnd = false; P.sk.air = 0; P.sk.drift = 0; P.sk.bqG = true; P.pos.y += .05; if (P.dlaunch) P.sk.H.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)); } /* (1629) ON BLADES: the skate controller owns her velocity -- hand it the FINAL launch (after the directional set), facing it */
   rkfFlash(P.pos.clone().setY(P.pos.y + .35), 2.2 + 1.6 * k); /* (FX sheets) the launch burst */
   RKT.turned = 0; RKT.st = { t: 0, k, full, kicks: 0, lastY: P.pos.y }; rktRise(P, 1 / 60); /* cut + hit at once, at launch */ RKT.last = { k: +k.toFixed(2), v: +v.toFixed(1), full }; }
 /* (978, his: "if I do it under an enemy, it doesn't launch up and kill the enemy ... it's not really working" + "an UPPERCUT like Captain Falcon's"):
