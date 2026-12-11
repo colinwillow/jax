@@ -15,12 +15,19 @@
 //   crown (03g styNade) in the goal mouth, three staggered bursts; a cosmetic later), the score on the in-world board, the ball re-spawns over the centre.
 // Crash-safe: built once at the sandbox's first frame (every material compiled against the scene then: renderer.compile), nothing allocated per hit.
 // Debug: JAX.arena (ARN, hit(x, y, z), goal(side), stat()).
-var ARN = { on: /[?&]sb=arena\b/.test(location.search), built: false, c: new THREE.Vector3(0, 0, -330), ax: 36, az: 22, rc: 6, H: 24, gw: 6, gh: 7, gd: 7,
+var ARN = { on: /[?&]sb=arena\b/.test(location.search), booted: /[?&]sb=arena\b/.test(location.search), built: false, c: new THREE.Vector3(0, 0, -330), ax: 36, az: 22, rc: 6, H: 24, gw: 6, gh: 7, gd: 7,
   R0: 2.2, R: 2.2, grav: 11, drag: .975, rest: .8, fric: .93, grip: .985, top: 55, pow: 1, pos: new THREE.Vector3(), vel: new THREE.Vector3(), spin: new THREE.Quaternion(), hitCd: 0, flash: 0,
   score: [0, 0], GOALS: [], prev: new THREE.Vector3(), goalT: 0, cel: 'nova', CEL: {}, draws: 0, tris: 0, hits: 0, g: null };
 /* (Colin on 1581: "the ball is MASSIVE" + "you can't get it going fast like Rocket League") the ball is drawn at R0 and SCALED to R (perf ARENA BALL SIZE, the
    diameter; default 2.3 m ~ 1.35x her, Rocket League's proportion), and every hit has ~2.2x the punch with low drag + a livelier bounce: a good strike crosses the
    72 m pitch in ~1-1.5 s. Perf PLAYER & MOVES: ARENA BALL SIZE / HIT POWER / DRAG / BOUNCE (numbers, saved). */
+/* (1646, the Construct's gate) THE ARENA BOOT: everything the arena sets up once at page load (its perf rows, the BALL CAM button, the blades' rows) is
+   registered through arnLater, so arriving IN PLACE (the Construct's gate: ARN.on switched on at runtime) runs exactly the same set -- arnBoot() -- plus
+   the skates onto every loaded hero (07 attaches them on a later hero load). On a ?sb=arena page they already ran at load: arnBoot does nothing. */
+const ARNBOOT = [];
+function arnLater(f) { ARNBOOT.push(f); setTimeout(f, 0); }
+function arnBoot() { if (ARN.booted) return; ARN.booted = true; for (const f of ARNBOOT) { try { f(); } catch (e) { console.warn('arena boot', e); } }
+  try { if (typeof skcAttach === 'function' && typeof RECS !== 'undefined') for (const id in RECS) skcAttach(RECS[id]); } catch (e) { console.warn('arena skates', e); } }
 (() => { const g = (k, d) => { try { const v = parseFloat(localStorage.getItem(k)); return isFinite(v) ? v : d; } catch (e) { return d; } };
   ARN.R = g('jax.arenaR', 1.15); ARN.pow = g('jax.arenaPow', 1); ARN.drag = g('jax.arenaDrag', ARN.drag); ARN.rest = g('jax.arenaRest', ARN.rest); })();
 // ---- the arena's shape: a signed distance (negative INSIDE) -- the rounded box bowl, unioned with the two goal tunnels
@@ -473,9 +480,9 @@ function arnOverlaps(minx, miny, minz, maxx, maxy, maxz, out) { if (!ABK || !ABK
 function abkResize(S) { ABK.S = S; ABK.NI = Math.round(60 / S); ABK.NJ = Math.round(32 / S); ABK._seen = null; try { localStorage.setItem('jax.arenacube', S === 1 ? '1' : '.5'); } catch (e) {}
   if (!ABK.mesh || !ARN.g) return; for (const m of [ABK.mesh, ABK.sub]) { ARN.g.remove(m); m.dispose(); } ARN.draws -= 2; ARN.tris -= ABK.tris; ABK.act.clear(); ABK.holes = 0; abkBuild(ARN.g);
   try { renderer.compile(ABK.mesh, camera, scene); } catch (e) {} }
-setTimeout(() => { if (!ARN.on || typeof perfRow !== 'function') return; const c = document.createElement('button'), lc = () => c.textContent = 'ARENA CUBE SIZE: ' + (ABK.S === 1 ? '1.0 m (~4k tris)' : '0.5 m (his look, ~15k tris: tops only + crater sides)'); lc();
+arnLater(() => { if (!ARN.on || typeof perfRow !== 'function') return; const c = document.createElement('button'), lc = () => c.textContent = 'ARENA CUBE SIZE: ' + (ABK.S === 1 ? '1.0 m (~4k tris)' : '0.5 m (his look, ~15k tris: tops only + crater sides)'); lc();
   c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); abkResize(ABK.S === 1 ? .5 : 1); lc(); }); perfRow('LOOK', c); }, 0);
-setTimeout(() => { if (!ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'ARENA BREAKABLE PITCH ' + (ABK.on ? 'ON (the real block cubes, 2 draws: slam / rockets / finishers cut craters, they rebuild)' : 'OFF (the flat pitch)'); lb();
+arnLater(() => { if (!ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'ARENA BREAKABLE PITCH ' + (ABK.on ? 'ON (the real block cubes, 2 draws: slam / rockets / finishers cut craters, they rebuild)' : 'OFF (the flat pitch)'); lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); abkMode(!ABK.on); try { localStorage.setItem('jax.arenabreak', ABK.on ? '1' : '0'); } catch (er) {} lb(); }); perfRow('LOOK', b); }, 0);
 // ================================================================ THE BOWL RIDE (Colin on 1581, point 4: "wall running like Rocket League -- she runs up the curve and STOPS,
 // needs a jump to get onto the wall. Momentum should carry her from the floor through the curve and up / along the walls"). While she has speed she STICKS
@@ -549,7 +556,7 @@ function ridePin() { const P = player; if (!RIDE.tilted || !P.sk || !(RIDE.pinK 
   GFROOT.updateMatrixWorld(true); _rdM2.copy(GFROOT.matrixWorld).invert(); RIDE.hipB.getWorldPosition(_rdO).applyMatrix4(_rdM2).sub(p); if (_rdO.lengthSq() > 9) return; RIDE.hipOff.copy(_rdO);
   const ax = p.x + _rdO.x * k, ay = p.y + _rdO.y * k, az = p.z + _rdO.z * k, qx = p.x + RIDE.hipAir.x * k, qy = p.y + RIDE.hipAir.y * k, qz = p.z + RIDE.hipAir.z * k;
   GFROOT.matrix.makeTranslation(qx, qy, qz).multiply(_rdM.makeRotationFromQuaternion(RIDE.tq)).multiply(_rdM2.makeTranslation(-ax, -ay, -az)); GFROOT.updateMatrixWorld(true); }
-setTimeout(() => { if (!ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'ARENA WALL RIDE: ' + (RIDE.on ? 'ON (momentum carries her up the bowl + along the walls)' : 'OFF'); lb();
+arnLater(() => { if (!ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'ARENA WALL RIDE: ' + (RIDE.on ? 'ON (momentum carries her up the bowl + along the walls)' : 'OFF'); lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); RIDE.on = !RIDE.on; if (!RIDE.on) player.ride = null; try { localStorage.setItem('jax.arnride', RIDE.on ? '1' : '0'); } catch (er) {} lb(); }); perfRow('PLAYER & MOVES', b);
   if (typeof perfStep === 'function') { perfStep('WALL RIDE: ENTER SPEED (m/s; run 6.8)', () => RIDE.enter, v => { RIDE.enter = v; }, .5, 4, 14, v => (+v).toFixed(1));
     perfStep('WALL RIDE: FALL-OFF SPEED', () => RIDE.min, v => { RIDE.min = v; }, .5, 1, 10, v => (+v).toFixed(1));
@@ -589,7 +596,7 @@ function bcamLook(L, P, dt) { if (!ARN || !ARN.on || !ARN.built || selecting) { 
   const cp = Math.cos(BCAM.pc); BCAM.look.set(C.x + fx * cp * 12, C.y + Math.sin(BCAM.pc) * 12, C.z + fz * cp * 12);
   L.lerp(BCAM.look, BCAM.k); }
 function bcamSet(on) { BCAM.on = on; try { localStorage.setItem('jax.ballcam', on ? '1' : '0'); } catch (e) {} if (BCAM.btn) { BCAM.btn.textContent = on ? 'BALL CAM' : 'NORMAL CAM'; BCAM.btn.classList.toggle('on', on); } }
-setTimeout(() => { if (!ARN.on) return; const b = document.createElement('button'); b.id = 'ballcam'; BCAM.btn = b;
+arnLater(() => { if (!ARN.on) return; const b = document.createElement('button'); b.id = 'ballcam'; BCAM.btn = b;
   const st = document.createElement('style'); st.textContent = `#ballcam{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 46px);transform:translateX(-50%);z-index:30;font:800 11px/1 system-ui,sans-serif;letter-spacing:.12em;
     padding:8px 14px;border-radius:14px;border:1.5px solid rgba(95,240,255,.55);background:rgba(14,10,26,.72);color:#bfefff;pointer-events:auto;touch-action:none}
     #ballcam.on{border-color:#ff5ac0;color:#fff;background:rgba(60,12,48,.8);box-shadow:0 0 0 1px rgba(255,90,192,.35)}`; document.head.appendChild(st);
@@ -647,9 +654,15 @@ function arnWallCam(c, P, dt) { if (!ARN || !ARN.on || !ARN.built) return; const
   const ceil = n.y < -.5;   /* (1647) on the CEILING (upside down): the camera hangs BELOW her and behind along the view, looking up at her (the clamp keeps it 1.5 m under the lid) */
   const t = ceil ? _rdT.set(P.pos.x - camF.x * WCAM.ceilBack, P.pos.y - WCAM.ceilDown, P.pos.z - camF.z * WCAM.ceilBack) : _rdT.set(P.pos.x + nx * WCAM.out - dx * WCAM.back, P.pos.y + WCAM.up, P.pos.z + nz * WCAM.out - dz * WCAM.back);
   if (!P.wallCP) P.wallCP = t.clone(); P.wallCP.lerp(t, 1 - Math.exp(-6 * dt)); c.lerp(P.wallCP, P.wallK);
+<<<<<<< HEAD
   P.wallLook = (P.wallLook || new THREE.Vector3()); if (ceil) P.wallLook.set(P.pos.x + camF.x * 2, P.pos.y - .8, P.pos.z + camF.z * 2); else P.wallLook.set(P.pos.x + dx * WCAM.ahead + nx * WCAM.inward, P.pos.y + WCAM.lookY, P.pos.z + dz * WCAM.ahead + nz * WCAM.inward); }
 function arnWallLook(L, P) { if (P.wallK > .002 && P.wallLook) L.lerp(P.wallLook, P.wallK); if (P.goalK > .002) L.lerp(_rdO.set(P.pos.x, P.pos.y + .9, P.pos.z), P.goalK); }
 setTimeout(() => { if (!ARN.on || typeof perfStep !== 'function') return; perfStep('WALL CAM: OUT FROM THE WALL (m)', () => WCAM.out, v => { WCAM.out = v; }, .5, 2, 14, v => (+v).toFixed(1));
+=======
+  P.wallLook = (P.wallLook || new THREE.Vector3()).set(P.pos.x + dx * WCAM.ahead + nx * WCAM.inward, P.pos.y + WCAM.lookY, P.pos.z + dz * WCAM.ahead + nz * WCAM.inward); }
+function arnWallLook(L, P) { if (!(P.wallK > .002) || !P.wallLook) return; L.lerp(P.wallLook, P.wallK); }
+arnLater(() => { if (!ARN.on || typeof perfStep !== 'function') return; perfStep('WALL CAM: OUT FROM THE WALL (m)', () => WCAM.out, v => { WCAM.out = v; }, .5, 2, 14, v => (+v).toFixed(1));
+>>>>>>> 8e6ec0c (ARENA BOOT for in-place arrival (the Construct's gate): the arena's load-time set-up (perf rows, BALL CAM button, the blades' rows) registered through arnLater + run once by arnBoot(); skates attach on a hero load when ARN.on too (07) -- touches 05y / 05z / 07 lightly; the gate's arena arrival calls arnBoot + labels BALL ARENA)
   perfStep('WALL CAM: BACK ALONG THE WALL (m)', () => WCAM.back, v => { WCAM.back = v; }, .5, 0, 12, v => (+v).toFixed(1));
   if (typeof perfRow === 'function') { const b = document.createElement('button'), l = () => b.textContent = 'ARENA CEILING: ' + (ARNCEIL.on ? 'ON (ride it upside down above ' + ARNCEIL.minV + ' m/s)' : 'OFF (open top)') + ' -- reloads'; l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ARNCEIL.on = !ARNCEIL.on; try { localStorage.setItem('jax.arnceil', ARNCEIL.on ? '1' : '0'); } catch (er) {} location.reload(); }); perfRow('PLAYER & MOVES', b); }
   if (typeof perfRow === 'function') { const b = document.createElement('button'), l = () => b.textContent = 'ARENA WALL FADE: ' + (ARNFADE.on ? 'ON (a blocking wall = a see-through lattice)' : 'OFF'); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ARNFADE.on = !ARNFADE.on; try { localStorage.setItem('jax.arnfade', ARNFADE.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('CAMERA', b); }
@@ -683,7 +696,7 @@ function arnAimPt() { const P = player, R = ARN.R; if (!P) return ARN.pos.clone(
   const lat = (b.x - P.pos.x) * cy - (b.z - P.pos.z) * sy, lat0 = (ARN.pos.x - P.pos.x) * cy - (ARN.pos.z - P.pos.z) * sy; ARNLEAD.cross = ARNLEAD.on && (Math.abs(lat) < R * .85 || Math.abs(lat0) < R * .85);
   if (Math.abs(lat) < R * .85 || (ARNLEAD.on && Math.abs(lat0) < R * .85)) { p.x -= lat * cy; p.z += lat * sy; } return p; }
 function arnLeadDir(from, dir) { if (!ARNLEAD.on || !ARNLEAD.cross || !ARN.on || !ARN.built) return; dir.copy(ARNLEAD.p).sub(from).normalize(); }
-setTimeout(() => { if (typeof perfRow !== 'function' || !ARN.on) return; const b = document.createElement('button'), l = () => b.textContent = 'BALL AIM LEAD (predictive shot): ' + (ARNLEAD.on ? 'ON' : 'OFF'); l();
+arnLater(() => { if (typeof perfRow !== 'function' || !ARN.on) return; const b = document.createElement('button'), l = () => b.textContent = 'BALL AIM LEAD (predictive shot): ' + (ARNLEAD.on ? 'ON' : 'OFF'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ARNLEAD.on = !ARNLEAD.on; try { localStorage.setItem('jax.arnlead', ARNLEAD.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b);
   if (window.JAX) window.JAX.ARNLEAD = ARNLEAD; }, 0);
 setTimeout(() => { try { aimRegister(2, 'ball', add => { if (!ARNAIM.on || !ARN || !ARN.on || !ARN.built || ARN.goalT > 0 || !ARN.ball || !ARN.ball.visible) return; add(arnAimPt, ARN.R, null); }, { far: true }); } catch (e) {}
@@ -704,7 +717,7 @@ function arnMelAim(h, tL, R, cone) { if (!MBALL.on || !ARN || !ARN.on || !ARN.bu
   const a = Math.atan2(dx, dz), off0 = Math.abs(Math.atan2(Math.sin(a - h), Math.cos(a - h))), off = Math.max(0, off0 - Math.asin(Math.min(1, ARN.R / Math.max(dc, ARN.R)))); if (dc > ARN.R && off > cone) return null;
   const p = new THREE.Vector3(px, py, pz), d = Math.max(.3, dc - ARN.R + .5); /* the centre; its distance as an enemy's of radius .5 standing at the surface: the lunge arrives where the swing meets it */
   MBALL.last = { surf: +surf.toFixed(2), off: +(off * 57.3).toFixed(0) }; return { p, d, d3: Math.max(0, surf), dy, h: dc < .05 ? h : a, G: null, hero: false, ball: true }; }
-setTimeout(() => { if (typeof perfRow !== 'function' || !ARN.on) return; const sv = () => { try { localStorage.setItem('jax.mball', JSON.stringify({ on: MBALL.on, reach: MBALL.reach })); } catch (e) {} };
+arnLater(() => { if (typeof perfRow !== 'function' || !ARN.on) return; const sv = () => { try { localStorage.setItem('jax.mball', JSON.stringify({ on: MBALL.on, reach: MBALL.reach })); } catch (e) {} };
   const b = document.createElement('button'), l = () => b.textContent = 'MELEE AT BALL (strike assist): ' + (MBALL.on ? 'ON' : 'OFF'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); MBALL.on = !MBALL.on; sv(); l(); }); perfRow('PLAYER & MOVES', b);
   if (typeof perfStep === 'function') perfStep('MELEE BALL REACH (m past the enemy reach, to its surface)', () => MBALL.reach, x => { MBALL.reach = x; sv(); }, .1, 0, 4, x => '+' + (+x).toFixed(1) + ' m');

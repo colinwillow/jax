@@ -305,7 +305,7 @@ function conWarmTick() { const W = CON.warmQ; if (!W || W.done) return; const t0
   W.ms += performance.now() - t0; if (!W.q.length) { W.done = true; W.total = performance.now() - W.t0; } }
 // ARRIVAL: where each destination puts her (and what it switches on)
 function conArrive(id) { const P = player;
-  if (id === 'arena') { try { if (!ARN.built) arnBuild(); ARN.on = true; if (ARN.g) ARN.g.visible = true; } catch (e) { console.warn('construct arena', e); } P.pos.set(ARN.c.x - 12, .2, ARN.c.z); P.vel.set(0, 0, 0); camYaw = P.yaw = Math.PI / 2; return; }
+  if (id === 'arena') { try { if (!ARN.built) arnBuild(); ARN.on = true; if (ARN.g) ARN.g.visible = true; if (typeof arnBoot === 'function') arnBoot(); } /* the same set-up as booting ?sb=arena: its perf rows, the BALL CAM button, the skates (05y arnBoot) */ catch (e) { console.warn('construct arena', e); } P.pos.set(ARN.c.x - 12, .2, ARN.c.z); P.vel.set(0, 0, 0); camYaw = P.yaw = Math.PI / 2; return; }
   P.pos.set(SLICE.spawn[0], SLICE.spawn[1] || 0, SLICE.spawn[2]); P.vel.set(0, 0, 0); camYaw = P.yaw = 0; }
 // ---- THE BUILD
 function conBuild() { if (CON.built) return; CON.built = true; const c = CON.c, R = CON.R, s = CON.s, G = CON.g = new THREE.Group(); G.name = 'the construct'; scene.add(G);
@@ -424,7 +424,7 @@ function conGoTick(dt) { const G = CON.go; G.t += dt;
     CON.g.visible = false; for (const [o, v] of CON.hidVis) if (!CON.skySet.has(o)) { o.visible = v; CON.hidVis.delete(o); } if (GF.mover === conMover) GF.mover = null;   /* the city's own pieces back now; the sky stays white until the front is far */
     CONU.uDis.value.w = -1; CON.st = 'build'; G.t = 0; CON.buildR = CONGO.r0; try { sfxSet('whoosh', .4, .8, .95); } catch (e) {} return; }
   if (CON.st === 'build') { const k = Math.min(1, G.t / CONGO.build); CON.buildR = CONGO.r0 + (CONGO.r1 - CONGO.r0) * (1 - Math.pow(1 - k, 2));
-    if (G.t >= CONGO.build + .4) { CON.st = 'gone'; const el = document.getElementById('sblabel'); if (el) el.style.display = 'none'; } } }
+    if (G.t >= CONGO.build + .4) { CON.st = 'gone'; const el = document.getElementById('sblabel'); if (el) { if (G.D.id === 'arena') el.innerHTML = '<i>SANDBOX</i>BALL ARENA'; else el.style.display = 'none'; } } } }
 // the build-up's light: the city's own (this frame's time of day) blended in from the Construct's white as the front recedes
 function conBuildLight() { const k = Math.min(1, CON.go.t / CONGO.build), kl = _cnlS(.15, .95, k), R = CON.buildR;
   const L = (o, hex, i) => { _cnlC.copy(o.color); o.color.setHex(hex).lerp(_cnlC, kl); o.intensity = i + (o.intensity - i) * kl; };
