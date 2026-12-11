@@ -678,7 +678,7 @@ function sprintHeld(P, wish) { if (!P.grounded || P.kd || P.slideT > 0 || P.roll
    launch, press-and-hold the shield.) AUTO SPRINT: after ~1 s of full-stick running on the ground she ramps up to AUTOSPR.k x her run (1.6) over AUTOSPR.inT;
    it drops when the stick eases off, she stops, aims / fires, rolls or slides. Perf PLAYER & MOVES: SPRINT: OFF / AUTO / ARENA ONLY AUTO (default: the arena
    first, where the wall-ride wants the momentum) + SPRINT SPEED. The old held-thumb / boost sprints keep their own 1.35. Skating may take this over later. */
-const AUTOSPR = { modes: ['OFF', 'AUTO', 'ARENA ONLY AUTO'], mode: (() => { try { const v = localStorage.getItem('jax.autosprint'); return ['OFF', 'AUTO', 'ARENA ONLY AUTO'].includes(v) ? v : 'ARENA ONLY AUTO'; } catch (e) { return 'ARENA ONLY AUTO'; } })(),
+const AUTOSPR = { modes: ['OFF', 'AUTO', 'ARENA ONLY AUTO'], mode: (() => { try { const v = localStorage.getItem('jax.autosprint'); return ['OFF', 'AUTO', 'ARENA ONLY AUTO'].includes(v) ? v : 'OFF'; } catch (e) { return 'OFF'; } })(),   /* (default OFF, Dec 11: the arena's blades take this over) */
   k: (() => { try { return +localStorage.getItem('jax.autosprintk') || 1.6; } catch (e) { return 1.6; } })(), wait: 1, full: .9, inT: .55 };
 function autoSprintOn(P, wish, dt) { const m = AUTOSPR.mode, here = m === 'AUTO' || (m === 'ARENA ONLY AUTO' && typeof ARN !== 'undefined' && ARN && ARN.on);
   const run = here && P === player && wish.length() > AUTOSPR.full && !P.kd && !(P.slideT > 0) && !(P.rollT > 0) && !input.aiming && !input.firing && !P.grind && Math.hypot(P.vel.x, P.vel.z) > RUN * .8;

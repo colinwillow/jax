@@ -333,12 +333,16 @@ function arnGoalIn(g, b, p, R) { const ox = ARN.c.x + g.x, oz = ARN.c.z + g.z, d
   return false; }
 // ---- THE GOAL + the CELEBRATION slot (ARN.CEL[id](at, side): a cosmetic later). The default: three stylized bursts in the goal mouth (03g), staggered
 function arnGoal(side, g) { if (ARN.goalT > 0) return; g = g || ARN.GOALS.find(r => r.side === side); if (!g) { arnGoalRows(); g = ARN.GOALS.find(r => r.side === side); }
-  ARN.score[side]++; arnBoard(1); ARN.goalT = 2.4; const at = new THREE.Vector3(ARN.c.x + g.x + g.fx * 1, g.shape === 'ring' ? g.y : 2.5, ARN.c.z + g.z + g.fz * 1);
+  ARN.score[side]++; arnBoard(1); ARN.goalT = 2.4; const at = new THREE.Vector3(ARN.c.x + g.x + g.fx * 1, g.shape === 'ring' ? g.y : g.y, ARN.c.z + g.z + g.fz * 1);
   try { (ARN.CEL[ARN.cel] || ARN.CEL.nova)(at, side); } catch (e) { console.warn('arena celebration', e); }
   if (ARN.ball) ARN.ball.visible = false; ARN.vel.set(0, 0, 0); shake = Math.max(shake, .4); HST.t = Math.max(HST.t, .08);
   try { sfxSet('powerup', .6, .9, 1); sfxSet('crash', .45, .8, .9); } catch (e) {} }
-ARN.CEL.nova = (at, side) => { if (typeof styNade !== 'function') return; const s = at.x > ARN.c.x ? -1 : 1;
-  styNade(at.clone(), null, 6.5); setTimeout(() => styNade(at.clone().add(new THREE.Vector3(s * 4, 1.5, -4)), null, 4.5), 180); setTimeout(() => styNade(at.clone().add(new THREE.Vector3(s * 4, 1.5, 4)), null, 4.5), 340); };
+/* (Colin, Dec 11: "the half-sphere domes sit lifted off the ground") every burst is set ON the floor under it (the dome's base = its point - .2 along up): flat
+   side down on the goal floor / the pitch. A ring goal (in the air) keeps its height. */
+function arnGround(p) { const f = arnFloor(p.x, p.z, p.y); p.y = (f === null ? 0 : f) + .2; return p; }
+ARN.CEL.nova = (at, side) => { if (typeof styNade !== 'function') return; const s = at.x > ARN.c.x ? -1 : 1, air = at.y > 1;
+  const P0 = air ? at.clone() : arnGround(at.clone()), P1 = at.clone().add(new THREE.Vector3(s * 4, 0, -4)), P2 = at.clone().add(new THREE.Vector3(s * 4, 0, 4)); if (!air) { arnGround(P1); arnGround(P2); }
+  styNade(P0, null, 6.5); setTimeout(() => styNade(P1, null, 4.5), 180); setTimeout(() => styNade(P2, null, 4.5), 340); };
 
 // ================================================================ THE BREAKABLE PITCH, v2 (Colin on 1581: "the ground isn't made of the game's REAL CUBES, and when you
 // break them there's still a FILM over the hole"). The pitch is now the game's own block cubes: the cube sandbox's 0.5 m cell (KITCELL) in its painted block
@@ -348,8 +352,12 @@ ARN.CEL.nova = (at, side) => { if (typeof styNade !== 'function') return; const 
 // lit into the cubes' tops (the same material + one patch). Rebuild: after ~7 s each column rises back up (outer ring first), overshoots, clicks home and flashes
 // cyan (its instance colour), never under the ball or her. Breaking: the slam, rockets / grenades, melee finishers; the chips are the family's own painted
 // debris. Collision: her floor + the hole's sides (a 0.5 m step she walks up, 1 m she jumps), the ball's SDF. Perf LOOK: ARENA BREAKABLE PITCH ON / OFF.
-var ABK = { on: (() => { try { return localStorage.getItem('jax.arenabreak') !== '0'; } catch (e) { return true; } })(), HX: 30, HZ: 16, S: .5, NI: 120, NJ: 64, holes: 0, mesh: null, sub: null,
-  regen: 7, rise: .5, h: null, st: null, t: null, dl: null, h0: null, f: null, act: new Set(), broke: 0, rebuilt: 0, cap: 3200 };
+var ABK = { on: (() => { try { return localStorage.getItem('jax.arenabreak') !== '0'; } catch (e) { return true; } })(), HX: 30, HZ: 16, S: .5, NI: 120, NJ: 64, holes: 0, mesh: null, sub: null, tris: 0,
+  regen: 7, rise: .5, h: null, st: null, t: null, dl: null, h0: null, f: null, act: new Set(), broke: 0, rebuilt: 0, cap: 4800 };
+/* (Dec 11, perf) ARENA CUBE SIZE 0.5 m (his look, the city's cell) / 1.0 m, and HIDDEN FACES CULLED: the main mesh draws only each column's TOP face (2 tris, the
+   cube's own +y face: the same uv / material) -- a whole pitch of cubes was ~92k tris of side faces nobody sees; the pooled mesh draws FULL cubes only where a
+   side shows (a crater's rim, a rising column, the cubes under it, the bedrock). 0.5 m: ~15k tris; 1.0 m: ~4k. Perf LOOK: ARENA CUBE SIZE (jax.arenacube). */
+ABK.S = (() => { try { return localStorage.getItem('jax.arenacube') === '1' ? 1 : .5; } catch (e) { return .5; } })(); ABK.NI = Math.round(60 / ABK.S); ABK.NJ = Math.round(32 / ABK.S);
 function arnPitchGLSL(ax, az, r) { return `float ln(float d, float w) { float f = fwidth(d) + 1e-4; return 1. - smoothstep(w - f, w + f, abs(d)); }
   vec3 pitchLines(vec2 p, float uT) { float lines = ln(p.x, .18) + ln(length(p) - 7., .18) + ln(length(p), .5);
     float bx = 30. - abs(p.x); lines += ln(bx, .15) * step(abs(p.y), 10.) + ln(abs(p.y) - 10., .15) * step(0., bx) * step(bx, 6.);       // the goal boxes
@@ -363,7 +371,7 @@ const abkX = i => ARN.c.x - ABK.HX + ABK.S * (i + .5), abkZ = j => ARN.c.z - ABK
 function abkI(x) { return Math.floor((x - (ARN.c.x - ABK.HX)) / ABK.S); }
 function abkJ(z) { return Math.floor((z - (ARN.c.z - ABK.HZ)) / ABK.S); }
 function abkTop(x, z) { const i = abkI(x), j = abkJ(z); return i < 0 || j < 0 || i >= ABK.NI || j >= ABK.NJ ? 0 : ABK.h[i * ABK.NJ + j]; }
-function abkTint(k, out) { const i = Math.floor(k / ABK.NJ), j = k % ABK.NJ, x = abkX(i) - ARN.c.x, ch = ((Math.floor(i / 4) + Math.floor(j / 4)) & 1) ? .94 : 1.04;   /* 2 m tiles, the two team halves */
+function abkTint(k, out) { const i = Math.floor(k / ABK.NJ), j = k % ABK.NJ, x = abkX(i) - ARN.c.x, ch = ((Math.floor(i * ABK.S / 2) + Math.floor(j * ABK.S / 2)) & 1) ? .94 : 1.04;   /* 2 m tiles, the two team halves */
   return x < 0 ? out.setRGB(.9 * ch, .98 * ch, 1.08 * ch) : out.setRGB(1.08 * ch, .92 * ch, 1.0 * ch); }
 function abkMat() { const m = pjMat(0), prev = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => { prev(sh, r); sh.uniforms.uC = ARN.pitch.material.uniforms.uC; sh.uniforms.uT = ARN.pitch.material.uniforms.uT; sh.uniforms.uFl = ARNU.uFl;
@@ -371,21 +379,25 @@ function abkMat() { const m = pjMat(0), prev = m.onBeforeCompile;
       totalEmissiveRadiance += pitchLines(vPW.xz - uC, uT) * vPT * step(-.04, vPW.y) + diffuseColor.rgb * uFl * vec3(.62, .6, .78);`); };   /* the markings on the tops at street level only (not on a crater's floor) + the flood-light lift */
   m.customProgramCacheKey = () => 'pj1|arena'; return m; }
 function abkBuild(G) { const n = ABK.NI * ABK.NJ; ABK.st = new Uint8Array(n); ABK.h = new Float32Array(n); ABK.t = new Float32Array(n); ABK.dl = new Float32Array(n); ABK.h0 = new Float32Array(n); ABK.f = new Float32Array(n);
-  const mat = abkMat(), geo = KITCELL;
-  const m = new THREE.InstancedMesh(geo, mat, n); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.receiveShadow = true; m.userData.noLook = true;
+  const mat = ABK.mat || (ABK.mat = abkMat()), geo = KITCELL;
+  if (!ABK.topGeo) { const t = KITCELL.clone(), g = t.groups.find(q => q.materialIndex === 2) || { start: 12, count: 6 }; t.setIndex(Array.from(KITCELL.index.array.slice(g.start, g.start + g.count))); t.clearGroups(); ABK.topGeo = t; }   /* the cube's +y face alone */
+  const m = new THREE.InstancedMesh(ABK.topGeo, mat, n); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.receiveShadow = true; m.userData.noLook = true;
   for (let k = 0; k < n; k++) { abkPlace(m, k); m.setColorAt(k, abkTint(k, _bArC)); } m.instanceColor.setUsage(THREE.DynamicDrawUsage); G.add(m); ABK.mesh = m;
   const s = new THREE.InstancedMesh(geo, mat, ABK.cap); s.instanceMatrix.setUsage(THREE.DynamicDrawUsage); s.count = 0; s.frustumCulled = false; s.receiveShadow = true; s.userData.noLook = true;
   for (let k = 0; k < ABK.cap; k++) s.setColorAt(k, _bArC.setRGB(.82, .8, .86)); G.add(s); ABK.sub = s;
-  ARN.draws += 2; ARN.tris += 12 * n; abkMode(ABK.on); }
+  ARN.draws += 2; ABK.tris = 2 * n; ARN.tris += ABK.tris; abkMode(ABK.on); }
 // a column's top cube: centred half a cube under its top (hidden while the column is down at the bedrock)
-function abkPlace(m, k) { const i = Math.floor(k / ABK.NJ), j = k % ABK.NJ, h = ABK.h[k]; m.setMatrixAt(k, _bArM.makeTranslation(abkX(i), h > -.97 ? h - .25 : -60, abkZ(j))); }
+const abkM = (x, y, z) => _bArM.makeScale(ABK.S * 2, ABK.S * 2, ABK.S * 2).setPosition(x, y, z);   /* KITCELL is the 0.5 m cell */
+function abkPlace(m, k) { const i = Math.floor(k / ABK.NJ), j = k % ABK.NJ, h = ABK.h[k]; m.setMatrixAt(k, abkM(abkX(i), h > -.97 ? h - ABK.S / 2 : -60, abkZ(j))); }
 // the pooled under-cubes: for every active column (+ its 4 neighbours) the cube under its top cube, and the bedrock cube where the crater reaches it
 function abkSub() { const s = ABK.sub, NJ = ABK.NJ, NI = ABK.NI; let c = 0; const seen = ABK._seen || (ABK._seen = new Uint8Array(NI * NJ)); seen.fill(0);
-  const put = (k, y) => { if (c >= ABK.cap) return; s.setMatrixAt(c++, _bArM.makeTranslation(abkX(Math.floor(k / NJ)), y, abkZ(k % NJ))); };
+  const put = (k, y, top) => { if (c >= ABK.cap) return; s.setMatrixAt(c, abkM(abkX(Math.floor(k / NJ)), y, abkZ(k % NJ))); if (top) ABK.mesh.getColorAt(k, _bArC); else _bArC.setRGB(.8, .78, .84); s.setColorAt(c++, _bArC); }   /* (a top cube wears the column's live colour: its rebuild flash) */, S = ABK.S;
   for (const k of ABK.act) { const i = Math.floor(k / NJ), j = k % NJ;
     for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const ii = i + a, jj = j + b; if (ii < 0 || jj < 0 || ii >= NI || jj >= NJ) continue; const q = ii * NJ + jj; if (seen[q]) continue; seen[q] = 1;
-      const h = ABK.h[q]; if (h > -.47) put(q, h - .75); if (h < -.5 + 1e-3 || q === k) put(q, -1.25); } }
-  s.count = c; s.instanceMatrix.needsUpdate = true; }
+      const h = ABK.h[q]; if (h > -.97) put(q, h - S / 2, 1);   /* its top cube, whole (its sides show) */
+      for (let m = 1; h - (m + .5) * S > -1 - S * .45; m++) put(q, h - (m + .5) * S);   /* the cubes under it, down to the bedrock */
+      if (h < -1 + S + 1e-3 || q === k) put(q, -1 - S / 2); } }
+  s.count = c; s.instanceMatrix.needsUpdate = true; if (s.instanceColor) s.instanceColor.needsUpdate = true; }
 // ON: the cubes are the pitch, nothing else (the plane hidden); OFF: the flat plane at the top, as slice 1, every hole closed
 function abkMode(on) { ABK.on = on; if (!ABK.mesh) return; ABK.st.fill(0); ABK.h.fill(0); ABK.f.fill(0); ABK.act.clear(); ABK.holes = 0;
   for (let k = 0; k < ABK.h.length; k++) { abkPlace(ABK.mesh, k); ABK.mesh.setColorAt(k, abkTint(k, _bArC)); }
@@ -395,11 +407,11 @@ function abkMode(on) { ABK.on = on; if (!ABK.mesh) return; ABK.st.fill(0); ABK.h
 function abkBreak(p, rad) { if (!ABK.on || !ABK.mesh || p.y > rad + .6) return 0; const r = rad - Math.max(0, p.y) * .5; if (r < .7) return 0;
   const i0 = Math.max(0, abkI(p.x - r)), i1 = Math.min(ABK.NI - 1, abkI(p.x + r)), j0 = Math.max(0, abkJ(p.z - r)), j1 = Math.min(ABK.NJ - 1, abkJ(p.z + r)); let n = 0, chips = 0;
   for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const k = i * ABK.NJ + j, x = abkX(i), z = abkZ(j), d = Math.hypot(x - p.x, z - p.z); if (d > r) continue;
-    const to = d < r * .6 ? -1 : -.5; if (ABK.h[k] <= to + 1e-3 && ABK.st[k] === 1) { ABK.t[k] = 0; continue; }
-    const cut = Math.round((Math.min(0, ABK.h[k]) - to) / .5); ABK.h[k] = Math.min(ABK.h[k], to); ABK.st[k] = 1; ABK.t[k] = 0; ABK.dl[k] = (1 - d / r) * .9 + Math.random() * .25; ABK.f[k] = 0;
+    const to = d < r * .6 ? -1 : Math.min(-ABK.S, -1 + ABK.S); if (ABK.h[k] <= to + 1e-3 && ABK.st[k] === 1) { ABK.t[k] = 0; continue; }
+    const cut = Math.round((Math.min(0, ABK.h[k]) - to) / ABK.S); ABK.h[k] = Math.min(ABK.h[k], to); ABK.st[k] = 1; ABK.t[k] = 0; ABK.dl[k] = (1 - d / r) * .9 + Math.random() * .25; ABK.f[k] = 0;
     ABK.act.add(k); abkPlace(ABK.mesh, k); ABK.mesh.setColorAt(k, abkTint(k, _bArC)); n++;
     if (chips < 24 && cut > 0 && Math.random() < 30 / Math.max(30, (r / ABK.S) ** 2 * 3.2) && typeof spawnDebris === 'function') { chips++; const a = Math.random() * 6.283, s = 2 + Math.random() * 4;
-      spawnDebris(x, .3, z, Math.cos(a) * s + (x - p.x) * 1.2, 5 + Math.random() * 6, Math.sin(a) * s + (z - p.z) * 1.2, 0x56525e, .3 + Math.random() * .25, 2.5 + Math.random(), 6, 'pj0'); } }
+      spawnDebris(x, .3, z, Math.cos(a) * s + (x - p.x) * 1.2, 5 + Math.random() * 6, Math.sin(a) * s + (z - p.z) * 1.2, 0x56525e, (.3 + Math.random() * .25) * ABK.S * 2, 2.5 + Math.random(), 6, 'pj0'); } }
   if (!n) return 0; ABK.holes = ABK.act.size; ABK.broke += n; ABK.mesh.instanceMatrix.needsUpdate = true; ABK.mesh.instanceColor.needsUpdate = true; abkSub();
   try { sfxSet('sw_stone', .55, .85, 1); sfxSet('imp_rock', .5, .7, .9); } catch (e) {} shake = Math.max(shake, Math.min(.3, .08 + n * .003)); return n; }
 // the tick: a column waits, then rises from its crater floor to the top (only where clear of the ball + her), overshoots, clicks home and flashes
@@ -408,7 +420,7 @@ function abkTick(d) { if (!ABK.on || !ABK.mesh || !ABK.act.size) return; let mv 
     if (s === 0) { ABK.f[k] = Math.max(0, ABK.f[k] - d * 1.8); const f = ABK.f[k]; abkTint(k, _bArC); ABK.mesh.setColorAt(k, _bArC.setRGB(_bArC.r + (.5 - _bArC.r * .3) * f * 1.6, _bArC.g + 1.6 * f, _bArC.b + 1.9 * f)); fl = true; if (f <= 0) done.push(k); continue; }
     ABK.t[k] += d; const x = abkX(Math.floor(k / ABK.NJ)), z = abkZ(k % ABK.NJ);
     if (s === 1) { if (ABK.t[k] < ABK.regen + ABK.dl[k]) continue;
-      const bx = Math.max(0, Math.abs(b.x - x) - .25), bz = Math.max(0, Math.abs(b.z - z) - .25), px = Math.max(0, Math.abs(P.pos.x - x) - .25), pz = Math.max(0, Math.abs(P.pos.z - z) - .25);
+      const hs = ABK.S / 2, bx = Math.max(0, Math.abs(b.x - x) - hs), bz = Math.max(0, Math.abs(b.z - z) - hs), px = Math.max(0, Math.abs(P.pos.x - x) - hs), pz = Math.max(0, Math.abs(P.pos.z - z) - hs);
       if ((b.y < ARN.R + 1.2 && Math.hypot(bx, bz) < ARN.R + .2) || (P.pos.y < 1.5 && Math.hypot(px, pz) < .45)) continue;   /* never under the ball or her: wait */
       ABK.st[k] = 2; ABK.t[k] = 0; ABK.h0[k] = ABK.h[k]; }
     if (ABK.st[k] === 2) { const u = Math.min(1, ABK.t[k] / ABK.rise), c1 = 2.2, e = 1 + (c1 + 1) * Math.pow(u - 1, 3) + c1 * Math.pow(u - 1, 2), h0 = ABK.h0[k] - .05;   /* ease out, an overshoot */
@@ -417,14 +429,14 @@ function abkTick(d) { if (!ABK.on || !ABK.mesh || !ABK.act.size) return; let mv 
       abkPlace(ABK.mesh, k); } }
   for (const k of done) { ABK.act.delete(k); ABK.mesh.setColorAt(k, abkTint(k, _bArC)); }
   ABK.holes = 0; for (const k of ABK.act) if (ABK.st[k]) ABK.holes++;
-  if (mv) ABK.mesh.instanceMatrix.needsUpdate = true; if (fl || done.length) ABK.mesh.instanceColor.needsUpdate = true; if (mv || click || done.length) abkSub();
+  if (mv) ABK.mesh.instanceMatrix.needsUpdate = true; if (fl || done.length) ABK.mesh.instanceColor.needsUpdate = true; if (mv || click || done.length || fl) abkSub();
   if (click) { try { sfxSet('imp_knock', Math.min(.5, .16 + click * .02), 1.25, 1.45); if (!ABK.holes) sfxSet('ping', .14, 1.4, 1.6); } catch (e) {} } }
 // the ball's SDF near a crater: the free space above the bedrock (y > -1) MINUS the columns still standing (each a box from deep down to its top), clipped to the
 // pitch rectangle -- unioned with the bowl's inside. Only when an open / rising column is within reach of the ball
 function abkSDF(px, py, pz) { const R = ARN.R; if (py > R + 1.2) return 1e9; const x = ARN.c.x + px, z = ARN.c.z + pz, rr = R + .6; let solid = 1e9, open = false;
   const i0 = Math.max(0, abkI(x - rr)), i1 = Math.min(ABK.NI - 1, abkI(x + rr)), j0 = Math.max(0, abkJ(z - rr)), j1 = Math.min(ABK.NJ - 1, abkJ(z + rr));
   for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const k = i * ABK.NJ + j, h = ABK.h[k]; if (h < -.999) { open = true; continue; } if (h < -.001) open = true;
-    const qx = Math.abs(x - abkX(i)) - .25, qz = Math.abs(z - abkZ(j)) - .25, qy = Math.abs(py - (h - 3) / 2) - (h + 3) / 2;
+    const qx = Math.abs(x - abkX(i)) - ABK.S / 2, qz = Math.abs(z - abkZ(j)) - ABK.S / 2, qy = Math.abs(py - (h - 3) / 2) - (h + 3) / 2;
     const dd = Math.hypot(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qy, qz), 0); if (dd < solid) solid = dd; }
   if (!open) return 1e9;
   return Math.max(-(py + 1), -solid, Math.max(Math.abs(px) - ABK.HX, Math.abs(pz) - ABK.HZ)); }
@@ -432,8 +444,13 @@ function abkSDF(px, py, pz) { const R = ARN.R; if (py > R + 1.2) return 1e9; con
 function arnOverlaps(minx, miny, minz, maxx, maxy, maxz, out) { if (!ABK || !ABK.holes || !ARN.on || miny > -.02) return;
   const i0 = Math.max(0, abkI(minx)), i1 = Math.min(ABK.NI - 1, abkI(maxx - 1e-6)), j0 = Math.max(0, abkJ(minz)), j1 = Math.min(ABK.NJ - 1, abkJ(maxz - 1e-6));
   for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const h = ABK.h[i * ABK.NJ + j]; if (h <= miny + 1e-3) continue;
-    out.push(abkX(i) - .25, -1.5, abkZ(j) - .25, abkX(i) + .25, h, abkZ(j) + .25); } }
-setTimeout(() => { if (!ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'ARENA BREAKABLE PITCH ' + (ABK.on ? 'ON (the real 0.5 m block cubes, 2 draws: slam / rockets / finishers cut craters, they rebuild)' : 'OFF (the flat pitch)'); lb();
+    out.push(abkX(i) - ABK.S / 2, -1.5, abkZ(j) - ABK.S / 2, abkX(i) + ABK.S / 2, h, abkZ(j) + ABK.S / 2); } }
+function abkResize(S) { ABK.S = S; ABK.NI = Math.round(60 / S); ABK.NJ = Math.round(32 / S); ABK._seen = null; try { localStorage.setItem('jax.arenacube', S === 1 ? '1' : '.5'); } catch (e) {}
+  if (!ABK.mesh || !ARN.g) return; for (const m of [ABK.mesh, ABK.sub]) { ARN.g.remove(m); m.dispose(); } ARN.draws -= 2; ARN.tris -= ABK.tris; ABK.act.clear(); ABK.holes = 0; abkBuild(ARN.g);
+  try { renderer.compile(ABK.mesh, camera, scene); } catch (e) {} }
+setTimeout(() => { if (!ARN.on || typeof perfRow !== 'function') return; const c = document.createElement('button'), lc = () => c.textContent = 'ARENA CUBE SIZE: ' + (ABK.S === 1 ? '1.0 m (~4k tris)' : '0.5 m (his look, ~15k tris: tops only + crater sides)'); lc();
+  c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); abkResize(ABK.S === 1 ? .5 : 1); lc(); }); perfRow('LOOK', c); }, 0);
+setTimeout(() => { if (!ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'ARENA BREAKABLE PITCH ' + (ABK.on ? 'ON (the real block cubes, 2 draws: slam / rockets / finishers cut craters, they rebuild)' : 'OFF (the flat pitch)'); lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); abkMode(!ABK.on); try { localStorage.setItem('jax.arenabreak', ABK.on ? '1' : '0'); } catch (er) {} lb(); }); perfRow('LOOK', b); }, 0);
 // ================================================================ THE BOWL RIDE (Colin on 1581, point 4: "wall running like Rocket League -- she runs up the curve and STOPS,
 // needs a jump to get onto the wall. Momentum should carry her from the floor through the curve and up / along the walls"). While she has speed she STICKS
@@ -442,7 +459,7 @@ setTimeout(() => { if (!ARN.on || typeof perfRow !== 'function') return; const b
 // RIDE.min on the steep part she peels off and falls (flat gravity, the floor catches her). A jump pushes her off the surface along its normal. Entered from a
 // run up the curve at RIDE.enter (sprint speed: SPRINT ARENA ONLY AUTO gets her there). Her body tilts to the surface (GFROOT, about her feet; identity in
 // FLAT otherwise). Hooked like the rail grind (10: it places her, the axis moves are skipped). Perf PLAYER & MOVES: ARENA WALL RIDE ON / OFF + its numbers.
-var RIDE = { on: (() => { try { return localStorage.getItem('jax.arnride') !== '0'; } catch (e) { return true; } })(), enter: 8, min: 4.5, g: 12, acc: 15, max: 13, jump: 9, n: 0 };
+var RIDE = { on: (() => { try { return localStorage.getItem('jax.arnride') === '1'; } catch (e) { return false; } })(),   /* (default OFF: the rollerblades take this over) */ enter: 8, min: 4.5, g: 12, acc: 15, max: 13, jump: 9, n: 0 };
 const _rdN = new THREE.Vector3(), _rdU = new THREE.Vector3(), _rdT = new THREE.Vector3(), _rdO = new THREE.Vector3(), _rdQ = new THREE.Quaternion(), _rdM = new THREE.Matrix4(), _rdM2 = new THREE.Matrix4(), _rdY = new THREE.Vector3(0, 1, 0);
 function rideN(p, out) { return out.copy(arnGrad(p.x, p.y, p.z)).negate(); }   /* the inward surface normal (the SDF grows outward) */
 function arnRide(P, dt, wish) { if (!RIDE.on || !ARN || !ARN.on || !ARN.built || P !== player) { rideTilt(null, dt); return false; }
@@ -495,7 +512,7 @@ setTimeout(() => { if (!ARN.on || typeof perfRow !== 'function') return; const b
 setTimeout(() => { if (window.JAX) window.JAX.arena = { ARN, goal: s => arnGoal(s), goals: () => ARN.GOALS, goalIn: arnGoalIn, kick: (x, y, z) => arnKick(new THREE.Vector3(x, y, z), true), blast: (x, y, z, R = 3) => arnBlast(new THREE.Vector3(x, y, z), R, 1),
   place: (x, y, z, vx = 0, vy = 0, vz = 0) => { ARN.pos.set(x, y, z); ARN.prev.copy(ARN.pos); ARN.vel.set(vx, vy, vz); ARN.goalT = 0; if (ARN.ball) ARN.ball.visible = true; },
   rocket: (x, y, z, dx, dy, dz) => fireRocket(new THREE.Vector3(x, y, z), new THREE.Vector3(dx, dy, dz).normalize()),
-  brk: (x, z, r = 3) => abkBreak(new THREE.Vector3(ARN.c.x + x, 0, ARN.c.z + z), r), sim: (n = 120, dt = 1 / 60) => { const tr = []; for (let i = 0; i < n; i++) { arnTick(dt); tr.push([+(ARN.pos.x - ARN.c.x).toFixed(2), +ARN.pos.y.toFixed(2), +(ARN.pos.z - ARN.c.z).toFixed(2), +ARN.vel.length().toFixed(1), ARN.score.join(':')]); } return tr; }, abk: ABK, stat: () => ({ holes: ABK.holes, broke: ABK.broke, rebuilt: ABK.rebuilt, draws: ARN.draws, tris: Math.round(ARN.tris), hits: ARN.hits, score: ARN.score.join(':'), ball: ARN.pos.toArray().map(q => +q.toFixed(2)), v: +ARN.vel.length().toFixed(2) }) }; }, 0);
+  brk: (x, z, r = 3) => abkBreak(new THREE.Vector3(ARN.c.x + x, 0, ARN.c.z + z), r), cube: S => abkResize(S), sim: (n = 120, dt = 1 / 60) => { const tr = []; for (let i = 0; i < n; i++) { arnTick(dt); tr.push([+(ARN.pos.x - ARN.c.x).toFixed(2), +ARN.pos.y.toFixed(2), +(ARN.pos.z - ARN.c.z).toFixed(2), +ARN.vel.length().toFixed(1), ARN.score.join(':')]); } return tr; }, abk: ABK, stat: () => ({ holes: ABK.holes, broke: ABK.broke, rebuilt: ABK.rebuilt, draws: ARN.draws, tris: Math.round(ARN.tris), hits: ARN.hits, score: ARN.score.join(':'), ball: ARN.pos.toArray().map(q => +q.toFixed(2)), v: +ARN.vel.length().toFixed(2) }) }; }, 0);
 
 // AIM AT BALL (his, in the arena: "your gun doesn't target the ball ... there's no auto aim up and down"): the ball joins the AIM TARGET REGISTRY (09
 // aimRegister) as a tier-2 OBJECTIVE -- never an enemy (no kill count, never over a real enemy, no dual split) -- at the full assist range (opt.far: the
