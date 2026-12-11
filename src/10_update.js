@@ -395,7 +395,7 @@ function update(dt) {
     const fxl = Math.sin(P.yaw), fzl = Math.cos(P.yaw);
     const ax = (P.vel.x - (P.pvx ?? P.vel.x)) / dt, az = (P.vel.z - (P.pvz ?? P.vel.z)) / dt; P.pvx = P.vel.x; P.pvz = P.vel.z;
     const yr = Math.atan2(Math.sin(P.yaw - (P.pyaw ?? P.yaw)), Math.cos(P.yaw - (P.pyaw ?? P.yaw))) / dt; P.pyaw = P.yaw;
-    const spd = Math.hypot(P.vel.x, P.vel.z) / RUN, on = P.grounded && !P.grind && !P.kd && P.rollT <= 0 && !swinging() ? 1 : 0; /* (974) no run lean on a rail */
+    const spd = Math.hypot(P.vel.x, P.vel.z) / RUN, on = P.grounded && !P.grind && !P.kd && P.rollT <= 0 && !swinging() && !P.sk ? 1 : 0; /* (974) no run lean on a rail */ /* (05z, Colin on 1602: 'all contorted') none ON BLADES: at skate speed (2-4x her run) the run lean sat at its max on top of his crouch, and a carve's yaw rate x speed threw the bank -- his skating clips carry their own lean */
     P.leanF = damp(P.leanF || 0, on * clamp((ax * fxl + az * fzl) * LEAN.acc + spd * LEAN.run, -LEAN.max, LEAN.max), LEAN.rate, dt);
     P.bank = damp(P.bank || 0, on * clamp(-yr * spd * LEAN.bank, -LEAN.max, LEAN.max), LEAN.rate, dt);
     P.dip = damp(P.dip || 0, 0, 9, dt); P.dipS = damp(P.dipS || 0, P.dip, 28, dt); /* (614) the landing dip EASES in (it used to drop the body in one frame) */

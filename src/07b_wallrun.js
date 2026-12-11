@@ -524,7 +524,7 @@ function plantFeetNow(floorAt, k) { if (!PLANT.on || !model || k <= .001) { PLAN
   if (e > PLANT.tol && e < PLANT.reach && typeof legIK === 'function') { const B = wrBones(); if (B) { drop = e * k; legIK(B[hi + 'UpLeg'], B[hi + 'Leg'], B[hi + 'Foot'], drop); model.updateMatrixWorld(true); } }
   PLANT.dbg = { gap: [+(gL * 100).toFixed(1), +(gR * 100).toFixed(1)], shift: +(shift * 100).toFixed(1), drop: +(drop * 100).toFixed(1) }; return shift; }
 /* in game: after the clips + the IK layers (10, after wrIK) */
-function plantTick(dt) { const P = player; const stand = PLANT.on && !selecting && model && P.grounded && !(P.hrdT > 0) && !P.kd && !P.aflip && !(P.slideT > 0) && !(P.rollT > 0) && !P.bd && !P.wr && !P.mel && !(typeof GF !== 'undefined' && GF.local)
+function plantTick(dt) { if (player && player.sk) return; /* (05z) ON BLADES: no idle feet plant -- her body rides the skates' height, and the plant IK pulled her soles down to the floor through bent knees */ const P = player; const stand = PLANT.on && !selecting && model && P.grounded && !(P.hrdT > 0) && !P.kd && !P.aflip && !(P.slideT > 0) && !(P.rollT > 0) && !P.bd && !P.wr && !P.mel && !(typeof GF !== 'undefined' && GF.local)
     && Math.hypot(P.vel.x, P.vel.z) < .35 && !(typeof BIKE !== 'undefined' && BIKE.ride) && !(typeof JETV !== 'undefined' && JETV.ride);
   PLANT.w = clamp(PLANT.w + (stand ? 1 : -1) * dt / PLANT.blend, 0, 1); if (PLANT.w <= .001) return; const k = PLANT.w * PLANT.w * (3 - 2 * PLANT.w);
   const y0 = P.pos.y, lift = (typeof SLIFT !== 'undefined' && SLIFT.cur) || 0;

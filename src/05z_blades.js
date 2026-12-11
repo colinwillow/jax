@@ -16,10 +16,19 @@ function skcSrc() { return SKC.p || (SKC.p = fetch(SKC.url).then(r => r.json()).
     if (hips && C.hp) tracks.push(new THREE.VectorKeyframeTrack(hips[0] + '.position', times, new Float32Array(un(C.hp))));
     clips.push(new THREE.AnimationClip('sk_' + name, C.dur, tracks)); }
   return { rig: g, clips }; }).catch(e => { console.warn('skate clips', e); return null; })); }
+// (Colin on 1602) THE FRAME: the retarget maps each bone's MODEL-space rotation from rest, so two rigs whose rests stand in different model frames (an Armature turned
+// one way on one, the other way on the other) would get every turn conjugated -- contorted. The source rig's root is turned so its rest UP (hips -> head) and
+// RIGHT (the hip line) are hers, before the retarget (and back after: the source is shared by every hero)
+function skcAlign(src, tgt) { const r = src.children.find(o => o.name === 'root') || src.children[0]; if (!r) return; r.quaternion.identity(); src.updateMatrixWorld(true); if (!tgt) return;
+  const basis = sc => { sc.updateMatrixWorld(true); const qi = sc.getWorldQuaternion(new THREE.Quaternion()).invert(), o = sc.getWorldPosition(new THREE.Vector3()), f = n => { let b = null; sc.traverse(x => { if (!b && x.isBone && x.name.endsWith(n)) b = x; }); return b ? b.getWorldPosition(new THREE.Vector3()).sub(o).applyQuaternion(qi) : null; };
+    const H = f('Hips'), Hd = f('Head'), L = f('LeftUpLeg'), R = f('RightUpLeg'); if (!H || !Hd || !L || !R) return null; const up = Hd.sub(H).normalize(), rt = R.sub(L); rt.addScaledVector(up, -rt.dot(up)).normalize();
+    return new THREE.Matrix4().makeBasis(rt, up, new THREE.Vector3().crossVectors(rt, up)); };
+  const S = basis(src), T = basis(tgt); if (!S || !T) return; const q = new THREE.Quaternion().setFromRotationMatrix(T.clone().multiply(S.clone().transpose())); if (q.w < .9999) { r.quaternion.copy(q); src.updateMatrixWorld(true); } SKC.align = SKC.align || {}; SKC.align[tgt.name || 'hero'] = +(2 * Math.acos(Math.min(1, Math.abs(q.w))) * 180 / Math.PI).toFixed(1); }
 // onto a hero: retargeted from her REST (as danceAttach), each clip as a lower / upper pair of actions held at weight 0 (animate() plays them as an 'over' clip)
 function skcAttach(rec) { return skcSrc().then(D => { if (!D || !rec.restLocal || rec.act.sk_coasting) return;
   const keep = rec.restLocal.map(([b]) => [b.quaternion.clone(), b.position.clone()]); for (const [b, q, p] of rec.restLocal) { b.quaternion.copy(q); b.position.copy(p); }
-  let cs; try { cs = retargetClips(D.rig, D.clips, rec.scene, { lean: rec.def.leanFix || 0 }); } finally { rec.restLocal.forEach(([b], i) => { b.quaternion.copy(keep[i][0]); b.position.copy(keep[i][1]); }); rec.scene.updateMatrixWorld(true); }
+  skcAlign(D.rig, rec.scene);   /* the source's rest frame turned onto hers (identity where they already agree) */
+  let cs; try { cs = retargetClips(D.rig, D.clips, rec.scene, { lean: rec.def.leanFix || 0 }); } finally { skcAlign(D.rig, null); rec.restLocal.forEach(([b], i) => { b.quaternion.copy(keep[i][0]); b.position.copy(keep[i][1]); }); rec.scene.updateMatrixWorld(true); }
   for (const c of cs) { c.tracks = c.tracks.filter(t => !!rec.scene.getObjectByName(t.name.slice(0, t.name.lastIndexOf('.'))));
     try { if (typeof danceGround === 'function') danceGround(rec, c); } catch (e) {}   /* (feet on the floor: the same hips-height correction as the dance) */
     const half = (keepLo, tag) => { const h = c.clone(); h.name = c.name + tag; h.tracks = h.tracks.filter(t => keepLo(LOWER.test(t.name))); return h; };
@@ -233,7 +242,12 @@ function bladesTick(dt) { const on = bladesOn(); const el = bmeterEl(); el.style
   if (BOOST2.on && (BOOST2.fx = (BOOST2.fx || 0) - dt) <= 0) { BOOST2.fx = .03; try { const b = P.pos.clone().setY(P.pos.y + .25); puff(b, P.vel.clone().multiplyScalar(-.25).add(new THREE.Vector3(rand(-.4, .4), rand(.2, .6), rand(-.4, .4))), rand(.2, .32), .1, .32, 0xfff0c0, Math.random() < .5 ? 0xffa030 : 0xff3ab0, true, .7, 2); } catch (e) {} } }
 setTimeout(() => { if (typeof ARN === 'undefined' || !ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'ARENA BLADES: ' + (BLADES.want ? 'ON (rollergirl skating + boost; right stick held down = BOOST)' : 'OFF (running)'); lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BLADES.want = !BLADES.want; if (!BLADES.want && player.sk) bladeOff(player); try { localStorage.setItem('jax.arenablades', BLADES.want ? '1' : '0'); } catch (er) {} lb(); }); perfRow('PLAYER & MOVES', b);
-  if (window.JAX) window.JAX.blades = { BLADES, BOOST2, P: () => player.sk, fuel: f => { BOOST2.fuel = f; }, clips: () => Object.keys(act).filter(k => k.startsWith('sk_')).length, dbg: () => { const P = player, S = P.sk; return S ? { v: +P.vel.length().toFixed(1), yaw: +P.yaw.toFixed(2), st: S.stance, go: S.thumbGo, drive: +S.drive.toFixed(2), gnd: S.gnd, top: Object.keys(W).filter(k => k.startsWith('sk_') && W[k].lo > .05).map(k => k.slice(3) + ':' + W[k].lo.toFixed(2)) } : null; } }; }, 0);
+  if (window.JAX) window.JAX.blades = { BLADES, BOOST2, P: () => player.sk, fuel: f => { BOOST2.fuel = f; }, clips: () => Object.keys(act).filter(k => k.startsWith('sk_')).length, probe: () => { const P = player; if (!model) return null; root.updateMatrixWorld(true); const f = n => { let b = null; model.traverse(o => { if (!b && o.isBone && n.test(o.name)) b = o; }); return b; };
+    const hips = f(/Hips$/), sp = f(/Spine2$/) || f(/Spine1$/), hl = f(/LeftHand$/), hr = f(/RightHand$/), v = P.vel, hs = Math.hypot(v.x, v.z), nose = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw));
+    const mf = new THREE.Vector3(0, 0, 1).applyQuaternion(model.getWorldQuaternion(new THREE.Quaternion())).setY(0).normalize(), hw = hips.getWorldPosition(new THREE.Vector3()), st = sp.getWorldPosition(new THREE.Vector3());
+    const td = hs > .5 ? new THREE.Vector3(v.x / hs, 0, v.z / hs) : nose;
+    return { v: +hs.toFixed(1), noseDotTravel: +nose.dot(td).toFixed(2), modelDotTravel: +mf.dot(td).toFixed(2), stance: P.sk && P.sk.stance, hipsAhead: +((hw.x - P.pos.x) * td.x + (hw.z - P.pos.z) * td.z).toFixed(2), hipsSide: +((hw.x - P.pos.x) * -td.z + (hw.z - P.pos.z) * td.x).toFixed(2),
+      hipsY: +(hw.y - P.pos.y).toFixed(2), handToChest: [hl, hr].map(h => +h.getWorldPosition(new THREE.Vector3()).distanceTo(st).toFixed(2)) }; }, dbg: () => { const P = player, S = P.sk; return S ? { v: +P.vel.length().toFixed(1), yaw: +P.yaw.toFixed(2), st: S.stance, go: S.thumbGo, drive: +S.drive.toFixed(2), gnd: S.gnd, top: Object.keys(W).filter(k => k.startsWith('sk_') && W[k].lo > .05).map(k => k.slice(3) + ':' + W[k].lo.toFixed(2)) } : null; } }; }, 0);
 
 // ---------------------------------------------------------------- THE SKATES ON HER FEET (every hero, no per-rig work): an inline skate -- a charcoal frame under the sole,
 // a cyan rail line, four pink wheels in a row -- placed each frame from her own FOOT + TOE bones (after the clips, beside the head lamps): along the foot, under
@@ -259,3 +273,17 @@ function skateFeet(dt) { const on = !!(player && player.sk && model && !selectin
     SKF.C.copy(SKF.A).addScaledVector(SKF.F, L * .32); SKF.C.addScaledVector(SKF.U, sole - SKF.C.dot(SKF.U));
     SKF.M.makeBasis(SKF.R, SKF.U, SKF.F).setPosition(SKF.C); SKF.mesh.setMatrixAt(i, SKF.M); });
   SKF.mesh.instanceMatrix.needsUpdate = true; SKF.mesh.visible = true; }
+// (Colin on 1602: "she's all contorted") RETARGET CHECK (debug): the source rig posed by his raw clip vs this hero posed by her retargeted copy, at the same time:
+// each limb segment's direction in model space (facing-free: both face +Z), the angle between them per segment. A correct retarget agrees to a few degrees
+function skcCheck(name, u = .3) { return skcSrc().then(D => { const rec = RECS[charId]; if (!D || !rec || !rec.act['sk_' + name]) return null;
+  const src = D.clips.find(c => c.name === 'sk_' + name), dst = rec.act['sk_' + name].lo.getClip(), up = rec.act['sk_' + name].up.getClip(), t = src.duration * u;
+  const SEG = [['LeftUpLeg', 'LeftLeg'], ['LeftLeg', 'LeftFoot'], ['RightUpLeg', 'RightLeg'], ['RightLeg', 'RightFoot'], ['Hips', 'Neck'], ['Spine2', 'Head'], ['LeftArm', 'LeftForeArm'], ['LeftForeArm', 'LeftHand'], ['RightArm', 'RightForeArm'], ['RightForeArm', 'RightHand']];
+  const pose = (scene, clips) => { const mx = new THREE.AnimationMixer(scene); for (const c of clips) { const a = mx.clipAction(c); a.play(); } mx.setTime(t); scene.updateMatrixWorld(true);
+    const qi = scene.getWorldQuaternion(new THREE.Quaternion()).invert(), o = scene.getWorldPosition(new THREE.Vector3()), find = n => { let b = null; scene.traverse(x => { if (!b && x.isBone && x.name.endsWith(n)) b = x; }); return b; };
+    const out = SEG.map(([a, b]) => { const A = find(a), Bn = find(b); if (!A || !Bn) return null; return Bn.getWorldPosition(new THREE.Vector3()).sub(A.getWorldPosition(new THREE.Vector3())).applyQuaternion(qi).normalize(); });
+    mx.stopAllAction(); mx.uncacheRoot(scene); return out; };
+  const keep = rec.restLocal.map(([b]) => [b.quaternion.clone(), b.position.clone()]);
+  for (const [b, q, p] of rec.restLocal) { b.quaternion.copy(q); b.position.copy(p); } skcAlign(D.rig, rec.scene); const S = pose(D.rig, [src]); skcAlign(D.rig, null); for (const [b, q, p] of rec.restLocal) { b.quaternion.copy(q); b.position.copy(p); } const T = pose(rec.scene, [dst, up]);
+  rec.restLocal.forEach(([b], i) => { b.quaternion.copy(keep[i][0]); b.position.copy(keep[i][1]); }); rec.scene.updateMatrixWorld(true);
+  return ['align ' + JSON.stringify(SKC.align || {})].concat(SEG.map((s, i) => s.join('>').replace(/(Left|Right)/g, m => m[0]) + ' ' + (S[i] && T[i] ? (Math.acos(Math.max(-1, Math.min(1, S[i].dot(T[i])))) * 180 / Math.PI).toFixed(0) : '-'))); }); }
+setTimeout(() => { if (window.JAX && window.JAX.blades) window.JAX.blades.check = skcCheck; }, 50);

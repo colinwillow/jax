@@ -97,7 +97,11 @@ def main(src, dst):
         hips = next(b for b in bones if N[b]['name'].endswith('Hips')); hp = None
         if (hips, 'translation') in ch:
             ts, vs = ch[(hips, 'translation')]; arr = []
-            for k in range(n): arr += sample(ts, vs, t0 + k / fps, False)
+            rx, _, rz = N[hips].get('translation', [0, 0, 0])
+            for k in range(n): x, y, z = sample(ts, vs, t0 + k / fps, False); arr += [x - rx, y, z - rz]   # (Colin on 1602: "rotating around a root that is BEHIND her") his
+            # hips sit 11.7 cm FORWARD of his rig root in every clip (rollergirl centres them in code, RIG.centre); here the rest x / z offset is taken out of the
+            # track, so she turns about her own hips: the stride's sway + the vertical bob stay, the constant offset goes. (The rest keeps the offset: the retarget's
+            # hips scale reads its LENGTH, and the y is the height that matters)
             hp = base64.b64encode(struct.pack('<%df' % len(arr), *arr)).decode()
         clips[A['name']] = {'fps': fps, 'n': n, 'dur': round((n - 1) / fps, 4), 'q': q, 'qc': qc, 'hp': hp}
         print(A['name'], n, 'frames', len(q), 'moving', len(qc), 'still')

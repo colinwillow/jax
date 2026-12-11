@@ -46,7 +46,7 @@ function cvProbe(P) { const x = P.pos.x, y = P.pos.y, z = P.pos.z, A = COVER; A.
       if (s < best && !cvSolid(x + tx * (s + .3), y + 1.2, z + tz * (s + .3)) && !cvSolid(x + bx * (bd + .2) + tx * (s + .35), y + 1.2, z + bz * (bd + .2) + tz * (s + .35))) { best = s; c.tx = tx; c.tz = tz; } break; } }
   if (best > A.edge + .1) return null; if (bd > RL + .05 && !(MAG.on && MAG.coolT <= 0)) return null; c.kind = 'CORNER'; c.es = best; return c; }
 // (10 update, after the clips + grIK) detection on its clock, the hysteresis, the pose
-function coverTick(P, dt) { const A = COVER; if (!model) return;
+function coverTick(P, dt) { if (P.sk) return; /* (05z) ON BLADES: no cover pose layer */ const A = COVER; if (!model) return;
   const hv = Math.hypot(P.vel.x, P.vel.z), shoot = !!(P.aimNow || input.firing || P.fireCd > -.05);   /* (Dec 10) was -.25 after the last shot's cooldown: with .35 hold + the slow ease she lingered out ~.8 s */
   let cut = !A.on || cvFlowCut(P) || hv > A.fast * RUN * (A.kind ? 1.4 : 1);
   if (!cut && A.kind && A.pk < .5 && (P.vel.x * A.n.x + P.vel.z * A.n.z) > A.away) cut = true;   /* walking AWAY from the wall: out at once (not a shot's push while popped out) */
