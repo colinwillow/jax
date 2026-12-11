@@ -357,7 +357,14 @@ PMENU.el.id = 'pause';
   + ' font: 800 14px system-ui, sans-serif; letter-spacing: .16em; text-align: center; } #pause .r button.warn { border-color: rgba(255,110,130,.6); color: #ffd6dc; }'
   + ' #pause .r button.gpf, #pause .hd button.gpf { background: rgba(120,220,255,.24); border-color: #9ff0ff; } #pause .txt { font: 600 12px/1.55 system-ui, sans-serif; color: #dfe9f5; padding: 4px 2px 8px; }'
   + ' #pause .txt b { color: #fff; } #pause .two { display: flex; gap: 8px; } #pause .two button { flex: 1; }'
-  + ' body.selecting #pause { display: none !important; }';
+  + ' body.selecting #pause { display: none !important; }'
+  /* (1598, desktop pass 4: PAUSE) a desktop (html.dk) sizes the card from --dk; the pad focus is a real ring (outline + glow, no filter); paused = the READY / GO card hidden (it drew over PAUSED) */
+  + ' html.dk #pause .card { width: min(86vw, calc(340px * var(--dk))); padding: calc(14px * var(--dk)) calc(16px * var(--dk)) calc(16px * var(--dk)); border-radius: calc(16px * var(--dk)); }'
+  + ' html.dk #pause .hd { font-size: calc(20px * var(--dk)); margin-bottom: calc(8px * var(--dk)); } html.dk #pause .hd button { width: calc(34px * var(--dk)); height: calc(34px * var(--dk)); border-radius: calc(17px * var(--dk)); font-size: calc(20px * var(--dk)); }'
+  + ' html.dk #pause .r { padding: calc(4px * var(--dk)) 0; } html.dk #pause .r button { padding: calc(13px * var(--dk)) 10px; border-radius: calc(11px * var(--dk)); font-size: calc(14px * var(--dk)); } html.dk #pause .txt { font-size: calc(12px * var(--dk)); }'
+  + ' #pause .r button.gpf, #pause .hd button.gpf { outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 16px #36f4ff, 0 0 5px #ff3ad2; color: #fff; }'
+  + ' html.dk #settings .card { width: min(92vw, calc(420px * var(--dk))); font-size: calc(14px * var(--dk)); }'
+  + ' body.paused #pfbcard { visibility: hidden !important; }';
   document.head.appendChild(st); document.body.appendChild(PMENU.el); }
 function pmBtn(lbl, fn, cls) { const r = document.createElement('div'); r.className = 'r'; const b = document.createElement('button'); b.textContent = lbl; if (cls) b.className = cls;
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { sfxSet('ui', .5, 1.1, 1.2); } catch (er) {} fn(); }); r.appendChild(b); return r; }
@@ -382,8 +389,8 @@ function pmShow(sub) { PMENU.sub = sub === 'main' ? '' : sub; const c = document
     c.appendChild(pmBtn('BACK', () => pmShow('main'))); }
   PMENU.el.textContent = ''; PMENU.el.appendChild(c); if (document.body.classList.contains('gpnav')) mnavCardOpen(); }
 function pmDuck(on) { try { if (MASTER) MASTER.gain.value = on ? VOL * .25 : VOL; } catch (e) {} }
-function pmOpen() { if (selecting || PMENU.el.classList.contains('on')) return; PAUSE.on = true; pmDuck(true); pmShow('main'); PMENU.el.classList.add('on'); try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) {} }
-function pmClose() { PMENU.el.classList.remove('on'); MNAV.card.classList.remove('on'); PMENU.sub = ''; PAUSE.on = false; pmDuck(false); mnavSet(null); try { sfxSet('ui', .45, .9, 1); } catch (e) {} }
+function pmOpen() { if (selecting || PMENU.el.classList.contains('on')) return; PAUSE.on = true; pmDuck(true); pmShow('main'); PMENU.el.classList.add('on'); document.body.classList.add('paused'); try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) {} }
+function pmClose() { PMENU.el.classList.remove('on'); document.body.classList.remove('paused'); MNAV.card.classList.remove('on'); PMENU.sub = ''; PAUSE.on = false; pmDuck(false); mnavSet(null); try { sfxSet('ui', .45, .9, 1); } catch (e) {} }
 function pmOptions() { const set = MNAV.card; try { document.querySelector('#selmenu [data-m=settings]').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })); } catch (e) { set.classList.add('on'); } if (document.body.classList.contains('gpnav')) mnavCardOpen(); }
 function pmGpuSet(root, G, T, K) { root.traverse(o => { if (o.geometry) G.add(o.geometry); if (K && o.skeleton) K.add(o.skeleton); /* (879) skinned clones: each Skeleton owns a float bone texture */ for (const m of o.material ? [].concat(o.material) : []) for (const q in m) if (m[q] && m[q].isTexture) T.add(m[q]); }); }
 function pmReset() { const G0 = new Set(), T0 = new Set(), K0 = new Set(); pmGpuSet(scene, G0, T0, K0); /* (872) what REBUILD drops (lamps / crystals / foes are removed, never disposed) is freed */
