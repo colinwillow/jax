@@ -74,7 +74,7 @@ on a full tank (no fuel pickups needed here: the tank refills on the ground in t
 | Draw calls, main view | **< 80** (expected ~30 to 40 for the hall + her) |
 | Triangles, main view | **< 150k** (hall ~60k: tower 8k, ring 6k, arches 6 x 4k, wall 15k, cubes 7k) |
 | Programs | **4 to 5**: one block material (vertex colour + emissive) shared by hall, arches, tower, ring; the floor; the beam (additive); her own |
-- **Merged geometry**: wall, tower, ring each one mesh. The 6 arches + plinths: one geometry drawn as one InstancedMesh (6 instances, per-instance trim colour).
+- **Merged geometry** (as built): the whole static hall (wall, arches, tower, blocks, hop cubes AND their neon, one shared material with a per-vertex glow) is ONE draw; the ring one more (same material); the portal panels one. Measured, build 1604: hall 6 draws / 81k tris; the whole frame with her + HUD 37 calls / 122k tris.
 - **Cubes**: one InstancedMesh (bob / spin by matrix update, ~140 instances).
 - **Floor reflection, one cheap technique**: a low-roughness floor with a small static env map of the white room (PMREM, built once) for the sheen, plus a **painted emissive reflection map** (the chamber's trick, 08e `chbFloorGlow`): the hub's purple + pink, the beam's cyan streak, each arch's coloured streak toward the centre, the inlay rings, painted once into a 1024 texture. Zero extra passes. A **MIRROR** option (her + the hub flipped under a 70 % opaque floor, ~+8 to 15 draws) behind a perf switch, default OFF on phones.
 - Built once on the sandbox's first frame, every material compiled then (`renderer.compile`), nothing allocated per frame.
