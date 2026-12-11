@@ -614,6 +614,7 @@ function melSweep(m) {
     if (NET.vs) { const nh = netPupMelee(a, b, m, push); if (nh) { at.copy(nh); hit++; hm = 'robot'; } } /* ONLINE VERSUS (11_net) */
     if (BOT.list.length) { const bh = botMelee(a, b, m, push); if (bh) { at.copy(bh); hit++; hm = 'robot'; } } /* BOT PLAYERS (12_bots) */
     if (typeof arnMelee === 'function') { const ah = arnMelee(a, b, m, push); if (ah) { at.copy(ah); hit++; hm = 'metal'; } } /* (05y) the arena ball */
+    if (typeof conMelee === 'function') { const ch = conMelee(a, b, m, push); if (ch) { at.copy(ch); hit++; hm = 'metal'; } } /* (05za) the Construct's loose cubes */
     { const PR = propAt(b, .15); if (PR && !m.hitT.has(PR)) { m.hitT.set(PR, m.t); hurtProp(PR, 3, push); at.copy(b); hit++; hm = 'wood'; if (!PR.alive) kill = true; } }
     { const dh = typeof drnMelee === 'function' ? drnMelee(a, b, m, push) : null; if (dh) { at.copy(dh); hit++; hm = 'metal'; } } /* (1138) a hostile DRONE (12c) */
     { if (typeof hbMelee === 'function' && !m.hitT.has(HB) && hbMelee(b, push)) { m.hitT.set(HB, m.t); at.copy(b); hit++; hm = 'metal'; } } /* (Dec 9) her melee knocks the helper robot (05w) */
@@ -2420,6 +2421,7 @@ function cellSurf(cl) { // the surface a block sounds like
   if (_hsl.s > .25 && hd > 15 && hd < 45 && _hsl.l < .55) return 'wood'; if (hd > 170 && hd < 230 && _hsl.l > .5) return 'glass'; if (_hsl.s < .12 && _hsl.l < .45) return 'metal'; return 'rock'; }
 function bulletHit(p, dir, dmg = PISTOL.dmg) {
   if (typeof arnShot === 'function' && arnShot(p, dir, dmg)) return 'block_metal'; /* (05y) the arena ball: every gun pushes it */
+  if (typeof conShot === 'function' && conShot(p, dir, dmg)) return 'block_metal'; /* (05za) the Construct's loose cubes */
   if (NET.vs && netPupShot(p, dir, dmg)) return 'robot'; /* ONLINE VERSUS (11_net): the other player's puppet */
   if (BOT.list.length && botShot(p, dir, dmg)) return 'robot'; /* BOT PLAYERS (12_bots): a bot's body */
   if (droneShot(p, dir, dmg)) return 'robot'; /* (1029) a DRONE (12c): hers / a bot's / another phone's, if it is hostile to the shooter */

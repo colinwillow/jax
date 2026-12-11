@@ -23,8 +23,8 @@ var CON = { on: /[?&]sb=construct\b/.test(location.search), built: false, c: new
 (() => { const g = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } };
   if (g('jax.conBig', '0') === '1') CON.R = 45; CON.s = CON.R / 36; CON.ringR = 12 * (1 + (CON.s - 1) * .5);
   CON.ride = g('jax.conRide', '1') === '1'; CON.spin = g('jax.conSpin', '1') === '1'; CON.refl = g('jax.conRefl', 'PAINTED'); CON.cubesN = +g('jax.conCubes', 140) || 0;
-  CON.beam = g('jax.conBeam', '1') === '1'; CON.fog = g('jax.conFog', '1') === '1'; CON.ao = g('jax.conAO', '1') === '1'; CON.her = g('jax.conHer', '1') === '1'; CON.wrun = g('jax.conWrun', '1') === '1'; CON.exp = +g('jax.conExp', 1) || 1; })();
-const CONU = { uDis: { value: new THREE.Vector4(0, 0, 0, -1) }, uPT: { value: 0 }, uAO: { value: CON.ao ? 1 : 0 }, uGK: { value: 4.6 }, uT: { value: 0 } };
+  CON.beam = g('jax.conBeam', '1') === '1'; CON.fog = g('jax.conFog', '1') === '1'; CON.ao = g('jax.conAO', '1') === '1'; CON.her = g('jax.conHer', '1') === '1'; CON.wrun = g('jax.conWrun', '1') === '1'; CON.pl0 = g('jax.conPL', '1') === '1'; CON.pz0 = g('jax.conPZ', '1') === '1'; CON.exp = +g('jax.conExp', 1) || 1; })();
+const CONU = { uPL: { value: CON.pl0 === false ? 0 : 1 }, uDis: { value: new THREE.Vector4(0, 0, 0, -1) }, uPT: { value: 0 }, uAO: { value: CON.ao ? 1 : 0 }, uGK: { value: 4.6 }, uT: { value: 0 } };
 const CONC = { white: 0xf4f3f7, pale: 0xe3e1ea, grey: 0xc9c6d3, plate: 0x3a3646, purple: 0xa66fb6, purple2: 0x8f5aa0, purple3: 0xb57fc2, tan: 0xf0c08a,
   pink: 0xff4fb8, cyan: 0x3fe8ff, mag: 0xff3fd2, TRIM: [0x3fe8ff, 0xffb84a, 0xff3fd2, 0x9b6bff, 0x9fd8ff, 0xffd25a] };
 function conRng(s) { return () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -38,16 +38,25 @@ const CONDIS = `if (uDis.w > 0.) { vec3 dq = floor(DWP * 2.); float dn = fract(s
 // ---- the block material: white blocks AND neon in one program (aG = glow: the vertex colour as emissive x uGK; aAO = the baked crease / floor-contact shade)
 function conMat(gk) { const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .38, metalness: 0, envMapIntensity: .55 }); m.userData.noLook = true; m.userData.gi = 1;
   m.onBeforeCompile = s => { s.uniforms.uAO = CONU.uAO; s.uniforms.uGK = gk || CONU.uGK;
-    s.uniforms.uDis = CONU.uDis;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aG; attribute float aAO; varying float vG; varying float vAO; varying vec3 vWp;').replace('#include <begin_vertex>', `#include <begin_vertex>
+    s.uniforms.uDis = CONU.uDis; s.uniforms.uPL = CONU.uPL;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aG; attribute float aAO; varying float vG; varying float vAO; varying vec3 vWp; varying vec3 vWn;').replace('#include <begin_vertex>', `#include <begin_vertex>
   vG = aG; vAO = aAO; { vec4 cwp = vec4(transformed, 1.);
   #ifdef USE_INSTANCING
     cwp = instanceMatrix * cwp;
   #endif
-    vWp = (modelMatrix * cwp).xyz; }`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uAO, uGK; uniform vec4 uDis; varying float vG; varying float vAO; varying vec3 vWp;')
+    vWp = (modelMatrix * cwp).xyz; vec3 wn = objectNormal;
+  #ifdef USE_INSTANCING
+    wn = mat3(instanceMatrix) * wn;
+  #endif
+    vWn = normalize(mat3(modelMatrix) * wn); }`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uAO, uGK, uPL; uniform vec4 uDis; varying float vG; varying float vAO; varying vec3 vWp; varying vec3 vWn;')
       .replace('void main() {', 'void main() { float disE = 0.;\n' + CONDIS.replace(/DWP/g, 'vWp'))
-      .replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb *= mix(1., vAO, uAO) * (1. - vG * .75);')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+  diffuseColor.rgb *= mix(1., vAO, uAO) * (1. - vG * .75);
+  if (uPL > 0. && vG < .01) { vec3 an = abs(vWn); vec2 pp = an.x > .6 ? vWp.zy : an.y > .6 ? vWp.xz : vWp.xy; vec2 q = pp / 1.2 + .5; vec2 f = fract(q), w = fwidth(q) * 1.2 + .004;   /* PANEL LINES: faint seams + an inset line, world-space */
+    float seam = max(1. - smoothstep(0., w.x, min(f.x, 1. - f.x)), 1. - smoothstep(0., w.y, min(f.y, 1. - f.y)));
+    float ins = 1. - smoothstep(0., w.x * 1.5, abs(min(min(f.x, 1. - f.x), min(f.y, 1. - f.y)) - .1));
+    diffuseColor.rgb *= 1. - (seam * .13 + ins * .045) * uPL; }`)
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n  totalEmissiveRadiance += vColor.rgb * vG * uGK + vec3(.4, 2.2, 2.6) * disE * 2.;'); };
   m.customProgramCacheKey = () => 'construct-blk'; return m; }
 // ---- the geometry kit: every piece a chamfered box (kit cbox) or a plain box (neon), baked into the shared lists with colour / glow / AO
@@ -366,6 +375,93 @@ function conPresenceTick(dt) { const P = player, M = CON.pres, U = M.material.un
   CONP.tilt += (CONP.call * .26 - CONP.tilt) * Math.min(1, dt * 1.8); const ta = Math.atan2(dx, dz);
   CON.ring.rotation.set(CONP.tilt * Math.cos(ta), CON.ringA, -CONP.tilt * Math.sin(ta), 'YXZ'); if (CON.ringMir) CON.ringMir.rotation.copy(CON.ring.rotation);
   if (CON.beamM.material.uniforms.uBC) CON.beamM.material.uniforms.uBC.value.copy(_cpW).lerp(_cpM, CONP.call); }
+// ================================================================ THE DETAIL PASS (Colin, Dec 11: "it's very plain -- add detail the same way the game is
+// built ... keep it bright and clean"):
+//   BREAKABLES: white structures of the game's own 0.5 m BLOCKS (01 cells: real collision, rockets / melee / slam carve them, loose pieces fall, and they
+//     REBUILD themselves -- the cyan scan-in -- 6 s after the last hit): four pillars, a low wall, a stepped stack.
+//   LOOSE CUBES: low floating cubes she can stand on, KNOCK around (bump, melee, shots, blasts: 03 / 05 / 09 hooks beside the arena ball's) -- they tumble,
+//     then drift back to their spot. One instanced draw (the floating cubes' program).
+//   PARTICLE ZONES: fields of small square DATA BITS (points, no glow) that flow on their own and PART round her as she walks through (pushed by her body +
+//     her speed), then flow back. One draw for all zones; updated only near her.
+//   PANEL LINES: faint seams on every white block (the block shader, world-space; perf CONSTRUCT PANEL LINES).
+const CONL = { n: 22, list: [], k: 2.6, damp: 1.6, mesh: null };
+const CONPZ = { zones: [], N: 420, pts: null, on: CON.pz0 !== false };
+function conBreakables() { const c = CON.c, cx = i => Math.floor((c.x + i) / CELL), cz = k => Math.floor((c.z + k) / CELL), W = 0xf2f1f6, P2 = 0xdcdbe6, CY = 0xbff3ff;
+  CON.sids = []; const box = (x0, z0, w, d, h, col) => { const sid = nextSid++; CON.sids.push(sid); const i0 = cx(x0), k0 = cz(z0), K = []; recording = true;
+    try { for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) for (let k = 0; k < d; k++) { addCell(i0 + i, j, k0 + k, col(i, j, k), sid); K.push(key(i0 + i, j, k0 + k)); } } finally { recording = false; }
+    try { cullKeys(K); } catch (e) {} CON.cellN = (CON.cellN || 0) + K.length; };
+  const ring = (i, j, k) => j % 4 === 3 ? CY : (i + k + j) % 5 === 0 ? P2 : W;
+  for (const [ph, r] of [[1.35, 21], [-1.35, 21], [2.6, 21.5], [-2.6, 21.5]]) box(r * Math.sin(ph) - .75, r * Math.cos(ph) - .75, 3, 3, 8, ring);   /* four pillars, 4 m */
+  box(21.5, 13.5, 2, 12, 3, (i, j, k) => j === 2 ? CY : (k % 3 === 0 ? P2 : W));   /* a low wall, 6 m */
+  { const sid = nextSid++, K = []; CON.sids.push(sid); recording = true; try { for (let L = 0; L < 3; L++) { const s = 6 - 2 * L, o = L; for (let i = 0; i < s; i++) for (let k = 0; k < s; k++) for (let j = L * 2; j < L * 2 + 2; j++) {
+      const I = cx(-21) + o + i, Kk = cz(15.5) + o + k; addCell(I, j, Kk, j === L * 2 + 1 && (i === 0 || k === 0 || i === s - 1 || k === s - 1) ? CY : W, sid); K.push(key(I, j, Kk)); } } } finally { recording = false; } try { cullKeys(K); } catch (e) {} CON.cellN += K.length; }   /* a stepped stack */
+  try { cellsDirty(); } catch (e) {} }
+// the loose cubes: home spots in the open floor (a mid band off the routes), each a little physics body pulled back to its home
+function conLooseBuild(G, mat) { const c = CON.c, rng = conRng(31); CONL.list = [];
+  for (let t = 0; CONL.list.length < CONL.n && t < 400; t++) { const a = rng() * Math.PI * 2, r = 14 + rng() * 13, x = c.x + r * Math.sin(a), z = c.z + r * Math.cos(a), sz = .9 + rng() * .8, y = 1.2 + rng() * 3.6;
+    if (Math.abs(x - c.x) < 4 && z - c.z > 8) continue;   /* her arrival lane */
+    if (CON.boxes.some(b => Math.hypot(b.x - x, b.z - z) < Math.max(b.hx, b.hz) + 2.2)) continue; if (CONL.list.some(L => Math.hypot(L.h.x - x, L.h.z - z) < 3.2)) continue; if (Math.hypot(x - c.x, z - (c.z - 27 * CON.s)) < 12) continue;
+    const L = { h: new THREE.Vector3(x, y, z), p: new THREE.Vector3(x, y, z), v: new THREE.Vector3(), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(rng(), rng() * 6, rng())), w: new THREE.Vector3(), sz, ph: rng() * 7, box: { x, z, c: 1, s: 0, hx: sz / 2, hz: sz / 2, y0: y - sz / 2, y1: y + sz / 2, loose: 1 }, hitT: -9 };
+    CONL.list.push(L); CON.boxes.push(L.box); }
+  const m = new THREE.InstancedMesh(CON.cubes.geometry, mat, CONL.list.length); m.frustumCulled = false; G.add(m); CONL.mesh = m; conLooseTick(0); }
+const _clq = new THREE.Quaternion(), _clv = new THREE.Vector3();
+function conLooseTick(dt) { const m = CONL.mesh; if (!m) return; const t = CON.t;
+  for (let i = 0; i < CONL.list.length; i++) { const L = CONL.list[i], p = L.p, v = L.v;
+    if (dt > 0) { const bob = Math.sin(t * .8 + L.ph) * .15; _clv.copy(L.h).setY(L.h.y + bob).sub(p); v.addScaledVector(_clv, CONL.k * dt); v.multiplyScalar(Math.exp(-CONL.damp * dt)); p.addScaledVector(v, dt);
+      if (p.y < L.sz / 2) { p.y = L.sz / 2; if (v.y < 0) v.y *= -.4; }
+      const wl = L.w.length(); if (wl > 1e-4) { _clq.setFromAxisAngle(_clv.copy(L.w).divideScalar(wl), wl * dt); L.q.premultiply(_clq); L.w.multiplyScalar(Math.exp(-1.2 * dt)); } }
+    const B = L.box, h = L.sz / 2; B.x = p.x; B.z = p.z; B.y0 = p.y - h; B.y1 = p.y + h;
+    m.setMatrixAt(i, _cM.compose(p, L.q, _cS.setScalar(L.sz))); }
+  m.instanceMatrix.needsUpdate = true; }
+function conLooseKick(L, imp, spin = 1) { L.v.add(imp); L.w.x += (Math.random() - .5) * 6 * spin; L.w.y += (Math.random() - .5) * 6 * spin; L.w.z += (Math.random() - .5) * 6 * spin; L.hitT = CON.t;
+  if (imp.length() > 4) { try { sfxSet('imp_metal', Math.min(.5, imp.length() * .03), 1.3, 1.6); } catch (e) {} } }
+const _clI = new THREE.Vector3();
+function conLooseOn() { return CON && CON.on && CON.built && (CON.st === 'hall' || CON.st === 'dissolve') && CONL.list.length; }
+// 09 bullets: the impact point inside a cube = it takes the shot (a push along the bullet + a spin)
+function conShot(p, dir, dmg) { if (!conLooseOn()) return false; for (const L of CONL.list) { if (p.distanceToSquared(L.p) > (L.sz * .62) ** 2) continue; conLooseKick(L, _clI.copy(dir).multiplyScalar(2.5 + Math.min(10, (dmg || 10) * .12)), .6); return true; } return false; }
+// 09 melee: the swing's segment passes a cube = a strong knock along the swing
+function conMelee(a, b, m, push) { if (!conLooseOn()) return null; for (const L of CONL.list) { if (segDist(L.p, a, b) > L.sz * .6 + .3) continue; const k = m.hitT.get(L); if (k !== undefined && m.t - k < .25) continue; m.hitT.set(L, m.t);
+    conLooseKick(L, _clI.copy(push).setY(0).normalize().multiplyScalar(m.fin ? 16 : 11).setY(m.air ? 6 : 3.5), 1.4); return L.p.clone(); } return null; }
+// 03 blasts: every cube in reach is thrown out from it; 05 solids: rockets burst on a cube, grenades bounce off it
+function conBlast(p, R, power = 1) { if (!conLooseOn()) return; for (const L of CONL.list) { const d = L.p.distanceTo(p), reach = R * 2.4 + L.sz; if (d > reach) continue; const f = (1 - d / reach) * 18 * power;
+    conLooseKick(L, _clI.copy(L.p).sub(p).normalize().multiplyScalar(f).setY(Math.max(3, f * .4)), 1.6); } }
+function conSolid(p) { if (!conLooseOn()) return false; for (const L of CONL.list) if (p.distanceToSquared(L.p) < (L.sz * .55) ** 2) return true; return false; }
+// her body: walking / dashing into one shoves it (called by conPush when she meets a loose box from the side)
+function conLooseBump(B, nx, nz, P) { const L = CONL.list.find(q => q.box === B); if (!L) return; const sp = Math.hypot(P.vel.x, P.vel.z); if (sp < 1) return; conLooseKick(L, _clI.set(-nx, .15, -nz).multiplyScalar(sp * .9), .5); }
+// ---- the PARTICLE ZONES: data bits that flow + part round her
+function conPartBuild(G) { const c = CON.c, Z = CONPZ.zones;
+  Z.push({ x: c.x - 15.5, z: c.z - 6, r: 4.6, h: 5, flow: 'up', col: [0x3fe8ff, 0xffffff, 0x9b6bff] });   /* a slow column of motes rising (left) */
+  Z.push({ x: c.x, z: c.z + 19.5, r: 7, h: 1.6, flow: 'river', col: [0x3fe8ff, 0xff4fd2, 0xffffff], w: 2.4 });   /* a river of bits crossing her arrival lane */
+  Z.push({ x: c.x + 16, z: c.z - 4, r: 4, h: 4, flow: 'swirl', col: [0xff4fd2, 0xffd25a, 0xffffff] });   /* a swirl (right) */
+  const N = CONPZ.N * Z.length, P = new Float32Array(N * 3), C = new Float32Array(N * 3), S = new Float32Array(N), rng = conRng(91); CONPZ.v = new Float32Array(N * 3); CONPZ.home = [];
+  Z.forEach((z, zi) => { for (let n = 0; n < CONPZ.N; n++) { const i = zi * CONPZ.N + n, a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * z.r;
+      let x = z.x + r * Math.sin(a), y = .2 + rng() * z.h, zz = z.z + r * Math.cos(a); if (z.flow === 'river') { x = z.x - z.r + rng() * 2 * z.r; zz = z.z + (rng() - .5) * z.w; y = .15 + rng() * z.h; }
+      P.set([x, y, zz], i * 3); _cC.setHex(z.col[n % 3]).convertSRGBToLinear(); C.set([_cC.r, _cC.g, _cC.b], i * 3); S[i] = .07 + rng() * .09; } });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setAttribute('aS', new THREE.BufferAttribute(S, 1));
+  const m = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: { uScale: { value: 400 }, uT: CONU.uT }, vertexColors: true, transparent: true, depthWrite: false, toneMapped: false,
+    vertexShader: 'attribute float aS; uniform float uScale; varying vec3 vC; void main() { vC = color; vec4 mv = modelViewMatrix * vec4(position, 1.); gl_PointSize = clamp(aS * uScale / -mv.z, 1., 24.); gl_Position = projectionMatrix * mv; }',
+    fragmentShader: 'varying vec3 vC; void main() { vec2 q = abs(gl_PointCoord - .5); float e = max(q.x, q.y); if (e > .5) discard; gl_FragColor = vec4(vC * (1.15 - e * .5), .92 - smoothstep(.36, .5, e) * .6); }' }));   /* a little SQUARE bit, not a glow dot */
+  m.frustumCulled = false; m.renderOrder = 5; G.add(m); CONPZ.pts = m; }
+function conPartTick(dt) { const m = CONPZ.pts; if (!m || !CONPZ.on || dt <= 0) return; const P = player, pos = m.geometry.attributes.position, A = pos.array, V = CONPZ.v, t = CON.t;
+  try { renderer.getDrawingBufferSize(_cV); m.material.uniforms.uScale.value = _cV.y * .5 / Math.tan(camera.fov * Math.PI / 360); } catch (e) {}
+  let any = false; const vx = P.vel.x, vz = P.vel.z, py = P.pos.y + .9;
+  CONPZ.zones.forEach((z, zi) => { if (Math.hypot(P.pos.x - z.x, P.pos.z - z.z) > 40) return; any = true; const i0 = zi * CONPZ.N;
+    for (let n = 0; n < CONPZ.N; n++) { const i = (i0 + n) * 3; let x = A[i], y = A[i + 1], zz = A[i + 2], ux = V[i], uy = V[i + 1], uz = V[i + 2];
+      // the flow it wants
+      let fx = 0, fy = 0, fz = 0; const dx0 = x - z.x, dz0 = zz - z.z, r0 = Math.hypot(dx0, dz0) || 1;
+      if (z.flow === 'up') { fy = .55; fx = -dz0 / r0 * .25; fz = dx0 / r0 * .25; }
+      else if (z.flow === 'swirl') { fx = -dz0 / r0 * 1.6 - dx0 * .12; fz = dx0 / r0 * 1.6 - dz0 * .12; fy = Math.sin(t * .7 + n) * .25; }
+      else { fx = 1.4; fz = Math.sin(x * .6 + t) * .3; fy = Math.sin(t * 1.3 + n * .7) * .12; }
+      ux += (fx - ux) * Math.min(1, dt * 1.5); uy += (fy - uy) * Math.min(1, dt * 1.5); uz += (fz - uz) * Math.min(1, dt * 1.5);
+      // her body parts them: pushed out of a 1.7 m bubble round her, dragged along by her speed
+      const hx = x - P.pos.x, hy = (y - py) * 1.3, hz = zz - P.pos.z, d2 = hx * hx + hy * hy + hz * hz;
+      if (d2 < 2.9) { const d = Math.sqrt(d2) || .01, k = (1.7 - d) / 1.7; ux += (hx / d * 9 + vx * .7) * k * dt * 6; uy += (hy / d * 5 + .6) * k * dt * 6; uz += (hz / d * 9 + vz * .7) * k * dt * 6; }
+      x += ux * dt; y += uy * dt; zz += uz * dt;
+      // keep each in its zone (wrap the flow round)
+      if (z.flow === 'river') { if (x > z.x + z.r) x -= 2 * z.r; if (x < z.x - z.r) x += 2 * z.r; if (Math.abs(zz - z.z) > z.w) { zz = z.z + Math.sign(zz - z.z) * z.w * .98; uz *= -.3; } if (y > z.h + 1.5) uy -= dt * 3; if (y < .1) { y = .1; uy = Math.abs(uy); } }
+      else { if (y > z.h) { y = .2; } if (y < .1) { y = .1; uy = Math.abs(uy); } const dx = x - z.x, dz = zz - z.z, r = Math.hypot(dx, dz); if (r > z.r) { x = z.x + dx / r * z.r * .97; zz = z.z + dz / r * z.r * .97; ux *= -.2; uz *= -.2; } }
+      A[i] = x; A[i + 1] = y; A[i + 2] = zz; V[i] = ux; V[i + 1] = uy; V[i + 2] = uz; } });
+  if (any) pos.needsUpdate = true; }
 // ---- THE BUILD
 function conBuild() { if (CON.built) return; CON.built = true; const c = CON.c, R = CON.R, s = CON.s, G = CON.g = new THREE.Group(); G.name = 'the construct'; scene.add(G);
   const rng = conRng(77), L = [], La = [], Lt = [], PL = [], mat = conMat(), arches = [];
@@ -389,6 +485,7 @@ function conBuild() { if (CON.built) return; CON.built = true; const c = CON.c, 
         if (r < CON.ringR + 3.5 && r > CON.ringR - 3.5 && y > 15 && y < 22) continue; if (r < 4 && y < 36) continue; if (!hi && y < 13 && arches.some(A => Math.abs(Math.atan2(Math.sin(a - A.phi), Math.cos(a - A.phi))) < .3)) continue; break; }
       x = c.x + r * Math.sin(a); z = c.z + r * Math.cos(a); CON.cubeD.push({ x, y, z, sz: .6 + Math.pow(rng(), 1.6) * 1.9, ph: rng() * 7, sp: (rng() - .5) * .5, ry: rng() * 7, rx: (rng() - .5) * .3 }); }
     m.count = Math.min(N, CON.cubesN); G.add(m); conCubesTick(0); }
+  conBreakables(); conLooseBuild(G, mat); conPartBuild(G);
   // the MIRROR set (the hall drawn flipped under the floor; shares every geometry + material)
   { const M = CON.mir = new THREE.Group(); M.scale.y = -1; M.position.set(0, 0, 0); const add = o => { o.frustumCulled = false; M.add(o); return o; };
     add(new THREE.Mesh(tower.geometry, mat)); add(new THREE.Mesh(archM.geometry, mat)); CON.mirHer = add(new THREE.Group()); CON.ringMir = add(new THREE.Mesh(rg, mat)); CON.ringMir.position.copy(ring.position);
@@ -433,7 +530,7 @@ function conPush(P) { if (!CON || !conPhys() || P !== player) return; const p = 
     const px = b.hx + rad - Math.abs(lx), pz = b.hz + rad - Math.abs(lz); if (px <= 0 || pz <= 0) continue;
     const pyb = p.y + HEIGHT - b.y0; if (v.y > 0 && pyb < .45 && pyb < Math.min(px, pz)) { p.y = b.y0 - HEIGHT - .001; v.y = 0; continue; }   /* a head bump from below */
     let nx, nz, d; if (px < pz) { const sg = lx < 0 ? -1 : 1; nx = b.c * sg; nz = -b.s * sg; d = px; } else { const sg = lz < 0 ? -1 : 1; nx = b.s * sg; nz = b.c * sg; d = pz; }
-    p.x += nx * d; p.z += nz * d; const vn = v.x * nx + v.z * nz; if (vn < 0) { v.x -= nx * vn; v.z -= nz * vn; } }
+    if (b.loose) conLooseBump(b, nx, nz, P); p.x += nx * d; p.z += nz * d; const vn = v.x * nx + v.z * nz; if (vn < 0) { v.x -= nx * vn; v.z -= nz * vn; } }
   // the wall: a radial limit by height (tier faces at R / R + 1.5 / R + 3, the top cap out to R + 6.5)
   const dx = p.x - CON.c.x, dz = p.z - CON.c.z, r = Math.hypot(dx, dz), R = CON.R, lim = (p.y < 7.95 ? R : p.y < 15.95 ? R + 1.5 : p.y < 24.5 ? R + 3 : R + 6.5) - HALF;
   if (r > lim) { const nx = dx / r, nz = dz / r, ax = Math.abs(nx) >= Math.abs(nz) ? 'x' : 'z', va = v[ax];
@@ -498,7 +595,7 @@ function conTick(dt) { if (!CON || !CON.on || selecting || !model || CON.st === 
   if (!CON.built) { conBuild(); const P = player; P.pos.set(CON.c.x, 0, CON.c.z + 25 * CON.s); P.vel.set(0, 0, 0); camYaw = P.yaw = Math.PI; }
   CON.t += dt; CONU.uT.value = CON.t; const d = Math.min(dt, .1);
   if (CON.spin) { CON.ringA += CON.ringSpin * d; CON.ring.rotation.y = CON.ringA; if (CON.ringMir) CON.ringMir.rotation.y = CON.ringA; }
-  if (CON.st === 'hall') conPresenceTick(d);
+  if (CON.st === 'hall') { conPresenceTick(d); conLooseTick(d); conPartTick(d); } if (CONPZ.pts) CONPZ.pts.visible = CON.st === 'hall' && CONPZ.on;
   conCubesTick(d); conHerMirror(d); if (CON.st === 'hall') { conPadTick(d); CON.beamM.visible = CON.beam && !CON.arm; } conWarmTick(); if (CON.beamMir) CON.beamMir.visible = CON.beam;
   const P = player; if (CON.st === 'hall' && P.grounded && typeof JET !== 'undefined' && JET.fuel < JET.max) JET.fuel = JET.max;   /* the tank refills on the ground here */ }
 function conStat() { const i = renderer.info, T = o => o ? (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1) : 0;
@@ -512,6 +609,8 @@ setTimeout(() => { if (!CON.on || typeof perfRow !== 'function') return; const s
   btn(() => 'CONSTRUCT FLOOR: ' + CON.refl + (CON.refl === 'MIRROR' ? ' (hub + arches + ring + her flipped under the floor)' : CON.refl === 'PAINTED' ? ' (painted pools + env sheen, 0 passes)' : ''), () => { const L = ['PAINTED', 'MIRROR', 'OFF']; conRefl(L[(L.indexOf(CON.refl) + 1) % 3]); sv('jax.conRefl', CON.refl); });
   btn(() => 'CONSTRUCT HER REFLECTION: ' + (CON.her ? 'ON (in MIRROR: her meshes again, shared skeleton)' : 'OFF'), () => { CON.her = !CON.her; sv('jax.conHer', CON.her ? '1' : '0'); });
   btn(() => 'CONSTRUCT WALL RUN ON THE ROUND WALL: ' + (CON.wrun ? 'ON' : 'OFF'), () => { CON.wrun = !CON.wrun; sv('jax.conWrun', CON.wrun ? '1' : '0'); });
+  btn(() => 'CONSTRUCT PANEL LINES: ' + (CONU.uPL.value ? 'ON' : 'OFF'), () => { CONU.uPL.value = CONU.uPL.value ? 0 : 1; sv('jax.conPL', CONU.uPL.value ? '1' : '0'); });
+  btn(() => 'CONSTRUCT PARTICLE ZONES: ' + (CONPZ.on ? 'ON (3 zones, ' + CONPZ.N * 3 + ' bits, 1 draw)' : 'OFF'), () => { CONPZ.on = !CONPZ.on; sv('jax.conPZ', CONPZ.on ? '1' : '0'); });
   btn(() => 'CONSTRUCT RING: ' + (CON.ride ? 'RIDE (walkable, carries her)' : 'DECOR'), () => { CON.ride = !CON.ride; sv('jax.conRide', CON.ride ? '1' : '0'); });
   btn(() => 'CONSTRUCT RING SPIN: ' + (CON.spin ? 'ON (1 turn / 90 s)' : 'OFF'), () => { CON.spin = !CON.spin; sv('jax.conSpin', CON.spin ? '1' : '0'); });
   btn(() => 'CONSTRUCT CUBES: ' + CON.cubesN, () => { CON.cubesN = CON.cubesN >= 140 ? 0 : CON.cubesN >= 70 ? 140 : 70; if (CON.cubes) CON.cubes.count = CON.cubesN; sv('jax.conCubes', CON.cubesN); });
@@ -521,4 +620,4 @@ setTimeout(() => { if (!CON.on || typeof perfRow !== 'function') return; const s
   btn(() => 'CONSTRUCT EXPOSURE: x' + CON.exp.toFixed(2), () => { const L = [.85, 1, 1.15, 1.3]; CON.exp = L[(L.indexOf(CON.exp) + 1) % L.length] || 1; sv('jax.conExp', CON.exp); });
   btn(() => 'CONSTRUCT NEON: x' + (CONU.uGK.value / 4.6).toFixed(2), () => { const L = [.6, 1, 1.4]; const k = CONU.uGK.value / 4.6; CONU.uGK.value = 4.6 * (L[(L.findIndex(v => Math.abs(v - k) < .01) + 1) % 3]); });
   btn(() => 'CONSTRUCT HALL SIZE: ' + Math.round(CON.R * 2) + ' m (reloads)', () => { sv('jax.conBig', CON.R > 40 ? '0' : '1'); try { navGo(location.href); } catch (e) { location.reload(); } }); }, 0);
-setTimeout(() => { if (window.JAX) window.JAX.construct = { CON, stat: conStat, refl: conRefl, call: () => CONP, go: id => conGo(CON_DEST.find(D => D.id === (id || 'story')), CON.gateC), arm: id => conArm(id), pads: () => CON.pads.map(p => ({ id: p.D.id, x: p.x - CON.c.x, z: p.z - CON.c.z, down: +p.down.toFixed(2), warm: p.warm && { done: p.warm.done, ms: Math.round(p.warm.ms), total: Math.round(p.warm.total || 0) } })), setYaw: y => { camYaw = y; }, cam: (...a) => { CON.camOv = a.length ? a : null; }, tp: (x, y, z, yaw) => { const P = player; P.pos.set(CON.c.x + x, y, CON.c.z + z); P.vel.set(0, 0, 0); if (yaw !== undefined) camYaw = P.yaw = yaw; } }; }, 0);
+setTimeout(() => { if (window.JAX) window.JAX.construct = { CON, stat: conStat, refl: conRefl, loose: () => CONL.list.map(L => ({ p: L.p.toArray().map(v => +v.toFixed(2)), h: L.h.toArray().map(v => +v.toFixed(2)), v: +L.v.length().toFixed(2) })), cells: () => CON.cellN, cellsLive: () => (CON.sids || []).reduce((n, sid) => n + ((structs.get(sid) || { size: 0 }).size), 0), boom: (x, y, z, R) => explode(new THREE.Vector3(CON.c.x + x, y, CON.c.z + z), R || 2.3), call: () => CONP, go: id => conGo(CON_DEST.find(D => D.id === (id || 'story')), CON.gateC), arm: id => conArm(id), pads: () => CON.pads.map(p => ({ id: p.D.id, x: p.x - CON.c.x, z: p.z - CON.c.z, down: +p.down.toFixed(2), warm: p.warm && { done: p.warm.done, ms: Math.round(p.warm.ms), total: Math.round(p.warm.total || 0) } })), setYaw: y => { camYaw = y; }, cam: (...a) => { CON.camOv = a.length ? a : null; }, tp: (x, y, z, yaw) => { const P = player; P.pos.set(CON.c.x + x, y, CON.c.z + z); P.vel.set(0, 0, 0); if (yaw !== undefined) camYaw = P.yaw = yaw; } }; }, 0);
