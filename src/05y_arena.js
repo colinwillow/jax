@@ -543,8 +543,18 @@ setTimeout(() => { if (!ARN.on) return; const b = document.createElement('button
   setInterval(() => { b.style.display = selecting ? 'none' : ''; }, 300); }, 0);
 // (Colin, 1588: "the camera goes INTO THE WALL while riding") the camera is kept a margin INSIDE the bowl's surface (the arena SDF), on the wall ride and the blades
 function arnCamClamp(c) { if (!ARN || !ARN.on || !ARN.built) return; if (Math.abs(c.x - ARN.c.x) > ARN.ax + ARN.gd + 6 || Math.abs(c.z - ARN.c.z) > ARN.az + 6) return;
-  const m = 1.2; for (let i = 0; i < 3; i++) { const s = arnSDF(c.x, c.y, c.z); if (s < -m) break; const g = arnGrad(c.x, c.y, c.z); c.addScaledVector(g, -(s + m)); }
+  const m = 1.2 + 2.3 * (player && player.wallK || 0); /* (3.5 m off the surface while the wall camera holds) */ for (let i = 0; i < 3; i++) { const s = arnSDF(c.x, c.y, c.z); if (s < -m) break; const g = arnGrad(c.x, c.y, c.z); c.addScaledVector(g, -(s + m)); }
   if (c.y > ARN.H - 1) c.y = ARN.H - 1; }
+// (Colin on 1602: "skate up a wall, the camera goes flush with the wall ... looking through the wall, she's not really in frame") THE WALL CAMERA: while she rides a
+// steep surface (the wall ride or the blades; her body's up from rideTilt's eased tilt), the camera moves to a spot OFF the wall along its normal (4.5 m, toward the
+// bowl's centre, a little above her) and looks AT her -- blended in / out by how steep the surface is (eased), kept inside the bowl, the ball cam keeping priority
+function arnWallCam(c, P, dt) { if (!ARN || !ARN.on || !ARN.built) return; const T = RIDE.tq, on = (P.ride || (P.sk && P.sk.gnd)) && T; const N = _rdN.set(0, 1, 0); if (on) N.applyQuaternion(T);
+  /* in the AIR off a wall (the vert at the top, a fall along it): held, on the last wall's normal, while she is up high and near a wall */
+  const airWall = !on && P.wallN && !P.grounded && P.pos.y > 2.5 && arnSDF(P.pos.x, P.pos.y, P.pos.z) > -4;
+  const want = on ? Math.min(1, Math.max(0, (.75 - N.y) / .45)) : airWall ? 1 : 0, bc = typeof BCAM !== 'undefined' ? BCAM.k : 0; P.wallK = damp(P.wallK || 0, want * (1 - bc), want > (P.wallK || 0) ? 3.5 : 2.2, dt);
+  if (P.wallK < .002) return; if (on) { P.wallN = (P.wallN || new THREE.Vector3()).copy(N); }
+  const n = P.wallN || N, t = _rdT.copy(P.pos).addScaledVector(n, 4.5).add(_rdU.set(0, 1.4, 0)); c.lerp(t, P.wallK); }
+function arnWallLook(L, P) { if (!(P.wallK > .002)) return; L.lerp(_rdO.set(P.pos.x, P.pos.y + .9, P.pos.z), P.wallK); }
 function arnPerf() { if (!ARN || !ARN.on) return ''; const P = player; return `<br>ARENA: ${typeof BLADES !== 'undefined' && bladesOn() ? 'BLADES ' + (P.sk ? (P.sk.gnd ? 'rolling ' + P.vel.length().toFixed(1) + ' m/s' : 'air') : '-') + ' · boost ' + Math.round(BOOST2.fuel) : 'WALL RIDE ' + (RIDE.on ? (P.ride ? 'riding ' + P.vel.length().toFixed(1) + ' m/s' : RIDE.why || '-') : 'OFF')}`; }
 // ---- debug + perf
 setTimeout(() => { if (window.JAX) window.JAX.arena = { ARN, goal: s => arnGoal(s), goals: () => ARN.GOALS, goalIn: arnGoalIn, kick: (x, y, z) => arnKick(new THREE.Vector3(x, y, z), true), blast: (x, y, z, R = 3) => arnBlast(new THREE.Vector3(x, y, z), R, 1),
