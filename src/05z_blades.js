@@ -55,7 +55,7 @@ function skcAttach(rec) { return skcSrc().then(D => { if (!D || !rec.restLocal |
 var BLADES = { want: (() => { try { return localStorage.getItem('jax.arenablades') !== '0'; } catch (e) { return true; } })(),
   g: 20, roll: .04, coast: .12, coastAfter: 1.2, grip: 7, gripA: 40, turn: 10, turnV: 3.3, turnRef: 14, turnBrake: .09, pushV: 7.4, softAt: .45, hardAt: .85, softK: .8, hardK: 1.45,
   softP: 1.1, hardP: .62, hardFade: 20, taper: .86, pushMax: 27, pushFast: .52, pushDur: 1.05, pushEase: 15, strokeDur: .34, plant: .30, grace: .45, ahead: .2,
-  back: -.35, brake: 20, fakieAt: 1.2, swivRate: 6, armsFree: (() => { try { return localStorage.getItem('jax.skarms') !== 'GUN'; } catch (e) { return true; } })(), airRot: (() => { try { return localStorage.getItem('jax.skair') !== 'DRIFT'; } catch (e) { return true; } })(), airPitch: 4.2, airYaw: 3.4, uprightD: 12, uprightT: .42, uprightRate: 10, carve: (() => { try { return localStorage.getItem('jax.skcarve') === 'SKID' ? 0 : 1.05; } catch (e) { return 1.05; } })(), creep: 1, creepV: 2.5, restV: .45, restG: 1.4, brakeHold: 4.2, pumpAt: .22, pump: 9, leave: .6, vertAt: .423, vertIn: .6,
+  back: -.35, brake: 20, fakieAt: 1.2, swivRate: 6, sprintHeld: false, sprintAt: .12, sprintPush: 1.45, sprintMax: 1.35, armsFree: (() => { try { return localStorage.getItem('jax.skarms') !== 'GUN'; } catch (e) { return true; } })(), airRot: (() => { try { return localStorage.getItem('jax.skair') !== 'DRIFT'; } catch (e) { return true; } })(), airPitch: 4.2, airYaw: 3.4, uprightD: 12, uprightT: .42, uprightRate: 10, carve: (() => { try { return localStorage.getItem('jax.skcarve') === 'SKID' ? 0 : 1.05; } catch (e) { return 1.05; } })(), creep: 1, creepV: 2.5, restV: .45, restG: 1.4, brakeHold: 4.2, pumpAt: .22, pump: 9, leave: .6, vertAt: .423, vertIn: .6,
   wallMin: 3, strafeFwd: 12, strafeBack: 9, strafeSide: 8, strafeAcc: 12, strafeGrip: .6, jump: 12.5, aimRate: 14, airAcc: 11, airMax: 8, landOk: 55, landMinV: 2, landYaw: 7, faceRate: 32, max: 42, dead: .14, curve: 1.35,
   cam: { auto: (() => { try { return localStorage.getItem('jax.skcamauto') === '1'; } catch (e) { return false; } })(), follow: 2.6, followAir: .5, idle: .55, distV: .17, boost: .7, fov: 11, fovBoost: 9, rush0: 8, rushSpan: 14, steerRe: .5 } };
 const BOOST2 = { fuel: 33, use: 33, acc: 20, cap: 34, small: 12, big: 100, smallT: 4, bigT: 10, pads: [], mesh: null, held: false, on: false, fx: 0 };
@@ -74,11 +74,12 @@ function bladeStep(P, dt, wish0) { if (!bladesOn() || P !== player) { if (P.sk) 
     drive: 0, air: 0, drift: 0, steer: 0, st: 0, stance: 1, braked: 0, thumbGo: false, vertTurn: 0, steerAz: camYaw, thA: null, camIdle: 9, azV: 0, dist: 0, rush: 0, boostK: 0, lastLand: 0 });
   const p = P.pos, v = S.v; S.st += dt;
   // THE STICK: his dead zone + curve; the STEER-FRAME LATCH (a held thumb keeps its world direction while the camera swings)
-  const raw = Math.min(1, wish0.length()), held = raw > 1e-3, mag = held ? Math.pow(Math.min(1, Math.max(0, (raw - B.dead) / (1 - B.dead))), B.curve) : 0;
+  const raw = Math.min(1, wish0.length()), held = raw > 1e-3; let mag = held ? Math.pow(Math.min(1, Math.max(0, (raw - B.dead) / (1 - B.dead))), B.curve) : 0;
   if (!held) { S.steerAz = camYaw; S.thA = null; }
   else { const a = zbWrap(Math.atan2(wish0.x, wish0.z) - camYaw); if (S.thA != null) S.steerAz += zbWrap(camYaw - S.steerAz) * Math.min(1, Math.abs(zbWrap(a - S.thA)) / B.cam.steerRe); S.thA = a; }
   _zbStk.copy(wish0).multiplyScalar(held ? mag / raw : 0); if (S.gnd) { S.bqG = true; S.landK = 0; }   /* (AIR ROTATE: the raw thumb, camera-relative; on the ground the air frame is re-taken at the next take-off) */
   const wish = _zbW.copy(wish0); if (held) { const d = S.steerAz - camYaw, c = Math.cos(d), s = Math.sin(d); wish.set(wish0.x * c + wish0.z * s, 0, -wish0.x * s + wish0.z * c).normalize(); } else wish.set(0, 0, 0);
+  if (B.sprintHeld && S.gnd && mag < .1) { wish.copy(S.H).multiplyScalar(S.stance).setY(0); if (wish.lengthSq() > 1e-4) { wish.normalize(); mag = 1; } }   /* (1629) SPRINT with the left stick idle: she sprints along her nose */
   // a JUMP from 10 this frame (it set her vel.y): his popDir, ADDED
   if (S.gnd && P.jumps > 0) { bladeN(p, _zbN); _zbS.copy(v).addScaledVector(_zbN, -v.dot(_zbN)); const k = _zbS.lengthSq() > 1e-4 ? Math.min(1, Math.max(0, _zbS.normalize().y)) : 0;
     _zbG.copy(_zbS).multiplyScalar(k).addScaledVector(_zbY, 1 - k).normalize(); v.addScaledVector(_zbG, B.jump); S.gnd = false; S.air = 0; S.drift = 0; S.aimArm = mag > .1; p.addScaledVector(_zbN, .05); }
@@ -136,7 +137,7 @@ function bladeGround(P, S, dt, wish, mag, boosting) { const B = BLADES, p = P.po
   const rel = lead > 0 ? ang : zbWrap(ang - Math.PI), fwdR = Math.cos(rel) * mag, back = mag > 0 && fwdR < B.back;
   if (!back) S.braked = 0; braking = back && (Math.abs(along) > .55 || S.braked); if (braking) S.braked = 1;
   go = mag > 0 && fwdR > B.ahead; S.thumbGo = go && !braking;
-  S.drive += ((go ? zbSm(B.softAt, B.hardAt, mag) : 0) - S.drive) * (1 - Math.pow(.5, dt / .12));
+  S.drive += ((go ? (B.sprintHeld ? 1 : zbSm(B.softAt, B.hardAt, mag)) : 0) - S.drive) * (1 - Math.pow(.5, dt / .12));   /* (1629 SPRINT: his hard stride) */
   // STEER (not braking): toward the thumb, read against the leading end; the CARVE limits how fast the velocity may follow
   let turned = 0; if (!braking && mag > 0 && Math.abs(rel) > 1e-4) { const r0 = B.turn + (B.turnV - B.turn) * Math.min(1, spd / B.turnRef), rate = B.carve && spd > 2 ? Math.min(r0, B.carve * B.gripA / spd) : r0; /* (Colin's 'boat' turns, measured 1621: at 18 m/s her nose turned 3.3 rad/s but the grip lets the velocity follow only 40/18 = 2.2, so the body swung up to 180 deg off her travel, skidding round a pivot -- CARVE caps the nose at what the wheels can follow: she leans INTO a line, the nose stays on the travel) */ turned = Math.max(-rate * dt, Math.min(rate * dt, rel)); }
   S.steer = turned / dt; if (turned) { _zbQ.setFromAxisAngle(nrm, turned); S.H.applyQuaternion(_zbQ); }
@@ -146,8 +147,9 @@ function bladeGround(P, S, dt, wish, mag, boosting) { const B = BLADES, p = P.po
   // THE STROKE: a half-sine shove each period, the phase crossing the plant (a warm re-press continues the cycle)
   { const dv = S.drive, hf = Math.max(0, Math.min(1, 1 - spd / B.hardFade)), kP = B.softP + ((1 + (B.hardP - 1) * hf) - B.softP) * dv, kV = B.softK + ((1 + (B.hardK - 1) * hf) - B.softK) * dv;
     S.period = (B.pushFast + (B.pushDur - B.pushFast) * Math.min(1, spd / B.pushEase)) * kP;
-    const shove = () => { S.shoveDir = lead; S.shoveV = B.pushV * kV * Math.max(0, 1 - B.taper * spd / B.pushMax); S.shoveDur = Math.min(B.strokeDur, S.period * (dv > .01 ? .95 : .7)); S.shoveT = S.shoveDur; };
-    const pushing = !braking && !S.braked && go && along * lead < B.pushMax;
+    const spK = B.sprintHeld ? B.sprintPush : 1, pMax = B.pushMax * (B.sprintHeld ? B.sprintMax : 1);   /* (1629 SPRINT: a bigger shove, a higher top push speed) */
+    const shove = () => { S.shoveDir = lead; S.shoveV = B.pushV * spK * kV * Math.max(0, 1 - B.taper * spd / pMax); S.shoveDur = Math.min(B.strokeDur, S.period * (dv > .01 ? .95 : .7)); S.shoveT = S.shoveDur; };
+    const pushing = !braking && !S.braked && go && along * lead < pMax;
     if (pushing) { if (!S.wasPush) { const warm = S.pushOff < B.grace && S.pushT > 0; if (!warm) { S.pushT = B.plant; shove(); } }
       else { const pr = S.pushT; S.pushT += dt / Math.max(.2, S.period); if (pr < B.plant && S.pushT >= B.plant) shove(); if (S.pushT >= 1) { S.pushT -= 1; if (S.pushT >= B.plant) shove(); } }
       S.pushOff = 0; } else S.pushOff += dt;
