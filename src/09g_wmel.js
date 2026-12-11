@@ -59,8 +59,12 @@ function wfxGet(kind, col) { const L = WFX.pool[kind] || (WFX.pool[kind] = []); 
   o.material.color.set(col).multiplyScalar(1.6); o.userData.live = true; o.visible = true; return o; }
 function wfxLive(o, T, grow = 1, op = .85) { o.userData.t = 0; o.userData.T = T; o.userData.grow = grow; o.userData.op = op; o.userData.s0 = o.scale.x; o.material.opacity = op; WMEL.live.push(o); }
 function wmelFx(R, m) { const P = player, h = m.h, f = new THREE.Vector3(Math.sin(h), 0, Math.cos(h)), c = new THREE.Vector3(P.pos.x, P.pos.y + 1.15, P.pos.z), t = R.tint;
-  if (R.style === 'slash') { if (SWRIB.mode !== 'ribbon') for (let i = 0; i < 2; i++) { /* (1580) MELEE SWIPE: RIBBON = the traced arc instead (below) */ const o = wfxGet('crescent', t[i]); o.position.copy(c).addScaledVector(f, .25); o.rotation.set(-Math.PI / 2 + (m.side > 0 ? .22 : -.22), 0, 0);
-      o.rotateZ(h - Math.PI / 2 - 1.2); o.scale.setScalar((i ? 1.06 : .96) * R.reach / 2.1); wfxLive(o, .2 + i * .05, 1.12, i ? .5 : .85); } }
+  if (R.style === 'slash') { if (SWRIB.mode === 'plane') { swPlaneSprite(R, m); return; } const PL = swPlane(c);
+    if (SWRIB.mode !== 'ribbon') for (let i = 0; i < 2; i++) { /* (1580) MELEE SWIPE: RIBBON = the traced arc instead (below) */ const o = wfxGet('crescent', t[i]);
+      if (PL) { /* (1619, his: 'they don't line up'): IN THE BLADE'S SWING PLANE, centred on her, the arc trailing the blade (X = its motion, Y = out to the tip; a mirrored swing mirrors itself) */
+        o.position.copy(c); o.quaternion.setFromRotationMatrix(_splM.makeBasis(PL.bx, PL.by, PL.bz)); o.rotateZ(Math.PI / 2 - .35); o.scale.setScalar((i ? 1.06 : .96) * PL.r / 1.1); }
+      else { o.position.copy(c).addScaledVector(f, .25); o.rotation.set(-Math.PI / 2 + (m.side > 0 ? .22 : -.22), 0, 0); o.rotateZ(h - Math.PI / 2 - 1.2); o.scale.setScalar((i ? 1.06 : .96) * R.reach / 2.1); }
+      wfxLive(o, .2 + i * .05, 1.12, i ? .5 : .85); } }
   else if (R.style === 'thrust') { const o = wfxGet('line', t[0]); o.position.copy(c).addScaledVector(f, 1.6); o.rotation.set(Math.PI / 2, 0, -h); o.scale.setScalar(1); wfxLive(o, .14, 1.25, .9); }
   else if (R.style === 'lash') { const o = wfxGet('streak', t[0]); o.position.copy(c); o.rotation.set(-Math.PI / 2, 0, 0); o.rotateZ(h - Math.PI / 2 - .95); o.scale.setScalar(1); wfxLive(o, .16, 1.1, .9);
     const tip = c.clone().addScaledVector(f, R.reach); for (let q = 0; q < 8; q++) spark(tip.clone(), new THREE.Vector3(rand(-3, 3), rand(0, 3), rand(-3, 3)), rand(.15, .25), rand(.06, .1), 8 + (q % 4), [2.4, .8, 1.8], { drag: 3 }); try { sfxSet('whoosh', .45, 1.5, 1.7); } catch (e) {} }
@@ -117,7 +121,7 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
 //    that PANS along u (the swipe flows with the sword), x the TAIL FADE (0 at the start, blended in toward the blade), the weapon's tint pair (row.tint).
 //  * One mesh, always in the scene with an empty draw range (the loader's warm-up compiles its one program; nothing draws when idle). Max ~160 tris, 1 draw.
 // Perf PLAYER & MOVES: MELEE SWIPE: SPRITE / RIBBON / BOTH (jax.swipe, default RIBBON). Smash / thrust / lash keep their sprites.
-const SWRIB = { mode: (() => { try { const v = localStorage.getItem('jax.swipe'); return v === 'sprite' || v === 'both' ? v : 'ribbon'; } catch (e) { return 'ribbon'; } })(), N: 28, SUB: 3, life: .2, k: .85,
+const SWRIB = { mode: (() => { try { const v = localStorage.getItem('jax.swipe'); return v === 'sprite' || v === 'both' || v === 'plane' ? v : 'ribbon'; } catch (e) { return 'ribbon'; } })(), N: 28, SUB: 3, life: .2, k: .85,
   s: [], w: 0, n: 0, tint: null };
 for (let i = 0; i < SWRIB.N; i++) SWRIB.s.push({ t: 0, a: new THREE.Vector3(), b: new THREE.Vector3() });
 { const C = (SWRIB.N - 1) * SWRIB.SUB + 1, pos = new Float32Array(C * 2 * 3), uv = new Float32Array(C * 2 * 2), idx = [];
@@ -146,12 +150,12 @@ function swCR(p0, p1, p2, p3, t, o) { const t2 = t * t, t3 = t2 * t; return o.se
   .5 * (2 * p1.y + (-p0.y + p2.y) * t + (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 + (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3),
   .5 * (2 * p1.z + (-p0.z + p2.z) * t + (2 * p0.z - 5 * p1.z + 4 * p2.z - p3.z) * t2 + (-p0.z + 3 * p1.z - 3 * p2.z + p3.z) * t3)); }
 function swRibTick() { const P = player, R = wmelRow(), G = SWRIB.mesh.geometry; SWRIB.mat.uniforms.uT.value = clock;
-  const sw = (P.mwp || (P.mel && P.mel.kat)) && SWRIB.mode !== 'sprite' && R.style === 'slash' && !selecting, pts = sw ? bladePts() : null;
+  const sw = (P.mwp || (P.mel && P.mel.kat)) && R.style === 'slash' && !selecting, pts = sw ? bladePts() : null; /* (1619) traced in every mode: the SPRITE / SPRITE PLANE orient by it too */
   if (pts) { if (SWRIB.tint !== R.tint) { SWRIB.tint = R.tint; SWRIB.mat.uniforms.uC1.value.set(R.tint[0]); SWRIB.mat.uniforms.uC2.value.set(R.tint[1]); }
     pts.T.getWorldPosition(_swrA); (pts.B || pts.M).getWorldPosition(_swrB);
     const S = SWRIB.s[SWRIB.w]; S.t = clock; S.a.copy(_swrA); S.b.copy(_swrA).lerp(_swrB, SWRIB.k); /* the tip, and 85% of the way toward the hilt */ SWRIB.w = (SWRIB.w + 1) % SWRIB.N; SWRIB.n = Math.min(SWRIB.N, SWRIB.n + 1); }
   while (SWRIB.n && clock - SWRIB.s[(SWRIB.w - SWRIB.n + SWRIB.N) % SWRIB.N].t > SWRIB.life) SWRIB.n--;                 /* the oldest age out */
-  const k = SWRIB.n; if (k < 2) { G.setDrawRange(0, 0); return; }
+  const k = SWRIB.n; if (k < 2 || SWRIB.mode === 'sprite' || SWRIB.mode === 'plane') { G.setDrawRange(0, 0); return; }
   const at = i => SWRIB.s[(SWRIB.w - k + Math.max(0, Math.min(k - 1, i)) + SWRIB.N) % SWRIB.N], pa = G.attributes.position.array, ua = G.attributes.aUV.array; let c = 0;
   for (let i = 0; i < k - 1; i++) { const s0 = at(i - 1), s1 = at(i), s2 = at(i + 1), s3 = at(i + 2);
     for (let j = 0; j < (i === k - 2 ? SWRIB.SUB + 1 : SWRIB.SUB); j++) { const t = j / SWRIB.SUB, age = clock - (s1.t + (s2.t - s1.t) * t), u = Math.max(0, 1 - age / SWRIB.life);
@@ -159,5 +163,22 @@ function swRibTick() { const P = player, R = wmelRow(), G = SWRIB.mesh.geometry;
       pa.set([_swrP.x, _swrP.y, _swrP.z, _swrQ.x, _swrQ.y, _swrQ.z], c * 6); ua.set([u, 0, u, 1], c * 4); c++; } }
   G.attributes.position.needsUpdate = true; G.attributes.aUV.needsUpdate = true; G.setDrawRange(0, (c - 1) * 6); }
 update = (up => function (dt) { const r = up.apply(this, arguments); try { swRibTick(); } catch (e) {} return r; })(update);
-setTimeout(() => { if (window.JAX && window.JAX.wmel) window.JAX.wmel.RIB = SWRIB; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), M = { sprite: 'SPRITE (the crescent smears)', ribbon: 'RIBBON (the traced blade arc)', both: 'BOTH' }, lb = () => b.textContent = 'MELEE SWIPE: ' + M[SWRIB.mode]; lb();
-  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SWRIB.mode = { sprite: 'ribbon', ribbon: 'both', both: 'sprite' }[SWRIB.mode]; lb(); try { localStorage.setItem('jax.swipe', SWRIB.mode); } catch (er) {} }); perfRow('PLAYER & MOVES', b); }, 0);
+setTimeout(() => { if (window.JAX && window.JAX.wmel) window.JAX.wmel.RIB = SWRIB; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), M = { sprite: 'SPRITE (crescents, aligned to the blade)', plane: 'SPRITE PLANE (the painted swipe in the swing plane)', ribbon: 'RIBBON (the traced blade arc)', both: 'BOTH (ribbon + crescents)' }, lb = () => b.textContent = 'MELEE SWIPE: ' + M[SWRIB.mode]; lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SWRIB.mode = { sprite: 'plane', plane: 'ribbon', ribbon: 'both', both: 'sprite' }[SWRIB.mode]; lb(); try { localStorage.setItem('jax.swipe', SWRIB.mode); } catch (er) {} }); perfRow('PLAYER & MOVES', b); }, 0);
+// ---------------------------------------------------------------- (1619) THE SWING PLANE + SPRITE PLANE (Colin: "I really like the sprites, but they could align better... sometimes
+// they turn and go weird directions and don't line up. I'd be curious what it looks like if we did the sprite ones NOT on a sphere for the melee, but on a PLANE in the
+// direction of the attack"). WHY they went off: the weapon crescents sat at a FIXED horizontal tilt round her heading (never the blade's real path: the full-body katana
+// swings go overhead, diagonal, spin), and the unarmed 'bill' cards re-chose their mirror every frame from the travel's on-screen direction (fixed in 09b: once per card).
+// swPlane(c): from the blade-tip trace (SWRIB, recorded in every mode now): X = the tip's motion over the last ~.06 s, Y = out from her chest c to the tip (made square to
+// X), Z = their normal; r = the tip's distance. SPRITE PLANE: the painted swipe sheet (09b smSwipe: his V3 flipbook, a side-drawn crescent travelling +X) on a card IN
+// that plane, following the blade every frame until the swing ends, its peak frame on the cut; mirrored per swing by construction (X follows the blade).
+const _splM = new THREE.Matrix4(), _splX = new THREE.Vector3(), _splY = new THREE.Vector3(), _splZ = new THREE.Vector3(), _splC = new THREE.Vector3();
+function swPlane(c) { const k = SWRIB.n; if (k < 2) return null; const at = i => SWRIB.s[(SWRIB.w - k + i + SWRIB.N) % SWRIB.N], a = at(k - 1);
+  let j = k - 2; while (j > 0 && a.t - at(j).t < .06) j--; const b = at(j);
+  _splX.subVectors(a.a, b.a); if (_splX.lengthSq() < 1e-6) return null; _splX.normalize(); _splY.subVectors(a.a, c); const r = _splY.length(); if (r < .2) return null;
+  _splY.addScaledVector(_splX, -_splY.dot(_splX)); if (_splY.lengthSq() < 1e-6) return null; _splY.normalize(); _splZ.crossVectors(_splX, _splY).normalize();
+  return { bx: _splX, by: _splY, bz: _splZ, r, tip: a.a }; }
+function swPlaneSprite(R, m) { if (typeof smashSheet !== 'function') return; const sn = smSwipe(), S = SMSHEET[sn]; if (!S || !S.ok) return; const P = player, dur = (m.dur || .4) * .7;
+  smashSheet(sn, P.pos, { fps: clamp(((S.peak || 6) + .5) / Math.max(.12, dur * .55), 14, 60), mode: 'plane', size: R.reach * .85, /* its peak (the full crescent) at mid-swing */ follow: C => { const P = player, live = P.mwp || (P.mel && P.mel.kat);
+    const c = _splC.set(P.pos.x, P.pos.y + 1.15, P.pos.z), PL = swPlane(c); if (!PL) return !!live; C.bx = (C.bx || new THREE.Vector3()).copy(PL.bx); C.by = (C.by || new THREE.Vector3()).copy(PL.by);
+    C.p.copy(c).addScaledVector(PL.by, PL.r * .72).addScaledVector(PL.bx, -C.k * .18); return !!live; } }); }

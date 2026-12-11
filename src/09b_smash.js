@@ -282,10 +282,13 @@ function smHit() { return SMSTY.sheets === 'V3' ? 'hit3' : 'hit'; }
 function smashSheet(name, at, o = {}) { const S = SMSHEET[name]; if (!S || !S.ok) return null;
   const C = smCards.filter(c => c.S === S).reduce((a, b) => (b.m.visible ? b.t : 99) > (a.m.visible ? a.t : 99) ? b : a); /* a free card, else the oldest */
   C.t = -(o.delay > 0 ? o.delay : 0); C.n = S.frames; C.fps = o.fps || S.fps || 30; C.p.copy(at); C.k = (o.size || S.size) * SMSTY.size; C.flip = o.flip ? -1 : 1; C.mode = o.mode || S.mode || 'bill'; C.side = o.side || 1;
-  C.follow = o.follow || null; if (o.dir) C.fw.copy(o.dir).normalize(); if (C.follow) C.follow(C); C.m.visible = true; smCardPose(C); return C; }
+  C.follow = o.follow || null; C.mir = null; if (o.dir) C.fw.copy(o.dir).normalize(); if (C.follow) C.follow(C); C.m.visible = true; smCardPose(C); return C; }
 function smCardPose(C) { smCardPose0(C); smCardLayer(C); }
 function smCardPose0(C) { const m = C.m, up = gravDir(_smUp.set(0, 1, 0)), fw = C.fw;
-  if (C.mode === 'bill') { const d = _smA.copy(fw).transformDirection(camera.matrixWorldInverse); let a = Math.atan2(d.y, d.x), fl = C.flip; if (d.x < 0) { a += Math.PI; fl = -fl; }
+  if (C.mode === 'plane') { if (!C.bx) { m.position.copy(C.p); m.scale.setScalar(1e-4); return; } m.position.copy(C.p); m.quaternion.setFromRotationMatrix(_smM.makeBasis(C.bx, C.by, _smZ.crossVectors(C.bx, C.by).normalize())); m.scale.set(C.k * C.flip, C.k * C.S.asp, 1); return; } /* (1619) SPRITE PLANE: in the blade's swing plane (09g: C.bx = the blade's motion, C.by = out from her) */
+  if (C.mode === 'bill') { const d = _smA.copy(fw).transformDirection(camera.matrixWorldInverse); let a = Math.atan2(d.y, d.x), fl = C.flip;
+    if (C.mir == null) C.mir = d.x < 0 ? -1 : 1; /* (1619, his: 'they turn and go weird directions'): the mirror is decided ONCE when the card starts -- it flipped mid-play whenever her travel crossed the screen's vertical */
+    if (C.mir < 0) { a += Math.PI; fl = -fl; }
     m.position.copy(C.p); m.quaternion.copy(camera.quaternion); m.rotateZ(a); m.scale.set(C.k * fl, C.k * C.S.asp, 1); return; }
   if (C.mode === 'yaw') { _smZ.copy(camera.position).sub(C.p).addScaledVector(up, -_smB.copy(camera.position).sub(C.p).dot(up)); if (_smZ.lengthSq() < 1e-6) _smZ.copy(fw).negate(); _smZ.normalize();
     _smY.copy(up).multiplyScalar(Math.cos(SMSTY.tilt)).addScaledVector(_smZ, -Math.sin(SMSTY.tilt)); _smX.crossVectors(_smY, _smZ).normalize(); _smZ.crossVectors(_smX, _smY);
@@ -301,7 +304,7 @@ function smashCards(rdt) { for (const C of smCards) { if (!C.m.visible) continue
   if (C.t < 0) { C.m.material.uniforms.uA.value = 0; smCardPose(C); continue; }
   const f = Math.floor(C.t * C.fps); if (f >= C.n) { C.m.visible = false; continue; }
   const D = C.S.dim; C.m.material.uniforms.uFrame.value = f; C.m.material.uniforms.uA.value = D && f >= D[0] && f <= D[1] ? D[2] : 1; smCardPose(C); } }
-function smCardLayer(C) { const m = C.m, mt = m.material, behind = SMSTY.layer === 'BEHIND', hit = !!C.S.hit;
+function smCardLayer(C) { const m = C.m, mt = m.material, behind = SMSTY.layer === 'BEHIND' && C.mode !== 'plane' /* (1619) a swing-plane card is IN the swing: not pushed behind her */, hit = !!C.S.hit;
   if (behind && !hit) m.position.addScaledVector(camera.getWorldDirection(_smA), SMSTY.back);
   const dt = behind && !hit; if (mt.depthTest !== dt || mt.stencilWrite !== behind) { mt.depthTest = dt; mt.stencilWrite = behind; mt.stencilRef = 1; mt.stencilFunc = THREE.NotEqualStencilFunc;
     mt.stencilFail = mt.stencilZFail = mt.stencilZPass = THREE.KeepStencilOp; mt.needsUpdate = true; } }
