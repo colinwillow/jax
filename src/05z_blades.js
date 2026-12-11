@@ -56,7 +56,7 @@ var BLADES = { want: (() => { try { return localStorage.getItem('jax.arenablades
   g: 20, roll: .04, coast: .12, coastAfter: 1.2, grip: 7, gripA: 40, turn: 10, turnV: 3.3, turnRef: 14, turnBrake: .09, pushV: 7.4, softAt: .45, hardAt: .85, softK: .8, hardK: 1.45,
   softP: 1.1, hardP: .62, hardFade: 20, taper: .86, pushMax: 27, pushFast: .52, pushDur: 1.05, pushEase: 15, strokeDur: .34, plant: .30, grace: .45, ahead: .2,
   back: -.35, brake: 20, fakieAt: 1.2, creep: 1, creepV: 2.5, restV: .45, restG: 1.4, brakeHold: 4.2, pumpAt: .22, pump: 9, leave: .6, vertAt: .423, vertIn: .6,
-  wallMin: 3, jump: 12.5, aimRate: 14, airAcc: 11, airMax: 8, landOk: 55, landMinV: 2, landYaw: 7, faceRate: 32, max: 42, dead: .14, curve: 1.35,
+  wallMin: 3, strafeFwd: 12, strafeBack: 9, strafeSide: 8, strafeAcc: 12, strafeGrip: .6, jump: 12.5, aimRate: 14, airAcc: 11, airMax: 8, landOk: 55, landMinV: 2, landYaw: 7, faceRate: 32, max: 42, dead: .14, curve: 1.35,
   cam: { follow: 2.6, followAir: .5, idle: .55, distV: .17, boost: .7, fov: 11, fovBoost: 9, rush0: 8, rushSpan: 14, steerRe: .5 } };
 const BOOST2 = { fuel: 33, use: 33, acc: 20, cap: 34, small: 12, big: 100, smallT: 4, bigT: 10, pads: [], mesh: null, held: false, on: false, fx: 0 };
 function bladesOn() { return BLADES.want && typeof ARN !== 'undefined' && ARN && ARN.on && ARN.built && typeof player !== 'undefined' && !(typeof bkOn === 'function' && bkOn()); }
@@ -96,7 +96,7 @@ function bladeOff(P) { if (P.sk) { P.vel.copy(P.sk.v); P.sk = null; } if (typeof
 // HIS CAMERA: the bearing follow (a critically damped spring on her TRAVEL bearing, horizontal speed, so straight up a wall it holds), the boom + FOV with speed
 function bladeCam(P, S, dt, boosting) { const C = BLADES.cam, v = S.v, hs = Math.hypot(v.x, v.z), sp = v.length();
   S.camIdle = Math.abs(input.turn || 0) > .05 ? 0 : S.camIdle + dt;
-  if (!(typeof BCAM !== 'undefined' && BCAM.on) && S.camIdle > C.idle && hs > .8) { const want = hs > 1.4 ? Math.atan2(v.x, v.z) : P.yaw, rate = (S.gnd ? C.follow : C.followAir) * Math.min(1.4, Math.max(.3, hs / 5)), err = zbWrap(want - camYaw);
+  if (!(typeof BCAM !== 'undefined' && BCAM.on) && S.camIdle > C.idle && (hs > .8 || S.strafe)) { const want = S.strafe ? P.yaw : hs > 1.4 ? Math.atan2(v.x, v.z) : P.yaw /* (STRAFE: behind her AIM, not her travel -- skating backwards toward the camera keeps it there) */, rate = (S.gnd ? C.follow : C.followAir) * Math.min(1.4, Math.max(.3, hs / 5)), err = zbWrap(want - camYaw);
     S.azV += (rate * rate * err - 2 * rate * S.azV) * dt; camYaw += S.azV * dt; } else S.azV *= Math.exp(-8 * dt);
   S.boostK += ((boosting ? 1 : 0) - S.boostK) * (1 - Math.pow(.5, dt / (boosting ? .05 : .35)));
   S.dist += ((sp * C.distV + S.boostK * C.boost) - S.dist) * (1 - Math.pow(.5, dt / .3)); P.skCam = S.dist;
@@ -107,10 +107,25 @@ function bladeGround(P, S, dt, wish, mag, boosting) { const B = BLADES, p = P.po
   _zbF.copy(S.H); _zbR.crossVectors(_zbF, nrm).normalize(); let along = v.dot(_zbF), lat = v.dot(_zbR); const spd = Math.hypot(along, lat);
   // STANCE: rolling back past fakieAt flips it; every control is read against the LEADING end
   if (along * S.stance < -B.fakieAt) S.stance = -S.stance; const lead = S.stance;
+  /* (Colin, gamepad: "when you're holding L or shooting she should be doing a STRAFE ... aiming forward and pull back, she should skate backwards toward the camera
+     WITHOUT turning around") BLADES STRAFE: aiming / shooting, her NOSE holds the aim (14 rad/s) and the stick moves her RELATIVE to it -- forward = a push, back =
+     skating backwards (his stance rule turns that to fakie: his backward clips), sideways = a glide; letting the aim go, his steering turns her back into her line */
+  let go = false, braking = false; if (BLADES.forceAim != null) aimW.set(Math.sin(BLADES.forceAim), 0, Math.cos(BLADES.forceAim));   /* (debug: JAX.blades.aim(yaw)) */
+  S.strafe = !!(P.aimNow || input.firing || input.aiming || input.tpsAim || BLADES.forceAim != null) && aimW.lengthSq() > .5;
+  if (S.strafe) { S.steer = 0; S.braked = 0;
+    _zbT.copy(aimW).setY(0).addScaledVector(nrm, -aimW.dot(nrm)); if (_zbT.lengthSq() > 1e-4) { _zbT.normalize(); const e = Math.atan2(_zbS.crossVectors(S.H, _zbT).dot(nrm), S.H.dot(_zbT)), d = Math.max(-B.aimRate * dt, Math.min(B.aimRate * dt, e)); if (d) { _zbQ.setFromAxisAngle(nrm, d); S.H.applyQuaternion(_zbQ).normalize(); } }
+    _zbF.copy(S.H); _zbR.crossVectors(_zbF, nrm).normalize(); along = v.dot(_zbF); lat = v.dot(_zbR);
+    bladeStick(wish, nrm, _zbS); const f = _zbS.dot(_zbF) * mag, r = _zbS.dot(_zbR) * mag;
+    go = mag > .1; S.thumbGo = go; S.drive += ((go ? zbSm(B.softAt, B.hardAt, mag) : 0) - S.drive) * (1 - Math.pow(.5, dt / .12));
+    if (go) { const tf = f >= 0 ? Math.max(f * B.strafeFwd, Math.min(along, B.pushMax)) : f * B.strafeBack, tr = r * B.strafeSide, acc = B.strafeAcc * dt;
+      along += Math.max(-acc, Math.min(acc, tf - along)); lat += Math.max(-acc, Math.min(acc, tr - lat)); }
+    if (along * S.stance < -B.fakieAt) S.stance = -S.stance;
+    S.side = go && Math.abs(r) > Math.abs(f) && Math.abs(lat) > 1.5; S.shoveT = 0; S.wasPush = false; }
+  else { S.side = false;
   bladeStick(wish, nrm, _zbS); const sl = _zbS.length(), ang = sl > 1e-4 ? Math.atan2(_zbT.crossVectors(_zbF, _zbS).dot(nrm), _zbF.dot(_zbS)) : 0;
   const rel = lead > 0 ? ang : zbWrap(ang - Math.PI), fwdR = Math.cos(rel) * mag, back = mag > 0 && fwdR < B.back;
-  if (!back) S.braked = 0; const braking = back && (Math.abs(along) > .55 || S.braked); if (braking) S.braked = 1;
-  const go = mag > 0 && fwdR > B.ahead; S.thumbGo = go && !braking;
+  if (!back) S.braked = 0; braking = back && (Math.abs(along) > .55 || S.braked); if (braking) S.braked = 1;
+  go = mag > 0 && fwdR > B.ahead; S.thumbGo = go && !braking;
   S.drive += ((go ? zbSm(B.softAt, B.hardAt, mag) : 0) - S.drive) * (1 - Math.pow(.5, dt / .12));
   // STEER (not braking): toward the thumb, read against the leading end; the CARVE limits how fast the velocity may follow
   let turned = 0; if (!braking && mag > 0 && Math.abs(rel) > 1e-4) { const rate = B.turn + (B.turnV - B.turn) * Math.min(1, spd / B.turnRef); turned = Math.max(-rate * dt, Math.min(rate * dt, rel)); }
@@ -128,6 +143,7 @@ function bladeGround(P, S, dt, wish, mag, boosting) { const B = BLADES, p = P.po
       S.pushOff = 0; } else S.pushOff += dt;
     S.wasPush = pushing;
     if (S.shoveT > 0) { const u = 1 - S.shoveT / S.shoveDur; along += S.shoveDir * S.shoveV * (Math.PI / 2) * Math.sin(Math.PI * u) * (Math.min(dt, S.shoveT) / S.shoveDur); S.shoveT -= dt; } }
+  }
   // PUMP down a transition (any speed)
   const steep = 1 - nrm.y; if (go && !braking && steep > B.pumpAt) along += B.pump * lead * zbSm(B.pumpAt, .62, steep) * mag * dt;
   // the LOSSES
@@ -137,7 +153,7 @@ function bladeGround(P, S, dt, wish, mag, boosting) { const B = BLADES, p = P.po
     if (!go && !(S.shoveT > 0) && !boosting && (pull < B.restG || (hold && pull < B.brakeHold))) {
       if (pull < B.restG && S.flatT > B.coastAfter && Math.hypot(along, lat) < B.creepV) along -= Math.sign(along) * Math.min(Math.abs(along), B.creep * dt);
       if (Math.hypot(along, lat) < B.restV || (hold && Math.abs(along) < .55)) { along = 0; lat = 0; rest = true; } } }
-  lat *= Math.exp(-B.grip * dt);
+  lat *= Math.exp(-(S.strafe ? B.strafeGrip : B.grip) * dt);   /* (a strafe's glide is meant: a light bite) */
   // REBUILD in the turned frame + surface gravity (none at rest)
   _zbF.copy(S.H); _zbR.crossVectors(_zbF, nrm).normalize(); v.copy(_zbF).multiplyScalar(along).addScaledVector(_zbR, lat);
   if (!rest) { v.x += B.g * nrm.y * nrm.x * dt; v.y += B.g * (nrm.y * nrm.y - 1) * dt; v.z += B.g * nrm.y * nrm.z * dt; }
@@ -202,7 +218,8 @@ function skBrain(P, dt, act) { const S = P.sk, A = P.skA || (P.skA = { t: {}, sc
       if (!ok) { A.style = null; A.wait = 0; } else if (A.style) { A.style.t += dt; if (A.style.t > SKB.styleHold) { A.last = A.style.nm; A.style = null; A.wait = 0; } }
       else if ((A.wait += dt) > SKB.styleEvery) { let nm = sL[Math.floor(Math.random() * sL.length)]; if (nm === A.last && sL.length > 1) nm = sL[(sL.indexOf(nm) + 1) % sL.length]; A.style = { nm, t: 0 }; }
       const push = back ? SKB.push.b : SKB.push.f;
-      if (BOOST2.fx > 0 && has(push[1])) { add(push[1], move); scale(push[1], SKB.boostRate); }
+      if (S.strafe && S.side && has('blade_swizzle_' + dir)) { add('blade_swizzle_' + dir, move); scale('blade_swizzle_' + dir, Math.min(1.3, Math.max(.7, v / 8))); }   /* the STRAFE's sideways glide */
+      else if (BOOST2.fx > 0 && has(push[1])) { add(push[1], move); scale(push[1], SKB.boostRate); }
       else if (A.style) { add(A.style.nm, move); scale(A.style.nm, Math.min(1.3, Math.max(.7, v / 10))); }
       else if (S.thumbGo) { const u = Math.min(1, Math.max(0, S.drive)), V = SKB.pushV;
         for (let i = 0; i < 2; i++) { const w = i ? u : 1 - u; if (w <= 0) continue; add(push[i], w * move); const vv = i ? Math.max(v, V[1] * SKB.hardFloor) : v; scale(push[i], Math.min(SKB.rateHi, Math.max(SKB.rateLo, Math.max(.3, vv) / V[i]))); } }
@@ -242,7 +259,7 @@ function bladesTick(dt) { const on = bladesOn(); const el = bmeterEl(); el.style
   if (BOOST2.on && (BOOST2.fx = (BOOST2.fx || 0) - dt) <= 0) { BOOST2.fx = .03; try { const b = P.pos.clone().setY(P.pos.y + .25); puff(b, P.vel.clone().multiplyScalar(-.25).add(new THREE.Vector3(rand(-.4, .4), rand(.2, .6), rand(-.4, .4))), rand(.2, .32), .1, .32, 0xfff0c0, Math.random() < .5 ? 0xffa030 : 0xff3ab0, true, .7, 2); } catch (e) {} } }
 setTimeout(() => { if (typeof ARN === 'undefined' || !ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'ARENA BLADES: ' + (BLADES.want ? 'ON (rollergirl skating + boost; right stick held down = BOOST)' : 'OFF (running)'); lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BLADES.want = !BLADES.want; if (!BLADES.want && player.sk) bladeOff(player); try { localStorage.setItem('jax.arenablades', BLADES.want ? '1' : '0'); } catch (er) {} lb(); }); perfRow('PLAYER & MOVES', b);
-  if (window.JAX) window.JAX.blades = { BLADES, BOOST2, P: () => player.sk, fuel: f => { BOOST2.fuel = f; }, clips: () => Object.keys(act).filter(k => k.startsWith('sk_')).length, probe: () => { const P = player; if (!model) return null; root.updateMatrixWorld(true); const f = n => { let b = null; model.traverse(o => { if (!b && o.isBone && n.test(o.name)) b = o; }); return b; };
+  if (window.JAX) window.JAX.blades = { BLADES, BOOST2, P: () => player.sk, fuel: f => { BOOST2.fuel = f; }, aim: y => { BLADES.forceAim = y; }, clips: () => Object.keys(act).filter(k => k.startsWith('sk_')).length, probe: () => { const P = player; if (!model) return null; root.updateMatrixWorld(true); const f = n => { let b = null; model.traverse(o => { if (!b && o.isBone && n.test(o.name)) b = o; }); return b; };
     const hips = f(/Hips$/), sp = f(/Spine2$/) || f(/Spine1$/), hl = f(/LeftHand$/), hr = f(/RightHand$/), v = P.vel, hs = Math.hypot(v.x, v.z), nose = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw));
     const mf = new THREE.Vector3(0, 0, 1).applyQuaternion(model.getWorldQuaternion(new THREE.Quaternion())).setY(0).normalize(), hw = hips.getWorldPosition(new THREE.Vector3()), st = sp.getWorldPosition(new THREE.Vector3());
     const td = hs > .5 ? new THREE.Vector3(v.x / hs, 0, v.z / hs) : nose;
