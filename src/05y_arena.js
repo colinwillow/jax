@@ -485,6 +485,8 @@ function arnOverlaps(minx, miny, minz, maxx, maxy, maxz, out) { if (!ABK || !ABK
 function abkResize(S) { ABK.S = S; ABK.NI = Math.round(2 * ABK.HX / S); ABK.NJ = Math.round(2 * ABK.HZ / S); ABK._seen = null; try { localStorage.setItem('jax.arenacube', S === 1 ? '1' : '.5'); } catch (e) {}
   if (!ABK.mesh || !ARN.g) return; for (const m of [ABK.mesh, ABK.sub]) { ARN.g.remove(m); m.dispose(); } ARN.draws -= 2; ARN.tris -= ABK.tris; ABK.act.clear(); ABK.holes = 0; abkBuild(ARN.g);
   try { renderer.compile(ABK.mesh, camera, scene); } catch (e) {} }
+arnLater(() => { if (!ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'); b.textContent = 'ARENA SIZE: ' + (ARNSIZE.big ? 'BIG (100 x 80 m, Rocket League ratio)' : 'OLD (72 x 44 m)') + ' -- reloads';
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { localStorage.setItem('jax.arnsize', ARNSIZE.big ? 'OLD' : 'BIG'); } catch (er) {} location.reload(); }); perfRow('PLAYER & MOVES', b); });
 arnLater(() => { if (!ARN.on || typeof perfRow !== 'function') return; const c = document.createElement('button'), lc = () => c.textContent = 'ARENA CUBE SIZE: ' + (ABK.S === 1 ? '1.0 m (~4k tris)' : '0.5 m (his look, ~15k tris: tops only + crater sides)'); lc();
   c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); abkResize(ABK.S === 1 ? .5 : 1); lc(); }); perfRow('LOOK', c); }, 0);
 arnLater(() => { if (!ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'ARENA BREAKABLE PITCH ' + (ABK.on ? 'ON (the real block cubes, 2 draws: slam / rockets / finishers cut craters, they rebuild)' : 'OFF (the flat pitch)'); lb();
