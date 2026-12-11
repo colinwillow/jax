@@ -1480,7 +1480,7 @@ function readInput() {
   TPS.on = TPS.lock || TPS.pad || faOn() || LI.locked; xhair.classList.toggle('on', TPS.on && !selecting);
 }
 
-/* (1571, Colin, BALL ARENA: "a sound effect for when you come in contact with the ball, variations for when you hit it, different levels of ball sound")
+/* (1571 + 1622: on the ORIGINAL hit samples) (Colin, BALL ARENA: "a sound effect for when you come in contact with the ball, variations for when you hit it, different levels of ball sound")
    THE BALL SET, synthesised (no files; fresh nodes per hit through OUT(), so a context replace never strands it). sfxBall(kind, speed, at):
      kind 'hit' (her body / strike / a blast's push: the ball's change of velocity, m/s) -> by BALLSND.t:
        TOUCH  < 7 m/s   a soft rubbery thump (a sine 150-210 -> 70 Hz, ~90 ms, a little lowpassed noise)
@@ -1505,6 +1505,11 @@ function sfxBall(kind, speed, at) { if (!BALLSND.on) return false; const ac = AC
   if (at && typeof player !== 'undefined') { const d = at.distanceTo(player.pos); if (d > BALLSND.far) return false; const f = 1 - d / BALLSND.far; k *= .25 + .75 * f * f; }
   const key = kind === 'bounce' ? 'bounce' : tier, now = performance.now() / 1000; if (now - (BALLSND.last[key] || -9) < BALLSND.cd[key]) return false; BALLSND.last[key] = now;
   const o = OUT(), t0 = ac.currentTime + .003, r = 1 + (Math.random() * 2 - 1) * .06, V = k * BALLSND.vol;
+  /* (1622, Colin: the ball ALREADY had a hit sound -- keep it) each tier is built ON the original recorded hit: touch / bounce = its 'stone' knock, the kick =
+     its 'body' thump, the smash = its 'body' + 'crash'; the synth layers (thump, boomf, sub, crack, ring) go on top. Same sample pitches as before. */
+  try { if (tier === 'touch') sfxSet('stone', (kind === 'bounce' ? Math.min(.4, speed * .03) : .25) * BALLSND.vol * (kind === 'bounce' ? k / Math.max(.01, Math.min(1, .25 + speed / 22) * .75) : 1), kind === 'bounce' ? .7 : 1.1, kind === 'bounce' ? .85 : 1.3);
+    else if (tier === 'med') sfxSet(kind === 'bounce' ? 'stone' : 'body', (kind === 'bounce' ? .4 : .45) * k * BALLSND.vol, .7, .8);
+    else if (tier === 'hard') { sfxSet('body', .55 * k * BALLSND.vol, .7, .8); sfxSet('crash', .3 * k * BALLSND.vol, 1.3, 1.5); } } catch (e) {}
   if (tier === 'shot') { ballOsc(ac, o, 'sine', 2900 * r, 2300 * r, t0, .04, .045, .16 * V); ballNz(ac, o, t0, .009, 'highpass', 4200, .7, .22 * V); BALLSND.n++; return true; }
   const L = BALLSND.V[tier]; let i = Math.floor(Math.random() * L.length); if (i === BALLSND.vi[tier]) i = (i + 1) % L.length; BALLSND.vi[tier] = i; const [f0, mix, dur] = L[i], F = f0 * r;
   if (tier === 'touch') { ballOsc(ac, o, 'sine', F, 70 * r, t0, .06, dur, .5 * V); ballNz(ac, o, t0, .03, 'lowpass', 900 * mix, .7, .12 * V); }
