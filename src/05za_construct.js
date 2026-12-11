@@ -241,15 +241,15 @@ function conHoloBox(L, w, h, d, x, y, z, col, bob = 0) { const g = new THREE.Box
   const n = g.attributes.position.count, C = new Float32Array(n * 3); _cC.setHex(col).convertSRGBToLinear(); for (let i = 0; i < n; i++) C.set([_cC.r, _cC.g, _cC.b], i * 3);
   g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setAttribute('aB', new THREE.BufferAttribute(new Float32Array(n).fill(bob), 1)); L.push(g); }
 function conHoloCity() { const L = [], rng = conRng(5), R = 3;
-  conHoloBox(L, 6.2, .05, 6.2, 0, 0, 0, 0x7a3fa0); conHoloBox(L, 6.2, .07, .7, 0, .05, 0, 0x3fe8ff); conHoloBox(L, .7, .07, 6.2, 0, .05, 0, 0x3fe8ff);   /* the ground + THE PLUS */
+  conHoloBox(L, 6.2, .05, 6.2, 0, 0, 0, 0xb060e0); conHoloBox(L, 6.2, .07, .7, 0, .05, 0, 0x3fe8ff); conHoloBox(L, .7, .07, 6.2, 0, .05, 0, 0x3fe8ff);   /* the ground + THE PLUS */
   for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) { if (i === 0 || j === 0) continue; const x = i * .68, z = j * .68; if (Math.hypot(x, z) > R) continue;
     const near = 1 - Math.hypot(x, z) / R, h = .25 + rng() * (.6 + near * 2.2), w = .42 + rng() * .12;
-    conHoloBox(L, w, h, w, x, .05, z, rng() < .5 ? 0x5a2f8a : 0x3a2a7a); conHoloBox(L, w * 1.02, .07, w * 1.02, x, .05 + h, z, rng() < .5 ? 0xff3fd2 : 0x3fe8ff);
+    conHoloBox(L, w, h, w, x, .05, z, rng() < .5 ? 0x46b8ff : 0x8a7aff); conHoloBox(L, w * 1.02, .07, w * 1.02, x, .05 + h, z, rng() < .5 ? 0xff3fd2 : 0x3fe8ff);
     if (rng() < .15) conHoloBox(L, .06, .6, .06, x, .05 + h, z, 0xff3fd2); }
   const g = mergeGeometries(L); L.forEach(q => q.dispose()); return g; }
 function conHoloArena() { const L = [], A = 0xffb84a, CY = 0x3fe8ff, PK = 0xff3fd2, X = 2.9, Z = 1.8;
-  conHoloBox(L, 2 * X, .05, 2 * Z, 0, 0, 0, 0x3a5a7a); conHoloBox(L, .05, .06, 2 * Z, 0, .05, 0, A); conHoloBox(L, 2 * X, .06, .05, 0, .05, 0, A);   /* the pitch + its lines */
-  for (const sd of [-1, 1]) { conHoloBox(L, 2 * X + .3, .9, .14, 0, 0, sd * (Z + .07), 0x8aa0c0); conHoloBox(L, .14, .9, 2 * Z, sd * (X + .07), 0, 0, 0x8aa0c0);   /* the walls */
+  conHoloBox(L, 2 * X, .05, 2 * Z, 0, 0, 0, 0x4aa0ff); conHoloBox(L, .05, .06, 2 * Z, 0, .05, 0, A); conHoloBox(L, 2 * X, .06, .05, 0, .05, 0, A);   /* the pitch + its lines */
+  for (const sd of [-1, 1]) { conHoloBox(L, 2 * X + .3, .9, .14, 0, 0, sd * (Z + .07), 0xffb84a); conHoloBox(L, .14, .9, 2 * Z, sd * (X + .07), 0, 0, 0xffb84a);   /* the walls */
     conHoloBox(L, .5, .55, .9, sd * (X - .2), 0, 0, sd < 0 ? CY : PK); for (const sz of [-1, 1]) conHoloBox(L, .08, 2.4, .08, sd * (X + .2), 0, sz * (Z + .2), A); }   /* the goals + light pylons */
   { const g = new THREE.IcosahedronGeometry(.34, 1).toNonIndexed(); g.deleteAttribute('uv'); g.translate(.4, .4, -.2); const n = g.attributes.position.count, C = new Float32Array(n * 3); _cC.setHex(0xffd27a).convertSRGBToLinear();
     for (let i = 0; i < n; i++) C.set([_cC.r, _cC.g, _cC.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setAttribute('aB', new THREE.BufferAttribute(new Float32Array(n).fill(1), 1)); L.push(g); }   /* the ball: bounces */
@@ -268,7 +268,10 @@ function conPadsBuild(G, La, mat) { const c = CON.c, s = CON.s; CON.pads = []; C
     { const g = new THREE.CylinderGeometry(.18, .95, 1.45, 16, 1, true).toNonIndexed(); g.deleteAttribute('uv'); g.translate(0, .72, 0); const n = g.attributes.position.count, C = new Float32Array(n * 3); _cC.setHex(D.col).convertSRGBToLinear();
       for (let i = 0; i < n; i++) C.set([_cC.r * .7, _cC.g * .7, _cC.b * .7], i * 3); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setAttribute('aB', new THREE.BufferAttribute(new Float32Array(n), 1));
       const cone = new THREE.Mesh(g, conHoloMat()); cone.material.uniforms.uRev.value = 1; cone.material.uniforms.uA.value = .35; cone.material.side = THREE.DoubleSide; cone.position.set(x, .1, z); cone.frustumCulled = false; G.add(cone); }   /* the pad's light cone up to its icon */
-    const holo = new THREE.Mesh(big[D.holo], conHoloMat()); holo.position.set(c.x, 6.55, c.z); holo.scale.setScalar(1.35); holo.visible = false; holo.frustumCulled = false; G.add(holo); CON.holo[D.id] = holo;
+    { const g = new THREE.CylinderGeometry(4.6, 2.6, 1.3, 32, 1, true).toNonIndexed(); g.deleteAttribute('uv'); g.translate(0, .65, 0); const n = g.attributes.position.count, C = new Float32Array(n * 3); _cC.setHex(D.col).convertSRGBToLinear();
+      for (let i = 0; i < n; i++) C.set([_cC.r * .6, _cC.g * .6, _cC.b * .6], i * 3); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setAttribute('aB', new THREE.BufferAttribute(new Float32Array(n), 1));
+      const dc = new THREE.Mesh(g, conHoloMat()); dc.material.uniforms.uA.value = .28; dc.material.uniforms.uH.value = 1.3; dc.material.side = THREE.DoubleSide; dc.position.set(c.x, 6.45, c.z); dc.visible = false; dc.frustumCulled = false; G.add(dc); D.daisCone = dc; }
+    const holo = new THREE.Mesh(big[D.holo], conHoloMat()); holo.position.set(c.x, 7.7, c.z); holo.scale.setScalar(1.55);   /* floats a metre over the dais: the tier edge does not hide it from her eye height */ holo.visible = false; holo.frustumCulled = false; G.add(holo); CON.holo[D.id] = holo;
     CON.pads.push({ D, x, z, plate, box, icon, holo, down: 0, warm: null }); }
   CON.arm = null; }
 // a pad under her (standing on it): it sinks + latches -- that destination is armed (the other pops up), the hologram swaps on the dais, the place pre-warms
@@ -278,7 +281,7 @@ function conPadTick(dt) { const P = player;
     const want = CON.arm === p.D.id ? 1 : 0; p.down += (want - p.down) * Math.min(1, dt * 12); p.plate.position.y = .11 - .09 * p.down; p.box.y1 = .2 - .09 * p.down;
     p.D.gk.value = 2.2 + 3.5 * p.down; p.icon.rotation.y += dt * .8; p.icon.position.y = 1.75 + Math.sin(CON.t * 1.6 + p.x) * .08; }
   // the hologram: the armed one scans up out of the dais and turns; the beam steps back while it shows
-  for (const p of CON.pads) { const H = p.holo, U = H.material.uniforms, want = CON.arm === p.D.id ? 1 : 0; U.uRev.value += (want - U.uRev.value) * Math.min(1, dt * (want ? 1.6 : 5)); H.visible = U.uRev.value > .01; H.rotation.y += dt * .25; }
+  for (const p of CON.pads) { const H = p.holo, U = H.material.uniforms, want = CON.arm === p.D.id ? 1 : 0; U.uRev.value += (want - U.uRev.value) * Math.min(1, dt * (want ? 1.6 : 5)); H.visible = U.uRev.value > .01; H.rotation.y += dt * .25; const dc = p.D.daisCone; dc.visible = H.visible; dc.material.uniforms.uRev.value = U.uRev.value; }
   // the gate: armed = the dial turns + locks, the chevrons light, the membrane opens in its colour
   const D = CON.arm && CON_DEST.find(d => d.id === CON.arm), G = CON.gateGo || (CON.gateGo = { lock: 0, open: 0 });
   G.lock = D ? Math.min(1, G.lock + dt / 1.4) : 0; CON.dial.rotation.z += dt * (D ? (1 - G.lock) * 2.2 : .05);
