@@ -631,8 +631,25 @@ setTimeout(() => { if (window.JAX) window.JAX.arena = { ARN, sdf: (x, y, z) => a
 // point is the ball's centre slid sideways onto her own heading line while that line still crosses the ball (|lateral| < .85 R, R read live: the arena
 // resizes it), so the vertical assist and the air assist (ACF, LOCK-IN in the air) pitch onto it and the yaw stays hers. Perf: AIM AT BALL: ON / OFF.
 var ARNAIM = { on: (() => { try { return localStorage.getItem('jax.arnaim') !== '0'; } catch (e) { return true; } })() };
-function arnAimPt() { const P = player, b = ARN.pos, R = ARN.R, p = b.clone(); if (!P) return p; const sy = Math.sin(P.yaw), cy = Math.cos(P.yaw), dx = b.x - P.pos.x, dz = b.z - P.pos.z;
-  const lat = dx * cy - dz * sy; if (Math.abs(lat) < R * .85) { p.x -= lat * cy; p.z += lat * sy; } return p; }
+/* BALL AIM LEAD (his: "if the ball is going at any velocity the bullets go behind it rather than using a predictive shot"): the aim point is where the ball
+   WILL be when the shot gets there -- its velocity + its own gravity / drag / floor bounce (arnTick's numbers, stepped at 1/60), the flight time from the
+   current gun's projectile speed (GUNS[w].speed; the rocket RKT2.v; the seekers their mean), iterated 3x. The vertical assist pitches onto that point. And
+   while her heading line crosses the ball (now or where it will be), the shot is turned onto the intercept point (arnLeadDir, 09 aimPri) -- the one place a
+   shot is turned sideways, only for the ball, only while she is already on it. Perf: BALL AIM LEAD ON / OFF. */
+var ARNLEAD = { on: (() => { try { return localStorage.getItem('jax.arnlead') !== '0'; } catch (e) { return true; } })(), p: new THREE.Vector3(), v: new THREE.Vector3(), fr: -1, cross: false, t: 0 };
+function arnShotSpeed() { const w = typeof weapon === 'function' ? weapon() : 'pistol'; if (w === 'rpg') return typeof RKT2 !== 'undefined' ? RKT2.v : 26; if (w === 'homing' && typeof HOMING !== 'undefined') return (HOMING.v0 + HOMING.vMax) / 2;
+  const G = typeof GUNS !== 'undefined' && GUNS[w]; return ((G && G.speed) || 70) * (typeof BSPD !== 'undefined' ? BSPD.mult : 1); } /* x BULLET SPEED (09 BSPD: the rounds fly at speed x mult) */
+function arnPredict(t, out) { const h = 1 / 60, p = out.copy(ARN.pos), v = ARNLEAD.v.copy(ARN.vel), dr = Math.pow(ARN.drag, h); for (let s = 0; s < t; s += h) { v.y -= ARN.grav * h; v.multiplyScalar(dr); p.addScaledVector(v, h); if (p.y < ARN.R) { p.y = ARN.R; if (v.y < 0) v.y = -v.y * ARN.rest; } } return p; }
+function arnLead() { const fr = typeof renderer !== 'undefined' && renderer.info ? renderer.info.render.frame : clock; if (ARNLEAD.fr === fr) return ARNLEAD.p; ARNLEAD.fr = fr;
+  const P = player, sp = arnShotSpeed(), ex = P.pos.x, ey = P.pos.y + 1.4, ez = P.pos.z; let t = Math.hypot(ARN.pos.x - ex, ARN.pos.y - ey, ARN.pos.z - ez) / sp;
+  for (let i = 0; i < 3; i++) { t = Math.min(1.5, t); arnPredict(t, ARNLEAD.p); t = Math.hypot(ARNLEAD.p.x - ex, ARNLEAD.p.y - ey, ARNLEAD.p.z - ez) / sp; } ARNLEAD.t = t; return ARNLEAD.p; }
+function arnAimPt() { const P = player, R = ARN.R; if (!P) return ARN.pos.clone(); const b = ARNLEAD.on ? arnLead() : ARN.pos, p = b.clone(), sy = Math.sin(P.yaw), cy = Math.cos(P.yaw);
+  const lat = (b.x - P.pos.x) * cy - (b.z - P.pos.z) * sy, lat0 = (ARN.pos.x - P.pos.x) * cy - (ARN.pos.z - P.pos.z) * sy; ARNLEAD.cross = ARNLEAD.on && (Math.abs(lat) < R * .85 || Math.abs(lat0) < R * .85);
+  if (Math.abs(lat) < R * .85 || (ARNLEAD.on && Math.abs(lat0) < R * .85)) { p.x -= lat * cy; p.z += lat * sy; } return p; }
+function arnLeadDir(from, dir) { if (!ARNLEAD.on || !ARNLEAD.cross || !ARN.on || !ARN.built) return; dir.copy(ARNLEAD.p).sub(from).normalize(); }
+setTimeout(() => { if (typeof perfRow !== 'function' || !ARN.on) return; const b = document.createElement('button'), l = () => b.textContent = 'BALL AIM LEAD (predictive shot): ' + (ARNLEAD.on ? 'ON' : 'OFF'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ARNLEAD.on = !ARNLEAD.on; try { localStorage.setItem('jax.arnlead', ARNLEAD.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b);
+  if (window.JAX) window.JAX.ARNLEAD = ARNLEAD; }, 0);
 setTimeout(() => { try { aimRegister(2, 'ball', add => { if (!ARNAIM.on || !ARN || !ARN.on || !ARN.built || ARN.goalT > 0 || !ARN.ball || !ARN.ball.visible) return; add(arnAimPt, ARN.R, null); }, { far: true }); } catch (e) {}
   if (typeof perfRow === 'function' && ARN.on) { const b = document.createElement('button'), l = () => b.textContent = 'AIM AT BALL (vertical assist): ' + (ARNAIM.on ? 'ON' : 'OFF'); l();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ARNAIM.on = !ARNAIM.on; try { localStorage.setItem('jax.arnaim', ARNAIM.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }
