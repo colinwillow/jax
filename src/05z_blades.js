@@ -257,7 +257,7 @@ function bmeterEl() { if (BOOST2.el) return BOOST2.el; const d = document.create
     #boostm i{position:absolute;left:0;right:0;bottom:-13px;text-align:center;font:800 9px/1 system-ui,sans-serif;letter-spacing:.2em;color:#ffb347;font-style:normal}`; document.head.appendChild(st);
   d.innerHTML = '<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="rgba(14,10,26,.72)" stroke="rgba(255,179,71,.25)" stroke-width="4"/><circle id="boostarc" cx="20" cy="20" r="16" fill="none" stroke="#ffb347" stroke-width="4" stroke-dasharray="100.5" stroke-dashoffset="100.5" stroke-linecap="round"/></svg><b>0</b><i>BOOST</i>';
   document.body.appendChild(d); BOOST2.el = d; return d; }
-function bladesTick(dt) { const on = bladesOn(); const el = bmeterEl(); el.style.display = on && !selecting ? 'block' : 'none'; if (!on) return; bpadBuild();
+function bladesTick(dt) { const on = bladesOn(); const el = bmeterEl(); el.style.display = 'none'; /* (Colin, Dec 10 + 11: 'we're not gonna have a boost button' -- the fuel ring read as a button and a press only raised the shield; hidden for good) */ if (!on) return; bpadBuild();
   const P = player; for (const p of BOOST2.pads) { if (p.t > 0) { p.t -= dt; if (p.t <= 0) bpadShow(p); continue; }
     if (P.pos.y < 2 && (P.pos.x - p.x) ** 2 + (P.pos.z - p.z) ** 2 < (p.r + .3) ** 2 && BOOST2.fuel < 100) { BOOST2.fuel = Math.min(100, BOOST2.fuel + (p.big ? BOOST2.big : BOOST2.small)); p.t = p.big ? BOOST2.bigT : BOOST2.smallT; bpadShow(p);
       try { sfxSet(p.big ? 'powerup' : 'pu_chime', p.big ? .45 : .3, p.big ? 1.1 : 1.4, p.big ? 1.2 : 1.6); } catch (e) {} } }
