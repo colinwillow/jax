@@ -90,6 +90,7 @@ function melAim(h, tL = 0) { if (!MAIM.on || MAIM.k <= 0) return null; const ste
     const sc = tier * 1000 + d3 + off * 1.5 - (combo ? 1.5 : 0); if (sc < bs) { bs = sc; best = { p: new THREE.Vector3(px, py, pz), d, d3, dy, h: d < .05 ? h : a, G, hero: !!hero }; } };
   for (const G of golems) if (G.alive && !(G.drop > 0)) consider(G.c || G.pos, G.c ? 0 : G.robot ? ROBOT.S * .55 : (G.cy || .8), G._smT && G._smT.v, G, 0);
   if (typeof VSM !== 'undefined' && VSM.on && typeof heroBodies === 'function') for (const H of heroBodies()) consider(H.p, .9, H.B ? H.B.vel : H.ref.vel, H.ref, 0, steer ? MSTEER.cone : VSM.cone, true); /* (L) MELEE MAGNET: bots + versus players */
+  if (!best && typeof arnMelAim === 'function') best = arnMelAim(h, tL, R, cone) || null; /* (05y MELEE AT BALL) the arena ball: after enemies, before barrels / props */
   if (!best) { for (const b of barrels) if (b.alive) consider(b.pos, .5, null, null, 1); for (const Rp of PROPS) if (Rp.alive && Rp.c) consider(Rp.c, 0, null, null, 1); }
   return best; }
 // every frame (meleeTick): each enemy's smoothed velocity, for the lead
