@@ -90,7 +90,7 @@ function bladeStep(P, dt, wish0) { if (!bladesOn() || P !== player) { if (P.sk) 
   for (let k = 0; k < n; k++) { if (S.gnd) bladeGround(P, S, h, wish, mag, boosting); else bladeAir(P, S, h, wish, mag); }
   // the body: up = the surface (eased by rideTilt), facing = her nose in that frame
   const rot = !S.gnd && B.airRot && S.bq && !(S.vertTurn > 0);
-  P.skPiv = (P.skPiv || 0) + ((rot ? (S.tuck ? .72 : .95) : 0) - (P.skPiv || 0)) * (1 - Math.exp(-8 * dt));   /* (1630) in the air she turns about her MIDDLE (tucked: lower), not her soles; eased back to the feet for the landing */
+  P.skPiv = (P.skPiv || 0) + ((rot ? 1 : 0) - (P.skPiv || 0)) * (1 - Math.exp(-(rot ? 30 : 8) * dt));   /* (1631) 0..1: the blend from her soles (on a surface) to her live HIPS (05y rideTilt) -- in fast at the take-off, out over the landing */   /* (1630) in the air she turns about her MIDDLE (tucked: lower), not her soles; eased back to the feet for the landing */
   if (rot) { const f = _zbT.set(0, 0, 1).applyQuaternion(S.bq); if (f.x * f.x + f.z * f.z > .04) P.yaw = Math.atan2(f.x, f.z); _zbQ2.copy(S.bq).multiply(_zbQ.setFromAxisAngle(_zbY, -P.yaw)); if (typeof rideTilt === 'function') rideTilt(null, dt, _zbQ2); }
   else { bladeN(p, _zbN); const upN = S.gnd ? _zbN : null; _zbQ.setFromUnitVectors(_zbY, S.gnd ? _zbN : _zbY); const f = _zbT.copy(S.H).applyQuaternion(_zbQ.invert()); if (f.x * f.x + f.z * f.z > .01) P.yaw = Math.atan2(f.x, f.z) + (S.swiv || 0); if (S.swiv) { S.swiv *= Math.exp(-BLADES.swivRate * dt); if (Math.abs(S.swiv) < .01) S.swiv = 0; }
   if (typeof rideTilt === 'function') rideTilt(upN, dt); }
@@ -198,7 +198,7 @@ function bladeAir(P, S, dt, wish, mag) { const B = BLADES, p = P.pos, v = S.v; S
     { const sd = -arnSDF(p.x, p.y, p.z), g = arnGrad(p.x, p.y, p.z), ap = v.dot(g); S.landK = sd < B.uprightD && ap > .1 && sd / ap < B.uprightT ? 1 : 0;   /* (time-gated: from a 20 m fall at 25 m/s, a 2 m gate left .08 s to come upright) */
       if (S.landK) { _zbU.copy(g).negate(); _zbF.set(0, 0, 1).applyQuaternion(S.bq).addScaledVector(_zbU, -_zbF.dot(_zbU)); if (_zbF.lengthSq() < 1e-3) _zbF.copy(v).addScaledVector(_zbU, -v.dot(_zbU)); if (_zbF.lengthSq() < 1e-6) _zbF.set(0, 0, 1);
         _zbF.normalize(); _zbR.crossVectors(_zbU, _zbF); _zbQ2.setFromRotationMatrix(_zbM2.makeBasis(_zbR, _zbU, _zbF)); S.bq.slerp(_zbQ2, 1 - Math.exp(-B.uprightRate * dt)); } }
-    S.tuck = B.airTuck && Math.abs(sy) > B.tuckAt && !S.landK;   /* (Colin on 1628: "the minute you push up or down she goes into a TUCK ... a roll instead of a full-body flip") the flip input held = knees in (skBrain); open on release / near landing. Spin alone: no tuck */
+    S.tuck = B.airTuck && Math.hypot(sx, sy) > B.tuckAt && !S.landK;   /* (Colin, after 1630: "anytime he's rotating ... he should be in a tuck") ANY air rotation input (spin, flip or both) = the tuck; the thumb off = open */   /* (Colin on 1628: "the minute you push up or down she goes into a TUCK ... a roll instead of a full-body flip") the flip input held = knees in (skBrain); open on release / near landing. Spin alone: no tuck */
     S.bq.normalize(); S.H.set(0, 0, 1).applyQuaternion(S.bq); }
   else { S.tuck = false;
   if (S.vertTurn > 0) S.bq = null;
