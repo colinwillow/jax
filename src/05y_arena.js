@@ -340,9 +340,13 @@ function arnGoal(side, g) { if (ARN.goalT > 0) return; g = g || ARN.GOALS.find(r
 /* (Colin, Dec 11: "the half-sphere domes sit lifted off the ground") every burst is set ON the floor under it (the dome's base = its point - .2 along up): flat
    side down on the goal floor / the pitch. A ring goal (in the air) keeps its height. */
 function arnGround(p) { const f = arnFloor(p.x, p.z, p.y); p.y = (f === null ? 0 : f) + .2; return p; }
-ARN.CEL.nova = (at, side) => { if (typeof styNade !== 'function') return; const s = at.x > ARN.c.x ? -1 : 1, air = at.y > 1;
-  const P0 = air ? at.clone() : arnGround(at.clone()), P1 = at.clone().add(new THREE.Vector3(s * 4, 0, -4)), P2 = at.clone().add(new THREE.Vector3(s * 4, 0, 4)); if (!air) { arnGround(P1); arnGround(P2); }
-  styNade(P0, null, 6.5); setTimeout(() => styNade(P1, null, 4.5), 180); setTimeout(() => styNade(P2, null, 4.5), 340); };
+/* (Colin on 1588: "falling into the net still makes the explosion up in the air") the bursts were big enough (R 6.5 x .62 + the crown) to stand out through the
+   7 m tunnel's roof: in a GROUND goal every burst now sits on the goal FLOOR, centred in the tunnel (half its depth in), sized to stay under the crossbar */
+ARN.CEL.nova = (at, side) => { if (typeof styNade !== 'function') return; const air = at.y > 1;
+  if (air) { styNade(at.clone(), null, 5); return; }
+  const g = ARN.GOALS.find(r => r.side === side) || { fx: at.x > ARN.c.x ? 1 : -1, fz: 0 }, c = at.clone().add(new THREE.Vector3(g.fx * (ARN.gd / 2 - 1), 0, g.fz * (ARN.gd / 2 - 1)));
+  const lx = -g.fz, lz = g.fx, w = ARN.gw * .55, P0 = arnGround(c.clone()), P1 = arnGround(c.clone().add(new THREE.Vector3(lx * w, 0, lz * w))), P2 = arnGround(c.clone().add(new THREE.Vector3(-lx * w, 0, -lz * w)));
+  const k = ARN.gh / 7; styNade(P0, null, 3.6 * k); setTimeout(() => styNade(P1, null, 2.6 * k), 180); setTimeout(() => styNade(P2, null, 2.6 * k), 340); };
 
 // ================================================================ THE BREAKABLE PITCH, v2 (Colin on 1581: "the ground isn't made of the game's REAL CUBES, and when you
 // break them there's still a FILM over the hole"). The pitch is now the game's own block cubes: the cube sandbox's 0.5 m cell (KITCELL) in its painted block
@@ -459,16 +463,22 @@ setTimeout(() => { if (!ARN.on || typeof perfRow !== 'function') return; const b
 // RIDE.min on the steep part she peels off and falls (flat gravity, the floor catches her). A jump pushes her off the surface along its normal. Entered from a
 // run up the curve at RIDE.enter (sprint speed: SPRINT ARENA ONLY AUTO gets her there). Her body tilts to the surface (GFROOT, about her feet; identity in
 // FLAT otherwise). Hooked like the rail grind (10: it places her, the axis moves are skipped). Perf PLAYER & MOVES: ARENA WALL RIDE ON / OFF + its numbers.
-var RIDE = { on: (() => { try { return localStorage.getItem('jax.arnride') === '1'; } catch (e) { return false; } })(),   /* (default OFF: the rollerblades take this over) */ enter: 8, min: 4.5, g: 12, acc: 15, max: 13, jump: 9, n: 0 };
+var RIDE = { on: (() => { try { return localStorage.getItem('jax.arnride') !== '0'; } catch (e) { return true; } })(),   /* (default ON: the on-foot fallback when ARENA BLADES is OFF; blades ON = the blades own movement) */ why: '', enter: 6, min: 4.5, g: 12, acc: 15, max: 13, jump: 9, n: 0 };
 const _rdN = new THREE.Vector3(), _rdU = new THREE.Vector3(), _rdT = new THREE.Vector3(), _rdO = new THREE.Vector3(), _rdQ = new THREE.Quaternion(), _rdM = new THREE.Matrix4(), _rdM2 = new THREE.Matrix4(), _rdY = new THREE.Vector3(0, 1, 0);
 function rideN(p, out) { return out.copy(arnGrad(p.x, p.y, p.z)).negate(); }   /* the inward surface normal (the SDF grows outward) */
 function arnRide(P, dt, wish) { if (!RIDE.on || !ARN || !ARN.on || !ARN.built || P !== player) { rideTilt(null, dt); return false; }
   const R = P.ride;
-  if (!R) {   /* ENTRY: on the curve, at speed, heading out into it */
-    if (P.kd || P.slam || JET.on || !(P.ugF > .2) || Math.abs(P.pos.y - P.ugF) > .15) { rideTilt(null, dt); return false; }
-    const hs = Math.hypot(P.vel.x, P.vel.z); if (hs < RIDE.enter) { rideTilt(null, dt); return false; }
-    rideN(P.pos, _rdN); if (_rdN.y > .97) { rideTilt(null, dt); return false; }
-    _rdO.set(-_rdN.x, 0, -_rdN.z).normalize(); if ((P.vel.x * _rdO.x + P.vel.z * _rdO.z) < hs * .25) { rideTilt(null, dt); return false; }
+  if (!R) {   /* ENTRY: on the curve, at speed, heading out into it. (Colin on desktop, 1588: "sometimes it works and sometimes it doesn't") -- the gate is looser
+       (any run up the curve: 6 m/s, her run is 6.8; heading even partly at the wall) and every refusal is named in the perf chip (RIDE.why) */
+    const no = w => { RIDE.why = w; rideTilt(null, dt); return false; };
+    if (P.kd || P.slam || JET.on) return no('busy (jet / slam / down)');
+    const f = typeof arnFloor === 'function' ? arnFloor(P.pos.x, P.pos.z, P.pos.y) : null;
+    if (f === null || f < .12) return no('not on the curve');
+    if (P.pos.y - f > .35) return no('in the air over the curve');
+    const hs = Math.hypot(P.vel.x, P.vel.z); if (hs < RIDE.enter) return no('too slow ' + hs.toFixed(1) + ' < ' + RIDE.enter.toFixed(1));
+    rideN(P.pos, _rdN); if (_rdN.y > .985) return no('on the flat');
+    _rdO.set(-_rdN.x, 0, -_rdN.z).normalize(); if ((P.vel.x * _rdO.x + P.vel.z * _rdO.z) < hs * .1) return no('not heading at the wall');
+    RIDE.why = 'riding';
     P.ride = { vy: 0, t: 0 }; RIDE.n++; P.jumps = 0; const v = P.vel.setY(0); v.addScaledVector(_rdN, -v.dot(_rdN)).setLength(hs); }
   const S = P.ride, p = P.pos, v = P.vel; S.t += dt;
   // a JUMP (10's jump set vel.y this frame): off the surface along its normal, keeping the ride's speed
@@ -531,11 +541,16 @@ setTimeout(() => { if (!ARN.on) return; const b = document.createElement('button
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); bcamSet(!BCAM.on); }); ['pointerup', 'touchstart', 'touchend', 'click'].forEach(ev => b.addEventListener(ev, e => e.stopPropagation()));
   document.body.appendChild(b); bcamSet(BCAM.on);
   setInterval(() => { b.style.display = selecting ? 'none' : ''; }, 300); }, 0);
+// (Colin, 1588: "the camera goes INTO THE WALL while riding") the camera is kept a margin INSIDE the bowl's surface (the arena SDF), on the wall ride and the blades
+function arnCamClamp(c) { if (!ARN || !ARN.on || !ARN.built) return; if (Math.abs(c.x - ARN.c.x) > ARN.ax + ARN.gd + 6 || Math.abs(c.z - ARN.c.z) > ARN.az + 6) return;
+  const m = 1.2; for (let i = 0; i < 3; i++) { const s = arnSDF(c.x, c.y, c.z); if (s < -m) break; const g = arnGrad(c.x, c.y, c.z); c.addScaledVector(g, -(s + m)); }
+  if (c.y > ARN.H - 1) c.y = ARN.H - 1; }
+function arnPerf() { if (!ARN || !ARN.on) return ''; const P = player; return `<br>ARENA: ${typeof BLADES !== 'undefined' && bladesOn() ? 'BLADES ' + (P.sk ? (P.sk.gnd ? 'rolling ' + P.vel.length().toFixed(1) + ' m/s' : 'air') : '-') + ' · boost ' + Math.round(BOOST2.fuel) : 'WALL RIDE ' + (RIDE.on ? (P.ride ? 'riding ' + P.vel.length().toFixed(1) + ' m/s' : RIDE.why || '-') : 'OFF')}`; }
 // ---- debug + perf
 setTimeout(() => { if (window.JAX) window.JAX.arena = { ARN, goal: s => arnGoal(s), goals: () => ARN.GOALS, goalIn: arnGoalIn, kick: (x, y, z) => arnKick(new THREE.Vector3(x, y, z), true), blast: (x, y, z, R = 3) => arnBlast(new THREE.Vector3(x, y, z), R, 1),
   place: (x, y, z, vx = 0, vy = 0, vz = 0) => { ARN.pos.set(x, y, z); ARN.prev.copy(ARN.pos); ARN.vel.set(vx, vy, vz); ARN.goalT = 0; if (ARN.ball) ARN.ball.visible = true; },
   rocket: (x, y, z, dx, dy, dz) => fireRocket(new THREE.Vector3(x, y, z), new THREE.Vector3(dx, dy, dz).normalize()),
-  brk: (x, z, r = 3) => abkBreak(new THREE.Vector3(ARN.c.x + x, 0, ARN.c.z + z), r), cube: S => abkResize(S), bcam: on => bcamSet(on), sim: (n = 120, dt = 1 / 60) => { const tr = []; for (let i = 0; i < n; i++) { arnTick(dt); tr.push([+(ARN.pos.x - ARN.c.x).toFixed(2), +ARN.pos.y.toFixed(2), +(ARN.pos.z - ARN.c.z).toFixed(2), +ARN.vel.length().toFixed(1), ARN.score.join(':')]); } return tr; }, abk: ABK, stat: () => ({ holes: ABK.holes, broke: ABK.broke, rebuilt: ABK.rebuilt, draws: ARN.draws, tris: Math.round(ARN.tris), hits: ARN.hits, score: ARN.score.join(':'), ball: ARN.pos.toArray().map(q => +q.toFixed(2)), v: +ARN.vel.length().toFixed(2) }) }; }, 0);
+  brk: (x, z, r = 3) => abkBreak(new THREE.Vector3(ARN.c.x + x, 0, ARN.c.z + z), r), cube: S => abkResize(S), lampGap: () => { if (typeof HLAMPS === 'undefined' || !model) return null; root.updateMatrixWorld(true); let hb = null; model.traverse(o => { if (!hb && o.isBone && /Head$/.test(o.name)) hb = o; }); const h = hb.getWorldPosition(new THREE.Vector3()); return HLAMPS.filter(g => g.visible).map(g => +g.position.distanceTo(h).toFixed(2)); }, camS: () => +arnSDF(camera.position.x, camera.position.y, camera.position.z).toFixed(2), rideWhy: () => RIDE.why, bcam: on => bcamSet(on), sim: (n = 120, dt = 1 / 60) => { const tr = []; for (let i = 0; i < n; i++) { arnTick(dt); tr.push([+(ARN.pos.x - ARN.c.x).toFixed(2), +ARN.pos.y.toFixed(2), +(ARN.pos.z - ARN.c.z).toFixed(2), +ARN.vel.length().toFixed(1), ARN.score.join(':')]); } return tr; }, abk: ABK, stat: () => ({ holes: ABK.holes, broke: ABK.broke, rebuilt: ABK.rebuilt, draws: ARN.draws, tris: Math.round(ARN.tris), hits: ARN.hits, score: ARN.score.join(':'), ball: ARN.pos.toArray().map(q => +q.toFixed(2)), v: +ARN.vel.length().toFixed(2) }) }; }, 0);
 
 // AIM AT BALL (his, in the arena: "your gun doesn't target the ball ... there's no auto aim up and down"): the ball joins the AIM TARGET REGISTRY (09
 // aimRegister) as a tier-2 OBJECTIVE -- never an enemy (no kill count, never over a real enemy, no dual split) -- at the full assist range (opt.far: the
