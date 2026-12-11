@@ -818,7 +818,7 @@ setTimeout(() => {
   // RELEASE: the real throw (the clip), launched at its release frame on the pull's loft
   if (typeof slingRelease === 'function') slingRelease = (sr => function (G) { if (!THS.on || !G || !G.sling) return sr.apply(this, arguments);
     const P = player; if (nadeCd > 0 || P.rollT > 0 || GF.kind !== 'flat' || !model) return true; const t = gbTarget(G); if (!t) return true;
-    P.yaw = Math.atan2(t.x - P.pos.x, t.z - P.pos.z); P.throwYaw = P.yaw; P.combatYaw = P.yaw; P.throwT = 0; P.nadePend = t; QN.thr = true; nadeCd = .55; THS.relE = ssPull(G.kx, G.ky); THS.n++;
+    P.yaw = Math.atan2(t.x - P.pos.x, t.z - P.pos.z); P.throwYaw = P.yaw; P.combatYaw = P.yaw; P.throwT = 0; P.nadePend = t.clone(); /* a COPY: t is the shared TPS.tgt, which the pad's aim rewrites every frame (the RB charge throw flew to the crosshair, ~4 m) */ QN.thr = true; nadeCd = .55; THS.relE = ssPull(G.kx, G.ky); THS.n++;
     try { sfxWhoosh(); haptic(18); } catch (e) {} BSLING.notch = 0; return true; })(slingRelease);
   // the loft at the release frame = the pull's (as the preview showed it)
   if (typeof slLoft === 'function') slLoft = (sl => function () { let k; if (THS.on && THS.relE != null && player.nadePend && !(typeof gb !== 'undefined' && gb)) { if (!SLSHOT.loft) return 1; k = Math.sqrt(SLSHOT.apex * (.75 + .25 * THS.relE)); } else k = sl.apply(this, arguments);
