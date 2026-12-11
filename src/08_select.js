@@ -2011,6 +2011,13 @@ function psecHead(label, open, body) { const h = document.createElement('button'
 function psecInit() { if (PSEC.box) return true; const box = document.getElementById('perf'), stage = box && box.querySelector('.prow'), nums = box && box.querySelector('#perfnums'); if (!stage || !nums) return false;
   PSEC.box = box; psTapGuard(box); PSEC.stage = stage; stage.style.display = 'none'; // the staging row: hidden, swept
   box.insertBefore(psecHead('NUMBERS', PSEC.st.NUMBERS !== 0, nums), nums);
+  /* (1611, his phone: the panel open and still no build number in sight -- and he was on a stale build) the BUILD line, always shown, first in NUMBERS:
+     'BUILD n · loaded hh:mm', and in red 'RELOAD: live m' (tap it) when version.json says a newer build is live */
+  { const bl = document.createElement('div'); bl.id = 'perfbuild'; bl.style.cssText = 'font:800 12px/1.5 monospace;color:#cff;padding:2px 4px;letter-spacing:.04em';
+    const at = new Date(performance.timeOrigin), hm = String(at.getHours()).padStart(2, '0') + ':' + String(at.getMinutes()).padStart(2, '0'); bl.textContent = 'BUILD ' + BUILD + ' · loaded ' + hm;
+    const live = document.createElement('span'); live.style.cssText = 'color:#ff5a6e;margin-left:8px;cursor:pointer'; bl.appendChild(live); box.insertBefore(bl, nums);
+    live.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); navGo(location.pathname + location.search); });
+    const chk = () => liveBuild().then(n => { live.textContent = n > BUILD ? 'RELOAD: live ' + n : ''; }); chk(); setInterval(() => { if (PERF.on) chk(); }, 60000); }
   const wrap = document.createElement('div'); wrap.id = 'psecs'; box.insertBefore(wrap, stage.nextSibling);
   for (const n of PSEC.names) { const body = document.createElement('div'); body.className = 'psb'; wrap.appendChild(psecHead(n, PSEC.st[n] === 1, body)); wrap.appendChild(body); PSEC.el[n] = body; }
   return true; }

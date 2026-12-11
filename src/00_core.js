@@ -83,9 +83,18 @@ const NET = { url: 'wss://robits-server.onrender.com', prefix: 'CY-', hz: 15, de
 /* BOT PLAYERS (12_bots.js): declared here, early, because the shot / blade / blast / KO hooks (03 / 04 / 09) read it -- a const read before its declaration = a blank page */
 const SLOW = { t: 0, k: .3 }; /* (12b) the death's slow-motion beat: real seconds left + the time scale -- read by 10's loop */
 const BOT = { n: 0, match: null, list: [], bul: [], diff: 'medium', youTeam: 0, youK: 0, youD: 0, shooter: null, lastBy: null, lastByT: 0, err: '' };
-const BUILD = 1631; // (build 179) the game is CYANIDE (his working title + her name)
+const BUILD = 1632; // (build 179) the game is CYANIDE (his working title + her name)
 /* (1577, his DEV PLACES sandbox came up as BUILD 1417: a cached old page for that exact URL) every in-game navigation goes through navGo: the current build + a
    timestamp ride on the URL, so no cache (browser, home-screen app, edge) can hand back an old page for it */
+/* (1611) the LIVE build (version.json, written by each deploy; no-store) -- 0 when it can't be read (offline, a local server) */
+function liveBuild() { return fetch('./version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => (j && +j.build) || 0).catch(() => 0); }
+/* (1611, his home-screen app stuck on an old build: iOS RESUMES a home-screen web app's suspended page instead of loading it again, so an old build keeps
+   running until iOS evicts it or he force-quits) back in the foreground ON THE TITLE with a newer build live: reload into it. Never mid-game. Perf DEBUG:
+   AUTO-UPDATE ON TITLE (jax.autoupd) */
+const AUTOUPD = { on: (() => { try { return localStorage.getItem('jax.autoupd') !== '0'; } catch (e) { return true; } })() };
+document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible' || !AUTOUPD.on) return; liveBuild().then(n => { try { if (n > BUILD && typeof selecting !== 'undefined' && selecting) navGo(location.pathname + location.search); } catch (e) {} }); });
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'AUTO-UPDATE ON TITLE: ' + (AUTOUPD.on ? 'ON (back on the title with a newer build live: reload)' : 'OFF'); lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); AUTOUPD.on = !AUTOUPD.on; lb(); try { localStorage.setItem('jax.autoupd', AUTOUPD.on ? '1' : '0'); } catch (er) {} }); perfRow('DEBUG', b); }, 0);
 function navGo(url) { try { ldlog('navGo ' + String(url).slice(0, 60)); } catch (e) {} const u = new URL(url, location.href); u.searchParams.set('b', String(BUILD)); u.searchParams.set('t', String(Date.now() % 1e8)); location.href = u.href; }
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 

@@ -64,6 +64,9 @@ await Promise.all(Array.from({ length: N }, async (_, w) => { for (let i = w; i 
 /* (1446) a file that failed its 5 tries goes again at the end, one at a time; still failing = abort before the page / manifest (nothing half-live) */
 for (const f of failed) { try { await send(f); } catch (e) { console.error('cfdeploy: upload failed twice:', f.path, '-- aborting (the page and manifest were NOT updated)'); process.exit(1); } }
 if (idx) await send(idx);     // the page LAST
+/* (1611) version.json: the build this deploy made live, written from the deployed commit itself (never a file a worker must remember to commit) -- the
+   game's perf panel shows 'RELOAD: live N' when it is newer than the running page, and a home-screen app back on the title reloads itself */
+{ const vf = join(tmp, 'version.json'); writeFileSync(vf, JSON.stringify({ build, head: head.slice(0, 7), at: new Date().toISOString() })); await put(PREFIX + 'version.json', vf, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache, no-store' }); }
 for (const p of gone) await del(PREFIX + p);
 const man = join(tmp, 'manifest.json'); writeFileSync(man, JSON.stringify({ build, head, files: want, at: new Date().toISOString() }));
 await put(STATE, man, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' });
