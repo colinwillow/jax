@@ -565,7 +565,7 @@ function update(dt) {
     else if (_t.y < CAMSAFE.rel || P.grounded) P.camRaise = (P.camRaise || 0) * Math.exp(-CAMSAFE.out * dt); }
   selLights(selecting, dt);
   if (selecting) { // the select stage: a close, slightly low view; he stands turned 3/4 (SEL.yaw) so the shouldered RPG reads side-on
-    const portraitS = innerHeight >= innerWidth, back = (portraitS ? SELW.pBack : SELW.back) / (SELW.zoom || 1) /* (build 767) TITLE HERO SIZE */ / (!portraitS && typeof CHB !== 'undefined' && CHB.live && CHB.view === 'TITLE' ? CHB.wZoom : 1) /* (08e, his: 'the hero BIGGER in landscape, filling the tube') */, t = clock * .15;
+    const portraitS = innerHeight >= innerWidth, back = (portraitS ? SELW.pBack : SELW.back) / (SELW.zoom || 1) * (typeof selWideBack === 'function' ? selWideBack() : 1) /* (1611) SELECT WIDE CENTRED: a step back, head-room under the logo */ /* (build 767) TITLE HERO SIZE */ / (!portraitS && typeof CHB !== 'undefined' && CHB.live && CHB.view === 'TITLE' ? CHB.wZoom : 1) /* (08e, his: 'the hero BIGGER in landscape, filling the tube') */, t = clock * .15;
     const sy = selRoot.position.y, cx = .35 + Math.sin(t) * .25;
     // (build 411, his: "turn them to FACE THE CAMERA more ... they can face the camera straight for now"): every hero faces the camera, SEL.turn off it for shape
     P.yaw = taimYaw(Math.atan2(cx, back), dt); selRoot.rotation.y = P.yaw + (typeof LOCK !== 'undefined' && LOCK.open ? LOCK.spin : 0); /* (965) the LOCKER turntable (08b) */ selGround(); // (build 436) + her aim at the cursor
@@ -573,7 +573,7 @@ function update(dt) {
     // SELW.camH above her floor (her hips / waist), the view pitched SELW.camP deg UP -- never down -- and the picture slid (a lens shift, setViewOffset:
     // it moves the frame, not the angle) so her feet sit SELW.feet[portrait|wide] down the screen. Both dialled on the phone: perf panel TITLE CAM.
     camera.position.set(cx, sy + SELW.camH, back);
-    const tx = portraitS ? 0 : cx + back * Math.tan(Math.atan2(-cx, back) + Math.atan(-((typeof tqX === 'function' && tqX()) ?? SELW.x) * camera.aspect * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)))); // wide: she sits at SELW.x across
+    const tx = portraitS ? 0 : cx + back * Math.tan(Math.atan2(-cx, back) + Math.atan(-((typeof selWideX === 'function' ? selWideX() : null) ?? (typeof tqX === 'function' && tqX()) ?? SELW.x) * camera.aspect * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)))); // wide: she sits at SELW.x across
     const dd = Math.hypot(tx - cx, back); camera.clearViewOffset(); camera.lookAt(tx, camera.position.y + dd * Math.tan(SELW.camP * Math.PI / 180), 0); camera.updateMatrixWorld();
     { const v = selRoot.getWorldPosition(_v).project(camera), FT = (typeof tqFeet === 'function' && tqFeet()) || SELW.feet, want = 1 - 2 * (portraitS ? FT[0] : FT[1]), W = innerWidth, H = innerHeight;
       if (isFinite(v.y)) camera.setViewOffset(W, H, 0, Math.round((want - v.y) / 2 * H), W, H); /* a window lower in the picture = she rides up */ }
