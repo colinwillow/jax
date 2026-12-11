@@ -389,3 +389,12 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
 - Same icons and ready / hold states.
 - Portrait and landscape both bottom centre (between the floating sticks' halves). OFF = the raised circles.
 - Emulated safe areas (portrait b34, landscape notch left / right b21): flush on the safe edge, overlap 0, nothing outside the safe area.
+
+## ARENA CAM BUTTON (his, on 1630: "we literally have a camera button")
+- ONE (default): in the ball arena (?sb=arena) the arena's own NORMAL CAM pill (05y #ballcam) is hidden. The EXISTING camera button (#cam) swaps NORMAL (the close regular cam) <-> BALL CAM with one tap.
+  - It calls 05y bcamSet, still saved as jax.ballcam.
+  - Its icon follows the mode: the camera for NORMAL, a ball for BALL CAM (same filled style).
+- The arena forces the close cam without overwriting the saved jax.cam.
+- Landscape normally hides #cam (11b: the view lives in SETTINGS). In the arena it stays, placed just right of MUSIC at the same height.
+- Outside the arena nothing changes: top / close / auto. PILL = the old pill back.
+- Gamepad: no pad button cycles the camera today (06 pad map), so there is nothing to mirror.
