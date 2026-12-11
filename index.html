@@ -998,6 +998,20 @@ window.loadArt = function (L) { var on = true; try { on = localStorage.getItem('
       var drop = .6; try { var dv = localStorage.getItem('jax.ldrop'); if (dv !== null && isFinite(+dv)) drop = Math.max(0, Math.min(1, +dv)); else if (localStorage.getItem('jax.lparts') === 'HIGH') drop = 0; } catch (e) {} /* (1239, his: 'a little too low') the share of the full drop: default 60 % */ if (box.__emb && box.__emb.lowerDy) { var sb = 0; try { var pr = L.__sp || (L.__sp = (function () { var d = document.createElement('div'); d.style.cssText = 'position:absolute;left:0;bottom:0;width:1px;height:env(safe-area-inset-bottom);pointer-events:none;visibility:hidden'; L.appendChild(d); return d; })()); sb = pr.offsetHeight || 0; } catch (e) {}
         var wantBot = H - sb - H * (wide ? .02 : .03) - 4, cb = box.__emb.lowerBot(); var full = wantBot - cb; box.__emb.lowerDy(full < 0 ? full : full * drop); } } } /* the parts' drawn bottom onto the old bottom line (never under the home indicator; HIGH only lifts if it would overflow) */
   fit(); addEventListener('resize', fit); setTimeout(fit, 0); };
+/* (1602, his: "SANDBOXES / DEV PLACES always play Cyan for a while, then Havoc") a boot that goes STRAIGHT INTO PLAY (?go=1: a sandbox / DEV PLACE, autoGo) is a
+   fresh page: its first loader was this boot loader with the title art (her palm -- Cyan), then the play loader's card. Now that boot loader is the SAVED HERO's
+   card from the first frame (the key the select screen saves, jax.char; a variant -> its hero's card, as 10 plCardId); the title art only when the boot goes to the title */
+(function () { var L = document.getElementById('load'); if (!L || !/[?&]go=1(&|$)/.test(location.search)) return; try { if (localStorage.getItem('jax.loadcard') === 'PALM') return; } catch (e) {}
+  var id = 'cyanb'; try { id = localStorage.getItem('jax.char') || 'cyanb'; } catch (e) {}
+  var hv = true; try { hv = localStorage.getItem('jax.hvar') !== '0'; } catch (e) {}
+  var G = { cyanb: ['cyanb', 'cyanrobe', 'cyber2', 'cyberx', 'cyber', 'cyber3', 'cyan'], bunny: ['bunny', 'bunnybase', 'bunnymix'], pink: ['pink', 'pink2'] }, lead = /^bunny/.test(id) ? 'bunny' : id;
+  if (hv) for (var k in G) if (G[k].indexOf(id) >= 0) lead = k;
+  var CARDS = ['bug', 'bunny', 'cyanb', 'cyanrobe', 'cyber4', 'cyberx', 'havoc', 'hero_new', 'moussa', 'peaches', 'pink', 'pink2', 'r0h4', 'relic', 'roach', 'robot', 'rodeo', 'stretch', 'mammoth']; /* = 10 PLOAD.cards */
+  if (CARDS.indexOf(lead) < 0) { L.style.background = '#07050d'; try { ldlog('BOOT LOADER direct to play, no card for ' + id + ' (dark)'); } catch (e) {} L.__noPalm = 1; return; }
+  const V = 'v=1604';
+  var b = './images/ui/hero_load/' + lead; /* V: tools/bump.sh keeps it = the build (the same ?v= the play loader's card uses: one cached copy) */
+  L.__card = { id: lead, art: b + '.webp?' + V, blur: b + '_blur.webp?' + V, anchor: null, wide: null };
+  L.style.background = 'url(' + L.__card.blur + ') center / cover no-repeat, #07050d'; try { ldlog('BOOT LOADER direct to play: card ' + lead + ' (saved ' + id + ')'); } catch (e) {} })();
 window.loadArt(document.getElementById('load'));
 
 </script>
