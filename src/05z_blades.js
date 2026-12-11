@@ -281,7 +281,7 @@ function skClipT(P, n, d, wNow, wWant, dt) { const A = P.skA; if (!A) return 0; 
 const BPADS = [[-26, -12, 1], [-26, 12, 1], [26, -12, 1], [26, 12, 1], [0, -14, 1], [0, 14, 1],
   [-17, 0, 0], [17, 0, 0], [-9, -6, 0], [-9, 6, 0], [9, -6, 0], [9, 6, 0], [-20, -7, 0], [-20, 7, 0], [20, -7, 0], [20, 7, 0], [0, -6.5, 0], [0, 6.5, 0]];
 function bpadBuild() { if (BOOST2.mesh || !ARN.g) return; const g = new THREE.CylinderGeometry(1, 1, .06, 28, 1, false), m = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), BPADS.length * 2);
-  BOOST2.pads = BPADS.map(([x, z, big], i) => ({ x: ARN.c.x + x, z: ARN.c.z + z, big: !!big, r: big ? 1.35 : .75, t: 0, i }));
+  const kx = ARN.ax / 36, kz = ARN.az / 22; BOOST2.pads = BPADS.map(([x, z, big], i) => ({ x: ARN.c.x + x * kx, z: ARN.c.z + z * kz, big: !!big, r: big ? 1.35 : .75, t: 0, i }));   /* (1651) laid out for 72 x 44, spread with ARENA SIZE */
   m.frustumCulled = false; m.userData.noLook = true; m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(BPADS.length * 2 * 3), 3); BOOST2.mesh = m; ARN.g.add(m); ARN.draws++; ARN.tris += g.index.count / 3 * BPADS.length * 2;
   for (const p of BOOST2.pads) bpadShow(p); try { renderer.compile(m, camera, scene); } catch (e) {} }
 const _zbM = new THREE.Matrix4(), _zbC = new THREE.Color();
