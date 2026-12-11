@@ -181,13 +181,13 @@ function bladeGround(P, S, dt, wish, mag, boosting) { const B = BLADES, p = P.po
   { const hs = Math.hypot(v.x, v.z); if (hs > B.max) { v.x *= B.max / hs; v.z *= B.max / hs; } }
   // MOVE, then back onto the surface (or off it)
   p.addScaledVector(v, dt);
-  if (p.y > ARN.H - ARN.rc - .5) return bladeLeave(P, S, nrm);   /* the top of the drawn wall: off, straight up (the dome is not a surface) */
+  if (!ARNCEIL.on && p.y > ARN.H - ARN.rc - .5) return bladeLeave(P, S, nrm);   /* (no ceiling) the top of the drawn wall: off, straight up */
   const s = arnSDF(p.x, p.y, p.z); bladeN(p, _zbG);
   if (s < -(.035 + (v.length() * dt) ** 2 / 4 + .03)) return bladeLeave(P, S, nrm);   /* the surface fell away under her */
   if (v.dot(_zbG) > B.leave) return bladeLeave(P, S, nrm);   /* a LIP: moving off the surface as it turns away (checked before the snap) */
   p.addScaledVector(_zbG, s);
   const sp = v.length(), bend = Math.acos(Math.max(-1, Math.min(1, _zbG.dot(nrm)))); v.addScaledVector(_zbG, -v.dot(_zbG)); if (bend < .62 && v.lengthSq() > 1e-8) v.setLength(sp);   /* a smooth bend costs nothing */
-  if (_zbG.y < .3 && v.length() < B.wallMin) return bladeLeave(P, S, _zbG);   /* too slow on a wall: she peels off */
+  if (_zbG.y < .3 && v.length() < (_zbG.y < -.3 ? ARNCEIL.minV : B.wallMin)) return bladeLeave(P, S, _zbG);   /* too slow on a wall: she peels off; on the CEILING (upside down) she needs ARNCEIL.minV to stay on (1647) */
 }
 function bladeLeave(P, S, nrm) { S.gnd = false; S.air = 0; S.drift = 0; S.aimArm = true; const v = S.v;
   if (nrm.y < BLADES.vertAt) { const nh = Math.hypot(nrm.x, nrm.z) || 1, ix = nrm.x / nh, iz = nrm.z / nh, out = -(v.x * ix + v.z * iz); v.x += ix * (Math.max(0, out) + BLADES.vertIn); v.z += iz * (Math.max(0, out) + BLADES.vertIn);
@@ -224,12 +224,13 @@ function bladeAir(P, S, dt, wish, mag) { const B = BLADES, p = P.pos, v = S.v; S
   { const hs = Math.hypot(v.x, v.z); if (hs > B.max) { v.x *= B.max / hs; v.z *= B.max / hs; } }
   p.addScaledVector(v, dt);
   const top = ARN.H - ARN.rc - .8;   /* above the drawn wall there is no surface (the SDF's ceiling curve is the dome): the walls only keep her in */
-  if (p.y > top) { const s2 = arnSDF(p.x, p.y, p.z); if (s2 > -.3) { const g = arnGrad(p.x, p.y, p.z); _zbT.set(g.x, 0, g.z); if (_zbT.lengthSq() > 1e-6) { _zbT.normalize(); p.addScaledVector(_zbT, -(s2 + .3)); const o = v.x * _zbT.x + v.z * _zbT.z; if (o > 0) { v.x -= _zbT.x * o; v.z -= _zbT.z * o; } } }
+  if (!ARNCEIL.on && p.y > top) { const s2 = arnSDF(p.x, p.y, p.z); if (s2 > -.3) { const g = arnGrad(p.x, p.y, p.z); _zbT.set(g.x, 0, g.z); if (_zbT.lengthSq() > 1e-6) { _zbT.normalize(); p.addScaledVector(_zbT, -(s2 + .3)); const o = v.x * _zbT.x + v.z * _zbT.z; if (o > 0) { v.x -= _zbT.x * o; v.z -= _zbT.z * o; } } }
     if (p.y > ARN.H - .6) { p.y = ARN.H - .6; v.y = Math.min(v.y, 0); } return; }
   // LANDING ("below the surface is below the surface, whichever way she is going")
   const s = arnSDF(p.x, p.y, p.z); if (s >= 0 && S.air > .05) { bladeN(p, _zbN); p.addScaledVector(arnGrad(p.x, p.y, p.z), -s - .001);
     const v0 = v.length(), into = Math.max(0, -v.dot(_zbN)); v.addScaledVector(_zbN, into); const v1 = v.length(), graze = Math.max(0, Math.min(1, 1 - into / Math.max(v0, 1e-3)));
     if (v1 > 1e-3) v.multiplyScalar(1 + (v0 / v1 - 1) * .85 * graze * graze);
+    if (_zbN.y < -.3 && v.length() < ARNCEIL.minV) { v.addScaledVector(_zbN, 1.5); return; }   /* (1647) the CEILING: too slow to stick = a bounce off it, she stays in the air */
     // her nose onto the face; the STANCE from her body vs her travel (55 deg each end, the nearer end between, squared onto her line)
     S.H.addScaledVector(_zbN, -S.H.dot(_zbN)); if (S.H.lengthSq() < 1e-6) S.H.copy(v); S.H.addScaledVector(_zbN, -S.H.dot(_zbN)).normalize();
     _zbT.copy(v).addScaledVector(_zbN, -v.dot(_zbN)); const vs = _zbT.length();

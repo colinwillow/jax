@@ -363,19 +363,6 @@ const DANCE = { url: './models/characters/dance_01.json?v=' + BUILD, name: 'danc
 const DANCES = { dance_01: DANCE, shuffle: { url: './models/characters/dance_shuffle.json?v=' + BUILD, src: 'Shuffling' }, twist: { url: './models/characters/dance_twist.json?v=' + BUILD, src: 'Twist Dance' },
   groove: { url: './models/characters/dance_groove.json?v=' + BUILD, src: 'Hip Hop Dancing 13', armOut: 12 }, pump: { url: './models/characters/dance_pump.json?v=' + BUILD, src: 'Hip Hop Dancing 20', armOut: 10 },
   bounce: { url: './models/characters/dance_bounce.json?v=' + BUILD, src: 'Silly Dancing', armOut: 16 }, /* armOut (deg): measured -- the hands through the hips by 4-10 cm on HONEY / PEACHES / BUG (bounce), 3-4 cm (groove), 5 (pump) */ happy: { url: './models/characters/dance_happy.json?v=' + BUILD, src: 'Happy Idle' } };
-/* (Colin on 1644: "some are erratic ... subtle grooves") CALM DANCES. Measured, the bone turn speed of each take (mean over the body, fingers out): dance_01 20 deg/s,
-   happy 39, groove 58, bounce 79, twist 71, pump 87, shuffle 99 -- the new takes ran 3-5x the old one. Every select dance (act 'groove') is now built with each
-   bone's turn from the take's OWN MEAN POSE scaled to DAMT.k (perf DANCE AMOUNT, default .5; the hips path too) -- the mean, not the bind T-pose, so the arms
-   stay where the dance holds them, only the swing halves (dance_01 itself, already calm, is left as it was) -- and played at DSPD.k (perf DANCE SPEED, default .75) x the take's own speed (the fast ones lower).
-   PER HERO / ONE (jax.seldance) stays the full revert: the main 'dance' act is untouched. */
-const DAMT = { k: (() => { try { const v = +localStorage.getItem('jax.damt'); return v > 0 && v <= 1 ? v : .5; } catch (e) { return .5; } })() };
-const DSPD = { k: (() => { try { const v = +localStorage.getItem('jax.dspd'); return v > 0 && v <= 1.5 ? v : .75; } catch (e) { return .75; } })(), per: { shuffle: .75, pump: .85, bounce: .9 } };
-function danceSpeed(key) { return key === 'dance_01' ? DANCEB.rate() : DSPD.k * (DSPD.per[key] || 1); } /* dance_01 (the old tried-and-true, 20 deg/s) as it always played: full, at the song's tempo */
-function danceCalm(c, k) { if (k >= .999) return; const q = new THREE.Quaternion(), m = new THREE.Quaternion();
-  for (const t of c.tracks) { const v = t.values, n = v.length;
-    if (/\.quaternion$/.test(t.name)) { let x = 0, y = 0, z = 0, w = 0; const r = [v[0], v[1], v[2], v[3]]; for (let j = 0; j < n; j += 4) { const sg = v[j] * r[0] + v[j + 1] * r[1] + v[j + 2] * r[2] + v[j + 3] * r[3] < 0 ? -1 : 1; x += sg * v[j]; y += sg * v[j + 1]; z += sg * v[j + 2]; w += sg * v[j + 3]; }
-      m.set(x, y, z, w).normalize(); for (let j = 0; j < n; j += 4) { q.fromArray(v, j); m.clone().slerp(q, k).toArray(v, j); } }
-    else if (/\.position$/.test(t.name)) { const mu = [0, 0, 0]; for (let j = 0; j < n; j += 3) for (let a = 0; a < 3; a++) mu[a] += v[j + a] * 3 / n; for (let j = 0; j < n; j += 3) for (let a = 0; a < 3; a++) v[j + a] = mu[a] + (v[j + a] - mu[a]) * k; } } }
 /* SELECT DANCES: each hero's own (his personality; neighbours on the select carousel never share one -- checked at boot, SELDANCE.clash). Unlisted = dance_01. */
 const SELDANCE = { per: (() => { try { return localStorage.getItem('jax.seldance') !== 'ONE'; } catch (e) { return true; } })(),
   map: { cyanb: 'groove', cyanrobe: 'twist', cyberx: 'pump', cyber4: 'bounce', robot: 'dance_01', roach: 'shuffle', peaches: 'twist', hero_new: 'pump', pink: 'bounce', pink2: 'groove',
@@ -493,7 +480,7 @@ function danceActBuild(rec, D, name, main) {
   const keep = rec.restLocal.map(([b]) => [b.quaternion.clone(), b.position.clone()]); for (const [b, q, p] of rec.restLocal) { b.quaternion.copy(q); b.position.copy(p); } // her REST for the retarget's rest map
   let c; try { c = retargetClips(D.rig, [D.clip], rec.scene, { lean: rec.def.leanFix || 0 })[0]; } finally { rec.restLocal.forEach(([b], i) => { b.quaternion.copy(keep[i][0]); b.position.copy(keep[i][1]); }); rec.scene.updateMatrixWorld(true); }
   c.tracks = c.tracks.filter(t => !!rec.scene.getObjectByName(t.name.slice(0, t.name.lastIndexOf('.'))));
-  if (main) rec.danceRaw = c.clone(); if (name === 'groove' && D.clip.name !== DANCE.name) danceCalm(c, DAMT.k); /* CALM DANCES: the select dance's swing scaled about its mean pose */ { const ex = (D.armOut || 0), da = rec.def.danceArm || [0, 0], deg = [da[0] + ex, da[1] + ex]; if (deg[0] || deg[1]) danceArms(rec, c, deg); } /* (MORE DANCES) + the take's own arm-out (DANCES[k].armOut: its hands ride closer to the hips than dance_01's; measured against each hero's own select IDLE, which already reads -2..-8 cm on the hip-gear heroes) */ if (rec.def.danceRelax !== false) danceRelax(rec, c, rec.def.danceRelax || ['Left']); /* (BUNNY; 1345: every hero) the free hand: relaxed fingers + a calm wrist */
+  if (main) rec.danceRaw = c.clone(); { const ex = (D.armOut || 0), da = rec.def.danceArm || [0, 0], deg = [da[0] + ex, da[1] + ex]; if (deg[0] || deg[1]) danceArms(rec, c, deg); } /* (MORE DANCES) + the take's own arm-out (DANCES[k].armOut: its hands ride closer to the hips than dance_01's; measured against each hero's own select IDLE, which already reads -2..-8 cm on the hip-gear heroes) */ if (rec.def.danceRelax !== false) danceRelax(rec, c, rec.def.danceRelax || ['Left']); /* (BUNNY; 1345: every hero) the free hand: relaxed fingers + a calm wrist */
   danceGround(rec, c);
   const half = (keepLo, tag) => { const h = c.clone(); h.name = c.name + '#' + name + tag; h.tracks = h.tracks.filter(t => keepLo(LOWER.test(t.name))); return h; };
   const pair = { lo: rec.mixer.clipAction(half(lo => lo, '|lo')), up: rec.mixer.clipAction(half(lo => !lo, '|up')) };

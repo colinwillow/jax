@@ -47,6 +47,7 @@ function arnChunkSkip(cx, cz) { if (!ARN || !ARN.on) return false; const cs = CH
 const ARNU = { uFl: { value: 0 }, uFdA: { value: new THREE.Vector3() }, uFdB: { value: new THREE.Vector3() }, uFdOn: { value: 0 } };
 /* (Colin on 1637, the fallback) ARENA WALL FADE: a bowl / panel fragment lying on the line from the camera to her (within ARNFADE.r m, nearer than her) is cut to a
    see-through GRID LATTICE (its 1.25 m grid lines kept) -- the wall that still blocks her shows as a cage, not a wall. One uniform set, both arena materials */
+var ARNCEIL = { on: (() => { try { return localStorage.getItem('jax.arnceil') !== '0'; } catch (e) { return true; } })(), minV: 9 };   /* (1647) ARENA CEILING (perf, reload): the top curve + the ceiling, ridable above minV m/s */
 const ARNFADE = { on: (() => { try { return localStorage.getItem('jax.arnfade') !== '0'; } catch (e) { return true; } })(), r: 2.4 };
 function arnFadeInject(sh) { sh.uniforms.uFdA = ARNU.uFdA; sh.uniforms.uFdB = ARNU.uFdB; sh.uniforms.uFdOn = ARNU.uFdOn;
   sh.vertexShader = 'varying vec3 vFdW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  { vec4 fw = vec4(transformed, 1.);\n#ifdef USE_INSTANCING\n  fw = instanceMatrix * fw;\n#endif\n  vFdW = (modelMatrix * fw).xyz; }');
@@ -91,7 +92,10 @@ function arnBuild() { if (ARN.built) return; ARN.built = true; const G = ARN.g =
   // ---- THE BOWL: the floor + the curve + the walls, one swept surface (the profile swept round the inner rectangle; corners turn round a point)
   { const ix = ax - r, iz = az - r, P = [], N = [], C = [], I = [], prof = [], U = [];
     for (let k = 0; k <= 8; k++) { const f = k / 8 * Math.PI / 2; prof.push([Math.sin(f) * r, r * (1 - Math.cos(f)), f, r * f]); }   /* the quarter pipe (4th: its arc length) */
-    for (const y of [r + 3, 12, 18, H]) prof.push([r, y, Math.PI / 2, r * Math.PI / 2 + y - r]);                                     /* the sheer wall */
+    for (const y of [r + 3, 12, ARNCEIL.on ? H - r : 18, ...(ARNCEIL.on ? [] : [H])]) prof.push([r, y, Math.PI / 2, r * Math.PI / 2 + y - r]);                                     /* the sheer wall */
+    /* (Colin on 1637: "a curved transition from the walls up to a CEILING ... ride the ceiling upside down") the TOP CURVE: the wall turns over into the ceiling
+       (the arena SDF's rounded box already curves there: r at every edge) */
+    if (ARNCEIL.on) for (let k = 1; k <= 8; k++) { const f = k / 8 * Math.PI / 2; prof.push([r * Math.cos(f), H - r + r * Math.sin(f), Math.PI / 2 + f, r * Math.PI / 2 + (H - 2 * r) + r * f]); }
     const path = []; const seg = (bx, bz, a0, a1, n) => { for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; path.push([bx, bz, Math.cos(a), Math.sin(a)]); } };
     const edge = (x0, z0, x1, z1, nx, nz, n) => { for (let i = 0; i <= n; i++) { const t = i / n; path.push([x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, nx, nz]); } };
     edge(ix, -iz, ix, iz, 1, 0, 14); seg(ix, iz, 0, Math.PI / 2, 6); edge(ix, iz, -ix, iz, 0, 1, 24); seg(-ix, iz, Math.PI / 2, Math.PI, 6);
@@ -105,7 +109,11 @@ function arnBuild() { if (ARN.built) return; ARN.built = true; const G = ARN.g =
         for (let k = 0; k < W - 1; k++) { if (cut && prof[k + 1][1] <= gh + .01) continue; const a = v + k, b = v + k + 1, d = v + W + k, e = v + W + k + 1; I.push(a, d, b, b, d, e); } }
       v += W; }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('aU', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I);
-    const m = new THREE.Mesh(g, arnBowlPatch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55, metalness: .35, side: THREE.DoubleSide }), r * Math.PI / 2)); m.receiveShadow = true; m.userData.noLook = true; G.add(m); ARN.draws++; ARN.tris += I.length / 3; }
+    const m = new THREE.Mesh(g, arnBowlPatch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55, metalness: .35, side: THREE.DoubleSide }), r * Math.PI / 2)); m.receiveShadow = true; m.userData.noLook = true; G.add(m); ARN.draws++; ARN.tris += I.length / 3;
+    /* THE CEILING: the flat lid inside the top curve, the bowl's own panels (3 m seams) */
+    if (ARNCEIL.on) { const cg = new THREE.PlaneGeometry(2 * ix, 2 * iz, 1, 1); cg.rotateX(Math.PI / 2); cg.translate(c.x, H - .005, c.z); const n = cg.attributes.position.count, cu = new Float32Array(n * 2), cc = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) { cu[i * 2] = cg.attributes.position.getX(i) - c.x; cu[i * 2 + 1] = r * Math.PI / 2 + 60 + cg.attributes.position.getZ(i) - c.z; cc.set([.2, .19, .25], i * 3); }
+      cg.setAttribute('aU', new THREE.BufferAttribute(cu, 2)); cg.setAttribute('color', new THREE.BufferAttribute(cc, 3)); const cm = new THREE.Mesh(cg, m.material); cm.userData.noLook = true; G.add(cm); ARN.ceil = cm; ARN.draws++; ARN.tris += 2; } }
   // ---- THE PITCH: the flat floor with its markings (one shader: block tiles, the halfway line, the centre circle, the goal boxes, team tints)
   { const g = new THREE.PlaneGeometry(2 * (ax - r) + .02, 2 * (az - r) + .02); g.rotateX(-Math.PI / 2); g.translate(c.x, .02, c.z);
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog), { uC: { value: new THREE.Vector2(c.x, c.z) }, uFl: ARNU.uFl, uT: { value: 0 }, uHole: { value: 0 } }), fog: true,
@@ -146,7 +154,7 @@ function arnBuild() { if (ARN.built) return; ARN.built = true; const G = ARN.g =
     // the net: a glowing grid on the tunnel's back wall
     for (let k = 0; k <= 8; k++) arnGlow(glow, col, c.x + s * (ax + gd - .05), gh / 2, c.z - gw + k * (2 * gw / 8), .06, gh, .06, 0, 0, 0, 1.1);
     for (let k = 0; k <= 5; k++) arnGlow(glow, col, c.x + s * (ax + gd - .05), .2 + k * (gh - .4) / 5, c.z, .06, .06, 2 * gw, 0, 0, 0, 1.1);
-    for (const sz of [-1, 1]) arnGlow(glow, col, c.x + s * ax / 2, H - .4, c.z + sz * (az - .05), ax - .6, .25, .1, 0, 0, 0, 1.6); }
+    for (const sz of [-1, 1]) arnGlow(glow, col, c.x + s * ax / 2, ARNCEIL.on ? H - r - .4 : H - .4, c.z + sz * (az - .05), ax - .6, .25, .1, 0, 0, 0, 1.6); }   /* (1647: under the top curve with the ceiling) */
   // the goal tunnels' insides: dark panels (sides, roof, floor)
   for (const s of [-1, 1]) { const x = c.x + s * (ax + gd / 2); panels.push([x, gh + .5, c.z, 0, 0, 0, gd, .9, 2 * gw + 3, 0x1c1b22]);
     for (const sz of [-1, 1]) panels.push([x, gh / 2, c.z + sz * (gw + .75), 0, 0, 0, gd, gh, 1.3, 0x1c1b22]); panels.push([x, .03, c.z, 0, 0, 0, gd, .06, 2 * gw, 0x16151b]); }
@@ -161,7 +169,7 @@ function arnBuild() { if (ARN.built) return; ARN.built = true; const G = ARN.g =
         void main() { vec2 p = vW.xz / 2.2; vec2 q = vec2(p.x + p.y * .577, p.y * 1.155); vec2 f = fract(q) - .5; float e = max(abs(f.x), abs(f.y));   // a hex-ish lattice
           float line = smoothstep(.43, .5, e), near = exp(-pow(distance(vW, uB) / 7., 2.)) * 2.5, wave = .5 + .5 * sin(uT * 1.2 + vW.x * .08 + vW.z * .05);
           gl_FragColor = vec4(vec3(.4, 1.6, 2.2) * (line * (.12 + .08 * wave + near) + near * .1), line * (.18 + near * .6) + near * .05); }` }));
-    m.renderOrder = 6; m.userData.noLook = true; G.add(m); ARN.dome = m; ARN.draws++; ARN.tris += 2; }
+    m.renderOrder = 6; m.userData.noLook = true; G.add(m); ARN.dome = m; ARN.draws++; ARN.tris += 2; if (ARNCEIL.on) { m.visible = false; ARN.draws--; } }   /* (1647) under a CEILING the energy dome is gone (it drew over the lid) */
   // ---- THE BALL: Colin's armoured orb (arnBallGeo below + its toon shader + an outline hull)
   { const g = arnBallGeo(ARN.R0);
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 }, uF: { value: 0 }, uNight: MTNU.uNight }, fog: false,
@@ -220,7 +228,10 @@ function arnBuild() { if (ARN.built) return; ARN.built = true; const G = ARN.g =
   // ---- THE BOARD: the score in-world, hung over the halfway line (a canvas, redrawn on a goal only)
   { const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128; ARN.bcv = cv; const t = ARN.btex = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
     const g = new THREE.PlaneGeometry(16, 4); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: t, toneMapped: false, side: THREE.DoubleSide, transparent: true }));
-    m.position.set(c.x, H - 5, c.z); m.userData.noLook = true; G.add(m); ARN.board = m; ARN.draws++; ARN.tris += 2; arnBoard(); }
+    m.position.set(c.x, H - 5, c.z); m.userData.noLook = true; G.add(m); ARN.board = m; ARN.draws++; ARN.tris += 2;
+    /* (1647) with the CEILING the hung board sat in the ceiling ride's path: it goes ON the end walls instead, one over each goal, facing in (the same canvas) */
+    if (ARNCEIL.on) { m.position.set(c.x - (ax - .15), gh + 5.5, c.z); m.rotation.y = Math.PI / 2; const m2 = m.clone(); m2.position.set(c.x + (ax - .15), gh + 5.5, c.z); m2.rotation.y = -Math.PI / 2; G.add(m2); ARN.board2 = m2; ARN.draws++; ARN.tris += 2; }
+    arnBoard(); }
   arnSpawn(true);
   try { if (typeof famDeb === 'function') { const fd = famDeb('pj0'); if (fd) renderer.compile(fd, camera, scene); } } catch (e) {}   /* the crater chips' painted debris mesh: made + compiled now, not on the first break */
   try { renderer.compile(G, camera, scene); } catch (e) {}   /* every program now: none mid-play */
@@ -624,7 +635,7 @@ function arnGoalCam(c, P, dt) { if (!ARN || !ARN.on || !ARN.built) return; const
 // steep surface (or just left one, in the air near it), the camera stands OUT over the pitch (WCAM.out off the wall), BEHIND her along the wall (WCAM.back, the side
 // the view already faces, latched) and above her, looking at her and a little ahead ALONG the wall -- the wall on one side of the frame, the pitch + its horizon on
 // the other. Blended in / out by steepness, then the shell clamp + sphere-cast (10). The ball cam keeps priority.
-var WCAM = { inset: 1.5, ease: 7, out: 5.5, back: 8, up: 1.3, ahead: 4, inward: .8, lookY: .3, cast: true, side: 1 };   /* (1628) more ALONG the wall: the view ~21 deg off the wall plane (was 37), pitched a little down onto the pitch */
+var WCAM = { inset: 1.5, ease: 7, ceilBack: 6, ceilDown: 6.5, out: 5.5, back: 8, up: 1.3, ahead: 4, inward: .8, lookY: .3, cast: true, side: 1 };   /* (1628) more ALONG the wall: the view ~21 deg off the wall plane (was 37), pitched a little down onto the pitch */
 function arnWallCam(c, P, dt) { if (!ARN || !ARN.on || !ARN.built) return; const T = RIDE.tq, on = (P.ride || (P.sk && P.sk.gnd)) && T; const N = _rdN.set(0, 1, 0); if (on) N.applyQuaternion(T);
   if (on && N.y < .75) P.wallOffT = 0; else P.wallOffT = (P.wallOffT ?? 99) + dt;
   /* (1620) the air hold: only within 1.5 s of leaving a steep wall, with a WALL (not the floor) the nearest surface */
@@ -633,12 +644,14 @@ function arnWallCam(c, P, dt) { if (!ARN || !ARN.on || !ARN.built) return; const
   if (P.wallK < .002) { P.wallLook = null; return; } if (on) { P.wallN = (P.wallN || new THREE.Vector3()).copy(N); }
   const n = P.wallN || N; let nx = n.x, nz = n.z; const nl = Math.hypot(nx, nz); if (nl < .2) { nx = -camF.x; nz = -camF.z; } else { nx /= nl; nz /= nl; }
   const tx = -nz, tz = nx, dc = camF.x * tx + camF.z * tz; if (Math.abs(dc) > .3) WCAM.side = Math.sign(dc); const dx = tx * WCAM.side, dz = tz * WCAM.side;   /* along the wall, the way the view faces */
-  const t = _rdT.set(P.pos.x + nx * WCAM.out - dx * WCAM.back, P.pos.y + WCAM.up, P.pos.z + nz * WCAM.out - dz * WCAM.back);
+  const ceil = n.y < -.5;   /* (1647) on the CEILING (upside down): the camera hangs BELOW her and behind along the view, looking up at her (the clamp keeps it 1.5 m under the lid) */
+  const t = ceil ? _rdT.set(P.pos.x - camF.x * WCAM.ceilBack, P.pos.y - WCAM.ceilDown, P.pos.z - camF.z * WCAM.ceilBack) : _rdT.set(P.pos.x + nx * WCAM.out - dx * WCAM.back, P.pos.y + WCAM.up, P.pos.z + nz * WCAM.out - dz * WCAM.back);
   if (!P.wallCP) P.wallCP = t.clone(); P.wallCP.lerp(t, 1 - Math.exp(-6 * dt)); c.lerp(P.wallCP, P.wallK);
-  P.wallLook = (P.wallLook || new THREE.Vector3()).set(P.pos.x + dx * WCAM.ahead + nx * WCAM.inward, P.pos.y + WCAM.lookY, P.pos.z + dz * WCAM.ahead + nz * WCAM.inward); }
+  P.wallLook = (P.wallLook || new THREE.Vector3()); if (ceil) P.wallLook.set(P.pos.x + camF.x * 2, P.pos.y - .8, P.pos.z + camF.z * 2); else P.wallLook.set(P.pos.x + dx * WCAM.ahead + nx * WCAM.inward, P.pos.y + WCAM.lookY, P.pos.z + dz * WCAM.ahead + nz * WCAM.inward); }
 function arnWallLook(L, P) { if (P.wallK > .002 && P.wallLook) L.lerp(P.wallLook, P.wallK); if (P.goalK > .002) L.lerp(_rdO.set(P.pos.x, P.pos.y + .9, P.pos.z), P.goalK); }
 setTimeout(() => { if (!ARN.on || typeof perfStep !== 'function') return; perfStep('WALL CAM: OUT FROM THE WALL (m)', () => WCAM.out, v => { WCAM.out = v; }, .5, 2, 14, v => (+v).toFixed(1));
   perfStep('WALL CAM: BACK ALONG THE WALL (m)', () => WCAM.back, v => { WCAM.back = v; }, .5, 0, 12, v => (+v).toFixed(1));
+  if (typeof perfRow === 'function') { const b = document.createElement('button'), l = () => b.textContent = 'ARENA CEILING: ' + (ARNCEIL.on ? 'ON (ride it upside down above ' + ARNCEIL.minV + ' m/s)' : 'OFF (open top)') + ' -- reloads'; l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ARNCEIL.on = !ARNCEIL.on; try { localStorage.setItem('jax.arnceil', ARNCEIL.on ? '1' : '0'); } catch (er) {} location.reload(); }); perfRow('PLAYER & MOVES', b); }
   if (typeof perfRow === 'function') { const b = document.createElement('button'), l = () => b.textContent = 'ARENA WALL FADE: ' + (ARNFADE.on ? 'ON (a blocking wall = a see-through lattice)' : 'OFF'); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ARNFADE.on = !ARNFADE.on; try { localStorage.setItem('jax.arnfade', ARNFADE.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('CAMERA', b); }
   if (typeof perfRow === 'function') { const b = document.createElement('button'), l = () => b.textContent = 'ARENA CAM SPHERE-CAST: ' + (WCAM.cast ? 'ON (never through a wall / goal)' : 'OFF'); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); WCAM.cast = !WCAM.cast; l(); }); perfRow('CAMERA', b); } }, 0);
 function arnPerf() { if (!ARN || !ARN.on) return ''; const P = player; return `<br>ARENA: ${typeof BLADES !== 'undefined' && bladesOn() ? 'BLADES ' + (P.sk ? (P.sk.gnd ? 'rolling ' + P.vel.length().toFixed(1) + ' m/s' : 'air') : '-') + ' · boost ' + Math.round(BOOST2.fuel) : 'WALL RIDE ' + (RIDE.on ? (P.ride ? 'riding ' + P.vel.length().toFixed(1) + ' m/s' : RIDE.why || '-') : 'OFF')}`; }

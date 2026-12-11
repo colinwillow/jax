@@ -126,26 +126,19 @@ function postQuad(R) {
 function hiPass(R, S, cam, q, W, H, hf, ms) { const k = KL.hiK, Wl = Math.max(1, Math.round(W * k)), Hl = Math.max(1, Math.round(H * k)), L = KL.heroLayer;
   const mk = (w, h, depth, dt) => { const t = new THREE.WebGLRenderTarget(w, h, { type: hf ? THREE.HalfFloatType : THREE.UnsignedByteType, depthBuffer: depth, stencilBuffer: depth }); if (dt) { t.depthTexture = new THREE.DepthTexture(w, h); t.depthTexture.format = THREE.DepthStencilFormat; t.depthTexture.type = THREE.UnsignedInt248Type; } return t; };
   if (!q.wr || q.wr.width !== Wl || q.wr.height !== Hl) { if (q.wr) { q.wr.depthTexture && q.wr.depthTexture.dispose(); q.wr.dispose(); } q.wr = mk(Wl, Hl, true, true); }
-  if (!q.hr || q.hr.width !== W || q.hr.height !== H) { if (q.hr) { q.hr.depthTexture && q.hr.depthTexture.dispose(); q.hr.dispose(); } q.hr = mk(W, H, true, true); }
-  const fx = !!KL.fxLayer; if (fx && (!q.tr || q.tr.width !== Wl || q.tr.height !== Hl)) { if (q.tr) q.tr.dispose(); q.tr = mk(Wl, Hl, true, false); }
+  if (!q.hr || q.hr.width !== W || q.hr.height !== H) { if (q.hr) q.hr.dispose(); q.hr = mk(W, H, true, false); }
   if (!q.rt || !q.rtHi || q.rt.width !== W || q.rt.height !== H) { if (q.rt) q.rt.dispose(); q.rt = mk(W, H, false, false); q.rtHi = 1; }   /* the MERGED image the post reads */
   if (!q.dz) { q.dz = new THREE.ShaderMaterial({ uniforms: { tZ: { value: null } }, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: 'uniform sampler2D tZ; varying vec2 vUv; void main() { gl_FragDepth = texture2D(tZ, vUv).r; gl_FragColor = vec4(0.0); }', depthTest: true, depthFunc: THREE.AlwaysDepth, depthWrite: true, colorWrite: false, toneMapped: false });
-    q.zm = new THREE.ShaderMaterial({ uniforms: { tZ: { value: null }, tZh: { value: null } }, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-      fragmentShader: 'uniform sampler2D tZ; uniform sampler2D tZh; varying vec2 vUv; void main() { gl_FragDepth = min(texture2D(tZ, vUv).r, texture2D(tZh, vUv).r); gl_FragColor = vec4(0.0); }', depthTest: true, depthFunc: THREE.AlwaysDepth, depthWrite: true, colorWrite: false, toneMapped: false });
-    /* (1645) the world's TRANSPARENT fx in front of her (KL.fxLayer: smoke, flashes, rain, sparks): drawn again, low res, against min(world, her) depth --
-       only what is in front of her survives -- and laid over HER pixels only (everywhere else the world image already has them) */
-    q.mg = new THREE.ShaderMaterial({ uniforms: { tW: { value: null }, tH: { value: null }, tT: { value: null }, uT: { value: 0 } }, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-      fragmentShader: 'uniform sampler2D tW; uniform sampler2D tH; uniform sampler2D tT; uniform float uT; varying vec2 vUv; void main() { vec4 h = texture2D(tH, vUv); float a = clamp(h.a, 0.0, 1.0); vec3 o = texture2D(tW, vUv).rgb * (1.0 - a) + h.rgb; if (uT > 0.5 && a > 0.0) { vec4 t = texture2D(tT, vUv); o = mix(o, o * (1.0 - clamp(t.a, 0.0, 1.0)) + t.rgb, a); } gl_FragColor = vec4(o, 1.0); }', depthTest: false, depthWrite: false, toneMapped: false }); }
+    q.mg = new THREE.ShaderMaterial({ uniforms: { tW: { value: null }, tH: { value: null } }, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: 'uniform sampler2D tW; uniform sampler2D tH; varying vec2 vUv; void main() { vec4 h = texture2D(tH, vUv); vec3 w = texture2D(tW, vUv).rgb; gl_FragColor = vec4(w * (1.0 - clamp(h.a, 0.0, 1.0)) + h.rgb, 1.0); }', depthTest: false, depthWrite: false, toneMapped: false }); }
   const mask = cam.layers.mask, ac = R.autoClear, bg = S.background, sau = R.shadowMap.autoUpdate, cc = R.getClearColor(new THREE.Color()), ca = R.getClearAlpha();
   try { cam.layers.disable(L); R.setRenderTarget(q.wr); R.render(S, cam);                       /* 1. the world, low res, without her */
     R.setRenderTarget(q.hr); R.setClearColor(0x000000, 0); R.clear(true, true, true);            /* 2. her target: clear, then the world's depth upsampled in */
     q.dz.uniforms.tZ.value = q.wr.depthTexture; q.me.material = q.dz; R.render(q.s, q.cam);
     cam.layers.set(L); R.autoClear = false; S.background = null; R.shadowMap.autoUpdate = false; R.render(S, cam);   /* 3. her, full res, depth-tested against it */
-    if (fx) { R.setRenderTarget(q.tr); R.autoClear = ac; R.setClearColor(0x000000, 0); R.clear(true, true, true); q.zm.uniforms.tZ.value = q.wr.depthTexture; q.zm.uniforms.tZh.value = q.hr.depthTexture; q.me.material = q.zm; R.render(q.s, q.cam);
-      cam.layers.set(KL.fxLayer); R.autoClear = false; R.render(S, cam); }   /* 3b. the transparent fx in front of her, low res */
   } finally { cam.layers.mask = mask; R.autoClear = ac; S.background = bg; R.shadowMap.autoUpdate = sau; R.setClearColor(cc, ca); }
-  q.mg.uniforms.tW.value = q.wr.texture; q.mg.uniforms.tH.value = q.hr.texture; q.mg.uniforms.uT.value = fx ? 1 : 0; q.mg.uniforms.tT.value = fx ? q.tr.texture : q.wr.texture; q.me.material = q.mg; R.setRenderTarget(q.rt); R.render(q.s, q.cam); }   /* 4. merged */
+  q.mg.uniforms.tW.value = q.wr.texture; q.mg.uniforms.tH.value = q.hr.texture; q.me.material = q.mg; R.setRenderTarget(q.rt); R.render(q.s, q.cam); }   /* 4. merged */
 export function postDraw(R, S, cam) {
   const q = postQuad(R); R.getDrawingBufferSize(q.sz); const W = q.sz.x, H = q.sz.y, ex = R.extensions, hf = ex.has('EXT_color_buffer_half_float') || ex.has('EXT_color_buffer_float');
   /* (optimization pass) MSAA AT LOW RES: below a 1.0 pixel ratio (RES AUTO sinking toward its floor = the GPU can't keep up) the scene target takes 2
