@@ -435,6 +435,62 @@ function arnOverlaps(minx, miny, minz, maxx, maxy, maxz, out) { if (!ABK || !ABK
     out.push(abkX(i) - .25, -1.5, abkZ(j) - .25, abkX(i) + .25, h, abkZ(j) + .25); } }
 setTimeout(() => { if (!ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'ARENA BREAKABLE PITCH ' + (ABK.on ? 'ON (the real 0.5 m block cubes, 2 draws: slam / rockets / finishers cut craters, they rebuild)' : 'OFF (the flat pitch)'); lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); abkMode(!ABK.on); try { localStorage.setItem('jax.arenabreak', ABK.on ? '1' : '0'); } catch (er) {} lb(); }); perfRow('LOOK', b); }, 0);
+// ================================================================ THE BOWL RIDE (Colin on 1581, point 4: "wall running like Rocket League -- she runs up the curve and STOPS,
+// needs a jump to get onto the wall. Momentum should carry her from the floor through the curve and up / along the walls"). While she has speed she STICKS
+// to the bowl's surface (the arena's own SDF: the quarter pipe, the sheer walls, the goal mouths): her up is the surface normal, gravity acts only along the
+// surface (RIDE.g, lighter than her 28), the stick drives her along it (pushing INTO the wall = up it, sideways = along it), and when she slows below
+// RIDE.min on the steep part she peels off and falls (flat gravity, the floor catches her). A jump pushes her off the surface along its normal. Entered from a
+// run up the curve at RIDE.enter (sprint speed: SPRINT ARENA ONLY AUTO gets her there). Her body tilts to the surface (GFROOT, about her feet; identity in
+// FLAT otherwise). Hooked like the rail grind (10: it places her, the axis moves are skipped). Perf PLAYER & MOVES: ARENA WALL RIDE ON / OFF + its numbers.
+var RIDE = { on: (() => { try { return localStorage.getItem('jax.arnride') !== '0'; } catch (e) { return true; } })(), enter: 8, min: 4.5, g: 12, acc: 15, max: 13, jump: 9, n: 0 };
+const _rdN = new THREE.Vector3(), _rdU = new THREE.Vector3(), _rdT = new THREE.Vector3(), _rdO = new THREE.Vector3(), _rdQ = new THREE.Quaternion(), _rdM = new THREE.Matrix4(), _rdM2 = new THREE.Matrix4(), _rdY = new THREE.Vector3(0, 1, 0);
+function rideN(p, out) { return out.copy(arnGrad(p.x, p.y, p.z)).negate(); }   /* the inward surface normal (the SDF grows outward) */
+function arnRide(P, dt, wish) { if (!RIDE.on || !ARN || !ARN.on || !ARN.built || P !== player) { rideTilt(null, dt); return false; }
+  const R = P.ride;
+  if (!R) {   /* ENTRY: on the curve, at speed, heading out into it */
+    if (P.kd || P.slam || JET.on || !(P.ugF > .2) || Math.abs(P.pos.y - P.ugF) > .15) { rideTilt(null, dt); return false; }
+    const hs = Math.hypot(P.vel.x, P.vel.z); if (hs < RIDE.enter) { rideTilt(null, dt); return false; }
+    rideN(P.pos, _rdN); if (_rdN.y > .97) { rideTilt(null, dt); return false; }
+    _rdO.set(-_rdN.x, 0, -_rdN.z).normalize(); if ((P.vel.x * _rdO.x + P.vel.z * _rdO.z) < hs * .25) { rideTilt(null, dt); return false; }
+    P.ride = { vy: 0, t: 0 }; RIDE.n++; P.jumps = 0; const v = P.vel.setY(0); v.addScaledVector(_rdN, -v.dot(_rdN)).setLength(hs); }
+  const S = P.ride, p = P.pos, v = P.vel; S.t += dt;
+  // a JUMP (10's jump set vel.y this frame): off the surface along its normal, keeping the ride's speed
+  if (S.t > .1 && (P.jumps > 0 || v.y - S.vy > 6)) { rideN(p, _rdN); v.y = S.vy; v.addScaledVector(_rdN, RIDE.jump); P.ride = null; P.grounded = false; p.addScaledVector(_rdN, HALF + .1); rideTilt(null, dt); return false; }
+  v.y = S.vy;   /* undo 10's flat-ground velocity steering (x / z are recomputed below from the ride's own state) */
+  if (S.v) v.copy(S.v);
+  rideN(p, _rdN);
+  // the stick, on the surface: sideways along the wall, INTO the wall = up it
+  _rdU.copy(_rdY).addScaledVector(_rdN, -_rdN.y); const upL = _rdU.length(); if (upL > 1e-3) _rdU.divideScalar(upL); else _rdU.set(0, 0, 0);
+  _rdT.crossVectors(_rdN, _rdU); if (_rdT.lengthSq() < 1e-6) _rdT.set(0, 0, 0); else _rdT.normalize();
+  _rdO.set(-_rdN.x, 0, -_rdN.z); if (_rdO.lengthSq() > 1e-6) _rdO.normalize();
+  const a = wish.x * _rdT.x + wish.z * _rdT.z, b = wish.x * _rdO.x + wish.z * _rdO.z, sp0 = v.length();
+  v.addScaledVector(_rdT, a * RIDE.acc * dt).addScaledVector(_rdU, b * RIDE.acc * dt);
+  v.y -= RIDE.g * dt * (1 - _rdN.y * _rdN.y);   /* gravity along the surface only (it presses her in on the flat; a wall takes the tangent part) */
+  v.addScaledVector(_rdN, -v.dot(_rdN)); { const sp = v.length(), cap = Math.max(RIDE.max, Math.min(sp0, 30)); if (sp > cap) v.setLength(cap); }
+  if (p.y > ARN.H - ARN.rc - 1.5 && v.y > 0) v.y *= Math.max(0, 1 - 6 * dt) * (p.y > ARN.H - ARN.rc - .5 ? 0 : 1);   /* the top of the wall: she stalls there (the dome is not a surface) */
+  p.addScaledVector(v, dt);
+  for (let it = 0; it < 3; it++) { const s = arnSDF(p.x, p.y, p.z); if (Math.abs(s) < 1e-3) break; const g = arnGrad(p.x, p.y, p.z); p.addScaledVector(g, -s); }   /* back onto the surface */
+  rideN(p, _rdN); v.addScaledVector(_rdN, -v.dot(_rdN));   /* the new tangent plane: the speed turns with the curve */
+  // the EXITS: back on the flat floor (hand over to the run), or too slow on the steep part (peel off and fall)
+  const sp = v.length();
+  if (_rdN.y > .985 || p.y < .05) { P.ride = null; v.y = 0; rideTilt(null, dt); return false; }
+  if (sp < RIDE.min && _rdN.y < .55) { P.ride = null; P.grounded = false; p.addScaledVector(_rdN, HALF + .08); rideTilt(null, dt); return false; }   /* (off the wall by her half width: her box must not start inside the wall's collider) */
+  S.v = (S.v || new THREE.Vector3()).copy(v); S.vy = v.y; P.grounded = true; P.air = 0; P.jumps = 0;
+  // she faces along her motion, in the surface's frame
+  { _rdQ.setFromUnitVectors(_rdY, _rdN); const f = _rdT.copy(v).applyQuaternion(_rdQ.clone().invert()); if (f.x * f.x + f.z * f.z > .25) P.yaw = Math.atan2(f.x, f.z); }
+  rideTilt(_rdN, dt); return true; }
+// her body tilts to the surface: GFROOT turned about her feet (only in the FLAT world, where it is otherwise the identity)
+function rideTilt(N, dt) { const P = player; P.rideCam = P.rideCam || new THREE.Vector3();   /* the camera layer: back off the wall along its normal (steeper = further), eased */
+  { const k = N ? Math.max(0, 1 - N.y) : 0; _rdO.set(N ? N.x : 0, 0, N ? N.z : 0).multiplyScalar(7 * k); _rdO.y = 2.5 * k; P.rideCam.lerp(_rdO, 1 - Math.exp(-4 * dt)); if (!N && P.rideCam.lengthSq() < 1e-4) P.rideCam.set(0, 0, 0); }
+  if (GF.kind !== 'flat' || GF.pose) return; const T = RIDE.tq || (RIDE.tq = new THREE.Quaternion());
+  if (N) _rdQ.setFromUnitVectors(_rdY, N); else _rdQ.identity(); if (!N && T.w > .99999) { if (RIDE.tilted) { GFROOT.matrix.identity(); GFROOT.updateMatrixWorld(true); RIDE.tilted = false; } return; }
+  T.slerp(_rdQ, 1 - Math.exp(-14 * dt)); const p = player.pos;
+  GFROOT.matrix.makeTranslation(p.x, p.y, p.z).multiply(_rdM.makeRotationFromQuaternion(T)).multiply(_rdM2.makeTranslation(-p.x, -p.y, -p.z)); GFROOT.updateMatrixWorld(true); RIDE.tilted = true; }
+setTimeout(() => { if (!ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'ARENA WALL RIDE: ' + (RIDE.on ? 'ON (momentum carries her up the bowl + along the walls)' : 'OFF'); lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); RIDE.on = !RIDE.on; if (!RIDE.on) player.ride = null; try { localStorage.setItem('jax.arnride', RIDE.on ? '1' : '0'); } catch (er) {} lb(); }); perfRow('PLAYER & MOVES', b);
+  if (typeof perfStep === 'function') { perfStep('WALL RIDE: ENTER SPEED (m/s; run 6.8)', () => RIDE.enter, v => { RIDE.enter = v; }, .5, 4, 14, v => (+v).toFixed(1));
+    perfStep('WALL RIDE: FALL-OFF SPEED', () => RIDE.min, v => { RIDE.min = v; }, .5, 1, 10, v => (+v).toFixed(1));
+    perfStep('WALL RIDE: GRAVITY ON THE WALL', () => RIDE.g, v => { RIDE.g = v; }, 1, 2, 28, v => (+v).toFixed(0)); } }, 0);
 // ---- debug + perf
 setTimeout(() => { if (window.JAX) window.JAX.arena = { ARN, goal: s => arnGoal(s), goals: () => ARN.GOALS, goalIn: arnGoalIn, kick: (x, y, z) => arnKick(new THREE.Vector3(x, y, z), true), blast: (x, y, z, R = 3) => arnBlast(new THREE.Vector3(x, y, z), R, 1),
   place: (x, y, z, vx = 0, vy = 0, vz = 0) => { ARN.pos.set(x, y, z); ARN.prev.copy(ARN.pos); ARN.vel.set(vx, vy, vz); ARN.goalT = 0; if (ARN.ball) ARN.ball.visible = true; },

@@ -187,7 +187,7 @@ function update(dt) {
   input.jump = false; input.jumpHold = false; input.rollQ -= dt; if (input.rollQ <= 0) input.roll = false; // a flick during a dash waits a moment instead of vanishing
 
   // horizontal velocity
-  const target = wish.clone().multiplyScalar(P.swingT < SWING.dur ? RUN * .3 : RUN * (1 + (BOOST.sprint - 1) * sprintK(P, wish, dt))); /* (build 552) the SPRINT after a boot dash (07b) */
+  const target = wish.clone().multiplyScalar(P.swingT < SWING.dur ? RUN * .3 : RUN * (1 + ((sprintK(P, wish, dt), P.sprintMul || BOOST.sprint) - 1) * (P.sprintK || 0) ** 2 * (3 - 2 * (P.sprintK || 0)))); /* (build 552) the SPRINT after a boot dash (07b) */
   if (P.swingT < SWING.dur && P.grounded) target.addScaledVector(P.swingDir, P.swingT < .3 ? 3.5 : 0); // a step into the swing
   // the left-flick DODGE (his, build 133: "it's kind of short, hard to really get out of the way"): ~3.5 m -> ~5.4 m. Same .5 s roll, so the
   // clip timing holds: a harder push (`v`) that also keeps more of its speed at the end (`floor`).
@@ -266,7 +266,7 @@ function update(dt) {
   // move, one axis at a time
   const wasGrounded = P.grounded; const snapY0 = P.pos.y, snapV0 = P.vel.y; // (build 285) the SNAP watch (below)
   P.grounded = false;
-  const onRail = grTick(P, dt); /* (955) RAIL GRINDING (07c, ?sb=grind): on a rail it places her, so the axis moves are skipped */
+  const onRail = grTick(P, dt) || (typeof arnRide === 'function' && arnRide(P, dt, wish)); /* (955) RAIL GRINDING (07c, ?sb=grind): on a rail it places her, so the axis moves are skipped */
   if (!onRail && moveAxis('x', P.vel.x * dt)) { wrHit('x', P.vel.x, wasGrounded); P.vel.x = 0; } /* (build 256) wrHit: a face hit at speed starts a WALL RUN */
   if (!onRail && moveAxis('z', P.vel.z * dt)) { wrHit('z', P.vel.z, wasGrounded); P.vel.z = 0; }
   if (onRail) {}
@@ -423,7 +423,7 @@ function update(dt) {
   }
   wrPose(); /* (build 256) on a wall: the body leans off it */
   const hv = new THREE.Vector3(P.vel.x, 0, P.vel.z);
-  const sp = P.grind ? 0 : P.wr ? (P.wr.kind === 'cling' ? 0 : 1) : clamp(hv.length() / RUN, 0, 1); /* on a wall: the run cycle at full stride */ /* (974) on a rail: no run cycle -- the base holds idle under the GRIND STANCE (07c grIK) */
+  const sp = P.grind ? 0 : P.wr ? (P.wr.kind === 'cling' ? 0 : 1) : P.ride ? clamp(P.vel.length() / RUN, 0, 1) : clamp(hv.length() / RUN, 0, 1); /* on a wall: the run cycle at full stride */ /* (974) on a rail: no run cycle -- the base holds idle under the GRIND STANCE (07c grIK) */
   // velocity in his own frame: x = his left, y = his forward
   const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw);
   moveLocal.set(hv.x * fz - hv.z * fx, hv.x * fx + hv.z * fz);
@@ -514,7 +514,7 @@ function update(dt) {
        the same lag as the old single one) -- a single exp follow jumps its acceleration the frame she takes off; two stages keep it continuous */
     const ty = P.pos.y + (P.visDy || 0) + CAM.look, rY = 5 + Math.max(0, -P.vel.y) * CAMDROP.rate * dropK;
     if (P.camY1 == null || Math.abs(P.camY1 - ty) > 25 || Math.abs(camLook.y - (P.camYL ?? camLook.y)) > .5) P.camY1 = camLook.y; /* re-seeded after a snap elsewhere */
-    P.camY1 = damp(P.camY1, ty, rY * 2, dt);
+    P.camY1 = damp(P.camY1, ty, rY * 2 * (P.ride ? 4 : 1), dt); /* (05y) on the arena wall ride: the look height keeps up with her (she climbs at 13 m/s) */
     camLook.set(damp(camLook.x, P.pos.x + lead.x, 6, dt), damp(camLook.y, P.camY1, rY * 2, dt), damp(camLook.z, P.pos.z + lead.z, 6, dt)); }
   if (P.bigDrop) camLook.y = Math.min(camLook.y, P.pos.y + CAM.look + CAMDROP.lag + (1 - P.dropEase) * 3); /* (build 594) a big drop's trail cap lives IN the damped look point now -- capping only the output (camL) let it spring back up the frame she landed */
   P.camYL = camLook.y;
@@ -540,7 +540,7 @@ function update(dt) {
   if (Math.abs(camera.fov - fov) > .01) { camera.fov = fov; camera.updateProjectionMatrix(); }
   const z = portrait ? 1 : (Math.tan(CAM.fov * Math.PI / 360) / Math.tan(fov * Math.PI / 360)) * (short / tall);
   const dist = CAM.dist * z, hgt = CAM.hgt * z * (portrait && !selecting ? 1 - pfLow() : 1); /* (build 702) PORTRAIT CAM LOW+UP / BLEND: the camera lower (same distance back), a flatter view (below) */
-  camPos.copy(camL).addScaledVector(camF, -dist * .72).add(new THREE.Vector3(0, Math.max(1.5, hgt + (selecting || GF.local ? 0 : CAMRIG.dh * z)), 0)); /* (build 789) CAM HEIGHT: the follow rig translated down / up (below) */
+  camPos.copy(camL).addScaledVector(camF, -dist * .72).add(new THREE.Vector3(0, Math.max(1.5, hgt + (selecting || GF.local ? 0 : CAMRIG.dh * z)), 0)); if (!selecting && P.rideCam) camPos.add(P.rideCam); /* (05y) the arena WALL RIDE: eased back off the wall she is on */ /* (build 789) CAM HEIGHT: the follow rig translated down / up (below) */
   TPS.k = damp(TPS.k || 0, TPS.on && !selecting && !faClassicCam() ? 1 : 0, 6, dt); /* (06) FREE 3D CAMERA: CLASSIC = no over-the-shoulder rig */
   if (TPS.k > .001) { // over the shoulder: pivot at her head height off her right shoulder, the camera back along the yaw + pitch
     const cp = Math.cos(TPS.pitch), sp = Math.sin(TPS.pitch);

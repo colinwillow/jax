@@ -674,9 +674,23 @@ function bdTick(P, dt) { const B = P.bd; if (!B) return false; B.t += dt; const 
 function sprintHeld(P, wish) { if (!P.grounded || P.kd || P.slideT > 0 || P.rollT > 0 || wish.length() < SPRINT.move || LOAD.near || input.aiming || input.firing) return false;
   const R = pads.R, thumb = R.id !== null && !R.pend && R.trav < SPRINT.dead && performance.now() - R.t0 > SPRINT.wait * 1000;
   return thumb || !!input.sprintPad; }
+/* (Colin on the arena, Dec 11: "we don't run very fast in the game" -- a SPRINT for momentum. Not bound to a control yet: right-stick-down hold is the charge
+   launch, press-and-hold the shield.) AUTO SPRINT: after ~1 s of full-stick running on the ground she ramps up to AUTOSPR.k x her run (1.6) over AUTOSPR.inT;
+   it drops when the stick eases off, she stops, aims / fires, rolls or slides. Perf PLAYER & MOVES: SPRINT: OFF / AUTO / ARENA ONLY AUTO (default: the arena
+   first, where the wall-ride wants the momentum) + SPRINT SPEED. The old held-thumb / boost sprints keep their own 1.35. Skating may take this over later. */
+const AUTOSPR = { modes: ['OFF', 'AUTO', 'ARENA ONLY AUTO'], mode: (() => { try { const v = localStorage.getItem('jax.autosprint'); return ['OFF', 'AUTO', 'ARENA ONLY AUTO'].includes(v) ? v : 'ARENA ONLY AUTO'; } catch (e) { return 'ARENA ONLY AUTO'; } })(),
+  k: (() => { try { return +localStorage.getItem('jax.autosprintk') || 1.6; } catch (e) { return 1.6; } })(), wait: 1, full: .9, inT: .55 };
+function autoSprintOn(P, wish, dt) { const m = AUTOSPR.mode, here = m === 'AUTO' || (m === 'ARENA ONLY AUTO' && typeof ARN !== 'undefined' && ARN && ARN.on);
+  const run = here && P === player && wish.length() > AUTOSPR.full && !P.kd && !(P.slideT > 0) && !(P.rollT > 0) && !input.aiming && !input.firing && !P.grind && Math.hypot(P.vel.x, P.vel.z) > RUN * .8;
+  if (!run) { if (!P.grounded && P.autoT > AUTOSPR.wait && wish.length() > AUTOSPR.full) return true; P.autoT = 0; return false; }   /* (a hop keeps it: only the stick lets it go) */
+  if (P.grounded || P.autoT > AUTOSPR.wait) P.autoT = (P.autoT || 0) + dt; return P.autoT > AUTOSPR.wait; }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'SPRINT: ' + AUTOSPR.mode + (AUTOSPR.mode === 'OFF' ? '' : ' (1 s of full-stick running ramps her to x' + AUTOSPR.k.toFixed(2) + ')'); lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); AUTOSPR.mode = AUTOSPR.modes[(AUTOSPR.modes.indexOf(AUTOSPR.mode) + 1) % 3]; try { localStorage.setItem('jax.autosprint', AUTOSPR.mode); } catch (er) {} lb(); }); perfRow('PLAYER & MOVES', b);
+  if (typeof perfStep === 'function') perfStep('SPRINT SPEED (x her run)', () => AUTOSPR.k, v => { AUTOSPR.k = v; try { localStorage.setItem('jax.autosprintk', v); } catch (e) {} lb(); }, .05, 1.1, 2.5, v => 'x' + (+v).toFixed(2)); }, 0);
 function sprintK(P, wish, dt) { const held = sprintHeld(P, wish);
   if (P.sprintBoost && !(P.bd || (P.grounded && wish.length() > BOOST.hold))) P.sprintBoost = false; /* BOOST mode's sprint after its dash (552) */
-  const on = held || P.sprintBoost || !!P.bd; P.sprintK = clamp((P.sprintK || 0) + (on ? dt / SPRINT.inT : -dt / SPRINT.outT), 0, 1);
+  const auto = !held && !P.sprintBoost && !P.bd && autoSprintOn(P, wish, dt); P.autoSpr = auto;
+  const on = held || P.sprintBoost || !!P.bd || auto; P.sprintK = clamp((P.sprintK || 0) + (on ? dt / (auto ? AUTOSPR.inT : SPRINT.inT) : -dt / SPRINT.outT), 0, 1); if (on) P.sprintMul = auto ? AUTOSPR.k : BOOST.sprint;   /* (the multiplier holds while it eases off)*/
   if (P.sprintK > .5 && P.grounded && (P.sprFx = (P.sprFx || 0) - dt) <= 0) { P.sprFx = .07; /* the light foot-jet trail */
     gravFx(() => { const p = P.pos.clone().setY(P.pos.y + .08); puff(p, new THREE.Vector3(-P.vel.x * .25 + rand(-.3, .3), rand(.3, .9), -P.vel.z * .25 + rand(-.3, .3)), rand(.18, .28), .12, .35, facH(0xe0fbff), Math.random() < .5 ? facH(0x30d8ff) : facH(0xff3ab0), true, .7, 2.5); }); }
   const e = P.sprintK; return e * e * (3 - 2 * e); }
