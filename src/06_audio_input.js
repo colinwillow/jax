@@ -1422,7 +1422,9 @@ function readInput() {
   /* (968) THE RISING ROCKET's charge: the right stick HELD DOWN on the ground (past FIRE.at for RKT.wait s -- a swipe is over sooner and stays the SLIDE;
      on the ground a held down did nothing in KORAJIN's stick), V held (keyboard), R3 held (gamepad, set below). 05g rktTick reads input.rkHold */
   { const dn = pads.R.id !== null && pads.R.y > FIRE.at && pads.R.y > Math.abs(pads.R.x); if (dn) { if (!pads.R.rkT) pads.R.rkT = now; } else pads.R.rkT = 0;
-    input.rkHold = (typeof RKT !== 'undefined' && RKT.on) && ((dn && now - pads.R.rkT > RKT.wait * 1000) || !!keys.KeyV || !!GP.r3Hold); }
+    input.rkHold = (typeof RKT !== 'undefined' && RKT.on) && ((dn && now - pads.R.rkT > RKT.wait * 1000) || !!keys.KeyV || !!GP.r3Hold);
+    /* (05z, his call) ON BLADES the right stick held DOWN is the BOOST instead of the rising-rocket charge (+ V / R3 / Shift) */
+    if (typeof bladesOn === 'function' && bladesOn()) { BOOST2.held = (dn && now - pads.R.rkT > 90) || !!keys.KeyV || !!GP.r3Hold || !!keys.ShiftLeft; input.rkHold = false; } else if (typeof BOOST2 !== 'undefined') BOOST2.held = false; }
   input.downShot = relDown(input.downShot); /* (build 837) release guns: hold aims down, the lift fires one (09 relDown) */
   input.firing = relFire(input.firing); /* (build 820) HOLD TO AIM, RELEASE TO FIRE on the touch right pad (09 RF) */
   if (keys.KeyX && !player.grounded && isGun()) input.downShot = true;

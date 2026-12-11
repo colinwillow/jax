@@ -1,0 +1,85 @@
+#!/usr/bin/env python3
+"""Pack ROLLER GIRL's skate clips (github.com/colinwillow/rollergirl, models/roller_girl.glb, his Mixamo rig) into the dance-clip JSON format
+(07_player danceSrc / retargetClips): the rig's REST + int16 bone turns per frame + the hips path. Every hero retargets them at load (05y SKATE CLIPS).
+
+  python3 -I tools/skate_clips.py <roller_girl.glb> models/characters/skate_clips.json
+
+The GLB's meshes are draco-compressed but its animations are plain accessors, so this reads the JSON + BIN chunks directly (no three, no draco).
+Rig: an identity 'root' (scale 1: retargetClips only reads rest ROTATIONS and the hips' rest offset RATIO), then every mixamorig_ bone. Clips start at 1/24 s in his export (one held frame): shifted to 0."""
+import base64, json, struct, sys, math
+
+KEEP = ['skate_fwd', 'coasting', 'jump_start', 'jump_in_air']
+
+def load(path):
+    f = open(path, 'rb').read()
+    off, J, B = 12, None, None
+    while off < len(f):
+        n, t = struct.unpack('<II', f[off:off + 8]); d = f[off + 8:off + 8 + n]
+        if t == 0x4E4F534A: J = json.loads(d)
+        elif t == 0x004E4942: B = d
+        off += 8 + n
+    return J, B
+
+def acc(J, B, i):
+    a = J['accessors'][i]; bv = J['bufferViews'][a['bufferView']]; o = bv.get('byteOffset', 0) + a.get('byteOffset', 0)
+    w = {'SCALAR': 1, 'VEC3': 3, 'VEC4': 4}[a['type']]; assert a['componentType'] == 5126
+    st = bv.get('byteStride', 4 * w); out = []
+    for k in range(a['count']): out.append(struct.unpack_from('<%df' % w, B, o + k * st))
+    return out
+
+def sample(times, vals, t, quat):
+    if t <= times[0]: return vals[0]
+    if t >= times[-1]: return vals[-1]
+    lo, hi = 0, len(times) - 1
+    while hi - lo > 1:
+        m = (lo + hi) // 2
+        if times[m] <= t: lo = m
+        else: hi = m
+    u = (t - times[lo]) / max(1e-9, times[hi] - times[lo]); a, b = vals[lo], vals[hi]
+    if quat and sum(x * y for x, y in zip(a, b)) < 0: b = [-x for x in b]
+    v = [x + (y - x) * u for x, y in zip(a, b)]
+    if quat: L = math.sqrt(sum(x * x for x in v)) or 1; v = [x / L for x in v]
+    return v
+
+def main(src, dst):
+    J, B = load(src); N = J['nodes']
+    par = {c: i for i, n in enumerate(N) for c in n.get('children', [])}
+    arm = next(i for i, n in enumerate(N) if n.get('name') == 'Armature')
+    bones = []
+    def walk(i):
+        for c in N[i].get('children', []):
+            if N[c].get('name', '').startswith('mixamorig'): bones.append(c)
+            walk(c)
+    walk(arm)
+    idx = {b: k + 1 for k, b in enumerate(bones)}
+    rig = [['root', -1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1]]   # identity: the bones are Y-up in the Armature's space (hips at y 54 cm, as the dance rig's 51.6); his +90 deg X on the Armature is the exporter's, and a turned root would conjugate every retargeted turn
+    for b in bones:
+        n = N[b]; t = n.get('translation', [0, 0, 0]); r = n.get('rotation', [0, 0, 0, 1]); s = n.get('scale', [1, 1, 1]); p = par.get(b)
+        rig.append([n['name'], idx.get(p, 0)] + [round(x, 5) for x in t] + [round(x, 6) for x in r] + [round(x, 5) for x in s])
+    clips = {}
+    for A in J['animations']:
+        if A['name'] not in KEEP: continue
+        ch = {}
+        for c in A['channels']:
+            nd, path = c['target']['node'], c['target']['path']
+            if nd not in idx or path not in ('rotation', 'translation'): continue
+            s = A['samplers'][c['sampler']]; ch[(nd, path)] = ([x[0] for x in acc(J, B, s['input'])], acc(J, B, s['output']))
+        t0 = min(v[0][0] for v in ch.values()); t1 = max(v[0][-1] for v in ch.values()); fps = 24
+        n = max(2, int(round((t1 - t0) * fps)) + 1)
+        q = {}
+        for b in bones:
+            if (b, 'rotation') not in ch: continue
+            ts, vs = ch[(b, 'rotation')]; arr = []
+            for k in range(n): arr += [max(-32767, min(32767, int(round(x * 32767)))) for x in sample(ts, vs, t0 + k / fps, True)]
+            q[N[b]['name']] = base64.b64encode(struct.pack('<%dh' % len(arr), *arr)).decode()
+        hips = next(b for b in bones if N[b]['name'].endswith('Hips')); hp = None
+        if (hips, 'translation') in ch:
+            ts, vs = ch[(hips, 'translation')]; arr = []
+            for k in range(n): arr += sample(ts, vs, t0 + k / fps, False)
+            hp = base64.b64encode(struct.pack('<%df' % len(arr), *arr)).decode()
+        clips[A['name']] = {'fps': fps, 'n': n, 'dur': round((n - 1) / fps, 4), 'q': q, 'hp': hp}
+        print(A['name'], n, 'frames', len(q), 'bones')
+    json.dump({'v': 1, 'src': 'rollergirl models/roller_girl.glb', 'rig': rig, 'clips': clips}, open(dst, 'w'), separators=(',', ':'))
+
+if __name__ == '__main__':
+    main(sys.argv[1], sys.argv[2])

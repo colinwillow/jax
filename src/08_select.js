@@ -184,6 +184,11 @@ function animate(dt, moveLocal, speed01) {
   else if (P.swingT < SWING.dur) { over = P.swingN % 2 ? 'sweep' : 'chop'; overT = SWING.from + P.swingT * SWING.speed; }
   else if (P.rollT > 0) { over = 'roll'; overT = (ROLLT - P.rollT) * 2.4; }
   else if (!P.grounded && P.flipT < FLIP.dur) { over = 'flip'; overT = FLIP.from + P.flipT * FLIP.speed; }
+  else if (P.sk && act.sk_coasting) { const c = n => act['sk_' + n] && act['sk_' + n].lo.getClip().duration;   /* (05z) ON BLADES: his skate clips (rollergirl's blend) */
+    if (P.grounded) { if ((P.skDrive || 0) > .25 && P.skPush > 0) { const u = P.skPush % 1, d = c('skate_fwd'); over = 'sk_skate_fwd'; overT = (u < .5 ? u * 2 : 2 - u * 2) * d * .98; }   /* one push, ping-ponged: two clip lengths a stride */
+      else { const d = c('coasting'); P.skCT = ((P.skCT || 0) + dt * (.85 + .45 * Math.min(1, P.vel.length() / 10))) % d; over = 'sk_coasting'; overT = P.skCT; } }
+    else if ((P.air || 0) < .16 && act.sk_jump_start) { over = 'sk_jump_start'; overT = (P.air || 0) / .16 * c('jump_start') * .9; }
+    else if (act.sk_jump_in_air) { over = 'sk_jump_in_air'; overT = Math.min(c('jump_in_air') * .98, ((P.air || 0) - .16) * .7); } }
   else if (!P.grounded && P.jumpT < AIR.jumpFor) { over = 'jump'; overT = P.jumpT + .05; }
   else if (!P.grounded && P.air > .12 && !P.wr) over = 'float'; /* (build 256) on a wall she RUNS (07b_wallrun) */
   else if (P.landT < .22 && speed01 < .3) { over = 'land'; overT = P.landT + .25; }

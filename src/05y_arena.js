@@ -284,7 +284,7 @@ function arnBlast(p, R, power = 1) { if (!ARN || !ARN.on || !ARN.built) return; 
 function arnTick(dt) { if (!ARN || !ARN.on || selecting || !model) return; if (!ARN.built) { arnBuild(); const P = player; P.pos.set(ARN.c.x - 12, .2, ARN.c.z); P.vel.set(0, 0, 0); camYaw = P.yaw = Math.PI / 2; }
   const b = ARN.pos, v = ARN.vel, R = ARN.R, P = player, d = Math.min(dt, 1 / 30);
   ARNU.uFl.value = .05 + .22 * MTNU.uNight.value;
-  if (Math.abs(P.pos.x - ARN.c.x) < ARN.ax + 20 && Math.abs(P.pos.z - ARN.c.z) < ARN.az + 20) { scene.fog.near = Math.max(scene.fog.near, 85); scene.fog.far = Math.max(scene.fog.far, 240); }   /* in the stadium the whole pitch reads (72 m end to end: the street's 45-110 m fog washed it) */ if (ARN.pitch) ARN.pitch.material.uniforms.uT.value += d; abkTick(d);
+  if (Math.abs(P.pos.x - ARN.c.x) < ARN.ax + 20 && Math.abs(P.pos.z - ARN.c.z) < ARN.az + 20) { scene.fog.near = Math.max(scene.fog.near, 85); scene.fog.far = Math.max(scene.fog.far, 240); }   /* in the stadium the whole pitch reads (72 m end to end: the street's 45-110 m fog washed it) */ if (ARN.pitch) ARN.pitch.material.uniforms.uT.value += d; abkTick(d); if (typeof bladesTick === 'function') bladesTick(d); /* (05z) the blades' boost pads + meter */
   /* (Colin on 1581: "there's still a FILM / PLANE over the hole") it was the city's STREET PLANE (01 ground, y 0, it follows her): inside the closed stadium the
      pitch's cubes are the floor, so the street plane is not drawn there (outside the walls it is, as ever) */
   { const inS = Math.abs(P.pos.x - ARN.c.x) < ARN.ax + ARN.gd + 2 && Math.abs(P.pos.z - ARN.c.z) < ARN.az + 2 && P.pos.y < ARN.H; if (inS !== ARN.inS) { ARN.inS = inS; ground.visible = !inS || !ABK.on; } }

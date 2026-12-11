@@ -266,7 +266,7 @@ function update(dt) {
   // move, one axis at a time
   const wasGrounded = P.grounded; const snapY0 = P.pos.y, snapV0 = P.vel.y; // (build 285) the SNAP watch (below)
   P.grounded = false;
-  const onRail = grTick(P, dt) || (typeof arnRide === 'function' && arnRide(P, dt, wish)); /* (955) RAIL GRINDING (07c, ?sb=grind): on a rail it places her, so the axis moves are skipped */
+  const onRail = grTick(P, dt) || (typeof bladeStep === 'function' && bladeStep(P, dt, wish)) /* (05z) ON BLADES: the skate model places her */ || (typeof arnRide === 'function' && arnRide(P, dt, wish)); /* (955) RAIL GRINDING (07c, ?sb=grind): on a rail it places her, so the axis moves are skipped */
   if (!onRail && moveAxis('x', P.vel.x * dt)) { wrHit('x', P.vel.x, wasGrounded); P.vel.x = 0; } /* (build 256) wrHit: a face hit at speed starts a WALL RUN */
   if (!onRail && moveAxis('z', P.vel.z * dt)) { wrHit('z', P.vel.z, wasGrounded); P.vel.z = 0; }
   if (onRail) {}
