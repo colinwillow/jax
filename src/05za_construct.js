@@ -360,7 +360,7 @@ function conPresenceTick(dt) { const P = player, M = CON.pres, U = M.material.un
   const near = Math.min(1, Math.max(0, (CONP.near + 8 - d) / 10)); CONP.eye += ((.3 + .5 * near + .8 * CONP.call) - CONP.eye) * Math.min(1, dt * 4); U.uEye.value = CONP.eye;
   // how high: low when called, high while a hologram shows, else its rest; it leans toward her when called
   const holo = !!CON.arm && CONP.call < .05, yT = CONP.call > .05 ? CONP.y0 + (CONP.yCall - CONP.y0) * CONP.call : holo ? CONP.yHolo : CONP.y0;
-  M.position.y += (yT + Math.sin(CON.t * 1.1) * .12 - M.position.y) * Math.min(1, dt * 2.2); M.rotation.x = -.22 * CONP.call; M.scale.setScalar(1.45 * (1 + .12 * CONP.call));
+  M.position.y += (yT + Math.sin(CON.t * 1.1) * .12 - M.position.y) * Math.min(1, dt * 2.2); M.rotation.x = -.22 * CONP.call; M.scale.setScalar(1.8 * (1 + .12 * CONP.call));
   U.uCol.value.copy(_cpW).lerp(_cpM, CONP.call * .7);
   // THE TRANSFORM: the ring tilts down toward her (its ride paused while tilted), the beam warms
   CONP.tilt += (CONP.call * .26 - CONP.tilt) * Math.min(1, dt * 1.8); const ta = Math.atan2(dx, dz);
