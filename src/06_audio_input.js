@@ -833,7 +833,7 @@ function sfxAR(k) { let ac; try { ac = audio(); } catch (e) { return false; } if
   else if (k === 'jam') { nz(0, 380, .8, .5, .12, 'lowpass'); tone(0, 140, .34, .16, 'sine', 70); nz(.004, 620, 4, .22, .07); nz(.09, 300, .9, .2, .07, 'lowpass'); nz(.15, 260, .9, .14, .06, 'lowpass'); }
   else { nz(0, 3400, 4, .2, .009); nz(.035, 2600, 4, .15, .01); tone(.035, 180, .08, .04); }
   return true; }
-setTimeout(() => { if (window.JAX) window.JAX.oscg = OSCG; if (window.JAX) { window.JAX.sfxtest = (s, v) => sfxSet(s || 'powerup', v || .8); window.JAX.agline = agLine; window.JAX.agt = AGT; window.JAX.ag = AG; window.JAX.master = () => MASTER; window.JAX.cclk = () => sfxChargeClick(); window.JAX.sndt = () => ({ ...SNDT, raw: Object.values(SNDS).flat().filter(n => jxaIs(SNDRAW[n])).length, all: Object.values(SNDS).flat().length, rawMB: +(Object.values(SNDRAW).reduce((a, b) => a + ((b && b.byteLength) || 0), 0) / 1e6).toFixed(2) }); window.JAX.sndcat = c => { const P = player.pos; switch (c) { /* (1507) a debug probe: one REAL call per sound category (the restore test) */
+setTimeout(() => { if (window.JAX) window.JAX.oscg = OSCG; if (window.JAX) { window.JAX.sfxtest = (s, v) => sfxSet(s || 'powerup', v || .8); window.JAX.agline = agLine; window.JAX.agt = AGT; window.JAX.ag = AG; window.JAX.master = () => MASTER; window.JAX.cclk = () => sfxChargeClick(); window.JAX.ball = { BALLSND, play: (k, v) => sfxBall(k, v, null) }; window.JAX.sndt = () => ({ ...SNDT, raw: Object.values(SNDS).flat().filter(n => jxaIs(SNDRAW[n])).length, all: Object.values(SNDS).flat().length, rawMB: +(Object.values(SNDRAW).reduce((a, b) => a + ((b && b.byteLength) || 0), 0) / 1e6).toFixed(2) }); window.JAX.sndcat = c => { const P = player.pos; switch (c) { /* (1507) a debug probe: one REAL call per sound category (the restore test) */
     case 'explosion': sfxBoom(1.2, 4); return true; case 'boom set': return !!sfxSet('boom', .9); case 'gun synth sub': return !!gsyn('gs_boom', .9, .9, 1);
     case 'gun': return !!sfxGun('classic', 'fire'); case 'rifle': return !!sfxSet('rifle', .8); case 'impact': return !!sfxImpact('stone', true); case 'bullet hit': sfxBullet('metal', 3); return true;
     case 'debris': sfxDebris(null); return true; case 'kill sting (osc sub)': kfSting(true); return true; case 'robot': return !!robotSfx('hurt', null, { force: true });
@@ -1480,3 +1480,35 @@ function readInput() {
   TPS.on = TPS.lock || TPS.pad || faOn() || LI.locked; xhair.classList.toggle('on', TPS.on && !selecting);
 }
 
+/* (1571, Colin, BALL ARENA: "a sound effect for when you come in contact with the ball, variations for when you hit it, different levels of ball sound")
+   THE BALL SET, synthesised (no files; fresh nodes per hit through OUT(), so a context replace never strands it). sfxBall(kind, speed, at):
+     kind 'hit' (her body / strike / a blast's push: the ball's change of velocity, m/s) -> by BALLSND.t:
+       TOUCH  < 7 m/s   a soft rubbery thump (a sine 150-210 -> 70 Hz, ~90 ms, a little lowpassed noise)
+       MEDIUM 7-18      a punchy, bassy 'boomf' (a sine 110-135 -> 45 Hz, ~180 ms, a triangle body, a 1.8 kHz scuff)
+       HARD   >= 18     the medium + a SUB (70 -> 35 Hz, ~260 ms) + a bright crack + a short ENERGY RING (3 inharmonic partials, 0.35 s, a slight downward glide: the cyber ball)
+     kind 'shot' (a bullet on it): a small tick / ping (2.4-3.4 kHz, 40 ms + an 8 ms click)
+     kind 'bounce' (the bowl: the normal speed, m/s; silent under BALLSND.bmin): the touch / medium voice, quieter, by speed, falling off with distance (silent past 45 m)
+   3 variations a tier (BALLSND.V: pitch / length / layer mix), never the same twice running, +-6 % pitch wander each hit; a COOLDOWN per kind (performance
+   clock, so a context replace never stalls it) so rolling contact doesn't machine-gun. Perf ARENA: BALL SOUND NEW / OLD + BALL SOUND VOL. (jax.ballsnd, jax.ballv) */
+const BALLSND = { on: (() => { try { return localStorage.getItem('jax.ballsnd') !== 'OLD'; } catch (e) { return true; } })(),
+  vol: (() => { try { const v = parseFloat(localStorage.getItem('jax.ballv')); return isFinite(v) ? v : 1; } catch (e) { return 1; } })(),
+  t: { med: 7, hard: 18 }, bmin: 2.5, far: 45, cd: { touch: .09, med: .07, hard: .06, shot: .035, bounce: .08 }, last: {}, vi: {}, n: 0,
+  V: { touch: [[180, 1, .09], [150, .9, .1], [210, 1.1, .08]], med: [[125, 1, .18], [110, .92, .2], [135, 1.08, .16]], hard: [[118, 1, .2], [104, .94, .22], [130, 1.05, .19]] }, nb: null };
+function ballNoise(ac) { if (!BALLSND.nb) { const n = Math.floor(ac.sampleRate * .3), b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; BALLSND.nb = b; } return BALLSND.nb; }
+function ballOsc(ac, o, type, f0, f1, t0, glide, dur, peak) { const s = ac.createOscillator(), g = ac.createGain(); s.type = type; s.frequency.setValueAtTime(f0, t0); s.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t0 + glide);
+  g.gain.setValueAtTime(.0001, t0); g.gain.exponentialRampToValueAtTime(peak, t0 + .004); g.gain.exponentialRampToValueAtTime(.0001, t0 + dur); s.connect(g); g.connect(o); s.start(t0); s.stop(t0 + dur + .02); }
+function ballNz(ac, o, t0, dur, type, f, q, peak) { const s = ac.createBufferSource(), bf = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = ballNoise(ac); bf.type = type; bf.frequency.value = f; bf.Q.value = q;
+  g.gain.setValueAtTime(.0001, t0); g.gain.exponentialRampToValueAtTime(peak, t0 + .002); g.gain.exponentialRampToValueAtTime(.0001, t0 + dur); s.connect(bf); bf.connect(g); g.connect(o); s.start(t0, Math.random() * .2); s.stop(t0 + dur + .02); }
+function sfxBall(kind, speed, at) { if (!BALLSND.on) return false; const ac = AC; if (!ac || ac.state !== 'running') return false;
+  let tier = kind === 'shot' ? 'shot' : speed >= BALLSND.t.hard ? 'hard' : speed >= BALLSND.t.med ? 'med' : 'touch', k = 1;
+  if (kind === 'bounce') { if (!(speed >= BALLSND.bmin)) return false; tier = speed >= BALLSND.t.hard ? 'med' : 'touch'; k = Math.min(1, .25 + speed / 22) * .75; }
+  if (at && typeof player !== 'undefined') { const d = at.distanceTo(player.pos); if (d > BALLSND.far) return false; const f = 1 - d / BALLSND.far; k *= .25 + .75 * f * f; }
+  const key = kind === 'bounce' ? 'bounce' : tier, now = performance.now() / 1000; if (now - (BALLSND.last[key] || -9) < BALLSND.cd[key]) return false; BALLSND.last[key] = now;
+  const o = OUT(), t0 = ac.currentTime + .003, r = 1 + (Math.random() * 2 - 1) * .06, V = k * BALLSND.vol;
+  if (tier === 'shot') { ballOsc(ac, o, 'sine', 2900 * r, 2300 * r, t0, .04, .045, .16 * V); ballNz(ac, o, t0, .009, 'highpass', 4200, .7, .22 * V); BALLSND.n++; return true; }
+  const L = BALLSND.V[tier]; let i = Math.floor(Math.random() * L.length); if (i === BALLSND.vi[tier]) i = (i + 1) % L.length; BALLSND.vi[tier] = i; const [f0, mix, dur] = L[i], F = f0 * r;
+  if (tier === 'touch') { ballOsc(ac, o, 'sine', F, 70 * r, t0, .06, dur, .5 * V); ballNz(ac, o, t0, .03, 'lowpass', 900 * mix, .7, .12 * V); }
+  else { ballOsc(ac, o, 'sine', F, 45 * r, t0, .11, dur, .75 * V); ballOsc(ac, o, 'triangle', F * 2, F * .9, t0, .07, .09, .28 * mix * V); ballNz(ac, o, t0, .018, 'bandpass', 1800 * mix, 1.1, .3 * V);
+    if (tier === 'hard') { ballOsc(ac, o, 'sine', 70 * r, 35 * r, t0, .2, .26, .8 * V); ballNz(ac, o, t0, .025, 'highpass', 2500, .7, .45 * V);
+      for (const [p, a] of [[880, .09], [1335, .06], [2015, .04]]) ballOsc(ac, o, 'sine', p * r * mix, p * r * mix * .94, t0 + .01, .35, .35, a * V); } }
+  BALLSND.n++; return true; }

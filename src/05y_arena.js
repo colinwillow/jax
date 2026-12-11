@@ -260,26 +260,28 @@ function arnBoard(flash = 0) { const x = ARN.bcv.getContext('2d'), [a, b] = ARN.
   ARN.btex.needsUpdate = true; }
 function arnSpawn(first) { ARN.pos.set(ARN.c.x, first ? ARN.R : 9, ARN.c.z); ARN.vel.set(0, first ? 0 : -2, 0); ARN.hitCd = .3; ARN.goalT = 0; ARN.prev.copy(ARN.pos); if (ARN.ball) ARN.ball.visible = true; }
 // ---- the HITS (every source lands here): a push at a point, its size picks the feel
-function arnKick(dv, big, at) { if (!ARN.built || ARN.goalT > 0) return; ARN.vel.add(dv); if (ARN.vel.length() > ARN.top) ARN.vel.setLength(ARN.top); ARN.hits++;
+function arnKick(dv, big, at, kind) { if (!ARN.built || ARN.goalT > 0) return; ARN.vel.add(dv); if (ARN.vel.length() > ARN.top) ARN.vel.setLength(ARN.top); ARN.hits++;
   const m = dv.length(); ARN.flash = Math.max(ARN.flash, Math.min(1, m / 14));
-  if (big || m > 11) { HST.t = Math.max(HST.t, .05 + Math.min(.06, m * .003)); shake = Math.max(shake, Math.min(.35, .08 + m * .012)); try { sfxSet('body', .55, .7, .8); sfxSet('crash', .3, 1.3, 1.5); } catch (e) {} }
-  else if (m > 3) { try { sfxSet('stone', .25, 1.1, 1.3); } catch (e) {} } }
+  const nw = typeof sfxBall === 'function' && BALLSND.on; /* (1571) the BALL SET (06 sfxBall): by the change of speed, m/s; a bullet = its ping; a blast = its boom + the ball's own hit */
+  if (nw) { try { if (kind === 'shot') sfxBall('shot', m, at); else sfxBall('hit', kind === 'blast' ? m * .8 : m, kind === 'blast' ? null : at); } catch (e) {} }
+  if (big || m > 11) { HST.t = Math.max(HST.t, .05 + Math.min(.06, m * .003)); shake = Math.max(shake, Math.min(.35, .08 + m * .012)); if (!nw) try { sfxSet('body', .55, .7, .8); sfxSet('crash', .3, 1.3, 1.5); } catch (e) {} }
+  else if (m > 3 && !nw) { try { sfxSet('stone', .25, 1.1, 1.3); } catch (e) {} } }
 // a melee strike's segment (09 melSweep): the swing's sweep sends it along her push, up a little
 function arnMelee(a, b, m, push) { if (!ARN || !ARN.on || !ARN.built) return null;
   if (m.fin && !m.hitT.has('arenaGround') && player.grounded && b.y < player.pos.y + .5) { m.hitT.set('arenaGround', m.t); abkBreak(_bArP.set(player.pos.x + push.x * 1.3, player.pos.y, player.pos.z + push.z * 1.3), 1.5); }   /* a FINISHER that reaches the floor bursts it */
   if (ARN.goalT > 0) return null; const p = ARN.pos; if (segDist(p, a, b) > ARN.R + .35) return null;
   const k = m.hitT.get('arenaBall'); if (k !== undefined && m.t - k < .25) return null; m.hitT.set('arenaBall', m.t);
   const n = _bArP.copy(p).sub(b).setY(0).normalize().multiplyScalar(.35).add(push).normalize(); const f = (m.fin ? 30 : 23) * (m.air ? 1.1 : 1) * ARN.pow;
-  arnKick(new THREE.Vector3(n.x * f, (5.5 + (m.air ? 3 : 0)) * Math.min(1.6, ARN.pow), n.z * f), true, b); return p.clone().addScaledVector(n, -ARN.R); }
+  arnKick(new THREE.Vector3(n.x * f, (5.5 + (m.air ? 3 : 0)) * Math.min(1.6, ARN.pow), n.z * f), true, b, 'melee'); return p.clone().addScaledVector(n, -ARN.R); }
 // rockets / grenades meet it as a solid (05 solidAt): they burst on it / bounce off it
 function arnSolid(p) { return !!(ARN && ARN.on && ARN.built && ARN.goalT <= 0 && p.distanceToSquared(ARN.pos) < ARN.R * ARN.R); }
 // a bullet (09 bulletHit): its direction, scaled by the round's damage
 function arnShot(p, dir, dmg) { if (!ARN || !ARN.on || !ARN.built || ARN.goalT > 0) return false; if (p.distanceToSquared(ARN.pos) > ARN.R * ARN.R) return false;
-  const f = Math.min(16, 2 + Math.sqrt(Math.max(0, dmg || 1)) * 2.6) * ARN.pow; arnKick(new THREE.Vector3(dir.x * f, dir.y * f + .5, dir.z * f), false, p); return true; }
+  const f = Math.min(16, 2 + Math.sqrt(Math.max(0, dmg || 1)) * 2.6) * ARN.pow; arnKick(new THREE.Vector3(dir.x * f, dir.y * f + .5, dir.z * f), false, p, 'shot'); return true; }
 // a blast (03 explode: rockets / grenades; the slam): away from the blast, falling off with distance
 function arnBlast(p, R, power = 1) { if (!ARN || !ARN.on || !ARN.built) return; abkBreak(p, Math.min(4.2, Math.max(1.6, R * .95 * Math.min(1.3, power)))); if (ARN.goalT > 0) return; const d = ARN.pos.distanceTo(p), reach = R * 3.2 + ARN.R; if (d > reach) return;
   const k = (1 - d / reach) * 48 * power * ARN.pow, n = _bArP.copy(ARN.pos).sub(p); n.y = Math.max(n.y, 0) + d * .35; n.normalize();
-  arnKick(new THREE.Vector3(n.x * k, n.y * k, n.z * k), k > 9, p); }
+  arnKick(new THREE.Vector3(n.x * k, n.y * k, n.z * k), k > 9, p, 'blast'); }
 // ---- THE TICK (from the update loop): the build + her start, the physics, her body + the jetpack, the goals, the look
 function arnTick(dt) { if (!ARN || !ARN.on || selecting || !model) return; if (!ARN.built) { arnBuild(); const P = player; P.pos.set(ARN.c.x - 12, .2, ARN.c.z); P.vel.set(0, 0, 0); camYaw = P.yaw = Math.PI / 2; }
   const b = ARN.pos, v = ARN.vel, R = ARN.R, P = player, d = Math.min(dt, 1 / 30);
@@ -296,7 +298,7 @@ function arnTick(dt) { if (!ARN || !ARN.on || selecting || !model) return; if (!
   v.y -= ARN.grav * h; v.multiplyScalar(Math.pow(ARN.drag, h)); b.addScaledVector(v, h);
   for (let it = 0; it < 2; it++) { const s = arnSDF(b.x, b.y, b.z); if (s <= -R) break; const n = arnGrad(b.x, b.y, b.z); b.addScaledVector(n, -(s + R));
     const vn = v.dot(n); if (vn > 0) { v.addScaledVector(n, -(1 + ARN.rest) * vn); const vt = v.clone().addScaledVector(n, -v.dot(n)); v.addScaledVector(vt, ARN.grip - 1);
-      if (vn > 5) { try { sfxSet('stone', Math.min(.4, vn * .03), .7, .85); } catch (e) {} if (vn > 9) shake = Math.max(shake, Math.min(.12, vn * .006)); } } }
+      { if (typeof sfxBall === 'function' && BALLSND.on) { try { sfxBall('bounce', vn, b); } catch (e) {} } else if (vn > 5) { try { sfxSet('stone', Math.min(.4, vn * .03), .7, .85); } catch (e) {} } if (vn > 9) shake = Math.max(shake, Math.min(.12, vn * .006)); } } }
   if (arnSDF(b.x, b.y, b.z) > -R - .08) { const n = arnGrad(b.x, b.y, b.z), vn = v.dot(n), fr = Math.pow(ARN.fric, h); v.set((v.x - n.x * vn) * fr + n.x * vn, (v.y - n.y * vn) * fr + n.y * vn, (v.z - n.z * vn) * fr + n.z * vn); }
   }
   // her BODY: a brush barely nudges it; running / dashing / striking into it sends it (closing speed drives it); it bounces off her too

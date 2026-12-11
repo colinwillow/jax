@@ -1506,6 +1506,11 @@ function enemyHide() { for (const G of golems) if (G.m && G.m.visible) G.m.visib
   b.textContent = 'VO AUDITION: TAP'; back.textContent = 'VO AUDITION <';
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); go(1); }); back.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); go(-1); });
   perfRow('AUDIO', b); perfRow('AUDIO', back); }
+// BALL SOUND (1571, 06 BALLSND): the arena ball's synth set (touch / medium / hard by impact speed, the bullet ping, the bounces). Each tap previews the three tiers. (jax.ballsnd, jax.ballv)
+{ const b = document.createElement('button'), lb = () => b.textContent = 'BALL SOUND: ' + (BALLSND.on ? 'NEW (touch / kick / smash + ping + bounce)' : 'OLD (stone / body / crash)'); lb();
+  const demo = () => { audio(); [[4, 0], [12, 350], [26, 750], [0, 1250]].forEach(([v, ms]) => setTimeout(() => { BALLSND.last = {}; sfxBall(ms === 1250 ? 'shot' : 'hit', v, null); }, ms)); };
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BALLSND.on = !BALLSND.on; try { localStorage.setItem('jax.ballsnd', BALLSND.on ? 'NEW' : 'OLD'); } catch (er) {} lb(); if (BALLSND.on) demo(); }); perfRow('AUDIO', b);
+  perfStep('BALL SOUND VOL', () => BALLSND.vol, v => { BALLSND.vol = v; try { localStorage.setItem('jax.ballv', String(v)); } catch (e) {} if (BALLSND.on) demo(); }, .1, 0, 2, v => v.toFixed(1), 'AUDIO'); }
 // CHARGE CLICK (1481, 06 CCLK): the slam charge's FULL cue. NEW = the movie revolver 'ka-CHUNK' (fc_cock), OLD = the 1418 click. Each tap previews it.
 { const b = document.createElement('button'), lb = () => b.textContent = 'CHARGE CLICK: ' + CCLK.mode + (CCLK.mode === 'NEW' ? ' (hammer + ratchet + ka-CHUNK)' : ' (1418 click)'); lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); CCLK.mode = CCLK.mode === 'NEW' ? 'OLD' : 'NEW'; try { localStorage.setItem('jax.cclk', CCLK.mode); } catch (er) {} lb(); audio(); if (CCLK.mode === 'NEW') sfxChargeClick(); else sfxSet('fc_revolver', SLAMCUE.vol, .99, 1.01); }); perfRow('PLAYER & MOVES', b); }
