@@ -25,7 +25,7 @@ Centre `CON.c = (0, 0, 0)`. Debug: `JAX.construct` (CON, stat()).
 |---|---|---|
 | Hall floor | round, **R 36 m** (72 m across) | polished white tiles 2 x 2 m, thin grey grout. Neon INLAY RINGS at r 9 (cyan), 14 (pink), 22 (cyan, broken into arcs at the arch axes) + short spokes toward each arch |
 | Outer wall | r 36 to 39, **24 m tall** | white bevelled blocks in tiers (shown in the ref as curved white bands). Two walkable GALLERY LEDGES (r 34 to 36) at **8 m** and **16 m**, cyan strip under each lip. Above 24 m: white haze, no ceiling |
-| Two HALVES | split by the hub along her arrival axis | she arrives on the axis between the halves (south, r 22), facing the hub. **STORY half = her left**, **MODES half = her right** (its own feel: amber inlay arcs + warm wall slots). Arches on r 30, spread over 40-150 deg from the axis in each half |
+| Two HALVES | split by the hub along her arrival axis | she arrives on the axis between the halves (south, r 22), facing the hub. **STORY half = her left (-x)**, **MODES half = her right (+x)** (its own feel: amber inlay arcs + warm wall slots). Arches on r 30, spread over 40-150 deg from the axis in each half |
 | Arch plinth + stairs | plinth 10 w x 5 d x **1.2 m**, 6 steps 0.2 rise x 0.4 tread, cyan riser strips | flanking stepped buttresses (ref: portal_arch) |
 | Arch | outer 8.5 w x **10 m** tall, opening **4.2 w x 6.8 m** (about 3.9x her height) | segmented white voussoirs, cyan neon trim inside the jamb, keystone block with the inverted-triangle sigil. Per-mode trim colour (cyan / amber / magenta / violet / ice blue / gold), same as the ref. Opening = a flat dark-glass panel for now (the hologram goes here later) |
 | Hub tower | stepped ziggurat, base **16 x 16 m**, 5 tiers of **2.0 m** (top 10 m), core column to 13 m | purple stone blocks, tan corner slabs, pink + cyan neon slots, the triangle sigil on the front faces (ref: hub_tower). Cyan glowing stair strip up the front |
@@ -37,11 +37,11 @@ Centre `CON.c = (0, 0, 0)`. Debug: `JAX.construct` (CON, stat()).
 ## The bays (data rows: `CON_BAYS` in 05za; a new arch = one row)
 | half | id | name | trim |
 |---|---|---|---|
-| STORY (one arch per region, in order; plan 4-8, 4 built) | story1 | LEVEL 1 · THE CITY | cyan |
+| STORY (her LEFT, -x; one arch per region, in order; plan 4-8, 4 built) | story1 | LEVEL 1 · THE CITY | cyan |
 | | story2 | LEVEL 2 | sky blue |
 | | story3 | LEVEL 3 | periwinkle |
 | | story4 | LEVEL 4 | violet |
-| MODES (more later) | arena | BALL ARENA | amber |
+| MODES (her RIGHT, +x; more later) | arena | BALL ARENA | amber |
 | | garage | GARAGE (customize) | magenta |
 | | robugs | ROBUGS | gold |
 | | training | TRAINING | ice blue |
@@ -97,3 +97,16 @@ on a full tank (no fuel pickups needed here: the tank refills on the ground in t
 2. The ring is walkable and carries her (switch RING: RIDE / DECOR).
 3. 72 m to start; switch HALL SIZE 72 / 90.
 4. Halves, not 6 equal bays (table above).
+
+## Pass 2 (build 1605): toward hall_overview
+- Neon: uGK 3.2 -> 4.6; a wall slot on every segment (warm on the MODES half); more inlays (r 5, double r 14, 8 spokes r 9-14, a ring at the wall foot).
+- Beam: ALPHA-blended (additive light over a white room reads white): cyan body, near-white core, cyan helix.
+- PAINTED floor: the pool map now TINTS the floor (the hue of what stands above) + a lighter glow; the hub's streak toward her arrival, the beam's
+  cyan streak, each arch's colour pooled in front of it, the ring's pink band.
+- Portals: a shimmering membrane in each arch (slow interference + small cubes rising, a bright rim): STORY cyan, MODES amber.
+- MIRROR: the hub + arches + ring + beam + portals + cubes + HER (her meshes drawn again under the flipped group, sharing her skeleton); the wall is
+  not mirrored. Measured: 56 calls / 199k tris for the frame vs 40 / 132k in PAINTED (her reflection alone +7 draws / +28k tris) -> over the 150k
+  budget, so PAINTED stays the default; MIRROR is a perf switch (CONSTRUCT FLOOR) for strong phones.
+- WALL RUN on the round wall: the game's own wall run (07b). The wall answers the wall-run probes as the nearest axis face (07 overlaps hook, short
+  boxes only); her moves keep the radial clamp; a hit at the clamp calls wrHit. Probe: run + jump at the south wall = run up tier 0, chain into
+  tier 1, land on the 16 m gallery.
