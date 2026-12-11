@@ -56,16 +56,16 @@ function arnFloor(x, z, y) { if (!ARN || !ARN.on || !ARN.built) return null;   /
 function arnChunkSkip(cx, cz) { if (!ARN || !ARN.on) return false; const cs = CH.size, x0 = cx * cs - cs / 2, z0 = cz * cs - cs / 2, c = ARN.c, mx = ARN.ax + ARN.gd + 26, mz = ARN.az + 30;
   return x0 + cs > c.x - mx && x0 < c.x + mx && z0 + cs > c.z - mz && z0 < c.z + mz; }
 // ---- materials: Standard + a stadium-light patch (the pitch lit by the flood lights at night: an even lift of the albedo, uniforms only)
-const ARNU = { uFl: { value: 0 }, uFdA: { value: new THREE.Vector3() }, uFdB: { value: new THREE.Vector3() }, uFdOn: { value: 0 } };
+const ARNU = { uFl: { value: 0 }, uFdA: { value: new THREE.Vector3() }, uFdB: { value: new THREE.Vector3() }, uFdOn: { value: 0 }, uFdR: { value: 2.4 }, uFdL: { value: .44 } };
 /* (Colin on 1637, the fallback) ARENA WALL FADE: a bowl / panel fragment lying on the line from the camera to her (within ARNFADE.r m, nearer than her) is cut to a
    see-through GRID LATTICE (its 1.25 m grid lines kept) -- the wall that still blocks her shows as a cage, not a wall. One uniform set, both arena materials */
 var ARNCEIL = { on: (() => { try { return localStorage.getItem('jax.arnceil') !== '0'; } catch (e) { return true; } })(), minV: 9 };   /* (1647) ARENA CEILING (perf, reload): the top curve + the ceiling, ridable above minV m/s */
 const ARNFADE = { on: (() => { try { return localStorage.getItem('jax.arnfade') !== '0'; } catch (e) { return true; } })(), r: 2.4 };
-function arnFadeInject(sh) { sh.uniforms.uFdA = ARNU.uFdA; sh.uniforms.uFdB = ARNU.uFdB; sh.uniforms.uFdOn = ARNU.uFdOn;
+function arnFadeInject(sh) { sh.uniforms.uFdA = ARNU.uFdA; sh.uniforms.uFdB = ARNU.uFdB; sh.uniforms.uFdOn = ARNU.uFdOn; sh.uniforms.uFdR = ARNU.uFdR; sh.uniforms.uFdL = ARNU.uFdL;
   sh.vertexShader = 'varying vec3 vFdW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  { vec4 fw = vec4(transformed, 1.);\n#ifdef USE_INSTANCING\n  fw = instanceMatrix * fw;\n#endif\n  vFdW = (modelMatrix * fw).xyz; }');
-  sh.fragmentShader = 'uniform vec3 uFdA, uFdB; uniform float uFdOn; varying vec3 vFdW;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+  sh.fragmentShader = 'uniform vec3 uFdA, uFdB; uniform float uFdOn, uFdR, uFdL; varying vec3 vFdW;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
     if (uFdOn > .5) { vec3 ab = uFdB - uFdA; float L2 = max(dot(ab, ab), 1e-4), t = clamp(dot(vFdW - uFdA, ab) / L2, 0., 1.); float d = length(vFdW - (uFdA + ab * t));
-      if (t < .93 && d < ${ARNFADE.r.toFixed(2)}) { vec3 g = abs(fract(vFdW * .8) - .5); float line = step(.44, max(max(g.x, g.y), g.z)); if (line < .5) discard; } }`); }
+      if (t < .93 && d < uFdR) { vec3 g = abs(fract(vFdW * .8) - .5); float line = step(uFdL, max(max(g.x, g.y), g.z)); if (line < .5) discard; } }`); }
 function arnPatch(m) { m.onBeforeCompile = sh => { sh.uniforms.uFl = ARNU.uFl; arnFadeInject(sh); sh.fragmentShader = 'uniform float uFl;\n' + sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n  totalEmissiveRadiance += diffuseColor.rgb * uFl * vec3(.62, .6, .78);'); }; m.customProgramCacheKey = () => 'arena1f'; return m; }
 // the BOWL's inner surface (slice 2, the known next): panel SEAMS on a 3 m x ~1.6 m grid along the curve + up the wall, a lit bevel on each panel's top edge,
 // a tan COPING band where the quarter pipe meets the sheer wall (the skate lip), a hazard-dark kick band at its foot. From the swept UVs (aU: along, up)
@@ -574,6 +574,18 @@ arnLater(() => { if (!ARN.on || typeof perfRow !== 'function') return; const b =
 // both ways, so a tap mid-match is a clean swing, not a cut. It is the LAST layer on the one camera rig (10: the look point just before its lookAt; the yaw before
 // next frame's camF), not a second camera. Arena only, its own button by the arena HUD (top centre). Saved (jax.ballcam).
 var BCAM = { on: (() => { try { return localStorage.getItem('jax.ballcam') === '1'; } catch (e) { return false; } })(), k: 0, rate: 7, yawRate: 5, dist: 7.5, hgt: 3.2, posRate: 6, her: .4, herMin: .85, ballTop: .8, yaw: null, p0: null, off: null, pc: null, look: new THREE.Vector3(), btn: null };
+/* (Colin, after a real Rocket League match, 1661: "the camera is EXTREMELY SIMPLE ... always right behind the player, fixed. When it goes onto a wall it's still
+   PARALLEL TO THE GROUND") ARENA CAM STYLE RL: a FIXED BOOM behind her along the view's heading (camYaw: the right stick; BLADES CAM AUTO-FOLLOW if on), ARNCAM.dist
+   back + ARNCAM.hgt up in WORLD terms (walls / ceiling never tilt or roll it), the offset eased by a critically damped spring in her frame (no lag at speed); it
+   never dodges geometry -- the WALL FADE (stronger in this style) cuts whatever is between it and her. The ball cam: the same boom, AIMED at the ball (05y bcam). */
+var ARNCAM = { style: (() => { try { return localStorage.getItem('jax.arncam') || 'RL'; } catch (e) { return 'RL'; } })(), dist: 7.5, hgt: 3.2, lookUp: 1.3, ahead: 2.5, w: 9, off: null, ov: null };
+function arnRL() { return !!(ARNCAM.style === 'RL' && ARN && ARN.on && ARN.built && !selecting); }
+function arnRLCam(c, P, dt) { const short = Math.min(innerWidth, innerHeight), tall = Math.max(innerWidth, innerHeight), z = innerHeight >= innerWidth ? 1 : (Math.tan(CAM.fov * Math.PI / 360) / Math.tan(camera.fov * Math.PI / 360)) * (short / tall);
+  const tx = -camF.x * ARNCAM.dist * z, ty = ARNCAM.hgt * z, tz = -camF.z * ARNCAM.dist * z; if (!ARNCAM.off) { ARNCAM.off = new THREE.Vector3(tx, ty, tz); ARNCAM.ov = new THREE.Vector3(); }
+  const o = ARNCAM.off, v = ARNCAM.ov, w = ARNCAM.w, h = Math.min(dt, .05); for (const [k, t] of [['x', tx], ['y', ty], ['z', tz]]) { const a = w * w * (t - o[k]) - 2 * w * v[k]; v[k] += a * h; o[k] += v[k] * h; }
+  c.set(P.pos.x + o.x, P.pos.y + o.y, P.pos.z + o.z); }
+function arnRLLook(L, P) { L.set(P.pos.x + camF.x * ARNCAM.ahead, P.pos.y + ARNCAM.lookUp, P.pos.z + camF.z * ARNCAM.ahead); }
+function arnFadeSet(c, P) { const rl = arnRL(); ARNU.uFdOn.value = ARNFADE.on ? 1 : 0; ARNU.uFdR.value = rl ? 3.6 : ARNFADE.r; ARNU.uFdL.value = rl ? .485 : .44; ARNU.uFdA.value.copy(c); ARNU.uFdB.value.set(P.pos.x, P.pos.y + 1, P.pos.z); }
 function bcamOwn() { return !!(BCAM.on && ARN && ARN.on && ARN.built && !selecting); }
 /* (Colin, build 1621: "the right stick must not move the ball cam at all") the ball cam OWNS the view's yaw: its own heading (BCAM.yaw) eased onto her -> ball
    (held while the ball is right over her), written to camYaw each frame BEFORE camF -- so any stick / drag / mouse write to camYaw or the pitch is undone; the
@@ -594,6 +606,7 @@ function bcamPos(c, P, dt) { if (!bcamOwn() && BCAM.k < .002) { BCAM.yaw = null;
    half-height) but never so far she leaves the bottom (BCAM.herMin) -- angles from the camera's real position + fov, eased */
 function bcamLook(L, P, dt) { if (!ARN || !ARN.on || !ARN.built || selecting) { BCAM.k = 0; return; }
   BCAM.k = damp(BCAM.k, BCAM.on ? 1 : 0, BCAM.rate, dt); if (BCAM.k < .002) { BCAM.k = BCAM.on ? BCAM.k : 0; if (!BCAM.on) return; }
+  if (arnRL()) { const b = ARN.pos; if (!BCAM.aim) BCAM.aim = b.clone(); BCAM.aim.lerp(b, 1 - Math.exp(-10 * dt)); L.lerp(BCAM.aim, BCAM.k); return; }   /* (1661 RL) the same boom, AIMED: the ball centred, beyond her */
   const C = camera.position, hv = camera.fov * Math.PI / 360, b = ARN.pos, y = camYaw, fx = Math.sin(y), fz = Math.cos(y);
   const el = (px, py, pz) => { const f = (px - C.x) * fx + (pz - C.z) * fz; return Math.atan2(py - C.y, Math.max(.5, f)); };
   const eH = el(P.pos.x, P.pos.y + 1.1, P.pos.z); let pc = eH + BCAM.her * hv;
@@ -665,6 +678,7 @@ function arnWallCam(c, P, dt) { if (!ARN || !ARN.on || !ARN.built) return; const
 function arnWallLook(L, P) { if (P.wallK > .002 && P.wallLook) L.lerp(P.wallLook, P.wallK); if (P.goalK > .002) L.lerp(_rdO.set(P.pos.x, P.pos.y + .9, P.pos.z), P.goalK); }
 arnLater(() => { if (!ARN.on || typeof perfStep !== 'function') return; perfStep('WALL CAM: OUT FROM THE WALL (m)', () => WCAM.out, v => { WCAM.out = v; }, .5, 2, 14, v => (+v).toFixed(1));
   perfStep('WALL CAM: BACK ALONG THE WALL (m)', () => WCAM.back, v => { WCAM.back = v; }, .5, 0, 12, v => (+v).toFixed(1));
+  if (typeof perfRow === 'function') { const b = document.createElement('button'), l = () => b.textContent = 'ARENA CAM STYLE: ' + (ARNCAM.style === 'RL' ? 'RL (fixed boom, world-up, walls fade)' : 'INSIDE (1646: kept inside, off the walls)'); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ARNCAM.style = ARNCAM.style === 'RL' ? 'INSIDE' : 'RL'; try { localStorage.setItem('jax.arncam', ARNCAM.style); } catch (er) {} l(); }); perfRow('CAMERA', b); }
   if (typeof perfRow === 'function') { const b = document.createElement('button'), l = () => b.textContent = 'ARENA CEILING: ' + (ARNCEIL.on ? 'ON (ride it upside down above ' + ARNCEIL.minV + ' m/s)' : 'OFF (open top)') + ' -- reloads'; l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ARNCEIL.on = !ARNCEIL.on; try { localStorage.setItem('jax.arnceil', ARNCEIL.on ? '1' : '0'); } catch (er) {} location.reload(); }); perfRow('PLAYER & MOVES', b); }
   if (typeof perfRow === 'function') { const b = document.createElement('button'), l = () => b.textContent = 'ARENA WALL FADE: ' + (ARNFADE.on ? 'ON (a blocking wall = a see-through lattice)' : 'OFF'); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ARNFADE.on = !ARNFADE.on; try { localStorage.setItem('jax.arnfade', ARNFADE.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('CAMERA', b); }
   if (typeof perfRow === 'function') { const b = document.createElement('button'), l = () => b.textContent = 'ARENA CAM SPHERE-CAST: ' + (WCAM.cast ? 'ON (never through a wall / goal)' : 'OFF'); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); WCAM.cast = !WCAM.cast; l(); }); perfRow('CAMERA', b); } }, 0);
