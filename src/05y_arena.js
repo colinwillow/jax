@@ -518,9 +518,12 @@ function rideTilt(N, dt, Q) { const P = player; P.rideCam = P.rideCam || new THR
      read every frame: last frame's drawn hips taken back through last frame's tilt (= where they sit untilted) relative to where her feet were -- so the turn is
      about her hips, whatever the clip does to them; on a surface (k -> 0) her soles, eased */
   if (!RIDE.hipB || RIDE.hipM !== model) { RIDE.hipM = model; RIDE.hipB = null; if (model) model.traverse(o => { if (!RIDE.hipB && o.isBone && /Hips$/.test(o.name)) RIDE.hipB = o; }); RIDE.hipOff = new THREE.Vector3(); RIDE.lastP = null; }
-  if (RIDE.hipB && RIDE.lastP && k > 0) { _rdM2.copy(GFROOT.matrixWorld).invert(); RIDE.hipB.getWorldPosition(_rdO).applyMatrix4(_rdM2).sub(RIDE.lastP); if (_rdO.lengthSq() < 9) RIDE.hipOff.copy(_rdO); }
-  const px = p.x + RIDE.hipOff.x * k, py = p.y + RIDE.hipOff.y * k, pz = p.z + RIDE.hipOff.z * k; (RIDE.lastP || (RIDE.lastP = new THREE.Vector3())).copy(p);
-  GFROOT.matrix.makeTranslation(px, py, pz).multiply(_rdM.makeRotationFromQuaternion(T)).multiply(_rdM2.makeTranslation(-px, -py, -pz)); GFROOT.updateMatrixWorld(true); RIDE.tilted = true; }
+  if (RIDE.hipB && RIDE.lastP && player.sk) { _rdM2.copy(GFROOT.matrixWorld).invert(); RIDE.hipB.getWorldPosition(_rdO).applyMatrix4(_rdM2).sub(RIDE.lastP); if (_rdO.lengthSq() < 9) RIDE.hipOff.copy(_rdO); }
+  /* and the hips are HELD on her arc: the tuck clip moves her hips against her feet (it drew them 20 cm off the jump's arc), so the hips' offset at the take-off
+     (RIDE.hipAir) is where they stay -- her CURRENT hips (A) are carried onto that point (Q) and the turn is about it: the body folds round her hips, the hips fly the arc */
+  if (k < .02 || !RIDE.hipAir) (RIDE.hipAir || (RIDE.hipAir = new THREE.Vector3())).copy(RIDE.hipOff);
+  const ax = p.x + RIDE.hipOff.x * k, ay = p.y + RIDE.hipOff.y * k, az = p.z + RIDE.hipOff.z * k, qx = p.x + RIDE.hipAir.x * k, qy = p.y + RIDE.hipAir.y * k, qz = p.z + RIDE.hipAir.z * k; (RIDE.lastP || (RIDE.lastP = new THREE.Vector3())).copy(p);
+  GFROOT.matrix.makeTranslation(qx, qy, qz).multiply(_rdM.makeRotationFromQuaternion(T)).multiply(_rdM2.makeTranslation(-ax, -ay, -az)); GFROOT.updateMatrixWorld(true); RIDE.tilted = true; }
 setTimeout(() => { if (!ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'ARENA WALL RIDE: ' + (RIDE.on ? 'ON (momentum carries her up the bowl + along the walls)' : 'OFF'); lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); RIDE.on = !RIDE.on; if (!RIDE.on) player.ride = null; try { localStorage.setItem('jax.arnride', RIDE.on ? '1' : '0'); } catch (er) {} lb(); }); perfRow('PLAYER & MOVES', b);
   if (typeof perfStep === 'function') { perfStep('WALL RIDE: ENTER SPEED (m/s; run 6.8)', () => RIDE.enter, v => { RIDE.enter = v; }, .5, 4, 14, v => (+v).toFixed(1));
