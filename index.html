@@ -23,6 +23,14 @@
   ['resize', 'orientationchange', 'pageshow', 'load'].forEach(function (e) { addEventListener(e, function () { fit(); setTimeout(fit, 150); setTimeout(fit, 500); }); });
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { fit(); setTimeout(fit, 300); } });
   var n = 0, iv = setInterval(function () { fit(); if (++n > 24) clearInterval(iv); }, 250); })();</script>
+<script>/* (1601, his: 'Cyan's card for 30 s, then Havoc, the game, then a loader AGAIN') THE LOADER LOG: every loader show / hide, every page load (with how it
+   was reached: navigate / reload / back-forward), the stale-page reload, navGo -- kept across reloads (localStorage jax.ldlog, last 24) so a reload or an iOS
+   restart shows up in it. JAX: window.LDLOG(); the perf chip shows the last loader event (LD ...) */
+(function () { function rd() { try { return JSON.parse(localStorage.getItem('jax.ldlog') || '[]'); } catch (e) { return []; } }
+  window.ldlog = function (ev) { try { var d = new Date(), L = rd(); L.push(('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + ':' + ('0' + d.getSeconds()).slice(-2) + ' ' + ev); while (L.length > 24) L.shift(); localStorage.setItem('jax.ldlog', JSON.stringify(L)); window.LDLAST = ev; } catch (e) {} };
+  window.LDLOG = rd; var nav = ''; try { var n = performance.getEntriesByType('navigation')[0]; nav = n ? n.type : ''; } catch (e) {}
+  ldlog('PAGE ' + (nav || '?') + ' ' + location.search.replace(/[?&](b|t|fresh)=[^&]*/g, '').slice(0, 40) + (/[?&]fresh=/.test(location.search) ? ' (stale-page reload)' : '') + (navigator.standalone ? ' app' : ''));
+  addEventListener('pagehide', function (e) { ldlog('PAGEHIDE' + (e.persisted ? ' (bfcache)' : '')); }); addEventListener('pageshow', function (e) { if (e.persisted) ldlog('PAGESHOW from bfcache (old page resumed)'); }); })();</script>
 <script>/* (1593, his desktop pass: "buttons are super small and off to the side") ONE DESKTOP SCALE: on a wide window with a fine pointer (a desktop / laptop, not a
    phone in landscape) <html> gets class dk and --dk = max(1, min(W / 1440, H / 810)) -- 1 up to ~1440 x 810, 1.33 at 1920 x 1080, 1.78 at 2560 x 1440. Fixed-pixel
    controls size from it (calc(N px * var(--dk))); phones never get it (portrait + landscape unchanged). Perf LOOK: DESKTOP SCALE ON / OFF (jax.dkscale) */
@@ -454,7 +462,7 @@
   @media (min-aspect-ratio: 1/1) { #load { background-image: url(./ui/loading_bg_wide.webp); background-position: center center; } }
   /* (build 532, his new art: images/ui/loading_cyanide.webp) portrait: full-bleed, focused on her face + glowing hand; wide: the whole painting at full
      height over a blurred, darkened copy of itself; a dark gradient under the bar keeps the BUILD / bar / text readable */
-  #load { background: #0f0d19 url(./images/ui/loading_cyanide.webp) 50% 30% / cover no-repeat; }
+  #load { background: #0f0d19; } /* (1601) NO default art: the boot loader gets the palm (loadArt), the play loader the PICKED hero's card -- the old default was the Cyan painting, which showed whenever an art was slow or missing */
   @media (min-aspect-ratio: 1/1) { #load { background: #0f0d19 url(./images/ui/loading_pink_palm_wide.webp) 46% 64% / cover no-repeat; } /* (1215) his widescreen palm art (loadArt places it exactly) */ /* (541) his WIDE art, focal on her face + hand */
     #load #lbar { left: auto; right: 3%; transform: none; width: min(40vw, 520px, 90vh); bottom: calc(env(safe-area-inset-bottom) + 2vh); } /* the bar bottom-right, clear of her face + hand */
     #load.emb #lmsg { top: auto; bottom: calc(8px - 2vh); line-height: 14px; } /* (1586) ENTERING THE CITY: it hung under the (hidden) bar, off the bottom edge -- now its bottom sits 8 px above the safe area, title + hero cards */ }
@@ -924,7 +932,7 @@ window.embMount = function (L, opt) { opt = opt || {};
   EMB.loading(); return EMB;
 };
 window.embMount.n = 0;
-window.EMB = window.embMount(document.getElementById('load'));
+window.EMB = window.embMount(document.getElementById('load')); try { ldlog('BOOT LOADER (title art)'); } catch (e) {}
 /* (1047, his: PINK reaching her open palm at the camera -- "if I moved her hand in the middle, we could put the loading emblem over it") THE LOAD ART: his painting as the
    background of BOTH loading screens, framed so her palm's glowing disc sits at the screen centre (portrait: cover-fit, offset to the palm; landscape: the whole
    painting height-fit at the centre over a soft fill of itself -- a 48 px copy upscaled, so blurred with no filter), and the emblem placed so its triangle sits ON her
@@ -1089,7 +1097,7 @@ try {
   /* (1576, his "BUILD 1417" sandbox: an OLD index.html booting TODAY's parts with its old part list -> "Cannot access 'DBG' before initialization") the page and
      the code must be the same build: a mismatch reloads once with a fresh URL (no cached page), then says so instead of booting broken code */
   { const cb = +((txt[0].match(/const BUILD = (\d+)/) || [])[1] || 0), pb = +V.slice(2); if (cb && cb !== pb) { let tried = null; try { tried = sessionStorage.getItem('jax.stalefix'); sessionStorage.setItem('jax.stalefix', String(cb)); } catch (e) {}
-      if (tried !== String(cb)) { const u = new URL(location.href); u.searchParams.set('fresh', String(Date.now())); location.replace(u.href); }
+      if (tried !== String(cb)) { try { ldlog('STALE-PAGE RELOAD page ' + pb + ' code ' + cb); } catch (e) {} const u = new URL(location.href); u.searchParams.set('fresh', String(Date.now())); location.replace(u.href); }
       throw new Error('this page is build ' + pb + ' but the game code is build ' + cb + ' -- close the app fully and open it again'); } }
   const code = txt.join('\n').replace(/(from\s+['"])\.\/(vendor\/(?!three\.)[^'"?]+\.js)/g, '$1./$2?' + V) /* (1275) the vendor loaders versioned too: a patched GLTFLoader must reach the phone */.replace(/(from\s+['"])\.\//g, '$1' + base).replace(/from\s+['"]three['"]/g, "from '" + base + "vendor/three.module.min.js'");
   await import(URL.createObjectURL(new Blob([code + '\n//# sourceURL=' + base + 'jax-game.js'], { type: 'text/javascript' })));

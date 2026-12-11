@@ -86,7 +86,7 @@ const BOT = { n: 0, match: null, list: [], bul: [], diff: 'medium', youTeam: 0, 
 const BUILD = 1600; // (build 179) the game is CYANIDE (his working title + her name)
 /* (1577, his DEV PLACES sandbox came up as BUILD 1417: a cached old page for that exact URL) every in-game navigation goes through navGo: the current build + a
    timestamp ride on the URL, so no cache (browser, home-screen app, edge) can hand back an old page for it */
-function navGo(url) { const u = new URL(url, location.href); u.searchParams.set('b', String(BUILD)); u.searchParams.set('t', String(Date.now() % 1e8)); location.href = u.href; }
+function navGo(url) { try { ldlog('navGo ' + String(url).slice(0, 60)); } catch (e) {} const u = new URL(url, location.href); u.searchParams.set('b', String(BUILD)); u.searchParams.set('t', String(Date.now() % 1e8)); location.href = u.href; }
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene
