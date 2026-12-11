@@ -16,8 +16,13 @@
 // Crash-safe: built once at the sandbox's first frame (every material compiled against the scene then: renderer.compile), nothing allocated per hit.
 // Debug: JAX.arena (ARN, hit(x, y, z), goal(side), stat()).
 var ARN = { on: /[?&]sb=arena\b/.test(location.search), built: false, c: new THREE.Vector3(0, 0, -330), ax: 36, az: 22, rc: 6, H: 24, gw: 6, gh: 7, gd: 7,
-  R: 2.2, grav: 9, drag: .93, rest: .74, fric: .82, grip: .97, top: 30, pos: new THREE.Vector3(), vel: new THREE.Vector3(), spin: new THREE.Quaternion(), hitCd: 0, flash: 0,
+  R0: 2.2, R: 2.2, grav: 11, drag: .975, rest: .8, fric: .93, grip: .985, top: 55, pow: 1, pos: new THREE.Vector3(), vel: new THREE.Vector3(), spin: new THREE.Quaternion(), hitCd: 0, flash: 0,
   score: [0, 0], GOALS: [], prev: new THREE.Vector3(), goalT: 0, cel: 'nova', CEL: {}, draws: 0, tris: 0, hits: 0, g: null };
+/* (Colin on 1581: "the ball is MASSIVE" + "you can't get it going fast like Rocket League") the ball is drawn at R0 and SCALED to R (perf ARENA BALL SIZE, the
+   diameter; default 2.3 m ~ 1.35x her, Rocket League's proportion), and every hit has ~2.2x the punch with low drag + a livelier bounce: a good strike crosses the
+   72 m pitch in ~1-1.5 s. Perf PLAYER & MOVES: ARENA BALL SIZE / HIT POWER / DRAG / BOUNCE (numbers, saved). */
+(() => { const g = (k, d) => { try { const v = parseFloat(localStorage.getItem(k)); return isFinite(v) ? v : d; } catch (e) { return d; } };
+  ARN.R = g('jax.arenaR', 1.15); ARN.pow = g('jax.arenaPow', 1); ARN.drag = g('jax.arenaDrag', ARN.drag); ARN.rest = g('jax.arenaRest', ARN.rest); })();
 // ---- the arena's shape: a signed distance (negative INSIDE) -- the rounded box bowl, unioned with the two goal tunnels
 function arnSDF(x, y, z) { const c = ARN.c, px = x - c.x, py = y, pz = z - c.z, r = ARN.rc;
   const qx = Math.abs(px) - (ARN.ax - r), qy = Math.abs(py - ARN.H / 2) - (ARN.H / 2 - r), qz = Math.abs(pz) - (ARN.az - r);
@@ -150,7 +155,7 @@ function arnBuild() { if (ARN.built) return; ARN.built = true; const G = ARN.g =
           gl_FragColor = vec4(vec3(.4, 1.6, 2.2) * (line * (.12 + .08 * wave + near) + near * .1), line * (.18 + near * .6) + near * .05); }` }));
     m.renderOrder = 6; m.userData.noLook = true; G.add(m); ARN.dome = m; ARN.draws++; ARN.tris += 2; }
   // ---- THE BALL: Colin's armoured orb (arnBallGeo below + its toon shader + an outline hull)
-  { const g = arnBallGeo(ARN.R);
+  { const g = arnBallGeo(ARN.R0);
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 }, uF: { value: 0 }, uNight: MTNU.uNight }, fog: false,
       vertexShader: `attribute float aK, aI, aT; attribute vec2 aL; varying vec3 vO, vN, vV; varying vec2 vL; varying float vK, vI, vT;
         void main() { vO = position; vN = normalize(normalMatrix * normal); vL = aL; vK = aK; vI = aI; vT = aT; vec4 mv = modelViewMatrix * vec4(position, 1.); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
@@ -201,7 +206,7 @@ function arnBuild() { if (ARN.built) return; ARN.built = true; const G = ARN.g =
           gl_FragColor = vec4(c, 1.);
           #include <colorspace_fragment>
         }` }));
-    const hull = new THREE.Mesh(new THREE.IcosahedronGeometry(ARN.R * 1.055, 3), new THREE.MeshBasicMaterial({ color: 0x120c16, side: THREE.BackSide, fog: false }));   /* the outline: the game's thick dark line */
+    const hull = new THREE.Mesh(new THREE.IcosahedronGeometry(ARN.R0 * 1.055, 3), new THREE.MeshBasicMaterial({ color: 0x120c16, side: THREE.BackSide, fog: false }));   /* the outline: the game's thick dark line */
     hull.userData.noLook = true; m.add(hull); ARN.draws++; ARN.tris += 1280;
     m.castShadow = true; m.userData.noLook = true; G.add(m); ARN.ball = m; ARN.draws++; ARN.tris += g.index.count / 3; }
   // ---- THE BOARD: the score in-world, hung over the halfway line (a canvas, redrawn on a goal only)
@@ -263,16 +268,16 @@ function arnMelee(a, b, m, push) { if (!ARN || !ARN.on || !ARN.built) return nul
   if (m.fin && !m.hitT.has('arenaGround') && player.grounded && b.y < player.pos.y + .5) { m.hitT.set('arenaGround', m.t); abkBreak(_bArP.set(player.pos.x + push.x * 1.3, player.pos.y, player.pos.z + push.z * 1.3), 1.5); }   /* a FINISHER that reaches the floor bursts it */
   if (ARN.goalT > 0) return null; const p = ARN.pos; if (segDist(p, a, b) > ARN.R + .35) return null;
   const k = m.hitT.get('arenaBall'); if (k !== undefined && m.t - k < .25) return null; m.hitT.set('arenaBall', m.t);
-  const n = _bArP.copy(p).sub(b).setY(0).normalize().multiplyScalar(.35).add(push).normalize(); const f = (m.fin ? 16 : 11.5) * (m.air ? 1.1 : 1);
-  arnKick(new THREE.Vector3(n.x * f, 4.5 + (m.air ? 2 : 0), n.z * f), true, b); return p.clone().addScaledVector(n, -ARN.R); }
+  const n = _bArP.copy(p).sub(b).setY(0).normalize().multiplyScalar(.35).add(push).normalize(); const f = (m.fin ? 30 : 23) * (m.air ? 1.1 : 1) * ARN.pow;
+  arnKick(new THREE.Vector3(n.x * f, (5.5 + (m.air ? 3 : 0)) * Math.min(1.6, ARN.pow), n.z * f), true, b); return p.clone().addScaledVector(n, -ARN.R); }
 // rockets / grenades meet it as a solid (05 solidAt): they burst on it / bounce off it
 function arnSolid(p) { return !!(ARN && ARN.on && ARN.built && ARN.goalT <= 0 && p.distanceToSquared(ARN.pos) < ARN.R * ARN.R); }
 // a bullet (09 bulletHit): its direction, scaled by the round's damage
 function arnShot(p, dir, dmg) { if (!ARN || !ARN.on || !ARN.built || ARN.goalT > 0) return false; if (p.distanceToSquared(ARN.pos) > ARN.R * ARN.R) return false;
-  const f = Math.min(7, .9 + Math.sqrt(Math.max(0, dmg || 1)) * 1.1); arnKick(new THREE.Vector3(dir.x * f, dir.y * f + .5, dir.z * f), false, p); return true; }
+  const f = Math.min(16, 2 + Math.sqrt(Math.max(0, dmg || 1)) * 2.6) * ARN.pow; arnKick(new THREE.Vector3(dir.x * f, dir.y * f + .5, dir.z * f), false, p); return true; }
 // a blast (03 explode: rockets / grenades; the slam): away from the blast, falling off with distance
 function arnBlast(p, R, power = 1) { if (!ARN || !ARN.on || !ARN.built) return; abkBreak(p, Math.min(4.2, Math.max(1.6, R * .95 * Math.min(1.3, power)))); if (ARN.goalT > 0) return; const d = ARN.pos.distanceTo(p), reach = R * 3.2 + ARN.R; if (d > reach) return;
-  const k = (1 - d / reach) * 30 * power, n = _bArP.copy(ARN.pos).sub(p); n.y = Math.max(n.y, 0) + d * .35; n.normalize();
+  const k = (1 - d / reach) * 48 * power * ARN.pow, n = _bArP.copy(ARN.pos).sub(p); n.y = Math.max(n.y, 0) + d * .35; n.normalize();
   arnKick(new THREE.Vector3(n.x * k, n.y * k, n.z * k), k > 9, p); }
 // ---- THE TICK (from the update loop): the build + her start, the physics, her body + the jetpack, the goals, the look
 function arnTick(dt) { if (!ARN || !ARN.on || selecting || !model) return; if (!ARN.built) { arnBuild(); const P = player; P.pos.set(ARN.c.x - 12, .2, ARN.c.z); P.vel.set(0, 0, 0); camYaw = P.yaw = Math.PI / 2; }
@@ -281,19 +286,21 @@ function arnTick(dt) { if (!ARN || !ARN.on || selecting || !model) return; if (!
   if (Math.abs(P.pos.x - ARN.c.x) < ARN.ax + 20 && Math.abs(P.pos.z - ARN.c.z) < ARN.az + 20) { scene.fog.near = Math.max(scene.fog.near, 85); scene.fog.far = Math.max(scene.fog.far, 240); }   /* in the stadium the whole pitch reads (72 m end to end: the street's 45-110 m fog washed it) */ if (ARN.pitch) ARN.pitch.material.uniforms.uT.value += d; abkTick(d);
   if (ARN.goalT > 0) { ARN.goalT -= d; if (ARN.goalT <= 0) { arnSpawn(false); arnBoard(); } arnLook(d); return; }
   if (ARN.hitCd > 0) ARN.hitCd -= d;
-  // flight: light gravity, air drag
-  v.y -= ARN.grav * d; v.multiplyScalar(Math.pow(ARN.drag, d)); b.addScaledVector(v, d);
-  // the bowl (the arena's shape): push out of the surface, bounce with restitution, a little tangential bite; rolling friction while touching
+  // flight + the bowl, in SUBSTEPS (a 55 m/s strike moves 1.8 m a frame: never more than half the ball per step)
+  const nS = Math.min(6, Math.max(1, Math.ceil(v.length() * d / (R * .5)))), h = d / nS;
+  for (let ss = 0; ss < nS; ss++) {
+  v.y -= ARN.grav * h; v.multiplyScalar(Math.pow(ARN.drag, h)); b.addScaledVector(v, h);
   for (let it = 0; it < 2; it++) { const s = arnSDF(b.x, b.y, b.z); if (s <= -R) break; const n = arnGrad(b.x, b.y, b.z); b.addScaledVector(n, -(s + R));
     const vn = v.dot(n); if (vn > 0) { v.addScaledVector(n, -(1 + ARN.rest) * vn); const vt = v.clone().addScaledVector(n, -v.dot(n)); v.addScaledVector(vt, ARN.grip - 1);
       if (vn > 5) { try { sfxSet('stone', Math.min(.4, vn * .03), .7, .85); } catch (e) {} if (vn > 9) shake = Math.max(shake, Math.min(.12, vn * .006)); } } }
-  if (arnSDF(b.x, b.y, b.z) > -R - .08) { const n = arnGrad(b.x, b.y, b.z), vn = v.dot(n), fr = Math.pow(ARN.fric, d); v.set((v.x - n.x * vn) * fr + n.x * vn, (v.y - n.y * vn) * fr + n.y * vn, (v.z - n.z * vn) * fr + n.z * vn); }
+  if (arnSDF(b.x, b.y, b.z) > -R - .08) { const n = arnGrad(b.x, b.y, b.z), vn = v.dot(n), fr = Math.pow(ARN.fric, h); v.set((v.x - n.x * vn) * fr + n.x * vn, (v.y - n.y * vn) * fr + n.y * vn, (v.z - n.z * vn) * fr + n.z * vn); }
+  }
   // her BODY: a brush barely nudges it; running / dashing / striking into it sends it (closing speed drives it); it bounces off her too
   { const bc = _bArP.set(P.pos.x, P.pos.y + .95, P.pos.z), dd = b.distanceTo(bc), PR = .6;
     if (dd < R + PR) { const n = _bArS.copy(b).sub(bc).divideScalar(dd || 1); b.addScaledVector(n, Math.min(.3, R + PR - dd));
       if (ARN.hitCd <= 0) { const pv = P.vel, along = Math.max(0, pv.dot(n)), hard = !!P.mel || (P.dashT || 0) > 0 || Math.hypot(pv.x, pv.z) > 9, pas = hard ? 1 : .28;
         const vin = -v.dot(n); if (vin > 0) v.addScaledVector(n, (1 + .72) * vin);
-        arnKick(new THREE.Vector3(n.x, Math.max(n.y, .25), n.z).multiplyScalar((2.5 + along * 1.25) * pas).addScaledVector(pv, .3 * pas), hard && along > 6, b); ARN.hitCd = hard ? .12 : .45; } } }
+        arnKick(new THREE.Vector3(n.x, Math.max(n.y, .25), n.z).multiplyScalar((4 + along * 2.6) * pas * ARN.pow).addScaledVector(pv, .5 * pas), hard && along > 6, b); ARN.hitCd = hard ? .12 : .45; } } }
   // the JETPACK's thrust: the ball under her is blown down and away
   if (typeof JET !== 'undefined' && JET.on) { const dx = b.x - P.pos.x, dz = b.z - P.pos.z, h = Math.hypot(dx, dz), dy = P.pos.y - b.y;
     if (dy > 0 && dy < 9 && h < 3.5) { const k = (1 - dy / 9) * 26 * d; v.x += dx / (h || 1) * k * .6; v.z += dz / (h || 1) * k * .6; v.y -= k; } }
@@ -303,7 +310,7 @@ function arnTick(dt) { if (!ARN || !ARN.on || selecting || !model) return; if (!
   arnLook(d); }
 function arnLook(d) { const m = ARN.ball; if (!m) return; const v = ARN.vel, sp = Math.hypot(v.x, v.z);
   if (sp > .05 && ARN.goalT <= 0) { _bArS.set(v.z, 0, -v.x).normalize(); _bArQ.setFromAxisAngle(_bArS, sp * d / ARN.R); m.quaternion.premultiply(_bArQ); }   /* it ROLLS */
-  m.position.copy(ARN.pos); ARN.flash = Math.max(0, ARN.flash - d * 2.5); m.material.uniforms.uF.value = ARN.flash; m.material.uniforms.uT.value += d;
+  m.position.copy(ARN.pos); m.scale.setScalar(ARN.R / ARN.R0); ARN.flash = Math.max(0, ARN.flash - d * 2.5); m.material.uniforms.uF.value = ARN.flash; m.material.uniforms.uT.value += d;
   if (ARN.dome) { ARN.dome.material.uniforms.uT.value += d; ARN.dome.material.uniforms.uB.value.copy(ARN.pos); } }
 // ---- GOALS ARE DATA ROWS: { id, shape: 'ground' | 'ring', x, y, z (the goal LINE / ring centre, relative to ARN.c), fx, fz (the facing: the way the ball travels to
 //   score), w (ground: half width), h (ground: height), r (ring: radius), side (the team it scores for) }. The scoring test reads only the row, so a ring/hoop
@@ -423,12 +430,18 @@ function arnOverlaps(minx, miny, minz, maxx, maxy, maxz, out) { if (!ABK || !ABK
   const j0 = Math.max(0, Math.floor((minz - (ARN.c.z - ABK.NZ)) / ABK.S)), j1 = Math.min(ABK.NZ - 1, Math.floor((maxz - (ARN.c.z - ABK.NZ)) / ABK.S));
   for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const k = i * ABK.NZ + j, h = ABK.h[k]; if (h <= miny + 1e-3) continue;
     out.push(abkCX(i) - 1, -1.05, abkCZ(j) - 1, abkCX(i) + 1, h, abkCZ(j) + 1); } }
+setTimeout(() => { if (!ARN.on || typeof perfStep !== 'function') return; const sv = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+  perfStep('ARENA BALL SIZE (diameter, m; her 1.7)', () => +(ARN.R * 2).toFixed(2), v => { ARN.R = v / 2; sv('jax.arenaR', ARN.R); }, .1, 1, 4.4, v => (+v).toFixed(1) + ' m');
+  perfStep('ARENA HIT POWER', () => ARN.pow, v => { ARN.pow = v; sv('jax.arenaPow', v); }, .1, .3, 3, v => 'x' + (+v).toFixed(1));
+  perfStep('ARENA BALL DRAG (speed kept per second)', () => ARN.drag, v => { ARN.drag = v; sv('jax.arenaDrag', v); }, .005, .85, 1, v => (+v * 100).toFixed(1) + '%');
+  perfStep('ARENA BALL BOUNCE', () => ARN.rest, v => { ARN.rest = v; sv('jax.arenaRest', v); }, .02, .4, .98, v => (+v).toFixed(2)); }, 0);
 setTimeout(() => { if (!ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'ARENA BREAKABLE PITCH ' + (ABK.on ? 'ON (480 blocks, 1 draw: slam / rockets / finishers make potholes, they rebuild)' : 'OFF (the flat pitch)'); lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); abkMode(!ABK.on); try { localStorage.setItem('jax.arenabreak', ABK.on ? '1' : '0'); } catch (er) {} lb(); }); perfRow('LOOK', b); }, 0);
 // ---- debug + perf
 setTimeout(() => { if (window.JAX) window.JAX.arena = { ARN, goal: s => arnGoal(s), goals: () => ARN.GOALS, goalIn: arnGoalIn, kick: (x, y, z) => arnKick(new THREE.Vector3(x, y, z), true), blast: (x, y, z, R = 3) => arnBlast(new THREE.Vector3(x, y, z), R, 1),
   place: (x, y, z, vx = 0, vy = 0, vz = 0) => { ARN.pos.set(x, y, z); ARN.prev.copy(ARN.pos); ARN.vel.set(vx, vy, vz); ARN.goalT = 0; if (ARN.ball) ARN.ball.visible = true; },
   rocket: (x, y, z, dx, dy, dz) => fireRocket(new THREE.Vector3(x, y, z), new THREE.Vector3(dx, dy, dz).normalize()),
+<<<<<<< Updated upstream
   brk: (x, z, r = 3) => abkBreak(new THREE.Vector3(x, 0, z), r), abk: ABK, stat: () => ({ holes: ABK.holes, broke: ABK.broke, rebuilt: ABK.rebuilt, draws: ARN.draws, tris: Math.round(ARN.tris), hits: ARN.hits, score: ARN.score.join(':'), ball: ARN.pos.toArray().map(q => +q.toFixed(2)), v: +ARN.vel.length().toFixed(2) }) }; }, 0);
 
 // AIM AT BALL (his, in the arena: "your gun doesn't target the ball ... there's no auto aim up and down"): the ball joins the AIM TARGET REGISTRY (09
@@ -443,3 +456,6 @@ setTimeout(() => { try { aimRegister(2, 'ball', add => { if (!ARNAIM.on || !ARN 
   if (typeof perfRow === 'function' && ARN.on) { const b = document.createElement('button'), l = () => b.textContent = 'AIM AT BALL (vertical assist): ' + (ARNAIM.on ? 'ON' : 'OFF'); l();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ARNAIM.on = !ARNAIM.on; try { localStorage.setItem('jax.arnaim', ARNAIM.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }
   if (window.JAX) { window.JAX.ARN = ARN; window.JAX.ARNAIM = ARNAIM; } }, 0);
+=======
+  brk: (x, z, r = 3) => abkBreak(new THREE.Vector3(x, 0, z), r), sim: (n = 120, dt = 1 / 60) => { const tr = []; for (let i = 0; i < n; i++) { arnTick(dt); tr.push([+(ARN.pos.x - ARN.c.x).toFixed(2), +ARN.pos.y.toFixed(2), +(ARN.pos.z - ARN.c.z).toFixed(2), +ARN.vel.length().toFixed(1), ARN.score.join(':')]); } return tr; }, abk: ABK, stat: () => ({ holes: ABK.holes, broke: ABK.broke, rebuilt: ABK.rebuilt, draws: ARN.draws, tris: Math.round(ARN.tris), hits: ARN.hits, score: ARN.score.join(':'), ball: ARN.pos.toArray().map(q => +q.toFixed(2)), v: +ARN.vel.length().toFixed(2) }) }; }, 0);
+>>>>>>> Stashed changes
