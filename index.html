@@ -401,6 +401,21 @@
   #padhint b { display: inline-block; min-width: 16px; padding: 2px 4px; margin: 0 3px 0 10px; border-radius: 9px; background: rgba(54,244,255,.22); border: 1px solid rgba(54,244,255,.6); color: #fff; text-align: center; }
   body.gpnav #padhint { display: block; }
   @media (orientation: portrait) { #padhint { display: none !important; } }
+  /* (1595, desktop pass 3: SELECT) html.dk = a desktop (wide + fine pointer): the select screen's fixed-pixel controls size from --dk (1.33 at 1920 x 1080); phones never match */
+  html.dk #padhint { font-size: calc(11px * var(--dk)); } html.dk #padhint b { min-width: calc(16px * var(--dk)); padding: calc(2px * var(--dk)) calc(4px * var(--dk)); border-radius: calc(9px * var(--dk)); }
+  html.dk body.flowfighter #select .title { width: min(26vw, calc(300px * var(--dk))) !important; }
+  html.dk body.flowfighter #flowtitle { top: calc(4% + min(26vw, calc(300px * var(--dk))) * .394 + 10px * var(--dk)) !important; }
+  html.dk body.flowfighter #flowtitle img.stl { width: min(20vw, calc(210px * var(--dk))); }
+  html.dk body.flowfighter #selcard { width: min(26vw, calc(300px * var(--dk))) !important; }
+  html.dk body.artarrows #select #selprev, html.dk body.artarrows #select #selnext { width: calc(58px * var(--dk)) !important; height: calc(45px * var(--dk)) !important; }
+  html.dk #selskin button { transform: scale(var(--dk)); } html.dk #selskin span { font-size: calc(11px * var(--dk)); } html.dk #selskin span small { font-size: calc(9px * var(--dk)); }
+  html.dk #flowgo { width: min(26vw, calc(300px * var(--dk))); }
+  html.dk .rarr { width: calc(66px * var(--dk)); height: calc(51px * var(--dk)); margin: calc(-25px * var(--dk)) 0 0 calc(-33px * var(--dk)); }
+  html.dk body.backnew #fixback { width: calc(106px * var(--dk)); height: calc(42px * var(--dk)); }
+  /* (1595) GAMEPAD FOCUS on the hero choice (08 fpadAct): up / down = HERO <-> SKIN <-> SELECT, a white ring + a neon glow (outline / box-shadow, never a filter) */
+  body.gpnav[data-fpad=hero] #select #selprev, body.gpnav[data-fpad=hero] #select #selnext { outline: 3px solid #fff; outline-offset: 4px; border-radius: 12px; box-shadow: 0 0 18px #36f4ff, 0 0 6px #ff3ad2; }
+  body.gpnav[data-fpad=skin] #selskin button { outline: 3px solid #fff; outline-offset: 3px; box-shadow: 0 0 14px #36f4ff, 0 0 5px #ff3ad2; }
+  body.gpnav[data-fpad=go] #flowgo { outline: 3px solid #fff; outline-offset: 5px; border-radius: 16px; box-shadow: 0 0 24px #36f4ff, 0 0 8px #ff3ad2; }
   /* TIME OF DAY: a small see-through segmented pill under REBUILD */
   #time { position: fixed; right: calc(env(safe-area-inset-right) + 10px); top: calc(env(safe-area-inset-top) + 48px); z-index: 6; display: flex; gap: 2px; padding: 3px;
     border-radius: 18px; background: rgba(10,14,10,.22); border: 1px solid rgba(255,255,255,.22); touch-action: none; }

@@ -414,6 +414,14 @@ function mnavCard() { const c = mnavCardEl(); return [[c.querySelector('.hd butt
 function mnavFind(rows, el) { for (let r = 0; r < rows.length; r++) { const c = rows[r].indexOf(el); if (c >= 0) return [r, c]; } return null; }
 function mnavCardOpen() { const rows = mnavCard(); const r = rows[1] || rows[0]; mnavSet(r.find(b => b.classList.contains('on')) || r[0]); }
 function mnavStart() { if (!selecting) return; mmOpen('main'); } // (build 364) START opens the PLAY menu
+/* (1595, desktop pass 3) the HERO CHOICE by pad: three stops -- HERO (left / right = the next hero), SKIN (left / right = the skin arrows; only when she has
+   more than one), SELECT (default) -- up / down between them, each with its focus ring (index: body[data-fpad]); A / START = SELECT from any stop */
+const FPAD = { row: 'go' };
+function fpadAct(a) { const L = CHARS[selIdx] ? hvarList(CHARS[selIdx].id) : [], rows = ['hero'].concat(L.length > 1 ? ['skin'] : []).concat(['go']); if (!rows.includes(FPAD.row)) FPAD.row = 'go';
+  const set = r => { FPAD.row = r; document.body.dataset.fpad = r; }; set(FPAD.row);
+  if (a === 'up' || a === 'down') { const i = rows.indexOf(FPAD.row), j = Math.max(0, Math.min(rows.length - 1, i + (a === 'down' ? 1 : -1))); if (j !== i) { set(rows[j]); try { sfxSet('ui', .25, 1.3, 1.4); } catch (e) {} } return true; }
+  if ((a === 'left' || a === 'right') && FPAD.row === 'skin') { const b = document.querySelector('#selskin button[data-d="' + (a === 'right' ? 1 : -1) + '"]'); if (b) b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })); return true; }
+  return false; }
 function mnavAct(a) { // a: 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | 'start' | 'lb' | 'rb'
   document.body.classList.add('gpnav');
   if (menuOpen()) {
@@ -428,7 +436,7 @@ function mnavAct(a) { // a: 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | '
   }
   if (!selecting) { if (a === 'start') { pmOpen(); mnavCardOpen(); } return; } // in the game: START opens the PAUSE menu (872)
   if (MM.at) { mmNav(a); return; } // (build 364) the PLAY menu's screens
-  if (FLOW.steps && FLOW.step === 'fighter') { if (a === 'ok' || a === 'start') { flowSelect(); return; } if (a === 'left' || a === 'right') { audio(); selStep(a === 'right' ? 1 : -1); return; } }
+  if (FLOW.steps && FLOW.step === 'fighter') { if (fpadAct(a)) return; if (a === 'ok' || a === 'start') { flowSelect(); return; } if (a === 'left' || a === 'right') { audio(); selStep(a === 'right' ? 1 : -1); return; } }
   if (RING.on && a !== 'lb' && a !== 'rb' && rmenuAct(a)) return; /* (989) the RING menu takes the pad / keys on the title */
   if (a === 'start') { menuShot(document.getElementById('selplay'), () => mnavStart()); return; }
   if (a === 'lb' || a === 'rb') { audio(); selStep(a === 'rb' ? 1 : -1); return; }
@@ -2377,7 +2385,7 @@ function hvarSwapFx() { const R = TW.rv; if (!R || !R.on) return; if (!R.f0) R.f
     if (k !== shown) { shown = k; const lk = L.filter(e => !skinOwned(e.e)).length; el.querySelector('span').innerHTML = '<small>SKIN ' + (ci + 1) + ' / ' + L.length + (lk ? ' · \u{1F512}' + lk : '') + '</small>' + L[ci].name + (HVSW.busy ? '\u2026' : ''); } /* (1579) (… while the variant builds; the current model stays up meanwhile) the hero's texture skins + its VARIANT MODELS, one list */
     const B = heroBox(); if (!B) return; const [bl, br] = el.querySelectorAll('button'), lab = el.querySelector('span'), hy = B.y0 + (B.y1 - B.y0) * .55, cx = (B.x0 + B.x1) / 2, hw = Math.max(46, (B.x1 - B.x0) * .5 + 24);
     const P = document.getElementById('selprev'), N = document.getElementById('selnext'), pr = P && P.getBoundingClientRect(), nr = N && N.getBoundingClientRect();
-    let lx = cx - hw, rx = cx + hw; if (pr && pr.width && Math.abs(hy - (pr.top + pr.height / 2)) < 40) lx = Math.max(lx, pr.right + 22); if (nr && nr.width && Math.abs(hy - (nr.top + nr.height / 2)) < 40) rx = Math.min(rx, nr.left - 22); /* inside the big hero arrows */
+    let lx = cx - hw, rx = cx + hw; const dg = 22 * (window.DKS || 1); if (pr && pr.width && Math.abs(hy - (pr.top + pr.height / 2)) < 40 * (window.DKS || 1)) lx = Math.max(lx, pr.right + dg); if (nr && nr.width && Math.abs(hy - (nr.top + nr.height / 2)) < 40 * (window.DKS || 1)) rx = Math.min(rx, nr.left - dg); /* inside the big hero arrows */
     lx = Math.max(22, lx); rx = Math.min(innerWidth - 22, rx);
     bl.style.left = lx.toFixed(0) + 'px'; bl.style.top = hy.toFixed(0) + 'px'; br.style.left = rx.toFixed(0) + 'px'; br.style.top = hy.toFixed(0) + 'px';
     lab.style.left = cx.toFixed(0) + 'px'; lab.style.top = Math.max(24, B.y0 - 6).toFixed(0) + 'px'; };
