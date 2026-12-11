@@ -44,11 +44,19 @@ function arnFloor(x, z, y) { if (!ARN || !ARN.on || !ARN.built) return null;   /
 function arnChunkSkip(cx, cz) { if (!ARN || !ARN.on) return false; const cs = CH.size, x0 = cx * cs - cs / 2, z0 = cz * cs - cs / 2, c = ARN.c, mx = ARN.ax + ARN.gd + 26, mz = ARN.az + 30;
   return x0 + cs > c.x - mx && x0 < c.x + mx && z0 + cs > c.z - mz && z0 < c.z + mz; }
 // ---- materials: Standard + a stadium-light patch (the pitch lit by the flood lights at night: an even lift of the albedo, uniforms only)
-const ARNU = { uFl: { value: 0 } };
-function arnPatch(m) { m.onBeforeCompile = sh => { sh.uniforms.uFl = ARNU.uFl; sh.fragmentShader = 'uniform float uFl;\n' + sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n  totalEmissiveRadiance += diffuseColor.rgb * uFl * vec3(.62, .6, .78);'); }; m.customProgramCacheKey = () => 'arena1'; return m; }
+const ARNU = { uFl: { value: 0 }, uFdA: { value: new THREE.Vector3() }, uFdB: { value: new THREE.Vector3() }, uFdOn: { value: 0 } };
+/* (Colin on 1637, the fallback) ARENA WALL FADE: a bowl / panel fragment lying on the line from the camera to her (within ARNFADE.r m, nearer than her) is cut to a
+   see-through GRID LATTICE (its 1.25 m grid lines kept) -- the wall that still blocks her shows as a cage, not a wall. One uniform set, both arena materials */
+const ARNFADE = { on: (() => { try { return localStorage.getItem('jax.arnfade') !== '0'; } catch (e) { return true; } })(), r: 2.4 };
+function arnFadeInject(sh) { sh.uniforms.uFdA = ARNU.uFdA; sh.uniforms.uFdB = ARNU.uFdB; sh.uniforms.uFdOn = ARNU.uFdOn;
+  sh.vertexShader = 'varying vec3 vFdW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  { vec4 fw = vec4(transformed, 1.);\n#ifdef USE_INSTANCING\n  fw = instanceMatrix * fw;\n#endif\n  vFdW = (modelMatrix * fw).xyz; }');
+  sh.fragmentShader = 'uniform vec3 uFdA, uFdB; uniform float uFdOn; varying vec3 vFdW;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+    if (uFdOn > .5) { vec3 ab = uFdB - uFdA; float L2 = max(dot(ab, ab), 1e-4), t = clamp(dot(vFdW - uFdA, ab) / L2, 0., 1.); float d = length(vFdW - (uFdA + ab * t));
+      if (t < .93 && d < ${ARNFADE.r.toFixed(2)}) { vec3 g = abs(fract(vFdW * .8) - .5); float line = step(.44, max(max(g.x, g.y), g.z)); if (line < .5) discard; } }`); }
+function arnPatch(m) { m.onBeforeCompile = sh => { sh.uniforms.uFl = ARNU.uFl; arnFadeInject(sh); sh.fragmentShader = 'uniform float uFl;\n' + sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n  totalEmissiveRadiance += diffuseColor.rgb * uFl * vec3(.62, .6, .78);'); }; m.customProgramCacheKey = () => 'arena1f'; return m; }
 // the BOWL's inner surface (slice 2, the known next): panel SEAMS on a 3 m x ~1.6 m grid along the curve + up the wall, a lit bevel on each panel's top edge,
 // a tan COPING band where the quarter pipe meets the sheer wall (the skate lip), a hazard-dark kick band at its foot. From the swept UVs (aU: along, up)
-function arnBowlPatch(m, arc) { m.onBeforeCompile = sh => { sh.uniforms.uFl = ARNU.uFl;
+function arnBowlPatch(m, arc) { m.onBeforeCompile = sh => { sh.uniforms.uFl = ARNU.uFl; arnFadeInject(sh);
     sh.vertexShader = 'attribute vec2 aU;\nvarying vec2 vU;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vU = aU;');
     sh.fragmentShader = 'uniform float uFl;\nvarying vec2 vU;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       { float ar = ${arc.toFixed(3)}; vec2 q = vec2(vU.x / 3., vU.y < ar ? vU.y / (ar / 6.) : 6. + (vU.y - ar) / 3.);   // 6 courses round the curve, 3 m panels up the wall
@@ -590,19 +598,33 @@ function arnCamSolid(x, y, z) { const c = ARN.c, px = Math.abs(x - c.x) - (ARN.a
 function arnCamCast(from, to, rad, sdf) { _wcD.copy(to).sub(from); const L = _wcD.length(); if (L < 1e-3) return false; _wcD.divideScalar(L); let t = 0, safe = 0;
   for (let i = 0; i < 48 && t < L; i++) { _wcA.copy(from).addScaledVector(_wcD, t); const d = -sdf(_wcA.x, _wcA.y, _wcA.z) - rad; if (d <= 0) { to.copy(from).addScaledVector(_wcD, Math.max(0, safe)); return true; } safe = t; t += Math.max(.15, d); }
   return false; }
-function arnCamClamp(c) { if (!ARN || !ARN.on || !ARN.built) return; if (Math.abs(c.x - ARN.c.x) > ARN.ax + ARN.gd + 6 || Math.abs(c.z - ARN.c.z) > ARN.az + 6) return;
-  const P = player, inTun = P && arnShell(P.pos.x, P.pos.y + 1, P.pos.z) > -.3, F = inTun ? arnSDF : arnCamSolid;   /* (in a goal mouth: the full shape, the tunnel open) */
-  const m = 1.2 + 1.3 * Math.max(P && P.wallK || 0, P && P.wallWant || 0);
-  for (let i = 0; i < 3; i++) { const s = F(c.x, c.y, c.z); if (s < -m) break; const e = .05, g = _rdN.set(F(c.x + e, c.y, c.z) - F(c.x - e, c.y, c.z), F(c.x, c.y + e, c.z) - F(c.x, c.y - e, c.z), F(c.x, c.y, c.z + e) - F(c.x, c.y, c.z - e)).normalize(); c.addScaledVector(g, -(s + m)); }
-  if (c.y > ARN.H - 1) c.y = ARN.H - 1;
-  if (P && WCAM.cast) { /* the cast starts OFF the surface she is on (her chest, then out along the surface's inward normal until clear) -- from 1.2 m 'up' on a tilted wall it began inside the margin and pulled the camera onto her (1.2 m) */
-    const h = _rdO.set(P.pos.x, P.pos.y + 1, P.pos.z); for (let i = 0; i < 6 && F(h.x, h.y, h.z) > -.9; i++) { const e = .05, gx = F(h.x + e, h.y, h.z) - F(h.x - e, h.y, h.z), gy = F(h.x, h.y + e, h.z) - F(h.x, h.y - e, h.z), gz = F(h.x, h.y, h.z + e) - F(h.x, h.y, h.z - e), gl = Math.hypot(gx, gy, gz) || 1; h.x -= gx / gl * .35; h.y -= gy / gl * .35; h.z -= gz / gl * .35; }
-    if (F(h.x, h.y, h.z) <= -.9 && arnCamCast(h, c, .5, F)) ARN.camHit = (ARN.camHit || 0) + 1; } }
+/* (Colin on 1637, Rocket League: "the camera never goes outside the perimeter ... it needs more of an ease"; "when you go into a goal it just stays outside the goal")
+   THE CLAMP: the target is kept WCAM.inset m inside the arena's open box (walls, curve, ceiling, floor; the goal tunnels + the goal frame SOLID, always) and
+   sphere-cast from her (from the goal mouth when she is in a goal) -- and the CORRECTION is eased (a critically damped spring, ARN.cc), never snapped. A hard
+   safety push only if the eased camera would sit inside a solid. Then the WALL FADE's line (camera -> her) for the shaders */
+const _ycT = new THREE.Vector3(), _ycR = new THREE.Vector3(), _ycH = new THREE.Vector3();
+function arnCamClamp(c, dt = 1 / 60) { if (!ARN || !ARN.on || !ARN.built) return; if (Math.abs(c.x - ARN.c.x) > ARN.ax + ARN.gd + 6 || Math.abs(c.z - ARN.c.z) > ARN.az + 6) return;
+  const P = player, F = arnCamSolid, m = WCAM.inset + 1 * Math.max(P && P.wallK || 0, P && P.wallWant || 0); _ycR.copy(c); const t = _ycT.copy(c);
+  const push = (v, mm) => { for (let i = 0; i < 4; i++) { const s0 = F(v.x, v.y, v.z); if (s0 < -mm) break; const e = .05, g = _rdN.set(F(v.x + e, v.y, v.z) - F(v.x - e, v.y, v.z), F(v.x, v.y + e, v.z) - F(v.x, v.y - e, v.z), F(v.x, v.y, v.z + e) - F(v.x, v.y, v.z - e)).normalize(); v.addScaledVector(g, -(s0 + mm)); } };
+  push(t, m); if (t.y > ARN.H - WCAM.inset) t.y = ARN.H - WCAM.inset;
+  if (P && WCAM.cast) { const h = _ycH.set(P.pos.x, P.pos.y + 1, P.pos.z); if (P.goalK > .5) h.copy(P.goalM); /* in a goal: from its mouth */
+    for (let i = 0; i < 6 && F(h.x, h.y, h.z) > -.9; i++) { const e = .05, gx = F(h.x + e, h.y, h.z) - F(h.x - e, h.y, h.z), gy = F(h.x, h.y + e, h.z) - F(h.x, h.y - e, h.z), gz = F(h.x, h.y, h.z + e) - F(h.x, h.y, h.z - e), gl = Math.hypot(gx, gy, gz) || 1; h.x -= gx / gl * .35; h.y -= gy / gl * .35; h.z -= gz / gl * .35; }
+    if (F(h.x, h.y, h.z) <= -.9 && arnCamCast(h, t, .5, F)) ARN.camHit = (ARN.camHit || 0) + 1; }
+  /* the eased correction */ const cc = ARN.cc || (ARN.cc = new THREE.Vector3()), cv = ARN.ccv || (ARN.ccv = new THREE.Vector3()), w = WCAM.ease, h2 = Math.min(dt, .05);
+  if (ARN.ccSeen && performance.now() - ARN.ccSeen > 500) { cc.set(0, 0, 0); cv.set(0, 0, 0); } ARN.ccSeen = performance.now();
+  for (const k of ['x', 'y', 'z']) { const a = w * w * ((t[k] - _ycR[k]) - cc[k]) - 2 * w * cv[k]; cv[k] += a * h2; cc[k] += cv[k] * h2; }
+  c.copy(_ycR).add(cc); if (F(c.x, c.y, c.z) > -.25) push(c, .5);   /* the safety: never inside a solid */
+  if (c.y > ARN.H - .6) c.y = ARN.H - .6;
+  ARNU.uFdOn.value = ARNFADE.on && P ? 1 : 0; if (P) { ARNU.uFdA.value.copy(c); ARNU.uFdB.value.set(P.pos.x, P.pos.y + 1, P.pos.z); } }
+/* IN A GOAL: the camera holds in FRONT of the goal mouth (out on the pitch, a little up), looking in at her -- eased in / out */
+function arnGoalCam(c, P, dt) { if (!ARN || !ARN.on || !ARN.built) return; const inTun = Math.abs(P.pos.x - ARN.c.x) > ARN.ax - 1.2 && Math.abs(P.pos.z - ARN.c.z) < ARN.gw + .5 && P.pos.y < ARN.gh + 1;
+  P.goalK = damp(P.goalK || 0, inTun ? 1 : 0, inTun ? 4 : 2.5, dt); if (P.goalK < .002) return; const s = Math.sign(P.pos.x - ARN.c.x) || 1;
+  P.goalM = (P.goalM || new THREE.Vector3()).set(ARN.c.x + s * (ARN.ax - 8), 3.4, ARN.c.z + Math.max(-ARN.gw + 1, Math.min(ARN.gw - 1, P.pos.z - ARN.c.z))); c.lerp(P.goalM, P.goalK); }
 // THE WALL CAMERA (Colin on 1625: "ZOOM OUT on the wall ... looking along the play area, never straight at the wall face. Think Rocket League"): while she rides a
 // steep surface (or just left one, in the air near it), the camera stands OUT over the pitch (WCAM.out off the wall), BEHIND her along the wall (WCAM.back, the side
 // the view already faces, latched) and above her, looking at her and a little ahead ALONG the wall -- the wall on one side of the frame, the pitch + its horizon on
 // the other. Blended in / out by steepness, then the shell clamp + sphere-cast (10). The ball cam keeps priority.
-var WCAM = { out: 5.5, back: 8, up: 2.4, ahead: 4, inward: .8, lookY: .3, cast: true, side: 1 };   /* (1628) more ALONG the wall: the view ~21 deg off the wall plane (was 37), pitched a little down onto the pitch */
+var WCAM = { inset: 1.5, ease: 7, out: 5.5, back: 8, up: 1.3, ahead: 4, inward: .8, lookY: .3, cast: true, side: 1 };   /* (1628) more ALONG the wall: the view ~21 deg off the wall plane (was 37), pitched a little down onto the pitch */
 function arnWallCam(c, P, dt) { if (!ARN || !ARN.on || !ARN.built) return; const T = RIDE.tq, on = (P.ride || (P.sk && P.sk.gnd)) && T; const N = _rdN.set(0, 1, 0); if (on) N.applyQuaternion(T);
   if (on && N.y < .75) P.wallOffT = 0; else P.wallOffT = (P.wallOffT ?? 99) + dt;
   /* (1620) the air hold: only within 1.5 s of leaving a steep wall, with a WALL (not the floor) the nearest surface */
@@ -614,9 +636,10 @@ function arnWallCam(c, P, dt) { if (!ARN || !ARN.on || !ARN.built) return; const
   const t = _rdT.set(P.pos.x + nx * WCAM.out - dx * WCAM.back, P.pos.y + WCAM.up, P.pos.z + nz * WCAM.out - dz * WCAM.back);
   if (!P.wallCP) P.wallCP = t.clone(); P.wallCP.lerp(t, 1 - Math.exp(-6 * dt)); c.lerp(P.wallCP, P.wallK);
   P.wallLook = (P.wallLook || new THREE.Vector3()).set(P.pos.x + dx * WCAM.ahead + nx * WCAM.inward, P.pos.y + WCAM.lookY, P.pos.z + dz * WCAM.ahead + nz * WCAM.inward); }
-function arnWallLook(L, P) { if (!(P.wallK > .002) || !P.wallLook) return; L.lerp(P.wallLook, P.wallK); }
+function arnWallLook(L, P) { if (P.wallK > .002 && P.wallLook) L.lerp(P.wallLook, P.wallK); if (P.goalK > .002) L.lerp(_rdO.set(P.pos.x, P.pos.y + .9, P.pos.z), P.goalK); }
 setTimeout(() => { if (!ARN.on || typeof perfStep !== 'function') return; perfStep('WALL CAM: OUT FROM THE WALL (m)', () => WCAM.out, v => { WCAM.out = v; }, .5, 2, 14, v => (+v).toFixed(1));
   perfStep('WALL CAM: BACK ALONG THE WALL (m)', () => WCAM.back, v => { WCAM.back = v; }, .5, 0, 12, v => (+v).toFixed(1));
+  if (typeof perfRow === 'function') { const b = document.createElement('button'), l = () => b.textContent = 'ARENA WALL FADE: ' + (ARNFADE.on ? 'ON (a blocking wall = a see-through lattice)' : 'OFF'); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ARNFADE.on = !ARNFADE.on; try { localStorage.setItem('jax.arnfade', ARNFADE.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('CAMERA', b); }
   if (typeof perfRow === 'function') { const b = document.createElement('button'), l = () => b.textContent = 'ARENA CAM SPHERE-CAST: ' + (WCAM.cast ? 'ON (never through a wall / goal)' : 'OFF'); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); WCAM.cast = !WCAM.cast; l(); }); perfRow('CAMERA', b); } }, 0);
 function arnPerf() { if (!ARN || !ARN.on) return ''; const P = player; return `<br>ARENA: ${typeof BLADES !== 'undefined' && bladesOn() ? 'BLADES ' + (P.sk ? (P.sk.gnd ? 'rolling ' + P.vel.length().toFixed(1) + ' m/s' : 'air') : '-') + ' · boost ' + Math.round(BOOST2.fuel) : 'WALL RIDE ' + (RIDE.on ? (P.ride ? 'riding ' + P.vel.length().toFixed(1) + ' m/s' : RIDE.why || '-') : 'OFF')}`; }
 // ---- debug + perf

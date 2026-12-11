@@ -257,6 +257,7 @@ function animate(dt, moveLocal, speed01) {
   }
   if (skT && holdUp && (shooting || P.aimNow || !BLADES.armsFree)) up[pis('idle')] = 1; /* (Colin on 1625, CYAN: 'the pose is wrong' -- her pistol's raised hold sat over the skating body: arm up at her head, chest twisted) BLADES ARMS FREE (default): the gun's upper body only while she aims / shoots; else his skating arms */ /* on blades with a gun up: the skating legs, the gun's upper body */
   if (!holdUp) Object.assign(up, lo); // whole body together
+  if (skT && skT.calm && !skT.vari && !over && BLADES.idleMode !== 'BACK' && act[pis('idle')]) { for (const k in up) up[k] = 0; up[pis('idle')] = 1; } /* (Colin, 1638: rollergirl's arms-behind-the-back idle overlapped the body + the gun) BLADES IDLE ARMS NEUTRAL: standing / coasting on skates, the game's own idle upper body (the pistol hold with a pistol) */
   // GRENADE: holding the stick up = the arm comes up and back and HOLDS (Throw's wind-up); letting go = the throw plays through
   const throwing = P.throwT < THROW.end, cocked = (nade && (nadeShown || throwing) || QN.held || (QN.thr && throwing)) && over !== 'roll' && over !== 'flip'; // (build 416) the grenade button's hold = the wind-up held, its release = the throw through, whatever gun she carries
   P.cockT = cocked ? Math.min(THROW.cock, (P.cockT || 0) + dt * THROW.windup) : 0;
