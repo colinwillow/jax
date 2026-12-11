@@ -552,7 +552,7 @@ function update(dt) {
   camera.position.copy(camPos);
   if (shake > .001) { camera.position.add(new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(shake * .45)); shake = damp(shake, 0, 7, dt); }
   smashCam(); /* SMASH (09b): the camera kick + the smear / flare, in real time */
-  _v.copy(camL).addScaledVector(camF, CAM.ahead * z); if (TPS.k > .001) _v.lerp(TPS.look, TPS.k); _v.y -= P.camDrop * CAMDROP.look * (1 + TPS.k); /* pitched down toward the impact */ dsCamLook(_v); gravCam(camera.position, _v, dt, P); /* (build 264) on the cube: up + looking down at the landing (00b) */ camera.lookAt(_v); camInFrame(P); ugCam(P, dt); /* (1135) below the street: the tunnel's cutaway cam (01b) */ coverCam(P, dt); /* (07e) the cover's eased nudge */ camPitch(P, dt, portrait); /* (build 789) CAM PITCH + (808) LOOK-UP on upward shots / flyer framing: one pitch writer */ pFrame(P, portrait, dt); /* (builds 701-702) PORTRAIT CAM: lens shift / re-aim so she sits higher (below) */ try { airView(P, dt); } catch (e) {} /* (Dec 8, 09) AIR AIM VIEW: the shoulder / high offset while the air aim is live */ try { faCam(dt); } catch (e) {} /* (06 FREE 3D CAMERA: CLASSIC) the drag's pitch tilts the normal camera */
+  _v.copy(camL).addScaledVector(camF, CAM.ahead * z); if (TPS.k > .001) _v.lerp(TPS.look, TPS.k); _v.y -= P.camDrop * CAMDROP.look * (1 + TPS.k); /* pitched down toward the impact */ dsCamLook(_v); gravCam(camera.position, _v, dt, P); /* (build 264) on the cube: up + looking down at the landing (00b) */ camera.lookAt(_v); camInFrame(P); ugCam(P, dt); /* (1135) below the street: the tunnel's cutaway cam (01b) */ coverCam(P, dt); /* (07e) the cover's eased nudge */ camPitch(P, dt, portrait); /* (build 789) CAM PITCH + (808) LOOK-UP on upward shots / flyer framing: one pitch writer */ pFrame(P, portrait, dt); /* (builds 701-702) PORTRAIT CAM: lens shift / re-aim so she sits higher (below) */ try { airView(P, dt); } catch (e) {} /* (Dec 8, 09) AIR AIM VIEW: the shoulder / high offset while the air aim is live */ try { faCam(dt); } catch (e) {} /* (06 FREE 3D CAMERA: CLASSIC) the drag's pitch tilts the normal camera */ try { ohcTick(P, dt); } catch (e) { OHC.err = String(e && e.message || e); } /* (OHC) AIR DOWN CAMERA: the ONE aim-pitch writer, last (below) */
   /* (build 500, his: "I was doing the jetpack up and went out of the screen, so it probably needs a different adjustment for widescreen than vertical"): THE
      SAFE FRAME, both orientations. Her head (2 m up) is projected through this frame's camera; past CAMSAFE.top of the way up the screen (NDC; .6 =
      20 % from the top edge) the look point is lifted by the world height that excess spans (from the real fov + distance -- landscape's narrow
@@ -1562,6 +1562,7 @@ function camAimTilt(P, dt) { let want = 0; const C = typeof XH !== 'undefined' &
   if (CAMAIM.cap > 0 && C && !aimGone(C) && (input.firing || P.fireCd > -.35)) { const pt = C.pt(); if (pt) { const h = Math.hypot(pt.x - P.pos.x, pt.z - P.pos.z), dn = Math.atan2(P.pos.y + 1.2 - pt.y, Math.max(.5, h)); if (dn > 0) want = Math.min(CAMAIM.cap * Math.PI / 180, dn * CAMAIM.k); } }
   CAMAIM.a = damp(CAMAIM.a, want, CAMAIM.rate, dt); return CAMAIM.a; }
 function dsCamPre(P, dt) { const D = DSCAM;
+  if (ohcOwns()) { D.live = false; D.a = D.a1 = 0; D.extra = 0; if (typeof ACF !== 'undefined') ACF.a = 0; CAMAIM.a = 0; return; } /* (OHC) the overhead blend owns the aim's pitch: no stacked tip */
   if (typeof acfOn === 'function' && acfOn() && D.on && TPS.k < .5) { /* (1109 ACF) the gun's pitch is the ONE writer: the rendered camera pitch is pulled onto it (closed loop) */
     camera.getWorldDirection(D.gp || (D.gp = new THREE.Vector3())); const cur = Math.asin(clamp(D.gp.y, -1, 1)), pk = acfPick(), want = pk && pk.up ? pk.pitch * AA.camUp : Math.max(ATP.pitch, ACF.cap); /* (1116) a flyer above: the view tips up to it */
     ACF.a = clamp(ACF.a + (cur - want) * Math.min(1, dt * ACF.k), -.9, D.max + .6); { const ex = camPos.x - P.pos.x, ez = camPos.z - P.pos.z, el = Math.atan2(camPos.y - P.pos.y - 1, Math.hypot(ex, ez)); ACF.a = Math.min(ACF.a, Math.max(0, 1.48 - el)); }
@@ -1594,6 +1595,37 @@ function dsCamPre(P, dt) { const D = DSCAM;
   D.ax.set(camF.z, 0, -camF.x).normalize(); /* the camera's right: the stick tips about it, over her toward the shot */
   D.q.setFromAxisAngle(D.ax, D.a); /* + about the camera's right: the camera rises over her, the look point tips down */ D.o.copy(camPos).sub(D.piv).applyQuaternion(D.q);
   camPos.copy(D.piv).add(D.o); if (D.a > 0 && camPos.y < D.piv.y + .5) camPos.y = D.piv.y + .5; }
+// AIR DOWN CAMERA (his, on 1578: aiming down in the air "the character goes all the way off screen ... it gets all crazy" -- "you need an advantageous camera
+// that is basically directly ABOVE the player looking straight DOWN for when you're aiming straight down, and the normal camera right behind him for when
+// you're aiming straight, and then you BLEND between those two"). Measured on 1578: the aim's pitch had SIX stacked writers (DSCAM's spine tip, ACF's closed
+// loop, the down-shot floor-keeper DSCAM.extra, LOOK-UP, the LOCK-IN tilt, the air shoulder view), each adding its own offset on top of the others.
+// OVERHEAD BLEND = ONE writer, run last: while an aim pitches (the air thumb pitch ATP, the down shot / its hold, LOCK-IN's locked pitch, every gun) the
+// camera rides an ARC about her chest -- from wherever the normal follow camera is (b = 0) up to OHC.el (86) deg over her, OHC.dist m out (b = 1) -- and looks
+// along the aim's own pitch (so the centre ray stays the aim: ACF / LOCK-IN shoot down it). b = smoothstep(aim pitch / 90 deg), eased at OHC.rate; the look
+// eases onto the aim at OHC.wRate and back off it when the aim ends. Her eye elevation tracks the pitch, so she stays centred-ish, a little above the reticle
+// at straight down. While it is live DSCAM / ACF's tip are held at 0 (dsCamPre). Perf CAMERA: AIR DOWN CAMERA: OVERHEAD BLEND / OLD.
+const OHC = { on: (() => { try { return localStorage.getItem('jax.ohc') !== 'OLD'; } catch (e) { return true; } })(), k: 0, w: 0, p: 0, el: 86, dist: 7.5, rate: 6, wRate: 8, err: null,
+  piv: new THREE.Vector3(), o: new THREE.Vector3(), d: new THREE.Vector3(), a: new THREE.Vector3(), u: new THREE.Vector3(), t: new THREE.Vector3(), m: new THREE.Matrix4() };
+function ohcSrc(P) { if (selecting || GF.local) return null; if (typeof LI !== 'undefined' && LI.locked) return Math.min(0, LI.pitch);
+  if (P.grounded) return null; if (typeof ATP !== 'undefined' && ATP.pitch != null) return Math.min(0, ATP.pitch);
+  if (input.downShot || P.downT > 0 || (typeof RF !== 'undefined' && RF.dsHold)) return -Math.PI / 2; return null; }
+const ohcOwns = () => OHC.on && (OHC.k > .001 || OHC.w > .001);
+function ohcTick(P, dt) { const O = OHC, s = O.on ? ohcSrc(P) : null; camera.updateMatrixWorld(); camera.getWorldDirection(O.d);
+  if (s != null && O.w < .001) O.p = Math.asin(clamp(O.d.y, -1, 1)); /* engaging: from the pitch the camera has now (no step) */
+  if (s != null) O.p = damp(O.p, s, 12, dt);
+  const b = s == null ? 0 : clamp(-s / (Math.PI / 2), 0, 1); O.k = damp(O.k, b * b * (3 - 2 * b), O.rate, dt); O.w = damp(O.w, s != null ? 1 : 0, O.wRate, dt);
+  if (O.k < .001 && O.w < .001) { O.k = O.w = 0; return; }
+  O.piv.set(P.pos.x, P.pos.y + 1.1, P.pos.z); O.o.copy(camera.position).sub(O.piv); const r0 = Math.max(.5, O.o.length()), el0 = Math.asin(clamp(O.o.y / r0, -1, 1));
+  let hx = O.o.x, hz = O.o.z, hl = Math.hypot(hx, hz); if (hl < 1e-3) { hx = -camF.x; hz = -camF.z; hl = Math.hypot(hx, hz) || 1; } hx /= hl; hz /= hl;
+  const el = el0 + Math.max(0, O.el * Math.PI / 180 - el0) * O.k, r = r0 + (O.dist - r0) * O.k;
+  camera.position.set(O.piv.x + hx * r * Math.cos(el), O.piv.y + r * Math.sin(el), O.piv.z + hz * r * Math.cos(el));
+  let fx = camF.x, fz = camF.z; const fl = Math.hypot(fx, fz) || 1; fx /= fl; fz /= fl;
+  O.a.set(fx * Math.cos(O.p), Math.sin(O.p), fz * Math.cos(O.p)); O.d.lerp(O.a, O.w).normalize(); /* the look: onto the aim's pitch */
+  O.u.set(fx * O.k, 1 - O.k, fz * O.k).normalize(); if (Math.abs(O.u.dot(O.d)) > .995) O.u.set(fx, 0, fz);
+  O.t.copy(camera.position).add(O.d); camera.quaternion.setFromRotationMatrix(O.m.lookAt(camera.position, O.t, O.u)); camera.updateMatrixWorld(); }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'AIR DOWN CAMERA: ' + (OHC.on ? 'OVERHEAD BLEND' : 'OLD'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); OHC.on = !OHC.on; try { localStorage.setItem('jax.ohc', OHC.on ? 'BLEND' : 'OLD'); } catch (er) {} l(); }); perfRow('CAMERA', b);
+  if (window.JAX) window.JAX.OHC = OHC; }, 0);
 function dsCamLook(v) { const D = DSCAM; if (!D.live) return; D.o.copy(v).sub(D.piv).applyQuaternion(D.q); v.copy(D.piv).add(D.o); }
 
 // SMART CAM (build 670, his: "the camera often runs into things -- the telephone poles ... take up the whole frame -- and buildings often get between you and
