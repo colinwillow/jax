@@ -278,17 +278,23 @@ function skfBuild() { const parts = [], col = (g, c) => { const n = g.attributes
   const g = mergeGeometries(parts); parts.forEach(p => p.dispose());
   const m = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .45, metalness: .3, emissive: 0x000000 }), 2);
   m.frustumCulled = false; m.castShadow = true; m.userData.noLook = true; m.visible = false; scene.add(m); SKF.mesh = m; try { renderer.compile(m, camera, scene); } catch (e) {} }
+// (Colin on 1616: "the blades don't align with the bottom of her feet ... they're aligning with the ground ... when her foot kicks out the blade should turn out
+// with it") THE SKATE IS ON THE FOOT BONE, rigid like a boot: once per hero, in her REST pose (feet flat), the skate is seated under each sole exactly as before
+// (along foot -> toe, square to her up) and that seat is stored in the FOOT BONE's own frame; every frame it rides the foot bone's full world matrix -- the
+// kick-out, the roll, the pitch of the stride, the wall tilt all carried by the foot
+function skfSeat() { const rec = RECS[charId]; if (!rec || !rec.restLocal) return null; const keep = rec.restLocal.map(([b]) => [b.quaternion.clone(), b.position.clone()]);
+  for (const [b, q, p] of rec.restLocal) { b.quaternion.copy(q); b.position.copy(p); } root.updateMatrixWorld(true);
+  const up = new THREE.Vector3(0, 1, 0).applyQuaternion(model.getWorldQuaternion(new THREE.Quaternion())), out = SKF.bones.map(([a, t]) => { a.getWorldPosition(SKF.A); t.getWorldPosition(SKF.T);
+    SKF.F.subVectors(SKF.T, SKF.A); const L = SKF.F.length(); SKF.F.addScaledVector(up, -SKF.F.dot(up)).normalize(); SKF.R.crossVectors(up, SKF.F).normalize();
+    const sole = SKF.T.dot(up) - .045; SKF.C.copy(SKF.A).addScaledVector(SKF.F, L * .32); SKF.C.addScaledVector(up, sole - SKF.C.dot(up));
+    const M = new THREE.Matrix4().makeBasis(SKF.R, up, SKF.F).setPosition(SKF.C); return a.matrixWorld.clone().invert().multiply(M); });   /* the seat, in the foot's own frame */
+  rec.restLocal.forEach(([b], i) => { b.quaternion.copy(keep[i][0]); b.position.copy(keep[i][1]); }); root.updateMatrixWorld(true); return out; }
 function skateFeet(dt) { const on = !!(player && player.sk && model && !selecting); if (!on) { if (SKF.mesh) SKF.mesh.visible = false; return; } if (!SKF.mesh) skfBuild();
   if (SKF.model !== model) { SKF.model = model; const f = re => { let b = null; model.traverse(o => { if (!b && o.isBone && re.test(o.name)) b = o; }); return b; };
-    SKF.bones = [[f(/LeftFoot$/), f(/LeftToeBase$/)], [f(/RightFoot$/), f(/RightToeBase$/)]]; }
-  if (!SKF.bones.every(([a, t]) => a && t)) { SKF.mesh.visible = false; return; }
-  if (typeof RIDE !== 'undefined' && RIDE.tilted) root.updateMatrixWorld(true); else model.updateMatrixWorld(true);
-  SKF.U.set(0, 1, 0); if (typeof RIDE !== 'undefined' && RIDE.tq) SKF.U.applyQuaternion(RIDE.tq);   /* her body's up (the wall tilt) */
-  SKF.bones.forEach(([a, t], i) => { a.getWorldPosition(SKF.A); t.getWorldPosition(SKF.T);
-    SKF.F.subVectors(SKF.T, SKF.A); const L = SKF.F.length(); SKF.F.addScaledVector(SKF.U, -SKF.F.dot(SKF.U)); if (SKF.F.lengthSq() < 1e-6) SKF.F.set(Math.sin(player.yaw), 0, Math.cos(player.yaw)); SKF.F.normalize();
-    SKF.R.crossVectors(SKF.U, SKF.F).normalize(); const sole = SKF.T.dot(SKF.U) - .045;   /* the toe bone sits ~4.5 cm over the sole */
-    SKF.C.copy(SKF.A).addScaledVector(SKF.F, L * .32); SKF.C.addScaledVector(SKF.U, sole - SKF.C.dot(SKF.U));
-    SKF.M.makeBasis(SKF.R, SKF.U, SKF.F).setPosition(SKF.C); SKF.mesh.setMatrixAt(i, SKF.M); });
+    SKF.bones = [[f(/LeftFoot$/), f(/LeftToeBase$/)], [f(/RightFoot$/), f(/RightToeBase$/)]]; SKF.seat = SKF.bones.every(([a, t]) => a && t) ? skfSeat() : null; }
+  if (!SKF.seat) { SKF.mesh.visible = false; return; }
+  root.updateMatrixWorld(true);
+  SKF.bones.forEach(([a], i) => { SKF.M.multiplyMatrices(a.matrixWorld, SKF.seat[i]); SKF.mesh.setMatrixAt(i, SKF.M); });
   SKF.mesh.instanceMatrix.needsUpdate = true; SKF.mesh.visible = true; }
 // (Colin on 1602: "she's all contorted") RETARGET CHECK (debug): the source rig posed by his raw clip vs this hero posed by her retargeted copy, at the same time:
 // each limb segment's direction in model space (facing-free: both face +Z), the angle between them per segment. A correct retarget agrees to a few degrees
