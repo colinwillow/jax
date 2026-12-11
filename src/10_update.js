@@ -940,7 +940,7 @@ function playLoad() { if (PLOAD.on) { try { ldlog('PLAY LOADER asked again while
     WARMUP.ms = Math.round(performance.now() - t0);
     if (WU) { try { await wuSounds(); } catch (e) {} /* voice / SFX that arrived while it ran */ try { if (NET.on) netEv('wu', { on: 0 }); } catch (e) {} }
     el.classList.add('out'); try { ldlog('PLAY LOADER #' + PLOAD.n + ' out ' + Math.round(performance.now() - t0) + ' ms'); } catch (e) {} setTimeout(() => { el.remove(); PLOAD.on = false; }, 500);
-    WARMUP.hold = false; clearInterval(wuIv); wuWatch();
+    WARMUP.hold = false; clearInterval(wuIv); wuWatch(); bbStep(''); /* (1609) the black box's step: the loader is over (the chip said '[room heroes]' in play) */
     /* READY... GO! as the cover lifts (her sticks held until GO, 12b), the music back */
     if (WU && !selecting) { try { if (typeof pfbRespawn === 'function') pfbRespawn(player); else { player.readyT = HURTSND.goAt; sfxReadyGo(); } } catch (e) {} /* 12b: the sting, READY... -> GO! on its hit, the sticks held till then */
       setTimeout(() => wuMusic(true), HURTSND.goAt * 1000 + 250); } /* (1060: her catchphrase is said at the hero pick, not here) */

@@ -1169,7 +1169,7 @@ async function ctxReload(fromLoss) { for (const f of CTXL.envRebuild) try { f();
     finally { WARMUP.noDraw = false;
       /* (1322: the first real frame after the hold still compiled ~160 programs -- the look path's own targets) as the play loader does: ~1.5 s of REAL frames
          under the cover (still held: no input, no damage) before play resumes */
-      try { await new Promise(r => setTimeout(r, 1500)); } catch (e) {} WARMUP.hold = false; el.remove(); CTXL.holdMs = Math.round(performance.now() - t0); if (RSTL.on) try { rstbStart(); } catch (e) { console.warn('[rstb]', e); } setTimeout(() => { try { _progsAt = null; PLOAD.fade = renderer.info.programs.length; } catch (e) {} }, 3000); /* '+N in play' re-based once the restore's own compiles are done */ } }
+      try { await new Promise(r => setTimeout(r, 1500)); } catch (e) {} WARMUP.hold = false; el.remove(); try { bbStep(''); } catch (e) {} CTXL.holdMs = Math.round(performance.now() - t0); if (RSTL.on) try { rstbStart(); } catch (e) { console.warn('[rstb]', e); } setTimeout(() => { try { _progsAt = null; PLOAD.fade = renderer.info.programs.length; } catch (e) {} }, 3000); /* '+N in play' re-based once the restore's own compiles are done */ } }
   const live = k => (CTXL.reg.get(k) || []).map(w => w.deref()).filter(Boolean);
   const byUrl = new Map(); for (const t of live('glb')) { const g = t.userData.gsrc; if (!g || t.isCompressedTexture) continue; /* (1508) KTX2: three re-uploads its kept mips by itself */ let L = byUrl.get(g[0]); if (!L) byUrl.set(g[0], L = []); L.push(t); }
   const GL = new GLTFLoader().setDRACOLoader(draco).setKTX2Loader(ktx2L);
