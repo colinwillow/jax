@@ -1417,11 +1417,12 @@ function aimPri(from, dir, loc) {
   const scrOnly = tp == null && !P.grounded && !input.downShot && !(typeof RF !== 'undefined' && RF.dsHold) && !(P.downT > 0) && !!camera;
   const onScr = pos => { const w = W(pos).project(camera); return w.z < 1 && Math.abs(w.x) < 1.08 && Math.abs(w.y) < 1.08; };
   const t1 = [];
+  const ballLead = () => { if (!GF.local && XH.tgtC && XH.tgtC.name === 'ball' && typeof arnLeadDir === 'function') arnLeadDir(from, dir); }; /* (05y BALL AIM LEAD) the ball, while she is on it: the shot to its intercept point */
   for (const C of aimCands()) { const pos = L(C.pt()); if (cone(pos, C.tier > 1 ? 1.3 : 1) === null) continue; const d = cone.d, off = cone.off, sc = Math.hypot(d, pos.y - from.y) + off * AIMV.offK; if (!lowerOK(pos, d, C.tier)) continue; if (scrOnly && !onScr(pos)) continue; if (tp != null && Math.abs(Math.atan2(pos.y - from.y, Math.max(d, .3)) - tp) > ATP.win) continue; /* (ATP) only near the thumb's pitch */
     if (C.tier !== 1 && pick[C.tier] && sc >= pick[C.tier].sc) continue; if (seenR(pos, d, C.r)) { const q = { pos, sc, d, off, C }; if (C.tier === 1) { t1.push(q); if (!pick[1] || sc < pick[1].sc) pick[1] = q; } else pick[C.tier] = q; } }
   { let ch = pick[1] || pick[2] || pick[3]; for (const t of [2, 3]) { const q = pick[t]; if (q && ch && q !== ch && ch.C.tier !== 1 && q.d < ch.d && q.off < ch.off) ch = q; }   /* (Dec 9) a nearer prop never steals from an enemy */ if (ch) { best = ch.pos; ty = ch.pos.y; } XH.tgtC = ch ? ch.C : null; splitPick(ch, t1, from, W); /* (build 821) the pick itself: the release shot's lock */ }
-  if (AIMT.mode === 'ENEMIES') { XH.tgt = best ? W(best.clone()) : null; if (best) { const dd = Math.hypot(best.x - from.x, best.z - from.z), h = Math.hypot(dir.x, dir.z) || 1; dir.x /= h; dir.z /= h; dir.y = (ty - from.y) / Math.max(1, dd); dir.normalize(); } return; }
-  if (tp != null) { XH.tgt = best ? W(best.clone()) : null; if (best) { const dd = Math.hypot(best.x - from.x, best.z - from.z), h = Math.hypot(dir.x, dir.z) || 1; dir.x /= h; dir.z /= h; dir.y = (ty - from.y) / Math.max(.3, dd); dir.normalize(); } return; } /* (ATP) no brick scan: the thumb's aim */
+  if (AIMT.mode === 'ENEMIES') { XH.tgt = best ? W(best.clone()) : null; if (best) { const dd = Math.hypot(best.x - from.x, best.z - from.z), h = Math.hypot(dir.x, dir.z) || 1; dir.x /= h; dir.z /= h; dir.y = (ty - from.y) / Math.max(1, dd); dir.normalize(); ballLead(); } return; }
+  if (tp != null) { XH.tgt = best ? W(best.clone()) : null; if (best) { const dd = Math.hypot(best.x - from.x, best.z - from.z), h = Math.hypot(dir.x, dir.z) || 1; dir.x /= h; dir.z /= h; dir.y = (ty - from.y) / Math.max(.3, dd); dir.normalize(); ballLead(); } return; } /* (ATP) no brick scan: the thumb's aim */
   // TIER 3: a low brick just under her shot line
   if (!best) { const h = Math.hypot(dir.x, dir.z) || 1, hx = dir.x / h, hz = dir.z / h; let crate = null, brick = null;
     for (let t = AIMPRI.near; t <= AIMPRI.far && t < wall && !crate; t += AIMPRI.step) for (let dr = AIMPRI.dstep; dr <= AIMPRI.drop; dr += AIMPRI.dstep) {
@@ -1431,7 +1432,7 @@ function aimPri(from, dir, loc) {
       if (!losClear(fW, cw)) break; const c = L(cw); if (P.grounded && c.y < feetY + .05) break; /* (build 870) a brick ON her level or above only: never the roof / floor she stands on, nor its edge under the drop */ if (cl.fam && cl.fam.startsWith('crate')) crate = c; else if (!brick) brick = c; break; }
     const c = crate || brick; if (c) { best = c; ty = c.y; } }
   XH.tgt = best ? W(new THREE.Vector3(best.x, ty, best.z)) : null; /* (build 515) the crosshair sits on what the assist picked */
-  if (best) { const dd = Math.hypot(best.x - from.x, best.z - from.z), h = Math.hypot(dir.x, dir.z) || 1; dir.x /= h; dir.z /= h; dir.y = (ty - from.y) / Math.max(1, dd); dir.normalize(); }
+  if (best) { const dd = Math.hypot(best.x - from.x, best.z - from.z), h = Math.hypot(dir.x, dir.z) || 1; dir.x /= h; dir.z /= h; dir.y = (ty - from.y) / Math.max(1, dd); dir.normalize(); ballLead(); }
 }
 // (build 515, his: "a little crosshair on screen when you're shooting, so you can aim -- subtle. On desktop I don't want it there all the time, only when
 // you're shooting") THE SHOOTING CROSSHAIR: thin cyan ticks with a dark outline (no glow ball), faded in while she fires / aims (trigger held, the touch
