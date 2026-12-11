@@ -189,7 +189,7 @@ function robotBuild(glb) {
   glb.scene.traverse(o => { if (!o.isMesh) return; mat = mat || o.material; o.geometry.computeBoundingBox(); const c = o.geometry.boundingBox.getCenter(new THREE.Vector3()).applyMatrix4(o.matrixWorld);
     const sec = robotSection(c.toArray()); const g = o.geometry.clone().applyMatrix4(o.matrixWorld); g.scale(S, S, S); const jw = J[sec].getWorldPosition(new THREE.Vector3()); g.translate(-jw.x, -jw.y, -jw.z);
     for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k); (lists[sec] = lists[sec] || []).push(g.index ? g.toNonIndexed() : g); });
-  const rmat = mat.clone(); rmat.emissive = new THREE.Color(0, 0, 0); R.mat = rmat;
+  const rmat = mat.clone(); rmat.userData = {}; /* (1662) clone() copies the source's patch FLAGS (hit flash, GI: the loader patched the GLB's own material) but not the patches -- every robot built after the load skipped them: no hit flash, and a half-patched program compiled on its first draw */ rmat.emissive = new THREE.Color(0, 0, 0); R.mat = rmat;
   glowPatch(rmat, Object.assign({ self: 1 }, ROBOT.glow)); // (build 122, his: "she has parts glowing... I'd love the robot to have the same vibe") HER glow: its painted cyan + bright magenta glow
   // (build 107) PIECES: every Tripo part keeps its vertex range inside its section's merged mesh -- shot off = its range collapsed in place and a
   // free copy of it flies (still 15 draws), its centre + radius (section-local) for the hit test
