@@ -57,7 +57,12 @@ function facSet(m) { if (!FAC.modes.includes(m)) return; const was = FAC.mode; F
   scene.traverse(o => { const m = o.material; if (m && m.userData && m.userData.facBase !== undefined && m.uniforms && m.uniforms.col) m.uniforms.col.value.set(facH(m.userData.facBase)); }); }   /* (build 602) the waypoint beacon */
 /* (1653, the combat A/B's worst frame: a new ROBOT's first draw compiled its body + glass -- the same as the wasp in 1534: the faction patch came on facSweep's
    1 s tick, after the first draw) every enemy that joins golems is patched AT ONCE (facSweep skips what is already patched): its first program is its last */
-setTimeout(() => { try { if (typeof golems !== 'undefined' && !golems._facP) { const gp = golems.push.bind(golems); golems.push = (...a) => { const r = gp(...a); try { facSweep(); } catch (e) {} return r; }; golems._facP = 1; } } catch (e) {} }, 0);
+setTimeout(() => { try { if (typeof golems !== 'undefined' && !golems._facP) { const gp = golems.push.bind(golems); golems.push = (...a) => { const r = gp(...a); try { facSweep(); } catch (e) {}
+      /* (1658) ...and the rest of an enemy's patches, NOW and in the order the boot enemies got them (faction, hit flash, accent, GI): the program key is
+         built in patch order, so a new robot's first draws compiled the half-patched '…fac1|ac1' variant (the combat A/B's 241 ms frame) */
+      try { for (const G of a) { const R0 = G && (G.m || (G.flyer && (G.flyer.root || G.flyer.g)) || (G.robot && G.robot.root) || (G.wasp && G.wasp.root)); if (!R0) continue;
+          R0.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (m && typeof ehitPatch === 'function') ehitPatch(m); });
+          if (typeof accentSweep === 'function') accentSweep(true); if (typeof giSweep === 'function') giSweep(R0); } } catch (e) {} return r; }; golems._facP = 1; } } catch (e) {} }, 0);
 setTimeout(() => { facSweep(); facSet(FAC.mode); setInterval(facSweep, 1000);
   const row = document.querySelector('#perf .prow'); if (!row) return; const b = document.createElement('button'); facSet.lbl = () => b.textContent = 'FACTION ' + FAC.label[FAC.mode]; facSet.lbl();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); facSet(FAC.modes[(FAC.modes.indexOf(FAC.mode) + 1) % FAC.modes.length]); }); row.appendChild(b);
