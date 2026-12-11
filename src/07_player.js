@@ -1122,18 +1122,21 @@ function rstlNear() { camera.updateMatrixWorld(); _rsF.setFromProjectionMatrix(_
    COMPILE: once the restore's hold ends, every remaining material in the play scene -- hidden pools too (debris, pickups, enemy parts) -- compiles in the
    background, RSTB.ms4 ms a frame (cache hits are ~free; at most one real compile runs past it), for the path play draws with (the look's target when the look is on). Pre-warm only: nothing is freed. Stops if the GPU
    is lost again. Perf PERFORMANCE: RESTORE BACKGROUND COMPILE (jax.rstb). */
-const RSTB = { on: (() => { try { return localStorage.getItem('jax.rstb') !== '0'; } catch (e) { return true; } })(), ms4: 4, n: 2, gen: 0, todo: 0, done: 0, ms: 0 };
+const RSTB = { on: (() => { try { return localStorage.getItem('jax.rstb') !== '0'; } catch (e) { return true; } })(), ms4: 4, n: 2, cap: (() => { try { return +(localStorage.getItem('jax.rstbcap') || 200); } catch (e) { return 200; } })(), capped: 0, gen: 0, todo: 0, done: 0, ms: 0 };
 function rstbStart() { if (!RSTB.on) return; const gen = ++RSTB.gen, seen = new Set(), L = [];
   scene.traverse(o => { if (!o.isMesh && !o.isPoints && !o.isLine && !o.isSprite) return; for (const m of o.material ? [].concat(o.material) : []) { if (!m) continue;
     const k = m.uuid + (o.isSkinnedMesh ? 's' : '') + (o.isInstancedMesh ? 'i' : '') + (o.isBatchedMesh ? 'b' : ''); if (seen.has(k)) continue; seen.add(k); L.push(o); break; } });
-  RSTB.todo = L.length; RSTB.done = 0; RSTB.ms = 0; let i = 0;
+  /* (1601, his 1600 death: 71 s after a GPU-loss restore with PROGRAMS 418 -- this background pass refilled the whole set on a phone that had just lost its GPU;
+     measured headless: 121 -> 238 with it, 115 -> 135 without, over a minute of RPG) NEAREST FIRST, and it stops at RSTB.cap programs in total */
+  const C = camera.position, _w = new THREE.Vector3(); for (const o of L) { try { o._rsd = o.getWorldPosition(_w).distanceToSquared(C); } catch (e) { o._rsd = 1e12; } } L.sort((a, b) => a._rsd - b._rsd);
+  RSTB.todo = L.length; RSTB.done = 0; RSTB.ms = 0; RSTB.capped = 0; let i = 0;
   const step = () => { if (gen !== RSTB.gen || !RSTB.on || renderer.getContext().isContextLost()) return; if (typeof WARMUP !== 'undefined' && WARMUP.hold) { requestAnimationFrame(step); return; }
-    const t0 = performance.now(); for (; i < L.length && performance.now() - t0 < RSTB.ms4; i++) { const o = L[i]; if (!o.parent) continue; const was = o.visible; o.visible = true;
+    if (renderer.info.programs.length >= RSTB.cap) { RSTB.capped = 1; return; } const t0 = performance.now(); for (; i < L.length && performance.now() - t0 < RSTB.ms4 && renderer.info.programs.length < RSTB.cap; i++) { const o = L[i]; if (!o.parent) continue; const was = o.visible; o.visible = true;
       try { if (KL.on) { const pv = renderer.getRenderTarget(); if (!WARMUP.rt) WARMUP.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }); renderer.setRenderTarget(WARMUP.rt); try { renderer.compile(o, camera, scene); } finally { renderer.setRenderTarget(pv); } } else renderer.compile(o, camera, scene); } catch (e) {}
       o.visible = was; RSTB.done++; }
     RSTB.ms += performance.now() - t0; if (i < L.length) requestAnimationFrame(step); };
   requestAnimationFrame(step); }
-setTimeout(() => { if (window.JAX) window.JAX.RSTB = RSTB; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'RESTORE BACKGROUND COMPILE: ' + (RSTB.on ? 'ON (after a GPU restore, the rest compiles in ' + RSTB.ms4 + ' ms a frame' + (RSTB.todo ? '; last ' + RSTB.done + '/' + RSTB.todo + ' in ' + Math.round(RSTB.ms) + ' ms' : '') + ')' : 'OFF (the rest compiles when it first shows)'); lb(); setInterval(lb, 3000);
+setTimeout(() => { if (window.JAX) window.JAX.RSTB = RSTB; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'RESTORE BACKGROUND COMPILE: ' + (RSTB.on ? 'ON (after a GPU restore, nearest first, ' + RSTB.ms4 + ' ms a frame, up to ' + RSTB.cap + ' programs' + (RSTB.capped ? ' -- CAPPED' : '') + (RSTB.todo ? '; last ' + RSTB.done + '/' + RSTB.todo + ' in ' + Math.round(RSTB.ms) + ' ms' : '') + ')' : 'OFF (the rest compiles when it first shows)'); lb(); setInterval(lb, 3000);
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); RSTB.on = !RSTB.on; lb(); try { localStorage.setItem('jax.rstb', RSTB.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
 async function ctxReload(fromLoss) { for (const f of CTXL.envRebuild) try { f(); } catch (e) {} /* the environment lighting FIRST (a render target: lost on every restore; without it she is lit by the sun alone -- black in shade) */
   /* (1307, his: after a restore one 967 ms frame -- lookRender + 165 compiles / uploads at once -- and the hero black until a later restore) after a LOSS

@@ -13,7 +13,7 @@
   "restoreTexGrowthMB": 10,
   "restoreGeoGrowth": 100,
   "programsFull": 700,
-  "programsAfterRestore": 700,
+  "programsAfterRestore": 200,
   "combatCompiles": 0,
   "_note": "programsFull: the full play set before any restore (661-680 at 1546) -- a jump means new content or a leak of variants; flag it. Spike gates are the hard ones: worstFrameMs, framesOver50msPerMin, stormWorstFrameMs, combatCompiles. Steady tex / heap stay at normal-play levels (the black-box deaths were spikes at modest memory)."
 }
