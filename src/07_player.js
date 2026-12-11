@@ -1086,6 +1086,9 @@ const RECS = {};
 // and given to its mirror bone (Left <-> Right) on that bone's own rest: W'(p) = M(D) * Wrest(p); locals follow from the mirrored parents.
 // The hips' path is reflected too. Rig-independent (works on any rest pose, whatever the bone axes). MIRROR.on = the switch.
 const MIRROR = { on: true, fps: 30, test: n => n.startsWith('katana') };
+const MELBODY = { mode: (() => { try { return localStorage.getItem('jax.melbody') === 'old' ? 'old' : 'clip'; } catch (e) { return 'clip'; } })(), dup: [] };
+setTimeout(() => { if (window.JAX) window.JAX.melbody = MELBODY; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'MELEE BODY: ' + (MELBODY.mode === 'clip' ? 'CLIP (the swing clips as authored)' : 'OLD (duplicate spine tracks: chest bent, head back)') + ' -- reload'; lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); MELBODY.mode = MELBODY.mode === 'clip' ? 'old' : 'clip'; try { localStorage.setItem('jax.melbody', MELBODY.mode); } catch (er) {} lb(); }); perfRow('PLAYER & MOVES', b); }, 0);
 async function mirrorClip(srcScene, clip) { let ts = performance.now(); /* (902) async: it yields every CLIPSLICE.ms of its frame-by-frame sampling */
   const sc = skClone(srcScene), bones = []; sc.traverse(o => { if (o.isBone) bones.push(o); }); sc.position.set(0, 0, 0); sc.rotation.set(0, 0, 0); sc.scale.set(1, 1, 1);
   const byName = Object.fromEntries(bones.map(b => [b.name, b])), partner = b => byName[b.name.replace(/Left|Right/g, m => m === 'Left' ? 'Right' : 'Left')] || b;
@@ -1102,7 +1105,12 @@ async function mirrorClip(srcScene, clip) { let ts = performance.now(); /* (902)
     if (hips) { hips.getWorldPosition(_p); _p.x = -_p.x; inv.copy(hips.parent.matrixWorld).invert(); _p.applyMatrix4(inv); _p.toArray(HP, f * 3); } }
   mx.stopAllAction(); mx.uncacheRoot(sc);
   const had = new Set(clip.tracks.map(t => t.name.split('.')[0])), tracks = [];
-  for (const b of bones) if (had.has(b.name) || had.has(partner(b).name)) tracks.push(new THREE.QuaternionKeyframeTrack(b.name + '.quaternion', times, Q.get(b)));
+  /* (1649, Colin: "her head seems to be cocked back as if she's riding in a jet, and sometimes her body kind of contorts weird" -- every mirrored clip = the katana swings).
+     A hero whose scene holds TWO bones of one name (a second skeleton: an outfit / attachment rig) got TWO tracks of that name here (measured on CYAN: 2 x mixamorig_Spine2
+     .quaternion, one from each copy, 46-79 deg apart). At runtime both bind to her one Spine2 and the mixer BLENDS them -> the chest bent off the clip, the head tipped
+     back with it. MELEE BODY: CLIP (default) = one track per bone name, the FIRST in traversal (the bone the runtime mixer binds to); OLD = as before. */
+  const seen = new Set(), dedupe = MELBODY.mode === 'clip';
+  for (const b of bones) if (had.has(b.name) || had.has(partner(b).name)) { if (dedupe) { if (seen.has(b.name)) continue; seen.add(b.name); } tracks.push(new THREE.QuaternionKeyframeTrack(b.name + '.quaternion', times, Q.get(b))); }
   if (hips && clip.tracks.some(t => t.name === hips.name + '.position')) tracks.push(new THREE.VectorKeyframeTrack(hips.name + '.position', times, HP));
   return new THREE.AnimationClip(clip.name, clip.duration, tracks);
 }

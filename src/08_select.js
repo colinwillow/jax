@@ -318,6 +318,7 @@ function animate(dt, moveLocal, speed01) {
   mixer.update(0);
   if (rc && rc.wRoll) { rc.wRoll.pre.copy(rc.wR.quaternion); rc.wR.quaternion.multiply(rc.wRoll.q); }
   if (rc && rc.spineRest) for (const e of rc.spineRest) { e[1].copy(e[0].quaternion); e[2].copy(e[0].position); } // remember the clip pose, before any procedural edit
+  if (window.__melProbe) try { window.__melProbe('mix', rc); } catch (e) {} /* (1649) tools/melbody.mjs: the pose right after the mixer (before the procedural layers) */
   if (rc && rc.wFix) { rc.wR.quaternion.copy(rc.wFix.q); rc.wR.position.copy(rc.wFix.p); }
   // (build 634, his: "for those pistol aims, just tilt his head up so he's looking straight"): her gun clips bow the head to sight down the barrel -- on ROBOTHEAD's
   // deep TV head that put the head box over the gun. With a gun up, his neck + head ease toward their rest (level, straight ahead) by def.aimHead
