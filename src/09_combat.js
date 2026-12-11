@@ -1178,7 +1178,7 @@ let headBone = null, headModel = null, lampYaw = null;
 function headLamps(dt) {
   const P = player; if (!model || selecting) { for (const g of HLAMPS) g.visible = false; gunSpot.intensity = 0; return; }
   if (!headBone || headModel !== model) { headBone = null; headModel = model; model.traverse(o => { if (o.isBone && /Head$/.test(o.name)) headBone = o; }); if (!headBone) return; }
-  if (typeof RIDE !== 'undefined' && RIDE.tilted) root.updateMatrixWorld(true); else model.updateMatrixWorld(true); /* (05y) tilted on the wall ride / blades: from her root, so the lamps ride the tilt (her root moved after the tilt was set) */ headBone.getWorldPosition(_gp);
+  root.updateMatrixWorld(true); /* (build 1621) ALWAYS from her root: model-only used last frame's root matrix, so near / on a wall (the tilt easing out, the blades' lift) the lamps flew off */ /* (05y) tilted on the wall ride / blades: from her root, so the lamps ride the tilt (her root moved after the tilt was set) */ headBone.getWorldPosition(_gp);
   // (his: "her little flashlights on her face: when you rotate her they don't follow her head strictly, they ease to the position. Not ideal"): the lamps are
   // now RIGID on the HEAD bone -- her head's right / up / forward, measured once from the skeleton's BIND pose (shoulders -> right, hips -> head -> up) in
   // the head bone's own frame, then carried by the bone every frame (after the mixer + the spine stabiliser): no easing, they turn exactly with her head

@@ -65,7 +65,7 @@ function update(dt) {
   try { jetPre(P, dt); } catch (e) { if (!JETV.err) { JETV.err = 1; console.warn('jet', e); } } /* (05q) THE JET: parked in the city; the ride eats the sticks first */
   if (BIKE.on || BIKE.city) { try { bikePre(P, dt); } catch (e) { if (!BIKE.err) { BIKE.err = 1; console.warn('bike', e); } } } /* (05m) ?sb=bike: the ride eats the sticks first; she sits on it */
   gravTick(dt, P); // (build 224/226) the gravity field: off the flat world she moves in the LOCAL frame of the face she is on (00b_gravity). FLAT: returns at once
-  camYaw += (input.turn || 0) * CTRL.rate * dt * camTurnDir(); // default: stick right swings the view right; the ⇄ button flips it
+  if (typeof bcamOwn === 'function' && bcamOwn()) bcamYaw(P, dt); else camYaw += (input.turn || 0) * CTRL.rate * dt * camTurnDir(); // default: stick right swings the view right; the ⇄ button flips it
   try { dcamTick(dt); } catch (e) {} /* (12) DEATH CAM: down, the view swings to her killer */
   camF.set(Math.sin(camYaw), 0, Math.cos(camYaw)); camR.set(-camF.z, 0, camF.x);
   // world-space wishes from the sticks
@@ -490,12 +490,12 @@ function update(dt) {
   // (his, build 76: "her origin is well behind her... spin the left stick in the air"): the look point used to lead along the STICK, so
   // spinning it swung the camera's aim in a circle round her and she seemed to orbit a point behind. Now it leads along where she is
   // actually GOING (her smoothed velocity), not at all mid-flip, and eases in slowly
-  P.camLead = P.camLead || new THREE.Vector3(); _v.set(P.vel.x, 0, P.vel.z).multiplyScalar(P.aflip ? 0 : CAM.lead * .55 / RUN);
+  P.camLead = P.camLead || new THREE.Vector3(); _v.set(P.vel.x, 0, P.vel.z).multiplyScalar(P.aflip || P.sk ? 0 : CAM.lead * .55 / RUN); /* (05z, Colin's 'boat' turns) on blades NO velocity lead: at 15 m/s it put the look point ~2.7 m ahead of her, so every carve swung the frame round a point in front of her -- his camera looks at her (feet + 1) */
   if (!P.jd) { P.camLead.x = damp(P.camLead.x, _v.x, 2.5, dt); P.camLead.z = damp(P.camLead.z, _v.z, 2.5, dt); } /* (build 446) the jet dash holds the lead (its 18 m/s peak would swing it) */
   /* (build 446) the JET DASH: the look point carries her eased motion 1:1 -- no lag, then catch-up */
   if (P.jd && P.jdCam) { camLook.x += P.pos.x - P.jdCam.x; camLook.z += P.pos.z - P.jdCam.z; } P.jdCam = P.jd ? (P.jdCam || new THREE.Vector3()).copy(P.pos) : null;
   wrCamTick(dt); /* (build 280) the wall-run camera layer (07b): eased in through a wall run / pop / flight / landing */
-  const lead = wrCamLead(aimNow ? aimW.clone().multiplyScalar(CAM.lead) : P.camLead.clone(), P.camLead, dt);
+  const lead = wrCamLead(aimNow && !P.sk ? aimW.clone().multiplyScalar(CAM.lead) : P.camLead.clone(), P.camLead, dt);
   // (his: "when you use the jetpack or you're really high up and do the SLAM down, the camera lags the slam, so your character goes OFF SCREEN ... the character
   // needs to be ON SCREEN"): the look height follows FASTER the faster she drops, and never trails her by more than CAMDROP.lag m; while she drops
   // fast (a slam, a long fall) the view also pitches down toward the impact (CAMDROP.look), eased back after landing. All in her frame (the cube too).
@@ -516,7 +516,7 @@ function update(dt) {
     const ty = P.pos.y + (P.visDy || 0) + CAM.look, rY = 5 + Math.max(0, -P.vel.y) * CAMDROP.rate * dropK;
     if (P.camY1 == null || Math.abs(P.camY1 - ty) > 25 || Math.abs(camLook.y - (P.camYL ?? camLook.y)) > .5) P.camY1 = camLook.y; /* re-seeded after a snap elsewhere */
     P.camY1 = damp(P.camY1, ty, rY * 2 * (P.ride ? 4 : 1), dt); /* (05y) on the arena wall ride: the look height keeps up with her (she climbs at 13 m/s) */
-    camLook.set(damp(camLook.x, P.pos.x + lead.x, 6, dt), damp(camLook.y, P.camY1, rY * 2, dt), damp(camLook.z, P.pos.z + lead.z, 6, dt)); }
+    { const rX = P.sk ? 14 : 6; /* (1621) on blades the look point keeps up: at 20 m/s the on-foot 6 trailed her 3.3 m (screen x .7 in a carve, the yaw no longer following) */ camLook.set(damp(camLook.x, P.pos.x + lead.x, rX, dt), damp(camLook.y, P.camY1, rY * 2, dt), damp(camLook.z, P.pos.z + lead.z, rX, dt)); } }
   if (P.bigDrop) camLook.y = Math.min(camLook.y, P.pos.y + CAM.look + CAMDROP.lag + (1 - P.dropEase) * 3); /* (build 594) a big drop's trail cap lives IN the damped look point now -- capping only the output (camL) let it spring back up the frame she landed */
   P.camYL = camLook.y;
   const camL = wrCamLook(camLook, _wrcT.set(P.pos.x + lead.x, P.pos.y + (P.visDy || 0) + CAM.look, P.pos.z + lead.z) /* (build 408) + the lift glide */, dt); /* = camLook outside the layer */
@@ -541,8 +541,8 @@ function update(dt) {
   { const fv = fov + (!selecting && player.skFov ? player.skFov : 0); /* (05z) his FOV rush with speed + boost on blades */ if (Math.abs(camera.fov - fv) > .01) { camera.fov = fv; camera.updateProjectionMatrix(); } }
   const z = portrait ? 1 : (Math.tan(CAM.fov * Math.PI / 360) / Math.tan(fov * Math.PI / 360)) * (short / tall);
   const dist = CAM.dist * z, hgt = CAM.hgt * z * (portrait && !selecting ? 1 - pfLow() : 1); /* (build 702) PORTRAIT CAM LOW+UP / BLEND: the camera lower (same distance back), a flatter view (below) */
-  camPos.copy(camL).addScaledVector(camF, -dist * .72).add(new THREE.Vector3(0, Math.max(1.5, hgt + (selecting || GF.local ? 0 : CAMRIG.dh * z)), 0)); if (!selecting && P.rideCam) camPos.add(P.rideCam); /* (05y) the arena WALL RIDE: eased back off the wall she is on */ if (!selecting && P.skCam) camPos.addScaledVector(camF, -P.skCam); /* (05z) his boom: out with her speed + the boost */ if (!selecting && typeof arnWallCam === 'function') arnWallCam(camPos, P, dt); /* (05y) on a wall: off it, looking at her */ if (!selecting && typeof arnCamClamp === 'function') arnCamClamp(camPos); /* (05y) never into the bowl's wall */ /* (build 789) CAM HEIGHT: the follow rig translated down / up (below) */
-  TPS.k = damp(TPS.k || 0, TPS.on && !selecting && !faClassicCam() ? 1 : 0, 6, dt); /* (06) FREE 3D CAMERA: CLASSIC = no over-the-shoulder rig */
+  camPos.copy(camL).addScaledVector(camF, -dist * .72).add(new THREE.Vector3(0, Math.max(1.5, hgt + (selecting || GF.local ? 0 : CAMRIG.dh * z)), 0)); /* (build 789) CAM HEIGHT: the follow rig translated down / up (below) */
+  TPS.k = damp(TPS.k || 0, TPS.on && !selecting && !faClassicCam() && !(typeof bcamOwn === 'function' && bcamOwn()) ? 1 : 0, 6, dt); /* (06) FREE 3D CAMERA: CLASSIC = no over-the-shoulder rig */
   if (TPS.k > .001) { // over the shoulder: pivot at her head height off her right shoulder, the camera back along the yaw + pitch
     const cp = Math.cos(TPS.pitch), sp = Math.sin(TPS.pitch);
     { const fp = wrCamPos(P); _t.set(fp.x, fp.y + TPS.hgt, fp.z).addScaledVector(camR, TPS.side); } /* (build 280) sprung through a wall run */
@@ -550,10 +550,13 @@ function update(dt) {
     camPos.lerp(_k, TPS.k); TPS.look = (TPS.look || new THREE.Vector3()).copy(_t).addScaledVector(camF, 10 * cp).add(_cc.set(0, -10 * sp + .4, 0));
   }
   dsCamPre(P, dt); smartCam(P, dt); camFloor(); /* (build 789) never under the floor / a roof top (the lower rig) */ /* (build 670) SMART CAM: pulled in front of buildings / blocks (below) */ /* (build 669) the DOWN-SHOT CAM: the camera rides a stick on her spine's bend (below, before the one write) */
+  /* (05y / 05z) the ARENA camera layers, LAST on the position (after the over-the-shoulder lerp, the smart cam + the floor): the wall-ride back-off, his boom,
+     the wall camera, the BALL CAM's own position, the bowl clamp -- run before the TPS lerp they were pulled .62 m sideways (she sat at x -.45 on a wall) */
+  if (!selecting && P.rideCam) camPos.add(P.rideCam); /* (05y) the arena WALL RIDE: eased back off the wall she is on */ if (!selecting && P.skCam) camPos.addScaledVector(camF, -P.skCam); /* (05z) his boom: out with her speed + the boost */ if (!selecting && typeof arnWallCam === 'function') arnWallCam(camPos, P, dt); /* (05y) on a wall: off it, looking at her */ if (!selecting && typeof bcamPos === 'function') bcamPos(camPos, P, dt); if (!selecting && typeof arnCamClamp === 'function') arnCamClamp(camPos);
   camera.position.copy(camPos);
   if (shake > .001) { camera.position.add(new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(shake * .45)); shake = damp(shake, 0, 7, dt); }
   smashCam(); /* SMASH (09b): the camera kick + the smear / flare, in real time */
-  _v.copy(camL).addScaledVector(camF, CAM.ahead * z); if (TPS.k > .001) _v.lerp(TPS.look, TPS.k); _v.y -= P.camDrop * CAMDROP.look * (1 + TPS.k); /* pitched down toward the impact */ dsCamLook(_v); if (typeof arnWallLook === 'function' && !selecting) arnWallLook(_v, P); /* (05y) the wall camera looks at her */ if (typeof bcamLook === 'function') bcamLook(_v, P, dt); /* (05y) BALL CAM: the arena's last camera layer */ gravCam(camera.position, _v, dt, P); /* (build 264) on the cube: up + looking down at the landing (00b) */ camera.lookAt(_v); camInFrame(P); ugCam(P, dt); /* (1135) below the street: the tunnel's cutaway cam (01b) */ coverCam(P, dt); /* (07e) the cover's eased nudge */ camPitch(P, dt, portrait); /* (build 789) CAM PITCH + (808) LOOK-UP on upward shots / flyer framing: one pitch writer */ pFrame(P, portrait, dt); /* (builds 701-702) PORTRAIT CAM: lens shift / re-aim so she sits higher (below) */ try { airView(P, dt); } catch (e) {} /* (Dec 8, 09) AIR AIM VIEW: the shoulder / high offset while the air aim is live */ try { faCam(dt); } catch (e) {} /* (06 FREE 3D CAMERA: CLASSIC) the drag's pitch tilts the normal camera */ try { ohcTick(P, dt); } catch (e) { OHC.err = String(e && e.message || e); } /* (OHC) AIR DOWN CAMERA: the ONE aim-pitch writer, last (below) */
+  _v.copy(camL).addScaledVector(camF, CAM.ahead * z); if (TPS.k > .001) _v.lerp(TPS.look, TPS.k); _v.y -= P.camDrop * CAMDROP.look * (1 + TPS.k); /* pitched down toward the impact */ dsCamLook(_v); if (typeof arnWallLook === 'function' && !selecting) arnWallLook(_v, P); /* (05y) the wall camera looks at her */ if (typeof bcamLook === 'function') bcamLook(_v, P, dt); /* (05y) BALL CAM: the arena's last camera layer */ gravCam(camera.position, _v, dt, P); /* (build 264) on the cube: up + looking down at the landing (00b) */ camera.lookAt(_v); camInFrame(P); ugCam(P, dt); /* (1135) below the street: the tunnel's cutaway cam (01b) */ coverCam(P, dt); /* (07e) the cover's eased nudge */ if (!bcamOwn()) camPitch(P, dt, portrait); /* (1621) the BALL CAM frames her + the ball itself: no re-pitch / portrait re-aim over it */ /* (build 789) CAM PITCH + (808) LOOK-UP on upward shots / flyer framing: one pitch writer */ if (!bcamOwn()) pFrame(P, portrait, dt); /* (1621) the BALL CAM frames her + the ball itself: no re-pitch / portrait re-aim over it */ /* (builds 701-702) PORTRAIT CAM: lens shift / re-aim so she sits higher (below) */ try { airView(P, dt); } catch (e) {} /* (Dec 8, 09) AIR AIM VIEW: the shoulder / high offset while the air aim is live */ try { faCam(dt); } catch (e) {} /* (06 FREE 3D CAMERA: CLASSIC) the drag's pitch tilts the normal camera */ try { ohcTick(P, dt); } catch (e) { OHC.err = String(e && e.message || e); } /* (OHC) AIR DOWN CAMERA: the ONE aim-pitch writer, last (below) */
   /* (build 500, his: "I was doing the jetpack up and went out of the screen, so it probably needs a different adjustment for widescreen than vertical"): THE
      SAFE FRAME, both orientations. Her head (2 m up) is projected through this frame's camera; past CAMSAFE.top of the way up the screen (NDC; .6 =
      20 % from the top edge) the look point is lifted by the world height that excess spans (from the real fov + distance -- landscape's narrow
@@ -1626,7 +1629,7 @@ function dsCamPre(P, dt) { const D = DSCAM;
 const OHC = { on: (() => { try { return localStorage.getItem('jax.ohc') !== 'OLD'; } catch (e) { return true; } })(), k: 0, w: 0, p: 0, el: 86, dist: 7.5, rate: 6, wRate: 8, err: null,
   piv: new THREE.Vector3(), o: new THREE.Vector3(), d: new THREE.Vector3(), a: new THREE.Vector3(), u: new THREE.Vector3(), t: new THREE.Vector3(), m: new THREE.Matrix4() };
 function ohcSrc(P) { if (selecting || GF.local) return null; if (typeof LI !== 'undefined' && LI.locked) return Math.min(0, LI.pitch);
-  if (P.grounded) return null; if (typeof ATP !== 'undefined' && ATP.pitch != null) return Math.min(0, ATP.pitch);
+  if (P.grounded) return null; if (typeof ATP !== 'undefined' && ATP.pitch != null && !(P.sk && ATP.pitch > -.35)) return Math.min(0, ATP.pitch); /* (Colin on 1620: shooting in the air on blades pitched the camera down) on blades only a REAL down aim (past 20 deg) takes the camera */
   if (input.downShot || P.downT > 0 || (typeof RF !== 'undefined' && RF.dsHold)) return -Math.PI / 2; return null; }
 const ohcOwns = () => OHC.on && (OHC.k > .001 || OHC.w > .001);
 function ohcTick(P, dt) { const O = OHC, s = O.on ? ohcSrc(P) : null; camera.updateMatrixWorld(); camera.getWorldDirection(O.d);

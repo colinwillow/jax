@@ -261,7 +261,7 @@ function arnBoard(flash = 0) { const x = ARN.bcv.getContext('2d'), [a, b] = ARN.
 function arnSpawn(first) { ARN.pos.set(ARN.c.x, first ? ARN.R : 9, ARN.c.z); ARN.vel.set(0, first ? 0 : -2, 0); ARN.hitCd = .3; ARN.goalT = 0; ARN.prev.copy(ARN.pos); if (ARN.ball) ARN.ball.visible = true; }
 // ---- the HITS (every source lands here): a push at a point, its size picks the feel
 function arnKick(dv, big, at, kind) { if (!ARN.built || ARN.goalT > 0) return; ARN.vel.add(dv); if (ARN.vel.length() > ARN.top) ARN.vel.setLength(ARN.top); ARN.hits++;
-  const m = dv.length(); ARN.flash = Math.max(ARN.flash, Math.min(1, m / 14));
+  const m = dv.length(); /* (build 1621) the IMPACT HOOK: speed (m/s of the kick) + point, ARN.lastHit / ARN.onHit(m, point, big, kind) */ ARN.lastHit = { v: m, x: (at || ARN.pos).x, y: (at || ARN.pos).y, z: (at || ARN.pos).z, big: !!big, kind: kind || 'hit', t: performance.now() }; if (typeof ARN.onHit === 'function') { try { ARN.onHit(m, ARN.lastHit, !!big, kind); } catch (e) {} } ARN.flash = Math.max(ARN.flash, Math.min(1, m / 14));
   const nw = typeof sfxBall === 'function' && BALLSND.on; /* (1571) the BALL SET (06 sfxBall): by the change of speed, m/s; a bullet = its ping; a blast = its boom + the ball's own hit */
   if (nw) { try { if (kind === 'shot') sfxBall('shot', m, at); else sfxBall('hit', kind === 'blast' ? m * .8 : m, kind === 'blast' ? null : at); } catch (e) {} }
   if (big || m > 11) { HST.t = Math.max(HST.t, .05 + Math.min(.06, m * .003)); shake = Math.max(shake, Math.min(.35, .08 + m * .012)); if (!nw) try { sfxSet('body', .55, .7, .8); sfxSet('crash', .3, 1.3, 1.5); } catch (e) {} }
@@ -525,15 +525,34 @@ setTimeout(() => { if (!ARN.on || typeof perfRow !== 'function') return; const b
 // the ball, and the look point lifts / leans toward the ball so a high ball stays framed with her. OFF = the normal camera. One factor (BCAM.k, eased .25 s) blends
 // both ways, so a tap mid-match is a clean swing, not a cut. It is the LAST layer on the one camera rig (10: the look point just before its lookAt; the yaw before
 // next frame's camF), not a second camera. Arena only, its own button by the arena HUD (top centre). Saved (jax.ballcam).
-var BCAM = { on: (() => { try { return localStorage.getItem('jax.ballcam') === '1'; } catch (e) { return false; } })(), k: 0, rate: 7, yawRate: 6, lean: .42, look: new THREE.Vector3(), btn: null };
+var BCAM = { on: (() => { try { return localStorage.getItem('jax.ballcam') === '1'; } catch (e) { return false; } })(), k: 0, rate: 7, yawRate: 5, dist: 7.5, hgt: 3.2, posRate: 6, her: .4, herMin: .85, ballTop: .8, yaw: null, p0: null, off: null, pc: null, look: new THREE.Vector3(), btn: null };
+function bcamOwn() { return !!(BCAM.on && ARN && ARN.on && ARN.built && !selecting); }
+/* (Colin, build 1621: "the right stick must not move the ball cam at all") the ball cam OWNS the view's yaw: its own heading (BCAM.yaw) eased onto her -> ball
+   (held while the ball is right over her), written to camYaw each frame BEFORE camF -- so any stick / drag / mouse write to camYaw or the pitch is undone; the
+   turn input is zeroed and TPS's pitch is pinned to what it was when the ball cam took over */
+function bcamYaw(P, dt) { if (BCAM.yaw == null) BCAM.yaw = camYaw; if (BCAM.p0 == null) BCAM.p0 = TPS.pitch; TPS.pitch = BCAM.p0; input.turn = 0;
+  const b = ARN.pos, dx = b.x - P.pos.x, dz = b.z - P.pos.z;
+  if (Math.hypot(dx, dz) > 2.5 && ARN.goalT <= 0) { let d = Math.atan2(dx, dz) - BCAM.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); BCAM.yaw += d * (1 - Math.exp(-BCAM.yawRate * dt)); }
+  camYaw = BCAM.yaw; }
+/* the POSITION (Rocket League framing): behind her on the ball -> her line, BCAM.dist back + BCAM.hgt up (landscape scaled like the main rig), the offset eased in
+   HER frame (no lag at speed), blended by BCAM.k; the bowl clamp runs after (10) */
+function bcamPos(c, P, dt) { if (!bcamOwn() && BCAM.k < .002) { BCAM.yaw = null; BCAM.p0 = null; BCAM.off = null; return; }
+  const short = Math.min(innerWidth, innerHeight), tall = Math.max(innerWidth, innerHeight), z = innerHeight >= innerWidth ? 1 : (Math.tan(CAM.fov * Math.PI / 360) / Math.tan(camera.fov * Math.PI / 360)) * (short / tall);
+  const y = BCAM.yaw != null ? BCAM.yaw : camYaw, d = BCAM.dist * z, tx = -Math.sin(y) * d, tz = -Math.cos(y) * d, ty = BCAM.hgt * z;
+  if (!BCAM.off) BCAM.off = new THREE.Vector3(c.x - P.pos.x, c.y - P.pos.y, c.z - P.pos.z); const o = BCAM.off, a = 1 - Math.exp(-BCAM.posRate * dt);
+  o.x += (tx - o.x) * a; o.y += (ty - o.y) * a; o.z += (tz - o.z) * a;
+  c.lerp(_bArS.set(P.pos.x + o.x, P.pos.y + o.y, P.pos.z + o.z), BCAM.k); }
+/* the LOOK: her head low-centre (BCAM.her of the half-height under the middle), pitched up as far as the ball needs (its elevation kept under BCAM.ballTop of the
+   half-height) but never so far she leaves the bottom (BCAM.herMin) -- angles from the camera's real position + fov, eased */
 function bcamLook(L, P, dt) { if (!ARN || !ARN.on || !ARN.built || selecting) { BCAM.k = 0; return; }
-  BCAM.k = damp(BCAM.k, BCAM.on && ARN.goalT <= 0 ? 1 : 0, BCAM.rate, dt); if (BCAM.k < .002) { BCAM.k = BCAM.on ? BCAM.k : 0; if (!BCAM.on) return; }
-  const b = ARN.pos, dx = b.x - P.pos.x, dz = b.z - P.pos.z, h = Math.hypot(dx, dz);
-  // the yaw: onto her -> ball (not when the ball is right on top of her: no spinning)
-  if (h > 2.5) { const want = Math.atan2(dx, dz); let d = want - camYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); camYaw += d * Math.min(1, BCAM.yawRate * dt) * BCAM.k; }
-  // the look: from her head toward the ball, its height weighted in (a ball overhead lifts the view)
-  const hy = P.pos.y + 1.4, t = _bArS.set(P.pos.x + dx * BCAM.lean, hy + Math.max(-1, (b.y - hy)) * .6, P.pos.z + dz * BCAM.lean);
-  if (BCAM.look.lengthSq() === 0) BCAM.look.copy(t); BCAM.look.x = damp(BCAM.look.x, t.x, 10, dt); BCAM.look.y = damp(BCAM.look.y, t.y, 10, dt); BCAM.look.z = damp(BCAM.look.z, t.z, 10, dt);
+  BCAM.k = damp(BCAM.k, BCAM.on ? 1 : 0, BCAM.rate, dt); if (BCAM.k < .002) { BCAM.k = BCAM.on ? BCAM.k : 0; if (!BCAM.on) return; }
+  const C = camera.position, hv = camera.fov * Math.PI / 360, b = ARN.pos, y = camYaw, fx = Math.sin(y), fz = Math.cos(y);
+  const el = (px, py, pz) => { const f = (px - C.x) * fx + (pz - C.z) * fz; return Math.atan2(py - C.y, Math.max(.5, f)); };
+  const eH = el(P.pos.x, P.pos.y + 1.1, P.pos.z); let pc = eH + BCAM.her * hv;
+  if (((b.x - C.x) * fx + (b.z - C.z) * fz) > 1) pc = Math.max(pc, el(b.x, b.y, b.z) - BCAM.ballTop * hv);
+  pc = Math.min(pc, eH + BCAM.herMin * hv);
+  if (BCAM.pc == null || BCAM.k < .01) BCAM.pc = pc; BCAM.pc += (pc - BCAM.pc) * (1 - Math.exp(-8 * dt));
+  const cp = Math.cos(BCAM.pc); BCAM.look.set(C.x + fx * cp * 12, C.y + Math.sin(BCAM.pc) * 12, C.z + fz * cp * 12);
   L.lerp(BCAM.look, BCAM.k); }
 function bcamSet(on) { BCAM.on = on; try { localStorage.setItem('jax.ballcam', on ? '1' : '0'); } catch (e) {} if (BCAM.btn) { BCAM.btn.textContent = on ? 'BALL CAM' : 'NORMAL CAM'; BCAM.btn.classList.toggle('on', on); } }
 setTimeout(() => { if (!ARN.on) return; const b = document.createElement('button'); b.id = 'ballcam'; BCAM.btn = b;
@@ -545,21 +564,24 @@ setTimeout(() => { if (!ARN.on) return; const b = document.createElement('button
   setInterval(() => { b.style.display = selecting ? 'none' : ''; }, 300); }, 0);
 // (Colin, 1588: "the camera goes INTO THE WALL while riding") the camera is kept a margin INSIDE the bowl's surface (the arena SDF), on the wall ride and the blades
 function arnCamClamp(c) { if (!ARN || !ARN.on || !ARN.built) return; if (Math.abs(c.x - ARN.c.x) > ARN.ax + ARN.gd + 6 || Math.abs(c.z - ARN.c.z) > ARN.az + 6) return;
-  const m = 1.2 + 2.3 * (player && player.wallK || 0); /* (3.5 m off the surface while the wall camera holds) */ for (let i = 0; i < 3; i++) { const s = arnSDF(c.x, c.y, c.z); if (s < -m) break; const g = arnGrad(c.x, c.y, c.z); c.addScaledVector(g, -(s + m)); }
+  const m = 1.2 + 2.3 * Math.max(player && player.wallK || 0, player && player.wallWant || 0); /* (3.5 m off the surface while the wall camera holds) */ for (let i = 0; i < 3; i++) { const s = arnSDF(c.x, c.y, c.z); if (s < -m) break; const g = arnGrad(c.x, c.y, c.z); c.addScaledVector(g, -(s + m)); }
   if (c.y > ARN.H - 1) c.y = ARN.H - 1; }
 // (Colin on 1602: "skate up a wall, the camera goes flush with the wall ... looking through the wall, she's not really in frame") THE WALL CAMERA: while she rides a
 // steep surface (the wall ride or the blades; her body's up from rideTilt's eased tilt), the camera moves to a spot OFF the wall along its normal (4.5 m, toward the
 // bowl's centre, a little above her) and looks AT her -- blended in / out by how steep the surface is (eased), kept inside the bowl, the ball cam keeping priority
 function arnWallCam(c, P, dt) { if (!ARN || !ARN.on || !ARN.built) return; const T = RIDE.tq, on = (P.ride || (P.sk && P.sk.gnd)) && T; const N = _rdN.set(0, 1, 0); if (on) N.applyQuaternion(T);
   /* in the AIR off a wall (the vert at the top, a fall along it): held, on the last wall's normal, while she is up high and near a wall */
-  const airWall = !on && P.wallN && !P.grounded && P.pos.y > 2.5 && arnSDF(P.pos.x, P.pos.y, P.pos.z) > -4;
-  const want = on ? Math.min(1, Math.max(0, (.75 - N.y) / .45)) : airWall ? 1 : 0, bc = typeof BCAM !== 'undefined' ? BCAM.k : 0; P.wallK = damp(P.wallK || 0, want * (1 - bc), want > (P.wallK || 0) ? 3.5 : 2.2, dt);
+  if (on && N.y < .75) P.wallOffT = 0; else P.wallOffT = (P.wallOffT ?? 99) + dt;
+  /* (Colin on 1620: "when I jump the camera points down and goes ABOVE the player") the hold was latched by ANY old wall normal + 'within 4 m of the bowl' -- and the
+     FLOOR is the bowl, so a plain 4 m jump fired it. Now: only within 1.5 s of leaving a steep wall, and with a WALL (not the floor) the nearest surface */
+  const airWall = !on && P.wallN && !P.grounded && P.wallOffT < 1.5 && P.pos.y > 2.5 && arnSDF(P.pos.x, P.pos.y, P.pos.z) > -4 && Math.abs(arnGrad(P.pos.x, P.pos.y, P.pos.z).y) < .6;
+  const want = on ? Math.min(1, Math.max(0, (.75 - N.y) / .45)) : airWall ? 1 : 0, bc = typeof BCAM !== 'undefined' ? BCAM.k : 0; P.wallWant = damp(P.wallWant || 0, want, 3, dt); P.wallK = damp(P.wallK || 0, want * (1 - bc), want > (P.wallK || 0) ? 3.5 : 2.2, dt);
   if (P.wallK < .002) return; if (on) { P.wallN = (P.wallN || new THREE.Vector3()).copy(N); }
   const n = P.wallN || N, t = _rdT.copy(P.pos).addScaledVector(n, 4.5).add(_rdU.set(0, 1.4, 0)); c.lerp(t, P.wallK); }
 function arnWallLook(L, P) { if (!(P.wallK > .002)) return; L.lerp(_rdO.set(P.pos.x, P.pos.y + .9, P.pos.z), P.wallK); }
 function arnPerf() { if (!ARN || !ARN.on) return ''; const P = player; return `<br>ARENA: ${typeof BLADES !== 'undefined' && bladesOn() ? 'BLADES ' + (P.sk ? (P.sk.gnd ? 'rolling ' + P.vel.length().toFixed(1) + ' m/s' : 'air') : '-') + ' · boost ' + Math.round(BOOST2.fuel) : 'WALL RIDE ' + (RIDE.on ? (P.ride ? 'riding ' + P.vel.length().toFixed(1) + ' m/s' : RIDE.why || '-') : 'OFF')}`; }
 // ---- debug + perf
-setTimeout(() => { if (window.JAX) window.JAX.arena = { ARN, goal: s => arnGoal(s), goals: () => ARN.GOALS, goalIn: arnGoalIn, kick: (x, y, z) => arnKick(new THREE.Vector3(x, y, z), true), blast: (x, y, z, R = 3) => arnBlast(new THREE.Vector3(x, y, z), R, 1),
+setTimeout(() => { if (window.JAX) window.JAX.arena = { ARN, sdf: (x, y, z) => arnSDF(x, y, z), BCAM, goal: s => arnGoal(s), goals: () => ARN.GOALS, goalIn: arnGoalIn, kick: (x, y, z) => arnKick(new THREE.Vector3(x, y, z), true), blast: (x, y, z, R = 3) => arnBlast(new THREE.Vector3(x, y, z), R, 1),
   place: (x, y, z, vx = 0, vy = 0, vz = 0) => { ARN.pos.set(x, y, z); ARN.prev.copy(ARN.pos); ARN.vel.set(vx, vy, vz); ARN.goalT = 0; if (ARN.ball) ARN.ball.visible = true; },
   rocket: (x, y, z, dx, dy, dz) => fireRocket(new THREE.Vector3(x, y, z), new THREE.Vector3(dx, dy, dz).normalize()),
   brk: (x, z, r = 3) => abkBreak(new THREE.Vector3(ARN.c.x + x, 0, ARN.c.z + z), r), cube: S => abkResize(S), lampGap: () => { if (typeof HLAMPS === 'undefined' || !model) return null; root.updateMatrixWorld(true); let hb = null; model.traverse(o => { if (!hb && o.isBone && /Head$/.test(o.name)) hb = o; }); const h = hb.getWorldPosition(new THREE.Vector3()); return HLAMPS.filter(g => g.visible).map(g => +g.position.distanceTo(h).toFixed(2)); }, camS: () => +arnSDF(camera.position.x, camera.position.y, camera.position.z).toFixed(2), rideWhy: () => RIDE.why, bcam: on => bcamSet(on), sim: (n = 120, dt = 1 / 60) => { const tr = []; for (let i = 0; i < n; i++) { arnTick(dt); tr.push([+(ARN.pos.x - ARN.c.x).toFixed(2), +ARN.pos.y.toFixed(2), +(ARN.pos.z - ARN.c.z).toFixed(2), +ARN.vel.length().toFixed(1), ARN.score.join(':')]); } return tr; }, abk: ABK, stat: () => ({ holes: ABK.holes, broke: ABK.broke, rebuilt: ABK.rebuilt, draws: ARN.draws, tris: Math.round(ARN.tris), hits: ARN.hits, score: ARN.score.join(':'), ball: ARN.pos.toArray().map(q => +q.toFixed(2)), v: +ARN.vel.length().toFixed(2) }) }; }, 0);
