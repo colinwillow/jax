@@ -83,7 +83,7 @@ const NET = { url: 'wss://robits-server.onrender.com', prefix: 'CY-', hz: 15, de
 /* BOT PLAYERS (12_bots.js): declared here, early, because the shot / blade / blast / KO hooks (03 / 04 / 09) read it -- a const read before its declaration = a blank page */
 const SLOW = { t: 0, k: .3 }; /* (12b) the death's slow-motion beat: real seconds left + the time scale -- read by 10's loop */
 const BOT = { n: 0, match: null, list: [], bul: [], diff: 'medium', youTeam: 0, youK: 0, youD: 0, shooter: null, lastBy: null, lastByT: 0, err: '' };
-const BUILD = 1650; // (build 179) the game is CYANIDE (his working title + her name)
+const BUILD = 1651; // (build 179) the game is CYANIDE (his working title + her name)
 /* (1577, his DEV PLACES sandbox came up as BUILD 1417: a cached old page for that exact URL) every in-game navigation goes through navGo: the current build + a
    timestamp ride on the URL, so no cache (browser, home-screen app, edge) can hand back an old page for it */
 /* (1611) the LIVE build (version.json, written by each deploy; no-store) -- 0 when it can't be read (offline, a local server) */
@@ -104,6 +104,8 @@ document.getElementById('build').textContent = 'BUILD ' + BUILD;
 // Desktop keeps it (the PLAIN look draws straight to the canvas). ?canvasaa=0 / 1 forces it (A/B).
 const CANVAS_AA = /[?&]canvasaa=1/.test(location.search) || (!/[?&]canvasaa=0/.test(location.search) && !matchMedia('(pointer: coarse)').matches);
 const renderer = new THREE.WebGLRenderer({ antialias: CANVAS_AA, powerPreference: 'high-performance', stencil: true }); // (stencil: the x-ray silhouette, build 127)
+/* (Colin, Dec 11: 'undefined is not an object (ue.get(e).currentProgram.isReady)' on the loading screen) three's compileAsync polls every material's program on a timer and throws INSIDE it when a material has none (disposed / swapped mid-poll): the error surfaced on the loader. EVERY caller now goes through this safe version: compile, then poll readiness ourselves, dropping materials with no program, capped at 6 s; it never throws. */
+{ const _ca = renderer.compileAsync && renderer.compileAsync.bind(renderer); if (_ca) renderer.compileAsync = async function (sc, cam, target) { let set; try { set = renderer.compile(sc, cam, target); } catch (e) { console.warn('[compileAsync safe] compile', e); return sc; } const P = renderer.properties, t0 = performance.now(); while (set && set.size && performance.now() - t0 < 6000) { await new Promise(r => setTimeout(r, 10)); for (const m of set) { let pr = null; try { pr = P.get(m).currentProgram; } catch (e) {} let ok = true; try { ok = !pr || !pr.isReady || pr.isReady(); } catch (e) { ok = true; } if (ok) set.delete(m); } } return sc; }; }
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
 // (971, his iPhone: "A problem repeatedly occurred" -- iOS killed the tab for MEMORY twice, then Safari gave up) MEMSAFE: (1) a TEXTURE CAP: every texture is
 // downscaled at upload to MEMSAFE.cap px (three resizes anything over capabilities.maxTextureSize): 1024 on touch devices, 512 in LOW-MEM, desktop untouched.
