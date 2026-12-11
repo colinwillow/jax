@@ -576,3 +576,22 @@ setTimeout(() => { try { aimRegister(2, 'ball', add => { if (!ARNAIM.on || !ARN 
   if (typeof perfRow === 'function' && ARN.on) { const b = document.createElement('button'), l = () => b.textContent = 'AIM AT BALL (vertical assist): ' + (ARNAIM.on ? 'ON' : 'OFF'); l();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ARNAIM.on = !ARNAIM.on; try { localStorage.setItem('jax.arnaim', ARNAIM.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }
   if (window.JAX) { window.JAX.ARN = ARN; window.JAX.ARNAIM = ARNAIM; } }, 0);
+
+// MELEE AT BALL (his: "the ball needs a little aim assist targeting with the melee, so if you're jumping in the air and swiping, trying to hit the ball, it
+// connects. Like the aim assist you have with enemies"). The ONE MELEE AIM (09b melAim: the right-flick strike's pick, the lunge / air-lunge homing, both melee
+// styles) takes the ball when no enemy is picked: reach measured to its SURFACE (MAIM's reach + MBALL.reach m), its heading cone widened by the ball's own
+// angular radius, its velocity led like an enemy's. The pick is its centre at an enemy-like distance (to the surface + .5), so the lunge / the 3-D hop or
+// dive ends at the ball and the swing meets it; the hit itself is arnMelee's (the swing's push + toward the ball). Not an enemy: no combo-stick, no kill. Perf: MELEE AT BALL, MELEE BALL REACH.
+var MBALL = { on: true, reach: .6 };
+try { const o = JSON.parse(localStorage.getItem('jax.mball') || 'null'); if (o) { if (o.on != null) MBALL.on = !!o.on; if (o.reach >= 0 && o.reach <= 4) MBALL.reach = +o.reach; } } catch (e) {}
+function arnMelAim(h, tL, R, cone) { if (!MBALL.on || !ARN || !ARN.on || !ARN.built || ARN.goalT > 0 || !ARN.ball || !ARN.ball.visible) return null;
+  const P = player, b = ARN.pos, v = ARN.vel, px = b.x + v.x * tL, py = b.y + clamp(v.y * tL, -2, 2), pz = b.z + v.z * tL, cx = P.pos.x, cy = P.pos.y + 1, cz = P.pos.z;
+  const dx = px - cx, dy = py - cy, dz = pz - cz, dc = Math.hypot(dx, dz), d3 = Math.hypot(dc, dy), surf = d3 - ARN.R; if (surf > R + MBALL.reach || d3 < .05) return null;
+  const a = Math.atan2(dx, dz), off0 = Math.abs(Math.atan2(Math.sin(a - h), Math.cos(a - h))), off = Math.max(0, off0 - Math.asin(Math.min(1, ARN.R / Math.max(dc, ARN.R)))); if (dc > ARN.R && off > cone) return null;
+  const p = new THREE.Vector3(px, py, pz), d = Math.max(.3, dc - ARN.R + .5); /* the centre; its distance as an enemy's of radius .5 standing at the surface: the lunge arrives where the swing meets it */
+  MBALL.last = { surf: +surf.toFixed(2), off: +(off * 57.3).toFixed(0) }; return { p, d, d3: Math.max(0, surf), dy, h: dc < .05 ? h : a, G: null, hero: false, ball: true }; }
+setTimeout(() => { if (typeof perfRow !== 'function' || !ARN.on) return; const sv = () => { try { localStorage.setItem('jax.mball', JSON.stringify({ on: MBALL.on, reach: MBALL.reach })); } catch (e) {} };
+  const b = document.createElement('button'), l = () => b.textContent = 'MELEE AT BALL (strike assist): ' + (MBALL.on ? 'ON' : 'OFF'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); MBALL.on = !MBALL.on; sv(); l(); }); perfRow('PLAYER & MOVES', b);
+  if (typeof perfStep === 'function') perfStep('MELEE BALL REACH (m past the enemy reach, to its surface)', () => MBALL.reach, x => { MBALL.reach = x; sv(); }, .1, 0, 4, x => '+' + (+x).toFixed(1) + ' m');
+  if (window.JAX) window.JAX.MBALL = MBALL; }, 0);
