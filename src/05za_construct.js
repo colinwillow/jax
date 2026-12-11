@@ -160,8 +160,8 @@ function conFloorMat(R, arches) { const m = new THREE.MeshStandardMaterial({ col
   inl += vec3(.25, .9, 1.) * (1. - smoothstep(.06, .06 + aw, abs(rr - uR.x)));
   inl += vec3(1., .25, .85) * (1. - smoothstep(.07, .07 + aw, abs(rr - uR.y)));
   float sect = 9.; for (int i = 0; i < 16; i++) { float d = abs(mod(an - uA[i] + 3.14159, 6.28318) - 3.14159); sect = min(sect, d); } /* the angle to the nearest arch axis */
-  vec3 half = fp.x < 0. ? vec3(1., .6, .18) : vec3(.25, .9, 1.); /* STORY cyan (her left, +x) / MODES amber */
-  inl += half * (1. - smoothstep(.07, .07 + aw, abs(rr - uR.z))) * smoothstep(.05, .07, sect);
+  vec3 hcol = fp.x < 0. ? vec3(1., .6, .18) : vec3(.25, .9, 1.); /* STORY cyan (her left, +x) / MODES amber */
+  inl += hcol * (1. - smoothstep(.07, .07 + aw, abs(rr - uR.z))) * smoothstep(.05, .07, sect);
   float sp = rr * sect, spw = fwidth(sp) + .01; inl += vec3(1., .25, .85) * (1. - smoothstep(.06, .06 + spw, abs(sp - 1.3))) * step(uR.z + .6, rr) * step(rr, uR.z + 2.6) * step(sect, .2);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.1), clamp(inl.r + inl.b, 0., 1.) * .6);`)
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n  totalEmissiveRadiance += inl * uGK * .9;'); };
