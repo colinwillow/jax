@@ -1639,7 +1639,7 @@ function useChar(id) {
   (selecting ? selRoot : root).add(model);
   if (rec.pick && B.RightHand) { (rec.pick.bone || B.RightHand).add(pick); pick.quaternion.copy(rec.pick.q); pick.scale.copy(rec.pick.s); pick.position.copy(rec.pick.p); }
   swordPivot.quaternion.copy(rec.swordQ || _ID); // (build 151) the blade on the heroine's katana line
-  charId = id; try { localStorage.setItem('jax.char', id); } catch (e) {}
+  charId = id; try { localStorage.setItem('jax.char', id); } catch (e) {} if (selecting) try { plCardPre(id); } catch (e) {} /* (1588) her loading card, fetched + decoded on the pick */
   selName.textContent = (selecting && HVAR.lead[id] ? CHARS_ALL.find(c => c.id === HVAR.lead[id]) || rec.def : rec.def).name; /* (1579) a variant shows its HERO's name (+ the hero's name card) */
 }
 

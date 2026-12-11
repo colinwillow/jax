@@ -914,9 +914,21 @@ window.loadArt = function (L) { var on = true; try { on = localStorage.getItem('
     /* (1492, his per-hero LOADING CARDS) the SECOND loader (playLoad sets L.__card = { art, blur }): the picked hero's own dark card (720 x 1279) as the background --
        portrait: COVER, cropped to keep the face (the upper third); landscape: HEIGHT-fit, centred, his blurred copy in the side bands. No palm here, so the
        emblem + its LOADING / bar stack sit where they read without covering the face: portrait = the lower third, centred; landscape = the right-hand band */
-    var CD = L.__card; if (CD) { var cw = 720, ch = 1279, cs, cx2, cy2, box2 = L.querySelector('#emb');
-      if (!wide) { cs = Math.max(W / cw, H / ch); cx2 = (W - cw * cs) / 2; cy2 = Math.min(0, Math.max(H - ch * cs, H * .3 - .3 * ch * cs)); L.style.background = 'url(' + CD.art + ') ' + cx2.toFixed(1) + 'px ' + cy2.toFixed(1) + 'px / ' + (cw * cs).toFixed(1) + 'px ' + (ch * cs).toFixed(1) + 'px no-repeat, #07050d'; }
-      else { cs = H / ch; cx2 = (W - cw * cs) / 2; L.style.background = 'url(' + CD.art + ') ' + cx2.toFixed(1) + 'px 0px / ' + (cw * cs).toFixed(1) + 'px ' + H.toFixed(1) + 'px no-repeat, linear-gradient(rgba(8,5,16,.5), rgba(8,5,16,.5)), url(' + CD.blur + ') center / cover no-repeat, #07050d'; }
+    var CD = L.__card; if (CD) { var cw = 720, ch = 1279, cs, cx2, cy2, box2 = L.querySelector('#emb'), artU = CD.art, blurU = CD.blur, aImg = null;
+      /* (1588) DESKTOP = a wide window without a coarse pointer (a phone in landscape keeps its 1585 layout, the sigil in the right-hand band); a WIDESCREEN card
+         (CD.wide, 1920 x 1080) is used past 1.3 : 1 -- cover-fit, or height-fit over its blur past 1.9 : 1 */
+      var desk = wide && !(window.matchMedia && matchMedia('(pointer: coarse)').matches), WC = wide && W / H > 1.3 && CD.wide ? CD.wide : null;
+      if (WC) { artU = WC.art; blurU = WC.blur || CD.blur; cw = 1920; ch = 1080; }
+      var bg, ax0, aw0; if (!wide) { cs = Math.max(W / cw, H / ch); cx2 = (W - cw * cs) / 2; cy2 = Math.min(0, Math.max(H - ch * cs, H * .3 - .3 * ch * cs)); bg = '#07050d'; }
+      else if (WC && W / H <= 1.9) { cs = Math.max(W / cw, H / ch); cx2 = (W - cw * cs) / 2; cy2 = (H - ch * cs) / 2; bg = 'url(' + blurU + ') center / cover no-repeat, #07050d'; }
+      else { cs = H / ch; cx2 = (W - cw * cs) / 2; cy2 = 0; bg = 'linear-gradient(rgba(8,5,16,.5), rgba(8,5,16,.5)), url(' + blurU + ') center / cover no-repeat, #07050d'; } /* the art CENTRED, height-fitted, its own blur in the sides */
+      /* (1588, his: 'Cyan's card first, then Havoc's') the sharp art is its own layer: the loader opens on THIS hero's blur (playLoad), the art fades in once decoded */
+      var AL = L.__artL; if (!AL) { AL = L.__artL = document.createElement('div'); AL.style.cssText = 'position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .35s ease-out;background-repeat:no-repeat'; L.insertBefore(AL, L.firstChild); }
+      AL.style.backgroundImage = 'url(' + artU + ')'; AL.style.backgroundPosition = cx2.toFixed(1) + 'px ' + cy2.toFixed(1) + 'px'; AL.style.backgroundSize = (cw * cs).toFixed(1) + 'px ' + (ch * cs).toFixed(1) + 'px';
+      if (wide) L.style.background = bg; else L.style.background = 'url(' + blurU + ') ' + cx2.toFixed(1) + 'px ' + cy2.toFixed(1) + 'px / ' + (cw * cs).toFixed(1) + 'px ' + (ch * cs).toFixed(1) + 'px no-repeat, #07050d';
+      if (AL.__u !== artU) { AL.__u = artU; AL.style.opacity = 0; var pre = L.__cardPre && L.__cardPre[artU], show = function () { if (AL.__u === artU) AL.style.opacity = 1; };
+        if (pre && pre.ok) { AL.style.transition = 'none'; show(); void AL.offsetWidth; AL.style.transition = 'opacity .35s ease-out'; } else { var im = pre ? pre.im : new Image(); if (!pre) im.src = artU; (im.decode ? im.decode() : Promise.resolve()).then(show, show); } }
+      ax0 = cx2; aw0 = cw * cs;
       /* (1585, his: 'why is it so low on the second one?') the card used the OLD stack (sigil + LOADING frame together, the sigil's bottom on the frame's top lines).
          Now as on the title: the SAME sigil size as the title screen at this size, the frame dropped to the title's bottom line, and the sigil ON the card's anchor
          (CD.anchor = { sx, sy }: a fraction of the card image, 10 PLOAD.anchor) or, with none, centred just above the frame -- never closer than 3 % of the screen
@@ -930,8 +942,10 @@ window.loadArt = function (L) { var on = true; try { on = localStorage.getItem('
         if (!wide) { ts = Math.max(W / IW, H / IH); tw = Math.min(W * .98, Math.max(260, IW * ts * .62 / .3)); }
         else if (WIDE) { ts = H / WIDE.IH; tpy = WIDE.PY * WIDE.IH * ts; tw = Math.min(W * .98, Math.max(230, WIDE.IW * ts * WIDE.hand / .38)); tw = Math.max(200, Math.min(tw, (H - tpy - 6) / .525)); }
         else { ts = H / IH * 1.12; tw = Math.min(W * .98, Math.max(230, IW * ts * .62 / .38)); } /* = the title's emblem width on this screen */
-        var A = CD.anchor, ax = A ? cx2 + A.sx * cw * cs : W / 2, ay = A ? (wide ? 0 : cy2) + A.sy * ch * cs : null;
-        if (wide && !A) { var band2 = (W - cw * cs) / 2; ax = Math.max(W - band2 / 2, W - tw / 2 - 6); } /* landscape, no anchor: the right-hand band (clear of the face) */
+        var A = WC ? WC.anchor : CD.anchor, ax = A ? cx2 + A.sx * cw * cs : W / 2, ay = A ? cy2 + A.sy * ch * cs : null;
+        if (wide && !A && !desk && !WC) { var band2 = (W - cw * cs) / 2; ax = Math.max(W - band2 / 2, W - tw / 2 - 6); } /* PHONE landscape, no anchor: the right-hand band (clear of the face) */
+        if (desk && !A) ax = ax0 + aw0 / 2; /* (1588) DESKTOP: the sigil + frame centred ON the art, not the window's edge band */
+        { var lb = L.querySelector('#lbar'); if (lb) { if (desk) { lb.style.right = 'auto'; lb.style.transform = 'none'; lb.style.left = (ax - lb.offsetWidth / 2).toFixed(1) + 'px'; } else { lb.style.left = lb.style.right = lb.style.transform = ''; } } } /* its caption (ENTERING THE CITY) under the frame, not in the window's corner */
         ax = Math.max(tw * .5 + 4, Math.min(W - tw * .5 - 4, ax));
         var sbU = E2 && E2.sigilBot ? E2.sigilBot() : 270, sigOff = (sbU - 175) / 1000 * tw, gap = H * .03, sb2 = 0; try { var pr2 = L.__sp || (L.__sp = (function () { var d = document.createElement('div'); d.style.cssText = 'position:absolute;left:0;bottom:0;width:1px;height:env(safe-area-inset-bottom);pointer-events:none;visibility:hidden'; L.appendChild(d); return d; })()); sb2 = pr2.offsetHeight || 0; } catch (e) {}
         var place = function (ry) { box2.style.width = tw.toFixed(1) + 'px'; box2.style.left = (ax - tw * .5).toFixed(1) + 'px'; box2.style.top = (ry - tw * .175).toFixed(1) + 'px'; box2.style.bottom = 'auto'; box2.style.transform = 'none'; };
