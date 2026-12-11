@@ -508,11 +508,34 @@ setTimeout(() => { if (!ARN.on || typeof perfRow !== 'function') return; const b
   if (typeof perfStep === 'function') { perfStep('WALL RIDE: ENTER SPEED (m/s; run 6.8)', () => RIDE.enter, v => { RIDE.enter = v; }, .5, 4, 14, v => (+v).toFixed(1));
     perfStep('WALL RIDE: FALL-OFF SPEED', () => RIDE.min, v => { RIDE.min = v; }, .5, 1, 10, v => (+v).toFixed(1));
     perfStep('WALL RIDE: GRAVITY ON THE WALL', () => RIDE.g, v => { RIDE.g = v; }, 1, 2, 28, v => (+v).toFixed(0)); } }, 0);
+// ================================================================ BALL CAM (Colin, Dec 11: "like Rocket League", ROBITS' _ballCam). ON = the camera stays behind her but
+// turns to keep the BALL in view: the view's yaw (camYaw: the same heading the stick moves her in, as ROBITS syncs its CAM.yaw) is steered onto the line from her to
+// the ball, and the look point lifts / leans toward the ball so a high ball stays framed with her. OFF = the normal camera. One factor (BCAM.k, eased .25 s) blends
+// both ways, so a tap mid-match is a clean swing, not a cut. It is the LAST layer on the one camera rig (10: the look point just before its lookAt; the yaw before
+// next frame's camF), not a second camera. Arena only, its own button by the arena HUD (top centre). Saved (jax.ballcam).
+var BCAM = { on: (() => { try { return localStorage.getItem('jax.ballcam') === '1'; } catch (e) { return false; } })(), k: 0, rate: 7, yawRate: 6, lean: .42, look: new THREE.Vector3(), btn: null };
+function bcamLook(L, P, dt) { if (!ARN || !ARN.on || !ARN.built || selecting) { BCAM.k = 0; return; }
+  BCAM.k = damp(BCAM.k, BCAM.on && ARN.goalT <= 0 ? 1 : 0, BCAM.rate, dt); if (BCAM.k < .002) { BCAM.k = BCAM.on ? BCAM.k : 0; if (!BCAM.on) return; }
+  const b = ARN.pos, dx = b.x - P.pos.x, dz = b.z - P.pos.z, h = Math.hypot(dx, dz);
+  // the yaw: onto her -> ball (not when the ball is right on top of her: no spinning)
+  if (h > 2.5) { const want = Math.atan2(dx, dz); let d = want - camYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); camYaw += d * Math.min(1, BCAM.yawRate * dt) * BCAM.k; }
+  // the look: from her head toward the ball, its height weighted in (a ball overhead lifts the view)
+  const hy = P.pos.y + 1.4, t = _bArS.set(P.pos.x + dx * BCAM.lean, hy + Math.max(-1, (b.y - hy)) * .6, P.pos.z + dz * BCAM.lean);
+  if (BCAM.look.lengthSq() === 0) BCAM.look.copy(t); BCAM.look.x = damp(BCAM.look.x, t.x, 10, dt); BCAM.look.y = damp(BCAM.look.y, t.y, 10, dt); BCAM.look.z = damp(BCAM.look.z, t.z, 10, dt);
+  L.lerp(BCAM.look, BCAM.k); }
+function bcamSet(on) { BCAM.on = on; try { localStorage.setItem('jax.ballcam', on ? '1' : '0'); } catch (e) {} if (BCAM.btn) { BCAM.btn.textContent = on ? 'BALL CAM' : 'NORMAL CAM'; BCAM.btn.classList.toggle('on', on); } }
+setTimeout(() => { if (!ARN.on) return; const b = document.createElement('button'); b.id = 'ballcam'; BCAM.btn = b;
+  const st = document.createElement('style'); st.textContent = `#ballcam{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 46px);transform:translateX(-50%);z-index:30;font:800 11px/1 system-ui,sans-serif;letter-spacing:.12em;
+    padding:8px 14px;border-radius:14px;border:1.5px solid rgba(95,240,255,.55);background:rgba(14,10,26,.72);color:#bfefff;pointer-events:auto;touch-action:none}
+    #ballcam.on{border-color:#ff5ac0;color:#fff;background:rgba(60,12,48,.8);box-shadow:0 0 0 1px rgba(255,90,192,.35)}`; document.head.appendChild(st);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); bcamSet(!BCAM.on); }); ['pointerup', 'touchstart', 'touchend', 'click'].forEach(ev => b.addEventListener(ev, e => e.stopPropagation()));
+  document.body.appendChild(b); bcamSet(BCAM.on);
+  setInterval(() => { b.style.display = selecting ? 'none' : ''; }, 300); }, 0);
 // ---- debug + perf
 setTimeout(() => { if (window.JAX) window.JAX.arena = { ARN, goal: s => arnGoal(s), goals: () => ARN.GOALS, goalIn: arnGoalIn, kick: (x, y, z) => arnKick(new THREE.Vector3(x, y, z), true), blast: (x, y, z, R = 3) => arnBlast(new THREE.Vector3(x, y, z), R, 1),
   place: (x, y, z, vx = 0, vy = 0, vz = 0) => { ARN.pos.set(x, y, z); ARN.prev.copy(ARN.pos); ARN.vel.set(vx, vy, vz); ARN.goalT = 0; if (ARN.ball) ARN.ball.visible = true; },
   rocket: (x, y, z, dx, dy, dz) => fireRocket(new THREE.Vector3(x, y, z), new THREE.Vector3(dx, dy, dz).normalize()),
-  brk: (x, z, r = 3) => abkBreak(new THREE.Vector3(ARN.c.x + x, 0, ARN.c.z + z), r), cube: S => abkResize(S), sim: (n = 120, dt = 1 / 60) => { const tr = []; for (let i = 0; i < n; i++) { arnTick(dt); tr.push([+(ARN.pos.x - ARN.c.x).toFixed(2), +ARN.pos.y.toFixed(2), +(ARN.pos.z - ARN.c.z).toFixed(2), +ARN.vel.length().toFixed(1), ARN.score.join(':')]); } return tr; }, abk: ABK, stat: () => ({ holes: ABK.holes, broke: ABK.broke, rebuilt: ABK.rebuilt, draws: ARN.draws, tris: Math.round(ARN.tris), hits: ARN.hits, score: ARN.score.join(':'), ball: ARN.pos.toArray().map(q => +q.toFixed(2)), v: +ARN.vel.length().toFixed(2) }) }; }, 0);
+  brk: (x, z, r = 3) => abkBreak(new THREE.Vector3(ARN.c.x + x, 0, ARN.c.z + z), r), cube: S => abkResize(S), bcam: on => bcamSet(on), sim: (n = 120, dt = 1 / 60) => { const tr = []; for (let i = 0; i < n; i++) { arnTick(dt); tr.push([+(ARN.pos.x - ARN.c.x).toFixed(2), +ARN.pos.y.toFixed(2), +(ARN.pos.z - ARN.c.z).toFixed(2), +ARN.vel.length().toFixed(1), ARN.score.join(':')]); } return tr; }, abk: ABK, stat: () => ({ holes: ABK.holes, broke: ABK.broke, rebuilt: ABK.rebuilt, draws: ARN.draws, tris: Math.round(ARN.tris), hits: ARN.hits, score: ARN.score.join(':'), ball: ARN.pos.toArray().map(q => +q.toFixed(2)), v: +ARN.vel.length().toFixed(2) }) }; }, 0);
 
 // AIM AT BALL (his, in the arena: "your gun doesn't target the ball ... there's no auto aim up and down"): the ball joins the AIM TARGET REGISTRY (09
 // aimRegister) as a tier-2 OBJECTIVE -- never an enemy (no kill count, never over a real enemy, no dual split) -- at the full assist range (opt.far: the
