@@ -157,3 +157,28 @@ function bladesTick(dt) { const on = bladesOn(); const el = bmeterEl(); el.style
 setTimeout(() => { if (typeof ARN === 'undefined' || !ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'ARENA BLADES: ' + (BLADES.want ? 'ON (rollergirl skating + boost; right stick held down = BOOST)' : 'OFF (running)'); lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BLADES.want = !BLADES.want; if (!BLADES.want && player.sk) bladeOff(player); try { localStorage.setItem('jax.arenablades', BLADES.want ? '1' : '0'); } catch (er) {} lb(); }); perfRow('PLAYER & MOVES', b);
   if (window.JAX) window.JAX.blades = { BLADES, BOOST2, P: () => player.sk, fuel: f => { BOOST2.fuel = f; }, clips: () => Object.keys(act).filter(k => k.startsWith('sk_')) }; }, 0);
+
+// ---------------------------------------------------------------- THE SKATES ON HER FEET (every hero, no per-rig work): an inline skate -- a charcoal frame under the sole,
+// a cyan rail line, four pink wheels in a row -- placed each frame from her own FOOT + TOE bones (after the clips, beside the head lamps): along the foot, under
+// the sole, square to her body's up (the tilt on a wall). One instanced mesh (2 instances), built + compiled once; shown only while she is on blades.
+const SKF = { mesh: null, bones: null, model: null, U: new THREE.Vector3(), A: new THREE.Vector3(), T: new THREE.Vector3(), F: new THREE.Vector3(), R: new THREE.Vector3(), C: new THREE.Vector3(), M: new THREE.Matrix4() };
+function skfBuild() { const parts = [], col = (g, c) => { const n = g.attributes.position.count, a = new Float32Array(n * 3), k = new THREE.Color(c); for (let i = 0; i < n; i++) a.set([k.r, k.g, k.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.deleteAttribute('uv'); return g; };
+  parts.push(col(new THREE.BoxGeometry(.07, .03, .27).translate(0, -.012, 0), 0x24202c));          /* the boot plate */
+  parts.push(col(new THREE.BoxGeometry(.03, .05, .25).translate(0, -.05, 0), 0x1a1820));            /* the frame */
+  parts.push(col(new THREE.BoxGeometry(.034, .008, .22).translate(0, -.03, 0), 0x40e8ff));          /* the cyan rail line */
+  for (let i = 0; i < 4; i++) parts.push(col(new THREE.CylinderGeometry(.036, .036, .024, 12).rotateZ(Math.PI / 2).translate(0, -.082, -.09 + i * .06), 0xc8f6ff));   /* the wheels (pale cyan: they read against pink boots) */
+  const g = mergeGeometries(parts); parts.forEach(p => p.dispose());
+  const m = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .45, metalness: .3, emissive: 0x000000 }), 2);
+  m.frustumCulled = false; m.castShadow = true; m.userData.noLook = true; m.visible = false; scene.add(m); SKF.mesh = m; try { renderer.compile(m, camera, scene); } catch (e) {} }
+function skateFeet(dt) { const on = !!(player && player.sk && model && !selecting); if (!on) { if (SKF.mesh) SKF.mesh.visible = false; return; } if (!SKF.mesh) skfBuild();
+  if (SKF.model !== model) { SKF.model = model; const f = re => { let b = null; model.traverse(o => { if (!b && o.isBone && re.test(o.name)) b = o; }); return b; };
+    SKF.bones = [[f(/LeftFoot$/), f(/LeftToeBase$/)], [f(/RightFoot$/), f(/RightToeBase$/)]]; }
+  if (!SKF.bones.every(([a, t]) => a && t)) { SKF.mesh.visible = false; return; }
+  if (typeof RIDE !== 'undefined' && RIDE.tilted) root.updateMatrixWorld(true); else model.updateMatrixWorld(true);
+  SKF.U.set(0, 1, 0); if (typeof RIDE !== 'undefined' && RIDE.tq) SKF.U.applyQuaternion(RIDE.tq);   /* her body's up (the wall tilt) */
+  SKF.bones.forEach(([a, t], i) => { a.getWorldPosition(SKF.A); t.getWorldPosition(SKF.T);
+    SKF.F.subVectors(SKF.T, SKF.A); const L = SKF.F.length(); SKF.F.addScaledVector(SKF.U, -SKF.F.dot(SKF.U)); if (SKF.F.lengthSq() < 1e-6) SKF.F.set(Math.sin(player.yaw), 0, Math.cos(player.yaw)); SKF.F.normalize();
+    SKF.R.crossVectors(SKF.U, SKF.F).normalize(); const sole = SKF.T.dot(SKF.U) - .045;   /* the toe bone sits ~4.5 cm over the sole */
+    SKF.C.copy(SKF.A).addScaledVector(SKF.F, L * .32); SKF.C.addScaledVector(SKF.U, sole - SKF.C.dot(SKF.U));
+    SKF.M.makeBasis(SKF.R, SKF.U, SKF.F).setPosition(SKF.C); SKF.mesh.setMatrixAt(i, SKF.M); });
+  SKF.mesh.instanceMatrix.needsUpdate = true; SKF.mesh.visible = true; }

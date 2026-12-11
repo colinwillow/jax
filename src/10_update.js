@@ -367,7 +367,7 @@ function update(dt) {
 
   // drive the model
   gravPoseIn(); // (build 240) off the flat world: her body is posed in her own frame (00b)
-  root.position.copy(P.pos); try { root.position.y += surfLift(P, dt); } catch (e) {} /* (05, 1403) her feet on the drawn sidewalk (no collider under it) */
+  root.position.copy(P.pos); try { root.position.y += surfLift(P, dt); } catch (e) {} if (P.sk) root.position.y += .115; /* (05z) on blades: her soles ride the skates' height (her root sits inside the tilt: on a wall this lifts off the wall) */ /* (05, 1403) her feet on the drawn sidewalk (no collider under it) */
   if (!(P.kd && P.kd.ph === 'fly')) brIdle(); else if (brTick(P, dt)) { /* (1133) BLAST RECOVER: mashed out of the launch -- the flip takes over */ }
   if (P.kd) {
     const K = P.kd; K.t += dt;
@@ -471,7 +471,7 @@ function update(dt) {
     }
     { launcher.getWorldQuaternion(_wq); P.tubeEl = gunElv(_a.set(0, 0, 1).applyQuaternion(_wq)); } /* (862) signed in her plane: no fold past vertical (09 gunElv) */ /* (build 509) the barrel as placed: tubeArmAim's feedback next frame */
     if (launcher.visible && P.holdUp && !P.posedRpg) rpgHold(gravVis(right.clone()), gravVis(new THREE.Vector3(fx, 0, fz)));
-    pistolDraw(gravVis(right.clone()), gravVis(new THREE.Vector3(fx, 0, fz))); longGunUpdate(); if ((isPis() && weapon() !== 'dual') || isLong()) { const ge = gunEls(); P.gunEl = ge.length ? ge[0] : null; } /* (612) the barrel as drawn: gunArmAim's feedback */ flourishTick(dt); celeApply(dt) /* (12c) the kill celebration on the guns */; slingTick(dt) /* (12d) the slingshot: arms + band */; /* (09) the swap flourish, on the weapon's bone */ gunCatchArm(); /* (build 363) the equip catch pose (05g) */ gunLights(dt); headLamps(dt);
+    pistolDraw(gravVis(right.clone()), gravVis(new THREE.Vector3(fx, 0, fz))); longGunUpdate(); if ((isPis() && weapon() !== 'dual') || isLong()) { const ge = gunEls(); P.gunEl = ge.length ? ge[0] : null; } /* (612) the barrel as drawn: gunArmAim's feedback */ flourishTick(dt); celeApply(dt) /* (12c) the kill celebration on the guns */; slingTick(dt) /* (12d) the slingshot: arms + band */; /* (09) the swap flourish, on the weapon's bone */ gunCatchArm(); /* (build 363) the equip catch pose (05g) */ gunLights(dt); headLamps(dt); if (typeof skateFeet === 'function') skateFeet(dt); /* (05z) the skates on her feet, from her foot bones */
   } else { launcher.visible = false; pick.visible = false; swordGlow(dt); }
   try { gripCurl(dt, false); } catch (e) { if (!GRIP.err) { GRIP.err = 1; console.warn('finger grip', e); } } try { if (!selecting) geFingers(); } catch (e) {} /* (09i GRIP EDITOR) the fingers */ /* (09, his 864) the FINGER GRIP: after every arm / hand / gun placement of the frame */
 
