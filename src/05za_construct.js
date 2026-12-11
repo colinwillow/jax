@@ -173,10 +173,10 @@ function conBeam(c, R) { const cyl = new THREE.CylinderGeometry(1.0, 1.0, 26, 24
     parts.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 160, .05, 5, false)); }
   for (const g of parts) { const n = g.attributes.position.count, k = new Float32Array(n).fill(g === cyl ? 0 : 1); g.setAttribute('aK', new THREE.BufferAttribute(k, 1)); g.deleteAttribute('uv'); }
   const g = mergeGeometries(parts.map(p => p.index ? p.toNonIndexed() : p)); parts.forEach(p => p.dispose()); g.translate(c.x, 0, c.z);
-  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { uT: CONU.uT }, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { uT: CONU.uT, uBC: { value: new THREE.Color(0x3fe8ff).convertSRGBToLinear() } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
     vertexShader: 'attribute float aK; varying float vK; varying vec3 vN, vV; varying float vY; void main() { vK = aK; vY = position.y; vec4 mv = modelViewMatrix * vec4(position, 1.); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
-    fragmentShader: `uniform float uT; varying float vK; varying vec3 vN, vV; varying float vY;
-      void main() { vec3 cy = vec3(.08, .82, 1.);   /* (1605) ALPHA-blended, not additive: over the white room additive light reads white -- now the body is CYAN, the core near-white */
+    fragmentShader: `uniform float uT; uniform vec3 uBC; varying float vK; varying vec3 vN, vV; varying float vY;
+      void main() { vec3 cy = uBC;   /* (1605) ALPHA-blended, not additive: over the white room additive light reads white -- now the body is CYAN, the core near-white */
         if (vK > .5) { float p = .75 + .25 * sin(vY * 3. - uT * 5.); gl_FragColor = vec4(mix(cy, vec3(.75, 1., 1.), .25 * p), .95); return; }
         float f = abs(dot(normalize(vN), normalize(vV))), st = .8 + .2 * sin(vY * 1.7 - uT * 4.) * sin(vY * .6 + uT * 1.3);
         float fade = smoothstep(6.5, 7.4, vY) * (1. - smoothstep(24., 33., vY)), core = smoothstep(.82, .98, f);
@@ -291,7 +291,7 @@ function conPadTick(dt) { const P = player;
   const lz = P.pos.z - CON.gateF.z, lx = P.pos.x - CON.gateF.x, ly = P.pos.y + .9 - CONGATE.cy, pz = CON.prevGz; CON.prevGz = lz;
   if (D && G.open > .6 && pz !== undefined && pz > 0 && lz <= 0 && Math.hypot(lx, ly) < CONGATE.ri - .7) conGo(D, CON.gateC); }
 function conArm(id) { if (CON.arm === id) return; CON.arm = id; if (CON.gateGo) { CON.gateGo.lock = 0; } try { sfxSet('imp_metal', .45, 1.5, 1.7); sfxSet('whoosh', .2, 1.6, 1.8); } catch (e) {}
-  const p = CON.pads.find(q => q.D.id === id); if (p && !p.warm) conPrewarm(p); }
+  const p = CON.pads.find(q => q.D.id === id); if (p && !p.warm) conPrewarm(p); if (p) { CONP.look = p; CONP.lookT = 1.6; CONP.talk = Math.max(CONP.talk, .9); } }
 // PRE-WARM (on the step, not on the gate): the place's programs compiled + its data uploaded while she walks to the gate -- a few objects a frame
 //   story: the city's own resident pieces (the hub slice, the statics, the streets: hidden in the Construct) get their look / GI patches + compile, hidden;
 //   arena: the stadium is BUILT now (its group + colliders, far off at its own spot, compiled by arnBuild) -- the gate only has to switch it on.
@@ -307,12 +307,68 @@ function conWarmTick() { const W = CON.warmQ; if (!W || W.done) return; const t0
 function conArrive(id) { const P = player;
   if (id === 'arena') { try { if (!ARN.built) arnBuild(); ARN.on = true; if (ARN.g) ARN.g.visible = true; if (typeof arnBoot === 'function') arnBoot(); } /* the same set-up as booting ?sb=arena: its perf rows, the BALL CAM button, the skates (05y arnBoot) */ catch (e) { console.warn('construct arena', e); } P.pos.set(ARN.c.x - 12, .2, ARN.c.z); P.vel.set(0, 0, 0); camYaw = P.yaw = Math.PI / 2; return; }
   P.pos.set(SLICE.spawn[0], SLICE.spawn[1] || 0, SLICE.spawn[2]); P.vel.set(0, 0, 0); camYaw = P.yaw = 0; }
+// ================================================================ THE PRESENCE + THE CALL ZONE (Colin, Dec 11: the centerpiece "walkable: stepping onto
+// different parts of it activates different things and the centerpiece transforms to show them -- like the Power Rangers command centre AI, a presence that
+// reacts"). THE PRESENCE: a holographic MASK of cubes (a brow, two eye slits, a bar mouth, a crest) floating in the beam over the dais. It always turns to
+// face her; its eyes come up as she nears; when she steps on a pad it glances at that pad and speaks a beat. THE CALL PLATE (the walk-on zone at the hub's
+// foot, between the pads): stepping on it CALLS it -- it descends toward her eye line and speaks (the mouth bars + soft beeps), the RING tilts down toward
+// her, the BEAM warms to magenta, a hologram steps aside while it talks. One holo draw (its own small shader), the plate one more.
+const CONP = { y0: 12.6, yCall: 9.4, yHolo: 14.2, near: 18, talk: 0, look: null, lookT: 0, call: 0, eye: .3, mouth: 0, tilt: 0, yaw: 0, beeps: 0 };
+function conPresenceGeo() { const L = [], add = (w, h, d, x, y, z, r, rz = 0, m = 0) => { const g = new THREE.BoxGeometry(w, h, d).toNonIndexed(); g.deleteAttribute('uv'); if (rz) g.rotateZ(rz); g.translate(x, y, z);
+    const n = g.attributes.position.count; g.setAttribute('aR', new THREE.BufferAttribute(new Float32Array(n).fill(r), 1)); g.setAttribute('aM', new THREE.BufferAttribute(new Float32Array(n).fill(m), 1)); L.push(g); };
+  for (let i = 0; i < 26; i++) { const a = i * Math.PI * 2 / 26, x = 1.55 * Math.sin(a), y = 1.95 * Math.cos(a) - .1; add(.34, .34, .34, x, y, -.12 * Math.abs(Math.cos(a)), 0); }   /* the face's outline */
+  for (const sd of [-1, 1]) { add(1.05, .15, .2, sd * .55, .62, .1, 0, sd * -.2); add(.72, .17, .16, sd * .55, .28, .12, 1); add(.4, .5, .12, sd * 1.05, -.35, .02, 0, sd * .25); }   /* brow, EYES, cheek plates */
+  add(.14, .5, .14, 0, .08, .14, 0); for (let k = 0; k < 5; k++) add(.13, .28, .14, (k - 2) * .22, -.78, .12, 2, 0, k);   /* the nose bridge, the MOUTH bars */
+  for (let k = -1; k <= 1; k++) add(.18, .7 - Math.abs(k) * .2, .18, k * .42, 2.2 - Math.abs(k) * .15, -.1, 0, k * -.25);   /* the crest */
+  const g = mergeGeometries(L); L.forEach(q => q.dispose()); return g; }
+function conPresenceBuild(G) { const m = new THREE.Mesh(conPresenceGeo(), new THREE.ShaderMaterial({ uniforms: { uT: CONU.uT, uEye: { value: .3 }, uMouth: { value: 0 }, uCol: { value: new THREE.Color(0x3fe8ff).convertSRGBToLinear() }, uA: { value: .85 } },
+    transparent: true, depthWrite: false, toneMapped: false,
+    vertexShader: `attribute float aR, aM; uniform float uT, uMouth; varying float vR, vY; varying vec3 vN, vV;
+      void main() { vec3 p = position; if (aR > 1.5) p.y = -.78 + (p.y + .78) * (1. + uMouth * 2.4 * abs(sin(uT * 11. + aM * 1.7)));   /* the mouth bars speak */
+        vR = aR; vY = p.y; vec4 mv = modelViewMatrix * vec4(p, 1.); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform float uT, uEye, uMouth, uA; uniform vec3 uCol; varying float vR, vY; varying vec3 vN, vV;
+      void main() { float fr = pow(1. - abs(dot(normalize(vN), normalize(vV))), 2.), scan = .75 + .25 * step(.5, fract(vY * 7. - uT * 1.3)), flick = .94 + .06 * sin(uT * 31.);
+        float k = vR < .5 ? .75 : vR < 1.5 ? .35 + 1.6 * uEye : .8 + .8 * uMouth;
+        gl_FragColor = vec4(uCol * k * (.65 + .6 * fr) * scan * flick + vec3(.8, 1., 1.) * step(.5, vR) * step(vR, 1.5) * uEye * .5, (.55 + .4 * fr) * scan * uA); }` }));
+  m.position.set(CON.c.x, CONP.y0, CON.c.z); m.frustumCulled = false; m.renderOrder = 6; G.add(m); CON.pres = m;
+  // the CALL plate: a socket ring (pink) + a plate that sinks (the hub's front foot, between the pads)
+  const x = CON.c.x, z = CON.c.z + 10.4 * CON.s, PL = [], col = CONC.pink;
+  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, Fi = { x: x + 1.4 * Math.sin(a), z: z + 1.4 * Math.cos(a), ry: a }; conBlk(CON.callL, Fi, 1.14, .24, .44, 0, .12, 0, CONC.white, { ch: .05 }); conGlow(CON.callL, Fi, 1.08, .05, .05, 0, .25, -.2, col, 1.5); }
+  conBlk(PL, { x: 0, z: 0, ry: 0 }, 2.0, .16, 2.0, 0, 0, 0, CONC.white, { ch: .06 }); conGlow(PL, { x: 0, z: 0, ry: 0 }, 2.02, .04, 2.02, 0, -.05, 0, col, 1.2);
+  for (const sd of [-1, 1]) conGlow(PL, { x: 0, z: 0, ry: 0 }, .7, .04, .12, sd * .3, .085, .25, col, 1.6, { ry: sd * .5 });   /* a chevron pointing at the hub */
+  const plate = new THREE.Mesh(conMerge(PL), conMat(CONP.gk = { value: 2.2 })); plate.position.set(x, .1, z); plate.frustumCulled = false; G.add(plate);
+  CONP.plate = { m: plate, x, z, down: 0, box: { x, z, c: 1, s: 0, hx: 1.0, hz: 1.0, y0: 0, y1: .18 } }; CON.boxes.push(CONP.plate.box); }
+// each frame (in the hall): where it looks, how high it floats, the call, the ring's tilt, the beam's warmth
+const _cpW = new THREE.Color(0x3fe8ff).convertSRGBToLinear(), _cpM = new THREE.Color(0xff4fd2).convertSRGBToLinear();
+function conPresenceTick(dt) { const P = player, M = CON.pres, U = M.material.uniforms, Pl = CONP.plate, c = CON.c; if (!M) return;
+  const dx = P.pos.x - c.x, dz = P.pos.z - c.z, d = Math.hypot(dx, dz);
+  // the call plate under her
+  const onCall = Math.hypot(P.pos.x - Pl.x, P.pos.z - Pl.z) < 1.05 && P.pos.y < .5 && P.grounded;
+  if (onCall && CONP.call <= 0) { CONP.talk = 2.6; CONP.beeps = 0; try { sfxSet('imp_metal', .4, 1.2, 1.35); } catch (e) {} }
+  CONP.call = onCall ? Math.min(1, CONP.call + dt * 1.6) : Math.max(0, CONP.call - dt * .9);
+  Pl.down += ((onCall ? 1 : 0) - Pl.down) * Math.min(1, dt * 12); Pl.m.position.y = .1 - .08 * Pl.down; Pl.box.y1 = .18 - .08 * Pl.down; CONP.gk.value = 2.2 + 3.8 * Pl.down;
+  // speaking: the mouth bars + soft beeps (a talk beat)
+  if (CONP.talk > 0) { CONP.talk -= dt; CONP.beeps -= dt; if (CONP.beeps <= 0 && CONP.talk > .3) { CONP.beeps = .14 + Math.random() * .12; try { if (typeof sfxBeep === 'function') sfxBeep(520 + Math.random() * 380, .05); } catch (e) {} } }
+  CONP.mouth += ((CONP.talk > 0 ? 1 : 0) - CONP.mouth) * Math.min(1, dt * 10); U.uMouth.value = CONP.mouth;
+  // where it looks: a pad she just pressed (a beat), else her once she is near, else a slow scan
+  if (CONP.lookT > 0) CONP.lookT -= dt;
+  let ty; if (CONP.lookT > 0 && CONP.look) ty = Math.atan2(CONP.look.x - c.x, CONP.look.z - c.z); else if (d < CONP.near + 10) ty = Math.atan2(dx, dz); else ty = Math.sin(CON.t * .2) * .8;
+  let dy = ty - CONP.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); CONP.yaw += dy * Math.min(1, dt * 2.5); M.rotation.y = CONP.yaw;
+  const near = Math.min(1, Math.max(0, (CONP.near + 8 - d) / 10)); CONP.eye += ((.3 + .5 * near + .8 * CONP.call) - CONP.eye) * Math.min(1, dt * 4); U.uEye.value = CONP.eye;
+  // how high: low when called, high while a hologram shows, else its rest; it leans toward her when called
+  const holo = !!CON.arm && CONP.call < .05, yT = CONP.call > .05 ? CONP.y0 + (CONP.yCall - CONP.y0) * CONP.call : holo ? CONP.yHolo : CONP.y0;
+  M.position.y += (yT + Math.sin(CON.t * 1.1) * .12 - M.position.y) * Math.min(1, dt * 2.2); M.rotation.x = -.22 * CONP.call; M.scale.setScalar(1 + .15 * CONP.call);
+  U.uCol.value.copy(_cpW).lerp(_cpM, CONP.call * .7);
+  // THE TRANSFORM: the ring tilts down toward her (its ride paused while tilted), the beam warms
+  CONP.tilt += (CONP.call * .26 - CONP.tilt) * Math.min(1, dt * 1.8); const ta = Math.atan2(dx, dz);
+  CON.ring.rotation.set(CONP.tilt * Math.cos(ta), CON.ringA, -CONP.tilt * Math.sin(ta), 'YXZ'); if (CON.ringMir) CON.ringMir.rotation.copy(CON.ring.rotation);
+  if (CON.beamM.material.uniforms.uBC) CON.beamM.material.uniforms.uBC.value.copy(_cpW).lerp(_cpM, CONP.call); }
 // ---- THE BUILD
 function conBuild() { if (CON.built) return; CON.built = true; const c = CON.c, R = CON.R, s = CON.s, G = CON.g = new THREE.Group(); G.name = 'the construct'; scene.add(G);
   const rng = conRng(77), L = [], La = [], Lt = [], PL = [], mat = conMat(), arches = [];
   CON.arches = arches;   /* (Dec 11) no bay arches: ONE GATE + the PADS (conGateBuild / conPadsBuild) */
   conTower(Lt, c); conWall(L, c, R); conBlocks(La, c, R, rng);
-  conPadsBuild(G, La, mat);
+  conPadsBuild(G, La, mat); CON.callL = La; conPresenceBuild(G);
   const hall = new THREE.Mesh(conMerge(L), mat), tower = new THREE.Mesh(conMerge(Lt), mat), archM = new THREE.Mesh(conMerge(La), mat);   /* the wall / the hub / the arches + blocks: 3 draws, one program */
   for (const m of [hall, tower, archM]) { m.frustumCulled = false; G.add(m); } CON.hall = hall; CON.tower = tower; CON.archM = archM;
   // the ring
@@ -367,7 +423,7 @@ const CONTOL = .35;
 function conFloor(x, z, y) { if (!CON || !conPhys()) return null; const dx = x - CON.c.x, dz = z - CON.c.z, r = Math.hypot(dx, dz); if (r > CON.R + 9) return null;
   let top = 0; const e = HALF * .5;
   for (const b of CON.boxes) { if (b.y1 > y + CONTOL || b.y1 <= top) continue; const ox = x - b.x, oz = z - b.z, lx = b.c * ox - b.s * oz, lz = b.s * ox + b.c * oz; if (Math.abs(lx) < b.hx + e && Math.abs(lz) < b.hz + e) top = b.y1; }
-  for (const A of CON.ann) { if (A.y > y + CONTOL || A.y <= top || (A.ring && !CON.ride)) continue; if (r >= A.r0 - e && r <= A.r1 + e) top = A.y; }
+  for (const A of CON.ann) { if (A.y > y + CONTOL || A.y <= top || (A.ring && (!CON.ride || CONP.tilt > .02))) continue; if (r >= A.r0 - e && r <= A.r1 + e) top = A.y; }
   return top; }
 function conPush(P) { if (!CON || !conPhys() || P !== player) return; const p = P.pos, v = P.vel, rad = HALF + .02;
   for (const b of CON.boxes) { if (p.y + HEIGHT <= b.y0 || p.y >= b.y1 - CONTOL) continue; const ox = p.x - b.x, oz = p.z - b.z, lx = b.c * ox - b.s * oz, lz = b.s * ox + b.c * oz;
@@ -380,7 +436,7 @@ function conPush(P) { if (!CON || !conPhys() || P !== player) return; const p = 
   if (r > lim) { const nx = dx / r, nz = dz / r, ax = Math.abs(nx) >= Math.abs(nz) ? 'x' : 'z', va = v[ax];
     p.x = CON.c.x + nx * lim; p.z = CON.c.z + nz * lim; const vn = v.x * nx + v.z * nz; if (vn > 0) { v.x -= nx * vn; v.z -= nz * vn; }
     if (CON.wrun && vn > .05 && p.y < 24.5 && typeof wrHit === 'function') try { wrHit(ax, va, P.grounded); } catch (e) {} } }   /* the face hit -> the game's own WALL RUN (07b), on the axis the wall faces most */
-function conMover(dt, P) { if (!conPhys() || selecting || !CON.ride || !CON.spin || !P.grounded) return; const A = CON.ringAnn, dx = P.pos.x - CON.c.x, dz = P.pos.z - CON.c.z, r = Math.hypot(dx, dz);
+function conMover(dt, P) { if (!conPhys() || selecting || !CON.ride || !CON.spin || !P.grounded || CONP.tilt > .02) return; const A = CON.ringAnn, dx = P.pos.x - CON.c.x, dz = P.pos.z - CON.c.z, r = Math.hypot(dx, dz);
   if (Math.abs(P.pos.y - A.y) > .06 || r < A.r0 - .3 || r > A.r1 + .3) return; const a = CON.ringSpin * Math.min(dt, .1), cs = Math.cos(a), sn = Math.sin(a);
   P.pos.x = CON.c.x + cs * dx + sn * dz; P.pos.z = CON.c.z - sn * dx + cs * dz; P.yaw += a; camYaw += a; }
 // HER REFLECTION (MIRROR): each of her meshes drawn again under the flipped group, sharing geometry + material + SKELETON (no second skinning pass on the
@@ -439,6 +495,7 @@ function conTick(dt) { if (!CON || !CON.on || selecting || !model || CON.st === 
   if (!CON.built) { conBuild(); const P = player; P.pos.set(CON.c.x, 0, CON.c.z + 25 * CON.s); P.vel.set(0, 0, 0); camYaw = P.yaw = Math.PI; }
   CON.t += dt; CONU.uT.value = CON.t; const d = Math.min(dt, .1);
   if (CON.spin) { CON.ringA += CON.ringSpin * d; CON.ring.rotation.y = CON.ringA; if (CON.ringMir) CON.ringMir.rotation.y = CON.ringA; }
+  if (CON.st === 'hall') conPresenceTick(d);
   conCubesTick(d); conHerMirror(d); if (CON.st === 'hall') { conPadTick(d); CON.beamM.visible = CON.beam && !CON.arm; } conWarmTick(); if (CON.beamMir) CON.beamMir.visible = CON.beam;
   const P = player; if (CON.st === 'hall' && P.grounded && typeof JET !== 'undefined' && JET.fuel < JET.max) JET.fuel = JET.max;   /* the tank refills on the ground here */ }
 function conStat() { const i = renderer.info, T = o => o ? (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1) : 0;
@@ -461,4 +518,4 @@ setTimeout(() => { if (!CON.on || typeof perfRow !== 'function') return; const s
   btn(() => 'CONSTRUCT EXPOSURE: x' + CON.exp.toFixed(2), () => { const L = [.85, 1, 1.15, 1.3]; CON.exp = L[(L.indexOf(CON.exp) + 1) % L.length] || 1; sv('jax.conExp', CON.exp); });
   btn(() => 'CONSTRUCT NEON: x' + (CONU.uGK.value / 4.6).toFixed(2), () => { const L = [.6, 1, 1.4]; const k = CONU.uGK.value / 4.6; CONU.uGK.value = 4.6 * (L[(L.findIndex(v => Math.abs(v - k) < .01) + 1) % 3]); });
   btn(() => 'CONSTRUCT HALL SIZE: ' + Math.round(CON.R * 2) + ' m (reloads)', () => { sv('jax.conBig', CON.R > 40 ? '0' : '1'); try { navGo(location.href); } catch (e) { location.reload(); } }); }, 0);
-setTimeout(() => { if (window.JAX) window.JAX.construct = { CON, stat: conStat, refl: conRefl, go: id => conGo(CON_DEST.find(D => D.id === (id || 'story')), CON.gateC), arm: id => conArm(id), pads: () => CON.pads.map(p => ({ id: p.D.id, x: p.x - CON.c.x, z: p.z - CON.c.z, down: +p.down.toFixed(2), warm: p.warm && { done: p.warm.done, ms: Math.round(p.warm.ms), total: Math.round(p.warm.total || 0) } })), setYaw: y => { camYaw = y; }, cam: (...a) => { CON.camOv = a.length ? a : null; }, tp: (x, y, z, yaw) => { const P = player; P.pos.set(CON.c.x + x, y, CON.c.z + z); P.vel.set(0, 0, 0); if (yaw !== undefined) camYaw = P.yaw = yaw; } }; }, 0);
+setTimeout(() => { if (window.JAX) window.JAX.construct = { CON, stat: conStat, refl: conRefl, call: () => CONP, go: id => conGo(CON_DEST.find(D => D.id === (id || 'story')), CON.gateC), arm: id => conArm(id), pads: () => CON.pads.map(p => ({ id: p.D.id, x: p.x - CON.c.x, z: p.z - CON.c.z, down: +p.down.toFixed(2), warm: p.warm && { done: p.warm.done, ms: Math.round(p.warm.ms), total: Math.round(p.warm.total || 0) } })), setYaw: y => { camYaw = y; }, cam: (...a) => { CON.camOv = a.length ? a : null; }, tp: (x, y, z, yaw) => { const P = player; P.pos.set(CON.c.x + x, y, CON.c.z + z); P.vel.set(0, 0, 0); if (yaw !== undefined) camYaw = P.yaw = yaw; } }; }, 0);
