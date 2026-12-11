@@ -35,7 +35,7 @@ const CON_BAYS = [
 // a half's arches spread evenly over 40-150 deg from her spawn axis (STORY on her left = +x, MODES on her right)
 function conBayAngles() { const out = []; for (const [half, sd] of [['STORY', 1], ['MODES', -1]]) { const L = CON_BAYS.filter(B => B.half === half), n = L.length, a0 = n > 5 ? 28 : 40, a1 = n > 5 ? 160 : 150;
     L.forEach((B, i) => out.push({ B, phi: sd * (a0 + (i + .5) * (a1 - a0) / n) * Math.PI / 180, half })); } return out; }
-const CONC = { white: 0xf4f3f7, pale: 0xe3e1ea, grey: 0xc9c6d3, plate: 0x3a3646, purple: 0x5a2f63, purple2: 0x47264f, purple3: 0x6e3a78, tan: 0xd9a36a,
+const CONC = { white: 0xf4f3f7, pale: 0xe3e1ea, grey: 0xc9c6d3, plate: 0x3a3646, purple: 0x7d4a8a, purple2: 0x6a3d78, purple3: 0x8d5a99, tan: 0xe6b47e,
   pink: 0xff4fb8, cyan: 0x3fe8ff, mag: 0xff3fd2, TRIM: [0x3fe8ff, 0xffb84a, 0xff3fd2, 0x9b6bff, 0x9fd8ff, 0xffd25a] };
 function conRng(s) { return () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 function conChunkSkip() { return !!(CON && CON.on); }   /* (02) its own dimension: no city chunk generates on this page */
@@ -142,7 +142,7 @@ function conBlocks(L, c, R, rng) { const W = CONC.white, PA = CONC.pale, CY = CO
       if (w > 1.5) conSigil(L, F, x, h * .55, z + d / 2 + .02, Math.min(.8, h * .5), PK, 1.3); } };
   for (const sd of [-1, 1]) { cluster(sd * .33, 25 * s, 1); cluster(sd * .62, 15 * s, 0); cluster(Math.PI + sd * .5, 16 * s, 0); cluster(sd * 2.1, 22 * s, 1); }
   // the HOP ROUTES in three wall gaps (60, 180, 300 deg): floor block -> cubes (rise <= 2 m) -> the 8 m gallery -> cubes -> the 16 m gallery
-  for (const phi of [0, Math.PI]) { const ux = Math.sin(phi), uz = Math.cos(phi), tx = Math.cos(phi), tz = -Math.sin(phi);
+  for (const phi of [.4, Math.PI]) {   /* south: beside her arrival lane, on the STORY side */ const ux = Math.sin(phi), uz = Math.cos(phi), tx = Math.cos(phi), tz = -Math.sin(phi);
     for (const [r, t, top, sz] of [[R - 7, 0, 1.2, 2.2], [R - 6, 2.8, 3.0, 1.6], [R - 5, .4, 5.0, 1.6], [R - 4, -2.4, 7.0, 1.6], [R - 4, 3.0, 10.0, 1.6], [R - 5, 5.5, 12.0, 1.6], [R - 3, 7.6, 14.0, 1.6]]) {
       const F = { x: c.x + ux * r + tx * t, z: c.z + uz * r + tz * t, ry: phi + Math.PI }, h = top < 2 ? top : sz;
       conBlk(L, F, sz, h, sz, 0, top - h / 2, 0, W, { solid: 1, ch: .09 }); conGlow(L, F, sz * .7, .07, .05, 0, top - h + .25, sz / 2 + .01, CY, 1.4); conGlow(L, F, .07, sz * .5, .05, -sz / 2 + .2, top - h / 2, sz / 2 + .01, CY, 1.1); } } }
@@ -249,7 +249,8 @@ function conHideList() { const L = [], t = o => { if (o && o.isObject3D) L.push(
   try { t(SL.group); } catch (e) {} try { t(staticGroup); } catch (e) {}
   for (const o of scene.children) if (o !== CON.g && (o.renderOrder <= -2 || o.renderOrder === 5) && !L.includes(o)) L.push(o);   /* the sky layers (clouds, sky traffic, far rings) + the rain / snow sheets */
   return L; }
-function conLight() { if (!CON.on || !CON.built || selecting) return; if (!CON.hide || CON.hideN !== scene.children.length) { CON.hide = conHideList(); CON.hideN = scene.children.length; } for (const o of CON.hide) o.visible = false;
+function conLight() { if (!CON.on || !CON.built || selecting) return;
+  if (CON.camOv) { const o = CON.camOv; camera.position.set(CON.c.x + o[0], o[1], CON.c.z + o[2]); camera.lookAt(CON.c.x + o[3], o[4], CON.c.z + o[5]); if (o[6]) { camera.fov = o[6]; camera.updateProjectionMatrix(); } camera.updateMatrixWorld(); }   /* the DEBUG photo cam (JAX.construct.cam) */ if (!CON.hide || CON.hideN !== scene.children.length) { CON.hide = conHideList(); CON.hideN = scene.children.length; } for (const o of CON.hide) o.visible = false;
   hemi.color.setHex(0xffffff); hemi.groundColor.setHex(0xd6cfe4); hemi.intensity = 1.55; sun.color.setHex(0xfff5ec); sun.intensity = 1.7; fill.color.setHex(0xe8ecff); fill.intensity = .45;
   scene.background = CON.bg; if (CON.env) { scene.environment = CON.env; scene.environmentIntensity = .85; } scene.fog.color.copy(CON.bg);
   scene.fog.near = CON.fog ? 55 * CON.s : 4000; scene.fog.far = CON.fog ? 210 * CON.s : 5000; KL.exposure = 1.0 * CON.exp; }
@@ -274,7 +275,7 @@ function conMover(dt, P) { if (!CON.on || !CON.built || selecting || !CON.ride |
   P.pos.x = CON.c.x + cs * dx + sn * dz; P.pos.z = CON.c.z - sn * dx + cs * dz; P.yaw += a; camYaw += a; }
 // ---- the tick (10): the build at the first play frame + her spawn, the ring, the cubes, the beam, the tank
 function conTick(dt) { if (!CON || !CON.on || selecting || !model) return;
-  if (!CON.built) { conBuild(); const P = player; P.pos.set(CON.c.x, 0, CON.c.z + 22 * CON.s); P.vel.set(0, 0, 0); camYaw = P.yaw = Math.PI; }
+  if (!CON.built) { conBuild(); const P = player; P.pos.set(CON.c.x, 0, CON.c.z + 25 * CON.s); P.vel.set(0, 0, 0); camYaw = P.yaw = Math.PI; }
   CON.t += dt; CONU.uT.value = CON.t; const d = Math.min(dt, .1);
   if (CON.spin) { CON.ringA += CON.ringSpin * d; CON.ring.rotation.y = CON.ringA; if (CON.ringMir) CON.ringMir.rotation.y = CON.ringA; }
   conCubesTick(d); CON.beamM.visible = CON.beam; if (CON.beamMir) CON.beamMir.visible = CON.beam;
@@ -293,4 +294,4 @@ setTimeout(() => { if (!CON.on || typeof perfRow !== 'function') return; const s
   btn(() => 'CONSTRUCT EXPOSURE: x' + CON.exp.toFixed(2), () => { const L = [.85, 1, 1.15, 1.3]; CON.exp = L[(L.indexOf(CON.exp) + 1) % L.length] || 1; sv('jax.conExp', CON.exp); });
   btn(() => 'CONSTRUCT NEON: x' + (CONU.uGK.value / 3.2).toFixed(2), () => { const L = [.6, 1, 1.4]; const k = CONU.uGK.value / 3.2; CONU.uGK.value = 3.2 * (L[(L.findIndex(v => Math.abs(v - k) < .01) + 1) % 3]); });
   btn(() => 'CONSTRUCT HALL SIZE: ' + Math.round(CON.R * 2) + ' m (reloads)', () => { sv('jax.conBig', CON.R > 40 ? '0' : '1'); try { navGo(location.href); } catch (e) { location.reload(); } }); }, 0);
-setTimeout(() => { if (window.JAX) window.JAX.construct = { CON, stat: conStat, refl: conRefl }; }, 0);
+setTimeout(() => { if (window.JAX) window.JAX.construct = { CON, stat: conStat, refl: conRefl, cam: (...a) => { CON.camOv = a.length ? a : null; }, tp: (x, y, z, yaw) => { const P = player; P.pos.set(CON.c.x + x, y, CON.c.z + z); P.vel.set(0, 0, 0); if (yaw !== undefined) camYaw = P.yaw = yaw; } }; }, 0);
