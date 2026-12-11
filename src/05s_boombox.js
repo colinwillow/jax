@@ -1423,6 +1423,7 @@ setTimeout(() => { if (typeof perfRow !== 'function') return;
   sw('RELOAD BUTTON', () => !HCLR.low ? 'OLD (above the weapon pill)' : HCLR.near ? 'NEAR (beside the bomb, under the gun)' : 'LOW (1351: under the column, clear of the bomb ring)', () => { if (HCLR.low && HCLR.near) HCLR.near = false; else if (HCLR.low) HCLR.low = false; else { HCLR.low = true; HCLR.near = true; } try { localStorage.setItem('jax.arlow', HCLR.low ? '1' : '0'); localStorage.setItem('jax.arnear', HCLR.near ? '1' : '0'); } catch (er) {} try { arPlace(); } catch (er) {} });
   sw('HUD BUTTONS', () => WPAIR.on ? 'PAIRED (cookie-bite: the weapon + a bitten sub-weapon circle + the reload nested; tap the small one = swap)' : 'OLD (the weapon pill)', () => { WPAIR.on = !WPAIR.on; try { localStorage.setItem('jax.wpair', WPAIR.on ? 'paired' : 'old'); } catch (er) {} try { bombPlaced = ''; arPlace(); } catch (er) {} });
   sw('ARENA CAM BUTTON', () => ACAM.on ? 'ONE (the camera button toggles NORMAL / BALL CAM; no extra pill)' : 'PILL (the arena\'s own NORMAL CAM pill)', () => { ACAM.on = !ACAM.on; try { localStorage.setItem('jax.acam', ACAM.on ? '1' : '0'); } catch (er) {} acamApply(); });
+  sw('RELOAD BAR', () => ARSLIM.on ? 'SLIM (half as tall, .8 opacity, same width)' : 'OLD (16 px, solid)', () => { ARSLIM.on = !ARSLIM.on; try { localStorage.setItem('jax.arslim', ARSLIM.on ? '1' : '0'); } catch (er) {} arslimApply(); });
   sw('BOTTOM DOCK', () => HUDL.dock ? 'ON (the core row as flat-bottomed tabs ON the bottom edge)' : 'OFF (round buttons, raised)', () => { HUDL.dock = !HUDL.dock; try { localStorage.setItem('jax.dock', HUDL.dock ? '1' : '0'); } catch (er) {} });
   sw('HUD LAYOUT', () => HUDL.core ? 'CORE BAR (robot / goggles / jet / bike along the bottom; the left side = power-ups)' : 'OLD (1421: one left column)', () => { HUDL.core = !HUDL.core; try { localStorage.setItem('jax.hudl', HUDL.core ? 'CORE' : 'OLD'); } catch (er) {} for (const id of HUDL.ids) { const e = document.getElementById(id); if (e) e.dataset.pz = ''; } if (!HUDL.core && FPSC && FPSC.el) FPSC.el.classList.remove('coremini'); if (!HUDL.core && typeof TRES !== 'undefined' && TRES.el) TRES.el.classList.remove('trshide'); });
   sw('LEFT COLUMN', () => PEZ.one ? 'ONE (every left button in one aligned column, the rail above the vehicles)' : 'TWO (1403: the vehicles beside the rail)', () => { PEZ.one = !PEZ.one; try { localStorage.setItem('jax.lone', PEZ.one ? '1' : '0'); } catch (er) {} for (const id of ['vcbbtn', 'vcbjet', 'bbxbtn', 'gog']) { const e = document.getElementById(id); if (e) e.dataset.pz = ''; } });
@@ -1471,3 +1472,17 @@ function acamApply() { const cam = document.getElementById('cam'); if (!cam) ret
 addEventListener('pointerdown', e => { if (!(ACAM.on && acamArena())) return; const cam = document.getElementById('cam'); if (!cam || !cam.contains(e.target)) return;
   e.preventDefault(); e.stopImmediatePropagation(); if (typeof audio === 'function') audio(); bcamSet(!BCAM.on); acamApply(); }, true);
 setTimeout(() => { acamApply(); setInterval(acamApply, 300); }, 0);
+
+// ================================================================ RELOAD BAR SLIM (Colin, on 1636: "too fat") SLIM (default): the timed reload bar (09h #arBar) keeps its WIDTH
+// (the timing window) and goes half as tall: 16 -> 8 px body, the good zone inside it, the PERFECT zone and the marker scaled to match (still standing proud of
+// the body), the whole bar at .8 opacity. Overridden by stylesheet !important over 09h's inline styles, so 09h's own flashes (PERFECT white, JAM red) still run.
+// The bar was never the touch target (pointer-events none: the tap is R / anywhere), so the touch area is unchanged. OLD = the 16 px solid bar.
+var ARSLIM = { on: (() => { try { return localStorage.getItem('jax.arslim') !== '0'; } catch (e) { return true; } })() };
+{ const st = document.createElement('style'); st.textContent = 'body.arslim #arBar { height: 8px !important; border-width: 1px 2px !important; border-radius: 5px !important; }'
+  + ' body.arslim #arBar > div:nth-child(1) { top: 1px !important; bottom: 1px !important; border-radius: 2px !important; }'
+  + ' body.arslim #arBar > div:nth-child(2) { top: -3px !important; bottom: -3px !important; border-width: 1.5px !important; }'
+  + ' body.arslim #arBar > div:nth-child(3) { top: -6px !important; height: 18px !important; width: 4px !important; }'
+  + ' body.arslim #arBar > div:nth-child(4) { top: 15px !important; }'; document.head.appendChild(st); }
+function arslimApply() { document.body.classList.toggle('arslim', ARSLIM.on); }
+setTimeout(() => { arslimApply(); /* the .8 rides on 09h's own opacity (its lead-in fade .25 -> 1), so the fade still plays */
+  if (typeof arBarDraw === 'function') arBarDraw = (f => function () { const r = f.apply(this, arguments); try { const E = AR.el; if (ARSLIM.on && E && !AR.ui) E.bar.style.opacity = ((parseFloat(E.bar.style.opacity) || 1) * .8).toFixed(2); } catch (e) {} return r; })(arBarDraw); }, 0);

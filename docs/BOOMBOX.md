@@ -398,3 +398,12 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
 - Landscape normally hides #cam (11b: the view lives in SETTINGS). In the arena it stays, placed just right of MUSIC at the same height.
 - Outside the arena nothing changes: top / close / auto. PILL = the old pill back.
 - Gamepad: no pad button cycles the camera today (06 pad map), so there is nothing to mirror.
+
+## RELOAD BAR SLIM (his, on 1636: the reload bar is "too fat")
+- SLIM (default): the timed reload bar (09h #arBar) keeps its exact width (the timing window, 204 px incl. its side borders) and is half as tall: 20 -> 10 px outside.
+  - The body is 8 px with 1 px top/bottom borders.
+  - The good zone sits inside the body. The PERFECT zone (+-3 px) and the marker (18 px, 4 px wide) still stand proud of it.
+- Opacity: the whole bar at .8, applied by multiplying 09h's own opacity in a wrap of arBarDraw, so its lead-in fade still plays.
+- The sizes are stylesheet !important over 09h's inline styles, so its PERFECT / JAM flashes are untouched. No filter.
+- Touch: the bar was never the touch target (pointer-events none: the tap is R / anywhere), so the touch area is unchanged.
+- OLD = the 16 px solid bar.
