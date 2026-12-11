@@ -17,13 +17,13 @@
 //   from below) and a RADIAL wall clamp by height. No allocation per frame.
 // Built once at the sandbox's first play frame, every program compiled then (renderer.compile). Debug: JAX.construct (CON, stat()).
 var CON = { on: /[?&]sb=construct\b/.test(location.search), built: false, c: new THREE.Vector3(0, 0, -1500), R: 36, s: 1, H: 24, ringY: 18, ringR: 12,
-  ringSpin: Math.PI * 2 / 90, ringA: 0, ride: true, spin: true, refl: 'PAINTED', cubesN: 140, beam: true, fog: true, ao: true, exp: 1, g: null, draws: 0, tris: 0,
+  ringSpin: Math.PI * 2 / 90, ringA: 0, ride: true, her: true, wrun: true, spin: true, refl: 'PAINTED', cubesN: 140, beam: true, fog: true, ao: true, exp: 1, g: null, draws: 0, tris: 0,
   boxes: [], ann: [], hide: null, env: null, bg: new THREE.Color(0xf1f0f6), t: 0, err: 0 };
 (() => { const g = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } };
   if (g('jax.conBig', '0') === '1') CON.R = 45; CON.s = CON.R / 36; CON.ringR = 12 * (1 + (CON.s - 1) * .5);
   CON.ride = g('jax.conRide', '1') === '1'; CON.spin = g('jax.conSpin', '1') === '1'; CON.refl = g('jax.conRefl', 'PAINTED'); CON.cubesN = +g('jax.conCubes', 140) || 0;
-  CON.beam = g('jax.conBeam', '1') === '1'; CON.fog = g('jax.conFog', '1') === '1'; CON.ao = g('jax.conAO', '1') === '1'; CON.exp = +g('jax.conExp', 1) || 1; })();
-const CONU = { uAO: { value: CON.ao ? 1 : 0 }, uGK: { value: 3.2 }, uT: { value: 0 } };
+  CON.beam = g('jax.conBeam', '1') === '1'; CON.fog = g('jax.conFog', '1') === '1'; CON.ao = g('jax.conAO', '1') === '1'; CON.her = g('jax.conHer', '1') === '1'; CON.wrun = g('jax.conWrun', '1') === '1'; CON.exp = +g('jax.conExp', 1) || 1; })();
+const CONU = { uPT: { value: 0 }, uAO: { value: CON.ao ? 1 : 0 }, uGK: { value: 4.6 }, uT: { value: 0 } };
 /* THE BAYS (Colin, Dec 11): the room is split in HALVES by the hub -- one whole half = STORY (one arch per story region, in order), the other = the ALTERNATE
    MODES (its own feel: warm amber inlay + wall slots). She arrives on the axis between them, facing the hub. A new arch = one row here (4-8 a half; past 6 a
    half the plinths crowd at R 36: HALL SIZE 90). The arches are empty glowing frames in slice 1 (no destinations). */
@@ -70,7 +70,7 @@ function conSigil(L, F, x, y, z, s, col, k = 1.2) { const t = s * .14, h = s * .
   conGlow(L, F, s, t, .05, x, y + h / 3, z, col, k); for (const sd of [-1, 1]) conGlow(L, F, s * 1.02, t, .05, x + sd * s / 4, y - h / 6 + .0, z, col, k, { rz: sd * Math.PI / 3 }); }
 function conMerge(L) { const g = mergeGeometries(L); for (const q of L) q.dispose(); L.length = 0; g.computeBoundingSphere(); return g; }
 // ---- THE PORTAL ARCH (portal_arch.webp): plinth + 6 lit steps + cheeks, two block pillars on stepped buttresses, 9 voussoirs + the sigil keystone, neon jamb
-function conArch(L, P, F, trim) { const W = CONC.white, PA = CONC.pale, cy = CONC.cyan;
+function conArch(L, P, F, trim, half) { const W = CONC.white, PA = CONC.pale, cy = CONC.cyan;
   conBlk(L, F, 10, 1.2, 5, 0, .6, 0, W, { solid: 1, ch: .1 }); conGlow(L, F, 9.6, .06, .06, 0, 1.14, 2.52, cy, 1);   /* the plinth + its lit lip */
   for (let i = 0; i < 6; i++) { const top = 1.2 - .2 * (i + 1); conBlk(L, F, 5, top, .42, 0, top / 2, 2.5 + .2 + i * .4, i % 2 ? W : PA, { solid: 1, ch: .03 }); conGlow(L, F, 4.6, .045, .04, 0, top - .07, 2.5 + .41 + i * .4, cy, 1.1); }
   for (const sd of [-1, 1]) { [[1.2, 2.5, 3.3], [.8, 3.3, 4.1], [.4, 4.1, 4.9]].forEach(([hh, z0, z1]) => conBlk(L, F, .9, hh, z1 - z0, sd * 2.95, hh / 2, (z0 + z1) / 2, PA, { solid: 1, ch: .05 }));
@@ -96,6 +96,7 @@ function conArch(L, P, F, trim) { const W = CONC.white, PA = CONC.pale, cy = CON
   // the opening: the dark glass panel (its own draw: conPortals), its local x / y in aL
   { const s = new THREE.Shape(); s.moveTo(-r0, 1.2); s.lineTo(r0, 1.2); s.lineTo(r0, cyA); s.absarc(0, cyA, r0, 0, Math.PI, false); s.lineTo(-r0, 1.2);
     const g = new THREE.ShapeGeometry(s, 16), n = g.attributes.position.count, aL = new Float32Array(n * 2), C = new Float32Array(n * 3); _cC.setHex(trim).convertSRGBToLinear();
+    _cC.setHex(half === 'MODES' ? 0xffa82e : 0x2fe0ff).convertSRGBToLinear();   /* the membrane: STORY cyan / MODES amber (the trim keeps each arch's own colour) */
     for (let i = 0; i < n; i++) { aL[i * 2] = g.attributes.position.getX(i); aL[i * 2 + 1] = g.attributes.position.getY(i); C.set([_cC.r, _cC.g, _cC.b], i * 3); }
     g.deleteAttribute('uv'); g.deleteAttribute('normal'); g.setAttribute('aL', new THREE.BufferAttribute(aL, 2)); g.setAttribute('color', new THREE.BufferAttribute(C, 3));
     g.applyMatrix4(_cM.compose(_cP.set(F.x, 0, F.z), _cQ.setFromAxisAngle(_cV.set(0, 1, 0), F.ry), _cS.set(1, 1, 1))); P.push(g); } }
@@ -130,7 +131,8 @@ function conWall(L, c, R) { const N = Math.round(2 * Math.PI * R / 4.8), W = CON
   for (let i = 0; i < N; i++) { const a = (i + .5) * 2 * Math.PI / N, sn = Math.sin(a), cs = Math.cos(a);
     for (const [r, y0, y1, n] of T) { const F = { x: c.x + r * sn, z: c.z + r * cs, ry: a + Math.PI }, w = 2 * r * Math.sin(Math.PI / N) * 1.02, h = (y1 - y0) / n;
       for (let k = 0; k < n; k++) conBlk(L, F, w * (1 - .015 * ((i + k) % 2)), h - .04, 1.0 + .12 * ((i + k) % 2), 0, y0 + h * (k + .5), -.5, (i + k) % 3 ? W : PA, { ch: .1 });
-      if (i % 3 === 1) conGlow(L, F, .14, (y1 - y0) * .5, .05, 0, (y0 + y1) / 2, .04, sn < -.2 ? 0xffb84a : CY, 1.1); }   /* the MODES half (her right, -x): warm slots */
+      const wc = sn < -.2 ? 0xffb84a : CY; /* the MODES half (her right, -x): warm */
+      if (i % 2 === 1) conGlow(L, F, .16, (y1 - y0) * .55, .05, 0, (y0 + y1) / 2, .04, wc, 1.2); else conGlow(L, F, w * .55, .1, .05, 0, y0 + (y1 - y0) * .3, .04, i % 4 ? wc : CONC.pink, 1.1); }   /* the MODES half (her right, -x): warm slots */
     for (const [ri, ro, y, lip] of [[R - 2.2, R + 1.5, 8, 1], [R - .5, R + 3, 16, 1], [R + 3, R + 6.5, 24.6, 0]]) { const rc = (ri + ro) / 2, F = { x: c.x + rc * sn, z: c.z + rc * cs, ry: a + Math.PI }, w = 2 * ro * Math.sin(Math.PI / N) * 1.02;
       conBlk(L, F, w, .4, ro - ri, 0, y - .2, 0, PA, { ch: .06 }); if (lip) conGlow(L, F, 2 * ri * Math.sin(Math.PI / N) * 1.04, .07, .05, 0, y - .3, (ro - ri) / 2 + .02, CY, 1.3); } }
   CON.ann.push({ r0: R - 2.2, r1: R + 1.5, y: 8 }, { r0: R - .5, r1: R + 3, y: 16 }, { r0: R + 3, r1: R + 6.5, y: 24.6 }); }
@@ -147,23 +149,27 @@ function conBlocks(L, c, R, rng) { const W = CONC.white, PA = CONC.pale, CY = CO
       const F = { x: c.x + ux * r + tx * t, z: c.z + uz * r + tz * t, ry: phi + Math.PI }, h = top < 2 ? top : sz;
       conBlk(L, F, sz, h, sz, 0, top - h / 2, 0, W, { solid: 1, ch: .09 }); conGlow(L, F, sz * .7, .07, .05, 0, top - h + .25, sz / 2 + .01, CY, 1.4); conGlow(L, F, .07, sz * .5, .05, -sz / 2 + .2, top - h / 2, sz / 2 + .01, CY, 1.1); } } }
 // ---- THE FLOOR: polished white tiles (2 m, grout from world x / z), the neon INLAY rings + spokes (exact, in the shader), the PAINTED reflection map
-function conFloorMat(R, arches) { const m = new THREE.MeshStandardMaterial({ color: 0xe4e2ec, roughness: .1, metalness: 0, envMapIntensity: 1.0, emissive: 0xffffff, emissiveIntensity: CON.refl === 'PAINTED' ? 1.1 : 0, emissiveMap: conPaint(R, arches) });
+function conFloorMat(R, arches) { const m = new THREE.MeshStandardMaterial({ color: 0xe4e2ec, roughness: .1, metalness: 0, envMapIntensity: 1.0, emissive: 0xffffff, emissiveIntensity: CON.refl === 'PAINTED' ? .45 : 0, emissiveMap: conPaint(R, arches) });
   m.userData.noLook = true; m.userData.gi = 1; const AX = new Array(16).fill(99); arches.forEach((A, i) => { if (i < 16) AX[i] = A.phi; });
-  const U = { uA: { value: AX }, uR: { value: new THREE.Vector4(9 * CON.s, 14 * CON.s, 22 * CON.s, 0) }, uC: { value: new THREE.Vector2(CON.c.x, CON.c.z) }, uGK: CONU.uGK };
+  const U = { uA: { value: AX }, uPT: CONU.uPT, uR: { value: new THREE.Vector4(9 * CON.s, 14 * CON.s, 22 * CON.s, R - 1.3) }, uC: { value: new THREE.Vector2(CON.c.x, CON.c.z) }, uGK: CONU.uGK };
   m.onBeforeCompile = s => { Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vFW;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n  vFW = (modelMatrix * vec4(transformed, 1.)).xz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uA[16]; uniform vec4 uR; uniform vec2 uC; uniform float uGK; varying vec2 vFW;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uA[16]; uniform float uPT; uniform vec4 uR; uniform vec2 uC; uniform float uGK; varying vec2 vFW;')
       .replace('#include <color_fragment>', `#include <color_fragment>
   vec2 fp = vFW - uC; vec2 tq = fp / 2.; vec2 tf = fract(tq); vec2 tw = fwidth(tq) * 1.2 + .006; float grout = max(1. - smoothstep(0., tw.x, min(tf.x, 1. - tf.x)), 1. - smoothstep(0., tw.y, min(tf.y, 1. - tf.y)));
   float th = fract(sin(dot(floor(tq), vec2(12.9898, 78.233))) * 43758.5453); diffuseColor.rgb *= (.96 + th * .07) * (1. - grout * .38);
   float rr = length(fp), an = atan(fp.x, fp.y), aw = fwidth(rr) + .01; vec3 inl = vec3(0.);
-  inl += vec3(.25, .9, 1.) * (1. - smoothstep(.06, .06 + aw, abs(rr - uR.x)));
-  inl += vec3(1., .25, .85) * (1. - smoothstep(.07, .07 + aw, abs(rr - uR.y)));
+  inl += vec3(.25, .9, 1.) * (1. - smoothstep(.06, .06 + aw, abs(rr - uR.x))) + vec3(.25, .9, 1.) * (1. - smoothstep(.04, .04 + aw, abs(rr - uR.x * .56)));
+  inl += vec3(1., .25, .85) * ((1. - smoothstep(.07, .07 + aw, abs(rr - uR.y + .3))) + (1. - smoothstep(.05, .05 + aw, abs(rr - uR.y - .3))));
+  float sp8 = rr * abs(mod(an + .3927, .7854) - .3927); inl += vec3(.25, .9, 1.) * (1. - smoothstep(.05, .05 + fwidth(sp8) + .01, sp8)) * step(uR.x + .2, rr) * step(rr, uR.y - .6);
+  inl += vec3(.25, .9, 1.) * (1. - smoothstep(.05, .05 + aw, abs(rr - uR.w)));
   float sect = 9.; for (int i = 0; i < 16; i++) { float d = abs(mod(an - uA[i] + 3.14159, 6.28318) - 3.14159); sect = min(sect, d); } /* the angle to the nearest arch axis */
   vec3 hcol = fp.x < 0. ? vec3(1., .6, .18) : vec3(.25, .9, 1.); /* STORY cyan (her left, +x) / MODES amber */
   inl += hcol * (1. - smoothstep(.07, .07 + aw, abs(rr - uR.z))) * smoothstep(.05, .07, sect);
   float sp = rr * sect, spw = fwidth(sp) + .01; inl += vec3(1., .25, .85) * (1. - smoothstep(.06, .06 + spw, abs(sp - 1.3))) * step(uR.z + .6, rr) * step(rr, uR.z + 2.6) * step(sect, .2);
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.1), clamp(inl.r + inl.b, 0., 1.) * .6);`)
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.1), clamp(inl.r + inl.b, 0., 1.) * .6);
+  vec3 pe = texture2D(emissiveMap, vEmissiveMapUv).rgb; float pl = max(pe.r, max(pe.g, pe.b)); /* the PAINTED reflection as a TINT: the colour of what stands above, not a white wash */
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * pe / max(pl, .001), clamp(pl * uPT, 0., .82));`)
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n  totalEmissiveRadiance += inl * uGK * .9;'); };
   m.customProgramCacheKey = () => 'construct-floor'; return m; }
 // the painted reflection (chamber 08e chbFloorGlow's trick): the hub's purple + pink under it, the beam's cyan core, each arch's colour pooled in front of it,
@@ -172,8 +178,10 @@ function conPaint(R, arches) { const S = 512, cv = document.createElement('canva
   g.fillStyle = '#000'; g.fillRect(0, 0, S, S); g.globalCompositeOperation = 'lighter';
   const pool = (x, z, rx, rz, rot, col, a) => { const gr = g.createRadialGradient(0, 0, 0, 0, 0, 1); gr.addColorStop(0, `rgba(${col},${a})`); gr.addColorStop(1, `rgba(${col},0)`); g.save(); g.translate(px(x), pz(z)); g.rotate(rot); g.scale(rx * k, rz * k); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 1, 0, 7); g.fill(); g.restore(); };
   const band = (r, w, col, a) => { g.strokeStyle = `rgba(${col},${a})`; g.lineWidth = w * k; g.beginPath(); g.arc(px(0), pz(0), r * k, 0, 7); g.stroke(); };
-  pool(0, 0, 12, 12, 0, '150,80,170', .6); pool(0, 0, 9, 9, 0, '255,79,184', .3); pool(0, 0, 2.6, 2.6, 0, '63,232,255', .8); band(CON.ringR, 3.2, '255,79,184', .14); band(R - .6, 1.5, '63,232,255', .2);
-  for (const A of arches) { const r = A.r - 4.5, x = r * Math.sin(A.phi), z = r * Math.cos(A.phi), c = new THREE.Color(A.trim); pool(x, z, 2.4, 7, -A.phi, `${c.r * 255 | 0},${c.g * 255 | 0},${c.b * 255 | 0}`, .6); }
+  pool(0, 0, 13, 13, 0, '150,80,170', .85); pool(0, 0, 10, 10, 0, '255,79,184', .45); pool(0, 9, 5.5, 10, 0, '166,111,182', .7); pool(0, 13, 2.2, 9, 0, '255,79,184', .5);   /* the hub + its streak toward her arrival */
+  pool(0, 0, 3.2, 3.2, 0, '63,232,255', 1); pool(0, 11, 1.3, 13, 0, '63,232,255', .75);   /* the beam: its core under the tower + its streak */
+  band(CON.ringR, 3.4, '255,79,184', .3); band(CON.ringR + 1.6, .8, '240,192,138', .2); band(R - .6, 1.8, '63,232,255', .35);
+  for (const A of arches) { const r = A.r - 4.5, x = r * Math.sin(A.phi), z = r * Math.cos(A.phi), c = new THREE.Color(A.trim); pool(x, z, 2.6, 7.5, -A.phi, `${c.r * 255 | 0},${c.g * 255 | 0},${c.b * 255 | 0}`, .95); pool(x * .93, z * .93, 1.4, 4, -A.phi, '255,255,255', .25); }
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t; }
 // the white room's env (the floor's + the blocks' sheen): a small PMREM of a white box with cyan / pink strips, built once
 function conEnvMake() { try { const sc = new THREE.Scene(), b = new THREE.Mesh(new THREE.BoxGeometry(60, 30, 60), new THREE.MeshBasicMaterial({ color: 0xeeedf4, side: THREE.BackSide })); b.position.y = 12; sc.add(b);
@@ -187,31 +195,36 @@ function conBeam(c, R) { const cyl = new THREE.CylinderGeometry(1.0, 1.0, 22, 24
     parts.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 160, .05, 5, false)); }
   for (const g of parts) { const n = g.attributes.position.count, k = new Float32Array(n).fill(g === cyl ? 0 : 1); g.setAttribute('aK', new THREE.BufferAttribute(k, 1)); g.deleteAttribute('uv'); }
   const g = mergeGeometries(parts.map(p => p.index ? p.toNonIndexed() : p)); parts.forEach(p => p.dispose()); g.translate(c.x, 0, c.z);
-  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { uT: CONU.uT }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { uT: CONU.uT }, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
     vertexShader: 'attribute float aK; varying float vK; varying vec3 vN, vV; varying float vY; void main() { vK = aK; vY = position.y; vec4 mv = modelViewMatrix * vec4(position, 1.); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
     fragmentShader: `uniform float uT; varying float vK; varying vec3 vN, vV; varying float vY;
-      void main() { vec3 cy = vec3(.3, 1.7, 2.0);
-        if (vK > .5) { float p = .6 + .4 * sin(vY * 3. - uT * 5.); gl_FragColor = vec4(cy * 1.6 * p, 1.); return; }
-        float f = pow(abs(dot(normalize(vN), normalize(vV))), 1.4), st = .7 + .3 * sin(vY * 1.7 - uT * 4.) * sin(vY * .6 + uT * 1.3);
-        float fade = smoothstep(13., 14.5, vY) * (1. - smoothstep(26., 35., vY)) + smoothstep(14.5, 13., vY) * 0.;
-        gl_FragColor = vec4(cy * f * st * fade * .9, 1.); }` }));
+      void main() { vec3 cy = vec3(.08, .82, 1.);   /* (1605) ALPHA-blended, not additive: over the white room additive light reads white -- now the body is CYAN, the core near-white */
+        if (vK > .5) { float p = .75 + .25 * sin(vY * 3. - uT * 5.); gl_FragColor = vec4(mix(cy, vec3(.75, 1., 1.), .25 * p), .95); return; }
+        float f = abs(dot(normalize(vN), normalize(vV))), st = .8 + .2 * sin(vY * 1.7 - uT * 4.) * sin(vY * .6 + uT * 1.3);
+        float fade = smoothstep(13., 14.2, vY) * (1. - smoothstep(26., 35., vY)), core = smoothstep(.82, .98, f);
+        gl_FragColor = vec4(mix(cy * (.75 + .25 * st), vec3(.85, 1., 1.), core), (.35 + .55 * pow(f, 1.5)) * fade); }` }));
   m.frustumCulled = false; m.renderOrder = 4; return m; }
 function conPortals(L) { const g = mergeGeometries(L); L.forEach(q => q.dispose());
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { uT: CONU.uT }, vertexColors: true, side: THREE.DoubleSide,
     vertexShader: 'attribute vec2 aL; varying vec2 vL; varying vec3 vC; void main() { vL = aL; vC = color; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: `uniform float uT; varying vec2 vL; varying vec3 vC;
       void main() { float x = vL.x, y = vL.y; float d = y < 5.9 ? 2.1 - abs(x) : 2.1 - length(vec2(x, y - 5.9)); d = min(d, y - 1.2);
-        vec2 q = vec2(x, y) * 1.6 + vec2(0., uT * .25); vec2 f = fract(q); float cell = step(.9, max(f.x, f.y)) * step(.6, fract(sin(dot(floor(q), vec2(12.9898, 78.233))) * 43758.5453));
-        vec3 c = mix(vec3(.025, .02, .05), vC * .12, smoothstep(1.2, 8., y)) + vC * (exp(-d * 2.6) * 1.4 + cell * .04) + vC * .03 * sin(y * 12. - uT * 3.);
+        float t = uT, w1 = sin(y * 3.1 - t * 1.7 + sin(x * 2.3 + t * .9) * 1.3), w2 = sin(x * 4.4 + t * 1.2 + y * 1.3), w3 = sin((x + y) * 7. - t * 3.1);
+        float sh = .5 + .3 * w1 + .2 * w2;   /* the membrane's slow interference */
+        vec2 q = vec2(x * 2.4, y * 2.4 - t * .7); vec2 f = fract(q); float rnd = fract(sin(dot(floor(q), vec2(12.9898, 78.233))) * 43758.5453);
+        float cell = step(.82, rnd) * (1. - smoothstep(.28, .42, max(abs(f.x - .5), abs(f.y - .5)))) * (.5 + .5 * sin(t * 2. + rnd * 30.));   /* little cubes rising through it */
+        vec3 c = vC * (.32 + .3 * sh + .06 * w3) + vec3(.9, .95, 1.) * pow(max(sh, 0.), 5.) * .22 + vC * cell * .45 + vC * exp(-d * 2.4) * 1.2;
+        c *= .85 + .15 * smoothstep(1.2, 4., y);
         gl_FragColor = vec4(c, 1.); }` }));
   m.frustumCulled = false; return m; }
 // ---- THE BUILD
 function conBuild() { if (CON.built) return; CON.built = true; const c = CON.c, R = CON.R, s = CON.s, G = CON.g = new THREE.Group(); G.name = 'the construct'; scene.add(G);
-  const rng = conRng(77), L = [], PL = [], mat = conMat(), arches = [];
-  for (const { B, phi, half } of conBayAngles()) { const r = 30 * s, F = { x: c.x + r * Math.sin(phi), z: c.z + r * Math.cos(phi), ry: phi + Math.PI }; arches.push({ id: B.id, name: B.name, half, phi, r, trim: B.trim, F }); conArch(L, PL, F, B.trim); }
+  const rng = conRng(77), L = [], La = [], Lt = [], PL = [], mat = conMat(), arches = [];
+  for (const { B, phi, half } of conBayAngles()) { const r = 30 * s, F = { x: c.x + r * Math.sin(phi), z: c.z + r * Math.cos(phi), ry: phi + Math.PI }; arches.push({ id: B.id, name: B.name, half, phi, r, trim: B.trim, F }); conArch(La, PL, F, B.trim, half); }
   CON.arches = arches;
-  conTower(L, c); conWall(L, c, R); conBlocks(L, c, R, rng);
-  const hall = new THREE.Mesh(conMerge(L), mat); hall.frustumCulled = false; G.add(hall); CON.hall = hall;
+  conTower(Lt, c); conWall(L, c, R); conBlocks(La, c, R, rng);
+  const hall = new THREE.Mesh(conMerge(L), mat), tower = new THREE.Mesh(conMerge(Lt), mat), archM = new THREE.Mesh(conMerge(La), mat);   /* the wall / the hub / the arches + blocks: 3 draws, one program */
+  for (const m of [hall, tower, archM]) { m.frustumCulled = false; G.add(m); } CON.hall = hall; CON.tower = tower; CON.archM = archM;
   // the ring
   const rg = conRingGeo(CON.ringR), ring = new THREE.Mesh(rg, mat); ring.position.set(c.x, CON.ringY, c.z); ring.frustumCulled = false; G.add(ring); CON.ring = ring;
   CON.ringAnn = { r0: CON.ringR - 1.2, r1: CON.ringR + 1.2, y: CON.ringY + .8, ring: 1 }; CON.ann.push(CON.ringAnn);
@@ -229,16 +242,16 @@ function conBuild() { if (CON.built) return; CON.built = true; const c = CON.c, 
     m.count = Math.min(N, CON.cubesN); G.add(m); conCubesTick(0); }
   // the MIRROR set (the hall drawn flipped under the floor; shares every geometry + material)
   { const M = CON.mir = new THREE.Group(); M.scale.y = -1; M.position.set(0, 0, 0); const add = o => { o.frustumCulled = false; M.add(o); return o; };
-    add(new THREE.Mesh(hall.geometry, mat)); CON.ringMir = add(new THREE.Mesh(rg, mat)); CON.ringMir.position.copy(ring.position); add(new THREE.Mesh(CON.portal.geometry, CON.portal.material));
+    add(new THREE.Mesh(tower.geometry, mat)); add(new THREE.Mesh(archM.geometry, mat)); CON.mirHer = add(new THREE.Group()); CON.ringMir = add(new THREE.Mesh(rg, mat)); CON.ringMir.position.copy(ring.position); add(new THREE.Mesh(CON.portal.geometry, CON.portal.material));
     CON.beamMir = add(new THREE.Mesh(CON.beamM.geometry, CON.beamM.material)); const cm = new THREE.InstancedMesh(CON.cubes.geometry, mat, CON.cubes.instanceMatrix.count); cm.instanceMatrix = CON.cubes.instanceMatrix; CON.cubesMir = add(cm); G.add(M); }
   conRefl(CON.refl);
   CON.env = conEnvMake();
-  for (const o of [hall, ring, fl, CON.beamM, CON.portal, CON.cubes]) { const g = o.geometry; CON.draws++; CON.tris += (g.index ? g.index.count : g.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1); }
+  for (const o of [hall, tower, archM, ring, fl, CON.beamM, CON.portal, CON.cubes]) { const g = o.geometry; CON.draws++; CON.tris += (g.index ? g.index.count : g.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1); }
   scene.onBeforeRender = conLight;
   try { renderer.compile(G, camera, scene); } catch (e) {}   /* every program now (the mirror's too): none mid-play */
   if (!GF.mover) GF.mover = conMover; }
 function conRefl(mode) { CON.refl = mode; if (!CON.floor) return; const m = CON.floor.material, mir = mode === 'MIRROR';
-  m.emissiveIntensity = mode === 'PAINTED' ? 1.1 : 0; m.transparent = mir; m.opacity = mir ? .84 : 1; m.needsUpdate = true; m.depthWrite = true; CON.mir.visible = mir; CON.floor.renderOrder = mir ? 3 : -1; }
+  m.emissiveIntensity = mode === 'PAINTED' ? .45 : 0; CONU.uPT.value = mode === 'PAINTED' ? 1.9 : mode === 'MIRROR' ? .7 : 0; m.transparent = mir; m.opacity = mir ? .84 : 1; m.needsUpdate = true; m.depthWrite = true; CON.mir.visible = mir; CON.floor.renderOrder = mir ? 3 : -1; }
 function conCubesTick(dt) { const m = CON.cubes; if (!m) return; const t = CON.t;
   for (let i = 0; i < m.count; i++) { const D = CON.cubeD[i]; _cE.set(D.rx, D.ry + t * D.sp, 0); m.setMatrixAt(i, _cM.compose(_cP.set(D.x, D.y + Math.sin(t * .6 + D.ph) * .35, D.z), _cQ.setFromEuler(_cE), _cS.setScalar(D.sz))); }
   m.instanceMatrix.needsUpdate = true; if (CON.cubesMir) CON.cubesMir.count = m.count; }
@@ -269,22 +282,51 @@ function conPush(P) { if (!CON || !CON.on || !CON.built || P !== player) return;
     p.x += nx * d; p.z += nz * d; const vn = v.x * nx + v.z * nz; if (vn < 0) { v.x -= nx * vn; v.z -= nz * vn; } }
   // the wall: a radial limit by height (tier faces at R / R + 1.5 / R + 3, the top cap out to R + 6.5)
   const dx = p.x - CON.c.x, dz = p.z - CON.c.z, r = Math.hypot(dx, dz), R = CON.R, lim = (p.y < 7.95 ? R : p.y < 15.95 ? R + 1.5 : p.y < 24.5 ? R + 3 : R + 6.5) - HALF;
-  if (r > lim) { const nx = dx / r, nz = dz / r; p.x = CON.c.x + nx * lim; p.z = CON.c.z + nz * lim; const vn = v.x * nx + v.z * nz; if (vn > 0) { v.x -= nx * vn; v.z -= nz * vn; } } }
+  if (r > lim) { const nx = dx / r, nz = dz / r, ax = Math.abs(nx) >= Math.abs(nz) ? 'x' : 'z', va = v[ax];
+    p.x = CON.c.x + nx * lim; p.z = CON.c.z + nz * lim; const vn = v.x * nx + v.z * nz; if (vn > 0) { v.x -= nx * vn; v.z -= nz * vn; }
+    if (CON.wrun && vn > .05 && p.y < 24.5 && typeof wrHit === 'function') try { wrHit(ax, va, P.grounded); } catch (e) {} } }   /* the face hit -> the game's own WALL RUN (07b), on the axis the wall faces most */
 function conMover(dt, P) { if (!CON.on || !CON.built || selecting || !CON.ride || !CON.spin || !P.grounded) return; const A = CON.ringAnn, dx = P.pos.x - CON.c.x, dz = P.pos.z - CON.c.z, r = Math.hypot(dx, dz);
   if (Math.abs(P.pos.y - A.y) > .06 || r < A.r0 - .3 || r > A.r1 + .3) return; const a = CON.ringSpin * Math.min(dt, .1), cs = Math.cos(a), sn = Math.sin(a);
   P.pos.x = CON.c.x + cs * dx + sn * dz; P.pos.z = CON.c.z - sn * dx + cs * dz; P.yaw += a; camYaw += a; }
+// HER REFLECTION (MIRROR): each of her meshes drawn again under the flipped group, sharing geometry + material + SKELETON (no second skinning pass on the
+// CPU: the bones' world matrices are hers). A skinned copy's bindMatrixInverse is held at identity (its own world = the mirror), a rigid one copies her
+// mesh's world matrix each frame. Re-scanned only when her model / mesh count changes (a swap, a cosmetic).
+const _conI = new THREE.Matrix4();
+function conHerMirror(dt) { const G = CON.mirHer; if (!G) return; const on = CON.refl === 'MIRROR' && CON.her && !!model; G.visible = on; if (!on) return;
+  let n = 0; model.traverse(o => { if (o.isMesh) n++; });
+  if (CON.herSrc !== model || CON.herN !== n) { CON.herSrc = model; CON.herN = n; for (const d of G.children.slice()) G.remove(d); CON.herPairs = [];
+    model.traverse(o => { if (!o.isMesh || o.userData.noMir) return; let d;
+      if (o.isSkinnedMesh) { d = new THREE.SkinnedMesh(o.geometry, o.material); d.skeleton = o.skeleton; d.bindMatrix = o.bindMatrix; d.bindMode = 'detached'; d.bindMatrixInverse.identity();
+        d.updateMatrixWorld = function (f) { THREE.Object3D.prototype.updateMatrixWorld.call(this, f); };   /* keep the identity: the bones already carry her world */ }
+      else { d = new THREE.Mesh(o.geometry, o.material); d.matrixAutoUpdate = false; }
+      d.frustumCulled = false; d.castShadow = d.receiveShadow = false; d.userData.noLook = true; G.add(d); CON.herPairs.push([o, d]); }); }
+  for (const [o, d] of CON.herPairs) { let v = o.visible, q = o.parent; while (v && q && q !== scene) { v = q.visible; q = q.parent; } d.visible = v; if (v && !d.isSkinnedMesh) d.matrix.copy(o.matrixWorld); } }
+// WALL RUN on the round wall: the game's wall run (07b) finds faces through overlaps() probes (short boxes). Here the wall answers those probes as the
+// locally axis-aligned face it is closest to (x or z, by where she is round the hall), out to its tier's face radius -- her own moves (1.7 m boxes) are
+// not answered here (the radial clamp, conPush, holds her: no snag running along the curve).
+function conOverlaps(minx, miny, minz, maxx, maxy, maxz, out) { if (!CON.on || !CON.built || !CON.wrun || maxy - miny > 1.64) return; const R = CON.R, cx = (minx + maxx) / 2 - CON.c.x, cz = (minz + maxz) / 2 - CON.c.z;
+  if (cx * cx + cz * cz < (R - 3) * (R - 3)) return;
+  for (const [y0, y1, Rf] of CONWB) { const rf = Rf + R; if (maxy <= y0 || miny >= y1) continue;
+    if (Math.abs(cx) >= Math.abs(cz)) { const sg = cx < 0 ? -1 : 1, xw = CON.c.x + sg * Math.sqrt(Math.max(0, rf * rf - cz * cz)); if (sg > 0 ? maxx > xw : minx < xw) out.push(sg > 0 ? xw : xw - 60, y0, minz, sg > 0 ? xw + 60 : xw, y1, maxz); }
+    else { const sg = cz < 0 ? -1 : 1, zw = CON.c.z + sg * Math.sqrt(Math.max(0, rf * rf - cx * cx)); if (sg > 0 ? maxz > zw : minz < zw) out.push(minx, y0, sg > 0 ? zw : zw - 60, maxx, y1, sg > 0 ? zw + 60 : zw); } } }
+const CONWB = [[0, 8, 0], [8, 16, 1.5], [16, 24.6, 3]];   /* the tier bands: y0, y1 (the top she vaults onto), the face's radius past R */
 // ---- the tick (10): the build at the first play frame + her spawn, the ring, the cubes, the beam, the tank
 function conTick(dt) { if (!CON || !CON.on || selecting || !model) return;
   if (!CON.built) { conBuild(); const P = player; P.pos.set(CON.c.x, 0, CON.c.z + 25 * CON.s); P.vel.set(0, 0, 0); camYaw = P.yaw = Math.PI; }
   CON.t += dt; CONU.uT.value = CON.t; const d = Math.min(dt, .1);
   if (CON.spin) { CON.ringA += CON.ringSpin * d; CON.ring.rotation.y = CON.ringA; if (CON.ringMir) CON.ringMir.rotation.y = CON.ringA; }
-  conCubesTick(d); CON.beamM.visible = CON.beam; if (CON.beamMir) CON.beamMir.visible = CON.beam;
+  conCubesTick(d); conHerMirror(d); CON.beamM.visible = CON.beam; if (CON.beamMir) CON.beamMir.visible = CON.beam;
   const P = player; if (P.grounded && typeof JET !== 'undefined' && JET.fuel < JET.max) JET.fuel = JET.max;   /* the tank refills on the ground here */ }
-function conStat() { const i = renderer.info; return { draws: CON.draws, tris: Math.round(CON.tris), boxes: CON.boxes.length, frame: { calls: i.render.calls, tris: i.render.triangles }, programs: i.programs ? i.programs.length : -1, refl: CON.refl, R: CON.R }; }
+function conStat() { const i = renderer.info, T = o => o ? (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1) : 0;
+  let her = 0, herN = 0; if (CON.herPairs) for (const [o, d] of CON.herPairs) if (d.visible) { her += T(o); herN++; }
+  const mir = { draws: 6 + herN, tris: Math.round(T(CON.tower) + T(CON.archM) + T(CON.ring) + T(CON.portal) + T(CON.beamM) + T(CON.cubes) + her), herDraws: herN, herTris: Math.round(her) };
+  return { mir, parts: { wall: Math.round(T(CON.hall)), tower: Math.round(T(CON.tower)), arches: Math.round(T(CON.archM)), ring: Math.round(T(CON.ring)) }, draws: CON.draws, tris: Math.round(CON.tris), boxes: CON.boxes.length, frame: { calls: i.render.calls, tris: i.render.triangles }, programs: i.programs ? i.programs.length : -1, refl: CON.refl, R: CON.R }; }
 // ---- the perf panel: LOOK
 setTimeout(() => { if (!CON.on || typeof perfRow !== 'function') return; const sv = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
   const btn = (lbl, fn) => { const b = document.createElement('button'), l = () => b.textContent = lbl(); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); fn(); l(); }); perfRow('LOOK', b); };
-  btn(() => 'CONSTRUCT FLOOR: ' + CON.refl + (CON.refl === 'MIRROR' ? ' (hall flipped under a 80 % floor, +5 draws, 2x tris)' : CON.refl === 'PAINTED' ? ' (painted pools + env sheen, 0 passes)' : ''), () => { const L = ['PAINTED', 'MIRROR', 'OFF']; conRefl(L[(L.indexOf(CON.refl) + 1) % 3]); sv('jax.conRefl', CON.refl); });
+  btn(() => 'CONSTRUCT FLOOR: ' + CON.refl + (CON.refl === 'MIRROR' ? ' (hub + arches + ring + her flipped under the floor)' : CON.refl === 'PAINTED' ? ' (painted pools + env sheen, 0 passes)' : ''), () => { const L = ['PAINTED', 'MIRROR', 'OFF']; conRefl(L[(L.indexOf(CON.refl) + 1) % 3]); sv('jax.conRefl', CON.refl); });
+  btn(() => 'CONSTRUCT HER REFLECTION: ' + (CON.her ? 'ON (in MIRROR: her meshes again, shared skeleton)' : 'OFF'), () => { CON.her = !CON.her; sv('jax.conHer', CON.her ? '1' : '0'); });
+  btn(() => 'CONSTRUCT WALL RUN ON THE ROUND WALL: ' + (CON.wrun ? 'ON' : 'OFF'), () => { CON.wrun = !CON.wrun; sv('jax.conWrun', CON.wrun ? '1' : '0'); });
   btn(() => 'CONSTRUCT RING: ' + (CON.ride ? 'RIDE (walkable, carries her)' : 'DECOR'), () => { CON.ride = !CON.ride; sv('jax.conRide', CON.ride ? '1' : '0'); });
   btn(() => 'CONSTRUCT RING SPIN: ' + (CON.spin ? 'ON (1 turn / 90 s)' : 'OFF'), () => { CON.spin = !CON.spin; sv('jax.conSpin', CON.spin ? '1' : '0'); });
   btn(() => 'CONSTRUCT CUBES: ' + CON.cubesN, () => { CON.cubesN = CON.cubesN >= 140 ? 0 : CON.cubesN >= 70 ? 140 : 70; if (CON.cubes) CON.cubes.count = CON.cubesN; sv('jax.conCubes', CON.cubesN); });
@@ -292,6 +334,6 @@ setTimeout(() => { if (!CON.on || typeof perfRow !== 'function') return; const s
   btn(() => 'CONSTRUCT FOG: ' + (CON.fog ? 'ON (white, from ' + Math.round(55 * CON.s) + ' m)' : 'OFF'), () => { CON.fog = !CON.fog; sv('jax.conFog', CON.fog ? '1' : '0'); });
   btn(() => 'CONSTRUCT AO: ' + (CON.ao ? 'ON (baked crease + floor-contact shade)' : 'OFF'), () => { CON.ao = !CON.ao; CONU.uAO.value = CON.ao ? 1 : 0; sv('jax.conAO', CON.ao ? '1' : '0'); });
   btn(() => 'CONSTRUCT EXPOSURE: x' + CON.exp.toFixed(2), () => { const L = [.85, 1, 1.15, 1.3]; CON.exp = L[(L.indexOf(CON.exp) + 1) % L.length] || 1; sv('jax.conExp', CON.exp); });
-  btn(() => 'CONSTRUCT NEON: x' + (CONU.uGK.value / 3.2).toFixed(2), () => { const L = [.6, 1, 1.4]; const k = CONU.uGK.value / 3.2; CONU.uGK.value = 3.2 * (L[(L.findIndex(v => Math.abs(v - k) < .01) + 1) % 3]); });
+  btn(() => 'CONSTRUCT NEON: x' + (CONU.uGK.value / 4.6).toFixed(2), () => { const L = [.6, 1, 1.4]; const k = CONU.uGK.value / 4.6; CONU.uGK.value = 4.6 * (L[(L.findIndex(v => Math.abs(v - k) < .01) + 1) % 3]); });
   btn(() => 'CONSTRUCT HALL SIZE: ' + Math.round(CON.R * 2) + ' m (reloads)', () => { sv('jax.conBig', CON.R > 40 ? '0' : '1'); try { navGo(location.href); } catch (e) { location.reload(); } }); }, 0);
 setTimeout(() => { if (window.JAX) window.JAX.construct = { CON, stat: conStat, refl: conRefl, cam: (...a) => { CON.camOv = a.length ? a : null; }, tp: (x, y, z, yaw) => { const P = player; P.pos.set(CON.c.x + x, y, CON.c.z + z); P.vel.set(0, 0, 0); if (yaw !== undefined) camYaw = P.yaw = yaw; } }; }, 0);
