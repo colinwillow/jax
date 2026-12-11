@@ -197,11 +197,11 @@ function conGateBuild(G, mat0) { const c = CON.c, s = CON.s, gz = -CONGATE.r * s
   const { ri, ro, cy: Cy, plinth: ph, N } = CONGATE, rm = (ri + ro) / 2;
   conBlk(L, F, 19, ph, 7, 0, ph / 2, 0, W, { solid: 1, ch: .12 }); conGlow(L, F, 18.6, .06, .06, 0, ph - .06, 3.52, CY, 1.2);   /* the plinth + its lit lip */
   for (let i = 0; i < 6; i++) { const top = ph - .2 * (i + 1); conBlk(L, F, 9, top, .42, 0, top / 2, 3.7 + i * .4, i % 2 ? W : PA, { solid: 1, ch: .03 }); conGlow(L, F, 8.6, .045, .04, 0, top - .07, 3.91 + i * .4, CY, 1.1); }
-  for (const sd of [-1, 1]) { conBlk(L, F, 3.4, 4.6, 5.2, sd * 7.6, ph + 2.3, 0, PA, { solid: 1, ch: .12 }); conSigil(L, F, sd * 7.6, ph + 2.6, 2.62, 1.2, CY, 1.2);   /* the two feet */
+  for (const sd of [-1, 1]) { conBlk(L, F, 3.4, 4.6, 5.2, sd * 7.6, ph + 2.3, 0, CONC.tan, { solid: 1, ch: .12 }); conSigil(L, F, sd * 7.6, ph + 2.6, 2.62, 1.2, CY, 1.2);   /* the two feet */
     conBlk(L, F, 2.4, 1.6, 4.4, sd * 9.8, ph + .8, 0, W, { solid: 1, ch: .1 }); conGlow(L, F, .1, 3.4, .05, sd * 6.2, ph + 1.9, 2.62, CY, 1.1); }
   // the ring: N chord blocks (the lowest sunk in the plinth: the threshold is walkable), the inner track, the 9 CHEVRONS (tan, the sigil, glow by uGK)
   for (let i = 0; i < N; i++) { const a = (i + .5) * 2 * Math.PI / N, w = 2 * rm * Math.sin(Math.PI / N) * 1.03, x = rm * Math.cos(a), y = Cy + rm * Math.sin(a); if (y + 1.2 < ph) continue;
-    conBlk(L, F, w, ro - ri, 1.9 + (i % 2) * .14, x, y, 0, i % 3 ? W : PA, { rz: a - Math.PI / 2, ch: .1 });
+    conBlk(L, F, w, ro - ri, 1.9 + (i % 2) * .14, x, y, 0, i % 3 ? CONC.purple2 : CONC.purple, { rz: a - Math.PI / 2, ch: .1 });   /* the hub's purple: it reads against the white wall */
     conGlow(L, F, 2 * (ri + .05) * Math.sin(Math.PI / N) * 1.04, .1, .5, (ri + .02) * Math.cos(a), Cy + (ri + .02) * Math.sin(a), 0, CY, 1.1, { rz: a - Math.PI / 2 }); }
   for (let k = 0; k < CONGATE.chev; k++) { const a = Math.PI / 2 + k * 2 * Math.PI / CONGATE.chev, x = (ro - .3) * Math.cos(a), y = Cy + (ro - .3) * Math.sin(a); if (y < ph + 1.4) continue;
     conBlk(L, F, 1.7, 2.6, 2.5, x, y, 0, CONC.tan, { rz: a - Math.PI / 2, ch: .14 });
@@ -212,7 +212,7 @@ function conGateBuild(G, mat0) { const c = CON.c, s = CON.s, gz = -CONGATE.r * s
   const gm = conMat(CON.gateGK = { value: 1.6 }); const gate = new THREE.Mesh(conMerge(L), gm); gate.frustumCulled = false; G.add(gate); CON.gate = gate;
   // the inner DIAL (its own mesh, turned about the gate's axis while it locks): 40 small blocks with glyph slots
   { const D = []; for (let i = 0; i < 40; i++) { const a = i * 2 * Math.PI / 40, x = (ri - .35) * Math.cos(a), y = (ri - .35) * Math.sin(a);
-      conBlk(D, { x: 0, z: 0, ry: 0 }, .9, .55, .6, x, y, 0, PA, { rz: a - Math.PI / 2, ch: .05 }); if (i % 2 === 0) conGlow(D, { x: 0, z: 0, ry: 0 }, .3, .14, .05, (ri - .35) * Math.cos(a), (ri - .35) * Math.sin(a), .32, CY, 1.4, { rz: a - Math.PI / 2 }); }
+      conBlk(D, { x: 0, z: 0, ry: 0 }, .9, .55, .6, x, y, 0, CONC.purple3, { rz: a - Math.PI / 2, ch: .05 }); if (i % 2 === 0) conGlow(D, { x: 0, z: 0, ry: 0 }, .3, .14, .05, (ri - .35) * Math.cos(a), (ri - .35) * Math.sin(a), .32, CY, 1.4, { rz: a - Math.PI / 2 }); }
     const dm = new THREE.Mesh(conMerge(D), gm); dm.position.set(F.x, Cy, F.z + .05); dm.frustumCulled = false; G.add(dm); CON.dial = dm; }
   // the MEMBRANE: a disc in the ring (below the plinth top it is cut), the armed destination's colour, ripples + a rim; opens with a burst
   { const g = new THREE.CircleGeometry(ri - .62, 64); g.translate(F.x, Cy, F.z); const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { uT: CONU.uT, uO: { value: 0 }, uCol: { value: new THREE.Color() }, uC: { value: new THREE.Vector3(F.x, Cy, F.z) }, uR: { value: ri - .62 }, uDis: CONU.uDis, uPh: { value: ph } },
@@ -236,7 +236,7 @@ function conHoloMat() { return new THREE.ShaderMaterial({ uniforms: { uT: CONU.u
       float fr = pow(1. - abs(dot(normalize(vN), normalize(vV))), 2.), scan = .72 + .28 * step(.5, fract(vY * 9. - uT * 1.6)), flick = .93 + .07 * sin(uT * 37.);
       float edge = smoothstep(.25, 0., front - vY) * step(uRev, .999);
       vec3 c = vC * (.6 + .7 * fr) * scan * flick + vec3(.7, 1., 1.) * edge * 1.5;
-      gl_FragColor = vec4(c, (.42 + .5 * fr) * scan * uA + edge * .5); }` }); }
+      gl_FragColor = vec4(c, (.62 + .38 * fr) * scan * uA + edge * .5); }` }); }
 function conHoloBox(L, w, h, d, x, y, z, col, bob = 0) { const g = new THREE.BoxGeometry(w, h, d).toNonIndexed(); g.deleteAttribute('uv'); g.translate(x, y + h / 2, z);
   const n = g.attributes.position.count, C = new Float32Array(n * 3); _cC.setHex(col).convertSRGBToLinear(); for (let i = 0; i < n; i++) C.set([_cC.r, _cC.g, _cC.b], i * 3);
   g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setAttribute('aB', new THREE.BufferAttribute(new Float32Array(n).fill(bob), 1)); L.push(g); }
@@ -264,8 +264,11 @@ function conPadsBuild(G, La, mat) { const c = CON.c, s = CON.s; CON.pads = []; C
     const PL = []; conBlk(PL, { x: 0, z: 0, ry: 0 }, 2.3, .18, 2.3, 0, 0, 0, CONC.white, { ch: .06 }); conGlow(PL, { x: 0, z: 0, ry: 0 }, 2.32, .04, 2.32, 0, -.06, 0, D.col, 1.2);
     const plate = new THREE.Mesh(conMerge(PL), conMat(D.gk = { value: 2.2 })); plate.position.set(x, .11, z); plate.rotation.y = D.phi + Math.PI; plate.frustumCulled = false; G.add(plate);
     const box = { x, z, c: 1, s: 0, hx: 1.15, hz: 1.15, y0: 0, y1: .2 }; CON.boxes.push(box);
-    const icon = new THREE.Mesh(big[D.holo], conHoloMat()); icon.material.uniforms.uRev.value = 1; icon.material.uniforms.uA.value = .9; icon.scale.setScalar(.16); icon.position.set(x, 1.7, z); icon.frustumCulled = false; G.add(icon);
-    const holo = new THREE.Mesh(big[D.holo], conHoloMat()); holo.position.set(c.x, 6.55, c.z); holo.visible = false; holo.frustumCulled = false; G.add(holo); CON.holo[D.id] = holo;
+    const icon = new THREE.Mesh(big[D.holo], conHoloMat()); icon.material.uniforms.uRev.value = 1; icon.material.uniforms.uA.value = .9; icon.scale.setScalar(.22); icon.position.set(x, 1.75, z); icon.frustumCulled = false; G.add(icon);
+    { const g = new THREE.CylinderGeometry(.18, .95, 1.45, 16, 1, true).toNonIndexed(); g.deleteAttribute('uv'); g.translate(0, .72, 0); const n = g.attributes.position.count, C = new Float32Array(n * 3); _cC.setHex(D.col).convertSRGBToLinear();
+      for (let i = 0; i < n; i++) C.set([_cC.r * .7, _cC.g * .7, _cC.b * .7], i * 3); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setAttribute('aB', new THREE.BufferAttribute(new Float32Array(n), 1));
+      const cone = new THREE.Mesh(g, conHoloMat()); cone.material.uniforms.uRev.value = 1; cone.material.uniforms.uA.value = .35; cone.material.side = THREE.DoubleSide; cone.position.set(x, .1, z); cone.frustumCulled = false; G.add(cone); }   /* the pad's light cone up to its icon */
+    const holo = new THREE.Mesh(big[D.holo], conHoloMat()); holo.position.set(c.x, 6.55, c.z); holo.scale.setScalar(1.35); holo.visible = false; holo.frustumCulled = false; G.add(holo); CON.holo[D.id] = holo;
     CON.pads.push({ D, x, z, plate, box, icon, holo, down: 0, warm: null }); }
   CON.arm = null; }
 // a pad under her (standing on it): it sinks + latches -- that destination is armed (the other pops up), the hologram swaps on the dais, the place pre-warms
@@ -273,7 +276,7 @@ function conPadTick(dt) { const P = player;
   for (const p of CON.pads) { const on = Math.hypot(P.pos.x - p.x, P.pos.z - p.z) < 1.2 && P.pos.y < .5 && P.grounded;
     if (on && CON.arm !== p.D.id) conArm(p.D.id);
     const want = CON.arm === p.D.id ? 1 : 0; p.down += (want - p.down) * Math.min(1, dt * 12); p.plate.position.y = .11 - .09 * p.down; p.box.y1 = .2 - .09 * p.down;
-    p.D.gk.value = 2.2 + 3.5 * p.down; p.icon.rotation.y += dt * .8; p.icon.position.y = 1.7 + Math.sin(CON.t * 1.6 + p.x) * .08; }
+    p.D.gk.value = 2.2 + 3.5 * p.down; p.icon.rotation.y += dt * .8; p.icon.position.y = 1.75 + Math.sin(CON.t * 1.6 + p.x) * .08; }
   // the hologram: the armed one scans up out of the dais and turns; the beam steps back while it shows
   for (const p of CON.pads) { const H = p.holo, U = H.material.uniforms, want = CON.arm === p.D.id ? 1 : 0; U.uRev.value += (want - U.uRev.value) * Math.min(1, dt * (want ? 1.6 : 5)); H.visible = U.uRev.value > .01; H.rotation.y += dt * .25; }
   // the gate: armed = the dial turns + locks, the chevrons light, the membrane opens in its colour
@@ -294,12 +297,12 @@ function conPrewarm(p) { const t0 = performance.now(); p.warm = { t0, q: [], ms:
   else if (p.D.id === 'arena') p.warm.q.push('arena'); CON.warmQ = p.warm; }
 function conWarmTick() { const W = CON.warmQ; if (!W || W.done) return; const t0 = performance.now();
   while (W.q.length && performance.now() - t0 < 6) { const o = W.q.shift();
-    try { if (o === 'arena') { if (typeof arnBuild === 'function' && !ARN.built) arnBuild(); }
+    try { if (o === 'arena') { if (typeof arnBuild === 'function' && !ARN.built) arnBuild(); if (ARN.g) ARN.g.visible = false; }
       else { const v = o.visible; o.visible = true; try { if (typeof kSweep === 'function') kSweep(o); if (typeof giSweep === 'function') giSweep(o); renderer.compile(o, camera, scene); } finally { o.visible = v; } } } catch (e) { console.warn('construct prewarm', e); } }
   W.ms += performance.now() - t0; if (!W.q.length) { W.done = true; W.total = performance.now() - W.t0; } }
 // ARRIVAL: where each destination puts her (and what it switches on)
 function conArrive(id) { const P = player;
-  if (id === 'arena') { try { if (!ARN.built) arnBuild(); ARN.on = true; } catch (e) { console.warn('construct arena', e); } P.pos.set(ARN.c.x - 12, .2, ARN.c.z); P.vel.set(0, 0, 0); camYaw = P.yaw = Math.PI / 2; return; }
+  if (id === 'arena') { try { if (!ARN.built) arnBuild(); ARN.on = true; if (ARN.g) ARN.g.visible = true; } catch (e) { console.warn('construct arena', e); } P.pos.set(ARN.c.x - 12, .2, ARN.c.z); P.vel.set(0, 0, 0); camYaw = P.yaw = Math.PI / 2; return; }
   P.pos.set(SLICE.spawn[0], SLICE.spawn[1] || 0, SLICE.spawn[2]); P.vel.set(0, 0, 0); camYaw = P.yaw = 0; }
 // ---- THE BUILD
 function conBuild() { if (CON.built) return; CON.built = true; const c = CON.c, R = CON.R, s = CON.s, G = CON.g = new THREE.Group(); G.name = 'the construct'; scene.add(G);
