@@ -364,7 +364,10 @@ PMENU.el.id = 'pause';
   + ' html.dk #pause .r { padding: calc(4px * var(--dk)) 0; } html.dk #pause .r button { padding: calc(13px * var(--dk)) 10px; border-radius: calc(11px * var(--dk)); font-size: calc(14px * var(--dk)); } html.dk #pause .txt { font-size: calc(12px * var(--dk)); }'
   + ' #pause .r button.gpf, #pause .hd button.gpf { outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 16px #36f4ff, 0 0 5px #ff3ad2; color: #fff; }'
   + ' html.dk #settings .card { width: min(92vw, calc(420px * var(--dk))); font-size: calc(14px * var(--dk)); }'
-  + ' body.paused #pfbcard { visibility: hidden !important; }';
+  + ' body.paused #pfbcard { visibility: hidden !important; }'
+  /* (1599) a PHONE in landscape (short window): the card fits the safe-area height without scrolling -- tighter header + rows */
+  + ' @media (orientation: landscape) and (max-height: 500px) { #pause .card { max-height: calc(100dvh - 10px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); padding: 8px 14px 10px; }'
+  + ' #pause .hd { font-size: 16px; margin-bottom: 2px; } #pause .hd button { width: 30px; height: 30px; } #pause .r { padding: 2px 0; } #pause .r button { padding: 9px 10px; font-size: 13px; } }';
   document.head.appendChild(st); document.body.appendChild(PMENU.el); }
 function pmBtn(lbl, fn, cls) { const r = document.createElement('div'); r.className = 'r'; const b = document.createElement('button'); b.textContent = lbl; if (cls) b.className = cls;
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { sfxSet('ui', .5, 1.1, 1.2); } catch (er) {} fn(); }); r.appendChild(b); return r; }

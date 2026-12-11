@@ -342,11 +342,11 @@ function thudApply() { const on = THUD.on, R = document.documentElement.style; d
   if (SPL) { const full = THUD.style === 'square' ? HUDART.sets.bsq.ar : HUDART.sets.bsl.ar;
     const RIM = !thudOwns(); if (RIM) { if (THUD.cssMap0 === undefined) THUD.cssMap0 = mapEl().style.cssText; thudRelease(); }
     const rimW = RIM ? (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--mapw')) || 160) : 0; /* the old rim's width (+10) */
-    const big = Math.max(1, Math.min(1.6, Math.min(VW, VH) / 420)); /* (887, his on DESKTOP: 'couldn't see the name of the gun anywhere' -- the whole bar was phone-sized: 96 px on a 900 px screen) up to 1.6x on big screens */
+    const big = Math.max(Math.max(1, Math.min(1.6, Math.min(VW, VH) / 420)), document.documentElement.classList.contains('dk') ? 1.6 * (window.DKS || 1) : 0); /* (1599, desktop pass 5) a desktop: x the desktop scale past 1.6 (2.13 at 1920 x 1080; phones unchanged) */ /* (887, his on DESKTOP: 'couldn't see the name of the gun anywhere' -- the whole bar was phone-sized: 96 px on a 900 px screen) up to 1.6x on big screens */
     const h = Math.max(40, Math.min(130 * big * THUD.k, VH * .3 * THUD.k, RIM ? (VW - G - rimW) / full : THUD.open ? (VW - G) / (full + THUD.far) : (VW - G - 60) / full));
     if (THUD.open && !RIM) { fh = Math.round(h); fw = Math.round(h * THUD.far); }
     sw = k === 'bst' ? Math.min(h * .5 * A.ar, VW - G - (RIM ? rimW : THUD.open ? fw : 60)) : h * A.ar; }
-  else sw = Math.min(VW * .94, 470 * Math.max(1, Math.min(1.6, Math.min(VW, VH) / 420)), VH * .95) * THUD.k;
+  else sw = Math.min(VW * .94, 470 * Math.max(Math.max(1, Math.min(1.6, Math.min(VW, VH) / 420)), document.documentElement.classList.contains('dk') ? 1.6 * (window.DKS || 1) : 0), VH * .95) * THUD.k;
   R.setProperty('--thudop', String(THUD.op));
   R.setProperty('--stackw', Math.round(sw) + 'px');
   hudStackImg.style.zIndex = '1'; for (const e of [hpEl, powEl, voltsEl]) e.style.zIndex = '2'; /* his slots are painted opaque: the values ride on top of the frame */
