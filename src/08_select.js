@@ -123,6 +123,27 @@ const LOCO = { on0: .015, on1: .06, minMove: .2 }; // moveW ramps fully on betwe
 const JIGS = [{ clip: 'dance', from: 2.5, to: 4.1 }, { clip: 'dance', from: 7.4, to: 9.0 }, { clip: 'dance', from: 12.8, to: 14.4 }, { clip: 'dance', from: 10.4, to: 12.0 }];
 const JIG = { on: (() => { try { return localStorage.getItem('jax.jig') !== 'OFF'; } catch (e) { return true; } })(), cur: null, want: null, wait: 2.5, safeR: 6, cut: 16, inR: 9, outR: 7, last: -1, cutT: 0, n: 0 };
 const DANCEB = { blend: 4.5, rate: () => DANCE.song / DANCE.bpm };
+const DANCEN = new Set(['dance', 'groove', 'happy']); /* every whole-body dance act (no gun hold, the dance blend) */
+/* (Colin, Dec 11) THE IDLE BOOGIE + THE BOOMBOX: standing still with no input for IDLED.delay s she starts a subtle boogie (Happy Idle, 'happy'); within
+   IDLED.boomR m of a BOOMBOX for IDLED.boomDelay s she dances her own dance ('groove', her select dance). Any input (move / shoot / aim / jump / roll / melee /
+   throw), a hit, leaving the ground or an enemy within JIG.safeR cuts it at once (the jig's quick blend). Perf PLAYER & MOVES: IDLE DANCE ON / OFF +
+   IDLE DANCE DELAY (jax.idledance, jax.idledelay); SELECT DANCES: PER HERO / ONE (jax.seldance). */
+const IDLED = { on: (() => { try { return localStorage.getItem('jax.idledance') !== 'OFF'; } catch (e) { return true; } })(), delay: (() => { try { const v = +localStorage.getItem('jax.idledelay'); return v >= 3 && v <= 60 ? v : 12; } catch (e) { return 12; } })(),
+  boomDelay: 2, boomR: 3.2, inR: 3.5, t: 0, bt: 0, cur: null, n: 0 };
+function idleDanceTick(dt, speed01, rc) { const P = player; if (!IDLED.on || !rc || !model) { IDLED.cur = null; IDLED.t = IDLED.bt = 0; return null; }
+  const busy = !P.grounded || P.kd || P.hitT > 0 || (P.hrdT > 0) || jigInput(speed01) || input.slide || input.rkHold || (typeof weapon === 'function' && weapon() === 'grenade' && typeof QN !== 'undefined' && QN.held) || jigThreat();
+  if (busy) { if (IDLED.cur) JIG.cutT = .35; IDLED.t = IDLED.bt = 0; IDLED.cur = null; return null; }
+  IDLED.t += dt; const nb = boomNear(P); IDLED.bt = nb ? IDLED.bt + dt : 0;
+  if (IDLED.t > IDLED.delay * .5) ensureDanceAct(rc, 'happy', 'happy'); if (nb) ensureDanceAct(rc, 'groove', heroDance(rc.def.id));
+  const want = nb && IDLED.bt > IDLED.boomDelay && act.groove ? 'groove' : IDLED.t > IDLED.delay && act.happy ? 'happy' : null; if (want && want !== IDLED.cur) IDLED.n++; IDLED.cur = want; return want; }
+/* THE BOOMBOX: her own deployable one (05s BBG: N / the MUSIC button -- thrown, unfolded, playing): within IDLED.boomR m of it while it is OPEN */
+function boomNear(P) { if (typeof BBG === 'undefined' || !(BBG.st === 'open' || BBG.st === 'unfold')) return null; const b = BBG.b; return Math.hypot(b.x - P.pos.x, b.z - P.pos.z) < IDLED.boomR && Math.abs(b.y - P.pos.y) < 1.5 ? b : null; }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'IDLE DANCE: ' + (IDLED.on ? 'ON (after ' + IDLED.delay + ' s still; by a boombox after ' + IDLED.boomDelay + ' s)' : 'OFF'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); IDLED.on = !IDLED.on; try { localStorage.setItem('jax.idledance', IDLED.on ? 'ON' : 'OFF'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b);
+  if (typeof perfStep === 'function') perfStep('IDLE DANCE DELAY', () => IDLED.delay, x => { IDLED.delay = x; l(); try { localStorage.setItem('jax.idledelay', String(x)); } catch (e) {} }, 1, 3, 60, x => x + ' s');
+  const b2 = document.createElement('button'), l2 = () => b2.textContent = 'SELECT DANCES: ' + (SELDANCE.per ? 'PER HERO (each her own)' : 'ONE (everyone the same)'); l2();
+  b2.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SELDANCE.per = !SELDANCE.per; try { localStorage.setItem('jax.seldance', SELDANCE.per ? 'PER' : 'ONE'); } catch (er) {} l2(); }); perfRow('PLAYER & MOVES', b2);
+  if (window.JAX) Object.assign(window.JAX, { IDLED, SELDANCE, DANCES, ensureDanceAct: (n, k) => ensureDanceAct(RECS[charId], n, k) }); }, 0);
 function jigCue(why) { if (!JIG.on || selecting) return; JIG.want = clock; JIG.why = why; }
 function jigThreat() { const P = player, r2 = JIG.safeR * JIG.safeR, near = p => p && (p.x - P.pos.x) ** 2 + (p.y - P.pos.y) ** 2 + (p.z - P.pos.z) ** 2 < r2;
   const lists = [typeof golems !== 'undefined' && golems, typeof robots !== 'undefined' && robots, typeof wasps !== 'undefined' && wasps];
@@ -192,8 +213,11 @@ function animate(dt, moveLocal, speed01) {
   if (!over && !P.sk && !P.grounded && !P.wr && (P.air > .04 || P.vel.y > 1)) { over = P.jumpT < AIR.jumpFor ? 'jump' : 'float'; if (over === 'jump') overT = P.jumpT + .05; }
   // (769) THE DANCE: the title's (TITLE POSE DANCE), or a victory jig's slice -- whole body, no gun hold
   const jig = selecting ? null : jigTick(dt, speed01);
-  if (!over && act.dance && selecting && tqDance()) over = 'dance';
+  const rcD = RECS[charId]; if (selecting && rcD && SELDANCE.per && tqDance()) ensureDanceAct(rcD, 'groove', heroDance(rcD.def.id)); /* (MORE DANCES) her own select dance, loaded once */
+  const idleD = selecting || jig ? null : idleDanceTick(dt, speed01, rcD);
+  if (!over && act.dance && selecting && tqDance()) over = SELDANCE.per && act.groove ? 'groove' : 'dance';
   else if (!over && jig && act[jig.clip]) { over = jig.clip; overT = jig.from + jig.t * DANCEB.rate(); }
+  else if (!over && idleD && act[idleD]) over = idleD; /* (MORE DANCES) the idle boogie / the boombox */
   // the RPG / grenade hold owns the upper body unless a whole-body move (swing, roll, flip) is playing; in the air it only does while
   // he is aiming or has just shot
   const shooting = P.aimNow || input.firing || P.fireCd > -.4 || P.downT > 0; /* (build 849, his: "wearing the JETPACK, shooting the ROCKET LAUNCHER downward, she doesn't BEND DOWN when you're aiming"): a held DOWN aim (09 relDown keeps P.downT up) is shooting too -- in the air past .12 s the clip is 'float', which only takes the gun hold (so 09 aimChest / aimDown's bend) while shooting */
@@ -206,7 +230,7 @@ function animate(dt, moveLocal, speed01) {
   // COMBAT.hold after the last shot; the RPG rides the shoulder all the time
   const pisDown = isPis() && !(P.aimNow || input.firing || P.downT > 0 || (P.shotT != null && clock - P.shotT < AIMUP.hold) /* (612) a touch shot: raised for its aim */ || (selecting && !tqIdle())); /* (629) TITLE POSE IDLE: her own idle, the gun down */ /* (build 493) on the title EVERY hero stands in the upright ready stance (CYANIDE's own idle hunched + bowed her head: the 'looking down' look); the cursor aims it (titleAim) */ // (his, build 58: the moment the thumb leaves the right stick she runs free)
   const bare = weapon() === 'none'; /* (build 474, his: "she goes unarmed, but she's running around in a RIFLE POSE ... she should be running around UNARMED"): no gun = no hold, the plain runs */
-  const holdUp = over !== 'dance' && !P.kd && !swapping && !nade && !bare && !idle2 && !pisDown && !(MELCLIPS.includes(over) || over === 'slam' || over === 'tuck' || over === 'flip_open' || over === 'chop' || over === 'sweep' || over === 'roll' || over === 'flip' || over === 'slide' || over === 'fallroll' || over === 'hithead1' || over === 'hithead2') && (P.grounded || shooting || over === 'jump' || over === 'land');
+  const holdUp = !DANCEN.has(over) && !P.kd && !swapping && !nade && !bare && !idle2 && !pisDown && !(MELCLIPS.includes(over) || over === 'slam' || over === 'tuck' || over === 'flip_open' || over === 'chop' || over === 'sweep' || over === 'roll' || over === 'flip' || over === 'slide' || over === 'fallroll' || over === 'hithead1' || over === 'hithead2') && (P.grounded || shooting || over === 'jump' || over === 'land');
   /* (05z) ON BLADES: his move brain's weight table (girlAnimMoves r159) is the base layer -- a move above (melee, a hit, a slide) still wins */
   const skT = !over && P.sk && act.sk_idle_normal && typeof skBrain === 'function' ? skBrain(P, dt, act) : null;
   if (over) lo[over] = 1;
@@ -256,7 +280,7 @@ function animate(dt, moveLocal, speed01) {
     : over === 'fallroll' ? BLEND.froll : over === 'land' || over && over.startsWith('hithead') ? BLEND.land : BLEND.base;
   if (P.slideJump && (P.grounded || P.jumpT > .2)) P.slideJump = false; const rateJ = P.slideJump ? 26 : (over === 'jump' || over === 'float') && P.jumpT < .25 && P.jumps === 1 ? 16 : 0; /* (614) the takeoff: run -> jump in ~.15 s, not a smear */ /* slide -> jump: a ~.1 s crossfade */
   let sl = 0, su = 0; if (P.melOut) { P.melOut.t -= dt; if (P.melOut.t <= 0 || P.mel) P.melOut = null; }
-  const rateD = over === 'dance' ? (jig ? JIG.inR : DANCEB.blend) : JIG.cutT > 0 ? JIG.cut : W.dance && W.dance.lo > .02 ? (selecting ? DANCEB.blend : JIG.outR) : 0; /* (769) the dance eases in / out; a cut jig leaves fast */
+  const rateD = DANCEN.has(over) ? (jig ? JIG.inR : over === idleD ? IDLED.inR : DANCEB.blend) : JIG.cutT > 0 ? JIG.cut : [...DANCEN].some(n => W[n] && W[n].lo > .02) ? (selecting ? DANCEB.blend : JIG.outR) : 0; /* (769) the dance eases in / out; a cut jig leaves fast */
   if (P.flipOutT > 0) P.flipOutT -= dt; const rateF = P.flipOutT > 0 ? BLEND.flipOut : 0; /* (his) out of a finished air flip: tuck -> the live air pose in ~.2 s */
   const rateX = skT ? Math.LN2 / (skT.snap ? SKB.snap : SKB.blend) /* (05z) his blend: half-life .055 s, .035 on a hard landing */ : rateD || Math.max(rateJ, rateF, P.melOut && !over ? Math.max(rate, P.melOut.k) : rate); /* EARLY EXIT: a quick crossfade out of a cut strike */
   for (const n in act) { W[n].lo = damp(W[n].lo, lo[n] || 0, rateX, dt); W[n].up = damp(W[n].up, up[n] || 0, rateX, dt); sl += W[n].lo; su += W[n].up; }
@@ -275,7 +299,8 @@ function animate(dt, moveLocal, speed01) {
     else if (n === over && overT >= 0) t = Math.min(d - 1e-3, overT);
     // the gun idles (the breathing layer under his poses, and the title screen) PING-PONG with eased turns -- no wrap, so no wrap hitch
     // (his, build 58: "still a hitch on the title screen"; measured 11 mm/frame jumps on each wrap even after the loop crossfade)
-    else if (n === 'dance') t = (t + dt * DANCEB.rate()) % d; /* (769) the title dance: on its own clock, at the song's tempo (a jig sets its slice above) */
+    else if (n === 'dance') t = (t + dt * DANCEB.rate()) % d;
+    else if (n === 'groove' || n === 'happy') t = (t + dt) % d; /* (MORE DANCES) at their own tempo */ /* (769) the title dance: on its own clock, at the song's tempo (a jig sets its slice above) */
     else if (n === 'idle' || n === 'p_idle') t = d * (.5 - .5 * Math.cos(Math.PI * clock / d));
     else if (n === 'calm' || n === 'idle2') t = (t + dt) % d;
     else if (rc && rc.loopPose && rc.loopPose[n]) t = (t + dt) % d; /* (build 660) his own stance clips loop */

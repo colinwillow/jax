@@ -356,14 +356,26 @@ function skinOrphans(sc) { let n = 0; sc.updateMatrixWorld(true);
 // it at load through retargetClips from that rest (her leanFix applied; the hips path scaled to her legs), as rec.act.dance. DANCE.bpm: the take's bounce,
 // measured (hips height autocorrelation); DANCE.song: chopped_classical_funk.mp3's tempo, measured (spectral flux) -- the title plays the dance at song / bpm.
 const DANCE = { url: './models/characters/dance_01.json?v=' + BUILD, name: 'dance', bpm: 82.5, song: 90, p: null };
-function danceSrc() { return DANCE.p || (DANCE.p = fetch(DANCE.url).then(r => r.json()).then(J => {
+/* (Colin, Dec 11: "I want to import a couple more dances from Mixamo ... some really subtle ones ... if you stay idle long enough they just start doing a little
+   boogie, or ... music boxes ... and a few more for the character select screen so different characters have different dances") MORE DANCES: from his
+   retarget-anims library (Mixamo on Y Bot), picked by MEASURE (163 dance-tagged takes: in place, hands below the head, the lowest bone-turn energy, then by
+   eye) and converted by tools/dance/lib2dance.mjs into the same compact format as dance_01. Each loads only when a hero first needs it. */
+const DANCES = { dance_01: DANCE, shuffle: { url: './models/characters/dance_shuffle.json?v=' + BUILD, src: 'Shuffling' }, twist: { url: './models/characters/dance_twist.json?v=' + BUILD, src: 'Twist Dance' },
+  groove: { url: './models/characters/dance_groove.json?v=' + BUILD, src: 'Hip Hop Dancing 13', armOut: 12 }, pump: { url: './models/characters/dance_pump.json?v=' + BUILD, src: 'Hip Hop Dancing 20', armOut: 10 },
+  bounce: { url: './models/characters/dance_bounce.json?v=' + BUILD, src: 'Silly Dancing', armOut: 16 }, /* armOut (deg): measured -- the hands through the hips by 4-10 cm on HONEY / PEACHES / BUG (bounce), 3-4 cm (groove), 5 (pump) */ happy: { url: './models/characters/dance_happy.json?v=' + BUILD, src: 'Happy Idle' } };
+/* SELECT DANCES: each hero's own (his personality; neighbours on the select carousel never share one -- checked at boot, SELDANCE.clash). Unlisted = dance_01. */
+const SELDANCE = { per: (() => { try { return localStorage.getItem('jax.seldance') !== 'ONE'; } catch (e) { return true; } })(),
+  map: { cyanb: 'groove', cyanrobe: 'twist', cyberx: 'pump', cyber4: 'bounce', robot: 'dance_01', roach: 'shuffle', peaches: 'twist', hero_new: 'pump', pink: 'bounce', pink2: 'groove',
+    moussa: 'shuffle', relic: 'dance_01', r0h4: 'pump', stretch: 'shuffle', bunny: 'bounce', bunnybase: 'twist', rodeo: 'shuffle', havoc: 'groove', bug: 'bounce', mammoth: 'pump', bunnymix: 'twist' } };
+function heroDance(id) { return SELDANCE.map[id] || 'dance_01'; }
+function danceSrc(key = 'dance_01') { const D = DANCES[key] || DANCE; return D.p || (D.p = fetch(D.url).then(r => r.json()).then(J => {
   const g = new THREE.Group(), bs = J.rig.map(r => { const b = new THREE.Bone(); b.name = r[0]; b.position.set(r[2], r[3], r[4]); b.quaternion.set(r[5], r[6], r[7], r[8]); b.scale.set(r[9], r[10], r[11]); return b; });
   J.rig.forEach((r, i) => (r[1] >= 0 ? bs[r[1]] : g).add(bs[i])); g.updateMatrixWorld(true);
   const un = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; };
   const times = new Float32Array(J.n); for (let i = 0; i < J.n; i++) times[i] = i / J.fps; const tracks = [];
   for (const [bn, s] of Object.entries(J.q)) { const a = new Int16Array(un(s)), v = new Float32Array(a.length); for (let i = 0; i < a.length; i++) v[i] = a[i] / 32767; tracks.push(new THREE.QuaternionKeyframeTrack(bn + '.quaternion', times, v)); }
   const hips = J.rig.find(r => /Hips$/.test(r[0])); if (hips && J.hp) tracks.push(new THREE.VectorKeyframeTrack(hips[0] + '.position', times, new Float32Array(un(J.hp))));
-  return { rig: g, clip: new THREE.AnimationClip(DANCE.name, J.dur, tracks) }; }).catch(e => { console.warn('dance', e); return null; })); }
+  return { rig: g, armOut: D.armOut || 0, clip: new THREE.AnimationClip(D === DANCE ? DANCE.name : 'dance_' + key, J.dur, tracks) }; }).catch(e => { console.warn('dance', key, e); return null; })); }
 danceSrc(); // (fetched once, at boot)
 // ARMS (his: "all the home-screen dancers need their arms adjusted, other than ROBOTHEAD ... he looks perfect"): the retarget gives every heroine ROBOTHEAD's
 // arm ANGLES (measured: within 2 deg), but his arms hang out round a 0.35 m jacket -- on her 0.18-0.26 m shoulders over wider hips the same angle put her
@@ -462,17 +474,24 @@ function danceGround(rec, c) { const hp = c.tracks.find(t => /Hips\.position$/.t
   a.stop(); mx.uncacheRoot(sc); back(); const dy = sum / n; rec.danceDy = +dy.toFixed(4); if (Math.abs(dy) < .002) return;
   const m = hips.parent.matrixWorld.clone().invert(), o = new THREE.Vector3(0, 0, 0).applyMatrix4(hips.parent.matrixWorld), d = o.clone().add(new THREE.Vector3(0, -dy, 0)).applyMatrix4(m).sub(o.clone().applyMatrix4(m));
   for (let i = 0; i < hp.values.length; i += 3) { hp.values[i] += d.x; hp.values[i + 1] += d.y; hp.values[i + 2] += d.z; } }
-function danceAttach(rec) { danceSrc().then(D => { if (!D || !rec.restLocal || rec.act.dance) return;
+function danceAttach(rec) { danceSrc().then(D => { if (!D || !rec.restLocal || rec.act.dance) return; danceActBuild(rec, D, 'dance', true); }); }
+/* the same retarget + arm / hand / ground passes for any dance, as act[name] (lo / up halves); main: the title dance's own rec.danceRaw */
+function danceActBuild(rec, D, name, main) {
   const keep = rec.restLocal.map(([b]) => [b.quaternion.clone(), b.position.clone()]); for (const [b, q, p] of rec.restLocal) { b.quaternion.copy(q); b.position.copy(p); } // her REST for the retarget's rest map
   let c; try { c = retargetClips(D.rig, [D.clip], rec.scene, { lean: rec.def.leanFix || 0 })[0]; } finally { rec.restLocal.forEach(([b], i) => { b.quaternion.copy(keep[i][0]); b.position.copy(keep[i][1]); }); rec.scene.updateMatrixWorld(true); }
   c.tracks = c.tracks.filter(t => !!rec.scene.getObjectByName(t.name.slice(0, t.name.lastIndexOf('.'))));
-  rec.danceRaw = c.clone(); if (rec.def.danceArm) danceArms(rec, c, rec.def.danceArm); if (rec.def.danceRelax !== false) danceRelax(rec, c, rec.def.danceRelax || ['Left']); /* (BUNNY; 1345: every hero) the free hand: relaxed fingers + a calm wrist */
+  if (main) rec.danceRaw = c.clone(); { const ex = (D.armOut || 0), da = rec.def.danceArm || [0, 0], deg = [da[0] + ex, da[1] + ex]; if (deg[0] || deg[1]) danceArms(rec, c, deg); } /* (MORE DANCES) + the take's own arm-out (DANCES[k].armOut: its hands ride closer to the hips than dance_01's; measured against each hero's own select IDLE, which already reads -2..-8 cm on the hip-gear heroes) */ if (rec.def.danceRelax !== false) danceRelax(rec, c, rec.def.danceRelax || ['Left']); /* (BUNNY; 1345: every hero) the free hand: relaxed fingers + a calm wrist */
   danceGround(rec, c);
-  const half = (keepLo, tag) => { const h = c.clone(); h.name = c.name + tag; h.tracks = h.tracks.filter(t => keepLo(LOWER.test(t.name))); return h; };
+  const half = (keepLo, tag) => { const h = c.clone(); h.name = c.name + '#' + name + tag; h.tracks = h.tracks.filter(t => keepLo(LOWER.test(t.name))); return h; };
   const pair = { lo: rec.mixer.clipAction(half(lo => lo, '|lo')), up: rec.mixer.clipAction(half(lo => !lo, '|up')) };
   for (const a of [pair.lo, pair.up]) { a.play(); a.setEffectiveWeight(0); a.timeScale = 0; }
-  rec.act.dance = pair; rec.W.dance = { lo: 0, up: 0 }; (rec.full || (rec.full = {})).dance = c;
-  if (charId === rec.def.id && model === rec.scene) { act.dance = pair; W.dance = rec.W.dance; } }); }
+  rec.act[name] = pair; rec.W[name] = { lo: 0, up: 0 }; (rec.full || (rec.full = {}))[name] = c;
+  if (charId === rec.def.id && model === rec.scene) { act[name] = pair; W[name] = rec.W[name]; } return pair; }
+/* on demand: act[name] from dance `key` (the select screen's own dance -> 'groove', the idle boogie -> 'happy'); re-built if the key changed */
+function ensureDanceAct(rec, name, key) { if (!rec || !rec.restLocal || !rec.mixer) return; if (rec.act[name] && rec.danceKey && rec.danceKey[name] === key) return; rec.danceKey = rec.danceKey || {};
+  if (rec.danceBusy && rec.danceBusy[name] === key) return; (rec.danceBusy = rec.danceBusy || {})[name] = key;
+  danceSrc(key).then(D => { rec.danceBusy[name] = null; if (!D) return; if (rec.act[name]) { for (const a of [rec.act[name].lo, rec.act[name].up]) { a.stop(); rec.mixer.uncacheAction(a.getClip()); } }
+    try { danceActBuild(rec, D, name, false); rec.danceKey[name] = key; } catch (e) { console.warn('dance act', name, key, e); } }); }
 // his weapon joints for a rig that has none: the source hero's weapon_root_* (+ tips) copied onto the same hands -- the hands' rests match, so the
 // local rotation is hers; the offset scales with the forearm length (and the hand bone's own world scale)
 function weaponJoints(srcScene, tgtScene, cache) {
