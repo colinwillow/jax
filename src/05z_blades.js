@@ -4,7 +4,7 @@
 //
 // THE SKATE CLIPS: his roller_girl.glb clips (his Mixamo rig) packed by tools/skate_clips.py into models/characters/skate_clips.json (the dance-clip format:
 // the rig's rest + int16 bone turns + the hips path) and retargeted onto every hero at load through 07's retargetClips, exactly as the dance is (rec.act.sk_*).
-const SKC = { url: './models/characters/skate_clips.json?v=' + BUILD, p: null, names: ['skate_fwd', 'coasting', 'jump_start', 'jump_in_air'] };
+const SKC = { url: './models/characters/skate_clips.json?v=' + BUILD, p: null };   /* (r159's hero, alien_rollerskate_blue.glb: all 48 of its clips) */
 function skcSrc() { return SKC.p || (SKC.p = fetch(SKC.url).then(r => r.json()).then(J => {
   const g = new THREE.Group(), bs = J.rig.map(r => { const b = new THREE.Bone(); b.name = r[0]; b.position.set(r[2], r[3], r[4]); b.quaternion.set(r[5], r[6], r[7], r[8]); b.scale.set(r[9], r[10], r[11]); return b; });
   J.rig.forEach((r, i) => (r[1] >= 0 ? bs[r[1]] : g).add(bs[i])); g.updateMatrixWorld(true);
@@ -12,6 +12,7 @@ function skcSrc() { return SKC.p || (SKC.p = fetch(SKC.url).then(r => r.json()).
   const hips = J.rig.find(r => /Hips$/.test(r[0])), clips = [];
   for (const [name, C] of Object.entries(J.clips)) { const times = new Float32Array(C.n); for (let i = 0; i < C.n; i++) times[i] = i / C.fps; const tracks = [];
     for (const [bn, s] of Object.entries(C.q)) { const a = new Int16Array(un(s)), v = new Float32Array(a.length); for (let i = 0; i < a.length; i++) v[i] = a[i] / 32767; tracks.push(new THREE.QuaternionKeyframeTrack(bn + '.quaternion', times, v)); }
+    for (const [bn, q] of Object.entries(C.qc || {})) { const v = q.map(x => x / 32767); tracks.push(new THREE.QuaternionKeyframeTrack(bn + '.quaternion', [0, C.dur], [...v, ...v])); }   /* a still bone: one key */
     if (hips && C.hp) tracks.push(new THREE.VectorKeyframeTrack(hips[0] + '.position', times, new Float32Array(un(C.hp))));
     clips.push(new THREE.AnimationClip('sk_' + name, C.dur, tracks)); }
   return { rig: g, clips }; }).catch(e => { console.warn('skate clips', e); return null; })); }

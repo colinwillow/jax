@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Pack ROLLER GIRL's skate clips (github.com/colinwillow/rollergirl, models/roller_girl.glb, his Mixamo rig) into the dance-clip JSON format
+"""Pack ROLLER GIRL's skate clips (github.com/colinwillow/rollergirl r159: models/alien_rollerskate_blue.glb, the hero since r21 -- 48 clips, Mixamo + a tail that is ignored) into the dance-clip JSON format
 (07_player danceSrc / retargetClips): the rig's REST + int16 bone turns per frame + the hips path. Every hero retargets them at load (05y SKATE CLIPS).
 
-  python3 -I tools/skate_clips.py <roller_girl.glb> models/characters/skate_clips.json
+  python3 -I tools/skate_clips.py <alien_rollerskate_blue.glb> models/characters/skate_clips.json
 
 The GLB's meshes are draco-compressed but its animations are plain accessors, so this reads the JSON + BIN chunks directly (no three, no draco).
 Rig: an identity 'root' (scale 1: retargetClips only reads rest ROTATIONS and the hips' rest offset RATIO), then every mixamorig_ bone. Clips start at 1/24 s in his export (one held frame): shifted to 0."""
 import base64, json, struct, sys, math
 
-KEEP = ['skate_fwd', 'coasting', 'jump_start', 'jump_in_air']
+KEEP = None   # every clip but the exporter's one-frame residue (CINEMA_4D_Main); a list narrows it
+SKIP = {'CINEMA_4D_Main'}
 
 def load(path):
     f = open(path, 'rb').read()
@@ -58,7 +59,7 @@ def main(src, dst):
         rig.append([n['name'], idx.get(p, 0)] + [round(x, 5) for x in t] + [round(x, 6) for x in r] + [round(x, 5) for x in s])
     clips = {}
     for A in J['animations']:
-        if A['name'] not in KEEP: continue
+        if A['name'] in SKIP or (KEEP and A['name'] not in KEEP): continue
         ch = {}
         for c in A['channels']:
             nd, path = c['target']['node'], c['target']['path']
@@ -66,20 +67,21 @@ def main(src, dst):
             s = A['samplers'][c['sampler']]; ch[(nd, path)] = ([x[0] for x in acc(J, B, s['input'])], acc(J, B, s['output']))
         t0 = min(v[0][0] for v in ch.values()); t1 = max(v[0][-1] for v in ch.values()); fps = 24
         n = max(2, int(round((t1 - t0) * fps)) + 1)
-        q = {}
+        q, qc = {}, {}
         for b in bones:
             if (b, 'rotation') not in ch: continue
             ts, vs = ch[(b, 'rotation')]; arr = []
             for k in range(n): arr += [max(-32767, min(32767, int(round(x * 32767)))) for x in sample(ts, vs, t0 + k / fps, True)]
+            if all(abs(arr[i] - arr[i % 4]) <= 3 for i in range(len(arr))): qc[N[b]['name']] = arr[:4]; continue   # a bone that never moves in this clip: one key
             q[N[b]['name']] = base64.b64encode(struct.pack('<%dh' % len(arr), *arr)).decode()
         hips = next(b for b in bones if N[b]['name'].endswith('Hips')); hp = None
         if (hips, 'translation') in ch:
             ts, vs = ch[(hips, 'translation')]; arr = []
             for k in range(n): arr += sample(ts, vs, t0 + k / fps, False)
             hp = base64.b64encode(struct.pack('<%df' % len(arr), *arr)).decode()
-        clips[A['name']] = {'fps': fps, 'n': n, 'dur': round((n - 1) / fps, 4), 'q': q, 'hp': hp}
-        print(A['name'], n, 'frames', len(q), 'bones')
-    json.dump({'v': 1, 'src': 'rollergirl models/roller_girl.glb', 'rig': rig, 'clips': clips}, open(dst, 'w'), separators=(',', ':'))
+        clips[A['name']] = {'fps': fps, 'n': n, 'dur': round((n - 1) / fps, 4), 'q': q, 'qc': qc, 'hp': hp}
+        print(A['name'], n, 'frames', len(q), 'moving', len(qc), 'still')
+    json.dump({'v': 2, 'src': src.split('/')[-1], 'rig': rig, 'clips': clips}, open(dst, 'w'), separators=(',', ':'))
 
 if __name__ == '__main__':
     main(sys.argv[1], sys.argv[2])
