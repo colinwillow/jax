@@ -1,15 +1,21 @@
-# THE CONSTRUCT: plan (step 1, no code yet)
+# THE CONSTRUCT: plan
+
+**What it is (Colin, Dec 11).** The Construct is NOT a place in the city and not a side sandbox. It is the CENTRAL HUB of the whole game: the
+simulator that BUILDS every level. It's where you always start and how you get anywhere. It replaces mode menus and most loading screens:
+title -> pick hero -> START -> you arrive in The Construct -> you WALK to what you want (an arch to the story, an arch to the ball arena, the
+GARAGE to customize your hero, and so on). Going through an arch builds that world in real time. Slice 1 builds the hall; the title -> Construct
+spawn is reserved for later (the sandbox entry stands in for it now).
 
 Colin's brief: the neutral zone / home base. You pick your hero, then arrive here: no combat, explore, relax. A white-box boot zone
 crossed with a machine architect's room: sanitized, polished, white, clean enough to feel angelic and a little dystopian. It is the
 deliberate opposite of the game's dark rainy neon city. Portal arches around the hall lead to each mode.
 References: `images/reference/construct/hall_overview.webp` (the space), `portal_arch.webp` (one arch), `hub_tower.webp` (tower + ring).
 
-Slice 1 is **the hall only**: floor, hub tower + ring + beam, 6 empty glowing arch frames, floating cubes, lighting, her spawn.
+Slice 1 is **the hall only**: floor, hub tower + ring + beam, the arches as empty glowing frames, floating cubes, lighting, her spawn.
 Not in this slice: hologram glimpses, the cube-build transition, destinations, shop, NPCs, lobby.
 
 ## Where it lives
-Sandbox `?sb=construct` + a **DEV PLACES: THE CONSTRUCT** button, built in `src/05za_construct.js` (one new part, own lane). It is its own
+For now the sandbox `?sb=construct` + a **DEV PLACES: THE CONSTRUCT** button (later the START button lands here), built in `src/05za_construct.js` (one new part, own lane). It is its own
 "dimension": with the sandbox on, **no city chunks generate** (the chunk-skip hook the arena uses, here for every chunk), the night sky,
 backdrop and weather are hidden, and a pale white fog + white clear colour stand in for them. Draws are then the hall plus her.
 Centre `CON.c = (0, 0, 0)`. Debug: `JAX.construct` (CON, stat()).
@@ -19,7 +25,7 @@ Centre `CON.c = (0, 0, 0)`. Debug: `JAX.construct` (CON, stat()).
 |---|---|---|
 | Hall floor | round, **R 36 m** (72 m across) | polished white tiles 2 x 2 m, thin grey grout. Neon INLAY RINGS at r 9 (cyan), 14 (pink), 22 (cyan, broken into arcs at the arch axes) + short spokes toward each arch |
 | Outer wall | r 36 to 39, **24 m tall** | white bevelled blocks in tiers (shown in the ref as curved white bands). Two walkable GALLERY LEDGES (r 34 to 36) at **8 m** and **16 m**, cyan strip under each lip. Above 24 m: white haze, no ceiling |
-| 6 arch bays | every 60 deg on r 30, facing the centre | spawn bay at 180 deg (behind her start), so she faces the hub with 2 arches left and 2 right, matching the ref framing (the 6th is behind the camera) |
+| Two HALVES | split by the hub along her arrival axis | she arrives on the axis between the halves (south, r 22), facing the hub. **STORY half = her left**, **MODES half = her right** (its own feel: amber inlay arcs + warm wall slots). Arches on r 30, spread over 40-150 deg from the axis in each half |
 | Arch plinth + stairs | plinth 10 w x 5 d x **1.2 m**, 6 steps 0.2 rise x 0.4 tread, cyan riser strips | flanking stepped buttresses (ref: portal_arch) |
 | Arch | outer 8.5 w x **10 m** tall, opening **4.2 w x 6.8 m** (about 3.9x her height) | segmented white voussoirs, cyan neon trim inside the jamb, keystone block with the inverted-triangle sigil. Per-mode trim colour (cyan / amber / magenta / violet / ice blue / gold), same as the ref. Opening = a flat dark-glass panel for now (the hologram goes here later) |
 | Hub tower | stepped ziggurat, base **16 x 16 m**, 5 tiers of **2.0 m** (top 10 m), core column to 13 m | purple stone blocks, tan corner slabs, pink + cyan neon slots, the triangle sigil on the front faces (ref: hub_tower). Cyan glowing stair strip up the front |
@@ -28,11 +34,25 @@ Centre `CON.c = (0, 0, 0)`. Debug: `JAX.construct` (CON, stat()).
 | Floating cubes | ~140, edge 0.6 to 2.5 m | white with a cyan or pink edge strip. Three bands: decorative high cubes (y 20 to 34, slow bob + spin), a mid band near the wall (y 6 to 18), and **hop cubes** placed as routes (below) |
 | Floor blocks | ~14 low white block clusters (benches / planters), 0.8 to 1.6 m | the ref's foreground cubes with triangle sigils; they double as first steps |
 
+## The bays (data rows: `CON_BAYS` in 05za; a new arch = one row)
+| half | id | name | trim |
+|---|---|---|---|
+| STORY (one arch per region, in order; plan 4-8, 4 built) | story1 | LEVEL 1 · THE CITY | cyan |
+| | story2 | LEVEL 2 | sky blue |
+| | story3 | LEVEL 3 | periwinkle |
+| | story4 | LEVEL 4 | violet |
+| MODES (more later) | arena | BALL ARENA | amber |
+| | garage | GARAGE (customize) | magenta |
+| | robugs | ROBUGS | gold |
+| | training | TRAINING | ice blue |
+
+Over 5 in a half the spread widens to 28-160 deg; past ~6 a half the plinths crowd at 72 m: use HALL SIZE 90.
+
 ## Movement + verticality (her move table)
 Run 6.8 m/s; jump **2.4 m**, double jump **+2.4 m (4.8 m)**; dodge roll; wall-run; jetpack 5 s fuel, 8.5 m/s climb cap, ~30 m of lift
 on a full tank (no fuel pickups needed here: the tank refills on the ground in the Construct).
 - Every rise meant to be walked is **<= 2.0 m** (one jump with margin): tower tiers, plinths, floor blocks.
-- Hop routes: floor block (1.2) -> hop cubes 3.5 to 4 m apart rising <= 2 m each -> the **8 m gallery**; the gallery -> cubes -> the **16 m gallery**.
+- Hop routes (two: behind her spawn, and behind the hub): floor block (1.2) -> hop cubes 3.5 to 4 m apart rising <= 2 m each -> the **8 m gallery**; the gallery -> cubes -> the **16 m gallery**.
   Arch tops (10 m) are reachable from the 8 m gallery.
 - Tower top (10 to 13 m) -> jetpack (+8 m) -> the **ring** (18 m). From the ring, the high cubes. Nothing is required: it's a playground.
 - Outer wall is wall-runnable. Falls never hurt here (no combat, no fall damage).
@@ -63,7 +83,7 @@ on a full tank (no fuel pickups needed here: the tank refills on the ground in t
 ## DONE WHEN (slice 1)
 - [ ] `?sb=construct` and DEV PLACES: THE CONSTRUCT load the hall with no city, sky or weather behind it; she spawns at the south bay, facing the hub.
 - [ ] Hub tower, turning ring and cyan beam (with helix) read like `hub_tower.webp`; the ring carries her.
-- [ ] 6 arches on plinths with stairs, empty glowing frames in their 6 colours, like `portal_arch.webp`.
+- [ ] The arches (4 STORY + 4 MODES, from data rows) on plinths with stairs, empty glowing frames in their colours, like `portal_arch.webp`.
 - [ ] Floating cubes in three bands, bobbing; hop routes to both galleries and the arch tops are climbable with jump / double jump.
 - [ ] The tower can be climbed tier by tier; the ring can be reached by jetpack from the top.
 - [ ] Polished white floor with the inlay rings and a believable painted reflection.
@@ -72,7 +92,8 @@ on a full tank (no fuel pickups needed here: the tank refills on the ground in t
 - [ ] Numbers in the main view on the perf readout: draws < 80, tris < 150k, programs counted, no new program compiles while playing.
 - [ ] Every tuning switch is in the perf debug panel. `bash tools/check.sh` passes.
 
-## Open questions for Colin
-1. A separate dimension (no city at all, white void), as planned here, or a hall sitting somewhere in the city?
-2. Should the ring be a walkable surface that turns (and carries her), or decoration only?
-3. Is 72 m across right, or should it feel bigger and emptier (around 90 m) for the angelic scale?
+## Decisions (Dec 11)
+1. Its own space (white void), the central hub: no city option.
+2. The ring is walkable and carries her (switch RING: RIDE / DECOR).
+3. 72 m to start; switch HALL SIZE 72 / 90.
+4. Halves, not 6 equal bays (table above).
