@@ -369,6 +369,11 @@ setTimeout(() => { if (window.JAX) window.JAX.BB = BB;
   if (typeof perfRow !== 'function') return; const b = document.createElement('button'); b.textContent = 'BLACK BOX: LAST RUNS DIED (tap)';
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); let L = []; try { L = JSON.parse(localStorage.getItem('jax.bblog') || '[]'); } catch (er) {} b.textContent = L.length ? L.slice().reverse().map((r, i) => (i + 1) + ') ' + (r.bg ? '[bg] ' : '') + bbLine(r)).join('\n') : 'BLACK BOX: no deaths recorded'; b.style.whiteSpace = 'pre-wrap'; b.style.textAlign = 'left'; });
   perfRow('DEBUG', b); }, 0);
+/* (1649, his 'subtle hitches mid-battle') the expanded chip's HITCH LOG: the last 3 frames over 50 ms in play -- how long ago, how long, and the cause tag
+   (compile xN = a shader compile / texture upload in that frame, else the system that took the most) -- so he can read it off the phone */
+fpsChip = (fc => function (fps, worst, more) { let x = ''; try { const L = SYS.spikes.filter(s => !/^\[loader\]/.test(s[1])).slice(-3).reverse(), now = performance.now();
+    if (L.length) x = '\nHITCHES ' + L.map(([t, d]) => { const ms = parseInt(d, 10) || 0, m = d.match(/\(\+(\d+) compiles/), top = ((d.split('=')[1] || '').trim().split(',')[0] || '').replace(/\s*\d+$/, '');
+      return Math.round((now - t) / 1000) + 's ago ' + ms + 'ms ' + (m ? 'compile x' + m[1] : top || '?'); }).join(' · '); } catch (e) {} return fc.call(this, fps, worst, (more || '') + x); })(fpsChip);
 fpsChip = (fc => function (fps, worst, more) { let x = ''; try { if (MEMSAFE.low) x = '\nMEMORY ' + (/^after/.test(MEMSAFE.why || '') ? 'SAFE MODE ' + MEMSAFE.why + ' (cap ' + MEMSAFE.cap + ')' : 'LOW (' + MEMSAFE.why + ')'); } catch (e) {} return fc.call(this, fps, worst, (more || '') + x); })(fpsChip);
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'MEMORY TRICKS: ' + (TRICKS.on ? 'ON (fx release, set merge, restore hold, voice freeing, load lean)' : 'OFF (pre-1413 behaviour; caps + pre-warms kept)') + ' -- reload';
   lb(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TRICKS.on = !TRICKS.on; lb(); try { localStorage.setItem('jax.memtricks', TRICKS.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
