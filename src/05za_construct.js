@@ -174,7 +174,7 @@ function conFloorMat(R, arches) { const m = new THREE.MeshStandardMaterial({ col
   m.customProgramCacheKey = () => 'construct-floor'; return m; }
 // the painted reflection (chamber 08e chbFloorGlow's trick): the hub's purple + pink under it, the beam's cyan core, each arch's colour pooled in front of it,
 // the ring's pink + the wall's cyan as faint bands -- painted once into a 512 map over the disc (u, v = the disc's own uv)
-function conPaint(R, arches) { const S = 512, cv = document.createElement('canvas'); cv.width = cv.height = S; const g = cv.getContext('2d'), Rf = R + 7, px = x => S / 2 + x * S / (2 * Rf), pz = z => S / 2 - z * S / (2 * Rf), k = S / (2 * Rf);
+function conPaint(R, arches) { const S = 512, cv = document.createElement('canvas'); cv.width = cv.height = S; const g = cv.getContext('2d'), Rf = R + 7, px = x => S / 2 + x * S / (2 * Rf), pz = z => S / 2 + z * S / (2 * Rf) /* (the disc's v = 1 is world -z: canvas top) */, k = S / (2 * Rf);
   g.fillStyle = '#000'; g.fillRect(0, 0, S, S); g.globalCompositeOperation = 'lighter';
   const pool = (x, z, rx, rz, rot, col, a) => { const gr = g.createRadialGradient(0, 0, 0, 0, 0, 1); gr.addColorStop(0, `rgba(${col},${a})`); gr.addColorStop(1, `rgba(${col},0)`); g.save(); g.translate(px(x), pz(z)); g.rotate(rot); g.scale(rx * k, rz * k); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 1, 0, 7); g.fill(); g.restore(); };
   const band = (r, w, col, a) => { g.strokeStyle = `rgba(${col},${a})`; g.lineWidth = w * k; g.beginPath(); g.arc(px(0), pz(0), r * k, 0, 7); g.stroke(); };
@@ -260,7 +260,8 @@ function conHideList() { const L = [], t = o => { if (o && o.isObject3D) L.push(
   try { t(farG); } catch (e) {} try { mtnL.forEach(t); } catch (e) {} try { t(nightG); } catch (e) {} try { t(ground); } catch (e) {} try { rays.forEach(t); } catch (e) {} try { cybL.forEach(t); } catch (e) {}
   try { t(blfMesh); } catch (e) {} try { t(TBD.g); } catch (e) {} try { Object.values(HZN.g).forEach(t); } catch (e) {} try { t(SKYLIFE.g); } catch (e) {} try { SKL.g.forEach(t); } catch (e) {}
   try { t(SL.group); } catch (e) {} try { t(staticGroup); } catch (e) {}
-  for (const o of scene.children) if (o !== CON.g && (o.renderOrder <= -2 || o.renderOrder === 5) && !L.includes(o)) L.push(o);   /* the sky layers (clouds, sky traffic, far rings) + the rain / snow sheets */
+  for (const o of scene.children) if (o !== CON.g && (o.renderOrder <= -2 || o.renderOrder === 5) && !L.includes(o)) L.push(o);
+  for (const o of scene.children) if (o !== CON.g && !L.includes(o) && /^(street_|slm |crane$|sky freighter$|armCables$)/.test(o.name || '')) L.push(o);   /* the city's own pieces (1.5 km off, still drawn when in the frustum) */   /* the sky layers (clouds, sky traffic, far rings) + the rain / snow sheets */
   return L; }
 function conLight() { if (!CON.on || !CON.built || selecting) return;
   if (CON.camOv) { const o = CON.camOv; camera.position.set(CON.c.x + o[0], o[1], CON.c.z + o[2]); camera.lookAt(CON.c.x + o[3], o[4], CON.c.z + o[5]); if (o[6]) { camera.fov = o[6]; camera.updateProjectionMatrix(); } camera.updateMatrixWorld(); }   /* the DEBUG photo cam (JAX.construct.cam) */ if (!CON.hide || CON.hideN !== scene.children.length) { CON.hide = conHideList(); CON.hideN = scene.children.length; } for (const o of CON.hide) o.visible = false;
