@@ -59,7 +59,7 @@ function wfxGet(kind, col) { const L = WFX.pool[kind] || (WFX.pool[kind] = []); 
   o.material.color.set(col).multiplyScalar(1.6); o.userData.live = true; o.visible = true; return o; }
 function wfxLive(o, T, grow = 1, op = .85) { o.userData.t = 0; o.userData.T = T; o.userData.grow = grow; o.userData.op = op; o.userData.s0 = o.scale.x; o.material.opacity = op; WMEL.live.push(o); }
 function wmelFx(R, m) { const P = player, h = m.h, f = new THREE.Vector3(Math.sin(h), 0, Math.cos(h)), c = new THREE.Vector3(P.pos.x, P.pos.y + 1.15, P.pos.z), t = R.tint;
-  if (R.style === 'slash') { for (let i = 0; i < 2; i++) { const o = wfxGet('crescent', t[i]); o.position.copy(c).addScaledVector(f, .25); o.rotation.set(-Math.PI / 2 + (m.side > 0 ? .22 : -.22), 0, 0);
+  if (R.style === 'slash') { if (SWRIB.mode !== 'ribbon') for (let i = 0; i < 2; i++) { /* (1580) MELEE SWIPE: RIBBON = the traced arc instead (below) */ const o = wfxGet('crescent', t[i]); o.position.copy(c).addScaledVector(f, .25); o.rotation.set(-Math.PI / 2 + (m.side > 0 ? .22 : -.22), 0, 0);
       o.rotateZ(h - Math.PI / 2 - 1.2); o.scale.setScalar((i ? 1.06 : .96) * R.reach / 2.1); wfxLive(o, .2 + i * .05, 1.12, i ? .5 : .85); } }
   else if (R.style === 'thrust') { const o = wfxGet('line', t[0]); o.position.copy(c).addScaledVector(f, 1.6); o.rotation.set(Math.PI / 2, 0, -h); o.scale.setScalar(1); wfxLive(o, .14, 1.25, .9); }
   else if (R.style === 'lash') { const o = wfxGet('streak', t[0]); o.position.copy(c); o.rotation.set(-Math.PI / 2, 0, 0); o.rotateZ(h - Math.PI / 2 - .95); o.scale.setScalar(1); wfxLive(o, .16, 1.1, .9);
@@ -106,3 +106,58 @@ meleeTick = (mt => function (dt) { const P = player, m = P.mel; if (ARMS.mount &
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'WEAPON SWING: ' + (WMEL.full ? 'FULL BODY (the katana clips: steps, spins)' : 'ARM ONLY (the old arc over the run)'); lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); WMEL.full = !WMEL.full; lb(); try { localStorage.setItem('jax.wmelfull', WMEL.full ? '1' : '0'); } catch (er) {} }); perfRow('PLAYER & MOVES', b);
   if (window.JAX && window.JAX.wmel) Object.assign(window.JAX.wmel, { mel: () => { const m = player.mel; return m ? { clip: m.clip, u: +m.u.toFixed(2), at: m.at, ix: m.ix, fin: m.fin, kat: !!m.kat } : null; }, style: () => MEL.style }); }, 0);
+// ---------------------------------------------------------------- SWORD SWIPE RIBBON (build 1580, his technique video: images/reference/fx_sword/ -- "trace the tip,
+// make an arc around it reaching almost down to the hilt, make it a mesh, fade the tail, tile a slash texture and multiply it by a mask that pans along it so it
+// flows with the sword"; Colin: "we could play with both, not at the same time... make variations of this and sprite"). For the SLASH weapons (saber, sword, axe):
+//  * TRACE: each frame of a weapon swing (09f P.mwp, or the full-body katana P.mel.kat) the blade's TIP and a point 85% of the way to its hilt (bladePts:
+//    T + B) go into a ring buffer (SWRIB.N samples, preallocated), stamped with the clock; a sample lives SWRIB.life s.
+//  * MESH: one ribbon (two rows of vertices: tip edge + inner edge), Catmull-Rom smoothed SWRIB.SUB x between samples, rebuilt in place every frame into
+//    fixed buffers (no allocation per swing); uv: u = 1 - age / life (0 the tail .. 1 at the blade), v = 0 at the tip .. 1 at the inner edge.
+//  * SHADER (one ShaderMaterial, additive, no texture): a procedural SLASH TEXTURE (fine streaks running along the swing, a hot rim at the tip edge) x a MASK
+//    that PANS along u (the swipe flows with the sword), x the TAIL FADE (0 at the start, blended in toward the blade), the weapon's tint pair (row.tint).
+//  * One mesh, always in the scene with an empty draw range (the loader's warm-up compiles its one program; nothing draws when idle). Max ~160 tris, 1 draw.
+// Perf PLAYER & MOVES: MELEE SWIPE: SPRITE / RIBBON / BOTH (jax.swipe, default RIBBON). Smash / thrust / lash keep their sprites.
+const SWRIB = { mode: (() => { try { const v = localStorage.getItem('jax.swipe'); return v === 'sprite' || v === 'both' ? v : 'ribbon'; } catch (e) { return 'ribbon'; } })(), N: 28, SUB: 3, life: .2, k: .85,
+  s: [], w: 0, n: 0, tint: null };
+for (let i = 0; i < SWRIB.N; i++) SWRIB.s.push({ t: 0, a: new THREE.Vector3(), b: new THREE.Vector3() });
+{ const C = (SWRIB.N - 1) * SWRIB.SUB + 1, pos = new Float32Array(C * 2 * 3), uv = new Float32Array(C * 2 * 2), idx = [];
+  for (let i = 0; i < C - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage)); G.setAttribute('aUV', new THREE.BufferAttribute(uv, 2).setUsage(THREE.DynamicDrawUsage));
+  G.setIndex(idx); G.setDrawRange(0, 0); SWRIB.C = C;
+  SWRIB.mat = new THREE.ShaderMaterial({ uniforms: { uC1: { value: new THREE.Color(0x40e8ff) }, uC2: { value: new THREE.Color(0xff3aa0) }, uT: { value: 0 } },
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false, fog: false,
+    vertexShader: `attribute vec2 aUV; varying vec2 vUV; void main() { vUV = aUV; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }`,
+    fragmentShader: `uniform vec3 uC1, uC2; uniform float uT; varying vec2 vUV;
+      float h1(float x) { return fract(sin(x * 127.1) * 43758.5453); }
+      float n1(float x) { float i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(h1(i), h1(i + 1.), f); }
+      void main() { float u = clamp(vUV.x, 0., 1.), v = clamp(vUV.y, 0., 1.);
+        float st = smoothstep(.5, .92, n1(v * 31. + 2.)) * .9 + smoothstep(.62, .97, n1(v * 67. + 11.)) * .7;          /* the SLASH TEXTURE: streaks along the swing */
+        float pan = n1(u * 4.5 - uT * 7. + v * 1.7) * .65 + .35 * u;                                                   /* the MASK, panning along u */
+        float mask = smoothstep(.28, .8, pan);
+        float rim = exp(-v * 16.);                                                                                       /* the hot leading edge at the tip */
+        float tail = smoothstep(0., .6, u), inner = 1. - smoothstep(.55, 1., v);                                         /* TAIL FADE; soft toward the hilt */
+        float a = (st * mask * .85 + rim * (.55 + .45 * mask)) * tail * inner;
+        vec3 c = mix(uC2, uC1, smoothstep(0., .7, 1. - v)) * 1.9 + vec3(2.2) * rim * u * u;
+        gl_FragColor = vec4(c, clamp(a, 0., 1.)); }` });
+  SWRIB.mesh = new THREE.Mesh(G, SWRIB.mat); SWRIB.mesh.frustumCulled = false; SWRIB.mesh.renderOrder = 8; SWRIB.mesh.userData.noLook = 1; scene.add(SWRIB.mesh); }
+const _swrA = new THREE.Vector3(), _swrB = new THREE.Vector3(), _swrP = new THREE.Vector3(), _swrQ = new THREE.Vector3();
+function swCR(p0, p1, p2, p3, t, o) { const t2 = t * t, t3 = t2 * t; return o.set(
+  .5 * (2 * p1.x + (-p0.x + p2.x) * t + (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 + (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3),
+  .5 * (2 * p1.y + (-p0.y + p2.y) * t + (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 + (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3),
+  .5 * (2 * p1.z + (-p0.z + p2.z) * t + (2 * p0.z - 5 * p1.z + 4 * p2.z - p3.z) * t2 + (-p0.z + 3 * p1.z - 3 * p2.z + p3.z) * t3)); }
+function swRibTick() { const P = player, R = wmelRow(), G = SWRIB.mesh.geometry; SWRIB.mat.uniforms.uT.value = clock;
+  const sw = (P.mwp || (P.mel && P.mel.kat)) && SWRIB.mode !== 'sprite' && R.style === 'slash' && !selecting, pts = sw ? bladePts() : null;
+  if (pts) { if (SWRIB.tint !== R.tint) { SWRIB.tint = R.tint; SWRIB.mat.uniforms.uC1.value.set(R.tint[0]); SWRIB.mat.uniforms.uC2.value.set(R.tint[1]); }
+    pts.T.getWorldPosition(_swrA); (pts.B || pts.M).getWorldPosition(_swrB);
+    const S = SWRIB.s[SWRIB.w]; S.t = clock; S.a.copy(_swrA); S.b.copy(_swrA).lerp(_swrB, SWRIB.k); /* the tip, and 85% of the way toward the hilt */ SWRIB.w = (SWRIB.w + 1) % SWRIB.N; SWRIB.n = Math.min(SWRIB.N, SWRIB.n + 1); }
+  while (SWRIB.n && clock - SWRIB.s[(SWRIB.w - SWRIB.n + SWRIB.N) % SWRIB.N].t > SWRIB.life) SWRIB.n--;                 /* the oldest age out */
+  const k = SWRIB.n; if (k < 2) { G.setDrawRange(0, 0); return; }
+  const at = i => SWRIB.s[(SWRIB.w - k + Math.max(0, Math.min(k - 1, i)) + SWRIB.N) % SWRIB.N], pa = G.attributes.position.array, ua = G.attributes.aUV.array; let c = 0;
+  for (let i = 0; i < k - 1; i++) { const s0 = at(i - 1), s1 = at(i), s2 = at(i + 1), s3 = at(i + 2);
+    for (let j = 0; j < (i === k - 2 ? SWRIB.SUB + 1 : SWRIB.SUB); j++) { const t = j / SWRIB.SUB, age = clock - (s1.t + (s2.t - s1.t) * t), u = Math.max(0, 1 - age / SWRIB.life);
+      swCR(s0.a, s1.a, s2.a, s3.a, t, _swrP); swCR(s0.b, s1.b, s2.b, s3.b, t, _swrQ);
+      pa.set([_swrP.x, _swrP.y, _swrP.z, _swrQ.x, _swrQ.y, _swrQ.z], c * 6); ua.set([u, 0, u, 1], c * 4); c++; } }
+  G.attributes.position.needsUpdate = true; G.attributes.aUV.needsUpdate = true; G.setDrawRange(0, (c - 1) * 6); }
+update = (up => function (dt) { const r = up.apply(this, arguments); try { swRibTick(); } catch (e) {} return r; })(update);
+setTimeout(() => { if (window.JAX && window.JAX.wmel) window.JAX.wmel.RIB = SWRIB; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), M = { sprite: 'SPRITE (the crescent smears)', ribbon: 'RIBBON (the traced blade arc)', both: 'BOTH' }, lb = () => b.textContent = 'MELEE SWIPE: ' + M[SWRIB.mode]; lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SWRIB.mode = { sprite: 'ribbon', ribbon: 'both', both: 'sprite' }[SWRIB.mode]; lb(); try { localStorage.setItem('jax.swipe', SWRIB.mode); } catch (er) {} }); perfRow('PLAYER & MOVES', b); }, 0);
