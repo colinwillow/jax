@@ -1426,7 +1426,7 @@ function readInput() {
     /* (05z, his call) ON BLADES the right stick held DOWN is the BOOST instead of the rising-rocket charge (+ V / R3 / Shift) */
     /* (Colin's blades controls, 1629) ON BLADES: the right stick held DOWN is the CHARGE again (the rising rocket: release = launchCharged, the left stick's way or up),
        the old boost hold is gone (the pads stay). SPRINT SKATE = the shield gesture: the right thumb HELD STILL on the pad (or Shift) -- no shield on blades */
-    if (typeof BOOST2 !== 'undefined') BOOST2.held = false;
+    if (typeof BOOST2 !== 'undefined') BOOST2.held = !!(typeof bladesOn === 'function' && bladesOn() && (keys.KeyB || BOOST2.dbg));   /* (1629) the JET BOOST: no touch / pad input yet (Colin: only an obviously free one) -- keyboard B held (free on blades: B is only the bike / jet rides') + JAX.blades.boost(on) */
     if (typeof bladesOn === 'function' && bladesOn()) { const R = pads.R, still = R.id !== null && (R.max || 0) < .3 && Math.hypot(R.x, R.y) < .2; R.stillT = still ? (R.stillT || now) : 0; BLADES.sprintHeld = (still && now - R.stillT > BLADES.sprintAt * 1000) || !!keys.ShiftLeft || !!GP.l3Hold; }
     else if (typeof BLADES !== 'undefined') BLADES.sprintHeld = false; }
   input.downShot = relDown(input.downShot); /* (build 837) release guns: hold aims down, the lift fires one (09 relDown) */
