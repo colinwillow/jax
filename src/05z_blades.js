@@ -4,7 +4,7 @@
 //
 // THE SKATE CLIPS: his roller_girl.glb clips (his Mixamo rig) packed by tools/skate_clips.py into models/characters/skate_clips.json (the dance-clip format:
 // the rig's rest + int16 bone turns + the hips path) and retargeted onto every hero at load through 07's retargetClips, exactly as the dance is (rec.act.sk_*).
-const SKC = { url: './models/characters/skate_clips.json?v=' + BUILD, p: null, names: ['skate_fwd', 'coasting', 'jump_start', 'jump_in_air'] };
+const SKC = { url: './models/characters/skate_clips.json?v=' + BUILD, p: null };   /* (r159's hero, alien_rollerskate_blue.glb: all 48 of its clips) */
 function skcSrc() { return SKC.p || (SKC.p = fetch(SKC.url).then(r => r.json()).then(J => {
   const g = new THREE.Group(), bs = J.rig.map(r => { const b = new THREE.Bone(); b.name = r[0]; b.position.set(r[2], r[3], r[4]); b.quaternion.set(r[5], r[6], r[7], r[8]); b.scale.set(r[9], r[10], r[11]); return b; });
   J.rig.forEach((r, i) => (r[1] >= 0 ? bs[r[1]] : g).add(bs[i])); g.updateMatrixWorld(true);
@@ -12,6 +12,7 @@ function skcSrc() { return SKC.p || (SKC.p = fetch(SKC.url).then(r => r.json()).
   const hips = J.rig.find(r => /Hips$/.test(r[0])), clips = [];
   for (const [name, C] of Object.entries(J.clips)) { const times = new Float32Array(C.n); for (let i = 0; i < C.n; i++) times[i] = i / C.fps; const tracks = [];
     for (const [bn, s] of Object.entries(C.q)) { const a = new Int16Array(un(s)), v = new Float32Array(a.length); for (let i = 0; i < a.length; i++) v[i] = a[i] / 32767; tracks.push(new THREE.QuaternionKeyframeTrack(bn + '.quaternion', times, v)); }
+    for (const [bn, q] of Object.entries(C.qc || {})) { const v = q.map(x => x / 32767); tracks.push(new THREE.QuaternionKeyframeTrack(bn + '.quaternion', [0, C.dur], [...v, ...v])); }   /* a still bone: one key */
     if (hips && C.hp) tracks.push(new THREE.VectorKeyframeTrack(hips[0] + '.position', times, new Float32Array(un(C.hp))));
     clips.push(new THREE.AnimationClip('sk_' + name, C.dur, tracks)); }
   return { rig: g, clips }; }).catch(e => { console.warn('skate clips', e); return null; })); }
@@ -28,104 +29,180 @@ function skcAttach(rec) { return skcSrc().then(D => { if (!D || !rec.restLocal |
     if (charId === rec.def.id && model === rec.scene) { act[c.name] = pair; W[c.name] = rec.W[c.name]; } }
   rec.skc = cs.map(c => c.name + ':' + c.duration.toFixed(2)); }); }
 
-// ---------------------------------------------------------------- THE SKATE MODEL (rollergirl's stepGround / stepAir, its numbers; the surface is the ARENA's SDF here:
-// the quarter pipe, the sheer walls, the goal mouths and the cube craters are one continuous surface). Our walls are a true 90 deg (his heightfield stops at 88),
-// so her heading is a TANGENT VECTOR carried over the surface (not a yaw): up the curve it tilts with her onto the wall.
-//   push: stroke model (kV / kP by thumb drive + speed, shove 7.4 x (1 - .86 v/27) per period .52-1.05 s), top ~25 m/s; steer lerp(10, 3.3, v/14) rad/s;
-//   CARVE: the velocity is decomposed in the OLD frame and rebuilt in the NEW one, its rotation limited by gripA / v (his 'the wheels redirect her speed,
-//   they do not delete it'); lateral slip decays at 7; losses roll .04 / coast .12 (no push, after 1.2 s on the flat) / turn-brake .09 |steer|;
-//   PUMP down a transition (1 - n.y > .22): + 9 x mag m/s2; gravity 20 along the surface; a LIP (v.n > .6 as the surface turns away) launches her;
-//   leaving a steep face (n.y < .42) = VERT: the outward drift killed + .6 inward, so she goes straight up and back down into the bowl;
-//   on a wall below 3 m/s she peels off; JUMP = his popDir x 12.5 (flat: up; on a wall: along it). Air: g 20, his air thrust (11 m/s2, 8 m/s a flight).
+// ---------------------------------------------------------------- THE SKATE MODEL: rollergirl r159's controller (Colin, Dec 11: "pull all of the work I've already done"),
+// its numbers verbatim (SK), on the arena's SDF (the quarter pipe, the sheer walls, the goal mouths and the cube craters are one surface). Our walls are a true 90 deg
+// (his heightfield stops at 88), so her heading is a TANGENT VECTOR carried over the surface. His rules, as r159 has them:
+//   STANCE is a state (+1 / -1, fakie): every control is read against her LEADING end; rolling back past 1.2 m/s flips it (up a wall forward, back down fakie);
+//   the BRAKE is a latch with a real zone (thumb behind the leading end past -.35): 20 m/s2, no steering, and a held brake HOLDS her (r131); a fresh back-press
+//   when stopped is not a brake: she pivots to the thumb and pushes off. DRIVE is the thumb's strength (smooth .45 -> .85, half-life .12): "how hard the thumb
+//   pushes is how hard she skates"; the PUSH is a stroke (a half-sine shove of 7.4 x kV x (1 - .86 v/27) on a period .52-1.05 x kP, the phase crossing the
+//   plant), warm re-press within .45 s; the CARVE redirects, never deletes (gripA / v); the turn brake, roll .04, coast .12 only after 1.2 s on the flat with no
+//   push; REST: a linear creep only below 2.5 m/s, a snap to rest under .45 m/s; PUMP down a transition; gravity 20 along the surface (none at rest); the lip
+//   launch (v.n > .6, before the snap), VERT (off a face steeper than 65 deg: straight up + an auto 180 over .6 of the air), wall peel below 3 m/s; the
+//   POP (12.5 along popDir, ADDED); AIR: upright, the stick a heading (14 rad/s) + 11 m/s2 of drift (8 a flight); LANDING: a graze keeps its speed (.85 graze2),
+//   the stance read from her body vs her travel (55 deg), squared onto her line between. STEER-FRAME LATCH: a held thumb keeps its world direction while the
+//   camera swings (catching up only as the thumb itself turns, .5 rad). CAMERA: his bearing follow (a critically damped spring on her TRAVEL bearing, 2.6 x
+//   clamp(hs / 5, .3, 1.4), .5 in the air; only after .55 s off the right stick), the boom out with speed (.17 / m/s, + .7 boosting), FOV + 11 rush (+ 9 boost).
 var BLADES = { want: (() => { try { return localStorage.getItem('jax.arenablades') !== '0'; } catch (e) { return true; } })(),
-  g: 20, turn: 10, turnV: 3.3, turnRef: 14, gripA: 40, grip: 7, roll: .04, coast: .12, turnBrake: .09, brake: 20, pushV: 7.4, softK: .8, hardK: 1.45, softP: 1.1, hardP: .62,
-  taper: .86, pushMax: 27, pushFast: .52, pushDur: 1.05, pump: 9, leave: .6, vertAt: .423, vertIn: .6, wallMin: 3, jump: 12.5, airAcc: 11, airMax: 8, max: 42, n: 0 };
-const BOOST2 = { fuel: 33, use: 33, acc: 20, cap: 34, small: 12, big: 100, smallT: 4, bigT: 10, pads: [], mesh: null, held: false, on: false };
+  g: 20, roll: .04, coast: .12, coastAfter: 1.2, grip: 7, gripA: 40, turn: 10, turnV: 3.3, turnRef: 14, turnBrake: .09, pushV: 7.4, softAt: .45, hardAt: .85, softK: .8, hardK: 1.45,
+  softP: 1.1, hardP: .62, hardFade: 20, taper: .86, pushMax: 27, pushFast: .52, pushDur: 1.05, pushEase: 15, strokeDur: .34, plant: .30, grace: .45, ahead: .2,
+  back: -.35, brake: 20, fakieAt: 1.2, creep: 1, creepV: 2.5, restV: .45, restG: 1.4, brakeHold: 4.2, pumpAt: .22, pump: 9, leave: .6, vertAt: .423, vertIn: .6,
+  wallMin: 3, jump: 12.5, aimRate: 14, airAcc: 11, airMax: 8, landOk: 55, landMinV: 2, landYaw: 7, faceRate: 32, max: 42, dead: .14, curve: 1.35,
+  cam: { follow: 2.6, followAir: .5, idle: .55, distV: .17, boost: .7, fov: 11, fovBoost: 9, rush0: 8, rushSpan: 14, steerRe: .5 } };
+const BOOST2 = { fuel: 33, use: 33, acc: 20, cap: 34, small: 12, big: 100, smallT: 4, bigT: 10, pads: [], mesh: null, held: false, on: false, fx: 0 };
 function bladesOn() { return BLADES.want && typeof ARN !== 'undefined' && ARN && ARN.on && ARN.built && typeof player !== 'undefined' && !(typeof bkOn === 'function' && bkOn()); }
-const _zbN = new THREE.Vector3(), _zbF = new THREE.Vector3(), _zbR = new THREE.Vector3(), _zbS = new THREE.Vector3(), _zbG = new THREE.Vector3(), _zbQ = new THREE.Quaternion(), _zbY = new THREE.Vector3(0, 1, 0), _zbT = new THREE.Vector3();
+const _zbN = new THREE.Vector3(), _zbF = new THREE.Vector3(), _zbR = new THREE.Vector3(), _zbS = new THREE.Vector3(), _zbG = new THREE.Vector3(), _zbQ = new THREE.Quaternion(), _zbY = new THREE.Vector3(0, 1, 0), _zbT = new THREE.Vector3(), _zbW = new THREE.Vector3();
 const zbSm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const zbWrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 function bladeN(p, out) { return out.copy(arnGrad(p.x, p.y, p.z)).negate(); }   /* the surface normal at her feet (into the bowl) */
 // the stick on the surface: sideways stays sideways, INTO a wall = up it (the flat: the stick as it is)
 function bladeStick(wish, n, out) { out.copy(wish).addScaledVector(n, -wish.dot(n)); const nh = Math.hypot(n.x, n.z);
   if (nh > .05) { const into = -(wish.x * n.x + wish.z * n.z) / nh; if (into > 0) { _zbT.copy(_zbY).addScaledVector(n, -n.y); if (_zbT.lengthSq() > 1e-6) out.addScaledVector(_zbT.normalize(), into * (1 - n.y)); } }
   return out; }
-function bladeStep(P, dt, wish) { if (!bladesOn() || P !== player) { if (P.sk) bladeOff(P); return false; }
+function bladeStep(P, dt, wish0) { if (!bladesOn() || P !== player) { if (P.sk) bladeOff(P); return false; }
   if (P.kd || P.slam || JET.on || P.grind || P.mel && P.mel.sm) { if (P.sk) bladeOff(P); return false; }
-  const S = P.sk || (P.sk = { on: true, H: new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)), v: P.vel.clone(), gnd: false, flatT: 0, pushT: 0, drive: 0, air: 0, drift: 0, steer: 0, st: 0, lead: 1 });
+  const B = BLADES, S = P.sk || (P.sk = { on: true, H: new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)), v: P.vel.clone(), gnd: false, flatT: 0, pushT: 0, pushOff: 9, shoveT: 0, shoveV: 0, shoveDur: .3, shoveDir: 1,
+    drive: 0, air: 0, drift: 0, steer: 0, st: 0, stance: 1, braked: 0, thumbGo: false, vertTurn: 0, steerAz: camYaw, thA: null, camIdle: 9, azV: 0, dist: 0, rush: 0, boostK: 0, lastLand: 0 });
   const p = P.pos, v = S.v; S.st += dt;
-  // a JUMP from 10 this frame (it set her vel.y): his popDir along the surface
+  // THE STICK: his dead zone + curve; the STEER-FRAME LATCH (a held thumb keeps its world direction while the camera swings)
+  const raw = Math.min(1, wish0.length()), held = raw > 1e-3, mag = held ? Math.pow(Math.min(1, Math.max(0, (raw - B.dead) / (1 - B.dead))), B.curve) : 0;
+  if (!held) { S.steerAz = camYaw; S.thA = null; }
+  else { const a = zbWrap(Math.atan2(wish0.x, wish0.z) - camYaw); if (S.thA != null) S.steerAz += zbWrap(camYaw - S.steerAz) * Math.min(1, Math.abs(zbWrap(a - S.thA)) / B.cam.steerRe); S.thA = a; }
+  const wish = _zbW.copy(wish0); if (held) { const d = S.steerAz - camYaw, c = Math.cos(d), s = Math.sin(d); wish.set(wish0.x * c + wish0.z * s, 0, -wish0.x * s + wish0.z * c).normalize(); } else wish.set(0, 0, 0);
+  // a JUMP from 10 this frame (it set her vel.y): his popDir, ADDED
   if (S.gnd && P.jumps > 0) { bladeN(p, _zbN); _zbS.copy(v).addScaledVector(_zbN, -v.dot(_zbN)); const k = _zbS.lengthSq() > 1e-4 ? Math.min(1, Math.max(0, _zbS.normalize().y)) : 0;
-    _zbG.copy(_zbS).multiplyScalar(k).addScaledVector(_zbY, 1 - k).normalize(); v.addScaledVector(_zbG, BLADES.jump); S.gnd = false; S.air = 0; S.drift = 0; p.addScaledVector(_zbN, .05); }
-  // the boost (held, with fuel): along her heading, capped
-  const boosting = BOOST2.held && BOOST2.fuel > 0; BOOST2.on = boosting;
-  if (boosting) { BOOST2.fuel = Math.max(0, BOOST2.fuel - BOOST2.use * dt); const sp = v.length(); if (sp < BOOST2.cap) v.addScaledVector(S.gnd ? S.H : (sp > .5 ? _zbT.copy(v).normalize() : S.H), BOOST2.acc * dt); }
-  const mag = Math.min(1, wish.length()), sp0 = v.length(), n = Math.min(6, Math.max(1, Math.ceil(sp0 * dt / .18))), h = dt / n;
-  for (let k = 0; k < n; k++) { if (S.gnd) bladeGround(P, S, h, wish, mag); else bladeAir(P, S, h, wish, mag); }
-  // the body: up = the surface (eased by rideTilt), facing = the heading in that frame; the run clip speed from her speed
+    _zbG.copy(_zbS).multiplyScalar(k).addScaledVector(_zbY, 1 - k).normalize(); v.addScaledVector(_zbG, B.jump); S.gnd = false; S.air = 0; S.drift = 0; S.aimArm = mag > .1; p.addScaledVector(_zbN, .05); }
+  // BOOST (ours, Rocket League: the right stick held down): along her travel, capped
+  const boosting = BOOST2.held && BOOST2.fuel > 0; BOOST2.on = boosting; BOOST2.fx = boosting ? 1 : Math.max(0, BOOST2.fx - dt);
+  if (boosting) { BOOST2.fuel = Math.max(0, BOOST2.fuel - BOOST2.use * dt); const sp = v.length(); if (sp < BOOST2.cap) v.addScaledVector(sp > 1 ? _zbT.copy(v).normalize() : _zbT.copy(S.H).multiplyScalar(S.stance), Math.min(BOOST2.acc * dt, BOOST2.cap - sp)); }
+  const sp0 = v.length(), n = Math.min(6, Math.max(1, Math.ceil(sp0 * dt / .18))), h = dt / n;
+  for (let k = 0; k < n; k++) { if (S.gnd) bladeGround(P, S, h, wish, mag, boosting); else bladeAir(P, S, h, wish, mag); }
+  // the body: up = the surface (eased by rideTilt), facing = her nose in that frame
   bladeN(p, _zbN); const upN = S.gnd ? _zbN : null; _zbQ.setFromUnitVectors(_zbY, S.gnd ? _zbN : _zbY); const f = _zbT.copy(S.H).applyQuaternion(_zbQ.invert()); if (f.x * f.x + f.z * f.z > .01) P.yaw = Math.atan2(f.x, f.z);
   if (typeof rideTilt === 'function') rideTilt(upN, dt);
-  P.vel.copy(v); P.grounded = S.gnd; P.air = S.gnd ? 0 : S.air; if (S.gnd) { P.jumps = 0; P.landT = (P.landT || 0) + dt; } else { P.jumpT = (P.jumpT || 0) + dt; }
-  P.skPush = S.pushT; P.skDrive = S.drive; P.skGnd = S.gnd;
+  P.vel.copy(v); P.grounded = S.gnd; P.air = S.gnd ? 0 : S.air; if (S.gnd) { P.jumps = 0; } else { P.jumpT = (P.jumpT || 0) + dt; }
+  bladeCam(P, S, dt, boosting);
   return true; }
-function bladeOff(P) { if (P.sk) { P.vel.copy(P.sk.v); P.sk = null; } if (typeof rideTilt === 'function') rideTilt(null, 1); BOOST2.on = false; }
-function bladeGround(P, S, dt, wish, mag) { const B = BLADES, p = P.pos, v = S.v; bladeN(p, _zbN); const nrm = _zbN;
-  // the surface frame: her heading carried onto this tangent plane
+function bladeOff(P) { if (P.sk) { P.vel.copy(P.sk.v); P.sk = null; } if (typeof rideTilt === 'function') rideTilt(null, 1); BOOST2.on = false; P.skCam = 0; P.skFov = 0; }
+// HIS CAMERA: the bearing follow (a critically damped spring on her TRAVEL bearing, horizontal speed, so straight up a wall it holds), the boom + FOV with speed
+function bladeCam(P, S, dt, boosting) { const C = BLADES.cam, v = S.v, hs = Math.hypot(v.x, v.z), sp = v.length();
+  S.camIdle = Math.abs(input.turn || 0) > .05 ? 0 : S.camIdle + dt;
+  if (!(typeof BCAM !== 'undefined' && BCAM.on) && S.camIdle > C.idle && hs > .8) { const want = hs > 1.4 ? Math.atan2(v.x, v.z) : P.yaw, rate = (S.gnd ? C.follow : C.followAir) * Math.min(1.4, Math.max(.3, hs / 5)), err = zbWrap(want - camYaw);
+    S.azV += (rate * rate * err - 2 * rate * S.azV) * dt; camYaw += S.azV * dt; } else S.azV *= Math.exp(-8 * dt);
+  S.boostK += ((boosting ? 1 : 0) - S.boostK) * (1 - Math.pow(.5, dt / (boosting ? .05 : .35)));
+  S.dist += ((sp * C.distV + S.boostK * C.boost) - S.dist) * (1 - Math.pow(.5, dt / .3)); P.skCam = S.dist;
+  S.rush += (Math.min(1, Math.max(0, (sp - C.rush0) / C.rushSpan)) - S.rush) * (1 - Math.pow(.5, dt / .25)); P.skFov = C.fov * S.rush + C.fovBoost * S.boostK; }
+function bladeGround(P, S, dt, wish, mag, boosting) { const B = BLADES, p = P.pos, v = S.v; bladeN(p, _zbN); const nrm = _zbN;
+  // the surface frame: her nose carried onto this tangent plane
   S.H.addScaledVector(nrm, -S.H.dot(nrm)); if (S.H.lengthSq() < 1e-6) S.H.copy(v).addScaledVector(nrm, -v.dot(nrm)); if (S.H.lengthSq() < 1e-6) S.H.set(0, 1, 0).addScaledVector(nrm, -nrm.y); S.H.normalize();
   _zbF.copy(S.H); _zbR.crossVectors(_zbF, nrm).normalize(); let along = v.dot(_zbF), lat = v.dot(_zbR); const spd = Math.hypot(along, lat);
-  // the thumb vs her heading (on the surface)
-  bladeStick(wish, nrm, _zbS); const sl = _zbS.length(), ang = sl > 1e-4 ? Math.atan2(_zbT.crossVectors(_zbF, _zbS).dot(nrm), _zbF.dot(_zbS)) : 0, fwdR = Math.cos(ang) * mag;
-  const braking = fwdR < -.35 && Math.abs(along) > .55, go = fwdR > .2;
-  S.drive += ((go ? zbSm(.45, .85, mag) : 0) - S.drive) * (1 - Math.pow(.5, dt / .12));
-  // STEER: the heading turns toward the thumb, at a rate that falls with speed; the velocity follows, limited by grip (the carve)
-  let turned = 0; if (!braking && mag > .1 && Math.abs(ang) > 1e-3 && Math.abs(ang) < 2.6) { const rate = B.turn + (B.turnV - B.turn) * Math.min(1, spd / B.turnRef); turned = Math.max(-rate * dt, Math.min(rate * dt, ang)); }
+  // STANCE: rolling back past fakieAt flips it; every control is read against the LEADING end
+  if (along * S.stance < -B.fakieAt) S.stance = -S.stance; const lead = S.stance;
+  bladeStick(wish, nrm, _zbS); const sl = _zbS.length(), ang = sl > 1e-4 ? Math.atan2(_zbT.crossVectors(_zbF, _zbS).dot(nrm), _zbF.dot(_zbS)) : 0;
+  const rel = lead > 0 ? ang : zbWrap(ang - Math.PI), fwdR = Math.cos(rel) * mag, back = mag > 0 && fwdR < B.back;
+  if (!back) S.braked = 0; const braking = back && (Math.abs(along) > .55 || S.braked); if (braking) S.braked = 1;
+  const go = mag > 0 && fwdR > B.ahead; S.thumbGo = go && !braking;
+  S.drive += ((go ? zbSm(B.softAt, B.hardAt, mag) : 0) - S.drive) * (1 - Math.pow(.5, dt / .12));
+  // STEER (not braking): toward the thumb, read against the leading end; the CARVE limits how fast the velocity may follow
+  let turned = 0; if (!braking && mag > 0 && Math.abs(rel) > 1e-4) { const rate = B.turn + (B.turnV - B.turn) * Math.min(1, spd / B.turnRef); turned = Math.max(-rate * dt, Math.min(rate * dt, rel)); }
   S.steer = turned / dt; if (turned) { _zbQ.setFromAxisAngle(nrm, turned); S.H.applyQuaternion(_zbQ); }
-  { const vv = Math.hypot(along, lat), maxRot = vv > .05 ? (B.gripA / vv) * dt : Math.abs(turned), rot = Math.max(-maxRot, Math.min(maxRot, turned)), e = rot - turned;
+  if (turned) { const vv = Math.hypot(along, lat), maxRot = vv > .05 ? (B.gripA / vv) * dt : Math.abs(turned), rot = Math.max(-maxRot, Math.min(maxRot, turned)), e = rot - turned;
     if (e) { const a2 = along * Math.cos(e) + lat * Math.sin(e); lat = -along * Math.sin(e) + lat * Math.cos(e); along = a2; } }
   if (braking) along -= Math.sign(along) * Math.min(Math.abs(along), B.brake * dt);
-  // PUSH: his stroke, averaged (shove / period), plus the phase the clip strides to
-  { const hf = Math.max(0, Math.min(1, 1 - spd / 20)), kP = B.softP + ((1 + (B.hardP - 1) * hf) - B.softP) * S.drive, kV = B.softK + ((1 + (B.hardK - 1) * hf) - B.softK) * S.drive;
-    const period = (B.pushFast + (B.pushDur - B.pushFast) * Math.min(1, spd / 15)) * kP; S.period = period;
-    if (go && along < B.pushMax) { S.pushT = (S.pushT + dt / period) % 1; along += B.pushV * kV * Math.max(0, 1 - B.taper * Math.max(0, along) / B.pushMax) * dt / period * .8; } else S.pushT = 0; }
-  // PUMP down / up a transition
-  const steep = 1 - nrm.y; if (go && steep > .22) along += B.pump * zbSm(.22, .62, steep) * mag * dt;
-  // the LOSSES (rolling, coasting with no push after 1.2 s on the flat, the carve's own brake), the slip's bite
-  along *= Math.exp(-Math.abs(S.steer) * B.turnBrake * dt); along *= Math.exp(-B.roll * dt); S.flatT = nrm.y > .97 ? S.flatT + dt : 0; if (!go && S.flatT > 1.2) along *= Math.exp(-B.coast * dt);
+  // THE STROKE: a half-sine shove each period, the phase crossing the plant (a warm re-press continues the cycle)
+  { const dv = S.drive, hf = Math.max(0, Math.min(1, 1 - spd / B.hardFade)), kP = B.softP + ((1 + (B.hardP - 1) * hf) - B.softP) * dv, kV = B.softK + ((1 + (B.hardK - 1) * hf) - B.softK) * dv;
+    S.period = (B.pushFast + (B.pushDur - B.pushFast) * Math.min(1, spd / B.pushEase)) * kP;
+    const shove = () => { S.shoveDir = lead; S.shoveV = B.pushV * kV * Math.max(0, 1 - B.taper * spd / B.pushMax); S.shoveDur = Math.min(B.strokeDur, S.period * (dv > .01 ? .95 : .7)); S.shoveT = S.shoveDur; };
+    const pushing = !braking && !S.braked && go && along * lead < B.pushMax;
+    if (pushing) { if (!S.wasPush) { const warm = S.pushOff < B.grace && S.pushT > 0; if (!warm) { S.pushT = B.plant; shove(); } }
+      else { const pr = S.pushT; S.pushT += dt / Math.max(.2, S.period); if (pr < B.plant && S.pushT >= B.plant) shove(); if (S.pushT >= 1) { S.pushT -= 1; if (S.pushT >= B.plant) shove(); } }
+      S.pushOff = 0; } else S.pushOff += dt;
+    S.wasPush = pushing;
+    if (S.shoveT > 0) { const u = 1 - S.shoveT / S.shoveDur; along += S.shoveDir * S.shoveV * (Math.PI / 2) * Math.sin(Math.PI * u) * (Math.min(dt, S.shoveT) / S.shoveDur); S.shoveT -= dt; } }
+  // PUMP down a transition (any speed)
+  const steep = 1 - nrm.y; if (go && !braking && steep > B.pumpAt) along += B.pump * lead * zbSm(B.pumpAt, .62, steep) * mag * dt;
+  // the LOSSES
+  along *= Math.exp(-Math.abs(S.steer) * B.turnBrake * dt); along *= Math.exp(-B.roll * dt); S.flatT = nrm.y > .97 ? S.flatT + dt : 0; if (!go && S.flatT > B.coastAfter) along *= Math.exp(-B.coast * dt);
+  // REST: the creep only below creepV, the snap to rest; a held brake holds her on a slope
+  let rest = false; { const pull = B.g * nrm.y * Math.sqrt(Math.max(0, 1 - nrm.y * nrm.y)), hold = S.braked && !go;
+    if (!go && !(S.shoveT > 0) && !boosting && (pull < B.restG || (hold && pull < B.brakeHold))) {
+      if (pull < B.restG && S.flatT > B.coastAfter && Math.hypot(along, lat) < B.creepV) along -= Math.sign(along) * Math.min(Math.abs(along), B.creep * dt);
+      if (Math.hypot(along, lat) < B.restV || (hold && Math.abs(along) < .55)) { along = 0; lat = 0; rest = true; } } }
   lat *= Math.exp(-B.grip * dt);
-  // REBUILD in the turned frame + surface gravity
+  // REBUILD in the turned frame + surface gravity (none at rest)
   _zbF.copy(S.H); _zbR.crossVectors(_zbF, nrm).normalize(); v.copy(_zbF).multiplyScalar(along).addScaledVector(_zbR, lat);
-  const pull = B.g * nrm.y * Math.sqrt(Math.max(0, 1 - nrm.y * nrm.y)); if (!(mag < .1 && pull < 1.4 && v.length() < .45)) { v.x += B.g * nrm.y * nrm.x * dt; v.y += B.g * (nrm.y * nrm.y - 1) * dt; v.z += B.g * nrm.y * nrm.z * dt; } else v.set(0, 0, 0);
+  if (!rest) { v.x += B.g * nrm.y * nrm.x * dt; v.y += B.g * (nrm.y * nrm.y - 1) * dt; v.z += B.g * nrm.y * nrm.z * dt; }
   { const hs = Math.hypot(v.x, v.z); if (hs > B.max) { v.x *= B.max / hs; v.z *= B.max / hs; } }
   // MOVE, then back onto the surface (or off it)
   p.addScaledVector(v, dt);
   if (p.y > ARN.H - ARN.rc - .5) return bladeLeave(P, S, nrm);   /* the top of the drawn wall: off, straight up (the dome is not a surface) */
   const s = arnSDF(p.x, p.y, p.z); bladeN(p, _zbG);
-  if (s < -.04 - .3 * dt * Math.max(0, -v.dot(_zbG)) && s < -(.035 + (v.length() * dt) ** 2 / 4)) return bladeLeave(P, S, nrm);   /* the surface fell away under her (a drop) */
-  if (v.dot(_zbG) > B.leave) return bladeLeave(P, S, nrm);   /* a LIP: moving off the surface as it turns away */
-  p.addScaledVector(_zbG, s);   /* snap (the SDF grows outward: s > 0 = inside the wall) */
+  if (s < -(.035 + (v.length() * dt) ** 2 / 4 + .03)) return bladeLeave(P, S, nrm);   /* the surface fell away under her */
+  if (v.dot(_zbG) > B.leave) return bladeLeave(P, S, nrm);   /* a LIP: moving off the surface as it turns away (checked before the snap) */
+  p.addScaledVector(_zbG, s);
   const sp = v.length(), bend = Math.acos(Math.max(-1, Math.min(1, _zbG.dot(nrm)))); v.addScaledVector(_zbG, -v.dot(_zbG)); if (bend < .62 && v.lengthSq() > 1e-8) v.setLength(sp);   /* a smooth bend costs nothing */
   if (_zbG.y < .3 && v.length() < B.wallMin) return bladeLeave(P, S, _zbG);   /* too slow on a wall: she peels off */
 }
-function bladeLeave(P, S, nrm) { S.gnd = false; S.air = 0; S.drift = 0; const v = S.v;
-  if (nrm.y < BLADES.vertAt) { const nh = Math.hypot(nrm.x, nrm.z) || 1, ix = nrm.x / nh, iz = nrm.z / nh, out = -(v.x * ix + v.z * iz); v.x += ix * (Math.max(0, out) + BLADES.vertIn); v.z += iz * (Math.max(0, out) + BLADES.vertIn); S.vert = 1; }
-  else S.vert = 0; }
+function bladeLeave(P, S, nrm) { S.gnd = false; S.air = 0; S.drift = 0; S.aimArm = true; const v = S.v;
+  if (nrm.y < BLADES.vertAt) { const nh = Math.hypot(nrm.x, nrm.z) || 1, ix = nrm.x / nh, iz = nrm.z / nh, out = -(v.x * ix + v.z * iz); v.x += ix * (Math.max(0, out) + BLADES.vertIn); v.z += iz * (Math.max(0, out) + BLADES.vertIn);
+    const air = 2 * Math.max(.5, v.y) / BLADES.g; S.vertTurn = Math.PI; S.vertRate = Math.min(4 * Math.PI, Math.PI / Math.max(.15, air * .6)); if (S.H.x * S.H.x + S.H.z * S.H.z < .04) S.H.set(-ix * S.stance, 0, -iz * S.stance); }   /* VERT: straight up, and an auto 180 so she lands rolling back in */
+  else S.vertTurn = 0; }
 function bladeAir(P, S, dt, wish, mag) { const B = BLADES, p = P.pos, v = S.v; S.air += dt;
   v.y = Math.max(-34, v.y - B.g * dt);
-  // his air thrust along the stick, 8 m/s a flight (none outward in a vert)
-  if (mag > .1 && S.drift < B.airMax) { const a = B.airAcc * dt; _zbT.copy(wish).setY(0); if (_zbT.lengthSq() > 1e-6) { _zbT.normalize(); v.addScaledVector(_zbT, a * mag); S.drift += a * mag; } }
+  // her nose: upright in the air; the VERT auto-turn, else the stick is a HEADING (14 rad/s) once moved off the take-off thumb
+  if (S.H.y * S.H.y > 1e-4) { S.H.y = 0; if (S.H.lengthSq() < 1e-6) S.H.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)); S.H.normalize(); }
+  if (S.vertTurn > 0) { const d = Math.min(S.vertTurn, S.vertRate * dt); S.vertTurn -= d; _zbQ.setFromAxisAngle(_zbY, d); S.H.applyQuaternion(_zbQ); }
+  else if (mag > .1) { const want = Math.atan2(wish.x, wish.z) + (S.stance < 0 ? Math.PI : 0), cur = Math.atan2(S.H.x, S.H.z), e = zbWrap(want - cur);
+    if (!S.aimArm || Math.abs(e) > .5) { S.aimArm = false; const d = Math.max(-B.aimRate * dt, Math.min(B.aimRate * dt, e * 18 * dt)); _zbQ.setFromAxisAngle(_zbY, d); S.H.applyQuaternion(_zbQ); } }
+  // his air drift along the stick: 11 m/s2, 8 m/s a flight (none outward in a vert)
+  if (mag > .1 && S.drift < B.airMax && !(S.vertTurn > 0)) { const a = B.airAcc * dt * mag; _zbT.copy(wish).setY(0); if (_zbT.lengthSq() > 1e-6) { _zbT.normalize(); v.addScaledVector(_zbT, a); S.drift += a; } }
   { const hs = Math.hypot(v.x, v.z); if (hs > B.max) { v.x *= B.max / hs; v.z *= B.max / hs; } }
-  // the heading turns to her horizontal travel in the air (she lands rolling her way)
-  { _zbT.set(v.x, 0, v.z); if (_zbT.lengthSq() > 1) { _zbT.normalize(); S.H.lerp(_zbT, Math.min(1, 6 * dt)).normalize(); } else if (S.H.y * S.H.y > .01) S.H.setY(0).normalize(); }
   p.addScaledVector(v, dt);
-  // LANDING: anywhere the surface is met ("below the surface is below the surface, whichever way she is going")
-  const top = ARN.H - ARN.rc - .8;   /* above the drawn wall there is no surface (the SDF's ceiling curve is the dome): the walls only keep her in, she never lands up there */
+  const top = ARN.H - ARN.rc - .8;   /* above the drawn wall there is no surface (the SDF's ceiling curve is the dome): the walls only keep her in */
   if (p.y > top) { const s2 = arnSDF(p.x, p.y, p.z); if (s2 > -.3) { const g = arnGrad(p.x, p.y, p.z); _zbT.set(g.x, 0, g.z); if (_zbT.lengthSq() > 1e-6) { _zbT.normalize(); p.addScaledVector(_zbT, -(s2 + .3)); const o = v.x * _zbT.x + v.z * _zbT.z; if (o > 0) { v.x -= _zbT.x * o; v.z -= _zbT.z * o; } } }
     if (p.y > ARN.H - .6) { p.y = ARN.H - .6; v.y = Math.min(v.y, 0); } return; }
+  // LANDING ("below the surface is below the surface, whichever way she is going")
   const s = arnSDF(p.x, p.y, p.z); if (s >= 0 && S.air > .05) { bladeN(p, _zbN); p.addScaledVector(arnGrad(p.x, p.y, p.z), -s - .001);
     const v0 = v.length(), into = Math.max(0, -v.dot(_zbN)); v.addScaledVector(_zbN, into); const v1 = v.length(), graze = Math.max(0, Math.min(1, 1 - into / Math.max(v0, 1e-3)));
     if (v1 > 1e-3) v.multiplyScalar(1 + (v0 / v1 - 1) * .85 * graze * graze);
-    S.H.copy(v).addScaledVector(_zbN, -v.dot(_zbN)); if (S.H.lengthSq() < .01) S.H.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)).addScaledVector(_zbN, -_zbN.y); S.H.normalize(); S.gnd = true; S.vert = 0; P.landT = 0;
+    // her nose onto the face; the STANCE from her body vs her travel (55 deg each end, the nearer end between, squared onto her line)
+    S.H.addScaledVector(_zbN, -S.H.dot(_zbN)); if (S.H.lengthSq() < 1e-6) S.H.copy(v); S.H.addScaledVector(_zbN, -S.H.dot(_zbN)).normalize();
+    _zbT.copy(v).addScaledVector(_zbN, -v.dot(_zbN)); const vs = _zbT.length();
+    if (vs > B.landMinV) { _zbT.divideScalar(vs); const c = S.H.dot(_zbT), ok = Math.cos(B.landOk * Math.PI / 180); S.stance = c >= 0 ? 1 : -1; if (Math.abs(c) < ok) S.H.copy(_zbT).multiplyScalar(S.stance); }
+    S.gnd = true; S.vertTurn = 0; P.landT = 0; S.landHard = into;
     if (into > 6) { try { sfxSet('land', Math.min(.6, into * .04), .9, 1.1); } catch (e) {} } } }
-
+// ---------------------------------------------------------------- HIS MOVE BRAIN (girlAnimMoves r159): animation is WEIGHTS, not crossfades -- each frame a table {clip: weight}
+// summing to 1, each weight damped on its own (half-life .055 s; .035 on a hard landing), a clip re-entering from ~0 restarts at 0; the clip times run at his rates.
+//   STANDING (speed .6 -> 1.8 eased): idle_normal, then a different idle every 7 s (fakie: idle_backward). THUMB OFF (rolling / braking): the roll clip
+//   (idle_arms_behind_back, both stances, r158). PUSHING: blade_casual <-> blade_hard_forward by the thumb's DRIVE (fakie: casual_backward), casual at
+//   clamp(v / 4, .55, 1.35), hard at clamp(max(v, 11.2) / 14, .55, 1.35). CRUISING: every 3 s (rolling past 5 m/s, or pushing past 17) a style skate for 3.5 s
+//   at clamp(v / 10, .7, 1.3). BOOST: the hard push at 1.9x. AIR: in_air. His _backward clips face her nose (fixed in the pack: tools/skate_clips.py).
+const SKB = { idleFwd: ['idle_normal', 'idle_arms_out', 'idle_arms_crossed', 'idle_arms_behind_back', 'idle_legs_spread'], idleBack: ['idle_backward'], roll: 'idle_arms_behind_back',
+  push: { f: ['blade_casual_forward', 'blade_hard_forward'], b: ['blade_casual_backward', 'blade_casual_backward'] }, pushV: [4, 14], hardFloor: .8, rateLo: .55, rateHi: 1.35,
+  styles: ['daffy', 'swizzle', 'tiptoe', 'onefootfront_L', 'onefootfront_R', 'onefootback_R', 'pose_duck_L', 'pose_swan_R'], styleV: 5, styleCruise: 17, styleEvery: 3, styleHold: 3.5,
+  idleV: .6, idleHold: 7, blend: .055, snap: .035, boostRate: 1.9 };
+function skBrain(P, dt, act) { const S = P.sk, A = P.skA || (P.skA = { t: {}, sc: {}, prev: {}, idle: null, style: null, wait: 0, last: null }), T = {}, has = n => !!act['sk_' + n];
+  const add = (n, w) => { if (w > 0 && has(n)) T['sk_' + n] = (T['sk_' + n] || 0) + w; }, scale = (n, s) => { A.sc['sk_' + n] = s; };
+  const back = S.stance < 0, v = P.vel.length();
+  if (!S.gnd) { add('in_air', 1); scale('in_air', 1); }
+  else { const still = 1 - zbSm(SKB.idleV, SKB.idleV + 1.2, v), move = 1 - still;
+    if (still > .001) { const L = back ? SKB.idleBack : SKB.idleFwd; if (!A.idle || A.idle.back !== back) A.idle = { nm: L[0], t: 0, back }; A.idle.t += dt;
+      if (A.idle.t > SKB.idleHold && L.length > 1) { let nx; do nx = L[Math.floor(Math.random() * L.length)]; while (nx === A.idle.nm); A.idle.nm = nx; A.idle.t = 0; }
+      add(A.idle.nm, still); scale(A.idle.nm, 1); } else A.idle = null;
+    if (move > 0) { const dir = back ? 'backward' : 'forward', sL = SKB.styles.map(s => 'blade_' + s + '_' + dir).filter(has), ok = sL.length && (S.thumbGo ? v > SKB.styleCruise : v > SKB.styleV);
+      if (!ok) { A.style = null; A.wait = 0; } else if (A.style) { A.style.t += dt; if (A.style.t > SKB.styleHold) { A.last = A.style.nm; A.style = null; A.wait = 0; } }
+      else if ((A.wait += dt) > SKB.styleEvery) { let nm = sL[Math.floor(Math.random() * sL.length)]; if (nm === A.last && sL.length > 1) nm = sL[(sL.indexOf(nm) + 1) % sL.length]; A.style = { nm, t: 0 }; }
+      const push = back ? SKB.push.b : SKB.push.f;
+      if (BOOST2.fx > 0 && has(push[1])) { add(push[1], move); scale(push[1], SKB.boostRate); }
+      else if (A.style) { add(A.style.nm, move); scale(A.style.nm, Math.min(1.3, Math.max(.7, v / 10))); }
+      else if (S.thumbGo) { const u = Math.min(1, Math.max(0, S.drive)), V = SKB.pushV;
+        for (let i = 0; i < 2; i++) { const w = i ? u : 1 - u; if (w <= 0) continue; add(push[i], w * move); const vv = i ? Math.max(v, V[1] * SKB.hardFloor) : v; scale(push[i], Math.min(SKB.rateHi, Math.max(SKB.rateLo, Math.max(.3, vv) / V[i]))); } }
+      else { add(SKB.roll, move); scale(SKB.roll, 1); } } }
+  if (!Object.keys(T).length && has('idle_normal')) T.sk_idle_normal = 1;
+  const snap = (S.landHard || 0) > 4; S.landHard = 0;
+  return { T, snap }; }
+// the clip CLOCK (animate() asks per clip): his rates; a clip re-entering from ~0 weight restarts at 0
+function skClipT(P, n, d, wNow, wWant, dt) { const A = P.skA; if (!A) return 0; if ((A.prev[n] || 0) < .01 && wWant > .01) A.t[n] = 0; A.prev[n] = wNow; A.t[n] = (A.t[n] || 0) + dt * (A.sc[n] || 1); return A.t[n] % d; }
 // ---------------------------------------------------------------- BOOST (Rocket League): a meter 0-100 (starts 33), HOLD the right stick DOWN on blades (06; V / R3 / Shift)
 // burns 33 a second for +20 m/s2 along her heading (to 34 m/s). BOOST PADS on the pitch: 12 small (+12, back in 4 s) + 6 big (corners + the sides of halfway:
 // full, back in 10 s) -- flat discs + a ring on the floor (no glowing balls), one instanced draw, a spent pad dims to a dark disc until it comes back.
@@ -156,7 +233,7 @@ function bladesTick(dt) { const on = bladesOn(); const el = bmeterEl(); el.style
   if (BOOST2.on && (BOOST2.fx = (BOOST2.fx || 0) - dt) <= 0) { BOOST2.fx = .03; try { const b = P.pos.clone().setY(P.pos.y + .25); puff(b, P.vel.clone().multiplyScalar(-.25).add(new THREE.Vector3(rand(-.4, .4), rand(.2, .6), rand(-.4, .4))), rand(.2, .32), .1, .32, 0xfff0c0, Math.random() < .5 ? 0xffa030 : 0xff3ab0, true, .7, 2); } catch (e) {} } }
 setTimeout(() => { if (typeof ARN === 'undefined' || !ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'ARENA BLADES: ' + (BLADES.want ? 'ON (rollergirl skating + boost; right stick held down = BOOST)' : 'OFF (running)'); lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BLADES.want = !BLADES.want; if (!BLADES.want && player.sk) bladeOff(player); try { localStorage.setItem('jax.arenablades', BLADES.want ? '1' : '0'); } catch (er) {} lb(); }); perfRow('PLAYER & MOVES', b);
-  if (window.JAX) window.JAX.blades = { BLADES, BOOST2, P: () => player.sk, fuel: f => { BOOST2.fuel = f; }, clips: () => Object.keys(act).filter(k => k.startsWith('sk_')) }; }, 0);
+  if (window.JAX) window.JAX.blades = { BLADES, BOOST2, P: () => player.sk, fuel: f => { BOOST2.fuel = f; }, clips: () => Object.keys(act).filter(k => k.startsWith('sk_')).length, dbg: () => { const P = player, S = P.sk; return S ? { v: +P.vel.length().toFixed(1), yaw: +P.yaw.toFixed(2), st: S.stance, go: S.thumbGo, drive: +S.drive.toFixed(2), gnd: S.gnd, top: Object.keys(W).filter(k => k.startsWith('sk_') && W[k].lo > .05).map(k => k.slice(3) + ':' + W[k].lo.toFixed(2)) } : null; } }; }, 0);
 
 // ---------------------------------------------------------------- THE SKATES ON HER FEET (every hero, no per-rig work): an inline skate -- a charcoal frame under the sole,
 // a cyan rail line, four pink wheels in a row -- placed each frame from her own FOOT + TOE bones (after the clips, beside the head lamps): along the foot, under

@@ -185,16 +185,11 @@ function animate(dt, moveLocal, speed01) {
   else if (P.swingT < SWING.dur) { over = P.swingN % 2 ? 'sweep' : 'chop'; overT = SWING.from + P.swingT * SWING.speed; }
   else if (P.rollT > 0) { over = 'roll'; overT = (ROLLT - P.rollT) * 2.4; }
   else if (!P.grounded && P.flipT < FLIP.dur) { over = 'flip'; overT = FLIP.from + P.flipT * FLIP.speed; }
-  else if (P.sk && act.sk_coasting) { const c = n => act['sk_' + n] && act['sk_' + n].lo.getClip().duration;   /* (05z) ON BLADES: his skate clips (rollergirl's blend) */
-    if (P.grounded) { if ((P.skDrive || 0) > .25 && P.skPush > 0) { const u = P.skPush % 1, d = c('skate_fwd'); over = 'sk_skate_fwd'; overT = (u < .5 ? u * 2 : 2 - u * 2) * d * .98; }   /* one push, ping-ponged: two clip lengths a stride */
-      else { const d = c('coasting'); P.skCT = ((P.skCT || 0) + dt * (.85 + .45 * Math.min(1, P.vel.length() / 10))) % d; over = 'sk_coasting'; overT = P.skCT; } }
-    else if ((P.air || 0) < .16 && act.sk_jump_start) { over = 'sk_jump_start'; overT = (P.air || 0) / .16 * c('jump_start') * .9; }
-    else if (act.sk_jump_in_air) { over = 'sk_jump_in_air'; overT = Math.min(c('jump_in_air') * .98, ((P.air || 0) - .16) * .7); } }
-  else if (!P.grounded && P.jumpT < AIR.jumpFor) { over = 'jump'; overT = P.jumpT + .05; }
-  else if (!P.grounded && P.air > .12 && !P.wr) over = 'float'; /* (build 256) on a wall she RUNS (07b_wallrun) */
-  else if (P.landT < .22 && speed01 < .3) { over = 'land'; overT = P.landT + .25; }
+  else if (!P.sk && !P.grounded && P.jumpT < AIR.jumpFor) { over = 'jump'; overT = P.jumpT + .05; }
+  else if (!P.sk && !P.grounded && P.air > .12 && !P.wr) over = 'float'; /* (build 256) on a wall she RUNS (07b_wallrun) */
+  else if (!P.sk && P.landT < .22 && speed01 < .3) { over = 'land'; overT = P.landT + .25; }
   // (build: the AIRBORNE RULE) off the ground the base layer is ALWAYS an air clip -- never the idle / run / stand (a slide's recovery, a short hop, a step off)
-  if (!over && !P.grounded && !P.wr && (P.air > .04 || P.vel.y > 1)) { over = P.jumpT < AIR.jumpFor ? 'jump' : 'float'; if (over === 'jump') overT = P.jumpT + .05; }
+  if (!over && !P.sk && !P.grounded && !P.wr && (P.air > .04 || P.vel.y > 1)) { over = P.jumpT < AIR.jumpFor ? 'jump' : 'float'; if (over === 'jump') overT = P.jumpT + .05; }
   // (769) THE DANCE: the title's (TITLE POSE DANCE), or a victory jig's slice -- whole body, no gun hold
   const jig = selecting ? null : jigTick(dt, speed01);
   if (!over && act.dance && selecting && tqDance()) over = 'dance';
@@ -212,7 +207,10 @@ function animate(dt, moveLocal, speed01) {
   const pisDown = isPis() && !(P.aimNow || input.firing || P.downT > 0 || (P.shotT != null && clock - P.shotT < AIMUP.hold) /* (612) a touch shot: raised for its aim */ || (selecting && !tqIdle())); /* (629) TITLE POSE IDLE: her own idle, the gun down */ /* (build 493) on the title EVERY hero stands in the upright ready stance (CYANIDE's own idle hunched + bowed her head: the 'looking down' look); the cursor aims it (titleAim) */ // (his, build 58: the moment the thumb leaves the right stick she runs free)
   const bare = weapon() === 'none'; /* (build 474, his: "she goes unarmed, but she's running around in a RIFLE POSE ... she should be running around UNARMED"): no gun = no hold, the plain runs */
   const holdUp = over !== 'dance' && !P.kd && !swapping && !nade && !bare && !idle2 && !pisDown && !(MELCLIPS.includes(over) || over === 'slam' || over === 'tuck' || over === 'flip_open' || over === 'chop' || over === 'sweep' || over === 'roll' || over === 'flip' || over === 'slide' || over === 'fallroll' || over === 'hithead1' || over === 'hithead2') && (P.grounded || shooting || over === 'jump' || over === 'land');
+  /* (05z) ON BLADES: his move brain's weight table (girlAnimMoves r159) is the base layer -- a move above (melee, a hit, a slide) still wins */
+  const skT = !over && P.sk && act.sk_idle_normal && typeof skBrain === 'function' ? skBrain(P, dt, act) : null;
   if (over) lo[over] = 1;
+  else if (skT) Object.assign(lo, skT.T);
   else {
     // 8-way around the facing: the plain leg runs carry the legs
     // (his, build 59: "the walk is crooked at low speed... the feet aren't really moving and the body just floats") -- the legs used to be
@@ -233,6 +231,7 @@ function animate(dt, moveLocal, speed01) {
   if (over && holdUp) { // the legs do the move, the arms keep the launcher
     if (over === 'jump' || over === 'land') up[pis(over)] = 1; else up[pis('idle')] = 1;
   }
+  if (skT && holdUp) up[pis('idle')] = 1; /* on blades with a gun up: the skating legs, the gun's upper body */
   if (!holdUp) Object.assign(up, lo); // whole body together
   // GRENADE: holding the stick up = the arm comes up and back and HOLDS (Throw's wind-up); letting go = the throw plays through
   const throwing = P.throwT < THROW.end, cocked = (nade && (nadeShown || throwing) || QN.held || (QN.thr && throwing)) && over !== 'roll' && over !== 'flip'; // (build 416) the grenade button's hold = the wind-up held, its release = the throw through, whatever gun she carries
@@ -259,7 +258,7 @@ function animate(dt, moveLocal, speed01) {
   let sl = 0, su = 0; if (P.melOut) { P.melOut.t -= dt; if (P.melOut.t <= 0 || P.mel) P.melOut = null; }
   const rateD = over === 'dance' ? (jig ? JIG.inR : DANCEB.blend) : JIG.cutT > 0 ? JIG.cut : W.dance && W.dance.lo > .02 ? (selecting ? DANCEB.blend : JIG.outR) : 0; /* (769) the dance eases in / out; a cut jig leaves fast */
   if (P.flipOutT > 0) P.flipOutT -= dt; const rateF = P.flipOutT > 0 ? BLEND.flipOut : 0; /* (his) out of a finished air flip: tuck -> the live air pose in ~.2 s */
-  const rateX = rateD || Math.max(rateJ, rateF, P.melOut && !over ? Math.max(rate, P.melOut.k) : rate); /* EARLY EXIT: a quick crossfade out of a cut strike */
+  const rateX = skT ? Math.LN2 / (skT.snap ? SKB.snap : SKB.blend) /* (05z) his blend: half-life .055 s, .035 on a hard landing */ : rateD || Math.max(rateJ, rateF, P.melOut && !over ? Math.max(rate, P.melOut.k) : rate); /* EARLY EXIT: a quick crossfade out of a cut strike */
   for (const n in act) { W[n].lo = damp(W[n].lo, lo[n] || 0, rateX, dt); W[n].up = damp(W[n].up, up[n] || 0, rateX, dt); sl += W[n].lo; su += W[n].up; }
   // ONE STRIDE CYCLE PER STRIDE.LEN METRES travelled (build 25: it was ~4 cycles/s whatever the speed, so Standard Run's .73 s cycle
   // played at ~3x: tiny frantic steps -- "walking is stubby"). At a standstill the phase still drifts slowly so a start is not frozen.
@@ -272,6 +271,7 @@ function animate(dt, moveLocal, speed01) {
     A.up.setEffectiveWeight(su > 1e-4 ? W[n].up / su : (n === 'idle' ? 1 : 0));
     let t = A.lo.time;
     if (RUNS.includes(n) || PRUNS.includes(n) || n.startsWith('legs_') || n === 'walk' || n === 'jog') t = runPhase * d;
+    else if (skT && n.startsWith('sk_')) t = skClipT(P, n, d, W[n].lo, lo[n] || 0, dt); /* (05z) his clip clock */
     else if (n === over && overT >= 0) t = Math.min(d - 1e-3, overT);
     // the gun idles (the breathing layer under his poses, and the title screen) PING-PONG with eased turns -- no wrap, so no wrap hitch
     // (his, build 58: "still a hitch on the title screen"; measured 11 mm/frame jumps on each wrap even after the loop crossfade)
