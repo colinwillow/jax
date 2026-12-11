@@ -272,6 +272,7 @@ function update(dt) {
   if (onRail) {}
   else if (P.pos.y + P.vel.y * dt <= (P.ugF = ugFloor(P.pos.x, P.pos.z, P.pos.y)) && !voxDeep()) { P.pos.y = P.ugF; /* (958) ugFloor: 0, or the tunnel floor over a manhole / below the street (01b) */ /* (build 252) voxDeep: on the voxel planet the grid is the floor, she can dig below the face (02b) */ if (P.vel.y < 0) { P.vel.y = 0; P.grounded = true; } }
   else if (moveAxis('y', P.vel.y * dt)) { if (P.vel.y < 0) P.grounded = true; P.vel.y = 0; }
+  if (CON.on) conPush(P); /* (05za) the Construct's rotated blocks + its round wall */
   // stick to the floor when walking off small drops
   if (!P.grounded && wasGrounded && P.vel.y <= 0) { overlaps(P.pos.x - HALF, P.pos.y - .12, P.pos.z - HALF, P.pos.x + HALF, P.pos.y, P.pos.z + HALF, OV); if (OV.length || (P.pos.y < ugFloor(P.pos.x, P.pos.z, P.pos.y) + .12 && !voxDeep())) { P.grounded = true; } }
   /* (1378, his: the slam stopped on the first floor it met) landing ON BLOCKS mid-slam with SLAM BREAKS BLOCKS on: they go and she keeps driving down (09 slamDig) --
@@ -601,7 +602,7 @@ function update(dt) {
   updateNightLights(dt);
   updateSaucers(dt);
   cubeZoneTick(dt); voxTick(dt); /* (build 248) the voxel sandbox (02b) */ if (ENEMY.on) updateCentipedes(dt); /* (build 241) the centipede (05f) */ puzzleTick(dt); /* the puzzle kit (05h) */ rubikTick(dt); /* the RUBIK CUBE sandbox (05n) */ armsTick(dt); /* the chamber RARM + IRIS (05r) */ if (typeof boomboxTick === 'function') boomboxTick(dt); /* the deployable boombox sandbox (05s) */ try { netCoopAfter(dt); } catch (e) { NET.err = 'coop ' + e.message; } /* ONLINE CO-OP: the guest's enemies put where the host's are (11_net) */ // (build 229) the cube planet's switches + its POWERED glow (05e)
-  updateChunks(); ugTick(dt); try { arnTick(dt); } catch (e) { if (!ARN.err) { ARN.err = 1; console.warn('arena', e); } } /* (05y) the ball arena sandbox */ /* (958) the underground (01b) */
+  updateChunks(); ugTick(dt); try { arnTick(dt); } catch (e) { if (!ARN.err) { ARN.err = 1; console.warn('arena', e); } } try { conTick(dt); } catch (e) { if (!CON.err) { CON.err = 1; console.warn('construct', e); } } /* (05za) THE CONSTRUCT */ /* (05y) the ball arena sandbox */ /* (958) the underground (01b) */
   updateAppear(dt);
   ground.position.set(Math.round(P.pos.x / 8) * 8, 0, Math.round(P.pos.z / 8) * 8);
   updateDebris(dt); barrelTick(dt); /* (build 576) the red barrels: intact instances + flying pieces (05i) */
@@ -1328,6 +1329,7 @@ const SANDBOXES = [
   { q: 'sb=grind', name: 'GRIND RAILS', d: 'the generated city with rails grown on every roof edge, ledge and cable: land on one to grind (07c)' },
   { q: 'sb=boombox', name: 'BOOMBOX', d: 'the deployable boombox kit on a turntable: every piece on its own pivot. perf MISC: BOOMBOX VIEW / TURNTABLE / PIECES (05s)' },
   { q: 'sb=armlab', name: 'ARM LAB', d: 'the assembly chamber robotic arms: rigged, IK, grab / place / weld (05r)' },
+  { q: 'sb=construct', name: 'THE CONSTRUCT', d: 'slice 1: the white home hall -- hub tower + turning ring (walkable) + beam, 6 portal arches (empty frames), floating + hop cubes, galleries at 8 / 16 m. perf LOOK: CONSTRUCT ... (05za)' },
   { q: 'sb=arena', name: 'BALL ARENA', d: 'slice 1: the stadium (a skate-bowl curve all round, two goals, an energy dome) + the giant machine ball -- melee it, shoot it, rocket it, slam it, run into it; score = a stylized goal burst (05y)' },
   { q: 'sb=sewer', name: 'SEWERS', d: 'break the manhole, drop 13 m into the arched sewer: the water channel, the lamps, her head lamps, the lived-in junction + the crystal; the pad under the far hole pops her back up (01c)' },
   { q: 'sb=tunnel', name: 'TUNNELS', d: 'manholes into the underground: shoot the plug, drop in, walk the tunnel (01b)' },

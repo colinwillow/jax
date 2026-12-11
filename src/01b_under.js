@@ -66,7 +66,7 @@ function ugHole(x, z) { if (!UG.on || !UG.holes.length || !ugNearLine(x, z)) ret
 function ugAir(x, y, z) { if (!UG.on || y > 0 || y < UG.floor || !UG.air.length || !ugNearLine(x, z)) return false;
   for (const A of UG.air) { const b = A.b; if (x > b[0] && x < b[3] && y > b[1] && y < b[4] && z > b[2] && z < b[5]) return true; } return false; }
 // the floor of last resort under (x, z) seen from y: the street plane (0), or -- over a hole, or once below the street -- the tunnel floor
-function ugFloor(x, z, y) { { const a = typeof arnFloor === 'function' ? arnFloor(x, z, y) : null; if (a !== null) return a; } /* (05y) the ball arena's bowl */ if (!UG.on) return 0; if (y < -.05 || ugHole(x, z)) return UG.floor; return 0; }
+function ugFloor(x, z, y) { { const k = typeof conFloor === 'function' ? conFloor(x, z, y) : null; if (k !== null) return k; } /* (05za) the Construct's floors */ { const a = typeof arnFloor === 'function' ? arnFloor(x, z, y) : null; if (a !== null) return a; } /* (05y) the ball arena's bowl */ if (!UG.on) return 0; if (y < -.05 || ugHole(x, z)) return UG.floor; return 0; }
 // debris that would land on Rapier's one big ground slab over a hole (or below the street) keeps to the own debris path instead (it reads groundUnder)
 const ugDeep = (x, y, z) => UG.on && y < .6 && (y < 0 || ugHole(x, z));
 // ---- the tick: prune what unloaded, feed the 8 nearest holes to the ground / road shaders, show a chunk's tunnel only when it can be seen, the sandbox start
