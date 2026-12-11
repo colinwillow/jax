@@ -127,7 +127,7 @@ function hiPass(R, S, cam, q, W, H, hf, ms) { const k = KL.hiK, Wl = Math.max(1,
   const mk = (w, h, depth, dt) => { const t = new THREE.WebGLRenderTarget(w, h, { type: hf ? THREE.HalfFloatType : THREE.UnsignedByteType, depthBuffer: depth, stencilBuffer: depth }); if (dt) { t.depthTexture = new THREE.DepthTexture(w, h); t.depthTexture.format = THREE.DepthStencilFormat; t.depthTexture.type = THREE.UnsignedInt248Type; } return t; };
   if (!q.wr || q.wr.width !== Wl || q.wr.height !== Hl) { if (q.wr) { q.wr.depthTexture && q.wr.depthTexture.dispose(); q.wr.dispose(); } q.wr = mk(Wl, Hl, true, true); }
   if (!q.hr || q.hr.width !== W || q.hr.height !== H) { if (q.hr) q.hr.dispose(); q.hr = mk(W, H, true, false); }
-  if (!q.rt || !q.rt.userData.hi || q.rt.width !== W || q.rt.height !== H) { if (q.rt) q.rt.dispose(); q.rt = mk(W, H, false, false); q.rt.userData.hi = 1; }   /* the MERGED image the post reads */
+  if (!q.rt || !q.rtHi || q.rt.width !== W || q.rt.height !== H) { if (q.rt) q.rt.dispose(); q.rt = mk(W, H, false, false); q.rtHi = 1; }   /* the MERGED image the post reads */
   if (!q.dz) { q.dz = new THREE.ShaderMaterial({ uniforms: { tZ: { value: null } }, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: 'uniform sampler2D tZ; varying vec2 vUv; void main() { gl_FragDepth = texture2D(tZ, vUv).r; gl_FragColor = vec4(0.0); }', depthTest: true, depthFunc: THREE.AlwaysDepth, depthWrite: true, colorWrite: false, toneMapped: false });
     q.mg = new THREE.ShaderMaterial({ uniforms: { tW: { value: null }, tH: { value: null } }, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
@@ -146,7 +146,7 @@ export function postDraw(R, S, cam) {
   const ms = (KL.aa === 'MSAA' || KL.aa === 'MSAA+FXAA') && R.capabilities.isWebGL2 ? (KL.msaaLow && R.getPixelRatio() < .999 ? 2 : 4) : 0;
   const mk = (w, h, depth, smp = 0) => new THREE.WebGLRenderTarget(w, h, { type: hf ? THREE.HalfFloatType : THREE.UnsignedByteType, depthBuffer: depth, stencilBuffer: depth, samples: smp }); // (stencil: the x-ray, build 127)
   const hi = KL.hiK > 0 && KL.hiK < .999 && KL.heroLayer && R.capabilities.isWebGL2;
-  if (!hi && (!q.rt || q.rt.userData.hi || q.rt.width !== W || q.rt.height !== H || q.rt.samples !== ms)) { if (q.rt) q.rt.dispose(); q.rt = mk(W, H, true, ms); }
+  if (!hi && (!q.rt || q.rtHi || q.rt.width !== W || q.rt.height !== H || q.rt.samples !== ms)) { if (q.rt) q.rt.dispose(); q.rt = mk(W, H, true, ms); q.rtHi = 0; }
   const bd = KL.bloomDiv === 4 ? 2 : 1, bw = W >> bd, bh = H >> bd; /* bloom target size */
   if (!q.B.length || q.B[0].width !== bw || q.B[0].height !== bh) { for (const b of q.B) b.dispose(); q.B = [mk(bw, bh, false), mk(bw, bh, false)]; }
   const prevT = R.getRenderTarget();
