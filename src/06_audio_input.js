@@ -1538,6 +1538,11 @@ const LOCKCLK = { on: (() => { try { return localStorage.getItem('jax.lockclk') 
   vol: (() => { try { const v = parseFloat(localStorage.getItem('jax.lockclkv')); return isFinite(v) ? v : .8; } catch (e) { return .8; } })(), n: 0, last: '',
   W: { rifle: [1.32, .8, 'tick'], pistol: [1.2, .6, ''], dual: [1.2, .6, ''], shotgun: [1.05, .85, ''], homing: [.92, .9, 'knock'], rpg: [.78, 1, 'clunk'] } };
 function sfxLockClick(w) { if (!LOCKCLK.on || !AC || AC.state !== 'running') return false; const P = LOCKCLK.W[w] || [1, .8, ''], buf = sndGet('fc_cock'); if (!buf) return false;
+  if (w === 'homing') { /* (1665, Colin: the TRIPLE heat-seeker = one click PER rocket: clink, clink, clink) three quick clinks 90 ms apart, rising (1.0 / 1.08 / 1.17x), the CHUNK only, + the knock on the last */
+    const ac = AC, V = LOCKCLK.vol * (VOL > 0 ? VOL : 0) * .8; [1, 1.08, 1.17].forEach((r, i) => { const g = ac.createGain(), s = ac.createBufferSource(), t = ac.currentTime + .002 + i * .09; g.gain.value = V * (.85 + .1 * i); g.connect(ac.destination);
+      s.buffer = buf; s.playbackRate.value = r * 1.05; s.connect(g); s.onended = () => { try { g.disconnect(); } catch (e) {} }; s.start(t, .16); s.stop(t + .16); });
+    { const o = ac.createOscillator(), og = ac.createGain(), t = ac.currentTime + .19; o.frequency.setValueAtTime(170, t); o.frequency.exponentialRampToValueAtTime(95, t + .07); og.gain.setValueAtTime(.0001, t); og.gain.exponentialRampToValueAtTime(.45 * V, t + .003); og.gain.exponentialRampToValueAtTime(.0001, t + .08); o.connect(og); og.connect(ac.destination); o.start(t); o.stop(t + .1); }
+    LOCKCLK.n++; LOCKCLK.last = w; try { haptic(10); setTimeout(() => haptic(8), 90); setTimeout(() => haptic(12), 180); } catch (e) {} return true; }
   const ac = AC, t0 = ac.currentTime + .002, V = LOCKCLK.vol * (VOL > 0 ? VOL : 0) * P[1], g = ac.createGain(); g.gain.value = V; g.connect(ac.destination);
   const s = ac.createBufferSource(); s.buffer = buf; s.playbackRate.value = P[0] * (.99 + Math.random() * .02); s.connect(g); s.onended = () => { try { g.disconnect(); } catch (e) {} };
   s.start(t0, .1);   /* from .1 s in (past the 'ka' + the first ratchet ticks): the last tick + the CHUNK, not the whole wind-up */
