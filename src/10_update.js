@@ -1324,7 +1324,8 @@ function newObjPatch(sc) { const L = NEWOBJ.splice(0); let enemy = false, fresh 
    the WORLD renders at what the resolution governor asks; HER (her root GFROOT: body, every gun, the arm + its fx) on layer HIRES.L is drawn at full res over
    the world's upsampled depth, then merged before the post (look.js hiPass). Every setPixelRatio still 'works' (the governor's number becomes the world's
    scale; getPixelRatio reports it), lights + shadow cameras see both layers (same programs, her shadow kept). Perf LOOK: PLAYER HI-RES (jax.hires), default OFF. */
-const HIRES = { on: (() => { try { return localStorage.getItem('jax.hires') === '1'; } catch (e) { return false; } })(), L: 5, virt: 0, was: false, lights: [], lt: 0 };
+/* (1645) + HER HELPER ROBOT / her drones (his: it read blurry next to her): hiRoots() */
+const HIRES = { fx: (() => { try { return localStorage.getItem('jax.hiresfx') !== '0'; } catch (e) { return true; } })(), FX: 6, ft: 0, roots: new Set(), on: (() => { try { return localStorage.getItem('jax.hires') === '1'; } catch (e) { return false; } })(), L: 5, virt: 0, was: false, lights: [], lt: 0 };
 HIRES.native = () => Math.min(devicePixelRatio, MEMSAFE.low ? 1.25 : 1.75); HIRES.act = () => HIRES.on && !selecting && KL.on;
 setTimeout(() => { const sp = renderer.setPixelRatio.bind(renderer), gp = renderer.getPixelRatio.bind(renderer);
   const clampV = r => { if (MEMSAFE.low) r = Math.min(r, 1.25); try { if (FGOV.on && !selecting) r = Math.max(r, FGOV.floor); } catch (e) {} return Math.min(r, devicePixelRatio); };
@@ -1332,14 +1333,21 @@ setTimeout(() => { const sp = renderer.setPixelRatio.bind(renderer), gp = render
   renderer.getPixelRatio = () => HIRES.act() && HIRES.virt ? HIRES.virt : gp();
   HIRES.sync = () => { const a = HIRES.act(); if (a === HIRES.was) return; HIRES.was = a;
     if (a) { HIRES.virt = gp(); sp(HIRES.native()); renderer.setSize(innerWidth, innerHeight); }
-    else { const v = HIRES.virt || gp(); HIRES.virt = 0; KL.hiK = 0; KL.heroLayer = 0; GFROOT.traverse(o => { if (!o.isLight) o.layers.set(0); }); sp(v); renderer.setSize(innerWidth, innerHeight); } };
+    else { const v = HIRES.virt || gp(); HIRES.virt = 0; KL.hiK = 0; KL.heroLayer = 0; hiLayer0(GFROOT); for (const o of HIRES.roots) hiLayer0(o); HIRES.roots.clear(); sp(v); renderer.setSize(innerWidth, innerHeight); } };
   setInterval(() => { try { HIRES.sync(); } catch (e) {} }, 250);
-  if (window.JAX) { window.JAX.HIRES = HIRES; window.JAX.DRES = DRES; } if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'PLAYER HI-RES: ' + (HIRES.on ? 'ON (her at ' + HIRES.native() + 'x, the world at ' + (HIRES.virt || gp()).toFixed(2) + 'x)' : 'OFF (her at the world\'s resolution)'); lb(); setInterval(lb, 2000);
+  if (window.JAX) { window.JAX.HIRES = HIRES; window.JAX.DRES = DRES; } if (typeof perfRow !== 'function') return;
+  { const f = document.createElement('button'), lf = () => f.textContent = 'PLAYER HI-RES FX OVER HER: ' + (HIRES.fx ? 'ON (smoke / flashes / rain in front of her stay on top: one low-res pass)' : 'OFF (she covers them)'); lf();
+    f.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HIRES.fx = !HIRES.fx; lf(); try { localStorage.setItem('jax.hiresfx', HIRES.fx ? '1' : '0'); } catch (er) {} }); perfRow('LOOK', f); } const b = document.createElement('button'), lb = () => b.textContent = 'PLAYER HI-RES: ' + (HIRES.on ? 'ON (her + her helper at ' + HIRES.native() + 'x, the world at ' + (HIRES.virt || gp()).toFixed(2) + 'x' + (HIRES.fx ? ', fx over her' : '') + ')' : 'OFF (her at the world\'s resolution)'); lb(); setInterval(lb, 2000);
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HIRES.on = !HIRES.on; lb(); try { localStorage.setItem('jax.hires', HIRES.on ? '1' : '0'); } catch (er) {} HIRES.sync(); }); perfRow('LOOK', b); }, 0);
-function hiresTick() { if (!HIRES.act() || !HIRES.virt) { KL.hiK = 0; return; } const L = HIRES.L, k = HIRES.virt / HIRES.native(); if (k >= .999) { if (KL.hiK) { KL.hiK = 0; GFROOT.traverse(o => { if (!o.isLight) o.layers.set(0); }); } return; } /* full res anyway: the plain path, her on layer 0 */ KL.heroLayer = L; KL.hiK = k;
-  GFROOT.traverse(o => { if (o.isLight) o.layers.enable(L); else if (o.layers.mask !== 1 << L) o.layers.set(L); });
+function hiRoots() { const L = [GFROOT]; try { if (typeof HB !== 'undefined' && HB.g && HB.g.parent) L.push(HB.g); } catch (e) {} try { if (typeof DRN !== 'undefined') for (const D of DRN.list) if (!D.bot && !D.dead && D.m && D.m.parent) L.push(D.m); } catch (e) {} return L; }
+function hiLayer0(o) { o.traverse(c => { if (!c.isLight) c.layers.set(0); }); }
+function hiresTick() { if (!HIRES.act() || !HIRES.virt) { KL.hiK = 0; return; } const L = HIRES.L, k = HIRES.virt / HIRES.native(); if (k >= .999) { if (KL.hiK) { KL.hiK = 0; for (const o of HIRES.roots) hiLayer0(o); HIRES.roots.clear(); } return; } /* full res anyway: the plain path, her on layer 0 */ KL.heroLayer = L; KL.hiK = k;
+  const now = hiRoots(); for (const o of HIRES.roots) if (!now.includes(o)) { hiLayer0(o); HIRES.roots.delete(o); }
+  for (const r of now) { HIRES.roots.add(r); r.traverse(o => { if (o.isLight) o.layers.enable(L); else if (o.layers.mask !== 1 << L) o.layers.set(L); }); }
   if ((HIRES.lt -= 1) <= 0) { HIRES.lt = 60; HIRES.lights.length = 0; scene.traverse(o => { if (o.isLight) HIRES.lights.push(o); }); }
-  for (const l of HIRES.lights) { l.layers.enable(L); if (l.shadow && l.shadow.camera) l.shadow.camera.layers.enable(L); } }
+  for (const l of HIRES.lights) { l.layers.enable(L); l.layers.enable(HIRES.FX); if (l.shadow && l.shadow.camera) l.shadow.camera.layers.enable(L); }
+  /* (1645) the TRANSPARENT fx layer (look.js hiPass 3b): every 30 frames, each world object drawing a transparent material joins it (its own layer kept) */
+  KL.fxLayer = HIRES.fx ? HIRES.FX : 0; if (HIRES.fx && (HIRES.ft -= 1) <= 0) { HIRES.ft = 30; const F = HIRES.FX; scene.traverse(o => { if (!o.material || !o.layers.isEnabled(0)) return; const ms = o.material; if (Array.isArray(ms) ? ms.some(m => m && m.transparent) : ms.transparent) o.layers.enable(F); }); } }
 function lookRender(sc, dt) { if (sc === scene) hiresTick();
   if (NEWOBJ.length) newObjPatch(sc);
   lookSweep -= dt; if (lookSweep <= 0) { lookSweep = .5; kSweep(sc); xraySweep(); for (const id in RECS) { const R = RECS[id], x = R.xray; if (x) x.visible = !selecting; if (R.scene && (selecting || R.xrayOn !== true)) { R.xrayOn = !selecting; R.scene.traverse(o => { if (o.userData.xray) o.visible = !selecting; }); } } /* (1218) the twin MESHES themselves: on the PLAY STORY ring (and every title screen) her x-ray still showed -- the hero build's material patch gave the twins a material other than rec.xray */ /* (1178) no X-RAY silhouette on the title: his soles dip under the chamber deck and showed as glowing blue feet */ if (SHMODE.chars) shadowSweep(); if (sc === scene) giSweep(sc); }

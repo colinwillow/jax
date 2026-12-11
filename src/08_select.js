@@ -143,7 +143,13 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
   if (typeof perfStep === 'function') perfStep('IDLE DANCE DELAY', () => IDLED.delay, x => { IDLED.delay = x; l(); try { localStorage.setItem('jax.idledelay', String(x)); } catch (e) {} }, 1, 3, 60, x => x + ' s');
   const b2 = document.createElement('button'), l2 = () => b2.textContent = 'SELECT DANCES: ' + (SELDANCE.per ? 'PER HERO (each her own)' : 'ONE (everyone the same)'); l2();
   b2.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SELDANCE.per = !SELDANCE.per; try { localStorage.setItem('jax.seldance', SELDANCE.per ? 'PER' : 'ONE'); } catch (er) {} l2(); }); perfRow('PLAYER & MOVES', b2);
-  if (window.JAX) Object.assign(window.JAX, { IDLED, SELDANCE, DANCES, ensureDanceAct: (n, k) => ensureDanceAct(RECS[charId], n, k) }); }, 0);
+  if (typeof perfStep === 'function') { perfStep('DANCE AMOUNT (select dances: swing about the take\'s mean)', () => DAMT.k, x => { DAMT.k = Math.round(x * 100) / 100; try { localStorage.setItem('jax.damt', String(DAMT.k)); } catch (e) {} for (const id in RECS) if (RECS[id].danceKey) RECS[id].danceKey.groove = null; }, .1, .2, 1, x => Math.round(x * 100) + ' %');
+    perfStep('DANCE SPEED (x each take\'s own: shuffle .75, pump .85, bounce .9)', () => DSPD.k, x => { DSPD.k = Math.round(x * 100) / 100; try { localStorage.setItem('jax.dspd', String(DSPD.k)); } catch (e) {} }, .05, .3, 1.2, x => x.toFixed(2) + 'x'); }
+  const b3 = document.createElement('button'), l3 = () => b3.textContent = 'SELECT DANCE FEET: ' + (DFEET.on ? 'PLANTED (both flat at her rest stance, hips + knees dance)' : 'FREE (the take\'s own feet, the old plant)'); l3();
+  b3.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); DFEET.on = !DFEET.on; try { localStorage.setItem('jax.dfeet', DFEET.on ? 'PLANTED' : 'FREE'); } catch (er) {} l3(); }); perfRow('PLAYER & MOVES', b3);
+  const b4 = document.createElement('button'), l4 = () => b4.textContent = 'DANCE GUN ARM: ' + (DARM.on ? 'DANCE (no hold while she dances; the gun rides in her hand)' : 'HOLD (the old raised hold over the dance)'); l4();
+  b4.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); DARM.on = !DARM.on; try { localStorage.setItem('jax.darm', DARM.on ? 'DANCE' : 'HOLD'); } catch (er) {} l4(); }); perfRow('LOOK', b4);
+  if (window.JAX) Object.assign(window.JAX, { IDLED, SELDANCE, DANCES, DAMT, DSPD, DFEET, DARM, ensureDanceAct: (n, k) => ensureDanceAct(RECS[charId], n, k) }); }, 0);
 function jigCue(why) { if (!JIG.on || selecting) return; JIG.want = clock; JIG.why = why; }
 function jigThreat() { const P = player, r2 = JIG.safeR * JIG.safeR, near = p => p && (p.x - P.pos.x) ** 2 + (p.y - P.pos.y) ** 2 + (p.z - P.pos.z) ** 2 < r2;
   const lists = [typeof golems !== 'undefined' && golems, typeof robots !== 'undefined' && robots, typeof wasps !== 'undefined' && wasps];
@@ -301,7 +307,7 @@ function animate(dt, moveLocal, speed01) {
     // the gun idles (the breathing layer under his poses, and the title screen) PING-PONG with eased turns -- no wrap, so no wrap hitch
     // (his, build 58: "still a hitch on the title screen"; measured 11 mm/frame jumps on each wrap even after the loop crossfade)
     else if (n === 'dance') t = (t + dt * DANCEB.rate()) % d;
-    else if (n === 'groove' || n === 'happy') t = (t + dt) % d; /* (MORE DANCES) at their own tempo */ /* (769) the title dance: on its own clock, at the song's tempo (a jig sets its slice above) */
+    else if (n === 'groove' || n === 'happy') t = (t + dt * (n === 'groove' ? danceSpeed(rc && rc.danceKey ? rc.danceKey.groove : '') : 1)) % d; /* (MORE DANCES) at their own tempo */ /* (769) the title dance: on its own clock, at the song's tempo (a jig sets its slice above) */
     else if (n === 'idle' || n === 'p_idle') t = d * (.5 - .5 * Math.cos(Math.PI * clock / d));
     else if (n === 'calm' || n === 'idle2') t = (t + dt) % d;
     else if (rc && rc.loopPose && rc.loopPose[n]) t = (t + dt) % d; /* (build 660) his own stance clips loop */
@@ -658,7 +664,7 @@ function selGround() { if (!model || !selecting) return; const id = charId; let 
   const sc = SELG.s[id] || 1; model.scale.setScalar(sc); const y0 = model.position.y; model.position.y = 0; model.updateMatrixWorld(true);
   if (SELG.k[id] == null) { let m0 = Infinity, mg = Infinity; const bx = new THREE.Box3(), w = new THREE.Vector3(); for (const b of L) m0 = Math.min(m0, b.getWorldPosition(w).y); // (502) her sole depth from her OWN pose, before the plant
     model.traverse(o => { if (o.isSkinnedMesh && o.visible) { o.computeBoundingBox(); bx.copy(o.boundingBox).applyMatrix4(o.matrixWorld); mg = Math.min(mg, bx.min.y); } }); SELG.k[id] = isFinite(m0) && isFinite(mg) ? m0 - mg : 0; }
-  plantFeet(); // (502) both feet down, then her lowest foot is put on the pad
+  const dW = DFEET.on ? selDanceW() : 0; if (dW < .01) plantFeet(); // (502) both feet down, then her lowest foot is put on the pad -- (DANCE FEET) not while she dances: the lock below owns her legs
   let mb = Infinity; const v = new THREE.Vector3(); for (const b of L) mb = Math.min(mb, b.getWorldPosition(v).y);
   if (SELG.k[id] == null) { let mg = Infinity; const bx = new THREE.Box3(); // the posed mesh's lowest point, once
     model.traverse(o => { if (o.isSkinnedMesh && o.visible) { o.computeBoundingBox(); bx.copy(o.boundingBox).applyMatrix4(o.matrixWorld); mg = Math.min(mg, bx.min.y); } });
@@ -671,8 +677,44 @@ function selGround() { if (!model || !selecting) return; const id = charId; let 
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; // (build 419) a soft CONTACT SHADOW on the floor under her feet: flat, so it foreshortens with the deck
     const m = SELG.shadow = new THREE.Mesh(new THREE.PlaneGeometry(.95, .95), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false, fog: false }));
     m.rotation.x = -Math.PI / 2; m.position.y = .006; m.renderOrder = 2; selRoot.add(m); }
-  if (typeof PLANT !== 'undefined' && PLANT.on) { model.position.y = 0; model.updateMatrixWorld(true); const sh = plantFeetNow(selFloorAt, 1); SELG.y = model.position.y; SELG.last = { id, lift: +sh.toFixed(3), plant: PLANT.dbg }; return; }   /* (07b IDLE FEET PLANT) her real soles onto the stage's own floor mesh */
+  if (typeof PLANT !== 'undefined' && PLANT.on) { model.position.y = 0; model.updateMatrixWorld(true); const sh = plantFeetNow(selFloorAt, 1); if (dW > .01) { const R = dfeetRest(); if (R) { const wp = model.getWorldPosition(new THREE.Vector3()), fl = selFloorAt(wp.x, wp.z, wp.y), yl = model.position.y + (fl - wp.y) - R.sole * model.scale.y; model.position.y += (yl - model.position.y) * dW; model.updateMatrixWorld(true); } } SELG.y = model.position.y; SELG.last = { id, lift: +sh.toFixed(3), plant: PLANT.dbg }; return; }   /* (07b IDLE FEET PLANT) her real soles onto the stage's own floor mesh */
   SELG.y = SELG.y == null ? want : SELG.y + (want - SELG.y) * .35; model.position.y = isFinite(SELG.y) ? SELG.y : y0; SELG.last = { id, lift: +want.toFixed(3), k: +SELG.k[id].toFixed(3) }; }
+/* (Colin on 1644: "a foot-flattening / ground algorithm fights dances that lift a foot: feet turn sideways, twitch ... for the select screen, feet PLANTED
+   always") DANCE FEET. Measured on 1644: each foot slid 18-26 cm and turned up to 70 deg over 10 s of a select dance -- the take's steps, the old toe IK
+   (plantFeet) dragging a lifted foot down by its toe, the plant IK, and the title's hip turn (tgaFace) swinging both legs about the hips. ONE rule now, one
+   writer, LAST (after the title gun arm + its hip turn): while she dances on the select stage both feet are LOCKED flat at her REST stance (her own rest pose:
+   the ankles where they rest, the soles flat, toes forward, turned only by the title facing), a two-bone IK per leg; the hips + knees take the dance (the
+   hips come down if a leg cannot reach). Her body height is set once from her rest soles onto the stage floor (no per-frame plant bob). Eased in / out with
+   the dance's own weight. Perf PLAYER & MOVES: SELECT DANCE FEET: PLANTED / FREE (jax.dfeet). */
+const DFEET = { on: (() => { try { return localStorage.getItem('jax.dfeet') !== 'FREE'; } catch (e) { return true; } })(), R: {}, dbg: null };
+function selDanceW() { const rc = RECS[charId]; if (!rc || !rc.W || !selecting || rc.scene !== model) return 0; let w = 0; for (const n of DANCEN) if (rc.W[n]) w = Math.max(w, rc.W[n].lo || 0); return clamp(w, 0, 1); }
+function dfeetRest() { const rc = RECS[charId]; if (!rc || !rc.restLocal || rc.scene !== model) return null; const R0 = DFEET.R[charId]; if (R0 && R0.root === model) return R0.ok ? R0 : null;
+  const R = DFEET.R[charId] = { root: model, ok: false }, by = {}; let hips = null; model.traverse(o => { if (!o.isBone) return; if (!hips && /Hips$/.test(o.name)) hips = o; const m = o.name.match(/(Left|Right)(UpLeg|Leg|Foot|ToeBase)$/); if (m && !(by[m[1]] && by[m[1]][m[2]])) (by[m[1]] = by[m[1]] || {})[m[2]] = o; });
+  if (!hips || !['Left', 'Right'].every(sd => by[sd] && by[sd].UpLeg && by[sd].Leg && by[sd].Foot)) return null;
+  const keep = rc.restLocal.map(([b]) => [b.quaternion.clone(), b.position.clone()]); for (const [b, q, p] of rc.restLocal) { b.quaternion.copy(q); b.position.copy(p); } model.updateMatrixWorld(true);
+  try { const mq = model.getWorldQuaternion(new THREE.Quaternion()).invert(), D = typeof hlfData === 'function' ? hlfData() : null; let sole = Infinity;
+    R.legs = ['Left', 'Right'].map(sd => { const g = by[sd]; return { g, a: model.worldToLocal(g.Foot.getWorldPosition(new THREE.Vector3())), fq: mq.clone().multiply(g.Foot.getWorldQuaternion(new THREE.Quaternion())), tq: g.ToeBase ? g.ToeBase.quaternion.clone() : null }; });
+    if (D && D.Left && D.Right) for (const sd of ['Left', 'Right']) { const lo = plantLow(D[sd]); if (lo.at) sole = Math.min(sole, model.worldToLocal(lo.at.clone()).y); }
+    if (!isFinite(sole)) sole = Math.min(...R.legs.map(L => L.a.y)) - .08; R.sole = sole; R.hips = hips; R.ok = true; }
+  finally { rc.restLocal.forEach(([b], i) => { b.quaternion.copy(keep[i][0]); b.position.copy(keep[i][1]); }); model.updateMatrixWorld(true); }
+  return R; }
+const _df = { h: new THREE.Vector3(), k: new THREE.Vector3(), a: new THREE.Vector3(), t: new THREE.Vector3(), u: new THREE.Vector3(), v: new THREE.Vector3(), q: new THREE.Quaternion(), fq: new THREE.Quaternion(), mq: new THREE.Quaternion(), yq: new THREE.Quaternion(), Y: new THREE.Vector3(0, 1, 0) };
+function dfeetLock() { const w = DFEET.on ? selDanceW() : 0; if (w < .01 || !model || tartActive()) { DFEET.dbg = null; return; } const R = dfeetRest(); if (!R) return; const K = _df; model.updateMatrixWorld(true);
+  K.yq.setFromAxisAngle(K.Y, (TGA.fEff || 0) * Math.PI / 180); model.getWorldQuaternion(K.mq);
+  const T = R.legs.map(L => model.localToWorld(L.a.clone().applyQuaternion(K.yq))), FQ = R.legs.map(L => K.mq.clone().multiply(K.yq).multiply(L.fq));
+  // the hips come down until both legs reach their locked ankles (99.5 % of the leg), eased with the dance
+  let drop = 0; R.legs.forEach((L, i) => { const g = L.g, h = g.UpLeg.getWorldPosition(new THREE.Vector3()), len = (h.distanceTo(g.Leg.getWorldPosition(K.k)) + K.k.distanceTo(g.Foot.getWorldPosition(K.a))) * .995, t = K.a.copy(K.a).lerp(T[i], w);
+    const dx = Math.hypot(h.x - t.x, h.z - t.z), dy = h.y - t.y, dyMax = Math.sqrt(Math.max(0, len * len - dx * dx)); drop = Math.max(drop, dy - dyMax); });
+  if (drop > 0) { const hp = R.hips.getWorldPosition(new THREE.Vector3()); hp.y -= drop; R.hips.parent.worldToLocal(hp); R.hips.position.copy(hp); R.hips.updateMatrixWorld(true); }
+  const fw = new THREE.Vector3(0, 0, 1).applyQuaternion(K.mq), out = [];
+  R.legs.forEach((L, i) => { const g = L.g; g.Foot.getWorldQuaternion(K.fq); const fq0 = K.fq.clone(); g.UpLeg.getWorldPosition(K.h); g.Leg.getWorldPosition(K.k); g.Foot.getWorldPosition(K.a); const t = K.t.copy(K.a).lerp(T[i], w);
+    const A = K.h.distanceTo(K.k), B = K.k.distanceTo(K.a), C = clamp(K.h.distanceTo(t), Math.abs(A - B) + 1e-4, A + B - 1e-4);
+    K.u.subVectors(K.h, K.k).normalize(); K.v.subVectors(K.a, K.k).normalize(); const cur = K.u.angleTo(K.v), want = Math.acos(clamp((A * A + B * B - C * C) / (2 * A * B), -1, 1));
+    const ax = new THREE.Vector3().crossVectors(K.u, K.v); if (ax.lengthSq() < 1e-8) ax.crossVectors(fw, K.Y); ax.normalize(); g.Leg.getWorldQuaternion(K.q); setWorldQ(g.Leg, new THREE.Quaternion().setFromAxisAngle(ax, want - cur).multiply(K.q));
+    g.Foot.getWorldPosition(K.a); g.UpLeg.getWorldQuaternion(K.q); setWorldQ(g.UpLeg, new THREE.Quaternion().setFromUnitVectors(K.u.subVectors(K.a, K.h).normalize(), K.v.subVectors(t, K.h).normalize()).multiply(K.q));
+    setWorldQ(g.Foot, fq0.slerp(FQ[i], w)); if (L.tq && g.ToeBase) { g.ToeBase.quaternion.slerp(L.tq, w); g.ToeBase.updateMatrixWorld(true); }
+    out.push(+(g.Foot.getWorldPosition(K.a).distanceTo(T[i]) * 100).toFixed(1)); });
+  model.updateMatrixWorld(true); DFEET.dbg = { w: +w.toFixed(2), drop: +(drop * 100).toFixed(1), miss: out }; }
 /* the select stage's floor under a point: a ray down onto the stage's own large opaque meshes (its floor / pad), not hers, not a prop; refreshed every
    ~.5 s per foot (the stage holds still); none found: the stage root's height */
 const _sflR = new THREE.Raycaster(), _sflO = new THREE.Vector3(), _sflD = new THREE.Vector3(0, -1, 0), SFLOOR = { cand: null, t: 0, cache: new Map() };
@@ -860,7 +902,14 @@ function tgaHoldQ(out) { model.getWorldQuaternion(out); const fs = TGA.faceS ?? 
 function tgaFace() { if (!TGA.face || !model || !selecting) return; const rc = RECS[charId]; if (!rc) return; let hips = rc.hipsB; if (!hips) model.traverse(o => { if (!hips && o.isBone && /Hips$/.test(o.name)) hips = o; }); rc.hipsB = hips; if (!hips) return;
   { const want = TGA.mirror !== false && TGA.side === 'Left' ? -1 : 1, now = performance.now(), dt = Math.min(.1, (now - (TGA.faceT || now)) / 1000); TGA.faceT = now; TGA.faceS = (TGA.faceS ?? want) + (want - (TGA.faceS ?? want)) * (1 - Math.exp(-dt * 5)); } /* (1249, his: "the left-hand hold looks awkward -- make it the true mirror") her body opens to the camera on the GUN's side: the facing mirrors (eased) when the gun is in the left hand */
   let fEff = TGA.face; { const fs = TGA.faceS ?? 1; if (fs < .999 && typeof camera !== 'undefined') { const lc = model.worldToLocal(camera.getWorldPosition(new THREE.Vector3())), a0 = Math.atan2(lc.x, lc.z) * 57.3; fEff = TGA.face + (2 * a0 - 2 * TGA.face) * (1 - fs) / 2; } } /* the MIRROR about the camera's line (her base pose is turned too): left = 2 x the camera's angle - the right's */
-  const qy = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), fEff * Math.PI / 180), wq = hips.getWorldQuaternion(new THREE.Quaternion()), pq = hips.parent.getWorldQuaternion(new THREE.Quaternion()); hips.quaternion.copy(pq.invert().multiply(qy.multiply(wq))); hips.updateMatrixWorld(true); }
+  TGA.fEff = fEff; const qy = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), fEff * Math.PI / 180), wq = hips.getWorldQuaternion(new THREE.Quaternion()), pq = hips.parent.getWorldQuaternion(new THREE.Quaternion()); hips.quaternion.copy(pq.invert().multiply(qy.multiply(wq))); hips.updateMatrixWorld(true); }
+/* (Colin on 1644: "the gun arm snaps up holding the gun, then down into the dance ... while a hero dances on select, the gun arm hold must be fully OFF")
+   DANCE ARM: while the title pose is DANCE the between-shots hold has NO weight (it held the arm at .8 over the dance, and every hero swap / toss / shot
+   eased it back up from 0): the dance is the arm's one writer and the gun rides in her hand with it; no idle tosses. A pressed button's shot still raises
+   the arm (and eases back down to the dance after). Perf LOOK: DANCE GUN ARM: DANCE (no hold) / HOLD (jax.darm). */
+const DARM = { on: (() => { try { return localStorage.getItem('jax.darm') !== 'HOLD'; } catch (e) { return true; } })() };
+function tgaDancing() { return DARM.on && selecting && typeof tqDance === 'function' && tqDance(); }
+function tgaHoldK() { return tgaDancing() ? 0 : TGA.holdK; }
 function tgaRest() { return TGA.mode === 'HAND' ? 'held' : 'hip'; } // where her gun rests between shots: in hand (HAND) or holstered
 const _tgaX = new THREE.Vector3(), _tgbX = new THREE.Vector3(), _tgcX = new THREE.Vector3(), _tgdX = new THREE.Vector3(), _tgqX = new THREE.Quaternion(), _tgq2X = new THREE.Quaternion(), _tgM2X = new THREE.Matrix4(), _tgPlX = new THREE.Plane(), _tgRcX = new THREE.Raycaster();
 function tgaBones(side) { const key = charId + side; if (TGA.B[key] && TGA.B[key].root === model) return TGA.B[key]; /* (1127) a cached rig is checked against the LIVE model: a freed hero reloads with NEW bones (and charId can flip a frame before model does) -- the old cache drove a detached skeleton: "after swapping heroes the arm stays down" */ const f = n => { let r = null; model.traverse(o => { if (!r && o.isBone && o.name.endsWith(side + n)) r = o; }); return r; };
@@ -896,7 +945,7 @@ function tgaReset() { /* (1127, his: "swap between a bunch of characters -- the 
   hero = the arm's whole state machine starts over on her rig: back to the hold, the gun in the default hand, no toss (running or asked for), no body turn, no
   half-finished swing; pending shot timers are orphaned (TGA.tok) */ TGA.char = charId; TGA.side = TGA.mode === 'LEFT' ? 'Left' : 'Right'; TGA.st = tgaRest(); TGA.k = 0; TGA.mv = null; TGA.mvKey = TGA.st; TGA.mvFrom = null;
   TGA.toss = null; TGA.tossReq = null; TGA.tok++; TGA.aimXY = null; TGA.bodyK = 0; TGA.turn = 0; TGA.stat2 = null; TGA.dirCur.set(0, -1, 0); TGA.distCur = .5; TGA.rCur = .4; TGA.poleCur.set(1, 0, 0); TGA.resets = (TGA.resets || 0) + 1; }
-function titleGunArm(dt) { const g = tgaGun(); if (TGA.char !== charId || (TGA.rig && TGA.rig !== model)) tgaReset(); TGA.rig = model;
+function titleGunArm(dt) { const g = tgaGun(); if (TGA.char !== charId || (TGA.rig && TGA.rig !== model)) tgaReset(); TGA.rig = model; TGA.fEff = 0;
   if (!TGA.on || !selecting || !model || !model.visible || tartActive() || TQ.pose === 'AIM') { if (g) g.visible = false; TGA.k = 0; return; }
   let B = tgaBones(TGA.side); if (!B) { if (g) g.visible = false; return; } model.updateMatrixWorld(true); tgaFace();
   if (TGA.toss) { const T = TGA.toss, u = (performance.now() - T.t0) / 1000 / (T.T * (TGA.slow || 1)); if (!T.sw && u >= .17) { T.sw = 1; try { if (typeof sfxToss === 'function') sfxToss('throw', T.T * (TGA.slow || 1)); } catch (e) {} } /* (sound) the swoosh at the RELEASE (the flick's top) */ /* (1116) THE TOSS: the gun flies up off one hand, flips once, lands in the other (both arms free to dance meanwhile) */
@@ -952,7 +1001,7 @@ function titleGunArm(dt) { const g = tgaGun(); if (TGA.char !== charId || (TGA.r
   else if (TGA.st === 'draw' && u < TGA.reachT + TGA.grabT) { reach = true; inHand = u >= TGA.reachT + TGA.grabT * .4; TGA.k = sm(u / TGA.reachT); // REACH + GRAB
     const hp = new THREE.Vector3().setFromMatrixPosition(hip).add(new THREE.Vector3(0, .05 - .035 * Math.sin(Math.PI * clamp(u / TGA.reachT, 0, 1)), 0)); TGA.dirCur.copy(hp).sub(S0); TGA.distCur = TGA.dirCur.length(); TGA.dirCur.normalize(); TGA.aimP.copy(hp);
     TGA.mv = null; TGA.mvKey = 'draw'; }
-  else { TGA.k = TGA.st === 'held' ? TGA.k + (TGA.holdK - TGA.k) * (1 - Math.exp(-dt * 4)) : TGA.k + (1 - TGA.k) * (1 - Math.exp(-dt * 16)); /* (981) eased to full weight on a shot (it SNAPPED .8 -> 1: the dance's share of the arm vanished in one frame = a flick) */
+  else { TGA.k = TGA.st === 'held' ? TGA.k + (tgaHoldK() - TGA.k) * (1 - Math.exp(-dt * 4)) : TGA.k + (1 - TGA.k) * (1 - Math.exp(-dt * 16)); /* (981) eased to full weight on a shot (it SNAPPED .8 -> 1: the dance's share of the arm vanished in one frame = a flick) */
     if (TGA.st === 'held') goal = S0.clone().add((TGA.mode === 'HAND' ? (TGA.hold !== 'LOW' ? new THREE.Vector3(TGA.hOut * sg0, TGA.hUp, TGA.hFwd) : new THREE.Vector3(.4 * sg0, -.75, 1.05)) : new THREE.Vector3(.25 * sg0, -1, .5)).applyQuaternion(mq).normalize().multiplyScalar(2)); /* (978) OPEN: the gun hand OUT to her side, a little up + forward -- the torso clear to the lens */ /* (926) IN HAND: a LOW READY -- forearm forward, barrel forward-down, off the thigh (straight down read as holstered) */ // HELD: down, forward, a little out
     else { goal = tgaRobot(TGA.tgt) ? TGA.tgt.clone() : TGA.aimP.clone(); gKey = 'aim|' + (TGA.aimXY ? TGA.aimXY.join(',') : 'bot'); }
     if (TGA.st === 'draw' && TGA.mvKey === 'draw') { // the DRAW SWING: from the holster, a curve out through her line of fire
@@ -1435,7 +1484,7 @@ function tgaPalmUp(T, Bc, w, u) { if (w < .01 || typeof gripFrame !== 'function'
   T.cq = Bc.hand.quaternion.clone(); T.cfq = Bc.fore.quaternion.clone();
   if (TGA.catchLog) { const F2 = gripFrame(T.to); TGA.catchLog.push({ u: +(u || 0).toFixed(3), to: T.to, w: +w.toFixed(2), toGun: T.gp ? +F2.n.dot(_pu1.copy(T.gp).sub(F2.palm).normalize()).toFixed(2) : null, up: +F2.n.y.toFixed(2), gunSide: T.gp ? +T.gp.clone().sub(F2.palm).dot(F2.n).toFixed(3) : null }); } }
 function tgaToss() { if (!TGA.on || TGA.mode !== 'HAND' || TGA.toss || !model || !TGA.tossOn) return; TGA.tossReq = { t: performance.now(), c: charId }; } /* (1127) a REQUEST: titleGunArm starts it only once the arm is back in the hold + settled (tgaTossStart) -- it cut a shot off mid-aim ("procedural fighting the animation") */
-function tgaTossStart() { const R = TGA.tossReq; if (!R) return; if (R.c !== charId || performance.now() - R.t > 6000 * (TGA.slow || 1)) { TGA.tossReq = null; return; } /* (1249) 6 s (x the debug slow-mo): a slow frame rate let the settle outlast 4 s and the toss was dropped */
+function tgaTossStart() { const R = TGA.tossReq; if (!R) return; if (tgaDancing()) { TGA.tossReq = null; return; } /* (DANCE ARM) no tosses over the dance */ if (R.c !== charId || performance.now() - R.t > 6000 * (TGA.slow || 1)) { TGA.tossReq = null; return; } /* (1249) 6 s (x the debug slow-mo): a slow frame rate let the settle outlast 4 s and the toss was dropped */
   if (TGA.st !== 'held' || TGA.mv || (TGA.bodyK || 0) > .03 || Math.abs(TGA.k - TGA.holdK) > .04 || MSHOT.busy) return; TGA.tossReq = null;
   const B = tgaBones(TGA.side); TGA.toss = { t0: performance.now(), from: TGA.side, to: TGA.side === 'Left' ? 'Right' : 'Left', T: .75, k0: TGA.k, hq: B ? B.hand.quaternion.clone() : null }; try { if (!(typeof TOSSND !== 'undefined' && TOSSND.on)) sfxSet('whoosh', .28, 1.35, 1.5); } catch (e) {} } /* (sound) TOSS SOUNDS ON: the swoosh plays at the release instead (titleGunArm) */
 /* (1494, his: the select title back to CHOOSE YOUR BADDIE, as his LOGO ART) images/ui/select_title_neon.webp (default) / _graffiti.webp, trimmed from his originals
@@ -2250,6 +2299,7 @@ function titleRender(dt) {
   try { tlogoTick(); } catch (e) { if (!TLOGO.err) { TLOGO.err = 1; console.warn('title logo', e); } } /* (843) the logo IN the scene, behind the robot */
   try { tbotTick(dt); } catch (e) { if (!TBOT.err) { TBOT.err = 1; console.warn('title robot', e); } } /* (842) the 3-D robot */
   try { titleGunArm(dt); } catch (e) { if (!TGA.err) { TGA.err = 1; console.warn('title gun arm', e); } } /* (841) her gun arm, over the pose */
+  try { dfeetLock(); } catch (e) { if (!DFEET.err) { DFEET.err = 1; console.warn('dance feet', e); } } /* (DANCE FEET) both feet locked flat at her rest stance -- last, after the gun arm's hip turn */
   try { gripCurl(dt, true); } catch (e) { if (!GRIP.err) { GRIP.err = 1; console.warn('finger grip', e); } } try { geFingers('title'); } catch (e) {} /* (09i GRIP EDITOR) */ /* (09, his 864) the fingers round the title gun */
   // POST: the clean grade, for this draw only
   if (TQ.post === 'CLEAN' && KL.on) { const keep = { aa: KL.aa, sharpen: KL.sharpen, vig: KL.vig, sat: KL.sat, exposure: KL.exposure, bloomK: KL.bloomK, bloomT: KL.bloomT, warm: KL.warm, tm: renderer.toneMapping, tme: renderer.toneMappingExposure };
