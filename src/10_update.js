@@ -672,7 +672,8 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
 /* (1446) LOW: the core SFX decode AFTER spawn, one at a time (was all at once at the start of the play load -- the load-time peak his phone died in) */
 function sfxAfterSpawn() { const iv = setInterval(() => { if (selecting || (typeof WARMUP !== 'undefined' && WARMUP.hold)) return; clearInterval(iv); let L = []; try { L = (typeof sndHot === 'function' ? sndHot() : Object.keys(SNDRAW)).filter(n => SNDRAW[n] && !SND[n]); } catch (e) {}
   let i = 0; const st = setInterval(() => { if (i >= L.length) { clearInterval(st); return; } try { sndGet(L[i++]); } catch (e) {} }, 120); }, 500); }
-function warmAll() {
+function warmAll() { if (LOWWARM.act()) return; const ex = placeDetach(); try { warmAll0(); } finally { placeAttach(ex); } }
+function warmAll0() {
   giSweep(scene);
   const t0 = performance.now(), shown = [], tmp = new THREE.Group(), WST = !(LOADLEAN.on && MEMSAFE.low && !selecting); /* (1446) LOW: the title stage is not warmed during the play load */
   tmp.position.copy(camera.position).addScaledVector(camera.getWorldDirection(new THREE.Vector3()), 6);
@@ -741,7 +742,27 @@ WARMUP.lost = 0; renderer.domElement.addEventListener('webglcontextlost', () => 
 const wuFrame = () => new Promise(r => requestAnimationFrame(() => r()));
 async function wuEach(list, f, budget = WARMUP.budget) { let t = performance.now(); for (const x of list) { try { f(x); } catch (e) {} if (performance.now() - t > budget) { await wuFrame(); t = performance.now(); } } }
 /* every texture the world draws, uploaded a few ms a frame (instead of all inside the first warm render) */
-async function wuTextures() { const T = new Set(); for (const root of [scene, stage]) root.traverse(o => { for (const m of o.material ? [].concat(o.material) : []) { for (const k in m) { const t = m[k]; if (t && t.isTexture) T.add(t); }
+/* (1635, his arena-on-blades GL loss: 421 shaders on a LOW phone -- measured, the play loader warmed the WHOLE game in the arena and ~9% of it was used) PER-PLACE
+   WARM: in a SANDBOX, top-level sets whose bounds lie more than PLACEW.r m from her are left out of the loader's warm (textures, programs, the warm render) --
+   the main city's slice, the freighter, the crane, far streets. Kept always: her root (every gun, the arm, the jetpack), lights, the top-level instanced /
+   points pools (fx, debris, cells) and anything parked below the world. Outside a sandbox nothing changes. Perf PERFORMANCE: PER-PLACE WARM (jax.placew). */
+const PLACEW = { on: (() => { try { return localStorage.getItem('jax.placew') !== '0'; } catch (e) { return true; } })(), r: 150, last: 0 };
+/* (1635) (a) LOW WARM = THE RESTORE POLICY (LOW only, default OFF, for his A/B): the loader uploads + compiles only what is near / in view (07 rstlNear: her
+   root included) + the pools, no warm render; once it ends the capped background compile (07 RSTB, nearest first, 170) takes the rest. Less GPU memory;
+   a first new enemy / gun can compile in play. Perf PERFORMANCE: LOW WARM (jax.lowwarm). */
+const LOWWARM = { on: (() => { try { return localStorage.getItem('jax.lowwarm') === '1'; } catch (e) { return false; } })() }; LOWWARM.act = () => LOWWARM.on && MEMSAFE.low && !selecting;
+setTimeout(() => { if (window.JAX) window.JAX.LOWWARM = LOWWARM; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'LOW WARM: ' + (LOWWARM.on ? 'NEAR ONLY (LOW: the loader warms what is near + in view; the rest in the background up to the cap)' : 'FULL (the whole game, as before)') + ' -- next load'; lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); LOWWARM.on = !LOWWARM.on; lb(); try { localStorage.setItem('jax.lowwarm', LOWWARM.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
+function placeEx() { if (LOWWARM.act()) { const near = new Set(rstlNear()); return scene.children.filter(o => !near.has(o) && o !== GFROOT && !o.isLight && !o.isCamera && !o.isInstancedMesh && !o.isPoints); }
+  if (!PLACEW.on || !SBNOW) return []; const P = player.pos, B = new THREE.Box3(), out = [];
+  for (const o of scene.children) { if (o === GFROOT || o.isLight || o.isCamera || o.isInstancedMesh || o.isPoints) continue; try { B.setFromObject(o); } catch (e) { continue; } if (B.isEmpty() || B.max.y < -50) continue;
+    if (B.distanceToPoint(P) > PLACEW.r) out.push(o); } return out; }
+function placeDetach() { const ex = placeEx(); for (const o of ex) scene.remove(o); PLACEW.last = ex.length; return ex; }
+function placeAttach(ex) { for (const o of ex) scene.add(o); }
+setTimeout(() => { if (window.JAX) window.JAX.PLACEW = PLACEW; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'PER-PLACE WARM: ' + (PLACEW.on ? 'ON (a sandbox warms only what is within ' + PLACEW.r + ' m + her kit + the pools' + (PLACEW.last ? '; ' + PLACEW.last + ' far sets left out' : '') + ')' : 'OFF (the whole game, everywhere)'); lb(); setInterval(lb, 3000);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); PLACEW.on = !PLACEW.on; lb(); try { localStorage.setItem('jax.placew', PLACEW.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
+async function wuTextures() { const ex = placeDetach(); let pr; try { pr = wuTextures0(); } finally { placeAttach(ex); } return pr; }
+async function wuTextures0() { const T = new Set(); for (const root of [scene, stage]) root.traverse(o => { for (const m of o.material ? [].concat(o.material) : []) { for (const k in m) { const t = m[k]; if (t && t.isTexture) T.add(t); }
     if (m.uniforms) for (const u in m.uniforms) { const v = m.uniforms[u] && m.uniforms[u].value; if (v && v.isTexture) T.add(v); } } });
   const P = renderer.properties, todo = [...T].filter(t => { try { return !P.get(t).__webglTexture && !t.isRenderTargetTexture && (t.image || t.isDataTexture); } catch (e) { return false; } });
   WARMUP.tex = todo.length; await wuEach(todo, t => renderer.initTexture(t)); }
@@ -749,7 +770,7 @@ async function wuTextures() { const T = new Set(); for (const root of [scene, st
 async function wuSounds() { const L = (typeof sndHot === 'function' ? sndHot() : Object.keys(SNDRAW)).filter(n => SNDRAW[n]); /* (1431, 06) the HOT set only: the core SFX, not every voice / extra (decoded audio memory) */ WARMUP.snd = L.length; let i = 0; for (const n of L) { try { sndGet(n); } catch (e) {} if (++i % 3 === 0) await wuFrame(); } }
 /* the compile, STAGGERED where the GPU has no parallel compile (KHR_parallel_shader_compile -- iPhones don't): the scene's top-level objects in slices of
    ~WARMUP.budget ms, each compiled against the real scene (its lights), a frame between slices; with the extension, three's own one-call compile (off-thread) */
-async function wuCompile(sc, safe) { if (renderer.extensions.has('KHR_parallel_shader_compile')) return safe(sc); const kids = [...sc.children], p0 = renderer.info.programs.length;
+async function wuCompile(sc, safe) { if (renderer.extensions.has('KHR_parallel_shader_compile')) { const ex = sc === scene ? placeDetach() : []; let pr; try { pr = safe(sc); } finally { placeAttach(ex); } return pr; } const skip = new Set(sc === scene ? placeEx() : []), kids = [...sc.children].filter(o => !skip.has(o)), p0 = renderer.info.programs.length;
   await wuEach(kids, o => renderer.compile(o, camera, sc)); WARMUP.extra += renderer.info.programs.length - p0; }
 /* (1077, his online: "the first time an AI enemy shoots her, it freezes") a HERO WARMED FOR PLAY: online, a host's bots and every player are drawn as PUPPETS
    of their hero (11 netPuppet: a skeleton clone, the hero's own materials); heroes nobody here wears are freed at START (08 heroFree), so the first bot / player
@@ -943,7 +964,7 @@ function playLoad() { if (PLOAD.on) { try { ldlog('PLAY LOADER asked again while
     WARMUP.ms = Math.round(performance.now() - t0);
     if (WU) { try { await wuSounds(); } catch (e) {} /* voice / SFX that arrived while it ran */ try { if (NET.on) netEv('wu', { on: 0 }); } catch (e) {} }
     el.classList.add('out'); try { ldlog('PLAY LOADER #' + PLOAD.n + ' out ' + Math.round(performance.now() - t0) + ' ms'); } catch (e) {} setTimeout(() => { el.remove(); PLOAD.on = false; }, 500);
-    WARMUP.hold = false; clearInterval(wuIv); wuWatch(); bbStep(''); /* (1609) the black box's step: the loader is over (the chip said '[room heroes]' in play) */
+    WARMUP.hold = false; clearInterval(wuIv); wuWatch(); bbStep(''); if (LOWWARM.act()) try { rstbStart(); } catch (e) { console.warn('[lowwarm]', e); } /* (1609) the black box's step: the loader is over (the chip said '[room heroes]' in play) */
     /* READY... GO! as the cover lifts (her sticks held until GO, 12b), the music back */
     if (WU && !selecting) { try { if (typeof pfbRespawn === 'function') pfbRespawn(player); else { player.readyT = HURTSND.goAt; sfxReadyGo(); } } catch (e) {} /* 12b: the sting, READY... -> GO! on its hit, the sticks held till then */
       setTimeout(() => wuMusic(true), HURTSND.goAt * 1000 + 250); } /* (1060: her catchphrase is said at the hero pick, not here) */
