@@ -23,7 +23,8 @@ var ARN = { on: /[?&]sb=arena\b/.test(location.search), booted: /[?&]sb=arena\b/
    72 m pitch in ~1-1.5 s. Perf PLAYER & MOVES: ARENA BALL SIZE / HIT POWER / DRAG / BOUNCE (numbers, saved). */
 /* (1646, the Construct's gate) THE ARENA BOOT: everything the arena sets up once at page load (its perf rows, the BALL CAM button, the blades' rows) is
    registered through arnLater, so arriving IN PLACE (the Construct's gate: ARN.on switched on at runtime) runs exactly the same set -- arnBoot() -- plus
-   the skates onto every loaded hero (07 attaches them on a later hero load). On a ?sb=arena page they already ran at load: arnBoot does nothing. */
+   the skates onto every loaded hero (07 attaches them on a later hero load). On a ?sb=arena page they already ran at load: arnBoot does nothing.
+   A new load-time arena hook: arnLater(() => { if (!ARN.on ...) return; ... }) instead of setTimeout. */
 const ARNBOOT = [];
 function arnLater(f) { ARNBOOT.push(f); setTimeout(f, 0); }
 function arnBoot() { if (ARN.booted) return; ARN.booted = true; for (const f of ARNBOOT) { try { f(); } catch (e) { console.warn('arena boot', e); } }
@@ -654,15 +655,9 @@ function arnWallCam(c, P, dt) { if (!ARN || !ARN.on || !ARN.built) return; const
   const ceil = n.y < -.5;   /* (1647) on the CEILING (upside down): the camera hangs BELOW her and behind along the view, looking up at her (the clamp keeps it 1.5 m under the lid) */
   const t = ceil ? _rdT.set(P.pos.x - camF.x * WCAM.ceilBack, P.pos.y - WCAM.ceilDown, P.pos.z - camF.z * WCAM.ceilBack) : _rdT.set(P.pos.x + nx * WCAM.out - dx * WCAM.back, P.pos.y + WCAM.up, P.pos.z + nz * WCAM.out - dz * WCAM.back);
   if (!P.wallCP) P.wallCP = t.clone(); P.wallCP.lerp(t, 1 - Math.exp(-6 * dt)); c.lerp(P.wallCP, P.wallK);
-<<<<<<< HEAD
   P.wallLook = (P.wallLook || new THREE.Vector3()); if (ceil) P.wallLook.set(P.pos.x + camF.x * 2, P.pos.y - .8, P.pos.z + camF.z * 2); else P.wallLook.set(P.pos.x + dx * WCAM.ahead + nx * WCAM.inward, P.pos.y + WCAM.lookY, P.pos.z + dz * WCAM.ahead + nz * WCAM.inward); }
 function arnWallLook(L, P) { if (P.wallK > .002 && P.wallLook) L.lerp(P.wallLook, P.wallK); if (P.goalK > .002) L.lerp(_rdO.set(P.pos.x, P.pos.y + .9, P.pos.z), P.goalK); }
-setTimeout(() => { if (!ARN.on || typeof perfStep !== 'function') return; perfStep('WALL CAM: OUT FROM THE WALL (m)', () => WCAM.out, v => { WCAM.out = v; }, .5, 2, 14, v => (+v).toFixed(1));
-=======
-  P.wallLook = (P.wallLook || new THREE.Vector3()).set(P.pos.x + dx * WCAM.ahead + nx * WCAM.inward, P.pos.y + WCAM.lookY, P.pos.z + dz * WCAM.ahead + nz * WCAM.inward); }
-function arnWallLook(L, P) { if (!(P.wallK > .002) || !P.wallLook) return; L.lerp(P.wallLook, P.wallK); }
 arnLater(() => { if (!ARN.on || typeof perfStep !== 'function') return; perfStep('WALL CAM: OUT FROM THE WALL (m)', () => WCAM.out, v => { WCAM.out = v; }, .5, 2, 14, v => (+v).toFixed(1));
->>>>>>> 8e6ec0c (ARENA BOOT for in-place arrival (the Construct's gate): the arena's load-time set-up (perf rows, BALL CAM button, the blades' rows) registered through arnLater + run once by arnBoot(); skates attach on a hero load when ARN.on too (07) -- touches 05y / 05z / 07 lightly; the gate's arena arrival calls arnBoot + labels BALL ARENA)
   perfStep('WALL CAM: BACK ALONG THE WALL (m)', () => WCAM.back, v => { WCAM.back = v; }, .5, 0, 12, v => (+v).toFixed(1));
   if (typeof perfRow === 'function') { const b = document.createElement('button'), l = () => b.textContent = 'ARENA CEILING: ' + (ARNCEIL.on ? 'ON (ride it upside down above ' + ARNCEIL.minV + ' m/s)' : 'OFF (open top)') + ' -- reloads'; l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ARNCEIL.on = !ARNCEIL.on; try { localStorage.setItem('jax.arnceil', ARNCEIL.on ? '1' : '0'); } catch (er) {} location.reload(); }); perfRow('PLAYER & MOVES', b); }
   if (typeof perfRow === 'function') { const b = document.createElement('button'), l = () => b.textContent = 'ARENA WALL FADE: ' + (ARNFADE.on ? 'ON (a blocking wall = a see-through lattice)' : 'OFF'); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ARNFADE.on = !ARNFADE.on; try { localStorage.setItem('jax.arnfade', ARNFADE.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('CAMERA', b); }
@@ -700,9 +695,11 @@ arnLater(() => { if (typeof perfRow !== 'function' || !ARN.on) return; const b =
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ARNLEAD.on = !ARNLEAD.on; try { localStorage.setItem('jax.arnlead', ARNLEAD.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b);
   if (window.JAX) window.JAX.ARNLEAD = ARNLEAD; }, 0);
 setTimeout(() => { try { aimRegister(2, 'ball', add => { if (!ARNAIM.on || !ARN || !ARN.on || !ARN.built || ARN.goalT > 0 || !ARN.ball || !ARN.ball.visible) return; add(arnAimPt, ARN.R, null); }, { far: true }); } catch (e) {}
+  if (window.JAX) { window.JAX.ARN = ARN; window.JAX.ARNAIM = ARNAIM; } }, 0);
+arnLater(() => { /* (1646) its own boot hook: the aim registration above runs once */
   if (typeof perfRow === 'function' && ARN.on) { const b = document.createElement('button'), l = () => b.textContent = 'AIM AT BALL (vertical assist): ' + (ARNAIM.on ? 'ON' : 'OFF'); l();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ARNAIM.on = !ARNAIM.on; try { localStorage.setItem('jax.arnaim', ARNAIM.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }
-  if (window.JAX) { window.JAX.ARN = ARN; window.JAX.ARNAIM = ARNAIM; } }, 0);
+});
 
 // MELEE AT BALL (his: "the ball needs a little aim assist targeting with the melee, so if you're jumping in the air and swiping, trying to hit the ball, it
 // connects. Like the aim assist you have with enemies"). The ONE MELEE AIM (09b melAim: the right-flick strike's pick, the lunge / air-lunge homing, both melee
