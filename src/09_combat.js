@@ -2388,6 +2388,11 @@ const BRNG = { on: (() => { try { return localStorage.getItem('jax.brng') !== 'O
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'BULLET RANGE: ' + (BRNG.on ? 'ACCURACY (no cut-off: the spread grows with distance)' : 'OLD (each gun\'s hard range + damage falloff)'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BRNG.on = !BRNG.on; try { localStorage.setItem('jax.brng', BRNG.on ? 'ACC' : 'OLD'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
 try { const v = +localStorage.getItem('jax.bspd'); if (BSPD.opts.includes(v)) BSPD.mult = v; } catch (e) {}
+/* (1656, the combat profile: a bullet that breaks a block ran a whole collapse() support flood (up to 30k cells) for that ONE hit -- three rounds in a frame,
+   three floods) BATCHED: the frame's bullet hits queue their structure, and one microtask after the frame's code runs ONE collapse over all of them (REMOVED
+   already holds every cell removed since the last one): the same result, one flood a frame */
+const COLQ = { sids: new Set(), pend: false, n: 0 };
+function colQueue(sid) { COLQ.sids.add(sid); if (COLQ.pend) return; COLQ.pend = true; queueMicrotask(() => { COLQ.pend = false; const S = new Set(COLQ.sids); COLQ.sids.clear(); COLQ.n++; try { collapse(S); } catch (e) { console.warn('[colq]', e); } }); }
 function fireBullet(from, dir, GN = GUNS.pistol) {
   const accW = Object.keys(GUNS).find(k => GUNS[k] === GN) || weapon(), acc0 = (GACC.spread || GACC.fall) && gaccG(accW) ? dir.clone() : null;
   let vsaPick = null; if (typeof vsaShot === 'function') try { vsaPick = vsaShot(from, dir, GN); } catch (e) {} /* (12) VERSUS AIM ASSIST: against a hero the shot bends to it, horizontally too */
@@ -2441,7 +2446,7 @@ function bulletHit(p, dir, dmg = PISTOL.dmg) {
   if (cl) {
     const col = cl.color;
     for (let q = 0; q < 3; q++) spawnDebris(p.x, p.y, p.z, -dir.x * rand(1, 3) + rand(-1.5, 1.5), rand(1.5, 4), -dir.z * rand(1, 3) + rand(-1.5, 1.5), col, CELL * rand(.2, .4), rand(1.5, 3), 10, cl.fam);
-    const sid = cl.sid, mat = cellSurf(cl); lootCell(cl, p.x, p.y, p.z); removeCell(cl); collapse(new Set([sid])); markHit([sid]);
+    const sid = cl.sid, mat = cellSurf(cl); lootCell(cl, p.x, p.y, p.z); removeCell(cl); colQueue(sid); markHit([sid]);
     cellsDirty(); return 'block_' + mat;
   }
   for (const b of (BHN.st || STATIC)) if (p.x > b.min.x && p.x < b.max.x && p.y > b.min.y && p.y < b.max.y && p.z > b.min.z && p.z < b.max.z) return 'stone';
