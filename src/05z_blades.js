@@ -59,22 +59,35 @@ var BLADES = { want: (() => { try { return localStorage.getItem('jax.arenablades
   wallMin: 3, strafeFwd: 12, strafeBack: 9, strafeSide: 8, strafeAcc: 12, strafeGrip: .6, jump: 12.5, aimRate: 14, airAcc: 11, airMax: 8, landOk: 55, landMinV: 2, landYaw: 7, faceRate: 32, max: 42, dead: .14, curve: 1.35,
   cam: { auto: (() => { try { return localStorage.getItem('jax.skcamauto') === '1'; } catch (e) { return false; } })(), follow: 2.6, followAir: .5, idle: .55, distV: .17, boost: .7, fov: 11, fovBoost: 9, rush0: 8, rushSpan: 14, steerRe: .5 } };
 const BOOST2 = { refill: (() => { try { return localStorage.getItem('jax.boostrefill') !== 'OFF'; } catch (e) { return true; } })(), refillRate: 25, fuel: 33, use: 33, acc: 20, cap: 34, small: 12, big: 100, smallT: 4, bigT: 10, pads: [], mesh: null, held: false, on: false, fx: 0 };
-function bladesOn() { return BLADES.want && (typeof SKFD === 'undefined' || SKFD.k > .6) && typeof ARN !== 'undefined' && ARN && ARN.on && ARN.built && typeof player !== 'undefined' && !(typeof bkOn === 'function' && bkOn()); }
+function bladesOn() { return (skArena() ? BLADES.want : (typeof cskFull === 'function' && cskFull())) && (typeof SKFD === 'undefined' || SKFD.k > .6) && typeof player !== 'undefined' && !(typeof bkOn === 'function' && bkOn()); }
 const _zbX = new THREE.Vector3(1, 0, 0), _zbQ2 = new THREE.Quaternion(), _zbM2 = new THREE.Matrix4(), _zbU = new THREE.Vector3(), _zbStk = new THREE.Vector3(), _zbN = new THREE.Vector3(), _zbF = new THREE.Vector3(), _zbR = new THREE.Vector3(), _zbS = new THREE.Vector3(), _zbG = new THREE.Vector3(), _zbQ = new THREE.Quaternion(), _zbY = new THREE.Vector3(0, 1, 0), _zbT = new THREE.Vector3(), _zbW = new THREE.Vector3();
 const zbSm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const zbWrap = a => Math.atan2(Math.sin(a), Math.cos(a));
-function bladeN(p, out) { return out.copy(arnGrad(p.x, p.y, p.z)).negate(); }   /* the surface normal at her feet (into the bowl) */
+/* (1765, Colin: "rollerblading in the city is nothing like the ball arena ... skates must be ONE system") the blade kit's SURFACE, zone-agnostic: in the arena its SDF;
+   elsewhere (CITY SKATES: FULL) the city's own floor (floorBelow: the ground, kerbs, ramps, block tops -- a step up to .6 m is ridden) as a height field, its
+   slope for the normal, and the city's solid cells as WALLS (skWall: her travel into a wall is cut, she slides along it). sdf >= 0 = at / inside the solid */
+function skArena() { return typeof ARN !== 'undefined' && ARN && ARN.on && ARN.built; }
+const _zgG = new THREE.Vector3();
+function skFloor(x, z, y) { const f = typeof floorBelow === 'function' ? floorBelow(x, z, y) : 0; return isFinite(f) ? f : -1e4; }   /* (no floor under = far below, never -Infinity: that made NaN velocities) */
+function skSDF(x, y, z) { if (skArena()) return arnSDF(x, y, z); return Math.max(-1e3, skFloor(x, z, y + .6) - y); }
+function skGrad(x, y, z) { if (skArena()) return arnGrad(x, y, z); const e = .3, q = y + .6, h0 = skFloor(x, z, q), hx = skFloor(x + e, z, q), hz = skFloor(x, z + e, q);
+  let dx = (hx - h0) / e, dz = (hz - h0) / e; if (!(Math.abs(dx) <= 1.5)) dx = 0; if (!(Math.abs(dz) <= 1.5)) dz = 0; return _zgG.set(dx, -1, dz).normalize(); }
+function skWall(p, prev, v) { if (skArena() || typeof solidAt !== 'function') return; const hit = (x, z) => solidAt(x, p.y + .9, z) || solidAt(x, p.y + 1.5, z);
+  if (!hit(p.x, p.z)) return; const okX = !hit(p.x, prev.z), okZ = !hit(prev.x, p.z);
+  if (okX && !okZ) { p.z = prev.z; v.z = 0; } else if (okZ && !okX) { p.x = prev.x; v.x = 0; } else { p.x = prev.x; p.z = prev.z; v.x *= -.15; v.z *= -.15; } }
+const _zgP = new THREE.Vector3();
+function bladeN(p, out) { return out.copy(skGrad(p.x, p.y, p.z)).negate(); }   /* the surface normal at her feet (into the bowl) */
 // the stick on the surface: sideways stays sideways, INTO a wall = up it (the flat: the stick as it is)
 function bladeStick(wish, n, out) { out.copy(wish).addScaledVector(n, -wish.dot(n)); const nh = Math.hypot(n.x, n.z);
   if (nh > .05) { const into = -(wish.x * n.x + wish.z * n.z) / nh; if (into > 0) { _zbT.copy(_zbY).addScaledVector(n, -n.y); if (_zbT.lengthSq() > 1e-6) out.addScaledVector(_zbT.normalize(), into * (1 - n.y)); } }
   return out; }
-function bladeStep(P, dt, wish0) { if (!bladesOn() || P !== player) { if (P.sk) bladeOff(P); return false; }
-  if (P.kd || P.slam || JET.on || P.grind || P.mel && P.mel.sm) { if (P.sk && P.mel && P.mel.sm && typeof MKM !== 'undefined' && MKM.on) P.skKeep = Math.hypot(P.sk.v.x, P.sk.v.z); if (P.sk) bladeOff(P); return false; }
+function bladeStep(P, dt, wish0) { if (!bladesOn() || P !== player) { if (P.sk) { BLADES.offWhy = 'bladesOn ' + JSON.stringify({ csk: CSK.on, full: CSKM.mode, k: SKFD.k }); bladeOff(P); } return false; }
+  if (P.kd || P.slam || JET.on || P.grind || P.mel && P.mel.sm) { BLADES.offWhy = 'gate ' + JSON.stringify({ kd: !!P.kd, slam: !!P.slam, jet: !!JET.on, grind: !!P.grind, mel: !!P.mel }); if (P.sk && P.mel && P.mel.sm && typeof MKM !== 'undefined' && MKM.on) P.skKeep = Math.hypot(P.sk.v.x, P.sk.v.z); if (P.sk) bladeOff(P); return false; }
   if (P.skKeep != null && !P.sk) { const h = Math.hypot(P.vel.x, P.vel.z); if (h > .5 && h < P.skKeep) { P.vel.x *= P.skKeep / h; P.vel.z *= P.skKeep / h; } } P.skKeep = null;   /* (1740, MELEE KEEPS MOMENTUM on skates) back from a smash strike: never slower than she went in (the foot code's last frame eased her toward the run speed) */
   if (P.skEvade) { P.skEvadeT = (P.skEvadeT || 0) + dt; if (P.wasGnd && !P.aflip && !(P.rollT > 0) && !P.bd && P.skEvadeT > .12) { P.skEvade = false; P.skEvadeT = 0; P.evadeT = 0; } else { if (P.sk) { const kv = _zbW.copy(P.vel); bladeOff(P); P.vel.copy(kv); } return false; } }   /* (1738) the on-foot evade flip runs on its own physics + clips until she is down; then the skates take her (S.v from P.vel: the momentum carries) */
   const B = BLADES, S = P.sk || (P.sk = { on: true, H: new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)), v: P.vel.clone(), gnd: false, flatT: 0, pushT: 0, pushOff: 9, shoveT: 0, shoveV: 0, shoveDur: .3, shoveDir: 1,
     drive: 0, air: 0, drift: 0, steer: 0, st: 0, stance: 1, braked: 0, thumbGo: false, vertTurn: 0, steerAz: camYaw, thA: null, camIdle: 9, azV: 0, dist: 0, rush: 0, boostK: 0, lastLand: 0 });
-  const p = P.pos, v = S.v; S.st += dt;
+  const p = P.pos, v = S.v; S.st += dt; if (!(isFinite(v.x) && isFinite(v.y) && isFinite(v.z))) { v.set(isFinite(P.vel.x) ? P.vel.x : 0, isFinite(P.vel.y) ? P.vel.y : 0, isFinite(P.vel.z) ? P.vel.z : 0); }   /* (1765) never a NaN velocity */
   /* (1700, Colin on 1699: "swipe down when you're NOT moving: she does the slide tackle in place ... you should go FORWARD") the slide (10) sets P.vel, which the
      blades never read: at its start on the ground, S.v gets the slide's burst along P.slideDir (up to slideV, never slowing her). Perf SLIDE FROM STILL: FORWARD / IN PLACE */
   if (P.slideT > 0) { if (!S.slid && S.gnd && SLDST.mode === 'FORWARD' && P.slideDir) { const sv = typeof slideV === 'function' ? slideV() : 12, a = v.x * P.slideDir.x + v.z * P.slideDir.z; if (a < sv) { v.x += P.slideDir.x * (sv - a); v.z += P.slideDir.z * (sv - a); } S.H.set(P.slideDir.x, 0, P.slideDir.z).normalize(); S.stance = 1; } S.slid = true; } else S.slid = false;
@@ -208,9 +221,9 @@ function bladeGround(P, S, dt, wish, mag, boosting) { const B = BLADES, p = P.po
   if (!rest) { v.x += B.g * nrm.y * nrm.x * dt; v.y += B.g * (nrm.y * nrm.y - 1) * dt; v.z += B.g * nrm.y * nrm.z * dt; }
   { const hs = Math.hypot(v.x, v.z); if (hs > B.max) { v.x *= B.max / hs; v.z *= B.max / hs; } }
   // MOVE, then back onto the surface (or off it)
-  p.addScaledVector(v, dt);
-  if (!ARNCEIL.on && p.y > ARN.H - ARN.rc - .5) return bladeLeave(P, S, nrm);   /* (no ceiling) the top of the drawn wall: off, straight up */
-  const s = arnSDF(p.x, p.y, p.z); bladeN(p, _zbG);
+  _zgP.copy(p); p.addScaledVector(v, dt); skWall(p, _zgP, v);
+  if (skArena() && !ARNCEIL.on && p.y > ARN.H - ARN.rc - .5) return bladeLeave(P, S, nrm);   /* (no ceiling) the top of the drawn wall: off, straight up */
+  const s = skSDF(p.x, p.y, p.z); bladeN(p, _zbG);
   if (s < -(.035 + (v.length() * dt) ** 2 / 4 + .03)) return bladeLeave(P, S, nrm);   /* the surface fell away under her */
   if (v.dot(_zbG) > B.leave) return bladeLeave(P, S, nrm);   /* a LIP: moving off the surface as it turns away (checked before the snap) */
   p.addScaledVector(_zbG, s);
@@ -246,9 +259,9 @@ function bladeAir(P, S, dt, wish, mag) { const B = BLADES, p = P.pos, v = S.v; S
     if (Math.abs(sx) > .12) { S.bq.multiply(_zbQ.setFromAxisAngle(_zbY, -sx * B.airYaw * dt)); S.airYawAcc = (S.airYawAcc || 0) - sx * B.airYaw * dt; }   /* (1701) the YAW she turned from the stick: the air cam follows only this */
     { /* (1719) the surface she will LAND on: a short ballistic sweep (her velocity + gravity, B.sweepT s) -- the first point inside the arena's surface gives the
          contact's normal; none ahead = the old nearest-surface rule (a stall beside a wall, falling down it, now finds the WALL, not world up) */
-      let g = null, hitT = -1; if (B.sweep) { const st = .05; for (let t = st; t <= B.sweepT + 1e-6; t += st) { const x = p.x + v.x * t, y = p.y + v.y * t - .5 * B.g * t * t, z = p.z + v.z * t; if (arnSDF(x, y, z) >= 0) { g = arnGrad(x, y, z); hitT = t; break; } } }
+      let g = null, hitT = -1; if (B.sweep) { const st = .05; for (let t = st; t <= B.sweepT + 1e-6; t += st) { const x = p.x + v.x * t, y = p.y + v.y * t - .5 * B.g * t * t, z = p.z + v.z * t; if (skSDF(x, y, z) >= 0) { g = skGrad(x, y, z); hitT = t; break; } } }
       S.landT = hitT > 0 ? hitT : 9; if (g) { S.landK = hitT < B.uprightT + .05 ? 1 : 0; S.landN = (S.landN || new THREE.Vector3()).copy(g).negate(); } else {
-      const sd = -arnSDF(p.x, p.y, p.z); g = arnGrad(p.x, p.y, p.z); const ap = v.dot(g); S.landK = sd < B.uprightD && ap > .1 && sd / ap < B.uprightT ? 1 : 0; }   /* (time-gated: from a 20 m fall at 25 m/s, a 2 m gate left .08 s to come upright) */
+      const sd = -skSDF(p.x, p.y, p.z); g = skGrad(p.x, p.y, p.z); const ap = v.dot(g); S.landK = sd < B.uprightD && ap > .1 && sd / ap < B.uprightT ? 1 : 0; }   /* (time-gated: from a 20 m fall at 25 m/s, a 2 m gate left .08 s to come upright) */
       if (S.landK && !(S.djLoop && FLIPLOOP.mode === 'LAND')) { _zbU.copy(g).negate(); _zbF.set(0, 0, 1).applyQuaternion(S.bq).addScaledVector(_zbU, -_zbF.dot(_zbU)); if (_zbF.lengthSq() < 1e-3) _zbF.copy(v).addScaledVector(_zbU, -v.dot(_zbU)); if (_zbF.lengthSq() < 1e-6) _zbF.set(0, 0, 1);
         _zbF.normalize(); _zbR.crossVectors(_zbU, _zbF); _zbQ2.setFromRotationMatrix(_zbM2.makeBasis(_zbR, _zbU, _zbF)); S.bq.slerp(_zbQ2, 1 - Math.exp(-B.uprightRate * dt)); } }
     /* (Colin on 1637: "the tuck shouldn't be automatic -- it comes from the DOUBLE JUMP like it used to") the 2nd jump = a TUCKED FLIP toward the stick (front when neutral,
@@ -281,12 +294,12 @@ function bladeAir(P, S, dt, wish, mag) { const B = BLADES, p = P.pos, v = S.v; S
   // his air drift along the stick: 11 m/s2, 8 m/s a flight (none outward in a vert) -- not with AIR ROTATE (Rocket League has none)
   if (!B.airRot && mag > .1 && S.drift < B.airMax && !(S.vertTurn > 0)) { const a = B.airAcc * dt * mag; _zbT.copy(wish).setY(0); if (_zbT.lengthSq() > 1e-6) { _zbT.normalize(); v.addScaledVector(_zbT, a); S.drift += a; } }
   { const hs = Math.hypot(v.x, v.z); if (hs > B.max) { v.x *= B.max / hs; v.z *= B.max / hs; } }
-  p.addScaledVector(v, dt);
-  const top = ARN.H - ARN.rc - .8;   /* above the drawn wall there is no surface (the SDF's ceiling curve is the dome): the walls only keep her in */
-  if (!ARNCEIL.on && p.y > top) { const s2 = arnSDF(p.x, p.y, p.z); if (s2 > -.3) { const g = arnGrad(p.x, p.y, p.z); _zbT.set(g.x, 0, g.z); if (_zbT.lengthSq() > 1e-6) { _zbT.normalize(); p.addScaledVector(_zbT, -(s2 + .3)); const o = v.x * _zbT.x + v.z * _zbT.z; if (o > 0) { v.x -= _zbT.x * o; v.z -= _zbT.z * o; } } }
+  _zgP.copy(p); p.addScaledVector(v, dt); skWall(p, _zgP, v);
+  const top = skArena() ? ARN.H - ARN.rc - .8 : 1e9;   /* above the drawn wall there is no surface (the SDF's ceiling curve is the dome): the walls only keep her in */
+  if (!ARNCEIL.on && p.y > top) { const s2 = skSDF(p.x, p.y, p.z); if (s2 > -.3) { const g = skGrad(p.x, p.y, p.z); _zbT.set(g.x, 0, g.z); if (_zbT.lengthSq() > 1e-6) { _zbT.normalize(); p.addScaledVector(_zbT, -(s2 + .3)); const o = v.x * _zbT.x + v.z * _zbT.z; if (o > 0) { v.x -= _zbT.x * o; v.z -= _zbT.z * o; } } }
     if (p.y > ARN.H - .6) { p.y = ARN.H - .6; v.y = Math.min(v.y, 0); } return; }
   // LANDING ("below the surface is below the surface, whichever way she is going")
-  const s = arnSDF(p.x, p.y, p.z); if (s >= 0 && S.air > .05) { bladeN(p, _zbN); p.addScaledVector(arnGrad(p.x, p.y, p.z), -s - .001);
+  const s = skSDF(p.x, p.y, p.z); if (s >= 0 && S.air > .05) { bladeN(p, _zbN); p.addScaledVector(skGrad(p.x, p.y, p.z), -s - .001);
     const v0 = v.length(), into = Math.max(0, -v.dot(_zbN)); v.addScaledVector(_zbN, into); const v1 = v.length(), graze = Math.max(0, Math.min(1, 1 - into / Math.max(v0, 1e-3)));
     if (v1 > 1e-3) v.multiplyScalar(1 + (v0 / v1 - 1) * .85 * graze * graze);
     if (_zbN.y < -.3 && v.length() < ARNCEIL.minV) { v.addScaledVector(_zbN, 1.5); return; }   /* (1647) the CEILING: too slow to stick = a bounce off it, she stays in the air */
@@ -465,7 +478,8 @@ function skLiftLearn(dt) { const P = player, S = P.sk; if (!SKLF.on || SKLF.fix[
   const ok = !!(S && S.gnd && P.skIdle && SKST.k > .99 && SKFD.k >= 1 && !selecting && Math.hypot(S.v.x, S.v.z) < .3); if (!ok) { A.calm = 0; A.t = 0; A.sum = 0; A.n = 0; return; }   /* (1718) only a SETTLED idle: the spawn / landing settle read 6-7 cm deep */
   if ((A.calm += dt) < SKLF.settle) return; const lo = skWheelLow(); if (lo == null) return; const fl = floorBelow(P.pos.x, P.pos.z, P.pos.y + 1); A.t += dt; A.sum += lo - fl; A.n++;
   if (A.t >= SKLF.span && A.n >= 5) { SKLF.fix[charId] = Math.max(-.06, Math.min(.06, SKLF.over - A.sum / A.n)); SKLF.dbg[charId] = { was: +(A.sum / A.n * 100).toFixed(2), fix: +(SKLF.fix[charId] * 100).toFixed(2) }; } }
-function skateFeet(dt) { const arn = typeof ARN !== 'undefined' && ARN && ARN.on, want = arn ? !!(BLADES.want && ARN.built) : cskOn(), show = !!(model && !selecting);   /* (1744) + the city skates (CSK) */   /* (1657) the folded plate is part of her boots in the arena (sheet B, left) */
+function skateFeet(dt) { if (!skArena() && typeof cskFull === 'function' && (cskFull() || BOOST2.on)) { try { bladesTick(dt); } catch (e) {} }   /* (1765) the boost meter / FX / voice in the city (the arena ticks it in arnTick) */
+  const arn = typeof ARN !== 'undefined' && ARN && ARN.on, want = arn ? !!(BLADES.want && ARN.built) : cskOn(), show = !!(model && !selecting);   /* (1744) + the city skates (CSK) */   /* (1657) the folded plate is part of her boots in the arena (sheet B, left) */
   const all = () => [SKFD.plate, SKFD.truck, SKFD.hub, SKFD.rim, SKFD.noz, SKFD.ring];
   /* THE FOLD-OUT (.35 s each way): the plate unlatches (a click), the trucks swing down from the toe + the heel, the wheels turn into line, spin up, touch (a puff + sparks) */
   const k0 = SKFD.k; SKFD.k = Math.max(0, Math.min(1, SKFD.k + (want ? 1 : -1) * dt / BLADES.foldT));
@@ -758,9 +772,13 @@ setTimeout(() => { if (window.JAX && window.JAX.blades) window.JAX.blades.FLIPLO
    toggles CSK.on. The game's own on-foot movement + collision stay (ground, ramps, kerbs, buildings, its jumps / flips / dodges / guns / melee / grenades); on the
    ground the velocity becomes a skate's -- a higher top speed, gentle push acceleration, a long coast, a softer grip (turns carve) -- the skate units fold out on her
    feet (the same SKFD + lift), and the skate clips play from skBrain through a small state (P.skc). A vehicle takes them off. Perf SKATES IN GAME: ON / OFF */
+var CSKM = { mode: (() => { try { return localStorage.getItem('jax.cskfull') || 'FULL'; } catch (e) { return 'FULL'; } })() };
+function cskFull() { return CSKM.mode === 'FULL' && cskOn(); }
 var CSK = { inGame: (() => { try { return localStorage.getItem('jax.skingame') !== 'OFF'; } catch (e) { return true; } })(), on: false, max: 13, acc: 9, coast: 1.1, grip: 3.2, brake: 14 };
 function cskOn() { if (!CSK.on || !CSK.inGame || (typeof ARN !== 'undefined' && ARN && ARN.on)) return false; if ((typeof BIKE !== 'undefined' && BIKE.ride) || (typeof JETV !== 'undefined' && JETV.ride)) { CSK.on = false; return false; } return true; }
 function cskState(P, wish) { const S = P.skc || (P.skc = { gnd: true, stance: 1, thumbGo: false, drive: 0, strafe: false, side: false, tuck: false, landHard: 0 }); const m = Math.min(1, wish.length()); S.gnd = !!P.grounded; S.thumbGo = m > .1; S.drive += ((m > .1 ? m : 0) - S.drive) * Math.min(1, dt3(8)); return S; }
 function dt3(k) { return k / 60; }
 setTimeout(() => { if (window.JAX) { window.JAX.csk = CSK; window.JAX.cskK = () => SKFD.k; } if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'SKATES IN GAME: ' + (CSK.inGame ? 'ON (the skates button on the HUD everywhere)' : 'OFF (arena only)'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); CSK.inGame = !CSK.inGame; if (!CSK.inGame) CSK.on = false; try { localStorage.setItem('jax.skingame', CSK.inGame ? 'ON' : 'OFF'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
+setTimeout(() => { if (window.JAX) { window.JAX.cskm = CSKM; window.JAX.bladesK = { BLADES, BOOST2, P: () => player.sk, SKTS: () => SKTS, SKCR: () => SKCR }; } if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'CITY SKATES: ' + (CSKM.mode === 'FULL' ? 'FULL (the arena blade kit: flips, dodges, boost, T-stop ...)' : 'BASIC (1762: on-foot movement, skate speed)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); CSKM.mode = CSKM.mode === 'FULL' ? 'BASIC' : 'FULL'; if (player.sk && CSKM.mode !== 'FULL') bladeOff(player); try { localStorage.setItem('jax.cskfull', CSKM.mode); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
