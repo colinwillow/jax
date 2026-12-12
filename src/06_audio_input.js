@@ -1017,9 +1017,28 @@ function gbTarget(G, dt = 0) { if (G.sling) { /* (12d) a sling pull stays a slin
   const fx = Math.sin(camYaw), fz = Math.cos(camYaw), x = P.pos.x + fx * GREN.d, z = P.pos.z + fz * GREN.d, T = TPS.tgt || (TPS.tgt = new THREE.Vector3());
   T.set(x, groundUnder(x, z, P.pos.y + 6), z); return T; }
 // readInput's tail: while the stick is out she aims (strafes) down the camera, the stick's sideways turns it, never fires
+// GRENADE TURN (his, Dec 12: "while aiming you can't turn -- a range where you aim it like Angry Birds left and right, but far enough left or right she
+// literally rotates, the camera rotates"). The 1121 edge turn was there but out of reach on a phone: it began at 0.65 x the pull range (~139 px) sideways,
+// while the grenade button sits ~70 px from the right edge (a pull RIGHT could never turn) and the left took a long reach + was slow. Now the sideways offset is
+// measured against the reach the thumb REALLY has on that side (to the screen edge, GTURN.margin px in, at most the pull range): inside GTURN.band of it = the
+// Angry-Birds aim as before; past it the camera (and she, facing the throw) YAWS at a rate eased in from 0 at the band edge (^GTURN.curve) up to GTURN.max deg/s
+// at the screen edge -- one continuous control, no snap; the arc keeps updating as it turns (gbTarget reads camYaw). Pulled left = thrown right = the view
+// swings right (as 1121). GAMEPAD (RB charge): the right stick's x inside the band aims the throw up to GTURN.padAng deg off the camera (the pull's power kept),
+// past it the same eased turn. Perf: GRENADE TURN EDGE / OFF, GRENADE TURN BAND, GRENADE TURN MAX. Debug: JAX.gturn.
+const GTURN = { on: (() => { try { return localStorage.getItem('jax.gturn') !== 'OFF'; } catch (e) { return true; } })(), band: .55, max: 180, curve: 1.6, margin: 14, padAng: 35, last: 0 };
+try { const o = JSON.parse(localStorage.getItem('jax.gturnv') || 'null'); if (o) { if (o.band >= .2 && o.band <= .9) GTURN.band = +o.band; if (o.max >= 45 && o.max <= 360) GTURN.max = +o.max; } } catch (e) {}
+function gtRate(a) { const E = GTURN.band; return a <= E ? 0 : Math.pow(Math.min(1, (a - E) / (1 - E)), GTURN.curve) * GTURN.max * Math.PI / 180; }   /* rad/s */
+function gtReach(G, side) { const R = typeof ssRange === 'function' ? ssRange() : GBTN.R, room = side < 0 ? G.cx - GTURN.margin : innerWidth - G.cx - GTURN.margin; return clamp(Math.min(R, room), 40, R); }
+function gtTurn(G) { let r; if (G.pad) { const x = G.padRx || 0; r = Math.sign(x) * gtRate(Math.abs(x)); }   /* the stick right = the view right */
+  else { const side = G.kx < 0 ? -1 : 1; r = -side * gtRate(Math.min(1, Math.abs(G.kx) / gtReach(G, side))); }   /* pulled left = thrown right = the view right */
+  GTURN.last = r; return r / CTRL.rate; }   /* input.turn: x CTRL.rate in the camera code (10) */
+setTimeout(() => { if (window.JAX) window.JAX.gturn = GTURN; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'GRENADE TURN: ' + (GTURN.on ? 'EDGE (aim inside the band, past it the camera turns, up to ' + GTURN.max + '°/s)' : 'OFF (no turn while aiming)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); GTURN.on = !GTURN.on; try { localStorage.setItem('jax.gturn', GTURN.on ? 'EDGE' : 'OFF'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b);
+  const sv = () => { try { localStorage.setItem('jax.gturnv', JSON.stringify({ band: GTURN.band, max: GTURN.max })); } catch (e) {} l(); };
+  if (typeof perfStep === 'function') { perfStep('GRENADE TURN BAND (x the thumb reach)', () => GTURN.band, x => { GTURN.band = x; sv(); }, .05, .2, .9, x => x.toFixed(2)); perfStep('GRENADE TURN MAX', () => GTURN.max, x => { GTURN.max = x; sv(); }, 15, 45, 360, x => x + '°/s'); } }, 0);
 function gbAimInput() { if (!gb || !gb.stick) return; input.firing = false; input.aiming = true; input.aim.set(0, 1);
   if (gb.sling) { const l = Math.hypot(gb.kx, gb.ky); if (l > 4) input.aim.set(-gb.kx / l, gb.ky / l); { const a = typeof SLSHOT !== 'undefined' ? SLSHOT.turn : 0, c = Math.cos(a), s = Math.sin(a), x = input.aim.x, y = input.aim.y; input.aim.set(x * c - y * s, x * s + y * c); } /* (12d) she stands a little SIDE-ON to the pull, so the band reads past her from the chase camera */ input.turn = 0;
-    if (typeof SLSHOT !== 'undefined' && SLSHOT.edgeOn) { const sx = gb.kx / ssRange(), a = Math.abs(sx), E = SLSHOT.edge; if (a > E) input.turn = -Math.sign(sx) * Math.min(1, Math.pow((a - E) / (1 - E), CTRL.curve) * SLSHOT.edgeK); } /* (1121, his: 'you need to be able to turn the camera when you get to the edges') a pull past the side EDGE turns the view toward the THROW (pulled left = thrown right = the view swings right), faster further out; the arc follows, so the aim sweeps all the way round */ gbTarget(gb, player.dtLast || .016); return; } /* she faces the throw; no camera turn */
+    if (GTURN.on) input.turn = gtTurn(gb); /* (Dec 12) GRENADE TURN: EDGE -- the band, then the eased turn (gtTurn) */ /* (1121, his: 'you need to be able to turn the camera when you get to the edges') a pull past the side EDGE turns the view toward the THROW (pulled left = thrown right = the view swings right), faster further out; the arc follows, so the aim sweeps all the way round */ gbTarget(gb, player.dtLast || .016); return; } /* she faces the throw; no camera turn */
   const h = clamp(gb.kx / GBTN.R, -1, 1), a = Math.abs(h); input.turn = a > GREN.turnDead ? Math.sign(h) * Math.pow((a - GREN.turnDead) / (1 - GREN.turnDead), CTRL.curve) : 0;
   gbTarget(gb, player.dtLast || .016); }
 setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) return; // perf panel: GREN MIN / MAX (remembered: jax.gren)
@@ -1368,7 +1387,7 @@ function gpRB(g) { const now = performance.now();
   if (g.hit(5)) { GP.rbT = now; QN.held = true; GP.qn = true; return; }
   if (GP.rbT && g.held(5)) { const h = (now - GP.rbT) / 1000; if (h >= GPRB.tap && !GP.rbSling && player.grounded && typeof gb !== 'undefined' && !gb && typeof ssRange === 'function') {
       gb = { id: 'pad', pad: true, t0: now, cx: 0, cy: 0, kx: 0, ky: 0, stick: true, out: true, sling: true, decided: true }; GP.rbSling = true; GREN.d = GREN.min; }
-    if (GP.rbSling && gb && gb.pad) { const k = clamp((h - GPRB.tap) / GPRB.full, 0, 1); gb.ky = Math.max(16, k * ssRange()); gb.kx = 0; QN.held = true; GP.rbK = k; } return; }
+    if (GP.rbSling && gb && gb.pad) { const k = clamp((h - GPRB.tap) / GPRB.full, 0, 1), L = Math.max(16, k * ssRange()), rx = g.rx || 0, ph = (GTURN.on ? clamp(rx / GTURN.band, -1, 1) : 0) * GTURN.padAng * Math.PI / 180; gb.padRx = rx; gb.kx = -Math.sin(ph) * L; gb.ky = Math.cos(ph) * L; QN.held = true; GP.rbK = k; } /* (GRENADE TURN) the stick's x inside the band aims the throw off the camera, the power kept */ return; }
   if (GP.rbT && !g.held(5)) { GP.rbT = 0; GP.qn = false; if (GP.rbSling) { GP.rbSling = false; const G = gb; if (G && G.pad) { gb = null; QN.held = false; const ok = typeof slingRelease === 'function' && slingRelease(G); GP.rbVia = ok ? 'sling' : 'quick'; if (!ok) { gbTarget(G); quickNade(); } GP.rbThrows = (GP.rbThrows || 0) + 1; GP.rbPend = player.nadePend ? +Math.hypot(player.nadePend.x - player.pos.x, player.nadePend.z - player.pos.z).toFixed(1) : null; GP.rbD = +GREN.d.toFixed(1); } return; }
     if (QN.held && !QN.key) { QN.held = false; quickNade(); } } }
 function gpXMelee(g) { const now = performance.now(); if (g.hit(2)) GP.xT = now;
