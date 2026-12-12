@@ -99,7 +99,7 @@ function bladeStep(P, dt, wish0) { if (!bladesOn() || P !== player) { if (P.sk) 
     v.addScaledVector(d, B.dodgeV); v.y = Math.max(v.y, B.dodgeUp); S.djT = B.dodgeDur; S.djRate = B.dodgeDur; S.dodgeN = (S.dodgeN || 0) + 1;
     const F = _zbF.set(0, 0, 1).applyQuaternion(S.bq), R = _zbR.set(-1, 0, 0).applyQuaternion(S.bq), f = d.dot(F), r = d.dot(R); S.djAx = (S.djAx || new THREE.Vector3()).set(f, 0, r).normalize(); if (S.djAx.lengthSq() < .5) S.djAx.set(1, 0, 0);
     input.roll = false; input.rollQ = 0; try { dodgeFx('flip', d.clone()); } catch (e) {} }
-  if (S.gnd) { S.dj = false; S.djLoop = false; } else if (P.jumps >= 2 && !S.dj) { S.dj = true; v.y = Math.max(v.y, B.djV); S.djT = B.djDur; S.djRate = B.djDur; S.djLoop = true; S.bqG = S.bqG && !S.bq;
+  if (S.gnd) { S.dj = false; S.djLoop = false; S.djPh = null; } else if (P.jumps >= 2 && !S.dj) { S.dj = true; v.y = Math.max(v.y, B.djV); S.djT = B.djDur; S.djRate = B.djDur; S.djLoop = true; S.djPh = null; S.bqG = S.bqG && !S.bq;
     const F = _zbF.set(0, 0, 1), R = _zbR.set(-1, 0, 0); if (S.bq) { F.applyQuaternion(S.bq); R.applyQuaternion(S.bq); } const f = _zbStk.dot(F), r = _zbStk.dot(R);
     S.djAx = (S.djAx || new THREE.Vector3()); if (Math.hypot(f, r) < .2) S.djAx.set(1, 0, 0); else S.djAx.set(f, 0, r).normalize(); }   /* (local: +X = nose down = a front flip; +Z = a side roll) */
   if (P.aflip) P.aflip = null;
@@ -247,19 +247,28 @@ function bladeAir(P, S, dt, wish, mag) { const B = BLADES, p = P.pos, v = S.v; S
     { /* (1719) the surface she will LAND on: a short ballistic sweep (her velocity + gravity, B.sweepT s) -- the first point inside the arena's surface gives the
          contact's normal; none ahead = the old nearest-surface rule (a stall beside a wall, falling down it, now finds the WALL, not world up) */
       let g = null, hitT = -1; if (B.sweep) { const st = .05; for (let t = st; t <= B.sweepT + 1e-6; t += st) { const x = p.x + v.x * t, y = p.y + v.y * t - .5 * B.g * t * t, z = p.z + v.z * t; if (arnSDF(x, y, z) >= 0) { g = arnGrad(x, y, z); hitT = t; break; } } }
-      if (g) { S.landK = hitT < B.uprightT + .05 ? 1 : 0; S.landN = (S.landN || new THREE.Vector3()).copy(g).negate(); } else {
+      S.landT = hitT > 0 ? hitT : 9; if (g) { S.landK = hitT < B.uprightT + .05 ? 1 : 0; S.landN = (S.landN || new THREE.Vector3()).copy(g).negate(); } else {
       const sd = -arnSDF(p.x, p.y, p.z); g = arnGrad(p.x, p.y, p.z); const ap = v.dot(g); S.landK = sd < B.uprightD && ap > .1 && sd / ap < B.uprightT ? 1 : 0; }   /* (time-gated: from a 20 m fall at 25 m/s, a 2 m gate left .08 s to come upright) */
-      if (S.landK) { _zbU.copy(g).negate(); _zbF.set(0, 0, 1).applyQuaternion(S.bq).addScaledVector(_zbU, -_zbF.dot(_zbU)); if (_zbF.lengthSq() < 1e-3) _zbF.copy(v).addScaledVector(_zbU, -v.dot(_zbU)); if (_zbF.lengthSq() < 1e-6) _zbF.set(0, 0, 1);
+      if (S.landK && !(S.djLoop && FLIPLOOP.mode === 'LAND')) { _zbU.copy(g).negate(); _zbF.set(0, 0, 1).applyQuaternion(S.bq).addScaledVector(_zbU, -_zbF.dot(_zbU)); if (_zbF.lengthSq() < 1e-3) _zbF.copy(v).addScaledVector(_zbU, -v.dot(_zbU)); if (_zbF.lengthSq() < 1e-6) _zbF.set(0, 0, 1);
         _zbF.normalize(); _zbR.crossVectors(_zbU, _zbF); _zbQ2.setFromRotationMatrix(_zbM2.makeBasis(_zbR, _zbU, _zbF)); S.bq.slerp(_zbQ2, 1 - Math.exp(-B.uprightRate * dt)); } }
     /* (Colin on 1637: "the tuck shouldn't be automatic -- it comes from the DOUBLE JUMP like it used to") the 2nd jump = a TUCKED FLIP toward the stick (front when neutral,
        one turn over djDur) on top of the stick's own rotation; perf BLADES AIR TUCK: DOUBLE JUMP (default) / ANY ROTATION (1634) / OFF */
     /* (1719, Colin: after a double jump "she USED to keep flipping until she landed") the DOUBLE-JUMP flip LOOPS (S.djLoop) at its own rate until the near-landing gate
        (S.landK) takes over and eases her upright onto the surface; a dodge flip stays one turn */
-    if (S.djLoop && S.djT > 0 && !S.landK && S.djT < dt * 1.5) S.djT += B.djDur;
-    if (S.djLoop && S.landK) { S.djLoop = false; S.djT = 0; }
+    /* (1742, Colin: still "one flip and a stop") FLIP LOOP: UNTIL LAND -- a phase controller (S.djPh, 0..2pi of the current turn): full rate until the landing is near (S.landT,
+       the ballistic sweep's time to contact), then the turn ends upright AT touchdown: past half -> on forward (rate = what is left / the time left), under half -> eased back
+       to the upright behind; the rate glides (S.djW), never a snap. A SHOT (firing / the fire cooldown) finishes the current turn forward fast, then the loop ends (no new flips) */
+    if (S.djLoop && FLIPLOOP.mode === 'LAND') { const T = 2 * Math.PI, w0 = T / B.djDur; if (S.djPh == null) { S.djPh = 0; S.djW = w0; S.djTurns = 0; S.djFin = false; } S.djT = 0;
+      if (input.firing || P.fireCd > -.3) S.djFin = true; const rem = T - S.djPh, tL = Math.max(dt, S.landT ?? 9); let want = w0, done = false;
+      if (S.djFin) want = Math.max(w0 * 1.8, 18); else if (tL < Math.max(.45, (S.djPh >= Math.PI ? rem : S.djPh) / w0 + .1)) want = S.djPh >= Math.PI ? Math.min(w0 * 2.6, Math.max(w0 * .5, rem / tL)) : -Math.min(w0 * 1.6, S.djPh / tL);
+      S.djW += (want - S.djW) * Math.min(1, 24 * dt); let step = S.djW * dt;
+      if (step > 0 && step >= rem && (S.djFin || tL < .45)) { step = rem; done = true; } if (step < 0 && -step >= S.djPh) { step = -S.djPh; done = true; }
+      S.bq.multiply(_zbQ.setFromAxisAngle(S.djAx, step)); S.djTurns += step / T; S.djPh = ((S.djPh + step) % T + T) % T; if (done) { S.djLoop = false; S.djPh = null; } }
+    else if (S.djLoop && S.djT > 0 && !S.landK && S.djT < dt * 1.5 && FLIPLOOP.mode === 'LAND') S.djT += B.djDur;
+    if (S.djLoop && S.landK && FLIPLOOP.mode !== 'LAND') { S.djLoop = false; S.djT = 0; }
     if (S.djT > 0) { const st = Math.min(S.djT, dt), D = S.djRate || B.djDur; S.djT -= dt; S.bq.multiply(_zbQ.setFromAxisAngle(S.djAx, 2 * Math.PI * st / D)); if (S.djT <= 0) { S.djRate = 0; S.djLoop = false; } }
-    S.crouch = !S.landK && B.airTuck === 'ROT' && !(S.djT > 0) && Math.hypot(sx, sy) > B.tuckAt;   /* (1683, Colin: "the AIR CROUCH ... whenever she's airborne and rotating") the procedural RL crouch (skCrouch), the in_air clip under it */
-    S.tuck = !S.landK && (B.airTuck === 'ROT' ? S.djT > 0 : B.airTuck === 'ANY' ? Math.hypot(sx, sy) > B.tuckAt : B.airTuck === 'DJ' ? S.djT > 0 : false);   /* (Colin, after 1630: "anytime he's rotating ... he should be in a tuck") ANY air rotation input (spin, flip or both) = the tuck; the thumb off = open */   /* (Colin on 1628: "the minute you push up or down she goes into a TUCK ... a roll instead of a full-body flip") the flip input held = knees in (skBrain); open on release / near landing. Spin alone: no tuck */
+    S.crouch = !S.landK && B.airTuck === 'ROT' && !(S.djT > 0 || S.djLoop) && Math.hypot(sx, sy) > B.tuckAt;   /* (1683, Colin: "the AIR CROUCH ... whenever she's airborne and rotating") the procedural RL crouch (skCrouch), the in_air clip under it */
+    S.tuck = !S.landK && (B.airTuck === 'ROT' ? (S.djT > 0 || !!S.djLoop) : B.airTuck === 'ANY' ? Math.hypot(sx, sy) > B.tuckAt : B.airTuck === 'DJ' ? (S.djT > 0 || !!S.djLoop) : false);   /* (Colin, after 1630: "anytime he's rotating ... he should be in a tuck") ANY air rotation input (spin, flip or both) = the tuck; the thumb off = open */   /* (Colin on 1628: "the minute you push up or down she goes into a TUCK ... a roll instead of a full-body flip") the flip input held = knees in (skBrain); open on release / near landing. Spin alone: no tuck */
     S.bq.normalize(); S.H.set(0, 0, 1).applyQuaternion(S.bq); }
   else { S.tuck = false; S.crouch = false;
   if (S.vertTurn > 0) S.bq = null;
@@ -724,3 +733,7 @@ arnLater(() => { if (typeof ARN === 'undefined' || !ARN.on || typeof perfRow !==
 var SKJN = { mode: (() => { try { return localStorage.getItem('jax.skjumpn') || 'NORMAL'; } catch (e) { return 'NORMAL'; } })() };
 arnLater(() => { if (typeof ARN === 'undefined' || !ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'JUMP OFF SURFACE: ' + (SKJN.mode === 'NORMAL' ? 'NORMAL (away from the wall / ceiling she rides)' : 'WORLD UP (old pop)'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SKJN.mode = SKJN.mode === 'NORMAL' ? 'UP' : 'NORMAL'; try { localStorage.setItem('jax.skjumpn', SKJN.mode); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
+var FLIPLOOP = { mode: (() => { try { return localStorage.getItem('jax.fliploop') || 'LAND'; } catch (e) { return 'LAND'; } })() };
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'FLIP LOOP: ' + (FLIPLOOP.mode === 'LAND' ? 'UNTIL LAND (the double-jump flip keeps going, lands upright; a shot finishes it)' : 'ONE'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FLIPLOOP.mode = FLIPLOOP.mode === 'LAND' ? 'ONE' : 'LAND'; try { localStorage.setItem('jax.fliploop', FLIPLOOP.mode); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
+setTimeout(() => { if (window.JAX && window.JAX.blades) window.JAX.blades.FLIPLOOP = FLIPLOOP; }, 60);
