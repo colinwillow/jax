@@ -1,0 +1,32 @@
+// CONSTRUCT frames, headless: node tools/conshot.mjs <outdir> <tag> [--views=eye,side,...] [--w=390 --h=844]
+// Boots ?sb=construct, waits for the hall, then for each view places her + the camera (render-hook pin) and saves a frame. Prints CON.stat().
+import { createRequire } from 'module';
+const { chromium } = createRequire(import.meta.url)('playwright');
+import { spawn } from 'child_process'; import path from 'path'; import fs from 'fs';
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const arg = (k, d) => { const a = process.argv.find(x => x.startsWith('--' + k + '=')); return a ? a.split('=')[1] : d; };
+const out = path.resolve(process.argv[2]), tag = process.argv[3] || 'x'; fs.mkdirSync(out, { recursive: true });
+const views = arg('views', 'eye,side,cube').split(',');
+const port = 9700 + Math.floor(Math.random() * 40), srv = spawn('python3', ['-m', 'http.server', String(port)], { cwd: root, stdio: 'ignore' });
+await new Promise(r => setTimeout(r, 800));
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const page = await browser.newPage({ viewport: { width: +arg('w', 390), height: +arg('h', 844) } });
+page.on('pageerror', e => console.log('pageerror:', e.message)); page.on('console', m => { if (m.type() === 'warning' && /con|cube|sigil/i.test(m.text())) console.log('warn:', m.text().slice(0, 200)); });
+await page.addInitScript(() => { try { localStorage.setItem('jax.alive', 'ok'); localStorage.setItem('jax.crashes', '0'); } catch (e) {} });
+await page.goto(`http://localhost:${port}/index.html?go=1&noacct&sb=construct&x=${Date.now()}`);
+await page.waitForFunction(() => window.JAX && window.JAX.construct && window.JAX.construct.CON.built && window.LOADDONE && !document.getElementById('load'), null, { timeout: 600000, polling: 500 });
+await page.waitForTimeout(5000);
+await page.evaluate(() => { const st = document.createElement('style'); st.textContent = 'body > *:not(canvas) { visibility: hidden !important; }'; document.head.appendChild(st); });
+const res = [];
+for (const v of views) {
+  const info = await page.evaluate(v => { const J = window.JAX, C = J.construct.CON, P = J.player, c = C.c, cam = J.camera;
+    // views: eye = her at the arrival spot looking at the centre; side = the centrepiece from 9 m at 1.6 m; cube = her walked into the nearest floating cube
+    if (v === 'eye') { P.pos.set(c.x, 0, c.z + 22 * C.s); P.yaw = Math.PI; }
+    if (v === 'side') { P.pos.set(c.x + 9, 0, c.z + 1); P.yaw = -Math.PI / 2; }
+    if (v === 'cube' && J.construct.cubeHit) { const r = J.construct.cubeHit(); return r; }
+    return { v, draws: J.renderer.info.render.calls, programs: J.renderer.info.programs.length }; }, v);
+  await page.waitForTimeout(v === 'cube' ? 250 : 2500);
+  const f = path.join(out, `con_${tag}_${v}.png`); await page.screenshot({ path: f }); res.push({ v, f, info });
+  if (v === 'cube') { await page.waitForTimeout(900); const f2 = path.join(out, `con_${tag}_cube_after.png`); await page.screenshot({ path: f2 }); res.push({ v: 'cube+0.9s', f: f2 }); } }
+console.log(JSON.stringify({ res, stat: await page.evaluate(() => { try { return window.JAX.construct.stat(); } catch (e) { return String(e); } }), programs: await page.evaluate(() => window.JAX.renderer.info.programs.length) }));
+await browser.close(); srv.kill();
