@@ -2715,7 +2715,7 @@ function selSpotBuild() { if (SELSPOT.q) return; const mat = new THREE.ShaderMat
     fragmentShader: 'uniform float uS; varying vec2 vU; void main() { float r = length(vU - .5) * 2.; float a = (1. - smoothstep(.15, 1., r)) * .16 * uS; gl_FragColor = vec4(vec3(.75, .95, 1.) * a, 1.); }' });
   SELSPOT.pool = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), pm); SELSPOT.pool.rotation.x = -Math.PI / 2; SELSPOT.pool.renderOrder = 901; SELSPOT.pool.frustumCulled = false; SELSPOT.pool.name = 'selSpotPool'; }
 const _sSpC = new THREE.Vector3(), _sSpD = new THREE.Vector3(), _sSpF = new THREE.Vector3();
-function selSpotTick() { const want = SELSPOT.on && selecting && !!model && model.visible && model.parent === stage;
+function selSpotTick() { let root = model; while (root && root.parent) root = root.parent; const want = SELSPOT.on && selecting && !!model && model.visible && root === stage; /* she may sit in a holder */
   if (!want) { if (SELSPOT.q && SELSPOT.q.parent) { SELSPOT.q.parent.remove(SELSPOT.q); SELSPOT.pool.parent && SELSPOT.pool.parent.remove(SELSPOT.pool); } return; }
   selSpotBuild(); if (SELSPOT.q.parent !== stage) { stage.add(SELSPOT.q); stage.add(SELSPOT.pool); }
   const now = performance.now(); if (now - SELSPOT.bt > 400) { SELSPOT.bt = now; SELSPOT.box.setFromObject(model); } const B = SELSPOT.box; if (B.isEmpty()) return;
