@@ -233,15 +233,17 @@ function conGateBuild(G, mat0) { const c = CON.c, s = CON.s, gz = -CONGATE.r * s
       conBlk(D, { x: 0, z: 0, ry: 0 }, .9, .55, .6, x, y, 0, CONC.purple3, { rz: a - Math.PI / 2, ch: .05 }); if (i % 2 === 0) conGlow(D, { x: 0, z: 0, ry: 0 }, .3, .14, .05, (ri - .35) * Math.cos(a), (ri - .35) * Math.sin(a), .32, CY, 1.4, { rz: a - Math.PI / 2 }); }
     const dm = new THREE.Mesh(conMerge(D), gm); dm.position.set(F.x, Cy, F.z + .05); dm.frustumCulled = false; G.add(dm); CON.dial = dm; }
   // the MEMBRANE: a disc in the ring (below the plinth top it is cut), the armed destination's colour, ripples + a rim; opens with a burst
-  { const g = new THREE.CircleGeometry(ri - .62, 64); g.translate(F.x, Cy, F.z); const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { uT: CONU.uT, uO: { value: 0 }, uCol: { value: new THREE.Color() }, uC: { value: new THREE.Vector3(F.x, Cy, F.z) }, uR: { value: ri - .62 }, uDis: CONU.uDis, uPh: { value: ph } },
+  { const g = new THREE.CircleGeometry(ri - .62, 64); g.translate(F.x, Cy, F.z); const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { uT: CONU.uT, uO: { value: 0 }, uCol: { value: new THREE.Color() }, uC: { value: new THREE.Vector3(F.x, Cy, F.z) }, uR: { value: ri - .62 }, uDis: CONU.uDis, uPh: { value: ph }, uHit: { value: new THREE.Vector4(0, 0, 0, -99) }, uNear: { value: new THREE.Vector4(0, 0, 0, 0) } },
       transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
-      vertexShader: 'varying vec3 vW; void main() { vW = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-      fragmentShader: `uniform float uT, uO, uR, uPh; uniform vec3 uCol, uC; uniform vec4 uDis; varying vec3 vW;
+      vertexShader: `uniform vec4 uNear; uniform float uT; varying vec3 vW; void main() { vec3 p = position; float d = distance(p.xy, uNear.xy); p.z += uNear.w * exp(-d * d * .18) * (.6 + .4 * sin(uT * 6. - d * 3.));   /* it bulges toward her as she nears */
+        vW = p; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }`,
+      fragmentShader: `uniform float uT, uO, uR, uPh; uniform vec3 uCol, uC; uniform vec4 uDis, uHit; varying vec3 vW;
         void main() { if (vW.y < uPh + .01) discard; if (uDis.w > 0. && distance(vW, uDis.xyz) < uDis.w) discard;
           vec2 p = vec2(vW.x - uC.x, vW.y - uC.y); float r = length(p) / uR, a = atan(p.y, p.x);
           float w = sin(r * 26. - uT * 3.2 + sin(a * 5. + uT) * .6) * .5 + .5, w2 = sin(r * 11. + uT * 1.7 + a * 3.) * .5 + .5;
           float open = smoothstep(0., 1., uO * 1.25 - r * .25);   /* the opening runs out from the centre */
-          vec3 c = uCol * (.45 + .35 * w + .2 * w2) + vec3(.85, .95, 1.) * pow(w * w2, 6.) * .5 + uCol * smoothstep(.82, 1., r) * 1.2;
+          float ht = uT - uHit.w, hd = distance(vW.xy, uHit.xy), hr = exp(-pow((hd - ht * 7.) * 2.2, 2.)) * exp(-ht * 1.4) * step(0., ht);   /* rings spreading from where she touched it */
+          vec3 c = uCol * (.45 + .35 * w + .2 * w2 + hr * 1.6) + vec3(.85, .95, 1.) * (pow(w * w2, 6.) * .5 + hr * .8) + uCol * smoothstep(.82, 1., r) * 1.2;
           gl_FragColor = vec4(c, open * (.72 + .2 * w)); }` }));
     m.renderOrder = 5; m.visible = false; G.add(m); CON.memb = m; }
   CON.gateF = F; CON.gateC = new THREE.Vector3(F.x, Cy, F.z); CON.prevGz = undefined; }
@@ -307,7 +309,8 @@ function conPadTick(dt) { const P = player;
   const M = CON.memb; M.visible = G.open > .01; if (D) M.material.uniforms.uCol.value.setHex(D.col).convertSRGBToLinear(); M.material.uniforms.uO.value = G.open;
   // her through the open membrane (the gate's plane, from the hall side, inside the ring)
   const lz = P.pos.z - CON.gateF.z, lx = P.pos.x - CON.gateF.x, ly = P.pos.y + .9 - CONGATE.cy, pz = CON.prevGz; CON.prevGz = lz;
-  if (D && G.open > .6 && pz !== undefined && pz > 0 && lz <= 0 && Math.hypot(lx, ly) < CONGATE.ri - .7) conGo(D, CON.gateC); }
+  M.material.uniforms.uNear.value.set(lx + CON.gateF.x, P.pos.y + .9, 0, D && G.open > .3 ? Math.max(0, Math.min(1, (4 - lz) / 4)) * .7 * (lz > 0 ? 1 : 0) : 0);   /* the bulge toward her */
+  if (D && G.open > .6 && pz !== undefined && pz > 0 && lz <= 0 && Math.hypot(lx, ly) < CONGATE.ri - .7) { conWarpStart(_cV.set(P.pos.x, P.pos.y + .9, CON.gateF.z)); conGo(D, CON.gateC); } }
 function conArm(id) { if (CON.arm === id) return; CON.arm = id; if (CON.gateGo) { CON.gateGo.lock = 0; } try { sfxSet('imp_metal', .45, 1.5, 1.7); sfxSet('whoosh', .2, 1.6, 1.8); } catch (e) {}
   const p = CON.pads.find(q => q.D.id === id); if (p && !p.warm) conPrewarm(p); if (p) { CONP.look = p; CONP.lookT = 1.6; CONP.talk = Math.max(CONP.talk, .9); } }
 // PRE-WARM (on the step, not on the gate): the place's programs compiled + its data uploaded while she walks to the gate -- a few objects a frame
@@ -526,7 +529,7 @@ function conLight() { if (!CON.on || !CON.built || selecting || CON.st === 'gone
      the whole world (only she + the fx pass showed). A pass that nulled the background keeps it null; null is never kept as the sky to restore. */
   const bgPass = scene.background !== null;
   if (bgPass && scene.background !== CON.bg) CON.bg0 = scene.background; if (CON.env && scene.environment && scene.environment !== CON.env) CON.env0 = scene.environment;   /* the sky's own, kept for the way out */
-  if (CON.st === 'build') { conBuildLight(); return; }
+  conWarpRender(); if (CON.st === 'build') { conBuildLight(); return; }
   if (CON.camOv) { const o = CON.camOv; camera.position.set(CON.c.x + o[0], o[1], CON.c.z + o[2]); camera.lookAt(CON.c.x + o[3], o[4], CON.c.z + o[5]); if (o[6]) { camera.fov = o[6]; camera.updateProjectionMatrix(); } camera.updateMatrixWorld(); }   /* the DEBUG photo cam (JAX.construct.cam) */ if (!CON.hide || CON.hideN !== scene.children.length) { CON.hide = conHideList(); CON.hideN = scene.children.length; } for (const o of CON.hide) { if (!CON.hidVis.has(o)) CON.hidVis.set(o, o.visible); o.visible = false; }
   hemi.color.setHex(0xffffff); hemi.groundColor.setHex(0xd6cfe4); hemi.intensity = 1.55; sun.color.setHex(0xfff5ec); sun.intensity = 1.7; fill.color.setHex(0xe8ecff); fill.intensity = .45;
   if (bgPass) scene.background = CON.bg; if (CON.env) { scene.environment = CON.env; scene.environmentIntensity = .85; } scene.fog.color.copy(CON.bg);
@@ -595,6 +598,34 @@ function conGoTick(dt) { const G = CON.go; G.t += dt;
   if (CON.st === 'build') { const k = Math.min(1, G.t / CONGO.build); CON.buildR = CONGO.r0 + (CONGO.r1 - CONGO.r0) * (1 - Math.pow(1 - k, 2));
     if (G.t >= CONGO.build + .4) { if (CON.dome) CON.dome.visible = false; CON.st = 'gone'; const el = document.getElementById('sblabel'); if (el) { if (G.D.id === 'arena') el.innerHTML = '<i>SANDBOX</i>BALL ARENA'; else el.style.display = 'none'; } } } }
 // the build-up's light: the city's own (this frame's time of day) blended in from the Construct's white as the front recedes
+// ---- THE WARP (Colin on 1679: "walking through needs a real WARP -- a particle tunnel / stretched light streaks / a ripple-membrane distortion around her as she
+// crosses, a whoosh, a brief FOV push"). On the crossing: a TUNNEL of stretched light streaks rushing past the camera (one draw, camera-locked, ~1.4 s), the
+// screen RIPPLE (the post pass's ring, look.js uWp: two rings from the centre), an FOV PUSH (+26 deg, held through the dissolve, eased back), rings spreading through the MEMBRANE from
+// where she touched it, and a layered whoosh + riser. The membrane also bulges + ripples toward her as she walks up to it.
+const CONW = { t: -1, dur: 1.9, hold: 1.0, fov0: 0, n: 420 };
+function conWarpMake() { if (CONW.mesh) return CONW.mesh; const N = CONW.n, P = new Float32Array(N * 18), A = new Float32Array(N * 6 * 3), rng = conRng(17);
+  for (let i = 0; i < N; i++) { const th = rng() * Math.PI * 2, r = 1.4 + rng() * 5.5, z0 = -rng() * 70, len = 3 + rng() * 8, w = .05 + rng() * .1, tx = -Math.sin(th), ty = Math.cos(th), cx = r * Math.cos(th), cy = r * Math.sin(th);
+    const v = [[cx - tx * w, cy - ty * w, 0], [cx + tx * w, cy + ty * w, 0], [cx + tx * w, cy + ty * w, -len], [cx - tx * w, cy - ty * w, 0], [cx + tx * w, cy + ty * w, -len], [cx - tx * w, cy - ty * w, -len]];
+    const col = rng() < .55 ? 0 : rng() < .6 ? 1 : 2;
+    v.forEach((q, k) => { P.set(q, i * 18 + k * 3); A.set([z0, col, k === 2 || k === 4 || k === 5 ? 1 : 0], i * 18 + k * 3); }); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('aW', new THREE.BufferAttribute(A, 3));
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 }, uK: { value: 0 } }, transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, fog: false, toneMapped: false,
+    vertexShader: `attribute vec3 aW; uniform float uT; varying float vC, vTail, vZ;
+      void main() { vec3 p = position; float z = mod(aW.x + uT * 85., 70.) - 70.; p.z += z; vC = aW.y; vTail = aW.z; vZ = z; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }`,
+    fragmentShader: `uniform float uK; varying float vC, vTail, vZ;
+      void main() { vec3 c = vC < .5 ? vec3(.02, .7, 1.) : vC < 1.5 ? vec3(1., .12, .75) : vec3(.35, .3, 1.);   /* saturated: on the white they must read */ float a = (1. - vTail * .85) * smoothstep(-70., -40., vZ) * (1. - smoothstep(-3., 0., vZ));
+        gl_FragColor = vec4(c, a * uK * .95); }` }));
+  m.frustumCulled = false; m.renderOrder = 9; m.visible = false; scene.add(m); CONW.mesh = m; return m; }
+function conWarpStart(hitPos) { CONW.t = 0; CONW.fov0 = camera.fov; conWarpMake();
+  try { KL.warp.set(.5, .5, 1.2, 0); } catch (e) {} try { sfxSet('whoosh', .7, .5, .6); sfxSet('whoosh', .35, 1.3, 1.5); } catch (e) {}
+  if (CON.memb && hitPos) { const U = CON.memb.material.uniforms; U.uHit.value.set(hitPos.x, hitPos.y, hitPos.z, CON.t); } }
+// at render (conLight): the tunnel rides the camera, the FOV push, the second ripple
+function conWarpRender() { if (CONW.t < 0) return; const t = CONW.t, M = CONW.mesh, e = t < .2 ? t / .2 : t < CONW.hold ? 1 : Math.max(0, 1 - (t - CONW.hold) / (CONW.dur - CONW.hold)), ee = e * e * (3 - 2 * e);
+  M.visible = t < CONW.dur; M.position.copy(camera.position); M.quaternion.copy(camera.quaternion); M.material.uniforms.uT.value = t; M.material.uniforms.uK.value = ee; M.updateMatrixWorld();
+  camera.fov = CONW.fov0 + 26 * ee; camera.updateProjectionMatrix();
+  if (t >= CONW.dur) { camera.fov = CONW.fov0; camera.updateProjectionMatrix(); CONW.t = -1; M.visible = false; } }
+function conWarpTick(dt) { if (CONW.t < 0) return; const t0 = CONW.t; CONW.t += dt;
+  if (t0 < .45 && CONW.t >= .45) { try { KL.warp.set(.5, .5, .9, 0); sfxSet('whoosh', .45, .8, .9); } catch (e) {} } }
 // THE SKY REVEAL (Colin on 1679: "the HDR background just POPPED in -- reveal it with a noise-dissolve emanating out from her"): a white dome round the camera
 // (the Construct's own white, drawn just after the sky layers and before the world, no depth) dissolves away in blocky noise cells, starting straight ahead of
 // her and spreading round, with a cyan edge, while the real sky + backdrops are already back behind it. One draw, only during the reveal.
@@ -620,7 +651,7 @@ function conBuildLight() { const k = Math.min(1, CON.go.t / CONGO.build), kl = _
     D.visible = u < .999; D.position.copy(camera.position); D.material.uniforms.uU.value = u; } }
 // ---- the tick (10): the build at the first play frame + her spawn, the ring, the cubes, the beam, the tank
 function conTick(dt) { if (!CON || !CON.on || selecting || !model || CON.st === 'gone') return;
-  if (CON.st === 'dissolve' || CON.st === 'build') { CON.t += dt; CONU.uT.value = CON.t; conGoTick(Math.min(dt, .1)); if (CON.st === 'build') return; }
+  if (CON.st === 'dissolve' || CON.st === 'build') { CON.t += dt; CONU.uT.value = CON.t; conWarpTick(Math.min(dt, .1)); conGoTick(Math.min(dt, .1)); if (CON.st === 'build') return; }
   if (!CON.built) { conBuild(); const P = player; P.pos.set(CON.c.x, 0, CON.c.z + 25 * CON.s); P.vel.set(0, 0, 0); camYaw = P.yaw = Math.PI; }
   CON.t += dt; CONU.uT.value = CON.t; const d = Math.min(dt, .1);
   if (CON.spin) { CON.ringA += CON.ringSpin * d; CON.ring.rotation.y = CON.ringA; if (CON.ringMir) CON.ringMir.rotation.y = CON.ringA; }
@@ -649,4 +680,4 @@ setTimeout(() => { if (!CON.on || typeof perfRow !== 'function') return; const s
   btn(() => 'CONSTRUCT EXPOSURE: x' + CON.exp.toFixed(2), () => { const L = [.85, 1, 1.15, 1.3]; CON.exp = L[(L.indexOf(CON.exp) + 1) % L.length] || 1; sv('jax.conExp', CON.exp); });
   btn(() => 'CONSTRUCT NEON: x' + (CONU.uGK.value / 4.6).toFixed(2), () => { const L = [.6, 1, 1.4]; const k = CONU.uGK.value / 4.6; CONU.uGK.value = 4.6 * (L[(L.findIndex(v => Math.abs(v - k) < .01) + 1) % 3]); });
   btn(() => 'CONSTRUCT HALL SIZE: ' + Math.round(CON.R * 2) + ' m (reloads)', () => { sv('jax.conBig', CON.R > 40 ? '0' : '1'); try { navGo(location.href); } catch (e) { location.reload(); } }); }, 0);
-setTimeout(() => { if (window.JAX) window.JAX.construct = { CON, stat: conStat, refl: conRefl, loose: () => CONL.list.map(L => ({ p: L.p.toArray().map(v => +v.toFixed(2)), h: L.h.toArray().map(v => +v.toFixed(2)), v: +L.v.length().toFixed(2) })), cells: () => CON.cellN, cellsLive: () => (CON.sids || []).reduce((n, sid) => n + ((structs.get(sid) || { size: 0 }).size), 0), boom: (x, y, z, R) => explode(new THREE.Vector3(CON.c.x + x, y, CON.c.z + z), R || 2.3), dbg: () => { const sc = CON.g.parent, gl = renderer.getContext(), pr = renderer.info.programs || []; return { fog: [sc.fog.near, sc.fog.far, sc.fog.color.getHexString()], exp: KL.exposure, bg: sc.background && (sc.background.isColor ? sc.background.getHexString() : 'tex'), env: !!sc.environment, lost: gl.isContextLost(), progs: pr.length, bad: pr.filter(q => q.diagnostics && !q.diagnostics.runnable).map(q => q.name + ':' + (q.diagnostics.fragmentShader.log || q.diagnostics.vertexShader.log || q.diagnostics.programLog).slice(0, 300)), blk: pr.filter(q => /construct/.test(q.cacheKey || '')).map(q => q.name + ' ' + (q.diagnostics ? 'diag' : 'ok')) }; }, call: () => CONP, go: id => conGo(CON_DEST.find(D => D.id === (id || 'story')), CON.gateC), arm: id => conArm(id), pads: () => CON.pads.map(p => ({ id: p.D.id, x: p.x - CON.c.x, z: p.z - CON.c.z, down: +p.down.toFixed(2), warm: p.warm && { done: p.warm.done, ms: Math.round(p.warm.ms), total: Math.round(p.warm.total || 0) } })), setYaw: y => { camYaw = y; }, cam: (...a) => { CON.camOv = a.length ? a : null; }, tp: (x, y, z, yaw) => { const P = player; P.pos.set(CON.c.x + x, y, CON.c.z + z); P.vel.set(0, 0, 0); if (yaw !== undefined) camYaw = P.yaw = yaw; } }; }, 0);
+setTimeout(() => { if (window.JAX) window.JAX.construct = { CON, stat: conStat, refl: conRefl, loose: () => CONL.list.map(L => ({ p: L.p.toArray().map(v => +v.toFixed(2)), h: L.h.toArray().map(v => +v.toFixed(2)), v: +L.v.length().toFixed(2) })), cells: () => CON.cellN, cellsLive: () => (CON.sids || []).reduce((n, sid) => n + ((structs.get(sid) || { size: 0 }).size), 0), boom: (x, y, z, R) => explode(new THREE.Vector3(CON.c.x + x, y, CON.c.z + z), R || 2.3), dbg: () => { const sc = CON.g.parent, gl = renderer.getContext(), pr = renderer.info.programs || []; return { fog: [sc.fog.near, sc.fog.far, sc.fog.color.getHexString()], exp: KL.exposure, bg: sc.background && (sc.background.isColor ? sc.background.getHexString() : 'tex'), env: !!sc.environment, lost: gl.isContextLost(), progs: pr.length, bad: pr.filter(q => q.diagnostics && !q.diagnostics.runnable).map(q => q.name + ':' + (q.diagnostics.fragmentShader.log || q.diagnostics.vertexShader.log || q.diagnostics.programLog).slice(0, 300)), blk: pr.filter(q => /construct/.test(q.cacheKey || '')).map(q => q.name + ' ' + (q.diagnostics ? 'diag' : 'ok')) }; }, call: () => CONP, warp: () => ({ t: +CONW.t.toFixed(2), vis: !!(CONW.mesh && CONW.mesh.visible), k: CONW.mesh ? +CONW.mesh.material.uniforms.uK.value.toFixed(2) : -1, fov: +camera.fov.toFixed(1), st: CON.st, go: CON.go ? +CON.go.t.toFixed(2) : -1 }), go: id => { conWarpStart(CON.gateC); conGo(CON_DEST.find(D => D.id === (id || 'story')), CON.gateC); }, arm: id => conArm(id), pads: () => CON.pads.map(p => ({ id: p.D.id, x: p.x - CON.c.x, z: p.z - CON.c.z, down: +p.down.toFixed(2), warm: p.warm && { done: p.warm.done, ms: Math.round(p.warm.ms), total: Math.round(p.warm.total || 0) } })), setYaw: y => { camYaw = y; }, cam: (...a) => { CON.camOv = a.length ? a : null; }, tp: (x, y, z, yaw) => { const P = player; P.pos.set(CON.c.x + x, y, CON.c.z + z); P.vel.set(0, 0, 0); if (yaw !== undefined) camYaw = P.yaw = yaw; } }; }, 0);
