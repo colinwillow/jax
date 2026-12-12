@@ -1558,6 +1558,10 @@ function enemyHide() { for (const G of golems) if (G.m && G.m.visible) G.m.visib
   b.textContent = 'VO AUDITION: TAP'; back.textContent = 'VO AUDITION <';
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); go(1); }); back.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); go(-1); });
   perfRow('AUDIO', b); perfRow('AUDIO', back); }
+// SKATE ROLL (1666, 06 SKSND): the skates' rolling voice (whir + rumble + hiss by speed, skid on carves, wall whoosh, landing clack).
+{ const b = document.createElement('button'), lb = () => b.textContent = 'SKATE ROLL: ' + (SKSND.on ? 'ON' : 'OFF'); lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SKSND.on = !SKSND.on; try { localStorage.setItem('jax.skroll', SKSND.on ? '1' : '0'); } catch (er) {} lb(); }); perfRow('AUDIO', b);
+  perfStep('SKATE ROLL VOL', () => SKSND.vol, v => { SKSND.vol = v; try { localStorage.setItem('jax.skrollv', String(v)); } catch (e) {} }, .1, 0, 2, v => v.toFixed(1), 'AUDIO'); }
 // LOCK CLICK (1623, 06 LOCKCLK): the ready click of the press-and-release guns (sniper / pistols / shotgun / homing / rocket). A tap previews sniper -> rocket.
 { const b = document.createElement('button'), lb = () => b.textContent = 'LOCK CLICK: ' + (LOCKCLK.on ? 'ON (ready click: sniper bright ... rocket clunk)' : 'OFF'); lb();
   const demo = () => { audio(); ['rifle', 'pistol', 'shotgun', 'homing', 'rpg'].forEach((w, i) => setTimeout(() => sfxLockClick(w), i * 450)); };

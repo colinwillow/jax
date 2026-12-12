@@ -833,7 +833,7 @@ function sfxAR(k) { let ac; try { ac = audio(); } catch (e) { return false; } if
   else if (k === 'jam') { nz(0, 380, .8, .5, .12, 'lowpass'); tone(0, 140, .34, .16, 'sine', 70); nz(.004, 620, 4, .22, .07); nz(.09, 300, .9, .2, .07, 'lowpass'); nz(.15, 260, .9, .14, .06, 'lowpass'); }
   else { nz(0, 3400, 4, .2, .009); nz(.035, 2600, 4, .15, .01); tone(.035, 180, .08, .04); }
   return true; }
-setTimeout(() => { if (window.JAX) window.JAX.oscg = OSCG; if (window.JAX) { window.JAX.sfxtest = (s, v) => sfxSet(s || 'powerup', v || .8); window.JAX.agline = agLine; window.JAX.agt = AGT; window.JAX.ag = AG; window.JAX.master = () => MASTER; window.JAX.cclk = () => sfxChargeClick(); window.JAX.ball = { BALLSND, play: (k, v) => sfxBall(k, v, null) }; window.JAX.sndbuf = n => sndGet(n); window.JAX.lockclk = { LOCKCLK, play: w => sfxLockClick(w), peak: () => { const b = sndGet('fc_cock'); if (!b) return -1; const d = b.getChannelData(0); let m = 0; for (let i = 0; i < d.length; i++) m = Math.max(m, Math.abs(d[i])); return m; } }; window.JAX.sndt = () => ({ ...SNDT, raw: Object.values(SNDS).flat().filter(n => jxaIs(SNDRAW[n])).length, all: Object.values(SNDS).flat().length, rawMB: +(Object.values(SNDRAW).reduce((a, b) => a + ((b && b.byteLength) || 0), 0) / 1e6).toFixed(2) }); window.JAX.sndcat = c => { const P = player.pos; switch (c) { /* (1507) a debug probe: one REAL call per sound category (the restore test) */
+setTimeout(() => { if (window.JAX) window.JAX.oscg = OSCG; if (window.JAX) { window.JAX.sfxtest = (s, v) => sfxSet(s || 'powerup', v || .8); window.JAX.agline = agLine; window.JAX.agt = AGT; window.JAX.ag = AG; window.JAX.master = () => MASTER; window.JAX.cclk = () => sfxChargeClick(); window.JAX.ball = { BALLSND, play: (k, v) => sfxBall(k, v, null) }; window.JAX.sndbuf = n => sndGet(n); window.JAX.skroll = SKSND; window.JAX.lockclk = { LOCKCLK, play: w => sfxLockClick(w), peak: () => { const b = sndGet('fc_cock'); if (!b) return -1; const d = b.getChannelData(0); let m = 0; for (let i = 0; i < d.length; i++) m = Math.max(m, Math.abs(d[i])); return m; } }; window.JAX.sndt = () => ({ ...SNDT, raw: Object.values(SNDS).flat().filter(n => jxaIs(SNDRAW[n])).length, all: Object.values(SNDS).flat().length, rawMB: +(Object.values(SNDRAW).reduce((a, b) => a + ((b && b.byteLength) || 0), 0) / 1e6).toFixed(2) }); window.JAX.sndcat = c => { const P = player.pos; switch (c) { /* (1507) a debug probe: one REAL call per sound category (the restore test) */
     case 'explosion': sfxBoom(1.2, 4); return true; case 'boom set': return !!sfxSet('boom', .9); case 'gun synth sub': return !!gsyn('gs_boom', .9, .9, 1);
     case 'gun': return !!sfxGun('classic', 'fire'); case 'rifle': return !!sfxSet('rifle', .8); case 'impact': return !!sfxImpact('stone', true); case 'bullet hit': sfxBullet('metal', 3); return true;
     case 'debris': sfxDebris(null); return true; case 'kill sting (osc sub)': kfSting(true); return true; case 'robot': return !!robotSfx('hurt', null, { force: true });
@@ -1550,3 +1550,37 @@ function sfxLockClick(w) { if (!LOCKCLK.on || !AC || AC.state !== 'running') ret
     og.gain.setValueAtTime(.0001, t0 + .06 / P[0]); og.gain.exponentialRampToValueAtTime(peak * V, t0 + .06 / P[0] + .003); og.gain.exponentialRampToValueAtTime(.0001, t0 + .06 / P[0] + dur); o.connect(og); og.connect(ac.destination); o.start(t0 + .06 / P[0]); o.stop(t0 + .06 / P[0] + dur + .02); };
   if (P[2] === 'tick') osc(3400, 3100, .03, .22); else if (P[2] === 'knock') osc(160, 90, .07, .5); else if (P[2] === 'clunk') { osc(95, 45, .13, .8); osc(220, 120, .06, .3, 'triangle'); }
   LOCKCLK.n++; LOCKCLK.last = w; try { haptic(w === 'rpg' ? 14 : 8); } catch (e) {} return true; }
+/* (1666, Colin: a ROLLING SOUND for her skates, "something satisfying to the ear") THE SKATE VOICE: ONE persistent synth graph (not per wheel), driven every
+   frame from 05z bladesTick by her ground speed, carve rate, contact and the surface angle:
+     ROLL   looped noise -> a resonant bandpass (the poly wheels' whir: 260 Hz at a crawl -> 1.5 kHz at 40 m/s, Q 2.2) + a lowpassed rumble (90 -> 420 Hz);
+            level rises with speed (quiet at a crawl, silent when stopped / airborne / off the skates)
+     HISS   highpassed noise (5 kHz) above 14 m/s, up to full at 40
+     SKID   a 2.4 kHz scrape on hard carves / stops: |heading change| x speed past SKSND.skidAt, or a hard deceleration
+     WALL   a rising whoosh when she rides the bowl's curve: a bandpass that climbs with how steep the surface is (inward normal's y < .8)
+   + a short CLACK on every landing on the skates (her existing 'land' thud stays for the hard ones). Smoothed with setTargetAtTime (no clicks); a
+   watchdog fades it out if the tick stops (leaving the arena, a pause); rebuilt on a replaced context. Perf AUDIO: SKATE ROLL ON / OFF + VOL. (jax.skroll, jax.skrollv) */
+const SKSND = { on: (() => { try { return localStorage.getItem('jax.skroll') !== '0'; } catch (e) { return true; } })(),
+  vol: (() => { try { const v = parseFloat(localStorage.getItem('jax.skrollv')); return isFinite(v) ? v : 1; } catch (e) { return 1; } })(),
+  ac: null, n: null, hdg: null, sp: 0, gnd: false, skidAt: 22, lastT: 0, skid: 0, wall: 0 };
+function skBuild(ac) { const S = SKSND, len = ac.sampleRate * 2, b = ac.createBuffer(1, len, ac.sampleRate), d = b.getChannelData(0); let br = 0;
+  for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; br = br * .97 + w * .03; d[i] = w * .6 + br * 2.2; }   /* white + a brownish bed */
+  const f = 32; for (let i = 0; i < f; i++) { const k = i / f; d[i] *= k; d[len - 1 - i] *= k; }   /* the loop seam faded (2 s noise: no audible period) */
+  const src = ac.createBufferSource(); src.buffer = b; src.loop = true; const o = OUT();
+  const mk = (type, f, q) => { const bf = ac.createBiquadFilter(), g = ac.createGain(); bf.type = type; bf.frequency.value = f; bf.Q.value = q; g.gain.value = 0; src.connect(bf); bf.connect(g); g.connect(o); return { bf, g }; };
+  S.n = { src, roll: mk('bandpass', 300, 2.2), rum: mk('lowpass', 120, .7), hiss: mk('highpass', 5000, .7), skid: mk('bandpass', 2400, 3), wall: mk('bandpass', 500, 1.4) };
+  src.start(); S.ac = ac; S.mas = o; }
+function skSet(p, v, t, tc = .06) { try { p.setTargetAtTime(v, t, tc); } catch (e) {} }
+function skRollTick(dt, on) { const S = SKSND, ac = AC, P = typeof player !== 'undefined' ? player : null; if (!ac || ac.state !== 'running') return; S.lastT = performance.now();
+  const sk = on && SKSND.on && P && P.sk && !selecting ? P.sk : null; if (!sk && !S.n) return; if (!S.n || S.ac !== ac || S.mas !== MASTER) { if (!sk) return; if (S.n) { try { S.n.src.stop(); } catch (e) {} } S.n = null; skBuild(ac); } /* a replaced context / master (agRebuild): built anew */
+  const t = ac.currentTime, N = S.n, V = S.vol, v = sk ? sk.v : null, sp = v ? Math.hypot(v.x, v.y, v.z) : 0, gnd = !!(sk && sk.gnd);
+  /* the landing clack */ if (sk && gnd && !S.gnd) { try { sfxSet('imp_knock', Math.min(.45, .12 + S.sp * .012) * V, 1.5, 1.7); sfxSet('deb_tok', .25 * V, 1.6, 1.8); } catch (e) {} } S.gnd = gnd;
+  const k = gnd ? Math.min(1, sp / 40) : 0, a = gnd && sp > .6 ? Math.min(1, (sp - .6) / 6) : 0;   /* a: silent when stopped, fades in over the first few m/s */
+  skSet(N.roll.bf.frequency, 260 + 1240 * k, t); skSet(N.roll.g.gain, a * (.05 + .2 * k) * V, t); skSet(N.rum.bf.frequency, 90 + 330 * k, t); skSet(N.rum.g.gain, a * (.08 + .14 * k) * V, t);
+  skSet(N.hiss.g.gain, gnd ? Math.max(0, (sp - 14) / 26) * .09 * V : 0, t, .12);
+  /* skid: the heading's turn rate x speed, or a hard braking */ let carve = 0; if (v && gnd && sp > 3) { const h = Math.atan2(v.x, v.z); if (S.hdg != null) { let dh = h - S.hdg; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); carve = Math.abs(dh) / Math.max(dt, .008) * sp; } S.hdg = h; } else S.hdg = null;
+  const brake = gnd && S.sp - sp > 0 ? (S.sp - sp) / Math.max(dt, .008) : 0; S.skid += ((carve > S.skidAt || brake > 18 ? Math.min(1, Math.max((carve - S.skidAt) / 40, (brake - 18) / 30)) : 0) - S.skid) * Math.min(1, dt * 14);
+  skSet(N.skid.g.gain, S.skid * .16 * V, t, .03); skSet(N.skid.bf.frequency, 2000 + 900 * S.skid, t);
+  /* the wall: how steep the surface under her is (the bowl's SDF gradient) */ let steep = 0; if (gnd && typeof arnGrad === 'function') { try { const g = arnGrad(P.pos.x, P.pos.y, P.pos.z); steep = Math.max(0, Math.min(1, (.8 + g.y) / .8)); } catch (e) {} }
+  S.wall += (steep * Math.min(1, sp / 15) - S.wall) * Math.min(1, dt * 5); skSet(N.wall.g.gain, S.wall * .13 * V, t, .08); skSet(N.wall.bf.frequency, 400 + 1600 * S.wall, t, .1);
+  S.sp = sp; }
+setInterval(() => { const S = SKSND; if (!S.n || !AC || S.ac !== AC || performance.now() - S.lastT < 300) return; const t = AC.currentTime; for (const k of ['roll', 'rum', 'hiss', 'skid', 'wall']) skSet(S.n[k].g.gain, 0, t, .08); S.gnd = false; }, 250); /* the watchdog fade */
