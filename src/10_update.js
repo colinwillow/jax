@@ -194,7 +194,7 @@ function update(dt) {
   if (P.swingT < SWING.dur && P.grounded) target.addScaledVector(P.swingDir, P.swingT < .3 ? 3.5 : 0); // a step into the swing
   // the left-flick DODGE (his, build 133: "it's kind of short, hard to really get out of the way"): ~3.5 m -> ~5.4 m. Same .5 s roll, so the
   // clip timing holds: a harder push (`v`) that also keeps more of its speed at the end (`floor`).
-  if (P.rollT > 0) { P.rollT -= dt; target.copy(P.rollDir).multiplyScalar(DODGE.v * Math.max(DODGE.floor, P.rollT / ROLLT)); if (P.skEvade && P.evadeCarry) target.add(P.evadeCarry); }
+  if (P.rollT > 0) { P.rollT -= dt; target.copy(P.rollDir).multiplyScalar(DODGE.v * Math.max(DODGE.floor, P.rollT / ROLLT)); if (P.skEvade && P.evadeCarry) target.add(P.evadeCarry);  if (P.aflip && P.aflip.groll && P.aflip.gv) target.copy(P.aflip.gv); /* (05zt LAND ROLL) the ground roll keeps HER speed, not the dodge's */ }
   /* (build 552, his: "she slides and then has to finish the animation, and it slows her progression. Clip the end of the animation and blend back into
      running so she doesn't stop"): with the stick held, the slide ENDS the moment its travel falls to run speed -- the recovery tail is cut, she
      carries the speed she has (never under RUN) straight into the run, the clip cross-fading to the run (08's blend); no stick: the tail plays as before */
@@ -403,7 +403,7 @@ function update(dt) {
     P.leanF = damp(P.leanF || 0, on * clamp((ax * fxl + az * fzl) * LEAN.acc + spd * LEAN.run, -LEAN.max, LEAN.max), LEAN.rate, dt);
     P.bank = damp(P.bank || 0, on * clamp(-yr * spd * LEAN.bank, -LEAN.max, LEAN.max), LEAN.rate, dt);
     P.dip = damp(P.dip || 0, 0, 9, dt); P.dipS = damp(P.dipS || 0, P.dip, 28, dt); /* (614) the landing dip EASES in (it used to drop the body in one frame) */
-    model.rotation.set(P.leanF, 0, P.bank); model.position.set(0, -P.dipS, 0);
+    model.rotation.set(P.leanF, 0, P.bank); model.position.set(0, -P.dipS, 0); if (P.lrDrop && !P.aflip && typeof lrollFloor === 'function') model.position.y -= lrollFloor(P, model, null, dt);   /* (05zt LAND ROLL) the rise out of the roll's tuck */
     if (P.kd && P.kd.ph === 'fly') { // tipped about his HIPS so the arc is traced head-first (forward on his stomach, backward on his back)
       const th = (P.kd.back ? -1 : 1) * Math.min(P.kd.tilt, KD.tiltMax), h = KD.hip;
       model.rotation.set(th, 0, 0); model.position.set(0, h - h * Math.cos(th), -h * Math.sin(th));
@@ -415,6 +415,7 @@ function update(dt) {
       const pr = P.aflip._pv || (P.aflip._pv = pv.clone()); pr.lerp(pv, .35); /* smoothed, so the pose's own sway does not jitter the arc */
       model.rotation.set(P.aflip.ax === 'x' ? th : 0, 0, P.aflip.ax === 'x' ? 0 : th); model.updateMatrix();
       _flipR.copy(pr).applyEuler(model.rotation); model.position.copy(pr).sub(_flipR);
+      if (typeof lrollFloor === 'function') model.position.y -= lrollFloor(P, model, rc, dt);   /* (05zt LAND ROLL) on the ground: her lowest point on the floor */
     } else if (P.kd && P.kd.ph === 'up') {
       // (build 106) THE HAND-OFF: the flight is the FLOAT clip TIPPED flat by code; the get-up clip is already lying, untipped. While the two
       // cross-fade, the tip goes out exactly as the get-up's weight comes in (w), so the body stays flat through the whole blend -- no jerk, no spin

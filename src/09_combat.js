@@ -81,7 +81,8 @@ function floorBelow(x, z, y) { // the solid top under (x, z): static boxes, grou
 }
 function flipStep(dt) {
   const P = player, F = P.aflip; if (!F) return;
-  if (P.grounded && typeof AIRLAND !== 'undefined' && AIRLAND.mode === 'ROLL' && !F.finish && !F.fast) { const T = 6.2832, off = Math.abs(F.th - Math.round(F.th / T) * T); if (off > AIRLAND.near && typeof landRoll === 'function') landRoll(P, P.vel); } /* (1784) down mid-turn: the roll out */
+  if (typeof lrollStep === 'function' && lrollStep(P, F, dt)) return; /* (05zt LAND ROLL: TUCK) the flip's ground leg */
+  if (P.grounded && typeof AIRLAND !== 'undefined' && AIRLAND.mode === 'ROLL' && !F.finish && !F.fast) { const T = 6.2832, off = Math.abs(F.th - Math.round(F.th / T) * T); if (off > AIRLAND.near) { if (typeof LROLL !== 'undefined' && LROLL.mode === 'TUCK' && lrollTuck(P, P.vel, F)) return; if (typeof landRoll === 'function') landRoll(P, P.vel); } } /* (1784) down mid-turn: the roll out */
   if (P.grounded || P.kd || P.slam || P.downT > 0) { P.aflip = null; P.evadeT = 0; P.flipOutT = AFLIP.outT; return; } /* (the stuck tuck) a landing releases it fast too */
   // (build 167, his: "in the air, if I start shooting she should go into her shooting pose, not keep flipping"): shooting / aiming breaks the
   // flip -- she snaps upright in ~.12 s (an EVADE flip plays out its first .45 s first, so the dodge still reads)

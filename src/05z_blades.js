@@ -288,7 +288,7 @@ function bladeAir(P, S, dt, wish, mag) { const B = BLADES, p = P.pos, v = S.v; S
     if (S.djT > 0) { const st = Math.min(S.djT, dt), D = S.djRate || B.djDur; S.djT -= dt; S.bq.multiply(_zbQ.setFromAxisAngle(S.djAx, 2 * Math.PI * st / D)); if (S.djT <= 0) { S.djRate = 0; S.djLoop = false; } }
     S.crouch = !S.landK && B.airTuck === 'ROT' && !(S.djT > 0 || S.djLoop) && Math.hypot(sx, sy) > B.tuckAt;   /* (1683, Colin: "the AIR CROUCH ... whenever she's airborne and rotating") the procedural RL crouch (skCrouch), the in_air clip under it */
     S.tuck = !S.landK && (B.airTuck === 'ROT' ? (S.djT > 0 || !!S.djLoop) : B.airTuck === 'ANY' ? Math.hypot(sx, sy) > B.tuckAt : B.airTuck === 'DJ' ? (S.djT > 0 || !!S.djLoop) : false);   /* (Colin, after 1630: "anytime he's rotating ... he should be in a tuck") ANY air rotation input (spin, flip or both) = the tuck; the thumb off = open */   /* (Colin on 1628: "the minute you push up or down she goes into a TUCK ... a roll instead of a full-body flip") the flip input held = knees in (skBrain); open on release / near landing. Spin alone: no tuck */
-    S.bq.normalize(); S.H.set(0, 0, 1).applyQuaternion(S.bq); }
+    S.bq.normalize(); S.H.set(0, 0, 1).applyQuaternion(S.bq); if (typeof LROLL !== 'undefined') { S.lrPrev = (S.lrPrev || new THREE.Quaternion()).copy(S.lrCur || S.bq); S.lrCur = (S.lrCur || new THREE.Quaternion()).copy(S.bq); S.lrDt = dt; } }   /* (05zt LAND ROLL) last air frame's turn */
   else { S.tuck = false; S.crouch = false;
   if (S.vertTurn > 0) S.bq = null;
   // her nose: upright in the air; the VERT auto-turn, else the stick is a HEADING (14 rad/s) once moved off the take-off thumb
@@ -313,7 +313,7 @@ function bladeAir(P, S, dt, wish, mag) { const B = BLADES, p = P.pos, v = S.v; S
     S.H.addScaledVector(_zbN, -S.H.dot(_zbN)); if (S.H.lengthSq() < 1e-6) S.H.copy(v); S.H.addScaledVector(_zbN, -S.H.dot(_zbN)).normalize();
     _zbT.copy(v).addScaledVector(_zbN, -v.dot(_zbN)); const vs = _zbT.length();
     if (vs > B.landMinV) { _zbT.divideScalar(vs); const c = S.H.dot(_zbT), ok = Math.cos(B.landOk * Math.PI / 180); S.stance = c >= 0 ? 1 : -1; if (Math.abs(c) < ok) S.H.copy(_zbT).multiplyScalar(S.stance); }
-    if (AIRLAND.mode === 'ROLL' && S.bq && _zgU.set(0, 1, 0).applyQuaternion(S.bq).dot(_zbN) < Math.cos(AIRLAND.near)) { S.djLoop = false; S.djPh = null; landRoll(P, v); }   /* (1784) down mid-turn: the ROLL out, along her travel, momentum kept (the skates take her back after it) */
+    if (AIRLAND.mode === 'ROLL' && S.bq && _zgU.set(0, 1, 0).applyQuaternion(S.bq).dot(_zbN) < Math.cos(AIRLAND.near)) { S.djLoop = false; S.djPh = null; const F = typeof LROLL !== 'undefined' && LROLL.mode === 'TUCK' && typeof lrollFromBq === 'function' ? lrollFromBq(P, S) : null; if (!(F && lrollTuck(P, v, F))) landRoll(P, v); }   /* (05zt LAND ROLL: TUCK) */   /* (1784) down mid-turn: the ROLL out, along her travel, momentum kept (the skates take her back after it) */
     S.gnd = true; S.vertTurn = 0; P.landT = 0; S.landHard = into;
     if (into > 6) { try { sfxSet('land', Math.min(.6, into * .04), .9, 1.1); } catch (e) {} } } }
 // ---------------------------------------------------------------- HIS MOVE BRAIN (girlAnimMoves r159): animation is WEIGHTS, not crossfades -- each frame a table {clip: weight}
