@@ -321,6 +321,7 @@ function smashStage(m) { const A = m.sm, v2 = SMSTY.sheets === 'V2', sn = smSwip
   const R = SMSHEET.ring2; if (v2 && m.ix > 0 && R.ok) smashSheet('ring2', player.pos, { fps: R.fps, delay: m.tS - (R.peak + .5) / R.fps, follow: smFollow(m, 1.1, .9, true) }); }
 // every frame (the camera code in 10, real time -- the flare keeps animating through the hit-stop, as in the arcade): the kick, the ribbon, the flares
 function smashCam() { const rn = performance.now() / 1000, rdt = DBG.dt || Math.min(.05, rn - (smFx.last || rn)); smFx.last = rn; const now = smFx.clk += rdt; /* DBG.dt: a fixed step for frame captures */
+  if (SMCH.t > 0 && typeof arnRL === 'function' && arnRL()) SMCH.t = 0; /* (1671) the RL arena cam: a melee never turns the camera */
   if (SMCH.t > 0) { SMCH.t -= rdt; camYaw += Math.atan2(Math.sin(SMCH.tgt - camYaw), Math.cos(SMCH.tgt - camYaw)) * (1 - Math.exp(-9 * rdt)); }
   if (SMK.v.lengthSq() > 1e-6) { camera.position.add(SMK.v); SMK.v.multiplyScalar(Math.exp(-16 * rdt)); }
   const S = smFx.segs; while (S.length && now - S[0].ta > smFx.life) S.shift();

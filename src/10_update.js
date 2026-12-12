@@ -134,7 +134,7 @@ function update(dt) {
   if (!P.grounded || input.slide) P.frollT = 0; // (his, build 68: "I jump before the roll is over and it still looks like I'm on the ground in the air")
   P.stillT = (P.grounded && wish.lengthSq() < .01 && !aimNow && !input.firing && !swinging()) ? P.stillT + dt : 0;
   if (input.roll && jdTry(P)) { input.roll = false; input.rollQ = 0; } /* (build 406) FLOATING (the shooting hang / the held-jump hover): the left flick is the JET DASH (07b), not a flip */
-  if (input.roll && act.tuck && !P.kd && (!P.grounded || P.aimNow || input.firing)) { // the flips take the left flick in the air, and on the ground while aiming
+  if (input.roll && act.tuck && !P.kd && !P.sk /* (1669) on skates the flick is the skate DODGE (05z) */ && (!P.grounded || P.aimNow || input.firing)) { // the flips take the left flick in the air, and on the ground while aiming
     const d = new THREE.Vector3();
     if (input.rollDir.lengthSq() > 0) d.copy(camR).multiplyScalar(input.rollDir.x).addScaledVector(camF, input.rollDir.y); else if (wish.lengthSq() > .01) d.copy(wish);
     // (build 167, his: "the big robot is faster than you -- the flip IS her dodge... the backflip doesn't get any distance"): the EVADE. Any left
@@ -1718,7 +1718,7 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
 const CS = { on: (() => { try { return localStorage.getItem('jax.camsmooth') !== 'OLD'; } catch (e) { return true; } })(), w: 9, wIn: 18, cap: .5, rot: 16, rotMax: 3.5, yawMax: 9, probe: .28, hold: .3, pullT: 0,
   init: false, err: null, yaw: 0, off: new THREE.Vector3(), v: new THREE.Vector3(), q: new THREE.Quaternion(), lastP: new THREE.Vector3(), sh: new THREE.Vector3(),
   _r: new THREE.Vector3(), _qy: new THREE.Quaternion(), _qr: new THREE.Quaternion(), _a: new THREE.Vector3(0, 1, 0), st: { step: 0 } };
-function csTick(P, dt) { const C = CS; if (!C.on || selecting || GF.local || !(dt > 0) || (typeof SCOPE !== 'undefined' && SCOPE.k > .5)) { C.init = false; return; }
+function csTick(P, dt) { const C = CS; if (!C.on || selecting || GF.local || !(dt > 0) || (typeof SCOPE !== 'undefined' && SCOPE.k > .5) || (typeof arnRL === 'function' && arnRL()) /* (1671) the RL boom is exact: the smoother's rig frame (camYaw) lagged its eased yaw and turned the look off her */) { C.init = false; return; }
   const yawRaw = Math.atan2(camF.x, camF.z), px = P.pos.x, py = P.pos.y + 1, pz = P.pos.z;
   C._r.copy(camera.position).sub(C.sh); C._r.x -= px; C._r.y -= py; C._r.z -= pz; C._r.applyAxisAngle(C._a, -yawRaw); /* the raw offset, in the rig frame (no shake) */
   C._qy.setFromAxisAngle(C._a, yawRaw); C._qr.copy(C._qy).invert().multiply(camera.quaternion); /* the raw rotation, relative to the rig yaw */

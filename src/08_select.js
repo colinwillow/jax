@@ -267,14 +267,17 @@ function animate(dt, moveLocal, speed01) {
   }
   if (skT && holdUp && (shooting || P.aimNow || !BLADES.armsFree)) up[pis('idle')] = 1; /* (Colin on 1625, CYAN: 'the pose is wrong' -- her pistol's raised hold sat over the skating body: arm up at her head, chest twisted) BLADES ARMS FREE (default): the gun's upper body only while she aims / shoots; else his skating arms */ /* on blades with a gun up: the skating legs, the gun's upper body */
   if (!holdUp) Object.assign(up, lo); // whole body together
-  if (skT && skT.calm && !skT.vari && !over && BLADES.idleMode !== 'BACK' && act[pis('idle')]) { for (const k in up) up[k] = 0; up[pis('idle')] = 1; } /* (Colin, 1638: rollergirl's arms-behind-the-back idle overlapped the body + the gun) BLADES IDLE ARMS NEUTRAL: standing / coasting on skates, the game's own idle upper body (the pistol hold with a pistol) */
+  /* (Colin on 1666: "a very plain and simple straightforward idle, arms at your sides, like you're standing there like a normal human being") ON SKATES, calm (standing /
+     coasting, no aim / fire): ONE writer for the WHOLE body -- BLADES.idleClip (the game's own plain idle), upper + lower; the skate idles' stance (a 75 deg shoulder
+     twist, 13 deg forward lean, the crossed / behind-back arms) are only the VARIATIONS mode's */
+    let skIdle = false; if (skT && skT.calm && !skT.vari && !over && BLADES.idleMode !== 'BACK' && !shooting && !P.aimNow && act[BLADES.idleClip]) { skIdle = true; const ic = BLADES.idleClip; /* (1680) one plain idle for every weapon */ /* (a long gun: the plain idle shoulders it -- idle2 hangs it at her side) */ for (const k in up) up[k] = 0; for (const k in lo) lo[k] = 0; up[ic] = 1; lo[ic] = 1; }   /* (+ HIS GUN POSE stays off it below: it was the 'rifle' stance + the lean) */
   // GRENADE: holding the stick up = the arm comes up and back and HOLDS (Throw's wind-up); letting go = the throw plays through
   const throwing = P.throwT < THROW.end, cocked = (nade && (nadeShown || throwing) || QN.held || (QN.thr && throwing)) && over !== 'roll' && over !== 'flip'; // (build 416) the grenade button's hold = the wind-up held, its release = the throw through, whatever gun she carries
   P.cockT = cocked ? Math.min(THROW.cock, (P.cockT || 0) + dt * THROW.windup) : 0;
   if (cocked && !TH2.on) { for (const k in up) up[k] = 0; up.throw = 1; } /* (09c THROW ANIM NEW: her body plays on, the throw is laid over it) */
   if (swapping && !P.swapPis && over !== 'roll' && over !== 'flip') { for (const k in up) up[k] = 0; up.swap = 1; }
   // HIS POSE owns the gun hold: standing, the whole stance (legs too); moving, the upper body only, the clip's motion laid on as ADDITIVE
-  const rc = RECS[charId], pk = holdUp && rc && rc.poses && (weapon() === 'dual' ? null : isPis() ? !oneHand && rc.poses.pistol && 'pose_pistol' : isTube() ? rc.poses.rpg && 'pose_rpg' : isLong() ? rc.poses.rifle && 'pose_rifle' : null);
+  const rc = RECS[charId], pk = !skIdle && holdUp && rc && rc.poses && (weapon() === 'dual' ? null : isPis() ? !oneHand && rc.poses.pistol && 'pose_pistol' : isTube() ? rc.poses.rpg && 'pose_rpg' : isLong() ? rc.poses.rifle && 'pose_rifle' : null);
   const addT = {};
   if (pk && !cocked && !(swapping && !P.swapPis)) {
     for (const k in up) if (up[k] > 0) { if (rc.add[k]) addT[k] = (addT[k] || 0) + up[k] * POSE.add; up[k] = 0; }
@@ -282,7 +285,7 @@ function animate(dt, moveLocal, speed01) {
     if (!over) { const st = (lo.calm || 0) + (lo.idle || 0); lo.calm = lo.idle = 0; lo[pk] = (lo[pk] || 0) + st; }
   }
   P.posed = !!pk; P.posedRpg = pk === 'pose_rpg';
-  P.holdUp = holdUp;
+  P.holdUp = holdUp && !skIdle; /* (1667) the skate idle: the gun down at her side, no arm IK raising it */
   // smooth each layer's weights, then normalise each to one (a zero sum would show the bind pose)
   // BLENDS (his, build 54: "none of the animations are blending... every animation should blend the end of its sequence into the next"):
   // the rates were 24-45 (a ~.05-.1 s near-cut); now every change is a crossfade of ~.2-.3 s (damp rate k: ~95% at 3/k s). Entering a

@@ -578,13 +578,14 @@ var BCAM = { on: (() => { try { return localStorage.getItem('jax.ballcam') === '
    PARALLEL TO THE GROUND") ARENA CAM STYLE RL: a FIXED BOOM behind her along the view's heading (camYaw: the right stick; BLADES CAM AUTO-FOLLOW if on), ARNCAM.dist
    back + ARNCAM.hgt up in WORLD terms (walls / ceiling never tilt or roll it), the offset eased by a critically damped spring in her frame (no lag at speed); it
    never dodges geometry -- the WALL FADE (stronger in this style) cuts whatever is between it and her. The ball cam: the same boom, AIMED at the ball (05y bcam). */
-var ARNCAM = { style: (() => { try { return localStorage.getItem('jax.arncam') || 'RL'; } catch (e) { return 'RL'; } })(), dist: 7.5, hgt: 3.2, lookUp: 1.3, ahead: 2.5, w: 9, off: null, ov: null };
+var ARNCAM = { yr: 14, yaw: null, style: (() => { try { return localStorage.getItem('jax.arncam') || 'RL'; } catch (e) { return 'RL'; } })(), dist: 7.5, hgt: 3.2, lookUp: 1.3, ahead: 2.5, w: 9, off: null, ov: null };
 function arnRL() { return !!(ARNCAM.style === 'RL' && ARN && ARN.on && ARN.built && !selecting); }
+/* (Colin on 1666: "it moves to the side, then adjusts rotationally ... instead of a perfect orbit always aimed centred on the player") THE ORBIT: the stick's yaw drives
+   the BOOM ANGLE (the angle eased, ARNCAM.yr, never the xyz offset), the camera sits exactly ON the circle round her pivot, and looks exactly AT her pivot */
 function arnRLCam(c, P, dt) { const short = Math.min(innerWidth, innerHeight), tall = Math.max(innerWidth, innerHeight), z = innerHeight >= innerWidth ? 1 : (Math.tan(CAM.fov * Math.PI / 360) / Math.tan(camera.fov * Math.PI / 360)) * (short / tall);
-  const tx = -camF.x * ARNCAM.dist * z, ty = ARNCAM.hgt * z, tz = -camF.z * ARNCAM.dist * z; if (!ARNCAM.off) { ARNCAM.off = new THREE.Vector3(tx, ty, tz); ARNCAM.ov = new THREE.Vector3(); }
-  const o = ARNCAM.off, v = ARNCAM.ov, w = ARNCAM.w, h = Math.min(dt, .05); for (const [k, t] of [['x', tx], ['y', ty], ['z', tz]]) { const a = w * w * (t - o[k]) - 2 * w * v[k]; v[k] += a * h; o[k] += v[k] * h; }
-  c.set(P.pos.x + o.x, P.pos.y + o.y, P.pos.z + o.z); }
-function arnRLLook(L, P) { L.set(P.pos.x + camF.x * ARNCAM.ahead, P.pos.y + ARNCAM.lookUp, P.pos.z + camF.z * ARNCAM.ahead); }
+  const want = BCAM.k > .5 && BCAM.yaw != null ? BCAM.yaw : camYaw; if (ARNCAM.yaw == null) ARNCAM.yaw = want; let e = want - ARNCAM.yaw; e = Math.atan2(Math.sin(e), Math.cos(e)); ARNCAM.yaw += e * (1 - Math.exp(-ARNCAM.yr * Math.min(dt, .05)));
+  const d = ARNCAM.dist * z; c.set(P.pos.x - Math.sin(ARNCAM.yaw) * d, P.pos.y + ARNCAM.hgt * z, P.pos.z - Math.cos(ARNCAM.yaw) * d); ARNCAM.pv = (ARNCAM.pv || new THREE.Vector3()).set(P.pos.x, P.pos.y + ARNCAM.lookUp, P.pos.z); }
+function arnRLLook(L, P) { L.set(P.pos.x, P.pos.y + ARNCAM.lookUp, P.pos.z); }   /* exactly her pivot */
 function arnFadeSet(c, P) { const rl = arnRL(); ARNU.uFdOn.value = ARNFADE.on ? 1 : 0; ARNU.uFdR.value = rl ? 3.6 : ARNFADE.r; ARNU.uFdL.value = rl ? .485 : .44; ARNU.uFdA.value.copy(c); ARNU.uFdB.value.set(P.pos.x, P.pos.y + 1, P.pos.z); }
 function bcamOwn() { return !!(BCAM.on && ARN && ARN.on && ARN.built && !selecting); }
 /* (Colin, build 1621: "the right stick must not move the ball cam at all") the ball cam OWNS the view's yaw: its own heading (BCAM.yaw) eased onto her -> ball
@@ -596,7 +597,7 @@ function bcamYaw(P, dt) { if (BCAM.yaw == null) BCAM.yaw = camYaw; if (BCAM.p0 =
   camYaw = BCAM.yaw; }
 /* the POSITION (Rocket League framing): behind her on the ball -> her line, BCAM.dist back + BCAM.hgt up (landscape scaled like the main rig), the offset eased in
    HER frame (no lag at speed), blended by BCAM.k; the bowl clamp runs after (10) */
-function bcamPos(c, P, dt) { if (!bcamOwn() && BCAM.k < .002) { BCAM.yaw = null; BCAM.p0 = null; BCAM.off = null; return; }
+function bcamPos(c, P, dt) { if (!bcamOwn() && BCAM.k < .002) { BCAM.yaw = null; BCAM.p0 = null; BCAM.off = null; return; } if (arnRL()) return;   /* (1669) RL: arnRLCam already sits on the ball cam's boom angle, exactly */
   const short = Math.min(innerWidth, innerHeight), tall = Math.max(innerWidth, innerHeight), z = innerHeight >= innerWidth ? 1 : (Math.tan(CAM.fov * Math.PI / 360) / Math.tan(camera.fov * Math.PI / 360)) * (short / tall);
   const y = BCAM.yaw != null ? BCAM.yaw : camYaw, d = BCAM.dist * z, tx = -Math.sin(y) * d, tz = -Math.cos(y) * d, ty = BCAM.hgt * z;
   if (!BCAM.off) BCAM.off = new THREE.Vector3(c.x - P.pos.x, c.y - P.pos.y, c.z - P.pos.z); const o = BCAM.off, a = 1 - Math.exp(-BCAM.posRate * dt);
