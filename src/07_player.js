@@ -518,7 +518,7 @@ function danceAttach(rec) { danceSrc().then(D => { if (!D || !rec.restLocal || r
    danceArms) by the smallest of 4 .. DGUN.max deg that clears; the per-key angles are then widened (DGUN.hold s each side) and smoothed (DGUN.blur s, twice), so
    the arm eases out round the moment and back -- baked into the clip: no per-frame search, no twitch (the 1671 runtime pass's fault). rec.gunClr: min before /
    after (cm), the max angle. Perf SELECT DANCE GUN CLEAR (jax.dgun). */
-const DGUN = { on: (() => { try { return localStorage.getItem('jax.dgun') !== '0'; } catch (e) { return true; } })(), margin: .015, max: 40, step: 4, hold: .25, blur: .15, nBody: 900, nArm: 160, nGun: 48 };
+const DGUN = { on: (() => { try { return localStorage.getItem('jax.dgun2') === '1'; } catch (e) { return false; } })(), /* (1749) OFF by default: its nearest-vertex inside test read 5-11 cm 'inside' on almost every hero (false positives) and pushed arms out to its 40 deg cap */ margin: .015, max: 40, step: 4, hold: .25, blur: .15, nBody: 900, nArm: 160, nGun: 48 };
 function danceGunBake(rec, c) { const sc = rec.scene, side = (typeof TGA !== 'undefined' && TGA.side) || 'Right', find = re => { let r = null; sc.traverse(o => { if (!r && o.isBone && re.test(o.name)) r = o; }); return r; };
   const arm = find(new RegExp(side + 'Arm$')), hand = find(new RegExp(side + 'Hand$')); if (!arm || !hand || !arm.parent) return; const tr = c.tracks.find(t => t.name === arm.name + '.quaternion'); if (!tr) return;
   const sms = []; sc.traverse(o => { if (o.isSkinnedMesh && o.geometry.attributes.skinIndex && o.geometry.attributes.normal) sms.push(o); }); if (!sms.length) return;
