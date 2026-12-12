@@ -31,7 +31,7 @@ function gsGoal(side, g, at) { if (!gsOn()) return false; const p = ARN.pos.clon
   gsSting(); gsBanner(true); return true; }
 const _gsA = new THREE.Vector3(), _gsB = new THREE.Vector3();
 // the per-frame beat (05y arnTick calls it first, every frame the arena runs)
-function gsTick(dt) { if (!(typeof ARN !== 'undefined' && ARN && ARN.on && ARN.built)) { gsHud(false); return; } gsBillboards(); gsHud(true);
+function gsTick(dt) { if (!(typeof ARN !== 'undefined' && ARN && ARN.on && ARN.built)) { gsHud(false); return; } try { ballModelTick(); } catch (e) {} gsBillboards(); gsHud(true);
   if (GS.ph === 'play' || GS.ph === 'goal') GS.clock += dt; if ((GS.bbT = (GS.bbT || 0) - dt) <= 0) { GS.bbT = .5; gsBoardDraw(); }
   if (GS.ph === 'play') { GS.camK = Math.max(0, GS.camK - dt * 2); return; }
   GS.t += dt;
@@ -92,3 +92,18 @@ arnLater(() => { if (typeof ARN === 'undefined' || !ARN.on || typeof perfRow !==
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); GS.mode = GS.mode === 'FULL' ? 'QUICK' : 'FULL'; try { localStorage.setItem('jax.goalseq', GS.mode); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b);
   const c = document.createElement('button'), lc = () => c.textContent = 'GOAL EFFECT: ' + GS.fx + ' (' + Object.keys(GOALFX).join(' / ') + ')'; lc();
   c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const K = Object.keys(GOALFX); GS.fx = K[(K.indexOf(GS.fx) + 1) % K.length]; try { localStorage.setItem('jax.goalfx', GS.fx); } catch (er) {} lc(); }); perfRow('PLAYER & MOVES', c); }, 0);
+// ---------------------------------------------------------------- (1799) BALL MODEL: OURS (default, the drawn cube-sphere) / TEXTURED (Colin's models/props/ball.glb, compressed:
+// models/props/ball_1k.glb = his 2048 JPEG at 1024 (882 KB -> 166 KB; 1136 tris), + its KTX2 copy ball_1k.k2.glb for TEXTURES: KTX2). Our ball mesh stays the parent (the
+// physics, the roll, the dark outline shell, the hit FX anchor): TEXTURED stops it drawing (its material only) and his model rides it as a child -- recentred (his pivot
+// is at the base) and scaled to the gameplay diameter; the hit flash is copied onto it as an emissive pulse. Live switch, his original GLB kept.
+var BALLM = { mode: (() => { try { return localStorage.getItem('jax.ballmodel') || 'OURS'; } catch (e) { return 'OURS'; } })(), url: './models/props/ball_1k.glb', g: null, mats: [], loading: false };
+function ballModelTick() { if (typeof ARN === 'undefined' || !ARN || !ARN.ball) return; const m = ARN.ball, tex = BALLM.mode === 'TEXTURED';
+  if (tex && !BALLM.g && !BALLM.loading && typeof gltfLoader !== 'undefined') { BALLM.loading = true;
+    gltfLoader.load(BALLM.url + '?v=' + (typeof BUILD !== 'undefined' ? BUILD : 0), gl => { const s = gl.scene, bb = new THREE.Box3().setFromObject(s), c = bb.getCenter(new THREE.Vector3()), sz = bb.getSize(new THREE.Vector3()), k = 2 * ARN.R0 / Math.max(sz.x, sz.y, sz.z);
+      const g = new THREE.Group(); s.position.copy(c).multiplyScalar(-1); g.add(s); g.scale.setScalar(k); s.traverse(o => { if (o.isMesh) { o.castShadow = true; o.userData.noLook = true; if (o.material) { o.material.emissive = o.material.emissive || new THREE.Color(0); if (o.material.map && !o.material.emissiveMap) { o.material.emissiveMap = o.material.map; o.material.needsUpdate = true; } BALLM.mats.push(o.material); } } });
+      m.add(g); BALLM.g = g; BALLM.loading = false; try { renderer.compile(g, camera, scene); } catch (e) {} }, undefined, e => { console.warn('ball model', e); BALLM.loading = false; }); }
+  m.material.visible = !tex || !BALLM.g; if (BALLM.g) BALLM.g.visible = tex;
+  if (tex && BALLM.mats.length) { const f = Math.min(1, ARN.flash || 0), nt = (m.material.uniforms && m.material.uniforms.uNight) ? m.material.uniforms.uNight.value : 0, e = .1 + .5 * nt; for (const mt of BALLM.mats) mt.emissive.setRGB(e + f * .9, e + f * .85, e + f); } }   /* its own texture glows a little (more at night, like ours: the night rim), + the hit flash */
+setTimeout(() => { if (window.JAX) window.JAX.ballm = BALLM; }, 0);
+arnLater(() => { if (typeof ARN === 'undefined' || !ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'BALL MODEL: ' + (BALLM.mode === 'OURS' ? 'OURS (the drawn cube-sphere)' : "TEXTURED (Colin's ball.glb, 1K)"); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BALLM.mode = BALLM.mode === 'OURS' ? 'TEXTURED' : 'OURS'; try { localStorage.setItem('jax.ballmodel', BALLM.mode); } catch (er) {} l(); }); perfRow('CAMERA', b); }, 0);
