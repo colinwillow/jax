@@ -361,7 +361,7 @@ const DANCE = { url: './models/characters/dance_01.json?v=' + BUILD, name: 'danc
    retarget-anims library (Mixamo on Y Bot), picked by MEASURE (163 dance-tagged takes: in place, hands below the head, the lowest bone-turn energy, then by
    eye) and converted by tools/dance/lib2dance.mjs into the same compact format as dance_01. Each loads only when a hero first needs it. */
 const DANCES = { dance_01: DANCE, shuffle: { url: './models/characters/dance_shuffle.json?v=' + BUILD, src: 'Shuffling' }, twist: { url: './models/characters/dance_twist.json?v=' + BUILD, src: 'Twist Dance' },
-  groove: { url: './models/characters/dance_groove.json?v=' + BUILD, src: 'Hip Hop Dancing 13', armOut: 12 }, pump: { url: './models/characters/dance_pump.json?v=' + BUILD, src: 'Hip Hop Dancing 20', armOut: 10 },
+  groove: { url: './models/characters/dance_groove.json?v=' + BUILD, src: 'Hip Hop Dancing 13', armOut: 12, headUp: .35 }, pump: { url: './models/characters/dance_pump.json?v=' + BUILD, src: 'Hip Hop Dancing 20', armOut: 10 },
   bounce: { url: './models/characters/dance_bounce.json?v=' + BUILD, src: 'Silly Dancing', armOut: 16 }, /* armOut (deg): measured -- the hands through the hips by 4-10 cm on HONEY / PEACHES / BUG (bounce), 3-4 cm (groove), 5 (pump) */ happy: { url: './models/characters/dance_happy.json?v=' + BUILD, src: 'Happy Idle' } };
 /* (Colin on 1644: "some are erratic ... subtle grooves") CALM DANCES. Measured, the bone turn speed of each take (mean over the body, fingers out): dance_01 20 deg/s,
    happy 39, groove 58, bounce 79, twist 71, pump 87, shuffle 99 -- the new takes ran 3-5x the old one. Every select dance (act 'groove') is now built with each
@@ -388,7 +388,7 @@ function danceSrc(key = 'dance_01') { const D = DANCES[key] || DANCE; return D.p
   const times = new Float32Array(J.n); for (let i = 0; i < J.n; i++) times[i] = i / J.fps; const tracks = [];
   for (const [bn, s] of Object.entries(J.q)) { const a = new Int16Array(un(s)), v = new Float32Array(a.length); for (let i = 0; i < a.length; i++) v[i] = a[i] / 32767; tracks.push(new THREE.QuaternionKeyframeTrack(bn + '.quaternion', times, v)); }
   const hips = J.rig.find(r => /Hips$/.test(r[0])); if (hips && J.hp) tracks.push(new THREE.VectorKeyframeTrack(hips[0] + '.position', times, new Float32Array(un(J.hp))));
-  return { rig: g, armOut: D.armOut || 0, clip: new THREE.AnimationClip(D === DANCE ? DANCE.name : 'dance_' + key, J.dur, tracks) }; }).catch(e => { console.warn('dance', key, e); return null; })); }
+  return { rig: g, armOut: D.armOut || 0, headUp: D.headUp, clip: new THREE.AnimationClip(D === DANCE ? DANCE.name : 'dance_' + key, J.dur, tracks) }; }).catch(e => { console.warn('dance', key, e); return null; })); }
 danceSrc(); // (fetched once, at boot)
 // ARMS (his: "all the home-screen dancers need their arms adjusted, other than ROBOTHEAD ... he looks perfect"): the retarget gives every heroine ROBOTHEAD's
 // arm ANGLES (measured: within 2 deg), but his arms hang out round a 0.35 m jacket -- on her 0.18-0.26 m shoulders over wider hips the same angle put her
@@ -487,13 +487,31 @@ function danceGround(rec, c) { const hp = c.tracks.find(t => /Hips\.position$/.t
   a.stop(); mx.uncacheRoot(sc); back(); const dy = sum / n; rec.danceDy = +dy.toFixed(4); if (Math.abs(dy) < .002) return;
   const m = hips.parent.matrixWorld.clone().invert(), o = new THREE.Vector3(0, 0, 0).applyMatrix4(hips.parent.matrixWorld), d = o.clone().add(new THREE.Vector3(0, -dy, 0)).applyMatrix4(m).sub(o.clone().applyMatrix4(m));
   for (let i = 0; i < hp.values.length; i += 3) { hp.values[i] += d.x; hp.values[i + 1] += d.y; hp.values[i + 2] += d.z; } }
+/* (Colin on 1647, HAVOC's groove: "she looks UP too much ... showing a big portion of her neck") HEAD LEVEL. Measured on her: the head pitched up to 41 deg
+   (mean 23) over her rest. DANCES[k].headUp (groove .35): at every key of the take (after CALM DANCES) the head's facing is measured against her REST facing
+   (model forward), and only its UPWARD pitch is scaled to headUp -- turned down about her own sideways axis, 40 % on the neck, 60 % on the head; a pitch
+   down is left as it is, so the beat's nod stays. Every hero on that take. Perf PLAYER & MOVES: DANCE HEAD LEVEL ON / OFF (jax.dhead).
+   (Most of her look-up was not the take: every hero's def.titleLift 30 -- the title idle's head lift -- was still applied over the per-hero select dances,
+   which 08's title head pass did not count as a dance. Measured on HAVOC: the take's head 8 deg DOWN after the mixer, 19-20 up on screen. Same switch.) */
+const DHEAD = { on: (() => { try { return localStorage.getItem('jax.dhead') !== '0'; } catch (e) { return true; } })() };
+function danceHeadLevel(rec, c, k) { const sc = rec.scene; let head = null, neck = null; sc.traverse(o => { if (o.isBone) { if (!head && /Head$/.test(o.name)) head = o; if (!neck && /Neck$/.test(o.name)) neck = o; } }); if (!head || !neck || !rec.restLocal) return;
+  const th = c.tracks.find(t => t.name === head.name + '.quaternion'), tn = c.tracks.find(t => t.name === neck.name + '.quaternion'); if (!th || !tn || th.times.length !== tn.times.length) return;
+  const keep = rec.restLocal.map(([b]) => [b.quaternion.clone(), b.position.clone()]); for (const [b, q, p] of rec.restLocal) { b.quaternion.copy(q); b.position.copy(p); } sc.updateMatrixWorld(true);
+  const mq = sc.getWorldQuaternion(new THREE.Quaternion()), up = new THREE.Vector3(0, 1, 0).applyQuaternion(mq), fL = new THREE.Vector3(0, 0, 1).applyQuaternion(mq).applyQuaternion(head.getWorldQuaternion(new THREE.Quaternion()).invert());
+  const dbg = rec.headLvl = { n: 0, b: 0, a: 0, keys: th.times.length }; const mx = new THREE.AnimationMixer(sc), a = mx.clipAction(c); a.play(); const H = new Float32Array(th.values), N = new Float32Array(tn.values), f = new THREE.Vector3(), r = new THREE.Vector3(), q = new THREE.Quaternion(), w = new THREE.Quaternion(), pw = new THREE.Quaternion();
+  const turn = (b, ang) => { b.getWorldQuaternion(w); b.parent.getWorldQuaternion(pw); b.quaternion.copy(pw.invert().multiply(q.setFromAxisAngle(r, ang).multiply(w))); b.updateMatrixWorld(true); };
+  try { for (let i = 0; i < th.times.length; i++) { mx.setTime(th.times[i]); sc.updateMatrixWorld(true); f.copy(fL).applyQuaternion(head.getWorldQuaternion(w)); const pitch = Math.asin(clamp(f.dot(up), -1, 1)); if (pitch <= 0) continue;
+      r.crossVectors(f, up); if (r.lengthSq() < 1e-8) continue; r.normalize(); const d = pitch * (k - 1); turn(neck, d * .4); turn(head, d * .6); neck.quaternion.toArray(N, i * 4); head.quaternion.toArray(H, i * 4);
+      f.copy(fL).applyQuaternion(head.getWorldQuaternion(w)); dbg.n++; dbg.b = Math.max(dbg.b, pitch * 57.3); dbg.a = Math.max(dbg.a, Math.asin(clamp(f.dot(up), -1, 1)) * 57.3); } }
+  finally { a.stop(); mx.uncacheRoot(sc); rec.restLocal.forEach(([b], i) => { b.quaternion.copy(keep[i][0]); b.position.copy(keep[i][1]); }); sc.updateMatrixWorld(true); }
+  th.values.set(H); tn.values.set(N); }
 function danceAttach(rec) { danceSrc().then(D => { if (!D || !rec.restLocal || rec.act.dance) return; danceActBuild(rec, D, 'dance', true); }); }
 /* the same retarget + arm / hand / ground passes for any dance, as act[name] (lo / up halves); main: the title dance's own rec.danceRaw */
 function danceActBuild(rec, D, name, main) {
   const keep = rec.restLocal.map(([b]) => [b.quaternion.clone(), b.position.clone()]); for (const [b, q, p] of rec.restLocal) { b.quaternion.copy(q); b.position.copy(p); } // her REST for the retarget's rest map
   let c; try { c = retargetClips(D.rig, [D.clip], rec.scene, { lean: rec.def.leanFix || 0 })[0]; } finally { rec.restLocal.forEach(([b], i) => { b.quaternion.copy(keep[i][0]); b.position.copy(keep[i][1]); }); rec.scene.updateMatrixWorld(true); }
   c.tracks = c.tracks.filter(t => !!rec.scene.getObjectByName(t.name.slice(0, t.name.lastIndexOf('.'))));
-  if (main) rec.danceRaw = c.clone(); if (name === 'groove' && D.clip.name !== DANCE.name) danceCalm(c, DAMT.k); /* CALM DANCES: the select dance's swing scaled about its mean pose */ { const ex = (D.armOut || 0), da = rec.def.danceArm || [0, 0], deg = [da[0] + ex, da[1] + ex]; if (deg[0] || deg[1]) danceArms(rec, c, deg); } /* (MORE DANCES) + the take's own arm-out (DANCES[k].armOut: its hands ride closer to the hips than dance_01's; measured against each hero's own select IDLE, which already reads -2..-8 cm on the hip-gear heroes) */ if (rec.def.danceRelax !== false) danceRelax(rec, c, rec.def.danceRelax || ['Left']); /* (BUNNY; 1345: every hero) the free hand: relaxed fingers + a calm wrist */
+  if (main) rec.danceRaw = c.clone(); if (name === 'groove' && D.clip.name !== DANCE.name) danceCalm(c, DAMT.k); if (D.headUp != null && DHEAD.on) danceHeadLevel(rec, c, D.headUp); /* (HAVOC) HEAD LEVEL: the take's upward head pitch scaled */ /* CALM DANCES: the select dance's swing scaled about its mean pose */ { const ex = (D.armOut || 0), da = rec.def.danceArm || [0, 0], deg = [da[0] + ex, da[1] + ex]; if (deg[0] || deg[1]) danceArms(rec, c, deg); } /* (MORE DANCES) + the take's own arm-out (DANCES[k].armOut: its hands ride closer to the hips than dance_01's; measured against each hero's own select IDLE, which already reads -2..-8 cm on the hip-gear heroes) */ if (rec.def.danceRelax !== false) danceRelax(rec, c, rec.def.danceRelax || ['Left']); /* (BUNNY; 1345: every hero) the free hand: relaxed fingers + a calm wrist */
   danceGround(rec, c);
   const half = (keepLo, tag) => { const h = c.clone(); h.name = c.name + '#' + name + tag; h.tracks = h.tracks.filter(t => keepLo(LOWER.test(t.name))); return h; };
   const pair = { lo: rec.mixer.clipAction(half(lo => lo, '|lo')), up: rec.mixer.clipAction(half(lo => !lo, '|up')) };

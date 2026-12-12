@@ -147,9 +147,13 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
     perfStep('DANCE SPEED (x each take\'s own: shuffle .75, pump .85, bounce .9)', () => DSPD.k, x => { DSPD.k = Math.round(x * 100) / 100; try { localStorage.setItem('jax.dspd', String(DSPD.k)); } catch (e) {} }, .05, .3, 1.2, x => x.toFixed(2) + 'x'); }
   const b3 = document.createElement('button'), l3 = () => b3.textContent = 'SELECT DANCE FEET: ' + (DFEET.on ? 'PLANTED (both flat at her rest stance, hips + knees dance)' : 'FREE (the take\'s own feet, the old plant)'); l3();
   b3.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); DFEET.on = !DFEET.on; try { localStorage.setItem('jax.dfeet', DFEET.on ? 'PLANTED' : 'FREE'); } catch (er) {} l3(); }); perfRow('PLAYER & MOVES', b3);
+  const b5 = document.createElement('button'), l5 = () => b5.textContent = 'DANCE GUN CLEAR: ' + (GCLR.on ? 'ON (the gun arm turns out off her body)' : 'OFF'); l5();
+  b5.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); GCLR.on = !GCLR.on; try { localStorage.setItem('jax.gclr', GCLR.on ? '1' : '0'); } catch (er) {} l5(); }); perfRow('PLAYER & MOVES', b5);
+  const b6 = document.createElement('button'), l6 = () => b6.textContent = 'DANCE HEAD LEVEL: ' + (DHEAD.on ? 'ON (no title head lift over any dance; groove: upward pitch x .35)' : 'OFF (the old: +30 deg title lift over the select dances)'); l6();
+  b6.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); DHEAD.on = !DHEAD.on; try { localStorage.setItem('jax.dhead', DHEAD.on ? '1' : '0'); } catch (er) {} for (const id in RECS) if (RECS[id].danceKey) RECS[id].danceKey.groove = null; l6(); }); perfRow('PLAYER & MOVES', b6);
   const b4 = document.createElement('button'), l4 = () => b4.textContent = 'DANCE GUN ARM: ' + (DARM.on ? 'DANCE (no hold while she dances; the gun rides in her hand)' : 'HOLD (the old raised hold over the dance)'); l4();
   b4.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); DARM.on = !DARM.on; try { localStorage.setItem('jax.darm', DARM.on ? 'DANCE' : 'HOLD'); } catch (er) {} l4(); }); perfRow('LOOK', b4);
-  if (window.JAX) Object.assign(window.JAX, { IDLED, SELDANCE, DANCES, DAMT, DSPD, DFEET, DARM, ensureDanceAct: (n, k) => ensureDanceAct(RECS[charId], n, k) }); }, 0);
+  if (window.JAX) Object.assign(window.JAX, { IDLED, SELDANCE, DANCES, DAMT, DSPD, DFEET, DARM, GCLR, DHEAD, ensureDanceAct: (n, k) => ensureDanceAct(RECS[charId], n, k) }); }, 0);
 function jigCue(why) { if (!JIG.on || selecting) return; JIG.want = clock; JIG.why = why; }
 function jigThreat() { const P = player, r2 = JIG.safeR * JIG.safeR, near = p => p && (p.x - P.pos.x) ** 2 + (p.y - P.pos.y) ** 2 + (p.z - P.pos.z) ** 2 < r2;
   const lists = [typeof golems !== 'undefined' && golems, typeof robots !== 'undefined' && robots, typeof wasps !== 'undefined' && wasps];
@@ -698,6 +702,39 @@ function dfeetRest() { const rc = RECS[charId]; if (!rc || !rc.restLocal || rc.s
     if (!isFinite(sole)) sole = Math.min(...R.legs.map(L => L.a.y)) - .08; R.sole = sole; R.hips = hips; R.ok = true; }
   finally { rc.restLocal.forEach(([b], i) => { b.quaternion.copy(keep[i][0]); b.position.copy(keep[i][1]); }); model.updateMatrixWorld(true); }
   return R; }
+/* (Colin on 1647, HAVOC's groove: "at some point the pistol intersects her body") GUN CLEAR. Measured: with the hold off (DANCE ARM) the gun rides her
+   hanging hand, and over her dance its mesh sat 0.1 - 1 cm from her skin on EVERY frame (thigh 46 %, hips + belly 41 %, her other forearm) -- in her, by eye.
+   Every frame she dances on the title with the gun in hand: ~36 points of the gun's mesh against ~1400 of her own skin vertices (hips / spine / legs / skirt
+   / the other arm: everything but the gun arm + head), each with an outward normal from its bone's axis; a point closer than GCLR.gap (2.5 cm) along it is
+   in. The gun arm then turns out from the shoulder, about the axis that moves the worst point along its normal, by the depth (3 passes), capped at
+   GCLR.max deg; eased in FAST (GCLR.rise) and out slowly (GCLR.fall) so it never pops, and the gun is re-seated in the hand. Every hero, any dance.
+   Perf PLAYER & MOVES: DANCE GUN CLEAR ON / OFF (jax.gclr). GCLR.dbg: depth before / after, deg. */
+const GCLR = { on: (() => { try { return localStorage.getItem('jax.gclr') !== '0'; } catch (e) { return true; } })(), gap: .025, max: 35, rise: 30, fall: 5, Q: new THREE.Quaternion(), B: {}, dbg: null };
+function gclrBody(side) { const key = charId + side, c = GCLR.B[key]; if (c && c.root === model) return c; const pts = [], other = side === 'Left' ? 'Right' : 'Left'; const gunArm = new RegExp(side + '(Arm|ForeArm|Hand)'), skip = /Head|Neck|HeadTop|weapon|Eye/i;
+  model.traverse(o => { if (!o.isSkinnedMesh || !o.visible || !o.geometry.attributes.skinIndex) return; const si = o.geometry.attributes.skinIndex, sw = o.geometry.attributes.skinWeight, n = o.geometry.attributes.position.count, st = Math.max(1, Math.floor(n / 5000));
+    for (let i = 0; i < n; i += st) { let wb = 0, ib = 0; for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (w > wb) { wb = w; ib = si.getComponent(i, k); } } const b = o.skeleton.bones[ib]; if (!b || gunArm.test(b.name) || skip.test(b.name)) continue;
+      const ch = b.children.find(x => x.isBone); pts.push({ o, i, b, ch }); } });
+  const r = { root: model, pts: pts.length > 1400 ? pts.filter((_, i) => i % Math.ceil(pts.length / 1400) === 0) : pts }; return GCLR.B[key] = r; }
+const _gcl = { v: new THREE.Vector3(), a: new THREE.Vector3(), b: new THREE.Vector3(), n: new THREE.Vector3(), q: new THREE.Quaternion(), w: new THREE.Quaternion(), M: new THREE.Matrix4() };
+function gclrPts(g) { if (!g.userData.gcl) { const L = []; g.updateMatrixWorld(true); const inv = g.matrixWorld.clone().invert(); g.traverse(o => { if (o.isMesh && o.geometry && o.geometry.attributes.position) { const P = o.geometry.attributes.position, st = Math.max(1, Math.floor(P.count / 12)); for (let i = 0; i < P.count; i += st) L.push(new THREE.Vector3().fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld).applyMatrix4(inv)); } });
+    g.userData.gcl = L.length > 36 ? L.filter((_, i) => i % Math.ceil(L.length / 36) === 0) : L; } return g.userData.gcl; }
+function gclrSkin(body) { const out = []; for (const p of body) { const v = p.o.getVertexPosition(p.i, new THREE.Vector3()).applyMatrix4(p.o.matrixWorld); p.b.getWorldPosition(_gcl.a);
+    if (p.ch) { p.ch.getWorldPosition(_gcl.b); const ab = _gcl.b.sub(_gcl.a), u = clamp(_gcl.n.subVectors(v, _gcl.a).dot(ab) / Math.max(1e-8, ab.lengthSq()), 0, 1); _gcl.a.addScaledVector(ab, u); }
+    const n = new THREE.Vector3().subVectors(v, _gcl.a); if (n.lengthSq() < 1e-10) continue; out.push([v, n.normalize()]); } return out; }   /* her skin points this frame + outward normals (from the bone's axis) */
+function gclrDepth(G, BP, out) { let worst = 0; for (const [v, n] of BP) for (const q of G) { const d = _gcl.v.subVectors(q, v); if (d.lengthSq() > .0064) continue; const s = d.dot(n), lat = d.addScaledVector(n, -s).length(); if (lat > .02) continue; const dep = GCLR.gap - s; if (dep > worst) { worst = dep; out.p = q; out.n = n; } }
+  return worst; }
+function gunClear(dt) { const g = TGA.gun; if (!GCLR.on || !g || !g.visible || !tgaDancing() || TGA.toss || TGA.st !== 'held' || TGA.k > .05 || tartActive()) { GCLR.Q.identity(); GCLR.dbg = null; return; }
+  const B = tgaBones(TGA.side); if (!B) return; const body = gclrBody(TGA.side), L = gclrPts(g); if (!body.pts.length || !L.length) return;
+  model.updateMatrixWorld(true); model.traverse(o => { if (o.isSkinnedMesh) o.skeleton.update(); });
+  const seat = () => { if (gripWorld(TGA.side, _gcl.M)) { g.matrix.copy(_gcl.M); g.matrixWorldNeedsUpdate = true; g.updateMatrixWorld(true); } }, G = () => L.map(p => p.clone().applyMatrix4(g.matrixWorld));
+  seat(); const arm0 = B.arm.quaternion.clone(), aw0 = B.arm.getWorldQuaternion(new THREE.Quaternion()), S = B.arm.getWorldPosition(new THREE.Vector3()), hit = {};
+  const BP = gclrSkin(body.pts), d0 = gclrDepth(G(), BP, hit); let d = d0;
+  for (let it = 0; it < 3 && d > .002; it++) { const r = hit.p.clone().sub(S), ax = new THREE.Vector3().crossVectors(r, hit.n); if (ax.lengthSq() < 1e-10) break; ax.normalize(); const ang = Math.min((d + .005) / Math.max(.15, r.length()), .3);
+    B.arm.getWorldQuaternion(_gcl.w); B.arm.parent.getWorldQuaternion(_gcl.q); B.arm.quaternion.copy(_gcl.q.invert().multiply(new THREE.Quaternion().setFromAxisAngle(ax, ang).multiply(_gcl.w))); B.arm.updateMatrixWorld(true); seat(); d = gclrDepth(G(), BP, hit); }
+  const need = B.arm.getWorldQuaternion(new THREE.Quaternion()).multiply(aw0.clone().invert()); { const lim = GCLR.max * Math.PI / 180, an = 2 * Math.acos(clamp(Math.abs(need.w), 0, 1)); if (an > lim) need.slerp(new THREE.Quaternion(), 1 - lim / an); }
+  const angOf = q => 2 * Math.acos(clamp(Math.abs(q.w), 0, 1)), up = angOf(need) > angOf(GCLR.Q); GCLR.Q.slerp(need, 1 - Math.exp(-dt * (up ? GCLR.rise : GCLR.fall)));
+  B.arm.quaternion.copy(arm0); B.arm.updateMatrixWorld(true); B.arm.getWorldQuaternion(_gcl.w); B.arm.parent.getWorldQuaternion(_gcl.q); B.arm.quaternion.copy(_gcl.q.invert().multiply(GCLR.Q.clone().multiply(_gcl.w))); B.arm.updateMatrixWorld(true); seat();
+  GCLR.dbg = { in: +(d0 * 100).toFixed(1), left: +(d * 100).toFixed(1), deg: +(angOf(GCLR.Q) * 57.3).toFixed(1) }; }
 const _df = { h: new THREE.Vector3(), k: new THREE.Vector3(), a: new THREE.Vector3(), t: new THREE.Vector3(), u: new THREE.Vector3(), v: new THREE.Vector3(), q: new THREE.Quaternion(), fq: new THREE.Quaternion(), mq: new THREE.Quaternion(), yq: new THREE.Quaternion(), Y: new THREE.Vector3(0, 1, 0) };
 function dfeetLock() { const w = DFEET.on ? selDanceW() : 0; if (w < .01 || !model || tartActive()) { DFEET.dbg = null; return; } const R = dfeetRest(); if (!R) return; const K = _df; model.updateMatrixWorld(true);
   K.yq.setFromAxisAngle(K.Y, (TGA.fEff || 0) * Math.PI / 180); model.getWorldQuaternion(K.mq);
@@ -2288,7 +2325,7 @@ function titleRender(dt) {
   // POSE: no gun in the idle
   if (tqIdle()) { if (!TQ.gunHid) TQ.gunHid = new Set(); for (const g of [pistol, typeof pistolL !== 'undefined' ? pistolL : null, launcher, typeof longGun !== 'undefined' ? longGun : null]) if (g && g.visible) { g.visible = false; TQ.gunHid.add(g); } }
   // HEAD UP: the idle (calm) bows her head -- on a deep TV head that read as 'pitched at the camera'; on the title the neck + head ease back toward their rest
-  { const rc = RECS[charId], dW = 1 - clamp(W.dance ? W.dance.lo : 0, 0, 1); /* (769) the dance keeps its own head */ if (tqIdle() && rc && rc.headRest && dW > .01) { const k = (rc.def.titleHead != null ? rc.def.titleHead : TQ.head) * dW; if (k > 0) for (const [b, q] of rc.headRest) b.quaternion.slerp(q, k);
+  { const rc = RECS[charId], dW = 1 - clamp(Math.max(0, ...[...(DHEAD.on ? DANCEN : ['dance'])].map(n => W[n] ? W[n].lo : 0)), 0, 1); /* (769) the dance keeps its own head -- (Colin on 1647, HAVOC: 'she looks UP too much') EVERY dance: this read only the old title dance, so a hero's own select dance (groove / twist / ...) got her def.titleLift on top -- HAVOC's 30 deg: her head 28 deg up over what the take does */ if (tqIdle() && rc && rc.headRest && dW > .01) { const k = (rc.def.titleHead != null ? rc.def.titleHead : TQ.head) * dW; if (k > 0) for (const [b, q] of rc.headRest) b.quaternion.slerp(q, k);
     // (build 648) TITLE LIFT: a hero whose idle bows the head (CYANIDE) gets it turned UP by def.titleLift degrees, split over neck + head, about her own right axis
     if (rc.def.titleLift && rc.headRest.length) { model.updateMatrixWorld(true); const ax = new THREE.Vector3(1, 0, 0).applyQuaternion(model.getWorldQuaternion(new THREE.Quaternion())).normalize(),
       dq = new THREE.Quaternion().setFromAxisAngle(ax, -rc.def.titleLift * dW * Math.PI / 180 / rc.headRest.length), w = new THREE.Quaternion(), pw = new THREE.Quaternion();
@@ -2299,7 +2336,7 @@ function titleRender(dt) {
   try { tlogoTick(); } catch (e) { if (!TLOGO.err) { TLOGO.err = 1; console.warn('title logo', e); } } /* (843) the logo IN the scene, behind the robot */
   try { tbotTick(dt); } catch (e) { if (!TBOT.err) { TBOT.err = 1; console.warn('title robot', e); } } /* (842) the 3-D robot */
   try { titleGunArm(dt); } catch (e) { if (!TGA.err) { TGA.err = 1; console.warn('title gun arm', e); } } /* (841) her gun arm, over the pose */
-  try { dfeetLock(); } catch (e) { if (!DFEET.err) { DFEET.err = 1; console.warn('dance feet', e); } } /* (DANCE FEET) both feet locked flat at her rest stance -- last, after the gun arm's hip turn */
+  try { dfeetLock(); } catch (e) { if (!DFEET.err) { DFEET.err = 1; console.warn('dance feet', e); } } try { gunClear(dt); } catch (e) { if (!GCLR.err) { GCLR.err = 1; console.warn('gun clear', e); } } /* (GUN CLEAR) the pistol off her body while she dances -- after the legs are locked */ /* (DANCE FEET) both feet locked flat at her rest stance -- last, after the gun arm's hip turn */
   try { gripCurl(dt, true); } catch (e) { if (!GRIP.err) { GRIP.err = 1; console.warn('finger grip', e); } } try { geFingers('title'); } catch (e) {} /* (09i GRIP EDITOR) */ /* (09, his 864) the fingers round the title gun */
   // POST: the clean grade, for this draw only
   if (TQ.post === 'CLEAN' && KL.on) { const keep = { aa: KL.aa, sharpen: KL.sharpen, vig: KL.vig, sat: KL.sat, exposure: KL.exposure, bloomK: KL.bloomK, bloomT: KL.bloomT, warm: KL.warm, tm: renderer.toneMapping, tme: renderer.toneMappingExposure };
