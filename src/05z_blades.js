@@ -359,7 +359,10 @@ function skClipT(P, n, d, wNow, wWant, dt) { const A = P.skA; if (!A) return 0; 
 // full, back in 10 s) -- flat discs + a ring on the floor (no glowing balls), one instanced draw, a spent pad dims to a dark disc until it comes back.
 const BPADS = [[-26, -12, 1], [-26, 12, 1], [26, -12, 1], [26, 12, 1], [0, -14, 1], [0, 14, 1],
   [-17, 0, 0], [17, 0, 0], [-9, -6, 0], [-9, 6, 0], [9, -6, 0], [9, 6, 0], [-20, -7, 0], [-20, 7, 0], [20, -7, 0], [20, 7, 0], [0, -6.5, 0], [0, 6.5, 0]];
-function bpadBuild() { if (BOOST2.mesh || !ARN.g) return; const g = new THREE.CylinderGeometry(1, 1, .06, 28, 1, false), m = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), BPADS.length * 2);
+/* (Colin, Dec 12: "remove the boost power-ups for now, I have endless boost... these weird yellow pucks") perf BOOST PADS: OFF (default) / ON (jax.bpads) */
+const BPADON = (() => { try { return localStorage.getItem('jax.bpads') === '1'; } catch (e) { return false; } })();
+setTimeout(() => { try { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'BOOST PADS: ' + (BPADON ? 'ON' : 'OFF'); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { localStorage.setItem('jax.bpads', BPADON ? '0' : '1'); } catch (er) {} setTimeout(() => location.reload(), 150); }); perfRow('ARENA', b); } catch (e) {} }, 1500);
+function bpadBuild() { if (!BPADON || BOOST2.mesh || !ARN.g) return; const g = new THREE.CylinderGeometry(1, 1, .06, 28, 1, false), m = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), BPADS.length * 2);
   const kx = ARN.ax / 36, kz = ARN.az / 22; BOOST2.pads = BPADS.map(([x, z, big], i) => ({ x: ARN.c.x + x * kx, z: ARN.c.z + z * kz, big: !!big, r: big ? 1.35 : .75, t: 0, i }));   /* (1651) laid out for 72 x 44, spread with ARENA SIZE */
   m.frustumCulled = false; m.userData.noLook = true; m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(BPADS.length * 2 * 3), 3); BOOST2.mesh = m; ARN.g.add(m); ARN.draws++; ARN.tris += g.index.count / 3 * BPADS.length * 2;
   for (const p of BOOST2.pads) bpadShow(p); try { renderer.compile(m, camera, scene); } catch (e) {} }
