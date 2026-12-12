@@ -125,3 +125,8 @@ on a full tank (no fuel pickups needed here: the tank refills on the ground in t
   the front is far) -> play. No page load. One destination previews / loads at a time.
 - **The centerpiece** is lower: 3 tiers (top 6 m) + a round holo DAIS at 6.5 m, the beam rises from it (seen from her eye height); the ring at 16 m.
 - Known: arriving at the arena in place, the skates (attached at page load on ?sb=arena) and the ball-cam button are not there.
+
+## Parked: the central elevator (Colin, after 1775)
+Not built. His idea for the hub's entry lift: the CENTREPIECE is one giant elevator -- she stands on it and it takes her up (not every pad: the per-pad
+rise of 1755 misread him and is off; the pads only select the destination, the Stargate gate is the way in). To revisit after the gate + skydive-through-the-
+portal work: one big platform at the hall's centre, its own rise + the hall falling away, then the chosen destination.
