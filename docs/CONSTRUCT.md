@@ -144,3 +144,9 @@ a hold-to-turn interaction on the right stick (angle accumulated, a ratchet clic
 - HEAVY (default): an 11 cm spring sink with overshoot. The MECH press sound starts at the sink, timed so its latch clunk lands when the plate hits its stop (spring .98 at 0.15 s, so the press starts 0.04 s after she steps on). At the lock: a small downward camera kick (7 cm, eased back by the rig), a lighter shake (0.08), seam dust, and the 8 rim lights step on in pairs from the gate side, each flashing as it lights (one mesh for all 3 pads: 1 draw, 1 program).
 - LATCH: once a pad arms, its hologram stays up, the rim stays lit and the gate stays armed after she steps off, until she locks a different pad. Shuffle tolerance: on within 1.2 m, off only past 1.5 m (or off the floor) for 0.22 s.
 - Switch: CONSTRUCT PAD FEEL HEAVY / OLD (reloads).
+
+## Gate look: HOLE (Colin, Dec 12)
+- HOLE (default): the gate is a real hole. A second camera at the player camera's exact pose relative to the gate renders a small preview world of the armed destination (sky dome, ground grid beyond the doorway, one instanced box set laid out per destination: Hazard City street + blocks + hazard bands + crane / the ball arena bowl + voxel ball / the hanging cube) into one 384-px-tall target. The disc samples it at its own screen position, so it lines up and shifts in true parallax. Edge: a lens warp toward the boundary, a darkened cut edge and a thin flowing rim in the destination colour (no glow disc).
+- It only renders from the disc's own onBeforeRender: gate open, disc drawn, camera on the hall side. The disc is front-side only, so from behind or the side it's just the ring.
+- Cost: +3 draws into the target while it's open and on screen (0 otherwise), about +5 programs (pre-compiled at build), ~0.1 ms CPU per frame. The target is allocated once and only resized if the aspect changes.
+- Switch: CONSTRUCT GATE LOOK HOLE / OLD (reloads).
