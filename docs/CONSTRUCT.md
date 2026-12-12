@@ -139,3 +139,8 @@ a hold-to-turn interaction on the right stick (angle accumulated, a ratchet clic
 - MURAL (default): 19 banners, 4.5 m wide x 8 m tall, bottom 1.8 m up, hung at R-2.5 in front of the gallery ledge, facing the centre. Two arcs (11 + 8) leave the gate arc and both hop routes clear. One 2048 atlas (288x512 tiles), 2 instanced draws (pictures + frames).
 - Z-fight fix: the 1791 frame box's front face sat ~1 cm behind the picture; now the frame's front face is 4 cm behind the picture and the picture hangs 2.5 m off the wall. Masked frame-diff (10 frames, slow camera, plaque pixels only, debris/overlay excluded): 1791 near 93 / across 60 toggles, now 9 (debris cube edge) / 0.
 - Switch: CONSTRUCT HUB PLAQUES MURAL / SMALL (1791 size, with the fix) / OFF (key jax.hubPlaques2).
+
+## Pad feel + latch (Colin, Dec 12; build after 1796)
+- HEAVY (default): an 11 cm spring sink with overshoot. The MECH press sound starts at the sink, timed so its latch clunk lands when the plate hits its stop (spring .98 at 0.15 s, so the press starts 0.04 s after she steps on). At the lock: a small downward camera kick (7 cm, eased back by the rig), a lighter shake (0.08), seam dust, and the 8 rim lights step on in pairs from the gate side, each flashing as it lights (one mesh for all 3 pads: 1 draw, 1 program).
+- LATCH: once a pad arms, its hologram stays up, the rim stays lit and the gate stays armed after she steps off, until she locks a different pad. Shuffle tolerance: on within 1.2 m, off only past 1.5 m (or off the floor) for 0.22 s.
+- Switch: CONSTRUCT PAD FEEL HEAVY / OLD (reloads).
