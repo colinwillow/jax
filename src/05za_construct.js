@@ -960,7 +960,7 @@ function conGoTick(dt) { const G = CON.go; G.t += dt;
     if (G.t < CONGO.dis) return;
     // into the city: she stands at the story's start, the hall hidden (kept), the city's own pieces given back their visibility
     if (G.D.url) { CON.st = 'gone'; try { navGo(G.D.url); } catch (e) { location.href = G.D.url; } return; }   /* a destination with its own page: the loader takes it from the white */
-    conArrive(G.D.id); GF.tpTag = 'construct -> ' + G.D.id;
+    if (G.D.id === 'story' && CON.drop === 'SKY' && CON.entry !== 'SKYDIVE') conDropArrive(G.D); else conArrive(G.D.id); GF.tpTag = 'construct -> ' + G.D.id + (CONSD.gate ? ' (sky drop)' : '');
     CON.g.visible = false; for (const [o, v] of CON.hidVis) if (!CON.skySet.has(o)) { o.visible = v; CON.hidVis.delete(o); } if (GF.mover === conMover) GF.mover = null;   /* the city's own pieces back now; the sky stays white until the front is far */
     if (CONBU.staged) conStStart(G.D.id); else conRiseStart(G.D.id);   /* THE BUILD-UP: they rise / rain in from here */
     CONU.uDis.value.w = -1; CON.st = 'build'; G.t = 0; CON.buildR = CONGO.r0; try { sfxSet('whoosh', .4, .8, .95); } catch (e) {} return; }
@@ -1212,10 +1212,18 @@ function conBuildLight() { const k = Math.min(1, CON.go.t / CONGO.build), kl = C
 // ground she flips upright, drops hard, a short JET burst, and lands with the HERO LANDING; the landing spot is nudged to the nearest clear walkable top
 // if her column is blocked. Shooting / the jet in the fall: the normal air rules (the jet lit = the dive lets go of her fall speed).
 // Perf LOOK: CONSTRUCT HUB ENTRY: SKYDIVE (default, the city) / GATE (the walk-through).
-const CONSD = { ph: null, T: 0, t: 0, rise: 4.6, riseH: 24, alt: 90, base: 3.6, dive: 9.5, flare: 2.4, hs: 7.5, hand: 9, burst: 3.4, auto: 3, jumpAt: 3.0, th: 0, cw: 0, void: 0x0b0d1a,
+const CONSD = { ph: null, T: 0, t: 0, rise: 4.6, riseH: 24, alt: 90, alt2: 72, base: 3.6, dive: 9.5, flare: 2.4, hs: 7.5, hand: 9, burst: 3.4, auto: 3, jumpAt: 3.0, th: 0, cw: 0, void: 0x0b0d1a,
   fogAlt: (() => { try { const v = localStorage.getItem('jax.conDiveFog'); return v === null ? 0 : +v || 0; } catch (e) { return 0; } })(), shapes: null, pad: null, wind: null, safe: null, log: [], peak: { calls: 0, tris: 0, progs: 0 } };
 CON.entry = (() => { try { return localStorage.getItem('jax.conEntry2') === 'SKYDIVE' ? 'SKYDIVE' : 'GATE'; } catch (e) { return 'GATE'; } })();   /* (Colin on 1775: "go back to the Stargate version") GATE is the default again: the pads only SELECT the place; the per-pad rise stays only behind SKYDIVE, for comparison (a new key: a 1755 SKYDIVE setting does not carry over) */
 function conNoLay() { return !!CONSD.ph && CONSD.ph !== 'rise'; }   /* (1756, 02 layStreets) */
+CON.drop = (() => { try { return localStorage.getItem('jax.conDrop') === 'GROUND' ? 'GROUND' : 'SKY'; } catch (e) { return 'SKY'; } })();
+// (Colin on 1775: "falling in from the sky I could still see happening THROUGH the portal") GATE DROP: SKY -- the gate's warp ends with her out of a portal
+// high over Hazard City (CONSD.alt2), falling in while the city builds below; the same steered skydive, no pad, no flat cards. GROUND = the old arrival.
+function conDropArrive(D) { const P = player, sp = SLICE.spawn, S = CONSD; P.pos.set(sp[0], S.alt2, sp[2]); P.vel.set(0, -1, 0); P.grounded = false; camYaw = P.yaw = 0;
+  S.ph = 'dive'; S.t = 0; S.T = 0; S.th = Math.PI / 2 * .9; S.vf = 2; S.log = [{ ev: 'portal', t: 0, at: [sp[0], S.alt2, sp[2]] }]; S.peak = { calls: 0, tris: 0, progs: 0 }; S.minH = undefined; S.gate = 1; S.cw = 1;
+  const R = conPortalRing(); R.position.set(P.pos.x, P.pos.y + 2.4, P.pos.z); R.material.color.setHex(D.col); R.visible = true; R.userData.t = 0; }
+function conPortalRing() { if (CONSD.ring2) return CONSD.ring2; const m = new THREE.Mesh(new THREE.TorusGeometry(2.6, .09, 8, 64), new THREE.MeshBasicMaterial({ color: 0xff8a2a, toneMapped: false }));
+  m.rotation.x = Math.PI / 2; m.visible = false; m.frustumCulled = false; scene.add(m); CONSD.ring2 = m; return m; }   /* the portal she drops out of: a solid ring of light, closing behind her (no card) */
 function conDiveDest(D) { return !!D && D.id === 'story' && CON.entry === 'SKYDIVE'; }
 function conDiveWarm() { const S = CONSD.shapes = new THREE.Group(), rng = conRng(404), geos = [new THREE.IcosahedronGeometry(1, 0), new THREE.OctahedronGeometry(1, 0), new THREE.BoxGeometry(1.4, 1.4, 1.4), new THREE.TetrahedronGeometry(1.2, 0), new THREE.DodecahedronGeometry(1, 0)];
   const mat = new THREE.LineBasicMaterial({ color: 0x8fe9ff, transparent: true, opacity: 0, depthWrite: false, fog: false, toneMapped: false });
@@ -1223,7 +1231,7 @@ function conDiveWarm() { const S = CONSD.shapes = new THREE.Group(), rng = conRn
     const a = i / 9 * Math.PI * 2 + rng(), r = 16 + rng() * 22; e.position.set(Math.sin(a) * r, 6 + rng() * 30, Math.cos(a) * r); e.scale.setScalar(2.5 + rng() * 5); e.userData.w = [(rng() - .5) * .3, (rng() - .5) * .3, rng() * .4 + .1]; S.add(e); }
   CONSD.mat = mat; geos.forEach(g => g.dispose()); S.visible = false; S.frustumCulled = false; scene.add(S);
   const p0 = CON.pads[0]; CONSD.pad = new THREE.Mesh(p0.plate.geometry, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, toneMapped: false })); CONSD.pad.visible = false; CONSD.pad.frustumCulled = false; scene.add(CONSD.pad);
-  for (const o of [S, CONSD.pad]) { o.visible = true; o.position.copy(CON.c); try { renderer.compile(o, camera, scene); } catch (e) {} o.visible = false; } }
+  conPortalRing(); for (const o of [S, CONSD.pad, CONSD.ring2]) { o.visible = true; o.position.copy(CON.c); try { renderer.compile(o, camera, scene); } catch (e) {} o.visible = false; } }
 function conLiftStart(p) { if (CONSD.ph || CON.st !== 'hall') return; const P = player; CONSD.ph = 'rise'; CONSD.t = 0; CONSD.p = p; CONSD.bg0 = CON.bg.clone(); CON.st = 'rise';
   const L = CONSD.pad; L.position.set(p.x, .11, p.z); L.rotation.copy(p.plate.rotation); L.visible = true; p.plate.visible = false; CONSD.sh0 = new THREE.Vector3(p.x, 0, p.z); CONSD.shapes.position.copy(CONSD.sh0); CONSD.shapes.visible = true;
   CONU.uDis.value.set(p.x, 0, p.z, .01); CON.beamM.visible = false; CONSD.log = []; CONSD.peak = { calls: 0, tris: 0, progs: 0 };
@@ -1257,15 +1265,27 @@ function conDiveTick(dt) { const P = player, S = CONSD; S.t += dt; S.T += dt; co
     P.yaw = camYaw + fx * .5; S.th += (Math.PI / 2 * .9 + fy * .28 - S.th) * Math.min(1, dt * 4); conWind(.45 + .55 * Math.min(1, -P.vel.y / S.dive)); S.minH = Math.min(S.minH ?? 1e9, h);
     if (h < S.hand && S.t > 1) { S.ph = 'land'; S.t = 0; S.safe = conSafeTop(P.pos.x, P.pos.z, P.pos.y); S.log.push({ ev: 'flip', t: +S.T.toFixed(1), at: [P.pos.x, P.pos.y, P.pos.z].map(v => +v.toFixed(1)), nudge: S.safe ? [S.safe.x, S.safe.z].map(v => +v.toFixed(1)) : null }); P.vel.y = -17; } }
   else if (S.ph === 'land') { S.th *= Math.max(0, 1 - dt * 9); if (S.safe) { P.pos.x += (S.safe.x - P.pos.x) * Math.min(1, dt * 6); P.pos.z += (S.safe.z - P.pos.z) * Math.min(1, dt * 6); } P.vel.x *= Math.exp(-dt * 3); P.vel.z *= Math.exp(-dt * 3);
-    if (!S.burst && h < S.burst) { S.burst = true; P.vel.y = -13.5; try { sfxSet('whoosh', .45, 1.3, 1.5); } catch (e) {} conTone('sawtooth', 140, 60, .35, .12, 900); for (let k = 0; k < 10; k++) conPuff(P.pos.x + (Math.random() - .5) * .4, P.pos.y - .2, P.pos.z + (Math.random() - .5) * .4, (Math.random() - .5) * 2, -6 - Math.random() * 4, (Math.random() - .5) * 2, .35, .25, .05, 0xfff0b0, 0xff6a20, true, 1, 1.5); }
-    if (P.grounded || S.t > 4) { S.log.push({ ev: 'landed', t: +S.T.toFixed(1), at: [P.pos.x, P.pos.y, P.pos.z].map(v => +v.toFixed(2)), hero: !!(P.hla || P.hlaW), grounded: P.grounded }); S.ph = null; S.burst = false; S.th = 0; conWind(0); if (CONW.mesh) CONW.mesh.visible = false; return; } }
-  if (model && S.th > .002) { const th = S.th, hh = typeof KD !== 'undefined' ? KD.hip : .9; model.rotation.set(th, 0, 0); model.position.set(0, hh - hh * Math.cos(th), -hh * Math.sin(th)); }   /* belly-down, about her hips */ }
+    if (!S.burst && h < S.burst) { S.burst = true; P.vel.y = -13.5; try { sfxSet('whoosh', .45, 1.3, 1.5); } catch (e) {} conTone('sawtooth', 140, 60, .35, .12, 900); }
+    if (P.grounded || S.t > 4) { S.log.push({ ev: 'landed', t: +S.T.toFixed(1), at: [P.pos.x, P.pos.y, P.pos.z].map(v => +v.toFixed(2)), hero: !!(P.hla || P.hlaW), grounded: P.grounded }); S.ph = null; S.burst = false; S.th = 0; S.pv = null; S.gate = 0; conWind(0); if (CONW.mesh) CONW.mesh.visible = false; return; } }
+  S.fx = input.move.x || 0;   /* (the pose itself is set at render: conDivePose) */
+  if (S.gate && CONBU.grid) CONBU.grid.visible = false;   /* no flat plane under the fall: the build-front's scan grid read as a giant disc from up there */ }
+// at render, AFTER every other pose writer of the frame (Colin on 1775: "very glitchy ... rotated about her HIPS, not the root"): belly-down = her own air pose
+// pitched about her real HIPS bone (the air flip's pivot: the hips found in the model's own frame, smoothed), steady, a small flutter, a lean into the steer
+const _cdPv = new THREE.Vector3(), _cdR = new THREE.Vector3();
+function conDivePose() { const S = CONSD; if (!model || !(S.th > .002)) return; const rc = typeof RECS !== 'undefined' ? RECS[charId] : null;
+  if (rc && !rc.hipsB) rc.scene.traverse(o => { if (o.isBone && /Hips$/.test(o.name)) rc.hipsB = o; });
+  model.rotation.set(0, 0, 0); model.position.set(0, 0, 0); model.updateMatrixWorld(true);
+  if (rc && rc.hipsB) { rc.hipsB.getWorldPosition(_cdPv); model.worldToLocal(_cdPv); _cdPv.multiply(model.scale); } else _cdPv.set(0, .95, 0);
+  const pv = S.pv || (S.pv = _cdPv.clone()); pv.lerp(_cdPv, .2); const t = CON.t, fl = S.ph === 'dive' ? 1 : 0;
+  model.rotation.set(S.th + fl * Math.sin(t * 5.3) * .025, 0, -(S.fx || 0) * .22 * fl + fl * Math.sin(t * 3.7) * .03, 'XZY'); model.updateMatrix();
+  _cdR.copy(pv).applyEuler(model.rotation); model.position.copy(pv).sub(_cdR); model.updateMatrixWorld(true); }
 // at render: the camera behind + above, looking down at the city (blended in / out); the wind streaks rising past it
 const _cdC = new THREE.Vector3(), _cdL = new THREE.Vector3(), _cdF = new THREE.Vector3(), _cdQ = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, -1, 0));
-function conDiveCam() { const S = CONSD, P = player, want = S.ph === 'top' || S.ph === 'dive' ? 1 : 0; S.cw += (want - S.cw) * .08; if (S.cw < .002) return;
+function conDiveCam() { const S = CONSD, P = player, want = S.ph === 'top' || S.ph === 'dive' ? 1 : 0; S.cw += (want - S.cw) * .08; const RG = S.ring2; if (RG && RG.visible) { RG.userData.t += 1 / 60; const u = RG.userData.t / 1.4; RG.scale.setScalar(Math.max(.001, 1 - u * u)); if (u >= 1) RG.visible = false; }
+  if (S.cw < .002) { conDivePose(); return; }
   const F = camF; _cdC.set(P.pos.x - F.x * 7, P.pos.y + 5.5, P.pos.z - F.z * 7); _cdL.set(P.pos.x + F.x * 9, P.pos.y - 14, P.pos.z + F.z * 9);
   camera.getWorldDirection(_cdF); const gl = _cdF.multiplyScalar(12).add(camera.position); camera.position.lerp(_cdC, S.cw); gl.lerp(_cdL, S.cw); camera.lookAt(gl); camera.updateMatrixWorld();
-  const M = conWarpMake(), on = S.ph === 'dive'; M.visible = on && CONW.t < 0; if (M.visible) { M.position.copy(camera.position); M.quaternion.copy(_cdQ); M.material.uniforms.uT.value = S.t * .32; M.material.uniforms.uK.value = .14 + .22 * Math.min(1, -P.vel.y / S.dive); M.updateMatrixWorld(); } }
+  conDivePose(); }   /* (1780, Colin: "low-res square / plane card effects") no streak cards in the fall: the wind is sound only */
 // ---- the tick (10): the build at the first play frame + her spawn, the ring, the cubes, the beam, the tank
 function conTick(dt) { if (!CON || !CON.on || selecting || !model) return; if (CONSD.ph) conDiveTick(Math.min(dt, .1)); if (CON.st === 'gone') return;
   if (CON.st === 'dissolve' || CON.st === 'build') { CON.t += dt; CONU.uT.value = CON.t; conWarpTick(Math.min(dt, .1)); conGoTick(Math.min(dt, .1)); if (CON.st === 'build') return; }
@@ -1307,6 +1327,7 @@ setTimeout(() => { if (!CON.on || typeof perfRow !== 'function') return; const s
   btn(() => 'CONSTRUCT SIGIL: ' + (CON.sig3 ? '3-D (extruded, stacked) ' : 'FLAT (1710) ') + '-- reload', () => { CON.sig3 = !CON.sig3; sv('jax.conSig3', CON.sig3 ? '3D' : 'FLAT'); });
   for (const [k, nm, d] of [['Sigil', 'HUB SIGIL', 'the 3-D loader sigil over the deck'], ['Motes', 'HUB MOTES', 'floating cubes, particle zones + river, blocks mid-hall'], ['Holos', 'HUB EXTRA HOLOS', 'presence + beam + CALL plate + light cones; OFF = one hologram, on the pad'], ['Pools', 'HUB POOLS', 'painted colour pools on the floor']])
     btn(() => nm + ': ' + (CONHUB[k.toLowerCase()] ? 'ON' : 'OFF') + ' (' + d + ') -- reloads', () => { sv('jax.hub' + k, CONHUB[k.toLowerCase()] ? '0' : '1'); try { navGo(location.href); } catch (e) { location.reload(); } });
+  btn(() => 'CONSTRUCT GATE DROP: ' + (CON.drop === 'SKY' ? 'SKY (HAZARD CITY: out of a portal high over the city, she falls in while it builds)' : 'GROUND (the old arrival at the spawn)'), () => { CON.drop = CON.drop === 'SKY' ? 'GROUND' : 'SKY'; sv('jax.conDrop', CON.drop); });
   btn(() => 'CONSTRUCT HUB ENTRY: ' + (CON.entry === 'SKYDIVE' ? 'SKYDIVE (old 1755 comparison: the pad rises, the city builds 90 m below, she jumps + steers the fall)' : 'GATE (the walk-through)'), () => { CON.entry = CON.entry === 'SKYDIVE' ? 'GATE' : 'SKYDIVE'; sv('jax.conEntry2', CON.entry); });
   btn(() => 'CONSTRUCT SKYDIVE FOG LIFT: ' + CONSD.fogAlt + (CONSD.fogAlt ? ' (the city seen further from up high; ~+180 draws at the top)' : ' (0: the build front reveals the city below; no draw spike)'), () => { const L = [0, .4, .75]; CONSD.fogAlt = L[(L.indexOf(CONSD.fogAlt) + 1) % L.length]; sv('jax.conDiveFog', CONSD.fogAlt); });
   btn(() => 'CONSTRUCT BUILD-UP: ' + (CONBU.staged ? 'STAGED (streets in segments, blocks, buildings in 3 tiers: hologram -> materialise, sounds per event)' : 'OLD (the 1692 rise)'), () => { CONBU.staged = !CONBU.staged; sv('jax.conBU', CONBU.staged ? 'STAGED' : 'OLD'); });
