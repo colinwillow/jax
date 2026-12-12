@@ -2698,11 +2698,11 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
   setTimeout(() => { if (window.JAX) JAX.skbar = () => ({ on: el.classList.contains('on'), rect: (r => [r.left, r.top, r.right, r.bottom].map(Math.round))(el.getBoundingClientRect()), text: el.querySelector('.skt').textContent, skins: CHARS.map((c, i) => [i, c.id, hvarList(c.id).length]).filter(r => r[2] > 1), go: i => selShow(i) }); }, 0); }
 
 /* (1822, his after LOAD FOCUS: "do something similar on the start / selection screen -- the background behind the character dimmed, almost a spotlight on the character and
-   the front UI... help it pop") SELECT SPOTLIGHT: an IN-SCENE dark pool, not a screen overlay -- one big camera-facing quad 2 m BEHIND her (on the camera's ray through
+   the front UI... help it pop") SELECT SPOTLIGHT: an IN-SCENE dark pool, not a screen overlay -- one big camera-facing quad .7 m BEHIND her (on the camera's ray through
    her chest, so its centre is always on her), depth-tested: everything behind it (the set, the far city, the sky) is darkened, she + the plinth in front of it + the DOM UI
    keep their brightness. The falloff is the loader's (rgba 6,4,14: .86 at her -> .8 at .32 w -> .5 at .7 w -> .18 at 1.25 w -> 0 at 1.9 w, w = the screen width) x a strength.
    Plus a faint cool pool of light on the floor under her feet. Follows her / the framing every frame. Perf TITLE: SELECT SPOTLIGHT ON / OFF + its strength (jax.selspot / jax.selspotk) */
-const SELSPOT = { on: (() => { try { return localStorage.getItem('jax.selspot') !== 'OFF'; } catch (e) { return true; } })(), k: (() => { try { const v = +localStorage.getItem('jax.selspotk'); return v > 0 ? v : .8; } catch (e) { return .8; } })(), q: null, pool: null, box: new THREE.Box3(), bt: 0 };
+const SELSPOT = { on: (() => { try { return localStorage.getItem('jax.selspot') !== 'OFF'; } catch (e) { return true; } })(), k: (() => { try { const v = +localStorage.getItem('jax.selspotk'); return v > 0 ? v : 1; } catch (e) { return 1; } })(), back: .7, q: null, pool: null, box: new THREE.Box3(), bt: 0 };
 function selSpotBuild() { if (SELSPOT.q) return; const mat = new THREE.ShaderMaterial({ uniforms: { uK: { value: 1 }, uS: { value: 1 } }, transparent: true, depthWrite: false, depthTest: true, toneMapped: false,
     vertexShader: 'varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `uniform float uK; uniform float uS; varying vec2 vU;
@@ -2720,11 +2720,11 @@ function selSpotTick() { let root = model; while (root && root.parent) root = ro
   selSpotBuild(); if (SELSPOT.q.parent !== stage) { stage.add(SELSPOT.q); stage.add(SELSPOT.pool); }
   const now = performance.now(); if (now - SELSPOT.bt > 400) { SELSPOT.bt = now; SELSPOT.box.setFromObject(model); } const B = SELSPOT.box; if (B.isEmpty()) return;
   _sSpC.set((B.min.x + B.max.x) / 2, B.min.y + (B.max.y - B.min.y) * .55, (B.min.z + B.max.z) / 2); /* her chest */
-  camera.getWorldPosition(_sSpF); _sSpD.copy(_sSpC).sub(_sSpF); const dh = _sSpD.length(); _sSpD.normalize(); const d = dh + 2; /* 2 m behind her on the camera's ray through her */
+  camera.getWorldPosition(_sSpF); _sSpD.copy(_sSpC).sub(_sSpF); const dh = _sSpD.length(); _sSpD.normalize(); const d = dh + SELSPOT.back; /* just behind her (her body's depth + a little) on the camera's ray through her */
   SELSPOT.q.position.copy(_sSpF).addScaledVector(_sSpD, d); SELSPOT.q.quaternion.copy(camera.quaternion);
   const fh = 2 * d * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2), fw = fh * camera.aspect, S = Math.max(fw, fh) * 4.2; SELSPOT.q.scale.set(S, S, 1); /* covers the frame wherever she stands */
   SELSPOT.q.material.uniforms.uK.value = S / fw; SELSPOT.q.material.uniforms.uS.value = SELSPOT.k;
-  const pr = Math.max(.9, (B.max.x - B.min.x) * 1.6); SELSPOT.pool.position.set(_sSpC.x, B.min.y + .015, _sSpC.z); SELSPOT.pool.scale.set(pr * 2, pr * 2, 1); SELSPOT.pool.material.uniforms.uS.value = Math.min(1.4, SELSPOT.k / .8); }
+  const pr = Math.max(.9, (B.max.x - B.min.x) * 1.6); SELSPOT.pool.position.set(_sSpC.x, B.min.y + .015, _sSpC.z); SELSPOT.pool.scale.set(pr * 2, pr * 2, 1); SELSPOT.pool.material.uniforms.uS.value = Math.min(1.4, SELSPOT.k); }
 (function selSpotLoop() { requestAnimationFrame(selSpotLoop); try { selSpotTick(); } catch (e) {} })();
 setTimeout(() => { if (typeof perfRow !== 'function') return; const r = document.createElement('div'); r.style.cssText = 'display:flex;gap:6px;align-items:center';
   const b = document.createElement('button'), m = document.createElement('button'), p = document.createElement('button'), l = () => b.textContent = 'SELECT SPOTLIGHT: ' + (SELSPOT.on ? 'ON ' + SELSPOT.k.toFixed(1) : 'OFF'); l(); m.textContent = '-'; p.textContent = '+';
