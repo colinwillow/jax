@@ -772,8 +772,15 @@ async function wuTextures0() { const T = new Set(); for (const root of [scene, s
 async function wuSounds() { const L = (typeof sndHot === 'function' ? sndHot() : Object.keys(SNDRAW)).filter(n => SNDRAW[n]); /* (1431, 06) the HOT set only: the core SFX, not every voice / extra (decoded audio memory) */ WARMUP.snd = L.length; let i = 0; for (const n of L) { try { sndGet(n); } catch (e) {} if (++i % 3 === 0) await wuFrame(); } }
 /* the compile, STAGGERED where the GPU has no parallel compile (KHR_parallel_shader_compile -- iPhones don't): the scene's top-level objects in slices of
    ~WARMUP.budget ms, each compiled against the real scene (its lights), a frame between slices; with the extension, three's own one-call compile (off-thread) */
+/* (1735, his safe-mode death in the play loader's COMPILE SCENE: 470 programs, 134 MB) the loader compiled the scene for the CANVAS path here and warmAll then
+   for the LOOK's target again -- with the look on, play draws the world only through the look's target, so the canvas variants were never used. ONE PATH:
+   compiled for the path play draws with. Perf PERFORMANCE: LOADER COMPILE PATH (jax.wupath). */
+const WUPATH = { look: (() => { try { return localStorage.getItem('jax.wupath') !== 'both'; } catch (e) { return true; } })() };
+function wuPathCompile(o, sc) { if (WUPATH.look && KL.on) { if (!WARMUP.rt) WARMUP.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }); const pv = renderer.getRenderTarget(); renderer.setRenderTarget(WARMUP.rt); try { return renderer.compile(o, camera, sc); } finally { renderer.setRenderTarget(pv); } } return renderer.compile(o, camera, sc); }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'LOADER COMPILE PATH: ' + (WUPATH.look ? 'LOOK ONLY (the path play draws with)' : 'BOTH (canvas + look: the old double set)') + ' -- next load'; lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); WUPATH.look = !WUPATH.look; lb(); try { localStorage.setItem('jax.wupath', WUPATH.look ? 'look' : 'both'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
 async function wuCompile(sc, safe) { if (renderer.extensions.has('KHR_parallel_shader_compile')) { const ex = sc === scene ? placeDetach() : []; let pr; try { pr = safe(sc); } finally { placeAttach(ex); } return pr; } const skip = new Set(sc === scene ? placeEx() : []), kids = [...sc.children].filter(o => !skip.has(o)), p0 = renderer.info.programs.length;
-  await wuEach(kids, o => renderer.compile(o, camera, sc)); WARMUP.extra += renderer.info.programs.length - p0; }
+  await wuEach(kids, o => wuPathCompile(o, sc)); WARMUP.extra += renderer.info.programs.length - p0; }
 /* (1077, his online: "the first time an AI enemy shoots her, it freezes") a HERO WARMED FOR PLAY: online, a host's bots and every player are drawn as PUPPETS
    of their hero (11 netPuppet: a skeleton clone, the hero's own materials); heroes nobody here wears are freed at START (08 heroFree), so the first bot / player
    on screen LOADED its hero mid-match (parse, Draco, textures) and compiled all of it in one frame. wuHero: a throwaway clone, patched exactly as play patches a
@@ -907,7 +914,7 @@ function playLoad() { if (PLOAD.on) { try { ldlog('PLAY LOADER asked again while
          one disposed mid-poll -- a chunk's street LAY material is disposed the moment its lay ends; the game runs under the loader -- has no program, the
          timer throws, the promise never settles. Our own poll: renderer.compile (programs requested, parallel where KHR_parallel_shader_compile is),
          then wait for readiness, dropping any material with no program; capped at 6 s. */
-      const compileSafe = async (sc) => { let set; try { set = renderer.compile(sc, camera); } catch (e) { console.warn('[pload] compile', e); return; }
+      const compileSafe = async (sc) => { let set; try { set = wuPathCompile(sc, sc); } catch (e) { console.warn('[pload] compile', e); return; }
         const P = renderer.properties, t0 = performance.now();
         while (set.size && performance.now() - t0 < 6000) { await wait(10); for (const m of set) { let pr = null; try { pr = P.get(m).currentProgram; } catch (e) {} if (!pr || !pr.isReady || pr.isReady()) set.delete(m); } } };
       if (WU) { WARMUP.noDraw = true; try { await wuTextures(); setP(.45); bbStep('compile scene'); await wuCompile(scene, compileSafe); setP(.6); bbStep('compile stage'); if (!(LOADLEAN.on && MEMSAFE.low)) await wuCompile(stage, compileSafe); } finally { WARMUP.noDraw = false; } }
