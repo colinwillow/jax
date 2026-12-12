@@ -1,0 +1,5 @@
+HELPER BUTTON (Colin: "the helper button does nothing").
+Left: mid-fold (stow phase 2 pinned at 0.6 -- arms tucked, tilted down, scaled down, blinking) beside her.
+Right: press-and-hold radial menu, icons only: backpack (go away / come back), sit tight, and greyed placeholders attack / pick up / drive.
+Tap = fold away into a puck that zips into her (no AI, no draws) / pop out and unfold back into follow. Button lit when out, dim while folding, unlit when stowed.
+Headless proof (real mouse clicks): stowed 0 draws -> tap -> out+following (6 draws) -> tap -> fold -> stowed 0 draws -> tap -> back -> hold -> menu -> sit -> she moved 16 m, he stayed (0 m from his spot). Out/stowed is remembered (localStorage jax.hbout).
