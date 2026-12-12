@@ -380,7 +380,12 @@ function danceCalm(c, k) { if (k >= .999) return; const q = new THREE.Quaternion
 const SELDANCE = { per: (() => { try { return localStorage.getItem('jax.seldance') !== 'ONE'; } catch (e) { return true; } })(),
   map: { cyanb: 'groove', cyanrobe: 'twist', cyberx: 'pump', cyber4: 'bounce', robot: 'dance_01', roach: 'shuffle', peaches: 'twist', hero_new: 'pump', pink: 'bounce', pink2: 'groove',
     moussa: 'shuffle', relic: 'dance_01', r0h4: 'pump', stretch: 'shuffle', bunny: 'bounce', bunnybase: 'twist', rodeo: 'shuffle', havoc: 'groove', bug: 'bounce', mammoth: 'pump', bunnymix: 'twist' } };
-function heroDance(id) { return SELDANCE.map[id] || 'dance_01'; }
+/* (Colin, Dec 12: "he needs to film every hero ... ONLY TWO dances for now: the one HAVOC uses (his favourite) and the ORIGINAL one everyone used") SELECT DANCES: TWO
+   (default): the roster alternates groove / dance_01 in SELDANCE.map's order (HAVOC groove); ALL = the per-hero variety (twist / pump / bounce / shuffle -- kept,
+   unused). Perf SELECT DANCE POOL: TWO / ALL (jax.seldpool). */
+SELDANCE.pool = (() => { try { return localStorage.getItem('jax.seldpool') || 'TWO'; } catch (e) { return 'TWO'; } })();
+SELDANCE.two = (() => { const o = {}; Object.keys(SELDANCE.map).forEach((id, i) => { o[id] = i % 2 ? 'dance_01' : 'groove'; }); o.havoc = 'groove'; return o; })();
+function heroDance(id) { return (SELDANCE.pool === 'TWO' ? SELDANCE.two[id] : SELDANCE.map[id]) || 'dance_01'; }
 function danceSrc(key = 'dance_01') { const D = DANCES[key] || DANCE; return D.p || (D.p = fetch(D.url).then(r => r.json()).then(J => {
   const g = new THREE.Group(), bs = J.rig.map(r => { const b = new THREE.Bone(); b.name = r[0]; b.position.set(r[2], r[3], r[4]); b.quaternion.set(r[5], r[6], r[7], r[8]); b.scale.set(r[9], r[10], r[11]); return b; });
   J.rig.forEach((r, i) => (r[1] >= 0 ? bs[r[1]] : g).add(bs[i])); g.updateMatrixWorld(true);
@@ -507,11 +512,49 @@ function danceHeadLevel(rec, c, k) { const sc = rec.scene; let head = null, neck
   th.values.set(H); tn.values.set(N); }
 function danceAttach(rec) { danceSrc().then(D => { if (!D || !rec.restLocal || rec.act.dance) return; danceActBuild(rec, D, 'dance', true); }); }
 /* the same retarget + arm / hand / ground passes for any dance, as act[name] (lo / up halves); main: the title dance's own rec.danceRaw */
+/* (Colin, Dec 12: "at one moment her RIGHT (gun) arm passes into her body") DANCE GUN CLEAR, BAKED: at every key of the select dance (every 2nd, then filled)
+   her gun arm's forearm + hand skin and the gun's mesh (seated in that hand as it is drawn) are measured against her own body skin (hips / spine / legs / skirt:
+   the nearest vertex's skinned normal -- negative = inside); where it comes within DGUN.margin the upper arm turns OUT (about the shoulder's rest forward, as
+   danceArms) by the smallest of 4 .. DGUN.max deg that clears; the per-key angles are then widened (DGUN.hold s each side) and smoothed (DGUN.blur s, twice), so
+   the arm eases out round the moment and back -- baked into the clip: no per-frame search, no twitch (the 1671 runtime pass's fault). rec.gunClr: min before /
+   after (cm), the max angle. Perf SELECT DANCE GUN CLEAR (jax.dgun). */
+const DGUN = { on: (() => { try { return localStorage.getItem('jax.dgun') !== '0'; } catch (e) { return true; } })(), margin: .015, max: 40, step: 4, hold: .25, blur: .15, nBody: 900, nArm: 160, nGun: 48 };
+function danceGunBake(rec, c) { const sc = rec.scene, side = (typeof TGA !== 'undefined' && TGA.side) || 'Right', find = re => { let r = null; sc.traverse(o => { if (!r && o.isBone && re.test(o.name)) r = o; }); return r; };
+  const arm = find(new RegExp(side + 'Arm$')), hand = find(new RegExp(side + 'Hand$')); if (!arm || !hand || !arm.parent) return; const tr = c.tracks.find(t => t.name === arm.name + '.quaternion'); if (!tr) return;
+  const sms = []; sc.traverse(o => { if (o.isSkinnedMesh && o.geometry.attributes.skinIndex && o.geometry.attributes.normal) sms.push(o); }); if (!sms.length) return;
+  const armRe = new RegExp(side + '(ForeArm|Hand)'), skip = /(Left|Right)(Arm|ForeArm|Hand|Shoulder)|Head|Neck|weapon|Eye/i, body = [], armP = [];
+  for (const o of sms) { const si = o.geometry.attributes.skinIndex, sw = o.geometry.attributes.skinWeight, n = o.geometry.attributes.position.count, st = Math.max(1, Math.floor(n / 6000));
+    for (let i = 0; i < n; i += st) { let wb = 0, ib = 0; for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (w > wb) { wb = w; ib = si.getComponent(i, k); } } const nm = o.skeleton.bones[ib] ? o.skeleton.bones[ib].name : '';
+      if (armRe.test(nm)) armP.push([o, i]); else if (!skip.test(nm)) body.push([o, i, ib]); } }
+  const sub = (a, k) => a.length <= k ? a : a.filter((_, i) => i % Math.ceil(a.length / k) === 0), B = sub(body, DGUN.nBody), A = sub(armP, DGUN.nArm); if (!B.length || !A.length) return;
+  let gunL = null, gunRel = null; if (typeof TGA !== 'undefined' && TGA.gun && TGA.gun.visible && model === sc) { const g = TGA.gun; g.updateMatrixWorld(true); hand.updateMatrixWorld(true); gunRel = hand.matrixWorld.clone().invert().multiply(g.matrixWorld); const gi = g.matrixWorld.clone().invert(), L = [];
+    g.traverse(o => { if (o.isMesh && o.geometry && o.geometry.attributes.position) { const P = o.geometry.attributes.position, st = Math.max(1, Math.floor(P.count / 30)); for (let i = 0; i < P.count; i += st) L.push(new THREE.Vector3().fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld).applyMatrix4(gi)); } }); gunL = sub(L, DGUN.nGun); }
+  const keep = rec.restLocal.map(([b]) => [b.quaternion.clone(), b.position.clone()]), back = () => { rec.restLocal.forEach(([b], i) => { b.quaternion.copy(keep[i][0]); b.position.copy(keep[i][1]); }); sc.updateMatrixWorld(true); };
+  sc.updateMatrixWorld(true); const qi = sc.getWorldQuaternion(new THREE.Quaternion()).invert(), pw = qi.clone().multiply(arm.parent.getWorldQuaternion(new THREE.Quaternion())), restPw = rec.restMQ && rec.restMQ.get(arm.parent.name) || pw;
+  const ax = new THREE.Vector3(0, 0, 1).applyQuaternion(restPw.clone().invert()).normalize(), sg = side === 'Left' ? 1 : -1, r = new THREE.Quaternion(), q = new THREE.Quaternion(), v = new THREE.Vector3(), M = new THREE.Matrix4(), M2 = new THREE.Matrix4();
+  const mx = new THREE.AnimationMixer(sc), a = mx.clipAction(c); a.play(); const T = tr.times, V = tr.values, nK = T.length, S = [];
+  const clr = BP => { for (const o of sms) o.skeleton.update(); let worst = 1e9; const pts = A.map(([o, i]) => o.getVertexPosition(i, new THREE.Vector3()).applyMatrix4(o.matrixWorld));
+    if (gunL) { const G = M2.multiplyMatrices(hand.matrixWorld, gunRel); for (const p of gunL) pts.push(p.clone().applyMatrix4(G)); }
+    for (const p of pts) { let nd = .0144, nb = null; for (const e of BP) { const d = p.distanceToSquared(e[0]); if (d < nd) { nd = d; nb = e; } } if (nb) { const s = v.subVectors(p, nb[0]).dot(nb[1]); if (s < worst) worst = s; } } return worst; };
+  const turn = (i, th) => { q.fromArray(V, i * 4); r.setFromAxisAngle(ax, sg * th * Math.PI / 180); arm.quaternion.copy(q.premultiply(r)); arm.updateMatrixWorld(true); };
+  const deg = new Float32Array(nK); let before = 1e9, after = 1e9;
+  try { for (let i = 0; i < nK; i += 2) { mx.setTime(T[i]); sc.updateMatrixWorld(true); for (const o of sms) o.skeleton.update();
+      const BP = B.map(([o, j, bi]) => { const p = o.getVertexPosition(j, new THREE.Vector3()).applyMatrix4(o.matrixWorld); M.fromArray(o.skeleton.boneMatrices, bi * 16).multiply(o.bindMatrix).premultiply(M2.copy(o.matrixWorld).multiply(o.bindMatrixInverse)); return [p, new THREE.Vector3().fromBufferAttribute(o.geometry.attributes.normal, j).transformDirection(M)]; });
+      turn(i, 0); const c0 = clr(BP); before = Math.min(before, c0); let th = 0, cc = c0; while (cc < DGUN.margin && th < DGUN.max) { th += DGUN.step; turn(i, th); cc = clr(BP); } deg[i] = th; S.push([i, BP]); }
+    for (let i = 1; i < nK; i += 2) deg[i] = (deg[i - 1] + deg[(i + 1) % nK]) / 2;   /* the odd keys: between their neighbours */
+    if (deg.some(x => x > 0)) { const dt = (T[nK - 1] - T[0]) / Math.max(1, nK - 1) || 1 / 30, h = Math.round(DGUN.hold / dt), bl = Math.round(DGUN.blur / dt), w = (i, n) => ((i % n) + n) % n;
+      let d1 = new Float32Array(nK); for (let i = 0; i < nK; i++) { let m = 0; for (let k = -h; k <= h; k++) m = Math.max(m, deg[w(i + k, nK)]); d1[i] = m; }   /* the loop wraps */
+      for (let pass = 0; pass < 2; pass++) { const d2 = new Float32Array(nK); for (let i = 0; i < nK; i++) { let sm = 0; for (let k = -bl; k <= bl; k++) sm += d1[w(i + k, nK)]; d2[i] = sm / (2 * bl + 1); } d1 = d2; }
+      for (let i = 0; i < nK; i++) { q.fromArray(V, i * 4); r.setFromAxisAngle(ax, sg * d1[i] * Math.PI / 180); q.premultiply(r).normalize().toArray(V, i * 4); deg[i] = d1[i]; } }
+    for (const [i, BP] of S) { mx.setTime(T[i]); sc.updateMatrixWorld(true); arm.quaternion.fromArray(V, i * 4); arm.updateMatrixWorld(true); after = Math.min(after, clr(BP)); } }
+  finally { a.stop(); mx.uncacheRoot(sc); back(); }
+  rec.gunClr = { side, gun: !!gunL, before: +(before * 100).toFixed(1), after: +(after * 100).toFixed(1), maxDeg: +Math.max(...deg).toFixed(1), keys: nK }; }
 function danceActBuild(rec, D, name, main) {
   const keep = rec.restLocal.map(([b]) => [b.quaternion.clone(), b.position.clone()]); for (const [b, q, p] of rec.restLocal) { b.quaternion.copy(q); b.position.copy(p); } // her REST for the retarget's rest map
   let c; try { c = retargetClips(D.rig, [D.clip], rec.scene, { lean: rec.def.leanFix || 0 })[0]; } finally { rec.restLocal.forEach(([b], i) => { b.quaternion.copy(keep[i][0]); b.position.copy(keep[i][1]); }); rec.scene.updateMatrixWorld(true); }
   c.tracks = c.tracks.filter(t => !!rec.scene.getObjectByName(t.name.slice(0, t.name.lastIndexOf('.'))));
   if (main) rec.danceRaw = c.clone(); if (name === 'groove' && D.clip.name !== DANCE.name) danceCalm(c, DAMT.k); if (D.headUp != null && DHEAD.on) danceHeadLevel(rec, c, D.headUp); /* (HAVOC) HEAD LEVEL: the take's upward head pitch scaled */ /* CALM DANCES: the select dance's swing scaled about its mean pose */ { const ex = (D.armOut || 0), da = rec.def.danceArm || [0, 0], deg = [da[0] + ex, da[1] + ex]; if (deg[0] || deg[1]) danceArms(rec, c, deg); } /* (MORE DANCES) + the take's own arm-out (DANCES[k].armOut: its hands ride closer to the hips than dance_01's; measured against each hero's own select IDLE, which already reads -2..-8 cm on the hip-gear heroes) */ if (rec.def.danceRelax !== false) danceRelax(rec, c, rec.def.danceRelax || ['Left']); /* (BUNNY; 1345: every hero) the free hand: relaxed fingers + a calm wrist */
+  if (name === 'groove' && DGUN.on) try { danceGunBake(rec, c); } catch (e) { console.warn('dance gun bake', e); } /* (Colin, Dec 12: HAVOC's gun arm into her body) */
   danceGround(rec, c);
   const half = (keepLo, tag) => { const h = c.clone(); h.name = c.name + '#' + name + tag; h.tracks = h.tracks.filter(t => keepLo(LOWER.test(t.name))); return h; };
   const pair = { lo: rec.mixer.clipAction(half(lo => lo, '|lo')), up: rec.mixer.clipAction(half(lo => !lo, '|up')) };
