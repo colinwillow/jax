@@ -836,14 +836,14 @@ function conLooseKick(L, imp, spin = 1) { L.v.add(imp); L.w.x += (Math.random() 
 const _clI = new THREE.Vector3();
 function conLooseOn() { return CON && CON.on && CON.built && (CON.st === 'hall' || CON.st === 'dissolve') && CONL.list.length; }
 // 09 bullets: the impact point inside a cube = it takes the shot (a push along the bullet + a spin)
-function conShot(p, dir, dmg) { if (!conLooseOn()) return false; for (const L of CONL.list) { if (p.distanceToSquared(L.p) > (L.sz * .62) ** 2) continue; conLooseKick(L, _clI.copy(dir).multiplyScalar(2.5 + Math.min(10, (dmg || 10) * .12)), .6); return true; } return false; }
+function conShot(p, dir, dmg) { if (!conLooseOn()) return false; for (const L of CONL.list) { { const dx = p.x - L.p.x, dy = p.y - L.p.y, dz = p.z - L.p.z; if (dx * dx + dy * dy + dz * dz > (L.sz * .62) ** 2) continue; } conLooseKick(L, _clI.copy(dir).multiplyScalar(2.5 + Math.min(10, (dmg || 10) * .12)), .6); return true; } return false; }
 // 09 melee: the swing's segment passes a cube = a strong knock along the swing
 function conMelee(a, b, m, push) { if (!conLooseOn()) return null; for (const L of CONL.list) { if (segDist(L.p, a, b) > L.sz * .6 + .3) continue; const k = m.hitT.get(L); if (k !== undefined && m.t - k < .25) continue; m.hitT.set(L, m.t);
     conLooseKick(L, _clI.copy(push).setY(0).normalize().multiplyScalar(m.fin ? 16 : 11).setY(m.air ? 6 : 3.5), 1.4); return L.p.clone(); } return null; }
 // 03 blasts: every cube in reach is thrown out from it; 05 solids: rockets burst on a cube, grenades bounce off it
 function conBlast(p, R, power = 1) { if (!conLooseOn()) return; for (const L of CONL.list) { const d = L.p.distanceTo(p), reach = R * 2.4 + L.sz; if (d > reach) continue; const f = (1 - d / reach) * 18 * power;
     conLooseKick(L, _clI.copy(L.p).sub(p).normalize().multiplyScalar(f).setY(Math.max(3, f * .4)), 1.6); } }
-function conSolid(p) { if (!conLooseOn()) return false; for (const L of CONL.list) if (p.distanceToSquared(L.p) < (L.sz * .55) ** 2) return true; return false; }
+function conSolid(p) { if (!conLooseOn()) return false; for (const L of CONL.list) { const dx = p.x - L.p.x, dy = p.y - L.p.y, dz = p.z - L.p.z; if (dx * dx + dy * dy + dz * dz < (L.sz * .55) ** 2) return true; } return false; } /* (Colin 1807: solidAt is also handed plain {x,y,z} points -- skates fold in the hub threw) */
 // her body: walking / dashing into one shoves it (called by conPush when she meets a loose box from the side)
 function conLooseBump(B, nx, nz, P) { const L = CONL.list.find(q => q.box === B); if (!L) return; const sp = Math.hypot(P.vel.x, P.vel.z) || (P.sk ? Math.hypot(P.sk.v.x, P.sk.v.z) : 0);
   if (CONL.knock) { if (CON.t - L.bumpT < CONL.cd || sp < .6) return; L.bumpT = CON.t;   /* her into it along -n: it TIPS away (axis = up x the hit dir), a small nudge, a plunk */
