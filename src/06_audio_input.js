@@ -375,7 +375,7 @@ function sfxImpact(mat, big, k = 1) { if (!AC) return false; const M = SWSND.mat
   return ok; }
 // a recorded LOOP (build 331): a looping source through `chain` (a node it connects into); null until its file decodes (the caller tries again next frame).
 // loopStart / loopEnd skip the mp3's encoder padding at both ends, so it repeats without a click.
-function sndLoop(name, chain) { if (!AC) return null; const buf = sndGet(SNDS[name][0]); if (!buf) return null; const src = AC.createBufferSource(); src.buffer = buf; src.loop = true;
+function sndLoop(name, chain) { if (!AC || sndLoadHold()) return null; /* (1675) no loop starts under the play loader */ const buf = sndGet(SNDS[name][0]); if (!buf) return null; const src = AC.createBufferSource(); src.buffer = buf; src.loop = true;
   src.loopStart = .05; src.loopEnd = buf.duration - .05; src.connect(chain); src.start(0, .05); return src; }
 // one recorded beep at a pitch (was a square-wave blip): f is the old oscillator's Hz, mapped onto the beep's playback rate
 function sfxBeep(f, vol) { if (!AC) return; const buf = sndGet(SNDS.beep[0]); if (!buf) return; const g = AC.createGain(); g.gain.value = vol * 4; g.connect(OUT());
@@ -833,7 +833,7 @@ function sfxAR(k) { let ac; try { ac = audio(); } catch (e) { return false; } if
   else if (k === 'jam') { nz(0, 380, .8, .5, .12, 'lowpass'); tone(0, 140, .34, .16, 'sine', 70); nz(.004, 620, 4, .22, .07); nz(.09, 300, .9, .2, .07, 'lowpass'); nz(.15, 260, .9, .14, .06, 'lowpass'); }
   else { nz(0, 3400, 4, .2, .009); nz(.035, 2600, 4, .15, .01); tone(.035, 180, .08, .04); }
   return true; }
-setTimeout(() => { if (window.JAX) window.JAX.oscg = OSCG; if (window.JAX) { window.JAX.sfxtest = (s, v) => sfxSet(s || 'powerup', v || .8); window.JAX.agline = agLine; window.JAX.agt = AGT; window.JAX.ag = AG; window.JAX.master = () => MASTER; window.JAX.cclk = () => sfxChargeClick(); window.JAX.ball = { BALLSND, play: (k, v) => sfxBall(k, v, null) }; window.JAX.sndbuf = n => sndGet(n); window.JAX.skroll = SKSND; window.JAX.lockclk = { LOCKCLK, play: w => sfxLockClick(w), peak: () => { const b = sndGet('fc_cock'); if (!b) return -1; const d = b.getChannelData(0); let m = 0; for (let i = 0; i < d.length; i++) m = Math.max(m, Math.abs(d[i])); return m; } }; window.JAX.sndt = () => ({ ...SNDT, raw: Object.values(SNDS).flat().filter(n => jxaIs(SNDRAW[n])).length, all: Object.values(SNDS).flat().length, rawMB: +(Object.values(SNDRAW).reduce((a, b) => a + ((b && b.byteLength) || 0), 0) / 1e6).toFixed(2) }); window.JAX.sndcat = c => { const P = player.pos; switch (c) { /* (1507) a debug probe: one REAL call per sound category (the restore test) */
+setTimeout(() => { if (window.JAX) window.JAX.oscg = OSCG; if (window.JAX) { window.JAX.sfxtest = (s, v) => sfxSet(s || 'powerup', v || .8); window.JAX.agline = agLine; window.JAX.agt = AGT; window.JAX.ag = AG; window.JAX.master = () => MASTER; window.JAX.cclk = () => sfxChargeClick(); window.JAX.ball = { BALLSND, play: (k, v) => sfxBall(k, v, null) }; window.JAX.sndbuf = n => sndGet(n); window.JAX.skroll = SKSND; window.JAX.lhush = LHUSH; window.JAX.lockclk = { LOCKCLK, play: w => sfxLockClick(w), peak: () => { const b = sndGet('fc_cock'); if (!b) return -1; const d = b.getChannelData(0); let m = 0; for (let i = 0; i < d.length; i++) m = Math.max(m, Math.abs(d[i])); return m; } }; window.JAX.sndt = () => ({ ...SNDT, raw: Object.values(SNDS).flat().filter(n => jxaIs(SNDRAW[n])).length, all: Object.values(SNDS).flat().length, rawMB: +(Object.values(SNDRAW).reduce((a, b) => a + ((b && b.byteLength) || 0), 0) / 1e6).toFixed(2) }); window.JAX.sndcat = c => { const P = player.pos; switch (c) { /* (1507) a debug probe: one REAL call per sound category (the restore test) */
     case 'explosion': sfxBoom(1.2, 4); return true; case 'boom set': return !!sfxSet('boom', .9); case 'gun synth sub': return !!gsyn('gs_boom', .9, .9, 1);
     case 'gun': return !!sfxGun('classic', 'fire'); case 'rifle': return !!sfxSet('rifle', .8); case 'impact': return !!sfxImpact('stone', true); case 'bullet hit': sfxBullet('metal', 3); return true;
     case 'debris': sfxDebris(null); return true; case 'kill sting (osc sub)': kfSting(true); return true; case 'robot': return !!robotSfx('hurt', null, { force: true });
@@ -1570,7 +1570,7 @@ function skBuild(ac) { const S = SKSND, len = ac.sampleRate * 2, b = ac.createBu
   S.n = { src, roll: mk('bandpass', 300, 2.2), rum: mk('lowpass', 120, .7), hiss: mk('highpass', 5000, .7), skid: mk('bandpass', 2400, 3), wall: mk('bandpass', 500, 1.4) };
   src.start(); S.ac = ac; S.mas = o; }
 function skSet(p, v, t, tc = .06) { try { p.setTargetAtTime(v, t, tc); } catch (e) {} }
-function skRollTick(dt, on) { const S = SKSND, ac = AC, P = typeof player !== 'undefined' ? player : null; if (!ac || ac.state !== 'running') return; S.lastT = performance.now();
+function skRollTick(dt, on) { const S = SKSND, ac = AC, P = typeof player !== 'undefined' ? player : null; if (!ac || ac.state !== 'running' || sndLoadHold()) return; S.lastT = performance.now();
   const sk = on && SKSND.on && P && P.sk && !selecting ? P.sk : null; if (!sk && !S.n) return; if (!S.n || S.ac !== ac || S.mas !== MASTER) { if (!sk) return; if (S.n) { try { S.n.src.stop(); } catch (e) {} } S.n = null; skBuild(ac); } /* a replaced context / master (agRebuild): built anew */
   const t = ac.currentTime, N = S.n, V = S.vol, v = sk ? sk.v : null, sp = v ? Math.hypot(v.x, v.y, v.z) : 0, gnd = !!(sk && sk.gnd);
   /* the landing clack */ if (sk && gnd && !S.gnd) { try { sfxSet('imp_knock', Math.min(.45, .12 + S.sp * .012) * V, 1.5, 1.7); sfxSet('deb_tok', .25 * V, 1.6, 1.8); } catch (e) {} } S.gnd = gnd;
@@ -1584,3 +1584,26 @@ function skRollTick(dt, on) { const S = SKSND, ac = AC, P = typeof player !== 'u
   S.wall += (steep * Math.min(1, sp / 15) - S.wall) * Math.min(1, dt * 5); skSet(N.wall.g.gain, S.wall * .13 * V, t, .08); skSet(N.wall.bf.frequency, 400 + 1600 * S.wall, t, .1);
   S.sp = sp; }
 setInterval(() => { const S = SKSND; if (!S.n || !AC || S.ac !== AC || performance.now() - S.lastT < 300) return; const t = AC.currentTime; for (const k of ['roll', 'rum', 'hiss', 'skid', 'wall']) skSet(S.n[k].g.gain, 0, t, .08); S.gnd = false; }, 250); /* the watchdog fade */
+/* (1675, his live 1674: "select a mode ... the loading screen ... a SHHHHHH, static noise, the end of a sound on repeat, until it stops") THE LOADER HUSH. The
+   persistent voices (the arms' whirr + WELD HISS -- a looped noise buffer, 05r ASND; the jet roar loop; the sword hum loop; foot-jet, slide, heartbeat, MG,
+   skate roll, missile tone, bike engine, the title swarm) are steered by PER-FRAME setTargetAtTime calls; the play loader blocks the main thread, nothing ticks,
+   and each loop kept playing at its last level -- a hiss looping until the load let go. sndHushLoops() (from playLoad, before any loading work) fades every
+   one to 0 ON THE AUDIO CLOCK (setTargetAtTime .03 s, needs no further frames) and stops its sources .3 s later; the loop owners are dropped so each
+   rebuilds on its own first tick in play. LHUSH.n / .last on the perf AUDIO line. */
+const LHUSH = { n: 0, last: 0, until: 0 };
+function sndLoadHold() { try { return (typeof PLOAD !== 'undefined' && !!PLOAD.on) || performance.now() < LHUSH.until; } catch (e) { return false; } } /* + the ~1 s select-confirm between the press and the loader */ /* the play loader is up: the persistent loops stay down (their owners retry each tick; they come back on the first frames of play) */
+function sndHushLoops(tag) { if (!AC) return 0; const t = AC.currentTime; let n = 0; const seen = new Set();
+  const hush = o => { if (!o || typeof o !== 'object' || seen.has(o)) return; seen.add(o);
+    for (const k in o) { const v = o[k]; if (!v || typeof v !== 'object') continue;
+      if (typeof GainNode !== 'undefined' && v instanceof GainNode) { try { v.gain.cancelScheduledValues(t); v.gain.setValueAtTime(v.gain.value, t); v.gain.setTargetAtTime(0, t, .03); n++; } catch (e) {} }
+      else if (typeof AudioScheduledSourceNode !== 'undefined' && v instanceof AudioScheduledSourceNode) { if (v.loop || v instanceof OscillatorNode) try { v.stop(t + .3); n++; } catch (e) {} }
+      else if (Array.isArray(v)) for (const x of v) { if (typeof AudioScheduledSourceNode !== 'undefined' && x instanceof AudioScheduledSourceNode) try { x.stop(t + .3); n++; } catch (e) {} } } };
+  try { if (typeof ASND !== 'undefined') { hush(ASND.w); hush(ASND.weld); if (ASND.w) { try { ASND.w.o1.stop(t + .3); ASND.w.o2.stop(t + .3); } catch (e) {} } ASND.w = null; ASND.weld = null; } } catch (e) {}
+  try { if (typeof jetSnd !== 'undefined' && jetSnd) { hush(jetSnd); jetSnd = null; } } catch (e) {} try { if (typeof saberHum !== 'undefined' && saberHum) { hush(saberHum); saberHum = null; } } catch (e) {}
+  try { if (typeof FJSND !== 'undefined' && FJSND.v) { hush(FJSND.v); FJSND.v = null; } } catch (e) {} try { if (typeof SLS !== 'undefined' && SLS.v) { hush(SLS.v); SLS.v = null; } } catch (e) {}
+  try { if (typeof HURTSND !== 'undefined' && HURTSND.hb) { hush(HURTSND.hb); HURTSND.hb = null; } } catch (e) {} try { if (typeof MGSND !== 'undefined' && MGSND.v) { MGSND.v.done = true; hush(MGSND.v); MGSND.v = null; } } catch (e) {}
+  try { if (typeof JSND !== 'undefined' && JSND.eng) { hush(JSND.eng); JSND.eng = null; } } catch (e) {} try { if (typeof MWARN !== 'undefined' && MWARN.loop) { hush(MWARN.loop); MWARN.loop = null; } } catch (e) {}
+  try { if (SKSND.n) { hush(SKSND.n.roll); hush(SKSND.n.rum); hush(SKSND.n.hiss); hush(SKSND.n.skid); hush(SKSND.n.wall); try { SKSND.n.src.stop(t + .3); } catch (e) {} SKSND.n = null; } } catch (e) {}
+  try { if (typeof BKE !== 'undefined' && BKE.on) { hush(BKE); BKE.on = false; BKE.g = null; } } catch (e) {} try { if (typeof TSW !== 'undefined' && TSW.snd) { hush(TSW.snd); TSW.snd = null; } } catch (e) {}
+  try { if (typeof SEC !== 'undefined') for (const B of SEC.list) { if (B.humG) hush({ g: B.humG }); if (B.hum) try { B.hum.stop(t + .3); } catch (e) {} B.hum = null; B.humG = null; } } catch (e) {}
+  LHUSH.n++; LHUSH.last = n; LHUSH.tag = tag; if (tag === 'mode press') LHUSH.until = performance.now() + 4000; return n; }
