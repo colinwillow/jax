@@ -437,3 +437,14 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
 - Fix: vcbBikeEnsure() at every bike toss (VEH1 tap, vcbPress, thrSwapIn) switches the bike on and builds it on demand. Its parked twins stay hidden (vcbWorld), so no city bikes appear.
 - Proof (work/bkprobe.mjs, CB=0): fresh load, no bike object -> first toss builds it and it unfolds beside her -> fold (gone) -> second toss (back).
 - The JET icon (PZI.jet) is now the JET BIKE, side on: hull + nose, saddle, bars, tail fin, a booster pod on its arm, hover dashes. Same outline style as the motorcycle icon; no filter.
+
+## ONE RIDE-PROMPT WRITER + THE BAR FLUSH (his, on 1793)
+- Stuck FLY ring, cause: the RIDE / FLY hold ring (05m bkP) had two writers, each inside its own vehicle's tick: bkPrompt (bikePost) and jvPrompt (jetPost).
+  - The cube's fold sets JETV.on = false, which stops jetPost, so the jet's last 'flex' stayed up.
+  - With the bike's tick off (city bikes off), nothing else cleared it either.
+- Fix: ridePrompt() in 05s is the one writer, every frame (its own rAF).
+  - It reads what exists: the craft built, its tick live (bike on / city; JETV.on), visible, parked / not ridden, near (re-measured < RIDEP.r m) or riding + holding.
+  - bkPrompt keeps only bkDbBtn; jvPrompt is a no-op. The fold also clears near / hold.
+  - Text: RIDE / GET OFF for the bike, FLY for the jet bike.
+- Proof (work/ridep.mjs): jet and bike each go out -> ring -> ride -> off -> fold -> no ring; then out -> fold while standing by it -> no ring.
+- BOTTOM BAR EDGE: FLUSH (default): the dock's flat bottom sits ON the screen edge (y = app height - tab height), over the home-indicator strip. A tap there is a tap; only an upward swipe is the system's. SAFE = 1548's spot above the inset.
