@@ -53,13 +53,13 @@ setTimeout(() => { if (window.JAX) window.JAX.skstreak = SKS; if (typeof perfRow
 // 12% faded to its border so no flame shows a straight cut edge, power-of-two atlases). Additive (black = nothing). ONE shader, three pooled meshes (one per sheet), each drawn
 // only while live. Each effect is a small state machine over his rows: BUILD (row 1) -> LOOP (rows 2-3) -> FADE / CUT-OFF (row 4).
 //  * STREAKS (SKATE STREAKS: SHEET / BOTH): a quad flat on the floor at each wheel, trailing back along -velocity, longer with speed, its strength k (as above).
-//  * JET (05z's BOOSTFX.draw hook: the heel nozzles + the thrust dir, every frame while boosting): replaces the placeholder heel flames; turned about the thrust axis to face the camera.
+//  * JET (his 4x4 C sheet, the drawn nozzle masked; 05z's BOOSTFX.draw hook: the heel nozzles + the thrust dir, every frame while boosting): replaces the placeholder heel flames; turned about the thrust axis to face the camera.
 //  * SPARKS: a burst off the trailing foot on a hard CARVE (her heading turning fast at speed) and while she BRAKES (P.sk.braked), sprayed backward.
 const SKX = { fps: 26, sheets: {}, jet: { seen: -9, on: false, t: 0, ph: 'off', H: [new THREE.Vector3(), new THREE.Vector3()], d: new THREE.Vector3(0, 0, 1), n: 0 },
   st: [{ ph: 'off', t: 0 }, { ph: 'off', t: 0 }], sp: [], spCd: 0, yaw0: null };
 { const VS = 'attribute float aA; varying vec2 vU; varying float vA; void main() { vU = uv; vA = aA; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }',
     FS = 'uniform sampler2D uMap; varying vec2 vU; varying float vA; void main() { vec3 c = texture2D(uMap, vU).rgb * vA * 1.35; gl_FragColor = vec4(c, 1.); }', L = new THREE.TextureLoader();
-  for (const [k, url, cols, rows, asp, N] of [['streak', 'skate_streaks', 8, 4, 1, 2], ['jet', 'skate_jet', 8, 4, 1.333, 2], ['spark', 'skate_sparks', 4, 4, .667, 6]]) {
+  for (const [k, url, cols, rows, asp, N] of [['streak', 'skate_streaks', 8, 4, 1, 2], ['jet', 'skate_jet', 4, 4, .667, 2], ['spark', 'skate_sparks', 4, 4, .667, 6]]) {
     const t = L.load('./images/fx/' + url + '.webp'); t.colorSpace = THREE.SRGBColorSpace;
     const G = new THREE.BufferGeometry(), V = N * 4, idx = []; for (let q = 0; q < N; q++) { const a = q * 4; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
     G.setAttribute('position', new THREE.BufferAttribute(new Float32Array(V * 3), 3).setUsage(THREE.DynamicDrawUsage)); G.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(V * 2), 2).setUsage(THREE.DynamicDrawUsage));
@@ -73,9 +73,9 @@ function skxQuad(S, o, X, Y, w, h, ou, ov, frame, a) { if (S.q >= S.N || a <= .0
   for (let i = 0; i < 4; i++) { const u = i & 1, v = i >> 1; _sxA.copy(o).addScaledVector(X, (u - ou) * w).addScaledVector(Y, (v - ov) * h); P.set([_sxA.x, _sxA.y, _sxA.z], (q * 4 + i) * 3);
     U.set([(c + u) / S.cols, 1 - (r + 1 - v) / S.rows], (q * 4 + i) * 2); A[q * 4 + i] = a; } }
 // a phase clock over his rows: build (0-7) -> loop (8-23) -> fade (24-31); returns the frame, or -1 when done
-function skxPhase(Z, want, dt) { if (want) { if (Z.ph === 'off' || Z.ph === 'fade') { Z.ph = 'build'; Z.t = 0; } } else if (Z.ph === 'build' || Z.ph === 'loop') { Z.ph = 'fade'; Z.t = 0; }
-  Z.t += dt * SKX.fps; if (Z.ph === 'build' && Z.t >= 8) { Z.ph = 'loop'; Z.t = 0; } if (Z.ph === 'fade' && Z.t >= 8) { Z.ph = 'off'; }
-  return Z.ph === 'build' ? Z.t : Z.ph === 'loop' ? 8 + (Z.t % 16) : Z.ph === 'fade' ? 24 + Z.t : -1; }
+function skxPhase(Z, want, dt, R = [8, 24, 32]) { /* R: build ends, loop ends, fade ends (frames) */ if (want) { if (Z.ph === 'off' || Z.ph === 'fade') { Z.ph = 'build'; Z.t = 0; } } else if (Z.ph === 'build' || Z.ph === 'loop') { Z.ph = 'fade'; Z.t = 0; }
+  Z.t += dt * SKX.fps; if (Z.ph === 'build' && Z.t >= R[0]) { Z.ph = 'loop'; Z.t = 0; } if (Z.ph === 'fade' && Z.t >= R[2] - R[1]) { Z.ph = 'off'; }
+  return Z.ph === 'build' ? Z.t : Z.ph === 'loop' ? R[0] + (Z.t % (R[1] - R[0])) : Z.ph === 'fade' ? R[1] + Z.t : -1; }
 // the camera-facing side of an axis X (for the jet + the sparks: billboarded about their own axis), leaning up
 function skxSide(X, out) { out.crossVectors(X, camera.getWorldDirection(_sxC)); if (out.lengthSq() < 1e-6) out.set(0, 1, 0); out.normalize(); if (out.y < 0) out.negate(); return out; }
 if (typeof BOOSTFX !== 'undefined') BOOSTFX.draw = (h, d, k, dt) => { if (SKS.mode === 'off') return; const J = SKX.jet; if (J.seenF !== clock) { J.seenF = clock; J.n = 0; } if (J.n < 2) J.H[J.n++].copy(h); J.d.copy(d); J.seen = clock; };
@@ -87,8 +87,8 @@ function skxTick(dt) { for (const k in SKX.sheets) SKX.sheets[k].q = 0; const P 
     B.f[s].getWorldPosition(_sxA); if (B.t[s]) { B.t[s].getWorldPosition(_sxB); _sxA.lerp(_sxB, .5); } if (_sxA.y - P.pos.y > .35) continue; _sxA.y = P.pos.y + .03;
     const L = .9 + .07 * v; skxQuad(SKX.sheets.streak, _sxA, _sxX, side, L, L * .45, .04, .3, fr, Math.min(1.4, .45 + .55 * k)); }
   /* JET: from the 05z hook (the heels + the thrust), ignition / loop / cut-off */
-  { const J = SKX.jet, on = sk && clock - J.seen < .1, fr = skxPhase(J, on, dt); if (fr >= 0) { _sxC.copy(J.d).negate(); _sxC.lengthSq() > 1e-6 ? _sxC.normalize() : _sxC.copy(_sxX); const X = _sxB.copy(_sxC), Y = skxSide(X, new THREE.Vector3());
-      for (let i = 0; i < Math.max(1, J.n); i++) skxQuad(SKX.sheets.jet, J.H[i], X, Y, 1.1, 1.1 * 1.333, .06, .5, fr, 1.2); } }
+  { const J = SKX.jet, on = sk && clock - J.seen < .1, fr = skxPhase(J, on, dt, [4, 12, 16]); /* his 4x4 C: 1 ignition + 2-4 grow, 5-12 loop, 13-16 sputter */ if (fr >= 0) { _sxC.copy(J.d).negate(); _sxC.lengthSq() > 1e-6 ? _sxC.normalize() : _sxC.copy(_sxX); const X = _sxB.copy(_sxC), Y = skxSide(X, new THREE.Vector3());
+      for (let i = 0; i < Math.max(1, J.n); i++) skxQuad(SKX.sheets.jet, J.H[i], X, Y, 1.3, 1.3 * .667, .085, .5, fr, 1.2); /* the flame's root (just past the masked nozzle) on the heel */ } }
   /* SPARKS: a hard carve (her heading turning fast at speed) or the brake, off the trailing foot, sprayed back */
   { const hd = Math.atan2(P.vel.x, P.vel.z); let turn = 0; if (SKX.yaw0 !== null && dt > 0) { let d = hd - SKX.yaw0; d = Math.atan2(Math.sin(d), Math.cos(d)); turn = Math.abs(d) / dt; } SKX.yaw0 = v > 1 ? hd : null;
     const carve = sk && v > 7 && turn * v > 14, brake = sk && P.sk.braked && v > 3; SKX.spCd -= dt;
