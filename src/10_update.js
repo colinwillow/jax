@@ -209,7 +209,8 @@ function update(dt) {
     P.pushT = asking ? P.pushT + dt : 0;
     const gather = MV.push0 + (1 - MV.push0) * clamp(P.pushT / MV.pushT, 0, 1);
     const air = !P.grounded, blast = P.blastT > 0;
-    const acc = air ? (P.rktSteer || P.dlaunch ? 0 : blast ? MV.airAcc * .25 : JET.on ? MV.airAcc * 1.4 : MV.airAcc) : (asking ? MV.acc * gather : MV.drag);   /* (rocket aim) the rise steers by its own curve (05g rktSteer), no strafe */
+    const csk = !air && typeof cskOn === 'function' && cskOn() && !P.mel && !(P.swingT < SWING.dur); if (csk) { cskState(P, wish); if (asking) target.copy(wish).setY(0).multiplyScalar(CSK.max); } /* (05z 1744 CITY SKATES) a skate's ground velocity: top speed CSK.max, a push, a long coast, a soft grip */
+    const acc = csk ? (asking ? (P.vel.x * target.x + P.vel.z * target.z < 0 ? CSK.brake : CSK.acc) : CSK.coast) : air ? (P.rktSteer || P.dlaunch ? 0 : blast ? MV.airAcc * .25 : JET.on ? MV.airAcc * 1.4 : MV.airAcc) : (asking ? MV.acc * gather : MV.drag);   /* (rocket aim) the rise steers by its own curve (05g rktSteer), no strafe */
     if (air && !asking && !P.rktSteer && !P.dlaunch) { const f = Math.exp(-MV.airDrag * dt); P.vel.x *= f; P.vel.z *= f; }
     else { // step the velocity toward the target by at most acc * dt
       if (air && P.dlaunch) {} else { /* (05g DIRECTIONAL LAUNCH) the arc is the arc: no air control, no air drag until she lands */ const dx = target.x - P.vel.x, dz = target.z - P.vel.z, dl = Math.hypot(dx, dz), st = acc * dt;
@@ -217,7 +218,7 @@ function update(dt) {
     }
     if (!air && asking) { // GRIP: kill the sideways part
       const tl = Math.hypot(target.x, target.z), ux = target.x / tl, uz = target.z / tl, along = P.vel.x * ux + P.vel.z * uz;
-      const sx = P.vel.x - ux * along, sz = P.vel.z - uz * along, f = Math.exp(-MV.grip * dt);
+      const sx = P.vel.x - ux * along, sz = P.vel.z - uz * along, f = Math.exp(-(csk ? CSK.grip : MV.grip) * dt);
       P.vel.x = ux * along + sx * f; P.vel.z = uz * along + sz * f;
     }
   }
@@ -371,7 +372,7 @@ function update(dt) {
 
   // drive the model
   gravPoseIn(); // (build 240) off the flat world: her body is posed in her own frame (00b)
-  root.position.copy(P.pos); try { root.position.y += surfLift(P, dt); } catch (e) {} if (P.sk) root.position.y += (BLADES.lift + (typeof skLift === 'function' ? skLift() : 0)) * Math.min(1, (typeof SKFD !== 'undefined' ? SKFD.k : 1)); /* (05z WHEEL CONTACT) + her own learned correction */ /* (05z) on blades: her soles ride the skates' height (her root sits inside the tilt: on a wall this lifts off the wall) */ /* (05, 1403) her feet on the drawn sidewalk (no collider under it) */
+  root.position.copy(P.pos); try { root.position.y += surfLift(P, dt); } catch (e) {} if (P.sk || (typeof cskOn === 'function' && cskOn())) root.position.y += (BLADES.lift + (typeof skLift === 'function' ? skLift() : 0)) * Math.min(1, (typeof SKFD !== 'undefined' ? SKFD.k : 1)); /* (05z WHEEL CONTACT) + her own learned correction */ /* (05z) on blades: her soles ride the skates' height (her root sits inside the tilt: on a wall this lifts off the wall) */ /* (05, 1403) her feet on the drawn sidewalk (no collider under it) */
   if (!(P.kd && P.kd.ph === 'fly')) brIdle(); else if (brTick(P, dt)) { /* (1133) BLAST RECOVER: mashed out of the launch -- the flip takes over */ }
   if (P.kd) {
     const K = P.kd; K.t += dt;

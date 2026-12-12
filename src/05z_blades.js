@@ -306,7 +306,7 @@ const SKB = { idleFwd: ['idle_normal', 'idle_arms_out', 'idle_arms_crossed', 'id
   push: { f: ['blade_casual_forward', 'blade_hard_forward'], b: ['blade_casual_backward', 'blade_casual_backward'] }, pushV: [4, 14], hardFloor: .8, rateLo: .55, rateHi: 1.35,
   styles: ['daffy', 'swizzle', 'tiptoe', 'onefootfront_L', 'onefootfront_R', 'onefootback_R', 'pose_duck_L', 'pose_swan_R'], styleV: 5, styleCruise: 17, styleEvery: 3, styleHold: 3.5,
   idleV: .6, idleHold: 7, blend: .055, snap: .035, boostRate: 1.9 };
-function skBrain(P, dt, act) { const S = P.sk, A = P.skA || (P.skA = { t: {}, sc: {}, prev: {}, idle: null, style: null, wait: 0, last: null }), T = {}, has = n => !!act['sk_' + n];
+function skBrain(P, dt, act) { const S = P.sk || P.skc, A = P.skA || (P.skA = { t: {}, sc: {}, prev: {}, idle: null, style: null, wait: 0, last: null }), T = {}, has = n => !!act['sk_' + n];
   const add = (n, w) => { if (w > 0 && has(n)) T['sk_' + n] = (T['sk_' + n] || 0) + w; }, scale = (n, s) => { A.sc['sk_' + n] = s; };
   const back = S.stance < 0, v = P.vel.length(); let calm = !!S.gnd;   /* (1638) standing / coasting / rolling: the upper body is free for the game's neutral idle (08) */
   if (!S.gnd) { if (S.tuck && has('tuck')) { add('tuck', 1); scale('tuck', 1); } else { add('in_air', 1); scale('in_air', 1); } }
@@ -465,13 +465,13 @@ function skLiftLearn(dt) { const P = player, S = P.sk; if (!SKLF.on || SKLF.fix[
   const ok = !!(S && S.gnd && P.skIdle && SKST.k > .99 && SKFD.k >= 1 && !selecting && Math.hypot(S.v.x, S.v.z) < .3); if (!ok) { A.calm = 0; A.t = 0; A.sum = 0; A.n = 0; return; }   /* (1718) only a SETTLED idle: the spawn / landing settle read 6-7 cm deep */
   if ((A.calm += dt) < SKLF.settle) return; const lo = skWheelLow(); if (lo == null) return; const fl = floorBelow(P.pos.x, P.pos.z, P.pos.y + 1); A.t += dt; A.sum += lo - fl; A.n++;
   if (A.t >= SKLF.span && A.n >= 5) { SKLF.fix[charId] = Math.max(-.06, Math.min(.06, SKLF.over - A.sum / A.n)); SKLF.dbg[charId] = { was: +(A.sum / A.n * 100).toFixed(2), fix: +(SKLF.fix[charId] * 100).toFixed(2) }; } }
-function skateFeet(dt) { const want = !!(BLADES.want && typeof ARN !== 'undefined' && ARN && ARN.on && ARN.built), show = !!(model && !selecting);   /* (1657) the folded plate is part of her boots in the arena (sheet B, left) */
+function skateFeet(dt) { const arn = typeof ARN !== 'undefined' && ARN && ARN.on, want = arn ? !!(BLADES.want && ARN.built) : cskOn(), show = !!(model && !selecting);   /* (1744) + the city skates (CSK) */   /* (1657) the folded plate is part of her boots in the arena (sheet B, left) */
   const all = () => [SKFD.plate, SKFD.truck, SKFD.hub, SKFD.rim, SKFD.noz, SKFD.ring];
   /* THE FOLD-OUT (.35 s each way): the plate unlatches (a click), the trucks swing down from the toe + the heel, the wheels turn into line, spin up, touch (a puff + sparks) */
   const k0 = SKFD.k; SKFD.k = Math.max(0, Math.min(1, SKFD.k + (want ? 1 : -1) * dt / BLADES.foldT));
   if (want && k0 === 0 && SKFD.k > 0) { try { sfxSet('ping', .32, 1.5, 1.7); } catch (e) {} SKFD.land = 0; }   /* the latch */
   if (!want && k0 === 1 && SKFD.k < 1) { try { sfxSet('ping', .28, 1.3, 1.45); } catch (e) {} }
-  if (!show || !(ARN && ARN.on)) { for (const m of all()) if (m) m.visible = false; return; } if (!SKFD.plate) skfBuild();
+  if (!show || !(arn || want || SKFD.k > 0)) { for (const m of all()) if (m) m.visible = false; return; } if (!SKFD.plate) skfBuild();
   if (SKF.model !== model) { SKF.model = model; const f = re => { let b = null; model.traverse(o => { if (!b && o.isBone && re.test(o.name)) b = o; }); return b; };
     SKF.bones = [[f(/LeftFoot$/), f(/LeftToeBase$/)], [f(/RightFoot$/), f(/RightToeBase$/)]]; SKF.seat = SKF.bones.every(([a, t]) => a && t) ? skfSeat() : null; }
   if (!SKF.seat) { for (const m of all()) m.visible = false; return; }
@@ -538,14 +538,14 @@ setTimeout(() => { if (window.JAX && window.JAX.blades) { window.JAX.blades.chec
    / fold back in (SKFD, .35 s); off = the on-foot game (charge launch, shield ...), on = blades. Saved (jax.arenablades) */
 if (typeof HUDL !== 'undefined' && !HUDL.ids.includes('skbtn')) HUDL.ids.push('skbtn');
 const SKBTN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h4l1 6h5a3 3 0 0 1 3 3v2H5V4z"/><path d="M4 16h17"/><circle cx="6.5" cy="19" r="1.7"/><circle cx="11" cy="19" r="1.7"/><circle cx="15.5" cy="19" r="1.7"/><circle cx="20" cy="19" r="1.3"/></svg>';
-arnLater(() => { if (!ARN.on || document.getElementById('skbtn')) return; const b = document.createElement('button'); b.id = 'skbtn'; b.title = 'SKATES'; b.innerHTML = SKBTN_SVG;
+setTimeout(() => { if (document.getElementById('skbtn')) return; const b = document.createElement('button'); b.id = 'skbtn'; b.title = 'SKATES'; b.innerHTML = SKBTN_SVG;
   const st = document.createElement('style'); st.textContent = '#skbtn { position: fixed; z-index: 30; width: 46px; height: 46px; border-radius: 23px; border: 1px solid rgba(255,255,255,.34); background: rgba(10,14,10,.3); color: rgba(255,214,244,.92); display: flex; align-items: center; justify-content: center; padding: 0; touch-action: none; pointer-events: auto }'
     + ' #skbtn svg { width: 24px; height: 24px } #skbtn.on { border-color: #36eeff !important; color: #bff8ff !important; } body.selecting #skbtn, body.film #skbtn { display: none !important; }'; document.head.appendChild(st);
-  const lit = () => b.classList.toggle('on', !!BLADES.want); lit();
-  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (SKFD.k > 0 && SKFD.k < 1) return; BLADES.want = !BLADES.want; if (!BLADES.want && player.sk) bladeOff(player); try { localStorage.setItem('jax.arenablades', BLADES.want ? '1' : '0'); } catch (er) {} lit(); });
+  const arena = () => typeof ARN !== 'undefined' && ARN && ARN.on; const lit = () => b.classList.toggle('on', arena() ? !!BLADES.want : !!CSK.on); lit();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (SKFD.k > 0 && SKFD.k < 1) return; if (!arena()) { CSK.on = !CSK.on; if (CSK.on) { try { const rc = RECS[charId]; if (rc) skcAttach(rc); } catch (er) {} } /* the skate clips, on demand outside the arena */ try { sfxSet('ping', .3, 1.4, 1.6); } catch (er) {} lit(); return; } /* (1744) the main game: the city skates */ BLADES.want = !BLADES.want; if (!BLADES.want && player.sk) bladeOff(player); try { localStorage.setItem('jax.arenablades', BLADES.want ? '1' : '0'); } catch (er) {} lit(); });
   ['pointerup', 'touchstart', 'touchend', 'click'].forEach(ev => b.addEventListener(ev, e => e.stopPropagation()));
   if (!(typeof HUDL !== 'undefined' && HUDL.core)) Object.assign(b.style, { right: '14px', bottom: 'calc(env(safe-area-inset-bottom) + 34%)' });
-  document.body.appendChild(b); setInterval(() => { b.style.display = selecting || !ARN.on ? 'none' : 'flex'; lit(); }, 400); });
+  document.body.appendChild(b); setInterval(() => { b.style.display = selecting || !(arena() || CSK.inGame) ? 'none' : 'flex'; lit(); }, 400); }, 0);
 /* (1683, Colin: "the AIR CROUCH ... knees bent up toward the chest, heels pointing straight BACK, almost sitting on her heels, head UP, arms down / lightly
    holding her shins") PROCEDURAL, on top of the in_air clip, from world-space turns about her own right axis (thighs up, shins folded back, a small lean
    with the neck back up, arms forward + bent toward the shins); in over SKCR.in s, out over SKCR.out (the near-landing gate drops it first). 10 calls it
@@ -754,3 +754,13 @@ var FLIPLOOP = { mode: (() => { try { return localStorage.getItem('jax.fliploop'
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'FLIP LOOP: ' + (FLIPLOOP.mode === 'LAND' ? 'UNTIL LAND (the double-jump flip keeps going, lands upright; a shot finishes it)' : 'ONE'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FLIPLOOP.mode = FLIPLOOP.mode === 'LAND' ? 'ONE' : 'LAND'; try { localStorage.setItem('jax.fliploop', FLIPLOOP.mode); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
 setTimeout(() => { if (window.JAX && window.JAX.blades) window.JAX.blades.FLIPLOOP = FLIPLOOP; }, 60);
+/* (1744, Colin: "I need to be able to use roller blades in the regular game. For now just have them on my HUD") THE CITY SKATES: outside the arena the skates button
+   toggles CSK.on. The game's own on-foot movement + collision stay (ground, ramps, kerbs, buildings, its jumps / flips / dodges / guns / melee / grenades); on the
+   ground the velocity becomes a skate's -- a higher top speed, gentle push acceleration, a long coast, a softer grip (turns carve) -- the skate units fold out on her
+   feet (the same SKFD + lift), and the skate clips play from skBrain through a small state (P.skc). A vehicle takes them off. Perf SKATES IN GAME: ON / OFF */
+var CSK = { inGame: (() => { try { return localStorage.getItem('jax.skingame') !== 'OFF'; } catch (e) { return true; } })(), on: false, max: 13, acc: 9, coast: 1.1, grip: 3.2, brake: 14 };
+function cskOn() { if (!CSK.on || !CSK.inGame || (typeof ARN !== 'undefined' && ARN && ARN.on)) return false; if ((typeof BIKE !== 'undefined' && BIKE.ride) || (typeof JETV !== 'undefined' && JETV.ride)) { CSK.on = false; return false; } return true; }
+function cskState(P, wish) { const S = P.skc || (P.skc = { gnd: true, stance: 1, thumbGo: false, drive: 0, strafe: false, side: false, tuck: false, landHard: 0 }); const m = Math.min(1, wish.length()); S.gnd = !!P.grounded; S.thumbGo = m > .1; S.drive += ((m > .1 ? m : 0) - S.drive) * Math.min(1, dt3(8)); return S; }
+function dt3(k) { return k / 60; }
+setTimeout(() => { if (window.JAX) { window.JAX.csk = CSK; window.JAX.cskK = () => SKFD.k; } if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'SKATES IN GAME: ' + (CSK.inGame ? 'ON (the skates button on the HUD everywhere)' : 'OFF (arena only)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); CSK.inGame = !CSK.inGame; if (!CSK.inGame) CSK.on = false; try { localStorage.setItem('jax.skingame', CSK.inGame ? 'ON' : 'OFF'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);

@@ -247,7 +247,7 @@ function animate(dt, moveLocal, speed01) {
   const bare = weapon() === 'none'; /* (build 474, his: "she goes unarmed, but she's running around in a RIFLE POSE ... she should be running around UNARMED"): no gun = no hold, the plain runs */
   const holdUp = !DANCEN.has(over) && !P.kd && !swapping && !nade && !bare && !idle2 && !pisDown && !(MELCLIPS.includes(over) || over === 'slam' || over === 'tuck' || over === 'flip_open' || over === 'chop' || over === 'sweep' || over === 'roll' || over === 'flip' || over === 'slide' || over === 'fallroll' || over === 'hithead1' || over === 'hithead2') && (P.grounded || shooting || over === 'jump' || over === 'land');
   /* (05z) ON BLADES: his move brain's weight table (girlAnimMoves r159) is the base layer -- a move above (melee, a hit, a slide) still wins */
-  const skT = !over && P.sk && act.sk_idle_normal && typeof skBrain === 'function' ? skBrain(P, dt, act) : null;
+  const skT = !over && (P.sk || (typeof cskOn === 'function' && cskOn() && P.grounded && P.skc && SKFD.k > .6)) && act.sk_idle_normal && typeof skBrain === 'function' ? skBrain(P, dt, act) : null; /* (1744) + the city skates on the ground */
   if (over) lo[over] = 1;
   else if (skT) Object.assign(lo, skT.T);
   else {
