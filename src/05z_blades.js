@@ -70,6 +70,7 @@ function bladeStick(wish, n, out) { out.copy(wish).addScaledVector(n, -wish.dot(
   return out; }
 function bladeStep(P, dt, wish0) { if (!bladesOn() || P !== player) { if (P.sk) bladeOff(P); return false; }
   if (P.kd || P.slam || JET.on || P.grind || P.mel && P.mel.sm) { if (P.sk) bladeOff(P); return false; }
+  if (P.skEvade) { P.skEvadeT = (P.skEvadeT || 0) + dt; if (P.wasGnd && !P.aflip && !(P.rollT > 0) && !P.bd && P.skEvadeT > .12) { P.skEvade = false; P.skEvadeT = 0; P.evadeT = 0; } else { if (P.sk) { const kv = _zbW.copy(P.vel); bladeOff(P); P.vel.copy(kv); } return false; } }   /* (1738) the on-foot evade flip runs on its own physics + clips until she is down; then the skates take her (S.v from P.vel: the momentum carries) */
   const B = BLADES, S = P.sk || (P.sk = { on: true, H: new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)), v: P.vel.clone(), gnd: false, flatT: 0, pushT: 0, pushOff: 9, shoveT: 0, shoveV: 0, shoveDur: .3, shoveDir: 1,
     drive: 0, air: 0, drift: 0, steer: 0, st: 0, stance: 1, braked: 0, thumbGo: false, vertTurn: 0, steerAz: camYaw, thA: null, camIdle: 9, azV: 0, dist: 0, rush: 0, boostK: 0, lastLand: 0 });
   const p = P.pos, v = S.v; S.st += dt;
@@ -91,7 +92,7 @@ function bladeStep(P, dt, wish0) { if (!bladesOn() || P !== player) { if (P.sk) 
      flip / roll that way (the double jump's flip, dodgeDur); a slow HOLD stays the air rotation */
   /* (1719, Colin: GROUND swipes on skates "all the SAME move") a left flick ON THE GROUND = a hop (B.gDodgeUp along her surface) and, the next frame in the air, the same
      directional DODGE FLIP as in the air (up = front flip forward, down = backflip back, left / right = a roll that way; screen directions) */
-  if (input.roll && S.gnd && B.airRot && !(S.vertTurn > 0)) { S.pendRoll = (S.pendRoll || new THREE.Vector2()).copy(input.rollDir); S.pendRollOn = true; bladeN(p, _zbN); v.addScaledVector(_zbN, B.gDodgeUp); S.gnd = false; S.air = 0; S.drift = 0; p.addScaledVector(_zbN, .05); input.roll = false; input.rollQ = 0; }
+  if (input.roll && S.gnd && B.airRot && !(S.vertTurn > 0) && SKGD.mode === 'HOP') { S.pendRoll = (S.pendRoll || new THREE.Vector2()).copy(input.rollDir); S.pendRollOn = true; bladeN(p, _zbN); v.addScaledVector(_zbN, B.gDodgeUp); S.gnd = false; S.air = 0; S.drift = 0; p.addScaledVector(_zbN, .05); input.roll = false; input.rollQ = 0; }
   const rollNow = (input.roll || (S.pendRollOn && !S.gnd)) && !S.gnd && S.bq && B.airRot, rDir = input.roll ? input.rollDir : (S.pendRoll || input.rollDir); if (S.pendRollOn && rollNow) S.pendRollOn = false;
   if (rollNow) { const d = _zbT.set(0, 0, 0); S.djLoop = false; if (rDir.lengthSq() > 0) d.copy(camR).multiplyScalar(rDir.x).addScaledVector(camF, rDir.y); d.y = 0; if (d.lengthSq() < 1e-4) d.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)); d.normalize();
     v.addScaledVector(d, B.dodgeV); v.y = Math.max(v.y, B.dodgeUp); S.djT = B.dodgeDur; S.djRate = B.dodgeDur; S.dodgeN = (S.dodgeN || 0) + 1;
@@ -716,3 +717,6 @@ var NOZ = { mode: (() => { try { return localStorage.getItem('jax.sknoz') || 'SW
 setTimeout(() => { if (window.JAX && window.JAX.blades) window.JAX.blades.NOZ = NOZ; }, 60);
 arnLater(() => { if (typeof ARN === 'undefined' || !ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'SKATE JET NOZZLE: ' + (NOZ.mode === 'SWIVEL' ? 'SWIVEL (swings down for the air lift / hover)' : 'FIXED BACK'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); NOZ.mode = NOZ.mode === 'SWIVEL' ? 'FIXED' : 'SWIVEL'; try { localStorage.setItem('jax.sknoz', NOZ.mode); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
+var SKGD = { mode: (() => { try { return localStorage.getItem('jax.skgdodge') || 'FOOT'; } catch (e) { return 'FOOT'; } })() };
+arnLater(() => { if (typeof ARN === 'undefined' || !ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'SKATE GROUND DODGE: ' + (SKGD.mode === 'FOOT' ? 'ON-FOOT SET (the on-foot evade flips, momentum kept)' : 'HOP FLIP (1719)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SKGD.mode = SKGD.mode === 'FOOT' ? 'HOP' : 'FOOT'; try { localStorage.setItem('jax.skgdodge', SKGD.mode); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);

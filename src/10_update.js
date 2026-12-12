@@ -134,7 +134,9 @@ function update(dt) {
   if (!P.grounded || input.slide) P.frollT = 0; // (his, build 68: "I jump before the roll is over and it still looks like I'm on the ground in the air")
   P.stillT = (P.grounded && wish.lengthSq() < .01 && !aimNow && !input.firing && !swinging()) ? P.stillT + dt : 0;
   if (input.roll && jdTry(P)) { input.roll = false; input.rollQ = 0; } /* (build 406) FLOATING (the shooting hang / the held-jump hover): the left flick is the JET DASH (07b), not a flip */
-  if (input.roll && act.tuck && !P.kd && !P.sk /* (1669) on skates the flick is the skate DODGE (05z) */ && (!P.grounded || P.aimNow || input.firing)) { // the flips take the left flick in the air, and on the ground while aiming
+  const skFoot = !!(P.sk && P.sk.gnd && typeof SKGD !== 'undefined' && SKGD.mode === 'FOOT'); /* (1738, Colin: ground swipes on skates = EXACTLY the on-foot dodges, her rolling momentum carried) */
+  if (input.roll && act.tuck && !P.kd && (!P.sk || skFoot) /* (1669) on skates the flick is the skate DODGE (05z) -- in the air; on the ground (SKATE GROUND DODGE: ON-FOOT SET) this evade */ && (!P.grounded || P.aimNow || input.firing)) { /* (1738) the same rule on skates: aiming / firing = the evade flip, else the roll below */
+    if (skFoot) { P.evadeCarry = (P.evadeCarry || new THREE.Vector3()).set(P.sk.v.x, 0, P.sk.v.z); P.vel.copy(P.sk.v); P.skEvade = true; } else if (P.evadeCarry) P.evadeCarry.set(0, 0, 0); // the flips take the left flick in the air, and on the ground while aiming
     const d = new THREE.Vector3();
     if (input.rollDir.lengthSq() > 0) d.copy(camR).multiplyScalar(input.rollDir.x).addScaledVector(camF, input.rollDir.y); else if (wish.lengthSq() > .01) d.copy(wish);
     // (build 167, his: "the big robot is faster than you -- the flip IS her dodge... the backflip doesn't get any distance"): the EVADE. Any left
@@ -148,10 +150,11 @@ function update(dt) {
     if (P.grounded) { P.vel.y = EVADE.v; P.grounded = false; P.jumps = 1; P.air = .1; P.jumpT = 9; P.evadeT = EVADE.t; P.evadeH = 0; }
     else if (AIRSW.mode === 'FLIP') { if (!P.flipPop) { P.vel.y = Math.max(P.vel.y, AFLIP.pop); P.flipPop = true; } airSwipeCarry(P); } /* (07b JET FEET SWIPE) every air swipe: the flip + the dash push */
     else if (!P.flipPop) { P.vel.y = Math.max(P.vel.y, AFLIP.pop); P.flipPop = true; P.evadeT = EVADE.t * .7; P.evadeH = 0; }
-    if (P.evadeT > 0) { const H = P.evadeH || EVADE.h; P.evadeDir = (P.evadeDir || new THREE.Vector3()).copy(d); P.vel.x = d.x * H; P.vel.z = d.z * H; sfxSet('whoosh', .5, .9, 1.05); }
+    if (P.evadeT > 0) { const H = P.evadeH || EVADE.h; P.evadeDir = (P.evadeDir || new THREE.Vector3()).copy(d); P.vel.x = d.x * H + (P.skEvade && P.evadeCarry ? P.evadeCarry.x : 0); P.vel.z = d.z * H + (P.skEvade && P.evadeCarry ? P.evadeCarry.z : 0); sfxSet('whoosh', .5, .9, 1.05); }
     flipStart(d.lengthSq() > .01 ? d : null); input.roll = false; dodgeFx('flip', d); if (!P.grounded) fwcFlick(P, d); } /* (941) FLIP WALL CATCH: a flip at a wall (07b) */
   }
-  if (input.roll && P.rollT <= 0 && P.dashes < (P.grounded ? 9 : 1) && !P.sk /* (1719: on skates every left flick, ground or air, is the skate's directional dodge flip, 05z) */ /* (1712) on skates in the air the flick is the skate's directional DODGE FLIP (05z); this roll ate it first */) {
+  if (input.roll && skFoot && P.rollT <= 0) { P.evadeCarry = (P.evadeCarry || new THREE.Vector3()).set(P.sk.v.x, 0, P.sk.v.z); P.vel.copy(P.sk.v); P.skEvade = true; } /* (1738) the on-foot ground ROLL on skates: her momentum carried */
+  if (input.roll && P.rollT <= 0 && P.dashes < (P.grounded ? 9 : 1) && (!P.sk || skFoot) /* (1719: on skates every left flick, ground or air, is the skate's directional dodge flip, 05z) */ /* (1712) on skates in the air the flick is the skate's directional DODGE FLIP (05z); this roll ate it first */) {
     if (!P.grounded) { P.dashes++; P.vel.y = Math.max(P.vel.y, 3); }
     let d = new THREE.Vector3();
     if (input.rollDir.lengthSq() > 0) d.copy(camR).multiplyScalar(input.rollDir.x).addScaledVector(camF, input.rollDir.y);
@@ -191,7 +194,7 @@ function update(dt) {
   if (P.swingT < SWING.dur && P.grounded) target.addScaledVector(P.swingDir, P.swingT < .3 ? 3.5 : 0); // a step into the swing
   // the left-flick DODGE (his, build 133: "it's kind of short, hard to really get out of the way"): ~3.5 m -> ~5.4 m. Same .5 s roll, so the
   // clip timing holds: a harder push (`v`) that also keeps more of its speed at the end (`floor`).
-  if (P.rollT > 0) { P.rollT -= dt; target.copy(P.rollDir).multiplyScalar(DODGE.v * Math.max(DODGE.floor, P.rollT / ROLLT)); }
+  if (P.rollT > 0) { P.rollT -= dt; target.copy(P.rollDir).multiplyScalar(DODGE.v * Math.max(DODGE.floor, P.rollT / ROLLT)); if (P.skEvade && P.evadeCarry) target.add(P.evadeCarry); }
   /* (build 552, his: "she slides and then has to finish the animation, and it slows her progression. Clip the end of the animation and blend back into
      running so she doesn't stop"): with the stick held, the slide ENDS the moment its travel falls to run speed -- the recovery tail is cut, she
      carries the speed she has (never under RUN) straight into the run, the clip cross-fading to the run (08's blend); no stick: the tail plays as before */
@@ -200,7 +203,7 @@ function update(dt) {
   if (bdTick(P, dt)) {} /* (build 552) the BOOT DASH owns her velocity for its .3 s (07b) */
   else if (P.slideT > 0) { const k = Math.max(.15, P.slideT / SLIDE.dur) * (1 - (P.slideLoss || 0)) * (P.slideStill ? 0 : 1); /* (1700 SLIDE FROM STILL: IN PLACE) */ /* (build 617) each block the tunnel broke costs a little (09 SLT.loss) */ P.vel.x = damp(P.vel.x, P.slideDir.x * slideV() * k, 20, dt); P.vel.z = damp(P.vel.z, P.slideDir.z * slideV() * k, 20, dt); }
   else if (P.rollT > 0) { P.vel.x = damp(P.vel.x, target.x, 30, dt); P.vel.z = damp(P.vel.z, target.z, 30, dt); }
-  else if (P.evadeT > 0 && !P.grounded) { P.evadeT -= dt; if (P.evadeT <= 0 && P.evadeH) { P.vel.x *= AIRSW.endKeep; P.vel.z *= AIRSW.endKeep; P.evadeH = 0; } /* (07b JET FEET SWIPE) the push settles */ const k = Math.max(.75, P.evadeT / EVADE.t), H = P.evadeH || EVADE.h; P.vel.x = damp(P.vel.x, P.evadeDir.x * H * k, 25, dt); P.vel.z = damp(P.vel.z, P.evadeDir.z * H * k, 25, dt); } // (build 167) the evade carries
+  else if (P.evadeT > 0 && !P.grounded) { P.evadeT -= dt; if (P.evadeT <= 0 && P.evadeH) { P.vel.x *= AIRSW.endKeep; P.vel.z *= AIRSW.endKeep; P.evadeH = 0; } /* (07b JET FEET SWIPE) the push settles */ const k = Math.max(.75, P.evadeT / EVADE.t), H = P.evadeH || EVADE.h; const cx = P.skEvade && P.evadeCarry ? P.evadeCarry.x : 0, cz = P.skEvade && P.evadeCarry ? P.evadeCarry.z : 0; P.vel.x = damp(P.vel.x, P.evadeDir.x * H * k + cx, 25, dt); P.vel.z = damp(P.vel.z, P.evadeDir.z * H * k + cz, 25, dt); } // (build 167) the evade carries
   else {
     const asking = target.lengthSq() > .01;
     P.pushT = asking ? P.pushT + dt : 0;
@@ -264,7 +267,7 @@ function update(dt) {
   jcTick(P, vyIn, holdJ || jetOn || jetHov || !!P.hoverOn, dt);
   JET.on = jetOn; if (jetOn) CAMAUTO.jumped = true; jetSound(jetOn, dt); // (build 174) the jet roar
   // move, one axis at a time
-  const wasGrounded = P.grounded; const snapY0 = P.pos.y, snapV0 = P.vel.y; // (build 285) the SNAP watch (below)
+  const wasGrounded = P.grounded; P.wasGnd = wasGrounded; /* (05z 1738: the skate evade's landing test) */ const snapY0 = P.pos.y, snapV0 = P.vel.y; // (build 285) the SNAP watch (below)
   P.grounded = false;
   const onRail = grTick(P, dt) || (typeof bladeStep === 'function' && bladeStep(P, dt, wish)) /* (05z) ON BLADES: the skate model places her */ || (typeof arnRide === 'function' && arnRide(P, dt, wish)); /* (955) RAIL GRINDING (07c, ?sb=grind): on a rail it places her, so the axis moves are skipped */
   if (!onRail && moveAxis('x', P.vel.x * dt)) { wrHit('x', P.vel.x, wasGrounded); P.vel.x = 0; } /* (build 256) wrHit: a face hit at speed starts a WALL RUN */
