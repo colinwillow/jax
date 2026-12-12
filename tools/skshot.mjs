@@ -13,9 +13,9 @@ const turn = +arg('turn', 0), speed = +arg('speed', 11), boost = process.argv.in
 const port = 9600 + Math.floor(Math.random() * 40), srv = spawn('python3', ['-m', 'http.server', String(port)], { cwd: root, stdio: 'ignore' });
 await new Promise(r => setTimeout(r, 800));
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-const page = await browser.newPage({ viewport: { width: +arg('w', 390), height: +arg('h', 844) } });
+const page = await browser.newPage({ viewport: { width: +arg('w', 390), height: +arg('h', 844) }, deviceScaleFactor: +arg('dpr', 1) });
 page.on('pageerror', e => console.log('pageerror:', e.message));
-await page.addInitScript(([t, o]) => { try { localStorage.setItem('jax.alive', 'ok'); localStorage.setItem('jax.crashes', '0'); localStorage.setItem('jax.time2', t); localStorage.setItem('jax.arenablades', '1'); localStorage.setItem('jax.skstreak', o ? '0' : '1'); } catch (e) {} }, [time, off]);
+await page.addInitScript(([t, o]) => { try { localStorage.setItem('jax.alive', 'ok'); localStorage.setItem('jax.crashes', '0'); localStorage.setItem('jax.time2', t); localStorage.setItem('jax.arenablades', '1'); localStorage.setItem('jax.skstreak2', o ? '0' : 'sheet'); localStorage.setItem('jax.sklines', '0'); } catch (e) {} }, [time, off]);
 await page.goto(`http://localhost:${port}/index.html?go=1&noacct&sb=arena&x=${Date.now()}`);
 await page.waitForFunction(() => window.JAX && window.JAX.blades && window.LOADDONE && !document.getElementById('load'), null, { timeout: 600000, polling: 500 });
 await page.waitForTimeout(4000);
