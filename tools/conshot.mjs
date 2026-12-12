@@ -23,10 +23,10 @@ for (const v of views) {
     // views: eye = her at the arrival spot looking at the centre; side = the centrepiece from 9 m at 1.6 m; cube = her walked into the nearest floating cube
     if (v === 'eye') { P.pos.set(c.x, 0, c.z + 22 * C.s); P.yaw = Math.PI; }
     if (v === 'side') { P.pos.set(c.x + 9, 0, c.z + 1); P.yaw = -Math.PI / 2; }
-    if (v === 'cube' && J.construct.cubeHit) { const r = J.construct.cubeHit(); return r; }
+    if (v === 'cube' && J.construct.cubeHit) { J.dt = 1 / 60; const r = J.construct.cubeHit(); window.__ang = []; let n = 0; const f = () => { const A = J.construct.cubeAng(); window.__ang.push(A.length ? A[0] : 0); if (++n === 8) J.dt = 1e-5; if (n < 9) requestAnimationFrame(f); }; requestAnimationFrame(f); return r; }
     return { v, draws: J.renderer.info.render.calls, programs: J.renderer.info.programs.length }; }, v);
-  await page.waitForTimeout(v === 'cube' ? 250 : 2500);
-  const f = path.join(out, `con_${tag}_${v}.png`); await page.screenshot({ path: f }); res.push({ v, f, info });
-  if (v === 'cube') { await page.waitForTimeout(900); const f2 = path.join(out, `con_${tag}_cube_after.png`); await page.screenshot({ path: f2 }); res.push({ v: 'cube+0.9s', f: f2 }); } }
+  if (v === 'cube') await page.waitForFunction(() => window.__ang && window.__ang.length >= 9, null, { timeout: 60000 }); else await page.waitForTimeout(2500);
+  const f = path.join(out, `con_${tag}_${v}.png`); await page.screenshot({ path: f }); res.push({ v, f, info, ang: await page.evaluate(() => window.JAX.construct.cubeAng ? window.JAX.construct.cubeAng() : null), curve: await page.evaluate(() => window.__ang || null) });
+  if (v === 'cube') { await page.evaluate(() => { window.JAX.dt = 1 / 60; }); await page.waitForTimeout(3000); await page.evaluate(() => { window.JAX.dt = 0; }); const f2 = path.join(out, `con_${tag}_cube_after.png`); await page.screenshot({ path: f2 }); res.push({ v: 'cube+0.9s', f: f2, ang: await page.evaluate(() => window.JAX.construct.cubeAng ? window.JAX.construct.cubeAng() : null) }); await page.evaluate(() => { window.JAX.construct.CON.camOv = null; }); } }
 console.log(JSON.stringify({ res, stat: await page.evaluate(() => { try { return window.JAX.construct.stat(); } catch (e) { return String(e); } }), programs: await page.evaluate(() => window.JAX.renderer.info.programs.length) }));
 await browser.close(); srv.kill();
