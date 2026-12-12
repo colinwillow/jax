@@ -129,6 +129,9 @@ function audioUnlockTry(e) { audioSessionPlay(); if (AC && AC.state === 'running
 for (const ev of ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'click', 'keydown']) addEventListener(ev, audioUnlockTry, { capture: true, passive: true });
 // RECORDED sounds (audio/, CC0 -- audio/CREDITS.txt): fetched at boot, decoded once the audio unlocks; a synth stands in until then
 const SND = {}, SNDRAW = {};
+/* (1808+, Colin: "a lot of these sound effects are just weird tones") REAL-SAMPLE SWAPS: per group, NEW = real CC0 recordings (tools/sfx_real.py, credited in
+   audio/CREDITS.txt), OLD = the synth it replaces. Perf AUDIO: REAL SFX <group> NEW / OLD (jax.real.<group>). Groups: pickup (1808), ... */
+const REAL = {}; for (const g of ['pickup', 'skate', 'ball', 'pad', 'click', 'engine']) { try { REAL[g] = localStorage.getItem('jax.real.' + g) !== 'OLD'; } catch (e) { REAL[g] = true; } }
 /* (1475, his 1469 black box: 'aud 91.1 MB' decoded next to 100 MB of textures at every crash) JXA: the sounds PRE-DECODED offline (tools/jxa_pack.py).
    decodeAudioData always resamples to the context's rate (48 kHz on the phone) as float32 -- 22 kHz mono mp3s decode no smaller. A .jxa IS the decoded
    sound, mono, at ITS OWN rate (22.05 kHz; weapons 32 kHz), silence trimmed, as 4-bit IMA ADPCM (SFX) or 8-bit mu-law (voice, tonal UI). jxaBuf unpacks it
@@ -187,7 +190,7 @@ const SNDS = { ui: ['ui_tick_1', 'ui_tick_2'], fc_clink: ['fc_clink'], /* (1059)
   // FOOTSTEPS (build 114, his: "borrow footsteps from my last game and link them to her actual steps") -- Korajin's audio/steps (see CREDITS)
   step_grass: ['step_grass_1', 'step_grass_2', 'step_grass_3', 'step_grass_4'], step_stone: ['step_stone_1', 'step_stone_2', 'step_stone_3', 'step_stone_4'],
   // (build 834) the RATTLE fix: the power-up chime + the plating tok (tools/sfx_chime.py)
-  pu_chime: ['pu_chime_1', 'pu_chime_2', 'pu_chime_3'], deb_tok: ['deb_tok_1', 'deb_tok_2', 'deb_tok_3'],
+  pu_chime: ['pu_chime_1', 'pu_chime_2', 'pu_chime_3'], pu_bell: ['pu_bell_1', 'pu_bell_2', 'pu_bell_3'], /* (1808) the REAL pickup: recorded bells, CC0 */ deb_tok: ['deb_tok_1', 'deb_tok_2', 'deb_tok_3'],
   // (build 828) GUN SOUNDS: SYNTH (tools/sfx_synthguns.py)
   ...Object.fromEntries([['pistol', 4], ['uzi', 4], ['auto', 4], ['rifle', 3], ['shotgun', 3], ['rocket', 2], ['seek', 2], ['boom', 3], ['throw', 2]].map(([k, n]) => ['gs_' + k, Array.from({ length: n }, (_, q) => `gs_${k}_${q + 1}`)])),
   mg_s_start: ['mg_s_start'], mg_s_loop: ['mg_s_loop'], mg_s_tail: ['mg_s_tail'],
@@ -353,7 +356,7 @@ const RATTLE = { on: (() => { try { return localStorage.getItem('jax.rattle') !=
 function sfxDebris(p) { if (!RATTLE.on) { sfxThud(); return; } if (!AC) return; const now = AC.currentTime; if (now - RATTLE.t < RATTLE.gap) return;
   let k = 1; if (p) { const P = player.pos, d = Math.hypot(p.x - P.x, p.y - P.y, p.z - P.z); if (!(d < RATTLE.far)) return; k = 1 - d / RATTLE.far; k *= k; }
   RATTLE.t = now; sfxSet('deb_tok', .35 * (.25 + .75 * k), .9, 1.1); }
-function sfxSet(set, vol, r0 = .94, r1 = 1.06) { if (IMPMUTE || sndLoaderQuiet()) return null; /* (1692) nothing under the play loader: its cover hides the cause (thunder, robots, the warm-up) */ if (set === 'powerup') { try { sfxVoicePickup(); } catch (e) {} try { if (typeof hbEvent === 'function') hbEvent('pickup'); } catch (e) {} } /* (870) the hero's pickup line (BRUTE / ROBOT) */ if (set === 'powerup' && RATTLE.on && SNDS.pu_chime) set = 'pu_chime'; /* (build 834) the rattle fix */ /* (pistol types, 05g) */
+function sfxSet(set, vol, r0 = .94, r1 = 1.06) { if (IMPMUTE || sndLoaderQuiet()) return null; /* (1692) nothing under the play loader: its cover hides the cause (thunder, robots, the warm-up) */ if (set === 'powerup') { try { sfxVoicePickup(); } catch (e) {} try { if (typeof hbEvent === 'function') hbEvent('pickup'); } catch (e) {} } /* (870) the hero's pickup line (BRUTE / ROBOT) */ if (set === 'powerup' && RATTLE.on && SNDS.pu_chime) set = 'pu_chime'; if (set === 'pu_chime' && REAL.pickup) set = 'pu_bell'; /* (1808) the real bells */ /* (build 834) the rattle fix */ /* (pistol types, 05g) */
   if (!AC) return false; const L = SNDS[set]; if (!L || !L.length) return false; /* an unknown set name plays nothing, never throws */ let i = Math.floor(Math.random() * L.length); if (i === SLAST[set]) i = (i + 1) % L.length; SLAST[set] = i;
   let buf = sndGet(L[i]); for (let k = 1; !buf && k < L.length; k++) buf = sndGet(L[(i + k) % L.length]); if (!buf) { SFXH.miss++; SFXH.lastMiss = set; return false; } SFXH.hit++;
   const gn = AC.createGain(); gn.gain.value = vol; gn.connect(OUT()); const src = AC.createBufferSource(); src.buffer = buf; src.playbackRate.value = rand(r0, r1); src.connect(gn); src.start(); return true;

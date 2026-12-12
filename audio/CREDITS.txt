@@ -102,3 +102,6 @@ FULL-CHARGE CLINK, build 1059 (audio/fc_clink.mp3): synthesised offline by tools
 Goal boom, build 1805 (audio/goal_boom.mp3 / .jxa: built by tools/sfx_goal.py from real recordings, all CC0)
 - "Dull explosion" (explosion_dull.flac), CC0: https://opengameart.org/content/dull-explosion
 - Kenney "Sci-Fi Sounds" (lowFrequency_explosion_000, explosionCrunch_002 / _004), CC0: https://opengameart.org/content/sci-fi-sounds
+
+Real-sample swaps (build 1808+, tools/sfx_real.py; all CC0, OpenGameArt)
+- pu_bell_1..3 (the pickup, REAL SFX PICKUP): "Bell dings/chimes" bell_ding1..3 (public domain / CC0): https://opengameart.org/content/bell-dingschimes
