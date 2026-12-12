@@ -22,6 +22,7 @@ for (const v of views) {
   const info = await page.evaluate(v => { const J = window.JAX, C = J.construct.CON, P = J.player, c = C.c, cam = J.camera;
     // views: eye = her at the arrival spot looking at the centre; side = the centrepiece from 9 m at 1.6 m; cube = her walked into the nearest floating cube
     if (v === 'eye') { P.pos.set(c.x, 0, c.z + 22 * C.s); P.yaw = Math.PI; }
+    if (v === 'sigil') { C.camOv = [15, 1.6, 4, 0, 1.4, 0, 55]; } if (v === 'sigil2') { C.camOv = [6, 2.4, 13, 0, 1.2, 0, 60]; } if (v === 'eye' || v === 'side' || v === 'cube') C.camOv = null;
     if (v === 'side') { P.pos.set(c.x + 9, 0, c.z + 1); P.yaw = -Math.PI / 2; }
     if (v === 'cube' && J.construct.cubeHit) { J.dt = 1 / 60; const r = J.construct.cubeHit(); window.__ang = []; let n = 0; const f = () => { const A = J.construct.cubeAng(); window.__ang.push(A.length ? A[0] : 0); if (++n === 8) J.dt = 1e-5; if (n < 9) requestAnimationFrame(f); }; requestAnimationFrame(f); return r; }
     return { v, draws: J.renderer.info.render.calls, programs: J.renderer.info.programs.length }; }, v);

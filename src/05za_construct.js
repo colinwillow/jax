@@ -146,6 +146,12 @@ function conCables(L, c, r0) { const TN = CONC.tan, CY = CONC.cyan, PK = CONC.pi
 const SGK = .073, SGC = { cy: 0x36f4ff, rune: 0x8ff6ff, mg: 0xff3ad2, hot: 0xff9fe6 };
 CON.sig = (() => { try { return localStorage.getItem('jax.conSig') !== 'PAD'; } catch (e) { return true; } })();
 CON.padR = CON.sig ? 16.5 : 12.8; CON.callZ = CON.sig ? 15.4 : 10.4; CON.hubY = CON.sig ? .24 : .6;   /* the pads + the call plate stand clear of the bigger base */
+/* (1728, Colin: the sigil "reads as flat 2-D on the ground: nothing is extruded, it looks horrendous") SIGIL 3-D (default): every layer is a SOLID band too --
+   EXTRUDED + bevelled (white ceramic / brushed gold, emissive light on the sides), stacked from .24 m to ~3.3 m, some TILTED (a slow wobble), the rings ORBIT /
+   ratchet, the triangles + the core BREATHE (expand / contract, the corners attract in + push out), everything RISES + FALLS out of step. The light lines (cyan /
+   magenta) ride on each band's top: lines + solids share ONE motion function (SGMOVE), so they move as one. 2 draws (the solids + the lines). FLAT = the 1710 sigil. */
+CON.sig3 = (() => { try { return localStorage.getItem('jax.conSig3') !== 'FLAT'; } catch (e) { return true; } })();
+const SGY = (flat, solid) => CON.sig3 ? solid : flat;
 CON.sigMo = (() => { try { const v = localStorage.getItem('jax.conSigMo'); return v === null || isNaN(+v) ? 1 : +v; } catch (e) { return 1; } })();
 function conSigilBase(L, c) { const PU = CONC.purple, P2 = CONC.purple2, TN = CONC.tan, PK = CONC.pink, CY = CONC.cyan;
   const disc = (r, y0, y1, col, n = 96) => { const g0 = new THREE.CylinderGeometry(r, r, y1 - y0, n, 1), g = g0.toNonIndexed(); g0.dispose(); g.deleteAttribute('uv'); g.translate(c.x, (y0 + y1) / 2, c.z);
@@ -157,14 +163,37 @@ function conSigilBase(L, c) { const PU = CONC.purple, P2 = CONC.purple2, TN = CO
   ring(13.1, .9, .32, .16, 56, i => i % 2 ? PU : P2, (F, i) => { conGlow(L, F, 1.1, .06, .04, 0, .2, .47, PK, 1.3); if (i % 7 === 0) { conBlk(L, F, 1.1, .48, 1.0, 0, .24, 0, TN, { ch: .08 }); conGlow(L, F, .6, .04, .16, 0, .49, 0, CY, 1.6); } });   /* the rim: purple + tan chevrons */
   ring(12.45, .12, .02, .245, 96, () => 0x3a3150); ring(9.6, .08, .02, .245, 80, () => 0x342c48);   /* two inlaid seams in the deck */
   CON.ann.push({ r0: 0, r1: 12.6, y: .24 }, { r0: 12.6, r1: 13.6, y: .32 }); conCables(L, c, 13.5); }
+// THE LAYERS: motion (sc breathe / dir push, per beat, ph, L = [turn rad/s, ratchet, drift m, drift phase], T = [tilt x, tilt z, pivot y, wobble phase]) + the
+// solid band (y0 base, h height) -- the line layer sits on the band's top (y0 + h + .012) in 3-D, at its 1710 height in FLAT
+const SGL = (() => { const D = (o) => Object.assign(o, { ln(flatY, x = {}, dy = 0) { const solid = this.y0 + this.h + .012 + dy; return Object.assign({ y: SGY(flatY, solid), sc: this.sc || 0, per: this.per || 0, ph: this.ph || 0, L: CON.sig3 ? this.L : this.L0, T: CON.sig3 ? this.T : [0, 0, 0, 0] }, x); } });
+  return { tri: D({ y0: .24, h: .22, sc: .03, per: 4.8, L0: [0, 0, .05, 0], L: [0, 0, .06, 0], T: [0, 0, 0, 0] }),
+    rune0: D({ y0: .62, h: .16, sc: .015, per: 5.6, L0: [-Math.PI * 2 / 60, 0, .04, .7], L: [-Math.PI * 2 / 60, 0, .12, .7], T: [.035, 0, .7, 0] }),
+    corner: D({ y0: .95, h: .2, per: 4.8, ph: .12, L0: [0, 0, .06, 2.4], L: [0, 0, .22, 2.4], T: [0, 0, 0, 0] }),
+    itri: D({ y0: 1.3, h: .12, sc: -.05, per: 4.8, L0: [0, 0, .07, 1.3], L: [0, 0, .2, 1.3], T: [.07, -.04, 1.36, 1.1] }),
+    rune1: D({ y0: 1.75, h: .14, sc: .04, per: 4.8, ph: .5, L0: [0, Math.PI / 8, .1, 3.1], L: [0, Math.PI / 8, .18, 3.1], T: [-.05, .12, 1.8, 2.2] }),
+    dots: D({ y0: 2.25, h: .22, sc: .14, per: 3.2, L0: [Math.PI * 2 / 40, 0, .12, 2], L: [Math.PI * 2 / 40, 0, .25, 2], T: [.09, .05, 2.3, 3.4] }),
+    arcs: D({ y0: 2.7, h: .2, sc: .04, per: 1.6, L0: [-Math.PI * 2 / 12, 0, .1, 3], L: [-Math.PI * 2 / 12, 0, .14, 3], T: [-.08, -.06, 2.8, .5] }),
+    bars: D({ y0: 2.72, h: .16, per: 1.6, L0: [0, 0, .1, 3], L: [0, 0, .14, 3], T: [-.08, -.06, 2.8, .5] }),
+    eye: D({ y0: 3.02, h: .26, sc: .12, per: 1.6, ph: .25, L0: [0, 0, .1, 3], L: [0, 0, .16, 3.3], T: [.1, .1, 3.1, 4.4] }) }; })();
+// the shared MOTION (lines + solids): breathe / push, a wave, turn / ratchet, the TILT wobble about the layer's pivot, drift, the pulse
+const SGMOVE = `attribute vec4 aL, aM, aW, aT; uniform float uT, uP, uMo;
+  vec3 sgMove(vec3 p, inout vec3 n, out float a) { a = 1.;
+    if (aM.z > 0.) p.xz += aM.xy * uMo * sin(6.2832 * (uT / aM.z + aM.w));
+    if (aW.x > 0.) { float u = fract(uT / aW.x + aW.y); p.xz *= aW.z + (aW.w - aW.z) * u; p.y += .9 * u; a = min(1., u / .12) * (1. - pow(u, 2.4)); }
+    float ang = aL.x * uT * uMo; if (aL.y != 0.) { float k = uT / 2.4; ang += aL.y * (floor(k) + smoothstep(0., .3, fract(k))); }
+    float cs = cos(ang), sn = sin(ang); p.xz = vec2(cs * p.x - sn * p.z, sn * p.x + cs * p.z); n.xz = vec2(cs * n.x - sn * n.z, sn * n.x + cs * n.z);
+    if (aT.x != 0. || aT.y != 0.) { float w = 1. + .45 * sin(uT * .45 + aT.w) * uMo, tx = aT.x * w, tz = aT.y * w; p.y -= aT.z;
+      float c1 = cos(tx), s1 = sin(tx); p.yz = vec2(c1 * p.y - s1 * p.z, s1 * p.y + c1 * p.z); n.yz = vec2(c1 * n.y - s1 * n.z, s1 * n.y + c1 * n.z);
+      float c2 = cos(tz), s2 = sin(tz); p.xy = vec2(c2 * p.x - s2 * p.y, s2 * p.x + c2 * p.y); n.xy = vec2(c2 * n.x - s2 * n.y, s2 * n.x + c2 * n.y); p.y += aT.z; }
+    p.y += aL.z * uMo * sin(uT * .8 + aL.w) + uP * .3 * step(.8, p.y); p.xz *= 1. + .08 * uP; return p; }`;
 function conSigilGeo() { const K = SGK, CX = 500, CY = 175, P = [], C = [], V = [], I = [], AL = [], AM = [], AW = [], D2R = Math.PI / 180;
-  let o = null; const set = q => { o = Object.assign({ col: SGC.cy, I: 1, y: .3, L: [0, 0, 0, 0], sc: 0, dir: null, per: 0, ph: 0, W: [0, 0, 0, 0] }, q); _cC.setHex(o.col).convertSRGBToLinear(); o.c = [_cC.r, _cC.g, _cC.b]; };
+  let o = null; const AT = []; const set = q => { o = Object.assign({ col: SGC.cy, I: 1, y: .3, L: [0, 0, 0, 0], sc: 0, dir: null, per: 0, ph: 0, W: [0, 0, 0, 0], T: [0, 0, 0, 0] }, q); _cC.setHex(o.col).convertSRGBToLinear(); o.c = [_cC.r, _cC.g, _cC.b]; };
   const vb = (x, y) => [(x - CX) * K, (y - CY) * K];
   const seg = (A, B, wv) => { const dx = B[0] - A[0], dz = B[1] - A[1], l = Math.hypot(dx, dz); if (l < 1e-5) return; const ux = dx / l, uz = dz / l, bw = Math.max(wv * K, .045), hw = bw * 1.4, ex = bw * .5;
     const a = [A[0] - ux * ex, A[1] - uz * ex], b = [B[0] + ux * ex, B[1] + uz * ex], nx = -uz * hw, nz = ux * hw;
     const Q = [[a[0] + nx, a[1] + nz, 1], [a[0] - nx, a[1] - nz, -1], [b[0] + nx, b[1] + nz, 1], [b[0] - nx, b[1] - nz, -1]];
     for (const k of [0, 1, 2, 2, 1, 3]) { const q = Q[k]; P.push(q[0], o.y, q[1]); C.push(...o.c); V.push(q[2]); I.push(o.I); AL.push(...o.L);
-      const m = o.dir ? o.dir : o.sc ? [q[0] * o.sc, q[1] * o.sc] : [0, 0]; AM.push(m[0], m[1], o.per, o.ph); AW.push(...o.W); } };
+      const m = o.dir ? o.dir : o.sc ? [q[0] * o.sc, q[1] * o.sc] : [0, 0]; AM.push(m[0], m[1], o.per, o.ph); AW.push(...o.W); AT.push(...o.T); } };
   const poly = (pts, closed, wv) => { for (let i = 0; i < pts.length - (closed ? 0 : 1); i++) seg(vb(...pts[i]), vb(...pts[(i + 1) % pts.length]), wv); };
   const Pp = (r, a) => [CX + Math.cos(a) * r, CY + Math.sin(a) * r];
   const arc = (r, a0, a1, wv) => { const n = Math.max(6, Math.ceil(Math.abs(a1 - a0) * r * K * 9)), pts = []; for (let i = 0; i <= n; i++) pts.push(Pp(r, a0 + (a1 - a0) * i / n)); poly(pts, false, wv); };
@@ -179,53 +208,49 @@ function conSigilGeo() { const K = SGK, CX = 500, CY = 175, P = [], C = [], V = 
   const motes = (r, n, w) => { for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, d = w * .5 / r; poly([Pp(r, a - d), Pp(r, a + d)], false, w * 1.6); } };
   // ---- the big TRIANGLE (apex to the gate): 3 notched heavy edges, a hairline inside, a tick row -- breathes out on the 4.8 s beat
   const TA = [CX, CY - 161.7], TB = [CX + 140, CY + 80.8], TC = [CX - 140, CY + 80.8];
-  set({ y: .3, sc: .03, per: 4.8, L: [0, 0, .05, 0] });
+  set(SGL.tri.ln(.3));
   for (const [A, B] of [[TA, TB], [TB, TC], [TC, TA]]) { const ex = B[0] - A[0], ey = B[1] - A[1], len = Math.hypot(ex, ey), ux = ex / len, uy = ey / len; let nx = uy, ny = -ux; if ((CX - A[0]) * nx + (CY - A[1]) * ny < 0) { nx = -nx; ny = -ny; }
     const s0 = 22, s1 = len - 22, pt = (q, k) => [A[0] + ux * q + nx * k, A[1] + uy * q + ny * k], L3 = s1 - s0;
     for (let q = 0; q < 3; q++) poly([pt(s0 + L3 * q / 3 + (q ? 3.5 : 0), 0), pt(s0 + L3 * (q + 1) / 3 - (q < 2 ? 3.5 : 0), 0)], false, 4.2);
     poly([pt(s0 + 8, 10), pt(s1 - 8, 10)], false, .9); for (let sx = s0 + 14; sx <= s1 - 14; sx += 11) poly([pt(sx, 4.2), pt(sx, Math.round((sx - s0) / 11) % 3 === 0 ? 8.5 : 6.5)], false, .7); }
   // the inner hairline triangle + brackets: a layer up, breathing against the outer
-  set({ y: .5, sc: -.05, per: 4.8, L: [0, 0, .07, 1.3] });
+  set(SGL.itri.ln(.5));
   { const ip = Q => [CX + (Q[0] - CX) * .7, CY + (Q[1] - CY) * .7], IA = ip(TA), IB = ip(TB), IC = ip(TC); poly([IA, IB, IC], true, .8);
     for (const Q of [IA, IB, IC]) { const vx = Q[0] - CX, vy = Q[1] - CY, vl = Math.hypot(vx, vy), ux = vx / vl, uy = vy / vl, nx = -uy, ny = ux, b = 9, oo = 6;
       poly([[Q[0] + ux * oo + nx * b, Q[1] + uy * oo + ny * b], [Q[0] + ux * (oo + 5), Q[1] + uy * (oo + 5)], [Q[0] + ux * oo - nx * b, Q[1] + uy * oo - ny * b]], false, 1.4); } }
   // the CORNER triangles: each pushes out along its own line + back
   for (const Cn of [TA, TB, TC]) { const dx = Cn[0] - CX, dy = Cn[1] - CY, d = Math.hypot(dx, dy), ux = dx / d, uy = dy / d, k = d - 52, cx = CX + ux * k, cy = CY + uy * k, R = 46 * .866 * 2 / 3, a = Math.atan2(uy, ux);
     const p = (r, t) => [cx + Math.cos(a + t) * r, cy + Math.sin(a + t) * r];
-    set({ y: .42, dir: [ux * .45, uy * .45], per: 4.8, ph: .12, L: [0, 0, .06, 2.4] });
+    set(SGL.corner.ln(.42, { dir: [ux * .45, uy * .45] }));
     poly([p(R, 0), p(R, 2.094), p(R, -2.094)], true, 3.4); for (const t0 of [0, 2.094, -2.094]) poly([p(R + 6, t0 - .2), p(R + 11, t0), p(R + 6, t0 + .2)], false, 1.3);
-    set({ y: .56, dir: [ux * .6, uy * .6], per: 4.8, ph: .2, L: [0, 0, .06, 2.4] }); poly([p(R * .5, 0), p(R * .5, 2.094), p(R * .5, -2.094)], true, .7);
+    set(SGL.corner.ln(.56, { dir: [ux * .6, uy * .6], ph: .2 }, .004)); poly([p(R * .5, 0), p(R * .5, 2.094), p(R * .5, -2.094)], true, .7);
     { const e = []; for (let i = 0; i <= 12; i++) e.push([cx + Math.cos(i / 12 * 6.2832) * 2.6, cy + Math.sin(i / 12 * 6.2832) * 2.6]); poly(e, false, .9); } }
   // the ECHOES: the triangle's magenta trail, two swelling out half a cycle apart (they never turn)
   for (const ph of [0, .5]) { set({ y: .28, col: SGC.mg, I: 1.3, W: [2.6, ph, 1, 1.62] }); poly([TA, TB, TC], true, 2.4); }
   // the RUNE rings: the base (turns once a minute, the other way) and the middle (ratchets 22.5 deg)
-  set({ y: .55, col: SGC.rune, sc: .015, per: 5.6, L: [-Math.PI * 2 / 60, 0, .04, .7] }); runes(104, 117, 24, .8);
-  set({ y: .95, col: SGC.rune, sc: .04, per: 4.8, ph: .5, L: [0, Math.PI / 8, .1, 3.1] }); runes(70, 80, 16, .75);
+  set(SGL.rune0.ln(.55, { col: SGC.rune })); runes(104, 117, 24, .8);
+  set(SGL.rune1.ln(.95, { col: SGC.rune })); runes(70, 80, 16, .75);
   // the DOT ring: pink-white dots on a hairline, breathing wide (.84-1.12) on the 3.2 s beat, turning slowly
-  set({ y: 1.3, col: SGC.hot, I: 1.4, sc: .14, per: 3.2, L: [Math.PI * 2 / 40, 0, .12, 2] }); for (let i = 0; i < 20; i++) { const a = i / 20 * Math.PI * 2, q = Pp(54, a); poly([[q[0] - 2.4 * Math.sin(a), q[1] + 2.4 * Math.cos(a)], [q[0] + 2.4 * Math.sin(a), q[1] - 2.4 * Math.cos(a)]], false, 4.2); }
-  set({ y: 1.3, col: SGC.cy, I: .6, sc: .14, per: 3.2, L: [Math.PI * 2 / 40, 0, .12, 2] }); circ(54, .45);
+  set(SGL.dots.ln(1.3, { col: SGC.hot, I: 1.4 })); for (let i = 0; i < 20; i++) { const a = i / 20 * Math.PI * 2, q = Pp(54, a); poly([[q[0] - 2.4 * Math.sin(a), q[1] + 2.4 * Math.cos(a)], [q[0] + 2.4 * Math.sin(a), q[1] - 2.4 * Math.cos(a)]], false, 4.2); }
+  set(SGL.dots.ln(1.3, { col: SGC.cy, I: .6 }, -.06)); circ(54, .45);
   // the MAGENTA core: six thick arcs (spin), the cross bars (push out on the 1.6 s beat), the eye rings (a heartbeat)
-  set({ y: 1.62, col: SGC.mg, I: 1.5, sc: .04, per: 1.6, L: [-Math.PI * 2 / 12, 0, .1, 3] }); for (let k = 0; k < 6; k++) { const a0 = k / 6 * Math.PI * 2 - Math.PI / 2; arc(30, a0, a0 + 44 * D2R, 6.5); }
-  set({ y: 1.63, col: SGC.hot, I: .8, sc: .04, per: 1.6, L: [-Math.PI * 2 / 12, 0, .1, 3] }); for (let k = 0; k < 6; k++) { const a0 = k / 6 * Math.PI * 2 - Math.PI / 2; arc(25.6, a0, a0 + 44 * D2R, .9); arc(34.4, a0, a0 + 44 * D2R, .9); }
-  for (const [ux, uy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) { set({ y: 1.66, col: SGC.mg, I: 1.4, dir: [ux * 7 * K, uy * 7 * K], per: 1.6, L: [0, 0, .1, 3] }); poly([[CX + ux * 40, CY + uy * 40], [CX + ux * 50, CY + uy * 50]], false, 6.5); }
-  set({ y: 1.68, col: SGC.mg, I: 1.6, sc: .12, per: 1.6, ph: .25, L: [0, 0, .1, 3] }); circ(15, 2.5); circ(6.6, 4.6);
-  set({ y: 1.69, col: SGC.hot, I: 1, sc: .12, per: 1.6, ph: .25, L: [0, 0, .1, 3] }); circ(2.2, 2.2);
+  set(SGL.arcs.ln(1.62, { col: SGC.mg, I: 1.5 })); for (let k = 0; k < 6; k++) { const a0 = k / 6 * Math.PI * 2 - Math.PI / 2; arc(30, a0, a0 + 44 * D2R, 6.5); }
+  set(SGL.arcs.ln(1.63, { col: SGC.hot, I: .8 }, .002)); for (let k = 0; k < 6; k++) { const a0 = k / 6 * Math.PI * 2 - Math.PI / 2; arc(25.6, a0, a0 + 44 * D2R, .9); arc(34.4, a0, a0 + 44 * D2R, .9); }
+  for (const [ux, uy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) { set(SGL.bars.ln(1.66, { col: SGC.mg, I: 1.4, dir: [ux * 7 * K, uy * 7 * K] })); poly([[CX + ux * 40, CY + uy * 40], [CX + ux * 50, CY + uy * 50]], false, 6.5); }
+  set(SGL.eye.ln(1.68, { col: SGC.mg, I: 1.6 })); circ(15, 2.5); circ(6.6, 4.6);
+  set(SGL.eye.ln(1.69, { col: SGC.hot, I: 1 }, .002)); circ(2.2, 2.2);
   // the WAVES: launched from near the centre, carried out + up, fading (the loader's ripples: [period, phase, start, end scale], turn)
   set({ y: .3, col: SGC.cy, I: 1.1, W: [3.0, 0, .78, 2.1], L: [-Math.PI * 2 / 40, 0, 0, 0] }); ticks(100, 72, 6, 1.0);
   set({ y: .32, col: SGC.rune, I: 1.2, W: [3.0, .5, .82, 2.3], L: [Math.PI * 2 / 30, 0, 0, 0] }); motes(100, 48, 3.4);
   set({ y: .34, col: SGC.rune, I: 1, W: [4.6, .25, .85, 2.0], L: [Math.PI * 2 / 70, 0, 0, 0] }); runes(94, 106, 24, .95);
   const g = new THREE.BufferGeometry(), F = (a, n) => new THREE.BufferAttribute(new Float32Array(a), n);
-  g.setAttribute('position', F(P, 3)); g.setAttribute('aC', F(C, 3)); g.setAttribute('aV', F(V, 1)); g.setAttribute('aI', F(I, 1)); g.setAttribute('aL', F(AL, 4)); g.setAttribute('aM', F(AM, 4)); g.setAttribute('aW', F(AW, 4));
+  g.setAttribute('position', F(P, 3)); g.setAttribute('aC', F(C, 3)); g.setAttribute('aV', F(V, 1)); g.setAttribute('aI', F(I, 1)); g.setAttribute('aL', F(AL, 4)); g.setAttribute('aM', F(AM, 4)); g.setAttribute('aW', F(AW, 4)); g.setAttribute('aT', F(AT, 4));
   g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 30); return g; }
-function conSigilBuild(G) { const m = new THREE.Mesh(conSigilGeo(), new THREE.ShaderMaterial({ uniforms: { uT: CONU.uT, uP: { value: 0 }, uA: { value: 1 }, uMo: { value: CON.sigMo }, uDis: CONU.uDis },
+const SGU = { uT: CONU.uT, uP: { value: 0 }, uA: { value: 1 }, uMo: { value: CON.sigMo }, uDis: CONU.uDis };
+function conSigilBuild(G) { if (CON.sig3) conSigilSolidBuild(G); const m = new THREE.Mesh(conSigilGeo(), new THREE.ShaderMaterial({ uniforms: SGU,
     transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide,
-    vertexShader: `attribute vec3 aC; attribute float aV, aI; attribute vec4 aL, aM, aW; uniform float uT, uP, uMo; varying vec3 vC, vW; varying float vV, vI, vA;
-      void main() { vec3 p = position; float a = 1.;
-        if (aM.z > 0.) p.xz += aM.xy * uMo * sin(6.2832 * (uT / aM.z + aM.w));   /* breathe / push on its beat */
-        if (aW.x > 0.) { float u = fract(uT / aW.x + aW.y); p.xz *= aW.z + (aW.w - aW.z) * u; p.y += .9 * u; a = min(1., u / .12) * (1. - pow(u, 2.4)); }   /* a wave: out + up, fading */
-        float ang = aL.x * uT * uMo; if (aL.y != 0.) { float k = uT / 2.4; ang += aL.y * (floor(k) + smoothstep(0., .3, fract(k))); }   /* turn / ratchet */
-        float cs = cos(ang), sn = sin(ang); p.xz = vec2(cs * p.x - sn * p.z, sn * p.x + cs * p.z);
-        p.y += aL.z * uMo * sin(uT * .8 + aL.w) + uP * .3 * step(.8, p.y); p.xz *= 1. + .08 * uP;   /* drift up + down; the pulse lifts + spreads it */
+    vertexShader: `attribute vec3 aC; attribute float aV, aI; varying vec3 vC, vW; varying float vV, vI, vA; ${SGMOVE}
+      void main() { float a; vec3 nn = vec3(0., 1., 0.); vec3 p = sgMove(position, nn, a);
         vA = a; vC = aC; vV = aV; vI = aI; vec4 w = modelMatrix * vec4(p, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: `uniform float uA, uP; uniform vec4 uDis; varying vec3 vC, vW; varying float vV, vI, vA;
       void main() { if (uDis.w > 0. && distance(vW, uDis.xyz) < uDis.w) discard;
@@ -233,6 +258,55 @@ function conSigilBuild(G) { const m = new THREE.Mesh(conSigilGeo(), new THREE.Sh
         vec3 c = mix(vC, mix(vC, vec3(1.), .8), core) * (1. + 1.2 * uP); float al = max(body, halo) * vA * uA; if (al < .01) discard;
         gl_FragColor = vec4(c, min(1., al)); }` }));
   m.position.set(CON.c.x, 0, CON.c.z); m.frustumCulled = false; m.renderOrder = 3; G.add(m); CON.sigM = m; return m; }
+// ---- THE SOLID BANDS (3-D): every layer extruded + bevelled from the loader's shapes (the same units as the lines), one merged geometry, one draw
+function conSigilSolidGeo() { const K = SGK, CX = 500, CY = 175, L = [], WH = 0xf4f2ee, GD = 0xe6d2a2, vb = (x, y) => [(x - CX) * K, (y - CY) * K];
+  const Pp = (r, a) => [CX + Math.cos(a) * r, CY + Math.sin(a) * r];
+  /* one extruded piece: pts in loader units (closed outline), holes optional; lay = a SGL layer; col body, ec the side light; mot(x, z) -> aM.xy */
+  const ext = (pts, holes, lay, col, ec, mot, bev = .035) => { const sh = new THREE.Shape(pts.map(q => { const v = vb(...q); return new THREE.Vector2(v[0], -v[1]); }));
+    for (const H of holes || []) sh.holes.push(new THREE.Path(H.map(q => { const v = vb(...q); return new THREE.Vector2(v[0], -v[1]); })));
+    const g0 = new THREE.ExtrudeGeometry(sh, { depth: Math.max(.02, lay.h - bev * 2), bevelEnabled: true, bevelThickness: bev, bevelSize: bev * .8, bevelSegments: 2, curveSegments: 6 });
+    g0.rotateX(-Math.PI / 2); g0.translate(0, lay.y0 + bev, 0); const g = g0.index ? g0.toNonIndexed() : g0; if (g !== g0) g0.dispose(); g.deleteAttribute('uv');
+    const n = g.attributes.position.count, P = g.attributes.position.array, C = [], E = [], AL = [], AM = [], AW = [], AT = [], c1 = new THREE.Color(col).convertSRGBToLinear(), c2 = new THREE.Color(ec).convertSRGBToLinear();
+    for (let i = 0; i < n; i++) { const x = P[i * 3], z = P[i * 3 + 2], m = mot ? mot(x, z) : [x * (lay.sc || 0), z * (lay.sc || 0)]; C.push(c1.r, c1.g, c1.b); E.push(c2.r, c2.g, c2.b); AL.push(...lay.L); AM.push(m[0], m[1], lay.per || 0, lay.ph || 0); AW.push(0, 0, 0, 0); AT.push(...lay.T); }
+    const F = (a, k) => new THREE.BufferAttribute(new Float32Array(a), k); g.setAttribute('aC', F(C, 3)); g.setAttribute('aE', F(E, 3)); g.setAttribute('aL', F(AL, 4)); g.setAttribute('aM', F(AM, 4)); g.setAttribute('aW', F(AW, 4)); g.setAttribute('aT', F(AT, 4)); L.push(g); };
+  const sector = (r0, r1, a0, a1, n = 8) => { const o = []; for (let i = 0; i <= n; i++) o.push(Pp(r1, a0 + (a1 - a0) * i / n)); for (let i = n; i >= 0; i--) o.push(Pp(r0, a0 + (a1 - a0) * i / n)); return o; };
+  const CYN = SGC.cy, MG = SGC.mg, GL = 0xfff0d0;   /* the side light: cyan on the white bands, warm gold on the gold, magenta only on the core arcs */
+  // THE BIG TRIANGLE: 3 notched heavy bands per edge (the loader's), white ceramic, cyan light on the sides
+  const TA = [CX, CY - 161.7], TB = [CX + 140, CY + 80.8], TC = [CX - 140, CY + 80.8];
+  for (const [A, B] of [[TA, TB], [TB, TC], [TC, TA]]) { const ex = B[0] - A[0], ey = B[1] - A[1], len = Math.hypot(ex, ey), ux = ex / len, uy = ey / len; let nx = uy, ny = -ux; if ((CX - A[0]) * nx + (CY - A[1]) * ny < 0) { nx = -nx; ny = -ny; }
+    const s0 = 22, s1 = len - 22, L3 = s1 - s0, pt = (q, k) => [A[0] + ux * q + nx * k, A[1] + uy * q + ny * k];
+    for (let q = 0; q < 3; q++) { const a = s0 + L3 * q / 3 + (q ? 3.5 : 0), b = s0 + L3 * (q + 1) / 3 - (q < 2 ? 3.5 : 0); ext([pt(a, -5), pt(b, -5), pt(b, 13), pt(a, 13)], null, SGL.tri, q === 1 ? WH : 0xeeebe5, CYN); } }
+  // the inner triangle frame (0.7): a thin white band, tilted
+  { const ip = (Q, k) => [CX + (Q[0] - CX) * k, CY + (Q[1] - CY) * k]; ext([TA, TB, TC].map(Q => ip(Q, .74)), [[TA, TC, TB].map(Q => ip(Q, .66))], SGL.itri, WH, CYN); }
+  // the CORNER triangles: gold frames, pushing out along their line + attracting back in
+  for (const Cn of [TA, TB, TC]) { const dx = Cn[0] - CX, dy = Cn[1] - CY, d = Math.hypot(dx, dy), ux = dx / d, uy = dy / d, k = d - 52, cx = CX + ux * k, cy = CY + uy * k, Rr = 46 * .866 * 2 / 3, a = Math.atan2(uy, ux);
+    const p = (r, t) => [cx + Math.cos(a + t) * r, cy + Math.sin(a + t) * r], push = [ux * .45, uy * .45];
+    ext([p(Rr + 3, 0), p(Rr + 3, 2.094), p(Rr + 3, -2.094)], [[p(Rr * .55, 0), p(Rr * .55, -2.094), p(Rr * .55, 2.094)]], SGL.corner, GD, GL, () => push); }
+  // the RUNE rings: the base (24 white blocks + a gold every 4th) and the middle (16, tilted)
+  for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; ext(sector(104, 117, a - .1, a + .1, 4), null, SGL.rune0, i % 4 ? WH : GD, i % 4 ? CYN : GL); }
+  for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; ext(sector(70, 80, a - .14, a + .14, 5), null, SGL.rune1, i % 2 ? WH : 0xeae6dd, CYN); }
+  // the DOT ring: 20 gold studs orbiting
+  for (let i = 0; i < 20; i++) { const a = i / 20 * Math.PI * 2; ext(sector(50.5, 57.5, a - .055, a + .055, 2), null, SGL.dots, GD, GL); }
+  // the CORE: six thick arcs (white, magenta light), four gold cross bars, the EYE ring (gold) + its pupil
+  for (let k = 0; k < 6; k++) { const a0 = k / 6 * Math.PI * 2 - Math.PI / 2; ext(sector(25, 35, a0, a0 + 44 * Math.PI / 180, 8), null, SGL.arcs, WH, MG); }
+  for (const [ux, uy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) { const nx = -uy, ny = ux, q = (r, w) => [CX + ux * r + nx * w, CY + uy * r + ny * w]; ext([q(39, -3.4), q(51, -3.4), q(51, 3.4), q(39, 3.4)], null, SGL.bars, GD, GL, () => [ux * 7 * K, uy * 7 * K]); }
+  { const ring = (r0, r1, n = 28) => { const o = [], h = []; for (let i = 0; i < n; i++) { o.push(Pp(r1, i / n * Math.PI * 2)); h.push(Pp(r0, -i / n * Math.PI * 2)); } return [o, h]; };
+    const [o1, h1] = ring(9, 16.5); ext(o1, [h1], SGL.eye, GD, GL); const pu = []; for (let i = 0; i < 18; i++) pu.push(Pp(4.6, i / 18 * Math.PI * 2)); ext(pu, null, Object.assign({}, SGL.eye, { h: SGL.eye.h + .1 }), WH, MG); }
+  const g = mergeGeometries(L); for (const q of L) q.dispose(); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.6, 0), 14); return g; }
+function conSigilSolidBuild(G) { const m = new THREE.Mesh(conSigilSolidGeo(), new THREE.ShaderMaterial({ uniforms: Object.assign({ uHv: CONU.uHv }, SGU), toneMapped: false,
+    vertexShader: `attribute vec3 aC, aE; varying vec3 vC, vE, vN, vW; ${SGMOVE}
+      void main() { float a; vec3 n = normal; vec3 p = sgMove(position, n, a); vC = aC; vE = aE; vN = n; vec4 w = modelMatrix * vec4(p, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: `uniform float uP; uniform vec4 uDis; uniform sampler2D uHv; varying vec3 vC, vE, vN, vW;
+      void main() { if (uDis.w > 0. && distance(vW, uDis.xyz) < uDis.w) discard;
+        vec3 N = normalize(vN), V = normalize(cameraPosition - vW), Ld = normalize(vec3(.35, .9, .25)); float gold = smoothstep(.08, .2, vC.r - vC.b);
+        vec3 an = abs(N); vec2 pp = an.y > .6 ? vW.xz : an.x > .6 ? vW.zy : vW.xy; vec3 tx = texture2D(uHv, pp / 1.6).rgb; float det = mix(.94 + (tx.r - .5) * .2, .85 + (tx.g - .5) * .45, gold);
+        float dif = .62 + .38 * max(dot(N, Ld), 0.), hem = .82 + .18 * (N.y * .5 + .5), fr = pow(1. - max(dot(N, V), 0.), 3.), sp = pow(max(dot(reflect(-Ld, N), V), 0.), mix(18., 40., gold));
+        vec3 c = vC * det * dif * hem + vec3(1., .97, .9) * fr * .22 + mix(vec3(.25), vec3(1., .93, .78), gold) * sp * (.25 + .6 * gold);
+        float side = 1. - smoothstep(.15, .5, abs(N.y)); c += vE * side * (.32 - .14 * gold + .5 * uP) + vE * fr * .25;   /* the emissive light on the sides + the rim */
+        gl_FragColor = vec4(c, 1.);
+        #include <colorspace_fragment>
+      }` }));
+  m.position.set(CON.c.x, 0, CON.c.z); m.frustumCulled = false; G.add(m); CON.sigS = m; return m; }
 // ---- THE RING (its own mesh: it turns): 48 chord pieces, tan armour every 4th, a sigil block at 4 points, pink bands in + out, cyan slots
 function conRingGeo(R) { const L = [], N = 48, PU = CONC.purple, P2 = CONC.purple2, TN = CONC.tan, PK = CONC.pink, CY = CONC.cyan, w = 2 * Math.PI * R / N * 1.03;
   for (let i = 0; i < N; i++) { const a = i * 2 * Math.PI / N, F = { x: R * Math.sin(a), z: R * Math.cos(a), ry: a, y: 0 };
@@ -900,6 +974,7 @@ setTimeout(() => { if (!CON.on || typeof perfRow !== 'function') return; const s
   btn(() => 'CONSTRUCT NEON: x' + (CONU.uGK.value / 4.6).toFixed(2), () => { const L = [.6, 1, 1.4]; const k = CONU.uGK.value / 4.6; CONU.uGK.value = 4.6 * (L[(L.findIndex(v => Math.abs(v - k) < .01) + 1) % 3]); });
   btn(() => 'CONSTRUCT CENTRE: ' + (CON.sig ? 'SIGIL (the loader\'s mark, flat, 3-D layers, 1 draw)' : 'PAD (the 1685 flat pad)') + ' (reloads)', () => { sv('jax.conSig', CON.sig ? 'PAD' : 'SIGIL'); try { navGo(location.href); } catch (e) { location.reload(); } });
   btn(() => 'CONSTRUCT PAD FEEL: ' + (CON.padHeavy ? 'HEAVY (lag, spring sink + overshoot, clunk + ratchet + rumble, shake, seam dust)' : 'OLD (quick sink)'), () => { CON.padHeavy = !CON.padHeavy; sv('jax.conPadFeel', CON.padHeavy ? 'HEAVY' : 'OLD'); });
+  btn(() => 'CONSTRUCT SIGIL: ' + (CON.sig3 ? '3-D (extruded, stacked) ' : 'FLAT (1710) ') + '-- reload', () => { CON.sig3 = !CON.sig3; sv('jax.conSig3', CON.sig3 ? '3D' : 'FLAT'); });
   btn(() => 'CONSTRUCT SIGIL MOTION: x' + CON.sigMo, () => { const L = [1, 1.6, .5, 0]; CON.sigMo = L[(L.indexOf(CON.sigMo) + 1) % L.length]; if (CON.sigM) CON.sigM.material.uniforms.uMo.value = CON.sigMo; sv('jax.conSigMo', CON.sigMo); });
   btn(() => 'CONSTRUCT HALL SIZE: ' + Math.round(CON.R * 2) + ' m (reloads)', () => { sv('jax.conBig', CON.R > 40 ? '0' : '1'); try { navGo(location.href); } catch (e) { location.reload(); } }); }, 0);
 setTimeout(() => { if (window.JAX) window.JAX.construct = { CON, stat: conStat, CONL, cubeHit: (sp = 8) => { /* (debug) her bumping the loose cube nearest the arrival lane at sp m/s, the photo cam on it */ const P = player, c = CON.c;
