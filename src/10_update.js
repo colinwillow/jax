@@ -465,6 +465,7 @@ function update(dt) {
     try { coverGunUp(dt); } catch (e) { if (!CGU.err) { CGU.err = 1; console.warn('cover gun up', e); } } /* (07e) COVER GUN UP: the gun held up against the wall */
     try { shPose(dt); } catch (e) { if (!SHP.err) { SHP.err = 1; console.warn('shield pose', e); } } /* (12e) THE SHIELD POSE: standing with the shield up */
     try { rlaTick(dt); } catch (e) { if (!RLA.err) { RLA.err = 1; console.warn('reload anim', e); } } /* (09h) RELOAD ANIM: the arms + head over the aim layers, before the guns are placed from the hands */
+    try { hbArmPose(dt); } catch (e) { if (!HBA.err++) console.warn('helper hand', e); } /* (05w) THE HAND SUMMON: her free hand out, palm up, while the helper robot unfolds from / folds into it */
     P.handK = damp(P.handK || 0, P.holdUp && !P.posedRpg ? 0 : 1, HANDK.rate, dt); // his RPG pose holds it IN HAND, exactly as he placed it
     const wr = handBone();
     if (P.handK > .001 && wr) {
