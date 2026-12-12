@@ -108,8 +108,11 @@ function skxTick(dt) { for (const k in SKX.sheets) SKX.sheets[k].q = 0; const P 
   /* SPARKS: a hard carve (her heading turning fast at speed) or the brake, off the trailing foot, sprayed back */
   { const hd = Math.atan2(P.vel.x, P.vel.z); let turn = 0; if (SKX.yaw0 !== null && dt > 0) { let d = hd - SKX.yaw0; d = Math.atan2(Math.sin(d), Math.cos(d)); turn = Math.abs(d) / dt; } SKX.yaw0 = v > 1 ? hd : null;
     const carve = sk && v > 7 && turn * v > 14, brake = sk && P.sk.braked && v > 3; SKX.spCd -= dt;
-    if ((carve || brake) && SKX.spCd <= 0 && B && B.f[0] && B.f[1] && sheetOn) { SKX.spCd = .22; const pa = B.f[0].getWorldPosition(new THREE.Vector3()), pb = B.f[1].getWorldPosition(new THREE.Vector3());
+    /* T-STOP (1688): 05z's BLADES.tstopFx = the DRAGGED right skate's world point + strength k -- the sparks come off that skate, sprayed back, sized by k (replaces the foot-picked brake spray while it plays) */
+    const TS = sk && sheetOn && typeof BLADES !== 'undefined' && BLADES.tstopFx && BLADES.tstopFx.k > .05 ? BLADES.tstopFx : null;
+    if (TS && SKX.spCd <= 0) { SKX.spCd = .1 + .08 * (1 - TS.k); if (SKX.sp.length >= 6) SKX.sp.shift(); SKX.sp.push({ p: new THREE.Vector3(TS.x, P.pos.y + .03, TS.z), t: 0, X: _sxX.clone(), a: .6 + .5 * TS.k, s: .55 + .6 * TS.k }); }
+    else if ((carve || brake) && !TS && SKX.spCd <= 0 && B && B.f[0] && B.f[1] && sheetOn) { SKX.spCd = .22; const pa = B.f[0].getWorldPosition(new THREE.Vector3()), pb = B.f[1].getWorldPosition(new THREE.Vector3());
       const back = pa.clone().sub(pb).dot(_sxX) > 0 ? pa : pb; back.y = P.pos.y + .03; if (SKX.sp.length >= 6) SKX.sp.shift(); SKX.sp.push({ p: back, t: 0, X: _sxX.clone(), a: brake ? 1 : .8 }); }
-    for (let i = SKX.sp.length - 1; i >= 0; i--) { const E = SKX.sp[i]; E.t += dt * SKX.fps; if (E.t >= 16) { SKX.sp.splice(i, 1); continue; } const Y = skxSide(E.X, new THREE.Vector3()); skxQuad(SKX.sheets.spark, E.p, E.X, Y, SKX.sparkSize, SKX.sparkSize * .667, .05, .1, E.t, E.a); } }
+    for (let i = SKX.sp.length - 1; i >= 0; i--) { const E = SKX.sp[i]; E.t += dt * SKX.fps; if (E.t >= 16) { SKX.sp.splice(i, 1); continue; } const Y = skxSide(E.X, new THREE.Vector3()); const sz = SKX.sparkSize * (E.s || 1); skxQuad(SKX.sheets.spark, E.p, E.X, Y, sz, sz * .667, .05, .1, E.t, E.a); } }
   for (const k2 in SKX.sheets) { const S = SKX.sheets[k2], G = S.m.geometry; G.setDrawRange(0, S.q * 6); if (S.q) { G.attributes.position.needsUpdate = G.attributes.uv.needsUpdate = G.attributes.aA.needsUpdate = true; } } }
 update = (up => function (dt) { const r = up.apply(this, arguments); try { skxTick(dt); } catch (e) {} return r; })(update);
