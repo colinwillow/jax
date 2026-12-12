@@ -179,3 +179,7 @@ a hold-to-turn interaction on the right stick (angle accumulated, a ratchet clic
   - release: jolt 0.5, a softer thud (0.3, rate 0.8), inlay dull (still faintly lit while the pad stays armed);
   - no camera shake or kick.
 - The latch, the shuffle grace and the rim lights (all on at once here) stay.
+
+## Hub palette REF on the gate + holograms; hologram/portal draw order (Dec 12)
+- Palette (images/reference/construct/hub_palette_ref.webp): the VOXEL gate world is dark plum with pink-led voxel glow, cyan scan bands and floor pulse, and orange only as small accents; the rim is pink with a hint of the place's colour. The DETAIL holograms are remapped into the family (conHoloPal: purple/red to pink, green/blue to cyan, orange kept small, greys to warm metal / pale pink, darks to plum) and get cyan scan-lines. The arena miniature has no boost pads (they're off in the arena).
+- Draw order fix: the gate disc was transparent, renderOrder 5 and didn't write depth, so it always drew after the centre hologram and over it from any angle. Now the disc writes depth, and each frame the hologram (plus its cone and the boot beams) is ordered against the gate by real distance from the camera: nearer, it draws after the disc (6); farther, before it (4), and the disc's depth hides it.

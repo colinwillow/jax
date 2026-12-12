@@ -561,7 +561,7 @@ function conVoxBlockMat() { return new THREE.ShaderMaterial({ uniforms: CONVX.u,
     void main() { vec3 n = abs(vN); vec2 f = n.x > .5 ? vW.zy : (n.y > .5 ? vW.xz : vW.xy); float vs = 1.6; vec2 cl = floor(f / vs), g = abs(fract(f / vs) - .5);
       float ln = smoothstep(.41, .49, max(g.x, g.y)), ch = vxh(cl + vS * 17.); if (ch > .985 - vF * .25 && vxh(cl + floor(uT * 3.)) > .5) discard;   /* cells drop out (more at the far edge) */
       vec3 c = vC * (.12 + .22 * ch) * (.75 + .25 * step(.5, vxn(gl_FragCoord.xy))) + vC * 1.7 * ln;
-      c += vC * 1.1 * exp(-pow((fract(vW.y * .025 - uT * .22 + vS) - .5) * 16., 2.));   /* the SCAN band sweeping up */
+      c += vec3(.2, .85, 1.) * 1.1 * exp(-pow((fract(vW.y * .025 - uT * .22 + vS) - .5) * 16., 2.));   /* the SCAN band sweeping up: CYAN */
       c *= .78 + .22 * step(1., mod(gl_FragCoord.y, 3.)); if (vxh(vec2(vS, floor(uT * 9.))) > .975) c *= .35;   /* scan-lines + a rare flicker */
       c = mix(c, uHor * .55, smoothstep(uFN, uFF, distance(vW, cameraPosition))); gl_FragColor = vec4(c, 1.); }` }); }
 function conVoxGndMat() { return new THREE.ShaderMaterial({ uniforms: Object.assign({ uA: { value: new THREE.Color() }, uL: { value: new THREE.Color() } }, CONVX.u),
@@ -569,7 +569,7 @@ function conVoxGndMat() { return new THREE.ShaderMaterial({ uniforms: Object.ass
   fragmentShader: `uniform vec3 uA, uL, uHor; uniform float uT, uFN, uFF; varying vec3 vW; ${CONVX_HASH}
     void main() { vec2 f = vW.xz / 4., cl = floor(f), g = abs(fract(f) - .5); float ln = smoothstep(.43, .5, max(g.x, g.y)), h = vxh(cl), d = distance(vW, cameraPosition);
       float wv = exp(-pow((length(vW.xz) - mod(uT * 45., 520.)) * .08, 2.));   /* a PULSE running out across the endless floor */
-      vec3 c = uA * (.6 + .9 * h * h) + uL * (ln * 1.3 + wv * (.4 + ln)); c *= .8 + .2 * step(1., mod(gl_FragCoord.y, 3.));
+      vec3 c = uA * (.6 + .9 * h * h) + uL * ln * 1.3 + vec3(.2, .85, 1.) * wv * (.4 + ln); c *= .8 + .2 * step(1., mod(gl_FragCoord.y, 3.));
       c = mix(c, uHor * .55, smoothstep(uFN * .5, uFF * 1.3, d)); gl_FragColor = vec4(c, 1.); }` }); }
 function conHoleBuild() { const H = CONHOLE, S = new THREE.Scene(); S.fog = new THREE.Fog(0xffffff, 60, 560); H.sc = S;
   H.sky = new THREE.Mesh(new THREE.SphereGeometry(640, 24, 12), new THREE.ShaderMaterial({ uniforms: { uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uVox: { value: H.vox ? 1 : 0 }, uT: CONU.uT }, side: THREE.BackSide, depthWrite: false, fog: false,
@@ -594,20 +594,20 @@ function conHoleBuild() { const H = CONHOLE, S = new THREE.Scene(); S.fog = new 
   conHoleSet(CON_DEST[0]); H.dest = null; H.cam.projectionMatrix.copy(camera.projectionMatrix); H.cam.projectionMatrixInverse.copy(camera.projectionMatrixInverse); try { renderer.compile(S, H.cam); } catch (e) {} }
 function conHoleSet(D) { const H = CONHOLE, B = H.blk, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), Sc = new THREE.Vector3(), rng = conRng(11); let k = 0;
   const box = (x, y, z, w, h, d, col, ry = 0) => { if (k >= H.N) return; Q.setFromAxisAngle(V.set(0, 1, 0), ry); B.setMatrixAt(k, M.compose(V.set(x, y, z), Q, Sc.set(w, h, d))); B.setColorAt(k, _cC.setHex(col)); k++; };
-  const P = { story: [0x4a6cd8, 0xffb07a, 0x2b2431, 0xff8a2a], arena: [0x2a6cff, 0x9fe8ff, 0x1d3a6a, 0x3fe8ff], cube: [0x2a1650, 0xc08cff, 0x1a1030, 0xb06cff] }[D.id] || [0x334, 0x99a, 0x222, 0xfff];
+  const P = { story: [0x1a0c1e, 0xff5fc4, 0x2a1430, 0xff4fd8], arena: [0x150c22, 0xff6ad0, 0x22142e, 0xff4fd8], cube: [0x1a0a20, 0xe85ad8, 0x26102c, 0xff4fd8] }[D.id] || [0x1a0c1e, 0xff5fc4, 0x2a1430, 0xff4fd8];   /* (hub palette REF) dark plum, PINK leading; each place's own accent only in its blocks */
   H.sky.material.uniforms.uTop.value.setHex(P[0]); H.sky.material.uniforms.uHor.value.setHex(P[1]); H.gnd.material.uniforms.uA.value.setHex(P[2]); H.gnd.material.uniforms.uL.value.setHex(P[3]); H.gnd.material.uniforms.uHor.value.setHex(P[1]); H.sc.fog.color.setHex(P[1]); CONVX.u.uHor.value.setHex(P[1]);
-  if (H.vox) { const nc = [P[3], 0xffc83a, 0x8a3cff, P[3]], r2 = conRng(29); for (let i = 0; i < 26; i++) { const sd = i % 2 ? 1 : -1, z = -(2.5 + r2() * 26), x = sd * (4 + r2() * 11), y = 1 + r2() * 15, sz = .8 + r2() * 2.4;   /* floating voxel cubes just behind the doorway: the side-on PARALLAX */
+  if (H.vox) { const nc = [0xff4fd8, 0x3fe8ff, 0xff4fd8, 0xff8a2a], r2 = conRng(29); for (let i = 0; i < 26; i++) { const sd = i % 2 ? 1 : -1, z = -(2.5 + r2() * 26), x = sd * (4 + r2() * 11), y = 1 + r2() * 15, sz = .8 + r2() * 2.4;   /* floating voxel cubes just behind the doorway: the side-on PARALLAX */
       box(x, y, z, sz, sz, sz, nc[i % 4], r2() * 3); } }
-  if (D.id === 'story') { const C = [0x3a3348, 0x4a3f5e, 0x5a4a6a, 0x463a52, 0x8a3cff];   /* HAZARD CITY: a street straight ahead, blocks both sides, hazard bands, a crane */
+  if (D.id === 'story') { const C = [0x4a3a48, 0x5a4a58, 0x6a5a66, 0x3e2e40, 0xff4fd8];   /* HAZARD CITY: a street straight ahead, blocks both sides, hazard bands, a crane */
     for (let i = 0; i < 112; i++) { const sd = i % 2 ? 1 : -1, z = -(14 + Math.pow(rng(), .8) * 380), x = sd * (10 + rng() * (18 + -z * .25)), w = 6 + rng() * 12, h = 8 + rng() * (14 + -z * .14);
-      box(x, 0, z, w, h, w * (.7 + rng() * .6), C[Math.floor(rng() * C.length)]); if (i % 3 === 0) box(x, h * (.35 + rng() * .4), z, w * 1.03, .9, w * (.7 + .6 * .5) * 1.03, rng() < .5 ? 0xff8a1a : 0xffc83a); }
-    const mx = 26, mz = -70; box(mx, 0, mz, 1.6, 52, 1.6, 0xffc83a); box(mx - 8, 52, mz, 34, 1.4, 1.4, 0xffc83a); box(mx - 22, 44, mz, .2, 8, .2, 0xeeeeee); box(mx + 6, 51, mz, 4, 3, 3, 0xff8a1a); }
+      box(x, 0, z, w, h, w * (.7 + rng() * .6), C[Math.floor(rng() * C.length)]); if (i % 3 === 0) box(x, h * (.35 + rng() * .4), z, w * 1.03, .9, w * (.7 + .6 * .5) * 1.03, rng() < .35 ? 0xff8a2a : 0xff4fd8); }
+    const mx = 26, mz = -70; box(mx, 0, mz, 1.6, 52, 1.6, 0xff8a2a); box(mx - 8, 52, mz, 34, 1.4, 1.4, 0xff8a2a); box(mx - 22, 44, mz, .2, 8, .2, 0xffd8f2); box(mx + 6, 51, mz, 4, 3, 3, 0x3fe8ff); }
   else if (D.id === 'arena') { const cz = -70;   /* the BALL ARENA: a bowl of stands round a pitch, pylons, the big ball */
-    for (let i = 0; i < 44; i++) { const a = i / 44 * Math.PI * 2, x = Math.sin(a) * 52, z = cz + Math.cos(a) * 34; box(x, 0, z, 9, 5 + (i % 2) * 1.5, 4, i % 2 ? 0x46b8ff : 0x8a7aff, a); box(x * 1.12, 0, cz + (z - cz) * 1.18, 9, 10 + (i % 3) * 2, 4, i % 4 ? 0x2a4a9a : 0xff3fd2, a); }
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(sx * 40, 0, cz + sz * 24, 1.2, 26, 1.2, 0xffb84a);
-    for (let x = -2; x <= 2; x++) for (let y = -2; y <= 2; y++) for (let z = -2; z <= 2; z++) if (x * x + y * y + z * z <= 5) box(x * 2.4, 9 + y * 2.4, cz + z * 2.4, 2.5, 2.5, 2.5, (x + y + z) % 2 ? 0xffd27a : 0xffb84a); }
-  else { const cz = -120, cols = [0xff3fd2, 0x3fe8ff, 0xb06cff, 0xffc83a, 0x46ff9a, 0x6a8aff];   /* the CUBE ARENA: one huge cube hanging in a violet sky, its edges lit, small cubes round it */
-    box(0, 14, cz, 44, 44, 44, 0x3a2a6a, .4); for (let i = 0; i < 40; i++) { const a = rng() * Math.PI * 2, r = 40 + rng() * 120, sz = 2 + rng() * 7; box(Math.sin(a) * r, 4 + rng() * 70, cz + Math.cos(a) * r * .7, sz, sz, sz, cols[i % 6], rng() * 3); } }
+    for (let i = 0; i < 44; i++) { const a = i / 44 * Math.PI * 2, x = Math.sin(a) * 52, z = cz + Math.cos(a) * 34; box(x, 0, z, 9, 5 + (i % 2) * 1.5, 4, i % 2 ? 0xff4fd8 : 0x3fe8ff, a); box(x * 1.12, 0, cz + (z - cz) * 1.18, 9, 10 + (i % 3) * 2, 4, i % 4 ? 0x4a2a4a : 0xff4fd8, a); }
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(sx * 40, 0, cz + sz * 24, 1.2, 26, 1.2, 0xff8a2a);
+    for (let x = -2; x <= 2; x++) for (let y = -2; y <= 2; y++) for (let z = -2; z <= 2; z++) if (x * x + y * y + z * z <= 5) box(x * 2.4, 9 + y * 2.4, cz + z * 2.4, 2.5, 2.5, 2.5, (x + y + z) % 2 ? 0x3fe8ff : 0xffd8f2); }
+  else { const cz = -120, cols = [0xff4fd8, 0x3fe8ff, 0xd23aa8, 0xff8a2a, 0x3fe8ff, 0xff4fd8];   /* the CUBE ARENA: one huge cube hanging in a violet sky, its edges lit, small cubes round it */
+    box(0, 14, cz, 44, 44, 44, 0x3a1e3e, .4); for (let i = 0; i < 40; i++) { const a = rng() * Math.PI * 2, r = 40 + rng() * 120, sz = 2 + rng() * 7; box(Math.sin(a) * r, 4 + rng() * 70, cz + Math.cos(a) * r * .7, sz, sz, sz, cols[i % 6], rng() * 3); } }
   for (; k < H.N; k++) B.setMatrixAt(k, M.makeScale(0, 0, 0)); B.instanceMatrix.needsUpdate = true; if (B.instanceColor) B.instanceColor.needsUpdate = true; H.dest = D.id; }
 function conHoleRender(r, sc, cam) { const H = CONHOLE; if (!H.rt || !cam.isPerspectiveCamera) return; const f = r.info.render.frame; if (f === H.frame) return; H.frame = f;
   if (cam.position.z < H.gc.z + .02) return;   /* behind the gate: no other world */
@@ -619,7 +619,7 @@ function conHoleRender(r, sc, cam) { const H = CONHOLE; if (!H.rt || !cam.isPers
   const rt0 = r.getRenderTarget(), xr = r.xr.enabled, sa = r.shadowMap.autoUpdate, ac = r.autoClear; r.xr.enabled = false; r.shadowMap.autoUpdate = false; r.autoClear = true;
   try { r.setRenderTarget(H.rt); r.clear(); r.render(H.sc, C); } finally { r.setRenderTarget(rt0); r.xr.enabled = xr; r.shadowMap.autoUpdate = sa; r.autoClear = ac; }
   const ms = performance.now() - t0; H.ms = H.ms ? H.ms * .9 + ms * .1 : ms; H.n++; }
-function conHoleMat(U0) { const U = Object.assign({}, U0, { uTex: { value: null }, uObl: { value: 0 }, uBend: { value: CONHOLE.vox ? 1 : 0 } }); const m = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, side: THREE.FrontSide,
+function conHoleMat(U0) { const U = Object.assign({}, U0, { uTex: { value: null }, uObl: { value: 0 }, uBend: { value: CONHOLE.vox ? 1 : 0 } }); const m = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: true, side: THREE.FrontSide,   /* (1822) writes depth + its mesh at its REAL centre; the holograms are ordered against it by real distance each frame (conHoloOrder). It was renderOrder 5 with no depth: always drawn after the hologram, over it, from any angle */
     vertexShader: `uniform vec3 uC; varying vec3 vW; varying vec4 vS, vK; void main() { vW = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); vS = gl_Position; vK = projectionMatrix * viewMatrix * vec4(uC, 1.); }`,
     fragmentShader: `uniform float uT, uO, uR, uPh, uObl, uBend; uniform vec3 uCol, uC; uniform vec4 uDis, uHit; uniform sampler2D uTex; varying vec3 vW; varying vec4 vS, vK;
       void main() { if (vW.y < uPh + .01) discard; if (uDis.w > 0. && distance(vW, uDis.xyz) < uDis.w) discard;
@@ -647,7 +647,7 @@ function conHoloMat() { return new THREE.ShaderMaterial({ uniforms: { uT: CONU.u
       vec3 c = vC * (.6 + .7 * fr) * scan * flick + vec3(.7, 1., 1.) * edge * 1.5;
       float al = (.62 + .38 * fr) * scan * uA + edge * .5;
       if (uDet > .5) { float sl = .7 + .3 * step(.45, fract(vY * 26. - uT * 2.2)), gb = step(.965, fract(sin(floor(vY * 7.) * 91.7 + floor(uT * 7.)) * 43758.5)), dn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
-        c *= sl * (1. + gb * .8); al = al * sl; if (uA > .99 && dn > .55 + .45 * fr + edge) c *= .55; else if (uA < .99 && dn > al + .25) discard; }   /* (HOLO DETAIL) fine scan-lines, a glitch band, a DITHER */
+        c *= sl * (1. + gb * .8); al = al * sl; c += vec3(.2, .85, 1.) * step(.9, fract(vY * 26. - uT * 2.2)) * .55;   /* CYAN scan-lines */ if (uA > .99 && dn > .55 + .45 * fr + edge) c *= .55; else if (uA < .99 && dn > al + .25) discard; }   /* (HOLO DETAIL) fine scan-lines, a glitch band, a DITHER */
       gl_FragColor = vec4(c, al); }` }); }
 function conHoloBox(L, w, h, d, x, y, z, col, bob = 0) { const g = new THREE.BoxGeometry(w, h, d).toNonIndexed(); g.deleteAttribute('uv'); g.translate(x, y + h / 2, z);
   const n = g.attributes.position.count, C = new Float32Array(n * 3); _cC.setHex(col).convertSRGBToLinear(); for (let i = 0; i < n; i++) C.set([_cC.r, _cC.g, _cC.b], i * 3);
@@ -663,8 +663,14 @@ function conHoloRot(L, w, h, d, x, y, z, rx, ry, rz, col) { const g = new THREE.
 //     blue half / orange half), its pitch markings + boost pads, GOALS built of yellow / black hazard cubes, the ball, stands + pylons;
 //   CUBE ARENA: the cube planet with PLATFORMS standing off every face (ramps, blocks), small cubes orbiting.
 const CONHD = { on: (() => { try { return localStorage.getItem('jax.holoDetail') !== 'OFF'; } catch (e) { return true; } })() };
-function conHoloCity2() { const L = [], rng = conRng(7), OR = 0xff8a1a, YE = 0xffc83a, BK = 0x2a2230, W = [0xc8907a, 0xa982d8, 0xd8a070, 0x9a8ad0, 0xe0b48a, 0xb87ac0], ST = 0x4a3a7a;   /* luminous: the city's warm stone + purple, lit */
-  conHoloBox(L, 6.4, .05, 6.4, 0, 0, 0, 0x6a4aa0); conHoloBox(L, .7, .02, 6.4, 0, .05, 0, ST);   /* the lot + the AVENUE */
+// (hub palette REF: pink leading, cyan second, small orange) every DETAIL hologram's colours remapped into the family: purple / red / magenta -> pink,
+// green / blue / cyan -> cyan, orange / yellow kept as the small accent, greys -> warm metal / pale pink, darks -> plum. Nothing green or stray.
+function conHoloPal(g) { const C = g.attributes.color, c = new THREE.Color(), hsl = {}, T = { pk: new THREE.Color(0xff4fd8), pk2: new THREE.Color(0xc0389c), cy: new THREE.Color(0x3fe8ff), or: new THREE.Color(0xff8a2a), mt: new THREE.Color(0xa8949e), wp: new THREE.Color(0xffd8f2), pl: new THREE.Color(0x5a2a5a) };
+  for (let i = 0; i < C.count; i++) { c.setRGB(C.getX(i), C.getY(i), C.getZ(i)); c.getHSL(hsl); const h = hsl.h, sat = hsl.s, l = hsl.l; let t;
+    if (sat < .18) t = l > .75 ? T.wp : l > .3 ? T.mt : T.pl; else if (h >= .03 && h < .15) t = T.or; else if (h >= .15 && h < .7) t = l < .12 ? T.pl : T.cy; else t = l < .1 ? T.pl : l < .3 ? T.pk2 : T.pk;
+    C.setXYZ(i, t.r, t.g, t.b); } C.needsUpdate = true; return g; }
+function conHoloCity2() { const L = [], rng = conRng(7), OR = 0xff8a1a, YE = 0xffc83a, BK = 0x2a2230, W = [0x9a8a92, 0x8a7a86, 0xa8949e, 0xb09aa6, 0x7a6a76, 0xc040a0], ST = 0x3a2a3a;   /* luminous: the city's warm stone + purple, lit */
+  conHoloBox(L, 6.4, .05, 6.4, 0, 0, 0, 0x2a2228); conHoloBox(L, .7, .02, 6.4, 0, .05, 0, ST);   /* the lot + the AVENUE */
   for (let i = 0; i < 13; i++) conHoloBox(L, .05, .02, .22, 0, .07, -3 + i * .5, YE);   /* its dashed line */
   for (const z of [-1.88, -.62, .62, 1.88]) conHoloBox(L, 6.4, .02, .26, 0, .05, z, ST);   /* cross streets */
   for (const [x, z, c] of [[-.17, -2.3, OR], [.17, -.9, 0x3fe8ff], [-.17, 1.2, YE], [.17, 2.5, OR]]) { conHoloBox(L, .16, .1, .3, x, .07, z, c); conHoloBox(L, .12, .06, .16, x, .17, z, 0xffffff); }   /* tiny cars */
@@ -672,7 +678,7 @@ function conHoloCity2() { const L = [], rng = conRng(7), OR = 0xff8a1a, YE = 0xf
   for (const x of xs) for (const z of zs) { if (x === -1.2 && z === -1.25) continue;   /* the crane's lot */
     const w = .82 + rng() * .18, d = .82 + rng() * .18, h = .35 + Math.pow(rng(), 1.4) * 2.3 * (1 - Math.abs(z) * .08), col = W[Math.floor(rng() * W.length)], sx = x > 0 ? -1 : 1;
     const h1 = rng() < .45 ? h * .62 : h; conHoloBox(L, w, h1, d, x, .05, z, col); if (h1 < h) conHoloBox(L, w * .68, h - h1, d * .68, x, .05 + h1, z, col);   /* a SETBACK tier */
-    for (let y = .22; y < h1 - .1; y += .26) conHoloBox(L, .02, .05, d * .78, x + sx * (w / 2 + .01), .05 + y, z, rng() < .8 ? YE : 0xffffff);   /* lit WINDOW rows on the avenue face */
+    for (let y = .22; y < h1 - .1; y += .26) conHoloBox(L, .02, .05, d * .78, x + sx * (w / 2 + .01), .05 + y, z, rng() < .75 ? 0xff4fd8 : 0x3fe8ff);   /* lit WINDOW rows on the avenue face */
     if (rng() < .35) { const yb = .05 + h1 * (.3 + rng() * .4); for (let k = 0; k < 6; k++) conHoloBox(L, .03, .12, d / 6 * .98, x + sx * (w / 2 + .02), yb, z - d / 2 + (k + .5) * d / 6, k % 2 ? BK : YE);   /* a HAZARD band */
       conHoloBox(L, w * 1.02, .12, .03, x, yb, z + d / 2 + .02, OR); }
     conHoloBox(L, .22, .12, .22, x + (rng() - .5) * .4, .05 + h, z + (rng() - .5) * .4, 0x8a8aa0); if (rng() < .3) conHoloBox(L, .03, .5, .03, x, .05 + h, z, 0xffffff); }   /* roof unit, antenna */
@@ -680,10 +686,9 @@ function conHoloCity2() { const L = [], rng = conRng(7), OR = 0xff8a1a, YE = 0xf
   conHoloBox(L, .4, .3, .4, mx, .05 + H, mz, OR); conHoloBox(L, 3.4, .14, .16, mx + 1.3, .05 + H + .3, mz, YE); conHoloBox(L, 1.1, .14, .16, mx - .85, .05 + H + .3, mz, YE); conHoloBox(L, .45, .4, .3, mx - 1.2, .05 + H + .05, mz, BK);
   conHoloBox(L, .03, 1.5, .03, mx + 2.6, .05 + H - 1.2, mz, 0xffffff); conHoloBox(L, .2, .15, .2, mx + 2.6, .05 + H - 1.35, mz, OR, 1);
   const g = mergeGeometries(L); L.forEach(q => q.dispose()); return g; }
-function conHoloArena2() { const L = [], X = 2.7, Z = 1.45, rc = .7, BL = 0x2a6cff, OR = 0xff8a2a, CY = 0x3fe8ff, YE = 0xffc83a, BK = 0x2a2230;
+function conHoloArena2() { const L = [], X = 2.7, Z = 1.45, rc = .7, BL = 0x3fe8ff, OR = 0xff4fd8, CY = 0xffd8f2, YE = 0xff8a2a, BK = 0x2a2230;   /* (palette REF) the halves PINK / CYAN, the hazard goals the small orange */
   conHoloBox(L, 2 * X + .2, .05, 2 * Z + .2, 0, 0, 0, 0x1d3a6a); conHoloBox(L, .04, .02, 2 * Z, 0, .05, 0, 0xffffff);   /* the pitch + halfway line */
   for (let i = 0; i < 20; i++) { const a = i / 20 * Math.PI * 2; conHoloBox(L, .08, .02, .08, Math.cos(a) * .55, .05, Math.sin(a) * .55, 0xffffff); }   /* centre circle */
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) conHoloBox(L, .22, .04, .22, sx * (X - .5), .05, sz * (Z - .35), YE);   /* boost pads */
   const per = []; { const sx = X - rc, sz = Z - rc, N = 56; for (let i = 0; i < N; i++) { const t = i / N * Math.PI * 2, c = Math.cos(t), sn = Math.sin(t), q = Math.max(Math.abs(c) / (sx + rc), Math.abs(sn) / (sz + rc));
       let px = c / q, pz = sn / q; const ex = Math.max(0, Math.abs(px) - sx), ez = Math.max(0, Math.abs(pz) - sz); if (ex > 0 && ez > 0) { const k = rc / Math.hypot(ex, ez); px = Math.sign(px) * (sx + ex * k); pz = Math.sign(pz) * (sz + ez * k); } per.push([px, pz]); } }   /* the ROUNDED rectangle */
   per.forEach(([px, pz], i) => { const [qx, qz] = per[(i + 1) % per.length], len = Math.hypot(qx - px, qz - pz) * 1.12, ry = -Math.atan2(qz - pz, qx - px), mx = (px + qx) / 2, mz = (pz + qz) / 2, r = Math.hypot(mx, mz), ux = mx / r, uz = mz / r, col = mx < 0 ? BL : OR;
@@ -746,7 +751,7 @@ function conLabel(text, col) { const cv = document.createElement('canvas'); cv.w
   const m = new THREE.Mesh(new THREE.PlaneGeometry(2.9, .64), new THREE.MeshBasicMaterial({ map: t, fog: false, toneMapped: false })); return m; }
 // ---- the pads: a socket ring (static, in the arches mesh), a PLATE that sinks (its own mesh), the destination's tiny hologram floating over it
 function conPadsBuild(G, La, mat) { const c = CON.c, s = CON.s; CON.pads = []; CON.holo = {};
-  const big = CONHD.on ? { city: conHoloCity2(), arena: conHoloArena2(), cube: conHoloCube2() } : { city: conHoloCity(), arena: conHoloArena(), cube: conHoloCube() };
+  const big = CONHD.on ? { city: conHoloPal(conHoloCity2()), arena: conHoloPal(conHoloArena2()), cube: conHoloPal(conHoloCube2()) } : { city: conHoloCity(), arena: conHoloArena(), cube: conHoloCube() };
   for (const D of CON_DEST) { const r = CON.padR * s, x = c.x + r * Math.sin(D.phi), z = c.z + r * Math.cos(D.phi), F = { x, z, ry: D.phi + Math.PI };
     { const gA = Math.atan2(0, -CONGATE.r * s - (z - c.z)), rk = Array.from({ length: 8 }, (_, i) => i).map(i => [i, Math.abs(Math.atan2(Math.sin(i * Math.PI / 4 - gA), Math.cos(i * Math.PI / 4 - gA)))]).sort((a, b) => a[1] - b[1]).map(q => q[0]), seq = []; rk.forEach((i, r) => seq[i] = Math.floor(r / 2) * 2 + (r % 2));   /* the steps start at the gate side + race round both ways */
     for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, Fi = { x: x + 1.55 * Math.sin(a), z: z + 1.55 * Math.cos(a), ry: a };
@@ -889,16 +894,23 @@ function conPadTick(dt) { const P = player;
   if (CONRIM.mesh) { const U = CONRIM.u.uL.value; CON.pads.forEach((p, i) => { const k = 'xyz'[i], want = CON.arm === p.D.id || (p.on && p.locked) ? 5 : 0, v = U[k]; U[k] = want > v ? (CON.padKor ? want : Math.min(want, v + dt * CONPF.rimRate)) : Math.max(want, v - dt * 14); }); }   /* 5 = the 4 pairs lit + the last flash settled */
   // the hologram: the armed one scans up out of the dais and turns; the beam steps back while it shows
   for (const p of CON.pads) { const H = p.holo, U = H.material.uniforms, want = CON.arm === p.D.id && (CONHUB.holos || p.on || CON.st !== 'hall' || CON.padHeavy) ? 1 : 0;   /* (strip-back) the ONE hologram: only while she stands on its pad */ if (want && CONHB.on && U.uRev.value < .03 && CONHB.p !== p) conHoloBootStart(p); U.uTwo.value = CONHB.on ? 1 : 0; U.uRev.value += (want - U.uRev.value) * Math.min(1, dt * (want ? (CONHB.on ? .95 : 1.6) : 5)); H.visible = U.uRev.value > .01; H.rotation.y += dt * (p.D.spin ? .7 : .25); if (p.D.spin) H.rotation.x = Math.sin(CON.t * .5) * .5; if (CON.sig) { const u = Math.min(1, U.uRev.value), e = u * u * (3 - 2 * u); H.position.y = CON.hubY + .15 + 1.65 * e; }   /* it RISES out of the sigil */ const dc = p.D.daisCone; dc.visible = H.visible && CONHUB.holos; dc.material.uniforms.uRev.value = U.uRev.value; }
+  conHoloOrder();
   // the gate: armed = the dial turns + locks, the chevrons light, the membrane opens in its colour
   for (const p of CON.pads) { if (CON.arm === p.D.id && conDiveDest(p.D) && p.on && (p.locked || !CON.padHeavy) && CON.st === 'hall') { p.holdT = (p.holdT || 0) + dt; if (p.holdT > .9) conLiftStart(p); } else p.holdT = 0; }   /* (skydive) her weight on the armed pad: it RISES */
   const D0 = CON.arm && CON_DEST.find(d => d.id === CON.arm), D = conDiveDest(D0) ? null : D0, G = CON.gateGo || (CON.gateGo = { lock: 0, open: 0 });
   G.lock = D ? Math.min(1, G.lock + dt / 1.4) : 0; CON.dial.rotation.z += dt * (D ? (1 - G.lock) * 2.2 : .05);
   CON.gateGK.value = 1.6 + (D ? 4.4 * G.lock : 0); G.open += ((D && G.lock >= 1 ? 1 : 0) - G.open) * Math.min(1, dt * 2.5);
-  const M = CON.memb; M.visible = G.open > .01; if (D) M.material.uniforms.uCol.value.setHex(D.col).convertSRGBToLinear(); M.material.uniforms.uO.value = G.open;
+  const M = CON.memb; M.visible = G.open > .01; if (D) { M.material.uniforms.uCol.value.setHex(D.col).convertSRGBToLinear(); if (CONHOLE.on) M.material.uniforms.uCol.value.lerp(_cC.setHex(0xff4fd8).convertSRGBToLinear(), .7); }   /* (hub palette REF) the rim pink-led, the place's colour a hint */ M.material.uniforms.uO.value = G.open;
   // her through the open membrane (the gate's plane, from the hall side, inside the ring)
   const lz = P.pos.z - CON.gateF.z, lx = P.pos.x - CON.gateF.x, ly = P.pos.y + .9 - CONGATE.cy, pz = CON.prevGz; CON.prevGz = lz;
   M.material.uniforms.uNear.value.set(lx + CON.gateF.x, P.pos.y + .9, 0, D && G.open > .3 ? Math.max(0, Math.min(1, (4 - lz) / 4)) * .7 * (lz > 0 ? 1 : 0) : 0);   /* the bulge toward her */
   if (D && G.open > .6 && pz !== undefined && pz > 0 && lz <= 0 && Math.hypot(lx, ly) < CONGATE.ri - .7) { conWarpStart(_cV.set(P.pos.x, P.pos.y + .9, CON.gateF.z)); conGo(D, CON.gateC); } }
+// (1822, Colin: "the hologram is being drawn behind the entrance to the portal") the gate disc keeps its late renderOrder (5: after the hall's own
+// transparent pieces) and now WRITES DEPTH; each frame the centre hologram (+ its cone + the boot beams) is ordered against it by real distance from the
+// camera: nearer than the gate -> drawn after it (6: in front), farther -> before it (4: the disc's depth hides what is truly behind it).
+function conHoloOrder() { if (!CON.gateC) return; const dg = camera.position.distanceTo(CON.gateC);
+  for (const p of CON.pads) { const o = camera.position.distanceTo(p.holo.position) < dg ? 6 : 4; p.holo.renderOrder = o; if (p.D.daisCone) p.D.daisCone.renderOrder = o; }
+  if (CONHB.beams) CONHB.beams.renderOrder = camera.position.distanceTo(CON.c) < dg ? 6 : 4; }
 function conArm(id) { if (CON.arm === id) return; CON.arm = id; CON.sigP = Math.max(CON.sigP || 0, .7);   /* the sigil answers: a pulse */ if (CON.gateGo) { CON.gateGo.lock = 0; } if (typeof PADSND !== 'undefined' && PADSND.mech) { try { if (!CON.padHeavy) padMechPress(); padMechArm(); } catch (e) {} } else { try { if (!CON.padHeavy) sfxSet('imp_metal', .45, 1.5, 1.7); sfxSet('whoosh', .25, 1.3, 1.5); } catch (e) {} conTone('sine', 220, 660, .7, .08, 2400); }
   const p = CON.pads.find(q => q.D.id === id); if (p && !p.warm) conPrewarm(p); if (p) { CONP.look = p; CONP.lookT = 1.6; CONP.talk = Math.max(CONP.talk, .9); } }
 // PRE-WARM (on the step, not on the gate): the place's programs compiled + its data uploaded while she walks to the gate -- a few objects a frame
