@@ -59,7 +59,11 @@ var BLADES = { want: (() => { try { return localStorage.getItem('jax.arenablades
   wallMin: 3, strafeFwd: 12, strafeBack: 9, strafeSide: 8, strafeAcc: 12, strafeGrip: .6, jump: 12.5, aimRate: 14, airAcc: 11, airMax: 8, landOk: 55, landMinV: 2, landYaw: 7, faceRate: 32, max: 42, dead: .14, curve: 1.35,
   cam: { auto: (() => { try { return localStorage.getItem('jax.skcamauto') === '1'; } catch (e) { return false; } })(), follow: 2.6, followAir: .5, idle: .55, distV: .17, boost: .7, fov: 11, fovBoost: 9, rush0: 8, rushSpan: 14, steerRe: .5 } };
 const BOOST2 = { refill: (() => { try { return localStorage.getItem('jax.boostrefill') !== 'OFF'; } catch (e) { return true; } })(), refillRate: 25, fuel: 33, use: 33, acc: 20, cap: 34, small: 12, big: 100, smallT: 4, bigT: 10, pads: [], mesh: null, held: false, on: false, fx: 0 };
-function bladesOn() { return (skArena() ? BLADES.want : (typeof cskFull === 'function' && cskFull())) && (typeof SKFD === 'undefined' || SKFD.k > .6) && typeof player !== 'undefined' && !(typeof bkOn === 'function' && bkOn()); }
+/* (1796, Colin: on the jet bike "my rollerblades were flying around aimlessly ... my body was flailing") ON ANY VEHICLE the skates are SUSPENDED, whole: no blade
+   physics / pose layers / lift, the units hidden at once (no fold mid-ride), no boost meter / FX / voice; the skates' own state (BLADES.want / CSK.on) is kept, so on
+   the dismount they fold back out */
+function skVeh() { return !!((typeof BIKE !== 'undefined' && BIKE.ride) || (typeof JETV !== 'undefined' && JETV.ride)); }
+function bladesOn() { return !skVeh() && (skArena() ? BLADES.want : (typeof cskFull === 'function' && cskFull())) && (typeof SKFD === 'undefined' || SKFD.k > .6) && typeof player !== 'undefined' && !(typeof bkOn === 'function' && bkOn()); }
 const _zbX = new THREE.Vector3(1, 0, 0), _zbQ2 = new THREE.Quaternion(), _zbM2 = new THREE.Matrix4(), _zbU = new THREE.Vector3(), _zbStk = new THREE.Vector3(), _zbN = new THREE.Vector3(), _zbF = new THREE.Vector3(), _zbR = new THREE.Vector3(), _zbS = new THREE.Vector3(), _zbG = new THREE.Vector3(), _zbQ = new THREE.Quaternion(), _zbY = new THREE.Vector3(0, 1, 0), _zbT = new THREE.Vector3(), _zbW = new THREE.Vector3();
 const zbSm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const zbWrap = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -484,6 +488,7 @@ function skLiftLearn(dt) { const P = player, S = P.sk; if (!SKLF.on || SKLF.fix[
 function skateFeet(dt) { if (!skArena() && typeof cskFull === 'function' && (cskFull() || BOOST2.on)) { try { bladesTick(dt); } catch (e) {} }   /* (1765) the boost meter / FX / voice in the city (the arena ticks it in arnTick) */
   const arn = typeof ARN !== 'undefined' && ARN && ARN.on, want = arn ? !!(BLADES.want && ARN.built) : cskOn(), show = !!(model && !selecting);   /* (1744) + the city skates (CSK) */   /* (1657) the folded plate is part of her boots in the arena (sheet B, left) */
   const all = () => [SKFD.plate, SKFD.truck, SKFD.hub, SKFD.rim, SKFD.noz, SKFD.ring];
+  if (skVeh()) { SKFD.k = 0; for (const m of all()) if (m) m.visible = false; if (player.sk) bladeOff(player); player.skEvade = false; return; }   /* (1796) on a vehicle: hidden at once, folded (the fold-out plays on the dismount) */
   /* THE FOLD-OUT (.35 s each way): the plate unlatches (a click), the trucks swing down from the toe + the heel, the wheels turn into line, spin up, touch (a puff + sparks) */
   const k0 = SKFD.k; SKFD.k = Math.max(0, Math.min(1, SKFD.k + (want ? 1 : -1) * dt / BLADES.foldT));
   if (want && k0 === 0 && SKFD.k > 0) { try { sfxSet('ping', .32, 1.5, 1.7); } catch (e) {} SKFD.land = 0; }   /* the latch */
@@ -778,7 +783,7 @@ setTimeout(() => { if (window.JAX && window.JAX.blades) window.JAX.blades.FLIPLO
 var CSKM = { mode: (() => { try { return localStorage.getItem('jax.cskfull') || 'FULL'; } catch (e) { return 'FULL'; } })() };
 function cskFull() { return CSKM.mode === 'FULL' && cskOn(); }
 var CSK = { inGame: (() => { try { return localStorage.getItem('jax.skingame') !== 'OFF'; } catch (e) { return true; } })(), on: false, max: 13, acc: 9, coast: 1.1, grip: 3.2, brake: 14 };
-function cskOn() { if (!CSK.on || !CSK.inGame || (typeof ARN !== 'undefined' && ARN && ARN.on)) return false; if ((typeof BIKE !== 'undefined' && BIKE.ride) || (typeof JETV !== 'undefined' && JETV.ride)) { CSK.on = false; return false; } return true; }
+function cskOn() { if (!CSK.on || !CSK.inGame || (typeof ARN !== 'undefined' && ARN && ARN.on)) return false; if (skVeh()) return false; /* (1796) suspended on a vehicle, not switched off: back on the dismount */ return true; }
 function cskState(P, wish) { const S = P.skc || (P.skc = { gnd: true, stance: 1, thumbGo: false, drive: 0, strafe: false, side: false, tuck: false, landHard: 0 }); const m = Math.min(1, wish.length()); S.gnd = !!P.grounded; S.thumbGo = m > .1; S.drive += ((m > .1 ? m : 0) - S.drive) * Math.min(1, dt3(8)); return S; }
 function dt3(k) { return k / 60; }
 setTimeout(() => { if (window.JAX) { window.JAX.csk = CSK; window.JAX.cskK = () => SKFD.k; } if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'SKATES IN GAME: ' + (CSK.inGame ? 'ON (the skates button on the HUD everywhere)' : 'OFF (arena only)'); l();
