@@ -1363,7 +1363,11 @@ function hiresTick() { if (!HIRES.act() || !HIRES.virt) { KL.hiK = 0; return; } 
   if ((HIRES.lt -= 1) <= 0) { HIRES.lt = 60; HIRES.lights.length = 0; scene.traverse(o => { if (o.isLight) HIRES.lights.push(o); }); }
   for (const l of HIRES.lights) { l.layers.enable(L); l.layers.enable(HIRES.FX); if (l.shadow && l.shadow.camera) l.shadow.camera.layers.enable(L); }
   /* (1645) the TRANSPARENT fx layer (look.js hiPass 3b): every 30 frames, each world object drawing a transparent material joins it (its own layer kept) */
-  KL.fxLayer = HIRES.fx ? HIRES.FX : 0; if (HIRES.fx && (HIRES.ft -= 1) <= 0) { HIRES.ft = 30; const F = HIRES.FX; scene.traverse(o => { if (!o.material || !o.layers.isEnabled(0)) return; const ms = o.material; if (Array.isArray(ms) ? ms.some(m => m && m.transparent) : ms.transparent) o.layers.enable(F); }); } }
+  KL.fxLayer = HIRES.fx ? HIRES.FX : 0; if (HIRES.fx && (HIRES.ft -= 1) <= 0) { HIRES.ft = 30; const F = HIRES.FX; scene.traverse(o => { if (!o.material || !o.layers.isEnabled(0)) return; const ms = o.material; if (Array.isArray(ms) ? ms.some(hiFxMat) : hiFxMat(ms)) o.layers.enable(F); }); } }
+/* (1738, his: the hub's floating cubes / particles / hologram text looked BEHIND her with hi-res) a material that writes NO depth -- transparent, depthWrite off, or
+   additive / custom blending (holograms, sprites, glows drawn in the opaque pass) -- leaves nothing for her depth test, so she was drawn over it: all of those
+   ride the fx-over-her pass now, not only material.transparent */
+function hiFxMat(m) { return !!m && (m.transparent || m.depthWrite === false || (m.blending !== undefined && m.blending !== THREE.NormalBlending && m.blending !== THREE.NoBlending)); }
 function lookRender(sc, dt) { if (sc === scene) hiresTick();
   if (NEWOBJ.length) newObjPatch(sc);
   lookSweep -= dt; if (lookSweep <= 0) { lookSweep = .5; kSweep(sc); xraySweep(); for (const id in RECS) { const R = RECS[id], x = R.xray; if (x) x.visible = !selecting; if (R.scene && (selecting || R.xrayOn !== true)) { R.xrayOn = !selecting; R.scene.traverse(o => { if (o.userData.xray) o.visible = !selecting; }); } } /* (1218) the twin MESHES themselves: on the PLAY STORY ring (and every title screen) her x-ray still showed -- the hero build's material patch gave the twins a material other than rec.xray */ /* (1178) no X-RAY silhouette on the title: his soles dip under the chamber deck and showed as glowing blue feet */ if (SHMODE.chars) shadowSweep(); if (sc === scene) giSweep(sc); }
