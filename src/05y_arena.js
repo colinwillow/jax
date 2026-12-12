@@ -586,7 +586,7 @@ var BCAM = { on: (() => { try { return localStorage.getItem('jax.ballcam') === '
    PARALLEL TO THE GROUND") ARENA CAM STYLE RL: a FIXED BOOM behind her along the view's heading (camYaw: the right stick; BLADES CAM AUTO-FOLLOW if on), ARNCAM.dist
    back + ARNCAM.hgt up in WORLD terms (walls / ceiling never tilt or roll it), the offset eased by a critically damped spring in her frame (no lag at speed); it
    never dodges geometry -- the WALL FADE (stronger in this style) cuts whatever is between it and her. The ball cam: the same boom, AIMED at the ball (05y bcam). */
-var ARNCAM = { air: (() => { try { return localStorage.getItem('jax.arnaircam') || 'FIXED'; } catch (e) { return 'FIXED'; } })(), airT: .4, aT: 0, aH: null, yr: 14, yaw: null, style: (() => { try { return localStorage.getItem('jax.arncam') || 'RL'; } catch (e) { return 'RL'; } })(), dist: 7.5, hgt: 3.2, lookUp: 1.3, ahead: 2.5, w: 9, off: null, ov: null };
+var ARNCAM = { air: (() => { try { return localStorage.getItem('jax.arnaircam2') || 'YAW'; } catch (e) { return 'YAW'; } })(), aH0: 0, airT: .4, aT: 0, aH: null, yr: 14, yaw: null, style: (() => { try { return localStorage.getItem('jax.arncam') || 'RL'; } catch (e) { return 'RL'; } })(), dist: 7.5, hgt: 3.2, lookUp: 1.3, ahead: 2.5, w: 9, off: null, ov: null };
 function arnRL() { return !!(ARNCAM.style === 'RL' && ARN && ARN.on && ARN.built && !selecting); }
 /* (Colin on 1666: "it moves to the side, then adjusts rotationally ... instead of a perfect orbit always aimed centred on the player") THE ORBIT: the stick's yaw drives
    the BOOM ANGLE (the angle eased, ARNCAM.yr, never the xyz offset), the camera sits exactly ON the circle round her pivot, and looks exactly AT her pivot */
@@ -595,8 +595,11 @@ function arnRLCam(c, P, dt) { const short = Math.min(innerWidth, innerHeight), t
   /* (1689, Colin: "in the AIR the camera locks behind her (Rocket League) ... on the ground it stays free; on take-off ease from wherever the camera is to behind her over ~0.4 s
      (no snap); on landing release it") ARENA AIR CAM: FIXED (default) / FREE. Airborne on skates (not in the ball cam) camYaw itself is closed onto her heading (her nose,
      flat) in the time left of ARNCAM.airT, then held there; landing just stops writing it, so the ground's free orbit starts from where the camera is */
-  { const S = P.sk, air = ARNCAM.air === 'FIXED' && S && !S.gnd && !(BCAM.k > .5); if (air) { ARNCAM.aT = (ARNCAM.aT || 0) + dt; const F = _arnAC.set(0, 0, 1); if (S.bq) F.applyQuaternion(S.bq); else F.copy(S.H);
-      if (F.x * F.x + F.z * F.z > .04) ARNCAM.aH = Math.atan2(F.x, F.z); if (ARNCAM.aH != null) { const g = Math.atan2(Math.sin(ARNCAM.aH - camYaw), Math.cos(ARNCAM.aH - camYaw)), left = ARNCAM.airT - (ARNCAM.aT - dt); camYaw += g * (left > dt ? dt / left : 1); } }
+  /* (1701, Colin: "I do a flip, and when I turn 180 upside down the camera flips 180 to the other side of me") the old FIXED followed her nose projected flat, which
+     flips sign past vertical. Now: the take-off heading (S.H, upright) + only the YAW she turned with the stick (05z S.airYawAcc); flips / rolls / dodges never move it.
+     YAW ONLY (default) / FIXED (holds the take-off heading) / FREE (the right stick) */
+  { const S = P.sk, air = (ARNCAM.air === 'YAW' || ARNCAM.air === 'FIXED') && S && !S.gnd && !(BCAM.k > .5); if (air) { if (!ARNCAM.aT) { ARNCAM.aH0 = Math.atan2(S.H.x, S.H.z); S.airYawAcc = 0; } ARNCAM.aT = (ARNCAM.aT || 0) + dt;
+      ARNCAM.aH = ARNCAM.aH0 + (ARNCAM.air === 'YAW' ? (S.airYawAcc || 0) : 0); if (ARNCAM.aH != null) { const g = Math.atan2(Math.sin(ARNCAM.aH - camYaw), Math.cos(ARNCAM.aH - camYaw)), left = ARNCAM.airT - (ARNCAM.aT - dt); camYaw += g * (left > dt ? dt / left : 1); } }
     else { ARNCAM.aT = 0; ARNCAM.aH = null; } }
   const want = BCAM.k > .5 && BCAM.yaw != null ? BCAM.yaw : camYaw; if (ARNCAM.yaw == null) ARNCAM.yaw = want; let e = want - ARNCAM.yaw; e = Math.atan2(Math.sin(e), Math.cos(e)); ARNCAM.yaw += e * (1 - Math.exp(-ARNCAM.yr * Math.min(dt, .05)));
   const d = ARNCAM.dist * z; c.set(P.pos.x - Math.sin(ARNCAM.yaw) * d, P.pos.y + ARNCAM.hgt * z, P.pos.z - Math.cos(ARNCAM.yaw) * d); ARNCAM.pv = (ARNCAM.pv || new THREE.Vector3()).set(P.pos.x, P.pos.y + ARNCAM.lookUp, P.pos.z); }
@@ -755,8 +758,8 @@ arnLater(() => { if (typeof perfRow !== 'function' || !ARN.on) return; const sv 
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); MBALL.on = !MBALL.on; sv(); l(); }); perfRow('PLAYER & MOVES', b);
   if (typeof perfStep === 'function') perfStep('MELEE BALL REACH (m past the enemy reach, to its surface)', () => MBALL.reach, x => { MBALL.reach = x; sv(); }, .1, 0, 4, x => '+' + (+x).toFixed(1) + ' m');
   if (window.JAX) window.JAX.MBALL = MBALL; }, 0);
-arnLater(() => { if (typeof ARN === 'undefined' || !ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'ARENA AIR CAM: ' + (ARNCAM.air === 'FIXED' ? 'FIXED (in the air the RL cam locks behind her; ground free)' : 'FREE (the right stick everywhere)'); l();
-  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ARNCAM.air = ARNCAM.air === 'FIXED' ? 'FREE' : 'FIXED'; try { localStorage.setItem('jax.arnaircam', ARNCAM.air); } catch (er) {} l(); }); perfRow('CAMERA', b); }, 0);
+arnLater(() => { if (typeof ARN === 'undefined' || !ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'ARENA AIR CAM: ' + ({ YAW: 'YAW ONLY (in the air it follows only her stick turns; flips never move it)', FIXED: 'FIXED (holds the take-off heading)', FREE: 'FREE (the right stick everywhere)' })[ARNCAM.air]; l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ARNCAM.air = ({ YAW: 'FIXED', FIXED: 'FREE', FREE: 'YAW' })[ARNCAM.air] || 'YAW'; try { localStorage.setItem('jax.arnaircam2', ARNCAM.air); } catch (er) {} l(); }); perfRow('CAMERA', b); }, 0);
 // ---- (1695) THE STADIUM LOOK (ARNSTAD; his: "parts of the walls of the arena are like a mesh and you can see through it, with cool stuff far off in the background"):
 // procedural, no new files, ~9 draws: a faint GLASS skin on the lattice band + the ceiling (the frame itself is the bowl shader's), stepped upper TIERS on all four
 // sides with a CROWD (instanced silhouettes, team-tinted, phone lights blinking, a little bob), stadium light MASTS + their beams, three slow floating RINGS, a giant

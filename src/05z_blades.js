@@ -220,7 +220,7 @@ function bladeAir(P, S, dt, wish, mag) { const B = BLADES, p = P.pos, v = S.v; S
     const sy = S.rotOK ? _zbStk.x * camF.x + _zbStk.z * camF.z : 0, sx = S.rotOK ? _zbStk.x * camR.x + _zbStk.z * camR.z : 0;
     if (Math.abs(sy) > .12) S.bq.multiply(_zbQ.setFromAxisAngle(_zbX, sy * B.airPitch * dt));
     if (BOOST2.on && B.boostTilt) { const t = B.tilt || ((keys.KeyB || keys.KeyV || GP.r3Hold) ? B.gpTilt || 0 : 0); if (t) S.bq.multiply(_zbQ.setFromAxisAngle(_zbX, t * B.airPitch * B.tiltRate * dt)); B.tiltDbg = t; }   /* (1685) the BOOST TILT: the right stick up / down while boosting (06) */
-    if (Math.abs(sx) > .12) S.bq.multiply(_zbQ.setFromAxisAngle(_zbY, -sx * B.airYaw * dt));
+    if (Math.abs(sx) > .12) { S.bq.multiply(_zbQ.setFromAxisAngle(_zbY, -sx * B.airYaw * dt)); S.airYawAcc = (S.airYawAcc || 0) - sx * B.airYaw * dt; }   /* (1701) the YAW she turned from the stick: the air cam follows only this */
     { const sd = -arnSDF(p.x, p.y, p.z), g = arnGrad(p.x, p.y, p.z), ap = v.dot(g); S.landK = sd < B.uprightD && ap > .1 && sd / ap < B.uprightT ? 1 : 0;   /* (time-gated: from a 20 m fall at 25 m/s, a 2 m gate left .08 s to come upright) */
       if (S.landK) { _zbU.copy(g).negate(); _zbF.set(0, 0, 1).applyQuaternion(S.bq).addScaledVector(_zbU, -_zbF.dot(_zbU)); if (_zbF.lengthSq() < 1e-3) _zbF.copy(v).addScaledVector(_zbU, -v.dot(_zbU)); if (_zbF.lengthSq() < 1e-6) _zbF.set(0, 0, 1);
         _zbF.normalize(); _zbR.crossVectors(_zbU, _zbF); _zbQ2.setFromRotationMatrix(_zbM2.makeBasis(_zbR, _zbU, _zbF)); S.bq.slerp(_zbQ2, 1 - Math.exp(-B.uprightRate * dt)); } }
