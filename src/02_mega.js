@@ -229,6 +229,7 @@ function layMat(m0, U) {
   m.customProgramCacheKey = () => k0 + '|lay1'; return m; }
 function layStreets(ch, T) {
   const S = ch.decor.filter(m => m.userData.street); if (!S.length) return true;
+  if (!ch.lay && typeof conNoLay === 'function' && conNoLay()) return true;   /* (05za SKYDIVE) a chunk streamed in under her fall: its streets are simply there (the lay would compile its programs mid-fall, unseen from up there) */
   if (!ch.lay) { const cs = CH.size, P = player.pos; let ox = 0, oz = 0, bd = 1e9;   // the corner nearest her: the streets run out from there
       for (const a of [-.5, .5]) for (const b of [-.5, .5]) { const x = (ch.cx + a) * cs, z = (ch.cz + b) * cs, d = Math.hypot(x - P.x, z - P.z); if (d < bd) { bd = d; ox = x; oz = z; } }
     ch.lay = { U: { value: new THREE.Vector4(ox, oz, 0, -LAY.lag) }, end: (Math.hypot(cs, cs) + LAY.lag + LAY.band) / LAY.v + .2, on: true };
