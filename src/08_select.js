@@ -563,12 +563,56 @@ const MMS = {
   host: { t: 'HOST A MATCH', sub: 'pick the mode', tiles: MMODES.map(([mo, l, s, sm]) => ({ l, s, sm, big: 1, f: () => mmHost(mo) })) },
   robugs: { t: 'ROBUGS', sub: 'the robugs pour out of the hive: hold the beacon', tiles: [{ l: 'SOLO', s: 'just you', ic: 'user', wide: 1, hot: 1, f: () => mmRobugs() }, { l: 'ONLINE', s: '2 - 4 players · share the invite', ic: 'team', f: () => mmHostRb() }] },
   char: { t: 'CHARACTER' }, room: { t: 'YOUR ROOM' }, join: { t: 'JOIN A FRIEND' }, finding: { t: 'ONLINE' } };
+/* (1723, his: "the panels are big squares that just swing away -- I want an Iron Man suit / FUI feel") MENU FOLD, pass 1: a panel that goes FOLDS AWAY -- its own
+   picture cut into 2-3 hinged strips (live clones of it) that rotate shut onto each other toward the middle seam, then the folded bar retracts; a panel that comes
+   UNFOLDS out of a seam -- a thin bar opens across the middle, slides out to full width, then pops open in steps (a 3-part reveal), cyan / magenta seam lines riding
+   its edges with tick-mark rows and hinge ticks, a tactile click per fold. ~.3 s each, never blocking input. No filters / shadows. Perf LOOK: MENU FOLD (jax.mfold) */
+const MFOLD = { on: (() => { try { return localStorage.getItem('jax.mfold') !== 'OLD'; } catch (e) { return true; } })(), dur: 300 };
+setTimeout(() => { if (window.JAX) JAX.mmOpen = mmOpen; /* debug */ if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'MENU FOLD: ' + (MFOLD.on ? 'UNFOLD (FUI folds)' : 'OLD'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); MFOLD.on = !MFOLD.on; try { localStorage.setItem('jax.mfold', MFOLD.on ? 'UNFOLD' : 'OLD'); } catch (er) {} l(); }); perfRow('LOOK', b); }, 0);
+{ const st = document.createElement('style'); st.textContent = `.mfwrap { position: fixed; pointer-events: none; z-index: 2147482000; perspective: 900px; }
+  .mfstrip { position: absolute; left: 0; width: 100%; overflow: hidden; backface-visibility: hidden; }
+  .mfstrip > .mfclone { position: absolute; left: 0; margin: 0 !important; transform: none !important; animation: none !important; transition: none !important; }
+  .mfseam { position: absolute; left: 0; width: 100%; height: 3px; background: linear-gradient(90deg, rgba(54,244,255,0), #36f4ff 12%, #ff3ad2 50%, #36f4ff 88%, rgba(54,244,255,0)); }
+  .mfticks { position: absolute; left: 6%; width: 88%; height: 5px; background: repeating-linear-gradient(90deg, rgba(160,250,255,.85) 0 1px, transparent 1px 9px); }
+  .mfhinge { position: absolute; width: 10px; height: 10px; border: 2px solid #ff3ad2; border-radius: 2px; }`; document.head.appendChild(st); }
+function mfClick(k) { try { if (typeof tsfx === 'function') tsfx(k % 2 ? 'latch' : 'rclick'); } catch (e) {} }
+function mfDecor(wrap, w, h, edges) { const L = []; for (const y of edges) { const a = document.createElement('div'); a.className = 'mfseam'; a.style.top = (y - 1) + 'px'; wrap.appendChild(a); const t = document.createElement('div'); t.className = 'mfticks'; t.style.top = (y + 3) + 'px'; wrap.appendChild(t);
+    for (const x of [-6, w - 4]) { const hg = document.createElement('div'); hg.className = 'mfhinge'; hg.style.left = x + 'px'; hg.style.top = (y - 5) + 'px'; wrap.appendChild(hg); } L.push(a, t); } return L; }
+/* FOLD AWAY: call BEFORE the panel is hidden / redrawn (it clones what it shows now) */
+function mfFoldOut(el) { if (!MFOLD.on || !el || !el.isConnected) return; const r = el.getBoundingClientRect(); if (r.width < 20 || r.height < 20 || getComputedStyle(el).display === 'none') return;
+  const n = r.height > 260 ? 3 : 2, h = r.height / n, wrap = document.createElement('div'); wrap.className = 'mfwrap'; Object.assign(wrap.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+  const strips = []; for (let i = 0; i < n; i++) { const sd = document.createElement('div'); sd.className = 'mfstrip'; sd.style.top = (i * h) + 'px'; sd.style.height = (h + .5) + 'px';
+    const c = el.cloneNode(true); c.classList.add('mfclone'); Object.assign(c.style, { top: (-i * h) + 'px', width: r.width + 'px', height: r.height + 'px', display: getComputedStyle(el).display, position: 'absolute', left: '0px', right: 'auto', bottom: 'auto' });
+    /* keep ids + a bare shell of each ancestor so '#sandboxes .card'-style rules still hit the clone (the clones sit after the originals, so getElementById still finds the real ones) */
+    let node = c; for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) { const sh = a.cloneNode(false); sh.classList.add('on'); Object.assign(sh.style, { display: 'block', position: 'static', background: 'none', border: '0', padding: '0', margin: '0', width: 'auto', height: 'auto', transform: 'none', opacity: '1', animation: 'none' }); sh.appendChild(node); node = sh; }
+    sd.appendChild(node); wrap.appendChild(sd); strips.push(sd); }
+  const deco = mfDecor(wrap, r.width, r.height, Array.from({ length: n - 1 }, (_, i) => (i + 1) * h)); document.body.appendChild(wrap);
+  const mid = r.height / 2, D = MFOLD.dur;
+  strips.forEach((sd, i) => { const cy = i * h + h / 2, up = cy < mid, ori = up ? 'bottom' : 'top'; sd.style.transformOrigin = '50% ' + (up ? '100%' : '0%');
+    if (n === 3 && i === 1) { sd.style.transformOrigin = '50% 50%'; sd.animate([{ transform: 'scaleY(1)' }, { transform: 'scaleY(1)', offset: .45 }, { transform: 'scaleY(.07)' }], { duration: D * .7, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'forwards' }); return; } /* the spine stays, then crushes to a bar */
+    sd.animate([{ transform: 'translateY(0) rotateX(0deg)', opacity: 1 }, { transform: 'translateY(' + (n === 3 ? 0 : (mid - cy) * .9) + 'px) rotateX(' + (up ? -96 : 96) + 'deg)', opacity: .7 }], { duration: D * .5, delay: i * 30, easing: 'cubic-bezier(.45,0,.55,1)', fill: 'forwards' });
+    setTimeout(() => mfClick(i), i * 35 + D * .45); });
+  for (const d of deco) d.animate([{ opacity: 1 }, { opacity: 0 }], { duration: D * .5, fill: 'forwards' });
+  const fin = wrap.animate([{ transform: 'scaleX(1)', opacity: 1 }, { transform: 'scaleX(1)', opacity: 1, offset: .65 }, { transform: 'scaleX(.03)', opacity: 0 }], { duration: D, easing: 'cubic-bezier(.6,0,.4,1)', fill: 'forwards' });
+  fin.onfinish = () => wrap.remove(); const kill = () => { if (fin.playState === 'paused') setTimeout(kill, 500); else wrap.remove(); }; setTimeout(kill, D * 3); }
+/* UNFOLD: call right AFTER the panel is shown / redrawn */
+function mfUnfold(el) { if (!MFOLD.on || !el || !el.isConnected) return; const r = el.getBoundingClientRect(); if (r.width < 20 || r.height < 20) return; const D = MFOLD.dur, H = r.height;
+  try { el.getAnimations().forEach(a => { if (a.id === 'mfu') a.cancel(); }); } catch (e) {}
+  const a = el.animate([{ clipPath: 'inset(49.5% 50% 49.5% 50%)' }, { clipPath: 'inset(49.5% 0% 49.5% 0%)', offset: .3 }, { clipPath: 'inset(33% 0% 33% 0%)', offset: .5 }, { clipPath: 'inset(33% 0% 33% 0%)', offset: .6 }, { clipPath: 'inset(0% 0% 0% 0%)' }], { duration: D, easing: 'cubic-bezier(.2,.7,.25,1)' }); a.id = 'mfu';
+  const wrap = document.createElement('div'); wrap.className = 'mfwrap'; Object.assign(wrap.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: H + 'px' });
+  for (const [k, y0, y1, y2] of [[0, H * .495, H * .33, 0], [1, H * .505, H * .67, H]]) { const s = document.createElement('div'); s.className = 'mfseam'; wrap.appendChild(s); const t = document.createElement('div'); t.className = 'mfticks'; wrap.appendChild(t);
+    const ty = v => (k ? v + 3 : v - 8);
+    s.animate([{ top: y0 + 'px', transform: 'scaleX(0)' }, { top: y0 + 'px', transform: 'scaleX(1)', offset: .3 }, { top: y1 + 'px', transform: 'scaleX(1)', offset: .5 }, { top: y1 + 'px', offset: .6 }, { top: y2 + 'px', transform: 'scaleX(1)', opacity: 1, offset: .92 }, { top: y2 + 'px', opacity: 0 }], { duration: D * 1.15, easing: 'cubic-bezier(.2,.7,.25,1)', fill: 'forwards' });
+    t.animate([{ top: ty(y0) + 'px', opacity: 0 }, { top: ty(y0) + 'px', opacity: 1, offset: .3 }, { top: ty(y1) + 'px', offset: .5 }, { top: ty(y1) + 'px', offset: .6 }, { top: ty(y2) + 'px', opacity: .9, offset: .92 }, { top: ty(y2) + 'px', opacity: 0 }], { duration: D * 1.15, easing: 'cubic-bezier(.2,.7,.25,1)', fill: 'forwards' });
+    for (const x of [-6, r.width - 4]) { const hg = document.createElement('div'); hg.className = 'mfhinge'; wrap.appendChild(hg); hg.style.left = x + 'px'; hg.animate([{ top: (y0 - 5) + 'px', opacity: 0 }, { top: (y1 - 5) + 'px', opacity: 1, offset: .5 }, { top: (y2 - 5) + 'px', opacity: 1, offset: .9 }, { top: (y2 - 5) + 'px', opacity: 0 }], { duration: D * 1.15, fill: 'forwards' }); } }
+  document.body.appendChild(wrap); setTimeout(() => wrap.remove(), D * 1.15 + 60); [0, D * .3, D * .6].forEach((t, i) => setTimeout(() => mfClick(i + 1), t)); }
 function mmToast(t) { const el = document.getElementById('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(MM.toastT); MM.toastT = setTimeout(() => el.classList.remove('on'), 1500); }
 function mmSvg(k) { return k ? '<svg viewBox="0 0 24 24"><path d="' + MMIC[k] + '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>' : ''; }
 function mmBtn(cls, html, f) { const b = document.createElement('button'); b.className = cls; b.innerHTML = html; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); f(); }); return b; }
-function mmOpen(at, back) { if (!selecting) return; if (!MM.at) { MM.hist = []; document.body.classList.add('mm'); sfxSet('ui', .5, 1.1, 1.2); } else if (!back && at !== MM.at) MM.hist.push(MM.at);
-  MM.at = at; mmDraw(); }
-function mmClose(silent) { if (!MM.at) return; MM.at = null; MM.hist = []; document.body.classList.remove('mm'); if (!silent) sfxSet('ui', .5, .9, 1); if (selecting) mnavSet(document.getElementById('selplay')); }
+function mmOpen(at, back) { if (!selecting) return; const pane = document.getElementById('mm'); if (!MM.at) { MM.hist = []; document.body.classList.add('mm'); sfxSet('ui', .5, 1.1, 1.2); } else { if (!back && at !== MM.at) MM.hist.push(MM.at); if (at !== MM.at) mfFoldOut(pane); } /* (1723) the old screen folds away */
+  MM.at = at; mmDraw(); mfUnfold(pane); } /* the new one unfolds out of its seam */
+function mmClose(silent) { if (!MM.at) return; mfFoldOut(document.getElementById('mm')); /* (1723) */ MM.at = null; MM.hist = []; document.body.classList.remove('mm'); if (!silent) sfxSet('ui', .5, .9, 1); if (selecting) mnavSet(document.getElementById('selplay')); }
 function mmBack() { if (MM.at === 'finding') { if (NETQ.find) netQmCancel(); netLeave(); } if (MM.at === 'room' || (MM.at === 'finding' && MM.mo === 'join')) netLeave(); // leaving a search / a room ends it
   sfxSet('ui', .4, .9, 1); const p = MM.hist.pop(); if (p) mmOpen(p, true); else mmClose(); }
 function mmDraw() { const S = MMS[MM.at], B = MM.body; B.innerHTML = ''; B.className = 'mmbody mm-' + MM.at; MM.tt.textContent = S.t; MM.st.textContent = S.sub || '';

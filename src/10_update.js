@@ -1402,20 +1402,20 @@ function sbOpen() { const box = document.getElementById('sandboxes'), list = doc
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { sfxSet('ui', .5, 1.1, 1.2); } catch (er) {} navGo('./index.html?' + S.q + (S.title ? '' : '&go=1')); /* (08e) a title-set sandbox stays on the title */ /* (874) straight in: no title, no PLAY STORY */ }); list.appendChild(b); }
   if (!list.querySelector('.sbkit')) { const b = document.createElement('button'); b.className = 'sbx sbkit'; b.innerHTML = 'BUILDING KIT<small>the first-days block kit viewer (its own page): drag to turn, pinch to zoom; BACK returns to the title</small>';   /* (1720) the old EXTRAS / KIT, now a sandbox row */
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { sfxSet('ui', .5, 1.1, 1.2); } catch (er) {} navGo('./kit.html'); }); list.appendChild(b); }
-  box.classList.add('on'); }
-{ const c = document.getElementById('sbclose'), box = document.getElementById('sandboxes'); if (c) c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); box.classList.remove('on'); });
-  if (box) box.addEventListener('pointerdown', e => { if (e.target === box) box.classList.remove('on'); }); }
+  box.classList.add('on'); try { mfUnfold(box.querySelector('.card')); } catch (e) {} } /* (1723) the list unfolds */
+{ const c = document.getElementById('sbclose'), box = document.getElementById('sandboxes'), shut = () => { try { mfFoldOut(box.querySelector('.card')); } catch (e) {} box.classList.remove('on'); }; if (c) c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); shut(); });
+  if (box) box.addEventListener('pointerdown', e => { if (e.target === box) shut(); }); }
 { const toast = document.getElementById('toast'); let tT = 0;
   const say = t => { toast.textContent = t; toast.classList.add('on'); clearTimeout(tT); tT = setTimeout(() => toast.classList.remove('on'), 1600); };
   const card = document.getElementById('settings'), vol = document.getElementById('setvol');
   const sync = () => { const cur = { mshot: MSHOT.on ? '1' : '0', wallrun: WR.on ? '1' : '0', rstep: ROBOT.stepped ? '1' : '0', sling: SLING.mode, cam: camMode, ctrl: CTRL.mode, inv: CTRL.inv ? '1' : '0', time: TIME.mode, look: LOOK.mode === 'korajin' ? 'korajin' : 'raw' };
     for (const b of card.querySelectorAll('[data-s]')) b.classList.toggle('on', cur[b.dataset.s] === b.dataset.v); vol.value = VOL; };
   for (const b of document.querySelectorAll('#selmenu [data-m]')) b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); sfxSet('ui', .5, 1.1, 1.2);
-    const m = b.dataset.m; if (m === 'load') say('NO SAVES YET'); else if (m === 'settings') { sync(); card.classList.add('on'); } else if (m === 'cube') navGo('./index.html?zone=cube&go=1'); /* (899) straight in, as the sandboxes */ /* (build 193) the cube planet prototype */ else if (m === 'extras') navGo('./kit.html'); else if (m === 'sandbox') sbOpen(); });
+    const m = b.dataset.m; if (m === 'load') say('NO SAVES YET'); else if (m === 'settings') { sync(); card.classList.add('on'); try { mfUnfold(card.querySelector('.card')); } catch (e) {} } else if (m === 'cube') navGo('./index.html?zone=cube&go=1'); /* (899) straight in, as the sandboxes */ /* (build 193) the cube planet prototype */ else if (m === 'extras') navGo('./kit.html'); else if (m === 'sandbox') sbOpen(); });
   for (const b of card.querySelectorAll('[data-s]')) b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); sfxSet('ui', .5, 1.05, 1.15);
     const v = b.dataset.v; ({ mshot: () => mshotSet(v === '1'), wallrun: () => wrSetOn(v === '1'), rstep: () => { ROBOT.stepped = v === '1'; try { localStorage.setItem('jax.rstep', v); } catch (e) {} }, sling: () => { SLING.mode = v; try { localStorage.setItem('jax.sling', v); } catch (e) {} }, cam: () => setCam(v), ctrl: () => setCtrl(v), inv: () => setInv(v === '1'), time: () => setTime(v), look: () => lookSet(v === 'korajin' ? 'korajin' : 'plain') })[b.dataset.s](); sync(); });
   vol.addEventListener('input', () => setVol(+vol.value));
-  document.getElementById('setclose').addEventListener('pointerdown', e => { e.preventDefault(); card.classList.remove('on'); });
+  document.getElementById('setclose').addEventListener('pointerdown', e => { e.preventDefault(); try { mfFoldOut(card.querySelector('.card')); } catch (er) {} card.classList.remove('on'); });
   // (build 109) THE IN-GAME MENU: the same card, opened from the top bar while playing -- where the game's options collect from now on
   document.getElementById('menu').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); sfxSet('ui', .5, 1.1, 1.2); sync(); card.classList.add('on'); });
   card.addEventListener('pointerdown', e => { if (e.target === card) card.classList.remove('on'); }); }
