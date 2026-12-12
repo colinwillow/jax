@@ -6,8 +6,8 @@
 //    she stands in (the ring starts outside her), never over her body.
 // Strength k = smoothstep(SKS.v0, SKS.v1, speed): nothing below ~8 m/s; the boost brightens it (x SKS.boost). Additive, no texture, no glow ball. Fixed buffers, a draw range.
 // Perf LOOK: SKATE STREAKS ON / OFF (jax.skstreak). Debug: JAX.skstreak.
-const SKS = { on: (() => { try { return localStorage.getItem('jax.skstreak') !== '0'; } catch (e) { return true; } })(), N: 22, life: .34, w: .035, v0: 8, v1: 17, boost: 1.8, L: 14, k: 0,
-  s: [[], []], wi: [0, 0], n: [0, 0], bones: null, lines: [] };
+const SKS = { mode: (() => { try { const v = localStorage.getItem('jax.skstreak'); return v === '0' ? 'off' : v === 'proc' || v === 'both' ? v : 'sheet'; } catch (e) { return 'sheet'; } })(), N: 22, life: .34, w: .035, v0: 8, v1: 17, boost: 1.8, L: 14, k: 0,
+  s: [[], []], wi: [0, 0], n: [0, 0], bones: null, lines: [] }; SKS.on = SKS.mode !== 'off';
 for (const S of SKS.s) for (let i = 0; i < SKS.N; i++) S.push({ t: -9, p: new THREE.Vector3() });
 for (let i = 0; i < SKS.L; i++) SKS.lines.push({ a: Math.random() * 6.283, r: 1.6 + Math.random() * 1.6, h: .2 + Math.random() * 2.1, len: 1.2 + Math.random() * 1.8, ph: Math.random(), sp: .8 + Math.random() * .6 });
 { const QW = (SKS.N - 1) * 2 + SKS.L, V = QW * 4, pos = new Float32Array(V * 3), col = new Float32Array(V * 4), idx = [];
@@ -29,8 +29,8 @@ function sksTick(dt) { const P = player, G = SKS.mesh.geometry; let c = 0;
     if (_skzA.y - P.pos.y > .35) continue; /* a foot off the floor (a jump / a kick) leaves no line */ const S = SKS.s[s][SKS.wi[s]]; S.t = clock; S.p.set(_skzA.x, gy, _skzA.z); SKS.wi[s] = (SKS.wi[s] + 1) % SKS.N; SKS.n[s] = Math.min(SKS.N, SKS.n[s] + 1); }
   if (k <= .02) { G.setDrawRange(0, 0); SKS.n = [0, 0]; return; }
   const pa = G.attributes.position.array, ca = G.attributes.aC.array, put = (p, r, g, b, a) => { pa.set([p.x, p.y, p.z], c * 3); ca.set([r, g, b, a], c * 4); c++; };
-  /* the wheel streaks: flat ribbons on the floor */
-  for (let s = 0; s < 2; s++) { const n = SKS.n[s]; while (SKS.n[s] && clock - SKS.s[s][(SKS.wi[s] - SKS.n[s] + SKS.N) % SKS.N].t > SKS.life) SKS.n[s]--; const m = SKS.n[s];
+  /* the wheel streaks: flat ribbons on the floor (PROCEDURAL / BOTH) */
+  if (SKS.mode === 'proc' || SKS.mode === 'both') for (let s = 0; s < 2; s++) { const n = SKS.n[s]; while (SKS.n[s] && clock - SKS.s[s][(SKS.wi[s] - SKS.n[s] + SKS.N) % SKS.N].t > SKS.life) SKS.n[s]--; const m = SKS.n[s];
     for (let i = 0; i < m - 1; i++) { const A = SKS.s[s][(SKS.wi[s] - m + i + SKS.N) % SKS.N], Bq = SKS.s[s][(SKS.wi[s] - m + i + 1 + SKS.N) % SKS.N];
       _skzV.subVectors(Bq.p, A.p); if (_skzV.lengthSq() < 1e-6) continue; _skzS.crossVectors(_skzV, _skzU).normalize();
       const ua = 1 - (clock - A.t) / SKS.life, ub = 1 - (clock - Bq.t) / SKS.life, wa = SKS.w * (.4 + .6 * ua), wb = SKS.w * (.4 + .6 * ub);
@@ -46,5 +46,54 @@ function sksTick(dt) { const P = player, G = SKS.mesh.geometry; let c = 0;
       put(p0.clone().add(n), 1.4, 2.2, 2.6, fade); put(p0.clone().sub(n), 1.4, 2.2, 2.6, fade); put(tail.clone().add(n), .4, 1.2, 2, 0); put(tail.clone().sub(n), .4, 1.2, 2, 0); } }
   G.attributes.position.needsUpdate = true; G.attributes.aC.needsUpdate = true; G.setDrawRange(0, (c / 4) * 6); }
 update = (up => function (dt) { const r = up.apply(this, arguments); try { sksTick(dt); } catch (e) {} return r; })(update);
-setTimeout(() => { if (window.JAX) window.JAX.skstreak = SKS; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'SKATE STREAKS: ' + (SKS.on ? 'ON (wheel streaks + speed lines over ~8 m/s)' : 'OFF'); lb();
-  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SKS.on = !SKS.on; lb(); try { localStorage.setItem('jax.skstreak', SKS.on ? '1' : '0'); } catch (er) {} }); perfRow('LOOK', b); }, 0);
+setTimeout(() => { if (window.JAX) window.JAX.skstreak = SKS; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), M = { sheet: 'SHEET (his painted streaks + jet + sparks)', proc: 'PROCEDURAL (the 1673 ribbons)', both: 'BOTH', off: 'OFF' }, lb = () => b.textContent = 'SKATE STREAKS: ' + M[SKS.mode]; lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SKS.mode = { sheet: 'proc', proc: 'both', both: 'off', off: 'sheet' }[SKS.mode]; SKS.on = SKS.mode !== 'off'; lb(); try { localStorage.setItem('jax.skstreak', SKS.mode === 'off' ? '0' : SKS.mode); } catch (er) {} }); perfRow('LOOK', b); }, 0);
+
+// ---------------------------------------------------------------- (1676) HIS SKATE FX SHEETS (images/reference/skate_fx -> tools/skfx_prep.py -> images/fx/skate_*.webp: the grid lines cropped, every cell's last
+// 12% faded to its border so no flame shows a straight cut edge, power-of-two atlases). Additive (black = nothing). ONE shader, three pooled meshes (one per sheet), each drawn
+// only while live. Each effect is a small state machine over his rows: BUILD (row 1) -> LOOP (rows 2-3) -> FADE / CUT-OFF (row 4).
+//  * STREAKS (SKATE STREAKS: SHEET / BOTH): a quad flat on the floor at each wheel, trailing back along -velocity, longer with speed, its strength k (as above).
+//  * JET (05z's BOOSTFX.draw hook: the heel nozzles + the thrust dir, every frame while boosting): replaces the placeholder heel flames; turned about the thrust axis to face the camera.
+//  * SPARKS: a burst off the trailing foot on a hard CARVE (her heading turning fast at speed) and while she BRAKES (P.sk.braked), sprayed backward.
+const SKX = { fps: 26, sheets: {}, jet: { seen: -9, on: false, t: 0, ph: 'off', H: [new THREE.Vector3(), new THREE.Vector3()], d: new THREE.Vector3(0, 0, 1), n: 0 },
+  st: [{ ph: 'off', t: 0 }, { ph: 'off', t: 0 }], sp: [], spCd: 0, yaw0: null };
+{ const VS = 'attribute float aA; varying vec2 vU; varying float vA; void main() { vU = uv; vA = aA; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }',
+    FS = 'uniform sampler2D uMap; varying vec2 vU; varying float vA; void main() { vec3 c = texture2D(uMap, vU).rgb * vA * 1.35; gl_FragColor = vec4(c, 1.); }', L = new THREE.TextureLoader();
+  for (const [k, url, cols, rows, asp, N] of [['streak', 'skate_streaks', 8, 4, 1, 2], ['jet', 'skate_jet', 8, 4, 1.333, 2], ['spark', 'skate_sparks', 4, 4, .667, 6]]) {
+    const t = L.load('./images/fx/' + url + '.webp'); t.colorSpace = THREE.SRGBColorSpace;
+    const G = new THREE.BufferGeometry(), V = N * 4, idx = []; for (let q = 0; q < N; q++) { const a = q * 4; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    G.setAttribute('position', new THREE.BufferAttribute(new Float32Array(V * 3), 3).setUsage(THREE.DynamicDrawUsage)); G.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(V * 2), 2).setUsage(THREE.DynamicDrawUsage));
+    G.setAttribute('aA', new THREE.BufferAttribute(new Float32Array(V), 1).setUsage(THREE.DynamicDrawUsage)); G.setIndex(idx); G.setDrawRange(0, 0);
+    const m = new THREE.Mesh(G, new THREE.ShaderMaterial({ uniforms: { uMap: { value: t } }, vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false, fog: false }));
+    m.frustumCulled = false; m.renderOrder = 7; m.userData.noLook = 1; scene.add(m); SKX.sheets[k] = { m, cols, rows, asp, N, q: 0 }; } }
+const _sxA = new THREE.Vector3(), _sxB = new THREE.Vector3(), _sxC = new THREE.Vector3(), _sxX = new THREE.Vector3(), _sxY = new THREE.Vector3(), _sxU = new THREE.Vector3(0, 1, 0);
+// one quad: its art origin (ou, ov: 0..1 across the cell, v from the bottom) at o; X = the art's +x in the world (length w), Y = its +y (height h)
+function skxQuad(S, o, X, Y, w, h, ou, ov, frame, a) { if (S.q >= S.N || a <= .003) return; const G = S.m.geometry, P = G.attributes.position.array, U = G.attributes.uv.array, A = G.attributes.aA.array, f = Math.max(0, Math.min(S.cols * S.rows - 1, frame | 0));
+  const c = f % S.cols, r = Math.floor(f / S.cols), q = S.q++;
+  for (let i = 0; i < 4; i++) { const u = i & 1, v = i >> 1; _sxA.copy(o).addScaledVector(X, (u - ou) * w).addScaledVector(Y, (v - ov) * h); P.set([_sxA.x, _sxA.y, _sxA.z], (q * 4 + i) * 3);
+    U.set([(c + u) / S.cols, 1 - (r + 1 - v) / S.rows], (q * 4 + i) * 2); A[q * 4 + i] = a; } }
+// a phase clock over his rows: build (0-7) -> loop (8-23) -> fade (24-31); returns the frame, or -1 when done
+function skxPhase(Z, want, dt) { if (want) { if (Z.ph === 'off' || Z.ph === 'fade') { Z.ph = 'build'; Z.t = 0; } } else if (Z.ph === 'build' || Z.ph === 'loop') { Z.ph = 'fade'; Z.t = 0; }
+  Z.t += dt * SKX.fps; if (Z.ph === 'build' && Z.t >= 8) { Z.ph = 'loop'; Z.t = 0; } if (Z.ph === 'fade' && Z.t >= 8) { Z.ph = 'off'; }
+  return Z.ph === 'build' ? Z.t : Z.ph === 'loop' ? 8 + (Z.t % 16) : Z.ph === 'fade' ? 24 + Z.t : -1; }
+// the camera-facing side of an axis X (for the jet + the sparks: billboarded about their own axis), leaning up
+function skxSide(X, out) { out.crossVectors(X, camera.getWorldDirection(_sxC)); if (out.lengthSq() < 1e-6) out.set(0, 1, 0); out.normalize(); if (out.y < 0) out.negate(); return out; }
+if (typeof BOOSTFX !== 'undefined') BOOSTFX.draw = (h, d, k, dt) => { if (SKS.mode === 'off') return; const J = SKX.jet; if (J.seenF !== clock) { J.seenF = clock; J.n = 0; } if (J.n < 2) J.H[J.n++].copy(h); J.d.copy(d); J.seen = clock; };
+function skxTick(dt) { for (const k in SKX.sheets) SKX.sheets[k].q = 0; const P = player, sk = SKS.on && P.sk && !P.kd && !selecting, sheetOn = SKS.mode === 'sheet' || SKS.mode === 'both';
+  const v = sk ? Math.hypot(P.vel.x, P.vel.z) : 0, k = SKS.k, B = sk ? sksBones() : null;
+  _sxX.set(-P.vel.x, 0, -P.vel.z); if (_sxX.lengthSq() > 1e-4) _sxX.normalize(); else _sxX.set(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)); const side = _sxY.crossVectors(_sxU, _sxX).normalize();
+  /* STREAKS: at each wheel, flat on the floor */
+  for (let s = 0; s < 2; s++) { const fr = skxPhase(SKX.st[s], sheetOn && sk && k > .25 && B && B.f[s], dt); if (fr < 0 || !B || !B.f[s]) continue;
+    B.f[s].getWorldPosition(_sxA); if (B.t[s]) { B.t[s].getWorldPosition(_sxB); _sxA.lerp(_sxB, .5); } if (_sxA.y - P.pos.y > .35) continue; _sxA.y = P.pos.y + .03;
+    const L = .9 + .07 * v; skxQuad(SKX.sheets.streak, _sxA, _sxX, side, L, L * .45, .04, .3, fr, Math.min(1.4, .45 + .55 * k)); }
+  /* JET: from the 05z hook (the heels + the thrust), ignition / loop / cut-off */
+  { const J = SKX.jet, on = sk && clock - J.seen < .1, fr = skxPhase(J, on, dt); if (fr >= 0) { _sxC.copy(J.d).negate(); _sxC.lengthSq() > 1e-6 ? _sxC.normalize() : _sxC.copy(_sxX); const X = _sxB.copy(_sxC), Y = skxSide(X, new THREE.Vector3());
+      for (let i = 0; i < Math.max(1, J.n); i++) skxQuad(SKX.sheets.jet, J.H[i], X, Y, 1.1, 1.1 * 1.333, .06, .5, fr, 1.2); } }
+  /* SPARKS: a hard carve (her heading turning fast at speed) or the brake, off the trailing foot, sprayed back */
+  { const hd = Math.atan2(P.vel.x, P.vel.z); let turn = 0; if (SKX.yaw0 !== null && dt > 0) { let d = hd - SKX.yaw0; d = Math.atan2(Math.sin(d), Math.cos(d)); turn = Math.abs(d) / dt; } SKX.yaw0 = v > 1 ? hd : null;
+    const carve = sk && v > 7 && turn * v > 14, brake = sk && P.sk.braked && v > 3; SKX.spCd -= dt;
+    if ((carve || brake) && SKX.spCd <= 0 && B && B.f[0] && B.f[1] && sheetOn) { SKX.spCd = .22; const pa = B.f[0].getWorldPosition(new THREE.Vector3()), pb = B.f[1].getWorldPosition(new THREE.Vector3());
+      const back = pa.clone().sub(pb).dot(_sxX) > 0 ? pa : pb; back.y = P.pos.y + .03; if (SKX.sp.length >= 6) SKX.sp.shift(); SKX.sp.push({ p: back, t: 0, X: _sxX.clone(), a: brake ? 1 : .8 }); }
+    for (let i = SKX.sp.length - 1; i >= 0; i--) { const E = SKX.sp[i]; E.t += dt * SKX.fps; if (E.t >= 16) { SKX.sp.splice(i, 1); continue; } const Y = skxSide(E.X, new THREE.Vector3()); skxQuad(SKX.sheets.spark, E.p, E.X, Y, .8, .8 * .667, .05, .1, E.t, E.a); } }
+  for (const k2 in SKX.sheets) { const S = SKX.sheets[k2], G = S.m.geometry; G.setDrawRange(0, S.q * 6); if (S.q) { G.attributes.position.needsUpdate = G.attributes.uv.needsUpdate = G.attributes.aA.needsUpdate = true; } } }
+update = (up => function (dt) { const r = up.apply(this, arguments); try { skxTick(dt); } catch (e) {} return r; })(update);
