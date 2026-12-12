@@ -31,7 +31,7 @@ function gsGoal(side, g, at) { if (!gsOn()) return false; const p = ARN.pos.clon
   gsSting(); gsBanner(true); return true; }
 const _gsA = new THREE.Vector3(), _gsB = new THREE.Vector3();
 // the per-frame beat (05y arnTick calls it first, every frame the arena runs)
-function gsTick(dt) { if (!(typeof ARN !== 'undefined' && ARN && ARN.on && ARN.built)) { gsHud(false); return; } try { ballModelTick(); } catch (e) {} gsBillboards(); gsHud(true);
+function gsTick(dt) { if (!(typeof ARN !== 'undefined' && ARN && ARN.on && ARN.built)) { gsHud(false); return; } try { ballModelTick(); } catch (e) {} try { gburTick(dt); } catch (e) {} gsBillboards(); gsHud(true);
   if (GS.ph === 'play' || GS.ph === 'goal') GS.clock += dt; if ((GS.bbT = (GS.bbT || 0) - dt) <= 0) { GS.bbT = .5; gsBoardDraw(); }
   if (GS.ph === 'play') { GS.camK = Math.max(0, GS.camK - dt * 2); return; }
   GS.t += dt;
@@ -107,3 +107,33 @@ function ballModelTick() { if (typeof ARN === 'undefined' || !ARN || !ARN.ball) 
 setTimeout(() => { if (window.JAX) window.JAX.ballm = BALLM; }, 0);
 arnLater(() => { if (typeof ARN === 'undefined' || !ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'BALL MODEL: ' + (BALLM.mode === 'OURS' ? 'OURS (the drawn cube-sphere)' : "TEXTURED (Colin's ball.glb, 1K)"); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BALLM.mode = BALLM.mode === 'OURS' ? 'TEXTURED' : 'OURS'; try { localStorage.setItem('jax.ballmodel', BALLM.mode); } catch (er) {} l(); }); perfRow('CAMERA', b); }, 0);
+// ---------------------------------------------------------------- (1810) GOAL BURST -- Colin: "build the goal's frame out of the game's real dynamic cubes ... when a goal is scored the frame
+// BLOWS APART ... then it rebuilds before the kickoff". Each goal's frame (the two posts, the crossbar, the back top edge and the two top side edges of the mouth) is ONE
+// instanced set of hazard cubes (yellow / black, 1 draw for both goals; 05y's static striped posts + crossbar are skipped while this is on). On a goal that goal's cubes go
+// and each throws a debris chunk through the game's own debris (03 spawnDebris: its pool, MAXDEB, Rapier when on) -- outward from where the ball went in, faster + extra
+// chips on the ball's side (directional) -- with a BOOM; they regrow (bottom up, staggered) for the reset / kickoff. Perf GOAL BURST: ON (default) / OFF (reloads: the frame is built once)
+var GBURST = { on: (() => { try { return localStorage.getItem('jax.goalburst') !== 'OFF'; } catch (e) { return true; } })(), mesh: null, cubes: [], regrowAt: [0, 0], M: new THREE.Matrix4(), Q: new THREE.Quaternion(), V: new THREE.Vector3(), S: new THREE.Vector3() };
+function gburBuild() { if (!GBURST.on || GBURST.mesh || !ARN.built || !ARN.g) return; const c = ARN.c, ax = ARN.ax, gw = ARN.gw, gh = ARN.gh, gd = ARN.gd, L = [];
+  for (const s of [-1, 1]) { const gi = s < 0 ? 1 : 0, x0 = c.x + s * (ax - .1);
+    for (const sz of [-1, 1]) for (let y = 0; y < gh; y += 1) L.push([gi, x0, y + .5, c.z + sz * (gw + .35), .7, .98, .7, y % 2, y]);
+    const nz = Math.max(6, Math.round(2 * gw / .8)); for (let k = 0; k < nz; k++) { const z = -gw + (k + .5) * (2 * gw / nz); L.push([gi, x0, gh + .45, c.z + z, .7, .9, 2 * gw / nz - .04, k % 2, gh + 1]); L.push([gi, c.x + s * (ax + gd - .2), gh + .45, c.z + z, .5, .7, 2 * gw / nz - .04, (k + 1) % 2, gh + 2]); }
+    const nx = Math.max(3, Math.round(gd / .8)); for (const sz of [-1, 1]) for (let k = 0; k < nx; k++) L.push([gi, c.x + s * (ax + (k + .5) * gd / nx), gh + .45, c.z + sz * (gw + .35), gd / nx - .04, .7, .5, k % 2, gh + 2 + k * .2]); }
+  const m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: .55, metalness: .25 }), L.length); m.castShadow = true; m.receiveShadow = true; m.userData.noLook = true;
+  const ca = new THREE.Color(0xe0b020), cb = new THREE.Color(0x1c1b22);
+  L.forEach((r, i) => { const [gi, x, y, z, w, h, d, alt, ord] = r; GBURST.cubes.push({ gi, p: new THREE.Vector3(x, y, z), s: new THREE.Vector3(w, h, d), alt, ord, k: 1, gone: false, col: alt ? 0x1c1b22 : 0xe0b020 }); m.setColorAt(i, alt ? cb : ca); gburSet(m, i); });
+  m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); ARN.g.add(m); GBURST.mesh = m; ARN.draws++; ARN.tris += L.length * 12; try { renderer.compile(m, camera, scene); } catch (e) {} }
+function gburSet(m, i) { const C = GBURST.cubes[i], k = C.k; GBURST.S.copy(C.s).multiplyScalar(k); GBURST.M.compose(C.p, GBURST.Q, GBURST.S.lengthSq() > 0 ? GBURST.S : GBURST.V.set(1e-4, 1e-4, 1e-4)); m.setMatrixAt(i, GBURST.M); }
+function gbBurst(g) { if (!GBURST.mesh || !g) return; const gi = g.x > 0 ? 0 : 1, bp = ARN.pos, m = GBURST.mesh; let n = 0;
+  GBURST.cubes.forEach((C, i) => { if (C.gi !== gi || C.gone) return; const d = _gsA.copy(C.p).sub(bp), dist = Math.max(.5, d.length()); d.normalize(); d.y = Math.abs(d.y) * .5 + .45; d.normalize();
+    const sp = 9 + 16 * Math.exp(-dist / 6), sz = Math.min(.9, Math.max(.35, Math.cbrt(C.s.x * C.s.y * C.s.z)));
+    try { spawnDebris(C.p.x, C.p.y, C.p.z, d.x * sp + (Math.random() - .5) * 3, d.y * sp + Math.random() * 3, d.z * sp + (Math.random() - .5) * 3, C.col, sz, 3 + Math.random() * 1.5, 9); n++;
+      if (dist < 6) spawnDebris(C.p.x, C.p.y, C.p.z, d.x * sp * 1.2, d.y * sp + 4, d.z * sp * 1.2, C.col, sz * .55, 2.4, 12); } catch (e) {}
+    C.gone = true; C.k = 0; gburSet(m, i); });
+  m.instanceMatrix.needsUpdate = true; GBURST.regrowAt[gi] = (typeof clock !== 'undefined' ? clock : 0) + (GS.mode === 'FULL' ? GS.pause + .45 : 2.2);   /* (FULL: in the countdown, after the fade: seen) */ GBURST.last = { gi, n };
+  try { sfxSet('boom', .9, .75, .85); } catch (e) {} shake = Math.max(shake, .6); }
+function gburTick(dt) { if (!GBURST.on) return; gburBuild(); if (!GBURST.mesh) return; const m = GBURST.mesh, now = typeof clock !== 'undefined' ? clock : 0; let dirty = false;
+  GBURST.cubes.forEach((C, i) => { if (!C.gone) return; const t0 = GBURST.regrowAt[C.gi]; if (!t0 || now < t0) return; const t = now - t0 - C.ord * .045; if (t <= 0) return; const u = Math.min(1, t / .25); C.k = u < 1 ? 1 - (1 - u) ** 3 : 1; if (u >= 1) C.gone = false; gburSet(m, i); dirty = true; });
+  if (dirty) m.instanceMatrix.needsUpdate = true; }
+setTimeout(() => { if (window.JAX) window.JAX.gburst = GBURST; }, 0);
+arnLater(() => { if (typeof ARN === 'undefined' || !ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'); b.textContent = 'GOAL BURST: ' + (GBURST.on ? 'ON (the goal frame is cubes that blow apart, then rebuild)' : 'OFF') + ' -- reloads';
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { localStorage.setItem('jax.goalburst', GBURST.on ? 'OFF' : 'ON'); } catch (er) {} location.reload(); }); perfRow('PLAYER & MOVES', b); }, 0);

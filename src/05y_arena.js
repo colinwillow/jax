@@ -185,8 +185,8 @@ function arnBuild() { if (ARN.built) return; ARN.built = true; const G = ARN.g =
   // trim: tan caps along the wall tops + the hazard-striped goal frames
   for (const s of [-1, 1]) { for (let x = -ax; x < ax; x += 4) trim.push([c.x + x + 2, H + .75, c.z + s * (az + T / 2), 0, 0, 0, 3.9, 1.5, T + .4, 0xd9965c]);
     for (let z = -az; z < az; z += 4) trim.push([c.x + s * (ax + T / 2), H + .75, c.z + z + 2, 0, 0, 0, T + .4, 1.5, 3.9, 0xd9965c]);
-    for (let k = 0; k < 7; k++) { const z = -gw + (k + .5) * (2 * gw / 7); trim.push([c.x + s * (ax - .1), gh + .45, c.z + z, 0, 0, 0, .7, .9, 2 * gw / 7 - .05, k % 2 ? 0x1c1b22 : 0xe0b020]); }
-    for (const sz of [-1, 1]) for (let y = 0; y < gh; y += 1) trim.push([c.x + s * (ax - .1), y + .5, c.z + sz * (gw + .35), 0, 0, 0, .7, .98, .7, (y % 2) ? 0x1c1b22 : 0xe0b020]); }
+    if (!(typeof GBURST !== 'undefined' && GBURST.on)) for (let k = 0; k < 7; k++) { const z = -gw + (k + .5) * (2 * gw / 7); trim.push([c.x + s * (ax - .1), gh + .45, c.z + z, 0, 0, 0, .7, .9, 2 * gw / 7 - .05, k % 2 ? 0x1c1b22 : 0xe0b020]); }
+    if (!(typeof GBURST !== 'undefined' && GBURST.on)) for (const sz of [-1, 1]) for (let y = 0; y < gh; y += 1) trim.push([c.x + s * (ax - .1), y + .5, c.z + sz * (gw + .35), 0, 0, 0, .7, .98, .7, (y % 2) ? 0x1c1b22 : 0xe0b020]); }
   // neon: a team line along each half's walls at the curve's top, the goal mouths framed, a band round the top of the walls
   for (const s of [-1, 1]) { const col = s < 0 ? 0x35e6ff : 0xff3ab0;
     for (const sz of [-1, 1]) arnGlow(glow, col, c.x + s * ax / 2, r + .15, c.z + sz * (az - .05), ax - .6, .18, .1);
@@ -409,6 +409,7 @@ function arnGoalIn(g, b, p, R) { const ox = ARN.c.x + g.x, oz = ARN.c.z + g.z, d
 // ---- THE GOAL + the CELEBRATION slot (ARN.CEL[id](at, side): a cosmetic later). The default: three stylized bursts in the goal mouth (03g), staggered
 function arnGoal(side, g) { if (ARN.goalT > 0) return; g = g || ARN.GOALS.find(r => r.side === side); if (!g) { arnGoalRows(); g = ARN.GOALS.find(r => r.side === side); }
   ARN.score[side]++; arnBoard(1); ARN.goalT = 2.4; const at = new THREE.Vector3(ARN.c.x + g.x + g.fx * 1, g.shape === 'ring' ? g.y : g.y, ARN.c.z + g.z + g.fz * 1);
+  try { if (typeof gbBurst === 'function') gbBurst(g); } catch (e) { console.warn('goal burst', e); }   /* (1810, 05yg) the goal frame blows apart */
   if (typeof gsGoal === 'function' && gsGoal(side, g, at)) { if (ARN.ball) ARN.ball.visible = false; ARN.vel.set(0, 0, 0); return; }   /* (1763) the GOAL SEQUENCE (05yg) owns the beat */
   try { (ARN.CEL[ARN.cel] || ARN.CEL.nova)(at, side); } catch (e) { console.warn('arena celebration', e); }
   if (ARN.ball) ARN.ball.visible = false; ARN.vel.set(0, 0, 0); shake = Math.max(shake, .4); HST.t = Math.max(HST.t, .08);
