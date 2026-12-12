@@ -525,8 +525,13 @@ arnLater(() => { if (typeof ARN === 'undefined' || !ARN.on || typeof perfRow !==
    leaning against a wall, even though she's just standing") THE PLAIN STAND: the last word on her body at rest on skates (08 P.skIdle), whatever clip is under it.
    Trunk vertical (hips -> chest, chest -> neck, neck -> head on her up), the shoulders square to the hips (no twist), legs straight under her hips, feet flat,
    arms hanging at her sides, and the pistol's barrel forward-down (not down the forearm, grip up). In .2 s / out .12 s. Perf BLADES IDLE STAND: PLAIN / OFF */
-var SKST = { on: (() => { try { return localStorage.getItem('jax.skstand') !== 'OFF'; } catch (e) { return true; } })(), k: 0, in: .2, out: .12, gun: [.8, -.6], dbg: {} };
-const _zsA = new THREE.Vector3(), _zsB = new THREE.Vector3(), _zsQ = new THREE.Quaternion(), _zsUp = new THREE.Vector3(0, 1, 0);
+/* (1696, his spec via the orchestrator: "hips down = the rollerblade idle" -- 1695's legs were STRAIGHT, knee 2.9 deg, which read as standing, not skating)
+   SKST.legs 'SKATER' (default): a symmetric skater stance -- both knees bent SKST.knee deg (the thigh forward + the shin back by half each, so the ankle stays
+   under the hip), the pelvis leaned SKST.lean deg forward (the chest + head still vertical over it), hips level + square (1695's trunk pass), feet flat +
+   parallel, staggered SKST.stag (left a little ahead). No hip shift. 'STRAIGHT' = 1695. Perf BLADES STAND LEGS: SKATER / STRAIGHT (jax.skstlegs). */
+var SKST = { on: (() => { try { return localStorage.getItem('jax.skstand') !== 'OFF'; } catch (e) { return true; } })(), k: 0, in: .2, out: .12, gun: [.8, -.6], dbg: {},
+  legs: (() => { try { return localStorage.getItem('jax.skstlegs') || 'SKATER'; } catch (e) { return 'SKATER'; } })(), knee: 14, lean: 6, stag: .035 };
+const _zsA = new THREE.Vector3(), _zsL = new THREE.Vector3(), _zsB = new THREE.Vector3(), _zsQ = new THREE.Quaternion(), _zsUp = new THREE.Vector3(0, 1, 0);
 function skStAlign(bone, child, dir, k) { if (!bone || !child) return; bone.updateMatrixWorld(true); bone.getWorldPosition(_zsA); child.getWorldPosition(_zsB); _zsB.sub(_zsA); if (_zsB.lengthSq() < 1e-8) return; _zsB.normalize();
   _zsQ.setFromUnitVectors(_zsB, dir); _zsQ.slerp(_zkI.identity(), 1 - k); skCrWorld(bone, _zsQ); }
 function skStand(dt) { const P = player, S = P.sk, want = !!(SKST.on && S && S.gnd && P.skIdle && model && !selecting);
@@ -534,14 +539,15 @@ function skStand(dt) { const P = player, S = P.sk, want = !!(SKST.on && S && S.g
   const b = skCrBones(); if (!b) return; model.updateMatrixWorld(true);
   const U = _zkU.copy(_zsUp); if (typeof RIDE !== 'undefined' && RIDE.tq) U.applyQuaternion(RIDE.tq);   /* her ground's up */
   if (SKST.root !== model) { SKST.root = model; SKST.head = null; model.traverse(o => { if (!SKST.head && o.isBone && /Head$/.test(o.name)) SKST.head = o; }); } const head = SKST.head, toes = { Left: b.LeftToeBase, Right: b.RightToeBase };
-  /* 1. the trunk on her up: the pelvis (hips -> chest), then the chest, then the neck */
-  skStAlign(b.Hips, b.Spine2, U, k); skStAlign(b.Spine2, b.Neck, U, k); if (head) skStAlign(b.Neck, head, U, k);
+  /* 1. the trunk on her up: the pelvis (hips -> chest; SKATER: leaned SKST.lean forward), then the chest, then the neck */
+  const sk8 = SKST.legs === 'SKATER'; if (sk8) { b.RightUpLeg.getWorldPosition(_zkA); b.LeftUpLeg.getWorldPosition(_zkB); _zkR.copy(_zkA).sub(_zkB); _zkR.addScaledVector(U, -_zkR.dot(U)).normalize(); _zkF.crossVectors(U, _zkR).normalize(); }
+  const lean = sk8 ? SKST.lean * Math.PI / 180 : 0; skStAlign(b.Hips, b.Spine2, lean ? _zsL.copy(U).multiplyScalar(Math.cos(lean)).addScaledVector(_zkF, Math.sin(lean)) : U, k); skStAlign(b.Spine2, b.Neck, U, k); if (head) skStAlign(b.Neck, head, U, k);
   /* her frame from the (now upright) pelvis: R across the hips, F = U x R */
   b.RightUpLeg.getWorldPosition(_zkA); b.LeftUpLeg.getWorldPosition(_zkB); _zkR.copy(_zkA).sub(_zkB); _zkR.addScaledVector(U, -_zkR.dot(U)).normalize(); _zkF.crossVectors(U, _zkR).normalize();
   /* 2. no twist: the shoulder line turned onto the hips' (about her up, at the chest) */
   if (b.RightArm && b.LeftArm) { b.RightArm.getWorldPosition(_zkA); b.LeftArm.getWorldPosition(_zkB); _zkA.sub(_zkB); _zkA.addScaledVector(U, -_zkA.dot(U)); if (_zkA.lengthSq() > 1e-6) { _zkA.normalize(); const tw = Math.atan2(_zkT.crossVectors(_zkA, _zkR).dot(U), _zkA.dot(_zkR)); skCrTurn(b.Spine2, U, tw * 57.2958 * k); } }
   /* 3. legs straight under her hips, feet flat (toes on her front) */
-  for (const s of ['Left', 'Right']) { const sd = s === 'Right' ? 1 : -1; skCrAim(b[s + 'UpLeg'], b[s + 'Leg'], .02, -1, .05 * sd, k); skCrAim(b[s + 'Leg'], b[s + 'Foot'], -.02, -1, .02 * sd, k); if (toes[s]) skCrAim(b[s + 'Foot'], toes[s], .97, -.22, .06 * sd, k); }
+  const kt = sk8 ? Math.tan(SKST.knee * Math.PI / 360) : .02; for (const s of ['Left', 'Right']) { const sd = s === 'Right' ? 1 : -1, st = sk8 ? (s === 'Left' ? 1 : -1) * SKST.stag : 0; skCrAim(b[s + 'UpLeg'], b[s + 'Leg'], kt + st, -1, .05 * sd, k); skCrAim(b[s + 'Leg'], b[s + 'Foot'], -kt + st, -1, .02 * sd, k); if (toes[s]) skCrAim(b[s + 'Foot'], toes[s], .97, -.22, .06 * sd, k); }
   /* 4. arms hanging at her sides, elbows soft */
   for (const s of ['Left', 'Right']) { const sd = s === 'Right' ? 1 : -1; skCrAim(b[s + 'Arm'], b[s + 'ForeArm'], .03, -1, .2 * sd, k); skCrAim(b[s + 'ForeArm'], b[s + 'Hand'], .16, -1, .06 * sd, k); }
   /* 5. the pistol: its barrel forward-down from the hanging hand (the forearm line had it pointing at the floor, grip up) */
@@ -549,5 +555,7 @@ function skStand(dt) { const P = player, S = P.sk, want = !!(SKST.on && S && S.g
       _zsQ.setFromUnitVectors(_zkB, _zkT); _zsQ.slerp(_zkI.identity(), 1 - k); skCrWorld(b.RightHand, _zsQ); } }
   model.updateMatrixWorld(true); SKST.dbg.k = +k.toFixed(2); }
 setTimeout(() => { if (window.JAX && window.JAX.blades) window.JAX.blades.SKST = SKST; }, 60);
-arnLater(() => { if (typeof ARN === 'undefined' || !ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'BLADES IDLE STAND: ' + (SKST.on ? 'PLAIN (upright, no twist, legs straight, arms down, pistol forward-down)' : 'OFF (the clip as it is)'); l();
-  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SKST.on = !SKST.on; try { localStorage.setItem('jax.skstand', SKST.on ? 'PLAIN' : 'OFF'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
+arnLater(() => { if (typeof ARN === 'undefined' || !ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'BLADES IDLE STAND: ' + (SKST.on ? 'PLAIN (upright, no twist, arms down, pistol forward-down; legs: below)' : 'OFF (the clip as it is)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SKST.on = !SKST.on; try { localStorage.setItem('jax.skstand', SKST.on ? 'PLAIN' : 'OFF'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b);
+  const b2 = document.createElement('button'), l2 = () => b2.textContent = 'BLADES STAND LEGS: ' + (SKST.legs === 'SKATER' ? 'SKATER (knees ' + SKST.knee + ' deg, hips leaned ' + SKST.lean + ', feet staggered)' : 'STRAIGHT (1695)'); l2();
+  b2.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SKST.legs = SKST.legs === 'SKATER' ? 'STRAIGHT' : 'SKATER'; try { localStorage.setItem('jax.skstlegs', SKST.legs); } catch (er) {} l2(); }); perfRow('PLAYER & MOVES', b2); }, 0);
