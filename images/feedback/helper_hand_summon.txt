@@ -1,0 +1,7 @@
+HELPER HAND SUMMON (Colin: "she should hold out her free hand ... that's where the robot transforms itself and then flies away from ... same thing in reverse").
+Rows, top to bottom: CYAN summon / dismiss, HAVOC summon / dismiss, MAMMOTH summon / dismiss. Rear-left 3/4 view, sequence slowed for the frames.
+SUMMON: free hand comes up (palm up, in front of the chest) -> he blinks in folded ON the palm -> unfolds in 3 clicked stages pinned to the palm -> hand drops, he lifts off to his follow spot.
+DISMISS: hand comes up, he flies to it -> folds in 3 clicked stages at the palm -> tiny cyan/pink spark blink-out (no balls/discs) -> hand drops.
+Free hand = not the gun hand (handBone's side), else the LEFT. Upper-body IK layer only (legs + gun arm keep their clips). On a bike / the jet: no arm, a palm point in front of her.
+CLEARANCE (forearm/hand vs her torso vertices, minus limb radius): Cyan +0.093 m, Havoc +0.105 m, Mammoth +0.12 m.
+Perf switch: HELPER SUMMON  HAND (default) / OLD.
