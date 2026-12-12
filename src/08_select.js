@@ -2236,6 +2236,8 @@ setInterval(psecSweep, PSEC.every);
   el.addEventListener('pointercancel', () => clearTimeout(hold));
   { const b = document.createElement('button'), on = () => { try { return localStorage.getItem('jax.ldpunch') !== '0'; } catch (e) { return true; } }, l = () => b.textContent = 'LOAD ART PUNCH: ' + (on() ? 'ON (+sat, deeper darks)' : 'OFF (original)'); l(); /* (1772) the boot art's baked punch (index.html loadArt) */
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { localStorage.setItem('jax.ldpunch', on() ? '0' : '1'); } catch (er) {} l(); setTimeout(() => location.reload(), 150); }); perfRow('TITLE', b); }
+  { const b = document.createElement('button'), on = () => { try { return localStorage.getItem('jax.ldfocus') !== '0'; } catch (e) { return true; } }, l = () => b.textContent = 'LOAD FOCUS: ' + (on() ? 'ON (dark pool under the emblem)' : 'OFF'); l();
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { localStorage.setItem('jax.ldfocus', on() ? '0' : '1'); } catch (er) {} l(); setTimeout(() => location.reload(), 150); }); perfRow('TITLE', b); }
   setInterval(draw, 500); draw(); if (window.JAX) JAX.tdbg = { open: openPanel, fold: setFold }; }
 // FPS ON HUD: a tiny FPS / worst-ms chip under the BUILD tag while playing (perfTick feeds it every .5 s), toggled in PERFORMANCE (jax.fpschip)
 const FPSC = { on: (() => { try { return localStorage.getItem('jax.fpschip') !== '0'; } catch (e) { return true; } })(), el: document.createElement('div') };

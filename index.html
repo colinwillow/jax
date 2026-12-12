@@ -1001,7 +1001,16 @@ window.loadArt = function (L) { var on = true; try { on = localStorage.getItem('
          safe area + 3vh, 2vh landscape) -- the emblem stays on her palm; HIGH = everything moves with the emblem (1054). Perf LOOK (jax.lparts) */
       var drop = .6; try { var dv = localStorage.getItem('jax.ldrop'); if (dv !== null && isFinite(+dv)) drop = Math.max(0, Math.min(1, +dv)); else if (localStorage.getItem('jax.lparts') === 'HIGH') drop = 0; } catch (e) {} /* (1239, his: 'a little too low') the share of the full drop: default 60 % */ if (box.__emb && box.__emb.lowerDy) { var sb = 0; try { var pr = L.__sp || (L.__sp = (function () { var d = document.createElement('div'); d.style.cssText = 'position:absolute;left:0;bottom:0;width:1px;height:env(safe-area-inset-bottom);pointer-events:none;visibility:hidden'; L.appendChild(d); return d; })()); sb = pr.offsetHeight || 0; } catch (e) {}
         var wantBot = H - sb - H * (wide ? .02 : .03) - 4, cb = box.__emb.lowerBot(); var full = wantBot - cb; box.__emb.lowerDy(full < 0 ? full : full * drop); } } } /* the parts' drawn bottom onto the old bottom line (never under the home indicator; HIGH only lifts if it would overflow) */
-  fit(); addEventListener('resize', fit); setTimeout(fit, 0); };
+  /* (Colin, Dec 12, on the boot frame before the art loads: "I love how the design glows on that dark background... a radial gradient that darkens it around the
+     triangle-circle design with a really large falloff, so it's the focal point and the glow reads") LOAD FOCUS: a dark radial pool under the emblem, centred on
+     its ring, fading out wide. Perf TITLE: LOAD FOCUS ON / OFF (jax.ldfocus) */
+  var FOC = true; try { FOC = localStorage.getItem('jax.ldfocus') !== '0'; } catch (e) {}
+  var foc = null; if (FOC) { foc = document.createElement('div'); foc.className = 'lfocus'; foc.style.cssText = 'position:absolute;inset:0;z-index:1;pointer-events:none'; L.appendChild(foc); }
+  function focFit() { if (!foc) return; var bx = L.querySelector('#emb'); if (!bx) return; var r = bx.getBoundingClientRect(), lr = L.getBoundingClientRect(), w = r.width || 300,
+      cx = r.left - lr.left + w / 2, cy = r.top - lr.top + w * .175;
+    foc.style.background = 'radial-gradient(circle at ' + cx.toFixed(0) + 'px ' + cy.toFixed(0) + 'px, rgba(6,4,14,.86) 0px, rgba(6,4,14,.8) ' + (w * .32).toFixed(0) + 'px, rgba(6,4,14,.5) ' + (w * .7).toFixed(0) + 'px, rgba(6,4,14,.18) ' + (w * 1.25).toFixed(0) + 'px, rgba(6,4,14,0) ' + (w * 1.9).toFixed(0) + 'px)'; }
+  var fit0 = fit; fit = function () { fit0(); focFit(); };
+  fit(); addEventListener('resize', fit); setTimeout(fit, 0); setTimeout(focFit, 120); };
 /* (1602, his: "SANDBOXES / DEV PLACES always play Cyan for a while, then Havoc") a boot that goes STRAIGHT INTO PLAY (?go=1: a sandbox / DEV PLACE, autoGo) is a
    fresh page: its first loader was this boot loader with the title art (her palm -- Cyan), then the play loader's card. Now that boot loader is the SAVED HERO's
    card from the first frame (the key the select screen saves, jax.char; a variant -> its hero's card, as 10 plCardId); the title art only when the boot goes to the title */
