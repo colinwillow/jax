@@ -792,24 +792,8 @@ function arnStadium(G) { const c = ARN.c, ax = ARN.ax, az = ARN.az, r = ARN.rc, 
         void main() { vec3 v = normalize(cameraPosition - vW); float fr = pow(1. - abs(dot(v, normalize(vN))), 2.); float scan = .5 + .5 * sin(vW.y * 3. - uT * 1.4);
           gl_FragColor = vec4(vec3(.35, .85, 1.1) * (.35 + .4 * fr) + vec3(1., .3, .8) * .05 * scan, .05 + .2 * fr + .02 * scan); }` }));
     m.renderOrder = 5; add(m, 10); }
-  // TIERS: stepped dark blocks rising behind the lattice on all four sides (the panels' own geometry + material program)
-  const tiers = [], seats = [];
-  for (let i = 0; i < 8; i++) { const y = y0 - 1 + i * 2.1, d = T + 4 + i * 2.5, h = 1.1, col = ARNSTAD.glass ? (i % 2 ? 0x55506e : 0x47435c) : i % 2 ? 0x2d2a37 : 0x25232e;
-    for (const s of [-1, 1]) { tiers.push([c.x, y, c.z + s * (az + d), 0, 0, 0, 2 * (ax + d), h, 2.4, col]); tiers.push([c.x + s * (ax + ARN.gd * 0 + d), y, c.z, 0, 0, 0, 2.4, h, 2 * (az + d), col]);
-      for (let x = -ax - d + 1; x < ax + d - 1; x += .95) seats.push([c.x + x, y + h / 2, c.z + s * (az + d) - s * .3, s, i]);   /* the long sides */
-      for (let z = -az - d + 1; z < az + d - 1; z += .95) seats.push([c.x + s * (ax + d) - s * .3, y + h / 2, c.z + z, s * 2, i]); } }   /* the ends */
-  add(arnInst(cbox(1, 1, 1, .05), arnPatch(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .6, metalness: .35 })), tiers), 12 * tiers.length); ARN.draws--; ARN.tris -= 12 * tiers.length;   /* (arnInst counted it) */
-  // CROWD: one instanced silhouette (body + head), team tint by side, a phone light blinking on some, a small cheer bob
-  { const body = new THREE.BoxGeometry(.5, .75, .3).translate(0, .38, 0), head = new THREE.BoxGeometry(.3, .3, .3).translate(0, .95, 0), g = mergeGeometries([body.toNonIndexed(), head.toNonIndexed()]); body.dispose(); head.dispose();
-    const n = seats.length, im = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({ uniforms: { uT: U },
-      vertexShader: `attribute vec2 aS; uniform float uT; varying float vS, vY, vL; void main() { vS = aS.x; vY = position.y; float b = max(0., sin(uT * (2. + fract(aS.x * 7.) * 2.) + aS.x * 40.)) * .12 * step(.6, fract(aS.x * 13.));
-          vec4 w = modelMatrix * instanceMatrix * vec4(position + vec3(0., b, 0.), 1.); vL = step(.86, fract(aS.x * 31.)) * step(.5, fract(uT * .7 + aS.x * 9.)); gl_Position = projectionMatrix * viewMatrix * w; }`,
-      fragmentShader: `varying float vS, vY, vL; void main() { vec3 team = vS < .5 ? vec3(.05, .42, .55) : vec3(.6, .08, .36); vec3 c = mix(vec3(.04, .035, .06), team * .55, .35 + .3 * fract(vS * 17.));
-          c += vec3(1., .95, .85) * vL * step(.9, vY) * 2.2; gl_FragColor = vec4(c, 1.); }`, toneMapped: false }), n);
-    const sd = new Float32Array(n * 2), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S1 = new THREE.Vector3(1, 1, 1);
-    seats.forEach(([x, y, z, side], i) => { const ry = side === 1 ? Math.PI : side === -1 ? 0 : side === 2 ? -Math.PI / 2 : Math.PI / 2; Q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry);
-      im.setMatrixAt(i, M.compose(V.set(x + (Math.random() - .5) * .2, y, z), Q, S1.set(1, .85 + Math.random() * .3, 1))); sd[i * 2] = (x - c.x > 0 ? .75 : .25) * 0 + (Math.random() * .98 + .01) * (1) ; sd[i * 2 + 1] = 0; if (x - c.x < 0) sd[i * 2] = sd[i * 2] * .49; else sd[i * 2] = .51 + sd[i * 2] * .49; });
-    g.setAttribute('aS', new THREE.InstancedBufferAttribute(sd, 2)); add(im, 24 * n); }
+  // (1744, Colin: "this weird low-poly box crowd behind the lattice ... get rid of that") the TIERS + the CROWD are gone (not built: no draws, no buffers) --
+  // the view through the glass goes straight out to the masts, beams, rings, the robot head, the skyline bands and the ships.
   // MASTS + their light heads + BEAMS (beams: one additive mesh), the heads into the glow mesh below
   const glow = [], masts = [], beams = [];
   for (const sx of [-.55, .55]) for (const sz of [-1, 1]) { const px = c.x + sx * ax * 2, pz = c.z + sz * (az + 30), top = 46;
