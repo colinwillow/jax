@@ -150,3 +150,8 @@ a hold-to-turn interaction on the right stick (angle accumulated, a ratchet clic
 - It only renders from the disc's own onBeforeRender: gate open, disc drawn, camera on the hall side. The disc is front-side only, so from behind or the side it's just the ring.
 - Cost: +3 draws into the target while it's open and on screen (0 otherwise), about +5 programs (pre-compiled at build), ~0.1 ms CPU per frame. The target is allocated once and only resized if the aspect changes.
 - Switch: CONSTRUCT GATE LOOK HOLE / OLD (reloads).
+
+## Arrival: GATE DROP SHORT (Colin, Dec 12)
+- SHORT (default, new key jax.conDrop2): through the membrane she's LIFTED. She rises 1.6 m, drifts 1.5 m on through the ring, bobs, and leans in her air pose; no walking, no input, for the whole dissolve. In the place (Hazard City / ball arena) she appears 6.5 m over the arrival spot (moved to a clear spot if blocked), with the camera arriving up there with her. She hangs 1.4 s, sinking a touch, while the build-up starts, then drops and lands in the hero crouch (her drop height is raised past the 8 m threshold and her landing speed capped at -14 m/s so a short drop still reads as the superhero landing).
+- HIGH = the 72 m skydive out of a portal over Hazard City. GROUND = the old walk-in arrival.
+- The CUBE ARENA loads its own page, so it keeps its own arrival.
