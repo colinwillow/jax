@@ -22,6 +22,7 @@ for (const v of views) {
   const info = await page.evaluate(v => { const J = window.JAX, C = J.construct.CON, P = J.player, c = C.c, cam = J.camera;
     // views: eye = her at the arrival spot looking at the centre; side = the centrepiece from 9 m at 1.6 m; cube = her walked into the nearest floating cube
     if (v === 'eye') { P.pos.set(c.x, 0, c.z + 22 * C.s); P.yaw = Math.PI; }
+    if (v === 'wall') { C.camOv = [14.5, 2.2, -14.6, 24.6, 3.6, -24.9, 62]; }
     if (v === 'wide') { C.camOv = [26, 13, 24, 0, 3, -6, 70]; }
     if (v === 'sigil') { C.camOv = [15, 1.6, 4, 0, 1.4, 0, 55]; } if (v === 'sigil2') { C.camOv = [6, 2.4, 13, 0, 1.2, 0, 60]; } if (v === 'eye' || v === 'side' || v === 'cube') C.camOv = null;
     if (v === 'side') { P.pos.set(c.x + 9, 0, c.z + 1); P.yaw = -Math.PI / 2; }
@@ -30,5 +31,5 @@ for (const v of views) {
   if (v === 'cube') await page.waitForFunction(() => window.__ang && window.__ang.length >= 9, null, { timeout: 60000 }); else await page.waitForTimeout(2500);
   const f = path.join(out, `con_${tag}_${v}.png`); await page.screenshot({ path: f }); res.push({ v, f, info, ang: await page.evaluate(() => window.JAX.construct.cubeAng ? window.JAX.construct.cubeAng() : null), curve: await page.evaluate(() => window.__ang || null) });
   if (v === 'cube') { await page.evaluate(() => { window.JAX.dt = 1 / 60; }); await page.waitForTimeout(3000); await page.evaluate(() => { window.JAX.dt = 0; }); const f2 = path.join(out, `con_${tag}_cube_after.png`); await page.screenshot({ path: f2 }); res.push({ v: 'cube+0.9s', f: f2, ang: await page.evaluate(() => window.JAX.construct.cubeAng ? window.JAX.construct.cubeAng() : null) }); await page.evaluate(() => { window.JAX.construct.CON.camOv = null; }); } }
-console.log(JSON.stringify({ res, stat: await page.evaluate(() => { try { return window.JAX.construct.stat(); } catch (e) { return String(e); } }), programs: await page.evaluate(() => window.JAX.renderer.info.programs.length) }));
+console.log(JSON.stringify({ tex: await page.evaluate(() => { const R = window.JAX.renderer; return R.info.memory; }), res, stat: await page.evaluate(() => { try { return window.JAX.construct.stat(); } catch (e) { return String(e); } }), programs: await page.evaluate(() => window.JAX.renderer.info.programs.length) }));
 await browser.close(); srv.kill();
