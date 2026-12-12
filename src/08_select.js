@@ -285,6 +285,7 @@ function animate(dt, moveLocal, speed01) {
     if (!over) { const st = (lo.calm || 0) + (lo.idle || 0); lo.calm = lo.idle = 0; lo[pk] = (lo[pk] || 0) + st; }
   }
   P.posed = !!pk; P.posedRpg = pk === 'pose_rpg';
+  P.skIdle = skIdle; /* (05z SKST: the plain-stand pass) */
   P.holdUp = holdUp && !skIdle; /* (1667) the skate idle: the gun down at her side, no arm IK raising it */
   // smooth each layer's weights, then normalise each to one (a zero sum would show the bind pose)
   // BLENDS (his, build 54: "none of the animations are blending... every animation should blend the end of its sequence into the next"):

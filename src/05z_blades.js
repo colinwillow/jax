@@ -521,3 +521,33 @@ function skTstop(dt) { const P = player, S = P.sk, B = BLADES, sp = S ? Math.hyp
 setTimeout(() => { if (window.JAX && window.JAX.blades) window.JAX.blades.SKTS = SKTS; }, 60);
 arnLater(() => { if (typeof ARN === 'undefined' || !ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'BLADES BRAKE POSE: ' + (BLADES.tstop ? 'T-STOP (weight on the left, right skate dragged sideways)' : 'OFF'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BLADES.tstop = !BLADES.tstop; try { localStorage.setItem('jax.sktstop', BLADES.tstop ? 'T-STOP' : 'OFF'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
+/* (1694, Colin on the skate idle frames: "if this is an idle, why are her arms forward ... the gun is upside down ... her weight is shifted as though she's sitting or
+   leaning against a wall, even though she's just standing") THE PLAIN STAND: the last word on her body at rest on skates (08 P.skIdle), whatever clip is under it.
+   Trunk vertical (hips -> chest, chest -> neck, neck -> head on her up), the shoulders square to the hips (no twist), legs straight under her hips, feet flat,
+   arms hanging at her sides, and the pistol's barrel forward-down (not down the forearm, grip up). In .2 s / out .12 s. Perf BLADES IDLE STAND: PLAIN / OFF */
+var SKST = { on: (() => { try { return localStorage.getItem('jax.skstand') !== 'OFF'; } catch (e) { return true; } })(), k: 0, in: .2, out: .12, gun: [.8, -.6], dbg: {} };
+const _zsA = new THREE.Vector3(), _zsB = new THREE.Vector3(), _zsQ = new THREE.Quaternion(), _zsUp = new THREE.Vector3(0, 1, 0);
+function skStAlign(bone, child, dir, k) { if (!bone || !child) return; bone.updateMatrixWorld(true); bone.getWorldPosition(_zsA); child.getWorldPosition(_zsB); _zsB.sub(_zsA); if (_zsB.lengthSq() < 1e-8) return; _zsB.normalize();
+  _zsQ.setFromUnitVectors(_zsB, dir); _zsQ.slerp(_zkI.identity(), 1 - k); skCrWorld(bone, _zsQ); }
+function skStand(dt) { const P = player, S = P.sk, want = !!(SKST.on && S && S.gnd && P.skIdle && model && !selecting);
+  SKST.k = want ? Math.min(1, SKST.k + dt / SKST.in) : Math.max(0, SKST.k - dt / SKST.out); const k = SKST.k * SKST.k * (3 - 2 * SKST.k); if (k < .005 || !model || !S) return;
+  const b = skCrBones(); if (!b) return; model.updateMatrixWorld(true);
+  const U = _zkU.copy(_zsUp); if (typeof RIDE !== 'undefined' && RIDE.tq) U.applyQuaternion(RIDE.tq);   /* her ground's up */
+  if (SKST.root !== model) { SKST.root = model; SKST.head = null; model.traverse(o => { if (!SKST.head && o.isBone && /Head$/.test(o.name)) SKST.head = o; }); } const head = SKST.head, toes = { Left: b.LeftToeBase, Right: b.RightToeBase };
+  /* 1. the trunk on her up: the pelvis (hips -> chest), then the chest, then the neck */
+  skStAlign(b.Hips, b.Spine2, U, k); skStAlign(b.Spine2, b.Neck, U, k); if (head) skStAlign(b.Neck, head, U, k);
+  /* her frame from the (now upright) pelvis: R across the hips, F = U x R */
+  b.RightUpLeg.getWorldPosition(_zkA); b.LeftUpLeg.getWorldPosition(_zkB); _zkR.copy(_zkA).sub(_zkB); _zkR.addScaledVector(U, -_zkR.dot(U)).normalize(); _zkF.crossVectors(U, _zkR).normalize();
+  /* 2. no twist: the shoulder line turned onto the hips' (about her up, at the chest) */
+  if (b.RightArm && b.LeftArm) { b.RightArm.getWorldPosition(_zkA); b.LeftArm.getWorldPosition(_zkB); _zkA.sub(_zkB); _zkA.addScaledVector(U, -_zkA.dot(U)); if (_zkA.lengthSq() > 1e-6) { _zkA.normalize(); const tw = Math.atan2(_zkT.crossVectors(_zkA, _zkR).dot(U), _zkA.dot(_zkR)); skCrTurn(b.Spine2, U, tw * 57.2958 * k); } }
+  /* 3. legs straight under her hips, feet flat (toes on her front) */
+  for (const s of ['Left', 'Right']) { const sd = s === 'Right' ? 1 : -1; skCrAim(b[s + 'UpLeg'], b[s + 'Leg'], .02, -1, .05 * sd, k); skCrAim(b[s + 'Leg'], b[s + 'Foot'], -.02, -1, .02 * sd, k); if (toes[s]) skCrAim(b[s + 'Foot'], toes[s], .97, -.22, .06 * sd, k); }
+  /* 4. arms hanging at her sides, elbows soft */
+  for (const s of ['Left', 'Right']) { const sd = s === 'Right' ? 1 : -1; skCrAim(b[s + 'Arm'], b[s + 'ForeArm'], .03, -1, .2 * sd, k); skCrAim(b[s + 'ForeArm'], b[s + 'Hand'], .16, -1, .06 * sd, k); }
+  /* 5. the pistol: its barrel forward-down from the hanging hand (the forearm line had it pointing at the floor, grip up) */
+  if (b.RightHand && typeof gripPis === 'function' && gripPis() && typeof gripBarrel === 'function') { b.RightHand.updateMatrixWorld(true); if (gripBarrel('Right', _zkB)) { _zkB.normalize(); _zkT.copy(_zkF).multiplyScalar(SKST.gun[0]).addScaledVector(U, SKST.gun[1]).normalize();
+      _zsQ.setFromUnitVectors(_zkB, _zkT); _zsQ.slerp(_zkI.identity(), 1 - k); skCrWorld(b.RightHand, _zsQ); } }
+  model.updateMatrixWorld(true); SKST.dbg.k = +k.toFixed(2); }
+setTimeout(() => { if (window.JAX && window.JAX.blades) window.JAX.blades.SKST = SKST; }, 60);
+arnLater(() => { if (typeof ARN === 'undefined' || !ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'BLADES IDLE STAND: ' + (SKST.on ? 'PLAIN (upright, no twist, legs straight, arms down, pistol forward-down)' : 'OFF (the clip as it is)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SKST.on = !SKST.on; try { localStorage.setItem('jax.skstand', SKST.on ? 'PLAIN' : 'OFF'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
