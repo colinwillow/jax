@@ -520,7 +520,7 @@ function danceAttach(rec) { danceSrc().then(D => { if (!D || !rec.restLocal || r
 const GUNUP = { on: (() => { try { return localStorage.getItem('jax.gunup') !== 'CLIP'; } catch (e) { return true; } })(), pose: (() => { try { return localStorage.getItem('jax.gunpose') || 'UP'; } catch (e) { return 'UP'; } })(),
   /* (Colin on 1772: 'too much up in the air ... the UPPER ARM sits about 45 deg slightly DOWN and out from the shoulder; the FOREARM points up at a natural angle -- 007's classic gun-up')
      UP = that; HIGH = 1772's tall arm. Directions in model space at rest (x = out on her gun side, y = up, z = forward) */
-  P: { UP: { arm: [.7, -.62, .36], fore: [-.28, .9, .34], bar: [-.06, .97, .22] }, HIGH: { arm: [.62, .55, .3], fore: [-.12, .97, .18], bar: [.12, .96, .22] } } };
+  P: { UP: { arm: [.78, -.48, .42], fore: [.22, .9, .38], bar: [.16, .95, .26] },   /* (1788: 1787's forearm leaned IN: the gun beside her face, -11 cm into the head ball on most heroes; now a touch outward + forward) */ HIGH: { arm: [.62, .55, .3], fore: [-.12, .97, .18], bar: [.12, .96, .22] } } };
 /* (1787, Colin: 'they turn their shoulder and the whole arm rotates to an unnatural rotation') the pose is SOLVED ONCE, on her REST pose, in her CHEST's frame -- the upper arm,
    forearm and hand turned from rest onto the pose's directions (the smallest turn from rest: a natural roll, no per-key re-aim from the clip's arm, which flipped the twist) --
    so the forearm + hand are constant locals and the upper arm is constant relative to the chest; each key only carries it through the clip's own shoulder (clavicle) bone */
