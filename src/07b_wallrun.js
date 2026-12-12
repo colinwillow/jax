@@ -879,9 +879,9 @@ for (const [key, K] of Object.entries(DG2.K)) { const geo = new THREE.PlaneGeome
   K.S = { m, al, fr, U, list: [] };
   new THREE.TextureLoader().load(K.url + '?v=' + BUILD, t => { t.colorSpace = THREE.SRGBColorSpace; U.uMap.value = t; m.visible = true; }, undefined, () => {}); }
 // one card: key 'dash' | 'kick' | 'flip', d = her motion (local, horizontal; null = her facing), follow = ride her while that test holds
-function dg2Start(key, P, d, follow, pr = null) { const K = DG2.K[key], S = K && K.S; if (!S) return; if (S.list.length >= DG2.n) S.list.shift();
+function dg2Start(key, P, d, follow, pr = null, hb = null) { const K = DG2.K[key], S = K && K.S; if (!S) return; if (S.list.length >= DG2.n) S.list.shift();
   const dd = d && d.lengthSq() > 1e-4 ? d.clone().setY(0).normalize() : new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw));
-  S.list.push({ t: 0, d: dd, p: P.pos.clone(), follow, sc: pr ? pr.sc : 1, sy: pr ? pr.sy : 1, ds: pr ? pr.ds : 1, k: pr ? pr.k : 1 }); }
+  S.list.push({ t: 0, d: dd, p: P.pos.clone(), follow, hb, sc: pr ? pr.sc : 1, sy: pr ? pr.sy : 1, ds: pr ? pr.ds : 1, k: pr ? pr.k : 1 }); }
 function dg2Tick(dt) { const P = player; _d2C.setFromMatrixColumn(camera.matrixWorld, 0); const camR = _d2C.clone();
   for (const [key, K] of Object.entries(DG2.K)) { const S = K.S; if (!S) continue; let n = 0;
     for (let i = 0; i < S.list.length; i++) { const c = S.list[i]; c.t += dt; const u = c.t / (K.dur * c.ds); if (u >= 1) { S.list.splice(i--, 1); continue; }
@@ -890,12 +890,17 @@ function dg2Tick(dt) { const P = player; _d2C.setFromMatrixColumn(camera.matrixW
       /* upright; along the motion (dash / kick: cell +x = her travel; flip: cell +x = her trailing side, -travel), swung toward the screen by DG2.swing so a
          motion straight at / away from the camera is never edge-on (the sign keeps which way it streams) */
       if (key === 'flip') d.negate(); { const s = Math.sign(d.dot(camR)) || 1; d.addScaledVector(camR, s * DG2.swing).addScaledVector(up, -d.dot(up)).normalize(); } _d2V.copy(up);
-      if (key === 'flip') base.addScaledVector(up, K.hip); else base.addScaledVector(d, (key === 'dash' ? -K.w * K.head : -K.back * K.w) * c.sc);
+      if (c.hb) { c.hb.getWorldPosition(base); if (c.follow) c.hp = (c.hp || new THREE.Vector3()).copy(base); else if (c.hp) base.copy(c.hp); } /* (skates) centred on her HIPS bone (live while it follows), never sat on a floor */ else if (key === 'flip') base.addScaledVector(up, K.hip); else base.addScaledVector(d, (key === 'dash' ? -K.w * K.head : -K.back * K.w) * c.sc);
       _d2M.makeBasis(d.multiplyScalar(K.w * c.sc), _d2V.multiplyScalar(K.h * c.sc * c.sy), up.clone()).setPosition(base); S.m.setMatrixAt(n, _d2M);
       S.al.array[n] = Math.min(1, u * 12) * c.k; S.fr.array[n] = Math.min(15, Math.floor(u * 16)); n++; }
     S.m.count = n; if (n) { S.m.instanceMatrix.needsUpdate = true; S.al.needsUpdate = S.fr.needsUpdate = true; } } }
+/* (Colin, 1751: on skates a jump + a LEFT swipe flips her in the air, but the ground roll's sprites played -- the kick-up's bottom cut off mid-air) THE SKATE AIR
+   DODGE: only the FLIP crescent (his air sheet, dodge2_flip: centred, bot 0), centred on her hips bone and riding her while the dodge spins (follow); never the
+   floor kick-up card in the air (the dodge fired in the hop's own frame, while P.grounded still read last frame's 'on the ground') */
+function dg2SkateAir(d, follow) { if (DG2.mode === 'OLD') return false; const P = player; let hb = null; if (model) model.traverse(o => { if (!hb && o.isBone && /Hips$/.test(o.name)) hb = o; }); dg2Start('flip', P, d, follow, null, hb); P.dgT = 0; return true; }
 // the new set for a dodge: true = handled (the old one stays off)
 function dg2Dodge(kind, d) { if (DG2.mode === 'OLD') return false; const P = player, R = DG2.roll[DG2.mode] || DG2.roll.NEW;
+  if (P.sk && kind !== 'slide' && (!P.sk.gnd || !P.grounded || P.vel.y > 1.5 || input.jump)) return dg2SkateAir(d, () => !(P.sk && P.sk.gnd) || P.rollT > 0 || !!P.aflip);   /* (1752) on skates, leaving the ground / airborne: the AIR set (a swipe in the jump's own frame took the on-foot ROLL: its floor cards under her rising feet) */
   if (kind === 'roll') { dg2Start('dash', P, d, () => P.rollT > 0, R.dash); if (P.grounded) dg2Start('kick', P, d, null, R.kick); }
   else if (kind === 'slide') dg2Start('kick', P, d, () => P.slideT > 0);   /* the skid: under her feet while she slides */
   else if (kind === 'flip' || (kind === 'air' && DGM.where === 'AIR')) { dg2Start('flip', P, d, () => !!P.aflip); if (kind === 'flip' && P.grounded) dg2Start('kick', P, d, null); }

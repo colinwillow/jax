@@ -98,7 +98,7 @@ function bladeStep(P, dt, wish0) { if (!bladesOn() || P !== player) { if (P.sk) 
   if (rollNow) { const d = _zbT.set(0, 0, 0); S.djLoop = false; if (rDir.lengthSq() > 0) d.copy(camR).multiplyScalar(rDir.x).addScaledVector(camF, rDir.y); d.y = 0; if (d.lengthSq() < 1e-4) d.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)); d.normalize();
     v.addScaledVector(d, B.dodgeV); v.y = Math.max(v.y, B.dodgeUp); S.djT = B.dodgeDur; S.djRate = B.dodgeDur; S.dodgeN = (S.dodgeN || 0) + 1;
     const F = _zbF.set(0, 0, 1).applyQuaternion(S.bq), R = _zbR.set(-1, 0, 0).applyQuaternion(S.bq), f = d.dot(F), r = d.dot(R); S.djAx = (S.djAx || new THREE.Vector3()).set(f, 0, r).normalize(); if (S.djAx.lengthSq() < .5) S.djAx.set(1, 0, 0);
-    input.roll = false; input.rollQ = 0; try { dodgeFx('flip', d.clone()); } catch (e) {} }
+    input.roll = false; input.rollQ = 0; try { if (!(typeof dg2SkateAir === 'function' && dg2SkateAir(d.clone(), () => !S.gnd && S.djT > 0))) dodgeFx('flip', d.clone()); } catch (e) {} }   /* (1752) the AIR set: centred on her hips, no floor kick */
   if (S.gnd) { S.dj = false; S.djLoop = false; S.djPh = null; } else if (P.jumps >= 2 && !S.dj) { S.dj = true; v.y = Math.max(v.y, B.djV); S.djT = B.djDur; S.djRate = B.djDur; S.djLoop = true; S.djPh = null; S.bqG = S.bqG && !S.bq;
     const F = _zbF.set(0, 0, 1), R = _zbR.set(-1, 0, 0); if (S.bq) { F.applyQuaternion(S.bq); R.applyQuaternion(S.bq); } const f = _zbStk.dot(F), r = _zbStk.dot(R);
     S.djAx = (S.djAx || new THREE.Vector3()); if (Math.hypot(f, r) < .2) S.djAx.set(1, 0, 0); else S.djAx.set(f, 0, r).normalize(); }   /* (local: +X = nose down = a front flip; +Z = a side roll) */
