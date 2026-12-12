@@ -2697,6 +2697,43 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
   (function loop() { requestAnimationFrame(loop); try { draw(); } catch (e) {} })();
   setTimeout(() => { if (window.JAX) JAX.skbar = () => ({ on: el.classList.contains('on'), rect: (r => [r.left, r.top, r.right, r.bottom].map(Math.round))(el.getBoundingClientRect()), text: el.querySelector('.skt').textContent, skins: CHARS.map((c, i) => [i, c.id, hvarList(c.id).length]).filter(r => r[2] > 1), go: i => selShow(i) }); }, 0); }
 
+/* (1822, his after LOAD FOCUS: "do something similar on the start / selection screen -- the background behind the character dimmed, almost a spotlight on the character and
+   the front UI... help it pop") SELECT SPOTLIGHT: an IN-SCENE dark pool, not a screen overlay -- one big camera-facing quad 2 m BEHIND her (on the camera's ray through
+   her chest, so its centre is always on her), depth-tested: everything behind it (the set, the far city, the sky) is darkened, she + the plinth in front of it + the DOM UI
+   keep their brightness. The falloff is the loader's (rgba 6,4,14: .86 at her -> .8 at .32 w -> .5 at .7 w -> .18 at 1.25 w -> 0 at 1.9 w, w = the screen width) x a strength.
+   Plus a faint cool pool of light on the floor under her feet. Follows her / the framing every frame. Perf TITLE: SELECT SPOTLIGHT ON / OFF + its strength (jax.selspot / jax.selspotk) */
+const SELSPOT = { on: (() => { try { return localStorage.getItem('jax.selspot') !== 'OFF'; } catch (e) { return true; } })(), k: (() => { try { const v = +localStorage.getItem('jax.selspotk'); return v > 0 ? v : .8; } catch (e) { return .8; } })(), q: null, pool: null, box: new THREE.Box3(), bt: 0 };
+function selSpotBuild() { if (SELSPOT.q) return; const mat = new THREE.ShaderMaterial({ uniforms: { uK: { value: 1 }, uS: { value: 1 } }, transparent: true, depthWrite: false, depthTest: true, toneMapped: false,
+    vertexShader: 'varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform float uK; uniform float uS; varying vec2 vU;
+      void main() { float r = length(vU - .5) * uK; /* in screen widths from her */
+        float a = r < .32 ? mix(.86, .8, r / .32) : r < .7 ? mix(.8, .5, (r - .32) / .38) : r < 1.25 ? mix(.5, .18, (r - .7) / .55) : r < 1.9 ? mix(.18, 0., (r - 1.25) / .65) : 0.;
+        gl_FragColor = vec4(6. / 255., 4. / 255., 14. / 255., clamp(a * uS, 0., .95)); }` });
+  SELSPOT.q = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat); SELSPOT.q.renderOrder = 900; SELSPOT.q.frustumCulled = false; SELSPOT.q.name = 'selSpot';
+  const pm = new THREE.ShaderMaterial({ uniforms: { uS: { value: 1 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
+    vertexShader: 'varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform float uS; varying vec2 vU; void main() { float r = length(vU - .5) * 2.; float a = (1. - smoothstep(.15, 1., r)) * .16 * uS; gl_FragColor = vec4(vec3(.75, .95, 1.) * a, 1.); }' });
+  SELSPOT.pool = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), pm); SELSPOT.pool.rotation.x = -Math.PI / 2; SELSPOT.pool.renderOrder = 901; SELSPOT.pool.frustumCulled = false; SELSPOT.pool.name = 'selSpotPool'; }
+const _sSpC = new THREE.Vector3(), _sSpD = new THREE.Vector3(), _sSpF = new THREE.Vector3();
+function selSpotTick() { const want = SELSPOT.on && selecting && !!model && model.visible && model.parent === stage;
+  if (!want) { if (SELSPOT.q && SELSPOT.q.parent) { SELSPOT.q.parent.remove(SELSPOT.q); SELSPOT.pool.parent && SELSPOT.pool.parent.remove(SELSPOT.pool); } return; }
+  selSpotBuild(); if (SELSPOT.q.parent !== stage) { stage.add(SELSPOT.q); stage.add(SELSPOT.pool); }
+  const now = performance.now(); if (now - SELSPOT.bt > 400) { SELSPOT.bt = now; SELSPOT.box.setFromObject(model); } const B = SELSPOT.box; if (B.isEmpty()) return;
+  _sSpC.set((B.min.x + B.max.x) / 2, B.min.y + (B.max.y - B.min.y) * .55, (B.min.z + B.max.z) / 2); /* her chest */
+  camera.getWorldPosition(_sSpF); _sSpD.copy(_sSpC).sub(_sSpF); const dh = _sSpD.length(); _sSpD.normalize(); const d = dh + 2; /* 2 m behind her on the camera's ray through her */
+  SELSPOT.q.position.copy(_sSpF).addScaledVector(_sSpD, d); SELSPOT.q.quaternion.copy(camera.quaternion);
+  const fh = 2 * d * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2), fw = fh * camera.aspect, S = Math.max(fw, fh) * 4.2; SELSPOT.q.scale.set(S, S, 1); /* covers the frame wherever she stands */
+  SELSPOT.q.material.uniforms.uK.value = S / fw; SELSPOT.q.material.uniforms.uS.value = SELSPOT.k;
+  const pr = Math.max(.9, (B.max.x - B.min.x) * 1.6); SELSPOT.pool.position.set(_sSpC.x, B.min.y + .015, _sSpC.z); SELSPOT.pool.scale.set(pr * 2, pr * 2, 1); SELSPOT.pool.material.uniforms.uS.value = Math.min(1.4, SELSPOT.k / .8); }
+(function selSpotLoop() { requestAnimationFrame(selSpotLoop); try { selSpotTick(); } catch (e) {} })();
+setTimeout(() => { if (typeof perfRow !== 'function') return; const r = document.createElement('div'); r.style.cssText = 'display:flex;gap:6px;align-items:center';
+  const b = document.createElement('button'), m = document.createElement('button'), p = document.createElement('button'), l = () => b.textContent = 'SELECT SPOTLIGHT: ' + (SELSPOT.on ? 'ON ' + SELSPOT.k.toFixed(1) : 'OFF'); l(); m.textContent = '-'; p.textContent = '+';
+  const sv = () => { try { localStorage.setItem('jax.selspot', SELSPOT.on ? 'ON' : 'OFF'); localStorage.setItem('jax.selspotk', String(SELSPOT.k)); } catch (e) {} l(); };
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SELSPOT.on = !SELSPOT.on; sv(); });
+  m.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SELSPOT.k = Math.max(.2, +(SELSPOT.k - .1).toFixed(1)); sv(); });
+  p.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SELSPOT.k = Math.min(1.2, +(SELSPOT.k + .1).toFixed(1)); sv(); });
+  r.append(b, m, p); perfRow('TITLE', r); if (window.JAX) JAX.spot = SELSPOT; }, 0);
+
 // ---------------------------------------------------------------- (1321, his on 1317 iPhone LANDSCAPE: "in wide screen everything is all messed up") CHOOSE YOUR FIGHTER, WIDE:
 // the sides of the wide screen hold the info, the hero stands framed in the middle --
 //   LEFT panel (clear of the safe area + the left HUD column): the CYANIDE logo, CHOOSE YOUR FIGHTER under it
