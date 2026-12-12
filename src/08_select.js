@@ -2674,8 +2674,8 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
     #skbar .skc:first-child { border-right: 1px solid rgba(54,244,255,.35); } #skbar .skc:last-child { border-left: 1px solid rgba(255,58,210,.35); } #skbar .skc:last-child svg { stroke: #ff6ae0; }
     #skbar .skc:active { background: rgba(255,58,210,.28); }
     #skbar .skm { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(3px * var(--k)); pointer-events: none; }
-    #skbar .skt { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 800 calc(10.5px * var(--k))/1 system-ui, sans-serif; letter-spacing: .14em; color: #fff; }
-    #skbar .skt small { font: 800 calc(8.5px * var(--k))/1 ui-monospace, monospace; letter-spacing: .12em; color: #ff8fe6; margin-right: calc(6px * var(--k)); }
+    #skbar .skt { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 800 calc(10.5px * var(--k))/1 system-ui, sans-serif; letter-spacing: .07em; color: #fff; }
+    #skbar .skt small { font: 800 calc(8.5px * var(--k))/1 ui-monospace, monospace; letter-spacing: .06em; color: #ff8fe6; margin-right: calc(5px * var(--k)); }
     #skbar .skp { display: flex; gap: calc(3px * var(--k)); } #skbar .skp i { width: calc(9px * var(--k)); height: 2px; background: rgba(54,244,255,.28); } #skbar .skp i.c { background: #36f4ff; } #skbar .skp i.l { background: rgba(255,255,255,.12); }`; document.head.appendChild(st);
   let shown = '', pos = null; const R = id => { const e = document.getElementById(id); if (!e || e.offsetParent === null) return null; const c = getComputedStyle(e); if (c.visibility === 'hidden') return null; const r = e.getBoundingClientRect(); return r.width > 2 ? r : null; };
   const place = () => { const W = innerWidth, H = innerHeight, bw = el.offsetWidth, bh = el.offsetHeight, P = R('selprev'), N = R('selnext'), G = R('flowgo'); let x, y;
@@ -2693,7 +2693,7 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
     const d = +b.dataset.d, base = HVSW.want != null && HVSW.busy ? HVSW.want : hvarIdx(L); let i = base; for (let k = 0; k < L.length; k++) { i = (i + d + L.length) % L.length; if (skinOwned(L[i].e)) break; }
     HVSW.want = i; hvarPick(L[i]); try { sfxSet('ui', .5, 1.1, 1.2); } catch (er) {} try { tsfx('rclick'); } catch (er) {} shown = ''; draw(); });
   (function loop() { requestAnimationFrame(loop); try { draw(); } catch (e) {} })();
-  setTimeout(() => { if (window.JAX) JAX.skbar = () => ({ on: el.classList.contains('on'), rect: (r => [r.left, r.top, r.right, r.bottom].map(Math.round))(el.getBoundingClientRect()), text: el.querySelector('.skt').textContent }); }, 0); }
+  setTimeout(() => { if (window.JAX) JAX.skbar = () => ({ on: el.classList.contains('on'), rect: (r => [r.left, r.top, r.right, r.bottom].map(Math.round))(el.getBoundingClientRect()), text: el.querySelector('.skt').textContent, skins: CHARS.map((c, i) => [i, c.id, hvarList(c.id).length]).filter(r => r[2] > 1), go: i => selShow(i) }); }, 0); }
 
 // ---------------------------------------------------------------- (1321, his on 1317 iPhone LANDSCAPE: "in wide screen everything is all messed up") CHOOSE YOUR FIGHTER, WIDE:
 // the sides of the wide screen hold the info, the hero stands framed in the middle --
