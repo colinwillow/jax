@@ -425,6 +425,19 @@ function skfSeat() { const rec = RECS[charId]; if (!rec || !rec.restLocal) retur
     const sole = SKF.T.dot(up) - .045; SKF.C.copy(SKF.A).addScaledVector(SKF.F, L * .32); SKF.C.addScaledVector(up, sole - SKF.C.dot(up));
     const M = new THREE.Matrix4().makeBasis(SKF.R, up, SKF.F).setPosition(SKF.C); return a.matrixWorld.clone().invert().multiply(M); });   /* the seat, in the foot's own frame */
   rec.restLocal.forEach(([b], i) => { b.quaternion.copy(keep[i][0]); b.position.copy(keep[i][1]); }); root.updateMatrixWorld(true); return out; }
+/* (1717 follow-up: 'raise the ride height so the wheels touch the floor instead of sinking') WHEELS ON THE FLOOR: one BLADES.lift sank the lowest wheel 0.8 - 2.7
+   cm under the floor (by hero: their feet / ankles differ). Each hero's own correction SKLF.fix[id] is LEARNED once at her flat skate idle (skStand full, on the
+   ground, still): the lowest wheel bottom vs floorBelow after SKLF.settle s of it, averaged over SKLF.span s, then frozen, so that wheel sits SKLF.over (2.5 mm) over the floor; 10 adds it to
+   the ride height with BLADES.lift. Perf BLADES WHEEL CONTACT: AUTO / OFF (jax.sklf). */
+var SKLF = { on: (() => { try { return localStorage.getItem('jax.sklf') !== 'OFF'; } catch (e) { return true; } })(), fix: {}, acc: {}, settle: 1.5, span: 1, over: .0025, dbg: {} };
+function skLift() { return SKLF.on ? (SKLF.fix[charId] || 0) : 0; }
+function skWheelLow() { let lo = 1e9; const M = SKFD.M3, v = SKFD.V; for (const m of [SKFD.rim, SKFD.hub]) { if (!m || !m.visible || !m.geometry) continue; m.updateMatrixWorld(true); const P2 = m.geometry.attributes.position, st = Math.max(1, Math.floor(P2.count / 150));
+    for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, M); M.premultiply(m.matrixWorld); if (Math.abs(M.determinant()) < 1e-9) continue; for (let q = 0; q < P2.count; q += st) { v.fromBufferAttribute(P2, q).applyMatrix4(M); if (v.y < lo) lo = v.y; } } }
+  return lo < 1e8 ? lo : null; }   /* the wheels' real lowest vertex (only while she learns: a few hundred points) */
+function skLiftLearn(dt) { const P = player, S = P.sk; if (!SKLF.on || SKLF.fix[charId] != null || typeof floorBelow !== 'function') return; const A = SKLF.acc[charId] || (SKLF.acc[charId] = { calm: 0, t: 0, sum: 0, n: 0 });
+  const ok = !!(S && S.gnd && P.skIdle && SKST.k > .99 && SKFD.k >= 1 && !selecting && Math.hypot(S.v.x, S.v.z) < .3); if (!ok) { A.calm = 0; A.t = 0; A.sum = 0; A.n = 0; return; }   /* (1718) only a SETTLED idle: the spawn / landing settle read 6-7 cm deep */
+  if ((A.calm += dt) < SKLF.settle) return; const lo = skWheelLow(); if (lo == null) return; const fl = floorBelow(P.pos.x, P.pos.z, P.pos.y + 1); A.t += dt; A.sum += lo - fl; A.n++;
+  if (A.t >= SKLF.span && A.n >= 5) { SKLF.fix[charId] = Math.max(-.06, Math.min(.06, SKLF.over - A.sum / A.n)); SKLF.dbg[charId] = { was: +(A.sum / A.n * 100).toFixed(2), fix: +(SKLF.fix[charId] * 100).toFixed(2) }; } }
 function skateFeet(dt) { const want = !!(BLADES.want && typeof ARN !== 'undefined' && ARN && ARN.on && ARN.built), show = !!(model && !selecting);   /* (1657) the folded plate is part of her boots in the arena (sheet B, left) */
   const all = () => [SKFD.plate, SKFD.truck, SKFD.hub, SKFD.rim, SKFD.noz, SKFD.ring];
   /* THE FOLD-OUT (.35 s each way): the plate unlatches (a click), the trucks swing down from the toe + the heel, the wheels turn into line, spin up, touch (a puff + sparks) */
@@ -448,7 +461,7 @@ function skateFeet(dt) { const want = !!(BLADES.want && typeof ARN !== 'undefine
       [-1, 1].forEach((wz, w) => { const Tw = T.clone().multiply(SKFD.M2.makeTranslation(0, -.052, wz * .03)).multiply(SKFD.M2.makeRotationY(flat * Math.PI / 2)).multiply(SKFD.M2.makeRotationX(SKFD.spin));
         const n = i * 4 + t * 2 + w; SKFD.hub.setMatrixAt(n, hid ? SKFD.M2.makeScale(0, 0, 0) : Tw); SKFD.rim.setMatrixAt(n, hid ? SKFD.M2.makeScale(0, 0, 0) : Tw); if (SKF.touch) W.push(new THREE.Vector3().setFromMatrixPosition(Tw)); }); }); });
   if (SKF.touch) { SKF.touch = false; try { for (const p of W) { puff(p.clone(), new THREE.Vector3(rand(-.6, .6), rand(.2, .8), rand(-.6, .6)), rand(.08, .14), .1, .3, 0xe8e0f0, 0x6a6078, false, .6, 2); if (Math.random() < .6) spark(p.clone(), new THREE.Vector3(rand(-2, 2), rand(1, 3), rand(-2, 2)), rand(.15, .25), rand(.04, .07), 8, [.8, 2.2, 2.6], { drag: 2 }); } } catch (e) {} }
-  for (const m of all()) { m.instanceMatrix.needsUpdate = true; m.visible = true; } }
+  for (const m of all()) { m.instanceMatrix.needsUpdate = true; m.visible = true; } try { skLiftLearn(dt); } catch (e) {} }
 // (Colin on 1602: "she's all contorted") RETARGET CHECK (debug): the source rig posed by his raw clip vs this hero posed by her retargeted copy, at the same time:
 // each limb segment's direction in model space (facing-free: both face +Z), the angle between them per segment. A correct retarget agrees to a few degrees
 function skcCheck(name, u = .3) { return skcSrc().then(D => { const rec = RECS[charId]; if (!D || !rec || !rec.act['sk_' + name]) return null;
@@ -583,7 +596,7 @@ function skStand(dt) { const P = player, S = P.sk, want = !!(SKST.on && S && S.g
   if (b.RightHand && typeof gripPis === 'function' && gripPis() && typeof gripBarrel === 'function') { b.RightHand.updateMatrixWorld(true); if (gripBarrel('Right', _zkB)) { _zkB.normalize(); _zkT.copy(_zkF).multiplyScalar(SKST.gun[0]).addScaledVector(U, SKST.gun[1]).normalize();
       _zsQ.setFromUnitVectors(_zkB, _zkT); _zsQ.slerp(_zkI.identity(), 1 - k); skCrWorld(b.RightHand, _zsQ); } }
   model.updateMatrixWorld(true); SKST.dbg.k = +k.toFixed(2); if (k > .99 && typeof SKCH !== 'undefined') SKCH.ankY[charId] = (model.worldToLocal(b.LeftFoot.getWorldPosition(_zsA)).y + model.worldToLocal(b.RightFoot.getWorldPosition(_zsA)).y) / 2; /* (05z TUCK) her standing ankle height on the skates */ }
-setTimeout(() => { if (window.JAX && window.JAX.blades) { window.JAX.blades.SKST = SKST; window.JAX.blades.SKF = SKF; } }, 60);
+setTimeout(() => { if (window.JAX && window.JAX.blades) { window.JAX.blades.SKST = SKST; window.JAX.blades.SKF = SKF; window.JAX.blades.SKLF = SKLF; window.JAX.blades.wheelLow = () => skWheelLow(); } }, 60);
 /* (Colin, live 1702) COASTING PUMP: rolling on the ground with the stick released (no push, no brake, no strafe; faster than SKPM.minV) her legs scull -- both
    skates slide out and back in, symmetric: the width swings ±SKPM.amt cm (each foot half) round the coast stance at SKPM.rate Hz (+ SKPM.rateV per m/s), the hips riding up / down
    so the knees flex SKPM.flex deg more at the wide point (solved, not a fixed dip); each leg is a two-bone IK onto its own clip ankle + the offset (the foot keeps its world turn: the
@@ -661,6 +674,8 @@ arnLater(() => { if (typeof ARN === 'undefined' || !ARN.on || typeof perfRow !==
   const b2 = document.createElement('button'), l2 = () => b2.textContent = 'BLADES STAND LEGS: ' + (SKST.legs === 'SKATER' ? 'SKATER (knees ' + SKST.knee + ' deg, hips leaned ' + SKST.lean + ', feet staggered)' : 'STRAIGHT (1695)'); l2();
   const b3 = document.createElement('button'), l3 = () => b3.textContent = 'BLADES SKATES FLAT: ' + (SKST.flat ? 'ON (wheel line level at the idle)' : 'OFF (the toe-bone aim)'); l3();
   b3.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SKST.flat = !SKST.flat; try { localStorage.setItem('jax.skflat', SKST.flat ? 'ON' : 'OFF'); } catch (er) {} l3(); }); perfRow('PLAYER & MOVES', b3);
+  const b4 = document.createElement('button'), l4 = () => b4.textContent = 'BLADES WHEEL CONTACT: ' + (SKLF.on ? 'AUTO (each hero learned at her idle)' : 'OFF (the one ride height)'); l4();
+  b4.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SKLF.on = !SKLF.on; try { localStorage.setItem('jax.sklf', SKLF.on ? 'AUTO' : 'OFF'); } catch (er) {} l4(); }); perfRow('PLAYER & MOVES', b4);
   b2.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SKST.legs = SKST.legs === 'SKATER' ? 'STRAIGHT' : 'SKATER'; try { localStorage.setItem('jax.skstlegs', SKST.legs); } catch (er) {} l2(); }); perfRow('PLAYER & MOVES', b2); if (typeof perfStep === 'function') { const sv = (k, v) => { SKST[k] = v; try { localStorage.setItem('jax.skst.' + k, String(v)); } catch (e) {} };
     perfStep('BLADES STAND WIDTH (cm between skates)', () => SKST.width, v => sv('width', v), 2, 20, 60, v => v + ' cm'); perfStep('BLADES STAND TOES OUT', () => SKST.turn, v => sv('turn', v), 1, 0, 25, v => v + ' deg');
     perfStep('BLADES STAND ELBOW BEND', () => SKST.elbow, v => sv('elbow', v), 1, 0, 40, v => v + ' deg'); perfStep('SKATE IDLE ARMS OUT', () => SKST.shOut, v => { SKST.shOut = v; try { localStorage.setItem('jax.skst.shOut2', String(v)); } catch (e) {} }, 1, 0, 60, v => v + ' deg'); } }, 0);

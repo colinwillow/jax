@@ -368,7 +368,7 @@ function update(dt) {
 
   // drive the model
   gravPoseIn(); // (build 240) off the flat world: her body is posed in her own frame (00b)
-  root.position.copy(P.pos); try { root.position.y += surfLift(P, dt); } catch (e) {} if (P.sk) root.position.y += BLADES.lift * Math.min(1, (typeof SKFD !== 'undefined' ? SKFD.k : 1)); /* (05z) on blades: her soles ride the skates' height (her root sits inside the tilt: on a wall this lifts off the wall) */ /* (05, 1403) her feet on the drawn sidewalk (no collider under it) */
+  root.position.copy(P.pos); try { root.position.y += surfLift(P, dt); } catch (e) {} if (P.sk) root.position.y += (BLADES.lift + (typeof skLift === 'function' ? skLift() : 0)) * Math.min(1, (typeof SKFD !== 'undefined' ? SKFD.k : 1)); /* (05z WHEEL CONTACT) + her own learned correction */ /* (05z) on blades: her soles ride the skates' height (her root sits inside the tilt: on a wall this lifts off the wall) */ /* (05, 1403) her feet on the drawn sidewalk (no collider under it) */
   if (!(P.kd && P.kd.ph === 'fly')) brIdle(); else if (brTick(P, dt)) { /* (1133) BLAST RECOVER: mashed out of the launch -- the flip takes over */ }
   if (P.kd) {
     const K = P.kd; K.t += dt;
