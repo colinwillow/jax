@@ -612,6 +612,28 @@ function conHoloBootTick(dt) { const B = CONHB; if (!B.p || !B.beams) return; co
   B.beams.instanceMatrix.needsUpdate = true; B.beams.visible = true; B.beams.material.opacity = .85 * fade * fl;
   const ru = Math.min(1, t / 1.25), re = ru * ru * (3 - 2 * ru); B.rings[0].position.set(cx, B.top + (mid - B.top) * re, cz); B.rings[1].position.set(cx, CON.hubY + .05 + (mid - CON.hubY) * re, cz);
   for (const R of B.rings) { R.visible = true; R.scale.setScalar(r * (1.25 - .2 * re)); } CONHB.rm.opacity = .9 * fade * (ru < 1 ? 1 : .6); }
+// ================================================================ THE CHARACTER PLAQUES (Colin, Dec 12: "billboard-style plaques around the hall walls, one per hero,
+// using their existing loading-screen art as placeholders; he'll make decals later"). One per hero card (PLOAD.cards: images/ui/hero_load/<id>.webp), in a
+// ring round the wall at her eye line (the gate's arc left clear), each in a dark frame with a thin lit edge. ONE 1024 px ATLAS (7 x 4 tiles of 146 x 256,
+// the cards drawn down as they load -- no new files), the plaques one INSTANCED draw (a per-instance atlas tile), the frames one more: 2 draws, ~270 tris.
+// Perf LOOK: CONSTRUCT HUB PLAQUES: ON (default) / OFF (reloads).
+const CONPLQ = { on: (() => { try { return localStorage.getItem('jax.hubPlaques') !== '0'; } catch (e) { return true; } })(), cols: 7, tw: 146, th: 256 };
+function conPlaques(G) { if (!CONPLQ.on || typeof PLOAD === 'undefined') return; const ids = (PLOAD.cards || []).slice(0, CONPLQ.cols * 4), n = ids.length; if (!n) return;
+  const cv = document.createElement('canvas'); cv.width = cv.height = 1024; const g = cv.getContext('2d'); g.fillStyle = '#120f1c'; g.fillRect(0, 0, 1024, 1024);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; let left = n;
+  ids.forEach((id, i) => { const im = new Image(); im.onload = im.onerror = () => { try { if (im.naturalWidth) { const x = (i % CONPLQ.cols) * CONPLQ.tw, y = Math.floor(i / CONPLQ.cols) * CONPLQ.th, s = CONPLQ.tw / im.naturalWidth, h = im.naturalHeight * s;
+        g.drawImage(im, x, y + (CONPLQ.th - h) / 2, CONPLQ.tw, h); } } catch (e) {} if (--left === 0) tex.needsUpdate = true; }; im.src = './images/ui/hero_load/' + id + '.webp'; });
+  const W = 3.0, H = W * CONPLQ.th / CONPLQ.tw, geo = new THREE.PlaneGeometry(W, H), uvO = new Float32Array(n * 2);
+  for (let i = 0; i < n; i++) { uvO[i * 2] = (i % CONPLQ.cols) * CONPLQ.tw / 1024; uvO[i * 2 + 1] = 1 - (Math.floor(i / CONPLQ.cols) + 1) * CONPLQ.th / 1024; }
+  geo.setAttribute('iUV', new THREE.InstancedBufferAttribute(uvO, 2));
+  const mat = new THREE.ShaderMaterial({ uniforms: { map: { value: tex }, uS: { value: new THREE.Vector2(CONPLQ.tw / 1024, CONPLQ.th / 1024) } }, toneMapped: false,
+    vertexShader: 'attribute vec2 iUV; uniform vec2 uS; varying vec2 vUv; void main() { vUv = iUV + uv * uS; gl_Position = projectionMatrix * viewMatrix * modelMatrix * instanceMatrix * vec4(position, 1.); }',
+    fragmentShader: 'uniform sampler2D map; varying vec2 vUv; void main() { vec3 c = texture2D(map, vUv).rgb; gl_FragColor = vec4(c * .78, 1.); }' });
+  const P = new THREE.InstancedMesh(geo, mat, n), Fm = new THREE.InstancedMesh(new THREE.BoxGeometry(W + .24, H + .24, .1), new THREE.MeshStandardMaterial({ color: 0x1a1626, roughness: .5, metalness: .4, emissive: 0x3fe8ff, emissiveIntensity: .06 }), n);
+  const gap = 1.25, a0 = Math.PI + gap / 2, span = Math.PI * 2 - gap, r = CON.R - .7, y = 3.45, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(1, 1, 1), V = new THREE.Vector3();
+  for (let i = 0; i < n; i++) { const a = a0 + span * (i + .5) / n, x = CON.c.x + Math.sin(a) * r, z = CON.c.z + Math.cos(a) * r; Q.setFromAxisAngle(V.set(0, 1, 0), a + Math.PI);   /* facing the hall's centre */
+    P.setMatrixAt(i, M.compose(V.set(x, y, z), Q, S)); const fx = x - Math.sin(a) * .07, fz = z - Math.cos(a) * .07; Fm.setMatrixAt(i, M.compose(V.set(x + Math.sin(a) * .06, y, z + Math.cos(a) * .06), Q, S)); }
+  for (const o of [P, Fm]) { o.frustumCulled = false; G.add(o); } CONPLQ.mesh = P; }
 // a pad under her (standing on it): it sinks + latches -- that destination is armed (the other pops up), the hologram swaps on the dais, the place pre-warms
 // ---- THE WEIGHTED PLATE (Colin, after 1707: "like you've stepped on a giant weighted plate from Indiana Jones"): her weight on it -> a beat of LAG, then it
 // SINKS (a spring: under-damped, it overshoots past the stop + settles), it LOCKS at the bottom -- a heavy gear CLUNK, ratchet CLICKS, a low RUMBLE, a short small
@@ -839,7 +861,7 @@ function conBuild() { if (CON.built) return; CON.built = true; const c = CON.c, 
   const rng = conRng(77), L = [], La = [], Lt = [], PL = [], mat = conMat(), arches = [];
   CON.arches = arches;   /* (Dec 11) no bay arches: ONE GATE + the PADS (conGateBuild / conPadsBuild) */
   if (CON.sig) { conSigilBase(Lt, c); if (CONHUB.sigil) conSigilBuild(G); } else conCenterPad(Lt, c); conWall(L, c, R);   /* (1680) the flat pad replaced the stepped tower */ conBlocks(La, c, R, rng);
-  conPadsBuild(G, La, mat); conHoloBootMake(G); CON.callL = La; if (CONHUB.holos) conPresenceBuild(G);
+  conPadsBuild(G, La, mat); conHoloBootMake(G); try { conPlaques(G); } catch (e) { console.warn('construct plaques', e); } CON.callL = La; if (CONHUB.holos) conPresenceBuild(G);
   const hall = new THREE.Mesh(conMerge(L), mat), tower = new THREE.Mesh(conMerge(Lt), mat), archM = new THREE.Mesh(conMerge(La), mat);   /* the wall / the hub / the arches + blocks: 3 draws, one program */
   for (const m of [hall, tower, archM]) { m.frustumCulled = false; G.add(m); } CON.hall = hall; CON.tower = tower; CON.archM = archM;
   // the ring
@@ -1355,6 +1377,7 @@ setTimeout(() => { if (!CON.on || typeof perfRow !== 'function') return; const s
     btn(() => nm + ': ' + (CONHUB[k.toLowerCase()] ? 'ON' : 'OFF') + ' (' + d + ') -- reloads', () => { sv('jax.hub' + k, CONHUB[k.toLowerCase()] ? '0' : '1'); try { navGo(location.href); } catch (e) { location.reload(); } });
   btn(() => 'CONSTRUCT GATE DROP: ' + (CON.drop === 'SKY' ? 'SKY (HAZARD CITY: out of a portal high over the city, she falls in while it builds)' : 'GROUND (the old arrival at the spawn)'), () => { CON.drop = CON.drop === 'SKY' ? 'GROUND' : 'SKY'; sv('jax.conDrop', CON.drop); });
   btn(() => 'CONSTRUCT HOLO BOOT: ' + (CONHB.on ? 'BEAMS (beamed down from the ceiling + up from the deck, built from both ends)' : 'SCAN (the old bottom-up scan)'), () => { CONHB.on = !CONHB.on; sv('jax.holoBoot', CONHB.on ? 'BEAMS' : 'SCAN'); });
+  btn(() => 'CONSTRUCT HUB PLAQUES: ' + (CONPLQ.on ? 'ON (the heroes\' loading art round the wall, 2 draws)' : 'OFF') + ' -- reloads', () => { sv('jax.hubPlaques', CONPLQ.on ? '0' : '1'); try { navGo(location.href); } catch (e) { location.reload(); } });
   btn(() => 'CONSTRUCT HUB ENTRY: ' + (CON.entry === 'SKYDIVE' ? 'SKYDIVE (DEBUG, this session only: the old 1755 per-pad rise)' : 'GATE (the walk-through)'), () => { CON.entry = CON.entry === 'SKYDIVE' ? 'GATE' : 'SKYDIVE'; /* session only: never saved */ });
   btn(() => 'CONSTRUCT SKYDIVE FOG LIFT: ' + CONSD.fogAlt + (CONSD.fogAlt ? ' (the city seen further from up high; ~+180 draws at the top)' : ' (0: the build front reveals the city below; no draw spike)'), () => { const L = [0, .4, .75]; CONSD.fogAlt = L[(L.indexOf(CONSD.fogAlt) + 1) % L.length]; sv('jax.conDiveFog', CONSD.fogAlt); });
   btn(() => 'CONSTRUCT BUILD-UP: ' + (CONBU.staged ? 'STAGED (streets in segments, blocks, buildings in 3 tiers: hologram -> materialise, sounds per event)' : 'OLD (the 1692 rise)'), () => { CONBU.staged = !CONBU.staged; sv('jax.conBU', CONBU.staged ? 'STAGED' : 'OLD'); });
