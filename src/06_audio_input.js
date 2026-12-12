@@ -1085,6 +1085,8 @@ function padHold(p, other) { if (!p || p.id === null || !(p.t0 > player.jumpAt -
    panel: SAME AS JETPACK (default) / OLD (626-630's either-stick latch) */
 const hoverPad = () => { if (HCATCH.jetIn) { const p = pads[player.jumpSide]; return p && p.id !== null && p.air && p.t0 > player.jumpAt && performance.now() - p.t0 > JETHOLD && !player.grounded ? p : null; } const a = player.jumpSide === 'L' ? 'L' : 'R', b = a === 'L' ? 'R' : 'L'; return padHold(pads[a]) ? pads[a] : HCATCH.either && padHold(pads[b], true) ? pads[b] : null; };
 const hoverHeldNow = () => !!hoverPad();
+/* (1716, the aim worker's rule from the jet bike, 05q jvInputD) ON SKATES a jet hold is a CENTRE hold: a thumb that pushed UP past FIRE.at at any point is the TRIGGER until it lifts; else within .35 of centre = the lift. A shot never counts */
+const skJetHeldNow = () => { const p = hoverPad(); return !!p && !p.trig && Math.hypot(p.x, p.y) <= .35; };
 const padHoverHeld = () => padA.held && performance.now() - padA.t0 > HCATCH.delay * 1000;
 const jetHeldNow = () => { const p = pads[player.jumpSide]; return !!p && p.id !== null && p.air && p.t0 > player.jumpAt && performance.now() - p.t0 > JETHOLD; };
 const PAD_R = 65;
@@ -1136,7 +1138,7 @@ function onDown(e) {
   const p = pads[side];
   if (p.id !== null) { TDBG.drop++; TDBG.last = 'DROPPED (both sticks busy)'; return; }
   TDBG.down++; TDBG.last = 'stick ' + side + (e.isPrimary ? ' (primary)' : '');
-  p.djDone = false; p.holdOK = false; p.boots = 0; p.id = e.pointerId; p.ox = e.clientX; p.oy = e.clientY; p.cx = e.clientX; p.cy = e.clientY; p.x = p.y = 0; p.t0 = performance.now(); p.max = 0; p.trav = 0; p.pend = null; p.hist = [{ x: 0, y: 0, t: p.t0 }]; p.outT = 0; p.turnAcc = 0; p.turnT = 0; p.air = !player.grounded;
+  p.djDone = false; p.trig = false; p.holdOK = false; p.boots = 0; p.id = e.pointerId; p.ox = e.clientX; p.oy = e.clientY; p.cx = e.clientX; p.cy = e.clientY; p.x = p.y = 0; p.t0 = performance.now(); p.max = 0; p.trav = 0; p.pend = null; p.hist = [{ x: 0, y: 0, t: p.t0 }]; p.outT = 0; p.turnAcc = 0; p.turnT = 0; p.air = !player.grounded;
   padShow(p); padKnob(p);
   cv.setPointerCapture?.(e.pointerId);
 }
@@ -1149,7 +1151,7 @@ function onMove(e) {
     if (l > 1) { // the base trails the thumb so the pad never runs out
       p.ox += (dx / l) * (l - 1) * PAD_R; p.oy += (dy / l) * (l - 1) * PAD_R; dx /= l; dy /= l; padShow(p);
     }
-    p.cx = e.clientX; p.cy = e.clientY; p.x = dx; p.y = dy; p.max = Math.max(p.max, Math.hypot(dx, dy)); p.trav = Math.max(p.trav, Math.hypot(dx, dy));
+    p.cx = e.clientX; p.cy = e.clientY; p.x = dx; p.y = dy; if (-dy > FIRE.at) p.trig = true; p.max = Math.max(p.max, Math.hypot(dx, dy)); p.trav = Math.max(p.trav, Math.hypot(dx, dy));
     const now = performance.now();
     p.hist.push({ x: dx, y: dy, t: now });
     while (p.hist.length > 1 && now - p.hist[0].t > FLICK.within * 1000) p.hist.shift();
