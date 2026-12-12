@@ -53,13 +53,16 @@ function arnFloor(x, z, y) { if (!ARN || !ARN.on || !ARN.built) return null;   /
   const sx = Math.max(0, px - (ARN.ax - ARN.rc)), sz = Math.max(0, pz - (ARN.az - ARN.rc)), s = Math.min(ARN.rc - .02, Math.hypot(sx, sz));
   return ARN.rc - Math.sqrt(ARN.rc * ARN.rc - s * s); }
 // the city keeps clear of it (02 genChunk)
-function arnChunkSkip(cx, cz) { if (!ARN || !ARN.on) return false; const cs = CH.size, x0 = cx * cs - cs / 2, z0 = cz * cs - cs / 2, c = ARN.c, mx = ARN.ax + ARN.gd + 26, mz = ARN.az + 30;
+function arnChunkSkip(cx, cz) { if (!ARN || !ARN.on) return false; const cs = CH.size, x0 = cx * cs - cs / 2, z0 = cz * cs - cs / 2, c = ARN.c, mx = ARN.ax + ARN.gd + 26 + (ARNSTAD.on ? 60 : 0), mz = ARN.az + 30 + (ARNSTAD.on ? 60 : 0); /* (1695) STADIUM: an open plaza round it, the skyline bands beyond */
   return x0 + cs > c.x - mx && x0 < c.x + mx && z0 + cs > c.z - mz && z0 < c.z + mz; }
 // ---- materials: Standard + a stadium-light patch (the pitch lit by the flood lights at night: an even lift of the albedo, uniforms only)
 const ARNU = { uFl: { value: 0 }, uFdA: { value: new THREE.Vector3() }, uFdB: { value: new THREE.Vector3() }, uFdY: { value: -1e9 }, uFdOn: { value: 0 }, uFdR: { value: 2.4 }, uFdL: { value: .44 } };
 /* (Colin on 1637, the fallback) ARENA WALL FADE: a bowl / panel fragment lying on the line from the camera to her (within ARNFADE.r m, nearer than her) is cut to a
    see-through GRID LATTICE (its 1.25 m grid lines kept) -- the wall that still blocks her shows as a cage, not a wall. One uniform set, both arena materials */
 var ARNCEIL = { on: (() => { try { return localStorage.getItem('jax.arnceil') !== '0'; } catch (e) { return true; } })(), minV: 9 };   /* (1647) ARENA CEILING (perf, reload): the top curve + the ceiling, ridable above minV m/s */
+/* (1695, his: "parts of the walls are like a mesh, you can see through it, with cool stuff far off in the background") ARENA LOOK: STADIUM (default) / PLAIN
+   (perf LOOK, jax.arnlook, a reload). y0 = where the lattice band starts up the walls */
+var ARNSTAD = { on: (() => { try { return localStorage.getItem('jax.arnlook') !== 'PLAIN'; } catch (e) { return true; } })(), y0: 11, uT: { value: 0 }, draws: 0, tris: 0 };
 const ARNFADE = { on: (() => { try { return localStorage.getItem('jax.arnfade') !== '0'; } catch (e) { return true; } })(), r: 2.4 };
 function arnFadeInject(sh) { sh.uniforms.uFdY = ARNU.uFdY; sh.uniforms.uFdA = ARNU.uFdA; sh.uniforms.uFdB = ARNU.uFdB; sh.uniforms.uFdOn = ARNU.uFdOn; sh.uniforms.uFdR = ARNU.uFdR; sh.uniforms.uFdL = ARNU.uFdL;
   sh.vertexShader = 'varying vec3 vFdW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  { vec4 fw = vec4(transformed, 1.);\n#ifdef USE_INSTANCING\n  fw = instanceMatrix * fw;\n#endif\n  vFdW = (modelMatrix * fw).xyz; }');
@@ -72,6 +75,10 @@ function arnPatch(m) { m.onBeforeCompile = sh => { sh.uniforms.uFl = ARNU.uFl; a
 function arnBowlPatch(m, arc) { m.onBeforeCompile = sh => { sh.uniforms.uFl = ARNU.uFl; arnFadeInject(sh);
     sh.vertexShader = 'attribute vec2 aU;\nvarying vec2 vU;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vU = aU;');
     sh.fragmentShader = 'uniform float uFl;\nvarying vec2 vU;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      ${ARNSTAD.on ? `{ /* (1695) STADIUM LATTICE: the upper wall band + the ceiling are a see-through frame (2.5 m bays, an X brace in each), the stadium beyond shows through */
+        bool lz = (vFdW.y > ${ARNSTAD.y0.toFixed(1)} && vFdW.y < ${(ARN.H - ARN.rc).toFixed(1)}) || vFdW.y > ${(ARN.H - .1).toFixed(2)};
+        if (lz) { vec2 f = fract(vU / 2.5); float bw = .05, fr = 1. - step(bw, f.x) * step(f.x, 1. - bw) * step(bw, f.y) * step(f.y, 1. - bw), br = step(abs(f.x - f.y), .028) + step(abs(f.x + f.y - 1.), .028);
+          if (fr + br < .5) discard; diffuseColor.rgb = vec3(.15, .14, .19) * (1. + fr * .4); } }` : ''}
       { float ar = ${arc.toFixed(3)}; vec2 q = vec2(vU.x / 3., vU.y < ar ? vU.y / (ar / 6.) : 6. + (vU.y - ar) / 3.);   // 6 courses round the curve, 3 m panels up the wall
         vec2 fq = fract(q), w = fwidth(q) * 1.5 + .012; float seam = max(1. - smoothstep(0., w.x + .02, min(fq.x, 1. - fq.x)), 1. - smoothstep(0., w.y + .03, min(fq.y, 1. - fq.y)));
         float lip = smoothstep(.86, .97, fq.y) * (1. - seam);   /* the panel's top edge catches the light */
@@ -80,7 +87,7 @@ function arnBowlPatch(m, arc) { m.onBeforeCompile = sh => { sh.uniforms.uFl = AR
         float cope = smoothstep(ar - .55, ar - .45, vU.y) * (1. - smoothstep(ar + .05, ar + .15, vU.y)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.62, .4, .24), cope * .85);
         float kick = 1. - smoothstep(.0, .06, abs(vU.y - .5) - .12); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.06, .055, .075), kick * .8); }`)
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n  totalEmissiveRadiance += diffuseColor.rgb * uFl * vec3(.62, .6, .78);'); };
-  m.customProgramCacheKey = () => 'arena-bowl'; return m; }
+  m.customProgramCacheKey = () => 'arena-bowl' + (ARNSTAD.on ? 'L' : ''); return m; }
 const _bArM = new THREE.Matrix4(), _bArQ = new THREE.Quaternion(), _bArE = new THREE.Euler(), _bArP = new THREE.Vector3(), _bArS = new THREE.Vector3(), _bArC = new THREE.Color();
 function arnInst(geo, mat, L) { const m = new THREE.InstancedMesh(geo, mat, L.length);
   L.forEach(([x, y, z, rx, ry, rz, sx, sy, sz, col], i) => { _bArE.set(rx, ry, rz); m.setMatrixAt(i, _bArM.compose(_bArP.set(x, y, z), _bArQ.setFromEuler(_bArE), _bArS.set(sx, sy, sz))); m.setColorAt(i, _bArC.setHex(col)); });
@@ -146,8 +153,8 @@ function arnBuild() { if (ARN.built) return; ARN.built = true; const G = ARN.g =
   abkBuild(G);   /* the BREAKABLE PITCH (slice 2): the top layer as real blocks */
   // ---- THE BLOCKS: wall panels (charcoal steel, by role) on the walls' outer faces + the stands; trim (tan / hazard); neon (team colours) -- instanced + one glow mesh
   const panels = [], trim = [], glow = [];
-  for (const [s, L] of [[1, ax], [-1, ax]]) for (let z = -az + 2; z < az; z += 4) for (let y = 2; y < H; y += 4) if (!(Math.abs(z) < gw + 2 && y < gh + 2)) panels.push([c.x + s * (L + T + .2), y, c.z + z, 0, 0, 0, .4, 3.8, 3.8, y > H - 5 ? 0x3d3946 : 0x2c2934]);
-  for (const s of [-1, 1]) for (let x = -ax + 2; x < ax; x += 4) for (let y = 2; y < H; y += 4) panels.push([c.x + x, y, c.z + s * (az + T + .2), 0, 0, 0, 3.8, 3.8, .4, y > H - 5 ? 0x3d3946 : 0x2c2934]);
+  for (const [s, L] of [[1, ax], [-1, ax]]) for (let z = -az + 2; z < az; z += 4) for (let y = 2; y < H; y += 4) if (!(Math.abs(z) < gw + 2 && y < gh + 2) && !(ARNSTAD.on && y + 2 > ARNSTAD.y0)) panels.push([c.x + s * (L + T + .2), y, c.z + z, 0, 0, 0, .4, 3.8, 3.8, y > H - 5 ? 0x3d3946 : 0x2c2934]);
+  for (const s of [-1, 1]) for (let x = -ax + 2; x < ax; x += 4) for (let y = 2; y < H; y += 4) if (!(ARNSTAD.on && y + 2 > ARNSTAD.y0)) panels.push([c.x + x, y, c.z + s * (az + T + .2), 0, 0, 0, 3.8, 3.8, .4, y > H - 5 ? 0x3d3946 : 0x2c2934]);
   // the stands: stepped blocks outside both long sides, a light pylon at each corner
   for (const s of [-1, 1]) for (let i = 0; i < 6; i++) for (let x = -ax + 3; x < ax - 2; x += 6) { const y = 1 + i * 1.6, d = az + T + 2 + i * 2.2; panels.push([c.x + x, y / 2 + .2, c.z + s * d, 0, 0, 0, 5.8, y, 2.1, i % 2 ? 0x34303d : 0x2a2733]); }
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const px = c.x + sx * (ax + 8), pz = c.z + sz * (az + 18);
@@ -246,6 +253,7 @@ function arnBuild() { if (ARN.built) return; ARN.built = true; const G = ARN.g =
     arnBoard(); }
   arnSpawn(true);
   try { if (typeof famDeb === 'function') { const fd = famDeb('pj0'); if (fd) renderer.compile(fd, camera, scene); } } catch (e) {}   /* the crater chips' painted debris mesh: made + compiled now, not on the first break */
+  if (ARNSTAD.on) try { arnStadium(G); } catch (e) { console.warn('arena stadium', e); }   /* (1695) the stadium look: lattice glass, tiers + crowd, masts, rings, the far skyline, ships */
   try { renderer.compile(G, camera, scene); } catch (e) {}   /* every program now: none mid-play */
   if (typeof STY !== 'undefined' && STY.mesh) { try { renderer.compile(STY.mesh, camera, scene); } catch (e) {} } }
 // ---- THE BALL (Colin's concept sheet, images/reference/arena/ball_refsheet.webp): a CUBE-SPHERE of chunky raised armour over a dark core. Each of the six faces
@@ -348,7 +356,7 @@ function arnTick(dt) { if (!ARN || !ARN.on || selecting || !model) return; if (!
 function arnLook(d) { const m = ARN.ball; if (!m) return; const v = ARN.vel, sp = Math.hypot(v.x, v.z);
   if (sp > .05 && ARN.goalT <= 0) { _bArS.set(v.z, 0, -v.x).normalize(); _bArQ.setFromAxisAngle(_bArS, sp * d / ARN.R); m.quaternion.premultiply(_bArQ); }   /* it ROLLS */
   m.position.copy(ARN.pos); m.scale.setScalar(ARN.R / ARN.R0); ARN.flash = Math.max(0, ARN.flash - d * 2.5); m.material.uniforms.uF.value = ARN.flash; m.material.uniforms.uT.value += d;
-  if (ARN.dome) { ARN.dome.material.uniforms.uT.value += d; ARN.dome.material.uniforms.uB.value.copy(ARN.pos); } }
+  if (ARN.dome) { ARN.dome.material.uniforms.uT.value += d; ARN.dome.material.uniforms.uB.value.copy(ARN.pos); } ARNSTAD.uT.value += d; }
 // ---- GOALS ARE DATA ROWS: { id, shape: 'ground' | 'ring', x, y, z (the goal LINE / ring centre, relative to ARN.c), fx, fz (the facing: the way the ball travels to
 //   score), w (ground: half width), h (ground: height), r (ring: radius), side (the team it scores for) }. The scoring test reads only the row, so a ring/hoop
 //   in the air later is a new row (+ its look), not a rewrite. Only the two GROUND goals are built (the stadium geometry around them is arnBuild's).
@@ -692,7 +700,7 @@ arnLater(() => { if (!ARN.on || typeof perfStep !== 'function') return; perfStep
   if (typeof perfRow === 'function') { const b = document.createElement('button'), l = () => b.textContent = 'ARENA CAM SPHERE-CAST: ' + (WCAM.cast ? 'ON (never through a wall / goal)' : 'OFF'); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); WCAM.cast = !WCAM.cast; l(); }); perfRow('CAMERA', b); } }, 0);
 function arnPerf() { if (!ARN || !ARN.on) return ''; const P = player; return `<br>ARENA: ${typeof BLADES !== 'undefined' && bladesOn() ? 'BLADES ' + (P.sk ? (P.sk.gnd ? 'rolling ' + P.vel.length().toFixed(1) + ' m/s' : 'air') : '-') + ' · boost ' + Math.round(BOOST2.fuel) : 'WALL RIDE ' + (RIDE.on ? (P.ride ? 'riding ' + P.vel.length().toFixed(1) + ' m/s' : RIDE.why || '-') : 'OFF')}`; }
 // ---- debug + perf
-setTimeout(() => { if (window.JAX) window.JAX.arena = { ARN, sdf: (x, y, z) => arnSDF(x, y, z), shell: (x, y, z) => arnShell(x, y, z), tq: () => RIDE.tq, WCAM, BCAM, goal: s => arnGoal(s), goals: () => ARN.GOALS, goalIn: arnGoalIn, kick: (x, y, z) => arnKick(new THREE.Vector3(x, y, z), true), blast: (x, y, z, R = 3) => arnBlast(new THREE.Vector3(x, y, z), R, 1),
+setTimeout(() => { if (window.JAX) window.JAX.arena = { camYaw: y => { if (y != null) camYaw = y; return camYaw; } /* (1695, debug: aim the camera for frames) */, ARNCAM: () => ARNCAM, ARNSTAD: () => ARNSTAD, ARN, sdf: (x, y, z) => arnSDF(x, y, z), shell: (x, y, z) => arnShell(x, y, z), tq: () => RIDE.tq, WCAM, BCAM, goal: s => arnGoal(s), goals: () => ARN.GOALS, goalIn: arnGoalIn, kick: (x, y, z) => arnKick(new THREE.Vector3(x, y, z), true), blast: (x, y, z, R = 3) => arnBlast(new THREE.Vector3(x, y, z), R, 1),
   place: (x, y, z, vx = 0, vy = 0, vz = 0) => { ARN.pos.set(x, y, z); ARN.prev.copy(ARN.pos); ARN.vel.set(vx, vy, vz); ARN.goalT = 0; if (ARN.ball) ARN.ball.visible = true; },
   rocket: (x, y, z, dx, dy, dz) => fireRocket(new THREE.Vector3(x, y, z), new THREE.Vector3(dx, dy, dz).normalize()),
   brk: (x, z, r = 3) => abkBreak(new THREE.Vector3(ARN.c.x + x, 0, ARN.c.z + z), r), cube: S => abkResize(S), lampGap: () => { if (typeof HLAMPS === 'undefined' || !model) return null; root.updateMatrixWorld(true); let hb = null; model.traverse(o => { if (!hb && o.isBone && /Head$/.test(o.name)) hb = o; }); const h = hb.getWorldPosition(new THREE.Vector3()); return HLAMPS.filter(g => g.visible).map(g => +g.position.distanceTo(h).toFixed(2)); }, camS: () => +arnSDF(camera.position.x, camera.position.y, camera.position.z).toFixed(2), rideWhy: () => RIDE.why, bcam: on => bcamSet(on), sim: (n = 120, dt = 1 / 60) => { const tr = []; for (let i = 0; i < n; i++) { arnTick(dt); tr.push([+(ARN.pos.x - ARN.c.x).toFixed(2), +ARN.pos.y.toFixed(2), +(ARN.pos.z - ARN.c.z).toFixed(2), +ARN.vel.length().toFixed(1), ARN.score.join(':')]); } return tr; }, abk: ABK, stat: () => ({ holes: ABK.holes, broke: ABK.broke, rebuilt: ABK.rebuilt, draws: ARN.draws, tris: Math.round(ARN.tris), hits: ARN.hits, score: ARN.score.join(':'), ball: ARN.pos.toArray().map(q => +q.toFixed(2)), v: +ARN.vel.length().toFixed(2) }) }; }, 0);
@@ -749,3 +757,92 @@ arnLater(() => { if (typeof perfRow !== 'function' || !ARN.on) return; const sv 
   if (window.JAX) window.JAX.MBALL = MBALL; }, 0);
 arnLater(() => { if (typeof ARN === 'undefined' || !ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'ARENA AIR CAM: ' + (ARNCAM.air === 'FIXED' ? 'FIXED (in the air the RL cam locks behind her; ground free)' : 'FREE (the right stick everywhere)'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ARNCAM.air = ARNCAM.air === 'FIXED' ? 'FREE' : 'FIXED'; try { localStorage.setItem('jax.arnaircam', ARNCAM.air); } catch (er) {} l(); }); perfRow('CAMERA', b); }, 0);
+// ---- (1695) THE STADIUM LOOK (ARNSTAD; his: "parts of the walls of the arena are like a mesh and you can see through it, with cool stuff far off in the background"):
+// procedural, no new files, ~9 draws: a faint GLASS skin on the lattice band + the ceiling (the frame itself is the bowl shader's), stepped upper TIERS on all four
+// sides with a CROWD (instanced silhouettes, team-tinted, phone lights blinking, a little bob), stadium light MASTS + their beams, three slow floating RINGS, a giant
+// ROBOT HEAD past the +x end, three layered far SKYLINE bands (parallax by distance), and sky-traffic SHIPS orbiting. Every camera angle through the lattice has
+// something behind it. Its own clock: ARNSTAD.uT (arnLook). Fog-free far layers carry their own haze.
+function arnStadium(G) { const c = ARN.c, ax = ARN.ax, az = ARN.az, r = ARN.rc, H = ARN.H, T = 3, y0 = ARNSTAD.y0, U = ARNSTAD.uT, add = (m, tris) => { m.userData.noLook = true; m.frustumCulled = false; G.add(m); ARNSTAD.draws++; ARNSTAD.tris += tris; ARN.draws++; ARN.tris += tris; return m; };
+  // GLASS: the straight wall bays of the lattice band + the ceiling lid (the curved corners stay open frame)
+  { const L = [], ix = ax - r, iz = az - r, hb = H - r - y0, ym = (y0 + H - r) / 2;
+    for (const s of [-1, 1]) { const a = new THREE.PlaneGeometry(2 * iz, hb); a.rotateY(Math.PI / 2); a.translate(c.x + s * (ax - .03), ym, c.z); L.push(a); const b = new THREE.PlaneGeometry(2 * ix, hb); b.translate(c.x, ym, c.z + s * (az - .03)); L.push(b); }
+    const lid = new THREE.PlaneGeometry(2 * ix, 2 * iz); lid.rotateX(Math.PI / 2); lid.translate(c.x, H - .03, c.z); L.push(lid);
+    const g = mergeGeometries(L); L.forEach(q => q.dispose());
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { uT: U }, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
+      vertexShader: 'varying vec3 vW, vN; void main() { vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: `uniform float uT; varying vec3 vW, vN;
+        void main() { vec3 v = normalize(cameraPosition - vW); float fr = pow(1. - abs(dot(v, normalize(vN))), 2.); float scan = .5 + .5 * sin(vW.y * 3. - uT * 1.4);
+          gl_FragColor = vec4(vec3(.35, .85, 1.1) * (.35 + .4 * fr) + vec3(1., .3, .8) * .05 * scan, .05 + .2 * fr + .02 * scan); }` }));
+    m.renderOrder = 5; add(m, 10); }
+  // TIERS: stepped dark blocks rising behind the lattice on all four sides (the panels' own geometry + material program)
+  const tiers = [], seats = [];
+  for (let i = 0; i < 8; i++) { const y = y0 - 1 + i * 2.1, d = T + 4 + i * 2.5, h = 1.1, col = i % 2 ? 0x2d2a37 : 0x25232e;
+    for (const s of [-1, 1]) { tiers.push([c.x, y, c.z + s * (az + d), 0, 0, 0, 2 * (ax + d), h, 2.4, col]); tiers.push([c.x + s * (ax + ARN.gd * 0 + d), y, c.z, 0, 0, 0, 2.4, h, 2 * (az + d), col]);
+      for (let x = -ax - d + 1; x < ax + d - 1; x += .95) seats.push([c.x + x, y + h / 2, c.z + s * (az + d) - s * .3, s, i]);   /* the long sides */
+      for (let z = -az - d + 1; z < az + d - 1; z += .95) seats.push([c.x + s * (ax + d) - s * .3, y + h / 2, c.z + z, s * 2, i]); } }   /* the ends */
+  add(arnInst(cbox(1, 1, 1, .05), arnPatch(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .6, metalness: .35 })), tiers), 12 * tiers.length); ARN.draws--; ARN.tris -= 12 * tiers.length;   /* (arnInst counted it) */
+  // CROWD: one instanced silhouette (body + head), team tint by side, a phone light blinking on some, a small cheer bob
+  { const body = new THREE.BoxGeometry(.5, .75, .3).translate(0, .38, 0), head = new THREE.BoxGeometry(.3, .3, .3).translate(0, .95, 0), g = mergeGeometries([body.toNonIndexed(), head.toNonIndexed()]); body.dispose(); head.dispose();
+    const n = seats.length, im = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({ uniforms: { uT: U },
+      vertexShader: `attribute vec2 aS; uniform float uT; varying float vS, vY, vL; void main() { vS = aS.x; vY = position.y; float b = max(0., sin(uT * (2. + fract(aS.x * 7.) * 2.) + aS.x * 40.)) * .12 * step(.6, fract(aS.x * 13.));
+          vec4 w = modelMatrix * instanceMatrix * vec4(position + vec3(0., b, 0.), 1.); vL = step(.86, fract(aS.x * 31.)) * step(.5, fract(uT * .7 + aS.x * 9.)); gl_Position = projectionMatrix * viewMatrix * w; }`,
+      fragmentShader: `varying float vS, vY, vL; void main() { vec3 team = vS < .5 ? vec3(.05, .42, .55) : vec3(.6, .08, .36); vec3 c = mix(vec3(.04, .035, .06), team * .55, .35 + .3 * fract(vS * 17.));
+          c += vec3(1., .95, .85) * vL * step(.9, vY) * 2.2; gl_FragColor = vec4(c, 1.); }`, toneMapped: false }), n);
+    const sd = new Float32Array(n * 2), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S1 = new THREE.Vector3(1, 1, 1);
+    seats.forEach(([x, y, z, side], i) => { const ry = side === 1 ? Math.PI : side === -1 ? 0 : side === 2 ? -Math.PI / 2 : Math.PI / 2; Q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry);
+      im.setMatrixAt(i, M.compose(V.set(x + (Math.random() - .5) * .2, y, z), Q, S1.set(1, .85 + Math.random() * .3, 1))); sd[i * 2] = (x - c.x > 0 ? .75 : .25) * 0 + (Math.random() * .98 + .01) * (1) ; sd[i * 2 + 1] = 0; if (x - c.x < 0) sd[i * 2] = sd[i * 2] * .49; else sd[i * 2] = .51 + sd[i * 2] * .49; });
+    g.setAttribute('aS', new THREE.InstancedBufferAttribute(sd, 2)); add(im, 24 * n); }
+  // MASTS + their light heads + BEAMS (beams: one additive mesh), the heads into the glow mesh below
+  const glow = [], masts = [], beams = [];
+  for (const sx of [-.55, .55]) for (const sz of [-1, 1]) { const px = c.x + sx * ax * 2, pz = c.z + sz * (az + 30), top = 46;
+    masts.push([px, top / 2, pz, 0, 0, 0, 1.4, top, 1.4, 0x34313f]); masts.push([px, top + 1, pz, 0, Math.atan2(c.x - px, c.z - pz), 0, 9, 3.4, 1.2, 0x2a2733]);
+    arnGlow(glow, 0xfff4dc, px, top + 1, pz + (c.z - pz) * .02, 8, 2.6, .25, 0, Math.atan2(c.x - px, c.z - pz), 0, 3.4);
+    const len = Math.hypot(c.x - px, c.z - pz, top) * .9, cg = new THREE.CylinderGeometry(.8, 7, len, 12, 1, true); cg.translate(0, -len / 2, 0);
+    const dir = new THREE.Vector3(c.x - px, -top + 2, c.z - pz).normalize(); cg.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir)); cg.translate(px, top, pz); beams.push(cg); }
+  add(arnInst(cbox(1, 1, 1, .05), arnPatch(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .6, metalness: .35 })), masts), 12 * masts.length); ARN.draws--; ARN.tris -= 12 * masts.length;
+  { const g = mergeGeometries(beams); beams.forEach(q => q.dispose()); add(new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { uT: U }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
+    vertexShader: 'varying float vY; varying vec3 vW; void main() { vY = uv.y; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: 'uniform float uT; varying float vY; varying vec3 vW; void main() { float a = pow(vY, 1.6) * .07 * (.85 + .15 * sin(uT * 3. + vW.y)); gl_FragColor = vec4(vec3(1., .95, .85) * a, a); }' })), g.attributes.position.count / 3); }
+  // ROBOT HEAD past the +x end (dark blocks + lit visor / eyes / ear lights, all in the glow mesh: one draw)
+  { const hx = c.x + ax + 120, hz = c.z - 20, D = 0x1d1b26, M2 = 0x2a2836; const B = (x, y, z, sx, sy, sz, col, mul = 1) => arnGlow(glow, col, hx + x, y, hz + z, sx, sy, sz, 0, -.35, 0, mul);
+    B(0, 30, 0, 26, 30, 28, D); B(0, 48, 0, 20, 8, 24, M2); B(0, 12, 0, 18, 8, 22, M2); B(-13.5, 32, 0, 3, 14, 14, M2); B(13.5, 32, 0, 3, 14, 14, M2);   /* skull, crown, jaw, ears */
+    B(-13.2, 33, 0, 1, 10, 2, 0xff3ab0, 2.4); B(13.2, 33, 0, 1, 10, 2, 0xff3ab0, 2.4); B(-13.5, 31, 0, 1, 2, 18, 0x35e6ff, 2.2);   /* ear lights */
+    B(-13.1, 33, -6, .6, 3.4, 6.5, 0x35e6ff, 2.8); B(-13.1, 33, 6, .6, 3.4, 6.5, 0x35e6ff, 2.8); B(-13.1, 26, 0, .6, 1.2, 14, 0xff3ab0, 2.2);   /* eyes + mouth slit (facing the arena) */
+    B(0, 52.5, 0, 2, 4, 2, M2); B(0, 55, 0, .8, 2, .8, 0xff3ab0, 2.6); B(-6, 6, -6, 6, 10, 6, D); B(6, 6, 6, 6, 10, 6, D); }   /* antenna, neck */
+  // FLOATING RINGS: three tori (one over the bowl, two far off), banded light running round them
+  { const tg = new THREE.TorusGeometry(1, .022, 8, 96), im = new THREE.InstancedMesh(tg, new THREE.ShaderMaterial({ uniforms: { uT: U }, toneMapped: false, side: THREE.DoubleSide,
+      vertexShader: 'varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * viewMatrix * modelMatrix * instanceMatrix * vec4(position, 1.); }',
+      fragmentShader: 'uniform float uT; varying vec2 vU; void main() { float b = .5 + .5 * sin(vU.x * 62.83 * 6. - uT * 2.), k = step(.5, fract(vU.x * 24. + uT * .05)); vec3 c = mix(vec3(.12, .1, .18), mix(vec3(.2, 1., 1.3), vec3(1.4, .3, .9), k), .35 + .65 * b); gl_FragColor = vec4(c, 1.); }' }), 3);
+    const M = new THREE.Matrix4(), E = new THREE.Euler(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S1 = new THREE.Vector3();
+    [[c.x, 64, c.z, 1.35, 0, .12, 78], [c.x - ax - 150, 58, c.z + 60, .4, .6, .3, 46], [c.x + 40, 70, c.z - az - 170, 1.1, .2, -.5, 58]].forEach(([x, y, z, rx, ry, rz, R], i) => { E.set(rx, ry, rz); im.setMatrixAt(i, M.compose(V.set(x, y, z), Q.setFromEuler(E), S1.set(R, R, R))); });
+    add(im, tg.index.count / 3 * 3); }
+  // the GLOW mesh (mast heads + the robot head): the arena glow's own material (vertex colours, unlit -- the same program)
+  { const g = mergeGeometries(glow); glow.forEach(q => q.dispose()); add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })), g.attributes.position.count / 3); }
+  // FAR SKYLINE: three open bands round the arena (r 230 / 330 / 460), building silhouettes from the angle (hashed widths + heights), lit windows, their own haze
+  { const L = []; [[230, 70, 0], [330, 105, 1], [460, 150, 2]].forEach(([R, h, k]) => { const g = new THREE.CylinderGeometry(R, R, h, 96, 1, true); g.translate(c.x, h / 2 - 2, c.z);
+      const n = g.attributes.position.count, a = new Float32Array(n).fill(k); g.setAttribute('aK', new THREE.BufferAttribute(a, 1)); L.push(g); });
+    const g = mergeGeometries(L); L.forEach(q => q.dispose());
+    add(new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { uT: U, uC: { value: new THREE.Vector2(c.x, c.z) }, uNight: typeof MTNU !== 'undefined' ? MTNU.uNight : { value: 1 } }, side: THREE.BackSide, transparent: false, toneMapped: false, depthWrite: true,
+      vertexShader: 'attribute float aK; varying vec2 vU; varying float vK; varying vec3 vW; void main() { vU = uv; vK = aK; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: `uniform float uT, uNight; uniform vec2 uC; varying vec2 vU; varying float vK; varying vec3 vW;
+        float hs(float n) { return fract(sin(n * 12.9898 + vK * 7.1) * 43758.5453); }
+        void main() { float cols = 140. + vK * 60., u = vU.x * cols, id = floor(u), f = fract(u), w = .55 + .45 * hs(id);   /* a building per column, its width share */
+          float hh = (.25 + .7 * pow(hs(id + 3.), 1.6)) * (1. - vK * .12); if (hs(id + 9.) > .9) hh = min(1., hh + .35);   /* a few towers */
+          if (vU.y > hh || f > w) discard;
+          vec3 base = mix(vec3(.05, .045, .08), vec3(.12, .1, .17), vK * .5); vec2 wq = vec2(f / w * (3. + floor(hs(id + 5.) * 4.)), vU.y * (40. + vK * 30.));
+          float win = step(.35, fract(wq.x)) * step(.4, fract(wq.y)) * step(.55, hs(floor(wq.x) + floor(wq.y) * 13. + id * 7.)) * (.5 + .5 * uNight);
+          vec3 wc = hs(id + 11.) > .5 ? vec3(.3, .9, 1.2) : vec3(1.2, .35, .9); float blink = step(.97, hs(id + floor(uT * .5)));
+          float top = step(hh - .012, vU.y) * step(.75, hs(id + 13.)) * (.6 + .4 * sin(uT * 3. + id));
+          vec3 col = base + wc * win * .55 + vec3(1., .2, .3) * top * 1.5 + wc * blink * .2;
+          float haze = .25 + vK * .22; vec3 sky = mix(vec3(.25, .18, .38), vec3(.08, .06, .16), uNight); gl_FragColor = vec4(mix(col, sky, haze + (1. - vU.y) * .1), 1.); }` })), g.attributes.position.count / 3); }
+  // SHIPS: sky traffic, small lit hulls orbiting at different heights + radii (all in the vertex shader: no CPU)
+  { const hull = mergeGeometries([new THREE.BoxGeometry(3.6, .9, 1.4).toNonIndexed(), new THREE.BoxGeometry(1.2, .5, 3.4).translate(-.6, 0, 0).toNonIndexed()]), n = 14;
+    const im = new THREE.InstancedMesh(hull, new THREE.ShaderMaterial({ uniforms: { uT: U, uC: { value: new THREE.Vector3(c.x, 0, c.z) } }, toneMapped: false,
+      vertexShader: `attribute vec4 aO; uniform float uT; uniform vec3 uC; varying float vX, vO; void main() { float a = aO.x + uT * aO.w, R = aO.y; vec3 p = position * (1. + fract(aO.x * 3.) * .8);
+          float yaw = -a - 1.5708 * sign(aO.w); vec3 q = vec3(p.x * cos(yaw) - p.z * sin(yaw), p.y, p.x * sin(yaw) + p.z * cos(yaw)); vX = position.x; vO = aO.x;
+          vec3 w = uC + vec3(cos(a) * R, aO.z + sin(uT * .4 + aO.x * 5.) * 3., sin(a) * R) + q; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }`,
+      fragmentShader: 'uniform float uT; varying float vX, vO; void main() { vec3 c = vec3(.06, .055, .09); if (vX > 1.6) c = vec3(.4, 1.3, 1.6); if (vX < -1.6) c = vec3(1.6, .3, .9) * (.6 + .4 * step(.5, fract(uT * 1.5 + vO))); gl_FragColor = vec4(c, 1.); }' }), n);
+    const ao = new Float32Array(n * 4); for (let i = 0; i < n; i++) ao.set([i / n * 6.283 + Math.random() * .4, 110 + (i % 4) * 30 + Math.random() * 20, 38 + (i % 5) * 9, (i % 2 ? 1 : -1) * (.03 + Math.random() * .03)], i * 4);
+    hull.setAttribute('aO', new THREE.InstancedBufferAttribute(ao, 4)); add(im, hull.attributes.position.count / 3 * n); } }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'); b.textContent = 'ARENA LOOK: ' + (ARNSTAD.on ? 'STADIUM (lattice + crowd + backdrop)' : 'PLAIN') + ' -- next load';
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ARNSTAD.on = !ARNSTAD.on; try { localStorage.setItem('jax.arnlook', ARNSTAD.on ? 'STADIUM' : 'PLAIN'); } catch (er) {} b.textContent = 'ARENA LOOK: ' + (ARNSTAD.on ? 'STADIUM' : 'PLAIN') + ' -- next load'; }); perfRow('LOOK', b); }, 0);
