@@ -145,7 +145,7 @@ function conCables(L, c, r0) { const TN = CONC.tan, CY = CONC.cyan, PK = CONC.pi
 // Perf LOOK: CONSTRUCT CENTRE: SIGIL / PAD (reloads), CONSTRUCT SIGIL MOTION.
 const SGK = .073, SGC = { cy: 0x36f4ff, rune: 0x8ff6ff, mg: 0xff3ad2, hot: 0xff9fe6 };
 CON.sig = (() => { try { return localStorage.getItem('jax.conSig') !== 'PAD'; } catch (e) { return true; } })();
-CON.padR = CON.sig ? 16.5 : 12.8; CON.callZ = CON.sig ? 15.4 : 10.4; CON.hubY = CON.sig ? .24 : .6;   /* the pads + the call plate stand clear of the bigger base */
+CON.padR = CON.sig ? 16.5 : 12.8; CON.callZ = CON.sig ? 21 : 10.4;   /* (hub) behind the middle pad, on her way in */ CON.hubY = CON.sig ? .24 : .6;   /* the pads + the call plate stand clear of the bigger base */
 /* (1728, Colin: the sigil "reads as flat 2-D on the ground: nothing is extruded, it looks horrendous") SIGIL 3-D (default): every layer is a SOLID band too --
    EXTRUDED + bevelled (white ceramic / brushed gold, emissive light on the sides), stacked from .24 m to ~3.3 m, some TILTED (a slow wobble), the rings ORBIT /
    ratchet, the triangles + the core BREATHE (expand / contract, the corners attract in + push out), everything RISES + FALLS out of step. The light lines (cyan /
@@ -405,9 +405,17 @@ function conBeam(c, R) { const cyl = new THREE.CylinderGeometry(1.0, 1.0, 26, 24
 // opens in that colour) and that place PRE-WARMS in the background while she walks to it (the city: its hidden pieces' programs compiled; the arena:
 // built + compiled). Walk through the gate = that world builds around her (the dissolve + build-up below). One destination previews / loads at a time.
 // A new destination = one row here (+ its arrive() and prewarm()).
+// (Colin, Dec 12: "the Construct IS THE HUB": the game starts here -- the title's JACK IN -- and the quick menus are shortcuts) THREE destinations for now.
+// A page destination (url) warps, dissolves, then loads its own page with &hub=1 (its pause BACK TO HUB returns here); the others build in this page.
 const CON_DEST = [
-  { id: 'story', name: 'STORY · THE CITY', col: 0x3fe8ff, phi: -.42, holo: 'city' },
-  { id: 'arena', name: 'BALL ARENA', col: 0xffb84a, phi: .42, holo: 'arena' } ];
+  { id: 'story', name: 'HAZARD CITY', col: 0xff8a2a, phi: -.62, holo: 'city', hs: 1.25 },
+  { id: 'arena', name: 'BALL ARENA', col: 0x3fe8ff, phi: 0, holo: 'arena', hs: 1.5 },
+  { id: 'cube', name: 'CUBE ARENA', col: 0xb06cff, phi: .62, holo: 'cube', hs: 1.5, url: './index.html?zone=cube&go=1&hub=1', spin: 1 } ];
+CON.hub = /[?&]hub=1(&|$)/.test(location.search);
+const CON_HUB_URL = './index.html?sb=construct&go=1&hub=1';
+setTimeout(() => { if (!CON.hub) return; const el = document.getElementById('sblabel'); if (el) el.innerHTML = '<i>HUB</i>' + (CON.on ? 'THE CONSTRUCT' : /[?&]zone=cube/.test(location.search) ? 'CUBE ARENA' : (typeof SBNOW !== 'undefined' && SBNOW ? SBNOW.name : '')); }, 0);   /* the hub is the game, not a sandbox */
+// pause BACK TO HUB (08 pause menu): from a destination reached through the hub -- this page once the hall is gone, or a destination's own page opened with &hub=1
+function hubBackUrl() { if (CON.on && CON.hub) return CON.st === 'gone' ? CON_HUB_URL : null; return /[?&]hub=1(&|$)/.test(location.search) ? CON_HUB_URL : null; }
 const CONGATE = { r: 27, ri: 6.4, ro: 8.4, cy: 7.3, plinth: 1.2, N: 40, chev: 9 };
 // ---- the gate (its own mesh + material: its chevrons glow up when armed), the inner DIAL ring (turns while it locks on), the MEMBRANE (opens armed)
 function conGateBuild(G, mat0) { const c = CON.c, s = CON.s, gz = -CONGATE.r * s, F = { x: c.x, z: c.z + gz, ry: 0 }, L = [], W = CONC.white, PA = CONC.pale, CY = CONC.cyan;
@@ -459,23 +467,53 @@ function conHoloMat() { return new THREE.ShaderMaterial({ uniforms: { uT: CONU.u
 function conHoloBox(L, w, h, d, x, y, z, col, bob = 0) { const g = new THREE.BoxGeometry(w, h, d).toNonIndexed(); g.deleteAttribute('uv'); g.translate(x, y + h / 2, z);
   const n = g.attributes.position.count, C = new Float32Array(n * 3); _cC.setHex(col).convertSRGBToLinear(); for (let i = 0; i < n; i++) C.set([_cC.r, _cC.g, _cC.b], i * 3);
   g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setAttribute('aB', new THREE.BufferAttribute(new Float32Array(n).fill(bob), 1)); L.push(g); }
-function conHoloCity() { const L = [], rng = conRng(5), R = 3;
-  conHoloBox(L, 6.2, .05, 6.2, 0, 0, 0, 0xb060e0); conHoloBox(L, 6.2, .07, .7, 0, .05, 0, 0x3fe8ff); conHoloBox(L, .7, .07, 6.2, 0, .05, 0, 0x3fe8ff);   /* the ground + THE PLUS */
-  for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) { if (i === 0 || j === 0) continue; const x = i * .68, z = j * .68; if (Math.hypot(x, z) > R) continue;
-    const near = 1 - Math.hypot(x, z) / R, h = .25 + rng() * (.6 + near * 2.2), w = .42 + rng() * .12;
-    conHoloBox(L, w, h, w, x, .05, z, rng() < .5 ? 0x46b8ff : 0x8a7aff); conHoloBox(L, w * 1.02, .07, w * 1.02, x, .05 + h, z, rng() < .5 ? 0xff3fd2 : 0x3fe8ff);
-    if (rng() < .15) conHoloBox(L, .06, .6, .06, x, .05 + h, z, 0xff3fd2); }
+function conHoloGeo(L, g0, col, bob = 0) { const g = g0.index ? g0.toNonIndexed() : g0; if (g !== g0) g0.dispose(); if (g.attributes.uv) g.deleteAttribute('uv'); const n = g.attributes.position.count, C = new Float32Array(n * 3); _cC.setHex(col).convertSRGBToLinear();
+  for (let i = 0; i < n; i++) C.set([_cC.r, _cC.g, _cC.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setAttribute('aB', new THREE.BufferAttribute(new Float32Array(n).fill(bob), 1)); L.push(g); }
+const _chM = new THREE.Matrix4(), _chQ = new THREE.Quaternion(), _chE = new THREE.Euler();
+function conHoloRot(L, w, h, d, x, y, z, rx, ry, rz, col) { const g = new THREE.BoxGeometry(w, h, d); g.applyMatrix4(_chM.compose(_cV.set(x, y, z), _chQ.setFromEuler(_chE.set(rx, ry, rz)), _cS.set(1, 1, 1))); conHoloGeo(L, g, col); }
+// HAZARD CITY: hazard-tape blocks (orange / purple bands) on a purple lot + the tower CRANE (mast, jib, counter-jib, hook)
+function conHoloCity() { const L = [], rng = conRng(5), OR = 0xff8a1a, PU = 0x8a3cff, YE = 0xffc83a;
+  conHoloBox(L, 6.2, .05, 6.2, 0, 0, 0, 0x5a2a9a);
+  for (const [x, z, w, h] of [[-1.9, -1.6, 1.1, 1.6], [-.5, -1.9, .9, 1.0], [1.0, -1.7, 1.2, 2.1], [2.2, -.3, .8, .9], [-2.1, .2, .9, 1.2], [-.8, .6, 1.0, .7], [.9, .9, 1.1, 1.4], [2.0, 1.8, .9, 1.0], [-1.6, 1.9, 1.0, 1.8]]) {
+    const nb = Math.max(3, Math.round(h / .22)), bh = h / nb; for (let b = 0; b < nb; b++) conHoloBox(L, w, bh * .96, w, x, .05 + b * bh, z, b % 2 ? PU : OR);   /* the TAPE: bands */
+    conHoloBox(L, w * 1.04, .05, w * 1.04, x, .05 + h, z, OR); }
+  const mx = .3, mz = -.1, H = 4.1; for (let k = 0; k < 9; k++) { const y = .05 + k * H / 9; for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) conHoloBox(L, .05, H / 9, .05, mx + sx * .13, y, mz + sz * .13, YE); conHoloBox(L, .3, .04, .3, mx, y, mz, OR); }   /* the lattice MAST */
+  conHoloBox(L, .4, .3, .4, mx, .05 + H, mz, OR); conHoloBox(L, 3.6, .14, .16, mx + 1.4, .05 + H + .3, mz, YE); conHoloBox(L, 1.2, .14, .16, mx - .9, .05 + H + .3, mz, YE);   /* cab, JIB, counter-jib */
+  conHoloBox(L, .45, .4, .3, mx - 1.3, .05 + H + .05, mz, PU); conHoloBox(L, .03, 1.6, .03, mx + 2.7, .05 + H - 1.3, mz, 0xffffff); conHoloBox(L, .2, .15, .2, mx + 2.7, .05 + H - 1.45, mz, OR, 1);   /* the weight, the line, the HOOK (it bobs) */
   const g = mergeGeometries(L); L.forEach(q => q.dispose()); return g; }
-function conHoloArena() { const L = [], A = 0xffb84a, CY = 0x3fe8ff, PK = 0xff3fd2, X = 2.9, Z = 1.8;
-  conHoloBox(L, 2 * X, .05, 2 * Z, 0, 0, 0, 0x4aa0ff); conHoloBox(L, .05, .06, 2 * Z, 0, .05, 0, A); conHoloBox(L, 2 * X, .06, .05, 0, .05, 0, A);   /* the pitch + its lines */
-  for (const sd of [-1, 1]) { conHoloBox(L, 2 * X + .3, .9, .14, 0, 0, sd * (Z + .07), 0xffb84a); conHoloBox(L, .14, .9, 2 * Z, sd * (X + .07), 0, 0, 0xffb84a);   /* the walls */
-    conHoloBox(L, .5, .55, .9, sd * (X - .2), 0, 0, sd < 0 ? CY : PK); for (const sz of [-1, 1]) conHoloBox(L, .08, 2.4, .08, sd * (X + .2), 0, sz * (Z + .2), A); }   /* the goals + light pylons */
-  { const g = new THREE.IcosahedronGeometry(.34, 1).toNonIndexed(); g.deleteAttribute('uv'); g.translate(.4, .4, -.2); const n = g.attributes.position.count, C = new Float32Array(n * 3); _cC.setHex(0xffd27a).convertSRGBToLinear();
-    for (let i = 0; i < n; i++) C.set([_cC.r, _cC.g, _cC.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setAttribute('aB', new THREE.BufferAttribute(new Float32Array(n).fill(1), 1)); L.push(g); }   /* the ball: bounces */
+// BALL ARENA: the stadium BOWL (a ring of raked stands round an oval pitch, light pylons) + the BIG BALL bouncing in it
+function conHoloArena() { const L = [], CY = 0x3fe8ff, PK = 0xff3fd2, A = 0xffb84a, X = 2.5, Z = 1.6;
+  conHoloBox(L, 2 * X, .05, 2 * Z, 0, 0, 0, 0x2a7aff); conHoloBox(L, .05, .06, 2 * Z, 0, .05, 0, CY);
+  const N = 28; for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), rx = X + .55, rz = Z + .55;
+    conHoloRot(L, 2 * Math.PI * Math.max(rx, rz) / N * 1.05, .9, .12, ca * rx, .55, sa * rz, -.75 * 0, -a + Math.PI / 2, 0, i % 2 ? 0x46b8ff : 0x8a7aff);   /* the raked STANDS */
+    const g = new THREE.BoxGeometry(2 * Math.PI * Math.max(rx, rz) / N * 1.05, .1, .9); g.applyMatrix4(_chM.compose(_cV.set(ca * (rx + .35), 1.0, sa * (rz + .35)), _chQ.setFromEuler(_chE.set(0, -a + Math.PI / 2, 0)), _cS.set(1, 1, 1))); conHoloGeo(L, g, i % 4 ? CY : PK); }
+  for (const sd of [-1, 1]) { conHoloBox(L, .4, .5, .8, sd * (X - .2), .05, 0, sd < 0 ? CY : PK); for (const sz of [-1, 1]) conHoloBox(L, .08, 2.2, .08, sd * (X + .9), 0, sz * (Z + .9), A); }   /* goals + pylons */
+  { const g = new THREE.IcosahedronGeometry(.8, 1); g.translate(.2, .85, 0); conHoloGeo(L, g, 0xffd27a, 1); }   /* the BIG BALL: it bounces */
   const g = mergeGeometries(L); L.forEach(q => q.dispose()); return g; }
+// CUBE ARENA: the giant CUBE planet (its face grid, a playground block + a tower on each face, glowing rims) -- the hologram SPINS on two axes
+function conHoloCube() { const L = [], S = 2.4, h = S / 2, cy = 1.7, cols = [0xff3fd2, 0x3fe8ff, 0xb06cff, 0xffc83a, 0x46ff9a, 0x6a8aff];
+  conHoloBox(L, S, S, S, 0, cy - h, 0, 0x3a2a6a);
+  const face = (k, put) => { for (let i = -2; i <= 2; i++) { put(i * S / 5, 0, S * 1.002, .03, S * 1.01); put(0, i * S / 5, S * 1.01, S * 1.002, .03); } };
+  const dirs = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+  dirs.forEach(([dx, dy, dz], f) => { const col = cols[f], nx = Math.abs(dx), ny = Math.abs(dy);
+    for (let i = -2; i <= 2; i++) { const o = i * S / 5;   /* the face GRID */
+      if (nx) { conHoloBox(L, .04, S, .03, dx * (h + .01), cy - h, o, col); conHoloBox(L, .04, .03, S, dx * (h + .01), cy + o, 0, col); }
+      else if (ny) { conHoloBox(L, S, .04, .03, 0, cy + dy * (h + .01), o, col); conHoloBox(L, .03, .04, S, o, cy + dy * (h + .01), 0, col); }
+      else { conHoloBox(L, S, .03, .04, 0, cy + o, dz * (h + .01), col); conHoloBox(L, .03, S, .04, o, cy - h, dz * (h + .01), col); } }
+    const t = .5, c0 = [dx * (h + t / 2), cy + dy * (h + t / 2), dz * (h + t / 2)];   /* a TOWER + a block on each face */
+    const g = new THREE.BoxGeometry(nx ? t * 1.6 : .35, ny ? t * 1.6 : .35, (!nx && !ny) ? t * 1.6 : .35); g.translate(c0[0] + (ny || (!nx && !ny) ? .5 : 0) * 0, c0[1], c0[2]); g.translate(dx * t * .3, dy * t * .3, dz * t * .3); conHoloGeo(L, g, col);
+    const g2 = new THREE.BoxGeometry(.5, .5, .5); g2.translate(dx * (h + .2) + (nx ? 0 : -.6), cy + dy * (h + .2) + (ny ? 0 : -.5), dz * (h + .2) + ((!nx && !ny) ? 0 : .5)); conHoloGeo(L, g2, 0xffffff); });
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) { conHoloBox(L, .06, S, .06, sx * h, cy - h, sz * h, 0xffffff); conHoloBox(L, S, .06, .06, 0, cy - h + (sx > 0 ? S : 0), sz * h, 0xffffff); conHoloBox(L, .06, .06, S, sx * h, cy - h + (sz > 0 ? S : 0), 0, 0xffffff); }   /* the glowing RIMS */
+  const g = mergeGeometries(L); L.forEach(q => q.dispose()); return g; }
+// the pad's LABEL: the destination name in the hub's small HUD type (800, spaced, pale cyan), a billboard over its icon
+function conLabel(text, col) { const cv = document.createElement('canvas'); cv.width = 512; cv.height = 96; const g = cv.getContext('2d'); g.font = '800 46px system-ui, sans-serif';
+  try { g.letterSpacing = '7px'; } catch (e) {} g.textAlign = 'center'; g.textBaseline = 'middle'; const w = Math.min(500, g.measureText(text).width + 60); _cC.setHex(col);
+  g.fillStyle = 'rgba(8,10,24,.62)'; g.fillRect(256 - w / 2, 14, w, 68); g.fillStyle = '#' + _cC.getHexString(); g.fillRect(256 - w / 2, 14, w, 4); g.fillRect(256 - w / 2, 78, w, 4);
+  g.fillStyle = '#e6fdff'; g.fillText(text, 256, 49); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, fog: false, toneMapped: false })); sp.scale.set(3.2, .6, 1); return sp; }
 // ---- the pads: a socket ring (static, in the arches mesh), a PLATE that sinks (its own mesh), the destination's tiny hologram floating over it
 function conPadsBuild(G, La, mat) { const c = CON.c, s = CON.s; CON.pads = []; CON.holo = {};
-  const big = { city: conHoloCity(), arena: conHoloArena() };
+  const big = { city: conHoloCity(), arena: conHoloArena(), cube: conHoloCube() };
   for (const D of CON_DEST) { const r = CON.padR * s, x = c.x + r * Math.sin(D.phi), z = c.z + r * Math.cos(D.phi), F = { x, z, ry: D.phi + Math.PI };
     for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, Fi = { x: x + 1.55 * Math.sin(a), z: z + 1.55 * Math.cos(a), ry: a };
       conBlk(La, Fi, 1.28, .26, .5, 0, .13, 0, CONC.white, { ch: .05 }); conGlow(La, Fi, 1.2, .05, .05, 0, .27, -.22, D.col, 1.5); }
@@ -483,14 +521,14 @@ function conPadsBuild(G, La, mat) { const c = CON.c, s = CON.s; CON.pads = []; C
     const PL = []; conBlk(PL, { x: 0, z: 0, ry: 0 }, 2.3, .18, 2.3, 0, 0, 0, CONC.white, { ch: .06 }); conGlow(PL, { x: 0, z: 0, ry: 0 }, 2.32, .04, 2.32, 0, -.06, 0, D.col, 1.2);
     const plate = new THREE.Mesh(conMerge(PL), conMat(D.gk = { value: 2.2 })); plate.position.set(x, .11, z); plate.rotation.y = D.phi + Math.PI; plate.frustumCulled = false; G.add(plate);
     const box = { x, z, c: 1, s: 0, hx: 1.15, hz: 1.15, y0: 0, y1: .2 }; CON.boxes.push(box);
-    const icon = new THREE.Mesh(big[D.holo], conHoloMat()); icon.material.uniforms.uRev.value = 1; icon.material.uniforms.uA.value = .9; icon.scale.setScalar(.22); icon.position.set(x, 1.75, z); icon.frustumCulled = false; G.add(icon);
+    const icon = new THREE.Mesh(big[D.holo], conHoloMat()); icon.material.uniforms.uRev.value = 1; icon.material.uniforms.uA.value = .9; icon.scale.setScalar(.22); icon.position.set(x, 1.75, z); icon.frustumCulled = false; G.add(icon); { const lb = conLabel(D.name, D.col); lb.position.set(x, 2.95, z); lb.frustumCulled = false; G.add(lb); }
     { const g = new THREE.CylinderGeometry(.18, .95, 1.45, 16, 1, true).toNonIndexed(); g.deleteAttribute('uv'); g.translate(0, .72, 0); const n = g.attributes.position.count, C = new Float32Array(n * 3); _cC.setHex(D.col).convertSRGBToLinear();
       for (let i = 0; i < n; i++) C.set([_cC.r * .7, _cC.g * .7, _cC.b * .7], i * 3); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setAttribute('aB', new THREE.BufferAttribute(new Float32Array(n), 1));
       const cone = new THREE.Mesh(g, conHoloMat()); cone.material.uniforms.uRev.value = 1; cone.material.uniforms.uA.value = .35; cone.material.side = THREE.DoubleSide; cone.position.set(x, .1, z); cone.frustumCulled = false; G.add(cone); }   /* the pad's light cone up to its icon */
     { const g = new THREE.CylinderGeometry(4.6, 2.6, 1.3, 32, 1, true).toNonIndexed(); g.deleteAttribute('uv'); g.translate(0, .65, 0); const n = g.attributes.position.count, C = new Float32Array(n * 3); _cC.setHex(D.col).convertSRGBToLinear();
       for (let i = 0; i < n; i++) C.set([_cC.r * .6, _cC.g * .6, _cC.b * .6], i * 3); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setAttribute('aB', new THREE.BufferAttribute(new Float32Array(n), 1));
       const dc = new THREE.Mesh(g, conHoloMat()); dc.material.uniforms.uA.value = .28; dc.material.uniforms.uH.value = 1.3; dc.material.side = THREE.DoubleSide; dc.position.set(c.x, CON.hubY + .02, c.z); dc.visible = false; dc.frustumCulled = false; G.add(dc); D.daisCone = dc; }
-    const holo = new THREE.Mesh(big[D.holo], conHoloMat()); holo.position.set(c.x, 1.9, c.z); holo.scale.setScalar(1.75);   /* floats a metre over the dais: the tier edge does not hide it from her eye height */ holo.visible = false; holo.frustumCulled = false; G.add(holo); CON.holo[D.id] = holo;
+    const holo = new THREE.Mesh(big[D.holo], conHoloMat()); holo.position.set(c.x, 1.9, c.z); holo.scale.setScalar(D.hs || 1.75); { big[D.holo].computeBoundingBox(); const hh = big[D.holo].boundingBox.max.y + .2; holo.material.uniforms.uH.value = hh; icon.material.uniforms.uH.value = hh; }   /* floats a metre over the dais: the tier edge does not hide it from her eye height */ holo.visible = false; holo.frustumCulled = false; G.add(holo); CON.holo[D.id] = holo;
     CON.pads.push({ D, x, z, ry: D.phi + Math.PI, plate, box, icon, holo, down: 0, dv: 0, on: false, lagT: 0, locked: false, topped: true, armT: 0, warm: null }); }
   CON.arm = null; }
 // a pad under her (standing on it): it sinks + latches -- that destination is armed (the other pops up), the hologram swaps on the dais, the place pre-warms
@@ -522,9 +560,9 @@ function conPadTick(dt) { const P = player;
       p.down = Math.max(-.25, Math.min(1.3, p.down));
       if (p.armT > 0) { p.armT -= dt; if (p.armT <= 0 && p.on && CON.arm !== p.D.id) conArm(p.D.id); } }
     const dd = Math.max(0, p.down); p.plate.position.y = .11 - CONPF.depth * p.down; p.box.y1 = .2 - CONPF.depth * dd;
-    p.D.gk.value = 2.2 + 3.5 * Math.max(0, Math.min(1, p.down)) + (CON.arm === p.D.id ? 1.2 : 0); p.icon.rotation.y += dt * .8; p.icon.position.y = 1.75 + Math.sin(CON.t * 1.6 + p.x) * .08; }
+    p.D.gk.value = 2.2 + 3.5 * Math.max(0, Math.min(1, p.down)) + (CON.arm === p.D.id ? 1.2 : 0); p.icon.rotation.y += dt * .8; if (p.D.spin) p.icon.rotation.x += dt * .6; p.icon.position.y = 1.75 + Math.sin(CON.t * 1.6 + p.x) * .08; }
   // the hologram: the armed one scans up out of the dais and turns; the beam steps back while it shows
-  for (const p of CON.pads) { const H = p.holo, U = H.material.uniforms, want = CON.arm === p.D.id ? 1 : 0; U.uRev.value += (want - U.uRev.value) * Math.min(1, dt * (want ? 1.6 : 5)); H.visible = U.uRev.value > .01; H.rotation.y += dt * .25; if (CON.sig) { const u = Math.min(1, U.uRev.value), e = u * u * (3 - 2 * u); H.position.y = CON.hubY + .15 + 1.65 * e; }   /* it RISES out of the sigil */ const dc = p.D.daisCone; dc.visible = H.visible; dc.material.uniforms.uRev.value = U.uRev.value; }
+  for (const p of CON.pads) { const H = p.holo, U = H.material.uniforms, want = CON.arm === p.D.id ? 1 : 0; U.uRev.value += (want - U.uRev.value) * Math.min(1, dt * (want ? 1.6 : 5)); H.visible = U.uRev.value > .01; H.rotation.y += dt * (p.D.spin ? .7 : .25); if (p.D.spin) H.rotation.x = Math.sin(CON.t * .5) * .5; if (CON.sig) { const u = Math.min(1, U.uRev.value), e = u * u * (3 - 2 * u); H.position.y = CON.hubY + .15 + 1.65 * e; }   /* it RISES out of the sigil */ const dc = p.D.daisCone; dc.visible = H.visible; dc.material.uniforms.uRev.value = U.uRev.value; }
   // the gate: armed = the dial turns + locks, the chevrons light, the membrane opens in its colour
   const D = CON.arm && CON_DEST.find(d => d.id === CON.arm), G = CON.gateGo || (CON.gateGo = { lock: 0, open: 0 });
   G.lock = D ? Math.min(1, G.lock + dt / 1.4) : 0; CON.dial.rotation.z += dt * (D ? (1 - G.lock) * 2.2 : .05);
@@ -681,7 +719,7 @@ function conLooseBump(B, nx, nz, P) { const L = CONL.list.find(q => q.box === B)
 // ---- the PARTICLE ZONES: data bits that flow + part round her
 function conPartBuild(G) { const c = CON.c, Z = CONPZ.zones;
   Z.push({ x: c.x - (CON.sig ? 18 : 15.5), z: c.z - 6, r: 4.6, h: 5, flow: 'up', col: CONPAL.on ? [0x3fe8ff, 0xffffff, 0xffe2a8] : [0x3fe8ff, 0xffffff, 0x9b6bff] });   /* a slow column of motes rising (left) */
-  Z.push({ x: c.x, z: c.z + 19.5, r: 7, h: 1.6, flow: 'river', col: CONPAL.on ? [0x3fe8ff, 0xffffff, 0xffe9c4] : [0x3fe8ff, 0xff4fd2, 0xffffff], w: 2.4 });   /* a river of bits crossing her arrival lane */
+  Z.push({ x: c.x, z: c.z + (CON_DEST.length > 2 ? 30 : 19.5), r: 7, h: 1.6, flow: 'river', col: CONPAL.on ? [0x3fe8ff, 0xffffff, 0xffe9c4] : [0x3fe8ff, 0xff4fd2, 0xffffff], w: 2.4 });   /* a river of bits crossing her arrival lane */
   Z.push({ x: c.x + (CON.sig ? 18.5 : 16), z: c.z - 4, r: 4, h: 4, flow: 'swirl', col: CONPAL.on ? [0xffffff, 0xffd25a, 0xbff3ff] : [0xff4fd2, 0xffd25a, 0xffffff] });   /* a swirl (right) */
   const N = CONPZ.N * Z.length, P = new Float32Array(N * 3), C = new Float32Array(N * 3), S = new Float32Array(N), rng = conRng(91); CONPZ.v = new Float32Array(N * 3); CONPZ.home = [];
   Z.forEach((z, zi) => { for (let n = 0; n < CONPZ.N; n++) { const i = zi * CONPZ.N + n, a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * z.r;
@@ -833,12 +871,13 @@ function conGoTick(dt) { const G = CON.go; G.t += dt;
   if (CON.st === 'dissolve') { const u = Math.min(1, G.t / CONGO.dis); CONU.uDis.value.w = .01 + 130 * Math.pow(u, 1.6); if (u > .35) CON.beamM.visible = false;
     if (G.t < CONGO.dis) return;
     // into the city: she stands at the story's start, the hall hidden (kept), the city's own pieces given back their visibility
+    if (G.D.url) { CON.st = 'gone'; try { navGo(G.D.url); } catch (e) { location.href = G.D.url; } return; }   /* a destination with its own page: the loader takes it from the white */
     conArrive(G.D.id); GF.tpTag = 'construct -> ' + G.D.id;
     CON.g.visible = false; for (const [o, v] of CON.hidVis) if (!CON.skySet.has(o)) { o.visible = v; CON.hidVis.delete(o); } if (GF.mover === conMover) GF.mover = null;   /* the city's own pieces back now; the sky stays white until the front is far */
     if (CONBU.staged) conStStart(G.D.id); else conRiseStart(G.D.id);   /* THE BUILD-UP: they rise / rain in from here */
     CONU.uDis.value.w = -1; CON.st = 'build'; G.t = 0; CON.buildR = CONGO.r0; try { sfxSet('whoosh', .4, .8, .95); } catch (e) {} return; }
   if (CON.st === 'build') { if (CONBU.staged) conStTick(dt); else conRiseTick(dt);
-    if (G.t >= CONGO.build + .4) { if (CON.dome) CON.dome.visible = false; if (CONBU.staged) conStFinish(); else conRiseFinish(); conSkyBack(); CON.st = 'gone'; const el = document.getElementById('sblabel'); if (el) { if (G.D.id === 'arena') el.innerHTML = '<i>SANDBOX</i>BALL ARENA'; else el.style.display = 'none'; } } } }
+    if (G.t >= CONGO.build + .4) { if (CON.dome) CON.dome.visible = false; if (CONBU.staged) conStFinish(); else conRiseFinish(); conSkyBack(); CON.st = 'gone'; const el = document.getElementById('sblabel'); if (el) { if (G.D.id === 'arena') el.innerHTML = '<i>' + (CON.hub ? 'HUB' : 'SANDBOX') + '</i>BALL ARENA'; else el.style.display = 'none'; } } } }
 // (Colin on 1743: "when I go through the construct into the level the sky stays white") THE HAND-BACK, outside any render: the level's own sky texture,
 // environment and sky layers, exactly. The swaps in conLight / conBuildLight happen INSIDE a render, and PLAYER HI-RES (look.js hiPass) restores the
 // background it saw at the frame's start (the Construct's white) after its passes -- so once the Construct stopped touching it, white stuck for good.

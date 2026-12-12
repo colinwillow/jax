@@ -423,6 +423,7 @@ function pmShow(sub) { PMENU.sub = sub === 'main' ? '' : sub; const c = document
         const mk = (t, d) => { const b = document.createElement('button'); b.textContent = t; if (d) b.style.flex = '0 0 54px'; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); let i = rec.skin || 0;
           for (let k = 0; k < S.length; k++) { i = (i + (d || 1) + S.length) % S.length; if (skinOwned(S[i])) break; } skinSet(charId, i); try { sfxSet('ui', .5, 1.1, 1.2); } catch (er) {} mid.textContent = lab(); }); return b; };
         const mid = mk('', 0); mid.textContent = lab(); r.append(mk('\u25C0', -1), mid, mk('\u25B6', 1)); c.appendChild(r); } }
+    if (typeof hubBackUrl === 'function' && hubBackUrl()) c.appendChild(pmBtn('BACK TO HUB', () => { try { sfxSet('ui', .5, 1.1, 1.2); } catch (er) {} navGo(hubBackUrl()); }));   /* (hub) a destination reached through the Construct goes back there */
     c.appendChild(pmBtn('CHARACTER', () => pmShow('hero'))); c.appendChild(pmBtn('CONTROLS', () => pmShow('controls'))); c.appendChild(pmBtn('QUIT TO TITLE', () => pmShow('quit'), 'warn')); }
   else if (PMENU.sub === 'restart') { txt('Start the sandbox over? The world is rebuilt, enemies reset, and you go back to the portal with full health.'); two(pmBtn('RESTART', pmRestart, 'warn'), pmBtn('CANCEL', () => pmShow('main'))); }
   else if (PMENU.sub === 'quit') { txt('Quit to the title? There are no saves yet, so this run is lost.'); two(pmBtn('QUIT', pmQuit, 'warn'), pmBtn('CANCEL', () => pmShow('main'))); }
@@ -551,7 +552,8 @@ const MMIC = { play: 'M8 5.5v13l10.5-6.5z', globe: 'M12 3a9 9 0 1 0 0 18 9 9 0 0
   door: 'M5 21V4h10v17M15 6h4v15M11 12.5h.1', plus: 'M12 5v14M5 12h14', team: 'M8 6.5a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6zM16.5 7.5a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8zM2.8 19c.5-3 2.6-4.9 5.2-4.9s4.7 1.9 5.2 4.9M13.6 15c2.6-.6 5.4.7 6.2 4' };
 const MMODES = [['1v1', '1v1', 'one on one'], ['2v2', '2v2', 'teams of two'], ['3v3', '3v3', 'teams of three'], ['ffa4', 'FREE-FOR-ALL', 'four players, all against all', 1]];
 const MMS = {
-  main: { t: 'PLAY', tiles: [{ l: 'PLAY STORY', s: 'the city, the hive, the robots', ic: 'play', wide: 1, hot: 1, f: () => selGo() } /* (1075) the confirm beat: the robot shot + her line */, { l: 'ONLINE', s: 'quick play · friends', ic: 'globe', go: 'online' },
+  main: { t: 'PLAY', tiles: [{ l: 'JACK IN', s: 'the Construct: the hub -- every world from its pads', ic: 'play', wide: 1, hot: 1, f: () => { try { sfxSet('ui', .5, 1.1, 1.2); } catch (e) {} navGo('./index.html?sb=construct&go=1&hub=1'); } } /* (Colin, Dec 12: the Construct IS THE HUB; the rest are quick shortcuts) */,
+    { l: 'PLAY STORY', s: 'shortcut: straight into the city', ic: 'play', f: () => selGo() } /* (1075) the confirm beat: the robot shot + her line */, { l: 'ONLINE', s: 'quick play · friends', ic: 'globe', go: 'online' },
     { l: 'ROBUGS', s: 'hold the beacon against the waves', ic: 'skull', go: 'robugs' }, { l: 'CHARACTER', s: 'pick your hero', ic: 'user', go: 'char' }, { l: 'OPTIONS', s: 'controls · sound · look', ic: 'gear', f: () => mmOptions() }] },
   online: { t: 'ONLINE', sub: 'QUICK PLAY: an open match, or a new one with bots', tiles: [...MMODES.map(([mo, l, s, sm]) => ({ l, s, sm, big: 1, f: () => mmQuick(mo) })),
     { l: 'PRIVATE MATCH', s: 'host or join friends', ic: 'lock', go: 'private' }, { l: 'CO-OP', s: 'the city together, 2 - 4', ic: 'team', go: 'coop' }] },
