@@ -24,6 +24,12 @@
 <div id="top">BUILDING KIT<small>DRAG TO TURN · PINCH TO ZOOM · TAP A ROW</small></div>
 <div id="rows"></div>
 <div id="build">KIT · BUILD 51</div>
+<button id="kback" aria-label="back to the title">&#9664; BACK</button>
+<style>#kback { position: fixed; left: calc(env(safe-area-inset-left) + 12px); top: calc(env(safe-area-inset-top) + 58px); z-index: 5; background: rgba(20,22,34,.8); color: #fff; border: 2px solid #36f4ff; border-radius: 14px; padding: 8px 14px; font: 800 12px/1 system-ui, sans-serif; letter-spacing: .14em; }</style>
+<script>/* (1720, his: the old KIT had no BACK) BACK / Escape / a pad's B or START -> the title (the sandbox list's page) */
+(function () { const go = () => { location.href = './index.html?t=' + Date.now(); }; document.getElementById('kback').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); go(); });
+  addEventListener('keydown', e => { if (e.key === 'Escape' || e.key === 'Backspace') go(); });
+  let was = false; (function poll() { requestAnimationFrame(poll); const g = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find(p => p && p.connected); const b = !!(g && ((g.buttons[1] && g.buttons[1].pressed) || (g.buttons[9] && g.buttons[9].pressed))); if (b && !was) go(); was = b; })(); })();</script>
 <script type="module">
 import * as THREE from 'three';
 import { KIT, KIT_CATS, kitBuild, kitTick, kitMats } from './kit.js?v=51';

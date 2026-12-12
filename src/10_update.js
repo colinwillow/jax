@@ -1400,6 +1400,8 @@ if (SBNOW) { const el = document.createElement('div'); el.id = 'sblabel'; el.inn
 function sbOpen() { const box = document.getElementById('sandboxes'), list = document.getElementById('sblist'); if (!box) return;
   if (!list.childElementCount) for (const S of SANDBOXES) { const b = document.createElement('button'); b.className = 'sbx'; b.innerHTML = S.name + '<small>' + S.d + '</small>';
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { sfxSet('ui', .5, 1.1, 1.2); } catch (er) {} navGo('./index.html?' + S.q + (S.title ? '' : '&go=1')); /* (08e) a title-set sandbox stays on the title */ /* (874) straight in: no title, no PLAY STORY */ }); list.appendChild(b); }
+  if (!list.querySelector('.sbkit')) { const b = document.createElement('button'); b.className = 'sbx sbkit'; b.innerHTML = 'BUILDING KIT<small>the first-days block kit viewer (its own page): drag to turn, pinch to zoom; BACK returns to the title</small>';   /* (1720) the old EXTRAS / KIT, now a sandbox row */
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { sfxSet('ui', .5, 1.1, 1.2); } catch (er) {} navGo('./kit.html'); }); list.appendChild(b); }
   box.classList.add('on'); }
 { const c = document.getElementById('sbclose'), box = document.getElementById('sandboxes'); if (c) c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); box.classList.remove('on'); });
   if (box) box.addEventListener('pointerdown', e => { if (e.target === box) box.classList.remove('on'); }); }

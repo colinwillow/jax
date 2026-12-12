@@ -478,7 +478,7 @@
     background: linear-gradient(90deg, #0a6f8a, #22d8f2 60%, #a6f8ff 96%, #fff 100%); box-shadow: 0 0 10px #22e0ff; } /* (1044) the bar CYAN */
   #lmsg { position: absolute; left: 0; right: 0; top: 100%; text-align: center; font: 600 11px system-ui, sans-serif; color: #ffb0e0; opacity: .8; }
   #err { position: fixed; left: 8px; bottom: 40px; right: 8px; color: #f66; font: 12px monospace; z-index: 11; white-space: pre-wrap; pointer-events: none; }
-body.ringmenu #selplay, body.ringmenu #selmenu { display: none !important; } /* (989) the RING menu replaces START + the side buttons */
+body.ringmenu #selplay, body.ringmenu #selmenu { display: none !important; } #selmenu [data-m=load] { display: none !important; } /* (1720) the OLD menu's LOAD was a dead end ('NO SAVES YET') */ /* (989) the RING menu replaces START + the side buttons */
 /* (1116) MENU FLOW STEPS: screen 1 = CHOOSE YOUR FIGHTER (the hero arrows + SELECT); screen 2 = the ring (no hero arrows) */
 #flowtitle, #flowgo { display: none; } body.flowfighter #flowtitle { display: flex; } body.flowfighter #flowgo { display: block; }
 body.flowsteps:not(.flowfighter) #select .row { display: none; }
