@@ -427,3 +427,13 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
 - Keyboard Y = the tap. There is no gamepad vehicle binding (06 pad map), so nothing to repoint.
 - TWO = the old bike + jet buttons with the aimed throw.
 - Headless note: swiftshader runs ~1 fps, so the browser stamps a 90 ms touch ~1.2 s apart. The proof (work/veh1.mjs) stretches the thresholds in the test only.
+
+## THE CUBE'S MOTORCYCLE NEVER APPEARED (his, on 1777: "it goes out and then there's nothing there ... been like that for a while") -- fixed
+- Cause (measured):
+  - The bike exists only with CITY BIKES on (05m bkCityBuild, jax.citybike) or on ?sb=bike, and its tick (10) runs only then.
+  - With CITY BIKES: OFF (or any ?sb= page) BIKE.root stayed null. vcbVehicle returned early, so the cube opened on nothing, and VEH1 even marked a BIKE as out.
+  - The jet worked because jetSpawn builds the jet on demand.
+  - With city bikes on, the bike was always there (headless: 16 meshes, 5 drawn = the new model, beside her).
+- Fix: vcbBikeEnsure() at every bike toss (VEH1 tap, vcbPress, thrSwapIn) switches the bike on and builds it on demand. Its parked twins stay hidden (vcbWorld), so no city bikes appear.
+- Proof (work/bkprobe.mjs, CB=0): fresh load, no bike object -> first toss builds it and it unfolds beside her -> fold (gone) -> second toss (back).
+- The JET icon (PZI.jet) is now the JET BIKE, side on: hull + nose, saddle, bars, tail fin, a booster pod on its arm, hover dashes. Same outline style as the motorcycle icon; no filter.

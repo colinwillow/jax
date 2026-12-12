@@ -437,7 +437,14 @@ function vcbWorld() { if (typeof BIKE === 'undefined' || !BIKE.built || !BIKE.ro
 function vcbPark(B) { B.pos.set(4000, -60, 4000); B.v.set(0, 0, 0); B.speed = 0; B.vy = 0; B.air = false; }
 function vcbGod() { return typeof GOD !== 'undefined' && GOD.on && VCB.godAll; }
 /* kind: 'BIKE' / 'JET' (a button's own vehicle, for this throw only) or undefined = the loadout */
-function vcbPress(kind) { if (!VCB.on || BBX.sb || (typeof selecting !== 'undefined' && selecting)) return; if (VCB.st === 'idle' && (VCB.charge >= 1 || vcbGod())) { VCB.cur = kind || VCB.pick; vcbBuild(); VCB.st = 'hold'; VCB.g.visible = true; vcbLids(0, 0); try { sfxSet('ui', .6, .9, 1); } catch (e) {} bbxTone('latch', .8); }
+/* (Colin, on 1777: "the motorcycle goes out and then there's nothing there") the cube's BIKE needs the bike to EXIST: it is built only with CITY BIKES on
+   (05m bkCityBuild, jax.citybike) or ?sb=bike, and its tick (10) runs only then -- with CITY BIKES: OFF (or any ?sb= page) BIKE.root stayed null, vcbVehicle
+   returned, and the cube opened on nothing. Now the cube switches the bike on and builds it ON DEMAND at the toss (as jetSpawn builds the jet); its parked
+   twins stay hidden (vcbWorld), so no city bikes appear. */
+function vcbBikeEnsure() { if (typeof BIKE === 'undefined') return false; const B = BIKE; if (!B.on && !B.city) B.city = true;
+  if (!B.built && typeof bkCityBuild === 'function' && player && !(typeof selecting !== 'undefined' && selecting)) { try { bkCityBuild(); VCB.bikeBuilt = (VCB.bikeBuilt || 0) + 1; } catch (e) { console.warn('vcb bike build', e); } }
+  return !!B.root; }
+function vcbPress(kind) { if (!VCB.on || BBX.sb || (typeof selecting !== 'undefined' && selecting)) return; if (VCB.st === 'idle' && (VCB.charge >= 1 || vcbGod())) { VCB.cur = kind || VCB.pick; if (VCB.cur !== 'JET') vcbBikeEnsure(); vcbBuild(); VCB.st = 'hold'; VCB.g.visible = true; vcbLids(0, 0); try { sfxSet('ui', .6, .9, 1); } catch (e) {} bbxTone('latch', .8); }
   else if (VCB.st === 'hold') vcbThrow(); }
 VCB.godAll = (() => { try { return localStorage.getItem('jax.godveh') !== '0'; } catch (e) { return true; } })();
 function vcbThrow() { VCB.T = VCB.H = 0; VCB.v0 = null; const P = player, fx = Math.sin(player.yaw), fz = Math.cos(player.yaw); VCB.a.copy(VCB.g.position); let x = P.pos.x + fx * 3.5, z = P.pos.z + fz * 3.5, y = P.pos.y;
@@ -518,7 +525,7 @@ function thrLoad(k, quiet) { if (!thrItems().includes(k)) k = 'nade'; const was 
 function thrSpin(d) { const L = thrItems(); if (L.length < 2) { thrLoad('nade', true); return; } const i = Math.max(0, L.indexOf(THR.cur)); THR.dir = d * 360 / L.length; thrLoad(L[(i + d + L.length) % L.length]);
   for (let q = 0; q < 2; q++) setTimeout(() => { try { sfxSet('ui', .25, 1.5 + q * .2, 1.6 + q * .2); } catch (e) {} }, 40 + q * 55); }
 /* SWAP: the coloured copy of the source button's icon flies into the grenade button, then loads */
-function thrSwapIn(k, src) { if (k === 'bike' || k === 'jet') PEZ.lastVeh = k; if (!thrItems().includes(k) || typeof bombBtn === 'undefined') return false; const a = src.getBoundingClientRect(), b = bombBtn.getBoundingClientRect(); if (!b.width) return false; const K = THR.K[k];
+function thrSwapIn(k, src) { if (k === 'bike' || k === 'jet') PEZ.lastVeh = k; if (k === 'bike') vcbBikeEnsure(); if (!thrItems().includes(k) || typeof bombBtn === 'undefined') return false; const a = src.getBoundingClientRect(), b = bombBtn.getBoundingClientRect(); if (!b.width) return false; const K = THR.K[k];
   const f = document.createElement('div'); f.textContent = K.i; f.style.cssText = `position:fixed;left:${a.left + a.width / 2 - 20}px;top:${a.top + a.height / 2 - 20}px;width:40px;height:40px;border-radius:20px;z-index:40;pointer-events:none;display:flex;align-items:center;justify-content:center;font:800 20px/1 system-ui,sans-serif;color:#fff;background:${K.c};border:2px solid #fff;opacity:.95`;
   document.body.appendChild(f); THR.flying = f; const dx = b.left + b.width / 2 - (a.left + a.width / 2), dy = b.top + b.height / 2 - (a.top + a.height / 2); try { sfxSet('whoosh', .35, 1.3, 1.45); } catch (e) {}
   f.animate([{ transform: 'translate(0,0) scale(1) rotate(0)' }, { transform: `translate(${dx * .5}px,${dy * .5 - 40}px) scale(1.25) rotate(200deg)`, offset: .5 }, { transform: `translate(${dx}px,${dy}px) scale(.8) rotate(360deg)` }], { duration: THR.swapMs || 420, easing: 'cubic-bezier(.4,0,.6,1)' }).onfinish = () => { f.remove(); THR.flying = null; THR.dir = 90; thrLoad(k); try { thrAfterLoad(k); } catch (er) { console.warn('throw mode', er); }
@@ -579,7 +586,8 @@ function pezWidth() { const sal = parseFloat(getComputedStyle(document.documentE
 // then the goggles) on its 62 px rhythm, round the power-up rail; MUSIC sits beside the camera at the top. PILLS = the 1316 layout.
 PEZ.match = (() => { try { return localStorage.getItem('jax.lmatch') !== '0'; } catch (e) { return true; } })();
 const PZI = { bike: '<svg class="lic" viewBox="0 0 24 24" width="26" height="26"><circle cx="5.5" cy="16" r="3.4" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="18.5" cy="16" r="3.4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5.5 16l4-6h5l4 6M9.5 10l-1.5-3h-2.5M14.5 10l2-3h2.5M11 13.5h3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  jet: '<svg class="lic" viewBox="0 0 24 24" width="26" height="26"><path d="M12 2.5c.9 0 1.4 1.3 1.4 3.3v3.6l7.6 4.4v2l-7.6-2.2v3.9l2.2 1.7v1.6L12 19.8l-3.6 1v-1.6l2.2-1.7v-3.9L3 15.8v-2l7.6-4.4V5.8c0-2 .5-3.3 1.4-3.3z" fill="currentColor"/></svg>',
+  jet: '<svg class="lic" viewBox="0 0 24 24" width="26" height="26"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12h12.2l5 2-5 2H3.5z"/><path d="M4.6 12L3.6 9.2h2l1.4 2.8"/><path d="M8.2 12c.5-1.3 1.6-1.9 3.3-1.9"/><path d="M14.6 12l1.2-3h1.9"/><path d="M10.6 16v1.8"/><rect x="6" y="17.8" width="9.2" height="3" rx="1.5"/></g><path d="M8 23h1.6M11.6 23h1.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" opacity=".7"/></svg>', /* (Colin, on 1777) the JET BIKE, side on: hull + nose, saddle, bars, tail fin, a booster pod on its arm, hover dashes -- was a plane */
+
   music: '<svg class="lic" viewBox="0 0 24 24" width="22" height="22"><path d="M9 17.5V5.5l10-2v12" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><circle cx="6.5" cy="17.5" r="2.6" fill="currentColor"/><circle cx="16.5" cy="15.5" r="2.6" fill="currentColor"/></svg>' };
 PEZ.one = (() => { try { return localStorage.getItem('jax.lone') !== '0'; } catch (e) { return true; } })();
 PEZ.gogLow = (() => { try { return localStorage.getItem('jax.goglow') !== '0'; } catch (e) { return true; } })();
@@ -1521,7 +1529,7 @@ function veh1Kind() { const k = VCB.pick === 'JET' && typeof jetSpawn === 'funct
 function veh1Riding() { return (typeof BIKE !== 'undefined' && BIKE.ride) || (typeof JETV !== 'undefined' && JETV.ride); }
 function veh1Deploy(kind) { if (!VCB.on || BBX.sb || (typeof selecting !== 'undefined' && selecting) || VCB.st !== 'idle' || !player) return false;
   if (!(VCB.charge >= 1 || vcbGod())) { const b = VCB.btn; if (b) b.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'translateX(0)' }], { duration: 220 }); try { sfxSet('ui', .4, .6, .65); } catch (e) {} return false; }
-  VCB.cur = kind; vcbBuild(); VCB.st = 'hold'; VCB.g.visible = true; vcbLids(0, 0); VCB.t = 0; const P = player; P.throwYaw = P.yaw; P.throwT = 0; P.nadePend = null; try { sfxWhoosh(); } catch (e) {} bbxTone('latch', .8);
+  VCB.cur = kind; if (kind !== 'JET') vcbBikeEnsure(); vcbBuild(); VCB.st = 'hold'; VCB.g.visible = true; vcbLids(0, 0); VCB.t = 0; const P = player; P.throwYaw = P.yaw; P.throwT = 0; P.nadePend = null; try { sfxWhoosh(); } catch (e) {} bbxTone('latch', .8);
   VCB.st = 'v1toss'; VCB.t = 0; VEH1.n.dep++; return true; }
 /* the toss: from her hand (the clip's release, ~.12 s) in a short low arc to BESIDE her (her right, a little ahead), facing her way; then vcbTick's own landing */
 function veh1Toss(dt) { const P = player, g = VCB.g; VCB.t += dt;
