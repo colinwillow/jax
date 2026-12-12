@@ -517,23 +517,34 @@ function danceAttach(rec) { danceSrc().then(D => { if (!D || !rec.restLocal || r
    (groove act: groove or dance_01): at every key the gun arm is re-aimed in her CHEST's frame (spine2, so it rides the dance's torso sway): the upper arm up + out +
    a little forward (GUNUP.arm), the forearm up from a bent elbow (GUNUP.fore), the hand turned so the barrel points up (GUNUP.bar) -- 'gun in the air'; the rest of her
    body keeps the clip. The baked gun clear (DGUN) still checks it after. Perf SELECT GUN ARM: UP (default) / CLIP (jax.gunup). */
-const GUNUP = { on: (() => { try { return localStorage.getItem('jax.gunup') !== 'CLIP'; } catch (e) { return true; } })(), arm: [.62, .55, .3], fore: [-.12, .97, .18], bar: [.12, .96, .22] };
+const GUNUP = { on: (() => { try { return localStorage.getItem('jax.gunup') !== 'CLIP'; } catch (e) { return true; } })(), pose: (() => { try { return localStorage.getItem('jax.gunpose') || 'UP'; } catch (e) { return 'UP'; } })(),
+  /* (Colin on 1772: 'too much up in the air ... the UPPER ARM sits about 45 deg slightly DOWN and out from the shoulder; the FOREARM points up at a natural angle -- 007's classic gun-up')
+     UP = that; HIGH = 1772's tall arm. Directions in model space at rest (x = out on her gun side, y = up, z = forward) */
+  P: { UP: { arm: [.7, -.62, .36], fore: [-.28, .9, .34], bar: [-.06, .97, .22] }, HIGH: { arm: [.62, .55, .3], fore: [-.12, .97, .18], bar: [.12, .96, .22] } } };
+/* (1787, Colin: 'they turn their shoulder and the whole arm rotates to an unnatural rotation') the pose is SOLVED ONCE, on her REST pose, in her CHEST's frame -- the upper arm,
+   forearm and hand turned from rest onto the pose's directions (the smallest turn from rest: a natural roll, no per-key re-aim from the clip's arm, which flipped the twist) --
+   so the forearm + hand are constant locals and the upper arm is constant relative to the chest; each key only carries it through the clip's own shoulder (clavicle) bone */
 function danceGunUp(rec, c) { const sc = rec.scene, side = (typeof TGA !== 'undefined' && TGA.side) || 'Right', sd = side === 'Right' ? -1 : 1, find = re => { let r = null; sc.traverse(o => { if (!r && o.isBone && re.test(o.name)) r = o; }); return r; };
-  const arm = find(new RegExp(side + 'Arm$')), fore = find(new RegExp(side + 'ForeArm$')), hand = find(new RegExp(side + 'Hand$')), chest = find(/Spine2$/) || find(/Spine1$/); if (!arm || !fore || !hand || !chest || !rec.restMQ) return;
+  const arm = find(new RegExp(side + 'Arm$')), fore = find(new RegExp(side + 'ForeArm$')), hand = find(new RegExp(side + 'Hand$')), chest = find(/Spine2$/) || find(/Spine1$/); if (!arm || !fore || !hand || !chest || !arm.parent || !rec.restLocal) return;
   const tA = c.tracks.find(t => t.name === arm.name + '.quaternion'), tF = c.tracks.find(t => t.name === fore.name + '.quaternion'), tH = c.tracks.find(t => t.name === hand.name + '.quaternion'); if (!tA || !tF || !tH || tA.times.length !== tF.times.length || tA.times.length !== tH.times.length) return;
-  const restC = rec.restMQ.get(chest.name); if (!restC) return;
-  /* the barrel in the hand's own frame (the gun as seated now; else the hand's +Y) */
+  const PZ = GUNUP.P[GUNUP.pose] || GUNUP.P.UP;
+  /* the barrel in the hand's own frame (the gun as seated now; else none) */
   let barL = null; try { if (typeof gripBarrel === 'function' && model === sc) { const v = gripBarrel(side, new THREE.Vector3()); if (v && v.lengthSq() > 1e-6) { hand.updateMatrixWorld(true); barL = v.normalize().applyQuaternion(hand.getWorldQuaternion(new THREE.Quaternion()).invert()); } } } catch (e) {}
-  const keep = rec.restLocal.map(([b]) => [b.quaternion.clone(), b.position.clone()]), mx = new THREE.AnimationMixer(sc), a = mx.clipAction(c); a.play();
-  const mq = new THREE.Quaternion(), cq = new THREE.Quaternion(), dq = new THREE.Quaternion(), w = new THREE.Quaternion(), pw = new THREE.Quaternion(), A = new THREE.Vector3(), B = new THREE.Vector3(), D = new THREE.Vector3();
-  const dir = v => D.set(sd * v[0], v[1], v[2]).normalize().applyQuaternion(dq).clone();   /* model space at rest -> her chest now -> world */
+  const keep = rec.restLocal.map(([b]) => [b.quaternion.clone(), b.position.clone()]), back = () => { rec.restLocal.forEach(([b], i) => { b.quaternion.copy(keep[i][0]); b.position.copy(keep[i][1]); }); sc.updateMatrixWorld(true); };
+  const A = new THREE.Vector3(), B = new THREE.Vector3(), w = new THREE.Quaternion(), pw = new THREE.Quaternion(), mq = new THREE.Quaternion();
   const aim = (b, child, to) => { b.getWorldPosition(A); child.getWorldPosition(B); const cur = B.sub(A).normalize(); b.getWorldQuaternion(w); b.parent.getWorldQuaternion(pw); b.quaternion.copy(pw.invert().multiply(new THREE.Quaternion().setFromUnitVectors(cur, to).multiply(w))); b.updateMatrixWorld(true); };
-  let n = 0; try { const T = tA.times; for (let i = 0; i < T.length; i++) { mx.setTime(T[i]); sc.updateMatrixWorld(true); sc.getWorldQuaternion(mq); const cm = mq.clone().invert().multiply(chest.getWorldQuaternion(cq)); dq.copy(mq).multiply(cm).multiply(restC.clone().invert());
-      aim(arm, fore, dir(GUNUP.arm)); aim(fore, hand, dir(GUNUP.fore));
-      if (barL) { hand.getWorldQuaternion(w); const bw = barL.clone().applyQuaternion(w), to = dir(GUNUP.bar); hand.parent.getWorldQuaternion(pw); hand.quaternion.copy(pw.invert().multiply(new THREE.Quaternion().setFromUnitVectors(bw, to).multiply(w))); hand.updateMatrixWorld(true); }
-      arm.quaternion.toArray(tA.values, i * 4); fore.quaternion.toArray(tF.values, i * 4); hand.quaternion.toArray(tH.values, i * 4); n++; } }
-  finally { a.stop(); mx.uncacheRoot(sc); rec.restLocal.forEach(([b], i) => { b.quaternion.copy(keep[i][0]); b.position.copy(keep[i][1]); }); sc.updateMatrixWorld(true); }
-  rec.gunUp = { keys: n, barrel: !!barL }; }
+  let armInChest, foreL, handL; const handRest = rec.restLocal.find(([b]) => b === hand);
+  try { for (const [b, q, p] of rec.restLocal) { b.quaternion.copy(q); b.position.copy(p); } sc.updateMatrixWorld(true); sc.getWorldQuaternion(mq); const dir = v => new THREE.Vector3(sd * v[0], v[1], v[2]).normalize().applyQuaternion(mq);
+    aim(arm, fore, dir(PZ.arm)); aim(fore, hand, dir(PZ.fore)); if (barL) { hand.getWorldQuaternion(w); const bw = barL.clone().applyQuaternion(w); hand.parent.getWorldQuaternion(pw); hand.quaternion.copy(pw.invert().multiply(new THREE.Quaternion().setFromUnitVectors(bw, dir(PZ.bar)).multiply(w))); hand.updateMatrixWorld(true); }
+    armInChest = chest.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(arm.getWorldQuaternion(new THREE.Quaternion())); foreL = fore.quaternion.clone(); handL = hand.quaternion.clone(); }
+  finally { back(); }
+  const mx = new THREE.AnimationMixer(sc), act = mx.clipAction(c); act.play(); const cw = new THREE.Quaternion(), q = new THREE.Quaternion(), prev = new THREE.Quaternion(); let n = 0, maxStep = 0;
+  try { const T = tA.times; for (let i = 0; i < T.length; i++) { mx.setTime(T[i]); sc.updateMatrixWorld(true); chest.getWorldQuaternion(cw); arm.parent.getWorldQuaternion(pw);
+      q.copy(pw.invert().multiply(cw.multiply(armInChest))); if (i && q.dot(prev) < 0) { q.x = -q.x; q.y = -q.y; q.z = -q.z; q.w = -q.w; } /* the same hemisphere as the last key: no sign flip for the interpolation */
+      if (i) maxStep = Math.max(maxStep, 2 * Math.acos(Math.min(1, Math.abs(q.dot(prev)))) * 57.3); prev.copy(q);
+      q.toArray(tA.values, i * 4); foreL.toArray(tF.values, i * 4); handL.toArray(tH.values, i * 4); n++; } }
+  finally { act.stop(); mx.uncacheRoot(sc); back(); }
+  rec.gunUp = { keys: n, barrel: !!barL, pose: GUNUP.pose, maxStepDeg: +maxStep.toFixed(2) }; }
 /* (Colin, Dec 12: "at one moment her RIGHT (gun) arm passes into her body") DANCE GUN CLEAR, BAKED: at every key of the select dance (every 2nd, then filled)
    her gun arm's forearm + hand skin and the gun's mesh (seated in that hand as it is drawn) are measured against her own body skin (hips / spine / legs / skirt:
    the nearest vertex's skinned normal -- negative = inside); where it comes within DGUN.margin the upper arm turns OUT (about the shoulder's rest forward, as
