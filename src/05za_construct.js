@@ -65,11 +65,25 @@ const CONPOOL = `uniform vec4 uPLp[6]; uniform vec3 uPLc[6]; uniform float uWarm
    variation in lightness only, the hue held within +-.015), trims MAGENTA-plum; every GLOW / light / label / pad / FX colour onto CYAN or AMBER (+ the magenta
    trim glow) -- the destinations (pads, their pools, labels, holograms) re-coloured amber / cyan / magenta; the floor plating pulled from blue to plum; the
    rig's sky plum. Stray hues (teal, rose, green-grey, orange armour) cut. OLD = the 1780 role colours. Reload. */
-const CONPC = { on: (() => { try { return localStorage.getItem('jax.hubPal') !== 'OLD'; } catch (e) { return true; } })() };
+const CONPC = { mode: (() => { try { const v = localStorage.getItem('jax.hubPal'); return v === 'CITY' || v === 'OLD' ? v : 'REF'; } catch (e) { return 'REF'; } })() };
+CONPC.on = CONPC.mode !== 'OLD'; CONPC.ref = CONPC.mode === 'REF';
+/* (1822, Colin's own reference: images/reference/construct/hub_palette_ref.webp, Havoc's loading screen -- "the blue and the pink and the orange and grey ... not too
+   pink, not too blue") HUB PALETTE: REF (default) -- the big surfaces DEEP AUBERGINE / plum-black; the structure (pillars, blocks, pipes, trims) WARM GREY armour
+   metal (mauve-grey, gunmetal); HOT PINK leads every glow (strips, pad rims, pools, the rim light); CYAN kept sparingly (a hashed ~1 in 5 of the old cyan strips,
+   the sigil / holo lines); ORANGE / brass the small warm accent (the old amber, the tan fittings). The painted skin keeps the vertex lightness (no lift), so the
+   dark shells and the grey armour stay apart. CITY = 1816, OLD = 1780. Reload. */
+function conPalRef(c, glow, hv) { c.getHSL(_cpH); const h = _cpH.h, sat = _cpH.s, l = _cpH.l, j = hv - .5, warm = sat > .3 && h >= .02 && h < .16, purp = sat > .2 && (h > .66 || h < .02), cy = h > .42 && h < .6 && sat > .3;
+  if (glow > .01) { if (cy && hv < .2) c.setHSL(.52, .95, Math.min(.5, l)); else if (warm && hv < .3) c.setHSL(.07, .95, .5); else c.setHSL(.9, .92, .55); return c; }
+  if (warm && hv > .85) c.setHSL(.09, .55, .2 + j * .03);   /* brass / orange fittings (a few) */
+  else if (warm) c.setHSL(.95 + j * .02, .12, .16 + j * .04);   /* the old tan armour: grey armour metal */
+  else if (purp) c.setHSL(.96, .28, .3 + l * .1 + j * .04);   /* trims: light mauve-grey armour */
+  else if (l < .36) c.setHSL(.86, .25, .012 + j * .004);   /* plates: plum-black */
+  else if (l > .74) c.setHSL(.88 + j * .02, .3, .022 + l * .014 + j * .01);   /* the big shells: deep aubergine */
+  else c.setHSL(.95 + j * .02, .14 + j * .06, .13 + l * .1 + j * .04); return c; }   /* the structure: warm grey armour metal */
 function conPalCity(c, glow, hv) { c.getHSL(_cpH); const h = _cpH.h, sat = _cpH.s, l = _cpH.l, j = hv - .5, warm = sat > .3 && h >= .02 && h < .16, purp = sat > .2 && (h > .66 || h < .02);
   if (glow > .01) { if (h > .42 && h < .6 && sat > .3) c.setHSL(.52, .95, Math.min(.5, l)); else if (sat < .15) c.setHSL(.52, .55, .55); else if (warm) c.setHSL(.1, .95, .5); else if (purp) c.setHSL(.9, .9, .5); else c.setHSL(.1, .95, .5); return c; }
   if (purp) c.setHSL(.9, .42, .13 + l * .08 + j * .02); else if (l < .36) c.setHSL(.8, .22, .045); else if (l > .74) c.setHSL(.83 + j * .03, .26, .075 + l * .1 + j * .04); else c.setHSL(.82 + j * .02, .2, .06 + l * .09 + j * .03); return c; }
-function conPalDark(c, glow, hv = .5) { if (CONPC.on) return conPalCity(c, glow, hv); if (CONLW.on && glow <= .01) { c.getHSL(_cpH); const h = _cpH.h, sat = _cpH.s, l = _cpH.l, warm = sat > .3 && h >= .02 && h < .16, purp = sat > .2 && (h > .66 || h < .02), j = hv - .5;
+function conPalDark(c, glow, hv = .5) { if (CONPC.ref) return conPalRef(c, glow, hv); if (CONPC.on) return conPalCity(c, glow, hv); if (CONLW.on && glow <= .01) { c.getHSL(_cpH); const h = _cpH.h, sat = _cpH.s, l = _cpH.l, warm = sat > .3 && h >= .02 && h < .16, purp = sat > .2 && (h > .66 || h < .02), j = hv - .5;
     if (warm) c.setHSL(.075, .55, .2 + l * .12 + j * .03); else if (purp) c.setHSL(.93, .45, .16 + l * .1 + j * .03); else if (l < .36) c.setHSL(.66, .15, .055);
     else if (l > .74) c.setHSL(.73 + j * .06, .24 + j * .1, .07 + l * .12 + j * .045); else c.setHSL(.5 + j * .03, .3, .07 + l * .13 + j * .03); return c; }
   c.getHSL(_cpH); const h = _cpH.h, sat = _cpH.s, l = _cpH.l, warm = sat > .3 && h >= .02 && h < .16, purp = sat > .2 && (h > .66 || h < .02);
@@ -123,7 +137,7 @@ function conMat(gk) { const m = new THREE.MeshStandardMaterial({ vertexColors: t
     vec3 an2 = abs(vWn); bool city = uHt > 1.5; vec2 pq = (an2.x > .6 ? vWp.zy : an2.y > .6 ? vWp.xz : vWp.xy) / (city ? 2. : 3.);
     float lv = dot(diffuseColor.rgb, vec3(.3333)), ti = city ? (lv > .011 ? 0. : 3.) : 3.; vec2 o = vec2(mod(ti, 2.), 1. - floor(ti / 2.)) * .5, sc = vec2(city ? .484 : .5);
     vec3 pt = textureGrad(uPnl, o + (city ? .008 : 0.) + fract(pq) * sc, dFdx(pq) * sc, dFdy(pq) * sc).rgb; float pl = dot(pt, vec3(.3, .59, .11)), gr = texture2D(uGrn, pq * .6).r;
-    if (city) { float tl = mix(.06, .21, clamp((lv - .003) * 34., 0., 1.)); vec3 base = uWarm > .5 ? diffuseColor.rgb / max(lv, .0015) * tl * .9 : mix(vec3(.05, .042, .09), vec3(.2, .17, .31), clamp((lv - .003) * 34., 0., 1.));   /* WARM: the role hue kept */ base = mix(base, diffuseColor.rgb * 3.4, cGold);
+    if (city) { float tl = ${CONPC.ref ? 'lv * 1.1 + .004' : 'mix(.06, .21, clamp((lv - .003) * 34., 0., 1.))'}; vec3 base = uWarm > .5 ? diffuseColor.rgb / max(lv, .0015) * tl * .9 : mix(vec3(.05, .042, .09), vec3(.2, .17, .31), clamp((lv - .003) * 34., 0., 1.));   /* WARM: the role hue kept */ base = mix(base, diffuseColor.rgb * 3.4, cGold);
       diffuseColor.rgb = base * mix(vec3(1.), pt / .31, .9) * (.84 + .32 * gr); }
     else diffuseColor.rgb *= mix((.45 + 1.7 * pl) * (.78 + .44 * gr), 1., cGold * .6);
     cTx.b = pl; cTx.r = gr; }` : ''}
@@ -419,7 +433,7 @@ function conFloorMat(R, arches) { const m = new THREE.MeshStandardMaterial({ col
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.1), clamp(inl.r + inl.b, 0., 1.) * .6);
   vec3 pe = texture2D(emissiveMap, vEmissiveMapUv).rgb; float pl = max(pe.r, max(pe.g, pe.b)); /* the PAINTED reflection as a TINT: the colour of what stands above, not a white wash */
   vec3 hue = pe / max(pl, .001); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * hue * hue, clamp(pl * uPT, 0., .9));
-  ${CONPAL.dark && CONTX().plt ? 'if (uHt > .5) { vec3 plt = texture2D(uPlt, fp / 8.).rgb; float gw = texture2D(uGrn, fp / 7.).r; diffuseColor.rgb = mix(diffuseColor.rgb, plt * (.75 + .5 * gw) * (uHt > 1.5 ? 1.8 : 1.) * ' + (CONPC.on ? 'vec3(1.4, .68, .95)' : 'vec3(1.)') + ', uHt > 1.5 ? .92 : .85) * (1. - grout * (uHt > 1.5 ? .15 : .3)); }' : ''}`)
+  ${CONPAL.dark && CONTX().plt ? 'if (uHt > .5) { vec3 plt = texture2D(uPlt, fp / 8.).rgb; float gw = texture2D(uGrn, fp / 7.).r; diffuseColor.rgb = mix(diffuseColor.rgb, plt * (.75 + .5 * gw) * (uHt > 1.5 ? 1.8 : 1.) * ' + (CONPC.ref ? 'vec3(.62, .4, .55)' : CONPC.on ? 'vec3(1.4, .68, .95)' : 'vec3(1.)') + ', uHt > 1.5 ? .92 : .85) * (1. - grout * (uHt > 1.5 ? .15 : .3)); }' : ''}`)
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n  totalEmissiveRadiance += inl * uGK * .9 + vec3(.4, 2.2, 2.6) * disE * 2.;\n  if (uWarm > .5) reflectedLight.directDiffuse += material.diffuseColor * conPool(vec3(vFW.x, 0., vFW.y), vec3(0., 1., 0.));'); };
   m.customProgramCacheKey = () => 'construct-floor' + (CONPAL.dark ? 'd' : ''); return m; }
 // the painted reflection (chamber 08e chbFloorGlow's trick): the hub's purple + pink under it, the beam's cyan core, each arch's colour pooled in front of it,
@@ -442,7 +456,7 @@ function conEnvSize(e) { const h = e && e.image && e.image.height; return h && h
 function conEnvMake(size) { try { const sc = new THREE.Scene(), b = new THREE.Mesh(new THREE.BoxGeometry(60, 30, 60), new THREE.MeshBasicMaterial({ color: CONPAL.dark ? 0x0c0a14 : 0xeeedf4, side: THREE.BackSide })); b.position.y = 12; sc.add(b);
     const st = (w, h, d, x, y, z, col, k) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(k) })); m.position.set(x, y, z); sc.add(m); };
     for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, x = Math.sin(a) * 29, z = Math.cos(a) * 29; st(Math.abs(Math.cos(a)) * 50 + 1, .6, Math.abs(Math.sin(a)) * 50 + 1, x, 7.6, z, CONPC.on && CONPAL.dark ? 0x7a3a8a : CONC.cyan, 1.6); }
-    st(14, 4, 14, 0, 3, 0, CONPAL.dark ? (CONPC.on ? 0x3a1a40 : 0x3a2470) : CONC.purple, 1); st(26, .8, 26, 0, 18, 0, CONPAL.dark ? (CONPC.on ? 0x6a3a22 : 0x1d7a96) : CONC.pink, 1.4); st(2, 26, 2, 0, 20, 0, CONC.cyan, 2);
+    st(14, 4, 14, 0, 3, 0, CONPAL.dark ? (CONPC.on ? 0x3a1a40 : 0x3a2470) : CONC.purple, 1); st(26, .8, 26, 0, 18, 0, CONPAL.dark ? (CONPC.ref ? 0x6a1a4c : CONPC.on ? 0x6a3a22 : 0x1d7a96) : CONC.pink, 1.4); st(2, 26, 2, 0, 20, 0, CONC.cyan, 2);
     const pm = new THREE.PMREMGenerator(renderer), t = pm.fromScene(sc, .03, .1, 60, { size: size || 128 }).texture; pm.dispose(); sc.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); return t; } catch (e) { console.warn('construct env', e); return null; } }
 // ---- the beam (+ two helix ribbons in the same draw: aK 0 = the column, 1 = a ribbon) and the portal panels (dark glass, a glowing rim, a faint cube grid)
 function conBeam(c, R) { const cyl = new THREE.CylinderGeometry(1.0, 1.0, 26, 24, 1, true); cyl.translate(0, .7 + 13, 0); const parts = [cyl];
@@ -471,7 +485,7 @@ const CON_DEST = [
   { id: 'story', name: 'HAZARD CITY', col: 0xff8a2a, phi: -.3, holo: 'city', hs: 1.25 },
   { id: 'arena', name: 'BALL ARENA', col: 0x3fe8ff, phi: 0, holo: 'arena', hs: 1.5 },
   { id: 'cube', name: 'CUBE ARENA', col: 0xb06cff, phi: .3, holo: 'cube', hs: 1.5, url: './index.html?zone=cube&go=1&hub=1', spin: 1 } ];
-if (CONPC.on && CONPAL.dark) { const M = { story: 0xffa628, arena: 0x3fe8ff, cube: 0xff4fd2 }; for (const D of CON_DEST) if (M[D.id]) D.col = M[D.id]; }   /* (HUB PALETTE CITY) amber / cyan / magenta */
+if (CONPC.on && CONPAL.dark) { const M = CONPC.ref ? { story: 0xff7a2a, arena: 0x3fe8ff, cube: 0xff3fd2 } : { story: 0xffa628, arena: 0x3fe8ff, cube: 0xff4fd2 }; for (const D of CON_DEST) if (M[D.id]) D.col = M[D.id]; }   /* (HUB PALETTE CITY) amber / cyan / magenta */
 CON.hub = /[?&]hub=1(&|$)/.test(location.search);
 // (Colin after 1755: "the hub is pretty messy ... we got ahead of ourselves") THE STRIP-BACK: from her spawn it reads "three pads, pick one". Every removed
 // piece is on its own switch (perf LOOK, reloads), all OFF: HUB SIGIL (the 3-D loader sigil; the dark deck stays), HUB MOTES (the floating cubes, the particle
@@ -1129,7 +1143,7 @@ const CONTOD = { DREAM: { hc: 0x6c66a0, hi: .75, hg: 0x120e1c, sc: 0xc8bcff, si:
   NIGHT: { hc: 0x46447e, hi: .55, hg: 0x0a0812, sc: 0x9cb0ff, si: .8, fc: 0x2fb8ff, fi: .6, env: .4, bg: 0x030208, exp: .9 },
   EVENING: { hc: 0xd898b8, hi: 1.0, hg: 0x2a1420, sc: 0xffa070, si: 1.35, fc: 0xff7ad0, fi: .6, env: .7, bg: 0x3a1830, exp: 1.05 },
   DAY: { hc: 0xb8b2e8, hi: 1.35, hg: 0x3a3450, sc: 0xfff2e8, si: 1.6, fc: 0x8fe8ff, fi: .55, env: .85, bg: 0x4b4470, exp: 1.12 } };
-const CONTODW = (() => { const D = { hc: CONPC.on ? 0x8c74b0 : 0x7c86c4, hi: .72, hg: 0x241820, sc: CONPC.on ? 0xffd2c0 : 0xffc48a, si: CONPC.on ? 1.2 : 1.35, fc: CONPC.on ? 0x6ad0f0 : 0x3fd8ff, fi: CONPC.on ? .35 : .6, env: .55, bg: 0x0a0810, exp: 1.05, pk: 1 }, P = TIME.P, c1 = new THREE.Color(), c2 = new THREE.Color();
+const CONTODW = (() => { const D = { hc: CONPC.ref ? 0x8a6a96 : CONPC.on ? 0x8c74b0 : 0x7c86c4, hi: .72, hg: 0x241820, sc: CONPC.ref ? 0xffd8c8 : CONPC.on ? 0xffd2c0 : 0xffc48a, si: CONPC.on ? 1.2 : 1.35, fc: CONPC.ref ? 0xd86ab8 : CONPC.on ? 0x6ad0f0 : 0x3fd8ff, fi: CONPC.on ? .35 : .6, env: .55, bg: 0x0a0810, exp: 1.05, pk: 1 }, P = TIME.P, c1 = new THREE.Color(), c2 = new THREE.Color();
   const mix = (a, b, w) => c1.setHex(a).lerp(c2.setHex(b), w).getHex(), der = (C, w, bgw, pk) => ({ hc: mix(D.hc, C.sky, w), hi: D.hi + (C.hemiI - D.hi) * w, hg: mix(D.hg, C.gnd, w * .5), sc: mix(D.sc, C.sun, w), si: D.si + (C.sunI - D.si) * w,
     fc: D.fc, fi: D.fi, env: D.env + (C.env - D.env) * w, bg: mix(D.bg, C.fog, bgw), exp: D.exp + (C.exp - D.exp) * w, pk });
   /* each mode = the hub's DREAM look blended toward the city's own set for that mode (the city's DAY / EVENING / NIGHT sun, sky, ground, levels) */
@@ -1138,7 +1152,7 @@ function conPools(Q) { const c = CON.c, s = CON.s, Pp = CONU.uPLp.value, Pc = CO
   const put = (x, y, z, R, hex, I) => { if (i > 5) return; Pp[i].set(x, y, z, R); Pc[i].setHex(hex).convertSRGBToLinear().multiplyScalar(I * k); i++; };
   { const D = CON_DEST.find(d => d.id === CON.arm); put(c.x, 2.4, c.z - CONGATE.r * s + 2.5, 9 * s, D ? D.col : 0xffa040, 1.6); }   /* the gate: its armed colour, else amber */
   for (const p of CON.pads || []) put(p.x, .9, p.z, 4.2, p.D.col, 1.25);   /* each pad, its destination colour */
-  for (const sd of [-1, 1]) put(c.x + sd * (CON.R - 2.5) * s, 5, c.z - 4 * s, 10 * s, 0xffb060, 1.1);   /* two amber wall fixtures */
+  for (const sd of [-1, 1]) put(c.x + sd * (CON.R - 2.5) * s, 5, c.z - 4 * s, 10 * s, CONPC.ref ? 0xff3fb8 : 0xffb060, 1.1);   /* two amber wall fixtures */
   for (; i < 6; i++) { Pp[i].set(0, -999, 0, 1); Pc[i].setRGB(0, 0, 0); } }
 const CONT = { pk: 1, hc: new THREE.Color(0x6c66a0), hg: new THREE.Color(0x120e1c), sc: new THREE.Color(0xc8bcff), fc: new THREE.Color(0x3fd8ff), bg: new THREE.Color(0x08070e), hi: .75, si: 1.05, fi: .7, env: .6, exp: 1, last: 0, init: false };
 function conRigNow() { if (!(CONPAL.on && CONPAL.dark)) return null; const now = performance.now(), dt = CONT.init ? Math.min(.1, (now - CONT.last) / 1000) : 1; CONT.last = now;
@@ -1585,7 +1599,7 @@ setTimeout(() => { if (!CON.on || typeof perfRow !== 'function') return; const s
   btn(() => 'CONSTRUCT RING: ' + (CON.ride ? 'RIDE (walkable, carries her)' : 'DECOR'), () => { CON.ride = !CON.ride; sv('jax.conRide', CON.ride ? '1' : '0'); });
   btn(() => 'CONSTRUCT RING SPIN: ' + (CON.spin ? 'ON (1 turn / 90 s)' : 'OFF'), () => { CON.spin = !CON.spin; sv('jax.conSpin', CON.spin ? '1' : '0'); });
   btn(() => 'CONSTRUCT CUBE KNOCK: ' + (CONL.knock ? 'SPRING (tips + springs back, a hollow plunk)' : 'OLD (pushed + free spin)'), () => { CONL.knock = !CONL.knock; sv('jax.conKnock', CONL.knock ? 'SPRING' : 'OLD'); });
-  btn(() => 'HUB PALETTE: ' + (CONPC.on ? 'CITY (plum + cyan / amber, as Hazard City)' : 'OLD (1780 role colours)') + ' -- reload', () => { CONPC.on = !CONPC.on; sv('jax.hubPal', CONPC.on ? 'CITY' : 'OLD'); });
+  btn(() => 'HUB PALETTE: ' + ({ REF: 'REF (his ref: aubergine + grey armour, pink leads)', CITY: 'CITY (plum + cyan / amber)', OLD: 'OLD (1780 role colours)' })[CONPC.mode] + ' -- reload', () => { CONPC.mode = { REF: 'CITY', CITY: 'OLD', OLD: 'REF' }[CONPC.mode]; sv('jax.hubPal', CONPC.mode); });
   btn(() => 'HUB LIGHT: ' + (CONLW.on ? 'WARM (warm key, cool rim, light pools, role colours)' : 'OLD (1778)') + ' -- colours on reload', () => { CONLW.on = !CONLW.on; CONU.uWarm.value = CONLW.on ? 1 : 0; sv('jax.hubLight', CONLW.on ? 'WARM' : 'OLD'); });
   btn(() => 'HUB SKIN: ' + (CONU.uHt.value > 1.5 ? 'CITY (Hazard City painted blocks + plating, neon as accents)' : 'PLAIN (flat)'), () => { CONU.uHt.value = CONU.uHt.value > 1.5 ? 0 : 2; CONU.uGK.value = CONSKIN.gk(); sv('jax.hubSkin', CONU.uHt.value > 1.5 ? 'CITY' : 'PLAIN'); });
   btn(() => 'HUB LOOK: ' + (CONPAL.dark ? 'DARK (the title stage set)' : 'WHITE (heaven)') + ' -- reload', () => { CONPAL.dark = !CONPAL.dark; sv('jax.hubLook', CONPAL.dark ? 'DARK' : 'WHITE'); });

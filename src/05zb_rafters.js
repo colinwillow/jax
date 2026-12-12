@@ -20,7 +20,7 @@ function rafRing(L, p, axis, R, r, col, glow = 0) { const g = new THREE.TorusGeo
 function rafCable(L, a, b, sag, r, col, glow = 0) { const pts = []; for (let i = 0; i <= 12; i++) { const t = i / 12; pts.push(new THREE.Vector3().lerpVectors(a, b, t).add(new THREE.Vector3(0, -sag * 4 * t * (1 - t), 0))); }
   L.push(rafAttr(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 12, r, 5, false), col, glow)); }
 function rafBuild() { if (RAFT.g || !CON.built || !CON.hall) return; const c = CON.c, s = CON.s, R = CON.R, L = [], mat = CON.hall.material, G = RAFT.g = new THREE.Group(); G.name = 'hub rafters';
-  const P = (x, y, z) => new THREE.Vector3(c.x + x, y, c.z + z), F0 = { x: c.x, z: c.z, ry: 0 }, ST = CONC.plate, PI = CONC.grey, DU = CONC.pale, TR = CONC.grey, CB = CONC.plate, AM = 0xffb43a, CY = CONC.cyan;
+  const P = (x, y, z) => new THREE.Vector3(c.x + x, y, c.z + z), F0 = { x: c.x, z: c.z, ry: 0 }, ST = CONC.plate, PI = CONC.grey, DU = CONPC.ref ? CONC.grey : CONC.pale, BR = CONPC.ref ? 0xb8862a : CONC.grey, HZ = 0xe07a1a, TR = CONC.grey, CB = CONC.plate, AM = 0xffb43a, CY = CONC.cyan;
   const half = (r, o) => Math.sqrt(Math.max(1, r * r - o * o)), Rt = (R + 2.2) * 1;   /* the span: chords over the open top (the wall top recedes to ~R + 3) */
   // TRUSSES: along x at three z lines -- top + bottom chords, web diagonals every 3 m
   for (const z of [-14, 0, 14].map(v => v * s)) { const hx = half(Rt, z);
@@ -28,7 +28,7 @@ function rafBuild() { if (RAFT.g || !CON.built || !CON.hall) return; const c = C
     for (let x = -hx + 1.5, k = 0; x < hx - 1.5; x += 3, k++) { const a = P(x, 28.6, z), b = P(x + 3, 29.9, z); if (k % 2) { a.y = 29.9; b.y = 28.6; } rafCyl(L, a, b, .09, ST, 4); } }
   // PIPES: along z, hung under the trusses on rods, flanges every 5 m
   for (const [x, r, y] of [[-10, .5, 27.4], [-7.4, .32, 27.7], [8.2, .36, 27.6], [11, .58, 27.2]].map(([x, r, y]) => [x * s, r, y])) { const hz = half(Rt, x) - .6;
-    rafCyl(L, P(x, y, -hz), P(x, y, hz), r, PI, 12); for (let z = -hz + 3; z < hz - 1; z += 7) rafRing(L, P(x, y, z), new THREE.Vector3(0, 0, 1), r + .05, .07, PI);
+    rafCyl(L, P(x, y, -hz), P(x, y, hz), r, PI, 12); for (let z = -hz + 3; z < hz - 1; z += 7) rafRing(L, P(x, y, z), new THREE.Vector3(0, 0, 1), r + .05, .07, BR);   /* brass flanges */
     for (const z of [-14, 0, 14].map(v => v * s)) if (Math.abs(z) < hz) rafCyl(L, P(x, y + r, z), P(x, 28.3, z), .05, ST, 5); }
   // DUCTS: square, along x, seam flanges + amber vent slits
   for (const z of [-7, 7].map(v => v * s)) { const hx = half(Rt, z) - .8; conBlk(L, F0, 2 * hx, 1.0, 1.4, 0, 26.6, z, DU, { ch: .06 });
@@ -41,20 +41,20 @@ function rafBuild() { if (RAFT.g || !CON.built || !CON.hall) return; const c = C
   const rc = new THREE.Raycaster(), walls = [CON.hall];
   for (const a of [.55, 1.35, 2.15, -.55, -1.35, -2.15]) { rc.set(P(0, 20, 0), new THREE.Vector3(Math.sin(a), 0, Math.cos(a))); rc.far = 90; const H = rc.intersectObjects(walls, false)[0]; const rw = H ? H.distance - .55 : R + 2;
     const dx = Math.sin(a), dz = Math.cos(a), w = (r, y) => P(dx * r, y, dz * r);
-    rafCyl(L, w(rw, 17), w(rw, 27.2), .22, PI, 10); rafCyl(L, w(rw, 27.2), w(rw - 3, 27.2), .22, PI, 10); rafRing(L, w(rw, 27.2), new THREE.Vector3(0, 1, 0), .26, .08, PI);
+    rafCyl(L, w(rw, 17), w(rw, 27.2), .22, PI, 10); rafCyl(L, w(rw, 27.2), w(rw - 3, 27.2), .22, PI, 10); rafRing(L, w(rw, 27.2), new THREE.Vector3(0, 1, 0), .26, .08, BR); for (const y of [17.6, 17.9]) rafRing(L, w(rw, y), new THREE.Vector3(0, 1, 0), .24, .07, HZ);   /* brass collar + orange hazard bands */
     for (const y of [18.5, 21.5, 24.5]) conBlk(L, { x: c.x + dx * (rw + .3), z: c.z + dz * (rw + .3), ry: a }, .7, .14, .5, 0, y, 0, ST, { ch: .02 });
     rafRing(L, w(rw - .32, 19.6), new THREE.Vector3(dx, 0, dz), .32, .05, AM, .9); rafCyl(L, w(rw, 19.6), w(rw - .32, 19.6), .04, ST, 5); }
   // STATIC CABLES: sagging bundles between the trusses (the moving ones below)
   for (const [x, sag] of [[-12, 1.6], [-5, 2.2], [5.5, 1.8], [13, 1.4]].map(([x, g]) => [x * s, g])) for (const z0 of [-14, 0].map(v => v * s)) for (let k = 0; k < 2; k++)
     rafCable(L, P(x + k * .18, 28.3, z0 + .3), P(x + k * .18, 28.3, z0 + 14 * s - .3), sag + k * .25, .06, CB);
-  const g = mergeGeometries(L); L.forEach(q => q.dispose()); g.computeBoundingSphere(); const m = new THREE.Mesh(g, mat); m.frustumCulled = false; G.add(m);
+  const g = conMerge(L); const m = new THREE.Mesh(g, mat);   /* (conMerge: the HUB PALETTE remap, as the hall) */ m.frustumCulled = false; G.add(m);
   RAFT.tris = g.attributes.position.count / 3; RAFT.draws = 1;
   // SWAYING bundles (one moving thing per spot): each its own mesh, its geometry about its span's midpoint, rocked about the span
   for (const [x, z0, sag, ph] of [[-8.8, 0, 2.4, 0], [1.2, -14, 2.0, 1.7], [9.6, 0, 2.6, 3.1], [-1.8, 0, 1.9, 4.4]].map(([x, z, g, p]) => [x * s, z * s, g, p])) {
     const a = P(x, 28.3, z0 + .3), b = P(x, 28.3, z0 + 14 * s - .3), mid = a.clone().add(b).multiplyScalar(.5), LL = [];
     for (let k = 0; k < 3; k++) rafCable(LL, a.clone().sub(mid).add(new THREE.Vector3(k * .14 - .14, 0, 0)), b.clone().sub(mid).add(new THREE.Vector3(k * .14 - .14, 0, 0)), sag + k * .2, k === 1 ? .08 : .05, CB, 0);
     rafCable(LL, a.clone().sub(mid).add(new THREE.Vector3(0, -.12, 0)), b.clone().sub(mid).add(new THREE.Vector3(0, -.12, 0)), sag + .3, .025, CY, .8);   /* a lit cyan lead in each bundle */
-    const sg = mergeGeometries(LL); LL.forEach(q => q.dispose()); const sm = new THREE.Mesh(sg, mat); sm.position.copy(mid); sm.frustumCulled = false; G.add(sm);
+    const sg = conMerge(LL); const sm = new THREE.Mesh(sg, mat); sm.position.copy(mid); sm.frustumCulled = false; G.add(sm);
     RAFT.sway.push({ m: sm, axis: b.clone().sub(a).normalize(), ph, amp: .09 + .03 * Math.sin(ph * 3) }); RAFT.tris += sg.attributes.position.count / 3; RAFT.draws++; }
   RAFT.tris = Math.round(RAFT.tris); G.visible = RAFT.on; CON.g.add(G); }
 function rafTick() { if (!RAFT.g) { if (typeof CON !== 'undefined' && CON.built && CON.hall) try { rafBuild(); } catch (e) { RAFT.g = 1; console.warn('hub rafters', e); } return; } if (RAFT.g === 1 || !RAFT.on) return;
