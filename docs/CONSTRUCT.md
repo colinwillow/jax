@@ -170,3 +170,12 @@ a hold-to-turn interaction on the right stick (angle accumulated, a ratchet clic
   - BALL ARENA: the long rounded bowl with its wall curving up in tiers, blue half and orange half; the pitch markings and boost pads; goals built of yellow/black hazard cubes; the ball; stands and pylons.
   - CUBE ARENA: the cube planet with platforms standing off every face, and small cubes in orbit.
   - The hologram shader adds fine scan-lines, a glitch band and a dither.
+
+## Pad feel: KORAJIN (Colin, Dec 12)
+- PAD FEEL KORAJIN (default; KORAJIN / HEAVY / OLD, key jax.conPadFeel2) uses KORAJIN's plate values (relayed from korajin IKIND.plate / ikJolt):
+  - detect: on the slab's square + 0.05;
+  - sink: 5.5 cm, eased 1 - exp(-18 dt);
+  - press: a damped spring jolt on the slab (7 Hz, damping 0.3, 240 Hz steps, kick 0.8; drops |p| x 4 mm, tilts p x 1.5 deg on X and 0.6 of that on Z, random sign), a low clang (0.4, rate 0.45) + thud (0.55, rate 0.5), an 18 ms haptic, a dust puff, and a nested-diamond inlay on the slab snapping from dull to its glow colour;
+  - release: jolt 0.5, a softer thud (0.3, rate 0.8), inlay dull (still faintly lit while the pad stays armed);
+  - no camera shake or kick.
+- The latch, the shuffle grace and the rim lights (all on at once here) stay.
