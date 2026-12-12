@@ -1581,8 +1581,10 @@ function skBuild(ac) { const S = SKSND, len = ac.sampleRate * 2, b = ac.createBu
   for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; br = br * .97 + w * .03; d[i] = w * .6 + br * 2.2; }   /* white + a brownish bed */
   const f = 32; for (let i = 0; i < f; i++) { const k = i / f; d[i] *= k; d[len - 1 - i] *= k; }   /* the loop seam faded (2 s noise: no audible period) */
   const src = ac.createBufferSource(); src.buffer = b; src.loop = true; const o = OUT();
-  const mk = (type, f, q) => { const bf = ac.createBiquadFilter(), g = ac.createGain(); bf.type = type; bf.frequency.value = f; bf.Q.value = q; g.gain.value = 0; src.connect(bf); bf.connect(g); g.connect(o); return { bf, g }; };
-  S.n = { src, roll: mk('bandpass', 300, 2.2), rum: mk('lowpass', 120, .7), hiss: mk('highpass', 5000, .7), skid: mk('bandpass', 2400, 3), wall: mk('bandpass', 500, 1.4) };
+  const mk = (type, f, q, out = o) => { const bf = ac.createBiquadFilter(), g = ac.createGain(); bf.type = type; bf.frequency.value = f; bf.Q.value = q; g.gain.value = 0; src.connect(bf); bf.connect(g); g.connect(out); return { bf, g }; };
+  /* (1689) the T-STOP drag: urethane on the floor (a low, rubbery bandpass) + grit (a flickering highpass), panned to the dragged skate */
+  const pan = ac.createStereoPanner ? ac.createStereoPanner() : null; if (pan) pan.connect(o); const po = pan || o;
+  S.n = { src, pan, drag: mk('bandpass', 1100, 1.3, po), grit: mk('highpass', 3600, .8, po), roll: mk('bandpass', 300, 2.2), rum: mk('lowpass', 120, .7), hiss: mk('highpass', 5000, .7), skid: mk('bandpass', 2400, 3), wall: mk('bandpass', 500, 1.4) };
   src.start(); S.ac = ac; S.mas = o; }
 function skSet(p, v, t, tc = .06) { try { p.setTargetAtTime(v, t, tc); } catch (e) {} }
 function skRollTick(dt, on) { const S = SKSND, ac = AC, P = typeof player !== 'undefined' ? player : null; if (!ac || ac.state !== 'running' || sndLoadHold()) return; S.lastT = performance.now();
@@ -1597,8 +1599,15 @@ function skRollTick(dt, on) { const S = SKSND, ac = AC, P = typeof player !== 'u
   skSet(N.skid.g.gain, S.skid * .16 * V, t, .03); skSet(N.skid.bf.frequency, 2000 + 900 * S.skid, t);
   /* the wall: how steep the surface under her is (the bowl's SDF gradient) */ let steep = 0; if (gnd && typeof arnGrad === 'function') { try { const g = arnGrad(P.pos.x, P.pos.y, P.pos.z); steep = Math.max(0, Math.min(1, (.8 + g.y) / .8)); } catch (e) {} }
   S.wall += (steep * Math.min(1, sp / 15) - S.wall) * Math.min(1, dt * 5); skSet(N.wall.g.gain, S.wall * .13 * V, t, .08); skSet(N.wall.bf.frequency, 400 + 1600 * S.wall, t, .1);
+  /* (1689) the T-STOP drag scrape, from 05z BLADES.tstopFx = { x, y, z, k } (the dragged right skate, strength 0..1) */
+  const T = sk && typeof BLADES !== 'undefined' ? BLADES.tstopFx : null, tk = T ? Math.max(0, Math.min(1, T.k)) : 0;
+  S.ts = (S.ts || 0) + (tk - (S.ts || 0)) * Math.min(1, dt * 18);
+  skSet(N.drag.g.gain, S.ts * .26 * V, t, .03); skSet(N.drag.bf.frequency, 850 + 600 * S.ts + 300 * Math.min(1, sp / 20), t, .05);
+  skSet(N.grit.g.gain, S.ts * (.04 + .07 * Math.random()) * V, t, .015);   /* grit: a fresh random level each frame (the floor's texture) */
+  if (N.pan && T && typeof camera !== 'undefined') { try { const e = camera.matrixWorld.elements, dx = T.x - camera.position.x, dz = T.z - camera.position.z, dy = T.y - camera.position.y, d = Math.hypot(dx, dy, dz) || 1;
+      skSet(N.pan.pan, Math.max(-.8, Math.min(.8, (dx * e[0] + dy * e[1] + dz * e[2]) / d * 1.2)), t, .05); } catch (e) {} }
   S.sp = sp; }
-setInterval(() => { const S = SKSND; if (!S.n || !AC || S.ac !== AC || performance.now() - S.lastT < 300) return; const t = AC.currentTime; for (const k of ['roll', 'rum', 'hiss', 'skid', 'wall']) skSet(S.n[k].g.gain, 0, t, .08); S.gnd = false; }, 250); /* the watchdog fade */
+setInterval(() => { const S = SKSND; if (!S.n || !AC || S.ac !== AC || performance.now() - S.lastT < 300) return; const t = AC.currentTime; for (const k of ['roll', 'rum', 'hiss', 'skid', 'wall', 'drag', 'grit']) skSet(S.n[k].g.gain, 0, t, .08); S.gnd = false; }, 250); /* the watchdog fade */
 /* (1675, his live 1674: "select a mode ... the loading screen ... a SHHHHHH, static noise, the end of a sound on repeat, until it stops") THE LOADER HUSH. The
    persistent voices (the arms' whirr + WELD HISS -- a looped noise buffer, 05r ASND; the jet roar loop; the sword hum loop; foot-jet, slide, heartbeat, MG,
    skate roll, missile tone, bike engine, the title swarm) are steered by PER-FRAME setTargetAtTime calls; the play loader blocks the main thread, nothing ticks,
@@ -1618,7 +1627,7 @@ function sndHushLoops(tag) { if (!AC) return 0; const t = AC.currentTime; let n 
   try { if (typeof FJSND !== 'undefined' && FJSND.v) { hush(FJSND.v); FJSND.v = null; } } catch (e) {} try { if (typeof SLS !== 'undefined' && SLS.v) { hush(SLS.v); SLS.v = null; } } catch (e) {}
   try { if (typeof HURTSND !== 'undefined' && HURTSND.hb) { hush(HURTSND.hb); HURTSND.hb = null; } } catch (e) {} try { if (typeof MGSND !== 'undefined' && MGSND.v) { MGSND.v.done = true; hush(MGSND.v); MGSND.v = null; } } catch (e) {}
   try { if (typeof JSND !== 'undefined' && JSND.eng) { hush(JSND.eng); JSND.eng = null; } } catch (e) {} try { if (typeof MWARN !== 'undefined' && MWARN.loop) { hush(MWARN.loop); MWARN.loop = null; } } catch (e) {}
-  try { if (SKSND.n) { hush(SKSND.n.roll); hush(SKSND.n.rum); hush(SKSND.n.hiss); hush(SKSND.n.skid); hush(SKSND.n.wall); try { SKSND.n.src.stop(t + .3); } catch (e) {} SKSND.n = null; } } catch (e) {}
+  try { if (SKSND.n) { hush(SKSND.n.roll); hush(SKSND.n.rum); hush(SKSND.n.hiss); hush(SKSND.n.skid); hush(SKSND.n.wall); hush(SKSND.n.drag); hush(SKSND.n.grit); try { SKSND.n.src.stop(t + .3); } catch (e) {} SKSND.n = null; } } catch (e) {}
   try { if (typeof BKE !== 'undefined' && BKE.on) { hush(BKE); BKE.on = false; BKE.g = null; } } catch (e) {} try { if (typeof TSW !== 'undefined' && TSW.snd) { hush(TSW.snd); TSW.snd = null; } } catch (e) {}
   try { if (typeof SEC !== 'undefined') for (const B of SEC.list) { if (B.humG) hush({ g: B.humG }); if (B.hum) try { B.hum.stop(t + .3); } catch (e) {} B.hum = null; B.humG = null; } } catch (e) {}
   LHUSH.n++; LHUSH.last = n; LHUSH.tag = tag; if (tag === 'mode press') LHUSH.until = performance.now() + 4000; return n; }
