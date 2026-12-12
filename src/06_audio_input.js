@@ -491,7 +491,7 @@ function voiceHas(slot) { const p = heroVoice(), V = VOICES[p]; if (p !== 'off' 
 const VO = { on: (() => { try { return localStorage.getItem('jax.vo') !== 'old'; } catch (e) { return true; } })(), polish: (() => { try { return localStorage.getItem('jax.vopol') !== '0'; } catch (e) { return true; } })(), loaded: {}, last: {}, annT: 0,
   hero: { kill: 5, death: 3, spawn: 3, taunt: 3, hurt: 3, revive: 1, pickup: 1, effort: 3 },
   ann: { first: 1, double: 1, triple: 1, multi: 1, spree: 1, shatter: 1, revenge: 1, ready: 1, go: 1, fight: 1, win: 2, lose: 2, last: 2, rb_start: 1, rb_wave: 2, rb_clear: 2,
-    rb_boss: 2, rb_over: 1, rar_common: 1, rar_rare: 1, rar_vrare: 1, rar_import: 1, rar_exotic: 1, rar_bm: 1, lvlup: 2, choose: 3 } };
+    rb_boss: 2, rb_over: 1, rar_common: 1, rar_rare: 1, rar_vrare: 1, rar_import: 1, rar_exotic: 1, rar_bm: 1, lvlup: 2, choose: 3, hub: 1 } };
 const VO_HERO = { cyanb: 'cy', cyanrobe: 'cy', cyan: 'cy', cyber: 'cy', cyber2: 'cy', cyber3: 'cy', cyberx: 'cy', cyber4: 'ye', peaches: 'pe', pink: 'pk', pink2: 'pk',
   hero_new: 'gr', moussa: 'mo', relic: 're', r0h4: 'r0', robot: 'rh', roach: 'ro', stretch: 'st', rodeo: 'rd', havoc: 'hv', bug: 'bg', mammoth: 'mm' };
 /* a hero's VO code whose lines don't exist yet: no fetches (no 404s), voicePlay falls back to his VOICES set (STRETCH: 'male'). Drop it from here when his files land. */
@@ -607,7 +607,21 @@ function sfxLowHp(on = true, k = .5) { if (!AC) return; const H = HURTSND.hb, t 
   if (!H) { const g = AC.createGain(); g.gain.value = 0; const src = sndLoop('loop_heart', g); if (!src) return; g.connect(OUT()); HURTSND.hb = { src, g }; }
   const B = HURTSND.hb; B.g.gain.setTargetAtTime(.35 + .35 * k, t, .15); B.src.playbackRate.setTargetAtTime(1 + .45 * k, t, .2); }
 function sfxDown() { sfxLowHp(false); voicePlay('down', .9, .99, 1.01); } /* (build 648) the current hero's K.O. */
-function sfxReadyGo() { if (!AC) return 0; const buf = sndGet(SNDS.ready_go[0]); if (!buf) return 0; sfxPick('ready_go', .8, 1, 1, 0);
+/* (1783, Colin: entering the HUB (the Construct) the announcer said "Ready... FIGHT" -- no sense at home base) THE HUB GREETING: in the hub the respawn's
+   READY-GO (sting + voice + card, 12b pfbRespawn) is replaced, ONCE per entry, by the announcer's welcome -- per HERO: HUBG.map (hero id -> announcer
+   clip id); every hero points at 'ann_hub_1' ("Home is where the havoc is.") for now, a hero's own line = add its clip + one entry. Staggered to land
+   AFTER the hub fades in (it waits for the play loader to be gone + HUBG.delay s), so it is never cut off. Combat levels keep READY-GO.
+   Perf AUDIO: HUB GREETING ON / OFF (jax.hubg). */
+const HUBG = { on: (() => { try { return localStorage.getItem('jax.hubg') !== '0'; } catch (e) { return true; } })(), done: false, delay: 1.1, n: 0,
+  map: { default: 'ann_hub_1', cyanb: 'ann_hub_1', cyanrobe: 'ann_hub_1', cyan: 'ann_hub_1', cyber: 'ann_hub_1', cyber2: 'ann_hub_1', cyber3: 'ann_hub_1', cyberx: 'ann_hub_1', cyber4: 'ann_hub_1',
+    peaches: 'ann_hub_1', pink: 'ann_hub_1', pink2: 'ann_hub_1', hero_new: 'ann_hub_1', moussa: 'ann_hub_1', relic: 'ann_hub_1', r0h4: 'ann_hub_1', robot: 'ann_hub_1', roach: 'ann_hub_1',
+    stretch: 'ann_hub_1', rodeo: 'ann_hub_1', havoc: 'ann_hub_1', bug: 'ann_hub_1', bunny: 'ann_hub_1' } };
+function hubHere() { try { return typeof CON !== 'undefined' && CON.on; } catch (e) { return false; } }
+function hubGreet() { if (HUBG.done) return; HUBG.done = true; if (!HUBG.on || !VO.on) return; let id = 'default'; try { id = /^bunny/.test(charId) ? 'bunny' : charId; } catch (e) {}
+  const clip = HUBG.map[id] || HUBG.map.default; voLoad('ann'); let tries = 0;
+  const go = () => { if (typeof PLOAD !== 'undefined' && PLOAD.on && tries++ < 60) { setTimeout(go, 250); return; } setTimeout(() => { try { const b = voBuf(clip); if (b && voOne(clip, .95)) { VO.annEnd = AC.currentTime + b.duration + .2; HUBG.n++; } else if (tries++ < 70) { HUBG.done = false; setTimeout(hubGreet, 300); } } catch (e) {} }, HUBG.delay * 1000); };
+  go(); }
+function sfxReadyGo() { if (hubHere() && HUBG.on) { hubGreet(); return 0; } /* (1783) the hub: the greeting instead */ if (!AC) return 0; const buf = sndGet(SNDS.ready_go[0]); if (!buf) return 0; sfxPick('ready_go', .8, 1, 1, 0);
   if (VO.on) { annPlay('ready', .8); setTimeout(() => annPlay(Math.random() < .7 ? 'go' : 'fight', .95), Math.max(300, HURTSND.goAt * 1000 - 120)); } /* (VO) the announcer over the sting */ return buf.duration; }
 // BUILD-IN (build 524, his: "this little tink-ting... when the blocks are falling out of the sky... constantly happening in the background"): it was
 // sfxTick (a stone chip pitched UP, 1.2-1.5x: a metallic 'tink') on 12% of the REBUILD RAIN's landings (02_mega) and 30% of the VOXEL regrow's (02b),
