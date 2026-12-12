@@ -350,9 +350,9 @@ function bladesTick(dt) { const on = bladesOn(); try { if (typeof skRollTick ===
   const f = BOOST2.fuel, n = Math.round(f / 10); if ((BOOST2.posT -= dt) <= 0) { BOOST2.posT = .5; bmeterPlace(el); } if (BOOST2.shown !== n) { BOOST2.shown = n; BOOST2.pips.forEach((p, i) => p.classList.toggle('on', i < n)); } if (BOOST2.numV !== Math.round(f)) { BOOST2.numV = Math.round(f); BOOST2.num.firstChild.nodeValue = BOOST2.numV; }
   // BOOST FX (1635): flames out of the SKATE HEELS against the thrust + the jet-feet sound loop (sfxFootJet, watchdog-faded) with a lit whoosh. PLACEHOLDER flames
   // (the existing puff / spark FX, no glow balls) until his sprite sheet: set BOOSTFX.draw = (heelPos, dir, k, dt) => {...} and it replaces them
-  if (BOOST2.on || BOOST2.up) { if (!BOOST2.lit) { BOOST2.lit = true; try { sfxSet('whoosh', .35, 1.3, 1.5); } catch (e) {} } try { sfxFootJet(1, 0); } catch (e) {}
-    const d = BOOST2.dir || _zbF.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)), H = SKF.heel && SKF.mesh && SKF.mesh.visible ? SKF.heel : [P.pos];
-    if (BOOSTFX.draw) { for (const h of H) BOOSTFX.draw(h, d, 1, dt); }
+  const hovJ = !!(player.sk && player.sk.hov && NOZ.mode === 'SWIVEL'); if (BOOST2.on || BOOST2.up || hovJ) { if (!BOOST2.lit) { BOOST2.lit = true; try { sfxSet('whoosh', .35, 1.3, 1.5); } catch (e) {} } try { sfxFootJet(1, 0); } catch (e) {}
+    const d = SKF.nozD && SKF.mesh && SKF.mesh.visible ? _zbF.copy(SKF.nozD[0]).add(SKF.nozD[1]).normalize() : BOOST2.dir || _zbF.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)), H = SKF.heel && SKF.mesh && SKF.mesh.visible ? SKF.heel : [P.pos];   /* (1720) the thrust = against the nozzles' mouths (they swivel) */
+    if (BOOSTFX.draw) { for (const h of H) BOOSTFX.draw(h, d, hovJ && !BOOST2.on && !BOOST2.up ? .55 : 1, dt); }
     else if ((BOOST2.fxT = (BOOST2.fxT || 0) - dt) <= 0) { BOOST2.fxT = .025; try { for (const h of H) { for (let q = 0; q < 2; q++) puff(h.clone().addScaledVector(d, -.1 * q), d.clone().multiplyScalar(-rand(4, 7)).add(new THREE.Vector3(rand(-.25, .25), rand(-.15, .25), rand(-.25, .25))).add(P.vel.clone().multiplyScalar(.75)), rand(.2, .32), .1, .3, 0xeafeff, Math.random() < .7 ? 0x40e8ff : 0x9af6ff, true, .95, 2);   /* (sheet B: a CYAN flame out of the heel nozzle) */
       if (Math.random() < .8) spark(h.clone(), d.clone().multiplyScalar(-rand(6, 10)).add(P.vel.clone().multiplyScalar(.75)), rand(.18, .3), rand(.06, .11), 8, [.7, 2.2, 2.6], { drag: 2 }); } } catch (e) {} } }
   else BOOST2.lit = false; }
@@ -456,14 +456,21 @@ function skateFeet(dt) { const want = !!(BLADES.want && typeof ARN !== 'undefine
   if (SKF.model !== model) { SKF.model = model; const f = re => { let b = null; model.traverse(o => { if (!b && o.isBone && re.test(o.name)) b = o; }); return b; };
     SKF.bones = [[f(/LeftFoot$/), f(/LeftToeBase$/)], [f(/RightFoot$/), f(/RightToeBase$/)]]; SKF.seat = SKF.bones.every(([a, t]) => a && t) ? skfSeat() : null; }
   if (!SKF.seat) { for (const m of all()) m.visible = false; return; }
+  { const S = player.sk, down = NOZ.mode === 'SWIVEL' && S && !S.gnd && (BOOST2.up || S.hov), t = down ? Math.PI / 2 : 0; NOZ.v += (NOZ.w * NOZ.w * (t - NOZ.a) - 2 * NOZ.z * NOZ.w * NOZ.v) * Math.min(dt, .05); NOZ.a += NOZ.v * Math.min(dt, .05); }
   root.updateMatrixWorld(true); const k = SKFD.k, u = k, sw = skfS(skfE(.1, .8, u)), flat = 1 - skfS(skfE(.35, .95, u)), drop = .004 * skfS(skfE(0, .15, u));
   if (want && k === 1 && !SKFD.land) { SKFD.land = 1; try { sfxSet('imp_knock', .4, 1.15, 1.3); } catch (e) {} SKF.touch = true; }
   SKFD.spin += (player.sk ? player.vel.length() : 0) * dt / .031 * (player.sk && player.sk.stance < 0 ? -1 : 1);
   SKF.heel = SKF.heel || [new THREE.Vector3(), new THREE.Vector3()]; const W = [];
   SKF.bones.forEach(([a], i) => { const M = SKF.M.multiplyMatrices(a.matrixWorld, SKF.seat[i]).multiply(SKFD.M2.makeScale(BLADES.skScale, BLADES.skScale, BLADES.skScale));   /* (the unit at her boots' scale: sheet B's wheels ~1/3 of the boot's height) */
     SKFD.M2.makeTranslation(0, -drop, 0); SKFD.plate.setMatrixAt(i, SKFD.M3.multiplyMatrices(M, SKFD.M2));
-    SKFD.noz.setMatrixAt(i, SKFD.M3.multiplyMatrices(M, SKFD.M2.makeTranslation(0, -.012, -.163))); SKFD.ring.setMatrixAt(i, SKFD.M3.multiplyMatrices(M, SKFD.M2.makeTranslation(0, -.012, -.188)));
-    SKF.heel[i].set(0, -.012, -.2).applyMatrix4(M);   /* the nozzle's mouth: the boost flames */
+    /* (1720, Colin: the UP jets show no flame -- "an adjustable JET NOZZLE on the back heel ... the moment she's airborne with the UP jets it ARTICULATES ~90 deg to point
+       straight DOWN") the heel nozzle + ring hinge at the pod's front (z -.14) about the skate's X by NOZ.a (0 = back, 90 = down; a sprung swing, NOZ.w / NOZ.z: ~.15 s, a little
+       overshoot); the flame's point + direction ride it (SKF.nozD = the THRUST, against the mouth) */
+    const Yw = NOZ.Y.set(M.elements[4], M.elements[5], M.elements[6]).normalize(), Zw = NOZ.Z.set(M.elements[8], M.elements[9], M.elements[10]).normalize(), aDown = Math.max(0, Math.min(2.6, Math.atan2(Yw.y, Zw.y)));   /* the swing that points the mouth at WORLD down from this foot's pitch */
+    const Hn = SKFD.M3.multiplyMatrices(M, SKFD.M2.makeTranslation(0, -.012, -.14)).multiply(NOZ.R.makeRotationX(-NOZ.a / (Math.PI / 2) * aDown)), Hm = NOZ.H.copy(Hn);
+    SKFD.noz.setMatrixAt(i, SKFD.M3.multiplyMatrices(Hm, SKFD.M2.makeTranslation(0, 0, -.023))); SKFD.ring.setMatrixAt(i, SKFD.M3.multiplyMatrices(Hm, SKFD.M2.makeTranslation(0, 0, -.048)));
+    SKF.heel[i].set(0, 0, -.06).applyMatrix4(Hm);   /* the nozzle's mouth: the boost flames */
+    (SKF.nozD = SKF.nozD || [new THREE.Vector3(), new THREE.Vector3()])[i].set(0, 0, 1).transformDirection(Hm);
     [1, -1].forEach((sg, t) => { const ang = -sg * (1 - sw) * Math.PI / 2, hid = k < .02;   /* front truck (+Z) swings out toward the toe, rear toward the heel; folded flat into the plate */
       const T = SKFD.M3.multiplyMatrices(M, SKFD.M2.makeTranslation(0, -.03 - drop, sg * .06)).multiply(SKFD.M2.makeRotationX(ang)); SKFD.truck.setMatrixAt(i * 2 + t, hid ? SKFD.M2.makeScale(0, 0, 0) : T);
       [-1, 1].forEach((wz, w) => { const Tw = T.clone().multiply(SKFD.M2.makeTranslation(0, -.052, wz * .03)).multiply(SKFD.M2.makeRotationY(flat * Math.PI / 2)).multiply(SKFD.M2.makeRotationX(SKFD.spin));
@@ -695,3 +702,7 @@ arnLater(() => { if (typeof ARN === 'undefined' || !ARN.on || typeof perfRow !==
 var SKJ = { mode: (() => { try { return localStorage.getItem('jax.skairjets') || 'UP'; } catch (e) { return 'UP'; } })(), upAcc: 9, upCap: 7, hovGrip: 8 };
 arnLater(() => { if (typeof ARN === 'undefined' || !ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'SKATE AIR JETS: ' + (SKJ.mode === 'UP' ? 'UP IN AIR (a hold started in the air / shooting = lift; started on the ground = forward boost)' : 'FORWARD ALWAYS (old)'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SKJ.mode = SKJ.mode === 'UP' ? 'FWD' : 'UP'; try { localStorage.setItem('jax.skairjets', SKJ.mode); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
+var NOZ = { mode: (() => { try { return localStorage.getItem('jax.sknoz') || 'SWIVEL'; } catch (e) { return 'SWIVEL'; } })(), a: 0, v: 0, w: 15, z: .42, R: new THREE.Matrix4(), H: new THREE.Matrix4(), Y: new THREE.Vector3(), Z: new THREE.Vector3() };
+setTimeout(() => { if (window.JAX && window.JAX.blades) window.JAX.blades.NOZ = NOZ; }, 60);
+arnLater(() => { if (typeof ARN === 'undefined' || !ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'SKATE JET NOZZLE: ' + (NOZ.mode === 'SWIVEL' ? 'SWIVEL (swings down for the air lift / hover)' : 'FIXED BACK'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); NOZ.mode = NOZ.mode === 'SWIVEL' ? 'FIXED' : 'SWIVEL'; try { localStorage.setItem('jax.sknoz', NOZ.mode); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
