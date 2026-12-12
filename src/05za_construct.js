@@ -512,11 +512,15 @@ function conHideList() { const L = [], t = o => { if (o && o.isObject3D) L.push(
   return L; }
 const _cnlC = new THREE.Color(), _cnlS = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 function conLight() { if (!CON.on || !CON.built || selecting || CON.st === 'gone') return;
-  if (scene.background !== CON.bg) CON.bg0 = scene.background; if (CON.env && scene.environment !== CON.env) CON.env0 = scene.environment;   /* the sky's own, kept for the way out */
+  /* (1675, his iPhone: "it's all white, it's just me") PLAYER HI-RES (10 / look.js hiPass) renders her own pass with scene.background = NULL; this hook runs on
+     EVERY render, and setting the Construct's COLOR background there made three force-clear her target to opaque white -- the merge then laid that white over
+     the whole world (only she + the fx pass showed). A pass that nulled the background keeps it null; null is never kept as the sky to restore. */
+  const bgPass = scene.background !== null;
+  if (bgPass && scene.background !== CON.bg) CON.bg0 = scene.background; if (CON.env && scene.environment && scene.environment !== CON.env) CON.env0 = scene.environment;   /* the sky's own, kept for the way out */
   if (CON.st === 'build') { conBuildLight(); return; }
   if (CON.camOv) { const o = CON.camOv; camera.position.set(CON.c.x + o[0], o[1], CON.c.z + o[2]); camera.lookAt(CON.c.x + o[3], o[4], CON.c.z + o[5]); if (o[6]) { camera.fov = o[6]; camera.updateProjectionMatrix(); } camera.updateMatrixWorld(); }   /* the DEBUG photo cam (JAX.construct.cam) */ if (!CON.hide || CON.hideN !== scene.children.length) { CON.hide = conHideList(); CON.hideN = scene.children.length; } for (const o of CON.hide) { if (!CON.hidVis.has(o)) CON.hidVis.set(o, o.visible); o.visible = false; }
   hemi.color.setHex(0xffffff); hemi.groundColor.setHex(0xd6cfe4); hemi.intensity = 1.55; sun.color.setHex(0xfff5ec); sun.intensity = 1.7; fill.color.setHex(0xe8ecff); fill.intensity = .45;
-  scene.background = CON.bg; if (CON.env) { scene.environment = CON.env; scene.environmentIntensity = .85; } scene.fog.color.copy(CON.bg);
+  if (bgPass) scene.background = CON.bg; if (CON.env) { scene.environment = CON.env; scene.environmentIntensity = .85; } scene.fog.color.copy(CON.bg);
   scene.fog.near = CON.fog ? 55 * CON.s : 4000; scene.fog.far = CON.fog ? 210 * CON.s : 5000; KL.exposure = 1.0 * CON.exp; }
 // ---- her: the floor (01 ugFloor), the sides (10, after her axis moves), the ring carrying her (00b GF.mover)
 const CONTOL = .35;
@@ -587,8 +591,9 @@ function conBuildLight() { const k = Math.min(1, CON.go.t / CONGO.build), kl = _
   L(hemi, 0xffffff, 1.55); _cnlC.copy(hemi.groundColor); hemi.groundColor.setHex(0xd6cfe4).lerp(_cnlC, kl); L(sun, 0xfff5ec, 1.7); L(fill, 0xe8ecff, .45);
   const fn = scene.fog.near, ff = scene.fog.far, kf = _cnlS(.75, 1, k); _cnlC.copy(scene.fog.color); scene.fog.color.copy(CON.bg).lerp(_cnlC, _cnlS(.55, 1, k));
   scene.fog.near = R * .45 + (fn - R * .45) * kf; scene.fog.far = (R + 16) + (ff - R - 16) * kf; KL.exposure = CON.exp + (KL.exposure - CON.exp) * kl;
-  if (k < .82) { scene.background = CON.bg; if (CON.env) scene.environment = CON.env; for (const o of CON.skySet) o.visible = false; }
-  else { if (CON.bg0) scene.background = CON.bg0; if (CON.env0) scene.environment = CON.env0; if (CON.hidVis.size) { for (const [o, v] of CON.hidVis) o.visible = v; CON.hidVis.clear(); } } }
+  const bgPass = scene.background !== null;   /* (1675) a pass that nulled the background (PLAYER HI-RES) keeps it null */
+  if (k < .82) { if (bgPass) scene.background = CON.bg; if (CON.env) scene.environment = CON.env; for (const o of CON.skySet) o.visible = false; }
+  else { if (CON.bg0 && bgPass) scene.background = CON.bg0; if (CON.env0) scene.environment = CON.env0; if (CON.hidVis.size) { for (const [o, v] of CON.hidVis) o.visible = v; CON.hidVis.clear(); } } }
 // ---- the tick (10): the build at the first play frame + her spawn, the ring, the cubes, the beam, the tank
 function conTick(dt) { if (!CON || !CON.on || selecting || !model || CON.st === 'gone') return;
   if (CON.st === 'dissolve' || CON.st === 'build') { CON.t += dt; CONU.uT.value = CON.t; conGoTick(Math.min(dt, .1)); if (CON.st === 'build') return; }
