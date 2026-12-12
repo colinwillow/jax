@@ -615,7 +615,7 @@ function sfxDown() { sfxLowHp(false); voicePlay('down', .9, .99, 1.01); } /* (bu
    clip id); every hero points at 'ann_hub_1' ("Home is where the havoc is.") for now, a hero's own line = add its clip + one entry. Staggered to land
    AFTER the hub fades in (it waits for the play loader to be gone + HUBG.delay s), so it is never cut off. Combat levels keep READY-GO.
    Perf AUDIO: HUB GREETING ON / OFF (jax.hubg). */
-const HUB2 = ['ann_hub_1', 'ann_hub_2'];   /* "Home is where the havoc is." / "Daddy's home." */
+const HUB2 = ['ann_hub_2'];   /* (Colin, Dec 12: "daddy's home is the thing I like... home is where the havoc is is kind of cheesy") "Daddy's home." only; ann_hub_1 ("Home is where the havoc is.") kept on disk, unused */
 const HUBG = { on: (() => { try { return localStorage.getItem('jax.hubg') !== '0'; } catch (e) { return true; } })(), done: false, delay: 1.1, settle: .7, n: 0, wait: '',
   /* (1800) each hero -> a LIST of lines; one is picked at random each entry, never the same twice running (HUBG.last, kept across visits) */
   map: { default: HUB2, cyanb: HUB2, cyanrobe: HUB2, cyan: HUB2, cyber: HUB2, cyber2: HUB2, cyber3: HUB2, cyberx: HUB2, cyber4: HUB2,
