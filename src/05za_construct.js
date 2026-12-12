@@ -29,11 +29,22 @@ const CONU = { uPL: { value: CON.pl0 === false ? 0 : 1 }, uDis: { value: new THR
    the darks -> pale grey, the pink light -> warm gold light, a few cyan accents kept. conMerge also remaps every merged piece (conPalV) so no stray purple survives. */
 const CONC = { white: 0xf5f4f1, pale: 0xe8e7e3, grey: 0xd2d0cb, plate: 0xb8b6b1, purple: 0xe6dcc6, purple2: 0xdedcd7, purple3: 0xece2cc, tan: 0xd9b468,
   pink: 0xffd89a, cyan: 0x3fe8ff, mag: 0xffe2a8, TRIM: [0x3fe8ff, 0xffd27a, 0xfff2d8, 0x9fe8ff, 0x9fd8ff, 0xffd25a] };
-const CONPAL = { on: (() => { try { return localStorage.getItem('jax.conPal') !== 'OLD'; } catch (e) { return true; } })() };
+const CONPAL = { on: (() => { try { return localStorage.getItem('jax.conPal') !== 'OLD'; } catch (e) { return true; } })(),
+  /* (1752, Colin: the hub should feel like the SAME game as the title stage + the dark city / stadium) HUB LOOK: DARK (default) -- the title stage's dark set:
+     deep blue-black / violet surfaces (charcoal to slate, the shade variation kept), magenta + cyan neon (+ a little amber), a dark env, dark fog + background,
+     a cool cyan rim light; the sigil, pads, holograms glow against it (neon gain 3.0, under ~4 HDR). WHITE = the 1724 heaven look. Reload. */
+  dark: (() => { try { return localStorage.getItem('jax.hubLook') !== 'WHITE'; } catch (e) { return true; } })() };
+CONPAL.hv = CONPAL.on && !CONPAL.dark;   /* the heaven-only tints (floor, pools, motes, the light rig) */
+if (CONPAL.on && CONPAL.dark) { CON.bg.setHex(0x08070e); CONU.uGK.value = 3.0; }
+/* the DARK remap: whites / greys -> charcoal-slate-violet (lightness kept as the shade), gold trim -> deep magenta-violet, purple -> dark violet; glow: cyan stays,
+   white -> pale cyan, warm -> amber, the rest -> magenta */
+function conPalDark(c, glow) { c.getHSL(_cpH); const h = _cpH.h, sat = _cpH.s, l = _cpH.l, warm = sat > .3 && h >= .02 && h < .16, purp = sat > .2 && (h > .66 || h < .02);
+  if (glow > .01) { if (h > .42 && h < .6 && sat > .3) c.setHSL(.52, .95, Math.min(.5, l)); else if (sat < .15) c.setHSL(.52, .5, .55); else if (warm) c.setHSL(.08, .95, .48); else c.setHSL(.9, .9, .5); return c; }
+  if (warm) c.setHSL(.87, .42, .16 + l * .1); else if (purp) c.setHSL(.75, .32, .1 + l * .1); else c.setHSL(.7, .2, .045 + l * .16); return c; }
 const _cpC = new THREE.Color(), _cpH = {};
 /* one vertex colour (r, g, b, glow) -> the heaven palette: purple / magenta -> gold (dark) or pale gold (light); tan / orange -> gold; dark -> pale grey; glow pink /
    purple -> warm gold light (cyan glow kept) */
-function conPalV(c, glow) { c.getHSL(_cpH); const h = _cpH.h, sat = _cpH.s, l = _cpH.l, purp = sat > .2 && (h > .66 || h < .02), warm = sat > .35 && h >= .02 && h < .16;
+function conPalV(c, glow) { if (CONPAL.dark) return conPalDark(c, glow); c.getHSL(_cpH); const h = _cpH.h, sat = _cpH.s, l = _cpH.l, purp = sat > .2 && (h > .66 || h < .02), warm = sat > .35 && h >= .02 && h < .16;
   if (glow > .01) { if (purp) c.setHSL(.11, .85, Math.min(.8, .55 + l * .3)); return c; }
   if (l < .36) c.setHSL(.09, .03, .66 + l * .3); else if (purp) c.setHSL(.11, .22, l < .55 ? .78 : .86); else if (warm) c.setHSL(.115, .5, Math.max(.6, Math.min(.7, l))); else if (sat > .04) c.setHSL(.09, Math.min(sat, .05), l);
   return c; }
@@ -259,7 +270,7 @@ function conSigilBuild(G) { if (CON.sig3) conSigilSolidBuild(G); const m = new T
         gl_FragColor = vec4(c, min(1., al)); }` }));
   m.position.set(CON.c.x, 0, CON.c.z); m.frustumCulled = false; m.renderOrder = 3; G.add(m); CON.sigM = m; return m; }
 // ---- THE SOLID BANDS (3-D): every layer extruded + bevelled from the loader's shapes (the same units as the lines), one merged geometry, one draw
-function conSigilSolidGeo() { const K = SGK, CX = 500, CY = 175, L = [], WH = 0xf4f2ee, GD = 0xe6d2a2, vb = (x, y) => [(x - CX) * K, (y - CY) * K];
+function conSigilSolidGeo() { const K = SGK, CX = 500, CY = 175, L = [], WH = CONPAL.dark ? 0x2a2638 : 0xf4f2ee, GD = CONPAL.dark ? 0x4a2252 : 0xe6d2a2, vb = (x, y) => [(x - CX) * K, (y - CY) * K];
   const Pp = (r, a) => [CX + Math.cos(a) * r, CY + Math.sin(a) * r];
   /* one extruded piece: pts in loader units (closed outline), holes optional; lay = a SGL layer; col body, ec the side light; mot(x, z) -> aM.xy */
   const ext = (pts, holes, lay, col, ec, mot, bev = .035) => { const sh = new THREE.Shape(pts.map(q => { const v = vb(...q); return new THREE.Vector2(v[0], -v[1]); }));
@@ -270,7 +281,7 @@ function conSigilSolidGeo() { const K = SGK, CX = 500, CY = 175, L = [], WH = 0x
     for (let i = 0; i < n; i++) { const x = P[i * 3], z = P[i * 3 + 2], m = mot ? mot(x, z) : [x * (lay.sc || 0), z * (lay.sc || 0)]; C.push(c1.r, c1.g, c1.b); E.push(c2.r, c2.g, c2.b); AL.push(...lay.L); AM.push(m[0], m[1], lay.per || 0, lay.ph || 0); AW.push(0, 0, 0, 0); AT.push(...lay.T); }
     const F = (a, k) => new THREE.BufferAttribute(new Float32Array(a), k); g.setAttribute('aC', F(C, 3)); g.setAttribute('aE', F(E, 3)); g.setAttribute('aL', F(AL, 4)); g.setAttribute('aM', F(AM, 4)); g.setAttribute('aW', F(AW, 4)); g.setAttribute('aT', F(AT, 4)); L.push(g); };
   const sector = (r0, r1, a0, a1, n = 8) => { const o = []; for (let i = 0; i <= n; i++) o.push(Pp(r1, a0 + (a1 - a0) * i / n)); for (let i = n; i >= 0; i--) o.push(Pp(r0, a0 + (a1 - a0) * i / n)); return o; };
-  const CYN = SGC.cy, MG = SGC.mg, GL = 0xfff0d0;   /* the side light: cyan on the white bands, warm gold on the gold, magenta only on the core arcs */
+  const CYN = SGC.cy, MG = SGC.mg, GL = CONPAL.dark ? 0xffa64a : 0xfff0d0;   /* the side light: cyan on the white bands, warm gold on the gold, magenta only on the core arcs */
   // THE BIG TRIANGLE: 3 notched heavy bands per edge (the loader's), white ceramic, cyan light on the sides
   const TA = [CX, CY - 161.7], TB = [CX + 140, CY + 80.8], TC = [CX - 140, CY + 80.8];
   for (const [A, B] of [[TA, TB], [TB, TC], [TC, TA]]) { const ex = B[0] - A[0], ey = B[1] - A[1], len = Math.hypot(ex, ey), ux = ex / len, uy = ey / len; let nx = uy, ny = -ux; if ((CX - A[0]) * nx + (CY - A[1]) * ny < 0) { nx = -nx; ny = -ny; }
@@ -340,7 +351,7 @@ function conBlocks(L, c, R, rng) { const W = CONC.white, PA = CONC.pale, CY = CO
       const F = { x: c.x + ux * r + tx * t, z: c.z + uz * r + tz * t, ry: phi + Math.PI }, h = top < 2 ? top : sz;
       conBlk(L, F, sz, h, sz, 0, top - h / 2, 0, W, { solid: 1, ch: .09 }); conGlow(L, F, sz * .7, .07, .05, 0, top - h + .25, sz / 2 + .01, CY, 1.4); conGlow(L, F, .07, sz * .5, .05, -sz / 2 + .2, top - h / 2, sz / 2 + .01, CY, 1.1); } } }
 // ---- THE FLOOR: polished white tiles (2 m, grout from world x / z), the neon INLAY rings + spokes (exact, in the shader), the PAINTED reflection map
-function conFloorMat(R, arches) { const m = new THREE.MeshStandardMaterial({ color: CONPAL.on ? 0xf0efec : 0xe4e2ec, roughness: .1, metalness: 0, envMapIntensity: 1.0, emissive: 0xffffff, emissiveIntensity: CON.refl === 'PAINTED' ? .7 : 0, emissiveMap: conPaint(R, arches) });
+function conFloorMat(R, arches) { const m = new THREE.MeshStandardMaterial({ color: CONPAL.dark && CONPAL.on ? 0x16131f : CONPAL.on ? 0xf0efec : 0xe4e2ec, roughness: .1, metalness: 0, envMapIntensity: 1.0, emissive: 0xffffff, emissiveIntensity: CON.refl === 'PAINTED' ? .7 : 0, emissiveMap: conPaint(R, arches) });
   m.userData.noLook = true; m.userData.gi = 1; const AX = new Array(16).fill(99); arches.forEach((A, i) => { if (i < 16) AX[i] = A.phi; });
   const U = { uA: { value: AX }, uPT: CONU.uPT, uR: { value: new THREE.Vector4(9 * CON.s, 14 * CON.s, 22 * CON.s, R - 1.3) }, uC: { value: new THREE.Vector2(CON.c.x, CON.c.z) }, uGK: CONU.uGK };
   m.onBeforeCompile = s => { Object.assign(s.uniforms, U);
@@ -353,13 +364,13 @@ function conFloorMat(R, arches) { const m = new THREE.MeshStandardMaterial({ col
   float th = fract(sin(dot(floor(tq), vec2(12.9898, 78.233))) * 43758.5453); diffuseColor.rgb *= (.96 + th * .07) * (1. - grout * .38);
   float rr = length(fp), an = atan(fp.x, fp.y), aw = fwidth(rr) + .01; vec3 inl = vec3(0.);
   inl += vec3(.25, .9, 1.) * (1. - smoothstep(.06, .06 + aw, abs(rr - uR.x))) + vec3(.25, .9, 1.) * (1. - smoothstep(.04, .04 + aw, abs(rr - uR.x * .56)));
-  inl += ${CONPAL.on ? 'vec3(1., .8, .45)' : 'vec3(1., .25, .85)'} * ((1. - smoothstep(.07, .07 + aw, abs(rr - uR.y + .3))) + (1. - smoothstep(.05, .05 + aw, abs(rr - uR.y - .3))));
+  inl += ${CONPAL.hv ? 'vec3(1., .8, .45)' : 'vec3(1., .25, .85)'} * ((1. - smoothstep(.07, .07 + aw, abs(rr - uR.y + .3))) + (1. - smoothstep(.05, .05 + aw, abs(rr - uR.y - .3))));
   float sp8 = rr * abs(mod(an + .3927, .7854) - .3927); inl += vec3(.25, .9, 1.) * (1. - smoothstep(.05, .05 + fwidth(sp8) + .01, sp8)) * step(uR.x + .2, rr) * step(rr, uR.y - .6);
   inl += vec3(.25, .9, 1.) * (1. - smoothstep(.05, .05 + aw, abs(rr - uR.w)));
   float sect = 9.; for (int i = 0; i < 16; i++) { float d = abs(mod(an - uA[i] + 3.14159, 6.28318) - 3.14159); sect = min(sect, d); } /* the angle to the nearest arch axis */
   vec3 hcol = vec3(.25, .9, 1.); /* MODES amber (her right, +x) / STORY cyan */
   inl += hcol * (1. - smoothstep(.07, .07 + aw, abs(rr - uR.z))) * smoothstep(.05, .07, sect);
-  float sp = rr * sect, spw = fwidth(sp) + .01; inl += ${CONPAL.on ? 'vec3(1., .8, .45)' : 'vec3(1., .25, .85)'} * (1. - smoothstep(.06, .06 + spw, abs(sp - 1.3))) * step(uR.z + .6, rr) * step(rr, uR.z + 2.6) * step(sect, .2);
+  float sp = rr * sect, spw = fwidth(sp) + .01; inl += ${CONPAL.hv ? 'vec3(1., .8, .45)' : 'vec3(1., .25, .85)'} * (1. - smoothstep(.06, .06 + spw, abs(sp - 1.3))) * step(uR.z + .6, rr) * step(rr, uR.z + 2.6) * step(sect, .2);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.1), clamp(inl.r + inl.b, 0., 1.) * .6);
   vec3 pe = texture2D(emissiveMap, vEmissiveMapUv).rgb; float pl = max(pe.r, max(pe.g, pe.b)); /* the PAINTED reflection as a TINT: the colour of what stands above, not a white wash */
   vec3 hue = pe / max(pl, .001); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * hue * hue, clamp(pl * uPT, 0., .9));`)
@@ -371,18 +382,18 @@ function conPaint(R, arches) { const S = 512, cv = document.createElement('canva
   g.fillStyle = '#000'; g.fillRect(0, 0, S, S); g.globalCompositeOperation = 'lighter';
   const pool = (x, z, rx, rz, rot, col, a) => { const gr = g.createRadialGradient(0, 0, 0, 0, 0, 1); gr.addColorStop(0, `rgba(${col},${a})`); gr.addColorStop(1, `rgba(${col},0)`); g.save(); g.translate(px(x), pz(z)); g.rotate(rot); g.scale(rx * k, rz * k); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 1, 0, 7); g.fill(); g.restore(); };
   const band = (r, w, col, a) => { g.strokeStyle = `rgba(${col},${a})`; g.lineWidth = w * k; g.beginPath(); g.arc(px(0), pz(0), r * k, 0, 7); g.stroke(); };
-  pool(0, 0, 13, 13, 0, (CONPAL.on ? '214,206,190' : '150,80,170'), .85); pool(0, 0, 10, 10, 0, (CONPAL.on ? '240,230,210' : '255,79,184'), .45); pool(0, 9, 5.5, 10, 0, (CONPAL.on ? '226,220,206' : '166,111,182'), .7); pool(0, 13, 2.2, 9, 0, (CONPAL.on ? '240,230,210' : '255,79,184'), .5);   /* the hub + its streak toward her arrival */
+  pool(0, 0, 13, 13, 0, (CONPAL.hv ? '214,206,190' : CONPAL.dark ? '70,44,140' : '150,80,170'), .85); pool(0, 0, 10, 10, 0, (CONPAL.hv ? '240,230,210' : CONPAL.dark ? '30,150,180' : '255,79,184'), .45); pool(0, 9, 5.5, 10, 0, (CONPAL.hv ? '226,220,206' : CONPAL.dark ? '80,56,150' : '166,111,182'), .7); pool(0, 13, 2.2, 9, 0, (CONPAL.hv ? '240,230,210' : CONPAL.dark ? '40,170,200' : '255,79,184'), .5);   /* the hub + its streak toward her arrival */
   pool(0, 0, 3.2, 3.2, 0, '63,232,255', 1); pool(0, 11, 1.3, 13, 0, '63,232,255', .75);   /* the beam: its core under the tower + its streak */
-  band(CON.ringR, 3.4, (CONPAL.on ? '240,230,210' : '255,79,184'), .3); band(CON.ringR + 1.6, .8, (CONPAL.on ? '250,238,214' : '240,192,138'), .2); band(R - .6, 1.8, '63,232,255', .35);
+  band(CON.ringR, 3.4, (CONPAL.hv ? '240,230,210' : '255,79,184'), .3); band(CON.ringR + 1.6, .8, (CONPAL.hv ? '250,238,214' : '240,192,138'), .2); band(R - .6, 1.8, '63,232,255', .35);
   pool(0, -CONGATE.r * CON.s + 6, 5, 7, 0, '63,232,255', .7); pool(0, -CONGATE.r * CON.s + 3, 8, 3.5, 0, '255,255,255', .35);   /* the gate's pool toward the hall */
   for (const D of CON_DEST) { const r = CON.padR * CON.s, cc = new THREE.Color(D.col); pool(r * Math.sin(D.phi), r * Math.cos(D.phi), 2.6, 2.6, 0, `${cc.r * 255 | 0},${cc.g * 255 | 0},${cc.b * 255 | 0}`, .8); }
   for (const A of arches) { const r = A.r - 4.5, x = r * Math.sin(A.phi), z = r * Math.cos(A.phi), c = new THREE.Color(A.trim); pool(x, z, 2.6, 7.5, -A.phi, `${c.r * 255 | 0},${c.g * 255 | 0},${c.b * 255 | 0}`, .95); pool(x * .93, z * .93, 1.4, 4, -A.phi, '255,255,255', .25); }
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t; }
 // the white room's env (the floor's + the blocks' sheen): a small PMREM of a white box with cyan / pink strips, built once
-function conEnvMake() { try { const sc = new THREE.Scene(), b = new THREE.Mesh(new THREE.BoxGeometry(60, 30, 60), new THREE.MeshBasicMaterial({ color: 0xeeedf4, side: THREE.BackSide })); b.position.y = 12; sc.add(b);
+function conEnvMake() { try { const sc = new THREE.Scene(), b = new THREE.Mesh(new THREE.BoxGeometry(60, 30, 60), new THREE.MeshBasicMaterial({ color: CONPAL.dark ? 0x0c0a14 : 0xeeedf4, side: THREE.BackSide })); b.position.y = 12; sc.add(b);
     const st = (w, h, d, x, y, z, col, k) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(k) })); m.position.set(x, y, z); sc.add(m); };
     for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, x = Math.sin(a) * 29, z = Math.cos(a) * 29; st(Math.abs(Math.cos(a)) * 50 + 1, .6, Math.abs(Math.sin(a)) * 50 + 1, x, 7.6, z, CONC.cyan, 1.6); }
-    st(14, 4, 14, 0, 3, 0, CONC.purple, 1); st(26, .8, 26, 0, 18, 0, CONC.pink, 1.4); st(2, 26, 2, 0, 20, 0, CONC.cyan, 2);
+    st(14, 4, 14, 0, 3, 0, CONPAL.dark ? 0x3a2470 : CONC.purple, 1); st(26, .8, 26, 0, 18, 0, CONPAL.dark ? 0x1d7a96 : CONC.pink, 1.4); st(2, 26, 2, 0, 20, 0, CONC.cyan, 2);
     const pm = new THREE.PMREMGenerator(renderer), t = pm.fromScene(sc, .03, .1, 60, { size: 128 }).texture; pm.dispose(); sc.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); return t; } catch (e) { console.warn('construct env', e); return null; } }
 // ---- the beam (+ two helix ribbons in the same draw: aK 0 = the column, 1 = a ribbon) and the portal panels (dark glass, a glowing rim, a faint cube grid)
 function conBeam(c, R) { const cyl = new THREE.CylinderGeometry(1.0, 1.0, 26, 24, 1, true); cyl.translate(0, .7 + 13, 0); const parts = [cyl];
@@ -603,7 +614,7 @@ function conPresenceGeo() { const L = [], add = (w, h, d, x, y, z, r, rz = 0, m 
   add(.14, .5, .14, 0, .08, .14, 0); for (let k = 0; k < 5; k++) add(.13, .28, .14, (k - 2) * .22, -.78, .12, 2, 0, k);   /* the nose bridge, the MOUTH bars */
   for (let k = -1; k <= 1; k++) add(.18, .7 - Math.abs(k) * .2, .18, k * .42, 2.2 - Math.abs(k) * .15, -.1, 0, k * -.25);   /* the crest */
   const g = mergeGeometries(L); L.forEach(q => q.dispose()); return g; }
-function conPresenceBuild(G) { const m = new THREE.Mesh(conPresenceGeo(), new THREE.ShaderMaterial({ uniforms: { uT: CONU.uT, uEye: { value: .3 }, uMouth: { value: 0 }, uCol: { value: new THREE.Color(0x3fe8ff).convertSRGBToLinear() }, uA: { value: .85 }, uHvn: { value: CONPAL.on ? 1 : 0 } },
+function conPresenceBuild(G) { const m = new THREE.Mesh(conPresenceGeo(), new THREE.ShaderMaterial({ uniforms: { uT: CONU.uT, uEye: { value: .3 }, uMouth: { value: 0 }, uCol: { value: new THREE.Color(0x3fe8ff).convertSRGBToLinear() }, uA: { value: .85 }, uHvn: { value: CONPAL.hv ? 1 : 0 } },
     transparent: true, depthWrite: false, toneMapped: false,
     vertexShader: `attribute float aR, aM; uniform float uT, uMouth; varying float vR, vY; varying vec3 vN, vV;
       void main() { vec3 p = position; if (aR > 1.5) p.y = -.78 + (p.y + .78) * (1. + uMouth * 2.4 * abs(sin(uT * 11. + aM * 1.7)));   /* the mouth bars speak */
@@ -684,7 +695,7 @@ function conLooseBuild(G, mat) { const c = CON.c, rng = conRng(31); CONL.list = 
     L.q0 = L.q.clone(); CONL.list.push(L); CON.boxes.push(L.box); }
   const m = new THREE.InstancedMesh(CON.cubes.geometry, mat, CONL.list.length); m.frustumCulled = false; conShades(m, 41); G.add(m); CONL.mesh = m; conLooseTick(0); }
 /* every cube its own shade of white / grey (instance colour; warm-neutral, .7 - 1) */
-function conShades(m, seed) { if (!CONPAL.on) return; const r = conRng(seed), C = new THREE.Color(); for (let i = 0; i < m.count; i++) { const l = .7 + .3 * Math.pow(r(), .7); m.setColorAt(i, C.setRGB(l * (1 + r() * .015), l, l * (.985 + r() * .015))); } if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+function conShades(m, seed) { if (!CONPAL.on) return; const r = conRng(seed), C = new THREE.Color(); for (let i = 0; i < m.count; i++) { const l = CONPAL.dark ? .6 + .75 * Math.pow(r(), .7) : .7 + .3 * Math.pow(r(), .7); m.setColorAt(i, C.setRGB(l * (1 + r() * .015), l, l * (.985 + r() * .015))); } if (m.instanceColor) m.instanceColor.needsUpdate = true; }
 const _clq = new THREE.Quaternion(), _clq2 = new THREE.Quaternion(), _clv = new THREE.Vector3(), _cnkA = new THREE.Vector3();
 function conLooseTick(dt) { const m = CONL.mesh; if (!m) return; const t = CON.t;
   for (let i = 0; i < CONL.list.length; i++) { const L = CONL.list[i], p = L.p, v = L.v;
@@ -718,9 +729,9 @@ function conLooseBump(B, nx, nz, P) { const L = CONL.list.find(q => q.box === B)
   if (sp < 1) return; conLooseKick(L, _clI.set(-nx, .15, -nz).multiplyScalar(sp * .9), .5); }
 // ---- the PARTICLE ZONES: data bits that flow + part round her
 function conPartBuild(G) { const c = CON.c, Z = CONPZ.zones;
-  Z.push({ x: c.x - (CON.sig ? 18 : 15.5), z: c.z - 6, r: 4.6, h: 5, flow: 'up', col: CONPAL.on ? [0x3fe8ff, 0xffffff, 0xffe2a8] : [0x3fe8ff, 0xffffff, 0x9b6bff] });   /* a slow column of motes rising (left) */
-  Z.push({ x: c.x, z: c.z + (CON_DEST.length > 2 ? 30 : 19.5), r: 7, h: 1.6, flow: 'river', col: CONPAL.on ? [0x3fe8ff, 0xffffff, 0xffe9c4] : [0x3fe8ff, 0xff4fd2, 0xffffff], w: 2.4 });   /* a river of bits crossing her arrival lane */
-  Z.push({ x: c.x + (CON.sig ? 18.5 : 16), z: c.z - 4, r: 4, h: 4, flow: 'swirl', col: CONPAL.on ? [0xffffff, 0xffd25a, 0xbff3ff] : [0xff4fd2, 0xffd25a, 0xffffff] });   /* a swirl (right) */
+  Z.push({ x: c.x - (CON.sig ? 18 : 15.5), z: c.z - 6, r: 4.6, h: 5, flow: 'up', col: CONPAL.hv ? [0x3fe8ff, 0xffffff, 0xffe2a8] : CONPAL.dark ? [0x3fe8ff, 0xff4fd2, 0xbff3ff] : [0x3fe8ff, 0xffffff, 0x9b6bff] });   /* a slow column of motes rising (left) */
+  Z.push({ x: c.x, z: c.z + (CON_DEST.length > 2 ? 30 : 19.5), r: 7, h: 1.6, flow: 'river', col: CONPAL.hv ? [0x3fe8ff, 0xffffff, 0xffe9c4] : [0x3fe8ff, 0xff4fd2, 0xffffff], w: 2.4 });   /* a river of bits crossing her arrival lane */
+  Z.push({ x: c.x + (CON.sig ? 18.5 : 16), z: c.z - 4, r: 4, h: 4, flow: 'swirl', col: CONPAL.hv ? [0xffffff, 0xffd25a, 0xbff3ff] : [0xff4fd2, 0xffd25a, 0xffffff] });   /* a swirl (right) */
   const N = CONPZ.N * Z.length, P = new Float32Array(N * 3), C = new Float32Array(N * 3), S = new Float32Array(N), rng = conRng(91); CONPZ.v = new Float32Array(N * 3); CONPZ.home = [];
   Z.forEach((z, zi) => { for (let n = 0; n < CONPZ.N; n++) { const i = zi * CONPZ.N + n, a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * z.r;
       let x = z.x + r * Math.sin(a), y = .2 + rng() * z.h, zz = z.z + r * Math.cos(a); if (z.flow === 'river') { x = z.x - z.r + rng() * 2 * z.r; zz = z.z + (rng() - .5) * z.w; y = .15 + rng() * z.h; }
@@ -788,7 +799,7 @@ function conBuild() { if (CON.built) return; CON.built = true; const c = CON.c, 
   try { const X = [conWarpMake(), conDomeMake(), conGridMake()]; for (const o of X) o.visible = true; for (const o of X) renderer.compile(o, camera, scene); for (const o of X) o.visible = false; } catch (e) {}   /* + the way out's: the warp tunnel, the sky dome, the scan grid */
   if (!GF.mover) GF.mover = conMover; }
 function conRefl(mode) { CON.refl = mode; if (!CON.floor) return; const m = CON.floor.material, mir = mode === 'MIRROR';
-  m.emissiveIntensity = mode === 'PAINTED' ? .7 : 0; CONU.uPT.value = mode === 'PAINTED' ? 2.4 : mode === 'MIRROR' ? .7 : 0; m.transparent = mir; m.opacity = mir ? .84 : 1; m.needsUpdate = true; m.depthWrite = true; CON.mir.visible = mir; CON.floor.renderOrder = mir ? 3 : -1; }
+  m.emissiveIntensity = mode === 'PAINTED' ? (CONPAL.dark ? .35 : .7) : 0; CONU.uPT.value = mode === 'PAINTED' ? 2.4 : mode === 'MIRROR' ? .7 : 0; m.transparent = mir; m.opacity = mir ? .84 : 1; m.needsUpdate = true; m.depthWrite = true; CON.mir.visible = mir; CON.floor.renderOrder = mir ? 3 : -1; }
 function conCubesTick(dt) { const m = CON.cubes; if (!m) return; const t = CON.t;
   for (let i = 0; i < m.count; i++) { const D = CON.cubeD[i]; _cE.set(D.rx, D.ry + t * D.sp, 0); m.setMatrixAt(i, _cM.compose(_cP.set(D.x, D.y + Math.sin(t * .6 + D.ph) * .35, D.z), _cQ.setFromEuler(_cE), _cS.setScalar(D.sz))); }
   m.instanceMatrix.needsUpdate = true; if (CON.cubesMir) CON.cubesMir.count = m.count; }
@@ -802,6 +813,9 @@ function conHideList() { const L = [], t = o => { if (o && o.isObject3D) L.push(
   for (const o of scene.children) if (o !== CON.g && !L.includes(o) && /^(street_|slm |crane$|sky freighter$|armCables$)/.test(o.name || '')) L.push(o);   /* the city's own pieces (1.5 km off, still drawn when in the frustum) */   /* the sky layers (clouds, sky traffic, far rings) + the rain / snow sheets */
   return L; }
 const _cnlC = new THREE.Color(), _cnlS = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+/* the hall's light rig (conLight + the build-up's start): DARK = the title stage's -- a dim violet hemisphere, a cool lilac key, a CYAN rim fill, dark fog close in */
+const CONRIG = CONPAL.dark && CONPAL.on ? { hc: 0x6c66a0, hg: 0x120e1c, hi: .75, sc: 0xc8bcff, si: 1.05, fc: 0x3fd8ff, fi: .7, env: .6, fn: 30, ff: 150 }
+  : { hc: 0xffffff, hg: CONPAL.on ? 0xe6e0d2 : 0xd6cfe4, hi: 1.55, sc: 0xfff5ec, si: 1.7, fc: 0xe8ecff, fi: .45, env: .85, fn: 55, ff: 210 };
 function conLight() { if (!CON.on || !CON.built || selecting || CON.st === 'gone') return;
   /* (1675, his iPhone: "it's all white, it's just me") PLAYER HI-RES (10 / look.js hiPass) renders her own pass with scene.background = NULL; this hook runs on
      EVERY render, and setting the Construct's COLOR background there made three force-clear her target to opaque white -- the merge then laid that white over
@@ -810,9 +824,9 @@ function conLight() { if (!CON.on || !CON.built || selecting || CON.st === 'gone
   if (bgPass && scene.background !== CON.bg) CON.bg0 = scene.background; if (CON.env && scene.environment && scene.environment !== CON.env) CON.env0 = scene.environment;   /* the sky's own, kept for the way out */
   conWarpRender(); if (CON.st === 'build') { conBuildLight(); return; }
   if (CON.camOv) { const o = CON.camOv; camera.position.set(CON.c.x + o[0], o[1], CON.c.z + o[2]); camera.lookAt(CON.c.x + o[3], o[4], CON.c.z + o[5]); if (o[6]) { camera.fov = o[6]; camera.updateProjectionMatrix(); } camera.updateMatrixWorld(); }   /* the DEBUG photo cam (JAX.construct.cam) */ if (!CON.hide || CON.hideN !== scene.children.length) { CON.hide = conHideList(); CON.hideN = scene.children.length; } for (const o of CON.hide) { if (!CON.hidVis.has(o) || o.visible) CON.hidVis.set(o, o.visible); o.visible = false; }   /* (1744) shown since we hid it = the game turned it on (a layer that loaded later): that is its state to hand back */
-  hemi.color.setHex(0xffffff); hemi.groundColor.setHex(CONPAL.on ? 0xe6e0d2 : 0xd6cfe4); hemi.intensity = 1.55; sun.color.setHex(0xfff5ec); sun.intensity = 1.7; fill.color.setHex(0xe8ecff); fill.intensity = .45;
-  if (bgPass) scene.background = CON.bg; if (CON.env) { scene.environment = CON.env; scene.environmentIntensity = .85; } scene.fog.color.copy(CON.bg);
-  scene.fog.near = CON.fog ? 55 * CON.s : 4000; scene.fog.far = CON.fog ? 210 * CON.s : 5000; KL.exposure = 1.0 * CON.exp; }
+  { const Q = CONRIG; hemi.color.setHex(Q.hc); hemi.groundColor.setHex(Q.hg); hemi.intensity = Q.hi; sun.color.setHex(Q.sc); sun.intensity = Q.si; fill.color.setHex(Q.fc); fill.intensity = Q.fi; }
+  if (bgPass) scene.background = CON.bg; if (CON.env) { scene.environment = CON.env; scene.environmentIntensity = CONRIG.env; } scene.fog.color.copy(CON.bg);
+  scene.fog.near = CON.fog ? CONRIG.fn * CON.s : 4000; scene.fog.far = CON.fog ? CONRIG.ff * CON.s : 5000; KL.exposure = 1.0 * CON.exp; }
 // ---- her: the floor (01 ugFloor), the sides (10, after her axis moves), the ring carrying her (00b GF.mover)
 const CONTOL = .35;
 function conFloor(x, z, y) { if (!CON || !conPhys()) return null; const dx = x - CON.c.x, dz = z - CON.c.z, r = Math.hypot(dx, dz); if (r > CON.R + 9) return null;
@@ -1105,7 +1119,7 @@ function conDomeMake() { if (CON.dome) return CON.dome; const S = []; for (let i
   m.renderOrder = -1; m.frustumCulled = false; m.visible = false; scene.add(m); CON.dome = m; return m; }   /* opaque, after the sky layers (<= -2), before the world, no depth: it covers the sky, never the city */
 function conBuildLight() { const k = Math.min(1, CON.go.t / CONGO.build), kl = CONBU.staged ? _cnlS(.08, .5, k) : _cnlS(.15, .95, k), R = CON.buildR;
   const L = (o, hex, i) => { _cnlC.copy(o.color); o.color.setHex(hex).lerp(_cnlC, kl); o.intensity = i + (o.intensity - i) * kl; };
-  L(hemi, 0xffffff, 1.55); _cnlC.copy(hemi.groundColor); hemi.groundColor.setHex(CONPAL.on ? 0xe6e0d2 : 0xd6cfe4).lerp(_cnlC, kl); L(sun, 0xfff5ec, 1.7); L(fill, 0xe8ecff, .45);
+  const Q = CONRIG; L(hemi, Q.hc, Q.hi); _cnlC.copy(hemi.groundColor); hemi.groundColor.setHex(Q.hg).lerp(_cnlC, kl); L(sun, Q.sc, Q.si); L(fill, Q.fc, Q.fi);
   const fn = scene.fog.near, ff = scene.fog.far, kf = _cnlS(.75, 1, k); _cnlC.copy(scene.fog.color); scene.fog.color.copy(CON.bg).lerp(_cnlC, _cnlS(.55, 1, k));
   scene.fog.near = R * .45 + (fn - R * .45) * kf; scene.fog.far = (R + 16) + (ff - R - 16) * kf; KL.exposure = CON.exp + (KL.exposure - CON.exp) * kl;
   const bgPass = scene.background !== null;   /* (1675) a pass that nulled the background (PLAYER HI-RES) keeps it null */
@@ -1141,6 +1155,7 @@ setTimeout(() => { if (!CON.on || typeof perfRow !== 'function') return; const s
   btn(() => 'CONSTRUCT RING: ' + (CON.ride ? 'RIDE (walkable, carries her)' : 'DECOR'), () => { CON.ride = !CON.ride; sv('jax.conRide', CON.ride ? '1' : '0'); });
   btn(() => 'CONSTRUCT RING SPIN: ' + (CON.spin ? 'ON (1 turn / 90 s)' : 'OFF'), () => { CON.spin = !CON.spin; sv('jax.conSpin', CON.spin ? '1' : '0'); });
   btn(() => 'CONSTRUCT CUBE KNOCK: ' + (CONL.knock ? 'SPRING (tips + springs back, a hollow plunk)' : 'OLD (pushed + free spin)'), () => { CONL.knock = !CONL.knock; sv('jax.conKnock', CONL.knock ? 'SPRING' : 'OLD'); });
+  btn(() => 'HUB LOOK: ' + (CONPAL.dark ? 'DARK (the title stage set)' : 'WHITE (heaven)') + ' -- reload', () => { CONPAL.dark = !CONPAL.dark; sv('jax.hubLook', CONPAL.dark ? 'DARK' : 'WHITE'); });
   btn(() => 'CONSTRUCT PALETTE: ' + (CONPAL.on ? 'HEAVEN (white / gold, textured)' : 'OLD (purple) -- reload'), () => { CONPAL.on = !CONPAL.on; CONU.uHvK.value = CONPAL.on ? 1 : 0; if (CON.pres) CON.pres.material.uniforms.uHvn.value = CONPAL.on ? 1 : 0; sv('jax.conPal', CONPAL.on ? 'HEAVEN' : 'OLD'); });
   btn(() => 'CONSTRUCT CUBES: ' + CON.cubesN, () => { CON.cubesN = CON.cubesN >= 140 ? 0 : CON.cubesN >= 70 ? 140 : 70; if (CON.cubes) CON.cubes.count = CON.cubesN; sv('jax.conCubes', CON.cubesN); });
   btn(() => 'CONSTRUCT BEAM: ' + (CON.beam ? 'ON' : 'OFF'), () => { CON.beam = !CON.beam; sv('jax.conBeam', CON.beam ? '1' : '0'); });
