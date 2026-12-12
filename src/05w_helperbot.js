@@ -329,7 +329,7 @@ const _ease = u => u * u * (3 - 2 * u);
 function hbSeqTick(dt) { const P = player, T = HBS.T; HBS.t += dt;
   if (HBS.st === 'stow1') { hbSide(HBS.b, 0); HBS.b.y = groundUnder(HBS.b.x, HBS.b.z, P.pos.y + 2) + .3; HB.home.lerp(HBS.b, 1 - Math.exp(-7 * dt)); HB.yaw = damp(HB.yaw, P.yaw, 5, dt);
     if (HB.home.distanceTo(HBS.b) < .2 || HBS.t > T.s1) { HBS.st = 'stow2'; HBS.t = 0; HBS.a.copy(HB.home); try { sfxSet('clang', .25, 1.6, 1.8); } catch (e) {} } return true; }
-  if (HBS.st === 'stow2') { const u = Math.min(1, HBS.t / T.s2), e = _ease(u); HB.home.y = HBS.a.y - .16 * e; HBS.k = 1 - .8 * e; HBM.tilt.x = .55 * e; HBM.spin.set(0, 0, 0); HB.flick = u > .5 && Math.sin(HBS.t * 34) > 0 ? 1.6 : 0;
+  if (HBS.st === 'stow2') { if (HBS.pin != null) HBS.t = HBS.pin * T.s2; /* (debug: hold the fold for a frame) */ const u = Math.min(1, HBS.t / T.s2), e = _ease(u); HB.home.y = HBS.a.y - .16 * e; HBS.k = 1 - .8 * e; HBM.tilt.x = .55 * e; HBM.spin.set(0, 0, 0); HB.flick = u > .5 && Math.sin(HBS.t * 34) > 0 ? 1.6 : 0;
     if (u >= 1) { HBS.st = 'stow3'; HBS.t = 0; HBS.a.copy(HB.home); try { sfxSet('ui', .4, .7, .75); } catch (e) {} } return true; }
   if (HBS.st === 'stow3') { const u = Math.min(1, HBS.t / T.s3), e = u * u; HB.home.lerpVectors(HBS.a, _hbT.set(P.pos.x, P.pos.y + 1.05, P.pos.z), e); HB.home.y += Math.sin(u * Math.PI) * .25; HBS.k = .2 * (1 - e * .9); HB.flick = 0;
     if (u >= 1) { const c = new THREE.Vector3(P.pos.x, P.pos.y + 1.05, P.pos.z); for (let q = 0; q < 10; q++) { try { spark(c, _hbA.set(rand(-2, 2), rand(0, 2.5), rand(-2, 2)), rand(.1, .22), rand(.2, .4), q, [.5, 1.6, 2], { drag: 3 }); } catch (er) {} }
