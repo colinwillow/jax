@@ -69,7 +69,8 @@ function bladeStick(wish, n, out) { out.copy(wish).addScaledVector(n, -wish.dot(
   if (nh > .05) { const into = -(wish.x * n.x + wish.z * n.z) / nh; if (into > 0) { _zbT.copy(_zbY).addScaledVector(n, -n.y); if (_zbT.lengthSq() > 1e-6) out.addScaledVector(_zbT.normalize(), into * (1 - n.y)); } }
   return out; }
 function bladeStep(P, dt, wish0) { if (!bladesOn() || P !== player) { if (P.sk) bladeOff(P); return false; }
-  if (P.kd || P.slam || JET.on || P.grind || P.mel && P.mel.sm) { if (P.sk) bladeOff(P); return false; }
+  if (P.kd || P.slam || JET.on || P.grind || P.mel && P.mel.sm) { if (P.sk && P.mel && P.mel.sm && typeof MKM !== 'undefined' && MKM.on) P.skKeep = Math.hypot(P.sk.v.x, P.sk.v.z); if (P.sk) bladeOff(P); return false; }
+  if (P.skKeep != null && !P.sk) { const h = Math.hypot(P.vel.x, P.vel.z); if (h > .5 && h < P.skKeep) { P.vel.x *= P.skKeep / h; P.vel.z *= P.skKeep / h; } } P.skKeep = null;   /* (1740, MELEE KEEPS MOMENTUM on skates) back from a smash strike: never slower than she went in (the foot code's last frame eased her toward the run speed) */
   if (P.skEvade) { P.skEvadeT = (P.skEvadeT || 0) + dt; if (P.wasGnd && !P.aflip && !(P.rollT > 0) && !P.bd && P.skEvadeT > .12) { P.skEvade = false; P.skEvadeT = 0; P.evadeT = 0; } else { if (P.sk) { const kv = _zbW.copy(P.vel); bladeOff(P); P.vel.copy(kv); } return false; } }   /* (1738) the on-foot evade flip runs on its own physics + clips until she is down; then the skates take her (S.v from P.vel: the momentum carries) */
   const B = BLADES, S = P.sk || (P.sk = { on: true, H: new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)), v: P.vel.clone(), gnd: false, flatT: 0, pushT: 0, pushOff: 9, shoveT: 0, shoveV: 0, shoveDur: .3, shoveDir: 1,
     drive: 0, air: 0, drift: 0, steer: 0, st: 0, stance: 1, braked: 0, thumbGo: false, vertTurn: 0, steerAz: camYaw, thA: null, camIdle: 9, azV: 0, dist: 0, rush: 0, boostK: 0, lastLand: 0 });
