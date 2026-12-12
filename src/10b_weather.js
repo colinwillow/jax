@@ -117,8 +117,8 @@ WX.tick = dt => { const M = WXC.mode, on = M !== 'CLEAR', st = M === 'STORM';
     fl = Math.min(1, pu(0, .06) + .75 * pu(.15, .05) + .55 * pu(.34, .09));
     wxBolt.material.uniforms.uK.value = Math.max(0, 1 - t / .75) * (.45 + .55 * fl); wxBolt.visible = t < .75;
     if (t > .9) WXC.strike = -1; }
-  else if (st && vis && WXC.storm > .6 && (WXC.next -= dt) <= 0) { WXC.next = 6 + Math.random() * 14; WXC.strike = WXC.t; const d = wxBuildBolt();
-    const delay = 700 + d * 4 + Math.random() * 900; setTimeout(() => { if (WXC.mode === 'STORM') { sfxSet('boom', .55, .36, .46); setTimeout(() => sfxSet('boom', .3, .3, .38), 260 + Math.random() * 300); } }, delay); }
+  else if (st && vis && WXC.storm > .6 && !(typeof PLOAD !== 'undefined' && PLOAD.on) && (WXC.next -= dt) <= 0) { /* (1692, his phantom EXPLOSION on the loading screen: this THUNDER -- the boom, pitched down -- from a strike behind the loader's cover) no strike while the play loader is up */ WXC.next = 6 + Math.random() * 14; WXC.strike = WXC.t; const d = wxBuildBolt();
+    const delay = 700 + d * 4 + Math.random() * 900; setTimeout(() => { if (WXC.mode === 'STORM' && !selecting && !(typeof PLOAD !== 'undefined' && PLOAD.on)) { sfxSet('boom', .55, .36, .46); setTimeout(() => sfxSet('boom', .3, .3, .38), 260 + Math.random() * 300); } }, delay); }
   if (!st && WXC.strike < 0) wxBolt.visible = false;
   WX.flash = fl * WXC.storm; WETU.uFlash.value = WX.flash; };
 // ---- the switch (perf panel, LOOK)
