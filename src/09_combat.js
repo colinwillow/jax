@@ -529,6 +529,7 @@ function meleeGo(flick, aimNow) { if (player.melLockT && clock < player.melLockT
   P.mel = { clip, len, dur, span0, span, t: 0, u: 0, h, ix, key, at: air ? .35 : at, v: air ? vAir : Math.min(MEL.maxV, want / Math.max(.05, spend)), lock: !!L, win: air ? null : win, pk: air ? [] : pk, segI: 1, segT: 0, segV: 0, hitT: new Map(), last: null, air,
     fin: ix === (fists ? MEL.fist.length : MEL.links) - 1, pow: MEL.power[Math.min(ix, 2)], vyAim: air && L && L.dy !== undefined && Math.abs(L.dy) > .35 ? clamp(L.dy / (dur * .35), -12, 6) : null, aimY: L && L.dy !== undefined ? P.pos.y + L.dy : null };
   if (L) { let bd = 1e9; for (const T of melTargets()) { const dd = Math.hypot(T.p.x - P.pos.x, T.p.z - P.pos.z); if (Math.abs(dd - L.d) < bd) { bd = Math.abs(dd - L.d); tgtP = T.p; } } P.mel.tgt = tgtP; }
+  P.mel.cv = new THREE.Vector3(P.vel.x, 0, P.vel.z); /* (MKM) her momentum at the strike's start */
   P.mel.v0 = Math.max(0, P.vel.x * Math.sin(h) + P.vel.z * Math.cos(h)); if (fists && !air) P.mel.segI = 0; // (build 111) FLOW: her speed in, along the strike
   P.melIx = ix; P.melKey = key; P.melQ = null; P.melQn = 0; P.yaw = h; P.swingT = 9;
   if (air && P.jumps === 2 && act.tuck) { const F = P.aflip; /* after the double jump EVERY air kick is a FLIP kick until she lands: the flip is re-armed */
@@ -566,8 +567,17 @@ function meleeVel(dt) {
     const wl = wish.length(); if (EXIT.on && wl > .2 && (wish.x * Math.sin(m.h) + wish.z * Math.cos(m.h)) / wl > .5 && !(m.lock && m.tgt && Math.hypot(m.tgt.x - P.pos.x, m.tgt.z - P.pos.z) < MEL.arrive))
       v = Math.max(v, Math.max(MEL.flow.floor, Math.min(m.v0 || 0, RUN)) * Math.min(1, wl)); }
   if (m.segT > 0) { const f = 1 - m.segT / MEL.seg.dur; v = Math.max(v, m.segV * (f < MEL.carry ? 1 : 1 - (f - MEL.carry) / (1 - MEL.carry))); m.segT -= dt; }
-  P.vel.x = Math.sin(m.h) * v; P.vel.z = Math.cos(m.h) * v; P.yaw = m.h; melDrive(m, dt);
+  if (MKM.on && m.cv) { const dx = Math.sin(m.h), dz = Math.cos(m.h), along = m.cv.x * dx + m.cv.z * dz, add = Math.max(0, v - Math.max(0, along)); P.vel.x = m.cv.x + dx * add; P.vel.z = m.cv.z + dz * add; } /* (MKM) her entry momentum kept, the lunge on top along the strike */
+  else { P.vel.x = Math.sin(m.h) * v; P.vel.z = Math.cos(m.h) * v; } P.yaw = m.h; melDrive(m, dt);
 }
+/* MELEE KEEPS MOMENTUM (his: "with a lot of momentum, a right-stick swipe UP completely cancels her momentum. The swipe DOWN (slide tackle) keeps it, and that's
+   exactly what the up should do"): meleeVel SET her ground velocity to strike-dir x the lunge speed every frame of the swing (entry speed kept only up to
+   MEL.flow.carryMax = 4.8 m/s), so at 10 m/s a strike braked her to ~5. Now (ON) the velocity she had when the strike began (P.mel.cv, horizontal) is kept
+   through the whole swing and the lunge is added on top along the strike -- only where the lunge is faster than her own speed that way (the slide's rule) --
+   so a strike never slows her. Ground + air (the air kick's vertical aim is unchanged). Perf PLAYER & MOVES: MELEE KEEPS MOMENTUM ON / OFF. */
+var MKM = { on: (() => { try { return localStorage.getItem('jax.mkm') !== '0'; } catch (e) { return true; } })() };
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'MELEE KEEPS MOMENTUM: ' + (MKM.on ? 'ON' : 'OFF'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); MKM.on = !MKM.on; try { localStorage.setItem('jax.mkm', MKM.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); if (window.JAX) window.JAX.MKM = MKM; }, 0);
 // MELEE SMASHES BLOCKS (build 641, his: "the MELEE should basically be similar to the swipe-down-on-the-right-stick SLIDE, in that it just absolutely
 // DEMOLISHES through stuff"): the slide's carve (blockCarve) on every melee -- the SMASH chain (its lunge + each of the 3 hits) and the plain / air melee.
 //  * THE DRIVE: while a strike carries her forward (> MSB.drive.minV m/s), every frame the box ahead of her body (her whole height x her width x the step

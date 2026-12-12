@@ -146,6 +146,7 @@ function smashGo(flick, aimNow) { if (player.melLockT && clock < player.melLockT
     D, T, k, r, tS, kc, hold0: hold, vt: DODGE.v * (D / ROLLREF.D) * k * kc, v: Math.max(0, P.vel.x * Math.sin(h) + P.vel.z * Math.cos(h)), tgt, tgtG, lock: !!L, hitT: new Map(), last: null, air: false, fin: ix === SMASH.atk.length - 1, pow: 1, pk: [], segI: 9, segT: 0, any: false };
   if (L && Math.abs(dyT) > .35) { const g = GRAV * gravMul(1); if (dyT > 0) { P.vel.y = clamp(dyT / tS + .5 * g * tS, 0, 13); P.grounded = false; } else if (!P.grounded) { P.mel.dive = clamp(dyT / tS, -12, -1.5); P.mel.diveY = P.pos.y + dyT; P.vel.y = P.mel.dive; } } /* 3-D: meet a target above (a hop) / below (a DIVE -- the hover lets go) */
   if (inChain && hReq !== null && SMCH.cam === 'FOLLOW' && SMCH.k > 0 && !GF.local) { const d = Math.atan2(Math.sin(P.mel.h - camYaw), Math.cos(P.mel.h - camYaw)); if (Math.abs(d) > .44) { SMCH.tgt = camYaw + d * SMCH.k; SMCH.t = .5; } } /* the chain CAMERA: ease round toward her new heading */
+  P.mel.cv = new THREE.Vector3(P.vel.x, 0, P.vel.z); /* (09 MKM) her momentum at the strike's start */
   P.smIx = ix; P.smQ = false; P.swingT = 9; P.melOut = null; P.aflip = null;
   smashWhoosh(ix, 0); sfxMeleeVoice(ix === SMASH.atk.length - 1 ? 'fin' : 'kiai'); /* (build 564) her kiai (06) */ smFx.limbsPrev = null; smashStage(P.mel); warpMelee(gravPt(P.pos).clone(), null, true, false, true); /* GRID WARP (03b): the lunge's take-off */ return true;
 }
@@ -169,7 +170,8 @@ function smashVel(dt, m) {
   if (m.t < m.T) m.v = damp(m.v, m.vt * Math.max(DODGE.floor, 1 - m.t / m.T), 30 * m.k * m.kc, dt); else m.v = Math.max(0, m.v - 55 * m.k * m.kc * dt);
   let v = m.v;
   { const tp = m.tgtG && m.tgtG.alive ? (m.tgtG.c || m.tgtG.pos) : m.tgt; if (tp && Math.hypot(tp.x - P.pos.x, tp.z - P.pos.z) < SMASH.arrive) v = Math.min(v, 1); } // ...never THROUGH the one she is hitting
-  P.vel.x = Math.sin(m.h) * v; P.vel.z = Math.cos(m.h) * v; { const dw = Math.atan2(Math.sin(m.h - P.yaw), Math.cos(m.h - P.yaw)); P.yaw += dw * (1 - Math.exp(-SMAS.face * dt)); } /* a short EASE onto the heading (no snap) */
+  if (typeof MKM !== 'undefined' && MKM.on && m.cv) { const dx = Math.sin(m.h), dz = Math.cos(m.h), along = m.cv.x * dx + m.cv.z * dz, add = Math.max(0, v - Math.max(0, along)); P.vel.x = m.cv.x + dx * add; P.vel.z = m.cv.z + dz * add; } /* (09 MKM) her entry momentum kept, the lunge on top along the strike */
+  else { P.vel.x = Math.sin(m.h) * v; P.vel.z = Math.cos(m.h) * v; } { const dw = Math.atan2(Math.sin(m.h - P.yaw), Math.cos(m.h - P.yaw)); P.yaw += dw * (1 - Math.exp(-SMAS.face * dt)); } /* a short EASE onto the heading (no snap) */
   if (m.dive && !P.grounded && P.pos.y > m.diveY) P.vel.y = m.dive; /* DIVING onto a target below: down to its chest height */
   else if (!P.grounded && P.vel.y < -1.5) P.vel.y = -1.5; // in the air the strike HANGS her (the boots catch her: 10 HOVER) -- she drops slowly through it
 }
