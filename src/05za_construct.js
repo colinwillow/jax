@@ -746,6 +746,7 @@ function conBuild() { if (CON.built) return; CON.built = true; const c = CON.c, 
   scene.onBeforeRender = conLight;
   try { renderer.compile(G, camera, scene); } catch (e) {}   /* every program now (the mirror's too): none mid-play */
   try { conGhostWarm(); } catch (e) {}
+  try { conBgWarm(); } catch (e) {}
   try { const X = [conWarpMake(), conDomeMake(), conGridMake()]; for (const o of X) o.visible = true; for (const o of X) renderer.compile(o, camera, scene); for (const o of X) o.visible = false; } catch (e) {}   /* + the way out's: the warp tunnel, the sky dome, the scan grid */
   if (!GF.mover) GF.mover = conMover; }
 function conRefl(mode) { CON.refl = mode; if (!CON.floor) return; const m = CON.floor.material, mir = mode === 'MIRROR';
@@ -1019,6 +1020,11 @@ function conStTick(dt) { const B = CONBU; if (B.done) return; B.t += dt; const t
 function conStFinish() { const B = CONBU; for (const it of B.items || []) { it.o.visible = true; for (const g of it.ghosts) { scene.remove(g); } for (const m of it.mats) m.dispose(); } B.items = [];
   for (const C of B.cellL || []) if (C.c.idx >= 0 && C.c.pm) { cellPose(C.c, null); C.c.m.instanceMatrix.needsUpdate = true; } B.cellL = [];
   if (B.cellG) { scene.remove(B.cellG); B.cellG.geometry.dispose(); B.cellG.material.dispose(); B.cellG = null; } if (B.grid) B.grid.visible = false; B.done = true; }
+// pre-warm (with the hall): the CITY SKY's background program (BackgroundCubeMaterial). The hall's background is a plain colour, so the city's sky texture
+// first drew (and compiled) on the arrival frame -- the ~200 ms hitch there. One tiny render of it into a 4 px target (the world draws into a target too: same program).
+function conBgWarm() { const bg = scene.background && scene.background !== CON.bg ? scene.background : CON.bg0; if (!bg || !bg.isTexture) return;
+  const sc = new THREE.Scene(), rt = new THREE.WebGLRenderTarget(4, 4), prev = renderer.getRenderTarget(); sc.background = bg; sc.backgroundBlurriness = scene.backgroundBlurriness; sc.backgroundIntensity = scene.backgroundIntensity; sc.backgroundRotation.copy(scene.backgroundRotation);
+  try { renderer.setRenderTarget(rt); renderer.render(sc, camera); } finally { renderer.setRenderTarget(prev); rt.dispose(); } }
 // pre-warm (with the hall): the ghost programs (plain + instanced) and the cell ghost
 function conGhostWarm() { const L = []; const gm = conGhostMat(), a = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), gm), b = new THREE.InstancedMesh(a.geometry, gm, 1), c = conGhostCells([{ x: 0, y: 0, z: 0, off: 0, tg: 0, tl: 1 }]); L.push(a, b, c);
   for (const o of L) { o.position.copy(CON.c); if (o !== c) scene.add(o); } try { for (const o of L) renderer.compile(o, camera, scene); } catch (e) {} for (const o of L) scene.remove(o); }
@@ -1106,7 +1112,7 @@ setTimeout(() => { if (!CON.on || typeof perfRow !== 'function') return; const s
   btn(() => 'CONSTRUCT BUILD-UP SPEED: ' + CONBU.v + ' (x' + (CONBU.v / 16).toFixed(2) + ')', () => { const L = [16, 11, 22]; CONBU.v = L[(L.indexOf(CONBU.v) + 1) % L.length]; sv('jax.conBUv', CONBU.v); });
   btn(() => 'CONSTRUCT SIGIL MOTION: x' + CON.sigMo, () => { const L = [1, 1.6, .5, 0]; CON.sigMo = L[(L.indexOf(CON.sigMo) + 1) % L.length]; if (CON.sigM) CON.sigM.material.uniforms.uMo.value = CON.sigMo; sv('jax.conSigMo', CON.sigMo); });
   btn(() => 'CONSTRUCT HALL SIZE: ' + Math.round(CON.R * 2) + ' m (reloads)', () => { sv('jax.conBig', CON.R > 40 ? '0' : '1'); try { navGo(location.href); } catch (e) { location.reload(); } }); }, 0);
-setTimeout(() => { if (window.JAX) window.JAX.construct = { CON, stat: conStat, ev: src => eval(src) /* debug: an expression in the game's scope */, CONL, cubeHit: (sp = 8) => { /* (debug) her bumping the loose cube nearest the arrival lane at sp m/s, the photo cam on it */ const P = player, c = CON.c;
+setTimeout(() => { if (window.JAX) window.JAX.construct = { CON, stat: conStat, progs: () => (renderer.info.programs || []).map(q => { const k = q.cacheKey || ''; return q.name + (k.includes('uniform vec4 uAx') ? ':ghost' : k.includes('attribute vec4 iP') ? ':cellghost' : k.includes('uS[5]') ? ':dome' : k.includes('uniform float uR, uK') ? ':grid' : ''); }), bu: () => ({ t: +CONBU.t.toFixed(2), staged: CONBU.staged, items: (CONBU.items || []).length, cells: (CONBU.cellL || []).length, done: CONBU.done, st: CON.st }), CONL, cubeHit: (sp = 8) => { /* (debug) her bumping the loose cube nearest the arrival lane at sp m/s, the photo cam on it */ const P = player, c = CON.c;
     let L = null, bd = 1e9; for (const q of CONL.list) { const d = Math.hypot(q.p.x - c.x, q.p.z - (c.z + 20)); if (d < bd && q.p.y < 3.2) { bd = d; L = q; } } if (!L) return null;
     const dx = c.x - L.p.x, dz = c.z + 20 - L.p.z, dl = Math.hypot(dx, dz) || 1, nx = dx / dl, nz = dz / dl; P.pos.set(L.p.x + nx * (L.sz / 2 + .45), 0, L.p.z + nz * (L.sz / 2 + .45));
     CON.camOv = [L.p.x - c.x + nx * 3.2 - nz * 2.4, 1.9, L.p.z - c.z + nz * 3.2 + nx * 2.4, L.p.x - c.x, L.p.y, L.p.z - c.z, 50]; L.bumpT = -9; conLooseBump(L.box, nx, nz, { vel: { x: -nx * sp, z: -nz * sp }, sk: null });
