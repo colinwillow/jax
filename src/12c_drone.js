@@ -223,10 +223,40 @@ function drnHelperMesh() { const root = new THREE.Group(), body = new THREE.Grou
   const guns = []; for (const s of [-1, 1]) { const g = new THREE.Group(); g.position.set(s * .17, -.06, .02); const mount = new THREE.Mesh(DRG.hmount, DRM.dark), bar = new THREE.Mesh(DRG.hbar, DRM.metal); bar.position.z = .1; g.add(mount, bar); body.add(g); guns.push(g); }
   const lamp = new THREE.Mesh(DRG.lamp, DRM.red); lamp.position.set(0, .1, .06); lamp.scale.setScalar(.6); body.add(lamp);
   root.userData = { body, hullM, acc, guns, disc, rim, dome, lamp }; return root; }
+// BATTLE DRONE (his, Dec 12: "the other drone model I added isn't being used for the shooting drone"): models/powerups/battle_drone_01.glb (the KTX2 copy
+// through the loader's switch, 07_player) as the HELPER's body. Its 22 parts share one material -> merged into ONE mesh (1 draw, ~1.1k tris), centred, the
+// glow patch the robots / flyers get (01 glowPatch: its cyan + magenta paint lit, subtle). Front = +Z (the cyan eye); the two side pods hold two barrels
+// each -- the four MUZZLES are their tips (each barrel part's front face centre), the shots leave from there (alternating L / R, top / bottom). ~0.7 m wide
+// in flight. A slow hover bob + a lean into its motion (on top of the bank / pitch of its push). Pre-warmed far below at load. Perf: DRONE MODEL BATTLE
+// DRONE (default) / PROCEDURAL (the disc). Debug: JAX.drone.DMOD.
+const DMOD = { mode: (() => { try { return localStorage.getItem('jax.dronemodel') === 'PROC' ? 'PROC' : 'BATTLE'; } catch (e) { return 'BATTLE'; } })(), url: 'models/powerups/battle_drone_01.glb', geo: null, mat: null, muz: null, k: .61, loading: false, err: '', tris: 0, draws: 0 };
+function dmodLoad() { if (DMOD.geo || DMOD.loading || typeof gltfLoader === 'undefined') return; DMOD.loading = true;
+  gltfLoader.load(DMOD.url, g => { try { const root = g.scene; root.updateMatrixWorld(true); const geos = [], barrels = []; let mat = null;
+      root.traverse(o => { if (!o.isMesh) return; mat = mat || o.material; let q = o.geometry.clone(); q.applyMatrix4(o.matrixWorld); for (const k of Object.keys(q.attributes)) if (!['position', 'normal', 'uv'].includes(k)) q.deleteAttribute(k); if (q.index) q = q.toNonIndexed(); geos.push(q);
+        q.computeBoundingBox(); const b = q.boundingBox, w = b.max.x - b.min.x, cx = (b.min.x + b.max.x) / 2; if (Math.abs(cx) > .37 && w < .1 && b.max.z > .14) barrels.push(new THREE.Vector3(cx, (b.min.y + b.max.y) / 2, b.max.z)); });
+      const G = mergeGeometries(geos); G.computeBoundingBox(); const c = G.boundingBox.getCenter(new THREE.Vector3()); G.translate(-c.x, -c.y, -c.z); G.scale(DMOD.k, DMOD.k, DMOD.k);
+      for (const v of barrels) v.sub(c).multiplyScalar(DMOD.k);
+      const m = mat.clone(); m.side = THREE.FrontSide; if (typeof glowPatch === 'function') glowPatch(m, { self: 1, kC: 1.6, vC: .45, kM: 1.2, vM: .5 }); m.emissive = new THREE.Color(0);
+      DMOD.geo = G; DMOD.mat = m; DMOD.muz = { L: barrels.filter(v => v.x < 0).sort((a, b) => b.y - a.y), R: barrels.filter(v => v.x > 0).sort((a, b) => b.y - a.y) }; DMOD.tris = G.attributes.position.count / 3; DMOD.draws = 1;
+      const w = new THREE.Mesh(G, m); w.position.set(0, -60, 0); scene.add(w); DMOD.warm = w; /* warmAll compiles it with the level: the first drop does not hitch */ } catch (e) { DMOD.err = String(e); console.warn('battle drone', e); } },
+    undefined, e => { DMOD.err = String(e); DMOD.loading = false; }); }
+setTimeout(dmodLoad, 0);
+function dmodMesh() { const root = new THREE.Group(), body = new THREE.Group(); root.add(body); const hullM = DMOD.mat.clone(); hullM.emissive = new THREE.Color(0);
+  const mesh = new THREE.Mesh(DMOD.geo, hullM); mesh.castShadow = true; body.add(mesh); const guns = [];
+  for (const sd of ['L', 'R']) { const g = new THREE.Group(), T = DMOD.muz[sd]; body.add(g); g.userData.tips = T.length ? T.map(v => v.clone()) : [new THREE.Vector3(sd === 'L' ? -.25 : .25, 0, .1)]; g.userData.k = 0; guns.push(g); }
+  root.userData = { body, hullM, guns, mesh, battle: true }; return root; }
+drnHelperMesh = (hm => function () { if (DMOD.mode === 'BATTLE' && DMOD.geo) try { return dmodMesh(); } catch (e) { DMOD.err = String(e); } return hm.apply(this, arguments); })(drnHelperMesh);
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'DRONE MODEL: ' + (DMOD.mode === 'BATTLE' ? 'BATTLE DRONE (his model, ' + (DMOD.geo ? Math.round(DMOD.tris) + ' tris, ' + DMOD.draws + ' draw' : DMOD.err ? 'failed: ' + DMOD.err.slice(0, 40) : 'loading') + ')' : 'PROCEDURAL (the disc)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); DMOD.mode = DMOD.mode === 'BATTLE' ? 'PROC' : 'BATTLE'; try { localStorage.setItem('jax.dronemodel', DMOD.mode); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); setInterval(l, 2000); }, 0);
 Object.assign(DRG, { hdisc: new THREE.CylinderGeometry(.3, .26, .07, 24), hrim: new THREE.TorusGeometry(.3, .02, 6, 30), hdome: new THREE.SphereGeometry(.13, 14, 8, 0, 6.2832, 0, Math.PI / 2),
   hbelly: new THREE.CylinderGeometry(.12, .16, .04, 16), hmount: new THREE.BoxGeometry(.06, .06, .08), hbar: new THREE.CylinderGeometry(.016, .016, .2, 6).rotateX(Math.PI / 2) });
 // u: 0 = a ball (the disc + rim folded into a sphere-ish lump, guns in), 1 = the flying disc
 function drnHelperPose(D, dt) { const m = D.m, U = m.userData, u = D.u, e = u * u * (3 - 2 * u);
+  if (U.battle) { /* BATTLE DRONE: no fold; a slow hover bob + a lean into its velocity (forward = nose down, sideways = roll) */
+    U.body.position.y = Math.sin((clock + D.seed) * 1.6) * .07 * e; const sy = Math.sin(D.yaw || 0), cy = Math.cos(D.yaw || 0), vx = D.vel ? D.vel.x : 0, vz = D.vel ? D.vel.z : 0, fw = vx * sy + vz * cy, sdv = vx * cy - vz * sy;
+    U.body.rotation.x = damp(U.body.rotation.x, clamp(fw * .045, -.4, .4), 5, dt); U.body.rotation.z = damp(U.body.rotation.z, clamp(-sdv * .045, -.4, .4), 5, dt);
+    if (D.ph === 'ball' && !D.ghost) m.rotateY(D.t * 14);
+    m.scale.setScalar(HELPER.scale * (.55 + .45 * e) * (D.leaveK ?? 1) * (D.small || 1)); return; }
   U.disc.scale.set(.62 + .38 * e, 1 + 3.2 * (1 - e), .62 + .38 * e); U.rim.scale.setScalar(.35 + .65 * e); U.dome.scale.setScalar(1.4 - .4 * e);
   for (const g of U.guns) { g.scale.setScalar(Math.max(.01, e)); g.rotation.x = damp(g.rotation.x, D.gunP || 0, 10, dt); }
   U.body.position.y = Math.sin((clock + D.seed) * 3.1) * .06 * e;
@@ -280,7 +310,7 @@ function drnHelperSplit(D) { if (D.sib != null) return; for (let k = 1; k < HELP
 function drnHelperFire(D, dt) { D.fireCd -= dt; const T = D.tgt; D.gunP = 0; if (!T) return; const aim = _hT.set(T.p.x + T.v.x * .12, T.p.y + T.ay + T.v.y * .05, T.p.z + T.v.z * .12);
   const dir = aim.clone().sub(D.pos), dist = dir.length(); dir.normalize(); D.gunP = clamp(-Math.asin(clamp(dir.y, -1, 1)) + (D.pitch || 0), -1.2, .6);
   if (D.fireCd > 0 || D.u < 1) return; const hero = T.kind === 'hero'; D.fireCd = (hero ? HELPER.cdHero : HELPER.cd) * rand(.85, 1.2);
-  const g = D.m.userData.guns[D.gun = 1 - D.gun]; D.m.updateMatrixWorld(true); const from = g.localToWorld(new THREE.Vector3(0, 0, .22)); const d2 = aim.clone().sub(from).normalize(), er = hero ? HELPER.errHero : HELPER.err;
+  const g = D.m.userData.guns[D.gun = 1 - D.gun]; D.m.updateMatrixWorld(true); const from = g.userData.tips ? g.localToWorld(g.userData.tips[g.userData.k = (g.userData.k + 1) % g.userData.tips.length].clone()) : g.localToWorld(new THREE.Vector3(0, 0, .22)); /* (BATTLE DRONE) its barrel tips */ const d2 = aim.clone().sub(from).normalize(), er = hero ? HELPER.errHero : HELPER.err;
   d2.x += rand(-er, er); d2.y += rand(-er, er) * .7; d2.z += rand(-er, er); d2.normalize();
   const m = new THREE.Mesh(bulGeo, bulMat); m.position.copy(from); m.lookAt(from.clone().add(d2)); m.scale.setScalar(.7); scene.add(m);
   DRB.push({ m, o: from.clone(), v: d2.clone().multiplyScalar(80), age: 0, dmg: HELPER.dmg * (D.dmgK || 1), by: D.bot || BOT.you, life: dist / 80 + .25 });
@@ -310,4 +340,4 @@ setTimeout(() => { if (typeof perfRow !== 'function') return;
   sl('RADAR TIME', () => RADAR.dur, v => RADAR.dur = v, 5, 60, 1, ' s'); sl('RADAR HP', () => RADAR.hp, v => RADAR.hp = v, 1, 20, 1, '');
   sl('HELPER COUNT', () => HELPER.n, v => HELPER.n = v, 1, 3, 1, ' (more = each weaker)'); sl('HELPER TIME', () => HELPER.dur, v => HELPER.dur = v, 5, 90, 1, ' s'); sl('HELPER HP', () => HELPER.hp, v => HELPER.hp = v, 1, 15, .5, '');
   sl('DRONE DROPS', () => DRN.dropW, v => DRN.dropW = v, 0, 12, 1, ' (loot weight)');
-  if (window.JAX) { window.JAX.drone = { DRN, RADAR, HELPER, DRB, throw: droneThrow, spawn: (k = 'radar') => droneThrow(k), give: (k = 'radar') => invAdd(k, null), list: DRN.list, ghost: DRN.ghost, reveal: drnRadarReveal, on: drnRadarOn, shot: (p, dir, dmg = 1) => droneShot(p, dir, dmg), net: drnNetEv, hurt: (D, n = 1) => droneHurt(D, n, new THREE.Vector3(0, 0, 1), 'enemy', null), botThrow: (i = 0, k = 'helper') => droneThrow(k, BOT.list[i]), aimable: () => { let n = 0; drnAll(D => { if (drnAimable(D)) n++; }); return n; }, shoot: (yawOff = 0) => { /* (1138 test) her ground assist (09 aimY) from her eye along her yaw, then a real pistol bullet down the assisted line */ const P = player, from = new THREE.Vector3(P.pos.x, P.pos.y + 1.45, P.pos.z), dir = new THREE.Vector3(Math.sin(P.yaw + yawOff), 0, Math.cos(P.yaw + yawOff)); aimY(from, dir); const pick = XH.tgtC ? XH.tgtC.name : null; fireBullet(from, dir); return pick; } }; } }, 0);
+  if (window.JAX) { window.JAX.drone = { DRN, RADAR, HELPER, DRB, DMOD, throw: droneThrow, spawn: (k = 'radar') => droneThrow(k), give: (k = 'radar') => invAdd(k, null), list: DRN.list, ghost: DRN.ghost, reveal: drnRadarReveal, on: drnRadarOn, shot: (p, dir, dmg = 1) => droneShot(p, dir, dmg), net: drnNetEv, hurt: (D, n = 1) => droneHurt(D, n, new THREE.Vector3(0, 0, 1), 'enemy', null), botThrow: (i = 0, k = 'helper') => droneThrow(k, BOT.list[i]), aimable: () => { let n = 0; drnAll(D => { if (drnAimable(D)) n++; }); return n; }, shoot: (yawOff = 0) => { /* (1138 test) her ground assist (09 aimY) from her eye along her yaw, then a real pistol bullet down the assisted line */ const P = player, from = new THREE.Vector3(P.pos.x, P.pos.y + 1.45, P.pos.z), dir = new THREE.Vector3(Math.sin(P.yaw + yawOff), 0, Math.cos(P.yaw + yawOff)); aimY(from, dir); const pick = XH.tgtC ? XH.tgtC.name : null; fireBullet(from, dir); return pick; } }; } }, 0);
