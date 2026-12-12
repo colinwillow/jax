@@ -98,7 +98,14 @@ function bladeStep(P, dt, wish0) { if (!bladesOn() || P !== player) { if (P.sk) 
     S.djAx = (S.djAx || new THREE.Vector3()); if (Math.hypot(f, r) < .2) S.djAx.set(1, 0, 0); else S.djAx.set(f, 0, r).normalize(); }   /* (local: +X = nose down = a front flip; +Z = a side roll) */
   if (P.aflip) P.aflip = null;
   // BOOST (ours, Rocket League: the right stick held down): along her travel, capped
-  const boosting = (BOOST2.held || P.skJet) && BOOST2.fuel > 0;   /* (1635) + the jet-feet hold in the air */ BOOST2.on = boosting; BOOST2.fx = boosting ? 1 : Math.max(0, BOOST2.fx - dt);
+  /* (1715, Colin: "on skates the jets are the forward boost, so a SHOT in the air pushes her forward") SKATE AIR JETS: UP IN AIR (default) / FORWARD ALWAYS (old).
+     The mode LATCHES when the hold starts: started on the ground = the forward BOOST (it carries on through a jump, the tilt etc.); started in the air = UPWARD jets
+     (a lift, the boost fuel); SHOOTING / aiming in the air = the off-skates shooting HOVER (gravity held off, HOVER.budget s a flight), never the forward boost */
+  const hold = (BOOST2.held || P.skJet) && BOOST2.fuel > 0; if (hold && !BOOST2.wasHold) BOOST2.mode = SKJ.mode === 'UP' && !S.gnd ? 'UP' : 'FWD'; BOOST2.wasHold = hold;
+  const boosting = hold && BOOST2.mode !== 'UP', jetUp = hold && BOOST2.mode === 'UP';
+  BOOST2.on = boosting; BOOST2.up = jetUp; BOOST2.fx = boosting || jetUp ? 1 : Math.max(0, BOOST2.fx - dt);
+  if (jetUp) { BOOST2.fuel = Math.max(0, BOOST2.fuel - BOOST2.use * dt); if (v.y < SKJ.upCap) v.y = Math.min(SKJ.upCap, v.y + (BLADES.g + SKJ.upAcc) * dt); }
+  if (S.gnd) S.hovB = HOVER.budget; else if (SKJ.mode === 'UP' && !hold && (input.firing || P.fireCd > -.3 || input.aiming) && (S.hovB ?? HOVER.budget) > 0) { S.hovB = (S.hovB ?? HOVER.budget) - dt; v.y += BLADES.g * dt; v.y += (Math.max(-HOVER.fall, Math.min(0, v.y)) - v.y) * Math.min(1, SKJ.hovGrip * dt); S.hov = true; } else S.hov = false;
   /* ROCKET LEAGUE BOOST (Colin: "they just boost you forward, and same thing in the air ... angle your character and then boost"): the thrust is along her NOSE --
      on a surface her heading on it (the brace pose, 05z skBrain), in the air her body's forward (the AIR ROTATE frame: pitch up + boost = an aerial); capped
      along that axis (BOOST2.cap), the meter burns; no hover lift on skates */
@@ -335,7 +342,7 @@ function bladesTick(dt) { const on = bladesOn(); try { if (typeof skRollTick ===
   const f = BOOST2.fuel, n = Math.round(f / 10); if ((BOOST2.posT -= dt) <= 0) { BOOST2.posT = .5; bmeterPlace(el); } if (BOOST2.shown !== n) { BOOST2.shown = n; BOOST2.pips.forEach((p, i) => p.classList.toggle('on', i < n)); } if (BOOST2.numV !== Math.round(f)) { BOOST2.numV = Math.round(f); BOOST2.num.firstChild.nodeValue = BOOST2.numV; }
   // BOOST FX (1635): flames out of the SKATE HEELS against the thrust + the jet-feet sound loop (sfxFootJet, watchdog-faded) with a lit whoosh. PLACEHOLDER flames
   // (the existing puff / spark FX, no glow balls) until his sprite sheet: set BOOSTFX.draw = (heelPos, dir, k, dt) => {...} and it replaces them
-  if (BOOST2.on) { if (!BOOST2.lit) { BOOST2.lit = true; try { sfxSet('whoosh', .35, 1.3, 1.5); } catch (e) {} } try { sfxFootJet(1, 0); } catch (e) {}
+  if (BOOST2.on || BOOST2.up) { if (!BOOST2.lit) { BOOST2.lit = true; try { sfxSet('whoosh', .35, 1.3, 1.5); } catch (e) {} } try { sfxFootJet(1, 0); } catch (e) {}
     const d = BOOST2.dir || _zbF.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)), H = SKF.heel && SKF.mesh && SKF.mesh.visible ? SKF.heel : [P.pos];
     if (BOOSTFX.draw) { for (const h of H) BOOSTFX.draw(h, d, 1, dt); }
     else if ((BOOST2.fxT = (BOOST2.fxT || 0) - dt) <= 0) { BOOST2.fxT = .025; try { for (const h of H) { for (let q = 0; q < 2; q++) puff(h.clone().addScaledVector(d, -.1 * q), d.clone().multiplyScalar(-rand(4, 7)).add(new THREE.Vector3(rand(-.25, .25), rand(-.15, .25), rand(-.25, .25))).add(P.vel.clone().multiplyScalar(.75)), rand(.2, .32), .1, .3, 0xeafeff, Math.random() < .7 ? 0x40e8ff : 0x9af6ff, true, .95, 2);   /* (sheet B: a CYAN flame out of the heel nozzle) */
@@ -653,3 +660,6 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SLDST.mode = SLDST.mode === 'FORWARD' ? 'IN PLACE' : 'FORWARD'; try { localStorage.setItem('jax.slidestill', SLDST.mode); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
 arnLater(() => { if (typeof ARN === 'undefined' || !ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'HELD FLIP FRAME: ' + (BLADES.flipFrame !== 'CAMERA' ? 'BODY (stick up = her front flip, L / R = her spin, whatever the camera does)' : 'CAMERA (old: the stick read through the camera)'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BLADES.flipFrame = BLADES.flipFrame !== 'CAMERA' ? 'CAMERA' : 'BODY'; try { localStorage.setItem('jax.skflipframe', BLADES.flipFrame); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
+var SKJ = { mode: (() => { try { return localStorage.getItem('jax.skairjets') || 'UP'; } catch (e) { return 'UP'; } })(), upAcc: 9, upCap: 7, hovGrip: 8 };
+arnLater(() => { if (typeof ARN === 'undefined' || !ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'SKATE AIR JETS: ' + (SKJ.mode === 'UP' ? 'UP IN AIR (a hold started in the air / shooting = lift; started on the ground = forward boost)' : 'FORWARD ALWAYS (old)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SKJ.mode = SKJ.mode === 'UP' ? 'FWD' : 'UP'; try { localStorage.setItem('jax.skairjets', SKJ.mode); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
