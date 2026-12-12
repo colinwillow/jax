@@ -128,7 +128,7 @@ const DANCEN = new Set(['dance', 'groove', 'happy']); /* every whole-body dance 
    IDLED.boomR m of a BOOMBOX for IDLED.boomDelay s she dances her own dance ('groove', her select dance). Any input (move / shoot / aim / jump / roll / melee /
    throw), a hit, leaving the ground or an enemy within JIG.safeR cuts it at once (the jig's quick blend). Perf PLAYER & MOVES: IDLE DANCE ON / OFF +
    IDLE DANCE DELAY (jax.idledance, jax.idledelay); SELECT DANCES: PER HERO / ONE (jax.seldance). */
-const IDLED = { on: (() => { try { return localStorage.getItem('jax.idledance') !== 'OFF'; } catch (e) { return true; } })(), delay: (() => { try { const v = +localStorage.getItem('jax.idledelay'); return v >= 3 && v <= 60 ? v : 12; } catch (e) { return 12; } })(),
+const IDLED = { on: (() => { try { return localStorage.getItem('jax.idledance2') === 'ON'; } catch (e) { return false; } })(), delay: (() => { try { const v = +localStorage.getItem('jax.idledelay'); return v >= 3 && v <= 60 ? v : 12; } catch (e) { return 12; } })(),
   boomDelay: 2, boomR: 3.2, inR: 3.5, t: 0, bt: 0, cur: null, n: 0 };
 function idleDanceTick(dt, speed01, rc) { const P = player; if (!IDLED.on || !rc || !model) { IDLED.cur = null; IDLED.t = IDLED.bt = 0; return null; }
   const busy = !P.grounded || P.kd || P.hitT > 0 || (P.hrdT > 0) || jigInput(speed01) || input.slide || input.rkHold || (typeof weapon === 'function' && weapon() === 'grenade' && typeof QN !== 'undefined' && QN.held) || jigThreat();
@@ -139,7 +139,7 @@ function idleDanceTick(dt, speed01, rc) { const P = player; if (!IDLED.on || !rc
 /* THE BOOMBOX: her own deployable one (05s BBG: N / the MUSIC button -- thrown, unfolded, playing): within IDLED.boomR m of it while it is OPEN */
 function boomNear(P) { if (typeof BBG === 'undefined' || !(BBG.st === 'open' || BBG.st === 'unfold')) return null; const b = BBG.b; return Math.hypot(b.x - P.pos.x, b.z - P.pos.z) < IDLED.boomR && Math.abs(b.y - P.pos.y) < 1.5 ? b : null; }
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'IDLE DANCE: ' + (IDLED.on ? 'ON (after ' + IDLED.delay + ' s still; by a boombox after ' + IDLED.boomDelay + ' s)' : 'OFF'); l();
-  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); IDLED.on = !IDLED.on; try { localStorage.setItem('jax.idledance', IDLED.on ? 'ON' : 'OFF'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); IDLED.on = !IDLED.on; try { localStorage.setItem('jax.idledance2', IDLED.on ? 'ON' : 'OFF'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b);
   if (typeof perfStep === 'function') perfStep('IDLE DANCE DELAY', () => IDLED.delay, x => { IDLED.delay = x; l(); try { localStorage.setItem('jax.idledelay', String(x)); } catch (e) {} }, 1, 3, 60, x => x + ' s');
   const b2 = document.createElement('button'), l2 = () => b2.textContent = 'SELECT DANCES: ' + (SELDANCE.per ? 'PER HERO (each her own)' : 'ONE (everyone the same)'); l2();
   b2.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SELDANCE.per = !SELDANCE.per; try { localStorage.setItem('jax.seldance', SELDANCE.per ? 'PER' : 'ONE'); } catch (er) {} l2(); }); perfRow('PLAYER & MOVES', b2);
