@@ -511,11 +511,13 @@ function conGateBuild(G, mat0) { const c = CON.c, s = CON.s, gz = -CONGATE.r * s
     m.renderOrder = 5; m.visible = false; G.add(m); CON.memb = m; }
   CON.gateF = F; CON.gateC = new THREE.Vector3(F.x, Cy, F.z); CON.prevGz = undefined; }
 // ---- the HOLOGRAM miniatures (one shader; each one merged draw): the city (the plus, its lots of towers, neon tops) and the stadium (the bowl, goals, a ball)
-function conHoloMat() { return new THREE.ShaderMaterial({ uniforms: { uT: CONU.uT, uRev: { value: 0 }, uH: { value: 3.2 }, uA: { value: 1 } }, vertexColors: true, transparent: true, depthWrite: false, toneMapped: false,
+function conHoloMat() { return new THREE.ShaderMaterial({ uniforms: { uT: CONU.uT, uRev: { value: 0 }, uH: { value: 3.2 }, uA: { value: 1 }, uTwo: { value: 0 } }, vertexColors: true, transparent: true, depthWrite: false, toneMapped: false,
   vertexShader: `attribute float aB; varying vec3 vC, vN, vV; varying float vY; uniform float uT;
     void main() { vec3 p = position; p.y += aB * abs(sin(uT * 2.2)) * .9; vC = color; vY = p.y; vec4 mv = modelViewMatrix * vec4(p, 1.); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
-  fragmentShader: `uniform float uT, uRev, uH, uA; varying vec3 vC, vN, vV; varying float vY;
-    void main() { float front = uRev * (uH + .4); if (vY > front) discard;
+  fragmentShader: `uniform float uT, uRev, uH, uA, uTwo; varying vec3 vC, vN, vV; varying float vY;
+    void main() { float front = uRev * (uH + .4);
+      if (uTwo > .5) { float fb = uRev * (uH * .5 + .25), ft = uH - fb; if (vY > fb && vY < ft) discard; front = vY <= fb ? fb : uH + 1. - (vY - ft) * 0. ; front = vY <= fb ? fb : vY + (vY - ft < .25 ? .25 - (vY - ft) : 9.); }   /* (boot-up) built from BOTH ends: up from the deck + down from the ceiling beams, meeting in the middle */
+      else if (vY > front) discard;
       float fr = pow(1. - abs(dot(normalize(vN), normalize(vV))), 2.), scan = .72 + .28 * step(.5, fract(vY * 9. - uT * 1.6)), flick = .93 + .07 * sin(uT * 37.);
       float edge = smoothstep(.25, 0., front - vY) * step(uRev, .999);
       vec3 c = vC * (.6 + .7 * fr) * scan * flick + vec3(.7, 1., 1.) * edge * 1.5;
@@ -587,6 +589,29 @@ function conPadsBuild(G, La, mat) { const c = CON.c, s = CON.s; CON.pads = []; C
     const holo = new THREE.Mesh(big[D.holo], conHoloMat()); holo.position.set(c.x, 1.9, c.z); holo.scale.setScalar(D.hs || 1.75); { big[D.holo].computeBoundingBox(); const hh = big[D.holo].boundingBox.max.y + .2; holo.material.uniforms.uH.value = hh; icon.material.uniforms.uH.value = hh; }   /* floats a metre over the dais: the tier edge does not hide it from her eye height */ holo.visible = false; holo.frustumCulled = false; G.add(holo); CON.holo[D.id] = holo;
     CON.pads.push({ D, x, z, ry: D.phi + Math.PI, plate, box, icon, holo, down: 0, dv: 0, on: false, lagT: 0, locked: false, topped: true, armT: 0, warm: null }); }
   CON.arm = null; }
+// ================================================================ THE HOLOGRAM BOOT-UP (Colin: "the centre hologram powers up with beams -- light / scan waves beaming
+// down from the ceiling and up from the ground that build the hologram, not a pop"). She steps on a pad: 12 thin light BEAMS shoot down from the hall's
+// upper ring line onto the hologram's top and 12 up from the deck to its foot, two SCAN RINGS travel from the ceiling + the floor to its middle, and the
+// hologram builds from BOTH ends at once (its shader's second front), meeting in the middle; once it is whole the beams flicker out. 3 draws, only during
+// the ~1.5 s boot. Perf LOOK: CONSTRUCT HOLO BOOT: BEAMS (default) / SCAN (the old bottom-up scan).
+const CONHB = { on: (() => { try { return localStorage.getItem('jax.holoBoot') !== 'SCAN'; } catch (e) { return true; } })(), p: null, t: 0, n: 12, top: 21, beams: null, rings: null };
+const _chbM = new THREE.Matrix4(), _chbQ = new THREE.Quaternion(), _chbS = new THREE.Vector3(), _chbP = new THREE.Vector3(), _chbUp = new THREE.Vector3(0, 1, 0);
+function conHoloBootMake(G) { const mat = new THREE.MeshBasicMaterial({ color: 0x8ff6ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false });
+  const B = new THREE.InstancedMesh(new THREE.CylinderGeometry(.035, .035, 1, 6, 1, true), mat, CONHB.n * 2); B.frustumCulled = false; B.visible = false; G.add(B); CONHB.beams = B;
+  const rm = new THREE.MeshBasicMaterial({ color: 0xc8fbff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false });
+  CONHB.rings = [0, 1].map(() => { const r = new THREE.Mesh(new THREE.TorusGeometry(1, .03, 6, 64), rm); r.rotation.x = Math.PI / 2; r.visible = false; r.frustumCulled = false; G.add(r); return r; }); CONHB.rm = rm; }
+function conHoloBootStart(p) { CONHB.p = p; CONHB.t = 0; const c = new THREE.Color(p.D.col); CONHB.beams.material.color.copy(c).lerp(new THREE.Color(0xffffff), .35); CONHB.rm.color.copy(c).lerp(new THREE.Color(0xffffff), .5); }
+function conHoloBootTick(dt) { const B = CONHB; if (!B.p || !B.beams) return; const p = B.p, H = p.holo, U = H.material.uniforms; B.t += dt; const t = B.t;
+  const sc = H.scale.x, top = H.position.y + U.uH.value * sc, bot = H.position.y, mid = (top + bot) / 2, r = Math.max(1.2, 1.05 * sc), cx = H.position.x, cz = H.position.z;
+  const whole = U.uRev.value > .9; if (whole && B.done == null) B.done = t; const fade = B.done == null ? 1 : Math.max(0, 1 - (t - B.done - .2) / .5); const gone = CON.arm !== p.D.id || !H.visible;
+  if (fade <= 0 || gone) { B.beams.visible = false; for (const R of B.rings) R.visible = false; B.p = null; B.done = null; return; }
+  const sh = Math.min(1, t / .45), e = 1 - Math.pow(1 - sh, 3), fl = .8 + .2 * Math.sin(t * 41) * Math.sin(t * 17);
+  for (let i = 0; i < B.n * 2; i++) { const dn = i < B.n, k = i % B.n, a = k / B.n * Math.PI * 2 + (dn ? 0 : Math.PI / B.n), rr = r * (dn ? 1 : .85), x = cx + Math.sin(a) * rr, z = cz + Math.cos(a) * rr;
+    const y0 = dn ? B.top : CON.hubY + .02, y1 = dn ? top : bot + .05, tip = y0 + (y1 - y0) * e, len = Math.max(.01, Math.abs(tip - y0));
+    _chbP.set(x, (y0 + tip) / 2, z); _chbS.set(1, len, 1); _chbM.compose(_chbP, _chbQ.identity(), _chbS); B.beams.setMatrixAt(i, _chbM); }
+  B.beams.instanceMatrix.needsUpdate = true; B.beams.visible = true; B.beams.material.opacity = .85 * fade * fl;
+  const ru = Math.min(1, t / 1.25), re = ru * ru * (3 - 2 * ru); B.rings[0].position.set(cx, B.top + (mid - B.top) * re, cz); B.rings[1].position.set(cx, CON.hubY + .05 + (mid - CON.hubY) * re, cz);
+  for (const R of B.rings) { R.visible = true; R.scale.setScalar(r * (1.25 - .2 * re)); } CONHB.rm.opacity = .9 * fade * (ru < 1 ? 1 : .6); }
 // a pad under her (standing on it): it sinks + latches -- that destination is armed (the other pops up), the hologram swaps on the dais, the place pre-warms
 // ---- THE WEIGHTED PLATE (Colin, after 1707: "like you've stepped on a giant weighted plate from Indiana Jones"): her weight on it -> a beat of LAG, then it
 // SINKS (a spring: under-damped, it overshoots past the stop + settles), it LOCKS at the bottom -- a heavy gear CLUNK, ratchet CLICKS, a low RUMBLE, a short small
@@ -619,7 +644,7 @@ function conPadTick(dt) { const P = player;
     const dd = Math.max(0, p.down); p.plate.position.y = .11 - CONPF.depth * p.down; p.box.y1 = .2 - CONPF.depth * dd;
     p.D.gk.value = 2.2 + 3.5 * Math.max(0, Math.min(1, p.down)) + (CON.arm === p.D.id ? 1.2 : 0); p.icon.rotation.y += dt * .8; if (p.D.spin) p.icon.rotation.x += dt * .6; p.icon.position.y = 1.75 + Math.sin(CON.t * 1.6 + p.x) * .08; }
   // the hologram: the armed one scans up out of the dais and turns; the beam steps back while it shows
-  for (const p of CON.pads) { const H = p.holo, U = H.material.uniforms, want = CON.arm === p.D.id && (CONHUB.holos || p.on || CON.st !== 'hall') ? 1 : 0;   /* (strip-back) the ONE hologram: only while she stands on its pad */ U.uRev.value += (want - U.uRev.value) * Math.min(1, dt * (want ? 1.6 : 5)); H.visible = U.uRev.value > .01; H.rotation.y += dt * (p.D.spin ? .7 : .25); if (p.D.spin) H.rotation.x = Math.sin(CON.t * .5) * .5; if (CON.sig) { const u = Math.min(1, U.uRev.value), e = u * u * (3 - 2 * u); H.position.y = CON.hubY + .15 + 1.65 * e; }   /* it RISES out of the sigil */ const dc = p.D.daisCone; dc.visible = H.visible && CONHUB.holos; dc.material.uniforms.uRev.value = U.uRev.value; }
+  for (const p of CON.pads) { const H = p.holo, U = H.material.uniforms, want = CON.arm === p.D.id && (CONHUB.holos || p.on || CON.st !== 'hall') ? 1 : 0;   /* (strip-back) the ONE hologram: only while she stands on its pad */ if (want && CONHB.on && U.uRev.value < .03 && CONHB.p !== p) conHoloBootStart(p); U.uTwo.value = CONHB.on ? 1 : 0; U.uRev.value += (want - U.uRev.value) * Math.min(1, dt * (want ? (CONHB.on ? .95 : 1.6) : 5)); H.visible = U.uRev.value > .01; H.rotation.y += dt * (p.D.spin ? .7 : .25); if (p.D.spin) H.rotation.x = Math.sin(CON.t * .5) * .5; if (CON.sig) { const u = Math.min(1, U.uRev.value), e = u * u * (3 - 2 * u); H.position.y = CON.hubY + .15 + 1.65 * e; }   /* it RISES out of the sigil */ const dc = p.D.daisCone; dc.visible = H.visible && CONHUB.holos; dc.material.uniforms.uRev.value = U.uRev.value; }
   // the gate: armed = the dial turns + locks, the chevrons light, the membrane opens in its colour
   for (const p of CON.pads) { if (CON.arm === p.D.id && conDiveDest(p.D) && p.on && (p.locked || !CON.padHeavy) && CON.st === 'hall') { p.holdT = (p.holdT || 0) + dt; if (p.holdT > .9) conLiftStart(p); } else p.holdT = 0; }   /* (skydive) her weight on the armed pad: it RISES */
   const D0 = CON.arm && CON_DEST.find(d => d.id === CON.arm), D = conDiveDest(D0) ? null : D0, G = CON.gateGo || (CON.gateGo = { lock: 0, open: 0 });
@@ -814,7 +839,7 @@ function conBuild() { if (CON.built) return; CON.built = true; const c = CON.c, 
   const rng = conRng(77), L = [], La = [], Lt = [], PL = [], mat = conMat(), arches = [];
   CON.arches = arches;   /* (Dec 11) no bay arches: ONE GATE + the PADS (conGateBuild / conPadsBuild) */
   if (CON.sig) { conSigilBase(Lt, c); if (CONHUB.sigil) conSigilBuild(G); } else conCenterPad(Lt, c); conWall(L, c, R);   /* (1680) the flat pad replaced the stepped tower */ conBlocks(La, c, R, rng);
-  conPadsBuild(G, La, mat); CON.callL = La; if (CONHUB.holos) conPresenceBuild(G);
+  conPadsBuild(G, La, mat); conHoloBootMake(G); CON.callL = La; if (CONHUB.holos) conPresenceBuild(G);
   const hall = new THREE.Mesh(conMerge(L), mat), tower = new THREE.Mesh(conMerge(Lt), mat), archM = new THREE.Mesh(conMerge(La), mat);   /* the wall / the hub / the arches + blocks: 3 draws, one program */
   for (const m of [hall, tower, archM]) { m.frustumCulled = false; G.add(m); } CON.hall = hall; CON.tower = tower; CON.archM = archM;
   // the ring
@@ -1295,7 +1320,7 @@ function conTick(dt) { if (!CON || !CON.on || selecting || !model) return; if (C
   if (CON.spin) { CON.ringA += CON.ringSpin * d; CON.ring.rotation.y = CON.ringA; if (CON.ringMir) CON.ringMir.rotation.y = CON.ringA; }
   if (CON.st === 'hall') { if (CON.pres) conPresenceTick(d); conLooseTick(d); conPartTick(d); } if (CONPZ.pts) CONPZ.pts.visible = CON.st === 'hall' && CONPZ.on;
   if (CON.sigM) { CON.sigP = Math.max(0, (CON.sigP || 0) - d * 1.6); CON.sigM.material.uniforms.uP.value = CON.sigP * CON.sigP; }
-  conCubesTick(d); conHerMirror(d); if (CON.st === 'hall') { conPadTick(d); CON.beamM.visible = CON.beam && !CON.arm && CONHUB.holos; } conWarmTick(); if (CON.beamMir) CON.beamMir.visible = CON.beam && CONHUB.holos;
+  conCubesTick(d); conHerMirror(d); if (CON.st === 'hall') { conPadTick(d); conHoloBootTick(d); CON.beamM.visible = CON.beam && !CON.arm && CONHUB.holos; } conWarmTick(); if (CON.beamMir) CON.beamMir.visible = CON.beam && CONHUB.holos;
   const P = player; if (CON.st === 'hall' && P.grounded && typeof JET !== 'undefined' && JET.fuel < JET.max) JET.fuel = JET.max;   /* the tank refills on the ground here */ }
 function conStat() { const i = renderer.info, T = o => o ? (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1) : 0;
   let her = 0, herN = 0; if (CON.herPairs) for (const [o, d] of CON.herPairs) if (d.visible) { her += T(o); herN++; }
@@ -1329,6 +1354,7 @@ setTimeout(() => { if (!CON.on || typeof perfRow !== 'function') return; const s
   for (const [k, nm, d] of [['Sigil', 'HUB SIGIL', 'the 3-D loader sigil over the deck'], ['Motes', 'HUB MOTES', 'floating cubes, particle zones + river, blocks mid-hall'], ['Holos', 'HUB EXTRA HOLOS', 'presence + beam + CALL plate + light cones; OFF = one hologram, on the pad'], ['Pools', 'HUB POOLS', 'painted colour pools on the floor']])
     btn(() => nm + ': ' + (CONHUB[k.toLowerCase()] ? 'ON' : 'OFF') + ' (' + d + ') -- reloads', () => { sv('jax.hub' + k, CONHUB[k.toLowerCase()] ? '0' : '1'); try { navGo(location.href); } catch (e) { location.reload(); } });
   btn(() => 'CONSTRUCT GATE DROP: ' + (CON.drop === 'SKY' ? 'SKY (HAZARD CITY: out of a portal high over the city, she falls in while it builds)' : 'GROUND (the old arrival at the spawn)'), () => { CON.drop = CON.drop === 'SKY' ? 'GROUND' : 'SKY'; sv('jax.conDrop', CON.drop); });
+  btn(() => 'CONSTRUCT HOLO BOOT: ' + (CONHB.on ? 'BEAMS (beamed down from the ceiling + up from the deck, built from both ends)' : 'SCAN (the old bottom-up scan)'), () => { CONHB.on = !CONHB.on; sv('jax.holoBoot', CONHB.on ? 'BEAMS' : 'SCAN'); });
   btn(() => 'CONSTRUCT HUB ENTRY: ' + (CON.entry === 'SKYDIVE' ? 'SKYDIVE (DEBUG, this session only: the old 1755 per-pad rise)' : 'GATE (the walk-through)'), () => { CON.entry = CON.entry === 'SKYDIVE' ? 'GATE' : 'SKYDIVE'; /* session only: never saved */ });
   btn(() => 'CONSTRUCT SKYDIVE FOG LIFT: ' + CONSD.fogAlt + (CONSD.fogAlt ? ' (the city seen further from up high; ~+180 draws at the top)' : ' (0: the build front reveals the city below; no draw spike)'), () => { const L = [0, .4, .75]; CONSD.fogAlt = L[(L.indexOf(CONSD.fogAlt) + 1) % L.length]; sv('jax.conDiveFog', CONSD.fogAlt); });
   btn(() => 'CONSTRUCT BUILD-UP: ' + (CONBU.staged ? 'STAGED (streets in segments, blocks, buildings in 3 tiers: hologram -> materialise, sounds per event)' : 'OLD (the 1692 rise)'), () => { CONBU.staged = !CONBU.staged; sv('jax.conBU', CONBU.staged ? 'STAGED' : 'OLD'); });

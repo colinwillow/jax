@@ -130,3 +130,7 @@ on a full tank (no fuel pickups needed here: the tank refills on the ground in t
 Not built. His idea for the hub's entry lift: the CENTREPIECE is one giant elevator -- she stands on it and it takes her up (not every pad: the per-pad
 rise of 1755 misread him and is off; the pads only select the destination, the Stargate gate is the way in). To revisit after the gate + skydive-through-the-
 portal work: one big platform at the hall's centre, its own rise + the hall falling away, then the chosen destination.
+
+## Parked: the BLAST DOOR (Colin, Dec 12)
+Not built. A 20-ft blast door somewhere in the hub whose wheel handle she spins by HOLDING the right stick (it opens, and closes the same way). Note for later:
+a hold-to-turn interaction on the right stick (angle accumulated, a ratchet click per notch, the door's bolts retracting in sequence, then the slab swinging).
