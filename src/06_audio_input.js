@@ -1083,10 +1083,18 @@ function padHold(p, other) { if (!p || p.id === null || !(p.t0 > player.jumpAt -
    hold EXACTLY as the jetpack does (jetHeldNow): the jump's own stick, a press that began in the air after the jump, held past JETHOLD (130 ms) -- no
    travel limit, no latch, no wait rules; and a release under JETHOLD in the air is the tap (the double jump), as with the jetpack. JET FEET INPUT on the
    panel: SAME AS JETPACK (default) / OLD (626-630's either-stick latch) */
-const hoverPad = () => { if (HCATCH.jetIn) { const p = pads[player.jumpSide]; return p && p.id !== null && p.air && p.t0 > player.jumpAt && performance.now() - p.t0 > JETHOLD && !player.grounded ? p : null; } const a = player.jumpSide === 'L' ? 'L' : 'R', b = a === 'L' ? 'R' : 'L'; return padHold(pads[a]) ? pads[a] : HCATCH.either && padHold(pads[b], true) ? pads[b] : null; };
+/* JETS VS SHOOT (his: "any time she shoots, at least in the air, she also uses the jet feet"): the jets read ANY held press on the jump's stick (the right
+   pad, after a right-stick jump) -- the same press that aims / shoots. Now the JET BIKE's rule (05q jvInputD): a touch that has pushed out past FIRE.at with a
+   gun out is the TRIGGER until the thumb lifts (jsLatch; moving back to centre never turns it into jets), and only a thumb held inside JVS.ring of the centre
+   runs the jets (jetpack + jet feet). The left pad is untouched. Perf CONTROLS: JETS VS SHOOT: LIKE JET BIKE / OLD. */
+const JVS = { on: (() => { try { return localStorage.getItem('jax.jvs') !== 'OLD'; } catch (e) { return true; } })(), ring: .35 };
+const jvsOK = p => !JVS.on || p !== pads.R || (!p.jsLatch && Math.hypot(p.x, p.y) < JVS.ring);
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'JETS VS SHOOT: ' + (JVS.on ? 'LIKE JET BIKE (centre hold = jets, push out = shoot)' : 'OLD'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); JVS.on = !JVS.on; try { localStorage.setItem('jax.jvs', JVS.on ? 'BIKE' : 'OLD'); } catch (er) {} l(); }); perfRow('CONTROLS', b); if (window.JAX) { window.JAX.JVS = JVS; window.JAX.jetDbg = () => ({ jet: jetHeldNow(), hov: hoverHeldNow() }); if (typeof JET !== 'undefined') window.JAX.JET = JET; } }, 0);
+const hoverPad = () => { if (HCATCH.jetIn) { const p = pads[player.jumpSide]; return p && p.id !== null && p.air && p.t0 > player.jumpAt && performance.now() - p.t0 > JETHOLD && !player.grounded && jvsOK(p) ? p : null; } const a = player.jumpSide === 'L' ? 'L' : 'R', b = a === 'L' ? 'R' : 'L'; return padHold(pads[a]) ? pads[a] : HCATCH.either && padHold(pads[b], true) ? pads[b] : null; };
 const hoverHeldNow = () => !!hoverPad();
 const padHoverHeld = () => padA.held && performance.now() - padA.t0 > HCATCH.delay * 1000;
-const jetHeldNow = () => { const p = pads[player.jumpSide]; return !!p && p.id !== null && p.air && p.t0 > player.jumpAt && performance.now() - p.t0 > JETHOLD; };
+const jetHeldNow = () => { const p = pads[player.jumpSide]; return !!p && p.id !== null && p.air && p.t0 > player.jumpAt && performance.now() - p.t0 > JETHOLD && jvsOK(p); };
 const PAD_R = 65;
 // the flick is Korajin's: the DELTA over a moving 160 ms window (so it fires out of a held run, not only from rest), armed when
 // that delta passes .95 of the pad radius, fired when the thumb comes off within 140 ms of arming
@@ -1136,7 +1144,7 @@ function onDown(e) {
   const p = pads[side];
   if (p.id !== null) { TDBG.drop++; TDBG.last = 'DROPPED (both sticks busy)'; return; }
   TDBG.down++; TDBG.last = 'stick ' + side + (e.isPrimary ? ' (primary)' : '');
-  p.djDone = false; p.holdOK = false; p.boots = 0; p.id = e.pointerId; p.ox = e.clientX; p.oy = e.clientY; p.cx = e.clientX; p.cy = e.clientY; p.x = p.y = 0; p.t0 = performance.now(); p.max = 0; p.trav = 0; p.pend = null; p.hist = [{ x: 0, y: 0, t: p.t0 }]; p.outT = 0; p.turnAcc = 0; p.turnT = 0; p.air = !player.grounded;
+  p.djDone = false; p.holdOK = false; p.boots = 0; p.id = e.pointerId; p.ox = e.clientX; p.oy = e.clientY; p.cx = e.clientX; p.cy = e.clientY; p.x = p.y = 0; p.t0 = performance.now(); p.max = 0; p.trav = 0; p.pend = null; p.hist = [{ x: 0, y: 0, t: p.t0 }]; p.outT = 0; p.turnAcc = 0; p.turnT = 0; p.jsLatch = false; p.air = !player.grounded;
   padShow(p); padKnob(p);
   cv.setPointerCapture?.(e.pointerId);
 }
@@ -1409,6 +1417,7 @@ function readInput() {
   { const p = hoverPad(); /* (build 626: either stick) (build 583) the held press in the air = the double jump, while it is unused (no jetpack fuel) */
     if (HCATCH.holdDJ && p && !p.djDone && hoverHeldNow() && now - p.t0 > HCATCH.djHold * 1000 && !player.grounded && player.jumps < 2 && JET.fuel <= 0 && !player.wr) { p.djDone = true; input.jump = true; input.jumpHold = true; input.jumpSide = player.jumpSide; } /* (869) jumpHold: the hold's double jump sounds as the jet, not a jump */ }
   if (rl > FIRE.at) { if (!pads.R.outT) pads.R.outT = now; } else if (rl < FIRE.at - .1) pads.R.outT = 0;
+  if (rl > FIRE.at && pads.R.id !== null && isGun()) pads.R.jsLatch = true; /* (JVS) pushed out with a gun: this touch is the trigger until it lifts */
   input.aiming = rl > .25; input.firing = rl > FIRE.at && pads.R.outT && now - pads.R.outT > FIRE.wait && isGun();
   if (input.aiming) input.aim.set(pads.R.x, -pads.R.y).normalize();
   input.turn = 0;
