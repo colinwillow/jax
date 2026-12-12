@@ -20,8 +20,15 @@ var ARN = { on: /[?&]sb=arena\b/.test(location.search), booted: /[?&]sb=arena\b/
   score: [0, 0], GOALS: [], prev: new THREE.Vector3(), goalT: 0, cel: 'nova', CEL: {}, draws: 0, tris: 0, hits: 0, g: null };
 /* (Colin, 1650: "about TWICE the size, closer to a real Rocket League arena") ARENA SIZE (perf, reload): BIG = 100 x 80 m (RL's field ratio ~1.25 : 1), goals 16 x 7.5,
    the height + curves as before (24 m, r 6); OLD = 72 x 44 m. Everything is built from these (the bowl, the pitch markings, the block floor, the pads, the goals) */
-var ARNSIZE = { big: (() => { try { return localStorage.getItem('jax.arnsize') !== 'OLD'; } catch (e) { return true; } })() };
-if (ARNSIZE.big) { ARN.ax = 50; ARN.az = 40; ARN.gw = 8; ARN.gh = 7.5; }
+/* (1803, Colin: "the stadium needs to be bigger ... Rocket League's is shaped like a soccer field, a long rectangle") ARENA SIZE: RL (default) -- Rocket League's standard
+   field scaled by the BALL ratio (RL ball r .93 m, ours 1.35 -> x1.45): field 102 x 82 m -> 148 x 120 (ax 74, az 60; 1.25 : 1), ceiling 20 -> 29 m, goal mouth 17.9 x 6.4 ->
+   26 x 9.3 (gw 13 half-width, gh 9.3), goal depth 8.8 -> 12.8, the wall-floor ramps r 6 -> 8 (RL's own transition is tighter; 8 keeps the skate ride smooth); the block
+   floor's cube .5 -> .75 m there (about the same cube count as BIG). Cross time check: 148 m at the boost's ~34 m/s ~ 4.4 s (RL: 102 m at 23 m/s ~ 4.4 s).
+   BIG = 1650's 100 x 80 (goals 16 x 7.5); OLD = 72 x 44. Reloads. */
+var ARNSIZE = { mode: (() => { try { const m = localStorage.getItem('jax.arnsize2'); if (m) return m; return localStorage.getItem('jax.arnsize') === 'OLD' ? 'OLD' : 'RL'; } catch (e) { return 'RL'; } })() };
+ARNSIZE.big = ARNSIZE.mode !== 'OLD';
+if (ARNSIZE.mode === 'BIG') { ARN.ax = 50; ARN.az = 40; ARN.gw = 8; ARN.gh = 7.5; }
+if (ARNSIZE.mode === 'RL') { ARN.ax = 74; ARN.az = 60; ARN.gw = 13; ARN.gh = 9.3; ARN.gd = 12.8; ARN.H = 29; ARN.rc = 8; }
 /* (Colin on 1581: "the ball is MASSIVE" + "you can't get it going fast like Rocket League") the ball is drawn at R0 and SCALED to R (perf ARENA BALL SIZE, the
    diameter; default 2.3 m ~ 1.35x her, Rocket League's proportion), and every hit has ~2.2x the punch with low drag + a livelier bounce: a good strike crosses the
    72 m pitch in ~1-1.5 s. Perf PLAYER & MOVES: ARENA BALL SIZE / HIT POWER / DRAG / BOUNCE (numbers, saved). */
@@ -418,7 +425,7 @@ var ABK = { on: (() => { try { return localStorage.getItem('jax.arenabreak') !==
 /* (Dec 11, perf) ARENA CUBE SIZE 0.5 m (his look, the city's cell) / 1.0 m, and HIDDEN FACES CULLED: the main mesh draws only each column's TOP face (2 tris, the
    cube's own +y face: the same uv / material) -- a whole pitch of cubes was ~92k tris of side faces nobody sees; the pooled mesh draws FULL cubes only where a
    side shows (a crater's rim, a rising column, the cubes under it, the bedrock). 0.5 m: ~15k tris; 1.0 m: ~4k. Perf LOOK: ARENA CUBE SIZE (jax.arenacube). */
-ABK.S = (() => { try { return localStorage.getItem('jax.arenacube') === '1' ? 1 : .5; } catch (e) { return .5; } })(); ABK.HX = ARN.ax - ARN.rc; ABK.HZ = ARN.az - ARN.rc; ABK.NI = Math.round(2 * ABK.HX / ABK.S); ABK.NJ = Math.round(2 * ABK.HZ / ABK.S);   /* (1651) the pitch's flat, whatever ARENA SIZE */
+ABK.S = (() => { try { return localStorage.getItem('jax.arenacube') === '1' ? 1 : ARNSIZE.mode === 'RL' ? .75 : .5; } catch (e) { return .5; } })(); ABK.HX = ARN.ax - ARN.rc; ABK.HZ = ARN.az - ARN.rc; ABK.NI = Math.round(2 * ABK.HX / ABK.S); ABK.NJ = Math.round(2 * ABK.HZ / ABK.S);   /* (1651) the pitch's flat, whatever ARENA SIZE */
 function arnPitchGLSL(ax, az, r) { return `float ln(float d, float w) { float f = fwidth(d) + 1e-4; return 1. - smoothstep(w - f, w + f, abs(d)); }
   vec3 pitchLines(vec2 p, float uT) { float lines = ln(p.x, .18) + ln(length(p) - 7., .18) + ln(length(p), .5);
     float bx = 30. - abs(p.x); lines += ln(bx, .15) * step(abs(p.y), 10.) + ln(abs(p.y) - 10., .15) * step(0., bx) * step(bx, 6.);       // the goal boxes
@@ -509,8 +516,8 @@ function arnOverlaps(minx, miny, minz, maxx, maxy, maxz, out) { if (!ABK || !ABK
 function abkResize(S) { ABK.S = S; ABK.NI = Math.round(2 * ABK.HX / S); ABK.NJ = Math.round(2 * ABK.HZ / S); ABK._seen = null; try { localStorage.setItem('jax.arenacube', S === 1 ? '1' : '.5'); } catch (e) {}
   if (!ABK.mesh || !ARN.g) return; for (const m of [ABK.mesh, ABK.sub]) { ARN.g.remove(m); m.dispose(); } ARN.draws -= 2; ARN.tris -= ABK.tris; ABK.act.clear(); ABK.holes = 0; abkBuild(ARN.g);
   try { renderer.compile(ABK.mesh, camera, scene); } catch (e) {} }
-arnLater(() => { if (!ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'); b.textContent = 'ARENA SIZE: ' + (ARNSIZE.big ? 'BIG (100 x 80 m, Rocket League ratio)' : 'OLD (72 x 44 m)') + ' -- reloads';
-  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { localStorage.setItem('jax.arnsize', ARNSIZE.big ? 'OLD' : 'BIG'); } catch (er) {} location.reload(); }); perfRow('PLAYER & MOVES', b); });
+arnLater(() => { if (!ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'); b.textContent = 'ARENA SIZE: ' + ({ RL: 'RL (148 x 120 m, Rocket League scaled to our ball)', BIG: 'BIG (100 x 80 m)', OLD: 'OLD (72 x 44 m)' })[ARNSIZE.mode] + ' -- reloads';
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { localStorage.setItem('jax.arnsize2', ({ RL: 'BIG', BIG: 'OLD', OLD: 'RL' })[ARNSIZE.mode] || 'RL'); } catch (er) {} location.reload(); }); perfRow('PLAYER & MOVES', b); });
 arnLater(() => { if (!ARN.on || typeof perfRow !== 'function') return; const c = document.createElement('button'), lc = () => c.textContent = 'ARENA CUBE SIZE: ' + (ABK.S === 1 ? '1.0 m (~4k tris)' : '0.5 m (his look, ~15k tris: tops only + crater sides)'); lc();
   c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); abkResize(ABK.S === 1 ? .5 : 1); lc(); }); perfRow('LOOK', c); }, 0);
 arnLater(() => { if (!ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'ARENA BREAKABLE PITCH ' + (ABK.on ? 'ON (the real block cubes, 2 draws: slam / rockets / finishers cut craters, they rebuild)' : 'OFF (the flat pitch)'); lb();
