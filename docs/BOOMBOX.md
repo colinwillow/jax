@@ -407,3 +407,23 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
 - The sizes are stylesheet !important over 09h's inline styles, so its PERFECT / JAM flashes are untouched. No filter.
 - Touch: the bar was never the touch target (pointer-events none: the tap is R / anywhere), so the touch area is unchanged.
 - OLD = the 16 px solid bar.
+
+## ONE VEHICLE BUTTON (his, Dec 12: one VEHICLE button like the helper robot's)
+- ONE (default): #vcbbtn is the only vehicle button; #vcbjet is hidden, so the bottom bar drops a slot and re-centres. It works like 05w's helper button.
+- Timing uses the events' own timestamps (the finger's times, not when a slow frame handled them):
+  - TAP (< .3 s, not slid off) = deploy or fold.
+  - HOLD (>= .4 s, a fill ring) = the icon fan.
+  - In between = nothing.
+- TAP, nothing out (state v1toss):
+  - Her throw clip plays (P.throwT = 0, no aim). The cube leaves her hand at ~.12 s and arcs low to BESIDE her.
+  - The spot is the first clear one of her right, left, ahead, behind. It is checked with a footprint per craft (bike 1.2 x .5, jet 1.7 x 1.25) and never closer than 1.35 / 2.1 m (a vcbSpotOK wrap).
+  - vcbTick's own landing / hop / unfold / spawn takes over from there.
+- TAP, one out (v1wait -> v1fold): if she's riding, she hops off first (bikeOff / jvEject, .45 s).
+  - The vehicle shrinks and spins down into the cube and the lids close.
+  - The cube zips back to her hand and the vehicle is gone: the bike parked (VCB.spawned = false), the jet JETV.on = false + hidden.
+  - The cube comes back charged.
+- HOLD: BIKE / JET chips fanned UP over the button (clamped above the bar). Slide + let go = the selection (VCB.pick, jax.vcbpick). If the other kind is out, it folds and the new one comes out.
+- Button: shows the selected craft's icon; lit cyan while it is out.
+- Keyboard Y = the tap. There is no gamepad vehicle binding (06 pad map), so nothing to repoint.
+- TWO = the old bike + jet buttons with the aimed throw.
+- Headless note: swiftshader runs ~1 fps, so the browser stamps a 90 ms touch ~1.2 s apart. The proof (work/veh1.mjs) stretches the thresholds in the test only.
