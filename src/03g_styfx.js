@@ -23,11 +23,10 @@ const STY = { on: (() => { try { return localStorage.getItem('jax.nadefx') !== '
     vertexShader: `attribute float aL; attribute float aAge; attribute float aSeed; attribute float aCut; varying vec3 vO; varying float vL, vT, vS, vY, vC;
       float eo(float x) { x = clamp(x, 0., 1.); return 1. - (1. - x) * (1. - x) * (1. - x); }
       void main() { vO = position; vL = aL; vT = aAge; vS = aSeed; vC = aCut; vec3 p = position; float t = aAge;
-        if (aL > .5 && aCut < -5.) { gl_Position = vec4(2., 2., 2., 1.); return; }   /* (Dec 12) AIR BURST: no surface in reach -> no ground ring / crown */
         if (aL < .5) { float s = eo(t / .16) * mix(1., .15, smoothstep(.5, 1., t)); p *= vec3(s, s * mix(1.05, .75, t), s); }       /* DOME: swell, hold, shrink to a point */
         else if (aL < 1.5) { p.xz *= .25 + 1.75 * eo(t / .6); }                                                                       /* RING: races out */
         else { float r = .9 + .55 * eo(t / .4), h = 1.35 * eo(t / .25) * (1. - .4 * smoothstep(.5, 1., t)); p.xz *= r; p.y *= h; }  /* CROWN: shoots up round the dome, widens */
-        if (aL > .5) p.y += aCut;   /* the ring + crown stand ON the surface plane (aCut below the burst's centre) */
+        if (aL > .5 && aCut > -5.) p.y += aCut;   /* the ring + crown stand ON the surface plane (aCut below the burst's centre); (his, on 1753) an AIR burst keeps them, through its centre */
         vY = p.y;
         gl_Position = projectionMatrix * viewMatrix * modelMatrix * instanceMatrix * vec4(p, 1.); }`,
     fragmentShader: `varying vec3 vO; varying float vL, vT, vS, vY, vC;
@@ -70,7 +69,7 @@ const _syQ = new THREE.Quaternion(), _syM = new THREE.Matrix4(), _syS = new THRE
 function styNade(p, n, R = 3) { if (!STY.on) return false; if (STY.live.length >= STY.N) STY.live.shift();
   /* (Dec 12, his: an air burst showed its bottom cut off as if on the ground) h = the REAL distance from the burst to the surface under it: a stuck grenade
      (n given) sits on its surface (.2 m, as before); otherwise the floor straight down (09 floorBelow: the street, boxes, roofs, blocks, the arena pitch). The
-     dome is a full sphere clipped at that plane; past its reach (h > its radius) it is WHOLE and the ground ring + crown are skipped. */
+     dome is a full sphere clipped at that plane; past its reach (h > its radius) it is WHOLE, its ring + crown through its centre. */
   let h = .2; if (!n) { try { const f = typeof floorBelow === 'function' ? floorBelow(p.x, p.z, p.y + .05) : groundUnder(p.x, p.z, p.y + .05); h = Math.max(0, p.y - f); } catch (e) {} }
   STY.live.push({ p: p.clone(), n: (n || _syY).clone().normalize(), R, h, t: 0, seed: Math.random() * 10 }); return true; }
 function styTick(dt) { const L = STY.live; if (!L.length && !STY.mesh.count) return; const A = STY.mesh.geometry.attributes; let k = 0;
