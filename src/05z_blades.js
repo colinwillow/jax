@@ -562,7 +562,7 @@ function skStand(dt) { const P = player, S = P.sk, want = !!(SKST.on && S && S.g
   /* 5. the pistol: its barrel forward-down from the hanging hand (the forearm line had it pointing at the floor, grip up) */
   if (b.RightHand && typeof gripPis === 'function' && gripPis() && typeof gripBarrel === 'function') { b.RightHand.updateMatrixWorld(true); if (gripBarrel('Right', _zkB)) { _zkB.normalize(); _zkT.copy(_zkF).multiplyScalar(SKST.gun[0]).addScaledVector(U, SKST.gun[1]).normalize();
       _zsQ.setFromUnitVectors(_zkB, _zkT); _zsQ.slerp(_zkI.identity(), 1 - k); skCrWorld(b.RightHand, _zsQ); } }
-  model.updateMatrixWorld(true); SKST.dbg.k = +k.toFixed(2); }
+  model.updateMatrixWorld(true); SKST.dbg.k = +k.toFixed(2); if (k > .99 && typeof SKCH !== 'undefined') SKCH.ankY[charId] = (model.worldToLocal(b.LeftFoot.getWorldPosition(_zsA)).y + model.worldToLocal(b.RightFoot.getWorldPosition(_zsA)).y) / 2; /* (05z TUCK) her standing ankle height on the skates */ }
 setTimeout(() => { if (window.JAX && window.JAX.blades) window.JAX.blades.SKST = SKST; }, 60);
 /* (Colin, live 1702) COASTING PUMP: rolling on the ground with the stick released (no push, no brake, no strafe; faster than SKPM.minV) her legs scull -- both
    skates slide out and back in, symmetric: the width swings ±SKPM.amt cm (each foot half) round the coast stance at SKPM.rate Hz (+ SKPM.rateV per m/s), the hips riding up / down
@@ -580,7 +580,7 @@ function skPumpLeg(up, kn, ft, T) { up.getWorldPosition(_zpH); kn.getWorldPositi
 function skPump(dt) { const P = player, S = P.sk, sp = S ? Math.hypot(S.v.x, S.v.z) : 0;
   /* (1704) no pump in a hard CARVE: her heading's turn rate (eased .1 s) over SKPM.turnMax rad/s fades it out the same way */
   if (S && S.H && dt > 0) { const a = Math.atan2(S.H.x, S.H.z), d = SKPM.ha == null ? 0 : Math.atan2(Math.sin(a - SKPM.ha), Math.cos(a - SKPM.ha)); SKPM.ha = a; SKPM.tr += (Math.abs(d) / dt - SKPM.tr) * (1 - Math.exp(-dt / .1)); }
-  const want = !!(SKPM.on && S && S.gnd && !S.thumbGo && !S.braked && !S.strafe && sp > SKPM.minV && SKPM.tr < SKPM.turnMax && model && !selecting && !(P.kd || P.mel));
+  const want = !!(SKPM.on && S && S.gnd && !S.thumbGo && !S.braked && !S.strafe && sp > SKPM.minV && SKPM.tr < SKPM.turnMax && !(typeof skCharging === 'function' && skCharging()) && model && !selecting && !(P.kd || P.mel));
   SKPM.k = want ? Math.min(1, SKPM.k + dt / SKPM.in) : Math.max(0, SKPM.k - dt / SKPM.out); const k = SKPM.k * SKPM.k * (3 - 2 * SKPM.k); if (k < .005 || !model || !S) { if (k < .005) SKPM.ph = 0; return; }
   const b = skCrBones(); if (!b) return; model.updateMatrixWorld(true);
   SKPM.ph += dt * (SKPM.rate + SKPM.rateV * sp) * Math.PI * 2; const w = Math.sin(SKPM.ph), wide = (w + 1) / 2, off = w * SKPM.amt / 200 * k;   /* each foot: half the width swing */
@@ -595,6 +595,43 @@ function skPump(dt) { const P = player, S = P.sk, sp = S ? Math.hypot(S.v.x, S.v
   for (const s of ['Left', 'Right']) skPumpLeg(b[s + 'UpLeg'], b[s + 'Leg'], b[s + 'Foot'], T[s]);
   model.updateMatrixWorld(true); SKPM.dbg = { k: +k.toFixed(2), turn: +SKPM.tr.toFixed(2), off: +(off * 100).toFixed(1), hipMm: +(dip * 1000).toFixed(1) }; }
 setTimeout(() => { if (window.JAX && window.JAX.blades) window.JAX.blades.SKPM = SKPM; }, 60);
+/* (Colin, live 1704: on BLADES the charge launch's pose (the right stick held down) is 'weird' -- the on-foot hard-landing KNEEL under the skate layers) BLADE
+   CHARGE TUCK: while she charges on skates, one pass, last, owns her legs + hips + trunk + arms + head: a skater's tuck. Both skates stay at her REST ankles
+   (widened to SKST.width, toes SKST.turn out, flat), the hips drop SKCH.drop x the charge (deepening with it, held at full), two-bone IK legs (the knee forward +
+   a little out), the trunk leaned SKCH.lean forward, the head level, the arms down at her sides + a little back. The kneel's own foot IK / arm layer (07b)
+   and the coast pump stay off under it. Eased in SKCH.in s; on the release it lets go in SKCH.out s (the launch springs her up). Perf BLADE CHARGE POSE. */
+var SKCH = { on: (() => { try { return localStorage.getItem('jax.skchg') !== 'OLD'; } catch (e) { return true; } })(), drop: .4, lean: 28, in: .15, out: .1, w: 0, R: {}, ankY: {}, dbg: {} };
+function skCharging() { const P = player; return !!(SKCH.on && P && P.sk && P.sk.gnd && typeof RKT !== 'undefined' && RKT.c > 0 && model && !selecting); }
+function skchRest() { const rc = RECS[charId]; if (!rc || !rc.restLocal || rc.scene !== model) return null; const R0 = SKCH.R[charId]; if (R0 && R0.root === model) return R0;
+  const b = skCrBones(); if (!b) return null; const keep = rc.restLocal.map(([bn]) => [bn.quaternion.clone(), bn.position.clone()]); for (const [bn, q, p] of rc.restLocal) { bn.quaternion.copy(q); bn.position.copy(p); } model.updateMatrixWorld(true);
+  try { const mq = model.getWorldQuaternion(new THREE.Quaternion()).invert(), R = { root: model, ank: {}, fq: {} }; for (const s of ['Left', 'Right']) { R.ank[s] = model.worldToLocal(b[s + 'Foot'].getWorldPosition(new THREE.Vector3())); R.fq[s] = mq.clone().multiply(b[s + 'Foot'].getWorldQuaternion(new THREE.Quaternion())); }
+    R.hipY = model.worldToLocal(b.Hips.getWorldPosition(new THREE.Vector3())).y; return SKCH.R[charId] = R; }
+  finally { rc.restLocal.forEach(([bn], i) => { bn.quaternion.copy(keep[i][0]); bn.position.copy(keep[i][1]); }); model.updateMatrixWorld(true); } }
+const _zcH = new THREE.Vector3(), _zcK = new THREE.Vector3(), _zcA = new THREE.Vector3(), _zcD = new THREE.Vector3(), _zcP = new THREE.Vector3(), _zcQ = new THREE.Quaternion();
+function skchLeg(up, kn, ft, T, pole, fq, w) { up.getWorldPosition(_zcH); kn.getWorldPosition(_zcK); ft.getWorldPosition(_zcA); const A = _zcH.distanceTo(_zcK), B = _zcK.distanceTo(_zcA);
+  const Tt = _zcA.clone().lerp(T, w), d = Math.min(A + B - 1e-4, Math.max(Math.abs(A - B) + 1e-4, _zcH.distanceTo(Tt))); _zcD.subVectors(Tt, _zcH).normalize(); const a = Math.acos(Math.max(-1, Math.min(1, (A * A + d * d - B * B) / (2 * A * d))));
+  _zcP.copy(pole).addScaledVector(_zcD, -pole.dot(_zcD)).normalize(); const K = _zcH.clone().addScaledVector(_zcD, A * Math.cos(a)).addScaledVector(_zcP, A * Math.sin(a));
+  skCrWorld(up, new THREE.Quaternion().setFromUnitVectors(_zcK.clone().sub(_zcH).normalize(), K.clone().sub(_zcH).normalize())); kn.getWorldPosition(_zcK); ft.getWorldPosition(_zcA);
+  skCrWorld(kn, new THREE.Quaternion().setFromUnitVectors(_zcA.clone().sub(_zcK).normalize(), Tt.clone().sub(_zcK).normalize())); ft.getWorldQuaternion(_zcQ); const want = _zcQ.clone().slerp(fq, w); skCrWorld(ft, want.multiply(_zcQ.invert())); }
+function skCharge(dt) { const on = skCharging(); SKCH.w = on ? Math.min(1, SKCH.w + dt / SKCH.in) : Math.max(0, SKCH.w - dt / SKCH.out); const w = SKCH.w * SKCH.w * (3 - 2 * SKCH.w); if (w < .005 || !model || !player.sk) { SKCH.dbg = {}; return; }
+  const b = skCrBones(), R = skchRest(); if (!b || !R) return; model.updateMatrixWorld(true); const c = on ? Math.min(1, RKT.c / RKT.full) : (SKCH.lastC || 0); if (on) SKCH.lastC = c; const ce = 1 - (1 - c) * (1 - c);   /* the crouch deepens fast, then holds */
+  const mq = model.getWorldQuaternion(new THREE.Quaternion()), U = new THREE.Vector3(0, 1, 0).applyQuaternion(mq), F = new THREE.Vector3(0, 0, 1).applyQuaternion(mq), Rt = new THREE.Vector3(-1, 0, 0).applyQuaternion(mq);
+  /* the skates: her rest ankles, widened to SKST.width, toes out SKST.turn */
+  const hw = SKST.width / 200, T = {}, FQ = {}; for (const s of ['Left', 'Right']) { const sd = s === 'Right' ? 1 : -1, a = R.ank[s].clone(); a.x = -sd * Math.max(Math.abs(a.x), hw); if (SKCH.ankY[charId] != null) a.y = SKCH.ankY[charId];   /* the skates' own standing height (skStand's, cached), not the bind pose's */ T[s] = model.localToWorld(a); FQ[s] = mq.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -sd * SKST.turn * Math.PI / 180)).multiply(R.fq[s]); }
+  /* the hips: square + level over the skates, dropped */
+  b.RightUpLeg.getWorldPosition(_zkA); b.LeftUpLeg.getWorldPosition(_zkB); const r0 = _zkA.clone().sub(_zkB); r0.addScaledVector(U, -r0.dot(U)).normalize(); { const yw = Math.atan2(new THREE.Vector3().crossVectors(r0, Rt).dot(U), r0.dot(Rt)); skCrTurn(b.Hips, U, yw * 57.2958 * w); }
+  const hp = b.Hips.getWorldPosition(new THREE.Vector3()), want = model.localToWorld(new THREE.Vector3(0, R.hipY - SKCH.drop * ce, 0)), mid = T.Left.clone().add(T.Right).multiplyScalar(.5); want.x = mid.x; want.z = mid.z; want.addScaledVector(F, -.04 * ce);   /* the seat a little back over the heels */
+  hp.lerp(want, w); b.Hips.parent.worldToLocal(hp); b.Hips.position.copy(hp); b.Hips.updateMatrixWorld(true);
+  /* the trunk: pelvis -> chest leaned forward, the chest on, the head LEVEL */
+  const ln = SKCH.lean * ce * Math.PI / 180, lv = U.clone().multiplyScalar(Math.cos(ln)).addScaledVector(F, Math.sin(ln)); skStAlign(b.Hips, b.Spine2, lv, w); skStAlign(b.Spine2, b.Neck, lv.clone().lerp(U, .3).normalize(), w); if (SKCH.hr !== model) { SKCH.hr = model; SKCH.head = null; model.traverse(o => { if (!SKCH.head && o.isBone && /Head$/.test(o.name)) SKCH.head = o; }); } if (SKCH.head) skStAlign(b.Neck, SKCH.head, U, w);
+  /* the legs */
+  for (const s of ['Left', 'Right']) { const sd = s === 'Right' ? 1 : -1; skchLeg(b[s + 'UpLeg'], b[s + 'Leg'], b[s + 'Foot'], T[s], F.clone().addScaledVector(Rt, .3 * sd).normalize(), FQ[s], w); }
+  /* the arms: down at her sides, a little back + out, elbows soft */
+  _zkF.copy(F); _zkR.copy(Rt); _zkU.copy(U); for (const s of ['Left', 'Right']) { const sd = s === 'Right' ? 1 : -1; skCrAim(b[s + 'Arm'], b[s + 'ForeArm'], -.28, -1, .22 * sd, w); skCrAim(b[s + 'ForeArm'], b[s + 'Hand'], -.05, -1, .15 * sd, w); }
+  model.updateMatrixWorld(true); const fl = Math.min(b.LeftFoot.getWorldPosition(_zkA).y, b.RightFoot.getWorldPosition(_zkB).y); SKCH.dbg = { w: +w.toFixed(2), c: +c.toFixed(2), drop: +(SKCH.drop * ce * 100).toFixed(1), ankY: +fl.toFixed(3) }; }
+setTimeout(() => { if (window.JAX && window.JAX.blades) window.JAX.blades.SKCH = SKCH; }, 60);
+arnLater(() => { if (typeof ARN === 'undefined' || !ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'BLADE CHARGE POSE: ' + (SKCH.on ? 'TUCK (a skater\'s crouch, rolling)' : 'OLD (the on-foot kneel)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SKCH.on = !SKCH.on; try { localStorage.setItem('jax.skchg', SKCH.on ? 'TUCK' : 'OLD'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
 arnLater(() => { if (typeof ARN === 'undefined' || !ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'COAST PUMP: ' + (SKPM.on ? 'ON (legs scull out / in while she glides)' : 'OFF'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SKPM.on = !SKPM.on; try { localStorage.setItem('jax.skpump', SKPM.on ? 'ON' : 'OFF'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b);
   if (typeof perfStep === 'function') { const sv = (k, v) => { SKPM[k] = v; try { localStorage.setItem('jax.skpm.' + k, String(v)); } catch (e) {} };

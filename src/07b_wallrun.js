@@ -531,7 +531,7 @@ function plantTick(dt) { if (player && player.sk) return; /* (05z) ON BLADES: no
   plantFeetNow((x, z, y) => { if (typeof floorBelow !== 'function') return y0 + lift; const fy = floorBelow(x, z, y0 + .45); return (Math.abs(fy - y0) < .06 ? y0 : fy > y0 ? fy : y0) + lift; }, k); }
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'IDLE FEET PLANT: ' + (PLANT.on ? 'ON (soles flush: select stage + standing)' : 'OFF'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); PLANT.on = !PLANT.on; try { localStorage.setItem('jax.plant', PLANT.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); if (window.JAX) window.JAX.PLANT = PLANT; }, 0);
-function hlIK() { const P = player; if (!(P.hrdT > 0) || !model || P.kd || P.aflip) return; const B = wrBones(); if (!B) return;
+function hlIK() { const P = player; if (!(P.hrdT > 0) || !model || P.kd || P.aflip || (typeof skCharging === 'function' && skCharging())) return; /* (05z) on skates the charge is the TUCK */ const B = wrBones(); if (!B) return;
   const D = P.hlDur || HLAND.dur, Hd = P.hlHold || HLAND.hold, t = D - P.hrdT, sm = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }, inT = P.hlInT || HLAND.inT;   /* (rocket kneel) its own, slower drop-in */
   const k = t < inT ? sm(t / inT) : t < inT + Hd ? 1 : 1 - sm((t - inT - Hd) / (D - inT - Hd));
   if (k < .002) { if (HLF.on) { const FD = hlfData(); if (FD && FD.Left && FD.Right) { FD.Left.fy = FD.Right.fy = P.pos.y; hlfNet(FD); } } return; }   /* (SLAM FEET) the touchdown frame (weight 0: the fall clip's toes) gets the net too */
@@ -597,7 +597,7 @@ function heroLand(P, k) { if (!HERO.on) return;
 const HLA = { mode: 'FULL', tube: true, hold: .8, in: .08, out: .15, freeOut: .78, freeDown: .55, freeBack: .12, gunOut: .86, gunDown: .18, gunBack: .22 };
 try { const o = JSON.parse(localStorage.getItem('jax.hla') || 'null'); if (o) { if (o.mode === 'OLD' || o.mode === 'FULL') HLA.mode = o.mode; if (o.hold >= .2 && o.hold <= 2) HLA.hold = o.hold; if (o.tube === false) HLA.tube = false; } } catch (e) {}
 const _hlaS = new THREE.Vector3(), _hlaT = new THREE.Vector3(), _hlaP = new THREE.Vector3();
-function hlaIK(dt) { const P = player; if (HLA.mode !== 'FULL' || !model || selecting) { P.hlaW = 0; return; }
+function hlaIK(dt) { const P = player; if (HLA.mode !== 'FULL' || !model || selecting || (typeof skCharging === 'function' && skCharging())) { P.hlaW = 0; return; }
   const live = P.hrdT > 0 && !P.kd && !P.aflip; if (live && !P.hlaOn && P.hlDur - P.hrdT < .1) { P.hlaOn = 1; P.hlaT = 0; } /* a fresh landing */
   if (!live) P.hlaOn = 0;
   if (P.hlaOn) { P.hlaT += dt; if (P.hlaT > HLA.hold || input.move.lengthSq() > .09 || input.firing || input.aiming) P.hlaOn = 0; }
