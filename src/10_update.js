@@ -151,7 +151,7 @@ function update(dt) {
     if (P.evadeT > 0) { const H = P.evadeH || EVADE.h; P.evadeDir = (P.evadeDir || new THREE.Vector3()).copy(d); P.vel.x = d.x * H; P.vel.z = d.z * H; sfxSet('whoosh', .5, .9, 1.05); }
     flipStart(d.lengthSq() > .01 ? d : null); input.roll = false; dodgeFx('flip', d); if (!P.grounded) fwcFlick(P, d); } /* (941) FLIP WALL CATCH: a flip at a wall (07b) */
   }
-  if (input.roll && P.rollT <= 0 && P.dashes < (P.grounded ? 9 : 1)) {
+  if (input.roll && P.rollT <= 0 && P.dashes < (P.grounded ? 9 : 1) && !(P.sk && !P.sk.gnd) /* (1712) on skates in the air the flick is the skate's directional DODGE FLIP (05z); this roll ate it first */) {
     if (!P.grounded) { P.dashes++; P.vel.y = Math.max(P.vel.y, 3); }
     let d = new THREE.Vector3();
     if (input.rollDir.lengthSq() > 0) d.copy(camR).multiplyScalar(input.rollDir.x).addScaledVector(camF, input.rollDir.y);

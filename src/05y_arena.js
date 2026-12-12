@@ -554,7 +554,7 @@ function rideTilt(N, dt, Q) { const P = player; P.rideCam = P.rideCam || new THR
   { const k = N && !P.sk ? Math.max(0, 1 - N.y) : 0; /* (1626: on blades the WALL CAMERA owns this) */ _rdO.set(N ? N.x : 0, 0, N ? N.z : 0).multiplyScalar(7 * k); _rdO.y = 2.5 * k; P.rideCam.lerp(_rdO, 1 - Math.exp(-4 * dt)); if (!N && P.rideCam.lengthSq() < 1e-4) P.rideCam.set(0, 0, 0); }
   if (GF.kind !== 'flat' || GF.pose) return; const T = RIDE.tq || (RIDE.tq = new THREE.Quaternion());
   if (Q) _rdQ.copy(Q); else if (N) _rdQ.setFromUnitVectors(_rdY, N); else _rdQ.identity(); if (!N && !Q && T.w > .99999) { if (RIDE.tilted) { GFROOT.matrix.identity(); GFROOT.updateMatrixWorld(true); RIDE.tilted = false; } return; }
-  T.slerp(_rdQ, 1 - Math.exp(-14 * dt)); const p = player.pos, k = player.skPiv || 0;
+  if (Q) T.copy(_rdQ); else T.slerp(_rdQ, 1 - Math.exp(-14 * dt)); /* (1712) in the air the body IS her air rotation (already smooth): exact, so the heading / tilt split can never show as a swing */ const p = player.pos, k = player.skPiv || 0;
   /* (Colin on 1630: "she's still rotating about her root instead of her hips") THE PIVOT in the blades' air = her HIPS bone's LIVE position (the tucked hips when tucked),
      read every frame: last frame's drawn hips taken back through last frame's tilt (= where they sit untilted) relative to where her feet were -- so the turn is
      about her hips, whatever the clip does to them; on a surface (k -> 0) her soles, eased */
