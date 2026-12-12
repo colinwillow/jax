@@ -565,15 +565,16 @@ function conPresenceGeo() { const L = [], add = (w, h, d, x, y, z, r, rz = 0, m 
   add(.14, .5, .14, 0, .08, .14, 0); for (let k = 0; k < 5; k++) add(.13, .28, .14, (k - 2) * .22, -.78, .12, 2, 0, k);   /* the nose bridge, the MOUTH bars */
   for (let k = -1; k <= 1; k++) add(.18, .7 - Math.abs(k) * .2, .18, k * .42, 2.2 - Math.abs(k) * .15, -.1, 0, k * -.25);   /* the crest */
   const g = mergeGeometries(L); L.forEach(q => q.dispose()); return g; }
-function conPresenceBuild(G) { const m = new THREE.Mesh(conPresenceGeo(), new THREE.ShaderMaterial({ uniforms: { uT: CONU.uT, uEye: { value: .3 }, uMouth: { value: 0 }, uCol: { value: new THREE.Color(0x3fe8ff).convertSRGBToLinear() }, uA: { value: .85 } },
+function conPresenceBuild(G) { const m = new THREE.Mesh(conPresenceGeo(), new THREE.ShaderMaterial({ uniforms: { uT: CONU.uT, uEye: { value: .3 }, uMouth: { value: 0 }, uCol: { value: new THREE.Color(0x3fe8ff).convertSRGBToLinear() }, uA: { value: .85 }, uHvn: { value: CONPAL.on ? 1 : 0 } },
     transparent: true, depthWrite: false, toneMapped: false,
     vertexShader: `attribute float aR, aM; uniform float uT, uMouth; varying float vR, vY; varying vec3 vN, vV;
       void main() { vec3 p = position; if (aR > 1.5) p.y = -.78 + (p.y + .78) * (1. + uMouth * 2.4 * abs(sin(uT * 11. + aM * 1.7)));   /* the mouth bars speak */
         vR = aR; vY = p.y; vec4 mv = modelViewMatrix * vec4(p, 1.); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `uniform float uT, uEye, uMouth, uA; uniform vec3 uCol; varying float vR, vY; varying vec3 vN, vV;
+    fragmentShader: `uniform float uT, uEye, uMouth, uA, uHvn; uniform vec3 uCol; varying float vR, vY; varying vec3 vN, vV;
       void main() { float fr = pow(1. - abs(dot(normalize(vN), normalize(vV))), 2.), scan = .75 + .25 * step(.5, fract(vY * 7. - uT * 1.3)), flick = .94 + .06 * sin(uT * 31.);
         /* on a WHITE room a light hologram vanishes: the body is a deep navy volume edged in its colour, the eyes + mouth glow past the bloom */
         vec3 body = mix(vec3(.015, .03, .09), uCol * .9, .25 + .75 * fr) * scan * flick;
+        if (uHvn > .5) body = mix(vec3(.5, .38, .19), vec3(1., .95, .84), .2 + .8 * fr) * scan * flick + uCol * fr * .35;   /* (1731, heaven) a champagne-gold volume, white at the rim, a cyan edge -- it still reads on the white room by its depth */
         vec3 c = vR < .5 ? body : vR < 1.5 ? uCol * (1. + 2.4 * uEye) + vec3(.6, .8, .8) * uEye : uCol * (1.2 + 1.6 * uMouth);
         gl_FragColor = vec4(c, (vR < .5 ? .93 + .07 * fr : 1.) * uA); }` }));
   m.position.set(CON.c.x, CONP.y0, CON.c.z); m.frustumCulled = false; m.renderOrder = 6; G.add(m); CON.pres = m;
@@ -965,7 +966,7 @@ setTimeout(() => { if (!CON.on || typeof perfRow !== 'function') return; const s
   btn(() => 'CONSTRUCT RING: ' + (CON.ride ? 'RIDE (walkable, carries her)' : 'DECOR'), () => { CON.ride = !CON.ride; sv('jax.conRide', CON.ride ? '1' : '0'); });
   btn(() => 'CONSTRUCT RING SPIN: ' + (CON.spin ? 'ON (1 turn / 90 s)' : 'OFF'), () => { CON.spin = !CON.spin; sv('jax.conSpin', CON.spin ? '1' : '0'); });
   btn(() => 'CONSTRUCT CUBE KNOCK: ' + (CONL.knock ? 'SPRING (tips + springs back, a hollow plunk)' : 'OLD (pushed + free spin)'), () => { CONL.knock = !CONL.knock; sv('jax.conKnock', CONL.knock ? 'SPRING' : 'OLD'); });
-  btn(() => 'CONSTRUCT PALETTE: ' + (CONPAL.on ? 'HEAVEN (white / gold, textured)' : 'OLD (purple) -- reload'), () => { CONPAL.on = !CONPAL.on; CONU.uHvK.value = CONPAL.on ? 1 : 0; sv('jax.conPal', CONPAL.on ? 'HEAVEN' : 'OLD'); });
+  btn(() => 'CONSTRUCT PALETTE: ' + (CONPAL.on ? 'HEAVEN (white / gold, textured)' : 'OLD (purple) -- reload'), () => { CONPAL.on = !CONPAL.on; CONU.uHvK.value = CONPAL.on ? 1 : 0; if (CON.pres) CON.pres.material.uniforms.uHvn.value = CONPAL.on ? 1 : 0; sv('jax.conPal', CONPAL.on ? 'HEAVEN' : 'OLD'); });
   btn(() => 'CONSTRUCT CUBES: ' + CON.cubesN, () => { CON.cubesN = CON.cubesN >= 140 ? 0 : CON.cubesN >= 70 ? 140 : 70; if (CON.cubes) CON.cubes.count = CON.cubesN; sv('jax.conCubes', CON.cubesN); });
   btn(() => 'CONSTRUCT BEAM: ' + (CON.beam ? 'ON' : 'OFF'), () => { CON.beam = !CON.beam; sv('jax.conBeam', CON.beam ? '1' : '0'); });
   btn(() => 'CONSTRUCT FOG: ' + (CON.fog ? 'ON (white, from ' + Math.round(55 * CON.s) + ' m)' : 'OFF'), () => { CON.fog = !CON.fog; sv('jax.conFog', CON.fog ? '1' : '0'); });
