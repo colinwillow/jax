@@ -50,7 +50,7 @@ function sksTick(dt) { const P = player, G = SKS.mesh.geometry; let c = 0;
       put(p0.clone().add(n), 1.4, 2.2, 2.6, fade); put(p0.clone().sub(n), 1.4, 2.2, 2.6, fade); put(tail.clone().add(n), .4, 1.2, 2, 0); put(tail.clone().sub(n), .4, 1.2, 2, 0); } }
   G.attributes.position.needsUpdate = true; G.attributes.aC.needsUpdate = true; G.setDrawRange(0, (c / 4) * 6); }
 update = (up => function (dt) { const r = up.apply(this, arguments); try { sksTick(dt); } catch (e) {} return r; })(update);
-setTimeout(() => { if (window.JAX) window.JAX.skstreak = SKS; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), M = { sheet: 'SHEET (his painted streaks + jet + sparks)', proc: 'PROCEDURAL (the 1673 ribbons)', both: 'BOTH', off: 'OFF' }, lb = () => b.textContent = 'SKATE STREAKS: ' + M[SKS.mode]; lb();
+setTimeout(() => { if (window.JAX) { window.JAX.skstreak = SKS; setTimeout(() => { SKS.SKID = SKID; SKS.HTR = HTR; }, 0); } if (typeof perfRow !== 'function') return; const b = document.createElement('button'), M = { sheet: 'SHEET (his painted streaks + jet + sparks)', proc: 'PROCEDURAL (the 1673 ribbons)', both: 'BOTH', off: 'OFF' }, lb = () => b.textContent = 'SKATE STREAKS: ' + M[SKS.mode]; lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SKS.mode = { sheet: 'proc', proc: 'both', both: 'off', off: 'sheet' }[SKS.mode]; SKS.on = SKS.mode !== 'off'; lb(); try { localStorage.setItem('jax.skstreak2', SKS.mode === 'off' ? '0' : SKS.mode); } catch (er) {} }); perfRow('LOOK', b);
   const c = document.createElement('button'), lc = () => c.textContent = 'SKATE SPEED LINES: ' + (SKS.speedLines ? 'ON' : 'OFF'); lc();
   c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SKS.speedLines = !SKS.speedLines; lc(); try { localStorage.setItem('jax.sklines', SKS.speedLines ? '1' : '0'); } catch (er) {} }); perfRow('LOOK', c); }, 0);
@@ -128,7 +128,7 @@ update = (up => function (dt) { const r = up.apply(this, arguments); try { skxTi
 // the contact, not behind). Pooled: SKID.M points per skate, ONE mesh / ONE draw, normal blending (black, alpha <= SKID.a), polygonOffset, lifted SKID.lift on the normal.
 // HAND TRAILS: each hand's last HTR.life s as a camera-facing ribbon, tapered to nothing, additive and faint (x smoothstep(HTR.v0, HTR.v1, speed)); ONE mesh / ONE draw
 // on SKS's own material (the streaks' program: nothing new compiles). No glow balls.
-const SKID = { M: 150, life: 1.3, w: .06, edge: .035, a: (() => { try { const v = parseFloat(localStorage.getItem('jax.skidA')); return v >= 0 ? v : .62; } catch (e) { return .62; } })(), lift: .012, step: .09, I: 0, land: 0, v0: null, gnd: true, pts: [[], []] };
+const SKID = { ny: .72, M: 150, life: 1.3, w: .06, edge: .035, a: (() => { try { const v = parseFloat(localStorage.getItem('jax.skidA')); return v >= 0 ? v : .62; } catch (e) { return .62; } })(), lift: .012, step: .09, I: 0, land: 0, v0: null, gnd: true, pts: [[], []] };
 const HTR = { life: .25, w: .045, a: .26, v0: 6, v1: 12, pts: [[], []] };
 const _skdA = new THREE.Vector3(), _skdB = new THREE.Vector3(), _skdP = new THREE.Vector3(), _skdN = new THREE.Vector3(), _skdS = new THREE.Vector3(), _skdD = new THREE.Vector3(), _skdC = new THREE.Vector3();
 function skdMesh(Q, mat) { const V = Q * 4, idx = []; for (let q = 0; q < Q; q++) { const a = q * 4; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
@@ -148,7 +148,7 @@ function skdTick(dt) { const P = player, S = P.sk, on = SKM.marks === 'skid' && 
   const now = clock; let c = 0; const G = SKID.mesh.geometry, pa = G.attributes.position.array, ca = G.attributes.aC.array, put = (p, a) => { pa.set([p.x, p.y, p.z], c * 3); ca.set([.015, .01, .03, a], c * 4); c++; };
   for (let k = 0; k < 2; k++) { const L = SKID.pts[k]; while (L.length && now - L[0].t > SKID.life) L.shift();
     let contact = false; if (on && B && B.f[k] && SKID.I > .03) { B.f[k].getWorldPosition(_skdA); if (B.t[k]) { B.t[k].getWorldPosition(_skdB); _skdA.lerp(_skdB, .5); }
-      const h = typeof hsurfAt === 'function' ? hsurfAt(_skdA, _skdP, _skdN) : (_skdP.set(_skdA.x, P.pos.y, _skdA.z), _skdN.set(0, 1, 0), _skdA.y - P.pos.y); contact = h < .38; }
+      const h = typeof hsurfAt === 'function' ? hsurfAt(_skdA, _skdP, _skdN) : (_skdP.set(_skdA.x, P.pos.y, _skdA.z), _skdN.set(0, 1, 0), _skdA.y - P.pos.y); contact = h < .38 && _skdN.y > SKID.ny; } /* (Dec 12, his 'black dotted lines hanging in the air' in the arena: skids laid up the BOWL WALLS / the dome, seen through its glass, read as dark dashed arcs in mid-air) only a floor-like surface takes a skid */
     if (contact) { const I = SKID.I * (k === 1 && TS > 0 ? 1 : TS > 0 ? .55 : 1), last = L[L.length - 1], live = last && last.live;
       if (live && L.length > 1 && last.p.distanceTo(L[L.length - 2].p) < SKID.step) { last.p.copy(_skdP); last.n.copy(_skdN); last.t = now; last.a = Math.max(last.a, I); }
       else { if (live) last.live = false; if (L.length >= SKID.M) L.shift(); L.push({ p: _skdP.clone(), n: _skdN.clone(), t: now, a: I, live: true, brk: !live }); } }
