@@ -1,0 +1,5 @@
+HELPER BUTTON, pass 2 (Colin on 1756: "if I just click it, it should put him away, but he doesn't fold up and go away").
+CAUSE: the old DEV switch "HELPER ROBOT (DEV: follows her)" (localStorage jax.hbdev='1', remembered) kept him out whatever the button did -- hbTap returned at once when it was on, the backpack too. Reproduced on main with real touch events: taps (pointerType touch, landing on the button) did nothing.
+FIX: a remembered DEV switch is retired at load (he restores as a normal summoned robot); a tap / the backpack also adopts a DEV-out robot; a touchend backup on the button.
+Left: the old fan (spilled over the bar, the drive chip on GOGGLES + JET). Right: the new fan -- an arc UPWARD above the button, chips 60 px apart, a chip that would land on another control steps out (0 overlaps).
+Touch proof (iPhone emulation, CDP touch events, DEV switch on as on his phone): out -> 90 ms tap -> fold -> stowed (0 draws) -> tap -> back -> hold 0.9 s -> menu -> slide to backpack -> stowed -> hold + backpack -> out -> a 0.25 s press = a tap.

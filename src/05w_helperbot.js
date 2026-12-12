@@ -417,10 +417,10 @@ function hbTick(dt) { const X = HB.ext; if (HBS.st === 'restore' && HB.ready && 
       if (el === b || b.contains(el) || el === document.body || el === document.documentElement || el.tagName === 'CANVAS') continue; const r = el.getBoundingClientRect();
       if (r.width * r.height > innerWidth * innerHeight * .3) continue; const cs = getComputedStyle(el); if (cs.visibility === 'hidden' || +cs.opacity === 0) continue; return el; } return null; };
   function openMenu() { HM.open = true; ring.style.display = 'none'; const r = b.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, n = HM.chips.length;
-    const lean = Math.max(-.2, Math.min(.2, (innerWidth / 2 - cx) / innerWidth * .6)), a0 = -Math.PI / 2 + lean, R0 = 112, step = .42; HM.hits = [];
+    const lean = Math.max(-.45, Math.min(.45, (innerWidth / 2 - cx) / innerWidth * 1.6)), a0 = -Math.PI / 2 + lean, R0 = 150, step = .4;   /* (chips ~60 px apart: never on each other) */ HM.hits = [];
     HM.chips.forEach((c, i) => { const a = a0 + (i - (n - 1) / 2) * step; let x, y, R = R0;
-      for (; R <= R0 * 3; R += 14) { x = cx + Math.cos(a) * R; y = cy + Math.sin(a) * R; if (x < 34 || x > innerWidth - 34 || y < 34) { x = Math.min(innerWidth - 34, Math.max(34, x)); y = Math.max(34, y); }
-        const hit = busyAt(x, y); if (!hit) break; if (R + 14 > R0 * 3) HM.hits.push(c.dataset.k + ':' + (hit.id || hit.className || hit.tagName)); }
+      for (; R <= R0 * 2.2; R += 14) { x = cx + Math.cos(a) * R; y = cy + Math.sin(a) * R; if (x < 34 || x > innerWidth - 34 || y < 34) { x = Math.min(innerWidth - 34, Math.max(34, x)); y = Math.max(34, y); }
+        const hit = busyAt(x, y); if (!hit) break; if (R + 14 > R0 * 2.2) HM.hits.push(c.dataset.k + ':' + (hit.id || hit.className || hit.tagName)); }
       c.style.left = x + 'px'; c.style.top = y + 'px'; const on = (c.dataset.k === 'sit' && HBS.st === 'sit') || (c.dataset.k === 'pack' && HBS.st === 'stowed'); c.style.transform = 'scale(1)'; c.style.boxShadow = on ? '0 0 0 3px rgba(54,244,255,.35)' : 'none'; });
     menu.style.display = ''; try { sfxSet('ui', .6, 1.3, 1.4); } catch (e) {} try { haptic(12); } catch (e) {} }
   function hover(x, y) { let best = null, bd = 42 * 42; for (const c of HM.chips) { const dx = parseFloat(c.style.left) - x, dy = parseFloat(c.style.top) - y, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = c; } }
