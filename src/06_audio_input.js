@@ -190,7 +190,7 @@ const SNDS = { ui: ['ui_tick_1', 'ui_tick_2'], fc_clink: ['fc_clink'], /* (1059)
   // FOOTSTEPS (build 114, his: "borrow footsteps from my last game and link them to her actual steps") -- Korajin's audio/steps (see CREDITS)
   step_grass: ['step_grass_1', 'step_grass_2', 'step_grass_3', 'step_grass_4'], step_stone: ['step_stone_1', 'step_stone_2', 'step_stone_3', 'step_stone_4'],
   // (build 834) the RATTLE fix: the power-up chime + the plating tok (tools/sfx_chime.py)
-  pu_chime: ['pu_chime_1', 'pu_chime_2', 'pu_chime_3'], pu_bell: ['pu_bell_1', 'pu_bell_2', 'pu_bell_3'], /* (1808) the REAL pickup: recorded bells, CC0 */ deb_tok: ['deb_tok_1', 'deb_tok_2', 'deb_tok_3'],
+  pu_chime: ['pu_chime_1', 'pu_chime_2', 'pu_chime_3'], pu_bell: ['pu_bell_1', 'pu_bell_2', 'pu_bell_3'], /* (1808) the REAL pickup: recorded bells, CC0 */ sk_real: ['sk_roll', 'sk_rumble', 'sk_scrape'], /* (1809) the REAL skate loops (SKSND), CC0 */ deb_tok: ['deb_tok_1', 'deb_tok_2', 'deb_tok_3'],
   // (build 828) GUN SOUNDS: SYNTH (tools/sfx_synthguns.py)
   ...Object.fromEntries([['pistol', 4], ['uzi', 4], ['auto', 4], ['rifle', 3], ['shotgun', 3], ['rocket', 2], ['seek', 2], ['boom', 3], ['throw', 2]].map(([k, n]) => ['gs_' + k, Array.from({ length: n }, (_, q) => `gs_${k}_${q + 1}`)])),
   mg_s_start: ['mg_s_start'], mg_s_loop: ['mg_s_loop'], mg_s_tail: ['mg_s_tail'],
@@ -1622,7 +1622,8 @@ function sfxLockClick(w) { if (!LOCKCLK.on || !AC || AC.state !== 'running') ret
    watchdog fades it out if the tick stops (leaving the arena, a pause); rebuilt on a replaced context. Perf AUDIO: SKATE ROLL ON / OFF + VOL. (jax.skroll, jax.skrollv) */
 const SKSND = { on: (() => { try { return localStorage.getItem('jax.skroll') !== '0'; } catch (e) { return true; } })(),
   vol: (() => { try { const v = parseFloat(localStorage.getItem('jax.skrollv')); return isFinite(v) ? v : 1; } catch (e) { return 1; } })(),
-  ac: null, n: null, hdg: null, sp: 0, gnd: false, skidAt: 22, lastT: 0, skid: 0, wall: 0 };
+  ac: null, n: null, hdg: null, sp: 0, gnd: false, skidAt: 22, lastT: 0, skid: 0, wall: 0,
+  rv: [.08, .3, .1, .16, .4] };   /* (1809) the REAL loops' levels: roll base + by speed, rumble base + by speed, scrape */
 function skBuild(ac) { const S = SKSND, len = ac.sampleRate * 2, b = ac.createBuffer(1, len, ac.sampleRate), d = b.getChannelData(0); let br = 0;
   for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; br = br * .97 + w * .03; d[i] = w * .6 + br * 2.2; }   /* white + a brownish bed */
   const f = 32; for (let i = 0; i < f; i++) { const k = i / f; d[i] *= k; d[len - 1 - i] *= k; }   /* the loop seam faded (2 s noise: no audible period) */
@@ -1631,14 +1632,27 @@ function skBuild(ac) { const S = SKSND, len = ac.sampleRate * 2, b = ac.createBu
   /* (1689) the T-STOP drag: urethane on the floor (a low, rubbery bandpass) + grit (a flickering highpass), panned to the dragged skate */
   const pan = ac.createStereoPanner ? ac.createStereoPanner() : null; if (pan) pan.connect(o); const po = pan || o;
   S.n = { src, pan, drag: mk('bandpass', 1100, 1.3, po), grit: mk('highpass', 3600, .8, po), roll: mk('bandpass', 300, 2.2), rum: mk('lowpass', 120, .7), hiss: mk('highpass', 5000, .7), skid: mk('bandpass', 2400, 3), wall: mk('bandpass', 500, 1.4) };
-  src.start(); S.ac = ac; S.mas = o; }
+  /* (1809, REAL SFX SKATE) the RECORDED layers: looped CC0 samples (tools/sfx_real.py skate: .1 s wrap-around padding each side, so loopStart .1 .. dur - .1),
+     rate + level still driven by her speed / the T-stop each frame; the synth roll / rumble / drag go silent under them (hiss, wall, skid, grit stay) */
+  const rl = (nm, out) => { const b = sndGet(nm); if (!b || b.duration < .4) return null; const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.loop = true; s.loopStart = .1; s.loopEnd = b.duration - .1; g.gain.value = 0; s.connect(g); g.connect(out); s.start(0, .1 + Math.random() * (b.duration - .3)); return { src: s, g }; };
+  S.n.real = false; if (REAL.skate) { S.n.rR = rl('sk_roll', o); S.n.rM = rl('sk_rumble', o); S.n.rS = rl('sk_scrape', po); S.n.real = !!(S.n.rR && S.n.rM && S.n.rS); }
+  src.start(); S.ac = ac; S.mas = o; S.realOn = REAL.skate; }
+function skPreview() { /* (1809) the perf REAL SFX SKATE tap: NEW = 1.4 s of the recorded roll speeding up, then a T-stop scrape; OLD = nothing (the synth needs her moving) */
+  if (!REAL.skate || !AC || AC.state !== 'running') return; const ac = AC, t = ac.currentTime + .02, V = SKSND.vol;   /* OUT() = MASTER: VOL already on it */
+  const one = (nm, t0, dur, r0, r1, peak) => { const b = sndGet(nm); if (!b) return; const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.loop = true; s.loopStart = .1; s.loopEnd = b.duration - .1;
+    s.playbackRate.setValueAtTime(r0, t0); s.playbackRate.linearRampToValueAtTime(r1, t0 + dur); g.gain.setValueAtTime(.0001, t0); g.gain.exponentialRampToValueAtTime(peak * V, t0 + .12); g.gain.setValueAtTime(peak * V, t0 + dur - .15); g.gain.exponentialRampToValueAtTime(.0001, t0 + dur);
+    s.connect(g); g.connect(OUT()); s.onended = () => { try { g.disconnect(); } catch (e) {} }; s.start(t0, .1); s.stop(t0 + dur + .02); };
+  one('sk_roll', t, 1.5, .75, 1.3, .35); one('sk_rumble', t, 1.5, .8, 1.15, .25); one('sk_scrape', t + 1.35, .55, 1.05, .8, .45); }
+function skStop(N, t) { if (!N) return; for (const x of [N.src, N.rR && N.rR.src, N.rM && N.rM.src, N.rS && N.rS.src]) if (x) try { x.stop(t); } catch (e) {} }
 function skSet(p, v, t, tc = .06) { try { p.setTargetAtTime(v, t, tc); } catch (e) {} }
 function skRollTick(dt, on) { const S = SKSND, ac = AC, P = typeof player !== 'undefined' ? player : null; if (!ac || ac.state !== 'running' || sndLoadHold()) return; S.lastT = performance.now();
-  const sk = on && SKSND.on && P && P.sk && !selecting ? P.sk : null; if (!sk && !S.n) return; if (!S.n || S.ac !== ac || S.mas !== MASTER) { if (!sk) return; if (S.n) { try { S.n.src.stop(); } catch (e) {} } S.n = null; skBuild(ac); } /* a replaced context / master (agRebuild): built anew */
+  const sk = on && SKSND.on && P && P.sk && !selecting ? P.sk : null; if (!sk && !S.n) return; if (!S.n || S.ac !== ac || S.mas !== MASTER || S.realOn !== REAL.skate) { if (!sk) return; skStop(S.n, 0); S.n = null; skBuild(ac); } /* a replaced context / master (agRebuild), or the REAL switch flipped: built anew */
   const t = ac.currentTime, N = S.n, V = S.vol, v = sk ? sk.v : null, sp = v ? Math.hypot(v.x, v.y, v.z) : 0, gnd = !!(sk && sk.gnd);
   /* the landing clack */ if (sk && gnd && !S.gnd) { try { sfxSet('imp_knock', Math.min(.45, .12 + S.sp * .012) * V, 1.5, 1.7); sfxSet('deb_tok', .25 * V, 1.6, 1.8); } catch (e) {} } S.gnd = gnd;
   const k = gnd ? Math.min(1, sp / 40) : 0, a = gnd && sp > .6 ? Math.min(1, (sp - .6) / 6) : 0;   /* a: silent when stopped, fades in over the first few m/s */
-  skSet(N.roll.bf.frequency, 260 + 1240 * k, t); skSet(N.roll.g.gain, a * (.05 + .2 * k) * V, t); skSet(N.rum.bf.frequency, 90 + 330 * k, t); skSet(N.rum.g.gain, a * (.08 + .14 * k) * V, t);
+  const RL = N.real ? 0 : 1;   /* (1809) the synth roll / rumble / drag silent under the recorded loops */
+  skSet(N.roll.bf.frequency, 260 + 1240 * k, t); skSet(N.roll.g.gain, RL * a * (.05 + .2 * k) * V, t); skSet(N.rum.bf.frequency, 90 + 330 * k, t); skSet(N.rum.g.gain, RL * a * (.08 + .14 * k) * V, t);
+  if (N.real) { skSet(N.rR.src.playbackRate, .7 + .7 * k, t, .08); skSet(N.rR.g.gain, a * (SKSND.rv[0] + SKSND.rv[1] * k) * V, t); skSet(N.rM.src.playbackRate, .75 + .45 * k, t, .1); skSet(N.rM.g.gain, a * (SKSND.rv[2] + SKSND.rv[3] * k) * V, t); }
   skSet(N.hiss.g.gain, gnd ? Math.max(0, (sp - 14) / 26) * .09 * V : 0, t, .12);
   /* skid: the heading's turn rate x speed, or a hard braking */ let carve = 0; if (v && gnd && sp > 3) { const h = Math.atan2(v.x, v.z); if (S.hdg != null) { let dh = h - S.hdg; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); carve = Math.abs(dh) / Math.max(dt, .008) * sp; } S.hdg = h; } else S.hdg = null;
   const brake = gnd && S.sp - sp > 0 ? (S.sp - sp) / Math.max(dt, .008) : 0; S.skid += ((carve > S.skidAt || brake > 18 ? Math.min(1, Math.max((carve - S.skidAt) / 40, (brake - 18) / 30)) : 0) - S.skid) * Math.min(1, dt * 14);
@@ -1648,12 +1662,12 @@ function skRollTick(dt, on) { const S = SKSND, ac = AC, P = typeof player !== 'u
   /* (1689) the T-STOP drag scrape, from 05z BLADES.tstopFx = { x, y, z, k } (the dragged right skate, strength 0..1) */
   const T = sk && typeof BLADES !== 'undefined' ? BLADES.tstopFx : null, tk = T ? Math.max(0, Math.min(1, T.k)) : 0;
   S.ts = (S.ts || 0) + (tk - (S.ts || 0)) * Math.min(1, dt * 18);
-  skSet(N.drag.g.gain, S.ts * .26 * V, t, .03); skSet(N.drag.bf.frequency, 850 + 600 * S.ts + 300 * Math.min(1, sp / 20), t, .05);
+  skSet(N.drag.g.gain, RL * S.ts * .26 * V, t, .03); if (N.real) { skSet(N.rS.g.gain, Math.max(S.ts, S.skid * .5) * SKSND.rv[4] * V, t, .03); skSet(N.rS.src.playbackRate, .8 + .25 * S.ts + .25 * Math.min(1, sp / 20), t, .05); } skSet(N.drag.bf.frequency, 850 + 600 * S.ts + 300 * Math.min(1, sp / 20), t, .05);
   skSet(N.grit.g.gain, S.ts * (.04 + .07 * Math.random()) * V, t, .015);   /* grit: a fresh random level each frame (the floor's texture) */
   if (N.pan && T && typeof camera !== 'undefined') { try { const e = camera.matrixWorld.elements, dx = T.x - camera.position.x, dz = T.z - camera.position.z, dy = T.y - camera.position.y, d = Math.hypot(dx, dy, dz) || 1;
       skSet(N.pan.pan, Math.max(-.8, Math.min(.8, (dx * e[0] + dy * e[1] + dz * e[2]) / d * 1.2)), t, .05); } catch (e) {} }
   S.sp = sp; }
-setInterval(() => { const S = SKSND; if (!S.n || !AC || S.ac !== AC || performance.now() - S.lastT < 300) return; const t = AC.currentTime; for (const k of ['roll', 'rum', 'hiss', 'skid', 'wall', 'drag', 'grit']) skSet(S.n[k].g.gain, 0, t, .08); S.gnd = false; }, 250); /* the watchdog fade */
+setInterval(() => { const S = SKSND; if (!S.n || !AC || S.ac !== AC || performance.now() - S.lastT < 300) return; const t = AC.currentTime; for (const k of ['roll', 'rum', 'hiss', 'skid', 'wall', 'drag', 'grit', 'rR', 'rM', 'rS']) if (S.n[k]) skSet(S.n[k].g.gain, 0, t, .08); S.gnd = false; }, 250); /* the watchdog fade */
 /* (1675, his live 1674: "select a mode ... the loading screen ... a SHHHHHH, static noise, the end of a sound on repeat, until it stops") THE LOADER HUSH. The
    persistent voices (the arms' whirr + WELD HISS -- a looped noise buffer, 05r ASND; the jet roar loop; the sword hum loop; foot-jet, slide, heartbeat, MG,
    skate roll, missile tone, bike engine, the title swarm) are steered by PER-FRAME setTargetAtTime calls; the play loader blocks the main thread, nothing ticks,
@@ -1674,7 +1688,7 @@ function sndHushLoops(tag) { if (!AC) return 0; const t = AC.currentTime; let n 
   try { if (typeof FJSND !== 'undefined' && FJSND.v) { hush(FJSND.v); FJSND.v = null; } } catch (e) {} try { if (typeof SLS !== 'undefined' && SLS.v) { hush(SLS.v); SLS.v = null; } } catch (e) {}
   try { if (typeof HURTSND !== 'undefined' && HURTSND.hb) { hush(HURTSND.hb); HURTSND.hb = null; } } catch (e) {} try { if (typeof MGSND !== 'undefined' && MGSND.v) { MGSND.v.done = true; hush(MGSND.v); MGSND.v = null; } } catch (e) {}
   try { if (typeof JSND !== 'undefined' && JSND.eng) { hush(JSND.eng); JSND.eng = null; } } catch (e) {} try { if (typeof MWARN !== 'undefined' && MWARN.loop) { hush(MWARN.loop); MWARN.loop = null; } } catch (e) {}
-  try { if (SKSND.n) { hush(SKSND.n.roll); hush(SKSND.n.rum); hush(SKSND.n.hiss); hush(SKSND.n.skid); hush(SKSND.n.wall); hush(SKSND.n.drag); hush(SKSND.n.grit); try { SKSND.n.src.stop(t + .3); } catch (e) {} SKSND.n = null; } } catch (e) {}
+  try { if (SKSND.n) { hush(SKSND.n.roll); hush(SKSND.n.rum); hush(SKSND.n.hiss); hush(SKSND.n.skid); hush(SKSND.n.wall); hush(SKSND.n.drag); hush(SKSND.n.grit); for (const k of ['rR', 'rM', 'rS']) if (SKSND.n[k]) hush(SKSND.n[k]); skStop(SKSND.n, t + .3); SKSND.n = null; } } catch (e) {}
   try { if (typeof BKE !== 'undefined' && BKE.on) { hush(BKE); BKE.on = false; BKE.g = null; } } catch (e) {} try { if (typeof TSW !== 'undefined' && TSW.snd) { hush(TSW.snd); TSW.snd = null; } } catch (e) {}
   try { if (typeof SEC !== 'undefined') for (const B of SEC.list) { if (B.humG) hush({ g: B.humG }); if (B.hum) try { B.hum.stop(t + .3); } catch (e) {} B.hum = null; B.humG = null; } } catch (e) {}
   LHUSH.n++; LHUSH.last = n; LHUSH.tag = tag; if (tag === 'mode press') LHUSH.until = performance.now() + 4000; return n; }

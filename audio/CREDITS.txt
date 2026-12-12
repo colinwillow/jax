@@ -105,3 +105,6 @@ Goal boom, build 1805 (audio/goal_boom.mp3 / .jxa: built by tools/sfx_goal.py fr
 
 Real-sample swaps (build 1808+, tools/sfx_real.py; all CC0, OpenGameArt)
 - pu_bell_1..3 (the pickup, REAL SFX PICKUP): "Bell dings/chimes" bell_ding1..3 (public domain / CC0): https://opengameart.org/content/bell-dingschimes
+- sk_roll (the skate roll loop, REAL SFX SKATE): "30 CC0 SFX loops" rolling.ogg (CC0): https://opengameart.org/content/30-cc0-sfx-loops
+- sk_rumble (the skate floor rumble loop): "Bowling ball rolling" by qubodup (CC0), 0.8-3.3 s, low-passed, loop-crossfaded: https://opengameart.org/content/bowling-ball-rolling
+- sk_scrape (the T-stop drag loop): "Scrapes" scrape-1 + scrape-2 (CC0), middles joined, low-passed: https://opengameart.org/content/scrapes

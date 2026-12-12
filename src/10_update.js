@@ -1587,7 +1587,7 @@ function enemyHide() { for (const G of golems) if (G.m && G.m.visible) G.m.visib
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); go(1); }); back.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); go(-1); });
   perfRow('AUDIO', b); perfRow('AUDIO', back); }
 // REAL SFX (1808+, 06 REAL): per group, NEW = real CC0 recordings / OLD = the synth. A tap on NEW previews the group.
-{ const PV = { pickup: () => sfxSet('powerup', .55, .98, 1.02) };
+{ const PV = { pickup: () => sfxSet('powerup', .55, .98, 1.02), skate: () => skPreview() };
   for (const g of Object.keys(REAL)) { if (!PV[g] && !(REAL.preview && REAL.preview[g])) continue; const b = document.createElement('button'), lb = () => b.textContent = 'REAL SFX ' + g.toUpperCase() + ': ' + (REAL[g] ? 'NEW (recorded)' : 'OLD (synth)'); lb();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); REAL[g] = !REAL[g]; try { localStorage.setItem('jax.real.' + g, REAL[g] ? 'NEW' : 'OLD'); } catch (er) {} lb(); audio(); try { (PV[g] || REAL.preview[g])(); } catch (er) {} }); perfRow('AUDIO', b); } }
 // GOAL SOUND (1805, 06 GOALSND): the arena goal. BOOM = a reversed-explosion build + a real CC0 explosion boom; OLD = the synth stinger. A tap previews it.

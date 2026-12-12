@@ -4,6 +4,10 @@
 # into light mono game files: trim (leading silence), cut to a length with a fade, high-pass, and LEVEL-MATCH to the file it replaces (RMS), mp3 + jxa.
 # Usage: python3 -I tools/sfx_real.py <group> <downloads dir> audio
 #   group pickup  : pu_bell_1..3 <- "Bell dings/chimes" bell_ding1..3.wav (https://opengameart.org/content/bell-dingschimes), level of pu_chime_1
+#   group skate   : LOOPS (seamless, PAD s of wrap-around padding on each side so the game loops loopStart=PAD .. PAD+len, codec delay can't click):
+#                   sk_roll   <- "30 CC0 SFX loops" loops/rolling.ogg (https://opengameart.org/content/30-cc0-sfx-loops), the wheels' roll
+#                   sk_rumble <- "Bowling ball rolling" qubodup (https://opengameart.org/content/bowling-ball-rolling), 0.8..3.3 s, the floor's rumble
+#                   sk_scrape <- "Scrapes" scrape-1 + scrape-2 middles (https://opengameart.org/content/scrapes), the T-stop drag, lowpassed (rubbery)
 import sys, os, subprocess
 import numpy as np
 FS = 44100
@@ -34,8 +38,25 @@ def shape(x, length, fade, hp=0):
     return x
 
 
-def save(x, name, ref):
-    x = x * (rms(load(os.path.join(OUT, ref + '.mp3'))) / rms(x)); pk = np.abs(x).max()
+def lp(x, fc):   # a one-pole low-pass
+    y = np.zeros_like(x); a = 1 - np.exp(-2 * np.pi * fc / FS); q = 0.0
+    for i, v in enumerate(x): q += a * (v - q); y[i] = q
+    return y
+
+
+def loopify(x, xf):   # the tail crossfaded (equal-power) over the head: a seamless loop of len(x) - xf
+    n = int(xf * FS); t = np.linspace(0, 1, n); y = x[:-n].copy(); y[:n] = y[:n] * np.sin(t * np.pi / 2) + x[-n:] * np.cos(t * np.pi / 2); return y
+
+
+PAD = .1
+
+
+def padloop(y):   # wrap-around padding: the game plays loopStart = PAD .. PAD + len(y)
+    p = int(PAD * FS); return np.concatenate([y[-p:], y, y[:p]])
+
+
+def save(x, name, ref, target=None):
+    x = x * ((target if target else rms(load(os.path.join(OUT, ref + '.mp3')))) / rms(x)); pk = np.abs(x).max()
     if pk > .97: x *= .97 / pk
     pcm = (x * 32767).astype('<i2').tobytes()
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 's16le', '-ar', str(FS), '-ac', '1', '-i', '-', '-b:a', '96k', os.path.join(OUT, name + '.mp3')], input=pcm, check=True)
@@ -44,3 +65,12 @@ def save(x, name, ref):
 
 if GROUP == 'pickup':
     for i in (1, 2, 3): save(shape(load(os.path.join(SRC, f'bell_ding{i}.wav')), 1.1, .5, hp=180), f'pu_bell_{i}', 'pu_chime_1')
+
+if GROUP == 'skate':
+    L = os.path.join(SRC, 'loops', 'rolling.ogg'); r = load(L); r = r - r.mean()
+    save(padloop(r), 'sk_roll', None, target=.12); print('  sk_roll loop', round(len(r) / FS, 4))
+    b = load(os.path.join(SRC, 'bowl', 'qubodup-bowling-roll', 'qubodup-bowling_roll-nofadeout.ogg'), .8, 2.8); b = loopify(lp(b - b.mean(), 1400), .3)
+    save(padloop(b), 'sk_rumble', None, target=.12); print('  sk_rumble loop', round(len(b) / FS, 4))
+    a = load(os.path.join(SRC, 'scr', 'scrape-1.wav'), .25, .75); c = load(os.path.join(SRC, 'scr', 'scrape-2.wav'), .3, .8); n = int(.15 * FS); t = np.linspace(0, 1, n)
+    j = np.concatenate([a[:-n], a[-n:] * np.cos(t * np.pi / 2) + c[:n] * np.sin(t * np.pi / 2), c[n:]]); j = loopify(lp(j - j.mean(), 2600), .15)
+    save(padloop(j), 'sk_scrape', None, target=.12); print('  sk_scrape loop', round(len(j) / FS, 4))
