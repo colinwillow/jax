@@ -303,17 +303,54 @@ function hbSummoned(at) { HB.sum = true; HB.dock = false; HB.foldT = 0; if (at) 
 function hbRecall() { if (!HB.sum || HB.dock) return; HB.dock = true; HB.foldT = 0; HBM.insp = null; hbSumUI(); try { sfxSet('ui', .5, .9, 1); } catch (e) {} }
 function hbSumPress() { if (selecting) return; if (typeof PK !== 'undefined' && PK.play) return; if (HB.sum) { hbRecall(); return; } if (HB.on) return;   /* (the DEV switch has him out already) */
   if (typeof pkSummon === 'function' && pkSummon()) { hbSumUI(); try { sfxSet('ui', .5, 1.1, 1.2); } catch (e) {} } }
-function hbSumUI() { const b = document.getElementById('hbsum'); if (!b) return; b.classList.toggle('on', !!HB.sum && !HB.dock); b.classList.toggle('busy', (typeof PK !== 'undefined' && PK.play) || !!HB.dock); }
-function hbTick(dt) { const X = HB.ext; if (!HB.on && !X && !HB.sum) { if (!HB.g) { if (HB.pre && model && player && !selecting) hbBuild(); return; } if (!HB.ready) { if (HB.warm > 0 && HB.warm < 4) hbWarmStep(); return; }   /* (the pre-warm, hidden) */
+function hbSumUI() { const b = document.getElementById('hbsum'); if (!b) return; const out = HBS.st === 'out' || HBS.st === 'sit' || HB.on; b.classList.toggle('on', out); b.classList.toggle('busy', hbBusy()); b.classList.toggle('sit', HBS.st === 'sit'); }
+/* (Dec 12, his: "the helper button does NOTHING when tapped") THE HELPER BUTTON, redone. (The old tap threw the summon puck -- 3 s, often out of view: it
+   read as nothing happening.) HBS: his state -- 'stowed' (no AI, no draws) / 'out' (following) / 'sit' (holding a spot) + the sequences:
+   AWAY  stow1 fly to her side + down to the ground -> stow2 FOLD (arms tuck, body tilts down, shrinks to a puck, a blink, a soft fold) -> stow3 the puck
+         zips into her (a puff) -> stowed.
+   BACK  dep1 a puck pops out of her onto the ground -> dep2 UNFOLD (grows back with a little overshoot, arms out, tilts up) -> out, he rises into follow.
+   TAP = away / back. HOLD = an icon fan round the button (slide + let go): BACKPACK (away / back), SIT TIGHT (hold here), ATTACK / PICK UP / DRIVE (greyed:
+   placeholders, a shake). Remembered out / stowed between rounds (jax.hbout). */
+const HBS = { st: (() => { try { return localStorage.getItem('jax.hbout') === '1' ? 'restore' : 'stowed'; } catch (e) { return 'stowed'; } })(), t: 0, k: 1, sitP: null, sitAfter: false,
+  T: { s1: 1.4, s2: .65, s3: .3, d1: .38, d2: .75 }, a: new THREE.Vector3(), b: new THREE.Vector3() };
+const hbBusy = () => /^(stow|dep)/.test(HBS.st);
+function hbSave(out) { try { localStorage.setItem('jax.hbout', out ? '1' : '0'); } catch (e) {} }
+function hbSide(out, y) { const P = player; _hbW.subVectors(camera.position, P.pos).setY(0); const d = _hbW.length() || 1; _hbW.multiplyScalar(1 / d); const sd = HB.side || 1;   /* beside her, the camera side a little */
+  return out.set(P.pos.x + _hbW.z * 1.05 * sd + _hbW.x * .35, y, P.pos.z - _hbW.x * 1.05 * sd + _hbW.z * .35); }
+function hbStow() { if (hbBusy() || HBS.st === 'stowed' || !HB.g) return; HBS.st = 'stow1'; HBS.t = 0; HBS.sitP = null; HBS.sitAfter = false; HBM.insp = null; if (typeof HBH !== 'undefined') HBH.active = null; HB.dock = false; HB.foldT = 0;
+  try { sfxSet('ui', .45, .85, .9); } catch (e) {} hbSumUI(); }
+function hbDeploy(sit) { if (hbBusy() || HBS.st !== 'stowed' || !HB.ready || !player) return; HBS.sitAfter = !!sit; HB.sum = true; HB.dock = false; HB.foldT = 0; HB.vel = new THREE.Vector3(); HBS.st = 'dep1'; HBS.t = 0; HBS.k = .2;
+  HBS.a.set(player.pos.x, player.pos.y + 1.1, player.pos.z); HB.home = HBS.a.clone(); hbSide(HBS.b, 0); HBS.b.y = groundUnder(HBS.b.x, HBS.b.z, player.pos.y + 2) + .14; HB.yaw = player.yaw; hbSave(true);
+  try { sfxSet('ui', .5, 1.15, 1.25); } catch (e) {} hbSumUI(); }
+function hbTap() { if (HB.on) return; /* (the DEV switch has him out) */ if (hbBusy()) return; if (HBS.st === 'stowed') hbDeploy(false); else hbStow(); }
+function hbSitTight() { if (hbBusy()) return; if (HBS.st === 'stowed') { hbDeploy(true); return; } if (HBS.st === 'sit') { HBS.st = 'out'; HBS.sitP = null; } else { HBS.st = 'sit'; HBS.sitP = HB.home.clone(); } hbMood('happy', 3, 1, true); hbSumUI(); }
+const _ease = u => u * u * (3 - 2 * u);
+/* the sequences: true while one owns his place (no follow) */
+function hbSeqTick(dt) { const P = player, T = HBS.T; HBS.t += dt;
+  if (HBS.st === 'stow1') { hbSide(HBS.b, 0); HBS.b.y = groundUnder(HBS.b.x, HBS.b.z, P.pos.y + 2) + .3; HB.home.lerp(HBS.b, 1 - Math.exp(-7 * dt)); HB.yaw = damp(HB.yaw, P.yaw, 5, dt);
+    if (HB.home.distanceTo(HBS.b) < .2 || HBS.t > T.s1) { HBS.st = 'stow2'; HBS.t = 0; HBS.a.copy(HB.home); try { sfxSet('clang', .25, 1.6, 1.8); } catch (e) {} } return true; }
+  if (HBS.st === 'stow2') { const u = Math.min(1, HBS.t / T.s2), e = _ease(u); HB.home.y = HBS.a.y - .16 * e; HBS.k = 1 - .8 * e; HBM.tilt.x = .55 * e; HBM.spin.set(0, 0, 0); HB.flick = u > .5 && Math.sin(HBS.t * 34) > 0 ? 1.6 : 0;
+    if (u >= 1) { HBS.st = 'stow3'; HBS.t = 0; HBS.a.copy(HB.home); try { sfxSet('ui', .4, .7, .75); } catch (e) {} } return true; }
+  if (HBS.st === 'stow3') { const u = Math.min(1, HBS.t / T.s3), e = u * u; HB.home.lerpVectors(HBS.a, _hbT.set(P.pos.x, P.pos.y + 1.05, P.pos.z), e); HB.home.y += Math.sin(u * Math.PI) * .25; HBS.k = .2 * (1 - e * .9); HB.flick = 0;
+    if (u >= 1) { const c = new THREE.Vector3(P.pos.x, P.pos.y + 1.05, P.pos.z); for (let q = 0; q < 10; q++) { try { spark(c, _hbA.set(rand(-2, 2), rand(0, 2.5), rand(-2, 2)), rand(.1, .22), rand(.2, .4), q, [.5, 1.6, 2], { drag: 3 }); } catch (er) {} }
+      HB.sum = false; HBS.st = 'stowed'; HBS.k = 1; HBM.tilt.set(0, 0, 0); HB.home = null; HB.vel = null; HB.g.visible = false; HB.pool.visible = false; HB.lit.visible = false; hbSave(false); hbSumUI(); try { sfxSet('ui', .35, 1.4, 1.5); } catch (e) {} }
+    return true; }
+  if (HBS.st === 'dep1') { const u = Math.min(1, HBS.t / T.d1); HB.home.lerpVectors(HBS.a, HBS.b, u); HB.home.y += Math.sin(u * Math.PI) * .55; HBS.k = .2; HBM.tilt.x = .55; HB.flick = Math.sin(HBS.t * 34) > 0 ? 1.6 : 0;
+    if (u >= 1) { HBS.st = 'dep2'; HBS.t = 0; HBS.a.copy(HB.home); try { sfxSet('clang', .25, 1.3, 1.45); } catch (e) {} } return true; }
+  if (HBS.st === 'dep2') { const u = Math.min(1, HBS.t / T.d2), c1 = 1.5, e = 1 + (c1 + 1) * Math.pow(u - 1, 3) + c1 * Math.pow(u - 1, 2); HBS.k = .2 + .8 * e; HBM.tilt.x = .55 * (1 - _ease(u)); HB.home.y = HBS.a.y + .5 * _ease(u); HB.flick = 0;
+    if (u >= 1) { HBS.k = 1; HBM.tilt.set(0, 0, 0); HBS.st = HBS.sitAfter ? 'sit' : 'out'; if (HBS.sitAfter) HBS.sitP = HB.home.clone(); HBS.sitAfter = false; HB.vel = new THREE.Vector3(); hbMood('happy', 3, 1.4, true); hbSumUI(); } return true; }
+  return false; }
+function hbTick(dt) { const X = HB.ext; if (HBS.st === 'restore' && HB.ready && player && !selecting) { HBS.st = 'stowed'; hbDeploy(false); }   /* (remembered: out last round) */
+  if (!HB.on && !X && !HB.sum) { if (!HB.g) { if (HB.pre && model && player && !selecting) hbBuild(); return; } if (!HB.ready) { if (HB.warm > 0 && HB.warm < 4) hbWarmStep(); return; }   /* (the pre-warm, hidden) */
     HB.g.visible = false; if (HB.pool) { HB.pool.visible = false; HB.lit.visible = false; } return; } if (selecting) return;
   if (!HB.g) { if (model && player) hbBuild(); return; } if (!HB.ready) { if (HB.warm > 0 && HB.warm < 4) hbWarmStep(); return; }
-  const t = (HB.t += dt); if (X) { HB.home = X.home; HB.yaw = X.yaw ?? HB.yaw; } else if (HB.follow) hbFollow(dt); else if (!HB.home) hbPlace(); if (!HB.home) return;
+  const t = (HB.t += dt); if (X) { HB.home = X.home; HB.yaw = X.yaw ?? HB.yaw; } else if (hbBusy() && hbSeqTick(dt)) {} else if (HBS.st === 'sit' && HBS.sitP) { HB.home.lerp(HBS.sitP, 1 - Math.exp(-4 * dt)); HB.yaw = damp(HB.yaw, Math.atan2(player.pos.x - HB.home.x, player.pos.z - HB.home.z), 3, dt); } else if (HB.follow) hbFollow(dt); else if (!HB.home) hbPlace(); if (!HB.home) return;
   const vis = X ? X.vis !== false : true; HB.g.visible = vis; HB.pool.visible = vis; HB.lit.visible = vis && HB.light; if (!vis) return;
   // (pass 3) the mood (her / the world, 4 x a second), the dazed timer, the knock's tumble (a damped spring back upright on his thruster), the gestures
   if (HB.dock) { const d = HB.home.distanceTo(_hbA.set(player.pos.x, player.pos.y + 1.25, player.pos.z)); if (d < .9 || HB.foldT > 0) HB.foldT += dt / .42; HB.face = 'happy';
     if (HB.foldT >= 1) { HB.sum = false; HB.dock = false; HB.foldT = 0; HB.home = null; HB.vel = null; HB.g.visible = false; HB.pool.visible = false; HB.lit.visible = false; try { sfxSet('clang', .45, 1.2, 1.35); } catch (e) {} hbSumUI(); return; } }
-  { const f = HB.foldT, e = f * f * (3 - 2 * f); HB.g.scale.setScalar(HB.scale * (1 - .92 * e)); } if (!X) hbHintTick(dt); if (HBPB.cone) hbPBTick(dt); if (!X && (HBM.stT -= dt) <= 0) { HBM.stT = .25; hbState(dt); } if (HBM.dazedT > 0) HBM.dazedT -= dt;
-  if (!HBM.init) { HBM.init = true; hbGestureTargets(HB.face, t, HBM.gx); } if (HB.dock) HB.face = 'scared'; hbGestureStep(dt); const GX = HBM.gx;   /* (the fold: the cower pose = arms + claws pulled in) */
+  { const f = HB.foldT, e = f * f * (3 - 2 * f); HB.g.scale.setScalar(HB.scale * (1 - .92 * e) * HBS.k); } if (!X) hbHintTick(dt); if (HBPB.cone) hbPBTick(dt); if (!X && (HBM.stT -= dt) <= 0) { HBM.stT = .25; hbState(dt); } if (HBM.dazedT > 0) HBM.dazedT -= dt;
+  if (!HBM.init) { HBM.init = true; hbGestureTargets(HB.face, t, HBM.gx); } if (HB.dock || HBS.st === 'stow2' || HBS.st === 'stow3' || HBS.st === 'dep1' || (HBS.st === 'dep2' && HBS.t < HBS.T.d2 * .45)) HB.face = 'scared'; hbGestureStep(dt);   /* (the fold: arms + claws tucked in) */ const GX = HBM.gx;   /* (the fold: the cower pose = arms + claws pulled in) */
   { const S = HBM.spin, T = HBM.tilt; S.x += (-38 * T.x - 5 * S.x) * Math.min(dt, .05); S.z += (-38 * T.z - 5 * S.z) * Math.min(dt, .05); T.x += S.x * dt; T.z += S.z * dt; HB.yaw += S.y * dt; S.y *= Math.exp(-2 * dt); }
   // the hover: a bob + a lazy sway, facing its yaw
   const bob = Math.sin(t * 1.6) * .07, B = HB.bones; HB.g.position.set(HB.home.x, HB.home.y + bob + (X ? X.dy || 0 : 0) + GX[14], HB.home.z); HB.g.rotation.set(Math.sin(t * .9 + 1) * .04 + HBM.tilt.x, HB.yaw + Math.sin(t * .37) * .12, Math.sin(t * .7) * .05 + HBM.tilt.z);
@@ -352,7 +389,40 @@ function hbTick(dt) { const X = HB.ext; if (!HB.on && !X && !HB.sum) { if (!HB.g
   const st = document.createElement('style'); st.textContent = '#hbsum svg { width: 24px; height: 24px; fill: rgba(255,255,255,.6); } #hbsum.on { background: rgba(54,244,255,.28) !important; border-color: rgba(54,244,255,.8) !important; color: #bff; } #hbsum.on svg { fill: #bff; } #hbsum.busy { opacity: .45 !important; } body.selecting #hbsum { display: none !important; }'
     + ' body.lhud #hbsum { width: 50px !important; height: 50px !important; border-radius: 25px !important; border: 1px solid rgba(255,255,255,.3) !important; } body.pezland #hbsum { width: 40px !important; height: 34px !important; border-radius: 17px !important; } body.pezland #hbsum svg { width: 20px; height: 20px; }';
   document.head.appendChild(st); document.body.appendChild(b);
-  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { audio(); } catch (er) {} hbSumPress(); });
+  /* TAP (released before HM.hold s, not slid off) = away / back; HOLD = the icon fan (05g's pistol-type fan: a fill ring, chips round it toward the
+     screen centre, slide onto one + let go; let go on nothing = cancel) */
+  const HM = { hold: .4, move: 16, p: null, open: false, sel: null, chips: [] };
+  const IC = { pack: '<path d="M8 6V4.5a4 4 0 0 1 8 0V6"/><rect x="5" y="6" width="14" height="15" rx="3"/><rect x="8" y="12" width="8" height="5" rx="1.2" fill="#0b1220"/>',
+    sit: '<path d="M12 2a6 6 0 0 1 6 6c0 4.6-6 12-6 12S6 12.6 6 8a6 6 0 0 1 6-6z"/><circle cx="12" cy="8" r="2.3" fill="#0b1220"/><rect x="5" y="21" width="14" height="1.8" rx=".9"/>',
+    attack: '<circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.2"/><path d="M12 1.5v5M12 17.5v5M1.5 12h5M17.5 12h5" stroke="currentColor" stroke-width="2"/>',
+    pick: '<path d="M7 3v8l-3 4v5h5v-4l3-3 3 3v4h5v-5l-3-4V3h-3v7h-4V3z"/>',
+    drive: '<rect x="2.5" y="8" width="19" height="10" rx="5"/><circle cx="7.5" cy="13" r="1.6" fill="#0b1220"/><circle cx="16.5" cy="11.3" r="1.2" fill="#0b1220"/><circle cx="18.6" cy="13.6" r="1.2" fill="#0b1220"/>' };
+  const KINDS = [['pack', 1], ['sit', 1], ['attack', 0], ['pick', 0], ['drive', 0]];
+  const ring = document.createElement('div'); ring.style.cssText = 'position:fixed;z-index:40;pointer-events:none;display:none;width:60px;height:60px';
+  ring.innerHTML = '<svg width="60" height="60" viewBox="0 0 60 60"><circle cx="30" cy="30" r="26" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="4"/><circle class="f" cx="30" cy="30" r="26" fill="none" stroke="#36f4ff" stroke-width="4" stroke-linecap="round" stroke-dasharray="163.4" stroke-dashoffset="163.4" transform="rotate(-90 30 30)"/></svg>';
+  document.body.appendChild(ring); const rf = ring.querySelector('.f');
+  const menu = document.createElement('div'); menu.id = 'hbmenu'; menu.style.cssText = 'position:fixed;inset:0;z-index:41;pointer-events:none;display:none'; document.body.appendChild(menu);
+  for (const [k, live] of KINDS) { const c = document.createElement('div'); c.dataset.k = k; c.dataset.live = live;
+    c.style.cssText = 'position:absolute;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;display:flex;align-items:center;justify-content:center;transition:transform .08s;'
+      + (live ? 'background:rgba(10,14,22,.92);border:2px solid #36f4ff;color:#bff;' : 'background:rgba(20,20,26,.8);border:2px solid rgba(255,255,255,.22);color:rgba(255,255,255,.3);');
+    c.innerHTML = '<svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor">' + IC[k] + '</svg>'; menu.appendChild(c); HM.chips.push(c); }
+  const close = () => { HM.p = null; HM.open = false; HM.sel = null; ring.style.display = 'none'; menu.style.display = 'none'; };
+  function openMenu() { HM.open = true; ring.style.display = 'none'; const r = b.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, a0 = Math.atan2(innerHeight / 2 - cy, innerWidth / 2 - cx), R = 104, n = HM.chips.length;
+    HM.chips.forEach((c, i) => { const a = a0 + (i - (n - 1) / 2) * .62; let x = cx + Math.cos(a) * R, y = cy + Math.sin(a) * R; x = Math.min(innerWidth - 32, Math.max(32, x)); y = Math.min(innerHeight - 32, Math.max(32, y));
+      c.style.left = x + 'px'; c.style.top = y + 'px'; const on = (c.dataset.k === 'sit' && HBS.st === 'sit') || (c.dataset.k === 'pack' && HBS.st === 'stowed'); c.style.transform = 'scale(1)'; c.style.boxShadow = on ? '0 0 0 3px rgba(54,244,255,.35)' : 'none'; });
+    menu.style.display = ''; try { sfxSet('ui', .6, 1.3, 1.4); } catch (e) {} try { haptic(12); } catch (e) {} }
+  function hover(x, y) { let best = null, bd = 42 * 42; for (const c of HM.chips) { const dx = parseFloat(c.style.left) - x, dy = parseFloat(c.style.top) - y, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = c; } }
+    if (best !== HM.sel) { if (HM.sel) HM.sel.style.transform = 'scale(1)'; HM.sel = best; if (best) { best.style.transform = 'scale(1.22)'; try { sfxSet('ui', .45, 1.1, 1.2); } catch (e) {} } } }
+  function pick(c) { const k = c.dataset.k; if (c.dataset.live !== '1') { c.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(-4px)' }, { transform: 'translateX(0)' }], { duration: 260 }); try { sfxSet('ui', .4, .6, .65); } catch (e) {} return false; }
+    if (k === 'pack') hbTap(); else if (k === 'sit') hbSitTight(); return true; }
+  HB.menu = { open: () => { HM.p = { id: -1, x: 0, y: 0, t0: 0 }; openMenu(); }, pick: k => { const c = HM.chips.find(c => c.dataset.k === k); const r = c ? pick(c) : false; close(); return r; }, close, chips: HM.chips };
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { audio(); } catch (er) {} HM.p = { id: e.pointerId, x: e.clientX, y: e.clientY, t0: performance.now() }; HM.open = false;
+    const r = b.getBoundingClientRect(); ring.style.left = (r.left + r.width / 2 - 30) + 'px'; ring.style.top = (r.top + r.height / 2 - 30) + 'px'; rf.setAttribute('stroke-dashoffset', '163.4'); ring.style.display = '';
+    const tick = () => { const P = HM.p; if (!P || HM.open) return; const u = (performance.now() - P.t0) / 1000 / HM.hold; rf.setAttribute('stroke-dashoffset', (163.4 * (1 - Math.min(1, u))).toFixed(1)); if (u >= 1) openMenu(); else requestAnimationFrame(tick); };
+    requestAnimationFrame(tick); });
+  addEventListener('pointermove', e => { const P = HM.p; if (!P || e.pointerId !== P.id) return; if (HM.open) { hover(e.clientX, e.clientY); return; } if (Math.hypot(e.clientX - P.x, e.clientY - P.y) > HM.move) close(); }, true);
+  const up = e => { const P = HM.p; if (!P || e.pointerId !== P.id) return; if (HM.open) { e.preventDefault(); hover(e.clientX, e.clientY); const s = HM.sel; close(); if (s) pick(s); else try { sfxSet('ui', .4, .8, .85); } catch (er) {} } else { close(); hbTap(); } };
+  addEventListener('pointerup', up, true); addEventListener('pointercancel', e => { if (HM.p && e.pointerId === HM.p.id) close(); }, true);
   for (const ev of ['touchstart', 'touchmove', 'touchend']) b.addEventListener(ev, e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
   setTimeout(() => { if (typeof PEZ !== 'undefined' && PEZ.add) PEZ.add('hbsum', () => typeof selecting === 'undefined' || !selecting); }, 0); }
 // ---- perf + debug
@@ -364,4 +434,4 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const row = (lbl, 
   row('ROBOT HINTS', () => HBH.on ? 'ON (x-ray: hidden caches near her)' : 'OFF', () => { HBH.on = !HBH.on; try { localStorage.setItem('jax.hbhint', HBH.on ? '1' : '0'); } catch (e) {} if (!HBH.on) HBH.active = null; });
   if (typeof perfStep === 'function') perfStep('ROBOT GLOW GAIN (x his keys: match hers)', () => HB.glowGain, v => { HB.glowGain = v; try { localStorage.setItem('jax.hbglow', v); } catch (e) {} }, .1, .5, 5, v => 'x' + (+v).toFixed(1));
   if (typeof perfStep === 'function') perfStep('HELPER ROBOT SCALE', () => HB.scale, v => { HB.scale = v; try { localStorage.setItem('jax.hbscale', v); } catch (e) {} }, .02, .5, 1.3, v => (+v).toFixed(2) + 'x'); }, 0);
-setTimeout(() => { if (window.JAX) window.JAX.hb = { HB, face: f => { HB.face = f; hbFaceStrip(HB.t); }, faces: HB_FACES, light: on => { HB.light = !!on; hbLight(); }, place: () => hbPlace(), look: (y, p) => { HB.look.ty = y; HB.look.tp = p; HB.look.t = 99; }, follow: on => { HB.follow = !!on; if (!on) HB.home = null; }, summon: () => hbSumPress(), HBH, hint: (k = 'xray', p) => { HBH.active = { kind: k, p: p || HB.home.clone(), o: { parent: 1 }, t: 6 }; hbMood('hint_' + k, 7, 6, true); }, HBM, mood: (f, p = 5, h = 3) => hbMood(f, p, h), hit: (k = 1) => hbHit(new THREE.Vector3(1, 0, 0), k, HB.g.position.clone().setY(HB.g.position.y + .5)) }; }, 0);
+setTimeout(() => { if (window.JAX) window.JAX.hb = { HB, face: f => { HB.face = f; hbFaceStrip(HB.t); }, faces: HB_FACES, light: on => { HB.light = !!on; hbLight(); }, place: () => hbPlace(), look: (y, p) => { HB.look.ty = y; HB.look.tp = p; HB.look.t = 99; }, follow: on => { HB.follow = !!on; if (!on) HB.home = null; }, summon: () => hbSumPress(), tap: () => hbTap(), sit: () => hbSitTight(), HBS, HBH, hint: (k = 'xray', p) => { HBH.active = { kind: k, p: p || HB.home.clone(), o: { parent: 1 }, t: 6 }; hbMood('hint_' + k, 7, 6, true); }, HBM, mood: (f, p = 5, h = 3) => hbMood(f, p, h), hit: (k = 1) => hbHit(new THREE.Vector3(1, 0, 0), k, HB.g.position.clone().setY(HB.g.position.y + .5)) }; }, 0);
