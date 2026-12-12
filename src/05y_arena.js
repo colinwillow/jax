@@ -76,6 +76,18 @@ var ARNSTAD = { on: (() => { try { return localStorage.getItem('jax.arnlook') !=
      faint cyan / white light, the glass skin behind it, the stadium beyond. LOOK ONLY: the collision is untouched. SOLID = the 1695 frame (y0 11, solid top). */
   glass: (() => { try { return localStorage.getItem('jax.arnwalls') !== 'SOLID'; } catch (e) { return true; } })(), lip: 1.8, band: 1.6, hex: 2.4 };
 if (ARNSTAD.on && ARNSTAD.glass) ARNSTAD.y0 = ARN.rc + ARNSTAD.lip;
+/* (Colin: "switch the hexagonal mesh to a SQUARE grid, like the ground's warp effect ... only dynamic where it gets hit with the ball or a bullet or an explosion")
+   ARENA WALL GRID: SQUARE (default) / HEX (perf LOOK, jax.arngrid, a reload). SQUARE = the glass lattice as square cells (ARNSTAD.sq m) in the floor grid's line
+   style; at rest a pure shader pattern, no CPU. An impact near the walls / ceiling (the ball's bounce, a bullet, a blast) takes one of ARNRIP.n slots: a dent
+   + a ring running out from the point that bends the lines and lights them cyan -> magenta (the ROBITS ramp), gone in ~ARNRIP.life s. Uniforms only, no sim. */
+ARNSTAD.grid = (() => { try { return localStorage.getItem('jax.arngrid') === 'HEX' ? 'HEX' : 'SQUARE'; } catch (e) { return 'SQUARE'; } })(); ARNSTAD.sq = 2;
+const ARNRIP = { n: 8, life: 1.1, i: 0, live: 0, uRp: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -999, 0, 9)) }, uRk: { value: new Array(8).fill(0) }, uRn: { value: 0 } };
+function arnRipOn() { return !!(ARN && ARN.on && ARNSTAD.on && ARNSTAD.glass && ARNSTAD.grid === 'SQUARE'); }
+function arnRip(x, y, z, k = 1) { if (!arnRipOn() || !(k > 0)) return; if (y < ARNSTAD.y0 - 3 || arnSDF(x, y, z) < -3.5) return;   /* only near the lattice (the walls above the lip, the ceiling) */
+  let j = -1; for (let i = 0; i < ARNRIP.n; i++) if (ARNRIP.uRk.value[i] <= 0) { j = i; break; } if (j < 0) { j = ARNRIP.i; ARNRIP.i = (ARNRIP.i + 1) % ARNRIP.n; }   /* a free slot, else the oldest round-robin */
+  ARNRIP.uRp.value[j].set(x, y, z, 0); ARNRIP.uRk.value[j] = Math.min(2, k); ARNRIP.uRn.value = 1; ARNRIP.live = 1; }
+function arnRipTick(d) { if (!ARNRIP.live) return; let n = 0; for (let i = 0; i < ARNRIP.n; i++) { if (ARNRIP.uRk.value[i] <= 0) continue; const R = ARNRIP.uRp.value[i]; R.w += d; if (R.w > ARNRIP.life) ARNRIP.uRk.value[i] = 0; else n++; }
+  ARNRIP.uRn.value = n ? 1 : 0; if (!n) ARNRIP.live = 0; }
 const ARNFADE = { on: (() => { try { return localStorage.getItem('jax.arnfade') !== '0'; } catch (e) { return true; } })(), r: 2.4 };
 function arnFadeInject(sh) { sh.uniforms.uFdY = ARNU.uFdY; sh.uniforms.uFdA = ARNU.uFdA; sh.uniforms.uFdB = ARNU.uFdB; sh.uniforms.uFdOn = ARNU.uFdOn; sh.uniforms.uFdR = ARNU.uFdR; sh.uniforms.uFdL = ARNU.uFdL;
   sh.vertexShader = 'varying vec3 vFdW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  { vec4 fw = vec4(transformed, 1.);\n#ifdef USE_INSTANCING\n  fw = instanceMatrix * fw;\n#endif\n  vFdW = (modelMatrix * fw).xyz; }');
@@ -87,9 +99,26 @@ function arnPatch(m) { m.onBeforeCompile = sh => { sh.uniforms.uFl = ARNU.uFl; a
 // a tan COPING band where the quarter pipe meets the sheer wall (the skate lip), a hazard-dark kick band at its foot. From the swept UVs (aU: along, up)
 function arnBowlPatch(m, arc) { m.onBeforeCompile = sh => { sh.uniforms.uFl = ARNU.uFl; arnFadeInject(sh);
     sh.vertexShader = 'attribute vec2 aU;\nvarying vec2 vU;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vU = aU;');
-    sh.fragmentShader = 'uniform float uFl;\nvarying vec2 vU;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-      float arnLatE = 0., arnRimE = 0.;
-      ${ARNSTAD.on && ARNSTAD.glass ? `{ /* GLASS: a hex lattice above the lip + above the top band, rim lines at both */
+    sh.uniforms.uRp = ARNRIP.uRp; sh.uniforms.uRk = ARNRIP.uRk; sh.uniforms.uRn = ARNRIP.uRn;
+    sh.fragmentShader = 'uniform float uFl;\nuniform vec4 uRp[8]; uniform float uRk[8]; uniform float uRn;\nvarying vec2 vU;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      float arnLatE = 0., arnRimE = 0., arnRipE = 0.;
+      ${ARNSTAD.on && ARNSTAD.glass && ARNSTAD.grid === 'SQUARE' ? `{ /* GLASS: a SQUARE grid above the lip + above the top band, rim lines at both */
+        const float arnC = ${ARNSTAD.sq.toFixed(2)}; float yA = ${ARNSTAD.y0.toFixed(2)}, yB = ${(ARN.H - ARN.rc).toFixed(2)}, yC = ${(ARN.H - ARN.rc + ARNSTAD.band).toFixed(2)};
+        arnRimE = (1. - smoothstep(.05, .11, abs(vFdW.y - yA))) + (1. - smoothstep(.05, .11, abs(vFdW.y - yC))) * .8 + (1. - smoothstep(.03, .07, abs(vFdW.y - yB))) * .35;
+        bool lz = (vFdW.y > yA && vFdW.y < yB) || vFdW.y > yC;
+        vec2 arnRd = vec2(0.); float arnRg = 0.;
+        if (uRn > .5) { /* impact ripples (uniform branch: none live = none of this): each bends the cells round its point -- the world offset taken into the surface's uv by the screen derivatives -- lattice pixels only */
+          vec3 dWx = dFdx(vFdW), dWy = dFdy(vFdW); vec2 dUx = dFdx(vU) / arnC, dUy = dFdy(vU) / arnC; float a11 = dot(dWx, dWx), a12 = dot(dWx, dWy), a22 = dot(dWy, dWy), dt = a11 * a22 - a12 * a12;
+          if (lz && arnRimE < .35 && abs(dt) > 1e-12) for (int i = 0; i < 8; i++) { float k = uRk[i]; if (k <= 0.) continue; vec4 R = uRp[i]; vec3 rv = R.xyz - vFdW; float r2 = dot(rv, rv); if (r2 > 144.) continue; float r = sqrt(r2);
+            float ag = R.w, env = k * (1. - smoothstep(.3, 1.1, ag)), fr = 1. + ag * 10., ring = exp(-pow((r - fr) / 1.8, 2.)), dent = exp(-r2 / (3. + 2. * k)) * exp(-ag * 4.);
+            float disp = (dent * .38 - ring * .2) * env;   /* the lines sucked in at the point, a soft ring pushing them out as it runs */
+            float b1 = dot(rv, dWx), b2 = dot(rv, dWy); vec2 du = ((a22 * b1 - a12 * b2) * dUx + (a11 * b2 - a12 * b1) * dUy) / dt; float L = length(du); if (L > 1e-5) arnRd -= du / L * disp;
+            arnRg += (ring * .9 + dent) * env; } }
+        if (lz && arnRimE < .35) { vec2 p = vU / arnC + arnRd; vec2 g = .5 - abs(fract(p) - .5); float gl = min(arnRg, 1.5); vec2 w = min(fwidth(p) * 1.1, vec2(.08)) + .01 + gl * .015;   /* per axis: a bent line keeps its width */
+          float ln = max(1. - smoothstep(.0, w.x, g.x), 1. - smoothstep(.0, w.y, g.y));   /* the cell edges */
+          if (ln < .5) discard; diffuseColor.rgb = mix(vec3(.72, .88, 1.), vec3(1., .45, .95), min(gl, 1.)); arnLatE = .5 * (1. - min(gl, 1.) * .6); arnRipE = gl * 1.6; }
+        else if (lz) diffuseColor.rgb = vec3(.8, .95, 1.); }` : ''}
+      ${ARNSTAD.on && ARNSTAD.glass && ARNSTAD.grid !== 'SQUARE' ? `{ /* GLASS: a hex lattice above the lip + above the top band, rim lines at both */
         float yA = ${ARNSTAD.y0.toFixed(2)}, yB = ${(ARN.H - ARN.rc).toFixed(2)}, yC = ${(ARN.H - ARN.rc + ARNSTAD.band).toFixed(2)};
         arnRimE = (1. - smoothstep(.05, .11, abs(vFdW.y - yA))) + (1. - smoothstep(.05, .11, abs(vFdW.y - yC))) * .8 + (1. - smoothstep(.03, .07, abs(vFdW.y - yB))) * .35;
         bool lz = (vFdW.y > yA && vFdW.y < yB) || vFdW.y > yC;
@@ -108,8 +137,8 @@ function arnBowlPatch(m, arc) { m.onBeforeCompile = sh => { sh.uniforms.uFl = AR
         diffuseColor.rgb *= (.9 + h * .2) * (1. - seam * .62) * (1. + lip * .35);
         float cope = smoothstep(ar - .55, ar - .45, vU.y) * (1. - smoothstep(ar + .05, ar + .15, vU.y)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.62, .4, .24), cope * .85);
         float kick = 1. - smoothstep(.0, .06, abs(vU.y - .5) - .12); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.06, .055, .075), kick * .8); }`)
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n  totalEmissiveRadiance += diffuseColor.rgb * uFl * vec3(.62, .6, .78) + vec3(.45, .85, 1.) * arnLatE + vec3(.75, 1., 1.1) * min(arnRimE, 1.) * 2.4;'); };
-  m.customProgramCacheKey = () => 'arena-bowl' + (ARNSTAD.on ? (ARNSTAD.glass ? 'G' : 'L') : ''); return m; }
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n  totalEmissiveRadiance += diffuseColor.rgb * uFl * vec3(.62, .6, .78) + vec3(.45, .85, 1.) * arnLatE + vec3(1., .35, .9) * arnRipE + vec3(.75, 1., 1.1) * min(arnRimE, 1.) * 2.4;'); };
+  m.customProgramCacheKey = () => 'arena-bowl' + (ARNSTAD.on ? (ARNSTAD.glass ? (ARNSTAD.grid === 'SQUARE' ? 'Q' : 'G') : 'L') : ''); return m; }
 const _bArM = new THREE.Matrix4(), _bArQ = new THREE.Quaternion(), _bArE = new THREE.Euler(), _bArP = new THREE.Vector3(), _bArS = new THREE.Vector3(), _bArC = new THREE.Color();
 function arnInst(geo, mat, L) { const m = new THREE.InstancedMesh(geo, mat, L.length);
   L.forEach(([x, y, z, rx, ry, rz, sx, sy, sz, col], i) => { _bArE.set(rx, ry, rz); m.setMatrixAt(i, _bArM.compose(_bArP.set(x, y, z), _bArQ.setFromEuler(_bArE), _bArS.set(sx, sy, sz))); m.setColorAt(i, _bArC.setHex(col)); });
@@ -371,6 +400,7 @@ function arnTick(dt) { if (!ARN || !ARN.on || selecting || !model) return; try {
   v.y -= ARN.grav * h; v.multiplyScalar(Math.pow(ARN.drag, h)); b.addScaledVector(v, h);
   for (let it = 0; it < 2; it++) { const s = arnSDF(b.x, b.y, b.z); if (s <= -R) break; const n = arnGrad(b.x, b.y, b.z); b.addScaledVector(n, -(s + R));
     const vn = v.dot(n); if (vn > 0) { v.addScaledVector(n, -(1 + ARN.rest) * vn); const vt = v.clone().addScaledVector(n, -v.dot(n)); v.addScaledVector(vt, ARN.grip - 1);
+      if (vn > 3 && arnRipOn()) arnRip(b.x + n.x * R, b.y + n.y * R, b.z + n.z * R, Math.min(2, vn / 12));   /* SQUARE GRID: the ball's dent where it struck the wall */
       { if (typeof sfxBall === 'function' && BALLSND.on) { try { sfxBall('bounce', vn, b); } catch (e) {} } else if (vn > 5) { try { sfxSet('stone', Math.min(.4, vn * .03), .7, .85); } catch (e) {} } if (vn > 9) shake = Math.max(shake, Math.min(.12, vn * .006)); } } }
   if (arnSDF(b.x, b.y, b.z) > -R - .08) { const n = arnGrad(b.x, b.y, b.z), vn = v.dot(n), fr = Math.pow(ARN.fric, h); v.set((v.x - n.x * vn) * fr + n.x * vn, (v.y - n.y * vn) * fr + n.y * vn, (v.z - n.z * vn) * fr + n.z * vn); }
   }
@@ -390,7 +420,7 @@ function arnTick(dt) { if (!ARN || !ARN.on || selecting || !model) return; try {
 function arnLook(d) { const m = ARN.ball; if (!m) return; const v = ARN.vel, sp = Math.hypot(v.x, v.z);
   if (sp > .05 && ARN.goalT <= 0) { _bArS.set(v.z, 0, -v.x).normalize(); _bArQ.setFromAxisAngle(_bArS, sp * d / ARN.R); m.quaternion.premultiply(_bArQ); }   /* it ROLLS */
   m.position.copy(ARN.pos); m.scale.setScalar(ARN.R / ARN.R0); ARN.flash = Math.max(0, ARN.flash - d * 2.5); m.material.uniforms.uF.value = ARN.flash; m.material.uniforms.uT.value += d;
-  if (ARN.dome) { ARN.dome.material.uniforms.uT.value += d; ARN.dome.material.uniforms.uB.value.copy(ARN.pos); } ARNSTAD.uT.value += d; }
+  if (ARN.dome) { ARN.dome.material.uniforms.uT.value += d; ARN.dome.material.uniforms.uB.value.copy(ARN.pos); } ARNSTAD.uT.value += d; arnRipTick(d); }
 // ---- GOALS ARE DATA ROWS: { id, shape: 'ground' | 'ring', x, y, z (the goal LINE / ring centre, relative to ARN.c), fx, fz (the facing: the way the ball travels to
 //   score), w (ground: half width), h (ground: height), r (ring: radius), side (the team it scores for) }. The scoring test reads only the row, so a ring/hoop
 //   in the air later is a new row (+ its look), not a rewrite. Only the two GROUND goals are built (the stadium geometry around them is arnBuild's).
@@ -869,5 +899,8 @@ function arnStadium(G) { const c = ARN.c, ax = ARN.ax, az = ARN.az, r = ARN.rc, 
     hull.setAttribute('aO', new THREE.InstancedBufferAttribute(ao, 4)); add(im, hull.attributes.position.count / 3 * n); } }
 setTimeout(() => { if (typeof perfRow !== 'function') return; const w = document.createElement('button'); w.textContent = 'ARENA WALLS: ' + (ARNSTAD.glass ? 'GLASS (ramp + lip opaque, hex lattice above, reload)' : 'SOLID (the 1695 walls, reload)');
   w.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ARNSTAD.glass = !ARNSTAD.glass; try { localStorage.setItem('jax.arnwalls', ARNSTAD.glass ? 'GLASS' : 'SOLID'); } catch (er) {} w.textContent = 'ARENA WALLS: ' + (ARNSTAD.glass ? 'GLASS -- reload' : 'SOLID -- reload'); }); perfRow('LOOK', w); }, 0);
+setTimeout(() => { if (typeof perfRow !== 'function') return; const w = document.createElement('button'); const t = () => 'ARENA WALL GRID: ' + (ARNSTAD.grid === 'SQUARE' ? 'SQUARE (impact ripples)' : 'HEX') + ' -- reload'; w.textContent = t();
+  w.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ARNSTAD.grid = ARNSTAD.grid === 'SQUARE' ? 'HEX' : 'SQUARE'; try { localStorage.setItem('jax.arngrid', ARNSTAD.grid); } catch (er) {} w.textContent = t(); }); perfRow('LOOK', w); }, 0);
+setTimeout(() => { if (window.JAX) { window.JAX.ARNRIP = ARNRIP; window.JAX.arnRip = arnRip; } }, 0);
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'); b.textContent = 'ARENA LOOK: ' + (ARNSTAD.on ? 'STADIUM (lattice + crowd + backdrop)' : 'PLAIN') + ' -- next load';
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ARNSTAD.on = !ARNSTAD.on; try { localStorage.setItem('jax.arnlook', ARNSTAD.on ? 'STADIUM' : 'PLAIN'); } catch (er) {} b.textContent = 'ARENA LOOK: ' + (ARNSTAD.on ? 'STADIUM' : 'PLAIN') + ' -- next load'; }); perfRow('LOOK', b); }, 0);
