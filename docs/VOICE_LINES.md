@@ -51,6 +51,7 @@ Every spoken line and vocal sound in CYANIDE, in one list. Each one is to be gen
 | `ann_choose_2` | Who's your daddy? | booming, drawn-out and dramatic, ~1.5 s |
 | `ann_choose_3` | Who's your daddy? | excited, punchy and fast, ~1.1 s |
 | `ann_hub_1` | Home is where the havoc is. | warm but swaggering arcade announcer, a sly welcome home, ~1.8 s (THE HUB GREETING, build 1783: the Construct, every hero for now -- 06 HUBG) |
+| `ann_hub_2` | Daddy's home. | big, smug arcade announcer, a slow swaggering welcome, ~1.4 s (HUB GREETING #2, build 1800) |
 | `ann_last_2` | One left! | tense, urgent, ~0.7 s |
 
 ### 1.3 ROBUGS waves (05p_robugs: `rbgWave` toasts "WAVE n" / "WAVE n CLEARED" / boss "A ROBOT IS COMING", `rbgOver`)
