@@ -564,6 +564,38 @@ function skStand(dt) { const P = player, S = P.sk, want = !!(SKST.on && S && S.g
       _zsQ.setFromUnitVectors(_zkB, _zkT); _zsQ.slerp(_zkI.identity(), 1 - k); skCrWorld(b.RightHand, _zsQ); } }
   model.updateMatrixWorld(true); SKST.dbg.k = +k.toFixed(2); }
 setTimeout(() => { if (window.JAX && window.JAX.blades) window.JAX.blades.SKST = SKST; }, 60);
+/* (Colin, live 1702) COASTING PUMP: rolling on the ground with the stick released (no push, no brake, no strafe; faster than SKPM.minV) her legs scull -- both
+   skates slide out and back in, symmetric: the width swings ±SKPM.amt cm (each foot half) round the coast stance at SKPM.rate Hz (+ SKPM.rateV per m/s), the hips riding up / down
+   so the knees flex SKPM.flex deg more at the wide point (solved, not a fixed dip); each leg is a two-bone IK onto its own clip ankle + the offset (the foot keeps its world turn: the
+   wheels stay flat), a layer over whatever clip + skStand made of her, last. In over SKPM.in s, out over SKPM.out s. Perf: COAST PUMP ON / OFF, AMOUNT, RATE. */
+var SKPM = { on: (() => { try { return localStorage.getItem('jax.skpump') !== 'OFF'; } catch (e) { return true; } })(), amt: 7, rate: .8, rateV: .02, flex: 3.5, minV: 1.5, in: .3, out: .2, k: 0, ph: 0, dbg: {} };
+for (const k of ['amt', 'rate']) { try { const v = localStorage.getItem('jax.skpm.' + k); if (v !== null && isFinite(+v)) SKPM[k] = +v; } catch (e) {} }
+const _zpH = new THREE.Vector3(), _zpK = new THREE.Vector3(), _zpA = new THREE.Vector3(), _zpT = new THREE.Vector3(), _zpU = new THREE.Vector3(), _zpV = new THREE.Vector3(), _zpQ = new THREE.Quaternion(), _zpF = new THREE.Quaternion();
+function skPumpLeg(up, kn, ft, T) { up.getWorldPosition(_zpH); kn.getWorldPosition(_zpK); ft.getWorldPosition(_zpA); ft.getWorldQuaternion(_zpF); const fq = _zpF.clone();
+  const A = _zpH.distanceTo(_zpK), B = _zpK.distanceTo(_zpA), C = Math.min(A + B - 1e-4, Math.max(Math.abs(A - B) + 1e-4, _zpH.distanceTo(T)));
+  _zpU.subVectors(_zpH, _zpK).normalize(); _zpV.subVectors(_zpA, _zpK).normalize(); const cur = _zpU.angleTo(_zpV), want = Math.acos(Math.max(-1, Math.min(1, (A * A + B * B - C * C) / (2 * A * B))));
+  const ax = _zpT.crossVectors(_zpU, _zpV); if (ax.lengthSq() > 1e-10) { ax.normalize(); skCrWorld(kn, new THREE.Quaternion().setFromAxisAngle(ax, want - cur)); }
+  ft.getWorldPosition(_zpA); skCrWorld(up, new THREE.Quaternion().setFromUnitVectors(_zpU.subVectors(_zpA, _zpH).normalize(), _zpV.subVectors(T, _zpH).normalize()));
+  ft.getWorldQuaternion(_zpQ); skCrWorld(ft, fq.multiply(_zpQ.invert())); }
+function skPump(dt) { const P = player, S = P.sk, sp = S ? Math.hypot(S.v.x, S.v.z) : 0, want = !!(SKPM.on && S && S.gnd && !S.thumbGo && !S.braked && !S.strafe && sp > SKPM.minV && model && !selecting && !(P.kd || P.mel));
+  SKPM.k = want ? Math.min(1, SKPM.k + dt / SKPM.in) : Math.max(0, SKPM.k - dt / SKPM.out); const k = SKPM.k * SKPM.k * (3 - 2 * SKPM.k); if (k < .005 || !model || !S) { if (k < .005) SKPM.ph = 0; return; }
+  const b = skCrBones(); if (!b) return; model.updateMatrixWorld(true);
+  SKPM.ph += dt * (SKPM.rate + SKPM.rateV * sp) * Math.PI * 2; const w = Math.sin(SKPM.ph), wide = (w + 1) / 2, off = w * SKPM.amt / 200 * k;   /* each foot: half the width swing */
+  b.RightUpLeg.getWorldPosition(_zkA); b.LeftUpLeg.getWorldPosition(_zkB); _zkR.copy(_zkA).sub(_zkB); const U = _zkU.set(0, 1, 0); if (typeof RIDE !== 'undefined' && RIDE.tq) U.applyQuaternion(RIDE.tq); _zkR.addScaledVector(U, -_zkR.dot(U)).normalize();
+  const T = { Left: b.LeftFoot.getWorldPosition(new THREE.Vector3()).addScaledVector(_zkR, -off), Right: b.RightFoot.getWorldPosition(new THREE.Vector3()).addScaledVector(_zkR, off) };
+  /* the hips' height: each leg's knee at its clip bend + SKPM.flex x wide (moving the feet in also shortens the leg's line: a fixed dip bent the knees both ways) --
+     the hip shift that gives each leg its chord, averaged */
+  let hs = 0, n = 0; for (const s2 of ['Left', 'Right']) { const H0 = b[s2 + 'UpLeg'].getWorldPosition(new THREE.Vector3()), K0 = b[s2 + 'Leg'].getWorldPosition(new THREE.Vector3()), A0 = b[s2 + 'Foot'].getWorldPosition(new THREE.Vector3()), A = H0.distanceTo(K0), Bl = K0.distanceTo(A0);
+    const kb = Math.PI - H0.clone().sub(K0).angleTo(A0.clone().sub(K0)), kt = kb + SKPM.flex * Math.PI / 180 * wide * k, C = Math.sqrt(A * A + Bl * Bl - 2 * A * Bl * Math.cos(Math.PI - kt)), E = T[s2].clone().sub(H0), eu = E.dot(U), disc = eu * eu - E.lengthSq() + C * C;
+    if (disc >= 0) { hs += eu + Math.sqrt(disc); n++; } }
+  const dip = n ? hs / n : 0; if (Math.abs(dip) > 1e-5) { b.Hips.getWorldPosition(_zkA); _zkA.addScaledVector(U, dip); b.Hips.parent.worldToLocal(_zkA); b.Hips.position.copy(_zkA); b.Hips.updateMatrixWorld(true); }
+  for (const s of ['Left', 'Right']) skPumpLeg(b[s + 'UpLeg'], b[s + 'Leg'], b[s + 'Foot'], T[s]);
+  model.updateMatrixWorld(true); SKPM.dbg = { k: +k.toFixed(2), off: +(off * 100).toFixed(1), hipMm: +(dip * 1000).toFixed(1) }; }
+setTimeout(() => { if (window.JAX && window.JAX.blades) window.JAX.blades.SKPM = SKPM; }, 60);
+arnLater(() => { if (typeof ARN === 'undefined' || !ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'COAST PUMP: ' + (SKPM.on ? 'ON (legs scull out / in while she glides)' : 'OFF'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SKPM.on = !SKPM.on; try { localStorage.setItem('jax.skpump', SKPM.on ? 'ON' : 'OFF'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b);
+  if (typeof perfStep === 'function') { const sv = (k, v) => { SKPM[k] = v; try { localStorage.setItem('jax.skpm.' + k, String(v)); } catch (e) {} };
+    perfStep('COAST PUMP AMOUNT (width swing)', () => SKPM.amt, v => sv('amt', v), 1, 0, 20, v => '±' + v + ' cm'); perfStep('COAST PUMP RATE', () => SKPM.rate, v => sv('rate', Math.round(v * 100) / 100), .05, .3, 2, v => v.toFixed(2) + ' Hz'); } }, 0);
 arnLater(() => { if (typeof ARN === 'undefined' || !ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'BLADES IDLE STAND: ' + (SKST.on ? 'PLAIN (upright, no twist, arms down, pistol forward-down; legs: below)' : 'OFF (the clip as it is)'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SKST.on = !SKST.on; try { localStorage.setItem('jax.skstand', SKST.on ? 'PLAIN' : 'OFF'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b);
   const b2 = document.createElement('button'), l2 = () => b2.textContent = 'BLADES STAND LEGS: ' + (SKST.legs === 'SKATER' ? 'SKATER (knees ' + SKST.knee + ' deg, hips leaned ' + SKST.lean + ', feet staggered)' : 'STRAIGHT (1695)'); l2();
