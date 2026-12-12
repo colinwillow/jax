@@ -39,9 +39,14 @@ CONPAL.hv = CONPAL.on && !CONPAL.dark;
    nothing new loaded: the city block atlas's riveted METAL PANEL quadrant on the walls / blocks (box-UV by the dominant world axis, 3 m panels, seam-safe
    textureGrad) + the GRAIN map as wear, roughness / metalness varied by it; the trim keeps the brushed streaks; the floor = the city's riveted PLATING (2 m
    plates on the tile grid) + grain wear. Surface textures only: no new objects or overlays (decals held, Colin: strip the hub back first). Live switch (jax.hubTex). */
-CONU.uHt = { value: (() => { try { return localStorage.getItem('jax.hubTex') === '0' ? 0 : 1; } catch (e) { return 1; } })() };
+CONU.uHt = { value: (() => { try { return localStorage.getItem('jax.hubSkin') === 'PLAIN' ? 0 : 2; } catch (e) { return 2; } })() };
+/* (1778, Colin: "nothing in the hub is painted ... everything is made with glowing lines and glowing shapes ... I want it reading like Hazard City") HUB SKIN: CITY
+   (default) = uHt 2: the hall's shell (walls, floor, pillars, pad bases, the gate frame -- every piece of the shared block material) wears Hazard City's PAINTED
+   BLOCKS (the block atlas by the city's own formula, see conMat) + the city's riveted plating on the floor, and the neon drops to accents (gain x .45). PLAIN = flat.
+   Shader-only: the same draws. Live switch (jax.hubSkin). */
+const CONSKIN = { gk: () => (CONPAL.dark && CONPAL.on ? 3.0 : 4.6) * (CONU.uHt.value > 1.5 ? .45 : 1) }; CONU.uGK.value = CONSKIN.gk();
 const CONTX = () => ({ pnl: typeof BLOCKTEX !== 'undefined' ? BLOCKTEX : null, grn: typeof GRAIN !== 'undefined' ? GRAIN.tex : null, plt: typeof GTEX !== 'undefined' ? GTEX.plate : null });   /* the heaven-only tints (floor, pools, motes, the light rig) */
-if (CONPAL.on && CONPAL.dark) { CON.bg.setHex(0x08070e); CONU.uGK.value = 3.0; }
+if (CONPAL.on && CONPAL.dark) { CON.bg.setHex(0x08070e); CONU.uGK.value = CONSKIN.gk(); }
 /* the DARK remap: whites / greys -> charcoal-slate-violet (lightness kept as the shade), gold trim -> deep magenta-violet, purple -> dark violet; glow: cyan stays,
    white -> pale cyan, warm -> amber, the rest -> magenta */
 function conPalDark(c, glow) { c.getHSL(_cpH); const h = _cpH.h, sat = _cpH.s, l = _cpH.l, warm = sat > .3 && h >= .02 && h < .16, purp = sat > .2 && (h > .66 || h < .02);
@@ -89,9 +94,16 @@ function conMat(gk) { const m = new THREE.MeshStandardMaterial({ vertexColors: t
     cTx = texture2D(uHv, pp / 2.6).rgb; float brush = texture2D(uHv, vec2(pp.x / 1.4, pp.y / 1.4 + .37) * (an.y > .6 ? vec2(1.) : vec2(1., 1.))).g;
     float det = cWhite * (.93 + (cTx.r - .5) * .22) + cGold * (.86 + (brush - .5) * .42) + cGrey * (.9 + (cTx.b - .5) * .45);
     diffuseColor.rgb *= mix(1., det / .9, uHvK); cTx.g = brush; }
-  ${CONPAL.dark && CONTX().pnl ? `if (uHt > .5 && vG < .01) { /* the riveted metal panel (block atlas, bottom-right quadrant) + grain wear */ vec3 an2 = abs(vWn); vec2 pq = (an2.x > .6 ? vWp.zy : an2.y > .6 ? vWp.xz : vWp.xy) / 3.;
-    vec3 pt = textureGrad(uPnl, vec2(.5, 0.) + fract(pq) * .5, dFdx(pq) * .5, dFdy(pq) * .5).rgb; float pl = dot(pt, vec3(.3, .59, .11)), gr = texture2D(uGrn, pq * .6).r;
-    diffuseColor.rgb *= mix((.45 + 1.7 * pl) * (.78 + .44 * gr), 1., cGold * .6); cTx.b = pl; cTx.r = gr; }` : ''}
+  ${CONPAL.dark && CONTX().pnl ? `if (uHt > .5 && vG < .01) { /* HUB SKIN CITY (uHt 2): Hazard City's PAINTED BLOCKS -- the block atlas tile (carved STONE on the lighter shells, riveted
+     METAL on the darker pieces), box-UV 2 m tiles, the city's own paint formula (x tile / .31, .9) over a mid-dark violet base lifted from the remapped colour
+     (its shade kept), trims keep their hue; + grain. (uHt 1 = the 1759 metal panel) */
+    vec3 an2 = abs(vWn); bool city = uHt > 1.5; vec2 pq = (an2.x > .6 ? vWp.zy : an2.y > .6 ? vWp.xz : vWp.xy) / (city ? 2. : 3.);
+    float lv = dot(diffuseColor.rgb, vec3(.3333)), ti = city ? (lv > .011 ? 0. : 3.) : 3.; vec2 o = vec2(mod(ti, 2.), 1. - floor(ti / 2.)) * .5, sc = vec2(city ? .484 : .5);
+    vec3 pt = textureGrad(uPnl, o + (city ? .008 : 0.) + fract(pq) * sc, dFdx(pq) * sc, dFdy(pq) * sc).rgb; float pl = dot(pt, vec3(.3, .59, .11)), gr = texture2D(uGrn, pq * .6).r;
+    if (city) { vec3 base = mix(vec3(.05, .042, .09), vec3(.2, .17, .31), clamp((lv - .003) * 34., 0., 1.)); base = mix(base, diffuseColor.rgb * 3.4, cGold);
+      diffuseColor.rgb = base * mix(vec3(1.), pt / .31, .9) * (.84 + .32 * gr); }
+    else diffuseColor.rgb *= mix((.45 + 1.7 * pl) * (.78 + .44 * gr), 1., cGold * .6);
+    cTx.b = pl; cTx.r = gr; }` : ''}
   diffuseColor.rgb *= mix(1., vAO, uAO) * (1. - vG * .75);
   if (uPL > 0. && vG < .01) { vec3 an = abs(vWn); vec2 pp = an.x > .6 ? vWp.zy : an.y > .6 ? vWp.xz : vWp.xy; vec2 q = pp / 1.2 + .5; vec2 f = fract(q), w = fwidth(q) * 1.2 + .004;   /* PANEL LINES: faint seams + an inset line, world-space */
     float seam = max(1. - smoothstep(0., w.x, min(f.x, 1. - f.x)), 1. - smoothstep(0., w.y, min(f.y, 1. - f.y)));
@@ -384,7 +396,7 @@ function conFloorMat(R, arches) { const m = new THREE.MeshStandardMaterial({ col
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.1), clamp(inl.r + inl.b, 0., 1.) * .6);
   vec3 pe = texture2D(emissiveMap, vEmissiveMapUv).rgb; float pl = max(pe.r, max(pe.g, pe.b)); /* the PAINTED reflection as a TINT: the colour of what stands above, not a white wash */
   vec3 hue = pe / max(pl, .001); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * hue * hue, clamp(pl * uPT, 0., .9));
-  ${CONPAL.dark && CONTX().plt ? 'if (uHt > .5) { vec3 plt = texture2D(uPlt, fp / 8.).rgb; float gw = texture2D(uGrn, fp / 7.).r; diffuseColor.rgb = mix(diffuseColor.rgb, plt * (.75 + .5 * gw), .85) * (1. - grout * .3); }' : ''}`)
+  ${CONPAL.dark && CONTX().plt ? 'if (uHt > .5) { vec3 plt = texture2D(uPlt, fp / 8.).rgb; float gw = texture2D(uGrn, fp / 7.).r; diffuseColor.rgb = mix(diffuseColor.rgb, plt * (.75 + .5 * gw) * (uHt > 1.5 ? 1.8 : 1.), uHt > 1.5 ? .92 : .85) * (1. - grout * (uHt > 1.5 ? .15 : .3)); }' : ''}`)
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n  totalEmissiveRadiance += inl * uGK * .9 + vec3(.4, 2.2, 2.6) * disE * 2.;'); };
   m.customProgramCacheKey = () => 'construct-floor' + (CONPAL.dark ? 'd' : ''); return m; }
 // the painted reflection (chamber 08e chbFloorGlow's trick): the hub's purple + pink under it, the beam's cyan core, each arch's colour pooled in front of it,
@@ -1255,7 +1267,7 @@ setTimeout(() => { if (!CON.on || typeof perfRow !== 'function') return; const s
   btn(() => 'CONSTRUCT RING: ' + (CON.ride ? 'RIDE (walkable, carries her)' : 'DECOR'), () => { CON.ride = !CON.ride; sv('jax.conRide', CON.ride ? '1' : '0'); });
   btn(() => 'CONSTRUCT RING SPIN: ' + (CON.spin ? 'ON (1 turn / 90 s)' : 'OFF'), () => { CON.spin = !CON.spin; sv('jax.conSpin', CON.spin ? '1' : '0'); });
   btn(() => 'CONSTRUCT CUBE KNOCK: ' + (CONL.knock ? 'SPRING (tips + springs back, a hollow plunk)' : 'OLD (pushed + free spin)'), () => { CONL.knock = !CONL.knock; sv('jax.conKnock', CONL.knock ? 'SPRING' : 'OLD'); });
-  btn(() => 'HUB TEXTURES: ' + (CONU.uHt.value > .5 ? 'ON (metal panels, plating, wear)' : 'OFF (flat colours)'), () => { CONU.uHt.value = CONU.uHt.value > .5 ? 0 : 1; sv('jax.hubTex', CONU.uHt.value > .5 ? '1' : '0'); });
+  btn(() => 'HUB SKIN: ' + (CONU.uHt.value > 1.5 ? 'CITY (Hazard City painted blocks + plating, neon as accents)' : 'PLAIN (flat)'), () => { CONU.uHt.value = CONU.uHt.value > 1.5 ? 0 : 2; CONU.uGK.value = CONSKIN.gk(); sv('jax.hubSkin', CONU.uHt.value > 1.5 ? 'CITY' : 'PLAIN'); });
   btn(() => 'HUB LOOK: ' + (CONPAL.dark ? 'DARK (the title stage set)' : 'WHITE (heaven)') + ' -- reload', () => { CONPAL.dark = !CONPAL.dark; sv('jax.hubLook', CONPAL.dark ? 'DARK' : 'WHITE'); });
   btn(() => 'CONSTRUCT PALETTE: ' + (CONPAL.on ? 'HEAVEN (white / gold, textured)' : 'OLD (purple) -- reload'), () => { CONPAL.on = !CONPAL.on; CONU.uHvK.value = CONPAL.on ? 1 : 0; if (CON.pres) CON.pres.material.uniforms.uHvn.value = CONPAL.on ? 1 : 0; sv('jax.conPal', CONPAL.on ? 'HEAVEN' : 'OLD'); });
   btn(() => 'CONSTRUCT CUBES: ' + CON.cubesN, () => { CON.cubesN = CON.cubesN >= 140 ? 0 : CON.cubesN >= 70 ? 140 : 70; if (CON.cubes) CON.cubes.count = CON.cubesN; sv('jax.conCubes', CON.cubesN); });
