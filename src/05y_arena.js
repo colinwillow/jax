@@ -578,11 +578,18 @@ var BCAM = { on: (() => { try { return localStorage.getItem('jax.ballcam') === '
    PARALLEL TO THE GROUND") ARENA CAM STYLE RL: a FIXED BOOM behind her along the view's heading (camYaw: the right stick; BLADES CAM AUTO-FOLLOW if on), ARNCAM.dist
    back + ARNCAM.hgt up in WORLD terms (walls / ceiling never tilt or roll it), the offset eased by a critically damped spring in her frame (no lag at speed); it
    never dodges geometry -- the WALL FADE (stronger in this style) cuts whatever is between it and her. The ball cam: the same boom, AIMED at the ball (05y bcam). */
-var ARNCAM = { yr: 14, yaw: null, style: (() => { try { return localStorage.getItem('jax.arncam') || 'RL'; } catch (e) { return 'RL'; } })(), dist: 7.5, hgt: 3.2, lookUp: 1.3, ahead: 2.5, w: 9, off: null, ov: null };
+var ARNCAM = { air: (() => { try { return localStorage.getItem('jax.arnaircam') || 'FIXED'; } catch (e) { return 'FIXED'; } })(), airT: .4, aT: 0, aH: null, yr: 14, yaw: null, style: (() => { try { return localStorage.getItem('jax.arncam') || 'RL'; } catch (e) { return 'RL'; } })(), dist: 7.5, hgt: 3.2, lookUp: 1.3, ahead: 2.5, w: 9, off: null, ov: null };
 function arnRL() { return !!(ARNCAM.style === 'RL' && ARN && ARN.on && ARN.built && !selecting); }
 /* (Colin on 1666: "it moves to the side, then adjusts rotationally ... instead of a perfect orbit always aimed centred on the player") THE ORBIT: the stick's yaw drives
    the BOOM ANGLE (the angle eased, ARNCAM.yr, never the xyz offset), the camera sits exactly ON the circle round her pivot, and looks exactly AT her pivot */
+const _arnAC = new THREE.Vector3();
 function arnRLCam(c, P, dt) { const short = Math.min(innerWidth, innerHeight), tall = Math.max(innerWidth, innerHeight), z = innerHeight >= innerWidth ? 1 : (Math.tan(CAM.fov * Math.PI / 360) / Math.tan(camera.fov * Math.PI / 360)) * (short / tall);
+  /* (1689, Colin: "in the AIR the camera locks behind her (Rocket League) ... on the ground it stays free; on take-off ease from wherever the camera is to behind her over ~0.4 s
+     (no snap); on landing release it") ARENA AIR CAM: FIXED (default) / FREE. Airborne on skates (not in the ball cam) camYaw itself is closed onto her heading (her nose,
+     flat) in the time left of ARNCAM.airT, then held there; landing just stops writing it, so the ground's free orbit starts from where the camera is */
+  { const S = P.sk, air = ARNCAM.air === 'FIXED' && S && !S.gnd && !(BCAM.k > .5); if (air) { ARNCAM.aT = (ARNCAM.aT || 0) + dt; const F = _arnAC.set(0, 0, 1); if (S.bq) F.applyQuaternion(S.bq); else F.copy(S.H);
+      if (F.x * F.x + F.z * F.z > .04) ARNCAM.aH = Math.atan2(F.x, F.z); if (ARNCAM.aH != null) { const g = Math.atan2(Math.sin(ARNCAM.aH - camYaw), Math.cos(ARNCAM.aH - camYaw)), left = ARNCAM.airT - (ARNCAM.aT - dt); camYaw += g * (left > dt ? dt / left : 1); } }
+    else { ARNCAM.aT = 0; ARNCAM.aH = null; } }
   const want = BCAM.k > .5 && BCAM.yaw != null ? BCAM.yaw : camYaw; if (ARNCAM.yaw == null) ARNCAM.yaw = want; let e = want - ARNCAM.yaw; e = Math.atan2(Math.sin(e), Math.cos(e)); ARNCAM.yaw += e * (1 - Math.exp(-ARNCAM.yr * Math.min(dt, .05)));
   const d = ARNCAM.dist * z; c.set(P.pos.x - Math.sin(ARNCAM.yaw) * d, P.pos.y + ARNCAM.hgt * z, P.pos.z - Math.cos(ARNCAM.yaw) * d); ARNCAM.pv = (ARNCAM.pv || new THREE.Vector3()).set(P.pos.x, P.pos.y + ARNCAM.lookUp, P.pos.z); }
 function arnRLLook(L, P) { L.set(P.pos.x, P.pos.y + ARNCAM.lookUp, P.pos.z); }   /* exactly her pivot */
@@ -740,3 +747,5 @@ arnLater(() => { if (typeof perfRow !== 'function' || !ARN.on) return; const sv 
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); MBALL.on = !MBALL.on; sv(); l(); }); perfRow('PLAYER & MOVES', b);
   if (typeof perfStep === 'function') perfStep('MELEE BALL REACH (m past the enemy reach, to its surface)', () => MBALL.reach, x => { MBALL.reach = x; sv(); }, .1, 0, 4, x => '+' + (+x).toFixed(1) + ' m');
   if (window.JAX) window.JAX.MBALL = MBALL; }, 0);
+arnLater(() => { if (typeof ARN === 'undefined' || !ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'ARENA AIR CAM: ' + (ARNCAM.air === 'FIXED' ? 'FIXED (in the air the RL cam locks behind her; ground free)' : 'FREE (the right stick everywhere)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ARNCAM.air = ARNCAM.air === 'FIXED' ? 'FREE' : 'FIXED'; try { localStorage.setItem('jax.arnaircam', ARNCAM.air); } catch (er) {} l(); }); perfRow('CAMERA', b); }, 0);
