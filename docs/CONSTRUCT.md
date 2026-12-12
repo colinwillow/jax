@@ -134,3 +134,8 @@ portal work: one big platform at the hall's centre, its own rise + the hall fall
 ## Parked: the BLAST DOOR (Colin, Dec 12)
 Not built. A 20-ft blast door somewhere in the hub whose wheel handle she spins by HOLDING the right stick (it opens, and closes the same way). Note for later:
 a hold-to-turn interaction on the right stick (angle accumulated, a ratchet click per notch, the door's bolts retracting in sequence, then the slab swinging).
+
+## Character murals (Colin, Dec 12; replaces the 1791 plaques)
+- MURAL (default): 19 banners, 4.5 m wide x 8 m tall, bottom 1.8 m up, hung at R-2.5 in front of the gallery ledge, facing the centre. Two arcs (11 + 8) leave the gate arc and both hop routes clear. One 2048 atlas (288x512 tiles), 2 instanced draws (pictures + frames).
+- Z-fight fix: the 1791 frame box's front face sat ~1 cm behind the picture; now the frame's front face is 4 cm behind the picture and the picture hangs 2.5 m off the wall. Masked frame-diff (10 frames, slow camera, plaque pixels only, debris/overlay excluded): 1791 near 93 / across 60 toggles, now 9 (debris cube edge) / 0.
+- Switch: CONSTRUCT HUB PLAQUES MURAL / SMALL (1791 size, with the fix) / OFF (key jax.hubPlaques2).

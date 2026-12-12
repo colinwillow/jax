@@ -617,22 +617,31 @@ function conHoloBootTick(dt) { const B = CONHB; if (!B.p || !B.beams) return; co
 // ring round the wall at her eye line (the gate's arc left clear), each in a dark frame with a thin lit edge. ONE 1024 px ATLAS (7 x 4 tiles of 146 x 256,
 // the cards drawn down as they load -- no new files), the plaques one INSTANCED draw (a per-instance atlas tile), the frames one more: 2 draws, ~270 tris.
 // Perf LOOK: CONSTRUCT HUB PLAQUES: ON (default) / OFF (reloads).
-const CONPLQ = { on: (() => { try { return localStorage.getItem('jax.hubPlaques') !== '0'; } catch (e) { return true; } })(), cols: 7, tw: 146, th: 256 };
-function conPlaques(G) { if (!CONPLQ.on || typeof PLOAD === 'undefined') return; const ids = (PLOAD.cards || []).slice(0, CONPLQ.cols * 4), n = ids.length; if (!n) return;
-  const cv = document.createElement('canvas'); cv.width = cv.height = 1024; const g = cv.getContext('2d'); g.fillStyle = '#120f1c'; g.fillRect(0, 0, 1024, 1024);
-  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; let left = n;
-  ids.forEach((id, i) => { const im = new Image(); im.onload = im.onerror = () => { try { if (im.naturalWidth) { const x = (i % CONPLQ.cols) * CONPLQ.tw, y = Math.floor(i / CONPLQ.cols) * CONPLQ.th, s = CONPLQ.tw / im.naturalWidth, h = im.naturalHeight * s;
-        g.drawImage(im, x, y + (CONPLQ.th - h) / 2, CONPLQ.tw, h); } } catch (e) {} if (--left === 0) tex.needsUpdate = true; }; im.src = './images/ui/hero_load/' + id + '.webp'; });
-  const W = 3.0, H = W * CONPLQ.th / CONPLQ.tw, geo = new THREE.PlaneGeometry(W, H), uvO = new Float32Array(n * 2);
-  for (let i = 0; i < n; i++) { uvO[i * 2] = (i % CONPLQ.cols) * CONPLQ.tw / 1024; uvO[i * 2 + 1] = 1 - (Math.floor(i / CONPLQ.cols) + 1) * CONPLQ.th / 1024; }
+// (Colin on 1791: "a lot of flickering in those images" + "I was picturing them BIGGER -- murals") MURAL (default): 8 m tall x 4.5 m, the bottom at 1.8 m --
+// too tall for the ground tier (the 8 m gallery's ledge reaches in to R - 2.2), so they HANG like banners just in front of the ledge (r = R - 2.5), all 19:
+// 11 on the long arc + 8 on the short one (the gate's arc and both hop routes kept clear), a 2048 atlas (288 x 512 tiles). THE FLICKER was z-fighting: the
+// frame box's front face sat ~1 cm behind the picture. Now the picture is 4 cm in front of its frame's face, the frame's back 0.5 m+ clear of any wall /
+// ledge (and the near / far planes give mm precision at hall range). SMALL = the 1791 size (fixed layering), OFF. Perf LOOK: CONSTRUCT HUB PLAQUES.
+const CONPLQ = { mode: (() => { try { const v = localStorage.getItem('jax.hubPlaques2'); return v === 'SMALL' || v === 'OFF' ? v : 'MURAL'; } catch (e) { return 'MURAL'; } })(), cols: 7 };
+function conPlaques(G) { if (CONPLQ.mode === 'OFF' || typeof PLOAD === 'undefined') return; const big = CONPLQ.mode === 'MURAL', AS = big ? 2048 : 1024, tw = big ? 288 : 146, th = big ? 512 : 256;
+  const ids = (PLOAD.cards || []).slice(0, CONPLQ.cols * 4), n = ids.length; if (!n) return;
+  const cv = document.createElement('canvas'); cv.width = cv.height = AS; const g = cv.getContext('2d'); g.fillStyle = '#120f1c'; g.fillRect(0, 0, AS, AS);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; let left = n;
+  ids.forEach((id, i) => { const im = new Image(); im.onload = im.onerror = () => { try { if (im.naturalWidth) { const x = (i % CONPLQ.cols) * tw, y = Math.floor(i / CONPLQ.cols) * th, sc = tw / im.naturalWidth, h = im.naturalHeight * sc;
+        g.drawImage(im, x, y + (th - h) / 2, tw, h); } } catch (e) {} if (--left === 0) tex.needsUpdate = true; }; im.src = './images/ui/hero_load/' + id + '.webp'; });
+  const W = big ? 4.5 : 3.0, H = W * th / tw, geo = new THREE.PlaneGeometry(W, H), uvO = new Float32Array(n * 2);
+  for (let i = 0; i < n; i++) { uvO[i * 2] = (i % CONPLQ.cols) * tw / AS; uvO[i * 2 + 1] = 1 - (Math.floor(i / CONPLQ.cols) + 1) * th / AS; }
   geo.setAttribute('iUV', new THREE.InstancedBufferAttribute(uvO, 2));
-  const mat = new THREE.ShaderMaterial({ uniforms: { map: { value: tex }, uS: { value: new THREE.Vector2(CONPLQ.tw / 1024, CONPLQ.th / 1024) } }, toneMapped: false,
+  const mat = new THREE.ShaderMaterial({ uniforms: { map: { value: tex }, uS: { value: new THREE.Vector2(tw / AS, th / AS) } }, toneMapped: false,
     vertexShader: 'attribute vec2 iUV; uniform vec2 uS; varying vec2 vUv; void main() { vUv = iUV + uv * uS; gl_Position = projectionMatrix * viewMatrix * modelMatrix * instanceMatrix * vec4(position, 1.); }',
-    fragmentShader: 'uniform sampler2D map; varying vec2 vUv; void main() { vec3 c = texture2D(map, vUv).rgb; gl_FragColor = vec4(c * .78, 1.); }' });
-  const P = new THREE.InstancedMesh(geo, mat, n), Fm = new THREE.InstancedMesh(new THREE.BoxGeometry(W + .24, H + .24, .1), new THREE.MeshStandardMaterial({ color: 0x1a1626, roughness: .5, metalness: .4, emissive: 0x3fe8ff, emissiveIntensity: .06 }), n);
-  const gap = 1.25, a0 = Math.PI + gap / 2, span = Math.PI * 2 - gap, r = CON.R - .7, y = 3.45, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(1, 1, 1), V = new THREE.Vector3();
-  for (let i = 0; i < n; i++) { const a = a0 + span * (i + .5) / n, x = CON.c.x + Math.sin(a) * r, z = CON.c.z + Math.cos(a) * r; Q.setFromAxisAngle(V.set(0, 1, 0), a + Math.PI);   /* facing the hall's centre */
-    P.setMatrixAt(i, M.compose(V.set(x, y, z), Q, S)); const fx = x - Math.sin(a) * .07, fz = z - Math.cos(a) * .07; Fm.setMatrixAt(i, M.compose(V.set(x + Math.sin(a) * .06, y, z + Math.cos(a) * .06), Q, S)); }
+    fragmentShader: 'uniform sampler2D map; varying vec2 vUv; void main() { vec3 c = texture2D(map, vUv).rgb; gl_FragColor = vec4(c * .8, 1.); }' });
+  const FD = .16, FB = big ? .35 : .24;   /* the frame: .16 deep, its FRONT face 4 cm behind the picture */
+  const P = new THREE.InstancedMesh(geo, mat, n), Fm = new THREE.InstancedMesh(new THREE.BoxGeometry(W + FB, H + FB, FD), new THREE.MeshStandardMaterial({ color: 0x1a1626, roughness: .5, metalness: .4, emissive: 0x3fe8ff, emissiveIntensity: .06 }), n);
+  const r = big ? CON.R - 2.5 : CON.R - .9, y = big ? 1.8 + H / 2 : 3.45, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(1, 1, 1), V = new THREE.Vector3();
+  const arcs = big ? [[-2.2, .2], [.6, 2.2]] : [[Math.PI + .625, Math.PI + .625 + Math.PI * 2 - 1.25]], len = arcs.reduce((t, A) => t + A[1] - A[0], 0); let k = 0;
+  arcs.forEach((A, ai) => { const m = ai === arcs.length - 1 ? n - k : Math.round(n * (A[1] - A[0]) / len); for (let j = 0; j < m; j++, k++) { const a = A[0] + (A[1] - A[0]) * (j + .5) / m, sx = Math.sin(a), sz = Math.cos(a);
+      Q.setFromAxisAngle(V.set(0, 1, 0), a + Math.PI);   /* facing the hall's centre */
+      P.setMatrixAt(k, M.compose(V.set(CON.c.x + sx * r, y, CON.c.z + sz * r), Q, S)); Fm.setMatrixAt(k, M.compose(V.set(CON.c.x + sx * (r + .04 + FD / 2), y, CON.c.z + sz * (r + .04 + FD / 2)), Q, S)); } });
   for (const o of [P, Fm]) { o.frustumCulled = false; G.add(o); } CONPLQ.mesh = P; }
 // a pad under her (standing on it): it sinks + latches -- that destination is armed (the other pops up), the hologram swaps on the dais, the place pre-warms
 // ---- THE WEIGHTED PLATE (Colin, after 1707: "like you've stepped on a giant weighted plate from Indiana Jones"): her weight on it -> a beat of LAG, then it
@@ -1377,7 +1386,7 @@ setTimeout(() => { if (!CON.on || typeof perfRow !== 'function') return; const s
     btn(() => nm + ': ' + (CONHUB[k.toLowerCase()] ? 'ON' : 'OFF') + ' (' + d + ') -- reloads', () => { sv('jax.hub' + k, CONHUB[k.toLowerCase()] ? '0' : '1'); try { navGo(location.href); } catch (e) { location.reload(); } });
   btn(() => 'CONSTRUCT GATE DROP: ' + (CON.drop === 'SKY' ? 'SKY (HAZARD CITY: out of a portal high over the city, she falls in while it builds)' : 'GROUND (the old arrival at the spawn)'), () => { CON.drop = CON.drop === 'SKY' ? 'GROUND' : 'SKY'; sv('jax.conDrop', CON.drop); });
   btn(() => 'CONSTRUCT HOLO BOOT: ' + (CONHB.on ? 'BEAMS (beamed down from the ceiling + up from the deck, built from both ends)' : 'SCAN (the old bottom-up scan)'), () => { CONHB.on = !CONHB.on; sv('jax.holoBoot', CONHB.on ? 'BEAMS' : 'SCAN'); });
-  btn(() => 'CONSTRUCT HUB PLAQUES: ' + (CONPLQ.on ? 'ON (the heroes\' loading art round the wall, 2 draws)' : 'OFF') + ' -- reloads', () => { sv('jax.hubPlaques', CONPLQ.on ? '0' : '1'); try { navGo(location.href); } catch (e) { location.reload(); } });
+  btn(() => 'CONSTRUCT HUB PLAQUES: ' + CONPLQ.mode + (CONPLQ.mode === 'MURAL' ? ' (8 m banners round the hall, 2048 atlas, 2 draws)' : CONPLQ.mode === 'SMALL' ? ' (the 1791 size)' : '') + ' -- reloads', () => { const L = ['MURAL', 'SMALL', 'OFF']; sv('jax.hubPlaques2', L[(L.indexOf(CONPLQ.mode) + 1) % 3]); try { navGo(location.href); } catch (e) { location.reload(); } });
   btn(() => 'CONSTRUCT HUB ENTRY: ' + (CON.entry === 'SKYDIVE' ? 'SKYDIVE (DEBUG, this session only: the old 1755 per-pad rise)' : 'GATE (the walk-through)'), () => { CON.entry = CON.entry === 'SKYDIVE' ? 'GATE' : 'SKYDIVE'; /* session only: never saved */ });
   btn(() => 'CONSTRUCT SKYDIVE FOG LIFT: ' + CONSD.fogAlt + (CONSD.fogAlt ? ' (the city seen further from up high; ~+180 draws at the top)' : ' (0: the build front reveals the city below; no draw spike)'), () => { const L = [0, .4, .75]; CONSD.fogAlt = L[(L.indexOf(CONSD.fogAlt) + 1) % L.length]; sv('jax.conDiveFog', CONSD.fogAlt); });
   btn(() => 'CONSTRUCT BUILD-UP: ' + (CONBU.staged ? 'STAGED (streets in segments, blocks, buildings in 3 tiers: hologram -> materialise, sounds per event)' : 'OLD (the 1692 rise)'), () => { CONBU.staged = !CONBU.staged; sv('jax.conBU', CONBU.staged ? 'STAGED' : 'OLD'); });
