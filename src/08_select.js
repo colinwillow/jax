@@ -576,7 +576,7 @@ const MMS = {
    its edges with tick-mark rows and hinge ticks, a tactile click per fold. ~.3 s each, never blocking input. No filters / shadows. Perf LOOK: MENU FOLD (jax.mfold) */
 const MFOLD = { on: (() => { try { return localStorage.getItem('jax.mfold') !== 'OLD'; } catch (e) { return true; } })(), dur: 300 };
 setTimeout(() => { if (window.JAX) JAX.mmOpen = mmOpen; /* debug */ if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'MENU FOLD: ' + (MFOLD.on ? 'UNFOLD (FUI folds)' : 'OLD'); l();
-  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); MFOLD.on = !MFOLD.on; try { localStorage.setItem('jax.mfold', MFOLD.on ? 'UNFOLD' : 'OLD'); } catch (er) {} l(); }); perfRow('LOOK', b); }, 0);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); MFOLD.on = !MFOLD.on; try { localStorage.setItem('jax.mfold', MFOLD.on ? 'UNFOLD' : 'OLD'); } catch (er) {} l(); }); perfRow('TITLE', b); }, 0);
 { const st = document.createElement('style'); st.textContent = `.mfwrap { position: fixed; pointer-events: none; z-index: 2147482000; perspective: 900px; }
   .mfstrip { position: absolute; left: 0; width: 100%; overflow: hidden; backface-visibility: hidden; }
   .mfstrip > .mfclone { position: absolute; left: 0; margin: 0 !important; transform: none !important; animation: none !important; transition: none !important; }
@@ -1811,7 +1811,7 @@ function mlabUrls(id) { const B = './images/ui/menu/', v = '.webp?v=' + BUILD, p
   if (pid === 'story' && MLAB.style !== 'OFF') L.push(B + 'styles/story_' + MLAB.style.toLowerCase() + v);
   if (MLAB.mode === 'PANEL') L.push(B + 'panel/' + pid + v); L.push(B + 'plates/' + id + v); return L; }
 setTimeout(() => { if (typeof perfRow !== 'function') return; const mk = (lab, key, opts, get, set) => { const b = document.createElement('button'), l = () => b.textContent = lab + ': ' + get(); l();
-    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const v = opts[(opts.indexOf(get()) + 1) % opts.length]; set(v); try { localStorage.setItem(key, v); } catch (er) {} l(); setTimeout(() => location.reload(), 150); }); perfRow('LOOK', b); };
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const v = opts[(opts.indexOf(get()) + 1) % opts.length]; set(v); try { localStorage.setItem(key, v); } catch (er) {} l(); setTimeout(() => location.reload(), 150); }); perfRow('TITLE', b); };
   mk('MENU LABELS', 'jax.mlabels', ['PLATES', 'PANEL'], () => MLAB.mode, v => MLAB.mode = v); mk('MENU LABEL STYLE TEST', 'jax.mlstyle', ['OFF', 'FUI', 'MECH', 'HOLO'], () => MLAB.style, v => MLAB.style = v); }, 0);
 function rmenuImg(T, seg) { const id = rmenuId(T), C = RING.imgs || (RING.imgs = {}); if (C[id] === null) return; /* (1008) his BUTTON PLATES: images/ui/menu/plates/<id>.webp -- a frame + icon + word, ~2.4:1 */
   const apply = P => { const lab = seg.lab; if (!lab.parent) return; if (lab.material.map && !lab.material.map.userData.shared) lab.material.map.dispose(); const n = RING.n, rr = RING.R2 + .025; if (!P.geos[n]) { const arc = rr * RING.span * .94, wp = Math.min(arc, RING.H * 1.12 * P.asp) * clamp(P.iw / 580, .55, 1.12), hp = wp / P.asp; P.geos[n] = new THREE.CylinderGeometry(rr, rr, hp, 20, 1, true, -wp / rr / 2, wp / rr).translate(0, RING.H / 2, 0); } lab.geometry = P.geos[n]; lab.material.map = P.tex; lab.material.needsUpdate = true; seg.plate = P;
@@ -2181,13 +2181,14 @@ setTimeout(() => { const r = document.createElement('div'); r.style.cssText = 'd
 // default closed): LOOK / GRID / PERFORMANCE / PLAYER & MOVES / ENEMIES & BOTS / ONLINE / AUDIO / DEBUG / MISC. New rows: perfRow('SECTION', el).
 // Old code that still appends to `#perf .prow` keeps working: that first .prow is a hidden STAGING row, swept every PSEC.every ms -- each row is moved
 // into its section by its label (PSEC.rules) or its data-p key; an empty status chip follows the row beside it; anything unknown lands in MISC.
-const PSEC = { names: ['LOOK', 'COSMETICS', 'GRID', 'PERFORMANCE', 'PLAYER & MOVES', 'COMBO', 'EMP', 'CAMERA', 'BIKE', 'ENEMIES & BOTS', 'ONLINE', 'AUDIO', 'DEBUG', 'MISC'], el: {}, every: 400, wait: 1500,
+const PSEC = { names: ['TITLE', 'LOOK', 'COSMETICS', 'GRID', 'PERFORMANCE', 'PLAYER & MOVES', 'COMBO', 'EMP', 'CAMERA', 'BIKE', 'ENEMIES & BOTS', 'ONLINE', 'AUDIO', 'DEBUG', 'MISC'], el: {}, every: 400, wait: 1500,
   st: (() => { try { return JSON.parse(localStorage.getItem('jax.perfsec') || '{}'); } catch (e) { return {}; } })(),
   keys: { shadow: 'PERFORMANCE', res: 'PERFORMANCE', fcap: 'PERFORMANCE', bloomres: 'PERFORMANCE', gi: 'PERFORMANCE', bench: 'PERFORMANCE', drawrep: 'PERFORMANCE', look: 'LOOK', tune: 'LOOK',
     melee: 'PLAYER & MOVES', smash: 'PLAYER & MOVES', flourish: 'PLAYER & MOVES', slidetk: 'PLAYER & MOVES', slidedir: 'PLAYER & MOVES', airdodge: 'PLAYER & MOVES', saber: 'PLAYER & MOVES', melexit: 'PLAYER & MOVES', bspd: 'PLAYER & MOVES' },
   rules: [['AUDIO', /SOUND/], ['ONLINE', /^ONLINE/], ['GRID', /^(GRID|NEON BOARD|AIR STRENGTH|REVEAL RADIUS|COMBO WARP|WARP)/], ['LOOK', /^(TITLE CAM|HERO HUE|SKY|BACKDROP|GROUND|ACCENT|TIME|GLOW|TOON|LOOK|AA\b)/],
     ['PERFORMANCE', /^(PHYSICS|RES\b|SHADOWS|FRAME CAP|BLOOM|GI\b|TEST|DRAW REPORT|VOXEL|FPS)/], ['ENEMIES & BOTS', /^(ENEMIES|GOD MODE|CENTIPEDE|BOT|HIT MARKER|DMG NUMBERS|WASP|HIVE)/],
     ['PLAYER & MOVES', /^(GREN|PICKUP|LOADOUT|CUBE FLOAT|SWAP|SLIDE TACKLE|AIR DODGE|ARM SABER|MELEE|BULLET SPEED|GRIP|DUAL|WALL)/], ['DEBUG', /^(WHAT IS THIS|NOW TAP|LOOT TEST|TELEPORT|CAM NaN)/]] };
+PSEC.titleRe = /^(TITLE|SELECT|MENU|RING|HERO VARIANTS|LOAD ART|SIGIL)/;
 function psecSave() { try { localStorage.setItem('jax.perfsec', JSON.stringify(PSEC.st)); } catch (e) {} }
 function psecHead(label, open, body) { const h = document.createElement('button'); h.className = 'psh'; const draw = () => h.textContent = label + (body.style.display === 'none' ? '  ▸' : '  ▾');
   body.style.display = open ? '' : 'none'; draw(); h.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); body.style.display = body.style.display === 'none' ? '' : 'none'; PSEC.st[label] = body.style.display === 'none' ? 0 : 1; psecSave(); draw(); sfxSet('ui', .4, 1.1, 1.2); }); return h; }
@@ -2195,7 +2196,7 @@ function psecInit() { if (PSEC.box) return true; const box = document.getElement
   PSEC.box = box; psTapGuard(box); PSEC.stage = stage; stage.style.display = 'none'; // the staging row: hidden, swept
   box.insertBefore(psecHead('NUMBERS', PSEC.st.NUMBERS !== 0, nums), nums);
   const wrap = document.createElement('div'); wrap.id = 'psecs'; box.insertBefore(wrap, stage.nextSibling);
-  for (const n of PSEC.names) { const body = document.createElement('div'); body.className = 'psb'; wrap.appendChild(psecHead(n, PSEC.st[n] === 1, body)); wrap.appendChild(body); PSEC.el[n] = body; }
+  for (const n of PSEC.names) { const body = document.createElement('div'); body.className = 'psb'; wrap.appendChild(psecHead(n, n === 'TITLE' ? PSEC.st[n] !== 0 : PSEC.st[n] === 1, body)); wrap.appendChild(body); PSEC.el[n] = body; }
   return true; }
 function perfRow(sec, el) { if (!psecInit()) { setTimeout(() => perfRow(sec, el), 50); return; } (PSEC.el[sec] || PSEC.el.MISC).appendChild(el); el.dataset.psec = PSEC.el[sec] ? sec : 'MISC'; }
 function psecOf(el) { if (el.dataset && el.dataset.p && PSEC.keys[el.dataset.p]) return PSEC.keys[el.dataset.p]; if (el.id === 'tune') return 'LOOK';
@@ -2206,8 +2207,32 @@ function psecSweep() { if (!psecInit()) return; const now = performance.now();
       const nb = [el._psN, el._psP].find(x => x && (x.dataset.psec || psecOf(x))); s = nb ? nb.dataset.psec || psecOf(nb) : 'MISC'; }
     (PSEC.el[s] || PSEC.el.MISC).appendChild(el); el.dataset.psec = s; }
   for (const g of [...PSEC.box.querySelectorAll(':scope > .prow')]) if (g !== PSEC.stage && !g.dataset.psec) { PSEC.el['PLAYER & MOVES'].appendChild(g); g.dataset.psec = 'PLAYER & MOVES'; } // gripPanel's own block
+  /* (1731) TITLE: every title / select / menu switch gathers into one section at the top (open by default), so the title's DEBUG pill shows them first */
+  for (const n of PSEC.names) { if (n === 'TITLE') continue; for (const el of [...PSEC.el[n].children]) { const t = (el.textContent || '').trim().toUpperCase(); if (PSEC.titleRe.test(t)) { PSEC.el.TITLE.appendChild(el); el.dataset.psec = 'TITLE'; } } }
   for (const n of PSEC.names) { const b = PSEC.el[n], h = b.previousSibling; const want = b.children.length ? '' : 'none'; if (h.style.display !== want) h.style.display = want; } } // empty sections hide
 setInterval(psecSweep, PSEC.every);
+/* (1731, Colin: "I can't reach the debug panel from the START screen") the title's DEBUG PILL: bottom-left inside the safe area, styled like the FPS chip. Tap = the same perf panel
+   (search bar, TITLE section on top) over the title. Its chevron (or a press-and-hold) folds it into a 7 px edge tab for clean footage; tap the tab to bring it back (jax.tdbgfold).
+   Title screens only; FILM MODE and pause hide it. */
+{ const TD = { fold: (() => { try { return localStorage.getItem('jax.tdbgfold') === '1'; } catch (e) { return false; } })() };
+  const st = document.createElement('style'); st.textContent = `#tdbg { position: fixed; left: calc(env(safe-area-inset-left) + 8px); bottom: calc(env(safe-area-inset-bottom) + 8px); z-index: 27; display: none; align-items: center; gap: 0;
+      font: 800 10px/1 ui-monospace, monospace; color: #2ff; background: rgba(0,0,0,.55); border: 1px solid rgba(40,255,255,.45); border-radius: 6px; touch-action: none; user-select: none; -webkit-user-select: none; }
+    body.selecting #tdbg { display: flex; } body.film #tdbg, body.paused #tdbg, body.loading #tdbg { display: none !important; }
+    #tdbg .tdl { padding: 5px 7px 5px 8px; letter-spacing: .08em; } #tdbg .tdc { padding: 5px 7px; border-left: 1px solid rgba(40,255,255,.3); opacity: .8; }
+    #tdbg.on { color: #001b1f; background: #2ff; }
+    #tdbg.fold { left: env(safe-area-inset-left); width: 7px; height: 34px; padding: 0; border-left: 0; border-radius: 0 4px 4px 0; background: rgba(40,255,255,.22); border-color: rgba(40,255,255,.35); }
+    #tdbg.fold > span { display: none; } #tdbg.fold::before { content: ''; position: absolute; left: 0; right: -18px; top: -10px; bottom: -10px; }`; document.head.appendChild(st);
+  const el = document.createElement('div'); el.id = 'tdbg'; el.innerHTML = '<span class="tdl">DEBUG</span><span class="tdc">‹</span>'; document.body.appendChild(el);
+  const draw = () => { el.classList.toggle('fold', TD.fold); const p = document.getElementById('perf'); el.classList.toggle('on', !TD.fold && !!(p && p.classList.contains('on'))); };
+  const setFold = f => { TD.fold = f; try { localStorage.setItem('jax.tdbgfold', f ? '1' : '0'); } catch (e) {} draw(); };
+  const openPanel = () => { const bd = document.getElementById('build'); if (bd) bd.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
+    const p = document.getElementById('perf'); if (p && p.classList.contains('on') && PSEC.el.TITLE) { psecSweep(); const b = PSEC.el.TITLE; if (b.style.display === 'none') b.previousSibling.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); p.scrollTop = 0; } draw(); };
+  let hold = 0, held = false;
+  el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); held = false; clearTimeout(hold); if (TD.fold) { held = true; setFold(false); return; } /* the tab only unfolds */
+    if (e.target.classList.contains('tdc')) { held = true; setFold(true); return; } hold = setTimeout(() => { held = true; setFold(true); }, 550); });
+  el.addEventListener('pointerup', e => { e.stopPropagation(); clearTimeout(hold); if (held || TD.fold) return; openPanel(); });
+  el.addEventListener('pointercancel', () => clearTimeout(hold));
+  setInterval(draw, 500); draw(); if (window.JAX) JAX.tdbg = { open: openPanel, fold: setFold }; }
 // FPS ON HUD: a tiny FPS / worst-ms chip under the BUILD tag while playing (perfTick feeds it every .5 s), toggled in PERFORMANCE (jax.fpschip)
 const FPSC = { on: (() => { try { return localStorage.getItem('jax.fpschip') !== '0'; } catch (e) { return true; } })(), el: document.createElement('div') };
 FPSC.el.id = 'fpschip'; document.body.appendChild(FPSC.el);
