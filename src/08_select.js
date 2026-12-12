@@ -2625,6 +2625,9 @@ function hvarPick(e) { const lead = CHARS[selIdx].id; try { localStorage.setItem
 function hvarSwapFx() { const R = TW.rv; if (!R || !R.on) return; if (!R.f0) R.f0 = [R.flash, R.scan, R.end]; R.flash = .04; R.scan = .26; R.end = .05; HVSW.quick = true; twRevealEnd(); /* the quick SCAN, never the 2 s swarm */
   try { TW.clip.constant = selRoot.getWorldPosition(new THREE.Vector3()).y - .05; } catch (e) {} /* hidden from the first frame: the scan builds her up, never a pop */ R.pend = true;
   clearTimeout(HVSW.rt); HVSW.rt = setTimeout(() => { HVSW.quick = false; if (R.f0) { [R.flash, R.scan, R.end] = R.f0; R.f0 = null; } }, 1200); }
+const SKP = { mode: (() => { try { return localStorage.getItem('jax.skinpick') === 'OLD' ? 'OLD' : 'FIXED'; } catch (e) { return 'FIXED'; } })() }; /* (1772) SKIN PICKER: FIXED (default) / OLD */
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'SKIN PICKER: ' + (SKP.mode === 'FIXED' ? 'FIXED (one bar, never moves)' : 'OLD (arrows beside her)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SKP.mode = SKP.mode === 'FIXED' ? 'OLD' : 'FIXED'; try { localStorage.setItem('jax.skinpick', SKP.mode); } catch (er) {} l(); }); perfRow('TITLE', b); }, 0);
 // ---------------------------------------------------------------- SKIN PICKER (build 722, 07 skinApply): a small ◀ SKIN NAME ▶ row just above the hero's name, only for a hero
 // with more than one skin; the choice is saved per hero
 /* (1514, his: "I need a better place for the skin arrows -- it's covering up the normal stuff; maybe up next to the character") the picker leaves the name card: two
@@ -2642,7 +2645,7 @@ function hvarSwapFx() { const R = TW.rv; if (!R || !R.on) return; if (!R.f0) R.f
     model.traverse(o => { if (!o.isSkinnedMesh || !o.visible || o.userData.xray || !o.geometry || !o.geometry.attributes.position) return; const n = o.geometry.attributes.position.count, stp = Math.max(1, Math.floor(n / 300));
       for (let i = 0; i < n; i += stp) { o.getVertexPosition(i, v); v.applyMatrix4(o.matrixWorld).project(camera); if (v.z > 1) continue; const x = (v.x * .5 + .5) * innerWidth, y = (-v.y * .5 + .5) * innerHeight; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } });
     return box = x1 > x0 ? { x0, y0, x1, y1 } : null; };
-  const draw = () => { const lead = CHARS[selIdx] && CHARS[selIdx].id, L = lead ? hvarList(lead) : [], on = !!(L.length > 1 && document.body.classList.contains('flowfighter')), ci = on ? hvarIdx(L) : 0, k = on ? lead + ':' + ci + ':' + L.length + ':' + L.filter(e => !skinOwned(e.e)).length + ':' + (HVSW.busy ? 1 : 0) : '';
+  const draw = () => { const lead = CHARS[selIdx] && CHARS[selIdx].id, L = lead ? hvarList(lead) : [], on = !!(SKP.mode === 'OLD' && L.length > 1 && document.body.classList.contains('flowfighter')), ci = on ? hvarIdx(L) : 0, k = on ? lead + ':' + ci + ':' + L.length + ':' + L.filter(e => !skinOwned(e.e)).length + ':' + (HVSW.busy ? 1 : 0) : '';
     el.style.display = on ? 'block' : 'none'; if (!on) { shown = ''; return; }
     if (k !== shown) { shown = k; const lk = L.filter(e => !skinOwned(e.e)).length; el.querySelector('span').innerHTML = '<small>SKIN ' + (ci + 1) + ' / ' + L.length + (lk ? ' · \u{1F512}' + lk : '') + '</small>' + L[ci].name + (HVSW.busy ? '\u2026' : ''); } /* (1579) (… while the variant builds; the current model stays up meanwhile) the hero's texture skins + its VARIANT MODELS, one list */
     const B = heroBox(); if (!B) return; const [bl, br] = el.querySelectorAll('button'), lab = el.querySelector('span'), hy = B.y0 + (B.y1 - B.y0) * .55, cx = (B.x0 + B.x1) / 2, hw = Math.max(46, (B.x1 - B.x0) * .5 + 24);
@@ -2655,6 +2658,42 @@ function hvarSwapFx() { const R = TW.rv; if (!R || !R.on) return; if (!R.f0) R.f
     const d = +b.dataset.d, base = HVSW.want != null && HVSW.busy ? HVSW.want : hvarIdx(L); let i = base; for (let k = 0; k < L.length; k++) { i = (i + d + L.length) % L.length; if (skinOwned(L[i].e)) break; } /* (SKIN DROP-IN) only the ones she owns */
     HVSW.want = i; hvarPick(L[i]); try { sfxSet('ui', .5, 1.1, 1.2); } catch (er) {} shown = ''; draw(); });
   (function loop() { requestAnimationFrame(loop); if (selecting) try { draw(); } catch (e) {} else el.style.display = 'none'; })(); }
+/* (1772, his on 1769: "those little arrows... she dances around and those arrows move, and depending on the character they're wider or smaller, and the little part
+   that says SKIN above her moves around... it looks messy") SKIN PICKER: FIXED -- one slim neon bar that NEVER follows her: the same size for every hero, anchored to
+   the screen layout. Portrait: on the plinth row between the big hero arrows, just over the name card. Landscape: the footer row, right of SELECT (the left panel's
+   card / arrows / SELECT stack has no room). Chevron ends (‹ ›), "SKIN n / N" + the skin's name in the middle, a pip per skin under it (lit = this one, dim = locked).
+   Perf TITLE: SKIN PICKER: FIXED / OLD (jax.skinpick; OLD = the 1514 arrows that flank her) */
+{ const sel = document.getElementById('select'), el = document.createElement('div'); el.id = 'skbar';
+  el.innerHTML = '<button class="skc" data-d="-1" aria-label="previous skin"><svg viewBox="0 0 12 16"><polyline points="9,2 3,8 9,14"/></svg></button><div class="skm"><div class="skt"></div><div class="skp"></div></div><button class="skc" data-d="1" aria-label="next skin"><svg viewBox="0 0 12 16"><polyline points="3,2 9,8 3,14"/></svg></button>'; sel.appendChild(el);
+  const st = document.createElement('style'); st.textContent = `#skbar { --k: var(--dk, 1); position: absolute; display: none; height: calc(32px * var(--k)); width: calc(232px * var(--k)); z-index: 6; pointer-events: auto; touch-action: manipulation;
+      clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 12px 100%, 0 50%); background: linear-gradient(90deg, #36f4ff, #b46cff 50%, #ff3ad2); }
+    #skbar::before { content: ''; position: absolute; inset: 1.5px; clip-path: polygon(11px 0, calc(100% - 11px) 0, 100% 50%, calc(100% - 11px) 100%, 11px 100%, 0 50%); background: linear-gradient(180deg, rgba(26,8,44,.94), rgba(10,4,22,.94)); }
+    #skbar > * { position: relative; } #skbar { display: none; align-items: stretch; } #skbar.on { display: flex; }
+    #skbar .skc { flex: 0 0 calc(38px * var(--k)); border: 0; background: none; padding: 0; margin: 0; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+    #skbar .skc svg { width: calc(9px * var(--k)); height: calc(13px * var(--k)); fill: none; stroke: #36f4ff; stroke-width: 2.4; stroke-linecap: square; }
+    #skbar .skc:first-child { border-right: 1px solid rgba(54,244,255,.35); } #skbar .skc:last-child { border-left: 1px solid rgba(255,58,210,.35); } #skbar .skc:last-child svg { stroke: #ff6ae0; }
+    #skbar .skc:active { background: rgba(255,58,210,.28); }
+    #skbar .skm { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(3px * var(--k)); pointer-events: none; }
+    #skbar .skt { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 800 calc(10.5px * var(--k))/1 system-ui, sans-serif; letter-spacing: .14em; color: #fff; }
+    #skbar .skt small { font: 800 calc(8.5px * var(--k))/1 ui-monospace, monospace; letter-spacing: .12em; color: #ff8fe6; margin-right: calc(6px * var(--k)); }
+    #skbar .skp { display: flex; gap: calc(3px * var(--k)); } #skbar .skp i { width: calc(9px * var(--k)); height: 2px; background: rgba(54,244,255,.28); } #skbar .skp i.c { background: #36f4ff; } #skbar .skp i.l { background: rgba(255,255,255,.12); }`; document.head.appendChild(st);
+  let shown = '', pos = ''; const R = id => { const e = document.getElementById(id); if (!e || e.offsetParent === null) return null; const c = getComputedStyle(e); if (c.visibility === 'hidden') return null; const r = e.getBoundingClientRect(); return r.width > 2 ? r : null; };
+  const place = () => { const W = innerWidth, H = innerHeight, bw = el.offsetWidth, bh = el.offsetHeight, P = R('selprev'), N = R('selnext'), G = R('flowgo'); let x, y;
+    if (W <= H) { /* portrait: centred between the big arrows' inner edges, its bottom a little into the arrows' row (= just over the name card's holder) */
+      const l = P ? P.right : 0, r = N ? N.left : W; x = (l + r) / 2 - bw / 2; y = (P ? P.top : (G ? G.top - 150 : H * .72)) + 16 * (window.DKS || 1) - bh; }
+    else { /* landscape: the footer row, right of SELECT, its middle on SELECT's middle */
+      const sx = G ? G.right : W * .38; x = sx + 18 * (window.DKS || 1); y = G ? G.top + G.height / 2 - bh / 2 : H - bh - 12; }
+    const k = Math.round(x) + ',' + Math.round(y); if (k !== pos) { pos = k; el.style.left = Math.round(x) + 'px'; el.style.top = Math.round(y) + 'px'; } };
+  const draw = () => { const lead = CHARS[selIdx] && CHARS[selIdx].id, L = lead ? hvarList(lead) : [], on = !!(SKP.mode === 'FIXED' && selecting && L.length > 1 && document.body.classList.contains('flowfighter') && (!FLOW.steps || FLOW.step === 'fighter' || !FLOW.step));
+    el.classList.toggle('on', on); if (!on) { shown = ''; return; } const ci = hvarIdx(L), lk = L.filter(e => !skinOwned(e.e)).length, k = lead + ':' + ci + ':' + L.length + ':' + lk + ':' + (HVSW.busy ? 1 : 0);
+    if (k !== shown) { shown = k; el.querySelector('.skt').innerHTML = '<small>SKIN ' + (ci + 1) + '/' + L.length + (lk ? ' \u{1F512}' + lk : '') + '</small>' + L[ci].name + (HVSW.busy ? '…' : '');
+      el.querySelector('.skp').innerHTML = L.map((e, i) => '<i class="' + (i === ci ? 'c' : !skinOwned(e.e) ? 'l' : '') + '"></i>').join(''); }
+    place(); };
+  el.addEventListener('pointerdown', e => { const b = e.target.closest('button'); e.preventDefault(); e.stopPropagation(); if (!b) return; const lead = CHARS[selIdx] && CHARS[selIdx].id, L = lead ? hvarList(lead) : []; if (L.length < 2) return;
+    const d = +b.dataset.d, base = HVSW.want != null && HVSW.busy ? HVSW.want : hvarIdx(L); let i = base; for (let k = 0; k < L.length; k++) { i = (i + d + L.length) % L.length; if (skinOwned(L[i].e)) break; }
+    HVSW.want = i; hvarPick(L[i]); try { sfxSet('ui', .5, 1.1, 1.2); } catch (er) {} try { tsfx('rclick'); } catch (er) {} shown = ''; draw(); });
+  (function loop() { requestAnimationFrame(loop); try { draw(); } catch (e) {} })();
+  setTimeout(() => { if (window.JAX) JAX.skbar = () => ({ on: el.classList.contains('on'), rect: (r => [r.left, r.top, r.right, r.bottom].map(Math.round))(el.getBoundingClientRect()), text: el.querySelector('.skt').textContent }); }, 0); }
 
 // ---------------------------------------------------------------- (1321, his on 1317 iPhone LANDSCAPE: "in wide screen everything is all messed up") CHOOSE YOUR FIGHTER, WIDE:
 // the sides of the wide screen hold the info, the hero stands framed in the middle --
@@ -2676,7 +2715,7 @@ function hvarSwapFx() { const R = TW.rv; if (!R || !R.on) return; if (!R.f0) R.f
 const SELOV = { n: 0, worst: '' };
 function selOverlap() { const R = []; const add = (name, el) => { if (!el) return; const cs = getComputedStyle(el); if (cs.display === 'none' || cs.visibility === 'hidden') return; const r = el.getBoundingClientRect(); if (r.width < 4 || r.height < 4) return; R.push([name, r.left, r.top, r.right, r.bottom]); };
   add('logo', document.querySelector('#select .title')); add('title', FLOW.el && (FLOW.el.classList.contains('logo') ? FLOW.el.querySelector('img.stl') : FLOW.el.querySelector('b'))); add('prev', document.getElementById('selprev')); add('next', document.getElementById('selnext'));
-  add('name', document.getElementById('selname')); add('card', document.getElementById('selcard')); { const sk = document.getElementById('selskin'); if (sk && sk.style.display !== 'none') { const bs = sk.querySelectorAll('button'); add('skinL', bs[0]); add('skinR', bs[1]); add('skinName', sk.querySelector('span')); } } add('select', document.getElementById('flowgo')); /* (1514) the skin control's own pieces + SELECT */
+  add('name', document.getElementById('selname')); add('card', document.getElementById('selcard')); { const sk = document.getElementById('selskin'); if (sk && sk.style.display !== 'none') { const bs = sk.querySelectorAll('button'); add('skinL', bs[0]); add('skinR', bs[1]); add('skinName', sk.querySelector('span')); } } { const kb = document.getElementById('skbar'); if (kb && kb.classList.contains('on')) add('skinBar', kb); } add('select', document.getElementById('flowgo')); /* (1514) the skin control's own pieces + SELECT */
   if (model && model.visible) { const v = new THREE.Vector3(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;   /* her screen box from her SKINNED vertices as posed (a sample), not the bind-pose bounds */
     model.traverse(o => { if (!o.isSkinnedMesh || !o.visible || o.userData.xray || !o.geometry || !o.geometry.attributes.position) return;   /* her body (skinned meshes): not the aim / FX helpers her rig carries */ const n = o.geometry.attributes.position.count, st = Math.max(1, Math.floor(n / 600));
       for (let i = 0; i < n; i += st) { o.getVertexPosition(i, v); v.applyMatrix4(o.matrixWorld).project(camera); if (v.z > 1) continue; const x = (v.x * .5 + .5) * innerWidth, y = (-v.y * .5 + .5) * innerHeight; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } });
