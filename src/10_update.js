@@ -1585,6 +1585,9 @@ function enemyHide() { for (const G of golems) if (G.m && G.m.visible) G.m.visib
   b.textContent = 'VO AUDITION: TAP'; back.textContent = 'VO AUDITION <';
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); go(1); }); back.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); go(-1); });
   perfRow('AUDIO', b); perfRow('AUDIO', back); }
+// PAD SOUND (1726, 06 PADSND): the Construct hub's pressure plates. MECH = heavy plate sink + latch clunk + tink, soft reversed release, a subtle hum on arm; OLD = the zap set. A tap previews press -> release.
+{ const b = document.createElement('button'), lb = () => b.textContent = 'PAD SOUND: ' + (PADSND.mech ? 'MECH (plate + latch clunk + tink)' : 'OLD'); lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); PADSND.mech = !PADSND.mech; try { localStorage.setItem('jax.padsnd', PADSND.mech ? 'MECH' : 'OLD'); } catch (er) {} lb(); audio(); if (PADSND.mech) { padMechArm(); padMechPress(); setTimeout(padMechRelease, 1100); } }); perfRow('AUDIO', b); }
 // SKATE ROLL (1666, 06 SKSND): the skates' rolling voice (whir + rumble + hiss by speed, skid on carves, wall whoosh, landing clack).
 { const b = document.createElement('button'), lb = () => b.textContent = 'SKATE ROLL: ' + (SKSND.on ? 'ON' : 'OFF'); lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SKSND.on = !SKSND.on; try { localStorage.setItem('jax.skroll', SKSND.on ? '1' : '0'); } catch (er) {} lb(); }); perfRow('AUDIO', b);

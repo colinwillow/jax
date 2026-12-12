@@ -596,8 +596,9 @@ const CONPF = { depth: .09, k: 170, c: 8.5, lag: .09, lagUp: .14, armDelay: .28,
 CON.padHeavy = (() => { try { return localStorage.getItem('jax.conPadFeel') !== 'OLD'; } catch (e) { return true; } })();
 function conClicks(n, gap, vol, f = 2100) { for (let i = 0; i < n; i++) setTimeout(() => { conTone('square', f * (1 - i * .04), f * .45, .03, vol * (1 - i * .08), 5200); conTone('triangle', 420, 160, .05, vol * .6, 1400); }, i * gap); }
 function conPadLock(p) { const P = player;   /* the plate hits its stop: everything at once */
+  if (typeof PADSND !== 'undefined' && PADSND.mech) { try { padMechPress(); } catch (e) {} } else { /* (1726) PAD SOUND MECH (06); OLD below */
   try { sfxSet('slam', .75, .5, .58); sfxSet('imp_metal', .55, .55, .65); sfxSet('rumble', .45, .55, .65); } catch (e) {}
-  conTone('triangle', 92, 42, .32, .5, 380); conTone('sawtooth', 58, 36, 1.3, .2, 150); conClicks(6, 46, .16);
+  conTone('triangle', 92, 42, .32, .5, 380); conTone('sawtooth', 58, 36, 1.3, .2, 150); conClicks(6, 46, .16); }
   shake = Math.max(shake, CONPF.shake * Math.max(.4, 1 - Math.hypot(camera.position.x - p.x, camera.position.z - p.z) / 30));
   conPadDust(p, 1); CON.sigP = 1; p.armT = CONPF.armDelay; }
 function conPuff(x, y, z, vx, vy, vz, ...r) { try { puff(_cV.set(x, y, z).clone(), new THREE.Vector3(vx, vy, vz), ...r); const q = PARTS[(partHead + PARTS.length - 1) % PARTS.length]; q.s.position.set(x, y, z); q.v.set(vx, vy, vz); } catch (e) {} }   /* exactly here (puff maps through the gravity frame) */
@@ -612,7 +613,7 @@ function conPadTick(dt) { const P = player;
     else { if (on !== p.on) { p.on = on; p.lagT = on ? CONPF.lag : CONPF.lagUp; p.locked = false; p.topped = false; }
       if (p.lagT > 0) p.lagT -= dt; else { const tgt = p.on ? 1 : 0, ns = Math.ceil(dt * 240), h = dt / ns; for (let q = 0; q < ns; q++) { p.dv += (CONPF.k * (tgt - p.down) - CONPF.c * p.dv) * h; p.down += p.dv * h; }   /* sub-stepped: stable at any frame rate */
         if (p.on && !p.locked && p.down >= .98) { p.locked = true; conPadLock(p); }
-        if (!p.on && !p.topped && p.down <= .02 && p.dv < 0) { p.topped = true; try { sfxSet('imp_metal', .28, .85, .95); } catch (e) {} conTone('triangle', 130, 70, .16, .18, 520); conClicks(2, 60, .07, 1700); conPadDust(p, .35); } }
+        if (!p.on && !p.topped && p.down <= .02 && p.dv < 0) { p.topped = true; if (typeof PADSND !== 'undefined' && PADSND.mech) { try { padMechRelease(); } catch (e) {} } else { try { sfxSet('imp_metal', .28, .85, .95); } catch (e) {} conTone('triangle', 130, 70, .16, .18, 520); conClicks(2, 60, .07, 1700); } conPadDust(p, .35); } }
       p.down = Math.max(-.25, Math.min(1.3, p.down));
       if (p.armT > 0) { p.armT -= dt; if (p.armT <= 0 && p.on && CON.arm !== p.D.id) conArm(p.D.id); } }
     const dd = Math.max(0, p.down); p.plate.position.y = .11 - CONPF.depth * p.down; p.box.y1 = .2 - CONPF.depth * dd;
@@ -629,7 +630,7 @@ function conPadTick(dt) { const P = player;
   const lz = P.pos.z - CON.gateF.z, lx = P.pos.x - CON.gateF.x, ly = P.pos.y + .9 - CONGATE.cy, pz = CON.prevGz; CON.prevGz = lz;
   M.material.uniforms.uNear.value.set(lx + CON.gateF.x, P.pos.y + .9, 0, D && G.open > .3 ? Math.max(0, Math.min(1, (4 - lz) / 4)) * .7 * (lz > 0 ? 1 : 0) : 0);   /* the bulge toward her */
   if (D && G.open > .6 && pz !== undefined && pz > 0 && lz <= 0 && Math.hypot(lx, ly) < CONGATE.ri - .7) { conWarpStart(_cV.set(P.pos.x, P.pos.y + .9, CON.gateF.z)); conGo(D, CON.gateC); } }
-function conArm(id) { if (CON.arm === id) return; CON.arm = id; CON.sigP = Math.max(CON.sigP || 0, .7);   /* the sigil answers: a pulse */ if (CON.gateGo) { CON.gateGo.lock = 0; } try { if (!CON.padHeavy) sfxSet('imp_metal', .45, 1.5, 1.7); sfxSet('whoosh', .25, 1.3, 1.5); } catch (e) {} conTone('sine', 220, 660, .7, .08, 2400);
+function conArm(id) { if (CON.arm === id) return; CON.arm = id; CON.sigP = Math.max(CON.sigP || 0, .7);   /* the sigil answers: a pulse */ if (CON.gateGo) { CON.gateGo.lock = 0; } if (typeof PADSND !== 'undefined' && PADSND.mech) { try { if (!CON.padHeavy) padMechPress(); padMechArm(); } catch (e) {} } else { try { if (!CON.padHeavy) sfxSet('imp_metal', .45, 1.5, 1.7); sfxSet('whoosh', .25, 1.3, 1.5); } catch (e) {} conTone('sine', 220, 660, .7, .08, 2400); }
   const p = CON.pads.find(q => q.D.id === id); if (p && !p.warm) conPrewarm(p); if (p) { CONP.look = p; CONP.lookT = 1.6; CONP.talk = Math.max(CONP.talk, .9); } }
 // PRE-WARM (on the step, not on the gate): the place's programs compiled + its data uploaded while she walks to the gate -- a few objects a frame
 //   story: the city's own resident pieces (the hub slice, the statics, the streets: hidden in the Construct) get their look / GI patches + compile, hidden;
