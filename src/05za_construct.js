@@ -82,23 +82,32 @@ function conSigil(L, F, x, y, z, s, col, k = 1.2) { const t = s * .14, h = s * .
   conGlow(L, F, s, t, .05, x, y + h / 3, z, col, k); for (const sd of [-1, 1]) conGlow(L, F, s * 1.02, t, .05, x + sd * s / 4, y - h / 6 + .0, z, col, k, { rz: sd * Math.PI / 3 }); }
 function conMerge(L) { const g = mergeGeometries(L); for (const q of L) q.dispose(); L.length = 0; g.computeBoundingSphere(); return g; }
 function conBox(F, x, z, hx, hz, y0, y1) { const cs = Math.cos(F.ry || 0), sn = Math.sin(F.ry || 0); return { x: F.x + cs * x + sn * z, z: F.z - sn * x + cs * z, c: cs, s: sn, hx, hz, y0, y1 }; }
-// ---- THE HUB TOWER (hub_tower.webp): purple stepped tiers, tan corner slabs, pink slots, the cyan stair strip, sigils; the core to 13 m
-function conTower(L, c) { const F0 = { x: c.x, z: c.z, ry: 0 }, PU = CONC.purple, P2 = CONC.purple2, P3 = CONC.purple3, TN = CONC.tan, PK = CONC.pink, CY = CONC.cyan;
-  for (let k = 0; k < 3; k++) { const hs = 8 - 1.4 * k, y0 = 2 * k, yc = y0 + 1;
-    conBlk(L, F0, 2 * hs, 2, 2 * hs, 0, yc, 0, k % 2 ? P2 : PU, { solid: 1, ch: .14, base: 0 });
-    for (let q = 0; q < 4; q++) { const F = { x: c.x, z: c.z, ry: q * Math.PI / 2 };
-      for (const sd of [-1, 1]) { conBlk(L, F, 1.25, 1.95, 1.25, sd * (hs - .5), yc + .02, hs - .5, TN, { ch: .1 });   /* the corner slabs (tan) */
-        conBlk(L, F, 1.4, 1.7, .55, sd * 1.75, yc, hs + .2, P3, { ch: .08 }); conGlow(L, F, .18, 1.1, .05, sd * 1.75, yc, hs + .49, CY, 1.1);   /* the buttresses + cyan slots */
-        conGlow(L, F, Math.max(.6, hs * .55 - 1.4), .2, .05, sd * (2.6 + Math.max(.6, hs * .55 - 1.4) / 2), yc + .45, hs + .02, PK, 1.2);   /* the pink slots */
-        if (k < 3) conBlk(L, F, 1.6, 1.2, .5, sd * (hs - 2.6), yc - .3, hs + .15, P2, { ch: .07 }); }
-      for (let b = 0; b < 3; b++) conGlow(L, F, 1.5, .14, .05, 0, y0 + .4 + b * .6, hs + .02, CY, 1.3);   /* the cyan stair strip, up the front of each face */
-      if (k === 2) { conBlk(L, F, 2.3, 1.7, .3, 0, yc, hs + .1, P2, { ch: .05 }); conSigil(L, F, 0, yc, hs + .27, 1.0, PK, 1.4); } } }
-  /* (Dec 11, his: "you can't see where the blue animation comes out, it's too high") THE DAIS: the hub is 3 tiers (top 6 m), crowned by a round holo
-     dais at 6-6.5 m -- the beam and the HOLOGRAM rise out of it, in view from her eye height */
-  { const r = 3.3, n = 12; for (let i = 0; i < n; i++) { const a = i * 2 * Math.PI / n, F = { x: c.x + r * Math.sin(a), z: c.z + r * Math.cos(a), ry: a };
-      conBlk(L, F, 2 * r * Math.sin(Math.PI / n) * 1.06, .5, 1.3, 0, 6.25, 0, i % 2 ? P2 : P3, { ch: .06 }); conGlow(L, F, 2 * (r + .66) * Math.sin(Math.PI / n) * 1.02, .1, .05, 0, 6.32, .66, CY, 1.6);
-      if (i % 3 === 0) conBlk(L, F, .7, .9, .7, 0, 6.7, .2, TN, { ch: .06 }); }
-    conBlk(L, F0, 5.2, .3, 5.2, 0, 6.15, 0, P2, { ch: .05 }); conGlow(L, F0, 2.4, .1, 2.4, 0, 6.36, 0, CY, 1.4); CON.boxes.push(conBox(F0, 0, 0, 3.6, 3.6, 6, 6.5)); } }
+// ---- THE CENTERPIECE, flat (Colin on 1679: "turn it into a FLAT mechanical PAD on the floor -- a Stargate-like ring / dais laid on the ground, cables and wires
+// running out from it across the floor, panels, lights; the HOLOGRAM projects UP from that pad"). Two shallow steps (.3 + .3 m: walkable, annulus floors): a
+// purple segmented RIM with tan chevron blocks + pink edge light, a dark mechanical DECK of panels with cyan light slots, an IRIS ring, the EMITTER at the
+// centre (the beam, the hologram and the presence rise from it), and CABLES running out across the floor to sockets at the wall foot.
+function conTube(L, pts, r, col, glow = 0) { const g0 = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), Math.max(8, pts.length * 6), r, 6, false), g = g0.toNonIndexed(); g0.dispose(); g.deleteAttribute('uv');
+  const n = g.attributes.position.count, C = new Float32Array(n * 3), G = new Float32Array(n).fill(glow), A = new Float32Array(n).fill(glow ? 1 : .8); _cC.setHex(col).convertSRGBToLinear();
+  for (let i = 0; i < n; i++) C.set([_cC.r, _cC.g, _cC.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setAttribute('aG', new THREE.BufferAttribute(G, 1)); g.setAttribute('aAO', new THREE.BufferAttribute(A, 1)); L.push(g); }
+function conCenterPad(L, c) { const PU = CONC.purple, P2 = CONC.purple2, P3 = CONC.purple3, TN = CONC.tan, PK = CONC.pink, CY = CONC.cyan, DK = 0x4a3d5c, DK2 = 0x5a4b6e, R = CON.R;
+  const ring = (r, depth, h, y, n, colFn, opt = {}) => { for (let i = 0; i < n; i++) { const a = (i + .5) * 2 * Math.PI / n, F = { x: c.x + r * Math.sin(a), z: c.z + r * Math.cos(a), ry: a };
+      conBlk(L, F, 2 * (r + depth / 2) * Math.sin(Math.PI / n) * 1.02, h, depth, 0, y, 0, colFn(i), Object.assign({ ch: .05 }, opt)); if (opt.each) opt.each(F, i, a); } };
+  // the RIM (step 1, top .3): purple chord blocks, a pink light on its outer face, tan CHEVRONS every 4th (taller, a cyan slot on top)
+  ring(8.4, 1.6, .3, .15, 36, i => i % 2 ? PU : P2, { each: (F, i) => { conGlow(L, F, 1.4, .06, .04, 0, .2, .82, PK, 1.3);
+    if (i % 4 === 0) { conBlk(L, F, 1.2, .5, 1.3, 0, .25, 0, TN, { ch: .08 }); conGlow(L, F, .7, .04, .18, 0, .51, 0, CY, 1.6); } } });
+  // the DECK (step 2, top .6): two rings of dark mechanical panels, cyan light slots radiating out, small bolts
+  ring(6.4, 2.4, .6, .3, 28, i => i % 3 ? DK : DK2, { each: (F, i) => { if (i % 2 === 0) conGlow(L, F, .12, .04, 1.8, 0, .61, 0, CY, 1.4); else conBlk(L, F, .9, .05, .5, 0, .62, .5, CONC.plate, { ch: .01 }); } });
+  ring(4.0, 2.4, .6, .3, 20, i => i % 2 ? DK2 : DK, { each: (F, i) => { if (i % 2) conGlow(L, F, .1, .04, 1.4, 0, .61, 0, PK, 1.2); } });
+  // the IRIS (top .66): purple segments with a pink inner edge; the EMITTER: a dark disc, two cyan light rings
+  ring(2.25, 1.3, .66, .33, 16, i => i % 2 ? P3 : P2, { each: (F) => conGlow(L, F, .6, .04, .05, 0, .67, -.62, PK, 1.5) });
+  ring(.85, 1.2, .62, .31, 12, () => CONC.plate, { each: (F, i) => { conGlow(L, F, .42, .03, .05, 0, .63, .55, CY, 2); conGlow(L, F, .25, .03, .05, 0, .63, -.15, CY, 2); } });
+  CON.ann.push({ r0: 0, r1: 7.6, y: .6 }, { r0: 7.6, r1: 9.2, y: .3 });
+  // the CABLES: out across the floor to the wall (clear of the pads, the call plate, her lane and the gate), clamps along them, a socket at the wall
+  for (const [k, phi] of [1.22, 1.6, 2.75, -1.22, -1.6, -2.4, -2.75].entries()) { const pts = [], r0 = 9.1, r1 = R - .6, sw = (k % 2 ? 1 : -1) * .07;
+    for (let s = 0; s <= 12; s++) { const u = s / 12, r = r0 + (r1 - r0) * u, a = phi + Math.sin(u * Math.PI) * sw; pts.push(new THREE.Vector3(c.x + r * Math.sin(a), .13 + .05 * Math.sin(u * 9), c.z + r * Math.cos(a))); }
+    conTube(L, pts, .15, 0x2e2638); for (const off of [-.32, .32]) conTube(L, pts.map((p, i) => { const a = Math.atan2(p.x - c.x, p.z - c.z); return new THREE.Vector3(p.x + Math.cos(a) * off, .08, p.z - Math.sin(a) * off); }), .07, k % 2 ? 0x45324f : 0x3a3448);
+    for (let s = 2; s < 12; s += 3) { const p = pts[s], a = Math.atan2(p.x - c.x, p.z - c.z); conBlk(L, { x: p.x, z: p.z, ry: a }, 1.1, .32, .4, 0, .16, 0, s % 2 ? TN : CONC.pale, { ch: .05 }); conGlow(L, { x: p.x, z: p.z, ry: a }, .5, .04, .05, 0, .33, .21, k % 2 ? CY : PK, 1.5); }
+    const pe = pts[pts.length - 1], ae = Math.atan2(pe.x - c.x, pe.z - c.z); conBlk(L, { x: pe.x, z: pe.z, ry: ae }, 1.6, .9, .9, 0, .45, .2, TN, { ch: .08 }); conGlow(L, { x: pe.x, z: pe.z, ry: ae }, .9, .08, .05, 0, .6, -.27, CY, 1.4); } }
 // ---- THE RING (its own mesh: it turns): 48 chord pieces, tan armour every 4th, a sigil block at 4 points, pink bands in + out, cyan slots
 function conRingGeo(R) { const L = [], N = 48, PU = CONC.purple, P2 = CONC.purple2, TN = CONC.tan, PK = CONC.pink, CY = CONC.cyan, w = 2 * Math.PI * R / N * 1.03;
   for (let i = 0; i < N; i++) { const a = i * 2 * Math.PI / N, F = { x: R * Math.sin(a), z: R * Math.cos(a), ry: a, y: 0 };
@@ -177,8 +186,8 @@ function conEnvMake() { try { const sc = new THREE.Scene(), b = new THREE.Mesh(n
     st(14, 4, 14, 0, 3, 0, CONC.purple, 1); st(26, .8, 26, 0, 18, 0, CONC.pink, 1.4); st(2, 26, 2, 0, 20, 0, CONC.cyan, 2);
     const pm = new THREE.PMREMGenerator(renderer), t = pm.fromScene(sc, .03, .1, 60, { size: 128 }).texture; pm.dispose(); sc.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); return t; } catch (e) { console.warn('construct env', e); return null; } }
 // ---- the beam (+ two helix ribbons in the same draw: aK 0 = the column, 1 = a ribbon) and the portal panels (dark glass, a glowing rim, a faint cube grid)
-function conBeam(c, R) { const cyl = new THREE.CylinderGeometry(1.0, 1.0, 26, 24, 1, true); cyl.translate(0, 6.5 + 13, 0); const parts = [cyl];
-  for (const ph of [0, Math.PI]) { const pts = []; for (let i = 0; i <= 140; i++) { const u = i / 140, a = ph + u * Math.PI * 2 * 3.2; pts.push(new THREE.Vector3(1.75 * Math.sin(a), 6.6 + u * 9.5, 1.75 * Math.cos(a))); }
+function conBeam(c, R) { const cyl = new THREE.CylinderGeometry(1.0, 1.0, 26, 24, 1, true); cyl.translate(0, .7 + 13, 0); const parts = [cyl];
+  for (const ph of [0, Math.PI]) { const pts = []; for (let i = 0; i <= 140; i++) { const u = i / 140, a = ph + u * Math.PI * 2 * 3.2; pts.push(new THREE.Vector3(1.75 * Math.sin(a), .8 + u * 9.5, 1.75 * Math.cos(a))); }
     parts.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 160, .05, 5, false)); }
   for (const g of parts) { const n = g.attributes.position.count, k = new Float32Array(n).fill(g === cyl ? 0 : 1); g.setAttribute('aK', new THREE.BufferAttribute(k, 1)); g.deleteAttribute('uv'); }
   const g = mergeGeometries(parts.map(p => p.index ? p.toNonIndexed() : p)); parts.forEach(p => p.dispose()); g.translate(c.x, 0, c.z);
@@ -188,7 +197,7 @@ function conBeam(c, R) { const cyl = new THREE.CylinderGeometry(1.0, 1.0, 26, 24
       void main() { vec3 cy = uBC;   /* (1605) ALPHA-blended, not additive: over the white room additive light reads white -- now the body is CYAN, the core near-white */
         if (vK > .5) { float p = .75 + .25 * sin(vY * 3. - uT * 5.); gl_FragColor = vec4(mix(cy, vec3(.75, 1., 1.), .25 * p), .95); return; }
         float f = abs(dot(normalize(vN), normalize(vV))), st = .8 + .2 * sin(vY * 1.7 - uT * 4.) * sin(vY * .6 + uT * 1.3);
-        float fade = smoothstep(6.5, 7.4, vY) * (1. - smoothstep(24., 33., vY)), core = smoothstep(.82, .98, f);
+        float fade = smoothstep(.7, 1.6, vY) * (1. - smoothstep(20., 27., vY)), core = smoothstep(.82, .98, f);
         gl_FragColor = vec4(mix(cy * (.75 + .25 * st), vec3(.85, 1., 1.), core), (.35 + .55 * pow(f, 1.5)) * fade); }` }));
   m.frustumCulled = false; m.renderOrder = 4; return m; }
 // ================================================================ THE GATE + THE PADS (Colin, Dec 11: "ONE GIANT GATE instead of many arches": a single big
@@ -279,8 +288,8 @@ function conPadsBuild(G, La, mat) { const c = CON.c, s = CON.s; CON.pads = []; C
       const cone = new THREE.Mesh(g, conHoloMat()); cone.material.uniforms.uRev.value = 1; cone.material.uniforms.uA.value = .35; cone.material.side = THREE.DoubleSide; cone.position.set(x, .1, z); cone.frustumCulled = false; G.add(cone); }   /* the pad's light cone up to its icon */
     { const g = new THREE.CylinderGeometry(4.6, 2.6, 1.3, 32, 1, true).toNonIndexed(); g.deleteAttribute('uv'); g.translate(0, .65, 0); const n = g.attributes.position.count, C = new Float32Array(n * 3); _cC.setHex(D.col).convertSRGBToLinear();
       for (let i = 0; i < n; i++) C.set([_cC.r * .6, _cC.g * .6, _cC.b * .6], i * 3); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setAttribute('aB', new THREE.BufferAttribute(new Float32Array(n), 1));
-      const dc = new THREE.Mesh(g, conHoloMat()); dc.material.uniforms.uA.value = .28; dc.material.uniforms.uH.value = 1.3; dc.material.side = THREE.DoubleSide; dc.position.set(c.x, 6.45, c.z); dc.visible = false; dc.frustumCulled = false; G.add(dc); D.daisCone = dc; }
-    const holo = new THREE.Mesh(big[D.holo], conHoloMat()); holo.position.set(c.x, 7.7, c.z); holo.scale.setScalar(1.55);   /* floats a metre over the dais: the tier edge does not hide it from her eye height */ holo.visible = false; holo.frustumCulled = false; G.add(holo); CON.holo[D.id] = holo;
+      const dc = new THREE.Mesh(g, conHoloMat()); dc.material.uniforms.uA.value = .28; dc.material.uniforms.uH.value = 1.3; dc.material.side = THREE.DoubleSide; dc.position.set(c.x, .62, c.z); dc.visible = false; dc.frustumCulled = false; G.add(dc); D.daisCone = dc; }
+    const holo = new THREE.Mesh(big[D.holo], conHoloMat()); holo.position.set(c.x, 1.9, c.z); holo.scale.setScalar(1.75);   /* floats a metre over the dais: the tier edge does not hide it from her eye height */ holo.visible = false; holo.frustumCulled = false; G.add(holo); CON.holo[D.id] = holo;
     CON.pads.push({ D, x, z, plate, box, icon, holo, down: 0, warm: null }); }
   CON.arm = null; }
 // a pad under her (standing on it): it sinks + latches -- that destination is armed (the other pops up), the hologram swaps on the dais, the place pre-warms
@@ -322,7 +331,7 @@ function conArrive(id) { const P = player;
 // face her; its eyes come up as she nears; when she steps on a pad it glances at that pad and speaks a beat. THE CALL PLATE (the walk-on zone at the hub's
 // foot, between the pads): stepping on it CALLS it -- it descends toward her eye line and speaks (the mouth bars + soft beeps), the RING tilts down toward
 // her, the BEAM warms to magenta, a hologram steps aside while it talks. One holo draw (its own small shader), the plate one more.
-const CONP = { y0: 12.8, yCall: 10, yHolo: 15, near: 18, talk: 0, look: null, lookT: 0, call: 0, eye: .3, mouth: 0, tilt: 0, yaw: 0, beeps: 0 };
+const CONP = { y0: 6.8, yCall: 3.9, yHolo: 9.6, near: 18, talk: 0, look: null, lookT: 0, call: 0, eye: .3, mouth: 0, tilt: 0, yaw: 0, beeps: 0 };
 function conPresenceGeo() { const L = [], add = (w, h, d, x, y, z, r, rz = 0, m = 0) => { const g = new THREE.BoxGeometry(w, h, d).toNonIndexed(); g.deleteAttribute('uv'); if (rz) g.rotateZ(rz); g.translate(x, y, z);
     const n = g.attributes.position.count; g.setAttribute('aR', new THREE.BufferAttribute(new Float32Array(n).fill(r), 1)); g.setAttribute('aM', new THREE.BufferAttribute(new Float32Array(n).fill(m), 1)); L.push(g); };
   for (let i = 0; i < 26; i++) { const a = i * Math.PI * 2 / 26, x = 1.55 * Math.sin(a), y = 1.95 * Math.cos(a) - .1; add(.34, .34, .34, x, y, -.12 * Math.abs(Math.cos(a)), 0); }   /* the face's outline */
@@ -466,7 +475,7 @@ function conPartTick(dt) { const m = CONPZ.pts; if (!m || !CONPZ.on || dt <= 0) 
 function conBuild() { if (CON.built) return; CON.built = true; const c = CON.c, R = CON.R, s = CON.s, G = CON.g = new THREE.Group(); G.name = 'the construct'; scene.add(G);
   const rng = conRng(77), L = [], La = [], Lt = [], PL = [], mat = conMat(), arches = [];
   CON.arches = arches;   /* (Dec 11) no bay arches: ONE GATE + the PADS (conGateBuild / conPadsBuild) */
-  conTower(Lt, c); conWall(L, c, R); conBlocks(La, c, R, rng);
+  conCenterPad(Lt, c); conWall(L, c, R);   /* (1680) the flat pad replaced the stepped tower */ conBlocks(La, c, R, rng);
   conPadsBuild(G, La, mat); CON.callL = La; conPresenceBuild(G);
   const hall = new THREE.Mesh(conMerge(L), mat), tower = new THREE.Mesh(conMerge(Lt), mat), archM = new THREE.Mesh(conMerge(La), mat);   /* the wall / the hub / the arches + blocks: 3 draws, one program */
   for (const m of [hall, tower, archM]) { m.frustumCulled = false; G.add(m); } CON.hall = hall; CON.tower = tower; CON.archM = archM;
@@ -584,16 +593,31 @@ function conGoTick(dt) { const G = CON.go; G.t += dt;
     CON.g.visible = false; for (const [o, v] of CON.hidVis) if (!CON.skySet.has(o)) { o.visible = v; CON.hidVis.delete(o); } if (GF.mover === conMover) GF.mover = null;   /* the city's own pieces back now; the sky stays white until the front is far */
     CONU.uDis.value.w = -1; CON.st = 'build'; G.t = 0; CON.buildR = CONGO.r0; try { sfxSet('whoosh', .4, .8, .95); } catch (e) {} return; }
   if (CON.st === 'build') { const k = Math.min(1, G.t / CONGO.build); CON.buildR = CONGO.r0 + (CONGO.r1 - CONGO.r0) * (1 - Math.pow(1 - k, 2));
-    if (G.t >= CONGO.build + .4) { CON.st = 'gone'; const el = document.getElementById('sblabel'); if (el) { if (G.D.id === 'arena') el.innerHTML = '<i>SANDBOX</i>BALL ARENA'; else el.style.display = 'none'; } } } }
+    if (G.t >= CONGO.build + .4) { if (CON.dome) CON.dome.visible = false; CON.st = 'gone'; const el = document.getElementById('sblabel'); if (el) { if (G.D.id === 'arena') el.innerHTML = '<i>SANDBOX</i>BALL ARENA'; else el.style.display = 'none'; } } } }
 // the build-up's light: the city's own (this frame's time of day) blended in from the Construct's white as the front recedes
+// THE SKY REVEAL (Colin on 1679: "the HDR background just POPPED in -- reveal it with a noise-dissolve emanating out from her"): a white dome round the camera
+// (the Construct's own white, drawn just after the sky layers and before the world, no depth) dissolves away in blocky noise cells, starting straight ahead of
+// her and spreading round, with a cyan edge, while the real sky + backdrops are already back behind it. One draw, only during the reveal.
+function conDomeMake() { if (CON.dome) return CON.dome; const m = new THREE.Mesh(new THREE.SphereGeometry(900, 48, 24), new THREE.ShaderMaterial({ uniforms: { uU: { value: 0 }, uF: { value: new THREE.Vector3(0, 0, -1) }, uCol: { value: CON.bg.clone() } },
+    side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false, toneMapped: false,
+    vertexShader: 'varying vec3 vD; void main() { vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `uniform float uU; uniform vec3 uF, uCol; varying vec3 vD;
+      float h(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+      void main() { vec3 q = floor(vD * 26.); float n = h(q) * .6 + h(floor(vD * 7.)) * .4, a = acos(clamp(dot(vD, normalize(uF)), -1., 1.)) / 3.14159;
+        float v = a * .62 + n * .38 - uU * 1.06; if (v < 0.) discard;   /* a cell at a time, from straight ahead outward */
+        gl_FragColor = vec4(mix(vec3(.5, 1.5, 1.8), uCol, smoothstep(0., .035, v)), 1.); }` }));
+  m.renderOrder = -1; m.frustumCulled = false; m.visible = false; scene.add(m); CON.dome = m; return m; }
 function conBuildLight() { const k = Math.min(1, CON.go.t / CONGO.build), kl = _cnlS(.15, .95, k), R = CON.buildR;
   const L = (o, hex, i) => { _cnlC.copy(o.color); o.color.setHex(hex).lerp(_cnlC, kl); o.intensity = i + (o.intensity - i) * kl; };
   L(hemi, 0xffffff, 1.55); _cnlC.copy(hemi.groundColor); hemi.groundColor.setHex(0xd6cfe4).lerp(_cnlC, kl); L(sun, 0xfff5ec, 1.7); L(fill, 0xe8ecff, .45);
   const fn = scene.fog.near, ff = scene.fog.far, kf = _cnlS(.75, 1, k); _cnlC.copy(scene.fog.color); scene.fog.color.copy(CON.bg).lerp(_cnlC, _cnlS(.55, 1, k));
   scene.fog.near = R * .45 + (fn - R * .45) * kf; scene.fog.far = (R + 16) + (ff - R - 16) * kf; KL.exposure = CON.exp + (KL.exposure - CON.exp) * kl;
   const bgPass = scene.background !== null;   /* (1675) a pass that nulled the background (PLAYER HI-RES) keeps it null */
-  if (k < .82) { if (bgPass) scene.background = CON.bg; if (CON.env) scene.environment = CON.env; for (const o of CON.skySet) o.visible = false; }
-  else { if (CON.bg0 && bgPass) scene.background = CON.bg0; if (CON.env0) scene.environment = CON.env0; if (CON.hidVis.size) { for (const [o, v] of CON.hidVis) o.visible = v; CON.hidVis.clear(); } } }
+  const u = _cnlS(.45, .97, k), D = conDomeMake();   /* the sky reveal: the white dome dissolves over the real sky from k .45 */
+  if (u <= 0) { if (bgPass) scene.background = CON.bg; if (CON.env) scene.environment = CON.env; for (const o of CON.skySet) o.visible = false; D.visible = false; }
+  else { if (CON.bg0 && bgPass) scene.background = CON.bg0; if (CON.env0) scene.environment = CON.env0; if (CON.hidVis.size) { for (const [o, v] of CON.hidVis) o.visible = v; CON.hidVis.clear(); }
+    if (!CON.domeF) { CON.domeF = new THREE.Vector3(Math.sin(player.yaw), .15, Math.cos(player.yaw)); D.material.uniforms.uF.value.copy(CON.domeF); }
+    D.visible = u < .999; D.position.copy(camera.position); D.material.uniforms.uU.value = u; } }
 // ---- the tick (10): the build at the first play frame + her spawn, the ring, the cubes, the beam, the tank
 function conTick(dt) { if (!CON || !CON.on || selecting || !model || CON.st === 'gone') return;
   if (CON.st === 'dissolve' || CON.st === 'build') { CON.t += dt; CONU.uT.value = CON.t; conGoTick(Math.min(dt, .1)); if (CON.st === 'build') return; }
