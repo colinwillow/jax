@@ -605,7 +605,7 @@ function updateThrow(dt) {
   if (P.nadePend && before < THROW.relT && P.throwT >= THROW.relT) {
     if (GF.kind !== 'flat') { gravLocalDo(() => handPos(_hand)); const v = throwVel(_hand, P.nadePend, new THREE.Vector3()); // (build 238) off the flat world: the lob in her frame
       throwGrenade(gfW(_hand, new THREE.Vector3()), v, CHARGES.shift() || null, GF.Qd.clone()); cookApply(grenades.at(-1), true); P.nadePend = null; nadeHud(); }
-    else { if (TH2.on && hb) hb.getWorldPosition(_hand); else handPos(_hand); /* (09c NEW) from the ACTUAL hand at the release frame -- the aimed velocity is solved from there */ // from the guide's own start point, so it flies the arc that was shown
+    else { if (TH2.on && hb) hb.getWorldPosition(_hand); else handPos(_hand); nadeRelNote(_hand, P.nadePend); /* (NADE EXACT) where the hand really lets go, for the next ring */ /* (09c NEW) from the ACTUAL hand at the release frame -- the aimed velocity is solved from there */ // from the guide's own start point, so it flies the arc that was shown
     throwGrenade(_hand.clone(), throwVel(_hand, P.nadePend, new THREE.Vector3()), CHARGES.shift() || null); cookApply(grenades.at(-1), true); /* (09c) the COOKED fuse */ P.nadePend = null; nadeHud(); }
   }
 }
@@ -693,6 +693,19 @@ function updateOrbs(dt) {
 function updateGrenades(dt) { // (build 605) each grenade on its own: one bad one is dropped, never the rest of the frame (his 600 freeze: the world stopped, she still ran)
   for (let i = grenades.length - 1; i >= 0; i--) { const G = grenades[i]; try { nadeStep(G, i, dt); } catch (e) { console.warn('grenade', e); const j = grenades.indexOf(G); if (j >= 0) { scene.remove(G.m); grenades.splice(j, 1); } } }
 }
+// NADE EXACT (his, Dec 12: the landing ring and the real landing 0.7 m apart on full throws): the flight was semi-implicit Euler (gravity into v, then
+// p += v dt), which sinks 0.5 g dt T below the true parabola -- ~0.4 m at 60 fps, ~0.6 m at 30, 1.25 m headless -- so a full throw came down short of the ring
+// (the throw's velocity is solved for the exact parabola: throwVel). Now the step moves by the AVERAGE vertical speed: exact for constant gravity, at any frame rate.
+// The ring's own stepping (05s thgDraw) evaluates the exact path too. Perf: NADE FLIGHT EXACT ON / OFF (old Euler). Debug: JAX.bbx.NADE_EXACT.
+const NADE_EXACT = { on: (() => { try { return localStorage.getItem('jax.nadeexact') !== '0'; } catch (e) { return true; } })() };
+// RING FROM RELEASE: the ring was solved from her hand DURING the hold, the grenade leaves the hand at the clip's release frame (~0.5 m away) -- two parabolas
+// to the same target that clip a block edge / a wall differently. Each real release notes where the hand let go in her throw frame (forward / right / up off
+// her feet, facing the target); the ring (05s thsDraw) is then solved from that point turned to the current target. Seeded from a measured release.
+const NREL = { f: .1, r: -.15, y: 1.72, ok: true, n: 0 }; /* the seed: a measured RB charge release (headless, Dec 12) */
+function nadeRelNote(h, t) { if (!t) return; const P = player, y = Math.atan2(t.x - P.pos.x, t.z - P.pos.z), s = Math.sin(y), c = Math.cos(y), dx = h.x - P.pos.x, dz = h.z - P.pos.z;
+  NREL.f = dx * s + dz * c; NREL.r = dx * c - dz * s; NREL.y = h.y - P.pos.y; NREL.ok = true; NREL.n++; }
+function nadeRelAt(t, out) { if (!NADE_EXACT.on || !NREL.ok || !t) return null; const P = player, y = Math.atan2(t.x - P.pos.x, t.z - P.pos.z), s = Math.sin(y), c = Math.cos(y);
+  return out.set(P.pos.x + NREL.f * s + NREL.r * c, P.pos.y + NREL.y, P.pos.z + NREL.f * c - NREL.r * s); }
 function nadeStep(G, i, dt) {
   { const p = G.m.position;
     G.fuse -= dt;
@@ -702,7 +715,7 @@ function nadeStep(G, i, dt) {
       if (S) { if (S.G) { if (!S.G.alive) S.G = null; else p.copy(S.G.pos).add(S.off); } else if (S.B) p.copy(S.B.root.position).add(S.off); }
       else { if (G.Q && GF.kind !== 'flat') flyIn(G.Q, p); G.v.y -= NADE_G * dt;
         const n = Math.max(1, Math.ceil(G.v.length() * dt / STICK.step)); let hit = false;
-        for (let k = 0; k < n && !hit; k++) { _stP.copy(p); p.addScaledVector(G.v, dt / n); hit = stickHit(p); if (hit) { /* the contact, to ~2 mm: bisect free (_stP) .. in (p) */ const a = _stP.clone(), b = p.clone();
+        for (let k = 0; k < n && !hit; k++) { _stP.copy(p); p.addScaledVector(G.v, dt / n); if (NADE_EXACT.on) p.y += .5 * NADE_G * dt * dt / n * (2 * (n - k) - 1) / n; /* NADE_EXACT: substep k of the exact drop */ hit = stickHit(p); if (hit) { /* the contact, to ~2 mm: bisect free (_stP) .. in (p) */ const a = _stP.clone(), b = p.clone();
           for (let j = 0; j < 6; j++) { const m = a.clone().lerp(b, .5); if (stickHit(m)) b.copy(m); else a.copy(m); } p.copy(a); } }
         if (hit && G.impact) { G.fuse = 0; G.v.set(0, 0, 0); } /* (1111) IMPACT: it goes off right there */
         else if (hit) { const v0 = G.v.clone(); stickTo(G, p, v0, hit); p.addScaledVector(G.stuck.n, STICK.nudge); if (G.stuck.off) G.stuck.off.addScaledVector(G.stuck.n, STICK.nudge); }
@@ -710,10 +723,10 @@ function nadeStep(G, i, dt) {
         if (!G.stuck) { G.m.rotation.x += G.spin.x * dt; G.m.rotation.z += G.spin.z * dt; if (Math.random() < .5) puff(p.clone(), new THREE.Vector3(0, 0, 0), .28, .05, .008, facH(0xffffff), G.kind ? facH(0xffd04a) : STICK.cols[0], true, .45, 3); } /* the faint trail */ }
     } else {
     if (G.Q && GF.kind !== 'flat') flyIn(G.Q, p); // (build 238) in its throw's frame: falls toward that face
-    G.v.y -= NADE_G * dt;
+    const vy0 = G.v.y; G.v.y -= NADE_G * dt;
     // move each axis on its own so a wall bounces the right component
     for (const ax of ['x', 'y', 'z']) {
-      const d = G.v[ax] * dt; p[ax] += d;
+      const d = (ax === 'y' && NADE_EXACT.on ? (vy0 + G.v.y) * .5 : G.v[ax]) * dt; p[ax] += d; /* NADE_EXACT: the average vertical speed over the step = the exact parabola */
       if (solidAt(p)) { p[ax] -= d; G.v[ax] *= -.38; if (ax === 'y') { G.v.x *= .7; G.v.z *= .7; G.spin.multiplyScalar(.7); if (Math.abs(G.v.y) > 2) sfxClink(); } }
     }
     if (G.Q && GF.kind !== 'flat') flyOut(p);
