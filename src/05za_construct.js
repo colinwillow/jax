@@ -49,13 +49,27 @@ const CONTX = () => ({ pnl: typeof BLOCKTEX !== 'undefined' ? BLOCKTEX : null, g
 if (CONPAL.on && CONPAL.dark) { CON.bg.setHex(0x08070e); CONU.uGK.value = CONSKIN.gk(); }
 /* the DARK remap: whites / greys -> charcoal-slate-violet (lightness kept as the shade), gold trim -> deep magenta-violet, purple -> dark violet; glow: cyan stays,
    white -> pale cyan, warm -> amber, the rest -> magenta */
-function conPalDark(c, glow) { c.getHSL(_cpH); const h = _cpH.h, sat = _cpH.s, l = _cpH.l, warm = sat > .3 && h >= .02 && h < .16, purp = sat > .2 && (h > .66 || h < .02);
+/* (1780, Colin: "do the lighting and colour pass on the hub" -- painted now, but much darker + bluer than Hazard City's warm, colourful blocks) HUB LIGHT:
+   WARM (default) -- (1) the rig: a warm amber KEY under a cool sky + a cyan rim (the city's own sun / hemisphere palette as the reference), the other time modes
+   DERIVED from it (CONTODW: DREAM blended toward the city's own DAY / EVENING / NIGHT set); (2) COLOUR BY ROLE, the city's block families: the pale shells (walls)
+   VIOLET varied panel by panel, the mid greys (pillars, blocks) TEAL, the purple rims / trims PINK, the tan armour / chevrons AMBER, the dark plates slate --
+   the painted skin keeps each hue (no more one uniform violet); (3) LOCAL LIGHT POOLS, analytic in the hall + floor shaders (no lights, no meshes): the gate,
+   each pad (its destination colour), two amber wall fixtures -- light pooling on the floor + walls. OLD = 1778. Rig + pools live; the role colours on a reload. */
+const CONLW = { on: (() => { try { return localStorage.getItem('jax.hubLight') !== 'OLD'; } catch (e) { return true; } })() };
+CONU.uWarm = { value: CONLW.on ? 1 : 0 }; CONU.uPLp = { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -999, 0, 1)) }; CONU.uPLc = { value: Array.from({ length: 6 }, () => new THREE.Color(0, 0, 0)) };
+const CONPOOL = `uniform vec4 uPLp[6]; uniform vec3 uPLc[6]; uniform float uWarm;
+  vec3 conPool(vec3 P, vec3 N) { vec3 s = vec3(0.); for (int i = 0; i < 6; i++) { vec3 d = uPLp[i].xyz - P; float r2 = dot(d, d), R = uPLp[i].w, f = 1. / (1. + r2 / (R * R)); f *= f;
+    s += uPLc[i] * f * (.3 + .7 * max(dot(N, d * inversesqrt(r2 + 1e-4)), 0.)); } return s; }`;
+function conPalDark(c, glow, hv = .5) { if (CONLW.on && glow <= .01) { c.getHSL(_cpH); const h = _cpH.h, sat = _cpH.s, l = _cpH.l, warm = sat > .3 && h >= .02 && h < .16, purp = sat > .2 && (h > .66 || h < .02), j = hv - .5;
+    if (warm) c.setHSL(.075, .55, .2 + l * .12 + j * .03); else if (purp) c.setHSL(.93, .45, .16 + l * .1 + j * .03); else if (l < .36) c.setHSL(.66, .15, .055);
+    else if (l > .74) c.setHSL(.73 + j * .06, .24 + j * .1, .07 + l * .12 + j * .045); else c.setHSL(.5 + j * .03, .3, .07 + l * .13 + j * .03); return c; }
+  c.getHSL(_cpH); const h = _cpH.h, sat = _cpH.s, l = _cpH.l, warm = sat > .3 && h >= .02 && h < .16, purp = sat > .2 && (h > .66 || h < .02);
   if (glow > .01) { if (h > .42 && h < .6 && sat > .3) c.setHSL(.52, .95, Math.min(.5, l)); else if (sat < .15) c.setHSL(.52, .5, .55); else if (warm) c.setHSL(.08, .95, .48); else c.setHSL(.9, .9, .5); return c; }
   if (warm) c.setHSL(.87, .42, .16 + l * .1); else if (purp) c.setHSL(.75, .32, .1 + l * .1); else c.setHSL(.7, .2, .045 + l * .16); return c; }
 const _cpC = new THREE.Color(), _cpH = {};
 /* one vertex colour (r, g, b, glow) -> the heaven palette: purple / magenta -> gold (dark) or pale gold (light); tan / orange -> gold; dark -> pale grey; glow pink /
    purple -> warm gold light (cyan glow kept) */
-function conPalV(c, glow) { if (CONPAL.dark) return conPalDark(c, glow); c.getHSL(_cpH); const h = _cpH.h, sat = _cpH.s, l = _cpH.l, purp = sat > .2 && (h > .66 || h < .02), warm = sat > .35 && h >= .02 && h < .16;
+function conPalV(c, glow, hv) { if (CONPAL.dark) return conPalDark(c, glow, hv); c.getHSL(_cpH); const h = _cpH.h, sat = _cpH.s, l = _cpH.l, purp = sat > .2 && (h > .66 || h < .02), warm = sat > .35 && h >= .02 && h < .16;
   if (glow > .01) { if (purp) c.setHSL(.11, .85, Math.min(.8, .55 + l * .3)); return c; }
   if (l < .36) c.setHSL(.09, .03, .66 + l * .3); else if (purp) c.setHSL(.11, .22, l < .55 ? .78 : .86); else if (warm) c.setHSL(.115, .5, Math.max(.6, Math.min(.7, l))); else if (sat > .04) c.setHSL(.09, Math.min(sat, .05), l);
   return c; }
@@ -71,7 +85,7 @@ const CONDIS = `if (uDis.w > 0.) { vec3 dq = floor(DWP * 2.); float dn = fract(s
 const CONTEX = { tex: null }; function conHvTex() { if (CONTEX.tex) return CONTEX.tex; const t = new THREE.TextureLoader().load('./textures/mat_heaven.webp?v=' + BUILD); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return CONTEX.tex = t; }
 CONU.uHv = { value: null }; CONU.uHvK = { value: CONPAL.on ? 1 : 0 };
 function conMat(gk) { const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .38, metalness: 0, envMapIntensity: .55 }); m.userData.noLook = true; m.userData.gi = 1; CONU.uHv.value = conHvTex();
-  m.onBeforeCompile = s => { s.uniforms.uAO = CONU.uAO; s.uniforms.uGK = gk || CONU.uGK; s.uniforms.uHv = CONU.uHv; s.uniforms.uHvK = CONU.uHvK; { const X = CONTX(); s.uniforms.uPnl = { value: X.pnl }; s.uniforms.uGrn = { value: X.grn }; s.uniforms.uHt = CONU.uHt; }
+  m.onBeforeCompile = s => { s.uniforms.uAO = CONU.uAO; s.uniforms.uGK = gk || CONU.uGK; s.uniforms.uHv = CONU.uHv; s.uniforms.uHvK = CONU.uHvK; s.uniforms.uWarm = CONU.uWarm; s.uniforms.uPLp = CONU.uPLp; s.uniforms.uPLc = CONU.uPLc; { const X = CONTX(); s.uniforms.uPnl = { value: X.pnl }; s.uniforms.uGrn = { value: X.grn }; s.uniforms.uHt = CONU.uHt; }
     s.uniforms.uDis = CONU.uDis; s.uniforms.uPL = CONU.uPL;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aG; attribute float aAO; varying float vG; varying float vAO; varying vec3 vWp; varying vec3 vWn;').replace('#include <begin_vertex>', `#include <begin_vertex>
   vG = aG; vAO = aAO; { vec4 cwp = vec4(transformed, 1.);
@@ -83,7 +97,7 @@ function conMat(gk) { const m = new THREE.MeshStandardMaterial({ vertexColors: t
     wn = mat3(instanceMatrix) * wn;
   #endif
     vWn = normalize(mat3(modelMatrix) * wn); }`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uAO, uGK, uPL, uHvK, uHt; uniform sampler2D uHv, uPnl, uGrn; uniform vec4 uDis; varying float vG; varying float vAO; varying vec3 vWp; varying vec3 vWn;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uAO, uGK, uPL, uHvK, uHt; uniform sampler2D uHv, uPnl, uGrn; uniform vec4 uDis; ' + CONPOOL + ' varying float vG; varying float vAO; varying vec3 vWp; varying vec3 vWn;')
       .replace('void main() {', 'void main() { float disE = 0., cGold = 0., cWhite = 0., cGrey = 0.; vec3 cTx = vec3(.5);\n' + CONDIS.replace(/DWP/g, 'vWp'))
       .replace('#include <color_fragment>', `#include <color_fragment>
   if (uHvK > 0. && vG < .01) { /* (1724) the heaven MATERIALS by the vertex colour: GOLD = brushed metal, WHITE = matte ceramic, the rest = pale panelled metal; detail from
@@ -100,7 +114,7 @@ function conMat(gk) { const m = new THREE.MeshStandardMaterial({ vertexColors: t
     vec3 an2 = abs(vWn); bool city = uHt > 1.5; vec2 pq = (an2.x > .6 ? vWp.zy : an2.y > .6 ? vWp.xz : vWp.xy) / (city ? 2. : 3.);
     float lv = dot(diffuseColor.rgb, vec3(.3333)), ti = city ? (lv > .011 ? 0. : 3.) : 3.; vec2 o = vec2(mod(ti, 2.), 1. - floor(ti / 2.)) * .5, sc = vec2(city ? .484 : .5);
     vec3 pt = textureGrad(uPnl, o + (city ? .008 : 0.) + fract(pq) * sc, dFdx(pq) * sc, dFdy(pq) * sc).rgb; float pl = dot(pt, vec3(.3, .59, .11)), gr = texture2D(uGrn, pq * .6).r;
-    if (city) { vec3 base = mix(vec3(.05, .042, .09), vec3(.2, .17, .31), clamp((lv - .003) * 34., 0., 1.)); base = mix(base, diffuseColor.rgb * 3.4, cGold);
+    if (city) { float tl = mix(.06, .21, clamp((lv - .003) * 34., 0., 1.)); vec3 base = uWarm > .5 ? diffuseColor.rgb / max(lv, .0015) * tl * .9 : mix(vec3(.05, .042, .09), vec3(.2, .17, .31), clamp((lv - .003) * 34., 0., 1.));   /* WARM: the role hue kept */ base = mix(base, diffuseColor.rgb * 3.4, cGold);
       diffuseColor.rgb = base * mix(vec3(1.), pt / .31, .9) * (.84 + .32 * gr); }
     else diffuseColor.rgb *= mix((.45 + 1.7 * pl) * (.78 + .44 * gr), 1., cGold * .6);
     cTx.b = pl; cTx.r = gr; }` : ''}
@@ -114,7 +128,7 @@ function conMat(gk) { const m = new THREE.MeshStandardMaterial({ vertexColors: t
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
   metalnessFactor = mix(metalnessFactor, cGold * .85 + cGrey * .3, uHvK * step(vG, .01));
   ${CONPAL.dark ? 'if (uHt > .5 && vG < .01) { roughnessFactor = clamp(.66 - cTx.b * .5 + (cTx.r - .5) * .3, .18, .9); metalnessFactor = mix(.5, .85, cGold); }' : ''}`)
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n  totalEmissiveRadiance += vColor.rgb * vG * uGK + vec3(.4, 2.2, 2.6) * disE * 2.;'); };
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n  totalEmissiveRadiance += vColor.rgb * vG * uGK + vec3(.4, 2.2, 2.6) * disE * 2.;\n  if (uWarm > .5) reflectedLight.directDiffuse += material.diffuseColor * conPool(vWp, normalize(vWn));'); };
   m.customProgramCacheKey = () => 'construct-blk2' + (CONPAL.dark ? 'd' : ''); return m; }
 // ---- the geometry kit: every piece a chamfered box (kit cbox) or a plain box (neon), baked into the shared lists with colour / glow / AO
 const _cM = new THREE.Matrix4(), _cM2 = new THREE.Matrix4(), _cQ = new THREE.Quaternion(), _cE = new THREE.Euler(), _cP = new THREE.Vector3(), _cS = new THREE.Vector3(1, 1, 1), _cC = new THREE.Color(), _cV = new THREE.Vector3();
@@ -137,7 +151,7 @@ const conGlow = (L, F, w, h, d, x, y, z, col, k = 1, opt = {}) => conBlk(L, F, w
 // the inverted-triangle SIGIL (the game's mark): three neon bars on a face, centred at (x, y), facing +z at z
 function conSigil(L, F, x, y, z, s, col, k = 1.2) { const t = s * .14, h = s * .866;
   conGlow(L, F, s, t, .05, x, y + h / 3, z, col, k); for (const sd of [-1, 1]) conGlow(L, F, s * 1.02, t, .05, x + sd * s / 4, y - h / 6 + .0, z, col, k, { rz: sd * Math.PI / 3 }); }
-function conMerge(L) { const g = mergeGeometries(L); for (const q of L) q.dispose(); L.length = 0; if (CONPAL.on && g.attributes.color) { const C = g.attributes.color, G = g.attributes.aG; for (let i = 0; i < C.count; i++) { conPalV(_cpC.setRGB(C.getX(i), C.getY(i), C.getZ(i)), G ? G.getX(i) : 0); C.setXYZ(i, _cpC.r, _cpC.g, _cpC.b); } C.needsUpdate = true; } g.computeBoundingSphere(); return g; }
+function conMerge(L) { const g = mergeGeometries(L); for (const q of L) q.dispose(); L.length = 0; if (CONPAL.on && g.attributes.color) { const C = g.attributes.color, G = g.attributes.aG, PS = g.attributes.position; for (let i = 0; i < C.count; i++) { const hx = Math.floor(PS.getX(i) / 2.4), hy = Math.floor(PS.getY(i) / 2.4), hz = Math.floor(PS.getZ(i) / 2.4), hv = Math.abs(Math.sin(hx * 12.9898 + hy * 78.233 + hz * 37.719) * 43758.5453) % 1;   /* a panel-ish hash: the role colours vary panel by panel */ conPalV(_cpC.setRGB(C.getX(i), C.getY(i), C.getZ(i)), G ? G.getX(i) : 0, hv); C.setXYZ(i, _cpC.r, _cpC.g, _cpC.b); } C.needsUpdate = true; } g.computeBoundingSphere(); return g; }
 function conBox(F, x, z, hx, hz, y0, y1) { const cs = Math.cos(F.ry || 0), sn = Math.sin(F.ry || 0); return { x: F.x + cs * x + sn * z, z: F.z - sn * x + cs * z, c: cs, s: sn, hx, hz, y0, y1 }; }
 // ---- THE CENTERPIECE, flat (Colin on 1679: "turn it into a FLAT mechanical PAD on the floor -- a Stargate-like ring / dais laid on the ground, cables and wires
 // running out from it across the floor, panels, lights; the HOLOGRAM projects UP from that pad"). Two shallow steps (.3 + .3 m: walkable, annulus floors): a
@@ -376,10 +390,10 @@ function conBlocks(L, c, R, rng) { const W = CONC.white, PA = CONC.pale, CY = CO
 function conFloorMat(R, arches) { const m = new THREE.MeshStandardMaterial({ color: CONPAL.dark && CONPAL.on ? 0x16131f : CONPAL.on ? 0xf0efec : 0xe4e2ec, roughness: .1, metalness: 0, envMapIntensity: 1.0, emissive: 0xffffff, emissiveIntensity: CON.refl === 'PAINTED' ? .7 : 0, emissiveMap: conPaint(R, arches) });
   m.userData.noLook = true; m.userData.gi = 1; const AX = new Array(16).fill(99); arches.forEach((A, i) => { if (i < 16) AX[i] = A.phi; });
   const U = { uA: { value: AX }, uPT: CONU.uPT, uR: { value: new THREE.Vector4(9 * CON.s, 14 * CON.s, 22 * CON.s, R - 1.3) }, uC: { value: new THREE.Vector2(CON.c.x, CON.c.z) }, uGK: CONU.uGK };
-  m.onBeforeCompile = s => { Object.assign(s.uniforms, U); { const X = CONTX(); s.uniforms.uPlt = { value: X.plt }; s.uniforms.uGrn = { value: X.grn }; s.uniforms.uHt = CONU.uHt; }
+  m.onBeforeCompile = s => { Object.assign(s.uniforms, U); { const X = CONTX(); s.uniforms.uPlt = { value: X.plt }; s.uniforms.uGrn = { value: X.grn }; s.uniforms.uHt = CONU.uHt; s.uniforms.uWarm = CONU.uWarm; s.uniforms.uPLp = CONU.uPLp; s.uniforms.uPLc = CONU.uPLc; }
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vFW;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n  vFW = (modelMatrix * vec4(transformed, 1.)).xz;');
     s.uniforms.uDis = CONU.uDis;
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uA[16]; uniform float uPT; uniform vec4 uR; uniform vec2 uC; uniform float uGK; uniform vec4 uDis; uniform sampler2D uPlt, uGrn; uniform float uHt; varying vec2 vFW;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uA[16]; uniform float uPT; uniform vec4 uR; uniform vec2 uC; uniform float uGK; uniform vec4 uDis; uniform sampler2D uPlt, uGrn; uniform float uHt; varying vec2 vFW;\n' + CONPOOL + '')
       .replace('void main() {', 'void main() { float disE = 0.;\n' + CONDIS.replace(/DWP/g, 'vec3(vFW.x, 0., vFW.y)'))
       .replace('#include <color_fragment>', `#include <color_fragment>
   vec2 fp = vFW - uC; vec2 tq = fp / 2.; vec2 tf = fract(tq); vec2 tw = fwidth(tq) * 1.2 + .006; float grout = max(1. - smoothstep(0., tw.x, min(tf.x, 1. - tf.x)), 1. - smoothstep(0., tw.y, min(tf.y, 1. - tf.y)));
@@ -397,7 +411,7 @@ function conFloorMat(R, arches) { const m = new THREE.MeshStandardMaterial({ col
   vec3 pe = texture2D(emissiveMap, vEmissiveMapUv).rgb; float pl = max(pe.r, max(pe.g, pe.b)); /* the PAINTED reflection as a TINT: the colour of what stands above, not a white wash */
   vec3 hue = pe / max(pl, .001); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * hue * hue, clamp(pl * uPT, 0., .9));
   ${CONPAL.dark && CONTX().plt ? 'if (uHt > .5) { vec3 plt = texture2D(uPlt, fp / 8.).rgb; float gw = texture2D(uGrn, fp / 7.).r; diffuseColor.rgb = mix(diffuseColor.rgb, plt * (.75 + .5 * gw) * (uHt > 1.5 ? 1.8 : 1.), uHt > 1.5 ? .92 : .85) * (1. - grout * (uHt > 1.5 ? .15 : .3)); }' : ''}`)
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n  totalEmissiveRadiance += inl * uGK * .9 + vec3(.4, 2.2, 2.6) * disE * 2.;'); };
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n  totalEmissiveRadiance += inl * uGK * .9 + vec3(.4, 2.2, 2.6) * disE * 2.;\n  if (uWarm > .5) reflectedLight.directDiffuse += material.diffuseColor * conPool(vec3(vFW.x, 0., vFW.y), vec3(0., 1., 0.));'); };
   m.customProgramCacheKey = () => 'construct-floor' + (CONPAL.dark ? 'd' : ''); return m; }
 // the painted reflection (chamber 08e chbFloorGlow's trick): the hub's purple + pink under it, the beam's cyan core, each arch's colour pooled in front of it,
 // the ring's pink + the wall's cyan as faint bands -- painted once into a 512 map over the disc (u, v = the disc's own uv)
@@ -859,9 +873,20 @@ const CONTOD = { DREAM: { hc: 0x6c66a0, hi: .75, hg: 0x120e1c, sc: 0xc8bcff, si:
   NIGHT: { hc: 0x46447e, hi: .55, hg: 0x0a0812, sc: 0x9cb0ff, si: .8, fc: 0x2fb8ff, fi: .6, env: .4, bg: 0x030208, exp: .9 },
   EVENING: { hc: 0xd898b8, hi: 1.0, hg: 0x2a1420, sc: 0xffa070, si: 1.35, fc: 0xff7ad0, fi: .6, env: .7, bg: 0x3a1830, exp: 1.05 },
   DAY: { hc: 0xb8b2e8, hi: 1.35, hg: 0x3a3450, sc: 0xfff2e8, si: 1.6, fc: 0x8fe8ff, fi: .55, env: .85, bg: 0x4b4470, exp: 1.12 } };
-const CONT = { hc: new THREE.Color(0x6c66a0), hg: new THREE.Color(0x120e1c), sc: new THREE.Color(0xc8bcff), fc: new THREE.Color(0x3fd8ff), bg: new THREE.Color(0x08070e), hi: .75, si: 1.05, fi: .7, env: .6, exp: 1, last: 0, init: false };
+const CONTODW = (() => { const D = { hc: 0x7c86c4, hi: .72, hg: 0x241820, sc: 0xffc48a, si: 1.35, fc: 0x3fd8ff, fi: .6, env: .55, bg: 0x0a0810, exp: 1.05, pk: 1 }, P = TIME.P, c1 = new THREE.Color(), c2 = new THREE.Color();
+  const mix = (a, b, w) => c1.setHex(a).lerp(c2.setHex(b), w).getHex(), der = (C, w, bgw, pk) => ({ hc: mix(D.hc, C.sky, w), hi: D.hi + (C.hemiI - D.hi) * w, hg: mix(D.hg, C.gnd, w * .5), sc: mix(D.sc, C.sun, w), si: D.si + (C.sunI - D.si) * w,
+    fc: D.fc, fi: D.fi, env: D.env + (C.env - D.env) * w, bg: mix(D.bg, C.fog, bgw), exp: D.exp + (C.exp - D.exp) * w, pk });
+  /* each mode = the hub's DREAM look blended toward the city's own set for that mode (the city's DAY / EVENING / NIGHT sun, sky, ground, levels) */
+  return { DREAM: D, NIGHT: der(P.NIGHT, .6, .3, 1.35), EVENING: der(P.EVENING, .55, .25, 1.1), DAY: der(P.DAY, .5, .32, .55) }; })();
+function conPools(Q) { const c = CON.c, s = CON.s, Pp = CONU.uPLp.value, Pc = CONU.uPLc.value, k = (Q && Q.pk) || 1; let i = 0;
+  const put = (x, y, z, R, hex, I) => { if (i > 5) return; Pp[i].set(x, y, z, R); Pc[i].setHex(hex).convertSRGBToLinear().multiplyScalar(I * k); i++; };
+  { const D = CON_DEST.find(d => d.id === CON.arm); put(c.x, 2.4, c.z - CONGATE.r * s + 2.5, 9 * s, D ? D.col : 0xffa040, 1.6); }   /* the gate: its armed colour, else amber */
+  for (const p of CON.pads || []) put(p.x, .9, p.z, 4.2, p.D.col, 1.25);   /* each pad, its destination colour */
+  for (const sd of [-1, 1]) put(c.x + sd * (CON.R - 2.5) * s, 5, c.z - 4 * s, 10 * s, 0xffb060, 1.1);   /* two amber wall fixtures */
+  for (; i < 6; i++) { Pp[i].set(0, -999, 0, 1); Pc[i].setRGB(0, 0, 0); } }
+const CONT = { pk: 1, hc: new THREE.Color(0x6c66a0), hg: new THREE.Color(0x120e1c), sc: new THREE.Color(0xc8bcff), fc: new THREE.Color(0x3fd8ff), bg: new THREE.Color(0x08070e), hi: .75, si: 1.05, fi: .7, env: .6, exp: 1, last: 0, init: false };
 function conRigNow() { if (!(CONPAL.on && CONPAL.dark)) return null; const now = performance.now(), dt = CONT.init ? Math.min(.1, (now - CONT.last) / 1000) : 1; CONT.last = now;
-  const T = CONTOD[TIME.mode] || CONTOD.DREAM, k = CONT.init ? 1 - Math.exp(-2.5 * dt) : 1; CONT.init = true;
+  const TB = CONLW.on ? CONTODW : CONTOD, T = TB[TIME.mode] || TB.DREAM, k = CONT.init ? 1 - Math.exp(-2.5 * dt) : 1; CONT.init = true; CONT.pk += ((T.pk || 1) - CONT.pk) * k;
   for (const c of ['hc', 'hg', 'sc', 'fc', 'bg']) CONT[c].lerp(_cnlC.setHex(T[c]), k); for (const n of ['hi', 'si', 'fi', 'env', 'exp']) CONT[n] += (T[n] - CONT[n]) * k; return CONT; }
 function conLight() { if (!CON.on || !CON.built || selecting) return; if (CONSD.ph) conDiveCam(); if (CON.st === 'gone') return;
   /* (1675, his iPhone: "it's all white, it's just me") PLAYER HI-RES (10 / look.js hiPass) renders her own pass with scene.background = NULL; this hook runs on
@@ -871,7 +896,7 @@ function conLight() { if (!CON.on || !CON.built || selecting) return; if (CONSD.
   if (bgPass && scene.background !== CON.bg) CON.bg0 = scene.background; if (CON.env && scene.environment && scene.environment !== CON.env) { CON.env0 = scene.environment; const sz = conEnvSize(CON.env0); if (CON.env.image && conEnvSize(CON.env) !== sz && !CON.envFix) { CON.envFix = 1; const old = CON.env; CON.env = conEnvMake(sz) || old; if (CON.env !== old) old.dispose(); } }   /* (1756) the city env came later at another size: the hub's remade to match, once */   /* the sky's own, kept for the way out */
   conWarpRender(); if (CON.st === 'build') { conBuildLight(); return; }
   if (CON.camOv) { const o = CON.camOv; camera.position.set(CON.c.x + o[0], o[1], CON.c.z + o[2]); camera.lookAt(CON.c.x + o[3], o[4], CON.c.z + o[5]); if (o[6]) { camera.fov = o[6]; camera.updateProjectionMatrix(); } camera.updateMatrixWorld(); }   /* the DEBUG photo cam (JAX.construct.cam) */ if (!CON.hide || CON.hideN !== scene.children.length) { CON.hide = conHideList(); CON.hideN = scene.children.length; } for (const o of CON.hide) { if (!CON.hidVis.has(o) || o.visible) CON.hidVis.set(o, o.visible); o.visible = false; }   /* (1744) shown since we hid it = the game turned it on (a layer that loaded later): that is its state to hand back */
-  const QT = conRigNow();
+  const QT = conRigNow(); if (CONLW.on) conPools(QT);
   if (QT) { hemi.color.copy(QT.hc); hemi.groundColor.copy(QT.hg); hemi.intensity = QT.hi; sun.color.copy(QT.sc); sun.intensity = QT.si; fill.color.copy(QT.fc); fill.intensity = QT.fi; if (!CONSD.ph) CON.bg.copy(QT.bg); } /* (TIME OF DAY) the hall's own variant */
   else { const Q = CONRIG; hemi.color.setHex(Q.hc); hemi.groundColor.setHex(Q.hg); hemi.intensity = Q.hi; sun.color.setHex(Q.sc); sun.intensity = Q.si; fill.color.setHex(Q.fc); fill.intensity = Q.fi; }
   if (bgPass) scene.background = CON.bg; if (CON.env) { scene.environment = CON.env; scene.environmentIntensity = QT ? QT.env : CONRIG.env; } scene.fog.color.copy(CON.bg);
@@ -1267,6 +1292,7 @@ setTimeout(() => { if (!CON.on || typeof perfRow !== 'function') return; const s
   btn(() => 'CONSTRUCT RING: ' + (CON.ride ? 'RIDE (walkable, carries her)' : 'DECOR'), () => { CON.ride = !CON.ride; sv('jax.conRide', CON.ride ? '1' : '0'); });
   btn(() => 'CONSTRUCT RING SPIN: ' + (CON.spin ? 'ON (1 turn / 90 s)' : 'OFF'), () => { CON.spin = !CON.spin; sv('jax.conSpin', CON.spin ? '1' : '0'); });
   btn(() => 'CONSTRUCT CUBE KNOCK: ' + (CONL.knock ? 'SPRING (tips + springs back, a hollow plunk)' : 'OLD (pushed + free spin)'), () => { CONL.knock = !CONL.knock; sv('jax.conKnock', CONL.knock ? 'SPRING' : 'OLD'); });
+  btn(() => 'HUB LIGHT: ' + (CONLW.on ? 'WARM (warm key, cool rim, light pools, role colours)' : 'OLD (1778)') + ' -- colours on reload', () => { CONLW.on = !CONLW.on; CONU.uWarm.value = CONLW.on ? 1 : 0; sv('jax.hubLight', CONLW.on ? 'WARM' : 'OLD'); });
   btn(() => 'HUB SKIN: ' + (CONU.uHt.value > 1.5 ? 'CITY (Hazard City painted blocks + plating, neon as accents)' : 'PLAIN (flat)'), () => { CONU.uHt.value = CONU.uHt.value > 1.5 ? 0 : 2; CONU.uGK.value = CONSKIN.gk(); sv('jax.hubSkin', CONU.uHt.value > 1.5 ? 'CITY' : 'PLAIN'); });
   btn(() => 'HUB LOOK: ' + (CONPAL.dark ? 'DARK (the title stage set)' : 'WHITE (heaven)') + ' -- reload', () => { CONPAL.dark = !CONPAL.dark; sv('jax.hubLook', CONPAL.dark ? 'DARK' : 'WHITE'); });
   btn(() => 'CONSTRUCT PALETTE: ' + (CONPAL.on ? 'HEAVEN (white / gold, textured)' : 'OLD (purple) -- reload'), () => { CONPAL.on = !CONPAL.on; CONU.uHvK.value = CONPAL.on ? 1 : 0; if (CON.pres) CON.pres.material.uniforms.uHvn.value = CONPAL.on ? 1 : 0; sv('jax.conPal', CONPAL.on ? 'HEAVEN' : 'OLD'); });

@@ -12,7 +12,7 @@ await new Promise(r => setTimeout(r, 800));
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: +arg('w', 390), height: +arg('h', 844) } });
 page.on('pageerror', e => console.log('pageerror:', e.message)); page.on('console', m => { if (m.type() === 'warning' && /con|cube|sigil/i.test(m.text())) console.log('warn:', m.text().slice(0, 200)); });
-await page.addInitScript(() => { try { localStorage.setItem('jax.alive', 'ok'); localStorage.setItem('jax.crashes', '0'); } catch (e) {} });
+await page.addInitScript(t => { try { localStorage.setItem('jax.alive', 'ok'); localStorage.setItem('jax.crashes', '0'); if (t) localStorage.setItem('jax.time2', t); } catch (e) {} }, arg('time', ''));
 await page.goto(`http://localhost:${port}/index.html?go=1&noacct&sb=construct&x=${Date.now()}`);
 await page.waitForFunction(() => window.JAX && window.JAX.construct && window.JAX.construct.CON.built && window.LOADDONE && !document.getElementById('load'), null, { timeout: 600000, polling: 500 });
 await page.waitForTimeout(5000);
