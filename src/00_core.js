@@ -458,6 +458,7 @@ function timeTick(dt) {
   TIME.e = damp(TIME.e, tMode === 'EVENING' ? 1 : 0, 2.5, dt); TIME.f = damp(TIME.f, tMode === 'NIGHT' ? 1 : tMode === 'DREAM' ? TIME.dream : 0, 2.5, dt);
   timeMix('sun', sun.color); sun.intensity = timeMix('sunI'); timeMix('sky', hemi.color); timeMix('gnd', hemi.groundColor); hemi.intensity = timeMix('hemiI');
   timeMix('fog', scene.fog.color); fill.intensity = timeMix('fillI'); scene.environmentIntensity = timeMix('env'); KL.exposure = timeMix('exp');
+  { const b = 1.45 + (1.15 - 1.45) * TIME.e; scene.backgroundIntensity = b + (.63 - b) * TIME.f; } /* (his, on 1759: the sky never changed with the time -- from the cube planet the view is mostly SKY) the sky picture's brightness follows the mode too: DAY 1.45, EVENING 1.15, NIGHT .63, DREAM 1.0 (as before) */
   if (WX.dark > .001) { scene.fog.color.multiplyScalar(1 - WX.dark * .28); KL.exposure *= 1 - WX.dark * .12; }   /* (weather) the storm's gloom */
   if (WX.flash > .001) { scene.fog.color.lerp(WX.fc, WX.flash * .5); KL.exposure *= 1 + WX.flash * .6; hemi.intensity += WX.flash * 1.6; }   /* a lightning flash lifts the sky + fog */
   if (typeof sewLight === 'function') sewLight();
