@@ -507,6 +507,7 @@ function conBuild() { if (CON.built) return; CON.built = true; const c = CON.c, 
   for (const o of [hall, tower, archM, ring, fl, CON.beamM, CON.gate, CON.dial, CON.cubes]) { const g = o.geometry; CON.draws++; CON.tris += (g.index ? g.index.count : g.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1); }
   scene.onBeforeRender = conLight;
   try { renderer.compile(G, camera, scene); } catch (e) {}   /* every program now (the mirror's too): none mid-play */
+  try { const X = [conWarpMake(), conDomeMake(), conGridMake()]; for (const o of X) o.visible = true; for (const o of X) renderer.compile(o, camera, scene); for (const o of X) o.visible = false; } catch (e) {}   /* + the way out's: the warp tunnel, the sky dome, the scan grid */
   if (!GF.mover) GF.mover = conMover; }
 function conRefl(mode) { CON.refl = mode; if (!CON.floor) return; const m = CON.floor.material, mir = mode === 'MIRROR';
   m.emissiveIntensity = mode === 'PAINTED' ? .7 : 0; CONU.uPT.value = mode === 'PAINTED' ? 2.4 : mode === 'MIRROR' ? .7 : 0; m.transparent = mir; m.opacity = mir ? .84 : 1; m.needsUpdate = true; m.depthWrite = true; CON.mir.visible = mir; CON.floor.renderOrder = mir ? 3 : -1; }
@@ -585,7 +586,7 @@ const CONWB = [[0, 8, 0], [8, 16, 1.5], [16, 24.6, 3]];   /* the tier bands: y0,
 //     MATERIALISES with the game's own build-in (02 APPEAR: blocks fall into place, the streets lay themselves); the white fog front recedes with
 //     that radius and the light blends from the Construct's to the city's time of day;
 //   GONE: story play. The hall stays resident (hidden: no rebuild to come back). No page load, no loading screen.
-const CONGO = { dis: 1.7, build: 6, r0: 6, r1: 84 };
+const CONGO = { dis: 1.7, build: 7.5, r0: 4, r1: 120 };
 function conGo(D, o) { if (!D || CON.st !== 'hall') return; CON.st = 'dissolve'; CON.go = { D, t: 0 }; CONU.uDis.value.set(o.x, o.y, o.z, .01);
   try { sfxSet('whoosh', .5, .55, .7); } catch (e) {} try { shake = Math.max(shake || 0, .12); } catch (e) {} }
 function conGoTick(dt) { const G = CON.go; G.t += dt;
@@ -594,9 +595,10 @@ function conGoTick(dt) { const G = CON.go; G.t += dt;
     // into the city: she stands at the story's start, the hall hidden (kept), the city's own pieces given back their visibility
     conArrive(G.D.id); GF.tpTag = 'construct -> ' + G.D.id;
     CON.g.visible = false; for (const [o, v] of CON.hidVis) if (!CON.skySet.has(o)) { o.visible = v; CON.hidVis.delete(o); } if (GF.mover === conMover) GF.mover = null;   /* the city's own pieces back now; the sky stays white until the front is far */
+    conRiseStart(G.D.id);   /* THE BUILD-UP: they rise / rain in from here */
     CONU.uDis.value.w = -1; CON.st = 'build'; G.t = 0; CON.buildR = CONGO.r0; try { sfxSet('whoosh', .4, .8, .95); } catch (e) {} return; }
-  if (CON.st === 'build') { const k = Math.min(1, G.t / CONGO.build); CON.buildR = CONGO.r0 + (CONGO.r1 - CONGO.r0) * (1 - Math.pow(1 - k, 2));
-    if (G.t >= CONGO.build + .4) { if (CON.dome) CON.dome.visible = false; CON.st = 'gone'; const el = document.getElementById('sblabel'); if (el) { if (G.D.id === 'arena') el.innerHTML = '<i>SANDBOX</i>BALL ARENA'; else el.style.display = 'none'; } } } }
+  if (CON.st === 'build') { conRiseTick(dt);
+    if (G.t >= CONGO.build + .4) { if (CON.dome) CON.dome.visible = false; conRiseFinish(); CON.st = 'gone'; const el = document.getElementById('sblabel'); if (el) { if (G.D.id === 'arena') el.innerHTML = '<i>SANDBOX</i>BALL ARENA'; else el.style.display = 'none'; } } } }
 // the build-up's light: the city's own (this frame's time of day) blended in from the Construct's white as the front recedes
 // ---- THE WARP (Colin on 1679: "walking through needs a real WARP -- a particle tunnel / stretched light streaks / a ripple-membrane distortion around her as she
 // crosses, a whoosh, a brief FOV push"). On the crossing: a TUNNEL of stretched light streaks rushing past the camera (one draw, camera-locked, ~1.4 s), the
@@ -626,6 +628,50 @@ function conWarpRender() { if (CONW.t < 0) return; const t = CONW.t, M = CONW.me
   if (t >= CONW.dur) { camera.fov = CONW.fov0; camera.updateProjectionMatrix(); CONW.t = -1; M.visible = false; } }
 function conWarpTick(dt) { if (CONW.t < 0) return; const t0 = CONW.t; CONW.t += dt;
   if (t0 < .45 && CONW.t >= .45) { try { KL.warp.set(.5, .5, .9, 0); sfxSet('whoosh', .45, .8, .9); } catch (e) {} } }
+// ---- THE CINEMATIC BUILD-UP (Colin on 1679: "the level visibly constructs itself in front of him -- voxel particles raining down and snapping into solid blocks,
+// blocks rising up out of the ground, scan lines / a grid materializing, a mechanical boot-up (servos, power-up hums, warp-drive spin-up, block clacks) synced
+// to it. Big masses first, details after, over a few seconds, around and ahead of her"). From her arrival point a FRONT runs out at CONBU.v m/s:
+//   a SCAN GRID materialises on the ground behind its bright edge (one draw); the white fog front rides it (nothing past it exists yet);
+//   the place's own BLOCKS (the hub's cells) RAIN from the sky and snap into their slots as the front reaches them -- the game's own build-in (02 appearStep),
+//     stepped here on the hub's cells with a schedule by distance + course (lowest first);
+//   its PIECES (the hub slice's kit, the statics, the streets; the stadium for the arena) RISE out of the ground with a settle, near to far, big masses first;
+//   the chunks beyond the hub MATERIALISE as the front lets them in (02 APPEAR);
+//   SOUND: a warp-drive spin-up hum, servo chirps while it builds, block clacks on the rises, a power-on chord at the end.
+const CONBU = { v: 16, rise: [], ch: null, grid: null, t: 0, sv: 0, ck: 0, done: false };
+function conTone(type, f0, f1, dur, vol, lp = 1800) { try { if (!AC) return; const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(), fl = AC.createBiquadFilter();
+    o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur); fl.type = 'lowpass'; fl.frequency.value = lp;
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + Math.min(.08, dur * .25)); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    o.connect(fl); fl.connect(g); g.connect(OUT()); o.start(t); o.stop(t + dur + .05); } catch (e) {} }
+function conGridMake() { if (CONBU.grid) return CONBU.grid; const g = new THREE.CircleGeometry(150, 96).rotateX(-Math.PI / 2);
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { uR: { value: 0 }, uC: { value: new THREE.Vector2() }, uK: { value: 1 } }, transparent: true, depthWrite: false, fog: false, toneMapped: false,
+    vertexShader: 'varying vec2 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.); vW = w.xz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: `uniform float uR, uK; uniform vec2 uC; varying vec2 vW;
+      void main() { float r = distance(vW, uC); if (r > uR) discard; vec2 q = vW / 2.; vec2 f = abs(fract(q) - .5), w = fwidth(q) * 1.4; float line = max(1. - smoothstep(.5 - w.x, .5, f.x + .0), 1. - smoothstep(.5 - w.y, .5, f.y));
+        float edge = smoothstep(uR - 4., uR, r), behind = 1. - smoothstep(0., 22., uR - r);
+        vec3 c = mix(vec3(.25, .9, 1.), vec3(.9, 1., 1.), edge); gl_FragColor = vec4(c * (1. + edge * 1.5), (line * (.25 + .75 * edge) * behind + edge * .25) * uK); }` }));
+  m.frustumCulled = false; m.renderOrder = 2; m.visible = false; scene.add(m); CONBU.grid = m; return m; }
+const _cbB = new THREE.Box3(), _cbS = new THREE.Vector3(), _cbC = new THREE.Vector3();
+function conRiseStart(id) { const P = player, B = CONBU; B.rise = []; B.t = 0; B.done = false; B.sv = 0; B.ck = 0;
+  const roots = []; if (id === 'arena') { if (ARN.g) roots.push(ARN.g); } else { try { roots.push(SL.group); } catch (e) {} try { roots.push(staticGroup); } catch (e) {} for (const o of scene.children) if (/^street_/.test(o.name || '')) roots.push(o); }
+  for (const R of roots) for (const o of R.children) { if (!o.visible || o.isLight) continue; _cbB.setFromObject(o); if (_cbB.isEmpty()) continue; _cbB.getCenter(_cbC); _cbB.getSize(_cbS);
+    const d = Math.hypot(_cbC.x - P.pos.x, _cbC.z - P.pos.z); if (d > 150) continue; const vol = _cbS.x * _cbS.y * _cbS.z, big = Math.min(.45, vol / 2500);
+    const it = { o, y0: o.position.y, h: Math.min(28, _cbS.y) + 1.2, at: .3 + d / CONBU.v - big + hash01((B.rise.length * 7.13) % 1) * .18, big: vol > 400 }; o.position.y = it.y0 - it.h; o.visible = false; B.rise.push(it); }
+  // the hub's own blocks: a pseudo-chunk stepped with the game's build-in, its schedule by distance from her + course
+  const keys = [], AK = []; for (const [K, c] of cells) { const x = (c.i + .5) * CELL, z = (c.k + .5) * CELL, d = Math.hypot(x - P.pos.x, z - P.pos.z); if (d > 130) continue; keys.push(K); AK.push({ K, c, i: -2, m: null, d: .15 + d / CONBU.v + c.j * .018 + hash01(K % 100003) * .25, w: 0 }); }
+  B.ch = keys.length ? { cx: 0, cz: 0, keys, sids: [], statics: [], barrels: [], pickups: [], decor: [], appear: 0, apK: AK } : null;
+  const G = conGridMake(); G.position.set(P.pos.x, .04, P.pos.z); G.material.uniforms.uC.value.set(P.pos.x, P.pos.z); G.material.uniforms.uK.value = 1; G.visible = true;
+  conTone('sawtooth', 48, 240, 3.4, .08, 900); conTone('sine', 96, 480, 3.4, .06); conTone('triangle', 30, 60, 2.2, .07, 400);   /* the warp-drive spin-up */ }
+function conRiseTick(dt) { const B = CONBU; if (B.done) return; B.t += dt; const t = B.t, R = Math.min(150, 4 + CONBU.v * t); CON.buildR = R;
+  const G = CONBU.grid; if (G) { G.material.uniforms.uR.value = R; G.material.uniforms.uK.value = t < 6 ? 1 : Math.max(0, 1 - (t - 6) / 1.5); }
+  let clacks = 0;
+  for (let i = B.rise.length - 1; i >= 0; i--) { const it = B.rise[i]; if (t < it.at) continue; if (!it.o.visible) { it.o.visible = true; if (clacks < 2 && (B.ck -= 1) <= 0) { clacks++; B.ck = 2; try { sfxSet('imp_metal', it.big ? .28 : .14, it.big ? .9 : 1.35 + Math.random() * .4, it.big ? 1.05 : 1.8); } catch (e) {} } }
+    const u = Math.min(1, (t - it.at) / (it.big ? .75 : .5)), c1 = 1.70158, e = 1 + (c1 + 1) * Math.pow(u - 1, 3) + c1 * Math.pow(u - 1, 2);   /* ease-out-back: a settle */
+    it.o.position.y = it.y0 - it.h * (1 - e); if (u >= 1) { it.o.position.y = it.y0; B.rise.splice(i, 1); } }
+  if (B.ch) { try { if (appearStep(B.ch, dt)) { cullKeys(B.ch.keys); B.ch = null; } } catch (e) { console.warn('construct build-up blocks', e); B.ch = null; } }
+  if (t < 5.5 && (B.sv -= dt) <= 0) { B.sv = .22 + Math.random() * .3; conTone('square', 340 + Math.random() * 380, 620 + Math.random() * 480, .11, .022, 2600); }   /* servos */
+  if (t >= 6.2 && !B.on) { B.on = true; conTone('triangle', 220, 440, .7, .06); conTone('sine', 330, 660, .9, .05); conTone('sine', 165, 330, 1.1, .05); }   /* power on */ }
+function conRiseFinish() { const B = CONBU; for (const it of B.rise) { it.o.visible = true; it.o.position.y = it.y0; } B.rise = [];
+  if (B.ch) { try { appearStep(B.ch, 999); cullKeys(B.ch.keys); } catch (e) {} B.ch = null; } if (B.grid) B.grid.visible = false; B.done = true; B.on = false; }
 // THE SKY REVEAL (Colin on 1679: "the HDR background just POPPED in -- reveal it with a noise-dissolve emanating out from her"): a white dome round the camera
 // (the Construct's own white, drawn just after the sky layers and before the world, no depth) dissolves away in blocky noise cells, starting straight ahead of
 // her and spreading round, with a cyan edge, while the real sky + backdrops are already back behind it. One draw, only during the reveal.
