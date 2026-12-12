@@ -73,6 +73,9 @@ function bladeStep(P, dt, wish0) { if (!bladesOn() || P !== player) { if (P.sk) 
   const B = BLADES, S = P.sk || (P.sk = { on: true, H: new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)), v: P.vel.clone(), gnd: false, flatT: 0, pushT: 0, pushOff: 9, shoveT: 0, shoveV: 0, shoveDur: .3, shoveDir: 1,
     drive: 0, air: 0, drift: 0, steer: 0, st: 0, stance: 1, braked: 0, thumbGo: false, vertTurn: 0, steerAz: camYaw, thA: null, camIdle: 9, azV: 0, dist: 0, rush: 0, boostK: 0, lastLand: 0 });
   const p = P.pos, v = S.v; S.st += dt;
+  /* (1700, Colin on 1699: "swipe down when you're NOT moving: she does the slide tackle in place ... you should go FORWARD") the slide (10) sets P.vel, which the
+     blades never read: at its start on the ground, S.v gets the slide's burst along P.slideDir (up to slideV, never slowing her). Perf SLIDE FROM STILL: FORWARD / IN PLACE */
+  if (P.slideT > 0) { if (!S.slid && S.gnd && SLDST.mode === 'FORWARD' && P.slideDir) { const sv = typeof slideV === 'function' ? slideV() : 12, a = v.x * P.slideDir.x + v.z * P.slideDir.z; if (a < sv) { v.x += P.slideDir.x * (sv - a); v.z += P.slideDir.z * (sv - a); } S.H.set(P.slideDir.x, 0, P.slideDir.z).normalize(); S.stance = 1; } S.slid = true; } else S.slid = false;
   // THE STICK: his dead zone + curve; the STEER-FRAME LATCH (a held thumb keeps its world direction while the camera swings)
   const raw = Math.min(1, wish0.length()), held = raw > 1e-3; let mag = held ? Math.pow(Math.min(1, Math.max(0, (raw - B.dead) / (1 - B.dead))), B.curve) : 0;
   if (!held) { S.steerAz = camYaw; S.thA = null; }
@@ -559,3 +562,6 @@ arnLater(() => { if (typeof ARN === 'undefined' || !ARN.on || typeof perfRow !==
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SKST.on = !SKST.on; try { localStorage.setItem('jax.skstand', SKST.on ? 'PLAIN' : 'OFF'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b);
   const b2 = document.createElement('button'), l2 = () => b2.textContent = 'BLADES STAND LEGS: ' + (SKST.legs === 'SKATER' ? 'SKATER (knees ' + SKST.knee + ' deg, hips leaned ' + SKST.lean + ', feet staggered)' : 'STRAIGHT (1695)'); l2();
   b2.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SKST.legs = SKST.legs === 'SKATER' ? 'STRAIGHT' : 'SKATER'; try { localStorage.setItem('jax.skstlegs', SKST.legs); } catch (er) {} l2(); }); perfRow('PLAYER & MOVES', b2); }, 0);
+var SLDST = { mode: (() => { try { return localStorage.getItem('jax.slidestill') || 'FORWARD'; } catch (e) { return 'FORWARD'; } })() };
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'SLIDE FROM STILL: ' + (SLDST.mode === 'FORWARD' ? 'FORWARD (a swipe-down slide from a standstill launches her forward, on foot and on skates)' : 'IN PLACE (old)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SLDST.mode = SLDST.mode === 'FORWARD' ? 'IN PLACE' : 'FORWARD'; try { localStorage.setItem('jax.slidestill', SLDST.mode); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
