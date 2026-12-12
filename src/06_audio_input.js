@@ -1508,7 +1508,7 @@ function readInput() {
   if (g && TPS.pad && !menuOpen()) { // (build 208) the menu card owns the pad while it is open (src/08_select.js)
     const dt = player.dtLast || .016;
     if (Math.hypot(g.lx, g.ly) > .05) input.move.set(g.lx, -g.ly); if (input.move.length() > 1) input.move.normalize();
-    AIRNADE.sx = g.rx; AIRNADE.sy = g.ry; if (!AIRNADE.on) { const ss = scopeSens(); /* (build 891) slower down the scope (09f) */ camYaw -= g.rx * Math.abs(g.rx) * TPS.padX * dt * ss; TPS.pitch = clamp(TPS.pitch + g.ry * Math.abs(g.ry) * TPS.padY * dt * ss, -.55, 1.15); } /* (build 677) the right stick moves the air drop's landing point instead */
+    AIRNADE.sx = g.rx; AIRNADE.sy = g.ry; if (!AIRNADE.on) { const ss = scopeSens(); /* (build 891) slower down the scope (09f) */ camYaw -= g.rx * Math.abs(g.rx) * TPS.padX * dt * ss; TPS.pitch = clamp(TPS.pitch + g.ry * Math.abs(g.ry) * TPS.padY * dt * ss, -.55, 1.15); if (typeof ARPAD !== 'undefined' && ARPAD.own()) ARPAD.p = clamp(ARPAD.p + g.ry * Math.abs(g.ry) * TPS.padY * dt * ss, -1.2, 1.5); } /* (build 677) the right stick moves the air drop's landing point instead */
     /* (his: "LEFT CLICK doesn't shoot a gun"): with a pad plugged in, this line used to overwrite the mouse every frame -- the mouse (locked) now adds in */
     const mL = TPS.lock && mouse.down, mR = TPS.lock && mouse.aim;
     input.tpsAim = g.lt > .3 || g.rt > .3 || mL || mR; if (isGun()) input.firing = g.rt > .4 || mL; ADS.on = (g.lt > .3 || mR) && !HOL.on;
