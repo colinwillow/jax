@@ -155,3 +155,18 @@ a hold-to-turn interaction on the right stick (angle accumulated, a ratchet clic
 - SHORT (default, new key jax.conDrop2): through the membrane she's LIFTED. She rises 1.6 m, drifts 1.5 m on through the ring, bobs, and leans in her air pose; no walking, no input, for the whole dissolve. In the place (Hazard City / ball arena) she appears 6.5 m over the arrival spot (moved to a clear spot if blocked), with the camera arriving up there with her. She hangs 1.4 s, sinking a touch, while the build-up starts, then drops and lands in the hero crouch (her drop height is raised past the 8 m threshold and her landing speed capped at -14 m/s so a short drop still reads as the superhero landing).
 - HIGH = the 72 m skydive out of a portal over Hazard City. GROUND = the old walk-in arrival.
 - The CUBE ARENA loads its own page, so it keeps its own arrival.
+
+## Gate look: VOXEL + hologram detail (Colin on 1811)
+- GATE LOOK VOXEL (default; VOXEL / HOLE / OLD, key jax.gateLook2): the same render-to-texture hole, but the place through it is a voxel simulation of itself:
+  - every block is a glowing voxel shell: lit cell edges, dim dithered faces, a scan band sweeping up, rare cells dropping out;
+  - an endless voxel floor recedes into fog, with a pulse running out across it;
+  - far blocks fall into place on a loop, as if assembling;
+  - the sky is dark with dim falling streams of light;
+  - 26 floating voxel cubes hang just behind the doorway, so the view shifts strongly from the side;
+  - the lens bends harder the more side-on she looks through it.
+  Still 3 draws into the 384-px target.
+- HOLO DETAIL ON (default; key jax.holoDetail): each centre hologram is a miniature of its place.
+  - HAZARD CITY: the avenue (dashed line, tiny cars), cross streets, about 20 block buildings with setbacks, lit window rows, hazard bands and roof units, plus the tower crane.
+  - BALL ARENA: the long rounded bowl with its wall curving up in tiers, blue half and orange half; the pitch markings and boost pads; goals built of yellow/black hazard cubes; the ball; stands and pylons.
+  - CUBE ARENA: the cube planet with platforms standing off every face, and small cubes in orbit.
+  - The hologram shader adds fine scan-lines, a glitch band and a dither.
