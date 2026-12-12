@@ -260,4 +260,4 @@ setTimeout(() => { const b = document.createElement('button'), lbl = () => b.tex
   const sb = document.createElement('button'), sl = () => sb.textContent = 'GOGGLES STYLE ' + GOG.style; sl();
   sb.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); GOG.style = GOG.styles[(GOG.styles.indexOf(GOG.style) + 1) % GOG.styles.length]; try { localStorage.setItem('jax.gogS', GOG.style); } catch (er) {} sl(); });
   perfRow('LOOK', sb); }, 0);
-window.JAX && (window.JAX.gog = { GOG, GOGW, GOGE, GOGL, XRC, link: gogLink, unlink: gogUnlink, set: gogSet, glow: gogGlow, wire: gogWire });
+window.JAX && (window.JAX.gog = { GOG, GOGW, GOGE, GOGL, XRC, link: gogLink, unlink: gogUnlink, set: gogSet, glow: gogGlow, wire: gogWire, tint: gogTint });
