@@ -333,7 +333,19 @@ function arnMelee(a, b, m, push) { if (!ARN || !ARN.on || !ARN.built) return nul
   if (ARN.goalT > 0) return null; const p = ARN.pos; if (segDist(p, a, b) > ARN.R + .35) return null;
   const k = m.hitT.get('arenaBall'); if (k !== undefined && m.t - k < .25) return null; m.hitT.set('arenaBall', m.t);
   const n = _bArP.copy(p).sub(b).setY(0).normalize().multiplyScalar(.35).add(push).normalize(); const f = (m.fin ? 30 : 23) * (m.air ? 1.1 : 1) * ARN.pow;
+  /* (1809, Colin: "when you melee the ball it shoots off where your crosshair would be") BALL HIT DIR: AIM (default) -- along the camera's aim line (the reticle is screen
+     centre), the camera's own resting look-down (the RL boom looks at her pivot) counted as level, so a level camera drives it flat and looking UP lofts it; the swing's power,
+     + .35 of her own travel; never down into the floor. PHYSICS = the old flat push (the blade's side of the ball + the strike direction, a fixed pop) */
+  if (BHIT.mode === 'AIM') { const d = arnAimDir(_bArA); const t = player.sk ? player.sk.v : player.vel; const kv = new THREE.Vector3(d.x * f + t.x * .35, d.y * f + Math.max(0, t.y) * .35 + (m.air ? 2 : 1.5), d.z * f + t.z * .35);
+    BHIT.last = { dir: d.toArray().map(v => +v.toFixed(3)), cam: _bArB.toArray().map(v => +v.toFixed(3)) }; arnKick(kv, true, b, 'melee'); return p.clone().addScaledVector(n, -ARN.R); }
   arnKick(new THREE.Vector3(n.x * f, (5.5 + (m.air ? 3 : 0)) * Math.min(1.6, ARN.pow), n.z * f), true, b, 'melee'); return p.clone().addScaledVector(n, -ARN.R); }
+var BHIT = { mode: (() => { try { return localStorage.getItem('jax.ballhit') || 'AIM'; } catch (e) { return 'AIM'; } })(), last: null };
+setTimeout(() => { if (window.JAX) window.JAX.bhit = BHIT; }, 0);
+const _bArA = new THREE.Vector3(), _bArB = new THREE.Vector3(), _bArX = new THREE.Vector3();
+function arnAimDir(out) { camera.getWorldDirection(_bArB); const rest = arnRL() ? Math.atan2(ARNCAM.hgt - ARNCAM.lookUp, ARNCAM.dist) : 0, h = Math.hypot(_bArB.x, _bArB.z) || 1e-6, pitch = Math.atan2(_bArB.y, h) + rest;
+  const yaw = Math.atan2(_bArB.x, _bArB.z), pc = Math.max(-.09, Math.min(1.2, pitch)); return out.set(Math.sin(yaw) * Math.cos(pc), Math.sin(pc), Math.cos(yaw) * Math.cos(pc)); }
+arnLater(() => { if (typeof perfRow !== 'function' || !ARN.on) return; const b = document.createElement('button'), l = () => b.textContent = 'BALL HIT DIR: ' + (BHIT.mode === 'AIM' ? 'AIM (melee sends it along the crosshair; look up = loft)' : 'PHYSICS (the old flat push)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BHIT.mode = BHIT.mode === 'AIM' ? 'PHYSICS' : 'AIM'; try { localStorage.setItem('jax.ballhit', BHIT.mode); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
 // rockets / grenades meet it as a solid (05 solidAt): they burst on it / bounce off it
 function arnSolid(p) { return !!(ARN && ARN.on && ARN.built && ARN.goalT <= 0 && p.distanceToSquared(ARN.pos) < ARN.R * ARN.R); }
 // a bullet (09 bulletHit): its direction, scaled by the round's damage
