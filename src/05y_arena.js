@@ -337,7 +337,7 @@ function arnBlast(p, R, power = 1) { if (!ARN || !ARN.on || !ARN.built) return; 
   const k = (1 - d / reach) * 48 * power * ARN.pow, n = _bArP.copy(ARN.pos).sub(p); n.y = Math.max(n.y, 0) + d * .35; n.normalize();
   arnKick(new THREE.Vector3(n.x * k, n.y * k, n.z * k), k > 9, p, 'blast'); }
 // ---- THE TICK (from the update loop): the build + her start, the physics, her body + the jetpack, the goals, the look
-function arnTick(dt) { if (!ARN || !ARN.on || selecting || !model) return; if (!ARN.built) { arnBuild(); const P = player; P.pos.set(ARN.c.x - 12, .2, ARN.c.z); P.vel.set(0, 0, 0); camYaw = P.yaw = Math.PI / 2; }
+function arnTick(dt) { if (!ARN || !ARN.on || selecting || !model) return; try { if (typeof gsTick === 'function') gsTick(dt); } catch (e) { console.warn('goal seq', e); } /* (1763, 05yg) */ if (!ARN.built) { arnBuild(); const P = player; P.pos.set(ARN.c.x - 12, .2, ARN.c.z); P.vel.set(0, 0, 0); camYaw = P.yaw = Math.PI / 2; }
   const b = ARN.pos, v = ARN.vel, R = ARN.R, P = player, d = Math.min(dt, 1 / 30);
   ARNU.uFl.value = .05 + .22 * MTNU.uNight.value;
   if (Math.abs(P.pos.x - ARN.c.x) < ARN.ax + 20 && Math.abs(P.pos.z - ARN.c.z) < ARN.az + 20) { scene.fog.near = Math.max(scene.fog.near, 85); scene.fog.far = Math.max(scene.fog.far, 240); }   /* in the stadium the whole pitch reads (72 m end to end: the street's 45-110 m fog washed it) */ if (ARN.pitch) ARN.pitch.material.uniforms.uT.value += d; abkTick(d); if (typeof bladesTick === 'function') bladesTick(d); /* (05z) the blades' boost pads + meter */
@@ -390,6 +390,7 @@ function arnGoalIn(g, b, p, R) { const ox = ARN.c.x + g.x, oz = ARN.c.z + g.z, d
 // ---- THE GOAL + the CELEBRATION slot (ARN.CEL[id](at, side): a cosmetic later). The default: three stylized bursts in the goal mouth (03g), staggered
 function arnGoal(side, g) { if (ARN.goalT > 0) return; g = g || ARN.GOALS.find(r => r.side === side); if (!g) { arnGoalRows(); g = ARN.GOALS.find(r => r.side === side); }
   ARN.score[side]++; arnBoard(1); ARN.goalT = 2.4; const at = new THREE.Vector3(ARN.c.x + g.x + g.fx * 1, g.shape === 'ring' ? g.y : g.y, ARN.c.z + g.z + g.fz * 1);
+  if (typeof gsGoal === 'function' && gsGoal(side, g, at)) { if (ARN.ball) ARN.ball.visible = false; ARN.vel.set(0, 0, 0); return; }   /* (1763) the GOAL SEQUENCE (05yg) owns the beat */
   try { (ARN.CEL[ARN.cel] || ARN.CEL.nova)(at, side); } catch (e) { console.warn('arena celebration', e); }
   if (ARN.ball) ARN.ball.visible = false; ARN.vel.set(0, 0, 0); shake = Math.max(shake, .4); HST.t = Math.max(HST.t, .08);
   try { sfxSet('powerup', .6, .9, 1); sfxSet('crash', .45, .8, .9); } catch (e) {} }
@@ -617,7 +618,7 @@ function arnRLCam(c, P, dt) { const short = Math.min(innerWidth, innerHeight), t
       ARNCAM.aH = ARNCAM.aH0 + (ARNCAM.air === 'YAW' ? (S.airYawAcc || 0) : 0); if (ARNCAM.aH != null) { const g = Math.atan2(Math.sin(ARNCAM.aH - camYaw), Math.cos(ARNCAM.aH - camYaw)), left = ARNCAM.airT - (ARNCAM.aT - dt); camYaw += g * (left > dt ? dt / left : 1); } }
     else { ARNCAM.aT = 0; ARNCAM.aH = null; } }
   const want = BCAM.k > .5 && BCAM.yaw != null ? BCAM.yaw : camYaw; if (ARNCAM.yaw == null) ARNCAM.yaw = want; let e = want - ARNCAM.yaw; e = Math.atan2(Math.sin(e), Math.cos(e)); ARNCAM.yaw += e * (1 - Math.exp(-ARNCAM.yr * Math.min(dt, .05)));
-  const d = ARNCAM.dist * z; c.set(P.pos.x - Math.sin(ARNCAM.yaw) * d, P.pos.y + ARNCAM.hgt * z, P.pos.z - Math.cos(ARNCAM.yaw) * d); ARNCAM.pv = (ARNCAM.pv || new THREE.Vector3()).set(P.pos.x, P.pos.y + ARNCAM.lookUp, P.pos.z); }
+  const gk = typeof gsCamBoom === 'function' ? gsCamBoom() : 0, d = ARNCAM.dist * z * (1 + .55 * gk); c.set(P.pos.x - Math.sin(ARNCAM.yaw) * d, P.pos.y + ARNCAM.hgt * z * (1 + .8 * gk), P.pos.z - Math.cos(ARNCAM.yaw) * d);   /* (1763) the scorer cam: the boom out + up (05yg) */ ARNCAM.pv = (ARNCAM.pv || new THREE.Vector3()).set(P.pos.x, P.pos.y + ARNCAM.lookUp, P.pos.z); }
 function arnRLLook(L, P) { L.set(P.pos.x, P.pos.y + ARNCAM.lookUp, P.pos.z); }   /* exactly her pivot */
 function arnFadeSet(c, P) { const rl = arnRL(); ARNU.uFdOn.value = ARNFADE.on ? 1 : 0; ARNU.uFdR.value = rl ? 3.6 : ARNFADE.r; ARNU.uFdL.value = rl ? .485 : .44; ARNU.uFdA.value.copy(c); ARNU.uFdB.value.set(P.pos.x, P.pos.y + 1, P.pos.z); ARNU.uFdY.value = P.pos.y + .35; }
 function bcamOwn() { return !!(BCAM.on && ARN && ARN.on && ARN.built && !selecting); }

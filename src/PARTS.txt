@@ -45,6 +45,7 @@
 05w_helperbot
 05x_puck
 05y_arena
+05yg_goalseq
 05z_blades
 05zs_skstreak
 05za_construct
