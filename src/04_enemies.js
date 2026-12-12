@@ -563,7 +563,7 @@ function landTick() { hlumTick(); const P = player, air = !P.grounded && !select
   if (GF.kind !== 'flat') { const L = GF.L, q0 = LANDM.userData.q0 || (LANDM.userData.q0 = LANDM.quaternion.clone()); GF.local = true; // (build 235) on the face under her, in her frame
     const top = floorBelow(L.x, L.z, L.y + .05), h = L.y - top; gfW(_v.set(L.x, top + .03, L.z), LANDM.position); GF.local = false; LANDM.quaternion.copy(GF.Qd).multiply(q0);
     LANDM.material.uniforms.uK.value = clamp(1 - h / 6, 0, 1); LANDM.scale.setScalar(.8 + Math.min(h, 8) * .06); return; }
-  const top = floorBelow(P.pos.x, P.pos.z, P.pos.y + .05), h = P.pos.y - top; LANDM.position.set(P.pos.x, top + .03, P.pos.z);
+  const top = floorBelow(P.pos.x, P.pos.z, P.pos.y + .05), h = P.pos.y - top; alignDecal(LANDM, _hsfP.set(P.pos.x, top, P.pos.z), hsurfN(P.pos.x, top, P.pos.z, _hsfN), .03);
   LANDM.material.uniforms.uK.value = clamp(1 - h / 6, 0, 1); LANDM.scale.setScalar(.8 + Math.min(h, 8) * .06); }
 function powerTick(dt) { const P = player, chest = _v.set(P.pos.x, P.pos.y + 1.1, P.pos.z);
   { const want = selecting ? 'none' : 'block'; if (powEl.style.display !== want) { powEl.style.display = want; powDraw(); } }
@@ -1367,6 +1367,25 @@ function updateMechShots(dt) { const P = player;
       mshots.splice(i, 1); } }
 }
 
+// SURFACE-ALIGNED DECALS (Colin on 1699, the ball arena: "the glow pool floats on a horizontal plane that doesn't exist" when she skates up the bowl / a wall).
+// hsurfN(x, y, z, out): the surface normal at a floor point -- the arena's analytic SDF gradient inside the stadium (the bowl's curve, the walls); elsewhere the
+// slope of floorBelow sampled +-.35 m, kept only where it is LINEAR (a ramp) -- a step (stairs, a kerb) stays flat. hsurfAt(p, P, N): the surface under / nearest
+// her (in the arena the nearest wall / bowl / floor by the SDF, else straight down) -> contact P, normal N; returns her distance from it (along N).
+// alignDecal(m, P, N, lift): a decal built flat (+Y normal) laid on that surface, lifted along N. Perf LOOK: DECALS ON SURFACE ON / OFF (jax.decalsurf).
+const SURFD = { on: (() => { try { return localStorage.getItem('jax.decalsurf') !== '0'; } catch (e) { return true; } })(), e: .35 };
+const _hsfA = new THREE.Vector3(), _hsfUp = new THREE.Vector3(0, 1, 0), _hsfQ = new THREE.Quaternion();
+function hsurfArena(x, z, y) { return SURFD.on && typeof arnFloor === 'function' && typeof arnSDF === 'function' && arnFloor(x, z, y) !== null; }
+function hsurfN(x, y, z, out) { out.set(0, 1, 0); if (!SURFD.on) return out;
+  if (hsurfArena(x, z, y)) { out.copy(arnGrad(x, y + .02, z)).negate(); if (!(out.lengthSq() > .5)) out.set(0, 1, 0); return out; }
+  const e = SURFD.e, fb = (a, b) => floorBelow(a, b, y + .6), x1 = fb(x + e, z) - y, x0 = y - fb(x - e, z), z1 = fb(x, z + e) - y, z0 = y - fb(x, z - e);
+  const gx = Math.abs(x1 - x0) < .05 && Math.abs(x1) < e * 1.2 ? (x1 + x0) / (2 * e) : 0, gz = Math.abs(z1 - z0) < .05 && Math.abs(z1) < e * 1.2 ? (z1 + z0) / (2 * e) : 0;
+  return out.set(-gx, 1, -gz).normalize(); }
+function hsurfAt(p, P, N) { if (hsurfArena(p.x, p.z, p.y)) { const d = arnSDF(p.x, p.y, p.z); if (isFinite(d)) { const g = arnGrad(p.x, p.y, p.z); if (g.lengthSq() > .5) { N.copy(g).negate(); P.copy(p).addScaledVector(g, -d); return Math.max(0, -d); } } }
+  const top = floorBelow(p.x, p.z, p.y + .05); P.set(p.x, top, p.z); hsurfN(p.x, top, p.z, N); return Math.max(0, (p.y - top) * N.y); }
+function alignDecal(m, P, N, lift, yaw = 0) { m.position.copy(P).addScaledVector(N, lift); m.quaternion.setFromUnitVectors(_hsfUp, N); if (yaw) m.quaternion.multiply(_hsfQ.setFromAxisAngle(_hsfUp, yaw)); }
+setTimeout(() => { if (window.JAX) window.JAX.surfd = { SURFD, hsurfAt, hsurfN }; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'DECALS ON SURFACE: ' + (SURFD.on ? 'ON (her glow / marker / robot pools follow the bowl + walls)' : 'OFF (flat, the old)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SURFD.on = !SURFD.on; l(); try { localStorage.setItem('jax.decalsurf', SURFD.on ? '1' : '0'); } catch (er) {} }); perfRow('LOOK', b); }, 0);
+const _hsfP = new THREE.Vector3(), _hsfN = new THREE.Vector3();
 // HERO GROUND GLOW (HLUM.ground): a soft additive pool of her accent under her, painted falloff (a ragged, uneven edge), fading as she rises
 const HLGROUND = (() => { const m = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 4.2), new THREE.ShaderMaterial({ uniforms: { uC: { value: new THREE.Color(HLUM.def) }, uK: { value: 0 }, uT: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
     vertexShader: 'varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
@@ -1376,8 +1395,7 @@ const HLGROUND = (() => { const m = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 
   m.geometry.rotateX(-Math.PI / 2); m.renderOrder = 3; m.frustumCulled = false; m.visible = false; scene.add(m); return m; })();
 function hlumTick() { const P = player, acc = HLUM.acc[charId] || HLUM.def; if (HLU.uHLRim.value._id !== acc) { HLU.uHLRim.value.set(acc); HLU.uHLRim.value._id = acc; HLGROUND.material.uniforms.uC.value.set(acc); }
   const on = HLUM.ground > 0 && !selecting && !P.kd && (typeof GF === 'undefined' || GF.kind === 'flat'); HLGROUND.visible = on; if (!on) return;
-  const top = floorBelow(P.pos.x, P.pos.z, P.pos.y + .05), h = P.pos.y - top, U = HLGROUND.material.uniforms; U.uT.value = clock;
-  HLGROUND.position.set(P.pos.x, top + HLUM.lift, P.pos.z); U.uK.value = HLUM.ground * .55 * clamp(1 - h / 5, 0, 1) * (.4 + .6 * (TIME.f || 0)); HLGROUND.scale.setScalar(1 + Math.min(h, 4) * .12); }
+  const h = hsurfAt(P.pos, _hsfP, _hsfN), U = HLGROUND.material.uniforms; U.uT.value = clock; alignDecal(HLGROUND, _hsfP, _hsfN, HLUM.lift); U.uK.value = HLUM.ground * .55 * clamp(1 - h / 5, 0, 1) * (.4 + .6 * (TIME.f || 0)); HLGROUND.scale.setScalar(1 + Math.min(h, 4) * .12); }
 setTimeout(() => { if (typeof perfRow !== 'function') return;
   for (const [n, k, hi] of [['HERO LUMINOSITY %', 'lum', 1.5], ['HERO RIM %', 'rim', 1.5], ['HERO GROUND GLOW %', 'ground', 1.5]]) {
     const r = document.createElement('label'); Object.assign(r.style, { display: 'flex', alignItems: 'center', gap: '6px', color: '#cff', font: '800 10px system-ui, sans-serif', padding: '2px 0' });
