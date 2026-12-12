@@ -1,0 +1,4 @@
+Gun-hand jitter on the title dance, ~10 s per hero, headless swiftshader (~5 fps, so per-frame steps are large).
+Right hand position in model space, frame to frame: max step, max jerk (2nd difference), frames with jerk > 4 cm.
+b1673 (DANCE GUN CLEAR on)   havoc 19.7 / 33.0 / 25   cyanb 20.3 / 33.9 / 48   pink2 17.9 / 34.2 / 33
+b1674 (DANCE GUN CLEAR off)  havoc  3.5 /  1.7 /  0   cyanb  3.0 /  1.5 /  0   pink2  4.0 /  2.1 /  0
