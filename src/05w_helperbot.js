@@ -421,8 +421,9 @@ function hbTick(dt) { const X = HB.ext; if (HBS.st === 'restore' && HB.ready && 
     const tick = () => { const P = HM.p; if (!P || HM.open) return; const u = (performance.now() - P.t0) / 1000 / HM.hold; rf.setAttribute('stroke-dashoffset', (163.4 * (1 - Math.min(1, u))).toFixed(1)); if (u >= 1) openMenu(); else requestAnimationFrame(tick); };
     requestAnimationFrame(tick); });
   addEventListener('pointermove', e => { const P = HM.p; if (!P || e.pointerId !== P.id) return; if (HM.open) { hover(e.clientX, e.clientY); return; } if (Math.hypot(e.clientX - P.x, e.clientY - P.y) > HM.move) close(); }, true);
-  const up = e => { HM.up = (HM.up || 0) + 1; const P = HM.p; if (!P || e.pointerId !== P.id) { HM.miss = (HM.miss || 0) + 1; return; } if (HM.open) { e.preventDefault(); hover(e.clientX, e.clientY); const s = HM.sel; close(); if (s) pick(s); else try { sfxSet('ui', .4, .8, .85); } catch (er) {} } else { close(); hbTap(); } };
-  addEventListener('pointerup', up, true); addEventListener('pointercancel', e => { if (HM.p && e.pointerId === HM.p.id) close(); }, true);
+  const up = e => { HM.up = (HM.up || 0) + 1; const P = HM.p; if (!P || e.pointerId !== P.id) { HM.miss = (HM.miss || 0) + 1; return; } if (HM.open) { e.preventDefault(); hover(e.clientX, e.clientY); const s = HM.sel; close(); if (s) pick(s); else try { sfxSet('ui', .4, .8, .85); } catch (er) {} } else { close(); HM.lastTap = performance.now(); hbTap(); } };
+  addEventListener('pointerup', up, true);
+  b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); if (!HM.open && performance.now() - (HM.lastTap || 0) > 450) { HM.clk = (HM.clk || 0) + 1; hbTap(); } });   /* (a fallback: a tap whose press was lost still lands) */ addEventListener('pointercancel', e => { if (HM.p && e.pointerId === HM.p.id) close(); }, true);
   for (const ev of ['touchstart', 'touchmove', 'touchend']) b.addEventListener(ev, e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
   setTimeout(() => { if (typeof PEZ !== 'undefined' && PEZ.add) PEZ.add('hbsum', () => typeof selecting === 'undefined' || !selecting); }, 0); }
 // ---- perf + debug
