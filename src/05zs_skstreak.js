@@ -8,6 +8,10 @@
 // Perf LOOK: SKATE STREAKS ON / OFF (jax.skstreak). Debug: JAX.skstreak.
 const SKS = { mode: (() => { try { const v = localStorage.getItem('jax.skstreak2'); return v === '0' ? 'off' : v === 'proc' || v === 'both' ? v : 'sheet'; } catch (e) { return 'sheet'; } })(), N: 22, life: .34, w: .035, v0: 8, v1: 17, boost: 1.8, L: 14, k: 0,
   s: [[], []], wi: [0, 0], n: [0, 0], bones: null, lines: [], speedLines: (() => { try { return localStorage.getItem('jax.sklines') === '1'; } catch (e) { return false; } })() }; SKS.on = SKS.mode !== 'off';
+// (1720, Colin: the streaks read long, skinny, detached and cheap) SKATE MARKS: SKIDS (default: a soft darkening on the surface under each wheel line, only when
+// she works the wheels) / STREAKS (the 1673-1697 streaks) / OFF -- jax.skmarks; SKATE HAND TRAILS ON / OFF (jax.skhands). See SKID MARKS + HAND TRAILS below.
+const SKM = { marks: (() => { try { const v = localStorage.getItem('jax.skmarks'); return v === 'streak' || v === 'off' ? v : 'skid'; } catch (e) { return 'skid'; } })(),
+  hands: (() => { try { return localStorage.getItem('jax.skhands') !== '0'; } catch (e) { return true; } })() };
 for (const S of SKS.s) for (let i = 0; i < SKS.N; i++) S.push({ t: -9, p: new THREE.Vector3() });
 for (let i = 0; i < SKS.L; i++) SKS.lines.push({ a: Math.random() * 6.283, r: 1.6 + Math.random() * 1.6, h: .2 + Math.random() * 2.1, len: 1.2 + Math.random() * 1.8, ph: Math.random(), sp: .8 + Math.random() * .6 });
 { const QW = (SKS.N - 1) * 2 + SKS.L, V = QW * 4, pos = new Float32Array(V * 3), col = new Float32Array(V * 4), idx = [];
@@ -20,7 +24,7 @@ for (let i = 0; i < SKS.L; i++) SKS.lines.push({ a: Math.random() * 6.283, r: 1.
   SKS.mesh = new THREE.Mesh(G, SKS.mat); SKS.mesh.frustumCulled = false; SKS.mesh.renderOrder = 7; SKS.mesh.userData.noLook = 1; scene.add(SKS.mesh); }
 const _skzA = new THREE.Vector3(), _skzB = new THREE.Vector3(), _skzS = new THREE.Vector3(), _skzV = new THREE.Vector3(), _skzU = new THREE.Vector3(0, 1, 0), _skzR = new THREE.Vector3();
 function sksBones() { if (typeof model === 'undefined' || !model) return null; if (SKS.bones && SKS.bones.m === model) return SKS.bones; const f = re => { let b = null; model.traverse(o => { if (!b && o.isBone && re.test(o.name)) b = o; }); return b; };
-  return SKS.bones = { m: model, f: [f(/LeftFoot$/), f(/RightFoot$/)], t: [f(/LeftToeBase$/), f(/RightToeBase$/)] }; }
+  return SKS.bones = { m: model, f: [f(/LeftFoot$/), f(/RightFoot$/)], t: [f(/LeftToeBase$/), f(/RightToeBase$/)], h: [f(/LeftHand$/), f(/RightHand$/)] }; }
 function sksTick(dt) { const P = player, G = SKS.mesh.geometry; let c = 0;
   const sk = SKS.on && P.sk && !P.kd && !selecting, v = sk ? Math.hypot(P.vel.x, P.vel.z) : 0, bk = sk ? (P.sk.boostK || 0) : 0;
   const kT = sk ? THREE.MathUtils.smoothstep(v, SKS.v0, SKS.v1) * (1 + (SKS.boost - 1) * bk) : 0; SKS.k += (kT - SKS.k) * (1 - Math.exp(-dt * 8)); const k = SKS.k;
@@ -30,7 +34,7 @@ function sksTick(dt) { const P = player, G = SKS.mesh.geometry; let c = 0;
   if (k <= .02) { G.setDrawRange(0, 0); SKS.n = [0, 0]; return; }
   const pa = G.attributes.position.array, ca = G.attributes.aC.array, put = (p, r, g, b, a) => { pa.set([p.x, p.y, p.z], c * 3); ca.set([r, g, b, a], c * 4); c++; };
   /* the wheel streaks: flat ribbons on the floor (PROCEDURAL / BOTH) */
-  if (SKS.mode === 'proc' || SKS.mode === 'both') for (let s = 0; s < 2; s++) { const n = SKS.n[s]; while (SKS.n[s] && clock - SKS.s[s][(SKS.wi[s] - SKS.n[s] + SKS.N) % SKS.N].t > SKS.life) SKS.n[s]--; const m = SKS.n[s];
+  if ((SKS.mode === 'proc' || SKS.mode === 'both') && SKM.marks === 'streak') for (let s = 0; s < 2; s++) { const n = SKS.n[s]; while (SKS.n[s] && clock - SKS.s[s][(SKS.wi[s] - SKS.n[s] + SKS.N) % SKS.N].t > SKS.life) SKS.n[s]--; const m = SKS.n[s];
     for (let i = 0; i < m - 1; i++) { const A = SKS.s[s][(SKS.wi[s] - m + i + SKS.N) % SKS.N], Bq = SKS.s[s][(SKS.wi[s] - m + i + 1 + SKS.N) % SKS.N];
       _skzV.subVectors(Bq.p, A.p); if (_skzV.lengthSq() < 1e-6) continue; _skzS.crossVectors(_skzV, _skzU).normalize();
       const ua = 1 - (clock - A.t) / SKS.life, ub = 1 - (clock - Bq.t) / SKS.life, wa = SKS.w * (.4 + .6 * ua), wb = SKS.w * (.4 + .6 * ub);
@@ -93,7 +97,7 @@ function skxTick(dt) { for (const k in SKX.sheets) SKX.sheets[k].q = 0; const P 
   const v = sk ? Math.hypot(P.vel.x, P.vel.z) : 0, k = SKS.k, B = sk ? sksBones() : null;
   _sxX.set(-P.vel.x, 0, -P.vel.z); if (_sxX.lengthSq() > 1e-4) _sxX.normalize(); else _sxX.set(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)); const side = _sxY.crossVectors(_sxU, _sxX).normalize();
   /* STREAKS: at each wheel, flat on the floor */
-  for (let s = 0; s < 2; s++) { const fr = skxPhase(SKX.st[s], sheetOn && sk && k > .25 && B && B.f[s], dt); if (fr < 0 || !B || !B.f[s]) continue;
+  for (let s = 0; s < 2; s++) { const fr = skxPhase(SKX.st[s], sheetOn && SKM.marks === 'streak' && sk && k > .25 && B && B.f[s], dt); if (fr < 0 || !B || !B.f[s]) continue;
     B.f[s].getWorldPosition(_sxA); if (B.t[s]) { B.t[s].getWorldPosition(_sxB); _sxA.lerp(_sxB, .5); } if (_sxA.y - P.pos.y > .35) continue; _sxA.y = P.pos.y + .045; /* lifted off the floor (+ polygonOffset): no z-fight */
     const L = .9 + .07 * v; /* (1697, Colin: "hard lines, jagged") his art is a SIDE-view swoosh: laid flat, its height fans sideways into a jagged chevron. Squash its height to a thin
        trail (SKX.flat x L), fan each foot OUTWARD (the left mirrored), blurred (SKX.soft) */ const Yf = _sxJ2.copy(side).multiplyScalar(s === 0 ? -1 : 1);
@@ -116,3 +120,62 @@ function skxTick(dt) { for (const k in SKX.sheets) SKX.sheets[k].q = 0; const P 
     for (let i = SKX.sp.length - 1; i >= 0; i--) { const E = SKX.sp[i]; E.t += dt * SKX.fps; if (E.t >= 16) { SKX.sp.splice(i, 1); continue; } const Y = skxSide(E.X, new THREE.Vector3()); const sz = SKX.sparkSize * (E.s || 1); skxQuad(SKX.sheets.spark, E.p, E.X, Y, sz, sz * .667, .05, .1, E.t, E.a); } }
   for (const k2 in SKX.sheets) { const S = SKX.sheets[k2], G = S.m.geometry; G.setDrawRange(0, S.q * 6); if (S.q) { G.attributes.position.needsUpdate = G.attributes.uv.needsUpdate = G.attributes.aA.needsUpdate = true; } } }
 update = (up => function (dt) { const r = up.apply(this, arguments); try { skxTick(dt); } catch (e) {} return r; })(update);
+
+// ---------------------------------------------------------------- SKID MARKS + HAND TRAILS (1720, Colin: "long and skinny", "they don't attach", "cheap streaks")
+// SKIDS: under each skate's wheel line (Foot..ToeBase midpoint, projected onto the surface under it -- 04 hsurfAt: the bowl / a wall / a ramp / the floor, its normal),
+// a soft darkening ribbon (3 verts across: clear edge, dark centre, clear edge), laid while she WORKS the wheels -- a hard carve (lateral accel), the brake / the T-stop
+// (05z tstopFx), a landing, a hard push -- strength SKID.I, none in a straight glide; each point fades over SKID.life s. The newest point rides the wheels (it starts AT
+// the contact, not behind). Pooled: SKID.M points per skate, ONE mesh / ONE draw, normal blending (black, alpha <= SKID.a), polygonOffset, lifted SKID.lift on the normal.
+// HAND TRAILS: each hand's last HTR.life s as a camera-facing ribbon, tapered to nothing, additive and faint (x smoothstep(HTR.v0, HTR.v1, speed)); ONE mesh / ONE draw
+// on SKS's own material (the streaks' program: nothing new compiles). No glow balls.
+const SKID = { M: 150, life: 1.3, w: .06, edge: .035, a: (() => { try { const v = parseFloat(localStorage.getItem('jax.skidA')); return v >= 0 ? v : .62; } catch (e) { return .62; } })(), lift: .012, step: .09, I: 0, land: 0, v0: null, gnd: true, pts: [[], []] };
+const HTR = { life: .25, w: .045, a: .26, v0: 6, v1: 12, pts: [[], []] };
+const _skdA = new THREE.Vector3(), _skdB = new THREE.Vector3(), _skdP = new THREE.Vector3(), _skdN = new THREE.Vector3(), _skdS = new THREE.Vector3(), _skdD = new THREE.Vector3(), _skdC = new THREE.Vector3();
+function skdMesh(Q, mat) { const V = Q * 4, idx = []; for (let q = 0; q < Q; q++) { const a = q * 4; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(new Float32Array(V * 3), 3).setUsage(THREE.DynamicDrawUsage)); G.setAttribute('aC', new THREE.BufferAttribute(new Float32Array(V * 4), 4).setUsage(THREE.DynamicDrawUsage));
+  G.setIndex(idx); G.setDrawRange(0, 0); const m = new THREE.Mesh(G, mat); m.frustumCulled = false; m.userData.noLook = 1; scene.add(m); return m; }
+SKID.mesh = skdMesh(SKID.M * 2 * 2, new THREE.ShaderMaterial({ vertexShader: SKS.mat.vertexShader, fragmentShader: SKS.mat.fragmentShader, transparent: true, depthWrite: false, blending: THREE.NormalBlending,
+  toneMapped: false, fog: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); SKID.mesh.renderOrder = 2;   /* (the same source as SKS.mat: the same program) */
+HTR.mesh = skdMesh(2 * 24, SKS.mat); HTR.mesh.renderOrder = 7;
+function skdTick(dt) { const P = player, S = P.sk, on = SKM.marks === 'skid' && S && !P.kd && !selecting, B = (on || SKM.hands) && S ? sksBones() : null;
+  /* how hard she works the wheels: carve (lateral accel = turn rate x speed), brake / T-stop, landing, push */
+  const v = S ? S.v : P.vel, sp = v.length(); let carve = 0, push = 0;
+  if (SKID.v0 && dt > 0 && sp > 1 && SKID.v0.lengthSq() > 1) { const ang = SKID.v0.angleTo(v); carve = THREE.MathUtils.smoothstep(ang / dt * sp, 9, 26); push = THREE.MathUtils.smoothstep((sp - SKID.v0.length()) / dt, 7, 20); }
+  (SKID.v0 || (SKID.v0 = new THREE.Vector3())).copy(v);
+  const gnd = !!(S && S.gnd); if (gnd && !SKID.gnd) SKID.land = Math.min(1, .45 + Math.abs(SKID.vy || 0) / 8); SKID.gnd = gnd; SKID.vy = P.vel.y; SKID.land = Math.max(0, SKID.land - dt / .3);
+  const TS = typeof BLADES !== 'undefined' && BLADES.tstopFx ? BLADES.tstopFx.k : 0, brake = S && S.braked && sp > 2 ? .75 : 0;
+  SKID.I = gnd ? Math.max(carve, push * .8, brake, TS, SKID.land) : 0;
+  const now = clock; let c = 0; const G = SKID.mesh.geometry, pa = G.attributes.position.array, ca = G.attributes.aC.array, put = (p, a) => { pa.set([p.x, p.y, p.z], c * 3); ca.set([.015, .01, .03, a], c * 4); c++; };
+  for (let k = 0; k < 2; k++) { const L = SKID.pts[k]; while (L.length && now - L[0].t > SKID.life) L.shift();
+    let contact = false; if (on && B && B.f[k] && SKID.I > .03) { B.f[k].getWorldPosition(_skdA); if (B.t[k]) { B.t[k].getWorldPosition(_skdB); _skdA.lerp(_skdB, .5); }
+      const h = typeof hsurfAt === 'function' ? hsurfAt(_skdA, _skdP, _skdN) : (_skdP.set(_skdA.x, P.pos.y, _skdA.z), _skdN.set(0, 1, 0), _skdA.y - P.pos.y); contact = h < .38; }
+    if (contact) { const I = SKID.I * (k === 1 && TS > 0 ? 1 : TS > 0 ? .55 : 1), last = L[L.length - 1], live = last && last.live;
+      if (live && L.length > 1 && last.p.distanceTo(L[L.length - 2].p) < SKID.step) { last.p.copy(_skdP); last.n.copy(_skdN); last.t = now; last.a = Math.max(last.a, I); }
+      else { if (live) last.live = false; if (L.length >= SKID.M) L.shift(); L.push({ p: _skdP.clone(), n: _skdN.clone(), t: now, a: I, live: true, brk: !live }); } }
+    else if (L.length) L[L.length - 1].live = false;
+    for (let i = 0; i + 1 < L.length; i++) { const A = L[i], Bp = L[i + 1]; if (Bp.brk) continue; _skdD.subVectors(Bp.p, A.p); if (_skdD.lengthSq() < 1e-6) continue;
+      const fa = A.a * SKID.a * (1 - (now - A.t) / SKID.life), fb = Bp.a * SKID.a * (1 - (now - Bp.t) / SKID.life); if (fa < .004 && fb < .004) continue;
+      _skdS.crossVectors(_skdD, A.n).normalize(); const w0 = SKID.w, w1 = SKID.w + SKID.edge;
+      const lA = _skdB.copy(A.p).addScaledVector(A.n, SKID.lift), lB = _skdC.copy(Bp.p).addScaledVector(Bp.n, SKID.lift);
+      for (const sg of [1, -1]) { put(_skdA.copy(lA).addScaledVector(_skdS, sg * w1), 0); put(_skdA.copy(lA).addScaledVector(_skdS, sg * w0 * .55), fa); put(_skdA.copy(lB).addScaledVector(_skdS, sg * w1), 0); put(_skdA.copy(lB).addScaledVector(_skdS, sg * w0 * .55), fb); } } }
+  G.setDrawRange(0, (c / 4) * 6); if (c) { G.attributes.position.needsUpdate = G.attributes.aC.needsUpdate = true; }
+  /* HAND TRAILS */
+  const H = HTR.mesh.geometry, hp = H.attributes.position.array, hc = H.attributes.aC.array; let n = 0; const hk = SKM.hands && S && !P.kd && !selecting && B && B.h ? THREE.MathUtils.smoothstep(Math.hypot(P.vel.x, P.vel.y, P.vel.z), HTR.v0, HTR.v1) : 0;
+  const cf = camera.getWorldDirection(_skdC), hput = (p, r, g, b, a) => { hp.set([p.x, p.y, p.z], n * 3); hc.set([r, g, b, a], n * 4); n++; };
+  for (let k = 0; k < 2; k++) { const L = HTR.pts[k]; while (L.length && now - L[0].t > HTR.life) L.shift(); if (hk <= .01 || !B.h[k]) { L.length = 0; continue; }
+    B.h[k].getWorldPosition(_skdA); const lst = L[L.length - 1]; if (!lst || lst.p.distanceToSquared(_skdA) > .0009) { if (L.length >= 24) L.shift(); L.push({ p: _skdA.clone(), t: now }); } else lst.t = now;
+    for (let i = 0; i + 1 < L.length && n < 2 * 24 * 4 - 4; i++) { const A = L[i], Bp = L[i + 1]; _skdD.subVectors(Bp.p, A.p); if (_skdD.lengthSq() < 1e-7) continue; _skdS.crossVectors(_skdD, cf).normalize();
+      const ua = Math.max(0, 1 - (now - A.t) / HTR.life), ub = Math.max(0, 1 - (now - Bp.t) / HTR.life), aa = HTR.a * hk * ua * ua, ab = HTR.a * hk * ub * ub;
+      hput(_skdB.copy(A.p).addScaledVector(_skdS, HTR.w * ua), .55, 1.1, 1.4, aa); hput(_skdB.copy(A.p).addScaledVector(_skdS, -HTR.w * ua), .55, 1.1, 1.4, aa);
+      hput(_skdB.copy(Bp.p).addScaledVector(_skdS, HTR.w * ub), .7, 1.2, 1.5, ab); hput(_skdB.copy(Bp.p).addScaledVector(_skdS, -HTR.w * ub), .7, 1.2, 1.5, ab); } }
+  H.setDrawRange(0, (n / 4) * 6); if (n) { H.attributes.position.needsUpdate = H.attributes.aC.needsUpdate = true; } }
+update = (up => function (dt) { const r = up.apply(this, arguments); try { skdTick(dt); } catch (e) { if (!SKID.err) { SKID.err = 1; console.warn('skid', e); } } return r; })(update);
+setTimeout(() => { if (window.JAX) window.JAX.skid = { SKID, HTR, SKM }; if (typeof perfRow !== 'function') return;
+  const M = { skid: 'SKIDS (a soft darkening under the wheels, when she works them)', streak: 'STREAKS (the old painted streaks)', off: 'OFF' }, b = document.createElement('button'), lb = () => b.textContent = 'SKATE MARKS: ' + M[SKM.marks]; lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SKM.marks = { skid: 'streak', streak: 'off', off: 'skid' }[SKM.marks]; lb(); try { localStorage.setItem('jax.skmarks', SKM.marks); } catch (er) {} }); perfRow('LOOK', b);
+  const c = document.createElement('button'), lc = () => c.textContent = 'SKATE HAND TRAILS: ' + (SKM.hands ? 'ON' : 'OFF'); lc();
+  c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SKM.hands = !SKM.hands; lc(); try { localStorage.setItem('jax.skhands', SKM.hands ? '1' : '0'); } catch (er) {} }); perfRow('LOOK', c);
+  const r = document.createElement('label'); Object.assign(r.style, { display: 'flex', alignItems: 'center', gap: '6px', color: '#cff', font: '800 10px system-ui, sans-serif', padding: '2px 0' });
+  const t = document.createElement('span'), i = document.createElement('input'); t.style.minWidth = '118px'; i.type = 'range'; i.min = 0; i.max = 1; i.step = .02; i.value = SKID.a; i.style.flex = '1';
+  const lt = () => t.textContent = 'SKATE SKID DARK ' + (+SKID.a).toFixed(2); lt(); for (const ev of ['pointerdown', 'touchstart']) i.addEventListener(ev, e => e.stopPropagation());
+  i.addEventListener('input', () => { SKID.a = +i.value; lt(); try { localStorage.setItem('jax.skidA', String(SKID.a)); } catch (e) {} }); r.append(t, i); perfRow('LOOK', r); }, 0);
