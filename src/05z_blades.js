@@ -262,7 +262,7 @@ function bladeAir(P, S, dt, wish, mag) { const B = BLADES, p = P.pos, v = S.v; S
       let g = null, hitT = -1; if (B.sweep) { const st = .05; for (let t = st; t <= B.sweepT + 1e-6; t += st) { const x = p.x + v.x * t, y = p.y + v.y * t - .5 * B.g * t * t, z = p.z + v.z * t; if (skSDF(x, y, z) >= 0) { g = skGrad(x, y, z); hitT = t; break; } } }
       S.landT = hitT > 0 ? hitT : 9; if (g) { S.landK = hitT < B.uprightT + .05 ? 1 : 0; S.landN = (S.landN || new THREE.Vector3()).copy(g).negate(); } else {
       const sd = -skSDF(p.x, p.y, p.z); g = skGrad(p.x, p.y, p.z); const ap = v.dot(g); S.landK = sd < B.uprightD && ap > .1 && sd / ap < B.uprightT ? 1 : 0; }   /* (time-gated: from a 20 m fall at 25 m/s, a 2 m gate left .08 s to come upright) */
-      if (S.landK && !(S.djLoop && FLIPLOOP.mode === 'LAND')) { _zbU.copy(g).negate(); _zbF.set(0, 0, 1).applyQuaternion(S.bq).addScaledVector(_zbU, -_zbF.dot(_zbU)); if (_zbF.lengthSq() < 1e-3) _zbF.copy(v).addScaledVector(_zbU, -v.dot(_zbU)); if (_zbF.lengthSq() < 1e-6) _zbF.set(0, 0, 1);
+      if (S.landK && !(S.djLoop && FLIPLOOP.mode === 'LAND') && (AIRLAND.mode !== 'ROLL' || _zgU.set(0, 1, 0).applyQuaternion(S.bq).dot(_zgN.copy(g).negate()) > Math.cos(AIRLAND.near))) {   /* (1784) off a wall / ceiling: no auto-correct spin unless she is already near upright */ _zbU.copy(g).negate(); _zbF.set(0, 0, 1).applyQuaternion(S.bq).addScaledVector(_zbU, -_zbF.dot(_zbU)); if (_zbF.lengthSq() < 1e-3) _zbF.copy(v).addScaledVector(_zbU, -v.dot(_zbU)); if (_zbF.lengthSq() < 1e-6) _zbF.set(0, 0, 1);
         _zbF.normalize(); _zbR.crossVectors(_zbU, _zbF); _zbQ2.setFromRotationMatrix(_zbM2.makeBasis(_zbR, _zbU, _zbF)); S.bq.slerp(_zbQ2, 1 - Math.exp(-B.uprightRate * dt)); } }
     /* (Colin on 1637: "the tuck shouldn't be automatic -- it comes from the DOUBLE JUMP like it used to") the 2nd jump = a TUCKED FLIP toward the stick (front when neutral,
        one turn over djDur) on top of the stick's own rotation; perf BLADES AIR TUCK: DOUBLE JUMP (default) / ANY ROTATION (1634) / OFF */
@@ -271,11 +271,13 @@ function bladeAir(P, S, dt, wish, mag) { const B = BLADES, p = P.pos, v = S.v; S
     /* (1742, Colin: still "one flip and a stop") FLIP LOOP: UNTIL LAND -- a phase controller (S.djPh, 0..2pi of the current turn): full rate until the landing is near (S.landT,
        the ballistic sweep's time to contact), then the turn ends upright AT touchdown: past half -> on forward (rate = what is left / the time left), under half -> eased back
        to the upright behind; the rate glides (S.djW), never a snap. A SHOT (firing / the fire cooldown) finishes the current turn forward fast, then the loop ends (no new flips) */
-    if (S.djLoop && FLIPLOOP.mode === 'LAND') { const T = 2 * Math.PI, w0 = T / B.djDur; if (S.djPh == null) { S.djPh = 0; S.djW = w0; S.djTurns = 0; S.djFin = false; } S.djT = 0;
-      if (input.firing || P.fireCd > -.3) S.djFin = true; const rem = T - S.djPh, tL = Math.max(dt, S.landT ?? 9); let want = w0, done = false;
-      if (S.djFin) want = Math.max(w0 * 1.8, 18); else if (tL < Math.max(.45, (S.djPh >= Math.PI ? rem : S.djPh) / w0 + .1)) want = S.djPh >= Math.PI ? Math.min(w0 * 2.6, Math.max(w0 * .5, rem / tL)) : -Math.min(w0 * 1.6, S.djPh / tL);
+    if (S.djLoop && FLIPLOOP.mode === 'LAND') { const T = 2 * Math.PI, w0 = T / B.djDur; if (S.djPh == null) { S.djPh = 0; S.djW = w0; S.djTurns = 0; S.djFin = false; S.djPlan = 0; } S.djT = 0;
+      if (airActBusy(P)) S.djFin = true; const rem = T - S.djPh, tL = Math.max(dt, S.landT ?? 9); let want = w0, done = false;
+      if (S.djFin) want = Math.max(w0 * 1.8, 18);
+      else if (AIRLAND.mode === 'ROLL') { if (tL < .6 && !S.djPlan) { const pred = S.djPh + w0 * tL; for (const U of [T, 2 * T]) if (Math.abs(pred - U) <= AIRLAND.near) { S.djPlan = U - S.djPh; break; } } if (S.djPlan) want = Math.min(w0 * 2.2, Math.max(w0 * .45, S.djPlan / tL)); }   /* (1784) never stops or reverses: only a landing within AIRLAND.near of upright is eased / hurried (forward) onto its feet; else she lands mid-turn and ROLLS */
+      else if (tL < Math.max(.45, (S.djPh >= Math.PI ? rem : S.djPh) / w0 + .1)) want = S.djPh >= Math.PI ? Math.min(w0 * 2.6, Math.max(w0 * .5, rem / tL)) : -Math.min(w0 * 1.6, S.djPh / tL);
       S.djW += (want - S.djW) * Math.min(1, 24 * dt); let step = S.djW * dt;
-      if (step > 0 && step >= rem && (S.djFin || tL < .45)) { step = rem; done = true; } if (step < 0 && -step >= S.djPh) { step = -S.djPh; done = true; }
+      if (step > 0 && S.djPlan) { S.djPlan -= step; if (S.djPlan <= 0) { step += S.djPlan; done = true; } } else if (step > 0 && step >= rem && (S.djFin || (AIRLAND.mode !== 'ROLL' && tL < .45))) { step = rem; done = true; } if (step < 0 && -step >= S.djPh) { step = -S.djPh; done = true; }
       S.bq.multiply(_zbQ.setFromAxisAngle(S.djAx, step)); S.djTurns += step / T; S.djPh = ((S.djPh + step) % T + T) % T; if (done) { S.djLoop = false; S.djPh = null; } }
     else if (S.djLoop && S.djT > 0 && !S.landK && S.djT < dt * 1.5 && FLIPLOOP.mode === 'LAND') S.djT += B.djDur;
     if (S.djLoop && S.landK && FLIPLOOP.mode !== 'LAND') { S.djLoop = false; S.djT = 0; }
@@ -307,6 +309,7 @@ function bladeAir(P, S, dt, wish, mag) { const B = BLADES, p = P.pos, v = S.v; S
     S.H.addScaledVector(_zbN, -S.H.dot(_zbN)); if (S.H.lengthSq() < 1e-6) S.H.copy(v); S.H.addScaledVector(_zbN, -S.H.dot(_zbN)).normalize();
     _zbT.copy(v).addScaledVector(_zbN, -v.dot(_zbN)); const vs = _zbT.length();
     if (vs > B.landMinV) { _zbT.divideScalar(vs); const c = S.H.dot(_zbT), ok = Math.cos(B.landOk * Math.PI / 180); S.stance = c >= 0 ? 1 : -1; if (Math.abs(c) < ok) S.H.copy(_zbT).multiplyScalar(S.stance); }
+    if (AIRLAND.mode === 'ROLL' && S.bq && _zgU.set(0, 1, 0).applyQuaternion(S.bq).dot(_zbN) < Math.cos(AIRLAND.near)) { S.djLoop = false; S.djPh = null; landRoll(P, v); }   /* (1784) down mid-turn: the ROLL out, along her travel, momentum kept (the skates take her back after it) */
     S.gnd = true; S.vertTurn = 0; P.landT = 0; S.landHard = into;
     if (into > 6) { try { sfxSet('land', Math.min(.6, into * .04), .9, 1.1); } catch (e) {} } } }
 // ---------------------------------------------------------------- HIS MOVE BRAIN (girlAnimMoves r159): animation is WEIGHTS, not crossfades -- each frame a table {clip: weight}
@@ -782,3 +785,14 @@ setTimeout(() => { if (window.JAX) { window.JAX.csk = CSK; window.JAX.cskK = () 
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); CSK.inGame = !CSK.inGame; if (!CSK.inGame) CSK.on = false; try { localStorage.setItem('jax.skingame', CSK.inGame ? 'ON' : 'OFF'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
 setTimeout(() => { if (window.JAX) { window.JAX.cskm = CSKM; window.JAX.bladesK = { BLADES, BOOST2, P: () => player.sk, SKTS: () => SKTS, SKCR: () => SKCR }; } if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'CITY SKATES: ' + (CSKM.mode === 'FULL' ? 'FULL (the arena blade kit: flips, dodges, boost, T-stop ...)' : 'BASIC (1762: on-foot movement, skate speed)'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); CSKM.mode = CSKM.mode === 'FULL' ? 'BASIC' : 'FULL'; if (player.sk && CSKM.mode !== 'FULL') bladeOff(player); try { localStorage.setItem('jax.cskfull', CSKM.mode); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
+/* (1784, Colin: "if she's not going to make the next one the algorithm stops her short and her rotation immediately reverses ... breaks the illusion") AIR LAND: ROLL (default):
+   a flip never stops or reverses -- only a landing predicted within AIRLAND.near of upright is eased / hurried forward onto its feet; down mid-turn she ROLLS out along her
+   travel (the dodge ROLL: P.rollT, momentum carried; on skates the blades step aside for it and take her back). UPRIGHT = 1743's settle. airActBusy: a shot, a grenade
+   draw / throw or a melee in the air ends the flip (finished forward, fast) */
+var AIRLAND = { mode: (() => { try { return localStorage.getItem('jax.airland') || 'ROLL'; } catch (e) { return 'ROLL'; } })(), near: 55 * Math.PI / 180 };
+const _zgU = new THREE.Vector3(), _zgN = new THREE.Vector3();
+function airActBusy(P) { return !!(input.firing || P.fireCd > -.3 || P.mel || (typeof QN !== 'undefined' && QN.held) || (typeof nadeShown !== 'undefined' && nadeShown) || (typeof gb !== 'undefined' && gb) || (typeof AD !== 'undefined' && AD.ft >= 0)); }
+function landRoll(P, v) { const d = _zgN.set(v.x, 0, v.z); if (d.lengthSq() < .25) d.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)); d.normalize(); P.rollDir.copy(d); P.rollT = ROLLT;
+  P.evadeCarry = (P.evadeCarry || new THREE.Vector3()).set(v.x * .55, 0, v.z * .55); if (P.sk) { P.skEvade = true; P.vel.set(v.x, 0, v.z); } P.aflip = null; P.landRollN = (P.landRollN || 0) + 1; try { sfxSet('whoosh', .35, .9, 1); } catch (e) {} }
+setTimeout(() => { if (window.JAX) { window.JAX.airland = AIRLAND; window.JAX.QN = typeof QN !== 'undefined' ? QN : null; } if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'AIR LAND: ' + (AIRLAND.mode === 'ROLL' ? 'ROLL (flips never reverse; down mid-turn = a roll out)' : 'UPRIGHT (1743: settle onto her feet)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); AIRLAND.mode = AIRLAND.mode === 'ROLL' ? 'UPRIGHT' : 'ROLL'; try { localStorage.setItem('jax.airland', AIRLAND.mode); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);

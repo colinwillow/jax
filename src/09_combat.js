@@ -81,13 +81,14 @@ function floorBelow(x, z, y) { // the solid top under (x, z): static boxes, grou
 }
 function flipStep(dt) {
   const P = player, F = P.aflip; if (!F) return;
+  if (P.grounded && typeof AIRLAND !== 'undefined' && AIRLAND.mode === 'ROLL' && !F.finish && !F.fast) { const T = 6.2832, off = Math.abs(F.th - Math.round(F.th / T) * T); if (off > AIRLAND.near && typeof landRoll === 'function') landRoll(P, P.vel); } /* (1784) down mid-turn: the roll out */
   if (P.grounded || P.kd || P.slam || P.downT > 0) { P.aflip = null; P.evadeT = 0; P.flipOutT = AFLIP.outT; return; } /* (the stuck tuck) a landing releases it fast too */
   // (build 167, his: "in the air, if I start shooting she should go into her shooting pose, not keep flipping"): shooting / aiming breaks the
   // flip -- she snaps upright in ~.12 s (an EVADE flip plays out its first .45 s first, so the dodge still reads)
   /* (his: "in KORAJIN the flips continue until you hit the ground ... flip kick, flip kick, flip kick") a right-stick FLICK reads as aiming for a few
      frames -- only a HELD aim / shot (AFLIP.aimHold s) breaks the flip, and never during an air kick */
   P.aimHoldT = (input.firing || input.aiming || P.holdUp) && !P.mel ? (P.aimHoldT || 0) + dt : 0;
-  if (F.dj && typeof FLIPLOOP !== 'undefined' && FLIPLOOP.mode === 'LAND' && (P.aimHoldT > AFLIP.aimHold || P.fireCd > -.3) && !F.finish) { flipFinish(P); F.finish = Math.max(F.finish, 18); } /* (1742) a SHOT ends the double-jump loop: the turn FINISHES forward, fast, never snapped / unwound */
+  if (((F.dj && typeof FLIPLOOP !== 'undefined' && FLIPLOOP.mode === 'LAND' && (P.aimHoldT > AFLIP.aimHold || P.fireCd > -.3)) || (typeof airActBusy === 'function' && airActBusy(P) && (P.mel || (typeof QN !== 'undefined' && QN.held) || (typeof nadeShown !== 'undefined' && nadeShown) || (typeof gb !== 'undefined' && gb) || (typeof AD !== 'undefined' && AD.ft >= 0)))) && !F.finish) { flipFinish(P); F.finish = Math.max(F.finish, 18); } /* (1742) a SHOT ends the double-jump loop: the turn FINISHES forward, fast, never snapped / unwound */
   else if (P.aimHoldT > AFLIP.aimHold && !F.fast && !F.finish && clock - F.t0 > .45 && F.ax !== 'z' /* (build 415) a SIDE flip keeps going while she shoots forward through it */) { F.fast = 1; F.settle = 1; F.tgt = Math.round(F.th / 6.283) * 6.283; }
   /* (his: the AIR BARREL ROLL 'at the END she HOLDS the TUCK ... especially since she's shooting') a SIDE flip while she SHOOTS is one barrel roll: it finishes
      its turn at its own rate (flipFinish: at least one whole turn), then releases -- it no longer rolls on toward the ground and settles slowly */
@@ -101,8 +102,10 @@ function flipStep(dt) {
   F.la = mag > .5 ? la : null;
   // (build 432, his: "I was NOT talking about her flip rotation ... I was talking about her FALL"): 401 / 403 / 430's settle rewrites reverted --
   // the flip is back exactly as before 403 (full rate until AFLIP.settle s out, then the rest of the turn onto the nearest whole one); 413's hover kept
+  if (typeof AIRLAND !== 'undefined' && AIRLAND.mode === 'ROLL' && !F.settle && tl <= AFLIP.settle && !F.roll) { const T = 6.2832, pred = F.th + F.w * tl, k = F.w >= 0 ? Math.ceil(F.th / T - .02) : Math.floor(F.th / T + .02); if (Math.abs(pred - k * T) > AIRLAND.near) F.roll = 1; } /* (1784) no settle unless the landing is near upright: on at her rate, a roll on touchdown */
+  if (F.roll) { F.th += F.w * dt; return; }
   if (tl > AFLIP.settle && !F.settle) F.th += F.w * dt;
-  else { if (!F.settle) { F.settle = 1; let k = F.w >= 0 ? Math.ceil(F.th / 6.283 - .02) : Math.floor(F.th / 6.283 + .02); if (F.dj && typeof FLIPLOOP !== 'undefined' && FLIPLOOP.mode === 'LAND') { const fr = Math.abs(F.th / 6.283 - Math.trunc(F.th / 6.283)); if (fr < .5 && Math.abs(F.th) > 3) k = Math.trunc(F.th / 6.283); } F.tgt = k * 6.283; } /* (1742) a looping double-jump flip lands on the NEARER upright: past half on forward, under half eased back */
+  else { if (!F.settle) { F.settle = 1; let k = F.w >= 0 ? Math.ceil(F.th / 6.283 - .02) : Math.floor(F.th / 6.283 + .02); if (F.dj && typeof FLIPLOOP !== 'undefined' && FLIPLOOP.mode === 'LAND' && !(typeof AIRLAND !== 'undefined' && AIRLAND.mode === 'ROLL')) { const fr = Math.abs(F.th / 6.283 - Math.trunc(F.th / 6.283)); if (fr < .5 && Math.abs(F.th) > 3) k = Math.trunc(F.th / 6.283); } F.tgt = k * 6.283; } /* (1742) a looping double-jump flip lands on the NEARER upright: past half on forward, under half eased back */
     const dd = F.tgt - F.th; F.th += Math.sign(dd) * Math.min(Math.abs(dd), Math.abs(dd) / Math.max(tl, dt) * dt);
     if (Math.abs(F.tgt - F.th) < .005) { F.th = F.tgt; P.aflip = null; P.flipT = 9; P.flipOutT = AFLIP.outT; } } /* (his) upright = the flip is OVER: the tuck releases into the live air pose (a hover / a slow fall used to hold it until the ground) */
 }
