@@ -313,7 +313,7 @@ function hbSumUI() { const b = document.getElementById('hbsum'); if (!b) return;
    placeholders, a shake). Remembered out / stowed between rounds (jax.hbout). */
 const HBS = { st: (() => { try { return localStorage.getItem('jax.hbout') === '1' ? 'restore' : 'stowed'; } catch (e) { return 'stowed'; } })(), t: 0, k: 1, sitP: null, sitAfter: false,
   T: { s1: 1.4, s2: .65, s3: .3, d1: .38, d2: .75 }, a: new THREE.Vector3(), b: new THREE.Vector3() };
-const hbBusy = () => /^(stow|dep)/.test(HBS.st);
+const hbBusy = () => /^(stow|dep)\d$/.test(HBS.st);   /* (stow1..3 / dep1..2 -- NOT 'stowed') */
 function hbSave(out) { try { localStorage.setItem('jax.hbout', out ? '1' : '0'); } catch (e) {} }
 function hbSide(out, y) { const P = player; _hbW.subVectors(camera.position, P.pos).setY(0); const d = _hbW.length() || 1; _hbW.multiplyScalar(1 / d); const sd = HB.side || 1;   /* beside her, the camera side a little */
   return out.set(P.pos.x + _hbW.z * 1.05 * sd + _hbW.x * .35, y, P.pos.z - _hbW.x * 1.05 * sd + _hbW.z * .35); }
@@ -415,13 +415,13 @@ function hbTick(dt) { const X = HB.ext; if (HBS.st === 'restore' && HB.ready && 
     if (best !== HM.sel) { if (HM.sel) HM.sel.style.transform = 'scale(1)'; HM.sel = best; if (best) { best.style.transform = 'scale(1.22)'; try { sfxSet('ui', .45, 1.1, 1.2); } catch (e) {} } } }
   function pick(c) { const k = c.dataset.k; if (c.dataset.live !== '1') { c.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(-4px)' }, { transform: 'translateX(0)' }], { duration: 260 }); try { sfxSet('ui', .4, .6, .65); } catch (e) {} return false; }
     if (k === 'pack') hbTap(); else if (k === 'sit') hbSitTight(); return true; }
-  HB.menu = { open: () => { HM.p = { id: -1, x: 0, y: 0, t0: 0 }; openMenu(); }, pick: k => { const c = HM.chips.find(c => c.dataset.k === k); const r = c ? pick(c) : false; close(); return r; }, close, chips: HM.chips };
-  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { audio(); } catch (er) {} HM.p = { id: e.pointerId, x: e.clientX, y: e.clientY, t0: performance.now() }; HM.open = false;
+  HB.menu = { HM, open: () => { HM.p = { id: -1, x: 0, y: 0, t0: 0 }; openMenu(); }, pick: k => { const c = HM.chips.find(c => c.dataset.k === k); const r = c ? pick(c) : false; close(); return r; }, close, chips: HM.chips };
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HM.dn = (HM.dn || 0) + 1; try { audio(); } catch (er) {} HM.p = { id: e.pointerId, x: e.clientX, y: e.clientY, t0: performance.now() }; HM.open = false;
     const r = b.getBoundingClientRect(); ring.style.left = (r.left + r.width / 2 - 30) + 'px'; ring.style.top = (r.top + r.height / 2 - 30) + 'px'; rf.setAttribute('stroke-dashoffset', '163.4'); ring.style.display = '';
     const tick = () => { const P = HM.p; if (!P || HM.open) return; const u = (performance.now() - P.t0) / 1000 / HM.hold; rf.setAttribute('stroke-dashoffset', (163.4 * (1 - Math.min(1, u))).toFixed(1)); if (u >= 1) openMenu(); else requestAnimationFrame(tick); };
     requestAnimationFrame(tick); });
   addEventListener('pointermove', e => { const P = HM.p; if (!P || e.pointerId !== P.id) return; if (HM.open) { hover(e.clientX, e.clientY); return; } if (Math.hypot(e.clientX - P.x, e.clientY - P.y) > HM.move) close(); }, true);
-  const up = e => { const P = HM.p; if (!P || e.pointerId !== P.id) return; if (HM.open) { e.preventDefault(); hover(e.clientX, e.clientY); const s = HM.sel; close(); if (s) pick(s); else try { sfxSet('ui', .4, .8, .85); } catch (er) {} } else { close(); hbTap(); } };
+  const up = e => { HM.up = (HM.up || 0) + 1; const P = HM.p; if (!P || e.pointerId !== P.id) { HM.miss = (HM.miss || 0) + 1; return; } if (HM.open) { e.preventDefault(); hover(e.clientX, e.clientY); const s = HM.sel; close(); if (s) pick(s); else try { sfxSet('ui', .4, .8, .85); } catch (er) {} } else { close(); hbTap(); } };
   addEventListener('pointerup', up, true); addEventListener('pointercancel', e => { if (HM.p && e.pointerId === HM.p.id) close(); }, true);
   for (const ev of ['touchstart', 'touchmove', 'touchend']) b.addEventListener(ev, e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
   setTimeout(() => { if (typeof PEZ !== 'undefined' && PEZ.add) PEZ.add('hbsum', () => typeof selecting === 'undefined' || !selecting); }, 0); }
