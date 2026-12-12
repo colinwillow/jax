@@ -1210,7 +1210,7 @@ setInterval(() => { const L = []; scene.traverse(o => { if (o.isInstancedMesh) {
    distance (x FOGC.k) is drawn as pure fog colour -- skip it (+10 % margin). Default ON; perf panel FOG CULL ON / OFF (jax.fogcull). */
 const FOGC = { on: (() => { try { return localStorage.getItem('jax.fogcull') !== '0'; } catch (e) { return true; } })(), k: 1.1, n: 0 };
 function im0Tick() { const F = scene.fog, cp = camera.position, lim = FOGC.on && F && F.far ? F.far * FOGC.k : 0; FOGC.n = 0;
-  for (const m of IM0.list) { let want = m.count > 0 ? m.userData.lm0 : 0;
+  for (const m of IM0.list) { if (m.layers.mask) m.userData.lm0 = m.layers.mask; /* (1761) adopt layers others added while it was live (PLAYER HI-RES fx layer 6): restoring the first-seen mask wiped them, so instanced fx -- jet flames, bursts, sparks -- never reached her fx-in-front pass */ let want = m.count > 0 ? m.userData.lm0 : 0;
     if (want && lim && m.userData.sk !== undefined && m.boundingSphere) { m.updateMatrixWorld(); const bs = m.boundingSphere, d = cp.distanceTo(_imC.copy(bs.center).applyMatrix4(m.matrixWorld)) - bs.radius; if (d > lim && _imC.y + bs.radius < HFOG.y0 + 6) { want = 0; FOGC.n++; } }   /* (build 711) HEIGHT FOG: a shard whose top rises out of the fog stays */
     if (m.layers.mask !== want) m.layers.mask = want; } }
 const _imC = new THREE.Vector3();
@@ -1352,7 +1352,7 @@ setTimeout(() => { const sp = renderer.setPixelRatio.bind(renderer), gp = render
     if (a) { HIRES.virt = gp(); sp(HIRES.native()); renderer.setSize(innerWidth, innerHeight); }
     else { const v = HIRES.virt || gp(); HIRES.virt = 0; KL.hiK = 0; KL.heroLayer = 0; hiLayer0(GFROOT); for (const o of HIRES.roots) hiLayer0(o); HIRES.roots.clear(); sp(v); renderer.setSize(innerWidth, innerHeight); } };
   setInterval(() => { try { HIRES.sync(); } catch (e) {} }, 250);
-  if (window.JAX) { window.JAX.HIRES = HIRES; window.JAX.DRES = DRES; } if (typeof perfRow !== 'function') return;
+  if (window.JAX) { window.JAX.HIRES = HIRES; window.JAX.DRES = DRES; window.JAX.JFB = JFB; window.JAX.KL = KL; } if (typeof perfRow !== 'function') return;
   { const f = document.createElement('button'), lf = () => f.textContent = 'PLAYER HI-RES FX OVER HER: ' + (HIRES.fx ? 'ON (smoke / flashes / rain in front of her stay on top: one low-res pass)' : 'OFF (she covers them)'); lf();
     f.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HIRES.fx = !HIRES.fx; lf(); try { localStorage.setItem('jax.hiresfx', HIRES.fx ? '1' : '0'); } catch (er) {} }); perfRow('LOOK', f); } const b = document.createElement('button'), lb = () => b.textContent = 'PLAYER HI-RES: ' + (HIRES.on ? 'ON (her + her helper at ' + HIRES.native() + 'x, the world at ' + (HIRES.virt || gp()).toFixed(2) + 'x' + (HIRES.fx ? ', fx over her' : '') + ')' : 'OFF (her at the world\'s resolution)'); lb(); setInterval(lb, 2000);
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HIRES.on = !HIRES.on; lb(); try { localStorage.setItem('jax.hires2', HIRES.on ? '1' : '0'); } catch (er) {} HIRES.sync(); }); perfRow('LOOK', b); }, 0);
@@ -1364,7 +1364,7 @@ function hiresTick() { if (!HIRES.act() || !HIRES.virt) { KL.hiK = 0; return; } 
   if ((HIRES.lt -= 1) <= 0) { HIRES.lt = 60; HIRES.lights.length = 0; scene.traverse(o => { if (o.isLight) HIRES.lights.push(o); }); }
   for (const l of HIRES.lights) { l.layers.enable(L); l.layers.enable(HIRES.FX); if (l.shadow && l.shadow.camera) l.shadow.camera.layers.enable(L); }
   /* (1645) the TRANSPARENT fx layer (look.js hiPass 3b): every 30 frames, each world object drawing a transparent material joins it (its own layer kept) */
-  KL.fxLayer = HIRES.fx ? HIRES.FX : 0; if (HIRES.fx && (HIRES.ft -= 1) <= 0) { HIRES.ft = 30; const F = HIRES.FX; scene.traverse(o => { if (!o.material || !o.layers.isEnabled(0)) return; const ms = o.material; if (Array.isArray(ms) ? ms.some(hiFxMat) : hiFxMat(ms)) { o.layers.enable(F); for (const m of [].concat(ms)) if (m && m.blending === THREE.AdditiveBlending) HIRES.addM.add(m); } }); } }
+  KL.fxLayer = HIRES.fx ? HIRES.FX : 0; if (HIRES.fx && (HIRES.ft -= 1) <= 0) { HIRES.ft = 30; const F = HIRES.FX; scene.traverse(o => { const u = o.userData, l0 = u.lm0 !== undefined && !o.layers.mask; if (!o.material || !(o.layers.isEnabled(0) || (l0 && (u.lm0 & 1)))) return; const ms = o.material; if (Array.isArray(ms) ? ms.some(hiFxMat) : hiFxMat(ms)) { if (l0) u.lm0 |= 1 << F; else o.layers.enable(F); /* (1761) an EMPTY instance pool (IM0: mask 0 till it holds something) gets the fx layer in its saved mask */ for (const m of [].concat(ms)) if (m && m.blending === THREE.AdditiveBlending) HIRES.addM.add(m); } }); } }
 /* (1738, his: the hub's floating cubes / particles / hologram text looked BEHIND her with hi-res) a material that writes NO depth -- transparent, depthWrite off, or
    additive / custom blending (holograms, sprites, glows drawn in the opaque pass) -- leaves nothing for her depth test, so she was drawn over it: all of those
    ride the fx-over-her pass now, not only material.transparent */
