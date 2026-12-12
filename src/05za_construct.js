@@ -745,6 +745,7 @@ function conBuild() { if (CON.built) return; CON.built = true; const c = CON.c, 
   for (const o of [hall, tower, archM, ring, fl, CON.beamM, CON.gate, CON.dial, CON.cubes, CON.sigM].filter(Boolean)) { const g = o.geometry; CON.draws++; CON.tris += (g.index ? g.index.count : g.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1); }
   scene.onBeforeRender = conLight;
   try { renderer.compile(G, camera, scene); } catch (e) {}   /* every program now (the mirror's too): none mid-play */
+  try { conGhostWarm(); } catch (e) {}
   try { const X = [conWarpMake(), conDomeMake(), conGridMake()]; for (const o of X) o.visible = true; for (const o of X) renderer.compile(o, camera, scene); for (const o of X) o.visible = false; } catch (e) {}   /* + the way out's: the warp tunnel, the sky dome, the scan grid */
   if (!GF.mover) GF.mover = conMover; }
 function conRefl(mode) { CON.refl = mode; if (!CON.floor) return; const m = CON.floor.material, mir = mode === 'MIRROR';
@@ -833,10 +834,10 @@ function conGoTick(dt) { const G = CON.go; G.t += dt;
     // into the city: she stands at the story's start, the hall hidden (kept), the city's own pieces given back their visibility
     conArrive(G.D.id); GF.tpTag = 'construct -> ' + G.D.id;
     CON.g.visible = false; for (const [o, v] of CON.hidVis) if (!CON.skySet.has(o)) { o.visible = v; CON.hidVis.delete(o); } if (GF.mover === conMover) GF.mover = null;   /* the city's own pieces back now; the sky stays white until the front is far */
-    conRiseStart(G.D.id);   /* THE BUILD-UP: they rise / rain in from here */
+    if (CONBU.staged) conStStart(G.D.id); else conRiseStart(G.D.id);   /* THE BUILD-UP: they rise / rain in from here */
     CONU.uDis.value.w = -1; CON.st = 'build'; G.t = 0; CON.buildR = CONGO.r0; try { sfxSet('whoosh', .4, .8, .95); } catch (e) {} return; }
-  if (CON.st === 'build') { conRiseTick(dt);
-    if (G.t >= CONGO.build + .4) { if (CON.dome) CON.dome.visible = false; conRiseFinish(); CON.st = 'gone'; const el = document.getElementById('sblabel'); if (el) { if (G.D.id === 'arena') el.innerHTML = '<i>SANDBOX</i>BALL ARENA'; else el.style.display = 'none'; } } } }
+  if (CON.st === 'build') { if (CONBU.staged) conStTick(dt); else conRiseTick(dt);
+    if (G.t >= CONGO.build + .4) { if (CON.dome) CON.dome.visible = false; if (CONBU.staged) conStFinish(); else conRiseFinish(); CON.st = 'gone'; const el = document.getElementById('sblabel'); if (el) { if (G.D.id === 'arena') el.innerHTML = '<i>SANDBOX</i>BALL ARENA'; else el.style.display = 'none'; } } } }
 // the build-up's light: the city's own (this frame's time of day) blended in from the Construct's white as the front recedes
 // ---- THE WARP (Colin on 1679: "walking through needs a real WARP -- a particle tunnel / stretched light streaks / a ripple-membrane distortion around her as she
 // crosses, a whoosh, a brief FOV push"). On the crossing: a TUNNEL of stretched light streaks rushing past the camera (one draw, camera-locked, ~1.4 s), the
@@ -875,7 +876,8 @@ function conWarpTick(dt) { if (CONW.t < 0) return; const t0 = CONW.t; CONW.t += 
 //   its PIECES (the hub slice's kit, the statics, the streets; the stadium for the arena) RISE out of the ground with a settle, near to far, big masses first;
 //   the chunks beyond the hub MATERIALISE as the front lets them in (02 APPEAR);
 //   SOUND: a warp-drive spin-up hum, servo chirps while it builds, block clacks on the rises, a power-on chord at the end.
-const CONBU = { v: 16, rise: [], ch: null, grid: null, t: 0, sv: 0, ck: 0, done: false };
+const CONBU = { v: 16, rise: [], ch: null, grid: null, t: 0, sv: 0, ck: 0, done: false, staged: (() => { try { return localStorage.getItem('jax.conBU') !== 'OLD'; } catch (e) { return true; } })() };
+try { const v = +localStorage.getItem('jax.conBUv'); if (v > 0) CONBU.v = v; } catch (e) {}
 /* the hollow PLUNK (a muffled wood / plastic box knocked): a body sine dropping 18 %, a hollow partial at 2.4 x dying fast, a short band-passed knock of noise, all
    under a low-pass -- no beads, no ring */
 function conPlunk(f, vol) { try { if (!AC || vol < .01) return; const t = AC.currentTime, out = AC.createGain(), lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2200 + f * 2; lp.Q.value = .4; out.gain.value = vol; lp.connect(out); out.connect(OUT());
@@ -883,10 +885,10 @@ function conPlunk(f, vol) { try { if (!AC || vol < .01) return; const t = AC.cur
     tone(f, f * .82, .2, 1, 'sine'); tone(f * 2.4, f * 2.1, .07, .35, 'triangle'); tone(f * .5, f * .45, .12, .3, 'sine');
     if (!CONL.nb) { const n = AC.sampleRate * .05 | 0, b = AC.createBuffer(1, n, AC.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3); CONL.nb = b; }
     const ns = AC.createBufferSource(), bp = AC.createBiquadFilter(), ng = AC.createGain(); ns.buffer = CONL.nb; bp.type = 'bandpass'; bp.frequency.value = f * 3.2; bp.Q.value = 1.6; ng.gain.value = .5; ns.connect(bp); bp.connect(ng); ng.connect(lp); ns.start(t); } catch (e) {} }
-function conTone(type, f0, f1, dur, vol, lp = 1800) { try { if (!AC) return; const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(), fl = AC.createBiquadFilter();
+function conTone(type, f0, f1, dur, vol, lp = 1800, dest = null) { try { if (!AC) return; const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(), fl = AC.createBiquadFilter();
     o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur); fl.type = 'lowpass'; fl.frequency.value = lp;
     g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + Math.min(.08, dur * .25)); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
-    o.connect(fl); fl.connect(g); g.connect(OUT()); o.start(t); o.stop(t + dur + .05); } catch (e) {} }
+    o.connect(fl); fl.connect(g); g.connect(dest || OUT()); o.start(t); o.stop(t + dur + .05); } catch (e) {} }
 function conGridMake() { if (CONBU.grid) return CONBU.grid; const g = new THREE.CircleGeometry(150, 96).rotateX(-Math.PI / 2);
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { uR: { value: 0 }, uC: { value: new THREE.Vector2() }, uK: { value: 1 } }, transparent: true, depthWrite: false, fog: false, toneMapped: false,
     vertexShader: 'varying vec2 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.); vW = w.xz; gl_Position = projectionMatrix * viewMatrix * w; }',
@@ -917,19 +919,142 @@ function conRiseTick(dt) { const B = CONBU; if (B.done) return; B.t += dt; const
   if (t >= 6.2 && !B.on) { B.on = true; conTone('triangle', 220, 440, .7, .06); conTone('sine', 330, 660, .9, .05); conTone('sine', 165, 330, 1.1, .05); }   /* power on */ }
 function conRiseFinish() { const B = CONBU; for (const it of B.rise) { it.o.visible = true; it.o.position.y = it.y0; } B.rise = [];
   if (B.ch) { try { appearStep(B.ch, 999); cullKeys(B.ch.keys); } catch (e) {} B.ch = null; } if (B.grid) B.grid.visible = false; B.done = true; B.on = false; }
+// ================================================================ THE STAGED BUILD-UP (Colin after 1712: "staged and segmented like an Iron Man suit transform").
+// On a schedule (x 16 / CONBU.v), near her first, never all at once:
+//   STREETS (from .2 s): each avenue shows as a HOLOGRAM, then lays itself down SEGMENT by segment (6 m) from the end nearest her -- a clack + servo per segment;
+//   BLOCKS (from 1.4 s): the small pieces (props, the kit's low parts) come DOWN from the sky or RISE out of the ground as holograms, land (a heavy THUNK at the
+//     moment of impact) and MATERIALISE (a voxel fill sweeps up through the ghost: a digital SHIMMER);
+//   BUILDINGS in TIERS (3.2 / 4.4 / 5.6 s): the tall kit pieces' ghosts arrive, then fill a third at a time; the hub's own BLOCKS (the voxel cells) arrive
+//     as ghost cubes course by course in the same three tiers (down from the sky or up from the ground per structure), each landing with a thunk and
+//     snapping solid; each TIER COMPLETING = a deeper BOOM.
+// HOLOGRAM: a cyan ghost of the piece's own geometry (fresnel, scanlines, a voxel grid); MATERIALISE: below a sweeping front it is solid voxel pixels, then the
+// real piece is there and the ghost fades. Pieces: a ghost mesh per mesh (shared programs, compiled with the hall), the cells: ONE instanced ghost draw.
+// SOUND (conSnd): every sound fires from its event, positional (pan + distance from the camera), pooled (a gap per kind, at most 8 voices).
+// Perf LOOK: CONSTRUCT BUILD-UP: STAGED / OLD (the 1692 rise), CONSTRUCT BUILD-UP SPEED (CONBU.v).
+const CONST = { street: .2, block: 1.4, tier: [3.2, 4.4, 5.6], tierLen: 1.0, seg: 6, ghost: .55, fill: .35 };
+const CONSND = { act: 0, max: 8, last: {}, gap: { street: .05, thunk: .06, shim: .05, boom: .3 } }, _csR = new THREE.Vector3(), _csD = new THREE.Vector3();
+function conSnd(kind, p, vol = 1) { try { if (!AC || IMPMUTE) return; const now = AC.currentTime; if (now - (CONSND.last[kind] ?? -9) < CONSND.gap[kind] || CONSND.act >= CONSND.max) return; CONSND.last[kind] = now;
+    _csD.copy(p).sub(camera.position); const d = _csD.length() || 1; _csR.setFromMatrixColumn(camera.matrixWorld, 0); const pan = Math.max(-1, Math.min(1, _csD.dot(_csR) / d)) * .85, att = 1 / (1 + d / 28);
+    const out = AC.createGain(); out.gain.value = vol * att; if (AC.createStereoPanner) { const P = AC.createStereoPanner(); P.pan.value = pan; out.connect(P); P.connect(OUT()); } else out.connect(OUT());
+    CONSND.act++; setTimeout(() => { CONSND.act--; try { out.disconnect(); } catch (e) {} }, kind === 'boom' ? 1600 : 700);
+    const smp = (set, v, r0, r1) => { const L = SNDS[set]; if (!L) return; const b = sndGet(L[Math.floor(Math.random() * L.length)]); if (!b) return; const g = AC.createGain(); g.gain.value = v; g.connect(out); const src = AC.createBufferSource(); src.buffer = b; src.playbackRate.value = r0 + Math.random() * (r1 - r0); src.connect(g); src.start(); };
+    if (kind === 'street') { smp('imp_metal', .45, 1.5, 1.8); conTone('triangle', 190, 85, .09, .35, 900, out); conTone('square', 480 + Math.random() * 120, 920, .1, .05, 3200, out); }   /* a clack + a servo */
+    else if (kind === 'thunk') { smp('land', .8, .55, .68); conTone('sine', 84, 36, .24, .6, 320, out); }   /* a heavy landing */
+    else if (kind === 'shim') { conTone('sine', 900, 2300, .22, .09, 7000, out); conTone('triangle', 1500, 3700, .16, .05, 9000, out); setTimeout(() => conTone('sine', 2700, 3300, .12, .04, 9000, out), 60); }   /* the digital materialise */
+    else if (kind === 'boom') { smp('boom', .6, .5, .58); conTone('sine', 64, 28, 1.2, .7, 240, out); conTone('triangle', 128, 50, .6, .25, 500, out); } } catch (e) {} }   /* a tier completes */
+function conGhostMat() { return new THREE.ShaderMaterial({ uniforms: { uF: { value: 0 }, uA: { value: 1 }, uC: { value: new THREE.Color(.8, .95, 1) }, uAx: { value: new THREE.Vector4(0, 1, 0, 0) }, uB: { value: new THREE.Vector2(0, 1) }, uT: CONU.uT },
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false,
+    vertexShader: `varying vec3 vWp, vN, vV; void main() { vec4 p = vec4(position, 1.);
+        #ifdef USE_INSTANCING
+        p = instanceMatrix * p;
+        #endif
+        vec4 w = modelMatrix * p; vWp = w.xyz; vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: `uniform float uF, uA, uT; uniform vec3 uC; uniform vec4 uAx; uniform vec2 uB; varying vec3 vWp, vN, vV;
+      float h(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+      void main() { float s = (dot(vWp, uAx.xyz) - uB.x) / max(.01, uB.y - uB.x); vec3 q = floor(vWp * 2.);
+        if (s < uF) { float e = smoothstep(.05, 0., uF - s), n = h(q); vec3 c = uC * (.75 + .5 * n) + vec3(.2, .8, 1.) * (e * 1.2 + step(.93, n) * .5);   /* solid voxel pixels in the piece's own colour, a bright cyan front */
+          gl_FragColor = vec4(c, (.92 + .08 * e) * uA); return; }
+        float fr = pow(1. - abs(dot(normalize(vN), normalize(vV))), 2.), scan = .6 + .4 * step(.5, fract(vWp.y * 4. - uT * 2.)), g = fract(vWp * 2.).x, g2 = fract(vWp.z * 2.), g3 = fract(vWp.y * 2.);
+        float grid = max(max(step(g, .06), step(g2, .06)), step(g3, .06));
+        gl_FragColor = vec4(vec3(.25, .85, 1.) * (.7 + .8 * fr + .6 * grid), (.18 + .5 * fr + .35 * grid) * scan * uA); }` }); }
+function conGhostCells(list) { const N = list.length, g0 = new THREE.BoxGeometry(CELL * .96, CELL * .96, CELL * .96), g = new THREE.InstancedBufferGeometry(); g.index = g0.index; g.setAttribute('position', g0.attributes.position); g.setAttribute('normal', g0.attributes.normal); g.setAttribute('uv', g0.attributes.uv);
+  const A = new Float32Array(N * 4), Bt = new Float32Array(N * 2); list.forEach((L, i) => { A.set([L.x, L.y, L.z, L.off], i * 4); Bt.set([L.tg, L.tl], i * 2); });
+  g.setAttribute('iP', new THREE.InstancedBufferAttribute(A, 4)); g.setAttribute('iT', new THREE.InstancedBufferAttribute(Bt, 2)); g.instanceCount = N;
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { uS: { value: 0 } }, transparent: true, depthWrite: false, fog: false, toneMapped: false,
+    vertexShader: `attribute vec4 iP; attribute vec2 iT; uniform float uS; varying vec2 vUv; varying float vK;
+      void main() { float t = uS, u = clamp((t - iT.x) / max(.01, iT.y - iT.x), 0., 1.); vK = t < iT.x ? -1. : t < iT.y ? 0. : (t - iT.y) / .22; vUv = uv;
+        float e = 1. - (1. - u) * (1. - u) * (1. - u); vec3 p = position * (vK < 0. || vK > 1. ? 0. : 1.) + iP.xyz + vec3(0., iP.w * (1. - e), 0.);   /* hidden before its ghost + after its flash */
+        gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`,
+    fragmentShader: `varying vec2 vUv; varying float vK; void main() { vec2 f = abs(vUv - .5); float edge = step(.42, max(f.x, f.y));
+        if (vK < .001) { if (edge < .5) { gl_FragColor = vec4(.25, .85, 1., .16); return; } gl_FragColor = vec4(.55, 1., 1.15, .9); return; }   /* a ghost cube: cyan wire + faint fill */
+        gl_FragColor = vec4(vec3(.85, 1., 1.1) * 1.1, (1. - vK) * .9); }` }));   /* the snap: a white flash over the real block, fading */
+  g0.dispose(); m.frustumCulled = false; m.renderOrder = 6; scene.add(m); return m; }
+function conStStart(id) { const P = player, B = CONBU, k = 16 / CONBU.v; B.t = 0; B.done = false; B.items = []; B.cellL = []; B.tierBoom = [0, 0, 0]; B.k = k;
+  const roots = []; if (id === 'arena') { if (ARN.g) roots.push(['kit', ARN.g]); } else { try { roots.push(['kit', SL.group]); } catch (e) {} try { roots.push(['kit', staticGroup]); } catch (e) {} for (const o of scene.children) if (/^street_/.test(o.name || '')) roots.push(['street', o]); }
+  const rng = conRng(911);
+  const pieces = []; for (const [kind, R] of roots) { if (kind === 'street') { pieces.push([R, 'street', -1]); continue; }
+    for (const o of R.children) { if (!o.visible || o.isLight) continue; o.updateMatrixWorld(true); _cbB.setFromObject(o); if (_cbB.isEmpty()) continue;
+      if (o.children.length > 1 && _cbB.max.y - _cbB.min.y > 3.2) { const y0 = _cbB.min.y, H = _cbB.max.y - y0, up = rng() < .5;   /* a building group: its parts in 3 tiers by height */
+        for (const q of o.children) { if (!q.visible) continue; _cbB.setFromObject(q); if (_cbB.isEmpty()) continue; pieces.push([q, up ? 'tierU' : 'tierD', Math.min(2, Math.floor((_cbB.min.y - y0) / H * 3 + .02))]); } }
+      else pieces.push([o, 'kit', -1]); } }
+  for (const [o, kind, T] of pieces) { { if (!o.visible || o.isLight) continue; o.updateMatrixWorld(true); _cbB.setFromObject(o); if (_cbB.isEmpty()) continue; _cbB.getCenter(_cbC); _cbB.getSize(_cbS);
+      const d = Math.hypot(_cbC.x - P.pos.x, _cbC.z - P.pos.z); if (d > 160) continue;
+      const it = { o, kind: kind === 'street' ? 'street' : T >= 0 ? 'blk' : _cbS.y > 3.2 ? 'bld' : 'blk', T, d, ghosts: [], mats: [], seg: 0, ph: 0, landed: false, filled: false, done: false };
+      if (it.kind === 'street') { const ax = _cbS.x >= _cbS.z ? 0 : 2, c = ax ? _cbC.z : _cbC.x, half = (ax ? _cbS.z : _cbS.x) / 2, pp = ax ? P.pos.z : P.pos.x, sg = Math.abs(c - half - pp) < Math.abs(c + half - pp) ? 1 : -1;   /* lay away from her */
+        it.ax = new THREE.Vector4(ax ? 0 : sg, 0, ax ? sg : 0, 0); it.sg = sg; it.axi = ax; it.cx = _cbC.x; it.cz = _cbC.z; it.b0 = sg > 0 ? c - half : -(c + half); it.len = half * 2; it.tg = (CONST.street + d * .006 + rng() * .3) * k; it.tf = it.tg + .35 * k; it.nseg = Math.max(2, Math.ceil(it.len / CONST.seg)); it.segT = .11 * k; it.off = 0; }
+      else if (it.kind === 'blk') { it.ax = new THREE.Vector4(0, 1, 0, 0); it.b0 = _cbB.min.y; it.len = Math.max(.3, _cbS.y); it.tl = (T >= 0 ? CONST.tier[T] + .1 + d * .004 + rng() * .6 : CONST.block + d * .009 + rng() * .9) * k; it.tg = it.tl - CONST.ghost * k; it.off = T >= 0 ? (kind === 'tierD' ? 10 + rng() * 6 : -(_cbS.y + 1.5)) : rng() < .5 ? 9 + rng() * 8 : -(_cbS.y + 1.5); it.fillT = CONST.fill * k; }
+      else { it.ax = new THREE.Vector4(0, 1, 0, 0); it.b0 = _cbB.min.y; it.len = _cbS.y; it.tl = (CONST.tier[0] - .15 + d * .004 + rng() * .25) * k; it.tg = it.tl - .7 * k; it.off = rng() < .5 ? 14 + rng() * 8 : -(_cbS.y + 2); }
+      o.traverse(m => { if (!m.isMesh || !m.visible || m.isSkinnedMesh) return; const gm = conGhostMat(); gm.uniforms.uAx.value.copy(it.ax); gm.uniforms.uB.value.set(it.b0, it.b0 + it.len); gm.uniforms.uF.value = 0; { const M0 = Array.isArray(m.material) ? m.material[0] : m.material; if (M0 && M0.color) gm.uniforms.uC.value.copy(M0.color).multiplyScalar(M0.map ? .55 : 1).lerp(_cnlC.setRGB(.55, .85, 1), .3); }
+        const gh = m.isInstancedMesh ? new THREE.InstancedMesh(m.geometry, gm, m.count) : new THREE.Mesh(m.geometry, gm); if (m.isInstancedMesh) gh.instanceMatrix = m.instanceMatrix;
+        gh.matrixAutoUpdate = false; gh.matrix.copy(m.matrixWorld); gh.userData.m0 = m.matrixWorld.clone(); gh.frustumCulled = false; gh.visible = false; gh.renderOrder = 6; scene.add(gh); it.ghosts.push(gh); it.mats.push(gm); });
+      o.visible = false; B.items.push(it); } }
+  // the hub's own blocks (the voxel cells): ghost cubes in the 3 tiers, per structure down from the sky or up from the ground, course by course
+  if (id !== 'arena') { const S = new Map(); for (const [K, c] of cells) { const x = (c.i + .5) * CELL, z = (c.k + .5) * CELL, d = Math.hypot(x - P.pos.x, z - P.pos.z); if (d > 130) continue;
+      let q = S.get(c.sid); if (!q) S.set(c.sid, q = { L: [], jm: 0, d: 1e9, dn: hash01((c.sid * 7.77) % 1 + .13) < .5 }); q.L.push(c); q.jm = Math.max(q.jm, c.j); q.d = Math.min(q.d, d); }
+    for (const q of S.values()) { const per = (q.jm + 1) / 3; for (const c of q.L) { const T = Math.min(2, Math.floor(c.j / per)), j0 = Math.ceil(T * per), r = hash01(key(c.i, c.j, c.k) % 100003);
+        const tl = (CONST.tier[T] + q.d * .004 + (c.j - j0) * .07 + r * .35) * k, tg = tl - (.45 + r * .2) * k, y = (c.j + .5) * CELL;
+        B.cellL.push({ c, x: (c.i + .5) * CELL, y, z: (c.k + .5) * CELL, off: q.dn ? 10 + r * 8 : -(y + 1.2), tg, tl, T, landed: false });
+        if (c.idx >= 0) { cellPose(c, _m.makeScale(.001, .001, .001).setPosition(c.i * CELL, -50, c.k * CELL)); c.m.instanceMatrix.needsUpdate = true; } } }
+    B.cellG = B.cellL.length ? conGhostCells(B.cellL) : null; B.cellL.sort((a, b) => a.tl - b.tl); B.ci = 0; }
+  B.tierEnd = CONST.tier.map((t, i) => { let e = (t + CONST.tierLen) * k; for (const it of B.items) { if (it.kind === 'bld') e = Math.max(e, it.tl + (CONST.tier[i] - CONST.tier[0] + CONST.tierLen) * k); if (it.T === i) e = Math.max(e, it.tl + it.fillT); } for (const L of B.cellL || []) if (L.T === i) e = Math.max(e, L.tl); return e + .05; });
+  const G = conGridMake(); G.position.set(P.pos.x, .04, P.pos.z); G.material.uniforms.uC.value.set(P.pos.x, P.pos.z); G.material.uniforms.uK.value = 1; G.visible = true; }
+function conStTick(dt) { const B = CONBU; if (B.done) return; B.t += dt; const t = B.t, k = B.k, R = Math.min(150, 4 + CONBU.v * t); CON.buildR = R;
+  const G = CONBU.grid; if (G) { G.material.uniforms.uR.value = R; G.material.uniforms.uK.value = t < 6 * k ? 1 : Math.max(0, 1 - (t - 6 * k) / 1.5); }
+  for (const it of B.items) { if (it.done || t < it.tg) continue; const show = v => { for (const g of it.ghosts) g.visible = v; };
+    if (!it.ph) { it.ph = 1; show(true); }
+    if (it.kind === 'street') { const n = it.filled ? it.nseg : Math.max(0, Math.min(it.nseg, Math.floor((t - it.tf) / it.segT) + 1));
+      if (t >= it.tf && n > it.seg) { for (let s = it.seg; s < n; s++) { const w = it.sg * (it.b0 + (s + .5) / it.nseg * it.len); _cV.set(it.axi ? it.cx : w, .3, it.axi ? w : it.cz); conSnd('street', _cV, .9); } it.seg = n; }
+      const f = it.seg / it.nseg; for (const m of it.mats) m.uniforms.uF.value = f;
+      if (it.seg >= it.nseg && !it.filled) { it.filled = true; it.tEnd = t; it.o.visible = true; } }
+    else { const tl = it.tl, u = Math.min(1, (t - it.tg) / Math.max(.01, tl - it.tg)), e = 1 - Math.pow(1 - u, 3), oy = it.off * (1 - e);
+      for (const g of it.ghosts) { g.matrix.copy(g.userData.m0); g.matrix.elements[13] += oy; }
+      if (u >= 1 && !it.landed) { it.landed = true; _cbB.setFromObject(it.ghosts[0] || it.o); _cbB.getCenter(_cV); conSnd('thunk', _cV, it.kind === 'bld' ? 1 : .8); }
+      if (it.landed && !it.filled) { let f; if (it.kind === 'blk') f = Math.min(1, (t - tl) / it.fillT); else { f = 0; for (let T = 0; T < 3; T++) { const a = (CONST.tier[T] - CONST.tier[0]) * k + tl, uu = Math.min(1, Math.max(0, (t - a) / (CONST.tierLen * .8 * k))); f = Math.max(f, (T + uu) / 3 * (uu > 0 ? 1 : 0)); if (uu > 0 && uu < 1 && !it['s' + T]) { it['s' + T] = 1; _cbB.setFromObject(it.o); _cbB.getCenter(_cV); conSnd('shim', _cV, .8); } } }
+        if (it.kind === 'blk' && !it.s0) { it.s0 = 1; _cbB.setFromObject(it.ghosts[0] || it.o); _cbB.getCenter(_cV); conSnd('shim', _cV, .7); }
+        for (const m of it.mats) m.uniforms.uF.value = f; if (f >= 1) { it.filled = true; it.tEnd = t; it.o.visible = true; } } }
+    if (it.filled) { const a = 1 - (t - it.tEnd) / (.3 * k); for (const m of it.mats) m.uniforms.uA.value = Math.max(0, a); if (a <= 0) { show(false); it.done = true; } } }
+  if (B.cellG) { B.cellG.material.uniforms.uS.value = t; const L = B.cellL; let thk = 0;
+    while (B.ci < L.length && L[B.ci].tl <= t) { const C = L[B.ci++], c = C.c; if (c.idx >= 0) { cellPose(c, null); c.m.instanceMatrix.needsUpdate = true; } if (thk++ < 2) { _cV.set(C.x, C.y, C.z); conSnd('thunk', _cV, .55); } } }
+  for (let T = 0; T < 3; T++) if (!B.tierBoom[T] && t >= B.tierEnd[T]) { B.tierBoom[T] = 1; _cV.set(player.pos.x + Math.sin(camYaw) * 30, 8 + T * 8, player.pos.z + Math.cos(camYaw) * 30); conSnd('boom', _cV, 1.4); } }
+function conStFinish() { const B = CONBU; for (const it of B.items || []) { it.o.visible = true; for (const g of it.ghosts) { scene.remove(g); } for (const m of it.mats) m.dispose(); } B.items = [];
+  for (const C of B.cellL || []) if (C.c.idx >= 0 && C.c.pm) { cellPose(C.c, null); C.c.m.instanceMatrix.needsUpdate = true; } B.cellL = [];
+  if (B.cellG) { scene.remove(B.cellG); B.cellG.geometry.dispose(); B.cellG.material.dispose(); B.cellG = null; } if (B.grid) B.grid.visible = false; B.done = true; }
+// pre-warm (with the hall): the ghost programs (plain + instanced) and the cell ghost
+function conGhostWarm() { const L = []; const gm = conGhostMat(), a = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), gm), b = new THREE.InstancedMesh(a.geometry, gm, 1), c = conGhostCells([{ x: 0, y: 0, z: 0, off: 0, tg: 0, tl: 1 }]); L.push(a, b, c);
+  for (const o of L) { o.position.copy(CON.c); if (o !== c) scene.add(o); } try { for (const o of L) renderer.compile(o, camera, scene); } catch (e) {} for (const o of L) scene.remove(o); }
 // THE SKY REVEAL (Colin on 1679: "the HDR background just POPPED in -- reveal it with a noise-dissolve emanating out from her"): a white dome round the camera
 // (the Construct's own white, drawn just after the sky layers and before the world, no depth) dissolves away in blocky noise cells, starting straight ahead of
 // her and spreading round, with a cyan edge, while the real sky + backdrops are already back behind it. One draw, only during the reveal.
-function conDomeMake() { if (CON.dome) return CON.dome; const m = new THREE.Mesh(new THREE.SphereGeometry(900, 48, 24), new THREE.ShaderMaterial({ uniforms: { uU: { value: 0 }, uF: { value: new THREE.Vector3(0, 0, -1) }, uCol: { value: CON.bg.clone() } },
+// (Colin after 1712: "the HDR sky still just clicks on ... a force-field reveal, like a movie shield getting hit") THE SHIELD: the white dome is a force field of HEX
+// cells (a hex grid on each cube face of the sphere, faint lines). RIPPLES start from 5 points on it (straight ahead of her first, then overhead and round
+// about, staggered), their fronts wobbling with noise, growing until they merge and fill it; each front is a band of lit hex cells that FLICKER (glitch), every
+// cell drops out on its own beat as the front passes, its hex outline lingering a moment, and the real sky shows through behind. Opaque, drawn after the sky
+// layers and before the world with no depth test (it covers the sky, never the city); the TRANSPARENT sky layers (clouds) come back only at 85 %. One draw.
+function conDomeMake() { if (CON.dome) return CON.dome; const S = []; for (let i = 0; i < 5; i++) S.push(new THREE.Vector3(0, 0, -1));
+  const m = new THREE.Mesh(new THREE.SphereGeometry(600, 64, 32)   /* inside the camera's far plane (700): the 1685 dome at 900 was clipped away, the sky just popped */, new THREE.ShaderMaterial({ uniforms: { uU: { value: 0 }, uT: { value: 0 }, uS: { value: S }, uCol: { value: CON.bg.clone() } },
     side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false, toneMapped: false,
     vertexShader: 'varying vec3 vD; void main() { vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: `uniform float uU; uniform vec3 uF, uCol; varying vec3 vD;
-      float h(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
-      void main() { vec3 q = floor(vD * 26.); float n = h(q) * .6 + h(floor(vD * 7.)) * .4, a = acos(clamp(dot(vD, normalize(uF)), -1., 1.)) / 3.14159;
-        float v = a * .62 + n * .38 - uU * 1.06; if (v < 0.) discard;   /* a cell at a time, from straight ahead outward */
-        gl_FragColor = vec4(mix(vec3(.5, 1.5, 1.8), uCol, smoothstep(0., .035, v)), 1.); }` }));
-  m.renderOrder = -1; m.frustumCulled = false; m.visible = false; scene.add(m); CON.dome = m; return m; }
-function conBuildLight() { const k = Math.min(1, CON.go.t / CONGO.build), kl = _cnlS(.15, .95, k), R = CON.buildR;
+    fragmentShader: `uniform float uU, uT; uniform vec3 uS[5], uCol; varying vec3 vD;
+      float h1(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float h3(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+      float vn(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+        return mix(mix(mix(h3(i), h3(i + vec3(1, 0, 0)), f.x), mix(h3(i + vec3(0, 1, 0)), h3(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(h3(i + vec3(0, 0, 1)), h3(i + vec3(1, 0, 1)), f.x), mix(h3(i + vec3(0, 1, 1)), h3(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
+      float hd(vec2 p) { p = abs(p); return max(dot(p, vec2(.5, .8660254)), p.x); }
+      void main() { vec3 a = abs(vD); vec2 q; float face;
+        if (a.x > a.y && a.x > a.z) { q = vD.yz / a.x; face = sign(vD.x); } else if (a.y > a.z) { q = vD.xz / a.y; face = 3. + sign(vD.y); } else { q = vD.xy / a.z; face = 6. + sign(vD.z); }
+        q *= 11.; const vec2 sg = vec2(1., 1.7320508); vec4 hc = floor(vec4(q, q - vec2(.5, 1.)) / sg.xyxy) + .5; vec4 hh = vec4(q - hc.xy * sg, q - (hc.zw + .5) * sg);
+        vec4 cell = dot(hh.xy, hh.xy) < dot(hh.zw, hh.zw) ? vec4(hh.xy, hc.xy) : vec4(hh.zw, hc.zw + .5); vec2 id = cell.zw + face * 41.;
+        float line = 1. - smoothstep(.035, .09, .5 - hd(cell.xy));   /* the hex outline */
+        float best = -9.; for (int i = 0; i < 5; i++) { float dl = i == 0 ? 0. : .06 + .07 * float(i), r = (uU - dl) * 1.75; if (r <= 0.) continue;
+          float ang = acos(clamp(dot(vD, uS[i]), -1., 1.)), nz = vn(vD * 3.2 + float(i) * 4.7) - .5; best = max(best, r + nz * .55 - ang); }
+        float dc = best + (h1(id) - .5) * .2;   /* each cell on its own beat */
+        if (dc > .28) discard;   /* the sky shows through */
+        if (dc > 0.) { float fd = 1. - dc / .28; if (line * fd < .3) discard; gl_FragColor = vec4(vec3(.45, 1.25, 1.6) * (.6 + .6 * fd), fd); return; }   /* the passed cell's outline, lingering */
+        float near = smoothstep(-.34, 0., dc), fl = step(.55, h1(id + floor(uT * 15.))) * near, ring = smoothstep(-.12, 0., dc);
+        vec3 c = mix(uCol, vec3(.62, 1., 1.12), line * (.1 + .9 * near)); c = mix(c, vec3(.75, 1.25, 1.45), fl * .4 + ring * .55);
+        gl_FragColor = vec4(c, 1.); }` }));
+  m.renderOrder = -1; m.frustumCulled = false; m.visible = false; scene.add(m); CON.dome = m; return m; }   /* opaque, after the sky layers (<= -2), before the world, no depth: it covers the sky, never the city */
+function conBuildLight() { const k = Math.min(1, CON.go.t / CONGO.build), kl = CONBU.staged ? _cnlS(.08, .5, k) : _cnlS(.15, .95, k), R = CON.buildR;
   const L = (o, hex, i) => { _cnlC.copy(o.color); o.color.setHex(hex).lerp(_cnlC, kl); o.intensity = i + (o.intensity - i) * kl; };
   L(hemi, 0xffffff, 1.55); _cnlC.copy(hemi.groundColor); hemi.groundColor.setHex(CONPAL.on ? 0xe6e0d2 : 0xd6cfe4).lerp(_cnlC, kl); L(sun, 0xfff5ec, 1.7); L(fill, 0xe8ecff, .45);
   const fn = scene.fog.near, ff = scene.fog.far, kf = _cnlS(.75, 1, k); _cnlC.copy(scene.fog.color); scene.fog.color.copy(CON.bg).lerp(_cnlC, _cnlS(.55, 1, k));
@@ -937,9 +1062,10 @@ function conBuildLight() { const k = Math.min(1, CON.go.t / CONGO.build), kl = _
   const bgPass = scene.background !== null;   /* (1675) a pass that nulled the background (PLAYER HI-RES) keeps it null */
   const u = _cnlS(.45, .97, k), D = conDomeMake();   /* the sky reveal: the white dome dissolves over the real sky from k .45 */
   if (u <= 0) { if (bgPass) scene.background = CON.bg; if (CON.env) scene.environment = CON.env; for (const o of CON.skySet) o.visible = false; D.visible = false; }
-  else { if (CON.bg0 && bgPass) scene.background = CON.bg0; if (CON.env0) scene.environment = CON.env0; if (CON.hidVis.size) { for (const [o, v] of CON.hidVis) o.visible = v; CON.hidVis.clear(); }
-    if (!CON.domeF) { CON.domeF = new THREE.Vector3(Math.sin(player.yaw), .15, Math.cos(player.yaw)); D.material.uniforms.uF.value.copy(CON.domeF); }
-    D.visible = u < .999; D.position.copy(camera.position); D.material.uniforms.uU.value = u; } }
+  else { if (CON.bg0 && bgPass) scene.background = CON.bg0; if (CON.env0) scene.environment = CON.env0; if (CON.hidVis.size) { for (const [o, v] of CON.hidVis) { if (CONBU.staged && u < .85) { const TS = CON.trSky || (CON.trSky = new Map()); if (!TS.has(o)) { let tr = false; o.traverse(q => { const M = q.material; if (M && (M.transparent || (Array.isArray(M) && M.some(mm => mm.transparent)))) tr = true; }); TS.set(o, tr); } if (TS.get(o)) continue; } o.visible = v; CON.hidVis.delete(o); } }
+    if (!CON.domeF) { const y = camYaw, S = D.material.uniforms.uS.value; CON.domeF = true;   /* the 5 ripple seeds: ahead of her (the camera's way), overhead, round about */
+      S[0].set(Math.sin(y), .12, Math.cos(y)).normalize(); S[1].set(0, 1, 0); S[2].set(Math.sin(y + 2.1), .45, Math.cos(y + 2.1)).normalize(); S[3].set(Math.sin(y - 2.2), .3, Math.cos(y - 2.2)).normalize(); S[4].set(-Math.sin(y), .2, -Math.cos(y)).normalize(); }
+    D.visible = u < .999; D.position.copy(camera.position); D.material.uniforms.uU.value = u; D.material.uniforms.uT.value = CON.t; } }
 // ---- the tick (10): the build at the first play frame + her spawn, the ring, the cubes, the beam, the tank
 function conTick(dt) { if (!CON || !CON.on || selecting || !model || CON.st === 'gone') return;
   if (CON.st === 'dissolve' || CON.st === 'build') { CON.t += dt; CONU.uT.value = CON.t; conWarpTick(Math.min(dt, .1)); conGoTick(Math.min(dt, .1)); if (CON.st === 'build') return; }
@@ -976,9 +1102,11 @@ setTimeout(() => { if (!CON.on || typeof perfRow !== 'function') return; const s
   btn(() => 'CONSTRUCT CENTRE: ' + (CON.sig ? 'SIGIL (the loader\'s mark, flat, 3-D layers, 1 draw)' : 'PAD (the 1685 flat pad)') + ' (reloads)', () => { sv('jax.conSig', CON.sig ? 'PAD' : 'SIGIL'); try { navGo(location.href); } catch (e) { location.reload(); } });
   btn(() => 'CONSTRUCT PAD FEEL: ' + (CON.padHeavy ? 'HEAVY (lag, spring sink + overshoot, clunk + ratchet + rumble, shake, seam dust)' : 'OLD (quick sink)'), () => { CON.padHeavy = !CON.padHeavy; sv('jax.conPadFeel', CON.padHeavy ? 'HEAVY' : 'OLD'); });
   btn(() => 'CONSTRUCT SIGIL: ' + (CON.sig3 ? '3-D (extruded, stacked) ' : 'FLAT (1710) ') + '-- reload', () => { CON.sig3 = !CON.sig3; sv('jax.conSig3', CON.sig3 ? '3D' : 'FLAT'); });
+  btn(() => 'CONSTRUCT BUILD-UP: ' + (CONBU.staged ? 'STAGED (streets in segments, blocks, buildings in 3 tiers: hologram -> materialise, sounds per event)' : 'OLD (the 1692 rise)'), () => { CONBU.staged = !CONBU.staged; sv('jax.conBU', CONBU.staged ? 'STAGED' : 'OLD'); });
+  btn(() => 'CONSTRUCT BUILD-UP SPEED: ' + CONBU.v + ' (x' + (CONBU.v / 16).toFixed(2) + ')', () => { const L = [16, 11, 22]; CONBU.v = L[(L.indexOf(CONBU.v) + 1) % L.length]; sv('jax.conBUv', CONBU.v); });
   btn(() => 'CONSTRUCT SIGIL MOTION: x' + CON.sigMo, () => { const L = [1, 1.6, .5, 0]; CON.sigMo = L[(L.indexOf(CON.sigMo) + 1) % L.length]; if (CON.sigM) CON.sigM.material.uniforms.uMo.value = CON.sigMo; sv('jax.conSigMo', CON.sigMo); });
   btn(() => 'CONSTRUCT HALL SIZE: ' + Math.round(CON.R * 2) + ' m (reloads)', () => { sv('jax.conBig', CON.R > 40 ? '0' : '1'); try { navGo(location.href); } catch (e) { location.reload(); } }); }, 0);
-setTimeout(() => { if (window.JAX) window.JAX.construct = { CON, stat: conStat, CONL, cubeHit: (sp = 8) => { /* (debug) her bumping the loose cube nearest the arrival lane at sp m/s, the photo cam on it */ const P = player, c = CON.c;
+setTimeout(() => { if (window.JAX) window.JAX.construct = { CON, stat: conStat, ev: src => eval(src) /* debug: an expression in the game's scope */, CONL, cubeHit: (sp = 8) => { /* (debug) her bumping the loose cube nearest the arrival lane at sp m/s, the photo cam on it */ const P = player, c = CON.c;
     let L = null, bd = 1e9; for (const q of CONL.list) { const d = Math.hypot(q.p.x - c.x, q.p.z - (c.z + 20)); if (d < bd && q.p.y < 3.2) { bd = d; L = q; } } if (!L) return null;
     const dx = c.x - L.p.x, dz = c.z + 20 - L.p.z, dl = Math.hypot(dx, dz) || 1, nx = dx / dl, nz = dz / dl; P.pos.set(L.p.x + nx * (L.sz / 2 + .45), 0, L.p.z + nz * (L.sz / 2 + .45));
     CON.camOv = [L.p.x - c.x + nx * 3.2 - nz * 2.4, 1.9, L.p.z - c.z + nz * 3.2 + nx * 2.4, L.p.x - c.x, L.p.y, L.p.z - c.z, 50]; L.bumpT = -9; conLooseBump(L.box, nx, nz, { vel: { x: -nx * sp, z: -nz * sp }, sk: null });
