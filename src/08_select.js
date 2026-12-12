@@ -2677,13 +2677,13 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
     #skbar .skt { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 800 calc(10.5px * var(--k))/1 system-ui, sans-serif; letter-spacing: .14em; color: #fff; }
     #skbar .skt small { font: 800 calc(8.5px * var(--k))/1 ui-monospace, monospace; letter-spacing: .12em; color: #ff8fe6; margin-right: calc(6px * var(--k)); }
     #skbar .skp { display: flex; gap: calc(3px * var(--k)); } #skbar .skp i { width: calc(9px * var(--k)); height: 2px; background: rgba(54,244,255,.28); } #skbar .skp i.c { background: #36f4ff; } #skbar .skp i.l { background: rgba(255,255,255,.12); }`; document.head.appendChild(st);
-  let shown = '', pos = ''; const R = id => { const e = document.getElementById(id); if (!e || e.offsetParent === null) return null; const c = getComputedStyle(e); if (c.visibility === 'hidden') return null; const r = e.getBoundingClientRect(); return r.width > 2 ? r : null; };
+  let shown = '', pos = null; const R = id => { const e = document.getElementById(id); if (!e || e.offsetParent === null) return null; const c = getComputedStyle(e); if (c.visibility === 'hidden') return null; const r = e.getBoundingClientRect(); return r.width > 2 ? r : null; };
   const place = () => { const W = innerWidth, H = innerHeight, bw = el.offsetWidth, bh = el.offsetHeight, P = R('selprev'), N = R('selnext'), G = R('flowgo'); let x, y;
     if (W <= H) { /* portrait: centred between the big arrows' inner edges, its bottom a little into the arrows' row (= just over the name card's holder) */
       const l = P ? P.right : 0, r = N ? N.left : W; x = (l + r) / 2 - bw / 2; y = (P ? P.top : (G ? G.top - 150 : H * .72)) + 16 * (window.DKS || 1) - bh; }
     else { /* landscape: the footer row, right of SELECT, its middle on SELECT's middle */
       const sx = G ? G.right : W * .38; x = sx + 18 * (window.DKS || 1); y = G ? G.top + G.height / 2 - bh / 2 : H - bh - 12; }
-    const k = Math.round(x) + ',' + Math.round(y); if (k !== pos) { pos = k; el.style.left = Math.round(x) + 'px'; el.style.top = Math.round(y) + 'px'; } };
+    /* only a real layout change (resize / rotate, or > 6 px) moves it -- never the arrows' own little animation */ const sz = W + 'x' + H; if (!pos || pos.sz !== sz || Math.abs(pos.x - x) > 6 || Math.abs(pos.y - y) > 6) { pos = { sz, x, y }; el.style.left = Math.round(x) + 'px'; el.style.top = Math.round(y) + 'px'; } };
   const draw = () => { const lead = CHARS[selIdx] && CHARS[selIdx].id, L = lead ? hvarList(lead) : [], on = !!(SKP.mode === 'FIXED' && selecting && L.length > 1 && document.body.classList.contains('flowfighter') && (!FLOW.steps || FLOW.step === 'fighter' || !FLOW.step));
     el.classList.toggle('on', on); if (!on) { shown = ''; return; } const ci = hvarIdx(L), lk = L.filter(e => !skinOwned(e.e)).length, k = lead + ':' + ci + ':' + L.length + ':' + lk + ':' + (HVSW.busy ? 1 : 0);
     if (k !== shown) { shown = k; el.querySelector('.skt').innerHTML = '<small>SKIN ' + (ci + 1) + '/' + L.length + (lk ? ' \u{1F512}' + lk : '') + '</small>' + L[ci].name + (HVSW.busy ? '…' : '');
