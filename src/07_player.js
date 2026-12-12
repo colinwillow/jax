@@ -384,7 +384,7 @@ const SELDANCE = { per: (() => { try { return localStorage.getItem('jax.seldance
    (default): the roster alternates groove / dance_01 in SELDANCE.map's order (HAVOC groove); ALL = the per-hero variety (twist / pump / bounce / shuffle -- kept,
    unused). Perf SELECT DANCE POOL: TWO / ALL (jax.seldpool). */
 SELDANCE.pool = (() => { try { return localStorage.getItem('jax.seldpool') || 'TWO'; } catch (e) { return 'TWO'; } })();
-SELDANCE.two = (() => { const o = {}; Object.keys(SELDANCE.map).forEach((id, i) => { o[id] = i % 2 ? 'dance_01' : 'groove'; }); o.havoc = 'groove'; return o; })();
+SELDANCE.two = (() => { const o = {}; Object.keys(SELDANCE.map).forEach((id, i) => { o[id] = i % 2 ? 'dance_01' : 'groove'; }); o.havoc = 'groove'; o.robot = o.r0h4 = o.roach = 'dance_01'; /* (1751) the bulky ones: groove's gun-hand crossing stays 1.3-3.7 cm in them even at the bake's cap; clear on the original */ return o; })();
 function heroDance(id) { return (SELDANCE.pool === 'TWO' ? SELDANCE.two[id] : SELDANCE.map[id]) || 'dance_01'; }
 function danceSrc(key = 'dance_01') { const D = DANCES[key] || DANCE; return D.p || (D.p = fetch(D.url).then(r => r.json()).then(J => {
   const g = new THREE.Group(), bs = J.rig.map(r => { const b = new THREE.Bone(); b.name = r[0]; b.position.set(r[2], r[3], r[4]); b.quaternion.set(r[5], r[6], r[7], r[8]); b.scale.set(r[9], r[10], r[11]); return b; });
