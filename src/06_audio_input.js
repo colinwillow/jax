@@ -1091,6 +1091,16 @@ const PAD_R = 65;
 // the flick is Korajin's: the DELTA over a moving 160 ms window (so it fires out of a held run, not only from rest), armed when
 // that delta passes .95 of the pad radius, fired when the thumb comes off within 140 ms of arming
 const FLICK = { at: .8, within: .16, let: .14 };
+/* SWIPE KEEPS THE CAMERA (his: "in the air, an AIR MELEE swipe LEFT or RIGHT makes the camera do an extra adjustment for no reason (swipe up does it less)").
+   In ORBIT the right stick's sideways throw TURNS the camera -- a swipe left / right throws it sideways for the few frames before the release reads it as a
+   flick, so every L / R swipe also swung the view (an up swipe barely: little sideways). The turn a touch makes in its first SWK.win s is kept on account
+   (10 update: R.turnAcc); when the release turns out to be a SWIPE the account is given back (camYaw -= it; CAM SMOOTH glides it), so a swing never moves the
+   view. A held turn (older than SWK.win) is never refunded. Perf CONTROLS: SWIPE KEEPS CAMERA ON / OFF. */
+const SWK = { on: (() => { try { return localStorage.getItem('jax.swk') !== '0'; } catch (e) { return true; } })(), win: .3, last: 0 };
+function swkRefund(p) { const a = p.turnAcc || 0; p.turnAcc = 0; SWK.last = a; if (!SWK.on || !a) return; camYaw -= a; }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'SWIPE KEEPS CAMERA (a melee swipe never turns the view): ' + (SWK.on ? 'ON' : 'OFF'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SWK.on = !SWK.on; try { localStorage.setItem('jax.swk', SWK.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('CONTROLS', b);
+  if (window.JAX) window.JAX.SWK = SWK; }, 0);
 // SWIPE vs HOLD on the right stick: a swipe crosses the pad and is gone inside ~150 ms; a hold stays out. So the RPG only fires once
 // the stick has been past FIRE.at for FIRE.wait ms in one go -- a swipe never gets there, so a swipe is only ever the pickaxe.
 const FIRE = { at: .6, wait: 170 };
@@ -1126,7 +1136,7 @@ function onDown(e) {
   const p = pads[side];
   if (p.id !== null) { TDBG.drop++; TDBG.last = 'DROPPED (both sticks busy)'; return; }
   TDBG.down++; TDBG.last = 'stick ' + side + (e.isPrimary ? ' (primary)' : '');
-  p.djDone = false; p.holdOK = false; p.boots = 0; p.id = e.pointerId; p.ox = e.clientX; p.oy = e.clientY; p.cx = e.clientX; p.cy = e.clientY; p.x = p.y = 0; p.t0 = performance.now(); p.max = 0; p.trav = 0; p.pend = null; p.hist = [{ x: 0, y: 0, t: p.t0 }]; p.outT = 0; p.air = !player.grounded;
+  p.djDone = false; p.holdOK = false; p.boots = 0; p.id = e.pointerId; p.ox = e.clientX; p.oy = e.clientY; p.cx = e.clientX; p.cy = e.clientY; p.x = p.y = 0; p.t0 = performance.now(); p.max = 0; p.trav = 0; p.pend = null; p.hist = [{ x: 0, y: 0, t: p.t0 }]; p.outT = 0; p.turnAcc = 0; p.air = !player.grounded;
   padShow(p); padKnob(p);
   cv.setPointerCapture?.(e.pointerId);
 }
@@ -1164,7 +1174,7 @@ function onUp(e) {
     else if (side === 'R' && p.pend && now - p.pend.t < FLICK.let * 1000 && (player.wr || player.wrPrime || (player.wrLip && !player.grounded))) { input.swing = true; input.swingQ = .25; input.swingDir.set(p.pend.x, -p.pend.y).normalize(); } // (build 513) on a wall the right swipe is the FLICK (the lip pop), whatever is in her hands
     else if (side === 'R' && weapon() === 'grenade' && nadeShown && p.max > .3 && dt > 120) throwReq.set(p.x, -p.y, 1);   // grenade: release throws where the arc showed
     else if (side === 'R' && weapon() === 'grenade' && p.pend && now - p.pend.t < FLICK.let * 1000) throwReq.set(p.pend.x, -p.pend.y, 2); // (build 147) bombs out: a SWIPE = the QUICK TOSS
-    else if (side === 'R' && p.pend && now - p.pend.t < FLICK.let * 1000) { input.swing = true; input.swingQ = .25; input.swingDir.set(p.pend.x, -p.pend.y).normalize(); } // right flick = the pickaxe
+    else if (side === 'R' && p.pend && now - p.pend.t < FLICK.let * 1000) { input.swing = true; input.swingQ = .25; input.swingDir.set(p.pend.x, -p.pend.y).normalize(); swkRefund(p); } // right flick = the pickaxe
     else if (p.djDone) {} /* (build 583) the hold already fired the double jump */
     else if (dt < (side === 'R' && typeof bladesOn === 'function' && bladesOn() && BLADES.rightBoost ? BLADES.sprintAt * 1000 : p.air && (JET.fuel > 0 || HCATCH.jetIn) ? JETHOLD : 220) && p.trav < .35) { input.jump = true; input.jumpSide = side; } /* (1638) on skates a right press past the boost hold is the boost, not a jump */ // in the air with a jetpack, a longer press was thrust, not a jump            // tap = jump (either pad): a thumb that landed and did not move
     p.id = null; p.x = p.y = 0; p.el.style.display = 'none';
