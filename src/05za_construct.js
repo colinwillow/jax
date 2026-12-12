@@ -838,6 +838,19 @@ const _cnlC = new THREE.Color(), _cnlS = (a, b, x) => { const t = Math.min(1, Ma
 /* the hall's light rig (conLight + the build-up's start): DARK = the title stage's -- a dim violet hemisphere, a cool lilac key, a CYAN rim fill, dark fog close in */
 const CONRIG = CONPAL.dark && CONPAL.on ? { hc: 0x6c66a0, hg: 0x120e1c, hi: .75, sc: 0xc8bcff, si: 1.05, fc: 0x3fd8ff, fi: .7, env: .6, fn: 30, ff: 150 }
   : { hc: 0xffffff, hg: CONPAL.on ? 0xe6e0d2 : 0xd6cfe4, hi: 1.55, sc: 0xfff5ec, si: 1.7, fc: 0xe8ecff, fi: .45, env: .85, fn: 55, ff: 210 };
+/* TIME OF DAY IN THE HUB (his, on 1759: "switching TIME OF DAY doesn't change the background / sky / lighting at all ... I want to see EVERY area in EVERY time
+   mode"): the hall's rig (above) was ONE fixed set written every frame over the city's time-of-day lights. Now, with the DARK hub look (the default), each time
+   mode has its own variant of the hall's OWN palette (violet hemisphere, lilac key, cyan rim, the deep violet-black void) and the rig eases to the picked one:
+   DREAM = the hall exactly as before (the default), NIGHT deeper and cooler, EVENING warm (rose key, amber sun, magenta rim), DAY light (pale lavender, a lifted
+   void, more exposure). Hemisphere, sun, rim fill, env, background + fog colour and exposure, live. The WHITE look keeps its one set. */
+const CONTOD = { DREAM: { hc: 0x6c66a0, hi: .75, hg: 0x120e1c, sc: 0xc8bcff, si: 1.05, fc: 0x3fd8ff, fi: .7, env: .6, bg: 0x08070e, exp: 1 },
+  NIGHT: { hc: 0x46447e, hi: .55, hg: 0x0a0812, sc: 0x9cb0ff, si: .8, fc: 0x2fb8ff, fi: .6, env: .4, bg: 0x030208, exp: .9 },
+  EVENING: { hc: 0xd898b8, hi: 1.0, hg: 0x2a1420, sc: 0xffa070, si: 1.35, fc: 0xff7ad0, fi: .6, env: .7, bg: 0x3a1830, exp: 1.05 },
+  DAY: { hc: 0xb8b2e8, hi: 1.35, hg: 0x3a3450, sc: 0xfff2e8, si: 1.6, fc: 0x8fe8ff, fi: .55, env: .85, bg: 0x4b4470, exp: 1.12 } };
+const CONT = { hc: new THREE.Color(0x6c66a0), hg: new THREE.Color(0x120e1c), sc: new THREE.Color(0xc8bcff), fc: new THREE.Color(0x3fd8ff), bg: new THREE.Color(0x08070e), hi: .75, si: 1.05, fi: .7, env: .6, exp: 1, last: 0, init: false };
+function conRigNow() { if (!(CONPAL.on && CONPAL.dark)) return null; const now = performance.now(), dt = CONT.init ? Math.min(.1, (now - CONT.last) / 1000) : 1; CONT.last = now;
+  const T = CONTOD[TIME.mode] || CONTOD.DREAM, k = CONT.init ? 1 - Math.exp(-2.5 * dt) : 1; CONT.init = true;
+  for (const c of ['hc', 'hg', 'sc', 'fc', 'bg']) CONT[c].lerp(_cnlC.setHex(T[c]), k); for (const n of ['hi', 'si', 'fi', 'env', 'exp']) CONT[n] += (T[n] - CONT[n]) * k; return CONT; }
 function conLight() { if (!CON.on || !CON.built || selecting) return; if (CONSD.ph) conDiveCam(); if (CON.st === 'gone') return;
   /* (1675, his iPhone: "it's all white, it's just me") PLAYER HI-RES (10 / look.js hiPass) renders her own pass with scene.background = NULL; this hook runs on
      EVERY render, and setting the Construct's COLOR background there made three force-clear her target to opaque white -- the merge then laid that white over
@@ -846,9 +859,11 @@ function conLight() { if (!CON.on || !CON.built || selecting) return; if (CONSD.
   if (bgPass && scene.background !== CON.bg) CON.bg0 = scene.background; if (CON.env && scene.environment && scene.environment !== CON.env) { CON.env0 = scene.environment; const sz = conEnvSize(CON.env0); if (CON.env.image && conEnvSize(CON.env) !== sz && !CON.envFix) { CON.envFix = 1; const old = CON.env; CON.env = conEnvMake(sz) || old; if (CON.env !== old) old.dispose(); } }   /* (1756) the city env came later at another size: the hub's remade to match, once */   /* the sky's own, kept for the way out */
   conWarpRender(); if (CON.st === 'build') { conBuildLight(); return; }
   if (CON.camOv) { const o = CON.camOv; camera.position.set(CON.c.x + o[0], o[1], CON.c.z + o[2]); camera.lookAt(CON.c.x + o[3], o[4], CON.c.z + o[5]); if (o[6]) { camera.fov = o[6]; camera.updateProjectionMatrix(); } camera.updateMatrixWorld(); }   /* the DEBUG photo cam (JAX.construct.cam) */ if (!CON.hide || CON.hideN !== scene.children.length) { CON.hide = conHideList(); CON.hideN = scene.children.length; } for (const o of CON.hide) { if (!CON.hidVis.has(o) || o.visible) CON.hidVis.set(o, o.visible); o.visible = false; }   /* (1744) shown since we hid it = the game turned it on (a layer that loaded later): that is its state to hand back */
-  { const Q = CONRIG; hemi.color.setHex(Q.hc); hemi.groundColor.setHex(Q.hg); hemi.intensity = Q.hi; sun.color.setHex(Q.sc); sun.intensity = Q.si; fill.color.setHex(Q.fc); fill.intensity = Q.fi; }
-  if (bgPass) scene.background = CON.bg; if (CON.env) { scene.environment = CON.env; scene.environmentIntensity = CONRIG.env; } scene.fog.color.copy(CON.bg);
-  scene.fog.near = CON.fog ? CONRIG.fn * CON.s : 4000; scene.fog.far = CON.fog ? CONRIG.ff * CON.s : 5000; KL.exposure = 1.0 * CON.exp; }
+  const QT = conRigNow();
+  if (QT) { hemi.color.copy(QT.hc); hemi.groundColor.copy(QT.hg); hemi.intensity = QT.hi; sun.color.copy(QT.sc); sun.intensity = QT.si; fill.color.copy(QT.fc); fill.intensity = QT.fi; if (!CONSD.ph) CON.bg.copy(QT.bg); } /* (TIME OF DAY) the hall's own variant */
+  else { const Q = CONRIG; hemi.color.setHex(Q.hc); hemi.groundColor.setHex(Q.hg); hemi.intensity = Q.hi; sun.color.setHex(Q.sc); sun.intensity = Q.si; fill.color.setHex(Q.fc); fill.intensity = Q.fi; }
+  if (bgPass) scene.background = CON.bg; if (CON.env) { scene.environment = CON.env; scene.environmentIntensity = QT ? QT.env : CONRIG.env; } scene.fog.color.copy(CON.bg);
+  scene.fog.near = CON.fog ? CONRIG.fn * CON.s : 4000; scene.fog.far = CON.fog ? CONRIG.ff * CON.s : 5000; KL.exposure = 1.0 * CON.exp * (QT ? QT.exp : 1); }
 // ---- her: the floor (01 ugFloor), the sides (10, after her axis moves), the ring carrying her (00b GF.mover)
 const CONTOL = .35;
 function conFloor(x, z, y) { if (!CON || !conPhys()) return null; const dx = x - CON.c.x, dz = z - CON.c.z, r = Math.hypot(dx, dz); if (r > CON.R + 9) return null;

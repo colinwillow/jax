@@ -83,7 +83,7 @@ const NET = { url: 'wss://robits-server.onrender.com', prefix: 'CY-', hz: 15, de
 /* BOT PLAYERS (12_bots.js): declared here, early, because the shot / blade / blast / KO hooks (03 / 04 / 09) read it -- a const read before its declaration = a blank page */
 const SLOW = { t: 0, k: .3 }; /* (12b) the death's slow-motion beat: real seconds left + the time scale -- read by 10's loop */
 const BOT = { n: 0, match: null, list: [], bul: [], diff: 'medium', youTeam: 0, youK: 0, youD: 0, shooter: null, lastBy: null, lastByT: 0, err: '' };
-const BUILD = 1774; // (build 179) the game is CYANIDE (his working title + her name)
+const BUILD = 1775; // (build 179) the game is CYANIDE (his working title + her name)
 /* (1577, his DEV PLACES sandbox came up as BUILD 1417: a cached old page for that exact URL) every in-game navigation goes through navGo: the current build + a
    timestamp ride on the URL, so no cache (browser, home-screen app, edge) can hand back an old page for it */
 /* (1611) the LIVE build (version.json, written by each deploy; no-store) -- 0 when it can't be read (offline, a local server) */
@@ -458,6 +458,7 @@ function timeTick(dt) {
   TIME.e = damp(TIME.e, tMode === 'EVENING' ? 1 : 0, 2.5, dt); TIME.f = damp(TIME.f, tMode === 'NIGHT' ? 1 : tMode === 'DREAM' ? TIME.dream : 0, 2.5, dt);
   timeMix('sun', sun.color); sun.intensity = timeMix('sunI'); timeMix('sky', hemi.color); timeMix('gnd', hemi.groundColor); hemi.intensity = timeMix('hemiI');
   timeMix('fog', scene.fog.color); fill.intensity = timeMix('fillI'); scene.environmentIntensity = timeMix('env'); KL.exposure = timeMix('exp');
+  { const b = 1.45 + (1.15 - 1.45) * TIME.e; scene.backgroundIntensity = b + (.63 - b) * TIME.f; } /* (his, on 1759: the sky never changed with the time -- from the cube planet the view is mostly SKY) the sky picture's brightness follows the mode too: DAY 1.45, EVENING 1.15, NIGHT .63, DREAM 1.0 (as before) */
   if (WX.dark > .001) { scene.fog.color.multiplyScalar(1 - WX.dark * .28); KL.exposure *= 1 - WX.dark * .12; }   /* (weather) the storm's gloom */
   if (WX.flash > .001) { scene.fog.color.lerp(WX.fc, WX.flash * .5); KL.exposure *= 1 + WX.flash * .6; hemi.intensity += WX.flash * 1.6; }   /* a lightning flash lifts the sky + fog */
   if (typeof sewLight === 'function') sewLight();
