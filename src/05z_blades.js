@@ -222,6 +222,9 @@ function bladeAir(P, S, dt, wish, mag) { const B = BLADES, p = P.pos, v = S.v; S
        down = back flip, left / right = a spin about her up, diagonals mixed -- never re-mapped through the camera (which eases / orbits while she flips). CAMERA: the old mapping */
     const sy = !S.rotOK ? 0 : body ? rmv.y * km : _zbStk.x * camF.x + _zbStk.z * camF.z, sx = !S.rotOK ? 0 : body ? rmv.x * km : _zbStk.x * camR.x + _zbStk.z * camR.z;
     if (Math.abs(sy) > .12) S.bq.multiply(_zbQ.setFromAxisAngle(_zbX, sy * B.airPitch * dt));
+    /* (1714, Colin: riding at the camera, jump, aim up the right stick: the reticle points away but she fired along her travel) AIMING in the air: her body turns about the
+       world up onto the aim (aimW, B.aimRate), as on foot; her momentum and the camera are untouched */
+    if ((P.aimNow || input.firing) && aimW && aimW.x * aimW.x + aimW.z * aimW.z > .01) { const want = Math.atan2(aimW.x, aimW.z), e = zbWrap(want - P.yaw), d = Math.max(-B.aimRate * dt, Math.min(B.aimRate * dt, e)); if (Math.abs(d) > 1e-5) S.bq.premultiply(_zbQ.setFromAxisAngle(_zbY, d)); }
     if (BOOST2.on && B.boostTilt) { const t = B.tilt || ((keys.KeyB || keys.KeyV || GP.r3Hold) ? B.gpTilt || 0 : 0); if (t) S.bq.multiply(_zbQ.setFromAxisAngle(_zbX, t * B.airPitch * B.tiltRate * dt)); B.tiltDbg = t; }   /* (1685) the BOOST TILT: the right stick up / down while boosting (06) */
     if (Math.abs(sx) > .12) { S.bq.multiply(_zbQ.setFromAxisAngle(_zbY, -sx * B.airYaw * dt)); S.airYawAcc = (S.airYawAcc || 0) - sx * B.airYaw * dt; }   /* (1701) the YAW she turned from the stick: the air cam follows only this */
     { const sd = -arnSDF(p.x, p.y, p.z), g = arnGrad(p.x, p.y, p.z), ap = v.dot(g); S.landK = sd < B.uprightD && ap > .1 && sd / ap < B.uprightT ? 1 : 0;   /* (time-gated: from a 20 m fall at 25 m/s, a 2 m gate left .08 s to come upright) */
