@@ -322,8 +322,12 @@ function hbStow() { if (hbBusy() || HBS.st === 'stowed' || !HB.g) return; HBS.st
 function hbDeploy(sit) { if (hbBusy() || HBS.st !== 'stowed' || !HB.ready || !player) return; HBS.sitAfter = !!sit; HB.sum = true; HB.dock = false; HB.foldT = 0; HB.vel = new THREE.Vector3(); HBS.st = 'dep1'; HBS.t = 0; HBS.k = .2;
   HBS.a.set(player.pos.x, player.pos.y + 1.1, player.pos.z); HB.home = HBS.a.clone(); hbSide(HBS.b, 0); HBS.b.y = groundUnder(HBS.b.x, HBS.b.z, player.pos.y + 2) + .14; HB.yaw = player.yaw; hbSave(true);
   try { sfxSet('ui', .5, 1.15, 1.25); } catch (e) {} hbSumUI(); }
-function hbTap() { if (HB.on) return; /* (the DEV switch has him out) */ if (hbBusy()) return; if (HBS.st === 'stowed') hbDeploy(false); else hbStow(); }
-function hbSitTight() { if (hbBusy()) return; if (HBS.st === 'stowed') { hbDeploy(true); return; } if (HBS.st === 'sit') { HBS.st = 'out'; HBS.sitP = null; } else { HBS.st = 'sit'; HBS.sitP = HB.home.clone(); } hbMood('happy', 3, 1, true); hbSumUI(); }
+/* (Dec 12, his "tap doesn't put him away") the old DEV switch (jax.hbdev, remembered) kept him out whatever the button did: the button owns him now --
+   a DEV-out robot is adopted as a summoned one ('out'), so a tap / the backpack folds him away like any other time */
+function hbAdopt() { if (!HB.on) return; HB.on = false; try { localStorage.setItem('jax.hbdev', '0'); } catch (e) {} if (HBS.st === 'stowed' || HBS.st === 'restore') { HBS.st = 'out'; HB.sum = true; } HBS.k = 1; }
+try { if (localStorage.getItem('jax.hbdev') === '1' && !/[?&]sb=robot\b/.test(location.search)) { localStorage.setItem('jax.hbdev', '0'); hbSave(true); HB.on = false; HBS.st = 'restore'; } } catch (e) {}
+function hbTap() { if (HB.on) { hbAdopt(); if (!HB.g || !HB.home) return; } if (HBS.st === 'restore') { HBS.st = 'stowed'; hbSave(false); hbSumUI(); return; } if (hbBusy()) return; if (HBS.st === 'stowed') hbDeploy(false); else hbStow(); }
+function hbSitTight() { if (HB.on) hbAdopt(); if (hbBusy()) return; if (HBS.st === 'stowed') { hbDeploy(true); return; } if (HBS.st === 'sit') { HBS.st = 'out'; HBS.sitP = null; } else { HBS.st = 'sit'; HBS.sitP = HB.home.clone(); } hbMood('happy', 3, 1, true); hbSumUI(); }
 const _ease = u => u * u * (3 - 2 * u);
 /* the sequences: true while one owns his place (no follow) */
 function hbSeqTick(dt) { const P = player, T = HBS.T; HBS.t += dt;
@@ -407,8 +411,16 @@ function hbTick(dt) { const X = HB.ext; if (HBS.st === 'restore' && HB.ready && 
       + (live ? 'background:rgba(10,14,22,.92);border:2px solid #36f4ff;color:#bff;' : 'background:rgba(20,20,26,.8);border:2px solid rgba(255,255,255,.22);color:rgba(255,255,255,.3);');
     c.innerHTML = '<svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor">' + IC[k] + '</svg>'; menu.appendChild(c); HM.chips.push(c); }
   const close = () => { HM.p = null; HM.open = false; HM.sel = null; ring.style.display = 'none'; menu.style.display = 'none'; };
-  function openMenu() { HM.open = true; ring.style.display = 'none'; const r = b.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, a0 = Math.atan2(innerHeight / 2 - cy, innerWidth / 2 - cx), R = 104, n = HM.chips.length;
-    HM.chips.forEach((c, i) => { const a = a0 + (i - (n - 1) / 2) * .62; let x = cx + Math.cos(a) * R, y = cy + Math.sin(a) * R; x = Math.min(innerWidth - 32, Math.max(32, x)); y = Math.min(innerHeight - 32, Math.max(32, y));
+  /* (Dec 12, his frame: the fan spilled over the core bar + the jet) the fan opens UPWARD into clear space: an arc above the button, leaning toward the
+     screen's middle; a chip that would sit on any other HUD control (or off screen) steps further out along its ray (up to 3x), never over a button */
+  const busyAt = (x, y) => { for (const [ox, oy] of [[0, 0], [-26, -26], [26, -26], [-26, 26], [26, 26]]) for (const el of document.elementsFromPoint(x + ox, y + oy)) {
+      if (el === b || b.contains(el) || el === document.body || el === document.documentElement || el.tagName === 'CANVAS') continue; const r = el.getBoundingClientRect();
+      if (r.width * r.height > innerWidth * innerHeight * .3) continue; const cs = getComputedStyle(el); if (cs.visibility === 'hidden' || +cs.opacity === 0) continue; return el; } return null; };
+  function openMenu() { HM.open = true; ring.style.display = 'none'; const r = b.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, n = HM.chips.length;
+    const lean = Math.max(-.2, Math.min(.2, (innerWidth / 2 - cx) / innerWidth * .6)), a0 = -Math.PI / 2 + lean, R0 = 112, step = .42; HM.hits = [];
+    HM.chips.forEach((c, i) => { const a = a0 + (i - (n - 1) / 2) * step; let x, y, R = R0;
+      for (; R <= R0 * 3; R += 14) { x = cx + Math.cos(a) * R; y = cy + Math.sin(a) * R; if (x < 34 || x > innerWidth - 34 || y < 34) { x = Math.min(innerWidth - 34, Math.max(34, x)); y = Math.max(34, y); }
+        const hit = busyAt(x, y); if (!hit) break; if (R + 14 > R0 * 3) HM.hits.push(c.dataset.k + ':' + (hit.id || hit.className || hit.tagName)); }
       c.style.left = x + 'px'; c.style.top = y + 'px'; const on = (c.dataset.k === 'sit' && HBS.st === 'sit') || (c.dataset.k === 'pack' && HBS.st === 'stowed'); c.style.transform = 'scale(1)'; c.style.boxShadow = on ? '0 0 0 3px rgba(54,244,255,.35)' : 'none'; });
     menu.style.display = ''; try { sfxSet('ui', .6, 1.3, 1.4); } catch (e) {} try { haptic(12); } catch (e) {} }
   function hover(x, y) { let best = null, bd = 42 * 42; for (const c of HM.chips) { const dx = parseFloat(c.style.left) - x, dy = parseFloat(c.style.top) - y, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = c; } }
@@ -425,6 +437,7 @@ function hbTick(dt) { const X = HB.ext; if (HBS.st === 'restore' && HB.ready && 
   addEventListener('pointerup', up, true);
   b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); if (!HM.open && performance.now() - (HM.lastTap || 0) > 450) { HM.clk = (HM.clk || 0) + 1; hbTap(); } });   /* (a fallback: a tap whose press was lost still lands) */ addEventListener('pointercancel', e => { if (HM.p && e.pointerId === HM.p.id) close(); }, true);
   for (const ev of ['touchstart', 'touchmove', 'touchend']) b.addEventListener(ev, e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+  b.addEventListener('touchend', e => { const P = HM.p; if (!P || HM.open) return; const t = e.changedTouches[0]; if (t && Math.hypot(t.clientX - P.x, t.clientY - P.y) > HM.move) return; HM.te = (HM.te || 0) + 1; close(); HM.lastTap = performance.now(); hbTap(); }, { passive: false });   /* (a backup: the pointerup can be eaten) */
   setTimeout(() => { if (typeof PEZ !== 'undefined' && PEZ.add) PEZ.add('hbsum', () => typeof selecting === 'undefined' || !selecting); }, 0); }
 // ---- perf + debug
 setTimeout(() => { if (typeof perfRow !== 'function') return; const row = (lbl, fn, tap) => { const b = document.createElement('button'), l = () => b.textContent = lbl + ': ' + fn(); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); tap(); l(); }); perfRow('PLAYER & MOVES', b); };
