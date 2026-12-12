@@ -410,7 +410,7 @@ const arc = ribbon, mark = reticle; // (old names, still read elsewhere)
 const _rc = new THREE.Vector3(), _rt = new THREE.Vector3(), _rs = new THREE.Vector3(), _rp = [];
 function drawGuide(from, vel, T, dt) {
   const n = NG.n, pr = ribbon.geometry.attributes.position, ps = ribShadow.geometry.attributes.position;
-  for (let i = 0; i < n; i++) { const t = T * i / (n - 1); (_rp[i] = _rp[i] || new THREE.Vector3()).set(from.x + vel.x * t, from.y + vel.y * t - .5 * NADE_G * t * t, from.z + vel.z * t); }
+  tarcSet(from, vel, NADE_G, T); for (let i = 0; i < n; i++) { const t = T * i / (n - 1); tarcAdd((_rp[i] = _rp[i] || new THREE.Vector3()).set(from.x + vel.x * t, from.y + vel.y * t - .5 * NADE_G * t * t, from.z + vel.z * t), t); } /* THROW ARC FROM: the shown start moved */
   let len = 0; for (let i = 1; i < n; i++) len += _rp[i].distanceTo(_rp[i - 1]);
   camera.getWorldPosition(_rc);
   for (let i = 0; i < n; i++) {
@@ -435,6 +435,18 @@ const nadeOff = new THREE.Vector2(), _qt = new THREE.Vector3(); let nadeShown = 
 // THE RELEASE POINT: one fixed spot over her right shoulder -- the guide starts here and the grenade leaves from here (it used to start
 // from a guess while the real throw left the moving hand, so the arc never began where the grenade did)
 function handPos(out) { const P = player, fx = Math.sin(P.yaw), fz = Math.cos(P.yaw); return out.set(P.pos.x - fz * .22 + fx * .15, P.pos.y + 1.75, P.pos.z + fx * .22 + fz * .15); }
+// THROW ARC FROM (his, Dec 12: the arc starting at the grenade in her hand throws him off -- start it at her CENTRE so it sits mid-screen, easier to place).
+// DISPLAY ONLY: the grenade still leaves her hand on the true path, the landing ring / marker is that path's real impact. The drawn curve = the true path +
+// (start - hand) x (1 - smoothstep(0, t_apex, t)): it begins at her hips (or chest), leaves along the true launch direction, and from the APEX on it IS the true
+// arc (same apex height, same landing, C1 -- no kink). Perf: THROW ARC FROM HEAD (default: .3 m in front of her head along the camera) / HIPS / CHEST / HAND (old). Used by drawGuide (ARC) + 05s thgDraw (START+RING).
+const THARC = { fwd: .3, from: (() => { try { const v = localStorage.getItem('jax.tharc'); return ['HEAD', 'HIPS', 'CHEST', 'HAND'].includes(v) ? v : 'HEAD'; } catch (e) { return 'HEAD'; } })(), o: new THREE.Vector3(), h: new THREE.Vector3(), ta: 1, on: false, mdl: null, b: {} };
+function tarcSet(a, v, g, T) { THARC.on = false; if (THARC.from === 'HAND' || !model || (typeof GF !== 'undefined' && GF.kind !== 'flat')) return;
+  if (THARC.mdl !== model) { THARC.mdl = model; THARC.b = {}; model.traverse(o => { if (o.isBone) for (const n of ['Hips', 'Spine2', 'Head']) if (!THARC.b[n] && o.name.endsWith(n)) THARC.b[n] = o; }); }
+  const F = THARC.from, b = THARC.b[F === 'HIPS' ? 'Hips' : F === 'HEAD' ? 'Head' : 'Spine2']; if (b) b.getWorldPosition(THARC.h); else THARC.h.copy(player.pos).y += F === 'HIPS' ? 1 : F === 'HEAD' ? 1.62 : 1.35;
+  if (F === 'HEAD') { const cy = typeof camYaw !== 'undefined' ? camYaw : player.yaw; THARC.h.x += Math.sin(cy) * THARC.fwd; THARC.h.z += Math.cos(cy) * THARC.fwd; } /* HEAD (his reference: 'right out of the head-ish, a foot in front, centred'): THARC.fwd m along the camera's forward */
+  THARC.o.subVectors(THARC.h, a); THARC.ta = Math.max(.08, Math.min(T > 0 ? T : 9, v.y / g)); THARC.on = true; }
+function tarcAdd(p, t) { if (!THARC.on) return p; const u = Math.min(1, t / THARC.ta); return p.addScaledVector(THARC.o, 1 - u * u * (3 - 2 * u)); }
+function tarcVel(d, t) { if (!THARC.on) return d; const u = Math.min(1, t / THARC.ta); return u >= 1 ? d : d.addScaledVector(THARC.o, -6 * u * (1 - u) / THARC.ta); } /* the shown curve's tangent */
 function grenadeAim(dt, aimNow) {
   nadeCd -= dt;
   // (build 118, his: "back to equipping a bomb and throwing it with the right stick how it was -- I'm not feeling the down thing") the slingshot is gone:
