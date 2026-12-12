@@ -458,7 +458,7 @@ function timeTick(dt) {
   TIME.e = damp(TIME.e, tMode === 'EVENING' ? 1 : 0, 2.5, dt); TIME.f = damp(TIME.f, tMode === 'NIGHT' ? 1 : tMode === 'DREAM' ? TIME.dream : 0, 2.5, dt);
   timeMix('sun', sun.color); sun.intensity = timeMix('sunI'); timeMix('sky', hemi.color); timeMix('gnd', hemi.groundColor); hemi.intensity = timeMix('hemiI');
   timeMix('fog', scene.fog.color); fill.intensity = timeMix('fillI'); scene.environmentIntensity = timeMix('env'); KL.exposure = timeMix('exp');
-  { const b = 1.45 + (1.15 - 1.45) * TIME.e; scene.backgroundIntensity = b + (.63 - b) * TIME.f; } /* (his, on 1759: the sky never changed with the time -- from the cube planet the view is mostly SKY) the sky picture's brightness follows the mode too: DAY 1.45, EVENING 1.15, NIGHT .63, DREAM 1.0 (as before) */
+  { const b = 1.45 + (1.15 - 1.45) * TIME.e; scene.backgroundIntensity = b + (.63 - b) * TIME.f; } /* (his, on 1759: the sky never changed with the time -- from the cube planet the view is mostly SKY) the sky picture's brightness follows the mode too: DAY 1.45, EVENING 1.15, NIGHT .63, DREAM 1.0 (as before) */ try { dskyTick(dt); } catch (e) { DSKY.err = String(e && e.message || e); } /* (DAY SKY) his pastel day pano, cross-faded in by the mode (below) */
   if (WX.dark > .001) { scene.fog.color.multiplyScalar(1 - WX.dark * .28); KL.exposure *= 1 - WX.dark * .12; }   /* (weather) the storm's gloom */
   if (WX.flash > .001) { scene.fog.color.lerp(WX.fc, WX.flash * .5); KL.exposure *= 1 + WX.flash * .6; hemi.intensity += WX.flash * 1.6; }   /* a lightning flash lifts the sky + fog */
   if (typeof sewLight === 'function') sewLight();
@@ -480,6 +480,35 @@ const SUN_OFF = (() => { const ph = (SKY.u - .5) * Math.PI * 2; return new THREE
 // (the memory hunt, Colin Dec 6) SKY AT HALF: the 2576 x 1274 pano made THREE GPU copies -- itself (~17 MB), three's cube of it for the background (1274^2 x 6,
 // ~50 MB) and the PMREM lighting (~32 MB). SKYLOW halves the pano as it loads (1288 x 637): the cube and the PMREM follow its size (~70 MB less). Perf
 // PERFORMANCE: SKY HALF SIZE (applies on reload; OFF = full size).
+const DSKY_TURN0 = 2.01;   /* (DAY SKY) its own turn, radians: 115 deg puts the ringed planet (u .57, ~50 deg up) straight ahead of Hazard City's spawn view (camYaw 0) */
+/* DAY SKY (his: a DAY SKY pano -- pastel lavender, pink / cream cumulus, the ringed planet, floating islands, a cyan horizon). DAY = this sky (background AND the
+   image light), NIGHT / DREAM keep NEBULA MOON, EVENING = half of each -- CROSS-FADED, never a pop: the nebula stays scene.background (everything that reads
+   it is untouched) and the day pano rides an inside-out sphere just inside the far plane (no depth write, fog off, drawn before the sky layers) whose opacity is
+   DSKY.k (eased to DAY 1 / EVENING .5 / NIGHT, DREAM 0). The light: past k .5 the scene's environment is the day pano's PMREM, the intensity dipped a little
+   through the swap. Loaded LAZILY the first time DAY / EVENING is picked, at half size (887 x 443: ~2 MB + its 512-wide PMREM ~2 MB; no cube copy). The file
+   is the BAKED copy (tools/skyseam.py: the wrap + poles blended); his original stays in images/reference + images/sky_day.webp -- a new version: re-run
+   the script (or point DSKY.file at it). Its own turn: DSKY.turn (perf DAY SKY TURN). The hub (its own colour background) never shows it.
+   Perf LOOK: DAY SKY: PASTEL / NEBULA. */
+const DSKY = { on: (() => { try { return localStorage.getItem('jax.daysky') !== 'NEBULA'; } catch (e) { return true; } })(), file: './images/sky_day_seam.webp', k: 0, tex: null, env: null, neb: null, loading: false, dome: null, err: null,
+  turn: (() => { try { const v = parseFloat(localStorage.getItem('jax.dayskyturn')); return isFinite(v) ? v : DSKY_TURN0; } catch (e) { return DSKY_TURN0; } })(), bgI: 1, envK: .75 };
+function dskyLoad() { if (DSKY.loading) return; DSKY.loading = true;
+  new THREE.TextureLoader().load(DSKY.file, t => { try { if (t.image && t.image.width > 1000) { const im = t.image, c = document.createElement('canvas'); c.width = Math.round(im.width / 2); c.height = Math.round(im.height / 2); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); t.image = c; t.needsUpdate = true; } } catch (e) {}
+    t.colorSpace = THREE.SRGBColorSpace; DSKY.tex = t;
+    const m = new THREE.Mesh(new THREE.SphereGeometry(690, 48, 24), new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, transparent: true, opacity: 0, depthWrite: false, fog: false, toneMapped: false }));
+    m.scale.x = -1; m.renderOrder = -10; m.frustumCulled = false; m.visible = false; m.name = 'day sky'; m.userData.noLook = true; scene.add(m); DSKY.dome = m;
+    try { const c = document.createElement('canvas'); c.width = 512; c.height = 256; c.getContext('2d').drawImage(t.image, 0, 0, 512, 256); const s2 = new THREE.CanvasTexture(c); s2.mapping = THREE.EquirectangularReflectionMapping; s2.colorSpace = THREE.SRGBColorSpace;
+      const pm = new THREE.PMREMGenerator(renderer); DSKY.env = pm.fromEquirectangular(s2).texture; pm.dispose(); s2.dispose(); } catch (e) { DSKY.err = 'pmrem ' + e.message; } }, undefined, () => { DSKY.err = 'load'; }); }
+function dskyTick(dt) { const want = !DSKY.on || selecting ? 0 : TIME.mode === 'DAY' ? 1 : TIME.mode === 'EVENING' ? .5 : 0;
+  if (want > 0 && !DSKY.tex) { dskyLoad(); return; } DSKY.k = damp(DSKY.k, DSKY.tex ? want : 0, 2.5, dt); if (DSKY.k < .002 && want === 0) DSKY.k = 0;
+  const hub = typeof CON !== 'undefined' && CON.on && CON.built, D = DSKY.dome;
+  if (D) { D.visible = DSKY.k > .002 && !hub; D.material.opacity = DSKY.k; D.material.color.setScalar(DSKY.bgI); D.position.copy(camera.position); D.rotation.y = DSKY.turn; }
+  if (hub || !DSKY.env) return; if (scene.environment !== DSKY.env && scene.environment) DSKY.neb = scene.environment;
+  const day = DSKY.k >= .5; scene.environment = day ? DSKY.env : (DSKY.neb || scene.environment); scene.environmentRotation.y = day ? DSKY.turn : SKY.turn;
+  scene.environmentIntensity *= (day ? DSKY.envK : 1) * (.75 + .25 * Math.abs(1 - 2 * DSKY.k)); }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'DAY SKY: ' + (DSKY.on ? 'PASTEL (his day pano)' : 'NEBULA'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); DSKY.on = !DSKY.on; try { localStorage.setItem('jax.daysky', DSKY.on ? 'PASTEL' : 'NEBULA'); } catch (er) {} l(); }); perfRow('LOOK', b);
+  if (typeof perfStep === 'function') perfStep('DAY SKY TURN (deg)', () => Math.round(DSKY.turn * 57.2958), v => { DSKY.turn = v / 57.2958; try { localStorage.setItem('jax.dayskyturn', DSKY.turn); } catch (e) {} }, 5, -180, 180, v => v + ' deg', 'LOOK');
+  if (window.JAX) window.JAX.DSKY = DSKY; }, 0);
 const SKYLOW = { on: (() => { try { return localStorage.getItem('jax.skylow') !== '0'; } catch (e) { return true; } })() };
 new THREE.TextureLoader().load(SKY.file, t => {
   if (SKYLOW.on && t.image && t.image.width > 1400) { try { const im = t.image, c = document.createElement('canvas'), k = MEMSAFE.cap && PHLOW.sky ? 1024 / im.width : .5; c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); t.image = c; t.needsUpdate = true; } catch (e) {} }
