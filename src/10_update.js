@@ -782,7 +782,7 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
 /* (1736) the LOADER BUDGET in LOW: after COMPILE SCENE, programs over LDB.progs or GPU textures over LDB.texMB go to the black box's events ('OVER BUDGET ...'), so
    a death record says it */
 const LDB = { progs: 250, texMB: 80 };
-function ldBudget(step) { try { if (!MEMSAFE.low) return; const p = renderer.info.programs.length, t = Math.round(JAX.mem ? JAX.mem(1).mb : 0); if (p > LDB.progs || t > LDB.texMB) { const m = 'OVER BUDGET ' + step + ': progs ' + p + '/' + LDB.progs + ' tex ' + t + '/' + LDB.texMB + ' MB'; console.warn('[budget]', m); if (typeof bbEv === 'function') bbEv(m); } } catch (e) {} }
+function ldBudget(step) { try { if (!MEMSAFE.low) return; const p = renderer.info.programs.length, t = Math.round(JAX.mem ? JAX.mem(1).mb : 0); if (p > LDB.progs || t > LDB.texMB) { const m = 'OVER BUDGET ' + step + ': progs ' + p + '/' + LDB.progs + ' tex ' + t + '/' + LDB.texMB + ' MB'; console.warn('[budget]', m); if (typeof bbEv === 'function') bbEv(m); if (typeof BB !== 'undefined') BB.ovb = m; } } catch (e) {} }
 async function wuCompile(sc, safe) { if (renderer.extensions.has('KHR_parallel_shader_compile')) { const ex = sc === scene ? placeDetach() : []; let pr; try { pr = safe(sc); } finally { placeAttach(ex); } return pr; } const skip = new Set(sc === scene ? placeEx() : []), kids = [...sc.children].filter(o => !skip.has(o)), p0 = renderer.info.programs.length;
   await wuEach(kids, o => wuPathCompile(o, sc)); WARMUP.extra += renderer.info.programs.length - p0; }
 /* (1077, his online: "the first time an AI enemy shoots her, it freezes") a HERO WARMED FOR PLAY: online, a host's bots and every player are drawn as PUPPETS
