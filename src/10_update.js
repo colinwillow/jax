@@ -752,7 +752,7 @@ const PLACEW = { on: (() => { try { return localStorage.getItem('jax.placew') !=
 /* (1635) (a) LOW WARM = THE RESTORE POLICY (LOW only, default OFF, for his A/B): the loader uploads + compiles only what is near / in view (07 rstlNear: her
    root included) + the pools, no warm render; once it ends the capped background compile (07 RSTB, nearest first, 170) takes the rest. Less GPU memory;
    a first new enemy / gun can compile in play. Perf PERFORMANCE: LOW WARM (jax.lowwarm). */
-const LOWWARM = { on: (() => { try { return localStorage.getItem('jax.lowwarm') === '1'; } catch (e) { return false; } })() }; LOWWARM.act = () => LOWWARM.on && MEMSAFE.low && !selecting;
+const LOWWARM = { on: (() => { try { return localStorage.getItem('jax.lowwarm') === '1'; } catch (e) { return false; } })() }; LOWWARM.act = () => (LOWWARM.on || SAFEBOOT.on) && MEMSAFE.low && !selecting; /* (1736, his safe-mode death in COMPILE SCENE at 470 programs) SAFE BOOT (after a crash) loads near-only too: measured peak 584 -> 414 */
 setTimeout(() => { if (window.JAX) window.JAX.LOWWARM = LOWWARM; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'LOW WARM: ' + (LOWWARM.on ? 'NEAR ONLY (LOW: the loader warms what is near + in view; the rest in the background up to the cap)' : 'FULL (the whole game, as before)') + ' -- next load'; lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); LOWWARM.on = !LOWWARM.on; lb(); try { localStorage.setItem('jax.lowwarm', LOWWARM.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
 function placeEx() { if (LOWWARM.act()) { const near = new Set(rstlNear()); return scene.children.filter(o => !near.has(o) && o !== GFROOT && !o.isLight && !o.isCamera && !o.isInstancedMesh && !o.isPoints); }
@@ -779,6 +779,10 @@ const WUPATH = { look: (() => { try { return localStorage.getItem('jax.wupath') 
 function wuPathCompile(o, sc) { if (WUPATH.look && KL.on) { if (!WARMUP.rt) WARMUP.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }); const pv = renderer.getRenderTarget(); renderer.setRenderTarget(WARMUP.rt); try { return renderer.compile(o, camera, sc); } finally { renderer.setRenderTarget(pv); } } return renderer.compile(o, camera, sc); }
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'LOADER COMPILE PATH: ' + (WUPATH.look ? 'LOOK ONLY (the path play draws with)' : 'BOTH (canvas + look: the old double set)') + ' -- next load'; lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); WUPATH.look = !WUPATH.look; lb(); try { localStorage.setItem('jax.wupath', WUPATH.look ? 'look' : 'both'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
+/* (1736) the LOADER BUDGET in LOW: after COMPILE SCENE, programs over LDB.progs or GPU textures over LDB.texMB go to the black box's events ('OVER BUDGET ...'), so
+   a death record says it */
+const LDB = { progs: 250, texMB: 80 };
+function ldBudget(step) { try { if (!MEMSAFE.low) return; const p = renderer.info.programs.length, t = Math.round(JAX.mem ? JAX.mem(1).mb : 0); if (p > LDB.progs || t > LDB.texMB) { const m = 'OVER BUDGET ' + step + ': progs ' + p + '/' + LDB.progs + ' tex ' + t + '/' + LDB.texMB + ' MB'; console.warn('[budget]', m); if (typeof bbEv === 'function') bbEv(m); } } catch (e) {} }
 async function wuCompile(sc, safe) { if (renderer.extensions.has('KHR_parallel_shader_compile')) { const ex = sc === scene ? placeDetach() : []; let pr; try { pr = safe(sc); } finally { placeAttach(ex); } return pr; } const skip = new Set(sc === scene ? placeEx() : []), kids = [...sc.children].filter(o => !skip.has(o)), p0 = renderer.info.programs.length;
   await wuEach(kids, o => wuPathCompile(o, sc)); WARMUP.extra += renderer.info.programs.length - p0; }
 /* (1077, his online: "the first time an AI enemy shoots her, it freezes") a HERO WARMED FOR PLAY: online, a host's bots and every player are drawn as PUPPETS
@@ -917,7 +921,7 @@ function playLoad() { if (PLOAD.on) { try { ldlog('PLAY LOADER asked again while
       const compileSafe = async (sc) => { let set; try { set = wuPathCompile(sc, sc); } catch (e) { console.warn('[pload] compile', e); return; }
         const P = renderer.properties, t0 = performance.now();
         while (set.size && performance.now() - t0 < 6000) { await wait(10); for (const m of set) { let pr = null; try { pr = P.get(m).currentProgram; } catch (e) {} if (!pr || !pr.isReady || pr.isReady()) set.delete(m); } } };
-      if (WU) { WARMUP.noDraw = true; try { await wuTextures(); setP(.45); bbStep('compile scene'); await wuCompile(scene, compileSafe); setP(.6); bbStep('compile stage'); if (!(LOADLEAN.on && MEMSAFE.low)) await wuCompile(stage, compileSafe); } finally { WARMUP.noDraw = false; } }
+      if (WU) { WARMUP.noDraw = true; try { await wuTextures(); setP(.45); bbStep('compile scene'); await wuCompile(scene, compileSafe); setP(.6); bbStep('compile stage'); ldBudget('compile scene'); if (!(LOADLEAN.on && MEMSAFE.low)) await wuCompile(stage, compileSafe); } finally { WARMUP.noDraw = false; } }
       else { await compileSafe(scene); setP(.6); await compileSafe(stage); }
       for (const [o, p] of offL) p.add(o);
       for (const o of culled.splice(0)) o.frustumCulled = true; for (const o of shown.splice(0)) o.visible = false;
