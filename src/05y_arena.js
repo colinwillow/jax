@@ -62,7 +62,13 @@ const ARNU = { uFl: { value: 0 }, uFdA: { value: new THREE.Vector3() }, uFdB: { 
 var ARNCEIL = { on: (() => { try { return localStorage.getItem('jax.arnceil') !== '0'; } catch (e) { return true; } })(), minV: 9 };   /* (1647) ARENA CEILING (perf, reload): the top curve + the ceiling, ridable above minV m/s */
 /* (1695, his: "parts of the walls are like a mesh, you can see through it, with cool stuff far off in the background") ARENA LOOK: STADIUM (default) / PLAIN
    (perf LOOK, jax.arnlook, a reload). y0 = where the lattice band starts up the walls */
-var ARNSTAD = { on: (() => { try { return localStorage.getItem('jax.arnlook') !== 'PLAIN'; } catch (e) { return true; } })(), y0: 11, uT: { value: 0 }, draws: 0, tris: 0 };
+var ARNSTAD = { on: (() => { try { return localStorage.getItem('jax.arnlook') !== 'PLAIN'; } catch (e) { return true; } })(), y0: 11, uT: { value: 0 }, draws: 0, tris: 0,
+  /* (1742, Colin: "more like Rocket League ... much more of the walls see-through; only the ramp, the little edge / vert part opaque; the ceiling as well; the rest
+     just that lattice, hexagonal") ARENA WALLS: GLASS (default) -- opaque only the ramp + a LIP (lip m up the sheer wall, a glowing rim line on it) and a narrow
+     band where the wall turns into the ceiling (band m, its own rim); everything else (the upper walls, the top curve, the whole ceiling) a thin HEX lattice of
+     faint cyan / white light, the glass skin behind it, the stadium beyond. LOOK ONLY: the collision is untouched. SOLID = the 1695 frame (y0 11, solid top). */
+  glass: (() => { try { return localStorage.getItem('jax.arnwalls') !== 'SOLID'; } catch (e) { return true; } })(), lip: 1.8, band: 1.6, hex: 2.4 };
+if (ARNSTAD.on && ARNSTAD.glass) ARNSTAD.y0 = ARN.rc + ARNSTAD.lip;
 const ARNFADE = { on: (() => { try { return localStorage.getItem('jax.arnfade') !== '0'; } catch (e) { return true; } })(), r: 2.4 };
 function arnFadeInject(sh) { sh.uniforms.uFdY = ARNU.uFdY; sh.uniforms.uFdA = ARNU.uFdA; sh.uniforms.uFdB = ARNU.uFdB; sh.uniforms.uFdOn = ARNU.uFdOn; sh.uniforms.uFdR = ARNU.uFdR; sh.uniforms.uFdL = ARNU.uFdL;
   sh.vertexShader = 'varying vec3 vFdW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  { vec4 fw = vec4(transformed, 1.);\n#ifdef USE_INSTANCING\n  fw = instanceMatrix * fw;\n#endif\n  vFdW = (modelMatrix * fw).xyz; }');
@@ -75,7 +81,16 @@ function arnPatch(m) { m.onBeforeCompile = sh => { sh.uniforms.uFl = ARNU.uFl; a
 function arnBowlPatch(m, arc) { m.onBeforeCompile = sh => { sh.uniforms.uFl = ARNU.uFl; arnFadeInject(sh);
     sh.vertexShader = 'attribute vec2 aU;\nvarying vec2 vU;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vU = aU;');
     sh.fragmentShader = 'uniform float uFl;\nvarying vec2 vU;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-      ${ARNSTAD.on ? `{ /* (1695) STADIUM LATTICE: the upper wall band + the ceiling are a see-through frame (2.5 m bays, an X brace in each), the stadium beyond shows through */
+      float arnLatE = 0., arnRimE = 0.;
+      ${ARNSTAD.on && ARNSTAD.glass ? `{ /* GLASS: a hex lattice above the lip + above the top band, rim lines at both */
+        float yA = ${ARNSTAD.y0.toFixed(2)}, yB = ${(ARN.H - ARN.rc).toFixed(2)}, yC = ${(ARN.H - ARN.rc + ARNSTAD.band).toFixed(2)};
+        arnRimE = (1. - smoothstep(.05, .11, abs(vFdW.y - yA))) + (1. - smoothstep(.05, .11, abs(vFdW.y - yC))) * .8 + (1. - smoothstep(.03, .07, abs(vFdW.y - yB))) * .35;
+        bool lz = (vFdW.y > yA && vFdW.y < yB) || vFdW.y > yC;
+        if (lz && arnRimE < .35) { vec2 p = vU / ${ARNSTAD.hex.toFixed(2)}; vec2 rr = vec2(1., 1.7320508), hh = rr * .5; vec2 a = mod(p, rr) - hh, b = mod(p - hh, rr) - hh; vec2 g = dot(a, a) < dot(b, b) ? a : b;
+          float e = max(abs(g.x) * .5 + abs(g.y) * .8660254, abs(g.x)), w = min(fwidth(e) * 1.1, .05) + .012; float ln = 1. - smoothstep(.0, w, .5 - e);   /* the cell edge at e = .5 */
+          if (ln < .5) discard; diffuseColor.rgb = vec3(.72, .88, 1.); arnLatE = .5; }
+        else if (lz) diffuseColor.rgb = vec3(.8, .95, 1.); }` : ''}
+      ${ARNSTAD.on && !ARNSTAD.glass ? `{ /* (1695) STADIUM LATTICE: the upper wall band + the ceiling are a see-through frame (2.5 m bays, an X brace in each), the stadium beyond shows through */
         bool lz = (vFdW.y > ${ARNSTAD.y0.toFixed(1)} && vFdW.y < ${(ARN.H - ARN.rc).toFixed(1)}) || vFdW.y > ${(ARN.H - .1).toFixed(2)};
         if (lz) { vec2 f = fract(vU / 2.5); float bw = .05, fr = 1. - step(bw, f.x) * step(f.x, 1. - bw) * step(bw, f.y) * step(f.y, 1. - bw), br = step(abs(f.x - f.y), .028) + step(abs(f.x + f.y - 1.), .028);
           if (fr + br < .5) discard; diffuseColor.rgb = vec3(.15, .14, .19) * (1. + fr * .4); } }` : ''}
@@ -86,8 +101,8 @@ function arnBowlPatch(m, arc) { m.onBeforeCompile = sh => { sh.uniforms.uFl = AR
         diffuseColor.rgb *= (.9 + h * .2) * (1. - seam * .62) * (1. + lip * .35);
         float cope = smoothstep(ar - .55, ar - .45, vU.y) * (1. - smoothstep(ar + .05, ar + .15, vU.y)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.62, .4, .24), cope * .85);
         float kick = 1. - smoothstep(.0, .06, abs(vU.y - .5) - .12); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.06, .055, .075), kick * .8); }`)
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n  totalEmissiveRadiance += diffuseColor.rgb * uFl * vec3(.62, .6, .78);'); };
-  m.customProgramCacheKey = () => 'arena-bowl' + (ARNSTAD.on ? 'L' : ''); return m; }
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n  totalEmissiveRadiance += diffuseColor.rgb * uFl * vec3(.62, .6, .78) + vec3(.45, .85, 1.) * arnLatE + vec3(.75, 1., 1.1) * min(arnRimE, 1.) * 2.4;'); };
+  m.customProgramCacheKey = () => 'arena-bowl' + (ARNSTAD.on ? (ARNSTAD.glass ? 'G' : 'L') : ''); return m; }
 const _bArM = new THREE.Matrix4(), _bArQ = new THREE.Quaternion(), _bArE = new THREE.Euler(), _bArP = new THREE.Vector3(), _bArS = new THREE.Vector3(), _bArC = new THREE.Color();
 function arnInst(geo, mat, L) { const m = new THREE.InstancedMesh(geo, mat, L.length);
   L.forEach(([x, y, z, rx, ry, rz, sx, sy, sz, col], i) => { _bArE.set(rx, ry, rz); m.setMatrixAt(i, _bArM.compose(_bArP.set(x, y, z), _bArQ.setFromEuler(_bArE), _bArS.set(sx, sy, sz))); m.setColorAt(i, _bArC.setHex(col)); });
@@ -779,7 +794,7 @@ function arnStadium(G) { const c = ARN.c, ax = ARN.ax, az = ARN.az, r = ARN.rc, 
     m.renderOrder = 5; add(m, 10); }
   // TIERS: stepped dark blocks rising behind the lattice on all four sides (the panels' own geometry + material program)
   const tiers = [], seats = [];
-  for (let i = 0; i < 8; i++) { const y = y0 - 1 + i * 2.1, d = T + 4 + i * 2.5, h = 1.1, col = i % 2 ? 0x2d2a37 : 0x25232e;
+  for (let i = 0; i < 8; i++) { const y = y0 - 1 + i * 2.1, d = T + 4 + i * 2.5, h = 1.1, col = ARNSTAD.glass ? (i % 2 ? 0x55506e : 0x47435c) : i % 2 ? 0x2d2a37 : 0x25232e;
     for (const s of [-1, 1]) { tiers.push([c.x, y, c.z + s * (az + d), 0, 0, 0, 2 * (ax + d), h, 2.4, col]); tiers.push([c.x + s * (ax + ARN.gd * 0 + d), y, c.z, 0, 0, 0, 2.4, h, 2 * (az + d), col]);
       for (let x = -ax - d + 1; x < ax + d - 1; x += .95) seats.push([c.x + x, y + h / 2, c.z + s * (az + d) - s * .3, s, i]);   /* the long sides */
       for (let z = -az - d + 1; z < az + d - 1; z += .95) seats.push([c.x + s * (ax + d) - s * .3, y + h / 2, c.z + z, s * 2, i]); } }   /* the ends */
@@ -847,5 +862,7 @@ function arnStadium(G) { const c = ARN.c, ax = ARN.ax, az = ARN.az, r = ARN.rc, 
       fragmentShader: 'uniform float uT; varying float vX, vO; void main() { vec3 c = vec3(.06, .055, .09); if (vX > 1.6) c = vec3(.4, 1.3, 1.6); if (vX < -1.6) c = vec3(1.6, .3, .9) * (.6 + .4 * step(.5, fract(uT * 1.5 + vO))); gl_FragColor = vec4(c, 1.); }' }), n);
     const ao = new Float32Array(n * 4); for (let i = 0; i < n; i++) ao.set([i / n * 6.283 + Math.random() * .4, 110 + (i % 4) * 30 + Math.random() * 20, 38 + (i % 5) * 9, (i % 2 ? 1 : -1) * (.03 + Math.random() * .03)], i * 4);
     hull.setAttribute('aO', new THREE.InstancedBufferAttribute(ao, 4)); add(im, hull.attributes.position.count / 3 * n); } }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const w = document.createElement('button'); w.textContent = 'ARENA WALLS: ' + (ARNSTAD.glass ? 'GLASS (ramp + lip opaque, hex lattice above, reload)' : 'SOLID (the 1695 walls, reload)');
+  w.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ARNSTAD.glass = !ARNSTAD.glass; try { localStorage.setItem('jax.arnwalls', ARNSTAD.glass ? 'GLASS' : 'SOLID'); } catch (er) {} w.textContent = 'ARENA WALLS: ' + (ARNSTAD.glass ? 'GLASS -- reload' : 'SOLID -- reload'); }); perfRow('LOOK', w); }, 0);
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'); b.textContent = 'ARENA LOOK: ' + (ARNSTAD.on ? 'STADIUM (lattice + crowd + backdrop)' : 'PLAIN') + ' -- next load';
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ARNSTAD.on = !ARNSTAD.on; try { localStorage.setItem('jax.arnlook', ARNSTAD.on ? 'STADIUM' : 'PLAIN'); } catch (er) {} b.textContent = 'ARENA LOOK: ' + (ARNSTAD.on ? 'STADIUM' : 'PLAIN') + ' -- next load'; }); perfRow('LOOK', b); }, 0);
