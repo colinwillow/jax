@@ -32,6 +32,11 @@
       "her companions fly beside her: medium"
     ],
     [
+      "^models/props/ball(_1k)?(\\.k2)?\\.glb$",
+      0,
+      "(1801) Colin's textured arena ball: his original kept as uploaded; ball_1k is the 1024 play copy (512 was soft up close)"
+    ],
+    [
       "^models/(powerups|props)/",
       512,
       "small props / pickups"
