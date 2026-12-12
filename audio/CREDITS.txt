@@ -98,3 +98,7 @@ FULL-CHARGE CLINK, build 1059 (audio/fc_clink.mp3): synthesised offline by tools
 - VO POLISH (audio/vop/*.mp3): the same voice files mastered offline by tools/vo_polish.py (compression, presence lift, de-ess, short room, normalise).
 - audio/vo_audition/cyan_astro_1..6.mp3: ElevenLabs Voice Design previews (eleven_ttv_v3, designed voices, no real voice cloned), CYAN casting round 3 ("female Astro Boy" direction); VO POLISH applied.
 - audio/vo_audition/cyan_quip_1..13.mp3: ElevenLabs eleven_v3 TTS in the designed voice "CYANIDE - CYAN astro (designed)", CYAN quip auditions (Colin: "funnier"); VO POLISH applied.
+
+Goal boom, build 1805 (audio/goal_boom.mp3 / .jxa: built by tools/sfx_goal.py from real recordings, all CC0)
+- "Dull explosion" (explosion_dull.flac), CC0: https://opengameart.org/content/dull-explosion
+- Kenney "Sci-Fi Sounds" (lowFrequency_explosion_000, explosionCrunch_002 / _004), CC0: https://opengameart.org/content/sci-fi-sounds

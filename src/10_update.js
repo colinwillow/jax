@@ -1586,6 +1586,9 @@ function enemyHide() { for (const G of golems) if (G.m && G.m.visible) G.m.visib
   b.textContent = 'VO AUDITION: TAP'; back.textContent = 'VO AUDITION <';
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); go(1); }); back.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); go(-1); });
   perfRow('AUDIO', b); perfRow('AUDIO', back); }
+// GOAL SOUND (1805, 06 GOALSND): the arena goal. BOOM = a reversed-explosion build + a real CC0 explosion boom; OLD = the synth stinger. A tap previews it.
+{ const b = document.createElement('button'), lb = () => b.textContent = 'GOAL SOUND: ' + (GOALSND.boom ? 'BOOM (build-up + real explosion)' : 'OLD'); lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); GOALSND.boom = !GOALSND.boom; try { localStorage.setItem('jax.goalsnd', GOALSND.boom ? 'BOOM' : 'OLD'); } catch (er) {} lb(); audio(); if (GOALSND.boom) sfxGoalBoom(); }); perfRow('AUDIO', b); }
 // HUB GREETING (1783, 06 HUBG): in the Construct hub the announcer's welcome ("Home is where the havoc is.", per-hero table) instead of READY... GO. A tap previews it.
 { const b = document.createElement('button'), lb = () => b.textContent = 'HUB GREETING: ' + (HUBG.on ? 'ON' : 'OFF (READY... GO)'); lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HUBG.on = !HUBG.on; try { localStorage.setItem('jax.hubg', HUBG.on ? '1' : '0'); } catch (er) {} lb(); audio(); if (HUBG.on) { voLoad('ann'); setTimeout(() => voOne(HUBG.map.default[0], .95), 300); setTimeout(() => voOne(HUBG.map.default[1], .95), 3300); } }); perfRow('AUDIO', b); }

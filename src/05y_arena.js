@@ -393,7 +393,7 @@ function arnGoal(side, g) { if (ARN.goalT > 0) return; g = g || ARN.GOALS.find(r
   if (typeof gsGoal === 'function' && gsGoal(side, g, at)) { if (ARN.ball) ARN.ball.visible = false; ARN.vel.set(0, 0, 0); return; }   /* (1763) the GOAL SEQUENCE (05yg) owns the beat */
   try { (ARN.CEL[ARN.cel] || ARN.CEL.nova)(at, side); } catch (e) { console.warn('arena celebration', e); }
   if (ARN.ball) ARN.ball.visible = false; ARN.vel.set(0, 0, 0); shake = Math.max(shake, .4); HST.t = Math.max(HST.t, .08);
-  try { sfxSet('powerup', .6, .9, 1); sfxSet('crash', .45, .8, .9); } catch (e) {} }
+  try { if (!(typeof sfxGoalBoom === 'function' && sfxGoalBoom())) { sfxSet('powerup', .6, .9, 1); sfxSet('crash', .45, .8, .9); } } catch (e) {} } /* (1805) GOAL SOUND: BOOM (06) */
 /* (Colin, Dec 11: "the half-sphere domes sit lifted off the ground") every burst is set ON the floor under it (the dome's base = its point - .2 along up): flat
    side down on the goal floor / the pitch. A ring goal (in the air) keeps its height. */
 function arnGround(p) { const f = arnFloor(p.x, p.z, p.y); p.y = (f === null ? 0 : f) + .2; return p; }
