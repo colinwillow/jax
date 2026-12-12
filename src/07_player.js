@@ -512,6 +512,28 @@ function danceHeadLevel(rec, c, k) { const sc = rec.scene; let head = null, neck
   th.values.set(H); tn.values.set(N); }
 function danceAttach(rec) { danceSrc().then(D => { if (!D || !rec.restLocal || rec.act.dance) return; danceActBuild(rec, D, 'dance', true); }); }
 /* the same retarget + arm / hand / ground passes for any dance, as act[name] (lo / up halves); main: the title dance's own rec.danceRaw */
+/* (Colin on 1769, CYAN on the select screen: 'there's a part of the dance where she puts her arm from in front of her body to the back of her hip ... the gun goes through
+   her body ... rotating that arm up so the gun arm is holding the gun up in the air for the dance might prevent that') SELECT GUN ARM: UP. Baked into the select dance
+   (groove act: groove or dance_01): at every key the gun arm is re-aimed in her CHEST's frame (spine2, so it rides the dance's torso sway): the upper arm up + out +
+   a little forward (GUNUP.arm), the forearm up from a bent elbow (GUNUP.fore), the hand turned so the barrel points up (GUNUP.bar) -- 'gun in the air'; the rest of her
+   body keeps the clip. The baked gun clear (DGUN) still checks it after. Perf SELECT GUN ARM: UP (default) / CLIP (jax.gunup). */
+const GUNUP = { on: (() => { try { return localStorage.getItem('jax.gunup') !== 'CLIP'; } catch (e) { return true; } })(), arm: [.62, .55, .3], fore: [-.12, .97, .18], bar: [.12, .96, .22] };
+function danceGunUp(rec, c) { const sc = rec.scene, side = (typeof TGA !== 'undefined' && TGA.side) || 'Right', sd = side === 'Right' ? -1 : 1, find = re => { let r = null; sc.traverse(o => { if (!r && o.isBone && re.test(o.name)) r = o; }); return r; };
+  const arm = find(new RegExp(side + 'Arm$')), fore = find(new RegExp(side + 'ForeArm$')), hand = find(new RegExp(side + 'Hand$')), chest = find(/Spine2$/) || find(/Spine1$/); if (!arm || !fore || !hand || !chest || !rec.restMQ) return;
+  const tA = c.tracks.find(t => t.name === arm.name + '.quaternion'), tF = c.tracks.find(t => t.name === fore.name + '.quaternion'), tH = c.tracks.find(t => t.name === hand.name + '.quaternion'); if (!tA || !tF || !tH || tA.times.length !== tF.times.length || tA.times.length !== tH.times.length) return;
+  const restC = rec.restMQ.get(chest.name); if (!restC) return;
+  /* the barrel in the hand's own frame (the gun as seated now; else the hand's +Y) */
+  let barL = null; try { if (typeof gripBarrel === 'function' && model === sc) { const v = gripBarrel(side, new THREE.Vector3()); if (v && v.lengthSq() > 1e-6) { hand.updateMatrixWorld(true); barL = v.normalize().applyQuaternion(hand.getWorldQuaternion(new THREE.Quaternion()).invert()); } } } catch (e) {}
+  const keep = rec.restLocal.map(([b]) => [b.quaternion.clone(), b.position.clone()]), mx = new THREE.AnimationMixer(sc), a = mx.clipAction(c); a.play();
+  const mq = new THREE.Quaternion(), cq = new THREE.Quaternion(), dq = new THREE.Quaternion(), w = new THREE.Quaternion(), pw = new THREE.Quaternion(), A = new THREE.Vector3(), B = new THREE.Vector3(), D = new THREE.Vector3();
+  const dir = v => D.set(sd * v[0], v[1], v[2]).normalize().applyQuaternion(dq).clone();   /* model space at rest -> her chest now -> world */
+  const aim = (b, child, to) => { b.getWorldPosition(A); child.getWorldPosition(B); const cur = B.sub(A).normalize(); b.getWorldQuaternion(w); b.parent.getWorldQuaternion(pw); b.quaternion.copy(pw.invert().multiply(new THREE.Quaternion().setFromUnitVectors(cur, to).multiply(w))); b.updateMatrixWorld(true); };
+  let n = 0; try { const T = tA.times; for (let i = 0; i < T.length; i++) { mx.setTime(T[i]); sc.updateMatrixWorld(true); sc.getWorldQuaternion(mq); const cm = mq.clone().invert().multiply(chest.getWorldQuaternion(cq)); dq.copy(mq).multiply(cm).multiply(restC.clone().invert());
+      aim(arm, fore, dir(GUNUP.arm)); aim(fore, hand, dir(GUNUP.fore));
+      if (barL) { hand.getWorldQuaternion(w); const bw = barL.clone().applyQuaternion(w), to = dir(GUNUP.bar); hand.parent.getWorldQuaternion(pw); hand.quaternion.copy(pw.invert().multiply(new THREE.Quaternion().setFromUnitVectors(bw, to).multiply(w))); hand.updateMatrixWorld(true); }
+      arm.quaternion.toArray(tA.values, i * 4); fore.quaternion.toArray(tF.values, i * 4); hand.quaternion.toArray(tH.values, i * 4); n++; } }
+  finally { a.stop(); mx.uncacheRoot(sc); rec.restLocal.forEach(([b], i) => { b.quaternion.copy(keep[i][0]); b.position.copy(keep[i][1]); }); sc.updateMatrixWorld(true); }
+  rec.gunUp = { keys: n, barrel: !!barL }; }
 /* (Colin, Dec 12: "at one moment her RIGHT (gun) arm passes into her body") DANCE GUN CLEAR, BAKED: at every key of the select dance (every 2nd, then filled)
    her gun arm's forearm + hand skin and the gun's mesh (seated in that hand as it is drawn) are measured against her own body skin (hips / spine / legs / skirt:
    the nearest vertex's skinned normal -- negative = inside); where it comes within DGUN.margin the upper arm turns OUT (about the shoulder's rest forward, as
@@ -554,14 +576,16 @@ function danceGunBake(rec, c) { const sc = rec.scene, side = (typeof TGA !== 'un
       const smooth = src => { let d1 = new Float32Array(nK); for (let i = 0; i < nK; i++) { let m = 0; for (let k = -h; k <= h; k++) m = Math.max(m, src[w(i + k, nK)]); d1[i] = m; }
         for (let pass = 0; pass < 2; pass++) { const d2 = new Float32Array(nK); for (let i = 0; i < nK; i++) { let sm = 0; for (let k = -bl; k <= bl; k++) sm += d1[w(i + k, nK)]; d2[i] = sm / (2 * bl + 1); } d1 = d2; } return d1; };
       const dA = smooth(deg), dF = smooth(degF); for (let i = 0; i < nK; i++) { q.fromArray(V, i * 4); r.setFromAxisAngle(ax, sg * dA[i] * Math.PI / 180); rF.setFromAxisAngle(axF, -dF[i] * Math.PI / 180); q.premultiply(r).premultiply(rF).normalize().toArray(V, i * 4); deg[i] = dA[i]; degF[i] = dF[i]; } }
-    const worstT = []; for (const [i, C] of S) { mx.setTime(T[i]); sc.updateMatrixWorld(true); arm.quaternion.fromArray(V, i * 4); arm.updateMatrixWorld(true); const cc = clr(C); if (cc < after) after = cc; if (cc < .005) worstT.push(+T[i].toFixed(2)); } rec.gunClrFail = worstT.slice(0, 12); }
+    const worstT = [], head = find(/Head$/); let headMin = 1e9; for (const [i, C] of S) { mx.setTime(T[i]); sc.updateMatrixWorld(true); arm.quaternion.fromArray(V, i * 4); arm.updateMatrixWorld(true); const cc = clr(C); if (cc < after) after = cc; if (cc < .005) worstT.push(+T[i].toFixed(2));
+      if (head && gunL) { const hp = head.getWorldPosition(new THREE.Vector3()).addScaledVector(new THREE.Vector3(0, 1, 0), .08), G = M2.multiplyMatrices(hand.matrixWorld, gunRel); for (const p of gunL) headMin = Math.min(headMin, p.clone().applyMatrix4(G).distanceTo(hp) - .13); } } rec.gunClrFail = worstT.slice(0, 12); rec.gunHead = headMin < 1e8 ? +(headMin * 100).toFixed(1) : null; }   /* the head: a .13 m ball 8 cm over the head bone */
   finally { act.stop(); mx.uncacheRoot(sc); back(); }
-  rec.gunClr = { side, gun: !!gunL, before: +(before * 100).toFixed(1), after: +(after * 100).toFixed(1), maxDeg: +Math.max(...deg).toFixed(1), maxFwd: +Math.max(...degF).toFixed(1), radii: R ? R.map(x => +(x * 100).toFixed(1)) : null }; }
+  rec.gunClr = { side, gun: !!gunL, head: rec.gunHead, before: +(before * 100).toFixed(1), after: +(after * 100).toFixed(1), maxDeg: +Math.max(...deg).toFixed(1), maxFwd: +Math.max(...degF).toFixed(1), radii: R ? R.map(x => +(x * 100).toFixed(1)) : null }; }
 function danceActBuild(rec, D, name, main) {
   const keep = rec.restLocal.map(([b]) => [b.quaternion.clone(), b.position.clone()]); for (const [b, q, p] of rec.restLocal) { b.quaternion.copy(q); b.position.copy(p); } // her REST for the retarget's rest map
   let c; try { c = retargetClips(D.rig, [D.clip], rec.scene, { lean: rec.def.leanFix || 0 })[0]; } finally { rec.restLocal.forEach(([b], i) => { b.quaternion.copy(keep[i][0]); b.position.copy(keep[i][1]); }); rec.scene.updateMatrixWorld(true); }
   c.tracks = c.tracks.filter(t => !!rec.scene.getObjectByName(t.name.slice(0, t.name.lastIndexOf('.'))));
   if (main) rec.danceRaw = c.clone(); if (name === 'groove' && D.clip.name !== DANCE.name) danceCalm(c, DAMT.k); if (D.headUp != null && DHEAD.on) danceHeadLevel(rec, c, D.headUp); /* (HAVOC) HEAD LEVEL: the take's upward head pitch scaled */ /* CALM DANCES: the select dance's swing scaled about its mean pose */ { const ex = (D.armOut || 0), da = rec.def.danceArm || [0, 0], deg = [da[0] + ex, da[1] + ex]; if (deg[0] || deg[1]) danceArms(rec, c, deg); } /* (MORE DANCES) + the take's own arm-out (DANCES[k].armOut: its hands ride closer to the hips than dance_01's; measured against each hero's own select IDLE, which already reads -2..-8 cm on the hip-gear heroes) */ if (rec.def.danceRelax !== false) danceRelax(rec, c, rec.def.danceRelax || ['Left']); /* (BUNNY; 1345: every hero) the free hand: relaxed fingers + a calm wrist */
+  if (name === 'groove' && GUNUP.on) try { danceGunUp(rec, c); } catch (e) { console.warn('dance gun up', e); } /* (Colin on 1769: the gun arm held UP for the select dances) */
   if (name === 'groove' && DGUN.on) try { danceGunBake(rec, c); } catch (e) { console.warn('dance gun bake', e); } /* (Colin, Dec 12: HAVOC's gun arm into her body) */
   danceGround(rec, c);
   const half = (keepLo, tag) => { const h = c.clone(); h.name = c.name + '#' + name + tag; h.tracks = h.tracks.filter(t => keepLo(LOWER.test(t.name))); return h; };

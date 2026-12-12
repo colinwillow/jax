@@ -146,6 +146,8 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
   const rebuild = () => { for (const id in RECS) if (RECS[id].danceKey) RECS[id].danceKey.groove = null; };
   const bP = document.createElement('button'), lP = () => bP.textContent = 'SELECT DANCE POOL: ' + (SELDANCE.pool === 'TWO' ? 'TWO (HAVOC\'s groove / the original, alternating)' : 'ALL (the per-hero variety)'); lP();
   bP.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SELDANCE.pool = SELDANCE.pool === 'TWO' ? 'ALL' : 'TWO'; try { localStorage.setItem('jax.seldpool', SELDANCE.pool); } catch (er) {} lP(); }); perfRow('PLAYER & MOVES', bP);
+  const bU = document.createElement('button'), lU = () => bU.textContent = 'SELECT GUN ARM: ' + (GUNUP.on ? 'UP (the gun held up for the dance)' : 'CLIP (the dance\'s own arm)'); lU();
+  bU.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); GUNUP.on = !GUNUP.on; try { localStorage.setItem('jax.gunup', GUNUP.on ? 'UP' : 'CLIP'); } catch (er) {} rebuild(); lU(); }); perfRow('PLAYER & MOVES', bU);
   const bG = document.createElement('button'), lG = () => bG.textContent = 'SELECT DANCE GUN CLEAR: ' + (DGUN.on ? 'ON (baked: the gun arm eases out where it would pass into her)' : 'OFF'); lG();
   bG.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); DGUN.on = !DGUN.on; try { localStorage.setItem('jax.dgun3', DGUN.on ? '1' : '0'); } catch (er) {} rebuild(); lG(); }); perfRow('PLAYER & MOVES', bG);
   if (typeof perfStep === 'function') { perfStep('DANCE AMOUNT (select dances: swing about the take\'s mean)', () => DAMT.k, x => { DAMT.k = Math.round(x * 100) / 100; try { localStorage.setItem('jax.damt', String(DAMT.k)); } catch (e) {} for (const id in RECS) if (RECS[id].danceKey) RECS[id].danceKey.groove = null; }, .1, .2, 1, x => Math.round(x * 100) + ' %');
@@ -158,7 +160,7 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
   b6.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); DHEAD.on = !DHEAD.on; try { localStorage.setItem('jax.dhead', DHEAD.on ? '1' : '0'); } catch (er) {} for (const id in RECS) if (RECS[id].danceKey) RECS[id].danceKey.groove = null; l6(); }); perfRow('PLAYER & MOVES', b6);
   const b4 = document.createElement('button'), l4 = () => b4.textContent = 'DANCE GUN ARM: ' + (DARM.on ? 'DANCE (no hold while she dances; the gun rides in her hand)' : 'HOLD (the old raised hold over the dance)'); l4();
   b4.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); DARM.on = !DARM.on; try { localStorage.setItem('jax.darm', DARM.on ? 'DANCE' : 'HOLD'); } catch (er) {} l4(); }); perfRow('LOOK', b4);
-  if (window.JAX) Object.assign(window.JAX, { IDLED, SELDANCE, DANCES, DAMT, DSPD, DFEET, DARM, GCLR, DHEAD, DGUN, ensureDanceAct: (n, k) => ensureDanceAct(RECS[charId], n, k) }); }, 0);
+  if (window.JAX) Object.assign(window.JAX, { IDLED, SELDANCE, DANCES, DAMT, DSPD, DFEET, DARM, GCLR, DHEAD, DGUN, GUNUP, ensureDanceAct: (n, k) => ensureDanceAct(RECS[charId], n, k) }); }, 0);
 function jigCue(why) { if (!JIG.on || selecting) return; JIG.want = clock; JIG.why = why; }
 function jigThreat() { const P = player, r2 = JIG.safeR * JIG.safeR, near = p => p && (p.x - P.pos.x) ** 2 + (p.y - P.pos.y) ** 2 + (p.z - P.pos.z) ** 2 < r2;
   const lists = [typeof golems !== 'undefined' && golems, typeof robots !== 'undefined' && robots, typeof wasps !== 'undefined' && wasps];
