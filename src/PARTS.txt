@@ -46,6 +46,7 @@
 05x_puck
 05y_arena
 05z_blades
+05zs_skstreak
 05za_construct
 06_audio_input
 07_player
