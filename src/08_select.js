@@ -705,36 +705,36 @@ function dfeetRest() { const rc = RECS[charId]; if (!rc || !rc.restLocal || rc.s
 /* (Colin on 1647, HAVOC's groove: "at some point the pistol intersects her body") GUN CLEAR. Measured: with the hold off (DANCE ARM) the gun rides her
    hanging hand, and over her dance its mesh sat 0.1 - 1 cm from her skin on EVERY frame (thigh 46 %, hips + belly 41 %, her other forearm) -- in her, by eye.
    Every frame she dances on the title with the gun in hand: ~36 points of the gun's mesh against ~1400 of her own skin vertices (hips / spine / legs / skirt
-   / the other arm: everything but the gun arm + head), each with an outward normal from its bone's axis; a point closer than GCLR.gap (2.5 cm) along it is
+   / the other upper arm: not the gun arm, the other hand + forearm or the head), each with its skinned normal; a point closer than GCLR.gap (2.5 cm) along it is
    in. The gun arm then turns out from the shoulder, about the axis that moves the worst point along its normal, by the depth (3 passes), capped at
    GCLR.max deg; eased in FAST (GCLR.rise) and out slowly (GCLR.fall) so it never pops, and the gun is re-seated in the hand. Every hero, any dance.
    Perf PLAYER & MOVES: DANCE GUN CLEAR ON / OFF (jax.gclr). GCLR.dbg: depth before / after, deg. */
 const GCLR = { on: (() => { try { return localStorage.getItem('jax.gclr') !== '0'; } catch (e) { return true; } })(), gap: .025, max: 35, rise: 30, fall: 5, Q: new THREE.Quaternion(), B: {}, dbg: null };
-function gclrBody(side) { const key = charId + side, c = GCLR.B[key]; if (c && c.root === model) return c; const pts = [], other = side === 'Left' ? 'Right' : 'Left'; const gunArm = new RegExp(side + '(Arm|ForeArm|Hand)'), skip = /Head|Neck|HeadTop|weapon|Eye/i;
+function gclrBody(side) { const key = charId + side, c = GCLR.B[key]; if (c && c.root === model) return c; const pts = [], other = side === 'Left' ? 'Right' : 'Left'; const gunArm = new RegExp(side + '(Arm|ForeArm|Hand)|' + other + '(ForeArm|Hand)'), skip = /Head|Neck|HeadTop|weapon|Eye/i; /* the other hand + forearm too: a gun touching her other hand is not 'in her body', and chasing it threw the arm out */
   model.traverse(o => { if (!o.isSkinnedMesh || !o.visible || !o.geometry.attributes.skinIndex) return; const si = o.geometry.attributes.skinIndex, sw = o.geometry.attributes.skinWeight, n = o.geometry.attributes.position.count, st = Math.max(1, Math.floor(n / 5000));
     for (let i = 0; i < n; i += st) { let wb = 0, ib = 0; for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (w > wb) { wb = w; ib = si.getComponent(i, k); } } const b = o.skeleton.bones[ib]; if (!b || gunArm.test(b.name) || skip.test(b.name)) continue;
-      const ch = b.children.find(x => x.isBone); pts.push({ o, i, b, ch }); } });
+      if (!o.geometry.attributes.normal) continue; pts.push({ o, i, b, bi: ib }); } });
   const r = { root: model, pts: pts.length > 1400 ? pts.filter((_, i) => i % Math.ceil(pts.length / 1400) === 0) : pts }; return GCLR.B[key] = r; }
 const _gcl = { v: new THREE.Vector3(), a: new THREE.Vector3(), b: new THREE.Vector3(), n: new THREE.Vector3(), q: new THREE.Quaternion(), w: new THREE.Quaternion(), M: new THREE.Matrix4() };
 function gclrPts(g) { if (!g.userData.gcl) { const L = []; g.updateMatrixWorld(true); const inv = g.matrixWorld.clone().invert(); g.traverse(o => { if (o.isMesh && o.geometry && o.geometry.attributes.position) { const P = o.geometry.attributes.position, st = Math.max(1, Math.floor(P.count / 12)); for (let i = 0; i < P.count; i += st) L.push(new THREE.Vector3().fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld).applyMatrix4(inv)); } });
     g.userData.gcl = L.length > 36 ? L.filter((_, i) => i % Math.ceil(L.length / 36) === 0) : L; } return g.userData.gcl; }
-function gclrSkin(body) { const out = []; for (const p of body) { const v = p.o.getVertexPosition(p.i, new THREE.Vector3()).applyMatrix4(p.o.matrixWorld); p.b.getWorldPosition(_gcl.a);
-    if (p.ch) { p.ch.getWorldPosition(_gcl.b); const ab = _gcl.b.sub(_gcl.a), u = clamp(_gcl.n.subVectors(v, _gcl.a).dot(ab) / Math.max(1e-8, ab.lengthSq()), 0, 1); _gcl.a.addScaledVector(ab, u); }
-    const n = new THREE.Vector3().subVectors(v, _gcl.a); if (n.lengthSq() < 1e-10) continue; out.push([v, n.normalize()]); } return out; }   /* her skin points this frame + outward normals (from the bone's axis) */
-function gclrDepth(G, BP, out) { let worst = 0; for (const [v, n] of BP) for (const q of G) { const d = _gcl.v.subVectors(q, v); if (d.lengthSq() > .0064) continue; const s = d.dot(n), lat = d.addScaledVector(n, -s).length(); if (lat > .02) continue; const dep = GCLR.gap - s; if (dep > worst) { worst = dep; out.p = q; out.n = n; } }
+function gclrSkin(body) { const out = [], M = new Map(); for (const p of body) { const o = p.o; let m = M.get(o); if (!m) { M.set(o, m = new Map()); o.userData.gclW = o.matrixWorld.clone().multiply(o.bindMatrixInverse); }
+    let T = m.get(p.bi); if (!T) { T = new THREE.Matrix4().fromArray(o.skeleton.boneMatrices, p.bi * 16).multiply(o.bindMatrix).premultiply(o.userData.gclW); m.set(p.bi, T); }
+    const v = o.getVertexPosition(p.i, new THREE.Vector3()).applyMatrix4(o.matrixWorld), n = new THREE.Vector3().fromBufferAttribute(o.geometry.attributes.normal, p.i).transformDirection(T); out.push([v, n, p.b.name]); } return out; }   /* her skin points this frame + their SKINNED normals (the dominant bone's turn) */
+function gclrDepth(G, BP, out) { let worst = 0; for (const [v, n, bn] of BP) for (const q of G) { const d = _gcl.v.subVectors(q, v); if (d.lengthSq() > .0064) continue; const s = d.dot(n), lat = d.addScaledVector(n, -s).length(); if (lat > .02) continue; const dep = GCLR.gap - s; if (dep > worst) { worst = dep; out.p = q; out.n = n; out.bn = bn; } }
   return worst; }
 function gunClear(dt) { const g = TGA.gun; if (!GCLR.on || !g || !g.visible || !tgaDancing() || TGA.toss || TGA.st !== 'held' || TGA.k > .05 || tartActive()) { GCLR.Q.identity(); GCLR.dbg = null; return; }
   const B = tgaBones(TGA.side); if (!B) return; const body = gclrBody(TGA.side), L = gclrPts(g); if (!body.pts.length || !L.length) return;
   model.updateMatrixWorld(true); model.traverse(o => { if (o.isSkinnedMesh) o.skeleton.update(); });
   const seat = () => { if (gripWorld(TGA.side, _gcl.M)) { g.matrix.copy(_gcl.M); g.matrixWorldNeedsUpdate = true; g.updateMatrixWorld(true); } }, G = () => L.map(p => p.clone().applyMatrix4(g.matrixWorld));
   seat(); const arm0 = B.arm.quaternion.clone(), aw0 = B.arm.getWorldQuaternion(new THREE.Quaternion()), S = B.arm.getWorldPosition(new THREE.Vector3()), hit = {};
-  const BP = gclrSkin(body.pts), d0 = gclrDepth(G(), BP, hit); let d = d0;
+  const BP = gclrSkin(body.pts), d0 = gclrDepth(G(), BP, hit); let d = d0; const its = [[+(d * 100).toFixed(1), hit.bn]];
   for (let it = 0; it < 3 && d > .002; it++) { const r = hit.p.clone().sub(S), ax = new THREE.Vector3().crossVectors(r, hit.n); if (ax.lengthSq() < 1e-10) break; ax.normalize(); const ang = Math.min((d + .005) / Math.max(.15, r.length()), .3);
-    B.arm.getWorldQuaternion(_gcl.w); B.arm.parent.getWorldQuaternion(_gcl.q); B.arm.quaternion.copy(_gcl.q.invert().multiply(new THREE.Quaternion().setFromAxisAngle(ax, ang).multiply(_gcl.w))); B.arm.updateMatrixWorld(true); seat(); d = gclrDepth(G(), BP, hit); }
+    B.arm.getWorldQuaternion(_gcl.w); B.arm.parent.getWorldQuaternion(_gcl.q); B.arm.quaternion.copy(_gcl.q.invert().multiply(new THREE.Quaternion().setFromAxisAngle(ax, ang).multiply(_gcl.w))); B.arm.updateMatrixWorld(true); seat(); d = gclrDepth(G(), BP, hit); its.push([+(d * 100).toFixed(1), hit.bn]); }
   const need = B.arm.getWorldQuaternion(new THREE.Quaternion()).multiply(aw0.clone().invert()); { const lim = GCLR.max * Math.PI / 180, an = 2 * Math.acos(clamp(Math.abs(need.w), 0, 1)); if (an > lim) need.slerp(new THREE.Quaternion(), 1 - lim / an); }
   const angOf = q => 2 * Math.acos(clamp(Math.abs(q.w), 0, 1)), up = angOf(need) > angOf(GCLR.Q); GCLR.Q.slerp(need, 1 - Math.exp(-dt * (up ? GCLR.rise : GCLR.fall)));
   B.arm.quaternion.copy(arm0); B.arm.updateMatrixWorld(true); B.arm.getWorldQuaternion(_gcl.w); B.arm.parent.getWorldQuaternion(_gcl.q); B.arm.quaternion.copy(_gcl.q.invert().multiply(GCLR.Q.clone().multiply(_gcl.w))); B.arm.updateMatrixWorld(true); seat();
-  GCLR.dbg = { in: +(d0 * 100).toFixed(1), left: +(d * 100).toFixed(1), deg: +(angOf(GCLR.Q) * 57.3).toFixed(1) }; }
+  GCLR.dbg = { in: +(d0 * 100).toFixed(1), left: +(d * 100).toFixed(1), deg: +(angOf(GCLR.Q) * 57.3).toFixed(1), its }; }
 const _df = { h: new THREE.Vector3(), k: new THREE.Vector3(), a: new THREE.Vector3(), t: new THREE.Vector3(), u: new THREE.Vector3(), v: new THREE.Vector3(), q: new THREE.Quaternion(), fq: new THREE.Quaternion(), mq: new THREE.Quaternion(), yq: new THREE.Quaternion(), Y: new THREE.Vector3(0, 1, 0) };
 function dfeetLock() { const w = DFEET.on ? selDanceW() : 0; if (w < .01 || !model || tartActive()) { DFEET.dbg = null; return; } const R = dfeetRest(); if (!R) return; const K = _df; model.updateMatrixWorld(true);
   K.yq.setFromAxisAngle(K.Y, (TGA.fEff || 0) * Math.PI / 180); model.getWorldQuaternion(K.mq);
