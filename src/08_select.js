@@ -719,7 +719,7 @@ function plantFeet() { if (tartActive()) return; /* (532) her painting stands in
   if (drop > 0) { L.was = L.hips.position.clone(); const hp = L.hips.getWorldPosition(new THREE.Vector3()); hp.y -= drop; L.hips.parent.worldToLocal(hp); L.hips.position.copy(hp); L.set = hp.clone(); L.hips.updateMatrixWorld(true); }
   L.forEach((g, i) => { g.Foot.updateMatrixWorld(true); const a = g.Foot.getWorldPosition(new THREE.Vector3()); legIK(g.UpLeg, g.Leg, g.Foot, a.y - anc[i].y); });
   model.updateMatrixWorld(true); SELG.ikDbg = { drop: +drop.toFixed(3), before: ty.map(x => +x.toFixed(3)), after: L.map(g => +g.ToeBase.getWorldPosition(v).y.toFixed(3)) }; }
-function selGround() { if (!model || !selecting) return; const id = charId; let L = SELG.bones[id];
+function selGround() { if (!model || !selecting) return; try { if (QDROP.ph === 'fall') return; } catch (e) {} /* (1830) the trapdoor drop moves her */ const id = charId; let L = SELG.bones[id];
   if (!L) { L = SELG.bones[id] = []; model.traverse(o => { if (o.isBone && /foot|toe/i.test(o.name)) L.push(o); }); }
   if (SELG.at !== id) { if (SELG.prevModel && SELG.prevModel !== model) SELG.prevModel.scale.setScalar(1); SELG.prevModel = model; SELG.at = id; model.position.set(0, 0, 0); SELG.y = null; }
   const sc = SELG.s[id] || 1; model.scale.setScalar(sc); const y0 = model.position.y; model.position.y = 0; model.updateMatrixWorld(true);
@@ -2770,7 +2770,7 @@ function qdBuild() { const R = .95, N = 8, g = new THREE.Group(); g.name = 'qdIr
         float st = smoothstep(.985, 1., sin(a * 40. + h(vec2(floor(a * 6.4), 1.)) * 6.) ) * fract(log(r + .05) * 2. - uT * 3.); c += st * .35; gl_FragColor = vec4(c, uA); }` }));
   sky.position.y = .004; sky.renderOrder = 2; g.add(sky); QDROP.sky = sky; QDROP.g = g; return g; }
 function qdIris() { const g = QDROP.g || qdBuild(); const B = new THREE.Box3().setFromObject(model); QDROP.y0 = model.position.y; QDROP.feet = B.min.y;
-  const c = new THREE.Vector3(); model.getWorldPosition(c); g.position.set(c.x, B.min.y - .035, c.z); QDROP.uC.value.copy(g.position); stage.add(g); g.visible = true; QDROP.sky.material.uniforms.uA.value = 0;
+  const c = new THREE.Vector3(); model.getWorldPosition(c); g.position.set(c.x, B.min.y + .004, c.z); QDROP.uC.value.copy(g.position); stage.add(g); g.visible = true; QDROP.sky.material.uniforms.uA.value = 0;
   for (const b of QDROP.blades) { b.children[0].position.set(0, 0, 0); b.userData.r0 = b.rotation.y; }
   QDROP.ph = 'clunk'; QDROP.t = 0; QDROP.cam0 = camera.position.clone(); QDROP.log = [{ ev: 'iris', t: 0 }]; document.body.classList.add('qdrop');
   try { tsfx('latch'); } catch (e) {} try { sfxSet('imp_metal', .5, .55, .6); sfxSet('clang', .35, .5, .5); } catch (e) {} }
