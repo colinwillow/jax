@@ -109,6 +109,10 @@ function placesMirrorScene(D) { let S = PLACES.mirror; if (!S) { S = PLACES.mirr
   { let wk = 0; try { const lz = player.pos.z - CON.gateF.z, lx = player.pos.x - CON.gateF.x; if (Math.abs(lx) < PLMU.uR.value * 1.3) wk = Math.max(0, Math.min(1.5, (5 - lz) / 5)); } catch (e) {} PLMU.uWk.value += (wk - PLMU.uWk.value) * .2; }   /* her distance to the plane */
   if (!D && st === 4) { PLMU.uCh.value = .55 + .1 * Math.sin(performance.now() / 1700); PLMU.uOp.value = 0; }   /* idle: calm, structured, dimmer than armed */
   placesIrisTick(D, G); 
+  { const SP = typeof SIGP !== 'undefined' ? SIGP : null; if (SP) { const lock = G ? G.lock : 0, show = SP.on && (!D || lock < .62);   /* (SIGIL PORTAL) nothing armed: the sigil turns + pulses in the portal face (over the shut iris); armed: it CHARGES (0 -> 1 by lock .45) then gives way to the tunnel */
+      if (show && !SP.K) { SP.K = sigilKit({ r: PLMU.uR.value * .62, facing: 'wall', k: 1.5 }); SP.K.mesh.material.depthTest = false; SP.K.mesh.renderOrder = 3; S.add(SP.K.mesh); }
+      if (SP.K) { const M = SP.K.mesh, ss = (a, b, x) => { const q = Math.max(0, Math.min(1, (x - a) / (b - a))); return q * q * (3 - 2 * q); }, fade = D ? 1 - ss(.35, .62, lock) : 1;
+        M.visible = show && fade > .01; M.position.set(0, PLMU.uGY.value, .03); SP.K.set(D ? ss(0, .45, lock) : .15 + .1 * Math.sin(performance.now() / 1300)); SP.K.k = 1.5 * fade; } } }
   { const now = performance.now() / 1000, dt = Math.min(.1, PLACES.phT ? now - PLACES.phT : .016); PLACES.phT = now; const spd = .18 * (.25 + PLMU.uOp.value * .5); PLACES.phV = (PLACES.phV ?? spd) + (spd - (PLACES.phV ?? spd)) * Math.min(1, dt * 2);   /* the SPEED blends, never the phase */
     PLMU.uPh.value = (PLMU.uPh.value + dt * PLACES.phV) % 90; PLMU.uT.value = now % 628.3185307; if (PLACES.freeze) { PLMU.uPh.value = PLACES.freeze.ph; PLMU.uT.value = PLACES.freeze.t; } }   /* (debug: the loop proof) */   /* time wrapped on 200 pi: every sin / turn in the shader divides it exactly */
   return S; }
