@@ -378,12 +378,18 @@ arnLater(() => { if (typeof perfRow !== 'function' || !ARN.on) return; const b =
 // rockets / grenades meet it as a solid (05 solidAt): they burst on it / bounce off it
 function arnSolid(p) { return !!(ARN && ARN.on && ARN.built && ARN.goalT <= 0 && p.distanceToSquared(ARN.pos) < ARN.R * ARN.R); }
 // a bullet (09 bulletHit): its direction, scaled by the round's damage
+/* (1833) BALL SHOT PUSH (perf PLAYER & MOVES, jax.bshot): NUDGE (default) = a bullet taps it (~1-4 m/s by the round's damage); STRONG = the old shove (2-16 m/s);
+   OFF = bullets still stop on it but push nothing. Explosives (03 explode: rockets / grenades / every blast weapon) are the full blast push in NUDGE + STRONG, nothing in OFF
+   (they still carve the floor). The slam (09) is not a shot: always on. BSHOT.last = the last push (m/s), shown in the switch row */
+const BSHOT = { mode: (() => { try { const v = localStorage.getItem('jax.bshot'); return v === 'STRONG' || v === 'OFF' ? v : 'NUDGE'; } catch (e) { return 'NUDGE'; } })(), last: 0, kind: '', lbl: null };
+function bshotNote(v, kind) { BSHOT.last = v; BSHOT.kind = kind; if (BSHOT.lbl) BSHOT.lbl(); }
 function arnShot(p, dir, dmg) { if (!ARN || !ARN.on || !ARN.built || ARN.goalT > 0) return false; if (p.distanceToSquared(ARN.pos) > ARN.R * ARN.R) return false;
-  const f = Math.min(16, 2 + Math.sqrt(Math.max(0, dmg || 1)) * 2.6) * ARN.pow; arnKick(new THREE.Vector3(dir.x * f, dir.y * f + .5, dir.z * f), false, p, 'shot'); return true; }
+  if (BSHOT.mode === 'OFF') return true; const sd = Math.sqrt(Math.max(0, dmg || 1));
+  const f = (BSHOT.mode === 'STRONG' ? Math.min(16, 2 + sd * 2.6) : Math.min(4, .6 + sd * .6)) * ARN.pow; arnKick(new THREE.Vector3(dir.x * f, dir.y * f + (BSHOT.mode === 'STRONG' ? .5 : .15), dir.z * f), false, p, 'shot'); bshotNote(f, 'bullet'); return true; }
 // a blast (03 explode: rockets / grenades; the slam): away from the blast, falling off with distance
-function arnBlast(p, R, power = 1) { if (!ARN || !ARN.on || !ARN.built) return; abkBreak(p, Math.min(4.2, Math.max(1.6, R * .95 * Math.min(1.3, power)))); if (ARN.goalT > 0) return; const d = ARN.pos.distanceTo(p), reach = R * 3.2 + ARN.R; if (d > reach) return;
+function arnBlast(p, R, power = 1, wpn = false) { if (!ARN || !ARN.on || !ARN.built) return; abkBreak(p, Math.min(4.2, Math.max(1.6, R * .95 * Math.min(1.3, power)))); if (ARN.goalT > 0 || (wpn && BSHOT.mode === 'OFF')) return; const d = ARN.pos.distanceTo(p), reach = R * 3.2 + ARN.R; if (d > reach) return;
   const k = (1 - d / reach) * 48 * power * ARN.pow, n = _bArP.copy(ARN.pos).sub(p); n.y = Math.max(n.y, 0) + d * .35; n.normalize();
-  arnKick(new THREE.Vector3(n.x * k, n.y * k, n.z * k), k > 9, p, 'blast'); }
+  arnKick(new THREE.Vector3(n.x * k, n.y * k, n.z * k), k > 9, p, 'blast'); if (wpn) bshotNote(k, 'blast'); }
 // ---- THE TICK (from the update loop): the build + her start, the physics, her body + the jetpack, the goals, the look
 function arnTick(dt) { if (!ARN || !ARN.on || selecting || !model) return; try { if (typeof gsTick === 'function') gsTick(dt); } catch (e) { console.warn('goal seq', e); } /* (1763, 05yg) */ if (!ARN.built) { arnBuild(); const P = player; P.pos.set(ARN.c.x - 12, .2, ARN.c.z); P.vel.set(0, 0, 0); camYaw = P.yaw = Math.PI / 2; }
   const b = ARN.pos, v = ARN.vel, R = ARN.R, P = player, d = Math.min(dt, 1 / 30);
@@ -825,6 +831,10 @@ arnLater(() => { if (typeof perfRow !== 'function' || !ARN.on) return; const sv 
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); MBALL.on = !MBALL.on; sv(); l(); }); perfRow('PLAYER & MOVES', b);
   if (typeof perfStep === 'function') perfStep('MELEE BALL REACH (m past the enemy reach, to its surface)', () => MBALL.reach, x => { MBALL.reach = x; sv(); }, .1, 0, 4, x => '+' + (+x).toFixed(1) + ' m');
   if (window.JAX) window.JAX.MBALL = MBALL; }, 0);
+arnLater(() => { if (typeof perfRow !== 'function' || !ARN.on) return; const b = document.createElement('button');
+  BSHOT.lbl = () => b.textContent = 'BALL SHOT PUSH: ' + ({ NUDGE: 'NUDGE (bullets tap it, explosives shove it)', STRONG: 'STRONG (bullets shove it too)', OFF: 'OFF (shots never move it)' })[BSHOT.mode] + (BSHOT.last ? ' | last ' + BSHOT.kind + ' ' + BSHOT.last.toFixed(1) + ' m/s' : ''); BSHOT.lbl();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BSHOT.mode = ({ NUDGE: 'STRONG', STRONG: 'OFF', OFF: 'NUDGE' })[BSHOT.mode]; try { localStorage.setItem('jax.bshot', BSHOT.mode); } catch (er) {} BSHOT.lbl(); }); perfRow('PLAYER & MOVES', b);
+  if (window.JAX) { window.JAX.BSHOT = BSHOT; BSHOT.t = { shot: dmg => arnShot(ARN.pos.clone(), new THREE.Vector3(1, 0, 0), dmg), boom: dx => explode(ARN.pos.clone().add(new THREE.Vector3(-dx, 0, 0)), 2.3, 1) }; } }, 0);   /* (debug: the headless push check) */
 arnLater(() => { if (typeof ARN === 'undefined' || !ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'ARENA AIR CAM: ' + ({ YAW: 'YAW ONLY (in the air it follows only her stick turns; flips never move it)', FIXED: 'FIXED (the camera keeps its own yaw; only the right stick turns it)', FREE: 'FREE (the right stick everywhere)' })[ARNCAM.air]; l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ARNCAM.air = ({ FIXED: 'YAW', YAW: 'FREE', FREE: 'FIXED' })[ARNCAM.air] || 'YAW'; try { localStorage.setItem('jax.arnaircam3', ARNCAM.air); } catch (er) {} l(); }); perfRow('CAMERA', b); }, 0);
 // ---- (1695) THE STADIUM LOOK (ARNSTAD; his: "parts of the walls of the arena are like a mesh and you can see through it, with cool stuff far off in the background"):
