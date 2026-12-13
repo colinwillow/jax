@@ -74,3 +74,37 @@ function afdTick(dt) { const want = AFD.on && typeof ARN !== 'undefined' && ARN.
 update = (up => function (dt) { const r = up.apply(this, arguments); try { afdTick(dt); } catch (e) { if (!AFD.err) { AFD.err = 1; console.warn('arena floor detail', e); } } return r; })(update);
 setTimeout(() => { if (window.JAX) window.JAX.arenafd = AFD; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'ARENA FLOOR DETAIL: ' + (AFD.on ? 'ON (painted stencils, seam lights, painted pitch markings; +1 draw)' : 'OFF'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); AFD.on = !AFD.on; try { localStorage.setItem('jax.arenafd', AFD.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('LOOK', b); }, 0);
+// ---------------------------------------------------------------- VERT TEXTURE (Colin, Dec 13: "the curved vert walls look plain and under-textured -- a painted texture to
+// match the floor: panel seams, bolts, scuffs + grind marks where the ball / skates hit, faint hazard / number stencils, subtle colour variation"). The bowl's own
+// material (05y arnBowlPatch, NOT edited: wrapped here) gets one more layer on its SOLID pixels only (below the glass lip + the top band -- the 1823 square grid,
+// its rims and impact ripples are untouched): his hand-painted deck PLATING (textures/ground/plating.webp, 1K, rivets + cyan seams -- the city ground's own GTEX.plate,
+// already loaded: no new texture) on the bowl's swept UVs (3 m plates, the panel grid), taken as a value / tint detail so the arena's colours stay; GRIND MARKS
+// (streaky dark scrapes with bright edges, thickest low on the curve where the ball + the skates ride); soft SCUFFS; and sparse faint STENCILS from the accent
+// atlas (numbers / chevrons / hazard stripes, her pale pink + cyan). One branch on a uniform: no draws, no new program per switch. Perf LOOK: VERT TEXTURE ON / OFF.
+const AVT = { on: (() => { try { return localStorage.getItem('jax.vertTex') !== '0'; } catch (e) { return true; } })(), U: { uVk: { value: 1 } } }; AVT.U.uVk.value = AVT.on ? 1 : 0;
+if (typeof arnBowlPatch === 'function') arnBowlPatch = (bp => function (m, arc) { const r = bp.apply(this, arguments); try { const ob = m.onBeforeCompile, ck = m.customProgramCacheKey;
+    const yLim = typeof ARNSTAD !== 'undefined' && ARNSTAD.on ? ARNSTAD.y0 : 1e4, yB = ARN.H - ARN.rc, yC = ARN.H - ARN.rc + (typeof ARNSTAD !== 'undefined' && ARNSTAD.band ? ARNSTAD.band : 0);
+    m.onBeforeCompile = (sh, rr) => { ob(sh, rr); sh.uniforms.uVk = AVT.U.uVk; sh.uniforms.uVt = { value: typeof GTEX !== 'undefined' ? GTEX.plate : null }; sh.uniforms.uVa = { value: typeof ACCTEX !== 'undefined' ? ACCTEX : null };
+      sh.fragmentShader = 'uniform float uVk; uniform sampler2D uVt, uVa;\n' + sh.fragmentShader.replace('#include <normal_fragment_begin>', `
+      if (uVk > .5 && (vFdW.y < ${(yLim - .03).toFixed(2)} || (vFdW.y > ${yB.toFixed(2)} && vFdW.y < ${yC.toFixed(2)}))) {
+        vec2 vp = vU / 12.;   /* the plating: 4 x 4 plates per tile = 3 m plates on the panel grid */
+        vec3 pt = texture2D(uVt, vp).rgb; float pl = dot(pt, vec3(.3, .59, .11)), cyn = clamp((pt.b - pt.r) * 2.2, 0., 1.);
+        diffuseColor.rgb *= mix(1., clamp(pl * 3.1, .55, 1.35), .8); diffuseColor.rgb = mix(diffuseColor.rgb, pt * 1.9, .18); diffuseColor.rgb += vec3(.3, .8, 1.) * cyn * .1;
+        float av = fract(sin(dot(floor(vU * .9), vec2(7.13, 3.71))) * 917.3), nz = fract(sin(dot(floor(vU * vec2(.35, 7.)), vec2(12.99, 78.23))) * 43758.5);
+        /* GRIND MARKS: streaks along the curve (long in vU.x), thickest low on it */
+        float low = 1. - smoothstep(${(arc * .35).toFixed(2)}, ${(arc * 1.05).toFixed(2)}, vU.y), gx = vU.x * .22, gy = vU.y * 9.;
+        float s = fract(sin(dot(vec2(floor(gx), floor(gy)), vec2(41.3, 289.1))) * 2713.7), sf = fract(gx), sv = fract(gy);
+        float streak = step(.62, s) * smoothstep(0., .25, sf) * (1. - smoothstep(.55, 1., sf)) * (1. - smoothstep(.15, .5, abs(sv - .5)));
+        diffuseColor.rgb *= 1. - streak * low * .42; diffuseColor.rgb += vec3(.9, .85, 1.) * streak * low * smoothstep(.3, .5, abs(sv - .5)) * .12;
+        /* SCUFFS: soft dark blotches */
+        float sc = fract(sin(dot(floor(vU * .45), vec2(3.7, 17.3))) * 1931.1); vec2 sq = fract(vU * .45) - .5; diffuseColor.rgb *= 1. - step(.72, sc) * (1. - smoothstep(.1, .45, length(sq))) * .25;
+        /* STENCILS: sparse, faint (accent atlas paint cells: numbers / chevrons / stripes) */
+        vec2 cq = vU / 4.5, ci = floor(cq); float hs = fract(sin(dot(ci, vec2(27.1, 61.7))) * 3913.1);
+        if (hs > .8 && vU.y > .7) { float idx = floor(fract(hs * 13.7) * 12.); vec2 u = (fract(cq) - .5) / .62 + .5;
+          if (u.x > 0. && u.x < 1. && u.y > 0. && u.y < 1.) { vec2 cc = vec2(mod(idx, 4.), 3. - floor(idx / 4.)); float t = texture2D(uVa, (cc + u) / 4.).r;
+            diffuseColor.rgb = mix(diffuseColor.rgb, fract(hs * 7.1) > .5 ? vec3(.95, .7, .85) : vec3(.55, .9, 1.), t * .38); } }
+        diffuseColor.rgb *= .94 + av * .12; }
+      #include <normal_fragment_begin>`); };
+    m.customProgramCacheKey = () => (ck ? ck() : '') + 'V'; } catch (e) { console.warn('vert texture', e); } return r; })(arnBowlPatch);
+setTimeout(() => { if (window.JAX) window.JAX.vertTex = AVT; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'VERT TEXTURE: ' + (AVT.on ? 'ON (painted plating, grind marks, scuffs, stencils on the bowl walls)' : 'OFF'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); AVT.on = !AVT.on; AVT.U.uVk.value = AVT.on ? 1 : 0; try { localStorage.setItem('jax.vertTex', AVT.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('LOOK', b); }, 0);
