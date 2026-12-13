@@ -1188,7 +1188,7 @@ function tbotLoad() { if (TBOT.loading) return; TBOT.loading = true; gltfLoader.
     const L = new THREE.PointLight(0x5ff8ff, 0, .9, 2); L.position.set(0, .05, .62); body.add(L); TBOT.light = L; // the eyes' glow on the shell
     root.visible = false; stage.add(root); TBOT.root = root; TBOT.body = body; TBOT.ok = true; setTimeout(() => { try { tbotPool(); } catch (e) {} }, 400); /* (1195) its blast pool, compiled while idle */ if (SBOT.el) SBOT.el.style.visibility = 'hidden';
   }, undefined, e => { console.warn('title robot', e); TBOT.loading = false; }); }
-function tbotTick(dt) { if (!selecting) return; if (!TBOT.root) { tbotLoad(); return; } const R = TBOT.root, c = SBOT.cur; TBOT.t += dt; if (!c || !model) { R.visible = false; return; }
+function tbotTick(dt) { if (!selecting) return; if (!TBOT.root) { if (!SAFEBOOT.on) tbotLoad(); return; } /* (1837) SAFE MODE: no title robot (its GLB parse, pool, light) */ const R = TBOT.root, c = SBOT.cur; TBOT.t += dt; if (!c || !model) { R.visible = false; return; }
   // the drawing's spot: its centre cast onto a plane TBOT.back m behind her; sized to the drawing's height there
   const x = c[0] + c[2] / 2, y = c[1] + c[2] * 520 / 479 * .5, hpx = c[2] * 520 / 479; _tgRcX.setFromCamera(new THREE.Vector2(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1), camera);
   selRoot.getWorldPosition(_tgaX); camera.getWorldDirection(_tgbX); _tgPlX.setFromNormalAndCoplanarPoint(_tgbX.clone().negate(), _tgaX.addScaledVector(_tgbX, TBOT.back)); if (!_tgRcX.ray.intersectPlane(_tgPlX, _tgcX)) return;
@@ -2702,7 +2702,7 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
    her chest, so its centre is always on her), depth-tested: everything behind it (the set, the far city, the sky) is darkened, she + the plinth in front of it + the DOM UI
    keep their brightness. The falloff is the loader's (rgba 6,4,14: .86 at her -> .8 at .32 w -> .5 at .7 w -> .18 at 1.25 w -> 0 at 1.9 w, w = the screen width) x a strength.
    Plus a faint cool pool of light on the floor under her feet. Follows her / the framing every frame. Perf TITLE: SELECT SPOTLIGHT ON / OFF + its strength (jax.selspot / jax.selspotk) */
-const SELSPOT = { on: (() => { try { return localStorage.getItem('jax.selspot') !== 'OFF'; } catch (e) { return true; } })(), k: (() => { try { const v = +localStorage.getItem('jax.selspotk'); return v > 0 ? v : 1; } catch (e) { return 1; } })(), back: .7, q: null, pool: null, box: new THREE.Box3(), bt: 0 };
+const SELSPOT = { on: (() => { try { const v = localStorage.getItem('jax.selspot2'); if (v === 'ON') return true; if (v === 'OFF') return false; return !(MEMSAFE.low || SAFEBOOT.on); } catch (e) { return false; } })(), /* (1837, his title deaths on phones since 1826, right after this landed in 1824) phones (LOW) / SAFE default OFF; a fresh key so a stored ON from before doesn't carry over */ k: (() => { try { const v = +localStorage.getItem('jax.selspotk'); return v > 0 ? v : 1; } catch (e) { return 1; } })(), back: .7, q: null, pool: null, box: new THREE.Box3(), bt: 0 };
 function selSpotBuild() { if (SELSPOT.q) return; const mat = new THREE.ShaderMaterial({ uniforms: { uK: { value: 1 }, uS: { value: 1 } }, transparent: true, depthWrite: false, depthTest: true, toneMapped: false,
     vertexShader: 'varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `uniform float uK; uniform float uS; varying vec2 vU;
@@ -2715,7 +2715,7 @@ function selSpotBuild() { if (SELSPOT.q) return; const mat = new THREE.ShaderMat
     fragmentShader: 'uniform float uS; varying vec2 vU; void main() { float r = length(vU - .5) * 2.; float a = (1. - smoothstep(.15, 1., r)) * .16 * uS; gl_FragColor = vec4(vec3(.75, .95, 1.) * a, 1.); }' });
   SELSPOT.pool = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), pm); SELSPOT.pool.rotation.x = -Math.PI / 2; SELSPOT.pool.renderOrder = 901; SELSPOT.pool.frustumCulled = false; SELSPOT.pool.name = 'selSpotPool'; }
 const _sSpC = new THREE.Vector3(), _sSpD = new THREE.Vector3(), _sSpF = new THREE.Vector3();
-function selSpotTick() { let root = model; while (root && root.parent) root = root.parent; const want = SELSPOT.on && selecting && !!model && model.visible && root === stage; /* she may sit in a holder */
+function selSpotTick() { let root = model; while (root && root.parent) root = root.parent; const want = SELSPOT.on && !SAFEBOOT.on && selecting && !!model && model.visible && root === stage; /* (1837) never in SAFE MODE */ /* she may sit in a holder */
   if (!want) { if (SELSPOT.q && SELSPOT.q.parent) { SELSPOT.q.parent.remove(SELSPOT.q); SELSPOT.pool.parent && SELSPOT.pool.parent.remove(SELSPOT.pool); } return; }
   selSpotBuild(); if (SELSPOT.q.parent !== stage) { stage.add(SELSPOT.q); stage.add(SELSPOT.pool); }
   const now = performance.now(); if (now - SELSPOT.bt > 400) { SELSPOT.bt = now; SELSPOT.box.setFromObject(model); } const B = SELSPOT.box; if (B.isEmpty()) return;
@@ -2728,7 +2728,7 @@ function selSpotTick() { let root = model; while (root && root.parent) root = ro
 (function selSpotLoop() { requestAnimationFrame(selSpotLoop); try { selSpotTick(); } catch (e) {} })();
 setTimeout(() => { if (typeof perfRow !== 'function') return; const r = document.createElement('div'); r.style.cssText = 'display:flex;gap:6px;align-items:center';
   const b = document.createElement('button'), m = document.createElement('button'), p = document.createElement('button'), l = () => b.textContent = 'SELECT SPOTLIGHT: ' + (SELSPOT.on ? 'ON ' + SELSPOT.k.toFixed(1) : 'OFF'); l(); m.textContent = '-'; p.textContent = '+';
-  const sv = () => { try { localStorage.setItem('jax.selspot', SELSPOT.on ? 'ON' : 'OFF'); localStorage.setItem('jax.selspotk', String(SELSPOT.k)); } catch (e) {} l(); };
+  const sv = () => { try { localStorage.setItem('jax.selspot2', SELSPOT.on ? 'ON' : 'OFF'); localStorage.setItem('jax.selspotk', String(SELSPOT.k)); } catch (e) {} l(); };
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SELSPOT.on = !SELSPOT.on; sv(); });
   m.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SELSPOT.k = Math.max(.2, +(SELSPOT.k - .1).toFixed(1)); sv(); });
   p.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SELSPOT.k = Math.min(1.2, +(SELSPOT.k + .1).toFixed(1)); sv(); });

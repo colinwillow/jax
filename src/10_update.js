@@ -667,14 +667,14 @@ const TWARM = window.TWARM = { async: (() => { try { return localStorage.getItem
 /* (1829, his title death on 1826: died 3 s into the title at progs 139, LOW) TITLE WARM PACED: on LOW / SAFE BOOT the title's stage compile -- one compileAsync over the
    whole stage, ~55 programs in one go (iOS has no parallel compile: one synchronous spike, the phone died mid-way) -- runs ONE MESH AT A TIME, a frame's breath every
    TWARM.step new programs or 10 ms. The same programs end up warm; nothing freed. Perf DEBUG: TITLE WARM PACED (LOW) ON / OFF (jax.twpaced) */
-TWARM.paced = (() => { try { return localStorage.getItem('jax.twpaced') !== '0'; } catch (e) { return true; } })(); TWARM.step = 4; TWARM.frames = 0; TWARM.peak = 0;
+TWARM.paced = (() => { try { return localStorage.getItem('jax.twpaced') !== '0'; } catch (e) { return true; } })(); TWARM.step = SAFEBOOT.on ? 2 : 4; /* (1837) SAFE: half the rate */ TWARM.frames = 0; TWARM.peak = 0;
 async function warmPaced(root) { const L = []; root.traverse(o => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.material) L.push(o); });
   let p0 = renderer.info.programs.length, t = performance.now(); TWARM.frames = 0; TWARM.peak = 0;
   for (const o of L) { try { renderer.compile(o, camera, root); } catch (e) {} const n = renderer.info.programs.length - p0;
     if (n >= TWARM.step || performance.now() - t > 10) { TWARM.peak = Math.max(TWARM.peak, n); await nextFrame(); TWARM.frames++; p0 = renderer.info.programs.length; t = performance.now(); } }
   TWARM.peak = Math.max(TWARM.peak, renderer.info.programs.length - p0); }
 const nextFrame = () => new Promise(r => requestAnimationFrame(() => r()));
-async function warmTitleAsync() { const t0 = performance.now(), ph = TWARM.ph = [['start', Math.round(t0)]]; warpSweep(); kSweep(scene); kSweep(stage); try { ehitSweep(); accentSweep(true); } catch (e) {} giSweep(scene); ph.push(['sweeps', Math.round(performance.now())]); await nextFrame();
+async function warmTitleAsync() { bbStep('title warm'); setTimeout(() => { if (BBSTEP.s === 'title warm' || BBSTEP.s === 'title first frames') bbStep(''); }, 30000); const t0 = performance.now(), ph = TWARM.ph = [['start', Math.round(t0)]]; warpSweep(); kSweep(scene); kSweep(stage); try { ehitSweep(); accentSweep(true); } catch (e) {} giSweep(scene); ph.push(['sweeps', Math.round(performance.now())]); await nextFrame();
   const culled = []; stage.traverse(o => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.frustumCulled) { o.frustumCulled = false; culled.push(o); } });
   ph.push(['compile0', Math.round(performance.now())]); try { if (TWARM.paced && (SAFEBOOT.on || MEMSAFE.low)) await warmPaced(stage); else if (renderer.compileAsync) await renderer.compileAsync(stage, camera); } catch (e) { console.warn('warm title async', e); } ph.push(['compiled', Math.round(performance.now())]); await nextFrame();
   /* (1530, the stress run: a 1.4 s frame right after STORY, +10 programs: the stage's chamber pieces, her, the pistol and her arm drawn through the LOOK's
@@ -683,6 +683,7 @@ async function warmTitleAsync() { const t0 = performance.now(), ph = TWARM.ph = 
      the hero's) phones (LOW) skip this warm too, as SAFE BOOT does: STORY's first frames compile those under the loader instead */
   if (!SAFEBOOT.on && !MEMSAFE.low) try { if (!WARMUP.rt) WARMUP.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }); for (const o of [...stage.children]) { const pv = renderer.getRenderTarget(); renderer.setRenderTarget(WARMUP.rt); try { renderer.compile(o, camera, stage); } finally { renderer.setRenderTarget(pv); } await nextFrame(); } } catch (e) { console.warn('warm title rt', e); } ph.push(['compiled rt', Math.round(performance.now())]);
   try { postDraw(renderer, stage, camera); renderer.render(stage, camera); } catch (e) { console.warn('warm title', e); } for (const o of culled) o.frustumCulled = true; ph.push(['rendered', Math.round(performance.now())]);
+  bbStep('title first frames'); setTimeout(() => { if (BBSTEP.s === 'title first frames') bbStep(''); }, 6000); /* (1837) the black box names the title's phase: a death says warm / first frames / later */
   TWARM.ms = Math.round(performance.now() - t0); console.log('[warm title async] programs', renderer.info.programs.length, TWARM.ms + ' ms'); }
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'TITLE WARM ' + (TWARM.async ? 'ASYNC (compileAsync)' : 'SYNC (old)'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TWARM.async = !TWARM.async; try { localStorage.setItem('jax.twarm', TWARM.async ? 'ASYNC' : 'SYNC'); } catch (er) {} l(); }); perfRow('DEBUG', b); }, 0);
