@@ -24,6 +24,21 @@ var CON = { on: /[?&]sb=construct\b/.test(location.search), built: false, c: new
   if (g('jax.conBig', '0') === '1') CON.R = 45; CON.s = CON.R / 36; CON.ringR = 12 * (1 + (CON.s - 1) * .5);
   CON.ride = g('jax.conRide', '1') === '1'; CON.spin = g('jax.conSpin', '1') === '1'; CON.refl = g('jax.conRefl', 'PAINTED'); CON.cubesN = +g('jax.conCubes', 140) || 0;
   CON.beam = g('jax.conBeam', '1') === '1'; CON.fog = g('jax.conFog', '1') === '1'; CON.ao = g('jax.conAO', '1') === '1'; CON.her = g('jax.conHer', '1') === '1'; CON.wrun = g('jax.conWrun', '1') === '1'; CON.pl0 = g('jax.conPL', '1') === '1'; CON.pz0 = g('jax.conPZ', '1') === '1'; CON.exp = +g('jax.conExp', 1) || 1; })();
+// ---- (Colin OK'd the plan, images/feedback/hub_layout_plan_topdown.png) HUB LAYOUT: CIRCLE (default) / CLASSIC (reloads). CIRCLE: ONE main circle (R 30, 60 m
+// across) + four SIDE ROOMS centred on its rim, Venn style (each room's near half IS the main floor: the doorway is the whole overlap): NORTH the PORTAL
+// (24 m, the gate at its centre), SOUTH the GARAGE (30 m: the title set across the rim, its deck + front in the hub, its back in the room), EAST + WEST open
+// (24 m, dressed: murals, the hop route east, the voxel stack west; room for the heroes later). The pads on a ring at 24 m in 8 slots (none in front of a
+// doorway; the two south slots are under the set). The wall: the same three tiers + galleries, as ARCS on every circle, a tall PYLON on each of the 8 seams;
+// her collision is the UNION of the circles (conPush / conFloor / conOverlaps). CLASSIC = 1870's hall (one 72 m circle, the set at its centre).
+const CONLAY = { mode: (() => { try { return localStorage.getItem('jax.hubLayout') === 'CLASSIC' ? 'CLASSIC' : 'CIRCLE'; } catch (e) { return 'CIRCLE'; } })(), R: 30, padR: 24, setZ: 21.2, rooms: [] };
+CONLAY.on = CONLAY.mode === 'CIRCLE';
+if (CONLAY.on) { CON.R = CONLAY.R; CON.s = 1; CON.ringR = 12; }
+CON.sc = CONLAY.on ? new THREE.Vector3(CON.c.x, 0, CON.c.z + CONLAY.setZ) : CON.c;   /* the title set's centre (CLASSIC: the hall's) */
+CONLAY.C = [{ id: 'main', x: CON.c.x, z: CON.c.z, r: CON.R, a: 0, main: 1 }];
+if (CONLAY.on) for (const [id, a, r] of [['garage', 0, 15], ['east', Math.PI / 2, 12], ['portal', Math.PI, 12], ['west', Math.PI * 1.5, 12]]) {
+  const Q = { id, a, r, x: CON.c.x + CON.R * Math.sin(a), z: CON.c.z + CON.R * Math.cos(a), th: Math.acos(-r / (2 * CON.R)), be: 2 * Math.asin(r / (2 * CON.R)) }; CONLAY.rooms.push(Q); CONLAY.C.push(Q); }   /* th: the room wall's half arc (about its outward axis); be: the main wall's half gap */
+CONLAY.Rf = CON.R + 33;   /* the floor disc (under every room) */
+const conAngIn = (a, a0, a1) => { const d = ((a - a0) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2); return d <= a1 - a0; };
 const CONU = { uPL: { value: CON.pl0 === false ? 0 : 1 }, uDis: { value: new THREE.Vector4(0, 0, 0, -1) }, uPT: { value: 0 }, uAO: { value: CON.ao ? 1 : 0 }, uGK: { value: 4.6 }, uT: { value: 0 } };
 /* (1724, Colin: "everything needs to be white and beautiful, white and gold, almost neutral colours, a heaven machine, ethereal") the purples -> gold / pale,
    the darks -> pale grey, the pink light -> warm gold light, a few cyan accents kept. conMerge also remaps every merged piece (conPalV) so no stray purple survives. */
@@ -224,7 +239,7 @@ function conCables(L, c, r0) { const TN = CONC.tan, CY = CONC.cyan, PK = CONC.pi
 // Perf LOOK: CONSTRUCT CENTRE: SIGIL / PAD (reloads), CONSTRUCT SIGIL MOTION.
 const SGK = .073, SGC = { cy: 0x36f4ff, rune: 0x8ff6ff, mg: 0xff3ad2, hot: 0xff9fe6 };
 CON.sig = (() => { try { return localStorage.getItem('jax.conSig') !== 'PAD'; } catch (e) { return true; } })();
-CON.padR = CON.sig ? 16.5 : 12.8; CON.callZ = CON.sig ? 21 : 10.4;   /* (hub) behind the middle pad, on her way in */ CON.hubY = CON.sig ? .24 : .6;   /* the pads + the call plate stand clear of the bigger base */
+CON.padR = CONLAY.on ? CONLAY.padR : CON.sig ? 16.5 : 12.8; CON.callZ = CON.sig ? 21 : 10.4;   /* (hub) behind the middle pad, on her way in */ CON.hubY = CON.sig ? .24 : .6;   /* the pads + the call plate stand clear of the bigger base */
 /* (1728, Colin: the sigil "reads as flat 2-D on the ground: nothing is extruded, it looks horrendous") SIGIL 3-D (default): every layer is a SOLID band too --
    EXTRUDED + bevelled (white ceramic / brushed gold, emissive light on the sides), stacked from .24 m to ~3.3 m, some TILTED (a slow wobble), the rings ORBIT /
    ratchet, the triangles + the core BREATHE (expand / contract, the corners attract in + push out), everything RISES + FALLS out of step. The light lines (cyan /
@@ -406,6 +421,42 @@ function conWall(L, c, R) { const N = Math.round(2 * Math.PI * R / 4.8), W = CON
     for (const [ri, ro, y, lip] of [[R - 2.2, R + 1.5, 8, 1], [R - .5, R + 3, 16, 1], [R + 3, R + 6.5, 24.6, 0]]) { const rc = (ri + ro) / 2, F = { x: c.x + rc * sn, z: c.z + rc * cs, ry: a + Math.PI }, w = 2 * ro * Math.sin(Math.PI / N) * 1.02;
       conBlk(L, F, w, .4, ro - ri, 0, y - .2, 0, PA, { ch: .06 }); if (lip) conGlow(L, F, 2 * ri * Math.sin(Math.PI / N) * 1.04, .07, .05, 0, y - .3, (ro - ri) / 2 + .02, CY, 1.3); } }
   CON.ann.push({ r0: R - 2.2, r1: R + 1.5, y: 8 }, { r0: R - .5, r1: R + 3, y: 16 }, { r0: R + 3, r1: R + 6.5, y: 24.6 }); }
+// (HUB LAYOUT CIRCLE) the wall as ARCS (conWall's tiers, galleries + strips) on any circle: centre cx cz, radius R, from angle a0 to a1 (the circle's own angle)
+function conWallArc(L, cx, cz, R, a0, a1) { const W = CONC.white, PA = CONC.pale, CY = CONC.cyan, N = Math.max(2, Math.round((a1 - a0) * R / 4.8)), da = (a1 - a0) / N;
+  const T = [[R, 0, 7.6, 2], [R + 1.5, 8, 15.6, 2], [R + 3, 16, 24, 1]];
+  for (let i = 0; i < N; i++) { const a = a0 + (i + .5) * da, sn = Math.sin(a), cs = Math.cos(a);
+    for (const [r, y0, y1, n] of T) { const F = { x: cx + r * sn, z: cz + r * cs, ry: a + Math.PI }, w = 2 * r * Math.sin(da / 2) * 1.02, h = (y1 - y0) / n;
+      for (let k = 0; k < n; k++) conBlk(L, F, w * (1 - .015 * ((i + k) % 2)), h - .04, 1.0 + .12 * ((i + k) % 2), 0, y0 + h * (k + .5), -.5, (i + k) % 3 ? W : PA, { ch: .1 });
+      const wc = F.x - CON.c.x > 6 ? 0xffb84a : CY;   /* the MODES half (+x): warm */
+      if (i % 2 === 1) conGlow(L, F, .16, (y1 - y0) * .55, .05, 0, (y0 + y1) / 2, .04, wc, 1.2); else conGlow(L, F, w * .55, .1, .05, 0, y0 + (y1 - y0) * .3, .04, i % 4 ? wc : CONC.pink, 1.1); }
+    for (const [ri, ro, y, lip] of [[R - 2.2, R + 1.5, 8, 1], [R - .5, R + 3, 16, 1], [R + 3, R + 6.5, 24.6, 0]]) { const rc = (ri + ro) / 2, F = { x: cx + rc * sn, z: cz + rc * cs, ry: a + Math.PI }, w = 2 * ro * Math.sin(da / 2) * 1.02;
+      conBlk(L, F, w, .4, ro - ri, 0, y - .2, 0, PA, { ch: .06 }); if (lip) conGlow(L, F, 2 * ri * Math.sin(da / 2) * 1.04, .07, .05, 0, y - .3, (ro - ri) / 2 + .02, CY, 1.3); } }
+  for (const [r0, r1, y] of [[R - 2.2, R + 1.5, 8], [R - .5, R + 3, 16], [R + 3, R + 6.5, 24.6]]) CON.ann.push({ r0, r1, y, cx, cz, a0, a1 }); }
+// the CIRCLE hall's walls: the main circle's four arcs between the doorways, each room's arc outside the main circle, a PYLON on every seam (solid, lit)
+function conLayWalls(L) { const c = CON.c, R = CON.R, rm = CONLAY.rooms.slice().sort((p, q) => p.a - q.a);
+  for (let k = 0; k < rm.length; k++) { const A = rm[k], B = rm[(k + 1) % rm.length], a0 = A.a + A.be, a1 = B.a - B.be + (k === rm.length - 1 ? Math.PI * 2 : 0); conWallArc(L, c.x, c.z, R, a0, a1); }
+  for (const Q of rm) { conWallArc(L, Q.x, Q.z, Q.r, Q.a - Q.th, Q.a + Q.th);
+    for (const sd of [-1, 1]) { const a = Q.a + sd * Q.be, F = { x: c.x + (R + .9) * Math.sin(a), z: c.z + (R + .9) * Math.cos(a), ry: a + Math.PI };
+      conBlk(L, F, 3.6, 25.4, 3.6, 0, 12.7, 0, CONC.purple2, { solid: 1, ch: .14 }); conBlk(L, F, 4.2, .5, 4.2, 0, 25.65, 0, CONC.tan, { ch: .1 });
+      for (const y of [8, 16]) conBlk(L, F, 4.0, .5, 4.0, 0, y, 0, CONC.tan, { ch: .08 });
+      conGlow(L, F, .18, 23, .06, 0, 12.6, 1.82, CY_LAY(Q), 1.4); for (const y of [3.2, 11.6, 19.8]) conGlow(L, F, 1.6, .12, .06, 0, y, 1.82, CONC.pink, 1.3); } } }
+const CY_LAY = Q => Q.id === 'portal' ? CONC.cyan : Q.id === 'garage' ? CONC.pink : 0xffb84a;
+// (CIRCLE) the hop route on any circle (conBlocks' south routes): floor block -> cubes (rise <= 2 m) -> the 8 m gallery -> cubes -> the 16 m gallery
+function conHop(L, cx, cz, R, phi) { const W = CONC.white, CY = CONC.cyan, ux = Math.sin(phi), uz = Math.cos(phi), tx = Math.cos(phi), tz = -Math.sin(phi);
+  for (const [r, t, top, sz] of [[R - 7, 0, 1.2, 2.2], [R - 6, 2.8, 3.0, 1.6], [R - 5, .4, 5.0, 1.6], [R - 4, -2.4, 7.0, 1.6], [R - 4, 3.0, 10.0, 1.6], [R - 5, 5.5, 12.0, 1.6], [R - 3, 7.6, 14.0, 1.6]]) {
+    const F = { x: cx + ux * r + tx * t, z: cz + uz * r + tz * t, ry: phi + Math.PI }, h = top < 2 ? top : sz;
+    conBlk(L, F, sz, h, sz, 0, top - h / 2, 0, W, { solid: 1, ch: .09 }); conGlow(L, F, sz * .7, .07, .05, 0, top - h + .25, sz / 2 + .01, CY, 1.4); conGlow(L, F, .07, sz * .5, .05, -sz / 2 + .2, top - h / 2, sz / 2 + .01, CY, 1.1); } }
+// (CIRCLE) the floor-block clusters, off the pads, the set + the doorways; the EAST room's hop route
+function conLayBlocks(L, rng) { const c = CON.c, W = CONC.white, PA = CONC.pale, CY = CONC.cyan, PK = CONC.pink;
+  const cluster = (x0, z0, phi, big) => { const F = { x: x0, z: z0, ry: phi + Math.PI };
+    const L2 = big ? [[0, 0, 2.2, 1.6, 2.2], [2.0, .4, 1.6, 1.0, 1.8], [-.4, -1.9, 1.6, 1.2, 1.4]] : [[0, 0, 1.4, 1.1, 1.4]];
+    for (const [x, z, w, h, d] of L2) { conBlk(L, F, w, h, d, x, h / 2, z, rng() < .5 ? W : PA, { solid: 1, ch: .1 }); conGlow(L, F, w * .9, .06, .05, x, .1, z + d / 2 + .01, CY, 1.3);
+      if (w > 1.5) conSigil(L, F, x, h * .55, z + d / 2 + .02, Math.min(.8, h * .5), PK, 1.3); } };
+  const at = (phi, r, big) => cluster(c.x + r * Math.sin(phi), c.z + r * Math.cos(phi), phi, big);
+  for (const sd of [-1, 1]) { at(sd * 1.0, 17, 0); at(Math.PI + sd * .5, 17, 0); at(sd * 2.0, 18.5, 1); }
+  const E = CONLAY.rooms.find(q => q.id === 'east'), Wr = CONLAY.rooms.find(q => q.id === 'west');
+  if (E) conHop(L, E.x, E.z, E.r, E.a);
+  if (Wr) { cluster(Wr.x - 4.2, Wr.z + 4.6, -Math.PI / 2, 1); cluster(Wr.x - 5.5, Wr.z - 4.2, -Math.PI / 2 - .4, 0); } }
 // floor-block clusters (the ref's foreground cubes: white, a cyan base strip, a pink sigil) + the HOP CUBES (routes up the wall)
 function conBlocks(L, c, R, rng) { const W = CONC.white, PA = CONC.pale, CY = CONC.cyan, PK = CONC.pink, s = CON.s;
   const cluster = (phi, r, big) => { const F = { x: c.x + r * Math.sin(phi), z: c.z + r * Math.cos(phi), ry: phi + Math.PI };
@@ -421,7 +472,7 @@ function conBlocks(L, c, R, rng) { const W = CONC.white, PA = CONC.pale, CY = CO
 // ---- THE FLOOR: polished white tiles (2 m, grout from world x / z), the neon INLAY rings + spokes (exact, in the shader), the PAINTED reflection map
 function conFloorMat(R, arches) { const m = new THREE.MeshStandardMaterial({ color: CONPAL.dark && CONPAL.on ? 0x16131f : CONPAL.on ? 0xf0efec : 0xe4e2ec, roughness: .1, metalness: 0, envMapIntensity: 1.0, emissive: 0xffffff, emissiveIntensity: CON.refl === 'PAINTED' ? .7 : 0, emissiveMap: conPaint(R, arches) });
   m.userData.noLook = true; m.userData.gi = 1; const AX = new Array(16).fill(99); arches.forEach((A, i) => { if (i < 16) AX[i] = A.phi; });
-  const U = { uA: { value: AX }, uPT: CONU.uPT, uR: { value: new THREE.Vector4(9 * CON.s, 14 * CON.s, 22 * CON.s, R - 1.3) }, uC: { value: new THREE.Vector2(CON.c.x, CON.c.z) }, uGK: CONU.uGK };
+  const U = { uA: { value: AX }, uPT: CONU.uPT, uR: { value: new THREE.Vector4(9 * CON.s, 14 * CON.s, CONLAY.on ? 19.5 : 22 * CON.s, R - 1.3) }, uC: { value: new THREE.Vector2(CON.c.x, CON.c.z) }, uGK: CONU.uGK };
   m.onBeforeCompile = s => { Object.assign(s.uniforms, U); { const X = CONTX(); s.uniforms.uPlt = { value: X.plt }; s.uniforms.uGrn = { value: X.grn }; s.uniforms.uHt = CONU.uHt; s.uniforms.uWarm = CONU.uWarm; s.uniforms.uPLp = CONU.uPLp; s.uniforms.uPLc = CONU.uPLc; s.uniforms.uMood = CONU.uMood; s.uniforms.uMSp = CONU.uMSp; s.uniforms.uMSc = CONU.uMSc; }
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vFW;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n  vFW = (modelMatrix * vec4(transformed, 1.)).xz;');
     s.uniforms.uDis = CONU.uDis;
@@ -447,7 +498,7 @@ function conFloorMat(R, arches) { const m = new THREE.MeshStandardMaterial({ col
   m.customProgramCacheKey = () => 'construct-floor' + (CONPAL.dark ? 'd' : ''); return m; }
 // the painted reflection (chamber 08e chbFloorGlow's trick): the hub's purple + pink under it, the beam's cyan core, each arch's colour pooled in front of it,
 // the ring's pink + the wall's cyan as faint bands -- painted once into a 512 map over the disc (u, v = the disc's own uv)
-function conPaint(R, arches) { const S = 512, cv = document.createElement('canvas'); cv.width = cv.height = S; const g = cv.getContext('2d'), Rf = R + 7, px = x => S / 2 + x * S / (2 * Rf), pz = z => S / 2 + z * S / (2 * Rf) /* (the disc's v = 1 is world -z: canvas top) */, k = S / (2 * Rf);
+function conPaint(R, arches) { const S = 512, cv = document.createElement('canvas'); cv.width = cv.height = S; const g = cv.getContext('2d'), Rf = CONLAY.on ? CONLAY.Rf : R + 7, px = x => S / 2 + x * S / (2 * Rf), pz = z => S / 2 + z * S / (2 * Rf) /* (the disc's v = 1 is world -z: canvas top) */, k = S / (2 * Rf);
   g.fillStyle = '#000'; g.fillRect(0, 0, S, S); if (!CONHUB.pools) { const t0 = new THREE.CanvasTexture(cv); t0.colorSpace = THREE.SRGBColorSpace; return t0; } g.globalCompositeOperation = 'lighter';
   const pool = (x, z, rx, rz, rot, col, a) => { const gr = g.createRadialGradient(0, 0, 0, 0, 0, 1); gr.addColorStop(0, `rgba(${col},${a})`); gr.addColorStop(1, `rgba(${col},0)`); g.save(); g.translate(px(x), pz(z)); g.rotate(rot); g.scale(rx * k, rz * k); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 1, 0, 7); g.fill(); g.restore(); };
   const band = (r, w, col, a) => { g.strokeStyle = `rgba(${col},${a})`; g.lineWidth = w * k; g.beginPath(); g.arc(px(0), pz(0), r * k, 0, 7); g.stroke(); };
@@ -500,6 +551,8 @@ if (CONPC.on && CONPAL.dark) { const M = CONPC.ref ? { story: 0xff7a2a, arena: 0
 // (only with the hub title set) brings the set back up, the hologram down and disarms the gate. OFF = 1849 (the set rises as soon as she steps off).
 CON.padLock = (() => { try { return localStorage.getItem('jax.padLock') !== 'OFF'; } catch (e) { return true; } })();
 if (CON.padLock && (() => { try { return localStorage.getItem('jax.hubTitleSet') !== 'OFF'; } catch (e) { return true; } })()) CON_DEST.push({ id: 'garage', name: 'CHARACTER', col: 0xff4fd8, phi: -.62, holo: 'garage', hs: 1.2, set: 1 });
+if (CONLAY.on) { const B = { story: 327, arena: 33, cube: 303, garage: 237 }; for (const D of CON_DEST) if (B[D.id] != null) D.phi = Math.PI - B[D.id] * Math.PI / 180; }   /* (HUB LAYOUT CIRCLE) compass slots (deg from north, clockwise): HAZARD CITY 327 + BALL 33 either side of the north path, CUBE 303, CHARACTER 237 (by the garage); free: 57, 123 */
+CONLAY.slots = [33, 57, 123, 147, 213, 237, 303, 327];
 CON.hub = /[?&]hub=1(&|$)/.test(location.search);
 // (Colin after 1755: "the hub is pretty messy ... we got ahead of ourselves") THE STRIP-BACK: from her spawn it reads "three pads, pick one". Every removed
 // piece is on its own switch (perf LOOK, reloads), all OFF: HUB SIGIL (the 3-D loader sigil; the dark deck stays), HUB MOTES (the floating cubes, the particle
@@ -510,7 +563,7 @@ const CON_HUB_URL = './index.html?sb=construct&go=1&hub=1';
 setTimeout(() => { if (!CON.hub) return; const el = document.getElementById('sblabel'); if (el) el.innerHTML = '<i>HUB</i>' + (CON.on ? 'THE CONSTRUCT' : /[?&]zone=cube/.test(location.search) ? 'CUBE ARENA' : (typeof SBNOW !== 'undefined' && SBNOW ? SBNOW.name : '')); }, 0);   /* the hub is the game, not a sandbox */
 // pause BACK TO HUB (08 pause menu): from a destination reached through the hub -- this page once the hall is gone, or a destination's own page opened with &hub=1
 function hubBackUrl() { if (CON.on && CON.hub) return CON.st === 'gone' ? CON_HUB_URL : null; return /[?&]hub=1(&|$)/.test(location.search) ? CON_HUB_URL : null; }
-const CONGATE = { r: 27, ri: 6.4, ro: 8.4, cy: 7.3, plinth: 1.2, N: 40, chev: 9 };
+const CONGATE = { r: CONLAY.on ? CONLAY.R : 27, ri: 6.4, ro: 8.4, cy: 7.3, plinth: 1.2, N: 40, chev: 9 };   /* (CIRCLE) at the PORTAL room's centre, on the rim */
 // ---- the gate (its own mesh + material: its chevrons glow up when armed), the inner DIAL ring (turns while it locks on), the MEMBRANE (opens armed)
 function conGateBuild(G, mat0) { const c = CON.c, s = CON.s, gz = -CONGATE.r * s, F = { x: c.x, z: c.z + gz, ry: 0 }, L = [], W = CONC.white, PA = CONC.pale, CY = CONC.cyan;
   const { ri, ro, cy: Cy, plinth: ph, N } = CONGATE, rm = (ri + ro) / 2;
@@ -791,7 +844,7 @@ function conLabel(text, col) { const cv = document.createElement('canvas'); cv.w
 // one go and then OWNS the root: CHB.g is handed back empty (the title, if it ever comes back on this page, builds its own) -- nothing in 08e is edited.
 // The destination hologram moves off the centre to a HOLO STAND beside the pads. The real title screen is untouched (its own scene).
 const CONTS = { on: (() => { try { return localStorage.getItem('jax.hubTitleSet') !== 'OFF'; } catch (e) { return true; } })(), root: null, ms: 0, liftY: .62, ry: Math.PI, err: null, box: null, stand: null };
-function conTsBuild(G, La, mat) { if (!CONTS.on || typeof chbBuild !== 'function' || typeof CHB === 'undefined') return; const t0 = performance.now(), c = CON.c;
+function conTsBuild(G, La, mat) { if (!CONTS.on || typeof chbBuild !== 'function' || typeof CHB === 'undefined') return; const t0 = performance.now(), c = CON.sc;
   const b0 = CHB.budget; CHB.budget = 1e9; let R = null; try { R = chbBuild(); } finally { CHB.budget = b0; } if (!R) throw new Error('chamber did not finish');
   CHB.g = null; CHB.ready = false;   /* the hub owns this root now: 08e's sweep (no title on this page) finds nothing to free */
   if (CHB.layers.card) CHB.layers.card.g.visible = false;   /* the 3-D name card: a title-only thing */
@@ -828,7 +881,7 @@ function conTsPosterTex() { const W = 1024, H = 512, cv = document.createElement
   tile(6, () => { bg('#1a1424', '#0b0810'); g.font = '900 34px Arial Black, sans-serif'; g.fillStyle = C; g.fillText('シアナイド', 22, 70); g.fillStyle = P; g.fillText('サイバー', 40, 120); g.fillStyle = Y; g.fillRect(20, 140, 216, 14); word('DANGER', Y, 50, 220, .06); });
   tile(7, () => { bg('#120c18', '#05030a'); for (let k = 0; k < 9; k++) { g.strokeStyle = [P, C, Y][k % 3]; g.lineWidth = 5 + R() * 7; g.beginPath(); g.moveTo(R() * 256, R() * 256); g.bezierCurveTo(R() * 256, R() * 256, R() * 256, R() * 256, R() * 256, R() * 256); g.stroke(); } word('TAG', Wt, 80, 160, -.2, P); });
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
-function conTsDress(G, Lf) { CONTS._t0 = CON.boxes.length; const tag = p => { for (let i = CONTS._t0; i < CON.boxes.length; i++) CON.boxes[i].part = p; CONTS._t0 = CON.boxes.length; }, c = CON.c, D = CONTSD, z0 = c.z + 11.9, X = 13.2, F = { x: c.x, z: z0, ry: 0 }, rng = conRng(91), PL = [];
+function conTsDress(G, Lf) { CONTS._t0 = CON.boxes.length; const tag = p => { for (let i = CONTS._t0; i < CON.boxes.length; i++) CON.boxes[i].part = p; CONTS._t0 = CON.boxes.length; }, c = CON.sc, D = CONTSD, z0 = c.z + 11.9, X = 13.2, F = { x: c.x, z: z0, ry: 0 }, rng = conRng(91), PL = [];
   const poster = (x, y, z, ry, w, h, i) => { const g = new THREE.PlaneGeometry(w, h), uv = g.attributes.uv, u0 = (i % 4) * .25, v0 = 1 - (Math.floor(i / 4) + 1) * .5; for (let k = 0; k < uv.count; k++) uv.setXY(k, u0 + .004 + uv.getX(k) * .242, v0 + .008 + uv.getY(k) * .484); g.rotateY(ry); g.translate(x, y, z); const nn = g.attributes.position.count; g.setAttribute('aB', new THREE.BufferAttribute(new Float32Array(nn).fill(y - h / 2), 1)); g.setAttribute('aT', new THREE.BufferAttribute(new Float32Array(nn).fill(y + h / 2), 1)); PL.push(g); };
   // the FACADE (the pads' side): poles, rails, walkways, braces, sheets, posters, lights, cables
   const lv = [0, 2.8, 5.6, 8.4, 11.2];
@@ -863,7 +916,7 @@ function conTsDress(G, Lf) { CONTS._t0 = CON.boxes.length; const tag = p => { fo
   const pg = mergeGeometries(PL); PL.forEach(q => q.dispose()); const pm = new THREE.Mesh(pg, new THREE.MeshBasicMaterial({ map: conTsPosterTex(), side: THREE.DoubleSide, toneMapped: false }));
   pm.material.color.setScalar(.85); pm.material.onBeforeCompile = sh => { sh.uniforms.uRoll = CONTS.uRoll; sh.vertexShader = 'attribute float aB; attribute float aT; uniform float uRoll;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed.y = max(transformed.y, aB + (aT - aB) * uRoll);'); }; pm.frustumCulled = true;   /* (SET FOLD) the posters ROLL UP */ G.add(pm); CONTS.posters = pm; }
 // the round LIFT under the deck: a steel ring in the floor, a hazard band, 8 lamps, 4 piston heads (the lift that will later carry the set up + down)
-function conTsLift(La) { const c = CON.c, F = { x: c.x, z: c.z, ry: 0 }, N = 24, r = 3.4;
+function conTsLift(La) { const c = CON.sc, F = { x: c.x, z: c.z, ry: 0 }, N = 24, r = 3.4;
   for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2, Fi = { x: c.x + Math.sin(a) * r, z: c.z + Math.cos(a) * r, ry: a };
     conBlk(La, Fi, 2 * Math.PI * r / N * 1.04, .32, .9, 0, .16, 0, CONTSD.metal2, { ch: .03 }); conBlk(La, Fi, 2 * Math.PI * r / N * 1.04, .05, .2, 0, .335, -.2, i % 2 ? CONTSD.haz : 0x1c1a22, { ch: .005 });
     if (i % 3 === 0) conGlow(La, Fi, .4, .06, .06, 0, .3, .47, i % 2 ? CONTSD.pink : CONTSD.cyan, 1.6); }
@@ -895,7 +948,7 @@ function conFoldSnd(k, dir) { try { const D = dir > 0;
 function conFoldApply(dt) { const T = CONTS, F = CONFO, dir = T.want ? 1 : -1, S = dir > 0 ? F.SINK : F.RISE, t = (dir > 0 ? T.k : 1 - T.k) * F.TT, e = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
   for (const k in S) { const [a, b] = S[k], x = Math.max(0, Math.min(1, (t - a) / (b - a))), p = dir > 0 ? e(x) : 1 - e(x), was = F.was[k] ?? p;
     if (T.k > 0 && T.k < 1 && ((dir > 0 && was <= 0 && p > 0) || (dir < 0 && was >= 1 && p < 1))) conFoldSnd(k, dir); F.was[k] = p; F.p[k] = p; }
-  const P = F.p, R = T.root, Pt = T.parts || {}, c = CON.c, z0 = c.z + 11.9, xL = c.x - 13.8, xR = c.x + 13.8, sc = v => Math.max(.02, 1 - v);
+  const P = F.p, R = T.root, Pt = T.parts || {}, c = CON.sc, z0 = c.z + 11.9, xL = c.x - 13.8, xR = c.x + 13.8, sc = v => Math.max(.02, 1 - v);
   T.uRoll.value = P.post; for (const nm of ['beam', 'holo', 'decals']) if (T.layers && T.layers[nm]) T.layers[nm].g.visible = P.holo < .5;
   if (Pt.cab) { const q = sc(P.cab); Pt.cab.scale.y = q; Pt.cab.position.y = 11 * (1 - q); } if (T.layers && T.layers.cables) { const q = sc(P.cab), g = T.layers.cables.g; g.scale.y = q; g.position.y = (CHB.RY || 3.6) * (1 - q); }
   if (Pt.walkF) { const q = sc(P.walk); Pt.walkF.scale.z = q; Pt.walkF.position.z = z0 * (1 - q); } if (Pt.walkL) { const q = sc(P.walk); Pt.walkL.scale.x = q; Pt.walkL.position.x = xL * (1 - q); } if (Pt.walkR) { const q = sc(P.walk); Pt.walkR.scale.x = q; Pt.walkR.position.x = xR * (1 - q); }
@@ -908,7 +961,7 @@ function conFoldApply(dt) { const T = CONTS, F = CONFO, dir = T.want ? 1 : -1, S
 // solid chamber mesh (not the cables / holograms / beam / decals / card / deck) is sampled over its triangles in world space; a 0.5 m floor cell holding
 // geometry in her BODY band (0.25 .. 2.0 m over the floor) is solid -- an arch's lintel is above it (open), its posts are in it (solid), floors + decks are
 // below it (walkable) -- the deck + the gate-side steps kept clear (her walk off the set); runs merged into boxes, tagged 'chamber' (off once the set folds).
-function conTsChamberCols(R) { const c = CON.c, CS = .5, B0 = .25, B1 = 2.0, cells = new Map(), skip = new Set(['cables', 'holo', 'beam', 'decals', 'card', 'deck']), L = CONTS.layers || {}, skipG = new Set(Object.keys(L).filter(k => skip.has(k)).map(k => L[k].g));
+function conTsChamberCols(R) { const c = CON.sc, CS = .5, B0 = .25, B1 = 2.0, cells = new Map(), skip = new Set(['cables', 'holo', 'beam', 'decals', 'card', 'deck']), L = CONTS.layers || {}, skipG = new Set(Object.keys(L).filter(k => skip.has(k)).map(k => L[k].g));
   const A = new THREE.Vector3(), Bv = new THREE.Vector3(), Cv = new THREE.Vector3(), P = new THREE.Vector3(); R.updateMatrixWorld(true);
   R.traverse(o => { if (!(o.isMesh) || !o.geometry || !o.geometry.attributes.position) return; for (let q = o; q && q !== R; q = q.parent) if (skipG.has(q)) return;
     const pos = o.geometry.attributes.position, idx = o.geometry.index, n = idx ? idx.count : pos.count, M = o.matrixWorld, inst = o.isInstancedMesh ? o.count : 1, IM = new THREE.Matrix4(), W = new THREE.Matrix4();
@@ -928,7 +981,7 @@ function conTsChamberCols(R) { const c = CON.c, CS = .5, B0 = .25, B1 = 2.0, cel
   CONTS.chamberCols = { cells: cells.size, boxes: nb }; }
 function conTsLamps(G) { const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, .75, .1), toneMapped: false }), L = [];
   for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2, g = new THREE.BoxGeometry(.5, .22, .22); g.translate(0, 0, 3.75); g.rotateY(a); L.push(g); }
-  const M = new THREE.Mesh(mergeGeometries(L), m); L.forEach(q => q.dispose()); M.position.set(CON.c.x, .42, CON.c.z); M.visible = false; G.add(M); CONTS.lamps = M; }
+  const M = new THREE.Mesh(mergeGeometries(L), m); L.forEach(q => q.dispose()); M.position.set(CON.sc.x, .42, CON.sc.z); M.visible = false; G.add(M); CONTS.lamps = M; }
 function conTsLiftTick(dt) { const T = CONTS; if (!T.mov) return; const anyOn = T.anyOn = !!(CON.pads && CON.pads.some(p => p.on));
   const hv = CON.pads ? Math.max(...CON.pads.map(p => p.holo.material.uniforms.uRev.value)) : 0;
   T.want = (CON.padLock ? T.lock : anyOn) || (CON.st !== 'hall') ? 1 : (hv > .04 ? 1 : 0);   /* up again only once the hologram is down (PAD LOCK: the lock holds it down) */
@@ -946,13 +999,13 @@ function conTsLiftTick(dt) { const T = CONTS; if (!T.mov) return; const anyOn = 
 // back after every render (scene.onAfterRender, chained) -- the follow rig never sees the override.
 const CONIN = { mode: (() => { try { return localStorage.getItem('jax.hubEntry2') === 'OLD' ? 'OLD' : 'STAGE'; } catch (e) { return 'STAGE'; } })(), ph: null, t: 0, hold: 1.0, swing: 1.5, sv: null };
 CONIN.want = CONIN.mode === 'STAGE' && !/[?&](sb|zone)=/.test(document.referrer || '');
-function conInStart() { const P = player, c = CON.c; CONIN.ph = 'hold'; CONIN.t = 0; P.pos.set(c.x, CONTS.liftY + .02, c.z); P.vel.set(0, 0, 0); P.yaw = Math.PI; camYaw = Math.PI;
+function conInStart() { const P = player, c = CON.sc; CONIN.ph = 'hold'; CONIN.t = 0; P.pos.set(c.x, CONTS.liftY + .02, c.z); P.vel.set(0, 0, 0); P.yaw = Math.PI; camYaw = Math.PI;
   if (!conInStart.hooked) { conInStart.hooked = true; const prev = scene.onAfterRender; scene.onAfterRender = function (...a) { conInRestore(); return prev ? prev.apply(this, a) : undefined; }; } }
 function conInTick(dt) { const I = CONIN, P = player; if (!I.ph) { if (I.want && CONTS.root && CON.st === 'hall' && !(typeof loadUp === 'function' && loadUp()) && !(typeof WARMUP !== 'undefined' && WARMUP.hold)) { I.want = false; conInStart(); } return; }
-  I.t += dt; if (I.ph !== 'done') { const c = CON.c; P.pos.set(c.x, CONTS.liftY + .02, c.z); P.vel.set(0, 0, 0); P.grounded = true; P.yaw = Math.PI; camYaw = Math.PI; }   /* hers again only after the swing */
+  I.t += dt; if (I.ph !== 'done') { const c = CON.sc; P.pos.set(c.x, CONTS.liftY + .02, c.z); P.vel.set(0, 0, 0); P.grounded = true; P.yaw = Math.PI; camYaw = Math.PI; }   /* hers again only after the swing */
   if (I.ph === 'hold' && I.t >= I.hold) { I.ph = 'swing'; I.t = 0; } else if (I.ph === 'swing' && I.t >= I.swing) { I.ph = 'done'; I.t = 0; } else if (I.ph === 'done') I.ph = null; }
 const _cinA = new THREE.Vector3(), _cinL = new THREE.Vector3(), _cinB = new THREE.Vector3(), _cinF = new THREE.Vector3();
-function conInCam() { const I = CONIN; if (!I.ph || I.ph === 'done') return; const c = CON.c, cam = camera;
+function conInCam() { const I = CONIN; if (!I.ph || I.ph === 'done') return; const c = CON.sc, cam = camera;
   if (!I.sv) I.sv = { p: new THREE.Vector3(), q: new THREE.Quaternion(), fov: 0, vo: null };
   I.sv.p.copy(cam.position); I.sv.q.copy(cam.quaternion); I.sv.fov = cam.fov; I.sv.vo = cam.view && cam.view.enabled ? cam.view.offsetY : null; I.sv.on = true;   /* the game's own camera, put back after the render */
   const piv = _cinB.set(c.x, CONTS.liftY + 1.0, c.z), A = _cinA.set(c.x - .43, CONTS.liftY + .97, c.z - 6.32), LA = _cinL.set(c.x + .21, CONTS.liftY + 1.32, c.z + 3.66);   /* the title pose (the matched one) */
@@ -1079,8 +1132,17 @@ function conMuralTick() { conMuralWant(); const Q = CONPLQ.q; if (!Q.length || C
   if (typeof createImageBitmap === 'function') fetch(url).then(r => r.blob()).then(b => createImageBitmap(b, { imageOrientation: 'flipY', resizeWidth: CONPLQ.hw, resizeHeight: CONPLQ.hh, resizeQuality: 'high' }))
     .then(bm => setTimeout(() => swap(bm), 0)).catch(e => { console.warn('mural hi', e); CONPLQ.st[i] = 0; done(); });
   else { const im = new Image(); im.onload = () => { const cv = document.createElement('canvas'); cv.width = CONPLQ.hw; cv.height = CONPLQ.hh; cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); swap(cv); }; im.onerror = () => { CONPLQ.st[i] = 0; done(); }; im.src = url; } }
+// (HUB LAYOUT CIRCLE) the mural SLOTS: the main wall's four arcs between the doorways first, then the WEST room's wall, then the EAST room's (either side of its
+// hop route); each slot { cx, cz: its circle's centre, r: inset from that wall, a: its angle }, centred along each arc, sp m apart, clear of the seam pylons
+function conMuralSlots(inset, sp) { const L = [], c = CON.c, R = CON.R, rm = CONLAY.rooms.slice().sort((p, q) => p.a - q.a), mg = 4.4;
+  const arc = (cx, cz, r, a0, a1) => { const span = (a1 - a0) * r; if (span < 0) return; const n = Math.floor(span / sp) + 1, st = (a0 + a1) / 2 - (n - 1) * sp / 2 / r; for (let i = 0; i < n; i++) L.push({ cx, cz, r, a: st + i * sp / r }); };
+  const rr = R - inset; for (let k = 0; k < rm.length; k++) { const A = rm[k], B = rm[(k + 1) % rm.length]; arc(c.x, c.z, rr, A.a + A.be + mg / rr, B.a - B.be + (k === rm.length - 1 ? Math.PI * 2 : 0) - mg / rr); }
+  const W = rm.find(q => q.id === 'west'), E = rm.find(q => q.id === 'east');
+  if (W) { const r = W.r - inset; arc(W.x, W.z, r, W.a - W.th + mg / r, W.a + W.th - mg / r); }
+  if (E) { const r = E.r - inset; arc(E.x, E.z, r, E.a - E.th + mg / r, E.a - .70); arc(E.x, E.z, r, E.a + 1.06, E.a + E.th - mg / r); }   /* (the hop route's sector left clear) */
+  return L; }
 function conPlaques(G) { if (CONPLQ.mode === 'OFF' || typeof PLOAD === 'undefined') return; const big = CONPLQ.mode === 'MURAL', AS = big ? 2048 : 1024, tw = big ? 288 : 146, th = big ? 512 : 256;
-  const ids = (PLOAD.cards || []).slice(0, CONPLQ.cols * 4), n = ids.length; if (!n) return;
+  const SL = CONLAY.on ? conMuralSlots(big ? 2.5 : .9, big ? 4.9 : 3.3) : null, ids = (PLOAD.cards || []).slice(0, SL ? Math.min(CONPLQ.cols * 4, SL.length) : CONPLQ.cols * 4), n = ids.length; if (!n) return;
   const hi = false, cv = document.createElement('canvas'); cv.width = cv.height = hi ? 1 : AS; const g = cv.getContext('2d'); g.fillStyle = '#120f1c'; g.fillRect(0, 0, AS, AS);   /* HIGH: no atlas at all */
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; let left = n;
   if (!hi) ids.forEach((id, i) => { const im = new Image(); im.onload = im.onerror = () => { try { if (im.naturalWidth) { const x = (i % CONPLQ.cols) * tw, y = Math.floor(i / CONPLQ.cols) * th, sc = tw / im.naturalWidth, h = im.naturalHeight * sc;
@@ -1096,7 +1158,9 @@ function conPlaques(G) { if (CONPLQ.mode === 'OFF' || typeof PLOAD === 'undefine
   const P = new THREE.InstancedMesh(geo, mat, n), Fm = new THREE.InstancedMesh(new THREE.BoxGeometry(W + FB, H + FB, FD), new THREE.MeshStandardMaterial({ color: 0x1a1626, roughness: .5, metalness: .4, emissive: 0x3fe8ff, emissiveIntensity: .06 }), n);
   const r = big ? CON.R - 2.5 : CON.R - .9, y = big ? 1.8 + H / 2 : 3.45, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(1, 1, 1), V = new THREE.Vector3();
   const arcs = big ? [[-2.2, .2], [.6, 2.2]] : [[Math.PI + .625, Math.PI + .625 + Math.PI * 2 - 1.25]], len = arcs.reduce((t, A) => t + A[1] - A[0], 0); let k = 0;
-  arcs.forEach((A, ai) => { const m = ai === arcs.length - 1 ? n - k : Math.round(n * (A[1] - A[0]) / len); for (let j = 0; j < m; j++, k++) { const a = A[0] + (A[1] - A[0]) * (j + .5) / m, sx = Math.sin(a), sz = Math.cos(a);
+  if (SL) for (; k < n; k++) { const q = SL[k], sx = Math.sin(q.a), sz = Math.cos(q.a); Q.setFromAxisAngle(V.set(0, 1, 0), q.a + Math.PI);   /* (CIRCLE) a slot on its own circle, facing that circle's centre */
+    P.setMatrixAt(k, M.compose(V.set(q.cx + sx * q.r, y, q.cz + sz * q.r), Q, S)); Fm.setMatrixAt(k, M.compose(V.set(q.cx + sx * (q.r + .04 + FD / 2), y, q.cz + sz * (q.r + .04 + FD / 2)), Q, S)); }
+  if (!SL) arcs.forEach((A, ai) => { const m = ai === arcs.length - 1 ? n - k : Math.round(n * (A[1] - A[0]) / len); for (let j = 0; j < m; j++, k++) { const a = A[0] + (A[1] - A[0]) * (j + .5) / m, sx = Math.sin(a), sz = Math.cos(a);
       Q.setFromAxisAngle(V.set(0, 1, 0), a + Math.PI);   /* facing the hall's centre */
       P.setMatrixAt(k, M.compose(V.set(CON.c.x + sx * r, y, CON.c.z + sz * r), Q, S)); Fm.setMatrixAt(k, M.compose(V.set(CON.c.x + sx * (r + .04 + FD / 2), y, CON.c.z + sz * (r + .04 + FD / 2)), Q, S)); } });
   for (const o of [P, Fm]) { o.frustumCulled = false; G.add(o); } CONPLQ.mesh = P;
@@ -1303,15 +1367,17 @@ function conBreakables() { const c = CON.c, cx = i => Math.floor((c.x + i) / CEL
     try { for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) for (let k = 0; k < d; k++) { addCell(i0 + i, j, k0 + k, col(i, j, k), sid); K.push(key(i0 + i, j, k0 + k)); } } finally { recording = false; }
     try { cullKeys(K); } catch (e) {} CON.cellN = (CON.cellN || 0) + K.length; };
   const ring = (i, j, k) => j % 4 === 3 ? CY : (i + k + j) % 5 === 0 ? P2 : W;
-  for (const [ph, r] of [[1.35, 21], [-1.35, 21], [2.6, 21.5], [-2.6, 21.5]]) box(r * Math.sin(ph) - .75, r * Math.cos(ph) - .75, 3, 3, 8, ring);   /* four pillars, 4 m */
-  box(21.5, 13.5, 2, 12, 3, (i, j, k) => j === 2 ? CY : (k % 3 === 0 ? P2 : W));   /* a low wall, 6 m */
+  for (const [ph, r] of CONLAY.on ? [[1.29, 22], [1.86, 22], [-1.29, 22], [-1.86, 22]] : [[1.35, 21], [-1.35, 21], [2.6, 21.5], [-2.6, 21.5]]) box(r * Math.sin(ph) - .75, r * Math.cos(ph) - .75, 3, 3, 8, ring);   /* four pillars, 4 m (CIRCLE: flanking the east + west doorways) */
+  if (!CONLAY.on) box(21.5, 13.5, 2, 12, 3, (i, j, k) => j === 2 ? CY : (k % 3 === 0 ? P2 : W));   /* a low wall, 6 m (CIRCLE: none -- it stood across the east doorway) */
+  const SX = CONLAY.on ? -32.5 : -21, SZ = CONLAY.on ? 2.5 : 15.5;   /* the stepped stack (CIRCLE: in the WEST room) */
   { const sid = nextSid++, K = []; CON.sids.push(sid); recording = true; try { for (let L = 0; L < 3; L++) { const s = 6 - 2 * L, o = L; for (let i = 0; i < s; i++) for (let k = 0; k < s; k++) for (let j = L * 2; j < L * 2 + 2; j++) {
-      const I = cx(-21) + o + i, Kk = cz(15.5) + o + k; addCell(I, j, Kk, j === L * 2 + 1 && (i === 0 || k === 0 || i === s - 1 || k === s - 1) ? CY : W, sid); K.push(key(I, j, Kk)); } } } finally { recording = false; } try { cullKeys(K); } catch (e) {} CON.cellN += K.length; }   /* a stepped stack */
+      const I = cx(SX) + o + i, Kk = cz(SZ) + o + k; addCell(I, j, Kk, j === L * 2 + 1 && (i === 0 || k === 0 || i === s - 1 || k === s - 1) ? CY : W, sid); K.push(key(I, j, Kk)); } } } finally { recording = false; } try { cullKeys(K); } catch (e) {} CON.cellN += K.length; }   /* a stepped stack */
   try { cellsDirty(); } catch (e) {} }
 // the loose cubes: home spots in the open floor (a mid band off the routes), each a little physics body pulled back to its home
 function conLooseBuild(G, mat) { const c = CON.c, rng = conRng(31); CONL.list = [];
   for (let t = 0; CONL.list.length < CONL.n && t < 400; t++) { const a = rng() * Math.PI * 2, r = 14 + rng() * 13, x = c.x + r * Math.sin(a), z = c.z + r * Math.cos(a), sz = .9 + rng() * .8, y = 1.2 + rng() * 3.6;
     if (Math.abs(x - c.x) < 4 && z - c.z > 8) continue;   /* her arrival lane */
+    if (CONLAY.on && (Math.abs(x - CON.sc.x) < 16 && z - CON.sc.z > -10 || CONLAY.rooms.some(q => Math.hypot(x - q.x, z - q.z) < q.r + 2))) continue;   /* (CIRCLE) off the set, out of the doorways */
     if (!CONHUB.motes && r < 22) continue;   /* (strip-back) only out by the wall: they frame the space */
     if (CON.boxes.some(b => Math.hypot(b.x - x, b.z - z) < Math.max(b.hx, b.hz) + 2.2)) continue; if (CONL.list.some(L => Math.hypot(L.h.x - x, L.h.z - z) < 3.2)) continue; if (Math.hypot(x - c.x, z - (c.z - 27 * CON.s)) < 12) continue;
     const L = { h: new THREE.Vector3(x, y, z), p: new THREE.Vector3(x, y, z), v: new THREE.Vector3(), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(rng(), rng() * 6, rng())), w: new THREE.Vector3(), sz, ph: rng() * 7, f: (150 + 230 * (1.7 - sz) / .8) * (.88 + rng() * .24), bumpT: -9, box: { x, z, c: 1, s: 0, hx: sz / 2, hz: sz / 2, y0: y - sz / 2, y1: y + sz / 2, loose: 1 }, hitT: -9 };
@@ -1388,7 +1454,7 @@ function conPartTick(dt) { const m = CONPZ.pts; if (!m || !CONPZ.on || dt <= 0) 
 function conBuild() { if (CON.built) return; CON.built = true; const c = CON.c, R = CON.R, s = CON.s, G = CON.g = new THREE.Group(); G.name = 'the construct'; scene.add(G);
   const rng = conRng(77), L = [], La = [], Lt = [], PL = [], mat = conMat(), arches = [];
   CON.arches = arches;   /* (Dec 11) no bay arches: ONE GATE + the PADS (conGateBuild / conPadsBuild) */
-  if (CON.sig) { conSigilBase(Lt, c); if (CONHUB.sigil) conSigilBuild(G); } else conCenterPad(Lt, c); conWall(L, c, R);   /* (1680) the flat pad replaced the stepped tower */ conBlocks(La, c, R, rng);
+  if (CON.sig) { conSigilBase(Lt, c); if (CONHUB.sigil) conSigilBuild(G); } else conCenterPad(Lt, c); if (CONLAY.on) conLayWalls(L); else conWall(L, c, R);   /* (1680) the flat pad replaced the stepped tower */ if (CONLAY.on) conLayBlocks(La, rng); else conBlocks(La, c, R, rng);
   try { conTsBuild(G, La, mat); } catch (e) { console.warn('hub title set', e); CONTS.err = String(e && e.message || e); } conPadsBuild(G, La, mat); conHoloBootMake(G); try { conPlaques(G); } catch (e) { console.warn('construct plaques', e); } CON.callL = La; if (CONHUB.holos) conPresenceBuild(G);
   const hall = new THREE.Mesh(conMerge(L), mat), tower = new THREE.Mesh(conMerge(Lt), mat), archM = new THREE.Mesh(conMerge(La), mat);   /* the wall / the hub / the arches + blocks: 3 draws, one program */
   for (const m of [hall, tower, archM]) { m.frustumCulled = false; G.add(m); } CON.hall = hall; CON.tower = tower; CON.archM = archM;
@@ -1396,7 +1462,7 @@ function conBuild() { if (CON.built) return; CON.built = true; const c = CON.c, 
   const rg = conRingGeo(CON.ringR), ring = new THREE.Mesh(rg, mat); ring.position.set(c.x, CON.ringY, c.z); ring.frustumCulled = false; G.add(ring); CON.ring = ring;
   CON.ringAnn = { r0: CON.ringR - 1.2, r1: CON.ringR + 1.2, y: CON.ringY + .8, ring: 1 }; CON.ann.push(CON.ringAnn);
   // the floor
-  const fl = new THREE.Mesh(new THREE.CircleGeometry(R + 7, 96).rotateX(-Math.PI / 2), conFloorMat(R, arches)); fl.position.set(c.x, 0, c.z); fl.receiveShadow = true; fl.renderOrder = -1; G.add(fl); CON.floor = fl;
+  const fl = new THREE.Mesh(new THREE.CircleGeometry(CONLAY.on ? CONLAY.Rf : R + 7, CONLAY.on ? 128 : 96).rotateX(-Math.PI / 2), conFloorMat(R, arches)); fl.position.set(c.x, 0, c.z); fl.receiveShadow = true; fl.renderOrder = -1; G.add(fl); CON.floor = fl;
   // the beam, the portals
   CON.beamM = conBeam(c, R); G.add(CON.beamM); CON.beamM.visible = CON.beam; conGateBuild(G, mat);
   // the floating cubes (one InstancedMesh): a high band over the hall + a mid band near the wall, each bobbing + turning
@@ -1458,7 +1524,7 @@ function conPools(Q) { const c = CON.c, s = CON.s, Pp = CONU.uPLp.value, Pc = CO
   const put = (x, y, z, R, hex, I) => { if (i > 5) return; Pp[i].set(x, y, z, R); Pc[i].setHex(hex).convertSRGBToLinear().multiplyScalar(I * k); i++; };
   { const D = CON_DEST.find(d => d.id === CON.arm); put(c.x, 2.4, c.z - CONGATE.r * s + 2.5, 9 * s, D ? D.col : 0xffa040, 1.6); }   /* the gate: its armed colour, else amber */
   for (const p of CON.pads || []) put(p.x, .9, p.z, 4.2, p.D.col, 1.25);   /* each pad, its destination colour */
-  for (const sd of [-1, 1]) put(c.x + sd * (CON.R - 2.5) * s, 5, c.z - 4 * s, 10 * s, CONPC.ref ? 0xff3fb8 : 0xffb060, 1.1);   /* two amber wall fixtures */
+  for (const sd of [-1, 1]) put(c.x + sd * (CONLAY.on ? CON.R + 2 : (CON.R - 2.5) * s), 5, c.z - (CONLAY.on ? 0 : 4 * s), CONLAY.on ? 11 : 10 * s, CONPC.ref ? 0xff3fb8 : 0xffb060, 1.1);   /* two amber wall fixtures (CIRCLE: one in each side room) */
   for (; i < 6; i++) { Pp[i].set(0, -999, 0, 1); Pc[i].setRGB(0, 0, 0); } }
 const CONT = { pk: 1, hc: new THREE.Color(0x6c66a0), hg: new THREE.Color(0x120e1c), sc: new THREE.Color(0xc8bcff), fc: new THREE.Color(0x3fd8ff), bg: new THREE.Color(0x08070e), hi: .75, si: 1.05, fi: .7, env: .6, exp: 1, last: 0, init: false };
 function conRigNow() { if (!(CONPAL.on && CONPAL.dark)) return null; const now = performance.now(), dt = CONT.init ? Math.min(.1, (now - CONT.last) / 1000) : 1; CONT.last = now;
@@ -1479,10 +1545,12 @@ function conLight() { if (!CON.on || !CON.built || selecting) return; if (CONSD.
   scene.fog.near = CON.fog ? CONRIG.fn * CON.s : 4000; scene.fog.far = CON.fog ? CONRIG.ff * CON.s : 5000; KL.exposure = 1.0 * CON.exp * (QT ? QT.exp : 1); }
 // ---- her: the floor (01 ugFloor), the sides (10, after her axis moves), the ring carrying her (00b GF.mover)
 const CONTOL = .35;
-function conFloor(x, z, y) { if (!CON || !conPhys()) return null; const dx = x - CON.c.x, dz = z - CON.c.z, r = Math.hypot(dx, dz); if (r > CON.R + 9) return null;
+function conFloor(x, z, y) { if (!CON || !conPhys()) return null; const dx = x - CON.c.x, dz = z - CON.c.z, r = Math.hypot(dx, dz); if (CONLAY.on ? !CONLAY.C.some(C => Math.hypot(x - C.x, z - C.z) < C.r + 9) : r > CON.R + 9) return null;
   let top = 0; const e = HALF * .5;
   for (const b of CON.boxes) { if (b.y1 > y + CONTOL || b.y1 <= top) continue; const ox = x - b.x, oz = z - b.z, lx = b.c * ox - b.s * oz, lz = b.s * ox + b.c * oz; if (Math.abs(lx) < b.hx + e && Math.abs(lz) < b.hz + e) top = b.y1; }
-  for (const A of CON.ann) { if (A.y > y + CONTOL || A.y <= top || (A.ring && (!CON.ride || CONP.tilt > .02))) continue; if (r >= A.r0 - e && r <= A.r1 + e) top = A.y; }
+  for (const A of CON.ann) { if (A.y > y + CONTOL || A.y <= top || (A.ring && (!CON.ride || CONP.tilt > .02))) continue; let rr = r;
+    if (A.cx !== undefined) { const ax = x - A.cx, az = z - A.cz; rr = Math.hypot(ax, az); if (A.a0 !== undefined && !conAngIn(Math.atan2(ax, az), A.a0 - .02, A.a1 + .02)) continue; }   /* (CIRCLE) a gallery ARC on its own circle */
+    if (rr >= A.r0 - e && rr <= A.r1 + e) top = A.y; }
   return top; }
 function conPush(P) { if (!CON || !conPhys() || P !== player) return; const p = P.pos, v = P.vel, rad = HALF + .02;
   for (const b of CON.boxes) { if (p.y + HEIGHT <= b.y0 || p.y >= b.y1 - CONTOL) continue; const ox = p.x - b.x, oz = p.z - b.z, lx = b.c * ox - b.s * oz, lz = b.s * ox + b.c * oz;
@@ -1491,9 +1559,13 @@ function conPush(P) { if (!CON || !conPhys() || P !== player) return; const p = 
     let nx, nz, d; if (px < pz) { const sg = lx < 0 ? -1 : 1; nx = b.c * sg; nz = -b.s * sg; d = px; } else { const sg = lz < 0 ? -1 : 1; nx = b.s * sg; nz = b.c * sg; d = pz; }
     if (b.loose) conLooseBump(b, nx, nz, P); p.x += nx * d; p.z += nz * d; const vn = v.x * nx + v.z * nz; if (vn < 0) { v.x -= nx * vn; v.z -= nz * vn; } }
   // the wall: a radial limit by height (tier faces at R / R + 1.5 / R + 3, the top cap out to R + 6.5)
-  const dx = p.x - CON.c.x, dz = p.z - CON.c.z, r = Math.hypot(dx, dz), R = CON.R, lim = (p.y < 7.95 ? R : p.y < 15.95 ? R + 1.5 : p.y < 24.5 ? R + 3 : R + 6.5) - HALF;
+  const tier = R => (p.y < 7.95 ? R : p.y < 15.95 ? R + 1.5 : p.y < 24.5 ? R + 3 : R + 6.5) - HALF;
+  let dx = p.x - CON.c.x, dz = p.z - CON.c.z, r = Math.hypot(dx, dz), lim = tier(CON.R), cx0 = CON.c.x, cz0 = CON.c.z;
+  if (CONLAY.on && r > lim) { let bd = r - lim;   /* (CIRCLE) the UNION of the circles: inside any one = free; else back onto the nearest */
+    for (const C of CONLAY.rooms) { const ex = p.x - C.x, ez = p.z - C.z, er = Math.hypot(ex, ez), el = tier(C.r); if (er <= el) { bd = -1; break; } if (er - el < bd) { bd = er - el; dx = ex; dz = ez; r = er; lim = el; cx0 = C.x; cz0 = C.z; } }
+    if (bd < 0) r = 0; }
   if (r > lim) { const nx = dx / r, nz = dz / r, ax = Math.abs(nx) >= Math.abs(nz) ? 'x' : 'z', va = v[ax];
-    p.x = CON.c.x + nx * lim; p.z = CON.c.z + nz * lim; const vn = v.x * nx + v.z * nz; if (vn > 0) { v.x -= nx * vn; v.z -= nz * vn; }
+    p.x = cx0 + nx * lim; p.z = cz0 + nz * lim; const vn = v.x * nx + v.z * nz; if (vn > 0) { v.x -= nx * vn; v.z -= nz * vn; }
     if (CON.wrun && vn > .05 && p.y < 24.5 && typeof wrHit === 'function') try { wrHit(ax, va, P.grounded); } catch (e) {} } }   /* the face hit -> the game's own WALL RUN (07b), on the axis the wall faces most */
 function conMover(dt, P) { if (!conPhys() || selecting || !CON.ride || !CON.spin || !P.grounded || CONP.tilt > .02) return; const A = CON.ringAnn, dx = P.pos.x - CON.c.x, dz = P.pos.z - CON.c.z, r = Math.hypot(dx, dz);
   if (Math.abs(P.pos.y - A.y) > .06 || r < A.r0 - .3 || r > A.r1 + .3) return; const a = CON.ringSpin * Math.min(dt, .1), cs = Math.cos(a), sn = Math.sin(a);
@@ -1514,11 +1586,13 @@ function conHerMirror(dt) { const G = CON.mirHer; if (!G) return; const on = CON
 // WALL RUN on the round wall: the game's wall run (07b) finds faces through overlaps() probes (short boxes). Here the wall answers those probes as the
 // locally axis-aligned face it is closest to (x or z, by where she is round the hall), out to its tier's face radius -- her own moves (1.7 m boxes) are
 // not answered here (the radial clamp, conPush, holds her: no snag running along the curve).
-function conOverlaps(minx, miny, minz, maxx, maxy, maxz, out) { if (!conPhys() || !CON.wrun || maxy - miny > 1.64) return; const R = CON.R, cx = (minx + maxx) / 2 - CON.c.x, cz = (minz + maxz) / 2 - CON.c.z;
-  if (cx * cx + cz * cz < (R - 3) * (R - 3)) return;
-  for (const [y0, y1, Rf] of CONWB) { const rf = Rf + R; if (maxy <= y0 || miny >= y1) continue;
-    if (Math.abs(cx) >= Math.abs(cz)) { const sg = cx < 0 ? -1 : 1, xw = CON.c.x + sg * Math.sqrt(Math.max(0, rf * rf - cz * cz)); if (sg > 0 ? maxx > xw : minx < xw) out.push(sg > 0 ? xw : xw - 60, y0, minz, sg > 0 ? xw + 60 : xw, y1, maxz); }
-    else { const sg = cz < 0 ? -1 : 1, zw = CON.c.z + sg * Math.sqrt(Math.max(0, rf * rf - cx * cx)); if (sg > 0 ? maxz > zw : minz < zw) out.push(minx, y0, sg > 0 ? zw : zw - 60, maxx, y1, sg > 0 ? zw + 60 : zw); } } }
+function conOverlaps(minx, miny, minz, maxx, maxy, maxz, out) { if (!conPhys() || !CON.wrun || maxy - miny > 1.64) return; const mx = (minx + maxx) / 2, mz = (minz + maxz) / 2;
+  for (const C of CONLAY.C) { const R = C.r, ox = C.x, oz = C.z, cx = mx - ox, cz = mz - oz;   /* (CIRCLE) every circle's wall; CLASSIC: the one */
+    if (cx * cx + cz * cz < (R - 3) * (R - 3)) continue;
+    if (CONLAY.on && CONLAY.C.some(D => D !== C && Math.hypot(mx - D.x, mz - D.z) < D.r - .5)) continue;   /* in another circle's floor: no wall of this one here */
+    for (const [y0, y1, Rf] of CONWB) { const rf = Rf + R; if (maxy <= y0 || miny >= y1) continue;
+      if (Math.abs(cx) >= Math.abs(cz)) { const sg = cx < 0 ? -1 : 1, xw = ox + sg * Math.sqrt(Math.max(0, rf * rf - cz * cz)); if (sg > 0 ? maxx > xw : minx < xw) out.push(sg > 0 ? xw : xw - 60, y0, minz, sg > 0 ? xw + 60 : xw, y1, maxz); }
+      else { const sg = cz < 0 ? -1 : 1, zw = oz + sg * Math.sqrt(Math.max(0, rf * rf - cx * cx)); if (sg > 0 ? maxz > zw : minz < zw) out.push(minx, y0, sg > 0 ? zw : zw - 60, maxx, y1, sg > 0 ? zw + 60 : zw); } } } }
 const CONWB = [[0, 8, 0], [8, 16, 1.5], [16, 24.6, 3]];   /* the tier bands: y0, y1 (the top she vaults onto), the face's radius past R */
 // ---- THE WAY OUT (Colin, Dec 11: "activate one of the portals and walk through it and the story mode kind of evolves around you"): through the GATE's
 // open membrane (a pad armed it):
@@ -2003,7 +2077,7 @@ function conDiveCam() { const S = CONSD, P = player, want = S.ph === 'top' || S.
 // ---- the tick (10): the build at the first play frame + her spawn, the ring, the cubes, the beam, the tank
 function conTick(dt) { if (!CON || selecting || !model) return; if (!CON.on) { if (CONSD.ph) try { conDiveTick(Math.min(dt, .1)); } catch (e) { CONSD.ph = null; console.warn('sky dive', e); } if (CONAR.ph) try { conArTick(Math.min(dt, .1)); } catch (e) { CONAR.ph = null; console.warn('arrival', e); } return; }   /* (conSkyDive) the dive outside the hub */ try { conTsTick(Math.min(dt, .1)); } catch (e) { if (!CONTS.terr) { CONTS.terr = 1; console.warn('hub title set tick', e); } } if (CONSD.ph) conDiveTick(Math.min(dt, .1)); if (CONAR.ph) conArTick(Math.min(dt, .1)); if (CON.st === 'gone') return;
   if (CON.st === 'dissolve' || CON.st === 'build') { CON.t += dt; CONU.uT.value = CON.t; conWarpTick(Math.min(dt, .1)); conGoTick(Math.min(dt, .1)); if (CON.st === 'build') return; }
-  if (!CON.built) { conBuild(); const P = player; P.pos.set(CON.c.x, 0, CON.c.z + 27 * CON.s); P.vel.set(0, 0, 0); camYaw = P.yaw = Math.PI; }   /* (strip-back) the pads drawn together (phi +-.3): all three in her first view */
+  if (!CON.built) { conBuild(); const P = player; P.pos.set(CON.c.x, 0, CONLAY.on ? CON.sc.z - 10 : CON.c.z + 27 * CON.s); P.vel.set(0, 0, 0); camYaw = P.yaw = Math.PI; }   /* (CIRCLE) in front of the set, facing the gate */   /* (strip-back) the pads drawn together (phi +-.3): all three in her first view */
   CON.t += dt; CONU.uT.value = CON.t; const d = Math.min(dt, .1);
   if (CON.spin) { CON.ringA += CON.ringSpin * d; CON.ring.rotation.y = CON.ringA; if (CON.ringMir) CON.ringMir.rotation.y = CON.ringA; }
   if (CON.st === 'hall') { if (CON.pres) conPresenceTick(d); conLooseTick(d); conPartTick(d); } if (CONPZ.pts) CONPZ.pts.visible = CON.st === 'hall' && CONPZ.on;
@@ -2040,6 +2114,7 @@ setTimeout(() => { if (!CON.on || typeof perfRow !== 'function') return; const s
   btn(() => 'CONSTRUCT EXPOSURE: x' + CON.exp.toFixed(2), () => { const L = [.85, 1, 1.15, 1.3]; CON.exp = L[(L.indexOf(CON.exp) + 1) % L.length] || 1; sv('jax.conExp', CON.exp); });
   btn(() => 'CONSTRUCT NEON: x' + (CONU.uGK.value / 4.6).toFixed(2), () => { const L = [.6, 1, 1.4]; const k = CONU.uGK.value / 4.6; CONU.uGK.value = 4.6 * (L[(L.findIndex(v => Math.abs(v - k) < .01) + 1) % 3]); });
   btn(() => 'CONSTRUCT CENTRE: ' + (CON.sig ? 'SIGIL (the loader\'s mark, flat, 3-D layers, 1 draw)' : 'PAD (the 1685 flat pad)') + ' (reloads)', () => { sv('jax.conSig', CON.sig ? 'PAD' : 'SIGIL'); try { navGo(location.href); } catch (e) { location.reload(); } });
+  btn(() => 'HUB LAYOUT: ' + (CONLAY.on ? 'CIRCLE (one 60 m circle + four side rooms on its rim: PORTAL north, GARAGE / title set south, EAST + WEST open; pads round the edge at 24 m)' : 'CLASSIC (1870: one 72 m hall, the set at the centre, the pads in front of it)') + ' -- reloads', () => { sv('jax.hubLayout', CONLAY.on ? 'CLASSIC' : 'CIRCLE'); try { navGo(location.href); } catch (e) { location.reload(); } });
   btn(() => 'SET FOLD: ' + (CONTS.fold === 'INTRICATE' ? 'INTRICATE (2.8 s: posters roll, cables reel, walkways fold, the chamber retracts, poles telescope, crates drop, the iris hatch seals -- each its own sound)' : 'SIMPLE (1849: the whole set slides down in 1.2 s)') + ' -- reloads', () => { sv('jax.setFold', CONTS.fold === 'INTRICATE' ? 'SIMPLE' : 'INTRICATE'); try { navGo(location.href); } catch (e) { location.reload(); } });
   btn(() => 'PAD LOCK: ' + (CON.padLock ? 'ON (a destination pad locks the set down + its hologram; the CHARACTER pad brings the set back up)' : 'OFF (1849: the set rises as soon as she steps off)') + ' -- reloads', () => { sv('jax.padLock', CON.padLock ? 'OFF' : 'ON'); try { navGo(location.href); } catch (e) { location.reload(); } });
   btn(() => 'HUB ENTRY: ' + (CONIN.mode === 'STAGE' ? 'STAGE (from the title: the camera at the title pose, she on the set, then it swings behind her)' : 'OLD (her spawn by the pads)'), () => { CONIN.mode = CONIN.mode === 'STAGE' ? 'OLD' : 'STAGE'; sv('jax.hubEntry2', CONIN.mode); });
@@ -2065,4 +2140,6 @@ setTimeout(() => { if (window.JAX) window.JAX.construct = { CON, stat: conStat, 
     let L = null, bd = 1e9; for (const q of CONL.list) { const d = Math.hypot(q.p.x - c.x, q.p.z - (c.z + 20)); if (d < bd && q.p.y < 3.2) { bd = d; L = q; } } if (!L) return null;
     const dx = c.x - L.p.x, dz = c.z + 20 - L.p.z, dl = Math.hypot(dx, dz) || 1, nx = dx / dl, nz = dz / dl; P.pos.set(L.p.x + nx * (L.sz / 2 + .45), 0, L.p.z + nz * (L.sz / 2 + .45));
     CON.camOv = [L.p.x - c.x + nx * 3.2 - nz * 2.4, 1.9, L.p.z - c.z + nz * 3.2 + nx * 2.4, L.p.x - c.x, L.p.y, L.p.z - c.z, 50]; L.bumpT = -9; conLooseBump(L.box, nx, nz, { vel: { x: -nx * sp, z: -nz * sp }, sk: null });
-    return { sz: +L.sz.toFixed(2), f: Math.round(L.f), w: L.w.toArray().map(v => +v.toFixed(2)), knock: CONL.knock }; }, cubeAng: () => CONL.list.map(L => +(2 * Math.acos(Math.min(1, Math.abs(L.q.dot(L.q0)))) * 57.3).toFixed(1)).filter(a => a > .5), hole: () => ({ look: CONHOLE.look, on: CONHOLE.on, dest: CONHOLE.dest, ms: +CONHOLE.ms.toFixed(2), n: CONHOLE.n, w: CONHOLE.rt ? CONHOLE.rt.width : 0, h: CONHOLE.rt ? CONHOLE.rt.height : 0 }), arr: () => ({ ph: CONAR.ph, log: CONAR.log }), ts: () => { const R = CONTS.root, chCols = CONTS.chamberCols, lift = { lock: CONTS.lock, k: +CONTS.k.toFixed(2), y: CONTS.mov ? +CONTS.mov.position.y.toFixed(2) : null, anyOn: CONTS.anyOn }, L = CONTS.layers || {}, bb = o => { const b = new THREE.Box3().setFromObject(o); return b.isEmpty() ? null : [b.min.toArray().map(v => +(v - 0).toFixed(1)), b.max.toArray().map(v => +v.toFixed(1))]; }; return { lift, chCols, on: CONTS.on, ms: CONTS.ms, err: CONTS.err, vis: R ? R.visible : null, c: CON.c.toArray(), box: R ? bb(R) : null, layers: Object.fromEntries(Object.keys(L).map(k => [k, L[k].g.visible ? bb(L[k].g) : 'hidden'])), meshes: R ? (() => { let n = 0; R.traverse(o => { if (o.isMesh || o.isPoints || o.isLine) n++; }); return n; })() : 0 }; }, padFeel: () => ({ mode: CON.padFeel, jolt: CON.pads.map(p => +(p.jp || 0).toFixed(3)), gk: CON.pads.map(p => +p.D.gk.value.toFixed(2)), rim: CONRIM.u.uL.value.toArray().map(v => +v.toFixed(2)), holo: CON.pads.map(p => +p.holo.material.uniforms.uRev.value.toFixed(2)), on: CON.pads.map(p => p.on ? 1 : 0), down: CON.pads.map(p => +p.down.toFixed(2)), arm: CON.arm, gate: CON.gateGo ? +CON.gateGo.open.toFixed(2) : 0, t98: +CONPF.t98.toFixed(3), pressAt: +CONPF.pressAt.toFixed(3), pads: CON.pads.map(p => [+(p.x - CON.c.x).toFixed(2), +(p.z - CON.c.z).toFixed(2)]), gateF: CON.gateF ? [+(CON.gateF.x - CON.c.x).toFixed(2), +(CON.gateF.z - CON.c.z).toFixed(2), CONGATE.plinth] : null }), padDbg: (i = 0) => { const p = CON.pads[i], P = player; return [+p.down.toFixed(3), p.locked ? 1 : 0, CON.arm, +(CON.sigP || 0).toFixed(2), +shake.toFixed(3), +(P.pos.x - p.x).toFixed(2), +(P.pos.z - p.z).toFixed(2), +p.holo.position.y.toFixed(2)]; }, refl: conRefl, loose: () => CONL.list.map(L => ({ p: L.p.toArray().map(v => +v.toFixed(2)), h: L.h.toArray().map(v => +v.toFixed(2)), v: +L.v.length().toFixed(2) })), cells: () => CON.cellN, cellsLive: () => (CON.sids || []).reduce((n, sid) => n + ((structs.get(sid) || { size: 0 }).size), 0), boom: (x, y, z, R) => explode(new THREE.Vector3(CON.c.x + x, y, CON.c.z + z), R || 2.3), dbg: () => { const sc = CON.g.parent, gl = renderer.getContext(), pr = renderer.info.programs || []; return { fog: [sc.fog.near, sc.fog.far, sc.fog.color.getHexString()], exp: KL.exposure, bg: sc.background && (sc.background.isColor ? sc.background.getHexString() : 'tex'), env: !!sc.environment, lost: gl.isContextLost(), progs: pr.length, bad: pr.filter(q => q.diagnostics && !q.diagnostics.runnable).map(q => q.name + ':' + (q.diagnostics.fragmentShader.log || q.diagnostics.vertexShader.log || q.diagnostics.programLog).slice(0, 300)), blk: pr.filter(q => /construct/.test(q.cacheKey || '')).map(q => q.name + ' ' + (q.diagnostics ? 'diag' : 'ok')) }; }, call: () => CONP, warp: () => ({ t: +CONW.t.toFixed(2), vis: !!(CONW.mesh && CONW.mesh.visible), k: CONW.mesh ? +CONW.mesh.material.uniforms.uK.value.toFixed(2) : -1, fov: +camera.fov.toFixed(1), st: CON.st, go: CON.go ? +CON.go.t.toFixed(2) : -1 }), go: id => { conWarpStart(CON.gateC); conGo(CON_DEST.find(D => D.id === (id || 'story')), CON.gateC); }, arm: id => conArm(id), pads: () => CON.pads.map(p => ({ id: p.D.id, x: p.x - CON.c.x, z: p.z - CON.c.z, down: +p.down.toFixed(2), warm: p.warm && { done: p.warm.done, ms: Math.round(p.warm.ms), total: Math.round(p.warm.total || 0) } })), setYaw: y => { camYaw = y; }, cam: (...a) => { CON.camOv = a.length ? a : null; }, tp: (x, y, z, yaw) => { const P = player; P.pos.set(CON.c.x + x, y, CON.c.z + z); P.vel.set(0, 0, 0); if (yaw !== undefined) camYaw = P.yaw = yaw; } }; }, 0);
+    return { sz: +L.sz.toFixed(2), f: Math.round(L.f), w: L.w.toArray().map(v => +v.toFixed(2)), knock: CONL.knock }; }, cubeAng: () => CONL.list.map(L => +(2 * Math.acos(Math.min(1, Math.abs(L.q.dot(L.q0)))) * 57.3).toFixed(1)).filter(a => a > .5), hole: () => ({ look: CONHOLE.look, on: CONHOLE.on, dest: CONHOLE.dest, ms: +CONHOLE.ms.toFixed(2), n: CONHOLE.n, w: CONHOLE.rt ? CONHOLE.rt.width : 0, h: CONHOLE.rt ? CONHOLE.rt.height : 0 }), arr: () => ({ ph: CONAR.ph, log: CONAR.log }), lay: () => ({ mode: CONLAY.mode, R: CON.R, set: [+(CON.sc.x - CON.c.x).toFixed(1), +(CON.sc.z - CON.c.z).toFixed(1)], rooms: CONLAY.rooms.map(q => ({ id: q.id, x: +(q.x - CON.c.x).toFixed(1), z: +(q.z - CON.c.z).toFixed(1), r: q.r })),
+    gate: CON.gateF ? [+(CON.gateF.x - CON.c.x).toFixed(1), +(CON.gateF.z - CON.c.z).toFixed(1)] : null, pads: (CON.pads || []).map(p => ({ id: p.D.id, x: +(p.x - CON.c.x).toFixed(1), z: +(p.z - CON.c.z).toFixed(1) })), murals: CONPLQ.mesh ? CONPLQ.mesh.count : 0, ann: CON.ann.length, boxes: CON.boxes.length,
+    her: typeof player !== 'undefined' ? [+(player.pos.x - CON.c.x).toFixed(2), +player.pos.y.toFixed(2), +(player.pos.z - CON.c.z).toFixed(2)] : null }), ts: () => { const R = CONTS.root, chCols = CONTS.chamberCols, lift = { lock: CONTS.lock, k: +CONTS.k.toFixed(2), y: CONTS.mov ? +CONTS.mov.position.y.toFixed(2) : null, anyOn: CONTS.anyOn }, L = CONTS.layers || {}, bb = o => { const b = new THREE.Box3().setFromObject(o); return b.isEmpty() ? null : [b.min.toArray().map(v => +(v - 0).toFixed(1)), b.max.toArray().map(v => +v.toFixed(1))]; }; return { lift, chCols, on: CONTS.on, ms: CONTS.ms, err: CONTS.err, vis: R ? R.visible : null, c: CON.c.toArray(), box: R ? bb(R) : null, layers: Object.fromEntries(Object.keys(L).map(k => [k, L[k].g.visible ? bb(L[k].g) : 'hidden'])), meshes: R ? (() => { let n = 0; R.traverse(o => { if (o.isMesh || o.isPoints || o.isLine) n++; }); return n; })() : 0 }; }, padFeel: () => ({ mode: CON.padFeel, jolt: CON.pads.map(p => +(p.jp || 0).toFixed(3)), gk: CON.pads.map(p => +p.D.gk.value.toFixed(2)), rim: CONRIM.u.uL.value.toArray().map(v => +v.toFixed(2)), holo: CON.pads.map(p => +p.holo.material.uniforms.uRev.value.toFixed(2)), on: CON.pads.map(p => p.on ? 1 : 0), down: CON.pads.map(p => +p.down.toFixed(2)), arm: CON.arm, gate: CON.gateGo ? +CON.gateGo.open.toFixed(2) : 0, t98: +CONPF.t98.toFixed(3), pressAt: +CONPF.pressAt.toFixed(3), pads: CON.pads.map(p => [+(p.x - CON.c.x).toFixed(2), +(p.z - CON.c.z).toFixed(2)]), gateF: CON.gateF ? [+(CON.gateF.x - CON.c.x).toFixed(2), +(CON.gateF.z - CON.c.z).toFixed(2), CONGATE.plinth] : null }), padDbg: (i = 0) => { const p = CON.pads[i], P = player; return [+p.down.toFixed(3), p.locked ? 1 : 0, CON.arm, +(CON.sigP || 0).toFixed(2), +shake.toFixed(3), +(P.pos.x - p.x).toFixed(2), +(P.pos.z - p.z).toFixed(2), +p.holo.position.y.toFixed(2)]; }, refl: conRefl, loose: () => CONL.list.map(L => ({ p: L.p.toArray().map(v => +v.toFixed(2)), h: L.h.toArray().map(v => +v.toFixed(2)), v: +L.v.length().toFixed(2) })), cells: () => CON.cellN, cellsLive: () => (CON.sids || []).reduce((n, sid) => n + ((structs.get(sid) || { size: 0 }).size), 0), boom: (x, y, z, R) => explode(new THREE.Vector3(CON.c.x + x, y, CON.c.z + z), R || 2.3), dbg: () => { const sc = CON.g.parent, gl = renderer.getContext(), pr = renderer.info.programs || []; return { fog: [sc.fog.near, sc.fog.far, sc.fog.color.getHexString()], exp: KL.exposure, bg: sc.background && (sc.background.isColor ? sc.background.getHexString() : 'tex'), env: !!sc.environment, lost: gl.isContextLost(), progs: pr.length, bad: pr.filter(q => q.diagnostics && !q.diagnostics.runnable).map(q => q.name + ':' + (q.diagnostics.fragmentShader.log || q.diagnostics.vertexShader.log || q.diagnostics.programLog).slice(0, 300)), blk: pr.filter(q => /construct/.test(q.cacheKey || '')).map(q => q.name + ' ' + (q.diagnostics ? 'diag' : 'ok')) }; }, call: () => CONP, warp: () => ({ t: +CONW.t.toFixed(2), vis: !!(CONW.mesh && CONW.mesh.visible), k: CONW.mesh ? +CONW.mesh.material.uniforms.uK.value.toFixed(2) : -1, fov: +camera.fov.toFixed(1), st: CON.st, go: CON.go ? +CON.go.t.toFixed(2) : -1 }), go: id => { conWarpStart(CON.gateC); conGo(CON_DEST.find(D => D.id === (id || 'story')), CON.gateC); }, arm: id => conArm(id), pads: () => CON.pads.map(p => ({ id: p.D.id, x: p.x - CON.c.x, z: p.z - CON.c.z, down: +p.down.toFixed(2), warm: p.warm && { done: p.warm.done, ms: Math.round(p.warm.ms), total: Math.round(p.warm.total || 0) } })), setYaw: y => { camYaw = y; }, cam: (...a) => { CON.camOv = a.length ? a : null; }, tp: (x, y, z, yaw) => { const P = player; P.pos.set(CON.c.x + x, y, CON.c.z + z); P.vel.set(0, 0, 0); if (yaw !== undefined) camYaw = P.yaw = yaw; } }; }, 0);

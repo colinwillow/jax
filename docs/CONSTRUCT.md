@@ -272,3 +272,20 @@ All three fall back to mine when absent or null.
 - The deck and the gate-side steps are kept clear (her walk off the set). Tagged 'chamber': off as the set folds away, back when it's up.
 - Walks: off the deck toward the gate (clear to -7 m); in through an open scaffold bay, stopped by the chamber's back wall; toward the set from the gate side (clear).
 - Evidence: tools/evidence/construct_chamber_colliders_top.jpg (top-down, gate at the TOP: yellow = walls, blue = ledges, green = deck + steps).
+
+## HUB LAYOUT: CIRCLE (default) / CLASSIC — perf row, reloads (jax.hubLayout)
+Colin OK'd the plan (images/feedback/hub_layout_plan_topdown.png); the orchestrator set the sizes.
+- CIRCLE: one main circle R 30 (60 m across) + four SIDE ROOMS centred on its rim, Venn style. Each room's near half is the main floor, so the doorway is the whole overlap (about 23.5 m wide).
+  - PORTAL north: Ø24, centre (0, -30). The gate stands at its centre (CONGATE.r = 30).
+  - GARAGE south: Ø30, centre (0, +30). The title set sits across the rim: its centre CON.sc is at z +21.2, so the deck and front are in the hub and the back is in the room. Every set function (build, dressing, lift, fold, chamber colliders, lamps, STAGE entry camera) uses CON.sc instead of CON.c.
+  - EAST and WEST: Ø24, centres (±30, 0). Dressed: murals, the hop route (east), the voxel stack + block clusters (west). Space is left for the heroes later.
+- PADS: a ring at 24 m with 8 compass slots (33/57/123/147/213/237/303/327 deg, clockwise from north). HAZARD CITY 327 and BALL 33 sit either side of the north path, CUBE 303, CHARACTER 237 (by the garage). No pad is in front of a doorway; 147 and 213 are under the set; 57 and 123 are free.
+- WALL: conWallArc, conWall's three tiers + galleries + strips as arcs on any circle. The main circle has four arcs between the doorways; each room has its arc outside the main circle. A PYLON (3.6 m, solid, lit) stands on each of the 8 seams. The galleries are CON.ann arcs with their own centre and angle range.
+- COLLISION: the UNION of the circles. conPush is free inside any circle, otherwise it pushes back onto the nearest one (per tier). conFloor's galleries check the arc. conOverlaps (wall run) answers every circle's wall, except where the point is in another circle's floor.
+- FLOOR: one disc R 63 under every room (the painted map scaled to it). Inlay rings at 9 / 14 / 19.5 + the rim.
+- MURALS: conMuralSlots gives 10 on the main arcs (3/3 north side, 2/2 south side), 6 in the west room and 3 in the east room (its hop route's sector left clear). That is all 19. Mural res on approach + the mural lamps are unchanged (they follow each mural's matrix).
+- MOVED: breakable pillars flank the east + west doorways; the stepped voxel stack is in the west room; the low voxel wall is gone in CIRCLE (it stood across the east doorway); loose cubes stay off the set + the doorways; the two amber pool lights are in the side rooms; the OLD-entry spawn is 10 m in front of the set facing the gate.
+- CLASSIC is 1870 exactly (R 36, set at the centre, gate at -27, pads at 16.5 m in front of the set).
+- Debug: JAX.construct.lay() returns mode, R, set, rooms, gate, pads, murals, ann, boxes, her (all relative to the hub centre).
+- Tests (headless): east room wall stops her at x 41.7 (room rim 42 minus her radius). A tp outside the NE main arc is clamped back to r 29.7. Galleries hold her at 8 m on a main arc (bearing 45) and on the east room's arc; the doorway has no gallery (she falls). BALL pad arms the gate (0.98); walking into the portal room's gate starts the dissolve. STAGE entry: title pose on the set at (0, 21.2), swing, she walks off north. CLASSIC regression: same pads, gate, spawn as 1870.
+- Evidence: images/feedback/hub_circle_topdown.jpg, hub_circle_eye_phone.jpg, hub_circle_eye_wide.jpg.
