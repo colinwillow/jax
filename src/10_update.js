@@ -664,10 +664,19 @@ function warmTitle() { const t0 = performance.now(); try { warpSweep(); kSweep(s
 // render that uploads the textures. The old warmTitle was one synchronous render that compiled everything at once (the worst block of the whole boot).
 // Perf DEBUG: TITLE WARM ASYNC / SYNC (jax.twarm)
 const TWARM = window.TWARM = { async: (() => { try { return localStorage.getItem('jax.twarm') !== 'SYNC'; } catch (e) { return true; } })(), ms: 0 };
+/* (1829, his title death on 1826: died 3 s into the title at progs 139, LOW) TITLE WARM PACED: on LOW / SAFE BOOT the title's stage compile -- one compileAsync over the
+   whole stage, ~55 programs in one go (iOS has no parallel compile: one synchronous spike, the phone died mid-way) -- runs ONE MESH AT A TIME, a frame's breath every
+   TWARM.step new programs or 10 ms. The same programs end up warm; nothing freed. Perf DEBUG: TITLE WARM PACED (LOW) ON / OFF (jax.twpaced) */
+TWARM.paced = (() => { try { return localStorage.getItem('jax.twpaced') !== '0'; } catch (e) { return true; } })(); TWARM.step = 4; TWARM.frames = 0; TWARM.peak = 0;
+async function warmPaced(root) { const L = []; root.traverse(o => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.material) L.push(o); });
+  let p0 = renderer.info.programs.length, t = performance.now(); TWARM.frames = 0; TWARM.peak = 0;
+  for (const o of L) { try { renderer.compile(o, camera, root); } catch (e) {} const n = renderer.info.programs.length - p0;
+    if (n >= TWARM.step || performance.now() - t > 10) { TWARM.peak = Math.max(TWARM.peak, n); await nextFrame(); TWARM.frames++; p0 = renderer.info.programs.length; t = performance.now(); } }
+  TWARM.peak = Math.max(TWARM.peak, renderer.info.programs.length - p0); }
 const nextFrame = () => new Promise(r => requestAnimationFrame(() => r()));
 async function warmTitleAsync() { const t0 = performance.now(), ph = TWARM.ph = [['start', Math.round(t0)]]; warpSweep(); kSweep(scene); kSweep(stage); try { ehitSweep(); accentSweep(true); } catch (e) {} giSweep(scene); ph.push(['sweeps', Math.round(performance.now())]); await nextFrame();
   const culled = []; stage.traverse(o => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.frustumCulled) { o.frustumCulled = false; culled.push(o); } });
-  ph.push(['compile0', Math.round(performance.now())]); try { if (renderer.compileAsync) await renderer.compileAsync(stage, camera); } catch (e) { console.warn('warm title async', e); } ph.push(['compiled', Math.round(performance.now())]); await nextFrame();
+  ph.push(['compile0', Math.round(performance.now())]); try { if (TWARM.paced && (SAFEBOOT.on || MEMSAFE.low)) await warmPaced(stage); else if (renderer.compileAsync) await renderer.compileAsync(stage, camera); } catch (e) { console.warn('warm title async', e); } ph.push(['compiled', Math.round(performance.now())]); await nextFrame();
   /* (1530, the stress run: a 1.4 s frame right after STORY, +10 programs: the stage's chamber pieces, her, the pistol and her arm drawn through the LOOK's
      render target -- the title only compiled the canvas variant) the render-target variant too, one top-level piece per frame while the title idles */
   /* (1684, his title death at 9-14 s on 1683, tiny numbers: the one burst on the title is ~120 programs compiling in a few seconds -- this look-path warm +
@@ -677,6 +686,8 @@ async function warmTitleAsync() { const t0 = performance.now(), ph = TWARM.ph = 
   TWARM.ms = Math.round(performance.now() - t0); console.log('[warm title async] programs', renderer.info.programs.length, TWARM.ms + ' ms'); }
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'TITLE WARM ' + (TWARM.async ? 'ASYNC (compileAsync)' : 'SYNC (old)'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TWARM.async = !TWARM.async; try { localStorage.setItem('jax.twarm', TWARM.async ? 'ASYNC' : 'SYNC'); } catch (er) {} l(); }); perfRow('DEBUG', b); }, 0);
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'TITLE WARM PACED (LOW / SAFE): ' + (TWARM.paced ? 'ON (one mesh at a time)' : 'OFF (one burst)') + (TWARM.frames ? ' -- last ' + TWARM.frames + ' frames, peak ' + TWARM.peak + ' progs/frame' : ''); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TWARM.paced = !TWARM.paced; try { localStorage.setItem('jax.twpaced', TWARM.paced ? '1' : '0'); } catch (er) {} l(); }); perfRow('DEBUG', b); }, 0);
 /* (1446) LOW: the core SFX decode AFTER spawn, one at a time (was all at once at the start of the play load -- the load-time peak his phone died in) */
 function sfxAfterSpawn() { const iv = setInterval(() => { if (selecting || (typeof WARMUP !== 'undefined' && WARMUP.hold)) return; clearInterval(iv); let L = []; try { L = (typeof sndHot === 'function' ? sndHot() : Object.keys(SNDRAW)).filter(n => SNDRAW[n] && !SND[n]); } catch (e) {}
   let i = 0; const st = setInterval(() => { if (i >= L.length) { clearInterval(st); return; } try { sndGet(L[i++]); } catch (e) {} }, 120); }, 500); }
