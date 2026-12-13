@@ -205,3 +205,9 @@ a hold-to-turn interaction on the right stick (angle accumulated, a ratchet clic
 ## conSkyDive (for the title worker's QUICK PLAY TRAPDOOR)
 - `conSkyDive({ alt = 38, x, z })` starts the steered skydive on the NORMAL game (hub not loaded, CON.on false, hall never built). She is placed `alt` m above the floor at x, z (default: where she is), belly-down, steered by the stick, with the wind sound, the near-ground flip and the hero landing. No pad, ring or build-up. Returns true if it started (false if the hub is on or a dive is already running).
 - The tick runs from conTick (which, with CON off, does only this). The camera and the pose are applied at render by a hook CHAINED onto `scene.onBeforeRender` (whatever was there still runs). Debug: `JAX.construct.skydive({alt})`, `JAX.construct.dive()` for the log.
+
+## The LIFT sinks the set (Colin on 1840: "the centerpiece doesn't fold away, so I can't see the hologram")
+- Her weight on any pad: the set (chamber + dressing + posters, all in CONTS.mov) SINKS 12.2 m into the floor over 1.2 s (eased in-out). A rumble and clunk as it sets off, 4 hazard lamps spinning round the well while it moves, a slam and a small shake at the stop. Its colliders sink with it. Then the destination hologram rises at the centre at its OLD size.
+- Off the pad: the hologram goes down first, then the set rises back. The gate stays armed (the latch). With the set on, the hologram shows only while she's on a pad (or the gate transition runs).
+- The holo stand is dropped: the centre is the hologram's home again.
+- Frames: tools/evidence/construct_hub_lift_sink_phone.jpg (stepping on | set sunk + hologram up, the gate visible | stepped off, set back).
