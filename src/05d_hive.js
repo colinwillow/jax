@@ -113,21 +113,38 @@ function hubMake(S, i, D) { const g = new THREE.Group(), [x, y, z] = D.p, up = n
   const H = { S, i, D, g, base, parts, neon, collar, eye, petals, ring, emb, KV, kind, gen: !!D.gen, hp: HIVE.hubHp, alive: true, cd: HIVE.first + i * .8, cdMax: HIVE.first + i * .8, st: 'idle', st_t: 0, jolt: 0, flashT: 0,
     home: Object.assign([x, z], { hive: true }), up, k, b0: g.position.clone(), mouth: g.position.clone().addScaledVector(up, (HUB_TOP + .4) * k), c: g.position.clone().addScaledVector(up, 1.8 * k), t: rand(0, 9) };
   H.col = { min: new THREE.Vector3(), max: new THREE.Vector3() }; hubCol(H, HUB_TOP); H.col.surf = 'metal'; STATIC.push(H.col); // she can't walk through it (or stand on it)
-  hubSkin(H); return H; }
+  try { hvMerge(H); } catch (e) { console.warn('hive merge', e); } hubSkin(H); return H; }
+/* (1927, his Hazard City draws: 'Group<hiveBuild>@32,1092 Box/Stand 147' -- every hub is ~27 meshes) HUB STATIC MERGE: the hub's parts that never move in its group
+   (the clamps, ribs, rails, cap, collar: plain trim / metal) become ONE mesh per material inside the hub's group (so its jolt / bob still carries them); the
+   originals stay in place, shown, on no render layer -- the death SHATTER uses exactly them (bounds, colour, place), so a death looks the same; the merged
+   copy follows wreck / revive / his model swap. Built once, never undone. Perf PERFORMANCE: HIVE MERGE ON / OFF (jax.hvmerge, next load) */
+const HVMG = { on: (() => { try { return localStorage.getItem('jax.hvmerge') !== '0'; } catch (e) { return true; } })(), n: 0, saved: 0 };
+function hvMerge(H) { if (!HVMG.on || typeof mergeGeometries !== 'function') return; const g = H.g; g.updateMatrix(); const by = new Map();
+  for (const m of H.parts) { if (m.parent !== g || m === H.ring || m === H.eye || m === H.emb || m === H.base || (m.material !== HVM.trim && m.material !== HVM.metal)) continue; m.updateMatrix(); let L = by.get(m.material); if (!L) by.set(m.material, L = []); L.push(m); }
+  H.mg = []; for (const [mat, L] of by) { if (L.length < 2) continue; let geo = null; try { geo = mergeGeometries(L.map(m => { const c = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); for (const k of Object.keys(c.attributes)) if (!['position', 'normal', 'uv'].includes(k)) c.deleteAttribute(k); c.applyMatrix4(m.matrix); return c; }), false); } catch (e) { geo = null; } if (!geo) continue;
+    const M = new THREE.Mesh(geo, mat); M.castShadow = true; M.name = 'hub merge'; g.add(M); H.mg.push(M); for (const m of L) { m.layers.disableAll(); m.userData.hvMg = 1; } HVMG.saved += L.length - 1; }
+  HVMG.n++; hvMgSync(H); }
+function hvRootMerge(S) { if (!HVMG.on || typeof mergeGeometries !== 'function' || !S.root) return; const R = S.root; R.updateMatrixWorld(true); const by = new Map();
+  for (const m of R.children) { if (!m.isMesh || (m.material !== HVM.cable && m.material !== HVM.trim) || !m.visible) continue; m.updateMatrix(); let L = by.get(m.material); if (!L) by.set(m.material, L = []); L.push(m); }
+  for (const [mat, L] of by) { if (L.length < 3) continue; let geo = null; try { geo = mergeGeometries(L.map(m => { const c = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); for (const k of Object.keys(c.attributes)) if (!['position', 'normal', 'uv'].includes(k)) c.deleteAttribute(k); c.applyMatrix4(m.matrix); return c; }), false); } catch (e) { geo = null; } if (!geo) continue;
+    geo.userData.own = 1; /* freed with the sector's own geometry when its chunk unloads */ const M = new THREE.Mesh(geo, mat); M.castShadow = true; M.name = 'conduit merge'; R.add(M); for (const m of L) { m.layers.disableAll(); m.userData.hvMg = 1; } HVMG.saved += L.length - 1; } }
+function hvMgSync(H) { if (!H.mg) return; const on = H.alive !== false && !H.skin; for (const M of H.mg) M.visible = on; }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'HIVE MERGE (hub static parts, one mesh per material): ' + (HVMG.on ? 'ON (' + HVMG.n + ' hubs, -' + HVMG.saved + ' draws)' : 'OFF') + ' -- next load'; l(); setInterval(l, 4000);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HVMG.on = !HVMG.on; try { localStorage.setItem('jax.hvmerge', HVMG.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('PERFORMANCE', b); }, 0);
 // his model for this kind, when HIVE.glb names one: loaded once, every hive of that kind wears it (the stand-in body hides; the hits / timing stay)
 function hubSkin(H) { const f = HIVE.glb[H.kind]; if (!f) return; const L = HIVE.skins || (HIVE.skins = {});
   if (!L[H.kind]) { L[H.kind] = { wait: [H] }; setTimeout(() => gltfLoader.load(f + '?v=' + BUILD, g => { const s = L[H.kind]; s.scene = g.scene; g.scene.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(g.scene);
       s.k = HUB_H / Math.max(.01, b.max.y - b.min.y); s.y0 = -b.min.y * s.k; for (const W of s.wait) hubSkin(W); s.wait = null; }, undefined, e => console.warn('hive glb', H.kind, e)), 0); return; }
   const s = L[H.kind]; if (!s.scene) { if (s.wait && !s.wait.includes(H)) s.wait.push(H); return; } if (H.skin) return;
-  const m = s.scene.clone(true); m.scale.setScalar(s.k); m.position.y = s.y0; H.g.add(m); H.skin = m; for (const p of H.parts) if (p !== H.ring && p !== H.eye) p.visible = false; H.base.visible = false; }
+  const m = s.scene.clone(true); m.scale.setScalar(s.k); m.position.y = s.y0; H.g.add(m); H.skin = m; for (const p of H.parts) if (p !== H.ring && p !== H.eye) p.visible = false; H.base.visible = false; hvMgSync(H); }
 function hubCol(H, h) { const k = H.k, a = new THREE.Vector3(Math.abs(H.up.x), Math.abs(H.up.y), Math.abs(H.up.z)), half = new THREE.Vector3();
   for (const ax of ['x', 'y', 'z']) half[ax] = a[ax] > .5 ? h * k / 2 : .85 * k; const ctr = H.b0.clone().addScaledVector(H.up, h * k / 2); H.col.min.copy(ctr).sub(half); H.col.max.copy(ctr).add(half); }
 function hubWreck(H) { // what is left of a dead hub: the plinth, dark; everything else gone
   H.alive = false; for (const m of H.parts) m.visible = false; for (const h of H.petals) h.visible = false; if (H.skin) H.skin.visible = false; H.base.visible = true; hvBaseMat(H, true);
-  hubCol(H, .7); }
+  hubCol(H, .7); hvMgSync(H); }
 function hubRevive(H) { // (build 328) everything regenerates: the hub grows back whole (cube hives, after HIVE.regen s)
   H.alive = true; H.hp = HIVE.hubHp; H.st = 'idle'; H.cd = H.cdMax = HIVE.first; H.deadT = 0; for (const m of H.parts) m.visible = !H.skin || m === H.ring || m === H.eye; for (const h of H.petals) h.visible = true;
-  if (H.skin) { H.skin.visible = true; H.base.visible = false; } hvBaseMat(H, false); hubCol(H, HUB_TOP);
+  if (H.skin) { H.skin.visible = true; H.base.visible = false; } hvBaseMat(H, false); hubCol(H, HUB_TOP); hvMgSync(H);
   const M = hiveMem(H.S.D.id), j = M.dead.indexOf(H.i); if (j >= 0) M.dead.splice(j, 1); if (H.S.onHubBack) H.S.onHubBack(H);
   for (let q = 0; q < 20; q++) spark(H.c, H.up.clone().multiplyScalar(rand(2, 6)).add(new THREE.Vector3(rand(-2, 2), rand(-2, 2), rand(-2, 2))), rand(.4, .7), rand(.3, .5), 8 + Math.floor(rand(0, 4)), H.KV.rgb, { drag: 2 }); sfxSet('powerup', .3, .6, .7); }
 // ---- the sandbox: the structures his hubs sit on (a tower, a platform + step, a pillar with a ledge) -- in the world these are the city's own
@@ -314,7 +331,7 @@ function hiveBeaconMake(S) { const R = S.root = new THREE.Group(), B = new THREE
   S.gem = mk(HVB.gem, HVM.gem, B, false); S.gem.position.y = 3; S.gem.visible = false; S.gemShell = mk(HVB.gem, HVM.gemShell, S.gem, false); S.gemShell.scale.setScalar(1.35); /* the crystal sits in the pipe: seen when it blows */
   S.col = { min: new THREE.Vector3(c.x - 1.2, c.y, c.z - 1.2), max: new THREE.Vector3(c.x + 1.2, c.y + HVC.pipeTop, c.z + 1.2), surf: 'metal' }; STATIC.push(S.col); // the pipe
   S.colBase = { min: new THREE.Vector3(c.x - 3.1, c.y, c.z - 3.1), max: new THREE.Vector3(c.x + 3.1, c.y + 1.6, c.z + 3.1), surf: 'metal' }; STATIC.push(S.colBase);
-  for (const H of S.hubs) conduitMake(S, H);
+  for (const H of S.hubs) conduitMake(S, H); try { hvRootMerge(S); } catch (e) { console.warn('hive conduit merge', e); } /* (1927) the conduits' sheaths / collars / pylons: one mesh per material */
   S.spin = 1; S.bst = 'sealed';
   S.B = { beacon: true, S, i: -1, alive: !S.M.open, hurt: (dmg, p) => beaconHurt(S, dmg, p) };
   S.beaconAt = (p, pad) => { const q = _hw.subVectors(p, c), rad = Math.hypot(q.x, q.z); if (q.y < 1.6 + pad && q.y > -pad && rad < 3.5 + pad) return S.B;
@@ -489,7 +506,7 @@ function hiveChunk(ch) { if (typeof CZ !== 'undefined' && CZ.on) return; if (NOR
   if (kind === 'golem') { ch.hive = hiveBuild({ id: 'c' + ch.cx + ',' + ch.cz, kind, style: 'walker', face: Math.floor(R() * 4) * Math.PI / 2, beacon: [bx, 0, bz], hubs: [], chunk: ch.cx + ',' + ch.cz }); return; } /* (build 575) walkers come from a WALKER BASE: no generators */
   const S = hiveBuild({ id: 'c' + ch.cx + ',' + ch.cz, kind, beacon: [bx, 0, bz], hubs, chunk: ch.cx + ',' + ch.cz }); ch.hive = S; }
 function hiveChunkUnload(ch) { const S = ch.hive; if (!S) return; ch.hive = null; try { secUnhost(S); } catch (e) {} if (S.cache) { scene.remove(S.cache); S.cache = null; } const i = HIVE.live.indexOf(S); if (i >= 0) HIVE.live.splice(i, 1);
-  for (const H of S.hubs) { scene.remove(H.g); const j = STATIC.indexOf(H.col); if (j >= 0) STATIC.splice(j, 1); }
+  for (const H of S.hubs) { scene.remove(H.g); if (H.mg) { for (const M of H.mg) M.geometry.dispose(); H.mg = null; } /* (1927) its merged parts */ const j = STATIC.indexOf(H.col); if (j >= 0) STATIC.splice(j, 1); }
   if (S.plinth) scene.remove(S.plinth.g); for (const b of [S.col, S.colBase, S.doorCol, ...(S.cols || []), ...(S.plinth ? S.plinth.cols : [])]) { if (!b) continue; const j = STATIC.indexOf(b); if (j >= 0) STATIC.splice(j, 1); }
   if (S.root) { scene.remove(S.root); S.root.traverse(o => { if (o.skeleton) o.skeleton.dispose(); if (o.geometry && o.geometry.userData.own) o.geometry.dispose(); }); } }
 function hiveNear() { let best = null, bd = 1e9; for (const S of HIVE.live) { const d = S.c.distanceTo(player.pos); if (d < bd) { bd = d; best = S; } } return best; }
