@@ -354,6 +354,15 @@ function* genChunkG(cx, cz) {
 const CHSTG = { on: (() => { try { return localStorage.getItem('jax.chstg') !== '0'; } catch (e) { return true; } })(), ms: 8, faceB: 260, live: false, g: null, ch: null, n: 0 };
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'CHUNK BUILD STAGED: ' + (CHSTG.on ? 'ON (' + CHSTG.ms + ' ms a frame, ' + CHSTG.n + ' built)' : 'OFF (one chunk in one frame)'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); CHSTG.on = !CHSTG.on; try { localStorage.setItem('jax.chstg', CHSTG.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('PERFORMANCE', b); if (window.JAX) window.JAX.CHSTG = CHSTG; }, 0);
+/* (1938, for the Construct's warp tunnel) CHSTG.prebuild(list, opt): build the chunks in list ([[cx, cz], ...], nearest first is the caller's order) over frames,
+   opt.ms a frame (default 6), each marked ALREADY APPEARED (no drop-in) unless opt.appeared === false, and HELD from unloading for opt.hold s (default 30) so
+   a ring built far from her (she is still in the hub) survives until she arrives. Skips chunks that exist. Returns a Promise of the built chunks. */
+CHSTG.prebuild = (list, opt = {}) => new Promise(res => { const L = (list || []).slice(), ms = opt.ms || 6, hold = (opt.hold ?? 30) * 1000, out = []; let g = null, key = null;
+  const fin = ch => { if (!ch) return; ch.keepT = performance.now() + hold; if (opt.appeared !== false) { try { appearStep(ch, 1e4); cullKeys(ch.keys); const j = appearing.indexOf(ch); if (j >= 0) appearing.splice(j, 1); } catch (e) { console.warn('prebuild appear', e); } } out.push(ch); };
+  const step = () => { const t0 = performance.now(); const lv = CHSTG.live; CHSTG.live = true;
+    try { while (performance.now() - t0 < ms) { if (!g) { let n = null; while (L.length && !n) { const c = L.shift(); if (c && !chunks.has(c[0] + ',' + c[1])) n = c; } if (!n) { CHSTG.live = lv; res(out); return; } key = n[0] + ',' + n[1]; g = genChunkG(n[0], n[1]); }
+        const r = g.next(); { const ch = chunks.get(key); if (ch && !(ch.keepT > performance.now() + 1000)) ch.keepT = performance.now() + hold; } /* held from the first step: a far ring must not be unloaded mid-build */ if (r.done) { fin(chunks.get(key)); g = null; } } } catch (e) { console.warn('prebuild', e); g = null; try { recording = false; CUR = null; } catch (er) {} } finally { CHSTG.live = lv; }
+    requestAnimationFrame(step); }; requestAnimationFrame(step); });
 function genChunk(cx, cz) { const lv = CHSTG.live; CHSTG.live = false; try { const g = genChunkG(cx, cz); let r; while (!(r = g.next()).done); return r.value; } finally { CHSTG.live = lv; } }
 
 // connectivity: after a blast, every cell of a touched structure that cannot reach an anchored cell falls
