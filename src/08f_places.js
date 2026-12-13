@@ -57,7 +57,7 @@ function placesMirrorScene(D) { let S = PLACES.mirror; if (!S) { S = PLACES.mirr
             vec3 p = ro + rd * t; vec2 q = vec2(p.x, p.y - uGY); float d, line, w = .07 + t * .004;
             if (uSt < .5) { d = abs(sdOct(q, uR)); line = smoothstep(w, 0., d) + .5 * smoothstep(w, 0., abs(sdOct(q, uR * .9))); }   /* octagon frames, a double line */
             else if (uSt < 1.5) { float r = length(q); d = abs(r - uR); float a = atan(q.y, q.x); line = smoothstep(w, 0., d) + smoothstep(.5, 1., sin(a * 24. + uT * 3. + k)) * smoothstep(w * 2.5, 0., d) * .9; }   /* rings + running dots */
-            else if (uSt < 2.5) { float an = k * .14 + uT * .05; vec2 qq = mat2(cos(an), -sin(an), sin(an), cos(an)) * q; d = abs(sdBox(qq, vec2(uR * .78))); line = smoothstep(w, 0., d) + .35 * smoothstep(w * .7, 0., abs(abs(qq.x) - abs(qq.y)) ) * step(sdBox(qq, vec2(uR * .78)), 0.) * .0; }   /* nested squares, turning */
+            else if (uSt < 2.5) { float an = k * .14 + uT * .05; vec2 qq = mat2(cos(an), -sin(an), sin(an), cos(an)) * q; d = abs(sdBox(qq, vec2(uR * .78))); line = smoothstep(w, 0., d); }   /* nested squares, turning */
             else { vec2 g = q / 1.1 + k * 7.31; vec2 f = fract(g) - .5; float hh = h21(floor(g)); d = length(f) * 1.1; line = smoothstep(.09, 0., d) * step(.55, hh) * step(length(q), uR * 1.3); }   /* the starfield */
             float glow = exp(-d * (3.2 - uCh)) * .22, fade = exp(-k * .13) * smoothstep(reach, reach - 1.5, k);
             vec3 tint = mod(k, 3.) > 1.5 ? uC : mix(uA, uB, k / N);
