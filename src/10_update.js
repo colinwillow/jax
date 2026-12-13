@@ -761,6 +761,24 @@ function warmDebris() { const L = [], far = new THREE.Matrix4().makeTranslation(
 WARMUP.lost = 0; renderer.domElement.addEventListener('webglcontextlost', () => { WARMUP.lost++; WARMUP.lostAt = Math.round(performance.now() / 1000); console.warn('[warmup] WebGL CONTEXT LOST'); });
 /* a frame budget: true when this frame's slice is spent (the caller awaits a frame) */
 const wuFrame = () => new Promise(r => requestAnimationFrame(() => r()));
+/* (1946, his cube arena on 1944: '+32..+42 programs in play', lookRender spikes with +5 compiles) ZONE POST-WARM: in the small zones (the CUBE, the ball ARENA)
+   everything there gets used, but the loader's warm compiled before the zone settled (its lights / fog / env / materials change after), and some pieces are made
+   on first use (the block-debris families). ZPW.delay s after the loader: every block family's debris mesh is made, then every top-level set is compiled again
+   on the path play draws with (wuPathCompile; cached programs cost nothing), paced: <= ZPW.prog new programs / ZPW.ms a frame. Not in the open city (it would add
+   programs nobody draws). Perf PERFORMANCE: ZONE POST-WARM ON / OFF (jax.zpw) */
+const ZPW = { on: (() => { try { return localStorage.getItem('jax.zpw') !== '0'; } catch (e) { return true; } })(), rCube: 70, rArena: 110, delay: 2.5, prog: 2, ms: 4, done: false, n: 0, ms0: 0 };
+function zpwZone() { return (typeof CZ !== 'undefined' && CZ.on) || (typeof ARN !== 'undefined' && ARN.on); }
+setInterval(() => { if (!ZPW.on || ZPW.done || ZPW.busy || !zpwZone() || selecting || (typeof WARMUP !== 'undefined' && WARMUP.hold) || (typeof PLOAD !== 'undefined' && PLOAD.on)) { if (WARMUP && WARMUP.hold) ZPW.t0 = 0; return; }
+  if (!ZPW.t0) { ZPW.t0 = performance.now(); return; } if (performance.now() - ZPW.t0 < ZPW.delay * 1000) return; ZPW.busy = true; const t0 = performance.now(), p0 = renderer.info.programs.length;
+  try { if (typeof FAM !== 'undefined' && typeof famDeb === 'function') for (const k of Object.keys(FAM)) try { famDeb(k); } catch (e) {} } catch (e) {}
+  const cz = typeof CZ !== 'undefined' && CZ.on, C = cz ? CZ.c : ARN.c, R = cz ? ZPW.rCube : ZPW.rArena, B = new THREE.Box3(), L = [];
+  for (const o of scene.children) { if (o.isInstancedMesh && o.count === 0 && /^famDeb$/.test(o.userData._by || '')) { L.push(o); continue; } /* the debris families */ if (o.frustumCulled === false) { L.push(o); continue; } /* camera-following fx (the weather) */ try { B.setFromObject(o); } catch (e) { continue; } if (B.isEmpty() || B.distanceToPoint(C) < R) L.push(o); } /* only what lies near the zone (the city under the cube: not) */
+  let i = 0; const step = () => { const f0 = performance.now(), n0 = renderer.info.programs.length;
+    while (i < L.length && performance.now() - f0 < ZPW.ms && renderer.info.programs.length - n0 < ZPW.prog) { const o = L[i++]; if (!o || !o.parent) continue; try { wuPathCompile(o, scene); } catch (e) {} }
+    if (i < L.length) requestAnimationFrame(step); else { ZPW.done = true; ZPW.busy = false; ZPW.n = renderer.info.programs.length - p0; ZPW.ms0 = Math.round(performance.now() - t0); console.log('[zone post-warm] +' + ZPW.n + ' programs, ' + ZPW.ms0 + ' ms'); } };
+  requestAnimationFrame(step); }, 500);
+setTimeout(() => { if (window.JAX) window.JAX.ZPW = ZPW; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'ZONE POST-WARM (cube / ball arena): ' + (ZPW.on ? 'ON' + (ZPW.done ? ' (+' + ZPW.n + ' programs, ' + ZPW.ms0 + ' ms)' : '') : 'OFF'); l(); setInterval(l, 3000);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ZPW.on = !ZPW.on; try { localStorage.setItem('jax.zpw', ZPW.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('PERFORMANCE', b); }, 0);
 const LDSTG = { on: (() => { try { return localStorage.getItem('jax.ldstaged') !== '0'; } catch (e) { return true; } })(), last: false, tMB: 1, prog: 3, gap: 50 };
 /* staged: a HARD rate, not only a frame budget (with nothing drawn the frames are free, so ms slices ran back to back): <= tMB MB of texture / <= prog new
    programs a slice, slices >= gap ms apart */
@@ -1297,7 +1315,7 @@ const CUPL = { c: 0, u: 0, last: '', log: [], cur: '', fm: new Map() }; /* fm: t
 const cuplNote = k => CUPL.fm.set(k, (CUPL.fm.get(k) || 0) + 1);
 { const R = renderer, gl = R.getContext(), rbd = R.renderBufferDirect;
   R.renderBufferDirect = function (cam, sc, geo, mat, obj) { CUPL.cur = (obj && (obj.name || obj.type)) + '/' + (mat && (mat.name || mat.type)); const n0 = R.info.programs.length; const r = rbd.apply(this, arguments); const n1 = R.info.programs.length;
-    if (n1 > n0 && obj && !obj.name) { let a = obj.parent, k = 0; while (a && !a.name && k < 6) { a = a.parent; k++; } if (a && a.name) CUPL.cur = a.name.slice(0, 18) + '>' + CUPL.cur; } /* (1925) an unnamed mesh's compile names its nearest named ancestor (his '+117 in play' were all 'Mesh/MeshStandardMaterial') */
+    if (n1 > n0 && obj && !obj.name) { let a = obj.parent, k = 0, top = obj; while (a && !a.name && k < 6) { a = a.parent; k++; } for (let q = obj; q && q.parent; q = q.parent) top = q; const by = top.userData && top.userData._by; if (a && a.name) CUPL.cur = a.name.slice(0, 18) + '>' + CUPL.cur; else if (by) CUPL.cur = '<' + String(by).slice(0, 18) + '>' + CUPL.cur; } /* (1946) else the function that added its top-level set */ /* (1925) an unnamed mesh's compile names its nearest named ancestor (his '+117 in play' were all 'Mesh/MeshStandardMaterial') */
     if (n1 > n0) { CUPL.c += n1 - n0; CUPL.last = 'prog ' + CUPL.cur; CUPL.log.length >= 1500 && CUPL.log.shift(); CUPL.log.push([Math.round(performance.now()), R.info.render.frame, 'prog', CUPL.cur]); cuplNote('P ' + CUPL.cur); } return r; };
   for (const f of ['texImage2D', 'texStorage2D', 'compressedTexImage2D', 'texImage3D', 'texStorage3D']) { const o = gl[f]; if (!o) continue;
     gl[f] = function () { CUPL.u++; CUPL.last = 'tex ' + CUPL.cur; CUPL.log.length >= 1500 && CUPL.log.shift(); CUPL.log.push([Math.round(performance.now()), R.info.render.frame, 'tex', CUPL.cur]); cuplNote('T ' + CUPL.cur); return o.apply(this, arguments); }; } }
