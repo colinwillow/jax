@@ -1864,6 +1864,7 @@ function pisOneHandTick(dt) { const rec = RECS[charId], P = player; if (!rec || 
   const r = DUALPOSE.rate; DUALPOSE.rate = OH.rate; DUALPOSE.ease = true; const hu = P.holdUp; if (!held || down) P.holdUp = false;
   try { dualAim(dt); } finally { DUALPOSE.rate = r; DUALPOSE.ease = false; P.holdUp = hu; }
   const k = P.dualK * P.dualK * (3 - 2 * P.dualK); if (!held || down || k < .002) return;
+  ohElbowSwivel(rec, k);   /* (KILO) a big hero's elbow swung out round the shoulder-wrist line: the forearm off his chest plate, the hand (the aim) unmoved */
   model.updateMatrixWorld(true); _ohB.set(-1, 0, 0).transformDirection(pistol.matrixWorld); const want = _dT.clone().normalize(); // dualAim leaves the barrel's target in _dT
   _ohQ.setFromUnitVectors(_ohB, want);                                                    // the barrel onto the aim line
   _ohU.set(0, 1, 0).transformDirection(pistol.matrixWorld).applyQuaternion(_ohQ);           // the gun's up, after that
@@ -1873,6 +1874,16 @@ function pisOneHandTick(dt) { const rec = RECS[charId], P = player; if (!rec || 
   B.RightHand.getWorldQuaternion(_wq); B.RightHand.parent.getWorldQuaternion(_pq); B.RightHand.quaternion.copy(_pq.invert().multiply(_ohQ.multiply(_wq))); B.RightHand.updateMatrixWorld(true);
   model.updateMatrixWorld(true); _ohB.set(-1, 0, 0).transformDirection(pistol.matrixWorld); OH.err = +(Math.acos(clamp(_ohB.dot(want), -1, 1)) * 57.3).toFixed(1);
   _ohU.set(0, 1, 0).transformDirection(pistol.matrixWorld); OH.roll = +(Math.asin(clamp(_ohU.dot(_ohW.clone().cross(want).normalize()), -1, 1)) * 57.3).toFixed(1); }
+/* (Dec 13, KILO: his one-hand pistol forearm 3 cm inside his chest plate; Colin: "fix it in the one-hand pistol solve itself") ELBOW OUT: def.ohElbow (deg,
+   default 0) swings the right ELBOW outward -- the upper arm turned about the SHOULDER -> WRIST line, so the hand (the aim, OH.err) stays exactly where the
+   arm IK put it and only the arm's plane opens; the hand turn after it re-seats the barrel + roll as before. Out = toward her right side (-X of the model).
+   Weighted by the draw (k). Measured per hero (tools/herocheck pistol R clearance). */
+const _oeS = new THREE.Vector3(), _oeH = new THREE.Vector3(), _oeE = new THREE.Vector3(), _oeR = new THREE.Vector3(), _oeQ = new THREE.Quaternion(), _oeW = new THREE.Quaternion(), _oeP = new THREE.Quaternion();
+function ohElbowSwivel(rec, k) { const deg = rec && rec.def && rec.def.ohElbow; if (!deg || !B.RightArm || !B.RightForeArm || !B.RightHand) return;
+  model.updateMatrixWorld(true); B.RightArm.getWorldPosition(_oeS); B.RightHand.getWorldPosition(_oeH); B.RightForeArm.getWorldPosition(_oeE);
+  const ax = _oeH.sub(_oeS); if (ax.lengthSq() < 1e-6) return; ax.normalize(); _oeR.set(-1, 0, 0).transformDirection(model.matrixWorld);   /* her right */
+  const e0 = _oeE.sub(_oeS), a = deg * k * Math.PI / 180; _oeQ.setFromAxisAngle(ax, a); const sgn = e0.clone().applyQuaternion(_oeQ).dot(_oeR) >= e0.dot(_oeR) ? 1 : -1; if (sgn < 0) _oeQ.setFromAxisAngle(ax, -a);
+  B.RightArm.getWorldQuaternion(_oeW); B.RightArm.parent.getWorldQuaternion(_oeP); B.RightArm.quaternion.copy(_oeP.invert().multiply(_oeQ.multiply(_oeW))); B.RightArm.updateMatrixWorld(true); OH.elbow = +(deg * k).toFixed(1); }
 /* (890, his: "on NEW HERO -- and others -- shooting the PISTOL he holds it TWO-HANDED like a RIFLE"): the one-hand pistol (every hero on CYANIDE's clips without
    his own pistol clip: cyanb, cyanrobe, cyberx, roach, hero_new) raised only the RIGHT arm by code; the LEFT arm kept the upper-body clip -- the rifle stance's
    support grip, so it reached up under the gun. Now a LEFT-ARM layer from her own relaxed stand ('calm': left shoulder / arm / forearm / hand + fingers only)
