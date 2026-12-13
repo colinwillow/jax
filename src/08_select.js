@@ -560,7 +560,7 @@ const MMIC = { play: 'M8 5.5v13l10.5-6.5z', globe: 'M12 3a9 9 0 1 0 0 18 9 9 0 0
 const MMODES = [['1v1', '1v1', 'one on one'], ['2v2', '2v2', 'teams of two'], ['3v3', '3v3', 'teams of three'], ['ffa4', 'FREE-FOR-ALL', 'four players, all against all', 1]];
 const MMS = {
   main: { t: 'PLAY', tiles: [{ l: 'JACK IN', s: 'the Construct: the hub -- every world from its pads', ic: 'play', wide: 1, hot: 1, f: () => { try { sfxSet('ui', .5, 1.1, 1.2); } catch (e) {} navGo('./index.html?sb=construct&go=1&hub=1'); } } /* (Colin, Dec 12: the Construct IS THE HUB; the rest are quick shortcuts) */,
-    { l: 'PLAY STORY', s: 'shortcut: straight into the city', ic: 'play', f: () => selGo() } /* (1075) the confirm beat: the robot shot + her line */, { l: 'ONLINE', s: 'quick play · friends', ic: 'globe', go: 'online' },
+    { l: 'QUICK PLAY', s: 'shortcut: drop straight into a world', ic: 'play', go: 'quick' } /* (1830, Colin: QUICK PLAY TRAPDOOR -- was PLAY STORY: selGo() straight in) */, { l: 'ONLINE', s: 'quick play · friends', ic: 'globe', go: 'online' },
     { l: 'ROBUGS', s: 'hold the beacon against the waves', ic: 'skull', go: 'robugs' }, { l: 'CHARACTER', s: 'pick your hero', ic: 'user', go: 'char' }, { l: 'OPTIONS', s: 'controls · sound · look', ic: 'gear', f: () => mmOptions() }] },
   online: { t: 'ONLINE', sub: 'QUICK PLAY: an open match, or a new one with bots', tiles: [...MMODES.map(([mo, l, s, sm]) => ({ l, s, sm, big: 1, f: () => mmQuick(mo) })),
     { l: 'PRIVATE MATCH', s: 'host or join friends', ic: 'lock', go: 'private' }, { l: 'CO-OP', s: 'the city together, 2 - 4', ic: 'team', go: 'coop' }] },
@@ -2733,6 +2733,79 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const r = document
   m.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SELSPOT.k = Math.max(.2, +(SELSPOT.k - .1).toFixed(1)); sv(); });
   p.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SELSPOT.k = Math.min(1.2, +(SELSPOT.k + .1).toFixed(1)); sv(); });
   r.append(b, m, p); perfRow('TITLE', r); if (window.JAX) JAX.spot = SELSPOT; }, 0);
+
+/* (1830, Colin: QUICK PLAY TRAPDOOR -- "play within ~5 s of opening the game, skipping the hub; the hub is like a flying ship") QUICK PLAY -> a short destination
+   pick (HAZARD CITY first) -> the confirm beat (her shot) -> the stage she stands on opens under her: a MECHANICAL IRIS (8 bevelled blades in the title set's
+   gunmetal + cyan / magenta edges) -- a clunk, a little shake, the servo whine as the blades spiral open, wind -- open SKY below -- she drops through. The play
+   loader (10 playLoad, its own paced warm: nothing new loads in a burst) runs under a FALLING-SKY cover instead of the art (clouds racing up, wind streaks), and
+   when it is done she is put ~38 m over the city, falling for real; the cover fades as she falls (the city "materialises"; plain fade until the build-in wave
+   lands) and she lands with the hero landing. Perf TITLE: QUICK PLAY DROP: ON / OFF (jax.qdrop; OFF = the old straight-in + loading screen) */
+const QDROP = { on: (() => { try { return localStorage.getItem('jax.qdrop') !== 'OFF'; } catch (e) { return true; } })(), ph: null, t: 0, g: null, blades: [], sky: null, y0: 0, cam0: null, log: [] };
+MMS.quick = { t: 'QUICK PLAY', sub: 'pick a world: you drop straight in', tiles: [{ l: 'HAZARD CITY', s: 'the city: drop in from the sky', ic: 'play', big: 1, hot: 1, f: () => qdGo('story') },
+  { l: 'ARENA', s: 'soon', ic: 'skull', soon: 1 }, { l: 'CUBE ZONE', s: 'soon', ic: 'plus', soon: 1 }] };
+function qdGo(dest) { if (!selecting || QDROP.ph) return; if (!QDROP.on) { selGo(); return; } QDROP.dest = dest; mmClose(true);
+  const go = () => { try { qdIris(); } catch (e) { console.warn('[qdrop]', e); QDROP.ph = null; selGoNow(); } };
+  if (selGo.direct || TW.finalDone || !(typeof TGA !== 'undefined' && TGA.on)) go(); else selConfirm(go); } /* her shot first, as every PLAY */
+function qdBuild() { const R = .95, N = 8, g = new THREE.Group(); g.name = 'qdIris'; QDROP.R = R;
+  const metal = new THREE.MeshStandardMaterial({ color: 0x3a3646, roughness: .42, metalness: .7, emissive: 0x0, envMapIntensity: .6 });
+  const edgeC = new THREE.MeshBasicMaterial({ color: 0x36f4ff, toneMapped: false }), edgeM = new THREE.MeshBasicMaterial({ color: 0xff3ad2, toneMapped: false });
+  const clip = m => { m.onBeforeCompile = sh => { sh.uniforms.uQR = { value: R }; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vQL;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvQL = (modelMatrix * vec4(transformed, 1.)).xyz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vQL;\nuniform float uQR;\nuniform vec3 uQC;').replace('void main() {', 'void main() {\nif (length(vQL.xz - uQC.xz) > uQR) discard;'); sh.uniforms.uQC = QDROP.uC; }; m.customProgramCacheKey = () => 'qdclip'; };
+  QDROP.uC = { value: new THREE.Vector3() }; [metal, edgeC, edgeM].forEach(clip);
+  const span = Math.PI * 2 / N;
+  for (let i = 0; i < N; i++) { const sh = new THREE.Shape(), a0 = -span * .5 - .18, a1 = span * .5 + .18; /* a sector that overlaps its neighbours (an iris) */
+    sh.moveTo(0, 0); for (let k = 0; k <= 8; k++) { const a = a0 + (a1 - a0) * k / 8; sh.lineTo(Math.sin(a) * R * 1.12, Math.cos(a) * R * 1.12); } sh.closePath();
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: .03, bevelEnabled: true, bevelThickness: .008, bevelSize: .012, bevelSegments: 2, curveSegments: 4 }).rotateX(-Math.PI / 2);
+    const piv = new THREE.Group(), m = new THREE.Mesh(geo, metal); piv.add(m); piv.rotation.y = i * span; piv.position.y = .006 + i * .0015; /* stacked a hair apart: no z-fight */
+    const e1 = new THREE.Mesh(new THREE.BoxGeometry(.012, .012, R * 1.1).translate(0, .045, R * .55), i % 2 ? edgeM : edgeC); e1.rotation.y = a1 - .05; piv.add(e1); /* its leading edge, lit */
+    g.add(piv); QDROP.blades.push(piv); }
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(R + .02, .035, 8, 64).rotateX(Math.PI / 2).translate(0, .03, 0), new THREE.MeshStandardMaterial({ color: 0x2a2734, roughness: .5, metalness: .8 })); g.add(ring);
+  for (let i = 0; i < 24; i++) { const t = new THREE.Mesh(new THREE.BoxGeometry(.03, .02, .07), i % 3 ? edgeC : edgeM), a = i / 24 * Math.PI * 2; t.position.set(Math.sin(a) * (R + .07), .035, Math.cos(a) * (R + .07)); t.rotation.y = a; g.add(t); } /* hinge ticks round the rim */
+  const sky = new THREE.Mesh(new THREE.CircleGeometry(R, 48).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 }, uA: { value: 0 } }, transparent: true, depthWrite: false,
+    vertexShader: 'varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `uniform float uT; uniform float uA; varying vec2 vU; float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+      float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + 1.), f.x), f.y); }
+      void main() { vec2 q = vU - .5; float r = length(q) * 2., a = atan(q.y, q.x); vec3 deep = vec3(.32, .5, .95), hz = vec3(1., .62, .82); vec3 c = mix(vec3(.85, .93, 1.), deep, smoothstep(0., 1., r)); c = mix(c, hz, smoothstep(.75, 1., r) * .5);
+        float cl = n(vec2(a * 3.2, log(r + .05) * 3. - uT * 2.6)) * n(vec2(a * 7., log(r + .05) * 6. - uT * 4.)); c = mix(c, vec3(1.), smoothstep(.25, .6, cl) * .8 * smoothstep(.05, .5, r));
+        float st = smoothstep(.985, 1., sin(a * 40. + h(vec2(floor(a * 6.4), 1.)) * 6.) ) * fract(log(r + .05) * 2. - uT * 3.); c += st * .35; gl_FragColor = vec4(c, uA); }` }));
+  sky.position.y = .004; sky.renderOrder = 2; g.add(sky); QDROP.sky = sky; QDROP.g = g; return g; }
+function qdIris() { const g = QDROP.g || qdBuild(); const B = new THREE.Box3().setFromObject(model); QDROP.y0 = model.position.y; QDROP.feet = B.min.y;
+  const c = new THREE.Vector3(); model.getWorldPosition(c); g.position.set(c.x, B.min.y - .035, c.z); QDROP.uC.value.copy(g.position); stage.add(g); g.visible = true; QDROP.sky.material.uniforms.uA.value = 0;
+  for (const b of QDROP.blades) { b.children[0].position.set(0, 0, 0); b.userData.r0 = b.rotation.y; }
+  QDROP.ph = 'clunk'; QDROP.t = 0; QDROP.cam0 = camera.position.clone(); QDROP.log = [{ ev: 'iris', t: 0 }]; document.body.classList.add('qdrop');
+  try { tsfx('latch'); } catch (e) {} try { sfxSet('imp_metal', .5, .55, .6); sfxSet('clang', .35, .5, .5); } catch (e) {} }
+function qdTick(dt) { const Q = QDROP; if (!Q.ph) return; Q.t += dt; const t = Q.t;
+  if (Q.ph === 'clunk') { const k = Math.max(0, 1 - t / .35); if (Q.cam0) camera.position.set(Q.cam0.x + (Math.random() - .5) * .05 * k, Q.cam0.y + (Math.random() - .5) * .05 * k, Q.cam0.z);
+    if (t > .35) { Q.ph = 'open'; Q.t = 0; Q.log.push({ ev: 'open', t: +t.toFixed(2) }); try { conTone('sawtooth', 180, 420, .85, .05, 1400); conTone('square', 90, 210, .85, .025, 700); sfxSet('whoosh', .35, .7, .9); } catch (e) {} } return; }
+  if (Q.ph === 'open') { const u = Math.min(1, t / .8), e = u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2; /* the iris: each blade swings round + slides out under the rim */
+    for (const b of Q.blades) { b.rotation.y = b.userData.r0 + e * .9; b.children[0].position.z = e * Q.R * 1.15; } Q.sky.material.uniforms.uA.value = Math.min(1, u * 3); Q.sky.material.uniforms.uT.value += dt;
+    if (Q.cam0) camera.position.copy(Q.cam0);
+    if (u >= 1) { Q.ph = 'fall'; Q.t = 0; Q.v = 0; Q.log.push({ ev: 'fall', t: +t.toFixed(2) }); try { tsfx('latch'); sfxSet('whoosh', .5, .5, .7); } catch (e) {} } return; }
+  if (Q.ph === 'fall') { Q.sky.material.uniforms.uT.value += dt * 1.6; Q.v += 16 * dt; model.position.y -= Q.v * dt; /* she drops through (the plinth's top hides what is below the hole's lip) */
+    if (Q.cam0) camera.position.set(Q.cam0.x, Q.cam0.y - Math.min(.6, t * t * 1.2), Q.cam0.z);
+    if (t > .55) { Q.ph = 'cover'; Q.log.push({ ev: 'cover', t: +t.toFixed(2) }); PLOAD.sky = Q.dest || 'story'; QDROP.landed = false;
+      if (Q.cam0) camera.position.copy(Q.cam0); stage.remove(Q.g); model.position.y = Q.y0; document.body.classList.remove('qdrop'); selGo.direct = true; try { selGoNow(); } finally { selGo.direct = false; } } } }
+(function qdLoop() { requestAnimationFrame(qdLoop); const now = performance.now(), dt = Math.min(.05, (now - (QDROP.lt || now)) / 1000); QDROP.lt = now; try { qdTick(dt); } catch (e) { console.warn('[qdrop]', e); QDROP.ph = null; } })();
+/* 10 playLoad calls these when PLOAD.sky is set: the cover, then the drop-in */
+function qdCover(el) { el.classList.add('qdsky'); const st = document.getElementById('qdskycss') || (() => { const s = document.createElement('style'); s.id = 'qdskycss'; s.textContent = `
+    #load.qdsky { background: radial-gradient(120% 90% at 50% 115%, #ffb1d6 0%, #9fb6ff 38%, #4c5fc8 70%, #251f5a 100%) !important; overflow: hidden; transition: opacity 1.4s ease-in !important; }
+    #load.qdsky::after { display: none; } #load.qdsky #emb, #load.qdsky .lgrad { display: none !important; } #load.qdsky #lbar img { display: none; } #load.qdsky #lbar { bottom: calc(env(safe-area-inset-bottom) + 6vh); }
+    #load.qdsky #lmsg { letter-spacing: .3em; font-weight: 900; color: #fff; text-shadow: 0 0 10px rgba(255,58,210,.7); }
+    #load.qdsky .qdc { position: absolute; left: -20%; width: 140%; height: 70%; background: radial-gradient(40% 30% at 30% 50%, rgba(255,255,255,.85), rgba(255,255,255,0) 70%), radial-gradient(35% 28% at 72% 40%, rgba(255,240,250,.75), rgba(255,255,255,0) 70%), radial-gradient(30% 22% at 52% 80%, rgba(230,236,255,.7), rgba(255,255,255,0) 70%); animation: qdcl 1.6s linear infinite; }
+    #load.qdsky .qdc.b { animation-duration: 2.3s; animation-delay: -1.1s; opacity: .7; transform: scaleX(-1); } #load.qdsky .qdc.c { animation-duration: 1.1s; animation-delay: -.5s; opacity: .5; height: 50%; }
+    @keyframes qdcl { from { top: 110%; } to { top: -80%; } }
+    #load.qdsky .qdw { position: absolute; inset: -50% 0; background: repeating-linear-gradient(90deg, transparent 0 37px, rgba(255,255,255,.22) 37px 38px, transparent 38px 91px, rgba(180,240,255,.18) 91px 92px); -webkit-mask: repeating-linear-gradient(180deg, #000 0 60px, transparent 60px 140px); mask: repeating-linear-gradient(180deg, #000 0 60px, transparent 60px 140px); animation: qdws .35s linear infinite; }
+    @keyframes qdws { from { transform: translateY(0); } to { transform: translateY(-140px); } }`; document.head.appendChild(s); return s; })();
+  for (const k of ['', 'b', 'c']) { const d = document.createElement('div'); d.className = 'qdc ' + k; el.insertBefore(d, el.firstChild); } const w = document.createElement('div'); w.className = 'qdw'; el.insertBefore(w, el.firstChild);
+  const m = el.querySelector('#lmsg'); if (m) m.textContent = 'DROPPING INTO HAZARD CITY'; QDROP.log.push({ ev: 'cover-up' });
+  try { sfxSet('rumble', .25, .6, .7); } catch (e) {} }
+function qdLand() { const P = player; let fl = P.pos.y; try { const f = floorBelow(P.pos.x, P.pos.z, P.pos.y + 60); if (f > -1e8) fl = f; } catch (e) {} const H = 38;
+  P.pos.y = fl + H; P.vel.set(0, -6, 0); P.grounded = false; P.dropPeak = Math.max(P.dropPeak || 0, H);
+  try { camLook.y = P.pos.y + CAM.look; P.camY1 = P.camYL = camLook.y; camera.position.y += H; } catch (e) {} QDROP.ph = 'drop'; QDROP.t = 0; QDROP.log.push({ ev: 'drop-in', at: [P.pos.x, P.pos.y, P.pos.z].map(v => +v.toFixed(1)) });
+  try { sfxSet('whoosh', .55, .45, .6); } catch (e) {}
+  const iv = setInterval(() => { if (P.grounded || QDROP.t > 8) { clearInterval(iv); QDROP.log.push({ ev: 'landed', grounded: P.grounded, hero: !!(P.hlDur > 0 || P.hlaW || P.hrdT > 0), t: +QDROP.t.toFixed(2) }); QDROP.ph = null; QDROP.landed = true; } }, 50); }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'QUICK PLAY DROP: ' + (QDROP.on ? 'ON (the iris trapdoor + skydive in)' : 'OFF (straight in, the loading screen)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); QDROP.on = !QDROP.on; try { localStorage.setItem('jax.qdrop', QDROP.on ? 'ON' : 'OFF'); } catch (er) {} l(); }); perfRow('TITLE', b); if (window.JAX) JAX.qdrop = QDROP; }, 0);
 
 // ---------------------------------------------------------------- (1321, his on 1317 iPhone LANDSCAPE: "in wide screen everything is all messed up") CHOOSE YOUR FIGHTER, WIDE:
 // the sides of the wide screen hold the info, the hero stands framed in the middle --
