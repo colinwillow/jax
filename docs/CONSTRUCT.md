@@ -444,3 +444,11 @@ Colin: the pads are "scattered round the perimeter, you wouldn't even know they'
   - Draws: core 1, per face frame + side screens + curved screen + marquee (4 each), pistons 1, cones 1 (only while lit). The four-way hub screen that hung there is dropped while DEST SCREEN is on.
 - Debug: JAX.construct.fx().dest returns k (fold 0..1), p (power), D, vid (a video texture held).
 - Evidence: images/feedback/hub_pads_inner_courtyard.jpg, hub_destscreen_live_wide.jpg, hub_destscreen_live_eye.jpg, hub_destscreen_folded.jpg.
+
+## Pad reveal + hub core (PAD REVEAL CAM, HUB CORE)
+- Stepping on a destination pad plays a short original jingle and the camera pulls back (0.7 s ease in, ~2.2 s hold, 0.6 s ease out; moving the stick cancels it) to frame the core, the hologram rising and the dest screen + portal behind. Switch: PAD REVEAL CAM (jax.padReveal, live).
+- HUB CORE (jax.hubCore, reloads): a raised mechanical plinth (blocks, rim light, posts, cables) with a big iris hatch (kit irisHatch, r 3.4) in the middle. On a pad press it spirals open, a light column fires up and the hologram rises out of it to ~3.6 m (scaled ×1.25) in front of a dark translucent backing cylinder.
+- Dest screen re-hung higher (y 18, z −22 from the set centre, one south-facing face) so it sits in the reveal shot.
+- The 1909 iris hatch at (−13.1, −8.3) is 4.9 m from the story pad: no conflict, left where it is.
+- Debug: JAX.construct.fx().reveal {on, ph, u, n}, fx().core {on, e, k}.
+- Evidence: images/feedback/hub_pad_reveal_story_strip_phone.jpg, hub_pad_reveal_cube_strip_phone.jpg (pad step → wide hold → back).
