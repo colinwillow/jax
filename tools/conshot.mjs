@@ -25,12 +25,13 @@ for (const v of views) {
     if (v === 'ceil') { C.camOv = [0, 1.7, 24, 0, 22, -10, 70]; } if (v === 'high') { C.camOv = [24, 17, 22, 0, 22, -6, 72]; }
     if (v === 'wall') { C.camOv = [14.5, 2.2, -14.6, 24.6, 3.6, -24.9, 62]; }
     if (J.mood && J.mood.cam && ['wire', 'tube', 'vent', 'screen'].includes(v)) { J.mood.hold = v === 'wire' ? .14 : null; J.mood.cam(v, v === 'tube' ? 7 : v === 'wire' ? 3.5 : 6, v === 'tube' ? 2.2 : v === 'wire' ? 2.4 : 1.7, v === 'wire' ? 5.5 : 1.2); }
+    if (v === 'far') J.construct.mural(200); if (v === 'mnear') { const p = J.construct.muralCam(0, 6); const C = J.construct.CON; J.construct.tp(C.camOv[0], 0, C.camOv[2]); C.camOv = null; J.player.yaw = Math.atan2(-(p[0] - C.c.x - (J.player.pos.x - C.c.x)), -(p[2] - C.c.z - (J.player.pos.z - C.c.z))); J.construct.setYaw(J.player.yaw); }
     if (v === 'mural') J.construct.muralCam(0, 12); if (v === 'mural2') J.construct.muralCam(3, 15);
-    if (v === 'wide') { C.camOv = [26, 13, 24, 0, 3, -6, 70]; }
+    if (v === 'wide' || v === 'far') { C.camOv = [26, 13, 24, 0, 3, -6, 70]; }
     if (v === 'sigil') { C.camOv = [15, 1.6, 4, 0, 1.4, 0, 55]; } if (v === 'sigil2') { C.camOv = [6, 2.4, 13, 0, 1.2, 0, 60]; } if (v === 'eye' || v === 'side' || v === 'cube') C.camOv = null;
     if (v === 'side') { P.pos.set(c.x + 9, 0, c.z + 1); P.yaw = -Math.PI / 2; }
     if (v === 'cube' && J.construct.cubeHit) { J.dt = 1 / 60; const r = J.construct.cubeHit(); window.__ang = []; let n = 0; const f = () => { const A = J.construct.cubeAng(); window.__ang.push(A.length ? A[0] : 0); if (++n === 8) J.dt = 1e-5; if (n < 9) requestAnimationFrame(f); }; requestAnimationFrame(f); return r; }
-    return { v, draws: J.renderer.info.render.calls, programs: J.renderer.info.programs.length }; }, v);
+    return { v, mural: J.construct.mural ? J.construct.mural() : null, draws: J.renderer.info.render.calls, programs: J.renderer.info.programs.length }; }, v);
   if (v === 'cube') await page.waitForFunction(() => window.__ang && window.__ang.length >= 9, null, { timeout: 60000 }); else await page.waitForTimeout(2500);
   const f = path.join(out, `con_${tag}_${v}.png`); await page.screenshot({ path: f }); res.push({ v, f, info, ang: await page.evaluate(() => window.JAX.construct.cubeAng ? window.JAX.construct.cubeAng() : null), curve: await page.evaluate(() => window.__ang || null) });
   if (v === 'cube') { await page.evaluate(() => { window.JAX.dt = 1 / 60; }); await page.waitForTimeout(3000); await page.evaluate(() => { window.JAX.dt = 0; }); const f2 = path.join(out, `con_${tag}_cube_after.png`); await page.screenshot({ path: f2 }); res.push({ v: 'cube+0.9s', f: f2, ang: await page.evaluate(() => window.JAX.construct.cubeAng ? window.JAX.construct.cubeAng() : null) }); await page.evaluate(() => { window.JAX.construct.CON.camOv = null; }); } }
