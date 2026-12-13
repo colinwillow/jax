@@ -1515,11 +1515,14 @@ function conWaveGridMake() { if (CONBU.wgrid) return CONBU.wgrid; const S = CONB
 /* (1845) the build-in + dematerialise SOUNDS are real CC0 samples now (the game's own sets: gn_rail_charge slowed = the rising hum, ui ticks pitched up per
    wave band, pu_chime + a low pu_bell = the settle; the dematerialise: the bell falling, a whoosh, low ticks); the synth tones only if a set is missing */
 function conBwSmp(set, v, r0, r1) { try { return typeof SNDS !== 'undefined' && SNDS[set] && typeof sfxSet === 'function' ? sfxSet(set, v, r0, r1) : null; } catch (e) { return null; } }
+/* (1846, the sound worker) its dedicated keys first when they exist (bi_rise / bi_tick / bi_shim / bi_settle / bi_down), else today's best fits; the recorded
+   pu_bell leads the settle now (pu_chime is FM synth) */
+const conBwAny = (L) => { for (const [k, v, r0, r1] of L) { if (conBwSmp(k, v, r0, r1) !== null) return true; } return false; };
 function conBwSound(ph) { try { if (!AC) return;
-    if (ph === 'start' && conBwSmp('gn_rail_charge', .32, .55, .6) !== null) { conBwSmp('whoosh', .22, .55, .65); return; }
-    if (ph === 'tick' && conBwSmp('ui', .14, 1.35, 1.75) !== null) return;
-    if (ph === 'end' && conBwSmp('pu_chime', .42, .96, 1.04) !== null) { setTimeout(() => conBwSmp('pu_bell', .22, .5, .55), 60); return; }
-    if (ph === 'out') { conBwSmp('pu_bell', .3, .62, .66); conBwSmp('whoosh', .38, .45, .52); for (let i = 0; i < 5; i++) setTimeout(() => conBwSmp('ui', .1, .9 - i * .08, .95 - i * .08), 150 + i * 190); return; }
+    if (ph === 'start' && conBwAny([['bi_rise', .4, 1, 1], ['gn_rail_charge', .32, .55, .6]])) { if (!SNDS.bi_rise) conBwSmp('whoosh', .22, .55, .65); return; }
+    if (ph === 'tick' && conBwAny([['bi_tick', .2, .95, 1.1], ['ui', .14, 1.35, 1.75]])) return;
+    if (ph === 'end' && conBwAny([['bi_settle', .45, 1, 1], ['pu_bell', .36, .96, 1.04]])) { if (!SNDS.bi_settle) setTimeout(() => conBwAny([['pu_chime', .16, 1.42, 1.5]]), 70); return; }
+    if (ph === 'out') { if (conBwAny([['bi_down', .45, 1, 1]])) return; conBwSmp('pu_bell', .3, .62, .66); conBwSmp('whoosh', .38, .45, .52); for (let i = 0; i < 5; i++) setTimeout(() => conBwSmp('ui', .1, .9 - i * .08, .95 - i * .08), 150 + i * 190); return; }
     if (ph === 'start') { conTone('sawtooth', 55, 165, CONBW.build * .9, .05, 700); conTone('sine', 110, 330, CONBW.build * .9, .06, 1200); }   /* the rising build hum */
     else if (ph === 'tick') conTone('square', 2200 + Math.random() * 900, 1500, .035, .025, 5000);   /* a soft tick per wave band */
     else if (ph === 'end') { conTone('sine', 880, 880, 1.3, .09, 5000); setTimeout(() => conTone('sine', 1320, 1318, 1.1, .06, 6000), 90); setTimeout(() => conTone('triangle', 660, 660, 1.4, .05, 3000), 40); } } catch (e) {} }   /* the settle chime */
@@ -1548,6 +1551,19 @@ function conDematRender() { if (CONDM.t < 0) return; const now = performance.now
   if (typeof KL !== 'undefined') KL.exposure = CONDM.ex * (1 - .35 * e);
   if (u >= 1 && CONDM.url) { const url = CONDM.url; CONDM.url = null; navGo(url); } }
 { const prevBR = scene.onBeforeRender; scene.onBeforeRender = function () { if (prevBR) prevBR.apply(this, arguments); try { conDematRender(); } catch (e) {} }; }
+/* (1846, the title worker's QUICK PLAY TRAPDOOR) LEVEL WAVE-IN on a NON-HUB boot (CON.on false: the hub never built): levelWaveIn({ x, z, dur }) runs the same
+   staged wave (the lattice laying itself out from x, z; the city's pieces as ghosts by distance, wire -> solid, overshoot; the sounds) on its own tick, ~dur s
+   (default 3.4), and every piece is its normal self when it ends. Returns true if it started (false: OLD build-in, the hub is on, one already running).
+   levelWaveWarm() compiles its programs (the ghost shaders + the lattice) -- call it under the play-load cover so nothing compiles in a burst later. */
+const LWI = { on: false, t: 0, dur: 3.4, warm: false };
+function levelWaveWarm() { if (LWI.warm) return true; LWI.warm = true; try { conGhostWarm(); const W = conWaveGridMake(); W.visible = true; renderer.compile(W, camera, scene); W.visible = false; } catch (e) { return false; } return true; }
+function levelWaveIn(o = {}) { if (!CONBW.on || LWI.on || (CON.on && CON.built)) return false; const dur = Math.max(1.5, Math.min(8, o.dur || CONBW.build));
+  try { levelWaveWarm(); CONBU.staged = true; CONBU.v = CONBW.v * CONBW.build / dur; CONBW.buildFree = dur; conStStart(o.id || 'story');
+    if (o.x !== undefined && CONBU.wgrid) { const W = CONBU.wgrid; W.position.x = Math.round(o.x / CONBW.cell) * CONBW.cell; W.position.z = Math.round(o.z / CONBW.cell) * CONBW.cell; W.material.uniforms.uC.value.set(o.x, o.z); }
+    LWI.on = true; LWI.t = 0; LWI.dur = dur; return true; } catch (e) { console.warn('level wave-in', e); try { conStFinish(); } catch (er) {} LWI.on = false; return false; } }
+function levelWaveTick(dt) { if (!LWI.on) return; LWI.t += dt; try { conStTick(dt); } catch (e) { LWI.t = 1e9; } if (CONBU.done || LWI.t >= LWI.dur + .4) {   /* (as the hub's: the build + .4 s) */ try { conStFinish(); } catch (e) {} LWI.on = false; CONBW.buildFree = 0; } }
+update = (up => function (dt) { const r = up.apply(this, arguments); if (LWI.on) levelWaveTick(Math.min(.1, dt)); return r; })(update);
+setTimeout(() => { if (window.JAX) { window.JAX.levelWaveIn = levelWaveIn; window.JAX.levelWaveWarm = levelWaveWarm; window.JAX.LWI = LWI; } }, 0);
 function conStStart(id) { const P = player, B = CONBU, k = 16 / CONBU.v; B.t = 0; B.done = false; B.items = []; B.cellL = []; B.tierBoom = [0, 0, 0]; B.k = k;
   const roots = []; if (id === 'arena') { if (ARN.g) roots.push(['kit', ARN.g]); } else { try { roots.push(['kit', SL.group]); } catch (e) {} try { roots.push(['kit', staticGroup]); } catch (e) {} for (const o of scene.children) if (/^street_/.test(o.name || '')) roots.push(['street', o]); }
   const rng = conRng(911);
@@ -1581,8 +1597,8 @@ function conStStart(id) { const P = player, B = CONBU, k = 16 / CONBU.v; B.t = 0
   else { const G = conGridMake(); G.position.set(P.pos.x, .04, P.pos.z); G.material.uniforms.uC.value.set(P.pos.x, P.pos.z); G.material.uniforms.uK.value = 1; G.visible = true; } }
 function conStTick(dt) { const B = CONBU; if (B.done) return; B.t += dt; const t = B.t, k = B.k, R = Math.min(150, 4 + CONBU.v * t); CON.buildR = R;
   const G = CONBU.grid; if (G) { G.material.uniforms.uR.value = R; G.material.uniforms.uK.value = t < 6 * k ? 1 : Math.max(0, 1 - (t - 6 * k) / 1.5); }
-  { const W = CONBU.wgrid; if (W && W.visible) { W.material.uniforms.uT.value = t; W.material.uniforms.uK.value = t < CONBW.build * .75 ? 1 : Math.max(0, 1 - (t - CONBW.build * .75) / 1.2); if (t < CONBW.R / CONBW.sp * .8 && t - (B.tick || 0) > .16) { B.tick = t; conBwSound('tick'); } } }
-  for (const it of B.items) if (it.kind === 'far' && !it.done && t > CONBW.build * .62) { it.o.visible = true; it.done = true; }
+  { const W = CONBU.wgrid; if (W && W.visible) { W.material.uniforms.uT.value = t; W.material.uniforms.uK.value = t < (CONBW.buildFree || CONBW.build) * .75 ? 1 : Math.max(0, 1 - (t - (CONBW.buildFree || CONBW.build) * .75) / 1.2); if (t < CONBW.R / CONBW.sp * .8 && t - (B.tick || 0) > .16) { B.tick = t; conBwSound('tick'); } } }
+  for (const it of B.items) if (it.kind === 'far' && !it.done && t > (CONBW.buildFree || CONBW.build) * .62) { it.o.visible = true; it.done = true; }
   for (const it of B.items) { if (it.done || t < it.tg) continue; const show = v => { for (const g of it.ghosts) g.visible = v; };
     if (!it.ph) { it.ph = 1; show(true); }
     if (it.kind === 'street') { const n = it.filled ? it.nseg : Math.max(0, Math.min(it.nseg, Math.floor((t - it.tf) / it.segT) + 1));
