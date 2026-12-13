@@ -211,6 +211,9 @@ function warpLocal(dt) { const W = KL.wsrc; let n = 0; const tanH = Math.tan(cam
 // cube zone, one on each of the cube's six faces (full strength: _cubeWall). The ground's depth is pushed uWsD m back while it runs, so a dip shows
 // THROUGH the board; on the cube the out-of-plane axis is flipped (a dip into a planet would vanish inside it -- it bulges out instead).
 const WSH = { bLift: .3, carry0: 10, fric: [1.6, 1, .6], fricN: ['LOW', 'MID', 'HIGH'], fricI: 1, revK: 1, revDecay: .95, nearN: 8, wakeMin: 1, fillOn: true, list: [], ground: null, cube: null, acc: 0, n: 48, cN: 41, sd: matchMedia('(pointer: coarse)').matches ? 2 : 3, bright: 1.7, restA: .46, defA: .42, tintDecay: .988, wake: 2.6, steps: 0 };
+WSH.cubeCull = (() => { try { return localStorage.getItem('jax.wscull') !== '0'; } catch (e) { return true; } })();
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'CUBE GRID CULL (faces behind their plane): ' + (WSH.cubeCull ? 'ON' : 'OFF'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); WSH.cubeCull = !WSH.cubeCull; try { localStorage.setItem('jax.wscull', WSH.cubeCull ? '1' : '0'); } catch (er) {} l(); }); perfRow('PERFORMANCE', b); }, 0);
 const WSHPAL = { cube: [[51, 224, 255], [120, 240, 255], [200, 120, 255], [255, 80, 180]] };
 function hexRGB(h) { return [((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255]; }
 const _wsV = new THREE.Vector3(), _wsQ = new THREE.Quaternion();
@@ -386,7 +389,7 @@ function wsTick(dt) { const G = wsGround(); wsCube(); warpU().uWsD.value = WSH.c
       S.swell(lx, lz, D.x, D.z, st.R * 16, st.k * k * fo, st.ky * k * fo * (rk ? 1 : WSH.bLift)); S.revStamp(lx, lz, st.rv * 16, fo); } }
   // (heat pass) the cube face on the FAR side of the planet (camera beyond the centre, away from it, as the block shards: 01 shardFaces) is behind the
   // cube body: its sheet is hidden, not stepped, not rebuilt -- it wakes the moment the camera comes round
-  if (WSH.cube) { _wsC.copy(camera.position).sub(CZ.c); for (let f = 0; f < WSH.cube.length; f++) { const n = CZFR[f].n; WSH.cube[f].group.visible = _wsC.dot(n) > -CZ.h * 1.1; } }
+  if (WSH.cube) { _wsC.copy(camera.position).sub(CZ.c); for (let f = 0; f < WSH.cube.length; f++) { const n = CZFR[f].n; WSH.cube[f].group.visible = _wsC.dot(n) > (WSH.cubeCull ? CZ.h - 4 : -CZ.h * 1.1); } } /* (1951) a face's grid only while the camera is in front of its plane (4 m for lines lifted off it): a face behind its plane is hidden by the cube itself. Perf PERFORMANCE: CUBE GRID CULL (jax.wscull) */
   WSH.acc = Math.min(WSH.acc + dt, 3 / 60); let st = 0;
   while (WSH.acc >= 1 / 60) { WSH.acc -= 1 / 60; st++; for (const S of WSH.list) { if (!S.group.visible) continue; const L = S.toLocal(pw, _wsL); S.step(L, spd); } }
   WSH.steps = st; for (const S of WSH.list) if (S._dirty && S.group.visible) { if (S.far) { wsFarPack(S); S._dirty = false; } else S._rebuild(true); } }
