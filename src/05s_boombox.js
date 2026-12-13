@@ -828,12 +828,13 @@ setTimeout(() => {
   if (typeof gbDecide === 'function') gbDecide = (gd => function () { const r = gd.apply(this, arguments); try { if (THS.on && gb && gb.decided && !gb.air && GF.kind === 'flat' && !(typeof airArcOn === 'function' && airArcOn())) gb.sling = true; /* (his, the CUBE: 'press and hold ... on release she does NOT throw, the grenade just vanishes') off the flat world a hold stays the plain aimed throw (06: its preview + release work in her face's frame) -- the sling's release below bailed off the flat world */ } catch (e) {} return r; })(gbDecide);
   // POSE: the wind-up + the twist, no prop / IK; the guide line
   if (typeof slingTick === 'function') slingTick = (st => function (dt) { if (!THS.on) { if (THS.arrow) THS.arrow.visible = false; return st.apply(this, arguments); }
-    const P = player, held = typeof gb !== 'undefined' && gb && gb.stick && !gb.air && !selecting && !!model && !P.kd; try { SSG.g.visible = false; } catch (e) {}
-    SLSHOT.live = !!(held && gb.sling); SLSHOT.whip = null; THS.w += ((held ? 1 : 0) - THS.w) * Math.min(1, dt * (held ? 14 : 8));
-    if (held && gb.sling) { const l = Math.hypot(gb.kx, gb.ky), ang = l > 4 ? Math.atan2(-gb.kx, gb.ky) : 0, a = camYaw - ang; SLSHOT.dir.set(Math.sin(a), 0, Math.cos(a)); SLSHOT.e = ssEase(ssPull(gb.kx, gb.ky)); }
-    const k = THS.w * (.45 + .55 * (held && gb.sling ? SLSHOT.e : .6)); THS.pose = { w: THS.w, k, held: !!held, sling: !!(held && gb.sling), pull: SLSHOT.e || 0, dir: SLSHOT.dir }; /* (1331) the QB stance layer's input */
+    const P = player, held = !!THS.force || (typeof gb !== 'undefined' && gb && gb.stick && !gb.air && !selecting && !!model && !P.kd);   /* THS.force: (debug, tools/throwshot) the hold pose without the button */ try { SSG.g.visible = false; } catch (e) {}
+    if (THS.force && !(typeof gb !== 'undefined' && gb)) { SLSHOT.dir.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)); SLSHOT.e = THS.force.pull != null ? THS.force.pull : .6; }
+    const sl = !!(held && (THS.force || gb.sling)); SLSHOT.live = sl; SLSHOT.whip = null; THS.w += ((held ? 1 : 0) - THS.w) * Math.min(1, dt * (held ? 14 : 8));
+    if (held && !THS.force && gb.sling) { const l = Math.hypot(gb.kx, gb.ky), ang = l > 4 ? Math.atan2(-gb.kx, gb.ky) : 0, a = camYaw - ang; SLSHOT.dir.set(Math.sin(a), 0, Math.cos(a)); SLSHOT.e = ssEase(ssPull(gb.kx, gb.ky)); }
+    const k = THS.w * (.45 + .55 * (sl ? SLSHOT.e : .6)); THS.pose = { w: THS.w, k, held: !!held, sling: sl, pull: SLSHOT.e || 0, dir: SLSHOT.dir }; /* (1331) the QB stance layer's input */
     if (typeof THS.poseHook === 'function') { try { THS.poseHook(THS.pose, dt); } catch (e) { if (!THS.hookErr) { THS.hookErr = 1; console.warn('throw pose hook', e); } } } else if (k > .01 && typeof B !== 'undefined' && !(typeof BIKE !== 'undefined' && BIKE.ride) && !(typeof JETV !== 'undefined' && JETV.ride)) { const sp = [B.Spine1 || B.Spine, B.Spine2].filter(Boolean); for (const b of sp) b.rotateY(-THS.twist * k / sp.length); }
-    thsDraw(held); })(slingTick);
+    if (!THS.force) thsDraw(held); })(slingTick);
   // RELEASE: the real throw (the clip), launched at its release frame on the pull's loft
   if (typeof slingRelease === 'function') slingRelease = (sr => function (G) { if (!THS.on || !G || !G.sling) return sr.apply(this, arguments);
     const P = player; if (GF.kind !== 'flat' && nadeCd <= 0 && P.rollT <= 0 && model) { G.sling = false; gbTarget(G); if (typeof quickNade === 'function') quickNade(); return true; } /* (cube) never a silent no-throw: the face-frame quick throw */
@@ -880,9 +881,45 @@ function thsPose(P, k) { const W = wrBones(); if (!W || !model) return; const rc
     wrLimb(W.LeftArm, W.LeftForeArm, W.LeftHand, _qbT, pole, k);
     if (rc.qbB.LeftHandMiddle1) wrAim(W.LeftHand, rc.qbB.LeftHandMiddle1, new THREE.Vector3().copy(fwd).addScaledVector(up, .35).normalize(), k * .7); }
   model.updateMatrixWorld(true); }
-// plugged into the throw worker's stance hook (1331: THS.poseHook(THS.pose, dt), after the clips): the QB wind-up above
-THS.pose2 = LS('jax.thpose', 'CLASSIC', v => v === 'CLASSIC' || v === 'QB');
-THS.poseHook = (pose) => { if (THS.pose2 !== 'QB') { /* CLASSIC (his, on 1329 vs 1337: the pre-QB wind-up was 'pretty much perfect'): the clip's own wind-up + the small FOOTBALL TWIST, as 1329 */ const k = pose.k; if (k > .01 && typeof B !== 'undefined' && !(typeof BIKE !== 'undefined' && BIKE.ride) && !(typeof JETV !== 'undefined' && JETV.ride)) { const sp = [B.Spine1 || B.Spine, B.Spine2].filter(Boolean); for (const b of sp) b.rotateY(-THS.twist * k / sp.length); } return; }
+/* (Colin on 1892: "I've always hated this ready-to-throw pose ... your elbow would be bent; you wouldn't have your arm straight, shoulder straight up, elbow locked
+   ... you'd have your torso turned slightly to the right so you're cocked back") THE COCKED WIND-UP (THROW POSE: COCKED, default): a pitcher / QB load, posed
+   after the clips over whatever the legs do (stand / run / air), every size from the hero's own arm lengths:
+   * TORSO: turned TPC.chest (~30 deg, deepened by the pull's charge up to +TPC.charge) away from the throw line, the throwing shoulder back -- spread up the
+     spine so the hips take the least (TPC.spread); a slight lean BACK (TPC.lean) about the chest's side axis; the head counter-turned onto the throw line.
+   * THROWING ARM (right, the grenade's): the upper arm OUT to the side + a little back, level to just above the shoulder; the elbow bent ~90 deg; the forearm
+     UP (tipped back) -- the hand behind + above the head's side. Arm + ForeArm + Hand only (two-bone IK from the shoulder joint; the clavicle untouched).
+   * OFF ARM (left): forward + across at shoulder height, pointing down the throw line, the elbow soft (bent down + out); the hand's fingers toward the target.
+   RELEASE = the throw clip's own follow-through, uncoiling from this as THS.w eases out. OLD = the clip's wind-up + the small twist (1329's CLASSIC). */
+const TPC = { chest: .52, charge: .14, spread: [.18, .34, .48], lean: .13, head: 1.1, el: { out: 1, back: .38, up: .18 }, fa: { up: 1, back: .32, out: .05 }, off: { fwd: .78, inn: .22, up: .04 }, opole: { down: .8, out: .6 } };
+function thsCocked(P, k, pull) { const W = wrBones(); if (!W || !model) return; const rc = RECS[charId];
+  if (!rc.qbB) { rc.qbB = {}; rc.scene.traverse(o => { if (!o.isBone) return; for (const n of ['Spine2', 'Spine1', 'Spine', 'Head', 'RightHandMiddle1', 'LeftHandMiddle1']) if (!rc.qbB[n] && o.name.endsWith(n) && !o.name.endsWith('Hand' + n)) rc.qbB[n] = o; }); }
+  const { Spine2: S2, Spine1: S1, Spine: S0, Head: Hd } = rc.qbB;
+  const d = SLSHOT.dir.lengthSq() > .5 ? SLSHOT.dir : _qbT.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)), ty = Math.atan2(d.x, d.z), fwd = _qbP.copy(d).setY(0).normalize().clone(), up = _qbUp;
+  // 1 the torso: the throwing (right) shoulder back = the chest yawed clockwise from above (negative), off the throw line; then the lean back
+  /* the chest's CURRENT facing from the shoulders (whatever the clips left: the throw clip's own wind-up twists it), then turned to TPC.chest past the throw line */
+  const rs = W.RightArm.getWorldPosition(new THREE.Vector3()).sub(W.LeftArm.getWorldPosition(new THREE.Vector3())).setY(0), cf = new THREE.Vector3().crossVectors(up, rs), cy0 = cf.lengthSq() > 1e-6 ? Math.atan2(cf.x, cf.z) : P.yaw;
+  let dy = ty - (TPC.chest + TPC.charge * (pull || 0)) - cy0; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI; dy = Math.max(-1.4, Math.min(1.4, dy)) * k;
+  const side = new THREE.Vector3().crossVectors(up, fwd).normalize();   /* + lean about this = the top toward fwd; we want back: -lean */
+  [S0, S1, S2].forEach((b, i) => { if (!b) return; _qbQ.setFromAxisAngle(_qbUp, dy * TPC.spread[i]); const lq = new THREE.Quaternion().setFromAxisAngle(side, -TPC.lean * k * TPC.spread[i]); _qbQ.premultiply(lq);
+    b.getWorldQuaternion(_qbW); const pq = b.parent.getWorldQuaternion(new THREE.Quaternion()).invert(); b.quaternion.copy(pq.multiply(_qbQ.multiply(_qbW))); b.updateMatrixWorld(true); });
+  if (Hd) { const cy = cy0 + dy, hd = Math.max(-TPC.head, Math.min(TPC.head, Math.atan2(Math.sin(ty - cy), Math.cos(ty - cy)))) * k; _qbQ.setFromAxisAngle(_qbUp, hd); Hd.getWorldQuaternion(_qbW); const pq = Hd.parent.getWorldQuaternion(new THREE.Quaternion()).invert(); Hd.quaternion.copy(pq.multiply(_qbQ.multiply(_qbW))); }
+  model.updateMatrixWorld(true); const back = fwd.clone().negate(), cen = S2 ? S2.getWorldPosition(new THREE.Vector3()) : P.pos.clone();
+  // 2 the throwing arm: elbow out (+ back, + a touch up) at the upper arm's length, the hand straight up (+ back) from it at the forearm's
+  { const A = W.RightArm.getWorldPosition(new THREE.Vector3()), E0 = W.RightForeArm.getWorldPosition(new THREE.Vector3()), H0 = W.RightHand.getWorldPosition(new THREE.Vector3()), la = A.distanceTo(E0), lb = E0.distanceTo(H0);
+    const out = A.clone().sub(cen).setY(0).normalize(), e = out.clone().multiplyScalar(TPC.el.out).addScaledVector(back, TPC.el.back).addScaledVector(up, TPC.el.up).normalize();
+    const E = A.clone().addScaledVector(e, la), f = up.clone().multiplyScalar(TPC.fa.up).addScaledVector(back, TPC.fa.back).addScaledVector(out, TPC.fa.out).normalize(), T = E.clone().addScaledVector(f, lb);
+    wrLimb(W.RightArm, W.RightForeArm, W.RightHand, T, e, k);
+    if (rc.qbB.RightHandMiddle1) wrAim(W.RightHand, rc.qbB.RightHandMiddle1, up.clone().addScaledVector(back, .5).normalize(), k * .8); THS.cockDbg = { la: +la.toFixed(2), lb: +lb.toFixed(2), dy: +dy.toFixed(2) }; }
+  // 3 the off arm: forward + across at shoulder height, pointing down the throw line, the elbow soft
+  { const A = W.LeftArm.getWorldPosition(new THREE.Vector3()), E0 = W.LeftForeArm.getWorldPosition(new THREE.Vector3()), L = A.distanceTo(E0) + E0.distanceTo(W.LeftHand.getWorldPosition(new THREE.Vector3()));
+    const inn = cen.clone().sub(A).setY(0).normalize(), T = A.clone().addScaledVector(fwd, TPC.off.fwd * L).addScaledVector(inn, TPC.off.inn * L).addScaledVector(up, TPC.off.up * L);
+    const pole = new THREE.Vector3(0, -TPC.opole.down, 0).addScaledVector(inn, -TPC.opole.out).normalize(); wrLimb(W.LeftArm, W.LeftForeArm, W.LeftHand, T, pole, k);
+    if (rc.qbB.LeftHandMiddle1) wrAim(W.LeftHand, rc.qbB.LeftHandMiddle1, fwd.clone().addScaledVector(up, .1).normalize(), k * .7); }
+  model.updateMatrixWorld(true); }
+// plugged into the throw worker's stance hook (1331: THS.poseHook(THS.pose, dt), after the clips): the COCKED wind-up (default), the QB wind-up above, or OLD
+THS.pose2 = LS('jax.thpose2', 'COCKED', v => v === 'COCKED' || v === 'CLASSIC' || v === 'QB');
+THS.poseHook = (pose) => { if (THS.pose2 === 'COCKED') { if (THS.w > .01 && !(typeof BIKE !== 'undefined' && BIKE.ride) && !(typeof JETV !== 'undefined' && JETV.ride)) { const k = THS.w * THS.w * (3 - 2 * THS.w); try { thsCocked(player, k, pose.sling ? pose.pull : .5); } catch (e) { if (!THS.perr) { THS.perr = 1; console.warn('thsCocked', e); } } } return; }
+  if (THS.pose2 !== 'QB') { /* CLASSIC (his, on 1329 vs 1337: the pre-QB wind-up was 'pretty much perfect'): the clip's own wind-up + the small FOOTBALL TWIST, as 1329 */ const k = pose.k; if (k > .01 && typeof B !== 'undefined' && !(typeof BIKE !== 'undefined' && BIKE.ride) && !(typeof JETV !== 'undefined' && JETV.ride)) { const sp = [B.Spine1 || B.Spine, B.Spine2].filter(Boolean); for (const b of sp) b.rotateY(-THS.twist * k / sp.length); } return; }
   if (THS.w > .01 && !(typeof BIKE !== 'undefined' && BIKE.ride) && !(typeof JETV !== 'undefined' && JETV.ride)) { const k = THS.w * THS.w * (3 - 2 * THS.w); try { thsPose(player, k); } catch (e) { if (!THS.perr) { THS.perr = 1; console.warn('thsPose', e); } } } };
 /* (Dec 8, his jetpack hold: push UP = the drop look, then pull DOWN into the slingshot: "the camera never comes back up") THE AIR-THROW CAMERA HAND-BACK:
    the look-down is the grenade's while its drop-aim is live (P.dropBend); the moment the gesture leaves it (the pull-in eased out), and on any release /
@@ -898,6 +935,7 @@ function thsCam() { if (!THS.camBack) return; const P = player, hold = typeof gb
 THS.pointer = (() => { try { return localStorage.getItem('jax.thpointer') === '1'; } catch (e) { return false; } })();
 /* the bomb stick's yellow DASHED line (06 slingDraw .slA: the slingshot's 'the throw goes the other way' pointer, from the knob through the button and on): OFF by default */
 setTimeout(() => { if (typeof slingDraw === 'function') slingDraw = (sd => function () { const r = sd.apply(this, arguments); try { if (!THS.pointer && typeof gStick !== 'undefined') { const a = gStick.querySelector('.slA'); if (a) a.style.display = 'none'; } } catch (e) {} return r; })(slingDraw); }, 0);
+setTimeout(() => { if (window.JAX) { window.JAX.ths = THS; window.JAX.thsDir = () => SLSHOT.dir; } }, 0);
 function thsTick() { try { thsCam(); } catch (e) {} if (THS.relE != null && !player.nadePend && !(typeof gb !== 'undefined' && gb)) THS.relE = null; }
 // ---- THROW AIM in the AIR + HELD DROPS from the JET (Colin, Dec 8: "in the air, press and hold: with the slingshot, pulling the thumb UP aims straight DOWN ...
 // on vehicles, press and HOLD the bomb button to aim drops, exactly as when jetpacking, not only the tap")
@@ -1444,7 +1482,7 @@ setTimeout(() => { if (typeof perfRow !== 'function') return;
     row('BOOST ROUND', () => PRX.style === 'FLAME' ? 'FLAME (a shaped core + a heat streak; the grid carves a flame arc)' : 'OUTLINE (1388: the outlined dart)', () => { PRX.style = PRX.style === 'FLAME' ? 'OUTLINE' : 'FLAME'; try { localStorage.setItem('jax.prxst', PRX.style); } catch (er) {} });
     row('PRX COLOUR', () => PRX.colK + (PRX.colK === 'MAGENTA' ? ' (the PERFECT zone)' : ' (1380)'), () => { PRX.colK = PRX.colK === 'MAGENTA' ? 'CYAN' : 'MAGENTA'; try { localStorage.setItem('jax.prfxc', PRX.colK); } catch (er) {} if (PRX.mat) PRX.mat.uniforms.uC.value.setHex(PRX.col); });
     row('PRX WARP MODE (when GRID WARP is OFF)', () => PRX.mode, () => { const V = ['SHEET', 'REVEAL', 'MIX']; PRX.mode = V[(V.indexOf(PRX.mode) + 1) % 3]; try { localStorage.setItem('jax.prfxm', PRX.mode); } catch (er) {} });
-    row('THROW POSE', () => THS.pose2 === 'QB' ? 'QB (1337: side-on chest, IK arms)' : 'CLASSIC (1329: the clip wind-up + the small twist)', () => { THS.pose2 = THS.pose2 === 'QB' ? 'CLASSIC' : 'QB'; try { localStorage.setItem('jax.thpose', THS.pose2); } catch (er) {} });
+    row('THROW POSE', () => THS.pose2 === 'COCKED' ? 'COCKED (pitcher load: chest ~30 deg back, elbow 90, forearm up, off arm pointing)' : THS.pose2 === 'QB' ? 'QB (1337: side-on chest, IK arms)' : 'OLD (1329 CLASSIC: the clip wind-up + the small twist)', () => { const L = ['COCKED', 'CLASSIC', 'QB']; THS.pose2 = L[(L.indexOf(THS.pose2) + 1) % 3]; try { localStorage.setItem('jax.thpose2', THS.pose2); } catch (er) {} });
     row('BALL NGRIP', () => NGRIP.on ? 'PALMED (on the palm, fingers round it)' : 'OLD (centred in the fist)', () => { NGRIP.on = !NGRIP.on; try { localStorage.setItem('jax.grip', NGRIP.on ? '1' : '0'); } catch (er) {} });
     row('GUIDE START OFFSET', () => THG.off.toFixed(1) + ' m ahead of the ball', () => { const V = [0, .3, .5, .7, 1]; THG.off = V[(V.indexOf(THG.off) + 1) % V.length]; try { localStorage.setItem('jax.thgoff', String(THG.off)); } catch (er) {} });
     row('GUIDE ARC LENGTH', () => Math.round(THG.frac * 100) + '% of the flight', () => { const V = [.2, .35, .5, .75]; THG.frac = V[(V.indexOf(THG.frac) + 1) % V.length]; try { localStorage.setItem('jax.thgfrac', String(THG.frac)); } catch (er) {} });
