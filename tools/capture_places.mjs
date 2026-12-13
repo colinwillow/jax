@@ -11,7 +11,7 @@ const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.glb': 'model/gltf-binary', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.css': 'text/css', '.ktx2': 'application/octet-stream' };
 const PLACES = {
   story: { url: 'index.html?go=1', holoR: 60, holoCell: 2, shots: [[0, 7, 15, 0, 2, -12], [16, 12, 4, -2, 1, -14], [-14, 9, 10, 6, 4, -24]] },
-  arena: { url: 'index.html?sb=arena&go=1', holoR: 40, holoCell: 1.5, shots: [[0, 9, 18, 0, 0, -6], [18, 7, -2, 0, 1, -6], [-10, 3, 8, 4, 2, -10]] },
+  arena: { url: 'index.html?sb=arena&go=1', holoR: 40, holoCell: 1.5, holoMinY: -.05, holoMaxS: 400, shots: [[0, 9, 18, 0, 0, -6], [18, 7, -2, 0, 1, -6], [-10, 3, 8, 4, 2, -10]] },
   cube: { url: 'index.html?zone=cube&go=1', holoR: 45, holoCell: 1.5, shots: [[0, 6, 12, 0, 2, -8], [12, 10, 2, 0, 1, -6], [-6, 2, 6, 4, 4, -14]] } };
 const args = process.argv.slice(2), HOLO_ONLY = args.includes('--holo-only'), want = args.filter(a => !a.startsWith('--')).length ? args.filter(a => !a.startsWith('--')) : Object.keys(PLACES);
 const tmp = fs.mkdtempSync('/tmp/capplaces-');
@@ -33,10 +33,10 @@ for (const id of want) { const P = PLACES[id]; if (!P) { console.log('unknown pl
   console.log(id, 'spawn', info.base.map(v => v.toFixed(1)).join(','));
   // HOLO LAYOUT (real previews step 2): the level's OWN built geometry round her spawn -> a coarse occupancy grid (CELL m) -> vertical runs merged into
   // boxes, then neighbours with the same run merged along x. Saved as holo.json (integer cells); the hub builds the hologram from it (08f placesHoloGeo).
-  const L = await p.evaluate(({ R, CELL, CY }) => { const J = window.JAX, T = J.THREE_NS, sc = J.scene, pl = J.dance().player, hero = J.dance().rec && J.dance().rec.scene, o = pl.pos, occ = new Set(), B = new T.Box3(), M = new T.Matrix4(), W = new T.Matrix4(), V = new T.Vector3();
+  const L = await p.evaluate(({ R, CELL, CY, MINY, MAXS }) => { const J = window.JAX, T = J.THREE_NS, sc = J.scene, pl = J.dance().player, hero = J.dance().rec && J.dance().rec.scene, o = pl.pos, occ = new Set(), B = new T.Box3(), M = new T.Matrix4(), W = new T.Matrix4(), V = new T.Vector3();
     const inHero = x => { for (let q = x; q; q = q.parent) if (q === hero) return true; return false; };
-    let gy = o.y, meshes = 0, inst = 0; const add = (b) => { const sx = b.max.x - b.min.x, sz = b.max.z - b.min.z, sy = b.max.y - b.min.y; if (sx > 90 || sz > 90 || Math.max(sx, sy, sz) < .35) return;   /* no ground slabs, no specks */
-        if (b.max.y < gy + .25) return; const x0 = Math.floor((Math.max(b.min.x, o.x - R) - o.x) / CELL), x1 = Math.floor((Math.min(b.max.x, o.x + R) - o.x - 1e-3) / CELL), z0 = Math.floor((Math.max(b.min.z, o.z - R) - o.z) / CELL), z1 = Math.floor((Math.min(b.max.z, o.z + R) - o.z - 1e-3) / CELL);
+    let gy = o.y, meshes = 0, inst = 0; const add = (b) => { const sx = b.max.x - b.min.x, sz = b.max.z - b.min.z, sy = b.max.y - b.min.y; if (sx > MAXS || sz > MAXS || Math.max(sx, sy, sz) < .35) return;   /* no ground slabs, no specks */
+        if (b.max.y < gy + MINY) return; const x0 = Math.floor((Math.max(b.min.x, o.x - R) - o.x) / CELL), x1 = Math.floor((Math.min(b.max.x, o.x + R) - o.x - 1e-3) / CELL), z0 = Math.floor((Math.max(b.min.z, o.z - R) - o.z) / CELL), z1 = Math.floor((Math.min(b.max.z, o.z + R) - o.z - 1e-3) / CELL);
         if (x1 < x0 || z1 < z0) return; const y0 = Math.max(0, Math.floor((b.min.y - gy) / CY)), y1 = Math.min(240, Math.floor((b.max.y - gy - 1e-3) / CY));
         for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) { if ((x * x + z * z) * CELL * CELL > R * R) continue; for (let y = y0; y <= y1; y++) occ.add(x + ',' + y + ',' + z); } };
     sc.updateMatrixWorld(true);
@@ -44,11 +44,16 @@ for (const id of want) { const P = PLACES[id]; if (!P) { console.log('unknown pl
       const mt = m.material && (Array.isArray(m.material) ? m.material[0] : m.material); if (mt && (mt.transparent && mt.opacity < .5 || mt.blending === T.AdditiveBlending)) return;   /* glass / glows / FX: not the layout */
       if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); const gb = m.geometry.boundingBox; if (!gb || gb.isEmpty()) return;
       if (m.isInstancedMesh) { for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, M); W.multiplyMatrices(m.matrixWorld, M); B.copy(gb).applyMatrix4(W); if (Math.abs((B.min.x + B.max.x) / 2 - o.x) > R + 20 || Math.abs((B.min.z + B.max.z) / 2 - o.z) > R + 20) continue; add(B); inst++; } }
-      else { B.copy(gb).applyMatrix4(m.matrixWorld); if (B.max.x < o.x - R || B.min.x > o.x + R || B.max.z < o.z - R || B.min.z > o.z + R) return; add(B); meshes++; } });
+      else { B.copy(gb).applyMatrix4(m.matrixWorld); if (B.max.x < o.x - R || B.min.x > o.x + R || B.max.z < o.z - R || B.min.z > o.z + R) return;
+        const big = Math.max(B.max.x - B.min.x, B.max.y - B.min.y, B.max.z - B.min.z) > 12; meshes++;
+        if (!big) { add(B); return; }   /* a big mesh (a dome, a wall ring, a stand) is a SHELL: its vertices + triangle centres, not its solid box */
+        const pa = m.geometry.attributes.position, ix = m.geometry.index, pt = (x, y, z) => { V.set(x, y, z).applyMatrix4(m.matrixWorld); const e = CELL * .5; B.min.set(V.x - e, V.y - CY * .5, V.z - e); B.max.set(V.x + e, V.y + CY * .5, V.z + e); add(B); };
+        const n = ix ? ix.count / 3 : pa.count / 3, stp = Math.max(1, Math.floor(n / 40000)); for (let t = 0; t < n; t += stp) { const a = ix ? ix.getX(t * 3) : t * 3, b = ix ? ix.getX(t * 3 + 1) : t * 3 + 1, c = ix ? ix.getX(t * 3 + 2) : t * 3 + 2;
+          pt(pa.getX(a), pa.getY(a), pa.getZ(a)); pt((pa.getX(a) + pa.getX(b) + pa.getX(c)) / 3, (pa.getY(a) + pa.getY(b) + pa.getY(c)) / 3, (pa.getZ(a) + pa.getZ(b) + pa.getZ(c)) / 3); } } });
     const cols = new Map(); for (const k of occ) { const [x, y, z] = k.split(',').map(Number), ck = x + ',' + z; (cols.get(ck) || cols.set(ck, []).get(ck)).push(y); }
     const runs = []; for (const [ck, ys] of cols) { const [x, z] = ck.split(',').map(Number); ys.sort((a, b) => a - b); let s = ys[0], pv = ys[0]; for (let i = 1; i <= ys.length; i++) { if (i < ys.length && ys[i] === pv + 1) { pv = ys[i]; continue; } runs.push([x, z, s, pv]); if (i < ys.length) { s = pv = ys[i]; } } }
     runs.sort((a, b) => a[1] - b[1] || a[2] - b[2] || a[3] - b[3] || a[0] - b[0]); const boxes = []; for (const r of runs) { const last = boxes[boxes.length - 1]; if (last && last[1] === r[1] && last[2] === r[2] && last[3] === r[3] && last[4] + 1 === r[0]) { last[4] = r[0]; continue; } boxes.push([r[0], r[1], r[2], r[3], r[0]]); }   /* [x0, z, y0, y1, x1] */
-    return { cell: CELL, cy: CY, R, meshes, inst, occ: occ.size, boxes: boxes.map(b => [b[0], b[4], b[1], b[2], b[3]]) }; }, { R: P.holoR || 56, CELL: P.holoCell || 2, CY: .5 });
+    return { cell: CELL, cy: CY, R, meshes, inst, occ: occ.size, boxes: boxes.map(b => [b[0], b[4], b[1], b[2], b[3]]) }; }, { R: P.holoR || 56, CELL: P.holoCell || 2, CY: .5, MINY: P.holoMinY ?? .25, MAXS: P.holoMaxS || 90 });
   fs.writeFileSync(path.join(out, 'holo.json'), JSON.stringify({ cell: L.cell, cy: L.cy, R: L.R, boxes: L.boxes })); console.log(id, 'holo', L.boxes.length, 'boxes from', L.meshes, 'meshes +', L.inst, 'instances,', L.occ, 'cells');
   if (HOLO_ONLY) { await ctx.close(); continue; }
   const hideUi = () => p.evaluate(() => { const cv = document.querySelector('canvas.maincv') || document.querySelector('canvas'); if (!document.getElementById('capcss')) { const st = document.createElement('style'); st.id = 'capcss'; st.textContent = '#minimap, #mapframe, #mappill, #fpschip, #treschip { display: none !important; }'; document.head.appendChild(st); }
