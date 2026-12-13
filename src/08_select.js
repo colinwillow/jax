@@ -2800,7 +2800,11 @@ function qdCover(el) { el.classList.add('qdsky'); const st = document.getElement
   for (const k of ['', 'b', 'c']) { const d = document.createElement('div'); d.className = 'qdc ' + k; el.insertBefore(d, el.firstChild); } const w = document.createElement('div'); w.className = 'qdw'; el.insertBefore(w, el.firstChild);
   const m = el.querySelector('#lmsg'); if (m) m.textContent = 'DROPPING INTO HAZARD CITY'; QDROP.log.push({ ev: 'cover-up' });
   try { sfxSet('rumble', .25, .6, .7); } catch (e) {} }
-function qdLand() { const P = player; let fl = P.pos.y; try { const f = floorBelow(P.pos.x, P.pos.z, P.pos.y + 60); if (f > -1e8) fl = f; } catch (e) {} const H = 38;
+function qdLand() { const P = player; let dive = false; try { dive = typeof conSkyDive === 'function' && conSkyDive({ alt: 38 }); } catch (e) { console.warn('[qdrop] skydive', e); } /* (Construct worker's hook, 05za) the real steered skydive: belly-down, wind, the near-ground flip + hero landing */
+  if (dive) { QDROP.ph = 'drop'; QDROP.t = 0; QDROP.log.push({ ev: 'skydive', at: [P.pos.x, P.pos.y, P.pos.z].map(v => +v.toFixed(1)) }); try { sfxSet('whoosh', .55, .45, .6); } catch (e) {}
+    const iv0 = setInterval(() => { if ((P.grounded && !CONSD.ph) || QDROP.t > 30) { clearInterval(iv0); QDROP.log.push({ ev: 'landed', grounded: P.grounded, hero: !!(P.hlDur > 0 || P.hlaW || P.hrdT > 0), t: +QDROP.t.toFixed(2) }); QDROP.ph = null; QDROP.landed = true; } }, 50);
+    const tk = setInterval(() => { if (QDROP.ph !== 'drop') { clearInterval(tk); return; } QDROP.t += .05; }, 50); return; }
+  let fl = P.pos.y; try { const f = floorBelow(P.pos.x, P.pos.z, P.pos.y + 60); if (f > -1e8) fl = f; } catch (e) {} const H = 38;
   P.pos.y = fl + H; P.vel.set(0, -6, 0); P.grounded = false; P.dropPeak = Math.max(P.dropPeak || 0, H);
   try { camLook.y = P.pos.y + CAM.look; P.camY1 = P.camYL = camLook.y; camera.position.y += H; } catch (e) {} QDROP.ph = 'drop'; QDROP.t = 0; QDROP.log.push({ ev: 'drop-in', at: [P.pos.x, P.pos.y, P.pos.z].map(v => +v.toFixed(1)) });
   try { sfxSet('whoosh', .55, .45, .6); } catch (e) {}
