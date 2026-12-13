@@ -403,7 +403,7 @@ function update(dt) {
     P.leanF = damp(P.leanF || 0, on * clamp((ax * fxl + az * fzl) * LEAN.acc + spd * LEAN.run, -LEAN.max, LEAN.max), LEAN.rate, dt);
     P.bank = damp(P.bank || 0, on * clamp(-yr * spd * LEAN.bank, -LEAN.max, LEAN.max), LEAN.rate, dt);
     P.dip = damp(P.dip || 0, 0, 9, dt); P.dipS = damp(P.dipS || 0, P.dip, 28, dt); /* (614) the landing dip EASES in (it used to drop the body in one frame) */
-    model.rotation.set(P.leanF, 0, P.bank); model.position.set(0, -P.dipS, 0); if (P.lrDrop && !P.aflip && typeof lrollFloor === 'function') model.position.y -= lrollFloor(P, model, null, dt);   /* (05zt LAND ROLL) the rise out of the roll's tuck */
+    model.rotation.set(P.leanF, 0, P.bank); model.position.set(0, -P.dipS, 0);   /* (05zt LAND ROLL) the rise out of the roll's tuck */
     if (P.kd && P.kd.ph === 'fly') { // tipped about his HIPS so the arc is traced head-first (forward on his stomach, backward on his back)
       const th = (P.kd.back ? -1 : 1) * Math.min(P.kd.tilt, KD.tiltMax), h = KD.hip;
       model.rotation.set(th, 0, 0); model.position.set(0, h - h * Math.cos(th), -h * Math.sin(th));
@@ -415,7 +415,6 @@ function update(dt) {
       const pr = P.aflip._pv || (P.aflip._pv = pv.clone()); pr.lerp(pv, .35); /* smoothed, so the pose's own sway does not jitter the arc */
       model.rotation.set(P.aflip.ax === 'x' ? th : 0, 0, P.aflip.ax === 'x' ? 0 : th); model.updateMatrix();
       _flipR.copy(pr).applyEuler(model.rotation); model.position.copy(pr).sub(_flipR);
-      if (typeof lrollFloor === 'function') model.position.y -= lrollFloor(P, model, rc, dt);   /* (05zt LAND ROLL) on the ground: her lowest point on the floor */
     } else if (P.kd && P.kd.ph === 'up') {
       // (build 106) THE HAND-OFF: the flight is the FLOAT clip TIPPED flat by code; the get-up clip is already lying, untipped. While the two
       // cross-fade, the tip goes out exactly as the get-up's weight comes in (w), so the body stays flat through the whole blend -- no jerk, no spin
@@ -434,6 +433,7 @@ function update(dt) {
   const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw);
   moveLocal.set(hv.x * fz - hv.z * fx, hv.x * fx + hv.z * fz);
   animate(dt, moveLocal, sp);
+  if (model && !selecting && typeof lrollFloor === 'function' && ((P.aflip && P.aflip.groll) || P.lrDrop)) model.position.y -= lrollFloor(P, model, null, dt);   /* (05zt LAND ROLL) her skin on the floor -- AFTER animate: this frame's pose (a frame late, the tuck opening read 19 cm into the floor) */
   wrIK(dt); /* (build 359) the wall PERCH: feet + hands solved onto the face, after the clips (07b) */ try { plantTick(dt); } catch (e) { if (!PLANT.err) { PLANT.err = 1; console.warn('plant', e); } } /* (07b) IDLE FEET PLANT: standing, both soles flush */
   if (!selecting) grIK(dt); /* (974) THE GRIND STANCE: side-on, crouched, feet on the rail, arms out (07c) */
   if (!selecting) coverTick(P, dt); /* SMART AUTO-COVER (07e): a pose layer only -- his moves are never touched */
