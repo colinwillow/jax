@@ -68,6 +68,7 @@
 08e_chamber
 08f_places
 08g_sigil
+08h_wake
 08c_cine
 08d_score
 09_combat
