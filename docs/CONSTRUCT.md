@@ -232,3 +232,10 @@ a hold-to-turn interaction on the right stick (angle accumulated, a ratchet clic
 - The new CHARACTER pad (pink, a mannequin + wrench icon, phi -0.62, left of HAZARD CITY; only with the hub title set): it brings the set back up, lowers the hologram and disarms the gate. The facade's crates moved out past it (|x| 12-13.3 m).
 - OFF = 1849 (the set rises as soon as she steps off). Rim lights now take 4 pads.
 - Evidence: tools/evidence/construct_pad_lock_character_phone.jpg (stepped off: still locked, hologram + open gate | the CHARACTER pad).
+
+## SET FOLD: INTRICATE (default) / SIMPLE (Colin: "the set going away should feel mechanical and well made")
+- INTRICATE, 2.8 s each way. The dressing is split into parts (frame / 3 walkway runs / cables / crates / steps; the hall material, no new programs), each on its own timeline window with its own sound:
+  - SINK: posters ROLL UP (vertex roll) + the beam / holo cards off (latch + ratchet) -> cables REEL IN (servo whine) -> walkways FOLD flat against the scaffold (hydraulic hiss + hinge clicks) -> the chamber retracts (shrinks to 12% + sinks into the well; big servo + rumble) while the poles TELESCOPE down (ratchets) -> crates + steps drop (clunk) -> the IRIS HATCH closes over the well -> seal THUNK + small shake.
+  - RISE, its own order: hatch opens -> chamber rises + unfolds -> steps, crates -> poles extend -> walkways drop open -> cables pay out -> posters unroll -> beam + cards on.
+- Colliders follow their parts; the deck is only solid while the chamber is up. SIMPLE = 1849's one-piece slide.
+- Strip: tools/evidence/construct_set_fold_strip_phone.jpg (sink at k 0 / .15 / .35 / .55 / .8 / 1).

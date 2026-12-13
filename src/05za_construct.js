@@ -791,8 +791,10 @@ function conTsBuild(G, La, mat) { if (!CONTS.on || typeof chbBuild !== 'function
   const MV = CONTS.mov = new THREE.Group(); G.add(MV); R.position.set(c.x, CONTS.liftY - CHB.DECK, c.z); R.rotation.set(0, CONTS.ry, 0); R.visible = true; MV.add(R);   /* MV: everything that rides the LIFT */ CONTS.root = R; R.updateMatrixWorld(true);
   CONTS.box = new THREE.Box3().setFromObject(R); CONTS.sph = CONTS.box.getBoundingSphere(new THREE.Sphere());
   R.traverse(o => { if ((o.isMesh || o.isPoints) && !o.isSkinnedMesh && o.geometry && o.geometry.attributes.position) { try { if (o.isInstancedMesh) o.computeBoundingSphere(); else o.geometry.computeBoundingSphere(); const bs = o.isInstancedMesh ? o.boundingSphere : o.geometry.boundingSphere; if (bs) { bs.radius += .6; o.frustumCulled = true; } } catch (e) {} } });   /* PER-MESH culling (the chamber ships them unculled; its bounding sphere spans the hall): off screen = not drawn; +.6 m for the cables' sway */
-  { const Ld = [], nb0 = CON.boxes.length; conTsDress(MV, Ld); CONTS.cols = CON.boxes.slice(nb0).map(b => ({ b, y0: b.y0, y1: b.y1 }));   /* the dressing rides the lift too: its own mesh (the hall material), its colliders follow */
-    const dm = new THREE.Mesh(conMerge(Ld), mat); dm.frustumCulled = true; MV.add(dm); CONTS.dressM = dm; }
+  { const Lf = { frame: [], walkF: [], walkL: [], walkR: [], cab: [], crate: [], steps: [] }, nb0 = CON.boxes.length; conTsDress(MV, Lf); CONTS.cols = CON.boxes.slice(nb0).map(b => ({ b, y0: b.y0, y1: b.y1 }));   /* the dressing rides the lift: a mesh per moving PART (the hall material: no new programs), its colliders follow */
+    CONTS.parts = {}; for (const k in Lf) if (Lf[k].length) { const m = new THREE.Mesh(conMerge(Lf[k]), mat); m.frustumCulled = true; MV.add(m); CONTS.parts[k] = m; } CONTS.dressM = CONTS.parts.frame; }
+  CONTS.hatch = new THREE.Mesh(new THREE.RingGeometry(2.999, 3.0, 8, 1), new THREE.MeshStandardMaterial({ color: 0x2c2832, metalness: .55, roughness: .45, side: THREE.DoubleSide })); CONTS.hatch.rotation.x = -Math.PI / 2; CONTS.hatch.position.set(c.x, .36, c.z); CONTS.hatch.visible = false; G.add(CONTS.hatch);
+  CONTS.rootY = R.position.y;
   conTsLift(La); conTsLamps(G);   /* (1843) no holo stand: the hologram is back at the centre, the set sinks out of its way */
   CONTS.ms = Math.round(performance.now() - t0); }
 // ---- THE DRESSING (Colin: "messy comic-book cyberpunk ... it reads from every angle"): the chamber's back wall is one-sided (from behind you saw straight
@@ -817,38 +819,38 @@ function conTsPosterTex() { const W = 1024, H = 512, cv = document.createElement
   tile(6, () => { bg('#1a1424', '#0b0810'); g.font = '900 34px Arial Black, sans-serif'; g.fillStyle = C; g.fillText('シアナイド', 22, 70); g.fillStyle = P; g.fillText('サイバー', 40, 120); g.fillStyle = Y; g.fillRect(20, 140, 216, 14); word('DANGER', Y, 50, 220, .06); });
   tile(7, () => { bg('#120c18', '#05030a'); for (let k = 0; k < 9; k++) { g.strokeStyle = [P, C, Y][k % 3]; g.lineWidth = 5 + R() * 7; g.beginPath(); g.moveTo(R() * 256, R() * 256); g.bezierCurveTo(R() * 256, R() * 256, R() * 256, R() * 256, R() * 256, R() * 256); g.stroke(); } word('TAG', Wt, 80, 160, -.2, P); });
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
-function conTsDress(G, La) { const c = CON.c, D = CONTSD, z0 = c.z + 11.9, X = 13.2, F = { x: c.x, z: z0, ry: 0 }, rng = conRng(91), PL = [];
-  const poster = (x, y, z, ry, w, h, i) => { const g = new THREE.PlaneGeometry(w, h), uv = g.attributes.uv, u0 = (i % 4) * .25, v0 = 1 - (Math.floor(i / 4) + 1) * .5; for (let k = 0; k < uv.count; k++) uv.setXY(k, u0 + .004 + uv.getX(k) * .242, v0 + .008 + uv.getY(k) * .484); g.rotateY(ry); g.translate(x, y, z); PL.push(g); };
+function conTsDress(G, Lf) { const c = CON.c, D = CONTSD, z0 = c.z + 11.9, X = 13.2, F = { x: c.x, z: z0, ry: 0 }, rng = conRng(91), PL = [];
+  const poster = (x, y, z, ry, w, h, i) => { const g = new THREE.PlaneGeometry(w, h), uv = g.attributes.uv, u0 = (i % 4) * .25, v0 = 1 - (Math.floor(i / 4) + 1) * .5; for (let k = 0; k < uv.count; k++) uv.setXY(k, u0 + .004 + uv.getX(k) * .242, v0 + .008 + uv.getY(k) * .484); g.rotateY(ry); g.translate(x, y, z); const nn = g.attributes.position.count; g.setAttribute('aB', new THREE.BufferAttribute(new Float32Array(nn).fill(y - h / 2), 1)); g.setAttribute('aT', new THREE.BufferAttribute(new Float32Array(nn).fill(y + h / 2), 1)); PL.push(g); };
   // the FACADE (the pads' side): poles, rails, walkways, braces, sheets, posters, lights, cables
   const lv = [0, 2.8, 5.6, 8.4, 11.2];
-  for (let x = -X; x <= X + .01; x += 2.64) conBlk(La, F, .14, 11.3, .14, x, 5.65, 0, D.metal, { ch: .02 });
-  for (const y of lv.slice(1)) { conBlk(La, F, 2 * X + .3, .1, .1, 0, y, .05, D.metal2, { ch: .015 }); conBlk(La, F, 2 * X + .3, .07, .7, 0, y - .1, .42, D.ply, { ch: .01 }); conBlk(La, F, 2 * X + .3, .14, .03, 0, y - .2, .78, D.haz, { ch: .005 }); }   /* rail + plank walkway + its hazard kick-board */
+  for (let x = -X; x <= X + .01; x += 2.64) conBlk(Lf.frame, F, .14, 11.3, .14, x, 5.65, 0, D.metal, { ch: .02 });
+  for (const y of lv.slice(1)) { conBlk(Lf.frame, F, 2 * X + .3, .1, .1, 0, y, .05, D.metal2, { ch: .015 }); conBlk(Lf.walkF, F, 2 * X + .3, .07, .7, 0, y - .1, .42, D.ply, { ch: .01 }); conBlk(Lf.walkF, F, 2 * X + .3, .14, .03, 0, y - .2, .78, D.haz, { ch: .005 }); }   /* rail + plank walkway + its hazard kick-board */
   for (let b = 0; b < 10; b++) for (let l = 0; l < 4; l++) { const x = -X + 1.32 + b * 2.64, y = lv[l] + 1.4, r = rng();
-    if (r < .38) { conBlk(La, F, 2.46, 2.6, .05, x, y, -.16, r < .19 ? D.sheet : D.metal2, { ch: .01 }); for (let k = -2; k <= 2; k++) conBlk(La, F, .03, 2.5, .07, x + k * .5, y, -.12, D.metal, { ch: .005 }); if (rng() < .7) poster(x + (rng() - .5) * .6, y + (rng() - .5) * .3, z0 - .1, 0, 1.6 + rng() * .5, 1.6 + rng() * .5, Math.floor(rng() * 8)); }   /* a corrugated SHEET + a poster */
-    else if (r < .62) conBlk(La, F, 3.7, .08, .08, x, y, .02, D.metal2, { ch: .01, rz: (b + l) % 2 ? .82 : -.82 });   /* a cross BRACE */ }
-  for (let x = -X; x < X; x += .9) conGlow(La, F, .14, .14, .14, x + .45, 11.05, .3, (Math.round(x / .9) % 2) ? D.pink : D.cyan, 1.4);   /* string LIGHTS along the top */
-  for (const x of [-9.2, -3.9, 3.9, 9.2]) { conGlow(La, F, .5, .12, .12, x, 5.45, .78, D.cyan, 1.6); conGlow(La, F, .5, .12, .12, x, 8.25, .78, D.pink, 1.6); }   /* work lamps on the walkways */
+    if (r < .38) { conBlk(Lf.frame, F, 2.46, 2.6, .05, x, y, -.16, r < .19 ? D.sheet : D.metal2, { ch: .01 }); for (let k = -2; k <= 2; k++) conBlk(Lf.frame, F, .03, 2.5, .07, x + k * .5, y, -.12, D.metal, { ch: .005 }); if (rng() < .7) poster(x + (rng() - .5) * .6, y + (rng() - .5) * .3, z0 - .1, 0, 1.6 + rng() * .5, 1.6 + rng() * .5, Math.floor(rng() * 8)); }   /* a corrugated SHEET + a poster */
+    else if (r < .62) conBlk(Lf.frame, F, 3.7, .08, .08, x, y, .02, D.metal2, { ch: .01, rz: (b + l) % 2 ? .82 : -.82 });   /* a cross BRACE */ }
+  for (let x = -X; x < X; x += .9) conGlow(Lf.frame, F, .14, .14, .14, x + .45, 11.05, .3, (Math.round(x / .9) % 2) ? D.pink : D.cyan, 1.4);   /* string LIGHTS along the top */
+  for (const x of [-9.2, -3.9, 3.9, 9.2]) { conGlow(Lf.frame, F, .5, .12, .12, x, 5.45, .78, D.cyan, 1.6); conGlow(Lf.frame, F, .5, .12, .12, x, 8.25, .78, D.pink, 1.6); }   /* work lamps on the walkways */
   for (let sp = 0; sp < 6; sp++) { const xa = -X + 2.64 + sp * 4.4, xb = xa + 3.4, ya = 10.6 - (sp % 2) * 2.8, sag = 1.2 + rng(), N = 7; let px = xa, py = ya;   /* hanging CABLES (a catenary of short pieces) */
-    for (let i = 1; i <= N; i++) { const u = i / N, x = xa + (xb - xa) * u, y = ya - sag * 4 * u * (1 - u), dx = x - px, dy = y - py, L = Math.hypot(dx, dy); conBlk(La, F, L + .04, .07, .07, (x + px) / 2, (y + py) / 2, .9, sp % 3 ? 0x1c1a22 : D.pink, { ch: .01, rz: Math.atan2(dy, dx) }); px = x; py = y; } }
+    for (let i = 1; i <= N; i++) { const u = i / N, x = xa + (xb - xa) * u, y = ya - sag * 4 * u * (1 - u), dx = x - px, dy = y - py, L = Math.hypot(dx, dy); conBlk(Lf.cab, F, L + .04, .07, .07, (x + px) / 2, (y + py) / 2, .9, sp % 3 ? 0x1c1a22 : D.pink, { ch: .01, rz: Math.atan2(dy, dx) }); px = x; py = y; } }
   CON.boxes.push({ x: c.x, z: z0 + .35, c: 1, s: 0, hx: X + .2, hz: .55, y0: 0, y1: 11.4 });
   // (STEP 2) she stands on the deck (its top at CONTS.liftY) + walks off on the GATE side: a solid deck + two steps down (they ride the lift)
   CON.boxes.push({ x: c.x, z: c.z, c: 1, s: 0, hx: 1.3, hz: 1.3, y0: 0, y1: CONTS.liftY });
-  for (const [dz, h] of [[-1.62, .42], [-2.08, .21]]) { conBlk(La, { x: c.x, z: c.z + dz, ry: 0 }, 1.9, h, .46, 0, h / 2, 0, CONTSD.metal2, { ch: .03, solid: 1 }); conBlk(La, { x: c.x, z: c.z + dz, ry: 0 }, 1.92, .03, .1, 0, h + .005, -.18, CONTSD.haz, { ch: .005 }); }
+  for (const [dz, h] of [[-1.62, .42], [-2.08, .21]]) { conBlk(Lf.steps, { x: c.x, z: c.z + dz, ry: 0 }, 1.9, h, .46, 0, h / 2, 0, CONTSD.metal2, { ch: .03, solid: 1 }); conBlk(Lf.steps, { x: c.x, z: c.z + dz, ry: 0 }, 1.92, .03, .1, 0, h + .005, -.18, CONTSD.haz, { ch: .005 }); }
   // CRATES at the facade's two ends (the walk past the middle pad stays open), hazard-taped, a few glowing
   for (const sd of [-1, 1]) for (let k = 0; k < 7; k++) { const sz = .9 + rng() * .5, x = sd * (12.0 + rng() * 1.3), z = 1.1 + rng() * 1.2,   /* (1858) out past the CHARACTER pad */ st = rng() < .5 ? 1 : 0, Fc = { x: c.x, z: z0, ry: (rng() - .5) * .4 };
-    conBlk(La, Fc, sz, sz, sz, x, sz / 2, z, D.crate, { ch: .05, solid: 1 }); conBlk(La, Fc, sz * 1.01, .1, sz * 1.01, x, sz * .7, z, D.haz, { ch: .01 }); if (st) conBlk(La, Fc, sz * .8, sz * .8, sz * .8, x + (rng() - .5) * .2, sz + sz * .4, z, D.crate, { ch: .04 });
-    if (k % 3 === 0) conGlow(La, Fc, sz * .6, .06, .03, x, sz * .45, z + sz / 2 + .02, sd < 0 ? D.pink : D.cyan, 1.5); }
+    conBlk(Lf.crate, Fc, sz, sz, sz, x, sz / 2, z, D.crate, { ch: .05, solid: 1 }); conBlk(Lf.crate, Fc, sz * 1.01, .1, sz * 1.01, x, sz * .7, z, D.haz, { ch: .01 }); if (st) conBlk(Lf.crate, Fc, sz * .8, sz * .8, sz * .8, x + (rng() - .5) * .2, sz + sz * .4, z, D.crate, { ch: .04 });
+    if (k % 3 === 0) conGlow(Lf.crate, Fc, sz * .6, .06, .03, x, sz * .45, z + sz / 2 + .02, sd < 0 ? D.pink : D.cyan, 1.5); }
   // the side TOWERS: scaffold down both sides of the set (its black slab), sheets + posters facing out, lamps
   for (const sd of [-1, 1]) { const xs = c.x + sd * (X + .6), Fs = { x: xs, z: c.z, ry: sd * Math.PI / 2 };   /* local +z faces out */
-    for (let z = -7.8; z <= 11.3; z += 2.7) conBlk(La, Fs, .14, 9.6, .14, z * -sd, 4.8, 0, D.metal, { ch: .02 });
-    for (const y of [2.8, 5.6, 8.4]) { conBlk(La, Fs, 19.4, .1, .1, 1.75 * -sd, y, .05, D.metal2, { ch: .015 }); conBlk(La, Fs, 19.4, .07, .6, 1.75 * -sd, y - .1, .38, D.ply, { ch: .01 }); }
+    for (let z = -7.8; z <= 11.3; z += 2.7) conBlk(Lf.frame, Fs, .14, 9.6, .14, z * -sd, 4.8, 0, D.metal, { ch: .02 });
+    for (const y of [2.8, 5.6, 8.4]) { conBlk(Lf.frame, Fs, 19.4, .1, .1, 1.75 * -sd, y, .05, D.metal2, { ch: .015 }); conBlk((sd < 0 ? Lf.walkL : Lf.walkR), Fs, 19.4, .07, .6, 1.75 * -sd, y - .1, .38, D.ply, { ch: .01 }); }
     for (let b = 0; b < 7; b++) for (let l = 0; l < 3; l++) { const zz = (-6.45 + b * 2.7) * -sd, y = 1.4 + l * 2.8, r = rng();
-      if (r < .45) { conBlk(La, Fs, 2.5, 2.6, .05, zz, y, -.16, r < .22 ? D.sheet : D.metal2, { ch: .01 }); if (rng() < .75) { const w = 1.5 + rng() * .5, wx = xs + sd * (-.1 + .02), wz = c.z + (-6.45 + b * 2.7); poster(wx + sd * .04, y, wz, sd * Math.PI / 2, w, w, Math.floor(rng() * 8)); } }
-      else if (r < .7) conBlk(La, Fs, 3.7, .08, .08, zz, y, .02, D.metal2, { ch: .01, rz: (b + l) % 2 ? .82 : -.82 }); }
-    for (const z of [-4, 3, 9]) conGlow(La, Fs, .5, .12, .12, z * -sd, 8.25, .7, sd < 0 ? D.pink : D.cyan, 1.6);
+      if (r < .45) { conBlk(Lf.frame, Fs, 2.5, 2.6, .05, zz, y, -.16, r < .22 ? D.sheet : D.metal2, { ch: .01 }); if (rng() < .75) { const w = 1.5 + rng() * .5, wx = xs + sd * (-.1 + .02), wz = c.z + (-6.45 + b * 2.7); poster(wx + sd * .04, y, wz, sd * Math.PI / 2, w, w, Math.floor(rng() * 8)); } }
+      else if (r < .7) conBlk(Lf.frame, Fs, 3.7, .08, .08, zz, y, .02, D.metal2, { ch: .01, rz: (b + l) % 2 ? .82 : -.82 }); }
+    for (const z of [-4, 3, 9]) conGlow(Lf.frame, Fs, .5, .12, .12, z * -sd, 8.25, .7, sd < 0 ? D.pink : D.cyan, 1.6);
     CON.boxes.push({ x: xs, z: c.z + 1.75, c: 1, s: 0, hx: .55, hz: 9.8, y0: 0, y1: 9.7 }); }
   const pg = mergeGeometries(PL); PL.forEach(q => q.dispose()); const pm = new THREE.Mesh(pg, new THREE.MeshBasicMaterial({ map: conTsPosterTex(), side: THREE.DoubleSide, toneMapped: false }));
-  pm.material.color.setScalar(.85); pm.frustumCulled = true; G.add(pm); CONTS.posters = pm; }
+  pm.material.color.setScalar(.85); pm.material.onBeforeCompile = sh => { sh.uniforms.uRoll = CONTS.uRoll; sh.vertexShader = 'attribute float aB; attribute float aT; uniform float uRoll;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed.y = max(transformed.y, aB + (aT - aB) * uRoll);'); }; pm.frustumCulled = true;   /* (SET FOLD) the posters ROLL UP */ G.add(pm); CONTS.posters = pm; }
 // the round LIFT under the deck: a steel ring in the floor, a hazard band, 8 lamps, 4 piston heads (the lift that will later carry the set up + down)
 function conTsLift(La) { const c = CON.c, F = { x: c.x, z: c.z, ry: 0 }, N = 24, r = 3.4;
   for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2, Fi = { x: c.x + Math.sin(a) * r, z: c.z + Math.cos(a) * r, ry: a };
@@ -861,18 +863,47 @@ function conTsStand(La) { const c = CON.c, x = c.x - 9.5, z = c.z + 20.5, F = { 
 // ---- (1843, Colin: "when I step on a pad the centerpiece doesn't fold away, so I can't see the hologram") THE LIFT: her weight on any pad -> the set (the
 // chamber + its dressing + posters) SINKS into the floor (CONTS.sink m, 1.2 s eased, a clunk + a rumble, hazard lamps spinning round the well), then the
 // destination hologram rises at the centre at its old size. Off the pad: the hologram goes down FIRST, then the set rises back (lamps, a softer clunk).
-CONTS.sink = 12.2; CONTS.dur = 1.2; CONTS.k = 0; CONTS.want = 0; CONTS.lock = false;
+CONTS.sink = 12.2; CONTS.dur = 1.2; CONTS.k = 0; CONTS.want = 0; CONTS.lock = false; CONTS.uRoll = { value: 0 };
+// (Colin on 1849: "the set going away should feel mechanical and well made ... pieces fold and retract at different rates") SET FOLD: INTRICATE (default) /
+// SIMPLE (1849's one-piece slide). INTRICATE, 2.8 s each way, every part on its own window (seconds) and its own sound:
+//   SINK: posters ROLL UP + the beam / holo cards off -> cables REEL IN -> walkways FOLD flat -> the chamber retracts (shrinks + sinks into the well) while the
+//   scaffold poles TELESCOPE down -> crates + steps drop -> the IRIS HATCH closes over the well -> a seal THUNK + a small shake.
+//   RISE (its own order): the hatch opens -> the chamber rises + unfolds -> steps, crates -> poles extend -> walkways drop open -> cables pay out -> posters
+//   unroll -> the beam + holo cards on. Colliders follow their parts (the deck only solid while the chamber is up).
+CONTS.fold = (() => { try { return localStorage.getItem('jax.setFold') === 'SIMPLE' ? 'SIMPLE' : 'INTRICATE'; } catch (e) { return 'INTRICATE'; } })();
+const CONFO = { TT: 2.8, SINK: { post: [0, .55], holo: [0, .4], cab: [.15, .9], walk: [.35, 1.05], chamber: [.8, 2.3], frame: [.9, 1.9], crate: [1.5, 2.1], steps: [1.6, 2.0], hatch: [2.3, 2.75] },
+  RISE: { hatch: [0, .4], chamber: [.35, 1.8], steps: [.5, .9], crate: [.6, 1.1], frame: [1.0, 2.0], walk: [1.7, 2.3], cab: [1.9, 2.6], post: [2.2, 2.75], holo: [2.4, 2.8] }, p: {}, was: {} };
+function conFoldSnd(k, dir) { try { const D = dir > 0;
+    if (k === 'post') { conClicks(5, 60, .1, 2400); sfxSet('imp_metal', .25, 1.4, 1.6); }   /* latch + ratchet */
+    else if (k === 'cab') conTone('sawtooth', D ? 380 : 260, D ? 900 : 520, .7, .05, 1800);   /* a servo whine (the reel) */
+    else if (k === 'walk') { sfxSet('whoosh', .3, .45, .55); conClicks(3, 90, .12, 1500); }   /* hydraulic hiss + hinge clicks */
+    else if (k === 'chamber') { conTone('sawtooth', D ? 120 : 70, D ? 60 : 140, 1.4, .1, 500); sfxSet('rumble', .4, .7, .8); }   /* the big servo + rumble */
+    else if (k === 'frame') conClicks(8, 110, .12, 1900);   /* telescoping ratchets */
+    else if (k === 'crate') sfxSet('imp_metal', .35, .6, .7);
+    else if (k === 'hatch') { conTone('triangle', 220, D ? 120 : 260, .45, .07, 1200); sfxSet('whoosh', .2, .7, .8); } } catch (e) {} }
+function conFoldApply(dt) { const T = CONTS, F = CONFO, dir = T.want ? 1 : -1, S = dir > 0 ? F.SINK : F.RISE, t = (dir > 0 ? T.k : 1 - T.k) * F.TT, e = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  for (const k in S) { const [a, b] = S[k], x = Math.max(0, Math.min(1, (t - a) / (b - a))), p = dir > 0 ? e(x) : 1 - e(x), was = F.was[k] ?? p;
+    if (T.k > 0 && T.k < 1 && ((dir > 0 && was <= 0 && p > 0) || (dir < 0 && was >= 1 && p < 1))) conFoldSnd(k, dir); F.was[k] = p; F.p[k] = p; }
+  const P = F.p, R = T.root, Pt = T.parts || {}, c = CON.c, z0 = c.z + 11.9, xL = c.x - 13.8, xR = c.x + 13.8, sc = v => Math.max(.02, 1 - v);
+  T.uRoll.value = P.post; for (const nm of ['beam', 'holo', 'decals']) if (T.layers && T.layers[nm]) T.layers[nm].g.visible = P.holo < .5;
+  if (Pt.cab) { const q = sc(P.cab); Pt.cab.scale.y = q; Pt.cab.position.y = 11 * (1 - q); } if (T.layers && T.layers.cables) { const q = sc(P.cab), g = T.layers.cables.g; g.scale.y = q; g.position.y = (CHB.RY || 3.6) * (1 - q); }
+  if (Pt.walkF) { const q = sc(P.walk); Pt.walkF.scale.z = q; Pt.walkF.position.z = z0 * (1 - q); } if (Pt.walkL) { const q = sc(P.walk); Pt.walkL.scale.x = q; Pt.walkL.position.x = xL * (1 - q); } if (Pt.walkR) { const q = sc(P.walk); Pt.walkR.scale.x = q; Pt.walkR.position.x = xR * (1 - q); }
+  if (Pt.frame) Pt.frame.scale.y = sc(P.frame); if (Pt.steps) Pt.steps.scale.y = sc(P.steps); if (Pt.crate) Pt.crate.position.y = -1.8 * P.crate;
+  if (R) { R.position.y = T.rootY - T.sink * P.chamber; R.scale.setScalar(1 - .88 * P.chamber); }
+  const H = T.hatch; if (H) { H.visible = P.hatch > .01; if (H.visible && Math.abs((H.userData.p ?? -1) - P.hatch) > .005) { H.userData.p = P.hatch; H.geometry.dispose(); H.geometry = new THREE.RingGeometry(Math.max(.001, 3.0 * (1 - P.hatch)), 3.02, 8, 1); } }   /* the IRIS closing over the well */
+  for (const C of T.cols || []) { const b = C.b, tall = C.y1 > 5, deck = !tall && b.hx > 1.2 && b.hx < 1.4, step = !tall && b.hz < .3; if (tall) b.y1 = C.y0 + (C.y1 - C.y0) * sc(P.frame); else if (deck) b.y1 = P.chamber > .05 ? -20 : C.y1; else if (step) b.y1 = C.y0 + (C.y1 - C.y0) * sc(P.steps); else { b.y0 = C.y0 - 1.8 * P.crate; b.y1 = C.y1 - 1.8 * P.crate; } }
+  T.mov.visible = T.k < 1; }
 function conTsLamps(G) { const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, .75, .1), toneMapped: false }), L = [];
   for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2, g = new THREE.BoxGeometry(.5, .22, .22); g.translate(0, 0, 3.75); g.rotateY(a); L.push(g); }
   const M = new THREE.Mesh(mergeGeometries(L), m); L.forEach(q => q.dispose()); M.position.set(CON.c.x, .42, CON.c.z); M.visible = false; G.add(M); CONTS.lamps = M; }
 function conTsLiftTick(dt) { const T = CONTS; if (!T.mov) return; const anyOn = T.anyOn = !!(CON.pads && CON.pads.some(p => p.on));
   const hv = CON.pads ? Math.max(...CON.pads.map(p => p.holo.material.uniforms.uRev.value)) : 0;
   T.want = (CON.padLock ? T.lock : anyOn) || (CON.st !== 'hall') ? 1 : (hv > .04 ? 1 : 0);   /* up again only once the hologram is down (PAD LOCK: the lock holds it down) */
-  const k0 = T.k; T.k = T.want ? Math.min(1, T.k + dt / T.dur) : Math.max(0, T.k - dt / T.dur);
-  if (k0 === 0 && T.k > 0 || k0 === 1 && T.k < 1) { try { sfxSet('rumble', .45, .7, .8); sfxSet('imp_metal', .45, .5, .6); } catch (e) {} conTone('sawtooth', 70, 42, 1.2, .1, 300); }   /* the lift sets off */
+  const k0 = T.k, dur = T.fold === 'INTRICATE' ? CONFO.TT : T.dur; T.k = T.want ? Math.min(1, T.k + dt / dur) : Math.max(0, T.k - dt / dur);
+  if (T.fold !== 'INTRICATE' && (k0 === 0 && T.k > 0 || k0 === 1 && T.k < 1)) { try { sfxSet('rumble', .45, .7, .8); sfxSet('imp_metal', .45, .5, .6); } catch (e) {} conTone('sawtooth', 70, 42, 1.2, .1, 300); }   /* the lift sets off */
   if (k0 < 1 && T.k === 1 || k0 > 0 && T.k === 0) { try { sfxSet('slam', T.k ? .5 : .35, .55, .65); } catch (e) {} shake = Math.max(shake, .05); }   /* it hits its stop: CLUNK */
-  const u = T.k, e = u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2, dy = -T.sink * e; T.mov.position.y = dy; T.mov.visible = e < .995;
-  for (const C of T.cols || []) { C.b.y0 = C.y0 + dy; C.b.y1 = C.y1 + dy; }
+  if (T.fold === 'INTRICATE') { if (T.k !== T.kA || T.k > 0 && T.k < 1) conFoldApply(dt); T.kA = T.k; } else { const u = T.k, e = u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2, dy = -T.sink * e; T.mov.position.y = dy; T.mov.visible = e < .995;
+  for (const C of T.cols || []) { C.b.y0 = C.y0 + dy; C.b.y1 = C.y1 + dy; } }
   const L = T.lamps; if (L) { L.visible = T.k > 0 && T.k < 1; L.rotation.y += dt * 6; } }
 // ---- (Colin, STEP 2: "when you press Jack In you literally walk off that stage and you're in the hub") HUB ENTRY: STAGE (default) / OLD. The hub opens
 // with the camera at the TITLE pose (matched: 6.32 m in front of her, .97 m over the deck, fov 34, the 9 px lens shift) and her standing on the set's deck in
@@ -1926,6 +1957,7 @@ setTimeout(() => { if (!CON.on || typeof perfRow !== 'function') return; const s
   btn(() => 'CONSTRUCT EXPOSURE: x' + CON.exp.toFixed(2), () => { const L = [.85, 1, 1.15, 1.3]; CON.exp = L[(L.indexOf(CON.exp) + 1) % L.length] || 1; sv('jax.conExp', CON.exp); });
   btn(() => 'CONSTRUCT NEON: x' + (CONU.uGK.value / 4.6).toFixed(2), () => { const L = [.6, 1, 1.4]; const k = CONU.uGK.value / 4.6; CONU.uGK.value = 4.6 * (L[(L.findIndex(v => Math.abs(v - k) < .01) + 1) % 3]); });
   btn(() => 'CONSTRUCT CENTRE: ' + (CON.sig ? 'SIGIL (the loader\'s mark, flat, 3-D layers, 1 draw)' : 'PAD (the 1685 flat pad)') + ' (reloads)', () => { sv('jax.conSig', CON.sig ? 'PAD' : 'SIGIL'); try { navGo(location.href); } catch (e) { location.reload(); } });
+  btn(() => 'SET FOLD: ' + (CONTS.fold === 'INTRICATE' ? 'INTRICATE (2.8 s: posters roll, cables reel, walkways fold, the chamber retracts, poles telescope, crates drop, the iris hatch seals -- each its own sound)' : 'SIMPLE (1849: the whole set slides down in 1.2 s)') + ' -- reloads', () => { sv('jax.setFold', CONTS.fold === 'INTRICATE' ? 'SIMPLE' : 'INTRICATE'); try { navGo(location.href); } catch (e) { location.reload(); } });
   btn(() => 'PAD LOCK: ' + (CON.padLock ? 'ON (a destination pad locks the set down + its hologram; the CHARACTER pad brings the set back up)' : 'OFF (1849: the set rises as soon as she steps off)') + ' -- reloads', () => { sv('jax.padLock', CON.padLock ? 'OFF' : 'ON'); try { navGo(location.href); } catch (e) { location.reload(); } });
   btn(() => 'HUB ENTRY: ' + (CONIN.mode === 'STAGE' ? 'STAGE (from the title: the camera at the title pose, she on the set, then it swings behind her)' : 'OLD (her spawn by the pads)'), () => { CONIN.mode = CONIN.mode === 'STAGE' ? 'OLD' : 'STAGE'; sv('jax.hubEntry2', CONIN.mode); });
   btn(() => 'HUB TITLE SET: ' + (CONTS.on ? 'ON (the title chamber at the hub centre on a lift, dressed back + sides; the hologram on a stand by the pads)' : 'OFF') + ' -- reloads', () => { sv('jax.hubTitleSet', CONTS.on ? 'OFF' : 'ON'); try { navGo(location.href); } catch (e) { location.reload(); } });
