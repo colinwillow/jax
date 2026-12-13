@@ -100,6 +100,8 @@ function hbkBuild() { if (typeof CONLAY === 'undefined' || !CONLAY.on) { HBKD.g 
     else if (Q.id === 'portal') { fi = 0; span(Q.x, Q.z, Q.r, a0, a1, .05, 7.6, 1, ['racks', 'screens', 'machine', 'containers', 'racks', 'city']); }
     else { fi = 0; span(Q.x, Q.z, Q.r, a0, a1, .05, 7.6, 1, ['racks', 'screens']); }
     fi = Q.id === 'west' ? 1 : 0; span(Q.x, Q.z, Q.r + 1.5, a0 + .05, a1 - .05, 8.55, 15.4, 2, Q.id === 'east' ? ['cables'] : ['cables', 'fans', 'pipes']); }
+  /* (1889+) the main arcs either side of the garage doorway are the Construct worker's HUB DISTRICTS: nothing of ours there, any tier */
+  { const keep = secs.filter(S => { if (S.cx !== c.x || S.cz !== c.z) return true; const a = Math.atan2(Math.sin(S.a), Math.cos(S.a)), h = S.w / 2 / S.r; return !(Math.abs(a) + h > .505 && Math.abs(a) - h < 1.168); }); secs.length = 0; secs.push(...keep); }
   for (const S of secs) try { FORMS[S.form](S); } catch (e) { console.warn('backdrop', S.form, e); }
   if (L.length) { const g = mergeGeometries(L); L.forEach(q => q.dispose()); const m = new THREE.Mesh(g, CON.hall.material); m.frustumCulled = false; G.add(m); HBKD.tris += g.attributes.position.count / 3; HBKD.draws++; }
   if (F.length) { const g = mergeGeometries(F); F.forEach(q => q.dispose());
