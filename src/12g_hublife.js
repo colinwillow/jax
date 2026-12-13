@@ -149,7 +149,7 @@ function hublTick(dt) { if (!HUBL.on || !hublActive() || !model) { if (typeof hu
     N.sleep = !_hublF.intersectsSphere(_hublS) || dc > HUBL.sleepD; if (!N.sleep) hublAnim(N, dt); else N.sleepT = (N.sleepT || 0) + dt;
     const T = N.trail, l = T[T.length - 1]; if (!l || Math.hypot(l[0] - N.x, l[1] - N.z) > .3) { T.push([+N.x.toFixed(2), +N.z.toFixed(2)]); if (T.length > HUBL.trail) T.shift(); } } }
 setTimeout(() => { if (window.JAX) window.JAX.hubl = { HUBL, HUBSPOT, grid: () => hublGrid(), path: hublPath, tp: (i, id) => { const N = HUBL.list[i], S = HUBSPOT.find(s => s.id === id); if (!N || !S) return null; if (N.spot) N.spot.occ = null; if (S.occ && S.occ !== N) { S.occ.spot = null; hublPick(S.occ); } S.occ = N; N.spot = S; N.x = S.at[0]; N.z = S.at[1]; N.path = null; N.then = 'act'; N.st = 'arrive'; return true; },
-    step: (N, dt) => hublStep(N, dt), talk: i => { const N = HUBL.list[i]; if (N) hubTalkStart(N); return N && N.say; }, HUBTALK, st: () => HUBL.list.map(N => ({ id: N.id, st: N.st, spot: N.spot && N.spot.id, clip: N.clip, x: +N.x.toFixed(2), z: +N.z.toFixed(2), sleep: N.sleep, clips: Object.keys(N.A) })) };
+    step: (N, dt) => hublStep(N, dt), sayText: hubSayText, sayPos: hubSayPos, HUBSAY, talk: i => { const N = HUBL.list[i]; if (N) hubTalkStart(N); return N && N.say; }, HUBTALK, st: () => HUBL.list.map(N => ({ id: N.id, st: N.st, spot: N.spot && N.spot.id, clip: N.clip, x: +N.x.toFixed(2), z: +N.z.toFixed(2), sleep: N.sleep, clips: Object.keys(N.A) })) };
   if (typeof perfRow !== 'function') return;
   const b = document.createElement('button'), l = () => b.textContent = 'HUB NPCS: ' + (HUBL.on ? 'ON (the heroes you have met live in the hub: they walk to the props and use them)' : 'OFF'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HUBL.on = !HUBL.on; try { localStorage.setItem('jax.hubnpc', HUBL.on ? '1' : '0'); } catch (er) {} if (!HUBL.on) while (HUBL.list.length) hublFreeNpc(HUBL.list.pop()); l(); }); perfRow('HUB', b);
@@ -171,14 +171,44 @@ const hubTalkP = document.createElement('div'); hubTalkP.id = 'hubtalkprompt';
 hubTalkP.style.cssText = 'position:fixed;left:0;top:0;width:84px;height:84px;margin:-42px 0 0 -42px;border-radius:42px;display:none;align-items:center;justify-content:center;pointer-events:none;z-index:25;border:3px solid #22f0ff;background:rgba(4,18,30,.35);font:800 13px/1 system-ui,sans-serif;letter-spacing:.08em;color:#fff;text-shadow:0 0 6px #22f0ff';
 hubTalkP.innerHTML = '<svg width="150" height="150" viewBox="0 0 150 150" style="position:absolute;left:-36px;top:-36px;overflow:visible"><circle cx="75" cy="75" r="64" fill="none" stroke="rgba(34,240,255,.25)" stroke-width="7"/><circle class="hf" cx="75" cy="75" r="64" fill="none" stroke="#ff2fb0" stroke-width="7" stroke-dasharray="402.1" stroke-dashoffset="402.1" transform="rotate(-90 75 75)"/></svg><span>TALK</span>';
 document.body.appendChild(hubTalkP); const hubTalkF = hubTalkP.querySelector('.hf');
-document.head.insertAdjacentHTML('beforeend', '<style>.hubsay{position:fixed;left:0;top:0;pointer-events:none;z-index:24;max-width:210px;padding:9px 13px 10px;border-radius:14px;background:rgba(12,8,24,.86);border:2px solid #22f0ff;'
-  + 'box-shadow:0 0 0 2px rgba(255,47,176,.55),0 6px 18px rgba(0,0,0,.45);color:#fff;font:700 14px/1.25 system-ui,sans-serif;text-align:center;transform:translate(-50%,-100%);opacity:0;transition:opacity .15s}'
-  + '.hubsay:after{content:"";position:absolute;left:50%;bottom:-11px;margin-left:-9px;border:9px solid transparent;border-bottom:0;border-top-color:#22f0ff}</style>');
+/* (Colin, Dec 13 on the bubbles) SPEECH BUBBLES -- every .hubsay (the hub NPCs, the iris hologram) goes through hubSayText / hubSayPos:
+   1. STABLE WRAPPING: a line is LAID OUT ONCE when it is chosen -- broken into lines against a max width fixed once from the screen size (HUBSAY.maxW, set at
+      the first line), each line its own no-wrap row, the bubble sized to them (max-content). Moving never changes its width or its breaks: near a screen
+      edge the bubble's POSITION is clamped instead, and the tail slides to keep pointing at the speaker.
+   2. COMIC: Bangers (Google Fonts; a heavy fallback while it loads), a white panel with a thick black outline + a hard offset drop shadow (border + box-shadow,
+      no blur, no filter), a pointed tail, a pop-in (scale overshoot), the speaker's ACCENT colour on a name tag. Readable at phone size (17-19 px). */
+const HUBSAY = { maxW: 0, fs: 0, pad: [9, 14], font: "'Bangers', 'Comic Neue', Impact, 'Arial Black', sans-serif", c: null };
+try { if (!document.getElementById('hubsayfont')) { const l = document.createElement('link'); l.id = 'hubsayfont'; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Bangers&display=swap'; document.head.appendChild(l); } } catch (e) {}
+document.head.insertAdjacentHTML('beforeend', '<style>.hubsay{position:fixed;left:0;top:0;pointer-events:none;z-index:24;transform:translate(-50%,-100%);opacity:0;transition:opacity .15s;--tx:0px}'
+  + '.hubsay .hsb{position:relative;width:max-content;max-width:none;background:#fffdf4;color:#141018;border:3px solid #141018;border-radius:16px;box-shadow:5px 5px 0 #141018;transform-origin:50% 120%}'
+  + '.hubsay .hsb.pop{animation:hubpop .26s cubic-bezier(.2,1.6,.4,1)}@keyframes hubpop{0%{transform:scale(.3)}70%{transform:scale(1.1)}100%{transform:scale(1)}}'
+  + '.hubsay .hsl{display:block;white-space:pre;text-align:center;letter-spacing:.04em}'
+  + '.hubsay .hst{position:absolute;left:-6px;top:-13px;padding:2px 8px 1px;border:2px solid #141018;border-radius:8px;font-size:11px;letter-spacing:.08em;color:#141018;box-shadow:2px 2px 0 #141018;white-space:pre}'
+  + '.hubsay .hsb:before,.hubsay .hsb:after{content:"";position:absolute;left:calc(50% + var(--tx));width:0;height:0;border-style:solid}'
+  + '.hubsay .hsb:before{bottom:-19px;margin-left:-12px;border-width:17px 12px 0 2px;border-color:#141018 transparent transparent transparent}'
+  + '.hubsay .hsb:after{bottom:-12px;margin-left:-8px;border-width:12px 8px 0 1px;border-color:#fffdf4 transparent transparent transparent}</style>');
+/* lay a line out once: el = the .hubsay div, text, accent (css colour), name (the tag; optional) */
+function hubSayText(el, text, accent, name) { if (!HUBSAY.maxW) { const m = Math.min(innerWidth, innerHeight * 1.4); HUBSAY.maxW = Math.round(Math.max(150, Math.min(250, m * .5))); HUBSAY.fs = Math.round(Math.max(17, Math.min(20, m / 26))); }
+  const c = HUBSAY.c || (HUBSAY.c = document.createElement('canvas').getContext('2d')), fs = HUBSAY.fs, ok = document.fonts && document.fonts.check && document.fonts.check(fs + 'px Bangers');
+  c.font = ok ? fs + 'px Bangers' : '900 ' + (fs - 1) + 'px Impact, "Arial Black", sans-serif'; const sp = fs * .04, W = HUBSAY.maxW - 2 * HUBSAY.pad[1];
+  const wd = t => c.measureText(t).width + sp * t.length, lines = []; let cur = '';
+  for (const w of String(text).split(/\s+/).filter(Boolean)) { const t = cur ? cur + ' ' + w : w; if (cur && wd(t) > W) { lines.push(cur); cur = w; } else cur = t; } if (cur) lines.push(cur);
+  const esc = t => t.replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[ch]);
+  el.innerHTML = '<div class="hsb" style="font:' + fs + 'px/1.12 ' + HUBSAY.font + ';padding:' + (HUBSAY.pad[0] + (name ? 3 : 0)) + 'px ' + HUBSAY.pad[1] + 'px ' + HUBSAY.pad[0] + 'px;border-color:#141018">'
+    + (name ? '<span class="hst" style="background:' + (accent || '#36f4ff') + ';font-family:' + HUBSAY.font.replace(/"/g, '') + '">' + esc(name) + '</span>' : '')
+    + lines.map(l => '<span class="hsl">' + esc(l) + '</span>').join('') + '</div>';
+  el.style.setProperty('--acc', accent || '#36f4ff'); const B = el.firstChild; el._w = B.offsetWidth || HUBSAY.maxW; el._h = B.offsetHeight || 40; el._lines = lines.slice();
+  B.classList.remove('pop'); void B.offsetWidth; B.classList.add('pop'); return lines; }
+/* place it over the speaker's screen point (x, y px): clamped to the screen, the tail slid back onto the speaker */
+function hubSayPos(el, x, y) { const w = el._w || 120, h = el._h || 40, m = 8, half = w / 2; let cx = Math.max(half + m, Math.min(innerWidth - half - m, x)), cy = Math.max(h + 22 + m, Math.min(innerHeight - m, y - 14));
+  const tx = Math.max(-half + 18, Math.min(half - 18, x - cx)); el.style.left = cx.toFixed(0) + 'px'; el.style.top = cy.toFixed(0) + 'px'; el.style.setProperty('--tx', tx.toFixed(0) + 'px'); }
+const HUBACC = { peaches: '#ff8fc0', rodeo: '#ff5a3a', bunny: '#ff7ad8', moussa: '#ffc23a', robot: '#ff8030', pink: '#ff3aa8' };
+function hubSayAcc(id) { try { if (typeof HLUM !== 'undefined' && HLUM.acc && HLUM.acc[id]) return HLUM.acc[id]; } catch (e) {} return HUBACC[id] || '#36f4ff'; }
 function hubTalkLine(N) { const L = HUBTALK[N.id] || HUBTALK._; if (!N.deck || !N.deck.length) { N.deck = L.map((_, i) => i); for (let i = N.deck.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [N.deck[i], N.deck[j]] = [N.deck[j], N.deck[i]]; }
     if (N.deck.length > 1 && N.deck[N.deck.length - 1] === N.lastLine) [N.deck[0], N.deck[N.deck.length - 1]] = [N.deck[N.deck.length - 1], N.deck[0]]; }   /* (a fresh deck never opens on the line just said) */
   const i = N.deck.pop(); N.lastLine = i; return { i, text: L[i], vo: HUBTALK.voId(N.id, i) }; }
 function hubTalkStart(N) { if (N.st === 'hit') return; const ln = hubTalkLine(N); N.resume = N.resume || { st: N.st, t: N.t, clip: N.clip }; N.st = 'talk'; N.t = HUBTALK.show + .2; N.talkT = 0; N.clip = hublClip(N, ['idle2', 'calm', 'idle']); N.say = ln; HUBTALK.n++; HUBTALK.cur = N;
-  if (!N.bub) { N.bub = document.createElement('div'); N.bub.className = 'hubsay'; document.body.appendChild(N.bub); } N.bub.textContent = ln.text; N.bubT = 0;
+  if (!N.bub) { N.bub = document.createElement('div'); N.bub.className = 'hubsay'; document.body.appendChild(N.bub); } hubSayText(N.bub, ln.text, hubSayAcc(N.id), N.rec.def.name); N.bubT = 0;
   if (HUBTALK.vo) try { const a = new Audio('audio/' + ln.vo + '.mp3'); a.volume = .8; a.play().catch(() => {}); } catch (e) {}
   try { sfxSet('whoosh', .12, 1.8, 2.1); } catch (e) {} }
 function hubTalkTick(dt) { const P = player, R = pads.R, keyH = !!(keys.KeyG || (typeof LOAD !== 'undefined' && LOAD.padHold)); if (HUBTALK.keyLock && !keyH) HUBTALK.keyLock = false;
@@ -191,7 +221,7 @@ function hubTalkTick(dt) { const P = player, R = pads.R, keyH = !!(keys.KeyG || 
   // the bubbles: over her head, in the world; fade in .15 s, out over the last .5 s; hidden off screen
   for (const N of HUBL.list) { if (!N.bub) continue; N.bubT = (N.bubT || 0) + dt; const a = N.bubT < .15 ? N.bubT / .15 : N.bubT > HUBTALK.show - .5 ? Math.max(0, (HUBTALK.show - N.bubT) / .5) : 1;
     _hublV.set(CON.c.x + N.x, N.y + (N.headY || 2.05), CON.c.z + N.z).project(camera); const on = a > 0 && _hublV.z < 1 && Math.abs(_hublV.x) < 1.1 && Math.abs(_hublV.y) < 1.1;
-    N.bub.style.opacity = on ? a.toFixed(2) : '0'; if (on) { N.bub.style.left = ((_hublV.x + 1) / 2 * innerWidth).toFixed(0) + 'px'; N.bub.style.top = ((1 - _hublV.y) / 2 * innerHeight).toFixed(0) + 'px'; } } }
+    N.bub.style.opacity = on ? a.toFixed(2) : '0'; if (on) hubSayPos(N.bub, (_hublV.x + 1) / 2 * innerWidth, (1 - _hublV.y) / 2 * innerHeight); } }
 const _hublV = new THREE.Vector3();
 // ---------------------------------------------------------------- HITS (Colin, Dec 13: "you can HIT the hub characters ... they react like they got punched, but never get hurt")
 // A melee swing, a shot, a grenade going off nearby or the player running into one at speed: a REACTION in the hit's direction, never damage, never a
@@ -215,7 +245,7 @@ function hublHit(N, dx, dz, k, kind) { if (!HUBHIT.on || !N) return; const d = M
   if (N.path && N.resume && N.resume.st === 'walk') N.resume.path = N.path;
   try { sfxSet('land', .18 + .2 * k, 1.25, 1.5); } catch (e) {}
   if (clock - (N.sayT || -9) > HUBHIT.sayCd && (k > .7 || Math.random() < HUBHIT.sayP)) { N.sayT = clock; const L = HUBHIT.lines[N.id] || HUBHIT.lines._; hublSay(N, L[(Math.random() * L.length) | 0]); } }
-function hublSay(N, text) { if (!N.bub) { N.bub = document.createElement('div'); N.bub.className = 'hubsay'; document.body.appendChild(N.bub); } N.bub.textContent = text; N.bubT = 0; }
+function hublSay(N, text) { if (!N.bub) { N.bub = document.createElement('div'); N.bub.className = 'hubsay'; document.body.appendChild(N.bub); } hubSayText(N.bub, text, hubSayAcc(N.id), N.rec.def.name); N.bubT = 0; }
 /* the brain's hit state: the stagger along the grid, then a glance at whoever did it, then the resume (her spot / her walk / a new pick) */
 function hubHitStep(N, dt) { const H = N.hit; if (!H) { N.st = 'pick'; return; } H.t += dt; const G = hublGrid(), sp = H.sv * Math.exp(-5 * H.t), nx = N.x + H.dx * sp * dt, nz = N.z + H.dz * sp * dt;
   if (hublFree(G, nx, nz)) { N.x = nx; N.z = nz; } if (H.t > H.T * .55) hublFace(N, H.from[0], H.from[1], dt * .6);
