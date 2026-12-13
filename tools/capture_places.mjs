@@ -33,11 +33,11 @@ for (const id of want) { const P = PLACES[id]; if (!P) { console.log('unknown pl
   console.log(id, 'spawn', info.base.map(v => v.toFixed(1)).join(','));
   // HOLO LAYOUT (real previews step 2): the level's OWN built geometry round her spawn -> a coarse occupancy grid (CELL m) -> vertical runs merged into
   // boxes, then neighbours with the same run merged along x. Saved as holo.json (integer cells); the hub builds the hologram from it (08f placesHoloGeo).
-  const L = await p.evaluate(({ R, CELL }) => { const J = window.JAX, T = J.THREE_NS, sc = J.scene, pl = J.dance().player, hero = J.dance().rec && J.dance().rec.scene, o = pl.pos, occ = new Set(), B = new T.Box3(), M = new T.Matrix4(), W = new T.Matrix4(), V = new T.Vector3();
+  const L = await p.evaluate(({ R, CELL, CY }) => { const J = window.JAX, T = J.THREE_NS, sc = J.scene, pl = J.dance().player, hero = J.dance().rec && J.dance().rec.scene, o = pl.pos, occ = new Set(), B = new T.Box3(), M = new T.Matrix4(), W = new T.Matrix4(), V = new T.Vector3();
     const inHero = x => { for (let q = x; q; q = q.parent) if (q === hero) return true; return false; };
     let gy = o.y, meshes = 0, inst = 0; const add = (b) => { const sx = b.max.x - b.min.x, sz = b.max.z - b.min.z, sy = b.max.y - b.min.y; if (sx > 90 || sz > 90 || Math.max(sx, sy, sz) < .35) return;   /* no ground slabs, no specks */
         if (b.max.y < gy + .25) return; const x0 = Math.floor((Math.max(b.min.x, o.x - R) - o.x) / CELL), x1 = Math.floor((Math.min(b.max.x, o.x + R) - o.x - 1e-3) / CELL), z0 = Math.floor((Math.max(b.min.z, o.z - R) - o.z) / CELL), z1 = Math.floor((Math.min(b.max.z, o.z + R) - o.z - 1e-3) / CELL);
-        if (x1 < x0 || z1 < z0) return; const y0 = Math.max(0, Math.floor((b.min.y - gy) / CELL)), y1 = Math.min(60, Math.floor((b.max.y - gy - 1e-3) / CELL));
+        if (x1 < x0 || z1 < z0) return; const y0 = Math.max(0, Math.floor((b.min.y - gy) / CY)), y1 = Math.min(240, Math.floor((b.max.y - gy - 1e-3) / CY));
         for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) { if ((x * x + z * z) * CELL * CELL > R * R) continue; for (let y = y0; y <= y1; y++) occ.add(x + ',' + y + ',' + z); } };
     sc.updateMatrixWorld(true);
     sc.traverse(m => { if (!m.isMesh || m.isSkinnedMesh || !m.visible || inHero(m) || !m.geometry || !m.geometry.attributes.position) return; let vis = true; for (let q = m; q; q = q.parent) if (q.visible === false) { vis = false; break; } if (!vis) return;
@@ -48,8 +48,8 @@ for (const id of want) { const P = PLACES[id]; if (!P) { console.log('unknown pl
     const cols = new Map(); for (const k of occ) { const [x, y, z] = k.split(',').map(Number), ck = x + ',' + z; (cols.get(ck) || cols.set(ck, []).get(ck)).push(y); }
     const runs = []; for (const [ck, ys] of cols) { const [x, z] = ck.split(',').map(Number); ys.sort((a, b) => a - b); let s = ys[0], pv = ys[0]; for (let i = 1; i <= ys.length; i++) { if (i < ys.length && ys[i] === pv + 1) { pv = ys[i]; continue; } runs.push([x, z, s, pv]); if (i < ys.length) { s = pv = ys[i]; } } }
     runs.sort((a, b) => a[1] - b[1] || a[2] - b[2] || a[3] - b[3] || a[0] - b[0]); const boxes = []; for (const r of runs) { const last = boxes[boxes.length - 1]; if (last && last[1] === r[1] && last[2] === r[2] && last[3] === r[3] && last[4] + 1 === r[0]) { last[4] = r[0]; continue; } boxes.push([r[0], r[1], r[2], r[3], r[0]]); }   /* [x0, z, y0, y1, x1] */
-    return { cell: CELL, R, meshes, inst, occ: occ.size, boxes: boxes.map(b => [b[0], b[4], b[1], b[2], b[3]]) }; }, { R: P.holoR || 56, CELL: P.holoCell || 2 });
-  fs.writeFileSync(path.join(out, 'holo.json'), JSON.stringify({ cell: L.cell, R: L.R, boxes: L.boxes })); console.log(id, 'holo', L.boxes.length, 'boxes from', L.meshes, 'meshes +', L.inst, 'instances,', L.occ, 'cells');
+    return { cell: CELL, cy: CY, R, meshes, inst, occ: occ.size, boxes: boxes.map(b => [b[0], b[4], b[1], b[2], b[3]]) }; }, { R: P.holoR || 56, CELL: P.holoCell || 2, CY: .5 });
+  fs.writeFileSync(path.join(out, 'holo.json'), JSON.stringify({ cell: L.cell, cy: L.cy, R: L.R, boxes: L.boxes })); console.log(id, 'holo', L.boxes.length, 'boxes from', L.meshes, 'meshes +', L.inst, 'instances,', L.occ, 'cells');
   if (HOLO_ONLY) { await ctx.close(); continue; }
   const hideUi = () => p.evaluate(() => { const cv = document.querySelector('canvas.maincv') || document.querySelector('canvas'); if (!document.getElementById('capcss')) { const st = document.createElement('style'); st.id = 'capcss'; st.textContent = '#minimap, #mapframe, #mappill, #fpschip, #treschip { display: none !important; }'; document.head.appendChild(st); }
     for (const e of document.querySelectorAll('body *')) if (e !== cv && !e.contains(cv)) e.style.setProperty('visibility', 'hidden', 'important'); });

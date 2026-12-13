@@ -52,11 +52,11 @@ function placesHoloGeo(D) { if (!D || PLACES.view !== 'REAL') return null; const
   fetch(placesUrl(id, 'holo.json')).then(r => r.ok ? r.json() : Promise.reject(r.status)).then(J => { H[id].geo = placesHoloBuild(id, J); PLACES.log.push({ k: id + '/holo.json', boxes: J.boxes.length, tris: H[id].geo.index ? H[id].geo.index.count / 3 : H[id].geo.attributes.position.count / 3 }); })
     .catch(e => { PLACES.log.push({ k: id + '/holo.json', err: String(e) }); }); return null; }
 function placesHoloBuild(id, J) { const P = (typeof CONDP !== 'undefined' && CONDP[id]) || { b: 0x2a2238, m: 0x5a4a78, l: 0xb8a8d0, a: 0xffc070 }, cb = new THREE.Color(P.b), cm = new THREE.Color(P.m), cl = new THREE.Color(P.l), ca = new THREE.Color(P.a), tmp = new THREE.Color();
-  const k = 3.0 / (J.R / J.cell), ys = J.boxes.map(b => b[4] + 1).sort((a, b) => a - b), yMax = Math.max(1, ys[ys.length - 1]), yTop = ys[Math.floor(ys.length * .96)] || yMax;
+  const cy = J.cy || J.cell, k = 3.0 / J.R /* hub units per metre */, kx = k * J.cell, ky = k * cy, ys = J.boxes.map(b => b[4] + 1).sort((a, b) => a - b), yMax = Math.max(1, ys[ys.length - 1]), yTop = ys[Math.floor(ys.length * .96)] || yMax;
   const pos = [], nor = [], col = [], idx = []; let v = 0;
   const quad = (a, b, c, d, n, cc) => { for (const q of [a, b, c, d]) { pos.push(q[0], q[1], q[2]); nor.push(n[0], n[1], n[2]); col.push(cc.r, cc.g, cc.b); } idx.push(v, v + 1, v + 2, v, v + 2, v + 3); v += 4; };
-  for (const [x0, x1, z, y0, y1] of J.boxes) { const X0 = x0 * k, X1 = (x1 + 1) * k, Z0 = z * k, Z1 = (z + 1) * k, Y0 = y0 * k, Y1 = (y1 + 1) * k, h = (y1 + 1) / yMax;
-    tmp.copy(cb).lerp(cm, Math.min(1, h * 1.6)); if (h > .55) tmp.lerp(cl, (h - .55) / .45); const side = tmp.clone(), top = (y1 + 1 >= yTop && yTop > 3) ? ca : tmp.clone().lerp(cl, .45);
+  for (const [x0, x1, z, y0, y1] of J.boxes) { const X0 = x0 * kx, X1 = (x1 + 1) * kx, Z0 = z * kx, Z1 = (z + 1) * kx, Y0 = y0 * ky, Y1 = (y1 + 1) * ky, h = (y1 + 1) / yMax;
+    tmp.copy(cb).lerp(cm, Math.min(1, h * 1.6)); if (h > .55) tmp.lerp(cl, (h - .55) / .45); const side = tmp.clone(), top = (y1 + 1 >= yTop && yTop > 8) ? ca : tmp.clone().lerp(cl, .45);
     quad([X0, Y1, Z1], [X1, Y1, Z1], [X1, Y1, Z0], [X0, Y1, Z0], [0, 1, 0], top);
     quad([X0, Y0, Z1], [X1, Y0, Z1], [X1, Y1, Z1], [X0, Y1, Z1], [0, 0, 1], side); quad([X1, Y0, Z0], [X0, Y0, Z0], [X0, Y1, Z0], [X1, Y1, Z0], [0, 0, -1], side);
     quad([X1, Y0, Z1], [X1, Y0, Z0], [X1, Y1, Z0], [X1, Y1, Z1], [1, 0, 0], side); quad([X0, Y0, Z0], [X0, Y0, Z1], [X0, Y1, Z1], [X0, Y1, Z0], [-1, 0, 0], side); }
