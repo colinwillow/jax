@@ -825,7 +825,7 @@ function thsDraw(held) { if (THS.guide !== 'START') thgHide(); const A = thsArro
   if (typeof ribbon !== 'undefined') { ribbon.visible = false; if (typeof ribShadow !== 'undefined') ribShadow.visible = false; } if (typeof mark !== 'undefined') mark.visible = false; }
 setTimeout(() => {
   // INPUT: on the ground every drag is the pull
-  if (typeof gbDecide === 'function') gbDecide = (gd => function () { const r = gd.apply(this, arguments); try { if (THS.on && gb && gb.decided && !gb.air && !(typeof airArcOn === 'function' && airArcOn())) gb.sling = true; } catch (e) {} return r; })(gbDecide);
+  if (typeof gbDecide === 'function') gbDecide = (gd => function () { const r = gd.apply(this, arguments); try { if (THS.on && gb && gb.decided && !gb.air && GF.kind === 'flat' && !(typeof airArcOn === 'function' && airArcOn())) gb.sling = true; /* (his, the CUBE: 'press and hold ... on release she does NOT throw, the grenade just vanishes') off the flat world a hold stays the plain aimed throw (06: its preview + release work in her face's frame) -- the sling's release below bailed off the flat world */ } catch (e) {} return r; })(gbDecide);
   // POSE: the wind-up + the twist, no prop / IK; the guide line
   if (typeof slingTick === 'function') slingTick = (st => function (dt) { if (!THS.on) { if (THS.arrow) THS.arrow.visible = false; return st.apply(this, arguments); }
     const P = player, held = typeof gb !== 'undefined' && gb && gb.stick && !gb.air && !selecting && !!model && !P.kd; try { SSG.g.visible = false; } catch (e) {}
@@ -836,7 +836,8 @@ setTimeout(() => {
     thsDraw(held); })(slingTick);
   // RELEASE: the real throw (the clip), launched at its release frame on the pull's loft
   if (typeof slingRelease === 'function') slingRelease = (sr => function (G) { if (!THS.on || !G || !G.sling) return sr.apply(this, arguments);
-    const P = player; if (nadeCd > 0 || P.rollT > 0 || GF.kind !== 'flat' || !model) return true; const t = gbTarget(G); if (!t) return true;
+    const P = player; if (GF.kind !== 'flat' && nadeCd <= 0 && P.rollT <= 0 && model) { G.sling = false; gbTarget(G); if (typeof quickNade === 'function') quickNade(); return true; } /* (cube) never a silent no-throw: the face-frame quick throw */
+    if (nadeCd > 0 || P.rollT > 0 || GF.kind !== 'flat' || !model) return true; const t = gbTarget(G); if (!t) return true;
     P.yaw = Math.atan2(t.x - P.pos.x, t.z - P.pos.z); P.throwYaw = P.yaw; P.combatYaw = P.yaw; P.throwT = 0; P.nadePend = t.clone(); /* a COPY: t is the shared TPS.tgt, which the pad's aim rewrites every frame (the RB charge throw flew to the crosshair, ~4 m) */ QN.thr = true; nadeCd = .55; THS.relE = ssPull(G.kx, G.ky); THS.n++;
     try { sfxWhoosh(); haptic(18); } catch (e) {} BSLING.notch = 0; return true; })(slingRelease);
   // the loft at the release frame = the pull's (as the preview showed it)
