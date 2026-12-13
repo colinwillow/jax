@@ -1297,6 +1297,7 @@ const CUPL = { c: 0, u: 0, last: '', log: [], cur: '', fm: new Map() }; /* fm: t
 const cuplNote = k => CUPL.fm.set(k, (CUPL.fm.get(k) || 0) + 1);
 { const R = renderer, gl = R.getContext(), rbd = R.renderBufferDirect;
   R.renderBufferDirect = function (cam, sc, geo, mat, obj) { CUPL.cur = (obj && (obj.name || obj.type)) + '/' + (mat && (mat.name || mat.type)); const n0 = R.info.programs.length; const r = rbd.apply(this, arguments); const n1 = R.info.programs.length;
+    if (n1 > n0 && obj && !obj.name) { let a = obj.parent, k = 0; while (a && !a.name && k < 6) { a = a.parent; k++; } if (a && a.name) CUPL.cur = a.name.slice(0, 18) + '>' + CUPL.cur; } /* (1925) an unnamed mesh's compile names its nearest named ancestor (his '+117 in play' were all 'Mesh/MeshStandardMaterial') */
     if (n1 > n0) { CUPL.c += n1 - n0; CUPL.last = 'prog ' + CUPL.cur; CUPL.log.length >= 1500 && CUPL.log.shift(); CUPL.log.push([Math.round(performance.now()), R.info.render.frame, 'prog', CUPL.cur]); cuplNote('P ' + CUPL.cur); } return r; };
   for (const f of ['texImage2D', 'texStorage2D', 'compressedTexImage2D', 'texImage3D', 'texStorage3D']) { const o = gl[f]; if (!o) continue;
     gl[f] = function () { CUPL.u++; CUPL.last = 'tex ' + CUPL.cur; CUPL.log.length >= 1500 && CUPL.log.shift(); CUPL.log.push([Math.round(performance.now()), R.info.render.frame, 'tex', CUPL.cur]); cuplNote('T ' + CUPL.cur); return o.apply(this, arguments); }; } }

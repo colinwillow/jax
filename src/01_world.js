@@ -1199,19 +1199,24 @@ function updateChunks() {
   // unload far ones
   /* (1545, the stress run's 427 / 433 ms "Chunks" frames: a jet / bike / teleport left 5-9 chunks behind and ALL unloaded in one frame, 28-90 ms each, then
      a new one built) at most ONE unload a frame, and a frame that unloaded builds nothing: a far chunk lingering a few frames costs nothing */
+  const stg = typeof CHSTG !== 'undefined' && CHSTG.on && !selecting;
+  if (stg && CHSTG.g) { /* (1925) the chunk being built: its next stages, within the frame's budget */ const t0 = performance.now(); CHSTG.live = true;
+    try { do { const r = CHSTG.g.next(); if (r.done) { CHSTG.g = null; CHSTG.ch = null; CHSTG.n++; break; } } while (performance.now() - t0 < CHSTG.ms); } catch (e) { console.warn('chunk staged', e); CHSTG.g = null; CHSTG.ch = null; try { recording = false; CUR = null; } catch (er) {} } finally { CHSTG.live = false; }
+    return; }
   for (const [k, ch] of chunks) if (Math.hypot(ch.cx * cs - P.pos.x, ch.cz * cs - P.pos.z) > CH.unload) { const t0 = performance.now(); unloadChunk(ch); chunks.delete(k); if (typeof GENT !== 'undefined') { GENT.unl.push([Math.round(performance.now()), k, Math.round(performance.now() - t0)]); if (GENT.unl.length > 40) GENT.unl.shift(); } return; }
   // load the nearest missing one
-  let best = null, bd = 1e9;
+  let best = null, bd = 1e9; const la = stg ? Math.min(1, Math.hypot(P.vel.x, P.vel.z) / 40) * cs : 0, hv = Math.hypot(P.vel.x, P.vel.z) || 1, ax = P.pos.x + P.vel.x / hv * la, az = P.pos.z + P.vel.z / hv * la; /* (1925) LOOK-AHEAD: at speed the pick leans toward where she is going */
   for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) {
     const cx = pcx + dx, cz = pcz + dz;
     if (hubStrip(cx, cz)) continue;   /* (build 619) only the plus's cross is authored */
     if (chunks.has(cx + ',' + cz)) continue;
-    const d = Math.hypot(cx * cs - P.pos.x, cz * cs - P.pos.z);
-    if (d < CH.load && d < bd) { bd = d; best = [cx, cz]; }
+    const d = Math.hypot(cx * cs - P.pos.x, cz * cs - P.pos.z), dl = Math.hypot(cx * cs - ax, cz * cs - az);
+    if (d < CH.load && dl < bd) { bd = dl; best = [cx, cz]; }
   }
-  if (best) genChunk(best[0], best[1]);
+  if (best) { if (stg) { CHSTG.g = genChunkG(best[0], best[1]); const t0 = performance.now(); CHSTG.live = true; try { do { const r = CHSTG.g.next(); if (r.done) { CHSTG.g = null; CHSTG.n++; break; } CHSTG.ch = r.value === 1 ? chunks.get(best[0] + ',' + best[1]) : null; } while (performance.now() - t0 < CHSTG.ms); } catch (e) { console.warn('chunk staged', e); CHSTG.g = null; try { recording = false; CUR = null; } catch (er) {} } finally { CHSTG.live = false; } }
+    else genChunk(best[0], best[1]); }
 }
-function unloadChunk(ch) { try { gbUnload(ch); } catch (e) {} /* GUN BEACONS (05k) */ try { grUnload(ch); } catch (e) {} /* (968) its grind rails (07c) */
+function unloadChunk(ch) { if (typeof CHSTG !== 'undefined' && CHSTG.g && CHSTG.ch === ch) { CHSTG.g = null; CHSTG.ch = null; try { recording = false; CUR = null; } catch (e) {} } /* (1925) a chunk unloaded mid-build: its build stops */ try { gbUnload(ch); } catch (e) {} /* GUN BEACONS (05k) */ try { grUnload(ch); } catch (e) {} /* (968) its grind rails (07c) */
   for (const K of ch.keys) { const c = cells.get(K); if (c) removeCell(c); ORIG.delete(K); inFlight.delete(K); }
   REMOVED.length = 0; // (an unloaded chunk is not a collapse)
   for (const sid of ch.sids) { structs.delete(sid); SIDHIT.delete(sid); rebuildQ.delete(sid); }
