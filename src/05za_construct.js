@@ -861,7 +861,7 @@ const conPlatR = r => r <= .8 ? r : .8 + (r - .8) * CONTS.platK;
 // (Colin on 1915: "when you jack in the first time the ceiling feels low, and the overall stage could be bigger") SET SCALE: BIG (default) / OLD (reloads).
 // The whole chamber root scaled S (1.3: the deck 1.3x across, everything round it out by the same) and, in the hub build, everything ABOVE her head
 // (chamber-local y > the deck + 2.3 m) stretched a further KY up (1.15: the ceiling / overhead rig ~1.5x higher). conPlatW = a deck radius in WORLD metres.
-const CONBIG = { on: (() => { try { return localStorage.getItem('jax.setScale') !== 'OLD'; } catch (e) { return true; } })(), KY: 1.15, LIFT: 2.6 };   /* (Colin on 1924: the halo rig sat 2.1 m over her) everything above 1.95 m local lifted 2.6 m (3.4 m world) */ CONBIG.S = CONBIG.on ? 1.3 : 1;
+const CONBIG = { on: (() => { try { return localStorage.getItem('jax.setScale') !== 'OLD'; } catch (e) { return true; } })(), KY: 1.15, LIFT: 1.3 };   /* (Colin on 1924: the halo rig sat 2.1 m over her) everything above 1.95 m local lifted; (on 1929: 2.6 was too high, not the select stage's look) 1.3 m local: 3.8 m clear over the deck */ CONBIG.S = CONBIG.on ? 1.3 : 1;
 const conPlatW = r => conPlatR(r) * CONBIG.S;
 function conPlatGrow(nm, acc) { conPlatGrow2(nm, acc); conSetTall(nm, acc); if (CONRISE.on && (nm === 'deck' || nm === 'platform') && acc.h && acc.h.length) { for (const g of acc.h) CONRISE.geos.push([nm, g]); delete acc.h; } }   /* (STAGE RISE) its pieces: not merged */
 function conSetTall(nm, acc) { if (!CONBIG.on || CONBIG.KY === 1 || nm === 'holo' || nm === 'card' || nm === 'deck' || nm === 'platform') return; const y0 = CHB.DECK + 1.95, k = CONBIG.KY, lift = CONBIG.LIFT;   /* (SET SCALE) above her head: up (+LIFT, then stretched) */
@@ -875,6 +875,29 @@ function conPlatGrow2(nm, acc) { const k = CHB.platK || 1; if (k === 1) return; 
 // chamber's ring there (armChamberBuild, only for the TITLE's chamber); the hub's chamber got none. Made here on the hub chamber's own ring anchors (lifted
 // with SET SCALE's ceiling lift first), idling (05r's tick). No hoses: 05r's one cable mesh is a city piece the Construct hides.
 const CONARM = { on: (() => { try { return localStorage.getItem('jax.stageArms') !== 'OFF'; } catch (e) { return true; } })(), arms: [] };
+/* (Colin on 1929: the hanging tubes ended in mid-air) the chamber's CHAIN fringe (08e chbChains: simulated, built outside the layer hook, so not lifted):
+   its anchors + every sim point mapped with SET SCALE's lift, so they hang from the lifted ring again */
+function conTsChainsLift() { if (!CONBIG.on || typeof CHC === 'undefined' || !CHC.list || !CHC.list.length) return; const y0 = CHB.DECK + 1.95, f = v => { if (v && v.y > y0) v.y = y0 + CONBIG.LIFT + (v.y - y0) * CONBIG.KY; };
+  for (const C of CHC.list) { const dA = C.A ? (C.A.y > y0 ? CONBIG.LIFT + (C.A.y - y0) * (CONBIG.KY - 1) : 0) : 0; f(C.A); f(C.B); for (const q of (C.p || []).concat(C.o || [])) q.y += dA; }   /* the chain moves with its top: same length, same sag */
+  if (typeof chbChainsDraw === 'function' && CHC.mesh) chbChainsDraw(); }
+// (Colin on 1929: "she looks like she's floating" over the deck's centre hole) DECK GRID: ON (default) / OFF (reloads). A glowing HEX laser grid across the
+// hole: thin cyan lines, a slow shimmer + a sweep, a RIPPLE ring from her feet while she stands on it; it rides the stage rise. One draw (additive), only
+// near the stage. CONDG.open (0..1) retracts it from the centre out, for later.
+const CONDG = { on: (() => { try { return localStorage.getItem('jax.deckGrid') !== 'OFF'; } catch (e) { return true; } })(), m: null, r: 1.12, U: { uT: { value: 0 }, uF: { value: new THREE.Vector3(0, 0, 0) }, uR: { value: 1.12 }, uOpen: { value: 0 } } };
+function conDeckGridBuild(MV) { if (!CONDG.on) return; const c = CON.sc, R = CONDG.r = .86 * CONBIG.S, g = new THREE.CircleGeometry(R, 48).rotateX(-Math.PI / 2); CONDG.U.uR.value = R;
+  const m = new THREE.ShaderMaterial({ uniforms: CONDG.U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false,
+    vertexShader: 'varying vec2 vP; void main() { vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `uniform float uT, uR, uOpen; uniform vec3 uF; varying vec2 vP;
+      void main() { float rr = length(vP); if (rr < uOpen * uR) discard; vec2 h = vP / .2, k = vec2(1., 1.7320508), a = mod(h, k) - k * .5, b = mod(h - k * .5, k) - k * .5, q = dot(a, a) < dot(b, b) ? a : b;
+        float hx = max(abs(q.x) * .8660254 + abs(q.y) * .5, abs(q.y)), ln = smoothstep(.06, 0., .5 - hx);   /* the hex edges */
+        float sh = .65 + .35 * sin(uT * 2.6 + vP.x * 5. + vP.y * 3.7), sw = exp(-pow(fract(vP.x * .35 + vP.y * .2 - uT * .3) - .5, 2.) * 60.);
+        float d = length(vP - uF.xy), rip = uF.z * sin(d * 22. - uT * 9.) * .5 + uF.z * .5; rip *= exp(-d * 2.4) * smoothstep(0., .08, d);
+        float edge = smoothstep(uR, uR - .08, rr), rim = smoothstep(uR - .12, uR - .02, rr) * edge;
+        vec3 col = vec3(.25, .95, 1.1) * (ln * (.55 * sh + .9 * sw + 1.4 * rip) + .05 + rim * .8) + vec3(.6, 1., 1.) * ln * rip * .6;
+        gl_FragColor = vec4(col * edge, 1.); }` });
+  const M = CONDG.m = new THREE.Mesh(g, m); M.position.set(c.x, CONTS.liftY + .014, c.z); M.renderOrder = 5; M.frustumCulled = true; g.computeBoundingSphere(); MV.add(M); }
+function conDeckGridTick(dt) { const G = CONDG; if (!G.m) return; G.U.uT.value += dt; G.m.position.y = CONTS.liftY + .014 + (CONRISE.dy || 0); const P = player, c = CON.sc, dx = P.pos.x - c.x, dz = P.pos.z - c.z, on = Math.hypot(dx, dz) < G.r + .2 && Math.abs(P.pos.y - G.m.position.y) < .4;
+  G.U.uF.value.x = dx; G.U.uF.value.y = dz; G.U.uF.value.z += ((on ? 1 : 0) - G.U.uF.value.z) * Math.min(1, dt * 6); }
 function conTsArms(R) { if (!CONARM.on || typeof RARM === 'undefined' || !RARM.on || typeof CHAMBER === 'undefined' || !CHAMBER.anchors) return; const AN = CHAMBER.anchors; if (!AN.ring || AN.ring.length < 4) return;
   let inR = false; for (let a = AN.ring[0]; a; a = a.parent) if (a === R) inR = true; if (!inR) return; R.updateMatrixWorld(true);
   if (CONBIG.on) { const y0 = CHB.DECK + 1.95, V = new THREE.Vector3(); for (const m of AN.ring) { m.getWorldPosition(V); R.worldToLocal(V); if (V.y > y0) { V.y = y0 + CONBIG.LIFT + (V.y - y0) * CONBIG.KY; R.localToWorld(V); m.parent.worldToLocal(V); m.position.copy(V); } } R.updateMatrixWorld(true); }   /* the mounts ride the lifted ring */
@@ -888,6 +911,7 @@ function conTsBuild(G, La, mat) { if (!CONTS.on || typeof chbBuild !== 'function
   if (CHB.layers.holo && CHB.layers.holo.m.holo) { const C = CHB.layers.holo.m.holo.material.uniforms.uCard.value, L = innerWidth < innerHeight ? CHB.cardsP : CHB.cardsL; for (let i = 0; i < C.length; i++) { const v = L[i] || [0, 0, 0, 1]; C[i].set(v[0], v[1], v[2], v[3]); } }
   CONTS.layers = CHB.layers; CHB.layers = {};
   const MV = CONTS.mov = new THREE.Group(); G.add(MV); R.scale.setScalar(CONBIG.S); R.position.set(c.x, CONTS.liftY - CHB.DECK * CONBIG.S, c.z); R.rotation.set(0, CONTS.ry, 0);   /* (SET SCALE) */ R.visible = true; MV.add(R);   /* MV: everything that rides the LIFT */ CONTS.root = R; R.updateMatrixWorld(true);
+  try { conTsChainsLift(); } catch (e) { console.warn('stage chains', e); }
   try { conTsArms(R); } catch (e) { console.warn('stage arms', e); CONTS.armErr = String(e && e.message || e); }
   CONTS.box = new THREE.Box3().setFromObject(R); CONTS.sph = CONTS.box.getBoundingSphere(new THREE.Sphere());
   R.traverse(o => { if ((o.isMesh || o.isPoints) && !o.isSkinnedMesh && o.geometry && o.geometry.attributes.position) { try { if (o.isInstancedMesh) o.computeBoundingSphere(); else o.geometry.computeBoundingSphere(); const bs = o.isInstancedMesh ? o.boundingSphere : o.geometry.boundingSphere; if (bs) { bs.radius += .6; o.frustumCulled = true; } } catch (e) {} } });   /* PER-MESH culling (the chamber ships them unculled; its bounding sphere spans the hall): off screen = not drawn; +.6 m for the cables' sway */
@@ -895,6 +919,7 @@ function conTsBuild(G, La, mat) { if (!CONTS.on || typeof chbBuild !== 'function
     CONTS.parts = {}; for (const k in Lf) if (Lf[k].length) { const m = new THREE.Mesh(conMerge(Lf[k]), mat); m.frustumCulled = true; MV.add(m); CONTS.parts[k] = m; } CONTS.dressM = CONTS.parts.frame; }
   CONTS.hatch = new THREE.Mesh(new THREE.RingGeometry(2.999, 3.0, 8, 1), new THREE.MeshStandardMaterial({ color: 0x2c2832, metalness: .55, roughness: .45, side: THREE.DoubleSide })); CONTS.hatch.rotation.x = -Math.PI / 2; CONTS.hatch.position.set(c.x, .36, c.z); CONTS.hatch.visible = false; G.add(CONTS.hatch);
   try { conStageRiseBuild(R); } catch (e) { console.warn('stage rise', e); CONRISE.err = String(e && e.message || e); }
+  try { conDeckGridBuild(MV); } catch (e) { console.warn('deck grid', e); }
   CONTS.rootY = R.position.y; try { conTsChamberCols(R); } catch (e) { console.warn('chamber colliders', e); }
   try { conBackdropBuild(R); } catch (e) { console.warn('stage backdrop', e); CONBD.err = String(e && e.message || e); }
   try { conSetSides(R); } catch (e) { console.warn('set sides', e); CONSS.err = String(e && e.message || e); }
@@ -1628,7 +1653,7 @@ function conBackdropLights() { if (!CONBD.n || !CONTS.root) return; const U = CH
   const put = (i, p, c, k) => { _bdV.copy(p); R.localToWorld(_bdV); _bdV.applyMatrix4(camera.matrixWorldInverse); U.uLP.value[i].copy(_bdV); U.uLC.value[i].set(c.r * k, c.g * k, c.b * k); };
   for (let i = 0; i < 3; i++) { const L = CONBD.lamps[i]; if (L) put(i, L.P, L.c, 2.6); else U.uLC.value[i].set(0, 0, 0); } put(3, CONBD.wash, { r: .25, g: .8, b: 1 }, CONBD.mode === 'SPREAD' ? 1.4 : 2.2); }
 const _ctsF = new THREE.Frustum(), _ctsM = new THREE.Matrix4();
-function conTsTick(dt) { const R = CONTS.root; if (!R) return; conTsLiftTick(dt); conInTick(dt); if (CON.beamM && CON.beamM.visible) CON.beamM.visible = false;   /* the centre beam: the set stands there now */ const show = CON.st === 'hall' || CON.st === 'dissolve' || CON.st === 'rise';
+function conTsTick(dt) { const R = CONTS.root; if (!R) return; conTsLiftTick(dt); try { conDeckGridTick(dt); } catch (e) {} conInTick(dt); if (CON.beamM && CON.beamM.visible) CON.beamM.visible = false;   /* the centre beam: the set stands there now */ const show = CON.st === 'hall' || CON.st === 'dissolve' || CON.st === 'rise';
   R.visible = show && CONTS.k < .995;   /* per-mesh frustum culling does the rest */
   if (CONTS.mov) CONTS.mov.visible = CONTS.mov.visible && show; if (R.visible) CHB.U.uT.value += dt; }
 // ---- the pads: a socket ring (static, in the arches mesh), a PLATE that sinks (its own mesh), the destination's tiny hologram floating over it
@@ -1904,11 +1929,12 @@ const CONDW = { sc: null, rt: null, cam: null, n: 0 };
 function conDrawWarmQ(root, Q) { const L = []; root.traverse(m => { if (m.isMesh && m.geometry && m.geometry.attributes.position && !m.isSkinnedMesh) L.push(m); }); for (let i = 0; i < L.length; i += 6) Q.push({ drawO: L.slice(i, i + 6) }); }
 function conDrawWarm(L) { const W = CONDW; if (!W.sc) { W.sc = new THREE.Scene(); W.sc.overrideMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff }); W.rt = new THREE.WebGLRenderTarget(4, 4); W.cam = new THREE.PerspectiveCamera(60, 1, .1, 10); }
   const back = [], rt0 = renderer.getRenderTarget(), xr = renderer.xr.enabled, sa = renderer.shadowMap.autoUpdate; renderer.xr.enabled = false; renderer.shadowMap.autoUpdate = false;
-  try { for (const m of L) { if (!m.parent) continue; back.push([m, m.parent, m.parent.children.indexOf(m), m.visible, m.frustumCulled]); W.sc.add(m); m.visible = true; m.frustumCulled = false; }
+  try { for (const m of L) { if (!m.parent) continue; back.push([m, m.parent, m.parent.children.indexOf(m), m.visible, m.frustumCulled, m.matrixWorld.clone()]); W.sc.add(m); m.visible = true; m.frustumCulled = false; }
     renderer.setRenderTarget(W.rt); renderer.render(W.sc, W.cam); W.n += back.length; }
   catch (e) { console.warn('draw warm', e); }
   finally { renderer.setRenderTarget(rt0); renderer.xr.enabled = xr; renderer.shadowMap.autoUpdate = sa;
-    for (let i = back.length - 1; i >= 0; i--) { const [m, par, idx, v, fc] = back[i]; par.children.splice(Math.min(idx, par.children.length), 0, m); W.sc.children.splice(W.sc.children.indexOf(m), 1); m.parent = par; m.visible = v; m.frustumCulled = fc; } } }
+    for (let i = back.length - 1; i >= 0; i--) { const [m, par, idx, v, fc] = back[i]; par.children.splice(Math.min(idx, par.children.length), 0, m); W.sc.children.splice(W.sc.children.indexOf(m), 1); m.parent = par; m.visible = v; m.frustumCulled = fc; }
+    for (const [m, , , , , mw] of back) { m.matrixWorld.copy(mw); m.traverse(q => { if (q !== m) q.updateMatrixWorld(true); }); } } }   /* (1929 regression: static pieces -- matrixAutoUpdate off -- kept the temp scene's world matrix: drawn off at the origin, their colliders in place) their world matrices put back exactly */
 /* (the stability worker's finding) compile the variant PLAY draws: through the look's half-float target (10_update wuPathCompile), not the canvas */
 function conPathCompile(o) { if (typeof wuPathCompile === 'function') return wuPathCompile(o, scene); return renderer.compile(o, camera, scene); }
 function conWarmTick() { const W = CON.warmQ; if (!W || W.done) return; const t0 = performance.now();
@@ -2284,6 +2310,15 @@ function conDeresTick(dt) { const R = CONDR; if (R.t < 0) return; R.t += dt; con
   if (R.deb) { R.deb.material.uniforms.uT.value = t; if (t > CONGO.dis + 1.1) R.deb.visible = false; } }
 /* (the arrival freeze) what the arrival CREATED (the ball, the arena's boot pieces) compiles off the main thread (compileAsync: the driver's parallel compile
    where it has one) and shows once ready -- it drops in with the lay-down instead of freezing the frame */
+/* (1929 regression: city pieces stayed ghosts / drew nowhere) THE ARRIVAL CHECK, 10 s after arriving: build-up GHOSTS still in the scene, and the place's own meshes
+   that are hidden or whose world matrix disagrees with their parent's (drawn off their colliders). Target 0 / 0. Logged + put in the spike catcher (SYS.spikes). */
+function conArriveCheck(id) { let ghosts = 0, hid = 0, off = 0; const M = new THREE.Matrix4();
+  for (const o of scene.children) if (o.isMesh && o.material && o.material.uniforms && o.material.uniforms.uAx && o.visible) ghosts++;
+  const roots = id === 'arena' ? [ARN.g] : [typeof SL !== 'undefined' ? SL.group : null, typeof staticGroup !== 'undefined' ? staticGroup : null, ...scene.children.filter(o => /^street_|^crane$/.test(o.name || ''))];
+  for (const R of roots) { if (!R) continue; R.updateWorldMatrix(true, false); R.traverse(q => { if (!q.isMesh) return; let v = true; for (let a = q; a; a = a.parent) if (!a.visible) { v = false; break; } if (!v && q.userData.hidOK !== true) hid++;
+      if (q.parent) { M.multiplyMatrices(q.parent.matrixWorld, q.matrix); const e = M.elements, f = q.matrixWorld.elements; if (Math.abs(e[12] - f[12]) + Math.abs(e[13] - f[13]) + Math.abs(e[14] - f[14]) > .05) off++; } }); }
+  const txt = 'ARRIVAL CHECK (' + id + ', +10 s): ghosts ' + ghosts + ', hidden ' + hid + ', misplaced ' + off; CON.arrCheck = { id, ghosts, hid, off }; console.log('[construct] ' + txt);
+  try { if (typeof SYS !== 'undefined' && SYS.spikes) SYS.spikes.push([Math.round(performance.now()), txt]); } catch (e) {} }
 function conArriveDefer() { const S = CON.goObj0; if (!S || typeof renderer.compileAsync !== 'function') return; const L = []; scene.traverseVisible(q => { if (!S.has(q) && (q.isMesh || q.isPoints || q.isLine || q.isSprite) && !q.isSkinnedMesh) L.push(q); });
   for (const q of L) { try { const pr = renderer.compileAsync(q, camera, scene); q.visible = false; CONDR.defer = (CONDR.defer || 0) + 1; pr.then(() => { q.visible = true; CONDR.defer--; }, () => { q.visible = true; CONDR.defer--; }); } catch (e) {} }
   CONDR.deferN = L.length; }
@@ -2296,7 +2331,7 @@ function conGoTick(dt) { const G = CON.go; G.t += dt;
     if (G.t < CONGO.dis) return;
     // into the city: she stands at the story's start, the hall hidden (kept), the city's own pieces given back their visibility
     if (G.D.url) { CON.st = 'gone'; try { navGo(G.D.url); } catch (e) { location.href = G.D.url; } return; }   /* a destination with its own page: the loader takes it from the white */
-    const _t0 = performance.now(), _pr0 = renderer.info.programs ? renderer.info.programs.length : 0; CON.goPr0 = new Set(renderer.info.programs || []); CON.goObj0 = new Set(); scene.traverse(q => CON.goObj0.add(q)); if (G.D.id === 'story' && CON.drop === 'HIGH' && CON.entry !== 'SKYDIVE') conDropArrive(G.D); else { conArrive(G.D.id); if (CONAR.ph) conArArrive(); } const _t1 = performance.now(); if (CONDR.on) try { conArriveDefer(); } catch (e) { console.warn('arrive defer', e); } GF.tpTag = 'construct -> ' + G.D.id + (CONSD.gate ? ' (sky drop)' : '');
+    const _t0 = performance.now(), _pr0 = renderer.info.programs ? renderer.info.programs.length : 0; CON.goPr0 = new Set(renderer.info.programs || []); CON.goObj0 = new Set(); scene.traverse(q => CON.goObj0.add(q)); if (G.D.id === 'story' && CON.drop === 'HIGH' && CON.entry !== 'SKYDIVE') conDropArrive(G.D); else { conArrive(G.D.id); if (CONAR.ph) conArArrive(); } const _t1 = performance.now(); if (CONDR.on) try { conArriveDefer(); } catch (e) { console.warn('arrive defer', e); } setTimeout(() => { try { conArriveCheck(G.D.id); } catch (e) { console.warn('arrive check', e); } }, 10000); GF.tpTag = 'construct -> ' + G.D.id + (CONSD.gate ? ' (sky drop)' : '');
     CON.g.visible = false; try { conDeresRestore(); } catch (e) {} for (const [o, v] of CON.hidVis) if (!CON.skySet.has(o)) { o.visible = v; CON.hidVis.delete(o); } if (GF.mover === conMover) GF.mover = null;   /* the city's own pieces back now; the sky stays white until the front is far */
     if (CONBU.staged) conStStart(G.D.id); else conRiseStart(G.D.id);   /* THE BUILD-UP: they rise / rain in from here */ CON.goMs = { arrive: Math.round(_t1 - _t0), st: Math.round(performance.now() - _t1), pr0: _pr0, items: CONBU.items ? CONBU.items.length : 0, frames: [] };
     CONU.uDis.value.w = -1; CON.st = 'build'; G.t = 0; CON.buildR = CONGO.r0; try { sfxSet('whoosh', .4, .8, .95); } catch (e) {}
@@ -2822,6 +2857,7 @@ setTimeout(() => { if (!CON.on || typeof perfRow !== 'function') return; const s
   btn(() => 'WARP DE-RES: ' + (CONDR.on ? 'ON (1.2 s: the hub breaks apart with the front, voxel debris into the floor)' : 'OLD (1.7 s dissolve)'), () => { CONDR.on = !CONDR.on; CONGO.dis = CONDR.on ? 1.2 : 1.7; sv('jax.warpDeres', CONDR.on ? 'ON' : 'OLD'); });
   btn(() => 'PAD STATIONS: ' + (CONSTN.on ? 'ON (a stand + inward TV behind each pad, a small iris + hologram on approach)' : 'OFF') + ' -- reloads', () => { sv('jax.padStations', CONSTN.on ? 'OFF' : 'ON'); location.reload(); });
   btn(() => 'HOLO LOUD: ' + (CONHL.U.value > .5 ? 'ON (centre hologram: dark body, cyan-white edges, outline, scan beam)' : 'OFF'), () => { CONHL.U.value = CONHL.U.value > .5 ? 0 : 1; CONHL.on = CONHL.U.value > .5; sv('jax.holoLoud', CONHL.on ? 'ON' : 'OFF'); });
+  btn(() => 'DECK GRID: ' + (CONDG.on ? 'ON (a hex laser grid across the deck\'s centre hole)' : 'OFF') + ' -- reloads', () => { sv('jax.deckGrid', CONDG.on ? 'OFF' : 'ON'); location.reload(); });
   btn(() => 'STAGE ARMS: ' + (CONARM.on ? 'ON (the title\'s 4 robotic arms on the hub stage)' : 'OFF') + ' -- reloads', () => { sv('jax.stageArms', CONARM.on ? 'OFF' : 'ON'); location.reload(); });
   btn(() => 'SET SCALE: ' + (CONBIG.on ? 'BIG (the title set 1.3x, its ceiling ~1.5x higher)' : 'OLD') + ' -- reloads', () => { sv('jax.setScale', CONBIG.on ? 'OLD' : 'BIG'); location.reload(); });
   btn(() => 'STAGE RISE TIGHT: ' + (CONRISE.tight ? 'ON (on the deck: .3 s boot -> lift; off it +.5 m: down at once)' : 'OFF (the old 5.4 / 7.2 m)'), () => { CONRISE.tight = !CONRISE.tight; sv('jax.riseTight', CONRISE.tight ? 'ON' : 'OFF'); });
