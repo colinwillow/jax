@@ -420,10 +420,10 @@ function conWall(L, c, R) { const N = Math.round(2 * Math.PI * R / 4.8), W = CON
       const wc = sn > .2 ? 0xffb84a : CY; /* the MODES half (her right, +x): warm */
       if (i % 2 === 1) conGlow(L, F, .16, (y1 - y0) * .55, .05, 0, (y0 + y1) / 2, .04, wc, 1.2); else conGlow(L, F, w * .55, .1, .05, 0, y0 + (y1 - y0) * .3, .04, i % 4 ? wc : CONC.pink, 1.1); }   /* the MODES half (her right, -x): warm slots */
     for (const [ri, ro, y, lip] of [[R - 2.2, R + 1.5, 8, 1], [R - .5, R + 3, 16, 1], [R + 3, R + 6.5, 24.6, 0]]) { const rc = (ri + ro) / 2, F = { x: c.x + rc * sn, z: c.z + rc * cs, ry: a + Math.PI }, w = 2 * ro * Math.sin(Math.PI / N) * 1.02;
-      conBlk(L, F, w, .4, ro - ri, 0, y - .2, 0, PA, { ch: .06 }); if (lip) conGlow(L, F, 2 * ri * Math.sin(Math.PI / N) * 1.04, .07, .05, 0, y - .3, (ro - ri) / 2 + .02, CY, 1.3); } }
+      conBlk(L, F, w, .4, ro - ri, 0, y - .2 + (i % 2) * .014, 0, PA, { ch: .06 });   /* (z-fight) neighbours overlap 2 %: alternate 14 mm */ if (lip) conGlow(L, F, 2 * ri * Math.sin(Math.PI / N) * 1.04, .07, .05, 0, y - .3, (ro - ri) / 2 + .02, CY, 1.3); } }
   CON.ann.push({ r0: R - 2.2, r1: R + 1.5, y: 8 }, { r0: R - .5, r1: R + 3, y: 16 }, { r0: R + 3, r1: R + 6.5, y: 24.6 }); }
 // (HUB LAYOUT CIRCLE) the wall as ARCS (conWall's tiers, galleries + strips) on any circle: centre cx cz, radius R, from angle a0 to a1 (the circle's own angle)
-function conWallArc(L, cx, cz, R, a0, a1) { const W = CONC.white, PA = CONC.pale, CY = CONC.cyan, N = Math.max(2, Math.round((a1 - a0) * R / 4.8)), da = (a1 - a0) / N;
+function conWallArc(L, cx, cz, R, a0, a1, dy = 0) { const W = CONC.white, PA = CONC.pale, CY = CONC.cyan, N = Math.max(2, Math.round((a1 - a0) * R / 4.8)), da = (a1 - a0) / N;
   const T = [[R, 0, 7.6, 2], [R + 1.5, 8, 15.6, 2], [R + 3, 16, 24, 1]];
   for (let i = 0; i < N; i++) { const a = a0 + (i + .5) * da, sn = Math.sin(a), cs = Math.cos(a);
     for (const [r, y0, y1, n] of T) { const F = { x: cx + r * sn, z: cz + r * cs, ry: a + Math.PI }, w = 2 * r * Math.sin(da / 2) * 1.02, h = (y1 - y0) / n;
@@ -431,12 +431,12 @@ function conWallArc(L, cx, cz, R, a0, a1) { const W = CONC.white, PA = CONC.pale
       const wc = F.x - CON.c.x > 6 ? 0xffb84a : CY;   /* the MODES half (+x): warm */
       if (i % 2 === 1) conGlow(L, F, .16, (y1 - y0) * .55, .05, 0, (y0 + y1) / 2, .04, wc, 1.2); else conGlow(L, F, w * .55, .1, .05, 0, y0 + (y1 - y0) * .3, .04, i % 4 ? wc : CONC.pink, 1.1); }
     for (const [ri, ro, y, lip] of [[R - 2.2, R + 1.5, 8, 1], [R - .5, R + 3, 16, 1], [R + 3, R + 6.5, 24.6, 0]]) { const rc = (ri + ro) / 2, F = { x: cx + rc * sn, z: cz + rc * cs, ry: a + Math.PI }, w = 2 * ro * Math.sin(da / 2) * 1.02;
-      conBlk(L, F, w, .4, ro - ri, 0, y - .2, 0, PA, { ch: .06 }); if (lip) conGlow(L, F, 2 * ri * Math.sin(da / 2) * 1.04, .07, .05, 0, y - .3, (ro - ri) / 2 + .02, CY, 1.3); } }
+      conBlk(L, F, w, .4, ro - ri, 0, y - .2 + (i % 2) * .014 + dy, 0, PA, { ch: .06 });   /* (z-fight) neighbours overlap 2 %: alternate 14 mm; a room's arcs +dy where they meet the main circle's */ if (lip) conGlow(L, F, 2 * ri * Math.sin(da / 2) * 1.04, .07, .05, 0, y - .3 + dy, (ro - ri) / 2 + .02, CY, 1.3); } }
   for (const [r0, r1, y] of [[R - 2.2, R + 1.5, 8], [R - .5, R + 3, 16], [R + 3, R + 6.5, 24.6]]) CON.ann.push({ r0, r1, y, cx, cz, a0, a1 }); }
 // the CIRCLE hall's walls: the main circle's four arcs between the doorways, each room's arc outside the main circle, a PYLON on every seam (solid, lit)
 function conLayWalls(L) { const c = CON.c, R = CON.R, rm = CONLAY.rooms.slice().sort((p, q) => p.a - q.a);
   for (let k = 0; k < rm.length; k++) { const A = rm[k], B = rm[(k + 1) % rm.length], a0 = A.a + A.be, a1 = B.a - B.be + (k === rm.length - 1 ? Math.PI * 2 : 0); conWallArc(L, c.x, c.z, R, a0, a1); }
-  for (const Q of rm) { conWallArc(L, Q.x, Q.z, Q.r, Q.a - Q.th, Q.a + Q.th);
+  for (const Q of rm) { conWallArc(L, Q.x, Q.z, Q.r, Q.a - Q.th, Q.a + Q.th, .03);
     for (const sd of [-1, 1]) { const a = Q.a + sd * Q.be, F = { x: c.x + (R + .9) * Math.sin(a), z: c.z + (R + .9) * Math.cos(a), ry: a + Math.PI };
       conBlk(L, F, 3.6, 25.4, 3.6, 0, 12.7, 0, CONC.purple2, { solid: 1, ch: .14 }); conBlk(L, F, 4.2, .5, 4.2, 0, 25.65, 0, CONC.tan, { ch: .1 });
       for (const y of [8, 16]) conBlk(L, F, 4.0, .5, 4.0, 0, y, 0, CONC.tan, { ch: .08 });
@@ -1152,7 +1152,7 @@ function conStageRiseBuild(R) { const G = CONRISE.geos; CONRISE.geos = []; if (!
     g.setAttribute('aPc', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(id), 1)); out.push(g); }
   const geo = mergeGeometries(out, false); out.forEach(g => g.dispose()); if (!geo) throw new Error('stage rise: the pieces did not merge');
   const base = chbMats().hard, m = base.clone(), U = CONRISE.U; m.onBeforeCompile = (sh, rr) => { base.onBeforeCompile(sh, rr); sh.uniforms.uRise = U.uRise; sh.uniforms.uRL = U.uRL;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aPc; uniform float uRise[40]; uniform float uRL[40]; varying float vRL;').replace('#include <begin_vertex>', '#include <begin_vertex>\n{ int pc = int(aPc + .5); transformed.y += uRise[pc]; vRL = uRL[pc]; }');
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aPc; uniform float uRise[40]; uniform float uRL[40]; varying float vRL;').replace('#include <begin_vertex>', '#include <begin_vertex>\n{ int pc = int(aPc + .5); transformed.y += uRise[pc] + aPc * .0005; vRL = uRL[pc]; }');   /* (z-fight) the pieces' coplanar overlaps: .5 mm per piece apart */
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vRL;').replace('#include <opaque_fragment>', 'outgoingLight = outgoingLight * (1. + vRL * .7) + vec3(.008, .04, .06) * vRL;   /* LIT as it rises: its own lights + panels brighter, a faint cyan */\n#include <opaque_fragment>'); };
   m.customProgramCacheKey = () => 'chbrise';
   { const Pp = geo.attributes.position; let mr = 0; for (let i = 0; i < Pp.count; i++) mr = Math.max(mr, Math.hypot(Pp.getX(i), Pp.getZ(i))); CONRISE.footL = mr; }   /* (1915) the stage's footprint (chamber-local) */
@@ -1563,7 +1563,7 @@ function conCoreTick(dt) { const C = CONCORE; if (!C.h) return; const p = CON.pa
 const CONSTN = { on: (() => { try { return localStorage.getItem('jax.padStations') !== 'OFF'; } catch (e) { return true; } })(), built: false, list: [], err: null, back: 3.7, irisAt: 2.45 };
 function conStationBuild(G) { const T = CONSTN; if (!T.on || !CON.pads || !CON.hall || typeof irisHatchMake !== 'function') return; const L = [], S = [], rng = conRng(771), DK = 0x1e1c24, MT = 0x3a3440, MT2 = 0x55505e, HZ = 0xf0b020;
   for (const p of CON.pads) { const ux = Math.sin(p.D.phi), uz = Math.cos(p.D.phi), sx = p.x + ux * T.back, sz = p.z + uz * T.back, F = { x: sx, z: sz, ry: p.D.phi + Math.PI };   /* local +z: toward the ring's centre */
-    conBlk(L, F, 3.1, .3, 1.1, 0, .15, 0, MT, { ch: .05, solid: 1 }); conBlk(L, F, 3.12, .1, 1.12, 0, .26, 0, HZ, { ch: .01 });
+    conBlk(L, F, 3.1, .3, 1.1, 0, .15, 0, MT, { ch: .05, solid: 1 }); conBlk(L, F, 3.16, .1, 1.16, 0, .26, 0, HZ, { ch: .01 });
     conBlk(L, F, 2.6, 2.6, .26, 0, 1.6, -.2, DK, { ch: .06 }); for (const x of [-1.42, 1.42]) { conBlk(L, F, .26, 3.3, .36, x, 1.65, -.2, MT2, { ch: .05 }); conBlk(L, F, .3, .14, .4, x, .9, -.2, 0x8a8590, { ch: .02 }); }
     for (const x of [-.95, .95]) conGlow(L, F, .07, 1.9, .04, x, 1.55, -.05, p.D.col, 1.6); conGlow(L, F, 1.6, .07, .04, 0, 2.7, -.05, p.D.col, 1.6);
     for (let k = 0; k < 4; k++) conBlk(L, F, .5, .32, .08, -.55 + (k % 2) * 1.1, 1.0 + Math.floor(k / 2) * .5, -.04, k % 3 ? 0x2a2630 : 0x3a2a44, { ch: .02 });   /* little panels on the plate */
