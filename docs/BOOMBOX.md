@@ -448,3 +448,15 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
   - Text: RIDE / GET OFF for the bike, FLY for the jet bike.
 - Proof (work/ridep.mjs): jet and bike each go out -> ring -> ride -> off -> fold -> no ring; then out -> fold while standing by it -> no ring.
 - BOTTOM BAR EDGE: FLUSH (default): the dock's flat bottom sits ON the screen edge (y = app height - tab height), over the home-indicator strip. A tap there is a tap; only an upward swipe is the system's. SAFE = 1548's spot above the inset.
+
+## GATE CHARGE-UP LIGHTS (his, Dec 13) -- src/05zg_gatelights.js (own part, after 05zb_rafters)
+- Wired from outside: it wraps 05za conPadTick (theirs first) and only READS CON.g / CON.gateF / CONGATE / CON.arm / CON_DEST / conDiveDest. Nothing in 05za changed (the Construct worker was told the names it reads).
+- 6 LAMPS up each side on the ring's inner lip, pulled clear of the chevrons. Arming a destination lights one pair at a time bottom -> top (1.2 s), each step a click + a rising tone.
+- All lit = the RING (a face band + the inner edge, brightest at the hole) lights and PULSES (1.8 s), with a SPILL and RAYS:
+  - The spill: a strip laid on the sampled plinth / steps / hall floor; the shader shapes the opening's fan, fading, with streaks.
+  - The rays: 9 thin wedges out of the opening, fading.
+- Colour = the destination's (CON_DEST.col).
+- Disarm (CHARACTER pad / CON.arm null) = down top -> bottom. A new destination while lit = down, then up in its colour. A skydive destination never charges (the gate stays shut).
+- Cost: 4 draws (lamps opaque, ring / spill / rays additive), no lights, compiled at build.
+- Perf LOOK: GATE LIGHTS: ON / OFF. Debug JAX.gate { GLT, arm(id), disarm(), pin(n) }.
+- Gotchas hit: `half` is a reserved word in GLSL ES 3.0 (the spill didn't compile); the ring used vI undeclared. Both fixed; the console shows no shader errors.

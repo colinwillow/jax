@@ -52,6 +52,7 @@
 05zt_skxform
 05za_construct
 05zb_rafters
+05zg_gatelights
 05zc_mood
 06_audio_input
 07_player
