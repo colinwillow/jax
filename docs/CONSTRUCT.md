@@ -219,3 +219,10 @@ a hold-to-turn interaction on the right stick (angle accumulated, a ratchet clic
 - The camera is overridden at render (conInCam in conLight) and the game's own camera is put back after every render (scene.onAfterRender, chained), so the follow rig never sees the override. The title page itself is untouched.
 - Debug: `JAX.construct.intro(1)` replays it; `JAX.construct.intro()` gives the phase.
 - Frames: tools/evidence/construct_hub_stage_entry_phone.jpg (title pose in the hub | mid swing | behind her | walking off toward the gate).
+
+## MURAL RES: HIGH (default) / NORMAL (Colin: "one higher level of resolution so you can see them better")
+- HIGH: each of the 19 murals has its own 576x1024 texture (from the 720x1279 card art, twice the 288x512 atlas tile), mipmapped (LinearMipmapLinear), anisotropy 4. 19 planes, one program, culled per plane.
+- Uploads are PACED: one texture per slice of at least 50 ms (renderer.initTexture in its own slice), the resize canvas released right after. Measured headless: all 19 up within 1.5 s of load.
+- GPU estimate: HIGH ~60 MB (19 x 576 x 1024 x 4 B x 1.33 for mips) vs NORMAL ~22 MB (one 2048 atlas + mips), so +38 MB.
+- `CONPLQ.mesh` (the instanced picture mesh) stays, with its per-mural matrices for the picture lamps; it's hidden in HIGH. Frames unchanged.
+- Debug: `JAX.construct.mural()`. Evidence: tools/evidence/construct_mural_res_normal_vs_high.jpg (NORMAL | HIGH, then close crops).
