@@ -38,13 +38,18 @@ function hmdBuild() { const c = CON.c, s = CON.s, mat = CON.hall.material, G = n
     for (const sx of [-1.05, 1.05]) { const g = new THREE.CylinderGeometry(.014, .014, 28.3 - 6.7, 4); g.translate(sx, (28.3 - 6.7) / 2 + .1, 0); g.applyMatrix4(M); L.push(rafAttr(g, 0x6a6672)); }
     { const g = new THREE.CylinderGeometry(.05, .05, 2.3, 8, 1, true).rotateZ(Math.PI / 2); g.translate(0, -.07, 0); g.applyMatrix4(M); const n = g.attributes.position.count; g.setAttribute('aK', new THREE.BufferAttribute(new Float32Array(n).fill(1), 1)); g.deleteAttribute('normal'); F.push(g); }
     HMOOD.spots.tube = new THREE.Vector3().setFromMatrixPosition(M).add(_hmV.set(0, -.5, 0)); }
+  /* (1875 CIRCLE layout: .4 looks out through the garage doorway) the screen's angle is PICKED: on the dark half, a main-wall hit (not a doorway), as far as
+     possible from every mural (their matrices) and the other spots */
+  const pickWall = (a0, a1, y, avoid) => { const mu = []; try { const Pm = CONPLQ.mesh, Mm = new THREE.Matrix4(), v = new THREE.Vector3(); if (Pm) for (let i = 0; i < Pm.count; i++) { Pm.getMatrixAt(i, Mm); v.setFromMatrixPosition(Mm); mu.push(Math.atan2(v.x - c.x, v.z - c.z)); } } catch (e) {}
+    let best = (a0 + a1) / 2, bs = -1; for (let a = a0; a <= a1; a += .01) { rc.set(P(0, y, 0), _hmV.set(Math.sin(a), 0, Math.cos(a))); rc.far = 90; const H = rc.intersectObjects([CON.hall], false)[0]; if (!H || H.distance > CON.R * s + 2.5) continue;
+      let d = 9; for (const m of mu.concat(avoid)) d = Math.min(d, Math.abs(Math.atan2(Math.sin(a - m), Math.cos(a - m)))); if (d > bs) { bs = d; best = a; } } (HMOOD.picks = HMOOD.picks || []).push([+best.toFixed(2), +bs.toFixed(2)]); return best; };
   // 3) THE VENT: low on the wall, a frame + angled slats, the fan glow behind (fx 2), its light spilling out over the floor in bands (fx 3)
-  { const M = wallAt(2.45, 1.0); box(M, 2.2, .14, .2, 0, .62, .05, GR); box(M, 2.2, .14, .2, 0, -.62, .05, GR); for (const sx of [-1.04, 1.04]) box(M, .14, 1.38, .2, sx, 0, .05, GR);
+  { HMOOD.ventA = pickWall(1.9, 2.95, 1.0, [1.75]); const M = wallAt(HMOOD.ventA, 1.0); box(M, 2.2, .14, .2, 0, .62, .05, GR); box(M, 2.2, .14, .2, 0, -.62, .05, GR); for (const sx of [-1.04, 1.04]) box(M, .14, 1.38, .2, sx, 0, .05, GR);
     box(M, 2.0, 1.1, .1, 0, 0, -.12, DK); for (let k = 0; k < 6; k++) { const g = new THREE.BoxGeometry(1.96, .05, .2).rotateX(.6); g.translate(0, -.45 + k * .18, .06); g.applyMatrix4(M); L.push(rafAttr(g, 0x3a3640)); }
     fxq(M, 1.96, 1.08, 0, 0, -.06, 2); fxq(M, 2.4, 4.2, 0, -.98, 2.1, 3, -Math.PI / 2);
     HMOOD.spots.vent = new THREE.Vector3(0, -.3, 1.3).applyMatrix4(M); }
   // 4) THE SCREEN BEHIND A GRATE: a dark housing, the screen (fx 4), a steel grate of bars in front
-  { const M = wallAt(.4, 1.55); box(M, 1.8, 1.2, .16, 0, 0, -.02, DK); box(M, 1.9, .08, .22, 0, .62, .02, GR); box(M, 1.9, .08, .22, 0, -.62, .02, GR);
+  { const M = wallAt(pickWall(.72, 1.7, 1.55, [HMOOD.ventA, .95]), 1.55); box(M, 1.8, 1.2, .16, 0, 0, -.02, DK); box(M, 1.9, .08, .22, 0, .62, .02, GR); box(M, 1.9, .08, .22, 0, -.62, .02, GR);
     fxq(M, 1.55, .95, 0, 0, .07, 4); for (let k = 0; k < 11; k++) box(M, .025, 1.18, .025, -.75 + k * .15, 0, .16, 0x5a5662); for (const y of [-.36, 0, .36]) box(M, 1.6, .025, .025, 0, y, .18, 0x5a5662);
     HMOOD.spots.screen = new THREE.Vector3(0, 0, .9).applyMatrix4(M); }
   const sg = mergeGeometries(L); L.forEach(g => g.dispose()); const sm = new THREE.Mesh(sg, mat); sm.frustumCulled = false; G.add(sm); HMOOD.tris += sg.attributes.position.count / 3; HMOOD.draws++;
