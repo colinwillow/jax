@@ -488,3 +488,10 @@ Colin: the pads are "scattered round the perimeter, you wouldn't even know they'
 - STAGE RISE: rises only when she's ON the deck top (within conPlatW(1.72), feet within .35 m of its top), never from proximity. It lowers once she's .3 m past the deck edge.
 - STATION TVs play within 10 m (or when armed). 08f loads a card only for the ARMED pad, so the station asks as if armed (CON.arm swapped for the call). That's why the story TV stayed dark before.
 - Evidence: images/feedback/hub_stage_ceiling_arms_vs_title_phone.jpg (title, hub jack-in, hub stage with the lifted ring + arms), hub_stage_rise_walkon_strip_phone.jpg (6 m off, 3.2 m off: flat; on: up; off: lowering), hub_station_tv_story_9m_phone.jpg.
+
+## Arrival pre-warm through the play path + gate disc
+- (stability worker's finding) Every Construct pre-warm compile now goes through conPathCompile → 10_update wuPathCompile: the variant PLAY draws (the look's half-float target), not the canvas one. Hall build, ghosts, de-res debris, warp pieces, the pad pre-warm and the arena-state warm all use it.
+- The arena pre-warm starts his textured ball GLB load (05yg ballModelTick) at the pad press and waits for it ('ballWait', up to 15 s), then compiles it in the arena state.
+- Measured headless: new programs at arena arrival 23 → 5, and the ball is no longer created at arrival. The worst arrival frame is still ~0.95 s headless: +20 geometries upload on the first draws (compile doesn't upload buffers). Next: a draw-time warm (render the arena state into the warm target, spread across frames).
+- No edit in 05y / 05yg: the ball load is triggered from 05za. arnBoot itself is the arena's UI rows (perf buttons, BALL CAM): left at arrival.
+- Gate disc: the dissolve no longer cuts the gate disc / membrane (title worker: through a cut, the room behind the wall showed during the warp). The disc stays whole until the hall is hidden at arrival.

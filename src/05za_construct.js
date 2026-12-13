@@ -596,7 +596,7 @@ function conGateBuild(G, mat0) { const c = CON.c, s = CON.s, gz = -CONGATE.r * s
       vertexShader: `uniform vec4 uNear; uniform float uT; varying vec3 vW; void main() { vec3 p = position; float d = distance(p.xy, uNear.xy); p.z += uNear.w * exp(-d * d * .18) * (.6 + .4 * sin(uT * 6. - d * 3.));   /* it bulges toward her as she nears */
         vW = p; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }`,
       fragmentShader: `uniform float uT, uO, uR, uPh; uniform vec3 uCol, uC; uniform vec4 uDis, uHit; varying vec3 vW;
-        void main() { if (vW.y < uPh + .01) discard; if (uDis.w > 0. && distance(vW, uDis.xyz) < uDis.w) discard;
+        void main() { if (vW.y < uPh + .01) discard;   /* (title worker, Colin's warp pick 1) the dissolve no longer cuts the gate disc: through a cut the room behind the wall showed */
           vec2 p = vec2(vW.x - uC.x, vW.y - uC.y); float r = length(p) / uR, a = atan(p.y, p.x);
           float w = sin(r * 26. - uT * 3.2 + sin(a * 5. + uT) * .6) * .5 + .5, w2 = sin(r * 11. + uT * 1.7 + a * 3.) * .5 + .5;
           float open = smoothstep(0., 1., uO * 1.25 - r * .25);   /* the opening runs out from the centre */
@@ -604,7 +604,7 @@ function conGateBuild(G, mat0) { const c = CON.c, s = CON.s, gz = -CONGATE.r * s
           vec3 c = uCol * (.45 + .35 * w + .2 * w2 + hr * 1.6) + vec3(.85, .95, 1.) * (pow(w * w2, 6.) * .5 + hr * .8) + uCol * smoothstep(.82, 1., r) * 1.2;
           gl_FragColor = vec4(c, open * (.72 + .2 * w)); }` }));
     m.renderOrder = 5; m.visible = false; G.add(m); CON.memb = m;
-    if (CONHOLE.on) { const o = m.material; m.material = conHoleMat(o.uniforms); o.dispose(); m.onBeforeRender = conHoleRender; CONHOLE.gc = new THREE.Vector3(F.x, Cy, F.z); conHoleBuild(); m.visible = true; try { renderer.compile(m, camera, scene); } catch (e) {} m.visible = false; } }
+    if (CONHOLE.on) { const o = m.material; m.material = conHoleMat(o.uniforms); o.dispose(); m.onBeforeRender = conHoleRender; CONHOLE.gc = new THREE.Vector3(F.x, Cy, F.z); conHoleBuild(); m.visible = true; try { conPathCompile(m); } catch (e) {} m.visible = false; } }
   CON.gateF = F; CON.gateC = new THREE.Vector3(F.x, Cy, F.z); CON.prevGz = undefined; }
 // ---- the HOLOGRAM miniatures (one shader; each one merged draw): the city (the plus, its lots of towers, neon tops) and the stadium (the bowl, goals, a ball)
 // ---- (Colin on 1796: "it should look like an actual hole into another dimension ... a physical hole in reality, not a plane") GATE LOOK: HOLE (default) / OLD.
@@ -701,7 +701,7 @@ function conHoleRender(r, sc, cam) { const H = CONHOLE; if (!H.rt || !cam.isPers
 function conHoleMat(U0) { const U = Object.assign({}, U0, { uTex: { value: null }, uObl: { value: 0 }, uBend: { value: CONHOLE.vox ? 1 : 0 } }); const m = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: true, side: THREE.FrontSide,   /* (1822) writes depth + its mesh at its REAL centre; the holograms are ordered against it by real distance each frame (conHoloOrder). It was renderOrder 5 with no depth: always drawn after the hologram, over it, from any angle */
     vertexShader: `uniform vec3 uC; varying vec3 vW; varying vec4 vS, vK; void main() { vW = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); vS = gl_Position; vK = projectionMatrix * viewMatrix * vec4(uC, 1.); }`,
     fragmentShader: `uniform float uT, uO, uR, uPh, uObl, uBend; uniform vec3 uCol, uC; uniform vec4 uDis, uHit; uniform sampler2D uTex; varying vec3 vW; varying vec4 vS, vK;
-      void main() { if (vW.y < uPh + .01) discard; if (uDis.w > 0. && distance(vW, uDis.xyz) < uDis.w) discard;
+      void main() { if (vW.y < uPh + .01) discard;   /* (title worker, Colin's warp pick 1) the dissolve no longer cuts the gate disc: through a cut the room behind the wall showed */
         vec2 d = (vW.xy - uC.xy) / uR; float r = length(d), R0 = max(.001, min(1., uO * 1.08)), rr = r / R0; if (rr > 1.) discard; float a = atan(d.y, d.x);
         vec2 su = vS.xy / vS.w * .5 + .5, ku = vK.xy / vK.w * .5 + .5;
         float e = smoothstep(.62 - uBend * .25 * uObl, 1., rr), bk = .16 + uBend * uObl * .38; su = ku + (su - ku) * (1. - e * e * bk + sin(a * 7. + uT * 1.5) * e * e * .012);   /* (VOXEL) it bends harder side-on */   /* the LENS: space bends in toward the boundary */
@@ -1896,19 +1896,22 @@ function conArm(id) { const DD = CON_DEST.find(d => d.id === id);
 //   arena: the stadium is BUILT now (its group + colliders, far off at its own spot, compiled by arnBuild) -- the gate only has to switch it on.
 function conPrewarm(p) { const t0 = performance.now(); p.warm = { t0, q: [], ms: 0, done: false };
   if (p.D.id === 'story') { for (const o of scene.children) if (o === SL.group || o === staticGroup || /^street_/.test(o.name || '')) p.warm.q.push(o); }
-  else if (p.D.id === 'arena') p.warm.q.push('arena', 'arenaKids'); CON.warmQ = p.warm; }
+  else if (p.D.id === 'arena') p.warm.q.push('arena', 'arenaKids', 'ballWait'); CON.warmQ = p.warm; }
+/* (the stability worker's finding) compile the variant PLAY draws: through the look's half-float target (10_update wuPathCompile), not the canvas */
+function conPathCompile(o) { if (typeof wuPathCompile === 'function') return wuPathCompile(o, scene); return renderer.compile(o, camera, scene); }
 function conWarmTick() { const W = CON.warmQ; if (!W || W.done) return; const t0 = performance.now();
   while (W.q.length && performance.now() - t0 < 6) { const o = W.q.shift();
-    try { if (o === 'arena') { if (typeof arnBuild === 'function' && !ARN.built) arnBuild(); if (ARN.g) ARN.g.visible = false; }
+    try { if (o === 'arena') { if (typeof arnBuild === 'function' && !ARN.built) arnBuild(); if (ARN.g) ARN.g.visible = false; try { if (typeof ballModelTick === 'function' && ARN.ball) ballModelTick(); } catch (e) {} }   /* (the arrival freeze) his textured ball GLB: its load starts now, not on the first arena tick */
+      else if (o === 'ballWait') { if (typeof BALLM !== 'undefined' && BALLM.loading && performance.now() - W.t0 < 15000) { W.q.unshift('ballWait'); break; } if (typeof BALLM !== 'undefined' && BALLM.g) W.q.unshift({ envO: BALLM.g }); }
       else if (o === 'arenaKids') { if (!CONDR.on || !ARN.g) continue; const L = [], T = new Set(); for (const q of ARN.g.children) L.push(q); for (const [q] of CON.hidVis || []) if (!CON.skySet || !CON.skySet.has(q)) L.push(q);   /* (WARP DE-RES, Colin's arrival freeze) the stadium's pieces + the arena's sky layers: one compile each, a frame budget at a time; then their textures */
         for (const q of L) q.traverse(m => { const M = m.material; for (const mm of Array.isArray(M) ? M : M ? [M] : []) for (const k of ['map', 'emissiveMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'alphaMap', 'aoMap']) if (mm[k] && mm[k].isTexture) T.add(mm[k]); });
         for (const q of scene.children) if (q !== CON.g && q !== ARN.g && q.visible && !L.includes(q) && !q.isLight) L.push(q);   /* + everything else that stays (her model, the effects): their programs change with the arena's environment */
         W.q.unshift(...L.map(q => ({ envO: q })), ...[...T].map(t => ({ tex: t }))); }
       else if (o.envO) { const q = o.envO, v = q.visible, e0 = scene.environment, b0 = scene.background, gv = CON.g.visible, av = ARN.g ? ARN.g.visible : false, hv = [];   /* compiled in the ARENA's state (its environment, its lights on, the hub's off): the keys it will draw with */
         q.visible = true; CON.g.visible = false; if (ARN.g) ARN.g.visible = true; for (const [h, hv0] of CON.hidVis || []) { hv.push([h, h.visible]); h.visible = hv0; } if (CON.env0) scene.environment = CON.env0; if (CON.bg0) scene.background = CON.bg0;
-        try { if (typeof kSweep === 'function') kSweep(q); if (typeof giSweep === 'function') giSweep(q); renderer.compile(q, camera, scene); } finally { q.visible = v; scene.environment = e0; scene.background = b0; CON.g.visible = gv; if (ARN.g) ARN.g.visible = av; for (const [h, x] of hv) h.visible = x; } }
+        try { if (typeof kSweep === 'function') kSweep(q); if (typeof giSweep === 'function') giSweep(q); conPathCompile(q); } finally { q.visible = v; scene.environment = e0; scene.background = b0; CON.g.visible = gv; if (ARN.g) ARN.g.visible = av; for (const [h, x] of hv) h.visible = x; } }
       else if (o.tex) { try { renderer.initTexture(o.tex); } catch (e) {} }
-      else { const v = o.visible; o.visible = true; try { if (typeof kSweep === 'function') kSweep(o); if (typeof giSweep === 'function') giSweep(o); renderer.compile(o, camera, scene); } finally { o.visible = v; } } } catch (e) { console.warn('construct prewarm', e); } }
+      else { const v = o.visible; o.visible = true; try { if (typeof kSweep === 'function') kSweep(o); if (typeof giSweep === 'function') giSweep(o); conPathCompile(o); } finally { o.visible = v; } } } catch (e) { console.warn('construct prewarm', e); } }
   W.ms += performance.now() - t0; if (!W.q.length) { W.done = true; W.total = performance.now() - W.t0; } }
 // ARRIVAL: where each destination puts her (and what it switches on)
 function conArrive(id) { const P = player;
@@ -2110,11 +2113,11 @@ function conBuild() { if (CON.built) return; CON.built = true; const c = CON.c, 
   CON.env = conEnvMake(conEnvSize(scene.environment));
   for (const o of [hall, tower, archM, ring, fl, CON.beamM, CON.gate, CON.dial, CON.cubes, CON.sigM].filter(Boolean)) { const g = o.geometry; CON.draws++; CON.tris += (g.index ? g.index.count : g.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1); }
   { const dm = (typeof conDematRender === 'function'); scene.onBeforeRender = function () { conLight.apply(this, arguments); if (dm) try { conDematRender(); } catch (e) {} }; }
-  try { renderer.compile(G, camera, scene); } catch (e) {}   /* every program now (the mirror's too): none mid-play */
-  try { conGhostWarm(); } catch (e) {} try { if (CONDR.on) { const M = conDeresMake(); M.visible = true; renderer.compile(M, camera, scene); M.visible = false; } } catch (e) {}   /* (WARP DE-RES) its program, warm */
+  try { conPathCompile(G); } catch (e) {}   /* every program now (the mirror's too): none mid-play */
+  try { conGhostWarm(); } catch (e) {} try { if (CONDR.on) { const M = conDeresMake(); M.visible = true; conPathCompile(M); M.visible = false; } } catch (e) {}   /* (WARP DE-RES) its program, warm */
   try { conDiveWarm(); } catch (e) {}
   try { conBgWarm(); } catch (e) {}
-  try { const X = [conWarpMake(), conDomeMake(), conGridMake(), conWaveGridMake()]; for (const o of X) o.visible = true; for (const o of X) renderer.compile(o, camera, scene); for (const o of X) o.visible = false; } catch (e) {}   /* + the way out's: the warp tunnel, the sky dome, the scan grid */
+  try { const X = [conWarpMake(), conDomeMake(), conGridMake(), conWaveGridMake()]; for (const o of X) o.visible = true; for (const o of X) conPathCompile(o); for (const o of X) o.visible = false; } catch (e) {}   /* + the way out's: the warp tunnel, the sky dome, the scan grid */
   if (!GF.mover) GF.mover = conMover; }
 function conRefl(mode) { CON.refl = mode; if (!CON.floor) return; const m = CON.floor.material, mir = mode === 'MIRROR';
   m.emissiveIntensity = mode === 'PAINTED' ? (CONPAL.dark ? .35 : .7) : 0; CONU.uPT.value = mode === 'PAINTED' ? 2.4 : mode === 'MIRROR' ? .7 : 0; m.transparent = mir; m.opacity = mir ? .84 : 1; m.needsUpdate = true; m.depthWrite = true; CON.mir.visible = mir; CON.floor.renderOrder = mir ? 3 : -1; }
@@ -2498,7 +2501,7 @@ function conDematRender() { if (CONDM.t < 0) return; const now = performance.now
    (default 3.4), and every piece is its normal self when it ends. Returns true if it started (false: OLD build-in, the hub is on, one already running).
    levelWaveWarm() compiles its programs (the ghost shaders + the lattice) -- call it under the play-load cover so nothing compiles in a burst later. */
 const LWI = { on: false, t: 0, dur: 3.4, warm: false };
-function levelWaveWarm() { if (LWI.warm) return true; LWI.warm = true; try { conGhostWarm(); const W = conWaveGridMake(); W.visible = true; renderer.compile(W, camera, scene); W.visible = false; } catch (e) { return false; } return true; }
+function levelWaveWarm() { if (LWI.warm) return true; LWI.warm = true; try { conGhostWarm(); const W = conWaveGridMake(); W.visible = true; conPathCompile(W); W.visible = false; } catch (e) { return false; } return true; }
 function levelWaveIn(o = {}) { if (!CONBW.on || LWI.on || (CON.on && CON.built)) return false; const dur = Math.max(1.5, Math.min(8, o.dur || CONBW.build));
   try { levelWaveWarm(); CONBU.staged = true; CONBU.v = CONBW.v * CONBW.build / dur; CONBW.buildFree = dur; conStStart(o.id || 'story');
     if (o.x !== undefined && CONBU.wgrid) { const W = CONBU.wgrid; W.position.x = Math.round(o.x / CONBW.cell) * CONBW.cell; W.position.z = Math.round(o.z / CONBW.cell) * CONBW.cell; W.material.uniforms.uC.value.set(o.x, o.z); if (o.y !== undefined) W.position.y = o.y; }   /* o.y: a floor that is not y 0 (the cube's top face) */
@@ -2590,7 +2593,7 @@ function conBgWarm() { const bg = scene.background && scene.background !== CON.b
   try { renderer.setRenderTarget(rt); renderer.render(sc, camera); } finally { renderer.setRenderTarget(prev); rt.dispose(); } }
 // pre-warm (with the hall): the ghost programs (plain + instanced) and the cell ghost
 function conGhostWarm() { const L = []; const gm = conGhostMat(), a = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), gm), b = new THREE.InstancedMesh(a.geometry, gm, 1), c = conGhostCells([{ x: 0, y: 0, z: 0, off: 0, tg: 0, tl: 1 }]); L.push(a, b, c);
-  for (const o of L) { o.position.copy(CON.c); if (o !== c) scene.add(o); } try { for (const o of L) renderer.compile(o, camera, scene); } catch (e) {} for (const o of L) scene.remove(o); }
+  for (const o of L) { o.position.copy(CON.c); if (o !== c) scene.add(o); } try { for (const o of L) conPathCompile(o); } catch (e) {} for (const o of L) scene.remove(o); }
 // THE SKY REVEAL (Colin on 1679: "the HDR background just POPPED in -- reveal it with a noise-dissolve emanating out from her"): a white dome round the camera
 // (the Construct's own white, drawn just after the sky layers and before the world, no depth) dissolves away in blocky noise cells, starting straight ahead of
 // her and spreading round, with a cyan edge, while the real sky + backdrops are already back behind it. One draw, only during the reveal.
@@ -2694,7 +2697,7 @@ function conDiveWarm() { const S = CONSD.shapes = new THREE.Group(), rng = conRn
     const a = i / 9 * Math.PI * 2 + rng(), r = 16 + rng() * 22; e.position.set(Math.sin(a) * r, 6 + rng() * 30, Math.cos(a) * r); e.scale.setScalar(2.5 + rng() * 5); e.userData.w = [(rng() - .5) * .3, (rng() - .5) * .3, rng() * .4 + .1]; S.add(e); }
   CONSD.mat = mat; geos.forEach(g => g.dispose()); S.visible = false; S.frustumCulled = false; scene.add(S);
   const p0 = CON.pads[0]; CONSD.pad = new THREE.Mesh(p0.plate.geometry, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, toneMapped: false })); CONSD.pad.visible = false; CONSD.pad.frustumCulled = false; scene.add(CONSD.pad);
-  conPortalRing(); for (const o of [S, CONSD.pad, CONSD.ring2]) { o.visible = true; o.position.copy(CON.c); try { renderer.compile(o, camera, scene); } catch (e) {} o.visible = false; } }
+  conPortalRing(); for (const o of [S, CONSD.pad, CONSD.ring2]) { o.visible = true; o.position.copy(CON.c); try { conPathCompile(o); } catch (e) {} o.visible = false; } }
 function conLiftStart(p) { if (CONSD.ph || CON.st !== 'hall') return; const P = player; CONSD.ph = 'rise'; CONSD.t = 0; CONSD.p = p; CONSD.bg0 = CON.bg.clone(); CON.st = 'rise';
   const L = CONSD.pad; L.position.set(p.x, .11, p.z); L.rotation.copy(p.plate.rotation); L.visible = true; p.plate.visible = false; CONSD.sh0 = new THREE.Vector3(p.x, 0, p.z); CONSD.shapes.position.copy(CONSD.sh0); CONSD.shapes.visible = true;
   CONU.uDis.value.set(p.x, 0, p.z, .01); CON.beamM.visible = false; CONSD.log = []; CONSD.peak = { calls: 0, tris: 0, progs: 0 };
