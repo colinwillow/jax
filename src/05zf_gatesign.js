@@ -9,12 +9,13 @@
 //   * a faint NEON BUZZ near it (synth: 120 Hz + harmonics, low-passed, by distance).
 // Day + night: the art's own board is lit by the hall's level, the tubes by themselves. Cost: 3 draws (art, board + brackets + cables, spill), +2 programs.
 // Perf HUB: JUMP GATE SIGN ON / OFF (jax.gateSign, live).
-const GSIGN = { on: (() => { try { return localStorage.getItem('jax.gateSign') !== 'OFF'; } catch (e) { return true; } })(), g: null, W: 11, U: { uT: { value: 0 }, uArm: { value: 0 }, uA: { value: 1 }, uDay: { value: 0 }, uMap: { value: null } },
+const GSIGN = { on: (() => { try { return localStorage.getItem('jax.gateSign') !== 'OFF'; } catch (e) { return true; } })(), g: null, W: 9.6, U: { uT: { value: 0 }, uArm: { value: 0 }, uA: { value: 1 }, uDay: { value: 0 }, uMap: { value: null } },
   aOff: 0, aNext: 4, hum: null, built: false };
 function jgsBuild() { const c = CON.c, s = CON.s, G = new THREE.Group(); G.name = 'jump gate sign'; GSIGN.g = G;
-  const gz = c.z - CONGATE.r * s, top = CONGATE.cy + CONGATE.ro + .35, W = GSIGN.W, H = W / 2, cy = top + H * .5 + .4;
-  /* the pivot: above the ring's top, a metre toward the hub, tipped down ~11 deg */
-  const P = new THREE.Group(); P.position.set(c.x, cy, gz + 1.0); P.rotation.x = .19; G.add(P);
+  const gz = c.z - CONGATE.r * s, W = GSIGN.W, H = W / 2, cy = CONGATE.cy + CONGATE.ri + .35 + H * .5;
+  /* (Colin on 1933: "drawn so high and obstructed by everything else") ON THE GATE'S FACE: its bottom edge just over the portal hole's top, 2.4 m in front of the
+     ring (clear of it), so it sits UNDER the mega dest screen's line from the courtyard + the stage; tipped down ~7 deg */
+  const P = new THREE.Group(); P.position.set(c.x, cy, gz + 2.4); P.rotation.x = .12; G.add(P);
   const tex = new THREE.TextureLoader().load('./images/ui/signs/jump_gate.webp?v=' + BUILD); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; GSIGN.U.uMap.value = tex;
   const art = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.ShaderMaterial({ uniforms: GSIGN.U, transparent: false, alphaTest: .5, side: THREE.FrontSide, toneMapped: false, fog: false,
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
