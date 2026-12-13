@@ -1895,8 +1895,20 @@ function conArm(id) { const DD = CON_DEST.find(d => d.id === id);
 //   story: the city's own resident pieces (the hub slice, the statics, the streets: hidden in the Construct) get their look / GI patches + compile, hidden;
 //   arena: the stadium is BUILT now (its group + colliders, far off at its own spot, compiled by arnBuild) -- the gate only has to switch it on.
 function conPrewarm(p) { const t0 = performance.now(); p.warm = { t0, q: [], ms: 0, done: false };
-  if (p.D.id === 'story') { for (const o of scene.children) if (o === SL.group || o === staticGroup || /^street_/.test(o.name || '')) p.warm.q.push(o); }
+  if (p.D.id === 'story') { const L = []; for (const o of scene.children) if (o === SL.group || o === staticGroup || /^street_/.test(o.name || '')) L.push(o); p.warm.q.push(...L); if (CONDR.on) for (const o of L) conDrawWarmQ(o, p.warm.q); }   /* + their buffers uploaded (draw-time warm) */
   else if (p.D.id === 'arena') p.warm.q.push('arena', 'arenaKids', 'ballWait'); CON.warmQ = p.warm; }
+/* (the arrival freeze, step 2) DRAW-TIME WARM: compile doesn't upload geometry -- the destination's first draws uploaded ~20 buffers at once. Each mesh is
+   drawn once (a frame budget at a time, while she is still in the hub / the tunnel) into a 4 px target with ONE override material (one program: no new
+   variants), lifted into a temp scene for the draw and put straight back (same parent, same transform). Only its buffers matter. */
+const CONDW = { sc: null, rt: null, cam: null, n: 0 };
+function conDrawWarmQ(root, Q) { const L = []; root.traverse(m => { if (m.isMesh && m.geometry && m.geometry.attributes.position && !m.isSkinnedMesh) L.push(m); }); for (let i = 0; i < L.length; i += 6) Q.push({ drawO: L.slice(i, i + 6) }); }
+function conDrawWarm(L) { const W = CONDW; if (!W.sc) { W.sc = new THREE.Scene(); W.sc.overrideMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff }); W.rt = new THREE.WebGLRenderTarget(4, 4); W.cam = new THREE.PerspectiveCamera(60, 1, .1, 10); }
+  const back = [], rt0 = renderer.getRenderTarget(), xr = renderer.xr.enabled, sa = renderer.shadowMap.autoUpdate; renderer.xr.enabled = false; renderer.shadowMap.autoUpdate = false;
+  try { for (const m of L) { if (!m.parent) continue; back.push([m, m.parent, m.parent.children.indexOf(m), m.visible, m.frustumCulled]); W.sc.add(m); m.visible = true; m.frustumCulled = false; }
+    renderer.setRenderTarget(W.rt); renderer.render(W.sc, W.cam); W.n += back.length; }
+  catch (e) { console.warn('draw warm', e); }
+  finally { renderer.setRenderTarget(rt0); renderer.xr.enabled = xr; renderer.shadowMap.autoUpdate = sa;
+    for (let i = back.length - 1; i >= 0; i--) { const [m, par, idx, v, fc] = back[i]; par.children.splice(Math.min(idx, par.children.length), 0, m); W.sc.children.splice(W.sc.children.indexOf(m), 1); m.parent = par; m.visible = v; m.frustumCulled = fc; } } }
 /* (the stability worker's finding) compile the variant PLAY draws: through the look's half-float target (10_update wuPathCompile), not the canvas */
 function conPathCompile(o) { if (typeof wuPathCompile === 'function') return wuPathCompile(o, scene); return renderer.compile(o, camera, scene); }
 function conWarmTick() { const W = CON.warmQ; if (!W || W.done) return; const t0 = performance.now();
@@ -1906,11 +1918,12 @@ function conWarmTick() { const W = CON.warmQ; if (!W || W.done) return; const t0
       else if (o === 'arenaKids') { if (!CONDR.on || !ARN.g) continue; const L = [], T = new Set(); for (const q of ARN.g.children) L.push(q); for (const [q] of CON.hidVis || []) if (!CON.skySet || !CON.skySet.has(q)) L.push(q);   /* (WARP DE-RES, Colin's arrival freeze) the stadium's pieces + the arena's sky layers: one compile each, a frame budget at a time; then their textures */
         for (const q of L) q.traverse(m => { const M = m.material; for (const mm of Array.isArray(M) ? M : M ? [M] : []) for (const k of ['map', 'emissiveMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'alphaMap', 'aoMap']) if (mm[k] && mm[k].isTexture) T.add(mm[k]); });
         for (const q of scene.children) if (q !== CON.g && q !== ARN.g && q.visible && !L.includes(q) && !q.isLight) L.push(q);   /* + everything else that stays (her model, the effects): their programs change with the arena's environment */
-        W.q.unshift(...L.map(q => ({ envO: q })), ...[...T].map(t => ({ tex: t }))); }
+        const DQ = []; for (const q of L) conDrawWarmQ(q, DQ); W.q.unshift(...L.map(q => ({ envO: q })), ...[...T].map(t => ({ tex: t })), ...DQ); }
       else if (o.envO) { const q = o.envO, v = q.visible, e0 = scene.environment, b0 = scene.background, gv = CON.g.visible, av = ARN.g ? ARN.g.visible : false, hv = [];   /* compiled in the ARENA's state (its environment, its lights on, the hub's off): the keys it will draw with */
         q.visible = true; CON.g.visible = false; if (ARN.g) ARN.g.visible = true; for (const [h, hv0] of CON.hidVis || []) { hv.push([h, h.visible]); h.visible = hv0; } if (CON.env0) scene.environment = CON.env0; if (CON.bg0) scene.background = CON.bg0;
         try { if (typeof kSweep === 'function') kSweep(q); if (typeof giSweep === 'function') giSweep(q); conPathCompile(q); } finally { q.visible = v; scene.environment = e0; scene.background = b0; CON.g.visible = gv; if (ARN.g) ARN.g.visible = av; for (const [h, x] of hv) h.visible = x; } }
       else if (o.tex) { try { renderer.initTexture(o.tex); } catch (e) {} }
+      else if (o.drawO) conDrawWarm(o.drawO);
       else { const v = o.visible; o.visible = true; try { if (typeof kSweep === 'function') kSweep(o); if (typeof giSweep === 'function') giSweep(o); conPathCompile(o); } finally { o.visible = v; } } } catch (e) { console.warn('construct prewarm', e); } }
   W.ms += performance.now() - t0; if (!W.q.length) { W.done = true; W.total = performance.now() - W.t0; } }
 // ARRIVAL: where each destination puts her (and what it switches on)
