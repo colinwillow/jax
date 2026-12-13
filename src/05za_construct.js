@@ -828,36 +828,38 @@ function conTsPosterTex() { const W = 1024, H = 512, cv = document.createElement
   tile(6, () => { bg('#1a1424', '#0b0810'); g.font = '900 34px Arial Black, sans-serif'; g.fillStyle = C; g.fillText('シアナイド', 22, 70); g.fillStyle = P; g.fillText('サイバー', 40, 120); g.fillStyle = Y; g.fillRect(20, 140, 216, 14); word('DANGER', Y, 50, 220, .06); });
   tile(7, () => { bg('#120c18', '#05030a'); for (let k = 0; k < 9; k++) { g.strokeStyle = [P, C, Y][k % 3]; g.lineWidth = 5 + R() * 7; g.beginPath(); g.moveTo(R() * 256, R() * 256); g.bezierCurveTo(R() * 256, R() * 256, R() * 256, R() * 256, R() * 256, R() * 256); g.stroke(); } word('TAG', Wt, 80, 160, -.2, P); });
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
-function conTsDress(G, Lf) { const c = CON.c, D = CONTSD, z0 = c.z + 11.9, X = 13.2, F = { x: c.x, z: z0, ry: 0 }, rng = conRng(91), PL = [];
+function conTsDress(G, Lf) { CONTS._t0 = CON.boxes.length; const tag = p => { for (let i = CONTS._t0; i < CON.boxes.length; i++) CON.boxes[i].part = p; CONTS._t0 = CON.boxes.length; }, c = CON.c, D = CONTSD, z0 = c.z + 11.9, X = 13.2, F = { x: c.x, z: z0, ry: 0 }, rng = conRng(91), PL = [];
   const poster = (x, y, z, ry, w, h, i) => { const g = new THREE.PlaneGeometry(w, h), uv = g.attributes.uv, u0 = (i % 4) * .25, v0 = 1 - (Math.floor(i / 4) + 1) * .5; for (let k = 0; k < uv.count; k++) uv.setXY(k, u0 + .004 + uv.getX(k) * .242, v0 + .008 + uv.getY(k) * .484); g.rotateY(ry); g.translate(x, y, z); const nn = g.attributes.position.count; g.setAttribute('aB', new THREE.BufferAttribute(new Float32Array(nn).fill(y - h / 2), 1)); g.setAttribute('aT', new THREE.BufferAttribute(new Float32Array(nn).fill(y + h / 2), 1)); PL.push(g); };
   // the FACADE (the pads' side): poles, rails, walkways, braces, sheets, posters, lights, cables
   const lv = [0, 2.8, 5.6, 8.4, 11.2];
-  for (let x = -X; x <= X + .01; x += 2.64) conBlk(Lf.frame, F, .14, 11.3, .14, x, 5.65, 0, D.metal, { ch: .02 });
-  for (const y of lv.slice(1)) { conBlk(Lf.frame, F, 2 * X + .3, .1, .1, 0, y, .05, D.metal2, { ch: .015 }); conBlk(Lf.walkF, F, 2 * X + .3, .07, .7, 0, y - .1, .42, D.ply, { ch: .01 }); conBlk(Lf.walkF, F, 2 * X + .3, .14, .03, 0, y - .2, .78, D.haz, { ch: .005 }); }   /* rail + plank walkway + its hazard kick-board */
+  for (let x = -X; x <= X + .01; x += 2.64) conBlk(Lf.frame, F, .14, 11.3, .14, x, 5.65, 0, D.metal, { ch: .02, solid: 1 });
+  for (const y of lv.slice(1)) { conBlk(Lf.frame, F, 2 * X + .3, .1, .1, 0, y, .05, D.metal2, { ch: .015 }); conBlk(Lf.walkF, F, 2 * X + .3, .07, .7, 0, y - .1, .42, D.ply, { ch: .01, solid: 1 }); tag('walk'); conBlk(Lf.walkF, F, 2 * X + .3, .14, .03, 0, y - .2, .78, D.haz, { ch: .005 }); }   /* rail + plank walkway + its hazard kick-board */
   for (let b = 0; b < 10; b++) for (let l = 0; l < 4; l++) { const x = -X + 1.32 + b * 2.64, y = lv[l] + 1.4, r = rng();
-    if (r < .38) { conBlk(Lf.frame, F, 2.46, 2.6, .05, x, y, -.16, r < .19 ? D.sheet : D.metal2, { ch: .01 }); for (let k = -2; k <= 2; k++) conBlk(Lf.frame, F, .03, 2.5, .07, x + k * .5, y, -.12, D.metal, { ch: .005 }); if (rng() < .7) poster(x + (rng() - .5) * .6, y + (rng() - .5) * .3, z0 - .1, 0, 1.6 + rng() * .5, 1.6 + rng() * .5, Math.floor(rng() * 8)); }   /* a corrugated SHEET + a poster */
+    if (r < .38) { conBlk(Lf.frame, F, 2.46, 2.6, .05, x, y, -.16, r < .19 ? D.sheet : D.metal2, { ch: .01, solid: 1 }); for (let k = -2; k <= 2; k++) conBlk(Lf.frame, F, .03, 2.5, .07, x + k * .5, y, -.12, D.metal, { ch: .005 }); if (rng() < .7) poster(x + (rng() - .5) * .6, y + (rng() - .5) * .3, z0 - .1, 0, 1.6 + rng() * .5, 1.6 + rng() * .5, Math.floor(rng() * 8)); }   /* a corrugated SHEET + a poster */
     else if (r < .62) conBlk(Lf.frame, F, 3.7, .08, .08, x, y, .02, D.metal2, { ch: .01, rz: (b + l) % 2 ? .82 : -.82 });   /* a cross BRACE */ }
   for (let x = -X; x < X; x += .9) conGlow(Lf.frame, F, .14, .14, .14, x + .45, 11.05, .3, (Math.round(x / .9) % 2) ? D.pink : D.cyan, 1.4);   /* string LIGHTS along the top */
   for (const x of [-9.2, -3.9, 3.9, 9.2]) { conGlow(Lf.frame, F, .5, .12, .12, x, 5.45, .78, D.cyan, 1.6); conGlow(Lf.frame, F, .5, .12, .12, x, 8.25, .78, D.pink, 1.6); }   /* work lamps on the walkways */
   for (let sp = 0; sp < 6; sp++) { const xa = -X + 2.64 + sp * 4.4, xb = xa + 3.4, ya = 10.6 - (sp % 2) * 2.8, sag = 1.2 + rng(), N = 7; let px = xa, py = ya;   /* hanging CABLES (a catenary of short pieces) */
     for (let i = 1; i <= N; i++) { const u = i / N, x = xa + (xb - xa) * u, y = ya - sag * 4 * u * (1 - u), dx = x - px, dy = y - py, L = Math.hypot(dx, dy); conBlk(Lf.cab, F, L + .04, .07, .07, (x + px) / 2, (y + py) / 2, .9, sp % 3 ? 0x1c1a22 : D.pink, { ch: .01, rz: Math.atan2(dy, dx) }); px = x; py = y; } }
-  CON.boxes.push({ x: c.x, z: z0 + .35, c: 1, s: 0, hx: X + .2, hz: .55, y0: 0, y1: 11.4 });
+  tag('frame');   /* (1862) per piece: poles + sheets solid, the open bays walk-through (was one box over the whole facade) */
   // (STEP 2) she stands on the deck (its top at CONTS.liftY) + walks off on the GATE side: a solid deck + two steps down (they ride the lift)
-  CON.boxes.push({ x: c.x, z: c.z, c: 1, s: 0, hx: 1.3, hz: 1.3, y0: 0, y1: CONTS.liftY });
+  CON.boxes.push({ x: c.x, z: c.z, c: 1, s: 0, hx: 1.3, hz: 1.3, y0: 0, y1: CONTS.liftY }); tag('deck');
   for (const [dz, h] of [[-1.62, .42], [-2.08, .21]]) { conBlk(Lf.steps, { x: c.x, z: c.z + dz, ry: 0 }, 1.9, h, .46, 0, h / 2, 0, CONTSD.metal2, { ch: .03, solid: 1 }); conBlk(Lf.steps, { x: c.x, z: c.z + dz, ry: 0 }, 1.92, .03, .1, 0, h + .005, -.18, CONTSD.haz, { ch: .005 }); }
+  tag('steps');
   // CRATES at the facade's two ends (the walk past the middle pad stays open), hazard-taped, a few glowing
   for (const sd of [-1, 1]) for (let k = 0; k < 7; k++) { const sz = .9 + rng() * .5, x = sd * (12.0 + rng() * 1.3), z = 1.1 + rng() * 1.2,   /* (1858) out past the CHARACTER pad */ st = rng() < .5 ? 1 : 0, Fc = { x: c.x, z: z0, ry: (rng() - .5) * .4 };
     conBlk(Lf.crate, Fc, sz, sz, sz, x, sz / 2, z, D.crate, { ch: .05, solid: 1 }); conBlk(Lf.crate, Fc, sz * 1.01, .1, sz * 1.01, x, sz * .7, z, D.haz, { ch: .01 }); if (st) conBlk(Lf.crate, Fc, sz * .8, sz * .8, sz * .8, x + (rng() - .5) * .2, sz + sz * .4, z, D.crate, { ch: .04 });
     if (k % 3 === 0) conGlow(Lf.crate, Fc, sz * .6, .06, .03, x, sz * .45, z + sz / 2 + .02, sd < 0 ? D.pink : D.cyan, 1.5); }
+  tag('crate');
   // the side TOWERS: scaffold down both sides of the set (its black slab), sheets + posters facing out, lamps
   for (const sd of [-1, 1]) { const xs = c.x + sd * (X + .6), Fs = { x: xs, z: c.z, ry: sd * Math.PI / 2 };   /* local +z faces out */
-    for (let z = -7.8; z <= 11.3; z += 2.7) conBlk(Lf.frame, Fs, .14, 9.6, .14, z * -sd, 4.8, 0, D.metal, { ch: .02 });
-    for (const y of [2.8, 5.6, 8.4]) { conBlk(Lf.frame, Fs, 19.4, .1, .1, 1.75 * -sd, y, .05, D.metal2, { ch: .015 }); conBlk((sd < 0 ? Lf.walkL : Lf.walkR), Fs, 19.4, .07, .6, 1.75 * -sd, y - .1, .38, D.ply, { ch: .01 }); }
+    for (let z = -7.8; z <= 11.3; z += 2.7) conBlk(Lf.frame, Fs, .14, 9.6, .14, z * -sd, 4.8, 0, D.metal, { ch: .02, solid: 1 });
+    for (const y of [2.8, 5.6, 8.4]) { conBlk(Lf.frame, Fs, 19.4, .1, .1, 1.75 * -sd, y, .05, D.metal2, { ch: .015 }); conBlk((sd < 0 ? Lf.walkL : Lf.walkR), Fs, 19.4, .07, .6, 1.75 * -sd, y - .1, .38, D.ply, { ch: .01, solid: 1 }); tag('walk'); }
     for (let b = 0; b < 7; b++) for (let l = 0; l < 3; l++) { const zz = (-6.45 + b * 2.7) * -sd, y = 1.4 + l * 2.8, r = rng();
-      if (r < .45) { conBlk(Lf.frame, Fs, 2.5, 2.6, .05, zz, y, -.16, r < .22 ? D.sheet : D.metal2, { ch: .01 }); if (rng() < .75) { const w = 1.5 + rng() * .5, wx = xs + sd * (-.1 + .02), wz = c.z + (-6.45 + b * 2.7); poster(wx + sd * .04, y, wz, sd * Math.PI / 2, w, w, Math.floor(rng() * 8)); } }
+      if (r < .45) { conBlk(Lf.frame, Fs, 2.5, 2.6, .05, zz, y, -.16, r < .22 ? D.sheet : D.metal2, { ch: .01, solid: 1 }); if (rng() < .75) { const w = 1.5 + rng() * .5, wx = xs + sd * (-.1 + .02), wz = c.z + (-6.45 + b * 2.7); poster(wx + sd * .04, y, wz, sd * Math.PI / 2, w, w, Math.floor(rng() * 8)); } }
       else if (r < .7) conBlk(Lf.frame, Fs, 3.7, .08, .08, zz, y, .02, D.metal2, { ch: .01, rz: (b + l) % 2 ? .82 : -.82 }); }
     for (const z of [-4, 3, 9]) conGlow(Lf.frame, Fs, .5, .12, .12, z * -sd, 8.25, .7, sd < 0 ? D.pink : D.cyan, 1.6);
-    CON.boxes.push({ x: xs, z: c.z + 1.75, c: 1, s: 0, hx: .55, hz: 9.8, y0: 0, y1: 9.7 }); }
+    tag('frame'); }
   const pg = mergeGeometries(PL); PL.forEach(q => q.dispose()); const pm = new THREE.Mesh(pg, new THREE.MeshBasicMaterial({ map: conTsPosterTex(), side: THREE.DoubleSide, toneMapped: false }));
   pm.material.color.setScalar(.85); pm.material.onBeforeCompile = sh => { sh.uniforms.uRoll = CONTS.uRoll; sh.vertexShader = 'attribute float aB; attribute float aT; uniform float uRoll;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed.y = max(transformed.y, aB + (aT - aB) * uRoll);'); }; pm.frustumCulled = true;   /* (SET FOLD) the posters ROLL UP */ G.add(pm); CONTS.posters = pm; }
 // the round LIFT under the deck: a steel ring in the floor, a hazard band, 8 lamps, 4 piston heads (the lift that will later carry the set up + down)
@@ -900,7 +902,7 @@ function conFoldApply(dt) { const T = CONTS, F = CONFO, dir = T.want ? 1 : -1, S
   if (Pt.frame) Pt.frame.scale.y = sc(P.frame); if (Pt.steps) Pt.steps.scale.y = sc(P.steps); if (Pt.crate) Pt.crate.position.y = -1.8 * P.crate;
   if (R) { R.position.y = T.rootY - T.sink * P.chamber; R.scale.setScalar(1 - .88 * P.chamber); }
   const H = T.hatch; if (H) { H.visible = P.hatch > .01; if (H.visible && Math.abs((H.userData.p ?? -1) - P.hatch) > .005) { H.userData.p = P.hatch; H.geometry.dispose(); H.geometry = new THREE.RingGeometry(Math.max(.001, 3.0 * (1 - P.hatch)), 3.02, 8, 1); } }   /* the IRIS closing over the well */
-  for (const C of T.cols || []) { const b = C.b, tall = C.y1 > 5, deck = !tall && b.hx > 1.2 && b.hx < 1.4, step = !tall && b.hz < .3; if (tall) b.y1 = C.y0 + (C.y1 - C.y0) * sc(P.frame); else if (deck) b.y1 = P.chamber > .05 ? -20 : C.y1; else if (step) b.y1 = C.y0 + (C.y1 - C.y0) * sc(P.steps); else { b.y0 = C.y0 - 1.8 * P.crate; b.y1 = C.y1 - 1.8 * P.crate; } }
+  for (const C of T.cols || []) { const b = C.b, pt = b.part; if (pt === 'frame') { const q = sc(P.frame); b.y0 = C.y0 * q; b.y1 = C.y1 * q; } else if (pt === 'walk') { b.y1 = P.walk > .1 ? -20 : C.y1; } else if (pt === 'deck') b.y1 = P.chamber > .05 ? -20 : C.y1; else if (pt === 'steps') b.y1 = C.y0 + (C.y1 - C.y0) * sc(P.steps); else { b.y0 = C.y0 - 1.8 * P.crate; b.y1 = C.y1 - 1.8 * P.crate; } }   /* each collider follows ITS part */
   T.mov.visible = T.k < 1; }
 function conTsLamps(G) { const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, .75, .1), toneMapped: false }), L = [];
   for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2, g = new THREE.BoxGeometry(.5, .22, .22); g.translate(0, 0, 3.75); g.rotateY(a); L.push(g); }

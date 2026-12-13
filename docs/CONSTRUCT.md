@@ -239,3 +239,10 @@ a hold-to-turn interaction on the right stick (angle accumulated, a ratchet clic
   - RISE, its own order: hatch opens -> chamber rises + unfolds -> steps, crates -> poles extend -> walkways drop open -> cables pay out -> posters unroll -> beam + cards on.
 - Colliders follow their parts; the deck is only solid while the chamber is up. SIMPLE = 1849's one-piece slide.
 - Strip: tools/evidence/construct_set_fold_strip_phone.jpg (sink at k 0 / .15 / .35 / .55 / .8 / 1).
+
+## Set colliders per piece (Colin: "parts of the set are archways you should walk THROUGH")
+- The hub dressing's colliders now come from the real pieces: every scaffold POLE and every corrugated SHEET is solid, the plank WALKWAYS are walkable decks, and the OPEN bays walk through. (Before: one box over the whole 26 m facade and one per side tower, which blocked every bay.) Crates, steps and the deck as before.
+- Each collider is tagged with its part and follows it through the fold (frame telescopes, walkways off while folded, crates drop, steps shrink, the deck only while the chamber is up).
+- Measured headless: walking at the facade, bays 0/4/5/7 passed through (to z +8), bays 2/9 stopped at their ground-level sheets.
+- The title CHAMBER itself still has no colliders apart from its deck (you pass through its geometry). Specific spots to follow from Colin's screenshots.
+- Frame: tools/evidence/construct_set_bay_walkthrough_phone.jpg (through an open bay).
