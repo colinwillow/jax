@@ -929,11 +929,17 @@ const wbtn = document.getElementById('wswap');
 // RB HOLD (his: "she doesn't play the grenade throw animation. You also can't press and hold -- he should be able to press and hold the button"):
 // RB down = her weapon goes away, the throw clip winds up and HOLDS, the arc shows to the crosshair's point; RB up = the throw plays through
 // and the grenade leaves at its release frame. A tap is the same, just quick. QN.thr = this throw (from any weapon) is still playing.
-const QN = { held: false, thr: false };
+const QN = { held: false, thr: false }; setTimeout(() => { if (window.JAX) window.JAX.QN = QN; }, 0);
 const nadeQuick = () => QN.held || (QN.thr && player.throwT < THROW.end);
-function qnTarget(out) { const P = player; if (!TPS.tgt) return null; out.copy(TPS.tgt); const dx = out.x - P.pos.x, dz = out.z - P.pos.z, d = Math.hypot(dx, dz);
-  const mx = typeof gb !== 'undefined' && gb && gb.sling && typeof SLSHOT !== 'undefined' ? SLSHOT.max + 1 : 24; /* (12d) the sling reaches further */ if (d > mx) { out.x = P.pos.x + dx / d * mx; out.z = P.pos.z + dz / d * mx; out.y = groundUnder(out.x, out.z, 50); } return out; }
-function quickNade() { return gravLocalDo(quickNade0); } // (build 238) off the flat world: aimed in her frame (TPS.tgt + nadePend are in it)
+function qnTarget(out) { const P = player; if (!TPS.tgt) return null; if (GF.local && typeof gfL === 'function') gfL(TPS.tgt, out); else out.copy(TPS.tgt); /* (cube) TPS.tgt is a WORLD point (the camera's ray); quickNade runs in her face's frame */ const dx = out.x - P.pos.x, dz = out.z - P.pos.z, d = Math.hypot(dx, dz);
+  const mx = typeof gb !== 'undefined' && gb && gb.sling && typeof SLSHOT !== 'undefined' ? SLSHOT.max + 1 : 24; /* (12d) the sling reaches further */ if (d > mx) { out.x = P.pos.x + dx / d * mx; out.z = P.pos.z + dz / d * mx; out.y = GF.local ? Math.min(out.y, P.pos.y) : groundUnder(out.x, out.z, 50); } QN.dbg = { w: TPS.tgt.toArray().map(v => +v.toFixed(2)), l: out.toArray().map(v => +v.toFixed(2)), p: P.pos.toArray().map(v => +v.toFixed(2)), loc: !!GF.local }; return out; } /* (cube) clamped: kept on her face's plane, never 'the ground' of the flat world */
+function quickNade() { return gravLocalDo(quickNade0); }
+/* (his, the CUBE ZONE: 'trying to throw a grenade just doesn't; it just puts the grenade on the ground') tpsTarget works in HER frame (GF.local: its ray, the floor test,
+   the cube's solids) -- the update runs it there. The bomb button's TAP (touch: no crosshair running) called it from outside, in the WORLD frame: off the flat world the
+   floor test is the city's street (y 0), so the crosshair's point came out 300 m under the cube (and quickNade read it as a point in her frame: the throw went up off
+   the top face, down off a side). Now (09 tpsTarget) off the flat world in the world frame its ray stops on the cube's solid, never the city's street, and qnTarget maps
+   the world point into her frame (gfL) before the lob is solved there. */
+function tpsTargetHere() { return tpsTarget(); } // (build 238) off the flat world: aimed in her frame (TPS.tgt + nadePend are in it)
 function quickNade0() { // RB: a grenade thrown straight at the crosshair's point (max 24 m), whatever she holds
   const P = player; if (nadeCd > 0 || P.rollT > 0 || !TPS.tgt) return; const t = qnTarget(new THREE.Vector3()), dx = t.x - P.pos.x, dz = t.z - P.pos.z;
   P.yaw = Math.atan2(dx, dz); P.throwYaw = P.yaw; P.throwT = 0; P.nadePend = t; QN.thr = true; nadeCd = .55; sfxWhoosh(); }
@@ -1026,7 +1032,7 @@ function gbEnd(e) { if (!gb || e.pointerId !== gb.id) return; e.preventDefault()
   if (G.air) { airNadeRelease(); return; } /* (build 677) the aimed air drop */
   if (G.stick && G.sling && typeof slingRelease === 'function' && slingRelease(G)) return; /* (12d) the slingshot: straight from the pouch */
   if (G.stick) { gbTarget(G); airArcRelease(); if (G.sling) { sfxSet('whoosh', .55, 1.25, 1.4); sfxClink(); haptic(25); BSLING.notch = 0; } quickNade(); return; } // the aimed throw down the camera at the stick's distance (release: the arm whips through from the wind-up)
-  if (!player.grounded && GF.kind === 'flat') gbDrop(); else { if (!TPS.on) tpsTarget(); quickNade(); } } // a TAP: the quick throw / the air drop
+  if (!player.grounded && GF.kind === 'flat') gbDrop(); else { if (!TPS.on) tpsTargetHere(); quickNade(); } } // a TAP: the quick throw / the air drop
 bombBtn.addEventListener('pointerup', gbEnd); bombBtn.addEventListener('pointercancel', gbEnd);
 // (build 417, his: "you can still turn the camera LEFT and RIGHT, but FORWARD / BACKWARD -- the DISTANCE of the arc -- is mapped to a LIMITED range ...
 // instead of reducing sensitivity you just have a range"): the stick's SIDEWAYS = the camera turn (the right stick's own turn curve + rate; she strafes
@@ -1036,11 +1042,17 @@ const GREN = { min: 4, max: 16, damp: .08, turnDead: .15, d: 10 };
 try { const g = JSON.parse(localStorage.getItem('jax.gren') || '{}'); if (g.min > 0) GREN.min = g.min; if (g.max > 0) GREN.max = g.max; } catch (e) {}
 function gbTarget(G, dt = 0) { if (G.sling) { /* (12d) a sling pull stays a sling (she may leave the ground mid-pull) */ const P = player, l = Math.hypot(G.kx, G.ky), k = ssEase(ssPull(G.kx, G.ky)), want = GREN.min + k * (SLSHOT.max - GREN.min);
     GREN.d = dt > 0 ? GREN.d + (want - GREN.d) * (1 - Math.exp(-dt / GREN.damp)) : want; const ang = l > 4 ? Math.atan2(-G.kx, G.ky) : 0, a = camYaw - ang; /* pulled back-right -> thrown ahead-left */
-    const x = P.pos.x + Math.sin(a) * GREN.d, z = P.pos.z + Math.cos(a) * GREN.d, T = TPS.tgt || (TPS.tgt = new THREE.Vector3()); T.set(x, groundUnder(x, z, P.pos.y + 6), z); return T; }
+    const T = TPS.tgt || (TPS.tgt = new THREE.Vector3()); if (GF.kind !== 'flat') return gbOnFace(T, a, GREN.d); const x = P.pos.x + Math.sin(a) * GREN.d, z = P.pos.z + Math.cos(a) * GREN.d; T.set(x, groundUnder(x, z, P.pos.y + 6), z); return T; }
   const P = player, v = clamp(-G.ky / GBTN.R, -1, 1), air = airArcOn(), mid = (GREN.min + GREN.max) / 2, want = air ? (v >= 0 ? mid + v * (GREN.max - mid) : mid * (1 + v)) : GREN.min + (v + 1) / 2 * (GREN.max - GREN.min); /* (09c ARC+DOWN) in the air: neutral = mid, up = out, full DOWN = 0 (straight down) */
   GREN.d = dt > 0 ? GREN.d + (want - GREN.d) * (1 - Math.exp(-dt / GREN.damp)) : want;
-  const fx = Math.sin(camYaw), fz = Math.cos(camYaw), x = P.pos.x + fx * GREN.d, z = P.pos.z + fz * GREN.d, T = TPS.tgt || (TPS.tgt = new THREE.Vector3());
+  const T = TPS.tgt || (TPS.tgt = new THREE.Vector3()); if (GF.kind !== 'flat') return gbOnFace(T, camYaw, GREN.d);
+  const fx = Math.sin(camYaw), fz = Math.cos(camYaw), x = P.pos.x + fx * GREN.d, z = P.pos.z + fz * GREN.d;
   T.set(x, groundUnder(x, z, P.pos.y + 6), z); return T; }
+/* (his, the CUBE ZONE: the grenade button's throw) gbTarget placed its point with the FLAT world's maths (her x / z + the camera's heading, the city street's height under
+   it): on a cube face that is 300 m below her. Off the flat world the point is laid out in HER frame -- along the camera's heading on her face's plane -- and
+   handed back as a world point (TPS.tgt is world; qnTarget maps it into her frame again). */
+const _gbL = new THREE.Vector3();
+function gbOnFace(T, a, d) { const P = player; gravLocalDo(() => { _gbL.set(P.pos.x + Math.sin(a) * d, P.pos.y, P.pos.z + Math.cos(a) * d); }); return gfW(_gbL, T); }
 // readInput's tail: while the stick is out she aims (strafes) down the camera, the stick's sideways turns it, never fires
 // GRENADE TURN (his, Dec 12: "while aiming you can't turn -- a range where you aim it like Angry Birds left and right, but far enough left or right she
 // literally rotates, the camera rotates"). The 1121 edge turn was there but out of reach on a phone: it began at 0.65 x the pull range (~139 px) sideways,

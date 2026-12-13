@@ -2376,8 +2376,8 @@ function tpsTarget() { camera.updateMatrixWorld(); _td.set(0, 0, .5).unproject(c
   const d0 = Math.max(2, (P.pos.x - camera.position.x) * _td.x + (P.pos.y + 1.2 - camera.position.y) * _td.y + (P.pos.z - camera.position.z) * _td.z + .6);
   for (let d = d0; d <= 90; d += .5) { _tr.copy(camera.position).addScaledVector(_td, d);
     if (_tr.distanceTo(_v.set(P.pos.x, P.pos.y + 1, P.pos.z)) < 1.4) continue; // not her own body
-    if (_tr.y <= groundUnder(_tr.x, _tr.z, _tr.y + .01) + .02 || cellAt(_tr.x, _tr.y, _tr.z) || craneAt(_tr) || hiveAt(_tr) || propAt(GF.local ? gfW(_tr, _tw) : _tr) || barrelAt(GF.local ? gfW(_tr, _tw) : _tr)) { T.copy(_tr); return T; } /* (a crate / prop: the crosshair's point, so the shot drops onto it) */
-    { const w = GF.local ? gfW(_tr, _tw) : _tr; /* (cube) the golems live in the world */ if (GF.kind === 'cube' && GF.local && wSolid(w)) { T.copy(_tr); return T; }
+    if ((GF.kind === 'flat' || GF.local ? _tr.y <= groundUnder(_tr.x, _tr.z, _tr.y + .01) + .02 : false) /* (cube, world frame) the city's street is not under her */ || cellAt(_tr.x, _tr.y, _tr.z) || craneAt(_tr) || hiveAt(_tr) || propAt(GF.local ? gfW(_tr, _tw) : _tr) || barrelAt(GF.local ? gfW(_tr, _tw) : _tr)) { T.copy(_tr); return T; } /* (a crate / prop: the crosshair's point, so the shot drops onto it) */
+    { const w = GF.local ? gfW(_tr, _tw) : _tr; /* (cube) the golems live in the world */ if (GF.kind === 'cube' && wSolid(w)) { T.copy(_tr); return T; } /* (cube) the planet's solid stops the ray in either frame */
       for (const G of golems) if (G.alive && w.distanceTo(G.c ? G.c : _tw2.copy(G.pos).addScaledVector(GF.kind === 'flat' ? _tu.set(0, 1, 0) : gravUp(G.pos, _tu), (G.h || 1.6) * .5)) < Math.max(G.r || .6, (G.h || 1.6) * .55)) { T.copy(_tr); return T; } } }
   return T.copy(_tr); }
 /* (build 515) the crosshair ray stops ON a barrel (it went through to the ground behind: from 20 m the shot passed beside / over it) */
