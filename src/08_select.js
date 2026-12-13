@@ -2721,9 +2721,9 @@ function selSpotBuild() { if (SELSPOT.q) return; const mat = new THREE.ShaderMat
     fragmentShader: 'uniform float uS; varying vec2 vU; void main() { float r = length(vU - .5) * 2.; float a = (1. - smoothstep(.15, 1., r)) * .16 * uS; gl_FragColor = vec4(vec3(.75, .95, 1.) * a, 1.); }' });
   SELSPOT.pool = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), pm); SELSPOT.pool.rotation.x = -Math.PI / 2; SELSPOT.pool.renderOrder = 901; SELSPOT.pool.frustumCulled = false; SELSPOT.pool.name = 'selSpotPool'; }
 const _sSpC = new THREE.Vector3(), _sSpD = new THREE.Vector3(), _sSpF = new THREE.Vector3();
-function selSpotTick() { let root = model; while (root && root.parent) root = root.parent; const want = SELSPOT.on && !SAFEBOOT.on && selecting && !!model && model.visible && root === stage; /* (1837) never in SAFE MODE */ /* she may sit in a holder */
+function selSpotTick() { let root = model; while (root && root.parent) root = root.parent; const want = SELSPOT.on && !SAFEBOOT.hard && selecting && /* (1856, step 2 back from the 1854 stopgap) back in phones' everyday SAFE; never after a real crash */ !!model && model.visible && root === stage; /* (1837) never in SAFE MODE */ /* she may sit in a holder */
   if (!want) { if (SELSPOT.q && SELSPOT.q.parent) { SELSPOT.q.parent.remove(SELSPOT.q); SELSPOT.pool.parent && SELSPOT.pool.parent.remove(SELSPOT.pool); } return; }
-  selSpotBuild(); if (SELSPOT.q.parent !== stage) { stage.add(SELSPOT.q); stage.add(SELSPOT.pool); }
+  selSpotBuild(); if (SELSPOT.q.parent !== stage) { stage.add(SELSPOT.q); stage.add(SELSPOT.pool); if (!SELSPOT.shown) { SELSPOT.shown = 1; try { if (!BBSTEP.s || /^title/.test(BBSTEP.s)) { bbStep('title spotlight shown'); setTimeout(() => { if (BBSTEP.s === 'title spotlight shown') bbStep(''); }, 4000); } } catch (e) {} } } /* (1856) the black box names its first show */
   const now = performance.now(); if (now - SELSPOT.bt > 400) { SELSPOT.bt = now; SELSPOT.box.setFromObject(model); } const B = SELSPOT.box; if (B.isEmpty()) return;
   _sSpC.set((B.min.x + B.max.x) / 2, B.min.y + (B.max.y - B.min.y) * .55, (B.min.z + B.max.z) / 2); /* her chest */
   camera.getWorldPosition(_sSpF); _sSpD.copy(_sSpC).sub(_sSpF); const dh = _sSpD.length(); _sSpD.normalize(); const d = dh + SELSPOT.back; /* just behind her (her body's depth + a little) on the camera's ray through her */
