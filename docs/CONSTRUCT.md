@@ -325,3 +325,16 @@ Colin, via the orchestrator after 1875: the follow camera sat inside the set whe
 - FIX: a title-side chamber build could start (a slice at a time) before the hub's build, so the hub's hook missed the early layers. Then the stage was neither bigger nor split, and 1882's STAGE SIZE was intermittent. conTsBuild now drops any started or finished title build first and builds its own; the old geometry is freed, the shared materials kept. The headless runs hit this race 1 in 3.
 - Debug: JAX.construct.fx().rise returns n, want, dy, out, t, rebuilt, and the bands string. JAX.construct.riseDbg(litK, hide).
 - Evidence (phone): images/feedback/hub_stage_platforms_down_phone.jpg, hub_stage_platforms_rising_phone.jpg, hub_stage_platforms_risen_phone.jpg.
+
+## STAGE BACKDROP: SCREENS (default) / OFF — reloads (jax.stageBackdrop)
+Colin's refs: images/reference/construct/stage_backdrop_ref_1.webp, _2.webp. The chamber's dark back wall (behind her from the title / STAGE camera) becomes a cramped screen den, built in the chamber root's own space so it folds and sinks with the set.
+- LAYER A, against the back wall: columns of stacked monitors (some beige CRTs) at slight angles, up to ~10 m, with rack posts and shelf rails. Behind the desk the stack starts at 2.3 m.
+- LAYER B: 9 big screens leaning in over her, two of them showing hero cards.
+- LAYER C: low tech stacks either side (racks / amps with LEDs, small screens), two speakers, and a DESK behind her with two keyboards and three small monitors.
+- CABLES: 16 static bundles hang from the top; 6 hoses run across the floor.
+- LAMPS: a desk lamp, a clamp lamp on the right stack and a hanging shade over the desk. Each has a lit head and an additive light cone. The lamps plus a cyan screen wash drive the chamber's own 4 fill lights (CHB.U.uLP / uLC in view space, set at render), so the chamber's floor and walls take the light.
+- SCREENS: 83 faces, one shader. Patterns: scrolling code, line graphs + bars, glitch noise, equalizer bars, and two hero cards (one 512 canvas). Scanlines, vignette and a rare flicker. Colours: terminal green / cyan / pink / amber / violet. toneMapped off, so the screens carry the night.
+- Draws +3: bodies + cables + lamp heads (hall material), screens, cones. Programs +2. About 25k tris.
+- Low pieces (desk, stacks, speakers) are colliders tagged 'chamber': off while the set folds.
+- Debug: JAX.construct.fx().backdrop.
+- Evidence: images/feedback/hub_stage_backdrop_vs_ref.jpg (ref | wide), hub_stage_backdrop_stagecam_phone.jpg (STAGE camera), hub_stage_backdrop_desk_phone.jpg.
