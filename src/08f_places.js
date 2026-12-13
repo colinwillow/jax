@@ -9,7 +9,7 @@
 // MEMORY: nothing at hub load. A place's files load only when asked (the gate armed / its pad pressed), ONE file at a time through a queue, each decoded
 // (createImageBitmap) before the next starts; PLACES.mb = what is resident (pano 2048 x 1024 = 8 MB of GPU texture, a shot ~2.4 MB as decoded bitmap).
 // Perf LOOK: PORTAL VIEW: REAL / VOXEL (jax.portalView), and a readout (what is loaded, MB).
-const PLACES = { video: (() => { try { return localStorage.getItem('jax.placeVideo') !== 'OFF'; } catch (e) { return true; } })(), view: (() => { try { const v = localStorage.getItem('jax.portalView2'); return v === 'VOXEL' || v === 'REAL' ? v : 'MIRROR'; } catch (e) { return 'MIRROR'; } })(),
+const PLACES = { idle: (() => { try { const v = localStorage.getItem('jax.portalIdle'); return v === 'STARFIELD' || v === 'CLOSED' ? v : 'MIRROR'; } catch (e) { return 'MIRROR'; } })(), video: (() => { try { return localStorage.getItem('jax.placeVideo') !== 'OFF'; } catch (e) { return true; } })(), view: (() => { try { const v = localStorage.getItem('jax.portalView2'); return v === 'VOXEL' || v === 'REAL' ? v : 'MIRROR'; } catch (e) { return 'MIRROR'; } })(),
   pano: {}, shots: {}, q: [], busy: false, mb: 0, log: [], hole: {}, card: {} };
 function placesUrl(id, f) { return './images/places/' + id + '/' + f + '?v=' + BUILD; }
 function placesQueue(id, f, put, opt) { const k = id + '/' + f; if (PLACES.q.some(e => e.k === k) || PLACES.log.some(e => e.k === k)) return; PLACES.q.push({ k, id, f, put, opt }); placesPump(); }
@@ -19,7 +19,7 @@ function placesPump() { if (PLACES.busy || !PLACES.q.length) return; const J = P
     .finally(() => { PLACES.busy = false; setTimeout(placesPump, 120); }); }   /* paced: one file, decoded, then a beat, then the next */
 // ---- THE PORTAL
 const PLHU = { uPano: { value: null }, uT: { value: 0 } };
-function placesHoleScene(D, C) { if (PLACES.view === 'MIRROR') return placesMirrorScene(D); if (PLACES.view !== 'REAL' || !D) return null; const id = D.id, P = PLACES.pano[id];
+function placesHoleScene(D, C) { if (PLACES.view === 'MIRROR') return !D && PLACES.idle === 'CLOSED' ? null : placesMirrorScene(D); if (PLACES.view !== 'REAL' || !D) return null; const id = D.id, P = PLACES.pano[id];
   if (!P) { PLACES.pano[id] = { tex: null }; placesQueue(id, 'pano.webp', bm => { const t = new THREE.Texture(bm); t.colorSpace = THREE.SRGBColorSpace; t.flipY = true; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; t.needsUpdate = true; PLACES.pano[id].tex = t; }); return null; }
   if (!P.tex) return null;
   let S = PLACES.hole.sc; if (!S) { S = PLACES.hole.sc = new THREE.Scene();
@@ -41,20 +41,31 @@ function placesHoleScene(D, C) { if (PLACES.view === 'MIRROR') return placesMirr
 // concentric rings with running dots; CUBE ARENA: nested squares turning slice by slice (a tunnel of cubes); no destination: a teal dot starfield -- fading and
 // tinting with depth. True parallax (her eye moves = every slice shifts by its depth). The GATE CHARGE (05za CON.gateGo.lock) draws the depth in and brightens
 // it; fully lit (open) it pulses; walking in (CON.st dissolve) the slices RUSH toward her. Colours: the place's sampled palette (05za CONDP).
-const PLMU = { uT: { value: 0 }, uGY: { value: 7.3 }, uR: { value: 5.4 }, uSt: { value: 0 }, uCh: { value: 0 }, uOp: { value: 0 }, uRu: { value: 0 },
+const PLMU = { uT: { value: 0 }, uGY: { value: 7.3 }, uR: { value: 5.4 }, uSt: { value: 0 }, uCh: { value: 0 }, uOp: { value: 0 }, uRu: { value: 0 }, uWk: { value: 0 },
   uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uC: { value: new THREE.Color() }, uBg: { value: new THREE.Color() } };
 const PLM_STYLE = { story: 0, arena: 1, cube: 2 };
 function placesMirrorScene(D) { let S = PLACES.mirror; if (!S) { S = PLACES.mirror = new THREE.Scene();
     const m = new THREE.ShaderMaterial({ uniforms: PLMU, side: THREE.BackSide, depthWrite: false, depthTest: false, toneMapped: false, fog: false,
       vertexShader: 'varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-      fragmentShader: `uniform float uT, uGY, uR, uSt, uCh, uOp, uRu; uniform vec3 uA, uB, uC, uBg; varying vec3 vW;
+      fragmentShader: `uniform float uT, uGY, uR, uSt, uCh, uOp, uRu, uWk; uniform vec3 uA, uB, uC, uBg; varying vec3 vW;
         float sdOct(vec2 p, float r) { const vec3 k = vec3(-.9238795325, .3826834323, .4142135623); p = abs(p); p -= 2. * min(dot(k.xy, p), 0.) * k.xy; p -= 2. * min(dot(vec2(-k.x, k.y), p), 0.) * vec2(-k.x, k.y); p -= vec2(clamp(p.x, -k.z * r, k.z * r), r); return length(p) * sign(p.y); }
         float sdBox(vec2 p, vec2 b) { vec2 d = abs(p) - b; return length(max(d, 0.)) + min(max(d.x, d.y), 0.); }
         float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         void main() { vec3 ro = cameraPosition, rd = normalize(vW - cameraPosition); vec3 col = uBg * .12; float SP = 2.2, N = 18.;
-          float reach = mix(2.5, N, smoothstep(0., 1., uCh)), lit = .55 + .75 * uCh + .3 * uOp * (.5 + .5 * sin(uT * 4.2)), shift = fract(uT * .18) * SP * (.25 + uOp * .5) + uRu * uRu * SP * 7.;
+          float reach = mix(2.5, N, smoothstep(0., 1., uCh)), lit = .55 + .75 * uCh + .3 * uOp * (.5 + .5 * sin(uT * 4.2)), shift = fract(uT * .18) * SP * (.25 + uOp * .5) + uRu * uRu * SP * 7. + uWk * SP * 3.2; float aAcc = 0.; /* uWk: the HALL-OF-MIRRORS walk-in -- the depth streams past her as she nears + steps into the plane */
           if (rd.z < -1e-4) { for (int i = 0; i < 18; i++) { float k = float(i); float z = -(k + 1.) * SP + shift; if (z > -.05) continue; float t = (z - ro.z) / rd.z; if (t <= 0.) continue;
             vec3 p = ro + rd * t; vec2 q = vec2(p.x, p.y - uGY); float d, line, w = .07 + t * .004;
+            if (uSt > 3.5) { /* IDLE: the gate's OWN ring repeated into the depth (front-to-back: a nearer ring hides the farther ones) -- its segmented stone rim, the pink / cyan
+                 light slots, the bolts, each copy turned a touch + tinted deeper; a faint mirror sheen across each one */
+              float r = length(q), a = atan(q.y, q.x) + k * .045 * (mod(k, 2.) * 2. - 1.) + uT * .015, R0 = uR * .95, R1 = uR * 1.13, s = a / 6.2831853 * 36., fs = fract(s), mid = (R0 + R1) * .5, aw = 0.;
+              vec3 c = vec3(0.); float ink = 1. - k / 22.;
+              if (r > R0 && r < R1) { float seam = smoothstep(.06, 0., min(fs, 1. - fs)); vec3 metal = uBg * (1.25 - .45 * seam) * (.85 + .3 * h21(vec2(floor(s), k)));
+                float slot = step(abs(r - mid), (R1 - R0) * .17) * step(.3, fs) * step(fs, .7); vec3 lc = mod(floor(s), 2.) < .5 ? uB : uA; float bolt = smoothstep(.07, .03, length(vec2((fs - .1) * 6.2831853 / 36. * r, r - (R1 - .14))));
+                c = metal + lc * slot * 1.8 + vec3(.6) * bolt * .5; aw = .96; }
+              else if (r <= R0) { c = mix(uA, uB, .5) * .22; aw = .035 + .03 * smoothstep(R0 - .35, R0, r); }   /* the mirror sheen */
+              else { c = uBg * .55; aw = .1; }   /* the mirrored walls between the copies */
+              float ed = min(abs(r - R0), abs(r - R1)); c += (r < mid ? uA : uB) * smoothstep(.05, 0., ed) * 1.2;   /* its lit edges */
+              c *= ink * mix(vec3(1.), mix(uA, uB, mod(k, 2.)) * 1.3, .22 * min(1., k / 5.)) * lit; col += (1. - aAcc) * c * aw; aAcc += (1. - aAcc) * aw; if (aAcc > .97) break; continue; }
             if (uSt < .5) { d = abs(sdOct(q, uR)); line = smoothstep(w, 0., d) + .5 * smoothstep(w, 0., abs(sdOct(q, uR * .9))); }   /* octagon frames, a double line */
             else if (uSt < 1.5) { float r = length(q); d = abs(r - uR); float a = atan(q.y, q.x); line = smoothstep(w, 0., d) + smoothstep(.5, 1., sin(a * 24. + uT * 3. + k)) * smoothstep(w * 2.5, 0., d) * .9; }   /* rings + running dots */
             else if (uSt < 2.5) { float an = k * .14 + uT * .05; vec2 qq = mat2(cos(an), -sin(an), sin(an), cos(an)) * q; d = abs(sdBox(qq, vec2(uR * .78))); line = smoothstep(w, 0., d); }   /* nested squares, turning */
@@ -66,15 +77,18 @@ function placesMirrorScene(D) { let S = PLACES.mirror; if (!S) { S = PLACES.mirr
           #include <colorspace_fragment>
         }` });
     const mesh = new THREE.Mesh(new THREE.SphereGeometry(40, 32, 16), m); mesh.frustumCulled = false; S.add(mesh); PLACES.mirrorMesh = mesh; }
-  const id = D && D.id, st = id && PLM_STYLE[id] != null ? PLM_STYLE[id] : 3; if (PLMU.uSt.value !== st || PLACES.mirrorFor !== id) { PLACES.mirrorFor = id; PLMU.uSt.value = st;
-    const P = (id && typeof CONDP !== 'undefined' && CONDP[id]) || { b: 0x062a30, m: 0x1a6f78, l: 0x8ff6ff, a: 0x3ff0ff, hz: 0x9ffcff };
+  const id = D && D.id, st = id && PLM_STYLE[id] != null ? PLM_STYLE[id] : (PLACES.idle === 'STARFIELD' ? 3 : 4); if (PLMU.uSt.value !== st || PLACES.mirrorFor !== id) { PLACES.mirrorFor = id; PLMU.uSt.value = st;
+    const P = (id && typeof CONDP !== 'undefined' && CONDP[id]) || (st === 4 ? { b: 0x3a2c2a, l: 0xff4fd8, a: 0x2fd8e8, hz: 0x2fd8e8 } /* the gate's own: warm stone, cyan + pink light */ : { b: 0x062a30, m: 0x1a6f78, l: 0x8ff6ff, a: 0x3ff0ff, hz: 0x9ffcff });
     PLMU.uA.value.setHex(P.a); PLMU.uB.value.setHex(st === 0 ? 0xb06cff : P.l); PLMU.uC.value.setHex(P.hz || P.a); PLMU.uBg.value.setHex(P.b);
     if (st === 0) { PLMU.uA.value.setHex(0xff8a2a); } }   /* HAZARD CITY: its orange + purple, the hazard tone */
   const gc = typeof CONHOLE !== 'undefined' && CONHOLE.gc, s = (typeof CON !== 'undefined' && CON.s) || 1; PLMU.uGY.value = gc ? gc.y : 7.3; PLMU.uR.value = (typeof CONGATE !== 'undefined' ? CONGATE.ri : 6.4) * s * .84;
   PLACES.mirrorMesh.position.set(0, PLMU.uGY.value, 0);
   const G = typeof CON !== 'undefined' && CON.gateGo; PLMU.uCh.value = G ? G.lock : 1; PLMU.uOp.value = G ? G.open : 1;
   const go = typeof CON !== 'undefined' && CON.st === 'dissolve' && CON.go; PLMU.uRu.value = go ? Math.min(1, (go.t || 0) / 1.1) : Math.max(0, PLMU.uRu.value - .05);
+  { let wk = 0; try { const lz = player.pos.z - CON.gateF.z, lx = player.pos.x - CON.gateF.x; if (Math.abs(lx) < PLMU.uR.value * 1.3) wk = Math.max(0, Math.min(1.5, (5 - lz) / 5)); } catch (e) {} PLMU.uWk.value += (wk - PLMU.uWk.value) * .2; }   /* her distance to the plane */
+  if (!D && st === 4) { PLMU.uCh.value = .55 + .1 * Math.sin(performance.now() / 1700); PLMU.uOp.value = 0; }   /* idle: calm, structured, dimmer than armed */
   PLMU.uT.value = performance.now() / 1000; return S; }
+function placesIdleOn() { return PLACES.view === 'MIRROR' && PLACES.idle !== 'CLOSED'; }   /* (05za's idle gate asks this) */
 // ---- THE CARD: the real shots, a slow crossfade (5 s each, 1.2 s fade)
 function placesCardTex(D) { if (PLACES.view === 'VOXEL' || !D) return null; const id = D.id; let K = PLACES.card[id];
   if (!K && typeof CON !== 'undefined' && CON.on && CON.arm !== id) return null; /* 05za asks for every pad from hub load: nothing loads until THAT pad is armed */
@@ -119,6 +133,8 @@ function placesFree(id) { const P = PLACES.pano[id]; if (P && P.tex) { P.tex.dis
   PLACES.log = PLACES.log.filter(e => !e.k.startsWith(id + '/')); PLACES.mb = Math.max(0, PLACES.mb); }
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'PORTAL VIEW: ' + ({ MIRROR: 'MIRROR (an infinity mirror per place)', REAL: 'REAL (the place\'s own 360 capture)', VOXEL: 'VOXEL (the voxel simulation)' })[PLACES.view]; l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); PLACES.view = { MIRROR: 'REAL', REAL: 'VOXEL', VOXEL: 'MIRROR' }[PLACES.view]; try { localStorage.setItem('jax.portalView2', PLACES.view); } catch (er) {} l(); }); perfRow('LOOK', b);
+  { const v = document.createElement('button'), lv = () => v.textContent = 'PORTAL IDLE: ' + ({ MIRROR: 'MIRROR (the gate\'s own ring, repeated into the depth)', STARFIELD: 'STARFIELD', CLOSED: 'CLOSED' })[PLACES.idle]; lv();
+    v.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); PLACES.idle = { MIRROR: 'STARFIELD', STARFIELD: 'CLOSED', CLOSED: 'MIRROR' }[PLACES.idle]; try { localStorage.setItem('jax.portalIdle', PLACES.idle); } catch (er) {} PLACES.mirrorFor = undefined; lv(); }); perfRow('LOOK', v); }
   { const v = document.createElement('button'), lv = () => v.textContent = 'PLACE CARD VIDEO: ' + (PLACES.video ? 'ON (the real gameplay loop on the card)' : 'OFF (the shots crossfade)'); lv();
     v.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); PLACES.video = !PLACES.video; try { localStorage.setItem('jax.placeVideo', PLACES.video ? 'ON' : 'OFF'); } catch (er) {} lv(); }); perfRow('LOOK', v); }
   const d = document.createElement('div'); d.style.cssText = 'color:#cff;font:800 10px system-ui,sans-serif;padding:3px 0'; perfRow('LOOK', d);
