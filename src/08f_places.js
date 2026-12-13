@@ -9,7 +9,7 @@
 // MEMORY: nothing at hub load. A place's files load only when asked (the gate armed / its pad pressed), ONE file at a time through a queue, each decoded
 // (createImageBitmap) before the next starts; PLACES.mb = what is resident (pano 2048 x 1024 = 8 MB of GPU texture, a shot ~2.4 MB as decoded bitmap).
 // Perf LOOK: PORTAL VIEW: REAL / VOXEL (jax.portalView), and a readout (what is loaded, MB).
-const PLACES = { view: (() => { try { return localStorage.getItem('jax.portalView') === 'VOXEL' ? 'VOXEL' : 'REAL'; } catch (e) { return 'REAL'; } })(),
+const PLACES = { video: (() => { try { return localStorage.getItem('jax.placeVideo') !== 'OFF'; } catch (e) { return true; } })(), view: (() => { try { return localStorage.getItem('jax.portalView') === 'VOXEL' ? 'VOXEL' : 'REAL'; } catch (e) { return 'REAL'; } })(),
   pano: {}, shots: {}, q: [], busy: false, mb: 0, log: [], hole: {}, card: {} };
 function placesUrl(id, f) { return './images/places/' + id + '/' + f + '?v=' + BUILD; }
 function placesQueue(id, f, put, opt) { const k = id + '/' + f; if (PLACES.q.some(e => e.k === k) || PLACES.log.some(e => e.k === k)) return; PLACES.q.push({ k, id, f, put, opt }); placesPump(); }
@@ -39,10 +39,20 @@ function placesCardTex(D) { if (PLACES.view !== 'REAL' || !D) return null; const
   if (!K) { K = PLACES.card[id] = { bms: [], cv: document.createElement('canvas'), tex: null, t0: performance.now(), last: 0 }; K.cv.width = 512; K.cv.height = 288;
     for (const f of ['shot1.webp', 'shot2.webp', 'shot3.webp']) placesQueue(id, f, bm => { K.bms.push(bm); }, { resizeWidth: 512, resizeHeight: 288, resizeQuality: 'high' }); return null; } /* decoded at the card's size: .56 MB each, not 2.3 */
   if (!K.bms.length) return null; if (!K.tex) { K.tex = new THREE.CanvasTexture(K.cv); K.tex.colorSpace = THREE.SRGBColorSpace; }
-  const now = performance.now(); if (now - K.last > 50) { K.last = now; const g = K.cv.getContext('2d'), n = K.bms.length, T = (now - K.t0) / 1000, per = 5, i = Math.floor(T / per) % n, f = T % per, a = Math.max(0, (f - (per - 1.2)) / 1.2);
+  K.req = performance.now(); if (!K.raf) placesCardRun(id, K); return K.tex; }
+/* (STEP 3) the card is redrawn on its own frame loop while it is asked for (05za asks ~once a second): the real shots crossfade (the poster) until the place's
+   GAMEPLAY LOOP (loop.mp4: 640 x 360 H.264, muted + playsinline + loop, for iOS) is playing, then the video. Streamed only while asked for: 2.5 s without a
+   request = paused, its source dropped (the bytes freed), the loop stops; the next request starts it again. */
+function placesCardRun(id, K) { const g = K.cv.getContext('2d'), tick = () => { const now = performance.now();
+    if (now - K.req > 2500) { K.raf = 0; if (K.vid) { try { K.vid.pause(); K.vid.removeAttribute('src'); K.vid.load(); } catch (e) {} K.vid = null; K.vOk = false; } return; }
+    K.raf = requestAnimationFrame(tick); if (now - K.last < 40) return; K.last = now;
+    if (!K.vid && PLACES.video && now - (K.vFail || 0) > 30000) { const v = K.vid = document.createElement('video'); v.muted = true; v.defaultMuted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('muted', ''); v.loop = true; v.preload = 'auto'; v.crossOrigin = 'anonymous';
+      v.addEventListener('playing', () => { K.vOk = true; }); v.addEventListener('error', () => { K.vFail = performance.now(); K.vOk = false; }); v.src = placesUrl(id, 'loop.mp4'); const pr = v.play(); if (pr && pr.catch) pr.catch(() => { K.vFail = performance.now(); }); }
+    if (K.vid && K.vOk && K.vid.readyState >= 2) { g.globalAlpha = 1; g.drawImage(K.vid, 0, 0, 512, 288); K.tex.needsUpdate = true; return; }   /* the real gameplay */
+    const n = K.bms.length, T = (now - K.t0) / 1000, per = 5, i = Math.floor(T / per) % n, f = T % per, a = Math.max(0, (f - (per - 1.2)) / 1.2);
     const draw = (bm, al) => { g.globalAlpha = al; const s = Math.max(512 / bm.width, 288 / bm.height), w = bm.width * s, h = bm.height * s, z = 1 + .04 * (f / per); g.drawImage(bm, (512 - w * z) / 2, (288 - h * z) / 2, w * z, h * z); };
-    draw(K.bms[i], 1); if (a > 0 && n > 1) draw(K.bms[(i + 1) % n], a); g.globalAlpha = 1; K.tex.needsUpdate = true; }   /* a slow push-in on each, then the next fades over it */
-  return K.tex; }
+    draw(K.bms[i], 1); if (a > 0 && n > 1) draw(K.bms[(i + 1) % n], a); g.globalAlpha = 1; K.tex.needsUpdate = true; };   /* the poster: a slow push-in on each shot, the next fading over it */
+  K.raf = requestAnimationFrame(tick); }
 // ---- STEP 2, THE HOLOGRAM from the level's OWN layout: tools/capture_places.mjs records the real built level round her spawn as an occupancy grid (holo.json:
 // [x0, x1, z, y0, y1] integer cells, merged runs). Built here lazily (05za asks when that pad's hologram is first needed), ONE merged geometry (no bottoms),
 // scaled so the captured radius fits the hologram's lot (+-3 units), coloured in the place's sampled palette (05za CONDP: base -> mid -> light by height,
@@ -67,6 +77,8 @@ function placesFree(id) { const P = PLACES.pano[id]; if (P && P.tex) { P.tex.dis
   PLACES.log = PLACES.log.filter(e => !e.k.startsWith(id + '/')); PLACES.mb = Math.max(0, PLACES.mb); }
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'PORTAL VIEW: ' + (PLACES.view === 'REAL' ? 'REAL (the place\'s own 360 capture)' : 'VOXEL (the voxel simulation)'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); PLACES.view = PLACES.view === 'REAL' ? 'VOXEL' : 'REAL'; try { localStorage.setItem('jax.portalView', PLACES.view); } catch (er) {} l(); }); perfRow('LOOK', b);
+  { const v = document.createElement('button'), lv = () => v.textContent = 'PLACE CARD VIDEO: ' + (PLACES.video ? 'ON (the real gameplay loop on the card)' : 'OFF (the shots crossfade)'); lv();
+    v.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); PLACES.video = !PLACES.video; try { localStorage.setItem('jax.placeVideo', PLACES.video ? 'ON' : 'OFF'); } catch (er) {} lv(); }); perfRow('LOOK', v); }
   const d = document.createElement('div'); d.style.cssText = 'color:#cff;font:800 10px system-ui,sans-serif;padding:3px 0'; perfRow('LOOK', d);
   setInterval(() => { if (!d.isConnected) return; d.textContent = 'PLACES loaded: ' + (Object.keys(PLACES.pano).filter(k => PLACES.pano[k].tex).join(' ') || '-') + ' · cards ' + (Object.keys(PLACES.card).join(' ') || '-') + ' · ' + PLACES.mb.toFixed(1) + ' MB · queue ' + PLACES.q.length; }, 1000);
-  if (window.JAX) { JAX.placesHolo = id => { const g = placesHoloGeo({ id }); return g ? g.userData.places : null; }; JAX.places = PLACES; JAX.placesCard = id => { const t = placesCardTex({ id }); return t ? PLACES.card[id].cv.toDataURL('image/jpeg', .85) : null; }; } }, 0);
+  if (window.JAX) { JAX.placesHolo = id => { const g = placesHoloGeo({ id }); return g ? g.userData.places : null; }; JAX.places = PLACES; JAX.placesCard = id => { const t = placesCardTex({ id }); return t ? PLACES.card[id].cv.toDataURL('image/jpeg', .85) : null; }; JAX.placesCardVid = id => { const K = PLACES.card[id]; return K ? { vid: !!K.vid, ok: !!K.vOk, rs: K.vid ? K.vid.readyState : -1, t: K.vid ? +K.vid.currentTime.toFixed(2) : 0 } : null; }; } }, 0);

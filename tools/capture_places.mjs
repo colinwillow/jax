@@ -13,7 +13,7 @@ const PLACES = {
   story: { url: 'index.html?go=1', holoR: 60, holoCell: 2, shots: [[0, 7, 15, 0, 2, -12], [16, 12, 4, -2, 1, -14], [-14, 9, 10, 6, 4, -24]] },
   arena: { url: 'index.html?sb=arena&go=1', holoR: 95, holoCell: 2, holoMinY: -.6, holoMaxS: 400, holoMaxY: 40, shots: [[0, 9, 18, 0, 0, -6], [18, 7, -2, 0, 1, -6], [-10, 3, 8, 4, 2, -10]] },
   cube: { url: 'index.html?zone=cube&go=1', holoR: 45, holoCell: 1.5, holoMinY: -.6, shots: [[0, 6, 12, 0, 2, -8], [12, 10, 2, 0, 1, -6], [-6, 2, 6, 4, 4, -14]] } };
-const args = process.argv.slice(2), HOLO_ONLY = args.includes('--holo-only'), want = args.filter(a => !a.startsWith('--')).length ? args.filter(a => !a.startsWith('--')) : Object.keys(PLACES);
+const args = process.argv.slice(2), HOLO_ONLY = args.includes('--holo-only'), LOOP_ONLY = args.includes('--loop-only'), want = args.filter(a => !a.startsWith('--')).length ? args.filter(a => !a.startsWith('--')) : Object.keys(PLACES);
 const tmp = fs.mkdtempSync('/tmp/capplaces-');
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 for (const id of want) { const P = PLACES[id]; if (!P) { console.log('unknown place', id); continue; } const out = path.join(root, 'images/places', id); fs.mkdirSync(out, { recursive: true });
@@ -56,6 +56,18 @@ for (const id of want) { const P = PLACES[id]; if (!P) { console.log('unknown pl
     return { cell: CELL, cy: CY, R, meshes, inst, occ: occ.size, boxes: boxes.map(b => [b[0], b[4], b[1], b[2], b[3]]) }; }, { R: P.holoR || 56, CELL: P.holoCell || 2, CY: .5, MINY: P.holoMinY ?? .25, MAXS: P.holoMaxS || 90, MAXY: P.holoMaxY || 120 });
   fs.writeFileSync(path.join(out, 'holo.json'), JSON.stringify({ cell: L.cell, cy: L.cy, R: L.R, boxes: L.boxes })); execFileSync('python3', [path.join(root, 'tools/places_holo_merge.py'), path.join(out, 'holo.json')], { stdio: 'inherit' }); console.log(id, 'holo', L.boxes.length, 'boxes from', L.meshes, 'meshes +', L.inst, 'instances,', L.occ, 'cells');
   if (HOLO_ONLY) { await ctx.close(); continue; }
+  // GAMEPLAY LOOP (real previews step 3): her own follow camera, driven by real desktop input (run, strafe, jump, shoot), frames grabbed as fast as the
+  // headless renderer gives them, then loop.mp4 (640 x 360, H.264 baseline, yuv420p, +faststart, 15 fps, ~8 s, low bitrate) + loop_poster.webp
+  if (LOOP_ONLY || args.includes('--loop')) { await p.evaluate(() => { window.__CAP.on = false; const h = window.__CAP.hero; if (h) h.visible = true; }); await p.setViewportSize({ width: 640, height: 360 }); await p.waitForTimeout(2500);
+    const fdir = fs.mkdtempSync(path.join(tmp, id + '_loop_')); const N = 120; await p.mouse.move(320, 180); await p.keyboard.down('w');
+    for (let i = 0; i < N; i++) { if (i === 20 || i === 70) await p.keyboard.press('Space'); if (i === 35) await p.keyboard.down('a'); if (i === 55) await p.keyboard.up('a'); if (i === 85) await p.keyboard.down('d'); if (i === 105) await p.keyboard.up('d');
+      if (i % 30 === 10) await p.mouse.down(); if (i % 30 === 22) await p.mouse.up(); if (i % 10 === 0) await p.evaluate(() => { for (const e of document.querySelectorAll('body *')) { const cv = document.querySelector('canvas.maincv') || document.querySelector('canvas'); if (e !== cv && !e.contains(cv)) e.style.setProperty('visibility', 'hidden', 'important'); } });
+      await p.screenshot({ path: path.join(fdir, String(i).padStart(4, '0') + '.png') }); }
+    await p.keyboard.up('w'); await p.mouse.up();
+    execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', '15', '-i', path.join(fdir, '%04d.png'), '-vf', 'scale=640:360,format=yuv420p', '-c:v', 'libx264', '-profile:v', 'baseline', '-level', '3.0', '-preset', 'slow', '-crf', '30', '-maxrate', '450k', '-bufsize', '900k', '-movflags', '+faststart', '-an', path.join(out, 'loop.mp4')]);
+    execFileSync('python3', ['-c', `from PIL import Image; Image.open('${path.join(fdir, '0000.png')}').convert('RGB').save('${path.join(out, 'loop_poster.webp')}', 'WEBP', quality=80)`]);
+    console.log(id, 'loop', N, 'frames ->', fs.statSync(path.join(out, 'loop.mp4')).size, 'bytes');
+    if (LOOP_ONLY) { await ctx.close(); continue; } }
   const hideUi = () => p.evaluate(() => { const cv = document.querySelector('canvas.maincv') || document.querySelector('canvas'); if (!document.getElementById('capcss')) { const st = document.createElement('style'); st.id = 'capcss'; st.textContent = '#minimap, #mapframe, #mappill, #fpschip, #treschip { display: none !important; }'; document.head.appendChild(st); }
     for (const e of document.querySelectorAll('body *')) if (e !== cv && !e.contains(cv)) e.style.setProperty('visibility', 'hidden', 'important'); });
   const pose = (px, py, pz, fx, fy, fz, ux, uy, uz, fov, aspect) => p.evaluate(a => { const C = window.__CAP, T = C.T; const f = new T.Vector3(a[3], a[4], a[5]).normalize(), u = new T.Vector3(a[6], a[7], a[8]), r = new T.Vector3().crossVectors(f, u).normalize(); u.crossVectors(r, f).normalize();
