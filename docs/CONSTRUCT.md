@@ -309,3 +309,19 @@ Colin, via the orchestrator after 1875: the follow camera sat inside the set whe
 - STAGE SIZE: BIG (default) / TITLE, reloads (jax.stageSize). The hub's chamber is built with its deck + platform layers remapped radially outside the shaft (r > .8: r' = .8 + (r - .8) * 1.25; the 2.82 m platform becomes 3.33 m, 1.39x the area). Props at its edge (env / dress / decals) move out by the same 0.5 m. The title's chamber is untouched: 08e's layer builder calls conPlatGrow only while CHB.platK is set, i.e. during the hub build. The deck collider is now a square + a plus, out to the upper tier's edge. The steps and the chamber colliders' clear zone follow conPlatR. The STAGE entry pose is unchanged.
 - Debug: JAX.construct.fx() returns hose (hits, ticks, dmin, a chain tip), stand k, tiles (lit, visible), platK.
 - Evidence (phone): images/feedback/hub_hoses_run_phone.jpg, hub_stand_lit_phone.jpg, hub_floor_tiles_trail_phone.jpg, hub_stage_big_title_pose_phone.jpg.
+
+## After 1882: STAGE RISE (Colin), FLOOR GLOW off
+- FLOOR GLOW is now OFF by default (jax.floorGlow = 'ON' turns it on).
+- STAGE RISE: ON (default) / OFF, reloads (jax.stageRise). During the hub's chamber build, 08e's layer hook (now gated on CHB.hubBuild) hands the DECK + PLATFORM hard-surface pieces to conPlatGrow. They are not merged. conStageRiseBuild sorts them into 38 pieces:
+  - the deck core + shaft
+  - the skirt, which stays put
+  - 12 upper-tier blocks
+  - 8 buttress / post slots
+  - 16 outer-ring slots (rails + posts ride with them)
+  - All of them are ONE mesh: the chamber's hard material cloned with a per-vertex piece id. uRise[40] lifts each piece and uRL[40] lights it (1 draw, 1 program 'chbrise').
+- conStageRiseTick: within 4.6 m of the set the stage goes up; beyond 6.4 m it comes down. Each piece has its own delay and duration. Going up it ripples round from the front (gate side) with a small mechanical overshoot; coming down it ripples from the back. Heights: deck 0.3 m, outer 0.2 m. Lit while up: its own colours x1.35 + a faint cyan. Every 4th piece makes a quiet hiss as it sets off and a clunk + click as it stops.
+- Riding along: the deck colliders (+0.3), the ledge colliders round it (+ the outer average), the steps (scaled 1.5x, so each step stays under 0.35 m) and the stand rings. She rides the deck up (0.62 -> 0.92).
+- Held down during the title-pose STAGE entry. Forced down when the set fold starts.
+- FIX: a title-side chamber build could start (a slice at a time) before the hub's build, so the hub's hook missed the early layers. Then the stage was neither bigger nor split, and 1882's STAGE SIZE was intermittent. conTsBuild now drops any started or finished title build first and builds its own; the old geometry is freed, the shared materials kept. The headless runs hit this race 1 in 3.
+- Debug: JAX.construct.fx().rise returns n, want, dy, out, t, rebuilt, and the bands string. JAX.construct.riseDbg(litK, hide).
+- Evidence (phone): images/feedback/hub_stage_platforms_down_phone.jpg, hub_stage_platforms_rising_phone.jpg, hub_stage_platforms_risen_phone.jpg.
