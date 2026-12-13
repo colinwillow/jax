@@ -747,6 +747,8 @@ function mgStopNow(V, t, tail) { if (!V || V.done) return; V.done = true; clearT
 function mgDog(V) { clearTimeout(V.dogT); V.dogT = setTimeout(() => { if (!V.done && AC) mgStopNow(V, AC.currentTime, true); }, MGSND.dog * 1000); }
 function mgLoopSrc(V, when) { const b = mgBuf(V.k, 'loop'); if (!b) return; const K = MGSND.K[V.k], s = AC.createBufferSource(); s.buffer = b; s.loop = true;
   s.loopStart = MGSND.pad; s.loopEnd = MGSND.pad + K.len; s.playbackRate.value = V.rate; s.connect(V.g); s.start(when, MGSND.pad); V.srcs.push(s); V.looping = true; }
+function sndStopFire(tag) { /* (1932) the firing loops cut the moment she can't fire (pause, K.O.): the MG voice -> its tail; the jet's nose gun shares it */
+  try { if (MGSND.v && AC) mgStopNow(MGSND.v, AC.currentTime, true); } catch (e) {} try { if (typeof MG !== 'undefined') MG.sndOn = false; } catch (e) {} try { if (typeof JSND !== 'undefined') JSND.firing = false; } catch (e) {} MGSND.stopTag = tag; }
 function sfxMG(kind, ev = 'start', o = {}) { if (!AC) return null; const k = mgKind(kind), t = AC.currentTime, V0 = MGSND.v;
   if (ev === 'stop') { if (V0) mgStopNow(V0, t, true); return null; }
   const near = clamp(1 - (o.d || 0) / 60, 0, 1), vol = MGSND.vol * (o.vol || 1) * (.15 + .85 * near * near);

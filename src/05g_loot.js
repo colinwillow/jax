@@ -434,7 +434,10 @@ function mgShot(U, GN) { if (!U) return; MG.heat = Math.min(1, MG.heat + MG.heat
     for (let q = 0; q < 6; q++) puff(p.clone(), new THREE.Vector3(rand(-.5, .5), rand(1, 2), rand(-.5, .5)), .7, .1, .35, 0xffffff, 0xc8c8c8, false, .45, 1.6); } }
 function mgTick(dt) { const w = weapon(), P = player; MG.snd = typeof sfxMG === 'function';
   GUNS.mg.cd = MG.cd0 / MG.rateK;
-  const held = w === 'mg' && input.firing && !selecting && !MG.over && P.swapT >= SWAP.half * 2;
+  /* (1932, Colin live 1929: "the minigun's firing loop keeps playing during its RELOAD") held = actually able to fire: not reloading, rounds in the mag,
+     not paused, not K.O. -- the fire loop (and the spin) stop the moment any of those goes, with the spin-down tail (06 mgStopNow: 40 ms fade + tail) */
+  const live = !(typeof AR !== 'undefined' && typeof arUses === 'function' && arUses('mg') && (AR.st || arMag('mg') <= 0)) && !(typeof PAUSE !== 'undefined' && PAUSE.on) && !(typeof PFB !== 'undefined' && PFB.phase === 'ko');
+  const held = w === 'mg' && input.firing && !selecting && !MG.over && P.swapT >= SWAP.half * 2 && live;
   MG.spin = held ? Math.min(1, MG.spin + dt / MG.spinUp) : Math.max(0, MG.spin - dt / MG.spinDown);
   MG.holdT = held ? MG.holdT + dt : 0;
   if (w === 'mg') { if (input.firing && (MG.over || MG.spin < .999)) P.fireCd = Math.max(P.fireCd, .02); /* the spin-up: no rounds until it is up to speed (and none while overheated). ONLY while the trigger is held (build 771): pinned always, the shooting hang (10, fireCd > -.3) never let go of her -- a tap = she floated up and up */
@@ -446,6 +449,7 @@ function mgTick(dt) { const w = weapon(), P = player; MG.snd = typeof sfxMG === 
   const hk = Math.pow(MG.heat, 1.4); for (const m of MG.mats) m.emissive.setRGB(1.6 * hk, .32 * hk, .04 * hk);
   if (w !== 'mg' && flashLight.color.g < .99) flashLight.color.copy(_mgW);
   mgFlashTick(dt); mgHud(w === 'mg'); }
+setTimeout(() => { if (window.JAX) window.JAX.mgfire = { MG, get MGSND() { return typeof MGSND !== 'undefined' ? MGSND : null; }, get AR() { return typeof AR !== 'undefined' ? AR : null; }, input, mag: () => arMag('mg'), reload: () => arStart('mg', true), cancel: () => arCancel(), arm: () => { setWeapon(WEAPONS.indexOf('mg')); player.swapT = 99; return weapon(); }, w: () => weapon(), stopFire: t => sndStopFire(t) }; }, 0); /* (debug) the MG fire-loop test hook */
 function mgHud(on) { if (!MG.hud) { const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;top:calc(50% + 46px);transform:translateX(-50%);width:96px;height:7px;border-radius:4px;background:rgba(10,8,18,.75);border:1px solid rgba(255,255,255,.25);z-index:19;pointer-events:none;display:none;overflow:hidden';
     d.innerHTML = '<div style="height:100%;width:0;background:linear-gradient(90deg,#ffd040,#ff7a20,#ff2a10)"></div>'; document.body.appendChild(d); MG.hud = d; MG.hudIn = d.firstChild; }
   const show = on && !selecting && (MG.heat > .02 || MG.over); if ((MG.hud.style.display !== 'none') !== show) MG.hud.style.display = show ? '' : 'none'; if (!show) return;

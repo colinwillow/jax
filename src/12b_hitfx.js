@@ -105,7 +105,7 @@ function pfbHurt(P, dmg) { const now = performance.now();
   else { fx = -(P.vel.x - PFB.pvx); fz = -(P.vel.z - PFB.pvz); if (Math.hypot(fx, fz) < 1) return; }
   camera.getWorldDirection(_hfxV); const cf = Math.atan2(_hfxV.x, _hfxV.z), hf = Math.atan2(fx, fz), ang = -(hf - cf);   /* 0 = in front (the top of the screen) */
   const A = PFB.arcs.reduce((a, b) => a.t < b.t ? a : b); A.t = 1; A.ang = ang; }
-function pfbDeath() { SLOW.t = .45; sfxDown(); /* the groan + the fall, stops the heartbeat (06) */ PFB.lowOn = false; pfbDim.style.opacity = .5; PFB.phase = 'ko'; pfbCardShow('K.O.', '#ffffff', 'rgba(255,30,60,.95)'); }
+function pfbDeath() { try { sndStopFire('ko'); } catch (e) {} SLOW.t = .45; sfxDown(); /* the groan + the fall, stops the heartbeat (06) */ PFB.lowOn = false; pfbDim.style.opacity = .5; PFB.phase = 'ko'; pfbCardShow('K.O.', '#ffffff', 'rgba(255,30,60,.95)'); }
 function pfbRespawn(P) { pfbDim.style.opacity = 0; if (typeof hubHere === 'function' && hubHere() && HUBG.on) { sfxReadyGo(); P.readyT = 0; PFB.phase = ''; return; } /* (1783) the HUB: no READY... GO (card, sting, voice) -- the hub greeting (06) */ sfxReadyGo(); /* the READY... GO! sting (06): GO! lands on its hit at HURTSND.goAt */
   P.readyT = HURTSND.goAt; PFB.phase = 'ready'; PFB.readyAt = performance.now(); pfbCardShow('READY...', '#bff8ff', 'rgba(40,220,255,.9)'); }
 function pfbTick(dt) { const P = player, now = performance.now();
