@@ -1186,6 +1186,17 @@ function buildLevel() {
 // gets near them (one per frame, so no hitch) and unloaded once far behind; a chunk is the same every time it comes back.
 const CH = { size: 32, load: 52, unload: 80, home: 3, seed: 1337 }; // (build 607) home 1 -> 3: THE PLUS hub is authored out to +-112 m; the generator fills beyond
 const chunks = new Map(); // "cx,cz" -> chunk
+/* (1943, Colin's procedural-gen reference: 'a bigger LANDMARK grid') LANDMARK GRID: a 5 x 5-chunk cell holds at most ONE big set piece (today: a hive sector
+   -- pipe-base beacon / flyer base / walker base, hiveChunk's own kind roll), on ONE chunk near the cell's centre (seeded +-1 jitter: always the same one there).
+   That chunk is built EARLY (staged, within LMG.ahead m of her, leaning along her velocity: beyond the fog, never inside view) and kept until LMG.keep m behind
+   her, so a set piece never pops into view; ~2-4 exist at once. lmCell / lmSpot are the lookup to extend (districts later). Perf PERFORMANCE: LANDMARK GRID
+   ON / OLD (jax.lmgrid, next load; OLD = the per-chunk hive roll) */
+const LMG = { on: (() => { try { return localStorage.getItem('jax.lmgrid') !== 'OLD'; } catch (e) { return true; } })(), cell: 5, ahead: 160, keep: 200, built: [], kind: () => 'hive' };
+setTimeout(() => { if (window.JAX) window.JAX.LMG = LMG; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'LANDMARK GRID: ' + (LMG.on ? 'ON (one set piece per ' + LMG.cell + 'x' + LMG.cell + ' chunks, built ' + LMG.ahead + ' m ahead)' : 'OLD (per-chunk roll)') + ' -- next load'; l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); LMG.on = !LMG.on; try { localStorage.setItem('jax.lmgrid', LMG.on ? 'ON' : 'OLD'); } catch (er) {} l(); }); perfRow('PERFORMANCE', b); }, 0);
+function lmCell(cx, cz) { return [Math.floor(cx / LMG.cell), Math.floor(cz / LMG.cell)]; }
+function lmSpot(LX, LZ) { const R = rng(LX, LZ, 9001), h = Math.floor(LMG.cell / 2), j = () => Math.floor(R() * 3) - 1; return [LX * LMG.cell + h + j(), LZ * LMG.cell + h + j()]; }
+function lmIs(cx, cz) { if (!LMG.on) return false; const [LX, LZ] = lmCell(cx, cz), s = lmSpot(LX, LZ); return s[0] === cx && s[1] === cz; }
 function rng(cx, cz, salt = 0) { // mulberry32 seeded by the chunk
   let a = (Math.imul(cx | 0, 73856093) ^ Math.imul(cz | 0, 19349663) ^ Math.imul(CH.seed + salt, 83492791)) >>> 0;
   return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -1204,7 +1215,7 @@ function updateChunks() {
   if (stg && CHSTG.g) { /* (1925) the chunk being built: its next stages, within the frame's budget */ const t0 = performance.now(); CHSTG.live = true;
     try { do { const r = CHSTG.g.next(); if (r.done) { CHSTG.g = null; CHSTG.ch = null; CHSTG.n++; break; } } while (performance.now() - t0 < CHSTG.ms); } catch (e) { console.warn('chunk staged', e); CHSTG.g = null; CHSTG.ch = null; try { recording = false; CUR = null; } catch (er) {} } finally { CHSTG.live = false; }
     return; }
-  for (const [k, ch] of chunks) if (Math.hypot(ch.cx * cs - P.pos.x, ch.cz * cs - P.pos.z) > CH.unload && !(ch.keepT > performance.now())) { /* (1938) a prebuilt chunk is held */ const t0 = performance.now(); if (stg) { chunks.delete(k); CHSTG.ug = unloadChunkG(ch); try { do { if (CHSTG.ug.next().done) { CHSTG.ug = null; break; } } while (performance.now() - t0 < CHSTG.ms); } catch (e) { CHSTG.ug = null; } return; } unloadChunk(ch); chunks.delete(k); if (typeof GENT !== 'undefined') { GENT.unl.push([Math.round(performance.now()), k, Math.round(performance.now() - t0)]); if (GENT.unl.length > 40) GENT.unl.shift(); } return; }
+  for (const [k, ch] of chunks) if (Math.hypot(ch.cx * cs - P.pos.x, ch.cz * cs - P.pos.z) > CH.unload && !(ch.keepT > performance.now()) && !(LMG.on && lmIs(ch.cx, ch.cz) && Math.hypot(ch.cx * cs - P.pos.x, ch.cz * cs - P.pos.z) < LMG.keep)) { /* (1938) a prebuilt chunk is held; (1943) a landmark is kept to LMG.keep m */ const t0 = performance.now(); if (stg) { chunks.delete(k); CHSTG.ug = unloadChunkG(ch); try { do { if (CHSTG.ug.next().done) { CHSTG.ug = null; break; } } while (performance.now() - t0 < CHSTG.ms); } catch (e) { CHSTG.ug = null; } return; } unloadChunk(ch); chunks.delete(k); if (typeof GENT !== 'undefined') { GENT.unl.push([Math.round(performance.now()), k, Math.round(performance.now() - t0)]); if (GENT.unl.length > 40) GENT.unl.shift(); } return; }
   // load the nearest missing one
   let best = null, bd = 1e9; const la = stg ? Math.min(1, Math.hypot(P.vel.x, P.vel.z) / 40) * cs : 0, hv = Math.hypot(P.vel.x, P.vel.z) || 1, ax = P.pos.x + P.vel.x / hv * la, az = P.pos.z + P.vel.z / hv * la; /* (1925) LOOK-AHEAD: at speed the pick leans toward where she is going */
   for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) {
@@ -1214,6 +1225,10 @@ function updateChunks() {
     const d = Math.hypot(cx * cs - P.pos.x, cz * cs - P.pos.z), dl = Math.hypot(cx * cs - ax, cz * cs - az);
     if (d < CH.load && dl < bd) { bd = dl; best = [cx, cz]; }
   }
+  if (LMG.on && !(best && bd < cs)) { /* (1943) a landmark ahead, built early (unless the ground under her is missing) */ const [LX, LZ] = lmCell(pcx, pcz); let lb = null, ld = 1e9;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const sp = lmSpot(LX + a, LZ + b); if (chunks.has(sp[0] + ',' + sp[1]) || hubStrip(sp[0], sp[1])) continue; const d = Math.hypot(sp[0] * cs - P.pos.x, sp[1] * cs - P.pos.z), dl = Math.hypot(sp[0] * cs - ax, sp[1] * cs - az);
+      if (d < LMG.ahead && dl < ld) { ld = dl; lb = sp; } }
+    if (lb) { best = lb; LMG.built.push([Math.round(performance.now()), lb[0] + ',' + lb[1], Math.round(Math.hypot(lb[0] * cs - P.pos.x, lb[1] * cs - P.pos.z))]); if (LMG.built.length > 40) LMG.built.shift(); } }
   if (best) { if (stg) { CHSTG.g = genChunkG(best[0], best[1]); const t0 = performance.now(); CHSTG.live = true; try { do { const r = CHSTG.g.next(); if (r.done) { CHSTG.g = null; CHSTG.n++; break; } CHSTG.ch = r.value === 1 ? chunks.get(best[0] + ',' + best[1]) : null; } while (performance.now() - t0 < CHSTG.ms); } catch (e) { console.warn('chunk staged', e); CHSTG.g = null; try { recording = false; CUR = null; } catch (er) {} } finally { CHSTG.live = false; } }
     else genChunk(best[0], best[1]); }
 }
