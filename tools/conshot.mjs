@@ -12,7 +12,7 @@ await new Promise(r => setTimeout(r, 800));
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: +arg('w', 390), height: +arg('h', 844) } });
 page.on('pageerror', e => console.log('pageerror:', e.message)); page.on('console', m => { if (m.type() === 'warning' && /con|cube|sigil/i.test(m.text())) console.log('warn:', m.text().slice(0, 200)); });
-await page.addInitScript(t => { try { localStorage.setItem('jax.alive', 'ok'); localStorage.setItem('jax.crashes', '0'); if (t) localStorage.setItem('jax.time2', t); } catch (e) {} }, arg('time', ''));
+await page.addInitScript(t => { try { localStorage.setItem('jax.alive', 'ok'); localStorage.setItem('jax.crashes', '0'); if (t[0]) localStorage.setItem('jax.time2', t[0]); for (const kv of t[1] ? t[1].split(',') : []) { const [k, v] = kv.split(':'); localStorage.setItem(k, v); } } catch (e) {} }, [arg('time', ''), arg('ls', '')]);
 await page.goto(`http://localhost:${port}/index.html?go=1&noacct&sb=construct&x=${Date.now()}`);
 await page.waitForFunction(() => window.JAX && window.JAX.construct && window.JAX.construct.CON.built && window.LOADDONE && !document.getElementById('load'), null, { timeout: 600000, polling: 500 });
 await page.waitForTimeout(5000);
@@ -24,6 +24,7 @@ for (const v of views) {
     if (v === 'eye') { P.pos.set(c.x, 0, c.z + 22 * C.s); P.yaw = Math.PI; }
     if (v === 'ceil') { C.camOv = [0, 1.7, 24, 0, 22, -10, 70]; } if (v === 'high') { C.camOv = [24, 17, 22, 0, 22, -6, 72]; }
     if (v === 'wall') { C.camOv = [14.5, 2.2, -14.6, 24.6, 3.6, -24.9, 62]; }
+    if (v === 'mural') J.construct.muralCam(0, 12); if (v === 'mural2') J.construct.muralCam(3, 15);
     if (v === 'wide') { C.camOv = [26, 13, 24, 0, 3, -6, 70]; }
     if (v === 'sigil') { C.camOv = [15, 1.6, 4, 0, 1.4, 0, 55]; } if (v === 'sigil2') { C.camOv = [6, 2.4, 13, 0, 1.2, 0, 60]; } if (v === 'eye' || v === 'side' || v === 'cube') C.camOv = null;
     if (v === 'side') { P.pos.set(c.x + 9, 0, c.z + 1); P.yaw = -Math.PI / 2; }
