@@ -14,21 +14,55 @@ const HBKD = { on: (() => { try { return localStorage.getItem('jax.hubBackdrops'
   U: { uT: { value: 0 }, uDay: { value: 0 }, uC: { value: new THREE.Vector2() } } };
 const _hbkY = new THREE.Vector3(0, 1, 0), _hbkV = new THREE.Vector3(), _hbkC = new THREE.Color();
 function hbkBuild() { if (typeof CONLAY === 'undefined' || !CONLAY.on) { HBKD.g = 1; return; }
-  const c = CON.c, R = CON.R, L = [], F = [], rng = conRng(1884), G = new THREE.Group(); G.name = 'hub backdrops'; HBKD.U.uC.value.set(c.x, c.z);
+  const c = CON.c, R = CON.R, F = [], GL = {}, gl = k => GL[k || 'misc'] || (GL[k || 'misc'] = { L: [], X: [] }), rng = conRng(1884), G = new THREE.Group(); G.name = 'hub backdrops'; HBKD.U.uC.value.set(c.x, c.z);
   const MET = 0x24222a, MET2 = 0x34313c, DRK = 0x121016, PK = 0xff3fb8, CY = 0x3fe8ff, OR = 0xff8a2a, BRS = 0xb8862a, CBL = 0x18161c;
   // ---- a section's frame at u m along its arc: x = the tangent, y = up, z = INTO the room (off the wall face)
   const fr = (S, u) => { const a = S.a + u / S.r, n = new THREE.Vector3(-Math.sin(a), 0, -Math.cos(a)), t = new THREE.Vector3(-Math.cos(a), 0, Math.sin(a));
     return new THREE.Matrix4().makeBasis(t, _hbkY, n).setPosition(S.cx + S.r * Math.sin(a), 0, S.cz + S.r * Math.cos(a)); };
-  const add = (S, u, g, col, glow = 0) => { g.applyMatrix4(fr(S, u)); L.push(rafAttr(g, col, glow)); };
+  const add = (S, u, g, col, glow = 0) => { g.applyMatrix4(fr(S, u)); gl(S.grp).L.push(rafAttr(g, col, glow)); };
   const box = (S, u, w, h, d, y, z, col, glow = 0, rz = 0) => { const g = new THREE.BoxGeometry(w, h, d); if (rz) g.rotateZ(rz); g.translate(0, y, z); add(S, u, g, col, glow); };
   const vcyl = (S, u, r, h, y, z, col, seg = 8, glow = 0) => { const g = new THREE.CylinderGeometry(r, r, h, seg, 1, true); g.translate(0, y, z); add(S, u, g, col, glow); };
   const ring = (S, u, R0, r0, y, z, col, ax = 'z') => { const g = new THREE.TorusGeometry(R0, r0, 4, 12); if (ax === 'y' || ax === false) g.rotateX(Math.PI / 2); if (ax === 'x') g.rotateY(Math.PI / 2); g.translate(0, y, z); add(S, u, g, col); };
   const loc = (S, u, y, z) => new THREE.Vector3(0, y, z).applyMatrix4(fr(S, u));
-  const tube = (S, pts, r, col, glow = 0) => L.push(rafAttr(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(([u, y, z]) => loc(S, u, y, z))), Math.max(8, pts.length * 3), r, 5, false), col, glow));
+  const tube = (S, pts, r, col, glow = 0) => gl(S.grp).L.push(rafAttr(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(([u, y, z]) => loc(S, u, y, z))), Math.max(8, pts.length * 3), r, 5, false), col, glow));
   /* a horizontal run along the arc (u0..u1) at y, z: short straight pieces so it follows the curve */
   const hrun = (S, u0, u1, r, y, z, col, glow = 0) => { const n = Math.max(1, Math.ceil((u1 - u0) / 1.4)), d = (u1 - u0) / n; for (let i = 0; i < n; i++) { const g = new THREE.CylinderGeometry(r, r, d * 1.02, 8, 1, true).rotateZ(Math.PI / 2); g.translate(0, y, z); add(S, u0 + d * (i + .5), g, col, glow); } };
   const fq = (S, u, w, h, y, z, k, s = rng(), floor = false) => { const g = new THREE.PlaneGeometry(w, h); if (floor) { g.rotateX(-Math.PI / 2); g.translate(0, y, z + h / 2); } else g.translate(0, y, z);
     g.applyMatrix4(fr(S, u)); const n = g.attributes.position.count; g.setAttribute('aK', new THREE.BufferAttribute(new Float32Array(n).fill(k), 1)); g.setAttribute('aS', new THREE.BufferAttribute(new Float32Array(n).fill(s), 1)); F.push(g); };
+  // ---- lit faces in the Construct worker's shared SCREEN program (05za conScrMat: 0 code / 1 graph / 2 noise / 4 bars / 5 lit room / 6 sign atlas / 9 casing)
+  const sAt = (S, u, g) => { g = g.index ? g.toNonIndexed() : g; g.applyMatrix4(fr(S, u)); return g; };
+  const scas = (S, u, w, h, d, y, z, col) => gl(S.grp).X.push(conScrAttr(sAt(S, u, new THREE.BoxGeometry(w, h, d).translate(0, y, z)), 9, 0, col != null ? col : CONSCAS[Math.floor(rng() * CONSCAS.length)]));
+  const sface = (S, u, w, h, y, z, k, col, sd = rng() * 10) => gl(S.grp).X.push(conScrAttr(sAt(S, u, new THREE.PlaneGeometry(w, h).translate(0, y, z)), k, sd, col != null ? col : CONSP[Math.floor(rng() * CONSP.length)]));
+  const sunit = (S, u, w, h, y, z, k) => { scas(S, u, w, h, .3, y, z - .15); sface(S, u, w * .86, h * .8, y, z + .008, k); };
+  const ATL = ['ramen', 'hub', 'bunny', 'chev', 'gun', 'body', 'vend'];
+  const ssign = (S, u, h, y, z, key) => { const r = CONDS_R[key]; if (!r) return 0; const w = h * r[2] / r[3], g = sAt(S, u, new THREE.PlaneGeometry(w, h).translate(0, y, z)), uv = g.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (r[0] + uv.getX(i) * r[2]) / 1024, 1 - (r[1] + (1 - uv.getY(i)) * r[3]) / 512); gl(S.grp).X.push(conScrAttr(g, 6, rng() * 10, 0xffffff)); scas(S, u, w + .2, h + .2, .12, y, z - .07, 0x1a1820); return w; };
+  const skind = () => { const r = rng(); return r < .38 ? 0 : r < .6 ? 1 : r < .78 ? 2 : 4; };
+  const NEON = [0xff3fb8, 0x3fe8ff, 0xff3fb8, 0xffa63a, 0xb48cff];
+  const FACADE = {
+    /* stacked architecture: rows of lit rooms / screen clusters / a big sign / a pipe + vent band, each row on a ledge with a lit kick strip (+ a rail), neon verticals */
+    facade(S) { const { w: W, y1 } = S; let y = S.y0 + (S.tier === 2 ? 1.5 : .35), row = 0;
+      while (y + 1.1 <= y1 - .1) { const r = rng(), kind = row === 0 && S.tier === 3 ? 'win' : r < .42 ? 'win' : r < .72 ? 'scr' : r < .86 ? 'sign' : 'pipe'; let rh = kind === 'win' ? 1.7 : kind === 'scr' ? 1.6 : kind === 'sign' ? 2.0 : 1.2; rh = Math.min(rh, y1 - .1 - y); const yc = y + rh / 2;
+        if (kind === 'win') { const n = Math.max(1, Math.floor(W / 1.75)), cw = W / n; for (let i = 0; i < n; i++) { const u = -W / 2 + cw * (i + .5);
+            if (rng() < .1) { box(S, u, cw - .1, rh - .1, .2, yc, .1, MET); continue; } scas(S, u, cw - .08, rh - .08, .34, yc, .17, 0x24222a); sface(S, u, cw - .34, rh - .4, yc, .35, 5, 0xffffff, rng() < .55 ? 2 + rng() * 3 : 6 + rng() * 3); } }
+        else if (kind === 'scr' || kind === 'sign') { let u = -W / 2 + .15; if (kind === 'sign') { const key = ATL[Math.floor(rng() * ATL.length)], cu = (rng() - .5) * (W * .5), w = ssign(S, cu, rh - .2, yc, .32, key); const a = cu - w / 2 - .2, b = cu + w / 2 + .2;
+              for (let q = u; q < a - .9;) { const sw = Math.min(a - q, .9 + rng() * 1.2); sunit(S, q + sw / 2, sw - .1, (rh - .25) * (.6 + rng() * .4), yc + (rng() - .5) * .2, .2 + rng() * .25, skind()); q += sw; } u = b; }
+            while (u < W / 2 - .8) { const sw = Math.min(W / 2 - u, .9 + rng() * 1.5), sh = (rh - .2) * (.55 + rng() * .45); sunit(S, u + sw / 2, sw - .1, sh, yc + (rng() - .5) * (rh - .2 - sh), .2 + rng() * .3, skind()); u += sw; } }
+        else { box(S, 0, W, rh - .1, .3, yc, .15, MET2); hrun(S, -W / 2 + .2, W / 2 - .2, .14, yc + .25, .45, 0x3a3644); hrun(S, -W / 2 + .2, W / 2 - .2, .1, yc - .2, .4, 0x4a3a30);
+          for (let q = -W / 2 + 1; q < W / 2 - .6; q += 2.4) { box(S, q, .9, .55, .1, yc, .33, DRK); for (let k = 0; k < 4; k++) box(S, q, .84, .05, .06, yc - .2 + k * .13, .4, 0x5a5662); sface(S, q, .7, .38, yc, .335, 4, OR); } }
+        const ly = y + rh + .04, col = NEON[(row + Math.floor(rng() * 2)) % NEON.length]; box(S, 0, W + .1, .12, .75, ly, .38, MET2); box(S, 0, W + .1, .06, .04, ly - .02, .77, col, 1.1);
+        if (rng() < .5) { box(S, 0, W, .05, .05, ly + .95, .72, 0x5a5662); for (let q = -W / 2 + .3; q < W / 2; q += 1.6) box(S, q, .05, .95, .05, ly + .48, .72, 0x5a5662); }
+        y = ly + .16; row++; }
+      for (let k = 0; k < Math.max(1, Math.round(W / 6)); k++) { const u = (rng() - .5) * (W - .6); box(S, u, .07, y1 - S.y0 - .4, .05, (S.y0 + y1) / 2, .82, NEON[Math.floor(rng() * NEON.length)], .9); } },
+    /* the portal look (Colin loved it), upward: a dense wall of screens at layered depths, a few cables */
+    screenwall(S) { const { w: W, y0, y1 } = S, cols = Math.max(2, Math.floor((W - .3) / 1.45)), rows = Math.max(2, Math.floor((y1 - y0 - .6) / 1.0));
+      for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) { if (rng() < .06) continue; const u = (i - (cols - 1) / 2) * 1.45 + (rng() - .5) * .12, bw = rng() < .18 ? 1.0 : 1.32; sunit(S, u, bw, .86, y0 + .7 + j * 1.0, .25 + rng() * .45, skind()); }
+      for (let j = 1; j < rows; j += 3) { box(S, 0, W, .1, .5, y0 + .2 + j * 1.0, .25, MET2); box(S, 0, W, .04, .03, y0 + .16 + j * 1.0, .51, j % 2 ? 0x3fe8ff : 0xff3fb8, 1.1); }
+      for (let q = -W / 2 + .8; q < W / 2 - .6; q += 2.2 + rng() * 2) tube(S, [[q, y1 - .1, .2], [q + .3, y1 - 1.2 - rng() * 2, .75], [q + .6, y1 - .1, .25]], .035, CBL); },
+    /* a narrow tier-1 gap (between / beside murals): a stack of screens + a lit door + a small sign */
+    lowstack(S) { const { w: W, y0 } = S; const dw = Math.min(1.3, W * .4); scas(S, -W / 2 + dw / 2 + .1, dw + .2, 2.6, .3, y0 + 1.3, .15, 0x24222a); sface(S, -W / 2 + dw / 2 + .1, dw, 2.3, y0 + 1.25, .31, 5, 0xffffff, rng() < .5 ? 3 : 7);
+      let y = y0 + .5; const u0 = -W / 2 + dw + .3, w2 = W / 2 - u0 - .1; if (w2 > .7) while (y < 7.2) { const sh = .7 + rng() * .5; sunit(S, u0 + w2 / 2, Math.min(w2, 1.6), sh, y + sh / 2, .25 + rng() * .2, skind()); y += sh + .15; }
+      if (W > 2.4) ssign(S, -W / 2 + dw / 2 + .1, .9, y0 + 3.3, .3, ['ramen', 'vend', 'gun'][Math.floor(rng() * 3)]); box(S, 0, .06, 7, .05, 3.6, .45, NEON[Math.floor(rng() * NEON.length)], .9); } };
   // ---- THE FORMS (each over u in [-W/2, W/2], y from y0 to y1)
   const FORMS = {
     racks(S) { const { w: W, y0 } = S, n = Math.max(2, Math.floor((W - .4) / 1.35)), u0 = -(n - 1) * 1.35 / 2;
@@ -86,24 +120,36 @@ function hbkBuild() { if (typeof CONLAY === 'undefined' || !CONLAY.on) { HBKD.g 
   // ---- THE SECTIONS: free stretches of every wall (murals + their lamps cut out), each split ~9 m, a form each (neighbours differ)
   const mur = []; try { const Pm = CONPLQ.mesh, M = new THREE.Matrix4(), v = new THREE.Vector3(); if (Pm) for (let i = 0; i < Pm.count; i++) { Pm.getMatrixAt(i, M); v.setFromMatrixPosition(M); mur.push([v.x, v.z]); } } catch (e) {}
   const secs = HBKD.secs; let fi = 0;
-  const span = (cx, cz, r, a0, a1, y0, y1, tier, forms, cut = []) => { const ivs = [[a0, a1]], mg = 2.7 / r;
+  let cg = 'misc', minLen = 4.2; const span = (cx, cz, r, a0, a1, y0, y1, tier, forms, cut = []) => { const ivs = [[a0, a1]], mg = 2.7 / r;
     if (tier === 1) for (const [mx, mz] of mur) { const d = Math.hypot(mx - cx, mz - cz); if (Math.abs(d - (r - 2.5)) > 2.2) continue; cut.push(Math.atan2(mx - cx, mz - cz)); }
     const cuts = cut.map(m => [m - mg, m + mg]); let out = ivs; for (const [b0, b1] of cuts) { const nx = []; for (const [p0, p1] of out) { let m0 = b0, m1 = b1; while (m0 < p0 - Math.PI) { m0 += Math.PI * 2; m1 += Math.PI * 2; } while (m0 > p1 + Math.PI) { m0 -= Math.PI * 2; m1 -= Math.PI * 2; }
         if (m1 <= p0 || m0 >= p1) { nx.push([p0, p1]); continue; } if (m0 > p0) nx.push([p0, m0]); if (m1 < p1) nx.push([m1, p1]); } out = nx; }
-    for (const [p0, p1] of out) { const len = (p1 - p0) * r; if (len < 4.2) continue; const n = Math.max(1, Math.round(len / 9.5)), w = len / n;
-      for (let i = 0; i < n; i++) { const S = { cx, cz, r, a: p0 + (i + .5) * w / r, w: w - .7, y0, y1, tier, form: forms[fi++ % forms.length] }; secs.push(S); } } };
+    for (const [p0, p1] of out) { const len = (p1 - p0) * r; if (len < minLen) continue; const n = Math.max(1, Math.round(len / 9.5)), w = len / n;
+      for (let i = 0; i < n; i++) { const S = { cx, cz, r, a: p0 + (i + .5) * w / r, w: w - .7, y0, y1, tier, grp: cg, form: forms[fi++ % forms.length] }; secs.push(S); } } };
   const rm = CONLAY.rooms.slice().sort((p, q) => p.a - q.a), pyl = 2.9;
-  for (let k = 0; k < rm.length; k++) { const A = rm[k], B = rm[(k + 1) % rm.length], a0 = A.a + A.be + pyl / R, a1 = B.a - B.be + (k === rm.length - 1 ? Math.PI * 2 : 0) - pyl / R;
-    fi = k; span(c.x, c.z, R + 1.5, a0, a1, 8.55, 15.4, 2, ['fans', 'screens', 'pipes', 'cables']); fi = k; span(c.x, c.z, R + 3, a0, a1, 16.55, 23.4, 3, ['city', 'cables', 'city', 'fans']); fi = k; span(c.x, c.z, R, a0, a1, .05, 7.6, 1, ['pipes', 'cables']); }
-  for (const Q of rm) { if (Q.id === 'garage') continue; const a0 = Q.a - Q.th + pyl / Q.r, a1 = Q.a + Q.th - pyl / Q.r;
-    if (Q.id === 'east') { fi = 1; span(Q.x, Q.z, Q.r, a0, Q.a - .80, .05, 7.6, 1, ['city', 'containers']); fi = 0; span(Q.x, Q.z, Q.r, Q.a + 1.16, a1, .05, 7.6, 1, ['machine', 'pipes']); }
-    else if (Q.id === 'portal') { fi = 0; span(Q.x, Q.z, Q.r, a0, a1, .05, 7.6, 1, ['racks', 'screens', 'machine', 'containers', 'racks', 'city']); }
-    else { fi = 0; span(Q.x, Q.z, Q.r, a0, a1, .05, 7.6, 1, ['racks', 'screens']); }
-    fi = Q.id === 'west' ? 1 : 0; span(Q.x, Q.z, Q.r + 1.5, a0 + .05, a1 - .05, 8.55, 15.4, 2, Q.id === 'east' ? ['cables'] : ['cables', 'fans', 'pipes']); }
+  /* (1900+, the fill split with the Construct worker: theirs = the SE / SW arcs, the title set, the garage) the NE + NW main arcs: every tier */
+  for (let k = 0; k < rm.length; k++) { const A = rm[k], B = rm[(k + 1) % rm.length]; if (A.id === 'garage' || B.id === 'garage') continue; const a0 = A.a + A.be + pyl / R, a1 = B.a - B.be + (k === rm.length - 1 ? Math.PI * 2 : 0) - pyl / R; cg = 'arc' + k;
+    fi = 0; span(c.x, c.z, R + 1.5, a0, a1, 8.55, 15.4, 2, ['facade']); span(c.x, c.z, R + 3, a0, a1, 16.55, 23.4, 3, ['facade']); minLen = 1.6; span(c.x, c.z, R, a0, a1, .05, 7.6, 1, ['lowstack']); minLen = 4.2; }
+  /* the EAST + WEST rooms (every tier; the murals + the east hop route clear), the PORTAL room (its floor forms + the screen wall upward) */
+  for (const Q of rm) { if (Q.id === 'garage') continue; const a0 = Q.a - Q.th + pyl / Q.r, a1 = Q.a + Q.th - pyl / Q.r; cg = Q.id;
+    if (Q.id === 'portal') { fi = 0; span(Q.x, Q.z, Q.r, a0, a1, .05, 7.6, 1, ['racks', 'screens', 'machine', 'containers', 'racks', 'city']); span(Q.x, Q.z, Q.r + 1.5, a0 + .05, a1 - .05, 8.55, 15.4, 2, ['screenwall']); span(Q.x, Q.z, Q.r + 3, a0 + .1, a1 - .1, 16.55, 23.4, 3, ['screenwall', 'facade']); continue; }
+    const hop = Q.id === 'east' ? [Q.a - .80, Q.a + 1.16] : null; minLen = 1.6; fi = 0;
+    if (hop) { span(Q.x, Q.z, Q.r, a0, hop[0], .05, 7.6, 1, ['lowstack']); span(Q.x, Q.z, Q.r, hop[1], a1, .05, 7.6, 1, ['lowstack']); } else span(Q.x, Q.z, Q.r, a0, a1, .05, 7.6, 1, ['lowstack']); minLen = 4.2;
+    span(Q.x, Q.z, Q.r + 1.5, a0 + .05, a1 - .05, 8.55, 15.4, 2, ['facade']); span(Q.x, Q.z, Q.r + 3, a0 + .1, a1 - .1, 16.55, 23.4, 3, ['facade']); }
   /* (1889+) the main arcs either side of the garage doorway are the Construct worker's HUB DISTRICTS: nothing of ours there, any tier */
   { const keep = secs.filter(S => { if (S.cx !== c.x || S.cz !== c.z) return true; const a = Math.atan2(Math.sin(S.a), Math.cos(S.a)), h = S.w / 2 / S.r; return !(Math.abs(a) + h > .505 && Math.abs(a) - h < 1.168); }); secs.length = 0; secs.push(...keep); }
-  for (const S of secs) try { FORMS[S.form](S); } catch (e) { console.warn('backdrop', S.form, e); }
-  if (L.length) { const g = mergeGeometries(L); L.forEach(q => q.dispose()); const m = new THREE.Mesh(g, CON.hall.material); m.frustumCulled = false; G.add(m); HBKD.tris += g.attributes.position.count / 3; HBKD.draws++; }
+  for (const S of secs) try { (FORMS[S.form] || FACADE[S.form])(S); } catch (e) { console.warn('backdrop', S.form, e); }
+  /* THE 8 SEAM PYLONS (3.6 m square, 25 m, at R + .9 either side of each doorway): neon corner strips, lit bands, a tall sign, a stack of small screens, a ledge
+     with a lit rail, pipes up the sides */
+  for (const Q of rm) for (const sd of [-1, 1]) { const S = { cx: c.x, cz: c.z, r: R + .9 - 1.8, a: Q.a + sd * Q.be, w: 3.6, y0: 0, y1: 25.4, tier: 0, grp: 'pyl' }, col = Q.id === 'portal' ? 0x3fe8ff : Q.id === 'garage' ? 0xff3fb8 : 0xffa63a;
+    for (const cu of [-1.74, 1.74]) box(S, cu, .08, 24.6, .08, 12.6, .02, col, 1.2); for (const y of [4.2, 12.4, 20.6]) box(S, 0, 3.7, .1, .1, y, .04, y === 12.4 ? 0xff3fb8 : col, 1.1);
+    ssign(S, 0, 3.0, 9.6, .12, ['hub', 'bunny', 'chev'][(Q.a * 3 + sd + 9 | 0) % 3]); for (let k = 0; k < 3; k++) sunit(S, (k - 1) * 1.05, .95, .7, 2.0 + (k % 2) * .8, .2, skind());
+    box(S, 0, 3.9, .14, 1.3, 14.6, .6, MET2); box(S, 0, 3.9, .05, .05, 15.5, 1.2, col, 1.0); for (const q of [-1.8, 0, 1.8]) box(S, q, .05, .9, .05, 15.05, 1.2, 0x5a5662);
+    sunit(S, 0, 2.6, 1.4, 17.8, .25, skind()); for (const cu of [-2.0, 2.0]) { vcyl(S, cu, .16, 24, 12.2, -.6, 0x3a3644, 8); for (let y = 2; y < 24; y += 3.1) ring(S, cu, .2, .05, y, -.6, BRS, 'y'); } }
+  /* each wall group: ONE mesh in the hall material + ONE in the screen program, each culled on its own */
+  for (const [k, Gq] of Object.entries(GL)) { for (const [list, mat] of [[Gq.L, CON.hall.material], [Gq.X, Gq.X.length ? conScrMat() : null]]) { if (!list.length) continue; const g = mergeGeometries(list); list.forEach(q => q.dispose()); if (!g) continue;
+      g.computeBoundingSphere(); g.boundingSphere.radius += .5; const m = new THREE.Mesh(g, mat); m.name = 'hbk.' + k; m.frustumCulled = true; G.add(m); HBKD.tris += g.attributes.position.count / 3; HBKD.draws++; } }
+  if (HBKD.secs.some(S => S.form) && typeof conDistAtlas === 'function') conDistAtlas();
   if (F.length) { const g = mergeGeometries(F); F.forEach(q => q.dispose());
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: HBKD.U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false, fog: false,
       vertexShader: 'attribute float aK, aS; varying vec2 vUv; varying float vK, vS; varying vec3 vWp, vN; void main() { vUv = uv; vK = aK; vS = aS; vN = normal; vec4 w = modelMatrix * vec4(position, 1.); vWp = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',

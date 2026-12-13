@@ -28,6 +28,8 @@ for (const v of views) {
     if (v === 'far') J.construct.mural(200); if (v === 'mnear') { const p = J.construct.muralCam(0, 6); const C = J.construct.CON; J.construct.tp(C.camOv[0], 0, C.camOv[2]); C.camOv = null; J.player.yaw = Math.atan2(-(p[0] - C.c.x - (J.player.pos.x - C.c.x)), -(p[2] - C.c.z - (J.player.pos.z - C.c.z))); J.construct.setYaw(J.player.yaw); }
     if (/^bd\d+$/.test(v) && J.backdrops) J.backdrops.cam(+v.slice(2));
     if (v === 'bdw') { C.camOv = [-6, 1.9, 6, 4, 9, -30, 70]; } if (v === 'bdn') { C.camOv = [8, 1.9, -4, 26, 11, -16, 64]; }
+    { const m = /^(j|f)(ne|nw|e|w|p|pyl)$/.exec(v); if (m) { const A = { ne: 2.35, nw: -2.35, e: Math.PI / 2, w: -Math.PI / 2, p: Math.PI, pyl: 1.97 }[m[2]], far = m[2] === 'e' || m[2] === 'w' || m[2] === 'p' ? 40 : 31, h = m[1] === 'j' ? 13 : 1.8;
+      const ca = A + (m[2] === 'pyl' ? .5 : 0), cr = m[2] === 'pyl' ? 14 : 4; C.camOv = [Math.sin(ca) * cr, h, Math.cos(ca) * cr, Math.sin(A) * far, m[1] === 'j' ? 15 : 9, Math.cos(A) * far, 72]; } }
     if (v === 'mural') J.construct.muralCam(0, 12); if (v === 'mural2') J.construct.muralCam(3, 15);
     if (v === 'wide' || v === 'far') { C.camOv = [26, 13, 24, 0, 3, -6, 70]; }
     if (v === 'sigil') { C.camOv = [15, 1.6, 4, 0, 1.4, 0, 55]; } if (v === 'sigil2') { C.camOv = [6, 2.4, 13, 0, 1.2, 0, 60]; } if (v === 'eye' || v === 'side' || v === 'cube') C.camOv = null;
