@@ -211,3 +211,11 @@ a hold-to-turn interaction on the right stick (angle accumulated, a ratchet clic
 - Off the pad: the hologram goes down first, then the set rises back. The gate stays armed (the latch). With the set on, the hologram shows only while she's on a pad (or the gate transition runs).
 - The holo stand is dropped: the centre is the hologram's home again.
 - Frames: tools/evidence/construct_hub_lift_sink_phone.jpg (stepping on | set sunk + hologram up, the gate visible | stepped off, set back).
+
+## STEP 2: the seamless JACK IN (Colin: "you literally walk off that stage and you're in the hub") -- HUB ENTRY: STAGE (default) / OLD
+- From the title (or a fresh open; not a hub return from a zone page or another sandbox: `document.referrer` has no `sb=` / `zone=`), once the loader is gone: the camera sits at the TITLE pose (the matched one: 6.32 m in front of her, 0.97 m over the deck, fov 34, 9 px lens shift). She stands on the set's deck in her idle, facing it: the title screen come alive.
+- After a 1.0 s beat the camera SWINGS round her (1.5 s, eased in-out, an orbit round her side, never through her), with fov and lens shift easing to the game's. It lands on the game's own follow camera behind her, facing the gate, and control is hers.
+- She walks off the deck (solid, 0.62 m) and down two steps (0.42 / 0.21 m) on the gate side toward the portal. Deck and steps ride the lift.
+- The camera is overridden at render (conInCam in conLight) and the game's own camera is put back after every render (scene.onAfterRender, chained), so the follow rig never sees the override. The title page itself is untouched.
+- Debug: `JAX.construct.intro(1)` replays it; `JAX.construct.intro()` gives the phase.
+- Frames: tools/evidence/construct_hub_stage_entry_phone.jpg (title pose in the hub | mid swing | behind her | walking off toward the gate).
