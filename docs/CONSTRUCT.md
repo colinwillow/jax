@@ -338,3 +338,26 @@ Colin's refs: images/reference/construct/stage_backdrop_ref_1.webp, _2.webp. The
 - Low pieces (desk, stacks, speakers) are colliders tagged 'chamber': off while the set folds.
 - Debug: JAX.construct.fx().backdrop.
 - Evidence: images/feedback/hub_stage_backdrop_vs_ref.jpg (ref | wide), hub_stage_backdrop_stagecam_phone.jpg (STAGE camera), hub_stage_backdrop_desk_phone.jpg.
+
+## HUB SCREENS: SPREAD (default) / DEN / OFF — reloads (jax.hubScreens)
+Colin on the 1885 den: "a lot more screens than I was envisioning ... the phone kinda heats up". Toned down and spread out.
+- STAGE (SPREAD): a small cluster in the chamber's space:
+  - the desk with its 3 monitors
+  - a 2 x 3 stack behind it
+  - the 2 leaning hero-card screens
+  - a low rack each side, each with a small screen
+  - 6 cables, 2 hoses
+  - 2 lamps (desk + hanging); the cyan wash is weaker
+  - 13 screens.
+- HUB: 4 freestanding clusters in world space, each ONE mesh (frustum-culled on its own). The casings are drawn by the screen shader (kind 9: dark, normal-shaded), so each cluster is one draw. They stay clear of the walls the look worker dresses (05zd).
+  - a four-way screen hung from the rafters over the path to the portal: (0, 9.8, -9)
+  - a trio on a bar over the west side: (-12, 11.2, 6.5)
+  - a kiosk beside the east doorway: (20.5, 0, 9.8), solid
+  - a kiosk beside the west doorway: (-20.5, 0, -9.8), solid
+  - The kiosks turn to face the hub centre. 15 screens.
+- One shared screen program (conScrMat) for the den, the stage and the hub. Content steps at 10 Hz and freezes beyond 32 m; nothing off-screen is drawn.
+- Numbers (iPhone portrait, headless, renderer.info for one frame):
+  - DEN (1885): 83 screens, den mesh 24.6k tris. Stage view 121 calls / 289k tris; wide N 137 / 291k; wide NW 129 / 291k.
+  - SPREAD: 28 screens, stage mesh 8.1k tris. Stage view 123 / 273k; wide N 129 / 274k; wide NW 133 / 275k.
+  - Tris drop by about 16k. Calls stay about the same: the hub clusters add a draw only while on screen. The big saving is the screen area the shader fills: about a third of the screens, and at most 6 per view.
+- Evidence: images/feedback/hub_screens_spread_stagecam_phone.jpg, hub_screens_spread_wide_a.jpg, hub_screens_spread_wide_b.jpg.
