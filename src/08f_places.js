@@ -12,9 +12,9 @@
 const PLACES = { view: (() => { try { return localStorage.getItem('jax.portalView') === 'VOXEL' ? 'VOXEL' : 'REAL'; } catch (e) { return 'REAL'; } })(),
   pano: {}, shots: {}, q: [], busy: false, mb: 0, log: [], hole: {}, card: {} };
 function placesUrl(id, f) { return './images/places/' + id + '/' + f + '?v=' + BUILD; }
-function placesQueue(id, f, put) { const k = id + '/' + f; if (PLACES.q.some(e => e.k === k) || PLACES.log.some(e => e.k === k)) return; PLACES.q.push({ k, id, f, put }); placesPump(); }
+function placesQueue(id, f, put, opt) { const k = id + '/' + f; if (PLACES.q.some(e => e.k === k) || PLACES.log.some(e => e.k === k)) return; PLACES.q.push({ k, id, f, put, opt }); placesPump(); }
 function placesPump() { if (PLACES.busy || !PLACES.q.length) return; const J = PLACES.q.shift(); PLACES.busy = true; const t0 = performance.now();
-  fetch(placesUrl(J.id, J.f)).then(r => r.ok ? r.blob() : Promise.reject(r.status)).then(b => createImageBitmap(b)).then(bm => { J.put(bm); const mb = bm.width * bm.height * 4 / 1048576; PLACES.mb += mb;
+  fetch(placesUrl(J.id, J.f)).then(r => r.ok ? r.blob() : Promise.reject(r.status)).then(b => J.opt ? createImageBitmap(b, J.opt) : createImageBitmap(b)).then(bm => { J.put(bm); const mb = bm.width * bm.height * 4 / 1048576; PLACES.mb += mb;
     PLACES.log.push({ k: J.k, ms: Math.round(performance.now() - t0), mb: +mb.toFixed(1) }); }).catch(e => { PLACES.log.push({ k: J.k, err: String(e) }); })
     .finally(() => { PLACES.busy = false; setTimeout(placesPump, 120); }); }   /* paced: one file, decoded, then a beat, then the next */
 // ---- THE PORTAL
@@ -36,7 +36,7 @@ function placesHoleScene(D, C) { if (PLACES.view !== 'REAL' || !D) return null; 
 // ---- THE CARD: the real shots, a slow crossfade (5 s each, 1.2 s fade)
 function placesCardTex(D) { if (PLACES.view !== 'REAL' || !D) return null; const id = D.id; let K = PLACES.card[id];
   if (!K) { K = PLACES.card[id] = { bms: [], cv: document.createElement('canvas'), tex: null, t0: performance.now(), last: 0 }; K.cv.width = 512; K.cv.height = 288;
-    for (const f of ['shot1.webp', 'shot2.webp', 'shot3.webp']) placesQueue(id, f, bm => { K.bms.push(bm); }); return null; }
+    for (const f of ['shot1.webp', 'shot2.webp', 'shot3.webp']) placesQueue(id, f, bm => { K.bms.push(bm); }, { resizeWidth: 512, resizeHeight: 288, resizeQuality: 'high' }); return null; } /* decoded at the card's size: .56 MB each, not 2.3 */
   if (!K.bms.length) return null; if (!K.tex) { K.tex = new THREE.CanvasTexture(K.cv); K.tex.colorSpace = THREE.SRGBColorSpace; }
   const now = performance.now(); if (now - K.last > 50) { K.last = now; const g = K.cv.getContext('2d'), n = K.bms.length, T = (now - K.t0) / 1000, per = 5, i = Math.floor(T / per) % n, f = T % per, a = Math.max(0, (f - (per - 1.2)) / 1.2);
     const draw = (bm, al) => { g.globalAlpha = al; const s = Math.max(512 / bm.width, 288 / bm.height), w = bm.width * s, h = bm.height * s, z = 1 + .04 * (f / per); g.drawImage(bm, (512 - w * z) / 2, (288 - h * z) / 2, w * z, h * z); };
@@ -49,4 +49,4 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); PLACES.view = PLACES.view === 'REAL' ? 'VOXEL' : 'REAL'; try { localStorage.setItem('jax.portalView', PLACES.view); } catch (er) {} l(); }); perfRow('LOOK', b);
   const d = document.createElement('div'); d.style.cssText = 'color:#cff;font:800 10px system-ui,sans-serif;padding:3px 0'; perfRow('LOOK', d);
   setInterval(() => { if (!d.isConnected) return; d.textContent = 'PLACES loaded: ' + (Object.keys(PLACES.pano).filter(k => PLACES.pano[k].tex).join(' ') || '-') + ' · cards ' + (Object.keys(PLACES.card).join(' ') || '-') + ' · ' + PLACES.mb.toFixed(1) + ' MB · queue ' + PLACES.q.length; }, 1000);
-  if (window.JAX) JAX.places = PLACES; }, 0);
+  if (window.JAX) { JAX.places = PLACES; JAX.placesCard = id => { const t = placesCardTex({ id }); return t ? PLACES.card[id].cv.toDataURL('image/jpeg', .85) : null; }; } }, 0);
