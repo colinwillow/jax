@@ -1756,7 +1756,7 @@ function conPadTick(dt) { const P = player;
   CON.gateGK.value = 1.6 + (D ? 4.4 * G.lock : 0); G.open += ((D && G.lock >= 1 ? 1 : 0) - G.open) * Math.min(1, dt * 2.5);
   { /* (Colin: the portal's idle STARFIELD on) PORTAL IDLE: nothing armed -> the hole stays half open on the MIRROR view's starfield (placesHoleScene(null)), dim + calm
        (no charge); arming DIPS the hole (.3 s), swaps to the place's pattern at the bottom of the dip, then it charges + opens as before: no hard cut */
-    const idleOK = CONHOLE.on && CONHOLE.idle && typeof PLACES !== 'undefined' && PLACES.view === 'MIRROR' && typeof placesHoleScene === 'function' && CON.st === 'hall';
+    const idleOK = CONHOLE.on && CONHOLE.idle && typeof PLACES !== 'undefined' && PLACES.view === 'MIRROR' && typeof placesHoleScene === 'function' && CON.st === 'hall' && (typeof placesIdleOn !== 'function' || placesIdleOn());   /* (08f PORTAL IDLE: CLOSED -> stays shut) */
     const id = D ? D.id : null; if (id !== G.want) { G.want = id; G.dip = 1; } G.dip = Math.max(0, (G.dip || 0) - dt * 3.2); if (G.dip < .5) G.show = G.want;   /* the swap at the bottom */
     G.io = (G.io || 0) + ((idleOK && !G.show ? .9 : 0) - (G.io || 0)) * Math.min(1, dt * 2); CONHOLE.showD = G.show ? CON_DEST.find(d => d.id === G.show) : null; CONHOLE.idleOn = idleOK && !G.show; }
   const dipK = 1 - .88 * Math.sin(Math.min(1, 1 - (G.dip || 0)) * Math.PI) * ((G.dip || 0) > 0 ? 1 : 0), oV = Math.max(G.open, G.io) * dipK;
