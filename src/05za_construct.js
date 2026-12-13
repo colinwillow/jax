@@ -2335,7 +2335,7 @@ function conDeresRestore() { const R = CONDR; for (const it of R.list) { it.q.po
 function conGo(D, o) { if (!D || CON.st !== 'hall') return; conBwApply(); CON.st = 'dissolve'; conUntuck(); if (CON.drop === 'SHORT' && !D.url) conArLift(); CON.go = { D, t: 0 }; CONU.uDis.value.set(o.x, o.y, o.z, .01); try { conDeresStart(o); } catch (e) { console.warn('deres', e); }
   try { sfxSet('whoosh', .5, .55, .7); } catch (e) {} try { shake = Math.max(shake || 0, .12); } catch (e) {} }
 function conGoTick(dt) { const G = CON.go; G.t += dt;
-  if (CON.st === 'dissolve') { const u = Math.min(1, G.t / CONGO.dis); CONU.uDis.value.w = .01 + 130 * Math.pow(u, 1.6); if (u > .35) CON.beamM.visible = false;
+  if (CON.st === 'dissolve') { const u = Math.min(1, G.t / CONGO.dis); if (G.D.url && u > .72 && !G.cov) { G.cov = 1; try { if (window.cpwCover) window.cpwCover(); } catch (e) {} }   /* (a page destination) the warp cover fades up over the white: it carries on across the page load (index.html) */ CONU.uDis.value.w = .01 + 130 * Math.pow(u, 1.6); if (u > .35) CON.beamM.visible = false;
     if (G.t < CONGO.dis) return;
     // into the city: she stands at the story's start, the hall hidden (kept), the city's own pieces given back their visibility
     if (G.D.url) { CON.st = 'gone'; try { navGo(G.D.url); } catch (e) { location.href = G.D.url; } return; }   /* a destination with its own page: the loader takes it from the white */
@@ -2577,8 +2577,8 @@ if (CONVIA.on) { const css = document.createElement('style'); css.textContent = 
   #load.conportal .cptun.b { inset: -60%; background: conic-gradient(from 0deg, rgba(255,255,255,0) 0 40deg, rgba(255,255,255,.12) 50deg, rgba(255,255,255,0) 60deg 220deg, rgba(63,232,255,.16) 235deg, rgba(255,255,255,0) 250deg); animation: cpspin 2.4s linear infinite; }
   @keyframes cptun { from { transform: scale(1); } to { transform: scale(1.19); } } @keyframes cpspin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`; document.head.appendChild(css);
   CONVIA.iv = setInterval(() => { try { const el = document.getElementById('load'), up = !!el && !el.classList.contains('out');
-      if (CONVIA.ph === 0 && el && up && typeof PLOAD !== 'undefined' && PLOAD.on) { CONVIA.ph = 1; el.classList.add('conportal'); for (const k of ['', 'b']) { const d = document.createElement('div'); d.className = 'cptun ' + k; el.insertBefore(d, el.firstChild); } CONVIA.log.push('cover'); try { levelWaveWarm(); } catch (e) {} }
-      if (CONVIA.ph === 1 && el) { const m = el.querySelector('#lmsg'); if (m && m.textContent !== 'ENTERING CUBE ARENA') m.textContent = 'ENTERING CUBE ARENA'; }
+      if (CONVIA.ph === 0 && el && up && typeof PLOAD !== 'undefined' && PLOAD.on) { CONVIA.ph = 1; CONVIA.log.push('cover');   /* (Colin on 1935) the cover is index.html's warp tunnel now (.cpw, from the first paint): no rings, no text */ try { levelWaveWarm(); } catch (e) {} }
+      
       if (CONVIA.ph >= 1 && CONVIA.ph < 2 && !up && typeof player !== 'undefined' && player && !(typeof WARMUP !== 'undefined' && WARMUP.hold) && !selecting) { CONVIA.ph = 2; const P = player;
         const ok = levelWaveIn({ x: P.pos.x, z: P.pos.z, y: P.pos.y - .05, id: 'cube', dur: 3.4 }); CONVIA.log.push('wave ' + ok);
         try { CONAR.T = 0; CONAR.log = [{ ev: 'via gate', t: 0 }]; conUntuck(P); conPoseHook(); conArArrive(); CONVIA.log.push('hang'); } catch (e) { CONVIA.log.push('hang err ' + e.message); }   /* she arrives FLOATING a few m up, hangs, drops into the hero landing */ try { sfxSet('whoosh', .45, .7, .8); } catch (e) {} }

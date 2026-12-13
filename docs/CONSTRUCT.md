@@ -507,3 +507,9 @@ Colin: the pads are "scattered round the perimeter, you wouldn't even know they'
 - STAGE SIGIL: the title worker's sigilKit (08g) under her on the hub stage (r .95 × S, on the deck under the grid, rides the lift and the rise), gated on their SIGIL FLOOR switch (SIGF.on). Charge .35 calm, +.4 with the rise, +.25 surge on the rise's boot. Only in the hall.
 - RING TEXTURE SWIM (Colin on 1933): conMat gets a per-material uLoc. With it set, the panel / grain / seam textures use the mesh's OWN space (vTp / vTn) instead of world space. The turning centre RING has its own conMat with uLoc (same program); the gate DIAL's material too. Its geometry is built in place, so own space = world there. Not done: the kit iris blades (instanced, small).
 - Evidence: images/feedback/hub_stage_sigil_grid_phone.jpg.
+
+## Hub → CUBE ARENA: one warp, no loader (Colin on 1935)
+- The cube is a separate page (?zone=cube&hub=1&via=gate). It stacked three things: the boot loader card, 05za's old "conportal" spiral with "ENTERING CUBE ARENA", and the play loader's hero card + LOADING emblem, before the lay-down.
+- Now: index.html has an early inline script (right after #load) with the WARP COVER (.cpw: a dark violet field with cyan/pink streak rays rushing out, no text, no bar). The hub page fades it up over the white for the last ~0.35 s of the dissolve (conGoTick → window.cpwCover) and navigates. On the cube page (?via=gate) the boot #load gets the same cover from its first paint, and a MutationObserver gives the PLAY loader's new #load the same treatment until she has arrived (CONVIA ph 2). Then the lay-down (levelWaveIn) as before. 05za no longer adds the rings / text.
+- The ball arena trip is in place (no page load): no loader there.
+- Evidence: images/feedback/hub_to_cube_warp_strip_phone.jpg (hub de-res → warp cover across the load → cube READY / lay-down).
