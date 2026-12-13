@@ -42,6 +42,25 @@ function placesCardTex(D) { if (PLACES.view !== 'REAL' || !D) return null; const
     const draw = (bm, al) => { g.globalAlpha = al; const s = Math.max(512 / bm.width, 288 / bm.height), w = bm.width * s, h = bm.height * s, z = 1 + .04 * (f / per); g.drawImage(bm, (512 - w * z) / 2, (288 - h * z) / 2, w * z, h * z); };
     draw(K.bms[i], 1); if (a > 0 && n > 1) draw(K.bms[(i + 1) % n], a); g.globalAlpha = 1; K.tex.needsUpdate = true; }   /* a slow push-in on each, then the next fades over it */
   return K.tex; }
+// ---- STEP 2, THE HOLOGRAM from the level's OWN layout: tools/capture_places.mjs records the real built level round her spawn as an occupancy grid (holo.json:
+// [x0, x1, z, y0, y1] integer cells, merged runs). Built here lazily (05za asks when that pad's hologram is first needed), ONE merged geometry (no bottoms),
+// scaled so the captured radius fits the hologram's lot (+-3 units), coloured in the place's sampled palette (05za CONDP: base -> mid -> light by height,
+// the tallest few % in its accent). position + normal + color (linear). null until it is in (05za keeps its own meanwhile).
+function placesHoloGeo(D) { if (!D || PLACES.view !== 'REAL') return null; const id = D.id, H = PLACES.holo || (PLACES.holo = {});
+  if (H[id] && H[id].geo) return H[id].geo; if (H[id]) return null; H[id] = { geo: null };
+  fetch(placesUrl(id, 'holo.json')).then(r => r.ok ? r.json() : Promise.reject(r.status)).then(J => { H[id].geo = placesHoloBuild(id, J); PLACES.log.push({ k: id + '/holo.json', boxes: J.boxes.length, tris: H[id].geo.index ? H[id].geo.index.count / 3 : H[id].geo.attributes.position.count / 3 }); })
+    .catch(e => { PLACES.log.push({ k: id + '/holo.json', err: String(e) }); }); return null; }
+function placesHoloBuild(id, J) { const P = (typeof CONDP !== 'undefined' && CONDP[id]) || { b: 0x2a2238, m: 0x5a4a78, l: 0xb8a8d0, a: 0xffc070 }, cb = new THREE.Color(P.b), cm = new THREE.Color(P.m), cl = new THREE.Color(P.l), ca = new THREE.Color(P.a), tmp = new THREE.Color();
+  const k = 3.0 / (J.R / J.cell), ys = J.boxes.map(b => b[4] + 1).sort((a, b) => a - b), yMax = Math.max(1, ys[ys.length - 1]), yTop = ys[Math.floor(ys.length * .96)] || yMax;
+  const pos = [], nor = [], col = [], idx = []; let v = 0;
+  const quad = (a, b, c, d, n, cc) => { for (const q of [a, b, c, d]) { pos.push(q[0], q[1], q[2]); nor.push(n[0], n[1], n[2]); col.push(cc.r, cc.g, cc.b); } idx.push(v, v + 1, v + 2, v, v + 2, v + 3); v += 4; };
+  for (const [x0, x1, z, y0, y1] of J.boxes) { const X0 = x0 * k, X1 = (x1 + 1) * k, Z0 = z * k, Z1 = (z + 1) * k, Y0 = y0 * k, Y1 = (y1 + 1) * k, h = (y1 + 1) / yMax;
+    tmp.copy(cb).lerp(cm, Math.min(1, h * 1.6)); if (h > .55) tmp.lerp(cl, (h - .55) / .45); const side = tmp.clone(), top = (y1 + 1 >= yTop && yTop > 3) ? ca : tmp.clone().lerp(cl, .45);
+    quad([X0, Y1, Z1], [X1, Y1, Z1], [X1, Y1, Z0], [X0, Y1, Z0], [0, 1, 0], top);
+    quad([X0, Y0, Z1], [X1, Y0, Z1], [X1, Y1, Z1], [X0, Y1, Z1], [0, 0, 1], side); quad([X1, Y0, Z0], [X0, Y0, Z0], [X0, Y1, Z0], [X1, Y1, Z0], [0, 0, -1], side);
+    quad([X1, Y0, Z1], [X1, Y0, Z0], [X1, Y1, Z0], [X1, Y1, Z1], [1, 0, 0], side); quad([X0, Y0, Z0], [X0, Y0, Z1], [X0, Y1, Z1], [X0, Y1, Z0], [-1, 0, 0], side); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(v > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1)); g.computeBoundingBox(); g.computeBoundingSphere(); g.userData.places = { id, boxes: J.boxes.length, tris: idx.length / 3 }; return g; }
 function placesFree(id) { const P = PLACES.pano[id]; if (P && P.tex) { P.tex.dispose(); try { P.tex.image.close && P.tex.image.close(); } catch (e) {} PLACES.mb -= 8; } delete PLACES.pano[id];
   const K = PLACES.card[id]; if (K) { for (const b of K.bms) { try { b.close(); } catch (e) {} PLACES.mb -= b.width * b.height * 4 / 1048576; } if (K.tex) K.tex.dispose(); delete PLACES.card[id]; }
   PLACES.log = PLACES.log.filter(e => !e.k.startsWith(id + '/')); PLACES.mb = Math.max(0, PLACES.mb); }
@@ -49,4 +68,4 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); PLACES.view = PLACES.view === 'REAL' ? 'VOXEL' : 'REAL'; try { localStorage.setItem('jax.portalView', PLACES.view); } catch (er) {} l(); }); perfRow('LOOK', b);
   const d = document.createElement('div'); d.style.cssText = 'color:#cff;font:800 10px system-ui,sans-serif;padding:3px 0'; perfRow('LOOK', d);
   setInterval(() => { if (!d.isConnected) return; d.textContent = 'PLACES loaded: ' + (Object.keys(PLACES.pano).filter(k => PLACES.pano[k].tex).join(' ') || '-') + ' · cards ' + (Object.keys(PLACES.card).join(' ') || '-') + ' · ' + PLACES.mb.toFixed(1) + ' MB · queue ' + PLACES.q.length; }, 1000);
-  if (window.JAX) { JAX.places = PLACES; JAX.placesCard = id => { const t = placesCardTex({ id }); return t ? PLACES.card[id].cv.toDataURL('image/jpeg', .85) : null; }; } }, 0);
+  if (window.JAX) { JAX.placesHolo = id => { const g = placesHoloGeo({ id }); return g ? g.userData.places : null; }; JAX.places = PLACES; JAX.placesCard = id => { const t = placesCardTex({ id }); return t ? PLACES.card[id].cv.toDataURL('image/jpeg', .85) : null; }; } }, 0);
