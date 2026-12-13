@@ -727,7 +727,7 @@ function conHoloMat(acc) { return new THREE.ShaderMaterial({ uniforms: { uT: CON
       float al = (.62 + .38 * fr) * scan * uA + edge * .5;
       if (uDet > .5) { float sl = .7 + .3 * step(.45, fract(vY * 26. - uT * 2.2)), gb = step(.965, fract(sin(floor(vY * 7.) * 91.7 + floor(uT * 7.)) * 43758.5)), dn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
         c *= sl * (1. + gb * .8); al = al * sl; c += vec3(.2, .85, 1.) * step(.9, fract(vY * 26. - uT * 2.2)) * .55;   /* CYAN scan-lines */ if (uA > .99 && dn > .55 + .45 * fr + edge) c *= .55; else if (uA < .99 && dn > al + .25) discard; }   /* (HOLO DETAIL) fine scan-lines, a glitch band, a DITHER */
-      if (uLoud > .5) { float lum = dot(vC, vec3(.3, .5, .2)), sw = exp(-pow((fract(vY / max(.5, uH) * .5 - uT * .22) - .5) * 9., 2.)), ln = step(.84, fract(vY * 11. - uT * 1.6));
+      if (uLoud > .5) { float lum = dot(vC, vec3(.3, .5, .2)), sw = exp(-((fract(vY / max(.5, uH) * .5 - uT * .22) - .5) * 9.) * ((fract(vY / max(.5, uH) * .5 - uT * .22) - .5) * 9.)), ln = step(.84, fract(vY * 11. - uT * 1.6));
         c = vec3(.012, .035, .06) + vec3(.1, .4, .55) * lum * .35 + vec3(.5, 1., 1.) * (1.5 * pow(fr, 3.) + .35 * ln + .9 * sw) * (.92 + .08 * sin(uT * 31.)) + vec3(.7, 1., 1.) * edge * 1.6; al = .8 + .2 * fr; }   /* (HOLO LOUD) dark body, cyan-white edges + scan + sweep */
       gl_FragColor = vec4(c, al); }` }); }
 function conHoloBox(L, w, h, d, x, y, z, col, bob = 0) { const g = new THREE.BoxGeometry(w, h, d).toNonIndexed(); g.deleteAttribute('uv'); g.translate(x, y + h / 2, z);
@@ -1280,7 +1280,7 @@ function conBackdropDen(R, small) { const rng = conRng(404), L = [], S = [], F0 
   const sg = mergeGeometries(S); S.forEach(g => g.dispose()); const sc = new THREE.Mesh(sg, sm); sc.name = 'stage.screens'; sc.frustumCulled = false; R.add(sc);
   const cm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false, fog: false, uniforms: { uK: CONBD.U.uK },
     vertexShader: 'attribute vec3 aC; attribute float aY; varying vec3 vC; varying float vY, vF; void main() { vC = aC; vY = aY; vec4 w = modelMatrix * vec4(position, 1.); vec3 n = normalize(mat3(modelMatrix) * normal); vF = abs(dot(n, normalize(cameraPosition - w.xyz))); gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: 'uniform float uK; varying vec3 vC; varying float vY, vF; void main() { float a = pow(1. - vY, 1.5) * smoothstep(0., .06, vY) * pow(vF, 1.4) * .5 * uK; gl_FragColor = vec4(vC * a, a); }' });
+    fragmentShader: 'uniform float uK; varying vec3 vC; varying float vY, vF; void main() { float a = pow(clamp(1. - vY, 0., 1.), 1.5) * smoothstep(0., .06, vY) * pow(vF, 1.4) * .5 * uK; gl_FragColor = vec4(vC * a, a); }' });
   const cgm = mergeGeometries(cg); cg.forEach(g => g.dispose()); const cones = new THREE.Mesh(cgm, cm); cones.name = 'stage.lampcones'; cones.renderOrder = 6; cones.frustumCulled = false; R.add(cones);
   CONBD.wash = new THREE.Vector3(0, 4.2, -5.2); CONBD.n = 3; CONBD.meshes = [body, sc, cones];
   // colliders (world space: the root turns pi), tagged 'chamber' (off while the set folds)
@@ -1555,7 +1555,7 @@ function conDestBuild(G) { const C = CONDSC; if (!C.on || !CONLAY.on) return; co
       const n = g2.attributes.position.count, Y = new Float32Array(n), p = g2.attributes.position; for (let i = 0; i < n; i++) Y[i] = Math.min(1, Math.max(0, (-1.2 - p.getY(i)) / len)); g2.setAttribute('aY', new THREE.BufferAttribute(Y, 1)); cg.push(g2); }
     const cm = new THREE.ShaderMaterial({ uniforms: C.U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false, fog: false,
       vertexShader: 'attribute float aY; varying float vY, vF; void main() { vY = aY; vec4 w = modelMatrix * vec4(position, 1.); vec3 n = normalize(mat3(modelMatrix) * normal); vF = abs(dot(n, normalize(cameraPosition - w.xyz))); gl_Position = projectionMatrix * viewMatrix * w; }',
-      fragmentShader: 'uniform vec3 uCol; uniform float uP; varying float vY, vF; void main() { float a = pow(1. - vY, 1.3) * smoothstep(0., .05, vY) * pow(vF, 1.5) * .3 * uP; gl_FragColor = vec4(uCol * a, a); }' });
+      fragmentShader: 'uniform vec3 uCol; uniform float uP; varying float vY, vF; void main() { float a = pow(clamp(1. - vY, 0., 1.), 1.3) * smoothstep(0., .05, vY) * pow(vF, 1.5) * .3 * uP; gl_FragColor = vec4(uCol * a, a); }' });
     const cones = new THREE.Mesh(mergeGeometries(cg), cm); cg.forEach(q => q.dispose()); cones.frustumCulled = false; cones.renderOrder = 6; cones.visible = false; g.add(cones); C.cones = cones; }
   conDestPose(0); }
 const _dsA = new THREE.Vector3(), _dsB = new THREE.Vector3(), _dsM = new THREE.Matrix4(), _dsQ = new THREE.Quaternion(), _dsZ = new THREE.Vector3(0, 0, 1), _dsS = new THREE.Vector3();
@@ -1825,7 +1825,7 @@ function conMuralLamps(G, P, n, W, H) { const L = [], _cC = new THREE.Color(), c
   const cg = new THREE.ConeGeometry(rC, hC, 20, 1, true).rotateX(Math.PI).translate(0, hC / 2, 0);   /* the apex at the lamp, opening up */
   const cones = new THREE.InstancedMesh(cg, new THREE.ShaderMaterial({ uniforms: { uW: CONML.uW }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false, fog: false,
     vertexShader: `varying float vY, vF; void main() { vY = position.y / ${hC.toFixed(2)}; vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.); vec3 n = normalize(mat3(modelMatrix * instanceMatrix) * normal); vF = abs(dot(n, normalize(cameraPosition - w.xyz))); gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: `uniform float uW; varying float vY, vF; void main() { float a = pow(1. - vY, 1.7) * smoothstep(0., .08, vY) * pow(vF, 1.3) * .42 * uW; gl_FragColor = vec4(vec3(1., .84, .66) * a, a); }` }), n * 2);
+    fragmentShader: `uniform float uW; varying float vY, vF; void main() { float a = pow(clamp(1. - vY, 0., 1.), 1.7) * smoothstep(0., .08, vY) * pow(vF, 1.3) * .42 * uW; gl_FragColor = vec4(vec3(1., .84, .66) * a, a); }` }), n * 2);
   const M = new THREE.Matrix4(), Mi = new THREE.Matrix4(), T = new THREE.Matrix4(), V = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(1, 1, 1), E = new THREE.Euler();
   for (let k = 0; k < n; k++) { P.getMatrixAt(k, M); for (let j = 0; j < 2; j++) { const lx = (j ? .27 : -.27) * W, ly = -H / 2 - .12, lz = .42;
       lamps.setMatrixAt(k * 2 + j, Mi.copy(M).multiply(T.makeTranslation(lx, ly, lz)));

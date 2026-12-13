@@ -20,7 +20,7 @@ function irisHatchMake(o) { const H = irisHatch({ r: o.r }), g = new THREE.Group
   const hc = IRH.lift + .05, cg = new THREE.CylinderGeometry(H.ri * .42, H.ri * .95, hc, 28, 1, true).translate(0, hc / 2 + .05, 0);   /* the PROJECTOR BEAM: from the iris up to its feet, narrowing */
   const cone = new THREE.Mesh(cg, new THREE.ShaderMaterial({ uniforms: { uK: { value: 0 }, uT: IRH.U.uT }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false, fog: false,
     vertexShader: `varying float vY, vF; void main() { vY = position.y / ${hc.toFixed(2)}; vec4 w = modelMatrix * vec4(position, 1.); vec3 n = normalize(mat3(modelMatrix) * normal); vF = abs(dot(n, normalize(cameraPosition - w.xyz))); gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: 'uniform float uK, uT; varying float vY, vF; void main() { float a = pow(1. - vY, 1.6) * pow(vF, 1.4) * (.85 + .15 * sin(vY * 40. - uT * 6.)) * .95 * uK; gl_FragColor = vec4(vec3(.3, .95, 1.) * a, a); }' }));
+    fragmentShader: 'uniform float uK, uT; varying float vY, vF; void main() { float a = pow(clamp(1. - vY, 0., 1.), 1.6) * pow(vF, 1.4) * (.85 + .15 * sin(vY * 40. - uT * 6.)) * .95 * uK; gl_FragColor = vec4(vec3(.3, .95, 1.) * a, a); }' }));
   cone.visible = false; cone.frustumCulled = false; cone.renderOrder = 6; g.add(cone);
   const h = { g, ring, blades, cone, H, e: 0, k: 0, st: 'shut', t: 0, r: o.r, p: o.p.clone(), up: 0, say: null, sayT: 0, deck: [] }; return h; }
 function irisHatchSet(h, e) { h.e = e; for (let k = 0; k < 8; k++) h.blades.setMatrixAt(k, h.H.bladeAt(k, e)); h.blades.instanceMatrix.needsUpdate = true; }

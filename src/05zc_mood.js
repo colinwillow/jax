@@ -60,7 +60,7 @@ function hmdBuild() { const c = CON.c, s = CON.s, mat = CON.hall.material, G = n
       void main() { vec3 col = vec3(0.); vec3 OR = vec3(1., .42, .12), CYN = vec3(.25, .9, 1.);
         if (vK < 1.5) col = vec3(1., .9, .97) * 2.4 * uTube;
         else if (vK < 2.5) { vec2 p = (vUv - .5) * vec2(1.8, 1.); float an = atan(p.y, p.x), r = length(p), bl = smoothstep(-.2, .5, sin(3. * an - uT * 5.)); col = OR * (.3 + 1.5 * bl) * smoothstep(.75, .1, r) * 1.3; }
-        else if (vK < 3.5) { float out_ = 1. - vUv.y, band = smoothstep(.15, .6, sin(out_ * 30.) * .5 + .5), fall = pow(1. - out_, 2.2) * pow(sin(3.1416 * vUv.x), .8), fl = .85 + .15 * sin(uT * 15.);
+        else if (vK < 3.5) { float out_ = 1. - vUv.y, band = smoothstep(.15, .6, sin(out_ * 30.) * .5 + .5), fall = pow(max(1. - out_, 0.), 2.2) * pow(max(sin(3.1416 * vUv.x), 0.), .8), fl = .85 + .15 * sin(uT * 15.);
           col = OR * .5 * fall * band * fl; }
         else { float y = vUv.y * 16. + uT * .7, row = floor(y), fr = fract(y), len = .15 + .75 * h1(row), on = step(.3, fr) * step(fr, .72) * step(.06, vUv.x) * step(vUv.x, len) * step(.25, h1(row + 7.));
           float cur = step(.5, fract(uT * 1.6)) * step(len, vUv.x) * step(vUv.x, len + .04) * step(.3, fr) * step(fr, .72) * step(.25, h1(row + 7.));

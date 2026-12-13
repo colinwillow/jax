@@ -163,8 +163,8 @@ function hbkBuild() { if (typeof CONLAY === 'undefined' || !CONLAY.on) { HBKD.g 
         void main() { vec3 col = vec3(0.); float s = vS;
           if (vK < 1.5) { float r = .4 + 2.2 * h1(s * 7.), on = step(.3, h1(s * 13. + floor(uT * r))); col = pal(h1(s * 5.)) * (h1(s * 3.) < .3 ? 1. : on) * 2.; }
           else if (vK < 2.5) { vec2 p = vUv - .5; float r = length(p), an = atan(p.y, p.x), bl = smoothstep(-.15, .45, sin(5. * an - uT * (3. + 4. * h1(s * 9.)))); col = (h1(s) < .5 ? vec3(1., .42, .12) : vec3(1., .3, .7)) * (.25 + 1.4 * bl) * smoothstep(.49, .2, r) * step(.08, r) * 1.6; }
-          else if (vK < 3.5) { float f = pow(vUv.y, 2.2) * pow(sin(3.1416 * vUv.x), 1.5); col = pal(s) * f * .32; }
-          else if (vK < 4.5) { float yy = s > .5 ? 1. - vUv.y : vUv.y, f = exp(-yy * 2.6) * pow(sin(3.1416 * vUv.x), 1.2); col = (s > .5 ? vec3(1., .55, .25) : pal(s * .9)) * f * .22; }
+          else if (vK < 3.5) { float f = pow(vUv.y, 2.2) * pow(max(sin(3.1416 * vUv.x), 0.), 1.5); col = pal(s) * f * .32; }
+          else if (vK < 4.5) { float yy = s > .5 ? 1. - vUv.y : vUv.y, f = exp(-yy * 2.6) * pow(max(sin(3.1416 * vUv.x), 0.), 1.2); col = (s > .5 ? vec3(1., .55, .25) : pal(s * .9)) * f * .22; }
           else if (vK < 5.5) { vec3 V = normalize(vWp - cameraPosition); float w1, w2, w3; float b3 = sky(V, 420., 26., 70., 3., w3), b2 = sky(V, 230., 16., 46., 2., w2), b1 = sky(V, 120., 10., 26., 1., w1);
             float hz = clamp((V.y + .05) * 3., 0., 1.); vec3 sk = mix(vec3(.42, .1, .3), vec3(.05, .02, .1), hz); sk = mix(sk, mix(vec3(.75, .55, .7), vec3(.45, .5, .8), hz), uDay * .8);
             vec3 bc = mix(vec3(.04, .03, .07), vec3(.25, .22, .32), uDay); col = sk;
@@ -177,7 +177,7 @@ function hbkBuild() { if (typeof CONLAY === 'undefined' || !CONLAY.on) { HBKD.g 
             else if (m < 2.5) { float w = .5 + .3 * sin(x * 18. + uT * 4.) * sin(x * 3. + uT); v = smoothstep(.04, 0., abs(y - w)) + step(abs(fract(x * 8.) - .5), .01) * .2 + step(abs(fract(y * 6.) - .5), .01) * .2; }
             else { v = step(.55, h1(floor(x * 40.) + floor(y * 26.) * 57. + floor(uT * 12.))) * .7; tc = mix(tc, vec3(.8), .5); }
             float flick = step(.03, h1(floor(uT * 7.) + s * 31.)); col = tc * (.12 + .9 * v) * flick * (.85 + .15 * sin(y * 200.)) * smoothstep(0., .04, min(min(x, 1. - x), min(y, 1. - y))); }
-          else if (vK < 7.5) { col = mix(vec3(1., .2, .62), vec3(.32, .1, .7), vUv.y) * pow(sin(3.1416 * vUv.x), .8) * (.25 + .75 * pow(1. - vUv.y, 1.5)) * 1.1; }
+          else if (vK < 7.5) { col = mix(vec3(1., .2, .62), vec3(.32, .1, .7), vUv.y) * pow(max(sin(3.1416 * vUv.x), 0.), .8) * (.25 + .75 * pow(max(1. - vUv.y, 0.), 1.5)) * 1.1; }
           else { vec2 g = vec2(floor(vUv.x * 14.), floor(vUv.y * 4.)); float on = step(.45, h1(g.x * 3.7 + g.y * 19. + s * 77.)) * step(.12, vUv.y) * step(vUv.y, .88) * step(.04, fract(vUv.x * 14.)), fl = step(.04, h1(floor(uT * 9.) + s * 13.));
             col = pal(h1(s * 6.)) * (on * 1.6 + .12) * fl; }
           gl_FragColor = vec4(col, 1.); }` }));
