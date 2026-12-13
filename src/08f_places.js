@@ -55,7 +55,7 @@ function placesHoloBuild(id, J) { const P = (typeof CONDP !== 'undefined' && CON
   const cy = J.cy || J.cell, k = 3.0 / J.R /* hub units per metre */, kx = k * J.cell, ky = k * cy, ys = J.boxes.map(b => b[4] + 1).sort((a, b) => a - b), yMax = Math.max(1, ys[ys.length - 1]), yTop = ys[Math.floor(ys.length * .96)] || yMax;
   const pos = [], nor = [], col = [], idx = []; let v = 0;
   const quad = (a, b, c, d, n, cc) => { for (const q of [a, b, c, d]) { pos.push(q[0], q[1], q[2]); nor.push(n[0], n[1], n[2]); col.push(cc.r, cc.g, cc.b); } idx.push(v, v + 1, v + 2, v, v + 2, v + 3); v += 4; };
-  for (const [x0, x1, z, y0, y1] of J.boxes) { const X0 = x0 * kx, X1 = (x1 + 1) * kx, Z0 = z * kx, Z1 = (z + 1) * kx, Y0 = y0 * ky, Y1 = (y1 + 1) * ky, h = (y1 + 1) / yMax;
+  for (const bx of J.boxes) { const [x0, x1, z, y0, y1] = bx, z1 = bx.length > 5 ? bx[5] : z; /* [x0, x1, z0, y0, y1, z1] after tools/places_holo_merge.py */ const X0 = x0 * kx, X1 = (x1 + 1) * kx, Z0 = z * kx, Z1 = (z1 + 1) * kx, Y0 = y0 * ky, Y1 = (y1 + 1) * ky, h = (y1 + 1) / yMax;
     tmp.copy(cb).lerp(cm, Math.min(1, h * 1.6)); if (h > .55) tmp.lerp(cl, (h - .55) / .45); const side = tmp.clone(), top = (y1 + 1 >= yTop && yTop > 8) ? ca : tmp.clone().lerp(cl, .45);
     quad([X0, Y1, Z1], [X1, Y1, Z1], [X1, Y1, Z0], [X0, Y1, Z0], [0, 1, 0], top);
     quad([X0, Y0, Z1], [X1, Y0, Z1], [X1, Y1, Z1], [X0, Y1, Z1], [0, 0, 1], side); quad([X1, Y0, Z0], [X0, Y0, Z0], [X0, Y1, Z0], [X1, Y1, Z0], [0, 0, -1], side);
