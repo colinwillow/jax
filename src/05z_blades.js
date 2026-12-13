@@ -248,13 +248,14 @@ function bladeAir(P, S, dt, wish, mag) { const B = BLADES, p = P.pos, v = S.v; S
      AIR ROTATE (perf BLADES AIR CONTROL, default): off a surface she KEEPS her body's orientation (S.bq, taken at the take-off from what is drawn); the left
      stick ROTATES her, Rocket League's way -- up / down = pitch (nose down / up), left / right = yaw about her own up; no air drift. Only near a landing (the
      surface within uprightD m and < uprightT s away) she is eased onto it, so she lands on her skates. The VERT (the auto 180 off a lip) keeps his rule. */
-  if (B.airRot && !(S.vertTurn > 0)) { if (!S.bq || S.bqG) { S.bqG = false; S.bq = (S.bq || new THREE.Quaternion()).copy(RIDE.tq || _zbQ2.identity()).multiply(_zbQ.setFromAxisAngle(_zbY, P.yaw - (S.swiv || 0))); S.stk0 = (S.stk0 || new THREE.Vector3()).copy(_zbStk); S.rotOK = _zbStk.length() < .25; }
+  if (B.airRot && !(S.vertTurn > 0)) { if (!S.bq || S.bqG) { S.bqG = false; S.bq = (S.bq || new THREE.Quaternion()).copy(RIDE.tq || _zbQ2.identity()).multiply(_zbQ.setFromAxisAngle(_zbY, P.yaw - (S.swiv || 0))); S.stk0 = (S.stk0 || new THREE.Vector3()).copy(_zbStk); S.rotOK = _zbStk.length() < .25 || (SKFJ.mode === 'HELD' && performance.now() - (P.jumpAt || -1e9) < 300); }   /* (1904 SKATE FLIP ON JUMP: HELD -- a stick already held at a JUMP flips at once; rolling off a lip keeps 1683's rule) */
     /* (1683, Colin: no accidental flips on take-off) a stick already HELD at the take-off does not rotate her: the air rotation starts once the thumb re-centres or moves > .25 off it */
     if (!S.rotOK && (_zbStk.length() < .15 || _zbStk.distanceTo(S.stk0) > .25)) S.rotOK = true;
     const rmv = input.move, rl = Math.hypot(rmv.x, rmv.y), km = rl > 1e-4 ? _zbStk.length() / rl : 0, body = B.flipFrame !== 'CAMERA';
     /* (1712, Colin: held flips "orient against the camera mid-flip") BODY: the thumb's own up / right (screen) = HER pitch / yaw, read straight from the stick -- up = front flip about her right,
        down = back flip, left / right = a spin about her up, diagonals mixed -- never re-mapped through the camera (which eases / orbits while she flips). CAMERA: the old mapping */
-    const sy = !S.rotOK ? 0 : body ? rmv.y * km : _zbStk.x * camF.x + _zbStk.z * camF.z, sx = !S.rotOK ? 0 : body ? rmv.x * km : _zbStk.x * camR.x + _zbStk.z * camR.z;
+    const shootA = !!(P.aimNow || input.firing || input.aiming); S.airShoot = shootA;   /* (1904) shooting in the air: the stick never flips her -- it swings her legs (skAirSwing) */
+    const sy = !S.rotOK || shootA ? 0 : body ? rmv.y * km : _zbStk.x * camF.x + _zbStk.z * camF.z, sx = !S.rotOK || shootA ? 0 : body ? rmv.x * km : _zbStk.x * camR.x + _zbStk.z * camR.z;
     if (Math.abs(sy) > .12) S.bq.multiply(_zbQ.setFromAxisAngle(_zbX, sy * B.airPitch * dt));
     /* (1714, Colin: riding at the camera, jump, aim up the right stick: the reticle points away but she fired along her travel) AIMING in the air: her body turns about the
        world up onto the aim (aimW, B.aimRate), as on foot; her momentum and the camera are untouched */
@@ -765,6 +766,27 @@ function skRace(dt) { const P = player, S = P.sk, sp = S ? Math.hypot(S.v.x, S.v
     skCrTurn(b[s + 'ForeArm'], _zrR, -SKRC.elbow * k); }
   model.updateMatrixWorld(true); b.LeftFoot.getWorldPosition(_zrA); SKRC.dbg = { k: +k.toFixed(2), ph: +((ph / (Math.PI * 2)) % 1).toFixed(2), sw: +sw.toFixed(2), footErr: +(_zrA.distanceTo(_zrT.Left) * 100).toFixed(1) }; }
 setTimeout(() => { if (window.JAX && window.JAX.blades) { window.JAX.blades.SKRC = SKRC; window.JAX.blades.BOOST2 = BOOST2; } }, 60);
+/* (1904, Colin) SKATE FLIP ON JUMP: HELD (default) = a left stick already held when she jumps starts the flip at once (forward = front flip, back = back flip,
+   left / right = the side rolls); REPUSH = the 1683 rule (let go, push again). Perf PLAYER & MOVES. */
+var SKFJ = { mode: (() => { try { return localStorage.getItem('jax.skflipjump') === 'REPUSH' ? 'REPUSH' : 'HELD'; } catch (e) { return 'HELD'; } })() };
+setTimeout(() => { if (window.JAX && window.JAX.blades) window.JAX.blades.SKFJ = SKFJ; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'SKATE FLIP ON JUMP: ' + (SKFJ.mode === 'HELD' ? 'HELD (a held stick flips at the jump)' : 'REPUSH (let go, push again)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SKFJ.mode = SKFJ.mode === 'HELD' ? 'REPUSH' : 'HELD'; try { localStorage.setItem('jax.skflipjump', SKFJ.mode); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
+/* (1904, Colin: shooting in the air with the left stick held, the legs kept flipping and the body contorted) AIR SHOOT LEG SWING: while she shoots / aims in the air the
+   stick never rotates her (05z AIR ROTATE); her LEGS swing like a jetpacker's, OPPOSITE the stick, in her body frame: stick right -> legs to her left, left -> right,
+   up -> legs back, down -> legs forward. Both thighs hinge at the hips up to SKAS.amt deg (a damped spring: SKAS.w rad/s, SKAS.z damping), the knees bend SKAS.knee
+   deg with the swing; back to neutral when the stick centres (and out when she stops shooting / lands). The torso keeps the aim (the upper body is not touched). */
+var SKAS = { on: true, amt: 30, knee: 22, w: 11, z: .55, x: 0, y: 0, vx: 0, vy: 0, k: 0, dbg: {} };
+const _zaR = new THREE.Vector3(), _zaF = new THREE.Vector3(), _zaQ = new THREE.Quaternion();
+function skAirSwing(dt) { const P = player, S = P.sk, on = !!(SKAS.on && S && !S.gnd && S.airShoot && model && !selecting);
+  const m = input.move, tx = on ? -Math.max(-1, Math.min(1, m.x)) : 0, ty = on ? -Math.max(-1, Math.min(1, m.y)) : 0, h = Math.min(dt, 1 / 30);   /* opposite the stick */
+  for (const [k, kv, t] of [['x', 'vx', tx], ['y', 'vy', ty]]) { const a = -SKAS.w * SKAS.w * (SKAS[k] - t) - 2 * SKAS.z * SKAS.w * SKAS[kv]; SKAS[kv] += a * h; SKAS[k] += SKAS[kv] * h; }
+  SKAS.k = on ? Math.min(1, SKAS.k + dt / .12) : Math.max(0, SKAS.k - dt / .2); if ((SKAS.k < .005 && Math.abs(SKAS.x) + Math.abs(SKAS.y) < .01) || !model || !S) { SKAS.dbg = {}; return; }
+  const b = skCrBones(); if (!b) return; model.updateMatrixWorld(true);
+  b.RightUpLeg.getWorldPosition(_zkA); b.LeftUpLeg.getWorldPosition(_zkB); _zaR.copy(_zkA).sub(_zkB).normalize(); b.Hips.getWorldPosition(_zkA); b.Spine2.getWorldPosition(_zkU); _zkU.sub(_zkA); _zkU.addScaledVector(_zaR, -_zkU.dot(_zaR)).normalize(); _zaF.crossVectors(_zkU, _zaR).normalize();   /* her body frame (her right, front) */
+  const A = SKAS.amt, sx = SKAS.x * A, sy = SKAS.y * A, kn = Math.min(1, Math.hypot(SKAS.x, SKAS.y)) * SKAS.knee;
+  for (const s of ['Left', 'Right']) { skCrTurn(b[s + 'UpLeg'], _zaF, -sx); skCrTurn(b[s + 'UpLeg'], _zaR, sy); skCrTurn(b[s + 'Leg'], _zaR, kn); }   /* about her front: + sx swings the feet to her RIGHT; about her right: + sy swings them FORWARD... signs below */
+  SKAS.dbg = { x: +SKAS.x.toFixed(2), y: +SKAS.y.toFixed(2), k: +SKAS.k.toFixed(2) }; }
+setTimeout(() => { if (window.JAX && window.JAX.blades) window.JAX.blades.SKAS = SKAS; }, 60);
 function skchRest() { const rc = RECS[charId]; if (!rc || !rc.restLocal || rc.scene !== model) return null; const R0 = SKCH.R[charId]; if (R0 && R0.root === model) return R0;
   const b = skCrBones(); if (!b) return null; const keep = rc.restLocal.map(([bn]) => [bn.quaternion.clone(), bn.position.clone()]); for (const [bn, q, p] of rc.restLocal) { bn.quaternion.copy(q); bn.position.copy(p); } model.updateMatrixWorld(true);
   try { const mq = model.getWorldQuaternion(new THREE.Quaternion()).invert(), R = { root: model, ank: {}, fq: {} }; for (const s of ['Left', 'Right']) { R.ank[s] = model.worldToLocal(b[s + 'Foot'].getWorldPosition(new THREE.Vector3())); R.fq[s] = mq.clone().multiply(b[s + 'Foot'].getWorldQuaternion(new THREE.Quaternion())); }
