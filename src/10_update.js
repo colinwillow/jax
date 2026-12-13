@@ -1271,7 +1271,7 @@ function lightLean() { const sel = [selKey, selRim, selFill];
   if (!best) { F.intensity = 0; return; } best.updateMatrixWorld(); F.position.setFromMatrixPosition(best.matrixWorld); F.color.copy(best.color); F.intensity = best.intensity; F.distance = best.distance; F.decay = best.decay; }
 setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) return; const b = document.createElement('button'), lbl = () => b.textContent = 'LIGHTS LEAN ' + (LLEAN.on ? 'ON' : 'OFF'); lbl();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); LLEAN.on = !LLEAN.on; try { localStorage.setItem('jax.lean', LLEAN.on ? '1' : '0'); } catch (er) {} lbl(); }); row.insertBefore(b, row.firstChild); }, 0);
-{ try { KL.msaaLow = localStorage.getItem('jax.msaalow') !== '0'; } catch (e) {} }
+{ try { KL.msaaLow = localStorage.getItem('jax.msaalow') === '1'; /* (Colin, Dec 13: 4x looks far better at low res -- 4x is the default now) */ } catch (e) {} }
 setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) return; const b = document.createElement('button'), lbl = () => b.textContent = 'MSAA AT LOW RES ' + (KL.msaaLow ? '2x' : '4x'); lbl();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); KL.msaaLow = !KL.msaaLow; try { localStorage.setItem('jax.msaalow', KL.msaaLow ? '1' : '0'); } catch (er) {} lbl(); }); row.insertBefore(b, row.firstChild); }, 0);
 function shadowSweep() { scene.traverse(o => { if (!o.isMesh) return; const u = o.userData; if (u.cs0 === undefined) u.cs0 = o.castShadow; o.castShadow = SHMODE.chars ? !!(u.shKeep && u.cs0) : u.cs0; }); }
