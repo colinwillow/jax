@@ -361,3 +361,28 @@ Colin on the 1885 den: "a lot more screens than I was envisioning ... the phone 
   - SPREAD: 28 screens, stage mesh 8.1k tris. Stage view 123 / 273k; wide N 129 / 274k; wide NW 133 / 275k.
   - Tris drop by about 16k. Calls stay about the same: the hub clusters add a draw only while on screen. The big saving is the screen area the shader fills: about a third of the screens, and at most 6 per view.
 - Evidence: images/feedback/hub_screens_spread_stagecam_phone.jpg, hub_screens_spread_wide_a.jpg, hub_screens_spread_wide_b.jpg.
+
+## After 1889: HUB DISTRICTS, the DEN back as default, PORTAL IDLE starfield
+- HUB DISTRICTS: ON (default, CIRCLE) / OFF, reloads (jax.hubDistricts). Colin's two black walls either side of the stage are the SW + SE main arcs, a ∈ ±[0.505, 1.168]. Direction from images/reference/construct/hub_dressed_concept_1/_2. Each arc becomes a stacked district:
+  - BILLBOARDS: the arc's two murals move up onto the upper wall (r R+1, y 10.6–18.6). conMuralSlots gives them a y.
+  - MEZZANINE: the existing 8 m gallery (already walkable) gets railing posts, a top rail and a lit kick strip (pink / cyan), plus two lit GLASS ROOMS against the upper wall (screen-shader kind 5: a warm or cyan room behind mullions, shelves, a figure crossing now and then).
+  - Lower wall: 3 pipe runs, 3 vertical light pillars, 2 vents.
+  - BANNERS: hanging off the railing (bunny emblem, chevrons), double-sided.
+  - STAIRS: two zigzag flights of 12 steps (0.33 m rise) + a landing at 4 m, from the floor to the gallery at the stage end. Colliders.
+  - FLOOR POCKET at the doorway end. SW: a RAMEN stall (counter, 4 stools, awning, noren, lanterns, lit shelves, the neon ラーメン sign) + the HUB_01 directory sign (MISSIONS / VENDORS / HANGAR / SOCIAL / ARCHIVE). SE: a WEAPON vendor (counter, gun rack, the ARMS sign, a cyan holo-body display, a VENDOR 07 sign). Counters + stools are colliders.
+  - Cost per district: hard pieces in the hall material (1 draw) + every lit face in the shared screen program with ONE 1024×512 sign atlas (kind 6) (1 draw). Each culled on its own. Both districts: 4 draws, 26k tris.
+- HUB SCREENS: DEN is the default again. Measured merged it is 3 draws, about 16k tris over SPREAD's stage cluster, which is cheap. In both modes the four hub clusters stay (DEN 98 screens / SPREAD 28).
+- PORTAL IDLE: STARFIELD (default) / CLOSED, live (jax.portalIdle). With nothing armed, the gate holds 0.9 open on the MIRROR view's starfield (08f placesHoleScene(null)): teal, dim and calm (no charge). Arming a pad dips the hole (0.3 s, down to about 12%), swaps to the place's pattern at the bottom of the dip, then it charges and opens as before. Only with PORTAL VIEW MIRROR (the default). One RT render while the gate is on screen, as when armed.
+- Numbers (iPhone portrait, one frame; BEFORE = DEN, no districts, gate closed; AFTER = this build):
+  - Colin's 4 angles: c1 (to the den) 128/290k → 134/310k; c2 (SE wall) 104/235k → 108/241k; c3 (SW wall) 108/261k → 110/267k; c4 (portal) 102/250k → 103/232k.
+  - Concept angles: k1 (from the north to the den) 129/314k → 139/357k; k2 (to the portal) 110/284k → 112/253k.
+- Gallery check: she stands at y 8 on the SW district's mezzanine.
+- Evidence: images/feedback/hub_districts_colin4_before_after.jpg, hub_district_sw_phone.jpg, hub_district_se_phone.jpg, hub_districts_concept_k1_phone.jpg, hub_districts_concept_k2_phone.jpg, hub_portal_idle_starfield_phone.jpg.
+- NEXT PASSES (from the concepts):
+  - the mezzanine ring all the way round, with lit rooms above the other arcs
+  - floor arrows / chevrons to the pads + the portal; wet reflective panels; grates and hazard stripes
+  - the open hatch with stairs down
+  - blossom trees + glowing planters, neon benches + crates at the edges
+  - a docking bay with a parked ship over the portal side
+  - the holo city table + gyro ring sculpture at the centre
+  - more stalls (shop counter, info kiosk)
