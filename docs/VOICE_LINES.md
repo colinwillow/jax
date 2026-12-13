@@ -818,3 +818,24 @@ How shooters pace it (Overwatch / Apex / Valorant): most kills get a tiny reacti
   - hurt: [physical, strained]; effort: [physical, breathy effort] (+ shouting on "!"); death: [pained, physical]
   - these lines render at stability 0.0 (creative = the most expressive). Calm lines (T1, revive, pickup) keep the voice's own stability and stay cool.
 - **Polish** (tools/vo_polish.py, offline, no credits; runs automatically after every render): gentle 2.5:1 compression, +3 dB presence at 4 kHz, de-ess, a short band-limited room (early taps 19–71 ms, ~-15 dB under), gated-RMS normalise + a -1.5 dB limiter. No pitch change. The announcer skips the room (it has its arena echo). Output: audio/vop/; the raw renders stay in audio/vo/. Perf AUDIO > VO POLISH: ON (MASTERED) / OFF (RAW), default ON.
+
+## 8. HUB TALK (12g_hublife HUBTALK; Colin, Dec 13: "easy simple little witty stupid things")
+Walk up to a hero living in the hub, hold interact: she turns to you and says ONE line in a speech bubble. Not recorded yet: the bubble shows the text. The game asks for `audio/<id>.mp3` when `HUBTALK.vo` is on (ids below; the index is the line's place in her `HUBTALK[hero]` list, from 1). Same rules: short, playful, never mean, no snark at the player, never her own name, never the third person, never three beats.
+
+| id | text | delivery |
+|---|---|---|
+| `vo_peaches_hub_1` | Hiii! Love the outfit. | sunny, ~1.1 s |
+| `vo_peaches_hub_2` | The coffee machine and I are besties now. | conspiratorial, giggly, ~1.6 s |
+| `vo_peaches_hub_3` | Snack time? Snack time. | hopeful, then decided, ~1.2 s |
+| `vo_peaches_hub_4` | Boop! Gotcha. | playful, ~0.7 s |
+| `vo_peaches_hub_5` | Pretty sure that gate just winked at me. | whispered, delighted, ~1.5 s |
+| `vo_peaches_hub_6` | Bet you can't out-dance me. | teasing, bouncy, ~1.1 s |
+| `vo_peaches_hub_7` | This floor is so shiny I can see my socks. | amazed, ~1.6 s |
+| `vo_rodeo_hub_1` | Howdy, partner! | warm holler, ~0.8 s |
+| `vo_rodeo_hub_2` | This place could use a horse or two. | wry drawl, ~1.4 s |
+| `vo_rodeo_hub_3` | Coffee's strong enough to lasso a bull. | proud, twangy, ~1.5 s |
+| `vo_rodeo_hub_4` | Well, ain't you a sight. | sweet, sly, ~1.0 s |
+| `vo_rodeo_hub_5` | Boots polished. Spurs ready. | confident, two beats, ~1.2 s |
+| `vo_rodeo_hub_6` | Holler if ya need wranglin'. | easy, friendly, ~1.1 s |
+| `vo_rodeo_hub_7` | Whole lotta neon for one barn. | amused, ~1.2 s |
+| `vo_hub_1` … `vo_hub_6` | the generic set (any hero without her own lines): Hey you! / Nice day for a portal. / I was totally not napping. / Ready when you are. / Shh. Thinking. / That gate hums when it's happy. | in the speaking hero's own voice (rendered per hero later) |

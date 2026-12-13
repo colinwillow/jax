@@ -90,3 +90,4 @@
 12c_drone
 12e_energy
 12f_prof
+12g_hublife

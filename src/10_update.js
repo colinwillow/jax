@@ -612,7 +612,7 @@ function update(dt) {
   updateNightLights(dt);
   updateSaucers(dt);
   cubeZoneTick(dt); voxTick(dt); /* (build 248) the voxel sandbox (02b) */ if (ENEMY.on) updateCentipedes(dt); /* (build 241) the centipede (05f) */ puzzleTick(dt); /* the puzzle kit (05h) */ rubikTick(dt); /* the RUBIK CUBE sandbox (05n) */ armsTick(dt); /* the chamber RARM + IRIS (05r) */ if (typeof boomboxTick === 'function') boomboxTick(dt); /* the deployable boombox sandbox (05s) */ try { netCoopAfter(dt); } catch (e) { NET.err = 'coop ' + e.message; } /* ONLINE CO-OP: the guest's enemies put where the host's are (11_net) */ // (build 229) the cube planet's switches + its POWERED glow (05e)
-  updateChunks(); ugTick(dt); try { arnTick(dt); } catch (e) { if (!ARN.err) { ARN.err = 1; console.warn('arena', e); } } try { conTick(dt); } catch (e) { if (!CON.err) { CON.err = 1; console.warn('construct', e); } } /* (05za) THE CONSTRUCT */ /* (05y) the ball arena sandbox */ /* (958) the underground (01b) */
+  updateChunks(); ugTick(dt); try { arnTick(dt); } catch (e) { if (!ARN.err) { ARN.err = 1; console.warn('arena', e); } } try { if (typeof hublTick === 'function') hublTick(dt); } catch (e) { if (!HUBL.err) { HUBL.err = 1; console.warn('hub life', e); } } /* (12g HUB LIFE) */ try { conTick(dt); } catch (e) { if (!CON.err) { CON.err = 1; console.warn('construct', e); } } /* (05za) THE CONSTRUCT */ /* (05y) the ball arena sandbox */ /* (958) the underground (01b) */
   updateAppear(dt);
   ground.position.set(Math.round(P.pos.x / 8) * 8, 0, Math.round(P.pos.z / 8) * 8);
   updateDebris(dt); barrelTick(dt); /* (build 576) the red barrels: intact instances + flying pieces (05i) */
