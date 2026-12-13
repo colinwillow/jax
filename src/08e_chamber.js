@@ -692,7 +692,7 @@ function* chbBuildGen() { const t0 = performance.now(); yield* chbAtlasGen(); yi
   // MERGE (perf CHAMBER MERGE, default ON; his phone: 27-30 fps at ~192 title draws): the static layers' hard surface + glass go into ONE mesh each (the
   // per-layer switches then only show / hide the layers kept apart: beam light, cables, holo, decals, deck, back). OFF = a mesh per layer (the A/B)
   const MERGED = ['platform', 'ring', 'env', 'dress'], SH = {}, merge = CHB.merge !== false;
-  const L = (nm, f) => { const g = new THREE.Group(); g.name = 'chb.' + nm; root.add(g); const acc = {}; f(acc); if (merge && MERGED.includes(nm)) for (const k of ['h', 'g']) if (acc[k]) { (SH[k] || (SH[k] = [])).push(...acc[k]); delete acc[k]; }
+  const L = (nm, f) => { const g = new THREE.Group(); g.name = 'chb.' + nm; root.add(g); const acc = {}; f(acc); if (CHB.platK && CHB.platK !== 1 && typeof conPlatGrow === 'function') conPlatGrow(nm, acc); /* (05za, hub only) the bigger STAGE */ if (merge && MERGED.includes(nm)) for (const k of ['h', 'g']) if (acc[k]) { (SH[k] || (SH[k] = [])).push(...acc[k]); delete acc[k]; }
     CHB.layers[nm] = { g, m: chbMeshes(acc, g) }; g.visible = CHB.lay[nm] !== false; };
   yield; L('deck', a => chbPlace(a, 'platform.deck'));
   yield; L('platform', a => { chbPlatformSet(a); chbPlace(a, 'platform.shaft'); });
