@@ -386,3 +386,17 @@ Colin on the 1885 den: "a lot more screens than I was envisioning ... the phone 
   - a docking bay with a parked ship over the portal side
   - the holo city table + gyro ring sculpture at the centre
   - more stalls (shop counter, info kiosk)
+
+## STAGE RISE: Colin "no longer really doing that" on 1892 — checked + made stronger
+- Headless on current main the rise fires in both entries:
+  - OLD spawn: on the deck it lifts her to 0.92.
+  - STAGE entry: held through the title-pose intro, then up under her.
+- 38 pieces, parented to the chamber root, animated. Nothing in 1885–1892 broke the trigger or the pieces. The likely causes on his phone are an accidental tap on the STAGE RISE perf row (stored OFF, persists across reloads) or the effect reading too subtle next to the den.
+- Changes:
+  - Stored under a NEW key (jax.stageRise2), so any old OFF is cleared; default ON.
+  - Taller: deck / upper tier +0.4 m (was 0.3), outer ring +0.28 (0.2), base band +0.26 (0.2).
+  - Brighter when lit: its own colours x1.7 (was x1.35) + a cyan lift.
+  - The trigger reaches a little further: up within 5.4 m, down beyond 7.2 m (was 4.6 / 6.4).
+  - The steps stretch 1.62x when it is up, so each rise stays 0.34 m: she walks up onto the risen deck (checked).
+- Debug: JAX.construct.riseDbg(litK, hide, t) — t freezes the ripple clock (null releases it) for frames.
+- Evidence: images/feedback/hub_stage_rise_strip_phone.jpg (flat, stepping on, rising, up + lit, stepping off, flat).
