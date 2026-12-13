@@ -111,7 +111,7 @@ function hbWarmStep() { const t0 = performance.now(), M = HB.mat, step = HB.warm
   if (step === 1) { if (M.map) renderer.initTexture(M.map); HB.warm = 2; }
   else if (step === 2) { if (M.emissiveMap) renderer.initTexture(M.emissiveMap); HB.warm = 3; }
   else if (step === 3) { HB.warm = 4; const G = new THREE.Group(); G.add(HB.pool, HB.lit); if (HBPB.cone) G.add(HBPB.cone, HBPB.spot, HBPB.dummy); HB.g.add(G);
-    const done = () => { HB.g.remove(G); scene.add(HB.pool, HB.lit); if (HBPB.cone) { scene.add(HBPB.cone, HBPB.spot); HBPB.cone.visible = HBPB.spot.visible = false; } scene.add(HB.g); HB.ready = true; HB.warm = 9; hbFaceStrip(HB.t); hbLight(); if (HB.on && !HB.ext) hbPlace(); HB.tReady = performance.now(); };
+    const done = () => { HB.g.remove(G); GFROOT.add(HB.pool, HB.lit); if (HBPB.cone) { GFROOT.add(HBPB.cone, HBPB.spot); HBPB.cone.visible = HBPB.spot.visible = false; } GFROOT.add(HB.g);   /* (Dec 13, his CUBE ZONE: "he stays incorrectly rotated") under the gravity field's view node, like her body: he lives in HER local frame (Y = her up) */ HB.ready = true; HB.warm = 9; hbFaceStrip(HB.t); hbLight(); if (HB.on && !HB.ext) hbPlace(); HB.tReady = performance.now(); };
     (renderer.compileAsync ? renderer.compileAsync(HB.g, camera, scene) : Promise.resolve(renderer.compile(HB.g, camera, scene))).then(done, done); }
   (HB.warmLog = HB.warmLog || []).push([step, +(performance.now() - t0).toFixed(1)]); }
 function hbPlace() { if (!HB.g || !player) return; const P = player; let best = null;   /* (on its own: the nearest clear, flat 3 m patch round her -- not against a wall / in crates) */
@@ -275,7 +275,7 @@ function hbPBTick(dt) { const A = HBH.active, B = HB.bones, pointing = !!(A && A
 // faces the camera), the screen RIMS pulse cyan, a beep (an event); he points at it; holds HBH.hold s or until she puts the goggles on (= USED: that
 // thing is never hinted again), then back to following. The same thing again only after HBH.again s. Switch: ROBOT HINTS.
 const HBH = { on: (() => { try { return localStorage.getItem('jax.hbhint') !== '0'; } catch (e) { return true; } })(), r: 25, hold: 3, again: 30, active: null, scanT: 0, seen: new Map(), used: new Set(), n: 0 };
-function hbHintTick(dt) { const A = HBH.active;
+function hbHintTick(dt) { if (GF.kind !== 'flat') { HBH.active = null; return; } const A = HBH.active;
   if (A) { A.t -= dt; const gog = typeof GOG !== 'undefined' && GOG.on; if (gog) HBH.used.add(A.o); const there = A.pb && Math.hypot(player.pos.x - A.p.x, player.pos.z - A.p.z) < HBPB.near; if (there) HBH.used.add(A.o); if (A.pb) HBPB.tgt.set(A.p.x, A.top, A.p.z);
     if (A.t <= 0 || gog || there || !A.o.parent) { HBH.active = null; HBM.until = 0; HBM.pri = 0; return; }
     HBM.ptgt.copy(A.p); HBM.hasP = true; HB.face = 'hint_' + A.kind; HBM.face = HB.face; HBM.until = HB.t + .5; HBM.pri = 6; return; }
@@ -285,15 +285,15 @@ function hbHintTick(dt) { const A = HBH.active;
     HBM.since = -9; HBM.until = 0; HBM.pri = 0; hbMood('hint_' + k, 6, HBH.hold, true); return; } }
 // ---- the state face (every .25 s) + the inspect drift
 function hbState(dt) { const P = player; if (HBM.dazedT > 0 || HBH.active) return; let nE = 0, best = 15 * 15; HBM.hasP = false;
-  for (const G of golems) { if (!G.alive) continue; const d = G.pos.distanceToSquared(HB.home); if (d < 30 * 30) nE++; if (d < best) { best = d; HBM.ptgt.set(G.pos.x, G.pos.y + 1, G.pos.z); HBM.hasP = true; } }
-  if (typeof BOT !== 'undefined' && BOT.list) for (const B of BOT.list) { if (B.down) continue; const d = B.pos.distanceToSquared(HB.home); if (d < 30 * 30) nE++; if (d < best) { best = d; HBM.ptgt.set(B.pos.x, B.pos.y + 1.1, B.pos.z); HBM.hasP = true; } }
+  for (const G of golems) { if (!G.alive) continue; const gp = hbLoc(G.pos, _hbB), d = gp.distanceToSquared(HB.home); if (d < 30 * 30) nE++; if (d < best) { best = d; HBM.ptgt.set(gp.x, gp.y + 1, gp.z); HBM.hasP = true; } }
+  if (typeof BOT !== 'undefined' && BOT.list) for (const B of BOT.list) { if (B.down) continue; const bp = hbLoc(B.pos, _hbB), d = bp.distanceToSquared(HB.home); if (d < 30 * 30) nE++; if (d < best) { best = d; HBM.ptgt.set(bp.x, bp.y + 1.1, bp.z); HBM.hasP = true; } }
   if (nE < HBM.nE) hbEvent('kill'); HBM.nE = nE;
   const mv = Math.hypot(P.vel.x, P.vel.z) > .6 || !P.grounded; HBM.idleT = mv ? 0 : HBM.idleT + .25;
   if (HBM.hasP) { hbMood('alert', 2, .8, true); HBM.insp = null; return; }   /* (beeps on the ONSET only: hbMood beeps on a change) */
   if (HBM.insp) { hbMood('curious', 1, .6, true); return; }
   if (HBM.idleT > 3.5) hbMood('thinking', 1, .6); else hbMood(HBM.idleT > 1.5 ? 'neutral' : 'happy', 0, .5);
   // the inspect: a crate / barrel / pickup near her, on screen, not one he looked at last
-  if ((HBM.inspCd -= .25) <= 0 && !mv) { HBM.inspCd = rand(6, 10); let pick = null, pd = 7 * 7;
+  if ((HBM.inspCd -= .25) <= 0 && !mv && GF.kind === 'flat') {   /* (the inspect / hints / point beam read world props: the flat world only) */ HBM.inspCd = rand(6, 10); let pick = null, pd = 7 * 7;
     const tryP = (x, y, z, o) => { if (o === HBM.lastInsp) return; const d = (x - P.pos.x) ** 2 + (z - P.pos.z) ** 2; if (d > pd || d < 1) return; _hbA.set(x, y, z).project(camera); if (Math.abs(_hbA.x) > .8 || Math.abs(_hbA.y) > .8 || _hbA.z > 1 || y - P.pos.y > 2.5 || hbOccl(_hbB.set(x, y + 1.2, z)) >= 0) return; pd = d; pick = o; HBM.ip = HBM.ip || new THREE.Vector3(); HBM.ip.set(x, y, z); };
     for (const R of PROPS) if (R.alive && R.c) tryP(R.c.x, R.c.y, R.c.z, R); for (const b of barrels) if (b.alive) tryP(b.pos.x, b.pos.y, b.pos.z, b); if (typeof drops !== 'undefined') for (const d of drops) tryP(d.m.position.x, d.m.position.y, d.m.position.z, d);
     if (pick) { HBM.insp = { o: pick, t: rand(2.6, 3.6) }; HBM.lastInsp = pick; } } }
@@ -346,7 +346,7 @@ const HBA = { k: 0, tgt: 0, side: 'Left', palm: new THREE.Vector3(), n: new THRE
 const HBP = { fwd: .74, out: -.06, up: -.2, pole: { down: 1, out: .7, back: .2 }, fing: { inn: .2, up: .1 }, tilt: .3 };
 HBS.mode = (() => { try { return localStorage.getItem('jax.hbsum2') === 'OLD' ? 'OLD' : 'HAND'; } catch (e) { return 'HAND'; } })();
 const _hbaA = new THREE.Vector3(), _hbaC = new THREE.Vector3(), _hbaH = new THREE.Vector3(), _hbaS = new THREE.Vector3(), _hbaO = new THREE.Vector3(), _hbaF = new THREE.Vector3(), _hbaT = new THREE.Vector3(), _hbaP = new THREE.Vector3(),
-  _hbaI = new THREE.Vector3(), _hbaK = new THREE.Vector3(), _hbaM = new THREE.Vector3(), _hbaN = new THREE.Vector3(), _hbaQ = new THREE.Quaternion(), _hbaW = new THREE.Quaternion(), _hbaUp = new THREE.Vector3(0, 1, 0);
+  _hbaI = new THREE.Vector3(), _hbaK = new THREE.Vector3(), _hbaM = new THREE.Vector3(), _hbaN = new THREE.Vector3(), _hbaQ = new THREE.Quaternion(), _hbaW = new THREE.Quaternion(), _hbaUp = new THREE.Vector3(0, 1, 0), _hbaUw = new THREE.Vector3();
 function hbArmBones() { const rc = RECS[charId]; if (!rc) return null; if (rc.hbaB !== undefined) return rc.hbaB; const B = {};
   rc.scene.traverse(o => { if (!o.isBone) return; const m = /(Spine2|(Left|Right)(Arm|ForeArm|Hand|HandMiddle1|HandIndex1|HandPinky1))$/.exec(o.name); if (m && !B[m[1]]) B[m[1]] = o; });
   return rc.hbaB = B.Spine2 && ['Left', 'Right'].every(s => B[s + 'Arm'] && B[s + 'ForeArm'] && B[s + 'Hand'] && B[s + 'HandMiddle1']) ? B : null; }
@@ -356,7 +356,7 @@ function hbArmPose(dt) { if (!player) return; dt *= HBS.slow || 1; const P = pla
   { const hb = typeof handBone === 'function' && handBone(); HBA.side = hb && /left/i.test(hb.name) ? 'Right' : 'Left'; }
   const s = HBA.side, up = B[s + 'Arm'], mid = B[s + 'ForeArm'], hand = B[s + 'Hand'], m1 = B[s + 'HandMiddle1'], e = HBA.k * HBA.k * (3 - 2 * HBA.k);
   if (e > .001) { model.updateMatrixWorld(true); up.getWorldPosition(_hbaA); mid.getWorldPosition(_hbaC); hand.getWorldPosition(_hbaH); const L = _hbaA.distanceTo(_hbaC) + _hbaC.distanceTo(_hbaH);
-    B.Spine2.getWorldPosition(_hbaS); _hbaO.copy(_hbaA).sub(_hbaS).setY(0).normalize(); _hbaF.set(fx, 0, fz);
+    B.Spine2.getWorldPosition(_hbaS); _hbaO.copy(_hbaA).sub(_hbaS); _wrIkD(_hbaUw.set(0, 1, 0), _hbaUp); _hbaO.addScaledVector(_hbaUp, -_hbaO.dot(_hbaUp)).normalize(); _wrIkD(_hbaF.set(fx, 0, fz), _hbaF); _wrIkD(_hbaUw.set(0, 1, 0), _hbaUp);   /* (her local frame -> the world: the bones are posed in the world) */
     _hbaT.copy(_hbaA).addScaledVector(_hbaF, HBP.fwd * L).addScaledVector(_hbaO, HBP.out * L).addScaledVector(_hbaUp, HBP.up * L);
     _hbaP.set(0, -HBP.pole.down, 0).addScaledVector(_hbaO, HBP.pole.out).addScaledVector(_hbaF, -HBP.pole.back).normalize();
     wrLimb(up, mid, hand, _hbaT, _hbaP, e);
@@ -369,8 +369,9 @@ function hbArmPose(dt) { if (!player) return; dt *= HBS.slow || 1; const P = pla
       hand.getWorldQuaternion(_hbaW); const pq = hand.parent.getWorldQuaternion(new THREE.Quaternion()).invert(); hand.quaternion.copy(pq.multiply(_hbaQ.multiply(_hbaW))); hand.updateMatrixWorld(true); } }
   hand.getWorldPosition(_hbaH); m1.getWorldPosition(_hbaM); const ix = B[s + 'HandIndex1'], pk = B[s + 'HandPinky1'];
   if (ix && pk) { ix.getWorldPosition(_hbaI); pk.getWorldPosition(_hbaK); const ax = _hbaC.subVectors(_hbaM, _hbaH).normalize(); HBA.n.copy(_hbaI.sub(_hbaK)).cross(ax).multiplyScalar(s === 'Left' ? -1 : 1).normalize(); } else HBA.n.set(0, 1, 0);
-  if (HBA.n.y < .3) HBA.n.lerp(_hbaUp, .5).normalize();   /* (a palm that is not up yet: he sits ON it, never under) */
-  HBA.palm.copy(_hbaH).lerp(_hbaM, .55).addScaledVector(HBA.n, .03); HBA.live = e > .9; }
+  HBA.palm.copy(_hbaH).lerp(_hbaM, .55).addScaledVector(HBA.n, .03); HBA.live = e > .9;
+  if (GF.kind !== 'flat' && !GF.pose) { GFROOT.updateWorldMatrix(true, false); GFROOT.worldToLocal(HBA.palm); HBA.n.applyQuaternion(_hbaW.setFromRotationMatrix(GFROOT.matrixWorld).invert()); }   /* (the world -> her frame, where he lives) */
+  if (HBA.n.y < .3) HBA.n.lerp(_hbaUw.set(0, 1, 0), .5).normalize(); }   /* (a palm that is not up yet: he sits ON it, never under) */
 /* his spot over the palm at fold k (.2 folded .. 1 open): sitting on it folded, a little out in front of it opened (he never stands in her) */
 function hbPalmSpot(out, k) { const u = Math.max(0, Math.min(1, (k - .2) / .8)); return out.copy(HBA.palm).addScaledVector(HBA.n, .01 + .05 * u).add(_hbW.set(Math.sin(player.yaw), 0, Math.cos(player.yaw)).multiplyScalar(.26 * u)); }
 /* three mechanical stages, each a quick snap with a click: the fold (dir -1) or the unfold (+1) at u in 0..1 -> k */
@@ -396,14 +397,14 @@ function hbSeqHand(dt) { const P = player, T = HBS.HT; HB.yaw = damp(HB.yaw, P.y
   return false; }
 HBS.HT = { d0: .38, d1: .22, d2: .95, d3: .6, s1: 1.8, s2: .95, s3: .32 };
 /* the blink at the palm: a few tiny cyan + pink sparks (no ball, no disc) */
-function hbBlink(p, n) { for (let q = 0; q < n; q++) { try { spark(p, _hbA.set(rand(-1, 1), rand(.2, 1.4), rand(-1, 1)), rand(.12, .26), rand(.04, .08), q, q % 2 ? [2, .5, 1.5] : [.5, 1.7, 2.1], { drag: 4 }); } catch (e) {} } }
+function hbBlink(p, n) { for (let q = 0; q < n; q++) hbSpark(p, _hbA.set(rand(-1, 1), rand(.2, 1.4), rand(-1, 1)), rand(.12, .26), rand(.04, .08), q, q % 2 ? [2, .5, 1.5] : [.5, 1.7, 2.1], { drag: 4 }); }
 function hbSeqTick(dt) { const P = player, T = HBS.T; dt *= HBS.slow || 1; /* (debug: a slowed sequence for frame strips) */ HBS.t += dt; if (HBS.hand) return hbSeqHand(dt); HBS.palm = false;
   if (HBS.st === 'stow1') { hbSide(HBS.b, 0); HBS.b.y = groundUnder(HBS.b.x, HBS.b.z, P.pos.y + 2) + .3; HB.home.lerp(HBS.b, 1 - Math.exp(-7 * dt)); HB.yaw = damp(HB.yaw, P.yaw, 5, dt);
     if (HB.home.distanceTo(HBS.b) < .2 || HBS.t > T.s1) { HBS.st = 'stow2'; HBS.t = 0; HBS.a.copy(HB.home); try { sfxSet('clang', .25, 1.6, 1.8); } catch (e) {} } return true; }
   if (HBS.st === 'stow2') { if (HBS.pin != null) HBS.t = HBS.pin * T.s2; /* (debug: hold the fold for a frame) */ const u = Math.min(1, HBS.t / T.s2), e = _ease(u); HB.home.y = HBS.a.y - .16 * e; HBS.k = 1 - .8 * e; HBM.tilt.x = .55 * e; HBM.spin.set(0, 0, 0); HB.flick = u > .5 && Math.sin(HBS.t * 34) > 0 ? 1.6 : 0;
     if (u >= 1) { HBS.st = 'stow3'; HBS.t = 0; HBS.a.copy(HB.home); try { sfxSet('ui', .4, .7, .75); } catch (e) {} } return true; }
   if (HBS.st === 'stow3') { const u = Math.min(1, HBS.t / T.s3), e = u * u; HB.home.lerpVectors(HBS.a, _hbT.set(P.pos.x, P.pos.y + 1.05, P.pos.z), e); HB.home.y += Math.sin(u * Math.PI) * .25; HBS.k = .2 * (1 - e * .9); HB.flick = 0;
-    if (u >= 1) { const c = new THREE.Vector3(P.pos.x, P.pos.y + 1.05, P.pos.z); for (let q = 0; q < 10; q++) { try { spark(c, _hbA.set(rand(-2, 2), rand(0, 2.5), rand(-2, 2)), rand(.1, .22), rand(.2, .4), q, [.5, 1.6, 2], { drag: 3 }); } catch (er) {} }
+    if (u >= 1) { const c = new THREE.Vector3(P.pos.x, P.pos.y + 1.05, P.pos.z); for (let q = 0; q < 10; q++) hbSpark(c, _hbA.set(rand(-2, 2), rand(0, 2.5), rand(-2, 2)), rand(.1, .22), rand(.2, .4), q, [.5, 1.6, 2], { drag: 3 });
       HB.sum = false; HBS.st = 'stowed'; HBS.k = 1; HBM.tilt.set(0, 0, 0); HB.home = null; HB.vel = null; HB.g.visible = false; HB.pool.visible = false; HB.lit.visible = false; hbSave(false); hbSumUI(); try { sfxSet('ui', .35, 1.4, 1.5); } catch (e) {} }
     return true; }
   if (HBS.st === 'dep1') { const u = Math.min(1, HBS.t / T.d1); HB.home.lerpVectors(HBS.a, HBS.b, u); HB.home.y += Math.sin(u * Math.PI) * .55; HBS.k = .2; HBM.tilt.x = .55; HB.flick = Math.sin(HBS.t * 34) > 0 ? 1.6 : 0;
@@ -411,7 +412,19 @@ function hbSeqTick(dt) { const P = player, T = HBS.T; dt *= HBS.slow || 1; /* (d
   if (HBS.st === 'dep2') { const u = Math.min(1, HBS.t / T.d2), c1 = 1.5, e = 1 + (c1 + 1) * Math.pow(u - 1, 3) + c1 * Math.pow(u - 1, 2); HBS.k = .2 + .8 * e; HBM.tilt.x = .55 * (1 - _ease(u)); HB.home.y = HBS.a.y + .5 * _ease(u); HB.flick = 0;
     if (u >= 1) { HBS.k = 1; HBM.tilt.set(0, 0, 0); HBS.st = HBS.sitAfter ? 'sit' : 'out'; if (HBS.sitAfter) HBS.sitP = HB.home.clone(); HBS.sitAfter = false; HB.vel = new THREE.Vector3(); hbMood('happy', 3, 1.4, true); hbSumUI(); } return true; }
   return false; }
-function hbTick(dt) { const X = HB.ext; if (HBS.st === 'restore' && HB.ready && player && !selecting) { HBS.st = 'stowed'; hbDeploy(false); }   /* (remembered: out last round) */
+/* (Dec 13) THE GRAVITY FRAME: hbTick runs in her LOCAL frame (10_update: before gravOut, GF.local on), so every 'up' in here (his hover, follow,
+   facing, the fold, the palm) is HER up -- on any cube face, blended round an edge by the field's own frame. When her frame turns (a face / an edge:
+   GF.Qd, GF.hs) her local coordinates are re-expressed, so his stored points are carried across the same way (old local -> world -> new local). */
+const hbLoc = (v, out) => GF.local ? gfL(v, out) : out.copy(v);   /* a world point -> her frame */
+const hbWld = (v, out) => GF.local ? gfW(v, out) : out.copy(v);   /* her frame -> the world (sparks live in the world) */
+const _hbGQ = new THREE.Quaternion(), _hbGQi = new THREE.Quaternion(), _hbGC = new THREE.Vector3(); let _hbGH = null;
+function hbFrameCarry() { if (GF.kind === 'flat') { _hbGH = null; return; } const h = gfH(), c = gfC();
+  if (_hbGH !== null && (Math.abs(_hbGQ.dot(GF.Qd)) < 1 - 1e-9 || Math.abs(h - _hbGH) > 1e-6 || !_hbGC.equals(c))) { _hbGQi.copy(GF.Qd).invert();
+    const mv = v => { if (!v) return; v.y += _hbGH; v.applyQuaternion(_hbGQ).add(_hbGC); gfL(v, v); }, dv = v => { if (v) v.applyQuaternion(_hbGQ).applyQuaternion(_hbGQi); };
+    mv(HB.home); mv(HBS.sitP); if (hbBusy()) { mv(HBS.a); mv(HBS.b); } dv(HB.vel); }
+  _hbGQ.copy(GF.Qd); _hbGH = h; _hbGC.copy(c); }
+function hbSpark(p, v, a, b, c, col, o) { try { spark(hbWld(p, new THREE.Vector3()), GF.local ? v.clone().applyQuaternion(GF.Qd) : v, a, b, c, col, o); } catch (e) {} }
+function hbTick(dt) { hbFrameCarry(); const X = HB.ext; if (HBS.st === 'restore' && HB.ready && player && !selecting) { HBS.st = 'stowed'; hbDeploy(false); }   /* (remembered: out last round) */
   if (!HB.on && !X && !HB.sum) { if (!HB.g) { if (HB.pre && model && player && !selecting) hbBuild(); return; } if (!HB.ready) { if (HB.warm > 0 && HB.warm < 4) hbWarmStep(); return; }   /* (the pre-warm, hidden) */
     HB.g.visible = false; if (HB.pool) { HB.pool.visible = false; HB.lit.visible = false; } return; } if (selecting) return;
   if (!HB.g) { if (model && player) hbBuild(); return; } if (!HB.ready) { if (HB.warm > 0 && HB.warm < 4) hbWarmStep(); return; }

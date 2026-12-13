@@ -1,0 +1,8 @@
+HELPER ROBOT IN THE CUBE ZONE (Colin: "he doesn't rotate, so if you go to a different side of the cube he stays incorrectly rotated").
+Left 2 = OLD (main before), right 2 = NEW. In each pair: the top face, then the +X side face (game camera).
+OLD side face: he stays world-upright (sideways to her, stuck on the wall). NEW: he hovers over her along HER up.
+Measured (his up axis . her gravity up): OLD top .999 / +X .001 / +Z .069 -- NEW top .998 / +X .999 / +Z 1.000; NEW height along her up ~2.0 m on every face.
+(The NEW top-face frame caught him in a knockback tumble from an explosion; the up was measured just before.)
+How: he now lives under GFROOT (her gravity view node, like her body) and his tick runs in her local frame (before gravOut), so hover, follow, facing,
+fold/unfold, the palm summon and his pose are all relative to her up, blended over edges by the same smoothed frame. His stored points are carried
+when her frame turns. Sparks are mapped back to the world. The inspect / hint / point-beam (world props) are off outside the flat world.
