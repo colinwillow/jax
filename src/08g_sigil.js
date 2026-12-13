@@ -13,7 +13,7 @@ function sigilKit(o = {}) { const res = o.res || 512, cv = document.createElemen
   const U = 240, r = o.r || 1, size = r * (U / 117) * 2;   /* the canvas spans 240 emblem units of radius (the waves run out past the outer ring, ~117) */
   const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, color: new THREE.Color(1, 1, 1) });
   const mesh = new THREE.Mesh(new THREE.CircleGeometry(size / 2, 64), mat); mesh.renderOrder = 6; if (o.facing !== 'wall') mesh.rotation.x = -Math.PI / 2; mesh.frustumCulled = true;
-  const K = { mesh, cv, g, tex, charge: 0, k: o.k == null ? 1.4 : o.k, cyan: o.cyan || '#36f4ff', pink: o.pink || '#ff3ad2', hot: o.hot || '#ffe2f7', white: '#e8feff', drawn: -1, t0: performance.now() / 1000, tt: 0, lt: 0 };
+  const K = { mesh, cv, g, tex, charge: 0, k: o.k == null ? 1.4 : o.k, cyan: o.cyan || '#36f4ff', pink: o.pink || '#ff3ad2', hot: o.hot || '#ffe2f7', white: '#e8feff', drawn: -1, lw: o.lw || 1, /* (05za, the hub stage: thinner lines; 1 = the title's) */ t0: performance.now() / 1000, tt: 0, lt: 0 };
   K.set = c => { K.charge = Math.max(0, Math.min(1, c)); }; K.dispose = () => { mesh.geometry.dispose(); mat.dispose(); tex.dispose(); const i = SIGK.list.indexOf(K); if (i >= 0) SIGK.list.splice(i, 1); };
   mesh.onBeforeRender = (rr) => { const f = rr.info.render.frame; if (K.drawn === f) return; K.drawn = f; sigDraw(K); };   /* redrawn only when it is actually drawn */
   SIGK.list.push(K); return K; }
@@ -21,7 +21,7 @@ function sigDraw(K) { const g = K.g, W = K.cv.width, sc = W / 2 / 240, now = per
   const e = K.charge; K.tt += dt * (1 + .9 * e); const t = K.tt;   /* charge = faster (the clock's SPEED blends; motions stay periodic) */
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, W); g.setTransform(sc, 0, 0, sc, W / 2, W / 2); g.lineCap = 'round'; g.lineJoin = 'round';
   const TAU = Math.PI * 2, D2R = Math.PI / 180, lum = .55 + .45 * e;
-  const stroke = (col, w, a) => { g.strokeStyle = col; g.lineWidth = w; g.globalAlpha = Math.min(1, a); g.stroke(); };
+  const stroke = (col, w, a) => { g.strokeStyle = col; g.lineWidth = w * (K.lw || 1); g.globalAlpha = Math.min(1, a); g.stroke(); };
   const neon = (pathFn, col, w, a) => { g.beginPath(); pathFn(); stroke(col, w * 3, a * .22); g.beginPath(); pathFn(); stroke(K.white, w, a * .9); };   /* a soft cyan edge + a white-hot core (the loader's TRINEW / sigil style) */
   const circ = (rad) => () => g.arc(0, 0, rad, 0, TAU);
   const runes = (r0, r1, n, rot, w, a) => { const rm = (r0 + r1) / 2, h = r1 - r0; neon(circ(r0), K.cyan, w * .9, a); neon(circ(r1), K.cyan, w * .7, a);

@@ -883,26 +883,27 @@ function conTsChainsLift() { if (!CONBIG.on || typeof CHC === 'undefined' || !CH
 // (Colin on 1929: "she looks like she's floating" over the deck's centre hole) DECK GRID: ON (default) / OFF (reloads). A glowing HEX laser grid across the
 // hole: thin cyan lines, a slow shimmer + a sweep, a RIPPLE ring from her feet while she stands on it; it rides the stage rise. One draw (additive), only
 // near the stage. CONDG.open (0..1) retracts it from the centre out, for later.
-const CONDG = { on: (() => { try { return localStorage.getItem('jax.deckGrid') !== 'OFF'; } catch (e) { return true; } })(), m: null, r: 1.12, U: { uT: { value: 0 }, uF: { value: new THREE.Vector3(0, 0, 0) }, uR: { value: 1.12 }, uOpen: { value: 0 } } };
+const CONDG = { on: (() => { try { return localStorage.getItem('jax.deckGrid') !== 'OFF'; } catch (e) { return true; } })(), m: null, r: 1.12, U: { uT: { value: 0 }, uF: { value: new THREE.Vector3(0, 0, 0) }, uR: { value: 1.12 }, uOpen: { value: 0 }, uA: { value: 1 } } };
 function conDeckGridBuild(MV) { if (!CONDG.on) return; const c = CON.sc, R = CONDG.r = .86 * CONBIG.S, g = new THREE.CircleGeometry(R, 48).rotateX(-Math.PI / 2); CONDG.U.uR.value = R;
   const m = new THREE.ShaderMaterial({ uniforms: CONDG.U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false,
     vertexShader: 'varying vec2 vP; void main() { vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: `uniform float uT, uR, uOpen; uniform vec3 uF; varying vec2 vP;
+    fragmentShader: `uniform float uT, uR, uOpen, uA; uniform vec3 uF; varying vec2 vP;
       void main() { float rr = length(vP); if (rr < uOpen * uR) discard; vec2 h = vP / .2, k = vec2(1., 1.7320508), a = mod(h, k) - k * .5, b = mod(h - k * .5, k) - k * .5, q = dot(a, a) < dot(b, b) ? a : b;
         float hx = max(abs(q.x) * .8660254 + abs(q.y) * .5, abs(q.y)), ln = smoothstep(.06, 0., .5 - hx);   /* the hex edges */
         float sh = .65 + .35 * sin(uT * 2.6 + vP.x * 5. + vP.y * 3.7), sw = exp(-pow(fract(vP.x * .35 + vP.y * .2 - uT * .3) - .5, 2.) * 60.);
         float d = length(vP - uF.xy), rip = uF.z * sin(d * 22. - uT * 9.) * .5 + uF.z * .5; rip *= exp(-d * 2.4) * smoothstep(0., .08, d);
         float edge = smoothstep(uR, uR - .08, rr), rim = smoothstep(uR - .12, uR - .02, rr) * edge;
         vec3 col = vec3(.25, .95, 1.1) * (ln * (.55 * sh + .9 * sw + 1.4 * rip) + .05 + rim * .8) + vec3(.6, 1., 1.) * ln * rip * .6;
-        gl_FragColor = vec4(col * edge, 1.); }` });
+        gl_FragColor = vec4(col * edge * (.18 + .82 * uA), 1.); }` });   /* pressure-lit (uA: her weight on the platform), a faint grid when off */
   const M = CONDG.m = new THREE.Mesh(g, m); M.position.set(c.x, CONTS.liftY + .014, c.z); M.renderOrder = 5; M.frustumCulled = true; g.computeBoundingSphere(); MV.add(M); }
 /* (title worker's sigilKit, 08g) the loading-screen SIGIL under her on the hub stage too, on the deck under the grid; gated on their SIGIL FLOOR switch.
    Charge: a calm .35, up with the stage rise, a surge on the rise's boot */
 const CONSG = { K: null, surge: 0 };
 function conStageSigilTick(dt) { if (typeof sigilKit !== 'function' || typeof SIGF === 'undefined' || !CONTS.mov) return; const S = CONSG;
   if (!SIGF.on || CON.st !== 'hall') { if (S.K) S.K.mesh.visible = false; return; }
-  if (!S.K) { S.K = sigilKit({ r: .95 * CONBIG.S, facing: 'floor', k: 2.4 }); CONTS.mov.add(S.K.mesh); }
-  const M = S.K.mesh, c = CON.sc, Rz = CONRISE; M.visible = true; M.position.set(c.x, CONTS.liftY + .009 + (Rz.dy || 0), c.z);
+  if (!S.K) { S.K = sigilKit({ r: .78, facing: 'floor', k: 2.4, lw: .5 }); S.K.mesh.material.opacity = 0; CONTS.mov.add(S.K.mesh); }   /* (Colin on 1938) smaller (the whole circle inside the platform top), half-weight lines */
+  const M = S.K.mesh, c = CON.sc, Rz = CONRISE, P = player, on = Math.hypot(P.pos.x - c.x, P.pos.z - c.z) < conPlatW(1.72) && Math.abs(P.pos.y - (CONTS.liftY + (Rz.dy || 0))) < .4;   /* PRESSURE-LIT: only while she stands on the platform */
+  S.f = Math.max(0, Math.min(1, (S.f || 0) + (on ? dt : -dt) / .4)); CONDG.U.uA.value = S.f; M.material.opacity = S.f; M.visible = S.f > .005; M.position.set(c.x, CONTS.liftY + .009 + (Rz.dy || 0), c.z);
   if (Rz.boot > 0) S.surge = 1; S.surge = Math.max(0, S.surge - dt * .8); const core = Rz.P && Rz.P[0] ? Math.max(0, Math.min(1, Rz.P[0].v)) : 0; S.K.set(.35 + .4 * core + .25 * S.surge); }
 function conDeckGridTick(dt) { try { conStageSigilTick(dt); } catch (e) {} const G = CONDG; if (!G.m) return; G.U.uT.value += dt; G.m.position.y = CONTS.liftY + .014 + (CONRISE.dy || 0); const P = player, c = CON.sc, dx = P.pos.x - c.x, dz = P.pos.z - c.z, on = Math.hypot(dx, dz) < G.r + .2 && Math.abs(P.pos.y - G.m.position.y) < .4;
   G.U.uF.value.x = dx; G.U.uF.value.y = dz; G.U.uF.value.z += ((on ? 1 : 0) - G.U.uF.value.z) * Math.min(1, dt * 6); }
@@ -2332,7 +2333,7 @@ function conArriveDefer() { const S = CON.goObj0; if (!S || typeof renderer.comp
   CONDR.deferN = L.length; }
 function conDeresRestore() { const R = CONDR; for (const it of R.list) { it.q.position.copy(it.p0); it.q.scale.copy(it.s0); it.q.visible = true; } R.list = []; }
 
-function conGo(D, o) { if (!D || CON.st !== 'hall') return; conBwApply(); CON.st = 'dissolve'; conUntuck(); if (CON.drop === 'SHORT' && !D.url) conArLift(); CON.go = { D, t: 0 }; CONU.uDis.value.set(o.x, o.y, o.z, .01); try { conDeresStart(o); } catch (e) { console.warn('deres', e); }
+function conGo(D, o) { if (!D || CON.st !== 'hall') return; conBwApply(); CON.st = 'dissolve'; conUntuck(); if (CON.drop === 'SHORT' || D.url) conArLift();   /* (Colin: she walked on nothingness into a page destination) every gate trip: she floats from the crossing */ if (CON.memb) CON.memb.visible = false;   /* (Colin: she DISAPPEARED in the warp) the gate disc writes depth and she is through it: it goes, she stays drawn */ CON.go = { D, t: 0 }; CONU.uDis.value.set(o.x, o.y, o.z, .01); try { conDeresStart(o); } catch (e) { console.warn('deres', e); }
   try { sfxSet('whoosh', .5, .55, .7); } catch (e) {} try { shake = Math.max(shake || 0, .12); } catch (e) {} }
 function conGoTick(dt) { const G = CON.go; G.t += dt;
   if (CON.st === 'dissolve') { const u = Math.min(1, G.t / CONGO.dis); if (G.D.url && u > .72 && !G.cov) { G.cov = 1; try { if (window.cpwCover) window.cpwCover(); } catch (e) {} }   /* (a page destination) the warp cover fades up over the white: it carries on across the page load (index.html) */ CONU.uDis.value.w = .01 + 130 * Math.pow(u, 1.6); if (u > .35) CON.beamM.visible = false;
