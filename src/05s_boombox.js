@@ -1029,6 +1029,7 @@ function hudClear(x, y, w, h) { const R = hudRects(), cx = innerWidth / 2; let X
   X = Math.max(w / 2 + 4, Math.min(innerWidth - w / 2 - 4, X)); return [X, Y]; }
 const MAG_SVG = '<svg viewBox="0 0 24 24" width="20" height="20" style="display:block"><path d="M8.2 3.5h6.6l.9 3.2-1.2 13.2a1.6 1.6 0 0 1-1.6 1.4h-3.4a1.6 1.6 0 0 1-1.6-1.5L7.3 6.7z" fill="rgba(255,255,255,.14)" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/><path d="M9 9.2h5.6M9.2 12.4h5.1M9.4 15.6h4.6" stroke="#9ff3ff" stroke-width="1.4" stroke-linecap="round"/><path d="M10.2 3.5l.4-1.6h2.6l.4 1.6" fill="#ffd36b" stroke="#ffd36b" stroke-width="1" stroke-linejoin="round"/></svg>';
 function hudArPlace() { if (typeof arEls !== 'function') return false; const E = arEls(), ws = document.getElementById('wswap'); const r = ws && ws.getBoundingClientRect(); if (!r || !r.width) return false;
+  if (RLB.on) return rlbPlace(E, r);
   if (E.btn.dataset.mag !== '1') { E.btn.dataset.mag = '1'; E.btn.innerHTML = MAG_SVG; E.btn.setAttribute('aria-label', 'reload'); } E.btn.style.width = E.btn.style.height = '38px'; E.btn.style.borderRadius = '19px';
   if (WPAIR.on && wpairArPlace(E)) return true; E.btn.classList.remove('wpn'); WPAIR.arNest = false;
   const S = 38, land = innerWidth > innerHeight, cx = land ? r.right - S / 2 : r.left + r.width / 2; let top = Math.round(r.bottom + 8);
@@ -1042,8 +1043,8 @@ function hudArPlace() { if (typeof arEls !== 'function') return false; const E =
   for (let k = 0; k < 40; k++) { const hit = obs.find(q => q.left < x + S + 3 && q.right > x - 3 && q.top < top + S + 3 && q.bottom > top - 3); if (!hit) break; top = Math.round(hit.bottom + 6); if (top > maxTop) { top = Math.round(r.bottom + 8); x = Math.round(Math.min(innerWidth - S - 6, Math.max(...obs.map(o => o.right)) + 6)); /* no room under: beside, toward the edge */ break; } }
   E.btn.style.left = x + 'px'; E.btn.style.top = Math.min(top, maxTop) + 'px'; return true; }
 setTimeout(() => { if (typeof arBtn === 'function') arBtn = (ab => function () { const r = ab.apply(this, arguments); try { if (HCLR.force && AR.el && AR.el.btn.style.display === 'none') { AR.el.btn.style.display = 'flex'; arPlace(); } } catch (e) {} return r; })(arBtn); }, 0); /* debug (JAX.bbx.arShow): keep it shown for a frame grab */
-setTimeout(() => { if (typeof arPlace === 'function') arPlace = (ap => function () { if (HCLR.low && hudArPlace()) return; return ap.apply(this, arguments); })(arPlace); }, 0);
-setInterval(() => { try { if (HCLR.low && typeof AR !== 'undefined' && AR.el && AR.el.btn.style.display !== 'none') hudArPlace(); } catch (e) {} }, 300);
+setTimeout(() => { if (typeof arPlace === 'function') arPlace = (ap => function () { if ((HCLR.low || RLB.on) && hudArPlace()) return; return ap.apply(this, arguments); })(arPlace); }, 0);
+setInterval(() => { try { if ((HCLR.low || RLB.on) && typeof AR !== 'undefined' && AR.el && AR.el.btn.style.display !== 'none') hudArPlace(); } catch (e) {} }, 300);
 function thrInit() { THR.inited = true; if (typeof bombBtn === 'undefined') return;
   const NS = 'http://www.w3.org/2000/svg', rg = document.createElementNS(NS, 'svg'); rg.setAttribute('viewBox', '-50 -50 100 100'); rg.id = 'thrring';
   rg.style.cssText = 'position:fixed;width:96px;height:96px;z-index:5;display:none;touch-action:none;overflow:visible;pointer-events:none'; rg.innerHTML = '<circle r="40" fill="none" stroke="rgba(255,255,255,.001)" stroke-width="20" style="pointer-events:stroke"/><circle r="40" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="1.2" style="pointer-events:none"/><g class="ch" style="pointer-events:none;transition:transform .24s cubic-bezier(.3,1.4,.6,1)"></g>';
@@ -1532,6 +1533,7 @@ setTimeout(() => { if (typeof perfRow !== 'function') return;
   sw('ARENA CAM BUTTON', () => ACAM.on ? 'ONE (the camera button toggles NORMAL / BALL CAM; no extra pill)' : 'PILL (the arena\'s own NORMAL CAM pill)', () => { ACAM.on = !ACAM.on; try { localStorage.setItem('jax.acam', ACAM.on ? '1' : '0'); } catch (er) {} acamApply(); });
   sw('RELOAD BAR', () => ARSLIM.on ? 'SLIM (half as tall, .8 opacity, same width)' : 'OLD (16 px, solid)', () => { ARSLIM.on = !ARSLIM.on; try { localStorage.setItem('jax.arslim', ARSLIM.on ? '1' : '0'); } catch (er) {} arslimApply(); });
   sw('VEHICLE BUTTON', () => VEH1.on ? 'ONE (tap = the selected vehicle unfolds beside her / folds away; hold = pick BIKE / JET)' : 'TWO (old: a BIKE button + a JET button, aimed throw)', () => { VEH1.on = !VEH1.on; try { localStorage.setItem('jax.veh1', VEH1.on ? '1' : '0'); } catch (er) {} veh1UI(); });
+  sw('RELOAD BTN', () => RLB.on ? 'LOW (a full-size ring button in the gun\'s column, under the grenade; the ring fills as it reloads)' : 'OLD (the small capsule by the gun)', () => { RLB.on = !RLB.on; try { localStorage.setItem('jax.rlbtn', RLB.on ? 'LOW' : 'OLD'); } catch (er) {} try { const E = arEls(); E.btn.dataset.mag = ''; E.btn.style.left = E.btn.style.top = ''; if (!RLB.on) { E.btn.style.background = 'rgba(10,14,30,.4)'; E.btn.style.border = '1px solid rgba(255,255,255,.45)'; } arPlace(); } catch (er) {} });
   sw('BOTTOM BAR EDGE', () => HUDL.flush ? 'FLUSH (the tabs touch the screen\'s bottom edge)' : 'SAFE (1548: above the home-indicator strip)', () => { HUDL.flush = !HUDL.flush; try { localStorage.setItem('jax.dockflush', HUDL.flush ? '1' : '0'); } catch (er) {} });
   sw('BOTTOM DOCK', () => HUDL.dock ? 'ON (the core row as flat-bottomed tabs ON the bottom edge)' : 'OFF (round buttons, raised)', () => { HUDL.dock = !HUDL.dock; try { localStorage.setItem('jax.dock', HUDL.dock ? '1' : '0'); } catch (er) {} });
   sw('HUD LAYOUT', () => HUDL.core ? 'CORE BAR (robot / goggles / jet / bike along the bottom; the left side = power-ups)' : 'OLD (1421: one left column)', () => { HUDL.core = !HUDL.core; try { localStorage.setItem('jax.hudl', HUDL.core ? 'CORE' : 'OLD'); } catch (er) {} for (const id of HUDL.ids) { const e = document.getElementById(id); if (e) e.dataset.pz = ''; } if (!HUDL.core && FPSC && FPSC.el) FPSC.el.classList.remove('coremini'); if (!HUDL.core && typeof TRES !== 'undefined' && TRES.el) TRES.el.classList.remove('trshide'); });
@@ -1697,3 +1699,25 @@ setTimeout(() => {
   if (typeof bkPrompt === 'function') bkPrompt = function () { if (typeof bkDbBtn === 'function') bkDbBtn(); };
   if (typeof jvPrompt === 'function') jvPrompt = function () {};
   const loop = () => { try { ridePrompt(); RIDEP.n++; } catch (e) { if (!RIDEP.err) { RIDEP.err = 1; console.warn('ridePrompt', e); } } requestAnimationFrame(loop); }; requestAnimationFrame(loop); }, 0);
+
+// ================================================================ RELOAD BTN (Colin, Dec 13: "I never even realized that little tiny thing was a reload button ... it's so hard to hit")
+// LOW (default): the reload button (09h #arBtn: its own show / hide + tap stay 09h's) is a FULL-SIZE ring button (RLB.S = the grenade button's 52 px, the gun
+// button's ring style) in the GUN's column (centred on its x), just BELOW the grenade button (RLB.gap px under the lower of grenade / gun), clamped over the
+// bottom bar and the safe area. Its icon: a circular arrow round a magazine. The reload's progress = its ring FILLING (cyan) every frame. It leaves the
+// paired weapon button's nest (no bite drawn). The perfect-reload timing bar stays where it is. OLD = the small capsule (HCLR / WPAIR as before).
+var RLB = { on: (() => { try { return localStorage.getItem('jax.rlbtn') !== 'OLD'; } catch (e) { return true; } })(), S: 52, gap: 10, C: 2 * Math.PI * 23 };
+const RLB_SVG = '<svg viewBox="0 0 52 52" width="52" height="52" style="position:absolute;left:0;top:0;pointer-events:none"><circle cx="26" cy="26" r="23" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="3"/>'
+  + '<circle class="rlp" cx="26" cy="26" r="23" fill="none" stroke="#36f4ff" stroke-width="3" stroke-linecap="round" stroke-dasharray="144.5" stroke-dashoffset="144.5" transform="rotate(-90 26 26)"/></svg>'
+  + '<svg viewBox="0 0 24 24" width="28" height="28" style="position:relative;display:block"><g fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19.4 13.2A7.6 7.6 0 1 1 17.1 6.4"/><path d="M17.6 2.8v3.9h-3.9"/></g>'
+  + '<rect x="10" y="8.6" width="4" height="7.2" rx=".9" fill="rgba(159,243,255,.25)" stroke="#9ff3ff" stroke-width="1.3"/><path d="M10.9 11h2.2M10.9 13.2h2.2" stroke="#9ff3ff" stroke-width="1"/></svg>';
+function rlbPlace(E, gr) { const b = E.btn; if (b.dataset.mag !== 'rl') { b.dataset.mag = 'rl'; b.innerHTML = RLB_SVG; b.setAttribute('aria-label', 'reload'); RLB.ring = b.querySelector('.rlp'); }
+  b.classList.remove('wpn'); if (typeof WPAIR !== 'undefined') WPAIR.arNest = false; const S = RLB.S;
+  Object.assign(b.style, { width: S + 'px', height: S + 'px', borderRadius: S / 2 + 'px', background: 'rgba(10,14,10,.3)', border: '1px solid rgba(255,255,255,.3)', boxSizing: 'border-box', position: 'fixed' });
+  const bb = document.getElementById('bombbtn'), q = bb && getComputedStyle(bb).display !== 'none' ? bb.getBoundingClientRect() : null, cx = gr.left + gr.width / 2;
+  let top = Math.round(Math.max(gr.bottom, q && q.width ? q.bottom : 0) + RLB.gap);
+  let floor = innerHeight - (typeof SAFE !== 'undefined' ? SAFE.b : 0) - 8; if (typeof HUDL !== 'undefined' && HUDL.rect && document.body.classList.contains('corebar')) { const hr = HUDL.rect; if (cx + S / 2 > hr.x - 6 && cx - S / 2 < hr.x + hr.w + 6) floor = Math.min(floor, hr.y - 8); }
+  if (top + S > floor) top = Math.max(8, floor - S); RLB.over = top < Math.max(gr.bottom, q && q.width ? q.bottom : 0) + 2;   /* (no room: it still sits on the floor; RLB.over says it squeezed) */
+  b.style.left = Math.round(cx - S / 2) + 'px'; b.style.top = top + 'px'; b.style.right = b.style.bottom = 'auto'; return true; }
+function rlbRing() { if (!RLB.on || !RLB.ring || typeof AR === 'undefined') return; const S = AR.st; let u = 0; if (S) u = clamp((S.t - (S.lead || 0)) / Math.max(.01, S.end - (S.lead || 0)), 0, 1);
+  if (RLB.u !== u) { RLB.u = u; RLB.ring.setAttribute('stroke-dashoffset', (144.5 * (1 - u)).toFixed(1)); } }
+{ const loop = () => { try { rlbRing(); } catch (e) {} requestAnimationFrame(loop); }; requestAnimationFrame(loop); }

@@ -460,3 +460,16 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
 - Cost: 4 draws (lamps opaque, ring / spill / rays additive), no lights, compiled at build.
 - Perf LOOK: GATE LIGHTS: ON / OFF. Debug JAX.gate { GLT, arm(id), disarm(), pin(n) }.
 - Gotchas hit: `half` is a reserved word in GLSL ES 3.0 (the spill didn't compile); the ring used vI undeclared. Both fixed; the console shows no shader errors.
+
+## RELOAD BTN (his, Dec 13: "I never even realized that little tiny thing was a reload button ... it's so hard to hit")
+- LOW (default): 09h's #arBtn (its show / hide + tap unchanged) becomes a full-size ring button.
+  - Size and style: 52 px (the grenade's size), the gun button's ring style.
+  - Position: in the gun's column (centred on its x), 10 px under the lower of the grenade and gun buttons, clamped over the bottom bar and the bottom safe area.
+  - Icon: a circular arrow round a magazine.
+  - Progress: the reload fills its cyan ring (every frame, from AR.st).
+  - It leaves the paired weapon button's nest (no bite).
+- Measured (iPhone 13, emulated insets):
+  - Portrait: centre (351, 494), no overlaps, bottom 520 (the bar at 618).
+  - Landscape: centre (627, 188), no overlaps.
+- The right thumb pad is dynamic (its origin is the touch-down), so the button simply takes its own patch, like the grenade above it.
+- The perfect-reload timing bar is unchanged. OLD = the small capsule.
