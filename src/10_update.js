@@ -937,7 +937,10 @@ function playLoad() { if (PLOAD.on) { try { ldlog('PLAY LOADER asked again while
       /* an enemy's DEATH pieces are plain meshes wearing its skinned body's material (04 waspDie fling): the first kill compiled that material's
          non-skinned variant -- a plain proxy per skinned material */
       { const box = new THREE.BoxGeometry(.1, .1, .1); box.userData.zooOwn = 1; const _zb = box, seenM = new Set(); for (const c of [...zoo.children]) if (c.userData.zooEnemy) c.traverse(o => { if (o.isSkinnedMesh) for (const m of [].concat(o.material)) if (m && !seenM.has(m)) { seenM.add(m); const p = new THREE.Mesh(box, m); zoo.add(p); enemyP.push(p); } }); }
-      scene.add(zoo); PLOAD.zoo = zoo; zoo.traverse(o => { if (o.material) for (const m of [].concat(o.material)) for (const k in m) { const t = m[k]; if (t && t.isTexture) try { renderer.initTexture(t); } catch (e) {} } });
+      scene.add(zoo); PLOAD.zoo = zoo; { const zt = new Set(); zoo.traverse(o => { if (o.material) for (const m of [].concat(o.material)) for (const k in m) { const t = m[k]; if (t && t.isTexture) zt.add(t); } });
+        /* (1853, his 1852 loader death: +21 MB in one go here) STAGED: the enemy zoo's textures <= LDSTG.tMB a slice too (was one loop, every model's maps at once) */
+        if (STG) { let zb = 0, z0 = performance.now(); for (const t of zt) { try { renderer.initTexture(t); } catch (e) {} const i = t.image; zb += i && i.width ? i.width * i.height * 5.3 : 262144; if (zb >= LDSTG.tMB * 1e6) { await stgYield(z0); zb = 0; z0 = performance.now(); } } }
+        else for (const t of zt) try { renderer.initTexture(t); } catch (e) {} }
       newObjPatch(scene); try { kSweep(zoo); giSweep(zoo); for (const o of enemyP) o.traverse(q => { if (q.isMesh) for (const m of [].concat(q.material)) ehitPatch(m); }); } catch (e) { console.warn('[pload] ehit', e); }   /* enemies wear the hit flash too: same patch order as in play (look, gi, hit) */
       setP(.25); bbStep('pools');
       giSweep(scene); warpSweep(); kSweep(scene); kSweep(stage); try { ehitSweep(); accentSweep(true); } catch (e) {}
@@ -1383,7 +1386,7 @@ setTimeout(() => { const sp = renderer.setPixelRatio.bind(renderer), gp = render
     if (a) { HIRES.virt = gp(); sp(HIRES.native()); renderer.setSize(innerWidth, innerHeight); }
     else { const v = HIRES.virt || gp(); HIRES.virt = 0; KL.hiK = 0; KL.heroLayer = 0; hiLayer0(GFROOT); for (const o of HIRES.roots) hiLayer0(o); HIRES.roots.clear(); sp(v); renderer.setSize(innerWidth, innerHeight); } };
   setInterval(() => { try { HIRES.sync(); } catch (e) {} }, 250);
-  if (window.JAX) { window.JAX.HIRES = HIRES; window.JAX.DRES = DRES; window.JAX.JFB = JFB; window.JAX.KL = KL; } if (typeof perfRow !== 'function') return;
+  if (window.JAX) { window.JAX.HIRES = HIRES; window.JAX.DRES = DRES; window.JAX.TRES = TRES; window.JAX.stage = stage; window.JAX.JFB = JFB; window.JAX.KL = KL; } if (typeof perfRow !== 'function') return;
   { const f = document.createElement('button'), lf = () => f.textContent = 'PLAYER HI-RES FX OVER HER: ' + (HIRES.fx ? 'ON (smoke / flashes / rain in front of her stay on top: one low-res pass)' : 'OFF (she covers them)'); lf();
     f.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HIRES.fx = !HIRES.fx; lf(); try { localStorage.setItem('jax.hiresfx', HIRES.fx ? '1' : '0'); } catch (er) {} }); perfRow('LOOK', f); } const b = document.createElement('button'), lb = () => b.textContent = 'PLAYER HI-RES: ' + (HIRES.on ? 'ON (her + her helper at ' + HIRES.native() + 'x, the world at ' + (HIRES.virt || gp()).toFixed(2) + 'x' + (HIRES.fx ? ', fx over her' : '') + ')' : 'OFF (her at the world\'s resolution)'); lb(); setInterval(lb, 2000);
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HIRES.on = !HIRES.on; lb(); try { localStorage.setItem('jax.hires2', HIRES.on ? '1' : '0'); } catch (er) {} HIRES.sync(); }); perfRow('LOOK', b); }, 0);
