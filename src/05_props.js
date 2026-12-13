@@ -406,11 +406,16 @@ const reticleMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: fal
       gl_FragColor = vec4(uC * 1.4, clamp(v, 0., 1.)); }` });
 const reticle = new THREE.Mesh(new THREE.PlaneGeometry(NG.blast * 2, NG.blast * 2), reticleMat);
 reticle.rotation.x = -Math.PI / 2; reticle.renderOrder = 5; reticle.visible = false; scene.add(reticle);
-const arc = ribbon, mark = reticle; // (old names, still read elsewhere)
+const arc = ribbon, mark = reticle, _mkFlat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0)); // (old names, still read elsewhere)
 const _rc = new THREE.Vector3(), _rt = new THREE.Vector3(), _rs = new THREE.Vector3(), _rp = [];
+const _rpS = [];
 function drawGuide(from, vel, T, dt) {
   const n = NG.n, pr = ribbon.geometry.attributes.position, ps = ribShadow.geometry.attributes.position;
   tarcSet(from, vel, NADE_G, T); for (let i = 0; i < n; i++) { const t = T * i / (n - 1); tarcAdd((_rp[i] = _rp[i] || new THREE.Vector3()).set(from.x + vel.x * t, from.y + vel.y * t - .5 * NADE_G * t * t, from.z + vel.z * t), t); } /* THROW ARC FROM: the shown start moved */
+  /* (his, the CUBE ZONE: the stick-aim arc never showed) off the flat world the aim runs in HER face's frame (the pose window: GF.local), so the arc's points are
+     local -- written straight into the (world) ribbon they were drawn ~300 m away. Each point (+ its shadow, on her face's plane at the landing's height) is mapped
+     to the world first */
+  const loc = typeof GF !== 'undefined' && GF.local && GF.kind !== 'flat'; if (loc) for (let i = 0; i < n; i++) { (_rpS[i] = _rpS[i] || new THREE.Vector3()).set(_rp[i].x, nadeTarget.y + .08, _rp[i].z); gfW(_rpS[i], _rpS[i]); gfW(_rp[i], _rp[i]); }
   let len = 0; for (let i = 1; i < n; i++) len += _rp[i].distanceTo(_rp[i - 1]);
   camera.getWorldPosition(_rc);
   for (let i = 0; i < n; i++) {
@@ -418,6 +423,7 @@ function drawGuide(from, vel, T, dt) {
     _rt.subVectors(q, o).normalize(); _rs.subVectors(_rc, p).cross(_rt).normalize();
     const w = NG.w * (.45 + .9 * Math.sin(Math.PI * Math.min(1, u * 1.15))); // thin at the hand, fullest near the apex
     pr.setXYZ(i * 2, p.x - _rs.x * w, p.y - _rs.y * w, p.z - _rs.z * w); pr.setXYZ(i * 2 + 1, p.x + _rs.x * w, p.y + _rs.y * w, p.z + _rs.z * w);
+    if (loc) { const S = _rpS[i], sw = .07 + .05 * u; ps.setXYZ(i * 2, S.x - _rs.x * sw, S.y - _rs.y * sw, S.z - _rs.z * sw); ps.setXYZ(i * 2 + 1, S.x + _rs.x * sw, S.y + _rs.y * sw, S.z + _rs.z * sw); continue; } /* (cube) the shadow on her face */
     const gy = groundUnder(p.x, p.z, p.y) + .08, sx = -_rt.z, sz = _rt.x, sl = Math.hypot(sx, sz) || 1, sw = .07 + .05 * u;
     ps.setXYZ(i * 2, p.x - sx / sl * sw, gy, p.z - sz / sl * sw); ps.setXYZ(i * 2 + 1, p.x + sx / sl * sw, gy, p.z + sz / sl * sw);
   }
@@ -474,7 +480,7 @@ function grenadeAim(dt, aimNow) {
     handPos(_hand); throwVel(_hand, nadeTarget, _tv);
     drawGuide(_hand, _tv, .45 + Math.hypot(nadeTarget.x - _hand.x, nadeTarget.z - _hand.z) * .055, dt);
     ribbon.visible = ribShadow.visible = true;
-    mark.position.set(nadeTarget.x, nadeTarget.y + .1, nadeTarget.z); mark.visible = true;
+    mark.position.set(nadeTarget.x, nadeTarget.y + .1, nadeTarget.z); if (typeof GF !== 'undefined' && GF.local && GF.kind !== 'flat') { gfW(mark.position, mark.position); mark.quaternion.copy(GF.Qd).multiply(_mkFlat); } else mark.rotation.set(-Math.PI / 2, 0, 0); mark.visible = true; /* (cube) the landing ring on her face */
   } else { ribbon.visible = ribShadow.visible = false; mark.visible = false; }
   const wasShown = nadeShown; nadeShown = showPad;
   if (throwReq.z) {
@@ -646,6 +652,13 @@ function stickTick(G, dt) { const U = G.m.userData, S = G.stuck; if (!U.sticky) 
   if (k !== S.k && k >= 0) { S.k = k; S.fl = STICK.flash; sfxSet('ui', .5 + k * .12, STICK.beep[k], STICK.beep[k] * 1.03); for (let q = 0; q < 6; q++) puff(G.m.position.clone(), new THREE.Vector3(rand(-1.5, 1.5), rand(-1.5, 1.5), rand(-1.5, 1.5)).addScaledVector(S.n, 1.6), .28, .05, .01, facH(0xffffff), STICK.cols[k], true, 1, 3); }
   S.fl = Math.max(0, (S.fl || 0) - dt); const f = S.fl / STICK.flash, c = STICK.cols[Math.max(0, S.k)];
   U.coreM.color.setHex(c).multiplyScalar(1 + 5 * f * f); U.core.scale.setScalar(1 + .9 * f); for (const r of (U.rings || [])) { r.material.color.setHex(c).multiplyScalar(1.2 + 2 * f); r.scale.setScalar(r.scale.x); } }
+/* (his, the CUBE ZONE: "she does the pose and throw but the grenade just disappears the minute you let go" -- not reproducible headless on any route / mode / frame
+   rate) GRENADE LIFE NOTE: each grenade's end -- its age, how (fuse / swallowed by a hive nest or port / an ERROR in its step, with the message) and where (world + her
+   frame) -- is kept in NADEDBG and shown on the debug chip for 15 s after a throw, so a phone screenshot names the cause. Debug: JAX.NADEDBG. */
+var NADEDBG = { last: '', t: -99, n: 0 };
+function nadeGone(G, why) { try { const age = G.t0 != null ? clock - G.t0 : -1, p = G.m.position, l = typeof GF !== 'undefined' && GF.kind !== 'flat' && typeof gfL === 'function' ? gfL(p, new THREE.Vector3()) : null;
+  NADEDBG.last = 'NADE ' + why + ' @' + age.toFixed(2) + 's [' + p.toArray().map(v => v.toFixed(0)).join(',') + ']' + (l ? ' local [' + l.toArray().map(v => v.toFixed(1)).join(',') + ']' : ''); NADEDBG.t = performance.now(); NADEDBG.n++; } catch (e) {} }
+setTimeout(() => { if (window.JAX) window.JAX.NADEDBG = NADEDBG; if (typeof fpsChip === 'function') fpsChip = (fc => function (fps, worst, more) { const n = performance.now() - NADEDBG.t < 15000 ? NADEDBG.last : ''; return fc.call(this, fps, worst, n ? (more ? more + ' · ' + n : n) : more); })(fpsChip); }, 0);
 function throwGrenade(p, v, kind = null, Q = null) { // (build 238) Q: thrown in a gravity frame -- p is world, v in that frame; it flies + bounces there
   let m, led = null;
   if (kind && kind !== 'bomblet') { m = makeOrb(kind); m.scale.setScalar(.55); } // a POWER ORB flies as itself
@@ -653,7 +666,7 @@ function throwGrenade(p, v, kind = null, Q = null) { // (build 238) Q: thrown in
   else { m = new THREE.Group(); const b = new THREE.Mesh(nadeGeo, nadeMat); b.castShadow = true; led = new THREE.Mesh(new THREE.SphereGeometry(.035, 6, 4), nadeLed); led.position.y = .16; m.add(b, led);
     if (kind === 'bomblet') m.scale.setScalar(.6); }
   m.position.copy(p); scene.add(m);
-  grenades.push({ m, led, v, kind, Q, sticky: (STICK.mode === 'STICKY' || (STICK.mode === 'IMPACT' && !kind)) && kind !== 'bomblet', impact: STICK.mode === 'IMPACT' && !kind, fuse: kind === 'bomblet' ? rand(.55, 1.0) : (STICK.mode === 'STICKY' || STICK.mode === 'IMPACT') && !kind ? STICK.maxFlight : 1.7, spin: new THREE.Vector3(rand(-9, 9), rand(-9, 9), rand(-9, 9)) });
+  grenades.push({ m, led, v, kind, Q, t0: clock, sticky: (STICK.mode === 'STICKY' || (STICK.mode === 'IMPACT' && !kind)) && kind !== 'bomblet', impact: STICK.mode === 'IMPACT' && !kind, fuse: kind === 'bomblet' ? rand(.55, 1.0) : (STICK.mode === 'STICKY' || STICK.mode === 'IMPACT') && !kind ? STICK.maxFlight : 1.7, spin: new THREE.Vector3(rand(-9, 9), rand(-9, 9), rand(-9, 9)) });
   if (kind !== 'bomblet') sfxThrow();
 }
 // ---------------------------------------------------------------- POWER ORBS (his, build 64: "little power-up balls... single, double, triple...
@@ -691,7 +704,7 @@ function updateOrbs(dt) {
   updateFX(dt);
 }
 function updateGrenades(dt) { // (build 605) each grenade on its own: one bad one is dropped, never the rest of the frame (his 600 freeze: the world stopped, she still ran)
-  for (let i = grenades.length - 1; i >= 0; i--) { const G = grenades[i]; try { nadeStep(G, i, dt); } catch (e) { console.warn('grenade', e); const j = grenades.indexOf(G); if (j >= 0) { scene.remove(G.m); grenades.splice(j, 1); } } }
+  for (let i = grenades.length - 1; i >= 0; i--) { const G = grenades[i]; try { nadeStep(G, i, dt); } catch (e) { console.warn('grenade', e); nadeGone(G, 'ERROR ' + (e && e.message || e)); const j = grenades.indexOf(G); if (j >= 0) { scene.remove(G.m); grenades.splice(j, 1); } } }
 }
 // NADE EXACT (his, Dec 12: the landing ring and the real landing 0.7 m apart on full throws): the flight was semi-implicit Euler (gravity into v, then
 // p += v dt), which sinks 0.5 g dt T below the true parabola -- ~0.4 m at 60 fps, ~0.6 m at 30, 1.25 m headless -- so a full throw came down short of the ring
@@ -741,7 +754,7 @@ function nadeStep(G, i, dt) {
       else if (G.kind === 'bomblet') { explode(q, 1.9, .8, 1, false, 'pop'); fireworkStar(scene, q, pickOf(Math.random, STARCOLS)); }
       else if (G.kind === 'vortex') { vortexPull(scene, q, .75); PULLS.push({ p: q, t: .75 }); }
       else { const sty = STY.on; STY.quiet = sty; try { explode(q, 3.0, 1.2, 1.7); } finally { STY.quiet = false; } if (sty) styNade(q, G.stuck ? G.stuck.n : (G.Q && GF.kind !== 'flat' ? _gw.set(0, 1, 0).applyQuaternion(G.Q) : null), 3.0); /* (1571) GRENADE FX: STYLIZED (03g): the old puffs / shock ring / ground fx skip */ if (G.m.userData.sticky) { for (let d = 0; d < 10; d++) spawnDebris(q.x, q.y, q.z, rand(-6, 6), rand(3, 8), rand(-6, 6), d & 1 ? 0x3affe8 : 0xff3ad2, rand(.05, .11), rand(.8, 1.4), 10); ringFx(q.clone(), { kind: 'shock', r: 2.2, T: .3, normal: G.stuck ? G.stuck.n.clone() : gravDir(new THREE.Vector3(0, 1, 0)), tint: facH([2.2, .5, .4]), sparks: 10 }); } } /* (568) the sticky: + plasma chips + a red ring off its surface */
-      scene.remove(G.m); grenades.splice(i, 1);
+      nadeGone(G, 'fuse'); scene.remove(G.m); grenades.splice(i, 1);
     }
   }
 }

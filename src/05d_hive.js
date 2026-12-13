@@ -957,7 +957,7 @@ function nestCue(S, dt) { if (S.style) return; const X = S.bst === 'exposed' && 
 const _hNs = new THREE.Vector3(), _hLw = new THREE.Vector3(), _hCol = new THREE.Color();
 // a grenade inside the volume (within r of p's axis, between y0 and y1) drops IN: it vanishes, a muffled thump inside, then boom(p) bursts out
 function nestSwallow(p, r, y0, y1, boom) { for (let i = grenades.length - 1; i >= 0; i--) { const G = grenades[i], q = G.m.position; if (G.kind === 'vortex' || q.y < y0 || q.y > y1 || Math.hypot(q.x - p.x, q.z - p.z) > r) continue;
-    scene.remove(G.m); grenades.splice(i, 1); const at = p.clone(); sfxThud(); sfxSet('imp_knock', .6, .45, .55); sfxSet('clang', .3, .4, .5); puff(at.clone(), new THREE.Vector3(0, 2, 0), .6, .4, 1.2, 0x333333, 0x111111, false, .6, 2);
+    if (typeof nadeGone === 'function') nadeGone(G, 'swallowed by a hive nest'); scene.remove(G.m); grenades.splice(i, 1); const at = p.clone(); sfxThud(); sfxSet('imp_knock', .6, .45, .55); sfxSet('clang', .3, .4, .5); puff(at.clone(), new THREE.Vector3(0, 2, 0), .6, .4, 1.2, 0x333333, 0x111111, false, .6, 2);
     setTimeout(() => { if (!selecting) boom(at); }, NEST.swallow * 1000); } }
 // the off-screen ARROW: the nearest exposed core within NEST.arrowR, while it is off the screen
 function nestArrow() { let el = NEST.el, best = null, bd = NEST.arrowR; if (NEST.cue) for (const S of HIVE.live) if (!S.style && S.bst === 'exposed' && !S.blown) { const d = S.c.distanceTo(player.pos); if (d < bd) { bd = d; best = S; } }
@@ -1047,7 +1047,7 @@ function chvPortBlow(Pt) { if (Pt.st === 'blown') return; Pt.st = 'blown'; Pt.T.
   Pt.hole.material = HVM.dead; CHV.fireP = (CHV.fireP || []).concat([{ p: q, t: 3 }]);
   const left = CHV.port.filter(o => o.st !== 'blown').length; CHV.S.hit = clock; if (!left) { CHV.S.bst = 'charging'; CHV.chargeT = 0; sfxSet('powerup', .8, .4, .45); } }
 function chvSwallow(Pt) { for (let i = grenades.length - 1; i >= 0; i--) { const G = grenades[i], q = _hNs.subVectors(G.m.position, Pt.pc), hn = q.dot(Pt.n); if (G.kind === 'vortex' || hn < -.9 || hn > 1.6) continue;
-    if (q.addScaledVector(Pt.n, -hn).length() > 1.0) continue; scene.remove(G.m); grenades.splice(i, 1); sfxThud(); sfxSet('imp_knock', .6, .45, .55); Pt.st = 'eating';
+    if (q.addScaledVector(Pt.n, -hn).length() > 1.0) continue; if (typeof nadeGone === 'function') nadeGone(G, 'swallowed by a cube-hive port'); scene.remove(G.m); grenades.splice(i, 1); sfxThud(); sfxSet('imp_knock', .6, .45, .55); Pt.st = 'eating';
     setTimeout(() => { if (Pt.st === 'eating') { Pt.st = 'open'; chvPortBlow(Pt); } }, NEST.swallow * 1000); return; } }
 function chvTick(dt) { const P = player, S = CHV.S, B = CHV.B; CHV.t += dt; S.t += dt; S.awake = true;
   if (CHV.t < 12 && Math.floor(CHV.t) !== Math.floor(CHV.t - dt)) chvFit();
