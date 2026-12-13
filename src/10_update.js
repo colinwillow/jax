@@ -1760,7 +1760,8 @@ function dsCamPre(P, dt) { const D = DSCAM;
 // eases onto the aim at OHC.wRate and back off it when the aim ends. Her eye elevation tracks the pitch, so she stays centred-ish, a little above the reticle
 // at straight down. While it is live DSCAM / ACF's tip are held at 0 (dsCamPre). Perf CAMERA: AIR DOWN CAMERA: OVERHEAD BLEND / OLD.
 const OHC = { on: (() => { try { return localStorage.getItem('jax.ohc') !== 'OLD'; } catch (e) { return true; } })(), k: 0, w: 0, p: 0, el: 86, dist: 7.5, rate: 6, wRate: 8, err: null,
-  piv: new THREE.Vector3(), o: new THREE.Vector3(), d: new THREE.Vector3(), a: new THREE.Vector3(), u: new THREE.Vector3(), t: new THREE.Vector3(), m: new THREE.Matrix4() };
+  piv: new THREE.Vector3(), o: new THREE.Vector3(), d: new THREE.Vector3(), a: new THREE.Vector3(), u: new THREE.Vector3(), t: new THREE.Vector3(), m: new THREE.Matrix4(),
+  top: .35, bot: -.2, fix: 0, c: new THREE.Vector3(), n: new THREE.Vector3(), v: new THREE.Vector3() };   /* FRAME KEEP band (NDC y of her chest): .35 = ~32 % down from the top edge, -.2 = 60 % */
 function ohcSrc(P) { if (selecting || GF.local) return null; if (typeof LI !== 'undefined' && LI.locked) return Math.min(0, LI.pitch);
   if (P.grounded) return null; if (typeof ATP !== 'undefined' && ATP.pitch != null && !(P.sk && ATP.pitch > -.35)) return Math.min(0, ATP.pitch); /* (Colin on 1620: shooting in the air on blades pitched the camera down) on blades only a REAL down aim (past 20 deg) takes the camera */
   if (input.downShot || P.downT > 0 || (typeof RF !== 'undefined' && RF.dsHold)) return -Math.PI / 2; return null; }
@@ -1777,7 +1778,13 @@ function ohcTick(P, dt) { const O = OHC, s = O.on ? ohcSrc(P) : null; camera.upd
   let fx = camF.x, fz = camF.z; const fl = Math.hypot(fx, fz) || 1; fx /= fl; fz /= fl;
   O.a.set(fx * Math.cos(O.p), Math.sin(O.p), fz * Math.cos(O.p)); O.d.lerp(O.a, O.w).normalize(); /* the look: onto the aim's pitch */
   O.u.set(fx * O.k, 1 - O.k, fz * O.k).normalize(); if (Math.abs(O.u.dot(O.d)) > .995) O.u.set(fx, 0, fz);
-  O.t.copy(camera.position).add(O.d); camera.quaternion.setFromRotationMatrix(O.m.lookAt(camera.position, O.t, O.u)); camera.updateMatrixWorld(); }
+  O.t.copy(camera.position).add(O.d); camera.quaternion.setFromRotationMatrix(O.m.lookAt(camera.position, O.t, O.u)); camera.updateMatrixWorld();
+  /* (his, on 1884 in the hub: "the camera looks straight down from high above, the crosshair mid-screen on the floor, SHE is pushed right up to the top edge, half under
+     the HUD") FRAME KEEP: her chest is held inside the upper-middle band (NDC y OHC.top .. OHC.bot, the lens shift included): if the overhead view would put her outside
+     it, the camera SLIDES along its own up axis (never turns: the aim's pitch / the centre ray's direction stay), by the k of the blend. */
+  if (O.k > .05) { O.c.set(P.pos.x, P.pos.y + 1.1, P.pos.z); O.n.copy(O.c).project(camera); const ny = O.n.y, want = clamp(ny, O.bot, O.top);
+    if (isFinite(ny) && O.n.z < 1 && Math.abs(want - ny) > 1e-3) { O.v.copy(O.c).applyMatrix4(camera.matrixWorldInverse); const depth = -O.v.z, tH = Math.tan(camera.fov * Math.PI / 360);
+      if (depth > .3) { const dy = (ny - want) * depth * tH * Math.min(1, O.k * 1.5); O.n.set(0, 1, 0).applyQuaternion(camera.quaternion); camera.position.addScaledVector(O.n, dy); camera.updateMatrixWorld(); O.fix = +dy.toFixed(2); } } } }
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'AIR DOWN CAMERA: ' + (OHC.on ? 'OVERHEAD BLEND' : 'OLD'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); OHC.on = !OHC.on; try { localStorage.setItem('jax.ohc', OHC.on ? 'BLEND' : 'OLD'); } catch (er) {} l(); }); perfRow('CAMERA', b);
   if (window.JAX) window.JAX.OHC = OHC; }, 0);
