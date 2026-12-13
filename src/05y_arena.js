@@ -812,15 +812,16 @@ arnLater(() => { /* (1646) its own boot hook: the aim registration above runs on
 // angular radius, its velocity led like an enemy's. The pick is its centre at an enemy-like distance (to the surface + .5), so the lunge / the 3-D hop or
 // dive ends at the ball and the swing meets it; the hit itself is arnMelee's (the swing's push + toward the ball). Not an enemy: no combo-stick, no kill. Perf: MELEE AT BALL, MELEE BALL REACH.
 var MBALL = { on: true, reach: .6 };
+setTimeout(() => { if (window.JAX) { window.JAX.MBALL = MBALL; window.JAX.mballSet = on => { MBALL.on = !!on; }; } }, 0);
 try { const o = JSON.parse(localStorage.getItem('jax.mball') || 'null'); if (o) { if (o.on != null) MBALL.on = !!o.on; if (o.reach >= 0 && o.reach <= 4) MBALL.reach = +o.reach; } } catch (e) {}
 function arnMelAim(h, tL, R, cone) { if (!MBALL.on || !ARN || !ARN.on || !ARN.built || ARN.goalT > 0 || !ARN.ball || !ARN.ball.visible) return null;
   const P = player, b = ARN.pos, v = ARN.vel, px = b.x + v.x * tL, py = b.y + clamp(v.y * tL, -2, 2), pz = b.z + v.z * tL, cx = P.pos.x, cy = P.pos.y + 1, cz = P.pos.z;
   const dx = px - cx, dy = py - cy, dz = pz - cz, dc = Math.hypot(dx, dz), d3 = Math.hypot(dc, dy), surf = d3 - ARN.R; if (surf > R + MBALL.reach || d3 < .05) return null;
   const a = Math.atan2(dx, dz), off0 = Math.abs(Math.atan2(Math.sin(a - h), Math.cos(a - h))), off = Math.max(0, off0 - Math.asin(Math.min(1, ARN.R / Math.max(dc, ARN.R)))); if (dc > ARN.R && off > cone) return null;
-  const p = new THREE.Vector3(px, py, pz), d = Math.max(.3, dc - ARN.R + .5); /* the centre; its distance as an enemy's of radius .5 standing at the surface: the lunge arrives where the swing meets it */
+  const p = new THREE.Vector3(px, py, pz), d = Math.max(.3, dc - ARN.R + .9); /* (1815: +.5 left her limbs ~1.7 m from the centre -- a graze at best, a miss from a skate jump) the centre; its distance as an enemy's of radius .5 standing at the surface: the lunge arrives where the swing meets it */
   MBALL.last = { surf: +surf.toFixed(2), off: +(off * 57.3).toFixed(0) }; return { p, d, d3: Math.max(0, surf), dy, h: dc < .05 ? h : a, G: null, hero: false, ball: true }; }
 arnLater(() => { if (typeof perfRow !== 'function' || !ARN.on) return; const sv = () => { try { localStorage.setItem('jax.mball', JSON.stringify({ on: MBALL.on, reach: MBALL.reach })); } catch (e) {} };
-  const b = document.createElement('button'), l = () => b.textContent = 'MELEE AT BALL (strike assist): ' + (MBALL.on ? 'ON' : 'OFF'); l();
+  const b = document.createElement('button'), l = () => b.textContent = 'BALL MELEE ASSIST: ' + (MBALL.on ? 'ON (default)' : 'OFF'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); MBALL.on = !MBALL.on; sv(); l(); }); perfRow('PLAYER & MOVES', b);
   if (typeof perfStep === 'function') perfStep('MELEE BALL REACH (m past the enemy reach, to its surface)', () => MBALL.reach, x => { MBALL.reach = x; sv(); }, .1, 0, 4, x => '+' + (+x).toFixed(1) + ' m');
   if (window.JAX) window.JAX.MBALL = MBALL; }, 0);
