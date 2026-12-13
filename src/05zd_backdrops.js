@@ -33,10 +33,10 @@ function hbkBuild() { if (typeof CONLAY === 'undefined' || !CONLAY.on) { HBKD.g 
   const sAt = (S, u, g) => { g = g.index ? g.toNonIndexed() : g; g.applyMatrix4(fr(S, u)); return g; };
   const scas = (S, u, w, h, d, y, z, col) => gl(S.grp).X.push(conScrAttr(sAt(S, u, new THREE.BoxGeometry(w, h, d).translate(0, y, z)), 9, 0, col != null ? col : CONSCAS[Math.floor(rng() * CONSCAS.length)]));
   const sface = (S, u, w, h, y, z, k, col, sd = rng() * 10) => gl(S.grp).X.push(conScrAttr(sAt(S, u, new THREE.PlaneGeometry(w, h).translate(0, y, z)), k, sd, col != null ? col : CONSP[Math.floor(rng() * CONSP.length)]));
-  const sunit = (S, u, w, h, y, z, k) => { scas(S, u, w, h, .3, y, z - .15); sface(S, u, w * .86, h * .8, y, z + .008, k); };
+  const sunit = (S, u, w, h, y, z, k) => { scas(S, u, w, h, .3, y, z - .15); sface(S, u, w * .86, h * .8, y, z + .028, k); };   /* (1915 z-fight: faces 2.8 cm proud of their casings, not 8 mm) */
   const ATL = ['ramen', 'hub', 'bunny', 'chev', 'gun', 'body', 'vend'];
   const ssign = (S, u, h, y, z, key) => { const r = CONDS_R[key]; if (!r) return 0; const w = h * r[2] / r[3], g = sAt(S, u, new THREE.PlaneGeometry(w, h).translate(0, y, z)), uv = g.attributes.uv;
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, (r[0] + uv.getX(i) * r[2]) / 1024, 1 - (r[1] + (1 - uv.getY(i)) * r[3]) / 512); gl(S.grp).X.push(conScrAttr(g, 6, rng() * 10, 0xffffff)); scas(S, u, w + .2, h + .2, .12, y, z - .07, 0x1a1820); return w; };
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (r[0] + uv.getX(i) * r[2]) / 1024, 1 - (r[1] + (1 - uv.getY(i)) * r[3]) / 512); gl(S.grp).X.push(conScrAttr(g, 6, rng() * 10, 0xffffff)); scas(S, u, w + .2, h + .2, .12, y, z - .09, 0x1a1820); return w; };
   const skind = () => { const r = rng(); return r < .38 ? 0 : r < .6 ? 1 : r < .78 ? 2 : 4; };
   const NEON = [0xff3fb8, 0x3fe8ff, 0xff3fb8, 0xffa63a, 0xb48cff];
   const FACADE = {
@@ -44,7 +44,7 @@ function hbkBuild() { if (typeof CONLAY === 'undefined' || !CONLAY.on) { HBKD.g 
     facade(S) { const { w: W, y1 } = S; let y = S.y0 + (S.tier === 2 ? 1.5 : .35), row = 0;
       while (y + 1.1 <= y1 - .1) { const r = rng(), kind = row === 0 && S.tier === 3 ? 'win' : r < .42 ? 'win' : r < .72 ? 'scr' : r < .86 ? 'sign' : 'pipe'; let rh = kind === 'win' ? 1.7 : kind === 'scr' ? 1.6 : kind === 'sign' ? 2.0 : 1.2; rh = Math.min(rh, y1 - .1 - y); const yc = y + rh / 2;
         if (kind === 'win') { const n = Math.max(1, Math.floor(W / 1.75)), cw = W / n; for (let i = 0; i < n; i++) { const u = -W / 2 + cw * (i + .5);
-            if (rng() < .1) { box(S, u, cw - .1, rh - .1, .2, yc, .1, MET); continue; } scas(S, u, cw - .08, rh - .08, .34, yc, .17, 0x24222a); sface(S, u, cw - .34, rh - .4, yc, .35, 5, 0xffffff, rng() < .55 ? 2 + rng() * 3 : 6 + rng() * 3); } }
+            if (rng() < .1) { box(S, u, cw - .1, rh - .1, .2, yc, .1, MET); continue; } scas(S, u, cw - .08, rh - .08, .34, yc, .17, 0x24222a); sface(S, u, cw - .34, rh - .4, yc, .37, 5, 0xffffff, rng() < .55 ? 2 + rng() * 3 : 6 + rng() * 3); } }
         else if (kind === 'scr' || kind === 'sign') { let u = -W / 2 + .15; if (kind === 'sign') { const key = ATL[Math.floor(rng() * ATL.length)], cu = (rng() - .5) * (W * .5), w = ssign(S, cu, rh - .2, yc, .32, key); const a = cu - w / 2 - .2, b = cu + w / 2 + .2;
               for (let q = u; q < a - .9;) { const sw = Math.min(a - q, .9 + rng() * 1.2); sunit(S, q + sw / 2, sw - .1, (rh - .25) * (.6 + rng() * .4), yc + (rng() - .5) * .2, .2 + rng() * .25, skind()); q += sw; } u = b; }
             while (u < W / 2 - .8) { const sw = Math.min(W / 2 - u, .9 + rng() * 1.5), sh = (rh - .2) * (.55 + rng() * .45); sunit(S, u + sw / 2, sw - .1, sh, yc + (rng() - .5) * (rh - .2 - sh), .2 + rng() * .3, skind()); u += sw; } }
@@ -60,7 +60,7 @@ function hbkBuild() { if (typeof CONLAY === 'undefined' || !CONLAY.on) { HBKD.g 
       for (let j = 1; j < rows; j += 3) { box(S, 0, W, .1, .5, y0 + .2 + j * 1.0, .25, MET2); box(S, 0, W, .04, .03, y0 + .16 + j * 1.0, .51, j % 2 ? 0x3fe8ff : 0xff3fb8, 1.1); }
       for (let q = -W / 2 + .8; q < W / 2 - .6; q += 2.2 + rng() * 2) tube(S, [[q, y1 - .1, .2], [q + .3, y1 - 1.2 - rng() * 2, .75], [q + .6, y1 - .1, .25]], .035, CBL); },
     /* a narrow tier-1 gap (between / beside murals): a stack of screens + a lit door + a small sign */
-    lowstack(S) { const { w: W, y0 } = S; const dw = Math.min(1.3, W * .4); scas(S, -W / 2 + dw / 2 + .1, dw + .2, 2.6, .3, y0 + 1.3, .15, 0x24222a); sface(S, -W / 2 + dw / 2 + .1, dw, 2.3, y0 + 1.25, .31, 5, 0xffffff, rng() < .5 ? 3 : 7);
+    lowstack(S) { const { w: W, y0 } = S; const dw = Math.min(1.3, W * .4); scas(S, -W / 2 + dw / 2 + .1, dw + .2, 2.6, .3, y0 + 1.3, .15, 0x24222a); sface(S, -W / 2 + dw / 2 + .1, dw, 2.3, y0 + 1.25, .33, 5, 0xffffff, rng() < .5 ? 3 : 7);
       let y = y0 + .5; const u0 = -W / 2 + dw + .3, w2 = W / 2 - u0 - .1; if (w2 > .7) while (y < 7.2) { const sh = .7 + rng() * .5; sunit(S, u0 + w2 / 2, Math.min(w2, 1.6), sh, y + sh / 2, .25 + rng() * .2, skind()); y += sh + .15; }
       if (W > 2.4) ssign(S, -W / 2 + dw / 2 + .1, .9, y0 + 3.3, .3, ['ramen', 'vend', 'gun'][Math.floor(rng() * 3)]); box(S, 0, .06, 7, .05, 3.6, .45, NEON[Math.floor(rng() * NEON.length)], .9); } };
   // ---- THE FORMS (each over u in [-W/2, W/2], y from y0 to y1)
@@ -69,7 +69,7 @@ function hbkBuild() { if (typeof CONLAY === 'undefined' || !CONLAY.on) { HBKD.g 
       for (let i = 0; i < n; i++) { const u = u0 + i * 1.35, h = Math.min(S.y1 - y0 - .4, 4.0 + (i * 7 % 3) * .55), zf = .95 + (i % 2) * .12;
         box(S, u, 1.18, h, zf, y0 + h / 2, zf / 2, i % 3 ? MET : MET2); box(S, u, 1.0, h - .3, .04, y0 + h / 2, zf + .01, DRK); box(S, u, 1.22, .1, zf + .06, y0 + h + .05, zf / 2, 0x4a4652);
         if (i % 3 === 1) box(S, u - .56, .04, h - .4, .04, y0 + h / 2, zf + .03, PK, .9);
-        for (let cx = 0; cx < 4; cx++) for (let r = 0; r < Math.floor((h - .7) / .2); r++) fq(S, u - .33 + cx * .22, .075, .035, y0 + .45 + r * .2, zf + .035, 1); }
+        for (let cx = 0; cx < 4; cx++) for (let r = 0; r < Math.floor((h - .7) / .2); r++) fq(S, u - .33 + cx * .22, .075, .035, y0 + .45 + r * .2, zf + .06, 1); }
       tube(S, [[u0 - .6, y0 + 4.9, .5], [u0 * .5, y0 + 4.5, .6], [0, y0 + 4.7, .55], [-u0 * .5, y0 + 4.4, .6], [-u0 + .6, y0 + 4.9, .5]], .09, CBL);
       fq(S, 0, W, 4, .02, 0, 3, .2, true); },
     fans(S) { const { w: W, y0, y1 } = S, H = y1 - y0, n = W > 13 ? 3 : 2, D = Math.min(H - 1, (W - 1) / n - .5), cy = y0 + H / 2;
@@ -97,7 +97,7 @@ function hbkBuild() { if (typeof CONLAY === 'undefined' || !CONLAY.on) { HBKD.g 
       fq(S, 0, W, 3.2, .02, 0, 3, .75, true); },
     screens(S) { const { w: W, y0, y1 } = S, cols = Math.max(2, Math.floor((W - .4) / 1.42)), rows = Math.max(2, Math.min(4, Math.floor((y1 - y0 - .8) / 1.0))), sy = y0 + Math.max(.9, (y1 - y0 - rows * 1.0) / 2 + .5);
       for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) { if (rng() < .08) continue; const u = (i - (cols - 1) / 2) * 1.42 + (rng() - .5) * .12, y = sy + j * 1.0, z = .2 + rng() * .45, bw = rng() < .15 ? 1.0 : 1.3;
-        box(S, u, bw, .86, .22, y, z, MET); fq(S, u, bw - .14, .72, y, z + .115, 6); if (rng() < .3) tube(S, [[u, y - .43, z], [u + .2, y - .9, z + .3], [u + .1, y0 + .05, z + .4]], .025, CBL); }
+        box(S, u, bw, .86, .22, y, z, MET); fq(S, u, bw - .14, .72, y, z + .14, 6); if (rng() < .3) tube(S, [[u, y - .43, z], [u + .2, y - .9, z + .3], [u + .1, y0 + .05, z + .4]], .025, CBL); }
       box(S, 0, cols * 1.42 + .3, .14, .5, sy - .6, .25, MET2); fq(S, 0, W, 3.6, .02, 0, 3, .45, true); },
     machine(S) { const { w: W, y0, y1 } = S, H = y1 - y0; fq(S, 0, W - .8, H - .3, y0 + H / 2, .06, 7);
       box(S, -W * .18, 2.6, 1.3, 1.6, y0 + .65, .95, DRK); vcyl(S, -W * .18, .55, 2.4, y0 + 2.4, .95, DRK, 12); box(S, -W * .18, 1.6, .9, 1.3, y0 + 3.7, .95, DRK);

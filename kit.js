@@ -346,7 +346,7 @@ export function irisHatch(o = {}) { const r = o.r || 1, L = [], G = 0x6a6474, G2
   { const g = new THREE.CircleGeometry(ri * .99, 40).rotateX(-Math.PI / 2); g.translate(0, .006 * r, 0); L.push(ihAttr(g, 0x120e18)); const t = new THREE.TorusGeometry(ri * .8, .012 * r, 4, 48).rotateX(Math.PI / 2); t.translate(0, .01 * r, 0); L.push(ihAttr(t, CY, 1.2)); }
   // the inner lip (24 segments, lower) with the cyan dashes on it + the glowing inner ring
   for (let i = 0; i < 24; i++) { const a0 = i / 24 * Math.PI * 2 + .012, a1 = (i + 1) / 24 * Math.PI * 2 - .012; L.push(ihAttr(ext(sector(ri, .79 * r, a0, a1), .11 * r, 0), i % 2 ? G2 : G));
-    if (i % 2 === 0) L.push(ihAttr(ext(sector(.7 * r, .755 * r, a0 + .05, a1 + .2), .118 * r, 0, .004 * r), CY, 1.6)); }
+    if (i % 2 === 0) L.push(ihAttr(ext(sector(.7 * r, .755 * r, a0 + .05, a1 + .2), .128 * r, 0, .004 * r), CY, 1.6)); }   /* (z-fight: the dashes 1.8 cm proud of the lip) */
   { const t = new THREE.TorusGeometry(ri + .008 * r, .016 * r, 5, 64).rotateX(Math.PI / 2); t.translate(0, .1 * r, 0); L.push(ihAttr(t, CY, 2.2)); }
   // the outer ring: 16 bevelled segments, taller; the armour blocks + the front tab replace some
   const ARM = [90, 30, 150, 230, 310].map(d => d * Math.PI / 180), TAB = 270 * Math.PI / 180, STR = [60, 205].map(d => d * Math.PI / 180), near = (t, a, w) => Math.abs(Math.atan2(Math.sin(t - a), Math.cos(t - a))) < w;
@@ -356,11 +356,11 @@ export function irisHatch(o = {}) { const r = o.r || 1, L = [], G = 0x6a6474, G2
   for (const a of ARM) { const w = a === ARM[0] ? .24 : .2; L.push(ihAttr(ext(sector(.76 * r, 1.04 * r, a - w, a + w), .2 * r, 0), MG));
     const [x, z] = at(a, .92 * r); box(.17 * r, .03 * r, .05 * r, x, .2 * r, z, a + Math.PI / 2, 0x3a1030); for (const sd of [-1, 1]) { const [bx, bz] = at(a + sd * w * .7, .82 * r); const b = new THREE.CylinderGeometry(.012 * r, .012 * r, .012 * r, 6); b.translate(bx, .205 * r, bz); L.push(ihAttr(b, 0xb0a8b8)); } }
   // the pink hazard stripes (3 slanted bars on two segments)
-  for (const a of STR) for (let k = -1; k <= 1; k++) { const [x, z] = at(a + k * .06, .89 * r); box(.035 * r, .008 * r, .2 * r, x, .152 * r, z, a + Math.PI / 2 + .5, MG, .5); }
+  for (const a of STR) for (let k = -1; k <= 1; k++) { const [x, z] = at(a + k * .06, .89 * r); box(.035 * r, .008 * r, .2 * r, x, .162 * r, z, a + Math.PI / 2 + .5, MG, .5); }
   // the front tab: a trapezoid plate past the ring, a handle, a magenta triangle
   { const sh = new THREE.Shape(), [w0, w1] = [.16 * r, .26 * r]; sh.moveTo(-w1, .72 * r); sh.lineTo(w1, .72 * r); sh.lineTo(w0, 1.1 * r); sh.lineTo(-w0, 1.1 * r); sh.closePath();
     const g = ext(sh, .18 * r, 0); g.rotateY(Math.PI); L.push(ihAttr(g, G3));
-    const tri = new THREE.Shape(); tri.moveTo(-.06 * r, 0); tri.lineTo(.06 * r, 0); tri.lineTo(0, -.09 * r); tri.closePath(); const tg = new THREE.ShapeGeometry(tri).rotateX(-Math.PI / 2); tg.translate(0, .182 * r, .84 * r); L.push(ihAttr(tg, MG, 1.4));
+    const tri = new THREE.Shape(); tri.moveTo(-.06 * r, 0); tri.lineTo(.06 * r, 0); tri.lineTo(0, -.09 * r); tri.closePath(); const tg = new THREE.ShapeGeometry(tri).rotateX(-Math.PI / 2); tg.translate(0, .195 * r, .84 * r); L.push(ihAttr(tg, MG, 1.4));
     box(.2 * r, .04 * r, .05 * r, 0, .11 * r, 1.1 * r, 0, 0x2a2630); box(.13 * r, .03 * r, .03 * r, 0, .182 * r, .96 * r, 0, 0x2a2630); }
   // cyan light slots on the outer side (front-left / front-right / sides)
   for (const d of [200, 240, 300, 340, 20, 160]) { const a = d * Math.PI / 180, [x, z] = at(a, 1.005 * r); box(.13 * r, .055 * r, .012 * r, x, .085 * r, z, a + Math.PI / 2, CY, 1.6); }
@@ -369,10 +369,10 @@ export function irisHatch(o = {}) { const r = o.r || 1, L = [], G = 0x6a6474, G2
   const sh = new THREE.Shape(), al = 1.25; sh.moveTo(ri, 0); sh.absarc(0, 0, ri, 0, al, false); sh.quadraticCurveTo(-ri * .02, ri * .62, -ri * .08, ri * .02); sh.quadraticCurveTo(ri * .42, -ri * .16, ri, 0);
   const bl = new THREE.ExtrudeGeometry(sh, { depth: .018 * r, bevelEnabled: true, bevelThickness: .004 * r, bevelSize: .006 * r, bevelSegments: 1, curveSegments: 10 }); bl.rotateX(-Math.PI / 2); const bt = .018 * r + .004 * r, cv = new THREE.QuadraticBezierCurve(new THREE.Vector2(ri * Math.cos(al), ri * Math.sin(al)), new THREE.Vector2(-ri * .02, ri * .62), new THREE.Vector2(-ri * .08, ri * .02));
   const seam = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(cv.getPoints(14).map(q => new THREE.Vector3(q.x, bt, -q.y))), 14, .007 * r, 4, false);   /* the cyan seam along each blade's leading edge (the ref's glowing spiral) */
-  const blade = ihMerge([ihAttr(bl, 0xd6cce2), ihAttr(seam, 0x3fe8ff, 1.6)]);
+  const blade = ihMerge([ihAttr(bl, 0xd6cce2), ihAttr(seam, 0x3fe8ff, 1.6)]); blade.rotateX(.05);   /* (z-fight: each blade TILTED, its leading edge up, like a real shutter: the overlaps cross instead of lying coplanar) */
   const M = new THREE.Matrix4(), T = new THREE.Matrix4(), Rr = new THREE.Matrix4();
   /* blade k at open 0..1: turned round the axis to its slot, then swung about its pivot (outward, under the ring) + slid a touch outward; stacked a hair apart */
-  const bladeAt = (k, e, out = M) => { const th = k / 8 * Math.PI * 2, ph = -1.22 * e, y = .062 * r + k * .0022 * r - .11 * r * e * e;   /* (open: they also sink under the well floor, so nothing pokes out past the ring) */ out.makeRotationY(th); T.makeTranslation(ri * (1 + .06 * e), y, 0); out.multiply(T); Rr.makeRotationY(ph); out.multiply(Rr); T.makeTranslation(-ri, 0, 0); out.multiply(T); return out; };
+  const bladeAt = (k, e, out = M) => { const th = k / 8 * Math.PI * 2, ph = -1.22 * e, y = .062 * r + k * .004 * r - .11 * r * e * e;   /* (open: they also sink under the well floor, so nothing pokes out past the ring) */ out.makeRotationY(th); T.makeTranslation(ri * (1 + .06 * e), y, 0); out.multiply(T); Rr.makeRotationY(ph); out.multiply(Rr); T.makeTranslation(-ri, 0, 0); out.multiply(T); return out; };
   return { ring, blade, bladeAt, ri, r, top: .2 * r }; }
 def('iris_hatch', 'IRIS HATCH', 'props', [2, .2, 2], ['use', 'spawn', 'portal', 'glow', 'walk', 'wall'], Mk => { const G = new THREE.Group(), H = irisHatch({ r: 1 });
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .6, metalness: .3 }); G.add(new THREE.Mesh(H.ring, mat)); const bm = new THREE.InstancedMesh(H.blade, mat, 8); for (let k = 0; k < 8; k++) bm.setMatrixAt(k, H.bladeAt(k, 0)); G.add(bm);

@@ -1192,7 +1192,7 @@ function conBackdropDen(R, small) { const rng = conRng(404), L = [], S = [], F0 
   const mon = (x, y, z, w, h, d, rx, ry, k, beige) => { const col = beige ? cas[4 + Math.floor(rng() * 2)] : cas[Math.floor(rng() * 4)], cy = y + h / 2;
     conBlk(L, F0, w, h, d, x, cy, z, col, { rx, ry, ch: Math.min(.06, h * .08) });
     { const g = new THREE.BoxGeometry(.06, .04, .02); g.translate(w / 2 - .12, -h / 2 + .07, d / 2 + .012); g.applyMatrix4(Mm.makeRotationFromEuler(E.set(rx, ry, 0))); g.translate(x, cy, z); conGlowGeo(L, g, pal[Math.floor(rng() * pal.length)]); }   /* a power LED */
-    const sw = w * (beige ? .74 : .86), sh = h * (beige ? .72 : .8), g = new THREE.PlaneGeometry(sw, sh); g.translate(beige ? -w * .08 : 0, beige ? h * .04 : 0, d / 2 + .008); g.applyMatrix4(Mm.makeRotationFromEuler(E.set(rx, ry, 0))); g.translate(x, cy, z);
+    const sw = w * (beige ? .74 : .86), sh = h * (beige ? .72 : .8), g = new THREE.PlaneGeometry(sw, sh); g.translate(beige ? -w * .08 : 0, beige ? h * .04 : 0, d / 2 + .025); g.applyMatrix4(Mm.makeRotationFromEuler(E.set(rx, ry, 0))); g.translate(x, cy, z);
     const n = g.attributes.position.count, c = new THREE.Color(pal[Math.floor(rng() * pal.length)]).convertSRGBToLinear(), C = new Float32Array(n * 3); for (let i = 0; i < n; i++) C.set([c.r, c.g, c.b], i * 3);
     g.setAttribute('aK', new THREE.BufferAttribute(new Float32Array(n).fill(k), 1)); g.setAttribute('aS', new THREE.BufferAttribute(new Float32Array(n).fill(rng() * 10), 1)); g.setAttribute('aC', new THREE.BufferAttribute(C, 3)); S.push(g); CONBD.scr++;
     if (y < 1.9) cols.push([x, z, w, d, ry, y, y + h]); };
@@ -1279,7 +1279,7 @@ function conScrAttr(g, k, s, col) { const n = g.attributes.position.count, c = n
   g.setAttribute('aK', new THREE.BufferAttribute(new Float32Array(n).fill(k), 1)); g.setAttribute('aS', new THREE.BufferAttribute(new Float32Array(n).fill(s), 1)); g.setAttribute('aC', new THREE.BufferAttribute(C, 3)); if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2)); return g; }
 const CONSP = [0x46ff7a, 0x3fe8ff, 0x3fe8ff, 0xff3fb8, 0xffa63a, 0x46ff7a, 0xb48cff], CONSCAS = [0x2a2830, 0x34303a, 0x3e3a46, 0x22202a, 0x5a544c];
 function conScrUnit(L, M, w, h, d, k, rng) { const b = new THREE.BoxGeometry(w, h, d).toNonIndexed(); b.applyMatrix4(M); L.push(conScrAttr(b, 9, 0, CONSCAS[Math.floor(rng() * CONSCAS.length)]));
-  const p = new THREE.PlaneGeometry(w * .86, h * .8).translate(0, 0, d / 2 + .008).toNonIndexed(); p.applyMatrix4(M); L.push(conScrAttr(p, k, rng() * 10, CONSP[Math.floor(rng() * CONSP.length)])); CONBD.scr++; }
+  const p = new THREE.PlaneGeometry(w * .86, h * .8).translate(0, 0, d / 2 + .025).toNonIndexed();   /* (1915 z-fight: 2.5 cm proud of the casing) */ p.applyMatrix4(M); L.push(conScrAttr(p, k, rng() * 10, CONSP[Math.floor(rng() * CONSP.length)])); CONBD.scr++; }
 function conScrKind(rng) { const r = rng(); return r < .4 ? 0 : r < .62 ? 1 : r < .8 ? 2 : 4; }
 /* the four hub clusters (world space, each ONE mesh in the hall group) */
 function conHubScreens(G) { const c = CON.c, rng = conRng(808), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S1 = new THREE.Vector3(1, 1, 1), mk = [];
