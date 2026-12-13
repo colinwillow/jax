@@ -58,11 +58,11 @@ function sigDraw(K) { const g = K.g, W = K.cv.width, sc = W / 2 / 240, now = per
 // ---- USE 1: under her feet on the CHARACTER-SELECT stage (the title set). SIGIL FLOOR: ON (jax.sigilFloor). Brighter as the stage rises / a hero is picked.
 const SIGF = { on: (() => { try { return localStorage.getItem('jax.sigilFloor') !== 'OFF'; } catch (e) { return true; } })(), K: null, pick: 0, lastId: null };
 function sigFloorTick() { if (!SIGF.on || typeof selecting === 'undefined' || !selecting || !model) { if (SIGF.K) SIGF.K.mesh.visible = false; return; }
-  if (!SIGF.K) { SIGF.K = sigilKit({ r: .78, facing: 'floor', k: 1.25 }); stage.add(SIGF.K.mesh); }
+  if (!SIGF.K) { SIGF.K = sigilKit({ r: .95, facing: 'floor', k: 2.4 }); stage.add(SIGF.K.mesh); }
   const c = new THREE.Vector3(); model.getWorldPosition(c); let fy = c.y; try { const f = selFloorAt(c.x, c.z, c.y + .35); if (isFinite(f) && f > -50 && f < c.y + .3) fy = f; } catch (e) {}
   const M = SIGF.K.mesh; M.visible = true; M.position.set(c.x, fy + .012, c.z);
   const id = typeof charId !== 'undefined' ? charId : null; if (id !== SIGF.lastId) { SIGF.lastId = id; SIGF.pick = 1; }   /* a hero picked / the stage turned: a surge */
-  SIGF.pick = Math.max(0, SIGF.pick - .012); SIGF.K.set(.25 + .75 * SIGF.pick); }
+  SIGF.pick = Math.max(0, SIGF.pick - .012); SIGF.K.set(.4 + .6 * SIGF.pick); }
 (function sigLoop() { requestAnimationFrame(sigLoop); try { sigFloorTick(); } catch (e) {} })();
 // ---- USE 2: in the PORTAL when nothing is armed (08f placesMirrorScene adds it to the hole scene). SIGIL PORTAL: ON (jax.sigilPortal).
 const SIGP = { on: (() => { try { return localStorage.getItem('jax.sigilPortal') !== 'OFF'; } catch (e) { return true; } })(), K: null };
