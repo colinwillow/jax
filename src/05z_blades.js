@@ -314,7 +314,7 @@ function bladeAir(P, S, dt, wish, mag) { const B = BLADES, p = P.pos, v = S.v; S
     _zbT.copy(v).addScaledVector(_zbN, -v.dot(_zbN)); const vs = _zbT.length();
     if (vs > B.landMinV) { _zbT.divideScalar(vs); const c = S.H.dot(_zbT), ok = Math.cos(B.landOk * Math.PI / 180); S.stance = c >= 0 ? 1 : -1; if (Math.abs(c) < ok) S.H.copy(_zbT).multiplyScalar(S.stance); }
     if (AIRLAND.mode === 'ROLL' && S.bq && _zgU.set(0, 1, 0).applyQuaternion(S.bq).dot(_zbN) < Math.cos(AIRLAND.near)) { S.djLoop = false; S.djPh = null; const F = typeof LROLL !== 'undefined' && LROLL.mode === 'TUCK' && typeof lrollFromBq === 'function' ? lrollFromBq(P, S) : null; if (!(F && lrollTuck(P, v, F))) landRoll(P, v); }   /* (05zt LAND ROLL: TUCK) */   /* (1784) down mid-turn: the ROLL out, along her travel, momentum kept (the skates take her back after it) */
-    S.gnd = true; S.vertTurn = 0; P.landT = 0; S.landHard = into;
+    S.gnd = true; S.vertTurn = 0; P.landT = 0; S.landHard = into; S.lbV = into;   /* (1836 SKATE LAND BEND) */
     if (into > 6) { try { sfxSet('land', Math.min(.6, into * .04), .9, 1.1); } catch (e) {} } } }
 // ---------------------------------------------------------------- HIS MOVE BRAIN (girlAnimMoves r159): animation is WEIGHTS, not crossfades -- each frame a table {clip: weight}
 // summing to 1, each weight damped on its own (half-life .055 s; .035 on a hard landing), a clip re-entering from ~0 restarts at 0; the clip times run at his rates.
@@ -707,6 +707,34 @@ var SKBL = { mode: (() => { try { return localStorage.getItem('jax.skbland') || 
 function skLanding() { return !!(SKBL.cur && SKBL.cur.t < SKBL.cur.dur); }
 function skBigLand(P, k) { if (SKBL.mode !== 'CROUCH' || !P.sk) return false; const hold = SKBL.hold + SKBL.holdK * k; SKBL.cur = { t: 0, k, hold, dur: SKBL.inT + hold + SKBL.rise }; SKBL.n++; P.hrdT = 0; P.skPiv = 0; return true; }   /* (the air's hip pivot off at the impact: easing out it held her 19 cm up over the first .8 s) */
 function skLandDepth() { const L = SKBL.cur; if (!L) return 0; const sm = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }; return L.t < SKBL.inT ? sm(L.t / SKBL.inT) : L.t < SKBL.inT + L.hold ? 1 : 1 - sm((L.t - SKBL.inT - L.hold) / SKBL.rise); }
+/* (1836, Colin: "every time you do a jump, any jump really, when she lands she should bend her knees so she crouches down momentarily, like she took the weight of it")
+   SKATE LAND BEND: on every skate landing (the touchdown below records her speed INTO the surface, S.lbV) a procedural absorb ON TOP of whatever pose she is in --
+   each skate stays exactly where the pose put it (an IK leg to that same ankle + foot turn), the hips drop along HER up (the model's: on a wall / ramp that is the
+   surface normal), the seat a touch back, the trunk leaned forward (head kept), the arms dip a touch. Depth + time by the impact: SKLB.v0 m/s -> d0 m over t0 s,
+   SKLB.v1 m/s and over -> d1 m over t1 s (x the perf DEPTH). Down in the first SKLB.down of it, springs back up. Pose only: never touches her speed or input (a jump
+   mid-dip just leaves -- off the ground it ends). Yields to the big-land crouch (skLanding), the land roll (P.rollT) and the charge tuck. Perf SKATE LAND BEND. */
+var SKLB = { on: (() => { try { return localStorage.getItem('jax.sklb') !== 'OFF'; } catch (e) { return true; } })(), depth: (() => { try { const v = parseFloat(localStorage.getItem('jax.sklbd')); return isFinite(v) ? v : 1; } catch (e) { return 1; } })(),
+  v0: 3, v1: 20, d0: .08, d1: .35, t0: .18, t1: .4, down: .3, lean: 14, arm: 12, cur: null, n: 0, dbg: {} };
+const _zlA = new THREE.Vector3(), _zlU = new THREE.Vector3(), _zlF = new THREE.Vector3(), _zlR = new THREE.Vector3(), _zlQ = new THREE.Quaternion(), _zlT = { Left: new THREE.Vector3(), Right: new THREE.Vector3() }, _zlFQ = { Left: new THREE.Quaternion(), Right: new THREE.Quaternion() };
+function skLandBendUndo() { const C = SKLB, bb = C.hipBone; if (bb && C.hipSet && bb.position.distanceToSquared(C.hipSet) < 1e-10) bb.position.copy(C.hip0); C.hipSet = null; }   /* the clip has no hips POSITION track: last frame's drop is undone before the skate passes read her (10 calls it first; else it stacks, frame on frame, into the floor) */
+function skLandBend(dt) { const P = player, S = P.sk, C = SKLB;
+  if (S && S.lbV != null) { const v = S.lbV; S.lbV = null; if (C.on && C.depth > 0 && !(P.rollT > 0) && !skLanding()) { const a = Math.max(0, Math.min(1, (v - C.v0) / (C.v1 - C.v0))); C.cur = { t: 0, a, v, d: (C.d0 + (C.d1 - C.d0) * a) * C.depth, T: C.t0 + (C.t1 - C.t0) * a }; C.n++; } }
+  skLandBendUndo();
+  const L = C.cur; if (!L) return; L.t += dt;
+  if (!S || !S.gnd || L.t >= L.T || P.rollT > 0 || skLanding() || (typeof skCharging === 'function' && skCharging()) || !model || selecting) { C.cur = null; C.dbg = {}; return; }
+  const sm = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }, x = L.t / L.T, e = x < C.down ? sm(x / C.down) : 1 - sm((x - C.down) / (1 - C.down)); if (e < .003) return;
+  const b = skCrBones(); if (!b) return; model.updateMatrixWorld(true); const drop = L.d * e, kd = drop / C.d1;
+  model.getWorldQuaternion(_zlQ); _zlU.set(0, 1, 0).applyQuaternion(_zlQ); _zlF.set(0, 0, 1).applyQuaternion(_zlQ); _zlR.set(-1, 0, 0).applyQuaternion(_zlQ);
+  for (const s of ['Left', 'Right']) { b[s + 'Foot'].getWorldPosition(_zlT[s]); b[s + 'Foot'].getWorldQuaternion(_zlFQ[s]); }   /* the skates as the pose has them: they stay */
+  C.hipBone = b.Hips; C.hip0 = (C.hip0 || new THREE.Vector3()).copy(b.Hips.position); b.Hips.getWorldPosition(_zlA); _zlA.addScaledVector(_zlU, -drop).addScaledVector(_zlF, -.15 * drop); b.Hips.parent.worldToLocal(_zlA); b.Hips.position.copy(_zlA); C.hipSet = (C.hipSet0 || (C.hipSet0 = new THREE.Vector3())).copy(_zlA); b.Hips.updateMatrixWorld(true); model.updateMatrixWorld(true);
+  for (const s of ['Left', 'Right']) { const sd = s === 'Right' ? 1 : -1; skchLeg(b[s + 'UpLeg'], b[s + 'Leg'], b[s + 'Foot'], _zlT[s], _zlF.clone().addScaledVector(_zlR, .3 * sd).normalize(), _zlFQ[s], 1); }
+  skCrTurn(b.Spine2, _zlR, -C.lean * kd); if (b.Neck) skCrTurn(b.Neck, _zlR, C.lean * .6 * kd);   /* (about -R: forward; the neck gives most of it back, eyes up) */
+  if (!P.aimNow && !P.holdUp) for (const s of ['Left', 'Right']) { skCrTurn(b[s + 'Arm'], _zlR, -C.arm * .5 * kd); skCrTurn(b[s + 'ForeArm'], _zlR, -C.arm * kd); }   /* a small forward-down balance dip */
+  model.updateMatrixWorld(true); b.LeftFoot.getWorldPosition(_zlA); b.Hips.getWorldPosition(_zkA); C.dbg = { hipH: +((_zkA.clone().sub(_zlT.Left)).dot(_zlU) * 100).toFixed(1), e: +e.toFixed(2), drop: +(drop * 100).toFixed(1), footErr: +(_zlA.distanceTo(_zlT.Left) * 100).toFixed(1), v: +L.v.toFixed(1) }; }
+setTimeout(() => { if (window.JAX && window.JAX.blades) window.JAX.blades.SKLB = SKLB; if (typeof perfRow !== 'function') return; const sv = () => { try { localStorage.setItem('jax.sklb', SKLB.on ? 'ON' : 'OFF'); localStorage.setItem('jax.sklbd', String(SKLB.depth)); } catch (e) {} };
+  const b = document.createElement('button'), l = () => b.textContent = 'SKATE LAND BEND: ' + (SKLB.on ? 'ON (every landing: knees bend, hips dip, springs up)' : 'OFF'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SKLB.on = !SKLB.on; sv(); l(); }); perfRow('PLAYER & MOVES', b);
+  if (typeof perfStep === 'function') perfStep('SKATE LAND BEND DEPTH (x: hop .08 m .. big drop .35 m)', () => SKLB.depth, v => { SKLB.depth = Math.round(v * 100) / 100; sv(); }, .1, 0, 2, v => 'x' + (+v).toFixed(1)); }, 0);
 function skchRest() { const rc = RECS[charId]; if (!rc || !rc.restLocal || rc.scene !== model) return null; const R0 = SKCH.R[charId]; if (R0 && R0.root === model) return R0;
   const b = skCrBones(); if (!b) return null; const keep = rc.restLocal.map(([bn]) => [bn.quaternion.clone(), bn.position.clone()]); for (const [bn, q, p] of rc.restLocal) { bn.quaternion.copy(q); bn.position.copy(p); } model.updateMatrixWorld(true);
   try { const mq = model.getWorldQuaternion(new THREE.Quaternion()).invert(), R = { root: model, ank: {}, fq: {} }; for (const s of ['Left', 'Right']) { R.ank[s] = model.worldToLocal(b[s + 'Foot'].getWorldPosition(new THREE.Vector3())); R.fq[s] = mq.clone().multiply(b[s + 'Foot'].getWorldQuaternion(new THREE.Quaternion())); }
