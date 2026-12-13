@@ -1180,7 +1180,7 @@ function robotShot(then) { if (TGA.dead) { then(); return; } MSHOT.busy = true; 
 // bob, a slow sway toward the camera, the arms swinging a little, a cyan eye light that flickers. Shot: every part flies apart (spin, gravity), a flash, a shock
 // ring, sparks; it flies back in TGA.back s later. The drawing stays as the fallback until the model is in.
 const TBOT = { root: null, ok: false, parts: [], back: -1.2, /* (867, his: 'the arm hyperextends, reaching BACK -- aiming UP and FORWARD'): in FRONT of her (toward the camera), was .7 m behind */ h: .6, eye: new THREE.Vector3(), t: 0, light: null, fx: [], blowT: -1, inT: -1, ctr: new THREE.Vector3() };
-function tbotLoad() { if (TBOT.loading) return; TBOT.loading = true; gltfLoader.load(FLYER.file + '?v=' + BUILD, g => { g.scene.updateMatrixWorld(true); const root = new THREE.Group(), body = new THREE.Group(); root.add(body); let mat = null;
+function tbotLoad() { if (TBOT.loading) return; TBOT.loading = true; tbotStep('title robot load'); gltfLoader.load(FLYER.file + '?v=' + BUILD, g => { tbotStep('title robot build'); g.scene.updateMatrixWorld(true); const root = new THREE.Group(), body = new THREE.Group(); root.add(body); let mat = null;
     const bb = new THREE.Box3().setFromObject(g.scene), c = bb.getCenter(new THREE.Vector3()); TBOT.hRaw = bb.max.y - bb.min.y;
     g.scene.traverse(o => { if (!o.isMesh) return; if (!mat) { mat = o.material.clone(); glowPatch(mat, { kC: 2.2, vC: .45 }); } const geo = o.geometry.clone().applyMatrix4(o.matrixWorld).translate(-c.x, -c.y, -c.z); geo.computeBoundingBox();
       const pc = geo.boundingBox.getCenter(new THREE.Vector3()); geo.translate(-pc.x, -pc.y, -pc.z); const m = new THREE.Mesh(geo, mat); m.position.copy(pc); body.add(m);
@@ -1190,10 +1190,11 @@ function tbotLoad() { if (TBOT.loading) return; TBOT.loading = true; gltfLoader.
   }, undefined, e => { console.warn('title robot', e); TBOT.loading = false; }); }
 /* (1853) TITLE ROBOT 3D on phones: OFF by default (LOW / SAFE) -- the one title piece on in every title death (1826 / 1833 LOW + SAFE / 1852 LOW) and off in the run that
    survived (1852 SAFE); its 2D drawing stays. Perf TITLE: TITLE ROBOT 3D ON / OFF (jax.tbot3d) */
-const TBOT3D = { on: (() => { try { const v = localStorage.getItem('jax.tbot3d'); if (v === 'ON') return true; if (v === 'OFF') return false; } catch (e) {} return !(MEMSAFE.low || SAFEBOOT.on); })() };
+const TBOT3D = { on: (() => { try { const v = localStorage.getItem('jax.tbot3d'); if (v === 'ON') return true; if (v === 'OFF') return false; } catch (e) {} return !SAFEBOOT.hard; })() }; /* (1855, step 1 back from the 1854 stopgap) ON again on phones; off after a real crash */
+function tbotStep(n) { try { if (selecting && !(typeof PLOAD !== 'undefined' && PLOAD.on) && (!BBSTEP.s || /^title/.test(BBSTEP.s))) { bbStep(n); clearTimeout(tbotStep.t); tbotStep.t = setTimeout(() => { if (BBSTEP.s === n) bbStep(''); }, 4000); } } catch (e) {} } /* (1855) the black box names the robot's phases */
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'TITLE ROBOT 3D: ' + (TBOT3D.on ? 'ON' : 'OFF (the 2D drawing)') + ' -- reload'; l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TBOT3D.on = !TBOT3D.on; try { localStorage.setItem('jax.tbot3d', TBOT3D.on ? 'ON' : 'OFF'); } catch (er) {} l(); }); perfRow('TITLE', b); }, 0);
-function tbotTick(dt) { if (!selecting) return; if (!TBOT.root) { if (!SAFEBOOT.on && TBOT3D.on) tbotLoad(); return; } /* (1837) SAFE MODE: no title robot (its GLB parse, pool, light); (1853) phones: opt-in */ const R = TBOT.root, c = SBOT.cur; TBOT.t += dt; if (!c || !model) { R.visible = false; return; }
+function tbotTick(dt) { if (!selecting) return; if (!TBOT.root) { if (!SAFEBOOT.hard && TBOT3D.on) tbotLoad(); return; } /* (1837) SAFE MODE: no title robot (its GLB parse, pool, light); (1853) phones: opt-in */ const R = TBOT.root, c = SBOT.cur; TBOT.t += dt; if (!c || !model) { R.visible = false; return; }
   // the drawing's spot: its centre cast onto a plane TBOT.back m behind her; sized to the drawing's height there
   const x = c[0] + c[2] / 2, y = c[1] + c[2] * 520 / 479 * .5, hpx = c[2] * 520 / 479; _tgRcX.setFromCamera(new THREE.Vector2(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1), camera);
   selRoot.getWorldPosition(_tgaX); camera.getWorldDirection(_tgbX); _tgPlX.setFromNormalAndCoplanarPoint(_tgbX.clone().negate(), _tgaX.addScaledVector(_tgbX, TBOT.back)); if (!_tgRcX.ray.intersectPlane(_tgPlX, _tgcX)) return;
@@ -1204,7 +1205,7 @@ function tbotTick(dt) { if (!selecting) return; if (!TBOT.root) { if (!SAFEBOOT.
   for (const P of TBOT.parts) if (P.arm && TBOT.blowT < 0) P.m.rotation.z = Math.sin(TBOT.t * 2 + .6) * .12 * P.arm; // the claws swing with the bob
   if (TBOT.light) TBOT.light.intensity = TBOT.blowT >= 0 ? 0 : (.9 + .3 * Math.sin(TBOT.t * 9) * Math.sin(TBOT.t * 2.3) + (Math.random() < .015 ? -.7 : 0)) * .22; // a flicker
   { const top = !!(typeof TBAY !== 'undefined' && TBAY.off); if (TBOT.top !== top) { TBOT.top = top; R.traverse(o => { if (!o.isMesh) return; o.renderOrder = top ? 10000 : 0; for (const m of [].concat(o.material)) { if (m.userData.op0 === undefined) m.userData.op0 = m.transparent; m.transparent = top || m.userData.op0; m.needsUpdate = true; } }); } } /* (1187) in the CHAMBER the logo draws last (9999, no depth test): the bot joins the transparent pass after it, so it sits ON the logo, never under it */
-  R.visible = true; R.updateMatrixWorld(true); TBOT.eye.copy(new THREE.Vector3(0, .05, .2)).applyMatrix4(TBOT.body.matrixWorld);
+  if (!TBOT.shown) { TBOT.shown = 1; tbotStep('title robot shown'); } R.visible = true; R.updateMatrixWorld(true); TBOT.eye.copy(new THREE.Vector3(0, .05, .2)).applyMatrix4(TBOT.body.matrixWorld);
   if (TBOT.blowT >= 0) { TBOT.blowT += dt; const g = 9.8 * H; for (const P of TBOT.parts) { P.v.y -= g * dt; P.m.position.addScaledVector(P.v, dt / R.scale.x); P.m.rotation.x += P.w.x * dt; P.m.rotation.y += P.w.y * dt; P.m.rotation.z += P.w.z * dt; const s = Math.max(0, 1 - Math.max(0, TBOT.blowT - .9) / .5); P.m.scale.setScalar(s); } }
   for (let i = TBOT.fx.length - 1; i >= 0; i--) { const F = TBOT.fx[i]; F.t += dt; const u = F.t / F.T; if (u >= 1) { if (F.light) F.o.intensity = 0; else if (F.keep) F.o.visible = false; else stage.remove(F.o); TBOT.fx.splice(i, 1); continue; } F.f(F.o, u, dt); } }
 function tbotBlow() { const R = TBOT.root, H = TBOT.h; TBOT.blowT = 0; R.updateMatrixWorld(true); const c = TBOT.eye.clone();
@@ -1235,7 +1236,7 @@ function tbotPool() { if (TBOT.pool) return TBOT.pool; const blend = { toneMappe
   const all = [sphere, ring, ...sparks, ...streaks, ...chips, ...smoke]; for (const o of all) { o.frustumCulled = false; o.userData.tkeep = 1; }
   TBOT.pool = { sphere, ring, sparks, streaks, chips, smoke, all }; tbotPoolWarm(); return TBOT.pool; }
 // compile the pool's shaders against the title's lights (TFLASH included) while she is idle: a temporary group, nothing drawn
-function tbotPoolWarm() { const P = TBOT.pool; if (!P || P.warm || typeof renderer === 'undefined') return; P.warm = 1; const g = new THREE.Group(); for (const o of P.all) { o.visible = true; o.position.set(0, -50, 0); g.add(o); }
+function tbotPoolWarm() { const P = TBOT.pool; if (!P || P.warm || typeof renderer === 'undefined') return; P.warm = 1; tbotStep('title robot pool'); const g = new THREE.Group(); for (const o of P.all) { o.visible = true; o.position.set(0, -50, 0); g.add(o); }
   const done = () => { for (const o of P.all) { g.remove(o); o.visible = false; stage.add(o); } TBOT.poolT = performance.now(); };
   try { if (renderer.compileAsync) renderer.compileAsync(g, camera, stage).then(done, done); else { renderer.compile(g, camera, stage); done(); } } catch (e) { done(); } }
 
