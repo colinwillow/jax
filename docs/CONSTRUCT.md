@@ -265,3 +265,10 @@ All three fall back to mine when absent or null.
 - Hang camera: only the look height snaps now (the rig's own cut places the camera; the extra +6.5 m put it far above her).
 - Title worker's hooks, per their notes: placesCardTex(D) is only asked once that pad is active, then ~1/s; placesHoloGeo(D) is asked LAZILY when that hologram is first needed (re-asked every 0.5 s until non-null), not at hub build.
 - Evidence: tools/evidence/construct_gate_float_land_phone.jpg (hub: tunnel float | hanging over the city | hero landing; cube: floating over the face | hero landing).
+
+## The chamber's own colliders (from its visible geometry)
+- conTsChamberCols: every solid chamber mesh (not cables / holograms / beam / decals / card / deck) is sampled over its triangles in world space (samples about every 0.25 m). A 0.5 m floor cell holding WALL-LIKE geometry (faces less than 45 deg from vertical; flat decks / tops are skipped) in her body band (0.25 to 2.0 m) is solid. An arch's lintel sits above the band (open), its posts are in it (solid).
+- A cell whose geometry only reaches 1.2 m is a LEDGE (a box with that top: stand on it); taller = a 2.6 m wall. Runs along x merge into boxes (~160).
+- The deck and the gate-side steps are kept clear (her walk off the set). Tagged 'chamber': off as the set folds away, back when it's up.
+- Walks: off the deck toward the gate (clear to -7 m); in through an open scaffold bay, stopped by the chamber's back wall; toward the set from the gate side (clear).
+- Evidence: tools/evidence/construct_chamber_colliders_top.jpg (top-down, gate at the TOP: yellow = walls, blue = ledges, green = deck + steps).
