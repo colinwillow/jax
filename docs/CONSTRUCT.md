@@ -226,3 +226,9 @@ a hold-to-turn interaction on the right stick (angle accumulated, a ratchet clic
 - GPU estimate: HIGH ~60 MB (19 x 576 x 1024 x 4 B x 1.33 for mips) vs NORMAL ~22 MB (one 2048 atlas + mips), so +38 MB.
 - `CONPLQ.mesh` (the instanced picture mesh) stays, with its per-mural matrices for the picture lamps; it's hidden in HIGH. Frames unchanged.
 - Debug: `JAX.construct.mural()`. Evidence: tools/evidence/construct_mural_res_normal_vs_high.jpg (NORMAL | HIGH, then close crops).
+
+## PAD LOCK + the CHARACTER pad (Colin on 1849: "stepping on a destination pad should LOCK that destination")
+- PAD LOCK ON (default): a destination pad LOCKS the set down and the hologram to that place. It stays after she steps off; another destination pad switches the hologram (the set stays down).
+- The new CHARACTER pad (pink, a mannequin + wrench icon, phi -0.62, left of HAZARD CITY; only with the hub title set): it brings the set back up, lowers the hologram and disarms the gate. The facade's crates moved out past it (|x| 12-13.3 m).
+- OFF = 1849 (the set rises as soon as she steps off). Rim lights now take 4 pads.
+- Evidence: tools/evidence/construct_pad_lock_character_phone.jpg (stepped off: still locked, hologram + open gate | the CHARACTER pad).
