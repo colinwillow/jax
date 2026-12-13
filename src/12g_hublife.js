@@ -82,6 +82,15 @@ function hublPath(x0, z0, x1, z1) { const G = hublGrid(), s = hublCell(G, ...(hu
   sm.push([x1, z1]); return sm; }
 function hublLine(G, x0, z0, x1, z1) { const d = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(d / .4); for (let i = 1; i < n; i++) { const k = hublCell(G, x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n); if (k < 0 || G.cost[k] !== 1) return false; } return true; }
 // ---------------------------------------------------------------- an NPC: one skinned hero, her own mixer, her own little brain
+/* (1916, Colin's hub dip to ~18 fps on 1915: headless, each NPC's FIRST SIGHT compiled its programs + uploaded its maps in one frame -- 'peaches' / 'rodeo',
+   the 630-660 ms frames) NPC WARM: a new NPC stays hidden + off the list while its textures upload one a frame and its programs compile one mesh a frame
+   (against the play scene), then it steps in. Perf PERFORMANCE: HUB NPC WARM ON / OFF (jax.hublwarm) */
+const HLWARM = { on: (() => { try { return localStorage.getItem('jax.hublwarm') !== '0'; } catch (e) { return true; } })(), n: 0, ms: 0 };
+function hublWarm(root) { return new Promise(res => { const t0 = performance.now(), T = new Set(), M = [], seen = new Set(); root.traverse(o => { if (!o.material) return; const ms = [].concat(o.material); for (const m of ms) { if (!m) continue; for (const k in m) { const t = m[k]; if (t && t.isTexture) T.add(t); } }
+      const key = ms.map(m => m && m.uuid).join() + (o.isSkinnedMesh ? 's' : ''); if (!seen.has(key)) { seen.add(key); M.push(o); } });
+    const TL = [...T]; let i = 0, j = 0; const step = () => { try { if (i < TL.length) renderer.initTexture(TL[i++]); else if (j < M.length) { const o = M[j++]; if (typeof wuPathCompile === 'function') wuPathCompile(o, scene); else renderer.compile(o, camera, scene); } /* the path play draws with (the look's target) */ else { HLWARM.n++; HLWARM.ms = Math.round(performance.now() - t0); res(); return; } } catch (e) {} requestAnimationFrame(step); }; requestAnimationFrame(step); }); }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'HUB NPC WARM (paced before they appear): ' + (HLWARM.on ? 'ON' : 'OFF') + (HLWARM.n ? ' -- ' + HLWARM.n + ' warmed, last ' + HLWARM.ms + ' ms' : ''); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HLWARM.on = !HLWARM.on; try { localStorage.setItem('jax.hublwarm', HLWARM.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('PERFORMANCE', b); }, 0);
 function hublMake(rec) { const m = botClone(rec), root = new THREE.Group(); root.add(m); scene.add(root); const mixer = new THREE.AnimationMixer(m), A = {};
   for (const n of HUBCLIPS) { const P = rec.act[n]; if (!P || !P.lo || !P.up) continue; A[n] = { lo: mixer.clipAction(P.lo.getClip()), up: mixer.clipAction(P.up.getClip()), w: 0 }; for (const a of [A[n].lo, A[n].up]) { a.play(); a.setEffectiveWeight(0); } }
   for (const n of ['hithead1', 'hithead2']) if (A[n]) for (const a of [A[n].lo, A[n].up]) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; }
@@ -137,7 +146,8 @@ function hublTick(dt) { if (!HUBL.on || !hublActive() || !model) { if (typeof hu
   const want = HUBL.who.filter(id => id !== charId && CHARS.some(c => c.id === id)).slice(0, HUBL.n);
   if (HUBL.upT > 3 && !HUBL.loading && HUBL.list.length < want.length && !(typeof loadUp === 'function' && loadUp())) { const id = want.find(id => !HUBL.list.some(N => N.id === id)); const def = CHARS.find(c => c.id === id);
     if (def) { HUBL.loading = 1; loadChar(def).then(rec => { HUBL.loading = 0; if (!rec || !HUBL.on || HUBL.list.some(N => N.id === id)) return; if (!rec.act.dance && typeof danceAttach === 'function') try { danceAttach(rec); } catch (e) {}
-        const N = hublMake(rec); HUBL.list.push(N); if (!rec.act.dance) setTimeout(() => { if (rec.act.dance && !N.A.dance && HUBL.list.includes(N)) { const P = rec.act.dance; N.A.dance = { lo: N.mixer.clipAction(P.lo.getClip()), up: N.mixer.clipAction(P.up.getClip()), w: 0 }; for (const a of [N.A.dance.lo, N.A.dance.up]) { a.play(); a.setEffectiveWeight(0); } } }, 4000); },
+        const N = hublMake(rec); const go = () => { HUBL.loading = 0; if (!HUBL.on || HUBL.list.some(M => M.id === id)) { try { hublFreeNpc(N); } catch (e) {} return; } N.root.visible = true; HUBL.list.push(N); if (!rec.act.dance) setTimeout(() => { if (rec.act.dance && !N.A.dance && HUBL.list.includes(N)) { const P = rec.act.dance; N.A.dance = { lo: N.mixer.clipAction(P.lo.getClip()), up: N.mixer.clipAction(P.up.getClip()), w: 0 }; for (const a of [N.A.dance.lo, N.A.dance.up]) { a.play(); a.setEffectiveWeight(0); } } }, 4000); };
+        if (HLWARM.on) { HUBL.loading = 1; N.root.visible = false; hublWarm(N.root).then(go, go); } else go(); },
       e => { HUBL.loading = 0; HUBL.err++; console.warn('hub life load', id, e); }); } }
   while (HUBL.list.length > want.length) hublFreeNpc(HUBL.list.pop());
   camera.updateMatrixWorld(); _hublF.setFromProjectionMatrix(_hublM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
