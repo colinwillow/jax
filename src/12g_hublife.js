@@ -30,7 +30,7 @@ const HUBSPOT = [
   { id: 'w_dance', type: 'DANCE', at: [-25.6, 6.2], look: [-27.6, 8.9], clips: ['dance', 'idle2'], dur: [10, 16], w: 1.1 },
   { id: 'm_gate', type: 'WATCH_GATE', at: [-6, -11], look: [0, -30], clips: ['idle', 'calm'], dur: [8, 14], w: .8 } ];
 for (const S of HUBSPOT) S.occ = null;
-const HUBCLIPS = ['idle', 'idle2', 'calm', 'walk', 'dance', 'p_idle'];
+const HUBCLIPS = ['idle', 'idle2', 'calm', 'walk', 'dance', 'p_idle', 'hithead1', 'hithead2'];
 function hublActive() { return CON && CON.on && CONLAY.on && typeof conPhys === 'function' && conPhys() && CON.st === 'hall' && !selecting; }
 // ---------------------------------------------------------------- the props (blocks + neon strips; one merged mesh per material)
 function hublProps() { if (HUBL.props) return; const c = CON.c, B = [], N = [], boxes = [];
@@ -84,6 +84,7 @@ function hublLine(G, x0, z0, x1, z1) { const d = Math.hypot(x1 - x0, z1 - z0), n
 // ---------------------------------------------------------------- an NPC: one skinned hero, her own mixer, her own little brain
 function hublMake(rec) { const m = botClone(rec), root = new THREE.Group(); root.add(m); scene.add(root); const mixer = new THREE.AnimationMixer(m), A = {};
   for (const n of HUBCLIPS) { const P = rec.act[n]; if (!P || !P.lo || !P.up) continue; A[n] = { lo: mixer.clipAction(P.lo.getClip()), up: mixer.clipAction(P.up.getClip()), w: 0 }; for (const a of [A[n].lo, A[n].up]) { a.play(); a.setEffectiveWeight(0); } }
+  for (const n of ['hithead1', 'hithead2']) if (A[n]) for (const a of [A[n].lo, A[n].up]) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; }
   const N = { id: rec.def.id, rec, root, m, mixer, A, x: 0, z: 0, y: 0, yaw: 0, st: 'pick', t: 0, path: null, pi: 0, spot: null, clip: 'idle', want: null, sleep: false, trail: [], vx: 0, vz: 0, chat: null, waitT: 0, stuck: 0 };
   { let h = null; m.traverse(o => { if (!h && o.isBone && /Head$/.test(o.name)) h = o; }); m.updateMatrixWorld(true); N.headY = h ? h.getWorldPosition(new THREE.Vector3()).y + .55 : 2.05; }
   const a0 = Math.random() * 6.283, p = hublNearFree(hublGrid(), 14 * Math.sin(a0), 14 * Math.cos(a0)) || [8, 0]; N.x = p[0]; N.z = p[1]; N.yaw = Math.random() * 6.283; hublPick(N, true); return N; }
@@ -103,6 +104,7 @@ function hublStep(N, dt) { const P = player, px = P.pos.x - CON.c.x, pz = P.pos.
   // the player: never in her way -- inside HUBL.near she steps aside (along the free side), and a walk waits while the player stands on its next leg
   const dpx = N.x - px, dpz = N.z - pz, dp = Math.hypot(dpx, dpz);
   if (dp < HUBL.near && dp > 1e-3) { const k = (HUBL.near - dp) * Math.min(1, 6 * dt), nx = N.x + dpx / dp * k, nz = N.z + dpz / dp * k; if (hublFree(G, nx, nz)) { N.x = nx; N.z = nz; } else { const sx = N.x - dpz / dp * k, sz = N.z + dpx / dp * k; if (hublFree(G, sx, sz)) { N.x = sx; N.z = sz; } } }
+  if (HUBHIT.on) hublBump(N);
   for (const Q of HUBL.list) { if (Q === N) continue; const dx = N.x - Q.x, dz = N.z - Q.z, d = Math.hypot(dx, dz); if (d < .75 && d > 1e-3) { const k = (.75 - d) * .5 * Math.min(1, 8 * dt), nx = N.x + dx / d * k, nz = N.z + dz / d * k; if (hublFree(G, nx, nz)) { N.x = nx; N.z = nz; } } }
   let spd = 0;
   if (N.st === 'walk') { const w = N.path[N.pi]; if (!w) { N.st = 'arrive'; } else { const dx = w[0] - N.x, dz = w[1] - N.z, d = Math.hypot(dx, dz), last = N.pi === N.path.length - 1;
@@ -118,12 +120,13 @@ function hublStep(N, dt) { const P = player, px = P.pos.x - CON.c.x, pz = P.pos.
   if (N.st === 'act' && N.spot) { const S = N.spot; N.x += (S.at[0] - N.x) * Math.min(1, 4 * dt); N.z += (S.at[1] - N.z) * Math.min(1, 4 * dt); hublFace(N, S.look[0], S.look[1], dt); }
   if (N.st === 'chat' && N.chat) hublFace(N, N.chat.x, N.chat.z, dt);
   if (N.chatBy && N.chatT > 0) { N.chatT -= dt; if (N.st !== 'walk') hublFace(N, N.chatBy.x, N.chatBy.z, dt); if (N.chatT <= 0) N.chatBy = null; }
+  if (N.st === 'hit') { hubHitStep(N, dt); }
   if (N.st === 'talk') { hublFace(N, px, pz, dt); N.talkT += dt; if (N.talkT > 1.4) N.clip = hublClip(N, ['calm', 'idle']); N.t -= dt;
     if (N.t <= 0) { const R0 = N.resume; N.resume = null; if (R0 && R0.st === 'act' && N.spot) { N.st = 'act'; N.t = Math.max(2, R0.t); N.clip = R0.clip; } else if (R0 && R0.st === 'walk' && N.path) { N.st = 'walk'; } else hublPick(N); } }
   if (N.st === 'act' || N.st === 'idle' || N.st === 'chat') { N.t -= dt; if (N.t <= 0) hublPick(N); }
   if (N.st === 'pick') { N.t -= dt; if (!(N.t > 0)) hublPick(N); }
   N.spd = spd; }
-function hublAnim(N, dt) { const k = Math.min(1, 6 * dt); let sum = 0;
+function hublAnim(N, dt) { const k = Math.min(1, (N.st === 'hit' ? 16 : 6) * dt);   /* (a hit cuts in fast) */ let sum = 0;
   for (const n in N.A) { const a = N.A[n], tw = n === N.clip ? 1 : 0; a.w += (tw - a.w) * k; if (a.w < .002 && tw === 0) a.w = 0; sum += a.w; }
   for (const n in N.A) { const a = N.A[n], w = sum > 0 ? a.w / sum : 0; a.lo.setEffectiveWeight(w); a.up.setEffectiveWeight(w); const ts = n === 'walk' ? Math.max(.4, (N.spd || 0) / HUBL.walkV) : 1; a.lo.timeScale = a.up.timeScale = ts; }
   N.mixer.update(dt); }
@@ -141,6 +144,7 @@ function hublTick(dt) { if (!HUBL.on || !hublActive() || !model) { if (typeof hu
   try { hubTalkTick(dt); } catch (e) { if (!HUBL.terr) { HUBL.terr = 1; console.warn('hub talk', e); } }
   for (const N of HUBL.list) { hublStep(N, dt); const wx = CON.c.x + N.x, wz = CON.c.z + N.z, fy = typeof conFloor === 'function' ? conFloor(wx, wz, .4) : 0; N.y += ((fy ?? 0) - N.y) * Math.min(1, 12 * dt);
     N.root.position.set(wx, N.y, wz); N.root.rotation.set(0, N.yaw, 0); N.root.visible = true;
+    hubHitPose(N, dt);
     _hublS.center.set(wx, N.y + .9, wz); _hublS.radius = 1.3; const dc = Math.hypot(camera.position.x - wx, camera.position.z - wz);
     N.sleep = !_hublF.intersectsSphere(_hublS) || dc > HUBL.sleepD; if (!N.sleep) hublAnim(N, dt); else N.sleepT = (N.sleepT || 0) + dt;
     const T = N.trail, l = T[T.length - 1]; if (!l || Math.hypot(l[0] - N.x, l[1] - N.z) > .3) { T.push([+N.x.toFixed(2), +N.z.toFixed(2)]); if (T.length > HUBL.trail) T.shift(); } } }
@@ -173,7 +177,7 @@ document.head.insertAdjacentHTML('beforeend', '<style>.hubsay{position:fixed;lef
 function hubTalkLine(N) { const L = HUBTALK[N.id] || HUBTALK._; if (!N.deck || !N.deck.length) { N.deck = L.map((_, i) => i); for (let i = N.deck.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [N.deck[i], N.deck[j]] = [N.deck[j], N.deck[i]]; }
     if (N.deck.length > 1 && N.deck[N.deck.length - 1] === N.lastLine) [N.deck[0], N.deck[N.deck.length - 1]] = [N.deck[N.deck.length - 1], N.deck[0]]; }   /* (a fresh deck never opens on the line just said) */
   const i = N.deck.pop(); N.lastLine = i; return { i, text: L[i], vo: HUBTALK.voId(N.id, i) }; }
-function hubTalkStart(N) { const ln = hubTalkLine(N); N.resume = N.resume || { st: N.st, t: N.t, clip: N.clip }; N.st = 'talk'; N.t = HUBTALK.show + .2; N.talkT = 0; N.clip = hublClip(N, ['idle2', 'calm', 'idle']); N.say = ln; HUBTALK.n++; HUBTALK.cur = N;
+function hubTalkStart(N) { if (N.st === 'hit') return; const ln = hubTalkLine(N); N.resume = N.resume || { st: N.st, t: N.t, clip: N.clip }; N.st = 'talk'; N.t = HUBTALK.show + .2; N.talkT = 0; N.clip = hublClip(N, ['idle2', 'calm', 'idle']); N.say = ln; HUBTALK.n++; HUBTALK.cur = N;
   if (!N.bub) { N.bub = document.createElement('div'); N.bub.className = 'hubsay'; document.body.appendChild(N.bub); } N.bub.textContent = ln.text; N.bubT = 0;
   if (HUBTALK.vo) try { const a = new Audio('audio/' + ln.vo + '.mp3'); a.volume = .8; a.play().catch(() => {}); } catch (e) {}
   try { sfxSet('whoosh', .12, 1.8, 2.1); } catch (e) {} }
@@ -189,3 +193,54 @@ function hubTalkTick(dt) { const P = player, R = pads.R, keyH = !!(keys.KeyG || 
     _hublV.set(CON.c.x + N.x, N.y + (N.headY || 2.05), CON.c.z + N.z).project(camera); const on = a > 0 && _hublV.z < 1 && Math.abs(_hublV.x) < 1.1 && Math.abs(_hublV.y) < 1.1;
     N.bub.style.opacity = on ? a.toFixed(2) : '0'; if (on) { N.bub.style.left = ((_hublV.x + 1) / 2 * innerWidth).toFixed(0) + 'px'; N.bub.style.top = ((1 - _hublV.y) / 2 * innerHeight).toFixed(0) + 'px'; } } }
 const _hublV = new THREE.Vector3();
+// ---------------------------------------------------------------- HITS (Colin, Dec 13: "you can HIT the hub characters ... they react like they got punched, but never get hurt")
+// A melee swing, a shot, a grenade going off nearby or the player running into one at speed: a REACTION in the hit's direction, never damage, never a
+// ragdoll. k = the hit's size (a tap ~.25 .. a finisher / launch 1+): the Mixamo hit clips (hithead1 = a flinch, hithead2 = a head snap; hitback is a full
+// knockdown, not used), a spring LEAN of the whole body away from the hit (critically-damped spring, exp decay: no bare *= k), a STAGGER of a step or two along it (on the
+// walk grid: never into a wall), a knee DIP on a big one; then she glances at whoever did it and goes back to what she was doing (the TALK resume).
+// Now and then a short line in her bubble (HUBHIT lines; playful, never her own name). NOT a target: the melee / shot code asks the hub on its own hook
+// (hublMelee / hublShot, after the bots'), nothing lists them for AUTO-AIM. Perf HUB: HUB NPC HITS: ON (default) / OFF (jax.hubhit).
+const HUBHIT = { on: (() => { try { return localStorage.getItem('jax.hubhit') !== '0'; } catch (e) { return true; } })(), lean: .62, w: 11, stag: 2.6, dip: .32, sayP: .45, sayCd: 4, n: 0, last: null,
+  lines: { _: ['Hey!', 'Rude.', 'Ow! Okay.', 'Watch the elbows!', 'Really?', 'Not the hair!', 'I felt that.', 'Personal space!'],
+    peaches: ['Hey! Boop back!', 'Ow! Rude~', 'Not the outfit!', 'Okay, ow.'], rodeo: ['Whoa there!', 'Easy, cowpoke!', 'Hey, now!', 'Well, I never.'] } };
+const _hhV = new THREE.Vector3();
+function hublHit(N, dx, dz, k, kind) { if (!HUBHIT.on || !N) return; const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d; k = Math.max(.15, Math.min(1.4, k));
+  const H = N.hit && N.hit.t < N.hit.T * .5 ? N.hit : (N.hit = { lx: 0, lz: 0, vx: 0, vz: 0, dip: 0, dv: 0 });
+  H.t = 0; H.T = .55 + .95 * k; H.k = Math.max(k, H.k && H === N.hit ? H.k * .5 : 0); H.dx = dx; H.dz = dz; H.kind = kind; H.from = [N.x - dx * 3, N.z - dz * 3];
+  /* the lean: in her own frame (her right / forward), an impulse on the spring's velocity */
+  const fx = Math.sin(N.yaw), fz = Math.cos(N.yaw), lf = dx * fx + dz * fz, lr = dx * fz - dz * fx; H.vx = (H.vx || 0) + lf * k * HUBHIT.lean * HUBHIT.w; H.vz = (H.vz || 0) - lr * k * HUBHIT.lean * HUBHIT.w;
+  H.sv = (.5 + HUBHIT.stag * k); if (k > .8) H.dv = (H.dv || 0) - HUBHIT.dip * HUBHIT.w * .9;
+  const clip = k < .35 ? 'hithead1' : 'hithead2';   /* (not hitback: that take is a full knockdown -- measured, she lay on the floor; a big one = the head snap + the spring dip) */ const A = N.A[clip]; if (A) { for (const a of [A.lo, A.up]) { a.reset(); a.play(); } N.clip = clip; } else N.clip = hublClip(N, ['calm', 'idle']);
+  if (N.st !== 'hit') N.resume = N.resume || { st: N.st, t: N.t, clip: N.st === 'hit' ? 'idle' : N.clip }; N.st = 'hit'; HUBHIT.n++; HUBHIT.last = { id: N.id, k: +k.toFixed(2), kind };
+  if (N.path && N.resume && N.resume.st === 'walk') N.resume.path = N.path;
+  try { sfxSet('land', .18 + .2 * k, 1.25, 1.5); } catch (e) {}
+  if (clock - (N.sayT || -9) > HUBHIT.sayCd && (k > .7 || Math.random() < HUBHIT.sayP)) { N.sayT = clock; const L = HUBHIT.lines[N.id] || HUBHIT.lines._; hublSay(N, L[(Math.random() * L.length) | 0]); } }
+function hublSay(N, text) { if (!N.bub) { N.bub = document.createElement('div'); N.bub.className = 'hubsay'; document.body.appendChild(N.bub); } N.bub.textContent = text; N.bubT = 0; }
+/* the brain's hit state: the stagger along the grid, then a glance at whoever did it, then the resume (her spot / her walk / a new pick) */
+function hubHitStep(N, dt) { const H = N.hit; if (!H) { N.st = 'pick'; return; } H.t += dt; const G = hublGrid(), sp = H.sv * Math.exp(-5 * H.t), nx = N.x + H.dx * sp * dt, nz = N.z + H.dz * sp * dt;
+  if (hublFree(G, nx, nz)) { N.x = nx; N.z = nz; } if (H.t > H.T * .55) hublFace(N, H.from[0], H.from[1], dt * .6);
+  if (H.t >= H.T) { const R0 = N.resume; N.resume = null; N.clip = hublClip(N, ['idle', 'calm']);
+    if (R0 && R0.st === 'act' && N.spot) { N.st = 'arrive'; N.then = 'act'; hublGo(N, N.spot.at[0], N.spot.at[1], 'act'); }
+    else if (R0 && R0.st === 'walk' && (R0.path || N.path)) { const L = (R0.path || N.path); hublGo(N, L[L.length - 1][0], L[L.length - 1][1], N.then || 'act'); }
+    else if (R0 && (R0.st === 'talk' || R0.st === 'chat' || R0.st === 'idle')) { N.st = 'idle'; N.t = 1 + Math.random() * 2; N.clip = hublClip(N, ['idle2', 'idle']); }
+    else hublPick(N); } }
+/* the spring pose: lean (two angles) + dip, critically damped (w = HUBHIT.w), on the clone under her root -- every frame, so it settles back to 0 */
+function hubHitPose(N, dt) { const H = N.hit; if (!H) return; const w = HUBHIT.w, s = Math.min(dt, .05), ax = -w * w * H.lx - 2 * w * H.vx, az = -w * w * H.lz - 2 * w * H.vz, ad = -w * w * H.dip - 2 * w * H.dv;
+  H.vx += ax * s; H.vz += az * s; H.dv += ad * s; H.lx += H.vx * s; H.lz += H.vz * s; H.dip += H.dv * s; H.lx = Math.max(-.6, Math.min(.6, H.lx)); H.lz = Math.max(-.6, Math.min(.6, H.lz)); H.dip = Math.max(-.45, Math.min(.05, H.dip));
+  N.m.rotation.set(H.lx, 0, H.lz); N.m.position.set(0, H.dip, 0);
+  if (N.st !== 'hit' && Math.abs(H.lx) + Math.abs(H.lz) + Math.abs(H.dip) + Math.abs(H.vx) + Math.abs(H.vz) + Math.abs(H.dv) < 1e-3) { N.hit = null; N.m.rotation.set(0, 0, 0); N.m.position.set(0, 0, 0); } }
+/* the hooks the combat code calls (09: after the bots'), world space */
+function hublMelee(a, b, m, push) { if (!HUBHIT.on || !HUBL.list.length || !hublActive()) return null; for (const N of HUBL.list) { _hhV.set(CON.c.x + N.x, N.y + .95, CON.c.z + N.z);
+    if (segDist(_hhV, a, b) > .62) continue; const lt = m.hitT.get(N); if (lt !== undefined && m.t - lt < MEL.rehit) continue; m.hitT.set(N, m.t);
+    let dx = push ? push.x : 0, dz = push ? push.z : 0; if (Math.hypot(dx, dz) < 1e-3) { dx = _hhV.x - player.pos.x; dz = _hhV.z - player.pos.z; }
+    hublHit(N, dx, dz, m.sm ? 1.2 : m.fin ? 1 : .55, 'melee'); return _hhV.clone(); } return null; }
+function hublShot(p, dir, dmg) { if (!HUBHIT.on || !HUBL.list.length || !hublActive()) return false; for (const N of HUBL.list) { const x = CON.c.x + N.x, z = CON.c.z + N.z;
+    if (Math.hypot(p.x - x, p.z - z) > .42 || p.y < N.y || p.y > N.y + 1.85) continue; hublHit(N, dir.x, dir.z, Math.min(.65, .22 + (dmg || 1) * .015), 'shot'); return true; } return false; }
+function hublBoom(p, R, power) { if (!HUBHIT.on || !HUBL.list.length || !hublActive()) return; for (const N of HUBL.list) { const x = CON.c.x + N.x, z = CON.c.z + N.z, d = Math.hypot(x - p.x, z - p.z), rr = Math.max(3, R * 2.2);
+    if (d < rr) hublHit(N, x - p.x, z - p.z, (1.1 - d / rr) * (power || 1), 'boom'); } }
+/* running into one at speed (in the brain step: the player's own speed) */
+function hublBump(N) { const P = player, sp = Math.hypot(P.vel.x, P.vel.z); if (sp < 6.5 || (N.bumpT && clock - N.bumpT < 1.2)) return; const d = Math.hypot(CON.c.x + N.x - P.pos.x, CON.c.z + N.z - P.pos.z); if (d > .85) return;
+  N.bumpT = clock; hublHit(N, P.vel.x, P.vel.z, Math.min(1, (sp - 4) / 10), 'bump'); }
+setTimeout(() => { if (window.JAX && window.JAX.hubl) { window.JAX.hubl.HUBHIT = HUBHIT; window.JAX.hubl.shotTest = i => { const N = HUBL.list[i]; if (!N) return null; const pt = new THREE.Vector3(CON.c.x + N.x, N.y + 1.3, CON.c.z + N.z); return { hit: hublShot(pt, new THREE.Vector3(-1, 0, 0), 10), last: HUBHIT.last }; }; window.JAX.hubl.hit = (i, dx, dz, k) => { const N = HUBL.list[i]; if (N) hublHit(N, dx, dz, k, 'dbg'); return N && N.hit; }; }
+  if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'HUB NPC HITS: ' + (HUBHIT.on ? 'ON (melee / shots / blasts / bumps: they flinch and stagger, never hurt)' : 'OFF'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HUBHIT.on = !HUBHIT.on; try { localStorage.setItem('jax.hubhit', HUBHIT.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('HUB', b); }, 50);

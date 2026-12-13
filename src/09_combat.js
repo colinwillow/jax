@@ -628,6 +628,7 @@ function melSweep(m) {
       at.copy(c); hit++; }
     if (NET.vs) { const nh = netPupMelee(a, b, m, push); if (nh) { at.copy(nh); hit++; hm = 'robot'; } } /* ONLINE VERSUS (11_net) */
     if (BOT.list.length) { const bh = botMelee(a, b, m, push); if (bh) { at.copy(bh); hit++; hm = 'robot'; } } /* BOT PLAYERS (12_bots) */
+    if (typeof hublMelee === 'function') { const hh = hublMelee(a, b, m, push); if (hh) { at.copy(hh); hit++; hm = 'robot'; } } /* (12g) the hub's NPCs: a reaction, never damage */
     if (typeof arnMelee === 'function') { const ah = arnMelee(a, b, m, push); if (ah) { at.copy(ah); hit++; hm = 'metal'; } } /* (05y) the arena ball */
     if (typeof conMelee === 'function') { const ch = conMelee(a, b, m, push); if (ch) { at.copy(ch); hit++; hm = 'metal'; } } /* (05za) the Construct's loose cubes */
     { const PR = propAt(b, .15); if (PR && !m.hitT.has(PR)) { m.hitT.set(PR, m.t); hurtProp(PR, 3, push); at.copy(b); hit++; hm = 'wood'; if (!PR.alive) kill = true; } }
@@ -2439,6 +2440,7 @@ function bulletHit(p, dir, dmg = PISTOL.dmg) {
   if (typeof conShot === 'function' && conShot(p, dir, dmg)) return 'block_metal'; /* (05za) the Construct's loose cubes */
   if (NET.vs && netPupShot(p, dir, dmg)) return 'robot'; /* ONLINE VERSUS (11_net): the other player's puppet */
   if (BOT.list.length && botShot(p, dir, dmg)) return 'robot'; /* BOT PLAYERS (12_bots): a bot's body */
+  if (typeof hublShot === 'function' && hublShot(p, dir, dmg)) return 'robot'; /* (12g) the hub's NPCs: a flinch, never damage */
   if (droneShot(p, dir, dmg)) return 'robot'; /* (1029) a DRONE (12c): hers / a bot's / another phone's, if it is hostile to the shooter */
   if (kasaShot(p)) return 'barrel';
   if (flyerShot(p)) return 'robot'; // (build 206) a flyer's bomb, held or dropped
