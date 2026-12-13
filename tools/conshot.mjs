@@ -24,6 +24,7 @@ for (const v of views) {
     if (v === 'eye') { P.pos.set(c.x, 0, c.z + 22 * C.s); P.yaw = Math.PI; }
     if (v === 'ceil') { C.camOv = [0, 1.7, 24, 0, 22, -10, 70]; } if (v === 'high') { C.camOv = [24, 17, 22, 0, 22, -6, 72]; }
     if (v === 'wall') { C.camOv = [14.5, 2.2, -14.6, 24.6, 3.6, -24.9, 62]; }
+    if (J.mood && J.mood.cam && ['wire', 'tube', 'vent', 'screen'].includes(v)) { J.mood.hold = v === 'wire' ? .14 : null; J.mood.cam(v, v === 'tube' ? 7 : v === 'wire' ? 3.5 : 6, v === 'tube' ? 2.2 : v === 'wire' ? 2.4 : 1.7, v === 'wire' ? 5.5 : 1.2); }
     if (v === 'mural') J.construct.muralCam(0, 12); if (v === 'mural2') J.construct.muralCam(3, 15);
     if (v === 'wide') { C.camOv = [26, 13, 24, 0, 3, -6, 70]; }
     if (v === 'sigil') { C.camOv = [15, 1.6, 4, 0, 1.4, 0, 55]; } if (v === 'sigil2') { C.camOv = [6, 2.4, 13, 0, 1.2, 0, 60]; } if (v === 'eye' || v === 'side' || v === 'cube') C.camOv = null;

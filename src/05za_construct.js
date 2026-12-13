@@ -59,7 +59,16 @@ const CONLW = { on: (() => { try { return localStorage.getItem('jax.hubLight') !
 CONU.uWarm = { value: CONLW.on ? 1 : 0 }; CONU.uPLp = { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -999, 0, 1)) }; CONU.uPLc = { value: Array.from({ length: 6 }, () => new THREE.Color(0, 0, 0)) };
 const CONPOOL = `uniform vec4 uPLp[6]; uniform vec3 uPLc[6]; uniform float uWarm;
   vec3 conPool(vec3 P, vec3 N) { vec3 s = vec3(0.); for (int i = 0; i < 6; i++) { vec3 d = uPLp[i].xyz - P; float r2 = dot(d, d), R = uPLp[i].w, f = 1. / (1. + r2 / (R * R)); f *= f;
-    s += uPLc[i] * f * (.3 + .7 * max(dot(N, d * inversesqrt(r2 + 1e-4)), 0.)); } return s; }`;
+    s += uPLc[i] * f * (.3 + .7 * max(dot(N, d * inversesqrt(r2 + 1e-4)), 0.)); } return s; }
+  /* (HUB MOOD LIGHTING, 05zc) the hall's shadow half (uMood: on, centre x z, the key's angle) + the small fake lights of its LEDs + dark-corner spots */
+  uniform vec4 uMood; uniform vec4 uMSp[12]; uniform vec3 uMSc[12];
+  float conShadeK(vec3 P) { if (uMood.x < .5) return 1.; vec2 d = P.xz - uMood.yz; float r = length(d), a = atan(d.x, d.y), s = sin(a - uMood.w) + .3 * sin(3. * a + 1.3);
+    float dk = smoothstep(-.3, .5, s) * smoothstep(${(5 * CON.s).toFixed(2)}, ${(15 * CON.s).toFixed(2)}, r) + smoothstep(${(24 * CON.s).toFixed(2)}, ${(34 * CON.s).toFixed(2)}, r) * .45 + smoothstep(14., 26., P.y) * .5;
+    return mix(1., .16, clamp(dk, 0., 1.)); }
+  vec3 conMoodL(vec3 P, vec3 N) { vec3 s = vec3(0.); if (uMood.x < .5) return s; for (int i = 0; i < 12; i++) { vec3 d = uMSp[i].xyz - P; float r2 = dot(d, d), R = uMSp[i].w, f = 1. / (1. + r2 / (R * R)); f *= f;
+    s += uMSc[i] * f * (.25 + .75 * max(dot(N, d * inversesqrt(r2 + 1e-4)), 0.)); } return s; }
+  void conMoodApply(inout ReflectedLight rl, vec3 dc, vec3 P, vec3 N) { float k = conShadeK(P); rl.directDiffuse *= k; rl.indirectDiffuse *= k; rl.directSpecular *= k; rl.indirectSpecular *= mix(1., k, .75); rl.directDiffuse += dc * conMoodL(P, N); }`;
+CONU.uMood = { value: new THREE.Vector4(0, 0, 0, 0) }; CONU.uMSp = { value: Array.from({ length: 12 }, () => new THREE.Vector4(0, -999, 0, 1)) }; CONU.uMSc = { value: Array.from({ length: 12 }, () => new THREE.Color(0, 0, 0)) };
 /* (1816, Colin: "the colors in the hub feel a little disjointed ... in Hazard City the palette feels congruent") HUB PALETTE: CITY (default) -- Hazard City's
    one family + two accents: every hub SURFACE a dark PLUM (the city's purple-plum blocks: shells lighter, pillars / blocks mid, plates near-black, the panel
    variation in lightness only, the hue held within +-.015), trims MAGENTA-plum; every GLOW / light / label / pad / FX colour onto CYAN or AMBER (+ the magenta
@@ -108,7 +117,7 @@ const CONDIS = `if (uDis.w > 0.) { vec3 dq = floor(DWP * 2.); float dn = fract(s
 const CONTEX = { tex: null }; function conHvTex() { if (CONTEX.tex) return CONTEX.tex; const t = new THREE.TextureLoader().load('./textures/mat_heaven.webp?v=' + BUILD); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return CONTEX.tex = t; }
 CONU.uHv = { value: null }; CONU.uHvK = { value: CONPAL.on ? 1 : 0 };
 function conMat(gk) { const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .38, metalness: 0, envMapIntensity: .55 }); m.userData.noLook = true; m.userData.gi = 1; CONU.uHv.value = conHvTex();
-  m.onBeforeCompile = s => { s.uniforms.uAO = CONU.uAO; s.uniforms.uGK = gk || CONU.uGK; s.uniforms.uHv = CONU.uHv; s.uniforms.uHvK = CONU.uHvK; s.uniforms.uWarm = CONU.uWarm; s.uniforms.uPLp = CONU.uPLp; s.uniforms.uPLc = CONU.uPLc; { const X = CONTX(); s.uniforms.uPnl = { value: X.pnl }; s.uniforms.uGrn = { value: X.grn }; s.uniforms.uHt = CONU.uHt; }
+  m.onBeforeCompile = s => { s.uniforms.uAO = CONU.uAO; s.uniforms.uGK = gk || CONU.uGK; s.uniforms.uHv = CONU.uHv; s.uniforms.uHvK = CONU.uHvK; s.uniforms.uWarm = CONU.uWarm; s.uniforms.uPLp = CONU.uPLp; s.uniforms.uPLc = CONU.uPLc; s.uniforms.uMood = CONU.uMood; s.uniforms.uMSp = CONU.uMSp; s.uniforms.uMSc = CONU.uMSc; { const X = CONTX(); s.uniforms.uPnl = { value: X.pnl }; s.uniforms.uGrn = { value: X.grn }; s.uniforms.uHt = CONU.uHt; }
     s.uniforms.uDis = CONU.uDis; s.uniforms.uPL = CONU.uPL;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aG; attribute float aAO; varying float vG; varying float vAO; varying vec3 vWp; varying vec3 vWn;').replace('#include <begin_vertex>', `#include <begin_vertex>
   vG = aG; vAO = aAO; { vec4 cwp = vec4(transformed, 1.);
@@ -151,7 +160,7 @@ function conMat(gk) { const m = new THREE.MeshStandardMaterial({ vertexColors: t
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
   metalnessFactor = mix(metalnessFactor, cGold * .85 + cGrey * .3, uHvK * step(vG, .01));
   ${CONPAL.dark ? 'if (uHt > .5 && vG < .01) { roughnessFactor = clamp(.66 - cTx.b * .5 + (cTx.r - .5) * .3, .18, .9); metalnessFactor = mix(.5, .85, cGold); }' : ''}`)
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n  totalEmissiveRadiance += vColor.rgb * vG * uGK + vec3(.4, 2.2, 2.6) * disE * 2.;\n  if (uWarm > .5) reflectedLight.directDiffuse += material.diffuseColor * conPool(vWp, normalize(vWn));'); };
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n  totalEmissiveRadiance += vColor.rgb * vG * uGK + vec3(.4, 2.2, 2.6) * disE * 2.;\n  conMoodApply(reflectedLight, material.diffuseColor, vWp, normalize(vWn));\n  if (uWarm > .5) reflectedLight.directDiffuse += material.diffuseColor * conPool(vWp, normalize(vWn));'); };
   m.customProgramCacheKey = () => 'construct-blk2' + (CONPAL.dark ? 'd' : ''); return m; }
 // ---- the geometry kit: every piece a chamfered box (kit cbox) or a plain box (neon), baked into the shared lists with colour / glow / AO
 const _cM = new THREE.Matrix4(), _cM2 = new THREE.Matrix4(), _cQ = new THREE.Quaternion(), _cE = new THREE.Euler(), _cP = new THREE.Vector3(), _cS = new THREE.Vector3(1, 1, 1), _cC = new THREE.Color(), _cV = new THREE.Vector3();
@@ -413,7 +422,7 @@ function conBlocks(L, c, R, rng) { const W = CONC.white, PA = CONC.pale, CY = CO
 function conFloorMat(R, arches) { const m = new THREE.MeshStandardMaterial({ color: CONPAL.dark && CONPAL.on ? 0x16131f : CONPAL.on ? 0xf0efec : 0xe4e2ec, roughness: .1, metalness: 0, envMapIntensity: 1.0, emissive: 0xffffff, emissiveIntensity: CON.refl === 'PAINTED' ? .7 : 0, emissiveMap: conPaint(R, arches) });
   m.userData.noLook = true; m.userData.gi = 1; const AX = new Array(16).fill(99); arches.forEach((A, i) => { if (i < 16) AX[i] = A.phi; });
   const U = { uA: { value: AX }, uPT: CONU.uPT, uR: { value: new THREE.Vector4(9 * CON.s, 14 * CON.s, 22 * CON.s, R - 1.3) }, uC: { value: new THREE.Vector2(CON.c.x, CON.c.z) }, uGK: CONU.uGK };
-  m.onBeforeCompile = s => { Object.assign(s.uniforms, U); { const X = CONTX(); s.uniforms.uPlt = { value: X.plt }; s.uniforms.uGrn = { value: X.grn }; s.uniforms.uHt = CONU.uHt; s.uniforms.uWarm = CONU.uWarm; s.uniforms.uPLp = CONU.uPLp; s.uniforms.uPLc = CONU.uPLc; }
+  m.onBeforeCompile = s => { Object.assign(s.uniforms, U); { const X = CONTX(); s.uniforms.uPlt = { value: X.plt }; s.uniforms.uGrn = { value: X.grn }; s.uniforms.uHt = CONU.uHt; s.uniforms.uWarm = CONU.uWarm; s.uniforms.uPLp = CONU.uPLp; s.uniforms.uPLc = CONU.uPLc; s.uniforms.uMood = CONU.uMood; s.uniforms.uMSp = CONU.uMSp; s.uniforms.uMSc = CONU.uMSc; }
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vFW;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n  vFW = (modelMatrix * vec4(transformed, 1.)).xz;');
     s.uniforms.uDis = CONU.uDis;
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uA[16]; uniform float uPT; uniform vec4 uR; uniform vec2 uC; uniform float uGK; uniform vec4 uDis; uniform sampler2D uPlt, uGrn; uniform float uHt; varying vec2 vFW;\n' + CONPOOL + '')
@@ -434,7 +443,7 @@ function conFloorMat(R, arches) { const m = new THREE.MeshStandardMaterial({ col
   vec3 pe = texture2D(emissiveMap, vEmissiveMapUv).rgb; float pl = max(pe.r, max(pe.g, pe.b)); /* the PAINTED reflection as a TINT: the colour of what stands above, not a white wash */
   vec3 hue = pe / max(pl, .001); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * hue * hue, clamp(pl * uPT, 0., .9));
   ${CONPAL.dark && CONTX().plt ? 'if (uHt > .5) { vec3 plt = texture2D(uPlt, fp / 8.).rgb; float gw = texture2D(uGrn, fp / 7.).r; diffuseColor.rgb = mix(diffuseColor.rgb, plt * (.75 + .5 * gw) * (uHt > 1.5 ? 1.8 : 1.) * ' + (CONPC.ref ? 'vec3(.62, .4, .55)' : CONPC.on ? 'vec3(1.4, .68, .95)' : 'vec3(1.)') + ', uHt > 1.5 ? .92 : .85) * (1. - grout * (uHt > 1.5 ? .15 : .3)); }' : ''}`)
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n  totalEmissiveRadiance += inl * uGK * .9 + vec3(.4, 2.2, 2.6) * disE * 2.;\n  if (uWarm > .5) reflectedLight.directDiffuse += material.diffuseColor * conPool(vec3(vFW.x, 0., vFW.y), vec3(0., 1., 0.));'); };
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n  totalEmissiveRadiance += inl * uGK * .9 + vec3(.4, 2.2, 2.6) * disE * 2.;\n  conMoodApply(reflectedLight, material.diffuseColor, vec3(vFW.x, 0., vFW.y), vec3(0., 1., 0.));\n  if (uWarm > .5) reflectedLight.directDiffuse += material.diffuseColor * conPool(vec3(vFW.x, 0., vFW.y), vec3(0., 1., 0.));'); };
   m.customProgramCacheKey = () => 'construct-floor' + (CONPAL.dark ? 'd' : ''); return m; }
 // the painted reflection (chamber 08e chbFloorGlow's trick): the hub's purple + pink under it, the beam's cyan core, each arch's colour pooled in front of it,
 // the ring's pink + the wall's cyan as faint bands -- painted once into a 512 map over the disc (u, v = the disc's own uv)
