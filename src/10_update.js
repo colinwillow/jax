@@ -759,6 +759,12 @@ function warmDebris() { const L = [], far = new THREE.Matrix4().makeTranslation(
 WARMUP.lost = 0; renderer.domElement.addEventListener('webglcontextlost', () => { WARMUP.lost++; WARMUP.lostAt = Math.round(performance.now() / 1000); console.warn('[warmup] WebGL CONTEXT LOST'); });
 /* a frame budget: true when this frame's slice is spent (the caller awaits a frame) */
 const wuFrame = () => new Promise(r => requestAnimationFrame(() => r()));
+const LDSTG = { on: (() => { try { return localStorage.getItem('jax.ldstaged') !== '0'; } catch (e) { return true; } })(), last: false, tMB: 1, prog: 3, gap: 50 };
+/* staged: a HARD rate, not only a frame budget (with nothing drawn the frames are free, so ms slices ran back to back): <= tMB MB of texture / <= prog new
+   programs a slice, slices >= gap ms apart */
+async function stgYield(t0) { await wuFrame(); const w = LDSTG.gap - (performance.now() - t0); if (w > 0) await new Promise(r => setTimeout(r, w)); }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'LOAD STAGED (LOW / SAFE): ' + (LDSTG.on ? 'ON (her clips first, the world paced after)' : 'OFF (the world drawn from START)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); LDSTG.on = !LDSTG.on; try { localStorage.setItem('jax.ldstaged', LDSTG.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('DEBUG', b); }, 0);
 async function wuEach(list, f, budget = WARMUP.budget) { let t = performance.now(); for (const x of list) { try { f(x); } catch (e) {} if (performance.now() - t > budget) { await wuFrame(); t = performance.now(); } } }
 /* every texture the world draws, uploaded a few ms a frame (instead of all inside the first warm render) */
 /* (1635, his arena-on-blades GL loss: 421 shaders on a LOW phone -- measured, the play loader warmed the WHOLE game in the arena and ~9% of it was used) PER-PLACE
@@ -784,7 +790,8 @@ async function wuTextures() { const ex = placeDetach(); let pr; try { pr = wuTex
 async function wuTextures0() { const T = new Set(); for (const root of [scene, stage]) root.traverse(o => { for (const m of o.material ? [].concat(o.material) : []) { for (const k in m) { const t = m[k]; if (t && t.isTexture) T.add(t); }
     if (m.uniforms) for (const u in m.uniforms) { const v = m.uniforms[u] && m.uniforms[u].value; if (v && v.isTexture) T.add(v); } } });
   const P = renderer.properties, todo = [...T].filter(t => { try { return !P.get(t).__webglTexture && !t.isRenderTargetTexture && (t.image || t.isDataTexture); } catch (e) { return false; } });
-  WARMUP.tex = todo.length; await wuEach(todo, t => renderer.initTexture(t)); }
+  WARMUP.tex = todo.length; if (!LDSTG.last) { await wuEach(todo, t => renderer.initTexture(t)); return; }
+  let b = 0, t0 = performance.now(); for (const t of todo) { try { renderer.initTexture(t); } catch (e) {} const i = t.image; b += i && i.width ? i.width * i.height * 4 * (t.generateMipmaps ? 1.33 : 1) : 262144; if (b >= LDSTG.tMB * 1e6) { await stgYield(t0); b = 0; t0 = performance.now(); } } }
 /* every SFX / voice still raw, decoded a couple a frame (decodeAudioData is async, but each call copies + parses on the main thread first) */
 async function wuSounds() { const L = (typeof sndHot === 'function' ? sndHot() : Object.keys(SNDRAW)).filter(n => SNDRAW[n]); /* (1431, 06) the HOT set only: the core SFX, not every voice / extra (decoded audio memory) */ WARMUP.snd = L.length; let i = 0; for (const n of L) { try { sndGet(n); } catch (e) {} if (++i % 3 === 0) await wuFrame(); } }
 /* the compile, STAGGERED where the GPU has no parallel compile (KHR_parallel_shader_compile -- iPhones don't): the scene's top-level objects in slices of
@@ -801,6 +808,10 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
 const LDB = { progs: 250, texMB: 80 };
 function ldBudget(step) { try { if (!MEMSAFE.low) return; const p = renderer.info.programs.length, t = Math.round(JAX.mem ? JAX.mem(1).mb : 0); if (p > LDB.progs || t > LDB.texMB) { const m = 'OVER BUDGET ' + step + ': progs ' + p + '/' + LDB.progs + ' tex ' + t + '/' + LDB.texMB + ' MB'; console.warn('[budget]', m); if (typeof bbEv === 'function') bbEv(m); if (typeof BB !== 'undefined') BB.ovb = m; } } catch (e) {} }
 async function wuCompile(sc, safe) { if (renderer.extensions.has('KHR_parallel_shader_compile')) { const ex = sc === scene ? placeDetach() : []; let pr; try { pr = safe(sc); } finally { placeAttach(ex); } return pr; } const skip = new Set(sc === scene ? placeEx() : []), kids = [...sc.children].filter(o => !skip.has(o)), p0 = renderer.info.programs.length;
+  if (LDSTG.last) { /* staged: mesh by mesh (one per material + kind), a slice ends at LDSTG.prog new programs */ const seen = new Set(), L = [];
+    for (const k of kids) k.traverse(o => { if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite) || !o.material) return; const key = [].concat(o.material).map(m => m && m.uuid).join() + (o.isInstancedMesh ? 'i' : '') + (o.isSkinnedMesh ? 's' : '') + (o.morphTargetInfluences ? 'm' : '') + (o.isPoints ? 'p' : o.isLine ? 'l' : o.isSprite ? 'S' : ''); if (!seen.has(key)) { seen.add(key); L.push(o); } });
+    let n0 = renderer.info.programs.length, t0 = performance.now(); for (const o of L) { try { wuPathCompile(o, sc); } catch (e) {} if (renderer.info.programs.length - n0 >= LDSTG.prog) { await stgYield(t0); n0 = renderer.info.programs.length; t0 = performance.now(); } }
+    WARMUP.extra += renderer.info.programs.length - p0; return; }
   await wuEach(kids, o => wuPathCompile(o, sc)); WARMUP.extra += renderer.info.programs.length - p0; }
 /* (1077, his online: "the first time an AI enemy shoots her, it freezes") a HERO WARMED FOR PLAY: online, a host's bots and every player are drawn as PUPPETS
    of their hero (11 netPuppet: a skeleton clone, the hero's own materials); heroes nobody here wears are freed at START (08 heroFree), so the first bot / player
@@ -882,8 +893,13 @@ function playLoad() { if (PLOAD.on) { try { ldlog('PLAY LOADER asked again while
   const wuIv = WU ? setInterval(() => { try { if (NET.on && WARMUP.hold) netEv('wu', { on: 1 }); } catch (e) {} }, 2000) : 0; /* (online) said again while it runs: the room may connect after START */
   (async () => {
     const shown = [], culled = [];
+    /* (1832) LOAD STAGED (LOW / SAFE): nothing draws behind the cover from START until the paced steps -- the world was drawn every frame here, so its
+       textures (~50 MB of generated canvases) and programs uploaded / compiled lazily in its first frames, ON TOP of her clips building. Now: her clips,
+       the sounds, the models / pools, THEN wuTextures (a few per frame) and wuCompile (sliced) bring the world in; the first real draw is the warm after.
+       Perf DEBUG: LOAD STAGED (LOW / SAFE) ON / OFF (jax.ldstaged) */
+    const STG = !!(WU && LDSTG.on && (SAFEBOOT.on || MEMSAFE.low)); if (STG) WARMUP.noDraw = true; LDSTG.last = STG;
     bbStep('hero clips'); for (const id in RECS) { const R = RECS[id]; if (CLIPLAZY.loadPicked && (SAFEBOOT.on || MEMSAFE.low) && R && R.scene !== model) continue; /* (1831, his LOW death IN this step on 1828: tex 90 geo 256, the world landing at once) phones build only HER clips here -- another hero's come when she is used (07 useChar) */ try { await heroClipsFull(R); } catch (e) {} } /* (1562) the clips the select screen skipped (07 CLIP LAZY), under the loader */
-    bbStep('sounds'); try { await sndPrebuild(frame); } catch (e) { console.warn('[snd prebuild]', e); } /* (1521) the game's sounds built HERE, behind the cover */ if (LOADLEAN.on && MEMSAFE.low) sfxAfterSpawn(); else if (WU) { WARMUP.noDraw = true; try { await wuSounds(); } finally { WARMUP.noDraw = false; } } else try { for (const n of (typeof sndHot === 'function' ? sndHot() : Object.keys(SNDRAW))) if (SNDRAW[n]) sndGet(n); } catch (e) {} /* every SFX decoded now, not on its first play (1059: a few a frame) */
+    bbStep('sounds'); try { await sndPrebuild(frame); } catch (e) { console.warn('[snd prebuild]', e); } /* (1521) the game's sounds built HERE, behind the cover */ if (LOADLEAN.on && MEMSAFE.low) sfxAfterSpawn(); else if (WU) { WARMUP.noDraw = true; try { await wuSounds(); } finally { WARMUP.noDraw = STG; } } else try { for (const n of (typeof sndHot === 'function' ? sndHot() : Object.keys(SNDRAW))) if (SNDRAW[n]) sndGet(n); } catch (e) {} /* every SFX decoded now, not on its first play (1059: a few a frame) */
     try { await frame(); await frame();
       /* (hitch hunt, his 707: "immediately when the enemies show up there's a hitch... maybe an enemy type I haven't seen") the boot-time spawns (robot
          1.5 s, kasas 2.2, wasps 2.6, flyers 3 s) land BEFORE the warm-up, and every lazily loaded enemy / drop model is fetched now and kept where its
@@ -994,7 +1010,7 @@ function playLoad() { if (PLOAD.on) { try { ldlog('PLAY LOADER asked again while
     WARMUP.ms = Math.round(performance.now() - t0);
     if (WU) { try { await wuSounds(); } catch (e) {} /* voice / SFX that arrived while it ran */ try { if (NET.on) netEv('wu', { on: 0 }); } catch (e) {} }
     el.classList.add('out'); try { ldlog('PLAY LOADER #' + PLOAD.n + ' out ' + Math.round(performance.now() - t0) + ' ms'); } catch (e) {} setTimeout(() => { el.remove(); PLOAD.on = false; }, 500);
-    WARMUP.hold = false; clearInterval(wuIv); wuWatch(); bbStep(''); if (LOWWARM.act()) try { rstbStart(); } catch (e) { console.warn('[lowwarm]', e); } /* (1609) the black box's step: the loader is over (the chip said '[room heroes]' in play) */
+    WARMUP.hold = false; if (LDSTG.last) WARMUP.noDraw = false; clearInterval(wuIv); wuWatch(); bbStep(''); if (LOWWARM.act()) try { rstbStart(); } catch (e) { console.warn('[lowwarm]', e); } /* (1609) the black box's step: the loader is over (the chip said '[room heroes]' in play) */
     /* READY... GO! as the cover lifts (her sticks held until GO, 12b), the music back */
     if (WU && !selecting) { try { if (typeof pfbRespawn === 'function') pfbRespawn(player); else { player.readyT = HURTSND.goAt; sfxReadyGo(); } } catch (e) {} /* 12b: the sting, READY... -> GO! on its hit, the sticks held till then */
       setTimeout(() => wuMusic(true), HURTSND.goAt * 1000 + 250); } /* (1060: her catchphrase is said at the hero pick, not here) */
