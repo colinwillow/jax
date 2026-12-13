@@ -246,3 +246,15 @@ a hold-to-turn interaction on the right stick (angle accumulated, a ratchet clic
 - Measured headless: walking at the facade, bays 0/4/5/7 passed through (to z +8), bays 2/9 stopped at their ground-level sheets.
 - The title CHAMBER itself still has no colliders apart from its deck (you pass through its geometry). Specific spots to follow from Colin's screenshots.
 - Frame: tools/evidence/construct_set_bay_walkthrough_phone.jpg (through an open bay).
+
+## The CUBE arrival through the gate (Colin: "it just goes to a loading screen ... instead of generating the cube arena around you")
+- The hub's cube URL carries `&via=gate`. On that page (CONVIA): the play loader is restyled as the PORTAL TUNNEL (no hero card: dark violet with pink/cyan rings rushing out and a turning sweep, "ENTERING CUBE ARENA"), and the wave's programs compile under it (levelWaveWarm). As it lifts, the place BUILDS IN AROUND HER on the cube's top face: `levelWaveIn({ x, z, y, id: 'cube' })`, with the lattice at her feet and the planet's own pieces (body, edges, switches) ghosting in, then solid.
+- conStStart got a `cube` branch; levelWaveIn takes `o.y` (a floor that isn't y 0).
+- A page load is unavoidable (the cube zone is its own page), so the cover is the tunnel. The hub's side (gate warp, dematerialise) is unchanged.
+- Evidence: tools/evidence/construct_cube_arrival_via_gate_phone.jpg (the tunnel cover | the wave at 0.3 / 1.2 / 2.5 / 6 s).
+
+## Hooks for the title worker's REAL places (src/08f_places.js, theirs)
+- `placesHoleScene(D, C)`: the gate hole renders their scene instead of mine when it returns one.
+- `placesCardTex(D)`: a small framed card (1.6 x 0.9 m) above each destination pad's icon, re-queried once per second.
+- `placesHoloGeo(D)`: at hub build, a hologram geometry from the level's own data (position + normal; color / aB added if missing).
+All three fall back to mine when absent or null.
