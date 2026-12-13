@@ -1,0 +1,49 @@
+// ================================================================ REAL PREVIEWS (Colin, Dec 13: "the 3-D hologram, the little floating image, the colours and the
+// warp-drive portal should read exactly like the real level, so it's obvious: oh, that's that place"). The hub's previews use CAPTURES of the real places
+// (tools/capture_places.mjs: the real game, its own look, its own time of day) in images/places/<id>/: pano.webp (a 360 equirect, 2048 x 1024; u = atan2(d.x,
+// -d.z) / 2pi + .5, v = asin(d.y) / pi + .5) and shot1-3.webp (1024 x 576).
+//   THE PORTAL: placesHoleScene(D, C) -- the gate's hole (05za conHoleRender) renders THIS scene instead of its voxel stand-in: an inverted sphere round the doorway
+//     sampling the place's panorama by the direction from the DOORWAY (not the eye), so walking past it parallaxes like a window; 05za's lens / living rim /
+//     shimmer stay on top. null (= 05za's own) while PORTAL VIEW is VOXEL or the pano is not in yet.
+//   THE CARD: placesCardTex(D) -- a canvas texture slowly crossfading the place's real shots (null until they are in).
+// MEMORY: nothing at hub load. A place's files load only when asked (the gate armed / its pad pressed), ONE file at a time through a queue, each decoded
+// (createImageBitmap) before the next starts; PLACES.mb = what is resident (pano 2048 x 1024 = 8 MB of GPU texture, a shot ~2.4 MB as decoded bitmap).
+// Perf LOOK: PORTAL VIEW: REAL / VOXEL (jax.portalView), and a readout (what is loaded, MB).
+const PLACES = { view: (() => { try { return localStorage.getItem('jax.portalView') === 'VOXEL' ? 'VOXEL' : 'REAL'; } catch (e) { return 'REAL'; } })(),
+  pano: {}, shots: {}, q: [], busy: false, mb: 0, log: [], hole: {}, card: {} };
+function placesUrl(id, f) { return './images/places/' + id + '/' + f + '?v=' + BUILD; }
+function placesQueue(id, f, put) { const k = id + '/' + f; if (PLACES.q.some(e => e.k === k) || PLACES.log.some(e => e.k === k)) return; PLACES.q.push({ k, id, f, put }); placesPump(); }
+function placesPump() { if (PLACES.busy || !PLACES.q.length) return; const J = PLACES.q.shift(); PLACES.busy = true; const t0 = performance.now();
+  fetch(placesUrl(J.id, J.f)).then(r => r.ok ? r.blob() : Promise.reject(r.status)).then(b => createImageBitmap(b)).then(bm => { J.put(bm); const mb = bm.width * bm.height * 4 / 1048576; PLACES.mb += mb;
+    PLACES.log.push({ k: J.k, ms: Math.round(performance.now() - t0), mb: +mb.toFixed(1) }); }).catch(e => { PLACES.log.push({ k: J.k, err: String(e) }); })
+    .finally(() => { PLACES.busy = false; setTimeout(placesPump, 120); }); }   /* paced: one file, decoded, then a beat, then the next */
+// ---- THE PORTAL
+const PLHU = { uPano: { value: null }, uT: { value: 0 } };
+function placesHoleScene(D, C) { if (PLACES.view !== 'REAL' || !D) return null; const id = D.id, P = PLACES.pano[id];
+  if (!P) { PLACES.pano[id] = { tex: null }; placesQueue(id, 'pano.webp', bm => { const t = new THREE.Texture(bm); t.colorSpace = THREE.SRGBColorSpace; t.flipY = true; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; t.needsUpdate = true; PLACES.pano[id].tex = t; }); return null; }
+  if (!P.tex) return null;
+  let S = PLACES.hole.sc; if (!S) { S = PLACES.hole.sc = new THREE.Scene();
+    const m = new THREE.ShaderMaterial({ uniforms: PLHU, side: THREE.BackSide, depthWrite: false, depthTest: false, toneMapped: false, fog: false,
+      vertexShader: 'varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      fragmentShader: `uniform sampler2D uPano; uniform float uT; varying vec3 vD;
+        void main() { vec3 d = normalize(vD); float u = atan(d.x, -d.z) / 6.2831853 + .5, v = asin(clamp(d.y, -1., 1.)) / 3.1415927 + .5;
+          vec4 c = texture2D(uPano, vec2(u, v)); gl_FragColor = vec4(c.rgb, 1.); }` });   /* the sphere is centred on the DOORWAY: the direction from it, not from the eye = window parallax */
+    const g = new THREE.SphereGeometry(30, 48, 24); const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.position.set(0, 1.7, 0); S.add(mesh); PLACES.hole.mesh = mesh; }
+  PLHU.uPano.value = P.tex; PLHU.uT.value = performance.now() / 1000; return S; }
+// ---- THE CARD: the real shots, a slow crossfade (5 s each, 1.2 s fade)
+function placesCardTex(D) { if (PLACES.view !== 'REAL' || !D) return null; const id = D.id; let K = PLACES.card[id];
+  if (!K) { K = PLACES.card[id] = { bms: [], cv: document.createElement('canvas'), tex: null, t0: performance.now(), last: 0 }; K.cv.width = 512; K.cv.height = 288;
+    for (const f of ['shot1.webp', 'shot2.webp', 'shot3.webp']) placesQueue(id, f, bm => { K.bms.push(bm); }); return null; }
+  if (!K.bms.length) return null; if (!K.tex) { K.tex = new THREE.CanvasTexture(K.cv); K.tex.colorSpace = THREE.SRGBColorSpace; }
+  const now = performance.now(); if (now - K.last > 50) { K.last = now; const g = K.cv.getContext('2d'), n = K.bms.length, T = (now - K.t0) / 1000, per = 5, i = Math.floor(T / per) % n, f = T % per, a = Math.max(0, (f - (per - 1.2)) / 1.2);
+    const draw = (bm, al) => { g.globalAlpha = al; const s = Math.max(512 / bm.width, 288 / bm.height), w = bm.width * s, h = bm.height * s, z = 1 + .04 * (f / per); g.drawImage(bm, (512 - w * z) / 2, (288 - h * z) / 2, w * z, h * z); };
+    draw(K.bms[i], 1); if (a > 0 && n > 1) draw(K.bms[(i + 1) % n], a); g.globalAlpha = 1; K.tex.needsUpdate = true; }   /* a slow push-in on each, then the next fades over it */
+  return K.tex; }
+function placesFree(id) { const P = PLACES.pano[id]; if (P && P.tex) { P.tex.dispose(); try { P.tex.image.close && P.tex.image.close(); } catch (e) {} PLACES.mb -= 8; } delete PLACES.pano[id];
+  const K = PLACES.card[id]; if (K) { for (const b of K.bms) { try { b.close(); } catch (e) {} PLACES.mb -= b.width * b.height * 4 / 1048576; } if (K.tex) K.tex.dispose(); delete PLACES.card[id]; }
+  PLACES.log = PLACES.log.filter(e => !e.k.startsWith(id + '/')); PLACES.mb = Math.max(0, PLACES.mb); }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'PORTAL VIEW: ' + (PLACES.view === 'REAL' ? 'REAL (the place\'s own 360 capture)' : 'VOXEL (the voxel simulation)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); PLACES.view = PLACES.view === 'REAL' ? 'VOXEL' : 'REAL'; try { localStorage.setItem('jax.portalView', PLACES.view); } catch (er) {} l(); }); perfRow('LOOK', b);
+  const d = document.createElement('div'); d.style.cssText = 'color:#cff;font:800 10px system-ui,sans-serif;padding:3px 0'; perfRow('LOOK', d);
+  setInterval(() => { if (!d.isConnected) return; d.textContent = 'PLACES loaded: ' + (Object.keys(PLACES.pano).filter(k => PLACES.pano[k].tex).join(' ') || '-') + ' · cards ' + (Object.keys(PLACES.card).join(' ') || '-') + ' · ' + PLACES.mb.toFixed(1) + ' MB · queue ' + PLACES.q.length; }, 1000);
+  if (window.JAX) JAX.places = PLACES; }, 0);

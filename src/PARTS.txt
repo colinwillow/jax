@@ -62,6 +62,7 @@
 08_select
 08b_locker
 08e_chamber
+08f_places
 08c_cine
 08d_score
 09_combat
