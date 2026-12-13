@@ -433,7 +433,7 @@ const nadeTarget = new THREE.Vector3();
 let nadeCd = 0;
 function throwVel(from, to, out) { // a lob that lands on `to`: the flight is longer the further it goes
   const dx = to.x - from.x, dz = to.z - from.z, d = Math.hypot(dx, dz), T = (.45 + d * .055) * (typeof slLoft === 'function' ? slLoft() : 1); /* (12d) the sling's flatter loft: the apex scales by slLoft^2 */
-  return out.set(dx / T, (to.y - from.y + .5 * NADE_G * T * T) / T, dz / T);
+  throwVel.T = T; return out.set(dx / T, (to.y - from.y + .5 * NADE_G * T * T) / T, dz / T);
 }
 const _hand = new THREE.Vector3(), _tv = new THREE.Vector3();
 const NADE_SMOOTH = 7; // how fast the landing ring follows the thumb (lower = more drag)
@@ -478,7 +478,7 @@ function grenadeAim(dt, aimNow) {
     const cTop = Math.max(floorBelow(nadeTarget.x, nadeTarget.z, 40), (() => { let y = nadeTarget.y; for (let j = 0; j < 60; j++) if (cellAt(nadeTarget.x, (j + .5) * CELL, nadeTarget.z)) y = Math.max(y, (j + 1) * CELL); return y; })()); // (build 173) every surface: blocks, street decks, sky pads, static boxes
     nadeY = arc.visible ? damp(nadeY, cTop, 10, dt) : cTop; nadeTarget.y = nadeY; } /* glides onto a ledge, never snaps */
     handPos(_hand); throwVel(_hand, nadeTarget, _tv);
-    drawGuide(_hand, _tv, .45 + Math.hypot(nadeTarget.x - _hand.x, nadeTarget.z - _hand.z) * .055, dt);
+    drawGuide(_hand, _tv, throwVel.T, dt); /* the lob's OWN flight time (slLoft included): the drawn arc ended past the ring (into the cube) whenever the loft was not 1 */
     ribbon.visible = ribShadow.visible = true;
     mark.position.set(nadeTarget.x, nadeTarget.y + .1, nadeTarget.z); if (typeof GF !== 'undefined' && GF.local && GF.kind !== 'flat') { gfW(mark.position, mark.position); mark.quaternion.copy(GF.Qd).multiply(_mkFlat); } else mark.rotation.set(-Math.PI / 2, 0, 0); mark.visible = true; /* (cube) the landing ring on her face */
   } else { ribbon.visible = ribShadow.visible = false; mark.visible = false; }
