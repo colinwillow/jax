@@ -55,6 +55,7 @@
 05zg_gatelights
 05zc_mood
 05zd_backdrops
+05ze_iris
 06_audio_input
 07_player
 07b_wallrun
