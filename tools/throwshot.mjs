@@ -32,6 +32,6 @@ const st = await page.evaluate(() => { const J = window.JAX; return { cock: J.th
 // release: the throw clip from the hold (as slingRelease does: throwT = 0 toward a point down the throw line), the 3-4 view
 await page.evaluate(() => { const J = window.JAX, P = J.player, d = J.thsDir(); J.dt = 1 / 60; J.ths.force = null; P.throwYaw = P.yaw; P.throwT = 0; P.nadePend = new J.THREE.Vector3(P.pos.x + d.x * 10, P.pos.y, P.pos.z + d.z * 10); });
 const strip = [];
-for (const [k, tt] of [['rel0', .1], ['rel1', .25], ['rel2', .45]]) { await page.waitForFunction(tt => window.JAX.player.throwT >= tt, tt, { timeout: 60000, polling: 16 }).catch(() => {}); const f = path.join(out, `th_${tag}_${k}.png`); await page.screenshot({ path: f }); strip.push(f); }
+for (const [k, tt] of [['ft0', .06], ['ft1', .12], ['ft2', .38], ['ft3', .6]]) { await page.waitForFunction(tt => { const F = window.JAX.ths.tpf; return F && F.t >= tt || (F && F.t < 0 && tt > .55); }, tt, { timeout: 60000, polling: 16 }).catch(() => {}); const f = path.join(out, `th_${tag}_${k}.png`); await page.screenshot({ path: f }); strip.push(f); console.log(k, JSON.stringify(await page.evaluate(() => window.JAX.ths.tpf.dbg))); }
 console.log(JSON.stringify({ ch, pose, st, res, strip }));
 await browser.close(); srv.kill();
