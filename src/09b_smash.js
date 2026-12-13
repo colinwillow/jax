@@ -170,7 +170,8 @@ function smashVel(dt, m) {
   if (m.t < m.T) m.v = damp(m.v, m.vt * Math.max(DODGE.floor, 1 - m.t / m.T), 30 * m.k * m.kc, dt); else m.v = Math.max(0, m.v - 55 * m.k * m.kc * dt);
   let v = m.v;
   { const tp = m.tgtG && m.tgtG.alive ? (m.tgtG.c || m.tgtG.pos) : m.tgt; if (tp && Math.hypot(tp.x - P.pos.x, tp.z - P.pos.z) < SMASH.arrive) v = Math.min(v, 1); } // ...never THROUGH the one she is hitting
-  if (typeof MKM !== 'undefined' && MKM.on && m.cv) { const dx = Math.sin(m.h), dz = Math.cos(m.h), along = m.cv.x * dx + m.cv.z * dz, add = Math.max(0, v - Math.max(0, along)); P.vel.x = m.cv.x + dx * add; P.vel.z = m.cv.z + dz * add; } /* (09 MKM) her entry momentum kept, the lunge on top along the strike */
+  if (typeof MKM !== 'undefined' && MKM.on && m.cv && typeof mkmLock === 'function' && mkmLock(P, m, v, m.tgt, SMASH.arrive)) {} /* (09 MKM LOCK) locked: her momentum turned onto the target, stopping on arrival */
+  else if (typeof MKM !== 'undefined' && MKM.on && m.cv) { const dx = Math.sin(m.h), dz = Math.cos(m.h), along = m.cv.x * dx + m.cv.z * dz, add = Math.max(0, v - Math.max(0, along)); P.vel.x = m.cv.x + dx * add; P.vel.z = m.cv.z + dz * add; } /* (09 MKM) her entry momentum kept, the lunge on top along the strike */
   else { P.vel.x = Math.sin(m.h) * v; P.vel.z = Math.cos(m.h) * v; } { const dw = Math.atan2(Math.sin(m.h - P.yaw), Math.cos(m.h - P.yaw)); P.yaw += dw * (1 - Math.exp(-SMAS.face * dt)); } /* a short EASE onto the heading (no snap) */
   if (m.dive && !P.grounded && P.pos.y > m.diveY) P.vel.y = m.dive; /* DIVING onto a target below: down to its chest height */
   else if (!P.grounded && P.vel.y < -1.5) P.vel.y = -1.5; // in the air the strike HANGS her (the boots catch her: 10 HOVER) -- she drops slowly through it
