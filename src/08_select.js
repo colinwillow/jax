@@ -2766,9 +2766,9 @@ function qdBuild() { const R = .95, N = 8, g = new THREE.Group(); g.name = 'qdIr
     vertexShader: 'varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: `uniform float uT; uniform float uA; varying vec2 vU; float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + 1.), f.x), f.y); }
-      void main() { vec2 q = vU - .5; float r = length(q) * 2., a = atan(q.y, q.x); vec3 deep = vec3(.32, .5, .95), hz = vec3(1., .62, .82); vec3 c = mix(vec3(.85, .93, 1.), deep, smoothstep(0., 1., r)); c = mix(c, hz, smoothstep(.75, 1., r) * .5);
-        float cl = n(vec2(a * 3.2, log(r + .05) * 3. - uT * 2.6)) * n(vec2(a * 7., log(r + .05) * 6. - uT * 4.)); c = mix(c, vec3(1.), smoothstep(.25, .6, cl) * .8 * smoothstep(.05, .5, r));
-        float st = smoothstep(.985, 1., sin(a * 40. + h(vec2(floor(a * 6.4), 1.)) * 6.) ) * fract(log(r + .05) * 2. - uT * 3.); c += st * .35; gl_FragColor = vec4(c, uA); }` }));
+      void main() { vec2 q = vU - .5; float r = length(q) * 2., a = atan(q.y, q.x); vec3 deep = vec3(.16, .26, .78), hz = vec3(.95, .45, .75); vec3 c = mix(vec3(.5, .72, 1.), deep, smoothstep(0., .8, r)); c = mix(c, hz, smoothstep(.55, .85, r) * .45); /* far below: open sky, a pink haze toward the lip */
+        float cl = n(vec2(a * 3.2, log(r + .05) * 3. - uT * 2.6)) * n(vec2(a * 7., log(r + .05) * 6. - uT * 4.)); c = mix(c, vec3(1.), smoothstep(.2, .55, cl) * .9 * smoothstep(.02, .4, r));
+        float st = smoothstep(.985, 1., sin(a * 40. + h(vec2(floor(a * 6.4), 1.)) * 6.) ) * fract(log(r + .05) * 2. - uT * 3.); c += st * .35; c *= 1. - smoothstep(.8, 1., r) * .85; /* the lip's shadow: depth */ gl_FragColor = vec4(c, uA); }` }));
   sky.position.y = .004; sky.renderOrder = 2; g.add(sky); QDROP.sky = sky; QDROP.g = g; return g; }
 function qdIris() { const g = QDROP.g || qdBuild(); if (g.parent) g.parent.remove(g); /* measured without itself */ const B = new THREE.Box3().setFromObject(model); QDROP.y0 = model.position.y; QDROP.feet = B.min.y;
   const c = new THREE.Vector3(); model.getWorldPosition(c); let fy = B.min.y; try { const f = selFloorAt(c.x, c.z, c.y + .35); if (isFinite(f) && f > -50 && f < c.y + .3) fy = f; else fy = c.y; } catch (e) {} QDROP.fy = fy; g.position.set(c.x, fy + .004, c.z); /* the plinth's real top (selFloorAt), not her bind-pose box */ QDROP.uC.value.copy(g.position); stage.add(g); g.visible = true; QDROP.sky.material.uniforms.uA.value = 0;
@@ -2782,7 +2782,7 @@ function qdTick(dt) { const Q = QDROP; if (!Q.ph) return; Q.t += dt; const t = Q
     for (const b of Q.blades) { const m = b.children[0], k = 1 - .97 * e; m.scale.set(k, 1, k); m.rotation.y = e * .5; } Q.sky.material.uniforms.uA.value = Math.min(1, u * 3); Q.sky.material.uniforms.uT.value += dt;
     if (Q.cam0) camera.position.copy(Q.cam0);
     if (u >= 1) { Q.ph = 'fall'; Q.t = 0; Q.v = 0; Q.log.push({ ev: 'fall', t: +t.toFixed(2) }); try { tsfx('latch'); sfxSet('whoosh', .5, .5, .7); } catch (e) {} } return; }
-  if (Q.ph === 'fall') { Q.sky.material.uniforms.uT.value += dt * 1.6; Q.v += 16 * dt; model.position.y -= Q.v * dt; /* she drops through (the plinth's top hides what is below the hole's lip) */
+  if (Q.ph === 'fall') { try { if (TGA.gun) TGA.gun.visible = false; } catch (e) {} /* her title gun goes down with her (it rides her hand, not her fall) */ Q.sky.material.uniforms.uT.value += dt * 1.6; Q.v += 16 * dt; model.position.y -= Q.v * dt; /* she drops through (the plinth's top hides what is below the hole's lip) */
     if (Q.cam0) camera.position.set(Q.cam0.x, Q.cam0.y - Math.min(.6, t * t * 1.2), Q.cam0.z);
     if (t > .55) { Q.ph = 'cover'; Q.log.push({ ev: 'cover', t: +t.toFixed(2) }); PLOAD.sky = Q.dest || 'story'; QDROP.landed = false;
       if (Q.cam0) camera.position.copy(Q.cam0); stage.remove(Q.g); model.position.y = Q.y0; document.body.classList.remove('qdrop'); selGo.direct = true; try { selGoNow(); } finally { selGo.direct = false; } } } }
