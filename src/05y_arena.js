@@ -360,7 +360,7 @@ function arnKick(dv, big, at, kind) { if (!ARN.built || ARN.goalT > 0) return; A
 // a melee strike's segment (09 melSweep): the swing's sweep sends it along her push, up a little
 function arnMelee(a, b, m, push) { if (!ARN || !ARN.on || !ARN.built) return null;
   if (m.fin && !m.hitT.has('arenaGround') && player.grounded && b.y < player.pos.y + .5) { m.hitT.set('arenaGround', m.t); abkBreak(_bArP.set(player.pos.x + push.x * 1.3, player.pos.y, player.pos.z + push.z * 1.3), 1.5); }   /* a FINISHER that reaches the floor bursts it */
-  if (ARN.goalT > 0) return null; const p = ARN.pos; if (segDist(p, a, b) > ARN.R + .35) return null;
+  if (ARN.goalT > 0) return null; const p = ARN.pos, wv = player.sk && player.sk.v ? player.sk.v : player.vel, wid = MBALL.mode === 'STRONG' && m.lock ? MBALL.widen + MBALL.spdW * Math.min(1, Math.hypot(wv.x, wv.z) / 25) : 0; if (segDist(p, a, b) > ARN.R + .35 + wid) return null;   /* (1873 STRONG) a locked swing's hit volume grows with her speed: a pass-by swing still connects */
   const k = m.hitT.get('arenaBall'); if (k !== undefined && m.t - k < .25) return null; m.hitT.set('arenaBall', m.t);
   const n = _bArP.copy(p).sub(b).setY(0).normalize().multiplyScalar(.35).add(push).normalize(); const f = (m.fin ? 30 : 23) * (m.air ? 1.1 : 1) * ARN.pow;
   /* (1809, Colin: "when you melee the ball it shoots off where your crosshair would be") BALL HIT DIR: AIM (default) -- along the camera's aim line (the reticle is screen
@@ -819,19 +819,27 @@ arnLater(() => { /* (1646) its own boot hook: the aim registration above runs on
 // styles) takes the ball when no enemy is picked: reach measured to its SURFACE (MAIM's reach + MBALL.reach m), its heading cone widened by the ball's own
 // angular radius, its velocity led like an enemy's. The pick is its centre at an enemy-like distance (to the surface + .5), so the lunge / the 3-D hop or
 // dive ends at the ball and the swing meets it; the hit itself is arnMelee's (the swing's push + toward the ball). Not an enemy: no combo-stick, no kill. Perf: MELEE AT BALL, MELEE BALL REACH.
-var MBALL = { on: true, reach: .6 };
+var MBALL = { on: true, reach: .6, mode: 'STRONG', widen: .35, spdW: .8 };   /* (1873) mode STRONG (default) / WEAK (= 1832) */
 setTimeout(() => { if (window.JAX) { window.JAX.MBALL = MBALL; window.JAX.mballSet = on => { MBALL.on = !!on; }; } }, 0);
-try { const o = JSON.parse(localStorage.getItem('jax.mball') || 'null'); if (o) { if (o.on != null) MBALL.on = !!o.on; if (o.reach >= 0 && o.reach <= 4) MBALL.reach = +o.reach; } } catch (e) {}
+try { const o = JSON.parse(localStorage.getItem('jax.mball') || 'null'); if (o) { if (o.on != null) MBALL.on = !!o.on; if (o.reach >= 0 && o.reach <= 4) MBALL.reach = +o.reach; if (o.mode === 'WEAK' || o.mode === 'STRONG') MBALL.mode = o.mode; } } catch (e) {}
+/* (1873, Colin: "doesn't really do a whole lot" -- flying fast past the ball on skates, swipe, miss) STRONG: the LEAD is RELATIVE -- where the ball will be minus
+   where SHE will be when the swing lands (both velocities x the strike's real hit time tL), so the snap + the lunge aim at the meeting point, not the gap she has
+   already flown past; the reach + the cone pass on either the present or the led picture (a ball she is closing on fast is not dropped); and the hit volume grows
+   along a locked swing (arnMelee: + MBALL.widen + MBALL.spdW x her speed / 25). The lunge (09b) then pulls her the last metres sideways. WEAK = 1832. */
 function arnMelAim(h, tL, R, cone) { if (!MBALL.on || !ARN || !ARN.on || !ARN.built || ARN.goalT > 0 || !ARN.ball || !ARN.ball.visible) return null;
-  const P = player, b = ARN.pos, v = ARN.vel, px = b.x + v.x * tL, py = b.y + clamp(v.y * tL, -2, 2), pz = b.z + v.z * tL, cx = P.pos.x, cy = P.pos.y + 1, cz = P.pos.z;
-  const dx = px - cx, dy = py - cy, dz = pz - cz, dc = Math.hypot(dx, dz), d3 = Math.hypot(dc, dy), surf = d3 - ARN.R; if (surf > R + MBALL.reach || d3 < .05) return null;
-  const a = Math.atan2(dx, dz), off0 = Math.abs(Math.atan2(Math.sin(a - h), Math.cos(a - h))), off = Math.max(0, off0 - Math.asin(Math.min(1, ARN.R / Math.max(dc, ARN.R)))); if (dc > ARN.R && off > cone) return null;
-  const p = new THREE.Vector3(px, py, pz), d = Math.max(.3, dc - ARN.R + .9); /* (1815: +.5 left her limbs ~1.7 m from the centre -- a graze at best, a miss from a skate jump) the centre; its distance as an enemy's of radius .5 standing at the surface: the lunge arrives where the swing meets it */
-  MBALL.last = { surf: +surf.toFixed(2), off: +(off * 57.3).toFixed(0) }; return { p, d, d3: Math.max(0, surf), dy, h: dc < .05 ? h : a, G: null, hero: false, ball: true }; }
-arnLater(() => { if (typeof perfRow !== 'function' || !ARN.on) return; const sv = () => { try { localStorage.setItem('jax.mball', JSON.stringify({ on: MBALL.on, reach: MBALL.reach })); } catch (e) {} };
-  const b = document.createElement('button'), l = () => b.textContent = 'BALL MELEE ASSIST: ' + (MBALL.on ? 'ON (default)' : 'OFF'); l();
-  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); MBALL.on = !MBALL.on; sv(); l(); }); perfRow('PLAYER & MOVES', b);
-  if (typeof perfStep === 'function') perfStep('MELEE BALL REACH (m past the enemy reach, to its surface)', () => MBALL.reach, x => { MBALL.reach = x; sv(); }, .1, 0, 4, x => '+' + (+x).toFixed(1) + ' m');
+  const P = player, st = MBALL.mode === 'STRONG', S = P.sk, pv = st ? (S && S.v ? S.v : P.vel) : null, b = ARN.pos, v = ARN.vel;
+  const px = b.x + v.x * tL, py = b.y + clamp(v.y * tL, -2, 2), pz = b.z + v.z * tL, cx = P.pos.x + (pv ? pv.x * tL : 0), cy = P.pos.y + 1 + (pv ? clamp(pv.y * tL, -2, 2) : 0), cz = P.pos.z + (pv ? pv.z * tL : 0);
+  const dx = px - cx, dy = py - cy, dz = pz - cz, dc = Math.hypot(dx, dz), d3 = Math.hypot(dc, dy), surf = d3 - ARN.R;
+  const nx = b.x - P.pos.x, nz = b.z - P.pos.z, nc = Math.hypot(nx, nz), surfN = st ? Math.hypot(nc, b.y - P.pos.y - 1) - ARN.R : surf;
+  if (Math.min(surf, surfN) > R + MBALL.reach || d3 < .05) return null;
+  const offOf = (ax, az, c) => Math.max(0, Math.abs(Math.atan2(Math.sin(Math.atan2(ax, az) - h), Math.cos(Math.atan2(ax, az) - h))) - Math.asin(Math.min(1, ARN.R / Math.max(c, ARN.R))));
+  const a = Math.atan2(dx, dz), off = st ? Math.min(offOf(dx, dz, dc), offOf(nx, nz, nc)) : offOf(dx, dz, dc); if (dc > ARN.R && off > cone) return null;
+  const p = new THREE.Vector3(px, py, pz), d = Math.max(.3, dc - ARN.R + .9); /* (1815: +.5 left her limbs ~1.7 m from the centre) the centre; its distance as an enemy's of radius .5 standing at the surface: the lunge arrives where the swing meets it */
+  MBALL.last = { surf: +surf.toFixed(2), off: +(off * 57.3).toFixed(0), lead: !!pv }; return { p, d, d3: Math.max(0, surf), dy, h: dc < .05 ? h : a, G: null, hero: false, ball: true }; }
+arnLater(() => { if (typeof perfRow !== 'function' || !ARN.on) return; const sv = () => { try { localStorage.setItem('jax.mball', JSON.stringify({ on: MBALL.on, reach: MBALL.reach, mode: MBALL.mode })); } catch (e) {} };
+  const b = document.createElement('button'), l = () => b.textContent = 'BALL MELEE ASSIST: ' + (!MBALL.on ? 'OFF' : MBALL.mode === 'STRONG' ? 'STRONG (default: leads both velocities, a wider hit at speed)' : 'WEAK (1832: the ball\'s own lead only)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (!MBALL.on) { MBALL.on = true; MBALL.mode = 'STRONG'; } else if (MBALL.mode === 'STRONG') MBALL.mode = 'WEAK'; else MBALL.on = false; sv(); l(); }); perfRow('PLAYER & MOVES', b);
+  if (typeof perfStep === 'function') perfStep('BALL MELEE SNAP DISTANCE (m past the enemy reach, to its surface)', () => MBALL.reach, x => { MBALL.reach = x; sv(); }, .1, 0, 4, x => '+' + (+x).toFixed(1) + ' m');
   if (window.JAX) window.JAX.MBALL = MBALL; }, 0);
 arnLater(() => { if (typeof perfRow !== 'function' || !ARN.on) return; const b = document.createElement('button');
   BSHOT.lbl = () => b.textContent = 'BALL SHOT PUSH: ' + ({ NUDGE: 'NUDGE (bullets tap it, explosives shove it)', STRONG: 'STRONG (bullets shove it too)', OFF: 'OFF (shots never move it)' })[BSHOT.mode] + (BSHOT.last ? ' | last ' + BSHOT.kind + ' ' + BSHOT.last.toFixed(1) + ' m/s' : ''); BSHOT.lbl();
