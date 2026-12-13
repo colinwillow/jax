@@ -10,7 +10,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.glb': 'model/gltf-binary', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.css': 'text/css', '.ktx2': 'application/octet-stream' };
 const PLACES = {
-  story: { url: 'index.html?go=1', shots: [[0, 7, 15, 0, 2, -12], [16, 12, 4, -2, 1, -14], [-5, 1.4, 5, 5, 6, -22]] },
+  story: { url: 'index.html?go=1', shots: [[0, 7, 15, 0, 2, -12], [16, 12, 4, -2, 1, -14], [-14, 9, 10, 6, 4, -24]] },
   arena: { url: 'index.html?sb=arena&go=1', shots: [[0, 9, 18, 0, 0, -6], [18, 7, -2, 0, 1, -6], [-10, 3, 8, 4, 2, -10]] },
   cube: { url: 'index.html?zone=cube&go=1', shots: [[0, 6, 12, 0, 2, -8], [12, 10, 2, 0, 1, -6], [-6, 2, 6, 4, 4, -14]] } };
 const want = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(PLACES);
@@ -31,14 +31,16 @@ for (const id of want) { const P = PLACES[id]; if (!P) { console.log('unknown pl
     const cv = document.querySelector('canvas.maincv') || document.querySelector('canvas'); for (const e of document.querySelectorAll('body *')) if (e !== cv && !e.contains(cv)) e.style.setProperty('visibility', 'hidden', 'important');
     C.base = [pl.pos.x, pl.pos.y, pl.pos.z]; return { base: C.base, canvas: !!cv }; });
   console.log(id, 'spawn', info.base.map(v => v.toFixed(1)).join(','));
+  const hideUi = () => p.evaluate(() => { const cv = document.querySelector('canvas.maincv') || document.querySelector('canvas'); if (!document.getElementById('capcss')) { const st = document.createElement('style'); st.id = 'capcss'; st.textContent = '#minimap, #mapframe, #mappill, #fpschip, #treschip { display: none !important; }'; document.head.appendChild(st); }
+    for (const e of document.querySelectorAll('body *')) if (e !== cv && !e.contains(cv)) e.style.setProperty('visibility', 'hidden', 'important'); });
   const pose = (px, py, pz, fx, fy, fz, ux, uy, uz, fov, aspect) => p.evaluate(a => { const C = window.__CAP, T = C.T; const f = new T.Vector3(a[3], a[4], a[5]).normalize(), u = new T.Vector3(a[6], a[7], a[8]), r = new T.Vector3().crossVectors(f, u).normalize(); u.crossVectors(r, f).normalize();
     const m = new T.Matrix4().makeBasis(r, u, f.clone().negate()); C.q.setFromRotationMatrix(m); C.pos.set(a[0], a[1], a[2]); C.fov = a[9]; C.aspect = a[10]; C.on = true; }, [px, py, pz, fx, fy, fz, ux, uy, uz, fov, aspect]);
   const [bx, by, bz] = info.base, ey = by + 1.7;
   const faces = [['px', 1, 0, 0, 0, 1, 0], ['nx', -1, 0, 0, 0, 1, 0], ['py', 0, 1, 0, 0, 0, 1], ['ny', 0, -1, 0, 0, 0, -1], ['pz', 0, 0, 1, 0, 1, 0], ['nz', 0, 0, -1, 0, 1, 0]];
-  for (const [n, fx, fy, fz, ux, uy, uz] of faces) { await pose(bx, ey, bz, fx, fy, fz, ux, uy, uz, 120, 1); await p.waitForTimeout(2500); await p.screenshot({ path: path.join(tmp, id + '_' + n + '.png') }); }
+  for (const [n, fx, fy, fz, ux, uy, uz] of faces) { await pose(bx, ey, bz, fx, fy, fz, ux, uy, uz, 120, 1); await p.waitForTimeout(2500); await hideUi(); await p.screenshot({ path: path.join(tmp, id + '_' + n + '.png') }); }
   execFileSync('python3', [path.join(root, 'tools/places_stitch.py'), tmp, id, path.join(out, 'pano.webp')], { stdio: 'inherit' });
   await p.setViewportSize({ width: 1024, height: 576 }); await p.waitForTimeout(1500);
-  for (let i = 0; i < P.shots.length; i++) { const [ox, oy, oz, lx, ly, lz] = P.shots[i]; await pose(bx + ox, by + oy, bz + oz, lx - ox, ly - oy, lz - oz, 0, 1, 0, 50, 1024 / 576); await p.waitForTimeout(3000);
+  for (let i = 0; i < P.shots.length; i++) { const [ox, oy, oz, lx, ly, lz] = P.shots[i]; await pose(bx + ox, by + oy, bz + oz, lx - ox, ly - oy, lz - oz, 0, 1, 0, 50, 1024 / 576); await p.waitForTimeout(3000); await hideUi();
     const f = path.join(tmp, id + '_shot' + (i + 1) + '.png'); await p.screenshot({ path: f }); execFileSync('python3', ['-c', `from PIL import Image; Image.open('${f}').convert('RGB').save('${path.join(out, 'shot' + (i + 1) + '.webp')}', 'WEBP', quality=84, method=6)`]); }
   await ctx.close(); console.log(id, 'done', Math.round((Date.now() - t0) / 1000), 's'); }
 await b.close();
