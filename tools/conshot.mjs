@@ -32,6 +32,8 @@ for (const v of views) {
       const ca = A + (m[2] === 'pyl' ? .5 : 0), cr = m[2] === 'pyl' ? 14 : 4; C.camOv = [Math.sin(ca) * cr, h, Math.cos(ca) * cr, Math.sin(A) * far, m[1] === 'j' ? 15 : 9, Math.cos(A) * far, 72]; } }
     { const m = /^ih(shut|half|open|open2|top|topopen)$/.exec(v); if (m && J.irisHatch) { const I = J.irisHatch; I.dbg = { shut: { e: 0, up: 0, k: .35 }, half: { e: .5, up: 0, k: 1 }, open: { e: 1, up: 1, k: 1, say: 1 }, open2: { e: 1, up: 1, k: 1, say: 1 }, top: { e: 0, up: 0, k: .35 }, topopen: { e: 1, up: 0, k: 1 } }[m[1]]; I.cam(m[1].startsWith('top') ? 'top' : 'eye'); } }
     { const m = /^ih(walk|walk2|away|away2)$/.exec(v); if (m && J.irisHatch) { const I = J.irisHatch, h = I.list[0]; I.dbg = null; C.camOv = null; if (m[1] === 'walk' || m[1] === 'away') { const d = m[1] === 'walk' ? 2.4 : 9, a = Math.atan2(C.c.x - h.p.x, C.c.z - h.p.z); J.construct.tp(h.p.x - C.c.x + Math.sin(a) * d, 0, h.p.z - C.c.z + Math.cos(a) * d, a + Math.PI); } } }
+    if (/^gs(yard|stage|arm|idle|day)$/.test(v)) { const k = v.slice(2); if (k === 'arm') { const p = J.construct.pads(); if (p && p[0]) J.construct.arm(p[0].id); } if (k === 'idle' || k === 'yard') J.construct.CON.arm = null;
+      C.camOv = k === 'stage' ? [0, 2.6, 19.5, 0, 15, -30, 60] : k === 'arm' || k === 'idle' ? [0, 3.2, -14, 0, 17.5, -29, 58] : [3, 1.8, 2, 0, 15, -30, 62]; }
     if (v === 'mural') J.construct.muralCam(0, 12); if (v === 'mural2') J.construct.muralCam(3, 15);
     if (v === 'wide' || v === 'far') { C.camOv = [26, 13, 24, 0, 3, -6, 70]; }
     if (v === 'sigil') { C.camOv = [15, 1.6, 4, 0, 1.4, 0, 55]; } if (v === 'sigil2') { C.camOv = [6, 2.4, 13, 0, 1.2, 0, 60]; } if (v === 'eye' || v === 'side' || v === 'cube') C.camOv = null;
