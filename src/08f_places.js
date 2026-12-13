@@ -41,13 +41,13 @@ function placesHoleScene(D, C) { if (PLACES.view === 'MIRROR') return !D && PLAC
 // concentric rings with running dots; CUBE ARENA: nested squares turning slice by slice (a tunnel of cubes); no destination: a teal dot starfield -- fading and
 // tinting with depth. True parallax (her eye moves = every slice shifts by its depth). The GATE CHARGE (05za CON.gateGo.lock) draws the depth in and brightens
 // it; fully lit (open) it pulses; walking in (CON.st dissolve) the slices RUSH toward her. Colours: the place's sampled palette (05za CONDP).
-const PLMU = { uT: { value: 0 }, uGY: { value: 7.3 }, uR: { value: 5.4 }, uSt: { value: 0 }, uCh: { value: 0 }, uOp: { value: 0 }, uRu: { value: 0 }, uWk: { value: 0 }, uIrA: { value: 1 }, uIrB: { value: 1 }, uFl: { value: 0 }, uSeam: { value: new THREE.Color(0x2fd8e8) },
+const PLMU = { uPh: { value: 0 }, uT: { value: 0 }, uGY: { value: 7.3 }, uR: { value: 5.4 }, uSt: { value: 0 }, uCh: { value: 0 }, uOp: { value: 0 }, uRu: { value: 0 }, uWk: { value: 0 }, uIrA: { value: 1 }, uIrB: { value: 1 }, uFl: { value: 0 }, uSeam: { value: new THREE.Color(0x2fd8e8) },
   uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uC: { value: new THREE.Color() }, uBg: { value: new THREE.Color() } };
 const PLM_STYLE = { story: 0, arena: 1, cube: 2 };
 function placesMirrorScene(D) { let S = PLACES.mirror; if (!S) { S = PLACES.mirror = new THREE.Scene();
     const m = new THREE.ShaderMaterial({ uniforms: PLMU, side: THREE.BackSide, depthWrite: false, depthTest: false, toneMapped: false, fog: false,
       vertexShader: 'varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-      fragmentShader: `uniform float uT, uGY, uR, uSt, uCh, uOp, uRu, uWk, uIrA, uIrB, uFl; uniform vec3 uA, uB, uC, uBg, uSeam; varying vec3 vW;
+      fragmentShader: `uniform float uT, uPh, uGY, uR, uSt, uCh, uOp, uRu, uWk, uIrA, uIrB, uFl; uniform vec3 uA, uB, uC, uBg, uSeam; varying vec3 vW;
         float sdOct(vec2 p, float r) { const vec3 k = vec3(-.9238795325, .3826834323, .4142135623); p = abs(p); p -= 2. * min(dot(k.xy, p), 0.) * k.xy; p -= 2. * min(dot(vec2(-k.x, k.y), p), 0.) * vec2(-k.x, k.y); p -= vec2(clamp(p.x, -k.z * r, k.z * r), r); return length(p) * sign(p.y); }
         float sdBox(vec2 p, vec2 b) { vec2 d = abs(p) - b; return length(max(d, 0.)) + min(max(d.x, d.y), 0.); }
         float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -58,30 +58,38 @@ function placesMirrorScene(D) { let S = PLACES.mirror; if (!S) { S = PLACES.mirr
           for (int i = 0; i < 10; i++) { if (float(i) >= N) break; float th = rot + (float(i) + .5) * sec; vec2 n = vec2(cos(th), sin(th)), t = vec2(-n.y, n.x);
             float e = abs(dot(q, n) - A * c), along = dot(q, t); seam = max(seam, smoothstep(.07, 0., e) * step(A * sin(3.1415927 / N), along)); } }
         void main() { vec3 ro = cameraPosition, rd = normalize(vW - cameraPosition); vec3 col = uBg * .12; float SP = 2.2, N = 18.;
-          float reach = mix(2.5, N, smoothstep(0., 1., uCh)), lit = .55 + .75 * uCh + .3 * uOp * (.5 + .5 * sin(uT * 4.2)), shift = fract(uT * .18) * SP * (.25 + uOp * .5) + uRu * uRu * SP * 7. + uWk * SP * 3.2; float aAcc = 0.; /* uWk: the HALL-OF-MIRRORS walk-in -- the depth streams past her as she nears + steps into the plane */
-          if (rd.z < -1e-4) { for (int i = 0; i < 18; i++) { float k = float(i); float z = -(k + 1.) * SP + shift; if (z > -.05) continue; float t = (z - ro.z) / rd.z; if (t <= 0.) continue;
+          float reach = mix(2.5, N, smoothstep(0., 1., uCh)), lit = .55 + .75 * uCh + .3 * uOp * (.5 + .5 * sin(uT * 4.2)), shift = fract(uPh) * SP + uRu * uRu * SP * 7. + uWk * SP * 3.2, base = floor(uPh); float aAcc = 0.;   /* (LOOP) uPh = the scroll phase in slices, integrated in JS + wrapped on 90 (the common period of every per-slice pattern): seamless */ /* uWk: the HALL-OF-MIRRORS walk-in -- the depth streams past her as she nears + steps into the plane */
+          if (rd.z < -1e-4) { for (int i = 0; i < 18; i++) { float k0 = float(i); float z = -(k0 + 1.) * SP + shift; if (z > -.05) continue; float t = (z - ro.z) / rd.z; if (t <= 0.) continue;
+            float k = mod(k0 + base, 90.), kd = -z / SP - 1.;   /* k = the slice's own identity (travels with it), kd = its real depth in slices */
             vec3 p = ro + rd * t; vec2 q = vec2(p.x, p.y - uGY); float d, line, w = .07 + t * .004;
             if (uSt > 3.5) { /* IDLE: the gate's OWN ring repeated into the depth (front-to-back: a nearer ring hides the farther ones) -- its segmented stone rim, the pink / cyan
                  light slots, the bolts, each copy turned a touch + tinted deeper; a faint mirror sheen across each one */
-              float r = length(q), a = atan(q.y, q.x) + k * .045 * (mod(k, 2.) * 2. - 1.) + uT * .015, R0 = uR * .95, R1 = uR * 1.13, s = a / 6.2831853 * 36., fs = fract(s), mid = (R0 + R1) * .5, aw = 0.;
-              vec3 c = vec3(0.); float ink = 1. - k / 22.;
+              float r = length(q), a = atan(q.y, q.x) + k * .045 * (mod(k, 2.) * 2. - 1.) + uT * .02, R0 = uR * .95, R1 = uR * 1.13, s = a / 6.2831853 * 36., fs = fract(s), mid = (R0 + R1) * .5, aw = 0.;
+              vec3 c = vec3(0.); float ink = (1. - kd / 22.) * smoothstep(17., 15., kd);
               if (r > R0 && r < R1) { float seam = smoothstep(.06, 0., min(fs, 1. - fs)); vec3 metal = uBg * (1.25 - .45 * seam) * (.85 + .3 * h21(vec2(floor(s), k)));
                 float slot = step(abs(r - mid), (R1 - R0) * .17) * step(.3, fs) * step(fs, .7); vec3 lc = mod(floor(s), 2.) < .5 ? uB : uA; float bolt = smoothstep(.07, .03, length(vec2((fs - .1) * 6.2831853 / 36. * r, r - (R1 - .14))));
                 c = metal + lc * slot * 1.8 + vec3(.6) * bolt * .5; aw = .96; }
               else if (r <= R0) { c = mix(uA, uB, .5) * .22; aw = .035 + .03 * smoothstep(R0 - .35, R0, r); }   /* the mirror sheen */
               else { c = uBg * .55; aw = .1; }   /* the mirrored walls between the copies */
               float ed = min(abs(r - R0), abs(r - R1)); c += (r < mid ? uA : uB) * smoothstep(.05, 0., ed) * 1.2;   /* its lit edges */
-              c *= ink * mix(vec3(1.), mix(uA, uB, mod(k, 2.)) * 1.3, .22 * min(1., k / 5.)) * lit; col += (1. - aAcc) * c * aw; aAcc += (1. - aAcc) * aw; if (aAcc > .97) break; continue; }
+              c *= ink * mix(vec3(1.), mix(uA, uB, mod(k, 2.)) * 1.3, .22 * min(1., kd / 5.)) * lit; col += (1. - aAcc) * c * aw; aAcc += (1. - aAcc) * aw; if (aAcc > .97) break; continue; }
             if (uSt < .5) { d = abs(sdOct(q, uR)); line = smoothstep(w, 0., d) + .5 * smoothstep(w, 0., abs(sdOct(q, uR * .9))); }   /* octagon frames, a double line */
             else if (uSt < 1.5) { float r = length(q); d = abs(r - uR); float a = atan(q.y, q.x); line = smoothstep(w, 0., d) + smoothstep(.5, 1., sin(a * 24. + uT * 3. + k)) * smoothstep(w * 2.5, 0., d) * .9; }   /* rings + running dots */
-            else if (uSt < 2.5) { float an = k * .14 + uT * .05; vec2 qq = mat2(cos(an), -sin(an), sin(an), cos(an)) * q; d = abs(sdBox(qq, vec2(uR * .78))); line = smoothstep(w, 0., d); }   /* nested squares, turning */
+            else if (uSt < 2.5) { float an = k * .1396263 + uT * .05;   /* 2pi / 45 a slice */ vec2 qq = mat2(cos(an), -sin(an), sin(an), cos(an)) * q; d = abs(sdBox(qq, vec2(uR * .78))); line = smoothstep(w, 0., d); }   /* nested squares, turning */
             else { vec2 g = q / 1.1 + k * 7.31; vec2 f = fract(g) - .5; float hh = h21(floor(g)); d = length(f) * 1.1; line = smoothstep(.09, 0., d) * step(.55, hh) * step(length(q), uR * 1.3); }   /* the starfield */
-            float glow = exp(-d * (3.2 - uCh)) * .22, fade = exp(-k * .13) * smoothstep(reach, reach - 1.5, k);
-            vec3 tint = mod(k, 3.) > 1.5 ? uC : mix(uA, uB, k / N);
+            float glow = exp(-d * (3.2 - uCh)) * .22, fade = exp(-kd * .13) * smoothstep(reach, reach - 1.5, kd) * smoothstep(17., 15., kd);   /* by real depth; the far end fades to 0 (no pop as a slice is born) */
+            vec3 tint = mod(k, 3.) > 1.5 ? uC : mix(uA, uB, kd / N);
             col += tint * (line + glow) * fade * lit; } }
+          if (rd.z < -1e-4) { /* the STREAMS on the tunnel's inner wall: lit lanes carrying light out of the depth toward her (phase from uPh: seamless) */
+            vec2 o2 = ro.xy - vec2(0., uGY), d2 = rd.xy; float Rw = uR / .84, A2 = dot(d2, d2), B2 = 2. * dot(o2, d2), C2 = dot(o2, o2) - Rw * Rw, disc = B2 * B2 - 4. * A2 * C2;
+            if (disc > 0. && A2 > 1e-6) { float tw = (-B2 + sqrt(disc)) / (2. * A2); vec3 pw = ro + rd * tw; float zw = pw.z;
+              if (tw > 0. && zw < -.2 && zw > -SP * 15.) { float th = atan(pw.y - uGY, pw.x) / 6.2831853 * 48., li = floor(th), lane = abs(fract(th) - .5);
+                float f = fract(zw / (SP * 3.) - uPh * 4. / 3. + h21(vec2(li, 3.))), pulse = smoothstep(0., .06, f) * smoothstep(.3, .06, f);
+                float wl = smoothstep(.16, 0., lane) * (.15 + pulse) * exp(zw / (SP * 7.)) * smoothstep(-.2, -1.5, zw);
+                col += mix(uA, uB, h21(vec2(li, 9.))) * wl * (.35 + .9 * uCh + 1.4 * uFl) * (uSt > 3.5 ? .5 : 1.); } } }
           col *= 1. + 2.2 * uFl; col += mix(uA, vec3(1.), .5) * uFl * .35;   /* the SURGE as it opens */
           if ((uIrA < .999 || uIrB < .999) && rd.z < -1e-4) { float t0 = -ro.z / rd.z; vec2 q0 = (ro + rd * t0).xy - vec2(0., uGY); float R = uR * 1.18;
-            float dA, sA, hA, dB, sB, hB; ring(q0, 7., max(uIrA, .055) * R, uT * .02 + uIrA * 1.25, dA, sA, hA); ring(q0, 10., max(uIrB, .04) * R, -uT * .015 - uIrB * .95, dB, sB, hB);   /* never quite a point: the seams pinwheel, a small centre glint */
+            float dA, sA, hA, dB, sB, hB; ring(q0, 7., max(uIrA, .055) * R, uT * .02 + uIrA * 1.25, dA, sA, hA); ring(q0, 10., max(uIrB, .04) * R, -uT * .01 - uIrB * .95, dB, sB, hB);   /* never quite a point: the seams pinwheel, a small centre glint */
             float rr0 = length(q0) / R; vec3 metal = vec3(.018, .016, .024) * (1. + .6 * smoothstep(.95, .7, rr0)) + vec3(.03, .02, .02) * smoothstep(.15, 0., abs(fract(rr0 * 6.) - .5) - .38);   /* dark heavy plate, ribbed */ float lit = .45 + .55 * uCh;
             if (dA > 0.) { vec3 b = metal * (1.1 + 1.6 * hA) + uSeam * sA * 1.6 * lit + col * sA * .5; b += uSeam * smoothstep(.12, 0., dA) * (1.5 + 2. * (1. - uIrA) * uIrA * 4.); col = b; }   /* the FRONT ring: 7 heavy blades */
             else if (dB > 0.) { vec3 b = metal * (.7 + 1.2 * hB) + uSeam * sB * 1.3 * lit + col * sB * .45; b += uSeam * smoothstep(.12, 0., dB) * (1.3 + 2. * (1. - uIrB) * uIrB * 4.); col = b; }   /* the BACK ring: 10, counter-turning */
@@ -101,7 +109,9 @@ function placesMirrorScene(D) { let S = PLACES.mirror; if (!S) { S = PLACES.mirr
   { let wk = 0; try { const lz = player.pos.z - CON.gateF.z, lx = player.pos.x - CON.gateF.x; if (Math.abs(lx) < PLMU.uR.value * 1.3) wk = Math.max(0, Math.min(1.5, (5 - lz) / 5)); } catch (e) {} PLMU.uWk.value += (wk - PLMU.uWk.value) * .2; }   /* her distance to the plane */
   if (!D && st === 4) { PLMU.uCh.value = .55 + .1 * Math.sin(performance.now() / 1700); PLMU.uOp.value = 0; }   /* idle: calm, structured, dimmer than armed */
   placesIrisTick(D, G); 
-  PLMU.uT.value = performance.now() / 1000; return S; }
+  { const now = performance.now() / 1000, dt = Math.min(.1, PLACES.phT ? now - PLACES.phT : .016); PLACES.phT = now; const spd = .18 * (.25 + PLMU.uOp.value * .5); PLACES.phV = (PLACES.phV ?? spd) + (spd - (PLACES.phV ?? spd)) * Math.min(1, dt * 2);   /* the SPEED blends, never the phase */
+    PLMU.uPh.value = (PLMU.uPh.value + dt * PLACES.phV) % 90; PLMU.uT.value = now % 628.3185307; }   /* time wrapped on 200 pi: every sin / turn in the shader divides it exactly */
+  return S; }
 /* THE PORTAL IRIS + the LOUD LIGHT-UP (Colin: "it really needs to emanate, very very LOUD ... visually bright, pulsing ... very obvious when you step on the thing
    that the thing lights up"; "the portal could have an IRIS"). PORTAL IDLE: IRIS (default): with nothing armed a heavy two-ring blade shutter covers the hole (the
    idle mirror glints through its lit seams). Arming (05za CON.gateGo.lock, 0 -> 1 in 1.4 s): the FRONT ring spirals to half open (clunk), then both rings spiral
@@ -119,25 +129,37 @@ function placesIrisTick(D, G) { const I = PLACES.ir, now = performance.now() / 1
   placesGlowTick(D, G, now); }
 const _plSeam = new THREE.Color();
 function placesWave(now) { const I = PLACES.ir; I.waves[I.wi % 3] = now; I.wi++; }
-/* the floor spill + the waves: two additive planes of mine at the gate (one shader): the FLOOR in front (a pool of the place's light + waves rolling out over it) and a
-   vertical HALO round the ring (the waves running out across the wall). Visible only while a pad is armed (or a wave is still out). */
-const PLGU = { uT: { value: 0 }, uCol: { value: new THREE.Color() }, uK: { value: 0 }, uW: { value: new THREE.Vector3(-9, -9, -9) }, uR: { value: 5.4 } };
+/* THE EMANATION (Colin on 1917: "light energy streaming out of the portal's DEPTH and around the inside of the ring, shimmering out along Z toward you, and out past
+   the outer rim -- like the portal is pulling you in: come here"). No planes, no quads, no glow balls: ONE additive LineSegments mesh of curves at the gate -- LIP CURLS
+   rising from 3 m inside the tunnel wall, running out along it, curling over the lip and spilling outward + toward her; RIM RAYS fanning off the outer rim out in Z
+   and radially (varied lengths / tilts) -- each lit by light pulses that travel OUTWARD along it on a phase wrapped at exactly 1 (seamless forever), with a fine
+   shimmer. (The streams along the tunnel's inner wall, deep inside the hole, are in the mirror shader.) Subtle at idle, LOUD when a pad is armed: it follows the
+   gate's charge + 05za's GATE FLOOD (CON.gateGK) + the surge. */
+const PLGU = { uPh: { value: 0 }, uPh2: { value: 0 }, uCol: { value: new THREE.Color() }, uCol2: { value: new THREE.Color() }, uK: { value: 0 } };
 function placesGlowTick(D, G, now) { if (typeof CON === 'undefined' || !CON.gateC || !CON.gateF) return; let M = PLACES.glow;
-  if (!M) { const mk = (mode, w, h) => { const m = new THREE.ShaderMaterial({ uniforms: Object.assign({ uMode: { value: mode } }, PLGU), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide,
-        vertexShader: 'varying vec2 vP; void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-        fragmentShader: `uniform float uT, uK, uR, uMode; uniform vec3 uCol, uW; varying vec2 vP;
-          float wv(float age, float d) { if (age < 0. || age > 2.2) return 0.; float rad = age * 14.; return exp(-pow((d - rad) * .7, 2.)) * (1. - age / 2.2); }
-          void main() { float d, base = 0.;
-            if (uMode < .5) { d = length(vec2(vP.x, vP.y * 1.25)); base = exp(-d * d / 30.) * uK; }   /* the floor pool in front of the gate */
-            else { float L = length(vP); d = max(0., L - uR * 1.32); base = exp(-d * 1.4) * uK * .3 * smoothstep(uR * 1.25, uR * 1.4, L); }   /* the halo just OUTSIDE the ring (never over the hole) */
-            float w = (wv(uT - uW.x, d) + wv(uT - uW.y, d) + wv(uT - uW.z, d)) * (uMode > .5 ? smoothstep(uR * 1.25, uR * 1.4, length(vP)) : 1.);
-            gl_FragColor = vec4(uCol * min(3.2, base * .75 + w * 1.25), 1.); }` }); const g = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); g.frustumCulled = false; g.renderOrder = 7; scene.add(g); return g; };
-    M = PLACES.glow = { floor: mk(0, 46, 46), halo: mk(1, 48, 48) }; M.floor.rotation.x = -Math.PI / 2; }
-  const gc = CON.gateC, gf = CON.gateF, Rw = (typeof CONGATE !== 'undefined' ? CONGATE.ri : 6.4) * (CON.s || 1);
-  M.floor.position.set(gf.x, (CON.floorY || 0) + .06, gf.z + 14); M.halo.position.set(gc.x, gc.y, gc.z + .35);
-  const I = PLACES.ir, k = D && G ? (.35 + .65 * G.lock) * (1 + .3 * (G.open > .9 ? Math.sin(now * 6.2832) * .5 + .5 : 0)) + I.fl * 1.2 : 0;
-  PLGU.uK.value += (k - PLGU.uK.value) * .25; PLGU.uT.value = now; PLGU.uW.value.set(I.waves[0], I.waves[1], I.waves[2]); PLGU.uR.value = Rw; if (D) PLGU.uCol.value.copy(PLMU.uA.value);
-  const vis = PLGU.uK.value > .01 || I.waves.some(w => now - w < 2.3); M.floor.visible = M.halo.visible = vis; }
+  if (!M) { const ri = (typeof CONGATE !== 'undefined' ? CONGATE.ri : 6.4) * (CON.s || 1), ro = (typeof CONGATE !== 'undefined' ? CONGATE.ro : 8.4) * (CON.s || 1), P = [], U = [], SD = [], rng = conRng ? conRng(1917) : Math.random;
+    const seg = (pts, sd) => { let L = 0; const ls = [0]; for (let i = 1; i < pts.length; i++) { L += pts[i].distanceTo(pts[i - 1]); ls.push(L); } for (let i = 1; i < pts.length; i++) { for (const q of [i - 1, i]) { P.push(pts[q].x, pts[q].y, pts[q].z); U.push(ls[q] / L); SD.push(sd); } } };
+    const N1 = 64; for (let n = 0; n < N1; n++) { const a = (n + rng() * .6) / N1 * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a), out = 1 + rng() * .35, pts = [];
+      for (let k = 0; k <= 10; k++) { const u = k / 10, z = u < .55 ? -3.2 + u / .55 * 3.3 : .1 + (u - .55) / .45 * (.8 + rng() * .15) * out, r = u < .55 ? ri * (.96 + .02 * u) : ri + (ro * out - ri) * Math.pow((u - .55) / .45, 1.3) * 1.15; pts.push(new THREE.Vector3(c * r, sn * r, z)); }
+      seg(pts, rng()); }   /* LIP CURLS: up the inner wall, over the lip, out + toward her */
+    const N2 = 90; for (let n = 0; n < N2; n++) { const a = (n + rng()) / N2 * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a), len = 1.4 + rng() * rng() * 6.5, tz = .4 + rng() * 1.6, r0 = ro * (1.0 + rng() * .05), pts = [];
+      for (let k = 0; k <= 4; k++) { const u = k / 4; pts.push(new THREE.Vector3(c * (r0 + len * u), sn * (r0 + len * u), .15 + tz * len * .45 * u)); } seg(pts, rng()); }   /* RIM RAYS: off the outer rim, out in Z + radially */
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aU', new THREE.Float32BufferAttribute(U, 1)); g.setAttribute('aS', new THREE.Float32BufferAttribute(SD, 1));
+    const m = new THREE.ShaderMaterial({ uniforms: PLGU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
+      vertexShader: 'attribute float aU, aS; varying float vU, vS; void main() { vU = aU; vS = aS; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      fragmentShader: `uniform float uPh, uPh2, uK; uniform vec3 uCol, uCol2; varying float vU, vS;
+        void main() { float f = fract(vU * 1.6 - uPh + vS), f2 = fract(vU * .9 - uPh2 + vS * 3.1);   /* pulses running OUTWARD along each curve (phase wrapped at 1) */
+          float pulse = smoothstep(0., .1, f) * smoothstep(.42, .1, f), sh = .65 + .35 * sin(6.2831853 * (f2 * 3. + vS * 7.));   /* a shimmer */
+          float a = (.18 + 1.6 * pulse) * sh * smoothstep(0., .12, vU) * smoothstep(1., .55, vU) * uK;   /* faint along its length, bright in the pulse, tips fading */
+          gl_FragColor = vec4(mix(uCol, uCol2, vS) * min(3.2, a), 1.); }` });
+    const L = new THREE.LineSegments(g, m); L.frustumCulled = false; L.renderOrder = 7; scene.add(L); M = PLACES.glow = { L }; PLACES.glowInfo = { curves: N1 + N2, segs: P.length / 6 }; }
+  const gc = CON.gateC; M.L.position.set(gc.x, gc.y, gc.z + .2);
+  const I = PLACES.ir, gk = CON.gateGK ? CON.gateGK.value : 6, flood = D && G ? Math.max(.4, Math.min(1.6, (gk - 1.6) / 4.4)) : 0;   /* 05za's GATE FLOOD rides on CON.gateGK (6 +- 1.1 while armed, 8.4 at the flare) */
+  const k = D && G ? (.45 + .75 * G.lock) * flood + I.fl * 1.4 : .22;   /* idle: subtle */
+  PLGU.uK.value += (k - PLGU.uK.value) * .2;
+  const dt = Math.min(.1, PLACES.glT ? now - PLACES.glT : .016); PLACES.glT = now; const sp = .35 + (D ? .55 * (G ? G.lock : 0) : 0) + I.fl * .8; PLACES.glV = (PLACES.glV ?? sp) + (sp - (PLACES.glV ?? sp)) * Math.min(1, dt * 3);
+  PLGU.uPh.value = (PLGU.uPh.value + dt * PLACES.glV) % 1; PLGU.uPh2.value = (PLGU.uPh2.value + dt * .37) % 1;   /* speeds blend, phases wrap at exactly 1 */
+  if (D) PLGU.uCol.value.copy(PLMU.uA.value), PLGU.uCol2.value.copy(PLMU.uB.value); else { PLGU.uCol.value.setHex(0x2fd8e8); PLGU.uCol2.value.setHex(0xff4fd8); } M.L.visible = PLGU.uK.value > .01; }
 function placesIrisOn() { return PLACES.view === 'MIRROR' && PLACES.idle === 'IRIS'; }   /* (05za: keep the hole up through the charge -- the iris does the reveal) */
 function placesIdleOn() { return PLACES.view === 'MIRROR' && PLACES.idle !== 'CLOSED'; }   /* (05za's idle gate asks this) */
 // ---- THE CARD: the real shots, a slow crossfade (5 s each, 1.2 s fade)
