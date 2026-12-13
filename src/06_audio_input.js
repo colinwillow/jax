@@ -190,7 +190,7 @@ const SNDS = { ui: ['ui_tick_1', 'ui_tick_2'], fc_clink: ['fc_clink'], /* (1059)
   // FOOTSTEPS (build 114, his: "borrow footsteps from my last game and link them to her actual steps") -- Korajin's audio/steps (see CREDITS)
   step_grass: ['step_grass_1', 'step_grass_2', 'step_grass_3', 'step_grass_4'], step_stone: ['step_stone_1', 'step_stone_2', 'step_stone_3', 'step_stone_4'],
   // (build 834) the RATTLE fix: the power-up chime + the plating tok (tools/sfx_chime.py)
-  pu_chime: ['pu_chime_1', 'pu_chime_2', 'pu_chime_3'], pu_bell: ['pu_bell_1', 'pu_bell_2', 'pu_bell_3'], /* (1808) the REAL pickup: recorded bells, CC0 */ sk_real: ['sk_roll', 'sk_rumble', 'sk_scrape'], /* (1809) the REAL skate loops (SKSND), CC0 */ deb_tok: ['deb_tok_1', 'deb_tok_2', 'deb_tok_3'],
+  pu_chime: ['pu_chime_1', 'pu_chime_2', 'pu_chime_3'], pu_bell: ['pu_bell_1', 'pu_bell_2', 'pu_bell_3'], /* (1808) the REAL pickup: recorded bells, CC0 */ sk_real: ['sk_roll', 'sk_rumble', 'sk_scrape'], /* (1809) the REAL skate loops (SKSND), CC0 */ bl_touch: ['bl_touch_1', 'bl_touch_2', 'bl_touch_3'], bl_kick: ['bl_kick_1', 'bl_kick_2', 'bl_kick_3'], bl_smash: ['bl_smash_1', 'bl_smash_2'], /* (1847) the REAL ball (sfxBall), CC0 */ deb_tok: ['deb_tok_1', 'deb_tok_2', 'deb_tok_3'],
   // (build 828) GUN SOUNDS: SYNTH (tools/sfx_synthguns.py)
   ...Object.fromEntries([['pistol', 4], ['uzi', 4], ['auto', 4], ['rifle', 3], ['shotgun', 3], ['rocket', 2], ['seek', 2], ['boom', 3], ['throw', 2]].map(([k, n]) => ['gs_' + k, Array.from({ length: n }, (_, q) => `gs_${k}_${q + 1}`)])),
   mg_s_start: ['mg_s_start'], mg_s_loop: ['mg_s_loop'], mg_s_tail: ['mg_s_tail'],
@@ -1561,6 +1561,7 @@ function readInput() {
 const BALLSND = { on: (() => { try { return localStorage.getItem('jax.ballsnd') !== 'OLD'; } catch (e) { return true; } })(),
   vol: (() => { try { const v = parseFloat(localStorage.getItem('jax.ballv')); return isFinite(v) ? v : 1; } catch (e) { return 1; } })(),
   t: { med: 7, hard: 18 }, bmin: 2.5, far: 45, cd: { touch: .09, med: .07, hard: .06, shot: .035, bounce: .08 }, last: {}, vi: {}, n: 0,
+  rv: { touch: .55, bounce: .6, kick: .8, smash: .95 },   /* (1847) the REAL ball's levels (x the distance / speed k, x BALL SOUND VOL) */
   V: { touch: [[180, 1, .09], [150, .9, .1], [210, 1.1, .08]], med: [[125, 1, .18], [110, .92, .2], [135, 1.08, .16]], hard: [[118, 1, .2], [104, .94, .22], [130, 1.05, .19]] }, nb: null };
 function ballNoise(ac) { if (!BALLSND.nb) { const n = Math.floor(ac.sampleRate * .3), b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; BALLSND.nb = b; } return BALLSND.nb; }
 function ballOsc(ac, o, type, f0, f1, t0, glide, dur, peak) { const s = ac.createOscillator(), g = ac.createGain(); s.type = type; s.frequency.setValueAtTime(f0, t0); s.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t0 + glide);
@@ -1573,6 +1574,12 @@ function sfxBall(kind, speed, at) { if (!BALLSND.on) return false; const ac = AC
   if (at && typeof player !== 'undefined') { const d = at.distanceTo(player.pos); if (d > BALLSND.far) return false; const f = 1 - d / BALLSND.far; k *= .25 + .75 * f * f; }
   const key = kind === 'bounce' ? 'bounce' : tier, now = performance.now() / 1000; if (now - (BALLSND.last[key] || -9) < BALLSND.cd[key]) return false; BALLSND.last[key] = now;
   const o = OUT(), t0 = ac.currentTime + .003, r = 1 + (Math.random() * 2 - 1) * .06, V = k * BALLSND.vol;
+  /* (1847, REAL SFX BALL) the RECORDED ball (tools/sfx_real.py ball): touch / bounce = a slowed ping-pong 'pock' (a big hollow ball), the kick = a real punch
+     + that ring, the smash = a heavy hit + punch + ring. They replace the old sample + synth layers; her shots keep the synth tick. */
+  if (REAL.ball && tier !== 'shot' && SNDS.bl_touch) { const B = BALLSND.rv; let ok = null;
+    try { if (kind === 'bounce') ok = sfxSet('bl_touch', B.bounce * V, tier === 'med' ? .82 : .9, tier === 'med' ? .9 : 1.05);
+      else if (tier === 'touch') ok = sfxSet('bl_touch', B.touch * V, .95, 1.08); else if (tier === 'med') ok = sfxSet('bl_kick', B.kick * V, .93, 1.05); else ok = sfxSet('bl_smash', B.smash * V, .92, 1.03); } catch (e) {}
+    if (ok) { BALLSND.n++; BALLSND.real = (BALLSND.real || 0) + 1; return true; } }
   /* (1622, Colin: the ball ALREADY had a hit sound -- keep it) each tier is built ON the original recorded hit: touch / bounce = its 'stone' knock, the kick =
      its 'body' thump, the smash = its 'body' + 'crash'; the synth layers (thump, boomf, sub, crack, ring) go on top. Same sample pitches as before. */
   try { if (tier === 'touch') sfxSet('stone', (kind === 'bounce' ? Math.min(.4, speed * .03) : .25) * BALLSND.vol * (kind === 'bounce' ? k / Math.max(.01, Math.min(1, .25 + speed / 22) * .75) : 1), kind === 'bounce' ? .7 : 1.1, kind === 'bounce' ? .85 : 1.3);

@@ -108,3 +108,6 @@ Real-sample swaps (build 1808+, tools/sfx_real.py; all CC0, OpenGameArt)
 - sk_roll (the skate roll loop, REAL SFX SKATE): "30 CC0 SFX loops" rolling.ogg (CC0): https://opengameart.org/content/30-cc0-sfx-loops
 - sk_rumble (the skate floor rumble loop): "Bowling ball rolling" by qubodup (CC0), 0.8-3.3 s, low-passed, loop-crossfaded: https://opengameart.org/content/bowling-ball-rolling
 - sk_scrape (the T-stop drag loop): "Scrapes" scrape-1 + scrape-2 (CC0), middles joined, low-passed: https://opengameart.org/content/scrapes
+- bl_touch_1..3 (the ball's touch / bounce, REAL SFX BALL): "Ping pong sounds" pingpongboard / pingpongbat (CC0), slowed .45-.55x (a big hollow ball): https://opengameart.org/content/ping-pong-sounds
+- bl_kick_1..3 (the kick): qubodup "Punch" 02 / 03 / 04 (CC0) + a slowed ping-pong ring: https://opengameart.org/content/punch
+- bl_smash_1..2 (the smash): "37 hits/punches" hit20 / hit34 (independent.nu, CC0) + punch + ring: https://opengameart.org/content/37-hitspunches

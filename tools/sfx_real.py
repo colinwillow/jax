@@ -8,6 +8,9 @@
 #                   sk_roll   <- "30 CC0 SFX loops" loops/rolling.ogg (https://opengameart.org/content/30-cc0-sfx-loops), the wheels' roll
 #                   sk_rumble <- "Bowling ball rolling" qubodup (https://opengameart.org/content/bowling-ball-rolling), 0.8..3.3 s, the floor's rumble
 #                   sk_scrape <- "Scrapes" scrape-1 + scrape-2 middles (https://opengameart.org/content/scrapes), the T-stop drag, lowpassed (rubbery)
+#   group ball    : bl_touch_1..3 <- "Ping pong sounds" pingpongboard / pingpongbat (https://opengameart.org/content/ping-pong-sounds) at .42-.55x speed: a big
+#                   hollow ball's 'pock'; bl_kick_1..3 <- qubodup "Punch" 02/03/04 (https://opengameart.org/content/punch) + a .34x ping-pong layer (the ball's
+#                   hollow ring under the boot); bl_smash_1..2 <- "37 hits/punches" hit20 / hit34 (https://opengameart.org/content/37-hitspunches) + punch + ring
 import sys, os, subprocess
 import numpy as np
 FS = 44100
@@ -74,3 +77,26 @@ if GROUP == 'skate':
     a = load(os.path.join(SRC, 'scr', 'scrape-1.wav'), .25, .75); c = load(os.path.join(SRC, 'scr', 'scrape-2.wav'), .3, .8); n = int(.15 * FS); t = np.linspace(0, 1, n)
     j = np.concatenate([a[:-n], a[-n:] * np.cos(t * np.pi / 2) + c[:n] * np.sin(t * np.pi / 2), c[n:]]); j = loopify(lp(j - j.mean(), 2600), .15)
     save(padloop(j), 'sk_scrape', None, target=.12); print('  sk_scrape loop', round(len(j) / FS, 4))
+
+def rate(x, r):   # resample (play at r x speed: pitch + length, like the game's playbackRate)
+    n = int(len(x) / r); return np.interp(np.arange(n) * r, np.arange(len(x)), x)
+
+
+def at(x, n):   # pad / cut to n samples
+    return np.concatenate([x, np.zeros(max(0, n - len(x)))])[:n]
+
+
+def onset(x):   # from just before the hit
+    a = np.abs(x); i = int(np.argmax(a > a.max() * .2)); return x[max(0, i - int(.003 * FS)):]
+
+
+if GROUP == 'ball':
+    P = lambda *a: os.path.join(SRC, *a)
+    bd, bt = onset(load(P('pp', 'pingpongboard.ogg'))), onset(load(P('pp', 'pingpongbat.ogg')))
+    for i, (src, r) in enumerate([(bd, .45), (bt, .5), (bd, .55)], 1): save(shape(rate(src, r), .4, .15, hp=60), f'bl_touch_{i}', None, target=.1)
+    for i, (pn, r) in enumerate([('02', .34), ('03', .37), ('04', .31)], 1):
+        a = onset(load(P('x', 'qubodu', 'qubodupPunch', f'qubodupPunch{pn}.flac'))); b = rate(bd, r); n = int(.5 * FS); a = at(a, n) / np.abs(a).max(); b = at(b, n) / np.abs(b).max()
+        save(shape(a * .8 + b * .55, .5, .2, hp=40), f'bl_kick_{i}', None, target=.14)
+    for i, (h, pn) in enumerate([('20', '02'), ('34', '04')], 1):
+        a = onset(load(P('x', 'indepe', 'hits', f'hit{h}.mp3.flac'))); c = onset(load(P('x', 'qubodu', 'qubodupPunch', f'qubodupPunch{pn}.flac'))); b = rate(bd, .28); n = int(.7 * FS)
+        save(shape(at(a, n) / np.abs(a).max() + at(c, n) / np.abs(c).max() * .5 + at(b, n) / np.abs(b).max() * .45, .7, .3, hp=35), f'bl_smash_{i}', None, target=.17)
