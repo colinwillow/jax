@@ -65,6 +65,7 @@ for (const id of want) { const P = PLACES[id]; if (!P) { console.log('unknown pl
       await p.screenshot({ path: path.join(fdir, String(i).padStart(4, '0') + '.png') }); }
     await p.keyboard.up('w'); await p.mouse.up();
     execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', '15', '-i', path.join(fdir, '%04d.png'), '-vf', 'scale=640:360,format=yuv420p', '-c:v', 'libx264', '-profile:v', 'baseline', '-level', '3.0', '-preset', 'slow', '-crf', '30', '-maxrate', '450k', '-bufsize', '900k', '-movflags', '+faststart', '-an', path.join(out, 'loop.mp4')]);
+    execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', path.join(out, 'loop.mp4'), '-c:v', 'libvpx-vp9', '-b:v', '380k', '-crf', '38', '-row-mt', '1', '-deadline', 'good', '-an', path.join(out, 'loop.webm')]);   /* the VP9 copy: browsers without H.264 */
     execFileSync('python3', ['-c', `from PIL import Image; Image.open('${path.join(fdir, '0000.png')}').convert('RGB').save('${path.join(out, 'loop_poster.webp')}', 'WEBP', quality=80)`]);
     console.log(id, 'loop', N, 'frames ->', fs.statSync(path.join(out, 'loop.mp4')).size, 'bytes');
     if (LOOP_ONLY) { await ctx.close(); continue; } }
