@@ -400,3 +400,29 @@ Colin on the 1885 den: "a lot more screens than I was envisioning ... the phone 
   - The steps stretch 1.62x when it is up, so each rise stays 0.34 m: she walks up onto the risen deck (checked).
 - Debug: JAX.construct.riseDbg(litK, hide, t) — t freezes the ripple clock (null releases it) for frames.
 - Evidence: images/feedback/hub_stage_rise_strip_phone.jpg (flat, stepping on, rising, up + lit, stepping off, flat).
+
+## The 1900 black-wall audit + fill (Colin: "still so black and bare and empty")
+AUDIT: 8 directions from the centre at jet height (13 m), plus the set from inside. Flat dark surfaces still bare on 1900:
+1. The CHAMBER's two side walls (chb.wall in its back layer, ~11.6 m tall). They lean in toward the front: inner faces at local x ±9.07 at the back, about 12 m long. One-sided, so from outside you see in, and from the deck / the hub's south half they are big black slabs either side of the den. Both of Colin's shots.
+2. The GARAGE ROOM's own wall: r 15 round (0, +30), all tiers 0–24 m, a ∈ [-1.82, 1.82] about the room's outward axis. It shows above the 11 m set and beside its towers. Nobody had dressed it.
+3. The SE / SW district arcs' tier 3, above the billboards (18.6–24 m), a ∈ ±[0.505, 1.168].
+4. Given to the look worker (05zd, same style):
+   - the NE / NW main arcs, all tiers, a ∈ ±[1.97, 2.74] (tier 3 still a dark band from above)
+   - the east + west rooms, tier 3
+   - the portal room, tiers 2–3 above the screens behind the gate
+   - the 8 seam pylons (plain purple, 25 m)
+   - the main-wall bits beside the N / E / W doorways
+FILL (mine, this build):
+- SET SIDES: ON (default) / OFF, reloads (jax.setSides). Each side wall's inner face is found by raycasting chb.wall (2 hits give its plane), and dressed along that plane in the chamber's space, so it folds with the set:
+  - a run of racks / servers / crates with LEDs + small screens at the floor
+  - a 4.2 m balcony (slab, railing, pink kick strip, supports) with a row of 4 lit windows behind it
+  - two big screens, a VENDOR sign and a banner up high
+  - 3 pipe runs, 4 cable drops, a vent band with an amber strip at the top
+  - 2 draws, ~12k tris
+- GARAGE WALL (with HUB DISTRICTS): on the room's 8 m gallery a railing + lit kick strip (clear of the towers). On tier 2 a row of lit windows, signs and 3-screen clusters. On tier 3 a sparser window band, the big HUB_01 sign, a bunny banner, 6 light strips and two neon bands. Cable runs between tiers. 2 draws.
+- DISTRICT UPPER: on each district arc's tier 3, 7 lit windows with sills + two neon bands. 2 draws each.
+NUMBERS (landscape 1280×590, one frame, calls / tris, before → after):
+- shot-1 angle floor 103/315k → 115/336k; jet 108/313k → 105/335k
+- shot-2 angle floor 97/318k → 106/326k; jet 103/306k → 106/326k
+- wide from jet height 127/328k → 131/348k
+Evidence: images/feedback/hub_blackwalls_1900_before_after.jpg (his two angles, floor + jet, + a wide; before | after).
