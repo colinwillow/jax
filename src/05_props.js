@@ -406,11 +406,16 @@ const reticleMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: fal
       gl_FragColor = vec4(uC * 1.4, clamp(v, 0., 1.)); }` });
 const reticle = new THREE.Mesh(new THREE.PlaneGeometry(NG.blast * 2, NG.blast * 2), reticleMat);
 reticle.rotation.x = -Math.PI / 2; reticle.renderOrder = 5; reticle.visible = false; scene.add(reticle);
-const arc = ribbon, mark = reticle; // (old names, still read elsewhere)
+const arc = ribbon, mark = reticle, _mkFlat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0)); // (old names, still read elsewhere)
 const _rc = new THREE.Vector3(), _rt = new THREE.Vector3(), _rs = new THREE.Vector3(), _rp = [];
+const _rpS = [];
 function drawGuide(from, vel, T, dt) {
   const n = NG.n, pr = ribbon.geometry.attributes.position, ps = ribShadow.geometry.attributes.position;
   tarcSet(from, vel, NADE_G, T); for (let i = 0; i < n; i++) { const t = T * i / (n - 1); tarcAdd((_rp[i] = _rp[i] || new THREE.Vector3()).set(from.x + vel.x * t, from.y + vel.y * t - .5 * NADE_G * t * t, from.z + vel.z * t), t); } /* THROW ARC FROM: the shown start moved */
+  /* (his, the CUBE ZONE: the stick-aim arc never showed) off the flat world the aim runs in HER face's frame (the pose window: GF.local), so the arc's points are
+     local -- written straight into the (world) ribbon they were drawn ~300 m away. Each point (+ its shadow, on her face's plane at the landing's height) is mapped
+     to the world first */
+  const loc = typeof GF !== 'undefined' && GF.local && GF.kind !== 'flat'; if (loc) for (let i = 0; i < n; i++) { (_rpS[i] = _rpS[i] || new THREE.Vector3()).set(_rp[i].x, nadeTarget.y + .08, _rp[i].z); gfW(_rpS[i], _rpS[i]); gfW(_rp[i], _rp[i]); }
   let len = 0; for (let i = 1; i < n; i++) len += _rp[i].distanceTo(_rp[i - 1]);
   camera.getWorldPosition(_rc);
   for (let i = 0; i < n; i++) {
@@ -418,6 +423,7 @@ function drawGuide(from, vel, T, dt) {
     _rt.subVectors(q, o).normalize(); _rs.subVectors(_rc, p).cross(_rt).normalize();
     const w = NG.w * (.45 + .9 * Math.sin(Math.PI * Math.min(1, u * 1.15))); // thin at the hand, fullest near the apex
     pr.setXYZ(i * 2, p.x - _rs.x * w, p.y - _rs.y * w, p.z - _rs.z * w); pr.setXYZ(i * 2 + 1, p.x + _rs.x * w, p.y + _rs.y * w, p.z + _rs.z * w);
+    if (loc) { const S = _rpS[i], sw = .07 + .05 * u; ps.setXYZ(i * 2, S.x - _rs.x * sw, S.y - _rs.y * sw, S.z - _rs.z * sw); ps.setXYZ(i * 2 + 1, S.x + _rs.x * sw, S.y + _rs.y * sw, S.z + _rs.z * sw); continue; } /* (cube) the shadow on her face */
     const gy = groundUnder(p.x, p.z, p.y) + .08, sx = -_rt.z, sz = _rt.x, sl = Math.hypot(sx, sz) || 1, sw = .07 + .05 * u;
     ps.setXYZ(i * 2, p.x - sx / sl * sw, gy, p.z - sz / sl * sw); ps.setXYZ(i * 2 + 1, p.x + sx / sl * sw, gy, p.z + sz / sl * sw);
   }
@@ -474,7 +480,7 @@ function grenadeAim(dt, aimNow) {
     handPos(_hand); throwVel(_hand, nadeTarget, _tv);
     drawGuide(_hand, _tv, .45 + Math.hypot(nadeTarget.x - _hand.x, nadeTarget.z - _hand.z) * .055, dt);
     ribbon.visible = ribShadow.visible = true;
-    mark.position.set(nadeTarget.x, nadeTarget.y + .1, nadeTarget.z); mark.visible = true;
+    mark.position.set(nadeTarget.x, nadeTarget.y + .1, nadeTarget.z); if (typeof GF !== 'undefined' && GF.local && GF.kind !== 'flat') { gfW(mark.position, mark.position); mark.quaternion.copy(GF.Qd).multiply(_mkFlat); } else mark.rotation.set(-Math.PI / 2, 0, 0); mark.visible = true; /* (cube) the landing ring on her face */
   } else { ribbon.visible = ribShadow.visible = false; mark.visible = false; }
   const wasShown = nadeShown; nadeShown = showPad;
   if (throwReq.z) {
