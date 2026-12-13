@@ -151,9 +151,9 @@ function placesGlowTick(D, G, now) { if (typeof CON === 'undefined' || !CON.gate
         void main() { float f = fract(vU * 1.6 - uPh + vS), f2 = fract(vU * .9 - uPh2 + vS * 3.1);   /* pulses running OUTWARD along each curve (phase wrapped at 1) */
           float pulse = smoothstep(0., .1, f) * smoothstep(.42, .1, f), sh = .65 + .35 * sin(6.2831853 * (f2 * 3. + vS * 7.));   /* a shimmer */
           float a = (.18 + 1.6 * pulse) * sh * smoothstep(0., .12, vU) * smoothstep(1., .55, vU) * uK;   /* faint along its length, bright in the pulse, tips fading */
-          gl_FragColor = vec4(mix(uCol, uCol2, vS) * min(3.2, a), 1.); }` });
+          gl_FragColor = vec4(mix(uCol, uCol2, vS) * min(3.2, a * 2.3), 1.); }` });
     const L = new THREE.LineSegments(g, m); L.frustumCulled = false; L.renderOrder = 7; scene.add(L); M = PLACES.glow = { L }; PLACES.glowInfo = { curves: N1 + N2, segs: P.length / 6 }; }
-  const gc = CON.gateC; M.L.position.set(gc.x, gc.y, gc.z + .2);
+  const gc = CON.gateC; M.L.position.set(gc.x, gc.y, gc.z + 1.35);   /* in front of the ring's stone face (it stood behind it: occluded) */
   const I = PLACES.ir, gk = CON.gateGK ? CON.gateGK.value : 6, flood = D && G ? Math.max(.4, Math.min(1.6, (gk - 1.6) / 4.4)) : 0;   /* 05za's GATE FLOOD rides on CON.gateGK (6 +- 1.1 while armed, 8.4 at the flare) */
   const k = D && G ? (.45 + .75 * G.lock) * flood + I.fl * 1.4 : .22;   /* idle: subtle */
   PLGU.uK.value += (k - PLGU.uK.value) * .2;
