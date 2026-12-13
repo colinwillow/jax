@@ -1811,7 +1811,7 @@ function rmenuId(T) { return String(T.l || '').toLowerCase().replace(/[^a-z0-9]+
 const MLAB = (() => { const g = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } }; return { mode: g('jax.mlabels', 'PLATES'), style: g('jax.mlstyle', 'OFF') }; })();
 function mlabUrls(id) { const B = './images/ui/menu/', v = '.webp?v=' + BUILD, pid = id === 'play_story' ? 'story' : id, L = [];
   if (pid === 'story' && MLAB.style !== 'OFF') L.push(B + 'styles/story_' + MLAB.style.toLowerCase() + v);
-  if (MLAB.mode === 'PANEL') L.push(B + 'panel/' + pid + v); L.push(B + 'plates/' + id + v); return L; }
+  if (MLAB.mode === 'PANEL') L.push(B + 'panel/' + pid + v); L.push(B + 'plates/' + id + v); if (MLAB.mode !== 'PANEL') L.push(B + 'panel/' + pid + v); /* (1844) a label with no plate (QUICK PLAY) uses its panel art, not text */ return L; }
 setTimeout(() => { if (typeof perfRow !== 'function') return; const mk = (lab, key, opts, get, set) => { const b = document.createElement('button'), l = () => b.textContent = lab + ': ' + get(); l();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const v = opts[(opts.indexOf(get()) + 1) % opts.length]; set(v); try { localStorage.setItem(key, v); } catch (er) {} l(); setTimeout(() => location.reload(), 150); }); perfRow('TITLE', b); };
   mk('MENU LABELS', 'jax.mlabels', ['PLATES', 'PANEL'], () => MLAB.mode, v => MLAB.mode = v); mk('MENU LABEL STYLE TEST', 'jax.mlstyle', ['OFF', 'FUI', 'MECH', 'HOLO'], () => MLAB.style, v => MLAB.style = v); }, 0);
