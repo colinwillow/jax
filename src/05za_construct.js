@@ -638,7 +638,7 @@ function conVoxBlockMat() { return new THREE.ShaderMaterial({ uniforms: CONVX.u,
     void main() { vec3 n = abs(vN); vec2 f = n.x > .5 ? vW.zy : (n.y > .5 ? vW.xz : vW.xy); float vs = 1.6; vec2 cl = floor(f / vs), g = abs(fract(f / vs) - .5);
       float ln = smoothstep(.41, .49, max(g.x, g.y)), ch = vxh(cl + vS * 17.); if (ch > .985 - vF * .25 && vxh(cl + floor(uT * 3.)) > .5) discard;   /* cells drop out (more at the far edge) */
       vec3 c = vC * (.45 + .3 * ch) * (.8 + .2 * step(.5, vxn(gl_FragCoord.xy))) + uAcc * 1.5 * ln;   /* (1827) dim near-monochrome faces in the place's tones, EDGES in its accent */
-      c += vec3(.2, .85, 1.) * 1.1 * exp(-pow((fract(vW.y * .025 - uT * .22 + vS) - .5) * 16., 2.));   /* the SCAN band sweeping up: CYAN */
+      c += vec3(.2, .85, 1.) * 1.1 * exp(-(fract(vW.y * .025 - uT * .22 + vS) - .5) * (fract(vW.y * .025 - uT * .22 + vS) - .5) * 256.);   /* the SCAN band sweeping up: CYAN */
       c *= .78 + .22 * step(1., mod(gl_FragCoord.y, 3.)); if (vxh(vec2(vS, floor(uT * 9.))) > .975) c *= .35;   /* scan-lines + a rare flicker */
       c = mix(c, uHor * .55, smoothstep(uFN, uFF, distance(vW, cameraPosition))); gl_FragColor = vec4(c, 1.); }` }); }
 function conVoxGndMat() { return new THREE.ShaderMaterial({ uniforms: Object.assign({ uA: { value: new THREE.Color() }, uL: { value: new THREE.Color() } }, CONVX.u),
@@ -722,7 +722,7 @@ function conHoloMat(acc) { return new THREE.ShaderMaterial({ uniforms: { uT: CON
     void main() { float front = uRev * (uH + .4);
       if (uTwo > .5) { float fb = uRev * (uH * .5 + .25), ft = uH - fb; if (vY > fb && vY < ft) discard; front = vY <= fb ? fb : uH + 1. - (vY - ft) * 0. ; front = vY <= fb ? fb : vY + (vY - ft < .25 ? .25 - (vY - ft) : 9.); }   /* (boot-up) built from BOTH ends: up from the deck + down from the ceiling beams, meeting in the middle */
       else if (vY > front) discard;
-      float fr = pow(1. - abs(dot(normalize(vN), normalize(vV))), 2.), scan = .72 + .28 * step(.5, fract(vY * 9. - uT * 1.6)), flick = .93 + .07 * sin(uT * 37.);
+      float fr = pow(clamp(1. - abs(dot(normalize(vN), normalize(vV))), 0., 1.), 2.), scan = .72 + .28 * step(.5, fract(vY * 9. - uT * 1.6)), flick = .93 + .07 * sin(uT * 37.);
       float edge = smoothstep(.25, 0., front - vY) * step(uRev, .999);
       vec3 c = vC * (.6 + .7 * fr * (1. - uDet * .5)) * scan * flick + uAcc * pow(fr, 3.) * .9 * uDet + vec3(.7, 1., 1.) * edge * 1.5;   /* (1827) the rim in the place's ACCENT */
       float al = (.62 + .38 * fr) * scan * uA + edge * .5;
@@ -891,7 +891,7 @@ function conDeckGridBuild(MV) { if (!CONDG.on) return; const c = CON.sc, R = CON
     fragmentShader: `uniform float uT, uR, uOpen, uA; uniform vec3 uF; varying vec2 vP;
       void main() { float rr = length(vP); if (rr < uOpen * uR) discard; vec2 h = vP / .2, k = vec2(1., 1.7320508), a = mod(h, k) - k * .5, b = mod(h - k * .5, k) - k * .5, q = dot(a, a) < dot(b, b) ? a : b;
         float hx = max(abs(q.x) * .8660254 + abs(q.y) * .5, abs(q.y)), ln = smoothstep(.06, 0., .5 - hx);   /* the hex edges */
-        float sh = .65 + .35 * sin(uT * 2.6 + vP.x * 5. + vP.y * 3.7), sw = exp(-pow(fract(vP.x * .35 + vP.y * .2 - uT * .3) - .5, 2.) * 60.);
+        float sh = .65 + .35 * sin(uT * 2.6 + vP.x * 5. + vP.y * 3.7), swx = fract(vP.x * .35 + vP.y * .2 - uT * .3) - .5, sw = exp(-swx * swx * 60.);
         float d = length(vP - uF.xy), rip = uF.z * sin(d * 22. - uT * 9.) * .5 + uF.z * .5; rip *= exp(-d * 2.4) * smoothstep(0., .08, d);
         float edge = smoothstep(uR, uR - .08, rr), rim = smoothstep(uR - .12, uR - .02, rr) * edge;
         vec3 col = vec3(.25, .95, 1.1) * (ln * (.55 * sh + .9 * sw + 1.4 * rip) + .05 + rim * .8) + vec3(.6, 1., 1.) * ln * rip * .6;
@@ -1338,14 +1338,15 @@ function conHubScreens(G) { const c = CON.c, rng = conRng(808), M = new THREE.Ma
     for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; conScrUnit(L, at(x + Math.sin(a) * .95, y, z + Math.cos(a) * .95, a, .14), 2.6, 1.6, .6, conScrKind(rng), rng); }
     for (const [ox, oz] of [[-.2, -.2], [.2, .2]]) cable(L, new THREE.Vector3(x + ox, y + .9, z + oz), new THREE.Vector3(x + ox, 28.4, z + oz)); mk.push(L); }
   // 2) the TRIO on a bar hung over the west side, angled to the centre
-  { const L = [], x = c.x - 12, y = 11.2, z = c.z + 6.5, ry = face(x, z); at(x, y + 1.1, z, ry); const b = new THREE.BoxGeometry(7.6, .16, .18).toNonIndexed(); b.applyMatrix4(M); L.push(conScrAttr(b, 9, 0, 0x3a3640));
+  { const L = [], x = c.x - 16.5, y = 6.6, z = c.z + 9.5, ry = face(x, z);   /* (visscan 1938: 46 % seen, a 54 deg look-up from the west court) lower + further out */ at(x, y + 1.1, z, ry); const b = new THREE.BoxGeometry(7.6, .16, .18).toNonIndexed(); b.applyMatrix4(M); L.push(conScrAttr(b, 9, 0, 0x3a3640));
     for (let i = -1; i <= 1; i++) { const lx = i * 2.55, wx = x + Math.cos(ry) * lx, wz = z - Math.sin(ry) * lx; conScrUnit(L, at(wx, y, wz, ry - i * .22, .1), 2.3, 1.45, .6, conScrKind(rng), rng); }
     for (const sd of [-1, 1]) { const wx = x + Math.cos(ry) * sd * 3.5, wz = z - Math.sin(ry) * sd * 3.5; cable(L, new THREE.Vector3(wx, y + 1.15, wz), new THREE.Vector3(wx, 28.4, wz)); } mk.push(L); }
   // 3 + 4) the KIOSKS beside the east + west doorways: a rack, three screens stacked + angled, a small one on top; solid
-  for (const [x0, z0] of [[20.5, 9.8], [-20.5, -9.8]]) { const L = [], x = c.x + x0, z = c.z + z0, ry = face(x, z), F = (lx, y, lz, a = 0, rx = 0) => at(x + Math.cos(ry) * lx + Math.sin(ry) * lz, y, z - Math.sin(ry) * lx + Math.cos(ry) * lz, ry + a, rx);
+  for (const [x0, z0] of [[20.5, 9.8], [-20.5, -9.8]]) { const L = [], x = c.x + x0, z = c.z + z0, ry = face(x, z), KY = 1.4, F = (lx, y, lz, a = 0, rx = 0) => at(x + Math.cos(ry) * lx + Math.sin(ry) * lz, y + KY, z - Math.sin(ry) * lx + Math.cos(ry) * lz, ry + a, rx);   /* (visscan: the core's rim hid them across the court) up 1.4 m on a base */
+    { const b = new THREE.BoxGeometry(2.6, KY, 1.2).toNonIndexed(); b.applyMatrix4(at(x, KY / 2, z, ry)); L.push(conScrAttr(b, 9, 0, 0x2a2830)); }
     { const b = new THREE.BoxGeometry(2.4, 1.1, 1.0).toNonIndexed(); b.applyMatrix4(F(0, .55, 0)); L.push(conScrAttr(b, 9, 0, 0x22202a)); for (let k = 0; k < 4; k++) { const g = new THREE.BoxGeometry(.07, .03, .02).toNonIndexed(); g.applyMatrix4(F(-.6 + k * .14, .95, .46)); L.push(conScrAttr(g, 4, rng() * 10, CONSP[k % CONSP.length])); } }
     conScrUnit(L, F(-.62, 1.65, .1, .18, -.06), 1.4, 1.05, .55, conScrKind(rng), rng); conScrUnit(L, F(.7, 1.7, .05, -.2, -.06), 1.5, 1.1, .55, conScrKind(rng), rng); conScrUnit(L, F(0, 2.85, -.05, 0, -.12), 2.0, 1.25, .6, conScrKind(rng), rng); conScrUnit(L, F(.7, 3.8, -.1, -.15, -.2), 1.0, .7, .4, conScrKind(rng), rng);
-    CON.boxes.push({ x, z, c: Math.cos(ry), s: Math.sin(ry), hx: 1.2, hz: .55, y0: 0, y1: 1.1 }); mk.push(L); }
+    CON.boxes.push({ x, z, c: Math.cos(ry), s: Math.sin(ry), hx: 1.3, hz: .6, y0: 0, y1: 1.1 + 1.4 }); mk.push(L); }
   for (const L of mk) { const g = mergeGeometries(L); L.forEach(q => q.dispose()); if (!g) continue; g.computeBoundingSphere(); g.boundingSphere.radius += .3; const m = new THREE.Mesh(g, conScrMat()); m.name = 'hub.screens'; m.frustumCulled = true; G.add(m); CONBD.hub.push(m); } }
 // ---- (Colin on 1888: "there's so much real estate ... build different regions and areas ... more intriguing architecturally"; concepts images/reference/construct/
 // hub_dressed_concept_1/_2) HUB DISTRICTS: ON (default, CIRCLE only) / OFF (reloads). The two big black walls either side of the stage (the SW + SE main arcs,
@@ -1999,7 +2000,7 @@ function conPresenceBuild(G) { const m = new THREE.Mesh(conPresenceGeo(), new TH
       void main() { vec3 p = position; if (aR > 1.5) p.y = -.78 + (p.y + .78) * (1. + uMouth * 2.4 * abs(sin(uT * 11. + aM * 1.7)));   /* the mouth bars speak */
         vR = aR; vY = p.y; vec4 mv = modelViewMatrix * vec4(p, 1.); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `uniform float uT, uEye, uMouth, uA, uHvn; uniform vec3 uCol; varying float vR, vY; varying vec3 vN, vV;
-      void main() { float fr = pow(1. - abs(dot(normalize(vN), normalize(vV))), 2.), scan = .75 + .25 * step(.5, fract(vY * 7. - uT * 1.3)), flick = .94 + .06 * sin(uT * 31.);
+      void main() { float fr = pow(clamp(1. - abs(dot(normalize(vN), normalize(vV))), 0., 1.), 2.), scan = .75 + .25 * step(.5, fract(vY * 7. - uT * 1.3)), flick = .94 + .06 * sin(uT * 31.);
         /* on a WHITE room a light hologram vanishes: the body is a deep navy volume edged in its colour, the eyes + mouth glow past the bloom */
         vec3 body = mix(vec3(.015, .03, .09), uCol * .9, .25 + .75 * fr) * scan * flick;
         if (uHvn > .5) body = mix(vec3(.5, .38, .19), vec3(1., .95, .84), .2 + .8 * fr) * scan * flick + uCol * fr * .35;   /* (1731, heaven) a champagne-gold volume, white at the rim, a cyan edge -- it still reads on the white room by its depth */
@@ -2486,7 +2487,7 @@ function conGhostMat() { return new THREE.ShaderMaterial({ uniforms: { uF: { val
       void main() { float s = (dot(vWp, uAx.xyz) - uB.x) / max(.01, uB.y - uB.x); vec3 q = floor(vWp * 2.);
         if (s < uF) { float e = smoothstep(.05, 0., uF - s), n = h(q); vec3 c = uC * (.75 + .5 * n) + vec3(.2, .8, 1.) * (e * 1.2 + step(.93, n) * .5);   /* solid voxel pixels in the piece's own colour, a bright cyan front */
           gl_FragColor = vec4(c, (.92 + .08 * e) * uA); return; }
-        float fr = pow(1. - abs(dot(normalize(vN), normalize(vV))), 2.), scan = .6 + .4 * step(.5, fract(vWp.y * 4. - uT * 2.)), g = fract(vWp * 2.).x, g2 = fract(vWp.z * 2.), g3 = fract(vWp.y * 2.);
+        float fr = pow(clamp(1. - abs(dot(normalize(vN), normalize(vV))), 0., 1.), 2.), scan = .6 + .4 * step(.5, fract(vWp.y * 4. - uT * 2.)), g = fract(vWp * 2.).x, g2 = fract(vWp.z * 2.), g3 = fract(vWp.y * 2.);
         float grid = max(max(step(g, .06), step(g2, .06)), step(g3, .06));
         gl_FragColor = vec4(vec3(.25, .85, 1.) * (.7 + .8 * fr + .6 * grid), (.18 + .5 * fr + .35 * grid) * scan * uA); }` }); }
 function conGhostCells(list) { const N = list.length, g0 = new THREE.BoxGeometry(CELL * .96, CELL * .96, CELL * .96), g = new THREE.InstancedBufferGeometry(); g.index = g0.index; g.setAttribute('position', g0.attributes.position); g.setAttribute('normal', g0.attributes.normal); g.setAttribute('uv', g0.attributes.uv);
