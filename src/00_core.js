@@ -83,7 +83,7 @@ const NET = { url: 'wss://robits-server.onrender.com', prefix: 'CY-', hz: 15, de
 /* BOT PLAYERS (12_bots.js): declared here, early, because the shot / blade / blast / KO hooks (03 / 04 / 09) read it -- a const read before its declaration = a blank page */
 const SLOW = { t: 0, k: .3 }; /* (12b) the death's slow-motion beat: real seconds left + the time scale -- read by 10's loop */
 const BOT = { n: 0, match: null, list: [], bul: [], diff: 'medium', youTeam: 0, youK: 0, youD: 0, shooter: null, lastBy: null, lastByT: 0, err: '' };
-const BUILD = 1853; // (build 179) the game is CYANIDE (his working title + her name)
+const BUILD = 1854; // (build 179) the game is CYANIDE (his working title + her name)
 /* (1577, his DEV PLACES sandbox came up as BUILD 1417: a cached old page for that exact URL) every in-game navigation goes through navGo: the current build + a
    timestamp ride on the URL, so no cache (browser, home-screen app, edge) can hand back an old page for it */
 /* (1611) the LIVE build (version.json, written by each deploy; no-store) -- 0 when it can't be read (offline, a local server) */
@@ -144,7 +144,7 @@ if (MEMSAFE.cap) renderer.capabilities.maxTextureSize = Math.min(renderer.capabi
    is leaner still -- no title look-path program warm (10 warmTitleAsync; STORY's first frames compile those instead), no hero preloading beyond her (08).
    Perf PERFORMANCE: SAFE BOOT (jax.safeboot: AUTO = after a crash / ON / OFF). */
 const SAFEBOOT = { mode: (() => { try { return localStorage.getItem('jax.safeboot') || 'AUTO'; } catch (e) { return 'AUTO'; } })() };
-SAFEBOOT.on = SAFEBOOT.mode === 'ON' || (SAFEBOOT.mode === 'AUTO' && MEMSAFE.why === 'after crash');
+SAFEBOOT.on = SAFEBOOT.mode === 'ON' || (SAFEBOOT.mode === 'AUTO' && (MEMSAFE.why === 'after crash' || MEMSAFE.low)); /* (1854 STOPGAP, his phone can't get past the title on 1852: SAFE got him to the loader) phones (LOW) boot SAFE on AUTO every time; OFF in perf PERFORMANCE restores the normal boot */
 setTimeout(() => { if (window.JAX) window.JAX.SAFEBOOT = SAFEBOOT; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), M = ['AUTO', 'ON', 'OFF'], lb = () => b.textContent = 'SAFE BOOT: ' + SAFEBOOT.mode + (SAFEBOOT.on ? ' (this boot is lean: no title program warm, no hero preload)' : ' (normal boot)') + ' -- reload'; lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SAFEBOOT.mode = M[(M.indexOf(SAFEBOOT.mode) + 1) % 3]; lb(); try { localStorage.setItem('jax.safeboot', SAFEBOOT.mode); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
 // (Colin, Dec 7: "it loads, shows it's about to start, then it resets" -- iOS killing the tab at the menu -> game handoff) UPLOAD & RELEASE: the cap above
