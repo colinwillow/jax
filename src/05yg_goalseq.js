@@ -96,7 +96,8 @@ arnLater(() => { if (typeof ARN === 'undefined' || !ARN.on || typeof perfRow !==
 // models/props/ball_1k.glb = his 2048 JPEG at 1024 (882 KB -> 166 KB; 1136 tris), + its KTX2 copy ball_1k.k2.glb for TEXTURES: KTX2). Our ball mesh stays the parent (the
 // physics, the roll, the dark outline shell, the hit FX anchor): TEXTURED stops it drawing (its material only) and his model rides it as a child -- recentred (his pivot
 // is at the base) and scaled to the gameplay diameter; the hit flash is copied onto it as an emissive pulse. Live switch, his original GLB kept.
-var BALLM = { mode: (() => { try { return localStorage.getItem('jax.ballmodel') || 'OURS'; } catch (e) { return 'OURS'; } })(), url: './models/props/ball_1k.glb', g: null, mats: [], loading: false };
+/* (Colin, Dec 13: "I haven't really seen my custom ball in the ball arena yet") TEXTURED is the default now; new key so everyone starts on his ball */
+var BALLM = { mode: (() => { try { return localStorage.getItem('jax.ballmodel2') || 'TEXTURED'; } catch (e) { return 'TEXTURED'; } })(), url: './models/props/ball_1k.glb', g: null, mats: [], loading: false };
 function ballModelTick() { if (typeof ARN === 'undefined' || !ARN || !ARN.ball) return; const m = ARN.ball, tex = BALLM.mode === 'TEXTURED';
   if (tex && !BALLM.g && !BALLM.loading && typeof gltfLoader !== 'undefined') { BALLM.loading = true;
     gltfLoader.load(BALLM.url + '?v=' + (typeof BUILD !== 'undefined' ? BUILD : 0), gl => { const s = gl.scene, bb = new THREE.Box3().setFromObject(s), c = bb.getCenter(new THREE.Vector3()), sz = bb.getSize(new THREE.Vector3()), k = 2 * ARN.R0 / Math.max(sz.x, sz.y, sz.z);
@@ -106,7 +107,7 @@ function ballModelTick() { if (typeof ARN === 'undefined' || !ARN || !ARN.ball) 
   if (tex && BALLM.mats.length) { const f = Math.min(1, ARN.flash || 0), nt = (m.material.uniforms && m.material.uniforms.uNight) ? m.material.uniforms.uNight.value : 0, e = .1 + .5 * nt; for (const mt of BALLM.mats) mt.emissive.setRGB(e + f * .9, e + f * .85, e + f); } }   /* its own texture glows a little (more at night, like ours: the night rim), + the hit flash */
 setTimeout(() => { if (window.JAX) window.JAX.ballm = BALLM; }, 0);
 arnLater(() => { if (typeof ARN === 'undefined' || !ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'BALL MODEL: ' + (BALLM.mode === 'OURS' ? 'OURS (the drawn cube-sphere)' : "TEXTURED (Colin's ball.glb, 1K)"); l();
-  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BALLM.mode = BALLM.mode === 'OURS' ? 'TEXTURED' : 'OURS'; try { localStorage.setItem('jax.ballmodel', BALLM.mode); } catch (er) {} l(); }); perfRow('CAMERA', b); }, 0);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BALLM.mode = BALLM.mode === 'OURS' ? 'TEXTURED' : 'OURS'; try { localStorage.setItem('jax.ballmodel2', BALLM.mode); } catch (er) {} l(); }); perfRow('CAMERA', b); }, 0);
 // ---------------------------------------------------------------- (1810) GOAL BURST -- Colin: "build the goal's frame out of the game's real dynamic cubes ... when a goal is scored the frame
 // BLOWS APART ... then it rebuilds before the kickoff". Each goal's frame (the two posts, the crossbar, the back top edge and the two top side edges of the mouth) is ONE
 // instanced set of hazard cubes (yellow / black, 1 draw for both goals; 05y's static striped posts + crossbar are skipped while this is on). On a goal that goal's cubes go
