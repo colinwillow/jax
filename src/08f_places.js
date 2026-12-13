@@ -110,7 +110,7 @@ function placesMirrorScene(D) { let S = PLACES.mirror; if (!S) { S = PLACES.mirr
   if (!D && st === 4) { PLMU.uCh.value = .55 + .1 * Math.sin(performance.now() / 1700); PLMU.uOp.value = 0; }   /* idle: calm, structured, dimmer than armed */
   placesIrisTick(D, G); 
   { const now = performance.now() / 1000, dt = Math.min(.1, PLACES.phT ? now - PLACES.phT : .016); PLACES.phT = now; const spd = .18 * (.25 + PLMU.uOp.value * .5); PLACES.phV = (PLACES.phV ?? spd) + (spd - (PLACES.phV ?? spd)) * Math.min(1, dt * 2);   /* the SPEED blends, never the phase */
-    PLMU.uPh.value = (PLMU.uPh.value + dt * PLACES.phV) % 90; PLMU.uT.value = now % 628.3185307; }   /* time wrapped on 200 pi: every sin / turn in the shader divides it exactly */
+    PLMU.uPh.value = (PLMU.uPh.value + dt * PLACES.phV) % 90; PLMU.uT.value = now % 628.3185307; if (PLACES.freeze) { PLMU.uPh.value = PLACES.freeze.ph; PLMU.uT.value = PLACES.freeze.t; } }   /* (debug: the loop proof) */   /* time wrapped on 200 pi: every sin / turn in the shader divides it exactly */
   return S; }
 /* THE PORTAL IRIS + the LOUD LIGHT-UP (Colin: "it really needs to emanate, very very LOUD ... visually bright, pulsing ... very obvious when you step on the thing
    that the thing lights up"; "the portal could have an IRIS"). PORTAL IDLE: IRIS (default): with nothing armed a heavy two-ring blade shutter covers the hole (the
@@ -158,7 +158,7 @@ function placesGlowTick(D, G, now) { if (typeof CON === 'undefined' || !CON.gate
   const k = D && G ? (.45 + .75 * G.lock) * flood + I.fl * 1.4 : .22;   /* idle: subtle */
   PLGU.uK.value += (k - PLGU.uK.value) * .2;
   const dt = Math.min(.1, PLACES.glT ? now - PLACES.glT : .016); PLACES.glT = now; const sp = .35 + (D ? .55 * (G ? G.lock : 0) : 0) + I.fl * .8; PLACES.glV = (PLACES.glV ?? sp) + (sp - (PLACES.glV ?? sp)) * Math.min(1, dt * 3);
-  PLGU.uPh.value = (PLGU.uPh.value + dt * PLACES.glV) % 1; PLGU.uPh2.value = (PLGU.uPh2.value + dt * .37) % 1;   /* speeds blend, phases wrap at exactly 1 */
+  PLGU.uPh.value = (PLGU.uPh.value + dt * PLACES.glV) % 1; PLGU.uPh2.value = (PLGU.uPh2.value + dt * .37) % 1; if (PLACES.freeze) { PLGU.uPh.value = PLACES.freeze.g; PLGU.uPh2.value = PLACES.freeze.g2; }   /* speeds blend, phases wrap at exactly 1 */
   if (D) PLGU.uCol.value.copy(PLMU.uA.value), PLGU.uCol2.value.copy(PLMU.uB.value); else { PLGU.uCol.value.setHex(0x2fd8e8); PLGU.uCol2.value.setHex(0xff4fd8); } M.L.visible = PLGU.uK.value > .01; }
 function placesIrisOn() { return PLACES.view === 'MIRROR' && PLACES.idle === 'IRIS'; }   /* (05za: keep the hole up through the charge -- the iris does the reveal) */
 function placesIdleOn() { return PLACES.view === 'MIRROR' && PLACES.idle !== 'CLOSED'; }   /* (05za's idle gate asks this) */
