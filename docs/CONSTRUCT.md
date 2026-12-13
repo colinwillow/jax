@@ -258,3 +258,10 @@ a hold-to-turn interaction on the right stick (angle accumulated, a ratchet clic
 - `placesCardTex(D)`: a small framed card (1.6 x 0.9 m) above each destination pad's icon, re-queried once per second.
 - `placesHoloGeo(D)`: at hub build, a hologram geometry from the level's own data (position + normal; color / aB added if missing).
 All three fall back to mine when absent or null.
+
+## Float through the gate, never tucked (Colin: "if she's tucked when she jumps through the portal she STAYS tucked")
+- conUntuck(): clears the jump / flip / tuck / roll / slam / swing state, so the game's own airborne rule plays her FLOATING loop (Mixamo Floating: limbs loose, a slow drift). Called at the gate (conGo), every frame of the SHORT lift / hang / fall, and in the skydive (HIGH / conSkyDive / the quick-play drop). The float's lean is softened 0.38 -> 0.18. She lands in the hero landing as before.
+- The CUBE arrival (via=gate) now arrives the same way: floating 6.5 m over the top face while the wave builds in, a beat, the drop, the hero landing (the SHORT arrival tick + its pose hook now run outside the hub too).
+- Hang camera: only the look height snaps now (the rig's own cut places the camera; the extra +6.5 m put it far above her).
+- Title worker's hooks, per their notes: placesCardTex(D) is only asked once that pad is active, then ~1/s; placesHoloGeo(D) is asked LAZILY when that hologram is first needed (re-asked every 0.5 s until non-null), not at hub build.
+- Evidence: tools/evidence/construct_gate_float_land_phone.jpg (hub: tunnel float | hanging over the city | hero landing; cube: floating over the face | hero landing).
