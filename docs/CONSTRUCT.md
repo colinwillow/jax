@@ -289,3 +289,14 @@ Colin OK'd the plan (images/feedback/hub_layout_plan_topdown.png); the orchestra
 - Debug: JAX.construct.lay() returns mode, R, set, rooms, gate, pads, murals, ann, boxes, her (all relative to the hub centre).
 - Tests (headless): east room wall stops her at x 41.7 (room rim 42 minus her radius). A tp outside the NE main arc is clamped back to r 29.7. Galleries hold her at 8 m on a main arc (bearing 45) and on the east room's arc; the doorway has no gallery (she falls). BALL pad arms the gate (0.98); walking into the portal room's gate starts the dissolve. STAGE entry: title pose on the set at (0, 21.2), swing, she walks off north. CLASSIC regression: same pads, gate, spawn as 1870.
 - Evidence: images/feedback/hub_circle_topdown.jpg, hub_circle_eye_phone.jpg, hub_circle_eye_wide.jpg.
+
+## SET CAMERA: CLEAR (default) / OFF — perf row, live (jax.setCam)
+Colin, via the orchestrator after 1875: the follow camera sat inside the set when she stood in front of it, and she walks off from there.
+- The game's smart camera only tests voxel cells, so it never saw the set. conCamClip runs once a frame at render (in conLight, like the STAGE entry camera). It never runs during the intro or with the debug cam, and it re-aims at the same look point.
+- CLUTTER: while the camera or she is inside the chamber's volume (CONTS.box), the hanging cables REEL UP and the holo column, beam and decals switch off. They ease back once both are out. The cables are layers.set.m.cables + the chb.chains mesh: the hub builds the chamber merged, so layers.cables is empty there.
+- SOLIDS: the line from her head to the camera is cast at 12 Hz against the set's solid meshes (the chamber minus cables / holo / beam / decals / card, + scaffold, walkways, crates, steps, posters). If blocked, the camera pulls in to just short of the hit when that leaves 3.4 m or more; otherwise it lifts +3 / 6 / 9 / 12 m to the first clear line. Eased: in fast, out slow.
+- Only while the set is fully up (a fold owns the cables), and only within 34 m of it.
+- conReel(q) is shared with the SET FOLD: the fold's "cables reel in" step now reels the merged cables + chains too (before, it only reeled the empty layers.cables).
+- Debug: JAX.construct.setCam(on?) returns hv (clutter 0..1), reel, k / lift (the boom), hits, ms. JAX.construct.pick(nx, ny) names the meshes under a screen point.
+- Tests (phone, headless): after the STAGE entry the camera is behind her on the deck and the cables are reeled (0.02). At 2 m in front they hang again (1). A pad fold reels them and the CHARACTER rise restores them. Cast cost is about 3 ms per cast at 12 Hz in swiftshader.
+- Evidence: images/feedback/hub_set_camera_before_after.jpg.
