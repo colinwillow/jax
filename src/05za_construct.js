@@ -1945,7 +1945,14 @@ function conArm(id) { const DD = CON_DEST.find(d => d.id === id);
 // PRE-WARM (on the step, not on the gate): the place's programs compiled + its data uploaded while she walks to the gate -- a few objects a frame
 //   story: the city's own resident pieces (the hub slice, the statics, the streets: hidden in the Construct) get their look / GI patches + compile, hidden;
 //   arena: the stadium is BUILT now (its group + colliders, far off at its own spot, compiled by arnBuild) -- the gate only has to switch it on.
+/* (the "desolate start": the city's chunks were only generated after she arrived, one at a time, each dropping in) the stability worker's CHSTG.prebuild:
+   at the story pad press the arrival ring (5 x 5 chunks round the spawn, nearest first) is built over frames, already appeared, held 90 s -- the city is
+   standing when the warp lets her out */
+function conChunkPre() { if (typeof CHSTG === 'undefined' || !CHSTG.prebuild || typeof CH === 'undefined' || CON.chunkPre) return; const sp = SLICE.spawn, cs = CH.size, cx0 = Math.round(sp[0] / cs), cz0 = Math.round(sp[2] / cs), L = [];
+  for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) L.push([cx0 + dx, cz0 + dz, dx * dx + dz * dz]); L.sort((a, b) => a[2] - b[2]);
+  const t0 = performance.now(); CON.chunkPre = { n: 0, ms: 0, done: false }; CHSTG.prebuild(L.map(q => [q[0], q[1]]), { ms: 6, hold: 90 }).then(out => { CON.chunkPre = { n: out.length, ms: Math.round(performance.now() - t0), done: true }; }, () => { CON.chunkPre.done = true; }); }
 function conPrewarm(p) { const t0 = performance.now(); p.warm = { t0, q: [], ms: 0, done: false };
+  if (p.D.id === 'story') conChunkPre();
   if (p.D.id === 'story') { const L = []; for (const o of scene.children) if (o === SL.group || o === staticGroup || /^street_/.test(o.name || '')) L.push(o); p.warm.q.push(...L); if (CONDR.on) for (const o of L) conDrawWarmQ(o, p.warm.q); }   /* + their buffers uploaded (draw-time warm) */
   else if (p.D.id === 'arena') p.warm.q.push('arena', 'arenaKids', 'ballWait'); CON.warmQ = p.warm; }
 /* (the arrival freeze, step 2) DRAW-TIME WARM: compile doesn't upload geometry -- the destination's first draws uploaded ~20 buffers at once. Each mesh is
