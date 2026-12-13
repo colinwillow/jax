@@ -193,7 +193,7 @@ function hubTick(H, dt, near) { H.t += dt; const P = player;
   const K = H.gen ? null : HIVE_KINDS[H.kind]; let open = 0; /* (build 571) a GENERATOR spawns nothing: it powers its base */
   if (H.st === 'idle') { if (near && K) { H.cd -= dt; if (H.cd <= 0) { if (hiveGate(H, K.mine(H.home), K.cap || HIVE.cap)) { H.st = 'open'; H.st_t = 0; sfxSet('whoosh', .25, .7, .8); flyBeep(H.mouth, 600, .1); } else H.cd = H.cdMax = 1; } } }
   else if (H.st === 'open') { H.st_t += dt; open = Math.min(1, H.st_t / HIVE.open);
-    if (H.st_t >= HIVE.open) { const e = netZoneGuest(netHubAt(H)) ? null : K.spawn(H.mouth.x, H.mouth.y, H.mouth.z, H.home, H); /* ONLINE CO-OP: only the host's hives spawn (11_net) */ H.st = 'close'; H.st_t = 0; H.cd = H.cdMax = rand(...HIVE.cd); H.flashT = .18;
+    if (H.st_t >= HIVE.open) { const e = netZoneGuest(netHubAt(H)) ? null : K.spawn(H.mouth.x, H.mouth.y, H.mouth.z, H.home, H); /* ONLINE CO-OP: only the host's hives spawn (11_net) */ H.st = 'close'; H.st_t = 0; H.cd = H.cdMax = rand(...HIVE.cd) * wspnK(K); H.flashT = .18;
       for (let q = 0; q < 14; q++) spark(H.mouth, new THREE.Vector3(rand(-2.5, 2.5), rand(2, 7), rand(-2.5, 2.5)), rand(.3, .6), rand(.25, .5), 8 + Math.floor(rand(0, 4)), H.KV.rgb, { drag: 2.5 });
       puff(H.mouth, H.up.clone().multiplyScalar(3), .5, .3, 1.2, 0xffffff, parseInt((HIVE_COLORS[H.kind] || HIVE_COLORS.flyer).hex.slice(1), 16), true, .8, 2); sfxSet('pop', .35, 1.1, 1.3); if (!e) H.cd = H.cdMax = 1.5; } }
   else if (H.st === 'close') { H.st_t += dt; open = 1 - Math.min(1, H.st_t / .5); if (H.st_t > .5) H.st = 'idle'; }
@@ -542,12 +542,33 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
 // At most HIVE.baseCap of its own alive. Its kind is the sector's (D.kind). Only the host's bases spawn online. Destroyed = it never spawns again.
 HIVE.baseCap = 4; HIVE.baseCd = [2.2, 3.4]; /* (build 575) the build time of a replacement */
 HIVE.roster = { flyer: 3, wasp: 4, golem: 3 }; /* (build 575, docs/HIVES.md) the ROSTER CAP: a base keeps this many of its own alive -- kill one, it sends another; only killing the base ends it */
+// WASP CALM (his, Dec 13: "the wasps -- so annoying... even if you kill their base they just keep coming back, and they come back so fast"). Where wasps came from:
+// a sector BASE's pipe (roster 4 alive, a replacement every 2.2-3.4 s -- the "so fast"), its HUBS (a hub's own cap 3, every 4.5-7.5 s -- they kept spawning after the
+// base's core was blown, while the hub stood: the "keep coming back"), the robugs director (its own mode), and the world's swarms (spawned once at load; HIVE.endless
+// is off, they never respawn). Now: a wasp replacement takes WSPN.x x as long (base + hub), at most WSPN.cap of a hive's own wasps alive, and once a sector's
+// base is BLOWN its hubs spawn no more wasps. TAME (default): slower approach + dive, a longer telegraphed wind-up, longer gaps between dives (still one diving at a
+// time: WASP.slots), a lower flight band (melee + the vertical auto-aim reach them) and a bigger hit body; one hit still kills. Every wasp's spawn SOURCE is logged
+// (JAX.wspn.log: t, src = base:<id> / hub:<id> / robugs / swarm|debug|net). Perf DEBUG: WASP RESPAWN x, WASP CAP, WASP TAME ON / OFF.
+const WSPN = { x: 3, cap: 3, cur: null, log: [], tame: (() => { try { return localStorage.getItem('jax.wtame') !== '0'; } catch (e) { return true; } })(), old: null };
+try { const o = JSON.parse(localStorage.getItem('jax.wspn') || 'null'); if (o) { if (o.x >= 1 && o.x <= 8) WSPN.x = +o.x; if (o.cap >= 1 && o.cap <= 6) WSPN.cap = +o.cap; } } catch (e) {}
+function wspnApply() { HIVE_KINDS.wasp.cap = WSPN.cap; HIVE.roster.wasp = WSPN.cap; if (!WSPN.old) WSPN.old = { speed: WASP.speed, dive: WASP.dive, wind: WASP.wind, cd: WASP.cd.slice(), band: WASP.band.slice(), fly: WASP.fly.slice(), ceil: WASP.ceil };
+  Object.assign(WASP, WSPN.tame ? { speed: 5, dive: 13, wind: .8, cd: [2.8, 4.8], band: [2.4, 6], fly: [2.2, 3.2], ceil: 10 } : WSPN.old); }
+wspnApply();
+const wspnK = K => K === HIVE_KINDS.wasp ? WSPN.x : 1;   /* the replacement time multiplier, wasps only */
+HIVE_KINDS.wasp.spawn = (sp => function (x, y, z, home, H) { if (H && H.S && H.S.blown) return null;   /* a blown base's hubs send no more wasps */
+  WSPN.cur = H && H.S ? 'hub:' + (H.S.D && H.S.D.id) : H && H.out ? 'base' : (home && home.rb) ? 'robugs' : 'hive?'; try { return sp.apply(this, arguments); } finally { WSPN.cur = null; } })(HIVE_KINDS.wasp.spawn);
+spawnWasp = (sw => function (x, z, home) { const W = sw.apply(this, arguments); if (W) { W.src = WSPN.cur || 'swarm|debug|net'; WSPN.log.push({ t: +clock.toFixed(1), src: W.src }); if (WSPN.log.length > 200) WSPN.log.shift();
+    if (WSPN.tame && W.G) { W.G.r = .8; W.G.h = 1.4; W.G.cy = .6; } } return W; })(spawnWasp);
+setTimeout(() => { if (window.JAX) window.JAX.wspn = WSPN; if (typeof perfStep !== 'function') return; const sv = () => { try { localStorage.setItem('jax.wspn', JSON.stringify({ x: WSPN.x, cap: WSPN.cap })); } catch (e) {} wspnApply(); };
+  perfStep('WASP RESPAWN x (the replacement time)', () => WSPN.x, v => { WSPN.x = v; sv(); }, .5, 1, 8, v => 'x' + v.toFixed(1), 'DEBUG'); perfStep('WASP CAP (a hive\'s own alive)', () => WSPN.cap, v => { WSPN.cap = v; sv(); }, 1, 1, 6, v => String(v), 'DEBUG');
+  if (typeof perfRow === 'function') { const b = document.createElement('button'), l = () => b.textContent = 'WASP TAME: ' + (WSPN.tame ? 'ON (slower, lower, bigger to hit, longer gaps)' : 'OFF (the old wasps)'); l();
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); WSPN.tame = !WSPN.tame; try { localStorage.setItem('jax.wtame', WSPN.tame ? '1' : '0'); } catch (er) {} wspnApply(); l(); }); perfRow('DEBUG', b); } }, 0);
 function baseSpawnTick(S, dt) { const P = player, K = HIVE_KINDS[S.D.kind || 'flyer']; if (!K) return; let open = 0; S.spT += dt;
   if (S.sp === 'idle') { if (P.pos.distanceTo(S.c) < HIVE.wake && !P.down) { S.cd -= dt; if (S.cd <= 0) { if (hiveGate(S, K.mine(S.home), HIVE.roster[S.D.kind] || HIVE.baseCap)) { S.sp = 'open'; S.spT = 0; sfxSet('whoosh', .3, .6, .7); flyBeep(S.mouth, 520, .12); } else S.cd = 1; } } }
   else if (S.sp === 'open') { open = Math.min(1, S.spT / .55);
     if (S.spT >= .55) { const out = S.c.clone().add(new THREE.Vector3(rand(-1, 1), 0, rand(-1, 1)).setY(0).normalize().multiplyScalar(4.3)); /* a walker lands beside the drum */
       const e = netZoneGuest(S.c) || rbgQuiet(S) ? null : K.spawn(S.mouth.x, S.mouth.y, S.mouth.z, S.home, { out, b0: S.mouth, up: new THREE.Vector3(0, 1, 0) }); /* ROBUGS: the director spawns here instead (05p) */
-      S.sp = 'close'; S.spT = 0; S.cd = e || netZoneGuest(S.c) || rbgQuiet(S) ? rand(...HIVE.baseCd) : 1.5; S.coreFlash = .15;
+      S.sp = 'close'; S.spT = 0; S.cd = e || netZoneGuest(S.c) || rbgQuiet(S) ? rand(...HIVE.baseCd) * wspnK(K) : 1.5; S.coreFlash = .15;
       for (let q = 0; q < 22; q++) spark(S.mouth, new THREE.Vector3(rand(-3, 3), rand(3, 9), rand(-3, 3)), rand(.3, .6), rand(.3, .55), 8 + Math.floor(rand(0, 4)), S.KV.rgb, { drag: 2.5 });
       for (let q = 0; q < 6; q++) puff(S.mouth, new THREE.Vector3(rand(-1.5, 1.5), rand(2, 5), rand(-1.5, 1.5)), rand(.5, .8), .4, 1.6, 0xffffff, parseInt((HIVE_COLORS[S.D.kind] || HIVE_COLORS.flyer).hex.slice(1), 16), true, .8, 2);
       sfxSet('pop', .55, .9, 1.1); sfxSet('whoosh', .35, 1.2, 1.4); if (S.c.distanceTo(P.pos) < 25) shake = Math.max(shake, .08); } }
