@@ -7,7 +7,7 @@
 // Later jobs (checkpoints, item spawners, teleports, bigger hatches) reuse irisHatchMake(o) -> a hatch object with open(e) and a host group.
 // Cost: the ring (+ its well, slots, glow) ONE mesh in the hall's own material; the 8 blades ONE instanced mesh (the loose cubes' material, no new program);
 // the hologram ONE skinned mesh (+1 program) and the cone ONE mesh (+1 program), both hidden while shut. Perf HUB: IRH HATCH ON / OFF (jax.iris, live).
-const IRH = { on: (() => { try { return localStorage.getItem('jax.iris') !== 'OFF'; } catch (e) { return true; } })(), near: 3, talk: 3, far: 5, openT: .6, riseT: .55,
+const IRH = { on: (() => { try { return localStorage.getItem('jax.iris') !== 'OFF'; } catch (e) { return true; } })(), near: 3, talk: 3, far: 5, openT: .6, riseT: .4, lift: .75,   /* (Colin on 1933: 'the robot is so low') its feet IRH.lift m over the floor (~.5 over the rim), its head ~eye height */
   list: [], holo: null, holoLoading: false, U: { uT: { value: 0 }, uK: { value: 0 } }, built: false,
   lines: ['Psst. Try the wall. Run up it.', 'Hold down on the right stick. Trust me.', 'Nice outfit. Very... tactical.', 'Jump. Then jump again. Physics is a suggestion.', 'The cubes like being kicked. Probably.', 'Grab the jet. The sky is the floor now.', 'Throw one. Lean into it. Like a pitcher.'] };
 const _irV = new THREE.Vector3(), _irM = new THREE.Matrix4(), _irC = new THREE.Color();
@@ -17,10 +17,10 @@ function irisHatchMake(o) { const H = irisHatch({ r: o.r }), g = new THREE.Group
   const ring = new THREE.Mesh(H.ring, CON.hall.material); ring.frustumCulled = true; H.ring.computeBoundingSphere(); g.add(ring);
   const blades = new THREE.InstancedMesh(H.blade, CONL.mesh ? CONL.mesh.material : CON.hall.material, 8); for (let k = 0; k < 8; k++) { blades.setMatrixAt(k, H.bladeAt(k, 0)); blades.setColorAt(k, _irC.setRGB(1, 1, 1)); } blades.frustumCulled = false; g.add(blades);
   /* the light cone up out of the hole (additive, shaped by height + view: no disc), lit with the opening */
-  const hc = 2.6 * o.r / 1.3, cg = new THREE.CylinderGeometry(H.ri * 1.35, H.ri * .92, hc, 28, 1, true).translate(0, hc / 2 + .05, 0);
+  const hc = IRH.lift + .05, cg = new THREE.CylinderGeometry(H.ri * .42, H.ri * .95, hc, 28, 1, true).translate(0, hc / 2 + .05, 0);   /* the PROJECTOR BEAM: from the iris up to its feet, narrowing */
   const cone = new THREE.Mesh(cg, new THREE.ShaderMaterial({ uniforms: { uK: { value: 0 }, uT: IRH.U.uT }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false, fog: false,
     vertexShader: `varying float vY, vF; void main() { vY = position.y / ${hc.toFixed(2)}; vec4 w = modelMatrix * vec4(position, 1.); vec3 n = normalize(mat3(modelMatrix) * normal); vF = abs(dot(n, normalize(cameraPosition - w.xyz))); gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: 'uniform float uK, uT; varying float vY, vF; void main() { float a = pow(1. - vY, 1.6) * pow(vF, 1.4) * (.85 + .15 * sin(vY * 40. - uT * 6.)) * .32 * uK; gl_FragColor = vec4(vec3(.3, .95, 1.) * a, a); }' }));
+    fragmentShader: 'uniform float uK, uT; varying float vY, vF; void main() { float a = pow(1. - vY, 1.6) * pow(vF, 1.4) * (.85 + .15 * sin(vY * 40. - uT * 6.)) * .95 * uK; gl_FragColor = vec4(vec3(.3, .95, 1.) * a, a); }' }));
   cone.visible = false; cone.frustumCulled = false; cone.renderOrder = 6; g.add(cone);
   const h = { g, ring, blades, cone, H, e: 0, k: 0, st: 'shut', t: 0, r: o.r, p: o.p.clone(), up: 0, say: null, sayT: 0, deck: [] }; return h; }
 function irisHatchSet(h, e) { h.e = e; for (let k = 0; k < 8; k++) h.blades.setMatrixAt(k, h.H.bladeAt(k, e)); h.blades.instanceMatrix.needsUpdate = true; }
@@ -60,25 +60,26 @@ function ihTick(dt) { if (!IRH.built) { if (CON.built && CON.hall && typeof iris
     h.k += (Math.max(ko, d < IRH.near * 1.6 ? .35 : 0) - h.k) * Math.min(1, dt * 8);
     if (IRH.dbg) { h.st = IRH.dbg.up > 0 ? 'up' : 'dbg'; h.k = IRH.dbg.k != null ? IRH.dbg.k : 1; }
     const e = IRH.dbg ? IRH.dbg.e : h.st === 'opening' ? sm(h.t / IRH.openT) : h.st === 'closing' ? 1 - sm(h.t / IRH.openT) : (h.st === 'rising' || h.st === 'up' || h.st === 'sinking') ? 1 : 0; if (Math.abs(e - h.e) > 1e-4) irisHatchSet(h, e);
-    h.up = IRH.dbg ? IRH.dbg.up : h.st === 'rising' ? sm(h.t / IRH.riseT) : h.st === 'up' ? 1 : h.st === 'sinking' ? 1 - sm(h.t / IRH.riseT) : 0;
+    const eob = x => { x = Math.min(1, Math.max(0, x)); const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };   /* ease-out with a small overshoot */
+    h.up = IRH.dbg ? IRH.dbg.up : h.st === 'rising' ? eob(h.t / IRH.riseT) : h.st === 'up' ? 1 : h.st === 'sinking' ? 1 - sm(h.t / IRH.riseT) : 0;
     /* the rim: the glow parts of the ring brighten (the hall shader's glow gain is shared, so it is the cone + a lift on the blade tint that carry it) */
     h.cone.visible = h.e > .02; h.cone.material.uniforms.uK.value = h.e * (.6 + .4 * h.k);
     _irC.setRGB(1 + .5 * h.k, 1 + .9 * h.k, 1 + 1.1 * h.k); for (let k = 0; k < 8; k++) h.blades.setColorAt(k, _irC); if (h.blades.instanceColor) h.blades.instanceColor.needsUpdate = true;
     // the hologram: rises out of the hole, faces her, bobs
     const Ho = IRH.holo; if (Ho && h === IRH.list[0]) { Ho.g.visible = h.up > .01; if (Ho.g.parent !== h.g.parent) h.g.parent.add(Ho.g);
-      const bob = Math.sin(IRH.U.uT.value * 2.1) * .05 * h.up; Ho.g.position.set(h.p.x, -Ho.h + (Ho.h + .25) * h.up + bob, h.p.z);
+      const bob = Math.sin(IRH.U.uT.value * 2.1) * .05 * h.up; Ho.g.position.set(h.p.x, -Ho.h + (Ho.h + IRH.lift) * h.up + bob, h.p.z);
       const want = Math.atan2(P.pos.x - h.p.x, P.pos.z - h.p.z); let dy = want - Ho.g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); Ho.g.rotation.y += dy * Math.min(1, dt * 4);
-      IRH.U.uK.value = h.up * (.9 + .1 * Math.sin(IRH.U.uT.value * 31)); }
+      IRH.U.uK.value = Math.min(1, h.up) * (.9 + .1 * Math.sin(IRH.U.uT.value * 31)); }
     // TALK: up + she is close -> a line (a fresh one every ~7 s while she stays)
     if (h.st === 'up' && (d < IRH.talk || (IRH.dbg && IRH.dbg.say))) { h.sayT -= dt; if (h.sayT <= 0) { if (!h.deck.length) { h.deck = IRH.lines.map((_, i) => i).sort(() => Math.random() - .5); } h.say = IRH.lines[h.deck.pop()]; h.sayT = 6; h.bubT = 0; ihBlip();
         if (!h.bub) { h.bub = document.createElement('div'); h.bub.className = 'hubsay'; document.body.appendChild(h.bub); } if (typeof hubSayText === 'function') hubSayText(h.bub, h.say, '#36f4ff'); else h.bub.textContent = h.say; } } else if (h.st !== 'up') h.sayT = 0;
     if (h.bub) { h.bubT = (h.bubT || 0) + dt; const near = h.st === 'up' && (d < IRH.talk + .6 || (IRH.dbg && IRH.dbg.say)); h.bubA = Math.max(0, Math.min(1, (h.bubA || 0) + (near ? dt / .15 : -dt / .35))); const a = h.bubA;   /* (stays up while she is close: a fresh line every 6 s) */
-      _irV.set(h.p.x, (IRH.holo ? IRH.holo.h : 1) + .55, h.p.z).project(camera); const on = a > 0 && _irV.z < 1 && Math.abs(_irV.x) < 1.1 && Math.abs(_irV.y) < 1.1;
+      _irV.set(h.p.x, IRH.lift + (IRH.holo ? IRH.holo.h : 1) + .38, h.p.z).project(camera); const on = a > 0 && _irV.z < 1 && Math.abs(_irV.x) < 1.1 && Math.abs(_irV.y) < 1.1;
       if (IRH.bubHold) continue; h.bub.style.opacity = on ? a.toFixed(2) : '0'; if (on) { if (typeof hubSayPos === 'function') hubSayPos(h.bub, (_irV.x + 1) / 2 * innerWidth, (1 - _irV.y) / 2 * innerHeight); else { h.bub.style.left = ((_irV.x + 1) / 2 * innerWidth).toFixed(0) + 'px'; h.bub.style.top = ((1 - _irV.y) / 2 * innerHeight).toFixed(0) + 'px'; } } } } }
 update = (up => function (dt) { const r = up.apply(this, arguments); try { if (typeof CON !== 'undefined' && CON.on) ihTick(Math.min(.1, dt || 0)); } catch (e) { if (!IRH.terr) { IRH.terr = 1; console.warn('iris tick', e); } } return r; })(update);
 /* (debug) place hatch 0's bubble from the camera as it was last rendered (the photo cam lands in the render hook, after the tick) */
 IRH.bubNow = () => { const h = IRH.list[0]; if (!h || !h.bub) return null; let cam = camera; const o = CON.camOv; if (o) { cam = new THREE.PerspectiveCamera(o[6] || camera.fov, innerWidth / innerHeight, .1, 500); cam.position.set(CON.c.x + o[0], o[1], CON.c.z + o[2]); cam.lookAt(CON.c.x + o[3], o[4], CON.c.z + o[5]); cam.updateMatrixWorld(); }
-  _irV.set(h.p.x, (IRH.holo ? IRH.holo.h : 1) + .55, h.p.z).project(cam); h.bub.style.opacity = '1'; if (typeof hubSayPos === 'function') hubSayPos(h.bub, (_irV.x + 1) / 2 * innerWidth, (1 - _irV.y) / 2 * innerHeight); else { h.bub.style.left = ((_irV.x + 1) / 2 * innerWidth).toFixed(0) + 'px'; h.bub.style.top = ((1 - _irV.y) / 2 * innerHeight).toFixed(0) + 'px'; } IRH.bubHold = true; const R = h.bub.getBoundingClientRect(); return [h.bub.textContent, Math.round(R.left), Math.round(R.top), Math.round(R.width), getComputedStyle(h.bub).opacity, h.bub.className]; };
+  _irV.set(h.p.x, IRH.lift + (IRH.holo ? IRH.holo.h : 1) + .38, h.p.z).project(cam); h.bub.style.opacity = '1'; if (typeof hubSayPos === 'function') hubSayPos(h.bub, (_irV.x + 1) / 2 * innerWidth, (1 - _irV.y) / 2 * innerHeight); else { h.bub.style.left = ((_irV.x + 1) / 2 * innerWidth).toFixed(0) + 'px'; h.bub.style.top = ((1 - _irV.y) / 2 * innerHeight).toFixed(0) + 'px'; } IRH.bubHold = true; const R = h.bub.getBoundingClientRect(); return [h.bub.textContent, Math.round(R.left), Math.round(R.top), Math.round(R.width), getComputedStyle(h.bub).opacity, h.bub.className]; };
 /* (debug) the photo cam on hatch 0: 'eye' = her eye height from d m, 'top' = straight down */
 IRH.cam = (v = 'eye', d = 4.2) => { const h = IRH.list[0]; if (!h) return null; const c = CON.c, a = Math.atan2(c.x - h.p.x, c.z - h.p.z) - .9;
   CON.camOv = v === 'top' ? [h.p.x - c.x + .001, 4.6, h.p.z - c.z + .02, h.p.x - c.x, 0, h.p.z - c.z, 50] : [h.p.x - c.x + Math.sin(a) * d, 1.55, h.p.z - c.z + Math.cos(a) * d, h.p.x - c.x, .6, h.p.z - c.z, 55]; return h.p.toArray(); };
