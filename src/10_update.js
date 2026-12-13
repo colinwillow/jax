@@ -882,7 +882,7 @@ function playLoad() { if (PLOAD.on) { try { ldlog('PLAY LOADER asked again while
   const wuIv = WU ? setInterval(() => { try { if (NET.on && WARMUP.hold) netEv('wu', { on: 1 }); } catch (e) {} }, 2000) : 0; /* (online) said again while it runs: the room may connect after START */
   (async () => {
     const shown = [], culled = [];
-    bbStep('hero clips'); for (const id in RECS) try { await heroClipsFull(RECS[id]); } catch (e) {} /* (1562) the clips the select screen skipped (07 CLIP LAZY), under the loader */
+    bbStep('hero clips'); for (const id in RECS) { const R = RECS[id]; if (CLIPLAZY.loadPicked && (SAFEBOOT.on || MEMSAFE.low) && R && R.scene !== model) continue; /* (1831, his LOW death IN this step on 1828: tex 90 geo 256, the world landing at once) phones build only HER clips here -- another hero's come when she is used (07 useChar) */ try { await heroClipsFull(R); } catch (e) {} } /* (1562) the clips the select screen skipped (07 CLIP LAZY), under the loader */
     bbStep('sounds'); try { await sndPrebuild(frame); } catch (e) { console.warn('[snd prebuild]', e); } /* (1521) the game's sounds built HERE, behind the cover */ if (LOADLEAN.on && MEMSAFE.low) sfxAfterSpawn(); else if (WU) { WARMUP.noDraw = true; try { await wuSounds(); } finally { WARMUP.noDraw = false; } } else try { for (const n of (typeof sndHot === 'function' ? sndHot() : Object.keys(SNDRAW))) if (SNDRAW[n]) sndGet(n); } catch (e) {} /* every SFX decoded now, not on its first play (1059: a few a frame) */
     try { await frame(); await frame();
       /* (hitch hunt, his 707: "immediately when the enemies show up there's a hitch... maybe an enemy type I haven't seen") the boot-time spawns (robot
