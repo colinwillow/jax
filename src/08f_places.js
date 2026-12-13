@@ -35,6 +35,7 @@ function placesHoleScene(D, C) { if (PLACES.view !== 'REAL' || !D) return null; 
   PLHU.uPano.value = P.tex; PLHU.uT.value = performance.now() / 1000; return S; }
 // ---- THE CARD: the real shots, a slow crossfade (5 s each, 1.2 s fade)
 function placesCardTex(D) { if (PLACES.view !== 'REAL' || !D) return null; const id = D.id; let K = PLACES.card[id];
+  if (!K && typeof CON !== 'undefined' && CON.on && CON.arm !== id) return null; /* 05za asks for every pad from hub load: nothing loads until THAT pad is armed */
   if (!K) { K = PLACES.card[id] = { bms: [], cv: document.createElement('canvas'), tex: null, t0: performance.now(), last: 0 }; K.cv.width = 512; K.cv.height = 288;
     for (const f of ['shot1.webp', 'shot2.webp', 'shot3.webp']) placesQueue(id, f, bm => { K.bms.push(bm); }, { resizeWidth: 512, resizeHeight: 288, resizeQuality: 'high' }); return null; } /* decoded at the card's size: .56 MB each, not 2.3 */
   if (!K.bms.length) return null; if (!K.tex) { K.tex = new THREE.CanvasTexture(K.cv); K.tex.colorSpace = THREE.SRGBColorSpace; }
