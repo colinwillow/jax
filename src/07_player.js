@@ -267,6 +267,11 @@ const CHARS_ALL = [ /* (1371) the FULL list: a hidden hero can still lend its cl
   // way: CYANIDE's clips, every new-hero default (weapon joints, armAuto, the one-hand pistol, blade aim, down-shot arms, IDLE FEET PLANT, KTX2 copy). Voice:
   // the brute set (no lines yet: VO_PENDING). Head lamps (he wears headphones). Accent / select colour #ffc83a.
   { id: 'mammoth', name: 'MAMMOTH', voice: 'brute', lampMount: 'head', file: './models/characters/mammoth.glb?v=' + BUILD, clipsFrom: 'cyber', leanFix: 0, poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.68, /* (a big guy: ~1.61 m to the head in game, the tallest) */ titleLift: 30, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
+  // (Dec 13) KILO (his models/characters/kilo.glb, commit 123be96; Colin: "he's a big boy"): the same TRIPO-on-MIXAMO kind as MAMMOTH (52 joints with fingers,
+  // no own clips, one 2K WebP colour map -> 1K at load), onboarded the same way from MAMMOTH's big-body row: CYANIDE's clips retargeted to him, every
+  // new-hero default (weapon joints derived + re-seated, armAuto clearance, the one-hand pistol, IDLE FEET PLANT, head lamps), the KTX2 copy. Voice: the
+  // brute set (no lines yet: VO_PENDING). Select dance: pump (the big-body one).
+  { id: 'kilo', name: 'KILO', voice: 'brute', lampMount: 'head', file: './models/characters/kilo.glb?v=' + BUILD, clipsFrom: 'cyber', leanFix: 0, poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.68, titleLift: 30, ownIdle: true, heft: 1.6, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
   // BUNNY MIX (the SEGMENT SWAP prototype, docs/CUSTOMIZATION.md): BUNNY BASE with BUNNY's robotic RIGHT FOREARM swapped in (tools/fx -> work: segswap.mjs: the base's
   // forearm-R triangles cut by dominant bone, the donor's re-seated into the base's bind space bone by bone, skinned to her skeleton; its own material = 2 draws). DEV hero.
   { id: 'bunnymix', name: 'BUNNY MIX', dev: true, danceArm: [18, 18], /* (1345) BUNNY's measured title spread: the same body */ voice: 'cute', file: './models/characters/bunny_mix.glb?v=' + BUILD, clipsFrom: 'cyber', leanFix: 0, poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.5, titleLift: 30, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
@@ -379,7 +384,7 @@ function danceCalm(c, k) { if (k >= .999) return; const q = new THREE.Quaternion
 /* SELECT DANCES: each hero's own (his personality; neighbours on the select carousel never share one -- checked at boot, SELDANCE.clash). Unlisted = dance_01. */
 const SELDANCE = { per: (() => { try { return localStorage.getItem('jax.seldance') !== 'ONE'; } catch (e) { return true; } })(),
   map: { cyanb: 'groove', cyanrobe: 'twist', cyberx: 'pump', cyber4: 'bounce', robot: 'dance_01', roach: 'shuffle', peaches: 'twist', hero_new: 'pump', pink: 'bounce', pink2: 'groove',
-    moussa: 'shuffle', relic: 'dance_01', r0h4: 'pump', stretch: 'shuffle', bunny: 'bounce', bunnybase: 'twist', rodeo: 'shuffle', havoc: 'groove', bug: 'bounce', mammoth: 'pump', bunnymix: 'twist' } };
+    moussa: 'shuffle', relic: 'dance_01', r0h4: 'pump', stretch: 'shuffle', bunny: 'bounce', bunnybase: 'twist', rodeo: 'shuffle', havoc: 'groove', bug: 'bounce', mammoth: 'pump', kilo: 'pump', bunnymix: 'twist' } };
 /* (Colin, Dec 12: "he needs to film every hero ... ONLY TWO dances for now: the one HAVOC uses (his favourite) and the ORIGINAL one everyone used") SELECT DANCES: TWO
    (default): the roster alternates groove / dance_01 in SELDANCE.map's order (HAVOC groove); ALL = the per-hero variety (twist / pump / bounce / shuffle -- kept,
    unused). Perf SELECT DANCE POOL: TWO / ALL (jax.seldpool). */
