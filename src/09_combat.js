@@ -572,7 +572,8 @@ function meleeVel(dt) {
     const wl = wish.length(); if (EXIT.on && wl > .2 && (wish.x * Math.sin(m.h) + wish.z * Math.cos(m.h)) / wl > .5 && !(m.lock && m.tgt && Math.hypot(m.tgt.x - P.pos.x, m.tgt.z - P.pos.z) < MEL.arrive))
       v = Math.max(v, Math.max(MEL.flow.floor, Math.min(m.v0 || 0, RUN)) * Math.min(1, wl)); }
   if (m.segT > 0) { const f = 1 - m.segT / MEL.seg.dur; v = Math.max(v, m.segV * (f < MEL.carry ? 1 : 1 - (f - MEL.carry) / (1 - MEL.carry))); m.segT -= dt; }
-  if (MKM.on && m.cv) { const dx = Math.sin(m.h), dz = Math.cos(m.h), along = m.cv.x * dx + m.cv.z * dz, add = Math.max(0, v - Math.max(0, along)); P.vel.x = m.cv.x + dx * add; P.vel.z = m.cv.z + dz * add; } /* (MKM) her entry momentum kept, the lunge on top along the strike */
+  if (MKM.on && m.cv && mkmLock(P, m, v, m.tgt, MEL.arrive)) {} /* (MKM LOCK) a strike locked on a target: her momentum TURNED onto it, stopping on arrival */
+  else if (MKM.on && m.cv) { const dx = Math.sin(m.h), dz = Math.cos(m.h), along = m.cv.x * dx + m.cv.z * dz, add = Math.max(0, v - Math.max(0, along)); P.vel.x = m.cv.x + dx * add; P.vel.z = m.cv.z + dz * add; } /* (MKM) her entry momentum kept, the lunge on top along the strike */
   else { P.vel.x = Math.sin(m.h) * v; P.vel.z = Math.cos(m.h) * v; } P.yaw = m.h; melDrive(m, dt);
 }
 /* MELEE KEEPS MOMENTUM (his: "with a lot of momentum, a right-stick swipe UP completely cancels her momentum. The swipe DOWN (slide tackle) keeps it, and that's
@@ -580,6 +581,16 @@ function meleeVel(dt) {
    MEL.flow.carryMax = 4.8 m/s), so at 10 m/s a strike braked her to ~5. Now (ON) the velocity she had when the strike began (P.mel.cv, horizontal) is kept
    through the whole swing and the lunge is added on top along the strike -- only where the lunge is faster than her own speed that way (the slide's rule) --
    so a strike never slows her. Ground + air (the air kick's vertical aim is unchanged). Perf PLAYER & MOVES: MELEE KEEPS MOMENTUM ON / OFF. */
+/* (his, on 1924: "MELEE AIM ASSIST GOT WORSE -- it used to feel so good, I'd just swipe and hit them. Now it's either not going towards them, or it goes towards them but
+   doesn't really hit" + "ON SKATES it's worse: the swipe toward a guy who isn't dead ahead doesn't change her path") MKM (1738) kept her whole entry velocity through the strike
+   and only ADDED the lunge -- so a locked strike's own braking onto the target (the arrive limit) was gone: running past, she slid by; running at it, she overshot it.
+   MKM LOCK: when the strike is LOCKED on a target (the one melee aim), her speed is kept but TURNED onto the target -- max(her entry speed, the lunge) along the line
+   to it -- and within the arrive distance it eases down to the lunge's own (it stops ON the target, the swing meets it). No lock = 1738's rule. ON SKATES the same
+   velocity is written into the skate's own (P.sk.v: the blades move her from it), so a swipe bends her path onto the target too. */
+function mkmLock(P, m, v, tgt, arrive) { if (!m.lock) return false; const T = m.tgtG && m.tgtG.alive ? (m.tgtG.c || m.tgtG.pos) : tgt; if (!T) return false;
+  const dx = T.x - P.pos.x, dz = T.z - P.pos.z, d = Math.hypot(dx, dz); if (d < .05) { P.vel.x = P.vel.z = 0; return true; }
+  const carry = Math.hypot(m.cv.x, m.cv.z) * (MKM.keep ?? .9), near = d < arrive + .6, s = near ? Math.min(Math.max(v, 0), Math.max(1, (d - arrive * .6) * 6)) : Math.max(v, carry);
+  P.vel.x = dx / d * s; P.vel.z = dz / d * s; m.h = Math.atan2(dx, dz); if (P.sk && P.sk.v) { P.sk.v.x = P.vel.x; P.sk.v.z = P.vel.z; } return true; }
 var MKM = { on: (() => { try { return localStorage.getItem('jax.mkm') !== '0'; } catch (e) { return true; } })() };
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'MELEE KEEPS MOMENTUM: ' + (MKM.on ? 'ON' : 'OFF'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); MKM.on = !MKM.on; try { localStorage.setItem('jax.mkm', MKM.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); if (window.JAX) window.JAX.MKM = MKM; }, 0);
