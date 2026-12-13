@@ -131,11 +131,11 @@ const CONDIS = `if (uDis.w > 0.) { vec3 dq = floor(DWP * 2.); float dn = fract(s
 // ---- the block material: white blocks AND neon in one program (aG = glow: the vertex colour as emissive x uGK; aAO = the baked crease / floor-contact shade)
 const CONTEX = { tex: null }; function conHvTex() { if (CONTEX.tex) return CONTEX.tex; const t = new THREE.TextureLoader().load('./textures/mat_heaven.webp?v=' + BUILD); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return CONTEX.tex = t; }
 CONU.uHv = { value: null }; CONU.uHvK = { value: CONPAL.on ? 1 : 0 };
-const CONCH0 = { value: new THREE.Vector4(0, 0, 0, 0) };   /* (GATE CHASE) the rim's slot chase: (cx, cy, k, phase); 0 = off for every other block material (same program) */
+const CONCH0 = { value: new THREE.Vector4(0, 0, 0, 0) }, CONLOC0 = { value: 0 };   /* (GATE CHASE) the rim's slot chase: (cx, cy, k, phase); 0 = off for every other block material (same program) */
 function conMat(gk, ch) { const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .38, metalness: 0, envMapIntensity: .55 }); m.userData.noLook = true; m.userData.gi = 1; m.userData.dis = 1; CONU.uHv.value = conHvTex();
   m.onBeforeCompile = s => { s.uniforms.uAO = CONU.uAO; s.uniforms.uGK = gk || CONU.uGK; s.uniforms.uHv = CONU.uHv; s.uniforms.uHvK = CONU.uHvK; s.uniforms.uWarm = CONU.uWarm; s.uniforms.uPLp = CONU.uPLp; s.uniforms.uPLc = CONU.uPLc; s.uniforms.uMood = CONU.uMood; s.uniforms.uMSp = CONU.uMSp; s.uniforms.uMSc = CONU.uMSc; { const X = CONTX(); s.uniforms.uPnl = { value: X.pnl }; s.uniforms.uGrn = { value: X.grn }; s.uniforms.uHt = CONU.uHt; }
-    s.uniforms.uDis = CONU.uDis; s.uniforms.uPL = CONU.uPL; s.uniforms.uGch = ch || CONCH0;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aG; attribute float aAO; varying float vG; varying float vAO; varying vec3 vWp; varying vec3 vWn;').replace('#include <begin_vertex>', `#include <begin_vertex>
+    s.uniforms.uDis = CONU.uDis; s.uniforms.uPL = CONU.uPL; s.uniforms.uGch = ch || CONCH0; s.uniforms.uLoc = m.userData.uLoc || CONLOC0;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aG; attribute float aAO; uniform float uLoc; varying float vG; varying float vAO; varying vec3 vWp; varying vec3 vWn; varying vec3 vTp; varying vec3 vTn;').replace('#include <begin_vertex>', `#include <begin_vertex>
   vG = aG; vAO = aAO; { vec4 cwp = vec4(transformed, 1.);
   #ifdef USE_INSTANCING
     cwp = instanceMatrix * cwp;
@@ -144,22 +144,22 @@ function conMat(gk, ch) { const m = new THREE.MeshStandardMaterial({ vertexColor
   #ifdef USE_INSTANCING
     wn = mat3(instanceMatrix) * wn;
   #endif
-    vWn = normalize(mat3(modelMatrix) * wn); }`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uAO, uGK, uPL, uHvK, uHt; uniform sampler2D uHv, uPnl, uGrn; uniform vec4 uDis, uGch; ' + CONPOOL + ' varying float vG; varying float vAO; varying vec3 vWp; varying vec3 vWn;')
+    vWn = normalize(mat3(modelMatrix) * wn); vTp = uLoc > .5 ? cwp.xyz : vWp; vTn = uLoc > .5 ? normalize(wn) : vWn; }`);   /* (Colin on 1933: the turning ring's texture swam) uLoc: the panel / grain textures in the mesh's OWN space */
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uAO, uGK, uPL, uHvK, uHt; uniform sampler2D uHv, uPnl, uGrn; uniform vec4 uDis, uGch; ' + CONPOOL + ' varying float vG; varying float vAO; varying vec3 vWp; varying vec3 vWn; varying vec3 vTp; varying vec3 vTn;')
       .replace('void main() {', 'void main() { float disE = 0., cGold = 0., cWhite = 0., cGrey = 0.; vec3 cTx = vec3(.5);\n' + CONDIS.replace(/DWP/g, 'vWp'))
       .replace('#include <color_fragment>', `#include <color_fragment>
   if (uHvK > 0. && vG < .01) { /* (1724) the heaven MATERIALS by the vertex colour: GOLD = brushed metal, WHITE = matte ceramic, the rest = pale panelled metal; detail from
      mat_heaven (R ceramic, G brushed, B panel grain), one planar sample by the dominant world axis (+ a finer one for the brushing) */
     vec3 vc = vColor.rgb; float mx = max(vc.r, max(vc.g, vc.b)), mn = min(vc.r, min(vc.g, vc.b));
     cGold = smoothstep(.1, .22, vc.r - vc.b) * step(.35, mx); cWhite = (1. - cGold) * smoothstep(.8, .9, mn); cGrey = (1. - cGold) * (1. - cWhite);
-    vec3 an = abs(vWn); vec2 pp = an.x > .6 ? vWp.zy : an.y > .6 ? vWp.xz : vWp.xy;
+    vec3 an = abs(vTn); vec2 pp = an.x > .6 ? vTp.zy : an.y > .6 ? vTp.xz : vTp.xy;
     cTx = texture2D(uHv, pp / 2.6).rgb; float brush = texture2D(uHv, vec2(pp.x / 1.4, pp.y / 1.4 + .37) * (an.y > .6 ? vec2(1.) : vec2(1., 1.))).g;
     float det = cWhite * (.93 + (cTx.r - .5) * .22) + cGold * (.86 + (brush - .5) * .42) + cGrey * (.9 + (cTx.b - .5) * .45);
     diffuseColor.rgb *= mix(1., det / .9, uHvK); cTx.g = brush; }
   ${CONPAL.dark && CONTX().pnl ? `if (uHt > .5 && vG < .01) { /* HUB SKIN CITY (uHt 2): Hazard City's PAINTED BLOCKS -- the block atlas tile (carved STONE on the lighter shells, riveted
      METAL on the darker pieces), box-UV 2 m tiles, the city's own paint formula (x tile / .31, .9) over a mid-dark violet base lifted from the remapped colour
      (its shade kept), trims keep their hue; + grain. (uHt 1 = the 1759 metal panel) */
-    vec3 an2 = abs(vWn); bool city = uHt > 1.5; vec2 pq = (an2.x > .6 ? vWp.zy : an2.y > .6 ? vWp.xz : vWp.xy) / (city ? 2. : 3.);
+    vec3 an2 = abs(vTn); bool city = uHt > 1.5; vec2 pq = (an2.x > .6 ? vTp.zy : an2.y > .6 ? vTp.xz : vTp.xy) / (city ? 2. : 3.);
     float lv = dot(diffuseColor.rgb, vec3(.3333)), ti = city ? (lv > .011 ? 0. : 3.) : 3.; vec2 o = vec2(mod(ti, 2.), 1. - floor(ti / 2.)) * .5, sc = vec2(city ? .484 : .5);
     vec3 pt = textureGrad(uPnl, o + (city ? .008 : 0.) + fract(pq) * sc, dFdx(pq) * sc, dFdy(pq) * sc).rgb; float pl = dot(pt, vec3(.3, .59, .11)), gr = texture2D(uGrn, pq * .6).r;
     if (city) { float tl = ${CONPC.ref ? 'lv * 1.1 + .004' : 'mix(.06, .21, clamp((lv - .003) * 34., 0., 1.))'}; vec3 base = uWarm > .5 ? diffuseColor.rgb / max(lv, .0015) * tl * .9 : mix(vec3(.05, .042, .09), vec3(.2, .17, .31), clamp((lv - .003) * 34., 0., 1.));   /* WARM: the role hue kept */ base = mix(base, diffuseColor.rgb * 3.4, cGold);
@@ -167,7 +167,7 @@ function conMat(gk, ch) { const m = new THREE.MeshStandardMaterial({ vertexColor
     else diffuseColor.rgb *= mix((.45 + 1.7 * pl) * (.78 + .44 * gr), 1., cGold * .6);
     cTx.b = pl; cTx.r = gr; }` : ''}
   diffuseColor.rgb *= mix(1., vAO, uAO) * (1. - vG * .75);
-  if (uPL > 0. && vG < .01) { vec3 an = abs(vWn); vec2 pp = an.x > .6 ? vWp.zy : an.y > .6 ? vWp.xz : vWp.xy; vec2 q = pp / 1.2 + .5; vec2 f = fract(q), w = fwidth(q) * 1.2 + .004;   /* PANEL LINES: faint seams + an inset line, world-space */
+  if (uPL > 0. && vG < .01) { vec3 an = abs(vTn); vec2 pp = an.x > .6 ? vTp.zy : an.y > .6 ? vTp.xz : vTp.xy; vec2 q = pp / 1.2 + .5; vec2 f = fract(q), w = fwidth(q) * 1.2 + .004;   /* PANEL LINES: faint seams + an inset line, world-space */
     float seam = max(1. - smoothstep(0., w.x, min(f.x, 1. - f.x)), 1. - smoothstep(0., w.y, min(f.y, 1. - f.y)));
     float ins = 1. - smoothstep(0., w.x * 1.5, abs(min(min(f.x, 1. - f.x), min(f.y, 1. - f.y)) - .1));
     diffuseColor.rgb *= 1. - (seam * .13 + ins * .045) * uPL; }`)
@@ -585,7 +585,7 @@ function conGateBuild(G, mat0) { const c = CON.c, s = CON.s, gz = -CONGATE.r * s
     conGlow(L, F, .9, .14, .06, x, y, 1.33, CY, 2.2, { rz: a - Math.PI / 2 }); }
   // colliders: the ring's sides above the plinth as boxes (local x / y), its top walkable (jetpack)
   for (let k = 0; k < 16; k++) { const a = k * 2 * Math.PI / 16, x = rm * Math.cos(a), y = Cy + rm * Math.sin(a); if (y - 1 < ph) continue; CON.boxes.push(conBox(F, x, 0, 1.25, 1.0, y - 1.25, y + 1.25)); }
-  const gm = conMat(CON.gateGK = { value: 1.6 }, CON.gateCh = { value: new THREE.Vector4(0, 0, 0, 0) }); const gate = new THREE.Mesh(conMerge(L), gm); gate.frustumCulled = false; G.add(gate); CON.gate = gate;
+  const gm = conMat(CON.gateGK = { value: 1.6 }, CON.gateCh = { value: new THREE.Vector4(0, 0, 0, 0) }); gm.userData.uLoc = { value: 1 };   /* the dial turns: textures in its own space (the gate's geometry is built in place, so own space = world for it) */ const gate = new THREE.Mesh(conMerge(L), gm); gate.frustumCulled = false; G.add(gate); CON.gate = gate;
   // the inner DIAL (its own mesh, turned about the gate's axis while it locks): 40 small blocks with glyph slots
   { const D = []; for (let i = 0; i < 40; i++) { const a = i * 2 * Math.PI / 40, x = (ri - .35) * Math.cos(a), y = (ri - .35) * Math.sin(a);
       conBlk(D, { x: 0, z: 0, ry: 0 }, .9, .55, .6, x, y, 0, CONC.purple3, { rz: a - Math.PI / 2, ch: .05 }); if (i % 2 === 0) conGlow(D, { x: 0, z: 0, ry: 0 }, .3, .14, .05, (ri - .35) * Math.cos(a), (ri - .35) * Math.sin(a), .32, CY, 1.4, { rz: a - Math.PI / 2 }); }
@@ -896,7 +896,15 @@ function conDeckGridBuild(MV) { if (!CONDG.on) return; const c = CON.sc, R = CON
         vec3 col = vec3(.25, .95, 1.1) * (ln * (.55 * sh + .9 * sw + 1.4 * rip) + .05 + rim * .8) + vec3(.6, 1., 1.) * ln * rip * .6;
         gl_FragColor = vec4(col * edge, 1.); }` });
   const M = CONDG.m = new THREE.Mesh(g, m); M.position.set(c.x, CONTS.liftY + .014, c.z); M.renderOrder = 5; M.frustumCulled = true; g.computeBoundingSphere(); MV.add(M); }
-function conDeckGridTick(dt) { const G = CONDG; if (!G.m) return; G.U.uT.value += dt; G.m.position.y = CONTS.liftY + .014 + (CONRISE.dy || 0); const P = player, c = CON.sc, dx = P.pos.x - c.x, dz = P.pos.z - c.z, on = Math.hypot(dx, dz) < G.r + .2 && Math.abs(P.pos.y - G.m.position.y) < .4;
+/* (title worker's sigilKit, 08g) the loading-screen SIGIL under her on the hub stage too, on the deck under the grid; gated on their SIGIL FLOOR switch.
+   Charge: a calm .35, up with the stage rise, a surge on the rise's boot */
+const CONSG = { K: null, surge: 0 };
+function conStageSigilTick(dt) { if (typeof sigilKit !== 'function' || typeof SIGF === 'undefined' || !CONTS.mov) return; const S = CONSG;
+  if (!SIGF.on || CON.st !== 'hall') { if (S.K) S.K.mesh.visible = false; return; }
+  if (!S.K) { S.K = sigilKit({ r: .95 * CONBIG.S, facing: 'floor', k: 2.4 }); CONTS.mov.add(S.K.mesh); }
+  const M = S.K.mesh, c = CON.sc, Rz = CONRISE; M.visible = true; M.position.set(c.x, CONTS.liftY + .009 + (Rz.dy || 0), c.z);
+  if (Rz.boot > 0) S.surge = 1; S.surge = Math.max(0, S.surge - dt * .8); const core = Rz.P && Rz.P[0] ? Math.max(0, Math.min(1, Rz.P[0].v)) : 0; S.K.set(.35 + .4 * core + .25 * S.surge); }
+function conDeckGridTick(dt) { try { conStageSigilTick(dt); } catch (e) {} const G = CONDG; if (!G.m) return; G.U.uT.value += dt; G.m.position.y = CONTS.liftY + .014 + (CONRISE.dy || 0); const P = player, c = CON.sc, dx = P.pos.x - c.x, dz = P.pos.z - c.z, on = Math.hypot(dx, dz) < G.r + .2 && Math.abs(P.pos.y - G.m.position.y) < .4;
   G.U.uF.value.x = dx; G.U.uF.value.y = dz; G.U.uF.value.z += ((on ? 1 : 0) - G.U.uF.value.z) * Math.min(1, dt * 6); }
 function conTsArms(R) { if (!CONARM.on || typeof RARM === 'undefined' || !RARM.on || typeof CHAMBER === 'undefined' || !CHAMBER.anchors) return; const AN = CHAMBER.anchors; if (!AN.ring || AN.ring.length < 4) return;
   let inR = false; for (let a = AN.ring[0]; a; a = a.parent) if (a === R) inR = true; if (!inR) return; R.updateMatrixWorld(true);
@@ -2129,7 +2137,7 @@ function conBuild() { if (CON.built) return; CON.built = true; const c = CON.c, 
   const hall = new THREE.Mesh(conMerge(L), mat), tower = new THREE.Mesh(conMerge(Lt), mat), archM = new THREE.Mesh(conMerge(La), mat);   /* the wall / the hub / the arches + blocks: 3 draws, one program */
   for (const m of [hall, tower, archM]) { m.frustumCulled = false; G.add(m); } CON.hall = hall; CON.tower = tower; CON.archM = archM; try { conDestBuild(G); } catch (e) { console.warn('dest screen', e); CONDSC.err = String(e && e.message || e); } try { conStationBuild(G); } catch (e) { console.warn('stations', e); CONSTN.err = String(e && e.message || e); } try { conCoreBuild(G); } catch (e) { console.warn('hub core', e); CONCORE.on = false; CONCORE.err = String(e && e.message || e); } try { conDistricts(G); conDistUpper(G); conGarageWall(G); } catch (e) { console.warn('hub districts', e); CONDS.err = String(e && e.message || e); }
   // the ring
-  const rg = conRingGeo(CON.ringR), ring = new THREE.Mesh(rg, mat); ring.position.set(c.x, CON.ringY, c.z); ring.frustumCulled = false; G.add(ring); CON.ring = ring;
+  const rg = conRingGeo(CON.ringR), rmat = conMat(); rmat.userData.uLoc = { value: 1 }; const ring = new THREE.Mesh(rg, rmat);   /* its own material (same program): textures in its own space, they ride the turn */ ring.position.set(c.x, CON.ringY, c.z); ring.frustumCulled = false; G.add(ring); CON.ring = ring;
   CON.ringAnn = { r0: CON.ringR - 1.2, r1: CON.ringR + 1.2, y: CON.ringY + .8, ring: 1 }; CON.ann.push(CON.ringAnn);
   // the floor
   const fl = new THREE.Mesh(new THREE.CircleGeometry(CONLAY.on ? CONLAY.Rf : R + 7, CONLAY.on ? 128 : 96).rotateX(-Math.PI / 2), conFloorMat(R, arches)); fl.position.set(c.x, 0, c.z); fl.receiveShadow = true; fl.renderOrder = -1; G.add(fl); CON.floor = fl;
