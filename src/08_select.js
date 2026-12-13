@@ -2751,13 +2751,14 @@ function qdBuild() { const R = .95, N = 8, g = new THREE.Group(); g.name = 'qdIr
   const edgeC = new THREE.MeshBasicMaterial({ color: 0x36f4ff, toneMapped: false }), edgeM = new THREE.MeshBasicMaterial({ color: 0xff3ad2, toneMapped: false });
   const clip = m => { m.onBeforeCompile = sh => { sh.uniforms.uQR = { value: R }; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vQL;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvQL = (modelMatrix * vec4(transformed, 1.)).xyz;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vQL;\nuniform float uQR;\nuniform vec3 uQC;').replace('void main() {', 'void main() {\nif (length(vQL.xz - uQC.xz) > uQR) discard;'); sh.uniforms.uQC = QDROP.uC; }; m.customProgramCacheKey = () => 'qdclip'; };
-  QDROP.uC = { value: new THREE.Vector3() }; [metal, edgeC, edgeM].forEach(clip);
-  const span = Math.PI * 2 / N;
-  for (let i = 0; i < N; i++) { const sh = new THREE.Shape(), a0 = -span * .5 - .18, a1 = span * .5 + .18; /* a sector that overlaps its neighbours (an iris) */
-    sh.moveTo(0, 0); for (let k = 0; k <= 8; k++) { const a = a0 + (a1 - a0) * k / 8; sh.lineTo(Math.sin(a) * R * 1.12, Math.cos(a) * R * 1.12); } sh.closePath();
-    const geo = new THREE.ExtrudeGeometry(sh, { depth: .03, bevelEnabled: true, bevelThickness: .008, bevelSize: .012, bevelSegments: 2, curveSegments: 4 }).rotateX(-Math.PI / 2);
-    const piv = new THREE.Group(), m = new THREE.Mesh(geo, metal); piv.add(m); piv.rotation.y = i * span; piv.position.y = .006 + i * .0015; /* stacked a hair apart: no z-fight */
-    const e1 = new THREE.Mesh(new THREE.BoxGeometry(.012, .012, R * 1.1).translate(0, .045, R * .55), i % 2 ? edgeM : edgeC); e1.rotation.y = a1 - .05; piv.add(e1); /* its leading edge, lit */
+  QDROP.uC = { value: new THREE.Vector3() };
+  const span = Math.PI * 2 / N; /* each blade: a sector, its RIM point at the origin -- opening = it shrinks + twists INTO its rim point (it never leaves the circle) */
+  for (let i = 0; i < N; i++) { const sh = new THREE.Shape(), a0 = -span * .5 - .16, a1 = span * .5 + .16;
+    sh.moveTo(0, 0); for (let k = 0; k <= 8; k++) { const a = a0 + (a1 - a0) * k / 8; sh.lineTo(Math.sin(a) * R, Math.cos(a) * R); } sh.closePath();
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: .03, bevelEnabled: true, bevelThickness: .008, bevelSize: .012, bevelSegments: 2, curveSegments: 4 }).rotateX(-Math.PI / 2).translate(0, 0, R);
+    const piv = new THREE.Group(), m = new THREE.Mesh(geo, metal); m.position.z = -R; piv.add(m); piv.rotation.y = i * span; piv.position.y = .006 + i * .0016; /* stacked a hair apart */
+    const ex = Math.sin(a1) * R, ez = R - Math.cos(a1) * R, el = Math.hypot(ex, R - ez); /* its leading edge: centre (0, R) -> rim corner (ex, ez) in its own frame */
+    const e1 = new THREE.Mesh(new THREE.BoxGeometry(.014, .012, 1), i % 2 ? edgeM : edgeC); e1.scale.z = el; e1.position.set(ex / 2, .046, (R + ez) / 2); e1.rotation.y = Math.atan2(ex, ez - R); m.add(e1);
     g.add(piv); QDROP.blades.push(piv); }
   const ring = new THREE.Mesh(new THREE.TorusGeometry(R + .02, .035, 8, 64).rotateX(Math.PI / 2).translate(0, .03, 0), new THREE.MeshStandardMaterial({ color: 0x2a2734, roughness: .5, metalness: .8 })); g.add(ring);
   for (let i = 0; i < 24; i++) { const t = new THREE.Mesh(new THREE.BoxGeometry(.03, .02, .07), i % 3 ? edgeC : edgeM), a = i / 24 * Math.PI * 2; t.position.set(Math.sin(a) * (R + .07), .035, Math.cos(a) * (R + .07)); t.rotation.y = a; g.add(t); } /* hinge ticks round the rim */
@@ -2769,16 +2770,16 @@ function qdBuild() { const R = .95, N = 8, g = new THREE.Group(); g.name = 'qdIr
         float cl = n(vec2(a * 3.2, log(r + .05) * 3. - uT * 2.6)) * n(vec2(a * 7., log(r + .05) * 6. - uT * 4.)); c = mix(c, vec3(1.), smoothstep(.25, .6, cl) * .8 * smoothstep(.05, .5, r));
         float st = smoothstep(.985, 1., sin(a * 40. + h(vec2(floor(a * 6.4), 1.)) * 6.) ) * fract(log(r + .05) * 2. - uT * 3.); c += st * .35; gl_FragColor = vec4(c, uA); }` }));
   sky.position.y = .004; sky.renderOrder = 2; g.add(sky); QDROP.sky = sky; QDROP.g = g; return g; }
-function qdIris() { const g = QDROP.g || qdBuild(); const B = new THREE.Box3().setFromObject(model); QDROP.y0 = model.position.y; QDROP.feet = B.min.y;
-  const c = new THREE.Vector3(); model.getWorldPosition(c); g.position.set(c.x, B.min.y + .004, c.z); QDROP.uC.value.copy(g.position); stage.add(g); g.visible = true; QDROP.sky.material.uniforms.uA.value = 0;
-  for (const b of QDROP.blades) { b.children[0].position.set(0, 0, 0); b.userData.r0 = b.rotation.y; }
+function qdIris() { const g = QDROP.g || qdBuild(); if (g.parent) g.parent.remove(g); /* measured without itself */ const B = new THREE.Box3().setFromObject(model); QDROP.y0 = model.position.y; QDROP.feet = B.min.y;
+  const c = new THREE.Vector3(); model.getWorldPosition(c); let fy = B.min.y; try { const f = selFloorAt(c.x, c.z, c.y + .35); if (isFinite(f) && f > -50 && f < c.y + .3) fy = f; else fy = c.y; } catch (e) {} QDROP.fy = fy; g.position.set(c.x, fy + .004, c.z); /* the plinth's real top (selFloorAt), not her bind-pose box */ QDROP.uC.value.copy(g.position); stage.add(g); g.visible = true; QDROP.sky.material.uniforms.uA.value = 0;
+  for (const b of QDROP.blades) { const m = b.children[0]; m.scale.set(1, 1, 1); m.rotation.y = 0; }
   QDROP.ph = 'clunk'; QDROP.t = 0; QDROP.cam0 = camera.position.clone(); QDROP.log = [{ ev: 'iris', t: 0 }]; document.body.classList.add('qdrop');
   try { tsfx('latch'); } catch (e) {} try { sfxSet('imp_metal', .5, .55, .6); sfxSet('clang', .35, .5, .5); } catch (e) {} }
 function qdTick(dt) { const Q = QDROP; if (!Q.ph) return; Q.t += dt; const t = Q.t;
   if (Q.ph === 'clunk') { const k = Math.max(0, 1 - t / .35); if (Q.cam0) camera.position.set(Q.cam0.x + (Math.random() - .5) * .05 * k, Q.cam0.y + (Math.random() - .5) * .05 * k, Q.cam0.z);
     if (t > .35) { Q.ph = 'open'; Q.t = 0; Q.log.push({ ev: 'open', t: +t.toFixed(2) }); try { conTone('sawtooth', 180, 420, .85, .05, 1400); conTone('square', 90, 210, .85, .025, 700); sfxSet('whoosh', .35, .7, .9); } catch (e) {} } return; }
   if (Q.ph === 'open') { const u = Math.min(1, t / .8), e = u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2; /* the iris: each blade swings round + slides out under the rim */
-    for (const b of Q.blades) { b.rotation.y = b.userData.r0 + e * .9; b.children[0].position.z = e * Q.R * 1.15; } Q.sky.material.uniforms.uA.value = Math.min(1, u * 3); Q.sky.material.uniforms.uT.value += dt;
+    for (const b of Q.blades) { const m = b.children[0], k = 1 - .97 * e; m.scale.set(k, 1, k); m.rotation.y = e * .5; } Q.sky.material.uniforms.uA.value = Math.min(1, u * 3); Q.sky.material.uniforms.uT.value += dt;
     if (Q.cam0) camera.position.copy(Q.cam0);
     if (u >= 1) { Q.ph = 'fall'; Q.t = 0; Q.v = 0; Q.log.push({ ev: 'fall', t: +t.toFixed(2) }); try { tsfx('latch'); sfxSet('whoosh', .5, .5, .7); } catch (e) {} } return; }
   if (Q.ph === 'fall') { Q.sky.material.uniforms.uT.value += dt * 1.6; Q.v += 16 * dt; model.position.y -= Q.v * dt; /* she drops through (the plinth's top hides what is below the hole's lip) */
@@ -2805,7 +2806,7 @@ function qdLand() { const P = player; let fl = P.pos.y; try { const f = floorBel
   try { sfxSet('whoosh', .55, .45, .6); } catch (e) {}
   const iv = setInterval(() => { if (P.grounded || QDROP.t > 8) { clearInterval(iv); QDROP.log.push({ ev: 'landed', grounded: P.grounded, hero: !!(P.hlDur > 0 || P.hlaW || P.hrdT > 0), t: +QDROP.t.toFixed(2) }); QDROP.ph = null; QDROP.landed = true; } }, 50); }
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'QUICK PLAY DROP: ' + (QDROP.on ? 'ON (the iris trapdoor + skydive in)' : 'OFF (straight in, the loading screen)'); l();
-  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); QDROP.on = !QDROP.on; try { localStorage.setItem('jax.qdrop', QDROP.on ? 'ON' : 'OFF'); } catch (er) {} l(); }); perfRow('TITLE', b); if (window.JAX) JAX.qdrop = QDROP; }, 0);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); QDROP.on = !QDROP.on; try { localStorage.setItem('jax.qdrop', QDROP.on ? 'ON' : 'OFF'); } catch (er) {} l(); }); perfRow('TITLE', b); if (window.JAX) { JAX.qdrop = QDROP; JAX.qdTest = e => { qdIris(); QDROP.ph = null; for (const b of QDROP.blades) { const m = b.children[0], k = 1 - .97 * e; m.scale.set(k, 1, k); m.rotation.y = e * .5; } QDROP.sky.material.uniforms.uA.value = 1; const w = new THREE.Vector3(); QDROP.g.getWorldPosition(w); return { g: w.toArray().map(v => +v.toFixed(2)), parent: QDROP.g.parent && QDROP.g.parent.type, inStage: QDROP.g.parent === stage, cam: camera.position.toArray().map(v => +v.toFixed(2)), layers: camera.layers.mask, R: QDROP.R }; }; } }, 0);
 
 // ---------------------------------------------------------------- (1321, his on 1317 iPhone LANDSCAPE: "in wide screen everything is all messed up") CHOOSE YOUR FIGHTER, WIDE:
 // the sides of the wide screen hold the info, the hero stands framed in the middle --
