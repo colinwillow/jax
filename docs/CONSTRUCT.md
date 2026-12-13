@@ -452,3 +452,8 @@ Colin: the pads are "scattered round the perimeter, you wouldn't even know they'
 - The 1909 iris hatch at (−13.1, −8.3) is 4.9 m from the story pad: no conflict, left where it is.
 - Debug: JAX.construct.fx().reveal {on, ph, u, n}, fx().core {on, e, k}.
 - Evidence: images/feedback/hub_pad_reveal_story_strip_phone.jpg, hub_pad_reveal_cube_strip_phone.jpg (pad step → wide hold → back).
+
+## Gate flood (GATE FLOOD, jax.gateFlood) + iris hole visibility
+- Arming: the rim's light slots CHASE round the ring (3 lobes, fastest while charging). At lock 1 a FLARE (gate glow 6.0 → ~8.4, decays over 0.6 s), then a 1 Hz pulse (6 ± 1.1) while armed. It's done by a per-material uniform (uGch) in the shared block program, which is 0 on every other material, so no new program.
+- With the title worker's PORTAL IDLE: IRIS (placesIrisOn()), the hole stays fully visible from the arm, so their iris can be seen spiralling open during the charge.
+- Debug: JAX.construct.fx().gate {flood, gk, ch, lock}. Evidence: images/feedback/hub_gate_flood_charge_flare_phone.jpg (charge, flare, from the courtyard).
