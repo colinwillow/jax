@@ -31,6 +31,7 @@ function placesHoleScene(D, C) { if (PLACES.view !== 'REAL' || !D) return null; 
           #include <colorspace_fragment>
         }` });   /* the sphere is centred on the DOORWAY: the direction from it, not from the eye = window parallax */
     const g = new THREE.SphereGeometry(30, 48, 24); const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.position.set(0, 1.7, 0); S.add(mesh); PLACES.hole.mesh = mesh; }
+  { const gy = (typeof CONHOLE !== 'undefined' && CONHOLE.gc) ? CONHOLE.gc.y : 1.7; if (PLACES.hole.mesh.position.y !== gy) PLACES.hole.mesh.position.y = gy; } /* the place's horizon through the MIDDLE of the hole (the doorway is ~7 m up: at true eye height it was all sky) */
   PLHU.uPano.value = P.tex; PLHU.uT.value = performance.now() / 1000; return S; }
 // ---- THE CARD: the real shots, a slow crossfade (5 s each, 1.2 s fade)
 function placesCardTex(D) { if (PLACES.view !== 'REAL' || !D) return null; const id = D.id; let K = PLACES.card[id];
