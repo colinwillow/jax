@@ -550,17 +550,23 @@ CONHOLE.on = CONHOLE.look !== 'OLD'; CONHOLE.vox = CONHOLE.look === 'VOXEL';
 // cells' edges lit, dim dithered faces, a scan band sweeping up, rare cells dropping out), an endless voxel floor receding into the fog (a pulse running out),
 // far blocks ASSEMBLING (falling into place, on a loop), a matrix-ish dark sky; + a ring of floating voxel cubes just behind the doorway (strong parallax from
 // the side), and the lens bends harder the more obliquely she looks through it. Same 3 draws, its own 3 programs.
-const CONVX = { u: { uT: CONU.uT, uHor: { value: new THREE.Color() }, uFN: { value: 40 }, uFF: { value: 420 } } };
+// (1827, Colin: "the blocks ... are the wrong colours ... a Rubik's-cube palette ... literally the palette of the place you're going to") ONE small palette per
+// place, SAMPLED from a real frame of it (k-means on its own render): a dark BASE, a MID, a LIGHT, its ACCENT (glow only), + a small HAZARD tone where it has one.
+// The voxel world + the hologram use only these; the hub reference frames them (the pink rim, the CYAN scan-lines).
+const CONDP = { story: { b: 0x241e41, m: 0x533f69, l: 0xaa94a9, a: 0xf8bf75, hz: 0xd78650 },   /* HAZARD CITY: indigo-plum blocks, mauve-grey, amber light */
+  arena: { b: 0x3e3459, m: 0x6d5f8c, l: 0xc2b4ce, a: 0xfd73d4, hz: 0xd8b850 },   /* BALL ARENA: the lavender deck + its pink team light (the goals' thin yellow band) */
+  cube: { b: 0x201138, m: 0x692a81, l: 0x90588b, a: 0xdebd69, hz: 0xdb57b5 } };   /* CUBE: deep violet + its gold grid */
+const CONVX = { u: { uAcc: { value: new THREE.Color() }, uT: CONU.uT, uHor: { value: new THREE.Color() }, uFN: { value: 40 }, uFF: { value: 420 } } };
 const CONVX_HASH = `float vxh(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); } float vxn(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }`;
 function conVoxBlockMat() { return new THREE.ShaderMaterial({ uniforms: CONVX.u, vertexColors: true,
-  vertexShader: `uniform float uT; varying vec3 vW, vN, vC; varying float vS, vF; ${CONVX_HASH}
+  vertexShader: `uniform float uT; uniform vec3 uAcc; varying vec3 vW, vN, vC; varying float vS, vF; ${CONVX_HASH}
     void main() { vec3 ip = instanceMatrix[3].xyz; float s = vxh(ip.xz + ip.y); vS = s; float far = smoothstep(170., 300., -ip.z + abs(ip.x) * .3); vF = far;
       vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.); float ph = fract(uT * .09 + s); w.y += far * pow(1. - smoothstep(0., .3, ph), 2.) * 70.;   /* far blocks ASSEMBLE: they fall into place, on a loop */
       vW = w.xyz; vN = normalize(mat3(instanceMatrix) * normal); vC = instanceColor * color; gl_Position = projectionMatrix * viewMatrix * w; }`,
-  fragmentShader: `uniform float uT, uFN, uFF; uniform vec3 uHor; varying vec3 vW, vN, vC; varying float vS, vF; ${CONVX_HASH}
+  fragmentShader: `uniform float uT, uFN, uFF; uniform vec3 uHor, uAcc; varying vec3 vW, vN, vC; varying float vS, vF; ${CONVX_HASH}
     void main() { vec3 n = abs(vN); vec2 f = n.x > .5 ? vW.zy : (n.y > .5 ? vW.xz : vW.xy); float vs = 1.6; vec2 cl = floor(f / vs), g = abs(fract(f / vs) - .5);
       float ln = smoothstep(.41, .49, max(g.x, g.y)), ch = vxh(cl + vS * 17.); if (ch > .985 - vF * .25 && vxh(cl + floor(uT * 3.)) > .5) discard;   /* cells drop out (more at the far edge) */
-      vec3 c = vC * (.12 + .22 * ch) * (.75 + .25 * step(.5, vxn(gl_FragCoord.xy))) + vC * 1.7 * ln;
+      vec3 c = vC * (.45 + .3 * ch) * (.8 + .2 * step(.5, vxn(gl_FragCoord.xy))) + uAcc * 1.5 * ln;   /* (1827) dim near-monochrome faces in the place's tones, EDGES in its accent */
       c += vec3(.2, .85, 1.) * 1.1 * exp(-pow((fract(vW.y * .025 - uT * .22 + vS) - .5) * 16., 2.));   /* the SCAN band sweeping up: CYAN */
       c *= .78 + .22 * step(1., mod(gl_FragCoord.y, 3.)); if (vxh(vec2(vS, floor(uT * 9.))) > .975) c *= .35;   /* scan-lines + a rare flicker */
       c = mix(c, uHor * .55, smoothstep(uFN, uFF, distance(vW, cameraPosition))); gl_FragColor = vec4(c, 1.); }` }); }
@@ -569,7 +575,7 @@ function conVoxGndMat() { return new THREE.ShaderMaterial({ uniforms: Object.ass
   fragmentShader: `uniform vec3 uA, uL, uHor; uniform float uT, uFN, uFF; varying vec3 vW; ${CONVX_HASH}
     void main() { vec2 f = vW.xz / 4., cl = floor(f), g = abs(fract(f) - .5); float ln = smoothstep(.43, .5, max(g.x, g.y)), h = vxh(cl), d = distance(vW, cameraPosition);
       float wv = exp(-pow((length(vW.xz) - mod(uT * 45., 520.)) * .08, 2.));   /* a PULSE running out across the endless floor */
-      vec3 c = uA * (.6 + .9 * h * h) + uL * ln * 1.3 + vec3(.2, .85, 1.) * wv * (.4 + ln); c *= .8 + .2 * step(1., mod(gl_FragCoord.y, 3.));
+      vec3 c = uA * (.7 + .5 * h * h) + uL * ln * .9 + vec3(.2, .85, 1.) * wv * (.4 + ln); c *= .8 + .2 * step(1., mod(gl_FragCoord.y, 3.));
       c = mix(c, uHor * .55, smoothstep(uFN * .5, uFF * 1.3, d)); gl_FragColor = vec4(c, 1.); }` }); }
 function conHoleBuild() { const H = CONHOLE, S = new THREE.Scene(); S.fog = new THREE.Fog(0xffffff, 60, 560); H.sc = S;
   H.sky = new THREE.Mesh(new THREE.SphereGeometry(640, 24, 12), new THREE.ShaderMaterial({ uniforms: { uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uVox: { value: H.vox ? 1 : 0 }, uT: CONU.uT }, side: THREE.BackSide, depthWrite: false, fog: false,
@@ -594,7 +600,8 @@ function conHoleBuild() { const H = CONHOLE, S = new THREE.Scene(); S.fog = new 
   conHoleSet(CON_DEST[0]); H.dest = null; H.cam.projectionMatrix.copy(camera.projectionMatrix); H.cam.projectionMatrixInverse.copy(camera.projectionMatrixInverse); try { renderer.compile(S, H.cam); } catch (e) {} }
 function conHoleSet(D) { const H = CONHOLE, B = H.blk, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), Sc = new THREE.Vector3(), rng = conRng(11); let k = 0;
   const box = (x, y, z, w, h, d, col, ry = 0) => { if (k >= H.N) return; Q.setFromAxisAngle(V.set(0, 1, 0), ry); B.setMatrixAt(k, M.compose(V.set(x, y, z), Q, Sc.set(w, h, d))); B.setColorAt(k, _cC.setHex(col)); k++; };
-  const P = { story: [0x1a0c1e, 0xff5fc4, 0x2a1430, 0xff4fd8], arena: [0x150c22, 0xff6ad0, 0x22142e, 0xff4fd8], cube: [0x1a0a20, 0xe85ad8, 0x26102c, 0xff4fd8] }[D.id] || [0x1a0c1e, 0xff5fc4, 0x2a1430, 0xff4fd8];   /* (hub palette REF) dark plum, PINK leading; each place's own accent only in its blocks */
+  const DP = CONDP[D.id] || CONDP.story, hor = new THREE.Color(DP.m).lerp(new THREE.Color(DP.a), .3), P = [new THREE.Color(DP.b).multiplyScalar(.55).getHex(), hor.getHex(), new THREE.Color(DP.b).multiplyScalar(.8).getHex(), DP.a];   /* (1827) the place's own: sky / horizon / ground / its accent lines */
+  CONVX.u.uAcc.value.setHex(DP.a);   /* (hub palette REF) dark plum, PINK leading; each place's own accent only in its blocks */
   H.sky.material.uniforms.uTop.value.setHex(P[0]); H.sky.material.uniforms.uHor.value.setHex(P[1]); H.gnd.material.uniforms.uA.value.setHex(P[2]); H.gnd.material.uniforms.uL.value.setHex(P[3]); H.gnd.material.uniforms.uHor.value.setHex(P[1]); H.sc.fog.color.setHex(P[1]); CONVX.u.uHor.value.setHex(P[1]);
   if (H.vox) { const nc = [0xff4fd8, 0x3fe8ff, 0xff4fd8, 0xff8a2a], r2 = conRng(29); for (let i = 0; i < 26; i++) { const sd = i % 2 ? 1 : -1, z = -(2.5 + r2() * 26), x = sd * (4 + r2() * 11), y = 1 + r2() * 15, sz = .8 + r2() * 2.4;   /* floating voxel cubes just behind the doorway: the side-on PARALLAX */
       box(x, y, z, sz, sz, sz, nc[i % 4], r2() * 3); } }
@@ -608,6 +615,7 @@ function conHoleSet(D) { const H = CONHOLE, B = H.blk, M = new THREE.Matrix4(), 
     for (let x = -2; x <= 2; x++) for (let y = -2; y <= 2; y++) for (let z = -2; z <= 2; z++) if (x * x + y * y + z * z <= 5) box(x * 2.4, 9 + y * 2.4, cz + z * 2.4, 2.5, 2.5, 2.5, (x + y + z) % 2 ? 0x3fe8ff : 0xffd8f2); }
   else { const cz = -120, cols = [0xff4fd8, 0x3fe8ff, 0xd23aa8, 0xff8a2a, 0x3fe8ff, 0xff4fd8];   /* the CUBE ARENA: one huge cube hanging in a violet sky, its edges lit, small cubes round it */
     box(0, 14, cz, 44, 44, 44, 0x3a1e3e, .4); for (let i = 0; i < 40; i++) { const a = rng() * Math.PI * 2, r = 40 + rng() * 120, sz = 2 + rng() * 7; box(Math.sin(a) * r, 4 + rng() * 70, cz + Math.cos(a) * r * .7, sz, sz, sz, cols[i % 6], rng() * 3); } }
+  { const used = k, T = [new THREE.Color(DP.b), new THREE.Color(DP.m), new THREE.Color(DP.l)], r3 = conRng(41); for (let i = 0; i < used; i++) { const u = r3(); B.setColorAt(i, u < .68 ? T[0] : u < .94 ? T[1] : T[2]); } }   /* (1827) ONE palette: mostly the dark base, some mid, a little light -- no multi-hue blocks */
   for (; k < H.N; k++) B.setMatrixAt(k, M.makeScale(0, 0, 0)); B.instanceMatrix.needsUpdate = true; if (B.instanceColor) B.instanceColor.needsUpdate = true; H.dest = D.id; }
 function conHoleRender(r, sc, cam) { const H = CONHOLE; if (!H.rt || !cam.isPerspectiveCamera) return; const f = r.info.render.frame; if (f === H.frame) return; H.frame = f;
   if (cam.position.z < H.gc.z + .02) return;   /* behind the gate: no other world */
@@ -635,16 +643,16 @@ function conHoleMat(U0) { const U = Object.assign({}, U0, { uTex: { value: null 
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }` }); CONHOLE.mat = m; return m; }
-function conHoloMat() { return new THREE.ShaderMaterial({ uniforms: { uT: CONU.uT, uRev: { value: 0 }, uH: { value: 3.2 }, uA: { value: 1 }, uTwo: { value: 0 }, uDet: { value: CONHD.on ? 1 : 0 } }, vertexColors: true, transparent: true, depthWrite: false, toneMapped: false,
+function conHoloMat(acc) { return new THREE.ShaderMaterial({ uniforms: { uT: CONU.uT, uRev: { value: 0 }, uH: { value: 3.2 }, uA: { value: 1 }, uTwo: { value: 0 }, uDet: { value: CONHD.on ? 1 : 0 }, uAcc: { value: new THREE.Color(acc == null ? 0x000000 : acc) } }, vertexColors: true, transparent: true, depthWrite: false, toneMapped: false,
   vertexShader: `attribute float aB; varying vec3 vC, vN, vV; varying float vY; uniform float uT;
     void main() { vec3 p = position; p.y += aB * abs(sin(uT * 2.2)) * .9; vC = color; vY = p.y; vec4 mv = modelViewMatrix * vec4(p, 1.); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
-  fragmentShader: `uniform float uT, uRev, uH, uA, uTwo, uDet; varying vec3 vC, vN, vV; varying float vY;
+  fragmentShader: `uniform float uT, uRev, uH, uA, uTwo, uDet; uniform vec3 uAcc; varying vec3 vC, vN, vV; varying float vY;
     void main() { float front = uRev * (uH + .4);
       if (uTwo > .5) { float fb = uRev * (uH * .5 + .25), ft = uH - fb; if (vY > fb && vY < ft) discard; front = vY <= fb ? fb : uH + 1. - (vY - ft) * 0. ; front = vY <= fb ? fb : vY + (vY - ft < .25 ? .25 - (vY - ft) : 9.); }   /* (boot-up) built from BOTH ends: up from the deck + down from the ceiling beams, meeting in the middle */
       else if (vY > front) discard;
       float fr = pow(1. - abs(dot(normalize(vN), normalize(vV))), 2.), scan = .72 + .28 * step(.5, fract(vY * 9. - uT * 1.6)), flick = .93 + .07 * sin(uT * 37.);
       float edge = smoothstep(.25, 0., front - vY) * step(uRev, .999);
-      vec3 c = vC * (.6 + .7 * fr) * scan * flick + vec3(.7, 1., 1.) * edge * 1.5;
+      vec3 c = vC * (.6 + .7 * fr * (1. - uDet * .5)) * scan * flick + uAcc * pow(fr, 3.) * .9 * uDet + vec3(.7, 1., 1.) * edge * 1.5;   /* (1827) the rim in the place's ACCENT */
       float al = (.62 + .38 * fr) * scan * uA + edge * .5;
       if (uDet > .5) { float sl = .7 + .3 * step(.45, fract(vY * 26. - uT * 2.2)), gb = step(.965, fract(sin(floor(vY * 7.) * 91.7 + floor(uT * 7.)) * 43758.5)), dn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
         c *= sl * (1. + gb * .8); al = al * sl; c += vec3(.2, .85, 1.) * step(.9, fract(vY * 26. - uT * 2.2)) * .55;   /* CYAN scan-lines */ if (uA > .99 && dn > .55 + .45 * fr + edge) c *= .55; else if (uA < .99 && dn > al + .25) discard; }   /* (HOLO DETAIL) fine scan-lines, a glitch band, a DITHER */
@@ -665,11 +673,17 @@ function conHoloRot(L, w, h, d, x, y, z, rx, ry, rz, col) { const g = new THREE.
 const CONHD = { on: (() => { try { return localStorage.getItem('jax.holoDetail') !== 'OFF'; } catch (e) { return true; } })() };
 // (hub palette REF: pink leading, cyan second, small orange) every DETAIL hologram's colours remapped into the family: purple / red / magenta -> pink,
 // green / blue / cyan -> cyan, orange / yellow kept as the small accent, greys -> warm metal / pale pink, darks -> plum. Nothing green or stray.
-function conHoloPal(g) { const C = g.attributes.color, c = new THREE.Color(), hsl = {}, T = { pk: new THREE.Color(0xff4fd8), pk2: new THREE.Color(0xc0389c), cy: new THREE.Color(0x3fe8ff), or: new THREE.Color(0xff8a2a), mt: new THREE.Color(0xa8949e), wp: new THREE.Color(0xffd8f2), pl: new THREE.Color(0x5a2a5a) };
+function conHoloPal(g, DP) { if (DP) return conHoloPalD(g, DP); const C = g.attributes.color, c = new THREE.Color(), hsl = {}, T = { pk: new THREE.Color(0xff4fd8), pk2: new THREE.Color(0xc0389c), cy: new THREE.Color(0x3fe8ff), or: new THREE.Color(0xff8a2a), mt: new THREE.Color(0xa8949e), wp: new THREE.Color(0xffd8f2), pl: new THREE.Color(0x5a2a5a) };
   for (let i = 0; i < C.count; i++) { c.setRGB(C.getX(i), C.getY(i), C.getZ(i)); c.getHSL(hsl); const h = hsl.h, sat = hsl.s, l = hsl.l; let t;
     if (sat < .18) t = l > .75 ? T.wp : l > .3 ? T.mt : T.pl; else if (h >= .03 && h < .15) t = T.or; else if (h >= .15 && h < .7) t = l < .12 ? T.pl : T.cy; else t = l < .1 ? T.pl : l < .3 ? T.pk2 : T.pk;
     C.setXYZ(i, t.r, t.g, t.b); } C.needsUpdate = true; return g; }
-function conHoloCity2() { const L = [], rng = conRng(7), OR = 0xff8a1a, YE = 0xffc83a, BK = 0x2a2230, W = [0x9a8a92, 0x8a7a86, 0xa8949e, 0xb09aa6, 0x7a6a76, 0xc040a0], ST = 0x3a2a3a;   /* luminous: the city's warm stone + purple, lit */
+// (1827) a hologram in its PLACE's palette: bright saturated details (windows, rims, lines) -> its ACCENT, the hazard tones -> its small HAZARD tone, the rest
+// by lightness -> mostly its MID (a hologram has to glow: the dark base would vanish), some LIGHT. The shader's rim takes the accent, the scan-lines are cyan.
+function conHoloPalD(g, DP) { const C = g.attributes.color, c = new THREE.Color(), hsl = {}, A = new THREE.Color(DP.a), Z = new THREE.Color(DP.hz), Mi = new THREE.Color(DP.m), Li = new THREE.Color(DP.l), Ba = new THREE.Color(DP.b);
+  for (let i = 0; i < C.count; i++) { c.setRGB(C.getX(i), C.getY(i), C.getZ(i)); c.getHSL(hsl); const h = hsl.h, sat = hsl.s, l = hsl.l; let t;
+    if (sat > .5 && l > .35 && h >= .03 && h < .16) t = Z; else if (sat > .45 && l > .3) t = A; else if (l > .5) t = Li; else if (l > .08) t = Mi; else t = Ba;
+    C.setXYZ(i, t.r, t.g, t.b); } C.needsUpdate = true; return g; }
+function conHoloCity2() { const L = [], rng = conRng(7), OR = 0xff8a1a, YE = 0xffc83a, BK = 0x2a2230, W = [0x9a8a92, 0x8a7a86, 0xa8949e, 0xb09aa6, 0x7a6a76, 0x5a5060], ST = 0x3a2a3a;   /* luminous: the city's warm stone + purple, lit */
   conHoloBox(L, 6.4, .05, 6.4, 0, 0, 0, 0x2a2228); conHoloBox(L, .7, .02, 6.4, 0, .05, 0, ST);   /* the lot + the AVENUE */
   for (let i = 0; i < 13; i++) conHoloBox(L, .05, .02, .22, 0, .07, -3 + i * .5, YE);   /* its dashed line */
   for (const z of [-1.88, -.62, .62, 1.88]) conHoloBox(L, 6.4, .02, .26, 0, .05, z, ST);   /* cross streets */
@@ -692,8 +706,8 @@ function conHoloArena2() { const L = [], X = 2.7, Z = 1.45, rc = .7, BL = 0x3fe8
   const per = []; { const sx = X - rc, sz = Z - rc, N = 56; for (let i = 0; i < N; i++) { const t = i / N * Math.PI * 2, c = Math.cos(t), sn = Math.sin(t), q = Math.max(Math.abs(c) / (sx + rc), Math.abs(sn) / (sz + rc));
       let px = c / q, pz = sn / q; const ex = Math.max(0, Math.abs(px) - sx), ez = Math.max(0, Math.abs(pz) - sz); if (ex > 0 && ez > 0) { const k = rc / Math.hypot(ex, ez); px = Math.sign(px) * (sx + ex * k); pz = Math.sign(pz) * (sz + ez * k); } per.push([px, pz]); } }   /* the ROUNDED rectangle */
   per.forEach(([px, pz], i) => { const [qx, qz] = per[(i + 1) % per.length], len = Math.hypot(qx - px, qz - pz) * 1.12, ry = -Math.atan2(qz - pz, qx - px), mx = (px + qx) / 2, mz = (pz + qz) / 2, r = Math.hypot(mx, mz), ux = mx / r, uz = mz / r, col = mx < 0 ? BL : OR;
-    for (let t = 0; t < 4; t++) { const o = t * t * .07, y = .1 + t * .22; conHoloRot(L, len, .2, .06, mx + ux * o, y, mz + uz * o, 0, ry, 0, t === 3 ? CY : col); }   /* the wall CURVES up in tiers: blue half / orange half */
-    conHoloRot(L, len, .5, .25, mx + ux * 1.0, .5, mz + uz * 1.0, 0, ry, 0, i % 2 ? 0x46b8ff : 0x8a7aff); });   /* stands round it */
+    for (let t = 0; t < 4; t++) { const o = t * t * .07, y = .1 + t * .22; conHoloRot(L, len, .2, .06, mx + ux * o, y, mz + uz * o, 0, ry, 0, t === 3 ? (mx < 0 ? 0x3fe8ff : 0xff4fd8) : (t % 2 ? 0x6a6a6a : 0x5a5a5a)); }   /* (1827) neutral tiers (-> the arena's own tones), only the top RIM lit */   /* the wall CURVES up in tiers: blue half / orange half */
+    conHoloRot(L, len, .5, .25, mx + ux * 1.0, .5, mz + uz * 1.0, 0, ry, 0, i % 2 ? 0x8a8a8a : 0x4a4a4a); });   /* stands round it */
   for (const sd of [-1, 1]) { const gx = sd * (X + .12), c = .14;   /* the GOALS: hazard cubes (posts, crossbar) */
     for (let k = 0; k < 6; k++) for (const pz of [-.56, .56]) conHoloBox(L, c, c * .96, c, gx, .05 + k * c, pz, k % 2 ? BK : YE);
     for (let k = 0; k <= 8; k++) conHoloBox(L, c, c * .96, c, gx, .05 + 6 * c, -.56 + k * .14, k % 2 ? BK : YE); conHoloBox(L, .03, .8, 1.1, gx + sd * .3, .05, 0, 0x8a8aa0); }
@@ -751,7 +765,7 @@ function conLabel(text, col) { const cv = document.createElement('canvas'); cv.w
   const m = new THREE.Mesh(new THREE.PlaneGeometry(2.9, .64), new THREE.MeshBasicMaterial({ map: t, fog: false, toneMapped: false })); return m; }
 // ---- the pads: a socket ring (static, in the arches mesh), a PLATE that sinks (its own mesh), the destination's tiny hologram floating over it
 function conPadsBuild(G, La, mat) { const c = CON.c, s = CON.s; CON.pads = []; CON.holo = {};
-  const big = CONHD.on ? { city: conHoloPal(conHoloCity2()), arena: conHoloPal(conHoloArena2()), cube: conHoloPal(conHoloCube2()) } : { city: conHoloCity(), arena: conHoloArena(), cube: conHoloCube() };
+  const big = CONHD.on ? { city: conHoloPal(conHoloCity2(), CONDP.story), arena: conHoloPal(conHoloArena2(), CONDP.arena), cube: conHoloPal(conHoloCube2(), CONDP.cube) } : { city: conHoloCity(), arena: conHoloArena(), cube: conHoloCube() };
   for (const D of CON_DEST) { const r = CON.padR * s, x = c.x + r * Math.sin(D.phi), z = c.z + r * Math.cos(D.phi), F = { x, z, ry: D.phi + Math.PI };
     { const gA = Math.atan2(0, -CONGATE.r * s - (z - c.z)), rk = Array.from({ length: 8 }, (_, i) => i).map(i => [i, Math.abs(Math.atan2(Math.sin(i * Math.PI / 4 - gA), Math.cos(i * Math.PI / 4 - gA)))]).sort((a, b) => a[1] - b[1]).map(q => q[0]), seq = []; rk.forEach((i, r) => seq[i] = Math.floor(r / 2) * 2 + (r % 2));   /* the steps start at the gate side + race round both ways */
     for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, Fi = { x: x + 1.55 * Math.sin(a), z: z + 1.55 * Math.cos(a), ry: a };
@@ -763,14 +777,14 @@ function conPadsBuild(G, La, mat) { const c = CON.c, s = CON.s; CON.pads = []; C
       conGlow(PL, { x: 0, z: 0, ry: 0 }, .22, .014, .22, 0, .095, 0, D.col, 1.4); }   /* KORAJIN's nested-DIAMOND INLAY on the slab: dull, lights while pressed (proud of the top: no coplanar faces) */
     const plate = new THREE.Mesh(conMerge(PL), conMat(D.gk = { value: 2.2 })); plate.position.set(x, .11, z); plate.rotation.y = D.phi + Math.PI; plate.frustumCulled = false; G.add(plate);
     const box = { x, z, c: 1, s: 0, hx: 1.15, hz: 1.15, y0: 0, y1: .2 }; CON.boxes.push(box);
-    const icon = new THREE.Mesh(big[D.holo], conHoloMat()); icon.material.uniforms.uRev.value = 1; icon.material.uniforms.uA.value = 1; icon.material.transparent = false; icon.material.depthWrite = true; icon.scale.setScalar(.22); icon.position.set(x, 1.75, z); icon.frustumCulled = false; G.add(icon); { const lb = conLabel(D.name, D.col), ux = Math.sin(D.phi), uz = Math.cos(D.phi); lb.position.set(x + ux * 2.4, .13, z + uz * 2.4); lb.rotation.set(-Math.PI / 2 + .3, D.phi, 0, 'YXZ'); lb.frustumCulled = false; G.add(lb); }   /* an opaque plate on the floor at the pad's front, tipped a little to her way in: read on the approach, never in front of the camera */
+    const icon = new THREE.Mesh(big[D.holo], conHoloMat(CONHD.on && CONDP[D.id] ? CONDP[D.id].a : null)); icon.material.uniforms.uRev.value = 1; icon.material.uniforms.uA.value = 1; icon.material.transparent = false; icon.material.depthWrite = true; icon.scale.setScalar(.22); icon.position.set(x, 1.75, z); icon.frustumCulled = false; G.add(icon); { const lb = conLabel(D.name, D.col), ux = Math.sin(D.phi), uz = Math.cos(D.phi); lb.position.set(x + ux * 2.4, .13, z + uz * 2.4); lb.rotation.set(-Math.PI / 2 + .3, D.phi, 0, 'YXZ'); lb.frustumCulled = false; G.add(lb); }   /* an opaque plate on the floor at the pad's front, tipped a little to her way in: read on the approach, never in front of the camera */
     { const g = new THREE.CylinderGeometry(.18, .95, 1.45, 16, 1, true).toNonIndexed(); g.deleteAttribute('uv'); g.translate(0, .72, 0); const n = g.attributes.position.count, C = new Float32Array(n * 3); _cC.setHex(D.col).convertSRGBToLinear();
       for (let i = 0; i < n; i++) C.set([_cC.r * .7, _cC.g * .7, _cC.b * .7], i * 3); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setAttribute('aB', new THREE.BufferAttribute(new Float32Array(n), 1));
       if (!CONHUB.holos) { g.dispose(); } else { const cone = new THREE.Mesh(g, conHoloMat()); cone.material.uniforms.uRev.value = 1; cone.material.uniforms.uA.value = .35; cone.material.side = THREE.DoubleSide; cone.position.set(x, .1, z); cone.frustumCulled = false; G.add(cone); } }   /* the pad's light cone up to its icon */
     { const g = new THREE.CylinderGeometry(4.6, 2.6, 1.3, 32, 1, true).toNonIndexed(); g.deleteAttribute('uv'); g.translate(0, .65, 0); const n = g.attributes.position.count, C = new Float32Array(n * 3); _cC.setHex(D.col).convertSRGBToLinear();
       for (let i = 0; i < n; i++) C.set([_cC.r * .6, _cC.g * .6, _cC.b * .6], i * 3); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setAttribute('aB', new THREE.BufferAttribute(new Float32Array(n), 1));
       const dc = new THREE.Mesh(g, conHoloMat()); dc.material.uniforms.uA.value = .28; dc.material.uniforms.uH.value = 1.3; dc.material.side = THREE.DoubleSide; dc.position.set(c.x, CON.hubY + .02, c.z); dc.visible = false; dc.frustumCulled = false; G.add(dc); D.daisCone = dc; }
-    const holo = new THREE.Mesh(big[D.holo], conHoloMat()); holo.position.set(c.x, 1.9, c.z); holo.scale.setScalar(D.hs || 1.75); { big[D.holo].computeBoundingBox(); const hh = big[D.holo].boundingBox.max.y + .2; holo.material.uniforms.uH.value = hh; icon.material.uniforms.uH.value = hh; }   /* floats a metre over the dais: the tier edge does not hide it from her eye height */ holo.visible = false; holo.frustumCulled = false; G.add(holo); CON.holo[D.id] = holo;
+    const holo = new THREE.Mesh(big[D.holo], conHoloMat(CONHD.on && CONDP[D.id] ? CONDP[D.id].a : null)); holo.position.set(c.x, 1.9, c.z); holo.scale.setScalar(D.hs || 1.75); { big[D.holo].computeBoundingBox(); const hh = big[D.holo].boundingBox.max.y + .2; holo.material.uniforms.uH.value = hh; icon.material.uniforms.uH.value = hh; }   /* floats a metre over the dais: the tier edge does not hide it from her eye height */ holo.visible = false; holo.frustumCulled = false; G.add(holo); CON.holo[D.id] = holo;
     CON.pads.push({ D, x, z, ry: D.phi + Math.PI, plate, box, icon, holo, down: 0, dv: 0, on: false, lagT: 0, locked: false, topped: true, armT: 0, warm: null }); }
   CON.arm = null; if (CON.padHeavy && CONRIM.L.length) conRimBuild(G); }
 // (1797, Colin: "the pressure plates need time spent on them") the RIM LIGHTS step on in sequence as the plate locks: the 8 rim strips of all 3 pads in ONE

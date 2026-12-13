@@ -183,3 +183,12 @@ a hold-to-turn interaction on the right stick (angle accumulated, a ratchet clic
 ## Hub palette REF on the gate + holograms; hologram/portal draw order (Dec 12)
 - Palette (images/reference/construct/hub_palette_ref.webp): the VOXEL gate world is dark plum with pink-led voxel glow, cyan scan bands and floor pulse, and orange only as small accents; the rim is pink with a hint of the place's colour. The DETAIL holograms are remapped into the family (conHoloPal: purple/red to pink, green/blue to cyan, orange kept small, greys to warm metal / pale pink, darks to plum) and get cyan scan-lines. The arena miniature has no boost pads (they're off in the arena).
 - Draw order fix: the gate disc was transparent, renderOrder 5 and didn't write depth, so it always drew after the centre hologram and over it from any angle. Now the disc writes depth, and each frame the hologram (plus its cone and the boot beams) is ordered against the gate by real distance from the camera: nearer, it draws after the disc (6); farther, before it (4), and the disc's depth hides it.
+
+## One palette per place (Colin: "a Rubik's-cube palette ... literally the palette of the place you're going to")
+- CONDP: each place's palette, sampled by k-means from a real frame of it.
+  - HAZARD CITY: base #241e41, mid #533f69, light #aa94a9, accent amber #f8bf75.
+  - BALL ARENA: base #3e3459, mid #6d5f8c, light #c2b4ce, accent pink #fd73d4, plus a thin yellow hazard band.
+  - CUBE: base #201138, mid #692a81, light #90588b, accent gold #debd69.
+- VOXEL gate world: every block is one of the three tones (68% base, 26% mid, 6% light). Faces are dim and near-monochrome, edges glow in the accent, the floor grid is in the accent, and the sky is the base with a mid/accent horizon. The hub frame stays: pink rim, cyan scan band and floor pulse.
+- DETAIL holograms are remapped into the same palette (conHoloPalD): saturated details become the accent, hazard tones the small hazard tone, the rest mostly mid with some light. The accent shows as a grazing-angle rim, the scan-lines are cyan. The arena bowl and stands are built neutral, with only the top rim lit.
+- Evidence: tools/evidence/construct_dest_palettes_vs_real_phone.jpg (each row: the real place | its hologram | the gate view). Draw-order before/after: tools/evidence/construct_holo_portal_order_before_after.jpg.
