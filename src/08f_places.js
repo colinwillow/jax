@@ -27,7 +27,9 @@ function placesHoleScene(D, C) { if (PLACES.view !== 'REAL' || !D) return null; 
       vertexShader: 'varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
       fragmentShader: `uniform sampler2D uPano; uniform float uT; varying vec3 vD;
         void main() { vec3 d = normalize(vD); float u = atan(d.x, -d.z) / 6.2831853 + .5, v = asin(clamp(d.y, -1., 1.)) / 3.1415927 + .5;
-          vec4 c = texture2D(uPano, vec2(u, v)); gl_FragColor = vec4(c.rgb, 1.); }` });   /* the sphere is centred on the DOORWAY: the direction from it, not from the eye = window parallax */
+          vec4 c = texture2D(uPano, vec2(u, v)); gl_FragColor = vec4(c.rgb, 1.);
+          #include <colorspace_fragment>
+        }` });   /* the sphere is centred on the DOORWAY: the direction from it, not from the eye = window parallax */
     const g = new THREE.SphereGeometry(30, 48, 24); const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.position.set(0, 1.7, 0); S.add(mesh); PLACES.hole.mesh = mesh; }
   PLHU.uPano.value = P.tex; PLHU.uT.value = performance.now() / 1000; return S; }
 // ---- THE CARD: the real shots, a slow crossfade (5 s each, 1.2 s fade)
