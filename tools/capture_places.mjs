@@ -11,8 +11,8 @@ const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.glb': 'model/gltf-binary', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.css': 'text/css', '.ktx2': 'application/octet-stream' };
 const PLACES = {
   story: { url: 'index.html?go=1', holoR: 60, holoCell: 2, shots: [[0, 7, 15, 0, 2, -12], [16, 12, 4, -2, 1, -14], [-14, 9, 10, 6, 4, -24]] },
-  arena: { url: 'index.html?sb=arena&go=1', holoR: 40, holoCell: 1.5, holoMinY: -.6, holoMaxS: 400, holoMaxY: 20, shots: [[0, 9, 18, 0, 0, -6], [18, 7, -2, 0, 1, -6], [-10, 3, 8, 4, 2, -10]] },
-  cube: { url: 'index.html?zone=cube&go=1', holoR: 45, holoCell: 1.5, shots: [[0, 6, 12, 0, 2, -8], [12, 10, 2, 0, 1, -6], [-6, 2, 6, 4, 4, -14]] } };
+  arena: { url: 'index.html?sb=arena&go=1', holoR: 95, holoCell: 2, holoMinY: -.6, holoMaxS: 400, holoMaxY: 40, shots: [[0, 9, 18, 0, 0, -6], [18, 7, -2, 0, 1, -6], [-10, 3, 8, 4, 2, -10]] },
+  cube: { url: 'index.html?zone=cube&go=1', holoR: 45, holoCell: 1.5, holoMinY: -.6, shots: [[0, 6, 12, 0, 2, -8], [12, 10, 2, 0, 1, -6], [-6, 2, 6, 4, 4, -14]] } };
 const args = process.argv.slice(2), HOLO_ONLY = args.includes('--holo-only'), want = args.filter(a => !a.startsWith('--')).length ? args.filter(a => !a.startsWith('--')) : Object.keys(PLACES);
 const tmp = fs.mkdtempSync('/tmp/capplaces-');
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -37,7 +37,7 @@ for (const id of want) { const P = PLACES[id]; if (!P) { console.log('unknown pl
     const inHero = x => { for (let q = x; q; q = q.parent) if (q === hero) return true; return false; };
     let gy = o.y, meshes = 0, inst = 0; const add = (b) => { const sx = b.max.x - b.min.x, sz = b.max.z - b.min.z, sy = b.max.y - b.min.y; if (sx > MAXS || sz > MAXS || Math.max(sx, sy, sz) < .35) return; if (Math.max(sx, sz) < .35 && sy > 2.5) return; /* rain / beams / poles: slivers, not layout */ if (b.min.y > gy + MAXY) return;   /* no ground slabs, no specks */
         if (b.max.y < gy + MINY) return; const x0 = Math.floor((Math.max(b.min.x, o.x - R) - o.x) / CELL), x1 = Math.floor((Math.min(b.max.x, o.x + R) - o.x - 1e-3) / CELL), z0 = Math.floor((Math.max(b.min.z, o.z - R) - o.z) / CELL), z1 = Math.floor((Math.min(b.max.z, o.z + R) - o.z - 1e-3) / CELL);
-        if (x1 < x0 || z1 < z0) return; const y0 = Math.max(0, Math.floor((b.min.y - gy) / CY)), y1 = Math.min(240, Math.floor((b.max.y - gy - 1e-3) / CY));
+        if (x1 < x0 || z1 < z0) return; const y0 = Math.max(0, Math.floor((b.min.y - gy) / CY)), y1 = Math.max(Math.max(0, Math.floor((b.min.y - gy) / CY)), Math.min(240, Math.floor((b.max.y - gy - 1e-3) / CY)));   /* a floor tile whose top is AT her floor still fills its layer */
         for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) { if ((x * x + z * z) * CELL * CELL > R * R) continue; for (let y = y0; y <= y1; y++) occ.add(x + ',' + y + ',' + z); } };
     sc.updateMatrixWorld(true);
     sc.traverse(m => { if (!m.isMesh || m.isSkinnedMesh || !m.visible || inHero(m) || !m.geometry || !m.geometry.attributes.position) return; let vis = true; for (let q = m; q; q = q.parent) if (q.visible === false) { vis = false; break; } if (!vis) return;
