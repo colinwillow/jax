@@ -426,3 +426,21 @@ NUMBERS (landscape 1280×590, one frame, calls / tris, before → after):
 - shot-2 angle floor 97/318k → 106/326k; jet 103/306k → 106/326k
 - wide from jet height 127/328k → 131/348k
 Evidence: images/feedback/hub_blackwalls_1900_before_after.jpg (his two angles, floor + jet, + a wide; before | after).
+
+## PAD RING: INNER (default) / OUTER + DEST SCREEN: ON (default) / OFF (both reload: jax.padRing, jax.destScreen)
+Colin: the pads are "scattered round the perimeter, you wouldn't even know they're there"; "the hologram, you kinda miss it".
+- PAD RING INNER: the four pads sit at 16.2 m round the central courtyard (just outside the dark deck), on the DIAGONALS, so the cardinal routes (portal north, stage south, east / west doors) stay clean:
+  - HAZARD CITY 320°, BALL ARENA 40° (either side of the path to the portal)
+  - CUBE ARENA 140°, CHARACTER 220° (by the stage)
+  - The small floor clusters that stood at 17 m moved out to 21.5 m. OUTER = 1875's ring (24 m).
+- DEST SCREEN: a showcase hung over the hologram (core at 12.6 m), clear of the sightline to the gate.
+  - The CORE: a bolted housing, piston blocks, a hazard band, thick cables up to the rafters.
+  - Two back-to-back FACES (north + south, so every pad sees one). Each has a big CURVED screen (11 × 4.6 m, bent on a 9 m radius) in a bolted rail frame with end posts and light strips, a NAME marquee under it, and two small data screens on brackets at its ends. Four hydraulic PISTONS between the core and the faces.
+  - Idle it's FOLDED: the faces pulled in and tipped flat, dark.
+  - On a destination pad: a clunk, a servo whine and clicks; the pistons push the faces out and they swing down into place (0.9 s, eased, a small overshoot); the faces sway; 6 light cones flood down in the place's colour.
+  - The main screens play the place's gameplay loop: 08f placesCardTex, its poster shots until loop.mp4 plays, asked every 0.5 s only while a pad is pressed. The texture is dropped when it powers down.
+  - The marquee GLITCHES IN the place's name in its palette (row slices jump, RGB split, settles in 0.9 s; one 1024×144 canvas redrawn per place).
+  - Off the pad it powers down and folds (a softer clunk). The CHARACTER pad doesn't drive it. The 3-D hologram still rises as before.
+  - Draws: core 1, per face frame + side screens + curved screen + marquee (4 each), pistons 1, cones 1 (only while lit). The four-way hub screen that hung there is dropped while DEST SCREEN is on.
+- Debug: JAX.construct.fx().dest returns k (fold 0..1), p (power), D, vid (a video texture held).
+- Evidence: images/feedback/hub_pads_inner_courtyard.jpg, hub_destscreen_live_wide.jpg, hub_destscreen_live_eye.jpg, hub_destscreen_folded.jpg.
