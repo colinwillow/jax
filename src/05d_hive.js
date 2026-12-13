@@ -625,7 +625,7 @@ function walkerBlast(S, p, R) { if (S.blown) return; const q = walkerLocal(S, p)
 function walkerTick(S, dt) { if (S.blown) { hiveCacheTick(S, dt); walkerPitTick(S, dt); if (S.fireT > 0) { S.fireT -= dt; const k = S.fireT / 5; for (let q = 0; q < 3; q++) if (Math.random() < k) fireEmit(S.c.x + rand(-2, 2), S.c.y + .4, S.c.z + rand(-2, 2), 1 + k); } return; }
   const P = player, near = P.pos.distanceTo(S.c) < HIVE.wake && !P.down; S.wt -= dt; if (S.pingT > 0) S.pingT -= dt;
   if (S.wst === 'shut') { S.door = Math.max(0, S.door - dt / HWB.slide); const Kw = HIVE_KINDS[S.D.kind || 'golem'], room = netZoneGuest(S.c) || !Kw || Kw.mine(S.home) < SPB.cap; if (S.wt <= 0 && !room) S.wt = .4; /* (build 748) full: the door stays shut until one dies */ if (S.wt <= 0 && near && room) { S.wst = 'tell'; S.wt = HWB.tell; sfxSet('whoosh', .35, .45, .55); flyBeep(S.c, 880, .12); } }
-  else if (S.wst === 'tell') { const on = (S.wt * 8) % 1 < .5; for (const l of S.lamps) l.material = on ? HVK.wasp.neon : HVM.dead; if (on !== S.lampOn) { S.lampOn = on; if (on) flyBeep(S.c, 1150, .07); }
+  else if (S.wst === 'tell') { const on = (S.wt * 8) % 1 < .5; for (const l of S.lamps) l.material = on ? HVK.wasp.neon : HVM.dead; if (on !== S.lampOn) { S.lampOn = on; if (on) flyBeep(S.c, 1150, .07, true); }
     if (S.wt <= 0) { S.wst = 'open'; S.wt = HWB.open; S.walked = false; const i = STATIC.indexOf(S.doorCol); if (i >= 0) STATIC.splice(i, 1); sfxSet('whoosh', .45, .7, .8); sfxSet('imp_metal', .3, .5, .6);
       for (let q = 0; q < 8; q++) puff(new THREE.Vector3(0, .3, HWB.d / 2).applyAxisAngle(_hY, S.face).add(S.c), new THREE.Vector3(rand(-2, 2), rand(0, 1), rand(1, 3)).applyAxisAngle(_hY, S.face), rand(.5, .9), .3, 1.4, 0xd8d4e0, 0x8a8494, false, .6, 2); } }
   else if (S.wst === 'open') { S.door = Math.min(1, S.door + dt / HWB.slide); for (const l of S.lamps) l.material = HVK.wasp.neon;
@@ -1086,7 +1086,7 @@ function chvTick(dt) { const P = player, S = CHV.S, B = CHV.B; CHV.t += dt; S.t 
   // the FINALE
   if (S.bst === 'charging') { CHV.chargeT += dt; const k = Math.min(1, CHV.chargeT / CHV.charge); shake = Math.max(shake, .1 + .3 * k);
     for (const m of CHV.mats) m.emissiveIntensity = .25 + k * 2.2 * (.6 + .4 * Math.sin(CHV.t * (14 + 20 * k)));
-    if (Math.floor(CHV.chargeT * 4) !== Math.floor((CHV.chargeT - dt) * 4)) flyBeep(B.c, Math.floor(CHV.chargeT * 4) % 2 ? 660 : 990, .25);
+    if (Math.floor(CHV.chargeT * 4) !== Math.floor((CHV.chargeT - dt) * 4)) flyBeep(B.c, Math.floor(CHV.chargeT * 4) % 2 ? 660 : 990, .25, true);
     for (let q = 0; q < 3; q++) { const e = new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)), ax = Math.floor(rand(0, 3)); e.setComponent(ax, Math.sign(e.getComponent(ax)) || 1); const p = B.c.clone().addScaledVector(e.clampScalar(-1, 1), B.h);
       spark(p, e.multiplyScalar(rand(3, 8)), rand(.3, .6), rand(.3, .5), 8 + q, [2.6, 1.4, .6], { drag: 2 }); }
     if (CHV.chargeT >= CHV.charge) chvBoom(); }

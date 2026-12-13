@@ -158,7 +158,7 @@ function rbTick(dt) { const P = player, B = RB.B; RB.t += dt; RB.S.awake = true;
   for (const Fp of RB.fire || []) if (Fp.t > 0) { Fp.t -= dt; if (Math.random() < .6) fireEmit(Fp.p.x + rand(-.6, .6), Fp.p.y, Fp.p.z + rand(-.6, .6), 1 + Fp.t / 3); }
   // THE FINALE: all six faces blown -> the charge -> it bursts
   if (RB.fin != null && !RB.dead) { RB.fin += dt; const k = Math.min(1, RB.fin / RB.charge); shake = Math.max(shake, .1 + .3 * k); RB.cubM.emissiveIntensity = .25 + k * 2.4 * (.6 + .4 * Math.sin(RB.t * (14 + 20 * k)));
-    if (Math.floor(RB.fin * 4) !== Math.floor((RB.fin - dt) * 4)) flyBeep(B.c, Math.floor(RB.fin * 4) % 2 ? 660 : 990, .25);
+    if (Math.floor(RB.fin * 4) !== Math.floor((RB.fin - dt) * 4)) flyBeep(B.c, Math.floor(RB.fin * 4) % 2 ? 660 : 990, .25, true);
     if (RB.fin >= RB.charge) rbBoom(); }
   rbFlyTick(dt); rbHud(); }
 function rbBoom() { const B = RB.B, P = player, c = B.c.clone(); rbTurnStop(); RB.dead = true; RB.S.blown = true; RB.S.B.alive = false; RB.landT = 0; RB.fin = null; RB.cubM.emissiveIntensity = .25;

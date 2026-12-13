@@ -83,8 +83,16 @@ function flyGive(F, quiet) { // a fresh bomb pops into its claws
   if (!quiet) { const c = F.root.localToWorld(FLYGLB.rig.P.bomb.clone().multiplyScalar(FLYER.S));
     for (let q = 0; q < 10; q++) spark(c, new THREE.Vector3(rand(-2, 2), rand(-1, 2), rand(-2, 2)), rand(.2, .35), rand(.12, .22), 8 + Math.floor(rand(0, 4)), facE([2, .5, 1.6]), { drag: 3 });
     sfxSet('ping', .2, 1.4, 1.6); } }
-function flyBeep(at, f = 1500, vol = .12) { if (!AC) return; const d = at.distanceTo(player.pos), v = vol * clamp(1.2 - d / 30, 0, 1); if (v <= .005) return;
-  sfxBeep(f, v); } /* (build 331) a recorded beep at the old pitch (was a square-wave blip) */
+/* (1943, Colin live 1935: "that tonal beep beep, beep beep ... so annoying ... maybe the centipede guy") THE ENEMY TELLS: every enemy 'beep' (the centipede
+   stepped with one EVERY STEP -- 131 in a minute in the cube arena, two of them out of step = "beep beep, beep beep"; the bomber's bomb ARM blinked one 9x a
+   second; hive / walker / cube-hive tells) is QUIET now: no tone -- a soft wood tok (deb_tok), much quieter (x.35), at most one every BEEPQ.gap s across ALL
+   enemies; the per-step / per-blink callers are gone (an alert plays once). Perf AUDIO: ENEMY BEEPS QUIET / OLD (jax.beepq). */
+setTimeout(() => { if (window.JAX) window.JAX.beepq = BEEPQ; }, 0);
+const BEEPQ = { on: (() => { try { return localStorage.getItem('jax.beepq') !== 'OLD'; } catch (e) { return true; } })(), gap: 1.5, k: .35, last: -9, n: 0, cut: 0 };
+function flyBeep(at, f = 1500, vol = .12, rep = false) { if (!AC) return; const d = at.distanceTo(player.pos), v = vol * clamp(1.2 - d / 30, 0, 1); if (v <= .005) return;
+  if (!BEEPQ.on) { sfxBeep(f, v); return; } if (rep) { BEEPQ.cut++; return; }   /* rep: a repeating tell (a step, a blink): silent under QUIET */
+  const now = performance.now() / 1000; if (now - BEEPQ.last < BEEPQ.gap) { BEEPQ.cut++; return; } BEEPQ.last = now; BEEPQ.n++;
+  sfxSet('deb_tok', Math.min(.3, v * 4 * BEEPQ.k), .75 + .15 * Math.min(1, f / 2000), .85 + .15 * Math.min(1, f / 2000)); } /* (build 331) OLD: a recorded beep at the old pitch */
 function flyRelease(F, v) { // the bomb leaves its claws into the world (falls with gravity)
   const B = F.bomb; if (!B) return null; F.bomb = null; F.fetch = rand(...FLYER.fetch); scene.attach(B.g); B.st = 'fall'; B.owner = null; B.t = 0;
   if (GF.local) B.Q = GF.Qd.clone(); // (build 234) dropped in a flyer's face frame (its velocity is in it): it falls toward that face
@@ -172,7 +180,7 @@ function updateFlyers(dt) {
     if (F.bomb) { const B = F.bomb; F.model.updateMatrixWorld(true);
       const a = F.J.wrL.o.localToWorld(_t.set(0, -.07, 0)), b = F.J.wrR.o.localToWorld(_v.set(0, -.07, 0)); B.g.position.copy(F.model.worldToLocal(a.add(b).multiplyScalar(.5)));
       B.pop = Math.min(1, B.pop + dt * 5); B.g.scale.setScalar(FLYER.br * (B.pop < 1 ? 1 + Math.sin(B.pop * Math.PI) * .4 : 1) * Math.max(.05, B.pop));
-      const hz = F.st === 'arm' ? 9 : F.st === 'run' ? 4 : 1.2, on = (F.t * hz) % 1 < .45; if (on && B.band.material !== fbLedOn && F.st === 'arm') flyBeep(r, 1700, .13);
+      const hz = F.st === 'arm' ? 9 : F.st === 'run' ? 4 : 1.2, on = (F.t * hz) % 1 < .45; if (on && B.band.material !== fbLedOn && F.st === 'arm') flyBeep(r, 1700, .13, true);
       B.band.material = on ? fbLedOn : fbLedOff; B.ring.visible = F.st === 'arm';
       if (B.ring.visible) { const gg = groundUnder(r.x, r.z, r.y); B.ring.position.set(r.x, gg + .04, r.z); B.ring.scale.setScalar(FLYER.blastR * (.85 + .15 * Math.sin(F.t * 18))); } }
     F.G.pos.set(r.x, r.y + F.model.position.y, r.z); F.G.yaw = F.yaw;

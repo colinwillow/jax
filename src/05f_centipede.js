@@ -154,7 +154,7 @@ function updateCentipedes(dt) {
   for (let ci = centis.length - 1; ci >= 0; ci--) { const C = centis[ci];
     if (!C.alive || !C.segs.length) { centis.splice(ci, 1); continue; }
     const n = C.segs.length, T = CEN.step[0] + (CEN.step[1] - CEN.step[0]) * Math.min(1, (n - 1) / (CEN.len - 1)); // shorter = faster
-    C.f += dt / T; while (C.f >= 1) { C.f -= 1; if (cenStep(C)) flyBeep(C.trail[0].p.clone().addScalar(.5), 520 + 90 * Math.random(), .07); }
+    C.f += dt / T; while (C.f >= 1) { C.f -= 1; if (cenStep(C)) flyBeep(C.trail[0].p.clone().addScalar(.5), 520 + 90 * Math.random(), .07, true); }
     C.turnT = Math.max(0, C.turnT - dt); const e = C.f * C.f * (3 - 2 * C.f);
     cenEat(C); for (let g = C.gulps.length - 1; g >= 0; g--) { C.gulps[g] += dt * CEN.gulpV; if (C.gulps[g] > C.segs.length + 1) { C.gulps.splice(g, 1); cenGrow(C); } }
     for (let i = 0; i < n; i++) { const s = C.segs[i], A = C.trail[i + 1], B = C.trail[i];
