@@ -1534,6 +1534,7 @@ setTimeout(() => { if (typeof perfRow !== 'function') return;
   sw('RELOAD BAR', () => ARSLIM.on ? 'SLIM (half as tall, .8 opacity, same width)' : 'OLD (16 px, solid)', () => { ARSLIM.on = !ARSLIM.on; try { localStorage.setItem('jax.arslim', ARSLIM.on ? '1' : '0'); } catch (er) {} arslimApply(); });
   sw('VEHICLE BUTTON', () => VEH1.on ? 'ONE (tap = the selected vehicle unfolds beside her / folds away; hold = pick BIKE / JET)' : 'TWO (old: a BIKE button + a JET button, aimed throw)', () => { VEH1.on = !VEH1.on; try { localStorage.setItem('jax.veh1', VEH1.on ? '1' : '0'); } catch (er) {} veh1UI(); });
   sw('RELOAD BTN', () => RLB.on ? 'LOW (a full-size ring button in the gun\'s column, under the grenade; the ring fills as it reloads)' : 'OLD (the small capsule by the gun)', () => { RLB.on = !RLB.on; try { localStorage.setItem('jax.rlbtn', RLB.on ? 'LOW' : 'OLD'); } catch (er) {} try { const E = arEls(); E.btn.dataset.mag = ''; E.btn.style.left = E.btn.style.top = ''; if (!RLB.on) { E.btn.style.background = 'rgba(10,14,30,.4)'; E.btn.style.border = '1px solid rgba(255,255,255,.45)'; } arPlace(); } catch (er) {} });
+  sw('INTERACT SPOT', () => ISPOT.on ? 'FIXED (every hold prompt -- talk, pick up, ride / fly -- at one thumb-rest spot, clear of the HUD buttons)' : 'FOLLOW THUMB (old: where the right thumb last touched)', () => { ISPOT.on = !ISPOT.on; ISPOT.t = 0; try { localStorage.setItem('jax.ispot', ISPOT.on ? 'FIXED' : 'FOLLOW'); } catch (er) {} });
   sw('BOTTOM BAR EDGE', () => HUDL.flush ? 'FLUSH (the tabs touch the screen\'s bottom edge)' : 'SAFE (1548: above the home-indicator strip)', () => { HUDL.flush = !HUDL.flush; try { localStorage.setItem('jax.dockflush', HUDL.flush ? '1' : '0'); } catch (er) {} });
   sw('BOTTOM DOCK', () => HUDL.dock ? 'ON (the core row as flat-bottomed tabs ON the bottom edge)' : 'OFF (round buttons, raised)', () => { HUDL.dock = !HUDL.dock; try { localStorage.setItem('jax.dock', HUDL.dock ? '1' : '0'); } catch (er) {} });
   sw('HUD LAYOUT', () => HUDL.core ? 'CORE BAR (robot / goggles / jet / bike along the bottom; the left side = power-ups)' : 'OLD (1421: one left column)', () => { HUDL.core = !HUDL.core; try { localStorage.setItem('jax.hudl', HUDL.core ? 'CORE' : 'OLD'); } catch (er) {} for (const id of HUDL.ids) { const e = document.getElementById(id); if (e) e.dataset.pz = ''; } if (!HUDL.core && FPSC && FPSC.el) FPSC.el.classList.remove('coremini'); if (!HUDL.core && typeof TRES !== 'undefined' && TRES.el) TRES.el.classList.remove('trshide'); });
@@ -1691,7 +1692,7 @@ function ridePromptWant() { if (typeof bkP === 'undefined' || !player || (typeof
       return { k: 'jet', u: clamp(J.hold / JV.holdT, 0, 1), t: 'FLY' }; }
   return null; }
 function ridePrompt() { if (typeof bkP === 'undefined') return; const W = ridePromptWant(), show = !!W, disp = show ? 'flex' : 'none'; if (bkP.style.display !== disp) bkP.style.display = disp;
-  RIDEP.on = W ? W.k : ''; if (!show) return; const R = pads.R; bkP.style.left = (R.ox > 0 ? R.ox : innerWidth * .8) + 'px'; bkP.style.top = (R.oy > 0 ? R.oy : innerHeight * .72) + 'px';
+  RIDEP.on = W ? W.k : ''; if (!show) return; const R = pads.R, sp = ISPOT.on ? ispotXY() : null; bkP.style.left = (sp ? sp[0] : R.ox > 0 ? R.ox : innerWidth * .8) + 'px'; bkP.style.top = (sp ? sp[1] : R.oy > 0 ? R.oy : innerHeight * .72) + 'px';
   if (bkP._u !== W.u) { bkP._u = W.u; bkPf.setAttribute('stroke-dashoffset', (402.1 * (1 - W.u)).toFixed(1)); }
   if (bkPt.textContent !== W.t) bkPt.textContent = W.t; }
 setTimeout(() => {
@@ -1787,3 +1788,32 @@ setTimeout(() => {
   if (typeof perfRow === 'function') for (const [lbl, k, ls] of [['HUD PULSE', 'on', 'jax.hudsurge'], ['HUD BREAK-OFF', 'brk', 'jax.hudbreak']]) { const b = document.createElement('button'), l = () => b.textContent = lbl + ': ' + (HSG[k] ? 'ON' : 'OFF') + (k === 'on' ? ' (a surge sweeps the glass on a hit / a gain)' : ' (a lost chunk flashes red, breaks off + falls)'); l();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HSG[k] = !HSG[k]; try { localStorage.setItem(ls, HSG[k] ? '1' : '0'); } catch (er) {} l(); }); perfRow('LOOK', b); }
   if (window.JAX) window.JAX.hsg = { HSG, hit: (n = 3) => { player.hp = Math.max(1, (player.hp ?? HP.max) - n); hpDraw(); }, heal: (n = 3) => hpHeal(n), pulse: (el, k, s) => hudSurge(typeof el === 'string' ? document.getElementById(el) : el, k, s) }; }, 0);
+
+// ================================================================ INTERACT SPOT (Colin, Dec 14: the TALK ring "appears wherever my right thumb last was ... on top of the grenade button")
+// FIXED (default): every press-and-hold interact prompt -- the hub NPC TALK ring (12g hubTalkP), PICK UP (05g eqP), RIDE / FLY (bkP, ridePrompt) -- sits at ONE
+// spot: the right thumb's natural rest (ISPOT.pref: fractions of the safe area, per orientation), or the NEAREST point to it where the prompt's ring (ISPOT.r
+// px + ISPOT.pad) clears every HUD button (grenade, gun, the reload button at its LOW place even while hidden, the bottom bar, the maps / rails / vehicle / camera
+// buttons), on the right half, inside the safe area. Recomputed on a resize / rotate and once a second (layout changes), never per frame. Only WHERE the ring
+// is drawn: the hold itself (thumb held still anywhere on the right pad, G, the pad's bound button) is unchanged. FOLLOW THUMB = the old (the last touch-down).
+var ISPOT = { on: (() => { try { return localStorage.getItem('jax.ispot') !== 'FOLLOW'; } catch (e) { return true; } })(), r: 64, pad: 12, t: 0, xy: null, key: '',
+  pref: { P: [.74, .73], L: [.74, .66] }, ids: ['bombbtn', 'wswap', 'arBtn', 'thrring', 'minimap', 'thudmap', 'mapframe', 'hudstack', 'vcbbtn', 'gog', 'hbsum', 'cam', 'bbxbtn', 'pwrail', 'jvExit', 'perfbtn', 'menu'] };
+function ispotRects() { const out = [], vis = e => e && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden';
+  for (const id of ISPOT.ids) { const e = document.getElementById(id); if (!vis(e) || (id === 'arBtn' && RLB.on)) continue; const q = e.getBoundingClientRect(); if (q.width > 2 && q.height > 2) out.push([q.left, q.top, q.right, q.bottom]); }
+  if (RLB.on) { const ws = document.getElementById('wswap'), bb = document.getElementById('bombbtn'); const g = ws && ws.getBoundingClientRect(), q = bb && vis(bb) ? bb.getBoundingClientRect() : null;   /* the reload button's LOW place, shown or not */
+    if (g && g.width) { const cx = g.left + g.width / 2, top = Math.max(g.bottom, q && q.width ? q.bottom : 0) + RLB.gap; out.push([cx - RLB.S / 2, top, cx + RLB.S / 2, top + RLB.S]); } }
+  if (typeof WPAIR !== 'undefined' && WPAIR.svg && WPAIR.svg.style.display !== 'none') for (const sel of ['.main', '.sub']) { const g = WPAIR.svg.querySelector(sel); if (!g || g.style.display === 'none') continue; const q = g.getBoundingClientRect(); if (q.width > 2) out.push([q.left, q.top, q.right, q.bottom]); }   /* the paired gun + its sub circle */
+  if (typeof HUDL !== 'undefined' && HUDL.rect && document.body.classList.contains('corebar')) { const h = HUDL.rect; out.push([h.x, h.y, h.x + h.w, h.y + h.h]); }
+  return out; }
+function ispotCompute() { const W = innerWidth, H = innerHeight, land = W > H, S = typeof SAFE !== 'undefined' ? SAFE : { l: 0, r: 0, t: 0, b: 0 }, R = ISPOT.r + ISPOT.pad;
+  const x0 = Math.max(W / 2 + R * .4, S.l + R), x1 = W - S.r - R, y0 = S.t + R, y1 = H - S.b - R, pf = ISPOT.pref[land ? 'L' : 'P'];
+  const px = S.l + (W - S.l - S.r) * pf[0], py = S.t + (H - S.t - S.b) * pf[1], rects = ispotRects();
+  const free = (x, y) => { for (const q of rects) { const nx = Math.max(q[0], Math.min(x, q[2])), ny = Math.max(q[1], Math.min(y, q[3])); if ((nx - x) ** 2 + (ny - y) ** 2 < R * R) return false; } return true; };
+  let best = null, bd = 1e9; for (let y = y0; y <= y1; y += 6) for (let x = x0; x <= x1; x += 6) { const d = (x - px) ** 2 + (y - py) ** 2 * 1.3; if (d < bd && free(x, y)) { bd = d; best = [Math.round(x), Math.round(y)]; } }
+  ISPOT.fallback = !best; return best || [Math.round(Math.min(x1, Math.max(x0, px))), Math.round(Math.min(y1, Math.max(y0, py)))]; }
+function ispotXY() { const now = performance.now(), key = innerWidth + 'x' + innerHeight; if (!ISPOT.xy || key !== ISPOT.key || now - ISPOT.t > 1000) { ISPOT.key = key; ISPOT.t = now; ISPOT.xy = ispotCompute(); } return ISPOT.xy; }
+function ispotApply(el) { if (!ISPOT.on || !el || el.style.display === 'none') return; const sp = ispotXY(); el.style.left = sp[0] + 'px'; el.style.top = sp[1] + 'px'; }
+setTimeout(() => {
+  if (typeof eqPromptTick === 'function') eqPromptTick = (f => function () { const r = f.apply(this, arguments); try { ispotApply(eqP); } catch (e) {} return r; })(eqPromptTick);
+  if (typeof hubTalkTick === 'function') hubTalkTick = (f => function () { const r = f.apply(this, arguments); try { ispotApply(hubTalkP); } catch (e) {} return r; })(hubTalkTick);
+  addEventListener('resize', () => { ISPOT.t = 0; });
+  if (window.JAX) window.JAX.ispot = { ISPOT, xy: () => { ISPOT.t = 0; return ispotXY(); }, rects: ispotRects }; }, 0);
