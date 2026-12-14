@@ -17,7 +17,7 @@
 // always; the gun arm unless she is shooting), a slow sway + a small bob with speed. Eased in on the catch, out on leaving.
 // Rails are TAGGED PIECES: { grind: 1, kind, pts (25 cm), len, loop } -- the ride code reads nothing else.
 const GRKEYS = ['snap', 'up', 'boost', 'slope', 'minV', 'maxV', 'launch', 'pull', 'cd', 'dens', 'stance', 'crouch'];
-const GRST = { street: (() => { try { return localStorage.getItem('jax.grstreet') !== '0'; } catch (e) { return true; } })(), kick: (() => { try { return localStorage.getItem('jax.grkick') !== '0'; } catch (e) { return true; } })() };
+const GRST = { y: 1.1, street: (() => { try { return localStorage.getItem('jax.grstreet') !== '0'; } catch (e) { return true; } })(), kick: (() => { try { return localStorage.getItem('jax.grkick') !== '0'; } catch (e) { return true; } })() };
 const GRIND = { sb: /[?&]sb=grind\b/.test(location.search), city: false, byChunk: new Map(), q: [],
   snap: 1.6, up: .7, boost: 2, slope: 1, minV: 7, maxV: 26, launch: 2.5, pull: 16, cd: .35, dens: .5, rr: .07, cdT: 0, lastR: null, placed: false,
   stance: 70, crouch: .22, poseK: 0, swayT: 0 };
@@ -78,7 +78,7 @@ function grRamp(ch, R, T, taken) { const cands = [];
    roads, 05m), on the kerb line either side; the corridor test keeps it off lamps, props and the jump kit's run-ups */
 function grStreet(ch, R, taken) { const cs = CH.size, X0 = ch.cx * cs - cs / 2, Z0 = ch.cz * cs - cs / 2, H = GRID.road / 2 + GRID.side, roads = [];
   if ((cityAt(ch.cx, ch.cz) || cityAt(ch.cx - 1, ch.cz)) && !curvSeg(ch.cx, ch.cz, 'W').bent) roads.push([X0, Z0 + H, 0, 1]); if (hwKind(ch.cx, ch.cz) === 'grade' && !curvSeg(ch.cx, ch.cz, 'S').bent) roads.push([X0 + H, Z0, 1, 0]);   /* (2013) straight roads only */
-  for (let tries = 0; tries < 6 && roads.length; tries++) { const [ax, az, dx, dz] = roads[Math.floor(R() * roads.length)], side = R() < .5 ? -1 : 1, off = side * (GRID.road / 2 + .25), L = 9 + R() * 6, a = 1.5 + R() * (cs - 2 * H - L - 3), y = .75;
+  for (let tries = 0; tries < 6 && roads.length; tries++) { const [ax, az, dx, dz] = roads[Math.floor(R() * roads.length)], side = R() < .5 ? -1 : 1, off = side * (GRID.road / 2 + .25), L = 9 + R() * 6, a = 1.5 + R() * (cs - 2 * H - L - 3), y = GRST.y;   /* (2014) at JUMP height: an ollie reaches it, riding by never does */
     const pts = []; for (let q = 0; q <= 4; q++) { const u = a + L * q / 4; pts.push([ax + dx * u + dz * off, y, az + dz * u - dx * off]); }
     if (taken.some(t => Math.hypot(t[0] - pts[2][0], t[1] - pts[2][2]) < 8)) continue;
     if (typeof JK !== 'undefined' && JK.ramps.some(J => pts.some(p => p[0] > J.bx0 - 1.2 && p[0] < J.bx1 + 1.2 && p[2] > J.bz0 - 1.2 && p[2] < J.bz1 + 1.2))) continue;
@@ -149,11 +149,11 @@ function grNear(R, x, z, o) { let best = 1e9; const P = R.pts;
   o.d = Math.sqrt(best); return o; }
 function grNearby(x, z, fn) { const cs = CH.size, cx = Math.round(x / cs), cz = Math.round(z / cs);
   for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const E = GRIND.byChunk.get((cx + a) + ',' + (cz + b)); if (E && E.mesh.visible) for (const r of E.rails) fn(r); } }
-function grCatch(P, dt) { const G = GRIND; if (P.grounded || P.kd || P.wr || P.slam || P.vel.y > 2) return false;
+function grCatch(P, dt) { const G = GRIND; if (P.grounded || (P.sk && P.sk.gnd) || (P.air || 0) < .06 || P.kd || P.wr || P.slam) return false;   /* (2014) rising is allowed: a jump INTO a rail catches as her feet pass its top (below) */   /* (2014, his: caught street rails by accident just riding) never from the ground: on skates P.grounded is the skate model's (S.gnd), she must be in the AIR */
   const nx = P.pos.x + P.vel.x * dt, nz = P.pos.z + P.vel.z * dt, sn = G.snap; let pick = null, ps = 0, pd = 1e9;
   grNearby(nx, nz, R => { if (!R.live || (R === G.lastR && G.cdT > 0)) return; if (nx < R.x0 - sn || nx > R.x1 + sn || nz < R.z0 - sn || nz > R.z1 + sn) return;
     grNear(R, nx, nz, _grN); if (_grN.d > sn || _grN.d >= pd) return;
-    const dyNow = P.pos.y - _grN.y, dyNext = dyNow + P.vel.y * dt; if (dyNow < -.5 || dyNext > G.up) return;   /* coming DOWN onto it (or a touch under its top) */
+    const dyNow = P.pos.y - _grN.y, dyNext = dyNow + P.vel.y * dt; if (P.vel.y > 2) { if (dyNow > .05 || dyNext < -.05) return; } /* RISING: her feet cross its top this frame */ else if (dyNow < -.5 || dyNext > G.up) return;   /* coming DOWN onto it (or a touch under its top) */
     pick = R; ps = _grN.s; pd = _grN.d; });
   if (!pick) return false;
   grAt(pick, ps, _grA, _grT); const along = P.vel.dot(_grT), hs = Math.hypot(P.vel.x, P.vel.z);
