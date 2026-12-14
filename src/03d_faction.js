@@ -20,8 +20,17 @@ const FACU = { uFacOn: { value: FAC.mode === 'CVM' ? 1 : 0 }, uEnOn: { value: 0 
 const ENT = { hue: 0, sat: 1, val: 1, presets: { OFF: 0, YELLOW: 100, GREEN: 165, CYAN: -130 } };
 try { const o = JSON.parse(localStorage.getItem('jax.entint') || 'null'); if (o) { if (Math.abs(o.hue) <= 180) ENT.hue = +o.hue; if (o.sat >= 0 && o.sat <= 2) ENT.sat = +o.sat; if (o.val >= .3 && o.val <= 2) ENT.val = +o.val; } } catch (e) {}
 function entApply(save = true) { FACU.uEnHue.value = ENT.hue / 360; FACU.uEnSat.value = ENT.sat; FACU.uEnVal.value = ENT.val; FACU.uEnOn.value = ENT.hue !== 0 || ENT.sat !== 1 || ENT.val !== 1 ? 1 : 0;
+  entHive();
   if (save) try { localStorage.setItem('jax.entint', JSON.stringify({ hue: ENT.hue, sat: ENT.sat, val: ENT.val })); } catch (e) {} }
-entApply(false);
+/* the 2-D colours (minimap markers, the base bars, the spawn sparks: HIVE_COLORS hex + HDR rgb, shared with HVK) follow the same hue turn; their own base values kept,
+   the minimap's colour cache cleared. Skipped in CYAN vs MAGENTA (facHive owns them there). */
+function entHive() { if (typeof HIVE_COLORS === 'undefined' || FAC.mode === 'CVM') return; const C = HIVE_COLORS, B = ENT.hiveBase || (ENT.hiveBase = {}), t = new THREE.Color();
+  for (const k of ['flyer', 'wasp', 'golem']) { const c = C[k]; if (!c) continue; if (!B[k]) B[k] = { hex: c.hex, rgb: c.rgb.slice() }; const b = B[k];
+    c.hex = '#' + t.set(b.hex).offsetHSL(ENT.hue / 360, 0, 0).getHexString(); const m = Math.max(...b.rgb) || 1; t.setRGB(b.rgb[0] / m, b.rgb[1] / m, b.rgb[2] / m).offsetHSL(ENT.hue / 360, 0, 0);
+    c.rgb.splice(0, 3, t.r * m, t.g * m, t.b * m);
+    const K = typeof HVK !== 'undefined' && HVK[k]; if (K && K.rgb && K.rgb !== c.rgb) { if (!b.krgb) b.krgb = K.rgb.slice(); const km = Math.max(...b.krgb) || 1; t.setRGB(b.krgb[0] / km, b.krgb[1] / km, b.krgb[2] / km).offsetHSL(ENT.hue / 360, 0, 0); K.rgb.splice(0, 3, t.r * km, t.g * km, t.b * km); } }   /* the minimap reads HVK[kind].rgb */
+  if (typeof MAPKC !== 'undefined') for (const k in MAPKC) delete MAPKC[k]; }
+entApply(false); setTimeout(() => { try { entHive(); } catch (e) {} }, 0);
 function enemyTint(G, deg) { const root = G && (G.m || (G.flyer && (G.flyer.root || G.flyer.g)) || (G.robot && G.robot.root) || (G.wasp && G.wasp.root) || G.root); if (!root || !root.traverse) return 0; let n = 0; if (G) G.tintHue = deg;
   root.traverse(o => { if (o.isMesh || o.isSkinnedMesh) for (const m of [].concat(o.material)) if (m && m.userData && m.userData.facU) { m.userData.facU.uEnOv.value = (deg || 0) / 360; n++; } }); return n; }
 const FACFN = `uniform float uFacOn, uFacHue, uFacWin, uFacPaint, uEnOn, uEnHue, uEnSat, uEnVal, uEnOv, uEnSide;
