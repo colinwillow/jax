@@ -1412,17 +1412,30 @@ setTimeout(() => { const sp = renderer.setPixelRatio.bind(renderer), gp = render
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HIRES.on = !HIRES.on; lb(); try { localStorage.setItem('jax.hires2', HIRES.on ? '1' : '0'); } catch (er) {} HIRES.sync(); }); perfRow('LOOK', b); }, 0);
 /* (1994) HER BOX for look.js hiPass: the screen rect (NDC) her hi-res layer can cover -- her roots' bounds (geometry boxes: a skinned mesh's is its first pose)
    grown by HBOX.m m for the swing of an arm / a gun / a muzzle flash; a corner behind the camera = the whole screen (null). Perf LOOK: PLAYER HI-RES BOX CROP. */
-const HBOX = { m: .4, n: 0 }; KL.boxCrop = (() => { try { return localStorage.getItem('jax.boxcrop') !== '0'; } catch (e) { return true; } })();
+const HBOX = { m: .4, n: 0, fx: new Set(), zMax: 0, off: 0, behind: (() => { try { return localStorage.getItem('jax.fxbehind') !== '0'; } catch (e) { return true; } })() }; KL.boxCrop = (() => { try { return localStorage.getItem('jax.boxcrop') !== '0'; } catch (e) { return true; } })();
 const _hxB = new THREE.Box3(), _hxT = new THREE.Box3(), _hxV = new THREE.Vector3();
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'FX BEHIND HER SKIPPED: ' + (HBOX.behind ? 'ON (' + HBOX.off + ' of ' + HBOX.fx.size + ' fx skip the over-her pass)' : 'OFF'); l(); setInterval(l, 2000);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HBOX.behind = !HBOX.behind; l(); try { localStorage.setItem('jax.fxbehind', HBOX.behind ? '1' : '0'); } catch (er) {} }); perfRow('LOOK', b); }, 0);
 function hxAdd(o) { const g = o.geometry; if (!g || !(o.isMesh || o.isPoints || o.isLine || o.isSprite)) return; let b = null; if (o.boundingBox !== undefined) { if (o.boundingBox === null && o.computeBoundingBox) o.computeBoundingBox(); b = o.boundingBox; } else { if (!g.boundingBox) g.computeBoundingBox(); b = g.boundingBox; }
   if (!b || b.isEmpty()) return; _hxT.copy(b).applyMatrix4(o.matrixWorld); _hxB.union(_hxT); }   /* visible meshes only (a holstered gun, a hidden pose mesh: not her pixels) */
-function heroBoxCalc(roots) { if (!KL.boxCrop) { KL.heroBox = null; return; } _hxB.makeEmpty(); for (const r of roots) r.traverseVisible(hxAdd);
-  if (_hxB.isEmpty()) { KL.heroBox = [-1, -1, -1, -1]; return; } _hxB.expandByScalar(HBOX.m); camera.updateMatrixWorld();
-  let x0 = 1, y0 = 1, x1 = -1, y1 = -1; const a = _hxB.min, b = _hxB.max, nr = camera.near || .1;
-  for (let i = 0; i < 8; i++) { _hxV.set(i & 1 ? b.x : a.x, i & 2 ? b.y : a.y, i & 4 ? b.z : a.z).applyMatrix4(camera.matrixWorldInverse); if (_hxV.z > -nr) { KL.heroBox = null; return; }
+/* (1997) FX BEHIND HER: an fx-layer object whose whole bounding sphere lies farther from the camera than her far side can never cover one of her pixels -- its
+   fx-over-her draw is wasted (the world pass drew it already). Each frame it leaves the fx layer (its own layers kept); back in front, it rejoins. Objects with
+   no real bounds (frustumCulled off: the big particle pools) always stay. Perf LOOK: FX BEHIND HER SKIPPED. */
+const _hxS = new THREE.Sphere();
+function hxBehind() { const F = HIRES.FX, on = HBOX.behind && KL.boxCrop && KL.heroBox && HBOX.zMax > 0; let off = 0;
+  for (const o of HBOX.fx) { if (!o.parent) { HBOX.fx.delete(o); continue; } if (!o.layers.mask) continue; let behind = false;
+    if (on && o.renderOrder <= -2) behind = true; /* the BACKDROP (sky dome, horizon rings, the far city shaders: drawn first, hundreds of m out) is never in front of her */
+    else if (on && o.frustumCulled) { const bs = o.boundingSphere !== undefined ? (o.boundingSphere || (o.computeBoundingSphere && (o.computeBoundingSphere(), o.boundingSphere))) : (o.geometry && (o.geometry.boundingSphere || (o.geometry.computeBoundingSphere(), o.geometry.boundingSphere)));
+      if (bs) { _hxS.copy(bs).applyMatrix4(o.matrixWorld); _hxV.copy(_hxS.center).applyMatrix4(camera.matrixWorldInverse); behind = -_hxV.z - _hxS.radius > HBOX.zMax; } }
+    if (behind) { if (o.layers.isEnabled(F)) o.layers.disable(F); off++; } else if (!o.layers.isEnabled(F)) o.layers.enable(F); }
+  HBOX.off = off; }
+function heroBoxCalc(roots) { if (!KL.boxCrop) { KL.heroBox = null; HBOX.zMax = 0; return; } _hxB.makeEmpty(); for (const r of roots) r.traverseVisible(hxAdd);
+  if (_hxB.isEmpty()) { KL.heroBox = [-1, -1, -1, -1]; HBOX.zMax = 0; return; } _hxB.expandByScalar(HBOX.m); camera.updateMatrixWorld();
+  let x0 = 1, y0 = 1, x1 = -1, y1 = -1, zM = 0; const a = _hxB.min, b = _hxB.max, nr = camera.near || .1;
+  for (let i = 0; i < 8; i++) { _hxV.set(i & 1 ? b.x : a.x, i & 2 ? b.y : a.y, i & 4 ? b.z : a.z).applyMatrix4(camera.matrixWorldInverse); if (_hxV.z > -nr) { KL.heroBox = null; HBOX.zMax = 0; return; } zM = Math.max(zM, -_hxV.z);
     _hxV.applyMatrix4(camera.projectionMatrix); x0 = Math.min(x0, _hxV.x); y0 = Math.min(y0, _hxV.y); x1 = Math.max(x1, _hxV.x); y1 = Math.max(y1, _hxV.y); }
-  const B = KL.heroBox && KL.heroBox.length === 4 ? KL.heroBox : (KL.heroBox = [0, 0, 0, 0]); B[0] = Math.max(-1, x0); B[1] = Math.max(-1, y0); B[2] = Math.min(1, x1); B[3] = Math.min(1, y1); HBOX.n++; }
-setTimeout(() => { if (window.JAX) { window.JAX.HBOX = HBOX; window.JAX.postDraw = (sc) => postDraw(renderer, sc || scene, camera); } /* (debug) one look frame, now: the box-crop A/B */ if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'PLAYER HI-RES BOX CROP: ' + (KL.boxCrop ? 'ON (her layer + the fx over her drawn only in her screen box)' : 'OFF (full-screen passes, as before)'); l();
+  const B = KL.heroBox && KL.heroBox.length === 4 ? KL.heroBox : (KL.heroBox = [0, 0, 0, 0]); B[0] = Math.max(-1, x0); B[1] = Math.max(-1, y0); B[2] = Math.min(1, x1); B[3] = Math.min(1, y1); HBOX.zMax = zM; HBOX.n++; }
+setTimeout(() => { if (window.JAX) { window.JAX.HBOX = HBOX; window.JAX.postDraw = (sc) => postDraw(renderer, sc || scene, camera); window.JAX.hxBehind = () => hxBehind(); } /* (debug) one look frame, now: the box-crop A/B */ if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'PLAYER HI-RES BOX CROP: ' + (KL.boxCrop ? 'ON (her layer + the fx over her drawn only in her screen box)' : 'OFF (full-screen passes, as before)'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); KL.boxCrop = !KL.boxCrop; l(); try { localStorage.setItem('jax.boxcrop', KL.boxCrop ? '1' : '0'); } catch (er) {} }); perfRow('LOOK', b); }, 0);
 function hiRoots() { const L = [GFROOT]; try { if (typeof HB !== 'undefined' && HB.g && HB.g.parent) L.push(HB.g); } catch (e) {} try { if (typeof DRN !== 'undefined') for (const D of DRN.list) if (!D.bot && !D.dead && D.m && D.m.parent) L.push(D.m); } catch (e) {} return L; }
 function hiLayer0(o) { o.traverse(c => { if (!c.isLight) c.layers.set(0); }); }
@@ -1433,7 +1446,7 @@ function hiresTick() { if (!HIRES.act() || !HIRES.virt) { KL.hiK = 0; return; } 
   if ((HIRES.lt -= 1) <= 0) { HIRES.lt = 60; HIRES.lights.length = 0; scene.traverse(o => { if (o.isLight) HIRES.lights.push(o); }); }
   for (const l of HIRES.lights) { l.layers.enable(L); l.layers.enable(HIRES.FX); if (l.shadow && l.shadow.camera) l.shadow.camera.layers.enable(L); }
   /* (1645) the TRANSPARENT fx layer (look.js hiPass 3b): every 30 frames, each world object drawing a transparent material joins it (its own layer kept) */
-  KL.fxLayer = HIRES.fx ? HIRES.FX : 0; if (HIRES.fx && (HIRES.ft -= 1) <= 0) { HIRES.ft = 30; const F = HIRES.FX; scene.traverse(o => { const u = o.userData, l0 = u.lm0 !== undefined && !o.layers.mask; if (!o.material || !(o.layers.isEnabled(0) || (l0 && (u.lm0 & 1)))) return; const ms = o.material; if (Array.isArray(ms) ? ms.some(hiFxMat) : hiFxMat(ms)) { if (l0) u.lm0 |= 1 << F; else o.layers.enable(F); /* (1761) an EMPTY instance pool (IM0: mask 0 till it holds something) gets the fx layer in its saved mask */ for (const m of [].concat(ms)) if (m && m.blending === THREE.AdditiveBlending) HIRES.addM.add(m); } }); } }
+  KL.fxLayer = HIRES.fx ? HIRES.FX : 0; if (HIRES.fx && (HIRES.ft -= 1) <= 0) { HIRES.ft = 30; const F = HIRES.FX; scene.traverse(o => { const u = o.userData, l0 = u.lm0 !== undefined && !o.layers.mask; if (!o.material || !(o.layers.isEnabled(0) || (l0 && (u.lm0 & 1)))) return; const ms = o.material; if (Array.isArray(ms) ? ms.some(hiFxMat) : hiFxMat(ms)) { if (l0) u.lm0 |= 1 << F; else { o.layers.enable(F); HBOX.fx.add(o); } /* (1761) an EMPTY instance pool (IM0: mask 0 till it holds something) gets the fx layer in its saved mask */ for (const m of [].concat(ms)) if (m && m.blending === THREE.AdditiveBlending) HIRES.addM.add(m); } }); } try { hxBehind(); } catch (e) {} /* (1997) FX BEHIND HER, every frame */ }
 /* (1738, his: the hub's floating cubes / particles / hologram text looked BEHIND her with hi-res) a material that writes NO depth -- transparent, depthWrite off, or
    additive / custom blending (holograms, sprites, glows drawn in the opaque pass) -- leaves nothing for her depth test, so she was drawn over it: all of those
    ride the fx-over-her pass now, not only material.transparent */
