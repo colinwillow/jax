@@ -193,8 +193,8 @@ function hiPass(R, S, cam, q, W, H, hf, ms) { const k = KL.hiK, Wl = Math.max(1,
 function fltMat() { const VS = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
   return new THREE.ShaderMaterial({ defines: {}, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: VS,
     uniforms: { tC: { value: null }, tP: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uLo: { value: new THREE.Vector2(1, 1) }, uPx: { value: 3 }, uOff: { value: new THREE.Vector2() },
-      uK: { value: .5 }, uScan: { value: 3 }, uMask: { value: 1 }, uCurve: { value: 1 }, uGhost: { value: 0 }, tZ: { value: null }, uInk: { value: 0 }, uNF: { value: new THREE.Vector2(.1, 700) } },
-    fragmentShader: `uniform sampler2D tC, tP, tZ; uniform vec2 uRes, uLo, uOff, uNF; uniform float uPx, uK, uScan, uMask, uCurve, uGhost, uInk; varying vec2 vUv;
+      uK: { value: .5 }, uScan: { value: 3 }, uMask: { value: 1 }, uCurve: { value: 1 }, uGhost: { value: 0 }, uNoSM: { value: 0 }, tZ: { value: null }, uInk: { value: 0 }, uNF: { value: new THREE.Vector2(.1, 700) } },
+    fragmentShader: `uniform sampler2D tC, tP, tZ; uniform vec2 uRes, uLo, uOff, uNF; uniform float uPx, uK, uScan, uMask, uCurve, uGhost, uInk, uNoSM; varying vec2 vUv;
       vec3 C(vec2 u) { return texture2D(tC, u).rgb; }
       #ifdef TOON
       /* the INK: inverse depth is linear across any plane, so its laplacian is ~0 on flat faces and large at a silhouette (depth jump) or a crease
@@ -222,10 +222,11 @@ function fltMat() { const VS = 'varying vec2 vUv; void main() { vUv = uv; gl_Pos
         c += max(bl - 0.55, 0.0) * (0.5 + uK);
         if (uGhost > 0.5) c = max(c, texture2D(tP, uv).rgb * 0.62);
         float Lm = max(c.r, max(c.g, c.b)), f = abs(fract(gl_FragCoord.y / uScan) - 0.5) * 2.0;
-        c *= 1.0 - uK * 0.95 * smoothstep(0.2 + 0.4 * Lm, 1.0, f);   /* the gap between lines; a bright line's beam spreads into it */
+        float sm = 1.0 - uNoSM;   /* 0 while the DOM overlay (index.html CRTOV) draws the lines / mask / vignette over everything */
+        c *= 1.0 - sm * uK * 0.95 * smoothstep(0.2 + 0.4 * Lm, 1.0, f);   /* the gap between lines; a bright line's beam spreads into it */
         float mi = mod(floor(gl_FragCoord.x / uMask), 3.0); vec3 m = mi < 0.5 ? vec3(1.0, 0.3, 0.3) : mi < 1.5 ? vec3(0.3, 1.0, 0.3) : vec3(0.3, 0.3, 1.0);
-        float mk = uK * 0.5; c *= mix(vec3(1.0), m, mk) / (1.0 - mk * 0.533);
-        vec2 vq = (uv - 0.5) * 2.0; c *= mix(1.0, clamp(1.0 - dot(vq * vq, vec2(0.18, 0.24)) * 1.3, 0.0, 1.0), 0.4 + 0.6 * uK);
+        float mk = sm * uK * 0.5; c *= mix(vec3(1.0), m, mk) / (1.0 - mk * 0.533);
+        vec2 vq = (uv - 0.5) * 2.0; c *= mix(1.0, clamp(1.0 - dot(vq * vq, vec2(0.18, 0.24)) * 1.3, 0.0, 1.0), (0.4 + 0.6 * uK) * sm);
         gl_FragColor = vec4(c * edge, 1.0);
       #endif
       #ifdef TOON
@@ -251,7 +252,7 @@ function fltPass(R, q, F, prevT, W, H, Wd, Hd, cam) { const PX = F.mode === 'PIX
   U.tC.value = q.ft[q.fi].texture; U.tP.value = q.ft[q.fi ^ 1].texture; U.uRes.value.set(Wd, Hd); U.uLo.value.set(W, H);
   if (PX) { U.uPx.value = F.px; U.uOff.value.set(F.off ? F.off[0] : 0, F.off ? F.off[1] : 0); }
   if (def === 'TOON' || TC) { U.tZ.value = q.tzT || null; U.uInk.value = q.tzT ? (F.tW || 1) * Math.max(1, Math.round(R.getPixelRatio() * .75)) : 0; U.uNF.value.set(cam.near, cam.far); }
-  if (def === 'CRT' || TC) { const pr = R.getPixelRatio(); U.uK.value = F.crtK; U.uScan.value = Math.max(2, Math.round(F.scan * pr)); U.uMask.value = Math.max(1, Math.round(pr)); U.uCurve.value = F.curve ? 1 : 0; U.uGhost.value = F.ghost && q.fgv ? 1 : 0; }
+  if (def === 'CRT' || TC) { const pr = R.getPixelRatio(); U.uK.value = F.crtK; U.uScan.value = Math.max(2, Math.round(F.scan * pr)); U.uMask.value = Math.max(1, Math.round(pr)); U.uCurve.value = F.curve ? 1 : 0; U.uGhost.value = F.ghost && q.fgv ? 1 : 0; U.uNoSM.value = F.ovl ? 1 : 0; }
   q.me.material = m; R.setRenderTarget(prevT); R.render(q.s, q.cam); q.fgv = 1; q.fi ^= 1; }
 export function postDraw(R, S, cam) {
   const q = postQuad(R);
