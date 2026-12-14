@@ -19,11 +19,12 @@ export const KL = { msaaLow: true, bloomDiv: 2, /* (heat pass) the bloom chain's
 // ---------------------------------------------------------------- the material patches (one chained onBeforeCompile)
 export const LSU = { uLsOn: { value: 1 }, uLsK: { value: .42 }, uLsWrap: { value: .6 }, uLsRough: { value: .85 }, uLsRimK: { value: 0 },
   uLsRimC: { value: new THREE.Color(1, .82, .62) }, uLsFill: { value: new THREE.Color(.16, .1, .07) }, uLsBand: { value: 0 },
-  uSpec: { value: 0 } }; // JAX: the specular that survives (grazing-angle fresnel read as a WHITE FRINGE on every silhouette -- his 'white sheen')
-export const LOOKU = { uLkLook: { value: 1 }, uLkBands: { value: 4 }, uLkBandK: { value: .3 }, uLkEdge: { value: .16 }, uLkTint: { value: new THREE.Color(.36, .26, .7) },
+  uSpec: { value: 0 },
+  uLsBandN: { value: 3 }, uLsBandE: { value: .15 } }; /* (FILTER > TOON) the N.L bands' count + edge half-width were 3 / .15 baked in: uniforms now (same defaults), so TOON never recompiles */ // JAX: the specular that survives (grazing-angle fresnel read as a WHITE FRINGE on every silhouette -- his 'white sheen')
+export const LOOKU = { uLkLook: { value: 1 }, uLkBands: { value: 4 }, uLkBandK: { value: .3 }, uLkBandLo: { value: 0 } /* (TOON) the bottom band's floor: 0 = as before (black under 1/bands) */, uLkEdge: { value: .16 }, uLkTint: { value: new THREE.Color(.36, .26, .7) },
   uLkTintK: { value: .85 }, uLkBev: { value: .16 }, uLkBevOn: { value: 1 }, uLkRimK: { value: 0 }, uLkRimP: { value: 2.6 }, uLkRimC: { value: new THREE.Color(1, .9, .78) } };
 const LOOKFS = `
-  { float L0 = dot(outgoingLight, vec3(.299, .587, .114)); float bb = L0 * uLkBands, fb = fract(bb), sb = smoothstep(.5 - uLkEdge, .5 + uLkEdge, fb), Lb = (floor(bb) + sb) / uLkBands;
+  { float L0 = dot(outgoingLight, vec3(.299, .587, .114)); float bb = L0 * uLkBands, fb = fract(bb), sb = smoothstep(.5 - uLkEdge, .5 + uLkEdge, fb), Lb = max((floor(bb) + sb) / uLkBands, L0 * uLkBandLo);
     float Lf = mix(L0, Lb, uLkBandK); vec3 lk = outgoingLight * (Lf / max(L0, 1e-3));
     float shd = 1.0 - smoothstep(.05, .75, Lf); vec3 tc = uLkTint / max(dot(uLkTint, vec3(.299, .587, .114)), 1e-3); lk = mix(lk, lk * tc, clamp(shd * uLkTintK, 0.0, 1.0));
     vec3 upV = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); float rim = pow(1.0 - clamp(dot(geometryNormal, geometryViewDir), 0.0, 1.0), uLkRimP) * uLkRimK * (1.0 - smoothstep(.35, .85, dot(geometryNormal, upV)));
@@ -41,7 +42,7 @@ export function kPatch(m) {
     Object.assign(sh.uniforms, LSU, LOOKU);
     // PAINTED (lsPatch)
     F = F.replace('#include <lights_physical_pars_fragment>', THREE.ShaderChunk.lights_physical_pars_fragment.replace('vec3 irradiance = dotNL * directLight.color;',
-        'float dotNLw = mix( dotNL, saturate( ( dot( geometryNormal, directLight.direction ) + uLsWrap ) / ( 1.0 + uLsWrap ) ), uLsOn ); float lsQ = dotNLw * 3.0; dotNLw = mix( dotNLw, ( floor( lsQ ) + smoothstep( .35, .65, fract( lsQ ) ) ) / 3.0, uLsBand ); vec3 irradiance = dotNLw * directLight.color;'))
+        'float dotNLw = mix( dotNL, saturate( ( dot( geometryNormal, directLight.direction ) + uLsWrap ) / ( 1.0 + uLsWrap ) ), uLsOn ); float lsQ = dotNLw * uLsBandN; dotNLw = mix( dotNLw, ( floor( lsQ ) + smoothstep( .5 - uLsBandE, .5 + uLsBandE, fract( lsQ ) ) ) / uLsBandN, uLsBand ); vec3 irradiance = dotNLw * directLight.color;'))
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix( roughnessFactor, max( roughnessFactor, uLsRough ), uLsOn );')
       .replace('#include <aomap_fragment>', 'reflectedLight.directSpecular *= mix(1.0, uSpec, uLsOn); reflectedLight.indirectSpecular *= mix(1.0, uSpec, uLsOn);\n#include <aomap_fragment>')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * uLsK * uLsOn;')
@@ -53,9 +54,9 @@ export function kPatch(m) {
       sh.vertexShader = 'attribute vec3 aBoxC; attribute vec3 aBoxH; varying vec3 vBevQ; varying vec3 vBevH; varying mat3 vBevNM;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vBevQ = position - aBoxC; vBevH = aBoxH; vBevNM = normalMatrix;');
       F = 'varying vec3 vBevQ; varying vec3 vBevH; varying mat3 vBevNM;\n' + F.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n if (vBevH.x > 0.0 && uLkBevOn * uLkLook > 0.001 && all(lessThan(abs(vBevQ), vBevH + 0.03))) { float br = min(uLkBev, min(vBevH.x, min(vBevH.y, vBevH.z)) * .9); vec3 inr = clamp(vBevQ, -(vBevH - br), vBevH - br); vec3 nr = vBevQ - inr; float nl = length(nr); if (nl > 1e-5) { vec3 nv = normalize(vBevNM * (nr / nl)); if (dot(nv, normal) > -0.2) normal = normalize(mix(normal, nv, uLkBevOn * uLkLook)); } }');
     }
-    sh.fragmentShader = 'uniform float uSpec, uLsOn, uLsK, uLsWrap, uLsRough, uLsRimK, uLsBand; uniform vec3 uLsRimC, uLsFill;\nuniform float uLkLook, uLkBands, uLkBandK, uLkEdge, uLkTintK, uLkRimK, uLkRimP, uLkBev, uLkBevOn; uniform vec3 uLkTint, uLkRimC;\n' + F;
+    sh.fragmentShader = 'uniform float uSpec, uLsOn, uLsK, uLsWrap, uLsRough, uLsRimK, uLsBand, uLsBandN, uLsBandE; uniform vec3 uLsRimC, uLsFill;\nuniform float uLkLook, uLkBands, uLkBandK, uLkBandLo, uLkEdge, uLkTintK, uLkRimK, uLkRimP, uLkBev, uLkBevOn; uniform vec3 uLkTint, uLkRimC;\n' + F;
   };
-  m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|klook2'; };
+  m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|klook3'; };
   m.needsUpdate = true;
 }
 export function kSweep(root) { root.traverse(o => { const ms = o.material; if (!ms) return; (Array.isArray(ms) ? ms : [ms]).forEach(kPatch); }); }
@@ -192,8 +193,8 @@ function hiPass(R, S, cam, q, W, H, hf, ms) { const k = KL.hiK, Wl = Math.max(1,
 function fltMat() { const VS = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
   return new THREE.ShaderMaterial({ defines: {}, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: VS,
     uniforms: { tC: { value: null }, tP: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uLo: { value: new THREE.Vector2(1, 1) }, uPx: { value: 3 }, uOff: { value: new THREE.Vector2() },
-      uK: { value: .5 }, uScan: { value: 3 }, uMask: { value: 1 }, uCurve: { value: 1 }, uGhost: { value: 0 } },
-    fragmentShader: `uniform sampler2D tC, tP; uniform vec2 uRes, uLo, uOff; uniform float uPx, uK, uScan, uMask, uCurve, uGhost; varying vec2 vUv;
+      uK: { value: .5 }, uScan: { value: 3 }, uMask: { value: 1 }, uCurve: { value: 1 }, uGhost: { value: 0 }, tZ: { value: null }, uInk: { value: 0 }, uNF: { value: new THREE.Vector2(.1, 700) } },
+    fragmentShader: `uniform sampler2D tC, tP, tZ; uniform vec2 uRes, uLo, uOff, uNF; uniform float uPx, uK, uScan, uMask, uCurve, uGhost, uInk; varying vec2 vUv;
       vec3 C(vec2 u) { return texture2D(tC, u).rgb; }
       void main() {
       #ifdef CRT
@@ -212,6 +213,19 @@ function fltMat() { const VS = 'varying vec2 vUv; void main() { vUv = uv; gl_Pos
         vec2 vq = (uv - 0.5) * 2.0; c *= mix(1.0, clamp(1.0 - dot(vq * vq, vec2(0.18, 0.24)) * 1.3, 0.0, 1.0), 0.4 + 0.6 * uK);
         gl_FragColor = vec4(c * edge, 1.0);
       #endif
+      #ifdef TOON
+        /* the INK: inverse depth is linear across any plane, so its laplacian is ~0 on flat faces and large at a silhouette (depth jump) or a crease
+           (normal change) -- the depth stands in for a normal buffer. Marked on the NEARER side, uInk px wide, as a dark tint of the colour under it */
+        vec3 c = C(vUv);
+        if (uInk > 0.5) { vec2 t = uInk / uRes;
+          #define IZ(u) ((uNF.y - texture2D(tZ, u).r * (uNF.y - uNF.x)) / (uNF.x * uNF.y))
+          float i0 = IZ(vUv), il = IZ(vUv - vec2(t.x, 0.0)), ir = IZ(vUv + vec2(t.x, 0.0)), id = IZ(vUv - vec2(0.0, t.y)), iu = IZ(vUv + vec2(0.0, t.y));
+          float ex = abs(il + ir - 2.0 * i0), ey = abs(id + iu - 2.0 * i0), e = max(ex, ey) / max(i0, 1e-6);
+          bool near = (ex >= ey) ? (i0 >= 0.5 * (il + ir)) : (i0 >= 0.5 * (id + iu));
+          float k = smoothstep(0.035, 0.1, e) * (near ? 1.0 : 0.0) * (1.0 - smoothstep(60.0, 160.0, 1.0 / max(i0, 1e-6)));   /* fades out in the far distance (no hatching on the skyline) */
+          c = mix(c, c * vec3(0.16, 0.1, 0.3) + vec3(0.02, 0.012, 0.05), k); }
+        gl_FragColor = vec4(c, 1.0);
+      #endif
       #ifdef PIXEL
         vec2 lp = floor(gl_FragCoord.xy / uPx + uOff), uv = (lp + 0.5) / uLo; vec3 c = C(uv);
         gl_FragColor = vec4(c, 1.0);
@@ -225,10 +239,11 @@ function fltPal(n) { const h = x => [parseInt(x.slice(0, 2), 16) / 255, parseInt
   if (n === 16) return FLT_P16.map(h); const R = FLT_R.map(r => r.map(h)), P = [].concat(...R); if (n === 32) return P.slice(0, 32);
   const out = R.map(r => r.slice()); let k = 0; while (out.reduce((a, r) => a + r.length, 0) < 64) { const r = out[k % out.length], R0 = R[k % R.length]; const j = (Math.floor(k / out.length) % Math.max(1, R0.length - 1));
     const a = R0[j], b = R0[Math.min(j + 1, R0.length - 1)]; r.push([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2]); k++; } return [].concat(...out).slice(0, 64); }
-function fltPass(R, q, F, prevT, W, H, Wd, Hd, cam) { const PX = F.mode === 'PIXEL', def = PX ? 'PIXEL' : 'CRT';
+function fltPass(R, q, F, prevT, W, H, Wd, Hd, cam) { const PX = F.mode === 'PIXEL', def = PX ? 'PIXEL' : F.mode === 'TOON' ? 'TOON' : 'CRT';
   if (!q.fl) q.fl = fltMat(); const m = q.fl, U = m.uniforms; if (!(def in m.defines)) { m.defines = { [def]: 1 }; m.needsUpdate = true; }
   U.tC.value = q.ft[q.fi].texture; U.tP.value = q.ft[q.fi ^ 1].texture; U.uRes.value.set(Wd, Hd); U.uLo.value.set(W, H);
   if (PX) { U.uPx.value = F.px; U.uOff.value.set(F.off ? F.off[0] : 0, F.off ? F.off[1] : 0); }
+  else if (def === 'TOON') { U.tZ.value = q.tzT || null; U.uInk.value = q.tzT ? (F.tW || 1) * Math.max(1, Math.round(R.getPixelRatio() * .75)) : 0; U.uNF.value.set(cam.near, cam.far); }
   else { const pr = R.getPixelRatio(); U.uK.value = F.crtK; U.uScan.value = Math.max(2, Math.round(F.scan * pr)); U.uMask.value = Math.max(1, Math.round(pr)); U.uCurve.value = F.curve ? 1 : 0; U.uGhost.value = F.ghost && q.fgv ? 1 : 0; }
   q.me.material = m; R.setRenderTarget(prevT); R.render(q.s, q.cam); q.fgv = 1; q.fi ^= 1; }
 export function postDraw(R, S, cam) {
@@ -239,10 +254,11 @@ export function postDraw(R, S, cam) {
     try { R.setRenderTarget(null); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); const t0 = performance.now(); for (let i = 0; i < (B.n || 10); i++) postDraw(R, S, cam);
       R.setRenderTarget(null); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); B.ms = (performance.now() - t0) / (B.n || 10); } finally { q.inB = 0; R.setRenderTarget(pt); } } R.getDrawingBufferSize(q.sz); const ex = R.extensions, hf = ex.has('EXT_color_buffer_half_float') || ex.has('EXT_color_buffer_float');
   const F = KL.flt && KL.flt.mode !== 'OFF' ? KL.flt : null, PX = !!F && F.mode === 'PIXEL', Wd = q.sz.x, Hd = q.sz.y, W = PX ? Math.ceil(Wd / F.px) : Wd, H = PX ? Math.ceil(Hd / F.px) : Hd;
-  const wz = PX && !!F.outl && R.capabilities.isWebGL2; /* (FILTER) PIXEL renders everything at 1/px; OUTLINES want the scene's depth as a texture */
+  const TN = !!F && F.mode === 'TOON', tz = TN && !!F.tOut && R.capabilities.isWebGL2;   /* (FILTER > TOON) the ink reads the scene's depth: a depth texture, no MSAA (FXAA stands in) */
+  const wz = ((PX && !!F.outl) || tz) && R.capabilities.isWebGL2; /* (FILTER) PIXEL renders everything at 1/px; OUTLINES want the scene's depth as a texture */
   /* (optimization pass) MSAA AT LOW RES: below a 1.0 pixel ratio (RES AUTO sinking toward its floor = the GPU can't keep up) the scene target takes 2
      samples, not 4 (KL.msaaLow, default on; perf panel MSAA AT LOW RES 2x / 4x) */
-  const ms = !PX && (KL.aa === 'MSAA' || KL.aa === 'MSAA+FXAA') && R.capabilities.isWebGL2 ? (KL.msaaLow && R.getPixelRatio() < .999 ? 2 : 4) : 0;
+  const ms = !PX && !tz && (KL.aa === 'MSAA' || KL.aa === 'MSAA+FXAA') && R.capabilities.isWebGL2 ? (KL.msaaLow && R.getPixelRatio() < .999 ? 2 : 4) : 0;
   const mk = (w, h, depth, smp = 0) => new THREE.WebGLRenderTarget(w, h, { type: hf ? THREE.HalfFloatType : THREE.UnsignedByteType, depthBuffer: depth, stencilBuffer: depth, samples: smp }); // (stencil: the x-ray, build 127)
   const hi = !PX && KL.hiK > 0 && KL.hiK < .999 && KL.heroLayer && R.capabilities.isWebGL2;
   if (!hi && (!q.rt || q.rtHi || q.rt.width !== W || q.rt.height !== H || q.rt.samples !== ms || !!q.rt.depthTexture !== wz)) { if (q.rt) { q.rt.depthTexture && q.rt.depthTexture.dispose(); q.rt.dispose(); } q.rt = mk(W, H, true, ms); q.rtHi = 0;
@@ -278,6 +294,6 @@ export function postDraw(R, S, cam) {
   const fd = !F ? '' : PX ? 'FT+FPX' : 'FT'; if ((q.fd || '') !== fd) { q.fd = fd; q.m.defines = !F ? {} : PX ? { FT: 1, FPX: 1 } : { FT: 1 }; q.m.needsUpdate = true; }
   if (PX) { U.uOut.value = F.outl && q.rt.depthTexture ? 1 : 0; U.tZ.value = q.rt.depthTexture || null; U.uNF.value.set(cam.near, cam.far);
     const n = F.pal | 0; if (n !== q.fpn) { q.fpn = n; if (n) fltPal(n).forEach((c, i) => U.uPal.value[i].set(c[0], c[1], c[2])); } U.uPN.value = n; U.uDith.value = F.dith ? 1 : 0; U.uDS.value = n === 16 ? .12 : n === 32 ? .09 : .07; }
-  if (F) { U.uTM.value = R.toneMapping; U.uTE.value = R.toneMappingExposure; if (PX) U.uFx.value = 0; R.setRenderTarget(q.ft[q.fi]); R.render(q.s, q.cam); fltPass(R, q, F, prevT, W, H, Wd, Hd, cam); return; }
+  if (F) { U.uTM.value = R.toneMapping; U.uTE.value = R.toneMappingExposure; if (PX) U.uFx.value = 0; if (tz && KL.aa !== 'OFF') U.uFx.value = 1; q.tzT = tz ? (hi ? q.hr && q.hr.depthTexture : q.rt.depthTexture) : null; R.setRenderTarget(q.ft[q.fi]); R.render(q.s, q.cam); fltPass(R, q, F, prevT, W, H, Wd, Hd, cam); return; }
   R.setRenderTarget(prevT); R.render(q.s, q.cam);
 }

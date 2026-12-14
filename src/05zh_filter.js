@@ -3,16 +3,16 @@
    Saved as jax.flt* ; live. */
 KL.flt = (() => { const g = (k, d) => { try { const v = localStorage.getItem('jax.flt' + k); return v == null ? d : v; } catch (e) { return d; } };
   return { mode: g('', 'OFF'), crtK: +g('k', .5), scan: +g('scan', 3), curve: g('curve', '1') === '1', ghost: g('ghost', '0') === '1',
-    px: +g('px', 3), pal: +g('pal', 0), dith: g('dith', '1') === '1', outl: g('outl', '0') === '1', stable: g('stable', '1') === '1', focus: 8, off: null }; })();
-if (!['OFF', 'CRT', 'PIXEL'].includes(KL.flt.mode)) KL.flt.mode = 'OFF';
+    px: +g('px', 3), tBands: +g('tbands', 3), tOut: g('tout', '1') === '1', tW: +g('tw', 1), tRim: g('trim', '1') === '1', pal: +g('pal', 0), dith: g('dith', '1') === '1', outl: g('outl', '0') === '1', stable: g('stable', '1') === '1', focus: 8, off: null }; })();
+if (!['OFF', 'CRT', 'PIXEL', 'TOON'].includes(KL.flt.mode)) KL.flt.mode = 'OFF';
 function vflRow(label, opts, get, set, key, show) { const b = document.createElement('button'), F = KL.flt;
   const l = () => { b.textContent = label + ': ' + opts.find(o => o[0] === get())?.[1]; if (show) b.style.display = show() ? '' : 'none'; }; l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const i = opts.findIndex(o => o[0] === get()), v = opts[(i + 1) % opts.length][0]; set(v);
     try { localStorage.setItem('jax.flt' + key, typeof v === 'boolean' ? (v ? '1' : '0') : String(v)); } catch (er) {} for (const f of VFL.rows) f(); });
   VFL.rows.push(l); perfRow('LOOK', b); }
 const VFL = { rows: [] };
-setTimeout(() => { if (typeof perfRow !== 'function') return; const F = KL.flt, crt = () => F.mode === 'CRT', pix = () => F.mode === 'PIXEL', OO = [[false, 'OFF'], [true, 'ON']];
-  vflRow('FILTER', [['OFF', 'OFF'], ['CRT', 'CRT (retro TV)'], ['PIXEL', 'PIXEL (pixel art)']], () => F.mode, v => F.mode = v, '');
+setTimeout(() => { if (typeof perfRow !== 'function') return; const F = KL.flt, crt = () => F.mode === 'CRT', pix = () => F.mode === 'PIXEL', toon = () => F.mode === 'TOON', OO = [[false, 'OFF'], [true, 'ON']];
+  vflRow('FILTER', [['OFF', 'OFF'], ['CRT', 'CRT (retro TV)'], ['PIXEL', 'PIXEL (pixel art)'], ['TOON', 'TOON (cel + ink)']], () => F.mode, v => F.mode = v, '');
   vflRow('CRT STRENGTH', [[.3, 'LOW'], [.5, 'MED'], [.8, 'HIGH']], () => F.crtK, v => F.crtK = v, 'k', crt);
   vflRow('SCANLINE SIZE', [[2, 'FINE (2 px)'], [3, 'MED (3 px)'], [4, 'BIG (4 px)']], () => F.scan, v => F.scan = v, 'scan', crt);
   vflRow('CURVE', OO, () => F.curve, v => F.curve = v, 'curve', crt);
@@ -21,6 +21,18 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const F = KL.flt, 
   vflRow('PALETTE', [[0, 'OFF'], [64, '64 colours'], [32, '32 colours'], [16, '16 colours']], () => F.pal, v => F.pal = v, 'pal', pix);
   vflRow('DITHER', OO, () => F.dith, v => F.dith = v, 'dith', () => pix() && F.pal > 0);
   vflRow('OUTLINES', OO, () => F.outl, v => F.outl = v, 'outl', pix);
-  vflRow('STABLE (snap grid)', OO, () => F.stable, v => F.stable = v, 'stable', pix); }, 0);
+  vflRow('STABLE (snap grid)', OO, () => F.stable, v => F.stable = v, 'stable', pix);
+  vflRow('TOON BANDS', [[2, '2'], [3, '3'], [4, '4']], () => F.tBands, v => F.tBands = v, 'tbands', toon);
+  vflRow('TOON OUTLINE', OO, () => F.tOut, v => F.tOut = v, 'tout', toon);
+  vflRow('OUTLINE WIDTH', [[1, '1 px'], [2, '2 px']], () => F.tW, v => F.tW = v, 'tw', () => toon() && F.tOut);
+  vflRow('TOON RIM', OO, () => F.tRim, v => F.tRim = v, 'trim', toon); }, 0);
 /* STABLE's grid is sized at her distance from the camera (half-metre steps, so a dolly does not make the grid breathe) */
-update = (up => function (dt) { const r = up.apply(this, arguments); try { if (KL.flt.mode === 'PIXEL') KL.flt.focus = camera.position.distanceTo(player.pos); } catch (e) {} return r; })(update);
+/* TOON's light: the shared material uniforms (look.js kPatch) -- the N.L bands of every direct light go HARD (TOON BANDS, edge .02); emissive is
+   added outside that term, so neon still glows; the output-luminance bands (uLkBandK .85, TOON BANDS + 1, hard edge) step the ambient / self-light too -- most of her light -- a lit neon stays bright, its soft falloff steps; the rim (uLkRimK) on for TOON RIM -- it lives in the SOFT LOOK block (uLkLook, off in the main look), so TOON turns that block on with its shade recolour (uLkTintK) at 0: rim + the shader bevel only.
+   Uniform values only: no material recompiles, so switching is instant. Leaving TOON puts back the values it found. */
+const VFLT = { sv: null };
+function vflToon() { const on = KL.flt.mode === 'TOON';
+  if (on && !VFLT.sv) VFLT.sv = { b: LSU.uLsBand.value, n: LSU.uLsBandN.value, e: LSU.uLsBandE.value, bk: LOOKU.uLkBandK.value, rk: LOOKU.uLkRimK.value, rp: LOOKU.uLkRimP.value, lk: LOOKU.uLkLook.value, tk: LOOKU.uLkTintK.value, nb: LOOKU.uLkBands.value, ed: LOOKU.uLkEdge.value, lo: LOOKU.uLkBandLo.value };
+  if (on) { const F = KL.flt; LSU.uLsBand.value = 1; LSU.uLsBandN.value = F.tBands; LSU.uLsBandE.value = .02; LOOKU.uLkBandK.value = .85; LOOKU.uLkBands.value = F.tBands + 1; LOOKU.uLkEdge.value = .04; LOOKU.uLkBandLo.value = .55; LOOKU.uLkRimK.value = F.tRim ? .42 : 0; LOOKU.uLkRimP.value = 3.2; LOOKU.uLkLook.value = 1; LOOKU.uLkTintK.value = 0; }
+  else if (VFLT.sv) { const v = VFLT.sv; VFLT.sv = null; LSU.uLsBand.value = v.b; LSU.uLsBandN.value = v.n; LSU.uLsBandE.value = v.e; LOOKU.uLkBandK.value = v.bk; LOOKU.uLkRimK.value = v.rk; LOOKU.uLkRimP.value = v.rp; LOOKU.uLkLook.value = v.lk; LOOKU.uLkTintK.value = v.tk; LOOKU.uLkBands.value = v.nb; LOOKU.uLkEdge.value = v.ed; LOOKU.uLkBandLo.value = v.lo; } }
+update = (up => function (dt) { const r = up.apply(this, arguments); try { if (KL.flt.mode === 'PIXEL') KL.flt.focus = camera.position.distanceTo(player.pos); vflToon(); } catch (e) {} return r; })(update);

@@ -17,9 +17,9 @@ page.on('console', m => { if (/filter|shader|error/i.test(m.text())) console.log
 await page.addInitScript(t => { try { localStorage.setItem('jax.alive', 'ok'); localStorage.setItem('jax.crashes', '0'); localStorage.setItem('jax.time2', t); } catch (e) {} }, tod);
 await page.goto(`http://localhost:${port}/index.html?go=1&x=${Date.now()}`);
 const tmo = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r('tmo'), ms))]);
-for (let w = 0, t0 = Date.now(); w < 900; w++) { if (w % 30 === 0) console.log('wait', w);   /* a headless boot sometimes wedges before the first evaluate: reload after 4 min */
+for (let w = 0, t0 = Date.now(); w < 900; w++) { if (w % 30 === 0) console.log('wait', w, Math.round((Date.now() - t0) / 1000));   /* a headless boot sometimes wedges before the first evaluate: reload after 4 min */
   const ok = await tmo(page.evaluate(() => !!(window.JAX && JAX.sess && !JAX.sess.sel() && JAX.WARMUP && !JAX.WARMUP.hold && JAX.KL && JAX.KL.flt)).catch(() => false), 20000);
-  if (ok === true) break; if (Date.now() - t0 > 240000) { console.log('reload'); t0 = Date.now(); await tmo(page.reload(), 60000).catch(() => {}); } else await page.waitForTimeout(1000); }
+  if (ok === true) break; if (Date.now() - t0 > 240000) { console.log('reload'); t0 = Date.now(); await tmo(page.reload(), 60000).catch(() => {}); } else await new Promise(r => setTimeout(r, 1000)); }
 console.log('booted', Date.now()); await page.waitForTimeout(6000);
 const hide = () => page.evaluate(() => { const f = () => { for (const d of document.querySelectorAll('body div')) { const t = (d.textContent || '').trim(); if (/^SPIKE CATCHER|^BUILD \d+ · \d+ FPS/.test(t)) d.style.visibility = 'hidden'; } }; f(); if (!window._fh) window._fh = setInterval(f, 50); });
 const view = v => page.evaluate(v => { const J = window.JAX; J.camHook = (cam, P) => { const a = P.yaw, s = Math.sin(a), c = Math.cos(a), p = P.pos;
@@ -27,7 +27,7 @@ const view = v => page.evaluate(v => { const J = window.JAX; J.camHook = (cam, P
   else { cam.position.set(p.x + s * 2.1 + c * .5, p.y + 1.45, p.z + c * 2.1 - s * .5); cam.lookAt(p.x, p.y + 1.05, p.z); cam.fov = 40; } cam.updateProjectionMatrix(); }; }, v);
 const set = o => page.evaluate(o => Object.assign(window.JAX.KL.flt, o), o);
 const MODES = [['off', { mode: 'OFF' }], ['crt', { mode: 'CRT', crtK: .5, scan: 3, curve: true, ghost: false }], ['px3', { mode: 'PIXEL', px: 3, pal: 0, outl: false }],
-  ['px6pal16out', { mode: 'PIXEL', px: 6, pal: 16, dith: true, outl: true }]];
+  ['px6pal16out', { mode: 'PIXEL', px: 6, pal: 16, dith: true, outl: true }], ['toon3', { mode: 'TOON', tBands: 3, tOut: true, tW: 1, tRim: true }], ['toon2w2', { mode: 'TOON', tBands: 2, tOut: true, tW: 2, tRim: true }]].filter(m => !process.env.MODES || process.env.MODES.split(',').includes(m[0]));
 const ms = async () => { const r = await page.evaluate(() => new Promise(r => { const K = window.JAX.KL, out = []; let k = 0;
   const go = () => { const B = { n: 8 }; K.fltBench = B; const w = () => { if (B.ms != null) { out.push(B.ms); if (++k < 3) setTimeout(go, 300); else r(out); } else requestAnimationFrame(w); }; requestAnimationFrame(w); }; go(); }));
   r.sort((a, b) => a - b); return +r[1].toFixed(1); };
