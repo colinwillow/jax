@@ -17,11 +17,14 @@
 // always; the gun arm unless she is shooting), a slow sway + a small bob with speed. Eased in on the catch, out on leaving.
 // Rails are TAGGED PIECES: { grind: 1, kind, pts (25 cm), len, loop } -- the ride code reads nothing else.
 const GRKEYS = ['snap', 'up', 'boost', 'slope', 'minV', 'maxV', 'launch', 'pull', 'cd', 'dens', 'stance', 'crouch'];
+const GRST = { street: (() => { try { return localStorage.getItem('jax.grstreet') !== '0'; } catch (e) { return true; } })(), kick: (() => { try { return localStorage.getItem('jax.grkick') !== '0'; } catch (e) { return true; } })() };
 const GRIND = { sb: /[?&]sb=grind\b/.test(location.search), city: false, byChunk: new Map(), q: [],
   snap: 1.6, up: .7, boost: 2, slope: 1, minV: 7, maxV: 26, launch: 2.5, pull: 16, cd: .35, dens: .5, rr: .07, cdT: 0, lastR: null, placed: false,
   stance: 70, crouch: .22, poseK: 0, swayT: 0 };
-try { const o = JSON.parse(localStorage.getItem('jax.grind') || 'null'); if (o) { for (const k of GRKEYS) if (typeof o[k] === 'number') GRIND[k] = o[k]; GRIND.city = o.city === true; } } catch (e) {}
-function grSave() { const o = { city: GRIND.city }; for (const k of GRKEYS) o[k] = GRIND[k]; try { localStorage.setItem('jax.grind', JSON.stringify(o)); } catch (e) {} }
+try { const o = JSON.parse(localStorage.getItem('jax.grind') || 'null'); if (o) { for (const k of GRKEYS) if (typeof o[k] === 'number') GRIND[k] = o[k]; } } catch (e) {}
+/* (2000, the rail slice) RAILS IN THE CITY by default: a new key (jax.grcity2) so a phone that saved OFF under the old one gets ON; the switch still turns it off */
+try { GRIND.city = localStorage.getItem('jax.grcity2') !== '0'; } catch (e) { GRIND.city = true; }
+function grSave() { const o = { city: GRIND.city }; for (const k of GRKEYS) o[k] = GRIND[k]; try { localStorage.setItem('jax.grind', JSON.stringify(o)); localStorage.setItem('jax.grcity2', GRIND.city ? '1' : '0'); } catch (e) {} }
 function grOn() { return GRIND.sb || GRIND.city; }
 function grDens() { return GRIND.sb ? 1 : GRIND.dens; }
 const _grA = new THREE.Vector3(), _grT = new THREE.Vector3(), _grN = { s: 0, d: 0, y: 0 };
@@ -71,6 +74,19 @@ function grRamp(ch, R, T, taken) { const cands = [];
     const g = [ex + dx * (L + 9), ez + dz * (L + 9)];   /* where she'd stand to see it: down the street, facing it */
     taken.push([ex + dx * L / 2, ez + dz * L / 2]); return { kind: 'ramp', pts, top, spawn: { x: g[0], z: g[1], yaw: Math.atan2(-dx, -dz) } }; }
   return null; }
+/* (2000) STREET RAIL: a low handrail (0.75 m) along a road's kerb, straight, posts to the pavement -- the chunk's west road or its at-grade south road (the jump kit's
+   roads, 05m), on the kerb line either side; the corridor test keeps it off lamps, props and the jump kit's run-ups */
+function grStreet(ch, R, taken) { const cs = CH.size, X0 = ch.cx * cs - cs / 2, Z0 = ch.cz * cs - cs / 2, H = GRID.road / 2 + GRID.side, roads = [];
+  if (cityAt(ch.cx, ch.cz) || cityAt(ch.cx - 1, ch.cz)) roads.push([X0, Z0 + H, 0, 1]); if (hwKind(ch.cx, ch.cz) === 'grade') roads.push([X0 + H, Z0, 1, 0]);
+  for (let tries = 0; tries < 6 && roads.length; tries++) { const [ax, az, dx, dz] = roads[Math.floor(R() * roads.length)], side = R() < .5 ? -1 : 1, off = side * (GRID.road / 2 + .25), L = 9 + R() * 6, a = 1.5 + R() * (cs - 2 * H - L - 3), y = .75;
+    const pts = []; for (let q = 0; q <= 4; q++) { const u = a + L * q / 4; pts.push([ax + dx * u + dz * off, y, az + dz * u - dx * off]); }
+    if (taken.some(t => Math.hypot(t[0] - pts[2][0], t[1] - pts[2][2]) < 8)) continue;
+    if (typeof JK !== 'undefined' && JK.ramps.some(J => pts.some(p => p[0] > J.bx0 - 1.2 && p[0] < J.bx1 + 1.2 && p[2] > J.bz0 - 1.2 && p[2] < J.bz1 + 1.2))) continue;
+    if (!grClear(pts)) continue; taken.push([pts[2][0], pts[2][2]]); return { kind: 'street', pts }; }
+  return null; }
+/* (2000) a KICKER END: the last 1.5 m curls up 0.5 m, so the launch off the end (her speed along the tangent + GRIND.launch) throws her higher */
+function grKick(pts) { const a = pts[pts.length - 2], b = pts[pts.length - 1], dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l;
+  return pts.concat([[b[0] + ux * .8, b[1] + .15, b[2] + uz * .8], [b[0] + ux * 1.5, b[1] + .5, b[2] + uz * 1.5]]); }
 // the column tops of the cells this chunk made (its own keys): two arithmetic passes over a typed grid
 function grTops(ch) { const ks = ch.keys; let i0 = 1e9, i1 = -1e9, k0 = 1e9, k1 = -1e9;
   for (const K of ks) { const k = K % 65536, i = Math.floor(K / 268435456); if (i < i0) i0 = i; if (i > i1) i1 = i; if (k < k0) k0 = k; if (k > k1) k1 = k; }
@@ -93,6 +109,8 @@ function grLook(r, G) { const rr = GRIND.rr, g = new THREE.TubeGeometry(r.curve,
       const pod = new THREE.CylinderGeometry(.11, .15, .22, 10); pod.translate(p.x, y - .11, p.z); G.pod.push(pod);
       const st = new THREE.CylinderGeometry(.025, .025, .12, 6); st.translate(p.x, y + .04, p.z); G.pod.push(st);
       const fl = new THREE.ConeGeometry(.12, .55, 10, 1, true); fl.rotateX(Math.PI); fl.translate(p.x, y - .22 - .27, p.z); G.flame.push(fl); } }
+  else if (r.kind === 'street') { const m = Math.max(2, Math.round(r.len / 2.5));   /* (2000) posts to the pavement */
+    for (let q = 0; q <= m; q++) { const p = r.curve.getPointAt(Math.min(1, q / m) * (r.kick ? .88 : 1)), h = p.y - rr * 2; if (h < .2) continue; const po = new THREE.CylinderGeometry(.04, .05, h, 8); po.translate(p.x, h / 2, p.z); G.post.push(po); } }
   else if (r.kind === 'ramp') { const m = Math.max(2, Math.round(r.len / 2.5));
     for (let q = 1; q < m; q++) { const p = r.curve.getPointAt(q / m), h = p.y - rr * 2; if (h < .25 || q / m > .85) continue;
       const po = new THREE.CylinderGeometry(.05, .07, h, 8); po.translate(p.x, h / 2, p.z); G.post.push(po); } } }
@@ -103,9 +121,11 @@ function grBuildCh(ch) { if (!grOn() || chunks.get(ch.cx + ',' + ch.cz) !== ch) 
   const nRamp = R() < dens ? 1 : 0, nFloat = (R() < dens ? 1 : 0) + (R() < dens * .5 ? 1 : 0);
   if (nRamp) { const T = grTops(ch), p = grRamp(ch, R, T, taken); if (p) pieces.push(p); }
   for (let q = 0; q < nFloat; q++) { const p = grFloat(ch, R, taken); if (p) pieces.push(p); }
+  if (GRST.street && R() < Math.min(1, dens * 1.6)) { const p = grStreet(ch, R, taken); if (p) pieces.push(p); }
+  if (GRST.kick) for (const p of pieces) if (p.kind !== 'ramp' && R() < .5) { const k = grKick(p.pts); if (grClear(k.slice(-3))) { p.pts = k; p.kick = 1; } }
   if (!pieces.length) return;
   const M = grMats(), G = { rail: [], pod: [], flame: [], post: [] }, rails = [];
-  for (const p of pieces) { const r = grRail(p.pts, false); r.kind = p.kind; r.hi = p.hi; r.spawn = p.spawn; grLook(r, G); delete r.curve; r.ch = ch; rails.push(r); }
+  for (const p of pieces) { const r = grRail(p.pts, false); r.kind = p.kind; r.kick = p.kick; r.hi = p.hi; r.spawn = p.spawn; grLook(r, G); delete r.curve; r.ch = ch; rails.push(r); }
   const grp = new THREE.Group(); grp.userData.grind = 1; grp.visible = false;
   for (const [k, mat] of [['rail', M.rail], ['pod', M.pod], ['flame', M.flame], ['post', M.post]]) { if (!G[k].length) continue;
     const m = new THREE.Mesh(mergeGeometries(G[k].map(g => g.index ? g.toNonIndexed() : g)), mat); for (const g of G[k]) g.dispose(); m.castShadow = k !== 'flame'; m.userData.grind = 1; grp.add(m); }
@@ -197,7 +217,9 @@ function grTick(P, dt) { const G = GRIND; if (selecting) return false;
   return true; }
 setTimeout(() => {
   { const b = document.createElement('button'), l = () => b.textContent = 'GRIND RAILS IN CITY: ' + (GRIND.sb ? 'ON (?sb=grind forces it)' : GRIND.city ? 'ON' : 'OFF'); l();
-    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); GRIND.city = !GRIND.city; grSave(); grRebuild(); l(); }); perfRow('PLAYER & MOVES', b); }
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); GRIND.city = !GRIND.city; grSave(); grRebuild(); l(); }); perfRow('PLAYER & MOVES', b);
+    for (const [k, lab, key] of [['street', 'GRIND STREET RAILS (kerb handrails)', 'jax.grstreet'], ['kick', 'GRIND KICKER ENDS (up-curl off the end)', 'jax.grkick']]) { const q = document.createElement('button'), lq = () => q.textContent = lab + ': ' + (GRST[k] ? 'ON' : 'OFF') + ' -- rebuilds the rails'; lq();
+      q.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); GRST[k] = !GRST[k]; lq(); try { localStorage.setItem(key, GRST[k] ? '1' : '0'); } catch (er) {} grRebuild(); }); perfRow('PLAYER & MOVES', q); } }
   let rb = 0; const reb = () => { clearTimeout(rb); rb = setTimeout(grRebuild, 400); };
   perfStep('GRIND KIT DENSITY', () => GRIND.dens, x => { GRIND.dens = x; grSave(); reb(); }, .1, 0, 1, x => GRIND.sb ? '1 (sb)' : Math.round(x * 100) + '%');
   const st = (l, k, step, lo, hi, f) => perfStep(l, () => GRIND[k], x => { GRIND[k] = x; grSave(); }, step, lo, hi, f);
@@ -206,3 +228,4 @@ setTimeout(() => {
   st('GRIND SNAP RADIUS', 'snap', .1, .3, 4, m); st('GRIND SNAP HEIGHT', 'up', .1, .1, 2.5, m); st('GRIND CATCH BOOST', 'boost', .5, 0, 10, ms);
   st('GRIND SLOPE EFFECT', 'slope', .1, 0, 3, x => 'x' + x.toFixed(1)); st('GRIND MIN SPEED', 'minV', .5, 1, 20, ms); st('GRIND MAX SPEED', 'maxV', 1, 8, 50, ms);
   st('GRIND END LAUNCH UP', 'launch', .5, 0, 12, ms); st('GRIND PULL-IN', 'pull', 1, 2, 60, x => x.toFixed(0) + '/s'); st('GRIND RE-CATCH DELAY', 'cd', .05, 0, 1.5, x => x.toFixed(2) + ' s'); }, 0);
+setTimeout(() => { if (window.JAX) window.JAX.GRIND = GRIND; }, 0);   /* (debug, 2000) the rail census */
