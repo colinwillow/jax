@@ -488,3 +488,14 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
 - No CSS filter / drop-shadow / backdrop-filter; no loops (WAAPI per event; nothing running between events).
 - Perf LOOK: HUD PULSE (the surge) ON / OFF, HUD BREAK-OFF ON / OFF (OFF = the old fall).
 - Test (work/hsg.mjs): the animations are frozen at set times for the strips (headless is too slow to grab them live).
+
+## INTERACT SPOT (his, Dec 14: the TALK ring "appears wherever my right thumb last was ... on top of the grenade button")
+- FIXED (default): every press-and-hold interact prompt sits at ONE spot: the hub NPC TALK ring (12g hubTalkP; hubTalkTick wrap), PICK UP (05g eqP; eqPromptTick wrap), RIDE / FLY (bkP, ridePrompt).
+- The spot is the right thumb's natural rest (74% / 73% of the safe area in portrait, 74% / 66% in landscape), or the nearest point to it where the ring (64 px + 12 px) clears every HUD button:
+  - grenade, the gun (+ the paired button's sub circle), the reload button at its LOW place even while hidden
+  - the bottom bar, the maps, the rails, the camera / music / vehicle buttons
+  - It stays on the right half, inside the safe area.
+- Recomputed on resize / rotate and once a second, never per frame.
+- Only where the ring is DRAWN: the hold (thumb still anywhere on the right pad, G, the pad's bound button / LOAD.padHold) is unchanged.
+- Measured in the hub next to an NPC (iPhone 13, emulated insets): portrait (225, 495), landscape (506, 244), overlapping nothing.
+- FOLLOW THUMB = the old (the last touch-down).
