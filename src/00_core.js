@@ -83,7 +83,7 @@ const NET = { url: 'wss://robits-server.onrender.com', prefix: 'CY-', hz: 15, de
 /* BOT PLAYERS (12_bots.js): declared here, early, because the shot / blade / blast / KO hooks (03 / 04 / 09) read it -- a const read before its declaration = a blank page */
 const SLOW = { t: 0, k: .3 }; /* (12b) the death's slow-motion beat: real seconds left + the time scale -- read by 10's loop */
 const BOT = { n: 0, match: null, list: [], bul: [], diff: 'medium', youTeam: 0, youK: 0, youD: 0, shooter: null, lastBy: null, lastByT: 0, err: '' };
-const BUILD = 1993; // (build 179) the game is CYANIDE (his working title + her name)
+const BUILD = 1994; // (build 179) the game is CYANIDE (his working title + her name)
 /* (1577, his DEV PLACES sandbox came up as BUILD 1417: a cached old page for that exact URL) every in-game navigation goes through navGo: the current build + a
    timestamp ride on the URL, so no cache (browser, home-screen app, edge) can hand back an old page for it */
 /* (1611) the LIVE build (version.json, written by each deploy; no-store) -- 0 when it can't be read (offline, a local server) */
@@ -489,7 +489,7 @@ const DSKY_TURN0 = 2.01;   /* (DAY SKY) its own turn, radians: 115 deg puts the 
    is the BAKED copy (tools/skyseam.py: the wrap + poles blended); his original stays in images/reference + images/sky_day.webp -- a new version: re-run
    the script (or point DSKY.file at it). Its own turn: DSKY.turn (perf DAY SKY TURN). The hub (its own colour background) never shows it.
    Perf LOOK: DAY SKY: PASTEL / NEBULA. */
-const DSKY = { on: (() => { try { return localStorage.getItem('jax.daysky') !== 'NEBULA'; } catch (e) { return true; } })(), file: './images/sky_day_seam.webp', k: 0, tex: null, env: null, neb: null, loading: false, dome: null, err: null,
+const DSKY = { match: (() => { try { return localStorage.getItem('jax.dskymatch') !== '0'; } catch (e) { return true; } })(), on: (() => { try { return localStorage.getItem('jax.daysky') !== 'NEBULA'; } catch (e) { return true; } })(), file: './images/sky_day_seam.webp', k: 0, tex: null, env: null, neb: null, loading: false, dome: null, err: null,
   turn: (() => { try { const v = parseFloat(localStorage.getItem('jax.dayskyturn')); return isFinite(v) ? v : DSKY_TURN0; } catch (e) { return DSKY_TURN0; } })(), bgI: 1, envK: .75 };
 function dskyLoad() { if (DSKY.loading) return; DSKY.loading = true;
   new THREE.TextureLoader().load(DSKY.file, t => dskyWhenFree(() => dskyBuild(t)), undefined, () => { DSKY.err = 'load'; }); }
@@ -502,7 +502,11 @@ function dskyBuild(t) { { try { if (t.image && t.image.width > 1000) { const im 
     t.colorSpace = THREE.SRGBColorSpace; DSKY.tex = t;
     const m = new THREE.Mesh(new THREE.SphereGeometry(690, 48, 24), new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, transparent: true, opacity: 0, depthWrite: false, fog: false, toneMapped: false }));
     m.scale.x = -1; m.renderOrder = -10; m.frustumCulled = false; m.visible = false; m.name = 'day sky'; m.userData.noLook = true; scene.add(m); DSKY.dome = m;
-    try { const c = document.createElement('canvas'); c.width = 512; c.height = 256; c.getContext('2d').drawImage(t.image, 0, 0, 512, 256); const s2 = new THREE.CanvasTexture(c); s2.mapping = THREE.EquirectangularReflectionMapping; s2.colorSpace = THREE.SRGBColorSpace;
+    /* (1994, his 1993 slowdown: '+115 programs in play') three keys every lit program by its env map's cube-UV height. This env was always made from a 512-wide
+       source (height 512) while the city's is 1024 high (the sky pano itself): the moment the day sky took over (and again at every DAY <-> night hand-over,
+       each time the old variants had been freed) EVERY lit material recompiled -- 40+ programs in one frame headless. Made at the city env's height now
+       (DSKY.match, perf LOOK: DAY SKY ENV MATCH): the same programs, only a texture swap. */
+    try { const ew = DSKY.match && SKY.envH >= 256 ? SKY.envH : 512, c = document.createElement('canvas'); c.width = ew; c.height = ew / 2; c.getContext('2d').drawImage(t.image, 0, 0, c.width, c.height); const s2 = new THREE.CanvasTexture(c); s2.mapping = THREE.EquirectangularReflectionMapping; s2.colorSpace = THREE.SRGBColorSpace;
       const pm = new THREE.PMREMGenerator(renderer); DSKY.env = pm.fromEquirectangular(s2).texture; pm.dispose(); s2.dispose(); } catch (e) { DSKY.err = 'pmrem ' + e.message; } } }
 function dskyTick(dt) { const want = !DSKY.on || selecting ? 0 : TIME.mode === 'DAY' ? 1 : TIME.mode === 'EVENING' ? .5 : 0;
   if (want > 0 && CTXL.lost > 0 && MEMSAFE.low) { DSKY.k = damp(DSKY.k, 0, 2.5, dt); return; } /* (1993) after a GPU loss on LOW: the cheap sky (no day pano, no second PMREM) */
@@ -514,6 +518,8 @@ function dskyTick(dt) { const want = !DSKY.on || selecting ? 0 : TIME.mode === '
   scene.environmentIntensity *= (day ? DSKY.envK : 1) * (.75 + .25 * Math.abs(1 - 2 * DSKY.k)); }
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'DAY SKY: ' + (DSKY.on ? 'PASTEL (his day pano)' : 'NEBULA'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); DSKY.on = !DSKY.on; try { localStorage.setItem('jax.daysky', DSKY.on ? 'PASTEL' : 'NEBULA'); } catch (er) {} l(); }); perfRow('LOOK', b);
+  { const m = document.createElement('button'), lm = () => m.textContent = 'DAY SKY ENV MATCH: ' + (DSKY.match ? 'ON (its env at the city env\'s size: no recompile at the hand-over)' : 'OFF (512: every lit material recompiles when it takes over)') + ' -- next load'; lm();
+    m.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); DSKY.match = !DSKY.match; lm(); try { localStorage.setItem('jax.dskymatch', DSKY.match ? '1' : '0'); } catch (er) {} }); perfRow('LOOK', m); }
   if (typeof perfStep === 'function') perfStep('DAY SKY TURN (deg)', () => Math.round(DSKY.turn * 57.2958), v => { DSKY.turn = v / 57.2958; try { localStorage.setItem('jax.dayskyturn', DSKY.turn); } catch (e) {} }, 5, -180, 180, v => v + ' deg', 'LOOK');
   if (window.JAX) window.JAX.DSKY = DSKY; }, 0);
 const SKYLOW = { on: (() => { try { return localStorage.getItem('jax.skylow') !== '0'; } catch (e) { return true; } })() };
@@ -524,6 +530,7 @@ new THREE.TextureLoader().load(SKY.file, t => {
   const pmSrc = () => { const lw = CTXL.lost > 0 && MEMSAFE.low; /* (1993) after a GPU loss on LOW: a 256 x 128 source (a ~0.4 MB cube target, was 8.4 MB) -- softer reflections, the lighting itself is low-frequency */ if (!lw && (!(MEMSAFE.cap && PHLOW.pm) || !t.image || !(t.image.width > 512))) return t; if (!t.image) return t; try { const c = document.createElement('canvas'); c.width = lw ? 256 : 512; c.height = lw ? 128 : 256; c.getContext('2d').drawImage(t.image, 0, 0, c.width, c.height);
       const s = new THREE.CanvasTexture(c); s.mapping = THREE.EquirectangularReflectionMapping; s.colorSpace = THREE.SRGBColorSpace; return s; } catch (e) { return t; } };   /* PMREM SMALL: its size follows the source width */
   const pm = new THREE.PMREMGenerator(renderer); const ps = pmSrc(), env = pm.fromEquirectangular(ps).texture; pm.dispose(); if (ps !== t) ps.dispose();
+  try { SKY.envH = env.image && env.image.height || 0; } catch (e) {}   /* (1994) the city env's cube-UV height: the day sky's env is made at it (dskyBuild) */
   scene.environment = env; scene.environmentIntensity = SKY.env; stage.environment = env; stage.environmentIntensity = SKY.env;
   let envRT = null; CTXL.envRebuild.push(() => { const pm2 = new THREE.PMREMGenerator(renderer), ps2 = pmSrc(), rt2 = pm2.fromEquirectangular(ps2), e2 = rt2.texture; pm2.dispose(); if (ps2 !== t) ps2.dispose(); const old = scene.environment; if (envRT) try { envRT.dispose(); } catch (e) {} envRT = rt2;
     if (scene.environment === old) scene.environment = e2; if (stage.environment === old || stage.environment === env) stage.environment = e2; }); /* CONTEXT RESTORE: the PMREM is a render target -- lost */
