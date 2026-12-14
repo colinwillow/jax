@@ -35,7 +35,7 @@
     const len = L => { let t = 0; for (const s of L) for (let i = 1; i < s.length; i++) t += Math.hypot(s[i][0] - s[i - 1][0], s[i][1] - s[i - 1][1]); return t; }, LEN = job.map(len);
     // ---- the timeline (s)
     const T = { tvOn: .15, armIn: [.1, .75], draw: [.75, 2.35], fill: 2.4, salute: [2.55, 2.95], lift: [2.95, 3.4], off: [3.3, 3.62], end: 3.85 };
-    let t0 = performance.now(), skip = false, done = false; const trail = document.createElement('canvas'), tg = trail.getContext('2d'); const sparks = [];
+    let t0 = performance.now(), clk = 0, lastN = 0, skip = false, done = false; const trail = document.createElement('canvas'), tg = trail.getContext('2d'); const sparks = [];
     // ---- sound (best effort)
     let AC = null, out = null, hiss = null, servo = null; try { const C = window.AudioContext || window.webkitAudioContext; AC = new C(); out = AC.createGain(); out.gain.value = .9; out.connect(AC.destination); if (AC.state !== 'running') AC.resume().catch(() => {}); } catch (e) { AC = null; }
     const live = () => AC && AC.state === 'running';
@@ -59,7 +59,7 @@
     // where each arm's laser is (screen point) at time t: arrive -> trace its strokes (pen-ups jump) -> after the draw: a salute, then lift away
     const penAt = (i, k, Lo) => { const J = job[i]; let want = k * LEN[i], acc = 0; for (const s of J) for (let j = 1; j < s.length; j++) { const l = Math.hypot(s[j][0] - s[j - 1][0], s[j][1] - s[j - 1][1]); if (acc + l >= want) { const f = (want - acc) / l; return { p: [s[j - 1][0] + (s[j][0] - s[j - 1][0]) * f, s[j - 1][1] + (s[j][1] - s[j - 1][1]) * f], on: l < .05 }; } acc += l; } const s = J[J.length - 1]; return { p: s ? s[s.length - 1] : [0, 0], on: false }; };
     let lastK = [0, 0], filled = false, hitDone = false;
-    const frame = () => { if (done) return; const now = performance.now(); let t = (now - t0) / 1000; if (skip) t = Math.max(t, T.off[0]); window._majiaT = t; const Lo = layout(), { cx, cy, tvW, tvH, sw, sh, scx, scy, mh } = Lo;
+    const frame = () => { if (done) return; const now = performance.now(); clk += Math.min(.05, Math.max(0, (now - (lastN || now)) / 1000)); lastN = now; if (skip) clk = Math.max(clk, T.off[0]); let t = clk;   /* its OWN clock, at most 50 ms a frame: a boot stall (module compile) pauses the sting, never skips it */ window._majiaT = t; const Lo = layout(), { cx, cy, tvW, tvH, sw, sh, scx, scy, mh } = Lo;
       g.setTransform(D, 0, 0, D, 0, 0); g.clearRect(0, 0, W, H);
       // the den: a dim wall of monitors (they wake a little with the hit)
       { const bgk = .35 + .65 * ss(T.fill, T.fill + .4, t); const gr = g.createRadialGradient(cx, cy, 10, cx, cy, Math.max(W, H) * .75); gr.addColorStop(0, '#1a0f2c'); gr.addColorStop(1, '#05030b'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
@@ -104,7 +104,7 @@
         const k = 1 - Math.exp(-16 / 60); const nx = lerp(a.tip[0], want[0], t < T.draw[0] || t > T.draw[1] ? k : .55), ny = lerp(a.tip[1], want[1], t < T.draw[0] || t > T.draw[1] ? k : .55); speed += Math.hypot(nx - a.tip[0], ny - a.tip[1]); a.tip = [nx, ny];
         const J = ik(mount, a.tip, Lo.L1, Lo.L2, i === 1);
         g.fillStyle = '#05030a'; g.fillRect(mount[0] - 34, mount[1] - 16, 68, 14); g.fillStyle = '#3a3346'; g.fillRect(mount[0] - 31, mount[1] - 13, 62, 8); g.fillStyle = '#f0b020'; for (let s2 = -28; s2 < 28; s2 += 10) g.fillRect(mount[0] + s2, mount[1] - 13, 5, 8);   /* the rail carriage (hazard) */
-        seg(mount, J.e, Math.max(10, W * .032), '#5a5266', '#ff3fb8'); seg(J.e, J.w, Math.max(8, W * .026), '#6a6276', '#3fe8ff'); joint(mount, Math.max(6, W * .018)); joint(J.e, Math.max(6, W * .017));
+        seg(mount, J.e, Math.max(14, W * .044), '#5a5266', '#ff3fb8'); seg(J.e, J.w, Math.max(11, W * .035), '#6a6276', '#3fe8ff'); joint(mount, Math.max(6, W * .018)); joint(J.e, Math.max(6, W * .017));
         const hd = Math.atan2(J.w[1] - J.e[1], J.w[0] - J.e[0]); g.save(); g.translate(J.w[0], J.w[1]); g.rotate(hd); g.fillStyle = '#05030a'; g.fillRect(-6, -11, 26, 22); g.fillStyle = '#2a2434'; g.fillRect(-3, -8, 20, 16); g.fillStyle = '#ff8a2a'; g.fillRect(-3, -8, 4, 16); g.fillStyle = '#7ff3ff'; g.beginPath(); g.arc(19, 0, 4.5, 0, TAU); g.fill(); g.restore();
         a.em = [J.w[0] + Math.cos(hd) * 19, J.w[1] + Math.sin(hd) * 19];
         if (t >= T.draw[0] && t < T.draw[1] && a.beam) { const pa = penAt(i, dk); if (pa.on) { const b = a.beam, col = i ? '#19e6ff' : '#ff2bd6';
@@ -122,7 +122,7 @@
       if (t >= T.end) { finish(); return; } requestAnimationFrame(frame); };
     const finish = () => { if (done) return; done = true; window._majiaDone = true; root.style.opacity = '0'; if (rb && rbHome) rbHome.appendChild(rb); setTimeout(() => { root.remove(); removeEventListener('resize', size); try { AC && AC.close(); } catch (e) {} }, 380); };
     window._majiaFinish = () => { skip = true; };
-    root.addEventListener('pointerdown', e => { if (e.target.closest && e.target.closest('#recbtn')) return; e.preventDefault(); if (AC && AC.state !== 'running') AC.resume().catch(() => {}); if (!skip) { skip = true; const now = performance.now(), t = (now - t0) / 1000; if (t < T.off[0]) t0 = now - T.off[0] * 1000; } });   /* a tap skips: straight to the CRT switching off */
+    root.addEventListener('pointerdown', e => { if (e.target.closest && e.target.closest('#recbtn')) return; e.preventDefault(); if (AC && AC.state !== 'running') AC.resume().catch(() => {}); skip = true; });   /* a tap skips: straight to the CRT switching off */
     requestAnimationFrame(frame); };
   window.majiaPlay = () => play(true);
   let first = false; try { first = !sessionStorage.getItem('jax.splashed'); sessionStorage.setItem('jax.splashed', '1'); } catch (e) {}
