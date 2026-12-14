@@ -77,9 +77,36 @@ function postQuad(R) {
   const m = new THREE.ShaderMaterial({
     uniforms: { tD: { value: null }, tB: { value: null }, uPx: { value: new THREE.Vector2() }, uFx: { value: 1 }, uSh: { value: 0 }, uBk: { value: 0 }, uVig: { value: 0 },
       uAsp: { value: 1 }, uWarm: { value: new THREE.Vector3(1, 1, 1) }, uSat: { value: 1 }, uExp: { value: 1 }, uWp: { value: new THREE.Vector4(.5, .5, 0, 0) },
-      uWn: { value: 0 }, uWc: { value: new THREE.Vector3() }, uWa: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uWb: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) } }, /* GRID WARP LOCAL (src/03b_warp.js, KL.wsrc) */
+      uWn: { value: 0 }, uTM: { value: 4 }, uTE: { value: 1 }, tZ: { value: null }, uNF: { value: new THREE.Vector2(.1, 700) }, uPN: { value: 0 }, uDith: { value: 1 }, uDS: { value: .1 }, uOut: { value: 0 }, uPal: { value: Array.from({ length: 64 }, () => new THREE.Vector3()) }, uWc: { value: new THREE.Vector3() }, uWa: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uWb: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) } }, /* GRID WARP LOCAL (src/03b_warp.js, KL.wsrc) */
     depthTest: false, depthWrite: false, vertexShader: VS,
     fragmentShader: `uniform sampler2D tD, tB; uniform vec2 uPx; uniform float uFx, uSh, uBk, uVig, uAsp, uSat, uExp; uniform vec3 uWarm; uniform vec4 uWp; uniform float uWn; uniform vec3 uWc; uniform vec4 uWa[8], uWb[8]; varying vec2 vUv;
+      #ifdef FT
+      /* (FILTER) the composite into the filter's LDR target: three applies its tone map + sRGB only when drawing to the SCREEN, so they are inlined here
+         (the renderer's own curve: uTM 4 = ACES, 7 = NEUTRAL (the select screen's CLEAN), else none) */
+      uniform float uTM, uTE;
+      vec3 ftRRT(vec3 v) { vec3 a = v * (v + 0.0245786) - 0.000090537; vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081; return a / b; }
+      vec3 ftTM(vec3 c) { if (uTM > 3.5 && uTM < 4.5) { const mat3 Mi = mat3(vec3(0.59719, 0.07600, 0.02840), vec3(0.35458, 0.90834, 0.13383), vec3(0.04823, 0.01566, 0.83777));
+          const mat3 Mo = mat3(vec3(1.60475, -0.10208, -0.00327), vec3(-0.53108, 1.10813, -0.07276), vec3(-0.07367, -0.00605, 1.07602)); c *= uTE / 0.6; c = Mo * ftRRT(Mi * c); return clamp(c, 0.0, 1.0); }
+        if (uTM > 6.5 && uTM < 7.5) { c *= uTE; float x = min(c.r, min(c.g, c.b)); float of = x < 0.08 ? x - 6.25 * x * x : 0.04; c -= of; float pk = max(c.r, max(c.g, c.b)); if (pk < 0.76) return clamp(c, 0.0, 1.0);
+          float d = 0.24, np = 1.0 - d * d / (pk + d - 0.76); c *= np / pk; float g = 1.0 - 1.0 / (0.15 * (pk - np) + 1.0); return clamp(mix(c, vec3(np), g), 0.0, 1.0); }
+        return clamp(c * uTE, 0.0, 1.0); }
+      vec3 ftOE(vec3 c) { return mix(pow(max(c, 0.0), vec3(0.41666)) * 1.055 - vec3(0.055), c * 12.92, vec3(lessThanEqual(c, vec3(0.0031308)))); }
+      #endif
+      #ifdef FPX
+      /* (FILTER > PIXEL) this composite already runs at the LOW res: the outline + palette are done here, once per big pixel, not per screen pixel */
+      uniform sampler2D tZ; uniform vec2 uNF; uniform float uPN, uDith, uDS, uOut; uniform vec3 uPal[64];
+      float iz(vec2 u) { float d = texture2D(tZ, u).r; return (uNF.y - d * (uNF.y - uNF.x)) / (uNF.x * uNF.y); }
+      float by2(vec2 a) { a = floor(a); return fract(dot(a, vec2(0.5, a.y * 0.75))); }
+      float by4(vec2 a) { return by2(0.5 * a) * 0.25 + by2(a); }
+      vec3 fpx(vec3 c) {
+        if (uOut > 0.5) { float i0 = iz(vUv), il = iz(vUv - vec2(uPx.x, 0.0)), ir = iz(vUv + vec2(uPx.x, 0.0)), id = iz(vUv - vec2(0.0, uPx.y)), iu = iz(vUv + vec2(0.0, uPx.y));
+          float ex = abs(il + ir - 2.0 * i0), ey = abs(id + iu - 2.0 * i0), e = max(ex, ey) / max(i0, 1e-6);
+          bool near = (ex >= ey) ? (i0 >= 0.5 * (il + ir)) : (i0 >= 0.5 * (id + iu));
+          if (e > 0.12 && near) c = mix(c, vec3(0.035, 0.025, 0.09), 0.82); }
+        if (uPN > 0.5) { if (uDith > 0.5) c += (by4(gl_FragCoord.xy) - 0.5) * uDS;
+          vec3 b = uPal[0]; float bd = 1e9; for (int i = 0; i < 64; i++) { if (float(i) >= uPN) break; vec3 d = c - uPal[i]; float dd = dot(d * d, vec3(0.30, 0.52, 0.18)); if (dd < bd) { bd = dd; b = uPal[i]; } } c = b; }
+        return c; }
+      #endif
       float L(vec3 c) { float l = dot(c, vec3(0.299, 0.587, 0.114)); return sqrt(l / (1.0 + l)); }
       vec3 nzC(vec3 c) { return clamp((any(isnan(c)) || any(isinf(c))) ? vec3(0.0) : c, vec3(0.0), vec3(64.0)); }   /* (build 512) the clamp too: iOS fast-math can compile isnan() away, and max / min still drop a NaN */
       vec3 T(vec2 u) { return nzC(texture2D(tD, u).rgb); }   /* every scene tap guarded: one NaN pixel (FXAA / sharpen neighbours) smeared a 3 px BLACK blot, a row of them a black line */
@@ -106,8 +133,15 @@ function postQuad(R) {
         if (uVig > 0.0) { vec2 q = (vUv - 0.5) * vec2(uAsp, 1.0); q *= 1.1 / length(vec2(uAsp, 1.0)); /* (his, 497: 'in widescreen it is so dark on the sides') the falloff is scaled by the screen DIAGONAL, so landscape matches portrait (unchanged at a phone's portrait aspect) */ c *= mix(1.0, smoothstep(1.05, 0.25, length(q) * 1.15), uVig); }
         c *= uExp;
         gl_FragColor = vec4(c, 1.0);
+        #ifdef FT
+        gl_FragColor.rgb = ftTM(gl_FragColor.rgb); gl_FragColor.rgb = ftOE(gl_FragColor.rgb);
+        #ifdef FPX
+        gl_FragColor.rgb = fpx(gl_FragColor.rgb);
+        #endif
+        #else
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
+        #endif
       }` });
   // (heat pass) uOff > 0 (the quarter-res bloom): four bilinear taps, each thresholded, averaged -- every full-res pixel of the 4 x 4 block counts, so a
   // 1-pixel neon line still blooms evenly (one tap made it dotted)
@@ -146,22 +180,92 @@ function hiPass(R, S, cam, q, W, H, hf, ms) { const k = KL.hiK, Wl = Math.max(1,
       cam.layers.set(KL.fxLayer); R.autoClear = false; if (KL.fxPre) KL.fxPre(); try { R.render(S, cam); } finally { if (KL.fxPost) KL.fxPost(); } }   /* (1758) fxPre: additive fx add colour but no ALPHA here (alpha = cover: it dimmed her behind a glow) */   /* 3b. the transparent fx in front of her, low res */
   } finally { cam.layers.mask = mask; R.autoClear = ac; S.background = bg; R.shadowMap.autoUpdate = sau; R.setClearColor(cc, ca); }
   q.mg.uniforms.tW.value = q.wr.texture; q.mg.uniforms.tH.value = q.hr.texture; q.mg.uniforms.uT.value = fx ? 1 : 0; q.mg.uniforms.tT.value = fx ? q.tr.texture : q.wr.texture; q.me.material = q.mg; R.setRenderTarget(q.rt); R.render(q.s, q.cam); }   /* 4. merged */
+/* FILTER (KL.flt, perf LOOK > FILTER: OFF / CRT / PIXEL; 05zh_filter.js owns the switches). With it on, the composite (grade + ACES + sRGB) goes into an
+   8-bit target and ONE more full-screen pass draws it to the screen -- the HUD is DOM, so it is never filtered; her hi-res layer is merged before the
+   composite, so she is filtered with the world. CRT reads the full-res image: scanlines + an aperture-grille RGB mask (both whole DEVICE pixels, sized
+   by the pixel ratio: no moire), a barrel curve, vignette, a horizontal bleed on brights, a chroma split and GHOST (last frame's composite blended in --
+   the two LDR targets ping-pong, so it costs no pass). PIXEL renders the WHOLE pipeline (scene, bloom, composite) at 1/PIXEL SIZE and upscales nearest
+   in square blocks, with a palette (64 / 32 / 16, cyan / magenta biased, Bayer 4x4 ordered dither) and OUTLINES (1 low-res px, from the inverse-depth
+   laplacian: zero on any plane, large at a silhouette or an outer crease -- the scene target gets a depth texture only while this is on).
+   STABLE: the camera is snapped to the low-res pixel grid in its own plane (at her focus distance) and the sub-pixel remainder shifts the upscale, so a
+   pan / strafe slides the grid instead of re-sampling it; camera ROTATION still re-samples (no cheap fix for that). */
+function fltMat() { const VS = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+  return new THREE.ShaderMaterial({ defines: {}, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: VS,
+    uniforms: { tC: { value: null }, tP: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uLo: { value: new THREE.Vector2(1, 1) }, uPx: { value: 3 }, uOff: { value: new THREE.Vector2() },
+      uK: { value: .5 }, uScan: { value: 3 }, uMask: { value: 1 }, uCurve: { value: 1 }, uGhost: { value: 0 } },
+    fragmentShader: `uniform sampler2D tC, tP; uniform vec2 uRes, uLo, uOff; uniform float uPx, uK, uScan, uMask, uCurve, uGhost; varying vec2 vUv;
+      vec3 C(vec2 u) { return texture2D(tC, u).rgb; }
+      void main() {
+      #ifdef CRT
+        vec2 uv = vUv; float edge = 1.0;
+        if (uCurve > 0.5) { vec2 q = uv * 2.0 - 1.0; q *= 1.0 + vec2(q.y * q.y * 0.045, q.x * q.x * 0.065); uv = q * 0.5 + 0.5;
+          vec2 e = smoothstep(vec2(0.0), vec2(0.006, 0.008), uv) * smoothstep(vec2(0.0), vec2(0.006, 0.008), 1.0 - uv); edge = e.x * e.y; }
+        vec2 px = 1.0 / uRes; float ca = (0.6 + 1.4 * length(uv - 0.5)) * uK * 1.6 * px.x * uMask;
+        vec3 c = vec3(C(uv + vec2(ca, 0.0)).r, C(uv).g, C(uv - vec2(ca, 0.0)).b);
+        vec3 bl = (C(uv + vec2(2.0, 0.0) * px * uMask) + C(uv - vec2(2.0, 0.0) * px * uMask) + C(uv + vec2(4.5, 0.0) * px * uMask) + C(uv - vec2(4.5, 0.0) * px * uMask)) * 0.25;
+        c += max(bl - 0.55, 0.0) * (0.5 + uK);
+        if (uGhost > 0.5) c = max(c, texture2D(tP, uv).rgb * 0.62);
+        float Lm = max(c.r, max(c.g, c.b)), f = abs(fract(gl_FragCoord.y / uScan) - 0.5) * 2.0;
+        c *= 1.0 - uK * 0.95 * smoothstep(0.2 + 0.4 * Lm, 1.0, f);   /* the gap between lines; a bright line's beam spreads into it */
+        float mi = mod(floor(gl_FragCoord.x / uMask), 3.0); vec3 m = mi < 0.5 ? vec3(1.0, 0.3, 0.3) : mi < 1.5 ? vec3(0.3, 1.0, 0.3) : vec3(0.3, 0.3, 1.0);
+        float mk = uK * 0.5; c *= mix(vec3(1.0), m, mk) / (1.0 - mk * 0.533);
+        vec2 vq = (uv - 0.5) * 2.0; c *= mix(1.0, clamp(1.0 - dot(vq * vq, vec2(0.18, 0.24)) * 1.3, 0.0, 1.0), 0.4 + 0.6 * uK);
+        gl_FragColor = vec4(c * edge, 1.0);
+      #endif
+      #ifdef PIXEL
+        vec2 lp = floor(gl_FragCoord.xy / uPx + uOff), uv = (lp + 0.5) / uLo; vec3 c = C(uv);
+        gl_FragColor = vec4(c, 1.0);
+      #endif
+      }` }); }
+/* the palettes (sRGB): ramps of the game's look -- violet-navy shade, cyan, magenta, neutrals, warm skin / brick, orange-yellow, a little green */
+const FLT_R = [['07050f', '1b1636', '2e2b5e', '4b3f8f', '7a6fc0', 'b4a9ec'], ['0c2a3c', '155a7a', '1d9bd1', '2de2ff', '8cf2ff'], ['2a0a2a', '7a1d6e', 'b8248c', 'e0309f', 'ff8ad8'],
+  ['3a3a4a', '5d5d78', '8a8aa8', 'c0c0d4', 'ffffff'], ['3d1f1a', '7a3e2a', 'b8743f', 'd9b38c', 'f2dcc0'], ['c84a2a', 'ff8a3d', 'ffe066'], ['1f4a3a', '3e8a5a', '8fd07a']];
+const FLT_P16 = ['07050f', '1b1636', '2e2b5e', '4b3f8f', '155a7a', '1d9bd1', '2de2ff', 'b8f6ff', 'ffffff', '7a1d6e', 'e0309f', 'ff8ad8', '8f5450', 'e0aa88', 'ff8a3d', 'ffe066'];   /* 8f5450 + e0aa88: her skin in shade + light (a grey had taken the slot and turned her violet at night) */
+function fltPal(n) { const h = x => [parseInt(x.slice(0, 2), 16) / 255, parseInt(x.slice(2, 4), 16) / 255, parseInt(x.slice(4, 6), 16) / 255];
+  if (n === 16) return FLT_P16.map(h); const R = FLT_R.map(r => r.map(h)), P = [].concat(...R); if (n === 32) return P.slice(0, 32);
+  const out = R.map(r => r.slice()); let k = 0; while (out.reduce((a, r) => a + r.length, 0) < 64) { const r = out[k % out.length], R0 = R[k % R.length]; const j = (Math.floor(k / out.length) % Math.max(1, R0.length - 1));
+    const a = R0[j], b = R0[Math.min(j + 1, R0.length - 1)]; r.push([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2]); k++; } return [].concat(...out).slice(0, 64); }
+function fltPass(R, q, F, prevT, W, H, Wd, Hd, cam) { const PX = F.mode === 'PIXEL', def = PX ? 'PIXEL' : 'CRT';
+  if (!q.fl) q.fl = fltMat(); const m = q.fl, U = m.uniforms; if (!(def in m.defines)) { m.defines = { [def]: 1 }; m.needsUpdate = true; }
+  U.tC.value = q.ft[q.fi].texture; U.tP.value = q.ft[q.fi ^ 1].texture; U.uRes.value.set(Wd, Hd); U.uLo.value.set(W, H);
+  if (PX) { U.uPx.value = F.px; U.uOff.value.set(F.off ? F.off[0] : 0, F.off ? F.off[1] : 0); }
+  else { const pr = R.getPixelRatio(); U.uK.value = F.crtK; U.uScan.value = Math.max(2, Math.round(F.scan * pr)); U.uMask.value = Math.max(1, Math.round(pr)); U.uCurve.value = F.curve ? 1 : 0; U.uGhost.value = F.ghost && q.fgv ? 1 : 0; }
+  q.me.material = m; R.setRenderTarget(prevT); R.render(q.s, q.cam); q.fgv = 1; q.fi ^= 1; }
 export function postDraw(R, S, cam) {
-  const q = postQuad(R); R.getDrawingBufferSize(q.sz); const W = q.sz.x, H = q.sz.y, ex = R.extensions, hf = ex.has('EXT_color_buffer_half_float') || ex.has('EXT_color_buffer_float');
+  const q = postQuad(R);
+  /* (FILTER) debug bench: KL.fltBench = { n } runs the WHOLE post (scene, bloom, composite, filter) n more times, synced by a 1-px readPixels at both ends;
+     the ms per run lands in .ms (its cost includes what PIXEL saves by drawing the scene small) */
+  if (KL.fltBench && !q.inB) { const B = KL.fltBench, g = R.getContext(), px = new Uint8Array(4), pt = R.getRenderTarget(); KL.fltBench = null; q.inB = 1;
+    try { R.setRenderTarget(null); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); const t0 = performance.now(); for (let i = 0; i < (B.n || 10); i++) postDraw(R, S, cam);
+      R.setRenderTarget(null); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); B.ms = (performance.now() - t0) / (B.n || 10); } finally { q.inB = 0; R.setRenderTarget(pt); } } R.getDrawingBufferSize(q.sz); const ex = R.extensions, hf = ex.has('EXT_color_buffer_half_float') || ex.has('EXT_color_buffer_float');
+  const F = KL.flt && KL.flt.mode !== 'OFF' ? KL.flt : null, PX = !!F && F.mode === 'PIXEL', Wd = q.sz.x, Hd = q.sz.y, W = PX ? Math.ceil(Wd / F.px) : Wd, H = PX ? Math.ceil(Hd / F.px) : Hd;
+  const wz = PX && !!F.outl && R.capabilities.isWebGL2; /* (FILTER) PIXEL renders everything at 1/px; OUTLINES want the scene's depth as a texture */
   /* (optimization pass) MSAA AT LOW RES: below a 1.0 pixel ratio (RES AUTO sinking toward its floor = the GPU can't keep up) the scene target takes 2
      samples, not 4 (KL.msaaLow, default on; perf panel MSAA AT LOW RES 2x / 4x) */
-  const ms = (KL.aa === 'MSAA' || KL.aa === 'MSAA+FXAA') && R.capabilities.isWebGL2 ? (KL.msaaLow && R.getPixelRatio() < .999 ? 2 : 4) : 0;
+  const ms = !PX && (KL.aa === 'MSAA' || KL.aa === 'MSAA+FXAA') && R.capabilities.isWebGL2 ? (KL.msaaLow && R.getPixelRatio() < .999 ? 2 : 4) : 0;
   const mk = (w, h, depth, smp = 0) => new THREE.WebGLRenderTarget(w, h, { type: hf ? THREE.HalfFloatType : THREE.UnsignedByteType, depthBuffer: depth, stencilBuffer: depth, samples: smp }); // (stencil: the x-ray, build 127)
-  const hi = KL.hiK > 0 && KL.hiK < .999 && KL.heroLayer && R.capabilities.isWebGL2;
-  if (!hi && (!q.rt || q.rtHi || q.rt.width !== W || q.rt.height !== H || q.rt.samples !== ms)) { if (q.rt) q.rt.dispose(); q.rt = mk(W, H, true, ms); q.rtHi = 0; }
+  const hi = !PX && KL.hiK > 0 && KL.hiK < .999 && KL.heroLayer && R.capabilities.isWebGL2;
+  if (!hi && (!q.rt || q.rtHi || q.rt.width !== W || q.rt.height !== H || q.rt.samples !== ms || !!q.rt.depthTexture !== wz)) { if (q.rt) { q.rt.depthTexture && q.rt.depthTexture.dispose(); q.rt.dispose(); } q.rt = mk(W, H, true, ms); q.rtHi = 0;
+    if (wz) { q.rt.depthTexture = new THREE.DepthTexture(W, H); q.rt.depthTexture.format = THREE.DepthStencilFormat; q.rt.depthTexture.type = THREE.UnsignedInt248Type; } }
+  if (F && (!q.ft || q.ft[0].width !== W || q.ft[0].height !== H)) { if (q.ft) for (const t of q.ft) t.dispose(); const fo = { type: THREE.UnsignedByteType, depthBuffer: false, stencilBuffer: false, minFilter: PX ? THREE.NearestFilter : THREE.LinearFilter, magFilter: PX ? THREE.NearestFilter : THREE.LinearFilter };
+    q.ft = [new THREE.WebGLRenderTarget(W, H, fo), new THREE.WebGLRenderTarget(W, H, fo)]; q.fi = 0; q.fgv = 0; }
+  if (q.ft && q.ft[0].texture.magFilter !== (PX ? THREE.NearestFilter : THREE.LinearFilter)) for (const t of q.ft) { t.texture.minFilter = t.texture.magFilter = PX ? THREE.NearestFilter : THREE.LinearFilter; t.texture.needsUpdate = true; }
+  if (!F && q.ft) { for (const t of q.ft) t.dispose(); q.ft = null; }
   const bd = KL.bloomDiv === 4 ? 2 : 1, bw = W >> bd, bh = H >> bd; /* bloom target size */
   if (!q.B.length || q.B[0].width !== bw || q.B[0].height !== bh) { for (const b of q.B) b.dispose(); q.B = [mk(bw, bh, false), mk(bw, bh, false)]; }
   const prevT = R.getRenderTarget();
-  if (hi) hiPass(R, S, cam, q, W, H, hf, ms); else { R.setRenderTarget(q.rt); R.render(S, cam); }
+  /* (FILTER) PIXEL > STABLE: the camera snapped to the low-res grid in its own plane for the scene render, the remainder (in low px) shifts the upscale */
+  let snp = null; if (PX && F.stable && cam.isPerspectiveCamera && !cam.parent) { cam.updateMatrixWorld(); const e = cam.matrixWorld.elements, P = cam.position;
+    const s = 2 * Math.max(1, Math.round((F.focus || 8) * 2) / 2) * Math.tan(cam.fov * Math.PI / 360) / (cam.zoom || 1) / H;
+    const pr = P.x * e[0] + P.y * e[1] + P.z * e[2], pu = P.x * e[4] + P.y * e[5] + P.z * e[6], dr = pr - Math.round(pr / s) * s, du = pu - Math.round(pu / s) * s;
+    snp = P.clone(); P.x -= e[0] * dr + e[4] * du; P.y -= e[1] * dr + e[5] * du; P.z -= e[2] * dr + e[6] * du; F.off = [dr / s, du / s]; } else if (F) F.off = null;
+  const lm = cam.layers.mask; if (PX && KL.heroLayer && KL.hiK > 0) cam.layers.enable(KL.heroLayer);   /* (FILTER) PIXEL draws her in the one low-res pass: her layer joins the camera */
+  try { if (hi) hiPass(R, S, cam, q, W, H, hf, ms); else { R.setRenderTarget(q.rt); R.render(S, cam); } }
+  finally { cam.layers.mask = lm; if (snp) { cam.position.copy(snp); cam.updateMatrixWorld(); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); } }
   /* (frame-rate pass, his AA A/B: MSAA 56 fps, OFF 40, FXAA 39-52) the MSAA path ends with three's resolve, which INVALIDATES the multisample depth +
      stencil -- on a tile GPU they are never written out. The plain (OFF / FXAA) target kept its depth + stencil, so every frame the GPU stored a full-
      screen depth-stencil buffer nobody reads again. Nothing after this samples it (bloom + composite read the colour only): drop it the same way. */
-  if (!hi && !ms && R.capabilities.isWebGL2) { const gl = R.getContext(); R.setRenderTarget(q.rt); try { gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_STENCIL_ATTACHMENT]); } catch (e) {} }
+  if (!hi && !ms && !wz && R.capabilities.isWebGL2) { const gl = R.getContext(); R.setRenderTarget(q.rt); try { gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_STENCIL_ATTACHMENT]); } catch (e) {} }
   // BLOOM: half-res bright pass, then a horizontal and a vertical blur
   q.me.material = q.bp; q.bp.uniforms.tD.value = q.rt.texture; q.bp.uniforms.uT.value = KL.bloomT; q.bp.uniforms.uOff.value.set(bd === 2 ? 1 / W : 0, bd === 2 ? 1 / H : 0); R.setRenderTarget(q.B[0]); R.render(q.s, q.cam);
   q.me.material = q.bl; q.bl.uniforms.tD.value = q.B[0].texture; q.bl.uniforms.uDir.value.set(1 / (W >> 1), 0); /* the same step in screen space at either size */ R.setRenderTarget(q.B[1]); R.render(q.s, q.cam);
@@ -171,5 +275,9 @@ export function postDraw(R, S, cam) {
   U.tD.value = q.rt.texture; U.tB.value = q.B[0].texture; U.uPx.value.set(1 / W, 1 / H); U.uFx.value = KL.aa === 'FXAA' || KL.aa === 'MSAA+FXAA' ? 1 : 0; U.uSh.value = KL.sharpen; U.uBk.value = KL.bloomK;
   U.uVig.value = KL.vig; U.uAsp.value = W / Math.max(1, H); U.uWarm.value.copy(KL.warm); U.uSat.value = KL.sat; U.uExp.value = KL.exposure; if (KL.warp) { U.uWp.value.copy(KL.warp); U.uWp.value.z *= KL.wscr != null ? KL.wscr : 1; } else U.uWp.value.z = 0;   /* the combo ripple follows SCREEN WARP (03b) */
   { const S = KL.wsrc; U.uWn.value = S ? S.n : 0; if (S && S.c) U.uWc.value.copy(S.c); else U.uWc.value.z = 0; if (S) for (let i = 0; i < S.n; i++) { U.uWa.value[i].copy(S.a[i]); U.uWb.value[i].copy(S.b[i]); } } /* GRID WARP LOCAL (03b) */
+  const fd = !F ? '' : PX ? 'FT+FPX' : 'FT'; if ((q.fd || '') !== fd) { q.fd = fd; q.m.defines = !F ? {} : PX ? { FT: 1, FPX: 1 } : { FT: 1 }; q.m.needsUpdate = true; }
+  if (PX) { U.uOut.value = F.outl && q.rt.depthTexture ? 1 : 0; U.tZ.value = q.rt.depthTexture || null; U.uNF.value.set(cam.near, cam.far);
+    const n = F.pal | 0; if (n !== q.fpn) { q.fpn = n; if (n) fltPal(n).forEach((c, i) => U.uPal.value[i].set(c[0], c[1], c[2])); } U.uPN.value = n; U.uDith.value = F.dith ? 1 : 0; U.uDS.value = n === 16 ? .12 : n === 32 ? .09 : .07; }
+  if (F) { U.uTM.value = R.toneMapping; U.uTE.value = R.toneMappingExposure; if (PX) U.uFx.value = 0; R.setRenderTarget(q.ft[q.fi]); R.render(q.s, q.cam); fltPass(R, q, F, prevT, W, H, Wd, Hd, cam); return; }
   R.setRenderTarget(prevT); R.render(q.s, q.cam);
 }
