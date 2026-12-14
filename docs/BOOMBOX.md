@@ -499,3 +499,10 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
 - Only where the ring is DRAWN: the hold (thumb still anywhere on the right pad, G, the pad's bound button / LOAD.padHold) is unchanged.
 - Measured in the hub next to an NPC (iPhone 13, emulated insets): portrait (225, 495), landscape (506, 244), overlapping nothing.
 - FOLLOW THUMB = the old (the last touch-down).
+
+## FILTER BUTTON (his, Dec 14: flip the look filter while playing and see what it costs)
+- A small round button top-left, right of the health / power panel; under the panel if the map leaves no room. Camera / music style, a TV glyph, the mode in small text, crossed out when OFF.
+- TAP = 05zh KL.flt.mode OFF <-> the last on-mode (jax.fltlast; first time TOON). It is the SAME value the perf LOOK > FILTER row writes: it saves jax.flt and refreshes VFL.rows, so the menu row follows.
+- An fps chip under it: the last 0.5 s average, from one rAF counter, plus the mode.
+- Hidden in RECORD MODE (html.recmode), FILM (body.film), select (body.selecting). No filter / shadow / backdrop.
+- Perf LOOK: HUD: FILTER BUTTON ON / OFF.
