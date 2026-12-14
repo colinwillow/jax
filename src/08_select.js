@@ -2253,6 +2253,9 @@ setInterval(psecSweep, PSEC.every);
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { localStorage.setItem('jax.ldpunch', on() ? '0' : '1'); } catch (er) {} l(); setTimeout(() => location.reload(), 150); }); perfRow('TITLE', b); }
   { const b = document.createElement('button'), on = () => { try { return localStorage.getItem('jax.ldfocus') !== '0'; } catch (e) { return true; } }, l = () => b.textContent = 'LOAD FOCUS: ' + (on() ? 'ON (dark pool under the emblem)' : 'OFF'); l();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { localStorage.setItem('jax.ldfocus', on() ? '0' : '1'); } catch (er) {} l(); setTimeout(() => location.reload(), 150); }); perfRow('TITLE', b); }
+  { const b = document.createElement('button'), M = ['RIM', 'FLAT', 'CENTRE'], g = () => { try { return localStorage.getItem('jax.ldfshape') || 'RIM'; } catch (e) { return 'RIM'; } },
+      l = () => b.textContent = 'LOAD FOCUS SHAPE: ' + g() + '  [RIM = lighter at her hand, darkest at the edges / FLAT = even / CENTRE = old, darkest at the hand]'; l();
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const n = M[(M.indexOf(g()) + 1) % M.length]; try { localStorage.setItem('jax.ldfshape', n); } catch (er) {} l(); setTimeout(() => location.reload(), 150); }); perfRow('TITLE', b); }
   setInterval(draw, 500); draw(); if (window.JAX) JAX.tdbg = { open: openPanel, fold: setFold }; }
 // FPS ON HUD: a tiny FPS / worst-ms chip under the BUILD tag while playing (perfTick feeds it every .5 s), toggled in PERFORMANCE (jax.fpschip)
 const FPSC = { on: (() => { try { return localStorage.getItem('jax.fpschip') !== '0'; } catch (e) { return true; } })(), el: document.createElement('div') };
