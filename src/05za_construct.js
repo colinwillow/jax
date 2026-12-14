@@ -1064,8 +1064,8 @@ function conTsLiftTick(dt) { const T = CONTS; if (!T.mov) return; const anyOn = 
   const hv = CON.pads ? Math.max(...CON.pads.map(p => p.holo.material.uniforms.uRev.value)) : 0;
   T.want = (CON.st !== 'hall') ? 1 : !CONGFD.on ? 0 : (CON.padLock ? T.lock : anyOn) ? 1 : (hv > .04 ? 1 : 0);   /* (Colin on 1915: GARAGE STAYS) a pad no longer folds the set away unless GARAGE FOLD is ON */   /* up again only once the hologram is down (PAD LOCK: the lock holds it down) */
   const k0 = T.k, dur = T.fold === 'INTRICATE' ? CONFO.TT : T.dur; T.k = T.want ? Math.min(1, T.k + dt / dur) : Math.max(0, T.k - dt / dur);
-  if (T.fold !== 'INTRICATE' && (k0 === 0 && T.k > 0 || k0 === 1 && T.k < 1)) { try { sfxSet('rumble', .45, .7, .8); sfxSet('imp_metal', .45, .5, .6); } catch (e) {} conTone('sawtooth', 70, 42, 1.2, .1, 300); }   /* the lift sets off */
-  if (k0 < 1 && T.k === 1 || k0 > 0 && T.k === 0) { try { sfxSet('slam', T.k ? .5 : .35, .55, .65); } catch (e) {} shake = Math.max(shake, .05); }   /* it hits its stop: CLUNK */
+  if (T.fold !== 'INTRICATE' && (k0 === 0 && T.k > 0 || k0 === 1 && T.k < 1)) { if (MECH.g.lift && SFX.mech.liftDown) { try { (k0 === 0 ? SFX.mech.liftDown : SFX.mech.liftUp)(dur, .6); } catch (e) {} } else { try { sfxSet('rumble', .45, .7, .8); sfxSet('imp_metal', .45, .5, .6); } catch (e) {} conTone('sawtooth', 70, 42, 1.2, .1, 300); } }   /* (2015) MECH LIFT: the big lift's motor + its clunk */   /* the lift sets off */
+  if (k0 < 1 && T.k === 1 || k0 > 0 && T.k === 0) { try { if (!MECH.g.lift) sfxSet('slam', T.k ? .5 : .35, .55, .65); } catch (e) {} shake = Math.max(shake, .05); }   /* (2015) MECH LIFT: the clunk is in the lift file */   /* it hits its stop: CLUNK */
   if (T.fold === 'INTRICATE') { if (T.k !== T.kA || T.k > 0 && T.k < 1) conFoldApply(dt); T.kA = T.k; } else { const u = T.k, e = u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2, dy = -T.sink * e; T.mov.position.y = dy; T.mov.visible = e < .995;
   for (const C of T.cols || []) { C.b.y0 = C.y0 + dy; C.b.y1 = C.y1 + dy; } }
   const L = T.lamps; if (L) { L.visible = T.k > 0 && T.k < 1; L.rotation.y += dt * 6; } }
@@ -1077,7 +1077,7 @@ function conTsLiftTick(dt) { const T = CONTS; if (!T.mov) return; const anyOn = 
 // back after every render (scene.onAfterRender, chained) -- the follow rig never sees the override.
 const CONIN = { mode: (() => { try { return localStorage.getItem('jax.hubEntry2') === 'OLD' ? 'OLD' : 'STAGE'; } catch (e) { return 'STAGE'; } })(), ph: null, t: 0, hold: 1.0, swing: 1.5, sv: null };
 CONIN.want = CONIN.mode === 'STAGE' && !/[?&](sb|zone)=/.test(document.referrer || '');
-function conInStart() { const P = player, c = CON.sc; CONIN.ph = 'hold'; CONIN.t = 0; P.pos.set(c.x, CONTS.liftY + .02, c.z); P.vel.set(0, 0, 0); P.yaw = Math.PI; camYaw = Math.PI;
+function conInStart() { try { sndQueue('jack-in', () => { SFX.mech.lever(.55); setTimeout(() => SFX.mech.liftUp(2.2, .5), 120); }); } catch (e) {} /* (2015) THE JACK-IN SOUND: lever + the lift rising (queued: a locked page plays it on the unlock tap, in place of the old banked boom) */ const P = player, c = CON.sc; CONIN.ph = 'hold'; CONIN.t = 0; P.pos.set(c.x, CONTS.liftY + .02, c.z); P.vel.set(0, 0, 0); P.yaw = Math.PI; camYaw = Math.PI;
   conInHook(); }
 function conInHook() { if (conInStart.hooked) return; conInStart.hooked = true; const prev = scene.onAfterRender; scene.onAfterRender = function (...a) { conInRestore(); return prev ? prev.apply(this, a) : undefined; }; }
 function conInTick(dt) { const I = CONIN, P = player; if (!I.ph) { if (I.want && CONTS.root && CON.st === 'hall' && !(typeof loadUp === 'function' && loadUp()) && !(typeof WARMUP !== 'undefined' && WARMUP.hold)) { I.want = false; conInStart(); } return; }
@@ -1152,8 +1152,8 @@ function conSwSkinBar() { const el = document.getElementById('skbar'); if (!el |
   if (p) p.innerHTML = L.map((e, i) => '<i class="' + (i === ci ? 'c' : !skinOwned(e.e) ? 'l' : '') + '"></i>').join(''); }
 function conSwEnter() { const S = CONSW, P = player; if (S.ph) return; S.ph = 'in'; S.hold = 0; S.base.set(P.pos.x, CONTS.liftY + (CONRISE.dy || 0), P.pos.z); conSwBeam();
   const lead = (typeof HVAR !== 'undefined' && HVAR.lead[charId]) || charId, i = CHARS.findIndex(c => c.id === lead); if (i >= 0) selIdx = i;
-  try { selName.textContent = (CHARS[selIdx] || {}).name || selName.textContent; } catch (e) {} conSwUi(true); try { sfxSet('ui', .5, 1.1, 1.2); } catch (e) {} S.log.push({ ev: 'in', t: +clock.toFixed(2), hero: charId }); }
-function conSwExit(why) { const S = CONSW; if (!S.ph || S.ph === 'out') return; S.ph = 'out'; S.armed = false; S.onT = 0; S.tok++; S.busy = false; S.want = null; S.wantI = null; S.flT = 0; conSwUi(false); S.armT = performance.now(); try { sfxSet('ui', .3, .9, 1); } catch (e) {} S.log.push({ ev: 'out', why, t: +clock.toFixed(2), hero: charId }); }
+  try { selName.textContent = (CHARS[selIdx] || {}).name || selName.textContent; } catch (e) {} conSwUi(true); try { sfxSet('ui', .5, 1.1, 1.2); SFX.mech.liftDown(S.glide, .45); } catch (e) {} S.log.push({ ev: 'in', t: +clock.toFixed(2), hero: charId }); }
+function conSwExit(why) { const S = CONSW; if (!S.ph || S.ph === 'out') return; S.ph = 'out'; S.armed = false; S.onT = 0; S.tok++; S.busy = false; S.want = null; S.wantI = null; S.flT = 0; conSwUi(false); S.armT = performance.now(); try { sfxSet('ui', .3, .9, 1); SFX.mech.liftUp(S.glide, .45); } catch (e) {} S.log.push({ ev: 'out', why, t: +clock.toFixed(2), hero: charId }); }
 function conSwStep(d) { const S = CONSW; if (!S.ph || S.ph === 'out' || !CHARS.length) return; const N = CHARS.length; selIdx = (selIdx + d + N) % N; const def = hvarCur(CHARS[selIdx]); S.wantI = null;
   selName.textContent = CHARS[selIdx].name + (RECS[def.id] ? '' : '…'); conSwSkinBar(); try { sfxSet('ui', .3, 1.2, 1.3); } catch (e) {} conSwLoad(def, null); }
 function conSwSkin(d) { const S = CONSW; if (!S.ph || S.ph === 'out') return; const lead = CHARS[selIdx] && CHARS[selIdx].id, L = lead ? hvarList(lead) : []; if (L.length < 2) return;
@@ -1161,7 +1161,7 @@ function conSwSkin(d) { const S = CONSW; if (!S.ph || S.ph === 'out') return; co
   try { localStorage.setItem('jax.var.' + lead, e.id); localStorage.setItem('jax.skin.' + e.id, String(e.i)); } catch (er) {} try { sfxSet('ui', .5, 1.1, 1.2); } catch (er) {}
   if (e.id === charId && !S.busy) { if (RECS[e.id] && RECS[e.id].def.skins) skinSet(e.id, e.i); S.wantI = null; S.fl = Math.max(S.fl, .7); conSwScan(); conSwSkinBar(); return; }
   conSwLoad(CHARS_ALL.find(c => c.id === e.id), e.i); conSwSkinBar(); }
-function conSwLoad(def, skinI) { const S = CONSW; if (!def) return; const tok = ++S.tok, t0 = performance.now(); S.busy = true; S.want = def.id; S.flT = 1;   /* the beam flares for the whole load */
+function conSwLoad(def, skinI) { const S = CONSW; if (!def) return; const tok = ++S.tok, t0 = performance.now(); S.busy = true; S.want = def.id; S.flT = 1; try { SFX.mech.whine(.32); } catch (e) {}   /* (2015) the lift motor under the beam flare */   /* the beam flares for the whole load */
   loadChar(def).then(r => { heroWarm(r); return r.warmP || r; }).then(r => { if (tok !== S.tok || !S.ph || S.ph === 'out') return;
     if (skinI != null && r.def.skins && r.def.skins.length > 1) skinApply(r, skinI); if (def.id !== charId) conSwPut(def.id); else conSwScan();
     S.log.push({ ev: 'swap', id: def.id, ms: Math.round(performance.now() - t0) }); if (S.log.length > 60) S.log.splice(0, 10); })
@@ -1301,7 +1301,7 @@ function conStageRiseTick(dt) { const Rz = CONRISE, P = Rz.P; if (!Rz.mesh || !P
       const dR = conPlatW(1.72), onTop = Math.abs(pl.pos.y - (CONTS.liftY + Rz.dy)) < .35;   /* (Colin on 1924: it rose from proximity) only ON the deck top: within its radius, feet on it */
       Rz.dIn = d < dR && onTop; if (!ok || d > dR + .3) { w = 0; Rz.boot = 0; } else if (Rz.want) w = 1; else if (Rz.dIn) { if (!Rz.boot) { Rz.boot = 1e-4; try { sfxSet('imp_metal', .12, 1.3, 1.5); } catch (e) {} conTone('square', 110, 220, .3, .05, 1600); } Rz.boot += dt; w = Rz.boot >= .3 ? 1 : 0; if (w) Rz.boot = 0; } else { w = 0; Rz.boot = 0; } }
     else w = !ok ? 0 : d < Rz.near ? 1 : d > Rz.far ? 0 : Rz.want;
-    if (w !== Rz.want) { Rz.want = w; Rz.t = 0; for (const p of P) { p.from = p.v; p.st = 0; const fr = Math.abs(Math.atan2(Math.sin(p.a), Math.cos(p.a))) / Math.PI;   /* 0 = the front (the gate side), 1 = the back */
+    if (w !== Rz.want) { if (T.k === 0 && MECH.g.lift) { try { (w ? SFX.mech.liftUp : SFX.mech.liftDown)(1.3, .45); } catch (e) {} } /* (2015) the stage rising / lowering under her */ Rz.want = w; Rz.t = 0; for (const p of P) { p.from = p.v; p.st = 0; const fr = Math.abs(Math.atan2(Math.sin(p.a), Math.cos(p.a))) / Math.PI;   /* 0 = the front (the gate side), 1 = the back */
         if (w) { p.d = p.band === 'core' ? .12 : p.band === 'U' ? .2 + fr * .3 + p.j * .1 : p.band === 'B' ? .28 + fr * .35 : p.band === 'base' ? .3 : .02 + fr * .55 + p.j * .12; p.dur = .42 + p.j * .3 + (p.band === 'core' ? .25 : 0); }
         else { p.d = p.band === 'core' ? .45 : p.band === 'U' ? .3 + (1 - fr) * .25 + p.j * .1 : .05 + (1 - fr) * .5 + p.j * .15; p.dur = .5 + p.j * .35; } } }
     if (!Rz.freeze) Rz.t += dt; }

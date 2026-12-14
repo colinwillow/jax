@@ -13,6 +13,11 @@
 #                   hollow ring under the boot); bl_smash_1..2 <- "37 hits/punches" hit20 / hit34 (https://opengameart.org/content/37-hitspunches) + punch + ring
 #   group pad     : pad_latch_1..2 <- "100 CC0 metal and wood SFX" (https://opengameart.org/content/100-cc0-metal-and-wood-sfx) metal_slam_01 at .6x +
 #                   metal_close_01 at .55x + door_open_01 at .6x (a heavy plate dropping onto its latch); pad_rel <- metal_open_01 at .7x (the latch lets go)
+#   group mech    : THE MECHANICAL KIT (Colin: "warehouse lifts, heavy machinery, electric motors, conveyor belts"), all CC0 OpenGameArt:
+#                   "Motor sound effect" motor_looping (EZduzziteh), "Generator loop" loop_generator_1 (YCbCr), "Defect motor loop" fan_interval (qubodup),
+#                   "Machine shutting down" MachinePowerOff (Cough-E), "Mechanical sounds" clank1 / lightclunk1-2 / squeakyclick1-2 / mechanical2 / rattle1
+#                   (BMacZero), "10 clicks and switches" (StarNinjas). Built: mech_lift_up / _down (motor whine ramped + hum + the end clunk), mech_conv_loop
+#                   (seamless, PAD-padded), mech_conv_start / _stop, mech_lever, mech_servo_1..3.
 import sys, os, subprocess
 import numpy as np
 FS = 44100
@@ -110,3 +115,48 @@ if GROUP == 'pad':
         n = int(.9 * FS); a = at(nz(rate(sl, r1)), n); b = at(nz(rate(cl, r2)), n); c = at(nz(rate(dr, r3)), n)
         save(shape(a + .55 * np.roll(b, int(.012 * FS)) + .7 * c, .9, .4, hp=35), f'pad_latch_{i}', None, target=.16)
     save(shape(rate(onset(load(P('metal_open_01'))), .7), .6, .3, hp=60), 'pad_rel', None, target=.09)
+
+def vrate(x, r, phase=0.0):   # play a LOOP at a per-sample rate array r (wraps): a motor spinning up / down
+    pos = (np.cumsum(r) + phase * len(x)) % len(x); i0 = pos.astype(int); f = pos - i0; return x[i0] * (1 - f) + x[(i0 + 1) % len(x)] * f
+
+
+def env(n, a, rel, total=None):   # attack a s, release rel s at the end
+    e = np.ones(n); na = max(1, int(a * FS)); nr = max(1, int(rel * FS)); e[:na] = np.linspace(0, 1, na); e[-nr:] *= np.linspace(1, 0, nr); return e
+
+
+def put(y, x, t, g=1.0):
+    i = int(t * FS); x = x[:max(0, len(y) - i)]; y[i:i + len(x)] += x * g; return y
+
+
+if GROUP == 'mech':
+    M = lambda *a: os.path.join(SRC, *a); nz = lambda x: x / max(1e-9, np.abs(x).max())
+    motor = nz(load(M('motor-sound-effect', 'motor_looping.mp3'))); gen = nz(load(M('generator-loop', 'loop_generator_1.mp3'))); fan = nz(load(M('defect-motor-loop', 'fan_interval.wav')))
+    clank = nz(onset(load(M('mechanical-sounds', 'clank1.wav')))); lc1 = nz(onset(load(M('mechanical-sounds', 'lightclunk1.wav')))); lc2 = nz(onset(load(M('mechanical-sounds', 'lightclunk2.wav'))))
+    sq1 = nz(onset(load(M('mechanical-sounds', 'squeakyclick1.wav')))); sq2 = nz(onset(load(M('mechanical-sounds', 'squeakyclick2.wav')))); mech2 = nz(onset(load(M('mechanical-sounds', 'mechanical2.wav'))))
+    rat = nz(onset(load(M('mechanical-sounds', 'rattle1.wav')))); off = nz(load(M('machine-shutting-down', 'MachinePowerOff.ogg')))
+    CK = lambda k: nz(onset(load(M('10-clicks-and-switches', 'x', '10 Clicks and Switches', f'click.{k}.ogg'))))
+    def lift(up):
+        T = 2.8; n = int(T * FS); t = np.arange(n) / FS; stop = 2.25
+        r = np.interp(t, [0, .35, stop, T], [.55, .8, 1.15, 1.15] if up else [1.1, 1.0, .72, .72]); g = np.interp(t, [0, .3, stop - .15, stop + .05, T], [0, 1, 1, 0, 0])
+        y = vrate(motor, r) * g * .55 + vrate(gen, r * .9, .3) * g * .7 + vrate(fan, r * .7, .1) * g * .18
+        put(y, rate(clank, .8 if up else .65), stop - .01, .9); put(y, rate(lc2, .6), stop, .8)
+        if not up: put(y, rate(lc1, .5), stop + .03, .7)
+        return shape(y, T, .25, hp=30)
+    save(lift(True), 'mech_lift_up', None, target=.13); save(lift(False), 'mech_lift_down', None, target=.13)
+    L = 2.0; n = int((L + .25) * FS); t = np.arange(n) / FS
+    y = vrate(gen, np.full(n, 1.0)) * .8 + vrate(motor, np.full(n, .85)) * .35
+    for k in range(9): put(y, rate(rat, 1.25 + .1 * (k % 3)), k * .25, .16)
+    cl = loopify(y, .25); save(padloop(cl), 'mech_conv_loop', None, target=.11); print('  conv loop', round(len(cl) / FS, 3))
+    T = 1.7; n = int(T * FS); t = np.arange(n) / FS; r = np.interp(t, [0, .15, 1.4, T], [.25, .3, 1.0, 1.0]); g = np.interp(t, [0, .1, 1.0, T], [0, .4, 1, 1])
+    y = (vrate(gen, r) * .8 + vrate(motor, r * .85) * .35) * g; put(y, CK(1), 0, .7); put(y, rate(clank, .8), .01, .8)
+    for k, tt in enumerate([.5, .8, 1.02, 1.2, 1.35, 1.5, 1.62]): put(y, rate(rat, 1.25), tt, .12)
+    save(shape(y, T, .12, hp=30), 'mech_conv_start', None, target=.12)
+    T = 2.2; n = int(T * FS); t = np.arange(n) / FS; r = np.interp(t, [0, 1.6, T], [1.0, .3, .25]); g = np.interp(t, [0, .05, 1.5, 1.9], [0, 1, .5, 0])
+    y = (vrate(gen, r) * .8 + vrate(motor, r * .85) * .35) * g + at(off, n) * 3.0; put(y, rate(lc2, .65), 1.75, .8); put(y, CK(4), 1.74, .5)
+    save(shape(y, T, .2, hp=30), 'mech_conv_stop', None, target=.11)
+    n = int(.8 * FS); y = np.zeros(n); put(y, CK(3), 0, .8); put(y, rate(clank, .75), .03, 1); put(y, rate(lc2, .55), .04, .9)
+    save(shape(y, .8, .3, hp=30), 'mech_lever', None, target=.13)
+    for i, (r0, r1, end, T) in enumerate([(.9, 1.2, sq1, .62), (1.2, .9, mech2, .7), (1.0, 1.35, sq2, .55)], 1):
+        n = int(T * FS); t = np.arange(n) / FS; r = np.interp(t, [0, T], [r0, r1]); g = np.interp(t, [0, .05, T - .12, T - .08], [0, 1, 1, 0])
+        y = vrate(fan, r * 1.1, .2 * i) * g * .7 + vrate(motor, r * 1.3, .1 * i) * g * .4; put(y, end, T - .12, .7)
+        save(shape(y, T, .06, hp=60), f'mech_servo_{i}', None, target=.1)
