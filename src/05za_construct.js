@@ -1143,9 +1143,9 @@ function conSwBeam() { const S = CONSW; if (S.beam || !CONTS.mov) return S.beam;
   const M = S.beam = new THREE.Mesh(g, m); M.renderOrder = 6; M.visible = false; M.frustumCulled = false; CONTS.mov.add(M);
   try { renderer.compile(M, camera, scene); } catch (e) {}   /* its one program compiled with the hub, never on the first press */ return M; }
 /* (Colin on 2009) the two buttons: DONE (no SELECT: whoever stands on the platform IS your hero) + GEAR UP (customise; a COMING SOON panel for now --
-   CONSW.parts.open is the hook for the part-swap slice). Their LABELS live here, one place: a plate image images/ui/menu/plates/<id>.webp (id = the label in
-   lower case, other runs -> _) is used when it exists, else the label as text */
-const CONSWB = { done: 'DONE', gear: 'GEAR UP' };
+   CONSW.parts.open is the hook for the part-swap slice). Their LABELS live here, one place: a panel image images/ui/menu/panel/<id>.webp (id = the label in
+   lower case, other runs -> _) in images/ui/menu/panel/ is used when it exists, else the label as text */
+const CONSWB = { done: 'DONE', gear: 'GEAR UP', lit: { done: 1 } };   /* (on 2021) the PANEL family (the title's BACK / the JACK IN panel): images/ui/menu/panel/<id>.webp (+ <id>_lit.webp where lit) */
 function conSwBtnId(l) { return String(l).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, ''); }
 function conSwGear(on) { const S = CONSW; if (!S.ui) return; if (typeof S.parts.open === 'function' && on !== false) { try { S.parts.open(); } catch (e) {} return; }
   const el = S.ui.soon, v = on === undefined ? !el.classList.contains('on') : on; el.classList.toggle('on', v); clearTimeout(S.soonT); if (v) { S.soonT = setTimeout(() => el.classList.remove('on'), 2600); try { sfxSet('ui', .4, 1.1, 1.2); } catch (e) {} } }
@@ -1156,23 +1156,28 @@ function conSwUi(on) { const S = CONSW; if (!S.ui) { const st = document.createE
       body.conswap #selcard { visibility: visible !important; width: min(56vw, 240px) !important; height: auto !important; } body.conswap.namecard #selname { display: none !important; } body.conswap #selprev, body.conswap #selnext { flex: 0 0 auto; }   /* the 2-D name card (the title shows a 3-D one on its plinth) */
       body.conswap.conswcv #selcard { display: none !important; } body.conswap.conswcv #select .row { top: calc(var(--cswy, 80vh) - 26px) !important; bottom: auto !important; gap: var(--cswg, 240px) !important; transform: translateX(var(--cswx, 0px)) !important; }   /* (SWAP CARD CURVED) the card is in the world: the arrows flank it */
       body.conswap #skbar { display: none !important; }
-      /* (Colin on 2009: "it sits over the character") the SKIN selector: a VERTICAL strip down the right edge, clear of her */
-      body.conswap.conswsk #skbar { display: flex !important; flex-direction: column; position: fixed !important; left: auto !important; right: calc(env(safe-area-inset-right) + 10px) !important; top: 30% !important; bottom: auto !important; transform: none !important; margin: 0 !important;
-        width: calc(46px * var(--k)) !important; height: calc(250px * var(--k)) !important; clip-path: polygon(0 12px, 50% 0, 100% 12px, 100% calc(100% - 12px), 50% 100%, 0 calc(100% - 12px)) !important; background: linear-gradient(180deg, #36f4ff, #b46cff 50%, #ff3ad2) !important; }
-      body.conswap.conswsk #skbar::before { clip-path: polygon(0 11px, 50% 0, 100% 11px, 100% calc(100% - 11px), 50% 100%, 0 calc(100% - 11px)) !important; }
-      body.conswap.conswsk #skbar .skc { flex: 0 0 calc(40px * var(--k)) !important; border: 0 !important; } body.conswap.conswsk #skbar .skc:first-child { border-bottom: 1px solid rgba(54,244,255,.35) !important; } body.conswap.conswsk #skbar .skc:last-child { border-top: 1px solid rgba(255,58,210,.35) !important; }
-      body.conswap.conswsk #skbar .skc svg { transform: rotate(90deg); }
-      body.conswap.conswsk #skbar .skm { flex-direction: row !important; gap: calc(4px * var(--k)) !important; }
-      body.conswap.conswsk #skbar .skt { writing-mode: vertical-rl; max-height: 100%; } body.conswap.conswsk #skbar .skp { flex-direction: column !important; } body.conswap.conswsk #skbar .skp i { width: 2px !important; height: calc(9px * var(--k)) !important; }
-      /* DONE (leaves the platform with the hero she is) + GEAR UP (customise: coming soon) -- the menu's own plate style (images/ui/menu/plates/<id>.webp) */
-      .conswbtn { display: none; position: fixed; top: calc(env(safe-area-inset-top) + 10px); pointer-events: auto; touch-action: none; padding: 0; border: 0; background: none; width: min(40vw, 170px); }
-      .conswbtn img { display: block; width: 100%; height: auto; } .conswbtn span { display: block; padding: 9px 12px; border: 1.5px solid #36f4ff; background: rgba(4,18,30,.7); color: #bff; font: 800 14px/1 system-ui, sans-serif; letter-spacing: .12em; text-align: center; }
-      .conswbtn:active { transform: scale(.95); } #conswdone { left: calc(env(safe-area-inset-left) + 8px); } #conswgear { right: calc(env(safe-area-inset-right) + 8px); }
+      /* (Colin on 2021: the vertical strip "looks bad") the SKIN selector: a compact HUD control under the curved name card, centred: thin glass frame,
+         small chevrons, the skin name in the HUD type (system-ui 800), a hairline pip row -- no bulky box (no CSS filter) */
+      body.conswap.conswsk #skbar { display: flex !important; flex-direction: row; align-items: center; position: fixed !important; left: 50% !important; right: auto !important; top: calc(var(--cswy, 78vh) + 30px) !important; bottom: auto !important;
+        transform: translateX(calc(-50% + var(--cswx, 0px))) !important; margin: 0 !important; width: auto !important; min-width: 168px; height: 30px !important; padding: 0 2px; clip-path: none !important;
+        background: linear-gradient(180deg, rgba(10,22,36,.62), rgba(6,12,22,.72)) !important; border: 1px solid rgba(54,244,255,.55); border-radius: 3px; box-shadow: 0 0 10px rgba(54,244,255,.18), inset 0 0 8px rgba(54,244,255,.08); }
+      body.conswap.conswsk #skbar::before { display: none !important; }
+      body.conswap.conswsk #skbar .skc { flex: 0 0 26px !important; height: 100%; border: 0 !important; background: none !important; } body.conswap.conswsk #skbar .skc svg { transform: none; width: 7px !important; height: 11px !important; stroke-width: 2 !important; }
+      body.conswap.conswsk #skbar .skc:active svg { stroke: #fff !important; }
+      body.conswap.conswsk #skbar .skm { flex-direction: column !important; gap: 3px !important; padding: 0 4px; } body.conswap.conswsk #skbar .skt { writing-mode: horizontal-tb; font: 800 11px/1 system-ui, sans-serif !important; letter-spacing: .14em !important; color: #e8fdff !important; text-shadow: 0 0 6px rgba(54,244,255,.55); text-transform: uppercase; }
+      body.conswap.conswsk #skbar .skt small { font: 700 8px/1 system-ui, sans-serif !important; letter-spacing: .2em !important; color: #7fe9ff !important; opacity: .8; }
+      body.conswap.conswsk #skbar .skp { flex-direction: row !important; gap: 3px !important; justify-content: center; } body.conswap.conswsk #skbar .skp i { width: 8px !important; height: 1.5px !important; background: rgba(54,244,255,.25) !important; } body.conswap.conswsk #skbar .skp i.c { background: #36f4ff !important; box-shadow: 0 0 4px #36f4ff; } body.conswap.conswsk #skbar .skp i.l { background: rgba(255,255,255,.1) !important; }
+      /* DONE (leaves the platform with the hero she is) + GEAR UP (customise: coming soon) -- the PANEL family (images/ui/menu/panel/<id>.webp, like the title's BACK) */
+      .conswbtn { display: none; position: fixed; top: calc(env(safe-area-inset-top) + 10px); pointer-events: auto; touch-action: none; padding: 0; border: 0; background: none; width: 128px; }
+      #conswdone { width: 106px; } .conswbtn img { display: block; width: 100%; height: auto; } .conswbtn img.lit { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity .12s; } .conswbtn:active img.lit { opacity: 1; }   /* DONE at the title BACK's size (106 px), its lit art on the press like BACK */ .conswbtn span { display: block; padding: 9px 12px; border: 1.5px solid #36f4ff; background: rgba(4,18,30,.7); color: #bff; font: 800 14px/1 system-ui, sans-serif; letter-spacing: .12em; text-align: center; }
+      .conswbtn:active { transform: scale(.96); } #conswdone { left: calc(env(safe-area-inset-left) + 8px); } #conswgear { right: calc(env(safe-area-inset-right) + 8px); }
       body.conswap .conswbtn { display: block !important; }
       #conswsoon { display: none; position: fixed; left: 50%; top: 22%; transform: translateX(-50%); padding: 14px 22px; pointer-events: auto; border: 1.5px solid #ff3ad2; background: rgba(20,4,30,.88); color: #ffe6fa; font: 800 15px/1.3 system-ui, sans-serif; letter-spacing: .14em; text-align: center; box-shadow: 0 0 18px rgba(255,58,210,.45); }
       #conswsoon small { display: block; font-size: 10px; letter-spacing: .2em; color: #9ff3ff; margin-top: 6px; } body.conswap #conswsoon.on { display: block !important; }`; document.head.appendChild(st);
     const sel = document.getElementById('select'), mk = (id, label) => { const b = document.createElement('button'); b.id = id; b.className = 'conswbtn'; b.setAttribute('aria-label', label); const im = new Image(); im.alt = label; im.draggable = false;
-      im.onerror = () => { b.innerHTML = '<span>' + label + '</span>'; }; im.src = './images/ui/menu/plates/' + conSwBtnId(label) + '.webp?v=' + BUILD; b.appendChild(im); if (sel) sel.appendChild(b); return b; };   /* a renamed label with no plate yet shows as text */
+      im.onerror = () => { b.innerHTML = '<span>' + label + '</span>'; }; const pid = conSwBtnId(label); im.src = './images/ui/menu/panel/' + pid + '.webp?v=' + BUILD; b.appendChild(im);
+      if (CONSWB.lit[pid]) { const li = new Image(); li.className = 'lit'; li.alt = ''; li.draggable = false; li.onerror = () => li.remove(); li.src = './images/ui/menu/panel/' + pid + '_lit.webp?v=' + BUILD; b.style.position = 'fixed'; b.appendChild(li); }
+      if (sel) sel.appendChild(b); return b; };   /* a renamed label with no panel art yet shows as text */
     const soon = document.createElement('div'); soon.id = 'conswsoon'; soon.innerHTML = CONSWB.gear + '<small>COMING SOON</small>'; if (sel) sel.appendChild(soon);
     S.ui = { st, done: mk('conswdone', CONSWB.done), gear: mk('conswgear', CONSWB.gear), soon };
     addEventListener('pointerdown', e => { if (!CONSW.ph || CONSW.ph === 'out') return; const t = e.target && e.target.closest ? e.target.closest('#selprev, #selnext, #skbar button, #conswdone, #conswgear, #conswsoon') : null; if (!t) return;   /* the select UI's own buttons, read here first while it is live in the hub */
