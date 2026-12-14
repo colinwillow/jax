@@ -543,3 +543,13 @@ Colin: the pads are "scattered round the perimeter, you wouldn't even know they'
 - Multiplayer API: JAX.construct.drop.forPlayer(k) → player k's point (k mod N); .ground(x, z); .D.last = the measured landing {name, at, grounded, floor}.
 - Measured (headless): the NORTH trip landed grounded on floor 0. Each point, snapped: PLAZA floor .25, NORTH 0, EAST 0, SOUTH 1.0 (a plaza step), WEST 0, NE 0. Not done: minimap markers.
 - Evidence: images/feedback/hub_drop_points_phone.jpg (the NORTH trip: sky + landing, then the six points on the ground).
+
+## PLATFORM SWAP (slice 1)
+- The stage deck is a live select screen. On the deck the SHARED interact prompt (05s ridePromptWant, the right-thumb ring) offers SWAP; hold it (right thumb down and still, G, pad X) → she turns to face the front, the camera glides (CONSW.glide .9 s, round her side) to the title select framing (conInPose: the jack-in pose), the sigil + deck grid come up, a faint platform BEAM stands round her.
+- The select screen's OWN DOM shows live over the hub (body.conswap: #select with only the hero row + name card + #skbar, plus a BACK button). The hero arrows / skin bar are read first (capture phase) while the mode is up: CHARS / selIdx, hvarList for skins + variant models.
+- A pick goes down the game's hero path: loadChar → heroWarm → warmP → useChar. The beam flares for the whole load; the new hero materialises (the title's reveal clip plane TW.clip scanned up from her feet, CONSW.scanT .6 s). heroKeep is wrapped so the hero mid-load is never freed; heroFree frees the old one later as usual.
+- Out: the left stick (walking off), BACK, or pad B. Pad: LB / RB / d-pad ←→ = hero, d-pad ↑↓ = skin.
+- Perf: PLATFORM SWAP: ON / OFF (jax.platSwap). Debug: JAX.construct.swap (enter, exit, step, skin, near, want, dbg, S.log).
+- Measured (headless, iPhone 13 frame): CYAN → HONEY on the platform, the load 17.5 s under swiftshader (the beam flared all of it), no page errors. The hi-res pass crop box is re-measured from the posed camera (conInPose), or her top half was cut.
+- Evidence: images/feedback/hub_platform_swap_phone.jpg (prompt, select framing, mid-swap flare, the scan, after, back in play).
+- Hooks for later: CONSW.hook.onSwap (fn(id) after each swap), CONSW.parts (the slot for part-by-part customising: forearm, hat …).
