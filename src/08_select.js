@@ -731,7 +731,7 @@ function selGround() { if (!model || !selecting) return; try { if (QDROP.ph === 
   if (SELG.k[id] == null) { let mg = Infinity; const bx = new THREE.Box3(); // the posed mesh's lowest point, once
     model.traverse(o => { if (o.isSkinnedMesh && o.visible) { o.computeBoundingBox(); bx.copy(o.boundingBox).applyMatrix4(o.matrixWorld); mg = Math.min(mg, bx.min.y); } });
     SELG.k[id] = isFinite(mb) && isFinite(mg) ? mb - mg : 0; }
-  const floor = selRoot.getWorldPosition(v).y, sole = isFinite(mb) ? mb - SELG.k[id] * sc : floor, want = floor - sole;
+  const floor = selRoot.getWorldPosition(v).y + (() => { try { const K = SIGF.on && SIGF.K; return K && K.dish && K.mesh.visible ? K.mesh.position.y - selRoot.getWorldPosition(new THREE.Vector3()).y + K.top : 0; } catch (e) { return 0; } })(), /* (1975) she stands ON the sigil's stepped dish (08g) */ sole = isFinite(mb) ? mb - SELG.k[id] * sc : floor, want = floor - sole;
   if (!SELG.s[id] && isFinite(mb)) { let hip = null; model.traverse(o => { if (!hip && o.isBone && /hips$/i.test(o.name)) hip = o; }); // once per hero, at scale 1: her hips over her soles -> her title scale
     if (hip) SELG.s[id] = clamp(SELG.hipRef / Math.max(.3, hip.getWorldPosition(new THREE.Vector3()).y - sole), .85, 1.15); }
   if (!SELG.shadow) { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 4, 64, 64, 64);
@@ -819,8 +819,9 @@ function dfeetLock() { const w = DFEET.on ? selDanceW() : 0; if (w < .01 || !mod
 /* the select stage's floor under a point: a ray down onto the stage's own large opaque meshes (its floor / pad), not hers, not a prop; refreshed every
    ~.5 s per foot (the stage holds still); none found: the stage root's height */
 const _sflR = new THREE.Raycaster(), _sflO = new THREE.Vector3(), _sflD = new THREE.Vector3(0, -1, 0), SFLOOR = { cand: null, t: 0, cache: new Map() };
-function selFloorAt(x, z, y) { const now = performance.now(); if (!SFLOOR.cand || now - SFLOOR.t > 2000) { SFLOOR.t = now; SFLOOR.cache.clear(); const hers = new Set(); model.traverse(o => hers.add(o)); SFLOOR.cand = [];
+function selFloorAt(x, z, y, noSig) { const now = performance.now(); if (!SFLOOR.cand || now - SFLOOR.t > 2000) { SFLOOR.t = now; SFLOOR.cache.clear(); const hers = new Set(); model.traverse(o => hers.add(o)); SFLOOR.cand = [];
     scene.traverse(o => { if (!o.isMesh || o.isSkinnedMesh || hers.has(o) || !o.visible || !o.geometry) return; const m = o.material; if (!m || m.transparent || m.depthWrite === false || Array.isArray(m)) return; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); if (o.geometry.boundingSphere.radius * o.getWorldScale(_sflO).x > .5) SFLOOR.cand.push(o); }); }
+  if (noSig) { _sflR.camera = camera; _sflR.set(_sflO.set(x, y + .3, z), _sflD); _sflR.far = 1.5; let fy = selRoot.getWorldPosition(_sflO).y; try { const h = _sflR.intersectObjects(SFLOOR.cand.filter(o => !o.userData.sigDish), false)[0]; if (h) fy = h.point.y; } catch (e) {} return fy; }   /* (1975) the deck under the sigil's dish (08g) */
   const key = Math.round(x * 50) + ',' + Math.round(z * 50), c = SFLOOR.cache.get(key); if (c && now - c.t < 500) return c.y;
   _sflR.camera = camera; _sflR.set(_sflO.set(x, y + .3, z), _sflD); _sflR.far = 1.5; let fy = selRoot.getWorldPosition(_sflO).y; try { const h = _sflR.intersectObjects(SFLOOR.cand, false)[0]; if (h) fy = h.point.y; } catch (e) {}
   SFLOOR.cache.set(key, { y: fy, t: now }); if (SFLOOR.cache.size > 64) SFLOOR.cache.clear(); return fy; }
@@ -2802,7 +2803,7 @@ function qdBuild() { const R = .95, N = 8, g = new THREE.Group(); g.name = 'qdIr
         float st = smoothstep(.985, 1., sin(a * 40. + h(vec2(floor(a * 6.4), 1.)) * 6.) ) * fract(log(r + .05) * 2. - uT * 3.); c += st * .35; c *= 1. - smoothstep(.8, 1., r) * .85; /* the lip's shadow: depth */ gl_FragColor = vec4(c, uA); }` }));
   sky.position.y = .004; sky.renderOrder = 2; g.add(sky); QDROP.sky = sky; QDROP.g = g; return g; }
 function qdIris() { const g = QDROP.g || qdBuild(); if (g.parent) g.parent.remove(g); /* measured without itself */ const B = new THREE.Box3().setFromObject(model); QDROP.y0 = model.position.y; QDROP.feet = B.min.y;
-  const c = new THREE.Vector3(); model.getWorldPosition(c); let fy = B.min.y; try { const f = selFloorAt(c.x, c.z, c.y + .35); if (isFinite(f) && f > -50 && f < c.y + .3) fy = f; else fy = c.y; } catch (e) {} QDROP.fy = fy; g.position.set(c.x, fy + .004, c.z); /* the plinth's real top (selFloorAt), not her bind-pose box */ QDROP.uC.value.copy(g.position); stage.add(g); g.visible = true; QDROP.sky.material.uniforms.uA.value = 0;
+  const c = new THREE.Vector3(); model.getWorldPosition(c); let fy = B.min.y; try { const f = selFloorAt(c.x, c.z, c.y + .35, true); if (isFinite(f) && f > -50 && f < c.y + .3) fy = f; else fy = c.y; } catch (e) {} QDROP.fy = fy; /* (1975: the deck, under the sigil's dish -- the dish + sigil open with the iris) */ g.position.set(c.x, fy + .004, c.z); /* the plinth's real top (selFloorAt), not her bind-pose box */ QDROP.uC.value.copy(g.position); stage.add(g); g.visible = true; QDROP.sky.material.uniforms.uA.value = 0;
   for (const b of QDROP.blades) { const m = b.children[0]; m.scale.set(1, 1, 1); m.rotation.y = 0; }
   QDROP.ph = 'clunk'; QDROP.t = 0; QDROP.cam0 = camera.position.clone(); QDROP.log = [{ ev: 'iris', t: 0 }]; document.body.classList.add('qdrop');
   try { tsfx('latch'); } catch (e) {} try { sfxSet('imp_metal', .5, .55, .6); sfxSet('clang', .35, .5, .5); } catch (e) {} }
