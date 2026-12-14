@@ -1111,9 +1111,11 @@ function conInRestore() { const I = CONIN; if (!I.sv || !I.sv.on) return; I.sv.o
 // customising (a later slice: forearm, hat ...). JAX.construct.swap.
 const CONSW = { on: (() => { try { return localStorage.getItem('jax.platSwap') !== 'OFF'; } catch (e) { return true; } })(), ph: null, k: 0, glide: .9, hold: 0, holdT: .6, armT: 0, keyLock: false, near: false, was: false,
   base: new THREE.Vector3(), fl: 0, flT: 0, scan: -1, scanT: .6, tok: 0, busy: false, want: null, wantI: null, beam: null, U: { uT: { value: 0 }, uA: { value: 0 }, uH: { value: 3.2 } }, ui: null, gp: [], log: [],
-  hook: { onSwap: [] }, parts: { slots: [], open: null } };
+  hook: { onSwap: [] }, parts: { slots: [], open: null }, armed: false, onT: 0, armT3: 3, hud: [] };
 function conSwWant() { const S = CONSW; if (!S.on || !S.near || S.ph) return null; return { k: 'swap', u: Math.min(1, S.hold / S.holdT), t: 'SWAP' }; }
-setTimeout(() => { try { if (typeof ridePromptWant === 'function') { const prev = ridePromptWant; ridePromptWant = function () { return conSwWant() || prev(); }; } } catch (e) {}   /* the shared prompt: SWAP first on the deck */
+setTimeout(() => { try { if (typeof readPad === 'function') { const rp = readPad, own = new Set([0, 1, 2, 3, 4, 5, 6, 7, 10, 11, 12, 13, 14, 15]);   /* (on 2008) the pad's buttons + right stick are the swap screen's while it is up; the left stick still walks her off */
+      readPad = function () { const g = rp(); if (!g || !CONSW.ph || CONSW.ph === 'out') return g; return Object.assign({}, g, { rx: 0, ry: 0, lt: 0, rt: 0, hit: i => own.has(i) ? false : g.hit(i), held: i => own.has(i) ? false : g.held(i) }); }; } } catch (e) {}
+  try { if (typeof ridePromptWant === 'function') { const prev = ridePromptWant; ridePromptWant = function () { return conSwWant() || prev(); }; } } catch (e) {}   /* the shared prompt: SWAP first on the deck */
   try { if (typeof heroKeep === 'function') { const hk = heroKeep; heroKeep = function () { const k = hk(); if (CONSW.want) k.add(CONSW.want); return k; }; } } catch (e) {} }, 0);   /* a hero mid-load is never freed */
 function conSwBeam() { const S = CONSW; if (S.beam || !CONTS.mov) return S.beam; const r = conPlatW(.5), g = new THREE.CylinderGeometry(r, r * 1.08, 1, 40, 1, true).translate(0, .5, 0);
   const m = new THREE.ShaderMaterial({ uniforms: S.U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false, fog: false,
@@ -1135,7 +1137,15 @@ function conSwUi(on) { const S = CONSW; if (!S.ui) { const st = document.createE
     const b = document.createElement('button'); b.id = 'conswback'; b.innerHTML = '&#9664; BACK'; const sel = document.getElementById('select'); if (sel) sel.appendChild(b); S.ui = { st, b };
     addEventListener('pointerdown', e => { if (!CONSW.ph || CONSW.ph === 'out') return; const t = e.target && e.target.closest ? e.target.closest('#selprev, #selnext, #skbar button, #conswback') : null; if (!t) return;   /* the select UI's own buttons, read here first while it is live in the hub */
       e.preventDefault(); e.stopImmediatePropagation(); if (t.id === 'conswback') conSwExit('back'); else if (t.id === 'selprev') conSwStep(-1); else if (t.id === 'selnext') conSwStep(1); else conSwSkin(+t.dataset.d || 1); }, true); }
-  document.body.classList.toggle('conswap', !!on); if (on) conSwSkinBar(); else document.body.classList.remove('conswsk'); }
+  conSwHud(!!on); document.body.classList.toggle('conswap', !!on); if (on) conSwSkinBar(); else document.body.classList.remove('conswsk'); }
+/* (on 2008) the game HUD FADES while the swap UI is up: every top-level HUD element (not the game canvas, the select UI, a loader, a full-screen look overlay)
+   marked data-cswh, faded .3 s; the touch pads keep their input (the stick walks her off) */
+function conSwHud(on) { const S = CONSW; if (!S.hudSt) { S.hudSt = document.createElement('style'); S.hudSt.textContent = `body.conswhT [data-cswh] { transition: opacity .3s ease !important; } body.conswap [data-cswh] { opacity: 0 !important; pointer-events: none !important; } body.conswap #pads[data-cswh], body.conswap #pads[data-cswh] * { pointer-events: auto !important; }`; document.head.appendChild(S.hudSt); }
+  clearTimeout(S.hudT); document.body.classList.add('conswhT');
+  if (on) { const W = innerWidth, H = innerHeight; for (const e of document.body.children) { if (e.tagName === 'CANVAS' || e.tagName === 'SCRIPT' || e.tagName === 'STYLE' || e.id === 'select' || e.id === 'load' || e.classList.contains('cpw') || e.hasAttribute('data-cswh')) continue;
+      const r = e.getBoundingClientRect(); if (r.width >= W * .95 && r.height >= H * .95 && getComputedStyle(e).pointerEvents === 'none' && !e.id) continue;   /* a full-screen look overlay stays */
+      e.setAttribute('data-cswh', ''); S.hud.push(e); } }
+  else S.hudT = setTimeout(() => { for (const e of S.hud) e.removeAttribute('data-cswh'); S.hud.length = 0; document.body.classList.remove('conswhT'); }, 350); }
 function conSwSkinBar() { const el = document.getElementById('skbar'); if (!el || typeof hvarList !== 'function' || !CHARS[selIdx]) return; const L = hvarList(CHARS[selIdx].id), on = L.length > 1; document.body.classList.toggle('conswsk', on); if (!on) return;
   const ci = CONSW.wantI != null ? CONSW.wantI : hvarIdx(L), lk = L.filter(e => !skinOwned(e.e)).length, t = el.querySelector('.skt'), p = el.querySelector('.skp');
   if (t) t.innerHTML = '<small>SKIN ' + (ci + 1) + '/' + L.length + (lk ? ' \u{1F512}' + lk : '') + '</small>' + L[ci].name + (CONSW.busy ? '…' : '');
@@ -1143,7 +1153,7 @@ function conSwSkinBar() { const el = document.getElementById('skbar'); if (!el |
 function conSwEnter() { const S = CONSW, P = player; if (S.ph) return; S.ph = 'in'; S.hold = 0; S.base.set(P.pos.x, CONTS.liftY + (CONRISE.dy || 0), P.pos.z); conSwBeam();
   const lead = (typeof HVAR !== 'undefined' && HVAR.lead[charId]) || charId, i = CHARS.findIndex(c => c.id === lead); if (i >= 0) selIdx = i;
   try { selName.textContent = (CHARS[selIdx] || {}).name || selName.textContent; } catch (e) {} conSwUi(true); try { sfxSet('ui', .5, 1.1, 1.2); } catch (e) {} S.log.push({ ev: 'in', t: +clock.toFixed(2), hero: charId }); }
-function conSwExit(why) { const S = CONSW; if (!S.ph || S.ph === 'out') return; S.ph = 'out'; S.tok++; S.busy = false; S.want = null; S.wantI = null; S.flT = 0; conSwUi(false); S.armT = performance.now(); try { sfxSet('ui', .3, .9, 1); } catch (e) {} S.log.push({ ev: 'out', why, t: +clock.toFixed(2), hero: charId }); }
+function conSwExit(why) { const S = CONSW; if (!S.ph || S.ph === 'out') return; S.ph = 'out'; S.armed = false; S.onT = 0; S.tok++; S.busy = false; S.want = null; S.wantI = null; S.flT = 0; conSwUi(false); S.armT = performance.now(); try { sfxSet('ui', .3, .9, 1); } catch (e) {} S.log.push({ ev: 'out', why, t: +clock.toFixed(2), hero: charId }); }
 function conSwStep(d) { const S = CONSW; if (!S.ph || S.ph === 'out' || !CHARS.length) return; const N = CHARS.length; selIdx = (selIdx + d + N) % N; const def = hvarCur(CHARS[selIdx]); S.wantI = null;
   selName.textContent = CHARS[selIdx].name + (RECS[def.id] ? '' : '…'); conSwSkinBar(); try { sfxSet('ui', .3, 1.2, 1.3); } catch (e) {} conSwLoad(def, null); }
 function conSwSkin(d) { const S = CONSW; if (!S.ph || S.ph === 'out') return; const lead = CHARS[selIdx] && CHARS[selIdx].id, L = lead ? hvarList(lead) : []; if (L.length < 2) return;
@@ -1161,7 +1171,8 @@ function conSwScan() { const S = CONSW; S.scan = 0; try { renderer.localClipping
 function conSwTick(dt) { const S = CONSW, P = player; if (!P || !CONTS.root) return; const c = CON.sc, R = pads.R, keyH = !!(keys.KeyG || (typeof LOAD !== 'undefined' && LOAD.padHold)); if (S.keyLock && !keyH) S.keyLock = false;
   if (!S.on || CON.st !== 'hall' || selecting) { if (S.ph) { S.ph = null; S.k = 0; conSwUi(false); } S.near = false; S.hold = 0; if (S.beam) S.beam.visible = false; return; }
   const dy = CONRISE.dy || 0, onDeck = Math.hypot(P.pos.x - c.x, P.pos.z - c.z) < conPlatW(1.72) && Math.abs(P.pos.y - (CONTS.liftY + dy)) < .4;
-  S.near = onDeck && !S.ph && !CONIN.ph && !CONAR.ph && !CONSD.ph && P.grounded && !(typeof LOAD !== 'undefined' && LOAD.near);
+  if (!onDeck) { if (S.seen && !CONIN.ph) S.armed = true; S.onT = 0; } else { S.seen = true; if (!S.ph && !CONIN.ph) { S.onT += dt; if (S.onT >= S.armT3) S.armed = true; } }   /* (left = after being on it: her spawn before the jack-in places her never counts)   /* (on 2008) never on arrival: only once she has left the deck, or stood on it S.armT3 s */
+  S.near = S.armed && onDeck && !S.ph && !CONIN.ph && !CONAR.ph && !CONSD.ph && P.grounded && !(typeof LOAD !== 'undefined' && LOAD.near);
   if (S.near && !S.was) S.armT = performance.now(); S.was = S.near;   /* a thumb already down never counts */
   if (S.near) { const held = (R.id !== null && !R.pend && R.trav < .35 && R.t0 > S.armT) || (keyH && !S.keyLock); if (held) { S.hold += dt; if (S.hold >= S.holdT) { S.keyLock = keyH; conSwEnter(); } } else S.hold = Math.max(0, S.hold - dt * 4); }
   else if (!S.ph) S.hold = 0;
