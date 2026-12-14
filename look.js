@@ -196,6 +196,18 @@ function fltMat() { const VS = 'varying vec2 vUv; void main() { vUv = uv; gl_Pos
       uK: { value: .5 }, uScan: { value: 3 }, uMask: { value: 1 }, uCurve: { value: 1 }, uGhost: { value: 0 }, tZ: { value: null }, uInk: { value: 0 }, uNF: { value: new THREE.Vector2(.1, 700) } },
     fragmentShader: `uniform sampler2D tC, tP, tZ; uniform vec2 uRes, uLo, uOff, uNF; uniform float uPx, uK, uScan, uMask, uCurve, uGhost, uInk; varying vec2 vUv;
       vec3 C(vec2 u) { return texture2D(tC, u).rgb; }
+      #ifdef TOON
+      /* the INK: inverse depth is linear across any plane, so its laplacian is ~0 on flat faces and large at a silhouette (depth jump) or a crease
+         (normal change) -- the depth stands in for a normal buffer. Marked on the NEARER side, uInk px wide, as a dark tint of the colour under it.
+         TOON + CRT: the CRT branch inks its own (curved) sample first, then scanlines / mask / curve go over the ink -- still the one pass */
+      #define IZ(u) ((uNF.y - texture2D(tZ, u).r * (uNF.y - uNF.x)) / (uNF.x * uNF.y))
+      vec3 ink(vec2 uv, vec3 c) { if (uInk < 0.5) return c; vec2 t = uInk / uRes;
+        float i0 = IZ(uv), il = IZ(uv - vec2(t.x, 0.0)), ir = IZ(uv + vec2(t.x, 0.0)), id = IZ(uv - vec2(0.0, t.y)), iu = IZ(uv + vec2(0.0, t.y));
+        float ex = abs(il + ir - 2.0 * i0), ey = abs(id + iu - 2.0 * i0), e = max(ex, ey) / max(i0, 1e-6);
+        bool near = (ex >= ey) ? (i0 >= 0.5 * (il + ir)) : (i0 >= 0.5 * (id + iu));
+        float k = smoothstep(0.035, 0.1, e) * (near ? 1.0 : 0.0) * (1.0 - smoothstep(60.0, 160.0, 1.0 / max(i0, 1e-6)));   /* fades out in the far distance (no hatching on the skyline) */
+        return mix(c, c * vec3(0.16, 0.1, 0.3) + vec3(0.02, 0.012, 0.05), k); }
+      #endif
       void main() {
       #ifdef CRT
         vec2 uv = vUv; float edge = 1.0;
@@ -204,6 +216,9 @@ function fltMat() { const VS = 'varying vec2 vUv; void main() { vUv = uv; gl_Pos
         vec2 px = 1.0 / uRes; float ca = (0.6 + 1.4 * length(uv - 0.5)) * uK * 1.6 * px.x * uMask;
         vec3 c = vec3(C(uv + vec2(ca, 0.0)).r, C(uv).g, C(uv - vec2(ca, 0.0)).b);
         vec3 bl = (C(uv + vec2(2.0, 0.0) * px * uMask) + C(uv - vec2(2.0, 0.0) * px * uMask) + C(uv + vec2(4.5, 0.0) * px * uMask) + C(uv - vec2(4.5, 0.0) * px * uMask)) * 0.25;
+        #ifdef TOON
+        c = ink(uv, c);
+        #endif
         c += max(bl - 0.55, 0.0) * (0.5 + uK);
         if (uGhost > 0.5) c = max(c, texture2D(tP, uv).rgb * 0.62);
         float Lm = max(c.r, max(c.g, c.b)), f = abs(fract(gl_FragCoord.y / uScan) - 0.5) * 2.0;
@@ -214,17 +229,9 @@ function fltMat() { const VS = 'varying vec2 vUv; void main() { vUv = uv; gl_Pos
         gl_FragColor = vec4(c * edge, 1.0);
       #endif
       #ifdef TOON
-        /* the INK: inverse depth is linear across any plane, so its laplacian is ~0 on flat faces and large at a silhouette (depth jump) or a crease
-           (normal change) -- the depth stands in for a normal buffer. Marked on the NEARER side, uInk px wide, as a dark tint of the colour under it */
-        vec3 c = C(vUv);
-        if (uInk > 0.5) { vec2 t = uInk / uRes;
-          #define IZ(u) ((uNF.y - texture2D(tZ, u).r * (uNF.y - uNF.x)) / (uNF.x * uNF.y))
-          float i0 = IZ(vUv), il = IZ(vUv - vec2(t.x, 0.0)), ir = IZ(vUv + vec2(t.x, 0.0)), id = IZ(vUv - vec2(0.0, t.y)), iu = IZ(vUv + vec2(0.0, t.y));
-          float ex = abs(il + ir - 2.0 * i0), ey = abs(id + iu - 2.0 * i0), e = max(ex, ey) / max(i0, 1e-6);
-          bool near = (ex >= ey) ? (i0 >= 0.5 * (il + ir)) : (i0 >= 0.5 * (id + iu));
-          float k = smoothstep(0.035, 0.1, e) * (near ? 1.0 : 0.0) * (1.0 - smoothstep(60.0, 160.0, 1.0 / max(i0, 1e-6)));   /* fades out in the far distance (no hatching on the skyline) */
-          c = mix(c, c * vec3(0.16, 0.1, 0.3) + vec3(0.02, 0.012, 0.05), k); }
-        gl_FragColor = vec4(c, 1.0);
+      #ifndef CRT
+        gl_FragColor = vec4(ink(vUv, C(vUv)), 1.0);
+      #endif
       #endif
       #ifdef PIXEL
         vec2 lp = floor(gl_FragCoord.xy / uPx + uOff), uv = (lp + 0.5) / uLo; vec3 c = C(uv);
@@ -239,12 +246,12 @@ function fltPal(n) { const h = x => [parseInt(x.slice(0, 2), 16) / 255, parseInt
   if (n === 16) return FLT_P16.map(h); const R = FLT_R.map(r => r.map(h)), P = [].concat(...R); if (n === 32) return P.slice(0, 32);
   const out = R.map(r => r.slice()); let k = 0; while (out.reduce((a, r) => a + r.length, 0) < 64) { const r = out[k % out.length], R0 = R[k % R.length]; const j = (Math.floor(k / out.length) % Math.max(1, R0.length - 1));
     const a = R0[j], b = R0[Math.min(j + 1, R0.length - 1)]; r.push([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2]); k++; } return [].concat(...out).slice(0, 64); }
-function fltPass(R, q, F, prevT, W, H, Wd, Hd, cam) { const PX = F.mode === 'PIXEL', def = PX ? 'PIXEL' : F.mode === 'TOON' ? 'TOON' : 'CRT';
-  if (!q.fl) q.fl = fltMat(); const m = q.fl, U = m.uniforms; if (!(def in m.defines)) { m.defines = { [def]: 1 }; m.needsUpdate = true; }
+function fltPass(R, q, F, prevT, W, H, Wd, Hd, cam) { const PX = F.mode === 'PIXEL', TC = F.mode === 'TOON+CRT', def = PX ? 'PIXEL' : TC ? 'TOON+CRT' : F.mode === 'TOON' ? 'TOON' : 'CRT';
+  if (!q.fl) q.fl = fltMat(); const m = q.fl, U = m.uniforms; if (q.fdef !== def) { q.fdef = def; m.defines = TC ? { TOON: 1, CRT: 1 } : { [def]: 1 }; m.needsUpdate = true; }
   U.tC.value = q.ft[q.fi].texture; U.tP.value = q.ft[q.fi ^ 1].texture; U.uRes.value.set(Wd, Hd); U.uLo.value.set(W, H);
   if (PX) { U.uPx.value = F.px; U.uOff.value.set(F.off ? F.off[0] : 0, F.off ? F.off[1] : 0); }
-  else if (def === 'TOON') { U.tZ.value = q.tzT || null; U.uInk.value = q.tzT ? (F.tW || 1) * Math.max(1, Math.round(R.getPixelRatio() * .75)) : 0; U.uNF.value.set(cam.near, cam.far); }
-  else { const pr = R.getPixelRatio(); U.uK.value = F.crtK; U.uScan.value = Math.max(2, Math.round(F.scan * pr)); U.uMask.value = Math.max(1, Math.round(pr)); U.uCurve.value = F.curve ? 1 : 0; U.uGhost.value = F.ghost && q.fgv ? 1 : 0; }
+  if (def === 'TOON' || TC) { U.tZ.value = q.tzT || null; U.uInk.value = q.tzT ? (F.tW || 1) * Math.max(1, Math.round(R.getPixelRatio() * .75)) : 0; U.uNF.value.set(cam.near, cam.far); }
+  if (def === 'CRT' || TC) { const pr = R.getPixelRatio(); U.uK.value = F.crtK; U.uScan.value = Math.max(2, Math.round(F.scan * pr)); U.uMask.value = Math.max(1, Math.round(pr)); U.uCurve.value = F.curve ? 1 : 0; U.uGhost.value = F.ghost && q.fgv ? 1 : 0; }
   q.me.material = m; R.setRenderTarget(prevT); R.render(q.s, q.cam); q.fgv = 1; q.fi ^= 1; }
 export function postDraw(R, S, cam) {
   const q = postQuad(R);
@@ -254,7 +261,7 @@ export function postDraw(R, S, cam) {
     try { R.setRenderTarget(null); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); const t0 = performance.now(); for (let i = 0; i < (B.n || 10); i++) postDraw(R, S, cam);
       R.setRenderTarget(null); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); B.ms = (performance.now() - t0) / (B.n || 10); } finally { q.inB = 0; R.setRenderTarget(pt); } } R.getDrawingBufferSize(q.sz); const ex = R.extensions, hf = ex.has('EXT_color_buffer_half_float') || ex.has('EXT_color_buffer_float');
   const F = KL.flt && KL.flt.mode !== 'OFF' ? KL.flt : null, PX = !!F && F.mode === 'PIXEL', Wd = q.sz.x, Hd = q.sz.y, W = PX ? Math.ceil(Wd / F.px) : Wd, H = PX ? Math.ceil(Hd / F.px) : Hd;
-  const TN = !!F && F.mode === 'TOON', tz = TN && !!F.tOut && R.capabilities.isWebGL2;   /* (FILTER > TOON) the ink reads the scene's depth: a depth texture, no MSAA (FXAA stands in) */
+  const TN = !!F && (F.mode === 'TOON' || F.mode === 'TOON+CRT'), tz = TN && !!F.tOut && R.capabilities.isWebGL2;   /* (FILTER > TOON) the ink reads the scene's depth: a depth texture, no MSAA (FXAA stands in) */
   const wz = ((PX && !!F.outl) || tz) && R.capabilities.isWebGL2; /* (FILTER) PIXEL renders everything at 1/px; OUTLINES want the scene's depth as a texture */
   /* (optimization pass) MSAA AT LOW RES: below a 1.0 pixel ratio (RES AUTO sinking toward its floor = the GPU can't keep up) the scene target takes 2
      samples, not 4 (KL.msaaLow, default on; perf panel MSAA AT LOW RES 2x / 4x) */
