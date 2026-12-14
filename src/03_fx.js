@@ -247,7 +247,12 @@ function groundFx(p, kind, power = 1, R = 2.3) {
    gameplay is whole (carving, damage, pushes, the barrels it lights, the sound) but no grid warp, no shock ring, no ground fx, a quarter of the puffs and few
    chips; and at most BLB.frame barrels go off in one frame (the rest wait a frame, so a chain can't fan out at once). Perf PERFORMANCE: BLAST BUDGET. */
 const BLB = { on: (() => { try { return localStorage.getItem('jax.blb') !== '0'; } catch (e) { return true; } })(), win: .25, full: 2, frame: 2, force: false, roundGap: .2, q: [], n: 0, cheap: 0 };
-function blbCheap() { const t = performance.now(), q = BLB.q; while (q.length && t - q[0] > BLB.win * 1000) q.shift(); const c = BLB.on && (BLB.force || q.length >= BLB.full); q.push(t); BLB.n++; if (c) BLB.cheap++; return c; }
+/* (1995, his: "lots of explosions + lots of enemies" = heavy even with no filter) BLAST FX CAP (LOW only): past BFX.n blasts inside BLB.win s, a blast draws NOTHING
+   new -- no puffs, no chips, no ring / warp / ground fx; its damage, carving, pushes, sound and the light flash stay. Perf PERFORMANCE: BLAST FX CAP. */
+const BFX = { on: (() => { try { return localStorage.getItem('jax.bfxcap') !== '0'; } catch (e) { return true; } })(), n: 3, capped: false, nCap: 0 };
+function blbCheap() { const t = performance.now(), q = BLB.q; while (q.length && t - q[0] > BLB.win * 1000) q.shift(); BFX.capped = BFX.on && MEMSAFE.low && q.length >= BFX.n; if (BFX.capped) BFX.nCap++; const c = BFX.capped || (BLB.on && (BLB.force || q.length >= BLB.full)); q.push(t); BLB.n++; if (c) BLB.cheap++; return c; }
+setTimeout(() => { if (window.JAX) { window.JAX.BFX = BFX; window.JAX.explode = explode; } if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'BLAST FX CAP: ' + (BFX.on ? 'ON (LOW: past ' + BFX.n + ' blasts in ' + BLB.win + ' s, damage + sound + flash only; ' + BFX.nCap + ' capped)' : 'OFF'); lb(); setInterval(lb, 2000);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BFX.on = !BFX.on; lb(); try { localStorage.setItem('jax.bfxcap', BFX.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
 setTimeout(() => { if (window.JAX) window.JAX.BLB = BLB; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'BLAST BUDGET: ' + (BLB.on ? 'ON (3rd+ blast in ' + BLB.win + ' s cheap: no warp / ring / ground fx, 1/4 puffs; ' + BLB.frame + ' barrels a frame; ' + BLB.cheap + ' of ' + BLB.n + ' cheap)' : 'OFF (every blast full)'); lb(); setInterval(lb, 2000);
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BLB.on = !BLB.on; lb(); try { localStorage.setItem('jax.blb', BLB.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
 function explode(p, R = 2.3, power = 1, launch = 1, knock = false, snd = 'boom', fx = null) { const cheap = blbCheap(); try { if (typeof hublBoom === 'function') hublBoom(p, R, power); } catch (e) {} /* (12g) the hub's NPCs stagger from it */
@@ -259,7 +264,7 @@ function explode(p, R = 2.3, power = 1, launch = 1, knock = false, snd = 'boom',
   if (!nh) try { if (typeof arnBlast === 'function') arnBlast(p, R, power, true); } catch (e) {} /* (05y) rockets / grenades push the arena ball (BALL SHOT PUSH) */
   if (!nh) try { if (typeof conBlast === 'function') conBlast(p, R, power); } catch (e) {} /* (05za) and the Construct's loose cubes */
   // fireball + smoke + sparks
-  const pn = styQ ? 0 : cheap ? .25 : 1;
+  const bcap = cheap && BFX.capped, pn = styQ || bcap ? 0 : cheap ? .25 : 1;
   for (let i = 0; i < 16 * pn; i++) puff(p, new THREE.Vector3(rand(-1, 1), rand(-.3, 1.2), rand(-1, 1)).multiplyScalar(rand(2, 6) * power), rand(.35, .6), .8 * R * .5, R * 1.3, facH(0xffe9a0), facH(0xff4a10), true, 1, 3.5);
   for (let i = 0; i < 14 * pn; i++) puff(p, new THREE.Vector3(rand(-1, 1), rand(0, 1.4), rand(-1, 1)).multiplyScalar(rand(1, 4) * power), rand(1.4, 2.6), R * .5, R * 1.8, facH(0x5a5048), facH(0x2c2a28), false, .75, 1.6, 1.2);
   for (let i = 0; i < 18 * pn; i++) puff(p, new THREE.Vector3(rand(-1, 1), rand(.2, 1.5), rand(-1, 1)).multiplyScalar(rand(8, 16)), rand(.25, .5), .18, .05, facH(0xffffd0), facH(0xff8020), true, 1, 1.5, -12);
@@ -281,7 +286,7 @@ function explode(p, R = 2.3, power = 1, launch = 1, knock = false, snd = 'boom',
     if (d > R + Math.random() * CELL * 1.2) continue;
     touched.add(c.sid);
     const col = c.color;
-    if (cheap ? spawned < 12 : (spawned < 70 || Math.random() < .25)) {
+    if (bcap ? false : cheap ? spawned < 12 : (spawned < 70 || Math.random() < .25)) {
       const sp = (1 - d / (R + CELL)) * 13 + 3;
       _v.normalize();
       const n = Math.random() < .4 ? 2 : 1;
@@ -294,7 +299,7 @@ function explode(p, R = 2.3, power = 1, launch = 1, knock = false, snd = 'boom',
   if (touched.size) { collapse(touched); markHit(touched); }
   cellsDirty(); rphBlast(p, R, power); /* (build 383) PHYSICS: RAPIER -- the blast kicks the live bodies (02c) */
   // dirt kicked from the ground
-  if (p.y < 1) for (let i = 0; i < (cheap ? 3 : 10); i++) spawnDebris(p.x + rand(-.5, .5), .1, p.z + rand(-.5, .5), rand(-5, 5), rand(5, 10), rand(-5, 5), jitter(0x5f4a30, .08), rand(.1, .25), rand(1.5, 3), 12);
+  if (p.y < 1) for (let i = 0; i < (bcap ? 0 : cheap ? 3 : 10); i++) spawnDebris(p.x + rand(-.5, .5), .1, p.z + rand(-.5, .5), rand(-5, 5), rand(5, 10), rand(-5, 5), jitter(0x5f4a30, .08), rand(.1, .25), rand(1.5, 3), 12);
 
   if (!nh) for (const G of golems) if (G.alive) { const d = Math.hypot(G.pos.x - p.x, G.pos.y + (G.cy || .6) - p.y, G.pos.z - p.z); if (d < R + (G.r || .9)) { BLASTHIT.on = true; try { hurtGolem(G, 3, G.pos.clone().sub(p), p.clone()); } finally { BLASTHIT.on = false; } } enemyHitFx(G, 3, G.pos.clone().sub(p).normalize(), G.pos.clone().setY(G.pos.y + (G.cy || .6)).lerp(p, .35), !G.alive, { blast: 1 }); } // (build 180) the mesh flash + a kill's beat
   if (!nh) try { drnBlast(p, R); } catch (e) {} /* (1029) drones in reach (12c) */
