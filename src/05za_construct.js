@@ -1111,7 +1111,7 @@ function conInPose2(base, u) { const I = CONIN, cam = camera; conInHook();
   const a = aA + da * u, r = rA + (rB - rA) * u, y = A.y + (B.y - A.y) * u; cam.position.set(piv.x + Math.sin(a) * r, y, piv.z + Math.cos(a) * r);
   _cinF.set(0, 0, -10).applyQuaternion(I.sv.q).add(B); LA.lerp(_cinF, u); cam.lookAt(LA); cam.fov = 34 + (I.sv.fov - 34) * u; cam.updateProjectionMatrix();
   const vo = 9 + ((I.sv.vo ?? 0) - 9) * u; cam.setViewOffset(innerWidth, innerHeight, 0, vo, innerWidth, innerHeight); cam.updateMatrixWorld(); }
-function conInRestore() { const I = CONIN; if (!I.sv || !I.sv.on) return; I.sv.on = false; const cam = camera; cam.position.copy(I.sv.p); cam.quaternion.copy(I.sv.q); cam.fov = I.sv.fov; if (I.sv.vo == null) cam.clearViewOffset(); else cam.setViewOffset(innerWidth, innerHeight, 0, I.sv.vo, innerWidth, innerHeight); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); }
+function conInRestore() { try { conSwGearShow(); } catch (e) {} const I = CONIN; if (!I.sv || !I.sv.on) return; I.sv.on = false; const cam = camera; cam.position.copy(I.sv.p); cam.quaternion.copy(I.sv.q); cam.fov = I.sv.fov; if (I.sv.vo == null) cam.clearViewOffset(); else cam.setViewOffset(innerWidth, innerHeight, 0, I.sv.vo, innerWidth, innerHeight); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); }
 // (Colin via the orchestrator, after 2003: "walking back onto it is the in-world, live version of the select screen, so there's no going back to the title")
 // PLATFORM SWAP: ON (default) / OFF (live). On the stage deck the SHARED interact prompt (05s ridePromptWant, the right-thumb ring) offers SWAP; held (the
 // interact convention: right thumb down + still, G, pad X), she turns to face the front and the camera glides (CONSW.glide s, round her side) to the TITLE
@@ -1123,11 +1123,14 @@ function conInRestore() { const I = CONIN; if (!I.sv || !I.sv.on) return; I.sv.o
 // customising (a later slice: forearm, hat ...). JAX.construct.swap.
 const CONSW = { on: (() => { try { return localStorage.getItem('jax.platSwap') !== 'OFF'; } catch (e) { return true; } })(), ph: null, k: 0, glide: .9, hold: 0, holdT: .6, armT: 0, keyLock: false, near: false, was: false,
   base: new THREE.Vector3(), fl: 0, flT: 0, scan: -1, scanT: .6, tok: 0, busy: false, want: null, wantI: null, beam: null, U: { uT: { value: 0 }, uA: { value: 0 }, uH: { value: 3.2 } }, ui: null, gp: [], log: [],
-  hook: { onSwap: [] }, parts: { slots: [], open: null }, armed: false, onT: 0, armT3: 3, hud: [], look: .45 };   /* look: the swap framing's look height (the title's 1.32 pitched down: her feet + the rim card in frame) */
+  hook: { onSwap: [] }, parts: { slots: [], open: null }, armed: false, onT: 0, armT3: 3, hud: [], look: .45, walkT: .4, dance: true, hid: [], liftY: 0, lift: null, rv: null,
+  fx: (() => { try { return localStorage.getItem('jax.swapFx') === 'LIFT' ? 'LIFT' : 'TITLE'; } catch (e) { return 'TITLE'; } })() };   /* look: the swap framing's look height (the title's 1.32 pitched down: her feet + the rim card in frame) */
 function conSwWant() { const S = CONSW; if (!S.on || !S.near || S.ph) return null; return { k: 'swap', u: Math.min(1, S.hold / S.holdT), t: 'SWAP' }; }
 setTimeout(() => { try { if (typeof readPad === 'function') { const rp = readPad, own = new Set([0, 1, 2, 3, 4, 5, 6, 7, 10, 11, 12, 13, 14, 15]);   /* (on 2008) the pad's buttons + right stick are the swap screen's while it is up; the left stick still walks her off */
       readPad = function () { const g = rp(); if (!g || !CONSW.ph || CONSW.ph === 'out') return g; return Object.assign({}, g, { rx: 0, ry: 0, lt: 0, rt: 0, hit: i => own.has(i) ? false : g.hit(i), held: i => own.has(i) ? false : g.held(i) }); }; } } catch (e) {}
   try { if (typeof ridePromptWant === 'function') { const prev = ridePromptWant; ridePromptWant = function () { return conSwWant() || prev(); }; } } catch (e) {}   /* the shared prompt: SWAP first on the deck */
+  try { if (typeof idleDanceTick === 'function') { const idt = idleDanceTick; idleDanceTick = function (dt, sp, rc) { const S = CONSW;   /* (Colin on 2009) the TITLE dances on the platform: her own (heroDance), as the select screen plays it */
+      if (S.dance && S.ph && S.ph !== 'out' && !S.walk && rc && model) { try { ensureDanceAct(rc, 'groove', heroDance(rc.def.id)); } catch (e) {} if (act.groove) { IDLED.cur = 'groove'; return 'groove'; } } return idt(dt, sp, rc); }; } } catch (e) {}
   try { if (typeof heroKeep === 'function') { const hk = heroKeep; heroKeep = function () { const k = hk(); if (CONSW.want) k.add(CONSW.want); return k; }; } } catch (e) {} }, 0);   /* a hero mid-load is never freed */
 function conSwBeam() { const S = CONSW; if (S.beam || !CONTS.mov) return S.beam; const r = conPlatW(.5), g = new THREE.CylinderGeometry(r, r * 1.08, 1, 40, 1, true).translate(0, .5, 0);
   const m = new THREE.ShaderMaterial({ uniforms: S.U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false, fog: false,
@@ -1138,19 +1141,42 @@ function conSwBeam() { const S = CONSW; if (S.beam || !CONTS.mov) return S.beam;
         gl_FragColor = vec4(c * fade * e * (.35 + .5 * ln + .9 * sw) * uA, 1.); }` });   /* the platform's BEAM: an open column (never a disc / ball), bright at the deck, scan lines rising */
   const M = S.beam = new THREE.Mesh(g, m); M.renderOrder = 6; M.visible = false; M.frustumCulled = false; CONTS.mov.add(M);
   try { renderer.compile(M, camera, scene); } catch (e) {}   /* its one program compiled with the hub, never on the first press */ return M; }
+/* (Colin on 2009) the two buttons: DONE (no SELECT: whoever stands on the platform IS your hero) + GEAR UP (customise; a COMING SOON panel for now --
+   CONSW.parts.open is the hook for the part-swap slice). Their LABELS live here, one place: a plate image images/ui/menu/plates/<id>.webp (id = the label in
+   lower case, other runs -> _) is used when it exists, else the label as text */
+const CONSWB = { done: 'DONE', gear: 'GEAR UP' };
+function conSwBtnId(l) { return String(l).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, ''); }
+function conSwGear(on) { const S = CONSW; if (!S.ui) return; if (typeof S.parts.open === 'function' && on !== false) { try { S.parts.open(); } catch (e) {} return; }
+  const el = S.ui.soon, v = on === undefined ? !el.classList.contains('on') : on; el.classList.toggle('on', v); clearTimeout(S.soonT); if (v) { S.soonT = setTimeout(() => el.classList.remove('on'), 2600); try { sfxSet('ui', .4, 1.1, 1.2); } catch (e) {} } }
 function conSwUi(on) { const S = CONSW; if (!S.ui) { const st = document.createElement('style'); st.textContent = `body.conswap #select { display: block !important; z-index: 30; }
-      body.conswap #select > *:not(.row):not(#skbar):not(#conswback) { display: none !important; }
+      body.conswap #select > *:not(.row):not(#skbar):not(.conswbtn):not(#conswsoon) { display: none !important; }
       body.conswap #select .row { position: fixed !important; display: flex !important; left: 0 !important; right: 0 !important; top: auto !important; bottom: calc(env(safe-area-inset-bottom) + 13%) !important; width: auto !important; transform: none !important; justify-content: center; align-items: center; gap: 10px; }
       body.conswap #select .row > * { position: relative !important; left: auto !important; top: auto !important; right: auto !important; bottom: auto !important; transform: none !important; }
       body.conswap #selcard { visibility: visible !important; width: min(56vw, 240px) !important; height: auto !important; } body.conswap.namecard #selname { display: none !important; } body.conswap #selprev, body.conswap #selnext { flex: 0 0 auto; }   /* the 2-D name card (the title shows a 3-D one on its plinth) */
-      body.conswap.conswcv #selcard { display: none !important; } body.conswap.conswcv #select .row { top: calc(var(--cswy, 80vh) - 26px) !important; bottom: auto !important; gap: var(--cswg, 240px) !important; transform: translateX(var(--cswx, 0px)) !important; } body.conswap.conswcv.conswsk #skbar { top: calc(var(--cswy, 80vh) + 40px) !important; bottom: auto !important; margin-left: var(--cswx, 0px); }   /* (SWAP CARD CURVED) the card is in the world: the arrows flank it */
-      body.conswap #skbar { display: none !important; } body.conswap.conswsk #skbar { display: flex !important; position: fixed !important; left: 50% !important; top: auto !important; bottom: calc(env(safe-area-inset-bottom) + 13% + 112px) !important; transform: translateX(-50%); }
-      #conswback { display: none; position: fixed; left: calc(env(safe-area-inset-left) + 14px); top: calc(env(safe-area-inset-top) + 14px); pointer-events: auto; touch-action: none; padding: 8px 14px; border: 1.5px solid #36f4ff; background: rgba(4,18,30,.6); color: #bff; font: 800 13px/1 system-ui, sans-serif; letter-spacing: .12em; }
-      body.conswap #conswback { display: block !important; }`; document.head.appendChild(st);
-    const b = document.createElement('button'); b.id = 'conswback'; b.innerHTML = '&#9664; BACK'; const sel = document.getElementById('select'); if (sel) sel.appendChild(b); S.ui = { st, b };
-    addEventListener('pointerdown', e => { if (!CONSW.ph || CONSW.ph === 'out') return; const t = e.target && e.target.closest ? e.target.closest('#selprev, #selnext, #skbar button, #conswback') : null; if (!t) return;   /* the select UI's own buttons, read here first while it is live in the hub */
-      e.preventDefault(); e.stopImmediatePropagation(); if (t.id === 'conswback') conSwExit('back'); else if (t.id === 'selprev') conSwStep(-1); else if (t.id === 'selnext') conSwStep(1); else conSwSkin(+t.dataset.d || 1); }, true); }
-  conSwHud(!!on); document.body.classList.toggle('conswap', !!on); if (on) conSwSkinBar(); else document.body.classList.remove('conswsk'); }
+      body.conswap.conswcv #selcard { display: none !important; } body.conswap.conswcv #select .row { top: calc(var(--cswy, 80vh) - 26px) !important; bottom: auto !important; gap: var(--cswg, 240px) !important; transform: translateX(var(--cswx, 0px)) !important; }   /* (SWAP CARD CURVED) the card is in the world: the arrows flank it */
+      body.conswap #skbar { display: none !important; }
+      /* (Colin on 2009: "it sits over the character") the SKIN selector: a VERTICAL strip down the right edge, clear of her */
+      body.conswap.conswsk #skbar { display: flex !important; flex-direction: column; position: fixed !important; left: auto !important; right: calc(env(safe-area-inset-right) + 10px) !important; top: 30% !important; bottom: auto !important; transform: none !important; margin: 0 !important;
+        width: calc(46px * var(--k)) !important; height: calc(250px * var(--k)) !important; clip-path: polygon(0 12px, 50% 0, 100% 12px, 100% calc(100% - 12px), 50% 100%, 0 calc(100% - 12px)) !important; background: linear-gradient(180deg, #36f4ff, #b46cff 50%, #ff3ad2) !important; }
+      body.conswap.conswsk #skbar::before { clip-path: polygon(0 11px, 50% 0, 100% 11px, 100% calc(100% - 11px), 50% 100%, 0 calc(100% - 11px)) !important; }
+      body.conswap.conswsk #skbar .skc { flex: 0 0 calc(40px * var(--k)) !important; border: 0 !important; } body.conswap.conswsk #skbar .skc:first-child { border-bottom: 1px solid rgba(54,244,255,.35) !important; } body.conswap.conswsk #skbar .skc:last-child { border-top: 1px solid rgba(255,58,210,.35) !important; }
+      body.conswap.conswsk #skbar .skc svg { transform: rotate(90deg); }
+      body.conswap.conswsk #skbar .skm { flex-direction: row !important; gap: calc(4px * var(--k)) !important; }
+      body.conswap.conswsk #skbar .skt { writing-mode: vertical-rl; max-height: 100%; } body.conswap.conswsk #skbar .skp { flex-direction: column !important; } body.conswap.conswsk #skbar .skp i { width: 2px !important; height: calc(9px * var(--k)) !important; }
+      /* DONE (leaves the platform with the hero she is) + GEAR UP (customise: coming soon) -- the menu's own plate style (images/ui/menu/plates/<id>.webp) */
+      .conswbtn { display: none; position: fixed; top: calc(env(safe-area-inset-top) + 10px); pointer-events: auto; touch-action: none; padding: 0; border: 0; background: none; width: min(40vw, 170px); }
+      .conswbtn img { display: block; width: 100%; height: auto; } .conswbtn span { display: block; padding: 9px 12px; border: 1.5px solid #36f4ff; background: rgba(4,18,30,.7); color: #bff; font: 800 14px/1 system-ui, sans-serif; letter-spacing: .12em; text-align: center; }
+      .conswbtn:active { transform: scale(.95); } #conswdone { left: calc(env(safe-area-inset-left) + 8px); } #conswgear { right: calc(env(safe-area-inset-right) + 8px); }
+      body.conswap .conswbtn { display: block !important; }
+      #conswsoon { display: none; position: fixed; left: 50%; top: 22%; transform: translateX(-50%); padding: 14px 22px; pointer-events: auto; border: 1.5px solid #ff3ad2; background: rgba(20,4,30,.88); color: #ffe6fa; font: 800 15px/1.3 system-ui, sans-serif; letter-spacing: .14em; text-align: center; box-shadow: 0 0 18px rgba(255,58,210,.45); }
+      #conswsoon small { display: block; font-size: 10px; letter-spacing: .2em; color: #9ff3ff; margin-top: 6px; } body.conswap #conswsoon.on { display: block !important; }`; document.head.appendChild(st);
+    const sel = document.getElementById('select'), mk = (id, label) => { const b = document.createElement('button'); b.id = id; b.className = 'conswbtn'; b.setAttribute('aria-label', label); const im = new Image(); im.alt = label; im.draggable = false;
+      im.onerror = () => { b.innerHTML = '<span>' + label + '</span>'; }; im.src = './images/ui/menu/plates/' + conSwBtnId(label) + '.webp?v=' + BUILD; b.appendChild(im); if (sel) sel.appendChild(b); return b; };   /* a renamed label with no plate yet shows as text */
+    const soon = document.createElement('div'); soon.id = 'conswsoon'; soon.innerHTML = CONSWB.gear + '<small>COMING SOON</small>'; if (sel) sel.appendChild(soon);
+    S.ui = { st, done: mk('conswdone', CONSWB.done), gear: mk('conswgear', CONSWB.gear), soon };
+    addEventListener('pointerdown', e => { if (!CONSW.ph || CONSW.ph === 'out') return; const t = e.target && e.target.closest ? e.target.closest('#selprev, #selnext, #skbar button, #conswdone, #conswgear, #conswsoon') : null; if (!t) return;   /* the select UI's own buttons, read here first while it is live in the hub */
+      e.preventDefault(); e.stopImmediatePropagation(); if (t.id === 'conswdone') conSwExit('done'); else if (t.id === 'conswgear') conSwGear(); else if (t.id === 'conswsoon') conSwGear(false); else if (t.id === 'selprev') conSwStep(-1); else if (t.id === 'selnext') conSwStep(1); else conSwSkin(+t.dataset.d || 1); }, true); }
+  conSwHud(!!on); document.body.classList.toggle('conswap', !!on); if (!on && S.ui) S.ui.soon.classList.remove('on'); if (on) conSwSkinBar(); else document.body.classList.remove('conswsk'); }
 /* (on 2008) the game HUD FADES while the swap UI is up: every top-level HUD element (not the game canvas, the select UI, a loader, a full-screen look overlay)
    marked data-cswh, faded .3 s; the touch pads keep their input (the stick walks her off) */
 function conSwHud(on) { const S = CONSW; if (!S.hudSt) { S.hudSt = document.createElement('style'); S.hudSt.textContent = `body.conswhT [data-cswh] { transition: opacity .3s ease !important; } body.conswap [data-cswh] { opacity: 0 !important; pointer-events: none !important; } body.conswap #pads[data-cswh], body.conswap #pads[data-cswh] * { pointer-events: auto !important; }`; document.head.appendChild(S.hudSt); }
@@ -1163,10 +1189,10 @@ function conSwSkinBar() { const el = document.getElementById('skbar'); if (!el |
   const ci = CONSW.wantI != null ? CONSW.wantI : hvarIdx(L), lk = L.filter(e => !skinOwned(e.e)).length, t = el.querySelector('.skt'), p = el.querySelector('.skp');
   if (t) t.innerHTML = '<small>SKIN ' + (ci + 1) + '/' + L.length + (lk ? ' \u{1F512}' + lk : '') + '</small>' + L[ci].name + (CONSW.busy ? '…' : '');
   if (p) p.innerHTML = L.map((e, i) => '<i class="' + (i === ci ? 'c' : !skinOwned(e.e) ? 'l' : '') + '"></i>').join(''); }
-function conSwEnter() { const S = CONSW, P = player; if (S.ph) return; S.ph = 'in'; S.hold = 0; S.base.set(P.pos.x, CONTS.liftY + (CONRISE.dy || 0), P.pos.z); conSwBeam();
+function conSwEnter() { const S = CONSW, P = player; if (S.ph) return; S.ph = 'in'; S.hold = 0; S.base.set(CON.sc.x, CONTS.liftY + (CONRISE.dy || 0), CON.sc.z); S.walk = { x0: P.pos.x, z0: P.pos.z, t: 0 }; conSwBeam(); conSwRvWarm();   /* (Colin on 2009: centre her) the framing is the platform's CENTRE; she walks onto its mark (CONSW.walkT s) */
   const lead = (typeof HVAR !== 'undefined' && HVAR.lead[charId]) || charId, i = CHARS.findIndex(c => c.id === lead); if (i >= 0) selIdx = i;
   try { selName.textContent = (CHARS[selIdx] || {}).name || selName.textContent; } catch (e) {} conSwUi(true); try { sfxSet('ui', .5, 1.1, 1.2); SFX.mech.liftDown(S.glide, .45); } catch (e) {} S.log.push({ ev: 'in', t: +clock.toFixed(2), hero: charId }); }
-function conSwExit(why) { const S = CONSW; if (!S.ph || S.ph === 'out') return; S.ph = 'out'; S.armed = false; S.onT = 0; S.tok++; S.busy = false; S.want = null; S.wantI = null; S.flT = 0; conSwUi(false); S.armT = performance.now(); try { sfxSet('ui', .3, .9, 1); SFX.mech.liftUp(S.glide, .45); } catch (e) {} S.log.push({ ev: 'out', why, t: +clock.toFixed(2), hero: charId }); }
+function conSwExit(why) { const S = CONSW; if (!S.ph || S.ph === 'out') return; S.ph = 'out'; S.armed = false; S.onT = 0; S.tok++; S.walk = null; if (S.lift) { if (S.lift.ph === 'down') { S.lift = null; } else S.lift.t = Math.max(S.lift.t, .6); } if (S.rv) S.rv.t = Math.max(S.rv.t, S.rv.flash + S.rv.scan); S.busy = false; S.want = null; S.wantI = null; S.flT = 0; conSwUi(false); S.armT = performance.now(); try { sfxSet('ui', .3, .9, 1); SFX.mech.liftUp(S.glide, .45); } catch (e) {} S.log.push({ ev: 'out', why, t: +clock.toFixed(2), hero: charId }); }
 function conSwStep(d) { const S = CONSW; if (!S.ph || S.ph === 'out' || !CHARS.length) return; const N = CHARS.length; selIdx = (selIdx + d + N) % N; const def = hvarCur(CHARS[selIdx]); S.wantI = null;
   selName.textContent = CHARS[selIdx].name + (RECS[def.id] ? '' : '…'); conSwSkinBar(); try { sfxSet('ui', .3, 1.2, 1.3); } catch (e) {} conSwLoad(def, null); }
 function conSwSkin(d) { const S = CONSW; if (!S.ph || S.ph === 'out') return; const lead = CHARS[selIdx] && CHARS[selIdx].id, L = lead ? hvarList(lead) : []; if (L.length < 2) return;
@@ -1176,11 +1202,51 @@ function conSwSkin(d) { const S = CONSW; if (!S.ph || S.ph === 'out') return; co
   conSwLoad(CHARS_ALL.find(c => c.id === e.id), e.i); conSwSkinBar(); }
 function conSwLoad(def, skinI) { const S = CONSW; if (!def) return; const tok = ++S.tok, t0 = performance.now(); S.busy = true; S.want = def.id; S.flT = 1; try { SFX.mech.whine(.32); } catch (e) {}   /* (2015) the lift motor under the beam flare */   /* the beam flares for the whole load */
   loadChar(def).then(r => { heroWarm(r); return r.warmP || r; }).then(r => { if (tok !== S.tok || !S.ph || S.ph === 'out') return;
-    if (skinI != null && r.def.skins && r.def.skins.length > 1) skinApply(r, skinI); if (def.id !== charId) conSwPut(def.id); else conSwScan();
+    if (skinI != null && r.def.skins && r.def.skins.length > 1) skinApply(r, skinI); if (def.id !== charId) { if (S.fx === 'LIFT') conSwLiftGo(def.id); else conSwPut(def.id); } else conSwScan();
     S.log.push({ ev: 'swap', id: def.id, ms: Math.round(performance.now() - t0) }); if (S.log.length > 60) S.log.splice(0, 10); })
     .catch(e => console.warn('platform swap load', def.id, e && e.message)).finally(() => { if (tok === S.tok) { S.busy = false; S.want = null; S.wantI = null; S.flT = 0; try { conSwSkinBar(); } catch (e) {} } }); }
-function conSwPut(id) { useChar(id); if (model) { model.position.set(0, 0, 0); model.scale.setScalar(1); model.visible = true; } conSwScan(); for (const f of CONSW.hook.onSwap) try { f(id); } catch (e) {} }
-function conSwScan() { const S = CONSW; S.scan = 0; try { renderer.localClippingEnabled = true; TW.clip.constant = player.pos.y - .05; } catch (e) { S.scan = -1; } }   /* hidden from the first frame, built up from her feet */
+function conSwPut(id) { useChar(id); if (model) { model.position.set(0, 0, 0); model.scale.setScalar(1); model.visible = true; } if (CONSW.fx === 'LIFT' && CONSW.lift) CONSW.lift.ph = 'up'; else conSwScan(); for (const f of CONSW.hook.onSwap) try { f(id); } catch (e) {} }
+function conSwScan() { const S = CONSW; S.scan = -1; S.rv = { t: 0, flash: .12, scan: .73, end: .15, h: 1.75, clang: 0 }; try { renderer.localClippingEnabled = true; TW.clip.constant = player.pos.y - .05; } catch (e) { S.rv = null; }   /* hidden from the first frame */
+  try { const rec = RECS[charId]; if (rec && model) { if (!rec.twHub) { let h = null; model.traverse(o => { if (!h && o.isBone && /Head$/.test(o.name)) h = o; }); model.updateMatrixWorld(true); rec.twHub = h ? h.getWorldPosition(new THREE.Vector3()).y - player.pos.y + .22 : 1.75; } S.rv.h = rec.twHub; } } catch (e) {}
+  try { sfxSet('plasma', .22, 1.55, 1.7); } catch (e) {} }
+/* (Colin on 2009: "it doesn't play our cool effect") SWAP FX: TITLE (default): the title select's own hero REVEAL (08 twRevealFx: the scan ring + its core
+   line, four laser threads from an emitter ring over her head down to the scan plane, sparks off the edge, a light column at the start, a ring burst at her
+   head + a clang), built once and moved into the hub, driven here round her on the platform with the same timing (.12 flash, .73 scan, .15 end) and the same
+   clip plane (TW.clip) building her up from her feet */
+function conSwRvTick(dt) { const S = CONSW, R = S.rv; let F = null; try { F = typeof twRevealFx === 'function' ? twRevealFx() : null; } catch (e) {} if (!R) { if (F && F.g.userData.hub) F.g.visible = false; return; } if (!F) { S.rv = null; return; }
+  if (!F.g.userData.hub && CONTS.mov) { F.g.userData.hub = 1; CONTS.mov.add(F.g); }
+  R.t += dt; const P = player, u = R.t, T = R.flash + R.scan + R.end, sm = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }, base = _cswRv.set(P.pos.x, P.pos.y, P.pos.z);
+  const y = u < R.flash ? -.05 : -.05 + (R.h + .1) * sm((u - R.flash) / R.scan); try { TW.clip.constant = base.y + y; } catch (e) {}
+  F.g.visible = true; F.g.position.copy(base); const scanOn = u >= R.flash && u < R.flash + R.scan, t = performance.now() / 1000, top = 2.0;
+  F.band.position.y = F.core.position.y = y; F.band.visible = F.core.visible = scanOn; F.core.scale.setScalar(.97 + .05 * Math.sin(u * 50));
+  F.beams.forEach((b, i) => { b.visible = F.nodes[i].visible = scanOn; const a = t * 9 * (i % 2 ? -1 : 1) + i * 1.571, aa = a + 1.6 * (i % 2 ? -1 : 1), from = _cswA.set(Math.sin(a) * .5, top, Math.cos(a) * .5), to = _cswB.set(Math.sin(aa) * .42, y, Math.cos(aa) * .42);
+    F.nodes[i].position.copy(from); b.position.copy(from); b.scale.set(1, from.distanceTo(to), 1); b.quaternion.setFromUnitVectors(_cswD.set(0, -1, 0), to.sub(from).normalize()); });
+  { const Pp = F.sp, V = F.sv, L = F.sl; for (let k = 0; k < F.NS; k++) { if (L[k] <= 0 && scanOn && Math.random() < .35) { const a = Math.random() * 6.283; Pp[k * 3] = Math.sin(a) * .43; Pp[k * 3 + 1] = y; Pp[k * 3 + 2] = Math.cos(a) * .43; V[k * 3] = Math.sin(a) * (.4 + Math.random() * .8); V[k * 3 + 1] = .3 + Math.random() * 1.1; V[k * 3 + 2] = Math.cos(a) * (.4 + Math.random() * .8); L[k] = .25 + Math.random() * .35; }
+      if (L[k] > 0) { L[k] -= dt; V[k * 3 + 1] -= 4 * dt; Pp[k * 3] += V[k * 3] * dt; Pp[k * 3 + 1] += V[k * 3 + 1] * dt; Pp[k * 3 + 2] += V[k * 3 + 2] * dt; } else Pp[k * 3 + 1] = -99; }
+    F.sparks.geometry.attributes.position.needsUpdate = true; F.sparks.visible = u < R.flash + R.scan + .4; }
+  const c0 = u < R.flash ? 1 - u / R.flash : 0; F.col.visible = c0 > 0; F.col.material.opacity = c0 * .7; F.col.scale.set(1 + (1 - c0) * 3, 1, 1 + (1 - c0) * 3);
+  const e0 = u > R.flash + R.scan ? (u - R.flash - R.scan) / R.end : -1; F.burst.visible = e0 >= 0 && e0 < 1; F.burst.position.y = R.h - .05; F.burst.scale.setScalar(1 + e0 * 2.5); F.burst.material.opacity = 1 - Math.max(0, e0);
+  if (!R.clang && u >= R.flash + R.scan) { R.clang = 1; try { tsfx('seal'); } catch (e) {} }
+  if (u >= T) { S.rv = null; try { TW.clip.constant = 1e5; } catch (e) {} F.g.visible = false; } }
+function conSwRvWarm() { if (CONSW.fx !== 'TITLE' || CONSW.rvWarm) return; CONSW.rvWarm = 1; try { const F = twRevealFx(); if (!F.g.userData.hub && CONTS.mov) { F.g.userData.hub = 1; CONTS.mov.add(F.g); } F.g.position.copy(player.pos); const vis = []; F.g.traverse(o => { vis.push([o, o.visible]); o.visible = true; }); renderer.compile(F.g, camera, scene); for (const [o, v] of vis) o.visible = v; F.g.visible = false; } catch (e) { console.warn('swap reveal warm', e); } }   /* its programs compiled at the swap's open, never on the first pick */
+const _cswRv = new THREE.Vector3(), _cswA = new THREE.Vector3(), _cswB = new THREE.Vector3(), _cswD = new THREE.Vector3();
+/* SWAP FX: LIFT (Colin's idea, a prototype): the deck's centre opens (the hex laser grid retracts, CONDG uOpen), the old hero SINKS through the hole as if on a
+   lift (.45 s), the swap happens below the deck, the new hero RISES up on it (.6 s, a small settle), the grid closes. Her height offset is applied at RENDER
+   (10_update sets model.position every frame) and undone after it */
+function conSwLiftGo(id) { const S = CONSW; S.lift = { ph: 'down', t: 0, id, y: 0 }; try { sfxSet('whoosh', .12, .5, .6); } catch (e) {} }
+function conSwLiftTick(dt) { const S = CONSW, L = S.lift, G = CONDG.U && CONDG.U.uOpen; if (!L) { S.liftY = 0; if (G && G.value > 0) G.value = Math.max(0, G.value - dt * 3); return; } const D = 2.4;
+  if (G) G.value = Math.min(1, G.value + dt * 5);
+  if (L.ph === 'down') { L.t = Math.min(1, L.t + dt / .45); S.liftY = -D * L.t * L.t; if (L.t >= 1) { L.t = 0; conSwPut(L.id); L.ph = 'up'; S.liftY = -D; try { sfxSet('imp_metal', .1, .7, .8); } catch (e) {} } }
+  else if (L.ph === 'up') { L.t = Math.min(1, L.t + dt / .6); const k = L.t - 1, e = 1 + 2.2 * k * k * k + 1.2 * k * k; S.liftY = -D * (1 - e); if (L.t >= 1) { S.liftY = 0; S.lift = null; try { sfxSet('imp_metal', .12, .9, 1); } catch (e) {} } } }
+/* her GEAR off while the swap screen is up (the title shows heroes bare): the jetpack (mounted in her Spine2, never clipped by the reveal: it hung in the air while
+   she scanned in), the held / holstered weapon + the blade (everything mounted on her weapon-root bones + her holster); hidden at RENDER and put back after, so their own show / hide logic is untouched */
+function conSwGearList() { const S = CONSW, now = performance.now(); if (S.gearL && S.gearFor === model && now - S.gearT < 500) return S.gearL; const L = [], rec = RECS[charId]; S.gearFor = model; S.gearT = now;
+  try { if (typeof JETPK !== 'undefined' && JETPK.root) L.push(JETPK.root); } catch (e) {} try { L.push(pick, swordPivot); } catch (e) {}
+  if (model) model.traverse(o => { if (o.isBone && (/weapon_root/.test(o.name) || (rec && o === rec.holster))) for (const c of o.children) if (!c.isBone && !c.isSkinnedMesh) L.push(c); });   /* whatever is mounted in her hands + on her holster */
+  return S.gearL = L; }
+function conSwGearHide() { const S = CONSW; if (S.hidOn) return; S.hidOn = true; const L = conSwGearList();
+  for (const o of L) if (o && o.visible) { o.visible = false; S.hid.push(o); } S.hidN = S.hid.length; if (S.liftY && model) { S.liftP = model.position.y; model.position.y += S.liftY; model.updateMatrixWorld(true); } }
+function conSwGearShow() { const S = CONSW; if (!S.hidOn) return; S.hidOn = false; for (const o of S.hid) o.visible = true; S.hid.length = 0; if (S.liftP != null && model) { model.position.y = S.liftP; S.liftP = null; model.updateMatrixWorld(true); } }
 function conSwTick(dt) { const S = CONSW, P = player; if (!P || !CONTS.root) return; const c = CON.sc, R = pads.R, keyH = !!(keys.KeyG || (typeof LOAD !== 'undefined' && LOAD.padHold)); if (S.keyLock && !keyH) S.keyLock = false;
   if (!S.on || CON.st !== 'hall' || selecting) { if (S.ph) { S.ph = null; S.k = 0; conSwUi(false); } S.near = false; S.hold = 0; if (S.beam) S.beam.visible = false; return; }
   const dy = CONRISE.dy || 0, onDeck = Math.hypot(P.pos.x - c.x, P.pos.z - c.z) < conPlatW(1.72) && Math.abs(P.pos.y - (CONTS.liftY + dy)) < .4;
@@ -1190,13 +1256,16 @@ function conSwTick(dt) { const S = CONSW, P = player; if (!P || !CONTS.root) ret
   if (S.near) { const held = (R.id !== null && !R.pend && R.trav < .35 && R.t0 > S.armT) || (keyH && !S.keyLock); if (held) { S.hold += dt; if (S.hold >= S.holdT) { S.keyLock = keyH; conSwEnter(); } } else S.hold = Math.max(0, S.hold - dt * 4); }
   else if (!S.ph) S.hold = 0;
   if (S.ph === 'in' || S.ph === 'sel') { if (S.ph === 'in') { S.k = Math.min(1, S.k + dt / S.glide); if (S.k >= 1) S.ph = 'sel'; }
-    P.pos.x = S.base.x; P.pos.z = S.base.z; P.vel.x = P.vel.z = 0; let da = Math.PI - P.yaw; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2; P.yaw += da * Math.min(1, dt * 7); camYaw = P.yaw;   /* she turns to face the front */
+    let face = Math.PI; if (S.walk) { const W = S.walk; W.t = Math.min(1, W.t + dt / S.walkT); const e = W.t * W.t * (3 - 2 * W.t), dx = S.base.x - W.x0, dz = S.base.z - W.z0; P.pos.x = W.x0 + dx * e; P.pos.z = W.z0 + dz * e;
+      if (W.t < .8 && Math.hypot(dx, dz) > .15) face = Math.atan2(dx, dz); if (W.t >= 1) S.walk = null; } else { P.pos.x = S.base.x; P.pos.z = S.base.z; }
+    P.vel.x = P.vel.z = 0; let da = face - P.yaw; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2; P.yaw += da * Math.min(1, dt * 7); camYaw = P.yaw;   /* she turns to face the front */
     if (input.move.lengthSq() > .25) conSwExit('walk');   /* walking off */
     try { const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(g => g && g.connected) : null; if (gp) { const b = i => !!(gp.buttons[i] && gp.buttons[i].pressed), e = i => b(i) && !S.gp[i];
         if (e(4) || e(14)) conSwStep(-1); if (e(5) || e(15)) conSwStep(1); if (e(12)) conSwSkin(-1); if (e(13)) conSwSkin(1); if (e(1)) conSwExit('pad B'); for (let i = 0; i < 16; i++) S.gp[i] = b(i); } } catch (e) {} }
   else if (S.ph === 'out') { S.k = Math.max(0, S.k - dt / S.glide); if (S.k <= 0) S.ph = null; }
   S.fl += ((S.flT > 0 || S.scan >= 0 ? 1 : 0) - S.fl) * Math.min(1, dt * (S.flT > 0 ? 9 : 2.5));
   if (S.scan >= 0) { S.scan += dt / S.scanT; const u = Math.min(1, S.scan), sm = u * u * (3 - 2 * u); try { TW.clip.constant = P.pos.y - .05 + 2.6 * sm; if (S.scan >= 1) { TW.clip.constant = 1e5; S.scan = -1; } } catch (e) { S.scan = -1; } }
+  try { conSwRvTick(dt); } catch (e) { if (!CONSW.rvErr) { CONSW.rvErr = String(e && e.message || e); console.warn('swap reveal', e); } } try { conSwLiftTick(dt); } catch (e) {}
   try { conSwCardTick(dt); } catch (e) { if (!CONSWC.err) { CONSWC.err = String(e && e.message || e); console.warn('swap card', e); } }
   const B = S.beam, a = S.ph ? (.22 * Math.min(1, S.k * 1.5) + .95 * S.fl) : .85 * S.fl; if (B) { B.visible = a > .004; if (B.visible) { S.U.uT.value += dt; S.U.uA.value = a; B.position.set(S.base.x, CONTS.liftY + .02 + dy, S.base.z); } } }
 // (Colin via the orchestrator, on 2009: "the stage is round; put the name card IN the world on the stage's front edge") SWAP CARD: CURVED (default) / FLAT
@@ -1238,7 +1307,7 @@ function conSwCardTick(dt) { const C = CONSWC, S = CONSW, want = C.mode === 'CUR
 function conSwCardRow() { const C = CONSWC, row = document.getElementById('select'); if (!row) return;   /* the vars on #select: the row + the skin bar read them */ if (!document.body.classList.contains('conswcv') || !C.m) { if (C.px) { row.style.removeProperty('--cswy'); row.style.removeProperty('--cswg'); row.style.removeProperty('--cswx'); C.px = null; } return; }
   const c = CON.sc, y = CONTS.liftY + conSwCardRise() + (C.y0 + C.y1) / 2, z = c.z - (C.rT + C.rB) / 2, v = new THREE.Vector3(c.x, y, z).project(camera), w = new THREE.Vector3(c.x + C.W / 2, y, z).project(camera);
   if (v.z > 1) return; const sy = (-v.y * .5 + .5) * innerHeight, hw = Math.abs(w.x - v.x) * .5 * innerWidth; row.style.setProperty('--cswy', sy.toFixed(0) + 'px'); row.style.setProperty('--cswx', ((v.x * .5) * innerWidth).toFixed(0) + 'px'); row.style.setProperty('--cswg', Math.max(60, hw * 2 + 16).toFixed(0) + 'px'); C.px = [Math.round(sy), Math.round(hw)]; }
-function conSwCam() { const S = CONSW; if (!S.ph || S.k <= 0) return false; const x = S.k, e = x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; CONIN.lookY = S.look; conInPose(S.base, 1 - e); CONIN.lookY = null; try { conSwCardRow(); } catch (er) {} S.cam = [camera.position.x, camera.position.y, camera.position.z, camera.fov].map(v => +v.toFixed(2)); return true; }
+function conSwCam() { const S = CONSW; if (!S.ph || S.k <= 0) return false; const x = S.k, e = x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; conSwGearHide(); CONIN.lookY = S.look; conInPose(S.base, 1 - e); CONIN.lookY = null; try { conSwCardRow(); } catch (er) {} S.cam = [camera.position.x, camera.position.y, camera.position.z, camera.fov].map(v => +v.toFixed(2)); return true; }
 // (Colin via the orchestrator, after 1875: "the follow camera sits INSIDE the set when she stands right in front of it -- she walks off from there, it's the
 // first thing he sees") SET CAMERA: CLEAR (default) / OFF (live). The game's smart camera only knows the voxel cells, never the set's meshes. Once a frame, at
 // render (as the STAGE entry camera does), the line from her head to the camera is cast against the set's SOLID meshes (the chamber minus its cables /
@@ -3053,6 +3122,8 @@ setTimeout(() => { if (!CON.on || typeof perfRow !== 'function') return; const s
   btn(() => 'STAGE RISE: ' + (CONRISE.on ? 'ON (near the stage its platforms light up + rise in a ripple, lower as she leaves)' : 'OFF') + ' -- reloads', () => { sv('jax.stageRise2', CONRISE.on ? 'OFF' : 'ON'); try { navGo(location.href); } catch (e) { location.reload(); } });
   btn(() => 'PLATFORM SWAP (the stage deck = a live select screen): ' + (CONSW.on ? 'ON' : 'OFF'), () => { CONSW.on = !CONSW.on; sv('jax.platSwap', CONSW.on ? 'ON' : 'OFF'); if (!CONSW.on) try { conSwExit('switch'); } catch (e) {} });
   btn(() => 'STAGE Z-FIX (the floor plates round the stage + the deck core lifted apart): ' + (CONZF.on ? 'ON' : 'OFF') + ' (reloads; ' + CONZF.moved + ' pieces moved)', () => { CONZF.on = !CONZF.on; sv('jax.stageZfix', CONZF.on ? 'ON' : 'OFF'); });
+  btn(() => 'SWAP FX: ' + (CONSW.fx === 'LIFT' ? 'LIFT (the old hero sinks through the deck, the new one rises)' : 'TITLE (the title select\'s hero reveal)'), () => { CONSW.fx = CONSW.fx === 'LIFT' ? 'TITLE' : 'LIFT'; sv('jax.swapFx', CONSW.fx); });
+  btn(() => 'SWAP DANCE (the title dances on the platform): ' + (CONSW.dance ? 'ON' : 'OFF'), () => { CONSW.dance = !CONSW.dance; });
   btn(() => 'SWAP CARD: ' + (CONSWC.mode === 'CURVED' ? 'CURVED (the name card bent onto the stage rim)' : 'FLAT (the DOM card)'), () => { CONSWC.mode = CONSWC.mode === 'CURVED' ? 'FLAT' : 'CURVED'; sv('jax.swapCard', CONSWC.mode); });
   btn(() => 'DROP POINT (Hazard City via the hub): ' + (CONDROP.mode === 'RANDOM' ? 'RANDOM' : CONDROP.mode === 'DIRECT' ? 'SAME AS DIRECT (the plaza)' : CONDROP.mode + ' ' + CONDROP.pts[+CONDROP.mode - 1][0]), () => { const L = ['RANDOM', 'DIRECT', ...CONDROP.pts.map((p, i) => String(i + 1))]; CONDROP.mode = L[(L.indexOf(CONDROP.mode) + 1) % L.length]; sv('jax.dropPoint', CONDROP.mode); });
   btn(() => 'PORTAL: ' + (CONPORT.floor ? 'FLOOR (the centre iris: drop in + fall through; the gate ring = the 3-D preview)' : 'GATE (walk through the ring)') + ' -- reloads', () => { sv('jax.portalMode', CONPORT.floor ? 'GATE' : 'FLOOR'); location.reload(); });
