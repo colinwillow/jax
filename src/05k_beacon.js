@@ -139,7 +139,8 @@ function gunBeaconChunk(ch) { if (!GB.on || (typeof CZ !== 'undefined' && CZ.on)
       if (clearAt(x, y, z)) gbAdd(ch, x, y, z, 'hive', R, GB.wHive); } } }
 function gbUnload(ch) { const L = GB.byChunk.get(ch); if (!L) return; GB.byChunk.delete(ch);
   for (const B of L) { const i = GB.list.indexOf(B); if (i >= 0) GB.list.splice(i, 1); const j = STATIC.indexOf(B.col); if (j >= 0) STATIC.splice(j, 1);
-    if (B.D) { const d = drops.indexOf(B.D); if (d >= 0) { drops.splice(d, 1); scene.remove(B.D.m); } } } }
+    if (B.D) { const d = drops.indexOf(B.D); if (d >= 0) { drops.splice(d, 1); scene.remove(B.D.m); } }
+    if (B.crate) { try { lcrRemove(B.crate); } catch (e) {} B.crate = null; } } }   /* (2003) its LOOT CRATE (05s) went with it -- it stayed: +170 crate scenes after 75 s of skating */
 let gbClock = 0;
 function gbTick(dt) { GB.beamM.uniforms.uT.value = clock; const P = player.pos, I = GB.mesh; let n = 0; gbClock -= dt; const upd = gbClock <= 0; if (upd) gbClock = .25;
   for (const B of GB.list) { const far = Math.hypot(B.p.x - P.x, B.p.z - P.z) > GB.sleep;
