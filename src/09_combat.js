@@ -1812,8 +1812,18 @@ function dualReady(dt) { const P = player; P.dualR = damp(P.dualR || 0, DREADY.o
     const e = Fo.getWorldPosition(new THREE.Vector3()), h = H.getWorldPosition(new THREE.Vector3()), s0 = A.getWorldPosition(new THREE.Vector3()), fa = h.clone().sub(e).normalize(), ua = e.clone().sub(s0).normalize();
     st[side] = { fore: +(Math.acos(clamp(fa.dot(up), -1, 1)) * 57.3).toFixed(1), elbow: +(180 - Math.acos(clamp(ua.dot(fa), -1, 1)) * 57.3).toFixed(1), w: +w.toFixed(2) }; }
   st.k = +kk.toFixed(2); st.r = +P.dualR.toFixed(2); DREADY.stat = st; }
+/* (Colin, via the orchestrator: aim with the Arm + ForeArm (+ Hand) only, never the clavicle) AIM SHOULDER: ARM ONLY (default) -- while the code arm aims (k), the
+   RIGHT clavicle (mixamorigRightShoulder) is held at its un-aimed pose (remembered each frame the arm is down: the clip's own clavicle then), so the aim clip's shrug
+   (cyanb pistol: +8.6 deg, the shoulder joint up ~2 cm) never lifts it; the arm IK runs after from that shoulder, so the barrel still lands on the aim. OLD = the clip's clavicle */
+const SHAIM = { mode: (() => { try { return localStorage.getItem('jax.aimsh') === 'OLD' ? 'OLD' : 'ARM'; } catch (e) { return 'ARM'; } })(), d: 0 };
+function shAimHold(k) { if (SHAIM.mode !== 'ARM' || !shoulderR) return; const rc = RECS[charId]; if (!rc) return;
+  if (!rc._shMem || k < .01) { (rc._shMem || (rc._shMem = new THREE.Quaternion())).copy(shoulderR.quaternion); SHAIM.d = 0; return; }
+  SHAIM.d = +(2 * Math.acos(Math.min(1, Math.abs(shoulderR.quaternion.dot(rc._shMem)))) * 57.3 * k).toFixed(1); shoulderR.quaternion.slerp(rc._shMem, k); shoulderR.updateMatrixWorld(true); }
+setTimeout(() => { if (window.JAX) window.JAX.SHAIM = SHAIM; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'AIM SHOULDER: ' + (SHAIM.mode === 'ARM' ? 'ARM ONLY (the clavicle stays put)' : 'OLD (the clip lifts the clavicle)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SHAIM.mode = SHAIM.mode === 'ARM' ? 'OLD' : 'ARM'; try { localStorage.setItem('jax.aimsh', SHAIM.mode); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
 function dualAim(dt) { const P = player, wr = handBone(); { const up = P.holdUp && !P.kd; P.dualK = damp(P.dualK || 0, up ? 1 : 0, up ? DUALPOSE.rate : DUALPOSE.rateDown, dt); } /* (1339) up fast on fire, down gentler */
   if (!B.RightArm || !B.RightForeArm || !B.RightHand || !wr) return; const k = DUALPOSE.ease ? P.dualK * P.dualK * (3 - 2 * P.dualK) : P.dualK; /* (build 660) the one-hand pistol eases in / out (smoothstep) */
+  shAimHold(k);   /* (AIM SHOULDER: ARM ONLY) the clavicle stays where it sits un-aimed; the IK below then reaches from that shoulder */
   const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw); _dF.set(fx, 0, fz); model.updateMatrixWorld(true); B.RightArm.getWorldPosition(_dS);
   if (TPS.on && TPS.tgt) _dA.subVectors(TPS.tgt, _dS).normalize(); else { const ap = P.aimWant ?? P.tpsPitch ?? 0; _dA.set(fx * Math.cos(ap), Math.sin(ap), fz * Math.cos(ap)); } /* (612) the FULL aim (the spine's lean is capped; the arms reach the rest) */
   /* (Colin on 1339 shot 4: firing, "she raises her hands up ... a dorky elbows-in pose"; his not-firing hold, arms forward + guns LEVEL, is the firing pose he wants):
