@@ -1123,6 +1123,11 @@ function spawnWasp(x, z, home) {
   model.traverse(o => { if (o.isMesh && !W.mats.includes(o.material)) W.mats.push(o.material); });
   model.traverse(o => { if (o.isSkinnedMesh) W.body = o; });
   if (W.body) { waspMerge(W); W.mats = [W.body.material]; } /* (frame-rate pass) the rigid parts ride the body's skin: 11 draws -> 1 */
+  /* (1996, his: 'hornet nests have always slowed things way down') WASP CULL: the skinned body was never frustum-culled (a skinned mesh's bounds follow its bones),
+     so every wasp in the world drew -- and posed its skeleton -- in every view and every shadow pass, on screen or not. Now ONE fixed sphere round the merged
+     body (its bind-pose bounds x WCULL.k for the wing flap + the dive curl): three culls it per camera, the shadow cameras too, and a culled wasp skips its
+     bone upload. Past WCULL.shR m from her a wasp casts no shadow. Perf PERFORMANCE: WASP CULL. */
+  if (W.body && WCULL.on) { const g = W.body.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); W.body.boundingSphere = g.boundingSphere.clone(); W.body.boundingSphere.radius *= WCULL.k; W.body.frustumCulled = true; }
   root.position.set(x, groundUnder(x, z, 40) + W.alt, z); scene.add(root);
   W.G = { wasp: W, pos: new THREE.Vector3(), alive: true, drop: 0, hp: 1, r: .55, h: 1.1, cy: .55, vel: new THREE.Vector3(), yaw: 0, m: root };
   golems.push(W.G); wasps.push(W); return W;
@@ -1131,6 +1136,15 @@ function spawnWasp(x, z, home) {
 // scythe blades, claws) -- 11 draws, 11 more in the shadow pass, and 11 copies of one material. Now each part becomes a BONE (hung where the part
 // hung, so W.P[n].o -- what the flap / twitch / swing code turns -- is that bone) and its vertices join the body's skinned geometry, weighted 1 to it.
 // The merged geometry is made once per model (every fresh wasp is in the same pose); the death burst still flings each part (W.P[n].geo / mat).
+const WCULL = { on: (() => { try { return localStorage.getItem('jax.wcull') !== '0'; } catch (e) { return true; } })(), k: 1.6, shR: 32 };
+/* (1996) WASP CAP (LOW): a hive hub launches no new wasp while WSPCAP.n are alive in the world (the swarm builds up over a long nest fight: every hub refills to
+   its own cap as fast as she kills them). Perf PERFORMANCE: WASP CAP. */
+const WSPCAP = { on: (() => { try { return localStorage.getItem('jax.wcap') !== '0'; } catch (e) { return true; } })(), n: 10, held: 0 };
+setTimeout(() => { if (window.JAX) Object.assign(window.JAX, { WCULL, WSPCAP }); if (typeof perfRow !== 'function') return;
+  const b = document.createElement('button'), l = () => b.textContent = 'WASP CULL: ' + (WCULL.on ? 'ON (off-screen wasps skipped; no shadow past ' + WCULL.shR + ' m)' : 'OFF (every wasp drawn everywhere)') + ' -- new wasps'; l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); WCULL.on = !WCULL.on; l(); try { localStorage.setItem('jax.wcull', WCULL.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b);
+  const c = document.createElement('button'), lc = () => c.textContent = 'WASP CAP: ' + (WSPCAP.on ? 'ON (LOW: hives stop launching at ' + WSPCAP.n + ' alive; held ' + WSPCAP.held + ')' : 'OFF'); lc(); setInterval(lc, 2000);
+  c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); WSPCAP.on = !WSPCAP.on; lc(); try { localStorage.setItem('jax.wcap', WSPCAP.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', c); }, 0);
 const waspSpeck = { done: 0 };
 function waspMerge(W) {
   const body = W.body, sk = body.skeleton, bones = sk.bones.slice(), inv = sk.boneInverses.map(m => m.clone()), bindInv = body.bindMatrix.clone().invert();
@@ -1214,6 +1228,7 @@ function updateWasps(dt) {
   for (let i = wasps.length - 1; i >= 0; i--) { const W = wasps[i];
     if (!W.alive) { W.deadT += dt; if (W.deadT > .5) { wasps.splice(i, 1); const h = W.home; if (!h.hive && HIVE.endless) setTimeout(() => { if (!selecting) spawnWasp(h[0] + rand(-3, 3), h[1] + rand(-3, 3), h); }, WASP.respawn * 1000); } continue; }
     if (W.G && W.G.dorm && DORM.on) continue; /* (1399) left far behind: frozen (05 DORM) */
+    if (W.body && WCULL.on) { const dx = W.root.position.x - P.pos.x, dz = W.root.position.z - P.pos.z, sh = dx * dx + dz * dz < WCULL.shR * WCULL.shR; if (W.body.castShadow !== sh) W.body.castShadow = sh; }
     { const q = W.G && W.G.pos; if (q && !isFinite(q.x + q.y + q.z)) { q.set(W.home[0], (GF.kind === 'flat' ? 6 : 0), W.home[1]); if (W.G.vel) W.G.vel.set(0, 0, 0); if (W.vel) W.vel.set(0, 0, 0); } } /* (build 303) a NaN wasp is put back home */
     if (GF.orb && GF.kind !== 'flat') continue; /* (build 614) ?sb=orbit: the world's wasps hold while a cube owns her (step 3: enemy gravity) */
     if (GF.kind === 'flat') waspStep(W); else { if (!W.homeW) W.homeW = new THREE.Vector3(W.home[0], 0, W.home[1]); enemyFramed(W, () => waspStep(W)); } // (build 239) off the flat world: in the frame of the face under it
