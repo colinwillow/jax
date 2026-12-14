@@ -480,8 +480,40 @@ const GRID = { road: 5, side: 1.6, lampEvery: 14, y: .04 };
 // (build 200, his: "much more urban -- sky towers, sky bridges, verticality; stone / grass / mud / wood are not really the vibe, a little is fine"):
 // themes are picked by WEIGHT -- the city themes dominate, nature is the rare exception. One function, so the chunk builder and the street grid agree.
 const THEME_W = { megablock: 4, megaplex: 4, megaport: 3, industrial: 2.5, outpost: .5, town: .4, ruins: .25, forest: .2 };
-function themePick(R) { const ks = Object.keys(THEMES); let t = 0; for (const k of ks) t += THEME_W[k] ?? 1; let r = R() * t; for (const k of ks) { r -= THEME_W[k] ?? 1; if (r <= 0) return k; } return ks[ks.length - 1]; }
-function themeOf(cx, cz) { return themePick(rng(cx, cz)); }
+/* (2002, docs/CITY_DISTRICTS.md slice 3) DISTRICT TYPES: a district is a RECIPE over the existing builders, one per 5 x 5-chunk cell (the landmark grid's cell, 160 m):
+   theme weights (x THEME_W), the cityBlock height profile (h: the megaPlan options), how many of a chunk's slots stay EMPTY (room to ride), ground golems per chunk
+   (ground), the jump kit's + the rails' density (jk / gr, x their own), and the hive kinds' weights (hive) + its landmark's kind (lm). The cells round the spawn are
+   always WORKS (today's city: the first look unchanged); two neighbouring cells are never the same district (one re-roll). A SEAM chunk (a neighbour across its
+   cell edge is another district) mixes both districts' theme weights 50 / 50 and takes the lower height profile; streets never break. Perf PERFORMANCE: DISTRICTS
+   (next load; OFF = today's single mix). Its own cell size here: the streets are laid at load, before the landmark grid's const exists. */
+const DIST = { on: (() => { try { return localStorage.getItem('jax.districts') !== '0'; } catch (e) { return true; } })(), cell: 5, w: { WORKS: 3, SKATE: 2, FLYER: 2, SKYLINE: 2 }, memo: new Map() };
+const DISTRICTS = {
+  WORKS: { tw: null, h: null, empty: 0, ground: 1, jk: 1, gr: 1, hive: null, lm: null },
+  SKATE: { tw: { megablock: 1, megaplex: 1.2, megaport: 1.2, industrial: .5, outpost: .3, town: .3, ruins: .1, forest: .1 }, h: { small: { box: 2, minT: 1, maxT: 2, towerP: .05, towerUp: [1, 2] }, big: { box: 3, minT: 1, maxT: 2, towerP: .05, towerUp: [1, 2] } }, empty: .4, ground: .6, jk: 3, gr: 2, hive: { flyer: .5, wasp: .3, golem: 1.4 }, lm: null },
+  FLYER: { tw: { megablock: 1, megaplex: 1, megaport: 1.5, industrial: .6, outpost: .2, town: .2, ruins: .1, forest: .1 }, h: { small: { box: 2, minT: 2, maxT: 4, towerP: .2, towerUp: [1, 3] }, big: { box: 3, minT: 2, maxT: 4, towerP: .2, towerUp: [1, 3] } }, empty: .15, ground: .5, jk: 1, gr: 1.5, hive: { flyer: 3, wasp: 1.2, golem: .4 }, lm: 'flyer' },
+  SKYLINE: { tw: { megablock: 1.5, megaplex: 1.5, megaport: .6, industrial: .3, outpost: .05, town: .05, ruins: .05, forest: .05 }, h: { small: { box: 3, minT: 4, maxT: 7, towerP: .7, towerUp: [4, 7] }, big: { box: 3, minT: 4, maxT: 7, towerP: .75, towerUp: [4, 7] } }, empty: 0, ground: 1, jk: .3, gr: 1, hive: { flyer: .6, wasp: 2, golem: 1 }, lm: null } };
+function distCell(LX, LZ) { const k = LX + ',' + LZ; let d = DIST.memo.get(k); if (d) return d;
+  if (!DIST.on || (LX >= -1 && LX <= 0 && LZ >= -1 && LZ <= 0)) d = 'WORKS';   /* the arrival: today's city */
+  else { const pick = (a, b, salt) => { const R = rng(a * 31 + 7331 + salt, b * 17 - 7331), ks = Object.keys(DIST.w); let t = 0; for (const q of ks) t += DIST.w[q]; let r = R() * t; for (const q of ks) { r -= DIST.w[q]; if (r <= 0) return q; } return ks[0]; };
+    /* no two neighbours alike, guaranteed: an EVEN cell (LX + LZ even) takes its weighted pick; an ODD cell picks among the districts none of its four (even)
+       neighbours took -- evens never touch each other, so nothing chains */
+    const even = (a, b) => (a >= -1 && a <= 0 && b >= -1 && b <= 0) ? 'WORKS' : pick(a, b, 0);
+    if (((LX + LZ) & 1) === 0) d = even(LX, LZ);
+    else { const ban = new Set([even(LX - 1, LZ), even(LX + 1, LZ), even(LX, LZ - 1), even(LX, LZ + 1)]), ks = Object.keys(DIST.w).filter(q => !ban.has(q)), R = rng(LX * 31 + 7331, LZ * 17 - 7331, 202);
+      if (!ks.length) d = pick(LX, LZ, 0); else { let t = 0; for (const q of ks) t += DIST.w[q]; let r = R() * t; d = ks[ks.length - 1]; for (const q of ks) { r -= DIST.w[q]; if (r <= 0) { d = q; break; } } } } }
+  DIST.memo.set(k, d); return d; }
+function distOf(cx, cz) { return distCell(Math.floor(cx / DIST.cell), Math.floor(cz / DIST.cell)); }
+function distR(cx, cz) { return DISTRICTS[distOf(cx, cz)]; }
+/* the seam: the district across this chunk's cell edge, if it differs (else null) */
+function distSeam(cx, cz) { const d = distOf(cx, cz); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const e = distOf(cx + a, cz + b); if (e !== d) return e; } return null; }
+function distTW(cx, cz) { const D = distR(cx, cz), sm = distSeam(cx, cz), E = sm ? DISTRICTS[sm] : null; if (!D.tw && !(E && E.tw)) return THEME_W;
+  const o = {}; for (const k in THEME_W) { const a = THEME_W[k] * (D.tw ? D.tw[k] ?? 1 : 1), b = E ? THEME_W[k] * (E.tw ? E.tw[k] ?? 1 : 1) : a; o[k] = (a + b) / 2; } return o; }
+/* the height profile: a seam takes the LOWER of the two */
+function distH(cx, cz) { const D = distR(cx, cz), sm = distSeam(cx, cz); if (!sm) return D.h; const E = DISTRICTS[sm], lo = h => h ? h.big.maxT : 6; return lo(E.h) < lo(D.h) ? E.h : D.h; }
+function themePick(R, W = THEME_W) { const ks = Object.keys(THEMES); let t = 0; for (const k of ks) t += W[k] ?? 1; let r = R() * t; for (const k of ks) { r -= W[k] ?? 1; if (r <= 0) return k; } return ks[ks.length - 1]; }
+function themeOf(cx, cz) { return themePick(rng(cx, cz), distTW(cx, cz)); }
+setTimeout(() => { if (window.JAX) Object.assign(window.JAX, { DIST, DISTRICTS, distOf }); if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'DISTRICTS: ' + (DIST.on ? 'ON (WORKS / SKATE YARD / FLYER NEST / SKYLINE by 160 m cell; here: ' + (typeof player !== 'undefined' ? distOf(Math.round(player.pos.x / CH.size), Math.round(player.pos.z / CH.size)) : '?') + ')' : 'OFF (today\'s single city mix)') + ' -- next load'; l(); setInterval(l, 2000);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); DIST.on = !DIST.on; l(); try { localStorage.setItem('jax.districts', DIST.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
 // (build 619, his: "the world is now so spread apart, with all this DEAD ZONE between regions... it feels really dead") THE PLUS keeps only its CROSS
 // authored -- the centre chunk and the chunk-wide strips the avenues + arms run down (cx 0 or cz 0, out to CH.home); the four QUADRANTS between them
 // are the ordinary generated city again, as dense as anywhere, their street grid edging the avenue strips (x / z = +-16)

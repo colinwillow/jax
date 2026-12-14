@@ -897,7 +897,7 @@ function jkClear(x0, z0, dx, dz, u0, u1, hw, ys = [.3, 1.2, 2.2]) { const P = ne
 function jkChunk(ch) { if (!JK.on || ch.skip) return; const cs = CH.size, x0 = ch.cx * cs - cs / 2, z0 = ch.cz * cs - cs / 2, H = GRID.road / 2 + GRID.side, seed = ch.cx * 73.13 + ch.cz * 19.7;
   const roads = []; if (cityAt(ch.cx, ch.cz) || cityAt(ch.cx - 1, ch.cz)) roads.push({ ax: x0, az: z0 + H, dx: 0, dz: 1, len: cs - 2 * H }); if (hwKind(ch.cx, ch.cz) === 'grade') roads.push({ ax: x0 + H, az: z0, dx: 1, dz: 0, len: cs - 2 * H });
   const wedges = [], strips = [], chevs = []; let k = 0;
-  for (const S of roads) { k++; if (hash01(seed + k * 3.7) > JK.p) continue; let kind = hash01(seed + k * 5.1) < .6 ? 'KICK' : 'LAUNCH', K = JK.kinds[kind]; const back = hash01(seed + k * 7.3) < .5;
+  const pk = Math.min(.95, JK.p * distR(ch.cx, ch.cz).jk); /* (2002) the district's density (SKATE YARD x3) */ for (const S of roads) { k++; if (hash01(seed + k * 3.7) > pk) continue; let kind = hash01(seed + k * 5.1) < .6 ? 'KICK' : 'LAUNCH', K = JK.kinds[kind]; const back = hash01(seed + k * 7.3) < .5;
     const dx = back ? -S.dx : S.dx, dz = back ? -S.dz : S.dz, at = S.len * (.25 + .2 * hash01(seed + k * 9.9)), sx = S.ax + S.dx * (back ? S.len - at : at), sz = S.az + S.dz * (back ? S.len - at : at);   /* the low edge's centre */
     /* (2001) the run-up + the ramp at body height, then the whole FLIGHT (its measured length, up to its apex + her height); a LAUNCH that doesn't fit tries a KICKER */
     const fits = Q => jkClear(sx, sz, dx, dz, -JK.runup, Q.len + 1, Q.wid / 2 + .4) && jkClear(sx, sz, dx, dz, Q.len, Q.len + Q.land, Q.wid / 2 + .4, [.3, 1.2, 2.2, Q.top * .5, Q.top]);

@@ -502,7 +502,7 @@ function hiveChunk(ch) { if (typeof CZ !== 'undefined' && CZ.on) return; if (NOR
       // the conduit leaves a roof at its edge: how far out (toward the beacon) the surface stays this high
       const ux = (bx - x) / r, uz = (bz - z) / r; let out = 1.4; if (y > .3) { let d = 1; while (d < 12 && hiveTop(x + ux * d, z + uz * d) > y - .4) d += .5; out = Math.max(1.4, d - .9 + .6); }
       hubs.push({ p: [x, y, z], gen: 1, out }); break; } }
-  let kind = 'flyer'; { const W = HIVEW.kinds.map(([kk, w]) => [kk, kk === 'golem' ? w * SPB.bases : w]); let u = R() * W.reduce((a, b) => a + b[1], 0); for (const [kk, w] of W) { if ((u -= w) <= 0) { kind = kk; break; } } } if (spiderOnly) kind = 'golem';
+  let kind = 'flyer'; { const DD = distR(ch.cx, ch.cz); const W = HIVEW.kinds.map(([kk, w]) => [kk, (kk === 'golem' ? w * SPB.bases : w) * (DD.hive ? DD.hive[kk] ?? 1 : 1)]);   /* (2002) the district's spawn mix */ let u = R() * W.reduce((a, b) => a + b[1], 0); for (const [kk, w] of W) { if ((u -= w) <= 0) { kind = kk; break; } } } if (spiderOnly) kind = 'golem'; { const DD = distR(ch.cx, ch.cz); if (DD.lm && lmIs(ch.cx, ch.cz)) kind = DD.lm; } /* (2002) a district's LANDMARK kind (FLYER NEST: a flyer base) */
   if (!hubs.length && kind !== 'golem') return; /* (build 748) a spider base needs no generators */ /* (build 571) the BASE's kind: what its pipe spawns */
   for (const h of hubs) h.kind = kind; /* its generators wear its colour */
   for (const h of hubs) if (h.p[1] < .3 && R() < .5 && hiveClear(h.p[0], 0, h.p[2], HBUR.n * CELL + .4, 3)) { h.buried = 1; h.turns = 1 + Math.floor(R() * 3); h.via = hiveBuriedVia(R, h.p, new THREE.Vector3(bx, 0, bz), h.turns); } /* (build 577) half the ground ones BURIED under a false floor */

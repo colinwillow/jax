@@ -117,7 +117,7 @@ function grLook(r, G) { const rr = GRIND.rr, g = new THREE.TubeGeometry(r.curve,
 // (02 genChunk, after the chunk's blocks are placed) queued: one chunk a frame (grTick)
 function grEmit(ch) { if (!grOn() || !ch || ch.skip || ch.grDone || !ch.keys || !ch.keys.length) return; ch.grDone = true; GRIND.q.push(ch); }
 function grBuildCh(ch) { if (!grOn() || chunks.get(ch.cx + ',' + ch.cz) !== ch) return;
-  const t0 = performance.now(), dens = grDens(), R = rng(ch.cx * 31 + 7, ch.cz * 17 - 3), taken = [], pieces = [];
+  const t0 = performance.now(), dens = Math.min(1, grDens() * (typeof distR === 'function' ? distR(ch.cx, ch.cz).gr : 1)), R = rng(ch.cx * 31 + 7, ch.cz * 17 - 3), taken = [], pieces = [];
   const nRamp = R() < dens ? 1 : 0, nFloat = (R() < dens ? 1 : 0) + (R() < dens * .5 ? 1 : 0);
   if (nRamp) { const T = grTops(ch), p = grRamp(ch, R, T, taken); if (p) pieces.push(p); }
   for (let q = 0; q < nFloat; q++) { const p = grFloat(ch, R, taken); if (p) pieces.push(p); }
