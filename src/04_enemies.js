@@ -1082,8 +1082,10 @@ let WASPGLB = null; const wasps = [];
 /* HORNET SKIN (his, Dec 14: images/hornet_purple_texture.jpg, the wasps in the walkers' + flyers' pink-purple): his 2K paint at 1K (textures/enemies/hornet_purple.webp),
    on the same UV layout as the GLB's own map; the yellow recolour (05d waspYellow) is skipped, the glow patch (glowPatch) + the faction / ENEMY TINT patch stay.
    Perf DEBUG: HORNET SKIN ON / OFF (jax.hornet; new wasps). */
-const HORNET = { on: (() => { try { return localStorage.getItem('jax.hornet') !== '0'; } catch (e) { return true; } })(), tex: null };
-function hornetTex() { if (HORNET.tex) return HORNET.tex; const t = new THREE.TextureLoader().load('./textures/enemies/hornet_purple.webp?v=' + BUILD); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return (HORNET.tex = t); }
+/* (Dec 14, later: "I don't wanna make all of the enemies pink") HORNET YELLOW: his images/hornet_yellow_2k.jpg (the same UVs) at 1K is the DEFAULT; the purple stays a
+   choice. HORNET SKIN: YELLOW / PURPLE / OFF (the GLB's own map + the old yellow recolour). jax.hornet2. */
+const HORNET = { skin: (() => { try { const v = localStorage.getItem('jax.hornet2'); return ['YELLOW', 'PURPLE', 'OFF'].includes(v) ? v : 'YELLOW'; } catch (e) { return 'YELLOW'; } })(), texs: {}, get on() { return this.skin !== 'OFF'; } };
+function hornetTex() { const k = HORNET.skin === 'PURPLE' ? 'purple' : 'yellow'; if (HORNET.texs[k]) return HORNET.texs[k]; const t = new THREE.TextureLoader().load('./textures/enemies/hornet_' + k + '.webp?v=' + BUILD); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return (HORNET.texs[k] = t); }
 if (HORNET.on) hornetTex();   /* loaded at boot: the first wasp has it */
 function hornetSkin(m) { if (!m || m.userData.hornet) return; m.userData.hornet = 1; const t = hornetTex(); if (m.map) { t.channel = m.map.channel; } m.map = t; m.needsUpdate = true; }
 function spawnWasp(x, z, home) {

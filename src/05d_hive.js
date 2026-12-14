@@ -879,7 +879,7 @@ function hiveShatter(m, from, k = 1) { if (!m) return; m.updateWorldMatrix(true,
 const HIVE_COLORS = { flyer: { hex: '#ff3ab0', rgb: [2.6, .6, 1.9] }, wasp: { hex: '#ffe02a', rgb: [2.6, 2.3, .3] }, golem: { hex: '#3aff7a', rgb: [.6, 2.4, 1] } };
 HIVE_COLORS.golem = { hex: '#ff5ad2', rgb: [2.8, .7, 2.0] }; HVK.golem.neon.color.setRGB(2.9, .7, 2.0); HVK.golem.rgb = HIVE_COLORS.golem.rgb; if (HVK.golem.glassM) HVK.golem.glassM.color.setRGB(1, .35, .85); /* (build 8xx) the walker bases spawn the PINK spiders: their kind wears pink (was green) */
 HIVE_COLORS.walker = HIVE_COLORS.golem;
-if (typeof HORNET !== 'undefined' && HORNET.on) { HIVE_COLORS.wasp = { hex: '#c65cff', rgb: [2.0, .8, 2.9] }; HVK.wasp.neon.color.setRGB(2.2, .85, 3.0); HVK.wasp.rgb = HIVE_COLORS.wasp.rgb; HVK.wasp.glassM.color.setRGB(.8, .38, 1); }   /* (Dec 14) the HORNETS' pink-purple: the map / bars / sparks / its base's neon match his paint */
+if (typeof HORNET !== 'undefined' && HORNET.skin === 'PURPLE') { HIVE_COLORS.wasp = { hex: '#c65cff', rgb: [2.0, .8, 2.9] }; HVK.wasp.neon.color.setRGB(2.2, .85, 3.0); HVK.wasp.rgb = HIVE_COLORS.wasp.rgb; HVK.wasp.glassM.color.setRGB(.8, .38, 1); }   /* (Dec 14) HORNET SKIN PURPLE: the map / bars / sparks / its base's neon match his paint (YELLOW / OFF: the yellow below) */
 else { HVK.wasp.neon.color.setRGB(3.0, 2.6, .25); HVK.wasp.rgb = HIVE_COLORS.wasp.rgb; HVK.wasp.glassM.color.setRGB(1, .88, .12); }
 for (const k of ['flyer', 'wasp', 'golem']) HIVE_COLORS[k].neon = HVK[k].neon;
 window.HIVE_COLORS = HIVE_COLORS;
