@@ -11,8 +11,9 @@
 //   THE DOCK CRANE: on the tallest roof near it, a mast + a slewing jib + a trolley + a hook. Its loop: hook down onto the dock pad's crate, hoist, slew
 //   (tracking the drifting ship), trolley + lower onto the bow pad, let go -- the crate rides the ship a while (a collider too) -- hoist, slew back; a new crate
 //   waits on the dock. Perf PERFORMANCE: SKY FREIGHTER ON / OFF + its draws / tris. NOT YET: lanes / traffic, more ships, shooting crates loose.
+const SFCULL = (() => { try { return localStorage.getItem('jax.sfcull') !== '0'; } catch (e) { return true; } })();
 const SF = { on: (() => { try { return localStorage.getItem('jax.skyf') !== '0'; } catch (e) { return true; } })(), built: false, g: null, crane: null, pos: new THREE.Vector3(), home: new THREE.Vector3(), t: 0,
-  alt: 3.5, drift: 1.2, driftT: 48, bob: .32, bobT: 6.5, near: 90, boxes: [], live: false, rideB: null, carried: 0, draws: 0, tris: 0, cyc: 0, err: 0 };
+  alt: 3.5, drift: 1.2, driftT: 48, bob: .32, bobT: 6.5, near: 90, boxes: [], live: false, rideB: null, carried: 0, draws: 0, tris: 0, cyc: 0, err: 0, cull: SFCULL };
 const _sfA = new THREE.Vector3(), _sfB = new THREE.Vector3(), _sfM = new THREE.Matrix4(), _sfQ = new THREE.Quaternion(), _sfS = new THREE.Vector3(1, 1, 1);
 function sfRand(s) { return () => (s = (s * 16807) % 2147483647) / 2147483647; }
 // ---- the look
@@ -33,6 +34,10 @@ function sfBuild() { if (SF.built) return; SF.built = true; const G = SF.g = new
   SF.meshes = []; for (const [st, L] of cells) { const m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), pjMat(st), L.length); L.forEach((M, i) => m.setMatrixAt(i, M)); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; G.add(m); SF.meshes.push(m); }
   sfCargoBuild(G);
   sfJetsBuild(G);
+  /* (1994, his 1993 slowdown: 'sky freighter 64' in the draw census) its instanced hull + cargo were frustumCulled = false (an instanced mesh's own bounds
+     follow its instances; the cargo's change) -- drawn in every view and every shadow pass wherever the ship was. Now each has ONE fixed sphere round the whole
+     ship (ship-local, the mast + the tallest cargo inside it): three culls it per camera, the shadow cameras included. Perf PERFORMANCE: SKY FREIGHTER CULL. */
+  if (SF.cull) for (const m of [...SF.meshes, ...SF.cm.values()]) { m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 4.5, 0), 17); m.frustumCulled = true; }
   // running lights
   { const lb = (c, x, y, z, s = .4) => { const m = new THREE.Mesh(new THREE.BoxGeometry(s, s, s), new THREE.MeshBasicMaterial({ color: c, toneMapped: false })); m.position.set(x, y, z); G.add(m); return m; };
     SF.lights = [lb(0xff2a2a, 4.62, 2.6, 0), lb(0xff2a2a, 4.62, 2.6, -8), lb(0x2aff6a, -4.62, 2.6, 0), lb(0x2aff6a, -4.62, 2.6, -8), lb(0xffffff, 0, 10.15, -11, .3)]; SF.blink = lb(0xffb02a, 0, 3.15, 12.4, .35);
@@ -242,3 +247,5 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SF.on = !SF.on; try { localStorage.setItem('jax.skyf', SF.on ? '1' : '0'); } catch (er) {} lb(); }); perfRow('PERFORMANCE', b); }, 0);
 setTimeout(() => { if (window.JAX) window.JAX.sf = { SF, top: () => { let best = null; for (const b of SF.boxes) if (b.pal && (!best || b.max.y > best.max.y)) best = b; return best && [(best.min.x + best.max.x) / 2, best.max.y, (best.min.z + best.max.z) / 2]; },
   info: () => ({ on: SF.on, built: SF.built, pos: SF.pos.toArray().map(v => +v.toFixed(2)), live: SF.live, riding: !!SF.rideB, carried: +SF.carried.toFixed(2), draws: SF.draws, tris: SF.tris, boxes: SF.boxes.length, blocks: SF.pal ? SF.pal.reduce((n, P) => n + P.cols.reduce((m, c) => m + c.length, 0), 0) : 0, broken: SFC.broken, rebuilt: SFC.rebuilt, roof: SF.roofTop, crane: SF.crane ? { base: SF.crane.base.toArray().map(v => +v.toFixed(1)), state: SF.crane.state, leg: SF.crane.legs && SF.crane.legs[SF.crane.leg].k, ledges: SF.crane.ledges.length } : null, dw: { st: DW.st, y: +(DW.y - DW.y0).toFixed(2), top: +(DW.top - DW.y0).toFixed(2), rides: DW.rides, shots: DW.shots, face: DW.face } }) }; }, 0);
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'SKY FREIGHTER CULL: ' + (SF.cull ? 'ON (the ship skipped when out of view)' : 'OFF (drawn in every view, as before)') + ' -- next load'; l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SF.cull = !SF.cull; l(); try { localStorage.setItem('jax.sfcull', SF.cull ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);

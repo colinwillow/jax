@@ -1410,11 +1410,26 @@ setTimeout(() => { const sp = renderer.setPixelRatio.bind(renderer), gp = render
   { const f = document.createElement('button'), lf = () => f.textContent = 'PLAYER HI-RES FX OVER HER: ' + (HIRES.fx ? 'ON (smoke / flashes / rain in front of her stay on top: one low-res pass)' : 'OFF (she covers them)'); lf();
     f.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HIRES.fx = !HIRES.fx; lf(); try { localStorage.setItem('jax.hiresfx', HIRES.fx ? '1' : '0'); } catch (er) {} }); perfRow('LOOK', f); } const b = document.createElement('button'), lb = () => b.textContent = 'PLAYER HI-RES: ' + (HIRES.on ? 'ON (her + her helper at ' + HIRES.native() + 'x, the world at ' + (HIRES.virt || gp()).toFixed(2) + 'x' + (HIRES.fx ? ', fx over her' : '') + ')' : 'OFF (her at the world\'s resolution)'); lb(); setInterval(lb, 2000);
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HIRES.on = !HIRES.on; lb(); try { localStorage.setItem('jax.hires2', HIRES.on ? '1' : '0'); } catch (er) {} HIRES.sync(); }); perfRow('LOOK', b); }, 0);
+/* (1994) HER BOX for look.js hiPass: the screen rect (NDC) her hi-res layer can cover -- her roots' bounds (geometry boxes: a skinned mesh's is its first pose)
+   grown by HBOX.m m for the swing of an arm / a gun / a muzzle flash; a corner behind the camera = the whole screen (null). Perf LOOK: PLAYER HI-RES BOX CROP. */
+const HBOX = { m: .4, n: 0 }; KL.boxCrop = (() => { try { return localStorage.getItem('jax.boxcrop') !== '0'; } catch (e) { return true; } })();
+const _hxB = new THREE.Box3(), _hxT = new THREE.Box3(), _hxV = new THREE.Vector3();
+function hxAdd(o) { const g = o.geometry; if (!g || !(o.isMesh || o.isPoints || o.isLine || o.isSprite)) return; let b = null; if (o.boundingBox !== undefined) { if (o.boundingBox === null && o.computeBoundingBox) o.computeBoundingBox(); b = o.boundingBox; } else { if (!g.boundingBox) g.computeBoundingBox(); b = g.boundingBox; }
+  if (!b || b.isEmpty()) return; _hxT.copy(b).applyMatrix4(o.matrixWorld); _hxB.union(_hxT); }   /* visible meshes only (a holstered gun, a hidden pose mesh: not her pixels) */
+function heroBoxCalc(roots) { if (!KL.boxCrop) { KL.heroBox = null; return; } _hxB.makeEmpty(); for (const r of roots) r.traverseVisible(hxAdd);
+  if (_hxB.isEmpty()) { KL.heroBox = [-1, -1, -1, -1]; return; } _hxB.expandByScalar(HBOX.m); camera.updateMatrixWorld();
+  let x0 = 1, y0 = 1, x1 = -1, y1 = -1; const a = _hxB.min, b = _hxB.max, nr = camera.near || .1;
+  for (let i = 0; i < 8; i++) { _hxV.set(i & 1 ? b.x : a.x, i & 2 ? b.y : a.y, i & 4 ? b.z : a.z).applyMatrix4(camera.matrixWorldInverse); if (_hxV.z > -nr) { KL.heroBox = null; return; }
+    _hxV.applyMatrix4(camera.projectionMatrix); x0 = Math.min(x0, _hxV.x); y0 = Math.min(y0, _hxV.y); x1 = Math.max(x1, _hxV.x); y1 = Math.max(y1, _hxV.y); }
+  const B = KL.heroBox && KL.heroBox.length === 4 ? KL.heroBox : (KL.heroBox = [0, 0, 0, 0]); B[0] = Math.max(-1, x0); B[1] = Math.max(-1, y0); B[2] = Math.min(1, x1); B[3] = Math.min(1, y1); HBOX.n++; }
+setTimeout(() => { if (window.JAX) { window.JAX.HBOX = HBOX; window.JAX.postDraw = (sc) => postDraw(renderer, sc || scene, camera); } /* (debug) one look frame, now: the box-crop A/B */ if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'PLAYER HI-RES BOX CROP: ' + (KL.boxCrop ? 'ON (her layer + the fx over her drawn only in her screen box)' : 'OFF (full-screen passes, as before)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); KL.boxCrop = !KL.boxCrop; l(); try { localStorage.setItem('jax.boxcrop', KL.boxCrop ? '1' : '0'); } catch (er) {} }); perfRow('LOOK', b); }, 0);
 function hiRoots() { const L = [GFROOT]; try { if (typeof HB !== 'undefined' && HB.g && HB.g.parent) L.push(HB.g); } catch (e) {} try { if (typeof DRN !== 'undefined') for (const D of DRN.list) if (!D.bot && !D.dead && D.m && D.m.parent) L.push(D.m); } catch (e) {} return L; }
 function hiLayer0(o) { o.traverse(c => { if (!c.isLight) c.layers.set(0); }); }
 function hiresTick() { if (!HIRES.act() || !HIRES.virt) { KL.hiK = 0; return; } const L = HIRES.L, k = HIRES.virt / HIRES.native(); if (k >= .999) { if (KL.hiK) { KL.hiK = 0; for (const o of HIRES.roots) hiLayer0(o); HIRES.roots.clear(); } return; } /* full res anyway: the plain path, her on layer 0 */ KL.heroLayer = L; KL.hiK = k;
   const now = hiRoots(); for (const o of HIRES.roots) if (!now.includes(o)) { hiLayer0(o); HIRES.roots.delete(o); }
   for (const r of now) { HIRES.roots.add(r); r.traverse(o => { if (o.isLight) o.layers.enable(L); else if (o.layers.mask !== 1 << L) o.layers.set(L); }); }
+  try { heroBoxCalc(now); } catch (e) { KL.heroBox = null; }
   if ((HIRES.lt -= 1) <= 0) { HIRES.lt = 60; HIRES.lights.length = 0; scene.traverse(o => { if (o.isLight) HIRES.lights.push(o); }); }
   for (const l of HIRES.lights) { l.layers.enable(L); l.layers.enable(HIRES.FX); if (l.shadow && l.shadow.camera) l.shadow.camera.layers.enable(L); }
   /* (1645) the TRANSPARENT fx layer (look.js hiPass 3b): every 30 frames, each world object drawing a transparent material joins it (its own layer kept) */

@@ -173,13 +173,26 @@ function hiPass(R, S, cam, q, W, H, hf, ms) { const k = KL.hiK, Wl = Math.max(1,
     q.mg = new THREE.ShaderMaterial({ uniforms: { tW: { value: null }, tH: { value: null }, tT: { value: null }, uT: { value: 0 } }, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: 'uniform sampler2D tW; uniform sampler2D tH; uniform sampler2D tT; uniform float uT; varying vec2 vUv; void main() { vec4 h = texture2D(tH, vUv); float a = clamp(h.a, 0.0, 1.0); vec3 o = texture2D(tW, vUv).rgb * (1.0 - a) + h.rgb; if (uT > 0.5 && a > 0.0) { vec4 t = texture2D(tT, vUv); o = mix(o, o * (1.0 - clamp(t.a, 0.0, 1.0)) + t.rgb, a); } gl_FragColor = vec4(o, 1.0); }', depthTest: false, depthWrite: false, toneMapped: false }); }
   const mask = cam.layers.mask, ac = R.autoClear, bg = S.background, sau = R.shadowMap.autoUpdate, cc = R.getClearColor(new THREE.Color()), ca = R.getClearAlpha();
+  /* (1994, his 1993 city fight at 12-25 fps, lookRender the top system) HER BOX: KL.heroBox = her layer's screen rect (NDC x0, y0, x1, y1; 10 hiresTick, her
+     roots' bounds + a margin). Every pixel the merge takes from her target or the fx target lies inside it, so: her depth blit + her draw are SCISSORED to it
+     (the full-res depth copy was a whole-screen pass), and the fx-over-her pass renders only that rect -- a view offset on the camera, so three's frustum cull
+     drops every transparent thing that is not over her (it re-drew every smoke puff / flash / glow on screen, 40-60 draws in a fight). Same pixels inside
+     the rect; outside it both targets stay cleared (alpha 0 = the merge keeps the world). Perf LOOK: PLAYER HI-RES BOX CROP (KL.boxCrop). */
+  const hb = KL.boxCrop && KL.heroBox && cam.isPerspectiveCamera ? KL.heroBox : null, bx = (w, h) => { const x0 = Math.max(0, Math.floor((hb[0] + 1) * .5 * w)), y0 = Math.max(0, Math.floor((hb[1] + 1) * .5 * h)), x1 = Math.min(w, Math.ceil((hb[2] + 1) * .5 * w)), y1 = Math.min(h, Math.ceil((hb[3] + 1) * .5 * h)); return [x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0)]; };
+  const hbOn = (t, r) => { t.scissor.set(r[0], r[1], r[2], r[3]); t.scissorTest = true; R.setRenderTarget(t); }, hbOff = t => { t.scissorTest = false; t.viewport.set(0, 0, t.width, t.height); t.scissor.set(0, 0, t.width, t.height); };
+  let vo = false; KL.boxStat = hb ? 1 : 0;
   try { cam.layers.disable(L); R.setRenderTarget(q.wr); R.render(S, cam);                       /* 1. the world, low res, without her */
     R.setRenderTarget(q.hr); R.setClearColor(0x000000, 0); R.clear(true, true, true);            /* 2. her target: clear, then the world's depth upsampled in */
+    if (hb && !(KL.boxDbg & 1)) hbOn(q.hr, bx(W, H));
     q.dz.uniforms.tZ.value = q.wr.depthTexture; q.me.material = q.dz; R.render(q.s, q.cam);
     cam.layers.set(L); R.autoClear = false; S.background = null; R.shadowMap.autoUpdate = false; R.render(S, cam);   /* 3. her, full res, depth-tested against it */
-    if (fx) { R.setRenderTarget(q.tr); R.autoClear = ac; R.setClearColor(0x000000, 0); R.clear(true, true, true); q.zm.uniforms.tZ.value = q.wr.depthTexture; q.zm.uniforms.tZh.value = q.hr.depthTexture; q.me.material = q.zm; R.render(q.s, q.cam);
+    if (hb) { hbOff(q.hr); R.setRenderTarget(q.hr); }
+    if (fx) { R.setRenderTarget(q.tr); R.autoClear = ac; R.setClearColor(0x000000, 0); R.clear(true, true, true); const r = hb && !(KL.boxDbg & 2) ? bx(Wl, Hl) : null; if (r) hbOn(q.tr, r);
+      q.zm.uniforms.tZ.value = q.wr.depthTexture; q.zm.uniforms.tZh.value = q.hr.depthTexture; q.me.material = q.zm; R.render(q.s, q.cam);
+      if (r) { q.tr.viewport.set(r[0], r[1], r[2], r[3]); R.setRenderTarget(q.tr); const V = cam.view, en = !!(V && V.enabled), b = en ? { ...V } : { fullWidth: 1, fullHeight: 1, offsetX: 0, offsetY: 0, width: 1, height: 1 }; vo = en ? { ...V } : 1;   /* inside the view window already set (the play lens shift) */
+        cam.view = { enabled: true, fullWidth: b.fullWidth, fullHeight: b.fullHeight, offsetX: b.offsetX + r[0] / Wl * b.width, offsetY: b.offsetY + (Hl - r[1] - r[3]) / Hl * b.height, width: r[2] / Wl * b.width, height: r[3] / Hl * b.height }; cam.updateProjectionMatrix(); }
       cam.layers.set(KL.fxLayer); R.autoClear = false; if (KL.fxPre) KL.fxPre(); try { R.render(S, cam); } finally { if (KL.fxPost) KL.fxPost(); } }   /* (1758) fxPre: additive fx add colour but no ALPHA here (alpha = cover: it dimmed her behind a glow) */   /* 3b. the transparent fx in front of her, low res */
-  } finally { cam.layers.mask = mask; R.autoClear = ac; S.background = bg; R.shadowMap.autoUpdate = sau; R.setClearColor(cc, ca); }
+  } finally { cam.layers.mask = mask; R.autoClear = ac; S.background = bg; R.shadowMap.autoUpdate = sau; R.setClearColor(cc, ca); if (vo) { if (vo === 1) { cam.view.enabled = false; } else cam.view = vo; cam.updateProjectionMatrix(); } if (hb) { hbOff(q.hr); if (q.tr) hbOff(q.tr); } }
   q.mg.uniforms.tW.value = q.wr.texture; q.mg.uniforms.tH.value = q.hr.texture; q.mg.uniforms.uT.value = fx ? 1 : 0; q.mg.uniforms.tT.value = fx ? q.tr.texture : q.wr.texture; q.me.material = q.mg; R.setRenderTarget(q.rt); R.render(q.s, q.cam); }   /* 4. merged */
 /* FILTER (KL.flt, perf LOOK > FILTER: OFF / CRT / PIXEL; 05zh_filter.js owns the switches). With it on, the composite (grade + ACES + sRGB) goes into an
    8-bit target and ONE more full-screen pass draws it to the screen -- the HUD is DOM, so it is never filtered; her hi-res layer is merged before the
