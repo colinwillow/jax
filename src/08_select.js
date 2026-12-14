@@ -310,7 +310,8 @@ function animate(dt, moveLocal, speed01) {
   // played at ~3x: tiny frantic steps -- "walking is stubby"). At a standstill the phase still drifts slowly so a start is not frozen.
   { const a = THREE.MathUtils.smoothstep(speed01, TIER.walkTo[0], TIER.walkTo[1]), b = THREE.MathUtils.smoothstep(speed01, TIER.runFrom[0], TIER.runFrom[1]);
     const len = act.walk ? TIER.len.walk * (1 - a) + (TIER.len.jog * (1 - b) + TIER.len.run * b) * a : STRIDE.len;
-    runPhase = (runPhase + dt * (speed01 > LOCO.on0 ? speed01 * RUN / len : .6)) % 1; }
+    const sk = typeof FSPR !== 'undefined' && FSPR.feel.STRIDE && P.grounded ? fsprK() : 0; /* (07b SPRINT STRIDE) her real speed over a longer stride */
+    runPhase = (runPhase + dt * (speed01 > LOCO.on0 ? (sk > .01 ? Math.max(speed01 * RUN, Math.hypot(P.vel.x, P.vel.z)) / (len * (1 + FSPR.stride * sk)) : speed01 * RUN / len) : .6)) % 1; }
   for (const n in act) {
     const A = act[n], d = A.lo.getClip().duration;
     A.lo.setEffectiveWeight(sl > 1e-4 ? W[n].lo / sl : (n === 'idle' ? 1 : 0));

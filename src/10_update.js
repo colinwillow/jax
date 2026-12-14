@@ -400,7 +400,7 @@ function update(dt) {
     const ax = (P.vel.x - (P.pvx ?? P.vel.x)) / dt, az = (P.vel.z - (P.pvz ?? P.vel.z)) / dt; P.pvx = P.vel.x; P.pvz = P.vel.z;
     const yr = Math.atan2(Math.sin(P.yaw - (P.pyaw ?? P.yaw)), Math.cos(P.yaw - (P.pyaw ?? P.yaw))) / dt; P.pyaw = P.yaw;
     const spd = Math.hypot(P.vel.x, P.vel.z) / RUN, on = P.grounded && !P.grind && !P.kd && P.rollT <= 0 && !swinging() && !P.sk ? 1 : 0; /* (974) no run lean on a rail */ /* (05z, Colin on 1602: 'all contorted') none ON BLADES: at skate speed (2-4x her run) the run lean sat at its max on top of his crouch, and a carve's yaw rate x speed threw the bank -- his skating clips carry their own lean */
-    P.leanF = damp(P.leanF || 0, on * clamp((ax * fxl + az * fzl) * LEAN.acc + spd * LEAN.run, -LEAN.max, LEAN.max), LEAN.rate, dt);
+    P.leanF = damp(P.leanF || 0, on * (clamp((ax * fxl + az * fzl) * LEAN.acc + spd * LEAN.run, -LEAN.max, LEAN.max) + (typeof FSPR !== 'undefined' && FSPR.feel.LEAN ? FSPR.lean * fsprK() : 0)), LEAN.rate, dt); /* (07b SPRINT LEAN) */
     P.bank = damp(P.bank || 0, on * clamp(-yr * spd * LEAN.bank, -LEAN.max, LEAN.max), LEAN.rate, dt);
     P.dip = damp(P.dip || 0, 0, 9, dt); P.dipS = damp(P.dipS || 0, P.dip, 28, dt); /* (614) the landing dip EASES in (it used to drop the body in one frame) */
     model.rotation.set(P.leanF, 0, P.bank); model.position.set(0, -P.dipS, 0);   /* (05zt LAND ROLL) the rise out of the roll's tuck */
@@ -496,7 +496,7 @@ function update(dt) {
   // (his, build 76: "her origin is well behind her... spin the left stick in the air"): the look point used to lead along the STICK, so
   // spinning it swung the camera's aim in a circle round her and she seemed to orbit a point behind. Now it leads along where she is
   // actually GOING (her smoothed velocity), not at all mid-flip, and eases in slowly
-  P.camLead = P.camLead || new THREE.Vector3(); _v.set(P.vel.x, 0, P.vel.z).multiplyScalar(P.aflip || P.sk ? 0 : CAM.lead * .55 / RUN); /* (05z, Colin's 'boat' turns) on blades NO velocity lead: at 15 m/s it put the look point ~2.7 m ahead of her, so every carve swung the frame round a point in front of her -- his camera looks at her (feet + 1) */
+  P.camLead = P.camLead || new THREE.Vector3(); _v.set(P.vel.x, 0, P.vel.z).multiplyScalar(P.aflip || P.sk ? 0 : CAM.lead * .55 / RUN - (typeof FSPR !== 'undefined' && FSPR.feel.LAG ? FSPR.lag * fsprK() : 0)); /* (07b SPRINT CAM LAG: the look point trails her) */ /* (05z, Colin's 'boat' turns) on blades NO velocity lead: at 15 m/s it put the look point ~2.7 m ahead of her, so every carve swung the frame round a point in front of her -- his camera looks at her (feet + 1) */
   if (!P.jd) { P.camLead.x = damp(P.camLead.x, _v.x, 2.5, dt); P.camLead.z = damp(P.camLead.z, _v.z, 2.5, dt); } /* (build 446) the jet dash holds the lead (its 18 m/s peak would swing it) */
   /* (build 446) the JET DASH: the look point carries her eased motion 1:1 -- no lag, then catch-up */
   if (P.jd && P.jdCam) { camLook.x += P.pos.x - P.jdCam.x; camLook.z += P.pos.z - P.jdCam.z; } P.jdCam = P.jd ? (P.jdCam || new THREE.Vector3()).copy(P.pos) : null;
@@ -544,7 +544,7 @@ function update(dt) {
   ADS.k = damp(ADS.k, ADS.on && TPS.on ? 1 : 0, 10, dt); xhair.classList.toggle('ads', ADS.k > .5);
   if (!selecting && camera.view && camera.view.enabled) camera.clearViewOffset(); // (474) the title's lens shift stays on the title
   const fov = selecting ? (portrait ? SELW.pFov : SELW.wFov) : /* (build 466) the title's lenses are its own: the in-game FAR / CLOSE / AUTO (CLOSE's 48 deg landFov) no longer reaches it */ (portrait ? CAM.fov : CAM.landFov) * DCAM_FOV() * (1 - (1 - ADS.fov) * ADS.k) * (1 - RF.zoom * RF.zk) /* (build 820) the hold-to-aim push-in (09 RF) */ + CAMLK.df /* (build 828) + LOCK FRAMING's small widen (camPitch, below) */; // (build 445) the portrait TITLE has its own narrower lens (SELW.pFov) // (build 188) aim down sights narrows the view
-  { const fv = fov + (!selecting && player.skFov ? player.skFov : 0); /* (05z) his FOV rush with speed + boost on blades */ if (Math.abs(camera.fov - fv) > .01) { camera.fov = fv; camera.updateProjectionMatrix(); } }
+  { const fv = fov + (!selecting && player.skFov ? player.skFov : 0) + (!selecting && typeof FSPR !== 'undefined' && FSPR.feel.FOV ? FSPR.fov * fsprK() : 0); /* (07b SPRINT FOV) */ /* (05z) his FOV rush with speed + boost on blades */ if (Math.abs(camera.fov - fv) > .01) { camera.fov = fv; camera.updateProjectionMatrix(); } }
   const z = portrait ? 1 : (Math.tan(CAM.fov * Math.PI / 360) / Math.tan(fov * Math.PI / 360)) * (short / tall);
   const dist = CAM.dist * z, hgt = CAM.hgt * z * (portrait && !selecting ? 1 - pfLow() : 1); /* (build 702) PORTRAIT CAM LOW+UP / BLEND: the camera lower (same distance back), a flatter view (below) */
   camPos.copy(camL).addScaledVector(camF, -dist * .72).add(new THREE.Vector3(0, Math.max(1.5, hgt + (selecting || GF.local ? 0 : CAMRIG.dh * z)), 0)); /* (build 789) CAM HEIGHT: the follow rig translated down / up (below) */

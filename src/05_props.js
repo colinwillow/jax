@@ -593,6 +593,7 @@ function updateSteps(dt) {
     if (y > STEPS.up) STEPS.st[i] = 1;
     else if (y < STEPS.down && STEPS.st[i] && on && STEPS.t[i] > STEPS.gap) { STEPS.st[i] = 0; STEPS.t[i] = 0; STEPS.n = (STEPS.n || 0) + 1;
       const h = heftK(), sv = STEPS.vol * clamp(.35 + sp / RUN * .8, .35, 1.1); sfxStep(_t.x, P.pos.y, _t.z, sv, false, 1 - HEFT.step.pitch * h);
+      if (typeof FSPR !== 'undefined' && FSPR.feel.DUST && fsprK() > .5) for (let q = 0; q < 4; q++) { const bx = -Math.sin(P.yaw), bz = -Math.cos(P.yaw); puff(new THREE.Vector3(_t.x, P.pos.y + .05, _t.z), new THREE.Vector3(bx * rand(.8, 2) + rand(-.5, .5), rand(.2, .6), bz * rand(.8, 2) + rand(-.5, .5)), rand(.3, .45), .07, .22, 0xcfc4b0, 0x8a8174, false, .4, 3); }   /* (07b SPRINT DUST) a kick back off each footfall */
       if (h) { HEFT.n++; sfxSet('land', sv * HEFT.step.thud * h, .6, .7); /* (HEFT) the low thud under a heavy step */
         for (let q = 0; q < HEFT.step.dust; q++) { const a = Math.random() * 6.283, r = rand(.4, 1.1) * (.6 + h); puff(new THREE.Vector3(_t.x, P.pos.y + .05, _t.z), new THREE.Vector3(Math.cos(a) * r, rand(.15, .45), Math.sin(a) * r), rand(.35, .55), .08, .3 + .2 * h, 0xcfc4b0, 0x8a8174, false, .4, 3); }
         if (HEFT.cam && sp > RUN * .5) shake = Math.max(shake, HEFT.step.shake * h); } }

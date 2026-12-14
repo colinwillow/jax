@@ -651,8 +651,24 @@ setTimeout(() => { const b = document.createElement('button'), l = () => b.textC
 // for SPRINT.wait s while the left stick moves her on the ground = RUN x BOOST.sprint, eased in over SPRINT.inT and out over SPRINT.outT, a light foot-jet
 // trail; never while something is in reach to equip (that hold is 05g's EQUIP ring), never aiming / shooting (the thumb never leaves the middle, so no
 // aim, no shot, no flick, and a long press is never the tap-jump). Pad: LB held while moving (LB is the equip hold only with a gun in reach).
-const SPRINT = { dead: .2, wait: .25, inT: .2, outT: .4, move: .3 };
-const BOOST = { mode: 'FLIP', dist: 4.6, T: .3, sprint: 1.35, decay: .6, hold: .7 };
+const SPRINT = { dead: .2, wait: .25, inT: .25, outT: .4, move: .3 };
+const BOOST = { mode: 'FLIP', dist: 4.6, T: .3, sprint: 1.5, decay: .6, hold: .7 };   /* (Dec 14: the held sprint x1.35 -> x1.5) */
+/* (Colin, Dec 14: "when you hold down on the right stick while you're running they should sprint ... on rollerblades they do a nice sprint because of the
+   boost") ON-FOOT SPRINT. The held-thumb sprint above (sprintHeld) had lost its gesture to the HOLD SHIELD (12e, Dec 10: the same still hold, 'standing or
+   running'). SPRINT: HOLD (default) = the still right-thumb hold WHILE THE LEFT STICK MOVES HER is the sprint; standing still it is the shield, as before --
+   what it displaces: the shield while running (a shield raised standing drops when she starts to run on the hold). OFF = 1.5 builds' behaviour (the hold is
+   the shield, running or not; the sprint only from pad LB / the forward-flick boost). The look (none of it a new clip: the repo's Mixamo set has no sprint
+   take beyond the run_f it already plays) -- each on its own switch: STRIDE = the run cycle driven by her REAL speed (it was capped at the run) over a
+   FSPR.stride longer stride (x1.5 speed = x1.27 cadence, no foot slide); LEAN = FSPR.lean rad forward (12 deg); FOV = +FSPR.fov deg; CAM LAG = the camera's
+   look point trails her by FSPR.lag s of her speed; DUST = a dust kick at each footfall. Perf PLAYER & MOVES: SPRINT, SPRINT FEEL rows. */
+const FSPR = { mode: (() => { try { return localStorage.getItem('jax.fsprint') === 'OFF' ? 'OFF' : 'HOLD'; } catch (e) { return 'HOLD'; } })(), stride: .18, lean: .21, fov: 4, lag: .1,
+  feel: (() => { try { return Object.assign({ STRIDE: true, LEAN: true, FOV: true, LAG: true, DUST: true }, JSON.parse(localStorage.getItem('jax.fsprfeel') || '{}')); } catch (e) { return { STRIDE: true, LEAN: true, FOV: true, LAG: true, DUST: true }; } })() };
+function fsprK() { const k = player.sk ? 0 : (player.sprintK || 0); return k * k * (3 - 2 * k); }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const a = document.createElement('button'), lA = () => a.textContent = 'SPRINT: ' + FSPR.mode + (FSPR.mode === 'HOLD' ? ' (right thumb held still while moving = x' + BOOST.sprint.toFixed(2) + ' sprint; standing still = the shield)' : ' (the still hold is the shield, running or not)'); lA();
+  a.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FSPR.mode = FSPR.mode === 'HOLD' ? 'OFF' : 'HOLD'; try { localStorage.setItem('jax.fsprint', FSPR.mode); } catch (er) {} lA(); }); perfRow('PLAYER & MOVES', a);
+  for (const k of ['STRIDE', 'LEAN', 'FOV', 'LAG', 'DUST']) { const b = document.createElement('button'), lb = () => b.textContent = 'SPRINT ' + (k === 'LAG' ? 'CAM LAG' : k) + ': ' + (FSPR.feel[k] ? 'ON' : 'OFF'); lb();
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FSPR.feel[k] = !FSPR.feel[k]; try { localStorage.setItem('jax.fsprfeel', JSON.stringify(FSPR.feel)); } catch (er) {} lb(); }); perfRow('PLAYER & MOVES', b); }
+  if (window.JAX) window.JAX.fspr = FSPR; }, 0);
 try { if (localStorage.getItem('jax.fwdflick2') === 'BOOST') BOOST.mode = 'BOOST'; const v = +localStorage.getItem('jax.sprint'); if (v >= 1 && v <= 2) BOOST.sprint = v; } catch (e) {}
 setTimeout(() => { const a = document.createElement('button'), lA = () => a.textContent = 'FORWARD FLICK ' + BOOST.mode; lA();
   a.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BOOST.mode = BOOST.mode === 'BOOST' ? 'FLIP' : 'BOOST'; try { localStorage.setItem('jax.fwdflick2', BOOST.mode); } catch (er) {} lA(); });
@@ -673,7 +689,7 @@ function bdTick(P, dt) { const B = P.bd; if (!B) return false; B.t += dt; const 
   P.vel.x = damp(P.vel.x, B.x * v, 40, dt); P.vel.z = damp(P.vel.z, B.z * v, 40, dt); return true; }
 function sprintHeld(P, wish) { if (!P.grounded || P.kd || P.slideT > 0 || P.rollT > 0 || wish.length() < SPRINT.move || LOAD.near || input.aiming || input.firing) return false;
   const R = pads.R, thumb = R.id !== null && !R.pend && R.trav < SPRINT.dead && performance.now() - R.t0 > SPRINT.wait * 1000;
-  return thumb || !!input.sprintPad; }
+  return (thumb && FSPR.mode === 'HOLD') || !!input.sprintPad; }
 /* (Colin on the arena, Dec 11: "we don't run very fast in the game" -- a SPRINT for momentum. Not bound to a control yet: right-stick-down hold is the charge
    launch, press-and-hold the shield.) AUTO SPRINT: after ~1 s of full-stick running on the ground she ramps up to AUTOSPR.k x her run (1.6) over AUTOSPR.inT;
    it drops when the stick eases off, she stops, aims / fires, rolls or slides. Perf PLAYER & MOVES: SPRINT: OFF / AUTO / ARENA ONLY AUTO (default: the arena
