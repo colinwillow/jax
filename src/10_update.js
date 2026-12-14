@@ -352,7 +352,7 @@ function update(dt) {
     if (isPis()) muzzleFlash.position.set(-.3, .09, 0); else muzzleFlash.position.copy(LONG[weapon()].muzzle).add(new THREE.Vector3(-.06, 0, 0));
     // AIM ASSIST (his, build 52: "my bullets were going over their heads" -- her muzzle is ~1.45 m up, a golem 1.4 m tall): the shot bends
     // to the chest of the nearest golem inside a narrow cone ahead (PISTOL.assist), else it flies level
-    if (TPS.on && TPS.tgt) dir.subVectors(gravPt(TPS.tgt), muzzle).normalize(); else { aimY(muzzle, dir); P.shotPitch = Math.asin(clamp(dir.y, -1, 1)); P.shotT = clock; } /* (build 612) the touch assist's pitch: her body aims along it (09 tpsPitch) */ // (build 187) gamepad / mouse: straight at the crosshair's point
+    if (TPS.on && TPS.tgt) { if (!airPadLevel(muzzle, dir)) dir.subVectors(gravPt(TPS.tgt), muzzle).normalize(); } else { aimY(muzzle, dir); P.shotPitch = Math.asin(clamp(dir.y, -1, 1)); P.shotT = clock; } /* (build 612) the touch assist's pitch: her body aims along it (09 tpsPitch) */ // (build 187) gamepad / mouse: straight at the crosshair's point
     if (dualL) { const t2 = splitT2(); if (t2) dir.subVectors(t2, muzzle).normalize(); } /* (09 DUAL SPLIT AIM) the left gun's shot: its own target */
     if (GACC.spread && gaccG(weapon())) {} /* ACCURACY BY RANGE (09): the gun's cone is applied in fireBullet, after the assist */ else if (TPS.on && TPS.tgt) xsShot(dir); /* (build 559) mouse / gamepad: the spread reticle's real spread + its bloom (09 XS) */ else if (GN.spread) dir.add(new THREE.Vector3(rand(-1, 1), rand(-.5, .5), rand(-1, 1)).multiplyScalar(GN.spread * (1 - (1 - ADS.spread) * ADS.k))).normalize();
     { const keepR = flashT; fireBullet(muzzle, dir, relShot(dir, GN, muzzle)); /* (build 820) a release shot: its hold's accuracy + damage (09 RF) */ if (dualL) { flashTL = flashT; flashSL = flashS; flashT = keepR; muzzleFlashL.rotation.z = rand(0, 6.28); } }
@@ -362,7 +362,7 @@ function update(dt) {
     P.fireCd = .42; P.recoil = 1;
     tpsSnap(P); const dir = gravDir(new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)));
     launcher.updateMatrixWorld(); muzzle.set(0, 0, 1).applyMatrix4(launcher.matrixWorld); safeMuzzle(muzzle, dir); /* (his: "shoots at the ground" when fired mid-draw) */
-    if (TPS.on && TPS.tgt) dir.subVectors(gravPt(TPS.tgt), muzzle).normalize(); else { aimY(muzzle, dir); P.shotPitch = Math.asin(clamp(dir.y, -1, 1)); P.shotT = clock; } /* (build 612) the touch assist's pitch: her body aims along it (09 tpsPitch) */ // (his, build 59: the rockets still flew over the golems' heads; build 187: at the crosshair)
+    if (TPS.on && TPS.tgt) { if (!airPadLevel(muzzle, dir)) dir.subVectors(gravPt(TPS.tgt), muzzle).normalize(); } else { aimY(muzzle, dir); P.shotPitch = Math.asin(clamp(dir.y, -1, 1)); P.shotT = clock; } /* (build 612) the touch assist's pitch: her body aims along it (09 tpsPitch) */ // (his, build 59: the rockets still flew over the golems' heads; build 187: at the crosshair)
     if (RKT2.mode === 'RELEASE') relAim(dir, muzzle, 'rpg'); /* (build 822) a release shot flies at the reticle's lock (09 RF) */ fireRocket(muzzle, dir);
     if (RKT2.mode === 'LOCK' && RKTL.fireTgt) { const R = rockets[rockets.length - 1]; if (R && !R.hm) { R.lk = true; R.tgt = RKTL.fireTgt; R.jit = new THREE.Vector3(rand(-1, 1), rand(-.6, .6), rand(-1, 1)).multiplyScalar(RKT2.jit); RKT2.shots = (RKT2.shots || 0) + 1; } RKTL.fireTgt = null; }
     P.vel.addScaledVector(dir, -1.5);
