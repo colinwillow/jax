@@ -1055,9 +1055,11 @@ window.loadArt = function (L) { var on = true; try { on = localStorage.getItem('
     /* (Colin, Dec 14: "her hand is the hardest thing to see... it shouldn't be the darkest there -- a flat darkening, or a little lighter at the hand and the darkest
        on the outside") LOAD FOCUS SHAPE (jax.ldfshape): RIM (default) = still dark at the hand but lighter there, darkest out at the edges; FLAT = one even
        darkening; CENTRE = the old pool, darkest at the hand */
-    var fs = 'RIM'; try { fs = localStorage.getItem('jax.ldfshape') || 'RIM'; } catch (e) {}
+    var fs = 'LINEAR'; try { fs = localStorage.getItem('jax.ldfshape') || 'LINEAR'; } catch (e) {} /* (Colin, Dec 14, after seeing Havoc's card: LINEAR (default) = darkest at the
+       bottom, light at the top, like the hero cards -- the bottom glow shines, her hand reads evenly, her face stays lit) */
     var at = 'radial-gradient(circle at ' + cx.toFixed(0) + 'px ' + cy.toFixed(0) + 'px, ', px = function (k) { return (w * k).toFixed(0) + 'px'; };
-    if (fs === 'FLAT') foc.style.background = 'rgba(6,4,14,.6)';
+    if (fs === 'LINEAR') foc.style.background = 'linear-gradient(to top, rgba(6,4,14,.82) 0%, rgba(6,4,14,.6) 30%, rgba(6,4,14,.38) 60%, rgba(6,4,14,.12) 100%)';
+    else if (fs === 'FLAT') foc.style.background = 'rgba(6,4,14,.6)';
     else if (fs === 'CENTRE') foc.style.background = at + 'rgba(6,4,14,.86) 0px, rgba(6,4,14,.8) ' + px(.32) + ', rgba(6,4,14,.5) ' + px(.7) + ', rgba(6,4,14,.18) ' + px(1.25) + ', rgba(6,4,14,0) ' + px(1.9) + ')';
     else foc.style.background = at + 'rgba(6,4,14,.5) 0px, rgba(6,4,14,.56) ' + px(.32) + ', rgba(6,4,14,.66) ' + px(.7) + ', rgba(6,4,14,.78) ' + px(1.25) + ', rgba(6,4,14,.86) ' + px(1.9) + ')'; }
   var fit0 = fit; fit = function () { fit0(); focFit(); };
