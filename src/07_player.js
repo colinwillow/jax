@@ -1495,16 +1495,30 @@ setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) 
 // threshold (2.5) so it blooms softly. Keys inside her HERO HUE band roll with it (the hue pass rolls emission too); contrast accents (cyan trims) stay.
 // The original CYANIDE keeps her own (01 glowPatch). Shared materials: the select stage + online puppets glow the same. Max 6 keys.
 //   key: { hue: [in0, in1, out0, out1] deg (ramps in, ramps out; inside 0..360), sat: [a, b], val: [a, b], k, pulse: 0..1, tint: [r, g, b] (optional, mixed .5) }
+/* (Colin, Dec 14: "CYAN is a SPOT COLOUR ... reserved for Cyan's hair, special powers and super weapons ... her hair should stand out, maybe glow a little
+   brighter") HAIR GLOW: every CYAN skin gets one more HERO GLOW key, its HAIR: the teal band of her texture (measured off each skin's head texels: hue
+   165-195, sat .3-.7 -- below the old keys' sat / val floors on purpose, so it was unlit) and ONLY on the head (aHGHead: each vertex's skin weight on the
+   Head bones, 0..1, set at load), so the teal of her suit / boots stays as it was. Its light keeps the hair's own shading (x .35 + .65 value) and shimmers
+   (a slow pulse running across the strands); x uHGNight like every key (night reads brighter). Peak emissive ~1.7 (x1.5) / ~3.3 (x2.0) HDR: under ~4, no
+   bloom smear. Perf LOOK: HAIR GLOW 1.0 (old: no hair key) / 1.5 (default) / 2.0 (jax.hairglow). */
+const HAIRG = { f: (() => { try { const v = +localStorage.getItem('jax.hairglow'); return [1, 1.5, 2].includes(v) ? v : 1.5; } catch (e) { return 1.5; } })(), base: 2.3, mats: new Set() };
+HAIRG.k = () => Math.max(0, HAIRG.f - 1) * HAIRG.base;
+const HAIRKEY = () => ({ hue: [152, 160, 202, 210], sat: [.2, .3], val: [.1, .22], k: 0, pulse: .35, hair: true, tint: [.05, .95, 1] });   /* (tint: half toward pure cyan -- at night the texel colour alone washed toward white) */
 const HERO_GLOW = {
+  cyanrobe: [HAIRKEY()],   // (Dec 14 HAIR GLOW) CYAN MYSTIC: her hair only
+  cyber: [HAIRKEY()],      // CYANIDE CLASSIC: her hair (her lights are 01 glowPatch's)
   cyanb: [    // (759) as CYANIDE: her cyan lights + brightest magenta
     { hue: [165, 172, 198, 206], sat: [.55, .66], val: [.7, .8], k: 2.6, pulse: .3 },
-    { hue: [300, 308, 335, 342], sat: [.45, .6], val: [.88, .95], k: .9, pulse: .25 } ],
+    { hue: [300, 308, 335, 342], sat: [.45, .6], val: [.88, .95], k: .9, pulse: .25 },
+    HAIRKEY() ],
   cyan: [     // (build 738) the new CYANIDE: her cyan lights (boots, helmet discs, arm slits; her teal hair stays below the floors) + her brightest magenta armour lights
     { hue: [165, 172, 198, 206], sat: [.55, .66], val: [.7, .8], k: 2.6, pulse: .3 },
-    { hue: [300, 308, 335, 342], sat: [.45, .6], val: [.88, .95], k: .9, pulse: .25 } ],
+    { hue: [300, 308, 335, 342], sat: [.45, .6], val: [.88, .95], k: .9, pulse: .25 },
+    HAIRKEY() ],
   cyberx: [   // (build 714) CYANIDE X: her small cyan lights (chest gem, thigh / shin slits -- her teal HAIR sits below these sat / val floors) + her brightest magenta lights
     { hue: [165, 172, 198, 206], sat: [.55, .66], val: [.7, .8], k: 2.6, pulse: .3 },
-    { hue: [300, 308, 335, 342], sat: [.45, .6], val: [.88, .95], k: 1.0, pulse: .25 } ],
+    { hue: [300, 308, 335, 342], sat: [.45, .6], val: [.88, .95], k: 1.0, pulse: .25 },
+    HAIRKEY() ],
   // (build 708, his: 'the regular character with their own certain colours glowing -- a certain hue of their ARMOUR glowing'): spot keys, measured off each atlas
   peaches: [  // her hot pink is everywhere (hair too): only the most saturated, brightest pink lights (boot / arm lights, headphones ~ .6 %), + her boots' teal bits
     { hue: [324, 330, 350, 356], sat: [.7, .8], val: [.86, .94], k: 1.6, pulse: .3 },
@@ -1566,12 +1580,14 @@ const HGU = { uHGNight: { get value() { return .65 + .55 * (TIME.f || 0); } } };
 function heroGlowPatch(m, keys) { if (!m || m.userData.hgP || !keys || !m.isMeshStandardMaterial) return; m.userData.hgP = 1; const prev = m.onBeforeCompile, pk = m.customProgramCacheKey;
   const n = Math.min(6, keys.length), V4 = a => new THREE.Vector4(...a), own = {
     uHGHue: { value: keys.slice(0, n).map(k => V4(k.hue)) }, uHGSV: { value: keys.slice(0, n).map(k => V4([...k.sat, ...k.val])) },
-    uHGK: { value: keys.slice(0, n).map(k => V4([...(k.tint || [0, 0, 0]), k.k])) }, uHGP: { value: keys.slice(0, n).map((k, i) => V4([k.pulse || 0, i * 1.7, k.tint ? .5 : 0, 0])) } };
+    uHGK: { value: keys.slice(0, n).map(k => V4([...(k.tint || [0, 0, 0]), k.k])) }, uHGP: { value: keys.slice(0, n).map((k, i) => V4([k.pulse || 0, i * 1.7, k.tint ? .5 : 0, k.hair ? 1 : 0])) } };
+  const hair = keys.slice(0, n).map((k, i) => k.hair ? i : -1).filter(i => i >= 0); if (hair.length) { for (const i of hair) own.uHGK.value[i].w = HAIRG.k(); m.userData.hgHair = hair; HAIRG.mats.add(m); }
   m.userData.hgU = own; m.userData.hgK = keys.slice(0, n).map(k => k.k); // (706) kept for a per-hero glow switch (ROACH GLOW)
   m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); Object.assign(sh.uniforms, own, HGU, { uGT: GLOWU.uGT });
     const gt = /uniform float uGT\b/.test(sh.fragmentShader) ? '' : 'uniform float uGT;';   // (01 glowPatch, when it ran first, already declared it: twice = no shader at all)
     const nt = /uniform float uHGNight\b/.test(sh.fragmentShader) ? '' : 'uniform float uHGNight;';   // (HERO PAINT, when it ran first, declared it)
-    sh.fragmentShader = `uniform vec4 uHGHue[${n}], uHGSV[${n}], uHGK[${n}], uHGP[${n}]; ${nt} ${gt}\n` + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+    if (hair.length && !/attribute float aHGHead/.test(sh.vertexShader)) sh.vertexShader = 'attribute float aHGHead; varying float vHGHead;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vHGHead = aHGHead;');
+    sh.fragmentShader = `uniform vec4 uHGHue[${n}], uHGSV[${n}], uHGK[${n}], uHGP[${n}]; ${nt} ${gt} ${hair.length ? 'varying float vHGHead;' : ''}\n` + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       { vec3 s = pow(max(diffuseColor.rgb, vec3(0.)), vec3(.4545)); float mx = max(s.r, max(s.g, s.b)), mn = min(s.r, min(s.g, s.b)), d = mx - mn, sat = d / max(mx, 1e-3);
         float hue = d < 1e-4 ? 0. : (mx == s.r ? mod((s.g - s.b) / d, 6.) : mx == s.g ? (s.b - s.r) / d + 2. : (s.r - s.g) / d + 4.) * 60.;
         vec3 bright = diffuseColor.rgb / max(max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)), 1e-3);   // her own colour at full value
@@ -1583,10 +1599,20 @@ function heroGlowPatch(m, keys) { if (!m || m.userData.hgP || !keys || !m.isMesh
         for (int i = 0; i < ${n}; i++) { vec4 H = uHGHue[i];
           float inH = smoothstep(H.x, H.y, hue) * (1. - smoothstep(H.z, H.w, hue));   // (keys stay inside 0..360: none wraps)
           float m = inH * smoothstep(uHGSV[i].x, uHGSV[i].y, sat) * smoothstep(uHGSV[i].z, uHGSV[i].w, mx);
+          m *= mix(1., ${hair.length ? 'clamp(vHGHead, 0., 1.)' : '1.'}, uHGP[i].w);   /* (HAIR GLOW) a hair key only on her head */
           float pul = 1. - uHGP[i].x + uHGP[i].x * (.5 + .5 * sin(uGT * 1.6 + uHGP[i].y + ph));
           vec3 c = mix(bright, uHGK[i].rgb, uHGP[i].z);
+          c *= mix(1., .35 + .65 * mx, uHGP[i].w);   /* (the hair keeps its own shading) */
           totalEmissiveRadiance += c * m * uHGK[i].w * pul * uHGNight; } }`); };
-  m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|hglow' + n; }; m.needsUpdate = true; }
+  m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|hglow' + n + (hair.length ? 'h' : ''); }; m.needsUpdate = true; }
+/* HAIR GLOW: each vertex's skin weight on the Head bones (Head / HeadTop_End), as the aHGHead attribute (the clones share the geometry) */
+function hairHeadAttr(sc) { sc.traverse(o => { if (!o.isSkinnedMesh || o.geometry.attributes.aHGHead) return; const SI = o.geometry.attributes.skinIndex, SW = o.geometry.attributes.skinWeight; if (!SI || !SW) return;
+  const hb = new Set(o.skeleton.bones.map((b, i) => /Head(Top_End)?$/.test(b.name) ? i : -1).filter(i => i >= 0)), a = new Float32Array(SI.count);
+  for (let i = 0; i < SI.count; i++) { let w = 0; for (let c = 0; c < 4; c++) if (hb.has(SI.getComponent(i, c))) w += SW.getComponent(i, c); a[i] = w; }
+  o.geometry.setAttribute('aHGHead', new THREE.BufferAttribute(a, 1)); }); }
+function hairGlowSet(f) { HAIRG.f = f; try { localStorage.setItem('jax.hairglow', String(f)); } catch (e) {} for (const m of HAIRG.mats) { const U = m.userData.hgU; if (U) for (const i of m.userData.hgHair || []) U.uHGK.value[i].w = HAIRG.k(); } }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'HAIR GLOW: ' + HAIRG.f.toFixed(1) + (HAIRG.f === 1 ? ' (old: her hair unlit)' : ' (CYAN: her teal hair a glowing spot colour)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const L = [1, 1.5, 2]; hairGlowSet(L[(L.indexOf(HAIRG.f) + 1) % L.length]); l(); }); perfRow('LOOK', b); if (window.JAX) window.JAX.hairg = { HAIRG, set: hairGlowSet }; }, 0);
 /* perf switch below */ const CLIPLAZY = { on: (() => { try { return localStorage.getItem('jax.cliplazy') !== '0'; } catch (e) { return true; } })(), title: ['idle', 'calm'], lazy: 0, full: 0,
   /* (1831) LOW / SAFE: the play loader builds only the PICKED hero's other clips (not every hero the wheel loaded). Perf DEBUG: LOADER CLIPS PICKED ONLY (jax.clippick) */ loadPicked: (() => { try { return localStorage.getItem('jax.clippick') !== '0'; } catch (e) { return true; } })() };
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'LOADER CLIPS (LOW / SAFE): ' + (CLIPLAZY.loadPicked ? 'PICKED HERO ONLY' : 'EVERY LOADED HERO'); l();
@@ -1716,6 +1742,7 @@ function loadChar1(def, srcRec) {
     if (def.id === 'cyber') rec.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) glowPatch(m, { kC: 3.6, vC: .66, kM: 1.25, vM: .58, kP: .95 }); }); // (build 77: + every pink / magenta / violet surface -- the armour and robotic parts -- as a softer neon) // her mint gem lights glow + (build 73, his: 'about 40% of her should glow') her pink / magenta cyber parts as neon
     if (def.id === 'cyber2' || def.id === 'cyber3' || def.id === 'cyber4') rec.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) glowPatch(m, { kC: 3.2, vC: .62, kM: .35, vM: .7, kP: .15 }); }); // (build 143) the base lift (her armour's soft pink + the brightest lights) -- kept under the accents
     if (HERO_PAINT[def.id]) rec.scene.traverse(o => { if (o.isMesh && !o.userData.xray) for (const m of [].concat(o.material)) heroPaintPatch(m, HERO_PAINT[def.id]); }); // HERO PAINT: YELLOW's painted patches
+    if (HERO_GLOW[def.id] && HERO_GLOW[def.id].some(k => k.hair)) hairHeadAttr(rec.scene); /* (HAIR GLOW) the head weights the hair key needs */
     if (HERO_GLOW[def.id]) rec.scene.traverse(o => { if (o.isMesh && !o.userData.xray) for (const m of [].concat(o.material)) heroGlowPatch(m, HERO_GLOW[def.id]); }); // HERO GLOW: her accent keys, on top
     rec.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) hitPatch(m); });
     /* (Colin: STRETCH "looks faded and blue-washed, like a haze over him" on the title) his GLB exported its one body material as alphaMode BLEND: three drew
