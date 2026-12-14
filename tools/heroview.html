@@ -12,7 +12,7 @@ const dr = new DRACOLoader().setDecoderPath('../vendor/draco/'), ld = new GLTFLo
 const HV = window.HV = { ready: false, scene, cam };
 const PAL = [0xff4040, 0x40ff40, 0x4080ff, 0xffff40, 0xff40ff, 0x40ffff, 0xff9020, 0x9040ff, 0x20ff90, 0xff2090, 0x90ff20, 0x2090ff];
 ld.load(q.get('f'), g => { const m = g.scene; scene.add(m); m.updateMatrixWorld(true); HV.model = m;
-  let sk = null; m.traverse(o => { if (o.isSkinnedMesh) { sk = o; o.frustumCulled = false; } }); HV.sk = sk; HV.texMat = sk.material;
+  let sk = null; m.traverse(o => { if (o.isSkinnedMesh) { o.frustumCulled = false; if (!sk || o.geometry.attributes.position.count > sk.geometry.attributes.position.count) sk = o; } });   /* the BODY: the biggest skinned mesh (RELIC has a second, small one -- the last one painted the wrong mesh) */ HV.sk = sk; HV.texMat = sk.material;
   // bone colour: each vertex coloured by its dominant bone (hash), chain bones bright, body bones dim
   const SI = sk.geometry.attributes.skinIndex, SWt = sk.geometry.attributes.skinWeight, n = SI.count, col = new Float32Array(n * 3), c = new THREE.Color();
   const re = new RegExp(q.get('chain') || '^(cloak|strap|Cloth)', 'i');

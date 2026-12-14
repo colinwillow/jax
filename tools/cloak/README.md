@@ -18,3 +18,7 @@ Check the classification by painting it: `tools/heroview.html` (`HV.paint(cat)`)
 PINK II's lists are kept here (`pink_skin_02.cloak.json`, `pink_skin_02.ride.json`), so step 4 + 5 re-run without redoing 1-3.
 
 Weight evidence: `images/feedback/pink2_weights.jpg` (down-the-chain heat + band blend, five views).
+
+**Panels welded into the body shell (RELIC's back skirt, Dec 14):** `skirt_sel.mjs in.glb sel.json y0 y1 zmax R` picks the panel's vertices by place + thigh-axis
+distance + texel colour (paint-check them with `tools/heroview.html` `HV.paint`), then `SEL=sel.json BLEND=.25 HEM=.3 SPLITX=0 node panel_rig.mjs in.glb out.glb mixamorig_Hips
+skirt_L:S:L,skirt_R:S:R 4` -- island `S` = that list; `HEM` fades the chain share out over the bottom as `BLEND` does at the top, so whatever is welded under the hem keeps its weights.

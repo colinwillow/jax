@@ -15,7 +15,7 @@ const doc = await io.read(inp), root = doc.getRoot(), skin = root.listSkins()[0]
 const P = prim.getAttribute('POSITION'), JA = prim.getAttribute('JOINTS_0'), WA = prim.getAttribute('WEIGHTS_0'), I = prim.getIndices().getArray(), n = P.getCount();
 // the islands (position-welded)
 const par = new Int32Array(n), rep = new Map(); for (let i = 0; i < n; i++) { const k = P.getElement(i, []).map(x => Math.round(x * 1e4)).join(','); if (!rep.has(k)) rep.set(k, i); par[i] = rep.get(k); }
-const CUT = process.env.CUT ? +process.env.CUT : Infinity, BLEND = +(process.env.BLEND || 0), Y = i => P.getElement(i, [])[1], low = t => Y(I[t]) < CUT && Y(I[t + 1]) < CUT && Y(I[t + 2]) < CUT;
+const CUT = process.env.CUT ? +process.env.CUT : Infinity, BLEND = +(process.env.BLEND || 0), HEM = +(process.env.HEM || 0), Y = i => P.getElement(i, [])[1], low = t => Y(I[t]) < CUT && Y(I[t + 1]) < CUT && Y(I[t + 2]) < CUT;
 const f = x => { while (par[x] !== x) { par[x] = par[par[x]]; x = par[x]; } return x; }; for (let t = 0; t < I.length; t += 3) { if (!low(t)) continue; const a = f(I[t]), b = f(I[t + 1]), c = f(I[t + 2]); par[a] = c; par[b] = c; }
 const isl = new Map(); for (let t = 0; t < I.length; t += 3) { if (!low(t)) continue; const r = f(I[t]); isl.set(r, (isl.get(r) || 0) + 1); } const order = [...isl.entries()].sort((a, b) => b[1] - a[1]).map(e => e[0]);
 // skin attributes as plain arrays (the decoded ones may be normalized ints): widen to uint16 / float32
@@ -35,12 +35,14 @@ if (spec === 'list') { order.slice(0, 16).forEach((r, k) => { const vs = []; for
 const groups = new Map(); for (const part of spec.split(',')) { const [name, ix, side] = part.split(':'); (groups.get(ix) || groups.set(ix, []).get(ix)).push({ name, side }); }
 const smooth = (e0, e1, x) => { const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
 const chainOf = (wp, top, bot) => { const pts = []; for (let j = 0; j < NJ; j++) { const y = top - (top - bot) * j / (NJ - 1), h = (top - bot) / (NJ - 1) * .6, nb = wp.filter(p => Math.abs(p.y - y) < h); const m = nb.reduce((s, p) => s.add(p), new THREE.Vector3()).multiplyScalar(1 / Math.max(1, nb.length)); m.y = y; pts.push(m); } return pts; };
-for (const [ix, parts] of groups) { const r = order[+ix]; const vs = []; for (let i = 0; i < n; i++) if (f(i) === r && Y(i) < CUT) vs.push(i);
+// (RELIC's back skirt, welded into his trousers -- no island) islandIdx 'S' = the vertex list in the JSON file SEL (env: a 0/1 per-vertex array or an index list);
+// HEM (env, a fraction of its height) fades the chain share out toward the bottom as BLEND does at the top, so a panel welded to what is under its hem keeps that
+for (const [ix, parts] of groups) { const r = ix === 'S' ? null : order[+ix]; const vs = []; if (ix === 'S') { const L = JSON.parse((await import('fs')).readFileSync(process.env.SEL, 'utf8')); if (L.length === n) { for (let i = 0; i < n; i++) if (L[i]) vs.push(i); } else vs.push(...L); } else for (let i = 0; i < n; i++) if (f(i) === r && Y(i) < CUT) vs.push(i);
   const wp = vs.map(i => new THREE.Vector3(...P.getElement(i, [])).applyMatrix4(MW)), ys = wp.map(p => p.y).sort((a, b) => a - b), top = ys[Math.floor(ys.length * .97)], bot = ys[Math.floor(ys.length * .03)], segs = NJ - 1;
   const xs = wp.map(p => p.x).sort((a, b) => a - b), xm = process.env.SPLITX ? +process.env.SPLITX : xs[xs.length >> 1], hw = process.env.SPLITW ? +process.env.SPLITW : (xs[xs.length - 1] - xs[0]) * .15;
   const split = parts.length === 2 && parts.every(q => q.side), ch = {};
   for (const q of parts) { const sub = !split ? wp : wp.filter(p => q.side === 'L' ? p.x >= xm : p.x < xm); ch[q.side || 'one'] = addChain(q.name, chainOf(sub.length >= 4 ? sub : wp, top, bot)); }
-  vs.forEach((i, k) => { const t = Math.max(0, Math.min(1, (top - wp[k].y) / (top - bot))), x = t * segs, b = Math.min(segs - 1, Math.floor(x)), fr = x - b, a = BLEND > 0 ? Math.min(1, t / BLEND) : 1;
+  vs.forEach((i, k) => { const t = Math.max(0, Math.min(1, (top - wp[k].y) / (top - bot))), x = t * segs, b = Math.min(segs - 1, Math.floor(x)), fr = x - b, a = Math.min(BLEND > 0 ? Math.min(1, t / BLEND) : 1, HEM > 0 ? Math.min(1, (1 - t) / HEM) : 1);
     const o = [0, 1, 2, 3].map(q => [jarr[i * 4 + q], warr[i * 4 + q]]).sort((u, v) => v[1] - u[1]), os = o[0][1] + o[1][1] || 1;
     if (!split) { const jj = ch.one; if (a >= 1) { jarr.set([jj[b], jj[b + 1], 0, 0], i * 4); warr.set([1 - fr, fr, 0, 0], i * 4); return; }
       jarr.set([o[0][0], o[1][0], jj[b], jj[b + 1]], i * 4); warr.set([o[0][1] / os * (1 - a), o[1][1] / os * (1 - a), (1 - fr) * a, fr * a], i * 4); return; }
