@@ -1762,7 +1762,7 @@ function fgSolve(side, F, T, L, r) { const res = {}; for (const c of fgChains(si
     let w2 = 0; { let [t0] = tw(0); if (hit && t0 > r) { let lo = 0, hi = -1; for (let x = .1; x <= GRIP.wrap + 1e-6; x += .1) { const [t, m] = tw(x); if (t <= r || m < r - GRIP.pen) { hi = x; break; } lo = x; }
       if (hi > 0) { for (let k = 0; k < 5; k++) { const mid = (lo + hi) / 2, [t, m] = tw(mid); if (t <= r || m < r - GRIP.pen) hi = mid; else lo = mid; } w2 = lo; } else w2 = GRIP.wrap; } }
     const [tipD, fin] = tw(w2); fgTurn(c, base, 0, F.n); res[c.f] = { w: +w.toFixed(3), w2: +w2.toFixed(3), hit, sd: +((fin - r) * 100).toFixed(2), tip: +((tipD - r) * 100).toFixed(2) }; } return res; }
-function gripCurl(dt, title) { if (title !== !!selecting) return; /* one writer per frame: the game chain, or the title (after its gun arm, 08) */
+function gripCurl(dt, title) { if (title !== !!tposeOn()) return; /* one writer per frame: the game chain, or the title (after its gun arm, 08) */
   for (const side of ['Right', 'Left']) { const b = gripBones(side), F = b && gripFrame(side); const S = GRIP.S[side] || (GRIP.S[side] = { w: 0, k: null, res: null, t: 0, base: new Map() });
     const ch = b ? fgChains(side) : []; if (!F || !ch.length) { S.w = 0; continue; }
     // the base pose: the clip's (a bone the mixer did not write this frame is put back to what it was before our turn)
