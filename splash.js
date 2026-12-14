@@ -7,7 +7,7 @@
 // The game loads underneath the whole time. window.majiaPlay() replays it (perf TITLE: SPLASH NOW). RECORD MODE's hold dot (#recbtn) rides on top.
 (() => {
   const V = (() => { try { const m = /[?&]v=(\d+)/.exec(document.currentScript && document.currentScript.src || ''); return m ? m[1] : '0'; } catch (e) { return '0'; } })();
-  let off = false; try { off = localStorage.getItem('jax.splash') !== 'ON'; /* (Dec 14: default OFF while boot crashes are chased) */ } catch (e) {}
+  let off = false; try { off = localStorage.getItem('jax.splash') === 'OFF'; /* (2040) default ON again, behind the safety net below (2037 had it OFF while the boot crashes were chased) */ } catch (e) {}
   const play = () => {
     if (document.getElementById('majia')) return;
     const port = innerWidth < innerHeight, base = './images/splash/majia_' + (port ? 'p' : 'l');
@@ -54,7 +54,7 @@
   let gateRes = null; const gate = new Promise(r => { gateRes = r; }); const openGate = () => { if (gateRes) { gateRes(); gateRes = null; } };
   let first = false; try { first = !sessionStorage.getItem('jax.splashed'); sessionStorage.setItem('jax.splashed', '1'); } catch (e) {}
   let died = false, why = ''; try { if (localStorage.getItem('jax.splashLive')) { died = true; why = 'died during the last splash'; localStorage.removeItem('jax.splashLive'); }
-    const hb = JSON.parse(localStorage.getItem('jax.bbhb') || 'null'); if (!died && localStorage.getItem('jax.bbok') === '0' && hb && +hb.up < 10) { died = true; why = 'last run died ' + hb.up + ' s in'; } } catch (e) {}
+    const hb = JSON.parse(localStorage.getItem('jax.bbhb') || 'null'); if (!died && localStorage.getItem('jax.bbok') === '0') { died = true; why = 'the last run did not close cleanly' + (hb ? ' (' + hb.up + ' s in)' : ''); } } catch (e) {}   /* (2040) ANY unclean last run: his b2036 title deaths each came right after a play crash (iOS memory still under pressure) -- no extra decode on that launch */
   const want = !off && first && !died && !/[?&](go=1|nosplash=1|splashscene=1)\b/.test(location.search);
   window.JAXSPLASH = { want, why };
   if (!want) { window._majiaDone = true; openGate(); return; }
