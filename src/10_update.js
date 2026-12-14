@@ -820,6 +820,8 @@ async function wuSounds() { const L = (typeof sndHot === 'function' ? sndHot() :
    for the LOOK's target again -- with the look on, play draws the world only through the look's target, so the canvas variants were never used. ONE PATH:
    compiled for the path play draws with. Perf PERFORMANCE: LOADER COMPILE PATH (jax.wupath). */
 const WUPATH = { look: (() => { try { return localStorage.getItem('jax.wupath') !== 'both'; } catch (e) { return true; } })() };
+const WUGOL = { on: (() => { try { return localStorage.getItem('jax.wugol') !== '0'; } catch (e) { return true; } })() };
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'LOADER WARMS A GOLEM: ' + (WUGOL.on ? 'ON' : 'OFF') + ' -- next load'; l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); WUGOL.on = !WUGOL.on; l(); try { localStorage.setItem('jax.wugol', WUGOL.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
 function wuPathCompile(o, sc) { if (WUPATH.look && KL.on) { if (!WARMUP.rt) WARMUP.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }); const pv = renderer.getRenderTarget(); renderer.setRenderTarget(WARMUP.rt); try { return renderer.compile(o, camera, sc); } finally { renderer.setRenderTarget(pv); } } return renderer.compile(o, camera, sc); }
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'LOADER COMPILE PATH: ' + (WUPATH.look ? 'LOOK ONLY (the path play draws with)' : 'BOTH (canvas + look: the old double set)') + ' -- next load'; lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); WUPATH.look = !WUPATH.look; lb(); try { localStorage.setItem('jax.wupath', WUPATH.look ? 'look' : 'both'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
@@ -994,7 +996,7 @@ function playLoad() { if (PLOAD.on) { try { ldlog('PLAY LOADER asked again while
            power motes are dropped and the COMBO restored */
         let W = null, F = null; const d = camera.getWorldDirection(new THREE.Vector3()); d.y = 0; d.normalize(); const ax = camera.position.x + 600, az = camera.position.z + 600;
         const combo0 = { n: COMBO.n, t: COMBO.t, best: COMBO.best }, motes0 = POWER.motes.length;
-        try { W = spawnWasp(ax, az); if (W && W.root && typeof pickWarm === 'function') pickWarm(W.root); /* (1530) its skinned body, both paths: 600 m off it is culled and never drew -- the first real wasp compiled it */ } catch (e) {} try { F = spawnFlyer(ax + 1.5, az); } catch (e) {}
+        try { W = spawnWasp(ax, az); if (W && W.root && typeof pickWarm === 'function') pickWarm(W.root); /* (1530) its skinned body, both paths: 600 m off it is culled and never drew -- the first real wasp compiled it */ } catch (e) {} try { F = spawnFlyer(ax + 1.5, az); } catch (e) {} if (WUGOL.on) try { const hm = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), lcrHolo()); hm.position.set(ax + 1, camera.position.y, az); scene.add(hm); if (typeof pickWarm === 'function') pickWarm(hm); scene.remove(hm); hm.geometry.dispose(); } catch (e) {} /* (1998) + the loot crate's hologram (05s lcrHolo: compiled at the first crate, mid-fight) */ let Gw = null; if (WUGOL.on) try { Gw = addGolem(ax - 1.5, az, 0); if (Gw && Gw.m && typeof pickWarm === 'function') pickWarm(Gw.m); } catch (e) {} /* (1998) + ONE GOLEM (his 1993 worst frame: 'Golems 3' + 3 compiles; headless its skin's program was the one never warmed) */
         try { explode(new THREE.Vector3(ax, camera.position.y + 4, az), 1.6, .3, 0, false, 'boom'); } catch (e) {}
         /* (1059) the rest of a fight's firsts: one DROPPED GUN of each kind (the rim-lit pickup clone, 05g worldGun), a HERO DEATH (her shatter + the boom,
            11 netBodyBurst / heroBoom, on a throwaway clone of her) and the respawn SHIELD shell (12 rshShell) -- all far away, all gone after */
@@ -1013,7 +1015,7 @@ function playLoad() { if (PLOAD.on) { try { ldlog('PLAY LOADER asked again while
           try { for (let i = 0; i < 4; i++) spark(new THREE.Vector3(ax, y0 + 2, az + 5), new THREE.Vector3(0, 2, 0), .5, .3, i * 4); } catch (e) {}
           try { ringFx(new THREE.Vector3(ax + 2, y0, az + 6), { kind: 'shock' }); } catch (e) {} }
         await frame(); await frame(); newObjPatch(scene); warmAll();
-        try { if (W && W.alive !== false) waspDie(W, new THREE.Vector3(0, 1, 0)); } catch (e) {} try { if (F && F.alive) flyerDie(F, new THREE.Vector3(0, 1, 0), 'shot'); } catch (e) {}
+        try { if (W && W.alive !== false) waspDie(W, new THREE.Vector3(0, 1, 0)); } catch (e) {} try { if (Gw && Gw.alive) removeGolem(Gw); } catch (e) {} try { if (F && F.alive) flyerDie(F, new THREE.Vector3(0, 1, 0), 'shot'); } catch (e) {}
         POWER.motes.length = Math.min(POWER.motes.length, motes0); Object.assign(COMBO, combo0);
         await wait(700); newObjPatch(scene); warmAll(); await frame(); POWER.motes.length = Math.min(POWER.motes.length, motes0); Object.assign(COMBO, combo0);
         /* (1322, his HEAVY MG pickup froze, then the context lost) every weapon IN HER HAND for two real frames under the cover: the held-gun variants (the
