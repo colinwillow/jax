@@ -216,7 +216,7 @@ function update(dt) {
       if (air && P.dlaunch) {} else { /* (05g DIRECTIONAL LAUNCH) the arc is the arc: no air control, no air drag until she lands */ const dx = target.x - P.vel.x, dz = target.z - P.vel.z, dl = Math.hypot(dx, dz), st = acc * dt;
       if (dl <= st) { P.vel.x = target.x; P.vel.z = target.z; } else { P.vel.x += dx / dl * st; P.vel.z += dz / dl * st; } }
     }
-    if (!air && asking) { // GRIP: kill the sideways part
+    if (!air && asking && (target.x * target.x + target.z * target.z) > 1e-8) { // GRIP: kill the sideways part   /* (2020) never on a zero target: tl 0 made her velocity NaN (seen after a skate land roll: she vanished) */
       const tl = Math.hypot(target.x, target.z), ux = target.x / tl, uz = target.z / tl, along = P.vel.x * ux + P.vel.z * uz;
       const sx = P.vel.x - ux * along, sz = P.vel.z - uz * along, f = Math.exp(-(csk ? CSK.grip : MV.grip) * dt);
       P.vel.x = ux * along + sx * f; P.vel.z = uz * along + sz * f;
