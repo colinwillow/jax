@@ -490,6 +490,10 @@ function skLiftLearn(dt) { const P = player, S = P.sk; if (!SKLF.on || SKLF.fix[
   const ok = !!(S && S.gnd && P.skIdle && SKST.k > .99 && SKFD.k >= 1 && !selecting && Math.hypot(S.v.x, S.v.z) < .3); if (!ok) { A.calm = 0; A.t = 0; A.sum = 0; A.n = 0; return; }   /* (1718) only a SETTLED idle: the spawn / landing settle read 6-7 cm deep */
   if ((A.calm += dt) < SKLF.settle) return; const lo = skWheelLow(); if (lo == null) return; const fl = floorBelow(P.pos.x, P.pos.z, P.pos.y + 1); A.t += dt; A.sum += lo - fl; A.n++;
   if (A.t >= SKLF.span && A.n >= 5) { SKLF.fix[charId] = Math.max(-.06, Math.min(.06, SKLF.over - A.sum / A.n)); SKLF.dbg[charId] = { was: +(A.sum / A.n * 100).toFixed(2), fix: +(SKLF.fix[charId] * 100).toFixed(2) }; } }
+/* (1959) SKATES FOLDED: HIDDEN (default: skates off + folded = no skate gear at all on her feet) / PLATE (1657: the folded plate + heel nozzle stay on her boots in the arena). Perf PLAYER & MOVES. */
+var SKFOLD = { mode: (() => { try { return localStorage.getItem('jax.skfold') === 'PLATE' ? 'PLATE' : 'HIDDEN'; } catch (e) { return 'HIDDEN'; } })() };
+setTimeout(() => { if (window.JAX && window.JAX.blades) { window.JAX.blades.SKFOLD = SKFOLD; window.JAX.blades.SKFD = SKFD; } if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'SKATES FOLDED: ' + (SKFOLD.mode === 'HIDDEN' ? 'HIDDEN (no skate gear on foot)' : 'PLATE (1657: the plate stays on her boots)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SKFOLD.mode = SKFOLD.mode === 'HIDDEN' ? 'PLATE' : 'HIDDEN'; try { localStorage.setItem('jax.skfold', SKFOLD.mode); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
 function skateFeet(dt) { if (!skArena() && typeof cskFull === 'function' && (cskFull() || BOOST2.on)) { try { bladesTick(dt); } catch (e) {} }   /* (1765) the boost meter / FX / voice in the city (the arena ticks it in arnTick) */
   const arn = typeof ARN !== 'undefined' && ARN && ARN.on, want = arn ? !!(BLADES.want && ARN.built) : cskOn(), show = !!(model && !selecting);   /* (1744) + the city skates (CSK) */   /* (1657) the folded plate is part of her boots in the arena (sheet B, left) */
   const all = () => [SKFD.plate, SKFD.truck, SKFD.hub, SKFD.rim, SKFD.noz, SKFD.ring];
@@ -498,7 +502,7 @@ function skateFeet(dt) { if (!skArena() && typeof cskFull === 'function' && (csk
   const k0 = SKFD.k; SKFD.k = Math.max(0, Math.min(1, SKFD.k + (want ? 1 : -1) * dt / BLADES.foldT));
   if (want && k0 === 0 && SKFD.k > 0) { try { sfxSet('ping', .32, 1.5, 1.7); } catch (e) {} SKFD.land = 0; }   /* the latch */
   if (!want && k0 === 1 && SKFD.k < 1) { try { sfxSet('ping', .28, 1.3, 1.45); } catch (e) {} }
-  if (!show || !(arn || want || SKFD.k > 0)) { for (const m of all()) if (m) m.visible = false; return; } if (!SKFD.plate) skfBuild();
+  if (!show || !((arn && SKFOLD.mode === 'PLATE') || want || SKFD.k > 0)) { for (const m of all()) if (m) m.visible = false; return; } if (!SKFD.plate) skfBuild();   /* (1959) folded + off = NOTHING drawn (the heroes' sprint test: a wheel-like ring at her heels on foot); PLATE = the 1657 boots look */
   if (SKF.model !== model) { SKF.model = model; const f = re => { let b = null; model.traverse(o => { if (!b && o.isBone && re.test(o.name)) b = o; }); return b; };
     SKF.bones = [[f(/LeftFoot$/), f(/LeftToeBase$/)], [f(/RightFoot$/), f(/RightToeBase$/)]]; SKF.seat = SKF.bones.every(([a, t]) => a && t) ? skfSeat() : null; }
   if (!SKF.seat) { for (const m of all()) m.visible = false; return; }
