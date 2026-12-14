@@ -9,15 +9,15 @@
 // (every motion is a periodic function of one clock: no reset, no jump). Later: a door locked by the sigil uses facing 'wall' + charge.
 const SIGK = { list: [] };
 function sigilKit(o = {}) { const res = o.res || 512, cv = document.createElement('canvas'); cv.width = cv.height = res; const g = cv.getContext('2d');
-  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-  const U = 240, r = o.r || 1, size = r * (U / 117) * 2;   /* the canvas spans 240 emblem units of radius (the waves run out past the outer ring, ~117) */
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = o.aniso || 4; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter;
+  const U = o.span || 240, r = o.r || 1, size = r * (U / 117) * 2;   /* the canvas spans 240 emblem units of radius (the waves run out past the outer ring, ~117) */
   const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, color: new THREE.Color(1, 1, 1) });
   const mesh = new THREE.Mesh(new THREE.CircleGeometry(size / 2, 64), mat); mesh.renderOrder = 6; if (o.facing !== 'wall') mesh.rotation.x = -Math.PI / 2; mesh.frustumCulled = true;
-  const K = { mesh, cv, g, tex, charge: 0, k: o.k == null ? 1.4 : o.k, cyan: o.cyan || '#36f4ff', pink: o.pink || '#ff3ad2', hot: o.hot || '#ffe2f7', white: '#e8feff', drawn: -1, lw: o.lw || 1, /* (05za, the hub stage: thinner lines; 1 = the title's) */ t0: performance.now() / 1000, tt: 0, lt: 0 };
+  const K = { mesh, cv, g, tex, charge: 0, k: o.k == null ? 1.4 : o.k, cyan: o.cyan || '#36f4ff', pink: o.pink || '#ff3ad2', hot: o.hot || '#ffe2f7', white: '#e8feff', drawn: -1, lw: o.lw || 1, span: o.span || 240, /* (1971) span < 240: the canvas covers less than the waves' full reach (more texels on the design; the waves fade at its edge) */ /* (05za, the hub stage: thinner lines; 1 = the title's) */ t0: performance.now() / 1000, tt: 0, lt: 0 };
   K.set = c => { K.charge = Math.max(0, Math.min(1, c)); }; K.dispose = () => { mesh.geometry.dispose(); mat.dispose(); tex.dispose(); const i = SIGK.list.indexOf(K); if (i >= 0) SIGK.list.splice(i, 1); };
-  mesh.onBeforeRender = (rr) => { const f = rr.info.render.frame; if (K.drawn === f) return; K.drawn = f; sigDraw(K); };   /* redrawn only when it is actually drawn */
+  mesh.onBeforeRender = (rr) => { const f = rr.info.render.frame; if (K.drawn === f) return; if (o.fps) { const n = performance.now(); if (n - (K.dT || 0) < 1000 / o.fps - 2) return; K.dT = n; } K.drawn = f; sigDraw(K); };   /* o.fps: a redraw cap (a big canvas) */   /* redrawn only when it is actually drawn */
   SIGK.list.push(K); return K; }
-function sigDraw(K) { const g = K.g, W = K.cv.width, sc = W / 2 / 240, now = performance.now() / 1000, dt = Math.min(.1, K.lt ? now - K.lt : .016); K.lt = now;
+function sigDraw(K) { const g = K.g, W = K.cv.width, sc = W / 2 / (K.span || 240), now = performance.now() / 1000, dt = Math.min(.1, K.lt ? now - K.lt : .016); K.lt = now;
   const e = K.charge; K.tt += dt * (1 + .9 * e); const t = K.tt;   /* charge = faster (the clock's SPEED blends; motions stay periodic) */
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, W); g.setTransform(sc, 0, 0, sc, W / 2, W / 2); g.lineCap = 'round'; g.lineJoin = 'round';
   const TAU = Math.PI * 2, D2R = Math.PI / 180, lum = .55 + .45 * e;
@@ -54,7 +54,7 @@ function sigDraw(K) { const g = K.g, W = K.cv.width, sc = W / 2 / 240, now = per
     const p = (rr, tt) => [cx + Math.cos(a + tt) * rr, cy + Math.sin(a + tt) * rr]; neon(() => { g.moveTo(...p(R, 0)); g.lineTo(...p(R, 2.094)); g.lineTo(...p(R, -2.094)); g.closePath(); }, K.cyan, 3.4, .95); }   /* corner triangles: they push out, never turn */
   { const push = 7 * Math.max(0, Math.sin(t / 1.6 * TAU)); for (const [ux, uy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) { const px = -uy, py = ux, a0 = 40 + push, b0 = 50 + push, w = 4; g.beginPath(); g.moveTo(ux * a0 + px * -w, uy * a0 + py * -w); g.lineTo(ux * b0 + px * -w, uy * b0 + py * -w); g.lineTo(ux * b0 + px * w, uy * b0 + py * w); g.lineTo(ux * a0 + px * w, uy * a0 + py * w); g.closePath(); g.globalAlpha = .8; g.fillStyle = K.pink; g.fill(); g.strokeStyle = K.hot; g.lineWidth = 1.2; g.stroke(); } }   /* the cross ticks */
   { const pu = .5 + .5 * Math.sin(t / 1.6 * TAU), hot = 1 + .35 * e; g.globalAlpha = .6; g.strokeStyle = K.pink; g.lineWidth = 2.5; g.beginPath(); g.arc(0, 0, 15 + 2 * pu, 0, TAU); g.stroke(); g.globalAlpha = 1; g.fillStyle = K.pink; g.beginPath(); g.arc(0, 0, 9 * hot, 0, TAU); g.fill(); g.fillStyle = K.hot; g.beginPath(); g.arc(0, 0, 4.6 * hot, 0, TAU); g.fill(); }   /* the TARGET core */
-  g.globalAlpha = 1; K.tex.needsUpdate = true; K.mesh.material.color.setScalar(Math.min(3.2, K.k * (.75 + .6 * e))); }
+  g.globalAlpha = 1; if (K.span < 240) { g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'destination-in'; if (!K.fadeG) { K.fadeG = g.createRadialGradient(W / 2, W / 2, W / 2 * .78, W / 2, W / 2, W / 2); K.fadeG.addColorStop(0, '#fff'); K.fadeG.addColorStop(1, 'rgba(255,255,255,0)'); } g.fillStyle = K.fadeG; g.fillRect(0, 0, W, W); g.globalCompositeOperation = 'source-over'; } K.tex.needsUpdate = true; K.mesh.material.color.setScalar(Math.min(3.2, K.k * (.75 + .6 * e))); }
 // ---- USE 1: under her feet on the CHARACTER-SELECT stage (the title set). SIGIL FLOOR: ON (jax.sigilFloor). Brighter as the stage rises / a hero is picked.
 const SIGF = { on: (() => { try { return localStorage.getItem('jax.sigilFloor') !== 'OFF'; } catch (e) { return true; } })(), K: null, pick: 0, lastId: null };
 function sigFloorTick() { if (!SIGF.on || typeof selecting === 'undefined' || !selecting || !model) { if (SIGF.K) SIGF.K.mesh.visible = false; return; }
@@ -65,7 +65,12 @@ function sigFloorTick() { if (!SIGF.on || typeof selecting === 'undefined' || !s
   SIGF.pick = Math.max(0, SIGF.pick - .012); SIGF.K.set(.4 + .6 * SIGF.pick); }
 (function sigLoop() { requestAnimationFrame(sigLoop); try { sigFloorTick(); } catch (e) {} })();
 // ---- USE 2: in the PORTAL when nothing is armed (08f placesMirrorScene adds it to the hole scene). SIGIL PORTAL: ON (jax.sigilPortal).
-const SIGP = { on: (() => { try { return localStorage.getItem('jax.sigilPortal') !== 'OFF'; } catch (e) { return true; } })(), K: null };
+const SIGP = { lw: (() => { try { return localStorage.getItem('jax.portalSigilLine') === '0.7' ? .7 : 1; } catch (e) { return 1; } })(), /* (1971) PORTAL SIGIL LINE: 1.0 / 0.7 (thinner) */ on: (() => { try { return localStorage.getItem('jax.sigilPortal') !== 'OFF'; } catch (e) { return true; } })(), K: null,
+  size: (() => { try { return localStorage.getItem('jax.portalSigilSize') === '1.0' ? 1 : .5; } catch (e) { return .5; } })() };   /* (1971, Colin: 'shrink the design in the middle of the portal to like half the size ... the lines aren't so blurry') PORTAL SIGIL SIZE: 0.5 (default) / 1.0 (the 1941 size) */
 setTimeout(() => { if (typeof perfRow !== 'function') return; for (const [lab, key, O] of [['SIGIL FLOOR', 'jax.sigilFloor', SIGF], ['SIGIL PORTAL', 'jax.sigilPortal', SIGP]]) { const b = document.createElement('button'), l = () => b.textContent = lab + ': ' + (O.on ? 'ON' : 'OFF'); l();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); O.on = !O.on; try { localStorage.setItem(key, O.on ? 'ON' : 'OFF'); } catch (er) {} l(); }); perfRow('TITLE', b); }
+  { const b = document.createElement('button'), l = () => b.textContent = 'PORTAL SIGIL SIZE: ' + (SIGP.size === 1 ? '1.0 (full face)' : '0.5 (centred)'); l();
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SIGP.size = SIGP.size === 1 ? .5 : 1; try { localStorage.setItem('jax.portalSigilSize', SIGP.size === 1 ? '1.0' : '0.5'); } catch (er) {} if (SIGP.K) { const m = SIGP.K.mesh; if (m.parent) m.parent.remove(m); SIGP.K.dispose(); SIGP.K = null; } l(); }); perfRow('TITLE', b); }
+  { const b = document.createElement('button'), l = () => b.textContent = 'PORTAL SIGIL LINE: ' + (SIGP.lw === 1 ? '1.0' : '0.7 (thinner)'); l();
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SIGP.lw = SIGP.lw === 1 ? .7 : 1; try { localStorage.setItem('jax.portalSigilLine', SIGP.lw === 1 ? '1.0' : '0.7'); } catch (er) {} if (SIGP.K) SIGP.K.lw = SIGP.lw; l(); }); perfRow('TITLE', b); }
   if (window.JAX) JAX.sigil = { SIGF, SIGP, SIGK, kit: sigilKit }; }, 0);
