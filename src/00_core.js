@@ -114,8 +114,9 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); AUTOUPD.on = !AUTOUPD.on; lb(); try { localStorage.setItem('jax.autoupd', AUTOUPD.on ? '1' : '0'); } catch (er) {} }); perfRow('DEBUG', b); }, 0);
 /* (2026) RECORD MODE (the hold button: index.html #recbtn): music muted everywhere (10 MUSIC through its own REC gain), every SFX / voice kept, the debug pills hidden
    (html.recmode CSS); carried on every navGo (?rec=1) + sessionStorage. Perf AUDIO: RECORD MODE ON / OFF. Debug: JAX.rec */
-const REC = { on: !!window.JAXREC, set(v) { REC.on = !!v; window.JAXREC = REC.on; try { if (REC.on) sessionStorage.setItem('jax.rec', '1'); else sessionStorage.removeItem('jax.rec'); } catch (e) {} document.documentElement.classList.toggle('recmode', REC.on); REC.apply(); try { if (window.JAXRECUI) window.JAXRECUI(); } catch (e) {} },
-  apply() { try { const m = typeof MUSIC !== 'undefined' ? MUSIC : null; if (!m) return; if (m.recG) m.recG.gain.value = REC.on ? 0 : 1; if (m.el) m.el.muted = REC.on && !m.recG; } catch (e) {} } };
+const REC = { get on() { return !!window.JAXREC; }, /* LIVE: the boot screen's hold can arm it at any moment of the boot (before this module or after) */ set(v) { window.JAXREC = !!v; try { if (REC.on) sessionStorage.setItem('jax.rec', '1'); else sessionStorage.removeItem('jax.rec'); } catch (e) {} document.documentElement.classList.toggle('recmode', REC.on); REC.apply(); try { if (window.JAXRECUI) window.JAXRECUI(); } catch (e) {} },
+  apply() { REC.was = REC.on; try { const m = typeof MUSIC !== 'undefined' ? MUSIC : null; if (!m) return; if (m.recG) m.recG.gain.value = REC.on ? 0 : 1; if (m.el) m.el.muted = REC.on && !m.recG; } catch (e) {} } };
+setInterval(() => { if (REC.was !== REC.on) REC.apply(); }, 300);   /* armed from the boot screen after the music started: applied here */
 function navGo(url) { try { ldlog('navGo ' + String(url).slice(0, 60)); } catch (e) {} const u = new URL(url, location.href); u.searchParams.set('b', String(BUILD)); if (REC.on) u.searchParams.set('rec', '1'); /* (2026) RECORD MODE carries */ u.searchParams.set('t', String(Date.now() % 1e8)); location.href = u.href; }
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
