@@ -473,3 +473,18 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
   - Landscape: centre (627, 188), no overlaps.
 - The right thumb pad is dynamic (its origin is the touch-down), so the button simply takes its own patch, like the grenade above it.
 - The perfect-reload timing bar is unchanged. OLD = the small capsule.
+
+## HUD SURGE + BREAK-OFF (his, Dec 14: "really dynamic, and shows you, man, you just got hit")
+- One shared effect: hudPulse(el, 'hit' | 'gain', strength). An element first = the new surge; the 11b form hudPulse(kind, s, el) still runs its LIT neon layer.
+- The SURGE: a pre-made gradient band in a clip layer, moved with transform; the glass wash is opacity only.
+  - On the top panel the layer is masked by the panel art (it lights the glass, not the empty corners). A div holds the layer itself; an svg / img gets a short fixed overlay.
+  - hit = white-hot core with red edges + a red wash; gain = cyan / green.
+  - Hits within 120 ms merge (proof: 3 hits in 4 ms = 1 surge + 2 merged).
+- HIT on the health bar (an hpDraw wrap): the panel surges, and its strength scales with the damage.
+  - Each lost chunk (an hpChunkFall wrap) is a clone over its slot: green -> RED (cross-fade + swell), cracks out, falls with gravity + spin, fades. Gone ~.6 s after the break, with 3 shards.
+  - Big hits (>= 20% of max) shake the whole panel, scaled by the damage.
+- HEAL: a cyan surge; the new chunks pop 0 -> 1.1 -> 1 (staggered) with a glint.
+- GAINS: POWER / VOLTS values, the power-up rail button, and the weapon button on an ammo pickup (sfxAmmo wrap).
+- No CSS filter / drop-shadow / backdrop-filter; no loops (WAAPI per event; nothing running between events).
+- Perf LOOK: HUD PULSE (the surge) ON / OFF, HUD BREAK-OFF ON / OFF (OFF = the old fall).
+- Test (work/hsg.mjs): the animations are frozen at set times for the strips (headless is too slow to grab them live).

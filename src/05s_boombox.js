@@ -1721,3 +1721,69 @@ function rlbPlace(E, gr) { const b = E.btn; if (b.dataset.mag !== 'rl') { b.data
 function rlbRing() { if (!RLB.on || !RLB.ring || typeof AR === 'undefined') return; const S = AR.st; let u = 0; if (S) u = clamp((S.t - (S.lead || 0)) / Math.max(.01, S.end - (S.lead || 0)), 0, 1);
   if (RLB.u !== u) { RLB.u = u; RLB.ring.setAttribute('stroke-dashoffset', (144.5 * (1 - u)).toFixed(1)); } }
 { const loop = () => { try { rlbRing(); } catch (e) {} requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
+// ================================================================ HUD SURGE + BREAK-OFF (Colin, Dec 14: "really dynamic, and shows you, man, you just got hit")
+// One shared effect: hudPulse(el, 'hit' | 'gain', strength) -- the 11b hudPulse(kind, s, el) still works as before (its LIT layer); an ELEMENT first = this.
+//   SURGE: a bright band sweeps the element left -> right (HSG.dur s) and lights its see-through glass for a moment. A pre-made gradient band in a clip layer,
+//   moved with transform + opacity only. On the top HUD panel the layer is MASKED by the panel art (it lights the glass, not the empty corners); a div gets
+//   the layer inside it (its corners); an svg / img gets a short-lived fixed overlay over its box. 'hit' = white-hot core, red edges + a red wash; 'gain' =
+//   cyan / green. Hits within HSG.merge s MERGE (the surge already running carries on, no restart, no mush).
+//   HIT on the health bar (an hpDraw wrap): the panel surges; each lost chunk flashes green -> RED, cracks off its slot and FALLS (a jolt out, a drop with
+//   gravity + spin, fade; a DOM clone, transform / opacity, gone ~.6 s after it breaks); big hits shake the panel, scaled by the damage (a chip vs a chunk).
+//   HEAL: a cyan surge, the new chunks pop in (0 -> 1.1 -> 1) with a glint. GAINS elsewhere: POWER / VOLTS values, the power-up rail button, the weapon on ammo.
+//   No CSS filter / drop-shadow / backdrop-filter; nothing runs between events. Perf LOOK: HUD PULSE (this surge) ON / OFF, HUD BREAK-OFF ON / OFF (OFF =
+//   the old fall). (11b's own HUD PULSES switch is its LIT neon layer, separate.)
+var HSG = { on: (() => { try { return localStorage.getItem('jax.hudsurge') !== '0'; } catch (e) { return true; } })(), brk: (() => { try { return localStorage.getItem('jax.hudbreak') !== '0'; } catch (e) { return true; } })(),
+  dur: .25, merge: .12, n: { hit: 0, gain: 0, merged: 0, fall: 0 } };
+function hsgLayer(el) { if (el._hsg) return el._hsg; const L = document.createElement('div'); L.className = 'hsg';
+  L.style.cssText = 'position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:4;border-radius:inherit;opacity:0';
+  if (el === (typeof hudStack !== 'undefined' ? hudStack : null)) { const im = typeof hudStackImg !== 'undefined' && hudStackImg.src; if (im) { L.style.webkitMaskImage = L.style.maskImage = 'url("' + im + '")'; L.style.webkitMaskSize = L.style.maskSize = '100% 100%'; L.dataset.mask = im; } }
+  const wash = document.createElement('div'); wash.style.cssText = 'position:absolute;inset:0'; const band = document.createElement('div'); band.style.cssText = 'position:absolute;top:-10%;bottom:-10%;left:0;width:46%;transform:translateX(-110%)';
+  L.append(wash, band); el.appendChild(L); return el._hsg = { L, wash, band, t: 0, a: [] }; }
+function hsgCols(kind) { return kind === 'hit' ? { band: 'linear-gradient(90deg,rgba(255,60,80,0),rgba(255,90,110,.55) 30%,rgba(255,255,255,.95) 50%,rgba(255,90,110,.55) 70%,rgba(255,60,80,0))', wash: 'rgba(255,50,70,.30)' }
+  : { band: 'linear-gradient(90deg,rgba(54,244,255,0),rgba(80,255,190,.5) 30%,rgba(220,255,250,.95) 50%,rgba(80,255,190,.5) 70%,rgba(54,244,255,0))', wash: 'rgba(54,244,255,.24)' }; }
+function hudSurge(el, kind = 'hit', s = 1) { if (!HSG.on || !el || !el.isConnected) return false; s = Math.max(.2, Math.min(1, +s || 1)); const now = performance.now() / 1000;
+  let host = el, tmp = null; const tag = (el.tagName || '').toLowerCase(); if (tag === 'svg' || tag === 'img' || el instanceof SVGElement) {   /* can't hold the layer: a fixed overlay over its box, removed after */
+    const r = el.getBoundingClientRect(); if (!r.width) return false; tmp = document.createElement('div'); tmp.style.cssText = `position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;border-radius:${Math.min(r.width, r.height) / 2}px;pointer-events:none;z-index:30`; document.body.appendChild(tmp); host = tmp; }
+  else if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
+  const H = hsgLayer(host); if (!tmp && H.L.dataset.mask && typeof hudStackImg !== 'undefined' && H.L.dataset.mask !== hudStackImg.src) { H.L.style.webkitMaskImage = H.L.style.maskImage = 'url("' + hudStackImg.src + '")'; H.L.dataset.mask = hudStackImg.src; }
+  if (!tmp && H.kind === kind && now - H.t < HSG.merge) { HSG.n.merged++; return true; }   /* a burst: the surge already running carries it */
+  H.kind = kind; H.t = now; HSG.n[kind] = (HSG.n[kind] || 0) + 1; for (const a of H.a) a.cancel(); const C = hsgCols(kind); H.band.style.background = C.band; H.wash.style.background = C.wash; const ms = HSG.dur * 1000 * (.85 + .3 * s);
+  H.a = [H.L.animate([{ opacity: 0 }, { opacity: .55 + .45 * s, offset: .12 }, { opacity: .5 + .4 * s, offset: .7 }, { opacity: 0 }], { duration: ms + 220, easing: 'ease-out' }),
+    H.band.animate([{ transform: 'translateX(-110%)' }, { transform: 'translateX(230%)' }], { duration: ms, easing: 'cubic-bezier(.3,0,.25,1)', fill: 'both' }),
+    H.wash.animate([{ opacity: 0 }, { opacity: .9 * s, offset: .3 }, { opacity: 0 }], { duration: ms + 220, easing: 'ease-out' })];
+  if (tmp) H.a[0].onfinish = () => tmp.remove(); return true; }
+/* the chunk BREAK-OFF: a clone over the empty slot -- green, flashes RED (two stacked images cross-fading + a swell), cracks out, falls (gravity + spin), fades */
+function hsgFall(d, c, delay = 0) { const r = d.firstChild && d.firstChild.getBoundingClientRect(); if (!r || !r.width) return; HSG.n.fall++; const side = Math.random() < .5 ? -1 : 1, T = 900, dl = delay * 1000;
+  const box = document.createElement('div'); box.style.cssText = `position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;z-index:21;pointer-events:none;will-change:transform,opacity`;
+  const g = document.createElement('img'), rd = document.createElement('img'); g.alt = rd.alt = ''; g.src = hudArt('hud_chunk_' + (c || 'green')); rd.src = hudArt('hud_chunk_red');
+  for (const i of [g, rd]) i.style.cssText = 'position:absolute;inset:0;width:100%;height:100%'; rd.style.opacity = '0'; box.append(g, rd); document.body.appendChild(box);
+  const dx = side * (16 + Math.random() * 22), dy = 64 + Math.random() * 40, rot = side * (70 + Math.random() * 110);
+  rd.animate([{ opacity: 0 }, { opacity: 0, offset: .1 }, { opacity: 1, offset: .26 }, { opacity: 1 }], { duration: T, delay: dl, fill: 'both' });
+  const A = box.animate([{ transform: 'translate(0,0) rotate(0) scale(1)', opacity: 1, offset: 0 }, { transform: 'translate(0,0) rotate(0) scale(1)', opacity: 1, offset: .12 },
+      { transform: 'translate(0,-2px) rotate(0) scale(1.18)', opacity: 1, offset: .26, easing: 'ease-out' }, { transform: `translate(${side * 5}px,-5px) rotate(${side * 10}deg) scale(1.08)`, opacity: 1, offset: .34, easing: 'cubic-bezier(.55,0,1,.6)' },
+      { transform: `translate(${dx}px,${dy}px) rotate(${rot}deg) scale(.85)`, opacity: 0, offset: 1 }], { duration: T, delay: dl, fill: 'both' });
+  A.onfinish = () => box.remove();
+  const col = c === 'amber' ? '#ffc23a' : '#ff4a5a'; for (let k = 0; k < 3; k++) { const s = document.createElement('div'), sz = 3 + Math.random() * 4; s.style.cssText = `position:fixed;left:${r.left + r.width / 2}px;top:${r.top + r.height / 2}px;width:${sz}px;height:${sz}px;z-index:21;pointer-events:none;background:${k ? col : '#fff'};clip-path:polygon(50% 0,100% 100%,0 70%);opacity:0`;
+    document.body.appendChild(s); const a = (Math.random() - .5) * 2.4; s.animate([{ transform: 'translate(0,0) rotate(0)', opacity: 1 }, { transform: `translate(${Math.sin(a) * 26}px,${30 + Math.random() * 26}px) rotate(${Math.random() * 360}deg)`, opacity: 0 }],
+      { duration: 520, delay: dl + T * .3, easing: 'cubic-bezier(.3,.4,.8,1)', fill: 'both' }).onfinish = () => s.remove(); } }
+function hsgGlint(d, delay) { const r = d.getBoundingClientRect(); if (!r.width) return; const box = document.createElement('div'); box.style.cssText = `position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;overflow:hidden;pointer-events:none;z-index:22`;
+  const b = document.createElement('div'); b.style.cssText = 'position:absolute;top:-20%;bottom:-20%;left:0;width:60%;transform:translateX(-120%) skewX(-20deg);background:linear-gradient(90deg,rgba(255,255,255,0),rgba(230,255,250,.85),rgba(255,255,255,0))'; box.appendChild(b); document.body.appendChild(box);
+  b.animate([{ transform: 'translateX(-120%) skewX(-20deg)' }, { transform: 'translateX(220%) skewX(-20deg)' }], { duration: 360, delay: delay + 120, easing: 'ease-out', fill: 'both' }).onfinish = () => box.remove(); }
+var HSGHP = { lastHit: 0, lastBreak: 0 };
+setTimeout(() => {
+  if (typeof hudPulse === 'function') hudPulse = (f => function (a, b, c) { if (a && typeof a === 'object' && a.nodeType === 1) return hudSurge(a, b, c); const r = f.apply(this, arguments);
+    try { const s = +b || 1; if (a === 'power' && typeof powEl !== 'undefined') hudSurge(powEl, 'gain', s); else if (a === 'volts' && typeof voltsEl !== 'undefined') hudSurge(voltsEl, 'gain', s);
+      else if (a === 'powerup') { const el = typeof c === 'string' && typeof INV !== 'undefined' ? INV.btn[c] : c; if (el && el.nodeType === 1) hudSurge(el, 'gain', 1); } } catch (e) {} return r; })(hudPulse);
+  if (typeof hpChunkFall === 'function') { const old = hpChunkFall; hpChunkFall = function (d, c) { if (!HSG.brk) return old.apply(this, arguments); HSGHP.lastBreak = performance.now() / 1000; return hsgFall(d, c, 0); }; }
+  if (typeof hpDraw === 'function') hpDraw = (f => function () { const was = HPBAR.shown; const r = f.apply(this, arguments); const hp = HPBAR.shown;
+    try { if (was >= 0 && hp !== was && typeof hudStack !== 'undefined') { const max = (typeof HP !== 'undefined' && HP.max) || 10;
+        if (hp < was) { const dmg = was - hp, s = Math.min(1, .45 + dmg / max * 2.2); hudSurge(hudStack, 'hit', s); const now = performance.now() / 1000;
+          if (dmg >= Math.max(2, max * .2) && now - HSGHP.lastHit > HSG.merge) { const a = 2 + Math.min(7, dmg / max * 18); hudStack.animate([{ translate: '0 0' }, { translate: `${-a}px ${a * .5}px` }, { translate: `${a * .8}px ${-a * .4}px` }, { translate: `${-a * .4}px ${a * .2}px` }, { translate: '0 0' }], { duration: 260 + dmg * 12, easing: 'ease-out' }); }
+          HSGHP.lastHit = now; }
+        else { hudSurge(hudStack, 'gain', Math.min(1, .5 + (hp - was) / max * 2)); for (let i = was; i < hp; i++) { const d = hpSegs[i]; if (!d) continue; for (const an of d.getAnimations()) an.cancel();
+            d.animate([{ scale: '0', opacity: 0 }, { scale: '1.1', opacity: 1, offset: .6 }, { scale: '1' }], { duration: 320, delay: (i - was) * 50, easing: 'ease-out', fill: 'backwards' }); hsgGlint(d, (i - was) * 50); } } } } catch (e) { if (!HSG.err) { HSG.err = 1; console.warn('hud surge', e); } }
+    return r; })(hpDraw);
+  if (typeof sfxAmmo === 'function') sfxAmmo = (f => function () { const r = f.apply(this, arguments); try { const W = typeof WPAIR !== 'undefined' && WPAIR.on && WPAIR.svg ? WPAIR.svg.querySelector('.main') || WPAIR.svg : document.getElementById('wswap'); if (W) hudSurge(W, 'gain', .8); } catch (e) {} return r; })(sfxAmmo);
+  if (typeof perfRow === 'function') for (const [lbl, k, ls] of [['HUD PULSE', 'on', 'jax.hudsurge'], ['HUD BREAK-OFF', 'brk', 'jax.hudbreak']]) { const b = document.createElement('button'), l = () => b.textContent = lbl + ': ' + (HSG[k] ? 'ON' : 'OFF') + (k === 'on' ? ' (a surge sweeps the glass on a hit / a gain)' : ' (a lost chunk flashes red, breaks off + falls)'); l();
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HSG[k] = !HSG[k]; try { localStorage.setItem(ls, HSG[k] ? '1' : '0'); } catch (er) {} l(); }); perfRow('LOOK', b); }
+  if (window.JAX) window.JAX.hsg = { HSG, hit: (n = 3) => { player.hp = Math.max(1, (player.hp ?? HP.max) - n); hpDraw(); }, heal: (n = 3) => hpHeal(n), pulse: (el, k, s) => hudSurge(typeof el === 'string' ? document.getElementById(el) : el, k, s) }; }, 0);
