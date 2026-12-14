@@ -89,7 +89,11 @@ function sigFloorTick() { if (!SIGF.on || typeof selecting === 'undefined' || !s
   { const Q = typeof QDROP !== 'undefined' ? QDROP : null, ss = x => x * x * (3 - 2 * x); let want = 0; if (Q && Q.ph === 'open') want = ss(Math.min(1, Q.t / .8)); else if (Q && (Q.ph === 'fall' || Q.ph === 'cover')) want = 1;   /* the trapdoor: the sigil + its dish open with the iris (and close back after) */
     SIGF.open = want >= SIGF.open ? want : Math.max(want, SIGF.open - .04); const U = SIGF.K.U, Rh = (Q && Q.R) || .95; U.uAp.value = SIGF.open * Rh; U.uOK.value = SIGF.open; U.uOM.value = SIGF.om; U.uR.value = SIGF.K.R; }
   const id = typeof charId !== 'undefined' ? charId : null; if (id !== SIGF.lastId) { SIGF.lastId = id; SIGF.pick = 1; }   /* a hero picked / the stage turned: a surge */
-  SIGF.pick = Math.max(0, SIGF.pick - .012); SIGF.K.set(.4 + .6 * SIGF.pick); }
+  SIGF.pick = Math.max(0, SIGF.pick - .012); SIGF.K.set(.4 + .6 * SIGF.pick);
+  /* (Colin, Dec 14: 'the light design from the loading screen ... it's still there and it doesn't leave, so he still just goes through it') the opening only pushed the
+     design out into a ring round the hole (its 1.37 m reach is past the .95 m iris), so the light pattern stayed over the drop. Now it LEAVES: the design fades to
+     nothing with the iris (gone by ~40 % open, before the blades clear) and only comes back once the trapdoor is shut; the dish under it still opens as before */
+  { const gone = Math.min(1, SIGF.open / .4); SIGF.K.mesh.material.opacity = 1 - gone; SIGF.K.mesh.material.visible = gone < .999; } }
 (function sigLoop() { requestAnimationFrame(sigLoop); try { sigFloorTick(); } catch (e) { if (!SIGF.err) { SIGF.err = 1; console.warn('[sigil floor]', e); } } })();
 // ---- USE 2: in the PORTAL when nothing is armed (08f placesMirrorScene adds it to the hole scene). SIGIL PORTAL: ON (jax.sigilPortal).
 const SIGP = { lw: (() => { try { return localStorage.getItem('jax.portalSigilLine') === '0.7' ? .7 : 1; } catch (e) { return 1; } })(), /* (1971) PORTAL SIGIL LINE: 1.0 / 0.7 (thinner) */ on: (() => { try { return localStorage.getItem('jax.sigilPortal') !== 'OFF'; } catch (e) { return true; } })(), K: null,
