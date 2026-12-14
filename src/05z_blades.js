@@ -399,7 +399,8 @@ function bladesTick(dt) { const on = bladesOn(); try { if (typeof skRollTick ===
   // (the existing puff / spark FX, no glow balls) until his sprite sheet: set BOOSTFX.draw = (heelPos, dir, k, dt) => {...} and it replaces them
   const hovJ = !!(player.sk && player.sk.hov && NOZ.mode === 'SWIVEL'); if (BOOST2.on || BOOST2.up || hovJ) { if (!BOOST2.lit) { BOOST2.lit = true; try { sfxSet('whoosh', .35, 1.3, 1.5); } catch (e) {} } try { sfxFootJet(1, 0); } catch (e) {}
     const d = SKF.nozD && SKF.mesh && SKF.mesh.visible ? _zbF.copy(SKF.nozD[0]).add(SKF.nozD[1]).normalize() : BOOST2.dir || _zbF.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)), H = SKF.heel && SKF.mesh && SKF.mesh.visible ? SKF.heel : [P.pos];   /* (1720) the thrust = against the nozzles' mouths (they swivel) */
-    if (BOOSTFX.draw) { for (const h of H) BOOSTFX.draw(h, d, hovJ && !BOOST2.on && !BOOST2.up ? .55 : 1, dt); }
+    BOOST2.fxK = hovJ && !BOOST2.on && !BOOST2.up ? .55 : 1; if (SKJA.on && SKF.heel && SKF.nozD && SKF.mesh && SKF.mesh.visible) BOOST2.fxNow = true;   /* (1966 BLADE JET ANCHOR) skateFeet emits them, this frame, from the placed nozzles */
+    else if (BOOSTFX.draw) { for (const h of H) BOOSTFX.draw(h, d, BOOST2.fxK, dt); }
     else if ((BOOST2.fxT = (BOOST2.fxT || 0) - dt) <= 0) { BOOST2.fxT = .025; try { for (const h of H) { for (let q = 0; q < 2; q++) puff(h.clone().addScaledVector(d, -.1 * q), d.clone().multiplyScalar(-rand(4, 7)).add(new THREE.Vector3(rand(-.25, .25), rand(-.15, .25), rand(-.25, .25))).add(P.vel.clone().multiplyScalar(.75)), rand(.2, .32), .1, .3, 0xeafeff, Math.random() < .7 ? 0x40e8ff : 0x9af6ff, true, .95, 2);   /* (sheet B: a CYAN flame out of the heel nozzle) */
       if (Math.random() < .8) spark(h.clone(), d.clone().multiplyScalar(-rand(6, 10)).add(P.vel.clone().multiplyScalar(.75)), rand(.18, .3), rand(.06, .11), 8, [.7, 2.2, 2.6], { drag: 2 }); } } catch (e) {} } }
   else BOOST2.lit = false; }
@@ -497,6 +498,19 @@ function skLiftLearn(dt) { const P = player, S = P.sk; if (!SKLF.on || SKLF.fix[
 var SKFOLD = { mode: (() => { try { return localStorage.getItem('jax.skfold') === 'PLATE' ? 'PLATE' : 'HIDDEN'; } catch (e) { return 'HIDDEN'; } })() };
 setTimeout(() => { if (window.JAX && window.JAX.blades) { window.JAX.blades.SKFOLD = SKFOLD; window.JAX.blades.SKFD = SKFD; } if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'SKATES FOLDED: ' + (SKFOLD.mode === 'HIDDEN' ? 'HIDDEN (no skate gear on foot)' : 'PLATE (1657: the plate stays on her boots)'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SKFOLD.mode = SKFOLD.mode === 'HIDDEN' ? 'PLATE' : 'HIDDEN'; try { localStorage.setItem('jax.skfold', SKFOLD.mode); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
+/* (1966, Colin: the blade jet flames "often not attached to the skates or point the wrong way, especially flipping or going fast") BLADE JET ANCHOR: the flames were
+   emitted from bladesTick, which runs BEFORE skateFeet places the skates -- last frame's nozzle (a metre behind at 30 m/s), and ONE averaged thrust for both feet.
+   ON: skateFeet emits them right after it builds each nozzle's matrix from this frame's pose (the anchor = the nozzle's mouth, SKF.heel[i]; the axis = that
+   nozzle's own world thrust, SKF.nozD[i]), per heel: the sheet flame (05zs) is drawn at the anchor along its own axis; the placeholder puffs inherit her velocity
+   so only the trail drifts. Holds through flips, tucks, walls, the ceiling, every hero's foot (the anchor rides the skate's seat on the foot bone). Perf. */
+var SKJA = { on: (() => { try { return localStorage.getItem('jax.skjetanchor') !== 'OFF'; } catch (e) { return true; } })(), dbg: {} };
+function skJetEmit(dt) { if (!BOOST2.fxNow) return; BOOST2.fxNow = false; const P = player, H = SKF.heel, D = SKF.nozD, k = BOOST2.fxK || 1; if (!H || !D) return;
+  if (BOOSTFX.draw) { for (let i = 0; i < 2; i++) BOOSTFX.draw(H[i], D[i], k, dt); }
+  else if ((BOOST2.fxT = (BOOST2.fxT || 0) - dt) <= 0) { BOOST2.fxT = .025; try { for (let i = 0; i < 2; i++) { const h = H[i], d = D[i]; for (let q = 0; q < 2; q++) puff(h.clone().addScaledVector(d, -.1 * q), d.clone().multiplyScalar(-rand(4, 7)).add(new THREE.Vector3(rand(-.25, .25), rand(-.15, .25), rand(-.25, .25))).add(P.vel.clone()), rand(.2, .32), .1, .3, 0xeafeff, Math.random() < .7 ? 0x40e8ff : 0x9af6ff, true, .95, 2);
+      if (Math.random() < .8) spark(h.clone(), d.clone().multiplyScalar(-rand(6, 10)).add(P.vel.clone()), rand(.18, .3), rand(.06, .11), 8, [.7, 2.2, 2.6], { drag: 2 }); } } catch (e) {} }
+  SKJA.dbg = { h: H.map(v => v.toArray().map(x => +x.toFixed(2))), d: D.map(v => v.toArray().map(x => +x.toFixed(2))) }; }
+setTimeout(() => { if (window.JAX && window.JAX.blades) { window.JAX.blades.SKJA = SKJA; window.JAX.blades.skxJet = () => { try { return SKX.jet; } catch (e) { return null; } }; } if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'BLADE JET ANCHOR: ' + (SKJA.on ? 'ON (flames from each nozzle, this frame, its own axis)' : 'OFF (old: last frame, one shared axis)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SKJA.on = !SKJA.on; try { localStorage.setItem('jax.skjetanchor', SKJA.on ? 'ON' : 'OFF'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
 function skateFeet(dt) { if (!skArena() && typeof cskFull === 'function' && (cskFull() || BOOST2.on)) { try { bladesTick(dt); } catch (e) {} }   /* (1765) the boost meter / FX / voice in the city (the arena ticks it in arnTick) */
   const arn = typeof ARN !== 'undefined' && ARN && ARN.on, want = arn ? !!(BLADES.want && ARN.built) : cskOn(), show = !!(model && !selecting);   /* (1744) + the city skates (CSK) */   /* (1657) the folded plate is part of her boots in the arena (sheet B, left) */
   const all = () => [SKFD.plate, SKFD.truck, SKFD.hub, SKFD.rim, SKFD.noz, SKFD.ring];
@@ -529,7 +543,7 @@ function skateFeet(dt) { if (!skArena() && typeof cskFull === 'function' && (csk
       [-1, 1].forEach((wz, w) => { const Tw = T.clone().multiply(SKFD.M2.makeTranslation(0, -.052, wz * .03)).multiply(SKFD.M2.makeRotationY(flat * Math.PI / 2)).multiply(SKFD.M2.makeRotationX(SKFD.spin));
         const n = i * 4 + t * 2 + w; SKFD.hub.setMatrixAt(n, hid ? SKFD.M2.makeScale(0, 0, 0) : Tw); SKFD.rim.setMatrixAt(n, hid ? SKFD.M2.makeScale(0, 0, 0) : Tw); if (SKF.touch) W.push(new THREE.Vector3().setFromMatrixPosition(Tw)); }); }); });
   if (SKF.touch) { SKF.touch = false; try { for (const p of W) { puff(p.clone(), new THREE.Vector3(rand(-.6, .6), rand(.2, .8), rand(-.6, .6)), rand(.08, .14), .1, .3, 0xe8e0f0, 0x6a6078, false, .6, 2); if (Math.random() < .6) spark(p.clone(), new THREE.Vector3(rand(-2, 2), rand(1, 3), rand(-2, 2)), rand(.15, .25), rand(.04, .07), 8, [.8, 2.2, 2.6], { drag: 2 }); } } catch (e) {} }
-  for (const m of all()) { m.instanceMatrix.needsUpdate = true; m.visible = true; } try { skLiftLearn(dt); } catch (e) {} }
+  for (const m of all()) { m.instanceMatrix.needsUpdate = true; m.visible = true; } try { skLiftLearn(dt); } catch (e) {} skJetEmit(dt); }
 // (Colin on 1602: "she's all contorted") RETARGET CHECK (debug): the source rig posed by his raw clip vs this hero posed by her retargeted copy, at the same time:
 // each limb segment's direction in model space (facing-free: both face +Z), the angle between them per segment. A correct retarget agrees to a few degrees
 function skcCheck(name, u = .3) { return skcSrc().then(D => { const rec = RECS[charId]; if (!D || !rec || !rec.act['sk_' + name]) return null;

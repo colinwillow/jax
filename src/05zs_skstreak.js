@@ -92,7 +92,7 @@ function skxPhase(Z, want, dt, R = [8, 24, 32]) { /* R: build ends, loop ends, f
   return Z.ph === 'build' ? Z.t : Z.ph === 'loop' ? R[0] + (Z.t % (R[1] - R[0])) : Z.ph === 'fade' ? R[1] + Z.t : -1; }
 // the camera-facing side of an axis X (for the jet + the sparks: billboarded about their own axis), leaning up
 function skxSide(X, out) { out.crossVectors(X, camera.getWorldDirection(_sxC)); if (out.lengthSq() < 1e-6) out.set(0, 1, 0); out.normalize(); if (out.y < 0) out.negate(); return out; }
-if (typeof BOOSTFX !== 'undefined') BOOSTFX.draw = (h, d, k, dt) => { if (SKS.mode === 'off') return; const J = SKX.jet; if (J.seenF !== clock) { J.seenF = clock; J.n = 0; } if (J.n < 2) J.H[J.n++].copy(h); J.d.copy(d); J.seen = clock; };
+if (typeof BOOSTFX !== 'undefined') BOOSTFX.draw = (h, d, k, dt) => { if (SKS.mode === 'off') return; const J = SKX.jet; if (J.seenF !== clock) { J.seenF = clock; J.n = 0; } if (J.n < 2) { (J.D = J.D || [new THREE.Vector3(), new THREE.Vector3()])[J.n].copy(d); J.H[J.n++].copy(h); } J.d.copy(d); J.seen = clock; };   /* (1966) + each heel's own axis (05z BLADE JET ANCHOR) */
 function skxTick(dt) { for (const k in SKX.sheets) SKX.sheets[k].q = 0; const P = player, sk = SKS.on && P.sk && !P.kd && !selecting, sheetOn = SKS.mode === 'sheet' || SKS.mode === 'both';
   const v = sk ? Math.hypot(P.vel.x, P.vel.z) : 0, k = SKS.k, B = sk ? sksBones() : null;
   _sxX.set(-P.vel.x, 0, -P.vel.z); if (_sxX.lengthSq() > 1e-4) _sxX.normalize(); else _sxX.set(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)); const side = _sxY.crossVectors(_sxU, _sxX).normalize();
@@ -105,9 +105,11 @@ function skxTick(dt) { for (const k in SKX.sheets) SKX.sheets[k].q = 0; const P 
   /* JET: from the 05z hook (the heels + the thrust), ignition / loop / cut-off */
   { const J = SKX.jet, on = sk && clock - J.seen < .1, fr = skxPhase(J, on, dt, [4, 12, 16]); /* his 4x4 C: 1 ignition + 2-4 grow, 5-12 loop, 13-16 sputter */ if (fr >= 0) { _sxC.copy(J.d).negate(); _sxC.lengthSq() > 1e-6 ? _sxC.normalize() : _sxC.copy(_sxX); /* foreshortening: from the chase camera the thrust axis points nearly into the lens (seen at a shallow angle th), so a fixed-length flame collapses
        to a stub. Stretch it along the thrust by 1 / sin(th) (capped 2.6x), the way the long floor streaks read, and tilt it up a touch so it clears the floor. */
-      const V = camera.getWorldDirection(_sxY), X = _sxB.copy(_sxC); X.y += .12; X.normalize(); const sn = Math.sqrt(Math.max(0, 1 - X.dot(V) ** 2)), w = Math.min(2.6, 1 / Math.max(.385, sn));
-      const Y = skxSide(X, _sxJ1), Z = _sxJ2.crossVectors(X, Y).normalize(), L = SKX.jetSize * w, H = SKX.jetSize * .667;
+      const anc = typeof SKJA !== 'undefined' && SKJA.on && J.D;
       for (let i = 0; i < Math.max(1, J.n); i++) { /* a crossed pair about the thrust axis: the camera-facing one + its 90-degree twin (reads from above / the side) */
+      if (anc) { _sxC.copy(J.D[i]).negate(); _sxC.lengthSq() > 1e-6 ? _sxC.normalize() : _sxC.copy(_sxX); }   /* (1966) each heel along its own nozzle; no floor tilt (it is the nozzle's real axis: flips, walls) */
+      const V = camera.getWorldDirection(_sxY), X = _sxB.copy(_sxC); if (!anc) X.y += .12; X.normalize(); const sn = Math.sqrt(Math.max(0, 1 - X.dot(V) ** 2)), w = Math.min(2.6, 1 / Math.max(.385, sn));
+      const Y = skxSide(X, _sxJ1), Z = _sxJ2.crossVectors(X, Y).normalize(), L = SKX.jetSize * w, H = SKX.jetSize * .667;
         skxQuad(SKX.sheets.jet, J.H[i], X, Y, L, H, .085, .5, fr, 1.15); skxQuad(SKX.sheets.jet, J.H[i], X, Z, L, H, .085, .5, fr, .6); } } }
   /* SPARKS: a hard carve (her heading turning fast at speed) or the brake, off the trailing foot, sprayed back */
   { const hd = Math.atan2(P.vel.x, P.vel.z); let turn = 0; if (SKX.yaw0 !== null && dt > 0) { let d = hd - SKX.yaw0; d = Math.atan2(Math.sin(d), Math.cos(d)); turn = Math.abs(d) / dt; } SKX.yaw0 = v > 1 ? hd : null;
