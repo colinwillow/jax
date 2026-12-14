@@ -407,6 +407,7 @@ function bkGround(x, z, y) { let g = 0; const lim = y + BKG.STEPUP;
   for (const b of BKN) if (!b.bk && x > b.min.x && x < b.max.x && z > b.min.z && z < b.max.z && b.max.y <= lim && b.max.y > g) g = b.max.y;
   const i = Math.floor(x / CELL), k = Math.floor(z / CELL); for (let j = Math.floor(lim / CELL) - 1; j >= 0 && (j + 1) * CELL > g; j--) if (cells.has(key(i, j, k))) { g = (j + 1) * CELL; break; }
   for (const R of BIKE.ramps) { const h = bkRampH(R, x, z); if (h !== null && h <= lim && h > g) g = h; }
+  if (JK.ramps.length) { const h = jkRampH(x, z); if (h !== null && h <= lim && h > g) g = h; }   /* (1999) the city's jump kit */
   if (BKTRK) { const t = bkTrackAt(x, z, _bkTO); if (t && t.h <= y + 2.5 && t.h > g) g = t.h; }   /* the TRACK: one continuous surface, never a wall */
   return g; }
 // one circle (x, z, r) against one box's footprint: the push out, or null
@@ -870,3 +871,48 @@ setTimeout(() => { if (window.JAX) window.JAX.bike = { B: BIKE, BK, BKD, ride: (
     const e = new THREE.Euler().setFromQuaternion(root.quaternion, 'YXZ'); return { fwdDotVel: vl > .5 ? +(f.x * v.x + f.z * v.z) / Math.hypot(f.x, f.z) / vl : null, speed: +vl.toFixed(1), fwdY: +f.y.toFixed(3), rootPitchRoll: [+(e.x * 57.3).toFixed(1), +(e.z * 57.3).toFixed(1)], modelRot: model.rotation.toArray().slice(0, 3).map(a => +(a * 57.3).toFixed(1)), modelPos: model.position.toArray().map(a => +a.toFixed(2)), rootParent: root.parent === scene, hipsDot: bf(bn && bn.hips), chestDot: bf(bn && (bn.sp2 || bn.sp1)), yaw: +(P.yaw * 57.3).toFixed(0), rootYaw: +(e.y * 57.3).toFixed(0), aimNow: !!P.aimNow, combatT: +(P.combatT || 0).toFixed(2), qn: typeof QN !== 'undefined' ? !!QN.held : null, throwT: P.throwT, throwYaw: P.throwYaw, tps: TPS.on, aiming: !!input.aiming, gr: P.grounded, mel: !!P.mel, swingT: P.swingT, wpn: weapon() }; },
   ease: RIDE_EASE, hips: () => { const bn = bkBones(); if (!bn) return null; root.updateMatrixWorld(true); return bn.hips.getWorldPosition(new THREE.Vector3()).toArray(); }, seat: () => { BIKE.body.updateMatrixWorld(true); return BIKE.seat.getWorldPosition(new THREE.Vector3()).toArray(); },
   bank: () => ({ yawRate: BIKE.yawRate, bank: BIKE.bank, upDotLeft: BIKE.dot, leansIntoTurn: Math.abs(BIKE.yawRate) < .05 || Math.sign(BIKE.dot) === Math.sign(BIKE.yawRate) }) }; }, 0);
+// ---------------------------------------------------------------- THE JUMP KIT, slice 1 (docs/CITY_DISTRICTS.md: "skate JUMPS everywhere, get fat air", skates + the bike)
+/* (1999) KICKERS (25 deg, 1.2 m tall) and LAUNCHES (35 deg, 2 m tall) on Hazard City's at-grade roads, facing along the road. A chunk owns its west road (z-running)
+   and its at-grade south road (x-running); each gets one piece on a JK.p roll (seeded), placed only where the corridor -- 12 m of run-up, the ramp, 12 m of landing,
+   the ramp's width + a margin, 0.3-2.6 m up -- has no block cell and no static box. The SURFACE is the bike sandbox's analytic slope (bkRampH): the bike's ground
+   (bkGround) and the city ground (03 groundUnder -> floorBelow: the skates' height field) read it exactly, so a lip throws her on the surface's own velocity;
+   on foot she climbs invisible 20 cm steps (flagged bk + jk: the wheels and the height field skip them). Look: a painted wedge + a cyan lip and side strips,
+   merged per chunk (2 draws). Every piece is tagged { jump: 1, kind, lip, dir } in JK.ramps. NOT YET: destruction, quarter pipes, gap jumps, landing ramps.
+   Perf PERFORMANCE: JUMP KIT (new chunks). */
+const JK = { on: (() => { try { return localStorage.getItem('jax.jumpkit') !== '0'; } catch (e) { return true; } })(), p: .55, ramps: [], mat: null, glow: null, built: 0, rejected: 0,
+  kinds: { KICK: { H: 1.2, len: 2.6, wid: 3 }, LAUNCH: { H: 2.0, len: 2.9, wid: 3.2 } }, runup: 12, land: 12 };
+function jkRampH(x, z) { let best = null; for (const R of JK.ramps) { if (x < R.bx0 || x > R.bx1 || z < R.bz0 || z > R.bz1) continue; const h = bkRampH(R, x, z); if (h !== null && (best === null || h > best)) best = h; } return best; }
+jkH = jkRampH;   /* (03 groundUnder's hook) */
+function jkMats() { if (JK.mat) return; JK.mat = new THREE.MeshStandardMaterial({ color: 0x35304c, roughness: .5, metalness: .35 }); JK.mat.name = 'jump kit';
+  JK.glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(.35, 2.6, 3.0), toneMapped: false }); JK.glow.name = 'jump kit lip'; }
+function jkWedge(R) { const w = R.wid / 2, L = R.len, H = R.H, A0 = [-w, 0, 0], A1 = [w, 0, 0], B0 = [-w, H, L], B1 = [w, H, L], C0 = [-w, 0, L], C1 = [w, 0, L];
+  const tri = [A0, B1, A1, A0, B0, B1, C0, C1, B1, C0, B1, B0, A1, B1, C1, A0, C0, B0], g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(tri.flat()), 3)); g.computeVertexNormals();
+  g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(tri.length * 2), 2)); return g; }
+function jkStrip(w, h, d, x, y, z, rx) { const g = new THREE.BoxGeometry(w, h, d); if (rx) g.rotateX(rx); g.translate(x, y, z); return g; }
+/* the corridor: no cell, no static box (a lamp, a kit prop, a skyway wall) over the run-up, the ramp and the landing */
+function jkClear(x0, z0, dx, dz, u0, u1, hw) { const P = new THREE.Vector3(); for (let u = u0; u <= u1; u += .8) for (let v = -hw; v <= hw; v += .8) for (const y of [.3, 1.2, 2.2]) { P.set(x0 + dx * u + dz * v, y, z0 + dz * u - dx * v); if (solidAt(P)) return false; }
+  const ax = [x0 + dx * u0, x0 + dx * u1], az = [z0 + dz * u0, z0 + dz * u1], lx = Math.min(...ax) - (dz ? hw : 0), hx = Math.max(...ax) + (dz ? hw : 0), lz = Math.min(...az) - (dx ? hw : 0), hz = Math.max(...az) + (dx ? hw : 0);
+  for (const b of STATIC) if (b.max.x > lx && b.min.x < hx && b.max.z > lz && b.min.z < hz && b.max.y > .3 && b.min.y < 2.6) return false;
+  return Math.abs(ugFloor(x0 + dx * (u0 + u1) / 2, z0 + dz * (u0 + u1) / 2, 2)) < .2; }
+function jkChunk(ch) { if (!JK.on || ch.skip) return; const cs = CH.size, x0 = ch.cx * cs - cs / 2, z0 = ch.cz * cs - cs / 2, H = GRID.road / 2 + GRID.side, seed = ch.cx * 73.13 + ch.cz * 19.7;
+  const roads = []; if (cityAt(ch.cx, ch.cz) || cityAt(ch.cx - 1, ch.cz)) roads.push({ ax: x0, az: z0 + H, dx: 0, dz: 1, len: cs - 2 * H }); if (hwKind(ch.cx, ch.cz) === 'grade') roads.push({ ax: x0 + H, az: z0, dx: 1, dz: 0, len: cs - 2 * H });
+  const wedges = [], strips = []; let k = 0;
+  for (const S of roads) { k++; if (hash01(seed + k * 3.7) > JK.p) continue; const kind = hash01(seed + k * 5.1) < .6 ? 'KICK' : 'LAUNCH', K = JK.kinds[kind], back = hash01(seed + k * 7.3) < .5;
+    const dx = back ? -S.dx : S.dx, dz = back ? -S.dz : S.dz, at = S.len * (.25 + .2 * hash01(seed + k * 9.9)), sx = S.ax + S.dx * (back ? S.len - at : at), sz = S.az + S.dz * (back ? S.len - at : at);   /* the low edge's centre */
+    if (!jkClear(sx, sz, dx, dz, -JK.runup, K.len + JK.land, K.wid / 2 + .4)) { JK.rejected++; continue; }
+    const R = { x0: sx, z0: sz, dx, dz, len: K.len, wid: K.wid, H: K.H, jump: 1, kind, dir: [dx, dz], lip: [sx + dx * K.len, K.H, sz + dz * K.len], ch };
+    const ex = [sx, sx + dx * K.len], ez = [sz, sz + dz * K.len]; R.bx0 = Math.min(...ex) - (dz ? K.wid / 2 : 0); R.bx1 = Math.max(...ex) + (dz ? K.wid / 2 : 0); R.bz0 = Math.min(...ez) - (dx ? K.wid / 2 : 0); R.bz1 = Math.max(...ez) + (dx ? K.wid / 2 : 0);
+    JK.ramps.push(R); (ch.jk = ch.jk || []).push(R); JK.built++;
+    const M = new THREE.Matrix4().makeRotationY(Math.atan2(dx, dz)).setPosition(sx, GRID.y, sz), phi = -Math.atan2(K.H, K.len), sl = Math.hypot(K.H, K.len);
+    wedges.push(jkWedge(R).applyMatrix4(M));
+    strips.push(jkStrip(K.wid, .08, .08, 0, K.H + .03, K.len).applyMatrix4(M)); for (const s of [-1, 1]) strips.push(jkStrip(.07, .07, sl, s * K.wid / 2, K.H / 2 + .03, K.len / 2, phi).applyMatrix4(M));
+    for (const u of [.35, .7]) strips.push(jkStrip(K.wid * .7, .02, .09, 0, K.H * u + .03, K.len * u, phi).applyMatrix4(M));
+    const n = Math.ceil(K.H / .2); for (let i = 0; i < n; i++) { const u0 = K.len * i / n, top = K.H * (i + .5) / n, p0 = [sx + dx * u0, sz + dz * u0], p1 = [sx + dx * K.len, sz + dz * K.len];   /* on foot: her steps */
+      const st = { min: new THREE.Vector3(Math.min(p0[0], p1[0]) - (dz ? K.wid / 2 : 0), 0, Math.min(p0[1], p1[1]) - (dx ? K.wid / 2 : 0)), max: new THREE.Vector3(Math.max(p0[0], p1[0]) + (dz ? K.wid / 2 : 0), top, Math.max(p0[1], p1[1]) + (dx ? K.wid / 2 : 0)), m: null, bk: 1, jk: 1, surf: 'metal' };
+      STATIC.push(st); (ch.hw = ch.hw || []).push(st); } }
+  if (!wedges.length) return; jkMats();
+  for (const [L, mat] of [[wedges, JK.mat], [strips, JK.glow]]) { const g = mergeGeometries(L.map(q => q.index ? q.toNonIndexed() : q)); L.forEach(q => q.dispose()); if (!g) continue; const m = new THREE.Mesh(g, mat); m.castShadow = mat === JK.mat; m.receiveShadow = mat === JK.mat; m.name = 'jump kit'; scene.add(m); ch.decor.push(m); } }
+function jkUnload(ch) { if (!ch.jk) return; for (const R of ch.jk) { const i = JK.ramps.indexOf(R); if (i >= 0) JK.ramps.splice(i, 1); } ch.jk = null; }
+setTimeout(() => { for (const ch of window.__jkq || []) try { if (chunks.get(ch.cx + ',' + ch.cz) === ch) jkChunk(ch); } catch (e) { console.warn('jump kit', e); } window.__jkq = null;
+  if (window.JAX) { window.JAX.JK = JK; window.JAX.jkDbg = () => ({ CSK, BIKE, SKFD, bkMount }); } /* (debug) the ramp measurements */ if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'JUMP KIT: ' + (JK.on ? 'ON (' + JK.ramps.length + ' ramps loaded, ' + JK.built + ' built, ' + JK.rejected + ' spots not clear)' : 'OFF') + ' -- new chunks'; l(); setInterval(l, 2000);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); JK.on = !JK.on; l(); try { localStorage.setItem('jax.jumpkit', JK.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);

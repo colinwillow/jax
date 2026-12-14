@@ -31,10 +31,12 @@ function spawnDebris(x, y, z, vx, vy, vz, color, size, life, spin = 6, fam = nul
   return d; /* (build 250) the voxel sandbox tags its chips (02b) */
 }
 const _e = new THREE.Euler(), _dq = new THREE.Quaternion();
+let jkH = null; /* (1999) the JUMP KIT's ramp surface (05m jkRampH), set when that part loads */
 function groundUnder(x, z, y) { // highest solid top at or below y (static boxes + ground)
   if (GF.local) return gravFloor(x, z, y); // (build 226) in her local frame: the top under her along her own down
   let top = ugFloor(x, z, y); /* (958) the street plane -- or, over a manhole / below the street, the tunnel floor (01b) */
-  for (const b of STATIC) if (x > b.min.x && x < b.max.x && z > b.min.z && z < b.max.z && b.max.y <= y + .3) top = Math.max(top, b.max.y);
+  for (const b of STATIC) if (!b.jk && x > b.min.x && x < b.max.x && z > b.min.z && z < b.max.z && b.max.y <= y + .3) top = Math.max(top, b.max.y);   /* (1999) a ramp's walking steps: its exact slope below instead */
+  if (jkH) { const h = jkH(x, z); if (h !== null && h <= y + .3 && h > top) top = h; }
   top = Math.max(top, arrGround(x, z, y)); /* the ARRIVAL PIECE (03d) */
   top = Math.max(top, bkGroundAt(x, z, y)); /* (05m) the bike track's surface (?sb=bike) */
   return top;
