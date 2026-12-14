@@ -100,3 +100,4 @@
 12e_energy
 12f_prof
 12g_hublife
+12h_territory

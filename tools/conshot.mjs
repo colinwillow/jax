@@ -23,6 +23,7 @@ for (const v of views) {
     // views: eye = her at the arrival spot looking at the centre; side = the centrepiece from 9 m at 1.6 m; cube = her walked into the nearest floating cube
     if (v === 'eye') { P.pos.set(c.x, 0, c.z + 22 * C.s); P.yaw = Math.PI; }
     if (v === 'ceil') { C.camOv = [0, 1.7, 24, 0, 22, -10, 70]; } if (v === 'high') { C.camOv = [24, 17, 22, 0, 22, -6, 72]; }
+    if (v === 'terpad') { C.camOv = [-2, 9, 14, -16, 0, 0, 64]; } /* (12h) the TERRITORY pad, west */
     if (v === 'wall') { C.camOv = [14.5, 2.2, -14.6, 24.6, 3.6, -24.9, 62]; }
     if (J.mood && J.mood.cam && ['wire', 'tube', 'vent', 'screen'].includes(v)) { J.mood.hold = v === 'wire' ? .14 : null; J.mood.cam(v, v === 'tube' ? 7 : v === 'wire' ? 3.5 : 6, v === 'tube' ? 2.2 : v === 'wire' ? 2.4 : 1.7, v === 'wire' ? 5.5 : 1.2); }
     if (v === 'far') J.construct.mural(200); if (v === 'mnear') { const p = J.construct.muralCam(0, 6); const C = J.construct.CON; J.construct.tp(C.camOv[0], 0, C.camOv[2]); C.camOv = null; J.player.yaw = Math.atan2(-(p[0] - C.c.x - (J.player.pos.x - C.c.x)), -(p[2] - C.c.z - (J.player.pos.z - C.c.z))); J.construct.setYaw(J.player.yaw); }

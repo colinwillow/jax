@@ -1,10 +1,30 @@
 # TERRITORY: take ground, build on it, defend it (Colin, Dec 14 2026)
 
-Status: PLAN only, no game code yet. Revision 2 (his answers, same day, "none of this is gospel").
+Status: Colin said GO on the DOMINATION test (Dec 14). Revision 3: his answers folded in (section 0). Building: step (a).
 Colin: *"blends third person shooter mobile and kind of Clash of Clans. I think it would be super cool. Let's do it."*
 
 Order: **first a DOMINATION test mode** (4 teams, one medium map, one live match) to prove the dynamics: taking ground, deploying
 workers, watching them work. **Then the persistent world** (the same rules on a board that never resets).
+
+## 0. Colin's answers (round 3) + the BUILD ORDER
+
+- **Build ANYWHERE.** No adjacency rule: building takes time, so you can run deep into enemy ground and drop a builder (it will probably get killed).
+  The Go-style "next to your own tiles only" rule stays as a test switch, **ADJACENT ONLY: OFF** by default.
+- **Bots in the empty seats: yes.** Solo with bots must be fully playable and fun.
+- **Ending: a timer**, selectable **5 / 10 / 15 min**, most tiles wins. Hooks left for later modes: points for HOLDING zones over time
+  (domination-style hold zones), elimination / last one standing, lives. The main mode is still, later, the never-ending persistent world.
+- **Hives: walkers and flyers first, plus CRAWLERS**: they exist (the spider walker, `src/05j_spider.js`: six legs, crawls, short belly-jet
+  hops) with their own SPIDER BASE (`SPB`, `src/05d_hive.js`), so a crawler hive is in step (c).
+- **PERF IS CRITICAL** (his phone dips to ~15 fps): the tile board is ONE mesh + one shader reading a small data texture (never a mesh per tile);
+  the wall is one mesh; no material is ever created per spawn; units come from the shared enemy / pickup POOLS (the perf worker's) once they land;
+  every new material is compiled at build time. Each build reports fps and draws.
+
+**Build order** (one build each, each playable on its own):
+a) the plus map + the 8 m tile grid on the ground, 4 team colours, a TERRITORY pad in the Construct + `?sb=territory`, solo vs bots, the timer;
+b) the DEPLOY menu on the helper-robot button: the builder bot, build time, tiles flip, destroyed buildings flip tiles back;
+c) the bot factory + hives (walker / flyer / crawler) + the unit queue + defenders;
+d) PARTS;
+e) online with 2+ phones (relay room, the host runs the board, late-join sync, the leave switch).
 
 ## 1. The loop (read aloud)
 
@@ -24,8 +44,7 @@ later. Building costs parts, which you get from wrecking things and from the gro
 - **A tile's state** = `team` (or neutral) + what stands on it (`kind`: none / factory / hive:<type> / later walls, turrets) + its `hp`.
   A tile is claimed when one of your buildings stands on it. It goes neutral when that building is destroyed, and becomes theirs when
   an enemy builds there. Territory is any shape of squares, in separate patches if you like.
-- **Ground you may build on:** any tile next to one your team already owns. Bridging over to a far patch means building a chain of tiles
-  to it. (This is the one rule that makes it feel like Go, and the first thing to tune.)
+- **Ground you may build on:** ANY tile (his call, round 3). The Go-style "next to your own tiles only" rule is a test switch, OFF by default.
 - The grid is no harder than fixed blocks: it is a flat 2D array keyed by tile, and every tile has the same rules. Fixed blocks are not needed for the test.
 - **The look:** seen from above, a faint tile grid on the ground, each owned tile tinted its team's colour with a lit border round each
   patch. The big map (`src/11b_map.js`) draws the same board.
@@ -63,8 +82,8 @@ You join the team with room. The HOST phone runs the board: tiles, buildings, qu
 **Leaving the match:** a switch, **LEFT TILES: KEEP TEAM / GO GREY**. GREY = neutral but still standing, so it still has to be destroyed.
 No shields, no timers.
 
-**Win (for the test):** the team holding the most tiles when the timer ends (15 minutes), or a team that loses all its tiles is out. This is only so a
-test has an end; the persistent world has none.
+**Win (for the test):** the team holding the most tiles when the timer ends (5 / 10 / 15 min, picked before the start; ties broken by kills).
+Hooks for later: hold zones, elimination, lives. The persistent world has no end.
 
 **Where:** a new **TERRITORY** pad in the Construct (`src/05za_construct.js` pads, `docs/CONSTRUCT.md`), plus `?sb=territory` and a perf row for development.
 
@@ -75,7 +94,7 @@ with the SAVE button already in the locker. The test match writes nothing to the
 **DONE WHEN**
 - [ ] The TERRITORY pad in the Construct (and `?sb=territory`) builds the plus map with its force wall; Chunks ms and draws within today's budget, frames from above and at her height.
 - [ ] The tile grid shows on the ground and on the big map; each team's start tiles are in its colour.
-- [ ] Holding the robot button opens DEPLOY: FACTORY / HIVE kinds with their costs; tapping a tile builds there, and only next to your own tiles.
+- [ ] Holding the robot button opens DEPLOY: FACTORY / HIVE kinds with their costs; tapping a tile builds there (anywhere; ADJACENT ONLY switch for tests).
 - [ ] A finished building flips its tile to your colour; destroying it turns the tile neutral (or grey); an enemy building there makes it theirs.
 - [ ] A factory makes builders; a hive adds its own entry to the menu, queued units appear after their time and come out when an enemy comes near.
 - [ ] PARTS go up from wrecks, kills and held tiles; building spends them; one team pot, shown on the HUD.
@@ -112,7 +131,4 @@ The same rules, on a world that never resets.
 
 ## 7. Open questions for Colin
 
-1. **Building next to your own tiles only** (Go-style), or anywhere you can reach?
-2. **The test's 4 teams:** is it fine to fill the empty seats with bots (the relay holds 12 per room), or should it be humans only?
-3. **How does a test match end:** a 15-minute timer, or play until one team holds the centre / everyone else is wiped out?
-4. **The first hive kinds:** WALKER + FLYER (both already built), or crawlers first?
+Answered (section 0). New ones come with each build.
