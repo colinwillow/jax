@@ -710,6 +710,15 @@ function shardGrow(M, cap) { const N = shardMake(M, Math.min(cap, M.instanceMatr
   N.userData.by = M.userData.by; N.userData.fb = M.userData.fb; N.userData.fm = M.userData.fm; N.userData.box = M.userData.box; N.userData.sk = M.userData.sk; N.boundingSphere = M.boundingSphere; N.userData.face = M.userData.face;
   for (const c of N.userData.by) if (c) c.m = N;
   N.userData.cs0 = M.userData.cs0; N.castShadow = M.castShadow; scene.remove(M); M.dispose(); scene.add(N); SHARDS.set(N.userData.sk, N); return N; }
+/* (2003) SHARD FREE: a square's block shard stayed in the scene for good once its chunk unloaded -- empty (count 0, hidden) but holding its instance buffers
+   (matrices + colours at its grown capacity): headless, 75 s at 25 m/s left ~110 more shards than a fresh load at the stop. Swept every 2 s: a square shard
+   empty for SHFREE.ms is taken out and freed (InstancedMesh.dispose: its GPU buffers); a cell landing there later makes a new one (shardOf), as on any
+   new square. The cube's face shards are kept. Perf PERFORMANCE: SHARD FREE. */
+const SHFREE = { on: (() => { try { return localStorage.getItem('jax.shfree') !== '0'; } catch (e) { return true; } })(), ms: 3000, n: 0 };
+setInterval(() => { if (!SHFREE.on) return; const now = performance.now(); for (const [K, M] of SHARDS) { if (M.count > 0 || M.userData.face >= 0) { M.userData.emptyT = 0; continue; }
+    if (!M.userData.emptyT) { M.userData.emptyT = now; continue; } if (now - M.userData.emptyT < SHFREE.ms) continue; scene.remove(M); M.dispose(); SHARDS.delete(K); SHFREE.n++; } }, 2000);
+setTimeout(() => { if (window.JAX) window.JAX.SHFREE = SHFREE; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'SHARD FREE: ' + (SHFREE.on ? 'ON (empty block shards of unloaded squares freed: ' + SHFREE.n + ' so far)' : 'OFF'); l(); setInterval(l, 3000);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SHFREE.on = !SHFREE.on; l(); try { localStorage.setItem('jax.shfree', SHFREE.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
 /* SHARD FIT (frame-rate pass, his versus match heating the phone): a shard's box grows as cells land, padded SHARD.fall (27 m) up for the drop-in, and never
    shrank -- every square's sphere stayed ~30 m tall, so a square barely touching the view (or the fog limit) drew ALL its cells: in a street view only ~1.2k
    of ~12k drawn cells were on screen and inside the fog. Once a shard has had no new cell for SHFIT.quiet ms (the drop-in / rebuild rain is over: a tall block lands within ~7 s) its box is
@@ -1265,10 +1274,25 @@ function updateChunks() {
     else genChunk(best[0], best[1]); }
 }
 function unloadChunk(ch) { const g = unloadChunkG(ch); while (!g.next().done); }
+/* (2003, his: "skate fast through the city and then settle ... things are loading loading loading and then some things are never unloading") CHUNK FREE: a hive
+   sector's hubs / beacon / walker base + plinth / flyer base, a chunk's sky blocks, jet pickups and loot left their GEOMETRIES + TEXTURES on the GPU when the chunk
+   unloaded (scene.remove only): headless, 75 s at 25 m/s, +180 geometries / +34 textures over a fresh load at the stop. Now, at the end of each unload, the
+   top-level objects it removed that one of those builders made give back every geometry / texture no object still in the scene uses -- and never one made at
+   module load (the shared kit tables: HWG.box & co. keep their GPU copy, no re-upload churn). Perf PERFORMANCE: CHUNK FREE. */
+const CFREE = { on: (() => { try { return localStorage.getItem('jax.cfree') !== '0'; } catch (e) { return true; } })(), g0: 0, t0: 0, geo: 0, tex: 0, by: /hubMake|hiveBeaconMake|hiveWalkerMake|walkerPlinth|hiveFlyerMake|hiveBuild|skyBlocks|addJetPickup|lootDrop|hvMerge|hvRootMerge/ };
+function chunkFree(before) { const gone = []; for (const o of before) if (!o.parent && CFREE.by.test(o.userData._by || '')) gone.push(o); if (!gone.length) return;
+  const G = new Set(), T = new Set(), mt = m => { for (const k of ['map', 'emissiveMap', 'normalMap', 'alphaMap', 'roughnessMap', 'metalnessMap', 'aoMap']) if (m[k] && m[k].isTexture) T.add(m[k]); };
+  for (const r of gone) r.traverse(o => { if (o.isSkinnedMesh) return; if (o.geometry && o.geometry.id > CFREE.g0) G.add(o.geometry); for (const m of [].concat(o.material || [])) if (m) mt(m); });
+  for (const t of [...T]) if (t.id <= CFREE.t0) T.delete(t); if (!G.size && !T.size) return;
+  scene.traverse(o => { if (o.geometry) G.delete(o.geometry); for (const m of [].concat(o.material || [])) if (m) for (const k of ['map', 'emissiveMap', 'normalMap', 'alphaMap', 'roughnessMap', 'metalnessMap', 'aoMap']) if (m[k]) T.delete(m[k]); });
+  for (const g of G) { g.dispose(); CFREE.geo++; } for (const t of T) { t.dispose(); CFREE.tex++; } }
+setTimeout(() => { if (window.JAX) window.JAX.CFREE = CFREE; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'CHUNK FREE: ' + (CFREE.on ? 'ON (unloaded hive / sky / pickup pieces give back their GPU geometry + textures: ' + CFREE.geo + ' / ' + CFREE.tex + ' so far)' : 'OFF'); l(); setInterval(l, 3000);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); CFREE.on = !CFREE.on; l(); try { localStorage.setItem('jax.cfree', CFREE.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
 /* (1927) CHUNK UNLOAD STAGED: the cells come out in batches of 150 a step (his 28-90 ms unload frames); in play updateChunks advances it within CHSTG.ms */
 function* unloadChunkG(ch) { if (typeof CHSTG !== 'undefined' && CHSTG.g && CHSTG.ch === ch) { CHSTG.g = null; CHSTG.ch = null; try { recording = false; CUR = null; } catch (e) {} } /* (1925) a chunk unloaded mid-build: its build stops */ try { gbUnload(ch); } catch (e) {} /* GUN BEACONS (05k) */ try { grUnload(ch); } catch (e) {} /* (968) its grind rails (07c) */
   { let n = 0; for (const K of ch.keys) { const c = cells.get(K); if (c) removeCell(c); ORIG.delete(K); inFlight.delete(K); if (++n % 150 === 0) yield 1; } }
   REMOVED.length = 0; // (an unloaded chunk is not a collapse)
+  const frBefore = CFREE.on ? new Set(scene.children) : null;   /* (2003) CHUNK FREE: what this unload takes out of the scene (no yield from here to the end) */
   for (const sid of ch.sids) { structs.delete(sid); SIDHIT.delete(sid); rebuildQ.delete(sid); }
   for (const b of ch.statics) { const i = STATIC.indexOf(b); if (i >= 0) STATIC.splice(i, 1); staticGroup.remove(b.m); b.m.geometry.dispose(); b.m.material.map?.dispose(); b.m.material.dispose(); }
   for (const b of ch.barrels) { b.alive = false; scene.remove(b.m); const i = barrels.indexOf(b); if (i >= 0) barrels.splice(i, 1); }
@@ -1281,6 +1305,7 @@ function* unloadChunkG(ch) { if (typeof CHSTG !== 'undefined' && CHSTG.g && CHST
   for (const st of ch.hw || []) { const i = STATIC.indexOf(st); if (i >= 0) STATIC.splice(i, 1); } // (build 166) the skyway colliders
   for (const L of ch.lamps || []) removeLamp(L);
   for (const C of ch.crystals || []) removeCrystals(C);
+  if (frBefore) try { chunkFree(frBefore); } catch (e) { console.warn('chunk free', e); }
   cellsDirty();
 }
 
