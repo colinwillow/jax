@@ -638,8 +638,12 @@ function chbSparksTick(dt) { const S = CHC.sp; if (!S) return; const pa = S.sl.g
 const CHNC = { mode: (() => { try { return localStorage.getItem('jax.ncard3d') || '3D'; } catch (e) { return '3D'; } })(), m: null, cv: null, tex: null, U: null, shown: null, want: null, ph: 'idle', t: 0, off: 0, W: .62, H: .207, Y: .905, Z: 1.8, slot: .797, lift: .045 }; /* lift: the card rides up out of its slot this far at rest (his: 'conveyor-belt up a little to show it') */ /* the card stands up off the front edge of the deck, in front of the iris housing (the face his circle marks), its slot sunk into the tier's top */
 function chbCardBuild(a, root) { const W = CHNC.W, H = CHNC.H, Y = CHNC.Y, Z = CHNC.Z, h = (a.h || (a.h = []));
   h.push(chbChamfer(W + .1, .055, .12, { s: CHT.DGREY, f: CHT.PHAZ, t: CHT.DGREY, c: .015 }).translate(0, CHNC.slot - .055, Z - .02)); /* the slot lip (hazard) */
-  h.push(chbChamfer(W + .1, .03, .1, { s: CHT.DGREY, f: CHT.GLOW, c: .01 }, { glow: CHGL.pinkS, pulse: .4 }).translate(0, Y + H / 2 + .03, Z - .03)); /* the pink light lip on top */
-  for (const sx of [-1, 1]) { h.push(chbChamfer(.045, H + .11, .1, { s: CHT.LGREY, f: CHT.LGREY, c: .012 }).translate(sx * (W / 2 + .045), CHNC.slot, Z - .03)); h.push(chbChamfer(.03, .03, .03, { s: CHT.GLOW }, { glow: CHGL.cyan, pulse: .7 }).translate(sx * (W / 2 + .045), Y + H / 2 + .02, Z + .025)); }
+  /* (1950, Colin: 'the brackets stay up, hanging there empty' after a pick) the BRACES are their own pieces now (3 meshes on the chamber's material): the top lip rides
+     down with the card, the side posts fold in on a hinge at the slot (staggered), slide in + tuck under the slot lip; reversed on BACK (chbBraceTick) */
+  const mk = (geos, x, y, z) => { const g = new THREE.Group(), m = new THREE.Mesh(geos.length > 1 ? mergeGeometries(geos) : geos[0], chbMats().hard); m.frustumCulled = false; g.add(m); g.position.set(x, y, z); root.add(g); return g; };
+  const top = mk([chbChamfer(W + .1, .03, .1, { s: CHT.DGREY, f: CHT.GLOW, c: .01 }, { glow: CHGL.pinkS, pulse: .4 }).translate(0, -.015, 0)], 0, Y + H / 2 + .045, Z - .03); /* the pink light lip on top (centre pivot) */
+  const sides = [-1, 1].map(sx => mk([chbChamfer(.045, H + .11, .1, { s: CHT.LGREY, f: CHT.LGREY, c: .012 }), chbChamfer(.03, .03, .03, { s: CHT.GLOW }, { glow: CHGL.cyan, pulse: .7 }).translate(0, Y + H / 2 + .02 - CHNC.slot, .055)], sx * (W / 2 + .045), CHNC.slot, Z - .03)); /* a post + its stud, pivot = the hinge at the slot */
+  CHNC.br = { top, sides, z0: Z - .03, y0: top.position.y, x0: sides.map(g => g.position.x), k: 0, clk: [0, 0, 0] };
   const cv = CHNC.cv = document.createElement('canvas'); cv.width = 768; cv.height = 256; const tex = CHNC.tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   const U = CHNC.U = { map: { value: tex }, uOff: { value: -H - .02 }, uCut: { value: CHNC.slot }, uK: { value: 1.15 }, uT: CHB.U.uT };
   const m = new THREE.Mesh(new THREE.PlaneGeometry(W, H).translate(0, Y, Z + .04), /* (his 1363: the pink lip cut across the card's top) the card plane rides IN FRONT of the lip + posts (their fronts at Z + .02) */ new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: true,
@@ -658,7 +662,16 @@ function chbCardTick(dt) { const on = CHNC.mode === '3D' && !!CHNC.m && CHNC.m.p
     if (k >= 1) { CHNC.shown = want; chbCardDraw(want); try { if (typeof tsfx === 'function') tsfx('latch'); } catch (e) {} try { if (typeof sfxCard === 'function') { sfxCard('latch'); if (want) sfxCard('up', .32); } } catch (e) {} /* (sound) the chunk + the extend whirr */ if (typeof chbSpark === 'function' && CHNC.from > down + .05) for (const x of [-.3, 0, .3]) chbSpark(new THREE.Vector3(x, CHNC.slot + .01, CHNC.Z + .03), new THREE.Vector3(x * .6, .9, .7).normalize());
       CHNC.ph = want ? 'up' : 'idle'; CHNC.t = 0; } }
   else if (CHNC.ph === 'up') { CHNC.t += dt / .36; const k = Math.min(1, CHNC.t); CHNC.off = down + (CHNC.lift - down) * back(k); if (k >= 1) { CHNC.off = CHNC.lift; CHNC.ph = 'idle'; } }
-  CHNC.U.uOff.value = CHNC.off; chbCardFit(); }
+  CHNC.U.uOff.value = CHNC.off; chbBraceTick(dt, want); chbCardFit(); }
+// (1950) THE BRACES leave with the card: k 0 (up, holding the plaque) -> 1 (tucked). Picked (no card wanted) = 1, else 0; ~.45 s each way. Stages on k: the top lip
+// rides down to the slot (0-.5) then folds shut sideways (.5-.75); the side posts swing in about their slot hinge (.12-.6, the right one a beat behind) then sink
+// into the slot (.55-.95). A clack as each lands. The same curve runs backwards on BACK.
+function chbBraceTick(dt, want) { const B = CHNC.br; if (!B) return; const T = want == null && typeof FLOW !== 'undefined' && FLOW.steps && FLOW.step !== 'fighter' ? 1 : 0, k0 = B.k;
+  B.k = T > B.k ? Math.min(T, B.k + dt / .45) : Math.max(T, B.k - dt / .45); if (B.fk != null) B.k = B.fk; /* (debug) pinned */ const k = B.k, ss = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); }, H = CHNC.H;
+  const d = ss(0, .5, k), f = ss(.5, .75, k); B.top.position.y = B.y0 - (B.y0 - CHNC.slot - .02) * d; B.top.scale.set(Math.max(.001, 1 - f), 1, 1); B.top.visible = f < .999;
+  B.sides.forEach((g, i) => { const sx = i ? 1 : -1, a = ss(.12 + i * .08, .6 + i * .08, k), sl = ss(.55, .95, k); g.rotation.z = sx * a * Math.PI / 2; g.position.x = B.x0[i] - sx * sl * .03; g.position.y = CHNC.slot - .1 * sl; g.position.z = B.z0 + .012 * i; /* inward across the slot (the right one stacked a hair in front), then down into it */ g.visible = sl < .999; });
+  const clack = (i, at, v) => { if ((k0 < at) !== (k < at)) try { if (typeof sfxSet === 'function') sfxSet('deb_tok', v, 1.1 + i * .12, 1.25 + i * .12); if (i === 2 && typeof tsfx === 'function') tsfx('latch'); } catch (e) {} };
+  if (k !== k0) { clack(0, .5, .35); clack(1, .62, .3); clack(1, .7, .3); clack(2, .95, .4); } }
 // (his, 1223: "the card is CUT OFF by the big SELECT button") FIT: each frame the card + holder are scaled about the card's centre and lifted so the whole card
 // sits in the gap between her soles and the top of the SELECT button on THIS screen (measured: the projected deck point under her feet, #flowgo's rect)
 const _cfC = new THREE.Vector3(), _cfU = new THREE.Vector3(), _cfS = new THREE.Vector3();
@@ -854,4 +867,4 @@ function chbCam(cam) { if (!chbLive() || CHB.view === 'TITLE') return; const R =
   for (const k of Object.keys(CHB.lay)) mk('CHB ' + k.toUpperCase(), () => CHB.lay[k] ? 'ON' : 'OFF', () => { CHB.lay[k] = !CHB.lay[k]; }); }
 if (CHB.sb) { const q = k => (location.search.match(new RegExp('[?&]' + k + '=(\\w+)')) || [])[1], v = q('chview'); if (v) CHB.view = v.toUpperCase(); CHB.piece = q('chpiece') || 'platform';
   if (q('chshot')) { const st = document.createElement('style'); st.textContent = 'body > *:not(canvas) { visibility: hidden !important; }'; document.head.appendChild(st); if (typeof TLOGO !== 'undefined') TLOGO.on = false; } }
-setTimeout(() => Object.assign(window.JAX, { chamber: CHAMBER, chb: CHB, chbKit: CHKIT, chbBuild, chbFree }), 0); /* after 10 has made window.JAX */
+setTimeout(() => Object.assign(window.JAX, { chamber: CHAMBER, chb: CHB, chnc: CHNC, chbKit: CHKIT, chbBuild, chbFree }), 0); /* after 10 has made window.JAX */
