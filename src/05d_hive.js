@@ -488,7 +488,7 @@ function hiveClear(x, y0, z, r, h) { // nothing solid in a box round (x, z) from
   return true; }
 function hiveChunk(ch) { if (typeof CZ !== 'undefined' && CZ.on) return; if (NOROB.on) return; /* NO ROBOTS: no hives */ const R = rng(ch.cx, ch.cz, 553), cs = CH.size, cx = ch.cx * cs, cz = ch.cz * cs;
   const roll = R(); if (quietAt(cx, cz)) return; let spiderOnly = false; /* (build 748, his: 'we need MORE of their bases around') a chunk without a sector can roll a SPIDER BASE on its own */
-  if (typeof LMG !== 'undefined' && LMG.on) { if (lmIs(ch.cx, ch.cz)) { /* (1943) LANDMARK GRID: this cell's set piece */ } else if (roll <= HIVE.chunkP) return; else if (roll < HIVE.chunkP + SPB.extra * SPB.bases) spiderOnly = true; else return; }
+  if (typeof LMG !== 'undefined' && LMG.on && lmIs(ch.cx, ch.cz)) { /* (1943) LANDMARK GRID: this cell's set piece (always one); (1966) every other chunk rolls as before -- 1945 stopped those and the city lost ~9 in 10 of its bases */ }
   else if (roll > HIVE.chunkP) { if (roll < HIVE.chunkP + SPB.extra * SPB.bases) spiderOnly = true; else return; }
   // the beacon: the first clear patch of ground near the middle
   let bx = null, bz = 0; const offs = []; for (const a of [-8, -4, 0, 4, 8]) for (const b of [-8, -4, 0, 4, 8]) offs.push([a, b]); offs.sort(() => R() - .5);
