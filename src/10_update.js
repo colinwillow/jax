@@ -1784,7 +1784,7 @@ function dsCamPre(P, dt) { const D = DSCAM;
 const OHC = { on: (() => { try { return localStorage.getItem('jax.ohc') !== 'OLD'; } catch (e) { return true; } })(), k: 0, w: 0, p: 0, el: 86, dist: 7.5, rate: 6, wRate: 8, err: null,
   piv: new THREE.Vector3(), o: new THREE.Vector3(), d: new THREE.Vector3(), a: new THREE.Vector3(), u: new THREE.Vector3(), t: new THREE.Vector3(), m: new THREE.Matrix4(),
   top: .35, bot: -.2, fix: 0, c: new THREE.Vector3(), n: new THREE.Vector3(), v: new THREE.Vector3() };   /* FRAME KEEP band (NDC y of her chest): .35 = ~32 % down from the top edge, -.2 = 60 % */
-function ohcSrc(P) { if (selecting || GF.local) return null; if (typeof LI !== 'undefined' && LI.locked) return LI.htf ? LI.pitch : Math.min(0, LI.pitch); /* (06 HOLD-TO-FIRE) its pitch UP too: the camera looks up with the aim */
+function ohcSrc(P) { if (selecting || GF.local) return null; if (typeof LI !== 'undefined' && LI.locked) return LI.htf ? (LI.pitch > 0 ? null : LI.pitch) : Math.min(0, LI.pitch); /* (06 HOLD-TO-FIRE) up: not this writer (it flattened it) -- 06 faCam tilts the camera up, inside the FRAME KEEP */
   if (P.grounded) return null; if (typeof ATP !== 'undefined' && ATP.pitch != null && !(P.sk && ATP.pitch > -.35)) return Math.min(0, ATP.pitch); /* (Colin on 1620: shooting in the air on blades pitched the camera down) on blades only a REAL down aim (past 20 deg) takes the camera */
   if (input.downShot || P.downT > 0 || (typeof RF !== 'undefined' && RF.dsHold)) return -Math.PI / 2; return null; }
 const ohcOwns = () => OHC.on && (OHC.k > .001 || OHC.w > .001);
@@ -2087,7 +2087,7 @@ function lkLock(P, portrait) { const L = CAMLK; L.lockA = 0; L.lockF = 0; if (!l
     const tHf = Math.tan((base + f) * Math.PI / 360); if (Math.tan(ph - r - a) / tHf + sh >= -.92 || a < .002) break; a *= .85; }
   L.lockA = a; L.lockF = f; }
 function camPitch(P, dt, portrait) { if (selecting || GF.local) { CAMLK.a = CAMLK.df = 0; return; } const L = CAMLK;
-  if (Math.abs(input.turn || 0) > .05 || TPS.k > .5) L.dragT = L.yield; else L.dragT = Math.max(0, L.dragT - dt);
+  if (Math.abs(input.turn || 0) > .05 || TPS.k > .5 || PU.act || PU.pitch || (LI.locked && LI.htf)) L.dragT = L.yield; /* (06 3D aim: PUSH-UP / HOLD) the aim owns the pitch (06 faCam + its FRAME KEEP): no shot-follow lift on top */ else L.dragT = Math.max(0, L.dragT - dt);
   const ns = typeof RF !== 'undefined' ? RF.nShot || 0 : 0; if (input.firing || (typeof RF !== 'undefined' && RF.hold) || ns !== L.ns0) L.shotT = 1.5; else L.shotT = Math.max(0, (L.shotT || 0) - dt); L.ns0 = ns;
   camera.updateMatrixWorld(); let ta = 0, tf = 0; const down = L.downT > 0;
   if (L.dragT <= 0 && !down) { ta = lkTarget(P, portrait); lkLock(P, portrait);
