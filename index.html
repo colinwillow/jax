@@ -468,6 +468,11 @@
     #load.emb #lmsg { top: auto; bottom: calc(8px - 2vh); line-height: 14px; } /* (1586) ENTERING THE CITY: it hung under the (hidden) bar, off the bottom edge -- now its bottom sits 8 px above the safe area, title + hero cards */ }
   #load::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 38%; pointer-events: none; background: linear-gradient(to top, rgba(8,4,18,.85), rgba(8,4,18,0)); }
   #lbar, #lbuild { z-index: 1; }
+  #recbtn { position: absolute; left: calc(env(safe-area-inset-left) + 6px); bottom: calc(env(safe-area-inset-bottom) + 6px); width: 34px; height: 34px; z-index: 4; opacity: .22; transition: opacity .3s; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  #recbtn svg { width: 34px; height: 34px; transform: rotate(-90deg); } #recbtn .rt { fill: none; stroke: rgba(255,255,255,.35); stroke-width: 2; } #recbtn .ra { fill: none; stroke: #ff3a5c; stroke-width: 3; stroke-linecap: round; } #recbtn .rd { fill: rgba(255,255,255,.55); }
+  #recbtn.hold { opacity: 1; } #recbtn.armed { opacity: .85; } #recbtn.armed .rd { fill: #ff3a5c; } #recbtn.flash { opacity: 1; }
+  #recbtn .rl { position: absolute; left: 40px; bottom: 9px; white-space: nowrap; font: 800 10px/1 system-ui, sans-serif; letter-spacing: .14em; color: #ff8aa0; text-shadow: 0 1px 2px #000; }
+  html.recmode #lbuild, html.recmode #build, html.recmode #fpschip, html.recmode #treschip, html.recmode #tdbg, html.recmode #spkc { display: none !important; }
   html.dk #lbuild { transform: scale(var(--dk)); transform-origin: 0 0; }
   html.dk #build:not(.full) { transform: scale(var(--dk)); transform-origin: 0 0; } /* (1594) desktop: the BUILD pill scales too */
   #lmsg.padhint { font: 800 13px/18px system-ui, sans-serif; letter-spacing: .28em; color: #7ff; opacity: .95; text-shadow: 0 0 6px rgba(40,255,255,.7), 0 1px 2px #000; } html.dk #lmsg.padhint { font-size: calc(13px * var(--dk)); line-height: calc(18px * var(--dk)); } /* (1594) the pad's START hint */ html.dk #load.emb #lmsg { font-size: calc(11px * var(--dk)); line-height: calc(14px * var(--dk)); } /* (1593) desktop: the loader's badge + caption scale with the screen */
@@ -498,6 +503,21 @@ body.flowsteps:not(.flowfighter) #select .row { display: none; }
 </head>
 <body>
 <div id="load"><div id="lbuild"></div><div id="lbar"><div id="lfill"></div><img src="./ui/loading_frame.webp" alt=""><div id="lmsg"></div></div></div>
+<script>/* (2026, Colin: "for footage: sound effects ON, music OFF -- I always forget") RECORD MODE: press + HOLD the small dot in the boot screen's bottom-left corner
+   (~1 s, a ring fills; a tap does nothing) = music muted everywhere, every SFX / voice / announcer kept, the build number + debug pills hidden. It holds for
+   this session (sessionStorage + ?rec=1 on every navGo); a fresh launch is normal. 00_core REC reads window.JAXREC; perf AUDIO: RECORD MODE ON / OFF. */
+(() => { let on = false; try { if (/[?&]rec=1\b/.test(location.search)) sessionStorage.setItem('jax.rec', '1'); on = sessionStorage.getItem('jax.rec') === '1'; } catch (e) {} window.JAXREC = on; if (on) document.documentElement.classList.add('recmode');
+  const L = document.getElementById('load'); if (!L) return; const b = document.createElement('div'); b.id = 'recbtn'; b.innerHTML = '<svg viewBox="0 0 40 40"><circle class="rt" cx="20" cy="20" r="16"/><circle class="ra" cx="20" cy="20" r="16"/><circle class="rd" cx="20" cy="20" r="5"/></svg><span class="rl"></span>'; L.appendChild(b);
+  const arc = b.querySelector('.ra'), lab = b.querySelector('.rl'), C = 2 * Math.PI * 16; arc.style.strokeDasharray = C; arc.style.strokeDashoffset = C; let t0 = 0, raf = 0;
+  const show = () => { b.classList.toggle('armed', !!window.JAXREC); lab.textContent = window.JAXREC ? 'REC MODE \u00b7 SFX ON \u00b7 MUSIC OFF' : ''; }; show();
+  const stop = () => { if (raf) cancelAnimationFrame(raf); raf = 0; t0 = 0; arc.style.strokeDashoffset = C; b.classList.remove('hold'); };
+  const done = () => { const v = !window.JAXREC; window.JAXREC = v; try { if (v) sessionStorage.setItem('jax.rec', '1'); else sessionStorage.removeItem('jax.rec'); } catch (e) {} document.documentElement.classList.toggle('recmode', v); try { if (window.JAX && JAX.rec) JAX.rec.set(v); } catch (e) {} try { navigator.vibrate && navigator.vibrate(30); } catch (e) {} stop(); show(); b.classList.add('flash'); setTimeout(() => b.classList.remove('flash'), 600); };
+  const tick = () => { const k = Math.min(1, (performance.now() - t0) / 1000); arc.style.strokeDashoffset = C * (1 - k); if (k >= 1) { done(); return; } raf = requestAnimationFrame(tick); };
+  addEventListener('pointerdown', e => { if (!e.target || !e.target.closest || !e.target.closest('#recbtn')) return; e.stopImmediatePropagation(); e.preventDefault(); t0 = performance.now(); b.classList.add('hold'); raf = requestAnimationFrame(tick); }, { capture: true, passive: false });   /* registered first: the first-tap eater (00 ftuEat) never sees it */
+  for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => { if (t0) { e.stopImmediatePropagation(); stop(); } }, { capture: true });
+  addEventListener('pointermove', e => { if (t0 && !(e.target && e.target.closest && e.target.closest('#recbtn'))) stop(); }, { capture: true });
+  window.JAXRECUI = show; })();
+</script>
 <script>/* (FILTER MENUS / LOADER / HUD, his on 1983: TOON+CRT "very retro... the whole vibe") THE CRT OVERLAY over the DOM layers: the 3-D picture is
    filtered in look.js, but the loader / title / select cards + buttons are DOM. One fixed <canvas>, pointer-events none, drawn ONCE (per size / setting)
    at device-pixel size: scanlines + the aperture mask (whole device px, so no moire) + a vignette; a soft ROLLING BAND is a gradient div moved by a CSS
