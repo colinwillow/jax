@@ -1,0 +1,32 @@
+// RING PLATFORM (03d arrival piece) frames, headless: node tools/ringshot.mjs <outdir>
+// Boots the city, waits for the arrival piece + its blocks (05zg), hangs a camera on it: OLD vs BLOCKS, a 3-frame animation strip, mid-explosion, regrown.
+import { createRequire } from 'module';
+const { chromium } = createRequire(import.meta.url)('playwright');
+import { spawn } from 'child_process';
+import path from 'path';
+import fs from 'fs';
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const out = path.resolve(process.argv[2]); fs.mkdirSync(out, { recursive: true });
+const port = 9900 + Math.floor(Math.random() * 40), srv = spawn('python3', ['-m', 'http.server', String(port)], { cwd: root, stdio: 'ignore' });
+await new Promise(r => setTimeout(r, 800));
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const page = await browser.newPage({ viewport: { width: 390, height: 600 } });
+page.on('pageerror', e => console.log('pageerror:', e.message));
+page.on('console', m => { if (/ring blocks|arrival/i.test(m.text())) console.log('console:', m.text().slice(0, 300)); });
+await page.addInitScript(() => { try { localStorage.setItem('jax.alive', 'ok'); localStorage.setItem('jax.crashes', '0'); localStorage.setItem('jax.time2', 'DAY'); } catch (e) {} });
+await page.goto(`http://localhost:${port}/index.html?go=1&noacct&x=${Date.now()}`);
+await page.waitForFunction(() => window.JAX && window.JAX.ringBlocks && window.JAX.ringBlocks.B.length > 0 && window.LOADDONE && !document.getElementById('load'), null, { timeout: 600000, polling: 500 });
+await page.waitForTimeout(3000);
+const info = await page.evaluate(() => { const R = window.JAX.ringBlocks, A = window.JAX.arrival.ARR.cur; return { blocks: R.B.length, trims: R.B.filter(b => b.rim).length, tris: Math.round(R.tris), draws: R.draws, centre: R.centre(), oldTris: A ? A.idx.length / 3 : null }; });
+console.log(JSON.stringify(info));
+await page.evaluate(c => { const J = window.JAX; const st = document.createElement('style'); st.textContent = 'body > *:not(canvas) { visibility: hidden !important; }'; document.head.appendChild(st);
+  J.camHook = cam => { cam.position.set(c[0] + 20, c[1] + 9, c[2] + 22); cam.lookAt(c[0], c[1] - 1, c[2]); cam.fov = 55; cam.updateProjectionMatrix(); }; }, info.centre);
+const shot = async n => { await page.waitForTimeout(700); const f = path.join(out, 'ring_' + n + '.png'); await page.screenshot({ path: f }); return f; };
+await page.evaluate(() => { const J = window.JAX; J.ringBlocks.on = false; J.arrival.look(J.arrival.ARR.look); }); await shot('old');
+await page.evaluate(() => { const J = window.JAX; J.ringBlocks.on = true; J.arrival.look(J.arrival.ARR.look); }); await shot('blocks0');
+await page.waitForTimeout(1500); await shot('blocks1'); await page.waitForTimeout(1500); await shot('blocks2');
+const lost = await page.evaluate(() => { const R = window.JAX.ringBlocks, b = R.B.filter(b => !b.rim && b.up > .5)[Math.floor(R.B.length / 5)] || R.B[0]; R.boom(b.w.x, b.w.y + .3, b.w.z, 3.2); return R.lost; });
+await shot('boom'); console.log('lost after boom', lost);
+await page.waitForFunction(() => window.JAX.ringBlocks.lost === 0, null, { timeout: 120000, polling: 250 }).catch(() => {});
+await page.waitForTimeout(800); await shot('regrown'); console.log('lost at end', await page.evaluate(() => window.JAX.ringBlocks.lost));
+await browser.close(); srv.kill();

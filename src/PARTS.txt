@@ -57,6 +57,7 @@
 05zd_backdrops
 05ze_iris
 05zf_gatesign
+05zg_ringblocks
 06_audio_input
 07_player
 07b_wallrun
