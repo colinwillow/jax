@@ -1864,8 +1864,8 @@ CON.padHeavy = CON.padFeel !== 'OLD'; CON.padKor = CON.padFeel === 'KORAJIN';
 // on RELEASE: jolt .5, a softer thud (.3, rate .8), the inlay dull. NO camera shake / kick. (The latch, the rim lights + the shuffle grace stay.)
 const CONKJ = { depth: .055, ease: 18, f: 7, z: .3, kick: .8, kickUp: .5, drop: .004, tilt: 1.5 * Math.PI / 180, armDelay: .12, dull: .7, glow: 6.5 };
 function conKorJolt(p, k) { p.jv = (p.jv || 0) + k * CONKJ.f * 2 * Math.PI; p.jsg = Math.random() < .5 ? -1 : 1; }
-function conKorPress(p) { p.locked = true; conKorJolt(p, CONKJ.kick); try { sfxSet('clang', .4, .45, .45); sfxSet('body', .55, .5, .5); } catch (e) {} try { haptic(18); } catch (e) {} conPadDust(p, .6); p.armT = CONKJ.armDelay; }
-function conKorRelease(p) { p.locked = false; conKorJolt(p, CONKJ.kickUp); try { sfxSet('body', .3, .8, .8); } catch (e) {} }
+function conKorPress(p) { p.locked = true; conKorJolt(p, CONKJ.kick); try { if (padReal()) sfxSet('pad_latch', .62, .97, 1.03); else sfxSet('clang', .4, .45, .45); sfxSet('body', .55, .5, .5); } catch (e) {}   /* (1964, REAL SFX PAD) the recorded plate + latch IS the clang layer */ try { haptic(18); } catch (e) {} conPadDust(p, .6); p.armT = CONKJ.armDelay; }
+function conKorRelease(p) { p.locked = false; conKorJolt(p, CONKJ.kickUp); try { sfxSet('body', .3, .8, .8); if (padReal()) sfxSet('pad_rel', .32, .95, 1.05); } catch (e) {} }
 function conClicks(n, gap, vol, f = 2100) { for (let i = 0; i < n; i++) setTimeout(() => { conTone('square', f * (1 - i * .04), f * .45, .03, vol * (1 - i * .08), 5200); conTone('triangle', 420, 160, .05, vol * .6, 1400); }, i * gap); }
 function conPadLock(p) { const P = player;   /* the plate hits its stop: everything at once */
   if (typeof PADSND !== 'undefined' && PADSND.mech) { if (!p.pressed) { p.pressed = true; try { padMechPress(); } catch (e) {} } } else { /* (1726) PAD SOUND MECH (06); OLD below */

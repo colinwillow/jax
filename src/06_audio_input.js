@@ -190,7 +190,7 @@ const SNDS = { ui: ['ui_tick_1', 'ui_tick_2'], fc_clink: ['fc_clink'], /* (1059)
   // FOOTSTEPS (build 114, his: "borrow footsteps from my last game and link them to her actual steps") -- Korajin's audio/steps (see CREDITS)
   step_grass: ['step_grass_1', 'step_grass_2', 'step_grass_3', 'step_grass_4'], step_stone: ['step_stone_1', 'step_stone_2', 'step_stone_3', 'step_stone_4'],
   // (build 834) the RATTLE fix: the power-up chime + the plating tok (tools/sfx_chime.py)
-  pu_chime: ['pu_chime_1', 'pu_chime_2', 'pu_chime_3'], pu_bell: ['pu_bell_1', 'pu_bell_2', 'pu_bell_3'], /* (1808) the REAL pickup: recorded bells, CC0 */ sk_real: ['sk_roll', 'sk_rumble', 'sk_scrape'], /* (1809) the REAL skate loops (SKSND), CC0 */ bl_touch: ['bl_touch_1', 'bl_touch_2', 'bl_touch_3'], bl_kick: ['bl_kick_1', 'bl_kick_2', 'bl_kick_3'], bl_smash: ['bl_smash_1', 'bl_smash_2'], /* (1847) the REAL ball (sfxBall), CC0 */ deb_tok: ['deb_tok_1', 'deb_tok_2', 'deb_tok_3'],
+  pu_chime: ['pu_chime_1', 'pu_chime_2', 'pu_chime_3'], pu_bell: ['pu_bell_1', 'pu_bell_2', 'pu_bell_3'], /* (1808) the REAL pickup: recorded bells, CC0 */ sk_real: ['sk_roll', 'sk_rumble', 'sk_scrape'], /* (1809) the REAL skate loops (SKSND), CC0 */ bl_touch: ['bl_touch_1', 'bl_touch_2', 'bl_touch_3'], bl_kick: ['bl_kick_1', 'bl_kick_2', 'bl_kick_3'], bl_smash: ['bl_smash_1', 'bl_smash_2'], pad_latch: ['pad_latch_1', 'pad_latch_2'], pad_rel: ['pad_rel'], /* (1964) the REAL pad: a recorded heavy plate + latch (CC0) */ /* (1847) the REAL ball (sfxBall), CC0 */ deb_tok: ['deb_tok_1', 'deb_tok_2', 'deb_tok_3'],
   // (build 828) GUN SOUNDS: SYNTH (tools/sfx_synthguns.py)
   ...Object.fromEntries([['pistol', 4], ['uzi', 4], ['auto', 4], ['rifle', 3], ['shotgun', 3], ['rocket', 2], ['seek', 2], ['boom', 3], ['throw', 2]].map(([k, n]) => ['gs_' + k, Array.from({ length: n }, (_, q) => `gs_${k}_${q + 1}`)])),
   mg_s_start: ['mg_s_start'], mg_s_loop: ['mg_s_loop'], mg_s_tail: ['mg_s_tail'],
@@ -1740,12 +1740,18 @@ function sndHushLoops(tag) { if (!AC) return 0; const t = AC.currentTime; let n 
      arm           the hologram powering: a subtle electrical HUM (60 + 120 Hz, a lowpassed buzz, ~.6 s), never a cannon
    Perf AUDIO: PAD SOUND MECH / OLD (jax.padsnd). The 05za call sites only branch on PADSND.mech. */
 const PADSND = { mech: (() => { try { return localStorage.getItem('jax.padsnd') !== 'OLD'; } catch (e) { return true; } })(), vol: 1 };
+/* (1964, REAL SFX PAD) the recorded heavy plate + latch (tools/sfx_real.py pad: metal slam + latch close + a door thud, slowed): KORAJIN's press plays it as
+   its clang layer (+ its 'body' thud), MECH plays it over the plate's low sink thump; the releases play pad_rel (the latch letting go). OLD = the synth / 'clang'. */
+function padReal() { try { return REAL.pad && !!SNDS.pad_latch && !!sndGet('pad_latch_1'); } catch (e) { return false; } }
+function padRealPreview() { try { sfxSet('pad_latch', .62, .97, 1.03); sfxSet('body', .55, .5, .5); setTimeout(() => { try { sfxSet('body', .3, .8, .8); sfxSet('pad_rel', .32, .95, 1.05); } catch (e) {} }, 1100); } catch (e) {} }
 function padMechPress() { const ac = AC; if (!ac || ac.state !== 'running' || sndLoaderQuiet()) return; const o = OUT(), t = ac.currentTime + .003, V = PADSND.vol, r = .97 + Math.random() * .06;
+  if (padReal()) { ballOsc(ac, o, 'sine', 85 * r, 40 * r, t, .3, .38, .5 * V); try { sfxSet('pad_latch', .65 * V, .97, 1.03); } catch (e) {} return; }
   ballOsc(ac, o, 'sine', 85 * r, 40 * r, t, .3, .38, .7 * V); ballNz(ac, o, t, .26, 'lowpass', 420, .7, .22 * V); ballNz(ac, o, t + .02, .16, 'bandpass', 900 * r, 4, .06 * V);   /* the plate sinks */
   const L = t + .2; ballOsc(ac, o, 'sine', 160 * r, 70 * r, L, .06, .09, .75 * V); ballNz(ac, o, L, .035, 'bandpass', 1200 * r, 1, .38 * V); ballOsc(ac, o, 'triangle', 330 * r, 150 * r, L, .05, .07, .18 * V);   /* the latch CLUNK */
   setTimeout(() => { try { sfxSet('imp_metal', .38 * V, .55, .62); } catch (e) {} }, 200);
   for (const [f, a, d] of [[2630, .07, .25], [3940, .04, .18]]) ballOsc(ac, o, 'sine', f * r, f * r * .995, L + .03, .25, d, a * V); }   /* the TINK on lock */
 function padMechRelease() { const ac = AC; if (!ac || ac.state !== 'running' || sndLoaderQuiet()) return; const o = OUT(), t = ac.currentTime + .003, V = PADSND.vol * .6, r = .97 + Math.random() * .06;
+  if (padReal()) { try { sfxSet('pad_rel', .4 * V / .6, .95, 1.05); } catch (e) {} ballOsc(ac, o, 'sine', 70 * r, 95 * r, t + .06, .22, .26, .3 * V); return; }
   for (const [f, a, d] of [[2630, .05, .16], [3940, .03, .12]]) ballOsc(ac, o, 'sine', f * r, f * r * .995, t, .16, d, a * V); ballNz(ac, o, t, .02, 'bandpass', 1500, 1.2, .2 * V);   /* the latch lets go */
   ballOsc(ac, o, 'sine', 70 * r, 95 * r, t + .06, .22, .26, .45 * V); ballNz(ac, o, t + .06, .14, 'bandpass', 850 * r, 4, .05 * V); }   /* the plate lifts */
 function padMechArm() { const ac = AC; if (!ac || ac.state !== 'running' || sndLoaderQuiet()) return; const o = OUT(), t = ac.currentTime + .003, V = PADSND.vol;

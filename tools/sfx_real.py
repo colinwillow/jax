@@ -11,6 +11,8 @@
 #   group ball    : bl_touch_1..3 <- "Ping pong sounds" pingpongboard / pingpongbat (https://opengameart.org/content/ping-pong-sounds) at .42-.55x speed: a big
 #                   hollow ball's 'pock'; bl_kick_1..3 <- qubodup "Punch" 02/03/04 (https://opengameart.org/content/punch) + a .34x ping-pong layer (the ball's
 #                   hollow ring under the boot); bl_smash_1..2 <- "37 hits/punches" hit20 / hit34 (https://opengameart.org/content/37-hitspunches) + punch + ring
+#   group pad     : pad_latch_1..2 <- "100 CC0 metal and wood SFX" (https://opengameart.org/content/100-cc0-metal-and-wood-sfx) metal_slam_01 at .6x +
+#                   metal_close_01 at .55x + door_open_01 at .6x (a heavy plate dropping onto its latch); pad_rel <- metal_open_01 at .7x (the latch lets go)
 import sys, os, subprocess
 import numpy as np
 FS = 44100
@@ -100,3 +102,11 @@ if GROUP == 'ball':
     for i, (h, pn) in enumerate([('20', '02'), ('34', '04')], 1):
         a = onset(load(P('x', 'indepe', 'hits', f'hit{h}.mp3.flac'))); c = onset(load(P('x', 'qubodu', 'qubodupPunch', f'qubodupPunch{pn}.flac'))); b = rate(bd, .28); n = int(.7 * FS)
         save(shape(at(a, n) / np.abs(a).max() + at(c, n) / np.abs(c).max() * .5 + at(b, n) / np.abs(b).max() * .45, .7, .3, hp=35), f'bl_smash_{i}', None, target=.17)
+
+if GROUP == 'pad':
+    P = lambda n: os.path.join(SRC, n + '.ogg'); nz = lambda x: x / max(1e-9, np.abs(x).max())
+    sl, cl, dr = onset(load(P('metal_slam_01'))), onset(load(P('metal_close_01'))), onset(load(P('door_open_01')))
+    for i, (r1, r2, r3) in enumerate([(.6, .55, .6), (.56, .6, .55)], 1):
+        n = int(.9 * FS); a = at(nz(rate(sl, r1)), n); b = at(nz(rate(cl, r2)), n); c = at(nz(rate(dr, r3)), n)
+        save(shape(a + .55 * np.roll(b, int(.012 * FS)) + .7 * c, .9, .4, hp=35), f'pad_latch_{i}', None, target=.16)
+    save(shape(rate(onset(load(P('metal_open_01'))), .7), .6, .3, hp=60), 'pad_rel', None, target=.09)

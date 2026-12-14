@@ -111,3 +111,5 @@ Real-sample swaps (build 1808+, tools/sfx_real.py; all CC0, OpenGameArt)
 - bl_touch_1..3 (the ball's touch / bounce, REAL SFX BALL): "Ping pong sounds" pingpongboard / pingpongbat (CC0), slowed .45-.55x (a big hollow ball): https://opengameart.org/content/ping-pong-sounds
 - bl_kick_1..3 (the kick): qubodup "Punch" 02 / 03 / 04 (CC0) + a slowed ping-pong ring: https://opengameart.org/content/punch
 - bl_smash_1..2 (the smash): "37 hits/punches" hit20 / hit34 (independent.nu, CC0) + punch + ring: https://opengameart.org/content/37-hitspunches
+- pad_latch_1..2 (the Construct pad press, REAL SFX PAD; KORAJIN's clang layer): "100 CC0 metal and wood SFX" metal_slam_01 + metal_close_01 + door_open_01 (CC0), slowed .55-.6x: https://opengameart.org/content/100-cc0-metal-and-wood-sfx
+- pad_rel (the pad release): same pack, metal_open_01 (CC0), slowed .7x
