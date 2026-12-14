@@ -83,7 +83,7 @@ const NET = { url: 'wss://robits-server.onrender.com', prefix: 'CY-', hz: 15, de
 /* BOT PLAYERS (12_bots.js): declared here, early, because the shot / blade / blast / KO hooks (03 / 04 / 09) read it -- a const read before its declaration = a blank page */
 const SLOW = { t: 0, k: .3 }; /* (12b) the death's slow-motion beat: real seconds left + the time scale -- read by 10's loop */
 const BOT = { n: 0, match: null, list: [], bul: [], diff: 'medium', youTeam: 0, youK: 0, youD: 0, shooter: null, lastBy: null, lastByT: 0, err: '' };
-const BUILD = 1991; // (build 179) the game is CYANIDE (his working title + her name)
+const BUILD = 1992; // (build 179) the game is CYANIDE (his working title + her name)
 /* (1577, his DEV PLACES sandbox came up as BUILD 1417: a cached old page for that exact URL) every in-game navigation goes through navGo: the current build + a
    timestamp ride on the URL, so no cache (browser, home-screen app, edge) can hand back an old page for it */
 /* (1611) the LIVE build (version.json, written by each deploy; no-store) -- 0 when it can't be read (offline, a local server) */
@@ -492,14 +492,20 @@ const DSKY_TURN0 = 2.01;   /* (DAY SKY) its own turn, radians: 115 deg puts the 
 const DSKY = { on: (() => { try { return localStorage.getItem('jax.daysky') !== 'NEBULA'; } catch (e) { return true; } })(), file: './images/sky_day_seam.webp', k: 0, tex: null, env: null, neb: null, loading: false, dome: null, err: null,
   turn: (() => { try { const v = parseFloat(localStorage.getItem('jax.dayskyturn')); return isFinite(v) ? v : DSKY_TURN0; } catch (e) { return DSKY_TURN0; } })(), bgI: 1, envK: .75 };
 function dskyLoad() { if (DSKY.loading) return; DSKY.loading = true;
-  new THREE.TextureLoader().load(DSKY.file, t => { try { if (t.image && t.image.width > 1000) { const im = t.image, c = document.createElement('canvas'); c.width = Math.round(im.width / 2); c.height = Math.round(im.height / 2); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); t.image = c; t.needsUpdate = true; } } catch (e) {}
+  new THREE.TextureLoader().load(DSKY.file, t => dskyWhenFree(() => dskyBuild(t)), undefined, () => { DSKY.err = 'load'; }); }
+/* (1990, his crash on 1989 in the play loader's [textures] step, weak cell service: the DAY SKY pano started loading the moment START cleared 'selecting', so
+   its decode + downscale + PMREM (an 8 MB cube target + blur passes) landed wherever the network put it -- mid-load) the pano never starts under the play
+   loader, and one that arrives during a load waits for it to end. The day sky fades in as before. */
+function dskyBusy() { try { return !!((typeof WARMUP !== 'undefined' && WARMUP.hold) || (typeof PLOAD !== 'undefined' && PLOAD.on)); } catch (e) { return false; } }
+function dskyWhenFree(f) { if (!dskyBusy()) return f(); const iv = setInterval(() => { if (dskyBusy()) return; clearInterval(iv); setTimeout(f, 1500); }, 250); }
+function dskyBuild(t) { { try { if (t.image && t.image.width > 1000) { const im = t.image, c = document.createElement('canvas'); c.width = Math.round(im.width / 2); c.height = Math.round(im.height / 2); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); t.image = c; t.needsUpdate = true; } } catch (e) {}
     t.colorSpace = THREE.SRGBColorSpace; DSKY.tex = t;
     const m = new THREE.Mesh(new THREE.SphereGeometry(690, 48, 24), new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, transparent: true, opacity: 0, depthWrite: false, fog: false, toneMapped: false }));
     m.scale.x = -1; m.renderOrder = -10; m.frustumCulled = false; m.visible = false; m.name = 'day sky'; m.userData.noLook = true; scene.add(m); DSKY.dome = m;
     try { const c = document.createElement('canvas'); c.width = 512; c.height = 256; c.getContext('2d').drawImage(t.image, 0, 0, 512, 256); const s2 = new THREE.CanvasTexture(c); s2.mapping = THREE.EquirectangularReflectionMapping; s2.colorSpace = THREE.SRGBColorSpace;
-      const pm = new THREE.PMREMGenerator(renderer); DSKY.env = pm.fromEquirectangular(s2).texture; pm.dispose(); s2.dispose(); } catch (e) { DSKY.err = 'pmrem ' + e.message; } }, undefined, () => { DSKY.err = 'load'; }); }
+      const pm = new THREE.PMREMGenerator(renderer); DSKY.env = pm.fromEquirectangular(s2).texture; pm.dispose(); s2.dispose(); } catch (e) { DSKY.err = 'pmrem ' + e.message; } } }
 function dskyTick(dt) { const want = !DSKY.on || selecting ? 0 : TIME.mode === 'DAY' ? 1 : TIME.mode === 'EVENING' ? .5 : 0;
-  if (want > 0 && !DSKY.tex) { dskyLoad(); return; } DSKY.k = damp(DSKY.k, DSKY.tex ? want : 0, 2.5, dt); if (DSKY.k < .002 && want === 0) DSKY.k = 0;
+  if (want > 0 && !DSKY.tex) { if (!dskyBusy()) dskyLoad(); return; } DSKY.k = damp(DSKY.k, DSKY.tex ? want : 0, 2.5, dt); if (DSKY.k < .002 && want === 0) DSKY.k = 0;
   const hub = typeof CON !== 'undefined' && CON.on && CON.built, D = DSKY.dome;
   if (D) { D.visible = DSKY.k > .002 && !hub; D.material.opacity = DSKY.k; D.material.color.setScalar(DSKY.bgI); D.position.copy(camera.position); D.rotation.y = DSKY.turn; }
   if (hub || !DSKY.env) return; if (scene.environment !== DSKY.env && scene.environment) DSKY.neb = scene.environment;
