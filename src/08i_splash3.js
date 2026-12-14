@@ -103,7 +103,7 @@ function spl3Pose(t) { const ss = (a, b, x) => { x = Math.min(1, Math.max(0, (x 
   for (const A of SPL3.arms) if (!SPL3.draw.includes(A)) { if (!A.cur || A.cur.go !== 'wait') { A.steps.length = 0; A.cur = { go: 'wait', t: 1e9 }; A.st = 0; } armLocal(A, C.localToWorld(_s3W.set(A.chamberId === 'arm.BL' ? -1.4 : 1.4, D + 2.7, -1.4)), A.tgt); } }
 // the camera: a slow push in on the hologram, framed for the screen's shape
 function spl3Cam(t) { const C = CHB.g, a = innerWidth / innerHeight, port = a < 1, k = Math.min(1, t / SPL3T.end), e = 1 - Math.pow(1 - k, 2), D = CHB.DECK || .82;
-  const z = port ? 4.9 - 1.1 * e : 4.4 - .9 * e, y = D + (port ? 1.05 : 1.1) + .12 * e; camera.fov = port ? 52 : 34; camera.aspect = a; camera.clearViewOffset && camera.clearViewOffset(); camera.updateProjectionMatrix();
+  const z = port ? 6.2 - 1.35 * e : 4.4 - .9 * e, y = D + (port ? 1.0 : 1.1) + .12 * e;   /* (2036) portrait pulled back: MAJIA inside a 19.5:9 cover crop with a margin */ camera.fov = port ? 52 : 34; camera.aspect = a; camera.clearViewOffset && camera.clearViewOffset(); camera.updateProjectionMatrix();
   camera.position.copy(C.localToWorld(_s3V.set(.12 * (1 - e), y, z))); camera.lookAt(C.localToWorld(_s3W.set(0, D + 1.12, .35))); camera.updateMatrixWorld(true); }
 // enter: the title's stage, everything but the chamber + the arms' shared meshes + ours hidden; fog; the room's lights off; the DOM hidden
 function spl3Enter() { if (SPL3.on) return true; if (!(typeof CHB !== 'undefined' && CHB.live && CHB.g && typeof ACH !== 'undefined' && ACH.arms && ACH.arms.length >= 4)) return false; if (!SPL3.built && !spl3Build()) return false;
