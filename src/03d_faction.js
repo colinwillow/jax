@@ -10,24 +10,39 @@
 const FAC = { mode: 'TYPES', modes: ['TYPES', 'CVM'], label: { TYPES: 'TYPES', CVM: 'CYAN vs MAGENTA' }, cyan: .525, magenta: .885,
   kindHue: { robot: .52, golem: .50, kasa: .54, wasp: .535, flyer: .51, walker: .495, centi: .53, hive: .525, bomb: .52 } };
 try { const v = localStorage.getItem('jax.faction'); if (FAC.modes.includes(v)) FAC.mode = v; } catch (e) {}
-const FACU = { uFacOn: { value: FAC.mode === 'CVM' ? 1 : 0 } };
-const FACFN = `uniform float uFacOn, uFacHue, uFacWin, uFacPaint;
+const FACU = { uFacOn: { value: FAC.mode === 'CVM' ? 1 : 0 }, uEnOn: { value: 0 }, uEnHue: { value: 0 }, uEnSat: { value: 1 }, uEnVal: { value: 1 } };
+/* ENEMY TINT (his, Dec 14: "ALL the robot enemies in that pink-purple style ... a region or a faction can recolour all enemies at once -- yellow region, green region,
+   multiplayer team colours"): one hue turn (+ saturation / value) on EVERY enemy material's albedo AND glow, in the SAME faction patch (facPatch already reaches
+   every enemy kind, the centipede, the hives, the bombs): global uniforms, so no new program per enemy (the patch's cache key moved once: fac1 -> fac2) and the
+   switch is live. 0 = his textures as painted. Her side (side 'hero') is never tinted. A per-material OVERRIDE (uEnOv, turns) for factions: enemyTint(G, deg)
+   (JAX.enemyTint) -- an enemy's own cloned materials (wasps, robots) take it alone; a kind that shares one material (flyers) shifts as a kind.
+   Perf DEBUG: ENEMY HUE (-180..180), ENEMY SAT, ENEMY VAL, presets OFF / YELLOW / GREEN / CYAN (jax.entint). */
+const ENT = { hue: 0, sat: 1, val: 1, presets: { OFF: 0, YELLOW: 100, GREEN: 165, CYAN: -130 } };
+try { const o = JSON.parse(localStorage.getItem('jax.entint') || 'null'); if (o) { if (Math.abs(o.hue) <= 180) ENT.hue = +o.hue; if (o.sat >= 0 && o.sat <= 2) ENT.sat = +o.sat; if (o.val >= .3 && o.val <= 2) ENT.val = +o.val; } } catch (e) {}
+function entApply(save = true) { FACU.uEnHue.value = ENT.hue / 360; FACU.uEnSat.value = ENT.sat; FACU.uEnVal.value = ENT.val; FACU.uEnOn.value = ENT.hue !== 0 || ENT.sat !== 1 || ENT.val !== 1 ? 1 : 0;
+  if (save) try { localStorage.setItem('jax.entint', JSON.stringify({ hue: ENT.hue, sat: ENT.sat, val: ENT.val })); } catch (e) {} }
+entApply(false);
+function enemyTint(G, deg) { const root = G && (G.m || (G.flyer && (G.flyer.root || G.flyer.g)) || (G.robot && G.robot.root) || (G.wasp && G.wasp.root) || G.root); if (!root || !root.traverse) return 0; let n = 0; if (G) G.tintHue = deg;
+  root.traverse(o => { if (o.isMesh || o.isSkinnedMesh) for (const m of [].concat(o.material)) if (m && m.userData && m.userData.facU) { m.userData.facU.uEnOv.value = (deg || 0) / 360; n++; } }); return n; }
+const FACFN = `uniform float uFacOn, uFacHue, uFacWin, uFacPaint, uEnOn, uEnHue, uEnSat, uEnVal, uEnOv, uEnSide;
 vec3 facHsv(vec3 c) { vec4 K = vec4(0., -1. / 3., 2. / 3., -1.); vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g)); vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r));
   float d = q.x - min(q.w, q.y); return vec3(abs(q.z + (q.w - q.y) / (6. * d + 1e-10)), d / (q.x + 1e-10), q.x); }
 vec3 facRgb(vec3 c) { vec3 p = abs(fract(c.xxx + vec3(1., 2. / 3., 1. / 3.)) * 6. - 3.); return c.z * mix(vec3(1.), clamp(p - 1., 0., 1.), c.y); }
 vec3 facHue(vec3 c) { if (uFacOn < .5) return c; float M = max(c.r, max(c.g, c.b)); if (M < 1e-4) return c; vec3 h = facHsv(c / M);
   float w = smoothstep(.22, .4, h.y) * (uFacWin > .5 ? 1. - smoothstep(.06, .11, abs(fract(h.x - .52 + .5) - .5)) : 1.);   /* hero: only the cyans; enemy: every saturated hue */
   return w <= 0. ? c : mix(c, facRgb(vec3(uFacHue, h.y, 1.)) * M, w); }
+vec3 enTint(vec3 c) { if (uEnSide < .5 || (uEnOn < .5 && uEnOv == 0.)) return c; float M = max(c.r, max(c.g, c.b)); if (M < 1e-4) return c * uEnVal; vec3 h = facHsv(c / M);   /* ENEMY TINT: hue turn + sat / val, albedo + glow */
+  return facRgb(vec3(fract(h.x + uEnHue + uEnOv), clamp(h.y * uEnSat, 0., 1.), 1.)) * M * uEnVal; }
 `;
 function facPatch(m, side, hue) { if (!m || !m.isMaterial || m.userData.facP || m.isShaderMaterial) return; const lit = m.isMeshStandardMaterial || m.isMeshPhysicalMaterial, basic = m.isMeshBasicMaterial;
   if (!lit && !basic) return; m.userData.facP = side;
-  const U = { uFacHue: { value: hue }, uFacWin: { value: side === 'hero' ? 1 : 0 }, uFacPaint: { value: side === 'paint' ? 1 : 0 } }; m.userData.facU = U;
+  const U = { uFacHue: { value: hue }, uFacWin: { value: side === 'hero' ? 1 : 0 }, uFacPaint: { value: side === 'paint' ? 1 : 0 }, uEnOv: { value: 0 }, uEnSide: { value: side === 'hero' ? 0 : 1 } }; m.userData.facU = U;
   const prev = m.onBeforeCompile, pk = m.customProgramCacheKey;
   m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); Object.assign(sh.uniforms, FACU, U);
     if (lit && sh.fragmentShader.indexOf('#include <lights_physical_fragment>') >= 0) sh.fragmentShader = FACFN + sh.fragmentShader.replace('#include <lights_physical_fragment>',
-      'totalEmissiveRadiance = facHue(totalEmissiveRadiance); if (uFacPaint > .5) diffuseColor.rgb = facHue(diffuseColor.rgb);   /* FACTION (after every emissive patch) */\n#include <lights_physical_fragment>');
-    else if (basic && sh.fragmentShader.indexOf('#include <opaque_fragment>') >= 0) sh.fragmentShader = FACFN + sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = facHue(outgoingLight);\n#include <opaque_fragment>'); };
-  m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|fac1'; }; m.needsUpdate = true; }
+      'totalEmissiveRadiance = enTint(facHue(totalEmissiveRadiance)); if (uFacPaint > .5) diffuseColor.rgb = facHue(diffuseColor.rgb); diffuseColor.rgb = enTint(diffuseColor.rgb);   /* FACTION + ENEMY TINT (after every emissive patch) */\n#include <lights_physical_fragment>');
+    else if (basic && sh.fragmentShader.indexOf('#include <opaque_fragment>') >= 0) sh.fragmentShader = FACFN + sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = enTint(facHue(outgoingLight));\n#include <opaque_fragment>'); };
+  m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|fac2'; }; m.needsUpdate = true; }
 // HIVE_COLORS (05d: the minimap markers, the bars, the puffs + each kind's shared neon material): cyan in CVM, restored in TYPES
 function facHive(on) { if (typeof HIVE_COLORS === 'undefined') return; const C = HIVE_COLORS;
   if (!FAC.hiveOrig) { FAC.hiveOrig = {}; for (const k of ['flyer', 'wasp', 'golem']) FAC.hiveOrig[k] = { hex: C[k].hex, rgb: C[k].rgb.slice(), neon: C[k].neon ? C[k].neon.color.clone() : null, krgb: typeof HVK !== 'undefined' && HVK[k] && HVK[k].rgb ? HVK[k].rgb.slice() : null }; }
@@ -82,3 +97,13 @@ function facE(x) { return FAC.mode === 'CVM' ? facCol(x, 'enemy') : x; }
 function facH(x) { return FAC.mode === 'CVM' ? facCol(x, 'hero') : x; }
 // the grid warp's paint colour per cause (03b WKCOL): in CVM her warps paint magenta, the enemies' cyan (the resting ramp goes neutral there, uWfFac)
 function facWarp(hex, kind) { return FAC.mode !== 'CVM' ? hex : kind === 'robot' ? 0x30e0ff : 0xff3ad2; }
+
+setTimeout(() => { if (window.JAX) { window.JAX.ENT = ENT; window.JAX.enemyTint = enemyTint; window.JAX.entApply = entApply; if (typeof HORNET !== 'undefined') window.JAX.HORNET = HORNET; } if (typeof perfStep !== 'function') return;
+  perfStep('ENEMY HUE (all enemies)', () => ENT.hue, v => { ENT.hue = v; entApply(); }, 10, -180, 180, v => (v > 0 ? '+' : '') + v + '\u00b0', 'DEBUG');
+  perfStep('ENEMY SAT', () => ENT.sat, v => { ENT.sat = +v.toFixed(2); entApply(); }, .1, 0, 2, v => 'x' + v.toFixed(1), 'DEBUG');
+  perfStep('ENEMY VAL', () => ENT.val, v => { ENT.val = +v.toFixed(2); entApply(); }, .1, .3, 2, v => 'x' + v.toFixed(1), 'DEBUG');
+  if (typeof perfRow === 'function') { const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:4px;flex-wrap:wrap';
+    for (const [k, h] of Object.entries(ENT.presets)) { const b = document.createElement('button'); b.textContent = 'ENEMY ' + k; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ENT.hue = h; ENT.sat = 1; ENT.val = 1; entApply(); }); row.appendChild(b); }
+    perfRow('DEBUG', row);
+    const hb = document.createElement('button'), hl = () => hb.textContent = 'HORNET SKIN: ' + (typeof HORNET !== 'undefined' && HORNET.on ? 'ON (his pink-purple paint)' : 'OFF (the old yellow)'); hl();
+    hb.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (typeof HORNET === 'undefined') return; HORNET.on = !HORNET.on; try { localStorage.setItem('jax.hornet', HORNET.on ? '1' : '0'); } catch (er) {} hl(); }); perfRow('DEBUG', hb); } }, 0);
