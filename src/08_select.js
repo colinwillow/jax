@@ -1008,6 +1008,18 @@ function tgaFace() { if (!TGA.face || !model || !selecting) return; const rc = R
    DANCE ARM: while the title pose is DANCE the between-shots hold has NO weight (it held the arm at .8 over the dance, and every hero swap / toss / shot
    eased it back up from 0): the dance is the arm's one writer and the gun rides in her hand with it; no idle tosses. A pressed button's shot still raises
    the arm (and eases back down to the dance after). Perf LOOK: DANCE GUN ARM: DANCE (no hold) / HOLD (jax.darm). */
+/* (Colin, Dec 14: "on the select screen RELIC's non-gun arm sits too far inward, against his body") SELECT FREE ARM: def.selFreeArm { side, deg } turns that
+   upper arm OUT (abduction: about the hero's forward axis, away from the body) by deg, after the clip + the title layers (the idle AND every dance); never the arm
+   the title gun arm is driving (TGA.side). A per-hero row field; perf TITLE: RELIC FREE ARM 0 / 10 / 20 (default) / 30 deg (jax.relicarm). */
+const FREEARM = { deg: { relic: (() => { try { const v = localStorage.getItem('jax.relicarm'); return v === null ? null : +v; } catch (e) { return null; } })() }, B: {}, err: 0 };
+const _faA = new THREE.Vector3(), _faQ = new THREE.Quaternion(), _faW = new THREE.Quaternion(), _faP = new THREE.Quaternion();
+function selFreeArm() { if (!selecting || !model) return; const rc = RECS[charId], F = rc && rc.def.selFreeArm; if (!F) return; const deg = FREEARM.deg[charId] ?? F.deg; if (!deg || (TGA.on && F.side === TGA.side)) return;
+  const key = charId + F.side; let arm = FREEARM.B[key]; if (!arm || arm.root !== model) { let a = null; model.traverse(o => { if (!a && o.isBone && new RegExp(F.side + 'Arm$').test(o.name)) a = o; }); if (!a) return; FREEARM.B[key] = arm = { b: a, root: model }; }
+  const b = arm.b; model.updateMatrixWorld(true); _faA.set(0, 0, 1).transformDirection(model.matrixWorld);   /* her forward */
+  _faQ.setFromAxisAngle(_faA, (F.side === 'Left' ? 1 : -1) * deg * Math.PI / 180); b.getWorldQuaternion(_faW); b.parent.getWorldQuaternion(_faP); b.quaternion.copy(_faP.invert().multiply(_faQ.multiply(_faW))); b.updateMatrixWorld(true); }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), D = [0, 10, 20, 30], cur = () => FREEARM.deg.relic ?? 20, l = () => b.textContent = 'RELIC FREE ARM: ' + cur() + ' deg (his free hand turned out from his body on select)'; l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FREEARM.deg.relic = D[(D.indexOf(cur()) + 1) % D.length]; try { localStorage.setItem('jax.relicarm', String(FREEARM.deg.relic)); } catch (er) {} l(); }); perfRow('TITLE', b);
+  if (window.JAX) window.JAX.freearm = FREEARM; }, 0);
 const DARM = { on: (() => { try { return localStorage.getItem('jax.darm') !== 'HOLD'; } catch (e) { return true; } })() };
 function tgaDancing() { return DARM.on && selecting && typeof tqDance === 'function' && tqDance(); }
 function tgaHoldK() { return tgaDancing() ? 0 : TGA.holdK; }
@@ -2455,6 +2467,7 @@ function titleRender(dt) {
   try { tlogoTick(); } catch (e) { if (!TLOGO.err) { TLOGO.err = 1; console.warn('title logo', e); } } /* (843) the logo IN the scene, behind the robot */
   try { tbotTick(dt); } catch (e) { if (!TBOT.err) { TBOT.err = 1; console.warn('title robot', e); } } /* (842) the 3-D robot */
   try { titleGunArm(dt); } catch (e) { if (!TGA.err) { TGA.err = 1; console.warn('title gun arm', e); } } /* (841) her gun arm, over the pose */
+  try { selFreeArm(); } catch (e) { if (!FREEARM.err) { FREEARM.err = 1; console.warn('free arm', e); } } /* (RELIC) the free arm turned out, over the idle / dance */
   try { dfeetLock(); } catch (e) { if (!DFEET.err) { DFEET.err = 1; console.warn('dance feet', e); } } try { gunClear(dt); } catch (e) { if (!GCLR.err) { GCLR.err = 1; console.warn('gun clear', e); } } /* (GUN CLEAR) the pistol off her body while she dances -- after the legs are locked */ /* (DANCE FEET) both feet locked flat at her rest stance -- last, after the gun arm's hip turn */
   try { gripCurl(dt, true); } catch (e) { if (!GRIP.err) { GRIP.err = 1; console.warn('finger grip', e); } } try { geFingers('title'); } catch (e) {} /* (09i GRIP EDITOR) */ /* (09, his 864) the fingers round the title gun */
   // POST: the clean grade, for this draw only
