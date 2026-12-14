@@ -113,6 +113,7 @@ setInterval(() => { if (!CUEQ.q.length) return; const now = performance.now(), r
    reaches 'running' it is kept as THE context (no tap needed); if not it is closed and the page waits for its first tap as before. FTU.boot records what
    the browser said (navigator.userActivation + the probe's state) -- the perf AUDIO line shows it. */
 setTimeout(() => { const ua = navigator.userActivation; FTU.boot = 'activation ' + (ua ? (ua.isActive ? 'ACTIVE' : 'inactive') + (ua.hasBeenActive ? ' (been)' : '') : 'n/a');
+  { let sel = true; try { sel = !!selecting; } catch (e) {} if (sel) { FTU.boot += ', title (probe off: the title is as before)' + (AC ? ', page context ' + AC.state : ''); return; } }
   if (AC) { const c0 = AC; FTU.boot += ', page context ' + c0.state; if (c0.state === 'running') { FTU.boot += ' (no tap needed)'; return; } let r = null; try { r = c0.resume(); } catch (e) {} const fin = () => { FTU.boot += ' -> resume: ' + c0.state + (c0.state === 'running' ? ' (no tap needed)' : ' (needs a tap)'); }; if (r && r.then) Promise.race([r, new Promise(z => setTimeout(z, 400))]).then(fin, fin); else setTimeout(fin, 400); return; } let c = null;
   try { c = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { FTU.boot += ', no context'; return; } FTU.boot += ', probe ' + c.state;
   if (c.state === 'running') { AC = c; FTU.boot += ' -> KEPT (no tap needed)'; setTimeout(() => { for (const n of sndHot()) if (SNDRAW[n]) sndGet(n); }, 0); return; }
