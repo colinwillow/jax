@@ -773,12 +773,12 @@ function pickFly(obj, sock, done, o = {}) {
 const pfEase = u => u < .5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
 function pickFlyTick(dt) {
   for (let i = PFL.list.length - 1; i >= 0; i--) { const F = PFL.list[i], o = F.obj; F.t += dt; const u = Math.min(1, F.t / F.T);
-    if (F.seek) { if (jflyStep(F, dt)) { PFL.list.splice(i, 1); scene.remove(o); pickSplash(_pfA, F.col); try { F.done(); } catch (e) { console.warn('pickFly', e); } } continue; } /* (792) the jetpack flies itself in */
+    if (F.seek) { if (jflyStep(F, dt)) { PFL.list.splice(i, 1); scene.remove(o); try { skelFree(o); } catch (e) {} /* (2007) the flourish clone's bone texture */ pickSplash(_pfA, F.col); try { F.done(); } catch (e) { console.warn('pickFly', e); } } continue; } /* (792) the jetpack flies itself in */
     F.sock(_pfA);
     { const s = 1 - Math.pow(1 - u, 1.7); /* (build 420) the arc, easing into the socket */ pfArc(o.position, F.p0, _pfA, s, F.h);
       const e = Math.max(0, (u - .5) / .5); o.scale.setScalar(F.s0 + (F.s1 - F.s0) * e * e); }
     const k = pfEase(Math.min(1, u / .92)); o.rotation.y = F.r0.y + F.spin * 6.283 * 1.5 * k; o.rotation.x = F.r0.x + 6.283 * F.flips * k;
-    if (u >= 1) { PFL.list.splice(i, 1); scene.remove(o); pickSplash(_pfA, F.col); try { F.done(); } catch (e) { console.warn('pickFly', e); } } }
+    if (u >= 1) { PFL.list.splice(i, 1); scene.remove(o); try { skelFree(o); } catch (e) {} /* (2007) the flourish clone's bone texture */ pickSplash(_pfA, F.col); try { F.done(); } catch (e) { console.warn('pickFly', e); } } }
   for (let i = PFLR.live.length - 1; i >= 0; i--) { const R = PFLR.live[i]; R.t += dt; const u = R.t / .38; if (u >= 1) { scene.remove(R.m); PFLR.live.splice(i, 1); continue; }
     R.m.scale.setScalar((.2 + 1.0 * (1 - (1 - u) * (1 - u))) * (R.s || 1)); R.m.material.opacity = .9 * (1 - u); } }
 function pickSplash(p, col = 0x40e8ff) { const c = new THREE.Color(col), cs = [c.r * 2.2, c.g * 2.2, c.b * 2.2], up = gravDir(_pfB.set(0, 1, 0)).clone();
