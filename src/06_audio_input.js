@@ -1300,12 +1300,20 @@ const faOn = () => FA.mode === 'FREE3D' && !selecting && !TPS.lock && !TPS.pad;
 /* (his, on 1462) FREE 3D CAMERA: SHOULDER (default again since 1464's feedback) / CLASSIC = the normal game camera (TPS.k held at 0: no over-the-shoulder zoom / side offset, both orientations the
    same as the CLASSIC aim mode's) with the drag's PITCH applied as a final tilt of that camera (faCam, after every other camera writer), so the centre reticle
    still aims up / down; SHOULDER = 1455's over-the-shoulder TPS rig. */
-const faClassicCam = () => (faOn() && FA.cam === 'CLASSIC') || LI.locked;   /* LOCK-IN locked: the normal camera, tilted by the aim */
+const faClassicCam = () => (faOn() && FA.cam === 'CLASSIC') || LI.locked || !!PU.pitch;   /* LOCK-IN locked: the normal camera, tilted by the aim */
 /* (his: 'holding down keeps pitching ... round behind her ... she isn't on screen') LOCKED: the camera's FINAL pitch = the locked pitch exactly (the tilt is the
    camera's own base pitch - LI.pitch), so the view, the reticle and the aim share LI's clamp (+LI.upDeg / -LI.downDeg) -- never past it, she stays on screen */
 const _faD = new THREE.Vector3();
+/* (Colin: 'too high and he's off the frame') FRAME KEEP for the 3-D aim's camera tilt th (rad, + = up): her feet stay above FAKEEP.bot and her head under FAKEEP.top
+   (NDC, the lens shift included) -- the bound is solved from her feet / head direction in the camera's own space and the projection's y row */
+const FAKEEP = { bot: -.9, top: .88, _a: new THREE.Vector3(), _m: new THREE.Matrix4(), lo: 0, hi: 0 };
+function faKeep(th) { const P = player; camera.updateMatrixWorld(); const e = camera.projectionMatrix.elements, e5 = e[5], e9 = e[9], inv = FAKEEP._m.copy(camera.matrixWorld).invert();
+  const rel = y => { const a = FAKEEP._a.set(P.pos.x, y, P.pos.z).applyMatrix4(inv); return Math.atan2(a.y, -a.z); };
+  const hi = Math.max(0, rel(P.pos.y + .05) - Math.atan((FAKEEP.bot + e9) / e5)), lo = Math.min(0, rel(P.pos.y + 1.85) - Math.atan((FAKEEP.top + e9) / e5)); FAKEEP.lo = lo; FAKEEP.hi = hi; { const d = FAKEEP._a; camera.getWorldDirection(d); FAKEEP.base = Math.asin(clamp(d.y, -1, 1)); FAKEEP.pk = FA.pk; }
+  return clamp(th, lo, hi); }
 function faCam(dt) { const on = faClassicCam(); let tgt = on ? clamp(TPS.pitch - FA.p0, -1.4, 1.4) : 0;
-  if (LI.locked) { camera.updateMatrixWorld(); camera.getWorldDirection(_faD); tgt = Math.asin(clamp(_faD.y, -1, 1)) - LI.pitch; }
+  if (LI.locked) { camera.updateMatrixWorld(); camera.getWorldDirection(_faD); tgt = Math.asin(clamp(_faD.y, -1, 1)) - LI.pitch; } else if (PU.pitch) tgt = -PU.pitch; /* (PUSH-UP) the camera tilts with the aim, on top of its own pitch */
+  if ((LI.locked && LI.htf) || PU.pitch) tgt = -faKeep(-tgt);   /* (3D aim) the camera's tilt only as far as keeps her whole body in frame (the aim itself keeps its limit) */
   FA.pk = damp(FA.pk, tgt, LI.locked ? 30 : 14, dt); if (Math.abs(FA.pk) < 1e-4) return; camera.rotateX(-FA.pk); camera.updateMatrixWorld(); }
 /* THE FIRE BUTTON'S PLACE: ONE rect (FA.rect = { x, y, r } px, its centre + radius), from faRect() only -- a later calibration / drag-to-place just writes it.
    PORTRAIT: the right thumb's natural spot (64 % across, 70 % down), stepped LEFT then UP until it overlaps no HUD control (the weapon / grenade cluster, the
@@ -1332,13 +1340,31 @@ const LI = { yawRate: (() => { try { const v = parseFloat(localStorage.getItem('
   get up() { return this.upDeg * Math.PI / 180; }, get down() { return -this.downDeg * Math.PI / 180; },
   centre: .32, dead: .14, cam: 1, pitchK: 16, locked: false, fired: false, pitch: 0, aim0: new THREE.Vector2(0, 1), n: 0, rings: null };
 /* (Colin, B addendum) HOLD-TO-FIRE (AIM > HOLD-TO-FIRE, OFF by default): press the right pad and HOLD STILL for HTF.t s (perf .3 / .5 / .7) -- the inner ring grows
-   to meet the outer -- = LOCKED (the lock clink): she FIRES, thumb up / down = the pitch (LI's rate, clamped +-HTF.lim deg: the camera tips with it, near
+   to meet the outer -- = LOCKED (the lock clink): she FIRES, thumb up / down = the pitch (LI's rate, clamped +HTF.up / -HTF.down deg, soft: the camera tips with it, near
    straight down at the bottom), left / right = the camera (LI's yaw). Lift = stop, the pitch eases back. The thumb MOVING past HTF.dead of the radius before
    the lock cancels the arming for that touch: the normal gestures (turn, the held-down charge, the old held-UP shot) as before. Not on skates (there the
    still right thumb is the boost). Gamepad unchanged. */
-const HTF = { on: (() => { try { return localStorage.getItem('jax.htf') === '1'; } catch (e) { return false; } })(), t: (() => { try { const v = parseFloat(localStorage.getItem('jax.htft')); return [.3, .5, .7].includes(v) ? v : .5; } catch (e) { return .5; } })(),
-  dead: .1, lim: 85, t0: -1, cancel: false, k: 0, n: 0 };
+/* (Colin, Dec 14) AIM > 3D MODE: OFF / HOLD (1962's hold-to-fire) / PUSH-UP (default to try). PUSH-UP: today's swipe / push UP fires STRAIGHT; while firing a sticky DETENT
+   (PU.det of the pad radius) round the fire point keeps it level (the robots' vertical auto-aim as always); only a deliberate push further UP tilts the aim up, the thumb
+   brought back DOWN below the fire point tilts it down (a soft curve x PU.gain, up to AIM UP MAX / AIM DOWN MAX, eased into the limit); sliding down never ends the shot
+   (only the lift); the camera tilts with the aim (faCam); release = the aim + camera ease back level. Left / right turns the camera as now. In the air the AIR THUMB
+   PITCH (09 ATP) keeps the pad as before. */
+const AIM3D = { mode: (() => { try { const v = localStorage.getItem('jax.aim3dmode'); return v === 'OFF' || v === 'HOLD' || v === 'PUSHUP' ? v : 'PUSHUP'; } catch (e) { return 'PUSHUP'; } })() };
+const PU = { det: (() => { try { const v = parseFloat(localStorage.getItem('jax.puDet')); return v >= .05 && v <= .6 ? v : .25; } catch (e) { return .25; } })(), gain: (() => { try { const v = parseFloat(localStorage.getItem('jax.puGain')); return v >= .3 && v <= 3 ? v : 1; } catch (e) { return 1; } })(),
+  upR: 1.1, dnR: 1.4, /* the travel past the detent (pad radii, / gain) to reach AIM UP MAX / AIM DOWN MAX */ arm: null, act: false, want: 0, pitch: 0, n: 0 };
+const HTF = { on: AIM3D.mode === 'HOLD', t: (() => { try { const v = parseFloat(localStorage.getItem('jax.htft')); return [.3, .5, .7].includes(v) ? v : .5; } catch (e) { return .5; } })(),
+  dead: .1, t0: -1, cancel: false, k: 0, n: 0, soft: 12, /* (Colin, on 1962: 'it just needed a LIMIT -- too low and he shoots behind him, too high and he's off the frame') the pitch limits, eased (the rate fades over the last HTF.soft deg): perf AIM UP MAX / AIM DOWN MAX */
+  up: (() => { try { const v = parseFloat(localStorage.getItem('jax.aimUpMax')); return v >= 10 && v <= 85 ? v : 35; } catch (e) { return 35; } })(), down: (() => { try { const v = parseFloat(localStorage.getItem('jax.aimDnMax')); return v >= 10 && v <= 85 ? v : 45; } catch (e) { return 45; } })() };
 const htfOn = () => HTF.on && !(typeof bladesOn === 'function' && bladesOn());
+function puRead(now, up) { const R = pads.R, P = player, on = AIM3D.mode === 'PUSHUP' && CTRL.mode === 'orbit' && !selecting && !TPS.lock && !TPS.pad && R.id !== null && isGun() && P.grounded && !(typeof bladesOn === 'function' && bladesOn());
+  if (!on) { PU.arm = null; PU.act = false; PU.want = 0; return; }
+  if (PU.arm == null) { if (!input.firing) return; PU.arm = R.cy ?? R.oy; PU.act = true; PU.n++; }   /* the fire point: the thumb's SCREEN spot when today's push-up started the shot (the pad's base trails the thumb, so its own y tops out at 1) */
+  input.firing = true; input.aiming = true; input.aim.set(0, 1); input.downShot = false; R.dnT = 0;   /* latched: sliding back down keeps firing; only the lift ends it */
+  const off = (PU.arm - (R.cy ?? PU.arm)) / PAD_R, a = Math.abs(off), d = PU.det; let f = 0;   /* + = the thumb further UP the screen than the fire point, in pad radii */
+  if (a > d) { const room = off > 0 ? PU.upR : PU.dnR; f = clamp((a - d) / room * PU.gain, 0, 1); f = f * f * (3 - 2 * f); }   /* a soft curve: a deliberate move reaches the limit, eased into it */
+  PU.want = off > 0 ? f * HTF.up / 57.3 : -f * HTF.down / 57.3; }
+function puTick(dt) { PU.pitch = damp(PU.pitch, PU.act ? PU.want : 0, PU.act ? 10 : 20, dt); if (Math.abs(PU.pitch) < 1e-4 && !PU.act) PU.pitch = 0;
+  if (PU.act && Math.abs(PU.pitch) > .01 && typeof ATP !== 'undefined') ATP.pitch = PU.pitch; }   /* outside the detent the manual pitch is the shot's base aim (09 aimPri: the robots' assist only near it) */
 function liRings() { if (LI.rings) return LI.rings; const mk = (sz, bw) => { const d = document.createElement('div'); d.style.cssText = `position:fixed;left:0;top:0;width:${sz}px;height:${sz}px;margin:${-sz / 2}px 0 0 ${-sz / 2}px;border-radius:50%;border:${bw}px solid rgba(255,255,255,.55);z-index:6;pointer-events:none;display:none;transition:border-color .08s, box-shadow .08s`; document.body.appendChild(d); return d; };
   LI.rings = { o: mk(92, 2), i: mk(64, 3) }; return LI.rings; }
 function liUnlock() { if (LI.locked) TPS.pitch = FA.p0; LI.htf = false; LI.locked = false; LI.fired = false; LI.pitch = 0; if (typeof ATP !== 'undefined' && LI.ownsAtp) { ATP.pitch = null; LI.ownsAtp = false; } }
@@ -1365,7 +1391,7 @@ function liRead(now, dt) { const R = pads.R, htf = htfOn(), on = (FA.mode === 'L
        thumb's rates slow (FREE AIM ASSIST friction): the robots' assist as a nudge the reticle shows, never a hidden aim. */
     const fr = typeof XH !== 'undefined' && XH.tgt ? 1 - FA.assist * .7 : 1;
     camYaw -= x * Math.abs(x) * LI.yawRate * dt * fr;   /* left / right: the camera turns (curved) */
-    { const oy = y - LI.ly, a = Math.abs(oy); if (a > LI.dead) { const k = Math.pow(Math.min(1, (a - LI.dead) / (1 - LI.dead)), LI.pcurve); { const lo = LI.htf ? -HTF.lim * Math.PI / 180 : LI.down, hi = LI.htf ? HTF.lim * Math.PI / 180 : LI.up; LI.pitch = clamp(LI.pitch + Math.sign(oy) * k * LI.pitchRate * dt * fr, lo, hi); } } }   /* a RATE from the lock point */
+    { const oy = y - LI.ly, a = Math.abs(oy); if (a > LI.dead) { const k = Math.pow(Math.min(1, (a - LI.dead) / (1 - LI.dead)), LI.pcurve); { const lo = LI.htf ? -HTF.down * Math.PI / 180 : LI.down, hi = LI.htf ? HTF.up * Math.PI / 180 : LI.up; let sk = 1; if (LI.htf) { const left = (oy > 0 ? hi - LI.pitch : LI.pitch - lo) * 57.3; sk = clamp(left / HTF.soft, 0, 1); sk = Math.max(.06, sk * sk * (3 - 2 * sk)); } /* (HOLD-TO-FIRE) a soft stop: the rate fades into the limit */ LI.pitch = clamp(LI.pitch + Math.sign(oy) * k * LI.pitchRate * dt * fr * sk, lo, hi); } } }   /* a RATE from the lock point */
     TPS.pitch = FA.p0 - LI.pitch;
     input.aiming = false; input.tpsAim = true; input.firing = isGun(); input.downShot = false; input.rkHold = false; input.turn = 0; }
   if (LI.locked) { faRet.style.display = 'block'; faRetTick(); }
@@ -1401,10 +1427,14 @@ function faRead(now) { const on = faOn(); if (on && now - FA.rectT > 500) { FA.r
 function faRetTick() { let g = 4; try { const sp = typeof XS !== 'undefined' ? XS.cur : .02; g = 4 + Math.tan(sp) * innerHeight / (2 * Math.tan(camera.fov * Math.PI / 360)); } catch (er) {} faRet.style.setProperty('--g', (-Math.min(60, g)).toFixed(1) + 'px'); }
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'AIM MODE: ' + (FA.mode === 'FREE3D' ? 'FREE 3D (drag = camera, FIRE button)' : FA.mode === 'LOCKIN' ? 'LOCK-IN (fire, back to centre = locked 3-D aim)' : 'CLASSIC'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FA.mode = FA.mode === 'CLASSIC' ? 'FREE3D' : FA.mode === 'FREE3D' ? 'LOCKIN' : 'CLASSIC'; if (FA.mode !== 'LOCKIN') liUnlock(); try { localStorage.setItem('jax.aim3d', FA.mode); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b);
-  { const h = document.createElement('button'), lh = () => h.textContent = 'AIM > HOLD-TO-FIRE: ' + (HTF.on ? 'ON (hold the right pad still = lock + fire, up / down = pitch)' : 'OFF'); lh();
-    h.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HTF.on = !HTF.on; if (!HTF.on && LI.htf) liUnlock(); try { localStorage.setItem('jax.htf', HTF.on ? '1' : '0'); } catch (er) {} lh(); }); perfRow('PLAYER & MOVES', h);
+  { const h = document.createElement('button'), lh = () => h.textContent = 'AIM > 3D MODE: ' + (AIM3D.mode === 'HOLD' ? 'HOLD (hold the right pad still = lock + fire, up / down = pitch)' : AIM3D.mode === 'PUSHUP' ? 'PUSH-UP (swipe up = straight; push further up / back down = pitch)' : 'OFF'); lh();
+    h.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); AIM3D.mode = AIM3D.mode === 'OFF' ? 'HOLD' : AIM3D.mode === 'HOLD' ? 'PUSHUP' : 'OFF'; HTF.on = AIM3D.mode === 'HOLD'; if (!HTF.on && LI.htf) liUnlock(); try { localStorage.setItem('jax.aim3dmode', AIM3D.mode); } catch (er) {} lh(); }); perfRow('PLAYER & MOVES', h);
     const t = document.createElement('button'), lt = () => t.textContent = 'AIM > HOLD-TO-FIRE ARM TIME: ' + HTF.t + ' s'; lt();
-    t.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HTF.t = HTF.t === .3 ? .5 : HTF.t === .5 ? .7 : .3; try { localStorage.setItem('jax.htft', HTF.t); } catch (er) {} lt(); }); perfRow('PLAYER & MOVES', t); }
+    t.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HTF.t = HTF.t === .3 ? .5 : HTF.t === .5 ? .7 : .3; try { localStorage.setItem('jax.htft', HTF.t); } catch (er) {} lt(); }); perfRow('PLAYER & MOVES', t);
+    if (typeof perfStep === 'function') { perfStep('AIM UP MAX (3D aim pitch up, deg)', () => HTF.up, v => { HTF.up = v; try { localStorage.setItem('jax.aimUpMax', v); } catch (er) {} }, 5, 10, 85, v => Math.round(v) + '\u00b0');
+      perfStep('PUSH-UP DETENT (x pad radius: the level band round the fire point)', () => PU.det, v => { PU.det = +v.toFixed(2); try { localStorage.setItem('jax.puDet', PU.det); } catch (er) {} }, .05, .05, .6, v => (+v).toFixed(2));
+      perfStep('PUSH-UP GAIN (how fast the push past the detent tilts)', () => PU.gain, v => { PU.gain = +v.toFixed(1); try { localStorage.setItem('jax.puGain', PU.gain); } catch (er) {} }, .1, .3, 3, v => 'x' + (+v).toFixed(1));
+      perfStep('AIM DOWN MAX (3D aim pitch down, deg)', () => HTF.down, v => { HTF.down = v; try { localStorage.setItem('jax.aimDnMax', v); } catch (er) {} }, 5, 10, 85, v => Math.round(v) + '\u00b0'); } }
   { const c = document.createElement('button'), lc = () => c.textContent = 'FREE 3D CAMERA: ' + (FA.cam === 'CLASSIC' ? 'CLASSIC (the normal camera)' : 'SHOULDER (over-the-shoulder zoom)'); lc();
     c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FA.cam = FA.cam === 'CLASSIC' ? 'SHOULDER' : 'CLASSIC'; try { localStorage.setItem('jax.aim3dCam2', FA.cam); } catch (er) {} lc(); }); perfRow('PLAYER & MOVES', c); }
   if (typeof perfStep === 'function') { perfStep('FREE AIM ASSIST (0 = none, 1 = strong friction)', () => FA.assist, v => { FA.assist = v; try { localStorage.setItem('jax.aim3dAssist', v); } catch (e) {} }, .1, 0, 1, v => (+v).toFixed(1));
@@ -1416,7 +1446,7 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
     perfStep('LOCK-IN PITCH DOWN (deg; 90 = straight down)', () => LI.downDeg, v => { LI.downDeg = v; try { localStorage.setItem('jax.liDown', v); } catch (e) {} }, 5, 10, 89, v => Math.round(v) + '');
     perfStep('LOCK-IN YAW SPEED (rad/s at the edge)', () => LI.yawRate, v => { LI.yawRate = v; try { localStorage.setItem('jax.liYaw', v); } catch (e) {} }, .1, .5, 6, v => (+v).toFixed(1));
     perfStep('FLICK SPEED (pad travel in .16 s that makes a swipe; lower = swipes easier, drags read as swipes sooner)', () => FLICK.at, v => { FLICK.at = v; }, .05, .4, 1.4, v => (+v).toFixed(2)); }
-  if (window.JAX) { window.JAX.fa = FA; window.JAX.li = LI; window.JAX.HTF = HTF; window.JAX.jetHeld = () => jetHeldNow(); window.JAX.faYaw = () => camYaw; } }, 0);
+  if (window.JAX) { window.JAX.fa = FA; window.JAX.li = LI; window.JAX.HTF = HTF; window.JAX.PU = PU; window.JAX.FAKEEP = FAKEEP; window.JAX.AIM3D = AIM3D; window.JAX.jetHeld = () => jetHeldNow(); window.JAX.faYaw = () => camYaw; } }, 0);
 const GP = { prev: [], idx: -1, id: '', conn: false, lastT: 0, n: 0, why: '', toasted: false, gone: 0 };
 cv.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && !document.pointerLockElement && !selecting) { try { const r = cv.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (er) {} } });
 document.addEventListener('pointerlockchange', () => { TPS.lock = document.pointerLockElement === cv; if (!TPS.lock) mouse.down = mouse.aim = false; });
@@ -1511,6 +1541,7 @@ function readInput() {
     input.downShot = !player.grounded && pads.R.dnT && now - pads.R.dnT > DOWN.wait && isGun(); // (build 60: every gun shoots down; only the RPG lifts him)
     /* (ATP, 09) AIR THUMB PITCH: in the air the whole pad aims (its y = the pitch) -- held past FIRE.wait it fires (release guns: hold / lift), never the binary down-shot */
     if (typeof atpRead === 'function' && atpRead(now)) { if (!pads.R.atT) pads.R.atT = now; input.firing = now - pads.R.atT > FIRE.wait; input.aiming = true; input.downShot = false; pads.R.dnT = 0; } else pads.R.atT = 0;
+    puRead(now, up);
   }
   /* (968) THE RISING ROCKET's charge: the right stick HELD DOWN on the ground (past FIRE.at for RKT.wait s -- a swipe is over sooner and stays the SLIDE;
      on the ground a held down did nothing in KORAJIN's stick), V held (keyboard), R3 held (gamepad, set below). 05g rktTick reads input.rkHold */
@@ -1528,6 +1559,7 @@ function readInput() {
          up / down (past a .2 dead zone) = BLADES.tilt (up = nose down), and that pad's aim / fire / down-shot / charge are off while it boosts */
       { const y = -(R.y || 0), a = Math.abs(y); BLADES.tilt = R.rhLatch && BLADES.rightBoost && BLADES.boostTilt && !player.grounded && a > .2 ? Math.sign(y) * Math.min(1, (a - .2) / .6) : 0; } BLADES.sprintHeld = (hold && !BLADES.rightBoost) || !!keys.ShiftLeft || !!GP.l3Hold; }   /* (1638) BLADES RIGHT HOLD: BOOST (default -- the hold is the boost, 05z / below) / SPRINT */
     else if (typeof BLADES !== 'undefined') BLADES.sprintHeld = false; }
+  if (PU.act) { input.downShot = false; input.rkHold = false; pads.R.rkT = 0; } /* (PUSH-UP) a thumb brought down while firing is the pitch, never the charge / down shot */
   input.downShot = relDown(input.downShot); /* (build 837) release guns: hold aims down, the lift fires one (09 relDown) */
   if (typeof BLADES !== 'undefined' && pads.R.rhLatch && BLADES.rightBoost && typeof bladesOn === 'function' && bladesOn()) { input.downShot = false; input.rkHold = false; } /* (1685) the latched boost hold never shoots down / charges */
   input.firing = relFire(input.firing); /* (build 820) HOLD TO AIM, RELEASE TO FIRE on the touch right pad (09 RF) */ if (typeof BLADES !== 'undefined' && pads.R.rhLatch && BLADES.rightBoost && typeof bladesOn === 'function' && bladesOn()) { input.firing = false; input.aiming = false; }
@@ -1539,7 +1571,7 @@ function readInput() {
   ADS.on = false;
   if (TPS.lock) { input.tpsAim = mouse.aim || mouse.down; if (isGun()) input.firing = mouse.down; ADS.on = mouse.aim && !HOL.on; }
   faRead(now); /* (FREE 3D AIM) touch TPS: the drag turns the camera, the FIRE button fires */
-  liRead(now, player.dtLast || .016); /* (LOCK-IN AIM) fire, back to the centre = the locked 3-D aim */
+  liRead(now, player.dtLast || .016); puTick(player.dtLast || .016); /* (LOCK-IN AIM) fire, back to the centre = the locked 3-D aim */
   const g = readPad();
   if (!(g && TPS.pad && !menuOpen()) && (LOAD.padHold || input.sprintPad || padA.held || GP.yT || AIRNADE.btn === 'pad' || GP.qn)) gpReset('pad off'); /* (build 864) the pad block not running = nothing it latched stays held */
   if (g && TPS.pad && !menuOpen()) { // (build 208) the menu card owns the pad while it is open (src/08_select.js)
