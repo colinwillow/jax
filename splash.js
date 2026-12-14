@@ -17,7 +17,8 @@
     root.appendChild(vd); document.body.appendChild(root);
     const rb = document.getElementById('recbtn'), rbHome = rb && rb.parentNode; if (rb) root.appendChild(rb);
     let done = false, started = false;
-    const finish = (fast) => { if (done) return; done = true; window._majiaDone = true; root.style.transition = 'opacity ' + (fast ? .2 : .4) + 's ease'; root.style.opacity = '0'; if (rb && rbHome) rbHome.appendChild(rb); try { snd.stop(); } catch (e) {} setTimeout(() => { try { vd.pause(); vd.removeAttribute('src'); vd.load(); } catch (e) {} root.remove(); }, 450); };
+    try { localStorage.setItem('jax.splashLive', String(Date.now())); } catch (e) {}   /* cleared on finish: if the page dies under the clip, the next launch skips it */
+    const finish = (fast) => { if (done) return; done = true; window._majiaDone = true; try { localStorage.removeItem('jax.splashLive'); } catch (e) {} openGate(); root.style.transition = 'opacity ' + (fast ? .2 : .4) + 's ease'; root.style.opacity = '0'; if (rb && rbHome) rbHome.appendChild(rb); try { snd.stop(); } catch (e) {} setTimeout(() => { try { vd.pause(); vd.removeAttribute('src'); vd.load(); } catch (e) {} root.remove(); }, 450); };
     window._majiaFinish = () => finish(true);
     vd.addEventListener('playing', () => { started = true; }); vd.addEventListener('ended', () => finish(false)); vd.addEventListener('error', () => finish(true));
     setTimeout(() => { if (!started) finish(true); }, 1500);   /* never hold the boot */
@@ -45,7 +46,21 @@
           at('down', 3.82, c, () => tone('sine', 220, 30, .5, .2, 600)); } }; })();
     const loopT = () => { if (done) return; try { snd.tick(vd.currentTime || 0); } catch (e) {} requestAnimationFrame(loopT); }; requestAnimationFrame(loopT);
   };
-  window.majiaPlay = play;
+  window.majiaPlay = () => play();
+  /* (2036) SAFETY NET (b2035 died 2.6 s after launch on Colin's phone, the splash decoding while the boot started): skip the splash when
+     - the last run died WHILE it played (jax.splashLive, set on play, cleared on finish), or the black box says the last run died in its first 10 s (jax.bbok 0 + jax.bbhb.up);
+     - the frame rate is throttled (Low Power Mode caps iOS at 30 Hz: the first frames are measured before the clip is asked for);
+     and the game's GPU work waits for it (window.JAXSPLASHGATE: index.html awaits it before running the game code; resolved on finish, at most 6 s). */
+  let gateRes = null; const gate = new Promise(r => { gateRes = r; }); const openGate = () => { if (gateRes) { gateRes(); gateRes = null; } };
   let first = false; try { first = !sessionStorage.getItem('jax.splashed'); sessionStorage.setItem('jax.splashed', '1'); } catch (e) {}
-  if (!off && first && !/[?&](go=1|nosplash=1|splashscene=1)\b/.test(location.search)) play(); else window._majiaDone = true;
+  let died = false, why = ''; try { if (localStorage.getItem('jax.splashLive')) { died = true; why = 'died during the last splash'; localStorage.removeItem('jax.splashLive'); }
+    const hb = JSON.parse(localStorage.getItem('jax.bbhb') || 'null'); if (!died && localStorage.getItem('jax.bbok') === '0' && hb && +hb.up < 10) { died = true; why = 'last run died ' + hb.up + ' s in'; } } catch (e) {}
+  const want = !off && first && !died && !/[?&](go=1|nosplash=1|splashscene=1)\b/.test(location.search);
+  window.JAXSPLASH = { want, why };
+  if (!want) { window._majiaDone = true; openGate(); return; }
+  window.JAXSPLASHGATE = gate; setTimeout(openGate, 6000);
+  /* the frame-rate probe: ~10 frames; a median frame over 24 ms (a 30 Hz cap) = no splash */
+  const ft = []; let lt = 0; const probe = now => { if (lt) ft.push(now - lt); lt = now; if (ft.length < 9) { requestAnimationFrame(probe); return; } const m = ft.slice().sort((a, b) => a - b)[4];
+    window.JAXSPLASH.ms = +m.toFixed(1); if (m > 24) { window.JAXSPLASH.why = 'throttled frames (' + m.toFixed(0) + ' ms)'; window._majiaDone = true; openGate(); return; } play(); };
+  requestAnimationFrame(probe);
 })();

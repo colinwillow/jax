@@ -1201,6 +1201,7 @@ try {
       if (tried !== String(cb)) { try { ldlog('STALE-PAGE RELOAD page ' + pb + ' code ' + cb); } catch (e) {} const u = new URL(location.href); u.searchParams.set('fresh', String(Date.now())); location.replace(u.href); }
       throw new Error('this page is build ' + pb + ' but the game code is build ' + cb + ' -- close the app fully and open it again'); } }
   const code = txt.join('\n').replace(/(from\s+['"])\.\/(vendor\/(?!three\.)[^'"?]+\.js)/g, '$1./$2?' + V) /* (1275) the vendor loaders versioned too: a patched GLTFLoader must reach the phone */.replace(/(from\s+['"])\.\//g, '$1' + base).replace(/from\s+['"]three['"]/g, "from '" + base + "vendor/three.module.min.js'");
+  try { if (window.JAXSPLASHGATE) await window.JAXSPLASHGATE; } catch (e) {}   /* (2036, b2035 died 2.6 s into the boot under the splash) the game's GPU work waits for the sting to end / be skipped (the fetch above overlaps it: network only) */
   await import(URL.createObjectURL(new Blob([code + '\n//# sourceURL=' + base + 'jax-game.js'], { type: 'text/javascript' })));
 } catch (e) { const el = document.getElementById('lmsg') || document.getElementById('err'); if (el) el.textContent = 'could not start: ' + (e.message || e); console.error(e); }
 </script>
