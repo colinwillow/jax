@@ -536,3 +536,10 @@ Colin: the pads are "scattered round the perimeter, you wouldn't even know they'
 2. HIDDEN STREETS: a pre-built chunk is finished "appeared", but its street LAY (02 layStreets) had already HIDDEN its street meshes, waiting on the lay compile queue (LAYQ), and is never called again: 207 street surfaces stayed hidden. conLayFix completes the lay at once for the pre-built chunks (the streets' own material back, visible, out of the queue).
 - Diff vs a DIRECT boot (?w=city), top-level meshes hidden but not in the hub's hide map, by creator: after the fix the only extras are the Construct's own effects (warp, dome, grids, de-res debris, the dive warm, the portal ring: hidden by design) and the day sky fallback (a texture-load error in headless, time-of-day). streetGrid hidden 207 → 0. Visible meshes after the trip 530 → 1771 (direct boot at spawn: 1172; the hub trip also has the pre-built ring).
 - Debug: JAX.construct.sceneStat(), topHidBy(), CON.chunkPre {n, ms, done, layFixed}, CON.purged.
+
+## DROP POINTS (Hazard City via the hub)
+- Same city: hub path and direct ?w=city share the seed (1337) and the spawn (0, -72.5); chunks both had loaded have identical contents.
+- CONDROP.pts (offsets from SLICE.spawn): PLAZA (0, 0) = the direct spawn, NORTH (0, -64), EAST (64, 0), SOUTH (0, 64), WEST (-64, 0), NORTH-EAST (46, -46). DROP POINT switch (jax.dropPoint): RANDOM (default) / DIRECT / 1..6. Picked at the story pad press (the chunk pre-build rings the picked point). At arrival the point is snapped to open STREET-LEVEL ground (conDropGround: floor ≤ 1.2 m, 2.4 m head room, a spiral search to 30 m). Both arrivals use it (the sky drop and the ground arrival).
+- Multiplayer API: JAX.construct.drop.forPlayer(k) → player k's point (k mod N); .ground(x, z); .D.last = the measured landing {name, at, grounded, floor}.
+- Measured (headless): the NORTH trip landed grounded on floor 0. Each point, snapped: PLAZA floor .25, NORTH 0, EAST 0, SOUTH 1.0 (a plaza step), WEST 0, NE 0. Not done: minimap markers.
+- Evidence: images/feedback/hub_drop_points_phone.jpg (the NORTH trip: sky + landing, then the six points on the ground).
