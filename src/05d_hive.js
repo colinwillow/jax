@@ -371,7 +371,7 @@ function beaconHurt(S, dmg, p) { const c = S.c, q = _hv.subVectors(p, c);
     for (let k = 0; k < 7; k++) { const t = new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).cross(n).multiplyScalar(rand(3, 7)); spark(p, t.addScaledVector(n, rand(4, 9)), rand(.15, .3), rand(.2, .4), k % 4, [2.6, 2.4, 2.8], { drag: 2.5 }); }
     if (!sfxSet('ping', .4, 1.3, 1.7)) sfxSet('imp_metal', .3, 1.4, 1.6); if (Math.random() < .3) sfxSet('whoosh', .15, 1.8, 2.1); S.pingT = .12; hiveRipple(S, p); return; }
   if (S.bst !== 'exposed') return;
-  for (let k = 0; k < 6; k++) spark(p, new THREE.Vector3(rand(-4, 4), rand(0, 5), rand(-4, 4)), rand(.25, .45), rand(.3, .5), 8 + (k % 4), [.8, 2.6, 2.6], { drag: 2.5 });
+  for (let k = 0; k < 6; k++) spark(p, new THREE.Vector3(rand(-4, 4), rand(0, 5), rand(-4, 4)), rand(.25, .45), rand(.3, .5), 8 + (k % 4), facE([.8, 2.6, 2.6]), { drag: 2.5 });
   S.gemJolt = .18; S.coreFlash = .1; sfxSet('imp_metal', .45, .8, 1); sfxSet('clang', .25, 1.2, 1.4); _hw.copy(p); for (let k = 0; k < 4; k++) spark(_hw, new THREE.Vector3(rand(-3, 3), rand(-1, 3), rand(-3, 3)), rand(.2, .35), rand(.4, .7), k, [2.6, 2.6, 2.8], { drag: 3 });
   if (NET.coop && netCoopHive(S.B, dmg, p)) return; /* ONLINE CO-OP: the host's core (11_net) */
   S.coreHp -= dmg; if (S.coreHp <= 0 && S.B.alive) hubDie(S.B); }
@@ -387,10 +387,10 @@ function beaconTick(S, dt) { for (const H of S.hubs) conduitTick(S, H, dt);
       if ((d < HVC.shield + .45 || onDrum) && d > .01) { q.multiplyScalar(1 / d); hiveRipple(S, ctr.clone().addScaledVector(q, HVC.shield), 1.3); S.kbT = .5;
         P.vel.set(q.x * HVC.kick, Math.max(HVC.kickUp, q.y * HVC.kick + HVC.kickUp * .6), q.z * HVC.kick); P.pos.addScaledVector(q, .15); P.grounded = false; P.air = Math.max(P.air || 0, .01);
         if (!sfxSet('plasmaHit', .55, 1.2, 1.4)) sfxSet('imp_metal', .5, 1.5, 1.7); sfxSet('whoosh', .4, 1.3, 1.5); shake = Math.max(shake, .2); haptic(30);
-        const at = ctr.clone().addScaledVector(q, HVC.shield); for (let k = 0; k < 14; k++) spark(at, q.clone().multiplyScalar(rand(3, 8)).add(new THREE.Vector3(rand(-3, 3), rand(-1, 3), rand(-3, 3))), rand(.2, .4), rand(.25, .45), k % 4, [.6, 2.2, 2.8], { drag: 3 }); } } }
+        const at = ctr.clone().addScaledVector(q, HVC.shield); for (let k = 0; k < 14; k++) spark(at, q.clone().multiplyScalar(rand(3, 8)).add(new THREE.Vector3(rand(-3, 3), rand(-1, 3), rand(-3, 3))), rand(.2, .4), rand(.25, .45), k % 4, facE([.6, 2.2, 2.8]), { drag: 3 }); } } }
   if (S.bst === 'opening') { S.ot += dt;
     beaconFold(S, Math.min(1, S.ot / HVC.foldT)); if (!S.clank && S.ot > HVC.foldT * .8) { S.clank = 1; sfxSet('clang', .6, .6, .7); shake = Math.max(shake, .25); }
-    if (S.ot > HVC.foldT + .3) { S.bst = 'exposed'; S.coreHp = HIVE.coreHp; nestFlip(S); sfxSet('powerup', .45, .55, .6); for (let q = 0; q < 16; q++) spark(S.gem.getWorldPosition(_hv), new THREE.Vector3(rand(-4, 4), rand(-2, 4), rand(-4, 4)), rand(.4, .7), rand(.3, .5), 8 + (q % 4), [.8, 2.6, 2.6], { drag: 2 }); } }
+    if (S.ot > HVC.foldT + .3) { S.bst = 'exposed'; S.coreHp = HIVE.coreHp; nestFlip(S); sfxSet('powerup', .45, .55, .6); for (let q = 0; q < 16; q++) spark(S.gem.getWorldPosition(_hv), new THREE.Vector3(rand(-4, 4), rand(-2, 4), rand(-4, 4)), rand(.4, .7), rand(.3, .5), 8 + (q % 4), facE([.8, 2.6, 2.6]), { drag: 2 }); } }
   const edgeMat = S.bst === 'open' || S.bst === 'clear' ? HVM.friend : S.pingT > 0 ? HVM.flash : S.bst === 'exposed' ? HVM.dead : HVM.hot; for (const e of S.edges) e.material = edgeMat;
   if (false) { const g = S.gem; g.rotation.y += dt * (S.bst === 'exposed' ? 2.2 : .8); S.gemJolt = Math.max(0, (S.gemJolt || 0) - dt);
     g.position.set(rand(-1, 1) * S.gemJolt * .6, HVC.cy + Math.sin(S.t * 2) * .06, rand(-1, 1) * S.gemJolt * .6); S.gemShell.scale.setScalar(1.35 + .12 * Math.sin(S.t * (S.bst === 'exposed' ? 9 : 3))); }
@@ -407,7 +407,7 @@ function coreBlow(S) { if (S.style === 'walker') return walkerBlow(S); if (S.blo
   setTimeout(() => explode(c.clone().add(new THREE.Vector3(rand(-2, 2), 2, rand(-2, 2))), 3, 1.1, .3, false), 480);
   for (let q = 0; q < 40; q++) fireEmit(mid.x + rand(-1.5, 1.5), mid.y + rand(-2.5, 1.5), mid.z + rand(-1.5, 1.5), rand(1.4, 2.2));
   for (let q = 0; q < 30; q++) { const a = rand(0, 6.28); spawnDebris(c.x + Math.sin(a) * 1.5, c.y + rand(2, 7), c.z + Math.cos(a) * 1.5, Math.sin(a) * rand(4, 10), rand(3, 9), Math.cos(a) * rand(4, 10), q % 3 ? 0x2a2833 : 0x5b5866, rand(.2, .5), rand(3, 6), 10); }
-  for (let q = 0; q < 40; q++) spark(mid, new THREE.Vector3(rand(-9, 9), rand(0, 10), rand(-9, 9)), rand(.5, .9), rand(.4, .8), 8 + Math.floor(rand(0, 4)), q % 2 ? [2.6, 1.2, .4] : [.7, 2.6, 2.4], { drag: 1.5, rise: -5 });
+  for (let q = 0; q < 40; q++) spark(mid, new THREE.Vector3(rand(-9, 9), rand(0, 10), rand(-9, 9)), rand(.5, .9), rand(.4, .8), 8 + Math.floor(rand(0, 4)), q % 2 ? [2.6, 1.2, .4] : facE([.7, 2.6, 2.4]), { drag: 1.5, rise: -5 });
   flash.color.setHex(0xff8030); flash.position.copy(mid); flash.intensity = 120; shake = Math.max(shake, 1); haptic(70); sfxSet('crash', .7, .8, .9); sfxSet('imp_metal', .8, .5, .6);
   S.fireT = 4; beaconOpened(S); S.gem.position.set(0, 2.4, 0); S.gemT = 0; hiveLootBurst(c.clone().setY(c.y + 2)); } /* (build 654) loot with the crystal */
 function beaconOpened(S, quiet) { S.bst = S.M.taken ? 'clear' : 'open'; S.blown = true; S.B.alive = false; if (quiet) beaconFold(S, 1); S.fieldU.uK.value = 0; for (const R of S.rk) R.edge.material = HVM.friend;
@@ -1129,7 +1129,7 @@ function chvBoom() { const S = CHV.S, B = CHV.B, P = player, c = B.c.clone(); S.
   ringFx(c.clone(), { kind: 'shock', r: B.h * 2.6, T: .7 }); ringFx(c.clone(), { kind: 'shock', r: B.h * 1.6, T: .5, normal: new THREE.Vector3(1, 0, 0) }); ringFx(c.clone(), { kind: 'shock', r: B.h * 1.6, T: .5, normal: new THREE.Vector3(0, 0, 1) });
   const n = 3, s = 2 * B.h / n; for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) for (let d = 0; d < n; d++) { const mn = new THREE.Vector3(c.x - B.h + a * s, c.y - B.h + b * s, c.z - B.h + d * s), mx = mn.clone().addScalar(s), mid = mn.clone().add(mx).multiplyScalar(.5);
       const push = mid.clone().sub(c).normalize().multiplyScalar(rand(6, 14)); push.y += rand(2, 8); if (typeof chunkSpawn === 'function') chunkSpawn(mn, mx, CZFACES[(a + b * 2 + d) % 6].base ? new THREE.Color(CZFACES[(a + b + d) % 6].base).getHex() : 0x3a2160, push, 4, .8); }
-  for (let q = 0; q < 60; q++) spark(c, new THREE.Vector3().randomDirection().multiplyScalar(rand(8, 22)), rand(.6, 1.2), rand(.5, .9), 8 + (q % 4), q % 2 ? [2.6, .6, 1.9] : [.6, 2.4, 2.6], { drag: 1.2, rise: -6 });
+  for (let q = 0; q < 60; q++) spark(c, new THREE.Vector3().randomDirection().multiplyScalar(rand(8, 22)), rand(.6, 1.2), rand(.5, .9), 8 + (q % 4), q % 2 ? [2.6, .6, 1.9] : facE([.6, 2.4, 2.6]), { drag: 1.2, rise: -6 });
   const g = new THREE.Vector3(c.x, CHV.padY + 1, c.z); setTimeout(() => { hiveLootBurst(g.clone(), 14); powerBurst(g.clone().setY(g.y + 2), HIVE.power.crystal); }, 900);
   hiveToast('CUBE HIVE DESTROYED', 'THE GRAVITY IS GONE'); }
 BANNER.msg['CUBE HIVE DESTROYED'] = ['CUBE HIVE', 'DESTROYED'];
