@@ -3,15 +3,15 @@
 //   node tools/splash_render.mjs 1920x1080 images/splash/majia_l
 // Headless Chromium (swiftshader unless a GPU is there); the page is served from the repo by route interception. Needs ffmpeg (libx264) + playwright.
 // Each frame: SPL3.render(t) poses the scene at exactly t (the arms' servos stepped at 1/60 from the last frame) through the game's own look and hands
-// the canvas back as JPEG; ffmpeg encodes them (crf 26, yuv420p, faststart). Re-render after notes: change the scene, run this, commit the clips.
+// the canvas back as JPEG; ffmpeg encodes them (crf 29: under ~2 MB, yuv420p, faststart). Re-render after notes: change the scene, run this, commit the clips.
 import { createRequire } from 'module'; import fs from 'fs'; import path from 'path'; import { execFileSync } from 'child_process';
 const require = createRequire(import.meta.url); let pw; try { pw = require('playwright'); } catch (e) { pw = createRequire(path.resolve('work/rh/x.js'))('playwright'); }
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
-const [size = '1080x1920', outBase = 'images/splash/majia_p'] = process.argv.slice(2), [W, H] = size.split('x').map(Number), FPS = 30, CRF = process.env.CRF || '26';
+const [size = '1080x1920', outBase = 'images/splash/majia_p'] = process.argv.slice(2), [W, H] = size.split('x').map(Number), FPS = 30, CRF = process.env.CRF || '29';
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.glb': 'model/gltf-binary', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.css': 'text/css', '.svg': 'image/svg+xml', '.ktx2': 'image/ktx2', '.mp3': 'audio/mpeg', '.mp4': 'video/mp4' };
 const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'majia-'));
 const b = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const ctx = await b.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1 }); await ctx.addInitScript(() => { localStorage.setItem('jax.fpschip', '0'); localStorage.setItem('jax.splash', 'OFF'); });
+const ctx = await b.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1 }); await ctx.addInitScript((FLTv) => { const process = { env: { FLT: FLTv } }; localStorage.setItem('jax.fpschip', '0'); localStorage.setItem('jax.splash', 'OFF'); localStorage.setItem('jax.flt', process.env.FLT || 'TOON+CRT'); localStorage.setItem('jax.fltmenus', '0'); localStorage.setItem('jax.fltloader', '0'); }, process.env.FLT || 'TOON+CRT');   /* Colin's look: TOON+CRT, the scanlines in the 3-D pass (no DOM overlay in a render) */
 const p = await ctx.newPage(); p.on('pageerror', e => console.log('page error', e.message.slice(0, 200)));
 await p.route('http://game.local/**', r => { const u = new URL(r.request().url()), f = path.join(root, decodeURIComponent(u.pathname)); if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) return r.fulfill({ status: 404, body: '' }); r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': MIME[path.extname(f)] || 'application/octet-stream' } }); });
 await p.goto('http://game.local/index.html?splashscene=1');
