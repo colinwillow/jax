@@ -2949,3 +2949,15 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const L = ['LAYERS
 setTimeout(() => { if (typeof perfRow !== 'function') return; let on = true; try { on = localStorage.getItem('jax.lemb') !== '0'; } catch (e) {}
   const b = document.createElement('button'), lb = () => b.textContent = 'LOADING EMBLEM: ' + (on ? 'ON' : 'OFF (old art)') + ' -- next launch'; lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); on = !on; try { localStorage.setItem('jax.lemb', on ? '1' : '0'); } catch (er) {} lb(); }); perfRow('DEBUG', b); }, 0);
+
+// ---------------------------------------------------------------- (2030, Colin: "the CRT pass blurs the name card + the arrows" ... then: "they SHOULD get the CRT")
+// SELECT CARD CRT: ON (default: today's look, the card + buttons under the CRT) / OFF (for comparing): the hero name card, the arrows, CHOOSE YOUR BADDIE and
+// SELECT drawn crisp -- the DOM CRT overlay (index.html CRTOV) leaves holes over them, and the name card is the crisp DOM card (not the 3-D one inside the
+// filtered picture). Perf TITLE (jax.selCardCrt).
+const SELCRT = { on: (() => { try { return localStorage.getItem('jax.selCardCrt') !== 'OFF'; } catch (e) { return true; } })(), m0: null, was: null };
+setInterval(() => { try { const O = window.CRTOV; if (!O) return; const off = !SELCRT.on && selecting;
+    if (off) { const R = []; for (const id of ['flowgo', 'selprev', 'selnext', 'flowtitle', 'selcard', 'selname']) { const e = document.getElementById(id); if (!e || e.offsetParent === null) continue; const r = e.getBoundingClientRect(); if (r.width > 2 && r.height > 2) R.push([r.left - 2, r.top - 2, r.width + 4, r.height + 4]); } O.holes = R; }
+    else if (O.holes && O.holes.length) O.holes = [];
+    if (off !== SELCRT.was) { SELCRT.was = off; if (typeof CHNC !== 'undefined') { if (off) { SELCRT.m0 = CHNC.mode; CHNC.mode = 'DOM'; } else if (SELCRT.m0) CHNC.mode = SELCRT.m0; } } } catch (e) {} }, 200);
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'SELECT CARD CRT: ' + (SELCRT.on ? 'ON (the card + buttons under the CRT)' : 'OFF (crisp, outside the CRT)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SELCRT.on = !SELCRT.on; try { localStorage.setItem('jax.selCardCrt', SELCRT.on ? 'ON' : 'OFF'); } catch (er) {} l(); }); perfRow('TITLE', b); }, 0);
