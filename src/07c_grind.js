@@ -77,7 +77,7 @@ function grRamp(ch, R, T, taken) { const cands = [];
 /* (2000) STREET RAIL: a low handrail (0.75 m) along a road's kerb, straight, posts to the pavement -- the chunk's west road or its at-grade south road (the jump kit's
    roads, 05m), on the kerb line either side; the corridor test keeps it off lamps, props and the jump kit's run-ups */
 function grStreet(ch, R, taken) { const cs = CH.size, X0 = ch.cx * cs - cs / 2, Z0 = ch.cz * cs - cs / 2, H = GRID.road / 2 + GRID.side, roads = [];
-  if (cityAt(ch.cx, ch.cz) || cityAt(ch.cx - 1, ch.cz)) roads.push([X0, Z0 + H, 0, 1]); if (hwKind(ch.cx, ch.cz) === 'grade') roads.push([X0 + H, Z0, 1, 0]);
+  if ((cityAt(ch.cx, ch.cz) || cityAt(ch.cx - 1, ch.cz)) && !curvSeg(ch.cx, ch.cz, 'W').bent) roads.push([X0, Z0 + H, 0, 1]); if (hwKind(ch.cx, ch.cz) === 'grade' && !curvSeg(ch.cx, ch.cz, 'S').bent) roads.push([X0 + H, Z0, 1, 0]);   /* (2013) straight roads only */
   for (let tries = 0; tries < 6 && roads.length; tries++) { const [ax, az, dx, dz] = roads[Math.floor(R() * roads.length)], side = R() < .5 ? -1 : 1, off = side * (GRID.road / 2 + .25), L = 9 + R() * 6, a = 1.5 + R() * (cs - 2 * H - L - 3), y = .75;
     const pts = []; for (let q = 0; q <= 4; q++) { const u = a + L * q / 4; pts.push([ax + dx * u + dz * off, y, az + dz * u - dx * off]); }
     if (taken.some(t => Math.hypot(t[0] - pts[2][0], t[1] - pts[2][2]) < 8)) continue;
