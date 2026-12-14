@@ -1,0 +1,11 @@
+RECORD MODE proof (headless, build 2027 code): hold the boot screen's dot ~1 s, then JAX.rec.state() on each page.
+musicOut = the music bus x the REC gain (what reaches the speakers); sfxMaster = the master gain every SFX / voice goes through.
+
+btn    {"x":6,"y":804,"width":34,"height":34}       (bottom-left, 34 px)
+armed  JAXREC=true, sessionStorage jax.rec=1, html.recmode
+TITLE  {"rec":true,"musicPlaying":true,"musicBus":0.45,"recGain":0,"musicOut":0,"sfxMaster":1,"ctx":"running","build":"none","tdbg":"none"}
+  OFF  {"rec":false,"musicPlaying":true,"musicBus":0.45,"recGain":1,"musicOut":0.45,"sfxMaster":1,"build":"block","tdbg":"flex"}   (perf switch / JAX.rec.set(false))
+  ON   {"rec":true,"musicPlaying":true,"musicBus":0.45,"recGain":0,"musicOut":0,"sfxMaster":1,"build":"none","tdbg":"none"}
+HUB    {"rec":true,"musicPlaying":true,"musicBus":0.45,"recGain":0,"musicOut":0,"sfxMaster":1,"ctx":"running","build":"none","url":"?sb=construct&hub=1&..."}   (after JACK IN: navGo)
+CITY   {"rec":true,"musicPlaying":true,"musicBus":0.45,"recGain":0,"musicOut":0,"sfxMaster":1,"ctx":"running","build":"none","url":"?sb=city&rec=0x"}   (a plain URL: sessionStorage carried it)
+A tap on the dot: JAXREC stays false.
