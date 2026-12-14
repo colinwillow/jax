@@ -65,7 +65,7 @@ const NETF = { fail: 0, retry: 0 }, TXSRC = new Map(); TXSRC.n = 0;
    process can leave them (and canvases) with no pixels: everything comes back black. So every texture keeps a RECIPE: GLB textures their (url, glTF texture
    index) (07), loader textures their url (below). On restore each is re-decoded from its source (the browser's HTTP cache, one GLB at a time) and its pixels put
    back into the SAME texture; the environment lighting (a render target) is rebuilt; the hero probe re-runs. CTXL in the chip: 'ctx lost N'. */
-const CTXL = { lost: 0, restored: 0, reloaded: 0, failed: 0, at: [], why: '', reg: new Map(), envRebuild: [] };
+const CTXL = { lost: 0, restored: 0, reloaded: 0, failed: 0, at: [], why: '', reg: new Map(), envRebuild: [], calm: (() => { try { const v = localStorage.getItem('jax.ctxcalm'); return v != null ? +v : 2.5; } catch (e) { return 2.5; } })() };
 function ctxReg(key, t) { if (typeof WeakRef !== 'function') return; let S = CTXL.reg.get(key); if (!S) CTXL.reg.set(key, S = []); S.push(new WeakRef(t)); }
 { const L1 = THREE.TextureLoader.prototype.load;
   THREE.TextureLoader.prototype.load = function (url, onLoad, onProg, onErr) { const self = this; let tex = null;
@@ -83,7 +83,7 @@ const NET = { url: 'wss://robits-server.onrender.com', prefix: 'CY-', hz: 15, de
 /* BOT PLAYERS (12_bots.js): declared here, early, because the shot / blade / blast / KO hooks (03 / 04 / 09) read it -- a const read before its declaration = a blank page */
 const SLOW = { t: 0, k: .3 }; /* (12b) the death's slow-motion beat: real seconds left + the time scale -- read by 10's loop */
 const BOT = { n: 0, match: null, list: [], bul: [], diff: 'medium', youTeam: 0, youK: 0, youD: 0, shooter: null, lastBy: null, lastByT: 0, err: '' };
-const BUILD = 1992; // (build 179) the game is CYANIDE (his working title + her name)
+const BUILD = 1993; // (build 179) the game is CYANIDE (his working title + her name)
 /* (1577, his DEV PLACES sandbox came up as BUILD 1417: a cached old page for that exact URL) every in-game navigation goes through navGo: the current build + a
    timestamp ride on the URL, so no cache (browser, home-screen app, edge) can hand back an old page for it */
 /* (1611) the LIVE build (version.json, written by each deploy; no-store) -- 0 when it can't be read (offline, a local server) */
@@ -505,6 +505,7 @@ function dskyBuild(t) { { try { if (t.image && t.image.width > 1000) { const im 
     try { const c = document.createElement('canvas'); c.width = 512; c.height = 256; c.getContext('2d').drawImage(t.image, 0, 0, 512, 256); const s2 = new THREE.CanvasTexture(c); s2.mapping = THREE.EquirectangularReflectionMapping; s2.colorSpace = THREE.SRGBColorSpace;
       const pm = new THREE.PMREMGenerator(renderer); DSKY.env = pm.fromEquirectangular(s2).texture; pm.dispose(); s2.dispose(); } catch (e) { DSKY.err = 'pmrem ' + e.message; } } }
 function dskyTick(dt) { const want = !DSKY.on || selecting ? 0 : TIME.mode === 'DAY' ? 1 : TIME.mode === 'EVENING' ? .5 : 0;
+  if (want > 0 && CTXL.lost > 0 && MEMSAFE.low) { DSKY.k = damp(DSKY.k, 0, 2.5, dt); return; } /* (1993) after a GPU loss on LOW: the cheap sky (no day pano, no second PMREM) */
   if (want > 0 && !DSKY.tex) { if (!dskyBusy()) dskyLoad(); return; } DSKY.k = damp(DSKY.k, DSKY.tex ? want : 0, 2.5, dt); if (DSKY.k < .002 && want === 0) DSKY.k = 0;
   const hub = typeof CON !== 'undefined' && CON.on && CON.built, D = DSKY.dome;
   if (D) { D.visible = DSKY.k > .002 && !hub; D.material.opacity = DSKY.k; D.material.color.setScalar(DSKY.bgI); D.position.copy(camera.position); D.rotation.y = DSKY.turn; }
@@ -520,7 +521,7 @@ new THREE.TextureLoader().load(SKY.file, t => {
   if (SKYLOW.on && t.image && t.image.width > 1400) { try { const im = t.image, c = document.createElement('canvas'), k = MEMSAFE.cap && PHLOW.sky ? 1024 / im.width : .5; c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); t.image = c; t.needsUpdate = true; } catch (e) {} }
   t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace;
   if (SKYTURN !== null) SKY.turn = SKYTURN; scene.background = t; scene.backgroundRotation.y = SKY.turn; scene.environmentRotation.y = SKY.turn; // (build 75: the start stage keeps its own night-cyber sky -- the painted sky only lights it, below)
-  const pmSrc = () => { if (!(MEMSAFE.cap && PHLOW.pm) || !t.image || !(t.image.width > 512)) return t; try { const c = document.createElement('canvas'); c.width = 512; c.height = 256; c.getContext('2d').drawImage(t.image, 0, 0, 512, 256);
+  const pmSrc = () => { const lw = CTXL.lost > 0 && MEMSAFE.low; /* (1993) after a GPU loss on LOW: a 256 x 128 source (a ~0.4 MB cube target, was 8.4 MB) -- softer reflections, the lighting itself is low-frequency */ if (!lw && (!(MEMSAFE.cap && PHLOW.pm) || !t.image || !(t.image.width > 512))) return t; if (!t.image) return t; try { const c = document.createElement('canvas'); c.width = lw ? 256 : 512; c.height = lw ? 128 : 256; c.getContext('2d').drawImage(t.image, 0, 0, c.width, c.height);
       const s = new THREE.CanvasTexture(c); s.mapping = THREE.EquirectangularReflectionMapping; s.colorSpace = THREE.SRGBColorSpace; return s; } catch (e) { return t; } };   /* PMREM SMALL: its size follows the source width */
   const pm = new THREE.PMREMGenerator(renderer); const ps = pmSrc(), env = pm.fromEquirectangular(ps).texture; pm.dispose(); if (ps !== t) ps.dispose();
   scene.environment = env; scene.environmentIntensity = SKY.env; stage.environment = env; stage.environmentIntensity = SKY.env;
