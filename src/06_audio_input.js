@@ -1229,7 +1229,8 @@ function onUp(e) {
     if (e.type === 'pointercancel') { TDBG.cancel = (TDBG.cancel || 0) + 1; p.id = null; p.x = p.y = 0; p.pend = null; p.el.style.display = 'none'; continue; } /* (build 628) a cancelled touch (iOS took it) is never a tap or a flick */
     const dt = performance.now() - p.t0;
     const now = performance.now();
-    if (side === 'L' && p.pend && now - p.pend.t < FLICK.let * 1000) { input.roll = true; input.rollQ = .15; input.rollDir.set(p.pend.x, -p.pend.y).normalize(); }
+    if (side === 'R' && LI.locked && LI.htf) {} /* (HOLD-TO-FIRE) lifting the locked thumb only stops firing: never a flick / slide / jump */
+    else if (side === 'L' && p.pend && now - p.pend.t < FLICK.let * 1000) { input.roll = true; input.rollQ = .15; input.rollDir.set(p.pend.x, -p.pend.y).normalize(); }
     else if (side === 'R' && p.pend && now - p.pend.t < FLICK.let * 1000 && p.pend.y > Math.abs(p.pend.x) && player.grounded && weapon() !== 'grenade') input.slide = true; // swipe DOWN on the ground = the SLIDE TACKLE -- (his: "you should be able to swipe DOWN at any point ... even if you're not running") standing too; bombs out, the swipe stays the quick toss
     else if (side === 'R' && p.pend && now - p.pend.t < FLICK.let * 1000 && p.pend.y > Math.abs(p.pend.x) && !player.grounded) input.slam = true; // in the air a swipe DOWN = the SLAM (his, build 64: Korajin's)
     else if (side === 'R' && p.pend && now - p.pend.t < FLICK.let * 1000 && (player.wr || player.wrPrime || (player.wrLip && !player.grounded))) { input.swing = true; input.swingQ = .25; input.swingDir.set(p.pend.x, -p.pend.y).normalize(); } // (build 513) on a wall the right swipe is the FLICK (the lip pop), whatever is in her hands
@@ -1326,10 +1327,18 @@ const LI = { yawRate: (() => { try { const v = parseFloat(localStorage.getItem('
   upDeg: (() => { try { const v = parseFloat(localStorage.getItem('jax.liUp')); return v >= 10 && v <= 85 ? v : 60; } catch (e) { return 60; } })(), downDeg: (() => { try { const v = parseFloat(localStorage.getItem('jax.liDown')); return v >= 10 && v <= 89 ? v : 75; } catch (e) { return 75; } })(),
   get up() { return this.upDeg * Math.PI / 180; }, get down() { return -this.downDeg * Math.PI / 180; },
   centre: .32, dead: .14, cam: 1, pitchK: 16, locked: false, fired: false, pitch: 0, aim0: new THREE.Vector2(0, 1), n: 0, rings: null };
+/* (Colin, B addendum) HOLD-TO-FIRE (AIM > HOLD-TO-FIRE, OFF by default): press the right pad and HOLD STILL for HTF.t s (perf .3 / .5 / .7) -- the inner ring grows
+   to meet the outer -- = LOCKED (the lock clink): she FIRES, thumb up / down = the pitch (LI's rate, clamped +-HTF.lim deg: the camera tips with it, near
+   straight down at the bottom), left / right = the camera (LI's yaw). Lift = stop, the pitch eases back. The thumb MOVING past HTF.dead of the radius before
+   the lock cancels the arming for that touch: the normal gestures (turn, the held-down charge, the old held-UP shot) as before. Not on skates (there the
+   still right thumb is the boost). Gamepad unchanged. */
+const HTF = { on: (() => { try { return localStorage.getItem('jax.htf') === '1'; } catch (e) { return false; } })(), t: (() => { try { const v = parseFloat(localStorage.getItem('jax.htft')); return [.3, .5, .7].includes(v) ? v : .5; } catch (e) { return .5; } })(),
+  dead: .1, lim: 85, t0: -1, cancel: false, k: 0, n: 0 };
+const htfOn = () => HTF.on && !(typeof bladesOn === 'function' && bladesOn());
 function liRings() { if (LI.rings) return LI.rings; const mk = (sz, bw) => { const d = document.createElement('div'); d.style.cssText = `position:fixed;left:0;top:0;width:${sz}px;height:${sz}px;margin:${-sz / 2}px 0 0 ${-sz / 2}px;border-radius:50%;border:${bw}px solid rgba(255,255,255,.55);z-index:6;pointer-events:none;display:none;transition:border-color .08s, box-shadow .08s`; document.body.appendChild(d); return d; };
   LI.rings = { o: mk(92, 2), i: mk(64, 3) }; return LI.rings; }
-function liUnlock() { if (LI.locked) TPS.pitch = FA.p0; LI.locked = false; LI.fired = false; LI.pitch = 0; if (typeof ATP !== 'undefined' && LI.ownsAtp) { ATP.pitch = null; LI.ownsAtp = false; } }
-function liRead(now, dt) { const R = pads.R, on = FA.mode === 'LOCKIN' && !selecting && !TPS.lock && !TPS.pad, G = liRings();
+function liUnlock() { if (LI.locked) TPS.pitch = FA.p0; LI.htf = false; LI.locked = false; LI.fired = false; LI.pitch = 0; if (typeof ATP !== 'undefined' && LI.ownsAtp) { ATP.pitch = null; LI.ownsAtp = false; } }
+function liRead(now, dt) { const R = pads.R, htf = htfOn(), on = (FA.mode === 'LOCKIN' || htf) && !selecting && !TPS.lock && !TPS.pad, G = liRings();
   if (!on) { if (LI.locked || LI.fired) liUnlock(); G.o.style.display = G.i.style.display = 'none'; return; }
   const rl = Math.hypot(R.x, R.y);
   if (R.id === null) { if (LI.locked || LI.fired) liUnlock(); G.o.style.display = G.i.style.display = 'none'; return; }
@@ -1339,7 +1348,10 @@ function liRead(now, dt) { const R = pads.R, on = FA.mode === 'LOCKIN' && !selec
      (orbit: outT2 = up past FIRE.at; twin-stick: out past FIRE.at, not a down hold); a held DOWN stays the rising-rocket charge / the down shot */
   const upT = CTRL.mode === 'orbit' ? R.outT2 : (R.y > FIRE.at && R.y > Math.abs(R.x) ? 0 : R.outT);
   const started = input.firing || (upT && now - upT > FIRE.wait && isGun());
-  if (!LI.locked) { if (started) { LI.fired = true; if (input.aiming && input.aim.lengthSq() > .01) LI.aim0.copy(input.aim); }
+  if (htf && R.t0 !== HTF.t0) { HTF.t0 = R.t0; HTF.cancel = false; HTF.k = 0; HTF.acc = 0; }   /* a fresh touch: arm again */
+  if (htf && !LI.locked) { if (!HTF.cancel && (R.max || 0) > HTF.dead) HTF.cancel = true; HTF.acc += Math.min(dt, .05); /* game time (a long frame never arms it alone) */ HTF.k = HTF.cancel ? 0 : clamp(HTF.acc / HTF.t, 0, 1);
+    if (!HTF.cancel && HTF.k >= 1) { LI.locked = true; LI.fired = true; LI.htf = true; LI.n++; HTF.n++; LI.pitch = 0; LI.lx = R.x; LI.ly = -R.y; try { if (!sfxSet('fc_revolver', .42, 1.3, 1.4)) sfxSet('ui', .5, 1.8, 1.9); } catch (e) {} haptic(18); } }
+  if (!LI.locked && FA.mode === 'LOCKIN') { if (started) { LI.fired = true; if (input.aiming && input.aim.lengthSq() > .01) LI.aim0.copy(input.aim); }
     input.rkHold = input.rkHold && !LI.fired;   /* the slam charge only from a not-firing thumb */
     if (LI.fired && rl < LI.centre) { LI.locked = true; LI.n++; LI.pitch = 0; LI.lx = R.x; LI.ly = -R.y; try { if (!sfxSet('fc_revolver', .42, 1.3, 1.4)) sfxSet('ui', .5, 1.8, 1.9); } catch (e) {} haptic(18); } }
   if (LI.locked) { const ox = R.x - LI.lx, x = Math.abs(ox) > LI.dead ? (ox - Math.sign(ox) * LI.dead) / (1 - LI.dead) : 0, y = -R.y;
@@ -1349,14 +1361,16 @@ function liRead(now, dt) { const R = pads.R, on = FA.mode === 'LOCKIN' && !selec
        thumb's rates slow (FREE AIM ASSIST friction): the robots' assist as a nudge the reticle shows, never a hidden aim. */
     const fr = typeof XH !== 'undefined' && XH.tgt ? 1 - FA.assist * .7 : 1;
     camYaw -= x * Math.abs(x) * LI.yawRate * dt * fr;   /* left / right: the camera turns (curved) */
-    { const oy = y - LI.ly, a = Math.abs(oy); if (a > LI.dead) { const k = Math.pow(Math.min(1, (a - LI.dead) / (1 - LI.dead)), LI.pcurve); LI.pitch = clamp(LI.pitch + Math.sign(oy) * k * LI.pitchRate * dt * fr, LI.down, LI.up); } }   /* a RATE from the lock point */
+    { const oy = y - LI.ly, a = Math.abs(oy); if (a > LI.dead) { const k = Math.pow(Math.min(1, (a - LI.dead) / (1 - LI.dead)), LI.pcurve); { const lo = LI.htf ? -HTF.lim * Math.PI / 180 : LI.down, hi = LI.htf ? HTF.lim * Math.PI / 180 : LI.up; LI.pitch = clamp(LI.pitch + Math.sign(oy) * k * LI.pitchRate * dt * fr, lo, hi); } } }   /* a RATE from the lock point */
     TPS.pitch = FA.p0 - LI.pitch;
     input.aiming = false; input.tpsAim = true; input.firing = isGun(); input.downShot = false; input.rkHold = false; input.turn = 0; }
   if (LI.locked) { faRet.style.display = 'block'; faRetTick(); }
   // the rings: the outer on the pad's base, the inner on the thumb -- locked, both centred, bright
   const bx = R.ox, by = R.oy, tx = R.cx ?? bx, ty = R.cy ?? by, L = LI.locked;
+  if (htf && !L && HTF.cancel && FA.mode !== 'LOCKIN') { G.o.style.display = G.i.style.display = 'none'; return; }   /* (HOLD-TO-FIRE) the thumb moved: no rings, the normal gesture */
   G.o.style.display = G.i.style.display = 'block'; G.o.style.transform = `translate(${bx}px,${by}px)`;
-  G.i.style.transform = L ? `translate(${bx}px,${by}px)` : `translate(${tx}px,${ty}px)`;
+  if (htf && !L && !HTF.cancel) { const sc = .3 + (92 / 64 - .3) * HTF.k; G.i.style.transform = `translate(${bx}px,${by}px) scale(${sc.toFixed(3)})`; }   /* (HOLD-TO-FIRE) the inner ring grows to the outer */
+  else G.i.style.transform = L ? `translate(${bx}px,${by}px)` : `translate(${tx}px,${ty}px)`;
   const c = L ? 'rgba(140,255,255,.95)' : 'rgba(255,255,255,.5)', sh = L ? '0 0 0 2px rgba(0,0,0,.45), 0 0 10px rgba(120,240,255,.7)' : 'none';
   G.o.style.borderColor = c; G.i.style.borderColor = c; G.o.style.boxShadow = sh; G.i.style.boxShadow = sh; }
 const faBtn = document.createElement('div'); faBtn.id = 'fa3fire'; faBtn.textContent = 'FIRE';
@@ -1383,6 +1397,10 @@ function faRead(now) { const on = faOn(); if (on && now - FA.rectT > 500) { FA.r
 function faRetTick() { let g = 4; try { const sp = typeof XS !== 'undefined' ? XS.cur : .02; g = 4 + Math.tan(sp) * innerHeight / (2 * Math.tan(camera.fov * Math.PI / 360)); } catch (er) {} faRet.style.setProperty('--g', (-Math.min(60, g)).toFixed(1) + 'px'); }
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'AIM MODE: ' + (FA.mode === 'FREE3D' ? 'FREE 3D (drag = camera, FIRE button)' : FA.mode === 'LOCKIN' ? 'LOCK-IN (fire, back to centre = locked 3-D aim)' : 'CLASSIC'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FA.mode = FA.mode === 'CLASSIC' ? 'FREE3D' : FA.mode === 'FREE3D' ? 'LOCKIN' : 'CLASSIC'; if (FA.mode !== 'LOCKIN') liUnlock(); try { localStorage.setItem('jax.aim3d', FA.mode); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b);
+  { const h = document.createElement('button'), lh = () => h.textContent = 'AIM > HOLD-TO-FIRE: ' + (HTF.on ? 'ON (hold the right pad still = lock + fire, up / down = pitch)' : 'OFF'); lh();
+    h.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HTF.on = !HTF.on; if (!HTF.on && LI.htf) liUnlock(); try { localStorage.setItem('jax.htf', HTF.on ? '1' : '0'); } catch (er) {} lh(); }); perfRow('PLAYER & MOVES', h);
+    const t = document.createElement('button'), lt = () => t.textContent = 'AIM > HOLD-TO-FIRE ARM TIME: ' + HTF.t + ' s'; lt();
+    t.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HTF.t = HTF.t === .3 ? .5 : HTF.t === .5 ? .7 : .3; try { localStorage.setItem('jax.htft', HTF.t); } catch (er) {} lt(); }); perfRow('PLAYER & MOVES', t); }
   { const c = document.createElement('button'), lc = () => c.textContent = 'FREE 3D CAMERA: ' + (FA.cam === 'CLASSIC' ? 'CLASSIC (the normal camera)' : 'SHOULDER (over-the-shoulder zoom)'); lc();
     c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FA.cam = FA.cam === 'CLASSIC' ? 'SHOULDER' : 'CLASSIC'; try { localStorage.setItem('jax.aim3dCam2', FA.cam); } catch (er) {} lc(); }); perfRow('PLAYER & MOVES', c); }
   if (typeof perfStep === 'function') { perfStep('FREE AIM ASSIST (0 = none, 1 = strong friction)', () => FA.assist, v => { FA.assist = v; try { localStorage.setItem('jax.aim3dAssist', v); } catch (e) {} }, .1, 0, 1, v => (+v).toFixed(1));
@@ -1394,7 +1412,7 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
     perfStep('LOCK-IN PITCH DOWN (deg; 90 = straight down)', () => LI.downDeg, v => { LI.downDeg = v; try { localStorage.setItem('jax.liDown', v); } catch (e) {} }, 5, 10, 89, v => Math.round(v) + '');
     perfStep('LOCK-IN YAW SPEED (rad/s at the edge)', () => LI.yawRate, v => { LI.yawRate = v; try { localStorage.setItem('jax.liYaw', v); } catch (e) {} }, .1, .5, 6, v => (+v).toFixed(1));
     perfStep('FLICK SPEED (pad travel in .16 s that makes a swipe; lower = swipes easier, drags read as swipes sooner)', () => FLICK.at, v => { FLICK.at = v; }, .05, .4, 1.4, v => (+v).toFixed(2)); }
-  if (window.JAX) { window.JAX.fa = FA; window.JAX.li = LI; window.JAX.faYaw = () => camYaw; } }, 0);
+  if (window.JAX) { window.JAX.fa = FA; window.JAX.li = LI; window.JAX.HTF = HTF; window.JAX.faYaw = () => camYaw; } }, 0);
 const GP = { prev: [], idx: -1, id: '', conn: false, lastT: 0, n: 0, why: '', toasted: false, gone: 0 };
 cv.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && !document.pointerLockElement && !selecting) { try { const r = cv.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (er) {} } });
 document.addEventListener('pointerlockchange', () => { TPS.lock = document.pointerLockElement === cv; if (!TPS.lock) mouse.down = mouse.aim = false; });
