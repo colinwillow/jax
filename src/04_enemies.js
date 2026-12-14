@@ -1173,7 +1173,7 @@ function waspMerge(W) {
 function waspHurt(W, dmg, push) {
   if (!W.alive) return; W.hp -= dmg; W.flash = .12; if (push) { _v.copy(push).setY(0); if (_v.lengthSq() > .01) W.vel.addScaledVector(_v.normalize(), 6); }
   if (W.st === 'wind' || W.st === 'dive') { W.st = 'recover'; W.st_t = 0; } // a hit knocks it out of its attack
-  sfxSet('mhit', .45, 1.2, 1.4); if (W.hp <= 0) waspDie(W, push || new THREE.Vector3());
+  sfxSet('mhit', .45, 1.2, 1.4, W.root.position); if (W.hp <= 0) waspDie(W, push || new THREE.Vector3());   /* (2033) local hearing */
 }
 function waspCuts(W) { // the skinned body split by its dominant bone (thorax / head / abdomen), in bind space; cached on the GLB
   if (WASPGLB.cuts) return WASPGLB.cuts; const sk = W.body.skeleton, g = W.body.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, pos = g.attributes.position;
@@ -1189,7 +1189,7 @@ function waspDie(W, push) {
   const c = W.root.position.clone().setY(W.root.position.y + .3);
   for (let q = 0; q < 16; q++) puff(c, new THREE.Vector3(rand(-4, 4), rand(-1, 4), rand(-4, 4)), rand(.3, .55), .18, .5, facE(0xfff080), facE(0xc08a10), false, .9, 2.5, -6); // ichor
   for (let q = 0; q < 10; q++) puff(c, new THREE.Vector3(rand(-6, 6), rand(0, 5), rand(-6, 6)), rand(.2, .35), .1, .02, facE(0xffffff), facE(0xffd040), true, 1, 1.5, -10);
-  sfxSet('imp_knock', .6, 1.1, 1.3); sfxSet('mhit', .6, .8, .95); shake = Math.max(shake, .12);
+  sfxSet('imp_knock', .6, 1.1, 1.3, c); sfxSet('mhit', .6, .8, .95, c); shake = Math.max(shake, .12);   /* (2033) local hearing */
   // (build 153, his: "the wings come off, the body falls and then just disappears -- break it up"): it BURSTS APART. Every rigid piece
   // (wings, antennae, scythe blades, claws) and the body cut into HEAD / THORAX / ABDOMEN (each vertex goes with the bone it follows most;
   // the cut is made once per model, waspCuts) fly off with their own spin, land, and go the robot-parts way (sink / fizzle / dust).
@@ -1253,7 +1253,7 @@ function updateWasps(dt) {
       want.y = clamp((W.tgtY + Math.sin(W.t * 2.1) * .35 - r.y) * 2.5, -4, WASP.climb); }
     else if (W.st === 'wind') { // hangs, curls the stinger under, wings scream -- then commits
       want.set(-dx, 0, -dz).setLength(1.2); want.y = clamp((W.tgtY + .6 - r.y) * 2, -4, WASP.climb); curl = Math.min(1, W.st_t / WASP.wind); flapK = 1.6; angry = true;
-      if (W.st_t > WASP.wind) { W.st = 'dive'; W.st_t = 0; W.aim = P.pos.clone().add(new THREE.Vector3(0, .9, 0)).sub(r).normalize(); W.vel.copy(W.aim).multiplyScalar(WASP.dive); sfxSet('whoosh', .5, 1.3, 1.5); } }
+      if (W.st_t > WASP.wind) { W.st = 'dive'; W.st_t = 0; W.aim = P.pos.clone().add(new THREE.Vector3(0, .9, 0)).sub(r).normalize(); W.vel.copy(W.aim).multiplyScalar(WASP.dive); sfxSet('whoosh', .5, 1.3, 1.5, r); } }   /* (2033) local hearing + the voice cap */
     else if (W.st === 'dive') { curl = 1; flapK = 1.4; angry = true; face = Math.atan2(W.aim.x, W.aim.z);
       const hb = r.clone().add(W.aim.clone().multiplyScalar(.6));
       if (hb.distanceTo(P.pos.clone().setY(P.pos.y + .9)) < .95 && !P.kd) { const k = W.aim.clone().setY(0).normalize(); P.vel.x += k.x * WASP.push; P.vel.z += k.z * WASP.push; P.vel.y = Math.max(P.vel.y, 4.5); P.grounded = false; P.blastT = .3; P.hitT = .55; P.hitN++; P.hitDmg = Math.max(P.hitDmg || 0, 1); shake = Math.max(shake, .25); sfxSet('mhit', .7, .9, 1.1); W.st = 'recover'; W.st_t = 0; }

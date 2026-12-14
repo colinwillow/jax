@@ -791,12 +791,12 @@ function fbTick(S, dt) { const P = player;
     sfxSet('whoosh', .6, .5, .6); sfxSet('rumble', .6, .9, 1); for (const n of S.neon) n.material = HVM.flash; }
   hiveCoreBar(S); }
 function fbSpawnTick(S, dt) { const P = player, K = HIVE_KINDS.flyer; let open = 0; S.spT += dt;
-  if (S.sp === 'idle') { if (P.pos.distanceTo(S.c) < HIVE.wake + HFB.h && !P.down) { S.cd -= dt; if (S.cd <= 0) { if (hiveGate(S, K.mine(S.home), HIVE.roster.flyer || 3)) { S.sp = 'open'; S.spT = 0; sfxSet('whoosh', .3, .6, .7); } else S.cd = 1; } } }
+  if (S.sp === 'idle') { if (P.pos.distanceTo(S.c) < HIVE.wake + HFB.h && !P.down) { S.cd -= dt; if (S.cd <= 0) { if (hiveGate(S, K.mine(S.home), HIVE.roster.flyer || 3)) { S.sp = 'open'; S.spT = 0; sfxSet('whoosh', .3, .6, .7, S.c); } else S.cd = 1; } } }
   else if (S.sp === 'open') { open = Math.min(1, S.spT / .55);
     if (S.spT >= .55) { const m = S.fg.localToWorld(new THREE.Vector3(0, -1.9, 0)), F = netZoneGuest(S.c) ? null : K.spawn(m.x, m.y, m.z, S.home); if (F) { F.vel.set(rand(-1, 1), -5, rand(-1, 1)); }
       S.sp = 'close'; S.spT = 0; S.cd = F || netZoneGuest(S.c) ? rand(...HIVE.baseCd) : 1.5;
       for (let q = 0; q < 16; q++) spark(m, new THREE.Vector3(rand(-3, 3), rand(-7, -2), rand(-3, 3)), rand(.3, .6), rand(.3, .5), 8 + Math.floor(rand(0, 4)), S.KV.rgb, { drag: 2.5 });
-      puff(m, new THREE.Vector3(0, -3, 0), .5, .3, 1.4, 0xffe0f4, 0xff3ab0, true, .8, 2); sfxSet('pop', .5, .9, 1.1); } }
+      puff(m, new THREE.Vector3(0, -3, 0), .5, .3, 1.4, 0xffe0f4, 0xff3ab0, true, .8, 2); sfxSet('pop', .5, .9, 1.1, m); } }   /* (2033) local hearing + the voice cap */
   else if (S.sp === 'close') { open = 1 - Math.min(1, S.spT / .6); if (S.spT > .6) S.sp = 'idle'; }
   for (const h of S.iris) h.rotation.x = open * 1.2; }
 function fbCrash(S, top) { const f = S.fg.position, p = new THREE.Vector3(f.x, top + .6, f.z); S.falling = false;
