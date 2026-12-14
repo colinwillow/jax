@@ -1142,12 +1142,16 @@ function padHold(p, other) { if (!p || p.id === null || !(p.t0 > player.jumpAt -
    hold EXACTLY as the jetpack does (jetHeldNow): the jump's own stick, a press that began in the air after the jump, held past JETHOLD (130 ms) -- no
    travel limit, no latch, no wait rules; and a release under JETHOLD in the air is the tap (the double jump), as with the jetpack. JET FEET INPUT on the
    panel: SAME AS JETPACK (default) / OLD (626-630's either-stick latch) */
-const hoverPad = () => { if (HCATCH.jetIn) { const p = pads[player.jumpSide]; return p && p.id !== null && p.air && p.t0 > player.jumpAt && performance.now() - p.t0 > JETHOLD && !player.grounded ? p : null; } const a = player.jumpSide === 'L' ? 'L' : 'R', b = a === 'L' ? 'R' : 'L'; return padHold(pads[a]) ? pads[a] : HCATCH.either && padHold(pads[b], true) ? pads[b] : null; };
+/* (Colin, on 1962) HOLD-TO-FIRE ON: the jetpack / jet-feet hold is the LEFT pad -- a press begun in the air after the jump, held past JETHOLD (the stick still steers);
+   the right pad's still hold only ARMS (once locked she fires, and firing in the air jets as before). HTF OFF: unchanged (the jump's own pad) */
+const htfJetPad = () => { const p = pads.L; return p && p.id !== null && p.air && p.t0 > player.jumpAt && performance.now() - p.t0 > JETHOLD && !player.grounded ? p : null; };
+const htfJetOn = () => { try { return htfOn(); } catch (e) { return false; } }; /* (htfOn is defined below: a typeof on it before that throws) */
+const hoverPad = () => { if (htfJetOn()) return htfJetPad(); if (HCATCH.jetIn) { const p = pads[player.jumpSide]; return p && p.id !== null && p.air && p.t0 > player.jumpAt && performance.now() - p.t0 > JETHOLD && !player.grounded ? p : null; } const a = player.jumpSide === 'L' ? 'L' : 'R', b = a === 'L' ? 'R' : 'L'; return padHold(pads[a]) ? pads[a] : HCATCH.either && padHold(pads[b], true) ? pads[b] : null; };
 const hoverHeldNow = () => !!hoverPad();
 /* (1716, the aim worker's rule from the jet bike, 05q jvInputD) ON SKATES a jet hold is a CENTRE hold: a thumb that pushed UP past FIRE.at at any point is the TRIGGER until it lifts; else within .35 of centre = the lift. A shot never counts */
 const skJetHeldNow = () => { const p = hoverPad(); return !!p && !p.trig && Math.hypot(p.x, p.y) <= .35; };
 const padHoverHeld = () => padA.held && performance.now() - padA.t0 > HCATCH.delay * 1000;
-const jetHeldNow = () => { const p = pads[player.jumpSide]; return !!p && p.id !== null && p.air && p.t0 > player.jumpAt && performance.now() - p.t0 > JETHOLD; };
+const jetHeldNow = () => { if (htfJetOn()) return !!htfJetPad(); const p = pads[player.jumpSide]; return !!p && p.id !== null && p.air && p.t0 > player.jumpAt && performance.now() - p.t0 > JETHOLD; };
 const PAD_R = 65;
 // the flick is Korajin's: the DELTA over a moving 160 ms window (so it fires out of a held run, not only from rest), armed when
 // that delta passes .95 of the pad radius, fired when the thumb comes off within 140 ms of arming
@@ -1412,7 +1416,7 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
     perfStep('LOCK-IN PITCH DOWN (deg; 90 = straight down)', () => LI.downDeg, v => { LI.downDeg = v; try { localStorage.setItem('jax.liDown', v); } catch (e) {} }, 5, 10, 89, v => Math.round(v) + '');
     perfStep('LOCK-IN YAW SPEED (rad/s at the edge)', () => LI.yawRate, v => { LI.yawRate = v; try { localStorage.setItem('jax.liYaw', v); } catch (e) {} }, .1, .5, 6, v => (+v).toFixed(1));
     perfStep('FLICK SPEED (pad travel in .16 s that makes a swipe; lower = swipes easier, drags read as swipes sooner)', () => FLICK.at, v => { FLICK.at = v; }, .05, .4, 1.4, v => (+v).toFixed(2)); }
-  if (window.JAX) { window.JAX.fa = FA; window.JAX.li = LI; window.JAX.HTF = HTF; window.JAX.faYaw = () => camYaw; } }, 0);
+  if (window.JAX) { window.JAX.fa = FA; window.JAX.li = LI; window.JAX.HTF = HTF; window.JAX.jetHeld = () => jetHeldNow(); window.JAX.faYaw = () => camYaw; } }, 0);
 const GP = { prev: [], idx: -1, id: '', conn: false, lastT: 0, n: 0, why: '', toasted: false, gone: 0 };
 cv.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && !document.pointerLockElement && !selecting) { try { const r = cv.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (er) {} } });
 document.addEventListener('pointerlockchange', () => { TPS.lock = document.pointerLockElement === cv; if (!TPS.lock) mouse.down = mouse.aim = false; });
