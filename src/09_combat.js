@@ -1816,9 +1816,11 @@ function dualReady(dt) { const P = player; P.dualR = damp(P.dualR || 0, DREADY.o
    RIGHT clavicle (mixamorigRightShoulder) is held at its un-aimed pose (remembered each frame the arm is down: the clip's own clavicle then), so the aim clip's shrug
    (cyanb pistol: +8.6 deg, the shoulder joint up ~2 cm) never lifts it; the arm IK runs after from that shoulder, so the barrel still lands on the aim. OLD = the clip's clavicle */
 const SHAIM = { mode: (() => { try { return localStorage.getItem('jax.aimsh') === 'OLD' ? 'OLD' : 'ARM'; } catch (e) { return 'ARM'; } })(), d: 0 };
-function shAimHold(k) { if (SHAIM.mode !== 'ARM' || !shoulderR) return; const rc = RECS[charId]; if (!rc) return;
-  if (!rc._shMem || k < .01) { (rc._shMem || (rc._shMem = new THREE.Quaternion())).copy(shoulderR.quaternion); SHAIM.d = 0; return; }
-  SHAIM.d = +(2 * Math.acos(Math.min(1, Math.abs(shoulderR.quaternion.dot(rc._shMem)))) * 57.3 * k).toFixed(1); shoulderR.quaternion.slerp(rc._shMem, k); shoulderR.updateMatrixWorld(true); }
+function shAimHold(k) { shHold(shoulderR, '_shMem', k); }
+/* the hold itself, for any clavicle: also the TITLE / SELECT gun arm (08 TGA: the hero shooting the menu buttons -- its own arm IK, the clip's clavicle shrug) */
+function shHold(b, key, k) { if (SHAIM.mode !== 'ARM' || !b) return; const rc = RECS[charId]; if (!rc) return;
+  if (!rc[key] || k < .01) { (rc[key] || (rc[key] = new THREE.Quaternion())).copy(b.quaternion); SHAIM.d = 0; return; }
+  SHAIM.d = +(2 * Math.acos(Math.min(1, Math.abs(b.quaternion.dot(rc[key])))) * 57.3 * k).toFixed(1); b.quaternion.slerp(rc[key], k); b.updateMatrixWorld(true); }
 setTimeout(() => { if (window.JAX) window.JAX.SHAIM = SHAIM; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'AIM SHOULDER: ' + (SHAIM.mode === 'ARM' ? 'ARM ONLY (the clavicle stays put)' : 'OLD (the clip lifts the clavicle)'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SHAIM.mode = SHAIM.mode === 'ARM' ? 'OLD' : 'ARM'; try { localStorage.setItem('jax.aimsh', SHAIM.mode); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
 function dualAim(dt) { const P = player, wr = handBone(); { const up = P.holdUp && !P.kd; P.dualK = damp(P.dualK || 0, up ? 1 : 0, up ? DUALPOSE.rate : DUALPOSE.rateDown, dt); } /* (1339) up fast on fire, down gentler */
