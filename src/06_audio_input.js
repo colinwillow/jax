@@ -1042,10 +1042,10 @@ bombBtn.addEventListener('pointerup', gbEnd); bombBtn.addEventListener('pointerc
 // GREN.damp s. The arc always runs straight down the camera's forward: thumb wobble never swings it sideways.
 const GREN = { min: 4, max: 16, damp: .08, turnDead: .15, d: 10 };
 try { const g = JSON.parse(localStorage.getItem('jax.gren') || '{}'); if (g.min > 0) GREN.min = g.min; if (g.max > 0) GREN.max = g.max; } catch (e) {}
-function gbTarget(G, dt = 0) { if (G.sling) { /* (12d) a sling pull stays a sling (she may leave the ground mid-pull) */ const P = player, l = Math.hypot(G.kx, G.ky), k = ssEase(ssPull(G.kx, G.ky)), want = GREN.min + k * (SLSHOT.max - GREN.min);
+function gbTarget(G, dt = 0) { if (G.sling) { /* (12d) a sling pull stays a sling (she may leave the ground mid-pull) */ const P = player, l = Math.hypot(G.kx, G.ky), k = ssEase(ssPull(G.kx, G.ky)), m0 = GF.kind !== 'flat' ? 1 : GREN.min /* (cube, his: 'you can't drop it below you') a short pull lays it at her feet */, want = m0 + k * (SLSHOT.max - m0);
     GREN.d = dt > 0 ? GREN.d + (want - GREN.d) * (1 - Math.exp(-dt / GREN.damp)) : want; const ang = l > 4 ? Math.atan2(-G.kx, G.ky) : 0, a = camYaw - ang; /* pulled back-right -> thrown ahead-left */
     const T = TPS.tgt || (TPS.tgt = new THREE.Vector3()); if (GF.kind !== 'flat') return gbOnFace(T, a, GREN.d); const x = P.pos.x + Math.sin(a) * GREN.d, z = P.pos.z + Math.cos(a) * GREN.d; T.set(x, groundUnder(x, z, P.pos.y + 6), z); return T; }
-  const P = player, v = clamp(-G.ky / GBTN.R, -1, 1), air = airArcOn(), mid = (GREN.min + GREN.max) / 2, want = air ? (v >= 0 ? mid + v * (GREN.max - mid) : mid * (1 + v)) : GREN.min + (v + 1) / 2 * (GREN.max - GREN.min); /* (09c ARC+DOWN) in the air: neutral = mid, up = out, full DOWN = 0 (straight down) */
+  const P = player, v = clamp(-G.ky / GBTN.R, -1, 1), air = airArcOn(), mid = (GREN.min + GREN.max) / 2, mn = GF.kind !== 'flat' ? 1 : GREN.min /* (cube) the hold can drop it at her feet */, want = air ? (v >= 0 ? mid + v * (GREN.max - mid) : mid * (1 + v)) : mn + (v + 1) / 2 * (GREN.max - mn); /* (09c ARC+DOWN) in the air: neutral = mid, up = out, full DOWN = 0 (straight down) */
   GREN.d = dt > 0 ? GREN.d + (want - GREN.d) * (1 - Math.exp(-dt / GREN.damp)) : want;
   const T = TPS.tgt || (TPS.tgt = new THREE.Vector3()); if (GF.kind !== 'flat') return gbOnFace(T, camYaw, GREN.d);
   const fx = Math.sin(camYaw), fz = Math.cos(camYaw), x = P.pos.x + fx * GREN.d, z = P.pos.z + fz * GREN.d;
@@ -1054,6 +1054,7 @@ function gbTarget(G, dt = 0) { if (G.sling) { /* (12d) a sling pull stays a slin
    it): on a cube face that is 300 m below her. Off the flat world the point is laid out in HER frame -- along the camera's heading on her face's plane -- and
    handed back as a world point (TPS.tgt is world; qnTarget maps it into her frame again). */
 const _gbL = new THREE.Vector3();
+setTimeout(() => { if (window.JAX) window.JAX.gbDbg = () => (typeof gb !== 'undefined' && gb ? { kx: +(gb.kx || 0).toFixed(1), ky: +(gb.ky || 0).toFixed(1), stick: !!gb.stick, sling: !!gb.sling, air: !!gb.air, d: +GREN.d.toFixed(2) } : null); }, 0); /* (debug) the grenade button's hold */
 function gbOnFace(T, a, d) { const P = player; gravLocalDo(() => { _gbL.set(P.pos.x + Math.sin(a) * d, P.pos.y, P.pos.z + Math.cos(a) * d); }); return gfW(_gbL, T); }
 // readInput's tail: while the stick is out she aims (strafes) down the camera, the stick's sideways turns it, never fires
 // GRENADE TURN (his, Dec 12: "while aiming you can't turn -- a range where you aim it like Angry Birds left and right, but far enough left or right she
