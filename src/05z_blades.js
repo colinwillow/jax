@@ -248,14 +248,15 @@ function bladeAir(P, S, dt, wish, mag) { const B = BLADES, p = P.pos, v = S.v; S
      AIR ROTATE (perf BLADES AIR CONTROL, default): off a surface she KEEPS her body's orientation (S.bq, taken at the take-off from what is drawn); the left
      stick ROTATES her, Rocket League's way -- up / down = pitch (nose down / up), left / right = yaw about her own up; no air drift. Only near a landing (the
      surface within uprightD m and < uprightT s away) she is eased onto it, so she lands on her skates. The VERT (the auto 180 off a lip) keeps his rule. */
-  if (B.airRot && !(S.vertTurn > 0)) { if (!S.bq || S.bqG) { S.bqG = false; S.bq = (S.bq || new THREE.Quaternion()).copy(RIDE.tq || _zbQ2.identity()).multiply(_zbQ.setFromAxisAngle(_zbY, P.yaw - (S.swiv || 0))); S.stk0 = (S.stk0 || new THREE.Vector3()).copy(_zbStk); S.rotOK = _zbStk.length() < .25 || (SKFJ.mode === 'HELD' && performance.now() - (P.jumpAt || -1e9) < 300); }   /* (1904 SKATE FLIP ON JUMP: HELD -- a stick already held at a JUMP flips at once; rolling off a lip keeps 1683's rule) */
+  if (B.airRot && !(S.vertTurn > 0)) { if (!S.bq || S.bqG) { S.bqG = false; S.bq = (S.bq || new THREE.Quaternion()).copy(RIDE.tq || _zbQ2.identity()).multiply(_zbQ.setFromAxisAngle(_zbY, P.yaw - (S.swiv || 0))); S.spinW = null; S.afRem = null; S.stk0 = (S.stk0 || new THREE.Vector3()).copy(_zbStk); S.rotOK = _zbStk.length() < .25 || (SKFJ.mode === 'HELD' && performance.now() - (P.jumpAt || -1e9) < 300); }   /* (1904 SKATE FLIP ON JUMP: HELD -- a stick already held at a JUMP flips at once; rolling off a lip keeps 1683's rule) */
     /* (1683, Colin: no accidental flips on take-off) a stick already HELD at the take-off does not rotate her: the air rotation starts once the thumb re-centres or moves > .25 off it */
     if (!S.rotOK && (_zbStk.length() < .15 || _zbStk.distanceTo(S.stk0) > .25)) S.rotOK = true;
+    const afOn = FLIPLAND.mode === 'FEET' && !!S.spinW && Math.hypot(S.spinW.x, S.spinW.z) > FLIPLAND.minW && (S.landT ?? 9) < FLIPLAND.win && !!S.landN; S.afOn = afOn; (S.q0 = S.q0 || new THREE.Quaternion()).copy(S.bq);   /* (1962 FLIP LAND: ALWAYS FEET) */
     const rmv = input.move, rl = Math.hypot(rmv.x, rmv.y), km = rl > 1e-4 ? _zbStk.length() / rl : 0, body = B.flipFrame !== 'CAMERA';
     /* (1712, Colin: held flips "orient against the camera mid-flip") BODY: the thumb's own up / right (screen) = HER pitch / yaw, read straight from the stick -- up = front flip about her right,
        down = back flip, left / right = a spin about her up, diagonals mixed -- never re-mapped through the camera (which eases / orbits while she flips). CAMERA: the old mapping */
     const shootA = !!(P.aimNow || input.firing || input.aiming); S.airShoot = shootA;   /* (1904) shooting in the air: the stick never flips her -- it swings her legs (skAirSwing) */
-    const sy = !S.rotOK || shootA ? 0 : body ? rmv.y * km : _zbStk.x * camF.x + _zbStk.z * camF.z, sx = !S.rotOK || shootA ? 0 : body ? rmv.x * km : _zbStk.x * camR.x + _zbStk.z * camR.z;
+    const sy = !S.rotOK || shootA || afOn ? 0 : body ? rmv.y * km : _zbStk.x * camF.x + _zbStk.z * camF.z, sx = !S.rotOK || shootA || afOn ? 0 : body ? rmv.x * km : _zbStk.x * camR.x + _zbStk.z * camR.z;
     if (Math.abs(sy) > .12) S.bq.multiply(_zbQ.setFromAxisAngle(_zbX, sy * B.airPitch * dt));
     /* (1714, Colin: riding at the camera, jump, aim up the right stick: the reticle points away but she fired along her travel) AIMING in the air: her body turns about the
        world up onto the aim (aimW, B.aimRate), as on foot; her momentum and the camera are untouched */
@@ -264,10 +265,10 @@ function bladeAir(P, S, dt, wish, mag) { const B = BLADES, p = P.pos, v = S.v; S
     if (Math.abs(sx) > .12) { S.bq.multiply(_zbQ.setFromAxisAngle(_zbY, -sx * B.airYaw * dt)); S.airYawAcc = (S.airYawAcc || 0) - sx * B.airYaw * dt; }   /* (1701) the YAW she turned from the stick: the air cam follows only this */
     { /* (1719) the surface she will LAND on: a short ballistic sweep (her velocity + gravity, B.sweepT s) -- the first point inside the arena's surface gives the
          contact's normal; none ahead = the old nearest-surface rule (a stall beside a wall, falling down it, now finds the WALL, not world up) */
-      let g = null, hitT = -1; if (B.sweep) { const st = .05; for (let t = st; t <= B.sweepT + 1e-6; t += st) { const x = p.x + v.x * t, y = p.y + v.y * t - .5 * B.g * t * t, z = p.z + v.z * t; if (skSDF(x, y, z) >= 0) { g = skGrad(x, y, z); hitT = t; break; } } }
+      let g = null, hitT = -1; if (B.sweep) { const st = .05; for (let t = st, TT = FLIPLAND.mode === 'FEET' ? Math.max(B.sweepT, FLIPLAND.win + .2) : B.sweepT; t <= TT + 1e-6; t += st) { const x = p.x + v.x * t, y = p.y + v.y * t - .5 * B.g * t * t, z = p.z + v.z * t; if (skSDF(x, y, z) >= 0) { g = skGrad(x, y, z); hitT = t; break; } } }
       S.landT = hitT > 0 ? hitT : 9; if (g) { S.landK = hitT < B.uprightT + .05 ? 1 : 0; S.landN = (S.landN || new THREE.Vector3()).copy(g).negate(); } else {
       const sd = -skSDF(p.x, p.y, p.z); g = skGrad(p.x, p.y, p.z); const ap = v.dot(g); S.landK = sd < B.uprightD && ap > .1 && sd / ap < B.uprightT ? 1 : 0; }   /* (time-gated: from a 20 m fall at 25 m/s, a 2 m gate left .08 s to come upright) */
-      if (S.landK && !(S.djLoop && FLIPLOOP.mode === 'LAND') && (AIRLAND.mode !== 'ROLL' || _zgU.set(0, 1, 0).applyQuaternion(S.bq).dot(_zgN.copy(g).negate()) > Math.cos(AIRLAND.near))) {   /* (1784) off a wall / ceiling: no auto-correct spin unless she is already near upright */ _zbU.copy(g).negate(); _zbF.set(0, 0, 1).applyQuaternion(S.bq).addScaledVector(_zbU, -_zbF.dot(_zbU)); if (_zbF.lengthSq() < 1e-3) _zbF.copy(v).addScaledVector(_zbU, -v.dot(_zbU)); if (_zbF.lengthSq() < 1e-6) _zbF.set(0, 0, 1);
+      if (S.landK && !afOn && !(S.djLoop && FLIPLOOP.mode === 'LAND') && (AIRLAND.mode !== 'ROLL' || _zgU.set(0, 1, 0).applyQuaternion(S.bq).dot(_zgN.copy(g).negate()) > Math.cos(AIRLAND.near))) {   /* (1784) off a wall / ceiling: no auto-correct spin unless she is already near upright */ _zbU.copy(g).negate(); _zbF.set(0, 0, 1).applyQuaternion(S.bq).addScaledVector(_zbU, -_zbF.dot(_zbU)); if (_zbF.lengthSq() < 1e-3) _zbF.copy(v).addScaledVector(_zbU, -v.dot(_zbU)); if (_zbF.lengthSq() < 1e-6) _zbF.set(0, 0, 1);
         _zbF.normalize(); _zbR.crossVectors(_zbU, _zbF); _zbQ2.setFromRotationMatrix(_zbM2.makeBasis(_zbR, _zbU, _zbF)); S.bq.slerp(_zbQ2, 1 - Math.exp(-B.uprightRate * dt)); } }
     /* (Colin on 1637: "the tuck shouldn't be automatic -- it comes from the DOUBLE JUMP like it used to") the 2nd jump = a TUCKED FLIP toward the stick (front when neutral,
        one turn over djDur) on top of the stick's own rotation; perf BLADES AIR TUCK: DOUBLE JUMP (default) / ANY ROTATION (1634) / OFF */
@@ -276,6 +277,7 @@ function bladeAir(P, S, dt, wish, mag) { const B = BLADES, p = P.pos, v = S.v; S
     /* (1742, Colin: still "one flip and a stop") FLIP LOOP: UNTIL LAND -- a phase controller (S.djPh, 0..2pi of the current turn): full rate until the landing is near (S.landT,
        the ballistic sweep's time to contact), then the turn ends upright AT touchdown: past half -> on forward (rate = what is left / the time left), under half -> eased back
        to the upright behind; the rate glides (S.djW), never a snap. A SHOT (firing / the fire cooldown) finishes the current turn forward fast, then the loop ends (no new flips) */
+    if (afOn) { S.djLoop = false; S.djPh = null; S.djT = 0; }   /* (1962) the plan owns the spin now */
     if (S.djLoop && FLIPLOOP.mode === 'LAND') { const T = 2 * Math.PI, w0 = T / B.djDur; if (S.djPh == null) { S.djPh = 0; S.djW = w0; S.djTurns = 0; S.djFin = false; S.djPlan = 0; } S.djT = 0;
       if (airActBusy(P)) S.djFin = true; const rem = T - S.djPh, tL = Math.max(dt, S.landT ?? 9); let want = w0, done = false;
       if (S.djFin) want = Math.max(w0 * 1.8, 18);
@@ -289,6 +291,7 @@ function bladeAir(P, S, dt, wish, mag) { const B = BLADES, p = P.pos, v = S.v; S
     if (S.djT > 0) { const st = Math.min(S.djT, dt), D = S.djRate || B.djDur; S.djT -= dt; S.bq.multiply(_zbQ.setFromAxisAngle(S.djAx, 2 * Math.PI * st / D)); if (S.djT <= 0) { S.djRate = 0; S.djLoop = false; } }
     S.crouch = !S.landK && B.airTuck === 'ROT' && !(S.djT > 0 || S.djLoop) && Math.hypot(sx, sy) > B.tuckAt;   /* (1683, Colin: "the AIR CROUCH ... whenever she's airborne and rotating") the procedural RL crouch (skCrouch), the in_air clip under it */
     S.tuck = !S.landK && (B.airTuck === 'ROT' ? (S.djT > 0 || !!S.djLoop) : B.airTuck === 'ANY' ? Math.hypot(sx, sy) > B.tuckAt : B.airTuck === 'DJ' ? (S.djT > 0 || !!S.djLoop) : false);   /* (Colin, after 1630: "anytime he's rotating ... he should be in a tuck") ANY air rotation input (spin, flip or both) = the tuck; the thumb off = open */   /* (Colin on 1628: "the minute you push up or down she goes into a TUCK ... a roll instead of a full-body flip") the flip input held = knees in (skBrain); open on release / near landing. Spin alone: no tuck */
+    skFlipLand(S, dt, afOn);
     S.bq.normalize(); S.H.set(0, 0, 1).applyQuaternion(S.bq); if (typeof LROLL !== 'undefined') { S.lrPrev = (S.lrPrev || new THREE.Quaternion()).copy(S.lrCur || S.bq); S.lrCur = (S.lrCur || new THREE.Quaternion()).copy(S.bq); S.lrDt = dt; } }   /* (05zt LAND ROLL) last air frame's turn */
   else { S.tuck = false; S.crouch = false;
   if (S.vertTurn > 0) S.bq = null;
@@ -791,6 +794,33 @@ function skAirSwing(dt) { const P = player, S = P.sk, on = !!(SKAS.on && S && !S
   for (const s of ['Left', 'Right']) { skCrTurn(b[s + 'UpLeg'], _zaF, -sx); skCrTurn(b[s + 'UpLeg'], _zaR, sy); skCrTurn(b[s + 'Leg'], _zaR, kn); }   /* about her front: + sx swings the feet to her RIGHT; about her right: + sy swings them FORWARD... signs below */
   SKAS.dbg = { x: +SKAS.x.toFixed(2), y: +SKAS.y.toFixed(2), k: +SKAS.k.toFixed(2) }; }
 setTimeout(() => { if (window.JAX && window.JAX.blades) window.JAX.blades.SKAS = SKAS; }, 60);
+/* (1962, Colin) FLIP LAND: FREE (as before: the near-landing ease, which may turn her back the short way) / ALWAYS FEET: every flip lands on her feet, and the
+   correction only ever goes ON in the direction she is already spinning. Her spin (S.spinW: the body-frame rotation actually applied last frame -- stick flips,
+   double-jump / dodge loops, all of it) is kept through a release; within FLIPLAND.win s of the predicted touchdown (the ballistic sweep, walls + ceiling included:
+   S.landT / S.landN) the plan takes over: about that same axis, forward only, the angle to the nearest upright AHEAD (the body's up onto the landing normal) --
+   or one more full turn when that is nearer her natural rate -- spread over the time left (sped up or slowed, never past zero), re-planned every frame; capped at
+   FLIPLAND.maxW (a final whip above it only if there is no other way to make it). The last tilt off the spin axis settles in the final .1 s. */
+var FLIPLAND = { mode: (() => { try { return localStorage.getItem('jax.fliplandmode') === 'FREE' ? 'FREE' : 'FEET'; } catch (e) { return 'FEET'; } })(), win: 1, minW: 1.2, maxW: 17, dbg: {} };
+const _zfA = new THREE.Vector3(), _zfU = new THREE.Vector3(), _zfV = new THREE.Vector3(), _zfQ = new THREE.Quaternion(), _zfQ2 = new THREE.Quaternion(), _zfN = new THREE.Vector3();
+function skFlipLand(S, dt, afOn) {
+  /* the spin applied THIS frame (q0 -> bq), body frame */
+  if (!afOn && S.q0) { _zfQ.copy(S.q0).invert().multiply(S.bq); if (_zfQ.w < 0) { _zfQ.x = -_zfQ.x; _zfQ.y = -_zfQ.y; _zfQ.z = -_zfQ.z; _zfQ.w = -_zfQ.w; } const sn = Math.hypot(_zfQ.x, _zfQ.y, _zfQ.z), ang = 2 * Math.atan2(sn, _zfQ.w);
+    if (sn > 1e-6 && ang / Math.max(dt, 1e-4) > FLIPLAND.minW) { (S.spinW = S.spinW || new THREE.Vector3()).set(_zfQ.x / sn, _zfQ.y / sn, _zfQ.z / sn).multiplyScalar(ang / Math.max(dt, 1e-4)); S.afRem = null; } }
+  if (!afOn) return;
+  const a = _zfA.set(S.spinW.x, 0, S.spinW.z), w = a.length(); a.divideScalar(w); const tL = Math.max(dt, S.landT), N = _zfN.copy(S.landN).normalize(), q = S.bq;
+  /* up(theta) . N = A cos + B sin + C (Rodrigues about the body axis a) */
+  const au = a.y; _zfU.set(-a.x * au, 1 - a.y * au, -a.z * au).applyQuaternion(q); const A = _zfU.dot(N);
+  _zfV.set(-a.z, 0, a.x).applyQuaternion(q); const Bs = _zfV.dot(N);   /* a x up */
+  let th = Math.atan2(Bs, A); if (th < 0) th += 2 * Math.PI; if (th > 2 * Math.PI - .03) th = 0;
+  if (S.afRem == null) { const c0 = th, c1 = th + 2 * Math.PI, r0 = c0 / tL, r1 = c1 / tL; S.afRem = r1 <= FLIPLAND.maxW && Math.abs(r1 - w) < Math.abs(r0 - w) ? c1 : c0; }
+  else { const k = Math.round((S.afRem - th) / (2 * Math.PI)); S.afRem = Math.max(0, th + 2 * Math.PI * Math.max(0, k)); }
+  let rate = S.afRem / tL; if (rate > FLIPLAND.maxW && S.afRem > 2 * Math.PI) { S.afRem -= 2 * Math.PI; rate = S.afRem / tL; } rate = Math.min(rate, FLIPLAND.maxW * 1.6);   /* (the TILT part of her spin only -- a spin about her own up never changes which way is up -- and a hard cap: no blender) */
+  const step = Math.min(S.afRem, Math.max(0, rate) * dt); if (step > 0) q.multiply(_zfQ.setFromAxisAngle(a, step)); S.afRem -= step;
+  /* the last .1 s: the tilt off the spin axis (never against it -- the spin's own angle is already there) */
+  if (tL < .1) { _zfU.set(0, 1, 0).applyQuaternion(q); _zfQ2.setFromUnitVectors(_zfU, N); if (2 * Math.acos(Math.min(1, Math.abs(_zfQ2.w))) < .45) { _zfQ2.slerp(_zfQ.identity(), Math.exp(-14 * dt)); q.premultiply(_zfQ2); } }
+  FLIPLAND.dbg = { tL: +tL.toFixed(2), rem: +S.afRem.toFixed(2), rate: +rate.toFixed(1), w: +w.toFixed(1), ax: [+a.x.toFixed(2), +a.y.toFixed(2), +a.z.toFixed(2)] }; S.afRate = rate; }
+setTimeout(() => { if (window.JAX && window.JAX.blades) window.JAX.blades.FLIPLAND = FLIPLAND; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'BLADES FLIP LAND: ' + (FLIPLAND.mode === 'FEET' ? 'ALWAYS FEET (finishes forward, in the spin direction)' : 'FREE (no forward-only correction)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FLIPLAND.mode = FLIPLAND.mode === 'FEET' ? 'FREE' : 'FEET'; try { localStorage.setItem('jax.fliplandmode', FLIPLAND.mode); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
 function skchRest() { const rc = RECS[charId]; if (!rc || !rc.restLocal || rc.scene !== model) return null; const R0 = SKCH.R[charId]; if (R0 && R0.root === model) return R0;
   const b = skCrBones(); if (!b) return null; const keep = rc.restLocal.map(([bn]) => [bn.quaternion.clone(), bn.position.clone()]); for (const [bn, q, p] of rc.restLocal) { bn.quaternion.copy(q); bn.position.copy(p); } model.updateMatrixWorld(true);
   try { const mq = model.getWorldQuaternion(new THREE.Quaternion()).invert(), R = { root: model, ank: {}, fq: {} }; for (const s of ['Left', 'Right']) { R.ank[s] = model.worldToLocal(b[s + 'Foot'].getWorldPosition(new THREE.Vector3())); R.fq[s] = mq.clone().multiply(b[s + 'Foot'].getWorldQuaternion(new THREE.Quaternion())); }
