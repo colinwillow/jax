@@ -1457,6 +1457,27 @@ function hiresTick() { if (!HIRES.act() || !HIRES.virt) { KL.hiK = 0; return; } 
 KL.fxPre = () => { for (const m of HIRES.addM) { if (m.blending !== THREE.AdditiveBlending) continue; m.userData._hb = 1; m.blending = THREE.CustomBlending; m.blendEquation = THREE.AddEquation; m.blendSrc = THREE.SrcAlphaFactor; m.blendDst = THREE.OneFactor; m.blendEquationAlpha = THREE.AddEquation; m.blendSrcAlpha = THREE.ZeroFactor; m.blendDstAlpha = THREE.OneFactor; } };
 KL.fxPost = () => { for (const m of HIRES.addM) if (m.userData._hb) { m.userData._hb = 0; m.blending = THREE.AdditiveBlending; m.blendEquationAlpha = null; m.blendSrcAlpha = null; m.blendDstAlpha = null; } };
 function hiFxMat(m) { return !!m && (m.transparent || m.depthWrite === false || (m.blending !== undefined && m.blending !== THREE.NormalBlending && m.blending !== THREE.NoBlending)); }
+/* (2005, Colin: YES to a LOW DRAW BUDGET) on LOW (MEMSAFE.low) in the city, a governor holds the frame's draws near DBUD.budget: over it, a hide distance D pulls in
+   from DBUD.far toward DBUD.near (DBUD.up a second), under DBUD.ok x the budget it lets D back out (DBUD.down a second). A chunk wholly beyond D (her camera to the
+   chunk's nearest point, x / z) hides its block shards, its street + decor meshes and its prop meshes; the fog closes to D so they go into it, never pop. Enemies,
+   hives, rails, the backdrop are never hidden. Shards come back by their own rule (count > 0), the rest only if this hid them. Perf LOOK: LOW DRAW BUDGET + its
+   budget step. */
+const DBUD = { on: (() => { try { return localStorage.getItem('jax.dbud') !== '0'; } catch (e) { return true; } })(), budget: (() => { try { return +localStorage.getItem('jax.dbudn') || 200; } catch (e) { return 200; } })(),
+  far: 110, near: 48, up: 40, down: 18, ok: .85, D: 110, avg: 0, hid: new Set(), nH: 0, act: false };
+function dbudLive() { return DBUD.on && MEMSAFE.low && !selecting && !(typeof CON !== 'undefined' && CON.on) && !(typeof ARN !== 'undefined' && ARN.on) && !(typeof CZ !== 'undefined' && CZ.on); }
+function dbudSet(o, hide) { if (hide) { if (o.visible) { o.visible = false; DBUD.hid.add(o); } } else if (DBUD.hid.has(o)) { DBUD.hid.delete(o); o.visible = o.isInstancedMesh && o.userData.by ? o.count > 0 : true; } }
+function dbudTick(calls, dt) { const live = dbudLive(); DBUD.act = live; DBUD.avg += (calls - DBUD.avg) * Math.min(1, dt * 4);
+  if (live) { if (DBUD.avg > DBUD.budget) DBUD.D = Math.max(DBUD.near, DBUD.D - DBUD.up * dt); else if (DBUD.avg < DBUD.budget * DBUD.ok) DBUD.D = Math.min(DBUD.far, DBUD.D + DBUD.down * dt); } else DBUD.D = DBUD.far;
+  const D = DBUD.D, cx = camera.position.x, cz = camera.position.z, cs = CH.size; let nH = 0;
+  for (const ch of chunks.values()) { if (ch.skip) continue; const x0 = ch.cx * cs - cs / 2, z0 = ch.cz * cs - cs / 2, dx = Math.max(x0 - cx, 0, cx - (x0 + cs)), dz = Math.max(z0 - cz, 0, cz - (z0 + cs)), hide = live && D < DBUD.far && Math.hypot(dx, dz) > D;
+    if (!hide && !ch.dbH) continue; ch.dbH = hide; if (hide) nH++;
+    for (const m of ch.decor) dbudSet(m, hide); for (const b of ch.statics) if (b.m) dbudSet(b.m, hide);
+    for (const M of SHARDS.values()) { const u = M.userData; if (!u.sk || u.face >= 0) continue; if (u.sqx === undefined) { const q = u.sk.split('|'); u.sqx = +q[q.length - 2]; u.sqz = +q[q.length - 1]; } if (u.sqx === ch.cx && u.sqz === ch.cz) { if (hide) dbudSet(M, true); else { DBUD.hid.delete(M); M.visible = M.count > 0; } } } }   /* (a shard that GREW while hidden is a new mesh: back by the count rule) */
+  DBUD.nH = nH; if ((DBUD.gc = (DBUD.gc || 0) + 1) % 60 === 0) for (const o of DBUD.hid) if (!o.parent) DBUD.hid.delete(o); }
+function dbudFog() { if (!DBUD.act || DBUD.D >= DBUD.far || !scene.fog) return; scene.fog.far = Math.min(scene.fog.far, DBUD.D); scene.fog.near = Math.min(scene.fog.near, DBUD.D * .45); }
+setTimeout(() => { if (window.JAX) window.JAX.DBUD = DBUD; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'LOW DRAW BUDGET: ' + (DBUD.on ? 'ON (LOW: ' + DBUD.budget + ' draws; now ' + Math.round(DBUD.avg) + ', view ' + Math.round(DBUD.D) + ' m, ' + DBUD.nH + ' chunks in the fog' + (DBUD.act ? '' : ', idle here') + ')' : 'OFF'); l(); setInterval(l, 1000);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); DBUD.on = !DBUD.on; l(); try { localStorage.setItem('jax.dbud', DBUD.on ? '1' : '0'); } catch (er) {} }); perfRow('LOOK', b);
+  if (typeof perfStep === 'function') perfStep('LOW DRAW BUDGET (draws)', () => DBUD.budget, v => { DBUD.budget = v; try { localStorage.setItem('jax.dbudn', v); } catch (e) {} }, 20, 120, 500, v => v + ' draws', 'LOOK'); }, 0);
 function lookRender(sc, dt) { if (sc === scene) hiresTick();
   if (NEWOBJ.length) newObjPatch(sc);
   lookSweep -= dt; if (lookSweep <= 0) { lookSweep = .5; kSweep(sc); xraySweep(); for (const id in RECS) { const R = RECS[id], x = R.xray; if (x) x.visible = !selecting; if (R.scene && (selecting || R.xrayOn !== true)) { R.xrayOn = !selecting; R.scene.traverse(o => { if (o.userData.xray) o.visible = !selecting; }); } } /* (1218) the twin MESHES themselves: on the PLAY STORY ring (and every title screen) her x-ray still showed -- the hero build's material patch gave the twins a material other than rec.xray */ /* (1178) no X-RAY silhouette on the title: his soles dip under the chamber deck and showed as glowing blue feet */ if (SHMODE.chars) shadowSweep(); if (sc === scene) giSweep(sc); }
@@ -1465,7 +1486,9 @@ function lookRender(sc, dt) { if (sc === scene) hiresTick();
   const giUse = GI.on && Math.abs(player.pos.y - GI.U.uGiY.value) < 40; if (GI.on) GI.U.uGiK.value = giUse ? GI.K : 0;
   if (sc === scene && giUse) { giMap(dt); GI.run(); } // everything made since (chunks, rockets, characters) gets the patch
   if (!KL.on) { renderer.render(sc, camera); return; }
+  if (sc === scene) try { dbudFog(); } catch (e) {}
   postDraw(renderer, sc, camera);
+  if (sc === scene) try { dbudTick(renderer.info.render.calls, dt); } catch (e) {}
 }
 lookSet(LOOK.mode);
 
