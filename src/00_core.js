@@ -83,7 +83,23 @@ const NET = { url: 'wss://robits-server.onrender.com', prefix: 'CY-', hz: 15, de
 /* BOT PLAYERS (12_bots.js): declared here, early, because the shot / blade / blast / KO hooks (03 / 04 / 09) read it -- a const read before its declaration = a blank page */
 const SLOW = { t: 0, k: .3 }; /* (12b) the death's slow-motion beat: real seconds left + the time scale -- read by 10's loop */
 const BOT = { n: 0, match: null, list: [], bul: [], diff: 'medium', youTeam: 0, youK: 0, youD: 0, shooter: null, lastBy: null, lastByT: 0, err: '' };
-const BUILD = 2009; // (build 179) the game is CYANIDE (his working title + her name)
+const BUILD = 2010; // (build 179) the game is CYANIDE (his working title + her name)
+/* (2010, Colin for footage: "every page needs a new tap before audio plays ... if he does tap, the tap makes his hero JUMP") FIRST TAP UNLOCK ONLY: while
+   this page's audio has never run, the FIRST gesture (touch / pointer / mouse / key) ONLY unlocks audio: it resumes the AudioContext inside the gesture and
+   is swallowed whole (down, moves, up and the synthesised mouse / click, until 400 ms after the last finger lifts) before any game handler sees it -- no jump,
+   no button, no menu. Window CAPTURE, registered here in the first part, so it runs ahead of every other listener. Once audio has run it never swallows
+   again (an iOS background 'interrupted' is not a lock); at most FTU.max gestures are eaten (a context that won't start can't trap the player). The cues that
+   fire while locked (06 sndQueue: the hub greeting, READY-GO) wait FTU.qMax ms for the unlock, then play from their start, or are dropped.
+   Perf AUDIO: FIRST TAP: UNLOCK ONLY ON / OFF (jax.ftu). */
+const FTU = { on: (() => { try { return localStorage.getItem('jax.ftu') !== 'OFF'; } catch (e) { return true; } })(), done: false, eating: false, n: 0, max: 2, qMax: 4000, eaten: 0, boot: '', endT: 0 };
+function ftuRunning() { try { return !!(AC && AC.state === 'running'); } catch (e) { return false; } }   /* (AC is 06's: read at event time, TDZ-safe) */
+function ftuEat(e) { if (FTU.done) return; const t = e.type, start = t === 'pointerdown' || t === 'touchstart' || t === 'mousedown' || t === 'keydown';
+  if (!FTU.eating) { if (!start) return; if (ftuRunning()) { FTU.done = true; return; } if (!FTU.on || FTU.n >= FTU.max) return; FTU.eating = true; FTU.n++; FTU.tapT = performance.now(); }
+  try { audio(); } catch (er) {} FTU.eaten++; e.stopImmediatePropagation(); if (e.cancelable && t !== 'keyup') { try { e.preventDefault(); } catch (er) {} }
+  if (t === 'pointerup' || t === 'pointercancel' || t === 'touchend' || t === 'touchcancel' || t === 'mouseup' || t === 'keyup' || t === 'click') {
+    clearTimeout(FTU.endT); FTU.endT = setTimeout(() => { FTU.eating = false; if (ftuRunning()) FTU.done = true; }, 400); } }
+for (const t of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'touchstart', 'touchmove', 'touchend', 'touchcancel', 'mousedown', 'mouseup', 'click', 'keydown', 'keyup', 'contextmenu'])
+  addEventListener(t, ftuEat, { capture: true, passive: false });
 /* (1577, his DEV PLACES sandbox came up as BUILD 1417: a cached old page for that exact URL) every in-game navigation goes through navGo: the current build + a
    timestamp ride on the URL, so no cache (browser, home-screen app, edge) can hand back an old page for it */
 /* (1611) the LIVE build (version.json, written by each deploy; no-store) -- 0 when it can't be read (offline, a local server) */
