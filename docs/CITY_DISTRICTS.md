@@ -114,3 +114,38 @@ Placement rule (shared with jumps): a CORRIDOR test (clear body room over the wh
 - DISTRICTS: ON / OFF (OFF = today's single city mix)
 - STREETS: CURVED / GRID
 - per-district kit density (later)
+
+## 8. Bigger ideas: PLAN ONLY (Colin, Dec 14 evening; nothing built)
+
+Status after slices 1–4 (builds 1999–2030): districts, curved streets, the jump kit (curved transitions, facing out), street + float rails (jump height), vert walls at building bases, the LOW draw budget.
+
+### 8a. Arterials + elevated highways: tight neighbourhoods, wide roads for vehicles
+
+What exists: every road is 5 m + 1.6 m pavements, on every chunk edge (a 32 m grid); skyway rows (`HW`, 6 m up, 40% of rows) are raised copies of the same street.
+
+Idea: a two-level hierarchy. ARTERIALS are wide (3 lanes a side, ~16 m kerb to kerb) and run on the landmark-cell edges (every 160 m). LOCAL streets stay narrow and bent inside a cell. Some arterials are ELEVATED (a viaduct 8–12 m up, ramps at the cell corners). Bike and jet traffic belongs on the arterials.
+
+| Slice | What | Cost / risk |
+|---|---|---|
+| A1 | ARTERIAL on cell edges: the chunk-edge road on a landmark-cell line widens to 16 m. Blocks next to it pull back (the curved-street mask, wider). Junction squares grow. | Low. Streets are paint plus a mask; the junction kit pieces need a wide variant. |
+| A2 | ELEVATED arterial: the skyway builder at 10 m with wider decks, on-ramps at the cell corners, pillars. Colliders reuse `hwStatic`. | Medium. Deck colliders and pillars; the underground must stay clear of pillar feet. |
+| A3 | Lighter render: an arterial is one long merged strip per chunk and no buildings in its 16 m, so the street view through a cell edge costs less. Expect −10 to −20 draws in an arterial view. | Positive for perf. |
+| A4 | Traffic / vehicle lanes (later): spawns for bikes and jets on arterials. | Separate job. |
+
+### 8b. Procedural generation UP and DOWN: sky blocks, floating layers, "inside a Rubik's cube"
+
+What exists: sky routes (jet platforms, `skyRoute`), FLOAT rails, flyer bases, the cube planet (`?zone=cube`, its own gravity per face, `CZ`), the freighter, hive sectors.
+
+Idea: the city has LAYERS. The street layer (today) is joined by SKY layers (floating city blocks 30–60 m up: platforms, small towers, their own hives) and UNDER layers (the tunnels, grown into caverns). They're linked by chained grind rails (§5.3 sky rails), launch ramps, jet pads and flyers. The far horizon: other worlds on the other faces of a giant cube (the cube planet idea, at city scale).
+
+| Slice | What | Cost / risk |
+|---|---|---|
+| B1 | SKY BLOCKS per landmark cell: one or two floating blocks (16–24 m square, 30–50 m up) built in the chunk build like a hive sector. They're just block cells, so they break and regrow. Pad / rail links down to the street. | Medium. +cells in the air (tris), and they need a LOD (the draw budget already hides far chunks). |
+| B2 | RAIL LINES between layers: FLOAT rails chained from a launch ramp's apex to a sky block's edge, gaps sized from the jump-kit numbers (measured air at 18–24 m/s). | Low–medium. Corridor tests in 3-D. |
+| B3 | A FLYER layer: flyer bases on the sky blocks (district FLYER NEST); enemies patrol between layers. | Low (the existing kinds). |
+| B4 | UNDER layer: tunnels widen into caverns under some cells (the underground builder). Exits up through manholes. | Medium–high. Collision + light under the street. |
+| B5 | The CUBE horizon: the city sits on one face of a huge cube, the other faces visible far off (the backdrop), and a portal or long rail line takes her to a face with its own gravity (`CZ` per-face gravity, at city scale). | High. Gravity-frame code at city scale, streaming per face, big perf questions. Prototype in a sandbox first. |
+
+Perf: each sky layer is roughly +1 chunk's worth of cells per cell (~+15% tris near it). The LOW draw budget (2006) and SHARD FREE (2004) keep it bounded; B1 ships behind its own switch with before/after numbers.
+
+Suggested order: A1 → B1 → B2 → A2 → B3, then decide on B4 / B5 from what plays well.
