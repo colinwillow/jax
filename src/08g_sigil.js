@@ -8,13 +8,35 @@
 // -> { mesh, charge (0..1: the waves travel further + brighter, everything faster, the core hotter), k, set(charge), dispose() }. Periodic in time by construction
 // (every motion is a periodic function of one clock: no reset, no jump). Later: a door locked by the sigil uses facing 'wall' + charge.
 const SIGK = { list: [] };
+let K_steps = null; const K_U = () => ({ uAp: { value: 0 }, uOM: { value: 0 }, uOK: { value: 0 }, uR: { value: 1 } });
+function sigOpenPatch(m, U, solid) { m.onBeforeCompile = sh => { Object.assign(sh.uniforms, U);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vQ;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvQ = position.xy;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vQ; uniform float uAp, uOM, uOK, uR; float sgH(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }')
+      .replace('void main() {', 'void main() {\n  float rq = length(vQ); if (rq < uAp) discard;');
+    if (!solid) sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `vec2 uvq = vMapUv;
+      if (uAp > .001) { if (uOM < .5) { float rs = (rq - uAp) * uR / max(uR - uAp, .001); uvq = .5 + vQ / max(rq, 1e-4) * rs / (2. * uR); }   /* SLIDE: the design pushed out into the ring that is left */
+        else { vec2 cell = floor(vQ * 22.); float hn = sgH(cell); if (hn < uOK * 1.15 - .1) discard; uvq = .5 + vQ / max(rq, 1e-4) * max(0., rq - uOK * .35 * uR * (.5 + hn)) / (2. * uR); } }   /* SCATTER: cells drift outward + drop away */
+      ` + THREE.ShaderChunk.map_fragment.replace(/vMapUv/g, 'uvq')); };
+  m.customProgramCacheKey = () => solid ? 'sigOpenS' : 'sigOpen'; }
 function sigilKit(o = {}) { const res = o.res || 512, cv = document.createElement('canvas'); cv.width = cv.height = res; const g = cv.getContext('2d');
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = o.aniso || 4; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter;
   const U = o.span || 240, r = o.r || 1, size = r * (U / 117) * 2;   /* the canvas spans 240 emblem units of radius (the waves run out past the outer ring, ~117) */
   const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, toneMapped: false, color: new THREE.Color(1, 1, 1) });   /* additive colour, the target's ALPHA untouched (1973: so it can ride the PLAYER HI-RES layer, whose merge reads alpha as cover) */
-  const mesh = new THREE.Mesh(new THREE.CircleGeometry(size / 2, 64), mat); mesh.renderOrder = 6; if (o.facing !== 'wall') mesh.rotation.x = -Math.PI / 2; mesh.frustumCulled = true;
-  const K = { mesh, cv, g, tex, charge: 0, k: o.k == null ? 1.4 : o.k, cyan: o.cyan || '#36f4ff', pink: o.pink || '#ff3ad2', hot: o.hot || '#ffe2f7', white: '#e8feff', drawn: -1, lw: o.lw || 1, span: o.span || 240, /* (1971) span < 240: the canvas covers less than the waves' full reach (more texels on the design; the waves fade at its edge) */ /* (05za, the hub stage: thinner lines; 1 = the title's) */ t0: performance.now() / 1000, tt: 0, lt: 0 };
-  K.set = c => { K.charge = Math.max(0, Math.min(1, c)); }; K.dispose = () => { mesh.geometry.dispose(); mat.dispose(); tex.dispose(); const i = SIGK.list.indexOf(K); if (i >= 0) SIGK.list.splice(i, 1); };
+  /* (1975, Colin: 'make it read 3-D, not flat ... every piece something to sit on ... the trapdoor: the sigil over the hole must open too') o.steps = { dh, edges }:
+     the design lies on concentric TERRACES (edges in emblem units; each band out from the centre dh lower; the same texture mapping, so it reads as one design
+     stepped down), over a solid dark DISH under the raised bands (risers + support; the outermost band lies on the deck itself). The OPENING (both meshes): a
+     hole of radius K.U.uAp (m); K.U.uOM 0 = the design SLIDES outward (squeezed into the ring left), 1 = it SCATTERS (cells drift out + drop away) */
+  const R = size / 2, U2 = K_U(); let geo;
+  if (o.steps && o.facing !== 'wall') { const E = o.steps.edges || [0, 62, 92, 122, 240], dh = o.steps.dh, n = E.length - 1, Lv = i => (n - 1 - i) * dh, mpu = R / U, parts = [], dish = [];
+    for (let i = 0; i < n; i++) { const g0 = new THREE.RingGeometry(Math.max(.0001, E[i] * mpu), E[i + 1] * mpu, 96, 1), P = g0.attributes.position, UV = g0.attributes.uv; for (let k = 0; k < P.count; k++) { UV.setXY(k, P.getX(k) / (2 * R) + .5, P.getY(k) / (2 * R) + .5); P.setZ(k, Lv(i) + .002); } parts.push(g0);
+      if (Lv(i) > 0 && dh > 0) { const c = new THREE.CylinderGeometry(E[i + 1] * mpu, E[i + 1] * mpu, Lv(i) + .02, 64, 1, false); c.rotateX(Math.PI / 2); c.translate(0, 0, Lv(i) / 2 - .01); dish.push(c); } }
+    geo = mergeGeometries(parts); K_steps = { top: Lv(0), dish: dish.length ? mergeGeometries(dish.map(d => d.index ? d.toNonIndexed() : d)) : null }; }
+  else { geo = new THREE.CircleGeometry(R, 64); K_steps = null; }
+  sigOpenPatch(mat, U2, false);
+  const mesh = new THREE.Mesh(geo, mat); mesh.renderOrder = 6; if (o.facing !== 'wall') mesh.rotation.x = -Math.PI / 2; mesh.frustumCulled = true;
+  let dishM = null; if (K_steps && K_steps.dish) { const dm = new THREE.MeshStandardMaterial({ color: 0x1b1824, metalness: .62, roughness: .4 }); sigOpenPatch(dm, U2, true); dishM = new THREE.Mesh(K_steps.dish, dm); dishM.userData.sigDish = 1; dishM.name = 'sigilDish'; mesh.add(dishM); }
+  const K = { mesh, dish: dishM, U: U2, top: K_steps ? K_steps.top : 0, R, cv, g, tex, charge: 0, k: o.k == null ? 1.4 : o.k, cyan: o.cyan || '#36f4ff', pink: o.pink || '#ff3ad2', hot: o.hot || '#ffe2f7', white: '#e8feff', drawn: -1, lw: o.lw || 1, span: o.span || 240, /* (1971) span < 240: the canvas covers less than the waves' full reach (more texels on the design; the waves fade at its edge) */ /* (05za, the hub stage: thinner lines; 1 = the title's) */ t0: performance.now() / 1000, tt: 0, lt: 0 };
+  K.set = c => { K.charge = Math.max(0, Math.min(1, c)); }; K.dispose = () => { mesh.geometry.dispose(); mat.dispose(); tex.dispose(); if (dishM) { dishM.geometry.dispose(); dishM.material.dispose(); } const i = SIGK.list.indexOf(K); if (i >= 0) SIGK.list.splice(i, 1); };
   mesh.onBeforeRender = (rr) => { const f = rr.info.render.frame; if (K.drawn === f) return; if (K.still && K.drawn >= 0) return; /* (1973) PORTAL SIGIL ANIM: OFF = one frame, held */ if (o.fps) { const n = performance.now(); if (n - (K.dT || 0) < 1000 / o.fps - 2) return; K.dT = n; } K.drawn = f; sigDraw(K); };   /* o.fps: a redraw cap (a big canvas) */   /* redrawn only when it is actually drawn */
   SIGK.list.push(K); return K; }
 function sigDraw(K) { const g = K.g, W = K.cv.width, sc = W / 2 / (K.span || 240), now = performance.now() / 1000, dt = Math.min(.1, K.lt ? now - K.lt : .016); K.lt = now;
@@ -56,14 +78,19 @@ function sigDraw(K) { const g = K.g, W = K.cv.width, sc = W / 2 / (K.span || 240
   { const pu = .5 + .5 * Math.sin(t / 1.6 * TAU), hot = 1 + .35 * e; g.globalAlpha = .6; g.strokeStyle = K.pink; g.lineWidth = 2.5; g.beginPath(); g.arc(0, 0, 15 + 2 * pu, 0, TAU); g.stroke(); g.globalAlpha = 1; g.fillStyle = K.pink; g.beginPath(); g.arc(0, 0, 9 * hot, 0, TAU); g.fill(); g.fillStyle = K.hot; g.beginPath(); g.arc(0, 0, 4.6 * hot, 0, TAU); g.fill(); }   /* the TARGET core */
   g.globalAlpha = 1; if (K.span < 240) { g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'destination-in'; if (!K.fadeG) { K.fadeG = g.createRadialGradient(W / 2, W / 2, W / 2 * .78, W / 2, W / 2, W / 2); K.fadeG.addColorStop(0, '#fff'); K.fadeG.addColorStop(1, 'rgba(255,255,255,0)'); } g.fillStyle = K.fadeG; g.fillRect(0, 0, W, W); g.globalCompositeOperation = 'source-over'; } K.tex.needsUpdate = true; K.mesh.material.color.setScalar(Math.min(3.2, K.k * (.75 + .6 * e))); }
 // ---- USE 1: under her feet on the CHARACTER-SELECT stage (the title set). SIGIL FLOOR: ON (jax.sigilFloor). Brighter as the stage rises / a hero is picked.
-const SIGF = { on: (() => { try { return localStorage.getItem('jax.sigilFloor') !== 'OFF'; } catch (e) { return true; } })(), K: null, pick: 0, lastId: null };
+const SIGF = { on: (() => { try { return localStorage.getItem('jax.sigilFloor') !== 'OFF'; } catch (e) { return true; } })(), K: null, pick: 0, lastId: null, base: null, baseT: 0, open: 0,
+  dh: (() => { try { const v = parseFloat(localStorage.getItem('jax.sigilSteps')); return v === 0 || v === .05 ? v : .025; } catch (e) { return .025; } })(),   /* (1975) SIGIL STEPS: 2.5 cm (default) / 5 cm / FLAT */
+  om: (() => { try { return localStorage.getItem('jax.sigilOpen') === 'SCATTER' ? 1 : 0; } catch (e) { return 0; } })() };   /* SIGIL OPEN: SLIDE (default) / SCATTER */
 function sigFloorTick() { if (!SIGF.on || typeof selecting === 'undefined' || !selecting || !model) { if (SIGF.K) SIGF.K.mesh.visible = false; return; }
-  if (!SIGF.K) { SIGF.K = sigilKit({ r: .95, facing: 'floor', k: 2.4 }); stage.add(SIGF.K.mesh); }
-  const c = new THREE.Vector3(); model.getWorldPosition(c); let fy = c.y; try { const f = selFloorAt(c.x, c.z, c.y + .35); if (isFinite(f) && f > -50 && f < c.y + .3) fy = f; } catch (e) {}
-  const M = SIGF.K.mesh; M.visible = true; M.position.set(c.x, fy + .012, c.z);
+  if (!SIGF.K) { SIGF.K = sigilKit({ r: .67, facing: 'floor', k: 2.4, steps: SIGF.dh > 0 ? { dh: SIGF.dh } : null }); stage.add(SIGF.K.mesh); }   /* (1975) r .67: the whole design (240 units = 1.38 m) ON the deck (r 1.4) -- nothing floats past its edge */
+  const c = new THREE.Vector3(), now = performance.now(); model.getWorldPosition(c);
+  if (SIGF.base == null || now - SIGF.baseT > 500) { SIGF.baseT = now; let fy = SIGF.base != null ? SIGF.base : c.y; try { const f = selFloorAt(c.x, c.z, c.y + .35, true); if (isFinite(f) && f > -50 && f < c.y + .3) fy = f; } catch (e) {} SIGF.base = fy; }   /* the DECK under the dish (selFloorAt skips the dish; she stands ON it) */
+  const M = SIGF.K.mesh; M.visible = true; M.position.set(c.x, SIGF.base + .01, c.z);
+  { const Q = typeof QDROP !== 'undefined' ? QDROP : null, ss = x => x * x * (3 - 2 * x); let want = 0; if (Q && Q.ph === 'open') want = ss(Math.min(1, Q.t / .8)); else if (Q && (Q.ph === 'fall' || Q.ph === 'cover')) want = 1;   /* the trapdoor: the sigil + its dish open with the iris (and close back after) */
+    SIGF.open = want >= SIGF.open ? want : Math.max(want, SIGF.open - .04); const U = SIGF.K.U, Rh = (Q && Q.R) || .95; U.uAp.value = SIGF.open * Rh; U.uOK.value = SIGF.open; U.uOM.value = SIGF.om; U.uR.value = SIGF.K.R; }
   const id = typeof charId !== 'undefined' ? charId : null; if (id !== SIGF.lastId) { SIGF.lastId = id; SIGF.pick = 1; }   /* a hero picked / the stage turned: a surge */
   SIGF.pick = Math.max(0, SIGF.pick - .012); SIGF.K.set(.4 + .6 * SIGF.pick); }
-(function sigLoop() { requestAnimationFrame(sigLoop); try { sigFloorTick(); } catch (e) {} })();
+(function sigLoop() { requestAnimationFrame(sigLoop); try { sigFloorTick(); } catch (e) { if (!SIGF.err) { SIGF.err = 1; console.warn('[sigil floor]', e); } } })();
 // ---- USE 2: in the PORTAL when nothing is armed (08f placesMirrorScene adds it to the hole scene). SIGIL PORTAL: ON (jax.sigilPortal).
 const SIGP = { lw: (() => { try { return localStorage.getItem('jax.portalSigilLine') === '0.7' ? .7 : 1; } catch (e) { return 1; } })(), /* (1971) PORTAL SIGIL LINE: 1.0 / 0.7 (thinner) */ on: (() => { try { return localStorage.getItem('jax.sigilPortal') !== 'OFF'; } catch (e) { return true; } })(), K: null,
   size: (() => { try { const v = parseFloat(localStorage.getItem('jax.portalSigilSize')); return v === 1 || v === .5 ? v : .6; } catch (e) { return .6; } })(),   /* (1973, Colin: 'a tiny bit bigger, like 1.2 times') 0.6 default */
@@ -76,4 +103,6 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; for (const [lab, k
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SIGP.lw = SIGP.lw === 1 ? .7 : 1; try { localStorage.setItem('jax.portalSigilLine', SIGP.lw === 1 ? '1.0' : '0.7'); } catch (er) {} if (SIGP.K) SIGP.K.lw = SIGP.lw; l(); }); perfRow('TITLE', b); }
   for (const [lab, key, f, on, off] of [['PORTAL SIGIL ANIM', 'jax.portalSigilAnim', 'anim', 'ON (the loader\'s motion)', 'OFF (held)'], ['PORTAL SIGIL HI-RES', 'jax.portalSigilHi', 'hi', 'ON (full res with her layer)', 'OFF (the world\'s res)']]) { const b = document.createElement('button'), l = () => b.textContent = lab + ': ' + (SIGP[f] ? on : off); l();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SIGP[f] = !SIGP[f]; try { localStorage.setItem(key, SIGP[f] ? 'ON' : 'OFF'); } catch (er) {} l(); }); perfRow('TITLE', b); }
+  for (const [lab, key, vals, f] of [['SIGIL STEPS', 'jax.sigilSteps', [[.025, '2.5 cm'], [.05, '5 cm'], [0, 'FLAT']], 'dh'], ['SIGIL OPEN', 'jax.sigilOpen', [[0, 'SLIDE'], [1, 'SCATTER']], 'om']]) { const b = document.createElement('button'), l = () => b.textContent = lab + ': ' + (vals.find(v => v[0] === SIGF[f]) || vals[0])[1]; l();   /* (1975) */
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const i = vals.findIndex(v => v[0] === SIGF[f]), nx = vals[(i + 1) % vals.length]; SIGF[f] = nx[0]; try { localStorage.setItem(key, f === 'om' ? nx[1] : String(nx[0])); } catch (er) {} if (f === 'dh' && SIGF.K) { const m = SIGF.K.mesh; if (m.parent) m.parent.remove(m); SIGF.K.dispose(); SIGF.K = null; } l(); }); perfRow('TITLE', b); }
   if (window.JAX) JAX.sigil = { SIGF, SIGP, SIGK, kit: sigilKit }; }, 0);
