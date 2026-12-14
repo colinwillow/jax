@@ -772,7 +772,7 @@ function updateRobots(dt) {
     if (R.detour) { R.detour.t -= dt; if (R.detour.t <= 0) R.detour = null; }
     let dy = (R.detour ? R.detour.yaw : see ? want : R.yaw) - R.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); R.yaw += clamp(dy, -ROBOT.turn * dt, ROBOT.turn * dt) * (R.act === 'jump' ? .3 : 1);
     let speed = 0;
-    { if (see && !R.sndSeen) robotSfx('alert', rp, { who: 'R', rate: .9 }); if (see) R.sndSeen = true; else if (d > ROBOT.see + 6) R.sndSeen = false; R.chatT = (R.chatT ?? rand(3, 7)) - dt; if (R.chatT <= 0) { R.chatT = rand(4, 9); robotSfx('idle', rp, { who: 'R', rate: .9 }); } } /* (build 801) ROBOT SOUND: spotted / quiet chatter */
+    { if (see && !R.sndSeen) robotSfx('alert', rp, { who: 'R', rate: .9 }); if (see) R.sndSeen = true; else if (d > ROBOT.see + 6) R.sndSeen = false; R.chatT = (R.chatT ?? rand(3, 7)) - dt; if (R.chatT <= 0) { R.chatT = ECHAT.on ? rand(8, 18) : rand(4, 9); if (!ECHAT.on || see) robotSfx('idle', rp, { who: 'R', rate: .9 }); } } /* (build 801) ROBOT SOUND: spotted / quiet chatter */
     const act0 = R.act;
     if (!R.act) {
       if (see && d < ROBOT.punchR && (armL || armR) && R.cdP <= 0 && Math.abs(dy) < .7) { R.act = R.nextSwipe ? 'swipe' : 'punch'; R.nextSwipe = !R.nextSwipe; R.cdP = ROBOT.cdPunch * .5; robotPlay(R, R.act); }
@@ -1390,7 +1390,7 @@ function mechBlowApart(G, push) { // every piece flies off on its own
 }
 function mechThink(G, dt, d, dx, dz) { // the ranged PLASMA BOLT: wind-up (arm up, plasma gathering in the fist), then a straight bolt
   const SH = MECH2.shot;
-  { const ch = G.state === 'chase'; if (ch && !G.sndSeen) robotSfx('alert', G.pos, { who: 'M' }); G.sndSeen = ch; G.chatT = (G.chatT ?? rand(2, 8)) - dt; if (G.chatT <= 0) { G.chatT = rand(5, 11); robotSfx('idle', G.pos, { who: 'M' }); } } /* (build 801) ROBOT SOUND: spotted / quiet chatter */
+  { const ch = G.state === 'chase'; if (ch && !G.sndSeen) robotSfx('alert', G.pos, { who: 'M' }); G.sndSeen = ch; G.chatT = (G.chatT ?? rand(2, 8)) - dt; if (G.chatT <= 0) { G.chatT = ECHAT.on ? rand(10, 18) : rand(5, 11); if (!ECHAT.on || ch) robotSfx('idle', G.pos, { who: 'M' }); } } /* (build 801) ROBOT SOUND: spotted / quiet chatter */
   if (G.wind > 0) { G.wind -= dt; const f = G.rig.armR.localToWorld(new THREE.Vector3(-.05, -.4, .25));
     if (Math.random() < .7) spark(f.clone().add(new THREE.Vector3(rand(-.4, .4), rand(-.4, .4), rand(-.4, .4))), f.clone().sub(new THREE.Vector3()).multiplyScalar(0).add(new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1))), .3, rand(.2, .35), Math.floor(rand(0, 4)), facE([1.6, .6, 2]), { drag: 4 });
     if (G.wind <= 0 && G._los === false) { G.scd = rand(...SH.cd) * .5; return; } /* (build 659) lost sight during the wind-up: no shot */

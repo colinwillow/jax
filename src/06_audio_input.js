@@ -403,11 +403,22 @@ const SLAST = {};
 const RATTLE = { on: (() => { try { return localStorage.getItem('jax.rattle') !== '0'; } catch (e) { return true; } })(), gap: .18, far: 35, t: -9 };
 function sfxDebris(p) { if (!RATTLE.on) { sfxThud(); return; } if (!AC) return; const now = AC.currentTime; if (now - RATTLE.t < RATTLE.gap) return;
   let k = 1; if (p) { const P = player.pos, d = Math.hypot(p.x - P.x, p.y - P.y, p.z - P.z); if (!(d < RATTLE.far)) return; k = 1 - d / RATTLE.far; k *= k; }
-  RATTLE.t = now; sfxSet('deb_tok', .35 * (.25 + .75 * k), .9, 1.1); }
-function sfxSet(set, vol, r0 = .94, r1 = 1.06) { if (IMPMUTE || sndLoaderQuiet()) return null; /* (1692) nothing under the play loader: its cover hides the cause (thunder, robots, the warm-up) */ if (set === 'powerup') { try { sfxVoicePickup(); } catch (e) {} try { if (typeof hbEvent === 'function') hbEvent('pickup'); } catch (e) {} } /* (870) the hero's pickup line (BRUTE / ROBOT) */ if (set === 'powerup' && RATTLE.on && SNDS.pu_chime) set = 'pu_chime'; if (set === 'pu_chime' && REAL.pickup) set = 'pu_bell'; /* (1808) the real bells */ /* (build 834) the rattle fix */ /* (pistol types, 05g) */
+  RATTLE.t = now; if (SFXW.fall && p && p.distanceTo) sfxSet('deb_tok', .35, .9, 1.1, p); else sfxSet('deb_tok', .35 * (.25 + .75 * k), .9, 1.1); }   /* (2032) local hearing */
+/* (2032, Colin: "so much noise going off all the time" -- you should mostly hear what is NEAR you) LOCAL HEARING for WORLD sounds: sfxSet(set, vol, r0, r1, at,
+   big) -- at = the world point it comes from (omitted = a UI / her-own sound: untouched). SFX FALLOFF: full within SFXW.near m, fading (squared) to silence
+   at SFXW.far m (big = explosions / boss hits: SFXW.farBig m). SFX VOICE CAP: at most SFXW.same copies of one set and SFXW.total world sounds at once; a new
+   one quieter than all of them is dropped, else the quietest playing one is cut (a 30 ms fade). Perf AUDIO: SFX FALLOFF ON / OFF, SFX VOICE CAP ON / OFF. */
+const SFXW = { fall: (() => { try { return localStorage.getItem('jax.sfxfall') !== 'OFF'; } catch (e) { return true; } })(), cap: (() => { try { return localStorage.getItem('jax.sfxcap') !== 'OFF'; } catch (e) { return true; } })(),
+  near: 8, far: 30, farBig: 60, same: 3, total: 12, live: [], fellN: 0, capN: 0, played: 0 };
+function sfxFall(at, big) { if (!SFXW.fall || !at || typeof player === 'undefined' || !player) return 1; const d = at.distanceTo(player.pos), far = big ? SFXW.farBig : SFXW.far; if (d <= SFXW.near) return 1; if (d >= far) return 0; const k = (far - d) / (far - SFXW.near); return k * k; }
+function sfxCapRoom(set, vol) { if (!SFXW.cap) return true; const now = AC.currentTime, L = SFXW.live = SFXW.live.filter(v => v.end > now); const same = L.filter(v => v.set === set);
+  const cut = pool => { let q = pool[0]; for (const v of pool) if (v.vol < q.vol) q = v; if (q.vol >= vol) return false; try { q.g.gain.setTargetAtTime(0, now, .01); q.src.stop(now + .05); } catch (e) {} q.end = 0; SFXW.live = SFXW.live.filter(v => v !== q); return true; };
+  if (same.length >= SFXW.same && !cut(same)) return false; if (SFXW.live.length >= SFXW.total && !cut(SFXW.live)) return false; return true; }
+function sfxSet(set, vol, r0 = .94, r1 = 1.06, at = null, big = false) { if (IMPMUTE || sndLoaderQuiet()) return null; if (at) { const k = sfxFall(at, big); if (k <= .01) { SFXW.fellN++; return false; } vol *= k; } /* (1692) nothing under the play loader: its cover hides the cause (thunder, robots, the warm-up) */ if (set === 'powerup') { try { sfxVoicePickup(); } catch (e) {} try { if (typeof hbEvent === 'function') hbEvent('pickup'); } catch (e) {} } /* (870) the hero's pickup line (BRUTE / ROBOT) */ if (set === 'powerup' && RATTLE.on && SNDS.pu_chime) set = 'pu_chime'; if (set === 'pu_chime' && REAL.pickup) set = 'pu_bell'; /* (1808) the real bells */ /* (build 834) the rattle fix */ /* (pistol types, 05g) */
   if (!AC) return false; if (LATEQ.on && AC.state !== 'running' && !lateqGrace()) { LATEQ.n++; LATEQ.last = set; return false; } /* (2015) a locked context never banks a one-shot to blast on the unlock */ const L = SNDS[set]; if (!L || !L.length) return false; /* an unknown set name plays nothing, never throws */ let i = Math.floor(Math.random() * L.length); if (i === SLAST[set]) i = (i + 1) % L.length; SLAST[set] = i;
   let buf = sndGet(L[i]); for (let k = 1; !buf && k < L.length; k++) buf = sndGet(L[(i + k) % L.length]); if (!buf) { SFXH.miss++; SFXH.lastMiss = set; return false; } SFXH.hit++;
-  const gn = AC.createGain(); gn.gain.value = vol; gn.connect(OUT()); const src = AC.createBufferSource(); src.buffer = buf; src.playbackRate.value = rand(r0, r1); src.connect(gn); src.start(); return true;
+  if (at && !sfxCapRoom(set, vol)) { SFXW.capN++; return false; }
+  const gn = AC.createGain(); gn.gain.value = vol; gn.connect(OUT()); const src = AC.createBufferSource(); src.buffer = buf; src.playbackRate.value = rand(r0, r1); src.connect(gn); if (at) { SFXW.played++; SFXW.live.push({ set, vol, src, g: gn, end: AC.currentTime + buf.duration / src.playbackRate.value }); } src.start(); return true;
 }
 // (build 834) sfxSure: like sfxSet, but if nothing of the set is decoded yet (the very first tap: the AudioContext was just made), it waits for the
 // decode and plays then (up to 1.5 s) -- the START tap used to be silent because its sound was not decoded on the tap that unlocked audio
@@ -612,6 +623,8 @@ function heroBark(ev = {}, vol = .9) { if (CHAT.mode === 'off' || !AC) return; c
 // CUTE BLOOP / MIXED / OLD. Built by tools/sfx_robot.py from CC0 libraries (audio/CREDITS.txt). LAZY: a set's files load the first time it is used
 // (audio/robot/rb_<set>_<ev>_<n>.mp3). pos: a world position (quieter with distance, silent past ROBOTSND.far); o.vol scales. Per-event throttles
 // keep spam down; every play is pitched +-4% and never repeats the last file.
+/* (2032) ENEMY CHATTER: the robots' / golems' idle chatter only while they are ALERT (see / chase her) and within ECHAT.near m, half as often (04: 8-18 s), x ECHAT.k. Perf AUDIO: ENEMY CHATTER QUIET / OLD. */
+const ECHAT = { on: (() => { try { return localStorage.getItem('jax.echat') !== 'OLD'; } catch (e) { return true; } })(), near: 18, k: .6 };
 const ROBOTSND = { far: 40, vol: .7, ev: ['idle', 'alert', 'windup', 'hurt', 'death', 'step'],
   sets: ['chirpy', 'glitch', 'deep', 'droid', 'bloop', 'mixed', 'old'], name: { chirpy: 'CHIRPY', glitch: 'GLITCH', deep: 'DEEP SERVO', droid: 'DROID', bloop: 'CUTE BLOOP', mixed: 'MIXED', old: 'OLD' },
   n: { idle: 5, alert: 3, windup: 3, hurt: 3, death: 2, step: 4 }, nx: { droid: { idle: 6, hurt: 4 } },
@@ -625,10 +638,10 @@ setTimeout(() => rbLoad(ROBOTSND.set), 4000); /* the chosen set loads a few seco
 function robotSfx(ev, pos = null, o = {}) { if (!AC || sndLoaderQuiet()) return false; let s = o.set || ROBOTSND.set; if (s === 'old') return false; rbLoad(s);
   if (s === 'mixed') { const L = ROBOTSND.mix[ev] || ['chirpy']; s = L[Math.floor(Math.random() * L.length)]; }
   const now = AC.currentTime, key = (o.who || '') + ev; if (!o.force && now - (ROBOTSND.t[key] || -9) < ROBOTSND.gap[ev]) return false;
-  let k = 1; if (pos) { const P = player.pos, d = Math.hypot(pos.x - P.x, pos.y - P.y, pos.z - P.z); if (!(d < ROBOTSND.far)) return false; k = 1 - d / ROBOTSND.far; k *= k; }
+  let k = 1; if (pos) { const P = player.pos, d = Math.hypot(pos.x - P.x, pos.y - P.y, pos.z - P.z); if (!(d < ROBOTSND.far)) return false; if (ev === 'idle' && ECHAT.on && !o.force && d > ECHAT.near) return false; k = 1 - d / ROBOTSND.far; k *= k; }
   const cnt = (ROBOTSND.nx[s] && ROBOTSND.nx[s][ev]) || ROBOTSND.n[ev]; let i = 1 + Math.floor(Math.random() * cnt); const lk = s + ev; if (i === ROBOTSND.last[lk] && cnt > 1) i = i % cnt + 1;
   const buf = sndGet(`robot/rb_${s}_${ev}_${i}`); if (!buf) return false; ROBOTSND.last[lk] = i; ROBOTSND.t[key] = now;
-  const g = AC.createGain(); g.gain.value = ROBOTSND.vol * ROBOTSND.lvl[ev] * (o.vol || 1) * (.15 + .85 * k); g.connect(OUT());
+  const g = AC.createGain(); g.gain.value = ROBOTSND.vol * ROBOTSND.lvl[ev] * (o.vol || 1) * (.15 + .85 * k) * (ev === 'idle' && ECHAT.on ? ECHAT.k : 1); g.connect(OUT());
   const src = AC.createBufferSource(); src.buffer = buf; src.playbackRate.value = rand(.96, 1.04) * (o.rate || 1); src.connect(g); src.start(); return true; }
 // ROBOTHEAD's voice slots -> the set's events (OLD = the synth chirps below)
 const RB_SLOT = { kiai: 'alert', big: 'windup', light: 'idle', hurtl: 'hurt', hurth: 'hurt', down: 'death', jump: 'idle', djump: 'alert', land: 'step', pickup: 'idle', taunt: 'alert' }; /* (870) + the optional slots */
@@ -815,8 +828,8 @@ function sfxMG(kind, ev = 'start', o = {}) { if (!AC) return null; const k = mgK
   else mgLoopSrc(V, t);
   mgDog(V); return V; }
 // (build 329) the EXPLOSION, the THROW and the WHOOSH are recorded now (xboom / throw / whoosh sets); before the files decode they are silent, no synth
-function sfxBoom(power, dist) { if (!AC) return; const vol = clamp(1.2 - dist / 40, .15, 1) * .95 * Math.min(1.3, power), lo = power > 1.2 ? .78 : power < .6 ? 1.05 : .88;
-  sfxSet('xboom', vol, lo, lo + .14); }
+function sfxBoom(power, dist, at = null) { if (!AC) return; const fall = SFXW.fall && at, vol = (fall ? 1 : clamp(1.2 - dist / 40, .15, 1)) * .95 * Math.min(1.3, power), lo = power > 1.2 ? .78 : power < .6 ? 1.05 : .88;
+  sfxSet('xboom', vol, lo, lo + .14, fall ? at : null, true); }   /* (2032) at: a world blast -> local hearing, the BIG reach (60 m), no 15 % floor everywhere */
 function sfxThrow() { if (gsyn('gs_throw', .5, .92, 1.08)) return; sfxSet('throw', .5, .9, 1.1); }
 function sfxWhoosh() { sfxSet('whoosh', .45, .9, 1.1); }
 // (build 174, his: "standard AI-made noises -- replace them"): every little helper plays a RECORDED CC0 set (audio/); (build 329) the synth

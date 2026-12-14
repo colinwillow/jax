@@ -576,12 +576,14 @@ function sfxStep(x, y, z, v, land = false, rate = 1) { const s = stepSurf(x, y, 
 const ESTEP = { on: (() => { try { return localStorage.getItem('jax.estep') !== '0'; } catch (e) { return true; } })(),
   vol: (() => { try { const v = parseFloat(localStorage.getItem('jax.estepvol')); return isFinite(v) ? v : 1; } catch (e) { return 1; } })(), far: 30, cap: 4, gap: .045, live: [], t: -9,
   kind: { golem: { stride: 1.0, size: 1.0 }, mech: { stride: 1.15, size: 1.35 }, spider: { stride: .55, size: .6 }, robot: { size: 2.6 } } };
+const _esAt = new THREE.Vector3();
 function enemyStep(x, y, z, size = 1) { if (typeof AC === 'undefined' || !AC || !ESTEP.on) return false; const P = player, d = Math.hypot(x - P.pos.x, y - P.pos.y, z - P.pos.z);
   if (!(d < ESTEP.far)) return false; const now = AC.currentTime; if (now - ESTEP.t < ESTEP.gap) return false; for (let i = ESTEP.live.length - 1; i >= 0; i--) if (ESTEP.live[i] < now) ESTEP.live.splice(i, 1);
   if (ESTEP.live.length >= ESTEP.cap) return false; let k = 1 - d / ESTEP.far; k *= k;
   const why = SURFSND.why; let s = surfAt(x, y, z); if (SURFSND.why === 'ground' && puddleAt(x, z) > PUDDLE.at) s = 'water'; SURFSND.why = why;   /* (her readout untouched) */
   const r = clamp(1.05 - .18 * size, .55, 1.05), v = ESTEP.vol * k * (.3 + .28 * size) * (SURFSND.on ? SURFSND.gain[s] : 1), set = SURFSND.on ? SURFSND.set[s] : 'step_' + (s === 'metal' || s === 'wood' || s === 'grass' ? s : 'stone');
-  sfxSet(set, v, r * .95, r * 1.05); if (size >= 1.3) sfxSet('land', Math.min(.5, .1 * size) * k * ESTEP.vol, .55 / Math.sqrt(size), .65 / Math.sqrt(size)); /* the weight under a big one */
+  const W = SFXW.fall, at = W ? _esAt.set(x, y, z) : null, kk = W ? 1 / Math.max(k, 1e-3) : 1;   /* (2032) SFX FALLOFF: local hearing (06 sfxFall) instead of the step's own 35 m fade */
+  sfxSet(set, v * kk, r * .95, r * 1.05, at); if (size >= 1.3) sfxSet('land', Math.min(.5, .1 * size) * k * kk * ESTEP.vol, .55 / Math.sqrt(size), .65 / Math.sqrt(size), at); /* the weight under a big one */
   ESTEP.t = now; ESTEP.live.push(now + .3 + .1 * size); return true; }
 function enemyStride(G, kind) { const K = ESTEP.kind[kind]; if (!K || !G.pos) return; const p = G.pos, o = G._sp || (G._sp = { x: p.x, z: p.z }), d = Math.hypot(p.x - o.x, p.z - o.z); o.x = p.x; o.z = p.z;
   if (d > 2 || (kind !== 'spider' && G.grounded === false)) return; G._sd = (G._sd || 0) + d; if (G._sd >= K.stride) { G._sd -= K.stride; enemyStep(p.x, p.y, p.z, K.size); } }
