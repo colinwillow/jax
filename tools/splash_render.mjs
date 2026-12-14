@@ -22,6 +22,9 @@ await p.evaluate(() => JAX.spl3.render(-1 / 30));   /* warm: compile + settle th
 for (let i = 0; i < N; i++) { const url = await p.evaluate(t => JAX.spl3.render(t, .93), i / FPS); fs.writeFileSync(path.join(tmp, `f${String(i).padStart(4, '0')}.jpg`), Buffer.from(url.split(',')[1], 'base64')); if (i % 15 === 0) console.log(`frame ${i}/${N} (${((Date.now() - t0) / 1000).toFixed(0)} s)`); }
 await b.close();
 fs.mkdirSync(path.dirname(path.resolve(root, outBase)), { recursive: true });
-execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', path.join(tmp, 'f%04d.jpg'), '-c:v', 'libx264', '-preset', 'slow', '-crf', CRF, '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-movflags', '+faststart', path.resolve(root, outBase + '.mp4')]);
-execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', path.join(tmp, `f${String(Math.round(N * .64)).padStart(4, '0')}.jpg`), '-q:v', '80', path.resolve(root, outBase + '.webp')]);   /* the poster: the hologram complete */
+/* (2036, b2035 died on Colin's phone with the 1080p clip decoding during the boot) the SHIPPED clip is 2/3 scale (720x1280 / 1280x720), Main profile 3.1,
+   peak-capped at 2.5 Mbps: about half the decode work. The frames are still rendered at full size (cleaner edges after the downscale). OUT_SCALE=1 for full size. */
+const OS = +(process.env.OUT_SCALE || 2 / 3), OW = Math.round(W * OS / 2) * 2, OH = Math.round(H * OS / 2) * 2;
+execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', path.join(tmp, 'f%04d.jpg'), '-vf', `scale=${OW}:${OH}:flags=lanczos`, '-c:v', 'libx264', '-preset', 'slow', '-crf', process.env.CRF || '27', '-maxrate', '2500k', '-bufsize', '2500k', '-pix_fmt', 'yuv420p', '-profile:v', 'main', '-level', '3.1', '-movflags', '+faststart', path.resolve(root, outBase + '.mp4')]);
+execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', path.join(tmp, `f${String(Math.round(N * .64)).padStart(4, '0')}.jpg`), '-vf', `scale=${OW}:${OH}`, '-q:v', '75', path.resolve(root, outBase + '.webp')]);   /* the poster: the hologram complete */
 console.log('wrote', outBase + '.mp4', (fs.statSync(path.resolve(root, outBase + '.mp4')).size / 1024).toFixed(0), 'KB;', 'frames kept in', tmp);
