@@ -1123,9 +1123,9 @@ function conInRestore() { try { conSwGearShow(); } catch (e) {} const I = CONIN;
 // customising (a later slice: forearm, hat ...). JAX.construct.swap.
 const CONSW = { on: (() => { try { return localStorage.getItem('jax.platSwap') !== 'OFF'; } catch (e) { return true; } })(), ph: null, k: 0, glide: .9, hold: 0, holdT: .6, armT: 0, keyLock: false, near: false, was: false,
   base: new THREE.Vector3(), fl: 0, flT: 0, scan: -1, scanT: .6, tok: 0, busy: false, want: null, wantI: null, beam: null, U: { uT: { value: 0 }, uA: { value: 0 }, uH: { value: 3.2 } }, ui: null, gp: [], log: [],
-  hook: { onSwap: [] }, parts: { slots: [], open: null }, armed: false, onT: 0, armT3: 3, hud: [], look: .45, walkT: .4, dance: true, hid: [], liftY: 0, lift: null, rv: null,
+  hook: { onSwap: [] }, parts: { slots: [], open: null }, armed: false, onT: 0, armT3: 3, hud: [], look: .45, zoneR: 1.0, turnT: .5, riseOK: false, holdRise: false, walkT: .45, dance: true, hid: [], liftY: 0, lift: null, rv: null,
   fx: (() => { try { return localStorage.getItem('jax.swapFx') === 'LIFT' ? 'LIFT' : 'TITLE'; } catch (e) { return 'TITLE'; } })() };   /* look: the swap framing's look height (the title's 1.32 pitched down: her feet + the rim card in frame) */
-function conSwWant() { const S = CONSW; if (!S.on || !S.near || S.ph) return null; return { k: 'swap', u: Math.min(1, S.hold / S.holdT), t: 'SWAP' }; }
+function conSwWant() { return null; /* (on 2016) no prompt: the platform is a pressure plate */ const S = CONSW; if (!S.on || !S.near || S.ph) return null; return { k: 'swap', u: Math.min(1, S.hold / S.holdT), t: 'SWAP' }; }
 setTimeout(() => { try { if (typeof readPad === 'function') { const rp = readPad, own = new Set([0, 1, 2, 3, 4, 5, 6, 7, 10, 11, 12, 13, 14, 15]);   /* (on 2008) the pad's buttons + right stick are the swap screen's while it is up; the left stick still walks her off */
       readPad = function () { const g = rp(); if (!g || !CONSW.ph || CONSW.ph === 'out') return g; return Object.assign({}, g, { rx: 0, ry: 0, lt: 0, rt: 0, hit: i => own.has(i) ? false : g.hit(i), held: i => own.has(i) ? false : g.held(i) }); }; } } catch (e) {}
   try { if (typeof ridePromptWant === 'function') { const prev = ridePromptWant; ridePromptWant = function () { return conSwWant() || prev(); }; } } catch (e) {}   /* the shared prompt: SWAP first on the deck */
@@ -1189,10 +1189,10 @@ function conSwSkinBar() { const el = document.getElementById('skbar'); if (!el |
   const ci = CONSW.wantI != null ? CONSW.wantI : hvarIdx(L), lk = L.filter(e => !skinOwned(e.e)).length, t = el.querySelector('.skt'), p = el.querySelector('.skp');
   if (t) t.innerHTML = '<small>SKIN ' + (ci + 1) + '/' + L.length + (lk ? ' \u{1F512}' + lk : '') + '</small>' + L[ci].name + (CONSW.busy ? '…' : '');
   if (p) p.innerHTML = L.map((e, i) => '<i class="' + (i === ci ? 'c' : !skinOwned(e.e) ? 'l' : '') + '"></i>').join(''); }
-function conSwEnter() { const S = CONSW, P = player; if (S.ph) return; S.ph = 'in'; S.hold = 0; S.base.set(CON.sc.x, CONTS.liftY + (CONRISE.dy || 0), CON.sc.z); S.walk = { x0: P.pos.x, z0: P.pos.z, t: 0 }; conSwBeam(); conSwRvWarm();   /* (Colin on 2009: centre her) the framing is the platform's CENTRE; she walks onto its mark (CONSW.walkT s) */
+function conSwEnter() { const S = CONSW, P = player; if (S.ph) return; S.ph = 'in'; S.hold = 0; S.base.set(CON.sc.x, CONTS.liftY + (CONRISE.dy || 0), CON.sc.z); S.walk = { x0: P.pos.x, z0: P.pos.z, t: 0 }; { let da = Math.PI - P.yaw; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2; S.turn = { y0: P.yaw, da, t: 0 }; } S.riseOK = false; S.moveLock = true; conSwBeam(); conSwRvWarm();   /* (Colin on 2009: centre her) the framing is the platform's CENTRE; she walks onto its mark (CONSW.walkT s) */
   const lead = (typeof HVAR !== 'undefined' && HVAR.lead[charId]) || charId, i = CHARS.findIndex(c => c.id === lead); if (i >= 0) selIdx = i;
-  try { selName.textContent = (CHARS[selIdx] || {}).name || selName.textContent; } catch (e) {} conSwUi(true); try { sfxSet('ui', .5, 1.1, 1.2); SFX.mech.liftDown(S.glide, .45); } catch (e) {} S.log.push({ ev: 'in', t: +clock.toFixed(2), hero: charId }); }
-function conSwExit(why) { const S = CONSW; if (!S.ph || S.ph === 'out') return; S.ph = 'out'; S.armed = false; S.onT = 0; S.tok++; S.walk = null; if (S.lift) { if (S.lift.ph === 'down') { S.lift = null; } else S.lift.t = Math.max(S.lift.t, .6); } if (S.rv) S.rv.t = Math.max(S.rv.t, S.rv.flash + S.rv.scan); S.busy = false; S.want = null; S.wantI = null; S.flT = 0; conSwUi(false); S.armT = performance.now(); try { sfxSet('ui', .3, .9, 1); SFX.mech.liftUp(S.glide, .45); } catch (e) {} S.log.push({ ev: 'out', why, t: +clock.toFixed(2), hero: charId }); }
+  try { selName.textContent = (CHARS[selIdx] || {}).name || selName.textContent; } catch (e) {} try { SFX.mech.lever(.45); } catch (e) {}   /* the plate clicks; the UI waits for the rise */ S.log.push({ ev: 'in', t: +clock.toFixed(2), hero: charId }); }
+function conSwExit(why) { const S = CONSW; if (!S.ph || S.ph === 'out') return; S.ph = 'out'; S.armed = false; S.seen = false; S.onT = 0; S.tok++; S.walk = null; S.turn = null; S.riseOK = false; if (S.lift) { if (S.lift.ph === 'down') { S.lift = null; } else S.lift.t = Math.max(S.lift.t, .6); } if (S.rv) S.rv.t = Math.max(S.rv.t, S.rv.flash + S.rv.scan); S.busy = false; S.want = null; S.wantI = null; S.flT = 0; conSwUi(false); S.armT = performance.now(); try { sfxSet('ui', .3, .9, 1); SFX.mech.liftUp(S.glide, .45); } catch (e) {} S.log.push({ ev: 'out', why, t: +clock.toFixed(2), hero: charId }); }
 function conSwStep(d) { const S = CONSW; if (!S.ph || S.ph === 'out' || !CHARS.length) return; const N = CHARS.length; selIdx = (selIdx + d + N) % N; const def = hvarCur(CHARS[selIdx]); S.wantI = null;
   selName.textContent = CHARS[selIdx].name + (RECS[def.id] ? '' : '…'); conSwSkinBar(); try { sfxSet('ui', .3, 1.2, 1.3); } catch (e) {} conSwLoad(def, null); }
 function conSwSkin(d) { const S = CONSW; if (!S.ph || S.ph === 'out') return; const lead = CHARS[selIdx] && CHARS[selIdx].id, L = lead ? hvarList(lead) : []; if (L.length < 2) return;
@@ -1233,11 +1233,11 @@ const _cswRv = new THREE.Vector3(), _cswA = new THREE.Vector3(), _cswB = new THR
 /* SWAP FX: LIFT (Colin's idea, a prototype): the deck's centre opens (the hex laser grid retracts, CONDG uOpen), the old hero SINKS through the hole as if on a
    lift (.45 s), the swap happens below the deck, the new hero RISES up on it (.6 s, a small settle), the grid closes. Her height offset is applied at RENDER
    (10_update sets model.position every frame) and undone after it */
-function conSwLiftGo(id) { const S = CONSW; S.lift = { ph: 'down', t: 0, id, y: 0 }; try { sfxSet('whoosh', .12, .5, .6); } catch (e) {} }
+function conSwLiftGo(id) { const S = CONSW; S.lift = { ph: 'down', t: 0, id, y: 0 }; try { SFX.mech.liftDown(.45, .5); } catch (e) {} }
 function conSwLiftTick(dt) { const S = CONSW, L = S.lift, G = CONDG.U && CONDG.U.uOpen; if (!L) { S.liftY = 0; if (G && G.value > 0) G.value = Math.max(0, G.value - dt * 3); return; } const D = 2.4;
   if (G) G.value = Math.min(1, G.value + dt * 5);
-  if (L.ph === 'down') { L.t = Math.min(1, L.t + dt / .45); S.liftY = -D * L.t * L.t; if (L.t >= 1) { L.t = 0; conSwPut(L.id); L.ph = 'up'; S.liftY = -D; try { sfxSet('imp_metal', .1, .7, .8); } catch (e) {} } }
-  else if (L.ph === 'up') { L.t = Math.min(1, L.t + dt / .6); const k = L.t - 1, e = 1 + 2.2 * k * k * k + 1.2 * k * k; S.liftY = -D * (1 - e); if (L.t >= 1) { S.liftY = 0; S.lift = null; try { sfxSet('imp_metal', .12, .9, 1); } catch (e) {} } } }
+  if (L.ph === 'down') { L.t = Math.min(1, L.t + dt / .45); S.liftY = -D * L.t * L.t; if (L.t >= 1) { L.t = 0; conSwPut(L.id); L.ph = 'up'; S.liftY = -D; try { SFX.mech.liftUp(.6, .5); } catch (e) {} } }
+  else if (L.ph === 'up') { L.t = Math.min(1, L.t + dt / .6); const k = L.t - 1, e = 1 + 2.2 * k * k * k + 1.2 * k * k; S.liftY = -D * (1 - e); if (L.t >= 1) { S.liftY = 0; S.lift = null; } } }
 /* her GEAR off while the swap screen is up (the title shows heroes bare): the jetpack (mounted in her Spine2, never clipped by the reveal: it hung in the air while
    she scanned in), the held / holstered weapon + the blade (everything mounted on her weapon-root bones + her holster); hidden at RENDER and put back after, so their own show / hide logic is untouched */
 function conSwGearList() { const S = CONSW, now = performance.now(); if (S.gearL && S.gearFor === model && now - S.gearT < 500) return S.gearL; const L = [], rec = RECS[charId]; S.gearFor = model; S.gearT = now;
@@ -1250,16 +1250,22 @@ function conSwGearShow() { const S = CONSW; if (!S.hidOn) return; S.hidOn = fals
 function conSwTick(dt) { const S = CONSW, P = player; if (!P || !CONTS.root) return; const c = CON.sc, R = pads.R, keyH = !!(keys.KeyG || (typeof LOAD !== 'undefined' && LOAD.padHold)); if (S.keyLock && !keyH) S.keyLock = false;
   if (!S.on || CON.st !== 'hall' || selecting) { if (S.ph) { S.ph = null; S.k = 0; conSwUi(false); } S.near = false; S.hold = 0; if (S.beam) S.beam.visible = false; return; }
   const dy = CONRISE.dy || 0, onDeck = Math.hypot(P.pos.x - c.x, P.pos.z - c.z) < conPlatW(1.72) && Math.abs(P.pos.y - (CONTS.liftY + dy)) < .4;
-  if (!onDeck) { if (S.seen && !CONIN.ph) S.armed = true; S.onT = 0; } else { S.seen = true; if (!S.ph && !CONIN.ph) { S.onT += dt; if (S.onT >= S.armT3) S.armed = true; } }   /* (left = after being on it: her spawn before the jack-in places her never counts)   /* (on 2008) never on arrival: only once she has left the deck, or stood on it S.armT3 s */
-  S.near = S.armed && onDeck && !S.ph && !CONIN.ph && !CONAR.ph && !CONSD.ph && P.grounded && !(typeof LOAD !== 'undefined' && LOAD.near);
-  if (S.near && !S.was) S.armT = performance.now(); S.was = S.near;   /* a thumb already down never counts */
-  if (S.near) { const held = (R.id !== null && !R.pend && R.trav < .35 && R.t0 > S.armT) || (keyH && !S.keyLock); if (held) { S.hold += dt; if (S.hold >= S.holdT) { S.keyLock = keyH; conSwEnter(); } } else S.hold = Math.max(0, S.hold - dt * 4); }
-  else if (!S.ph) S.hold = 0;
-  if (S.ph === 'in' || S.ph === 'sel') { if (S.ph === 'in') { S.k = Math.min(1, S.k + dt / S.glide); if (S.k >= 1) S.ph = 'sel'; }
-    let face = Math.PI; if (S.walk) { const W = S.walk; W.t = Math.min(1, W.t + dt / S.walkT); const e = W.t * W.t * (3 - 2 * W.t), dx = S.base.x - W.x0, dz = S.base.z - W.z0; P.pos.x = W.x0 + dx * e; P.pos.z = W.z0 + dz * e;
-      if (W.t < .8 && Math.hypot(dx, dz) > .15) face = Math.atan2(dx, dz); if (W.t >= 1) S.walk = null; } else { P.pos.x = S.base.x; P.pos.z = S.base.z; }
-    P.vel.x = P.vel.z = 0; let da = face - P.yaw; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2; P.yaw += da * Math.min(1, dt * 7); camYaw = P.yaw;   /* she turns to face the front */
-    if (input.move.lengthSq() > .25) conSwExit('walk');   /* walking off */
+  /* (Colin on 2016: "no hold prompt -- the platform is a PRESSURE PLATE") ARMED only once she has walked OFF the platform (never on arrival: the jack-in puts her on it);
+     back ON, reaching the centre zone (CONSW.zoneR m) starts the swap by itself. Exiting disarms it until she leaves again */
+  if (!onDeck) { if (S.seen && !CONIN.ph && !S.ph) S.armed = true; } else S.seen = true;
+  S.near = false; const cd = Math.hypot(P.pos.x - c.x, P.pos.z - c.z);
+  if (!S.ph && S.armed && onDeck && cd < S.zoneR && !CONIN.ph && !CONAR.ph && !CONSD.ph && P.grounded && !(typeof LOAD !== 'undefined' && LOAD.near)) conSwEnter();
+  S.holdRise = !!(S.armed && !S.riseOK);   /* the deck stays down while she walks on: it rises once she stands at the centre facing front */
+  if (S.ph === 'in' || S.ph === 'sel') { S.k = Math.min(1, S.k + dt / S.glide);
+    /* the WALK to the centre mark (eased, her velocity set from it so the locomotion plays) + the TURN to face front (eased, shortest arc, CONSW.turnT s, from the yaw she had) */
+    if (S.walk) { const W = S.walk; W.t = Math.min(1, W.t + dt / S.walkT); const t = W.t, e = t * t * (3 - 2 * t), de = 6 * t * (1 - t) / S.walkT, dx = S.base.x - W.x0, dz = S.base.z - W.z0;
+      P.pos.x = W.x0 + dx * e; P.pos.z = W.z0 + dz * e; P.vel.x = dx * de; P.vel.z = dz * de; if (W.t >= 1) { S.walk = null; P.vel.x = P.vel.z = 0; } }
+    else { P.pos.x = S.base.x; P.pos.z = S.base.z; P.vel.x = P.vel.z = 0; }
+    if (S.turn) { const T = S.turn; T.t = Math.min(1, T.t + dt / S.turnT); const e = T.t * T.t * (3 - 2 * T.t); P.yaw = T.y0 + T.da * e; if (T.t >= 1) { P.yaw = Math.PI; S.turn = null; } } else P.yaw = Math.PI; camYaw = P.yaw;
+    if (S.ph === 'in') { if (!S.walk && !S.turn && !S.riseOK) { S.riseOK = true; S.riseT = 0; }   /* at the mark, facing front: the deck rises (its own motor sound) */
+      if (S.riseOK) { S.riseT += dt; const up = (CONRISE.dy || 0) >= .97 * ((CONRISE.P[0] && CONRISE.P[0].H) || .4) || !CONRISE.on || S.riseT > 2.5; if (up && S.k >= 1) { S.ph = 'sel'; conSwUi(true); } } }   /* risen: the swap UI */
+    if (S.moveLock && input.move.lengthSq() < .04) S.moveLock = false;   /* the stick that walked her on has to be let go first */
+    if (!S.moveLock && input.move.lengthSq() > .25) conSwExit('walk');   /* walking off */
     try { const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(g => g && g.connected) : null; if (gp) { const b = i => !!(gp.buttons[i] && gp.buttons[i].pressed), e = i => b(i) && !S.gp[i];
         if (e(4) || e(14)) conSwStep(-1); if (e(5) || e(15)) conSwStep(1); if (e(12)) conSwSkin(-1); if (e(13)) conSwSkin(1); if (e(1)) conSwExit('pad B'); for (let i = 0; i < 16; i++) S.gp[i] = b(i); } } catch (e) {} }
   else if (S.ph === 'out') { S.k = Math.max(0, S.k - dt / S.glide); if (S.k <= 0) S.ph = null; }
@@ -1418,7 +1424,7 @@ function conStageRiseBuild(R) { const G = CONRISE.geos; CONRISE.geos = []; if (!
   const M = CONRISE.mesh = new THREE.Mesh(geo, m); M.name = 'chb.rise'; geo.computeBoundingSphere(); geo.boundingSphere.radius += .6; M.frustumCulled = true; R.add(M); CONRISE.n = P.length; }
 function conStageRiseTick(dt) { const Rz = CONRISE, P = Rz.P; if (!Rz.mesh || !P.length) return; const T = CONTS, pl = player;
   if (T.k > 0) { if (Rz.dy || Rz.out) { for (const p of P) p.v = p.from = 0; Rz.want = 0; Rz.t = 9; } }   /* the fold owns the set: down at once (it is already sinking) */
-  else { const d = typeof pl !== 'undefined' ? Math.hypot(pl.pos.x - CON.sc.x, pl.pos.z - CON.sc.z) : 99, ok = Rz.on && CON.st === 'hall' && !T.want && !CONIN.ph;
+  else { const d = typeof pl !== 'undefined' ? Math.hypot(pl.pos.x - CON.sc.x, pl.pos.z - CON.sc.z) : 99, ok = Rz.on && CON.st === 'hall' && !T.want && !CONIN.ph && !(typeof CONSW !== 'undefined' && CONSW.holdRise);
     let w; if (Rz.tight) { const fR = (Rz.footL || 3.3) * CONBIG.S;   /* (Colin on 1915, STAGE RISE TIGHT) ON the deck -> a .3 s BOOT (its lights flicker on) -> it LIFTS; off its footprint (+.5 m) -> down at once */
       const dR = conPlatW(1.72), onTop = Math.abs(pl.pos.y - (CONTS.liftY + Rz.dy)) < .35;   /* (Colin on 1924: it rose from proximity) only ON the deck top: within its radius, feet on it */
       Rz.dIn = d < dR && onTop; if (!ok || d > dR + .3) { w = 0; Rz.boot = 0; } else if (Rz.want) w = 1; else if (Rz.dIn) { if (!Rz.boot) { Rz.boot = 1e-4; try { sfxSet('imp_metal', .12, 1.3, 1.5); } catch (e) {} conTone('square', 110, 220, .3, .05, 1600); } Rz.boot += dt; w = Rz.boot >= .3 ? 1 : 0; if (w) Rz.boot = 0; } else { w = 0; Rz.boot = 0; } }
