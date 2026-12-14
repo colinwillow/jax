@@ -7,7 +7,7 @@
 // The game loads underneath the whole time. window.majiaPlay() replays it (perf TITLE: SPLASH NOW). RECORD MODE's hold dot (#recbtn) rides on top.
 (() => {
   const V = (() => { try { const m = /[?&]v=(\d+)/.exec(document.currentScript && document.currentScript.src || ''); return m ? m[1] : '0'; } catch (e) { return '0'; } })();
-  let off = false; try { off = localStorage.getItem('jax.splash') === 'OFF'; } catch (e) {}
+  let off = false; try { off = localStorage.getItem('jax.splash') !== 'ON'; /* (Dec 14: default OFF while boot crashes are chased) */ } catch (e) {}
   const play = () => {
     if (document.getElementById('majia')) return;
     const port = innerWidth < innerHeight, base = './images/splash/majia_' + (port ? 'p' : 'l');
