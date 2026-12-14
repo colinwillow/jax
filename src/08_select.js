@@ -2949,3 +2949,20 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const L = ['LAYERS
 setTimeout(() => { if (typeof perfRow !== 'function') return; let on = true; try { on = localStorage.getItem('jax.lemb') !== '0'; } catch (e) {}
   const b = document.createElement('button'), lb = () => b.textContent = 'LOADING EMBLEM: ' + (on ? 'ON' : 'OFF (old art)') + ' -- next launch'; lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); on = !on; try { localStorage.setItem('jax.lemb', on ? '1' : '0'); } catch (er) {} lb(); }); perfRow('DEBUG', b); }, 0);
+
+// ---------------------------------------------------------------- (2030, Colin: "the CRT pass blurs the name card + the arrows" ... then: "they SHOULD get the CRT")
+// SELECT CARD CRT: ON (default: today's look, the card + buttons under the CRT) / OFF (for comparing): the hero name card, the arrows, CHOOSE YOUR BADDIE and
+// SELECT drawn crisp -- the DOM CRT overlay (index.html CRTOV) leaves holes over them, and the crisp DOM name card is laid exactly over the 3-D one (which stays,
+// with the layout, as today). Perf TITLE (jax.selCardCrt).
+const SELCRT = { on: (() => { try { return localStorage.getItem('jax.selCardCrt') !== 'OFF'; } catch (e) { return true; } })(), was: null, img: null };
+setInterval(() => { try { const O = window.CRTOV; if (!O) return; const off = !SELCRT.on && selecting && !(typeof FLOW !== 'undefined' && FLOW.steps && FLOW.step !== 'fighter');   /* (the hero choice only: once picked, the card retracts as today) */
+    { const src = document.getElementById('selcard'); let im = SELCRT.img; if (!im) { im = SELCRT.img = document.createElement('img'); im.id = 'selcardcrisp'; im.alt = ''; im.draggable = false; im.style.cssText = 'position:fixed;pointer-events:none;z-index:5;display:none;object-fit:contain'; document.body.appendChild(im); }   /* a CLONE over the 3-D card: the select layout (anchored to #selcard) stays as today */
+      if (off && src && src.src && typeof CHNC !== 'undefined' && CHNC.m && CHNC.m.visible) { const m = CHNC.m, W2 = CHNC.W / 2, H2 = CHNC.H / 2, y = CHNC.Y + CHNC.off, z = CHNC.Z + .04; m.updateMatrixWorld(true); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+        for (const [cx, cy] of [[-W2, y - H2], [W2, y - H2], [-W2, y + H2], [W2, y + H2]]) { const v = m.localToWorld(new THREE.Vector3(cx, cy, z)).project(camera), sx = (v.x + 1) / 2 * innerWidth, sy = (1 - v.y) / 2 * innerHeight; x0 = Math.min(x0, sx); x1 = Math.max(x1, sx); y0 = Math.min(y0, sy); y1 = Math.max(y1, sy); }
+        if (im.src !== src.src) im.src = src.src; Object.assign(im.style, { left: x0.toFixed(1) + 'px', top: y0.toFixed(1) + 'px', width: (x1 - x0).toFixed(1) + 'px', height: (y1 - y0).toFixed(1) + 'px', display: 'block' }); }
+      else if (im.style.display !== 'none') im.style.display = 'none'; }
+    if (off) { const R = []; for (const id of ['flowgo', 'selprev', 'selnext', 'flowtitle', 'selcardcrisp', 'selname']) { const e = document.getElementById(id); if (!e || e.offsetParent === null) continue; const r = e.getBoundingClientRect(); if (r.width > 2 && r.height > 2) R.push([r.left - 2, r.top - 2, r.width + 4, r.height + 4]); } O.holes = R; }
+    else if (O.holes && O.holes.length) O.holes = [];
+    SELCRT.was = off; } catch (e) {} }, 200);   /* the 3-D card + the layout stay exactly as today; the crisp DOM card is laid over it */
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'SELECT CARD CRT: ' + (SELCRT.on ? 'ON (the card + buttons under the CRT)' : 'OFF (crisp, outside the CRT)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SELCRT.on = !SELCRT.on; try { localStorage.setItem('jax.selCardCrt', SELCRT.on ? 'ON' : 'OFF'); } catch (er) {} l(); }); perfRow('TITLE', b); }, 0);
