@@ -83,7 +83,7 @@ const NET = { url: 'wss://robits-server.onrender.com', prefix: 'CY-', hz: 15, de
 /* BOT PLAYERS (12_bots.js): declared here, early, because the shot / blade / blast / KO hooks (03 / 04 / 09) read it -- a const read before its declaration = a blank page */
 const SLOW = { t: 0, k: .3 }; /* (12b) the death's slow-motion beat: real seconds left + the time scale -- read by 10's loop */
 const BOT = { n: 0, match: null, list: [], bul: [], diff: 'medium', youTeam: 0, youK: 0, youD: 0, shooter: null, lastBy: null, lastByT: 0, err: '' };
-const BUILD = 2026; // (build 179) the game is CYANIDE (his working title + her name)
+const BUILD = 2027; // (build 179) the game is CYANIDE (his working title + her name)
 /* (2010, Colin for footage: "every page needs a new tap before audio plays ... if he does tap, the tap makes his hero JUMP") FIRST TAP UNLOCK ONLY: while
    this page's audio has never run, the FIRST gesture (touch / pointer / mouse / key) ONLY unlocks audio: it resumes the AudioContext inside the gesture and
    is swallowed whole (down, moves, up and the synthesised mouse / click, until 400 ms after the last finger lifts) before any game handler sees it -- no jump,
@@ -112,7 +112,12 @@ const AUTOUPD = { on: (() => { try { return localStorage.getItem('jax.autoupd') 
 document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible' || !AUTOUPD.on) return; liveBuild().then(n => { try { if (n > BUILD && typeof selecting !== 'undefined' && selecting) navGo(location.pathname + location.search); } catch (e) {} }); });
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'AUTO-UPDATE ON TITLE: ' + (AUTOUPD.on ? 'ON (back on the title with a newer build live: reload)' : 'OFF'); lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); AUTOUPD.on = !AUTOUPD.on; lb(); try { localStorage.setItem('jax.autoupd', AUTOUPD.on ? '1' : '0'); } catch (er) {} }); perfRow('DEBUG', b); }, 0);
-function navGo(url) { try { ldlog('navGo ' + String(url).slice(0, 60)); } catch (e) {} const u = new URL(url, location.href); u.searchParams.set('b', String(BUILD)); u.searchParams.set('t', String(Date.now() % 1e8)); location.href = u.href; }
+/* (2026) RECORD MODE (the hold button: index.html #recbtn): music muted everywhere (10 MUSIC through its own REC gain), every SFX / voice kept, the debug pills hidden
+   (html.recmode CSS); carried on every navGo (?rec=1) + sessionStorage. Perf AUDIO: RECORD MODE ON / OFF. Debug: JAX.rec */
+const REC = { get on() { return !!window.JAXREC; }, /* LIVE: the boot screen's hold can arm it at any moment of the boot (before this module or after) */ set(v) { window.JAXREC = !!v; try { if (REC.on) sessionStorage.setItem('jax.rec', '1'); else sessionStorage.removeItem('jax.rec'); } catch (e) {} document.documentElement.classList.toggle('recmode', REC.on); REC.apply(); try { if (window.JAXRECUI) window.JAXRECUI(); } catch (e) {} },
+  apply() { REC.was = REC.on; try { const m = typeof MUSIC !== 'undefined' ? MUSIC : null; if (!m) return; if (m.recG) m.recG.gain.value = REC.on ? 0 : 1; if (m.el) m.el.muted = REC.on && !m.recG; } catch (e) {} } };
+setInterval(() => { if (REC.was !== REC.on) REC.apply(); }, 300);   /* armed from the boot screen after the music started: applied here */
+function navGo(url) { try { ldlog('navGo ' + String(url).slice(0, 60)); } catch (e) {} const u = new URL(url, location.href); u.searchParams.set('b', String(BUILD)); if (REC.on) u.searchParams.set('rec', '1'); /* (2026) RECORD MODE carries */ u.searchParams.set('t', String(Date.now() % 1e8)); location.href = u.href; }
 document.getElementById('build').textContent = 'BUILD ' + BUILD;
 
 // ---------------------------------------------------------------- renderer / scene

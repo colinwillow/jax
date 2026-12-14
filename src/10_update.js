@@ -2014,11 +2014,14 @@ function musicLoad(i) { const m = MUSIC; m.i = (i + m.list.length) % m.list.leng
 function musicStart() { const m = MUSIC; if (!m.on) return; const ac = audio(); if (!ac) return;
   if (!m.el) { m.el = new Audio(); m.el.preload = 'auto'; m.el.playsInline = true; m.el.setAttribute('playsinline', '');
     m.el.addEventListener('ended', () => { musicLoad(m.i + 1); m.el.play().catch(() => {}); });
-    try { m.g = ac.createGain(); m.g.gain.value = m.vol; ac.createMediaElementSource(m.el).connect(m.g); m.g.connect(ac.destination); } catch (e) { m.g = null; m.el.volume = m.vol; }
+    try { m.g = ac.createGain(); m.g.gain.value = m.vol; ac.createMediaElementSource(m.el).connect(m.g); m.recG = ac.createGain(); m.recG.gain.value = REC.on ? 0 : 1; m.g.connect(m.recG); m.recG.connect(ac.destination); /* (2026) RECORD MODE: its own gain after every duck / fade */ } catch (e) { m.g = null; m.recG = null; m.el.volume = m.vol; } REC.apply();
     musicLoad(m.i || 0); } /* (10d) the station's saved pick */
   m.el.play().then(() => { m.started = true; }).catch(() => {}); }
 function musicStop() { if (MUSIC.el) MUSIC.el.pause(); }
 function musicVol() { if (MUSIC.g) MUSIC.g.gain.value = MUSIC.vol; else if (MUSIC.el) MUSIC.el.volume = MUSIC.vol; }
+setTimeout(() => { if (window.JAX) window.JAX.rec = { REC, set: v => REC.set(v), state: () => { const m = MUSIC, mg = m.g ? m.g.gain.value : (m.el ? m.el.volume : null), rg = m.recG ? m.recG.gain.value : (m.el && m.el.muted ? 0 : 1); return { rec: REC.on, musicPlaying: !!(m.el && !m.el.paused), musicBus: mg, recGain: rg, musicOut: mg == null ? null : +(mg * rg).toFixed(3), sfxMaster: typeof MASTER !== 'undefined' && MASTER ? +MASTER.gain.value.toFixed(3) : null, ctx: typeof AC !== 'undefined' && AC ? AC.state : null }; } };   /* (2026) */
+  if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'RECORD MODE: ' + (REC.on ? 'ON (music off, SFX on, debug hidden)' : 'OFF'); l(); setInterval(l, 1500);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); REC.set(!REC.on); l(); }); perfRow('AUDIO', b); }, 0);
 addEventListener('pointerdown', () => { if (MUSIC.on && !MUSIC.started) musicStart(); }, true);
 document.addEventListener('visibilitychange', () => { if (document.hidden) musicStop(); else if (MUSIC.on && MUSIC.started && !WARMUP.musicHeld) musicStart(); }); /* (1059) not while the warm-up holds it */
 { const b = document.createElement('button'); const lbl = () => b.textContent = 'MUSIC: ' + (MUSIC.on ? 'ON' : 'OFF'); lbl();
