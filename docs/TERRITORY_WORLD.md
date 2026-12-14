@@ -1,129 +1,118 @@
-# TERRITORY WORLD: a city that never resets (Colin, Dec 14 2026)
+# TERRITORY: take ground, build on it, defend it (Colin, Dec 14 2026)
 
-Status: PLAN only, no game code yet. Colin: *"blends third person shooter mobile and kind of Clash of Clans. I think it would be super cool. Let's do it."*
+Status: PLAN only, no game code yet. Revision 2 (his answers, same day, "none of this is gospel").
+Colin: *"blends third person shooter mobile and kind of Clash of Clans. I think it would be super cool. Let's do it."*
+
+Order: **first a DOMINATION test mode** (4 teams, one medium map, one live match) to prove the dynamics: taking ground, deploying
+workers, watching them work. **Then the persistent world** (the same rules on a board that never resets).
 
 ## 1. The loop (read aloud)
 
-The city is one big board that never resets, cut into blocks. You jack in from the Construct, pick a block on the map and drop in. Every block
-belongs to someone: a machine faction, or another player. To take it, you clear its hives, and the moment the last one dies the block turns
-YOUR colour and flies your flag. Then you make it yours: worker bots repair it and build your own hives, and those hives spawn enemies in
-your colour that defend it while you're gone. When you log off your block stays, and anyone can come and fight your defences to take it,
-just like raiding a base. You score for kills, for hives you take, for building your base, and for every hour you hold it. There are no
-rounds and no end: the map just keeps changing colour. Later, the players vote on the rules.
+You pick a colour team and drop onto a map laid out like a giant board of square tiles. At the start your team owns a few tiles at the
+end of its arm, and all you have is one little builder robot. Hold the robot button and tell it what to build: a bot factory, which makes more
+builders, or a hive, which breeds enemies of one kind. Every tile your team builds on turns your colour. Once a hive is up you can queue units
+from it, and when someone attacks, they pour out and defend it, just like the hives in the story. To take ground, you go out with your
+gun, destroy what the other teams have built, and build on the rubble. Your colour spreads square by square, in patches that you can join up
+later. Building costs parts, which you get from wrecking things and from the ground you hold. Nothing is safe except what defends it.
 
-## 2. How it works (the agreed architecture)
+## 2. The board: a grid of 8 m tiles
 
-- **Saved state, not a live simulation.** The world is rows in Supabase. A block only "runs" while someone is in it: the phone loads its row,
-  builds the block from the normal city generator, plays it exactly like today, then sends the result back.
-- **Nobody home = fight the AI.** Raiding an offline owner means fighting their hives and enemies, run on your phone, recoloured to their colour.
-- **Two players in the same block** share the fight through today's online rooms (the relay + co-op zones). One room per block.
-- **Workers and hive building catch up from elapsed time** when someone next loads the block. No server tick, no scheduler.
-- **The phone never writes a table directly.** Every change is a server function that checks it first (the pattern `cos_run_end` and
-  `cos_buy` already use in `supabase/schema.sql`). Only the public publishable key the client already ships is used.
+- **Tile = 8 m.** That is the city's own SLOT grid: every 32 m chunk is already a 4 × 4 grid of 8 m slots that pieces stand in
+  (`src/02_mega.js genChunk`, "a 4x4 grid of 8 m slots"). So a tile edge always falls on a chunk edge or a slot edge, a building never
+  straddles two tiles, and the streets (on chunk edges, `GRID` in `src/01_world.js`) line up with tile rows. 8 m is about 4.5× her height:
+  a building and a fight fit on one tile, while 16 m (a 2 × 2 of slots) would make a team spread too slowly. A landmark cell (160 m) is 20 × 20 tiles.
+- **A tile's state** = `team` (or neutral) + what stands on it (`kind`: none / factory / hive:<type> / later walls, turrets) + its `hp`.
+  A tile is claimed when one of your buildings stands on it. It goes neutral when that building is destroyed, and becomes theirs when
+  an enemy builds there. Territory is any shape of squares, in separate patches if you like.
+- **Ground you may build on:** any tile next to one your team already owns. Bridging over to a far patch means building a chain of tiles
+  to it. (This is the one rule that makes it feel like Go, and the first thing to tune.)
+- The grid is no harder than fixed blocks: it is a flat 2D array keyed by tile, and every tile has the same rules. Fixed blocks are not needed for the test.
+- **The look:** seen from above, a faint tile grid on the ground, each owned tile tinted its team's colour with a lit border round each
+  patch. The big map (`src/11b_map.js`) draws the same board.
 
-## 3. What it reuses (files checked)
+## 3. Building: the robot menu becomes DEPLOY
 
-| need | what exists | where |
-|---|---|---|
-| A **block** | The LANDMARK CELL: 5×5 chunks = 160 m, one guaranteed hive set piece near its centre, built early. A block = one cell, id `rx,rz` = `lmCell(cx, cz)`. Districts (SKATE / FLYER / SKYLINE / WORKS) are already planned per cell, so each block has a feel. | `src/01_world.js` LMG / `lmCell`; `docs/CITY_DISTRICTS.md` §1-2 |
-| The **city itself** | Chunks are built from their coordinates (seeded `rng`), so every phone builds the same block. Nothing about the buildings needs saving, only what changed. | `src/02_mega.js genChunk` |
-| **Hives** to clear | Walker / flyer / pipe bases, roster caps, generators; a sector's memory (`HIVE.mem['c<cx>,<cz>']`: dead hubs, open beacon, crystal taken). That memory is exactly what a block's row stores. | `src/05d_hive.js`, `docs/HIVES.md` |
-| **Colour factions** | One live hue turn on every enemy and hive (`enemyTint`, ENT presets YELLOW / GREEN / CYAN), the minimap colours follow (`entHive`). A block's defenders = today's enemies tinted to the owner's hue. | `src/03d_faction.js` |
-| **Sector beacons** | Arm / dome / safe zone: the natural "base set up" action and the offline shield's look. | `src/05o_secbeacon.js` |
-| **Jack-in point** | The Construct's gate + pads, each pad with a tiny hologram of its destination. A TERRITORY pad shows the board as a hologram; walk on it, pick a block. | `src/05za_construct.js` (pads, ~line 1918), `docs/CONSTRUCT.md` |
-| **Map** | Minimap + big map (`bigOpen`), chunk tiles, player colours (`mapPeerCol`). Blocks get an owner-colour fill and border. | `src/11b_map.js` |
-| **P2P online** | Cloudflare relay, one Durable Object per room, 12 per room; co-op ZONES (each phone runs its own zone's enemies), host authority for hives. | `server/worker.js` (MODES), `src/11_net.js`, `docs/COOP.md` |
-| **Accounts** | Supabase anonymous guest at launch, later linked to Google / Apple / email; player TAG (`CYN-4K7Q`). Owner = the auth user id. | `src/03f_account.js`, `docs/SUPABASE.md` |
-| **Server-checked results** | `cos_run_start` stamps a start time on the server; `cos_run_end` bounds what the phone claims by elapsed minutes and daily caps. Territory uses the same trick. | `supabase/schema.sql` (~lines 596-710) |
+- **The button exists:** the helper robot's HUD button (`src/05w_helperbot.js`: TAP = away / back, HOLD = an icon fan; today BACKPACK,
+  SIT TIGHT, with ATTACK / PICK UP / DRIVE greyed out). In TERRITORY the fan is the **DEPLOY** menu. The builder bodies are the helper robot
+  model, tinted to the team.
+- **At start: 1 BUILDER.** Pick what it builds, then tap a tile in front of her (a ghost of the building on the grid): it flies there and builds it.
+  - **BOT FACTORY**: makes more builders, one at a time, on a timer.
+  - **HIVE** of one enemy type: WALKER base, FLYER base, plus the crawler kinds (`05j_spider.js`, `05p_robugs.js`), all base styles from
+    `docs/HIVES.md` / `src/05d_hive.js`, tinted to the team with `enemyTint` (`src/03d_faction.js`).
+- **Each hive adds its own entry to the fan.** Tap it to queue that unit; it takes time to produce and waits at its hive (the roster cap,
+  `HIVE.roster`). When an enemy player comes within range, the defenders pour out, just as hives work in the story. Builders also REPAIR
+  damaged buildings near them.
+- **Resource: PARTS** (simplest that fits). You get them from: a destroyed enemy building (it drops a pile you run over, through the loot
+  pickups in `src/05g_loot.js`), enemy units you kill (a few each), and a slow trickle for every tile your team holds. Parts are shared by
+  the team. (It's called PARTS so it isn't confused with SCRAP, the store currency.) Start costs, to tune: builder 20, factory 60, hive 80,
+  a unit 10, plus a build time for each.
 
-## 4. Data model
+## 4. FIRST SLICE: the DOMINATION test (one build, then tuning)
 
-All tables: row-level security ON, players can READ (the board is public) and can NEVER insert / update / delete. Every write is a
-`security definer` function, one transaction each, as the signed-in player.
+**The map: a medium plus sign.** A 7 × 7-chunk box (224 m, 28 × 28 tiles), using only the PLUS: a centre 3 chunks wide plus four arms
+3 chunks wide, 33 chunks in all. Each team starts at the end of one arm (2 × 2 tiles owned, 1 builder); the centre is neutral ground, a real
+city district (WORKS / SKYLINE, `docs/CITY_DISTRICTS.md`) full of things to fight over. Outside the plus there is a wall of force-field dome
+(the `05o_secbeacon.js` dome look). It is built with the real city generator, using the chunk-skip hook the arena and the Construct already use for
+everything outside the plus, so the hero, weapons, enemies and blocks are all the real ones.
 
-| table | fields |
-|---|---|
-| `ter_world` (shards) | `id`, `name`, `size_x`, `size_z` (in blocks), `origin_rx`, `origin_rz`, `open` |
-| `ter_region` (one per block) | `world`, `rx`, `rz` (pk together), `owner` (auth user id, null = AI), `faction` (AI faction id when no owner), `hue` (0-360), `flag` (flag id), `hives` jsonb (each hive: `id`, `kind`, `hp`, `max`, `built_at`), `buildings` jsonb (damage per landmark piece, later), `workers` int, `shield_until`, `captured_at`, `updated_at`, `ver` int (bumped on every write, for "who got there first") |
-| `ter_entry` | `id`, `user`, `world`, `rx`, `rz`, `started_at` (server time), `ended_at`, `ver_seen`, `result` jsonb: one per drop-in, like `runs` |
-| `ter_player` | `user`, `hue`, `flag`, `points`, `blocks_held`, `hives_taken`, `kills`, `last_seen` |
-| `ter_log` | `id`, `world`, `rx`, `rz`, `user`, `kind` (take / build / raid / defend), `at`, `data`: the audit trail and the "your block was taken" feed |
-| `ter_faction` | `id`, `name`, `hue`: the seeded AI factions |
-| later `ter_vote`, `ter_rule` | rule changes, ballots (slice 7) |
+**Teams: 4 colours.** For the test, a single relay room (`server/worker.js`, MAX 12 players): up to 3 humans per team, and the empty
+seats are taken by bots (`src/12_bots.js`: player bodies with a brain; a bot builder AI simply "builds next to our patch, aims at the middle").
+You join the team with room. The HOST phone runs the board: tiles, buildings, queues, parts, units (host authority, as co-op hives do in
+`src/11_net.js`). Guests send requests ("build factory at tile 12,7"), the host applies them and sends tile changes out.
 
-**Server functions and what each checks:**
-- `ter_load(world, rx, rz)`: applies the CATCH-UP (below) and returns the row. Read-only for the player, but it writes the caught-up state, so
-  everyone sees the same numbers.
-- `ter_enter(world, rx, rz)`: stamps a server start time, returns an entry id + the row's `ver`. Limit: a few entries a minute per player.
-- `ter_take(entry, hives_killed, kills)`: the claim. It checks: the entry is the caller's and still open; **enough real time passed**
-  (at least `take_min_s` since `ter_enter`, plus a per-hive minimum); the hive ids exist in that block's row and their count is what the
-  rule needs; the block isn't shielded; `ver` still matches (else "someone got there first"); kills ≤ a rate per minute; a cap on takes per
-  hour per player. Then it sets the owner, hue, flag, `captured_at`, a short new-owner shield, logs it and adds points.
-- later `ter_build` (spend for workers / a hive, checks the owner and the cost), `ter_raid_end` (damage to an offline owner's hives,
-  bounded by time), `ter_defend` (live defence result).
-- Tuning lives in one row (`ter_rules`, like `earn_rules`): `take_need`, `take_min_s`, shield hours, worker rates, caps. No code to retune.
+**Leaving the match:** a switch, **LEFT TILES: KEEP TEAM / GO GREY**. GREY = neutral but still standing, so it still has to be destroyed.
+No shields, no timers.
 
-**Catch-up (no server tick):** on load, with `dt` = now - `updated_at`: each damaged hive gains `workers × repair_rate × dt` hp up to its max;
-a new hive appears every `build_s / workers` seconds up to the block's cap; then `updated_at` = now. One SQL function does it, so every phone
-gets the same answer. The game never has to be running for a block to grow.
+**Win (for the test):** the team holding the most tiles when the timer ends (15 minutes), or a team that loses all its tiles is out. This is only so a
+test has an end; the persistent world has none.
 
-**What it can't fully stop:** the phone plays the fight, so a hacked phone could lie about killing hives. The server makes lying slow and
-capped (time, rate and count limits, one block at a time, the log to spot and roll back cheaters), not impossible. That's the same deal the
-XP system already makes.
+**Where:** a new **TERRITORY** pad in the Construct (`src/05za_construct.js` pads, `docs/CONSTRUCT.md`), plus `?sb=territory` and a perf row for development.
 
-## 5. FIRST SLICE: 20 blocks, owned online (one build, small)
-
-Scope: the board exists, blocks have owners, you can take one, and its colour shows. No workers, no defending hives yet, no raids of players.
-
-- **The board**: a 5 × 4 grid of landmark cells next to the city spawn (the spawn's own cell stays neutral HOME and is never owned).
-  One `ter_world` row + 20 `ter_region` rows, seeded by the schema file: every block starts owned by one of 3 AI factions
-  (e.g. YELLOW / GREEN / the default pink-purple), each with the hue its enemies already wear via `enemyTint`.
-- **Drop in**: TERRITORY is a switch for now (perf panel + `?ter=1`); later the Construct pad. Walking into a block calls `ter_enter`;
-  the block's hives and enemies take its owner's tint.
-- **Take it**: the block's landmark hive + `take_need` (start: 2) other hive sectors in that cell destroyed → `ter_take`. Success: a
-  colour BURST from the landmark, a toast "BLOCK 3,-1 IS YOURS", and the block turns your hue.
-- **Your colour on the block**: the cell's street neon edges + glow accents, and a light column / flag pylon at the landmark, shift to the
-  owner's hue. (A hue uniform per cell, the same patch idea as `03d_faction.js`; no new materials per block.)
-- **Simple map**: the big map fills each block with its owner's colour + a border; the Construct gets a flat hologram of the 20 blocks
-  (owner colours, your blocks outlined) on its pad.
-- **Server**: the 5 tables above (no vote tables), `ter_load` / `ter_enter` / `ter_take`, RLS on. Colin runs the schema once (steps in `docs/SUPABASE.md`).
-- Offline / no account: the switch shows "TERRITORY NEEDS ONLINE" and the city plays as today.
+**Account:** a SAVED account is required (`src/03f_account.js`: Google / Apple / email linked). A guest sees "SAVE YOUR ACCOUNT TO PLAY TERRITORY"
+with the SAVE button already in the locker. The test match writes nothing to the database except XP through the existing `cos_run_start` / `cos_run_end`
+(mode `territory`).
 
 **DONE WHEN**
-- [ ] Schema run once in Supabase, success row reads `territory ready: 20 blocks, 3 factions`; Table Editor shows RLS on for every `ter_` table.
-- [ ] From the browser console, a direct insert / update to `ter_region` is REFUSED (only the functions can write).
-- [ ] Clearing a block's hives on the phone turns it your colour; reloading the game (or another phone) shows it still yours.
-- [ ] A second phone (another guest) sees your colour on the big map and the Construct hologram within one load.
-- [ ] `ter_take` refuses: a claim 10 s after entering; a claim on a shielded block; a claim whose `ver` is stale (two players at once: only the first wins).
-- [ ] The block's hives and enemies wear the owner's tint; your own blocks' street neon is your hue.
-- [ ] Switch OFF = today's city, unchanged. `bash tools/check.sh --boot` passes; Chunks ms and draws within today's budget (frames + numbers posted).
+- [ ] The TERRITORY pad in the Construct (and `?sb=territory`) builds the plus map with its force wall; Chunks ms and draws within today's budget, frames from above and at her height.
+- [ ] The tile grid shows on the ground and on the big map; each team's start tiles are in its colour.
+- [ ] Holding the robot button opens DEPLOY: FACTORY / HIVE kinds with their costs; tapping a tile builds there, and only next to your own tiles.
+- [ ] A finished building flips its tile to your colour; destroying it turns the tile neutral (or grey); an enemy building there makes it theirs.
+- [ ] A factory makes builders; a hive adds its own entry to the menu, queued units appear after their time and come out when an enemy comes near.
+- [ ] PARTS go up from wrecks, kills and held tiles; building spends them; one team pot, shown on the HUD.
+- [ ] 2 phones + bots in one room see the same board (tile changes, buildings, units); a phone joining late gets a full SYNC.
+- [ ] LEFT TILES switch: KEEP TEAM / GO GREY both work when a player leaves.
+- [ ] Guests are stopped at the pad with the SAVE prompt. `bash tools/check.sh --boot` passes.
 
-## 6. Later slices (in order, one build each)
+## 5. After the test: the persistent world
 
-1. **Workers**: buy worker bots for a block you own (`ter_build`); they're visible walking about (the helper bot / robugs bodies,
-   `05w_helperbot.js`, `05p_robugs.js`) and repair damaged blocks + hives. Effect is the CATCH-UP on load.
-2. **Your own hives defend**: workers build hives (existing base styles) in your colour up to a cap; their enemies wear your tint and
-   fight whoever comes in. Arming a sector beacon = "base set up" (a points bonus, and the shield's dome look).
-3. **Offline raids**: drop into a player's block while they're away and fight their AI defences, Clash of Clans style. Damage is sent with
-   `ter_raid_end`, bounded by time. They get a log line: "CYN-4K7Q TOOK BLOCK 2,0". Offline protection: a shield after any loss, and an
-   owner's first block can't be taken while they've been offline under N hours.
-4. **Live shared fights**: two or more players in one block join the same relay room (`TER-<world>-<rx>-<rz>`, a new `ter` mode in
-   `server/worker.js`), co-op zones split the enemies, the host phone sends the result. Defender online = they can jack in and fight back.
-5. **Points + leaderboard**: kills, hives taken, base set up, time held (server counts hours from `captured_at`), shown on a Construct board.
-6. **Flags + block textures**: pick / earn a flag (cosmetics pipeline, `03e_cosmetic.js`); power-ups that reskin your block's facades
-   (block styles / accent atlas), saved as a style id on the row.
-7. **Voting ("democracy")**: players propose a rule change from a list of `ter_rules` knobs (shield hours, take_need, worker speed...),
-   everyone votes for a week, the winner is applied by a server function.
+The same rules, on a world that never resets.
+- **Saved board in Supabase.** `ter_tile` (world, tx, tz, team, kind, hp, queue, built_by, updated_at, ver), loaded and saved in 20 × 20
+  pages (one landmark cell each). The world only runs while someone is in it; builds, repairs and unit queues **catch up from elapsed time** on the next load. There is no server tick.
+- **Server-checked writes:** players can only read the tables (RLS on). Every change goes through a `security definer` function, the pattern
+  `supabase/schema.sql` already uses (`cos_run_end`, `cos_buy`). `ter_build` checks a saved account, the team, that the tile is next to
+  your team's ground, the PARTS cost from a server-side pot, and the build time. `ter_destroy` checks the time since you entered, damage
+  rates, and the version (the first player to arrive wins). Only the publishable key the game ships is used; no secret ever goes in the client or the repo.
+- **Teams of 4 (maybe 6) colour factions**, 8 per team, 32 per world: you're placed on a team with room. One relay room is 12 players,
+  so a world is several rooms, one for each area people are in. Offline, a team's ground is defended only by its own hives' AI.
+  When one world fills, a second one (a shard) opens.
+- **Later:** a way to come back to what you built; other territory styles (urban, spread out); a free-for-all variant for 4 or 8 players, where your colour is just customisation.
 
-Throughout: **an empty world at launch** is solved by AI factions owning everything (and slowly retaking unvisited blocks).
-**Griefing / losing your town overnight**: shields after a loss, a newbie zone near HOME, decay only of workers (never ownership) after
-long absence. **Scale**: `ter_world` is a shard; when one fills, open another and put new players there.
+## 6. Later slices (in order)
+
+1. DOMINATION test (section 4), then tuning: costs, times, the adjacency rule, the map's size.
+2. More to build: walls, turrets, a team CORE; builders that gather parts from rubble.
+3. The persistent world (section 5): saved tiles, catch-up, server-checked writes.
+4. Factions, team caps, more than one room per world, and the board on a Construct hologram.
+5. Points and a leaderboard: kills, tiles taken, buildings, time held.
+6. **Skins for buildings** bought in the store: a DESIGN, a colour scheme and your own EMBLEM on your buildings (the cosmetics pipeline in
+   `src/03e_cosmetic.js`, `docs/EMBLEM_MOTION.md`), not just a colour.
+7. **Store abilities ("almost like Civilization")**: for example, NUKE a block flat and build a SKATE PARK (the jump and rail kits,
+   `docs/CITY_DISTRICTS.md`) or a ball-arena STADIUM (`src/05y_arena.js`) there, so players end up playing each other instead of fighting.
+8. Voting on the rules (the tuning knobs in one rules row, as `earn_rules` already works).
 
 ## 7. Open questions for Colin
 
-1. **Block size**: one block = one landmark cell (160 m, about a 1-2 minute fight), or smaller (a 2×2-chunk block)?
-2. **Taking it**: the landmark hive + 2 other hives, or every hive in the block?
-3. **Guests**: can an anonymous guest own blocks, or must you SAVE your account (Google / Apple / email) first?
-4. **Your colour**: you pick any hue (except Cyan, which is hers), or teams / clans pick it?
-5. **Losing it overnight**: how long is the shield after you lose or take a block (we suggest 8 hours)?
-6. **Where it lives**: a new TERRITORY pad in the Construct, or is this what the city's free roam becomes?
+1. **Building next to your own tiles only** (Go-style), or anywhere you can reach?
+2. **The test's 4 teams:** is it fine to fill the empty seats with bots (the relay holds 12 per room), or should it be humans only?
+3. **How does a test match end:** a 15-minute timer, or play until one team holds the centre / everyone else is wiped out?
+4. **The first hive kinds:** WALKER + FLYER (both already built), or crawlers first?
