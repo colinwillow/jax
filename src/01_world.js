@@ -589,17 +589,36 @@ const segE = (cx, cz) => cityAt(cx, cz) || cityAt(cx, cz - 1); // the x-segment 
 function hwKind(cx, cz) { if (!segE(cx, cz)) return null; if (!hwRow(cz)) return 'grade'; const L = segE(cx - 1, cz), R = segE(cx + 1, cz);
   return L && R ? 'deck' : L ? 'down' : R ? 'up' : 'grade'; } // 'up' rises west -> east, 'down' falls west -> east
 function hwStatic(ch, minx, miny, minz, maxx, maxy, maxz) { const st = { min: new THREE.Vector3(minx, miny, minz), max: new THREE.Vector3(maxx, maxy, maxz), m: null, hw: 1, surf: 'asphalt' }; STATIC.push(st); (ch.hw = ch.hw || []).push(st); }
+/* (2013, docs/CITY_DISTRICTS.md slice 4) CURVED STREETS -- "a more complex city grid, not a perfect grid". The junctions stay where they are (the chunk
+   corners: every street still meets, across chunks + cells, by construction); each AT-GRADE road between two junctions BENDS sideways (a seeded S or C, up to
+   CURV.A m -- small enough that the straight centre line stays inside the bent road + pavement, so the tunnels / manholes under it stay under the street).
+   Only in a non-WORKS district (the spawn's streets stay today's), a road bends if either chunk it borders is one. Blocks never land on a bent road or its
+   pavement (addCell's mask while the chunk builds); the jump kit and the street rails keep to straight roads. Perf PERFORMANCE: STREETS (next load). */
+const CURV = { on: (() => { try { return localStorage.getItem('jax.curved') !== '0'; } catch (e) { return true; } })(), A: 3, p: .55, pSkate: .35, mask: null, nBent: 0 };
+function curvBent(ca, za, cb, zb) { if (!CURV.on || !DIST.on) return false; const da = distOf(ca, za), db = distOf(cb, zb); if (da === 'WORKS' && db === 'WORKS') return false;
+  const p = da === 'SKATE' || db === 'SKATE' ? CURV.pSkate : CURV.p; return hash01((ca * 7919 + za * 104729 + cb * 31 + zb * 17) * .00731 + .5) < p; }   /* a seeded roll per road: straight stretches stay (the jump kit's), more of them in a SKATE YARD */
+/* the west road of chunk (cx, cz) (z-running, x = x0) and its south road (x-running, z = z0): their points, bent or straight */
+function curvSeg(cx, cz, axis) { const cs = CH.size, x0 = cx * cs - cs / 2, z0 = cz * cs - cs / 2, H = GRID.road / 2 + GRID.side;
+  const a0 = axis === 'W' ? z0 + H : x0 + H, a1 = axis === 'W' ? z0 + cs - H : x0 + cs - H, bent = axis === 'W' ? curvBent(cx, cz, cx - 1, cz) : curvBent(cx, cz, cx, cz - 1);
+  const P = (a, o) => axis === 'W' ? [x0 + o, a] : [a, z0 + o]; if (!bent) return { pts: [P(a0, 0), P(a1, 0)], bent: false };
+  const h = hash01((cx * 92821 + cz * 68917 + (axis === 'W' ? 3 : 7)) * .0137), sh = h < .5 ? 0 : 1, amp = CURV.A * (.55 + .45 * hash01(h * 977 + 1.3)) * (hash01(h * 311 + 2.1) < .5 ? -1 : 1);
+  const pts = []; for (let q = 0; q <= 6; q++) { const u = q / 6, o = amp * (sh ? Math.sin(u * Math.PI * 2) * .85 : Math.sin(u * Math.PI)); pts.push(P(a0 + (a1 - a0) * u, o)); } return { pts, bent: true }; }
+/* the mask for a chunk being built: the bent roads on its four edges (its own W + S, its east neighbour's W, its north neighbour's S) */
+function curvMaskFor(cx, cz) { if (!CURV.on || !DIST.on) return null; const L = []; for (const [a, b, ax] of [[cx, cz, 'W'], [cx, cz, 'S'], [cx + 1, cz, 'W'], [cx, cz + 1, 'S']]) { const S = curvSeg(a, b, ax); if (S.bent) L.push(S.pts); } return L.length ? L : null; }
+function curvMasked(x, z) { const R = GRID.road / 2 + GRID.side + .35, R2 = R * R; for (const pts of CURV.mask) for (let q = 0; q < pts.length - 1; q++) { const [ax, az] = pts[q], [bx, bz] = pts[q + 1], dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz, t = l2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)) : 0, ex = ax + dx * t - x, ez = az + dz * t - z; if (ex * ex + ez * ez < R2) return true; } return false; }
+setTimeout(() => { if (window.JAX) Object.assign(window.JAX, { CURV, curvSeg }); if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'STREETS: ' + (CURV.on ? 'CURVED (roads bend between the junctions, outside the WORKS district; ' + CURV.nBent + ' bent so far)' : 'GRID (every road straight)') + ' -- next load'; l(); setInterval(l, 3000);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); CURV.on = !CURV.on; l(); try { localStorage.setItem('jax.curved', CURV.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
 function streetGrid(cx, cz) { const cs = CH.size, x0 = cx * cs - cs / 2, z0 = cz * cs - cs / 2, acc = {}, H = GRID.road / 2 + GRID.side; let n = 0;
   const kE = hwKind(cx, cz), kW = hwKind(cx - 1, cz), hwN = (k, end) => k === 'grade' || (k === 'up' && end === 'lo') || (k === 'down' && end === 'hi');
   // ground arms: E / W only where that segment meets this node AT GRADE (a ramp's low end, or a grade road)
   const arms = { N: cityAt(cx, cz) || cityAt(cx - 1, cz), S: cityAt(cx, cz - 1) || cityAt(cx - 1, cz - 1), E: !!kE && hwN(kE, 'lo'), W: !!kW && hwN(kW, 'hi') };
   const ch = CUR, y0 = GRID.y, Hh = HW.h;
   const seg = pts => streetGeo({ pts, road: GRID.road, side: GRID.side, lampEvery: GRID.lampEvery, y: GRID.y }, acc);
-  if (arms.N) { seg([[x0, z0 + H], [x0, z0 + cs - H]]); n++; }  // this chunk owns its WEST edge (the node's north arm) ...
+  if (arms.N) { const C = curvSeg(cx, cz, 'W'); seg(C.pts); if (C.bent) CURV.nBent++; n++; }  // this chunk owns its WEST edge (the node's north arm) ...
   if (kE) { // ... and its SOUTH edge, each trimmed to the nodes; on a skyway row it is a ramp or a deck
     const xa = x0 + H, xb = x0 + cs - H, len = xb - xa, W2 = GRID.road / 2 + GRID.side;
     const hf = kE === 'deck' ? () => Hh : kE === 'up' ? u => Hh * u : kE === 'down' ? u => Hh * (1 - u) : null;
-    streetGeo({ pts: [[xa, z0], [xb, z0]], road: GRID.road, side: GRID.side, lampEvery: GRID.lampEvery, y: GRID.y, hf, raised: !!hf }, acc); n++;
+    const Cs = !hf ? curvSeg(cx, cz, 'S') : null; if (Cs && Cs.bent) CURV.nBent++; streetGeo({ pts: Cs ? Cs.pts : [[xa, z0], [xb, z0]], road: GRID.road, side: GRID.side, lampEvery: GRID.lampEvery, y: GRID.y, hf, raised: !!hf }, acc); n++;
     if (hf) { // collision: the deck / the ramp's steps, and the barrier walls
       const steps = kE === 'deck' ? 1 : Math.ceil(len / .5);
       for (let q = 0; q < steps; q++) { const u0 = q / steps, u1 = (q + 1) / steps, top = y0 + hf(kE === 'up' ? u1 : u0) + (kE === 'deck' ? 0 : 0);
@@ -1005,6 +1024,7 @@ function staticTopAt(x, z) { // top of an unbreakable box under (x, z), else 0
   return top;
 }
 function addCell(i, j, k, color, sid, fam = 'base') {
+  if (recording && CURV.mask && curvMasked((i + .5) * CELL, (k + .5) * CELL)) return;   /* (2013) CURVED STREETS: no block on a bent road or its pavement */
   const K = key(i, j, k);
   if (recording) { ORIG.set(K, { i, j, k, K, color, sid, fam }); if (CUR) CUR.keys.push(K); }
   if (fam !== 'base' && !fam.startsWith('crate') && hash01((K * 7 + 13) % 1000003) < CRATE.p) fam = 'crate' + Math.floor(hash01(K % 99991) * 4); // the glow crates, mixed in
