@@ -1,5 +1,13 @@
 // ---------------------------------------------------------------- CHARACTER SELECT (the first screen)
 let selecting = true;
+/* (2035, for the Construct worker's hub platform-swap) THE TITLE POSE OUTSIDE THE TITLE: TPOSE.ext (heroTitleMode) makes the hero's select-screen look run in
+   play -- animate's title branches (the select dance + its layers, the gun down), the post-mixer chain (heroTitlePose), her scale + floor (heroTitleGround)
+   and the hero-change swarm (heroSwap) -- anchored on TPOSE.root / TPOSE.scene instead of selRoot / stage. tposeOn() is what those read instead of selecting. */
+const TPOSE = { ext: false, root: null, scene: null, swap: null };
+function tposeOn() { return selecting || TPOSE.ext; }
+function tAnc() { return (TPOSE.ext && TPOSE.root) || selRoot; }
+function tScn() { return (TPOSE.ext && TPOSE.scene) || stage; }
+function tRec() { return TPOSE.ext ? TPOSE.rec || RECS[charId] : RECS[selVarId()]; }
 const SEL = { yaw: -.5, turn: .45 }; try { const v = parseFloat(localStorage.getItem('jax.tturn')); if (isFinite(v)) SEL.turn = v; } catch (e) {} /* (build 734, his: "they're facing 45 deg to the LEFT, closed off -- turn them the OTHER way, open to the camera"): turn flipped -.2 -> +.45 rad (~26 deg the other way); perf LOOK > TITLE TURN */ // (build 411) turn: radians off facing the camera (~11 deg, for shape; yaw is no longer used on the title) // (build 83: the OTHER way -- the launcher off to her far side, her face toward the camera) // (build 79: 50 deg -- his RPG pose aimed it 24 deg off the camera, "pointed at the camera, can't really see her") // radians: turned toward his left, so his right shoulder (the launcher) comes round to the camera and the tube runs across the frame
 const selEl = document.getElementById('select'), selName = document.getElementById('selname');
 for (const id of ['selprev', 'selnext']) { const b = document.getElementById(id); if (b) b.addEventListener('pointerdown', () => { if (document.body.classList.contains('artarrows')) { b.classList.add('press'); setTimeout(() => b.classList.remove('press'), 140); } }, true); } /* (1234) the art arrows' press beat */
@@ -229,10 +237,10 @@ function animate(dt, moveLocal, speed01) {
   // (build: the AIRBORNE RULE) off the ground the base layer is ALWAYS an air clip -- never the idle / run / stand (a slide's recovery, a short hop, a step off)
   if (!over && !P.sk && !P.grounded && !P.wr && (P.air > .04 || P.vel.y > 1)) { over = P.jumpT < AIR.jumpFor ? 'jump' : 'float'; if (over === 'jump') overT = P.jumpT + .05; }
   // (769) THE DANCE: the title's (TITLE POSE DANCE), or a victory jig's slice -- whole body, no gun hold
-  const jig = selecting ? null : jigTick(dt, speed01);
-  const rcD = RECS[charId]; if (selecting && rcD && SELDANCE.per && tqDance()) ensureDanceAct(rcD, 'groove', heroDance(rcD.def.id)); /* (MORE DANCES) her own select dance, loaded once */
-  const idleD = selecting || jig ? null : idleDanceTick(dt, speed01, rcD);
-  if (!over && act.dance && selecting && tqDance()) over = SELDANCE.per && act.groove ? 'groove' : 'dance';
+  const jig = tposeOn() ? null : jigTick(dt, speed01);
+  const rcD = RECS[charId]; if (tposeOn() && rcD && SELDANCE.per && tqDance()) ensureDanceAct(rcD, 'groove', heroDance(rcD.def.id)); /* (MORE DANCES) her own select dance, loaded once */
+  const idleD = tposeOn() || jig ? null : idleDanceTick(dt, speed01, rcD);
+  if (!over && act.dance && tposeOn() && tqDance()) over = SELDANCE.per && act.groove ? 'groove' : 'dance';
   else if (!over && jig && act[jig.clip]) { over = jig.clip; overT = jig.from + jig.t * DANCEB.rate(); }
   else if (!over && idleD && act[idleD]) over = idleD; /* (MORE DANCES) the idle boogie / the boombox */
   // the RPG / grenade hold owns the upper body unless a whole-body move (swing, roll, flip) is playing; in the air it only does while
@@ -245,7 +253,7 @@ function animate(dt, moveLocal, speed01) {
   const idle2 = !over && act.idle2 && P.stillT > IDLE2.after && weapon() === 'grenade'; // (his: with a gun out the second idle swung the RPG / pistol about -- it waits for empty hands)
   // the PISTOL is only raised while shooting (his: "if you're not shooting she should just be running with my run animations"), then for
   // COMBAT.hold after the last shot; the RPG rides the shoulder all the time
-  const pisDown = isPis() && !(P.aimNow || input.firing || P.downT > 0 || (P.shotT != null && clock - P.shotT < AIMUP.hold) /* (612) a touch shot: raised for its aim */ || (selecting && !tqIdle())); /* (629) TITLE POSE IDLE: her own idle, the gun down */ /* (build 493) on the title EVERY hero stands in the upright ready stance (CYANIDE's own idle hunched + bowed her head: the 'looking down' look); the cursor aims it (titleAim) */ // (his, build 58: the moment the thumb leaves the right stick she runs free)
+  const pisDown = isPis() && !(P.aimNow || input.firing || P.downT > 0 || (P.shotT != null && clock - P.shotT < AIMUP.hold) /* (612) a touch shot: raised for its aim */ || (tposeOn() && !tqIdle())); /* (629) TITLE POSE IDLE: her own idle, the gun down */ /* (build 493) on the title EVERY hero stands in the upright ready stance (CYANIDE's own idle hunched + bowed her head: the 'looking down' look); the cursor aims it (titleAim) */ // (his, build 58: the moment the thumb leaves the right stick she runs free)
   const bare = weapon() === 'none'; /* (build 474, his: "she goes unarmed, but she's running around in a RIFLE POSE ... she should be running around UNARMED"): no gun = no hold, the plain runs */
   const holdUp = !DANCEN.has(over) && !P.kd && !swapping && !nade && !bare && !idle2 && !pisDown && !(MELCLIPS.includes(over) || over === 'slam' || over === 'tuck' || over === 'flip_open' || over === 'chop' || over === 'sweep' || over === 'roll' || over === 'flip' || over === 'slide' || over === 'fallroll' || over === 'hithead1' || over === 'hithead2') && (P.grounded || shooting || over === 'jump' || over === 'land');
   /* (05z) ON BLADES: his move brain's weight table (girlAnimMoves r159) is the base layer -- a move above (melee, a hit, a slide) still wins */
@@ -302,7 +310,7 @@ function animate(dt, moveLocal, speed01) {
     : over === 'fallroll' ? BLEND.froll : over === 'land' || over && over.startsWith('hithead') ? BLEND.land : BLEND.base;
   if (P.slideJump && (P.grounded || P.jumpT > .2)) P.slideJump = false; const rateJ = P.slideJump ? 26 : (over === 'jump' || over === 'float') && P.jumpT < .25 && P.jumps === 1 ? 16 : 0; /* (614) the takeoff: run -> jump in ~.15 s, not a smear */ /* slide -> jump: a ~.1 s crossfade */
   let sl = 0, su = 0; if (P.melOut) { P.melOut.t -= dt; if (P.melOut.t <= 0 || P.mel) P.melOut = null; }
-  const rateD = DANCEN.has(over) ? (jig ? JIG.inR : over === idleD ? IDLED.inR : DANCEB.blend) : JIG.cutT > 0 ? JIG.cut : [...DANCEN].some(n => W[n] && W[n].lo > .02) ? (selecting ? DANCEB.blend : JIG.outR) : 0; /* (769) the dance eases in / out; a cut jig leaves fast */
+  const rateD = DANCEN.has(over) ? (jig ? JIG.inR : over === idleD ? IDLED.inR : DANCEB.blend) : JIG.cutT > 0 ? JIG.cut : [...DANCEN].some(n => W[n] && W[n].lo > .02) ? (tposeOn() ? DANCEB.blend : JIG.outR) : 0; /* (769) the dance eases in / out; a cut jig leaves fast */
   if (P.flipOutT > 0) P.flipOutT -= dt; const rateF = P.flipOutT > 0 ? BLEND.flipOut : 0; /* (his) out of a finished air flip: tuck -> the live air pose in ~.2 s */
   const rateX = skT ? Math.LN2 / (skT.snap ? SKB.snap : SKB.blend) /* (05z) his blend: half-life .055 s, .035 on a hard landing */ : rateD || Math.max(rateJ, rateF, P.melOut && !over ? Math.max(rate, P.melOut.k) : rate); /* EARLY EXIT: a quick crossfade out of a cut strike */
   for (const n in act) { W[n].lo = damp(W[n].lo, lo[n] || 0, rateX, dt); W[n].up = damp(W[n].up, up[n] || 0, rateX, dt); sl += W[n].lo; su += W[n].up; }
@@ -344,7 +352,7 @@ function animate(dt, moveLocal, speed01) {
   if (rc && rc.wFix) { rc.wR.quaternion.copy(rc.wFix.q); rc.wR.position.copy(rc.wFix.p); }
   // (build 634, his: "for those pistol aims, just tilt his head up so he's looking straight"): her gun clips bow the head to sight down the barrel -- on ROBOTHEAD's
   // deep TV head that put the head box over the gun. With a gun up, his neck + head ease toward their rest (level, straight ahead) by def.aimHead
-  if (rc && rc.def.aimHead && rc.headRest) { P.aimHeadK = damp(P.aimHeadK || 0, holdUp && !selecting ? 1 : 0, 10, dt); if (P.aimHeadK > .001) for (const [b, q] of rc.headRest) b.quaternion.slerp(q, rc.def.aimHead * P.aimHeadK); }
+  if (rc && rc.def.aimHead && rc.headRest) { P.aimHeadK = damp(P.aimHeadK || 0, holdUp && !tposeOn() ? 1 : 0, 10, dt); if (P.aimHeadK > .001) for (const [b, q] of rc.headRest) b.quaternion.slerp(q, rc.def.aimHead * P.aimHeadK); }
   if (P.posed && rc && rc.spine && spine2) { const br = Math.sin(clock * 2 * Math.PI / POSE.breathT) * POSE.breath * (1 - speed01);
     rc.spine.rotateX(br * .4); spine2.rotateX(br * .6); rc.spine.updateMatrixWorld(true); }
   // POSTURE (build 93, his: "when she runs she bends over a little... the torso and head just bob instead of staying up"): with a gun pose
@@ -720,7 +728,10 @@ function plantFeet() { if (tartActive()) return; /* (532) her painting stands in
   if (drop > 0) { L.was = L.hips.position.clone(); const hp = L.hips.getWorldPosition(new THREE.Vector3()); hp.y -= drop; L.hips.parent.worldToLocal(hp); L.hips.position.copy(hp); L.set = hp.clone(); L.hips.updateMatrixWorld(true); }
   L.forEach((g, i) => { g.Foot.updateMatrixWorld(true); const a = g.Foot.getWorldPosition(new THREE.Vector3()); legIK(g.UpLeg, g.Leg, g.Foot, a.y - anc[i].y); });
   model.updateMatrixWorld(true); SELG.ikDbg = { drop: +drop.toFixed(3), before: ty.map(x => +x.toFixed(3)), after: L.map(g => +g.ToeBase.getWorldPosition(v).y.toFixed(3)) }; }
-function selGround() { if (!model || !selecting) return; try { if (QDROP.ph === 'fall') return; } catch (e) {} /* (1830) the trapdoor drop moves her */ const id = charId; let L = SELG.bones[id];
+function selGround() { if (!model || !selecting) return; heroTitleGround(selRoot.getWorldPosition(new THREE.Vector3()).y + (() => { try { const K = SIGF.on && SIGF.K; return K && K.dish && K.mesh.visible ? K.mesh.position.y - selRoot.getWorldPosition(new THREE.Vector3()).y + K.top : 0; } catch (e) { return 0; } })(), selRoot); }   /* (1975) she stands ON the sigil's stepped dish (08g) */
+/* (2035) her title SCALE + her soles on the floor at world height floorW (the title: selRoot's deck; the hub: its stage) -- writes model.scale + model.position.y
+   (x / z zeroed on a hero change), relative to her parent; the contact shadow under her joins shadowRoot */
+function heroTitleGround(floorW, shadowRoot) { if (!model || !tposeOn()) return; try { if (QDROP.ph === 'fall') return; } catch (e) {} /* (1830) the trapdoor drop moves her */ const id = charId; let L = SELG.bones[id];
   if (!L) { L = SELG.bones[id] = []; model.traverse(o => { if (o.isBone && /foot|toe/i.test(o.name)) L.push(o); }); }
   if (SELG.at !== id) { if (SELG.prevModel && SELG.prevModel !== model) SELG.prevModel.scale.setScalar(1); SELG.prevModel = model; SELG.at = id; model.position.set(0, 0, 0); SELG.y = null; }
   const sc = SELG.s[id] || 1; model.scale.setScalar(sc); const y0 = model.position.y; model.position.y = 0; model.updateMatrixWorld(true);
@@ -731,14 +742,14 @@ function selGround() { if (!model || !selecting) return; try { if (QDROP.ph === 
   if (SELG.k[id] == null) { let mg = Infinity; const bx = new THREE.Box3(); // the posed mesh's lowest point, once
     model.traverse(o => { if (o.isSkinnedMesh && o.visible) { o.computeBoundingBox(); bx.copy(o.boundingBox).applyMatrix4(o.matrixWorld); mg = Math.min(mg, bx.min.y); } });
     SELG.k[id] = isFinite(mb) && isFinite(mg) ? mb - mg : 0; }
-  const floor = selRoot.getWorldPosition(v).y + (() => { try { const K = SIGF.on && SIGF.K; return K && K.dish && K.mesh.visible ? K.mesh.position.y - selRoot.getWorldPosition(new THREE.Vector3()).y + K.top : 0; } catch (e) { return 0; } })(), /* (1975) she stands ON the sigil's stepped dish (08g) */ sole = isFinite(mb) ? mb - SELG.k[id] * sc : floor, want = floor - sole;
+  const floor = floorW, sole = isFinite(mb) ? mb - SELG.k[id] * sc : floor, want = floor - sole;
   if (!SELG.s[id] && isFinite(mb)) { let hip = null; model.traverse(o => { if (!hip && o.isBone && /hips$/i.test(o.name)) hip = o; }); // once per hero, at scale 1: her hips over her soles -> her title scale
     if (hip) SELG.s[id] = clamp(SELG.hipRef / Math.max(.3, hip.getWorldPosition(new THREE.Vector3()).y - sole), .85, 1.15); }
   if (!SELG.shadow) { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 4, 64, 64, 64);
     gr.addColorStop(0, 'rgba(8,0,16,.85)'); gr.addColorStop(.55, 'rgba(8,0,16,.4)'); gr.addColorStop(1, 'rgba(8,0,16,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; // (build 419) a soft CONTACT SHADOW on the floor under her feet: flat, so it foreshortens with the deck
     const m = SELG.shadow = new THREE.Mesh(new THREE.PlaneGeometry(.95, .95), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false, fog: false }));
-    m.rotation.x = -Math.PI / 2; m.position.y = .006; m.renderOrder = 2; selRoot.add(m); }
+    m.rotation.x = -Math.PI / 2; m.position.y = .006; m.renderOrder = 2; (shadowRoot || selRoot).add(m); } if (shadowRoot && SELG.shadow.parent !== shadowRoot) shadowRoot.add(SELG.shadow);
   if (typeof PLANT !== 'undefined' && PLANT.on) { model.position.y = 0; model.updateMatrixWorld(true); const sh = plantFeetNow(selFloorAt, 1); if (dW > .01) { const R = dfeetRest(); if (R) { const wp = model.getWorldPosition(new THREE.Vector3()), fl = selFloorAt(wp.x, wp.z, wp.y), yl = model.position.y + (fl - wp.y) - R.sole * model.scale.y; model.position.y += (yl - model.position.y) * dW; model.updateMatrixWorld(true); } } SELG.y = model.position.y; SELG.last = { id, lift: +sh.toFixed(3), plant: PLANT.dbg }; return; }   /* (07b IDLE FEET PLANT) her real soles onto the stage's own floor mesh */
   SELG.y = SELG.y == null ? want : SELG.y + (want - SELG.y) * .35; model.position.y = isFinite(SELG.y) ? SELG.y : y0; SELG.last = { id, lift: +want.toFixed(3), k: +SELG.k[id].toFixed(3) }; }
 /* (Colin on 1644: "a foot-flattening / ground algorithm fights dances that lift a foot: feet turn sideways, twitch ... for the select screen, feet PLANTED
@@ -749,7 +760,7 @@ function selGround() { if (!model || !selecting) return; try { if (QDROP.ph === 
    hips come down if a leg cannot reach). Her body height is set once from her rest soles onto the stage floor (no per-frame plant bob). Eased in / out with
    the dance's own weight. Perf PLAYER & MOVES: SELECT DANCE FEET: PLANTED / FREE (jax.dfeet). */
 const DFEET = { on: (() => { try { return localStorage.getItem('jax.dfeet') !== 'FREE'; } catch (e) { return true; } })(), R: {}, dbg: null };
-function selDanceW() { const rc = RECS[charId]; if (!rc || !rc.W || !selecting || rc.scene !== model) return 0; let w = 0; for (const n of DANCEN) if (rc.W[n]) w = Math.max(w, rc.W[n].lo || 0); return clamp(w, 0, 1); }
+function selDanceW() { const rc = RECS[charId]; if (!rc || !rc.W || !tposeOn() || rc.scene !== model) return 0; let w = 0; for (const n of DANCEN) if (rc.W[n]) w = Math.max(w, rc.W[n].lo || 0); return clamp(w, 0, 1); }
 function dfeetRest() { const rc = RECS[charId]; if (!rc || !rc.restLocal || rc.scene !== model) return null; const R0 = DFEET.R[charId]; if (R0 && R0.root === model) return R0.ok ? R0 : null;
   const R = DFEET.R[charId] = { root: model, ok: false }, by = {}; let hips = null; model.traverse(o => { if (!o.isBone) return; if (!hips && /Hips$/.test(o.name)) hips = o; const m = o.name.match(/(Left|Right)(UpLeg|Leg|Foot|ToeBase)$/); if (m && !(by[m[1]] && by[m[1]][m[2]])) (by[m[1]] = by[m[1]] || {})[m[2]] = o; });
   if (!hips || !['Left', 'Right'].every(sd => by[sd] && by[sd].UpLeg && by[sd].Leg && by[sd].Foot)) return null;
@@ -1001,7 +1012,7 @@ window.TGA = TGA; window.tgaBonesDbg = s => tgaBones(s); // (debug: the title gu
 // eased with the facing (TGA.faceS) -- the camera is off her axis, so a model-space mirror read lopsided on screen (the left gun tipped out + back over her shoulder)
 function tgaHoldQ(out) { model.getWorldQuaternion(out); const fs = TGA.faceS ?? 1; if (fs > .999 || typeof camera === 'undefined') return out; const lc = model.worldToLocal(camera.getWorldPosition(new THREE.Vector3())), a0 = Math.atan2(lc.x, lc.z);
   return out.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), 2 * a0 * (1 - fs) / 2)); }
-function tgaFace() { if (!TGA.face || !model || !selecting) return; const rc = RECS[charId]; if (!rc) return; let hips = rc.hipsB; if (!hips) model.traverse(o => { if (!hips && o.isBone && /Hips$/.test(o.name)) hips = o; }); rc.hipsB = hips; if (!hips) return;
+function tgaFace() { if (!TGA.face || !model || !tposeOn()) return; const rc = RECS[charId]; if (!rc) return; let hips = rc.hipsB; if (!hips) model.traverse(o => { if (!hips && o.isBone && /Hips$/.test(o.name)) hips = o; }); rc.hipsB = hips; if (!hips) return;
   { const want = TGA.mirror !== false && TGA.side === 'Left' ? -1 : 1, now = performance.now(), dt = Math.min(.1, (now - (TGA.faceT || now)) / 1000); TGA.faceT = now; TGA.faceS = (TGA.faceS ?? want) + (want - (TGA.faceS ?? want)) * (1 - Math.exp(-dt * 5)); } /* (1249, his: "the left-hand hold looks awkward -- make it the true mirror") her body opens to the camera on the GUN's side: the facing mirrors (eased) when the gun is in the left hand */
   let fEff = TGA.face; { const fs = TGA.faceS ?? 1; if (fs < .999 && typeof camera !== 'undefined') { const lc = model.worldToLocal(camera.getWorldPosition(new THREE.Vector3())), a0 = Math.atan2(lc.x, lc.z) * 57.3; fEff = TGA.face + (2 * a0 - 2 * TGA.face) * (1 - fs) / 2; } } /* the MIRROR about the camera's line (her base pose is turned too): left = 2 x the camera's angle - the right's */
   TGA.fEff = fEff; const qy = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), fEff * Math.PI / 180), wq = hips.getWorldQuaternion(new THREE.Quaternion()), pq = hips.parent.getWorldQuaternion(new THREE.Quaternion()); hips.quaternion.copy(pq.invert().multiply(qy.multiply(wq))); hips.updateMatrixWorld(true); }
@@ -1014,7 +1025,7 @@ function tgaFace() { if (!TGA.face || !model || !selecting) return; const rc = R
    the title gun arm is driving (TGA.side). A per-hero row field; perf TITLE: RELIC FREE ARM 0 / 10 / 20 (default) / 30 deg (jax.relicarm). */
 const FREEARM = { deg: { relic: (() => { try { const v = localStorage.getItem('jax.relicarm'); return v === null ? null : +v; } catch (e) { return null; } })() }, B: {}, err: 0 };
 const _faA = new THREE.Vector3(), _faQ = new THREE.Quaternion(), _faW = new THREE.Quaternion(), _faP = new THREE.Quaternion();
-function selFreeArm() { if (!selecting || !model) return; const rc = RECS[charId], F = rc && rc.def.selFreeArm; if (!F) return; const deg = FREEARM.deg[charId] ?? F.deg; if (!deg || (TGA.on && F.side === TGA.side)) return;
+function selFreeArm() { if (!tposeOn() || !model) return; const rc = RECS[charId], F = rc && rc.def.selFreeArm; if (!F) return; const deg = FREEARM.deg[charId] ?? F.deg; if (!deg || (TGA.on && F.side === TGA.side)) return;
   const key = charId + F.side; let arm = FREEARM.B[key]; if (!arm || arm.root !== model) { let a = null; model.traverse(o => { if (!a && o.isBone && new RegExp(F.side + 'Arm$').test(o.name)) a = o; }); if (!a) return; FREEARM.B[key] = arm = { b: a, root: model }; }
   const b = arm.b; model.updateMatrixWorld(true); _faA.set(0, 0, 1).transformDirection(model.matrixWorld);   /* her forward */
   _faQ.setFromAxisAngle(_faA, (F.side === 'Left' ? 1 : -1) * deg * Math.PI / 180); b.getWorldQuaternion(_faW); b.parent.getWorldQuaternion(_faP); b.quaternion.copy(_faP.invert().multiply(_faQ.multiply(_faW))); b.updateMatrixWorld(true); }
@@ -1022,7 +1033,7 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FREEARM.deg.relic = D[(D.indexOf(cur()) + 1) % D.length]; try { localStorage.setItem('jax.relicarm', String(FREEARM.deg.relic)); } catch (er) {} l(); }); perfRow('TITLE', b);
   if (window.JAX) window.JAX.freearm = FREEARM; }, 0);
 const DARM = { on: (() => { try { return localStorage.getItem('jax.darm') !== 'HOLD'; } catch (e) { return true; } })() };
-function tgaDancing() { return DARM.on && selecting && typeof tqDance === 'function' && tqDance(); }
+function tgaDancing() { return DARM.on && tposeOn() && typeof tqDance === 'function' && tqDance(); }
 function tgaHoldK() { return tgaDancing() ? 0 : TGA.holdK; }
 function tgaRest() { return TGA.mode === 'HAND' ? 'held' : 'hip'; } // where her gun rests between shots: in hand (HAND) or holstered
 const _tgaX = new THREE.Vector3(), _tgbX = new THREE.Vector3(), _tgcX = new THREE.Vector3(), _tgdX = new THREE.Vector3(), _tgqX = new THREE.Quaternion(), _tgq2X = new THREE.Quaternion(), _tgM2X = new THREE.Matrix4(), _tgPlX = new THREE.Plane(), _tgRcX = new THREE.Raycaster();
@@ -1067,7 +1078,7 @@ function tgaReset() { /* (1127, his: "swap between a bunch of characters -- the 
   half-finished swing; pending shot timers are orphaned (TGA.tok) */ TGA.char = charId; TGA.side = TGA.mode === 'LEFT' ? 'Left' : 'Right'; TGA.st = tgaRest(); TGA.k = 0; TGA.mv = null; TGA.mvKey = TGA.st; TGA.mvFrom = null;
   TGA.toss = null; TGA.tossReq = null; TGA.tok++; TGA.aimXY = null; TGA.bodyK = 0; TGA.turn = 0; TGA.stat2 = null; TGA.dirCur.set(0, -1, 0); TGA.distCur = .5; TGA.rCur = .4; TGA.poleCur.set(1, 0, 0); TGA.resets = (TGA.resets || 0) + 1; }
 function titleGunArm(dt) { const g = tgaGun(); if (TGA.char !== charId || (TGA.rig && TGA.rig !== model)) tgaReset(); TGA.rig = model; TGA.fEff = 0;
-  if (!TGA.on || !selecting || !model || !model.visible || tartActive() || TQ.pose === 'AIM') { if (g) g.visible = false; TGA.k = 0; return; }
+  if (!TGA.on || !tposeOn() || !model || !model.visible || tartActive() || TQ.pose === 'AIM') { if (g) g.visible = false; TGA.k = 0; return; } if (g && g.parent !== tScn()) tScn().add(g); /* (2035) the title gun lives in whichever scene she is posed in */
   let B = tgaBones(TGA.side); if (!B) { if (g) g.visible = false; return; } model.updateMatrixWorld(true); tgaFace();
   if (TGA.toss) { const T = TGA.toss, u = (performance.now() - T.t0) / 1000 / (T.T * (TGA.slow || 1)); if (!T.sw && u >= .17) { T.sw = 1; try { if (typeof sfxToss === 'function') sfxToss('throw', T.T * (TGA.slow || 1)); } catch (e) {} } /* (sound) the swoosh at the RELEASE (the flick's top) */ /* (1116) THE TOSS: the gun flies up off one hand, flips once, lands in the other (both arms free to dance meanwhile) */
     if (u >= 1) { /* (1127) THE CATCH -> the hold (or a shot asked for mid-toss): the hold's swing starts from EXACTLY where the catch arm is (its direction, reach, elbow pole +
@@ -1374,7 +1385,7 @@ function twTick(dt) { if (!TW.on || !selecting) { if (TW.root) TW.root.visible =
 // appears (parked far away), so nothing recompiles at the reveal. A new turn cancels it. Perf LOOK: TITLE REVEAL ON / OFF (jax.treveal)
 function twClipModel() { const g = TGA.gun; if (g && !g.userData.twClip) { g.userData.twClip = 1; g.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (m && !m.clippingPlanes) m.clippingPlanes = [TW.clip]; }); } /* her holstered gun builds with her */
   if (!model || model.userData.twClip) return; model.userData.twClip = 1; model.traverse(o => { if (!o.isMesh) return; for (const m of [].concat(o.material)) if (m && !m.clippingPlanes) { m.clippingPlanes = [TW.clip]; } }); }
-function twRevealFx() { if (TW.rv.fx) return TW.rv.fx; const g = new THREE.Group(); g.visible = false; stage.add(g);
+function twRevealFx() { if (TW.rv.fx) return TW.rv.fx; const g = new THREE.Group(); g.visible = false; tScn().add(g);
   const addM = c => new THREE.MeshBasicMaterial({ color: c, toneMapped: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
   // (907) the scan edge: a soft ring (a radial-falloff band, not a glow ball) + its bright core line
   const bandT = twCanvas(256, 8, (c, w, h) => { const gr = c.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(.72, 'rgba(255,255,255,.12)'); gr.addColorStop(.93, 'rgba(255,255,255,.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.fillRect(0, 0, w, h); });
@@ -1393,13 +1404,13 @@ function twRevealFx() { if (TW.rv.fx) return TW.rv.fx; const g = new THREE.Group
   return TW.rv.fx = { g, band, core, beams, nodes, sparks, sp, sv, sl, NS, col, burst }; }
 function twRevealEnd() { const R = TW.rv; R.t = -1; TW.clip.constant = 1e5; if (R.fx) R.fx.g.visible = false; }
 function twRevealTick(dt) { const R = TW.rv; if (!R.on) { if (R.t >= 0) twRevealEnd(); R.pend = false; return; } twClipModel();
-  if (TSW.n > 0 && model) { tswPatch(model); if (R.pend && !HVSW.quick && model.visible && RECS[selVarId()] && model === RECS[selVarId()].scene) { twRevealEnd(); if (tswForm(RECS[selVarId()])) { R.pend = false; return; } } } /* (917) the SWARM forms her instead of the scan */
+  if (TSW.n > 0 && model) { tswPatch(model); if (R.pend && !HVSW.quick && model.visible && tRec() && model === tRec().scene) { twRevealEnd(); if (tswForm(tRec())) { R.pend = false; return; } } } /* (917) the SWARM forms her instead of the scan */
   if (R.pend && R.t >= 0 && R.model === model) R.pend = false; /* already building this one */
-  if (R.pend && model && model.visible && RECS[selVarId()] && model === RECS[selVarId()].scene) { R.pend = false; R.t = 0; R.model = model; R.wall = performance.now(); const rec = RECS[selVarId()];
-    if (!rec.twH) { let h = null; model.traverse(o => { if (!h && o.isBone && /Head$/.test(o.name)) h = o; }); selRoot.updateMatrixWorld(true); rec.twH = h ? h.getWorldPosition(new THREE.Vector3()).y - selRoot.getWorldPosition(new THREE.Vector3()).y + .22 : 1.75; }
+  if (R.pend && model && model.visible && tRec() && model === tRec().scene) { R.pend = false; R.t = 0; R.model = model; R.wall = performance.now(); const rec = tRec();
+    if (!rec.twH) { let h = null; model.traverse(o => { if (!h && o.isBone && /Head$/.test(o.name)) h = o; }); tAnc().updateMatrixWorld(true); rec.twH = h ? h.getWorldPosition(new THREE.Vector3()).y - tAnc().getWorldPosition(new THREE.Vector3()).y + .22 : 1.75; }
     R.h = rec.twH; try { sfxSet('plasma', .22, 1.55, 1.7); } catch (e) {} }
   if (R.t >= 0 && (R.model !== model || performance.now() - (R.wall || 0) > 1500 * (TGA.slow || 1) * Math.max(1, (R.scan + R.flash + R.end) / 1))) { twRevealEnd(); return; } /* (909) the plane ALWAYS resets: a hero swap, or 1.5 s of wall clock (slow frames no longer leave her clipped) */
-  if (R.t < 0) return; R.t += dt; const F = twRevealFx(), T = R.flash + R.scan + R.end, u = R.t, base = selRoot.getWorldPosition(new THREE.Vector3());
+  if (R.t < 0) return; R.t += dt; const F = twRevealFx(), T = R.flash + R.scan + R.end, u = R.t, base = tAnc().getWorldPosition(new THREE.Vector3());
   const sm = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
   let y; if (u < R.flash) y = -.05; else y = -.05 + (R.h + .1) * sm((u - R.flash) / R.scan); TW.clip.constant = base.y + y; // keep y <= the plane
   F.g.visible = true; F.g.position.set(base.x, base.y, base.z); const scanOn = u >= R.flash && u < R.flash + R.scan, t = performance.now() / 1000, top = 2.0;
@@ -1462,7 +1473,7 @@ function tswEnsure() { if (TSW.mesh) return TSW.mesh; const N = TSW.CAP, g = new
       .replace('#include <begin_vertex>', 'vec3 transformed = vec3(position); { ' + rot + ' transformed.xz = tr * transformed.xz; transformed.yz = tr * transformed.yz; } transformed = transformed * iP.w + iP.xyz; vTc = iC;');
     sh.fragmentShader = 'uniform float uEmi; varying vec3 vTc;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= vTc;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vTc * uEmi;'); };
   m.customProgramCacheKey = () => 'tswcube';
-  const mesh = new THREE.InstancedMesh(g, m, N); mesh.count = 0; mesh.frustumCulled = false; mesh.visible = false; mesh.userData.tkeep = 1; mesh.castShadow = false; stage.add(mesh); TSW.mesh = mesh; TSW.uE = uE;
+  const mesh = new THREE.InstancedMesh(g, m, N); mesh.count = 0; mesh.frustumCulled = false; mesh.visible = false; mesh.userData.tkeep = 1; mesh.castShadow = false; tScn().add(mesh); TSW.mesh = mesh; TSW.uE = uE;
   const f = n => new Float32Array(n); Object.assign(TSW, { P, C, A, p: f(N * 3), v: f(N * 3), c: f(N * 3), c0: f(N * 3), sz: f(N), ar: f(N), ms: f(N), dl: f(N), ld: new Uint8Array(N), lk: new Uint8Array(N), ang: f(N), spin: f(N), tg: f(N * 3), rel: f(N), s0: f(N * 3), own: new Uint8Array(N), ph: f(N) });
   for (let i = 0; i < N; i++) { TSW.ar[i] = 5 + Math.random() * 7; TSW.ms[i] = 2.4 + Math.random() * 2.2; TSW.ld[i] = i & 3; TSW.ang[i] = Math.random() * 6.283; TSW.spin[i] = (Math.random() - .5) * 14; TSW.sz[i] = .013 + Math.pow(Math.random(), 3) * .05; /* (927) cubes of various sizes: mostly small, a few chunky */ TSW.ph[i] = Math.random() * 6.283; }
   return mesh; }
@@ -1486,7 +1497,7 @@ function tswSample(rec) { if (rec.tsw) return rec.tsw; const N = TSW.CAP, M = []
   return rec.tsw = { M, mi, vi, col }; }
 function tswTargets(S, n, out) { const v = new THREE.Vector3(); for (let i = 0; i < n; i++) { const m = S.M[S.mi[i]].o; m.getVertexPosition(S.vi[i], v); v.applyMatrix4(m.matrixWorld); out[i * 3] = v.x; out[i * 3 + 1] = v.y; out[i * 3 + 2] = v.z; } }
 // FORM: from the live swarm if there is one (it re-streams from where it is), else poured from the drum + the nozzles
-function tswForm(rec) { if (TSW.style === 'FIELD') return tswFieldForm(rec); const S = tswSample(rec); if (!S) return false; TSW.M.value = 0; tswEnsure(); const n = Math.min(TSW.n, TSW.CAP), base = selRoot.getWorldPosition(new THREE.Vector3()); tswPatch(rec.scene); tswPatch(TGA.gun);
+function tswForm(rec) { if (TSW.style === 'FIELD') return tswFieldForm(rec); const S = tswSample(rec); if (!S) return false; TSW.M.value = 0; tswEnsure(); const n = Math.min(TSW.n, TSW.CAP), base = tAnc().getWorldPosition(new THREE.Vector3()); tswPatch(rec.scene); tswPatch(TGA.gun);
   if (TSW.outM && TSW.outM !== rec.scene) TSW.outM.visible = false; TSW.outM = null;
   const fresh = TSW.mode !== 'out', p = TSW.p, v = TSW.v; TSW.c0.set(TSW.c); tswTargets(S, n, TSW.tg); let y0 = 1e9, y1 = -1e9; for (let i = 0; i < n; i++) { y0 = Math.min(y0, TSW.tg[i * 3 + 1]); y1 = Math.max(y1, TSW.tg[i * 3 + 1]); }
   const SRC = tswSrc(base); for (let i = 0; i < n; i++) { const i3 = i * 3, hf = (TSW.tg[i3 + 1] - y0) / Math.max(.1, y1 - y0); TSW.dl[i] = hf * .08 + Math.random() * .07; TSW.lk[i] = 0; TSW.own[i] = fresh || i >= TSW.nLive ? 0 : 1; TSW.s0[i3] = p[i3]; TSW.s0[i3 + 1] = p[i3 + 1]; TSW.s0[i3 + 2] = p[i3 + 2];
@@ -1494,7 +1505,7 @@ function tswForm(rec) { if (TSW.style === 'FIELD') return tswFieldForm(rec); con
   tswShadow(rec.scene, false); TSW.sc = clamp(Math.sqrt(4000 / n), .75, 1.35); TSW.mode = 'form'; TSW.t = 0; TSW.rec = rec; TSW.S_ = S; TSW.nLive = n; TSW.y0 = y0; TSW.y1 = y1; TSW.chimed = false; TSW.swept = false;
   TSW.On.value = 1; TSW.D.value = 0; TSW.S.value = y0 - .1; TSW.B.value.copy(base); TSW.E.value.copy(new THREE.Color(TW.col[rec.def.id] || '#36f4ff')).multiplyScalar(1.6); TSW.mesh.visible = true; TSW.mesh.count = n; return true; }
 // EXIT: she goes to energy, her cells vanish top-down; voxels burst off her surface + pink / blue smoke
-function tswOut() { if (!TSW.n || !model || !selecting) return false; if (TSW.style === 'FIELD') return tswFieldOut(); const rec = RECS[selVarId()]; if (!rec || rec.scene !== model) return false; const S = tswSample(rec); if (!S) return false; TSW.M.value = 0; tswEnsure(); tswPatch(model); const n = Math.min(TSW.n, TSW.CAP), base = selRoot.getWorldPosition(new THREE.Vector3());
+function tswOut() { if (!TSW.n || !model || !tposeOn()) return false; if (TSW.style === 'FIELD') return tswFieldOut(); const rec = tRec(); if (!rec || rec.scene !== model) return false; const S = tswSample(rec); if (!S) return false; TSW.M.value = 0; tswEnsure(); tswPatch(model); const n = Math.min(TSW.n, TSW.CAP), base = tAnc().getWorldPosition(new THREE.Vector3());
   const wasForm = TSW.mode === 'form'; tswTargets(S, n, TSW.tg); if (!wasForm) TSW.p.set(TSW.tg.subarray(0, n * 3)); let y0 = 1e9, y1 = -1e9; for (let i = 0; i < n; i++) { y0 = Math.min(y0, TSW.tg[i * 3 + 1]); y1 = Math.max(y1, TSW.tg[i * 3 + 1]); }
   for (let i = 0; i < n; i++) { const i3 = i * 3, hf = (TSW.tg[i3 + 1] - y0) / Math.max(.1, y1 - y0), dx = TSW.tg[i3] - base.x, dz = TSW.tg[i3 + 2] - base.z, r = Math.hypot(dx, dz) || 1, k = .35 + Math.random() * 1.1;
     TSW.v[i3] = dx / r * k + (Math.random() - .5) * 1.2; TSW.v[i3 + 1] = .2 + Math.random() * .7; TSW.v[i3 + 2] = dz / r * k + (Math.random() - .5) * 1.2; TSW.dl[i] = (1 - hf) * .32 + Math.random() * .05; TSW.lk[i] = 0; TSW.own[i] = 1;
@@ -1508,9 +1519,9 @@ function tswShadow(o, on) { if (!o) return; o.traverse(c => { if (!c.isMesh) ret
 function tswSrc(base) { const P = TW.pr, out = []; const off = [[-2.6, 2.4, -1.2], [2.6, 2.2, -1], [-1.8, 3, -2.2], [2, 3, -2], [0, 3.4, -2.6]];
   for (let j = 0; j < 5; j++) { let q = null; if (P && j < 2 && P.drum) q = P.drum.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, .85 * P.drum.scale.y, 0)); else if (P && !P.fold && P.nz[j - 2] && P.nz[j - 2].lengthSq() > 0) q = P.nz[j - 2].clone();
     out.push(q || base.clone().add(new THREE.Vector3(...off[j]))); } return out; }
-function tswTick(dt) { tswSmokeTick(Math.min(dt, .04) / (TSW.slow || 1)); if (TSW.mode === 'fin' || TSW.mode === 'fout') return tswFieldTick(dt); if (TSW.mode === 'off' || !TSW.mesh) { tswBed(0, 0, dt); return; } if (!selecting) { tswEnd(); return; } dt = Math.min(dt, .04) / (TSW.slow || 1); /* TSW.slow: a debug slow-motion */
+function tswTick(dt) { if (TPOSE.ext) tHost(); tswSmokeTick(Math.min(dt, .04) / (TSW.slow || 1)); if (TSW.mode === 'fin' || TSW.mode === 'fout') return tswFieldTick(dt); if (TSW.mode === 'off' || !TSW.mesh) { tswBed(0, 0, dt); return; } if (!tposeOn()) { tswEnd(); return; } dt = Math.min(dt, .04) / (TSW.slow || 1); /* TSW.slow: a debug slow-motion */
   if (TSW.mode === 'form' && model !== TSW.rec.scene) { tswEnd(); return; }
-  TSW.t += dt; const T = TSW.T, t = TSW.t, n = TSW.nLive, p = TSW.p, v = TSW.v, c = TSW.c, c0 = TSW.c0, tg = TSW.tg, base = selRoot.getWorldPosition(_tgcX).clone(), now = performance.now() / 1000, sm = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
+  TSW.t += dt; const T = TSW.T, t = TSW.t, n = TSW.nLive, p = TSW.p, v = TSW.v, c = TSW.c, c0 = TSW.c0, tg = TSW.tg, base = tAnc().getWorldPosition(_tgcX).clone(), now = performance.now() / 1000, sm = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
   const form = TSW.mode === 'form', S = TSW.S_, y0 = TSW.y0, y1 = TSW.y1; tswTargets(S, n, tg); const SRC = form ? tswSrc(base) : null; TSW.B.value.copy(base);
   // the field + the solidifier
   let D, SL; if (form) { D = sm(T.b0, T.b1, t) * 1.03; SL = y0 - .1 + (y1 - y0 + .3) * sm(T.s0, T.s1, t); TSW.front = Math.min(y1, Math.max(y0, t < T.s0 ? y0 + (y1 - y0) * Math.min(1, D) : SL)); }
@@ -1550,7 +1561,7 @@ function tswSmokeEnsure() { if (TSW.smoke) return TSW.smoke; const N = 80, g = n
   const m = new THREE.ShaderMaterial({ uniforms: { uH: { value: 800 } }, transparent: true, depthWrite: false, toneMapped: false,
     vertexShader: 'attribute vec4 aC; attribute float aS; uniform float uH; varying vec4 vC; void main() { vC = aC; vec4 mv = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * mv; gl_PointSize = aS * uH * projectionMatrix[1][1] * .5 / max(.1, -mv.z); }',
     fragmentShader: 'varying vec4 vC; void main() { vec2 q = gl_PointCoord - .5; float r = length(q) * 2.; if (r > 1.) discard; float a = (1. - r * r) * (.75 + .25 * sin(atan(q.y, q.x) * 5. + vC.r * 9.)); gl_FragColor = vec4(vC.rgb, a * vC.a); }' });
-  const pts = new THREE.Points(g, m); pts.frustumCulled = false; pts.visible = false; pts.userData.tkeep = 1; pts.renderOrder = 2; stage.add(pts);
+  const pts = new THREE.Points(g, m); pts.frustumCulled = false; pts.visible = false; pts.userData.tkeep = 1; pts.renderOrder = 2; tScn().add(pts);
   return TSW.smoke = { pts, N, pos, col, sz, v: new Float32Array(N * 3), age: new Float32Array(N).fill(9), life: new Float32Array(N).fill(1), s0: new Float32Array(N), s1: new Float32Array(N), rgb: new Float32Array(N * 3), live: false }; }
 function tswSmokeBurst(rec, S, base, y0, y1) { const M = tswSmokeEnsure(), pk = [1, .23, .82], cy = [.21, .95, 1], vi = [.62, .45, 1]; for (let k = 0; k < M.N; k++) { const i = Math.floor(Math.random() * Math.min(TSW.n, TSW.CAP)), i3 = i * 3, hf = (TSW.tg[i3 + 1] - y0) / Math.max(.1, y1 - y0);
     M.pos[k * 3] = TSW.tg[i3]; M.pos[k * 3 + 1] = TSW.tg[i3 + 1]; M.pos[k * 3 + 2] = TSW.tg[i3 + 2]; const dx = TSW.tg[i3] - base.x, dz = TSW.tg[i3 + 2] - base.z, r = Math.hypot(dx, dz) || 1;
@@ -1562,7 +1573,7 @@ function tswSmokeTick(dt) { const M = TSW.smoke; if (!M || !M.live) return; let 
     M.sz[k] = M.s0[k] + (M.s1[k] - M.s0[k]) * (1 - (1 - u) * (1 - u)); const al = (u < .12 ? u / .12 : 1 - (u - .12) / .88) * .62; M.col[k * 4] = M.rgb[k * 3]; M.col[k * 4 + 1] = M.rgb[k * 3 + 1]; M.col[k * 4 + 2] = M.rgb[k * 3 + 2]; M.col[k * 4 + 3] = al; }
   const g = M.pts.geometry; g.attributes.position.needsUpdate = g.attributes.aC.needsUpdate = g.attributes.aS.needsUpdate = true; if (!any) { M.live = false; M.pts.visible = false; } }
 // ---- (932) FIELD: the dissolve-in + laser grid + fine accent bits + the solidifier (see TSW above)
-function tswFieldStart(rec, S, mode) { tswEnsure(); const na = Math.min(TSW.NA, TSW.CAP), base = selRoot.getWorldPosition(new THREE.Vector3()); tswTargets(S, na, TSW.tg); let y0 = 1e9, y1 = -1e9; for (let i = 0; i < na; i++) { y0 = Math.min(y0, TSW.tg[i * 3 + 1]); y1 = Math.max(y1, TSW.tg[i * 3 + 1]); }
+function tswFieldStart(rec, S, mode) { tswEnsure(); const na = Math.min(TSW.NA, TSW.CAP), base = tAnc().getWorldPosition(new THREE.Vector3()); tswTargets(S, na, TSW.tg); let y0 = 1e9, y1 = -1e9; for (let i = 0; i < na; i++) { y0 = Math.min(y0, TSW.tg[i * 3 + 1]); y1 = Math.max(y1, TSW.tg[i * 3 + 1]); }
   const F = TSW.F, cy = new THREE.Color(TW.col[rec.def.id] || '#36f4ff');
   for (let i = 0; i < na; i++) { const i3 = i * 3, hf = (TSW.tg[i3 + 1] - y0) / Math.max(.1, y1 - y0), tn = .38 * hf + .31 + (Math.random() - .5) * .16; /* about when the field reaches its point */
     if (mode === 'fin') { let lo = 0, hi = 1; for (let it = 0; it < 10; it++) { const x = (lo + hi) / 2, dd = (.55 * (.5 - Math.sin(Math.asin(1 - 2 * x) / 3)) + .45 * x) * 1.03; if (dd < tn) lo = x; else hi = x; } const tr = F.b0 + (F.b1 - F.b0) * lo; /* when the field reaches it (the D curve inverted) */ TSW.dl[i] = tr - .5 + Math.random() * .1; TSW.rel[i] = .55 + Math.random() * .2; /* life */
@@ -1574,7 +1585,7 @@ function tswFieldStart(rec, S, mode) { tswEnsure(); const na = Math.min(TSW.NA, 
   TSW.mesh.count = na; TSW.mesh.visible = true; TSW.uE.value = 1.1; tswShadow(rec.scene, false); }
 function tswFieldForm(rec) { const S = tswSample(rec); if (!S) return false; tswPatch(rec.scene); tswPatch(TGA.gun); if (TSW.outM && TSW.outM !== rec.scene) TSW.outM.visible = false; TSW.outM = null;
   tswFieldStart(rec, S, 'fin'); TSW.D.value = 0; TSW.S.value = TSW.y0 - .1; tswSnd('rise'); return true; }
-function tswFieldOut() { const rec = RECS[selVarId()]; if (!rec || rec.scene !== model) return false; const S = tswSample(rec); if (!S) return false; tswPatch(model); if (TSW.mode === 'fin' && TSW.outM) TSW.outM = null;
+function tswFieldOut() { const rec = tRec(); if (!rec || rec.scene !== model) return false; const S = tswSample(rec); if (!S) return false; tswPatch(model); if (TSW.mode === 'fin' && TSW.outM) TSW.outM = null;
   tswFieldStart(rec, S, 'fout'); TSW.outM = model; TSW.D.value = 1.03; TSW.S.value = TSW.y1 + .1; tswSnd('fall'); return true; }
 // (1060, his: "when you pick a character they don't say anything ... they should shoot the thing and then say their catchphrase") THE SELECT BEAT: as a picked hero turns
 // solid (the solidifier starts) -- or at once when there is no build effect -- she snaps her gun UP (a quick aim skyward + a shot) and says her select line (the VO
@@ -1646,8 +1657,8 @@ function selConfirm(go) { if (!selecting || TW.confirming) { if (!TW.confirming)
   const revive = TGA.dead && TBOT.ok; if (revive) { TGA.dead = false; tbotBack(); } /* (1116) the robot was down (blown up < 2.6 s ago): bring it straight back so the final shot always lands */
   const bot = TGA.on && TBOT.root && TBOT.ok && TQ.pose !== 'AIM' && !tartActive(), d0 = revive ? 650 : 0; if (bot) setTimeout(() => { MSHOT.busy = false; TGA.dead = false; robotShot(() => {}); }, d0); if (!FLOW.steps) setTimeout(() => selLine(0), (bot ? 380 : 60) + d0);
   setTimeout(() => addEventListener('pointerdown', skip, true), 150); if (!bot) { setTimeout(fin, 900); return; } const t0 = performance.now(); let deadAt = 0; const poll = () => { if (done) return; const now = performance.now(); if (TGA.dead && !deadAt) deadAt = now; if ((deadAt && now - deadAt > 700) || now - t0 > 4500 + d0) { TW.finLog = { dead: deadAt ? Math.round(deadAt - t0) : null, go: Math.round(now - t0) }; fin(); return; } setTimeout(poll, 50); }; setTimeout(poll, 200 + d0); } /* (1122) the loader comes ~0.7 s after the robot blows up (not on a fixed timer) */
-function tswFieldTick(dt) { if (!selecting) { tswEnd(); return; } dt = Math.min(dt, .04) / (TSW.slow || 1); const form = TSW.mode === 'fin'; if (form && model !== TSW.rec.scene) { tswEnd(); return; }
-  TSW.t += dt; const F = TSW.F, t = TSW.t, n = TSW.nLive, y0 = TSW.y0, y1 = TSW.y1, sm = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, base = selRoot.getWorldPosition(_tgcX); TSW.B.value.copy(base);
+function tswFieldTick(dt) { if (!tposeOn()) { tswEnd(); return; } dt = Math.min(dt, .04) / (TSW.slow || 1); const form = TSW.mode === 'fin'; if (form && model !== TSW.rec.scene) { tswEnd(); return; }
+  TSW.t += dt; const F = TSW.F, t = TSW.t, n = TSW.nLive, y0 = TSW.y0, y1 = TSW.y1, sm = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, base = tAnc().getWorldPosition(_tgcX); TSW.B.value.copy(base);
   const lin = clamp((t - F.b0) / (F.b1 - F.b0), 0, 1), slowMid = .5 - Math.sin(Math.asin(1 - 2 * lin) / 3); /* (932) an inverse smoothstep blended with linear: the field LINGERS in the half-built, noisy middle (his YES frames) */
   if (form) { TSW.D.value = (.55 * slowMid + .45 * lin) * 1.03; TSW.S.value = y0 - .1 + (y1 - y0 + .3) * sm(F.s0, F.s1, t); TSW.front = Math.min(y1, Math.max(y0, t < F.s0 ? y0 + (y1 - y0) * Math.min(1, TSW.D.value) : TSW.S.value)); }
   else { TSW.S.value = y1 + .1 - (y1 - y0 + .3) * sm(0, F.lineD, t); TSW.D.value = 1.03 - sm(F.out0, F.out1, t) * 1.06; if (TSW.outM && t > F.out1 + .03) TSW.outM.visible = false; }
@@ -2386,8 +2397,8 @@ TQ.pose = (() => { try { const v = localStorage.getItem('jax.tqpose2'); return v
 TQ.cap = 3; TQ.head = 0; /* (build 648, his: 'you made them all look DOWN') no ease toward rest unless a hero asks (def.titleHead: ROBOTHEAD's TV head) -- their rest sits BELOW where their idle holds the head */ TQ.studio = null; TQ.k = TQ.light === 'STUDIO' ? 1 : 0; TQ.hid = null; TQ.grad = null; TQ.gunHid = null;
 function tqSave() { try { localStorage.setItem('jax.tq3', JSON.stringify({ res: TQ.res, light: TQ.light, post: TQ.post, bg: TQ.bg, pose: TQ.pose, dim: TQ.dim })); localStorage.setItem('jax.tqpose2', TQ.pose); localStorage.setItem('jax.tqbg', TQ.bg); } catch (e) {} }
 TQ.bg = (() => { try { const v = localStorage.getItem('jax.tqbg'); return v === 'MOON' || v === 'ON' || v === 'OFF' ? v : 'BAY'; } catch (e) { return 'BAY'; } })(); /* (913) the print BAY by default: its own key */
-function tqIdle() { return selecting && TQ.pose !== 'AIM'; } /* (769) DANCE too: no gun, no cursor aim */
-function tqDance() { return selecting && TQ.pose === 'DANCE'; } // read by animate (pisDown) and the title aim
+function tqIdle() { return tposeOn() && TQ.pose !== 'AIM'; } /* (769) DANCE too: no gun, no cursor aim */
+function tqDance() { return tposeOn() && TQ.pose === 'DANCE'; } // read by animate (pisDown) and the title aim
 // the resolution: every frame, both screens -- the title at the device's ratio, the game at AUTO's / the fixed RES (10 apply keeps DRES.fixed)
 // (985, his iPhone: "smooth on the select screen, then it slows WAY down -- everything") the title rendered at the device's FULL ratio (capped at 3): on his
 // iPhone ~3.3 Mpx a frame of additive holograms + post + MSAA -- fine for a few seconds, then the GPU heats and iOS throttles it (a sustained slowdown, not a
@@ -2457,11 +2468,7 @@ function titleRender(dt) {
   // POSE: no gun in the idle
   if (tqIdle()) { if (!TQ.gunHid) TQ.gunHid = new Set(); for (const g of [pistol, typeof pistolL !== 'undefined' ? pistolL : null, launcher, typeof longGun !== 'undefined' ? longGun : null]) if (g && g.visible) { g.visible = false; TQ.gunHid.add(g); } }
   // HEAD UP: the idle (calm) bows her head -- on a deep TV head that read as 'pitched at the camera'; on the title the neck + head ease back toward their rest
-  { const rc = RECS[charId], dW = 1 - clamp(Math.max(0, ...[...(DHEAD.on ? DANCEN : ['dance'])].map(n => W[n] ? W[n].lo : 0)), 0, 1); /* (769) the dance keeps its own head -- (Colin on 1647, HAVOC: 'she looks UP too much') EVERY dance: this read only the old title dance, so a hero's own select dance (groove / twist / ...) got her def.titleLift on top -- HAVOC's 30 deg: her head 28 deg up over what the take does */ if (tqIdle() && rc && rc.headRest && dW > .01) { const k = (rc.def.titleHead != null ? rc.def.titleHead : TQ.head) * dW; if (k > 0) for (const [b, q] of rc.headRest) b.quaternion.slerp(q, k);
-    // (build 648) TITLE LIFT: a hero whose idle bows the head (CYANIDE) gets it turned UP by def.titleLift degrees, split over neck + head, about her own right axis
-    if (rc.def.titleLift && rc.headRest.length) { model.updateMatrixWorld(true); const ax = new THREE.Vector3(1, 0, 0).applyQuaternion(model.getWorldQuaternion(new THREE.Quaternion())).normalize(),
-      dq = new THREE.Quaternion().setFromAxisAngle(ax, -rc.def.titleLift * dW * Math.PI / 180 / rc.headRest.length), w = new THREE.Quaternion(), pw = new THREE.Quaternion();
-      for (const [b] of rc.headRest) { b.getWorldQuaternion(w); b.parent.getWorldQuaternion(pw); b.quaternion.copy(pw.invert().multiply(dq.clone().multiply(w))); b.updateMatrixWorld(true); } } } }
+  heroHeadLift();
   try { twTick(dt); } catch (e) { if (!TW.err) { TW.err = 1; console.warn('title wheel', e); } } /* (880) the hero wheel */
   try { rmenuTick(dt); } catch (e) { if (!RING.err) { RING.err = 1; console.warn('ring menu', e); } } /* (989) the RING menu */
   try { tswTick(dt); } catch (e) { if (!TSW.err) { TSW.err = 1; console.warn('title swarm', e); } tswEnd(); } /* (917) the swarm */
@@ -2966,3 +2973,33 @@ setInterval(() => { try { const O = window.CRTOV; if (!O) return; const off = !S
     SELCRT.was = off; } catch (e) {} }, 200);   /* the 3-D card + the layout stay exactly as today; the crisp DOM card is laid over it */
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'SELECT CARD CRT: ' + (SELCRT.on ? 'ON (the card + buttons under the CRT)' : 'OFF (crisp, outside the CRT)'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SELCRT.on = !SELCRT.on; try { localStorage.setItem('jax.selCardCrt', SELCRT.on ? 'ON' : 'OFF'); } catch (er) {} l(); }); perfRow('TITLE', b); }, 0);
+
+// (2035) the head lift of the title (TITLE LIFT), callable from anywhere
+function heroHeadLift() { const rc = RECS[charId], dW = 1 - clamp(Math.max(0, ...[...(DHEAD.on ? DANCEN : ['dance'])].map(n => W[n] ? W[n].lo : 0)), 0, 1); /* (769) the dance keeps its own head -- (Colin on 1647, HAVOC: 'she looks UP too much') EVERY dance: this read only the old title dance, so a hero's own select dance (groove / twist / ...) got her def.titleLift on top -- HAVOC's 30 deg: her head 28 deg up over what the take does */ if (tqIdle() && rc && rc.headRest && dW > .01) { const k = (rc.def.titleHead != null ? rc.def.titleHead : TQ.head) * dW; if (k > 0) for (const [b, q] of rc.headRest) b.quaternion.slerp(q, k);
+    // (build 648) TITLE LIFT: a hero whose idle bows the head (CYANIDE) gets it turned UP by def.titleLift degrees, split over neck + head, about her own right axis
+    if (rc.def.titleLift && rc.headRest.length) { model.updateMatrixWorld(true); const ax = new THREE.Vector3(1, 0, 0).applyQuaternion(model.getWorldQuaternion(new THREE.Quaternion())).normalize(),
+      dq = new THREE.Quaternion().setFromAxisAngle(ax, -rc.def.titleLift * dW * Math.PI / 180 / rc.headRest.length), w = new THREE.Quaternion(), pw = new THREE.Quaternion();
+      for (const [b] of rc.headRest) { b.getWorldQuaternion(w); b.parent.getWorldQuaternion(pw); b.quaternion.copy(pw.invert().multiply(dq.clone().multiply(w))); b.updateMatrixWorld(true); } } } }
+
+function tHost() { const S = tScn(); for (const o of [TSW.mesh, TSW.smoke && TSW.smoke.pts, TW.rv.fx && TW.rv.fx.g]) if (o && o.parent !== S) S.add(o); }   /* the swarm / smoke / reveal fx follow the scene she is posed in */
+// ---- THE PUBLIC FACE (2035; the Construct worker's hub platform-swap calls these -- one pipeline with the title):
+//  heroTitleMode(on, root, sceneObj): while ON, the frame takes the title's branches for her (animate's select dance + layers, the gun down; 10's update
+//    runs them) and the swarm / title gun / shadow live under root (an Object3D at her stage) / sceneObj (default: root's top parent). OFF ends any swap fx.
+//  heroTitlePose(dt): the POST-MIXER chain -- call once a frame AFTER 10's update (the mixer has run), before the render: head lift, the reveal + swarm
+//    ticks, title gun arm (+ its hip face), free arm, DANCE FEET lock, gun clear, the grip curl + fingers. (No camera / DOM / menus.)
+//  heroTitleGround(floorY, shadowRoot): her title scale + soles on world height floorY (call before heroTitlePose; the title's selGround is this).
+//  heroTitleScale(): { s, floorOffset } for the current hero, once heroTitleGround has measured her.
+//  heroSwap(oldModel, newModel, root, onDone): the select screen's hero change -- the old one streams OUT as the swarm, the new one forms IN (or the reveal
+//    scan when the swarm is off); call with charId / model already switched to the new hero; onDone() when it has settled. Owns: TW.clip (her clip plane,
+//    reset at the end), the swarm mesh + smoke + reveal fx (re-parented under the scene each frame).
+function heroTitleMode(on, root, sceneObj) { on = !!on; if (!on && TPOSE.ext) { try { tswEnd(); } catch (e) {} try { twRevealEnd(); } catch (e) {} try { if (TGA.gun) TGA.gun.visible = false; } catch (e) {} TW.rv.pend = false; TPOSE.swap = null; }
+  TPOSE.ext = on; TPOSE.root = on ? root || null : null; let top = root || null; while (top && top.parent) top = top.parent; TPOSE.scene = on ? sceneObj || top || scene : null; }
+function heroTitlePose(dt) { if (!TPOSE.ext || selecting || !model) return; dt = Math.min(dt || .016, .05); tHost();
+  try { heroHeadLift(); } catch (e) {} try { twRevealTick(dt); } catch (e) { if (!TW.err) { TW.err = 1; console.warn('hero reveal', e); } } try { tswTick(dt); } catch (e) { if (!TSW.err) { TSW.err = 1; console.warn('hero swarm', e); } tswEnd(); }
+  try { titleGunArm(dt); } catch (e) {} try { selFreeArm(); } catch (e) {} try { dfeetLock(); } catch (e) {} try { gunClear(dt); } catch (e) {} try { gripCurl(dt, true); } catch (e) {} try { geFingers('title'); } catch (e) {}
+  const W = TPOSE.swap; if (W && performance.now() - W.t0 > 250 && !TW.rv.pend && TW.rv.t < 0 && TSW.mode === 'off') { TPOSE.swap = null; try { TW.clip.constant = 1e5; } catch (e) {} try { W.done && W.done(); } catch (e) {} } }
+function heroTitleScale() { return { s: SELG.s[charId] || 1, floorOffset: SELG.k[charId] || 0 }; }
+function heroSwap(oldModel, newModel, root, onDone) { if (root) TPOSE.root = root; if (oldModel && oldModel !== newModel && TSW.n > 0) { let rec = null; for (const id in RECS) if (RECS[id] && RECS[id].scene === oldModel) rec = RECS[id];
+    if (rec) { const m0 = model; model = oldModel; TPOSE.rec = rec; try { tswOut(); } catch (e) {} finally { model = m0; TPOSE.rec = null; } } }
+  TW.rv.pend = TW.rv.on; TPOSE.swap = { t0: performance.now(), done: onDone || null }; if (!TW.rv.on && onDone) { TPOSE.swap = null; onDone(); } }
+setTimeout(() => { if (window.JAX) Object.assign(window.JAX, { heroTitleMode, heroTitlePose, heroTitleGround, heroTitleScale, heroSwap, TPOSE }); }, 0);
