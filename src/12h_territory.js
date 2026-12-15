@@ -14,12 +14,12 @@
 //   ties by team kills; PLAY AGAIN / BACK TO HUB). Hooks for later modes: TER.mode ('tiles' now; 'hold' / 'elim' / 'lives' later) + terScore().
 //   CALM: the city's own enemies (hive sectors, golems, flyer homes) stay out of the plus (04 quietAt asks TER.calm) -- the teams' own hives come in step (c).
 // Step (b) builds on TER.own (terSet) + the board; nothing here allocates per frame. Perf MISC: TERRITORY rows. Debug: JAX.ter (TER, stat(), start(), end(), set(i, j, team)).
-var TER = { on: /[?&]sb=territory\b/.test(location.search), C: [20, 20], cs: 32, half: 112, armH: 48, tile: 8, N: 28, wallH: 34,
+var TER = { on: /[?&]sb=territory\b/.test(location.search), C: [20, 20], cs: 32, half: 112, armH: 48, tile: 4, N: 56, wallH: 34, /* (2065, Colin: 'a QUARTER the size') 4 m tiles: each 8 m city slot split in four */ flip: 'INSTANT', encMax: 150,
   calm: true, grid: true, mode: 'tiles', st: 'idle', t: 0, left: 0, lens: [5, 10, 15], len: 10, sizes: [1, 2, 3], size: 2,
   teams: [{ name: 'MAGENTA', col: 0xff3fb4, dir: [0, 1] }, { name: 'GOLD', col: 0xffc21a, dir: [0, -1] }, { name: 'LIME', col: 0x62ff4a, dir: [-1, 0] }, { name: 'VIOLET', col: 0x8a64ff, dir: [1, 0] }],
   own: null, tex: null, board: null, wall: null, hud: null, card: null, built: false, err: '', kills: [0, 0, 0, 0], placed: false };
-try { const o = JSON.parse(localStorage.getItem('jax.ter') || 'null'); if (o) { if (TER.lens.includes(o.len)) TER.len = o.len; if (TER.sizes.includes(o.size)) TER.size = o.size; if (o.calm === false) TER.calm = false; if (o.grid === false) TER.grid = false; } } catch (e) {}
-function terSave() { try { localStorage.setItem('jax.ter', JSON.stringify({ len: TER.len, size: TER.size, calm: TER.calm, grid: TER.grid })); } catch (e) {} }
+try { const o = JSON.parse(localStorage.getItem('jax.ter') || 'null'); if (o) { if (o.flip === 'HOLD') TER.flip = 'HOLD'; if (TER.lens.includes(o.len)) TER.len = o.len; if (TER.sizes.includes(o.size)) TER.size = o.size; if (o.calm === false) TER.calm = false; if (o.grid === false) TER.grid = false; } } catch (e) {}
+function terSave() { try { localStorage.setItem('jax.ter', JSON.stringify({ len: TER.len, size: TER.size, calm: TER.calm, grid: TER.grid, flip: TER.flip })); } catch (e) {} }
 const terCX = () => TER.C[0] * TER.cs, terCZ = () => TER.C[1] * TER.cs;
 // the plus in world metres: the union of two rectangles round the centre (A: the north-south bar, B: the east-west bar)
 function terIn(x, z, m = 0) { const X = Math.abs(x - terCX()), Z = Math.abs(z - terCZ()), H = TER.half - m, A = TER.armH - m; return (X <= A && Z <= H) || (X <= H && Z <= A); }
@@ -35,7 +35,7 @@ function terSet(i, j, team) { const O = TER.own; if (!O || i < 0 || j < 0 || i >
   if (O[q * 4] === v) return false; O[q * 4] = v; if (TER.tex) TER.tex.needsUpdate = true; return true; }
 function terOwner(i, j) { const O = TER.own; return O ? O[(j * TER.N + i) * 4] - 1 : -1; }
 function terCounts() { const n = [0, 0, 0, 0], O = TER.own; if (!O) return n; for (let q = 0; q < TER.N * TER.N; q++) { const v = O[q * 4]; if (v) n[v - 1]++; } return n; }
-function terReset() { const O = TER.own; O.fill(0); for (let k = 0; k < 4; k++) { const [bx, bz] = terBase(k), t = terTileAt(bx, bz); if (!t) continue; for (const [a, b] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) terSet(t[0] + a, t[1] + b, k); } TER.tex.needsUpdate = true; }
+function terReset() { const O = TER.own; O.fill(0); for (let k = 0; k < 4; k++) { const [bx, bz] = terBase(k), t = terTileAt(bx, bz); if (!t) continue; for (let a = -2; a < 2; a++) for (let b = -2; b < 2; b++) terSet(t[0] + a, t[1] + b, k); } TER.tex.needsUpdate = true; }
 // a clear standing spot near a team's base (ground level, nothing in the body's box), else the base centre
 function terSpot(k) { let [bx, bz] = terBase(k);
   if (TER.own && TER.st === 'play' && Math.random() < .6) { const L = []; for (let j = 0; j < TER.N; j++) for (let i = 0; i < TER.N; i++) if (terOwner(i, j) === k) L.push([i, j]);   /* (Colin: "respawn at your team's tiles") */
@@ -56,24 +56,24 @@ function terBoardBuild() { const N = TER.N, D = new Uint8Array(N * N * 4); TER.o
     uniforms: { uT: { value: tex }, uC: { value: cols }, uO: { value: new THREE.Vector2(terCX() - TER.half, terCZ() - TER.half) }, uH: { value: TER.half }, uA: { value: TER.armH }, uTime: { value: 0 }, uGrid: { value: TER.grid ? 1 : 0 } },
     vertexShader: `varying vec2 vW; varying float vD; void main() { vec4 w = modelMatrix * vec4(position, 1.); vW = w.xz; vec4 mv = viewMatrix * w; vD = -mv.z; gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `uniform sampler2D uT; uniform vec3 uC[4]; uniform vec2 uO; uniform float uH, uA, uTime, uGrid; varying vec2 vW; varying float vD;
-      float own(vec2 id) { if (id.x < 0. || id.y < 0. || id.x > 27. || id.y > 27.) return 0.; return floor(texture2D(uT, (id + .5) / 28.).r * 255. + .5); }
-      vec4 cell(vec2 id) { return texture2D(uT, (id + .5) / 28.); }
+      float own(vec2 id) { if (id.x < 0. || id.y < 0. || id.x > ${TER.N - 1}. || id.y > ${TER.N - 1}.) return 0.; return floor(texture2D(uT, (id + .5) / ${TER.N}.).r * 255. + .5); }
+      vec4 cell(vec2 id) { return texture2D(uT, (id + .5) / ${TER.N}.); }
       vec3 tcol(float o) { return o < 1.5 ? uC[0] : o < 2.5 ? uC[1] : o < 3.5 ? uC[2] : uC[3]; }
       void main() { vec2 X = vW - uO, c = abs(X - uH); if (!((c.x <= uA && c.y <= uH) || (c.x <= uH && c.y <= uA))) discard;
-        vec2 g = X / 8., id = floor(g), f = fract(g) * 8.; float o = own(id);
+        vec2 g = X / ${TER.tile}., id = floor(g), f = fract(g) * ${TER.tile}.; float o = own(id);
         float fade = 1. - smoothstep(55., 150., vD); if (fade <= 0.) discard;
-        vec2 e2 = min(f, 8. - f); float e = min(e2.x, e2.y), aa = max(fwidth(e), .02);
+        vec2 e2 = min(f, ${TER.tile}. - f); float e = min(e2.x, e2.y), aa = max(fwidth(e), .02);
         float line = (1. - smoothstep(.03, .03 + aa * 1.5, e)) * uGrid;   /* the faint board lines */
         vec3 col = vec3(.78, .82, .95); float a = line * .16;
         if (o > .5) { vec3 tc = tcol(o);
           /* a bright EDGE where this patch meets other ground: each side whose neighbour is someone else */
-          float L = own(id + vec2(-1., 0.)) != o ? f.x : 9., R = own(id + vec2(1., 0.)) != o ? 8. - f.x : 9., U = own(id + vec2(0., -1.)) != o ? f.y : 9., Dn = own(id + vec2(0., 1.)) != o ? 8. - f.y : 9.;
+          float L = own(id + vec2(-1., 0.)) != o ? f.x : 99., R = own(id + vec2(1., 0.)) != o ? ${TER.tile}. - f.x : 99., U = own(id + vec2(0., -1.)) != o ? f.y : 99., Dn = own(id + vec2(0., 1.)) != o ? ${TER.tile}. - f.y : 99.;
           float ed = min(min(L, R), min(U, Dn)), edge = 1. - smoothstep(.12, .12 + aa * 2. + .35, ed);
           float pulse = .85 + .15 * sin(uTime * 2.2 + (id.x + id.y) * .35);
-          col = tc * (1.3 + 1.2 * edge); a = max(a, .1 * pulse + .58 * edge); }
+          col = tc * (1.15 + 1.4 * edge); a = max(a, .24 * pulse + .6 * edge); }   /* (2065) cube paint's look: a fuller fill + the bright patch edge */
         vec4 C = cell(id); float ct = floor(C.b * 255. + .5), pr = C.g, fl = C.a;
         /* TAKING IT: the taker's colour grows out from the middle of the tile as a square, a bright rim on its edge */
-        if (ct > .5 && pr > .004) { vec2 q = abs(f - 4.); float m = max(q.x, q.y), R = 4. * pr, ins = 1. - smoothstep(R - .05, R + .05, m), rim = (1. - smoothstep(.0, .22, abs(m - R))) * step(m, R + .3);
+        if (ct > .5 && pr > .004) { vec2 q = abs(f - ${(TER.tile * .5).toFixed(2)}); float m = max(q.x, q.y), R = ${(TER.tile * .5).toFixed(2)} * pr, ins = 1. - smoothstep(R - .05, R + .05, m), rim = (1. - smoothstep(.0, .22, abs(m - R))) * step(m, R + .3);
           vec3 cc = tcol(ct); col = mix(col, cc * 1.6, ins * .85); a = max(a, ins * (.32 + .12 * sin(uTime * 14.))); col += cc * 2.2 * rim; a = max(a, rim * .9); }
         /* THE FLIP: the whole tile flashes white-hot in its new colour, then settles */
         if (fl > .004) { col = mix(col, (o > .5 ? tcol(o) : vec3(1.)) * 2.4 + vec3(.6) * fl, fl); a = max(a, fl * .95); }
@@ -175,6 +175,7 @@ const _terB = []; function terBodies() { _terB.length = 0; const P = player; if 
   for (const B of BOT.list || []) if (!B.down && B.root && B.root.visible && B.team >= 0 && B.team < 4) _terB.push({ p: B.pos, t: B.team, B }); return _terB; }
 // ---- THE TAKEOVER (10 x a second)
 function terCapTick(dt) { const N = TER.N; if (!TER.cap) { TER.cap = new Float32Array(N * N); TER.capT = new Int8Array(N * N).fill(-1); TER.flash = new Float32Array(N * N); }
+  if (TER.flip === 'INSTANT') return terPaintTick(dt);
   const occ = new Map(); for (const b of terBodies()) { if (b.p.y > 14) continue; const t = terTileAt(b.p.x, b.p.z); if (!t || !terOnBoard(t[0], t[1])) continue; const q = t[1] * N + t[0]; occ.set(q, (occ.get(q) || 0) | (1 << b.t)); }
   const C = TER.cap, CT = TER.capT, F = TER.flash, O = TER.own; let dirty = false;
   for (const [q, mask] of occ) { const solo = (mask & (mask - 1)) === 0; if (!solo) continue; const t = Math.log2(mask), own = O[q * 4] - 1;   /* contested: it holds */
@@ -187,6 +188,26 @@ function terCapTick(dt) { const N = TER.N; if (!TER.cap) { TER.cap = new Float32
     O[q * 4 + 1] = Math.round(Math.min(1, C[q]) * 255); O[q * 4 + 2] = CT[q] + 1; O[q * 4 + 3] = Math.round(F[q] * 255); dirty = true;
     if (C[q] <= 0 && F[q] <= 0) TER.live.delete(q); }
   if (dirty) TER.tex.needsUpdate = true; }
+// (2065, Colin: "TERRITORY = CUBE PAINT RULES") INSTANT: a tile flips the moment a body stands on it (two teams on it: it holds); ENCLOSURE 4 x a second for a
+// team that painted: the on-board tiles that are not its own split into regions (4-neighbour; off the plus = a wall), every region but the biggest, up to
+// TER.encMax tiles, flips to it. HOLD (perf MISC) = the 2 s flip of 2049.
+function terPaintTick(dt) { const N = TER.N, O = TER.own, F = TER.flash, occ = new Map(); let dirty = false; const touched = [0, 0, 0, 0];
+  for (const b of terBodies()) { if (b.p.y > 14) continue; const t = terTileAt(b.p.x, b.p.z); if (!t || !terOnBoard(t[0], t[1])) continue; const q = t[1] * N + t[0]; occ.set(q, (occ.get(q) || 0) | (1 << b.t)); }
+  for (const [q, mask] of occ) { if (mask & (mask - 1)) continue; const t = Math.log2(mask), own = O[q * 4] - 1; if (own === t) continue; const i = q % N, j = (q - i) / N;
+    terSet(i, j, t); F[q] = 1; TER.live.add(q); touched[t] = 1; TER.flips = (TER.flips || 0) + 1; if (t === 0 || own === 0) terTick1(i, j, t, own); }
+  TER.encT = (TER.encT || 0) - dt; TER.encW = TER.encW || [0, 0, 0, 0]; for (let t = 0; t < 4; t++) if (touched[t]) TER.encW[t] = 1;
+  if (TER.encT <= 0) { TER.encT = .25; for (let t = 0; t < 4; t++) if (TER.encW[t]) { TER.encW[t] = 0; terEnclose(t); } }
+  for (const q of TER.live) { if (F[q] > 0) F[q] = Math.max(0, F[q] - dt * 1.6); O[q * 4 + 1] = 0; O[q * 4 + 2] = 0; O[q * 4 + 3] = Math.round(F[q] * 255); dirty = true; if (F[q] <= 0) TER.live.delete(q); }
+  if (dirty) TER.tex.needsUpdate = true; }
+function terTick1(i, j, t, was) { const now = performance.now(); if (now - (TER.sndT || 0) < 90) return; TER.sndT = now; try { if (t === 0) sfxSet('ui', .3, 1.7, 1.9); else if (was === 0 && Math.hypot(player.pos.x - terTileX(i), player.pos.z - terTileZ(j)) < 40) sfxSet('clang', .25, 1.3, 1.4); } catch (e) {} }
+function terEnclose(t) { const N = TER.N, M = N * N, seen = new Int32Array(M).fill(-1), qs = new Int32Array(M), comps = [];
+  for (let s0 = 0; s0 < M; s0++) { if (seen[s0] >= 0) continue; const i0 = s0 % N, j0 = (s0 - i0) / N; if (!terOnBoard(i0, j0) || terOwner(i0, j0) === t) continue;
+    const id = comps.length, L = []; let h = 0, n = 0; qs[n++] = s0; seen[s0] = id;
+    while (h < n) { const q = qs[h++], i = q % N, j = (q - i) / N; L.push(q); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const ii = i + a, jj = j + b; if (ii < 0 || jj < 0 || ii >= N || jj >= N) continue; const r = jj * N + ii; if (seen[r] >= 0 || !terOnBoard(ii, jj) || terOwner(ii, jj) === t) continue; seen[r] = id; qs[n++] = r; } }
+    comps.push(L); }
+  if (comps.length < 2) return; let big = 0; for (let k = 1; k < comps.length; k++) if (comps[k].length > comps[big].length) big = k;
+  for (let k = 0; k < comps.length; k++) { if (k === big || comps[k].length > TER.encMax) continue; const L = comps[k]; for (const q of L) { const i = q % N, j = (q - i) / N; terSet(i, j, t); if (TER.flash) { TER.flash[q] = 1; TER.live.add(q); } }
+    TER.enc = (TER.enc || 0) + 1; const q = L[Math.floor(L.length / 2)], i = q % N, j = (q - i) / N; terFlipFx(i, j, t, -1); if (t === 0 || L.some(q2 => TER.own[q2 * 4] - 1 === 0)) try { if (typeof toastSay === 'function') toastSay((t === 0 ? 'ENCLOSED ' : TER.teams[t].name + ' ENCLOSED ') + L.length + ' TILES'); } catch (e) {} } }
 // a flip: a ring of team-colour sparks off the tile's edges, a sound (by how near she is; hers louder + brighter)
 function terFlipFx(i, j, t, was) { const x = terTileX(i), z = terTileZ(j), d = Math.hypot(player.pos.x - x, player.pos.z - z); TER.flips = (TER.flips || 0) + 1; if (d > 60) return;
   const c = new THREE.Color(TER.teams[t].col), rgb = [c.r * 3, c.g * 3, c.b * 3], P = new THREE.Vector3();
@@ -223,7 +244,7 @@ function terBetter(B) { const ids = terRecIds(), id = TER.seat[B.i]; if (!id || 
   const used = new Set(TER.seat.filter((s, k) => s && k !== B.i && T[k] === T[B.i])); if (T[B.i] === 0) used.add(charId); return ids.some(x => !used.has(x)); }
 function terReseat() { for (const B of (BOT.list || []).slice()) if ((B.down > .3 || !B.root.visible || B.pos.distanceTo(camera.position) > 32) && terBetter(B)) { terRemake(B); break; } }   /* one a second: a dead one, or one far from her camera (the swap is out of sight) */
 // ---- TEAM COLOURS: the hero patch
-const TERU = { uTB: { value: Array.from({ length: 16 }, () => new THREE.Vector4()) }, uTU: { value: Array.from({ length: 16 }, () => new THREE.Vector3(0, 1, 0)) },   /* (2059) each slot's UP: the cube paint's side faces */ uTC: { value: TER.teams.map(T => new THREE.Color(T.col)) }, uTRim: { value: .9 }, uTArm: { value: .85 } };
+const TERU = { uTB: { value: Array.from({ length: 16 }, () => new THREE.Vector4()) }, uTU: { value: Array.from({ length: 16 }, () => new THREE.Vector3(0, 1, 0)) },   /* (2059) each slot's UP: the cube paint's side faces */ uTC: { value: TER.teams.map(T => new THREE.Color(T.col)) }, uTRim: { value: .55 }, uTArm: { value: .5 } };
 const TERBLANK = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); TERBLANK.needsUpdate = true;
 // ---- (2056) HERO SPOT COLOUR (Colin re-textures each hero: its armour / spot-colour region painted in KEY GREEN, docs/TERRITORY_WORLD.md "Hero spot colour").
 // ONE patch on every hero material, on EVERY page (applied before the hero's first compile: 08 heroWarm + 10 wuHero call it first; a 1 s sweep catches the rest):
@@ -236,7 +257,8 @@ const HERO_SPOT = { _: '#ff3aa8', jax: '#ff8a2a', gillie: '#7cff4a', cyanb: '#ff
   cyber4: '#ffb31a', robot: '#ff7a2a', roach: '#9cff3a', peaches: '#ff5a8a', hero_new: '#c23aff', pink: '#ff6ab8', pink2: '#ff3a7a', moussa: '#ffcf3a', relic: '#d8b46a', r0h4: '#ff4a4a',
   stretch: '#ff9a3a', bunny: '#ff8ad8', bunnybase: '#ff8ad8', rodeo: '#e0702a', havoc: '#ff2a3a', bug: '#a0ff3a', mammoth: '#8aa0ff', kilo: '#ffde3a', bunnymix: '#ff8ad8' };
 const SPOT = { n: 0, on: 0, ids: {}, pend: [] };
-const SPOTU = { uTerOn: { value: TER.on || /[?&]sb=cubepaint\b/.test(location.search) ? 1 : 0 } };
+const SPOTU = { uTerOn: { value: 0 } };   /* (2065, Colin: 'the team tint LEAKS out of territory') OFF at load, everywhere: only a match in PLAY turns it on, each frame (terTick / cpTick: terTintOn) */
+function terTintOn(on) { SPOTU.uTerOn.value = on ? 1 : 0; if (!on) { for (const v of TERU.uTB.value) v.w = 0; } }
 // does this material's map hold key green? (64 x 64 look; > 0.2 % of pixels with g well above r and b)
 function spotDetect(m, MU) { const t = m.map, im = t && t.image; if (!im || !(im.width > 0)) return false;
   try { const c = spotDetect.c || (spotDetect.c = document.createElement('canvas')); c.width = c.height = 64; const g = c.getContext('2d', { willReadFrequently: true }); g.clearRect(0, 0, 64, 64); g.drawImage(im, 0, 0, 64, 64);
@@ -260,8 +282,8 @@ function terPatchMat(m, id) { if (!m || m.userData.terT || !(m.isMeshStandardMat
       if (tkT >= 0) { vec3 tc = tcT;
         if (uSpotOn < .5) { vec3 al = diffuseColor.rgb; float mx = max(max(al.r, al.g), al.b), mn = min(min(al.r, al.g), al.b), sat = mx > .002 ? (mx - mn) / mx : 0., hue = 0., dl = mx - mn;
           if (dl > .0001) { hue = mx == al.r ? mod((al.g - al.b) / dl, 6.) : mx == al.g ? (al.b - al.r) / dl + 2. : (al.r - al.g) / dl + 4.; hue /= 6.; }
-          float skin = (hue < .11 || hue > .96) && sat < .7 && mx > .2 ? 1. : 0., cy = (hue > .43 && hue < .57) ? 1. : 0.;   /* not re-textured yet: the automatic guess (skin-like + her cyan kept) */
-          float w = smoothstep(.22, .5, sat) * (1. - skin) * (1. - cy);
+          float skin = (hue < .14 || hue > .94) && sat < .75 ? 1. : 0., cy = (hue > .43 && hue < .57) ? 1. : 0.;   /* not re-textured yet: the automatic guess (skin-like + her cyan kept) */
+          float w = smoothstep(.45, .8, sat) * smoothstep(.12, .3, mx) * (1. - skin) * (1. - cy);   /* (2065: 'one solid magenta body') only strong accent colours; skin, face, hair, darks + most of the paint kept */
           #ifdef USE_MAP
           if (uTMOn > .5) w = texture2D(uTMask, vMapUv).r;
           #endif
@@ -301,7 +323,7 @@ function terBarMap(dt) { const H = TER.hud; if (!H) return; const show = TER.st 
     const c = H.map = document.createElement('canvas'); c.width = c.height = 112; c.style.cssText = 'position:fixed;right:calc(env(safe-area-inset-right) + 6px);top:calc(env(safe-area-inset-top) + 100px);width:84px;height:84px;z-index:6;pointer-events:none;display:none;border-radius:10px;background:rgba(8,6,20,.72);border:1px solid rgba(200,184,255,.35)'; document.body.appendChild(c); }
   H.bar.style.display = H.map.style.display = show ? '' : 'none'; if (!show) return;
   const n = terCounts(), tot = Math.max(1, n[0] + n[1] + n[2] + n[3]); n.forEach((v, k) => { const w = (v / tot * 100).toFixed(1) + '%'; if (H.segs[k].style.width !== w) H.segs[k].style.width = w; });
-  H.mt = (H.mt || 0) - dt; if (H.mt > 0) return; H.mt = .25; const g = H.map.getContext('2d'), N = TER.N, s = 4; g.clearRect(0, 0, 112, 112);
+  H.mt = (H.mt || 0) - dt; if (H.mt > 0) return; H.mt = .25; const g = H.map.getContext('2d'), N = TER.N, s = 112 / TER.N; g.clearRect(0, 0, 112, 112);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { if (!terOnBoard(i, j)) continue; const o = terOwner(i, j), q = j * N + i; g.fillStyle = o >= 0 ? terHex(o) : 'rgba(150,150,180,.22)'; g.globalAlpha = o >= 0 ? .95 : 1; g.fillRect(i * s, j * s, s - .6, s - .6);
     if (TER.cap && TER.cap[q] > 0 && TER.capT[q] >= 0) { g.globalAlpha = .9; g.fillStyle = terHex(TER.capT[q]); const w = (s - .6) * TER.cap[q]; g.fillRect(i * s + (s - .6 - w) / 2, j * s + (s - .6 - w) / 2, w, w); } }
   g.globalAlpha = 1; const px = x => (x - terCX() + TER.half) / TER.tile * s, pz = z => (z - terCZ() + TER.half) / TER.tile * s;
@@ -309,13 +331,13 @@ function terBarMap(dt) { const H = TER.hud; if (!H) return; const show = TER.st 
 
 // ---- THE FRAME (10 update, after the bots)
 function terTick(dt) { if (!TER.on) return; if (!TER.built) { TER.built = true; try { terBoardBuild(); terWallBuild(); terHudBuild(); terReset(); terPatchAll(); terWarm(); } catch (e) { TER.err = String(e && e.stack || e).slice(0, 300); console.warn('territory', e); TER.on = false; return; } }
-  if (selecting) { terPill(); return; }
+  if (selecting) { terTintOn(false); terPill(); return; }
   if (!TER.placed) { if (document.getElementById('load')) return; /* the loading screen still up: wait (the card would sit on it) */ TER.placed = true; const P = player, s = terSpot(0); P.pos.set(s[0], s[1] + .05, s[2]); P.vel.set(0, 0, 0); P.safe = P.pos.clone(); camYaw = P.yaw = terFaceIn(0); try { botMatch(0, { teams: [], youTeam: 0 }); } catch (e) {} terCardStart(); terHeroLoad(); }
   const t = (TER.board.material.uniforms.uTime.value += dt); TER.wall.material.uniforms.uTime.value = t; TER.wall.material.uniforms.uMe.value.copy(player.pos);
   { const U = TER.wall.material.uniforms.uHit.value; if (U.w > 0) { U.w += dt * 1.4; if (U.w >= 1) U.w = -9; } }
   terHold(player.pos, player.vel, true); for (const B of BOT.list || []) if (B.pos) terHold(B.pos, B.vel, false);
   TER.ptT = (TER.ptT || 0) - dt; if (TER.ptT <= 0) { TER.ptT = .5; terPatchAll(); }
-  terTintTick(); terMarkers(dt); terKoHud(); terBarMap(dt); if (TER.st === 'play') { TER.rsT = (TER.rsT || 0) - dt; if (TER.rsT <= 0) { TER.rsT = 1; try { terReseat(); } catch (e) {} } }
+  terTintOn(TER.st === 'play' && !selecting); if (SPOTU.uTerOn.value) terTintTick(); terMarkers(dt); terKoHud(); terBarMap(dt); if (TER.st === 'play') { TER.rsT = (TER.rsT || 0) - dt; if (TER.rsT <= 0) { TER.rsT = 1; try { terReseat(); } catch (e) {} } }
   if (TER.st === 'play') { TER.capAcc = (TER.capAcc || 0) + dt; if (TER.capAcc >= .1) { try { terCapTick(TER.capAcc); } catch (e) { TER.err = 'cap: ' + e.message; } TER.capAcc = 0; } TER.t += dt; TER.left -= dt; if ((TER.kt = (TER.kt || 0) + dt) > .5) { TER.kt = 0; terKills(); } if (TER.left <= 0) terEnd(); }
   terPill(); }
 // every new material compiled now, at build, through the look's own path (no compile in play)
@@ -326,11 +348,12 @@ function terStat() { return { flips: TER.flips || 0, heroes: TER.heroes.slice(),
 // at load: on this page the world starts at her base (the boot builds round SLICE.spawn; quietAt / the fall rescue read it too)
 if (TER.on) { const s = terBase(0); SLICE.spawn[0] = s[0]; SLICE.spawn[2] = s[1] + 4; try { player.pos.set(SLICE.spawn[0], 0, SLICE.spawn[2]); } catch (e) {} }
 // perf MISC: the page + the switches
-setTimeout(() => { if (window.JAX) window.JAX.ter = { TER, TERU, tint: terTintTick, bodies: terBodies, seatRec: terSeatRec, stat: terStat, start: terStart, end: terEnd, set: terSet, counts: terCounts, tileAt: terTileAt };
+setTimeout(() => { if (window.JAX) window.JAX.ter = { TER, TERU, enclose: terEnclose, tint: terTintTick, bodies: terBodies, seatRec: terSeatRec, stat: terStat, start: terStart, end: terEnd, set: terSet, counts: terCounts, tileAt: terTileAt };
   if (typeof perfRow !== 'function') return;
   const nav = document.createElement('button'); nav.textContent = 'TERRITORY (?sb=territory)'; nav.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); navGo('./index.html?sb=territory&go=1'); }); perfRow('MISC', nav);
   const sw = (lbl, get, flip) => { const b = document.createElement('button'), l = () => b.textContent = lbl + ': ' + get(); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); flip(); terSave(); l(); }); perfRow('MISC', b); };
   sw('TERRITORY CITY ENEMIES', () => TER.calm ? 'OFF (the plus is calm)' : 'ON -- next load', () => TER.calm = !TER.calm);
+  sw('TERRITORY FLIP', () => TER.flip === 'INSTANT' ? 'INSTANT + LOOPS (cube paint rules)' : 'HOLD 2 s (2049)', () => TER.flip = TER.flip === 'INSTANT' ? 'HOLD' : 'INSTANT');
   sw('TERRITORY GRID LINES', () => TER.grid ? 'ON' : 'OFF', () => { TER.grid = !TER.grid; if (TER.board) TER.board.material.uniforms.uGrid.value = TER.grid ? 1 : 0; }); }, 0);
 
 // (2056) the spot patch on EVERY page, before a hero's first compile: heroWarm (08) + wuHero (10) patch it first; a 1 s sweep catches any other

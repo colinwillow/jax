@@ -14,7 +14,7 @@ const port = 9700 + Math.floor(Math.random() * 90), srv = spawn('python3', ['-m'
 await new Promise(r => setTimeout(r, 800));
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
-const errs = []; page.on('pageerror', e => { errs.push(e.message); console.log('pageerror:', e.message); });
+const errs = []; page.on('pageerror', e => { errs.push(e.message); console.log('pageerror:', e.message); }); page.on('console', m => { if (/Shader Error|ERROR: 0:/.test(m.text())) errs.push('SHADER ' + m.text().slice(0, 300)); });
 await page.addInitScript(() => { try { localStorage.setItem('jax.alive', 'ok'); localStorage.setItem('jax.crashes', '0'); localStorage.setItem('jax.ter', JSON.stringify({ len: 15, size: 2 })); } catch (e) {} });
 await page.goto(`http://localhost:${port}/index.html?go=1&noacct&sb=territory&x=${Date.now()}`);
 await page.waitForFunction(() => window.JAX && JAX.ter && JAX.ter.TER.placed && window.LOADDONE && !document.getElementById('load'), null, { timeout: 600000, polling: 500 });
@@ -41,9 +41,9 @@ await page.evaluate(() => { window.__cam = null; const P = JAX.player, TER = JAX
   window.__pin = () => { const put = (B, x, z) => { if (!B) return; B.pos.set(x, 0, z); B.vel.set(0, 0, 0); B.root.position.set(x, 0, z); B.root.visible = true; B.down = 0; B.root.updateMatrixWorld(true); }; put(a, cx - 4, cz + 60); put(e1, cx + 5, cz + 48); put(e2, cx - 7, cz + 46); JAX.ter.tint(); }; });
 await page.waitForTimeout(2500); res.markers = await shot('markers', true);
 // TAKE: her on a neutral tile next to her base, the camera above
-await page.evaluate(() => { const TER = JAX.ter.TER, P = JAX.player, x = TER.C[0] * 32 + 4 * 8 - 4 - 8 * 0, z0 = TER.C[1] * 32; const [i, j] = JAX.ter.tileAt(TER.C[0] * 32, TER.C[1] * 32 + 60); const tx = TER.C[0] * 32 - TER.half + (i + .5) * 8, tz = TER.C[1] * 32 - TER.half + (j + .5) * 8;
+await page.evaluate(() => { const TER = JAX.ter.TER, P = JAX.player, x = TER.C[0] * 32 + 4 * 8 - 4 - 8 * 0, z0 = TER.C[1] * 32; const [i, j] = JAX.ter.tileAt(TER.C[0] * 32, TER.C[1] * 32 + 60); const tx = TER.C[0] * 32 - TER.half + (i + .5) * TER.tile, tz = TER.C[1] * 32 - TER.half + (j + .5) * TER.tile;
   window.__tile = [i, j]; window.__pin = () => { P.pos.set(tx + .5, 0, tz + .5); P.vel.set(0, 0, 0); const L = JAX.BOT.list; L.forEach((B, k) => { B.pos.set(tx + 30 + k * 3, 0, tz - 30); B.root.position.copy(B.pos); B.root.updateMatrixWorld(true); }); }; window.__cam = [[tx, 16, tz + 11], [tx, 0, tz], 55]; });
-for (const k of [1, 2, 3, 4, 5, 6]) { await page.waitForTimeout(k === 1 ? 600 : 2200); res['take_' + k] = { ...(await shot('take_' + k, false)), own: await page.evaluate(() => { const T = JAX.ter.TER, [i, j] = window.__tile, q = j * 28 + i; return [T.own[q * 4], T.cap ? +T.cap[q].toFixed(2) : 0, T.capT ? T.capT[q] : -1, T.flash ? +T.flash[q].toFixed(2) : 0]; }) }; }
+for (const k of [1, 2, 3, 4, 5, 6]) { await page.waitForTimeout(k === 1 ? 600 : 2200); res['take_' + k] = { ...(await shot('take_' + k, false)), own: await page.evaluate(() => { const T = JAX.ter.TER, [i, j] = window.__tile, q = j * T.N + i; return [T.own[q * 4], T.cap ? +T.cap[q].toFixed(2) : 0, T.capT ? T.capT[q] : -1, T.flash ? +T.flash[q].toFixed(2) : 0]; }) }; }
 // DEATH: a K.O. through the normal damage path
 await page.evaluate(() => { window.__pin = null; window.__cam = null; const P = JAX.player; P.hp = 1; P.hitN = (P.hitN || 0) + 1; P.hitDmg = 50; P.netHit = 1; P.grace = 0; });
 for (const k of [1, 2, 3, 4, 5]) { await page.waitForTimeout(k === 1 ? 900 : 3000); res['death_' + k] = { ...(await shot('death_' + k, true)), down: await page.evaluate(() => +JAX.player.down.toFixed(2)), pos: await page.evaluate(() => JAX.player.pos.toArray().map(v => +v.toFixed(1))) }; }

@@ -268,10 +268,10 @@ function cpTick(dt) { if (!CP.on) return; if (!CZ.built) return;
   if (!CP.built) { CP.built = true; try { cpOverlayBuild(); CP.nb = cpNeighbours(); cpReset(); cpSee(CP.see);
       for (const s of CZ.sw || []) { s.g.visible = false; } if (CZ.count) CZ.count.remove(); CZ.count = null;   /* the cube zone's switches: not this mode's */
       try { if (typeof wuPathCompile === 'function') wuPathCompile(CP.mesh, scene); else renderer.compile(CP.mesh, camera, scene); } catch (e) {} } catch (e) { CP.err = String(e && e.stack || e).slice(0, 300); console.warn('cubepaint', e); CP.on = false; return; } }
-  if (selecting) return;
+  if (selecting) { terTintOn(false); return; }
   if (!CP.placed) { if (document.getElementById('load')) return; CP.placed = true; try { botMatch(0, { teams: [], youTeam: 0 }); } catch (e) {} try { terHudBuild(); } catch (e) {} BOT.recFn = i => { if (CP.want && RECS[CP.want]) return RECS[CP.want]; const ids = terRecIds(); if (!ids.length) return null; return RECS[ids[(i + 1) % ids.length]] || RECS[ids[0]]; }; try { terHeroLoad(); } catch (e) {} cpCardStart(); }
   cpGravFix(); const U = CP.mesh.material.uniforms; U.uTime.value += dt;
-  cpBotsTick(dt); cpTintTick(); cpMarkers();
+  cpBotsTick(dt); terTintOn(CP.st === 'play' && !selecting); if (SPOTU.uTerOn.value) cpTintTick(); cpMarkers();
   if (CP.st === 'play') { cpPaintTick(dt); CP.left -= dt; if (CP.left <= 0) cpEnd(null); }
   { const F = CP.flash, O = CP.own; let any = false; for (let q = 0; q < 600; q++) { if (F[q] > 0) { F[q] = Math.max(0, F[q] - dt * 2.2); O[q * 4 + 3] = Math.round(F[q] * 255); any = true; } } if (any || CP.dirty) { CP.tex.needsUpdate = true; CP.dirty = false; } }
   cpHud(dt); }
