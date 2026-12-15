@@ -194,19 +194,27 @@ function terCapTick(dt) { const N = TER.N; if (!TER.cap) { TER.cap = new Float32
 function terPaintTick(dt) { const N = TER.N, O = TER.own, F = TER.flash, occ = new Map(); let dirty = false; const touched = [0, 0, 0, 0];
   for (const b of terBodies()) { if (b.p.y > 14) continue; const t = terTileAt(b.p.x, b.p.z); if (!t || !terOnBoard(t[0], t[1])) continue; const q = t[1] * N + t[0]; occ.set(q, (occ.get(q) || 0) | (1 << b.t)); }
   for (const [q, mask] of occ) { if (mask & (mask - 1)) continue; const t = Math.log2(mask), own = O[q * 4] - 1; if (own === t) continue; const i = q % N, j = (q - i) / N;
-    terSet(i, j, t); F[q] = 1; TER.live.add(q); touched[t] = 1; TER.flips = (TER.flips || 0) + 1; if (t === 0 || own === 0) terTick1(i, j, t, own); }
+    if (own === 0 && t !== 0) terRev(q, t, 'walk'); terSet(i, j, t); F[q] = 1; TER.live.add(q); touched[t] = 1; TER.flips = (TER.flips || 0) + 1; if (t === 0 || own === 0) terTick1(i, j, t, own); }
   TER.encT = (TER.encT || 0) - dt; TER.encW = TER.encW || [0, 0, 0, 0]; for (let t = 0; t < 4; t++) if (touched[t]) TER.encW[t] = 1;
   if (TER.encT <= 0) { TER.encT = .25; for (let t = 0; t < 4; t++) if (TER.encW[t]) { TER.encW[t] = 0; terEnclose(t); } }
   for (const q of TER.live) { if (F[q] > 0) F[q] = Math.max(0, F[q] - dt * 1.6); O[q * 4 + 1] = 0; O[q * 4 + 2] = 0; O[q * 4 + 3] = Math.round(F[q] * 255); dirty = true; if (F[q] <= 0) TER.live.delete(q); }
   if (dirty) TER.tex.needsUpdate = true; }
 function terTick1(i, j, t, was) { const now = performance.now(); if (now - (TER.sndT || 0) < 90) return; TER.sndT = now; try { if (t === 0) sfxSet('ui', .3, 1.7, 1.9); else if (was === 0 && Math.hypot(player.pos.x - terTileX(i), player.pos.z - terTileZ(j)) < 40) sfxSet('clang', .25, 1.3, 1.4); } catch (e) {} }
+// (2071) THE REVERT LOG: every tile of hers that turns another team's, by source (walk = an enemy body on it; enclose = a capture), counted in TER.rev and a
+// black-box line (index.html ldlog) at most once a second: 'TER REVERT n hers -> GOLD (enclose)'.
+function terRev(q, t, src) { const R = TER.rev || (TER.rev = { walk: 0, enclose: 0, n: 0, t0: 0, pend: {} }); R[src] = (R[src] || 0) + 1; R.n++; const k = TER.teams[t].name + ' (' + src + ')'; R.pend[k] = (R.pend[k] || 0) + 1;
+  const now = performance.now(); if (now - R.t0 < 1000) return; R.t0 = now; try { if (typeof ldlog === 'function') ldlog('TER REVERT ' + Object.entries(R.pend).map(([a, b]) => b + ' hers -> ' + a).join(', ')); } catch (e) {} R.pend = {}; }
 function terEnclose(t) { const N = TER.N, M = N * N, seen = new Int32Array(M).fill(-1), qs = new Int32Array(M), comps = [];
   for (let s0 = 0; s0 < M; s0++) { if (seen[s0] >= 0) continue; const i0 = s0 % N, j0 = (s0 - i0) / N; if (!terOnBoard(i0, j0) || terOwner(i0, j0) === t) continue;
-    const id = comps.length, L = []; let h = 0, n = 0; qs[n++] = s0; seen[s0] = id;
-    while (h < n) { const q = qs[h++], i = q % N, j = (q - i) / N; L.push(q); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const ii = i + a, jj = j + b; if (ii < 0 || jj < 0 || ii >= N || jj >= N) continue; const r = jj * N + ii; if (seen[r] >= 0 || !terOnBoard(ii, jj) || terOwner(ii, jj) === t) continue; seen[r] = id; qs[n++] = r; } }
-    comps.push(L); }
+    const id = comps.length, L = []; let h = 0, n = 0, edge = false; qs[n++] = s0; seen[s0] = id;
+    while (h < n) { const q = qs[h++], i = q % N, j = (q - i) / N; L.push(q); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const ii = i + a, jj = j + b; if (ii < 0 || jj < 0 || ii >= N || jj >= N || !terOnBoard(ii, jj)) { edge = true; continue; } const r = jj * N + ii; if (seen[r] >= 0 || terOwner(ii, jj) === t) continue; seen[r] = id; qs[n++] = r; } }
+    L.edge = edge; comps.push(L); }
   if (comps.length < 2) return; let big = 0; for (let k = 1; k < comps.length; k++) if (comps[k].length > comps[big].length) big = k;
-  for (let k = 0; k < comps.length; k++) { if (k === big || comps[k].length > TER.encMax) continue; const L = comps[k]; for (const q of L) { const i = q % N, j = (q - i) / N; terSet(i, j, t); if (TER.flash) { TER.flash[q] = 1; TER.live.add(q); } }
+  /* (2071, Colin: "the tiles I walked on would turn pink, then a moment later not be pink any more") a pocket cut off with the BOARD EDGE's help (a line from wall
+     to wall, a bot's trail across an arm) used to hand everything in it -- her fresh trail included -- to the team that cut it. Now only a TRUE loop (a pocket
+     ringed by the team's own tiles, never touching the edge) takes other teams' tiles; an edge pocket takes only its NEUTRAL ground. */
+  for (let k = 0; k < comps.length; k++) { if (k === big || comps[k].length > TER.encMax) continue; let L = comps[k]; if (L.edge) { L = L.filter(q => TER.own[q * 4] === 0); if (!L.length) continue; }
+    for (const q of L) { const i = q % N, j = (q - i) / N, was = TER.own[q * 4] - 1; if (was === 0 && t !== 0) terRev(q, t, 'enclose'); terSet(i, j, t); if (TER.flash) { TER.flash[q] = 1; TER.live.add(q); } }
     TER.enc = (TER.enc || 0) + 1; const q = L[Math.floor(L.length / 2)], i = q % N, j = (q - i) / N; terFlipFx(i, j, t, -1); if (t === 0 || L.some(q2 => TER.own[q2 * 4] - 1 === 0)) try { if (typeof toastSay === 'function') toastSay((t === 0 ? 'ENCLOSED ' : TER.teams[t].name + ' ENCLOSED ') + L.length + ' TILES'); } catch (e) {} } }
 // a flip: a ring of team-colour sparks off the tile's edges, a sound (by how near she is; hers louder + brighter)
 function terFlipFx(i, j, t, was) { const x = terTileX(i), z = terTileZ(j), d = Math.hypot(player.pos.x - x, player.pos.z - z); TER.flips = (TER.flips || 0) + 1; if (d > 60) return;
@@ -348,7 +356,7 @@ function terStat() { return { flips: TER.flips || 0, heroes: TER.heroes.slice(),
 // at load: on this page the world starts at her base (the boot builds round SLICE.spawn; quietAt / the fall rescue read it too)
 if (TER.on) { const s = terBase(0); SLICE.spawn[0] = s[0]; SLICE.spawn[2] = s[1] + 4; try { player.pos.set(SLICE.spawn[0], 0, SLICE.spawn[2]); } catch (e) {} }
 // perf MISC: the page + the switches
-setTimeout(() => { if (window.JAX) window.JAX.ter = { TER, TERU, enclose: terEnclose, tint: terTintTick, bodies: terBodies, seatRec: terSeatRec, stat: terStat, start: terStart, end: terEnd, set: terSet, counts: terCounts, tileAt: terTileAt };
+setTimeout(() => { if (window.JAX) window.JAX.ter = { TER, TERU, enclose: terEnclose, rev: () => TER.rev || null, tint: terTintTick, bodies: terBodies, seatRec: terSeatRec, stat: terStat, start: terStart, end: terEnd, set: terSet, counts: terCounts, tileAt: terTileAt };
   if (typeof perfRow !== 'function') return;
   const nav = document.createElement('button'); nav.textContent = 'TERRITORY (?sb=territory)'; nav.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); navGo('./index.html?sb=territory&go=1'); }); perfRow('MISC', nav);
   const sw = (lbl, get, flip) => { const b = document.createElement('button'), l = () => b.textContent = lbl + ': ' + get(); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); flip(); terSave(); l(); }); perfRow('MISC', b); };
