@@ -548,7 +548,8 @@ const CON_DEST = [
   { id: 'story', name: 'HAZARD CITY', col: 0xff8a2a, phi: -.3, holo: 'city', hs: 1.25 },
   { id: 'arena', name: 'BALL ARENA', col: 0x3fe8ff, phi: 0, holo: 'arena', hs: 1.5 },
   { id: 'cube', name: 'CUBE ARENA', col: 0xb06cff, phi: .3, holo: 'cube', hs: 1.5, url: './index.html?zone=cube&go=1&hub=1&via=gate', spin: 1 },
-  { id: 'territory', name: 'TERRITORY', col: 0x62ff4a, phi: -1.2, holo: 'city', hs: 1.25, url: './index.html?sb=territory&go=1&hub=1&via=gate' } ];   /* (12h) the DOMINATION test, its own page */
+  { id: 'territory', name: 'TERRITORY', col: 0x62ff4a, phi: -1.2, holo: 'city', hs: 1.25, url: './index.html?sb=territory&go=1&hub=1&via=gate' },
+  { id: 'cubepaint', name: 'CUBE PAINT', col: 0xffc21a, phi: 1.2, holo: 'cube', hs: 1.5, url: './index.html?sb=cubepaint&go=1&hub=1&via=gate', spin: 1 } ];   /* (12i) */   /* (12h) the DOMINATION test, its own page */
 if (CONPC.on && CONPAL.dark) { const M = CONPC.ref ? { story: 0xff7a2a, arena: 0x3fe8ff, cube: 0xff3fd2 } : { story: 0xffa628, arena: 0x3fe8ff, cube: 0xff4fd2 }; for (const D of CON_DEST) if (M[D.id]) D.col = M[D.id]; }   /* (HUB PALETTE CITY) amber / cyan / magenta */
 // (Colin on 1849: "stepping on a destination pad should LOCK that destination ... add a CHARACTER / GARAGE pad that brings the set back up") PAD LOCK: ON (default)
 // -- a destination pad LOCKS the set down + the hologram to that place (stays after she steps off; another destination pad switches it); the new CHARACTER pad
@@ -557,7 +558,7 @@ CON.padLock = (() => { try { return localStorage.getItem('jax.padLock') !== 'OFF
 if (CON.padLock && (() => { try { return localStorage.getItem('jax.hubTitleSet') !== 'OFF'; } catch (e) { return true; } })()) CON_DEST.push({ id: 'garage', name: 'CHARACTER', col: 0xff4fd8, phi: -.62, holo: 'garage', hs: 1.2, set: 1 });
 CONLAY.inner = CONLAY.on && (() => { try { return localStorage.getItem('jax.padRing') !== 'OUTER'; } catch (e) { return true; } })();   /* (Colin: "scattered round the perimeter, you wouldn't even know they're there") PAD RING: INNER (default: round the courtyard, at the diagonals) / OUTER */
 if (CONLAY.inner) { CONLAY.padR = 16.2; CON.padR = CONLAY.padR; }
-if (CONLAY.on) { const B = CONLAY.inner ? { story: 320, arena: 40, cube: 140, garage: 220, territory: 270 } : { story: 327, arena: 33, cube: 303, garage: 237, territory: 270 }; for (const D of CON_DEST) if (B[D.id] != null) D.phi = Math.PI - B[D.id] * Math.PI / 180; }   /* (HUB LAYOUT CIRCLE) compass slots (deg from north, clockwise): HAZARD CITY 327 + BALL 33 either side of the north path, CUBE 303, CHARACTER 237 (by the garage); free: 57, 123 */
+if (CONLAY.on) { const B = CONLAY.inner ? { story: 320, arena: 40, cube: 140, garage: 220, territory: 270, cubepaint: 90 } : { story: 327, arena: 33, cube: 303, garage: 237, territory: 270, cubepaint: 90 }; for (const D of CON_DEST) if (B[D.id] != null) D.phi = Math.PI - B[D.id] * Math.PI / 180; }   /* (HUB LAYOUT CIRCLE) compass slots (deg from north, clockwise): HAZARD CITY 327 + BALL 33 either side of the north path, CUBE 303, CHARACTER 237 (by the garage); free: 57, 123 */
 CONLAY.slots = [33, 57, 123, 147, 213, 237, 303, 327];
 CON.hub = /[?&]hub=1(&|$)/.test(location.search);
 // (Colin after 1755: "the hub is pretty messy ... we got ahead of ourselves") THE STRIP-BACK: from her spawn it reads "three pads, pick one". Every removed

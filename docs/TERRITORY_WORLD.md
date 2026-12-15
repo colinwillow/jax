@@ -154,3 +154,14 @@ Colin picks the final ones; until then each hero has a placeholder. Live test: `
 
 **One hero first:** re-texture any single hero; it works on its own (the switch is per texture). Check `JAX.spot.SPOT.ids` lists it.
 Headless check: `node tools/spotshot.mjs <outdir> territory` paints a stand-in key-green band at runtime and shoots before / default colour / team colour.
+
+## CUBE PAINT (Colin, Dec 15): the paint prototype on the cube (build 2062, src/12i_cubepaint.js, ?sb=cubepaint + a Construct pad)
+
+- The cube zone with bare faces (no flyers / wasps / hives); each 40 m face is a 10 x 10 grid of 4 m tiles (600). One overlay mesh + one shader + a 10 x 60 ownership texture.
+- WALK = PAINT: the tile under a body flips to its team at once. ENCLOSURE: the tiles that are not a team's split into regions over the whole cube (edges wrap);
+  every region but the biggest (and at most 64 tiles: one ring can't take a whole face) flips to that team.
+- LOCK: a face all one team locks to it for good. A team's own HOME face never locks for itself. HOME FACES: MAGENTA = the top, GOLD = the bottom.
+  Your home face locked by the enemy = your team is OUT (the match ends). Else the clock (3 / 5 / 10 min): most tiles.
+- 2v2: her + a bot DEFENDER vs a DEFENDER + an ATTACKER. The cube bots are surface walkers on the real bot bodies (12 botsTick is flat-world only).
+- SEE-THROUGH (perf MISC + the start card): the cube's body turns glassy; the far faces' tiles show through, dimmer.
+- Later (not built): paint bombs (a cross-shaped flip), bullet trails that flip tiles, the general "fill a plot = it locks" rule on other boards.

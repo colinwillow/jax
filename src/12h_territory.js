@@ -223,7 +223,7 @@ function terBetter(B) { const ids = terRecIds(), id = TER.seat[B.i]; if (!id || 
   const used = new Set(TER.seat.filter((s, k) => s && k !== B.i && T[k] === T[B.i])); if (T[B.i] === 0) used.add(charId); return ids.some(x => !used.has(x)); }
 function terReseat() { for (const B of (BOT.list || []).slice()) if ((B.down > .3 || !B.root.visible || B.pos.distanceTo(camera.position) > 32) && terBetter(B)) { terRemake(B); break; } }   /* one a second: a dead one, or one far from her camera (the swap is out of sight) */
 // ---- TEAM COLOURS: the hero patch
-const TERU = { uTB: { value: Array.from({ length: 16 }, () => new THREE.Vector4()) }, uTC: { value: TER.teams.map(T => new THREE.Color(T.col)) }, uTRim: { value: .9 }, uTArm: { value: .85 } };
+const TERU = { uTB: { value: Array.from({ length: 16 }, () => new THREE.Vector4()) }, uTU: { value: Array.from({ length: 16 }, () => new THREE.Vector3(0, 1, 0)) },   /* (2059) each slot's UP: the cube paint's side faces */ uTC: { value: TER.teams.map(T => new THREE.Color(T.col)) }, uTRim: { value: .9 }, uTArm: { value: .85 } };
 const TERBLANK = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); TERBLANK.needsUpdate = true;
 // ---- (2056) HERO SPOT COLOUR (Colin re-textures each hero: its armour / spot-colour region painted in KEY GREEN, docs/TERRITORY_WORLD.md "Hero spot colour").
 // ONE patch on every hero material, on EVERY page (applied before the hero's first compile: 08 heroWarm + 10 wuHero call it first; a 1 s sweep catches the rest):
@@ -236,7 +236,7 @@ const HERO_SPOT = { _: '#ff3aa8', jax: '#ff8a2a', gillie: '#7cff4a', cyanb: '#ff
   cyber4: '#ffb31a', robot: '#ff7a2a', roach: '#9cff3a', peaches: '#ff5a8a', hero_new: '#c23aff', pink: '#ff6ab8', pink2: '#ff3a7a', moussa: '#ffcf3a', relic: '#d8b46a', r0h4: '#ff4a4a',
   stretch: '#ff9a3a', bunny: '#ff8ad8', bunnybase: '#ff8ad8', rodeo: '#e0702a', havoc: '#ff2a3a', bug: '#a0ff3a', mammoth: '#8aa0ff', kilo: '#ffde3a', bunnymix: '#ff8ad8' };
 const SPOT = { n: 0, on: 0, ids: {}, pend: [] };
-const SPOTU = { uTerOn: { value: TER.on ? 1 : 0 } };
+const SPOTU = { uTerOn: { value: TER.on || /[?&]sb=cubepaint\b/.test(location.search) ? 1 : 0 } };
 // does this material's map hold key green? (64 x 64 look; > 0.2 % of pixels with g well above r and b)
 function spotDetect(m, MU) { const t = m.map, im = t && t.image; if (!im || !(im.width > 0)) return false;
   try { const c = spotDetect.c || (spotDetect.c = document.createElement('canvas')); c.width = c.height = 64; const g = c.getContext('2d', { willReadFrequently: true }); g.clearRect(0, 0, 64, 64); g.drawImage(im, 0, 0, 64, 64);
@@ -249,10 +249,10 @@ function terPatchMat(m, id) { if (!m || m.userData.terT || !(m.isMeshStandardMat
   const prev = m.onBeforeCompile, pk = m.customProgramCacheKey;
   m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); Object.assign(sh.uniforms, TERU, SPOTU, MU);
     sh.vertexShader = 'varying vec3 vTW;\n' + sh.vertexShader.replace('#include <project_vertex>', 'vTW = (modelMatrix * vec4(transformed, 1.)).xyz;\n#include <project_vertex>');
-    sh.fragmentShader = 'uniform vec4 uTB[16]; uniform vec3 uTC[4]; uniform float uTRim, uTArm, uTMOn, uTerOn, uSpotOn; uniform vec3 uSpotCol; uniform sampler2D uTMask; varying vec3 vTW;\n' + sh.fragmentShader
+    sh.fragmentShader = 'uniform vec4 uTB[16]; uniform vec3 uTU[16]; uniform vec3 uTC[4]; uniform float uTRim, uTArm, uTMOn, uTerOn, uSpotOn; uniform vec3 uSpotCol; uniform sampler2D uTMask; varying vec3 vTW;\n' + sh.fragmentShader
       .replace('#include <map_fragment>', `#include <map_fragment>
       int tkT = -1; vec3 tcT = vec3(0.);
-      if (uTerOn > .5) { for (int i = 0; i < 16; i++) { vec4 b = uTB[i]; if (b.w < .5) continue; vec2 dd = vTW.xz - b.xz; float hh = vTW.y - b.y; if (dot(dd, dd) < .81 && hh > -.3 && hh < 2.4) { tkT = int(b.w - .5); break; } }
+      if (uTerOn > .5) { for (int i = 0; i < 16; i++) { vec4 b = uTB[i]; if (b.w < .5) continue; vec3 dv = vTW - b.xyz, up = uTU[i]; float hh = dot(dv, up); vec3 rr = dv - up * hh; if (dot(rr, rr) < .81 && hh > -.3 && hh < 2.4) { tkT = int(b.w - .5); break; } }
         if (tkT >= 0) tcT = tkT == 0 ? uTC[0] : tkT == 1 ? uTC[1] : tkT == 2 ? uTC[2] : uTC[3]; }
       if (uSpotOn > .5) { vec3 ka = diffuseColor.rgb; float kg = ka.g, ko = max(ka.r, ka.b), key = smoothstep(.55, .85, (kg - ko) / max(kg, .0001)) * step(.003, kg);   /* KEY GREEN: its value kept, its hue replaced */
         diffuseColor.rgb = mix(ka, (tkT >= 0 ? tcT : uSpotCol) * kg, key); }`)
@@ -268,7 +268,7 @@ function terPatchMat(m, id) { if (!m || m.userData.terT || !(m.isMeshStandardMat
           float L = dot(outgoingLight, vec3(.299, .587, .114)); outgoingLight = mix(outgoingLight, tc * (L * 2. + .02), w * uTArm); }
         float rim = pow(max(0., 1. - abs(dot(normalize(normal), normalize(vViewPosition)))), 3.2); outgoingLight += tc * rim * uTRim; }
       #include <opaque_fragment>`); };
-  m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|spot1'; }; m.needsUpdate = true; }
+  m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|spot2'; }; m.needsUpdate = true; }
 function terPatchRec(r) { if (!r || !r.scene) return; const id = Object.keys(RECS).find(k => RECS[k] === r); r.scene.traverse(o => { if (o.isMesh && !o.userData.xray) for (const m of [].concat(o.material)) terPatchMat(m, id); }); }
 // the per-hero MASK (Colin's spot-colour region): images/heroes/<id>_teammask.webp, same UV layout as the hero's body texture; white = team colour, black = as painted
 const TERMASK = {}; function terMaskLoad(id, MU) { if (!id) return; const k = id; const done = t => { MU.uTMask.value = t; MU.uTMOn.value = 1; };
