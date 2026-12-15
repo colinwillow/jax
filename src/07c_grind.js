@@ -23,8 +23,8 @@ const GRIND = { sb: /[?&]sb=grind\b/.test(location.search), city: false, byChunk
   stance: 70, crouch: .22, poseK: 0, swayT: 0 };
 try { const o = JSON.parse(localStorage.getItem('jax.grind') || 'null'); if (o) { for (const k of GRKEYS) if (typeof o[k] === 'number') GRIND[k] = o[k]; } } catch (e) {}
 /* (2000, the rail slice) RAILS IN THE CITY by default: a new key (jax.grcity2) so a phone that saved OFF under the old one gets ON; the switch still turns it off */
-try { GRIND.city = localStorage.getItem('jax.grcity2') !== '0'; } catch (e) { GRIND.city = true; }
-function grSave() { const o = { city: GRIND.city }; for (const k of GRKEYS) o[k] = GRIND[k]; try { localStorage.setItem('jax.grind', JSON.stringify(o)); localStorage.setItem('jax.grcity2', GRIND.city ? '1' : '0'); } catch (e) {} }
+try { GRIND.city = localStorage.getItem('jax.grcity3') === '1'; } catch (e) { GRIND.city = false; }   /* (2031, his: 'aimlessly set across the path of everything') OFF by default again until they're laid out with intent; a new key (jax.grcity3) */
+function grSave() { const o = { city: GRIND.city }; for (const k of GRKEYS) o[k] = GRIND[k]; try { localStorage.setItem('jax.grind', JSON.stringify(o)); localStorage.setItem('jax.grcity3', GRIND.city ? '1' : '0'); } catch (e) {} }
 function grOn() { return GRIND.sb || GRIND.city; }
 function grDens() { return GRIND.sb ? 1 : GRIND.dens; }
 const _grA = new THREE.Vector3(), _grT = new THREE.Vector3(), _grN = { s: 0, d: 0, y: 0 };
@@ -149,7 +149,21 @@ function grNear(R, x, z, o) { let best = 1e9; const P = R.pts;
   o.d = Math.sqrt(best); return o; }
 function grNearby(x, z, fn) { const cs = CH.size, cx = Math.round(x / cs), cz = Math.round(z / cs);
   for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const E = GRIND.byChunk.get((cx + a) + ',' + (cz + b)); if (E && E.mesh.visible) for (const r of E.rails) fn(r); } }
-function grCatch(P, dt) { const G = GRIND; if (P.grounded || (P.sk && P.sk.gnd) || (P.air || 0) < .06 || P.kd || P.wr || P.slam) return false;   /* (2014) rising is allowed: a jump INTO a rail catches as her feet pass its top (below) */   /* (2014, his: caught street rails by accident just riding) never from the ground: on skates P.grounded is the skate model's (S.gnd), she must be in the AIR */
+/* (2042, Colin on 2041: "I just keep grinding on rails without trying to. I hate it") A GRIND IS ASKED FOR -- Roller Girl's rule (its r71 GRIND.intent): nothing catches
+   her on its own. A right-pad SWIPE DOWN with a rail in reach (GRTRIG.reach m sideways, its top from 3 m below her feet to 2.5 m above) asks: on the ground a solved
+   HOP onto the rail's nearest point, in the air she DIVES at it; the catch is then open for GRTRIG.win s. No rail in reach: the swipe is the slide / slam it always
+   was. (Hold-down is the blades' boost: the swipe never fights it.) GRIND TRIGGER: SWIPE DOWN (default) / AUTO (the old catch). */
+const GRTRIG = { mode: (() => { try { return localStorage.getItem('jax.grtrig') === 'AUTO' ? 'AUTO' : 'SWIPE'; } catch (e) { return 'SWIPE'; } })(), reach: 3.2, win: .7, asks: 0 };
+function grindNearest(P) { if (!grOn()) return null; let best = null, bd = 1e9; grNearby(P.pos.x, P.pos.z, R => { if (!R.live) return; if (P.pos.x < R.x0 - GRTRIG.reach || P.pos.x > R.x1 + GRTRIG.reach || P.pos.z < R.z0 - GRTRIG.reach || P.pos.z > R.z1 + GRTRIG.reach) return;
+    grNear(R, P.pos.x, P.pos.z, _grN); const dy = _grN.y - P.pos.y; if (_grN.d > GRTRIG.reach || dy < -3 || dy > 2.5) return; const d = _grN.d + Math.abs(dy) * .3; if (d < bd) { bd = d; best = { R, s: _grN.s, y: _grN.y }; } }); return best; }
+function grindAskReach(P) { return GRTRIG.mode === 'SWIPE' && !P.grind && !!grindNearest(P); }
+function grindAsk(P) { const T = grindNearest(P); if (!T) return; grAt(T.R, T.s, _grA, _grT); const g = 28, dx = _grA.x - P.pos.x, dz = _grA.z - P.pos.z, up = _grA.y + .15 - P.pos.y; let vx, vy, vz;
+  const sk = P.sk, onGnd = sk ? sk.gnd : P.grounded, cur = sk ? sk.v : P.vel;
+  if (onGnd || cur.y > 0) { const vy0 = Math.sqrt(2 * g * Math.max(.4, up + .5)), t = (vy0 + Math.sqrt(Math.max(0, vy0 * vy0 - 2 * g * up))) / g; vx = dx / t; vy = vy0; vz = dz / t; }   /* the HOP: over the top, down onto it */
+  else { const t = Math.max(.12, Math.min(.4, Math.hypot(dx, dz, up) / 14)); vx = dx / t; vz = dz / t; vy = (up - .5 * -g * t * t) / t; vy = Math.min(vy, cur.y); }   /* the DIVE */
+  const along = cur.x * _grT.x + cur.z * _grT.z; vx += _grT.x * along; vz += _grT.z * along;   /* her speed along the rail kept */
+  if (sk) { sk.v.set(vx, vy, vz); sk.gnd = false; sk.air = .1; } P.vel.set(vx, vy, vz); P.grounded = false; P.air = Math.max(P.air || 0, .1); P.grindWant = GRTRIG.win; GRIND.lastR = null; GRIND.cdT = 0; GRTRIG.asks++; }
+function grCatch(P, dt) { const G = GRIND; if (GRTRIG.mode === 'SWIPE' && !(P.grindWant > 0)) return false; if (P.grounded || (P.sk && P.sk.gnd) || (P.air || 0) < .06 || P.kd || P.wr || P.slam) return false;   /* (2014) rising is allowed: a jump INTO a rail catches as her feet pass its top (below) */   /* (2014, his: caught street rails by accident just riding) never from the ground: on skates P.grounded is the skate model's (S.gnd), she must be in the AIR */
   const nx = P.pos.x + P.vel.x * dt, nz = P.pos.z + P.vel.z * dt, sn = G.snap; let pick = null, ps = 0, pd = 1e9;
   grNearby(nx, nz, R => { if (!R.live || (R === G.lastR && G.cdT > 0)) return; if (nx < R.x0 - sn || nx > R.x1 + sn || nz < R.z0 - sn || nz > R.z1 + sn) return;
     grNear(R, nx, nz, _grN); if (_grN.d > sn || _grN.d >= pd) return;
@@ -201,6 +215,7 @@ function grTick(P, dt) { const G = GRIND; if (selecting) return false;
   if (g && P.vel.y > g.vy + 4) {   /* the JUMP TAP (10's ground jump just set her vy): off with the rail's speed */
     const R = g.R; grAt(R, g.s, _grA, _grT); P.vel.x = _grT.x * g.dir * g.v; P.vel.z = _grT.z * g.dir * g.v; P.vel.y += Math.max(0, g.vy);
     P.grind = null; G.lastR = R; G.cdT = G.cd; return false; }
+  if (input.grindAsk) { input.grindAsk = false; try { grindAsk(P); } catch (e) { console.warn('grind ask', e); } } if (P.grindWant > 0) P.grindWant -= dt;   /* (2042) the swipe-down ask */
   if (!g) { if (!grCatch(P, dt)) return false; g = P.grind; }
   const R = g.R; grAt(R, g.s, _grA, _grT);
   g.v = Math.min(G.maxV, Math.max(G.minV, g.v - GRAV * _grT.y * g.dir * G.slope * dt));   /* the SLOPE: downhill speeds her, uphill slows her (never under minV: no stalls) */
@@ -218,6 +233,8 @@ function grTick(P, dt) { const G = GRIND; if (selecting) return false;
 setTimeout(() => {
   { const b = document.createElement('button'), l = () => b.textContent = 'GRIND RAILS IN CITY: ' + (GRIND.sb ? 'ON (?sb=grind forces it)' : GRIND.city ? 'ON' : 'OFF'); l();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); GRIND.city = !GRIND.city; grSave(); grRebuild(); l(); }); perfRow('PLAYER & MOVES', b);
+    { const q = document.createElement('button'), lq = () => q.textContent = 'GRIND TRIGGER: ' + (GRTRIG.mode === 'SWIPE' ? 'SWIPE DOWN (a right-pad swipe down near a rail asks for it; nothing catches on its own)' : 'AUTO (the old catch: any rail she drops onto)'); lq();
+      q.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); GRTRIG.mode = GRTRIG.mode === 'SWIPE' ? 'AUTO' : 'SWIPE'; lq(); try { localStorage.setItem('jax.grtrig', GRTRIG.mode); } catch (er) {} }); perfRow('PLAYER & MOVES', q); }
     for (const [k, lab, key] of [['street', 'GRIND STREET RAILS (kerb handrails)', 'jax.grstreet'], ['kick', 'GRIND KICKER ENDS (up-curl off the end)', 'jax.grkick']]) { const q = document.createElement('button'), lq = () => q.textContent = lab + ': ' + (GRST[k] ? 'ON' : 'OFF') + ' -- rebuilds the rails'; lq();
       q.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); GRST[k] = !GRST[k]; lq(); try { localStorage.setItem(key, GRST[k] ? '1' : '0'); } catch (er) {} grRebuild(); }); perfRow('PLAYER & MOVES', q); } }
   let rb = 0; const reb = () => { clearTimeout(rb); rb = setTimeout(grRebuild, 400); };
@@ -228,4 +245,4 @@ setTimeout(() => {
   st('GRIND SNAP RADIUS', 'snap', .1, .3, 4, m); st('GRIND SNAP HEIGHT', 'up', .1, .1, 2.5, m); st('GRIND CATCH BOOST', 'boost', .5, 0, 10, ms);
   st('GRIND SLOPE EFFECT', 'slope', .1, 0, 3, x => 'x' + x.toFixed(1)); st('GRIND MIN SPEED', 'minV', .5, 1, 20, ms); st('GRIND MAX SPEED', 'maxV', 1, 8, 50, ms);
   st('GRIND END LAUNCH UP', 'launch', .5, 0, 12, ms); st('GRIND PULL-IN', 'pull', 1, 2, 60, x => x.toFixed(0) + '/s'); st('GRIND RE-CATCH DELAY', 'cd', .05, 0, 1.5, x => x.toFixed(2) + ' s'); }, 0);
-setTimeout(() => { if (window.JAX) window.JAX.GRIND = GRIND; }, 0);   /* (debug, 2000) the rail census */
+setTimeout(() => { if (window.JAX) { window.JAX.GRIND = GRIND; window.JAX.GRTRIG = GRTRIG; } }, 0);   /* (debug, 2000) the rail census */
