@@ -196,3 +196,44 @@ variations (bigger, armoured, faster, other weapons). More varied than a foot so
 7. ONLINE + PERSISTENT last: the board saved (sections 4-5 above), rooms per area.
 
 **Open questions for Colin (later):** is the currency per team or per player; which map after the cube.
+
+## Vertical territory: the MAP first (Colin, Dec 15; D = plots / currency is ON HOLD)
+
+Colin: "the level is like 50% of the game... right now it's all just the same area, not a lot of ups and downs, you can't take over anything that's in
+the air." **The plan.** Territory keeps its plus of city chunks and its rules. The map gains LEVELS: raised and floating DECKS, each its own paint
+region of 4 m tiles, standing at several heights over the street. Every deck is reached by one of the existing verbs, with gaps sized from the move
+table:
+- a single jump (about 2.4 m)
+- a double jump (about 4.8 m)
+- a full-speed wall-run (about 9.7 m)
+- an aimed jump pad
+- stairs of 0.5 m risers, which she and the bots both walk
+- the jetpack (about 35 m of climb from a full tank)
+
+The level design:
+- **The centre is the focal point.** A stepped SPIRE: the plaza at 2 m (stairs on four sides), the spire at 8 m (a stair up its west face, or a
+  wall-run), and over it the floating CROWN at 16 m. The crown is a ring with a hole; the spire's pad throws you up through the hole and onto it.
+- **Each arm has its own character, with the bases at the tips.**
+  - SOUTH / magenta: ROOFTOPS, two 7 m roofs joined by a BRIDGE over the street, with a sky deck at 14 m above it.
+  - NORTH / gold: an OVERPASS at 5 m with stairs at both ends, a 10 m TOWER, and a sky deck at 15 m.
+  - WEST / lime: TERRACES at 2, 4 and 6 m, each one jump up, with a sky deck at 12 m.
+  - EAST / violet: ISLANDS floating at 4, 8 and 12 m, each with a pad from the street.
+- **Jetpack pickups**, one in each arm and one on the plaza, make every deck a jetpack route too.
+
+How it works:
+- **Rules on each deck.** A deck is painted like the ground (stand on it), and enclosure works per level: a deck's rim is its edge, so a ring on the
+  plaza takes the plaza's pocket and never the street under it. Tiles under a block or a stair are off the board.
+- **Bots** route by level: stairs, ledge hops, a jet climb from a launch point (medium skill and up), or walking off the edge to go down. Easy bots
+  only take decks they can walk to.
+- **The minimap** draws the decks over the ground tiles: a shadow, then a white rim that gets brighter the higher the deck. The deck she stands on
+  gets a cyan rim.
+- **Code and switches.** It lives in src/12k_tervert.js (the layout is one table, TVL). The switch is perf MISC "VERTICAL MAP" ON / OFF (next
+  load). The headless check is `node tools/tvshot.mjs <outdir>`.
+
+Next passes:
+1. Grind rails as routes (the city rails are off by default and keyed by chunk).
+2. Wall-run faces marked on the blocks.
+3. A look pass on the blocks and slabs: trim, neon underside, the team colour on held decks.
+4. Bots using the pads.
+5. A second sky deck per arm.
+6. Tuning the heights and gaps from play.

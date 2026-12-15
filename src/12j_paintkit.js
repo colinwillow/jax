@@ -17,7 +17,7 @@ function pkSave() { try { localStorage.setItem('jax.pk', JSON.stringify({ bombs:
 const pkLive = () => (typeof TER !== 'undefined' && TER.on && TER.st === 'play') || (typeof CP !== 'undefined' && CP.on && CP.st === 'play');
 // paint ONE tile under a world point for a team (territory: the plus board; cube: the face tile), with the flip flash + the enclosure poke
 function pkPaint(p, t) { if (t == null || t < 0) return false;
-  if (TER.on && TER.st === 'play') { const ij = terTileAt(p.x, p.z); if (!ij || !terOnBoard(ij[0], ij[1])) return false; const q = ij[1] * TER.N + ij[0]; if (TER.own[q * 4] === t + 1) return false;
+  if (TER.on && TER.st === 'play') { const ij = terTileAt3(p.x, p.y, p.z); if (!ij || !terOnBoard(ij[0], ij[1])) return false;   /* (2077) a deck's tile when the point is on one */ const q = ij[1] * TER.N + ij[0]; if (TER.own[q * 4] === t + 1) return false;
     terSet(ij[0], ij[1], t); if (TER.flash) { TER.flash[q] = 1; TER.live.add(q); } (TER.encW || (TER.encW = [0, 0, 0, 0]))[t] = 1; TER.flips = (TER.flips || 0) + 1; return true; }
   if (CP.on && CP.st === 'play') { const q = cpTileQ(p), f = Math.floor(q / 100); if (CP.lock[f] >= 0 || t > 1) return false; if (cpSet(q, t)) { (CP.encWant || (CP.encWant = [false, false]))[t] = true; CP.flips++; return true; } }
   return false; }
@@ -34,12 +34,12 @@ function paintExplode(p, R) { if (PKIT.what === 'PAINT ONLY' || !pkLive()) retur
   pkShape(p, t, PK_DISC(Math.max(.6, R / (TER.on ? TER.tile : CP.T)))); }
 // THE INK JET: its rounds' look (one shared material, her colour) + where they land
 let INKMAT = null; function inkShot(m) { if (!INKMAT) INKMAT = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff3fb4).multiplyScalar(1.6), transparent: true, opacity: .95, depthWrite: false, toneMapped: false }); m.material = INKMAT; m.scale.set(3.2, 3.2, 1.4); }
-function inkLand(p) { if (!pkLive()) return; PKIT.nInk = (PKIT.nInk || 0) + 1; if (TER.on) { if (p.y > 7) return; _pkiV.set(p.x, 0, p.z); pkPaint(_pkiV, 0); return; } if (CP.on) { const c = CZ.c, d = Math.max(Math.abs(p.x - c.x), Math.abs(p.y - c.y), Math.abs(p.z - c.z)); if (d < CZ.h + 6) pkPaint(p, 0); } }
+function inkLand(p) { if (!pkLive()) return; PKIT.nInk = (PKIT.nInk || 0) + 1; if (TER.on) { const D = terDeckAt(p.x, p.y, p.z); if (!D && p.y > 7) return; _pkiV.set(p.x, D ? p.y : 0, p.z); pkPaint(_pkiV, 0); return; }   /* (2077) a drop on a deck paints the deck */ if (CP.on) { const c = CZ.c, d = Math.max(Math.abs(p.x - c.x), Math.abs(p.y - c.y), Math.abs(p.z - c.z)); if (d < CZ.h + 6) pkPaint(p, 0); } }
 // PAINT BOMBS (05 updateGrenades): her grenade bursts -> a cross in her colour
 function paintBlast(q, r = 3) { if (!PKIT.bombs || !pkLive()) return; const n = pkShape(q, 0, r >= 3 ? PK_CROSS : PK_SQ); if (n) { try { sfxSet('ui', .5, 1.35, 1.45); } catch (e) {} if (typeof toastSay === 'function' && n > 6) try { toastSay('PAINT BOMB · ' + n + ' TILES'); } catch (e) {} } }
 // VEHICLE TRAILS: is she riding something that paints wide?
 function pkWide() { if (!PKIT.trails) return false; try { if (typeof BIKE !== 'undefined' && BIKE.ride) return true; if (typeof JETV !== 'undefined' && JETV.ride) return true; } catch (e) {} return false; }   /* the bike + the jet car (not the skates) */
-function pkTrail(p) { if (!pkWide()) return; if (TER.on && p.y > 6) return; pkShape(p, 0, PK_SQ); }
+function pkTrail(p) { if (!pkWide()) return; if (TER.on && p.y > 6 && !terDeckAt(p.x, p.y, p.z)) return; pkShape(p, 0, PK_SQ); }
 // PAINTING SHOTS (09 bulletHit): a hit on the ground paints its tile (her shots: her team; a bot's: its team)
 function paintShot(p) { if (PKIT.what !== 'ALL' || !pkLive()) return; const now = performance.now(); if (now - PKIT.shotT < 40) return;
   const sh = typeof BOT !== 'undefined' ? BOT.shooter : null, t = sh ? sh.team : 0; if (t == null || t < 0 || t > 3) return;
@@ -48,16 +48,16 @@ function paintShot(p) { if (PKIT.what !== 'ALL' || !pkLive()) return; const now 
 
 // ---- TURRET TOWERS (territory): they DEFEND whoever owns the ground they stand on
 const PKT = { hp: 30, range: 24, fire: .6, rebuild: 20, H: 6.2 };
-function pkTowersBuild() { if (PKIT.towersBuilt || !PKIT.towers || !TER.on) return; PKIT.towersBuilt = true; const cx = terCX(), cz = terCZ(), spots = [[10, 10], [0, 56], [0, -56], [56, 0], [-56, 0]];
+function pkTowersBuild() { if (PKIT.towersBuilt || !PKIT.towers || !TER.on) return; PKIT.towersBuilt = true; const cx = terCX(), cz = terCZ(), spots = [[13, 13], [0, 56], [0, -56], [56, 0], [-56, 0]];   /* (2077) the centre one stands on the SPIRE PLAZA (12k) */
   const parts = []; const box = (w, h, d, y) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(0, y, 0); parts.push(g); };
   box(2.4, .5, 2.4, .25); box(1.1, 4.6, 1.1, 2.8); box(1.8, .5, 1.8, 5.2); box(.35, .35, 1.6, 5.7);   /* base, column, head, barrel */
   const geo = mergeGeometries(parts.map(g => g.toNonIndexed())); parts.forEach(g => g.dispose());
   const lightG = new THREE.BoxGeometry(1.86, .16, 1.86); lightG.translate(0, 5.05, 0);
   const bodyM = new THREE.MeshStandardMaterial({ color: 0x5a5470, roughness: .55, metalness: .4 });
-  for (const [ox, oz] of spots) { const x = cx + ox, z = cz + oz; let y = 0; try { y = Math.max(0, groundUnder(x, z, 1.2)); } catch (e) {}
+  for (const [ox, oz] of spots) { const x = cx + ox, z = cz + oz; let y = 0; try { y = Math.max(0, groundUnder(x, z, 3)); } catch (e) {}
     const g = new THREE.Group(); g.position.set(x, y, z); const body = new THREE.Mesh(geo, bodyM), lm = new THREE.MeshBasicMaterial({ color: 0xb8b8c8, toneMapped: false }), light = new THREE.Mesh(lightG, lm); g.add(body, light); scene.add(g);
     const col = { min: new THREE.Vector3(x - 1.2, y, z - 1.2), max: new THREE.Vector3(x + 1.2, y + PKT.H, z + 1.2), m: null, pkt: 1 }; STATIC.push(col);
-    const ij = terTileAt(x, z); PKIT.T.push({ g, body, light, lm, col, ij, p: new THREE.Vector3(x, y, z), head: new THREE.Vector3(x, y + 5.7, z), team: -1, down: 0, hp: PKT.hp, fireT: rand(0, .6) }); }
+    const ij = terTileAt3(x, y + .1, z); PKIT.T.push({ g, body, light, lm, col, ij, p: new THREE.Vector3(x, y, z), head: new THREE.Vector3(x, y + 5.7, z), team: -1, down: 0, hp: PKT.hp, fireT: rand(0, .6) }); }
   for (const T of PKIT.T) try { if (typeof wuPathCompile === 'function') wuPathCompile(T.g, scene); } catch (e) {} }
 function pkTowerCol(T) { if (T.down > 0) T.lm.color.setRGB(.22, .2, .28); else if (T.team < 0) T.lm.color.setHex(0x8a8a9a); else T.lm.color.set(TER.teams[T.team].col).multiplyScalar(1.6); }
 function pkTowerHurt(T, dmg, byTeam) { if (T.down > 0 || T.team < 0 || (byTeam != null && byTeam === T.team)) return false; T.hp -= dmg; T.lm.color.setRGB(2, 2, 2); setTimeout(() => pkTowerCol(T), 60);
