@@ -1228,7 +1228,7 @@ function conSwHud(on) { const S = CONSW; if (!S.hudSt) { S.hudSt = document.crea
    SKUI.r x the hub set's scale; its chevrons routed to the swap's skin step (08's hvarPick is title-only); the old bar only in SKIN UI: BAR */
 function conSwRim(on) { const S = CONSW; if (typeof skinRimAnchor !== 'function') return; if (!on) { skinRimAnchor(null); try { SKUI.cam = null; } catch (e) {} return; }
   if (!S.rimA && CONTS.mov) { S.rimA = new THREE.Object3D(); S.rimA.name = 'swap rim anchor'; CONTS.mov.add(S.rimA); } if (!S.rimA) return;
-  S.rimA.position.set(CON.sc.x, CONTS.liftY + (CONRISE.dy || 0) + .01, CON.sc.z); if (!S.rimCam) S.rimCam = camera.clone(); try { SKUI.cam = S.rimCam; } catch (e) {} skinRimAnchor(S.rimA, S.rimR * CONBIG.S); }
+  S.rimA.position.set(CON.sc.x, CONTS.liftY + (CONRISE.dy || 0) + .01, CON.sc.z); if (!S.rimCam) S.rimCam = camera.clone(); try { SKUI.cam = S.rimCam; } catch (e) {} skinRimAnchor(S.rimA, S.rimR * CONBIG.S, S.rimCam); }
 function conSwRimRim() { return typeof SKUI !== 'undefined' && SKUI.mode === 'RIM' && typeof skinRimAnchor === 'function'; }
 function conSwSkinBar() { const el = document.getElementById('skbar'); if (!el || typeof hvarList !== 'function' || !CHARS[selIdx]) return; const L = hvarList(CHARS[selIdx].id), on = L.length > 1 && !conSwRimRim(); document.body.classList.toggle('conswsk', on); if (!on) return;
   const ci = CONSW.wantI != null ? CONSW.wantI : hvarIdx(L), lk = L.filter(e => !skinOwned(e.e)).length, t = el.querySelector('.skt'), p = el.querySelector('.skp');
