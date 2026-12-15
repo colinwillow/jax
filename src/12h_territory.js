@@ -142,7 +142,7 @@ function terPill() { const H = TER.hud; if (!H) return; const show = TER.st === 
 
 // ---- THE MATCH
 function terTeamsOf(S) { const L = []; for (let q = 0; q < S - 1; q++) L.push(0); for (let k = 1; k < 4; k++) for (let q = 0; q < S; q++) L.push(k); return L; }
-function terStart() { const H = TER.hud; H.c.style.display = 'none'; terReset(); TER.kills = [0, 0, 0, 0]; TER.k0 = null; TER.left = TER.len * 60; TER.t = 0; TER.st = 'play';
+function terStart() { const H = TER.hud; H.c.style.display = 'none'; terReset(); if (typeof pkTowersReset === 'function') pkTowersReset(); TER.kills = [0, 0, 0, 0]; TER.k0 = null; TER.left = TER.len * 60; TER.t = 0; TER.st = 'play';
   const teams = terTeamsOf(TER.size); TER.seatT = teams; TER.seat = []; if (TER.cap) { TER.cap.fill(0); TER.capT.fill(-1); TER.flash.fill(0); TER.live.clear(); } BOT.recFn = terSeatRec; BOT.goalFn = terGoal;
   try { botMatch(teams.length, { teams, youTeam: 0, spawn: B => terSpot(B.team >= 0 && B.team < 4 ? B.team : 1) }); } catch (e) { TER.err = 'bots: ' + e.message; }
   for (const B of BOT.list || []) try { botSpawn(B); } catch (e) {}   /* PLAY AGAIN: every bot back to its base */
@@ -193,6 +193,7 @@ function terCapTick(dt) { const N = TER.N; if (!TER.cap) { TER.cap = new Float32
 // TER.encMax tiles, flips to it. HOLD (perf MISC) = the 2 s flip of 2049.
 function terPaintTick(dt) { const N = TER.N, O = TER.own, F = TER.flash, occ = new Map(); let dirty = false; const touched = [0, 0, 0, 0];
   for (const b of terBodies()) { if (b.p.y > 14) continue; const t = terTileAt(b.p.x, b.p.z); if (!t || !terOnBoard(t[0], t[1])) continue; const q = t[1] * N + t[0]; occ.set(q, (occ.get(q) || 0) | (1 << b.t)); }
+  if (typeof pkTrail === 'function' && !player.down) pkTrail(player.pos); /* (12j) PAINT TRAILS: bike / jet / skates paint a 3 x 3 swath */
   for (const [q, mask] of occ) { if (mask & (mask - 1)) continue; const t = Math.log2(mask), own = O[q * 4] - 1; if (own === t) continue; const i = q % N, j = (q - i) / N;
     if (own === 0 && t !== 0) terRev(q, t, 'walk'); terSet(i, j, t); F[q] = 1; TER.live.add(q); touched[t] = 1; TER.flips = (TER.flips || 0) + 1; if (t === 0 || own === 0) terTick1(i, j, t, own); }
   TER.encT = (TER.encT || 0) - dt; TER.encW = TER.encW || [0, 0, 0, 0]; for (let t = 0; t < 4; t++) if (touched[t]) TER.encW[t] = 1;
@@ -347,6 +348,7 @@ function terTick(dt) { if (!TER.on) return; if (!TER.built) { TER.built = true; 
   { const U = TER.wall.material.uniforms.uHit.value; if (U.w > 0) { U.w += dt * 1.4; if (U.w >= 1) U.w = -9; } }
   terHold(player.pos, player.vel, true); for (const B of BOT.list || []) if (B.pos) terHold(B.pos, B.vel, false);
   TER.ptT = (TER.ptT || 0) - dt; if (TER.ptT <= 0) { TER.ptT = .5; terPatchAll(); }
+  if (typeof pkTowersTick === 'function') try { pkTowersTick(dt); } catch (e) { TER.err = 'towers: ' + e.message; } /* (12j) TURRET TOWERS */
   terTintOn(TER.st === 'play' && !selecting); if (SPOTU.uTerOn.value) terTintTick(); terMarkers(dt); terKoHud(); terBarMap(dt); if (TER.st === 'play') { TER.rsT = (TER.rsT || 0) - dt; if (TER.rsT <= 0) { TER.rsT = 1; try { terReseat(); } catch (e) {} } }
   if (TER.st === 'play') { TER.capAcc = (TER.capAcc || 0) + dt; if (TER.capAcc >= .1) { try { terCapTick(TER.capAcc); } catch (e) { TER.err = 'cap: ' + e.message; } TER.capAcc = 0; } TER.t += dt; TER.left -= dt; if ((TER.kt = (TER.kt || 0) + dt) > .5) { TER.kt = 0; terKills(); } if (TER.left <= 0) terEnd(); }
   terPill(); }

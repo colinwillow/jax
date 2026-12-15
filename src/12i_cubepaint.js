@@ -72,7 +72,7 @@ function cpSee(on) { CP.see = on; try { localStorage.setItem('jax.cpsee', on ? '
   for (const m of CZ.mats || []) { m.transparent = on; m.opacity = on ? .32 : 1; m.depthWrite = !on; m.needsUpdate = true; } if (CZ.body) CZ.body.renderOrder = on ? 3 : 0; }
 
 // ---- PAINT + ENCLOSURE + LOCK
-function cpPaintTick(dt) { const O = CP.own, touched = [false, false];
+function cpPaintTick(dt) { const O = CP.own, touched = [false, false]; if (typeof pkTrail === 'function' && !player.down) pkTrail(player.pos); /* (12j) PAINT TRAILS */
   for (const b of cpBodies()) { const q = cpTileQ(b.p), f = Math.floor(q / 100); if (CP.lock[f] >= 0) continue; if (cpSet(q, b.t)) { touched[b.t] = true; CP.flips++; if (b.me) cpSnd(q, b.t); } }
   CP.encT = (CP.encT || 0) - dt; if (CP.encT <= 0) { CP.encT = .25; for (const t of [0, 1]) if (touched[t] || CP.encWant && CP.encWant[t]) cpEnclose(t); CP.encWant = [false, false]; } else for (const t of [0, 1]) if (touched[t]) (CP.encWant || (CP.encWant = [false, false]))[t] = true;
   for (let f = 0; f < 6; f++) { if (CP.lock[f] >= 0) continue; const t = cpOwner(f * 100); if (t < 0) continue; let all = true; for (let k = 1; k < 100; k++) if (cpOwner(f * 100 + k) !== t) { all = false; break; }

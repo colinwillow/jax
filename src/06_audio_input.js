@@ -981,7 +981,7 @@ function sfxLaunch() { sfxSet('launch', .75, .92, 1.08); } /* (build 329) a punc
 // ---------------------------------------------------------------- input: two floating pads (left = body, right = verb) + keyboard/mouse
 const input = { move: new THREE.Vector2(), aim: new THREE.Vector2(), aiming: false, firing: false, jump: false, roll: false, rollQ: 0, rollDir: new THREE.Vector2(), swing: false, swingQ: 0, swingDir: new THREE.Vector2(), swingAim: new THREE.Vector2() /* (SMASH chain) the pad's right stick at an X press */ };
 // weapons: the RPG (hold the right stick past half = auto-fire) and the GRENADE (hold to aim the arc, release to throw)
-const WEAPONS = ['pistol', 'dual', 'uzi', 'arc', 'rifle', 'rifle_auto', 'mg', 'shotgun', 'rpg', 'homing', 'grenade']; /* (shotgun, 05g SG) */ /* (mg) the heavy machine gun (05g MG) */ /* (his: "its own weapon ... HEAT-SEEKING rockets") 'homing' rides the RPG's launcher + pose */ // the PISTOL is the starting gun (his, build 50); the select stage still shows the shouldered RPG
+const WEAPONS = ['pistol', 'dual', 'uzi', 'arc', 'ink', 'rifle', 'rifle_auto', 'mg', 'shotgun', 'rpg', 'homing', 'grenade']; /* (shotgun, 05g SG) */ /* (mg) the heavy machine gun (05g MG) */ /* (his: "its own weapon ... HEAT-SEEKING rockets") 'homing' rides the RPG's launcher + pose */ // the PISTOL is the starting gun (his, build 50); the select stage still shows the shouldered RPG
 let wpn = 0; /* (his: "an idle pose with the pistol instead") the select stage shows her relaxed pistol idle */
 // (build 188) HOLSTER: d-pad DOWN puts every weapon away (weapon() = 'none': no gun shows or fires, melee still works); any swap draws again
 const HOL = { on: false };
@@ -989,7 +989,7 @@ const HOL = { on: false };
 // k eases 0..1 while LT (or the right mouse button) is held; read by the camera (fov + distance), the crosshair, move speed and gun spread
 const ADS = { on: false, k: 0, fov: .72, dist: .62, move: .7, spread: .25 };
 const weapon = () => HOL.on ? 'none' : WEAPONS[wpn];
-const isPis = () => weapon() === 'pistol' || weapon() === 'dual' || weapon() === 'uzi' || weapon() === 'arc'; /* (1029) the ARC GUN: one-handed too */ /* (uzi) one-handed: the pistol's hold + gun (05g UZI swaps its model) */ // (build 189) DUAL pistols ride every pistol rule
+const isPis = () => weapon() === 'pistol' || weapon() === 'dual' || weapon() === 'uzi' || weapon() === 'arc' || weapon() === 'ink'; /* (1029) the ARC GUN: one-handed too */ /* (12j) the INK JET: the pistol's hold */ /* (uzi) one-handed: the pistol's hold + gun (05g UZI swaps its model) */ // (build 189) DUAL pistols ride every pistol rule
 const DUAL = { side: 'A', next: 'R' };
 const isTube = () => weapon() === 'rpg' || weapon() === 'homing'; /* the launcher weapons */
 const isGun = () => isTube() || weapon() in GUNS;

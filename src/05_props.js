@@ -770,6 +770,7 @@ function nadeStep(G, i, dt) {
     if (G.kind && G.kind !== 'bomblet') tickOrb(G.m, clock * 2);
     if (G.fuse <= 0) {
       const q = G.stuck ? p.clone().addScaledVector(G.stuck.n, .15) /* off the surface it sat on */ : G.Q && GF.kind !== 'flat' ? p.clone().add(_gw.set(0, .2, 0).applyQuaternion(G.Q)) : p.clone().setY(p.y + .2);
+      if (typeof paintBlast === 'function' && G.kind !== 'vortex') paintBlast(q, G.kind === 'bomblet' ? 1 : 3); /* (12j) PAINT BOMBS */
       if (G.kind !== 'vortex') netBoom(q, G.kind === 'plasma' ? ORB_KINDS.plasma.R : G.kind === 'cluster' ? ORB_KINDS.cluster.R : G.kind === 'bomblet' ? 1.9 : 3, G.kind === 'bomblet' ? .8 : 1.2, G.kind === 'plasma' ? 'plasma' : G.kind === 'bomblet' ? 'pop' : 'boom'); /* ONLINE (11_net) */
       if (G.kind === 'plasma') { explode(q, ORB_KINDS.plasma.R, 1.3, 1.7, false, 'plasma'); sfxSet('plasmaHit', .7, .8, .9); plasmaBlast(scene, q); }
       else if (G.kind === 'cluster') { explode(q, ORB_KINDS.cluster.R, .7, 1); clusterPop(scene, q);

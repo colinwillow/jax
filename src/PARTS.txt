@@ -103,3 +103,4 @@
 12h_territory
 12h_pool
 12i_cubepaint
+12j_paintkit

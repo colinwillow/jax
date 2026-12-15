@@ -176,22 +176,23 @@ Headless check: `node tools/spotshot.mjs <outdir> territory` paints a stand-in k
 ## The long view: two scales (Colin, Dec 15; PLAN only, nothing built)
 
 **Two scales.**
-- The SMALL game: a domination board. Paint, enclose, build a little, fight; a match with an end (territory, cube paint).
-- The BIG one: an ongoing world, almost Minecraft / Civilization, where you DON'T have to fight at all. A team can choose to build non-combat
-  things -- a ball stadium, a skate park, jumps instead of hives -- and something interesting someone built may simply be left standing by the others.
-  Some build options are NEUTRAL (no team colour): they belong to the world, not to a side.
+- The SMALL game: a domination board. Paint, enclose, build a little, fight; a match with an end (territory, cube paint), in team colours.
+- The BIG one: an ongoing world, almost Minecraft / Civilization, where you DON'T have to fight. **No colour factions there**: everyone runs round in their
+  own custom skins. You take a plot just by STANDING on it. Nothing is protected: destroy what's there and put up your own. Something interesting someone
+  built may simply be left standing by the others.
+- **Neutral** = Fortnite-like BUILD PIECES that are simply parts of the world: a block, a roof, a platform, a skate ramp, a jump, a stadium. (Not neutral turrets.)
 
 **Units** come from what the game already has -- crawlers (spider walkers), flyers, mechs, bombers, wasps, the centipede -- each with tiers and
 variations (bigger, armoured, faster, other weapons). More varied than a foot soldier / archer / cavalry ladder; the old strategy game was only a loose reference.
+**Vehicles** (the motorcycle and the jet car now; cars, tanks, skateboards, planes later) are the TOP-TIER unlock you buy when you are doing really well.
 
 **Built on what exists (each later step reuses the last):**
-1. Paint + enclosures (territory 2066, cube paint 2062): ground is taken by walking, loops and fights.
+1. Paint + enclosures (territory 2066, cube paint 2062) + the paint kit (C: paint bombs, the ink jet, vehicles that paint, defending turret towers).
 2. Owned enclosed regions = PLOTS you can build on: walls / armoured blockades, turret towers, step (b)'s builders / factories / hives.
-3. ONE CURRENCY: points from kills, captures and collectibles (the lightning-bolt pickups) into one pot; every build has a price.
-4. NON-COMBAT builds on a plot: a skate park (the jump + rail kits, docs/CITY_DISTRICTS.md), a ball stadium (05y arena), jumps; some NEUTRAL.
-5. Unit tiers / variations from the existing enemies, unlocked by buildings.
+3. ONE CURRENCY: points from kills, captures and collectibles (the lightning-bolt pickups) into one pot; every build has a price; vehicles at the top.
+4. Unit tiers / variations from the existing enemies, unlocked by buildings.
+5. The game board comes first. Non-combat build pieces (skate ramps, jumps, a stadium) come when we get to the big world.
 6. MAPS beyond the flat city: the CUBE (built), a VERTICAL map, the INSIDE OF A SPHERE (up = toward the centre), BIOMES with their own robot styles.
 7. ONLINE + PERSISTENT last: the board saved (sections 4-5 above), rooms per area.
 
-**Open questions for Colin (later):** is the currency per team or per player; which non-combat builds first; what protects a neutral build (nothing, or a rule
-that it can't be painted over); which map after the cube.
+**Open questions for Colin (later):** is the currency per team or per player; which map after the cube.

@@ -1147,6 +1147,9 @@ const GUNS = {
   mg: { cd: .055, dmg: .55, speed: 90, spread: .03, snd: 'auto', vol: .36, kick: .32, assistK: .5 },
   /* (1029, his: "more guns that have a bit of an auto-aim BEND to them"): THE ARC GUN -- easy, low damage: slow glowing rounds that BEND toward the nearest
      target in a cone ahead of them (robots, enemies, hero bots in versus), the bend IS its assist (assistK 0). docs/WEAPONS.md */
+  /* (12j, Colin: "a PAINT WEAPON -- an ink flamethrower / water-jet painter that paints the tiles it sprays") THE INK JET: a short, fast, wide spray of fat ink
+     rounds (~11 m), weak as a gun; in TERRITORY / CUBE PAINT every round paints the tile it lands on in your colour (12j paintShot / inkLand). Unlimited. */
+  ink: { cd: .045, dmg: .2, speed: 26, spread: .1, snd: 'auto', vol: .16, kick: .05, life: .42, assistK: .3, ink: 1 },
   arc: { cd: .2, dmg: .7, speed: 42, spread: 0, snd: 'shot', vol: .5, kick: .25, life: 1.1, assistK: 0, seek: { cone: .55, turn: 6.5, range: 32 } }, /* (mg) the heavy machine gun: ~18 rps, heat instead of ammo (05g MG) */
 };
 /* (1019) the per-gun ASSIST multiplier for ANY weapon (the versus hero aim-assist reads it; robots stay vertical-only): the scoped sniper = 0, the rocket = 0
@@ -2494,7 +2497,8 @@ function fireBullet(from, dir, GN = GUNS.pistol) {
   if (acc0) gaccSpread(accW, dir, (GACC.heroOnly && !heroPick ? GACC.pve : 1) * (typeof JETV !== 'undefined' && JETV.shooting ? JV.sprK : 1));   /* (Dec 8) the jet's guns: a tighter cone (JET GUN SPREAD x) -- the rounds land on the depth reticle */   /* ...and the gun's cone + bloom AFTER the assist picked the direction */
   const m = new THREE.Mesh(bulGeo, bulMat); m.position.copy(from); m.lookAt(from.clone().add(dir)); m.scale.z = Math.sqrt(BSPD.mult); scene.add(m); /* a longer streak at speed */
   if (vsaPick) queueMicrotask(() => { const U = bullets[bullets.length - 1]; if (U && U.m === m) { U.vsa = vsaPick.T; U.vsaK = Math.min(1, vsaPick.gk ?? 1); } }); /* ...and steers to it in flight (12 vsaHome) */
-  bullets.push({ m, accW: acc0 ? accW : null, seek: GN.seek || null, rf: GN.rf || 0, rfC: GN.rfC || null, rfMin: 1e9, o: from.clone(), v: dir.clone().multiplyScalar(GN.speed * BSPD.mult), age: 0, dmg: GN.dmg, life: BRNG.on && !GN.seek ? Math.max(BRNG.life, GN.life || 0) : GN.life || PISTOL.life * Math.min(1, 1.2 / BSPD.mult) /* (build 822) a release shot carries far enough for its lock */ }); const vehS = typeof JETV !== 'undefined' && JETV.shooting; /* (a vehicle's own gun: not her weapon's ammo / type / muzzle flash) */ if (!vehS) lootShot(weapon(), bullets[bullets.length - 1], GN); const ptk = !vehS && ptypeFire(bullets[bullets.length - 1], from, dir, GN) ? PTYPE.k : null; /* PISTOL TYPES (05g) */ /* (build 246) ammo + (247) the bullet power-ups (05g) */
+  if (GN.ink && typeof inkShot === 'function') inkShot(m); /* (12j) the ink jet's look: a fat team-colour blob */
+  bullets.push({ ink: GN.ink ? 1 : 0, m, accW: acc0 ? accW : null, seek: GN.seek || null, rf: GN.rf || 0, rfC: GN.rfC || null, rfMin: 1e9, o: from.clone(), v: dir.clone().multiplyScalar(GN.speed * BSPD.mult), age: 0, dmg: GN.dmg, life: BRNG.on && !GN.seek ? Math.max(BRNG.life, GN.life || 0) : GN.life || PISTOL.life * Math.min(1, 1.2 / BSPD.mult) /* (build 822) a release shot carries far enough for its lock */ }); const vehS = typeof JETV !== 'undefined' && JETV.shooting; /* (a vehicle's own gun: not her weapon's ammo / type / muzzle flash) */ if (!vehS) lootShot(weapon(), bullets[bullets.length - 1], GN); const ptk = !vehS && ptypeFire(bullets[bullets.length - 1], from, dir, GN) ? PTYPE.k : null; /* PISTOL TYPES (05g) */ /* (build 246) ammo + (247) the bullet power-ups (05g) */
   // (build 57 fix: a comment had swallowed the scale + light lines -- the light never moved to the muzzle)
   if (!vehS) flashT = FLASH.t; muzzleFlash.rotation.z = rand(0, 6.28); flashS = rand(.85, 1.15) * (GN === GUNS.pistol ? 1 : GN === GUNS.rifle ? 1.45 : 1.2); flashLight.position.copy(from);
   puff(from, dir.clone().multiplyScalar(2.5).add(new THREE.Vector3(0, .4, 0)), .35, .05, .22, facH(0xd8d4cc), facH(0x9a958c), false, .35, 2.5); // a wisp of smoke
@@ -2512,6 +2516,7 @@ function cellSurf(cl) { // the surface a block sounds like
   _mc.setHex(cl.color).getHSL(_hsl); const hd = _hsl.h * 360;
   if (_hsl.s > .25 && hd > 15 && hd < 45 && _hsl.l < .55) return 'wood'; if (hd > 170 && hd < 230 && _hsl.l > .5) return 'glass'; if (_hsl.s < .12 && _hsl.l < .45) return 'metal'; return 'rock'; }
 function bulletHit(p, dir, dmg = PISTOL.dmg) {
+  if (typeof PKIT !== 'undefined') { if (towerShot(p, dmg)) return 'block_metal'; paintShot(p); } /* (12j) TURRET TOWERS + PAINT SHOTS */
   if (typeof arnShot === 'function' && arnShot(p, dir, dmg)) return 'block_metal'; /* (05y) the arena ball: every gun pushes it */
   if (typeof conShot === 'function' && conShot(p, dir, dmg)) return 'block_metal'; /* (05za) the Construct's loose cubes */
   if (NET.vs && netPupShot(p, dir, dmg)) return 'robot'; /* ONLINE VERSUS (11_net): the other player's puppet */
@@ -2595,6 +2600,7 @@ function updateBullets0(dt) { streakTick(dt); slampTick(dt); /* (1297) shot-out 
     if (U.rf && !U.rfDone && RF.last && (hit || U.age > (U.life || PISTOL.life))) { RF.last.res = (hit === 'golem' || hit === 'robot') && (!U.rfC || U.rfMin < (U.rfC.r || .6) + .6) ? 'HIT' : (hit === 'golem' || hit === 'robot') ? 'hit ANOTHER enemy (lock missed by ' + U.rfMin.toFixed(1) + ' m)' : !U.rfC ? 'miss (no lock: ' + (hit || 'nothing') + ')' : 'miss by ' + (U.rfMin < 1e8 ? U.rfMin.toFixed(1) : '?') + ' m' + (hit ? ' (stopped by ' + hit + ')' : ''); RF.last.min = U.rfMin; U.rfDone = 1; rfChip(); } /* (build 821) LAST SHOT */
     if (hit) { if (U.rf && (hit === 'golem' || hit === 'robot')) { HST.t = Math.max(HST.t, U.rf > 1 ? .085 : .05); RF.hitT = .25; } /* (build 820) a release shot that hits: a short hit-stop */ U.m.position.sub(_step); if (U.pt && typeof sfxGun === 'function') IMPMUTE = 1; try { impactFx(U.m.position, dir, hit); } finally { IMPMUTE = 0; } if (U.age < .06 && U.o) streak(U.o, U.m.position); /* a shot that hits at once still shows its line from the muzzle */ if (U.pt) ptypeHit(U, dir, hit); if (U.pw && lootHit(U, dir, hit)) hit = false; } /* (build 247) EXPLOSIVE / PIERCE (05g) */
     if (hit && U.cvO && hit !== 'golem' && hit !== 'robot' && U.m.position.y > player.pos.y + .1 && cvSolid(U.m.position.x + dir.x * .2, U.m.position.y + dir.y * .2, U.m.position.z + dir.z * .2)) COVER.wallHits++; /* (07e debug) a cover shot that hit a solid near her */
+    if (U.ink && (hit || U.age > (U.life || PISTOL.life)) && typeof inkLand === 'function') inkLand(U.m.position); /* (12j) an ink round paints where it lands: a hit, or where it fell at the end of its range */
     if (hit || U.age > (U.life || PISTOL.life)) { scene.remove(U.m); bullets.splice(i, 1); }
   }
 }
