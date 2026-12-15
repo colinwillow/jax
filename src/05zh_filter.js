@@ -15,7 +15,7 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const F = KL.flt, 
   vflRow('FILTER', [['OFF', 'OFF'], ['CRT', 'CRT (retro TV)'], ['PIXEL', 'PIXEL (pixel art)'], ['TOON', 'TOON (cel + ink)'], ['TOON+CRT', 'TOON + CRT (cel + ink on a retro TV)']], () => F.mode, v => F.mode = v, '', null, '  [tap: OFF / CRT / PIXEL / TOON / TOON+CRT]');   /* the hint: the panel search matches row text, and TOON's own rows only show once FILTER is TOON */
   vflRow('CRT STRENGTH', [[.3, 'LOW'], [.5, 'MED'], [.8, 'HIGH']], () => F.crtK, v => F.crtK = v, 'k', crt);
   vflRow('SCANLINE SIZE', [[2, 'FINE (2 px)'], [3, 'MED (3 px)'], [4, 'BIG (4 px)']], () => F.scan, v => F.scan = v, 'scan', crt);
-  vflRow('CURVE', OO, () => F.curve, v => F.curve = v, 'curve', crt);
+  vflRow('CRT CURVE (lens bend)', OO, () => F.curve, v => F.curve = v, 'curve', crt);
   vflRow('GHOST', OO, () => F.ghost, v => F.ghost = v, 'ghost', crt);
   vflRow('PIXEL SIZE', [[2, '2'], [3, '3'], [4, '4'], [6, '6'], [8, '8']], () => F.px, v => F.px = v, 'px', pix);
   vflRow('PALETTE', [[0, 'OFF'], [64, '64 colours'], [32, '32 colours'], [16, '16 colours']], () => F.pal, v => F.pal = v, 'pal', pix);
@@ -43,6 +43,6 @@ function vflToon() { const on = KL.flt.mode === 'TOON' || KL.flt.mode === 'TOON+
    the cards / buttons carry the SAME lines. Only touched when the state changes. */
 function vflOverlay() { const O = window.CRTOV, F = KL.flt; if (!O) return; O.want = true; let sel = false; try { sel = !!selecting; } catch (e) {}
   const ld = !!document.getElementById('load'), crt = F.mode === 'CRT' || F.mode === 'TOON+CRT', where = ld ? 'L' : sel ? 'M' : 'H';
-  const on = crt && (where === 'L' ? F.ovLoader : where === 'M' ? F.ovMenus : F.ovHud), k = where === 'H' ? F.crtK * .6 : F.crtK, key = on + where + k + F.scan;
+  const on = crt && (where === 'L' ? F.ovLoader : where === 'M' ? F.ovMenus : F.ovHud), k = where === 'H' ? F.crtK * .6 : F.crtK, key = on + where + k + F.scan + F.curve; O.curve = F.curve;
   F.ovl = on; if (key !== VFLT.ok) { VFLT.ok = key; O.set(on, k, F.scan, on && where !== 'H'); } }
 update = (up => function (dt) { const r = up.apply(this, arguments); try { if (KL.flt.mode === 'PIXEL') KL.flt.focus = camera.position.distanceTo(player.pos); vflToon(); vflOverlay(); } catch (e) {} return r; })(update);
