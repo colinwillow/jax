@@ -10,7 +10,7 @@ const snap = p => p.evaluate(() => { const J = window.JAX, R = J.renderer; let m
 try { const dev = { ...devices['iPhone 13'] }; delete dev.defaultBrowserType; const ctx = await browser.newContext({ ...dev, viewport: { width: 844, height: 390 }, deviceScaleFactor: 1 }); const page = await ctx.newPage(); const errs = [];
   page.on('pageerror', e => errs.push(e.message.slice(0, 120)));
   const LS = JSON.parse((process.argv.find(a => a.startsWith('--ls=')) || '--ls={}').slice(5)); await page.addInitScript((LS) => { try { for (const [k, v] of [...Object.entries(LS), ['jax.bots', '3'], ['jax.alive', 'ok'], ['jax.crashes', '0'], ['jax.god', '1'], ['jax.lowruns', '0']]) localStorage.setItem(k, v); } catch (e) {} }, LS);
-  await page.goto(`http://localhost:${port}/?go=1&noacct&x=${Date.now()}`); await page.waitForFunction(() => window.JAX && window.JAX.PLOAD && window.JAX.PLOAD.ms > 0, null, { timeout: 600000 }); await W(1500);
+  const Q = (process.argv.find(a => a.startsWith('--q=')) || '--q=go=1').slice(4); await page.goto(`http://localhost:${port}/?${Q}&noacct&x=${Date.now()}`); await page.waitForFunction(() => window.JAX && window.JAX.PLOAD && window.JAX.PLOAD.ms > 0, null, { timeout: 600000 }); await W(1500);
   const a = await snap(page);
   await page.evaluate(() => { const J = window.JAX, P = J.player, s = P.pos.clone(); let t = 0, beat = 0;
     setInterval(() => { t += .6; P.pos.x = s.x + Math.sin(t / 60) * 40; P.pos.z = s.z - t; if (P.vel) P.vel.set(0, Math.min(0, P.vel.y), 0); P.yaw = Math.PI; }, 50);
