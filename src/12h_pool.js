@@ -196,7 +196,7 @@ fpsChip = (fc => function (fps, worst, more) { return fc.call(this, fps, worst, 
 // still resident -- his black box: dead 10 s into the next page at only 98 programs / 33 MB. NAVOUT: just before navGo leaves, the context is released
 // NOW (WEBGL_lose_context), so its memory is gone before the next page allocates. The release is ours, not a GPU fault: a capture listener stops the
 // game's own context-loss handlers (LOW for 3 boots, the 'GPU loss' count, the crumb) from seeing it. Perf PERFORMANCE: RELEASE GPU ON LEAVE (jax.navout).
-const NAVOUT = { on: (() => { try { return localStorage.getItem('jax.navout') !== '0'; } catch (e) { return true; } })(), leaving: false };
+const NAVOUT = { on: (() => { try { return localStorage.getItem('jax.navout') === '1'; } catch (e) { return false; } })(), leaving: false };
 document.addEventListener('webglcontextlost', e => { if (NAVOUT.leaving) e.stopPropagation(); }, true);
 navGo = (f => function (url) { if (NAVOUT.on && !NAVOUT.leaving) { NAVOUT.leaving = true; try { localStorage.setItem('jax.navout.t', String(Date.now())); } catch (e) {} try { renderer.forceContextLoss(); } catch (e) {} } return f.call(this, url); })(navGo);
 setTimeout(() => { if (window.JAX) { window.JAX.NAVOUT = NAVOUT; window.JAX.navGo = u => navGo(u); } if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'RELEASE GPU ON LEAVE: ' + (NAVOUT.on ? 'ON (a page jump frees the GPU before the next page starts)' : 'OFF'); l();
