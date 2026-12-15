@@ -101,29 +101,33 @@ function spl3Build() { const C = CHB.g; if (!C) return false; const g = SPL3.g =
       vertexShader: 'varying float vY; varying vec2 vU; void main() { vY = uv.y; vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
       fragmentShader: 'uniform float uK, uT; varying float vY; varying vec2 vU; void main() { float band = .6 + .4 * sin(vY * 40. - uT * 9.); float fl = .9 + .1 * sin(uT * 37.); gl_FragColor = vec4(vec3(.35, 1.2, 1.5) * (1. - vY * .55) * band * fl * .07 * uK, 1.); }' }));
     fan.position.set(0, D + .18, CZ); fan.renderOrder = 5; fan.frustumCulled = false; g.add(fan); SPL3.fan = fan; }
-  // THE PARTICLES (his ROBITS splash, in 3-D): the mark cut into cells, each a shard that carries ITS OWN cell of the exact logo; born at the lens, they
-  // bloom into a slow phyllotaxis mandala round the mark, then fly into place (staggered across the word) -- the assembled swarm IS the logo
+  // (2081, Colin on 2080: "they burst out, STOP DEAD, then all turn" -- in ROBITS he wrote Reynolds BOIDS) THE PARTICLES: the mark cut into cells, each a shard
+  // carrying ITS OWN cell of the exact logo; SIMULATED (spl3Sim, CPU, fixed 1/120 s): out of the blast at their own speeds, a FLOCK (separation / alignment /
+  // cohesion) swirling round the core (a vortex + curl-ish noise) inside the arms' field, then each STEERS to its cell with ARRIVE (slows as it nears), at
+  // its own moment -- continuous velocity, never a stop, a gentle overshoot + settle
   { const TH = 256, TW = Math.round(TH * ST.aspect), cv = document.createElement('canvas'); cv.width = TW; cv.height = TH; const q = cv.getContext('2d'), k = TH / ST.ink.h; q.scale(k, k); q.translate(-ST.ink.x, -ST.ink.y); q.fillStyle = '#fff'; for (const pp of ST.paths) q.fill(pp, 'evenodd');
-    const A = q.getImageData(0, 0, TW, TH).data, G = 5, cells = []; for (let y = 0; y < TH; y += G) for (let x = 0; x < TW; x += G) { let ink = 0; for (let yy = y; yy < Math.min(TH, y + G); yy++) for (let xx = x; xx < Math.min(TW, x + G); xx++) if (A[(yy * TW + xx) * 4 + 3] > 40) { ink = 1; break; } if (ink) cells.push([x, y]); }
+    const A = q.getImageData(0, 0, TW, TH).data, G = 5, cells = []; for (let y = 0; y < TH; y += G) for (let x = 0; x < TW; x += G) { let ink = 0; for (let yy = y; yy < Math.min(TH, y + G) && !ink; yy++) for (let xx = x; xx < Math.min(TW, x + G); xx++) if (A[(yy * TW + xx) * 4 + 3] > 40) { ink = 1; break; } if (ink) cells.push([x, y]); }
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; const N = cells.length, cw = G / TH * MHm, base = new THREE.PlaneGeometry(cw, cw), ig = new THREE.InstancedBufferGeometry(); ig.index = base.index; ig.setAttribute('position', base.attributes.position); ig.setAttribute('uv', base.attributes.uv); ig.instanceCount = N;
-    const aT = new Float32Array(N * 3), aM = new Float32Array(N * 3), aC = new Float32Array(N * 2), aS = new Float32Array(N * 4); let sd = 4242; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-    cells.forEach(([x, y], i) => { const tx = (x + G / 2 - TW / 2) / TH * MHm, ty = -(y + G / 2 - TH / 2) / TH * MHm; aT.set([tx, CY + ty, CZ], i * 3);
-      const n = i * 7.13 % N, a = n * 2.39996323, rr = Math.sqrt((i + .5) / N), pet = .75 + .25 * Math.cos(a * 5), R = MHm * (.55 + 1.05 * rr * pet); aM.set([Math.cos(a) * R * 1.15, CY + Math.sin(a) * R * .62, CZ + (r() - .5) * .2], i * 3);   /* the mandala: golden-angle seeds shaped by a 5-petal rose */
-      aC.set([x / TW, 1 - (y + G) / TH], i * 2); aS.set([r(), r(), (tx / (MHm * ST.aspect) + .5), r()], i * 4); });
-    ig.setAttribute('aT', new THREE.InstancedBufferAttribute(aT, 3)); ig.setAttribute('aM', new THREE.InstancedBufferAttribute(aM, 3)); ig.setAttribute('aC', new THREE.InstancedBufferAttribute(aC, 2)); ig.setAttribute('aS', new THREE.InstancedBufferAttribute(aS, 4));
-    const U = SPL3.ptU = { map: { value: tex }, uT: { value: 0 }, uE: { value: new THREE.Vector3(0, D + .19, CZ) }, uCell: { value: new THREE.Vector2(G / TW, G / TH) }, uK: { value: 1 } };
+    const S = SPL3.sim = { N, T: new Float32Array(N * 3), P: new Float32Array(N * 3), V: new Float32Array(N * 3), tb: new Float32Array(N), ta: new Float32Array(N), sp: new Float32Array(N), dir: new Float32Array(N * 3), t: -1, trace: null };
+    let sd = 4242; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647; const aC = new Float32Array(N * 2), aS = new Float32Array(N * 2);
+    cells.forEach(([x, y], i) => { S.T.set([(x + G / 2 - TW / 2) / TH * MHm, CY - (y + G / 2 - TH / 2) / TH * MHm, CZ], i * 3); aC.set([x / TW, 1 - (y + G) / TH], i * 2); aS.set([r(), r()], i * 2);
+      S.tb[i] = SPL3T.blast + r() * r() * .45; S.ta[i] = SPL3T.arrive[0] + r() * (SPL3T.arrive[1] - SPL3T.arrive[0]); S.sp[i] = .7 + r() * 1.9;   /* its own launch moment + speed; its own arrive moment */
+      let dx, dy, dz; do { dx = r() * 2 - 1; dy = r() * 2 - 1; dz = r() * 2 - 1; } while (dx * dx + dy * dy + dz * dz > 1 || dx * dx + dy * dy + dz * dz < .05); const l = Math.hypot(dx, dy, dz * .45); S.dir.set([dx / l, dy / l, dz * .45 / l], i * 3); });
+    const aP = new THREE.InstancedBufferAttribute(S.P, 3); aP.setUsage(THREE.DynamicDrawUsage); const aV = new THREE.InstancedBufferAttribute(S.V, 3); aV.setUsage(THREE.DynamicDrawUsage); const aL = new THREE.InstancedBufferAttribute(new Float32Array(N), 1); aL.setUsage(THREE.DynamicDrawUsage);
+    ig.setAttribute('aP', aP); ig.setAttribute('aV', aV); ig.setAttribute('aL', aL); ig.setAttribute('aC', new THREE.InstancedBufferAttribute(aC, 2)); ig.setAttribute('aS', new THREE.InstancedBufferAttribute(aS, 2)); S.aP = aP; S.aV = aV; S.aL = aL;
+    const U = SPL3.ptU = { map: { value: tex }, uT: { value: 0 }, uK: { value: 1 } };
     const m = new THREE.Mesh(ig, new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide,
-      vertexShader: `uniform float uT; uniform vec3 uE; attribute vec3 aT, aM; attribute vec2 aC; attribute vec4 aS; varying vec2 vUv; varying float vA, vS, vY;
-        float e3(float x) { x = clamp(x, 0., 1.); return x * x * (3. - 2. * x); } float eo(float x) { x = clamp(x, 0., 1.); return 1. - (1. - x) * (1. - x) * (1. - x); }
-        void main() { float tb = .5 + aS.x * .45, tr = 1.15 + aS.z * .45 + aS.y * .12, s1 = eo((uT - tb) / .55), s2 = e3((uT - tr) / .5);
-          vec3 p = mix(uE, aM, s1); p += vec3(sin(uT * 1.7 + aS.w * 6.28), cos(uT * 1.3 + aS.y * 6.28), sin(uT * 1.1 + aS.x * 6.28)) * .012 * s1 * (1. - s2);   /* a slow drift in the bloom */
-          vec3 curl = vec3(-(aT.y - aM.y), aT.x - aM.x, 0.) * .25; p = mix(p, aT, s2) + curl * sin(3.14159 * s2) + vec3(0., 0., (aS.w - .5) * .08 * (1. - s2));
-          float sc = mix(.35, 1., s1) * (1. + .6 * sin(3.14159 * s2)); vec3 pos = p + position * sc;
-          vUv = aC + uv * vec2(${(G / TW).toFixed(6)}, ${(G / TH).toFixed(6)}); vA = step(tb, uT) * (.35 + .65 * s1); vS = aS.w; vY = aT.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.); }`,
-      fragmentShader: `uniform sampler2D map; uniform float uT, uK; varying vec2 vUv; varying float vA, vS, vY; void main() { float a = texture2D(map, vUv).a;
-        vec3 c = vS < .25 ? vec3(2.6, .5, 2.) : vS < .5 ? vec3(1.4, .7, 2.6) : vS < .75 ? vec3(.5, 1.9, 2.6) : vec3(.6, 2.6, 1.7);   /* the ROBITS palette: magenta, violet, cyan, mint */
-        float fl = .8 + .2 * sin(uT * 31. + vS * 50.); gl_FragColor = vec4(c * a * vA * fl * uK * .55, 1.); }` }));
+      vertexShader: `attribute vec3 aP, aV; attribute vec2 aC, aS; attribute float aL; varying vec2 vUv; varying float vA, vS, vL;
+        void main() { float sp = length(aV); vec3 pos = aP + position * (1. + min(1.2, sp * .35)) * step(.001, aL);   /* a touch bigger while it flies */
+          vUv = aC + uv * vec2(${(G / TW).toFixed(6)}, ${(G / TH).toFixed(6)}); vA = aL; vS = aS.x; vL = aS.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.); }`,
+      fragmentShader: `uniform sampler2D map; uniform float uT, uK; varying vec2 vUv; varying float vA, vS, vL; void main() { float a = texture2D(map, vUv).a;
+        vec3 c = vS < .25 ? vec3(2.6, .5, 2.) : vS < .5 ? vec3(1.4, .7, 2.6) : vS < .75 ? vec3(.5, 1.9, 2.6) : vec3(.6, 2.6, 1.7);   /* the ROBITS palette */
+        float fl = .82 + .18 * sin(uT * 23. + vL * 60.); gl_FragColor = vec4(c * max(a, .25) * vA * fl * uK * .5, 1.); }` }));
     m.frustumCulled = false; m.renderOrder = 8; g.add(m); SPL3.pts = m; SPL3.nPts = N; }
+  // the IGNITION: a hot bolt shot into the core, then the grenade's own SWIRL BLAST (03g STY: its geometry + material, one instance of our own, held whole)
+  { const bolt = SPL3.bolt = new THREE.Mesh(new THREE.SphereGeometry(.028, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2.2, 3.2), toneMapped: false })); bolt.visible = false; g.add(bolt);
+    const tr = SPL3.trail = new THREE.Mesh(new THREE.CylinderGeometry(.006, .02, 1, 8, 1, true).translate(0, -.5, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, .6, 2.2), toneMapped: false, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); tr.visible = false; g.add(tr);
+    try { if (typeof STY !== 'undefined' && STY.mesh) { const bm = SPL3.blastM = new THREE.InstancedMesh(STY.mesh.geometry, STY.mat, 1); bm.count = 0; bm.frustumCulled = false; g.add(bm); } } catch (e) {} }
   // the formed HOLOGRAM: three see-through layers of the mark, a touch apart in depth (magenta behind, cyan in front, a white core), flicker + scan bands
   { SPL3.ghosts = [[-.035, new THREE.Vector3(2.2, .35, 1.7)], [.03, new THREE.Vector3(.35, 1.9, 2.4)], [0, new THREE.Vector3(1.4, 1.4, 1.5)]].map(([dz, col]) => { const m = SPL3.fill.clone(); m.material = SPL3.fill.material.clone(); m.material.uniforms = { map: SPL3.U.map, uK: { value: 0 }, uT: SPL3.U.uT, uG: { value: 0 } }; m.position.z += dz; m.userData.col = col; g.add(m); return m; }); }
   // drifting DUST in the room (the title's ambience): a few hundred faint motes
@@ -134,27 +138,62 @@ function spl3Build() { const C = CHB.g; if (!C) return false; const g = SPL3.g =
 const _s3V = new THREE.Vector3(), _s3W = new THREE.Vector3(), _s3Q = new THREE.Quaternion();
 function spl3PenAt(J, k) { const want = k * J.L, S = J.seq; let lo = 0, hi = S.length - 1; if (!S.length) return { i: 0, p: [0, 0] }; while (lo < hi) { const m = (lo + hi) >> 1; if (S[m][0] < want) lo = m + 1; else hi = m; } return { i: lo, p: [S[lo][1], S[lo][2]] }; }
 // the timeline (s): light on .0-.6 | draw .7-2.5 | fill 2.55 | hold | retract 3.0 | glitch-out 3.45-3.85 | dark 4.2
-const SPL3T = { light: [0, .45], form: [.5, 1.95], holo: 1.8, ret: 9, out: [9, 9], end: 4.1, xfade: [2.35, 2.8], sceneOut: [2.4, 3.0], fadeOut: 3.5, fill: 9 };   /* (2076) emitter on .2 | stream + bloom .5-1.15 | fly in 1.15-1.95 | the hologram 1.8 | solidify (the encode): his exact logo 2.35-2.8, the scene out 2.4-3.0 | hold | fade 3.5-4.1 */
-function spl3Pose(t) { const ss = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); }, T = SPL3T, D = CHB.DECK || .82, C = CHB.g;
-  /* the 2075 room (the 2041 one at ~75 %) */
-  const L = t < T.light[1] ? (t < .1 ? 0 : t < .15 ? .6 : t < .22 ? .1 : ss(.22, .45, t)) : 1, DIM = SPL3.DIM ?? .75;
-  SPL3.spot.intensity = 30 * L * DIM; SPL3.rim.intensity = 3.5 * L * DIM; SPL3.hemi.intensity = .35 * L * DIM; SPL3.coneU.uK.value = L * DIM; SPL3.hazeU.uK.value = (.6 + .4 * L) * DIM; SPL3.hazeU.uT.value = t + 3; SPL3.coneU.uT.value = t;
+const SPL3T = { light: [0, .45], bolt: [.35, .9], blast: .9, arrive: [2.5, 3.4], holo: 4.55, ret: 9, out: [9, 9], end: 6.9, xfade: [5.1, 5.55], sceneOut: [5.15, 5.75], fadeOut: 6.3, fill: 9 };   /* (2081) bolt .35-.9 | the swirl blast .9 | flock + swirl 1-3 | arrive 2.5-~4.85 (staggered) | hologram 4.55 | solidify (the encode) 5.1-5.55, scene out 5.15-5.75 | hold | fade 6.3-6.9 */ SPL3.end = SPL3T.end;
+/* the flock, stepped at a fixed 1/120 s up to t (deterministic; a t before the last restarts it) */
+function spl3Sim(t) { const S = SPL3.sim, c = SPL3.c, N = S.N, P = S.P, V = S.V, h = 1 / 120;
+  if (t < S.t || S.t < 0) { for (let i = 0; i < N; i++) { P.set([c.x, c.y, c.z], i * 3); V.fill(0, i * 3, i * 3 + 3); } S.t = 0; }
+  const ss = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); }, CS = .09, grid = new Map();
+  while (S.t + h <= t + 1e-6) { const tt = S.t + h; grid.clear();
+    for (let i = 0; i < N; i++) { if (tt < S.tb[i]) continue; const k = Math.floor(P[i * 3] / CS) + ',' + Math.floor(P[i * 3 + 1] / CS) + ',' + Math.floor(P[i * 3 + 2] / CS); let a = grid.get(k); if (!a) grid.set(k, a = []); a.push(i); }
+    for (let i = 0; i < N; i++) { const o = i * 3; if (tt < S.tb[i]) continue;
+      if (tt - h < S.tb[i]) { V[o] = S.dir[o] * S.sp[i]; V[o + 1] = S.dir[o + 1] * S.sp[i]; V[o + 2] = S.dir[o + 2] * S.sp[i]; }   /* launched out of the blast at its own speed */
+      const px = P[o], py = P[o + 1], pz = P[o + 2], ak = ss(S.ta[i], S.ta[i] + .7, tt), wf = 1 - ak; let fx = 0, fy = 0, fz = 0;
+      if (wf > .01) { let sx = 0, sy = 0, sz = 0, ax = 0, ay = 0, az = 0, cx = 0, cy = 0, cz = 0, n = 0; const gx = Math.floor(px / CS), gy = Math.floor(py / CS), gz = Math.floor(pz / CS);
+        for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) for (let w = -1; w <= 1; w++) { const L = grid.get((gx + u) + ',' + (gy + v) + ',' + (gz + w)); if (!L) continue;
+          for (let q = 0; q < L.length && n < 24; q++) { const j = L[q]; if (j === i) continue; const jo = j * 3, dx = px - P[jo], dy = py - P[jo + 1], dz = pz - P[jo + 2], d2 = dx * dx + dy * dy + dz * dz; if (d2 > CS * CS) continue; n++;
+            if (d2 < .0016) { const k2 = 1 / (d2 + 1e-4); sx += dx * k2; sy += dy * k2; sz += dz * k2; } ax += V[jo]; ay += V[jo + 1]; az += V[jo + 2]; cx += P[jo]; cy += P[jo + 1]; cz += P[jo + 2]; } }
+        if (n) { fx += sx * .0035 + (ax / n - V[o]) * .9 + (cx / n - px) * 1.2; fy += sy * .0035 + (ay / n - V[o + 1]) * .9 + (cy / n - py) * 1.2; fz += sz * .0035 + (az / n - V[o + 2]) * .9 + (cz / n - pz) * 1.2; }   /* separation / alignment / cohesion */
+        const rx = px - c.x, ry = py - c.y, rz = pz - c.z, rr = Math.hypot(rx, ry) + 1e-4, vo = 1.15 * ss(SPL3T.blast + .05, SPL3T.blast + .8, tt);   /* the VORTEX round the core (in the lens's plane) */
+        fx += -ry / rr * vo; fy += rx / rr * vo; const Rc = .62, ex = Math.max(0, Math.hypot(rx / Rc, ry / (Rc * .78), rz / .32) - 1); fx -= rx * ex * 16; fy -= ry * ex * 16; fz -= rz * ex * 16;   /* the arms' FIELD holds them */
+        fx += Math.sin(py * 4.1 + tt * .9 + i * .013) * .9; fy += Math.cos(px * 3.7 - tt * .7) * .9; fz += Math.sin((px + py) * 3.3 + tt * 1.1) * .45;   /* curl-ish noise */
+        fx *= wf; fy *= wf; fz *= wf; }
+      if (ak > 0) { const T = S.T, dx = T[o] - px, dy = T[o + 1] - py, dz = T[o + 2] - pz, d = Math.hypot(dx, dy, dz) + 1e-5, vm = 1.5, sp = vm * Math.min(1, d / .3);   /* ARRIVE: the wanted speed falls off near the cell */
+        let qx = dx / d * sp - V[o], qy = dy / d * sp - V[o + 1], qz = dz / d * sp - V[o + 2]; const ql = Math.hypot(qx, qy, qz), mf = 4 + 16 * ss(S.ta[i], S.ta[i] + 1.2, tt); if (ql > mf) { qx *= mf / ql; qy *= mf / ql; qz *= mf / ql; }   /* a capped steer: a gentle overshoot */
+        fx += qx * ak; fy += qy * ak; fz += qz * ak; const lk = ss(S.ta[i] + .55, S.ta[i] + 1.05, tt); if (lk > 0) { fx += (dx * 120 - V[o] * 21) * lk; fy += (dy * 120 - V[o + 1] * 21) * lk; fz += (dz * 120 - V[o + 2] * 21) * lk; } }   /* + a settling spring: it lands exactly */
+      V[o] += fx * h; V[o + 1] += fy * h; V[o + 2] += fz * h; const dr = 1 - .55 * h; V[o] *= dr; V[o + 1] *= dr; V[o + 2] *= dr;
+      const vs = Math.hypot(V[o], V[o + 1], V[o + 2]), vmx = 2.1; if (vs > vmx) { V[o] *= vmx / vs; V[o + 1] *= vmx / vs; V[o + 2] *= vmx / vs; }
+      P[o] += V[o] * h; P[o + 1] += V[o + 1] * h; P[o + 2] += V[o + 2] * h; }
+    S.t = tt; if (S.trace) for (const [i, L] of S.trace) L.push([tt, P[i * 3], P[i * 3 + 1], P[i * 3 + 2], Math.hypot(V[i * 3], V[i * 3 + 1], V[i * 3 + 2])]); }
+  for (let i = 0; i < N; i++) S.aL.array[i] = t < S.tb[i] ? 0 : Math.min(1, (t - S.tb[i]) / .12); S.aP.needsUpdate = true; S.aV.needsUpdate = true; S.aL.needsUpdate = true; }
+function spl3Pose(t) { const ss = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); }, T = SPL3T, D = CHB.DECK || .82, C = CHB.g, c = SPL3.c;
+  /* the 2075 room (the 2041 one at ~75 %); a flash at the blast */
+  const L = t < T.light[1] ? (t < .1 ? 0 : t < .15 ? .6 : t < .22 ? .1 : ss(.22, .45, t)) : 1, DIM = SPL3.DIM ?? .75, fl = t > T.blast ? Math.exp(-(t - T.blast) * 7) : 0;
+  SPL3.spot.intensity = 30 * L * DIM; SPL3.rim.intensity = (3.5 * L + 9 * fl) * DIM; SPL3.hemi.intensity = (.35 * L + .5 * fl) * DIM; SPL3.coneU.uK.value = L * DIM; SPL3.hazeU.uK.value = (.6 + .4 * L) * DIM; SPL3.hazeU.uT.value = t + 3; SPL3.coneU.uT.value = t;
   SPL3.scrU.uK.value = (t < .3 ? 0 : t < .35 ? .6 : t < .4 ? .1 : 1) * DIM; SPL3.scrU.uT.value = t; CHB.U.uEm.value = (.1 + .08 * L) * DIM; CHB.U.uFL.value = .12 * L * DIM;
-  /* the emitter powers up (a stutter), projects through the form, eases off once the hologram holds */
-  const em = (t < .2 ? 0 : t < .26 ? .7 : t < .31 ? .15 : ss(.31, .5, t)) * (1 - .6 * ss(2.1, 2.6, t)); SPL3.lens.material.opacity = em; SPL3.fanU.uK.value = em * (.4 + .6 * ss(.45, .8, t)); SPL3.fanU.uT.value = t;
-  /* the particles: streamed, bloomed, flown in -- then they thin as the hologram layers take the shape */
-  SPL3.ptU.uT.value = t; SPL3.ptU.uK.value = 1 - .65 * ss(T.holo, T.holo + .45, t);
-  for (const J of SPL3.jobs) J.m.visible = false; SPL3.fill.visible = false; for (const B of SPL3.beams) B.visible = false;   /* (2076) no arm-drawn trace / beams */
-  const hk = ss(T.holo, T.holo + .3, t), flick = (Math.sin(t * 43) * Math.sin(t * 17.3) > .82 ? .55 : 1) * (.92 + .08 * Math.sin(t * 61));
-  SPL3.ghosts.forEach((m, i) => { m.visible = hk > 0; const u = m.material.uniforms; u.uK.value = hk * flick * (i === 2 ? .55 : .42); m.material.uniforms.uG.value = Math.max(0, Math.sin(t * 5 + i * 2) - .93) * 6; });
+  /* no projector now (the arms are the containment): the emitter + its fan off; no arm traces / beams */
+  SPL3.lens.visible = false; SPL3.fan.visible = false; for (const o of SPL3.lens.parent.children) if (o.geometry && o.geometry.type === 'CylinderGeometry' && o.material === (CHB.mats || {}).cab) o.visible = false;
+  for (const J of SPL3.jobs) J.m.visible = false; SPL3.fill.visible = false; for (const B of SPL3.beams) B.visible = false;
+  /* the IGNITION: the bolt flies in from high right, the swirl blast at the core */
+  { const k = ss(T.bolt[0], T.bolt[1], t), on = t >= T.bolt[0] && t < T.blast, a = C.localToWorld(new THREE.Vector3(1.6, c.y + 1.5, c.z + .6)), b = C.localToWorld(c.clone()), p = a.clone().lerp(b, k * k);
+    SPL3.bolt.visible = on; SPL3.trail.visible = on; if (on) { SPL3.bolt.position.copy(SPL3.g.worldToLocal(p.clone())); const dir = b.clone().sub(a).normalize(); SPL3.trail.position.copy(SPL3.bolt.position); SPL3.trail.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir); SPL3.trail.scale.set(1, .25 + .35 * k, 1); }
+    const bm = SPL3.blastM; if (bm) { const age = (t - T.blast) / 1.25; if (age >= 0 && age < 1) { bm.count = 1; const Ga = bm.geometry.attributes; Ga.aAge.array[0] = age; Ga.aSeed.array[0] = 3.7; Ga.aCut.array[0] = -9; Ga.aAge.needsUpdate = Ga.aSeed.needsUpdate = Ga.aCut.needsUpdate = true; bm.setMatrixAt(0, new THREE.Matrix4().compose(c.clone(), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), .35), new THREE.Vector3().setScalar(.3))); bm.instanceMatrix.needsUpdate = true; } else bm.count = 0; } }
+  /* the FLOCK */
+  spl3Sim(t); SPL3.ptU.uT.value = t; SPL3.ptU.uK.value = 1 - .7 * ss(T.holo, T.holo + .5, t);
+  /* the formed HOLOGRAM: three see-through layers, flicker, scan bands, a glitch pulse */
+  const hk = ss(T.holo, T.holo + .35, t), flick = (Math.sin(t * 43) * Math.sin(t * 17.3) > .82 ? .55 : 1) * (.92 + .08 * Math.sin(t * 61));
+  SPL3.ghosts.forEach((m, i) => { m.visible = hk > 0; m.material.uniforms.uK.value = hk * flick * (i === 2 ? .55 : .42); m.material.uniforms.uG.value = Math.max(0, Math.sin(t * 5 + i * 2) - .93) * 6; });
   SPL3.U.uT.value = t; if (SPL3.rails) { SPL3.railU.uK.value = ss(T.holo + .1, T.holo + .5, t); SPL3.railU.uT.value = t; }
   /* the dust drifts */
   { const P = SPL3.dust.geometry.attributes.position, P0 = SPL3.dust0; for (let i = 0; i < P.count; i++) { const k = i * 3, ph = i * .37; P.array[k] = P0[k] + Math.sin(t * .23 + ph) * .08; P.array[k + 1] = P0[k + 1] + ((t * .05 + ph) % 1) * .25 - .12; P.array[k + 2] = P0[k + 2] + Math.cos(t * .19 + ph) * .06; } P.needsUpdate = true; }
-  /* the arms: SET DRESSING now -- deep in the room, high, barely moving (slow servos, a long slow sway each, never in step) */
-  C.updateMatrixWorld(true);
-  SPL3.arms.forEach((A, i) => { if (!A.cur || A.cur.go !== 'wait') { A.steps.length = 0; A.cur = { go: 'wait', t: 1e9 }; A.st = 0; } A.omega = 3.2; A.zeta = .95; A.roll = .15 * Math.sin(t * .3 + i);
-    const sd = i % 2 ? 1 : -1, back = i >= 2, w = C.localToWorld(new THREE.Vector3(sd * (back ? 1.55 : 1.2) + .05 * Math.sin(t * (.21 + i * .04) + i), D + (back ? 2.5 : 2.2) + .04 * Math.sin(t * (.17 + i * .03) + i * 2), (back ? -1.6 : -1.1) + .05 * Math.cos(t * .19 + i)));
-    armLocal(A, w, A.tgt); }); }
+  /* the ARMS: a CONTAINMENT RIG round the core -- heavy + slow (soft servos), each tool held on the field's rim; they flinch out at the blast and settle back;
+     their FINGERS alive, every bone on its own slow flex (holding the field), clenching a little as the mark forms */
+  C.updateMatrixWorld(true); const flinch = t > T.blast ? Math.sin(Math.min(1, (t - T.blast) / 1.1) * Math.PI) * Math.exp(-(t - T.blast) * 1.2) : 0, form = ss(T.arrive[0], T.holo, t);
+  SPL3.arms.forEach((A, i) => { if (!A.cur || A.cur.go !== 'wait') { A.steps.length = 0; A.cur = { go: 'wait', t: 1e9 }; A.st = 0; } A.omega = 2.6; A.zeta = 1; A.roll = .25 * Math.sin(t * .4 + i * 1.7);
+    const ang = [2.35, .79, 3.75, -.6][i] + .06 * Math.sin(t * .35 + i), R = .9 + .05 * Math.sin(t * .5 + i * 2) + .22 * flinch - .08 * form, w = C.localToWorld(new THREE.Vector3(c.x + Math.cos(ang) * R * 1.12, c.y + Math.sin(ang) * R * .82, c.z + (i < 2 ? .28 : -.3) + .04 * Math.sin(t * .27 + i)));
+    armLocal(A, w, A.tgt); A.spinA = (A.spinA || 0) + .02; }); }
+/* the fingers, after the stage's own pose each frame (it would set them from the grip) */
+function spl3Fingers(t) { const form = Math.min(1, Math.max(0, (t - SPL3T.arrive[0]) / (SPL3T.holo - SPL3T.arrive[0])));
+  SPL3.arms.forEach((A, i) => { const F = A.T && A.T.fingers; if (!F) return; F.forEach((f, j) => { const mid = f.shut + (f.open - f.shut) * (.62 - .25 * form), amp = (f.open - f.shut) * (.16 + .05 * Math.sin(j)); f.b.rotation[f.ax] = mid + amp * Math.sin(t * (1.3 + j * .29 + i * .17) + j * 1.9 + i); }); }); }
 // the camera: STATIONARY, a long lens far back (flat, graphic), framed so the mark fills ~56 % of a 19.5:9 phone's width (portrait: the clip is cropped to it)
 function spl3Cam(t) { const C = CHB.g, a = innerWidth / innerHeight, port = a < 1, D = CHB.DECK || .82, F = SPL3.FOV || 17, vis = port ? Math.min(a, 9 / 19.5) : a, W = SPL3.mh * SPL3.st.aspect / (port ? .56 : .36);   /* (2069) ~22 % smaller than 2068: his logo sits smaller */
   const d = (W / 2) / (Math.tan(F * Math.PI / 360) * vis); SPL3.camD = d; camera.fov = F; camera.aspect = a; camera.near = Math.max(.1, d - 6); camera.far = d + 30; camera.clearViewOffset && camera.clearViewOffset(); camera.updateProjectionMatrix();
@@ -169,8 +208,9 @@ function spl3Enter() { if (SPL3.on) return true; if (!(typeof CHB !== 'undefined
 function spl3Frame(dt) { if (!SPL3.on) return false; if (SPL3.fixed) return true; SPL3.t = (SPL3.t + Math.min(dt, .05)) % (SPL3T.end + .6); spl3Render(SPL3.t, Math.min(dt, .05)); return true; }
 function spl3Render(t, dt) { const keep = new Set([CHB.g]); try { for (const o of [ACAB.mesh, ASPK.mesh, AFX.beam, AFX.dot, AFX.smoke]) if (o) keep.add(o); } catch (e) {}
   for (const c of stage.children) { if (keep.has(c)) continue; if (c.visible) { c.visible = false; (SPL3.hid || (SPL3.hid = [])).push(c); } }
-  spl3Pose(t); if (typeof DBG !== 'undefined') DBG.dt = dt; updateStage(dt); spl3Pose(t); spl3Cam(t); try { SPL3.rect = SPL3.logoRect(); } catch (e) {} /* (2069) the mark's rect under THIS frame's camera (other code moves the shared camera between frames) */ lookRender(stage, dt); }
+  spl3Pose(t); if (typeof DBG !== 'undefined') DBG.dt = dt; updateStage(dt); spl3Pose(t); spl3Fingers(t); spl3Cam(t); try { SPL3.rect = SPL3.logoRect(); } catch (e) {} /* (2069) the mark's rect under THIS frame's camera (other code moves the shared camera between frames) */ lookRender(stage, dt); }
 // (2069) the screen rect (px) of the mark's ink -- tools/splash_render.mjs lays his exact logo (images/majia_icon.svg, rasterised white) over it in the encode
+SPL3.simTo = t => spl3Sim(t);   /* (debug) step the flock without rendering: tools / the path plot */
 SPL3.TL = { xfade: SPL3T.xfade, sceneOut: SPL3T.sceneOut, fadeOut: SPL3T.fadeOut };
 SPL3.logoRect = () => { const C = CHB.g, w = SPL3.mh * SPL3.st.aspect, h = SPL3.mh, P = [[-w / 2, -h / 2], [w / 2, -h / 2], [-w / 2, h / 2], [w / 2, h / 2]].map(([x, y]) => { const v = C.localToWorld(new THREE.Vector3(x, SPL3.c.y + y, SPL3.c.z)).project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; });
   const xs = P.map(q => q[0]), ys = P.map(q => q[1]); return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) }; };
