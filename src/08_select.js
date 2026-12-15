@@ -2725,7 +2725,7 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
     else { /* landscape: the footer row, right of SELECT, its middle on SELECT's middle */
       const sx = G ? G.right : W * .38; x = sx + 18 * (window.DKS || 1); y = G ? G.top + G.height / 2 - bh / 2 : H - bh - 12; }
     /* only a real layout change (resize / rotate, or > 6 px) moves it -- never the arrows' own little animation */ const sz = W + 'x' + H; if (!pos || pos.sz !== sz || Math.abs(pos.x - x) > 6 || Math.abs(pos.y - y) > 6) { pos = { sz, x, y }; el.style.left = Math.round(x) + 'px'; el.style.top = Math.round(y) + 'px'; } };
-  const draw = () => { const lead = CHARS[selIdx] && CHARS[selIdx].id, L = lead ? hvarList(lead) : [], on = !!(SKP.mode === 'FIXED' && selecting && L.length > 1 && document.body.classList.contains('flowfighter') && (!FLOW.steps || FLOW.step === 'fighter' || !FLOW.step));
+  const draw = () => { const lead = CHARS[selIdx] && CHARS[selIdx].id, L = lead ? hvarList(lead) : [], on = !!(SKP.mode === 'FIXED' && (typeof SKUI === 'undefined' || SKUI.mode === 'BAR') && selecting && L.length > 1 && document.body.classList.contains('flowfighter') && (!FLOW.steps || FLOW.step === 'fighter' || !FLOW.step));   /* (2042) only with SKIN UI: BAR */
     el.classList.toggle('on', on); if (!on) { shown = ''; return; } const ci = hvarIdx(L), lk = L.filter(e => !skinOwned(e.e)).length, k = lead + ':' + ci + ':' + L.length + ':' + lk + ':' + (HVSW.busy ? 1 : 0);
     if (k !== shown) { shown = k; el.querySelector('.skt').innerHTML = '<small>SKIN ' + (ci + 1) + '/' + L.length + (lk ? ' \u{1F512}' + lk : '') + '</small>' + L[ci].name + (HVSW.busy ? '…' : '');
       el.querySelector('.skp').innerHTML = L.map((e, i) => '<i class="' + (i === ci ? 'c' : !skinOwned(e.e) ? 'l' : '') + '"></i>').join(''); }
@@ -3003,3 +3003,45 @@ function heroSwap(oldModel, newModel, root, onDone) { if (root) TPOSE.root = roo
     if (rec) { const m0 = model; model = oldModel; TPOSE.rec = rec; try { tswOut(); } catch (e) {} finally { model = m0; TPOSE.rec = null; } } }
   TW.rv.pend = TW.rv.on; TPOSE.swap = { t0: performance.now(), done: onDone || null }; if (!TW.rv.on && onDone) { TPOSE.swap = null; onDone(); } }
 setTimeout(() => { if (window.JAX) Object.assign(window.JAX, { heroTitleMode, heroTitlePose, heroTitleGround, heroTitleScale, heroSwap, TPOSE }); }, 0);
+
+// ---------------------------------------------------------------- (2042, Colin on the skin bar: "a big sticker plastered over it... messy and clutter") SKIN UI: RIM
+// (default) / BAR (the old 1772 bar). RIM: no box. Two thin double CHEVRONS hug the stage's rim left + right of her (line art in the stage's neon, ~50 % until
+// pressed), and the skin's name is ETCHED along the rim's front arc under her feet ("PEACHES · 1/2" + a pip per skin), in perspective: the rim circle is
+// projected through the camera every frame (one SVG: a textPath on the projected arc). A skin change flashes the name. Hidden for a one-skin hero. The hub's
+// swap screen: skinRimAnchor(obj, r) puts it on its own stage (obj = the stage centre at deck height, r = its rim radius); skinRimAnchor(null) = off.
+const SKUI = { mode: (() => { try { return localStorage.getItem('jax.skinUi') === 'BAR' ? 'BAR' : 'RIM'; } catch (e) { return 'RIM'; } })(), anchor: null, r: .42, rT: .42, el: null, k: '', flashT: 0 };
+function skinRimAnchor(obj, r) { SKUI.anchor = obj || null; if (r) { SKUI.r = r; SKUI.rT = r; } }
+{ const NS = 'http://www.w3.org/2000/svg', sv = document.createElementNS(NS, 'svg'); sv.id = 'skrim'; sv.setAttribute('width', '100%'); sv.setAttribute('height', '100%');
+  sv.innerHTML = `<defs><path id="skarc" d=""/></defs><text class="skn"><textPath href="#skarc" startOffset="50%" text-anchor="middle"></textPath></text><g class="skp"></g>
+    <g class="skc" data-d="-1"><circle class="hit" r="30"/><path class="c1"/><path class="c2"/></g><g class="skc" data-d="1"><circle class="hit" r="30"/><path class="c1"/><path class="c2"/></g>`;
+  document.body.appendChild(sv); SKUI.el = sv;
+  const st = document.createElement('style'); st.textContent = `#skrim { position: fixed; inset: 0; z-index: 7; pointer-events: none; display: none; overflow: visible; } #skrim.on { display: block; }
+    #skrim .skn { font: 800 11px/1 system-ui, sans-serif; letter-spacing: .26em; fill: #e9fdff; opacity: .62; paint-order: stroke; stroke: rgba(10,4,20,.85); stroke-width: 2.5px; }
+    #skrim .skn tspan.n { fill: #ff8fe6; } #skrim.flash .skn { animation: skflash .7s ease-out; } @keyframes skflash { 0% { opacity: 1; fill: #fff; } 100% { opacity: .62; } }
+    #skrim .skp circle { fill: rgba(54,244,255,.3); } #skrim .skp circle.c { fill: #36f4ff; } #skrim .skp circle.l { fill: rgba(255,255,255,.1); }
+    #skrim .skc { pointer-events: auto; cursor: pointer; } #skrim .skc .hit { fill: transparent; } #skrim .skc path { fill: none; stroke: #36f4ff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; opacity: .6; transition: opacity .15s; }
+    #skrim .skc[data-d="1"] path { stroke: #ff5ad8; } #skrim .skc path.c2 { opacity: .3; } #skrim .skc.press path { opacity: 1; stroke-width: 2.6; }`; document.head.appendChild(st);
+  const arc = sv.querySelector('#skarc'), tp = sv.querySelector('textPath'), pips = sv.querySelector('.skp'), chev = [...sv.querySelectorAll('.skc')], C = new THREE.Vector3(), F = new THREE.Vector3(), Sd = new THREE.Vector3(), V = new THREE.Vector3();
+  const scr = (th, r) => { V.copy(C).addScaledVector(Sd, Math.sin(th) * r).addScaledVector(F, Math.cos(th) * r).project(camera); return [(V.x + 1) / 2 * innerWidth, (1 - V.y) / 2 * innerHeight, V.z]; };
+  const live = () => { const lead = CHARS[selIdx] && CHARS[selIdx].id, L = lead ? hvarList(lead) : []; if (L.length < 2 || SKUI.mode !== 'RIM') return null;
+    if (SKUI.anchor) return { L, o: SKUI.anchor };   /* the hub's swap stage */
+    if (!(selecting && document.body.classList.contains('flowfighter') && (!FLOW.steps || FLOW.step === 'fighter' || !FLOW.step))) return null; return { L, o: null }; };
+  const draw = () => { const Lv = live(); sv.classList.toggle('on', !!Lv); if (!Lv) { SKUI.k = ''; return; } const { L } = Lv;
+    if (Lv.o) Lv.o.getWorldPosition(C); else { selRoot.getWorldPosition(C); try { if (typeof SIGF !== 'undefined' && SIGF.base != null) C.y = SIGF.base; } catch (e) {} }   /* the deck under her */
+    F.set(camera.position.x - C.x, 0, camera.position.z - C.z).normalize(); Sd.set(F.z, 0, -F.x);
+    const R = SKUI.r, RT = SKUI.rT; let d = ''; for (let i = 0; i <= 32; i++) { const th = -1.5 + 3 * i / 32, [x, y] = scr(th, RT); d += (i ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1); } arc.setAttribute('d', d);
+    const ci = hvarIdx(L), lk = L.filter(e => !skinOwned(e.e)).length, k = L[ci].name + ci + '/' + L.length + lk + (HVSW.busy ? 1 : 0);
+    if (k !== SKUI.k) { if (SKUI.k && SKUI.k.split('/')[0] !== k.split('/')[0]) { sv.classList.remove('flash'); void sv.getBoundingClientRect(); sv.classList.add('flash'); } SKUI.k = k;
+      tp.innerHTML = ''; const a = document.createElementNS(NS, 'tspan'); a.textContent = L[ci].name.toUpperCase() + (HVSW.busy ? '…' : ''); const b = document.createElementNS(NS, 'tspan'); b.setAttribute('class', 'n'); b.textContent = '  ·  ' + (ci + 1) + '/' + L.length + (lk ? ' \u{1F512}' + lk : ''); tp.appendChild(a); tp.appendChild(b); }
+    { const [x0, y0] = scr(-.12, RT * .9), [x1, y1] = scr(.12, RT * .9); pips.innerHTML = L.map((e, i) => { const f = L.length > 1 ? i / (L.length - 1) : .5, x = x0 + (x1 - x0) * f, y = y0 + (y1 - y0) * f + 7; return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.2" class="${i === ci ? 'c' : !skinOwned(e.e) ? 'l' : ''}"/>`; }).join(''); }   /* the pip row, just under the name */
+    chev.forEach((g, i) => { const sd = i ? 1 : -1, th = sd * 1.62, [x, y] = scr(th, R), [cx0, cy0] = scr(0, 0), dx = x - cx0, dy = (y - cy0) * .35, l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l, nx = -uy, ny = ux, s = 9;   /* tip pointing OUT from her along the rim (left / right, a little tilt with the rim) */
+      const ch = (o) => { const tx = x + ux * (s + o), ty = y + uy * (s + o), bx = x + ux * o, by = y + uy * o; return `M${(bx + nx * s).toFixed(1)} ${(by + ny * s).toFixed(1)}L${tx.toFixed(1)} ${ty.toFixed(1)}L${(bx - nx * s).toFixed(1)} ${(by - ny * s).toFixed(1)}`; };
+      g.querySelector('.c1').setAttribute('d', ch(0)); g.querySelector('.c2').setAttribute('d', ch(-7)); const h = g.querySelector('.hit'); h.setAttribute('cx', (x + ux * 2).toFixed(1)); h.setAttribute('cy', (y + uy * 2).toFixed(1)); }); };
+  sv.addEventListener('pointerdown', e => { const g = e.target.closest && e.target.closest('.skc'); if (!g) return; e.preventDefault(); e.stopPropagation(); const lead = CHARS[selIdx] && CHARS[selIdx].id, L = lead ? hvarList(lead) : []; if (L.length < 2) return;
+    g.classList.add('press'); setTimeout(() => g.classList.remove('press'), 220);
+    const d = +g.dataset.d, base = HVSW.want != null && HVSW.busy ? HVSW.want : hvarIdx(L); let i = base; for (let k = 0; k < L.length; k++) { i = (i + d + L.length) % L.length; if (skinOwned(L[i].e)) break; }
+    HVSW.want = i; hvarPick(L[i]); try { sfxSet('ui', .5, 1.1, 1.2); } catch (er) {} try { tsfx('rclick'); } catch (er) {} });
+  (function loop() { requestAnimationFrame(loop); try { draw(); } catch (e) { if (!SKUI.err) { SKUI.err = 1; console.warn('[skin rim]', e); } } })(); }
+setTimeout(() => { if (window.JAX) Object.assign(window.JAX, { SKUI, skinRimAnchor }); if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'SKIN UI: ' + (SKUI.mode === 'RIM' ? 'RIM (chevrons on the stage rim + the name etched along it)' : 'BAR (the old boxed bar)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SKUI.mode = SKUI.mode === 'RIM' ? 'BAR' : 'RIM'; try { localStorage.setItem('jax.skinUi', SKUI.mode); } catch (er) {} l(); }); perfRow('TITLE', b); }, 0);
+setTimeout(() => { if (window.JAX) Object.assign(window.JAX, { selShowDbg: i => selShow(i), selRootY: () => selRoot.getWorldPosition(new THREE.Vector3()).y, charsDbg: () => CHARS.map((c, i) => [i, c.id, c.name]) }); }, 0);   /* (2042, debug: the soles check) */
