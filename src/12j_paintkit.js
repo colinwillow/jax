@@ -34,7 +34,7 @@ function paintExplode(p, R) { if (PKIT.what === 'PAINT ONLY' || !pkLive()) retur
   pkShape(p, t, PK_DISC(Math.max(.6, R / (TER.on ? TER.tile : CP.T)))); }
 // THE INK JET: its rounds' look (one shared material, her colour) + where they land
 let INKMAT = null; function inkShot(m) { if (!INKMAT) INKMAT = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff3fb4).multiplyScalar(1.6), transparent: true, opacity: .95, depthWrite: false, toneMapped: false }); m.material = INKMAT; m.scale.set(3.2, 3.2, 1.4); }
-function inkLand(p) { if (!pkLive()) return; if (TER.on) { if (p.y > 7) return; _pkiV.set(p.x, 0, p.z); pkPaint(_pkiV, 0); return; } if (CP.on) { const c = CZ.c, d = Math.max(Math.abs(p.x - c.x), Math.abs(p.y - c.y), Math.abs(p.z - c.z)); if (d < CZ.h + 6) pkPaint(p, 0); } }
+function inkLand(p) { if (!pkLive()) return; PKIT.nInk = (PKIT.nInk || 0) + 1; if (TER.on) { if (p.y > 7) return; _pkiV.set(p.x, 0, p.z); pkPaint(_pkiV, 0); return; } if (CP.on) { const c = CZ.c, d = Math.max(Math.abs(p.x - c.x), Math.abs(p.y - c.y), Math.abs(p.z - c.z)); if (d < CZ.h + 6) pkPaint(p, 0); } }
 // PAINT BOMBS (05 updateGrenades): her grenade bursts -> a cross in her colour
 function paintBlast(q, r = 3) { if (!PKIT.bombs || !pkLive()) return; const n = pkShape(q, 0, r >= 3 ? PK_CROSS : PK_SQ); if (n) { try { sfxSet('ui', .5, 1.35, 1.45); } catch (e) {} if (typeof toastSay === 'function' && n > 6) try { toastSay('PAINT BOMB · ' + n + ' TILES'); } catch (e) {} } }
 // VEHICLE TRAILS: is she riding something that paints wide?
