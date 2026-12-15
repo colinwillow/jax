@@ -47,13 +47,14 @@ async function wuPlay2(ax, az, frame, wait) { if (!WU2.on) return; const t0 = pe
   const T = (n, f) => { const a = renderer.info.programs.length; try { return f(); } catch (e) { WU2.err += n + ' '; console.warn('[wu2] ' + n, e); return null; } finally { WU2.st.push(n + ' ' + (renderer.info.programs.length - a)); } };
   /* (phones) warmAll is skipped under SAFE BOOT / LOW WARM (10 LOWWARM.act: every phone boots SAFE) -- so this rehearsal compiles what IT made itself:
      every scene child added since it began, shown + un-culled for the call, on the path play draws with (10 wuPathCompile) */
-  const kids0 = new Set(scene.children); const own = () => scene.children.filter(o => !kids0.has(o));
+  const kids0 = new Set(scene.children); const own = () => scene.children.filter(o => !kids0.has(o) || (WU2.mb && WU2.mb.includes(o)));
   const warm = (extra = []) => { newObjPatch(scene); try { warpSweep(); kSweep(scene); ehitSweep(); accentSweep(true); giSweep(scene); } catch (e) {} if (!LOWWARM.act()) { warmAll(); return; }
     for (const o of [...own(), ...extra]) { const sh = [], cu = []; o.traverse(c => { if (!c.visible && !c.isLight) { c.visible = true; sh.push(c); } if (c.frustumCulled) { c.frustumCulled = false; cu.push(c); } }); try { wuPathCompile(o, scene); } catch (e) {} for (const c of sh) c.visible = false; for (const c of cu) c.frustumCulled = true; } };
   WU2.st = []; const combo0 = { n: COMBO.n, t: COMBO.t, best: COMBO.best }, motes0 = POWER.motes.length, volts0 = LOOT.volts, d0 = drops.length, c0 = CORES.length;
   T('freighter', () => { if (typeof sfBuild === 'function') sfBuild(); });
   const K = T('kasa', () => spawnKasa(ax + 4, az + 4)), G = T('mech', () => addGolem(ax - 4, az + 4, 0)), W = T('wasp', () => spawnWasp(ax - 8, az + 6)), F = T('flyer', () => spawnFlyer(ax + 8, az + 6));
   const S = T('walker', () => hiveBuild({ id: 'wu2w', kind: 'golem', style: 'walker', face: 0, beacon: [ax + 14, 0, az + 14], hubs: [], chunk: 'wu2' }));
+  T('mech batch', () => { if (MBAT.on && mbatBuild()) for (const k in MBAT.I) { const I = MBAT.I[k]; I.count = 1; I.setMatrixAt(0, new THREE.Matrix4().makeTranslation(ax - 4, y0, az + 4)); I.visible = true; WU2.mb = (WU2.mb || []).concat(I); } });
   T('loot', () => { let i = 0; const at = () => V(ax - 6 + (i++ % 4) * 1.5, y0, az - 6 - Math.floor(i / 4) * 1.5);
     lootDrop('volts', at()); lootDrop('health', at()); lootDrop('ammo', at(), 'rifle'); for (const g of ['rifle', 'mg', 'shotgun', 'rpg']) T('loot ' + g, () => lootDrop('weapon', at(), g));
     for (const k of Object.keys(PWD).slice(0, 6)) T('loot ' + k, () => lootDrop('power', at(), k)); });
@@ -69,6 +70,7 @@ async function wuPlay2(ax, az, frame, wait) { if (!WU2.on) return; const t0 = pe
   await frame(); await frame(); T('warm3', () => warm()); await wait(500); T('warm4', () => warm()); await frame(); WU2.st.push('kasa dead ' + !!(K && !K.alive));
   /* every trace gone: the hive, the drops, the jet pickup, the combo / volts / motes the kills gave */
   T('walker free', () => { if (S) hiveChunkUnload({ hive: S }); });
+  T('mech batch reset', () => { for (const I of WU2.mb || []) { I.count = 0; I.visible = false; } WU2.mb = null; });
   T('core free', () => { for (const C of CORES.splice(c0)) dropFree(C.g, C.beam, C.floor); });
   T('drops free', () => { for (const D of drops.splice(d0)) if (D.m && D.m.parent) D.m.parent.remove(D.m); });
   T('jet free', () => { for (const J of WU2.jet || []) { for (const o of [J.m, J.ring]) if (o && o.parent) o.parent.remove(o); for (const L of [jetPickups, CUR && CUR.pickups]) { const i = L ? L.indexOf(J) : -1; if (i >= 0) L.splice(i, 1); } } WU2.jet = null; });
@@ -152,3 +154,37 @@ setTimeout(() => { if (window.JAX) Object.assign(window.JAX, { HBUD, pkeepReleas
   if (typeof perfStep === 'function') { perfStep('HARD BUDGET: PROGRAMS', () => HBUD.progs, v => { HBUD.progs = v; try { localStorage.setItem('jax.hbp', v); } catch (e) {} }, 10, 250, 600, v => v + '', 'PERFORMANCE');
     perfStep('HARD BUDGET: TEXTURE MB', () => HBUD.tex, v => { HBUD.tex = v; try { localStorage.setItem('jax.hbt', v); } catch (e) {} }, 5, 80, 300, v => v + ' MB', 'PERFORMANCE'); } }, 0);
 fpsChip = (fc => function (fps, worst, more) { let x = ''; try { if (HBUD.on) x = ' · budget ' + HBUD.p + '/' + HBUD.progs + ' progs ' + HBUD.mb + '/' + HBUD.tex + ' MB' + (HBUD.deg ? ' DEGRADED' : ''); } catch (e) {} return fc.call(this, fps, worst, (more || '') + x); })(fpsChip);
+setTimeout(() => { if (window.JAX) window.JAX.GMEM = GMEM; }, 0);
+
+// ================================================================ MECH BATCH (Colin, Dec 14: "a POOL ... they can be literal instances"). The city's walker hives keep ~40-60
+// mechs round her; each mech drew its 6 rigid parts as 6 meshes (+ 6 again in the shadow pass): ~150 of the ~410 draws in view (cityperf --nofight census).
+// Every mech shares the same 6 part geometries and ONE material (04 mechSkin: MECH2.parts + MECH2.mat), so: 6 InstancedMeshes, one a part; each frame (just
+// before the world draw) every shown mech's part matrices are copied in, and its own part meshes are hidden from the draw (kept for the rig / the
+// blow-apart / hits: nothing else changes). 6 draws for every mech on screen (+6 shadow). The instanced material runs the very same patch chain as MECH2.mat
+// (look / GI / faction / accent / hit flash), with the two world-position patches (hit flash, layers) taught the instance matrix. Past MBAT.cap mechs the rest
+// draw as before. Perf PERFORMANCE: MECH BATCH (jax.mbatch, default ON) + its live count.
+const MBAT = { on: (() => { try { return localStorage.getItem('jax.mbatch') !== '0'; } catch (e) { return true; } })(), cap: 96, K: ['torso', 'head', 'armL', 'armR', 'legL', 'legR'], I: null, mat: null, n: 0, hid: new Set(), warm: false };
+function mbatMat() { const B = MECH2.mat; if (!B) return null; const m = B.clone(); m.userData = B.userData;   /* the SAME flags: no sweep patches it a second time */
+  m.onBeforeCompile = function (sh, r) { if (B.onBeforeCompile) B.onBeforeCompile.call(this, sh, r);
+    sh.vertexShader = sh.vertexShader.replace(/modelMatrix \* vec4\(transformed, 1\.0?\)/g, 'modelMatrix * instanceMatrix * vec4(transformed, 1.)').replace(/mat3\(modelMatrix\) \* objectNormal/g, 'mat3(modelMatrix) * mat3(instanceMatrix) * objectNormal'); };
+  m.customProgramCacheKey = function () { return (B.customProgramCacheKey ? B.customProgramCacheKey.call(B) : '') + '|mbat1'; }; return m; }
+function mbatBuild() { if (MBAT.I || !MECH2.parts || !MECH2.mat) return false; const mat = MBAT.mat = mbatMat(); if (!mat) return false; MBAT.I = {};
+  for (const k of MBAT.K) { const g = MECH2.parts[k]; if (!g) continue; const I = new THREE.InstancedMesh(g, mat, MBAT.cap); I.count = 0; I.frustumCulled = false; I.castShadow = true; I.receiveShadow = true; I.userData.shKeep = 1; I.name = 'mech batch ' + k;
+    I.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(I); MBAT.I[k] = I; } return true; }
+function mbatShown(o) { for (let q = o; q; q = q.parent) { if (!q.visible) return false; if (q === scene) return true; } return false; }
+const _mbF = new THREE.Frustum(), _mbM = new THREE.Matrix4(), _mbS = new THREE.Sphere();
+function mbatTick() { if (!MBAT.on || selecting) { if (MBAT.n) mbatOff(); return; } if (!MBAT.I && !mbatBuild()) return; let n = 0;
+  camera.updateMatrixWorld(); _mbF.setFromProjectionMatrix(_mbM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); const cp = camera.position;   /* per-mech cull: in view, or near enough to throw a shadow into it */
+  for (const G of golems) { if (!G.mech || !G.m || !G.rig || n >= MBAT.cap) continue; const parts = G._mbP || (G._mbP = MBAT.K.map(k => G.rig[k] && G.rig[k].children.find(c => c.userData.mechPart === k)));
+    if (!mbatShown(G.m)) continue; _mbS.center.set(G.pos.x, G.pos.y + 1, G.pos.z); _mbS.radius = 1.8; const inV = _mbF.intersectsSphere(_mbS) || G.pos.distanceToSquared(cp) < 144;
+    if (!inV) { for (const p of parts) if (p && p.visible) { p.visible = false; MBAT.hid.add(p); } continue; }   /* off screen: drawn by nobody (its own meshes stay hidden) */
+    G.m.updateMatrixWorld(true);
+    for (let j = 0; j < 6; j++) { const p = parts[j]; if (!p) continue; MBAT.I[MBAT.K[j]].setMatrixAt(n, p.matrixWorld); if (p.visible) { p.visible = false; MBAT.hid.add(p); } } n++; }
+  for (const p of MBAT.hid) { let live = false; for (let q = p; q; q = q.parent) if (q === scene) { live = true; break; } if (!live) MBAT.hid.delete(p); }   /* a dead mech's parts: let go */
+  for (const k of MBAT.K) { const I = MBAT.I[k]; if (!I) continue; I.count = n; I.instanceMatrix.needsUpdate = true; I.visible = n > 0; } MBAT.n = n; }
+function mbatOff() { for (const p of MBAT.hid) p.visible = true; MBAT.hid.clear(); if (MBAT.I) for (const k in MBAT.I) { MBAT.I[k].count = 0; MBAT.I[k].visible = false; } MBAT.n = 0; }
+/* the hidden parts must be SHOWN for anything that renders the mech another way (a warm, the goggles' x-ray) -- they are hidden only for the draw */
+lookRender = (f => function (sc) { if (sc === scene) try { mbatTick(); } catch (e) { if (!MBAT.err) { MBAT.err = 1; console.warn('[mbatch]', e); } } return f.apply(this, arguments); })(lookRender);
+setTimeout(() => { if (window.JAX) window.JAX.MBAT = MBAT; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'MECH BATCH: ' + (MBAT.on ? 'ON (' + MBAT.n + ' mechs in 6 draws)' : 'OFF (6 draws a mech)'); l(); setInterval(l, 1000);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); MBAT.on = !MBAT.on; if (!MBAT.on) mbatOff(); l(); try { localStorage.setItem('jax.mbatch', MBAT.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
+fpsChip = (fc => function (fps, worst, more) { return fc.call(this, fps, worst, (more || '') + (MBAT.on && MBAT.n ? ' · mechs batched ' + MBAT.n : '')); })(fpsChip);

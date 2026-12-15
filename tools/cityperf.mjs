@@ -33,12 +33,12 @@ try {
   await W(1500);
   const boot = await page.evaluate(() => ({ progs: JAX.renderer.info.programs.length, warmMs: JAX.WARMUP.ms, low: !!(JAX.MEMSAFE && JAX.MEMSAFE.low) }));
   console.log(`[${label}] loader done ${((Date.now() - t0) / 1000).toFixed(0)} s, ${boot.progs} programs warmed, LOW ${boot.low}`);
-  await page.evaluate((SECS) => { const J = window.JAX, F = window.__cp, R = J.renderer;
+  await page.evaluate(([SECS, NF]) => { const J = window.JAX, F = window.__cp, R = J.renderer; F.nofight = NF;
     F.seen = new Set(R.info.programs.map(p => p.cacheKey)); F.base = R.info.programs.map(p => p.cacheKey); F.newP = []; F.dmax = 0; F.census = new Map(); F.p0 = R.info.programs.length;
     const P = J.player, start = P.pos.clone(); let a = 0;
     // the route: a long lazy S through the streets, 12 m/s (the same every run)
     F.move = setInterval(() => { if (!F.rec) return; a += .05; const t = a * 12; P.pos.x = start.x + Math.sin(t / 60) * 40; P.pos.z = start.z - t; if (P.vel) P.vel.set(0, Math.min(0, P.vel.y), 0); P.yaw = Math.PI; }, 50);
-    let beat = 0; F.fight = setInterval(() => { if (!F.rec) return; beat++; const p = P.pos, ah = (k, d) => [p.x + Math.sin(k) * d, p.z - Math.abs(Math.cos(k)) * d - 6];
+    let beat = 0; F.fight = setInterval(() => { if (!F.rec || F.nofight) return; beat++; const p = P.pos, ah = (k, d) => [p.x + Math.sin(k) * d, p.z - Math.abs(Math.cos(k)) * d - 6];
       try { if (J.perfSpawn) J.perfSpawn(beat); else { const [x, z] = ah(beat, 8); if (beat % 3 === 0) J.spawnFlyer(x, z); else if (J.spawnKasa && beat % 3 === 1) J.spawnKasa(x, z); } } catch (e) { F.err = String(e); }
       try { J.boom(p.x + 4, p.y + .5, p.z - 6); } catch (e) {}
       try { if (beat % 2 === 0) { const g = J.golems.filter(G => G.alive && G.pos.distanceTo(p) < 25)[0]; if (g) J.hurtGolem(g, 999, new p.constructor(0, 0, 1)); } } catch (e) {}
@@ -52,7 +52,7 @@ try {
     F.cen = setInterval(() => { if (!F.rec) return; const cam = J.camera; cam.updateMatrixWorld(); const fr = new J.THREE.Frustum().setFromProjectionMatrix(new J.THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
       for (const top of J.scene.children) { let n = 0; top.traverseVisible(o => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && (o.frustumCulled === false || (o.geometry && (o.geometry.boundingSphere || o.geometry.computeBoundingSphere(), true) && fr.intersectsObject(o)))) n += Array.isArray(o.material) ? o.material.length : 1; });
         if (n > 1) { const k = (top.name || top.type) + (top.userData._by ? '<' + top.userData._by + '>' : ''); const c = F.census.get(k) || [0, 0]; c[0] += n; c[1]++; F.census.set(k, c); } } F.cenN = (F.cenN || 0) + 1; }, 2000);
-    F.t0 = performance.now(); F.rec = true; J.prof.start(); requestAnimationFrame(scan); }, SECS);
+    F.t0 = performance.now(); F.rec = true; J.prof.start(); requestAnimationFrame(scan); }, [SECS, !!process.argv.includes('--nofight')]);
   for (let s = 0; s < SECS; s += 15) { await W(Math.min(15, SECS - s) * 1000); const q = await page.evaluate(() => ({ n: window.__cp.newP.length, g: JAX.golems.length, fps: window.__cp.frames.length })); console.log(`  t=${Math.min(SECS, s + 15)}s  compiled-in-play ${q.n}  enemies ${q.g}  frames ${q.fps}`); }
   out = await page.evaluate(() => { const J = window.JAX, F = window.__cp; F.rec = false; clearInterval(F.move); clearInterval(F.fight); clearInterval(F.cen); const P = J.prof.report(); const M = J.mem(10), R = J.renderer;
     const fr = F.frames.map(f => f[0]).filter(x => x < 5000), avg = fr.reduce((a, b) => a + b, 0) / Math.max(1, fr.length), s = [...fr].sort((a, b) => a - b);
