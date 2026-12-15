@@ -411,11 +411,18 @@ const _rc = new THREE.Vector3(), _rt = new THREE.Vector3(), _rs = new THREE.Vect
 const _rpS = [];
 function drawGuide(from, vel, T, dt) {
   const n = NG.n, pr = ribbon.geometry.attributes.position, ps = ribShadow.geometry.attributes.position;
-  tarcSet(from, vel, NADE_G, T); for (let i = 0; i < n; i++) { const t = T * i / (n - 1); tarcAdd((_rp[i] = _rp[i] || new THREE.Vector3()).set(from.x + vel.x * t, from.y + vel.y * t - .5 * NADE_G * t * t, from.z + vel.z * t), t); } /* THROW ARC FROM: the shown start moved */
+  if (cubeGLive() && GF.local) { /* TRUE cube gravity: simulate the flight in the world (the same steps the grenade takes), n points evenly by time */
+    const P0 = gfW(from, _cgPts[0] = _cgPts[0] || new THREE.Vector3()); const v = _cgV.copy(vel).applyQuaternion(GF.Qd), h = 1 / 60, L = []; const p = P0.clone(); let t = 0;
+    for (; t < 3.5; t += h) { L.push(p.clone()); gravUp(p, CUBEG.up); v.addScaledVector(CUBEG.up, -NADE_G * h); p.addScaledVector(v, h); if (cubeGIn(p)) { L.push(p.clone()); break; } }
+    for (let i = 0; i < n; i++) { const k = Math.min(L.length - 1, Math.round(i / (n - 1) * (L.length - 1))); (_rp[i] = _rp[i] || new THREE.Vector3()).copy(L[k]); gravUp(L[k], CUBEG.up);
+      const c = GF.cube.c, hh = GF.cube.h, r = GF.cube.r || 0, hi = hh - r, q = _cgD.set(Math.max(-hi, Math.min(hi, L[k].x - c.x)), Math.max(-hi, Math.min(hi, L[k].y - c.y)), Math.max(-hi, Math.min(hi, L[k].z - c.z)));
+      (_rpS[i] = _rpS[i] || new THREE.Vector3()).copy(c).add(q).addScaledVector(CUBEG.up, r + .08); }   /* its shadow: on the cube's surface under each point */
+    drawGuide.sim = 1; drawGuide.land = L[L.length - 1]; }
+  else { drawGuide.sim = 0; tarcSet(from, vel, NADE_G, T); for (let i = 0; i < n; i++) { const t = T * i / (n - 1); tarcAdd((_rp[i] = _rp[i] || new THREE.Vector3()).set(from.x + vel.x * t, from.y + vel.y * t - .5 * NADE_G * t * t, from.z + vel.z * t), t); } /* THROW ARC FROM: the shown start moved */
   /* (his, the CUBE ZONE: the stick-aim arc never showed) off the flat world the aim runs in HER face's frame (the pose window: GF.local), so the arc's points are
      local -- written straight into the (world) ribbon they were drawn ~300 m away. Each point (+ its shadow, on her face's plane at the landing's height) is mapped
      to the world first */
-  const loc = typeof GF !== 'undefined' && GF.local && GF.kind !== 'flat'; if (loc) for (let i = 0; i < n; i++) { (_rpS[i] = _rpS[i] || new THREE.Vector3()).set(_rp[i].x, nadeTarget.y + .08, _rp[i].z); gfW(_rpS[i], _rpS[i]); gfW(_rp[i], _rp[i]); }
+  } const loc = !drawGuide.sim && typeof GF !== 'undefined' && GF.local && GF.kind !== 'flat'; if (loc) for (let i = 0; i < n; i++) { (_rpS[i] = _rpS[i] || new THREE.Vector3()).set(_rp[i].x, nadeTarget.y + .08, _rp[i].z); gfW(_rpS[i], _rpS[i]); gfW(_rp[i], _rp[i]); }
   let len = 0; for (let i = 1; i < n; i++) len += _rp[i].distanceTo(_rp[i - 1]);
   camera.getWorldPosition(_rc);
   for (let i = 0; i < n; i++) {
@@ -453,6 +460,17 @@ function tarcSet(a, v, g, T) { THARC.on = false; if (THARC.from === 'HAND' || !m
   THARC.o.subVectors(THARC.h, a); THARC.ta = Math.max(.08, Math.min(T > 0 ? T : 9, v.y / g)); THARC.on = true; }
 function tarcAdd(p, t) { if (!THARC.on) return p; const u = Math.min(1, t / THARC.ta); return p.addScaledVector(THARC.o, 1 - u * u * (3 - 2 * u)); }
 function tarcVel(d, t) { if (!THARC.on) return d; const u = Math.min(1, t / THARC.ta); return u >= 1 ? d : d.addScaledVector(THARC.o, -6 * u * (1 - u) / THARC.ta); } /* the shown curve's tangent */
+// (12i, Colin on the cube: "the grenade aim line is straight") CUBE GRENADE GRAVITY: TRUE (default) -- on the cube a grenade falls along the field where IT is
+// (00b gravUp: the rounded box's own normal), so it bends round an edge; each step its frame is turned to that field (the velocity carried over). The arc
+// preview runs the same flight (a world-space simulation against the cube's body) and the landing ring sits where it lands. FRAME = the old fixed throw frame.
+const CUBEG = { on: (() => { try { return localStorage.getItem('jax.cubenade') !== 'FRAME'; } catch (e) { return true; } })(), q: new THREE.Quaternion(), up: new THREE.Vector3(), Y: new THREE.Vector3(0, 1, 0) };
+function cubeGLive() { return CUBEG.on && typeof GF !== 'undefined' && GF.kind === 'cube' && !GF.orb; }
+function nadeReframe(G, p) { if (!G.Q) return; if (!G.Qown) { G.Q = G.Q.clone(); G.Qown = 1; } gravUp(p, CUBEG.up); CUBEG.q.setFromUnitVectors(CUBEG.Y, CUBEG.up);
+  G.v.applyQuaternion(G.Q).applyQuaternion(_cgI.copy(CUBEG.q).invert()); G.Q.copy(CUBEG.q); }
+const _cgI = new THREE.Quaternion(), _cgP = new THREE.Vector3(), _cgV = new THREE.Vector3(), _cgD = new THREE.Vector3(), _cgPts = [];
+// inside the cube's rounded body? (the bare paint cube: its body is the only solid)
+function cubeGIn(p) { const c = GF.cube.c, h = GF.cube.h, r = GF.cube.r || 0, hi = h - r; _cgD.set(Math.max(-hi, Math.min(hi, p.x - c.x)), Math.max(-hi, Math.min(hi, p.y - c.y)), Math.max(-hi, Math.min(hi, p.z - c.z)));
+  return _cgP.set(p.x - c.x, p.y - c.y, p.z - c.z).distanceTo(_cgD) < r + .05 || (Math.abs(p.x - c.x) < h && Math.abs(p.y - c.y) < h && Math.abs(p.z - c.z) < h && r === 0); }
 function grenadeAim(dt, aimNow) {
   nadeCd -= dt;
   // (build 118, his: "back to equipping a bomb and throwing it with the right stick how it was -- I'm not feeling the down thing") the slingshot is gone:
@@ -474,7 +492,9 @@ function grenadeAim(dt, aimNow) {
   const showQ = !showPad && !showMouse && QN.held && !!qnTarget(_qt); /* RB held: the arc to the crosshair's point (where the release throws) */
   if (showQ) { nadeTarget.copy(_qt); nadeY = arc.visible ? damp(nadeY, _qt.y, 10, dt) : _qt.y; nadeTarget.y = nadeY; }
   if (showPad || showMouse || showQ) {
-    if (!showQ) { nadeTarget.y = groundUnder(nadeTarget.x, nadeTarget.z, 50);
+    if (!showQ && GF.kind !== 'flat') { /* (12i, Colin on the cube: 'the grenade line is straight') off the flat world the ground under the target is HER face, ~her height (in her frame): the old query looked under 50 m -- the world street 0, 320 m below the cube */
+      let y = groundUnder(nadeTarget.x, nadeTarget.z, P.pos.y + 12); if (!(y > P.pos.y - 14)) y = P.pos.y; nadeY = arc.visible ? damp(nadeY, y, 10, dt) : y; nadeTarget.y = nadeY; }
+    else if (!showQ) { nadeTarget.y = groundUnder(nadeTarget.x, nadeTarget.z, 50);
     const cTop = Math.max(floorBelow(nadeTarget.x, nadeTarget.z, 40), (() => { let y = nadeTarget.y; for (let j = 0; j < 60; j++) if (cellAt(nadeTarget.x, (j + .5) * CELL, nadeTarget.z)) y = Math.max(y, (j + 1) * CELL); return y; })()); // (build 173) every surface: blocks, street decks, sky pads, static boxes
     nadeY = arc.visible ? damp(nadeY, cTop, 10, dt) : cTop; nadeTarget.y = nadeY; } /* glides onto a ledge, never snaps */
     handPos(_hand); throwVel(_hand, nadeTarget, _tv);
@@ -729,7 +749,7 @@ function nadeStep(G, i, dt) {
     if (G.sticky) { stickTick(G, dt); // (build 568) STICKY: ride the carrier, or fly swept until the first contact
       const S = G.stuck;
       if (S) { if (S.G) { if (!S.G.alive) S.G = null; else p.copy(S.G.pos).add(S.off); } else if (S.B) p.copy(S.B.root.position).add(S.off); }
-      else { if (G.Q && GF.kind !== 'flat') flyIn(G.Q, p); G.v.y -= NADE_G * dt;
+      else { if (G.Q && cubeGLive()) nadeReframe(G, p); if (G.Q && GF.kind !== 'flat') flyIn(G.Q, p); G.v.y -= NADE_G * dt;
         const n = Math.max(1, Math.ceil(G.v.length() * dt / STICK.step)); let hit = false;
         for (let k = 0; k < n && !hit; k++) { _stP.copy(p); p.addScaledVector(G.v, dt / n); if (NADE_EXACT.on) p.y += .5 * NADE_G * dt * dt / n * (2 * (n - k) - 1) / n; /* NADE_EXACT: substep k of the exact drop */ hit = stickHit(p); if (hit) { /* the contact, to ~2 mm: bisect free (_stP) .. in (p) */ const a = _stP.clone(), b = p.clone();
           for (let j = 0; j < 6; j++) { const m = a.clone().lerp(b, .5); if (stickHit(m)) b.copy(m); else a.copy(m); } p.copy(a); } }
@@ -738,7 +758,7 @@ function nadeStep(G, i, dt) {
         if (G.Q && GF.kind !== 'flat') flyOut(p);
         if (!G.stuck) { G.m.rotation.x += G.spin.x * dt; G.m.rotation.z += G.spin.z * dt; if (Math.random() < .5) puff(p.clone(), new THREE.Vector3(0, 0, 0), .28, .05, .008, facH(0xffffff), G.kind ? facH(0xffd04a) : STICK.cols[0], true, .45, 3); } /* the faint trail */ }
     } else {
-    if (G.Q && GF.kind !== 'flat') flyIn(G.Q, p); // (build 238) in its throw's frame: falls toward that face
+    if (G.Q && cubeGLive()) nadeReframe(G, p); /* (12i) TRUE cube gravity: its frame turned to the field where it is */ if (G.Q && GF.kind !== 'flat') flyIn(G.Q, p); // (build 238) in its throw's frame: falls toward that face
     const vy0 = G.v.y; G.v.y -= NADE_G * dt;
     // move each axis on its own so a wall bounces the right component
     for (const ax of ['x', 'y', 'z']) {

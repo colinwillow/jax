@@ -165,3 +165,24 @@ Headless check: `node tools/spotshot.mjs <outdir> territory` paints a stand-in k
 - 2v2: her + a bot DEFENDER vs a DEFENDER + an ATTACKER. The cube bots are surface walkers on the real bot bodies (12 botsTick is flat-world only).
 - SEE-THROUGH (perf MISC + the start card): the cube's body turns glassy; the far faces' tiles show through, dimmer.
 - Later (not built): paint bombs (a cross-shaped flip), bullet trails that flip tiles, the general "fill a plot = it locks" rule on other boards.
+
+## The long view: a strategy game you can jack into (Colin, Dec 15; PLAN only, nothing built)
+
+**The fantasy.** Every team starts in its own plot. Workers build up a base in TIERS, the way the Warcraft-style Lord of the Rings strategy game did it
+(farmers → soldiers → archers → cavalry → one big unit). Here: builders → mech hives / flyer hives / bomber hives → GARAGES (skates, bikes, tanks, planes) →
+upgrades → a big unit. At any moment you can JACK INTO any unit you own and fight it in third person, then jump back out to the board.
+
+**Built on what exists (each later step reuses the last):**
+1. Paint + enclosures (territory 2066, cube paint 2062): ground is taken by walking, loops and fights.
+2. Owned enclosed regions = PLOTS you can build on (Colin's D): walls / armoured blockades, turret towers, then step (b)'s builders / factories / hives.
+3. ONE CURRENCY (Colin's D): points from kills, captures and collectibles (the lightning-bolt pickups) into one team pot; every build has a price.
+4. TIERS: a building unlocks the next (a factory → hives → a garage → upgrades); each tier one build, playable on its own.
+5. JACK IN: the units are the game's real enemies / vehicles (mechs, flyers, the bike, the jet); taking one over swaps her camera + controls onto it
+   (the bike / jet already work that way), its AI resumes when she leaves.
+6. MAPS beyond the flat city, each a gravity field the game already has or nearly has: the CUBE (built), a VERTICAL map (a tower / canyon: the wall-run and
+   jet heavy), the INSIDE OF A SPHERE (up = toward the centre: a new gravity kind, the cube's per-position UP generalised), and BIOMES with their own robot
+   styles (the faction tint + new hive art).
+7. ONLINE + PERSISTENT last: the same board saved (sections 4-5 above), rooms per area.
+
+**Open questions for Colin (later):** how many tiers before the big unit; is the currency shared by the team or per player; can a jacked-in player still
+issue build orders; which map after the cube.
