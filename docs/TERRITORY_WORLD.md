@@ -132,3 +132,25 @@ The same rules, on a world that never resets.
 ## 7. Open questions for Colin
 
 Answered (section 0). New ones come with each build.
+
+## Hero spot colour: the KEY GREEN re-texture (paint rules for Colin, build 2056)
+
+Each hero's armour / spot-colour region is painted in **key green** in that hero's BODY colour texture (the main map, same file, same UVs). The game
+recolours it: in TERRITORY to the team colour of whoever wears it, everywhere else (title, select, hub, story) to that hero's own default colour.
+
+**Paint rules**
+1. Hue: pure green **#00FF00** only. Shade it by VALUE alone: from dark green (e.g. `#003000`) to full `#00FF00`. Red and blue stay at **0**.
+   Shadows, highlights and wear are drawn as darker or lighter green, never as another hue.
+2. **Nothing else on that hero is green.** Natural greens (a lime light, a green gem) become a different hue (yellow-green, teal) or are moved off
+   the key: anything that reads as pure green gets recoloured.
+3. Edges: anti-aliased edges are fine. A pixel half key green and half another colour blends softly (the test is "how far green stands above red and blue").
+4. The value you paint is the value you get: full green = the full team / default colour, dark green = a dark shade of it. Keep the brightest armour
+   areas near full green so team colours read at 40 m.
+5. Save over the hero's existing texture (or send the file); no mask file and no code change are needed. A hero is picked up automatically: on load,
+   the game looks at the texture, and if it finds key green that hero switches to the key mode. Others keep the old look (and in territory the automatic guess).
+
+**Default colours** (outside territory): one table, `HERO_SPOT` in `src/12h_territory.js`, one hex per hero id (cyanb `#ff3aa8`, kilo `#ffde3a`, roach `#9cff3a` ...).
+Colin picks the final ones; until then each hero has a placeholder. Live test: `JAX.spot.set('<id>', '#rrggbb')` in the console.
+
+**One hero first:** re-texture any single hero; it works on its own (the switch is per texture). Check `JAX.spot.SPOT.ids` lists it.
+Headless check: `node tools/spotshot.mjs <outdir> territory` paints a stand-in key-green band at runtime and shoots before / default colour / team colour.

@@ -225,27 +225,51 @@ function terReseat() { for (const B of (BOT.list || []).slice()) if ((B.down > .
 // ---- TEAM COLOURS: the hero patch
 const TERU = { uTB: { value: Array.from({ length: 16 }, () => new THREE.Vector4()) }, uTC: { value: TER.teams.map(T => new THREE.Color(T.col)) }, uTRim: { value: .9 }, uTArm: { value: .85 } };
 const TERBLANK = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); TERBLANK.needsUpdate = true;
-function terPatchMat(m, id) { if (!m || m.userData.terT || !(m.isMeshStandardMaterial || m.isMeshPhysicalMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshToonMaterial)) return; m.userData.terT = 1;
-  const MU = m.userData.terMU = { uTMask: { value: TERBLANK }, uTMOn: { value: 0 } }; terMaskLoad(id, MU);
+// ---- (2056) HERO SPOT COLOUR (Colin re-textures each hero: its armour / spot-colour region painted in KEY GREEN, docs/TERRITORY_WORLD.md "Hero spot colour").
+// ONE patch on every hero material, on EVERY page (applied before the hero's first compile: 08 heroWarm + 10 wuHero call it first; a 1 s sweep catches the rest):
+//   the albedo's KEY GREEN (green far above red and blue: #00FF00 shaded by value) is recoloured BEFORE lighting, keeping its painted value: in TERRITORY to the
+//   team colour of the body it is on (the world-position slots below), everywhere else to that hero's own default HERO_SPOT[id]. Soft edges by purity. A
+//   material whose texture has no key green (a CPU look at its map when patched) has uSpotOn 0 and is untouched, so heroes not re-textured look as before.
+//   In territory a hero WITHOUT key green keeps the automatic guess (or its mask, images/heroes/<id>_teammask.webp); every body gets its team RIM.
+//   Same program for every hero (per-material values are uniforms): no new program per hero.
+const HERO_SPOT = { _: '#ff3aa8', jax: '#ff8a2a', gillie: '#7cff4a', cyanb: '#ff3aa8', cyanrobe: '#b06cff', cyan: '#ff3aa8', cyber: '#ff3aa8', cyber2: '#ff4fd8', cyberx: '#ffd23c', cyber3: '#ff6a3a',
+  cyber4: '#ffb31a', robot: '#ff7a2a', roach: '#9cff3a', peaches: '#ff5a8a', hero_new: '#c23aff', pink: '#ff6ab8', pink2: '#ff3a7a', moussa: '#ffcf3a', relic: '#d8b46a', r0h4: '#ff4a4a',
+  stretch: '#ff9a3a', bunny: '#ff8ad8', bunnybase: '#ff8ad8', rodeo: '#e0702a', havoc: '#ff2a3a', bug: '#a0ff3a', mammoth: '#8aa0ff', kilo: '#ffde3a', bunnymix: '#ff8ad8' };
+const SPOT = { n: 0, on: 0, ids: {}, pend: [] };
+const SPOTU = { uTerOn: { value: TER.on ? 1 : 0 } };
+// does this material's map hold key green? (64 x 64 look; > 0.2 % of pixels with g well above r and b)
+function spotDetect(m, MU) { const t = m.map, im = t && t.image; if (!im || !(im.width > 0)) return false;
+  try { const c = spotDetect.c || (spotDetect.c = document.createElement('canvas')); c.width = c.height = 64; const g = c.getContext('2d', { willReadFrequently: true }); g.clearRect(0, 0, 64, 64); g.drawImage(im, 0, 0, 64, 64);
+    const d = g.getImageData(0, 0, 64, 64).data; let n = 0; for (let i = 0; i < d.length; i += 4) { const G = d[i + 1]; if (G > 24 && d[i] < G * .3 && d[i + 2] < G * .3) n++; }
+    if (n > 8) { MU.uSpotOn.value = 1; SPOT.on++; return true; } } catch (e) {} return false; }
+function terPatchMat(m, id) { if (!m || m.userData.terT || !(m.isMeshStandardMaterial || m.isMeshPhysicalMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshToonMaterial)) return; m.userData.terT = 1; SPOT.n++;
+  const MU = m.userData.terMU = { uTMask: { value: TERBLANK }, uTMOn: { value: 0 }, uSpotOn: { value: 0 }, uSpotCol: { value: new THREE.Color(HERO_SPOT[id] || HERO_SPOT._) } };
+  if (spotDetect(m, MU)) { if (id) SPOT.ids[id] = (SPOT.ids[id] || 0) + 1; } else if (m.map && !(m.map.image && m.map.image.width > 0)) SPOT.pend.push([m, MU, id]);   /* its texture still decoding: looked at again by the sweep (a uniform: no recompile) */
+  if (TER.on) terMaskLoad(id, MU);
   const prev = m.onBeforeCompile, pk = m.customProgramCacheKey;
-  m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); Object.assign(sh.uniforms, TERU, MU);
+  m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); Object.assign(sh.uniforms, TERU, SPOTU, MU);
     sh.vertexShader = 'varying vec3 vTW;\n' + sh.vertexShader.replace('#include <project_vertex>', 'vTW = (modelMatrix * vec4(transformed, 1.)).xyz;\n#include <project_vertex>');
-    sh.fragmentShader = 'uniform vec4 uTB[16]; uniform vec3 uTC[4]; uniform float uTRim, uTArm, uTMOn; uniform sampler2D uTMask; varying vec3 vTW;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `
-      { int tk = -1; for (int i = 0; i < 16; i++) { vec4 b = uTB[i]; if (b.w < .5) continue; vec2 dd = vTW.xz - b.xz; float hh = vTW.y - b.y; if (dot(dd, dd) < .81 && hh > -.3 && hh < 2.4) { tk = int(b.w - .5); break; } }
-        if (tk >= 0) { vec3 tc = tk == 0 ? uTC[0] : tk == 1 ? uTC[1] : tk == 2 ? uTC[2] : uTC[3];
-          vec3 al = diffuseColor.rgb; float mx = max(max(al.r, al.g), al.b), mn = min(min(al.r, al.g), al.b), sat = mx > .002 ? (mx - mn) / mx : 0., hue = 0., dl = mx - mn;
+    sh.fragmentShader = 'uniform vec4 uTB[16]; uniform vec3 uTC[4]; uniform float uTRim, uTArm, uTMOn, uTerOn, uSpotOn; uniform vec3 uSpotCol; uniform sampler2D uTMask; varying vec3 vTW;\n' + sh.fragmentShader
+      .replace('#include <map_fragment>', `#include <map_fragment>
+      int tkT = -1; vec3 tcT = vec3(0.);
+      if (uTerOn > .5) { for (int i = 0; i < 16; i++) { vec4 b = uTB[i]; if (b.w < .5) continue; vec2 dd = vTW.xz - b.xz; float hh = vTW.y - b.y; if (dot(dd, dd) < .81 && hh > -.3 && hh < 2.4) { tkT = int(b.w - .5); break; } }
+        if (tkT >= 0) tcT = tkT == 0 ? uTC[0] : tkT == 1 ? uTC[1] : tkT == 2 ? uTC[2] : uTC[3]; }
+      if (uSpotOn > .5) { vec3 ka = diffuseColor.rgb; float kg = ka.g, ko = max(ka.r, ka.b), key = smoothstep(.55, .85, (kg - ko) / max(kg, .0001)) * step(.003, kg);   /* KEY GREEN: its value kept, its hue replaced */
+        diffuseColor.rgb = mix(ka, (tkT >= 0 ? tcT : uSpotCol) * kg, key); }`)
+      .replace('#include <opaque_fragment>', `
+      if (tkT >= 0) { vec3 tc = tcT;
+        if (uSpotOn < .5) { vec3 al = diffuseColor.rgb; float mx = max(max(al.r, al.g), al.b), mn = min(min(al.r, al.g), al.b), sat = mx > .002 ? (mx - mn) / mx : 0., hue = 0., dl = mx - mn;
           if (dl > .0001) { hue = mx == al.r ? mod((al.g - al.b) / dl, 6.) : mx == al.g ? (al.b - al.r) / dl + 2. : (al.r - al.g) / dl + 4.; hue /= 6.; }
-          float skin = (hue < .11 || hue > .96) && sat < .7 && mx > .2 ? 1. : 0., cy = (hue > .43 && hue < .57) ? 1. : 0.;   /* skin-like warm tones + her CYAN (hair, eyes) are kept */
+          float skin = (hue < .11 || hue > .96) && sat < .7 && mx > .2 ? 1. : 0., cy = (hue > .43 && hue < .57) ? 1. : 0.;   /* not re-textured yet: the automatic guess (skin-like + her cyan kept) */
           float w = smoothstep(.22, .5, sat) * (1. - skin) * (1. - cy);
           #ifdef USE_MAP
           if (uTMOn > .5) w = texture2D(uTMask, vMapUv).r;
           #endif
-          float L = dot(outgoingLight, vec3(.299, .587, .114));
-          outgoingLight = mix(outgoingLight, tc * (L * 2. + .02), w * uTArm);
-          float rim = pow(max(0., 1. - abs(dot(normalize(normal), normalize(vViewPosition)))), 3.2); outgoingLight += tc * rim * uTRim; } }
+          float L = dot(outgoingLight, vec3(.299, .587, .114)); outgoingLight = mix(outgoingLight, tc * (L * 2. + .02), w * uTArm); }
+        float rim = pow(max(0., 1. - abs(dot(normalize(normal), normalize(vViewPosition)))), 3.2); outgoingLight += tc * rim * uTRim; }
       #include <opaque_fragment>`); };
-  m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|ter1'; }; m.needsUpdate = true; }
-function terPatchRec(r) { if (!r || !r.scene || r._ter) return; r._ter = 1; const id = Object.keys(RECS).find(k => RECS[k] === r); r.scene.traverse(o => { if (o.isMesh && !o.userData.xray) for (const m of [].concat(o.material)) terPatchMat(m, id); }); }
+  m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|spot1'; }; m.needsUpdate = true; }
+function terPatchRec(r) { if (!r || !r.scene) return; const id = Object.keys(RECS).find(k => RECS[k] === r); r.scene.traverse(o => { if (o.isMesh && !o.userData.xray) for (const m of [].concat(o.material)) terPatchMat(m, id); }); }
 // the per-hero MASK (Colin's spot-colour region): images/heroes/<id>_teammask.webp, same UV layout as the hero's body texture; white = team colour, black = as painted
 const TERMASK = {}; function terMaskLoad(id, MU) { if (!id) return; const k = id; const done = t => { MU.uTMask.value = t; MU.uTMOn.value = 1; };
   if (TERMASK[k] === 'none') return; if (TERMASK[k] && TERMASK[k].isTexture) return done(TERMASK[k]); if (TERMASK[k]) { TERMASK[k].push(done); return; } TERMASK[k] = [done];
@@ -308,3 +332,9 @@ setTimeout(() => { if (window.JAX) window.JAX.ter = { TER, TERU, tint: terTintTi
   const sw = (lbl, get, flip) => { const b = document.createElement('button'), l = () => b.textContent = lbl + ': ' + get(); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); flip(); terSave(); l(); }); perfRow('MISC', b); };
   sw('TERRITORY CITY ENEMIES', () => TER.calm ? 'OFF (the plus is calm)' : 'ON -- next load', () => TER.calm = !TER.calm);
   sw('TERRITORY GRID LINES', () => TER.grid ? 'ON' : 'OFF', () => { TER.grid = !TER.grid; if (TER.board) TER.board.material.uniforms.uGrid.value = TER.grid ? 1 : 0; }); }, 0);
+
+// (2056) the spot patch on EVERY page, before a hero's first compile: heroWarm (08) + wuHero (10) patch it first; a 1 s sweep catches any other
+heroWarm = (f => function (rec) { try { terPatchRec(rec); } catch (e) {} return f.apply(this, arguments); })(heroWarm);
+wuHero = (f => function (rec) { try { terPatchRec(rec); } catch (e) {} return f.apply(this, arguments); })(wuHero);
+setInterval(() => { try { for (const id in RECS) terPatchRec(RECS[id]); const P = SPOT.pend; for (let k = P.length - 1; k >= 0; k--) { const [m, MU, id] = P[k], im = m.map && m.map.image; if (!m.map) { P.splice(k, 1); continue; } if (im && im.width > 0) { P.splice(k, 1); if (spotDetect(m, MU) && id) SPOT.ids[id] = (SPOT.ids[id] || 0) + 1; } } } catch (e) {} }, 1000);
+setTimeout(() => { if (window.JAX) window.JAX.spot = { SPOT, SPOTU, HERO_SPOT, detect: m => m.userData.terMU ? spotDetect(m, m.userData.terMU) : null, set: (id, hex) => { HERO_SPOT[id] = hex; const r = RECS[id]; if (r && r.scene) r.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (m.userData.terMU) m.userData.terMU.uSpotCol.value.set(hex); }); } }; }, 0);
