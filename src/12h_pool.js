@@ -12,7 +12,8 @@
 // the resident count is what play itself uses (5-min city run: 41 programs new in play either way, but 84 LINKS without the keep = 43 rebuilds of freed ones). Perf PERFORMANCE: PROGRAM KEEP (jax.pkeep, default ON; OFF =
 // three's own release, next load).
 const PKEEP = { on: (() => { try { return localStorage.getItem('jax.pkeep') !== '0'; } catch (e) { return true; } })(), kept: 0, stages: null, held: 0 };
-function pkeepScan() { if (!PKEEP.on || !(typeof PLOAD !== 'undefined' && PLOAD.ms > 0)) return;   /* (Dec 14, his crashes on program count) held only from the loader's fade: the warm-up's throwaways are still freed, the resident set stays what play uses */ const L = renderer.info.programs; if (!L || (L.length === PKEEP.n && (PKEEP.c = (PKEEP.c || 0) + 1) % 20)) return; PKEEP.n = L.length; for (let i = 0; i < L.length; i++) { const p = L[i]; if (p && !p._pkeep) { p._pkeep = 1; p.usedTimes++; PKEEP.kept++; } } }
+function pkeepHub() { return typeof selecting !== 'undefined' && selecting || (typeof CON !== 'undefined' && CON && CON.on && CON.st !== 'gone'); }   /* the title / the hub: every hero swap makes its own programs -- never held there */
+function pkeepScan() { if (!PKEEP.on || !(typeof PLOAD !== 'undefined' && PLOAD.ms > 0) || pkeepHub() || PKEEP.off) return;   /* (Dec 14, his crashes on program count) held only from the loader's fade: the warm-up's throwaways are still freed, the resident set stays what play uses */ const L = renderer.info.programs; if (!L || (L.length === PKEEP.n && (PKEEP.c = (PKEEP.c || 0) + 1) % 20)) return; PKEEP.n = L.length; for (let i = 0; i < L.length; i++) { const p = L[i]; if (p && !p._pkeep) { p._pkeep = 1; p.usedTimes++; PKEEP.kept++; } } }
 if (PKEEP.on) { /* the shader-source cache: found by its shape on its first set (key = the source text, value = { id, code, usedTimes }), its delete made a no-op */
   const set0 = Map.prototype.set; const hook = () => { Map.prototype.set = function (k, v) { if (typeof k === 'string' && v && v.code === k && typeof v.id === 'number' && 'usedTimes' in v && !this._pkeep) {
       this._pkeep = 1; this.delete = function () { PKEEP.held++; return false; }; PKEEP.stages = this; Map.prototype.set = set0; } return set0.call(this, k, v); }; };
@@ -107,3 +108,36 @@ if (GWL.lite) WSH.sd = 1;
 wsTick = (f => function (dt) { if (!GWL.lite) return f.call(this, dt); if (WSH.acc >= 1 / 60) WSH.acc = 1 / 60 - 1e-6; return f.call(this, Math.min(dt, 1 / 60)); })(wsTick);
 setTimeout(() => { if (window.JAX) window.JAX.GWL = GWL; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'GRID WARP: ' + (GWL.lite ? 'LITE (one sheet step a frame, straight edges)' : 'FULL (catch-up steps, curved edges)') + ' -- straight edges: next load'; l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); GWL.lite = !GWL.lite; l(); try { localStorage.setItem('jax.gwlite', GWL.lite ? 'LITE' : 'FULL'); } catch (er) {} }); perfRow('LOOK', b); }, 0);
+
+// PROGRAM KEEP RELEASE: every held program gets its use back; one no material uses any more is destroyed as three would have (12h HARD BUDGET, the hub).
+function pkeepRelease(why) { const L = renderer.info.programs; if (!L) return 0; let n = 0, freed = 0;
+  for (let i = L.length - 1; i >= 0; i--) { const p = L[i]; if (!p || !p._pkeep) continue; p._pkeep = 0; n++; if (--p.usedTimes === 0) { L[i] = L[L.length - 1]; L.pop(); try { p.destroy(); } catch (e) {} freed++; } }
+  PKEEP.kept = 0; PKEEP.n = -1; PKEEP.rel = (PKEEP.rel || 0) + freed; if (n) console.log('[pkeep] released', n, 'freed', freed, why || ''); return freed; }
+setInterval(() => { try { if (PKEEP.on && pkeepHub() && PKEEP.kept) pkeepRelease('hub / title'); } catch (e) {} }, 1000);
+
+// ================================================================ HARD BUDGET (Colin's iPhone, Dec 14: killed in play at 53-131 s, every run; the black box at death: programs 418-441,
+// textures 150-162 MB -- iOS kills the page past its GPU-process memory, with no warning). Every HBUD.ms in play: live programs (three's list) and GPU texture MB
+// (12f GMEM, what was really uploaded). Over HBUD.progs: the held programs go back (PROGRAM KEEP stops holding: what no material uses is freed now) + the
+// DEGRADE set. Over HBUD.tex: the DEGRADE set. DEGRADE (cosmetics, nothing gameplay): BLAST FX BUDGET on, every blast drawn cheap (03 BLB.force: no shock ring /
+// ground fx, a quarter of the puffs), the debris cap halved. Back under 90 % of
+// both for HBUD.calm s: the set is undone. The black box logs each trip ('BUDGET ...'). Defaults: a phone (LOW) 380 programs / 135 MB; elsewhere off.
+// Perf PERFORMANCE: HARD BUDGET (jax.hb) + its two caps (steps). The chip: 'budget' with the live numbers.
+const HBUD = { on: (() => { try { const v = localStorage.getItem('jax.hb'); return v === null ? MEMSAFE.low : v === '1'; } catch (e) { return false; } })(),
+  progs: (() => { try { return +localStorage.getItem('jax.hbp') || 380; } catch (e) { return 380; } })(), tex: (() => { try { return +localStorage.getItem('jax.hbt') || 135; } catch (e) { return 135; } })(),
+  ms: 1000, calm: 20, deg: false, trips: 0, t0: 0, last: '', mb: 0, p: 0, keep: null };
+function hbudTexMB() { let t = 0; try { for (const v of GMEM.m.values()) t += v.b; } catch (e) {} return t / 1048576; }
+function hbudDegrade(on, why) { if (HBUD.deg === on) return; HBUD.deg = on;
+  if (on) { HBUD.keep = { pfx: PFX.on, blb: BLB.force, soft: BARREL.soft, hard: BARREL.hard }; PFX.on = true; BLB.force = true; BARREL.soft = Math.max(20, Math.round(BARREL.soft / 2)); BARREL.hard = Math.max(30, Math.round(BARREL.hard / 2)); HBUD.trips++;
+    HBUD.last = why; try { bbEv('BUDGET ' + why); } catch (e) {} console.warn('[budget] DEGRADE', why); }
+  else if (HBUD.keep) { PFX.on = HBUD.keep.pfx; BLB.force = HBUD.keep.blb; BARREL.soft = HBUD.keep.soft; BARREL.hard = HBUD.keep.hard; HBUD.keep = null; console.log('[budget] back to full'); } }
+setInterval(() => { if (!HBUD.on || selecting || (typeof PLOAD !== 'undefined' && PLOAD.on)) return; try {
+  const p = HBUD.p = renderer.info.programs.length, mb = HBUD.mb = Math.round(hbudTexMB()), now = performance.now();
+  if (p > HBUD.progs) { if (PKEEP.kept) pkeepRelease('budget'); PKEEP.off = true; }
+  const over = p > HBUD.progs || mb > HBUD.tex; if (over) { HBUD.t0 = now; hbudDegrade(true, (p > HBUD.progs ? 'progs ' + p + '/' + HBUD.progs : '') + (mb > HBUD.tex ? ' tex ' + mb + '/' + HBUD.tex + ' MB' : '')); }
+  else if (HBUD.deg && p < HBUD.progs * .9 && mb < HBUD.tex * .9 && now - HBUD.t0 > HBUD.calm * 1000) { hbudDegrade(false); PKEEP.off = false; } } catch (e) { console.warn('[budget]', e); } }, HBUD.ms);
+setTimeout(() => { if (window.JAX) Object.assign(window.JAX, { HBUD, pkeepRelease }); if (typeof perfRow !== 'function') return;
+  const b = document.createElement('button'), l = () => b.textContent = 'HARD BUDGET: ' + (HBUD.on ? 'ON (' + HBUD.progs + ' programs / ' + HBUD.tex + ' MB; now ' + HBUD.p + ' / ' + HBUD.mb + (HBUD.deg ? ' -- DEGRADED: ' + HBUD.last : '') + ', trips ' + HBUD.trips + ')' : 'OFF'); l(); setInterval(l, 1000);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HBUD.on = !HBUD.on; if (!HBUD.on) { hbudDegrade(false); PKEEP.off = false; } l(); try { localStorage.setItem('jax.hb', HBUD.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b);
+  if (typeof perfStep === 'function') { perfStep('HARD BUDGET: PROGRAMS', () => HBUD.progs, v => { HBUD.progs = v; try { localStorage.setItem('jax.hbp', v); } catch (e) {} }, 10, 250, 600, v => v + '', 'PERFORMANCE');
+    perfStep('HARD BUDGET: TEXTURE MB', () => HBUD.tex, v => { HBUD.tex = v; try { localStorage.setItem('jax.hbt', v); } catch (e) {} }, 5, 80, 300, v => v + ' MB', 'PERFORMANCE'); } }, 0);
+fpsChip = (fc => function (fps, worst, more) { let x = ''; try { if (HBUD.on) x = ' · budget ' + HBUD.p + '/' + HBUD.progs + ' progs ' + HBUD.mb + '/' + HBUD.tex + ' MB' + (HBUD.deg ? ' DEGRADED' : ''); } catch (e) {} return fc.call(this, fps, worst, (more || '') + x); })(fpsChip);
