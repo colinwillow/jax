@@ -73,6 +73,16 @@ const zbWrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 function skArena() { return typeof ARN !== 'undefined' && ARN && ARN.on && ARN.built; }
 const _zgG = new THREE.Vector3();
 function skFloor(x, z, y) { const f = typeof floorBelow === 'function' ? floorBelow(x, z, y) : 0; return isFinite(f) ? f : -1e4; }   /* (no floor under = far below, never -Infinity: that made NaN velocities) */
+/* (2031, Colin: "launching straight off is better than jumping at the lip, which is backwards") RAMP OLLIE: on a jump-kit ramp (or within RAMPJ.win s of leaving its lip)
+   the jump is ADDED to the launch: along the ramp's normal blended with up (RAMPJ.up), never against her travel, so an ollie at the lip always goes higher AND
+   farther than rolling off. Perf PLAYER & MOVES: RAMP OLLIE ADDS. */
+const RAMPJ = { on: (() => { try { return localStorage.getItem('jax.rampj') !== '0'; } catch (e) { return true; } })(), win: .25, up: .5, k: .65, late: 0, n: 0 };   /* k: the ollie's share of a skate jump (a full one on top of a launch gave 10 m) */
+const _rjA = new THREE.Vector3();
+function rampKick(v, n) { _rjA.copy(n).multiplyScalar(1 - RAMPJ.up).addScaledVector(_zbY, RAMPJ.up).normalize(); const hs = Math.hypot(v.x, v.z);
+  if (hs > .5) { const tx = v.x / hs, tz = v.z / hs, back = _rjA.x * tx + _rjA.z * tz; if (back < 0) { _rjA.x -= tx * back; _rjA.z -= tz * back; } }   /* never against her travel */
+  v.addScaledVector(_rjA, BLADES.jump * RAMPJ.k); RAMPJ.n++; }
+setTimeout(() => { if (window.JAX) window.JAX.RAMPJ = RAMPJ; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'RAMP OLLIE ADDS: ' + (RAMPJ.on ? 'ON (a jump on a ramp / ' + RAMPJ.win + ' s after its lip adds to the launch)' : 'OFF'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); RAMPJ.on = !RAMPJ.on; l(); try { localStorage.setItem('jax.rampj', RAMPJ.on ? '1' : '0'); } catch (er) {} }); perfRow('PLAYER & MOVES', b); }, 0);
 function skSDF(x, y, z) { if (skArena()) return arnSDF(x, y, z); const f = Math.max(-1e3, skFloor(x, z, y + .6) - y); return QPV.list.length ? Math.max(f, qpSDF(x, y, z)) : f; }   /* (2020) + the city's VERT walls */
 /* (2020, Colin: "quarter pipes / vert walls at the base of buildings, skate straight up and launch to the roof") VERT WALLS: a quarter pipe against a building's
    street face -- a quarter circle (radius R) from the flat up to vertical, a vertical wall up to the roof, its last metre leaning QPV.lean over the building (her
@@ -89,9 +99,21 @@ function qpNear(x, y, z) { for (const Q of QPV.list) if (x > Q.bx0 && x < Q.bx1 
 function skGrad(x, y, z) { if (skArena()) return arnGrad(x, y, z); if (QPV.list.length && qpNear(x, y, z)) { const e = .04, g = _zgG.set(skSDF(x + e, y, z) - skSDF(x - e, y, z), skSDF(x, y + e, z) - skSDF(x, y - e, z), skSDF(x, y, z + e) - skSDF(x, y, z - e)); return g.lengthSq() > 1e-12 ? g.normalize() : g.set(0, -1, 0); }   /* (2020) by a VERT wall: the SDF's own gradient */
   const e = .3, q = y + .6, h0 = skFloor(x, z, q), hx = skFloor(x + e, z, q), hz = skFloor(x, z + e, q);
   let dx = (hx - h0) / e, dz = (hz - h0) / e; if (!(Math.abs(dx) <= 1.5)) dx = 0; if (!(Math.abs(dz) <= 1.5)) dz = 0; return _zgG.set(dx, -1, dz).normalize(); }
-function skWall(p, prev, v) { if (skArena() || typeof solidAt !== 'function') return; const hit = (x, z) => solidAt(x, p.y + .9, z) || solidAt(x, p.y + 1.5, z);
-  if (!hit(p.x, p.z)) return; const okX = !hit(p.x, prev.z), okZ = !hit(prev.x, p.z);
-  if (okX && !okZ) { p.z = prev.z; v.z = 0; } else if (okZ && !okX) { p.x = prev.x; v.x = 0; } else { p.x = prev.x; p.z = prev.z; v.x *= -.15; v.z *= -.15; } }
+const SKW = { calls: 0, hits: 0, endHit: 0 }, _skwP = new THREE.Vector3(); setTimeout(() => { if (window.JAX) window.JAX.SKW = SKW; }, 0);
+/* what the skates' wall test meets: block cells, static boxes but the kit's invisible on-foot steps (jk: ramps, vert walls -- their own surfaces are in the SDF),
+   the crane, a hive hull. (Not solidAt: the steps stopped her on a ramp / a vert wall the moment the test worked.) */
+function skSolid(x, y, z) { if (cellAt(x, y, z)) return true; for (const b of STATIC) if (!b.jk && x > b.min.x && x < b.max.x && y > b.min.y && y < b.max.y && z > b.min.z && z < b.max.z) return true;
+  _skwP.set(x, y, z); try { if (craneAt(_skwP) || hiveSolid(_skwP)) return true; } catch (e) {} return false; }
+function skWall(p, prev, v) { SKW.calls++; if (skArena() || typeof solidAt !== 'function') return; const hit = (x, z) => skSolid(x, p.y + .9, z) || skSolid(x, p.y + 1.5, z); if (hit(p.x, p.z)) SKW.endHit++;   /* (2042) solidAt takes a POINT: called as (x, y, z) it read x as the point and always said 'clear' -- the skates never met a city wall (his 'warps through buildings') */
+  /* (2042) SWEPT: the step is walked in 25 cm samples (at 16 m/s a frame is ~0.8 m: a thin wall was stepped over -- she 'warped' through it) */
+  const sx = p.x - prev.x, sz = p.z - prev.z, L = Math.hypot(sx, sz), ns = Math.max(1, Math.ceil(L / .25)); let hx = null, hz = null, fx = prev.x, fz = prev.z;
+  for (let q = 1; q <= ns; q++) { const x = prev.x + sx * q / ns, z = prev.z + sz * q / ns; if (hit(x, z)) { hx = x; hz = z; break; } fx = x; fz = z; }
+  if (hx === null) return; SKW.hits++;
+  if (CRASH.on) { const hs = Math.hypot(v.x, v.z), m = crashMass(), ux = hs > 1e-3 ? v.x / hs : 0, uz = hs > 1e-3 ? v.z / hs : 0, P = player;
+    if ((P.mel || P.swingT < SWING.dur || P.slideT > 0) && hs * Math.sqrt(m) > CRASH.vSmash) { const n = crashLine(fx, p.y, fz, ux, uz, Math.max(2.5, L + 1.5), v.x, v.z); if (n && !hit(hx, hz)) { CRASH.smash++; crashFx(hx, p.y, hz, ux, uz, true); const k = Math.max(.75, 1 - n * .008 / m); v.x *= k; v.z *= k; return; } }   /* the WRECKING BALL: through */
+    else if (hs * Math.sqrt(m) > CRASH.v && performance.now() - CRASH.lastT > CRASH.cd) { CRASH.lastT = performance.now(); const depth = Math.min(CRASH.dentMax, .5 + (hs * Math.sqrt(m) - CRASH.v) * CRASH.dent * m); const n = crashLine(fx, p.y, fz, ux, uz, depth, v.x, v.z); if (n) { crashFx(hx, p.y, hz, ux, uz, false); p.x = fx - ux * .1; p.z = fz - uz * .1; v.x *= -.22; v.z *= -.22; return; } } }   /* a CRASH: a hole partway in, she stops + bounces */
+  p.x = hx; p.z = hz; const okX = !hit(p.x, fz), okZ = !hit(fx, p.z);
+  if (okX && !okZ) { p.z = fz; v.z = 0; } else if (okZ && !okX) { p.x = fx; v.x = 0; } else { p.x = fx; p.z = fz; v.x *= -.15; v.z *= -.15; } }
 const _zgP = new THREE.Vector3();
 function bladeN(p, out) { return out.copy(skGrad(p.x, p.y, p.z)).negate(); }   /* the surface normal at her feet (into the bowl) */
 // the stick on the surface: sideways stays sideways, INTO a wall = up it (the flat: the stick as it is)
@@ -116,8 +138,11 @@ function bladeStep(P, dt, wish0) { if (!bladesOn() || P !== player) { if (P.sk) 
   const wish = _zbW.copy(wish0); if (held) { const d = S.steerAz - camYaw, c = Math.cos(d), s = Math.sin(d); wish.set(wish0.x * c + wish0.z * s, 0, -wish0.x * s + wish0.z * c).normalize(); } else wish.set(0, 0, 0);
   if (B.sprintHeld && S.gnd && mag < .1) { wish.copy(S.H).multiplyScalar(S.stance).setY(0); if (wish.lengthSq() > 1e-4) { wish.normalize(); mag = 1; } }   /* (1629) SPRINT with the left stick idle: she sprints along her nose */
   // a JUMP from 10 this frame (it set her vel.y): his popDir, ADDED
+  /* (2031) the LIP WINDOW: a jump pressed up to RAMPJ.win s after rolling off a jump-kit ramp still pops (10's coyote jump never reached the skates in the air) */
+  if (RAMPJ.on && !S.gnd && S.jkAir > 0 && P.jumps > (S.jPrev || 0) && P.jumps === 1) { rampKick(v, S.jkN || _zbY); S.jkAir = 0; RAMPJ.late++; }
+  if (S.jkAir > 0) S.jkAir -= dt; S.jPrev = P.jumps;
   if (S.gnd && P.jumps > 0) { bladeN(p, _zbN); _zbS.copy(v).addScaledVector(_zbN, -v.dot(_zbN)); const k = _zbS.lengthSq() > 1e-4 ? Math.min(1, Math.max(0, _zbS.normalize().y)) : 0;
-    if (SKJN.mode === 'NORMAL') { v.addScaledVector(_zbN, -Math.min(0, v.dot(_zbN))); _zbG.copy(_zbN); } else _zbG.copy(_zbS).multiplyScalar(k).addScaledVector(_zbY, 1 - k).normalize(); v.addScaledVector(_zbG, B.jump);   /* (1741, Colin: "she needs to jump AWAY from whatever surface she's on") NORMAL: the kick along the surface normal at her feet (wall: sideways, ceiling: down), her along-surface speed kept; WORLD UP: the old pop */ S.gnd = false; S.air = 0; S.drift = 0; S.aimArm = mag > .1; p.addScaledVector(_zbN, .05); }
+    if (RAMPJ.on && typeof jkRampH === 'function' && jkRampH(p.x, p.z) !== null) { rampKick(v, _zbN); _zbG.set(0, 0, 0); } /* (2031) on a jump-kit ramp: the ollie ADDS (rampKick) */ else if (SKJN.mode === 'NORMAL') { v.addScaledVector(_zbN, -Math.min(0, v.dot(_zbN))); _zbG.copy(_zbN); } else _zbG.copy(_zbS).multiplyScalar(k).addScaledVector(_zbY, 1 - k).normalize(); v.addScaledVector(_zbG, B.jump);   /* (1741, Colin: "she needs to jump AWAY from whatever surface she's on") NORMAL: the kick along the surface normal at her feet (wall: sideways, ceiling: down), her along-surface speed kept; WORLD UP: the old pop */ S.gnd = false; S.air = 0; S.drift = 0; S.aimArm = mag > .1; p.addScaledVector(_zbN, .05); }
   /* THE DOUBLE JUMP on skates (10 set P.jumps = 2): a lift (djV) + the tucked flip (bladeAir); the foot flip system is kept out (P.aflip) */
   /* (Colin on 1666: "the left-stick flick dodges in the air are gone on skates") a left FLICK in the air (06 -> input.roll) = the DODGE: a push toward the flick + a fast TUCKED
      flip / roll that way (the double jump's flip, dodgeDur); a slow HOLD stays the air rotation */
@@ -251,6 +276,7 @@ function bladeGround(P, S, dt, wish, mag, boosting) { const B = BLADES, p = P.po
   if (_zbG.y < .3 && v.length() < (_zbG.y < -.3 ? ARNCEIL.minV : B.wallMin) && !(B.wallStall === 'STICK' && _zbG.y >= -.3)) return bladeLeave(P, S, _zbG, true);   /* too slow on a wall: she peels off; on the CEILING (upside down) she needs ARNCEIL.minV to stay on (1647) */
 }
 function bladeLeave(P, S, nrm, stall) { S.gnd = false; S.air = 0; S.drift = 0; S.aimArm = true; const v = S.v;
+  if (RAMPJ.on && typeof jkRampH === 'function') { const h = jkRampH(P.pos.x - v.x * .05, P.pos.z - v.z * .05); if (h !== null && h > .3) { S.jkAir = RAMPJ.win; S.jkN = (S.jkN || new THREE.Vector3()).copy(nrm); } }   /* (2031) off a ramp's lip: the late-ollie window opens */
   /* (2020) off the top of a city VERT WALL going up: onto the ROOF -- her flight's horizontal set so it comes down QPV.onto m past the edge (no auto 180: the roof is the landing) */
   if (!skArena() && QPV.list.length && v.y > 2 && !stall) { const Q = qpTopAt(P.pos); if (Q) { v.y = Math.min(v.y, Math.sqrt(2 * BLADES.g * Math.max(.5, Q.Hv + QPV.over - P.pos.y)));   /* the apex at most QPV.over m over the roof: she clears the edge at any speed, never a 14 m drop onto it */
     const t = 2 * v.y / BLADES.g, h = (Q.gap + Math.min(QPV.onto, Q.depth * .33)) / t, a = v.x * Q.nx + v.z * Q.nz; v.x += Q.nx * (-h - a); v.z += Q.nz * (-h - a); S.vertTurn = 0; S.bq = (S.bq || new THREE.Quaternion()).setFromAxisAngle(_zbY, Math.atan2(-Q.nx, -Q.nz)); S.bqG = false; QPV.launches++; return; } }   /* her air body UPRIGHT, facing the roof: she lands on her wheels (a wall-pitched body landed mid-turn = the land roll, off a small roof) */

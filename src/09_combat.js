@@ -150,6 +150,32 @@ function slamDig(P) { if (!SLB.on || GF.local || !P.slam || P.slam.t < SLAM.hang
     const cl = cells.get(key(ci, cj, ck)); if (!cl) continue; const cx = (ci + .5) * CELL, cy = (cj + .5) * CELL, cz = (ck + .5) * CELL;
     spawnDebris(cx, cy, cz, (cx - x) * rand(4, 8), rand(1.5, 5), (cz - z) * rand(4, 8), cl.color, CELL * rand(.35, .65), rand(1.5, 3), 10, cl.fam); lootCell(cl, cx, cy, cz); hit.add(cl.sid); SLB.sids.add(cl.sid); gone.push(ci, cj, ck); removeCell(cl); n++; }
   if (n) { SLB.n += n; markHit(hit); cellsDirty(); if (typeof netTunnel === 'function') netTunnel(gone); shake = Math.max(shake, .25); } return n > 0; }
+/* (2042, Colin on live 2041: "he never meant pass through them") BUILDINGS: she COLLIDES as always (the skates' wall test is now SWEPT: no tunnelling through a thin wall
+   at speed, no popping out on top). Faster than CRASH.v (x sqrt of the hero's mass) a wall hit CRASHES: the blocks there break -- a hole CRASH.dent m a m/s over
+   the threshold, x mass, up to CRASH.dentMax m -- and she stops with a bounce + a camera kick. The WRECKING BALL: during a melee swing or a slide, faster than
+   CRASH.vSmash, she SMASHES THROUGH -- the blocks blown out along her line (the same block break + debris as a blast, capped a hit), a shock ring, and she comes
+   out the far side keeping most of her speed. Only block cells: a static structure is never broken. Perf PLAYER & MOVES: CRASH INTO BUILDINGS. */
+const CRASH = { on: (() => { try { return localStorage.getItem('jax.crash2') !== '0'; } catch (e) { return true; } })(), v: 13, vSmash: 9, vBike: 11, dent: .09, dentMax: 2.2, loss: .05, sids: new Set(), n: 0, hits: 0, smash: 0, fxT: 0, lastT: -1e9, cd: 600 };   /* cd: a crash, then a wall for this long (no digging through by hitting it every frame) */
+function crashMass() { try { return 1 + heftK() * 1.5; } catch (e) { return 1; } }
+/* break the cells in a box (x0..x1, y0..y1, z0..z1); vx / vz her velocity (the debris flies along it): the count */
+function crashBox(x0, y0, z0, x1, y1, z1, vx, vz) { let n = 0; const i0 = Math.floor(x0 / CELL), i1 = Math.floor(x1 / CELL), k0 = Math.floor(z0 / CELL), k1 = Math.floor(z1 / CELL), j0 = Math.max(0, Math.floor(y0 / CELL)), j1 = Math.floor(y1 / CELL);
+  for (let i = i0; i <= i1; i++) for (let k = k0; k <= k1; k++) for (let j = j0; j <= j1; j++) { const cl = cells.get(key(i, j, k)); if (!cl) continue; const cx = (i + .5) * CELL, cy = (j + .5) * CELL, cz = (k + .5) * CELL;
+    if (n < 18) spawnDebris(cx, cy, cz, vx * rand(.35, .75) + rand(-2.5, 2.5), rand(1, 4.5), vz * rand(.35, .75) + rand(-2.5, 2.5), cl.color, CELL * rand(.35, .6), rand(1.5, 3), 10, cl.fam);
+    try { lootCell(cl, cx, cy, cz); } catch (e) {} CRASH.sids.add(cl.sid); removeCell(cl); n++; }
+  if (n) { CRASH.n += n; CRASH.hits++; cellsDirty(); shake = Math.max(shake, Math.min(.6, .2 + n * .02)); try { sfxSet('imp_knock', Math.min(1, .45 + n * .03), .75, .95); } catch (e) {} haptic(30);
+    setTimeout(() => { if (CRASH.sids.size) { const S = new Set(CRASH.sids); CRASH.sids.clear(); try { markHit(S); collapse(S); } catch (e) {} } }, 0); }
+  return n; }
+/* along a direction from (x, z): break a body-sized hole len m deep (stops at a static structure): the blocks broken */
+function crashLine(x, y, z, ux, uz, len, vx, vz) { let n = 0; for (let d = 0; d <= len; d += .4) { const cx = x + ux * d, cz = z + uz * d, r = .5; if (crashStaticAt(cx - r, y + .15, cz - r, cx + r, y + 1.95, cz + r)) break; n += crashBox(cx - r, y + .15, cz - r, cx + r, y + 1.95, cz + r, vx, vz); } return n; }
+function crashFx(x, y, z, ux, uz, big) { const now = performance.now(); if (now - CRASH.fxT < 250) return; CRASH.fxT = now; try { ringFx(new THREE.Vector3(x, y + 1, z), { kind: 'shock', r: big ? 2.6 : 1.6, T: big ? .4 : .3, normal: new THREE.Vector3(-ux, 0, -uz), tint: facH([1.6, .95, .55]), sparks: big ? 12 : 6 }); } catch (e) {}
+  shake = Math.max(shake, big ? .7 : .45); try { sfxSet('imp_knock', big ? 1 : .8, .7, .9); if (big) sfxBoom(.6, 4); } catch (e) {} haptic(big ? 60 : 35); }
+/* (on foot / a melee strike off the skates) the WRECKING BALL ahead of her this step: before she moves into it */
+function crashSmashFoot(P, dt) { if (!CRASH.on || !(P.mel || P.swingT < SWING.dur || P.slideT > 0)) return; const hs = Math.hypot(P.vel.x, P.vel.z), m = crashMass(); if (hs * Math.sqrt(m) < CRASH.vSmash) return; const ux = P.vel.x / hs, uz = P.vel.z / hs, ahead = hs * dt + .6;
+  const hx = P.pos.x + ux * ahead, hz = P.pos.z + uz * ahead; if (!solidAt(new THREE.Vector3(hx, P.pos.y + 1, hz))) return; const n = crashLine(P.pos.x + ux * .3, P.pos.y, P.pos.z + uz * .3, ux, uz, ahead + 1.2, P.vel.x, P.vel.z);
+  if (n) { CRASH.smash++; crashFx(hx, P.pos.y, hz, ux, uz, true); const k = Math.max(.75, 1 - n * .008 / m); P.vel.x *= k; P.vel.z *= k; } }
+function crashStaticAt(x0, y0, z0, x1, y1, z1) { for (const b of STATIC) if (!b.jk && b.max.x > x0 && b.min.x < x1 && b.max.y > y0 && b.min.y < y1 && b.max.z > z0 && b.min.z < z1) return true; return false; }
+setTimeout(() => { if (window.JAX) { window.JAX.CRASH = CRASH; CRASH.dbg = { cells, key, CELL }; } if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'CRASH INTO BUILDINGS: ' + (CRASH.on ? 'ON (over ' + CRASH.v + ' m/s a hit breaks a hole; a melee / slide over ' + CRASH.vSmash + ' smashes through: ' + CRASH.hits + ' hits, ' + CRASH.smash + ' smashes)' : 'OFF (a wall just stops her)'); l(); setInterval(l, 3000);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); CRASH.on = !CRASH.on; l(); try { localStorage.setItem('jax.crash2', CRASH.on ? '1' : '0'); } catch (er) {} }); perfRow('PLAYER & MOVES', b); }, 0);
 function slamCarveEnd() { const t0 = performance.now(); if (SLB.sids.size) { collapse(new Set(SLB.sids)); SLB.sids.clear(); } SLB.colT = 0; SLB.endMs = performance.now() - t0; }
 setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) return; const b = document.createElement('button'); row.appendChild(b);
   const lbl = () => b.textContent = 'SLAM BREAKS BLOCKS ' + (SLB.on ? 'ON (crush down through buildings)' : 'OFF'); lbl();

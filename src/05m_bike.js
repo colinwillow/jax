@@ -423,6 +423,7 @@ function bkWalls(B) { const p = B.pos, fx = Math.sin(B.yaw), fz = Math.cos(B.yaw
     const i0 = Math.floor((cx() - r) / CELL), i1 = Math.floor((cx() + r) / CELL), k0 = Math.floor((cz() - r) / CELL), k1 = Math.floor((cz() + r) / CELL), j0 = Math.max(0, Math.floor(y0 / CELL)), j1 = Math.floor((y1 - 1e-6) / CELL);
     for (let i = i0; i <= i1; i++) for (let k = k0; k <= k1; k++) for (let j = j0; j <= j1; j++) { const c = cells.get(key(i, j, k)); if (!c) continue;
       if (c.fam && c.fam.startsWith('crate') && Math.abs(B.speed) > 3) { bkCrate(c, B); continue; }
+      if (CRASH.on && Math.abs(B.speed) * Math.sqrt(crashMass()) > CRASH.vBike && !crashStaticAt(cx() - r, y0, cz() - r, cx() + r, y1, cz() + r)) { const n = crashLine(cx(), p.y, cz(), fx, fz, Math.min(CRASH.dentMax, .5 + (Math.abs(B.speed) - CRASH.vBike) * CRASH.dent), fx * B.speed, fz * B.speed); if (n) { crashFx(cx(), p.y, cz(), fx, fz, false); B.speed *= -.2; } }   /* (2042) the bike CRASHES (a hole partway, a bounce back); it never drives through */
       add(bkPush(cx(), cz(), r, i * CELL, k * CELL, (i + 1) * CELL, (k + 1) * CELL)); }
     for (const R of B.ramps) { const X = cx(), Z = cz(), u = (X - R.x0) * R.dx + (Z - R.z0) * R.dz, v = (X - R.x0) * R.dz - (Z - R.z0) * R.dx, w = R.wid / 2;
       const uc = Math.max(0, Math.min(R.len, u)), vc = Math.max(-w, Math.min(w, v)); if (R.H * uc / R.len <= y0 || p.y > R.H + .1) continue;   // low there (or over it): the surface, not a wall
@@ -880,7 +881,7 @@ setTimeout(() => { if (window.JAX) window.JAX.bike = { B: BIKE, BK, BKD, ride: (
    merged per chunk (2 draws). Every piece is tagged { jump: 1, kind, lip, dir } in JK.ramps. NOT YET: destruction, quarter pipes, gap jumps, landing ramps.
    Perf PERFORMANCE: JUMP KIT (new chunks). */
 const JK = { on: (() => { try { return localStorage.getItem('jax.jumpkit') !== '0'; } catch (e) { return true; } })(), p: .55, ramps: [], mat: null, glow: null, haz: null, built: 0, rejected: 0, down: 0,
-  kinds: { KICK: { H: 1.2, len: 2 * 1.2 / Math.tan(25 * Math.PI / 180), wid: 3, land: 24, top: 5.5 }, LAUNCH: { H: 2.0, len: 2 * 2.0 / Math.tan(35 * Math.PI / 180), wid: 3.2, land: 42, top: 10 } }, runup: 12, land: 12, chev: true };   /* (2001) land / top: the measured flight (skates + bike to 24 m/s: KICK 22 m / 3.5 m apex, LAUNCH 40+ m / 7.7 m) + her height */
+  kinds: { KICK: { H: 1.2, len: 2 * 1.2 / Math.tan(25 * Math.PI / 180), wid: 3, land: 24, top: 5.5 }, LAUNCH: { H: 2.0, len: 2 * 2.0 / Math.tan(35 * Math.PI / 180), wid: 3.2, land: 42, top: 10 }, BIG: { H: 3.3, len: 2 * 3.3 / Math.tan(42 * Math.PI / 180), wid: 3.8, land: 50, top: 14 } }   /* (2031) BIG: a rarer 3.3 m / 42 deg launch for big air */, runup: 12, land: 12, chev: true, bigP: .15 };   /* (2001) land / top: the measured flight (skates + bike to 24 m/s: KICK 22 m / 3.5 m apex, LAUNCH 40+ m / 7.7 m) + her height */
 function jkRampH(x, z) { let best = null; for (const R of JK.ramps) { if (x < R.bx0 || x > R.bx1 || z < R.bz0 || z > R.bz1) continue; const h = bkRampH(R, x, z); if (h !== null && (best === null || h > best)) best = h; } return best; }
 jkH = jkRampH;   /* (03 groundUnder's hook) */
 function jkMats() { if (JK.mat) return; JK.mat = new THREE.MeshStandardMaterial({ color: 0x35304c, roughness: .5, metalness: .35 }); JK.mat.name = 'jump kit';
@@ -901,12 +902,13 @@ function jkClear(x0, z0, dx, dz, u0, u1, hw, ys = [.3, 1.2, 2.2]) { const P = ne
 function jkChunk(ch) { if (!JK.on || ch.skip) return; const cs = CH.size, x0 = ch.cx * cs - cs / 2, z0 = ch.cz * cs - cs / 2, H = GRID.road / 2 + GRID.side, seed = ch.cx * 73.13 + ch.cz * 19.7;
   const roads = []; if ((cityAt(ch.cx, ch.cz) || cityAt(ch.cx - 1, ch.cz)) && !curvSeg(ch.cx, ch.cz, 'W').bent) roads.push({ ax: x0, az: z0 + H, dx: 0, dz: 1, len: cs - 2 * H }); if (hwKind(ch.cx, ch.cz) === 'grade' && !curvSeg(ch.cx, ch.cz, 'S').bent) roads.push({ ax: x0 + H, az: z0, dx: 1, dz: 0, len: cs - 2 * H });   /* (2013) straight roads only */
   const wedges = [], strips = [], chevs = []; let k = 0;
-  const pk = Math.min(.95, JK.p * distR(ch.cx, ch.cz).jk); /* (2002) the district's density (SKATE YARD x3) */ for (const S of roads) { k++; if (hash01(seed + k * 3.7) > pk) continue; let kind = hash01(seed + k * 5.1) < .6 ? 'KICK' : 'LAUNCH', K = JK.kinds[kind]; const back = hash01(seed + k * 7.3) < .5;
+  const pk = Math.min(.95, JK.p * distR(ch.cx, ch.cz).jk); /* (2002) the district's density (SKATE YARD x3) */ for (const S of roads) { k++; if (hash01(seed + k * 3.7) > pk) continue; const kr = hash01(seed + k * 5.1); let kind = kr < .55 ? 'KICK' : kr < .55 + JK.bigP ? 'BIG' : 'LAUNCH', K = JK.kinds[kind]; const back = hash01(seed + k * 7.3) < .5;
     /* (2014, his: "I hit the flat back side first") the face looks AWAY from the spawn: riding out into the city, every ramp is met on its slope (it was a 50 / 50 coin) */
     const cAlong = S.dx ? S.ax + S.len / 2 : S.az + S.len / 2; void back; const out = cAlong >= 0 ? 1 : -1;
     const dx = S.dx * out, dz = S.dz * out, at = S.len * (.15 + .15 * hash01(seed + k * 9.9)), sx = S.ax + S.dx * (out > 0 ? at : S.len - at), sz = S.az + S.dz * (out > 0 ? at : S.len - at);   /* the low edge's centre */
     /* (2001) the run-up + the ramp at body height, then the whole FLIGHT (its measured length, up to its apex + her height); a LAUNCH that doesn't fit tries a KICKER */
     const fits = Q => jkClear(sx, sz, dx, dz, -JK.runup, Q.len + 1, Q.wid / 2 + .4) && jkClear(sx, sz, dx, dz, Q.len, Q.len + Q.land, Q.wid / 2 + .4, [.3, 1.2, 2.2, Q.top * .5, Q.top]);
+    if (!fits(K) && kind === 'BIG') { kind = 'LAUNCH'; K = JK.kinds.LAUNCH; JK.down++; }   /* a BIG that doesn't fit: a LAUNCH there */
     if (!fits(K)) { if (kind === 'LAUNCH' && fits(JK.kinds.KICK)) { kind = 'KICK'; K = JK.kinds.KICK; JK.down++; } else { JK.rejected++; continue; } }
     const R = { x0: sx, z0: sz, dx, dz, len: K.len, wid: K.wid, H: K.H, prof: 1, jump: 1, kind, dir: [dx, dz], lip: [sx + dx * K.len, K.H, sz + dz * K.len], ch };
     const ex = [sx, sx + dx * K.len], ez = [sz, sz + dz * K.len]; R.bx0 = Math.min(...ex) - (dz ? K.wid / 2 : 0); R.bx1 = Math.max(...ex) + (dz ? K.wid / 2 : 0); R.bz0 = Math.min(...ez) - (dx ? K.wid / 2 : 0); R.bz1 = Math.max(...ez) + (dx ? K.wid / 2 : 0);
