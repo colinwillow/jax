@@ -665,6 +665,7 @@ function melSweep(m) {
       at.copy(c); hit++; }
     if (NET.vs) { const nh = netPupMelee(a, b, m, push); if (nh) { at.copy(nh); hit++; hm = 'robot'; } } /* ONLINE VERSUS (11_net) */
     if (BOT.list.length) { const bh = botMelee(a, b, m, push); if (bh) { at.copy(bh); hit++; hm = 'robot'; } } /* BOT PLAYERS (12_bots) */
+    if (typeof CP !== 'undefined' && CP.on) { const ch = cpMelee(a, b, m, push); if (ch) { at.copy(ch); hit++; hm = 'robot'; } } /* (12i) a CUBE PAINT bot */
     if (typeof hublMelee === 'function') { const hh = hublMelee(a, b, m, push); if (hh) { at.copy(hh); hit++; hm = 'robot'; } } /* (12g) the hub's NPCs: a reaction, never damage */
     if (typeof arnMelee === 'function') { const ah = arnMelee(a, b, m, push); if (ah) { at.copy(ah); hit++; hm = 'metal'; } } /* (05y) the arena ball */
     if (typeof conMelee === 'function') { const ch = conMelee(a, b, m, push); if (ch) { at.copy(ch); hit++; hm = 'metal'; } } /* (05za) the Construct's loose cubes */
