@@ -5,24 +5,47 @@
 // WebAudio graph keyed to video.currentTime (silent where the browser won't start audio before a tap). A tap skips; once per launch (sessionStorage);
 // localStorage jax.splash = OFF skips it; a clip that isn't playing within 1.5 s (or errors) goes straight to the loader -- it never holds the boot.
 // The game loads underneath the whole time. window.majiaPlay() replays it (perf TITLE: SPLASH NOW). RECORD MODE's hold dot (#recbtn) rides on top.
+// (2061) the studio card: fades in from / out to black (in the clip), ~4 s; perf TITLE: SPLASH STYLE SCENE (the clip) / SIMPLE (a 2-D canvas: the mark fades
+// in on black, holds, fades out, ~2.5 s). It plays every launch except right after a run that died DURING it or in its first ~10 s (a boot crash).
 (() => {
   const V = (() => { try { const m = /[?&]v=(\d+)/.exec(document.currentScript && document.currentScript.src || ''); return m ? m[1] : '0'; } catch (e) { return '0'; } })();
   let off = false; try { off = localStorage.getItem('jax.splash') === 'OFF'; /* (2040) default ON again, behind the safety net below (2037 had it OFF while the boot crashes were chased) */ } catch (e) {}
+  let style = 'SCENE'; try { style = localStorage.getItem('jax.splashStyle') === 'SIMPLE' ? 'SIMPLE' : 'SCENE'; } catch (e) {}   /* (2061) SPLASH STYLE: SCENE (the clip) / SIMPLE (the mark fades in on black) */
+  /* (2061) the arms' ratchet steps -- a COPY of src/08i_splash3.js majSteps (keep them equal): each step's servo clack lands on the clip's own arm moves */
+  function majSteps(i) { let sd = i ? 7919 : 104729; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647, t0 = i ? .62 : .55, t1 = i ? 2.22 : 2.16, base = i ? .135 : .2, jit = i ? .15 : .45, T = [], K = [], W = [];
+    let t = t0; while (t < t1) { T.push(t); W.push(i ? 1 : .55 + r() * .9); if (i && r() < .22) { T.push(t + .05); W.push(0); } let g = base * (1 + (r() * 2 - 1) * jit); if (!i && r() < .2) g += .14; t += g; }
+    const S = W.reduce((a, b) => a + b, 0); let a = 0; for (const w of W) { a += w / S; K.push(a); } K[K.length - 1] = 1; return { T, K }; }
+  const MARK_ALL = ["M301.47,546.1c1.96-1.02,5.84-3.38,8.98-7.94,3.22-4.69,4-9.27,4.23-11.48-3.41-38.5-6.82-77.01-10.23-115.51-21.2,45.75-42.39,91.5-63.59,137.25l-63.84-140.88-10.68,124c1.06,2.38,3.17,6.24,7.14,9.73,2.61,2.29,5.2,3.71,7.17,4.58h-47.66c2.58-2.03,5.81-5,8.89-9.11,3.4-4.53,5.42-8.88,6.65-12.13,2.01-22.69,4.02-45.38,6.04-68.07.44-3.49,5.54-44.66,6.01-67.77.06-2.94.08-8.45-2.59-14.64-4.05-9.4-11.41-14.08-14.12-15.63h53.74l53.61,121.04,53.1-121.04h50.76c-2.62,1.62-6.84,4.7-10.38,9.94-2.59,3.84-3.93,7.5-4.64,10.1,3.45,49.12,6.91,98.24,10.36,147.36.27,2.32,1.18,7.41,4.96,12.43,3.4,4.52,7.44,6.78,9.54,7.77h-63.45Z", "M562.01,545.97c-3-1.58-6.58-3.8-10.27-6.9-4.63-3.89-7.93-7.89-10.19-11.1-21.06-56.49-42.13-112.98-63.19-169.47h-53.22c1.75.83,7.61,3.86,10.81,10.8,2.24,4.87,2.09,9.33,1.88,11.44l-53.1,147.62c-1.07,2.53-2.81,5.9-5.65,9.37-3.32,4.05-6.84,6.66-9.37,8.24h44.55c-1.57-.75-4.98-2.65-7.55-6.6-3.29-5.04-3.07-10.14-2.94-11.78,5.48-13.9,10.97-27.8,16.45-41.7h66.82l16.57,45.06c.15,1.3.38,4.8-1.61,8.51-2.3,4.3-6.06,6.04-7.19,6.51h67.2ZM425.22,471.56l27.83-74.14,28.63,74.14h-56.46Z", "M665.35,358.5c-2.72,1.97-7.17,5.72-10.79,11.81-3.5,5.89-4.68,11.4-5.14,14.7v139.51c-9.93,43.06-43.97,72.55-79.83,73.04-31.02.42-52.58-20.99-57.52-26.16,31.68,15.07,66.29,10.73,85.73-9.58,12.96-13.55,15.61-33.58,16.27-41.61v-140.51c-.59-2.53-1.69-5.91-3.86-9.45-4.13-6.74-9.78-10.22-12.71-11.75h67.85Z", "M724.01,525.51c.37,2.73,1.41,7.67,4.84,12.74,2.59,3.83,5.55,6.29,7.6,7.72h-61.39c2.23-1.52,5.61-4.24,8.55-8.59,3.32-4.9,4.54-9.61,5.05-12.38v-141.41c-.6-3.28-1.92-8.28-5.09-13.67-3.32-5.63-7.28-9.31-9.93-11.42h66.43c-2.93,2.19-6.94,5.72-10.53,10.97-2.8,4.1-4.49,8-5.53,11.01v145.03Z", "M921.37,545.97c-2.74-1.72-6.39-4.44-9.93-8.5-3.83-4.4-6.1-8.73-7.43-11.83-19.25-55.71-38.5-111.43-57.75-167.14h-51.28c2.35,1.52,6.74,4.85,9.67,10.71,1.49,2.99,2.18,5.78,2.5,7.9-17.44,50.03-34.88,100.06-52.32,150.09-1.06,2.73-2.84,6.47-5.87,10.36-3.13,4.01-6.45,6.71-8.89,8.41h43.25c-1.51-.81-4.99-2.93-7.42-7.2-2.88-5.06-2.49-9.93-2.29-11.57,4.88-13.73,9.75-27.45,14.63-41.18h64.36l15.54,44.03c.14,1.52.24,4.87-1.51,8.54-2.15,4.51-5.74,6.67-7.03,7.38h61.77ZM792.79,471.56l27.83-74.14,28.63,74.14h-56.46Z"];   /* = src/08i_splash3.js SPLMARK */
+  const simple = (root, finish) => { /* black; the mark fades in (.6 s), holds, fades out (.6 s): ~2.5 s. Neon fill + an rgb fringe + scanlines, on a 2-D canvas (no video decode) */
+    const cv = document.createElement('canvas'), dpr = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%'; root.appendChild(cv);
+    const q = cv.getContext('2d'), paths = MARK_ALL.map(d => new Path2D(d)), vb = { x: 126, y: 356, w: 798, h: 242 }, k = Math.min(W * .72 / vb.w, H * .2 / vb.h) * dpr, T0 = performance.now(), END = 2.5;
+    const draw = () => { const t = (performance.now() - T0) / 1000; if (t > END) { finish(false); return; } const a = Math.min(1, t / .6) * Math.min(1, Math.max(0, (END - t) / .6)), e = a * a * (3 - 2 * a);
+      q.setTransform(1, 0, 0, 1, 0, 0); q.globalCompositeOperation = 'source-over'; q.fillStyle = '#000'; q.fillRect(0, 0, cv.width, cv.height);
+      q.setTransform(k, 0, 0, k, cv.width / 2 - (vb.x + vb.w / 2) * k, cv.height / 2 - (vb.y + vb.h / 2) * k); q.globalCompositeOperation = 'lighter';
+      for (const [dx, col] of [[-2.2, 'rgba(255,60,200,' + (.55 * e) + ')'], [2.2, 'rgba(60,230,255,' + (.55 * e) + ')']]) { q.save(); q.translate(dx, 0); q.fillStyle = col; for (const p of paths) q.fill(p, 'evenodd'); q.restore(); }
+      q.shadowColor = 'rgba(255,90,216,' + (.9 * e) + ')'; q.shadowBlur = 22 * dpr; q.fillStyle = 'rgba(255,236,252,' + e + ')'; for (const p of paths) q.fill(p, 'evenodd'); q.shadowBlur = 0;
+      { const r = Math.min(1, Math.max(0, (t - .35) / .45)); q.strokeStyle = 'rgba(255,70,210,' + (.85 * e) + ')'; q.lineWidth = 2.2; q.shadowColor = 'rgba(255,70,210,' + (.7 * e) + ')'; q.shadowBlur = 8 * dpr; const cx = vb.x + vb.w / 2, y0 = vb.y + vb.h + 26, y1 = vb.y - 22, w = vb.w * .58 * r;   /* the loader's HUD rails (as in the clip) */
+        q.beginPath(); for (const sg of [-1, 1]) { q.moveTo(cx + sg * 14, y0); q.lineTo(cx + sg * w * .82, y0); q.lineTo(cx + sg * w * .9, y0 - 12); q.lineTo(cx + sg * w, y0 - 12); q.moveTo(cx + sg * w * .2, y1); q.lineTo(cx + sg * w * .7, y1); q.lineTo(cx + sg * w * .78, y1 + 10); } q.stroke();
+        q.beginPath(); q.moveTo(cx - 9, y0); q.lineTo(cx, y0 - 9); q.lineTo(cx + 9, y0); q.lineTo(cx, y0 + 9); q.closePath(); q.stroke(); q.shadowBlur = 0; }
+      q.setTransform(1, 0, 0, 1, 0, 0); q.globalCompositeOperation = 'source-over'; q.fillStyle = 'rgba(0,0,0,.28)'; for (let y = 0; y < cv.height; y += 3 * dpr) q.fillRect(0, y, cv.width, dpr);   /* scanlines */
+      requestAnimationFrame(draw); }; requestAnimationFrame(draw); };
   const play = () => {
     if (document.getElementById('majia')) return;
     const port = innerWidth < innerHeight, base = './images/splash/majia_' + (port ? 'p' : 'l');
     const root = document.createElement('div'); root.id = 'majia'; root.style.cssText = 'position:fixed;inset:0;z-index:2147483600;background:#000;transition:opacity .4s ease;touch-action:none';
-    const vd = document.createElement('video'); vd.muted = true; vd.defaultMuted = true; vd.playsInline = true; vd.setAttribute('playsinline', ''); vd.setAttribute('webkit-playsinline', ''); vd.setAttribute('muted', ''); vd.autoplay = true; vd.preload = 'auto';
+    const SIMPLE = style === 'SIMPLE'; const vd = document.createElement('video'); vd.muted = true; vd.defaultMuted = true; vd.playsInline = true; vd.setAttribute('playsinline', ''); vd.setAttribute('webkit-playsinline', ''); vd.setAttribute('muted', ''); vd.autoplay = true; vd.preload = 'auto';
     vd.poster = base + '.webp?v=' + V; vd.src = base + '.mp4?v=' + V; vd.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000';
-    root.appendChild(vd); document.body.appendChild(root);
+    if (!SIMPLE) root.appendChild(vd); document.body.appendChild(root);
     const rb = document.getElementById('recbtn'), rbHome = rb && rb.parentNode; if (rb) root.appendChild(rb);
     let done = false, started = false;
     try { localStorage.setItem('jax.splashLive', String(Date.now())); } catch (e) {}   /* cleared on finish: if the page dies under the clip, the next launch skips it */
     const finish = (fast) => { if (done) return; done = true; window._majiaDone = true; try { localStorage.removeItem('jax.splashLive'); } catch (e) {} openGate(); root.style.transition = 'opacity ' + (fast ? .2 : .4) + 's ease'; root.style.opacity = '0'; if (rb && rbHome) rbHome.appendChild(rb); try { snd.stop(); } catch (e) {} setTimeout(() => { try { vd.pause(); vd.removeAttribute('src'); vd.load(); } catch (e) {} root.remove(); }, 450); };
     window._majiaFinish = () => finish(true);
-    vd.addEventListener('playing', () => { started = true; }); vd.addEventListener('ended', () => finish(false)); vd.addEventListener('error', () => finish(true));
-    setTimeout(() => { if (!started) finish(true); }, 1500);   /* never hold the boot */
-    try { const p = vd.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+    const T0 = performance.now(), clock = () => SIMPLE ? (performance.now() - T0) / 1000 : (vd.currentTime || 0);
+    if (SIMPLE) { started = true; simple(root, finish); } else {
+      vd.addEventListener('playing', () => { started = true; }); vd.addEventListener('ended', () => finish(false)); vd.addEventListener('error', () => finish(true));
+      setTimeout(() => { if (!started) finish(true); }, 1500);   /* never hold the boot */
+      try { const p = vd.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
     root.addEventListener('pointerdown', e => { if (e.target.closest && e.target.closest('#recbtn')) return; e.preventDefault(); try { snd.ac && snd.ac.state !== 'running' && snd.ac.resume(); } catch (er) {} finish(true); });   /* a tap skips */
     // ---- the sound, keyed to the clip's own clock (the scene's timeline: light .08-.55 | arms .15-.7 | draw .7-2.5 | fill 2.55 | retract 3.0 | glitch 3.45 | out 3.85)
     const snd = (() => { let ac = null, out = null; try { const C = window.AudioContext || window.webkitAudioContext; ac = new C(); out = ac.createGain(); out.gain.value = .9; out.connect(ac.destination); if (ac.state !== 'running') ac.resume().catch(() => {}); } catch (e) { return { stop() {}, tick() {} }; }
@@ -36,15 +59,18 @@
         hiss = loop(g => { const s = ac.createBufferSource(), f = ac.createBiquadFilter(); s.buffer = N; s.loop = true; f.type = 'bandpass'; f.frequency.value = 4600; f.Q.value = 1.1; s.connect(f); f.connect(g); s.start(); return [s]; }); };
       const at = (k, t, c, f) => { if (c >= t && !fired.has(k)) { fired.add(k); f(); } };
       return { ac, stop() { try { for (const L of [hum, servo, hiss]) if (L) L.g.gain.setTargetAtTime(0, ac.currentTime, .05); setTimeout(() => { try { ac.close(); } catch (e) {} }, 400); } catch (e) {} },
-        tick(c) { if (!live()) return; if (!hum) start(); const ct = ac.currentTime, ss = (a, b, x) => Math.min(1, Math.max(0, (x - a) / (b - a)));
-          at('flick1', .08, c, () => { burst(2600, 3, .05, .25); tone('square', 120, 118, .06, .05, 900); }); at('flick2', .2, c, () => burst(2600, 3, .05, .2)); at('flick3', .31, c, () => { burst(1800, 2, .09, .3); tone('sine', 60, 58, .4, .12, 300); });   /* the fluorescent stutter on */
-          hum.g.gain.setTargetAtTime(c > .08 && c < 3.85 ? .045 : 0, ct, .08);
-          const arm = (c > .15 && c < .75) || (c > 3.0 && c < 3.6) ? 1 : c > .7 && c < 2.5 ? .45 : 0; servo.g.gain.setTargetAtTime(.05 * arm, ct, .06); servo.n[0].frequency.setTargetAtTime(150 + 260 * arm + 60 * Math.sin(c * 9), ct, .05);
-          const las = c > .7 && c < 2.5; hiss.g.gain.setTargetAtTime(las ? .06 + .04 * Math.random() : 0, ct, .015); if (las && Math.random() < .2) burst(5200 + Math.random() * 3000, 6, .03, .12);   /* the beams + their crackle */
-          at('hit', 2.55, c, () => { tone('sine', 110, 36, 1.1, .55, 380); tone('square', 55, 44, .5, .1, 260); burst(3000, .7, .3, .25); for (const [f, d] of [[392, 0], [493.9, 5], [587.3, -5], [784, 0]]) tone('sawtooth', f, f * .998, 1.5, .045, 2400); });   /* the hologram locks: drop + chord + crack */
-          at('glitch', 3.45, c, () => { for (let i = 0; i < 6; i++) burst(800 + Math.random() * 5000, 8, .04, .18, i * .055); tone('square', 900, 120, .35, .05, 3000); });   /* the glitch-out */
-          at('down', 3.82, c, () => tone('sine', 220, 30, .5, .2, 600)); } }; })();
-    const loopT = () => { if (done) return; try { snd.tick(vd.currentTime || 0); } catch (e) {} requestAnimationFrame(loopT); }; requestAnimationFrame(loopT);
+        tick(c) { if (!live()) return; if (!hum) start(); const ct = ac.currentTime;
+          const hit = () => { tone('sine', 98, 33, 1.4, .6, 360); tone('square', 49, 40, .45, .09, 240); burst(2600, .8, .25, .2); for (const f of [392, 587.3, 784, 1174.7]) tone('sawtooth', f, f * .998, 1.7, .04, 2200); };   /* THE beat: a low drop + an open chord */
+          if (SIMPLE) { hum.g.gain.setTargetAtTime(c < 2.1 ? .03 : 0, ct, .15); at('hit', .45, c, hit); return; }
+          /* (2061) the scene: hum under the fade-in; a CLACK per arm step (the left heavier + duller, the right lighter + higher, both on their own clocks); the laser
+             hiss only in the sweeps; ONE hit as the mark locks (2.3); the room tone fades with the picture (3.4-4.0) */
+          hum.g.gain.setTargetAtTime(c < 3.4 ? .04 : 0, ct, c < 3.4 ? .1 : .2);
+          for (let i = 0; i < 2; i++) { const S = STEPS[i]; for (let j = 0; j < S.T.length; j++) at('s' + i + '_' + j, S.T[j], c, () => { if (i) { burst(3400, 9, .025, .16); tone('square', 640, 520, .035, .03, 2600); } else { burst(1500, 6, .045, .24); tone('square', 210, 150, .06, .05, 1200); burst(4200, 12, .02, .05, .03); } }); }
+          let sw = false; for (let i = 0; i < 2; i++) { const S = STEPS[i], d = i ? .05 : .075; for (const t of S.T) if (c >= t && c < t + d) sw = true; }
+          hiss.g.gain.setTargetAtTime(sw ? .07 : .008 * (c > .55 && c < 2.25 ? 1 : 0), ct, .008); servo.g.gain.setTargetAtTime(0, ct, .05);
+          at('hit', 2.3, c, hit); } }; })();
+    const STEPS = [majSteps(0), majSteps(1)];
+    const loopT = () => { if (done) return; try { snd.tick(clock()); } catch (e) {} requestAnimationFrame(loopT); }; requestAnimationFrame(loopT);
   };
   window.majiaPlay = () => play();
   /* (2036) SAFETY NET (b2035 died 2.6 s after launch on Colin's phone, the splash decoding while the boot started): skip the splash when
@@ -53,14 +79,17 @@
      and the game's GPU work waits for it (window.JAXSPLASHGATE: index.html awaits it before running the game code; resolved on finish, at most 6 s). */
   let gateRes = null; const gate = new Promise(r => { gateRes = r; }); const openGate = () => { if (gateRes) { gateRes(); gateRes = null; } };
   let first = false; try { first = !sessionStorage.getItem('jax.splashed'); sessionStorage.setItem('jax.splashed', '1'); } catch (e) {}
+  /* (2061, Colin: "it never played" -- iOS counts a swipe-close / a background kill as unclean, so the 2040 'ANY unclean run' rule skipped nearly every launch)
+     skip ONLY when the last run died DURING the splash (jax.splashLive) or in its first ~10 s IN THE FOREGROUND (a boot crash: jax.bbok 0 + the heartbeat) */
   let died = false, why = ''; try { if (localStorage.getItem('jax.splashLive')) { died = true; why = 'died during the last splash'; localStorage.removeItem('jax.splashLive'); }
-    const hb = JSON.parse(localStorage.getItem('jax.bbhb') || 'null'); if (!died && localStorage.getItem('jax.bbok') === '0') { died = true; why = 'the last run did not close cleanly' + (hb ? ' (' + hb.up + ' s in)' : ''); } } catch (e) {}   /* (2040) ANY unclean last run: his b2036 title deaths each came right after a play crash (iOS memory still under pressure) -- no extra decode on that launch */
+    const hb = JSON.parse(localStorage.getItem('jax.bbhb') || 'null'); if (!died && localStorage.getItem('jax.bbok') === '0' && hb && hb.up < 10 && hb.vis !== 'hidden') { died = true; why = 'the last run died at boot (' + hb.up + ' s in)'; } } catch (e) {}
   const want = !off && first && !died && !/[?&](go=1|nosplash=1|splashscene=1)\b/.test(location.search);
-  window.JAXSPLASH = { want, why };
-  if (!want) { window._majiaDone = true; openGate(); return; }
+  window.JAXSPLASH = { want, why: want ? '' : (why || (off ? 'switched OFF' : !first ? 'already played this session' : 'url')), style };
+  const note = () => { try { const S = window.JAXSPLASH, L = JSON.parse(localStorage.getItem('jax.splashLog') || '[]'); L.push({ at: Date.now(), d: S.played ? 'play' : 'skip', why: S.why || '', st: S.style }); localStorage.setItem('jax.splashLog', JSON.stringify(L.slice(-6))); } catch (e) {} };   /* the decision, for the black box (12f logs it as an event) */
+  if (!want) { note(); window._majiaDone = true; openGate(); return; }
   window.JAXSPLASHGATE = gate; setTimeout(openGate, 6000);
   /* the frame-rate probe: ~10 frames; a median frame over 24 ms (a 30 Hz cap) = no splash */
   const ft = []; let lt = 0; const probe = now => { if (lt) ft.push(now - lt); lt = now; if (ft.length < 9) { requestAnimationFrame(probe); return; } const m = ft.slice().sort((a, b) => a - b)[4];
-    window.JAXSPLASH.ms = +m.toFixed(1); if (m > 24) { window.JAXSPLASH.why = 'throttled frames (' + m.toFixed(0) + ' ms)'; window._majiaDone = true; openGate(); return; } play(); };
+    window.JAXSPLASH.ms = +m.toFixed(1); if (m > 24) { window.JAXSPLASH.why = 'throttled frames (' + m.toFixed(0) + ' ms)'; note(); window._majiaDone = true; openGate(); return; } window.JAXSPLASH.played = true; note(); play(); };
   requestAnimationFrame(probe);
 })();

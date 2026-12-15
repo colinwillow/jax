@@ -2,6 +2,7 @@
 //   node tools/splash_render.mjs 1080x1920 images/splash/majia_p   ->  images/splash/majia_p.mp4 + majia_p.webp (poster)
 //   node tools/splash_render.mjs 1920x1080 images/splash/majia_l
 // Headless Chromium (swiftshader unless a GPU is there); the page is served from the repo by route interception. Needs ffmpeg (libx264) + playwright.
+// (2061) the encode adds the studio card's framing: a vignette + 0.6 s fades from / to pure black.
 // Each frame: SPL3.render(t) poses the scene at exactly t (the arms' servos stepped at 1/60 from the last frame) through the game's own look and hands
 // the canvas back as JPEG; ffmpeg encodes them (crf 29: under ~2 MB, yuv420p, faststart). Re-render after notes: change the scene, run this, commit the clips.
 import { createRequire } from 'module'; import fs from 'fs'; import path from 'path'; import { execFileSync } from 'child_process';
@@ -25,6 +26,6 @@ fs.mkdirSync(path.dirname(path.resolve(root, outBase)), { recursive: true });
 /* (2036, b2035 died on Colin's phone with the 1080p clip decoding during the boot) the SHIPPED clip is 2/3 scale (720x1280 / 1280x720), Main profile 3.1,
    peak-capped at 2.5 Mbps: about half the decode work. The frames are still rendered at full size (cleaner edges after the downscale). OUT_SCALE=1 for full size. */
 const OS = +(process.env.OUT_SCALE || 2 / 3), OW = Math.round(W * OS / 2) * 2, OH = Math.round(H * OS / 2) * 2;
-execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', path.join(tmp, 'f%04d.jpg'), '-vf', `scale=${OW}:${OH}:flags=lanczos`, '-c:v', 'libx264', '-preset', 'slow', '-crf', process.env.CRF || '27', '-maxrate', '2500k', '-bufsize', '2500k', '-pix_fmt', 'yuv420p', '-profile:v', 'main', '-level', '3.1', '-movflags', '+faststart', path.resolve(root, outBase + '.mp4')]);
-execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', path.join(tmp, `f${String(Math.round(N * .64)).padStart(4, '0')}.jpg`), '-vf', `scale=${OW}:${OH}`, '-q:v', '75', path.resolve(root, outBase + '.webp')]);   /* the poster: the hologram complete */
+execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', path.join(tmp, 'f%04d.jpg'), '-vf', `scale=${OW}:${OH}:flags=lanczos,vignette=angle=PI/2.7,fade=t=in:st=0:d=0.6,fade=t=out:st=${(END - .6).toFixed(2)}:d=0.6`, '-c:v', 'libx264', '-preset', 'slow', '-crf', process.env.CRF || '27', '-maxrate', '2500k', '-bufsize', '2500k', '-pix_fmt', 'yuv420p', '-profile:v', 'main', '-level', '3.1', '-movflags', '+faststart', path.resolve(root, outBase + '.mp4')]);
+execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', `color=c=black:s=${OW}x${OH}`, '-frames:v', '1', '-q:v', '75', path.resolve(root, outBase + '.webp')]);   /* (2061) the poster is BLACK: the clip fades in from black (a logo poster flashed it before the fade) */
 console.log('wrote', outBase + '.mp4', (fs.statSync(path.resolve(root, outBase + '.mp4')).size / 1024).toFixed(0), 'KB;', 'frames kept in', tmp);
