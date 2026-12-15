@@ -667,7 +667,7 @@ function coreBar() { const on = HUDL.core && !(typeof selecting !== 'undefined' 
    it; the full 'fps . worst . res . draws' line hides while the pill is collapsed, else sits clear of the bars (portrait: under the map row) */
 function coreReadouts() { if (!HUDL.core || typeof FPSC === 'undefined') return; const map = document.getElementById('thudmap') || document.getElementById('minimap'), hs = document.getElementById('hudstack');
   const mr = map && map.getBoundingClientRect(), base = Math.max(mr && mr.height ? mr.bottom : 0, hs && hs.getBoundingClientRect().height ? hs.getBoundingClientRect().bottom : 0) + 6;
-  const E = FPSC.el; if (E) { E.classList.toggle('coremini', !!FPSC.mini); if (FPSC.mini) { E.style.setProperty('--fpsT', Math.round(mr && mr.height ? mr.bottom + 4 : base) + 'px'); E.style.setProperty('--fpsR', Math.round(SAFE.r + 8) + 'px'); if (/^\d+$/.test(E.textContent)) E.textContent += ' fps'; } }
+  const E = FPSC.el; if (E) { E.classList.toggle('coremini', !!FPSC.mini); if (FPSC.mini) { const HF = typeof HLAY !== 'undefined' && HLAY.on && HLAY.fps; E.style.setProperty('--fpsT', (HF ? HF[1] : Math.round(mr && mr.height ? mr.bottom + 4 : base)) + 'px'); E.style.setProperty('--fpsR', (HF ? HF[0] : Math.round(SAFE.r + 8)) + 'px');   /* (HLAY: the solver's spot) */ if (/^\d+$/.test(E.textContent)) E.textContent += ' fps'; } }
   if (typeof TRES !== 'undefined' && TRES.el) TRES.el.classList.toggle('trshide', !(typeof selecting !== 'undefined' && selecting)); /* in play the FPS chip / pill already carries it: the duplicate line (it sat ghosted behind the bars) shows on the title only */ }
 // ---- LEFT COLUMN: ONE (his, on 1403: 'the JET sits one column over and sticks out -- nothing should really be sticking out'): every left button in ONE
 // aligned column at the safe edge, in thumb reach, nothing overlapping, both orientations. Bottom-up from the floor: the goggles, BIKE, JET (+ the other
@@ -1865,7 +1865,7 @@ setTimeout(() => { flbUI(); flbPlace(); setInterval(() => { try { flbPlace(); fl
 // ONE MAP: territory's tile board is drawn INTO the square minimap as its ground layer (a secMapFill wrap: world-space tiles, team colours) and its own panel
 // is hidden; cube paint's 3-D trackball cube (or its FLAT net) takes the minimap's SLOT (the map hidden under its frame), not a second place. ONE FPS: with
 // the filter button showing, its chip is the fps readout and the debug fps mini-pill hides. Perf LOOK: HUD LAYOUT RULE ON / OFF (OFF = the old placements).
-var HLAY = { on: (() => { try { return localStorage.getItem('jax.hlay') !== '0'; } catch (e) { return true; } })(), ms: 300, step: 4, wy: 3, pad: 4, regs: [], placed: [], n: 0 };
+var HLAY = { on: (() => { try { return localStorage.getItem('jax.hlay') !== '0'; } catch (e) { return true; } })(), ms: 300, step: 2, wy: 3, pad: 2, regs: [], placed: [], n: 0 };
 const hlayVis = e => !!e && e.isConnected && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden' && e.getBoundingClientRect().width > 2;
 function hlayReg(R) { HLAY.regs = HLAY.regs.filter(r => r.id !== R.id); HLAY.regs.push(R); HLAY.regs.sort((a, b) => a.prio - b.prio); }
 function hlayObst() { const out = [], add = (e, tag) => { if (!hlayVis(e)) return; const q = e.getBoundingClientRect(); out.push([q.left, q.top, q.right, q.bottom, tag]); };
@@ -1880,8 +1880,10 @@ function hlayObst() { const out = [], add = (e, tag) => { if (!hlayVis(e)) retur
   if (typeof HUDL !== 'undefined' && HUDL.rect && document.body.classList.contains('corebar')) { const h = HUDL.rect; out.push([h.x, h.y, h.x + h.w, h.y + h.h, 'corebar']); }
   return out; }
 function hlaySolve(w, h, anchor, region, obst) { const P = HLAY.pad, hit = (x, y) => { let a = 0; for (const q of obst) { const ix = Math.min(x + w, q[2] + P) - Math.max(x, q[0] - P), iy = Math.min(y + h, q[3] + P) - Math.max(y, q[1] - P); if (ix > 0 && iy > 0) a += ix * iy; } return a; };
-  let best = null, bd = 1e18, low = null, la = 1e18; const [x0, y0, x1, y1] = region;
-  for (let y = y0; y <= y1 - h; y += HLAY.step) for (let x = x0; x <= x1 - w; x += HLAY.step) { const d = (x - anchor[0]) ** 2 + HLAY.wy * (y - anchor[1]) ** 2, a = hit(x, y);
+  let best = null, bd = 1e18, low = null, la = 1e18; const st = HLAY.step, al = (v0, a) => v0 + (((Math.round(a) - v0) % st) + st) % st, [rx0, ry0, x1, y1] = region, x0 = al(rx0, anchor[0]), y0 = al(ry0, anchor[1]);   /* the grid runs THROUGH the anchor: a panel that fits there lands exactly there */
+  const XS = [], YS = []; for (let x = x0; x <= x1 - w; x += st) XS.push(x); for (let y = y0; y <= y1 - h; y += st) YS.push(y);
+  for (const q of obst) { for (const x of [q[2] + P, q[0] - P - w]) if (x >= rx0 && x <= x1 - w) XS.push(Math.round(x)); for (const y of [q[3] + P, q[1] - P - h]) if (y >= ry0 && y <= y1 - h) YS.push(Math.round(y)); }   /* + flush against every edge: exact fits */
+  for (const y of YS) for (const x of XS) { const d = (x - anchor[0]) ** 2 + HLAY.wy * (y - anchor[1]) ** 2, a = hit(x, y);
     if (a === 0 && d < bd) { bd = d; best = [x, y]; } else if (a > 0 && (a < la || (a === la && d < (low ? (low[0] - anchor[0]) ** 2 + HLAY.wy * (low[1] - anchor[1]) ** 2 : 1e18)))) { la = a; low = [x, y]; } }
   return best ? { xy: best, ok: true } : { xy: low || [Math.max(x0, Math.min(x1 - w, anchor[0])), Math.max(y0, Math.min(y1 - h, anchor[1]))], ok: false }; }
 function hlayRun() { if (!HLAY.on) return; document.body.classList.toggle('hlfold', hlayVis(document.getElementById('terpill')) && !!hlayModeName());   /* (decided first: the label folds into the score bar only while it shows) */
@@ -1892,20 +1894,33 @@ function hlayRun() { if (!HLAY.on) return; document.body.classList.toggle('hlfol
 { const st = document.createElement('style'); st.textContent = 'body.hlay #terpill { padding: 2px 8px !important; gap: 4px !important; font-size: 10px !important; border-radius: 10px !important; }'
     + ' body.hlay #terpill b { font-size: 11px !important; min-width: 32px !important; } body.hlay #terpill i { padding: 1px 4px !important; } body.hlay #terpill i s { width: 7px !important; height: 7px !important; }'
     + ' body.hlay #terpill::before { content: attr(data-mode); font: 800 7px/1 system-ui, sans-serif; letter-spacing: .14em; opacity: .7; margin-right: 2px; } body.hlfold #sblabel { display: none !important; }'
-    + ' body.hlay .terstrip { height: 4px !important; border-radius: 2px !important; border: 0 !important; } body.cpslot #minimap { visibility: hidden !important; }';
+    + ' body.hlay .terstrip { height: 3px !important; border-radius: 2px !important; border: 0 !important; } body.cpslot #minimap { visibility: hidden !important; }';
   document.head.appendChild(st); }
 function hlayStrip() { const s = []; if (typeof TER !== 'undefined' && TER.hud && TER.hud.bar) s.push(TER.hud.bar); if (typeof CP !== 'undefined' && CP.hud && CP.hud.bar) s.push(CP.hud.bar); const v = s.find(hlayVis); for (const e of s) e.classList.add('terstrip'); return v || null; }
 function hlayModeName() { const sl = document.getElementById('sblabel'); if (!sl) return ''; let t = ''; for (const n of sl.childNodes) if (n.nodeType === 3 || (n.tagName && n.tagName !== 'I')) t += ' ' + n.textContent; return t.trim().replace(/\s+/g, ' ').split(' ').slice(0, 2).join(' ').toUpperCase(); }
-hlayReg({ id: 'score', prio: 1, vis: () => hlayVis(document.getElementById('terpill')),
-  size: () => { const p = document.getElementById('terpill'), q = p.getBoundingClientRect(), s = hlayStrip(); return [Math.ceil(q.width), Math.ceil(q.height) + (s ? 6 : 0)]; },
+hlayReg({ id: 'score', prio: 2, vis: () => hlayVis(document.getElementById('terpill')),
+  size: () => { const p = document.getElementById('terpill'), q = p.getBoundingClientRect(), s = hlayStrip(); return [Math.ceil(q.width), Math.ceil(q.height) + (s ? 3 : 0)]; },
   anchor: (c, w) => [Math.round(c.W / 2 - w / 2), c.S.t + 3], region: (c, w) => [c.S.l + 4, c.S.t + 2, c.W - c.S.r - 4, Math.round(c.H * .45)],
   apply: (x, y, w, h) => { const p = document.getElementById('terpill'), s = hlayStrip(), m = hlayModeName(); if (p.dataset.mode !== m) p.dataset.mode = m;
-    Object.assign(p.style, { left: x + 'px', top: y + 'px', transform: 'none', right: 'auto' }); if (s) Object.assign(s.style, { left: x + 'px', top: (y + h - 4) + 'px', width: w + 'px', transform: 'none' }); } });
-/* ---- the FILTER button + its fps chip: one group, the chip beside the button */
-hlayReg({ id: 'filter', prio: 2, vis: () => typeof FLB !== 'undefined' && FLB.on && hlayVis(FLB.btn), size: () => [40 + 4 + 54, 40],
-  anchor: c => { const hs = document.getElementById('hudstack'), q = hlayVis(hs) ? hs.getBoundingClientRect() : null; return q ? [Math.round(q.right + 8), Math.round(q.top + 4)] : [c.S.l + 14, c.S.t + 60]; },
-  region: c => [c.S.l + 4, c.S.t + 2, Math.round(c.W * .78), Math.round(c.H * .6)],
-  apply: (x, y) => { const b = FLB.btn, f = FLB.fpsEl; b.style.left = x + 'px'; b.style.top = y + 'px'; f.style.left = (x + 44 + 27) + 'px'; f.style.top = (y + 5) + 'px'; } });
+    Object.assign(p.style, { left: x + 'px', top: y + 'px', transform: 'none', right: 'auto' }); if (s) Object.assign(s.style, { left: x + 'px', top: (y + h - 3) + 'px', width: w + 'px', transform: 'none' }); } });
+/* ---- THE FPS PILL (his, on 2067: "bring it back where it used to be"): the debug fps mini-pill (08 FPSC, tap = the debug panel) registered FIRST, anchored at
+   its old spot (right-aligned under the map frame); the solver keeps it off the gun / grenade and the score bar keeps off it */
+hlayReg({ id: 'fps', prio: 0, vis: () => typeof FPSC !== 'undefined' && FPSC.mini && FPSC.el && hlayVis(FPSC.el) && !(typeof HUDC !== 'undefined' && HUDC.on),
+  size: () => { const q = FPSC.el.getBoundingClientRect(); return [Math.ceil(q.width), Math.ceil(q.height)]; },
+  anchor: (c, w) => { const m = document.getElementById('thudmap') || document.getElementById('minimap'), q = hlayVis(m) ? m.getBoundingClientRect() : null; return q ? [Math.round(q.right - w), Math.round(q.bottom + 4)] : [c.W - c.S.r - 8 - w, c.S.t + 100]; },
+  region: c => [Math.round(c.W * .45), c.S.t + 2, c.W - c.S.r - 2, Math.round(c.H * .6)],
+  apply: (x, y, w) => { HLAY.fps = [Math.round(innerWidth - x - w), y]; FPSC.el.style.setProperty('--fpsT', y + 'px'); FPSC.el.style.setProperty('--fpsR', HLAY.fps[0] + 'px'); } });
+/* ---- the FILTER button: (his, on 2067: "it sits in the middle of the top ... intrusive") one more button in the LEFT group with the CAMERA + MUSIC buttons,
+   their size + look, in line with them (right of MUSIC, or of the camera when music is hidden); no fps of its own (the old fps pill on the right is the readout) */
+function hlayLeftRef() { for (const id of ['bbxbtn', 'cam']) { const e = document.getElementById(id); if (hlayVis(e)) return e; } return null; }
+function hlayFltSize() { const r = hlayLeftRef(); if (!r) return [40, 40]; const q = r.getBoundingClientRect(); const s = Math.round(Math.max(36, Math.min(52, Math.max(q.width, q.height)))); return [r.id === 'bbxbtn' ? Math.round(q.width) : s, Math.round(q.height)]; }
+hlayReg({ id: 'filter', prio: 1, vis: () => typeof FLB !== 'undefined' && FLB.on && hlayVis(FLB.btn), size: () => hlayFltSize(),
+  anchor: (c, w, h) => { const r = hlayLeftRef(); if (!r) return [c.S.l + 14, Math.round(c.H * .3)]; const q = r.getBoundingClientRect(); return [Math.round(q.right + 10), Math.round(q.top + q.height / 2 - h / 2)]; },
+  region: c => [c.S.l + 4, c.S.t + 2, Math.round(c.W * .5), c.H - c.S.b - 2],
+  apply: (x, y, w, h) => { const b = FLB.btn, r = hlayLeftRef(); b.style.left = x + 'px'; b.style.top = y + 'px'; b.style.width = w + 'px'; b.style.height = h + 'px';
+    if (r) { const cs = getComputedStyle(r); if (b.dataset.look !== r.id + cs.borderRadius + cs.backgroundColor + cs.borderTopColor) { b.dataset.look = r.id + cs.borderRadius + cs.backgroundColor + cs.borderTopColor;
+        Object.assign(b.style, { borderRadius: cs.borderRadius, backgroundColor: cs.backgroundColor, border: cs.borderTopWidth + ' solid ' + cs.borderTopColor, boxShadow: cs.boxShadow }); } } } });
+{ const st = document.createElement('style'); st.textContent = 'body.hlay #fltfps { display: none !important; } body.hlay #fltbtn.on { background-color: rgba(54,244,255,.22) !important; border-color: rgba(54,244,255,.75) !important; }'; document.head.appendChild(st); }
 setTimeout(() => {
   /* the filter button: the solver places it while the rule is on (flbPlace keeps the old spot for OFF) */
   if (typeof flbPlace === 'function') flbPlace = (f => function () { if (HLAY.on && FLB.on) { document.body.classList.toggle('noflb', false); return; } return f.apply(this, arguments); })(flbPlace);
@@ -1915,8 +1930,7 @@ setTimeout(() => {
   if (typeof terBarMap === 'function') terBarMap = (f => function () { const r = f.apply(this, arguments); try { if (HLAY.on && TER.hud && TER.hud.map) TER.hud.map.style.display = 'none'; } catch (e) {} return r; })(terBarMap);
   /* ONE MAP, cube paint: the trackball cube (or the FLAT net) in the minimap's slot, the minimap hidden under its frame */
   if (typeof cpMapTick === 'function') cpMapTick = (f => function (dt, show) { const r = f.apply(this, arguments); try { hlayCubeSlot(show); } catch (e) {} return r; })(cpMapTick);
-  /* ONE FPS: the filter button's chip is the readout; the debug fps mini-pill hides while it shows */
-  if (typeof fpsChip === 'function') fpsChip = (f => function () { const r = f.apply(this, arguments); try { if (HLAY.on && typeof FPSC !== 'undefined' && FPSC.mini && FLB.on && hlayVis(FLB.btn) && !(typeof HUDC !== 'undefined' && HUDC.on)) FPSC.el.style.display = 'none'; } catch (e) {} return r; })(fpsChip);
+  /* (his, on 2067) ONE FPS = the old fps pill on the right again (tap it = the debug panel); the filter button has no fps of its own */
   setInterval(() => { try { document.body.classList.toggle('hlay', HLAY.on); if (!HLAY.on) document.body.classList.remove('hlfold'); hlayRun(); } catch (e) { if (!HLAY.err) { HLAY.err = 1; console.warn('hud layout', e); } } }, HLAY.ms);
   addEventListener('resize', () => setTimeout(() => { try { hlayRun(); } catch (e) {} }, 80));
   if (typeof perfRow === 'function') { const b = document.createElement('button'), l = () => b.textContent = 'HUD LAYOUT RULE: ' + (HLAY.on ? 'ON (panels register + get placed clear of every HUD button; one map, one fps)' : 'OFF (the old placements)'); l();

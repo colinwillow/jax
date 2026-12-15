@@ -524,3 +524,10 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
 - 12h / 12i are unedited: all wraps from 05s.
 - Perf LOOK: HUD LAYOUT RULE ON / OFF (OFF = the old placements).
 - Measured (iPhone 13, emulated safe areas), territory + cube paint, both orientations: no overlaps among the HUD pieces (the cube sits in the map frame by design).
+
+## (2067 follow-up, his) the FILTER button in the LEFT group, the FPS pill back on the right, nothing mid-top but the score bar
+- The FILTER button registers ('filter', prio 1). It is one more button in the camera / music group: anchored right of MUSIC (or of the camera), centred on its row, with MUSIC's size + look (radius / fill / border copied; lit = the cyan). It has no fps of its own (#fltfps hidden).
+- The FPS PILL is THE readout again (08 FPSC mini, tap = the debug panel). The 2067 hide is gone. It registers first ('fps', prio 0), anchored at its old spot (right-aligned under the map frame); coreReadouts takes the solver's spot (--fpsT / --fpsR). In landscape it steps off the gun to the left.
+- The score bar ('score', prio 2) keeps the top centre (landscape: in the band; portrait: flush under it, y 151-172).
+- Solver: the grid now runs THROUGH each anchor, plus candidates flush against every obstacle edge (exact fits); pad 2 px.
+- Measured (iPhone 13, emulated safe areas), city + territory, portrait + landscape: no overlaps.
