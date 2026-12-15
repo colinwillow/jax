@@ -12,8 +12,7 @@ await p.goto(`http://localhost:${port}/index.html?go=1&noacct&sb=territory`);
 await p.waitForFunction(() => window.JAX && JAX.ter && JAX.ter.TER.placed && window.LOADDONE && !document.getElementById('load'), null, { timeout: 600000, polling: 500 });
 console.log('STEP booted'); await p.evaluate(() => JAX.ter.start()); await p.waitForTimeout(4000);
 const r = {}; const log = s => console.log('STEP ' + s + ' ' + new Date().toISOString().slice(11, 19));
-log('ink'); r.ink = await p.evaluate(() => new Promise(res => { const T = JAX.ter, c0 = T.counts()[0]; JAX.pk.inkFire(true); setTimeout(() => { JAX.pk.inkFire(false); res({ painted: T.counts()[0] - c0, weapon: JAX.weapon && JAX.weapon() }); }, 6000); }));
-await p.evaluate(() => JAX.pk.inkFire(true)); await p.waitForTimeout(1500); await p.screenshot({ path: path.join(out, 'pk_ink.png') }); await p.evaluate(() => JAX.pk.inkFire(false));
+log('ink'); { const c0 = await p.evaluate(() => JAX.ter.counts()[0]); await p.evaluate(() => JAX.pk.inkFire(true)); await p.waitForTimeout(8000); await p.screenshot({ path: path.join(out, 'pk_ink.png') }); await p.evaluate(() => JAX.pk.inkFire(false)); r.ink = { painted: (await p.evaluate(() => JAX.ter.counts()[0])) - c0 }; }
 log('explode'); r.explode = await p.evaluate(() => { const T = JAX.ter, c0 = T.counts()[0]; const q = JAX.player.pos.clone(); q.z -= 14; JAX.pk.explode(q, 3); return T.counts()[0] - c0; });
 // tower 1 on GOLD ground: it fires at her
 await p.evaluate(() => { const T = JAX.pk.PKIT.T[1], [i, j] = T.ij; for (let a = -2; a <= 2; a++) for (let c = -2; c <= 2; c++) JAX.ter.set(i + a, j + c, 1); const P = JAX.player; window.__pin = setInterval(() => { P.pos.set(T.p.x + 7, T.p.y, T.p.z + 5); P.vel.set(0, 0, 0); }, 50); });
