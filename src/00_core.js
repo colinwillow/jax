@@ -42,13 +42,20 @@ function texShrinkAll(root, max, cb, pick) { const uses = new Map(); const use =
    three's background cube is made at its height), FX HALF (the smash sheets + the clouds sheet at half), PMREM SMALL (the lighting made from a 512-wide copy). */
 const PHLOW = (() => { const g = (k) => { try { return localStorage.getItem('jax.phl.' + k) !== '0'; } catch (e) { return true; } }; return { sky: g('sky'), fx: g('fx'), pm: (() => { try { return localStorage.getItem('jax.phl.pm') === '1'; } catch (e) { return false; } })(), sh: g('sh'), cpu: g('cpu') }; })();   /* (1287) PMREM SMALL defaults OFF: a smaller env map changes every lit material's program key -- what the title compiled (studio env) recompiled in play */
 const FXMEM = { on: (() => { try { return localStorage.getItem('jax.fxmem') !== '0'; } catch (e) { return true; } })(), n: 0, half: 0, saved: 0, blank: 0 };
+/* (Dec 15, Colin: YES) SAFE FX 256 AFTER A CRASH: in a run that boots after a crash / GPU loss (MEMSAFE.why), every FX sheet arrives at 256 on its long side
+   (was 512 under the phone cap): about a quarter of the ~40-64 MB FX bucket. Decided ONCE, at this run's first FX load: never a free-and-reload mid-run.
+   Perf LOOK: SAFE FX 256 AFTER A CRASH (jax.safefx, 12h). */
+const FXSAFE = { on: (() => { try { return localStorage.getItem('jax.safefx') !== '0'; } catch (e) { return true; } })(), dec: null, n: 0, saved: 0,
+  act() { if (this.dec === null) { let w = ''; try { w = MEMSAFE.why || ''; } catch (e) { return false; } this.dec = this.on && /crash|GPU loss/.test(w); } return this.dec; } };
 { const L0 = THREE.TextureLoader.prototype.load;
   THREE.TextureLoader.prototype.load = function (url, onLoad, onProg, onErr) { const u = String(url || '');
     const sky = /images\/sky\/clouds_/.test(u) && MEMSAFE.cap && PHLOW.fx;   /* (1276) PHONE FX HALF: the clouds sheet (keeps its own mips) */
     if (!sky && (!FXMEM.on || !/(textures\/(spark|fire)_sheet|images\/fx\/|textures\/fx\/)/.test(u))) return L0.call(this, url, onLoad, onProg, onErr);
     const half = sky || /(spark_sheet|fire_sheet|textures\/fx\/jet_(boot|pack))/.test(u) || (MEMSAFE.cap && PHLOW.fx && /images\/fx\/smash_/.test(u));   /* (1276) + the SMASH sheets on a phone (2048 x 768 -> 1024 x 384) */
+    const s256 = !sky && FXSAFE.act();
     const fix = tex => { if (!sky) { tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter; } const im = tex.image;
-      if (half && im && im.width > 512 && !(im instanceof HTMLCanvasElement && im.userData === 'fxhalf')) { const c = document.createElement('canvas'); c.width = Math.round(im.width / 2); c.height = Math.round(im.height / 2);
+      const big = im ? Math.max(im.width || 0, im.height || 0) : 0, k = s256 && big > 256 ? 256 / big : half && im && im.width > 512 ? .5 : 0;
+      if (k && im && !(im instanceof HTMLCanvasElement && im.userData === 'fxhalf')) { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k)); if (s256 && big > 256) { FXSAFE.n++; FXSAFE.saved += (Math.min(im.width, 512 * im.width / big) * Math.min(im.height, 512 * im.height / big) - c.width * c.height) * 4; }
         /* (1263, his "I do an attack and there's nothing there") the half copy is PROBED: iOS's canvas cap hands back a canvas that draws nothing -> keep the full sheet */
         let ok = false; try { const g2 = c.getContext('2d', { willReadFrequently: true }); g2.drawImage(im, 0, 0, c.width, c.height); const d = g2.getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 4 * 97) if (d[i] > 0) { ok = true; break; } } catch (e) {}
         if (ok) { c.userData = 'fxhalf'; tex.image = c; FXMEM.half++; FXMEM.saved += im.width * im.height * 4 * 1.333 - c.width * c.height * 4; } else { c.width = c.height = 0; FXMEM.blank++; } }
