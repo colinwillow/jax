@@ -206,8 +206,8 @@ function hiPass(R, S, cam, q, W, H, hf, ms) { const k = KL.hiK, Wl = Math.max(1,
 function fltMat() { const VS = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
   return new THREE.ShaderMaterial({ defines: {}, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: VS,
     uniforms: { tC: { value: null }, tP: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uLo: { value: new THREE.Vector2(1, 1) }, uPx: { value: 3 }, uOff: { value: new THREE.Vector2() },
-      uK: { value: .5 }, uScan: { value: 3 }, uMask: { value: 1 }, uCurve: { value: 1 }, uGhost: { value: 0 }, uNoSM: { value: 0 }, tZ: { value: null }, uInk: { value: 0 }, uNF: { value: new THREE.Vector2(.1, 700) } },
-    fragmentShader: `uniform sampler2D tC, tP, tZ; uniform vec2 uRes, uLo, uOff, uNF; uniform float uPx, uK, uScan, uMask, uCurve, uGhost, uInk, uNoSM; varying vec2 vUv;
+      uK: { value: .5 }, uScan: { value: 3 }, uMask: { value: 1 }, uCurve: { value: 1 }, uGhost: { value: 0 }, uNoSM: { value: 0 }, uBlend: { value: 1 }, tZ: { value: null }, uInk: { value: 0 }, uNF: { value: new THREE.Vector2(.1, 700) } },
+    fragmentShader: `uniform sampler2D tC, tP, tZ; uniform vec2 uRes, uLo, uOff, uNF; uniform float uPx, uK, uScan, uMask, uCurve, uGhost, uInk, uNoSM, uBlend; varying vec2 vUv;
       vec3 C(vec2 u) { return texture2D(tC, u).rgb; }
       #ifdef TOON
       /* the INK: inverse depth is linear across any plane, so its laplacian is ~0 on flat faces and large at a silhouette (depth jump) or a crease
@@ -251,6 +251,9 @@ function fltMat() { const VS = 'varying vec2 vUv; void main() { vUv = uv; gl_Pos
         vec2 lp = floor(gl_FragCoord.xy / uPx + uOff), uv = (lp + 0.5) / uLo; vec3 c = C(uv);
         gl_FragColor = vec4(c, 1.0);
       #endif
+      #ifndef PIXEL
+        if (uBlend < 0.999) gl_FragColor.rgb = mix(C(vUv), gl_FragColor.rgb, uBlend);   /* FILTER BLEND: the unfiltered look frame <-> the filtered one (PIXEL has no full-res unfiltered frame) */
+      #endif
       }` }); }
 /* the palettes (sRGB): ramps of the game's look -- violet-navy shade, cyan, magenta, neutrals, warm skin / brick, orange-yellow, a little green */
 const FLT_R = [['07050f', '1b1636', '2e2b5e', '4b3f8f', '7a6fc0', 'b4a9ec'], ['0c2a3c', '155a7a', '1d9bd1', '2de2ff', '8cf2ff'], ['2a0a2a', '7a1d6e', 'b8248c', 'e0309f', 'ff8ad8'],
@@ -266,6 +269,7 @@ function fltPass(R, q, F, prevT, W, H, Wd, Hd, cam) { const PX = F.mode === 'PIX
   if (PX) { U.uPx.value = F.px; U.uOff.value.set(F.off ? F.off[0] : 0, F.off ? F.off[1] : 0); }
   if (def === 'TOON' || TC) { U.tZ.value = q.tzT || null; U.uInk.value = q.tzT ? (F.tW || 1) * Math.max(1, Math.round(R.getPixelRatio() * .75)) : 0; U.uNF.value.set(cam.near, cam.far); }
   if (def === 'CRT' || TC) { const pr = R.getPixelRatio(); U.uK.value = F.crtK; U.uScan.value = Math.max(2, Math.round(F.scan * pr)); U.uMask.value = Math.max(1, Math.round(pr)); U.uCurve.value = F.curve ? 1 : 0; U.uGhost.value = F.ghost && q.fgv ? 1 : 0; U.uNoSM.value = F.ovl ? 1 : 0; }
+  U.uBlend.value = F.blend != null ? Math.min(1, Math.max(0, F.blend)) : 1;
   q.me.material = m; R.setRenderTarget(prevT); R.render(q.s, q.cam); q.fgv = 1; q.fi ^= 1; }
 export function postDraw(R, S, cam) {
   const q = postQuad(R);

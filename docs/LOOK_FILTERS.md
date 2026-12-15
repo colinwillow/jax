@@ -89,6 +89,7 @@ src/05zh_filter.js builds the perf LOOK rows (`vflRow`). The switches and their 
 | FILTER MENUS | `jax.fltmenus` |
 | FILTER LOADER | `jax.fltloader` |
 | FILTER HUD | `jax.flthud` |
+| FILTER BLEND | `jax.fltblend` (0 / .25 / .5 / .75 / 1: `uBlend` mixes `C(vUv)` back in at the end of `fltMat`; `vflToon` lerps each toon uniform from the look's own by it; the DOM overlay strength x it) |
 
 The HUD FILTER button is `FLB` in src/05s_boombox.js. It toggles between OFF and the last mode (`jax.fltlast`), and its label reads e.g. `CRT FLAT` when CRT CURVE is off.
 

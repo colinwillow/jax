@@ -3,7 +3,7 @@
    Saved as jax.flt* ; live. */
 KL.flt = (() => { const g = (k, d) => { try { const v = localStorage.getItem('jax.flt' + k); return v == null ? d : v; } catch (e) { return d; } };
   return { mode: g('', 'OFF'), crtK: +g('k', .5), scan: +g('scan', 3), curve: g('curve', '1') === '1', ghost: g('ghost', '0') === '1',
-    px: +g('px', 3), tBands: +g('tbands', 3), tOut: g('tout', '1') === '1', tW: +g('tw', 1), tRim: g('trim', '1') === '1', ovMenus: g('menus', '1') === '1', ovLoader: g('loader', '1') === '1', ovHud: g('hud', '0') === '1', ovl: false, pal: +g('pal', 0), dith: g('dith', '1') === '1', outl: g('outl', '0') === '1', stable: g('stable', '1') === '1', focus: 8, off: null }; })();
+    px: +g('px', 3), tBands: +g('tbands', 3), tOut: g('tout', '1') === '1', tW: +g('tw', 1), tRim: g('trim', '1') === '1', blend: +g('blend', 1), ovMenus: g('menus', '1') === '1', ovLoader: g('loader', '1') === '1', ovHud: g('hud', '0') === '1', ovl: false, pal: +g('pal', 0), dith: g('dith', '1') === '1', outl: g('outl', '0') === '1', stable: g('stable', '1') === '1', focus: 8, off: null }; })();
 if (!['OFF', 'CRT', 'PIXEL', 'TOON', 'TOON+CRT'].includes(KL.flt.mode)) KL.flt.mode = 'OFF';
 function vflRow(label, opts, get, set, key, show, hint) { const b = document.createElement('button'), F = KL.flt;
   const l = () => { b.textContent = label + ': ' + opts.find(o => o[0] === get())?.[1] + (hint || ''); if (show) b.style.display = show() ? '' : 'none'; }; l();
@@ -26,6 +26,7 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const F = KL.flt, 
   vflRow('TOON OUTLINE', OO, () => F.tOut, v => F.tOut = v, 'tout', toon);
   vflRow('OUTLINE WIDTH', [[1, '1 px'], [2, '2 px']], () => F.tW, v => F.tW = v, 'tw', () => toon() && F.tOut);
   vflRow('TOON RIM', OO, () => F.tRim, v => F.tRim = v, 'trim', toon);
+  vflRow('FILTER BLEND', [[0, '0 %'], [.25, '25 %'], [.5, '50 %'], [.75, '75 %'], [1, '100 %']], () => F.blend, v => F.blend = v, 'blend', () => F.mode !== 'OFF');
   vflRow('FILTER MENUS (title / select)', OO, () => F.ovMenus, v => F.ovMenus = v, 'menus', crt);
   vflRow('FILTER LOADER', OO, () => F.ovLoader, v => F.ovLoader = v, 'loader', crt);
   vflRow('FILTER HUD (faint)', OO, () => F.ovHud, v => F.ovHud = v, 'hud', crt); }, 0);
@@ -36,13 +37,15 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const F = KL.flt, 
 const VFLT = { sv: null };
 function vflToon() { const on = KL.flt.mode === 'TOON' || KL.flt.mode === 'TOON+CRT';
   if (on && !VFLT.sv) VFLT.sv = { b: LSU.uLsBand.value, n: LSU.uLsBandN.value, e: LSU.uLsBandE.value, bk: LOOKU.uLkBandK.value, rk: LOOKU.uLkRimK.value, rp: LOOKU.uLkRimP.value, lk: LOOKU.uLkLook.value, tk: LOOKU.uLkTintK.value, nb: LOOKU.uLkBands.value, ed: LOOKU.uLkEdge.value, lo: LOOKU.uLkBandLo.value };
-  if (on) { const F = KL.flt; LSU.uLsBand.value = 1; LSU.uLsBandN.value = F.tBands; LSU.uLsBandE.value = .02; LOOKU.uLkBandK.value = .85; LOOKU.uLkBands.value = F.tBands + 1; LOOKU.uLkEdge.value = .04; LOOKU.uLkBandLo.value = .55; LOOKU.uLkRimK.value = F.tRim ? .42 : 0; LOOKU.uLkRimP.value = 3.2; LOOKU.uLkLook.value = 1; LOOKU.uLkTintK.value = 0; }
+  if (on) { const F = KL.flt, v = VFLT.sv, b = Math.min(1, Math.max(0, F.blend != null ? F.blend : 1)), L = (a, t) => a + (t - a) * b;   /* FILTER BLEND: each toon value eased from the look's own by b */
+    LSU.uLsBand.value = L(v.b, 1); LSU.uLsBandN.value = b > 0 ? F.tBands : v.n; LSU.uLsBandE.value = L(v.e, .02); LOOKU.uLkBandK.value = L(v.bk, .85); LOOKU.uLkBands.value = b >= .5 ? F.tBands + 1 : v.nb; LOOKU.uLkEdge.value = L(v.ed, .04);
+    LOOKU.uLkBandLo.value = L(v.lo, .55); LOOKU.uLkRimK.value = L(v.rk, F.tRim ? .42 : 0); LOOKU.uLkRimP.value = L(v.rp, 3.2); LOOKU.uLkLook.value = L(v.lk, 1); LOOKU.uLkTintK.value = L(v.tk, 0); }
   else if (VFLT.sv) { const v = VFLT.sv; VFLT.sv = null; LSU.uLsBand.value = v.b; LSU.uLsBandN.value = v.n; LSU.uLsBandE.value = v.e; LOOKU.uLkBandK.value = v.bk; LOOKU.uLkRimK.value = v.rk; LOOKU.uLkRimP.value = v.rp; LOOKU.uLkLook.value = v.lk; LOOKU.uLkTintK.value = v.tk; LOOKU.uLkBands.value = v.nb; LOOKU.uLkEdge.value = v.ed; LOOKU.uLkBandLo.value = v.lo; } }
 /* the CRT OVERLAY over the DOM (index.html CRTOV): with a CRT filter on (CRT / TOON+CRT), on the LOADER (FILTER LOADER), the title / select (FILTER MENUS)
    and in play (FILTER HUD, OFF by default, fainter); while it shows, the 3-D pass skips its own scanlines / mask / vignette (KL.flt.ovl) so the 3-D and
    the cards / buttons carry the SAME lines. Only touched when the state changes. */
 function vflOverlay() { const O = window.CRTOV, F = KL.flt; if (!O) return; O.want = true; let sel = false; try { sel = !!selecting; } catch (e) {}
   const ld = !!document.getElementById('load'), crt = F.mode === 'CRT' || F.mode === 'TOON+CRT', where = ld ? 'L' : sel ? 'M' : 'H';
-  const on = crt && (where === 'L' ? F.ovLoader : where === 'M' ? F.ovMenus : F.ovHud), k = where === 'H' ? F.crtK * .6 : F.crtK, key = on + where + k + F.scan + F.curve; O.curve = F.curve;
+  const on = crt && (where === 'L' ? F.ovLoader : where === 'M' ? F.ovMenus : F.ovHud), k = (where === 'H' ? F.crtK * .6 : F.crtK) * (F.blend != null ? F.blend : 1), key = on + where + k + F.scan + F.curve; O.curve = F.curve;
   F.ovl = on; if (key !== VFLT.ok) { VFLT.ok = key; O.set(on, k, F.scan, on && where !== 'H'); } }
 update = (up => function (dt) { const r = up.apply(this, arguments); try { if (KL.flt.mode === 'PIXEL') KL.flt.focus = camera.position.distanceTo(player.pos); vflToon(); vflOverlay(); } catch (e) {} return r; })(update);
