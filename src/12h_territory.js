@@ -32,7 +32,7 @@ function terOnBoard(i, j) { const N = TER.N; if (i < 0 || j < 0 || i >= N || j >
   if (j < N) return terIn(terTileX(i), terTileZ(j)) && !(TER.off && TER.off[j * N + i]); const D = TER.dRow[j]; return !!D && i < D.nx && !(TER.off && TER.off[j * N + i]); }
 // (2077) a tile's world point (ground: the street; a deck: its top) + the tile a BODY stands on (decks first, by its feet's height; the ground only near the street)
 function terTileP(i, j) { if (j < TER.N) return [terTileX(i), 0, terTileZ(j)]; const D = TER.dRow[j]; return D ? [D.x0 + (i + .5) * TER.tile, D.y, D.z0 + (j - D.row + .5) * TER.tile] : [terTileX(i), 0, terTileZ(Math.min(j, TER.N - 1))]; }
-function terDeckAt(x, y, z) { for (const D of TER.decks) if (x >= D.x0 && x < D.x1 && z >= D.z0 && z < D.z1 && y > D.y - .6 && y < D.y + 3) return D; return null; }
+function terDeckAt(x, y, z) { let B = null; for (const D of TER.decks) if (x >= D.x0 && x < D.x1 && z >= D.z0 && z < D.z1 && y > D.y - .6 && y < D.y + 3 && (!B || D.y > B.y)) B = D; return B; }   /* the HIGHEST deck under her feet (stacked terraces 2 m apart both match) */
 function terTileAt3(x, y, z) { const D = terDeckAt(x, y, z); if (D) { const i = Math.floor((x - D.x0) / TER.tile), j = D.row + Math.floor((z - D.z0) / TER.tile); return terOnBoard(i, j) ? [i, j] : null; }
   return y < 3 ? terTileAt(x, z) : null; }
 function terRegion(j) { if (j < TER.N) return 0; const D = TER.dRow[j]; return D ? D.k + 1 : -1; }
