@@ -1855,3 +1855,75 @@ setTimeout(() => { flbUI(); flbPlace(); setInterval(() => { try { flbPlace(); fl
   if (typeof perfRow === 'function') { const b = document.createElement('button'), l = () => b.textContent = 'HUD: FILTER BUTTON: ' + (FLB.on ? 'ON (top left: tap = the look filter off / on, + an fps chip)' : 'OFF'); l();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FLB.on = !FLB.on; try { localStorage.setItem('jax.fltbtn', FLB.on ? '1' : '0'); } catch (er) {} flbPlace(); l(); }); perfRow('LOOK', b); }
   if (window.JAX) window.JAX.flb = { FLB, toggle: flbToggle, mode: flbMode }; }, 0);
+// ================================================================ HUD LAYOUT RULE (Colin, on 2066 territory: "No UI or HUD elements should overlap. The winning bar should definitely
+// not be drawn in the centre of the screen ... Why would there be two maps?"). HLAY: a HUD panel REGISTERS (hlayReg: its elements, an anchor, a search region,
+// a priority); every HLAY.ms + on a resize the solver places each visible panel, in priority order, at the free spot NEAREST its anchor (top-left corner,
+// HLAY.step px grid, the y distance weighted HLAY.wy) clear of every fixed HUD button / frame (hlayObst: the health panel + weapon label, the map frame, gun /
+// grenade / reload (its LOW place), the paired gun circles, the bottom bar, camera / music / rail / vehicle buttons, the mode label) and of the panels already placed,
+// inside the safe area -- portrait and landscape alike. Registered here: the territory / cube-paint SCORE BAR (12h #terpill + its colour strip, slimmed;
+// top centre in the HUD's top band, else just under it, centred; the mode label FOLDS into it as a small tag) and the FILTER button + its fps chip (one group).
+// ONE MAP: territory's tile board is drawn INTO the square minimap as its ground layer (a secMapFill wrap: world-space tiles, team colours) and its own panel
+// is hidden; cube paint's 3-D trackball cube (or its FLAT net) takes the minimap's SLOT (the map hidden under its frame), not a second place. ONE FPS: with
+// the filter button showing, its chip is the fps readout and the debug fps mini-pill hides. Perf LOOK: HUD LAYOUT RULE ON / OFF (OFF = the old placements).
+var HLAY = { on: (() => { try { return localStorage.getItem('jax.hlay') !== '0'; } catch (e) { return true; } })(), ms: 300, step: 4, wy: 3, pad: 4, regs: [], placed: [], n: 0 };
+const hlayVis = e => !!e && e.isConnected && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden' && e.getBoundingClientRect().width > 2;
+function hlayReg(R) { HLAY.regs = HLAY.regs.filter(r => r.id !== R.id); HLAY.regs.push(R); HLAY.regs.sort((a, b) => a.prio - b.prio); }
+function hlayObst() { const out = [], add = (e, tag) => { if (!hlayVis(e)) return; const q = e.getBoundingClientRect(); out.push([q.left, q.top, q.right, q.bottom, tag]); };
+  for (const id of ['hudstack', 'wpnlabel', 'thudmap', 'mapframe', 'mappill', 'wswap', 'bombbtn', 'thrring', 'cam', 'bbxbtn', 'gog', 'hbsum', 'vcbbtn', 'skbtn', 'jvExit', 'shieldbar']) add(document.getElementById(id), id);
+  { const m = document.getElementById('minimap'); if (hlayVis(m) && !document.body.classList.contains('cpslot')) add(m, 'minimap'); }
+  { const pr = document.getElementById('pwrail'); if (pr && pr.getBoundingClientRect().width > 10) add(pr, 'pwrail'); }
+  { const sl = document.getElementById('sblabel'); if (!document.body.classList.contains('hlfold')) add(sl, 'sblabel'); }
+  if (typeof CPM !== 'undefined' && CPM.el && document.body.classList.contains('cpslot')) add(CPM.el, 'cube');
+  if (typeof RLB !== 'undefined' && RLB.on) { const ws = document.getElementById('wswap'), bb = document.getElementById('bombbtn'), g = ws && ws.getBoundingClientRect(), q = bb && hlayVis(bb) ? bb.getBoundingClientRect() : null;
+    if (g && g.width) { const cx = g.left + g.width / 2, top = Math.max(g.bottom, q && q.width ? q.bottom : 0) + RLB.gap; out.push([cx - RLB.S / 2, top, cx + RLB.S / 2, top + RLB.S, 'reload']); } }
+  if (typeof WPAIR !== 'undefined' && WPAIR.svg && WPAIR.svg.style.display !== 'none') for (const sel of ['.main', '.sub']) { const g = WPAIR.svg.querySelector(sel); if (g && g.style.display !== 'none') { const q = g.getBoundingClientRect(); if (q.width > 2) out.push([q.left, q.top, q.right, q.bottom, 'wpair' + sel]); } }
+  if (typeof HUDL !== 'undefined' && HUDL.rect && document.body.classList.contains('corebar')) { const h = HUDL.rect; out.push([h.x, h.y, h.x + h.w, h.y + h.h, 'corebar']); }
+  return out; }
+function hlaySolve(w, h, anchor, region, obst) { const P = HLAY.pad, hit = (x, y) => { let a = 0; for (const q of obst) { const ix = Math.min(x + w, q[2] + P) - Math.max(x, q[0] - P), iy = Math.min(y + h, q[3] + P) - Math.max(y, q[1] - P); if (ix > 0 && iy > 0) a += ix * iy; } return a; };
+  let best = null, bd = 1e18, low = null, la = 1e18; const [x0, y0, x1, y1] = region;
+  for (let y = y0; y <= y1 - h; y += HLAY.step) for (let x = x0; x <= x1 - w; x += HLAY.step) { const d = (x - anchor[0]) ** 2 + HLAY.wy * (y - anchor[1]) ** 2, a = hit(x, y);
+    if (a === 0 && d < bd) { bd = d; best = [x, y]; } else if (a > 0 && (a < la || (a === la && d < (low ? (low[0] - anchor[0]) ** 2 + HLAY.wy * (low[1] - anchor[1]) ** 2 : 1e18)))) { la = a; low = [x, y]; } }
+  return best ? { xy: best, ok: true } : { xy: low || [Math.max(x0, Math.min(x1 - w, anchor[0])), Math.max(y0, Math.min(y1 - h, anchor[1]))], ok: false }; }
+function hlayRun() { if (!HLAY.on) return; document.body.classList.toggle('hlfold', hlayVis(document.getElementById('terpill')) && !!hlayModeName());   /* (decided first: the label folds into the score bar only while it shows) */
+  const W = innerWidth, H = innerHeight, S = typeof SAFE !== 'undefined' ? SAFE : { l: 0, r: 0, t: 0, b: 0 }, obst = hlayObst(); HLAY.placed = []; HLAY.n++;
+  for (const R of HLAY.regs) { let vis = false; try { vis = R.vis(); } catch (e) {} if (!vis) continue; const [w, h] = R.size(), ctx = { W, H, S, obst }; const a = R.anchor(ctx, w, h), rg = R.region(ctx, w, h);
+    const res = hlaySolve(w, h, a, rg, obst); R.apply(res.xy[0], res.xy[1], w, h); const rect = [res.xy[0], res.xy[1], res.xy[0] + w, res.xy[1] + h, R.id]; obst.push(rect); HLAY.placed.push({ id: R.id, rect: rect.slice(0, 4).map(Math.round), ok: res.ok }); } }
+/* ---- the SCORE BAR (territory + cube paint): 12h #terpill + whichever colour strip shows, slimmed + stacked as one panel */
+{ const st = document.createElement('style'); st.textContent = 'body.hlay #terpill { padding: 2px 8px !important; gap: 4px !important; font-size: 10px !important; border-radius: 10px !important; }'
+    + ' body.hlay #terpill b { font-size: 11px !important; min-width: 32px !important; } body.hlay #terpill i { padding: 1px 4px !important; } body.hlay #terpill i s { width: 7px !important; height: 7px !important; }'
+    + ' body.hlay #terpill::before { content: attr(data-mode); font: 800 7px/1 system-ui, sans-serif; letter-spacing: .14em; opacity: .7; margin-right: 2px; } body.hlfold #sblabel { display: none !important; }'
+    + ' body.hlay .terstrip { height: 4px !important; border-radius: 2px !important; border: 0 !important; } body.cpslot #minimap { visibility: hidden !important; }';
+  document.head.appendChild(st); }
+function hlayStrip() { const s = []; if (typeof TER !== 'undefined' && TER.hud && TER.hud.bar) s.push(TER.hud.bar); if (typeof CP !== 'undefined' && CP.hud && CP.hud.bar) s.push(CP.hud.bar); const v = s.find(hlayVis); for (const e of s) e.classList.add('terstrip'); return v || null; }
+function hlayModeName() { const sl = document.getElementById('sblabel'); if (!sl) return ''; let t = ''; for (const n of sl.childNodes) if (n.nodeType === 3 || (n.tagName && n.tagName !== 'I')) t += ' ' + n.textContent; return t.trim().replace(/\s+/g, ' ').split(' ').slice(0, 2).join(' ').toUpperCase(); }
+hlayReg({ id: 'score', prio: 1, vis: () => hlayVis(document.getElementById('terpill')),
+  size: () => { const p = document.getElementById('terpill'), q = p.getBoundingClientRect(), s = hlayStrip(); return [Math.ceil(q.width), Math.ceil(q.height) + (s ? 6 : 0)]; },
+  anchor: (c, w) => [Math.round(c.W / 2 - w / 2), c.S.t + 3], region: (c, w) => [c.S.l + 4, c.S.t + 2, c.W - c.S.r - 4, Math.round(c.H * .45)],
+  apply: (x, y, w, h) => { const p = document.getElementById('terpill'), s = hlayStrip(), m = hlayModeName(); if (p.dataset.mode !== m) p.dataset.mode = m;
+    Object.assign(p.style, { left: x + 'px', top: y + 'px', transform: 'none', right: 'auto' }); if (s) Object.assign(s.style, { left: x + 'px', top: (y + h - 4) + 'px', width: w + 'px', transform: 'none' }); } });
+/* ---- the FILTER button + its fps chip: one group, the chip beside the button */
+hlayReg({ id: 'filter', prio: 2, vis: () => typeof FLB !== 'undefined' && FLB.on && hlayVis(FLB.btn), size: () => [40 + 4 + 54, 40],
+  anchor: c => { const hs = document.getElementById('hudstack'), q = hlayVis(hs) ? hs.getBoundingClientRect() : null; return q ? [Math.round(q.right + 8), Math.round(q.top + 4)] : [c.S.l + 14, c.S.t + 60]; },
+  region: c => [c.S.l + 4, c.S.t + 2, Math.round(c.W * .78), Math.round(c.H * .6)],
+  apply: (x, y) => { const b = FLB.btn, f = FLB.fpsEl; b.style.left = x + 'px'; b.style.top = y + 'px'; f.style.left = (x + 44 + 27) + 'px'; f.style.top = (y + 5) + 'px'; } });
+setTimeout(() => {
+  /* the filter button: the solver places it while the rule is on (flbPlace keeps the old spot for OFF) */
+  if (typeof flbPlace === 'function') flbPlace = (f => function () { if (HLAY.on && FLB.on) { document.body.classList.toggle('noflb', false); return; } return f.apply(this, arguments); })(flbPlace);
+  /* ONE MAP, territory: the tiles as the minimap's ground (world space, under the dots); 12h's own tile panel hidden */
+  if (typeof secMapFill === 'function') secMapFill = (f => function (g) { const r = f.apply(this, arguments); try { if (HLAY.on && typeof TER !== 'undefined' && TER.on && TER.st === 'play' && TER.own) { const N = TER.N, t = TER.tile, x0 = terCX() - TER.half, z0 = terCZ() - TER.half;
+        for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { if (!terOnBoard(i, j)) continue; const o = terOwner(i, j); g.fillStyle = o >= 0 ? terHex(o) : 'rgba(150,150,180,1)'; g.globalAlpha = o >= 0 ? .62 : .14; g.fillRect(x0 + i * t + .25, z0 + j * t + .25, t - .5, t - .5); } g.globalAlpha = 1; } } catch (e) {} return r; })(secMapFill);
+  if (typeof terBarMap === 'function') terBarMap = (f => function () { const r = f.apply(this, arguments); try { if (HLAY.on && TER.hud && TER.hud.map) TER.hud.map.style.display = 'none'; } catch (e) {} return r; })(terBarMap);
+  /* ONE MAP, cube paint: the trackball cube (or the FLAT net) in the minimap's slot, the minimap hidden under its frame */
+  if (typeof cpMapTick === 'function') cpMapTick = (f => function (dt, show) { const r = f.apply(this, arguments); try { hlayCubeSlot(show); } catch (e) {} return r; })(cpMapTick);
+  /* ONE FPS: the filter button's chip is the readout; the debug fps mini-pill hides while it shows */
+  if (typeof fpsChip === 'function') fpsChip = (f => function () { const r = f.apply(this, arguments); try { if (HLAY.on && typeof FPSC !== 'undefined' && FPSC.mini && FLB.on && hlayVis(FLB.btn) && !(typeof HUDC !== 'undefined' && HUDC.on)) FPSC.el.style.display = 'none'; } catch (e) {} return r; })(fpsChip);
+  setInterval(() => { try { document.body.classList.toggle('hlay', HLAY.on); if (!HLAY.on) document.body.classList.remove('hlfold'); hlayRun(); } catch (e) { if (!HLAY.err) { HLAY.err = 1; console.warn('hud layout', e); } } }, HLAY.ms);
+  addEventListener('resize', () => setTimeout(() => { try { hlayRun(); } catch (e) {} }, 80));
+  if (typeof perfRow === 'function') { const b = document.createElement('button'), l = () => b.textContent = 'HUD LAYOUT RULE: ' + (HLAY.on ? 'ON (panels register + get placed clear of every HUD button; one map, one fps)' : 'OFF (the old placements)'); l();
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HLAY.on = !HLAY.on; try { localStorage.setItem('jax.hlay', HLAY.on ? '1' : '0'); } catch (er) {} if (!HLAY.on) { document.body.classList.remove('hlay', 'hlfold', 'cpslot'); try { flbPlace(); } catch (er) {} } l(); }); perfRow('LOOK', b); }
+  if (window.JAX) window.JAX.hlay = { HLAY, run: hlayRun, obst: hlayObst, reg: hlayReg }; }, 0);
+function hlayCubeSlot(show) { const on = HLAY.on && show && typeof CPM !== 'undefined'; const slotEl = document.getElementById('minimap'), fr = document.getElementById('thudmap');
+  const cube = CPM.el, flat = typeof CP !== 'undefined' && CP.hud && CP.hud.map, act = CPM.mode === '3D' ? cube : flat; document.body.classList.toggle('cpslot', !!(on && act));
+  if (!on || !act) return; const q = (slotEl && slotEl.getBoundingClientRect().width > 4 ? slotEl : fr || slotEl).getBoundingClientRect(); if (!q || !q.width) return;
+  const s = Math.round(Math.min(q.width, q.height) * (CPM.mode === '3D' ? 1.05 : 1)), w = CPM.mode === '3D' ? s : Math.round(Math.min(q.width, q.height * 4 / 3)), h = CPM.mode === '3D' ? s : Math.round(w * .75);
+  Object.assign(act.style, { left: Math.round(q.left + q.width / 2 - w / 2) + 'px', top: Math.round(q.top + q.height / 2 - h / 2) + 'px', right: 'auto', width: w + 'px', height: h + 'px' }); }

@@ -506,3 +506,21 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
 - An fps chip under it: the last 0.5 s average, from one rAF counter, plus the mode.
 - Hidden in RECORD MODE (html.recmode), FILM (body.film), select (body.selecting). No filter / shadow / backdrop.
 - Perf LOOK: HUD: FILTER BUTTON ON / OFF.
+
+## HUD LAYOUT RULE (his, on 2066 territory: "No UI or HUD elements should overlap ... the winning bar ... not in the centre ... Why would there be two maps?")
+- HLAY: a HUD panel registers (hlayReg({ id, prio, vis, size, anchor, region, apply })).
+  - Every 300 ms + on resize, the solver places each visible panel (by priority) at the free spot nearest its anchor (4 px grid, y weighted x3), inside the safe area.
+  - It stays clear of every fixed HUD piece (hlayObst):
+    - health panel + weapon label, map frame / minimap
+    - gun, grenade, reload (LOW place), paired-gun circles
+    - bottom bar, camera, music, rail, vehicle / goggles / robot / skates
+    - the shield bar, the mode label
+  - It also stays clear of the panels already placed.
+- Registered:
+  - SCORE BAR: 12h #terpill + its colour strip as one slim panel; the anchor is the top centre. Landscape: in the top band. Portrait: no room there, so just under the band. The mode label folds into it (a ::before tag; #sblabel hidden while it shows).
+  - FILTER button + its fps chip: one group, chip beside the button.
+- ONE MAP: territory's tiles are drawn INTO the square minimap as its ground (secMapFill wrap, world space, under the dots); 12h's own tile panel is hidden (terBarMap wrap). Cube paint's 3-D trackball (or the FLAT net) takes the minimap's slot inside its frame (cpMapTick wrap; the minimap hidden under the frame).
+- ONE FPS: with the filter button showing, its chip is the readout and the debug fps mini-pill hides (fpsChip wrap; the full debug panel is untouched).
+- 12h / 12i are unedited: all wraps from 05s.
+- Perf LOOK: HUD LAYOUT RULE ON / OFF (OFF = the old placements).
+- Measured (iPhone 13, emulated safe areas), territory + cube paint, both orientations: no overlaps among the HUD pieces (the cube sits in the map frame by design).
