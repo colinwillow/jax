@@ -5,7 +5,7 @@
 // WebAudio graph keyed to video.currentTime (silent where the browser won't start audio before a tap). A tap skips; once per launch (sessionStorage);
 // localStorage jax.splash = OFF skips it; a clip that isn't playing within 1.5 s (or errors) goes straight to the loader -- it never holds the boot.
 // The game loads underneath the whole time. window.majiaPlay() replays it (perf TITLE: SPLASH NOW). RECORD MODE's hold dot (#recbtn) rides on top.
-// (2061) the studio card: fades in from / out to black (in the clip), ~4 s (2082: the reactor ignition + one arc per particle); perf TITLE: SPLASH STYLE SCENE (the clip) / SIMPLE (a 2-D canvas: the mark fades
+// (2061) the studio card: fades in from / out to black (in the clip), ~4.1 s (2083: the reactor ignition + his ROBITS swarm motion); perf TITLE: SPLASH STYLE SCENE (the clip) / SIMPLE (a 2-D canvas: the mark fades
 // in on black, holds, fades out, ~2.5 s). It plays every launch except right after a run that died DURING it or in its first ~10 s (a boot crash).
 (() => {
   const V = (() => { try { const m = /[?&]v=(\d+)/.exec(document.currentScript && document.currentScript.src || ''); return m ? m[1] : '0'; } catch (e) { return '0'; } })();
@@ -58,14 +58,14 @@
         tick(c) { if (!live()) return; if (!hum) start(); const ct = ac.currentTime;
           const hit = () => { tone('sine', 98, 33, 1.4, .6, 360); tone('square', 49, 40, .45, .09, 240); burst(2600, .8, .25, .2); for (const f of [392, 587.3, 784, 1174.7]) tone('sawtooth', f, f * .998, 1.7, .04, 2200); };   /* THE beat: a low drop + an open chord */
           if (SIMPLE) { hum.g.gain.setTargetAtTime(c < 2.1 ? .03 : 0, ct, .15); at('hit', .45, c, hit); return; }
-          /* (2082) the scene, ~4 s: the room hum; the BOLT's rising whoosh in (.2-.6); the swirl BLAST (.6: a low whoomp + a crackle); a soft SHIMMER while the
-             arcs fly (.6-2.4); ONE hit as the hologram SOLIDIFIES into the logo (2.7); the room tone dips as the scene leaves it */
-          hum.g.gain.setTargetAtTime(c < 2.72 ? .04 : c < 3.4 ? .015 : 0, ct, c < 2.72 ? .1 : .2);
+          /* (2083) the scene, ~4.25 s: the room hum; the BOLT (.2-.6); the swirl BLAST (.6); a soft SHIMMER through the bloom + the swirl (.6-2.6); ONE hit as
+             the seated swarm SOLIDIFIES into the logo (2.85); the room tone dips as the scene leaves it */
+          hum.g.gain.setTargetAtTime(c < 2.87 ? .04 : c < 3.5 ? .015 : 0, ct, c < 2.87 ? .1 : .2);
           at('bolt', .2, c, () => { tone('sawtooth', 180, 1400, .4, .05, 3000); burst(2400, 1.5, .4, .06); });
           at('blast', .6, c, () => { tone('sine', 90, 30, .9, .35, 300); burst(900, .8, .5, .22); for (let i = 0; i < 5; i++) burst(1500 + Math.random() * 4000, 7, .05, .1, .05 + i * .07); });
-          const sh = c > .6 && c < 2.5 ? Math.sin(Math.min(1, (c - .6) / 1.9) * Math.PI) : 0; hiss.g.gain.setTargetAtTime(.03 * sh, ct, .08);
-          servo.g.gain.setTargetAtTime(.01 * sh, ct, .1); servo.n[0].frequency.setTargetAtTime(240 + 360 * Math.min(1, Math.max(0, (c - .6) / 1.9)), ct, .12);
-          at('hit', 2.7, c, hit); } }; })();   /* (2069) the lock moved to 2.05 */
+          const sh = c > .6 && c < 2.7 ? Math.sin(Math.min(1, (c - .6) / 2.1) * Math.PI) : 0; hiss.g.gain.setTargetAtTime(.03 * sh, ct, .08);
+          servo.g.gain.setTargetAtTime(.01 * sh, ct, .1); servo.n[0].frequency.setTargetAtTime(240 + 360 * Math.min(1, Math.max(0, (c - .6) / 2.1)), ct, .12);
+          at('hit', 2.85, c, hit); } }; })();   /* (2069) the lock moved to 2.05 */
     const loopT = () => { if (done) return; try { snd.tick(clock()); } catch (e) {} requestAnimationFrame(loopT); }; requestAnimationFrame(loopT);
   };
   window.majiaPlay = () => play();
