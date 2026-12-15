@@ -26,6 +26,54 @@ function spl3Strokes() { const paths = SPLMARK.map(d => new Path2D(d)), K = .25,
       if (!nk) break; pts.delete(nk); p = np; if (++n % 3 === 0) S.push(p); }
     if (S.length > 5) out.push(S.map(([x, y]) => [(x - 4 - (cw - 8) / 2) / MH, -((y - 4) / MH - .5)])); }   /* mark heights, centred, y up */
   return { out, ink, paths, aspect: ink.w / ink.h }; }
+/* (2084, Colin on 2083, the 4th miss: "swirly, beautiful: curl noise, variation, elegance, clumps, swarms, cohesion, repulsion, overshoot, differentiated") the motion
+   is a FORCE FIELD now -- tuned offline against long-exposure path plots (no circles, no straight runs), then pasted here verbatim */
+/* MAJIA FORCE FIELD (2084): velocity integrated from forces, soft drag only, no target on a rail.
+   majFieldMake(T, N, c, O) -> { step(t), P, V, ... }; T = the logo cells (N x 3), c = the core */
+function majFieldMake(T, N, c, O) {
+  O = Object.assign({ tLaunch: .6, curl: 1, vortex: 1, cohesion: 1, stagger: 1, pull: 1, seed: 9 }, O || {});
+  let sd = O.seed * 7919 + 13; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  const P = new Float32Array(N * 3), V = new Float32Array(N * 3), cls = new Uint8Array(N), grp = new Uint16Array(N), tl = new Float32Array(N), ta = new Float32Array(N), seat = new Float32Array(N), jit = new Float32Array(N * 4), v0 = new Float32Array(N * 3), ph = new Float32Array(N);
+  /* three CLASSES: 0 heavy + slow (clumps, lag), 1 mid, 2 light + fast (whip ahead in streams) -- mass, drag, pull, noise response, launch speed */
+  const K = [{ m: 1.8, dr: .55, pull: .8, nz: .65, v: [1.1, 1.9] }, { m: 1, dr: .8, pull: 1, nz: 1, v: [1.7, 2.7] }, { m: .55, dr: 1.15, pull: 1.25, nz: 1.45, v: [2.5, 3.6] }];
+  /* the curl-noise stream function: 2 octaves of travelling plane waves (a smooth, evolving, divergence-free flow) */
+  const WV = []; for (let k = 0; k < 10; k++) { const f = k < 5 ? 2.2 + r() * 1.6 : 5 + r() * 3, a = r() * 6.283; WV.push([Math.cos(a) * f, Math.sin(a) * f, (r() - .5) * 2.4, r() * 6.283, (k < 5 ? 1 : .45) / f]); }
+  const NG = 30, gw = [], ga = [], gv = []; for (let g = 0; g < NG; g++) { gw.push(.3 + r() * r() * 3); ga.push(r() * 6.283); gv.push(.75 + r() * .5); } const gs = gw.reduce((a, b) => a + b, 0);   /* 30 flocks of very different sizes */
+  for (let i = 0; i < N; i++) { const u = r(); cls[i] = u < .3 ? 0 : u < .75 ? 1 : 2; let q = r() * gs, g = 0; while (g < NG - 1 && (q -= gw[g]) > 0) g++; grp[i] = g;
+    tl[i] = O.tLaunch + .28 * Math.pow(r(), 1.6); ta[i] = 1.0 + .95 * O.stagger * Math.pow(r(), .9) + (cls[i] === 0 ? .2 : cls[i] === 2 ? -.12 : 0); seat[i] = -1;
+    for (let j = 0; j < 4; j++) jit[i * 4 + j] = .8 + r() * .4; ph[i] = r() * 6.283;
+    const C = K[cls[i]], a = ga[grp[i]] + (r() - .5) * .55, sp = (C.v[0] + r() * (C.v[1] - C.v[0])) * jit[i * 4] * gv[grp[i]];   /* a flock leaves TOGETHER: its own sector + speed (ribbons, clumps) */ v0.set([Math.cos(a) * sp, Math.sin(a) * sp * .85, (r() - .5) * .6 * sp], i * 3);
+    P.set([c[0] + Math.cos(a) * .03, c[1] + Math.sin(a) * .03, c[2]], i * 3); }
+  const S = { N, P, V, T, c, O, cls, grp, tl, ta, seat, t: 0, h: 1 / 120, grid: new Map(), sp: new Float32Array(N), seated: new Uint8Array(N) };
+  const ss = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+  S.reset = () => { for (let i = 0; i < N; i++) { const a = Math.atan2(v0[i * 3 + 1], v0[i * 3]); P.set([c[0] + Math.cos(a) * .03, c[1] + Math.sin(a) * .03, c[2]], i * 3); V.fill(0, i * 3, i * 3 + 3); seat[i] = -1; S.seated[i] = 0; } S.t = 0; };
+  S.step = t => { if (t < S.t) S.reset(); const h = S.h, G = S.grid, CS = .08;
+    while (S.t + h <= t + 1e-9) { const tt = S.t + h; G.clear();
+      for (let i = 0; i < N; i++) { if (tt < tl[i] || seat[i] >= 0) continue; const k = Math.floor(P[i * 3] / CS) * 8192 + Math.floor(P[i * 3 + 1] / CS); let L = G.get(k); if (!L) G.set(k, L = []); L.push(i); }
+      const swirl = ss(O.tLaunch, O.tLaunch + .35, tt), vb = .65 + .35 * Math.sin(tt * 2.3);
+      for (let i = 0; i < N; i++) { const o = i * 3; if (tt < tl[i]) continue; const C = K[cls[i]], J = jit[i * 4 + 1];
+        if (tt - h < tl[i]) { V[o] = v0[o]; V[o + 1] = v0[o + 1]; V[o + 2] = v0[o + 2]; }
+        const x = P[o], y = P[o + 1], z = P[o + 2], dx = T[o] - x, dy = T[o + 1] - y, dz = T[o + 2] - z, D = Math.hypot(dx, dy, dz);
+        let ax = 0, ay = 0, az = 0;
+        if (seat[i] >= 0) { /* THE SEAT: an underdamped spring, ~3 recoils, then rest */ const w = 17 * jit[i * 4 + 2], zt = .2 + .55 * ss(seat[i] + .5, seat[i] + .95, tt);   /* 2-3 recoils, then it settles */ ax = dx * w * w - V[o] * 2 * zt * w; ay = dy * w * w - V[o + 1] * 2 * zt * w; az = dz * w * w - V[o + 2] * 2 * zt * w; }
+        else { const u = ss(ta[i], ta[i] + .95, tt), fl = (1 - u) * swirl, esc = ss(ta[i] + 1.1, ta[i] + 1.6, tt);   /* esc: his 'nothing may hang forever' */   /* flock + flow fade as its own pull rises */
+          /* 1 CURL NOISE */ if (fl > 0) { let px = 0, py = 0; for (const W of WV) { const s = Math.cos(W[0] * x + W[1] * y + W[2] * tt + W[3] + z * 2) * W[4]; px += s * W[1]; py -= s * W[0]; } const kc = 6 * O.curl * C.nz * J * fl; ax += px * kc; ay += py * kc; az += Math.sin(x * 3.1 + tt * 1.3 + ph[i]) * .6 * fl; }
+          /* 2 THE VORTEX: strength breathing with radius + time */ { const rx = x - c[0], ry = y - c[1], rr = Math.hypot(rx, ry) + 1e-4, sv = 1.1 * O.vortex * fl * vb * (.55 + .45 * Math.sin(rr * 5 - tt * 1.7)) * Math.exp(-rr / .75) / Math.pow(C.m, .4); ax += -ry / rr * sv; ay += rx / rr * sv; }
+          /* 3 BOIDS in their flocks */ if (fl > .02) { const gx = Math.floor(x / CS), gy = Math.floor(y / CS); let cx = 0, cy = 0, cz = 0, vx = 0, vy = 0, n = 0, sx = 0, sy = 0; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const L = G.get((gx + a) * 8192 + gy + b); if (!L) continue;
+              for (let q = 0; q < L.length; q += 1 + (L.length > 40 ? 2 : 0)) { const j = L[q]; if (j === i) continue; const jo = j * 3, ex = x - P[jo], ey = y - P[jo + 1], d2 = ex * ex + ey * ey; if (d2 > .0144) continue;
+                if (d2 < .0009) { const k2 = 1 / (d2 + 2e-4); sx += ex * k2; sy += ey * k2; } if (grp[j] === grp[i]) { cx += P[jo]; cy += P[jo + 1]; cz += P[jo + 2]; vx += V[jo]; vy += V[jo + 1]; n++; } } }
+            const kb = O.cohesion * fl; ax += sx * .0022 * kb; ay += sy * .0022 * kb; if (n) { ax += ((cx / n - x) * 9 + (vx / n - V[o]) * 2.2) * kb; ay += ((cy / n - y) * 9 + (vy / n - V[o + 1]) * 2.2) * kb; az += (cz / n - z) * 6 * kb; } }
+          /* THE ARMS' FIELD: a soft wall round the core */ { const ex = (x - c[0]) / 1.1, ey = (y - c[1]) / .8, ez = (z - c[2]) / .4, e = Math.hypot(ex, ey, ez); if (e > .85) { const k = 6 * (e - .85) / e; ax -= ex * 1.1 * k * 9; ay -= ey * .8 * k * 9; az -= ez * .4 * k * 9; } }
+          /* 4 THE ATTRACTOR: gravity-like, weak + far first, its own moment */ if (u > 0) { const g = 17 * O.pull * C.pull * jit[i * 4 + 3] * u * u * (1 + 2.5 * u) * (1 + 2.5 * esc), inv = 1 / (D + .22); ax += dx * inv * g; ay += dy * inv * g; az += dz * inv * g * 1.5; }
+          /* CAPTURE: as its pull rises, its SIDEWAYS velocity (across its line home) bleeds -- it spirals in instead of orbiting; the radial part stays free (the overshoot) */ if (u > 0 && D > 1e-4) { const hx = dx / D, hy = dy / D, hz = dz / D, vr = V[o] * hx + V[o + 1] * hy + V[o + 2] * hz, kt = 3.2 * u + 7 * esc; ax -= (V[o] - vr * hx) * kt * C.m; ay -= (V[o + 1] - vr * hy) * kt * C.m; az -= (V[o + 2] - vr * hz) * kt * C.m; }
+          /* drag: the class's linear drag, soft quadratic on top; LOW near home (it overshoots) */ const dr = C.dr * (1 - .6 * u) * (D < .12 ? .7 : 1), vv = Math.hypot(V[o], V[o + 1], V[o + 2]), q2 = .18 * vv; ax -= V[o] * (dr + q2); ay -= V[o + 1] * (dr + q2); az -= V[o + 2] * (dr + q2) + z * 0;
+          ax /= C.m; ay /= C.m; az /= C.m;
+          if ((u >= .55 && D < .08) || (tt > ta[i] + 1.15 && D < .3)) seat[i] = tt; }
+        V[o] += ax * h; V[o + 1] += ay * h; V[o + 2] += az * h; P[o] += V[o] * h; P[o + 1] += V[o + 1] * h; P[o + 2] += V[o + 2] * h; }
+      S.t = tt; }
+    for (let i = 0; i < N; i++) S.sp[i] = Math.hypot(V[i * 3], V[i * 3 + 1], V[i * 3 + 2]); };
+  return S; }
+
 function spl3Build() { const C = CHB.g; if (!C) return false; const g = SPL3.g = new THREE.Group(); g.name = 'spl3'; C.add(g); const D = CHB.DECK || .82;
   // the HOLOGRAM: the mark's outline as ribbons (one mesh per arm, revealed in drawing order), the fill on a plane; both additive, HDR (bloom)
   const ST = SPL3.st = spl3Strokes(), MHm = .42, CY = D + 1.18, CZ = .35; SPL3.mh = MHm; SPL3.c = new THREE.Vector3(0, CY, CZ);
@@ -112,23 +160,14 @@ function spl3Build() { const C = CHB.g; if (!C) return false; const g = SPL3.g =
     let sd = 4242; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647; const aC = new Float32Array(N * 2), aS = new Float32Array(N * 2);
     cells.forEach(([x, y], i) => { S.T.set([(x + G / 2 - TW / 2) / TH * MHm, CY - (y + G / 2 - TH / 2) / TH * MHm, CZ], i * 3); aC.set([x / TW, 1 - (y + G) / TH], i * 2); aS.set([r(), r()], i * 2);
       S.i0 = S.i0 || []; S.i0.push(i); });
-    /* (2083) HIS ROBITS SPLASH, PORTED (robits index.html, the #majia-splash script): his units are canvas px on a 390 x 844 phone (F = the layout's font size,
-       sc = F / 130); the logo plane maps to ours at k m / px (his ink height F * .72 px = our MHm) */
-    { const Wp = 390, Hp = 844, F = Math.min(Math.min(Wp, Hp * .52) * .30, Hp * .26, 168) * .68, sc = F / 130, kpx = MHm / (F * .72), cxp = Wp / 2, cyp = Hp * .468, GOLD = 2.39996323;
-      Object.assign(S, { kpx, cxp, cyp, sc, X: new Float32Array(N), Y: new Float32Array(N), VX: new Float32Array(N), VY: new Float32Array(N), ROT: new Float32Array(N), ROTV: new Float32Array(N), ZF: new Float32Array(N),
-        lx: new Float32Array(N), ly: new Float32Array(N), tx: new Float32Array(N), ty: new Float32Array(N), mr: new Float32Array(N), ma: new Float32Array(N), born: new Float32Array(N), bspd: new Float32Array(N), rel: new Float32Array(N),
-        k: new Float32Array(N), damp: new Float32Array(N), maxS: new Float32Array(N), seatJ: new Float32Array(N), ang0: new Float32Array(N), rotV0: new Float32Array(N), launched: new Uint8Array(N), released: new Uint8Array(N), f: -1, aF: null, aR: null });
-      for (let i = 0; i < N; i++) { S.lx[i] = cxp + S.T[i * 3] / kpx; S.ly[i] = cyp - (S.T[i * 3 + 1] - CY) / kpx;
-        const a = i * GOLD, rr = Math.sqrt((i + .5) / N), lobe = .4 + .6 * Math.abs(Math.cos(8 * a * .5)); S.mr[i] = Math.min(Wp, Hp) * .30 * rr * lobe; S.ma[i] = a;   /* _mandalaPolar: golden angle, 8 petals */
-        S.born[i] = Math.pow(i / N, .55) * 140 + r() * 60; S.bspd[i] = (.5 + r() * 1.9) * sc; S.rel[i] = Math.pow(r(), .75) * 300;   /* the staggered launch, the gentle burst, the staggered peel-off */
-        S.maxS[i] = (7 + r() * 9) * sc; S.k[i] = .013 + r() * .034; S.damp[i] = .885 + r() * .082; S.seatJ[i] = .82 + r() * .36;   /* HIS WIDE SPREAD: nobody finishes on the same beat */
-        S.ang0[i] = (r() - .5) * 2.2; S.rotV0[i] = (r() - .5) * .6; S.ZF[i] = r() * 2 - 1; } }
+    /* (2084) the FIELD drives every particle; tuning from the debug panel (localStorage jax.splTune: curl / vortex / cohesion / stagger) */
+    { let tu = {}; try { tu = JSON.parse(localStorage.getItem('jax.splTune') || '{}') || {}; } catch (e) {} S.F = majFieldMake(S.T, N, [SPL3.c.x, SPL3.c.y, SPL3.c.z], Object.assign({ tLaunch: SPL3T.blast }, tu)); S.P = S.F.P; S.V = S.F.V; }
     const aP = new THREE.InstancedBufferAttribute(S.P, 3); aP.setUsage(THREE.DynamicDrawUsage); const aV = new THREE.InstancedBufferAttribute(S.V, 3); aV.setUsage(THREE.DynamicDrawUsage); const aL = new THREE.InstancedBufferAttribute(new Float32Array(N), 1); aL.setUsage(THREE.DynamicDrawUsage); const aF = new THREE.InstancedBufferAttribute(new Float32Array(N), 1); aF.setUsage(THREE.DynamicDrawUsage); const aR = new THREE.InstancedBufferAttribute(new Float32Array(N), 1); aR.setUsage(THREE.DynamicDrawUsage); ig.setAttribute('aF', aF); ig.setAttribute('aR', aR); S.aF = aF; S.aR = aR; const aTn = new THREE.InstancedBufferAttribute(new Float32Array(N), 1); aTn.setUsage(THREE.DynamicDrawUsage); ig.setAttribute('aTn', aTn); S.aTn = aTn;
     ig.setAttribute('aP', aP); ig.setAttribute('aV', aV); ig.setAttribute('aL', aL); ig.setAttribute('aC', new THREE.InstancedBufferAttribute(aC, 2)); ig.setAttribute('aS', new THREE.InstancedBufferAttribute(aS, 2)); S.aP = aP; S.aV = aV; S.aL = aL;
     const U = SPL3.ptU = { map: { value: tex }, uT: { value: 0 }, uK: { value: 1 } };
     const m = new THREE.Mesh(ig, new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: THREE.NormalBlending, toneMapped: false, side: THREE.DoubleSide,   /* (2083) NORMAL blending, like his 2-D canvas: overlapping chips keep their own colour (additive summed the palette to white) */
       vertexShader: `attribute vec3 aP, aV; attribute vec2 aC, aS; attribute float aL, aF, aR, aTn; varying vec2 vUv; varying float vA, vS, vL, vF, vTn;
-        void main() { float near = clamp(1. - aF * 2.4, 0., 1.), scl = mix(1.9, 1., near),   /* (2083) in flight a readable chip (his ~3 px on a 393 phone), its exact cell once seated */ c = cos(aR), s = sin(aR); vec2 q = position.xy * scl; q = vec2(c * q.x - s * q.y, s * q.x + c * q.y);   /* his shard: tumbling in flight, unwinding as it seats */
+        void main() { float near = clamp(1. - aF * 2.4, 0., 1.), scl = mix(1.15, 1., near), sp = length(aV.xy), an = sp > .05 ? atan(aV.y, aV.x) : 0., c = cos(an), s = sin(an), st = 1. + min(2.8, sp * 1.3) * (1. - near); vec2 q = position.xy * scl * vec2(st, mix(.6, 1., near)); q = vec2(c * q.x - s * q.y, s * q.x + c * q.y);   /* (2084) a STREAK along its velocity, longer the faster; its exact cell once seated */
           vec3 pos = aP + vec3(q, 0.) * step(.001, aL); vF = aF; vTn = aTn;
           vUv = aC + uv * vec2(${(G / TW).toFixed(6)}, ${(G / TH).toFixed(6)}); vA = aL; vS = aS.x; vL = aS.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.); }`,
       fragmentShader: `uniform sampler2D map; uniform float uT, uK; varying vec2 vUv; varying float vA, vS, vL, vF, vTn; void main() { float a = texture2D(map, vUv).a;
@@ -136,7 +175,15 @@ function spl3Build() { const C = CHB.g; if (!C) return false; const g = SPL3.g =
         float sf = clamp(vF, 0., 1.), tn = clamp(vTn, 0., 1.); vec3 col = mix(vec3(1.2, 1.15, 1.3), c, tn);   /* COLOUR BY SPEED: neon while it flies, white as it seats */
         float near = clamp(1. - sf * 2.4, 0., 1.), al = mix(.85, a, near * near);   /* a solid chip in flight, its exact cell of the logo as it seats */
         float fl = .9 + .1 * sin(uT * 23. + vL * 60.); gl_FragColor = vec4(col * fl * (1. + .2 * tn), al * vA * uK); }` }));
-    m.frustumCulled = false; m.renderOrder = 8; g.add(m); SPL3.pts = m; SPL3.nPts = N; }
+    m.frustumCulled = false; m.renderOrder = 8; g.add(m); SPL3.pts = m; SPL3.nPts = N;
+    /* (2084) the TRAILS: a ring of the last 5 frames' positions, drawn as fading dots in each particle's colour */
+    { const K = 5, tg = new THREE.InstancedBufferGeometry(), b2 = new THREE.PlaneGeometry(cw * .7, cw * .7); tg.index = b2.index; tg.setAttribute('position', b2.attributes.position); tg.instanceCount = N * K;
+      const tP = new THREE.InstancedBufferAttribute(new Float32Array(N * K * 3), 3), tQ = new THREE.InstancedBufferAttribute(new Float32Array(N * K), 1), tS = new Float32Array(N * K); for (let k = 0; k < K; k++) for (let i = 0; i < N; i++) tS[k * N + i] = aS[i * 2];
+      tP.setUsage(THREE.DynamicDrawUsage); tQ.setUsage(THREE.DynamicDrawUsage); tg.setAttribute('aP', tP); tg.setAttribute('aQ', tQ); tg.setAttribute('aS', new THREE.InstancedBufferAttribute(tS, 1));
+      const tm = new THREE.Mesh(tg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.NormalBlending, toneMapped: false,
+        vertexShader: 'attribute vec3 aP; attribute float aQ, aS; varying float vQ, vS; void main() { vQ = aQ; vS = aS; gl_Position = projectionMatrix * modelViewMatrix * vec4(aP + position * (.4 + .6 * aQ), 1.); }',
+        fragmentShader: 'varying float vQ, vS; void main() { vec3 c = vS < .25 ? vec3(1.25, .22, .95) : vS < .5 ? vec3(.72, .38, 1.3) : vS < .75 ? vec3(.22, .9, 1.3) : vec3(.3, 1.3, .8); gl_FragColor = vec4(c, vQ * .55); }' }));
+      tm.frustumCulled = false; tm.renderOrder = 7; g.add(tm); S.trail = { K, aP: tP, aQ: tQ, hist: Array.from({ length: K }, () => new Float32Array(N * 3)), fr: -1 }; } }
   // the IGNITION: a hot bolt shot into the core, then the grenade's own SWIRL BLAST (03g STY: its geometry + material, one instance of our own, held whole)
   { const bolt = SPL3.bolt = new THREE.Mesh(new THREE.SphereGeometry(.028, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2.2, 3.2), toneMapped: false })); bolt.visible = false; g.add(bolt);
     const tr = SPL3.trail = new THREE.Mesh(new THREE.CylinderGeometry(.006, .02, 1, 8, 1, true).translate(0, -.5, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, .6, 2.2), toneMapped: false, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); tr.visible = false; g.add(tr);
@@ -151,40 +198,17 @@ function spl3Build() { const C = CHB.g; if (!C) return false; const g = SPL3.g =
 const _s3V = new THREE.Vector3(), _s3W = new THREE.Vector3(), _s3Q = new THREE.Quaternion();
 function spl3PenAt(J, k) { const want = k * J.L, S = J.seq; let lo = 0, hi = S.length - 1; if (!S.length) return { i: 0, p: [0, 0] }; while (lo < hi) { const m = (lo + hi) >> 1; if (S[m][0] < want) lo = m + 1; else hi = m; } return { i: lo, p: [S[lo][1], S[lo][2]] }; }
 // the timeline (s): light on .0-.6 | draw .7-2.5 | fill 2.55 | hold | retract 3.0 | glitch-out 3.45-3.85 | dark 4.2
-const SPL3T = { light: [0, .35], bolt: [.2, .6], blast: .6, arrive: [.6, 2.5], holo: 2.6, ret: 9, out: [9, 9], end: 4.1, xfade: [2.85, 3.2], sceneOut: [2.87, 3.4], fadeOut: 3.5, fill: 9, SPD: 1.35 }; SPL3.end = SPL3T.end;   /* (2083) his ROBITS splash clock (ms from the blast) x SPD: bloom 0-620, peel-off ~620-1300, lock 1670-2570, the seat ring after -> seated ~2.5 s | hologram 2.6 | solidify 2.85-3.2 | hold | fade 3.5-4.1 */
-/* (2083, Colin on 2082: "go look at the ROBITS one ... no recoil, no rubber, no rebound, no elegance, no noise, no swirls, no colour variation by velocity")
-   HIS SPLASH'S MOTION, PORTED: his per-frame step (60 Hz x SPD) in his own px units on the logo plane, then mapped into the room (+ a little depth):
-   launch staggered out of the core with a gentle burst toward its seat on a SPINNING 8-petal mandala (faster near the centre, a whisper of anti-damping);
-   peel-off staggered from 620 ms with a TANGENTIAL kick (1.9) and k x 1.35 toward its own logo cell; per-particle springs with his WIDE spread; the lock
-   1670-2570 ms that keeps the energy (pull .15, bleed .16); then the ELASTIC SEAT (k .115 x its own .82-1.18, damp .78: ~4 recoils, ~26 % overshoot).
-   On top (ours): a light boids layer (separation + alignment, grid hash) + curl noise while it blooms and swirls, fading out with the lock. */
-function spl3Sim(t) { const S = SPL3.sim, N = S.N, T = SPL3T, c = SPL3.c, want = Math.floor(Math.max(0, t - T.blast - .1) * 60 * T.SPD);   /* the swarm leaves as the pop fades */
-  if (want < S.f || S.f < 0) { for (let i = 0; i < N; i++) { const a = S.ma[i], r0 = 2 + ((i * 7919) % 50) / 10; S.X[i] = S.cxp + Math.cos(a) * r0; S.Y[i] = S.cyp + Math.sin(a) * r0; S.VX[i] = S.VY[i] = 0; S.ROT[i] = (S.ang0[i]) * 1.8; S.ROTV[i] = S.rotV0[i]; S.launched[i] = 0; S.released[i] = 0; S.tx[i] = S.X[i]; S.ty[i] = S.Y[i]; S.Kr = S.Kr || S.k.slice(); S.k.set(S.Kr); } S.f = 0; }
-  const cl = x => x < 0 ? 0 : x > 1 ? 1 : x, CS = 8, G = S.grid || (S.grid = new Map());
-  while (S.f < want) { S.f++; const e = S.f * 1000 / 60, ts = e / 1000, lock = cl((e - 1670) / 900);
-    if (lock < .6) { G.clear(); for (let i = 0; i < N; i++) { if (!S.launched[i]) continue; const key = ((S.X[i] / CS) | 0) * 4096 + ((S.Y[i] / CS) | 0); let L = G.get(key); if (!L) G.set(key, L = []); L.push(i); } }
-    for (let i = 0; i < N; i++) {
-      if (!S.launched[i]) { if (e >= S.born[i]) { S.launched[i] = 1; S.VX[i] = Math.cos(S.ma[i]) * S.bspd[i]; S.VY[i] = Math.sin(S.ma[i]) * S.bspd[i]; } else continue; }
-      if (!S.released[i]) { const a = S.ma[i] + ts * 1.6 * (1 + 120 / Math.max(24, S.mr[i])); S.tx[i] = S.cxp + Math.cos(a) * S.mr[i]; S.ty[i] = S.cyp + Math.sin(a) * S.mr[i] * .92;   /* THE FLOWER SPINS */
-        if (e >= 620 && e >= Math.max(620, S.born[i] + 380) + S.rel[i]) { S.released[i] = 1; S.tx[i] = S.lx[i]; S.ty[i] = S.ly[i]; const dx = S.X[i] - S.cxp, dy = S.Y[i] - S.cyp, dl = Math.hypot(dx, dy) || 1; S.VX[i] += -dy / dl * 1.9; S.VY[i] += dx / dl * 1.9; S.k[i] *= 1.35; } }   /* PEEL OFF with a swirl */
-      let vx = S.VX[i], vy = S.VY[i], x = S.X[i], y = S.Y[i]; const dx = S.tx[i] - x, dy = S.ty[i] - y;
-      if (lock < .6) { const fade = 1 - lock / .6; let sx = 0, sy = 0, ax = 0, ay = 0, n = 0; const gx = (x / CS) | 0, gy = (y / CS) | 0;   /* + the light boids layer */
-        for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) { const L = G.get((gx + u) * 4096 + gy + v); if (!L) continue; for (let q = 0; q < L.length && n < 16; q++) { const j = L[q]; if (j === i) continue; const ex = x - S.X[j], ey = y - S.Y[j], d2 = ex * ex + ey * ey; if (d2 > 64) continue; n++; if (d2 < 16) { sx += ex / (d2 + 1); sy += ey / (d2 + 1); } ax += S.VX[j]; ay += S.VY[j]; } }
-        if (n) { vx += (sx * .35 + (ax / n - vx) * .035) * fade; vy += (sy * .35 + (ay / n - vy) * .035) * fade; }
-        vx += Math.sin(y * .031 + e * .0021 + i * .7) * .09 * fade; vy += Math.cos(x * .029 - e * .0017 + i * .3) * .09 * fade; }   /* curl-ish noise */
-      if (lock >= 1) { const k = .115 * S.seatJ[i]; vx = (vx + dx * k) * .78; vy = (vy + dy * k) * .78; x += vx; y += vy; S.ROT[i] += -S.ROT[i] * .12; S.ROTV[i] = (S.ROTV[i] - S.ROT[i] * .05) * .9; }   /* THE ELASTIC SEAT */
-      else { vx = (vx + dx * S.k[i]) * S.damp[i]; vy = (vy + dy * S.k[i]) * S.damp[i]; const sp = Math.hypot(vx, vy); if (sp > S.maxS[i]) { vx = vx / sp * S.maxS[i]; vy = vy / sp * S.maxS[i]; }
-        x += vx; y += vy; S.ROTV[i] += -S.ROT[i] * .03; S.ROTV[i] *= .93; S.ROT[i] += S.ROTV[i];
-        if (!S.released[i]) { vx *= 1.004; vy *= 1.004; }
-        if (lock > 0) { const sm = lock * lock * (3 - 2 * lock); x += (S.tx[i] - x) * sm * .15; y += (S.ty[i] - y) * sm * .15; vx *= 1 - sm * .16; vy *= 1 - sm * .16; S.ROT[i] += -S.ROT[i] * sm * .15; S.ROTV[i] *= 1 - sm * .16; } }   /* KEEP THE ENERGY */
-      S.X[i] = x; S.Y[i] = y; S.VX[i] = vx; S.VY[i] = vy; } }
-  /* into the room: his px -> our metres on the logo plane, a little depth while it flies */
-  const P = S.P, V = S.V, rate = 60 * T.SPD * S.kpx, lk = Math.min(1, Math.max(0, (S.f * 1000 / 60 - 1670) / 900)), lsm = lk * lk * (3 - 2 * lk);   /* the TINT: full palette in flight, white through the lock (fast ones keep it longest) */
-  for (let i = 0; i < N; i++) { const o = i * 3, on = S.launched[i] && t >= T.blast, sp = Math.hypot(S.VX[i], S.VY[i]), sf = Math.min(1, sp / (S.maxS[i] * .85)), near = Math.min(1, Math.max(0, 1 - sf * 2.4));
-    P[o] = c.x + (S.X[i] - S.cxp) * S.kpx; P[o + 1] = c.y - (S.Y[i] - S.cyp) * S.kpx; P[o + 2] = c.z + S.ZF[i] * .07 * (1 - near); V[o] = S.VX[i] * rate; V[o + 1] = -S.VY[i] * rate; V[o + 2] = 0;
-    S.aTn.array[i] = Math.max(Math.min(1, sf * 2.2), 1 - lsm); S.aL.array[i] = on && t >= T.blast + .1 ? 1 : 0; S.aF.array[i] = S.released[i] ? sf : Math.max(sf, .5);   /* blooming = in flight (tinted, tumbling) */ S.aR.array[i] = S.ROT[i] * (1 - near) + S.ang0[i] * (1 - near); }
-  if (S.trace) for (const [i, L] of S.trace) L.push([t, P[i * 3], P[i * 3 + 1], P[i * 3 + 2], Math.hypot(V[i * 3], V[i * 3 + 1])]);
-  S.aP.needsUpdate = S.aV.needsUpdate = S.aL.needsUpdate = S.aF.needsUpdate = S.aR.needsUpdate = S.aTn.needsUpdate = true; }
+const SPL3T = { light: [0, .3], bolt: [.15, .45], blast: .45, arrive: [1, 3.6], holo: 3.35, ret: 9, out: [9, 9], end: 4.6, xfade: [3.55, 3.9], sceneOut: [3.57, 4.1], fadeOut: 4.0, fill: 9 }; SPL3.end = SPL3T.end;   /* (2084) bolt .15-.45 | the pop .45 | the FIELD: out, curl + swirl + flocks ~.5-2.5, the pulls (staggered, per particle) ~1-3.6, the seat recoils -> formed ~3.3 (the last few under the crossfade) | solidify 3.55-3.9 | hold | fade 4.0-4.6 */
+/* (2084) the FIELD, stepped to t (spl3 majFieldMake: curl noise, a breathing vortex, boids in 30 flocks, per-particle staggered attractors, the seat
+   recoils; three classes); into the shader: position, velocity (the streak), speed (the tint), plus a 5-frame TRAIL ring of past positions */
+function spl3Sim(t) { const S = SPL3.sim, F = S.F, N = S.N; F.step(t); const T = SPL3T;
+  for (let i = 0; i < N; i++) { const sp = F.sp[i], sf = Math.min(1, sp / 2.6), on = t >= F.tl[i]; S.aL.array[i] = on ? 1 : 0; S.aF.array[i] = F.seat[i] >= 0 ? Math.min(sf, .1) : sf;   /* seated: its recoil wobbles, it never stretches into a spike */ S.aR.array[i] = 0;
+    S.aTn.array[i] = F.seat[i] >= 0 ? Math.min(1, sf * 3) * Math.max(0, 1 - (t - F.seat[i]) * 1.4) : Math.max(.35, Math.min(1, sf * 1.6)); }   /* the palette in flight (by speed), white once seated */
+  if (S.trail) { const R = S.trail, K = R.K, fr = Math.round(t * 30); if (fr !== R.fr) { if (fr < R.fr || R.fr < 0) { for (let k = 0; k < K; k++) R.hist[k].set(F.P); } else { const last = R.hist.pop(); last.set(F.P); R.hist.unshift(last); } R.fr = fr;
+      const A = R.aP.array, Q = R.aQ.array; for (let k = 0; k < K; k++) { const H = R.hist[k]; for (let i = 0; i < N; i++) { const o = (k * N + i) * 3; A[o] = H[i * 3]; A[o + 1] = H[i * 3 + 1]; A[o + 2] = H[i * 3 + 2]; Q[k * N + i] = (F.seat[i] >= 0 && F.sp[i] < .3) || t < F.tl[i] ? 0 : (1 - k / K) * Math.min(1, F.sp[i] / 1.2); } }
+      R.aP.needsUpdate = R.aQ.needsUpdate = true; } }
+  if (S.trace) for (const [i, L] of S.trace) L.push([t, F.P[i * 3], F.P[i * 3 + 1], F.P[i * 3 + 2], F.sp[i]]);
+  S.aP.array.set(F.P); S.aV.array.set(F.V); S.aP.needsUpdate = S.aV.needsUpdate = S.aL.needsUpdate = S.aF.needsUpdate = S.aR.needsUpdate = S.aTn.needsUpdate = true; }
 function spl3Pose(t) { const ss = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); }, T = SPL3T, D = CHB.DECK || .82, C = CHB.g, c = SPL3.c;
   /* the 2075 room (the 2041 one at ~75 %); a flash at the blast */
   const L = t < T.light[1] ? (t < .1 ? 0 : t < .15 ? .6 : t < .22 ? .1 : ss(.22, .45, t)) : 1, DIM = SPL3.DIM ?? .75, fl = t > T.blast ? Math.exp(-(t - T.blast) * 7) : 0;
