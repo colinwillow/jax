@@ -37,13 +37,16 @@ function terOwner(i, j) { const O = TER.own; return O ? O[(j * TER.N + i) * 4] -
 function terCounts() { const n = [0, 0, 0, 0], O = TER.own; if (!O) return n; for (let q = 0; q < TER.N * TER.N; q++) { const v = O[q * 4]; if (v) n[v - 1]++; } return n; }
 function terReset() { const O = TER.own; O.fill(0); for (let k = 0; k < 4; k++) { const [bx, bz] = terBase(k), t = terTileAt(bx, bz); if (!t) continue; for (const [a, b] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) terSet(t[0] + a, t[1] + b, k); } TER.tex.needsUpdate = true; }
 // a clear standing spot near a team's base (ground level, nothing in the body's box), else the base centre
-function terSpot(k) { const [bx, bz] = terBase(k);
-  for (let t = 0; t < 40; t++) { const a = Math.random() * 6.283, r = 2 + Math.random() * (6 + t * .3), x = bx + Math.sin(a) * r, z = bz + Math.cos(a) * r; if (!terIn(x, z, 2)) continue;
+function terSpot(k) { let [bx, bz] = terBase(k);
+  if (TER.own && TER.st === 'play' && Math.random() < .6) { const L = []; for (let j = 0; j < TER.N; j++) for (let i = 0; i < TER.N; i++) if (terOwner(i, j) === k) L.push([i, j]);   /* (Colin: "respawn at your team's tiles") */
+    let best = null, bs = -1; for (let n = 0; n < Math.min(8, L.length); n++) { const [i, j] = L[Math.floor(Math.random() * L.length)], x = terTileX(i), z = terTileZ(j); let d = 99; for (const b of terBodies()) if (b.t !== k) d = Math.min(d, Math.hypot(b.p.x - x, b.p.z - z)); if (d > bs) { bs = d; best = [x, z]; } }
+    if (best && bs > 14) [bx, bz] = best; }
+  for (let t = 0; t < 40; t++) { const a = Math.random() * 6.283, r = Math.random() * (3.5 + t * .3), x = bx + Math.sin(a) * r, z = bz + Math.cos(a) * r; if (!terIn(x, z, 2)) continue;
     const y = Math.max(0, groundUnder(x, z, 1.2)); overlaps(x - HALF, y + .02, z - HALF, x + HALF, y + HEIGHT, z + HALF, OV); if (OV.length) continue; return [x, y, z]; }
   return [bx, 0, bz]; }
 function terFaceIn(k) { const d = TER.teams[k].dir; return Math.atan2(-d[0], -d[1]); }   /* (yaw = atan2(dx, dz)) looking down the arm to the centre */
 // 04 hpTick's respawn: hers at her base while a match is on
-function terRespawn() { if (!TER.on || TER.st === 'idle') return null; const s = terSpot(0); camYaw = player.yaw = terFaceIn(0); return new THREE.Vector3(s[0], s[1] + .05, s[2]); }
+function terRespawn() { if (!TER.on || TER.st === 'idle') return null; const s = terSpot(0); camYaw = player.yaw = Math.atan2(terCX() - s[0], terCZ() - s[2]);   /* facing the middle */ return new THREE.Vector3(s[0], s[1] + .05, s[2]); }
 
 // ---- THE BOARD: one ground mesh over the plus's box, one shader, the 28 x 28 ownership texture
 function terBoardBuild() { const N = TER.N, D = new Uint8Array(N * N * 4); TER.own = D;
@@ -54,6 +57,7 @@ function terBoardBuild() { const N = TER.N, D = new Uint8Array(N * N * 4); TER.o
     vertexShader: `varying vec2 vW; varying float vD; void main() { vec4 w = modelMatrix * vec4(position, 1.); vW = w.xz; vec4 mv = viewMatrix * w; vD = -mv.z; gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `uniform sampler2D uT; uniform vec3 uC[4]; uniform vec2 uO; uniform float uH, uA, uTime, uGrid; varying vec2 vW; varying float vD;
       float own(vec2 id) { if (id.x < 0. || id.y < 0. || id.x > 27. || id.y > 27.) return 0.; return floor(texture2D(uT, (id + .5) / 28.).r * 255. + .5); }
+      vec4 cell(vec2 id) { return texture2D(uT, (id + .5) / 28.); }
       vec3 tcol(float o) { return o < 1.5 ? uC[0] : o < 2.5 ? uC[1] : o < 3.5 ? uC[2] : uC[3]; }
       void main() { vec2 X = vW - uO, c = abs(X - uH); if (!((c.x <= uA && c.y <= uH) || (c.x <= uH && c.y <= uA))) discard;
         vec2 g = X / 8., id = floor(g), f = fract(g) * 8.; float o = own(id);
@@ -67,6 +71,12 @@ function terBoardBuild() { const N = TER.N, D = new Uint8Array(N * N * 4); TER.o
           float ed = min(min(L, R), min(U, Dn)), edge = 1. - smoothstep(.12, .12 + aa * 2. + .35, ed);
           float pulse = .85 + .15 * sin(uTime * 2.2 + (id.x + id.y) * .35);
           col = tc * (1.3 + 1.2 * edge); a = max(a, .1 * pulse + .58 * edge); }
+        vec4 C = cell(id); float ct = floor(C.b * 255. + .5), pr = C.g, fl = C.a;
+        /* TAKING IT: the taker's colour grows out from the middle of the tile as a square, a bright rim on its edge */
+        if (ct > .5 && pr > .004) { vec2 q = abs(f - 4.); float m = max(q.x, q.y), R = 4. * pr, ins = 1. - smoothstep(R - .05, R + .05, m), rim = (1. - smoothstep(.0, .22, abs(m - R))) * step(m, R + .3);
+          vec3 cc = tcol(ct); col = mix(col, cc * 1.6, ins * .85); a = max(a, ins * (.32 + .12 * sin(uTime * 14.))); col += cc * 2.2 * rim; a = max(a, rim * .9); }
+        /* THE FLIP: the whole tile flashes white-hot in its new colour, then settles */
+        if (fl > .004) { col = mix(col, (o > .5 ? tcol(o) : vec3(1.)) * 2.4 + vec3(.6) * fl, fl); a = max(a, fl * .95); }
         gl_FragColor = vec4(col, a * fade); }` });
   const m = TER.board = new THREE.Mesh(g, mat); m.position.set(terCX(), SW.h + .02, terCZ()); m.renderOrder = 2; m.frustumCulled = false; m.name = 'ter_board'; m.userData.noLook = true; scene.add(m); }
 
@@ -133,35 +143,166 @@ function terPill() { const H = TER.hud; if (!H) return; const show = TER.st === 
 // ---- THE MATCH
 function terTeamsOf(S) { const L = []; for (let q = 0; q < S - 1; q++) L.push(0); for (let k = 1; k < 4; k++) for (let q = 0; q < S; q++) L.push(k); return L; }
 function terStart() { const H = TER.hud; H.c.style.display = 'none'; terReset(); TER.kills = [0, 0, 0, 0]; TER.k0 = null; TER.left = TER.len * 60; TER.t = 0; TER.st = 'play';
-  const teams = terTeamsOf(TER.size); try { botMatch(teams.length, { teams, youTeam: 0, spawn: B => terSpot(B.team >= 0 && B.team < 4 ? B.team : 1) }); } catch (e) { TER.err = 'bots: ' + e.message; }
+  const teams = terTeamsOf(TER.size); TER.seatT = teams; TER.seat = []; if (TER.cap) { TER.cap.fill(0); TER.capT.fill(-1); TER.flash.fill(0); TER.live.clear(); } BOT.recFn = terSeatRec; BOT.goalFn = terGoal;
+  try { botMatch(teams.length, { teams, youTeam: 0, spawn: B => terSpot(B.team >= 0 && B.team < 4 ? B.team : 1) }); } catch (e) { TER.err = 'bots: ' + e.message; }
   for (const B of BOT.list || []) try { botSpawn(B); } catch (e) {}   /* PLAY AGAIN: every bot back to its base */
   const P = player, s = terSpot(0); P.pos.set(s[0], s[1] + .05, s[2]); P.vel.set(0, 0, 0); P.safe = P.pos.clone(); camYaw = P.yaw = terFaceIn(0); P.hp = HP.max; try { hpDraw(); } catch (e) {}
   try { if (typeof toastSay === 'function') toastSay('HOLD THE MOST TILES'); } catch (e) {} }
 function terScore() { return terCounts(); }   /* (later modes: 'hold' = points per second per held zone, 'elim' / 'lives' = bodies left) */
 function terEnd() { if (TER.st !== 'play') return; TER.st = 'end'; terKills(); const n = terScore(), K = TER.kills; let w = -1, best = -1, tie = false;
   for (let k = 0; k < 4; k++) { const v = n[k] * 1000 + K[k]; if (v > best) { best = v; w = k; tie = false; } else if (v === best) tie = true; }
-  if (tie) w = -1; try { botMatch(0, { teams: [], youTeam: 0 }); } catch (e) {} terCardEnd(n, w); }
+  if (tie) w = -1; BOT.goalFn = null; try { botMatch(0, { teams: [], youTeam: 0 }); } catch (e) {} terCardEnd(n, w); }
 // team kills: hers + her team's bots + each team's bots (from the bots' own tallies, counted since the start)
 function terKills() { const K = [0, 0, 0, 0], k0 = TER.k0 || (TER.k0 = { you: BOT.youK || 0 }); K[0] += (BOT.youK || 0) - k0.you; for (const B of BOT.list || []) { const t = B.team; if (t >= 0 && t < 4) K[t] += B.k || 0; } TER.kills = K; }
 
+// ================================================================ (2049, Colin played 2048: "basically just Deathmatch, I didn't see the takeover"; "every bot is cyan";
+// "team colour is really really really not obvious"; "when you die you don't explode, you just fall") THE TAKEOVER, BOT HEROES, TEAM COLOURS, THE DEATH.
+//   TAKEOVER: a tile under a body flips to that body's team over TER.capS (2 s) while no enemy stands on it (two teams on it = it holds); leave it and the
+//   progress drains (TER.drain s). Shown on the board (the taker's colour grows out from the tile's middle, the flip flashes white-hot), a sound, the score bar
+//   (team tile counts) + the plus MAP top-right. Bots go for it: with nobody to fight, a roaming bot heads for a tile its team doesn't own and stands in it (BOT.goalFn).
+//   BOT HEROES: TER.heroN more heroes load on this page (random from the roster, low textures as bots wear them -- 12 botLowTex); every seat gets a hero, no repeats
+//   inside a team where the pool allows (BOT.recFn). The pool waits up to 20 s for them, then takes what is loaded.
+//   TEAM COLOURS (no new art): ONE patch on every hero material (bots share their hero's materials, so the tint is found by WORLD POSITION, the same trick as
+//   09's hit flash): each body's feet + team go in a 16-slot uniform; a hero pixel inside a body's column (r .9 m, -.3..2.4 m) is that body's team -- its
+//   ARMOUR (saturated albedo, not skin-like, not her cyan) is turned to the team colour, and a team-colour RIM lights its silhouette. A per-hero MASK replaces
+//   the guess when images/heroes/<id>_teammask.webp exists (the body texture's UV layout; white = tint, black = keep). MARKERS: a chevron over each teammate,
+//   a diamond over each enemy you can see, in its team colour, dark-outlined (DOM, over the CRT pass).
+//   DEATH: she SHATTERS (11 netKoBurstMe, the online versus death, gear and all), the K.O. beat, then a countdown ("BACK IN 3") and she is back on her team's
+//   tiles; bots shatter (11 NETKO.botBurst) and come back on theirs (spawnFn).
+Object.assign(TER, { capS: 2, drain: 3, downT: 4, heroN: 3, heroes: [], seat: [], seatT: null, cap: null, capT: null, flash: null, live: new Set(), heroT0: 0 });
+// every body on the board right now: { p, t (team), me }
+const _terB = []; function terBodies() { _terB.length = 0; const P = player; if (P && !P.down) _terB.push({ p: P.pos, t: 0, me: 1 });
+  for (const B of BOT.list || []) if (!B.down && B.root && B.root.visible && B.team >= 0 && B.team < 4) _terB.push({ p: B.pos, t: B.team, B }); return _terB; }
+// ---- THE TAKEOVER (10 x a second)
+function terCapTick(dt) { const N = TER.N; if (!TER.cap) { TER.cap = new Float32Array(N * N); TER.capT = new Int8Array(N * N).fill(-1); TER.flash = new Float32Array(N * N); }
+  const occ = new Map(); for (const b of terBodies()) { if (b.p.y > 14) continue; const t = terTileAt(b.p.x, b.p.z); if (!t || !terOnBoard(t[0], t[1])) continue; const q = t[1] * N + t[0]; occ.set(q, (occ.get(q) || 0) | (1 << b.t)); }
+  const C = TER.cap, CT = TER.capT, F = TER.flash, O = TER.own; let dirty = false;
+  for (const [q, mask] of occ) { const solo = (mask & (mask - 1)) === 0; if (!solo) continue; const t = Math.log2(mask), own = O[q * 4] - 1;   /* contested: it holds */
+    if (own === t) { if (C[q] > 0 && CT[q] !== t) { C[q] = Math.max(0, C[q] - dt / TER.drain * 2); TER.live.add(q); } continue; }   /* a defender on its own tile pushes a taker's progress back */
+    if (CT[q] !== t) { if (C[q] > 0) { C[q] = Math.max(0, C[q] - dt / TER.drain * 2); TER.live.add(q); continue; } CT[q] = t; }
+    C[q] += dt / TER.capS; TER.live.add(q);
+    if (C[q] >= 1) { const i = q % N, j = (q - i) / N; terSet(i, j, t); C[q] = 0; CT[q] = -1; F[q] = 1; terFlipFx(i, j, t, own); } }
+  for (const q of TER.live) { if (!occ.has(q) && C[q] > 0) { C[q] = Math.max(0, C[q] - dt / TER.drain); if (C[q] === 0) CT[q] = -1; }
+    if (F[q] > 0) F[q] = Math.max(0, F[q] - dt * 1.4);
+    O[q * 4 + 1] = Math.round(Math.min(1, C[q]) * 255); O[q * 4 + 2] = CT[q] + 1; O[q * 4 + 3] = Math.round(F[q] * 255); dirty = true;
+    if (C[q] <= 0 && F[q] <= 0) TER.live.delete(q); }
+  if (dirty) TER.tex.needsUpdate = true; }
+// a flip: a ring of team-colour sparks off the tile's edges, a sound (by how near she is; hers louder + brighter)
+function terFlipFx(i, j, t, was) { const x = terTileX(i), z = terTileZ(j), d = Math.hypot(player.pos.x - x, player.pos.z - z); TER.flips = (TER.flips || 0) + 1; if (d > 60) return;
+  const c = new THREE.Color(TER.teams[t].col), rgb = [c.r * 3, c.g * 3, c.b * 3], P = new THREE.Vector3();
+  for (let k = 0; k < 16; k++) { const s = k % 4, u = (k >> 2) / 4 + .125, ex = s === 0 ? -4 : s === 1 ? 4 : -4 + u * 8, ez = s === 2 ? -4 : s === 3 ? 4 : -4 + u * 8; P.set(x + (s < 2 ? ex : ex), SW.h + .1, z + (s < 2 ? -4 + u * 8 : ez));
+    try { spark(P, new THREE.Vector3(Math.sign(P.x - x) * rand(.5, 2), rand(3, 6), Math.sign(P.z - z) * rand(.5, 2)), rand(.4, .7), rand(.12, .2), k, rgb, { drag: 2.5 }); } catch (e) {} }
+  try { const v = Math.max(.15, 1 - d / 60); if (t === 0) sfxSet('ui', .75 * v, 1.55, 1.65); else sfxSet('clang', .4 * v, was === 0 ? .7 : 1.25, was === 0 ? .8 : 1.35); } catch (e) {}   /* hers: a bright chime; theirs: a clank, low when it was hers */
+  if (was === 0 && d < 40) try { if (typeof toastSay === 'function') toastSay(TER.teams[t].name + ' TOOK A TILE'); } catch (e) {} }
+// ---- BOTS: the objective (12 botPlan's roam asks BOT.goalFn)
+function terGoal(B) { if (!TER.on || TER.st !== 'play') return null; const t = B.team, cur = terTileAt(B.pos.x, B.pos.z);
+  if (cur && terOnBoard(cur[0], cur[1]) && terOwner(cur[0], cur[1]) !== t) { const x = terTileX(cur[0]), z = terTileZ(cur[1]); return _terGV(B).set(x + rand(-2.5, 2.5), B.pos.y, z + rand(-2.5, 2.5)); }   /* standing in one: stay in it */
+  const g = B.terG; if (g && terOwner(g[0], g[1]) !== t && BOT.t - g[2] < 14) return _terGV(B).set(terTileX(g[0]), B.pos.y, terTileZ(g[1]));
+  let best = null, bs = 1e9; for (let n = 0; n < 28; n++) { const i = Math.floor(Math.random() * TER.N), j = Math.floor(Math.random() * TER.N); if (!terOnBoard(i, j)) continue; const o = terOwner(i, j); if (o === t) continue;
+    const x = terTileX(i), z = terTileZ(j), d = Math.hypot(x - B.pos.x, z - B.pos.z) * rand(.7, 1.3) + Math.hypot(x - terCX(), z - terCZ()) * .25 - (o >= 0 ? 6 : 0); if (d < bs) { bs = d; best = [i, j]; } }
+  if (!best) return null; B.terG = [best[0], best[1], BOT.t]; return _terGV(B).set(terTileX(best[0]), B.pos.y, terTileZ(best[1])); }
+function _terGV(B) { return B._terGV || (B._terGV = new THREE.Vector3()); }
+// ---- BOT HEROES
+function terHeroLoad() { if (TER.heroT0) return; TER.heroT0 = performance.now(); const pool = CHARS.filter(c => c.id !== charId && !c.dev); for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+  const want = pool.slice(0, TER.heroN + 2); let got = 0;   /* a spare or two: a hero without the pistol pack can't be a bot */
+  const next = () => { const def = want.shift(); if (!def || got >= TER.heroN) return; try { loadChar(hvarCur ? hvarCur(def) || def : def).then(r => { try { terPatchRec(r); heroWarm(r); } catch (e) {} const key = Object.keys(RECS).find(k => RECS[k] === r); if (key && r.act && r.act.p_run) { got++; TER.heroes.push(key); } next(); }, () => next()); } catch (e) { next(); } };
+  next(); }
+function terRecIds() { const ids = [charId, ...TER.heroes].filter(id => RECS[id] && RECS[id].act && RECS[id].act.p_run); return [...new Set(ids)]; }
+// each seat's hero: no repeats inside a team where the pool allows; your own team never wears your hero
+function terSeatRec(i) { if (!TER.on || TER.st === 'idle') return undefined; const T = TER.seatT; if (!T) return undefined;
+  if (TER.seat[i] && RECS[TER.seat[i]]) return RECS[TER.seat[i]];
+  const ids = terRecIds(), waited = performance.now() - TER.heroT0 > 8000; if (ids.length < Math.min(1 + TER.heroN, 4) && !waited) return null;   /* still loading: the seat waits */
+  const team = T[i], used = new Set(TER.seat.filter((s, k) => s && T[k] === team)); if (team === 0) used.add(charId);
+  const count = id => TER.seat.filter(s => s === id).length; let pick = ids.filter(id => !used.has(id)).sort((a, b) => count(a) - count(b))[0]; if (!pick) pick = ids.filter(id => id !== charId)[0] || ids[0];
+  TER.seat[i] = pick; return RECS[pick]; }
+// a seat re-made in place (same index, same team) with a better hero: when the pool grew after it was made, at its death (it is shattered + hidden then)
+function terRemake(B) { const k = BOT.list.indexOf(B); if (k < 0) return false; const old = TER.seat[B.i]; TER.seat[B.i] = null; let nb = null; try { nb = botMake(B.i); } catch (e) {} if (!nb) { TER.seat[B.i] = old; return false; }
+  nb.k = B.k || 0; nb.d = B.d || 0; try { botFree(B); } catch (e) {} BOT.list[k] = nb; try { botTeams(); } catch (e) {} if (B.down > 0) { nb.down = B.down; nb.root.visible = false; nb.goneFx = 1; } return true; }
+function terBetter(B) { const ids = terRecIds(), id = TER.seat[B.i]; if (!id || ids.length < 2) return false; const T = TER.seatT; if (!T) return false;
+  const mates = TER.seat.filter((s, k) => s === id && k !== B.i && T[k] === T[B.i]).length; if (!(mates > 0 || (T[B.i] === 0 && id === charId))) return false;
+  const used = new Set(TER.seat.filter((s, k) => s && k !== B.i && T[k] === T[B.i])); if (T[B.i] === 0) used.add(charId); return ids.some(x => !used.has(x)); }
+function terReseat() { for (const B of (BOT.list || []).slice()) if ((B.down > .3 || !B.root.visible || B.pos.distanceTo(camera.position) > 32) && terBetter(B)) { terRemake(B); break; } }   /* one a second: a dead one, or one far from her camera (the swap is out of sight) */
+// ---- TEAM COLOURS: the hero patch
+const TERU = { uTB: { value: Array.from({ length: 16 }, () => new THREE.Vector4()) }, uTC: { value: TER.teams.map(T => new THREE.Color(T.col)) }, uTRim: { value: .9 }, uTArm: { value: .85 } };
+const TERBLANK = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); TERBLANK.needsUpdate = true;
+function terPatchMat(m, id) { if (!m || m.userData.terT || !(m.isMeshStandardMaterial || m.isMeshPhysicalMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshToonMaterial)) return; m.userData.terT = 1;
+  const MU = m.userData.terMU = { uTMask: { value: TERBLANK }, uTMOn: { value: 0 } }; terMaskLoad(id, MU);
+  const prev = m.onBeforeCompile, pk = m.customProgramCacheKey;
+  m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); Object.assign(sh.uniforms, TERU, MU);
+    sh.vertexShader = 'varying vec3 vTW;\n' + sh.vertexShader.replace('#include <project_vertex>', 'vTW = (modelMatrix * vec4(transformed, 1.)).xyz;\n#include <project_vertex>');
+    sh.fragmentShader = 'uniform vec4 uTB[16]; uniform vec3 uTC[4]; uniform float uTRim, uTArm, uTMOn; uniform sampler2D uTMask; varying vec3 vTW;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `
+      { int tk = -1; for (int i = 0; i < 16; i++) { vec4 b = uTB[i]; if (b.w < .5) continue; vec2 dd = vTW.xz - b.xz; float hh = vTW.y - b.y; if (dot(dd, dd) < .81 && hh > -.3 && hh < 2.4) { tk = int(b.w - .5); break; } }
+        if (tk >= 0) { vec3 tc = tk == 0 ? uTC[0] : tk == 1 ? uTC[1] : tk == 2 ? uTC[2] : uTC[3];
+          vec3 al = diffuseColor.rgb; float mx = max(max(al.r, al.g), al.b), mn = min(min(al.r, al.g), al.b), sat = mx > .002 ? (mx - mn) / mx : 0., hue = 0., dl = mx - mn;
+          if (dl > .0001) { hue = mx == al.r ? mod((al.g - al.b) / dl, 6.) : mx == al.g ? (al.b - al.r) / dl + 2. : (al.r - al.g) / dl + 4.; hue /= 6.; }
+          float skin = (hue < .11 || hue > .96) && sat < .7 && mx > .2 ? 1. : 0., cy = (hue > .43 && hue < .57) ? 1. : 0.;   /* skin-like warm tones + her CYAN (hair, eyes) are kept */
+          float w = smoothstep(.22, .5, sat) * (1. - skin) * (1. - cy);
+          #ifdef USE_MAP
+          if (uTMOn > .5) w = texture2D(uTMask, vMapUv).r;
+          #endif
+          float L = dot(outgoingLight, vec3(.299, .587, .114));
+          outgoingLight = mix(outgoingLight, tc * (L * 2. + .02), w * uTArm);
+          float rim = pow(max(0., 1. - abs(dot(normalize(normal), normalize(vViewPosition)))), 3.2); outgoingLight += tc * rim * uTRim; } }
+      #include <opaque_fragment>`); };
+  m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|ter1'; }; m.needsUpdate = true; }
+function terPatchRec(r) { if (!r || !r.scene || r._ter) return; r._ter = 1; const id = Object.keys(RECS).find(k => RECS[k] === r); r.scene.traverse(o => { if (o.isMesh && !o.userData.xray) for (const m of [].concat(o.material)) terPatchMat(m, id); }); }
+// the per-hero MASK (Colin's spot-colour region): images/heroes/<id>_teammask.webp, same UV layout as the hero's body texture; white = team colour, black = as painted
+const TERMASK = {}; function terMaskLoad(id, MU) { if (!id) return; const k = id; const done = t => { MU.uTMask.value = t; MU.uTMOn.value = 1; };
+  if (TERMASK[k] === 'none') return; if (TERMASK[k] && TERMASK[k].isTexture) return done(TERMASK[k]); if (TERMASK[k]) { TERMASK[k].push(done); return; } TERMASK[k] = [done];
+  new THREE.TextureLoader().load('./images/heroes/' + id + '_teammask.webp?v=' + BUILD, t => { t.flipY = false; t.colorSpace = THREE.NoColorSpace; const L = TERMASK[k]; TERMASK[k] = t; for (const f of L) f(t); }, undefined, () => { TERMASK[k] = 'none'; }); }
+// every hero that has loaded (hers before her first play compile, the bots' as they come) + any bot body not yet seen (they share their hero's materials)
+function terPatchAll() { for (const id in RECS) terPatchRec(RECS[id]); if (model && !model.userData.terT) { model.userData.terT = 1; model.traverse(o => { if (o.isMesh && !o.userData.xray) for (const m of [].concat(o.material)) terPatchMat(m, charId); }); }
+  for (const B of BOT.list || []) if (B.root && !B._ter) { B._ter = 1; const id = Object.keys(RECS).find(k => RECS[k] === B.rec); B.root.traverse(o => { if (o.isMesh && !o.userData.xray) for (const m of [].concat(o.material)) terPatchMat(m, id); }); } }
+function terTintTick() { const V = TERU.uTB.value; let n = 0; for (const b of terBodies()) { if (n >= 16) break; V[n++].set(b.p.x, b.p.y, b.p.z, b.t + 1); } for (; n < 16; n++) V[n].w = 0; }
+// ---- MARKERS: a chevron over each teammate, a diamond over each enemy she can see (DOM: over the CRT pass, the same size at any distance)
+const TERMK = { el: [], los: new Map(), t: 0 }; const _tmV = new THREE.Vector3(), _tmE = new THREE.Vector3();
+function terMarkers(dt) { const L = TERMK.el, show = TER.st === 'play' && !selecting; let n = 0; TERMK.t += dt; const losNow = TERMK.t > .25; if (losNow) TERMK.t = 0;
+  if (show) for (const B of BOT.list || []) { if (B.down || !B.root || !B.root.visible || B.team < 0 || B.team > 3) continue; const ally = B.team === 0;
+    if (B.bones && B.bones.Head) B.bones.Head.getWorldPosition(_tmV); else _tmV.copy(B.pos).setY(B.pos.y + 1.7); _tmV.y += .62; const d = _tmV.distanceTo(camera.position); if (d > 120) continue;
+    if (!ally) { if (losNow) { _tmE.copy(camera.position); let v = true; try { v = losClear(_tmE, _tmV); } catch (e) {} TERMK.los.set(B, v); } if (!TERMK.los.get(B) && d > 10) continue; }
+    _tmE.copy(_tmV).project(camera); if (_tmE.z > 1 || Math.abs(_tmE.x) > 1.1 || Math.abs(_tmE.y) > 1.1) continue;
+    let e = L[n]; if (!e) { e = L[n] = document.createElement('div'); e.style.cssText = 'position:fixed;left:0;top:0;z-index:5;pointer-events:none;will-change:transform;font:900 18px/1 system-ui,sans-serif;text-align:center;width:24px;margin:-12px 0 0 -12px;-webkit-text-stroke:2px rgba(0,0,0,.85);paint-order:stroke fill'; document.body.appendChild(e); }
+    const col = terHex(B.team), sym = ally ? '▼' : '◆', key = sym + col; if (e._k !== key) { e._k = key; e.textContent = sym; e.style.color = col; e.style.textShadow = `0 0 6px ${col}, 0 0 2px #000`; e.style.fontSize = ally ? '20px' : '16px'; }
+    e.style.transform = `translate(${((_tmE.x * .5 + .5) * innerWidth).toFixed(1)}px,${((-_tmE.y * .5 + .5) * innerHeight).toFixed(1)}px)`; e.style.display = ''; n++; }
+  for (let k = n; k < L.length; k++) if (L[k].style.display !== 'none') L[k].style.display = 'none'; }
+// ---- DEATH (04 hpTick, after the K.O.): she shatters, then a countdown; back on her team's tiles (terRespawn)
+function terKO() { const P = player; if (TER.st === 'idle') return; P.down = TER.downT; if (!(NET.on && NET.vs)) try { netKoBurstMe(); } catch (e) {} TER.koT = TER.downT; }
+function terKoHud() { const H = TER.hud; if (!H) return; let e = H.ko; if (!e) { e = H.ko = document.createElement('div'); e.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 36vh);transform:translateX(-50%);z-index:40;pointer-events:none;text-align:center;color:#fff;font:900 15px/1.2 system-ui,sans-serif;letter-spacing:.16em;text-shadow:0 0 10px #000,0 2px 0 rgba(0,0,0,.6);display:none'; document.body.appendChild(e); }
+  const P = player, on = TER.st === 'play' && P.down > 0 && !selecting; if (!on) { if (e.style.display !== 'none') e.style.display = 'none'; return; }
+  const s = Math.max(1, Math.ceil(P.down)), k = 'ko' + s; if (e._k !== k) { e._k = k; e.innerHTML = `ELIMINATED<br><b style="font-size:44px;color:${terHex(0)}">${s}</b><br><small style="font-size:10px;opacity:.8">BACK ON YOUR TILES</small>`; } e.style.display = ''; }
+// ---- THE SCORE BAR (team tile counts, proportional) under the pill + the plus MAP (top-right, under the minimap)
+function terBarMap(dt) { const H = TER.hud; if (!H) return; const show = TER.st === 'play' && !selecting;
+  if (!H.bar) { H.bar = document.createElement('div'); H.bar.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 122px);transform:translateX(-50%);width:min(64vw,260px);height:9px;border-radius:5px;overflow:hidden;display:none;z-index:8;pointer-events:none;background:rgba(10,8,24,.7);border:1px solid rgba(255,255,255,.3)';
+    H.segs = TER.teams.map((T, k) => { const s = document.createElement('i'); s.style.cssText = `display:block;float:left;height:100%;background:${terHex(k)};transition:width .4s`; H.bar.appendChild(s); return s; }); document.body.appendChild(H.bar);
+    const c = H.map = document.createElement('canvas'); c.width = c.height = 112; c.style.cssText = 'position:fixed;right:calc(env(safe-area-inset-right) + 6px);top:calc(env(safe-area-inset-top) + 100px);width:84px;height:84px;z-index:6;pointer-events:none;display:none;border-radius:10px;background:rgba(8,6,20,.72);border:1px solid rgba(200,184,255,.35)'; document.body.appendChild(c); }
+  H.bar.style.display = H.map.style.display = show ? '' : 'none'; if (!show) return;
+  const n = terCounts(), tot = Math.max(1, n[0] + n[1] + n[2] + n[3]); n.forEach((v, k) => { const w = (v / tot * 100).toFixed(1) + '%'; if (H.segs[k].style.width !== w) H.segs[k].style.width = w; });
+  H.mt = (H.mt || 0) - dt; if (H.mt > 0) return; H.mt = .25; const g = H.map.getContext('2d'), N = TER.N, s = 4; g.clearRect(0, 0, 112, 112);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { if (!terOnBoard(i, j)) continue; const o = terOwner(i, j), q = j * N + i; g.fillStyle = o >= 0 ? terHex(o) : 'rgba(150,150,180,.22)'; g.globalAlpha = o >= 0 ? .95 : 1; g.fillRect(i * s, j * s, s - .6, s - .6);
+    if (TER.cap && TER.cap[q] > 0 && TER.capT[q] >= 0) { g.globalAlpha = .9; g.fillStyle = terHex(TER.capT[q]); const w = (s - .6) * TER.cap[q]; g.fillRect(i * s + (s - .6 - w) / 2, j * s + (s - .6 - w) / 2, w, w); } }
+  g.globalAlpha = 1; const px = x => (x - terCX() + TER.half) / TER.tile * s, pz = z => (z - terCZ() + TER.half) / TER.tile * s;
+  for (const b of terBodies()) { g.beginPath(); g.arc(px(b.p.x), pz(b.p.z), b.me ? 3.4 : 2.4, 0, 6.283); g.fillStyle = b.me ? '#fff' : terHex(b.t); g.fill(); g.lineWidth = 1; g.strokeStyle = '#000'; g.stroke(); } }
+
 // ---- THE FRAME (10 update, after the bots)
-function terTick(dt) { if (!TER.on) return; if (!TER.built) { TER.built = true; try { terBoardBuild(); terWallBuild(); terHudBuild(); terReset(); terWarm(); } catch (e) { TER.err = String(e && e.stack || e).slice(0, 300); console.warn('territory', e); TER.on = false; return; } }
+function terTick(dt) { if (!TER.on) return; if (!TER.built) { TER.built = true; try { terBoardBuild(); terWallBuild(); terHudBuild(); terReset(); terPatchAll(); terWarm(); } catch (e) { TER.err = String(e && e.stack || e).slice(0, 300); console.warn('territory', e); TER.on = false; return; } }
   if (selecting) { terPill(); return; }
-  if (!TER.placed) { if (document.getElementById('load')) return; /* the loading screen still up: wait (the card would sit on it) */ TER.placed = true; const P = player, s = terSpot(0); P.pos.set(s[0], s[1] + .05, s[2]); P.vel.set(0, 0, 0); P.safe = P.pos.clone(); camYaw = P.yaw = terFaceIn(0); try { botMatch(0, { teams: [], youTeam: 0 }); } catch (e) {} terCardStart(); }
+  if (!TER.placed) { if (document.getElementById('load')) return; /* the loading screen still up: wait (the card would sit on it) */ TER.placed = true; const P = player, s = terSpot(0); P.pos.set(s[0], s[1] + .05, s[2]); P.vel.set(0, 0, 0); P.safe = P.pos.clone(); camYaw = P.yaw = terFaceIn(0); try { botMatch(0, { teams: [], youTeam: 0 }); } catch (e) {} terCardStart(); terHeroLoad(); }
   const t = (TER.board.material.uniforms.uTime.value += dt); TER.wall.material.uniforms.uTime.value = t; TER.wall.material.uniforms.uMe.value.copy(player.pos);
   { const U = TER.wall.material.uniforms.uHit.value; if (U.w > 0) { U.w += dt * 1.4; if (U.w >= 1) U.w = -9; } }
   terHold(player.pos, player.vel, true); for (const B of BOT.list || []) if (B.pos) terHold(B.pos, B.vel, false);
-  if (TER.st === 'play') { TER.t += dt; TER.left -= dt; if ((TER.kt = (TER.kt || 0) + dt) > .5) { TER.kt = 0; terKills(); } if (TER.left <= 0) terEnd(); }
+  TER.ptT = (TER.ptT || 0) - dt; if (TER.ptT <= 0) { TER.ptT = .5; terPatchAll(); }
+  terTintTick(); terMarkers(dt); terKoHud(); terBarMap(dt); if (TER.st === 'play') { TER.rsT = (TER.rsT || 0) - dt; if (TER.rsT <= 0) { TER.rsT = 1; try { terReseat(); } catch (e) {} } }
+  if (TER.st === 'play') { TER.capAcc = (TER.capAcc || 0) + dt; if (TER.capAcc >= .1) { try { terCapTick(TER.capAcc); } catch (e) { TER.err = 'cap: ' + e.message; } TER.capAcc = 0; } TER.t += dt; TER.left -= dt; if ((TER.kt = (TER.kt || 0) + dt) > .5) { TER.kt = 0; terKills(); } if (TER.left <= 0) terEnd(); }
   terPill(); }
 // every new material compiled now, at build, through the look's own path (no compile in play)
-function terWarm() { const L = [TER.board, TER.wall];
+function terWarm() { const L = [TER.board, TER.wall]; if (model) L.push(model);
   { const cv = document.createElement('canvas'); cv.width = cv.height = 4; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, toneMapped: false, depthWrite: false })); sp.position.copy(player.pos); scene.add(sp); L.push(sp); TER.warmSp = sp; }   /* the bots' name tags (12 botTag): the same settings, so the first bot doesn't compile in play */
   for (const m of L) try { if (typeof wuPathCompile === 'function') wuPathCompile(m, scene); else renderer.compile(m, camera, scene); } catch (e) {} if (TER.warmSp) { scene.remove(TER.warmSp); TER.warmSp.material.map.dispose(); TER.warmSp.material.dispose(); TER.warmSp = null; } }
-function terStat() { return { on: TER.on, st: TER.st, left: Math.round(TER.left), len: TER.len, size: TER.size, tiles: terCounts(), kills: TER.kills, bots: (BOT.list || []).length, chunks: [...chunks.keys()].length, calm: TER.calm, err: TER.err }; }
+function terStat() { return { flips: TER.flips || 0, heroes: TER.heroes.slice(), seats: (BOT.list || []).map(B => [B.team, Object.keys(RECS).find(k => RECS[k] === B.rec) || '?']), on: TER.on, st: TER.st, left: Math.round(TER.left), len: TER.len, size: TER.size, tiles: terCounts(), kills: TER.kills, bots: (BOT.list || []).length, chunks: [...chunks.keys()].length, calm: TER.calm, err: TER.err }; }
 // at load: on this page the world starts at her base (the boot builds round SLICE.spawn; quietAt / the fall rescue read it too)
 if (TER.on) { const s = terBase(0); SLICE.spawn[0] = s[0]; SLICE.spawn[2] = s[1] + 4; try { player.pos.set(SLICE.spawn[0], 0, SLICE.spawn[2]); } catch (e) {} }
 // perf MISC: the page + the switches
-setTimeout(() => { if (window.JAX) window.JAX.ter = { TER, stat: terStat, start: terStart, end: terEnd, set: terSet, counts: terCounts, tileAt: terTileAt };
+setTimeout(() => { if (window.JAX) window.JAX.ter = { TER, TERU, tint: terTintTick, bodies: terBodies, seatRec: terSeatRec, stat: terStat, start: terStart, end: terEnd, set: terSet, counts: terCounts, tileAt: terTileAt };
   if (typeof perfRow !== 'function') return;
   const nav = document.createElement('button'); nav.textContent = 'TERRITORY (?sb=territory)'; nav.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); navGo('./index.html?sb=territory&go=1'); }); perfRow('MISC', nav);
   const sw = (lbl, get, flip) => { const b = document.createElement('button'), l = () => b.textContent = lbl + ': ' + get(); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); flip(); terSave(); l(); }); perfRow('MISC', b); };

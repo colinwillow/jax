@@ -31,7 +31,7 @@ function botClone(rec) { const held = [];
   const L = []; m.traverse(o => { if (o.isLight || (o.isMesh && o.userData.xray)) L.push(o); else if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; } }); for (const l of L) l.removeFromParent(); /* + her X-RAY twins (07 xrayChar): a bot behind a wall stays hidden */
   m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); m.visible = true; return m; }
 // a hero that has the PISTOL PACK (its upper body holds a gun: the CYANIDE models) -- waits up to 15 s of play for one to finish loading, then takes any
-function botPickRec(i) { let ids = CHARS.map(c => c.id).filter(id => RECS[id]); const armed = ids.filter(id => RECS[id].act.p_run); if (armed.length) ids = armed; else if ((BOT.t || 0) < 15) return null;
+function botPickRec(i) { if (BOT.recFn) { const r = BOT.recFn(i); if (r !== undefined) return r; } /* (12h TERRITORY) the mode picks each seat's hero (null = wait for it to load) */ let ids = CHARS.map(c => c.id).filter(id => RECS[id]); const armed = ids.filter(id => RECS[id].act.p_run); if (armed.length) ids = armed; else if ((BOT.t || 0) < 15) return null;
   if (!ids.length) return null; const others = ids.filter(id => id !== charId); const pool = others.length ? others : ids; return RECS[pool[i % pool.length]]; }
 function botMake(i) { const rec = botPickRec(i); if (!rec) return null;
   const m = botClone(rec), root = new THREE.Group(); root.add(m); scene.add(root);
@@ -365,7 +365,8 @@ function botPlan(B, sk) { const br = B.brain, T = br.tgt, hp = B.hp / HP.max;
   if (br.st === 'retreat' && !br.goal) { const D = botLootGoal(B); if (D) br.goal = D.m.position; else if (T) { /* away from the threat, toward a spot it cannot see from there */
       const ax = B.pos.x - T.p.x, az = B.pos.z - T.p.z, a0 = Math.atan2(ax, az); for (let k = 0; k < 6; k++) { const a = a0 + rand(-1.3, 1.3), r = rand(5, 10), x = B.pos.x + Math.sin(a) * r, z = B.pos.z + Math.cos(a) * r;
         if (!losClear(_bEye.set(x, B.pos.y + 1.2, z), _bTp.set(T.p.x, T.p.y + 1.2, T.p.z)) || k === 5) { br.goal = new THREE.Vector3(x, B.pos.y, z); break; } } } }
-  if (br.st === 'roam') { const D = botLootGoal(B); if (D) { br.st = 'loot'; br.goal = D.m.position; }
+  if (br.st === 'roam') { const D = botLootGoal(B); let mg = null; if (D) { br.st = 'loot'; br.goal = D.m.position; }
+    else if (BOT.goalFn && (mg = BOT.goalFn(B))) { br.goal = mg; br.goalT = BOT.t; } /* (12h TERRITORY) the mode's objective: a tile to take */
     else if (BOT.pve && (() => { let g = null, gd = 26; for (const G of golems) if (G.alive && !(G.drop > 0) && G.pos) { const d = G.pos.distanceTo(player.pos); if (d < gd) { gd = d; g = G; } } if (g) { br.goal = g.pos; br.goalT = BOT.t; } return !!g; })()) {} /* CO-OP: after the enemies within ~26 m of her (a leash: it never wanders off) */
     else if (!botHostile(B, BOT.you) && !player.down && (!br.goal || BOT.t - (br.goalT || 0) > 3 || br.goal.distanceTo(player.pos) > 10)) { const a = rand(0, 6.283), r = rand(4, 9); br.goal = new THREE.Vector3(player.pos.x + Math.sin(a) * r, player.pos.y, player.pos.z + Math.cos(a) * r); br.goalT = BOT.t; }
     else if (BOTSN.real && (!br.goal || BOT.t - (br.goalT || 0) > 9)) { const L = typeof spnPoints === 'function' ? spnPoints() : []; const q = L.length ? L[Math.floor(Math.random() * L.length)] : null; br.goal = q ? new THREE.Vector3(q.x + rand(-4, 4), q.y, q.z + rand(-4, 4)) : new THREE.Vector3(B.pos.x + rand(-15, 15), B.pos.y, B.pos.z + rand(-15, 15)); br.goalT = BOT.t; } /* (I) PATROL the arena (it doesn't know where she is) */
