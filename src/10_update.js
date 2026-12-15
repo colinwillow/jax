@@ -561,9 +561,9 @@ function update(dt) {
      the wall camera, the BALL CAM's own position, the bowl clamp -- run before the TPS lerp they were pulled .62 m sideways (she sat at x -.45 on a wall) */
   if (!selecting && typeof arnRL === 'function' && arnRL()) { arnRLCam(camPos, P, dt); bcamPos(camPos, P, dt); arnFadeSet(camPos, P); } /* (05y 1661) ARENA CAM STYLE RL: the fixed boom behind her, nothing dodges, what is in the way fades */ else { if (!selecting && P.rideCam) camPos.add(P.rideCam); /* (05y) the arena WALL RIDE: eased back off the wall she is on */ if (!selecting && P.skCam) camPos.addScaledVector(camF, -P.skCam); /* (05z) his boom: out with her speed + the boost */ if (!selecting && typeof arnWallCam === 'function') arnWallCam(camPos, P, dt); /* (05y) on a wall: off it, looking at her */ if (!selecting && typeof arnGoalCam === 'function') arnGoalCam(camPos, P, dt); if (!selecting && typeof bcamPos === 'function') bcamPos(camPos, P, dt); if (!selecting && typeof arnCamClamp === 'function') arnCamClamp(camPos, dt); }
   camera.position.copy(camPos);
-  CS.sh.set(0, 0, 0); if (shake > .001) { camera.position.add(CS.sh.set(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(shake * .45)); shake = damp(shake, 0, 7, dt); }
+  CS.sh.set(0, 0, 0); if (shake > .001) { camera.position.add(camShakeOff(CS.sh, shake * .45, dt)); shake = damp(shake, 0, 7, dt); }
   smashCam(); /* SMASH (09b): the camera kick + the smear / flare, in real time */
-  _v.copy(camL).addScaledVector(camF, CAM.ahead * z); if (TPS.k > .001) _v.lerp(TPS.look, TPS.k); _v.y -= P.camDrop * CAMDROP.look * (1 + TPS.k); /* pitched down toward the impact */ dsCamLook(_v); if (typeof arnWallLook === 'function' && !selecting) { if (typeof arnRL === 'function' && arnRL()) arnRLLook(_v, P); else arnWallLook(_v, P); } /* (05y) the wall camera looks at her */ if (typeof bcamLook === 'function') bcamLook(_v, P, dt); /* (05y) BALL CAM: the arena's last camera layer */ gravCam(camera.position, _v, dt, P); /* (build 264) on the cube: up + looking down at the landing (00b) */ camera.lookAt(_v); camInFrame(P); ugCam(P, dt); /* (1135) below the street: the tunnel's cutaway cam (01b) */ coverCam(P, dt); /* (07e) the cover's eased nudge */ if (!bcamOwn() && !(typeof arnRL === 'function' && arnRL())) camPitch(P, dt, portrait); /* (1621) the BALL CAM frames her + the ball itself: no re-pitch / portrait re-aim over it */ /* (build 789) CAM PITCH + (808) LOOK-UP on upward shots / flyer framing: one pitch writer */ if (!bcamOwn() && !(typeof arnRL === 'function' && arnRL())) pFrame(P, portrait, dt); /* (1621) the BALL CAM frames her + the ball itself: no re-pitch / portrait re-aim over it */ /* (builds 701-702) PORTRAIT CAM: lens shift / re-aim so she sits higher (below) */ try { airView(P, dt); } catch (e) {} /* (Dec 8, 09) AIR AIM VIEW: the shoulder / high offset while the air aim is live */ try { faCam(dt); } catch (e) {} try { arpadTilt(); } catch (e) {} /* (ARPAD) the pad's aim pitch in the arena's own cameras (below) */ /* (06 FREE 3D CAMERA: CLASSIC) the drag's pitch tilts the normal camera */ try { ohcTick(P, dt); } catch (e) { OHC.err = String(e && e.message || e); } /* (OHC) AIR DOWN CAMERA: the ONE aim-pitch writer, last (below) */ try { csTick(P, dt); } catch (e) { CS.err = String(e && e.message || e); CS.init = false; } /* (CS) CAM SMOOTH: the final smoothing stage, after every writer (below) */
+  _v.copy(camL).addScaledVector(camF, CAM.ahead * z); if (TPS.k > .001) _v.lerp(TPS.look, TPS.k); _v.y -= P.camDrop * CAMDROP.look * (1 + TPS.k); /* pitched down toward the impact */ dsCamLook(_v); if (typeof arnWallLook === 'function' && !selecting) { if (typeof arnRL === 'function' && arnRL()) arnRLLook(_v, P); else arnWallLook(_v, P); } /* (05y) the wall camera looks at her */ if (typeof bcamLook === 'function') bcamLook(_v, P, dt); /* (05y) BALL CAM: the arena's last camera layer */ gravCam(camera.position, _v, dt, P); /* (build 264) on the cube: up + looking down at the landing (00b) */ camera.lookAt(_v); wallbPitch(_v); camInFrame(P); ugCam(P, dt); /* (1135) below the street: the tunnel's cutaway cam (01b) */ coverCam(P, dt); /* (07e) the cover's eased nudge */ if (!bcamOwn() && !(typeof arnRL === 'function' && arnRL())) camPitch(P, dt, portrait); /* (1621) the BALL CAM frames her + the ball itself: no re-pitch / portrait re-aim over it */ /* (build 789) CAM PITCH + (808) LOOK-UP on upward shots / flyer framing: one pitch writer */ if (!bcamOwn() && !(typeof arnRL === 'function' && arnRL())) pFrame(P, portrait, dt); /* (1621) the BALL CAM frames her + the ball itself: no re-pitch / portrait re-aim over it */ /* (builds 701-702) PORTRAIT CAM: lens shift / re-aim so she sits higher (below) */ try { airView(P, dt); } catch (e) {} /* (Dec 8, 09) AIR AIM VIEW: the shoulder / high offset while the air aim is live */ try { faCam(dt); } catch (e) {} try { arpadTilt(); } catch (e) {} /* (ARPAD) the pad's aim pitch in the arena's own cameras (below) */ /* (06 FREE 3D CAMERA: CLASSIC) the drag's pitch tilts the normal camera */ try { ohcTick(P, dt); } catch (e) { OHC.err = String(e && e.message || e); } /* (OHC) AIR DOWN CAMERA: the ONE aim-pitch writer, last (below) */ try { csTick(P, dt); } catch (e) { CS.err = String(e && e.message || e); CS.init = false; } /* (CS) CAM SMOOTH: the final smoothing stage, after every writer (below) */
   /* (build 500, his: "I was doing the jetpack up and went out of the screen, so it probably needs a different adjustment for widescreen than vertical"): THE
      SAFE FRAME, both orientations. Her head (2 m up) is projected through this frame's camera; past CAMSAFE.top of the way up the screen (NDC; .6 =
      20 % from the top edge) the look point is lifted by the world height that excess spans (from the real fov + distance -- landscape's narrow
@@ -1350,6 +1350,7 @@ function gfHeal() { if (typeof GF === 'undefined') return; const fin = q => q &&
     if (v.isQuaternion && !fin(v)) { if (good) v.copy(good); else v.set(0, 0, 0, 1); GF.healN = (GF.healN || 0) + 1; }
     else if (v.isVector3 && !fin(v)) { if (k === 'up') v.set(0, 1, 0); else if (k === 'camP') v.copy(player.pos); else v.set(0, 0, 0); GF.healN = (GF.healN || 0) + 1; } }
   if (GF.camT !== undefined && !isFinite(GF.camT)) GF.camT = 9; }
+setTimeout(() => { if (window.JAX) window.JAX.camT = { WALLB, SMC, OCC, CAMDT: () => CAMDT, boom: (x, y, z, R = 2.3) => explode(new THREE.Vector3(x, y, z), R, 1, 0, false), shake: v => { if (v != null) shake = v; return shake; }, sh: () => CS.sh.toArray(), camPos: () => camPos.toArray() }; }, 0); /* (debug, the camera fps test) */
 const LOOPERR = { n: 0 }, CAMGOOD = { p: new THREE.Vector3(), q: new THREE.Quaternion(), ok: false, n: 0 };
 renderer.setAnimationLoop(() => {
   const now = performance.now(); SYS.f.clear(); SYS.c0 = CUPL.c + CUPL.u; CUPL.fm.clear(); if (FCAP.mode && now - last < 1000 / FCAP.mode - 4) return; /* FRAME CAP: skip this refresh (the -4 ms absorbs rAF jitter) */ const dt = Math.min(.05, (now - last) / 1000); if (now - last < 250) perfTick(now - last, PERF.lastCpu || 0); last = now; if (typeof TRES !== 'undefined') TRES.calls = renderer.info.render.calls; /* (985) last frame's draws, for the title chip */ renderer.info.reset();
@@ -1898,6 +1899,15 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
 // camYaw glides). The shake is taken out before and put back on top (it stays small and sharp). A real cut (respawn / teleport: her pivot jumps > 4 m in a
 // frame, the title, off the flat world) snaps. SMART CAM, with it: three parallel probes and a CS.hold s hold on a pull-in before it eases back out.
 // Perf CAMERA: CAM SMOOTH ON / OLD.
+/* (Colin, Dec 15: 'when the frame rate drops the camera goes funky -- it shakes, stutters, goes all over the place') CAMERA DT CLAMP: ON (default) / OFF. Measured
+   (a virtual clock at 60 / 30 / 20 fps + 80-150 ms hitches, tools: work/fa/camfps2.mjs): every rig term is exp(-k dt) already; two were not frame-rate safe:
+   (1) CAM SMOOTH's offset spring was integrated by explicit Euler (w 9, 18 pulling in): w*dt .9 at 20 fps / a 50 ms frame -> it overshot and rang;
+   ON = the EXACT critically damped step (the same curve at any frame rate); (2) the SHAKE was a new random offset EVERY FRAME (at 20 fps each 50 ms frame jumped
+   somewhere new: 'all over the place'); ON = a smooth noise in TIME (~10-25 Hz sines, the same amplitude), so fewer frames sample the same motion.
+   And the camera's dt is capped at 1/20 s (one long frame can't fling it). OFF = the old code */
+const CAMDT = { on: (() => { try { return localStorage.getItem('jax.camdt') !== 'OFF'; } catch (e) { return true; } })(), max: 1 / 20, t: 0, ph: [1.3, 4.1, 2.2, 5.7, .4, 3.3] };
+function camShakeOff(out, amp, dt) { if (!CAMDT.on) return out.set(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(amp); const T = CAMDT.t += Math.min(dt, CAMDT.max), F = CAMDT.ph, n = (a, b) => .62 * Math.sin(T * 61 + F[a]) + .38 * Math.sin(T * 149 + F[b]);
+  return out.set(n(0, 1), n(2, 3), n(4, 5)).multiplyScalar(amp * 1.25); }   /* ~10 + ~24 Hz, ~ the same RMS as the old uniform per-frame jitter */
 const CS = { on: (() => { try { return localStorage.getItem('jax.camsmooth') !== 'OLD'; } catch (e) { return true; } })(), w: 9, wIn: 18, cap: .5, rot: 16, rotMax: 3.5, yawMax: 9, probe: .28, hold: .3, pullT: 0,
   init: false, err: null, yaw: 0, off: new THREE.Vector3(), v: new THREE.Vector3(), q: new THREE.Quaternion(), lastP: new THREE.Vector3(), sh: new THREE.Vector3(),
   _r: new THREE.Vector3(), _qy: new THREE.Quaternion(), _qr: new THREE.Quaternion(), _a: new THREE.Vector3(0, 1, 0), st: { step: 0 } };
@@ -1907,15 +1917,21 @@ function csTick(P, dt) { const C = CS; if (!C.on || selecting || GF.local || !(d
   C._qy.setFromAxisAngle(C._a, yawRaw); C._qr.copy(C._qy).invert().multiply(camera.quaternion); /* the raw rotation, relative to the rig yaw */
   if (!C.init || Math.hypot(px - C.lastP.x, py - 1 - C.lastP.y, pz - C.lastP.z) > 4 || C._r.distanceTo(C.off) > 14) { C.init = true; C.off.copy(C._r); C.v.set(0, 0, 0); C.q.copy(C._qr); C.yaw = yawRaw; C.lastP.copy(P.pos); return; }
   C.lastP.copy(P.pos);
+  if (CAMDT.on) dt = Math.min(dt, CAMDT.max);
   let dy = Math.atan2(Math.sin(yawRaw - C.yaw), Math.cos(yawRaw - C.yaw)); dy *= 1 - Math.exp(-28 * dt); const ym = C.yawMax * dt; C.yaw += clamp(dy, -ym, ym);
-  const w = C._r.length() < C.off.length() - .05 ? C.wIn : C.w; C.v.addScaledVector(C._r.clone().sub(C.off).multiplyScalar(w * w).addScaledVector(C.v, -2 * w), dt);
-  const stp = C.v.clone().multiplyScalar(dt), sl = stp.length(), cap = C.cap * dt * 60; if (sl > cap) { stp.multiplyScalar(cap / sl); C.v.multiplyScalar(cap / sl); } C.off.add(stp);
+  const w = C._r.length() < C.off.length() - .05 ? C.wIn : C.w;
+  if (CAMDT.on) { const h = Math.min(dt, CAMDT.max), ex = Math.exp(-w * h), e = C.off.clone().sub(C._r), tmp = C.v.clone().addScaledVector(e, w).multiplyScalar(h); const en = e.add(tmp).multiplyScalar(ex); C.v.addScaledVector(tmp, -w).multiplyScalar(ex);   /* the exact critically damped step */
+    const stp = en.add(C._r).sub(C.off), sl = stp.length(), cap = C.cap * h * 60; if (sl > cap) { stp.multiplyScalar(cap / sl); C.v.multiplyScalar(cap / sl); } C.off.add(stp); }
+  else { C.v.addScaledVector(C._r.clone().sub(C.off).multiplyScalar(w * w).addScaledVector(C.v, -2 * w), dt);
+  const stp = C.v.clone().multiplyScalar(dt), sl = stp.length(), cap = C.cap * dt * 60; if (sl > cap) { stp.multiplyScalar(cap / sl); C.v.multiplyScalar(cap / sl); } C.off.add(stp); }
   const ang = C.q.angleTo(C._qr); if (ang > 1e-5) C.q.rotateTowards(C._qr, Math.min(ang * (1 - Math.exp(-C.rot * dt)), C.rotMax * dt));
   const o = C._r.copy(C.off).applyAxisAngle(C._a, C.yaw), np = new THREE.Vector3(px + o.x, py + o.y, pz + o.z).add(C.sh);
   C._qy.setFromAxisAngle(C._a, C.yaw); const nq = C._qy.clone().multiply(C.q);
   C.st.step = np.distanceTo(camera.position); camera.position.copy(np); camera.quaternion.copy(nq); camera.updateMatrixWorld(); }
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'CAM SMOOTH: ' + (CS.on ? 'ON (one final smoothing stage)' : 'OLD'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); CS.on = !CS.on; CS.init = false; try { localStorage.setItem('jax.camsmooth', CS.on ? 'ON' : 'OLD'); } catch (er) {} l(); }); perfRow('CAMERA', b);
+  { const c = document.createElement('button'), lc = () => c.textContent = 'CAMERA DT CLAMP: ' + (CAMDT.on ? 'ON (exact spring, smooth shake, dt <= 1/20 s)' : 'OFF (old)'); lc();
+    c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); CAMDT.on = !CAMDT.on; CS.init = false; try { localStorage.setItem('jax.camdt', CAMDT.on ? 'ON' : 'OFF'); } catch (er) {} lc(); }); perfRow('CAMERA', c); }
   if (window.JAX) window.JAX.CS = CS; }, 0);
 /* PAD AIM PITCH IN THE ARENA CAMS (his, on 1815, gamepad: "my aim is locked, I can't aim up and down ... I'm in the skate mode"): the pad's right stick pitches the
    aim through TPS.pitch -- the over-the-shoulder rig -- but the ball arena's own cameras place the camera themselves (the RL boom: arnRLCam; the BALL CAM aimed at
@@ -1943,7 +1959,17 @@ function dsCamLook(v) { const D = DSCAM; if (!D.live) return; D.o.copy(v).sub(D.
    sampled at 4 Hz): then at once; out again eased as before; (3) pulled in nearer than 2 m: her x-ray silhouette is off (it filled the frame);
    (4) never INTO a solid: if the pulled-in spot is inside a block / box, the camera stays out and the x-ray shows her. ALWAYS = 670's (instant, always). */
 const SMC = { mode: 'SMART', on: true, r: .3, minD: 1.2, skip: .45, out: 4.5, inR: 12, thin: .6, delay: .7, hold: 1.2, d: -1, ms: 0, btn: null, piv: new THREE.Vector3(), dir: new THREE.Vector3(), sweepT: 0, blockT: 0, holdT: 0, encT: 0, enc: false };
-const NFU = { uNfHero: { value: new THREE.Vector3(0, -999, 0) }, uNfOn: { value: 1 } };
+const NFU = { uNfHero: { value: new THREE.Vector3(0, -999, 0) }, uNfOn: { value: 1 }, uNfR: { value: 1 }, uNfN: { value: 1 } }; /* uNfR / uNfN: the cut-away's radius + the near fade's reach (x; WALL BEHIND widens them while the boom is pulled in) */
+/* (Colin, Dec 15: 'backing toward a building ... the camera TELEPORTS up and rotates, looking down through the building') WALL BEHIND: SHORTEN + SEE-THROUGH (default)
+   / OLD. OLD = 836's: blocked .45 s -> the SWING probed booms turned +-.3..9 rad and RAISED 4 / 8 m and eased onto one (the pop up + the look down); the pull-in went
+   at its quick rate. SHORTEN: outdoors the camera never swings / rises (his pitch kept): the boom only SHORTENS along its own line -- eased in (WALLB.inR), eased back
+   out slowly (WALLB.out), held WALLB.hold s before it lets out (no flicker on a corner) -- and never under WALLB.minD m; whatever is still between the camera and her
+   is SEEN THROUGH: the block shards + the wide boxes take the thin-post dither (nfPatch: the lattice cut-away near the camera and round the camera -> her line) */
+const WALLB = { mode: (() => { try { return localStorage.getItem('jax.wallb') === 'OLD' ? 'OLD' : 'SHORTEN'; } catch (e) { return 'SHORTEN'; } })(), minD: 2.2, inR: 6, out: 1.3, hold: .6, holdT: 0, n: 0 };
+const wallbOn = () => WALLB.mode === 'SHORTEN';
+/* his pitch kept: a shortened boom slides the camera toward her head, so looking at the same point it pitched UP (-8 -> 0 deg); it is turned back to the pitch the full boom had */
+function wallbPitch(look) { if (!WALLB.pull || !WALLB.base || selecting) return; const B = WALLB.base, p0 = Math.atan2(look.y - B.y, Math.hypot(look.x - B.x, look.z - B.z));
+  camera.updateMatrixWorld(); const d = _cc.set(0, 0, -1).applyQuaternion(camera.quaternion), p1 = Math.asin(clamp(d.y, -1, 1)); if (Math.abs(p0 - p1) > 1e-4) { camera.rotateX(p0 - p1); camera.updateMatrixWorld(); } }
 try { const v = localStorage.getItem('jax.smartcam'); if (v === 'OFF' || v === 'ALWAYS') SMC.mode = v; const d = parseFloat(localStorage.getItem('jax.smartcamd')); if (d >= 0 && d <= 3) SMC.delay = d; } catch (e) {}
 SMC.on = SMC.mode !== 'OFF';
 setTimeout(() => { const b = document.createElement('button'); SMC.btn = b; const l = () => b.textContent = 'SMART CAM: ' + SMC.mode + (SMC.on ? ' (' + SMC.ms.toFixed(3) + ' ms' + (SMC.enc ? ', inside' : '') + ')' : ''); l(); SMC.lbl = l;
@@ -1969,7 +1995,7 @@ function smcCast(px, py, pz, dx, dy, dz, t0, t1, r) { let best = Infinity;
   if (cells.size) for (let t = t0; t < Math.min(t1, best); t += .2) { const x = px + dx * t, y = py + dy * t, z = pz + dz * t;
     if (cells.has(key(Math.floor(x / CELL), Math.floor(y / CELL), Math.floor(z / CELL)))) { best = Math.max(t0, t - .1); break; } }
   return best; }
-function smartCam(P, dt) { const S = SMC; NFU.uNfHero.value.set(P.pos.x, P.pos.y + 1.2, P.pos.z);
+function smartCam(P, dt) { if (typeof CAMDT !== 'undefined' && CAMDT.on) dt = Math.min(dt, CAMDT.max); const S = SMC; NFU.uNfHero.value.set(P.pos.x, P.pos.y + 1.2, P.pos.z);
   if ((S.sweepT -= dt) <= 0) { S.sweepT = 2.5; nfSweep(); }
   if (!S.on || selecting || GF.local || GF.kind !== 'flat') { S.d = -1; const X = RECS[charId] && RECS[charId].xray; if (X) X.visible = true; return; }
   const t0 = performance.now(); S.piv.set(P.pos.x, P.pos.y + 1.55, P.pos.z);
@@ -1984,22 +2010,25 @@ function smartCam(P, dt) { const S = SMC; NFU.uNfHero.value.set(P.pos.x, P.pos.y
     if (inside) { /* INSIDE / smashing through (his favourite): as before -- the hold + the delay, the x-ray shows her */
       if (want < len && (S.holdT > 0 || (!S.enc && S.blockT < S.delay))) want = Math.max(want, Math.min(len, S.d < 0 ? len : S.d)); /* not yet: hold where it is */
       if (want < len && smcSolid(S.piv.x + S.dir.x * want, S.piv.y + S.dir.y * want, S.piv.z + S.dir.z * want)) want = len; /* never INTO a solid: stay out, the x-ray shows her */
-    } else if (O.mode === 'SWING') want = len; /* (836) outdoors, SWING only: no pull-in */
+    } else if (wallbOn()) { want = hit < len ? Math.max(WALLB.minD, hit - S.r) : len; if (want < S.d - .05) WALLB.holdT = WALLB.hold; else WALLB.holdT = Math.max(0, WALLB.holdT - dt); if (want > S.d && WALLB.holdT > 0) want = S.d; }   /* (WALL BEHIND: SHORTEN) along the boom only, held before it lets out; the see-through covers the rest */
+    else if (O.mode === 'SWING') want = len; /* (836) outdoors, SWING only: no pull-in */
     /* (836) OUTDOORS: no delay, no hold -- the camera goes to the nearest clear distance along the boom at once (eased in at inR, out at out) */
     fast = S.enc; }
   if (S.d < 0) S.d = len;
   if (CS.on) { if (want < S.d - .05) CS.pullT = CS.hold; else CS.pullT = Math.max(0, (CS.pullT || 0) - dt); if (want > S.d && CS.pullT > 0) want = S.d; } /* (CS) HOLD: a pulled-in boom stays pulled in CS.hold s before it eases back out -- no in / out / in on a corner */
-  if (want < S.d) S.d = fast ? want : want + (S.d - want) * Math.exp(-S.inR * dt); /* in: at once (ALWAYS / inside), else quick but eased */ else S.d = Math.min(len, want + (S.d - want) * Math.exp(-S.out * dt)); /* out: eased */
+  const wb = wallbOn() && !inside, inR = wb ? WALLB.inR : S.inR, outR = wb ? WALLB.out : S.out; if (wb) fast = false;
+  if (want < S.d) S.d = fast ? want : want + (S.d - want) * Math.exp(-inR * dt); /* in: at once (ALWAYS / inside), else quick but eased */ else S.d = Math.min(len, want + (S.d - want) * Math.exp(-outR * dt)); /* out: eased */
+  WALLB.pull = wb && S.d < len - .001; { const w = WALLB.pull ? 1 : 0; WALLB.wk = (WALLB.wk || 0) + (w - (WALLB.wk || 0)) * (1 - Math.exp(-6 * dt)); NFU.uNfR.value = 1 + .8 * WALLB.wk; NFU.uNfN.value = 1 + .4 * WALLB.wk; NFU.uNfHero.value.y = P.pos.y + 1.2 - .3 * WALLB.wk; }   /* (WALL BEHIND) the see-through widens (eased) while pulled in: her legs too */ if (WALLB.pull) (WALLB.base || (WALLB.base = new THREE.Vector3())).copy(camPos);   /* the full-boom spot: its pitch is kept (wallbPitch) */
   if (S.d < len - .001) camPos.copy(S.piv).addScaledVector(S.dir, S.d);
   { const X = RECS[charId] && RECS[charId].xray; if (X) X.visible = O.xrayIn && S.mode === 'SMART' ? inside : !(S.d < 2 && S.d < len - .3); } /* (687) pulled in close: no x-ray ghost over the frame; (836) X-RAY ONLY INSIDE: just inside / smashing */
   S.ms = S.ms * .95 + (performance.now() - t0) * .05; if (S.btn && (S.lblT = (S.lblT || 0) - dt) <= 0) { S.lblT = 1; S.lbl(); } }
 // the thin-occluder fade: a dither by distance to the camera and to the camera -> her line, injected into a material once (chains its own onBeforeCompile)
 function nfPatch(m) { if (!m || m.userData.nf || m.isShaderMaterial || m.isRawShaderMaterial) return; m.userData.nf = 1; const ob = m.onBeforeCompile, ck = m.customProgramCacheKey;
-  m.onBeforeCompile = function (sh, r) { if (ob) ob.call(this, sh, r); sh.uniforms.uNfHero = NFU.uNfHero; sh.uniforms.uNfOn = NFU.uNfOn;
+  m.onBeforeCompile = function (sh, r) { if (ob) ob.call(this, sh, r); sh.uniforms.uNfHero = NFU.uNfHero; sh.uniforms.uNfOn = NFU.uNfOn; sh.uniforms.uNfR = NFU.uNfR; sh.uniforms.uNfN = NFU.uNfN;
     sh.vertexShader = 'varying vec3 vNfW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 nfw = vec4(transformed, 1.);\n#ifdef USE_INSTANCING\n nfw = instanceMatrix * nfw;\n#endif\n vNfW = (modelMatrix * nfw).xyz; }');
-    sh.fragmentShader = 'varying vec3 vNfW; uniform vec3 uNfHero; uniform float uNfOn;\n' + sh.fragmentShader.replace(/void main\(\) \{/, `void main() {
-  if (uNfOn > .5) { float f = smoothstep(.6, 1.6, distance(vNfW, cameraPosition)); vec3 ab = uNfHero - cameraPosition; float L = length(ab);
-    if (L > .5) { vec3 u = ab / L; float t = dot(vNfW - cameraPosition, u); if (t > 0. && t < L - .8) f = min(f, mix(.12, 1., smoothstep(.35, .9, distance(vNfW, cameraPosition + u * t)))); }
+    sh.fragmentShader = 'varying vec3 vNfW; uniform vec3 uNfHero; uniform float uNfOn, uNfR, uNfN;\n' + sh.fragmentShader.replace(/void main\(\) \{/, `void main() {
+  if (uNfOn > .5) { float f = smoothstep(.6 * uNfN, 1.6 * uNfN, distance(vNfW, cameraPosition)); vec3 ab = uNfHero - cameraPosition; float L = length(ab);
+    if (L > .5) { vec3 u = ab / L; float t = dot(vNfW - cameraPosition, u); if (t > 0. && t < L - .8) f = min(f, mix(.12, 1., smoothstep(.35 * uNfR, .9 * uNfR, distance(vNfW, cameraPosition + u * t)))); }
     if (f < .999 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) > f) discard; }`); };
   m.customProgramCacheKey = function () { return (ck ? ck.call(this) : '') + '|nf'; }; m.needsUpdate = true; }
 // every 2.5 s: new thin meshes (footprint under SMC.thin, taller than 1.5 m) + the street posts get the fade; each mesh checked once
@@ -2008,7 +2037,8 @@ function nfSweep() { scene.traverse(o => { if (!o.isMesh || o.userData.nfChk || 
   const g = o.geometry; if (!g) return; if (!g.boundingBox) g.computeBoundingBox(); const bb = g.boundingBox; if (!bb) return; const s = o.getWorldScale(_nfS);
   const fx = (bb.max.x - bb.min.x) * Math.abs(s.x), fz = (bb.max.z - bb.min.z) * Math.abs(s.z), fy = (bb.max.y - bb.min.y) * Math.abs(s.y);
   if (Math.min(fx, fz) < SMC.thin && Math.max(fx, fz) < 1.2 && fy > 1.5) for (const m of [].concat(o.material)) nfPatch(m); });
-  for (const w in STREETM) nfPatch(STREETM[w].post); }
+  for (const w in STREETM) nfPatch(STREETM[w].post);
+  if (wallbOn()) { try { for (const m of SHARDS.values()) for (const q of [].concat(m.material)) { if (!q.userData.nf) WALLB.n++; nfPatch(q); } for (const b of STATIC) if (b.m && b.m.material) for (const q of [].concat(b.m.material)) nfPatch(q); } catch (e) {} } }   /* (WALL BEHIND: SEE-THROUGH) the buildings take the dither too: whatever stays between the camera and her is cut away */
 
 // GUN SOUNDS preview (perf panel > AUDIO, build 687; recorded sets since 730): tap a type to hear it -- its fire, then (RAIL: the charge first) its hit .35 s later. (06 sfxGun)
 { const d = document.createElement('div'); d.textContent = 'GUN SOUND: '; d.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px;align-items:center';
@@ -2314,7 +2344,7 @@ function occCand(yo, ho, out) { const S = SMC, dx = OCC.base.x - S.piv.x, dz = O
 function occClear(p) { const S = SMC, dx = p.x - S.piv.x, dy = p.y - S.piv.y, dz = p.z - S.piv.z, L = Math.hypot(dx, dy, dz); if (L < .01) return true;
   return !(smcCast(S.piv.x, S.piv.y, S.piv.z, dx / L, dy / L, dz / L, S.skip, L, S.r) < L); }
 function occSwing(P, dt, inside) { const O = OCC; O.base.copy(camPos);
-  const swing = SMC.mode === 'SMART' && !inside && (O.mode === 'SWING' || O.mode === 'BOTH') && TPS.k < .5 && !faOn(); /* (FREE 3D) no auto-yaw: the drag owns the camera */
+  const swing = !wallbOn() && SMC.mode === 'SMART' && !inside && (O.mode === 'SWING' || O.mode === 'BOTH') && TPS.k < .5 && !faOn(); /* (WALL BEHIND: SHORTEN) never swings / rises */ /* (FREE 3D) no auto-yaw: the drag owns the camera */
   if (swing && (O.probeT -= dt) <= 0) { O.probeT = .2; /* 5 Hz */
     const cur = occClear(occCand(O.yo, O.ho, O.c)), base = O.yo === 0 && O.ho === 0 ? cur : occClear(O.base);
     O.blk = cur ? 0 : O.blk + .2; O.clr = base ? O.clr + .2 : 0;
@@ -2329,6 +2359,8 @@ function occSwing(P, dt, inside) { const O = OCC; O.base.copy(camPos);
   occCand(O.yo, O.ho, camPos); }
 setTimeout(() => { const M = ['BOTH', 'PULL-IN', 'SWING'], b = document.createElement('button'), l = () => b.textContent = 'OCCLUDER AVOID: ' + OCC.mode; l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); OCC.mode = M[(M.indexOf(OCC.mode) + 1) % 3]; try { localStorage.setItem('jax.occmode', OCC.mode); } catch (er) {} l(); }); perfRow('CAMERA', b);
+  { const w = document.createElement('button'), wl = () => w.textContent = 'WALL BEHIND: ' + (wallbOn() ? 'SHORTEN + SEE-THROUGH (no swing / rise; the wall faded)' : 'OLD (836: swing / raise the camera)'); wl();
+    w.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); WALLB.mode = wallbOn() ? 'OLD' : 'SHORTEN'; try { localStorage.setItem('jax.wallb', WALLB.mode); } catch (er) {} wl(); SMC.sweepT = 0; }); perfRow('CAMERA', w); }
   const x = document.createElement('button'), xl = () => x.textContent = 'X-RAY ONLY INSIDE: ' + (OCC.xrayIn ? 'ON' : 'OFF'); xl();
   x.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); OCC.xrayIn = !OCC.xrayIn; try { localStorage.setItem('jax.occxray', OCC.xrayIn ? 'ON' : 'OFF'); } catch (er) {} xl(); }); perfRow('CAMERA', x);
   const f = document.createElement('button'), fl = () => f.textContent = 'CAM IN-FRAME CLAMP: ' + (OCC.inFrame ? 'ON' : 'OFF'); fl(); /* (1123) */
