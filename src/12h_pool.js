@@ -94,3 +94,16 @@ try { const v = +localStorage.getItem('jax.debcap'); if (v >= 20 && v <= 120) { 
 fpsChip = (fc => function (fps, worst, more) { let x = ''; try { let lit = 0; scene.traverseVisible(o => { if (o.isLight && o.intensity > 0) lit++; }); let fx = 0; for (const P of PARTS) if (P.live) fx++;
   x = '\nFX ' + fx + ' puffs (' + pfxLive() + ' big' + (PFX.on ? ', budget ' + PFX.max : '') + ') · debris ' + (debris.length + (typeof BARREL !== 'undefined' ? BARREL.pieces.length : 0)) + (RPH.on ? ' · rapier ' + RPH.bodies.length : '') + ' · lights lit ' + lit + (PKEEP.on ? ' · keep ' + PKEEP.kept : ''); } catch (e) {}
   return fc.call(this, fps, worst, (more || '') + x); })(fpsChip);
+setTimeout(() => { if (window.JAX) window.JAX.WSH = WSH; }, 0);
+setTimeout(() => { if (window.JAX) Object.assign(window.JAX, { WGF: typeof WGF !== 'undefined' ? WGF : null, WARPO: WARP, warpTickF: () => warpTick, wsTickF: () => wsTick }); }, 0);
+
+// GRID WARP LITE (Colin, Dec 14: one barrel = 60 -> 30 fps). Measured after one barrel (cityperf --eval): the grid's spring SHEETS (03b WSheet, 48 x 48 nodes,
+// the ground sheet + the far one) cost the most of warpTick: every 1/60 s of lag owes one more sim step (up to 3 a frame), so a slow frame makes the next one
+// slower; then the lines are rebuilt as Catmull-Rom curves (WSH.sd segments an edge) and uploaded. LITE: at most ONE sheet step a frame (at 60 fps nothing
+// changes; below it the ripple runs a little slower instead of costing more), and straight edges (1 segment, next load: half the rebuild). FULL = as before.
+// Headless, warp ms a frame FULL -> LITE: idle 2.1 -> 1.4, the 2 s after one barrel 7.0 -> 4.6, after four 4.6 -> 2.7. Perf LOOK: GRID WARP FULL / LITE (jax.gwlite).
+const GWL = { lite: (() => { try { const v = localStorage.getItem('jax.gwlite'); return v === null ? MEMSAFE.low : v === 'LITE'; } catch (e) { return false; } })() };   /* phones (LOW) default LITE: images/perf/grid_warp_full_vs_lite_2045.webp */
+if (GWL.lite) WSH.sd = 1;
+wsTick = (f => function (dt) { if (!GWL.lite) return f.call(this, dt); if (WSH.acc >= 1 / 60) WSH.acc = 1 / 60 - 1e-6; return f.call(this, Math.min(dt, 1 / 60)); })(wsTick);
+setTimeout(() => { if (window.JAX) window.JAX.GWL = GWL; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'GRID WARP: ' + (GWL.lite ? 'LITE (one sheet step a frame, straight edges)' : 'FULL (catch-up steps, curved edges)') + ' -- straight edges: next load'; l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); GWL.lite = !GWL.lite; l(); try { localStorage.setItem('jax.gwlite', GWL.lite ? 'LITE' : 'FULL'); } catch (er) {} }); perfRow('LOOK', b); }, 0);
