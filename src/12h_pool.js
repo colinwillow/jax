@@ -188,3 +188,16 @@ lookRender = (f => function (sc) { if (sc === scene) try { mbatTick(); } catch (
 setTimeout(() => { if (window.JAX) window.JAX.MBAT = MBAT; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'MECH BATCH: ' + (MBAT.on ? 'ON (' + MBAT.n + ' mechs in 6 draws)' : 'OFF (6 draws a mech)'); l(); setInterval(l, 1000);
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); MBAT.on = !MBAT.on; if (!MBAT.on) mbatOff(); l(); try { localStorage.setItem('jax.mbatch', MBAT.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
 fpsChip = (fc => function (fps, worst, more) { return fc.call(this, fps, worst, (more || '') + (MBAT.on && MBAT.n ? ' · mechs batched ' + MBAT.n : '')); })(fpsChip);
+
+// ================================================================ LEAVE CLEAN (Colin, 2064: HUB -> TERRITORY crashed; "going from the hub anywhere often introduces a lot of issues").
+// Every hub gate / mode jump is already a full page load (00 navGo), so no JS state rides along: measured headless, territory through the hub gate = territory
+// from the debug menu (316 programs / 121 MB at load, ~340 / 123 MB at 30 s either way). What rides along on iOS is the OLD page's GPU memory: WebKit frees a
+// page's WebGL context some time after the next page has started, so the new page builds its title / loader on top of the hub's ~400 programs + ~150 MB
+// still resident -- his black box: dead 10 s into the next page at only 98 programs / 33 MB. NAVOUT: just before navGo leaves, the context is released
+// NOW (WEBGL_lose_context), so its memory is gone before the next page allocates. The release is ours, not a GPU fault: a capture listener stops the
+// game's own context-loss handlers (LOW for 3 boots, the 'GPU loss' count, the crumb) from seeing it. Perf PERFORMANCE: RELEASE GPU ON LEAVE (jax.navout).
+const NAVOUT = { on: (() => { try { return localStorage.getItem('jax.navout') !== '0'; } catch (e) { return true; } })(), leaving: false };
+document.addEventListener('webglcontextlost', e => { if (NAVOUT.leaving) e.stopPropagation(); }, true);
+navGo = (f => function (url) { if (NAVOUT.on && !NAVOUT.leaving) { NAVOUT.leaving = true; try { localStorage.setItem('jax.navout.t', String(Date.now())); } catch (e) {} try { renderer.forceContextLoss(); } catch (e) {} } return f.call(this, url); })(navGo);
+setTimeout(() => { if (window.JAX) { window.JAX.NAVOUT = NAVOUT; window.JAX.navGo = u => navGo(u); } if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'RELEASE GPU ON LEAVE: ' + (NAVOUT.on ? 'ON (a page jump frees the GPU before the next page starts)' : 'OFF'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); NAVOUT.on = !NAVOUT.on; l(); try { localStorage.setItem('jax.navout', NAVOUT.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
