@@ -1220,7 +1220,7 @@ function conSwUi(on) { const S = CONSW; if (!S.ui) { const st = document.createE
    marked data-cswh, faded .3 s; the touch pads keep their input (the stick walks her off) */
 function conSwHud(on) { const S = CONSW; if (!S.hudSt) { S.hudSt = document.createElement('style'); S.hudSt.textContent = `body.conswhT [data-cswh] { transition: opacity .3s ease !important; } body.conswap [data-cswh] { opacity: 0 !important; pointer-events: none !important; } body.conswap #pads[data-cswh], body.conswap #pads[data-cswh] * { pointer-events: auto !important; }`; document.head.appendChild(S.hudSt); }
   clearTimeout(S.hudT); document.body.classList.add('conswhT');
-  if (on) { const W = innerWidth, H = innerHeight; for (const e of document.body.children) { if (e.tagName === 'CANVAS' || e.tagName === 'SCRIPT' || e.tagName === 'STYLE' || e.id === 'select' || e.id === 'load' || e.classList.contains('cpw') || e.hasAttribute('data-cswh')) continue;
+  if (on) { const W = innerWidth, H = innerHeight; for (const e of document.body.children) { if (e.tagName === 'CANVAS' || e.tagName === 'SCRIPT' || e.tagName === 'STYLE' || e.id === 'select' || e.id === 'skrim' || e.id === 'crtov' || e.id === 'load' || e.classList.contains('cpw') || e.hasAttribute('data-cswh')) continue;
       const r = e.getBoundingClientRect(); if (r.width >= W * .95 && r.height >= H * .95 && getComputedStyle(e).pointerEvents === 'none' && !e.id) continue;   /* a full-screen look overlay stays */
       e.setAttribute('data-cswh', ''); S.hud.push(e); } }
   else S.hudT = setTimeout(() => { for (const e of S.hud) e.removeAttribute('data-cswh'); S.hud.length = 0; document.body.classList.remove('conswhT'); }, 350); }
