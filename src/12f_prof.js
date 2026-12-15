@@ -350,6 +350,7 @@ setTimeout(() => { try { pmQuit = (f => function () { try { MEMSAFE.mark('title'
 // goes to the last-5 list (jax.bblog) -- perf DEBUG: BLACK BOX (tap: show the last 5).
 const BB = { ev: [], st: '', t0: performance.now(), last: null, died: null };
 function bbEv(s) { BB.ev.push(s); if (BB.ev.length > 3) BB.ev.shift(); }
+try { const S = window.JAXSPLASH; if (S) bbEv('SPLASH ' + (S.played ? 'play' : 'skip: ' + (S.why || '?')) + (S.style === 'SIMPLE' ? ' (simple)' : '')); } catch (e) {}   /* (2061) the boot sting's decision + reason (splash.js; the last 6 in jax.splashLog) */
 /* (1557, his 1553 "title at 0s" death) the record is written every 2 s at best, and not at all while boot loading holds the main thread -- so its t can be far
    behind the real moment of death. A HEARTBEAT (jax.bbhb, every 0.5 s: uptime, visibility, what was on the GPU) says how long the page really lived and
    whether it was in the FOREGROUND; the chip says "died in foreground" or "closed / killed in background", and chains the death before it. */
