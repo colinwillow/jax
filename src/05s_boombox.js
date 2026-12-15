@@ -1841,7 +1841,7 @@ function flbToggle() { const m = flbMode(); flbSet(m === 'OFF' ? (FLB.last && FL
   document.head.appendChild(st); document.body.appendChild(b); document.body.appendChild(fps); FLB.btn = b; FLB.fpsEl = fps;
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { audio(); } catch (er) {} flbToggle(); });
   for (const ev of ['pointerup', 'click', 'touchstart', 'touchend']) b.addEventListener(ev, e => { e.stopPropagation(); if (e.cancelable && ev !== 'click') e.preventDefault(); }, { passive: false }); }
-function flbUI() { const b = FLB.btn; if (!b) return; const m = flbMode(), on = m !== 'OFF'; b.classList.toggle('on', on); const t = on ? m.replace('TOON+CRT', 'T+CRT') : 'OFF'; const sm = b.querySelector('small'); if (sm.textContent !== t) sm.textContent = t;
+function flbUI() { const b = FLB.btn; if (!b) return; const m = flbMode(), on = m !== 'OFF'; b.classList.toggle('on', on); const t = on ? m.replace('TOON+CRT', 'T+CRT') + (/CRT/.test(m) && KL.flt && !KL.flt.curve ? ' FLAT' : '') : 'OFF';   /* CRT CURVE OFF shows as CRT FLAT */ const sm = b.querySelector('small'); if (sm.textContent !== t) sm.textContent = t;
   b.setAttribute('aria-label', 'look filter ' + (on ? m : 'off')); }
 function flbPlace() { const b = FLB.btn, f = FLB.fpsEl; if (!b) return; document.body.classList.toggle('noflb', !FLB.on); if (!FLB.on) return;
   const hs = document.getElementById('hudstack'), r = hs && getComputedStyle(hs).display !== 'none' ? hs.getBoundingClientRect() : null, S = typeof SAFE !== 'undefined' ? SAFE : { l: 0, t: 0 };
