@@ -1303,6 +1303,7 @@ function onUp(e) {
     const now = performance.now();
     if (side === 'R' && LI.locked && LI.htf) {} /* (HOLD-TO-FIRE) lifting the locked thumb only stops firing: never a flick / slide / jump */
     else if (side === 'L' && p.pend && now - p.pend.t < FLICK.let * 1000) { input.roll = true; input.rollQ = .15; input.rollDir.set(p.pend.x, -p.pend.y).normalize(); }
+    else if (side === 'R' && p.pend && now - p.pend.t < FLICK.let * 1000 && p.pend.y > Math.abs(p.pend.x) && typeof grindAskReach === 'function' && grindAskReach(player)) input.grindAsk = true; /* (2042) a swipe DOWN with a rail in reach = ASK FOR THE GRIND (Roller Girl's rule: 07c) */
     else if (side === 'R' && p.pend && now - p.pend.t < FLICK.let * 1000 && p.pend.y > Math.abs(p.pend.x) && player.grounded && weapon() !== 'grenade') input.slide = true; // swipe DOWN on the ground = the SLIDE TACKLE -- (his: "you should be able to swipe DOWN at any point ... even if you're not running") standing too; bombs out, the swipe stays the quick toss
     else if (side === 'R' && p.pend && now - p.pend.t < FLICK.let * 1000 && p.pend.y > Math.abs(p.pend.x) && !player.grounded) input.slam = true; // in the air a swipe DOWN = the SLAM (his, build 64: Korajin's)
     else if (side === 'R' && p.pend && now - p.pend.t < FLICK.let * 1000 && (player.wr || player.wrPrime || (player.wrLip && !player.grounded))) { input.swing = true; input.swingQ = .25; input.swingDir.set(p.pend.x, -p.pend.y).normalize(); } // (build 513) on a wall the right swipe is the FLICK (the lip pop), whatever is in her hands
