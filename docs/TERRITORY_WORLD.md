@@ -149,6 +149,13 @@ recolours it: in TERRITORY to the team colour of whoever wears it, everywhere el
 5. Save over the hero's existing texture (or send the file); no mask file and no code change are needed. A hero is picked up automatically: on load,
    the game looks at the texture, and if it finds key green that hero switches to the key mode. Others keep the old look (and in territory the automatic guess).
 
+**Update (team paint textures, first five: bunny, havoc, cyber4 / Honey, kilo, rodeo).** Colin's painted files use a **lime** green (about 75-95 deg
+in sRGB hue), not pure #00FF00, and that works: rule 1 is relaxed to "one green band". The game measures each texture's green band (linear-space hue
+percentiles, +-6 deg) and keys that window per material (`uKeyA` / `uKeyB`, default 100-140 deg). Measured windows ran about 55-122 deg. What still matters:
+keep that band saturated (above ~40%), keep everything else on the hero clear of it (no other lime or yellow-green), and shade by value. Files live in
+`images/heroes/team/<id>.webp`; perf MISC "TEAM PAINT TEXTURES" ON / OFF switches between them and the old maps. Frames: `images/feedback/team_paint_first5.webp`,
+headless `node tools/tptshot.mjs <outdir>`.
+
 **Default colours** (outside territory): one table, `HERO_SPOT` in `src/12h_territory.js`, one hex per hero id (cyanb `#ff3aa8`, kilo `#ffde3a`, roach `#9cff3a` ...).
 Colin picks the final ones; until then each hero has a placeholder. Live test: `JAX.spot.set('<id>', '#rrggbb')` in the console.
 

@@ -273,19 +273,21 @@ function spotDetect(m, MU) { const t = m.map, im = t && t.image; if (!im || !(im
     const d = g.getImageData(0, 0, 64, 64).data; let n = 0; for (let i = 0; i < d.length; i += 4) { const G = d[i + 1]; if (G > 24 && d[i] < G * .3 && d[i + 2] < G * .3) n++; }
     if (n > 8) { MU.uSpotOn.value = 1; SPOT.on++; return true; } } catch (e) {} return false; }
 function terPatchMat(m, id) { if (!m || m.userData.terT || !(m.isMeshStandardMaterial || m.isMeshPhysicalMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshToonMaterial)) return; m.userData.terT = 1; SPOT.n++;
-  const MU = m.userData.terMU = { uTMask: { value: TERBLANK }, uTMOn: { value: 0 }, uSpotOn: { value: 0 }, uSpotCol: { value: new THREE.Color(HERO_SPOT[id] || HERO_SPOT._) } };
+  const MU = m.userData.terMU = { uTMask: { value: TERBLANK }, uTMOn: { value: 0 }, uSpotOn: { value: 0 }, uKeyA: { value: 100 }, uKeyB: { value: 140 }, uSpotCol: { value: new THREE.Color(HERO_SPOT[id] || HERO_SPOT._) } };
   if (spotDetect(m, MU)) { if (id) SPOT.ids[id] = (SPOT.ids[id] || 0) + 1; } else if (m.map && !(m.map.image && m.map.image.width > 0)) SPOT.pend.push([m, MU, id]);   /* its texture still decoding: looked at again by the sweep (a uniform: no recompile) */
   if (TER.on) terMaskLoad(id, MU);
   const prev = m.onBeforeCompile, pk = m.customProgramCacheKey;
   m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); Object.assign(sh.uniforms, TERU, SPOTU, MU);
     sh.vertexShader = 'varying vec3 vTW;\n' + sh.vertexShader.replace('#include <project_vertex>', 'vTW = (modelMatrix * vec4(transformed, 1.)).xyz;\n#include <project_vertex>');
-    sh.fragmentShader = 'uniform vec4 uTB[16]; uniform vec3 uTU[16]; uniform vec3 uTC[4]; uniform float uTRim, uTArm, uTMOn, uTerOn, uSpotOn; uniform vec3 uSpotCol; uniform sampler2D uTMask; varying vec3 vTW;\n' + sh.fragmentShader
+    sh.fragmentShader = 'uniform vec4 uTB[16]; uniform vec3 uTU[16]; uniform vec3 uTC[4]; uniform float uTRim, uTArm, uTMOn, uTerOn, uSpotOn, uKeyA, uKeyB; uniform vec3 uSpotCol; uniform sampler2D uTMask; varying vec3 vTW;\n' + sh.fragmentShader
       .replace('#include <map_fragment>', `#include <map_fragment>
       int tkT = -1; vec3 tcT = vec3(0.);
       if (uTerOn > .5) { for (int i = 0; i < 16; i++) { vec4 b = uTB[i]; if (b.w < .5) continue; vec3 dv = vTW - b.xyz, up = uTU[i]; float hh = dot(dv, up); vec3 rr = dv - up * hh; if (dot(rr, rr) < .81 && hh > -.3 && hh < 2.4) { tkT = int(b.w - .5); break; } }
         if (tkT >= 0) tcT = tkT == 0 ? uTC[0] : tkT == 1 ? uTC[1] : tkT == 2 ? uTC[2] : uTC[3]; }
-      if (uSpotOn > .5) { vec3 ka = diffuseColor.rgb; float kg = ka.g, ko = max(ka.r, ka.b), key = smoothstep(.55, .85, (kg - ko) / max(kg, .0001)) * step(.003, kg);   /* KEY GREEN: its value kept, its hue replaced */
-        diffuseColor.rgb = mix(ka, (tkT >= 0 ? tcT : uSpotCol) * kg, key); }`)
+      if (uSpotOn > .5) { vec3 ka = diffuseColor.rgb; float kmx = max(max(ka.r, ka.g), ka.b), kmn = min(min(ka.r, ka.g), ka.b), kdl = kmx - kmn, ksat = kmx > .0001 ? kdl / kmx : 0., kh = 0.;
+        if (kdl > .0001) { kh = kmx == ka.r ? mod((ka.g - ka.b) / kdl, 6.) : kmx == ka.g ? (ka.b - ka.r) / kdl + 2. : (ka.r - ka.g) / kdl + 4.; kh *= 60.; }
+        float key = smoothstep(uKeyA - 6., uKeyA + 2., kh) * (1. - smoothstep(uKeyB - 2., uKeyB + 6., kh)) * smoothstep(.35, .6, ksat) * step(.003, kmx);   /* (2067) the KEY GREEN band: its hue window per material (Colin paints a lime, ~75-95 deg), its value kept */
+        diffuseColor.rgb = mix(ka, (tkT >= 0 ? tcT : uSpotCol) * kmx, key); }`)
       .replace('#include <opaque_fragment>', `
       if (tkT >= 0) { vec3 tc = tcT;
         if (uSpotOn < .5) { vec3 al = diffuseColor.rgb; float mx = max(max(al.r, al.g), al.b), mn = min(min(al.r, al.g), al.b), sat = mx > .002 ? (mx - mn) / mx : 0., hue = 0., dl = mx - mn;
@@ -298,7 +300,7 @@ function terPatchMat(m, id) { if (!m || m.userData.terT || !(m.isMeshStandardMat
           float L = dot(outgoingLight, vec3(.299, .587, .114)); outgoingLight = mix(outgoingLight, tc * (L * 2. + .02), w * uTArm); }
         float rim = pow(max(0., 1. - abs(dot(normalize(normal), normalize(vViewPosition)))), 3.2); outgoingLight += tc * rim * uTRim; }
       #include <opaque_fragment>`); };
-  m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|spot2'; }; m.needsUpdate = true; }
+  m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|spot3'; }; m.needsUpdate = true; }
 function terPatchRec(r) { if (!r || !r.scene) return; const id = Object.keys(RECS).find(k => RECS[k] === r); r.scene.traverse(o => { if (o.isMesh && !o.userData.xray) for (const m of [].concat(o.material)) terPatchMat(m, id); }); }
 // the per-hero MASK (Colin's spot-colour region): images/heroes/<id>_teammask.webp, same UV layout as the hero's body texture; white = team colour, black = as painted
 const TERMASK = {}; function terMaskLoad(id, MU) { if (!id) return; const k = id; const done = t => { MU.uTMask.value = t; MU.uTMOn.value = 1; };
@@ -369,3 +371,32 @@ heroWarm = (f => function (rec) { try { terPatchRec(rec); } catch (e) {} return 
 wuHero = (f => function (rec) { try { terPatchRec(rec); } catch (e) {} return f.apply(this, arguments); })(wuHero);
 setInterval(() => { try { for (const id in RECS) terPatchRec(RECS[id]); const P = SPOT.pend; for (let k = P.length - 1; k >= 0; k--) { const [m, MU, id] = P[k], im = m.map && m.map.image; if (!m.map) { P.splice(k, 1); continue; } if (im && im.width > 0) { P.splice(k, 1); if (spotDetect(m, MU) && id) SPOT.ids[id] = (SPOT.ids[id] || 0) + 1; } } } catch (e) {} }, 1000);
 setTimeout(() => { if (window.JAX) window.JAX.spot = { SPOT, SPOTU, HERO_SPOT, detect: m => m.userData.terMU ? spotDetect(m, m.userData.terMU) : null, set: (id, hex) => { HERO_SPOT[id] = hex; const r = RECS[id]; if (r && r.scene) r.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (m.userData.terMU) m.userData.terMU.uSpotCol.value.set(hex); }); } }; }, 0);
+
+// ---- (2067) TEAM PAINT TEXTURES (Colin's first re-textures, images/team_paint_textures/*.jpg -> images/heroes/team/<hero id>.webp): his armour / spot-colour regions
+// painted in a LIME key green. A hero in TPT wears its file as its DEFAULT look (its skin 0: for BUNNY her white-armour skin, which he painted over), loaded like a
+// skin (08 skinApply's sampler settings: flipY / colour space / wrap from the model's own map, 1024 on a phone); its materials switch to key mode with their own
+// HUE WINDOW measured from the texture (linear-space hue of its green pixels, the 3rd..97th percentile +- 6 deg). Other skins of that hero (chosen in the locker)
+// show as before. Perf MISC: TEAM PAINT TEXTURES ON / OFF (old maps), live.
+const TPT = { on: (() => { try { return localStorage.getItem('jax.tpt') !== '0'; } catch (e) { return true; } })(), ids: { bunny: 1, havoc: 1, cyber4: 1, kilo: 1, rodeo: 1 }, tex: {}, win: {}, st: {} };
+function tptWindow(im) { try { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, 128, 128); const d = g.getImageData(0, 0, 128, 128).data, H = [];
+    const lin = v => { v /= 255; return v <= .04045 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); };
+    for (let i = 0; i < d.length; i += 4) { const r = lin(d[i]), gg = lin(d[i + 1]), b = lin(d[i + 2]), mx = Math.max(r, gg, b), mn = Math.min(r, gg, b), dl = mx - mn; if (mx < .01 || dl / mx < .55 || mx !== gg) continue; const h = ((b - r) / dl + 2) * 60; if (h > 55 && h < 150) H.push(h); }
+    if (H.length < 40) return null; H.sort((a, b) => a - b); return [Math.max(55, H[Math.floor(H.length * .03)] - 6), Math.min(150, H[Math.floor(H.length * .97)] + 6), H.length]; } catch (e) { return null; } }
+function tptMats(rec) { const L = []; rec.scene.traverse(o => { if (o.isMesh && !o.userData.xray) for (const m of [].concat(o.material)) if (m && m.map && !L.includes(m)) L.push(m); }); return L; }
+function tptPut(rec, id) { const T = TPT.tex[id]; if (!T || !rec.scene) return; const on = TPT.on && (rec.skin == null || rec.skin === 0); const W = TPT.win[id];
+  for (const m of tptMats(rec)) { const e = rec.skinMats && rec.skinMats.find(q => q.m === m); if (!m.userData.tptMap0) m.userData.tptMap0 = (e && e.map0) || m.map;
+    if (on) m.map = T; else if (m.map === T) m.map = rec.skin && rec.def.skins && rec.def.skins[rec.skin] && rec.def.skins[rec.skin].map && SKINT[rec.def.skins[rec.skin].map] && SKINT[rec.def.skins[rec.skin].map].t || m.userData.tptMap0;
+    const MU = m.userData.terMU; if (MU) { if (on && W) { MU.uSpotOn.value = 1; MU.uKeyA.value = W[0]; MU.uKeyB.value = W[1]; } else if (m.map !== T) { MU.uSpotOn.value = 0; MU.uKeyA.value = 100; MU.uKeyB.value = 140; } } }
+  TPT.st[id] = on ? 'on' : 'off'; }
+function tptLoad(rec) { const id = rec && rec.def && rec.def.id; if (!id || !TPT.ids[id] || !rec.scene) return; terPatchRec(rec); if (TPT.tex[id]) { tptPut(rec, id); return; } if (TPT.st[id] === 'loading') return; TPT.st[id] = 'loading';
+  texL.load('./images/heroes/team/' + id + '.webp?v=' + BUILD, t0 => { TPT.win[id] = tptWindow(t0.image); const pr = typeof MEMSAFE !== 'undefined' && MEMSAFE.cap && typeof bmpShrinkTex === 'function' ? bmpShrinkTex(t0, 1024) : null;
+    (pr ? pr.then(n => n || t0, () => t0) : Promise.resolve(t0)).then(t => { const o = tptMats(rec)[0], o0 = o && (o.userData.tptMap0 || o.map); if (o0) { t.flipY = o0.flipY; t.colorSpace = o0.colorSpace; t.wrapS = o0.wrapS; t.wrapT = o0.wrapT; t.minFilter = o0.minFilter; t.magFilter = o0.magFilter; t.generateMipmaps = o0.generateMipmaps; t.anisotropy = o0.anisotropy; t.offset.copy(o0.offset); t.repeat.copy(o0.repeat); t.rotation = o0.rotation; t.center.copy(o0.center); t.channel = o0.channel; }
+      t.needsUpdate = true; try { renderer.initTexture(t); } catch (e) {} TPT.tex[id] = t; TPT.st[id] = 'ready'; tptPut(rec, id); }); }, undefined, () => { TPT.st[id] = 'missing'; }); }
+heroWarm = (f => function (rec) { try { tptLoad(rec); } catch (e) {} return f.apply(this, arguments); })(heroWarm);
+skinApply = (f => function (rec, i) { const r = f.apply(this, arguments); try { const id = rec && rec.def && rec.def.id; if (id && TPT.tex[id]) tptPut(rec, id); } catch (e) {} return r; })(skinApply);
+setInterval(() => { try { for (const id in TPT.ids) { const r = RECS[id]; if (!r || !r.scene) continue; if (!TPT.st[id]) { tptLoad(r); continue; } const T = TPT.tex[id]; if (!T) continue;   /* a material made / swapped after the first put (the warm-up, a skin): put again */
+    terPatchRec(r); if (TPT.on && (r.skin == null || r.skin === 0) && tptMats(r).some(m => m.map !== T || !m.userData.terMU || m.userData.terMU.uSpotOn.value < .5)) tptPut(r, id); } } catch (e) {} }, 1000);
+setTimeout(() => { if (window.JAX) window.JAX.tpt = { TPT, rec: id => RECS[id], show: async (id, x, y, z, yaw) => { const def = CHARS_ALL.find(c => c.id === id); if (!def) return 'no def'; const r = await loadChar(def); try { heroWarm(r); } catch (e) {} const m = botClone(r); m.position.set(x, y, z); m.rotation.y = yaw; scene.add(m);   /* (debug) a hero stood in the scene in its idle */
+    const a = r.act && r.act.idle; const src = a && (a.lo || a.up); if (src) { const mx = new THREE.AnimationMixer(m); mx.clipAction(src.getClip()).play(); mx.update(.4); } m.traverse(o => { if (o.isMesh) o.frustumCulled = false; }); return 'ok'; }, put: id => RECS[id] && tptPut(RECS[id], id), stat: () => Object.keys(TPT.ids).map(id => [id, TPT.st[id] || '-', TPT.win[id] ? TPT.win[id].map(v => Math.round(v)) : null]) };
+  if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'TEAM PAINT TEXTURES: ' + (TPT.on ? 'ON (his key-green re-textures)' : 'OFF (the old maps)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TPT.on = !TPT.on; try { localStorage.setItem('jax.tpt', TPT.on ? '1' : '0'); } catch (er) {} l(); for (const id in TPT.ids) if (RECS[id] && TPT.tex[id]) tptPut(RECS[id], id); }); perfRow('MISC', b); }, 0);
