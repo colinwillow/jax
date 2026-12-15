@@ -1020,18 +1020,35 @@ function tgaFace() { if (!TGA.face || !model || !tposeOn()) return; const rc = R
    DANCE ARM: while the title pose is DANCE the between-shots hold has NO weight (it held the arm at .8 over the dance, and every hero swap / toss / shot
    eased it back up from 0): the dance is the arm's one writer and the gun rides in her hand with it; no idle tosses. A pressed button's shot still raises
    the arm (and eases back down to the dance after). Perf LOOK: DANCE GUN ARM: DANCE (no hold) / HOLD (jax.darm). */
-/* (Colin, Dec 14: "on the select screen RELIC's non-gun arm sits too far inward, against his body") SELECT FREE ARM: def.selFreeArm { side, deg } turns that
-   upper arm OUT (abduction: about the hero's forward axis, away from the body) by deg, after the clip + the title layers (the idle AND every dance); never the arm
-   the title gun arm is driving (TGA.side). A per-hero row field; perf TITLE: RELIC FREE ARM 0 / 10 / 20 (default) / 30 deg (jax.relicarm). */
-const FREEARM = { deg: { relic: (() => { try { const v = localStorage.getItem('jax.relicarm'); return v === null ? null : +v; } catch (e) { return null; } })() }, B: {}, err: 0 };
-const _faA = new THREE.Vector3(), _faQ = new THREE.Quaternion(), _faW = new THREE.Quaternion(), _faP = new THREE.Quaternion();
-function selFreeArm() { if (!tposeOn() || !model) return; const rc = RECS[charId], F = rc && rc.def.selFreeArm; if (!F) return; const deg = FREEARM.deg[charId] ?? F.deg; if (!deg || (TGA.on && F.side === TGA.side)) return;
-  const key = charId + F.side; let arm = FREEARM.B[key]; if (!arm || arm.root !== model) { let a = null; model.traverse(o => { if (!a && o.isBone && new RegExp(F.side + 'Arm$').test(o.name)) a = o; }); if (!a) return; FREEARM.B[key] = arm = { b: a, root: model }; }
-  const b = arm.b; model.updateMatrixWorld(true); _faA.set(0, 0, 1).transformDirection(model.matrixWorld);   /* her forward */
-  _faQ.setFromAxisAngle(_faA, (F.side === 'Left' ? 1 : -1) * deg * Math.PI / 180); b.getWorldQuaternion(_faW); b.parent.getWorldQuaternion(_faP); b.quaternion.copy(_faP.invert().multiply(_faQ.multiply(_faW))); b.updateMatrixWorld(true); }
-setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), D = [0, 10, 20, 30], cur = () => FREEARM.deg.relic ?? 20, l = () => b.textContent = 'RELIC FREE ARM: ' + cur() + ' deg (his free hand turned out from his body on select)'; l();
-  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FREEARM.deg.relic = D[(D.indexOf(cur()) + 1) % D.length]; try { localStorage.setItem('jax.relicarm', String(FREEARM.deg.relic)); } catch (er) {} l(); }); perfRow('TITLE', b);
-  if (window.JAX) window.JAX.freearm = FREEARM; }, 0);
+/* (Colin, Dec 14: "on the select screen RELIC's non-gun arm sits too far inward, against his body" -> Dec 15: "three other male heroes have the same thing")
+   SELECT FREE ARM: the arm NOT holding the title gun (the opposite of TGA.side, eased over a toss) is turned OUT (abduction about the hero's forward axis,
+   away from the body) by T[id].deg and its elbow given at least T[id].bend deg of flexion (forward, never a straight stick), after the clip + the title
+   layers (the idle AND every dance). ONE table, per hero, tuned by tools (the every-frame hand / forearm clearance from the torso + the same-side thigh,
+   a few cm in every dance frame); T[id].ext = an external rotation (the forearm swung out about the upper arm's axis); FREEARM.D = the default for a hero not in it (new heroes). Runs in the hub swap too (heroTitlePose, tposeOn).
+   Tuned Dec 15 (tools: the hand's offset outside the hip joint + its front-view gap to the torso / thigh skin over the dance): the smallest turn-out with the
+   gap's median >= 2.5 cm, else the hand >= 3 cm outside the hip joint in every frame, capped 30 deg; STRETCH / R0-H4 / RELIC eased down by eye (30 read as an A-pose).
+   Perf TITLE: SELECT FREE ARM TABLE (default) / OFF (jax.freearm); RELIC's old 0/10/20/30 row is gone (his value is in the table). */
+const FREEARM = { on: (() => { try { return localStorage.getItem('jax.freearm') !== 'OFF'; } catch (e) { return true; } })(), D: { deg: 20, bend: 14 },   /* (new heroes) the roster's middle: every hero's select dance brings the free hand in over the hip */
+  T: { /*FA_TABLE*/ bug: { deg: 30, bend: 14 }, bunny: { deg: 20, bend: 14 }, cyanb: { deg: 30, bend: 14 }, cyber4: { deg: 25, bend: 14 }, havoc: { deg: 25, bend: 14 }, hero_new: { deg: 20, bend: 14 }, kilo: { deg: 20, bend: 14 }, mammoth: { deg: 15, bend: 14 }, moussa: { deg: 25, bend: 14 }, peaches: { deg: 25, bend: 14 }, pink: { deg: 25, bend: 14 }, r0h4: { deg: 20, bend: 14 }, relic: { deg: 25, bend: 14 }, roach: { deg: 20, bend: 14 }, robot: { deg: 30, bend: 14 }, rodeo: { deg: 30, bend: 14 }, stretch: { deg: 20, bend: 14 } /*FA_END*/ }, B: {}, w: { Left: 0, Right: 0 }, wT: 0, err: 0, ov: null };
+const _faA = new THREE.Vector3(), _faQ = new THREE.Quaternion(), _faW = new THREE.Quaternion(), _faP = new THREE.Quaternion(), _faU = new THREE.Vector3(), _faF = new THREE.Vector3(), _faN = new THREE.Vector3(), _faV = new THREE.Vector3(), _faS = new THREE.Vector3();
+function faBones(root, side) { const key = side; let arm = root.userData.faB && root.userData.faB[key]; if (arm) return arm; const f = re => { let a = null; root.traverse(o => { if (!a && o.isBone && re.test(o.name)) a = o; }); return a; };
+  const up = f(new RegExp(side + 'Arm$')), fo = f(new RegExp(side + 'ForeArm$')), ha = f(new RegExp(side + 'Hand$')); if (!up || !fo || !ha) return null; (root.userData.faB = root.userData.faB || {})[key] = arm = { up, fo, ha }; return arm; }
+function faRot(b, axis, ang) { _faQ.setFromAxisAngle(axis, ang); b.getWorldQuaternion(_faW); b.parent.getWorldQuaternion(_faP); b.quaternion.copy(_faP.invert().multiply(_faQ.multiply(_faW))); b.updateMatrixWorld(true); }
+/* the one writer (the tools call it too): the arm out by deg * w, then the elbow up to bend deg of flexion (only what it lacks) */
+function faApply(root, side, deg, bend, w = 1, ext = 0) { const A = faBones(root, side); if (!A || w <= 0) return; root.updateMatrixWorld(true); const fwd = _faA.set(0, 0, 1).transformDirection(root.matrixWorld);
+  if (deg) faRot(A.up, fwd, (side === 'Left' ? 1 : -1) * deg * w * Math.PI / 180);
+  if (ext) { /* EXTERNAL ROTATION: the upper arm turned about its own axis so a forearm bent forward swings OUT (the dance holds the free hand at the waist, in front: abduction alone barely moves it) -- the sign picked so the forearm goes toward her outside */
+    const s = A.up.getWorldPosition(_faS), e = A.fo.getWorldPosition(_faV), h = A.ha.getWorldPosition(new THREE.Vector3()); _faU.subVectors(e, s).normalize(); _faF.subVectors(h, e).normalize(); const out = _faN.set(side === 'Left' ? 1 : -1, 0, 0).transformDirection(root.matrixWorld);
+    const sg = new THREE.Vector3().crossVectors(_faU, _faF).dot(out) >= 0 ? 1 : -1; faRot(A.up, _faU.clone(), sg * ext * w * Math.PI / 180); }
+  if (bend) { const s = A.up.getWorldPosition(_faS), e = A.fo.getWorldPosition(_faV), h = A.ha.getWorldPosition(new THREE.Vector3()); _faU.subVectors(e, s).normalize(); _faF.subVectors(h, e).normalize();
+    const cur = Math.acos(Math.max(-1, Math.min(1, _faU.dot(_faF)))) * 180 / Math.PI, need = bend - cur; if (need > .5) { _faN.crossVectors(_faU, _faF); if (_faN.lengthSq() < .0025) _faN.crossVectors(_faU, fwd); if (_faN.lengthSq() < 1e-6) return; _faN.normalize(); faRot(A.fo, _faN, need * w * Math.PI / 180); } } }
+function faFor(id) { return FREEARM.ov || FREEARM.T[id] || FREEARM.D; }
+function selFreeArm() { if (!FREEARM.on || !tposeOn() || !model) return; const now = performance.now(), dt = Math.min(.1, (now - (FREEARM.wT || now)) / 1000); FREEARM.wT = now;
+  const gun = TGA.on ? TGA.side : null, F = faFor(charId); for (const sd of ['Left', 'Right']) { const want = gun ? (sd === gun ? 0 : 1) : (sd === 'Left' ? 1 : 0); FREEARM.w[sd] += (want - FREEARM.w[sd]) * (dt ? 1 - Math.exp(-dt * 6) : 1); /* (a toss: the catch arm eases in, the thrower's out) */
+    if (FREEARM.w[sd] > .01) faApply(model, sd, F.deg, F.bend, FREEARM.w[sd], F.ext || 0); } }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'SELECT FREE ARM: ' + (FREEARM.on ? 'TABLE (each hero\'s free hand turned out from the body, elbow soft)' : 'OFF'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FREEARM.on = !FREEARM.on; try { localStorage.setItem('jax.freearm', FREEARM.on ? 'TABLE' : 'OFF'); } catch (er) {} l(); }); perfRow('TITLE', b);
+  if (window.JAX) Object.assign(window.JAX, { freearm: FREEARM, faApply, faBones }); }, 0);
 const DARM = { on: (() => { try { return localStorage.getItem('jax.darm') !== 'HOLD'; } catch (e) { return true; } })() };
 function tgaDancing() { return DARM.on && tposeOn() && typeof tqDance === 'function' && tqDance(); }
 function tgaHoldK() { return tgaDancing() ? 0 : TGA.holdK; }
@@ -3010,7 +3027,7 @@ setTimeout(() => { if (window.JAX) Object.assign(window.JAX, { heroTitleMode, he
 // projected through the camera every frame (one SVG: a textPath on the projected arc). A skin change flashes the name. Hidden for a one-skin hero. The hub's
 // swap screen: skinRimAnchor(obj, r) puts it on its own stage (obj = the stage centre at deck height, r = its rim radius); skinRimAnchor(null) = off.
 const SKUI = { mode: (() => { try { return localStorage.getItem('jax.skinUi') === 'BAR' ? 'BAR' : 'RIM'; } catch (e) { return 'RIM'; } })(), anchor: null, r: .42, rT: .42, el: null, k: '', flashT: 0, showT: 0, SHOW: 1500, gap: 5, sag: 7, rc: .62, card: null, dbg: {} };
-function skinRimAnchor(obj, r) { SKUI.anchor = obj || null; if (r) { SKUI.r = r; SKUI.rT = r; } }
+function skinRimAnchor(obj, r, cam) { SKUI.anchor = obj || null; SKUI.cam = obj && cam || null; if (r) { SKUI.r = r; SKUI.rT = r; } }   /* cam (optional): the hub's posed camera (its swap framing is applied at render time only) */
 { const NS = 'http://www.w3.org/2000/svg', sv = document.createElementNS(NS, 'svg'); sv.id = 'skrim'; sv.setAttribute('width', '100%'); sv.setAttribute('height', '100%');
   sv.innerHTML = `<defs><path id="skarc" d=""/></defs><text class="skn"><textPath href="#skarc" startOffset="50%" text-anchor="middle"></textPath></text><g class="skp"></g>
     <g class="skc" data-d="-1"><circle class="hit" r="30"/><path class="u u1"/><path class="u u2"/><path class="c1"/><path class="c2"/></g><g class="skc" data-d="1"><circle class="hit" r="30"/><path class="u u1"/><path class="u u2"/><path class="c1"/><path class="c2"/></g>`;
@@ -3023,13 +3040,13 @@ function skinRimAnchor(obj, r) { SKUI.anchor = obj || null; if (r) { SKUI.r = r;
     #skrim .skc { pointer-events: auto; cursor: pointer; } #skrim .skc .hit { fill: transparent; } #skrim .skc path { fill: none; stroke: #36f4ff; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; opacity: .88; transition: opacity .15s; }
     #skrim .skc path.u { stroke: rgba(8,2,18,.8); stroke-width: 6.5; opacity: .75; } #skrim .skc[data-d="1"] path:not(.u) { stroke: #ff5ad8; } #skrim .skc path.c2 { opacity: .5; } #skrim .skc path.u2 { opacity: .4; } #skrim .skc.press path:not(.u) { opacity: 1; stroke: #fff; }`; document.head.appendChild(st);
   const arc = sv.querySelector('#skarc'), tp = sv.querySelector('textPath'), pips = sv.querySelector('.skp'), chev = [...sv.querySelectorAll('.skc')], C = new THREE.Vector3(), F = new THREE.Vector3(), Sd = new THREE.Vector3(), V = new THREE.Vector3();
-  const scr = (th, r) => { V.copy(C).addScaledVector(Sd, Math.sin(th) * r).addScaledVector(F, Math.cos(th) * r).project(camera); return [(V.x + 1) / 2 * innerWidth, (1 - V.y) / 2 * innerHeight, V.z]; };
+  const scr = (th, r) => { V.copy(C).addScaledVector(Sd, Math.sin(th) * r).addScaledVector(F, Math.cos(th) * r).project(SKUI.anchor && SKUI.cam || camera); return [(V.x + 1) / 2 * innerWidth, (1 - V.y) / 2 * innerHeight, V.z]; };
   const live = () => { const lead = CHARS[selIdx] && CHARS[selIdx].id, L = lead ? hvarList(lead) : []; if (L.length < 2 || SKUI.mode !== 'RIM') return null;
     if (SKUI.anchor) return { L, o: SKUI.anchor };   /* the hub's swap stage */
     if (!(selecting && document.body.classList.contains('flowfighter') && (!FLOW.steps || FLOW.step === 'fighter' || !FLOW.step))) return null; return { L, o: null }; };
   const draw = () => { const Lv = live(); sv.classList.toggle('on', !!Lv); if (!Lv) { SKUI.k = ''; return; } const { L } = Lv;
     if (Lv.o) Lv.o.getWorldPosition(C); else { selRoot.getWorldPosition(C); try { if (typeof SIGF !== 'undefined' && SIGF.base != null) C.y = SIGF.base; } catch (e) {} }   /* the deck under her */
-    F.set(camera.position.x - C.x, 0, camera.position.z - C.z).normalize(); Sd.set(F.z, 0, -F.x);
+    { const cm = SKUI.anchor && SKUI.cam || camera; F.set(cm.position.x - C.x, 0, cm.position.z - C.z).normalize(); } Sd.set(F.z, 0, -F.x);
     const cardR = (() => { try { const m = typeof CHNC !== 'undefined' && CHNC.m; if (m && m.visible && !Lv.o) { const B = new THREE.Box3().setFromObject(m); try { const t = CHNC.br && CHNC.br.top; if (t && t.visible !== false) B.union(new THREE.Box3().setFromObject(t)); } catch (e) {} /* + its braces (the lip over the plaque) */ if (!B.isEmpty()) { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let c = 0; c < 8; c++) { V.set(c & 1 ? B.max.x : B.min.x, c & 2 ? B.max.y : B.min.y, c & 4 ? B.max.z : B.min.z).project(camera); const x = (V.x + 1) / 2 * innerWidth, y = (1 - V.y) / 2 * innerHeight; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return { left: x0, right: x1, top: y0, bottom: y1 }; } } } catch (e) {}
       for (const id of ['selcardcrisp', 'selcard']) { const e = document.getElementById(id); if (e && e.offsetParent !== null) { const r = e.getBoundingClientRect(); if (r.width > 20 && r.height > 10) return r; } } return null; })();   /* the 3-D name card's projected box (the DOM #selcard rect is not where it shows) */
     const avoid = [cardR, ...['selprev', 'selnext'].map(id => { const e = document.getElementById(id); const r = e && e.getBoundingClientRect(); return r && r.width ? r : null; })].filter(Boolean); SKUI.card = cardR;
