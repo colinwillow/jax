@@ -3,3 +3,4 @@ node_modules/
 shots/
 ios-app/www/
 tools/stress_last.json
+tools/cityperf_*.json

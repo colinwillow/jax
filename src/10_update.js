@@ -1019,6 +1019,7 @@ function playLoad() { if (PLOAD.on) { try { ldlog('PLAY LOADER asked again while
         try { if (W && W.alive !== false) waspDie(W, new THREE.Vector3(0, 1, 0)); } catch (e) {} try { if (Gw && Gw.alive) removeGolem(Gw); } catch (e) {} try { if (F && F.alive) flyerDie(F, new THREE.Vector3(0, 1, 0), 'shot'); } catch (e) {}
         POWER.motes.length = Math.min(POWER.motes.length, motes0); Object.assign(COMBO, combo0);
         await wait(700); newObjPatch(scene); warmAll(); await frame(); POWER.motes.length = Math.min(POWER.motes.length, motes0); Object.assign(COMBO, combo0);
+        if (WU && typeof wuPlay2 === 'function') try { await wuPlay2(ax, az, frame, wait); } catch (e) { console.warn('[wu2]', e); } /* (12h) PLAY REHEARSAL 2: kasa, mech, walker hive, freighter, loot, jet, barrel */
         /* (1322, his HEAVY MG pickup froze, then the context lost) every weapon IN HER HAND for two real frames under the cover: the held-gun variants (the
            rifle_auto / mg materials measured compiling on first equip) are made here, not on the pickup */
         if (WU) { const w0 = wpn; for (let i = 0; i < WEAPONS.length; i++) { try { setWeapon(i); } catch (e) {} await frame(); await frame(); } try { setWeapon(w0); } catch (e) {} }
