@@ -69,7 +69,7 @@ try {
   console.log('  textures:'); for (const [k, mb] of out.texTop) console.log('    ' + mb + ' MB  ' + k);
   console.log('  compiled in play:'); for (const [t, n, w, d, lc] of out.newP) console.log(`    @${t}s ${n} | ${w.slice(0, 150)}\n         diff ${d} lights ${lc}`);
   if (out.err) console.log('  spawn err:', out.err); if (errs.length) console.log('  page errors:', errs.slice(0, 5).join(' || '));
-  if (arg('eval')) { const { readFileSync } = await import('fs'); const src = readFileSync(arg('eval'), 'utf8'); console.log('  eval:', JSON.stringify(await page.evaluate(src).catch(e => 'ERR ' + e.message), null, 1).slice(0, 12000)); }
+  if (arg('eval')) { const { readFileSync } = await import('fs'); const src = readFileSync(arg('eval'), 'utf8'); const ev = await page.evaluate(src).catch(e => 'ERR ' + e.message); if (arg('evalout')) writeFileSync(arg('evalout'), JSON.stringify(ev)); console.log('  eval:', JSON.stringify(ev, null, 1).slice(0, 12000)); }
   if (arg('shot')) { await page.screenshot({ path: arg('shot') }); console.log('  shot:', arg('shot')); }  /* --shot=<png>: the frame right after --eval returns */
   writeFileSync(path.join(root, 'tools/cityperf_' + label + '.json'), JSON.stringify(out, null, 1));
 } finally { await browser.close(); srv.kill(); }

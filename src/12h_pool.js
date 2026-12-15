@@ -20,6 +20,17 @@ if (PKEEP.on) { /* the shader-source cache: found by its shape on its first set 
   hook(); try { renderer.domElement.addEventListener('webglcontextrestored', () => { PKEEP.stages = null; hook(); }); } catch (e) {}   /* a restored context builds new caches */
   { const r0 = renderer.render.bind(renderer); renderer.render = function (s, c) { const r = r0(s, c); pkeepScan(); return r; }; }
   { const c0 = renderer.compile.bind(renderer); renderer.compile = function (...a) { const r = c0(...a); pkeepScan(); return r; }; } }
+// ONE COMPILE PATH (Dec 15, the program census: 389 programs live in a city fight, only 126 of them drawn in 30 s, and 63 of the 64 'srgb' ones -- the CANVAS
+// path -- never drawn at all): with the LOOK on, play and the title draw every scene into the look's linear render target (look.js postDraw), never straight
+// onto the canvas; but ~25 warm-ups (pickWarm / warmObj / the hive / goggles / sewer / arena / blades / puck ... renderer.compile with no target bound)
+// compiled each material for the canvas too: a second program per material that nothing uses. CPATH: a compile made while no render target is bound and
+// the LOOK is on goes to a 4 x 4 linear target (the same key the look's target gives -- 10 wuPathCompile's), so it compiles what play will draw. Plain
+// LOOK (KL.on false) = untouched. Perf PERFORMANCE: ONE COMPILE PATH (jax.cpath, default ON; OFF = next load).
+const CPATH = { on: (() => { try { return localStorage.getItem('jax.cpath') !== '0'; } catch (e) { return true; } })(), n: 0, rt: null };
+if (CPATH.on) { const c1 = renderer.compile; renderer.compile = function (...a) { if (!(typeof KL !== 'undefined' && KL.on) || renderer.getRenderTarget() !== null) return c1.apply(this, a);
+  if (!CPATH.rt) CPATH.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }); CPATH.n++; renderer.setRenderTarget(CPATH.rt); try { return c1.apply(this, a); } finally { renderer.setRenderTarget(null); } }; }
+setTimeout(() => { if (window.JAX) window.JAX.CPATH = CPATH; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'ONE COMPILE PATH: ' + (CPATH.on ? 'ON (warm-ups compile for the look\'s target only; ' + CPATH.n + ' redirected)' : 'OFF (warm-ups also compile a canvas copy)') + ' -- next load'; l(); setInterval(l, 3000);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); CPATH.on = !CPATH.on; l(); try { localStorage.setItem('jax.cpath', CPATH.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
 setTimeout(() => { if (window.JAX) window.JAX.PKEEP = PKEEP; if (typeof perfRow !== 'function') return; const b = document.createElement('button'),
   l = () => b.textContent = 'PROGRAM KEEP: ' + (PKEEP.on ? 'ON (' + PKEEP.kept + ' programs held, ' + PKEEP.held + ' source forgets stopped: nothing compiles twice)' : 'OFF (three frees a program with its last material)') + ' -- next load'; l(); setInterval(l, 3000);
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); PKEEP.on = !PKEEP.on; l(); try { localStorage.setItem('jax.pkeep', PKEEP.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
