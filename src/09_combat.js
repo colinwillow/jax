@@ -2515,6 +2515,7 @@ function bulletHit(p, dir, dmg = PISTOL.dmg) {
   if (typeof conShot === 'function' && conShot(p, dir, dmg)) return 'block_metal'; /* (05za) the Construct's loose cubes */
   if (NET.vs && netPupShot(p, dir, dmg)) return 'robot'; /* ONLINE VERSUS (11_net): the other player's puppet */
   if (BOT.list.length && botShot(p, dir, dmg)) return 'robot'; /* BOT PLAYERS (12_bots): a bot's body */
+  if (typeof CP !== 'undefined' && CP.on && cpShot(p, dir, dmg)) return 'robot'; /* (12i) a CUBE PAINT bot */
   if (typeof hublShot === 'function' && hublShot(p, dir, dmg)) return 'robot'; /* (12g) the hub's NPCs: a flinch, never damage */
   if (droneShot(p, dir, dmg)) return 'robot'; /* (1029) a DRONE (12c): hers / a bot's / another phone's, if it is hostile to the shooter */
   if (kasaShot(p)) return 'barrel';

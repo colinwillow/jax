@@ -603,6 +603,7 @@ function update(dt) {
   try { netStep(dt); } catch (e) { NET.err = String(e && e.message || e); } /* ONLINE (11_net) */
   try { droneTick(dt); } catch (e) { DRN.err = String(e && e.message || e); } /* (1029) DRONES (12c) */
   try { botsTick(dt); } catch (e) { BOT.err = String(e && e.message || e); if (!BOT.errLogged) { BOT.errLogged = 1; console.error(e); } } /* BOT PLAYERS (12_bots) */
+  if (typeof CP !== 'undefined' && CP.on) try { cpTick(dt); } catch (e) { CP.err = String(e && e.message || e); if (!CP.errLogged) { CP.errLogged = 1; console.error(e); } } /* CUBE PAINT (12i) */
   if (typeof TER !== 'undefined' && TER.on) try { terTick(dt); } catch (e) { TER.err = String(e && e.message || e); if (!TER.errLogged) { TER.errLogged = 1; console.error(e); } } /* TERRITORY (12h) */
   { const tb = performance.now(); updateBullets(dt); PERF.tb += performance.now() - tb; } chunkTick(dt); /* (build 383) the rigid chunks (09b) */ slideFxTick(dt); updateFlash(dt); updateOrbs(dt); lootTick(dt); /* (build 246) loot drops + ammo (05g) */ accTick(dt); /* (963) cosmetic accessories on the attach sockets (07d) */ warpTick(dt); ringTick(dt); styTick(dt); /* (1571) the stylized grenade fx (03g) */ /* (build 449) the shared ring fx (03c) */ /* GRID WARP (03b) */ GLOWU.uGT.value = clock; if (ROOFP.tip) ROOFP.tip.material.color.setRGB(...(clock % 1.6 < .5 ? [3, .5, 2.2] : [.25, .05, .2]));
   { const P = player, b4 = P.swapT; P.swapT += dt; if (b4 < SWAP.half && P.swapT >= SWAP.half) { setWeapon(P.swapTo); sfxEquip(weapon()); flourishStart('half'); } /* (build 375) the gun's own rack / mag / tank clunk (was a ping) */ if (b4 < SWAP.half * 2 && P.swapT >= SWAP.half * 2) flourishStart('end'); }
@@ -1049,7 +1050,7 @@ setTimeout(() => spawnRobot(...ROBOT.spawn), 1500); // (build 104) the robot
 setTimeout(() => { for (const h of KASA.homes) spawnKasa(...h); }, 2200);
 setTimeout(warmPickups, 1200); // (build 141) compile the pickups' shaders at boot, not mid-fight
 // // (build 135) his KASA enemies
-setTimeout(() => { if (CZ.on && !CZ.bare) return; /* (build 328) the cube's wasps come only from its hives (05d) */ for (const [x, z, n] of WASP.swarms) for (let q = 0; q < n; q++) spawnWasp(x + rand(-3, 3), z + rand(-3, 3), [x, z]); }, 2600); // (build 137) his wasps
+setTimeout(() => { if ((CZ.on && !CZ.bare) || /[?&]sb=cubepaint\b/.test(location.search)) return; /* (12i) no wasps on the paint cube */ /* (build 328) the cube's wasps come only from its hives (05d) */ for (const [x, z, n] of WASP.swarms) for (let q = 0; q < n; q++) spawnWasp(x + rand(-3, 3), z + rand(-3, 3), [x, z]); }, 2600); // (build 137) his wasps
 setTimeout(() => { for (const [x, z, n] of FLYER.homes) if (!quietAt(x, z)) for (let q = 0; q < n; q++) spawnFlyer(x + rand(-3, 3), z + rand(-3, 3), [x, z]); }, 3000); // (build 206) his flyers
 // PERF (build 91, his: "we don't have a frame rate counter... behind a little button"): tap the BUILD badge -> FPS, the worst frame, draw
 // calls, triangles, shader programs, and A/B switches to find what costs (SHADOWS, RESOLUTION, GLOW LOOK). Remembered on the phone.
@@ -1520,6 +1521,7 @@ const SANDBOXES = [
   { q: 'sb=arena', name: 'BALL ARENA', d: 'slice 1: the stadium (a skate-bowl curve all round, two goals, an energy dome) + the giant machine ball -- melee it, shoot it, rocket it, slam it, run into it; score = a stylized goal burst (05y)' },
   { q: 'sb=sewer', name: 'SEWERS', d: 'break the manhole, drop 13 m into the arched sewer: the water channel, the lamps, her head lamps, the lived-in junction + the crystal; the pad under the far hole pops her back up (01c)' },
   { q: 'sb=tunnel', name: 'TUNNELS', d: 'manholes into the underground: shoot the plug, drop in, walk the tunnel (01b)' },
+  { q: 'sb=cubepaint', name: 'CUBE PAINT', d: '2v2 on the cube: walk = paint, close a loop = take what it holds, fill a face = it locks, lock their home face = they are out; see-through cube (12i)' },
   { q: 'sb=territory', name: 'TERRITORY', d: 'the DOMINATION test, step (a): the plus map (4 arms, a contested middle), the 8 m tile board, 4 colour teams vs bots, a 5 / 10 / 15 min clock (12h)' },
   { q: 'sb=chamber', name: 'ASSEMBLY CHAMBER', d: 'the start-screen set (title / locker / drops): ring, platform, beam, cables, consoles, holograms. perf LOOK: CHAMBER VIEW TITLE / WIDE / KIT (08e)', title: 1 },
 ];
