@@ -506,7 +506,7 @@ function bikeHold(P, dt) { const B = BIKE, R = pads.R, keyH = !!(keys.KeyG || LO
 // on the bike's wheelbase line; the FLIP ARC leap then leaves at the slide's velocity (05l). Every hero (the slide is everyone's).
 function bkSlideIn(P) { const B = BIKE; if (!(P.slideT > 0) || B.ride || B.crash || !B.root || !B.root.visible || P.kd || GF.local || (B.offT || 0) > 0 || Math.abs(B.speed) > 4) return false;
   const fx = Math.sin(B.yaw), fz = Math.cos(B.yaw), rx = P.pos.x - B.pos.x, rz = P.pos.z - B.pos.z, t = clamp(rx * fx + rz * fz, -BKG.WB, BKG.WB), d = Math.hypot(rx - fx * t, rz - fz * t);
-  if (d > (typeof LOAD !== 'undefined' ? LOAD.slideR : 1.6) || Math.abs(B.pos.y - P.pos.y) > 1.6) return false; B.slideIns = (B.slideIns || 0) + 1; bkMount(P, true); return true; }
+  if (d > (typeof LOAD !== 'undefined' ? LOAD.slideR : 1.6) || Math.abs(B.pos.y - P.pos.y) > 1.6 || (typeof rideSlideAhead === 'function' && !rideSlideAhead(P, B.pos.x + fx * t, B.pos.z + fz * t))) return false; B.slideIns = (B.slideIns || 0) + 1; bkMount(P, true); return true; }
 function bikeOnRide(P) { const B = BIKE; if (B.ride || !B.root) return; camEaseStart(camera, 'bike'); B.ride = true; B.hol0 = HOL.on; HOL.on = true; B.camYaw = B.yaw; B.camSnap = true; B.near = false; BKT.live = false;
   B.speed = B.v.x * Math.sin(B.yaw) + B.v.z * Math.cos(B.yaw); try { sfxSet('clang', .3, .75, .85); } catch (e) {} }
 rideExitReg('bike', () => BIKE.ride, () => bikeOff(true));   /* (1301) the shared EXIT button (05l): off to her side, as the hold */
