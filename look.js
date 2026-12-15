@@ -283,7 +283,7 @@ export function postDraw(R, S, cam) {
   const wz = ((PX && !!F.outl) || tz) && R.capabilities.isWebGL2; /* (FILTER) PIXEL renders everything at 1/px; OUTLINES want the scene's depth as a texture */
   /* (optimization pass) MSAA AT LOW RES: below a 1.0 pixel ratio (RES AUTO sinking toward its floor = the GPU can't keep up) the scene target takes 2
      samples, not 4 (KL.msaaLow, default on; perf panel MSAA AT LOW RES 2x / 4x) */
-  const ms = !PX && !tz && (KL.aa === 'MSAA' || KL.aa === 'MSAA+FXAA') && R.capabilities.isWebGL2 ? (KL.msaaLow && R.getPixelRatio() < .999 ? 2 : 4) : 0;
+  const ms = !PX && !tz && (KL.aa === 'MSAA' || KL.aa === 'MSAA+FXAA') && R.capabilities.isWebGL2 ? Math.min(KL.msaaMax || 4, KL.msaaLow && R.getPixelRatio() < .999 ? 2 : 4) : 0;
   const mk = (w, h, depth, smp = 0) => new THREE.WebGLRenderTarget(w, h, { type: hf ? THREE.HalfFloatType : THREE.UnsignedByteType, depthBuffer: depth, stencilBuffer: depth, samples: smp }); // (stencil: the x-ray, build 127)
   const hi = !PX && KL.hiK > 0 && KL.hiK < .999 && KL.heroLayer && R.capabilities.isWebGL2;
   if (!hi && (!q.rt || q.rtHi || q.rt.width !== W || q.rt.height !== H || q.rt.samples !== ms || !!q.rt.depthTexture !== wz)) { if (q.rt) { q.rt.depthTexture && q.rt.depthTexture.dispose(); q.rt.dispose(); } q.rt = mk(W, H, true, ms); q.rtHi = 0;

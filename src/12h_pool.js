@@ -201,3 +201,21 @@ document.addEventListener('webglcontextlost', e => { if (NAVOUT.leaving) e.stopP
 navGo = (f => function (url) { if (NAVOUT.on && !NAVOUT.leaving) { NAVOUT.leaving = true; try { localStorage.setItem('jax.navout.t', String(Date.now())); } catch (e) {} try { renderer.forceContextLoss(); } catch (e) {} } return f.call(this, url); })(navGo);
 setTimeout(() => { if (window.JAX) { window.JAX.NAVOUT = NAVOUT; window.JAX.navGo = u => navGo(u); } if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'RELEASE GPU ON LEAVE: ' + (NAVOUT.on ? 'ON (a page jump frees the GPU before the next page starts)' : 'OFF'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); NAVOUT.on = !NAVOUT.on; l(); try { localStorage.setItem('jax.navout', NAVOUT.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
+
+// ================================================================ SAFE TARGETS (Colin, 2066 / 2068: the TITLE died 2-4 s into a page that came in by a reload, at 87-134 programs / 46 MB
+// textures -- but render buffers 30 MB). Measured headless (iPhone portrait, LOW): the title's first frames allocate 24 MB of render buffers at once (7: the
+// look's 4x MSAA colour + depth at 1.25x, half float) plus an 8.4 MB environment map at 10 s; on a phone whose GPU process is still full (the page before
+// just died / just left) that burst is what tips it. After a crash or a GPU loss (00 MEMSAFE.why 'after crash' / 'after GPU loss N' -- the SAFE MODE boots
+// that kept dying in a loop) the look takes 2 MSAA samples, not 4: the burst roughly halves, AA stays on. Perf LOOK: SAFE MSAA 2X AFTER A CRASH (jax.safemsaa).
+const SAFEMS = { on: (() => { try { return localStorage.getItem('jax.safemsaa') !== '0'; } catch (e) { return true; } })(), act: false };
+SAFEMS.act = SAFEMS.on && /crash|GPU loss/.test(MEMSAFE.why || ''); if (SAFEMS.act) KL.msaaMax = 2;
+renderer.domElement.addEventListener('webglcontextlost', () => { if (SAFEMS.on) { KL.msaaMax = 2; SAFEMS.act = true; } });   /* a loss in this session: the same from now on */
+setTimeout(() => { if (window.JAX) window.JAX.SAFEMS = SAFEMS; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'SAFE MSAA 2X AFTER A CRASH: ' + (SAFEMS.on ? 'ON' + (SAFEMS.act ? ' (active now: 2 samples)' : ' (not needed now)') : 'OFF (4 samples always)'); l(); setInterval(l, 3000);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SAFEMS.on = !SAFEMS.on; KL.msaaMax = SAFEMS.on && SAFEMS.act ? 2 : 0; l(); try { localStorage.setItem('jax.safemsaa', SAFEMS.on ? '1' : '0'); } catch (er) {} }); perfRow('LOOK', b); }, 0);
+// THE BLACK BOX, two more facts: how this page ARRIVED (a jump from another page of the game: which one, how long after it left -- a reload loop shows as
+// seconds) and, at the play loader's fade, the ZONE (city / territory / a sandbox / the hub).
+{ let a = null; try { a = JSON.parse(localStorage.getItem('jax.nav.from') || 'null'); } catch (e) {} if (a && Date.now() - a.t < 60000) try { bbEv('ARRIVED from ' + a.from + ' ' + ((Date.now() - a.t) / 1000).toFixed(1) + ' s after it left' + (a.rel ? ' (GPU released)' : '')); } catch (e) {}
+  try { localStorage.removeItem('jax.nav.from'); } catch (e) {} }
+navGo = (f => function (url) { try { const q = location.search.replace(/[?&](b|t|x|go|noacct|rec)=[^&]*/g, '').replace(/^&/, '?'); localStorage.setItem('jax.nav.from', JSON.stringify({ from: (typeof CON !== 'undefined' && CON.on && CON.st !== 'gone' ? 'HUB' : selecting ? 'TITLE' : 'PLAY') + (q && q !== '?' ? ' ' + q.slice(0, 40) : ''), t: Date.now(), rel: !!(NAVOUT.on) })); } catch (e) {} return f.call(this, url); })(navGo);
+function zoneName() { try { if (typeof CON !== 'undefined' && CON.on && CON.st !== 'gone') return 'HUB'; if (typeof SBNOW !== 'undefined' && SBNOW) return SBNOW.name; const m = /[?&](sb|zone)=([^&]+)/.exec(location.search); if (m) return m[2].toUpperCase(); } catch (e) {} return 'CITY'; }
+{ let done = false; setInterval(() => { if (done || typeof PLOAD === 'undefined' || !(PLOAD.ms > 0)) return; done = true; try { bbEv('ZONE ' + zoneName() + (MEMSAFE.low ? ' LOW' : '') + ' at ' + renderer.info.programs.length + ' progs'); } catch (e) {} }, 1000); }
