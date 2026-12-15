@@ -20,6 +20,7 @@
 // Perf MISC: CUBE SEE-THROUGH ON / OFF (jax.cpsee, live), CUBE PAINT (?sb=cubepaint).
 var CP = { on: /[?&]sb=cubepaint\b/.test(location.search), N: 10, T: 4, st: 'idle', len: 5, lens: [3, 5, 10], left: 0, home: [2, 3], encMax: 64, see: true, built: false, placed: false,
   own: null, lock: [-1, -1, -1, -1, -1, -1], out: [false, false], tex: null, mesh: null, nb: null, flash: null, bots: [], hud: null, err: '', kills: [0, 0], flips: 0, enc: 0 };
+try { const cap = localStorage.getItem('jax.cpcap'); if (cap) CP.encMax = cap === 'NO CAP' ? 600 : +cap || 64; } catch (e) {}
 try { const v = localStorage.getItem('jax.cpsee'); if (v === '0') CP.see = false; const l = +localStorage.getItem('jax.cplen'); if (CP.lens.includes(l)) CP.len = l; } catch (e) {}
 const cpCol = k => TER.teams[k].col, cpHex = k => terHex(k);
 // ---- the tile maths: a tile = (face f, i, j); its index q = f * 100 + j * 10 + i
@@ -130,7 +131,13 @@ function cpBotThink(B, dt) { const sk = { speed: 6.2 }, mine = CP.home[B.team], 
   const nOld = _ckX.copy(B.n); B.wp.addScaledVector(B.hd, v * dt); if (cpFold(B.wp, B.n)) { const d = B.hd.dot(B.n); B.hd.addScaledVector(B.n, -d).addScaledVector(nOld, -d); if (B.hd.lengthSq() < 1e-4) B.hd.copy(CZFR[cpFaceOf(B.wp)].tx); B.hd.normalize(); }   /* the heading turns over the edge: what pointed off the face now points down the new one */
   B.spd = v; B.vel.set(0, 0, v);   /* (botAnim reads its speed along its own yaw: forward) */
   // shoot: hitscan at the foe in sight
-  B.fireCd -= dt; if (B.fight && B.fireCd <= 0) { B.fireCd = rand(.32, .55); cpBotFire(B, B.fight); } }
+  // a DODGE (a sidestep at speed, set by a hit / her blade / now and then mid-fight), then on with the plan
+  if (B.dodgeT > 0) { B.dodgeT -= dt; const nO = _ckX.copy(B.n); B.wp.addScaledVector(_ckDv(B), dt); if (cpFold(B.wp, B.n)) { const dv = _ckDv(B), d = dv.dot(B.n); dv.addScaledVector(B.n, -d).addScaledVector(nO, -d); } }
+  else if (B.fight && Math.random() < dt * .25) { B.dodgeT = .3; _ckDv(B).crossVectors(B.n, B.hd).multiplyScalar((Math.random() < .5 ? 1 : -1) * 10); }
+  // MELEE: a foe within 1.8 m gets the blade (her own clips), every 1.1 s at most
+  B.melCd = (B.melCd || 0) - dt; if (B.fight && B.melCd <= 0 && B.fight.p.distanceTo(B.wp) < 1.8) { B.melCd = 1.1; try { botOnce(B, ['melee_01', 'melee_02', 'melee_03'][Math.floor(Math.random() * 3)], .55); } catch (e) {} const foe = B.fight;
+    setTimeout(() => { if (B.cpDown || !foe || foe.p.distanceTo(B.wp) > 2.2) return; if (foe.me) { const Pl = player; if (Pl.down || Pl.grace > 0) return; Pl.hitT = .55; Pl.hitN = (Pl.hitN || 0) + 1; Pl.hitDmg = Math.max(Pl.hitDmg || 0, 2); Pl.netHit = 1; Pl.hitKind = 'melee'; Pl.hitFrom = B.wp.clone(); Pl.hitFromT = performance.now(); CP.lastBy = B; try { sfxSet('clang', .6, .9, 1); } catch (e) {} } else if (foe.B) cpBotHurt(foe.B, 2, B); }, 220); B.fireCd = Math.max(B.fireCd, .5); }
+  B.fireCd -= dt; if (B.fight && B.fireCd <= 0 && B.fight.p.distanceTo(B.wp) > 2) { B.fireCd = rand(.32, .55); cpBotFire(B, B.fight); } }
 function cpBotFire(B, foe) { const from = _ckW.copy(B.wp).addScaledVector(B.n, 1.35), to = _ckV.copy(foe.p).addScaledVector(foe.up, 1.1), d = from.distanceTo(to), hit = Math.random() < Math.max(.18, Math.min(.8, 1.05 - d / 28));
   if (!hit) to.add(new THREE.Vector3(rand(-1.5, 1.5), rand(-1.5, 1.5), rand(-1.5, 1.5)));
   const c = new THREE.Color(cpCol(B.team)), rgb = [c.r * 2.5, c.g * 2.5, c.b * 2.5], P = new THREE.Vector3(), dir = to.clone().sub(from).normalize();
@@ -139,11 +146,17 @@ function cpBotFire(B, foe) { const from = _ckW.copy(B.wp).addScaledVector(B.n, 1
   if (!hit) return; if (foe.me) { const Pl = player; if (Pl.down || Pl.grace > 0) return; Pl.hitT = .55; Pl.hitN = (Pl.hitN || 0) + 1; Pl.hitDmg = Math.max(Pl.hitDmg || 0, 1); Pl.netHit = 1; Pl.hitKind = 'bullet'; Pl.hitFrom = B.wp.clone(); Pl.hitFromT = performance.now(); CP.lastBy = B; }
   else if (foe.B) cpBotHurt(foe.B, 1, B); }
 function cpBotHurt(B, dmg, by) { if (B.cpDown || (B.grace || 0) > 0) return false; B.hp -= dmg; B.flashT = .12; try { hfxNum && hfxNum(B, B.wp.clone().addScaledVector(B.n, 1.8), dmg, B.hp <= 0); } catch (e) {}
+  if (B.hp > 0 && !(B.dodgeT > 0) && Math.random() < .35) { B.dodgeT = .32; const sd = Math.random() < .5 ? 1 : -1; _ckDv(B).crossVectors(B.n, B.hd).multiplyScalar(sd * 10); try { botOnce(B, 'jump', .3); } catch (e) {} }   /* hit: now and then a quick sidestep */
   if (B.hp <= 0) { B.cpDown = TER.downT || 4; B.d++; try { netBodyBurst(B.root, false); } catch (e) {} B.root.visible = false; if (by && by.k != null) by.k++; if (by === 'you') { BOT.youK = (BOT.youK || 0) + 1; try { kfKill(B.name, 'cp' + B.i); } catch (e) {} } }
   return true; }
 // her bullets / blasts (09 bulletHit, 03 explode): a body = a capsule from its feet up its own UP
 function cpHitBody(p, pad = 0) { for (const B of CP.bots) { if (B.cpDown || !B.root.visible) continue; _ckD.copy(p).sub(B.wp); const h = _ckD.dot(B.n); if (h < -.2 || h > 2) continue; _ckD.addScaledVector(B.n, -h); if (_ckD.lengthSq() < (.5 + pad) ** 2) return B; } return null; }
 function cpShot(p, dir, dmg) { if (!CP.on || CP.st !== 'play') return false; const B = cpHitBody(p); if (!B || B.team === 0) return false; cpBotHurt(B, dmg * (VSA.dmg || 1), 'you'); return true; }
+// her MELEE (09 meleeTick: the blade's swept segment a -> b): an enemy cube bot inside it takes the blow (the same blow maths as a flat-world bot, 12 vsmBlow)
+function cpMelee(a, b, m, push) { if (!CP.on || CP.st !== 'play') return null; for (const B of CP.bots) { if (B.cpDown || B.team === 0 || !B.root.visible) continue; const c = _ckV.copy(B.wp).addScaledVector(B.n, .9);
+    if (segDist(c, a, b) > .8) continue; const lt = m.hitT.get(B); if (lt !== undefined && m.t - lt < MEL.rehit) continue; m.hitT.set(B, m.t);
+    let dmg = 3; try { dmg = vsmBlow(B, m, B.hp).dmg; } catch (e) {} B.grace = 0; cpBotHurt(B, dmg, 'you'); if (!B.cpDown) { B.dodgeT = .3; B.dodgeV = _ckDv(B).copy(push || B.hd).addScaledVector(B.n, -(push || B.hd).dot(B.n)).normalize().multiplyScalar(9); } return c.clone(); } return null; }
+const _ckDv = B => B._dv || (B._dv = new THREE.Vector3());
 function cpBlast(p, R) { if (!CP.on || CP.st !== 'play') return; for (const B of CP.bots) { if (B.cpDown || B.team === 0) continue; const d = B.wp.distanceTo(p); if (d < R + .5) cpBotHurt(B, Math.max(1, 6 * (1 - d / (R + .5))), 'you'); } }
 // a bot wearing a repeated hero is re-made with another once more have loaded (dead, or out of her sight 30 m off)
 function cpReseat() { const ids = terRecIds(); if (ids.length < 2) return; const used = CP.bots.map(B => Object.keys(RECS).find(k => RECS[k] === B.rec));
@@ -258,8 +271,9 @@ function cpTick(dt) { if (!CP.on) return; if (!CZ.built) return;
   cpHud(dt); }
 function cpStat() { return { st: CP.st, left: Math.round(CP.left), tiles: cpCounts(), lock: CP.lock.slice(), out: CP.out.slice(), flips: CP.flips, enc: CP.enc, bots: CP.bots.map(B => [B.team, B.role, Object.keys(RECS).find(k => RECS[k] === B.rec) || '?', +B.hp.toFixed(1), B.cpDown > 0 ? 'down' : cpFaceOf(B.wp)]), see: CP.see, err: CP.err }; }
 // at load: the cube zone on this page (05e CZ.on reads the query), her start = the top
-setTimeout(() => { if (window.JAX) window.JAX.cp = { CP, CPM, map3d: cpMap3d, stat: cpStat, start: cpStart, end: cpEnd, set: cpSet, see: cpSee, tileQ: cpTileQ, centre: q => cpTileCentre(q, new THREE.Vector3()).toArray(), enclose: cpEnclose };
+setTimeout(() => { if (window.JAX) window.JAX.cp = { CP, CPM, map3d: cpMap3d, melee: cpMelee, stat: cpStat, start: cpStart, end: cpEnd, set: cpSet, see: cpSee, tileQ: cpTileQ, centre: q => cpTileCentre(q, new THREE.Vector3()).toArray(), enclose: cpEnclose };
   if (typeof perfRow !== 'function') return; const nav = document.createElement('button'); nav.textContent = 'CUBE PAINT (?sb=cubepaint)'; nav.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); navGo('./index.html?sb=cubepaint&go=1'); }); perfRow('MISC', nav);
   { const m = document.createElement('button'), lm = () => m.textContent = 'CUBE MAP: ' + (CPM.mode === '3D' ? '3-D (trackball: drag it)' : 'FLAT (the unfolded cross)'); lm(); m.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); CPM.mode = CPM.mode === '3D' ? 'FLAT' : '3D'; try { localStorage.setItem('jax.cpmap', CPM.mode); } catch (er) {} lm(); }); perfRow('MISC', m); }
+  { const m = document.createElement('button'), L = [64, 100, 600], lm = () => m.textContent = 'CUBE ENCLOSE CAP: ' + (CP.encMax >= 600 ? 'NO CAP' : CP.encMax + ' TILES'); lm(); m.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); CP.encMax = L[(L.indexOf(CP.encMax) + 1) % L.length] || 64; try { localStorage.setItem('jax.cpcap', CP.encMax >= 600 ? 'NO CAP' : String(CP.encMax)); } catch (er) {} lm(); }); perfRow('MISC', m); }
   const b = document.createElement('button'), l = () => b.textContent = 'CUBE SEE-THROUGH: ' + (CP.see ? 'ON' : 'OFF'); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); cpSee(!CP.see); l(); }); perfRow('MISC', b);
   if (CP.on && typeof aimRegister === 'function') aimRegister(2, 'cubepaint', add => { if (CP.st !== 'play') return; for (const B of CP.bots) if (!B.cpDown && B.team !== 0) add(() => B.wp.clone().addScaledVector(B.n, 1.1), .9, B); }); }, 0);
