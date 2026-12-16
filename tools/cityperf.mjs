@@ -16,7 +16,7 @@ const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=sw
 let out = null;
 try {
   const dev = { ...devices['iPhone 13'] }; delete dev.defaultBrowserType;
-  const ctx = await browser.newContext({ ...dev, viewport: { width: 844, height: 390 }, deviceScaleFactor: 1 });
+  const DESK = process.argv.includes('--desktop'); const ctx = await browser.newContext(DESK ? { viewport: { width: 960, height: 540 }, deviceScaleFactor: 1 } : { ...dev, viewport: { width: 844, height: 390 }, deviceScaleFactor: 1 });   /* --desktop: no phone emulation (NORMAL memory mode, the FULL warm-up) */
   const page = await ctx.newPage(); const errs = [];
   { const { existsSync, readFileSync } = await import('fs'); const rdir = arg('rapier'); if (rdir && existsSync(rdir)) await page.route(/cdn\.jsdelivr\.net\/npm\/@dimforge\/rapier3d-compat@[^/]+\/dist\/(.*)$/, (r, req) => { const f = path.join(rdir, req.url().split('/dist/')[1].split('?')[0]); r.fulfill({ status: 200, contentType: f.endsWith('.mjs') || f.endsWith('.js') ? 'text/javascript' : 'application/octet-stream', headers: { 'access-control-allow-origin': '*' }, body: readFileSync(f) }); }); }  /* --rapier=<dir of the package's dist>: the phone's physics, headless (jsdelivr is blocked here) */
   page.on('pageerror', e => errs.push(e.message.slice(0, 200))); page.on('console', m => { const t = m.text(); if (/\[wu2\]|\[pload\]|\[warm\]/.test(t)) console.log('  console:', t.slice(0, 240)); });

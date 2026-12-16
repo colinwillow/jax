@@ -58,6 +58,16 @@ async function wuPlay2(ax, az, frame, wait) { if (!WU2.on) return; const t0 = pe
   T('loot', () => { let i = 0; const at = () => V(ax - 6 + (i++ % 4) * 1.5, y0, az - 6 - Math.floor(i / 4) * 1.5);
     lootDrop('volts', at()); lootDrop('health', at()); lootDrop('ammo', at(), 'rifle'); for (const g of ['rifle', 'mg', 'shotgun', 'rpg']) T('loot ' + g, () => lootDrop('weapon', at(), g));
     for (const k of Object.keys(PWD).slice(0, 6)) T('loot ' + k, () => lootDrop('power', at(), k)); });
+  /* (Dec 16, the desktop hitch log: a wasp's death compiled the debris of a PJ block style -- 'pj1|wf2|ac1|klook3|gi2' -- made the first time that style
+     shatters) one real debris chip of EVERY block family, so their meshes exist and take their patches the way play does (the next frames' sweeps) */
+  const NEW16 = (() => { try { return localStorage.getItem('jax.wu2new') !== '0'; } catch (e) { return true; } })();   /* (A/B: jax.wu2new = 0 skips the two Dec 16 steps) */
+  if (NEW16) T('debris families', () => { const fams = new Set(['stone', 'moss', 'tile', 'orange']); for (let i = 0; i <= 10; i++) fams.add('pj' + i); try { for (const k of Object.keys(FAM)) if (k !== 'pjall') fams.add(k); } catch (e) {}
+    for (const f of fams) try { spawnDebris(ax - 10, y0 + 3, az - 10, 0, 1, 0, 0x808080, .3, 1.5, 4, f); } catch (e) {} WU2.fams = fams.size; });
+  /* (Dec 16, the desktop hitch log: walking on compiled the street grid's materials -- a new chunk's road / grit with its own patch mix) three not-yet-
+     loaded chunks of HER district (4 chunks out: past the load radius, so the walk would build them later) built now, held through the warm (ch.keepT), then
+     left to the chunk unloader */
+  WU2.ch = []; if (NEW16) T('chunks ahead', () => { if (typeof genChunk !== 'function') return; const cs = CH.size, bx = Math.round(player.pos.x / cs), bz = Math.round(player.pos.z / cs);
+    for (const [dx, dz] of [[4, 0], [-4, 1], [1, -4]]) { const k = (bx + dx) + ',' + (bz + dz); if (chunks.has(k)) continue; try { const ch = genChunk(bx + dx, bz + dz); if (ch) { ch.keepT = performance.now() + 30000; WU2.ch.push(ch); } } catch (e) {} } });
   T('jet pickup', () => { if (typeof addJetPickup === 'function') { const n = jetPickups.length; addJetPickup(ax + 8, az - 8); WU2.jet = jetPickups.slice(n); } });
   T('barrel', () => { if (typeof barrelBreak === 'function') barrelBreak({ pos: V(ax + 6, y0, az - 3), ry: 0 }); });
   await frame(); await frame(); T('warm1', () => warm()); await wait(600); T('warm2', () => warm()); await frame();
@@ -69,6 +79,11 @@ async function wuPlay2(ax, az, frame, wait) { if (!WU2.on) return; const t0 = pe
   T('kasa kill', () => { if (K && K.alive) kasaHurt(K, 999, V(0, 0, 1)); }); T('mech kill', () => { if (G && G.alive) hurtGolem(G, 999, V(0, 0, 1)); }); T('wasp kill', () => { if (W && W.alive !== false) waspDie(W, V(0, 1, 0)); }); T('flyer kill', () => { if (F && F.alive) flyerDie(F, V(0, 1, 0), 'shot'); }); T('core', () => dropCore(V(ax, y0 + 1, az - 9)));
   await frame(); await frame(); T('warm3', () => warm()); await wait(500); T('warm4', () => warm()); await frame(); WU2.st.push('kasa dead ' + !!(K && !K.alive));
   /* every trace gone: the hive, the drops, the jet pickup, the combo / volts / motes the kills gave */
+  /* (Dec 16) the programs of everything this rehearsal made are HELD before it frees them (the core, the pieces, the hive): PROGRAM KEEP only holds from the
+     loader's fade, so freeing them here destroyed them (the desktop hitch log: the drop core compiled again on the first kill) */
+  T('hold', () => { if (!PKEEP.on) return; const P = renderer.properties, held = new Set(); for (const o of own()) o.traverse(c => { for (const m of c.material ? [].concat(c.material) : []) { const pr = m && P.get(m); if (pr && pr.programs) for (const p of pr.programs.values()) held.add(p); } });
+    for (const p of held) if (p && !p._pkeep) { p._pkeep = 1; p.usedTimes++; PKEEP.kept++; } WU2.held = held.size; });
+  T('chunks let go', () => { for (const ch of WU2.ch || []) ch.keepT = 0; });
   T('walker free', () => { if (S) hiveChunkUnload({ hive: S }); });
   T('mech batch reset', () => { for (const I of WU2.mb || []) { I.count = 0; I.visible = false; } WU2.mb = null; });
   T('core free', () => { for (const C of CORES.splice(c0)) dropFree(C.g, C.beam, C.floor); });
@@ -221,3 +236,30 @@ function zoneName() { try { if (typeof CON !== 'undefined' && CON.on && CON.st !
 { let done = false; setInterval(() => { if (done || typeof PLOAD === 'undefined' || !(PLOAD.ms > 0)) return; done = true; try { bbEv('ZONE ' + zoneName() + (MEMSAFE.low ? ' LOW' : '') + ' at ' + renderer.info.programs.length + ' progs'); } catch (e) {} }, 1000); }
 setTimeout(() => { if (window.JAX) window.JAX.FXSAFE = FXSAFE; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'SAFE FX 256 AFTER A CRASH: ' + (FXSAFE.on ? 'ON' + (FXSAFE.dec ? ' (active this run: ' + FXSAFE.n + ' sheets at 256, ' + (FXSAFE.saved / 1048576).toFixed(1) + ' MB saved)' : ' (not needed this run)') : 'OFF (FX sheets at 512)') + ' -- next load'; l(); setInterval(l, 3000);
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FXSAFE.on = !FXSAFE.on; l(); try { localStorage.setItem('jax.safefx', FXSAFE.on ? '1' : '0'); } catch (er) {} }); perfRow('LOOK', b); }, 0);
+
+// ================================================================ HITCH LOG (Colin on desktop, Dec 16: "the frame rate will be at 60 and things still hitch... that's warming / loading /
+// compiling shaders"). Every frame over HITCH.ms is logged with what the GL / the page did since the frame before: programs LINKED (+ which: the new programs'
+// names + the material that took them), texture uploads (count + MB), buffer uploads (MB), new geometries, audio decodes, JS heap growth (desktop Chrome),
+// the heaviest systems of that frame (10 SYS). JAX.hitches() = the list (worst first); the worst of each 10 s goes to the black box ('HITCH 48 ms: ...');
+// perf DEBUG shows the last ones. Watching costs a counter per GL call, nothing else.
+const HITCH = { on: true, ms: 25, list: [], cur: { link: 0, tex: 0, texB: 0, buf: 0, bufB: 0, aud: 0, names: [] }, last: 0, p0: 0, g0: 0, h0: 0, bbT: 0, worst: null };
+{ const gl = renderer.getContext(), C = () => HITCH.cur;
+  const lp = gl.linkProgram.bind(gl); gl.linkProgram = function (p) { C().link++; return lp(p); };
+  for (const n of ['texImage2D', 'texSubImage2D', 'compressedTexImage2D', 'texImage3D', 'texStorage2D']) { const f = gl[n] && gl[n].bind(gl); if (!f) continue; gl[n] = function (...a) { const c = C(); c.tex++; const w = typeof a[3] === 'number' ? a[3] : (a[5] && a[5].width) || 0, h = typeof a[4] === 'number' ? a[4] : (a[5] && a[5].height) || 0; if (n !== 'texSubImage2D' && w && h) c.texB += w * h * 4; return f(...a); }; }
+  for (const n of ['bufferData', 'bufferSubData']) { const f = gl[n].bind(gl); gl[n] = function (...a) { const c = C(); c.buf++; const d = a[1]; c.bufB += d && d.byteLength ? d.byteLength : typeof d === 'number' ? d : 0; return f(...a); }; } }
+{ const A = window.AudioContext || window.webkitAudioContext; if (A && A.prototype.decodeAudioData) { const f = A.prototype.decodeAudioData; A.prototype.decodeAudioData = function (...a) { HITCH.cur.aud++; return f.apply(this, a); }; } }
+function hitchWho(p) { let who = ''; try { scene.traverse(o => { if (who || !o.material) return; for (const m of [].concat(o.material)) { const pr = m && renderer.properties.get(m); if (pr && pr.currentProgram === p) { let t = o; while (t.parent && t.parent !== scene) t = t.parent; who = (m.name || m.type) + ' on ' + (o.name || o.type) + ' < ' + (t.name || t.userData._by || t.type); return; } } }); } catch (e) {} return who; }
+function hitchTick(now) { requestAnimationFrame(hitchTick); const dt = now - (HITCH.last || now); HITCH.last = now; const c = HITCH.cur;
+  const P = renderer.info.programs, g = renderer.info.memory.geometries, hp = performance.memory ? performance.memory.usedJSHeapSize : 0;
+  if (HITCH.on && (dt > HITCH.ms || (HITCH.byCause && (c.link || c.aud || c.texB > 5e5))) && !selecting && !(typeof PLOAD !== 'undefined' && PLOAD.on)) { const newP = P.length > HITCH.p0 ? P.slice(HITCH.p0) : [];
+    const sys = (typeof SYS !== 'undefined' && SYS.f) ? [...SYS.f].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => k + ' ' + v.toFixed(0)) : [];
+    const H = { t: +(now / 1000).toFixed(1), ms: Math.round(dt), link: c.link, progs: newP.map(p => (p.name || p.cacheKey.slice(0, 12)) + (hitchWho(p) ? ' [' + hitchWho(p).slice(0, 60) + ']' : '')).slice(0, 4), tex: c.tex, texMB: +(c.texB / 1048576).toFixed(1),
+      bufMB: +(c.bufB / 1048576).toFixed(1), geo: g - HITCH.g0, aud: c.aud, heapMB: hp && HITCH.h0 ? +((hp - HITCH.h0) / 1048576).toFixed(1) : null, sys };
+    H.why = (H.link ? H.link + ' compiles' : '') + (H.texMB >= .5 ? ' ' + H.tex + ' tex ' + H.texMB + ' MB' : '') + (H.bufMB >= .5 ? ' buffers ' + H.bufMB + ' MB' : '') + (H.geo > 4 ? ' +' + H.geo + ' geo' : '') + (H.aud ? ' ' + H.aud + ' audio decode' : '') + (H.heapMB > 4 ? ' heap +' + H.heapMB + ' MB' : '') || ('no GL work: ' + sys.join(', '));
+    HITCH.list.push(H); if (HITCH.list.length > (HITCH.cap || 60)) HITCH.list.shift(); if (!HITCH.worst || H.ms > HITCH.worst.ms) HITCH.worst = H;
+    if (now - HITCH.bbT > 10000 && HITCH.worst) { HITCH.bbT = now; try { bbEv('HITCH ' + HITCH.worst.ms + ' ms @' + HITCH.worst.t + 's: ' + HITCH.worst.why.trim().slice(0, 70) + (HITCH.worst.progs[0] ? ' (' + HITCH.worst.progs[0].slice(0, 40) + ')' : '')); } catch (e) {} HITCH.worst = null; } }
+  HITCH.p0 = P.length; HITCH.g0 = g; HITCH.h0 = hp; HITCH.cur = { link: 0, tex: 0, texB: 0, buf: 0, bufB: 0, aud: 0 }; }
+requestAnimationFrame(hitchTick);
+setTimeout(() => { if (window.JAX) window.JAX.HITCH = HITCH; if (window.JAX) window.JAX.hitches = () => [...HITCH.list].sort((a, b) => b.ms - a.ms); if (typeof perfRow !== 'function') return; const d = document.createElement('div'); d.style.cssText = 'color:#cff;font:700 10px system-ui,sans-serif;white-space:normal;padding:2px 0';
+  setInterval(() => { if (!d.offsetParent) return; const L = HITCH.list.slice(-4).reverse(); d.textContent = 'HITCHES (> ' + HITCH.ms + ' ms): ' + (L.length ? L.map(h => h.ms + ' ms @' + h.t + 's ' + h.why.trim().slice(0, 60)).join(' | ') : 'none'); }, 1000); perfRow('DEBUG', d); }, 0);
+setTimeout(() => { if (window.JAX) window.JAX.dropCoreT = () => dropCore(player.pos.clone().add(new THREE.Vector3(2, 1, 2))); }, 0);
