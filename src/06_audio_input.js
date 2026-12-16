@@ -1551,20 +1551,30 @@ for (const el of [cv, ...['pads', 'bombbtn', 'wswap', 'cam'].map(i => document.g
 // the old quick throw at the crosshair. In the air RB is unchanged (tap = the drop, hold = the drop aim). X TAP (< GPRB.xTap s) = the WEAPON melee (09f mwpGo,
 // alternating hands, or the right stick's side), X HELD = the pickup as before. GPMAP = every button's current action (the perf legend).
 const GPRB = { full: 1.0, tap: .18, xTap: .22 };
-const GPMAP = { A: 'jump (held in the air: jetpack)', B: 'melee (air: air attack; stick DOWN + B: slam)', X: 'TAP weapon melee (saber slash) / HOLD pick up + interact (guns, bike, jet)', Y: 'next weapon',
-  LB: 'sprint (held)', RB: 'grenade: HOLD = charge the throw (the arc grows), release = throw; tap = quick throw; air: tap = drop, hold = drop aim', LT: 'aim (ADS)', RT: 'fire',
-  L3: 'dodge roll', R3: 'slide (scope: zoom 2)', 'D-pad L/R': 'previous / next weapon', 'D-pad DOWN': 'holster', 'D-pad UP': 'goggles (riding: drive-by)', START: 'menu' };
+/* (Colin, Dec 16: the Gears of War muscle memory) PAD LAYOUT: GEARS (default) / OLD. GEARS: RB = RELOAD (a press mid-reload = the active-reload tap), LB = the GRENADE
+   (RB's old verb, the same: hold = charge the throw, release = throw, tap = quick throw; in the air tap = drop, hold = drop aim), L3: TAP = the dodge (on release),
+   HELD (> GPL.l3Tap s) = the SPRINT (LB's old verb). OLD = RB grenade, LB sprint, L3 dodge on press */
+const GPL = { gears: (() => { try { return localStorage.getItem('jax.padlayout') !== 'OLD'; } catch (e) { return true; } })(), l3Tap: .22 };
+const gpNadeB = () => GPL.gears ? 4 : 5;
+const GPMAP_OLD = { A: 'jump (held in the air: jetpack)', B: 'melee (air: air attack; stick DOWN + B: slam)', X: 'TAP weapon melee (saber slash) / HOLD pick up + interact (guns, bike, jet)', Y: 'next weapon',
+  LB: 'sprint (held)', RB: 'grenade: HOLD = charge the throw (the arc grows), release = throw; tap = quick throw; air: tap = drop, hold = drop aim', LT: 'aim (ADS; air: scope)', RT: 'fire',
+  L3: 'dodge roll', R3: 'slide / HOLD rising-rocket charge (air: aim FORWARD / DOWN / UP; scope: zoom 2)', 'D-pad L/R': 'previous / next weapon', 'D-pad DOWN': 'holster', 'D-pad UP': 'goggles (riding: drive-by)', START: 'menu' };
+const GPMAP_GEARS = Object.assign({}, GPMAP_OLD, { RB: 'RELOAD (mid-reload: the active-reload tap)', LB: 'grenade: HOLD = charge the throw, release = throw; tap = quick throw; air: tap = drop, hold = drop aim', L3: 'TAP dodge roll / HOLD sprint' });
+const GPMAP = Object.assign({}, GPL.gears ? GPMAP_GEARS : GPMAP_OLD);
 function gpRB(g) { const now = performance.now();
-  if (g.hit(5)) { GP.rbT = now; QN.held = true; GP.qn = true; return; }
-  if (GP.rbT && g.held(5)) { const h = (now - GP.rbT) / 1000; if (h >= GPRB.tap && !GP.rbSling && player.grounded && typeof gb !== 'undefined' && !gb && typeof ssRange === 'function') {
+  const NB = gpNadeB(); if (g.hit(NB)) { GP.rbT = now; QN.held = true; GP.qn = true; return; }
+  if (GP.rbT && g.held(NB)) { const h = (now - GP.rbT) / 1000; if (h >= GPRB.tap && !GP.rbSling && player.grounded && typeof gb !== 'undefined' && !gb && typeof ssRange === 'function') {
       gb = { id: 'pad', pad: true, t0: now, cx: 0, cy: 0, kx: 0, ky: 0, stick: true, out: true, sling: true, decided: true }; GP.rbSling = true; GREN.d = GREN.min; }
     if (GP.rbSling && gb && gb.pad) { const k = clamp((h - GPRB.tap) / GPRB.full, 0, 1), L = Math.max(16, k * ssRange()), rx = g.rx || 0, ph = (GTURN.on ? clamp(rx / GTURN.band, -1, 1) : 0) * GTURN.padAng * Math.PI / 180; gb.padRx = rx; gb.kx = -Math.sin(ph) * L; gb.ky = Math.cos(ph) * L; QN.held = true; GP.rbK = k; } /* (GRENADE TURN) the stick's x inside the band aims the throw off the camera, the power kept */ return; }
-  if (GP.rbT && !g.held(5)) { GP.rbT = 0; GP.qn = false; if (GP.rbSling) { GP.rbSling = false; const G = gb; if (G && G.pad) { gb = null; QN.held = false; const ok = typeof slingRelease === 'function' && slingRelease(G); GP.rbVia = ok ? 'sling' : 'quick'; if (!ok) { gbTarget(G); quickNade(); } GP.rbThrows = (GP.rbThrows || 0) + 1; GP.rbPend = player.nadePend ? +Math.hypot(player.nadePend.x - player.pos.x, player.nadePend.z - player.pos.z).toFixed(1) : null; GP.rbD = +GREN.d.toFixed(1); } return; }
+  if (GP.rbT && !g.held(NB)) { GP.rbT = 0; GP.qn = false; if (GP.rbSling) { GP.rbSling = false; const G = gb; if (G && G.pad) { gb = null; QN.held = false; const ok = typeof slingRelease === 'function' && slingRelease(G); GP.rbVia = ok ? 'sling' : 'quick'; if (!ok) { gbTarget(G); quickNade(); } GP.rbThrows = (GP.rbThrows || 0) + 1; GP.rbPend = player.nadePend ? +Math.hypot(player.nadePend.x - player.pos.x, player.nadePend.z - player.pos.z).toFixed(1) : null; GP.rbD = +GREN.d.toFixed(1); } return; }
     if (QN.held && !QN.key) { QN.held = false; quickNade(); } } }
 function gpXMelee(g) { const now = performance.now(); if (g.hit(2)) GP.xT = now;
   if (GP.xT && !g.held(2)) { const t = now - GP.xT; GP.xT = 0; if (t < GPRB.xTap * 1000 && !(typeof EMP !== 'undefined' && EMP.padOwn) && typeof mwpGo === 'function') { const side = Math.abs(g.rx) > .4 ? Math.sign(g.rx) : (GP.xSide = -(GP.xSide || -1)); if (mwpGo(side)) GP.xMel = (GP.xMel || 0) + 1; } } }
 setTimeout(() => { if (typeof perfRow !== 'function') return; const d = document.createElement('div'); d.style.cssText = 'font:600 10px/1.35 ui-monospace,monospace;color:#bff;padding:4px 6px;white-space:normal';
-  d.textContent = 'GAMEPAD MAP: ' + Object.entries(GPMAP).map(([k, v]) => k + ' = ' + v).join(' | '); perfRow('GAMEPAD', d); if (window.JAX) window.JAX.gp = { GP, GPRB, GPMAP, gb: () => gb }; }, 0);
+  const dl = () => { Object.keys(GPMAP).forEach(k => delete GPMAP[k]); Object.assign(GPMAP, GPL.gears ? GPMAP_GEARS : GPMAP_OLD); d.textContent = 'GAMEPAD MAP: ' + Object.entries(GPMAP).map(([k, v]) => k + ' = ' + v).join(' | '); }; dl();
+  { const b = document.createElement('button'), l = () => b.textContent = 'PAD LAYOUT: ' + (GPL.gears ? 'GEARS (RB reload, LB grenade, L3 tap dodge / hold sprint)' : 'OLD (RB grenade, LB sprint, L3 dodge)'); l();
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); GPL.gears = !GPL.gears; try { localStorage.setItem('jax.padlayout', GPL.gears ? 'GEARS' : 'OLD'); } catch (er) {} l(); dl(); }); perfRow('GAMEPAD', b); }
+  perfRow('GAMEPAD', d); if (window.JAX) window.JAX.gp = { GP, GPRB, GPMAP, GPL, gb: () => gb }; }, 0);
 function gpReset(why) { if (typeof gb !== 'undefined' && gb && gb.pad) { gb = null; QN.held = false; } GP.rbT = 0; GP.rbSling = false; GP.xT = 0; GP.prev = []; GP.yT = 0; GP.ryUp = false; padA.held = false; LOAD.padHold = false; input.sprintPad = false;
   if (GP.qn && QN.held && !QN.key) QN.held = false; GP.qn = false; /* a wind-up the pad began: dropped, not thrown */ if (AIRNADE.btn === 'pad') { try { airNadeUp(); } catch (e) { AIRNADE.btn = null; } }
   if (why) GP.why = why; }
@@ -1670,7 +1680,7 @@ function readInput() {
     /* (build 902, his: CoD Xbox: "he keeps pressing X expecting a pickup") B = MELEE (X's old verb: in the air the air attack; L stick DOWN + B = the slam), X HELD = PICK UP /
        INTERACT (a world gun, the bike), Y = the next weapon, L3 = the DODGE (B's old verb), R3 = the slide (zoom 2 down the scope). The EMP keeps X while a missile
        is near (09e EMP PAD) -- then X fires it, never a pickup. */
-    if (g.hit(10)) { input.roll = true; input.rollDir.set(input.move.x, input.move.y); input.rollQ = .15; }
+    if (g.hit(10) && !GPL.gears) { input.roll = true; input.rollDir.set(input.move.x, input.move.y); input.rollQ = .15; } /* (GEARS: on L3's release, below) */
     // (his: "you're supposed to be able to melee in the air; on gamepad it just slams down to the ground. To slam you have to push DOWN + melee")
     // B (build 902; was X) in the air = the air attack; only the left stick held DOWN (toward the camera) + B = the slam
     if (g.hit(1)) { if (!player.grounded && g.ly > .6 && Math.abs(g.ly) > Math.abs(g.lx)) input.slam = true; else { input.swing = true; input.swingQ = .25; input.swingDir.set(0, 0); input.swingAim.set(g.rx, -g.ry); } }
@@ -1684,10 +1694,12 @@ function readInput() {
     // weapon. X melee, B dodge / roll, the d-pad LEFT / RIGHT swap, DOWN unarmed. (SUPERSEDED by build 902: X pickup, B melee, Y next, L3 dodge.)
     if (g.hit(3)) { HOL.on = false; swapTo(wpn + 1); } /* (build 902) Y = the next weapon, always (the pickup is X's now) */
     if (g.hit(15)) { HOL.on = false; swapTo(wpn + 1); } if (g.hit(14)) { HOL.on = false; swapTo(wpn - 1); } if (g.hit(13)) { HOL.on = !HOL.on; sfxClink(); }
-    input.sprintPad = g.held(4); /* (build 565) LB held while moving = the SPRINT (07b); (build 864) LB is ONLY the sprint now */
+    if (GPL.gears) { if (g.hit(10)) GP.l3T = clock + 1e-6; const l3h = g.held(10) && GP.l3T && clock - GP.l3T > GPL.l3Tap; input.sprintPad = l3h; if (GP.l3T && !g.held(10)) { if (clock - GP.l3T <= GPL.l3Tap) { input.roll = true; input.rollDir.set(input.move.x, input.move.y); input.rollQ = .15; } GP.l3T = 0; } }   /* (GEARS) L3: a TAP = the dodge (on release), HELD = the sprint */
+    else input.sprintPad = g.held(4); /* (build 565) LB held while moving = the SPRINT (07b); (build 864) LB is ONLY the sprint now */
+    if (GPL.gears && g.hit(5) && typeof arStart === 'function') { if (typeof AR !== 'undefined' && AR.st) arTap('pad'); else arStart(weapon(), true); }   /* (GEARS) RB = RELOAD (mid-reload: the active-reload tap) */
     gpXMelee(g);   /* (Colin, Dec 11) X TAP = the WEAPON melee (the saber slash, as the touch swipe); X HELD stays the pickup */
     LOAD.padHold = g.held(2) && !(typeof EMP !== 'undefined' && EMP.padOwn) && performance.now() - (GP.xT || 0) > GPRB.xTap * 1000; /* (build 902) X HELD = the pickup / interact hold (05g, the bike); was Y */ // /* (build 864, his: "Y should be the way you swap weapons rather than LB"): Y HELD by a world gun = the equip hold (05g), a Y TAP = the next gun; LB no longer equips */
-    if (g.hit(5) && airNadeOK()) airNadeDown('pad'); else if (AIRNADE.btn === 'pad' && !g.held(5)) airNadeUp(); /* (build 677) in the air: tap = drop, hold = drop aim */
+    if (g.hit(gpNadeB()) && airNadeOK()) airNadeDown('pad'); else if (AIRNADE.btn === 'pad' && !g.held(gpNadeB())) airNadeUp(); /* (build 677) in the air: tap = drop, hold = drop aim */
     else gpRB(g); /* RB: hold = wind up + aim, release = throw */
     if (QN.held) input.tpsAim = true; /* she faces the crosshair while winding up */
     if (weapon() === 'grenade' && g.hit(7)) throwReq.set(0, .3 + .7 * clamp((TPS.pitch + .2) / 1.1, 0, 1), 1);
