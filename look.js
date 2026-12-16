@@ -23,6 +23,38 @@ export const LSU = { uLsOn: { value: 1 }, uLsK: { value: .42 }, uLsWrap: { value
   uLsBandN: { value: 3 }, uLsBandE: { value: .15 } }; /* (FILTER > TOON) the N.L bands' count + edge half-width were 3 / .15 baked in: uniforms now (same defaults), so TOON never recompiles */ // JAX: the specular that survives (grazing-angle fresnel read as a WHITE FRINGE on every silhouette -- his 'white sheen')
 export const LOOKU = { uLkLook: { value: 1 }, uLkBands: { value: 4 }, uLkBandK: { value: .3 }, uLkBandLo: { value: 0 } /* (TOON) the bottom band's floor: 0 = as before (black under 1/bands) */, uLkEdge: { value: .16 }, uLkTint: { value: new THREE.Color(.36, .26, .7) },
   uLkTintK: { value: .85 }, uLkBev: { value: .16 }, uLkBevOn: { value: 1 }, uLkRimK: { value: 0 }, uLkRimP: { value: 2.6 }, uLkRimC: { value: new THREE.Color(1, .9, .78) } };
+/* ATMOSPHERIC FOG (05zj_atmos.js drives it; perf LOOK > ATMOS FOG: AUTO / OFF / CHEAP / HIGH): inside kPatch's fog step, so every lit standard material
+   (blocks, props, heroes) gets it in its OWN pass -- no new pass, no depth texture. uAfMode 0 = skipped, 1 = CHEAP: analytic exponential HEIGHT fog along the
+   view ray x one drifting 2-D noise at the surface; 2 = HIGH: + a 6-step march through drifting 3-D noise VOLUMES (dithered start, no banding) and a forward-
+   scatter glow toward the sun / moon (the 'shaft' read, without occlusion). Uniforms only: switching never recompiles. Unlit neon (MeshBasic) is not
+   fogged by this, so it still glows through the gloom. */
+export const AFU = { uAfMode: { value: 0 }, uAfK: { value: .03 }, uAfH: { value: 2.6 }, uAfB: { value: 0 }, uAfT: { value: 0 }, uAfWind: { value: new THREE.Vector2(.6, .25) },
+  uAfCol: { value: new THREE.Color(.16, .13, .26) }, uAfSun: { value: new THREE.Vector3(0, 1, 0) }, uAfSunC: { value: new THREE.Color(.5, .38, .55) }, uAfMax: { value: .82 }, uAfNz: { value: .9 } };
+KL.afu = AFU;
+const AFFS = `
+  #ifdef USE_FOG
+  if (uAfMode > 0.5) { vec3 afD = vAfW - cameraPosition; float afL = length(afD); vec3 afR = afD / max(afL, 1e-4);
+    float afY0 = cameraPosition.y - uAfB, afDy = afR.y / uAfH, afI;
+    afI = uAfK * exp(-max(afY0, 0.0) / uAfH) * (abs(afDy) > 1e-4 ? (1.0 - exp(-afDy * afL)) / afDy : afL);
+    vec2 afQ = vAfW.xz * 0.045 + uAfWind * uAfT * 0.02; float afN = afN2(afQ) * 0.65 + afN2(afQ * 2.3 + 7.1) * 0.35;
+    afI *= mix(1.0, 0.35 + 1.3 * afN, uAfNz);
+    if (uAfMode > 1.5) { float st = min(afL, 60.0) / 6.0, j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), acc = 0.0;
+      for (int i = 0; i < 6; i++) { vec3 p = cameraPosition + afR * (st * (float(i) + j)); float h = exp(-max(p.y - uAfB, 0.0) / (uAfH * 1.6));
+        vec3 q = p * 0.07 + vec3(uAfWind.x, 0.05, uAfWind.y) * uAfT * 0.03; float n = afN3(q) * 0.6 + afN3(q * 2.1 + 3.7) * 0.4; acc += h * smoothstep(0.42, 0.85, n); }
+      afI += acc * st * uAfK * 2.2; }
+    float afA = min(1.0 - exp(-afI), uAfMax);
+    vec3 afC = uAfCol + uAfSunC * pow(max(dot(afR, uAfSun), 0.0), 6.0) * (uAfMode > 1.5 ? 1.0 : 0.5);
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, afC, afA); }
+  #endif
+`;
+const AFHEAD = `uniform float uAfMode, uAfK, uAfH, uAfB, uAfT, uAfMax, uAfNz; uniform vec2 uAfWind; uniform vec3 uAfCol, uAfSun, uAfSunC; varying vec3 vAfW;
+float afH1(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float afN2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(afH1(i), afH1(i + vec2(1, 0)), f.x), mix(afH1(i + vec2(0, 1)), afH1(i + vec2(1, 1)), f.x), f.y); }
+float afH3(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+float afN3(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(afH3(i), afH3(i + vec3(1, 0, 0)), f.x), mix(afH3(i + vec3(0, 1, 0)), afH3(i + vec3(1, 1, 0)), f.x), f.y),
+             mix(mix(afH3(i + vec3(0, 0, 1)), afH3(i + vec3(1, 0, 1)), f.x), mix(afH3(i + vec3(0, 1, 1)), afH3(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
+`;
 const LOOKFS = `
   { float L0 = dot(outgoingLight, vec3(.299, .587, .114)); float bb = L0 * uLkBands, fb = fract(bb), sb = smoothstep(.5 - uLkEdge, .5 + uLkEdge, fb), Lb = max((floor(bb) + sb) / uLkBands, L0 * uLkBandLo);
     float Lf = mix(L0, Lb, uLkBandK); vec3 lk = outgoingLight * (Lf / max(L0, 1e-3));
@@ -39,7 +71,7 @@ export function kPatch(m) {
     if (prev) prev.call(this, sh, r);
     let F = sh.fragmentShader;
     if (F.indexOf('#include <lights_physical_pars_fragment>') < 0 || F.indexOf('#include <opaque_fragment>') < 0) return;
-    Object.assign(sh.uniforms, LSU, LOOKU);
+    Object.assign(sh.uniforms, LSU, LOOKU, AFU);
     // PAINTED (lsPatch)
     F = F.replace('#include <lights_physical_pars_fragment>', THREE.ShaderChunk.lights_physical_pars_fragment.replace('vec3 irradiance = dotNL * directLight.color;',
         'float dotNLw = mix( dotNL, saturate( ( dot( geometryNormal, directLight.direction ) + uLsWrap ) / ( 1.0 + uLsWrap ) ), uLsOn ); float lsQ = dotNLw * uLsBandN; dotNLw = mix( dotNLw, ( floor( lsQ ) + smoothstep( .5 - uLsBandE, .5 + uLsBandE, fract( lsQ ) ) ) / uLsBandN, uLsBand ); vec3 irradiance = dotNLw * directLight.color;'))
@@ -54,9 +86,12 @@ export function kPatch(m) {
       sh.vertexShader = 'attribute vec3 aBoxC; attribute vec3 aBoxH; varying vec3 vBevQ; varying vec3 vBevH; varying mat3 vBevNM;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vBevQ = position - aBoxC; vBevH = aBoxH; vBevNM = normalMatrix;');
       F = 'varying vec3 vBevQ; varying vec3 vBevH; varying mat3 vBevNM;\n' + F.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n if (vBevH.x > 0.0 && uLkBevOn * uLkLook > 0.001 && all(lessThan(abs(vBevQ), vBevH + 0.03))) { float br = min(uLkBev, min(vBevH.x, min(vBevH.y, vBevH.z)) * .9); vec3 inr = clamp(vBevQ, -(vBevH - br), vBevH - br); vec3 nr = vBevQ - inr; float nl = length(nr); if (nl > 1e-5) { vec3 nv = normalize(vBevNM * (nr / nl)); if (dot(nv, normal) > -0.2) normal = normalize(mix(normal, nv, uLkBevOn * uLkLook)); } }');
     }
+    if (F.indexOf('#include <fog_fragment>') >= 0 && sh.vertexShader.indexOf('#include <fog_vertex>') >= 0) {   /* ATMOSPHERIC FOG: the world position from mvPosition (every vertex path has it) */
+      sh.vertexShader = 'varying vec3 vAfW;\n' + sh.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\n vAfW = transpose(mat3(viewMatrix)) * (mvPosition.xyz - viewMatrix[3].xyz);');
+      F = AFHEAD + F.replace('#include <fog_fragment>', '#include <fog_fragment>\n' + AFFS); }
     sh.fragmentShader = 'uniform float uSpec, uLsOn, uLsK, uLsWrap, uLsRough, uLsRimK, uLsBand, uLsBandN, uLsBandE; uniform vec3 uLsRimC, uLsFill;\nuniform float uLkLook, uLkBands, uLkBandK, uLkBandLo, uLkEdge, uLkTintK, uLkRimK, uLkRimP, uLkBev, uLkBevOn; uniform vec3 uLkTint, uLkRimC;\n' + F;
   };
-  m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|klook3'; };
+  m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|klook4'; };
   m.needsUpdate = true;
 }
 export function kSweep(root) { root.traverse(o => { const ms = o.material; if (!ms) return; (Array.isArray(ms) ? ms : [ms]).forEach(kPatch); }); }
