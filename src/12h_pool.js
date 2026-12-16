@@ -48,8 +48,15 @@ async function wuPlay2(ax, az, frame, wait) { if (!WU2.on) return; const t0 = pe
   /* (phones) warmAll is skipped under SAFE BOOT / LOW WARM (10 LOWWARM.act: every phone boots SAFE) -- so this rehearsal compiles what IT made itself:
      every scene child added since it began, shown + un-culled for the call, on the path play draws with (10 wuPathCompile) */
   const kids0 = new Set(scene.children); const own = () => scene.children.filter(o => !kids0.has(o) || (WU2.mb && WU2.mb.includes(o)));
-  const warm = (extra = []) => { newObjPatch(scene); try { warpSweep(); kSweep(scene); ehitSweep(); accentSweep(true); giSweep(scene); } catch (e) {} if (!LOWWARM.act()) { warmAll(); return; }
-    for (const o of [...own(), ...extra]) { const sh = [], cu = []; o.traverse(c => { if (!c.visible && !c.isLight) { c.visible = true; sh.push(c); } if (c.frustumCulled) { c.frustumCulled = false; cu.push(c); } }); try { wuPathCompile(o, scene); } catch (e) {} for (const c of sh) c.visible = false; for (const c of cu) c.frustumCulled = true; } };
+  const warm = (extra = []) => { newObjPatch(scene); try { warpSweep(); kSweep(scene); ehitSweep(); accentSweep(true); giSweep(scene); } catch (e) {} if (!LOWWARM.act()) { try { renderer.shadowMap.needsUpdate = true; } catch (e) {} warmAll(); return; }   /* (Dec 16) the shadow map re-drawn in that warm render: the shadow-DEPTH programs of what the rehearsal made */
+    /* (Dec 16) + the WARM STUBS parked below the world (the drone model at y -60, 12c DMOD.warm: 'warmAll compiles it' -- but phones skip warmAll, so its
+       program + 20 textures came with the first drone) */
+    const parked = scene.children.filter(o => !o.isLight && o.position.y < -40 && o.visible !== false);
+    const sh = [], cu = []; for (const o of [...own(), ...extra, ...parked]) { o.traverse(c => { if (!c.visible && !c.isLight) { c.visible = true; sh.push(c); } if (c.frustumCulled) { c.frustumCulled = false; cu.push(c); } }); try { wuPathCompile(o, scene); } catch (e) {} }
+    /* (Dec 16, the hitch log: shadow-DEPTH programs -- the barrel pieces' batch, death pieces -- were compiled on their first real draw: compile() makes none)
+       one real render, into a 4 x 4 target, shadows on: every un-culled new thing is drawn into the shadow map + the target (hidden under the loader) */
+    try { const pv = renderer.getRenderTarget(); if (!CPATH.rt) CPATH.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }); renderer.shadowMap.needsUpdate = true; renderer.setRenderTarget(CPATH.rt); try { renderer.render(scene, camera); } finally { renderer.setRenderTarget(pv); } WU2.rend = (WU2.rend || 0) + 1; } catch (e) {}
+    for (const c of sh) c.visible = false; for (const c of cu) c.frustumCulled = true; };
   WU2.st = []; const combo0 = { n: COMBO.n, t: COMBO.t, best: COMBO.best }, motes0 = POWER.motes.length, volts0 = LOOT.volts, d0 = drops.length, c0 = CORES.length;
   T('freighter', () => { if (typeof sfBuild === 'function') sfBuild(); });
   const K = T('kasa', () => spawnKasa(ax + 4, az + 4)), G = T('mech', () => addGolem(ax - 4, az + 4, 0)), W = T('wasp', () => spawnWasp(ax - 8, az + 6)), F = T('flyer', () => spawnFlyer(ax + 8, az + 6));
@@ -57,7 +64,7 @@ async function wuPlay2(ax, az, frame, wait) { if (!WU2.on) return; const t0 = pe
   T('mech batch', () => { if (MBAT.on && mbatBuild()) for (const k in MBAT.I) { const I = MBAT.I[k]; I.count = 1; I.setMatrixAt(0, new THREE.Matrix4().makeTranslation(ax - 4, y0, az + 4)); I.visible = true; WU2.mb = (WU2.mb || []).concat(I); } });
   T('loot', () => { let i = 0; const at = () => V(ax - 6 + (i++ % 4) * 1.5, y0, az - 6 - Math.floor(i / 4) * 1.5);
     lootDrop('volts', at()); lootDrop('health', at()); lootDrop('ammo', at(), 'rifle'); for (const g of ['rifle', 'mg', 'shotgun', 'rpg']) T('loot ' + g, () => lootDrop('weapon', at(), g));
-    for (const k of Object.keys(PWD).slice(0, 6)) T('loot ' + k, () => lootDrop('power', at(), k)); });
+    for (const k of Object.keys(PWD)) T('loot ' + k, () => lootDrop('power', at(), k)); });   /* (Dec 16) every power-up, the DRONES too: one loaded its model + 22 textures mid-play */
   /* (Dec 16, the desktop hitch log: a wasp's death compiled the debris of a PJ block style -- 'pj1|wf2|ac1|klook3|gi2' -- made the first time that style
      shatters) one real debris chip of EVERY block family, so their meshes exist and take their patches the way play does (the next frames' sweeps) */
   const NEW16 = (() => { try { return localStorage.getItem('jax.wu2new') !== '0'; } catch (e) { return true; } })();   /* (A/B: jax.wu2new = 0 skips the two Dec 16 steps) */
@@ -244,7 +251,7 @@ setTimeout(() => { if (window.JAX) window.JAX.FXSAFE = FXSAFE; if (typeof perfRo
 // perf DEBUG shows the last ones. Watching costs a counter per GL call, nothing else.
 const HITCH = { on: true, ms: 25, list: [], cur: { link: 0, tex: 0, texB: 0, buf: 0, bufB: 0, aud: 0, names: [] }, last: 0, p0: 0, g0: 0, h0: 0, bbT: 0, worst: null };
 { const gl = renderer.getContext(), C = () => HITCH.cur;
-  const lp = gl.linkProgram.bind(gl); gl.linkProgram = function (p) { C().link++; return lp(p); };
+  const lp = gl.linkProgram.bind(gl); gl.linkProgram = function (p) { const c = C(); c.link++; if (!c.stack) try { c.stack = (new Error().stack || '').split('\n').slice(2, 40).map(l => l.trim()).filter(l => !/three\.(module|core)|vendor\//.test(l)).map(l => l.replace(/^at /, '').replace(/\(?(blob|https?):[^)]*?:(\d+):\d+\)?/, '@$2')).filter(l => !/linkProgram|^(Object\.)?(render|compile)\b|renderer\.render|^r0|^c[01] /.test(l)).slice(0, 6).join(' < '); } catch (e) {} return lp(p); };
   for (const n of ['texImage2D', 'texSubImage2D', 'compressedTexImage2D', 'texImage3D', 'texStorage2D']) { const f = gl[n] && gl[n].bind(gl); if (!f) continue; gl[n] = function (...a) { const c = C(); c.tex++; const w = typeof a[3] === 'number' ? a[3] : (a[5] && a[5].width) || 0, h = typeof a[4] === 'number' ? a[4] : (a[5] && a[5].height) || 0; if (n !== 'texSubImage2D' && w && h) c.texB += w * h * 4; return f(...a); }; }
   for (const n of ['bufferData', 'bufferSubData']) { const f = gl[n].bind(gl); gl[n] = function (...a) { const c = C(); c.buf++; const d = a[1]; c.bufB += d && d.byteLength ? d.byteLength : typeof d === 'number' ? d : 0; return f(...a); }; } }
 { const A = window.AudioContext || window.webkitAudioContext; if (A && A.prototype.decodeAudioData) { const f = A.prototype.decodeAudioData; A.prototype.decodeAudioData = function (...a) { HITCH.cur.aud++; return f.apply(this, a); }; } }
@@ -254,7 +261,7 @@ function hitchTick(now) { requestAnimationFrame(hitchTick); const dt = now - (HI
   if (HITCH.on && (dt > HITCH.ms || (HITCH.byCause && (c.link || c.aud || c.texB > 5e5))) && !selecting && !(typeof PLOAD !== 'undefined' && PLOAD.on)) { const newP = P.length > HITCH.p0 ? P.slice(HITCH.p0) : [];
     const sys = (typeof SYS !== 'undefined' && SYS.f) ? [...SYS.f].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => k + ' ' + v.toFixed(0)) : [];
     const H = { t: +(now / 1000).toFixed(1), ms: Math.round(dt), link: c.link, progs: newP.map(p => (p.name || p.cacheKey.slice(0, 12)) + (hitchWho(p) ? ' [' + hitchWho(p).slice(0, 60) + ']' : '')).slice(0, 4), tex: c.tex, texMB: +(c.texB / 1048576).toFixed(1),
-      bufMB: +(c.bufB / 1048576).toFixed(1), geo: g - HITCH.g0, aud: c.aud, heapMB: hp && HITCH.h0 ? +((hp - HITCH.h0) / 1048576).toFixed(1) : null, sys };
+      bufMB: +(c.bufB / 1048576).toFixed(1), stack: c.stack || '', geo: g - HITCH.g0, aud: c.aud, heapMB: hp && HITCH.h0 ? +((hp - HITCH.h0) / 1048576).toFixed(1) : null, sys };
     H.why = (H.link ? H.link + ' compiles' : '') + (H.texMB >= .5 ? ' ' + H.tex + ' tex ' + H.texMB + ' MB' : '') + (H.bufMB >= .5 ? ' buffers ' + H.bufMB + ' MB' : '') + (H.geo > 4 ? ' +' + H.geo + ' geo' : '') + (H.aud ? ' ' + H.aud + ' audio decode' : '') + (H.heapMB > 4 ? ' heap +' + H.heapMB + ' MB' : '') || ('no GL work: ' + sys.join(', '));
     HITCH.list.push(H); if (HITCH.list.length > (HITCH.cap || 60)) HITCH.list.shift(); if (!HITCH.worst || H.ms > HITCH.worst.ms) HITCH.worst = H;
     if (now - HITCH.bbT > 10000 && HITCH.worst) { HITCH.bbT = now; try { bbEv('HITCH ' + HITCH.worst.ms + ' ms @' + HITCH.worst.t + 's: ' + HITCH.worst.why.trim().slice(0, 70) + (HITCH.worst.progs[0] ? ' (' + HITCH.worst.progs[0].slice(0, 40) + ')' : '')); } catch (e) {} HITCH.worst = null; } }
