@@ -495,11 +495,13 @@ function uziTick() { if (!PISTOL.glb) return; if (!UZI.m) { UZI.sc = pistol.chil
 // hand + Uzi = dual Uzis; pistol in hand + an Uzi with no free slot = mixed; a second gun upgrades a dual's pistol hand. Two-handed guns replace both hands
 // as before; back to the pistol slot = the dual pair, off hand kept. Each shot takes ITS hand's damage / reach / rate / sound / model. The separate 'dual'
 // pickup no longer drops (beacons + starters give a pistol). The rack's dual slot shows both hands' icons. Perf: DUAL BY PICKUP ON / OFF.
-const DBP = { on: true, kR: 'pistol', kL: 'pistol', K: { pistol: { dmg: 1, life: 1, cd: .1 }, uzi: { dmg: .38, life: .55, cd: .04 } }, icon: '' };
+const DBP = { on: true, kR: 'pistol', kL: 'pistol', K: { pistol: { dmg: 1, life: 1, cd: .1 }, uzi: { dmg: .38, life: .55, cd: .04 }, arc: { dmg: .7, life: 1, cd: .2, arc: 1 } }, icon: '', name: { pistol: 'PISTOL', uzi: 'UZI', arc: 'CURVE GUN' } };
+/* (Colin, Dec 16: 'the CURVE GUN should be dual-wieldable like the pistol') a third hand kind, 'arc': its rounds bend onto targets (GUNS.arc.seek + speed); a second curve gun, or one
+   picked up with the pistol in hand / the dual pair out, pairs exactly as the pistols do (one per hand, alternating, the dual pose + HUD) */
 var DUALSND = '';
 try { if (localStorage.getItem('jax.dbp') === '0') DBP.on = false; } catch (e) {}
 function dbpShot(U) { const hand = DUAL.side === 'L' || (DUAL.side === 'A' && DUAL.next === 'L') ? 'L' : 'R', k = hand === 'L' ? DBP.kL : DBP.kR, K = DBP.K[k];
-  DUALSND = k; if (U) { U.dmg = K.dmg; if (!(typeof BRNG !== 'undefined' && BRNG.on)) U.life = (U.life || PISTOL.life) * K.life; }   /* (Dec 8 BULLET RANGE: ACCURACY -- no shortened reach) */ player.fireCd = K.cd * (PW.on.rapid ? PW.rapidK : 1); }
+  DUALSND = k; if (U) { if (K.arc && typeof GUNS !== 'undefined' && GUNS.arc) { U.seek = GUNS.arc.seek; U.v.setLength(GUNS.arc.speed * (typeof BSPD !== 'undefined' ? BSPD.mult : 1)); } else if (U.seek && !K.arc) U.seek = null; U.dmg = K.dmg; if (!(typeof BRNG !== 'undefined' && BRNG.on)) U.life = (U.life || PISTOL.life) * K.life; }   /* (Dec 8 BULLET RANGE: ACCURACY -- no shortened reach) */ player.fireCd = K.cd * (PW.on.rapid ? PW.rapidK : 1); }
 function dbpEquip(g, put) { const S = LOAD.slots, w = weapon(), slot = (a, b) => { const i = S.indexOf(a); if (i < 0) return false; S[i] = b; return true; };
   if (g === 'pistol') { if (S.includes('dual')) {} else if (S.includes('uzi') && w === 'uzi') { slot('uzi', 'dual'); DBP.kR = 'uzi'; DBP.kL = 'pistol'; }
     else { if (!slot('pistol', 'dual')) { const i = S.indexOf(null); if (i < 0) return false; S[i] = 'dual'; } DBP.kR = DBP.kL = 'pistol'; } }
@@ -508,10 +510,16 @@ function dbpEquip(g, put) { const S = LOAD.slots, w = weapon(), slot = (a, b) =>
     else if (S.includes(null)) return false; /* the first Uzi takes a free slot as a gun of its own */
     else if (w === 'pistol') { slot('pistol', 'dual'); DBP.kR = 'pistol'; DBP.kL = 'uzi'; }
     else return false; }
+  else if (g === 'arc') { if (S.includes('arc')) { slot('arc', 'dual'); DBP.kR = DBP.kL = 'arc'; }   /* a second curve gun = dual curve guns */
+    else if (S.includes('dual')) { if (DBP.kL !== 'arc') DBP.kL = 'arc'; else if (DBP.kR !== 'arc') DBP.kR = 'arc'; else return false; }   /* the dual pair out: its off hand becomes one */
+    else if (S.includes(null)) return false; /* the first curve gun takes a free slot as a gun of its own */
+    else if (w === 'pistol') { slot('pistol', 'dual'); DBP.kR = 'pistol'; DBP.kL = 'arc'; }
+    else return false; }
   else return false;
-  rackSync(); put(WEAPONS.indexOf('dual')); sfxSet('eq_pistol', .5, 1.05, 1.15); lootToast(DBP.kR === DBP.kL ? 'DUAL ' + DBP.kR.toUpperCase() + 'S!' : 'DUAL UZI + PISTOL!', 0xff7ad0); return true; }
+  rackSync(); put(WEAPONS.indexOf('dual')); sfxSet('eq_pistol', .5, 1.05, 1.15); lootToast(DBP.kR === DBP.kL ? 'DUAL ' + DBP.name[DBP.kR] + 'S!' : 'DUAL ' + DBP.name[DBP.kR] + ' + ' + DBP.name[DBP.kL] + '!', 0xff7ad0); return true; }
+setTimeout(() => { if (window.JAX) window.JAX.dbp = { DBP, LOAD, w: () => weapon(), equip: g => loadEquip(g, null), last: (n = 4) => bullets.slice(-n).map(b => !!b.seek) }; }, 0); /* (debug) the dual-by-pickup test */
 function dbpIcon() { const k = DBP.kR + DBP.kL; if (k === DBP.icon) return; const el = document.querySelector('#wswap [data-w="dual"] svg'), pa = document.querySelector('#wswap [data-w="pistol"] svg'), ua = document.querySelector('#wswap [data-w="uzi"] svg');
-  if (!el || !pa || !ua) return; DBP.icon = k; const ic = q => (q === 'uzi' ? ua : pa).innerHTML;
+  if (!el || !pa || !ua) return; DBP.icon = k; const aa = document.querySelector('#wswap [data-w="arc"] svg'), ic = q => (q === 'uzi' ? ua : q === 'arc' && aa ? aa : pa).innerHTML;
   el.innerHTML = '<g transform="translate(0,5) scale(.52)">' + ic(DBP.kL) + '</g><g transform="translate(24,5) scale(.52)">' + ic(DBP.kR) + '</g>'; }
 var IMPMUTE = 0; /* (pistol types) while set, impactFx's surface sounds are silent (06 sfxSet / sfxBullet): the type's sfxGun 'hit' plays instead */
 const PTYPE = { k: 'classic', keys: ['classic', 'plasma', 'laser', 'rail', 'ray'], pool: [],
@@ -543,7 +551,7 @@ function ptTrace(from, dir, R, dmg, pierce, onHit) { const p = from.clone(), st 
   for (let s = 0; s < n; s++) { p.add(st); if (cvR && p.distanceToSquared(from) < cvR * cvR && cvSolid(p.x, p.y, p.z)) { COVER.skipped++; continue; } const h = bulletHit(p, dir, dmg); if (!h) continue; IMPMUTE = typeof sfxGun === 'function' ? 1 : 0; try { impactFx(p.clone(), dir, h); } finally { IMPMUTE = 0; } onHit(p.clone(), h);
     if (left > 0 && h !== 'ground' && h !== 'stone') { left--; p.addScaledVector(dir, .8); s += 4; continue; } return p; }
   return p; }
-function ptypeFire(U, from, dir, GN) { const k = PTYPE.k, D = PTYPE.D[k]; if (!D || (GN !== GUNS.pistol && GN !== GUNS.dual) || (GN === GUNS.dual && DUALSND === 'uzi')) return false;
+function ptypeFire(U, from, dir, GN) { const k = PTYPE.k, D = PTYPE.D[k]; if (!D || (GN !== GUNS.pistol && GN !== GUNS.dual) || (GN === GUNS.dual && (DUALSND === 'uzi' || DUALSND === 'arc'))) return false;
   if (k === 'rail' && PTYPE.ch) PTYPE.ch = null; /* the fire sound stops the charge; the next hold winds a new one */
   U.pt = k; player.fireCd = D.cd * (GN === GUNS.dual ? .75 : 1) * (PW.on.rapid ? PW.rapidK : 1); const dmg = D.dmg * (PW.on.power ? PW.dmgK : 1);
   if (k === 'plasma') { U.v.multiplyScalar(D.speed); U.dmg = dmg; U.life = (U.life || PISTOL.life) / D.speed * .9; U.m.geometry = PTYPE.geo.bolt; U.m.material = PTYPE.boltMat; U.bs = .045; U.m.scale.set(U.bs, U.bs, .2);
@@ -1090,7 +1098,7 @@ function rackSync() { const k = LOAD.mode + LOAD.slots.join(); if (k === loadSho
   for (const el of document.querySelectorAll('#wswap [data-w]')) el.style.display = loadHas(el.dataset.w) ? '' : 'none'; }
 function loadEquip(g, D, caught = false) { /* lootTake (a world gun arrived in her hand): into a free slot, or in place of the gun she holds (that one drops) */
   const put = i => { if (selecting || i < 0) return; HOL.on = false; if (caught) { setWeapon(i); player.swapTo = i; player.swapT = Math.max(player.swapT, SWAP.half * 2 + .01); } else swapTo(i); }; /* caught: straight into her hand, no over-the-shoulder reach */
-  if (g === 'dual') { DBP.kR = DBP.kL = 'pistol'; } else if (DBP.on && LOAD.mode === 'two' && (g === 'pistol' || g === 'uzi') && dbpEquip(g, put)) return; /* (dual by pickup) */
+  if (g === 'dual') { DBP.kR = DBP.kL = 'pistol'; } else if (DBP.on && LOAD.mode === 'two' && (g === 'pistol' || g === 'uzi' || g === 'arc') && dbpEquip(g, put)) return; /* (dual by pickup) */
   if (LOAD.slots.includes(g)) { const i = WEAPONS.indexOf(g); if (weapon() !== g) put(i); return; }
   let k = LOAD.slots.indexOf(null);
   if (k < 0) { k = LOAD.slots.indexOf(weapon()); if (k < 0) k = 1; const old = LOAD.slots[k]; if (old) loadDrop(old); }
@@ -1204,7 +1212,7 @@ function loadTick(dt) { rackSync();
   for (const D of drops) if (D.hull) { const on = D === best; if (D.hull[0] && D.hull[0].visible !== on) for (const h of D.hull) h.visible = on; }
   for (const D of drops) if (D.rim) D.rim.uRim.value = D === best ? .6 + .3 * Math.sin(clock * 7) : .1 + .05 * Math.sin(clock * 1.3 + D.t); /* gold in reach, a faint slow rim otherwise */
 }
-function gunDup(g) { const S = LOAD.slots; if ((g === 'pistol' || g === 'uzi' || g === 'dual') && DBP.on) return false; /* a second one-hander = the DUAL pair (dual by pickup): hold / slide */ return S.includes(g) || (g === 'pistol' && S.includes('dual')) || (g === 'dual' && S.includes('pistol')); }
+function gunDup(g) { const S = LOAD.slots; if ((g === 'pistol' || g === 'uzi' || g === 'arc' || g === 'dual') && DBP.on) return false; /* a second one-hander = the DUAL pair (dual by pickup): hold / slide */ return S.includes(g) || (g === 'pistol' && S.includes('dual')) || (g === 'dual' && S.includes('pistol')); }
 function dupAmmo(D) { const i = drops.indexOf(D); if (i < 0) return; drops.splice(i, 1); D.dupFly = true; if (D.rim) D.rim.uRim.value = 0; if (D.hull) for (const h of D.hull) h.visible = false;
   const g = D.sub, col = 0xffc23a; sfxSet('whoosh', .35, 1.3, 1.45);
   pickFly(D.m, pfSock.hand, () => { let n = 0; if (g in AMMO) { n = Math.min(AMMO_MAX[g] - AMMO[g], AMMO_GIVE[g] * 2); AMMO[g] += n; ammoHud(); }
@@ -1235,7 +1243,7 @@ function loadTake(D) { const i = drops.indexOf(D); if (i < 0) return; drops.spli
 // the PAIR whenever picking it up would put that gun in BOTH hands (dbpEquip's own outcome: a pistol unless she is already dual; an Uzi when she has one),
 // two copies of its own model side by side like the old dual pickup; re-checked every .25 s, so it turns back to one gun when that changes. The catch then
 // flies TWO guns, one flipping into each hand (gunCatch).
-function dbpPairWant(g) { if (!DBP.on || LOAD.mode !== 'two') return false; const S = LOAD.slots; return g === 'pistol' ? !S.includes('dual') : g === 'uzi' ? S.includes('uzi') : false; }
+function dbpPairWant(g) { if (!DBP.on || LOAD.mode !== 'two') return false; const S = LOAD.slots; return g === 'pistol' ? !S.includes('dual') : g === 'uzi' ? S.includes('uzi') : g === 'arc' ? S.includes('arc') || S.includes('dual') : false; }
 function dbpPairSync(D) { const want = dbpPairWant(D.sub); if (!!D.pair === want) return; const body = D.m.userData.body; if (!body) return;
   if (!D.single) { if (body.children.length !== 1) return; D.single = body.children[0]; }
   body.clear(); if (!want) { body.add(D.single); D.pair = false; return; }
