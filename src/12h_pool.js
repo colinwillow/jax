@@ -160,10 +160,10 @@ setInterval(() => { try { if (PKEEP.on && pkeepHub() && PKEEP.kept) pkeepRelease
 // (12f GMEM, what was really uploaded). Over HBUD.progs: the held programs go back (PROGRAM KEEP stops holding: what no material uses is freed now) + the
 // DEGRADE set. Over HBUD.tex: the DEGRADE set. DEGRADE (cosmetics, nothing gameplay): BLAST FX BUDGET on, every blast drawn cheap (03 BLB.force: no shock ring /
 // ground fx, a quarter of the puffs), the debris cap halved. Back under 90 % of
-// both for HBUD.calm s: the set is undone. The black box logs each trip ('BUDGET ...'). Defaults: a phone (LOW) 380 programs / 135 MB; elsewhere off.
+// both for HBUD.calm s: the set is undone. The black box logs each trip ('BUDGET ...'). Defaults: a phone (LOW) 410 programs (2101: +30 for what the 2100 rehearsal now compiles up front instead of on first sight) / 135 MB; elsewhere off.
 // Perf PERFORMANCE: HARD BUDGET (jax.hb) + its two caps (steps). The chip: 'budget' with the live numbers.
 const HBUD = { on: (() => { try { const v = localStorage.getItem('jax.hb'); return v === null ? MEMSAFE.low : v === '1'; } catch (e) { return false; } })(),
-  progs: (() => { try { return +localStorage.getItem('jax.hbp') || 380; } catch (e) { return 380; } })(), tex: (() => { try { return +localStorage.getItem('jax.hbt') || 135; } catch (e) { return 135; } })(),
+  progs: (() => { try { return +localStorage.getItem('jax.hbp') || 410; } catch (e) { return 410; } })(), tex: (() => { try { return +localStorage.getItem('jax.hbt') || 135; } catch (e) { return 135; } })(),
   ms: 1000, calm: 20, deg: false, trips: 0, t0: 0, last: '', mb: 0, p: 0, keep: null };
 function hbudTexMB() { let t = 0; try { for (const v of GMEM.m.values()) t += v.b; } catch (e) {} return t / 1048576; }
 function hbudDegrade(on, why) { if (HBUD.deg === on) return; HBUD.deg = on;
