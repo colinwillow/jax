@@ -1182,7 +1182,7 @@ renderer.info.autoReset = false;
        (localStorage jax.*) as one JSON: the phone's share sheet (paste it to Claude), else the clipboard, else a .json download */
     const ex = document.createElement('button'); ex.textContent = 'EXPORT SETTINGS';
     ex.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation();
-      const settings = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('jax.')) settings[k] = localStorage.getItem(k); } } catch (er) {}
+      const settings = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('jax.') && !/(sess|token|auth|secret|passw|apikey|jwt|refresh)/i.test(k)) settings[k] = localStorage.getItem(k); } } catch (er) {}   /* (Dec 16) never the login session / tokens */
       const txt = JSON.stringify({ cyanideSettings: 1, build: BUILD, at: new Date().toISOString(), screen: innerWidth + 'x' + innerHeight, settings }, null, 1);
       const done = t => { ex.textContent = t; setTimeout(() => { ex.textContent = 'EXPORT SETTINGS'; }, 2500); };
       const file = () => { try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'application/json' })); a.download = 'cyanide_settings_' + BUILD + '.json'; document.body.appendChild(a); a.click(); a.remove(); done('SAVED FILE'); } catch (er) { done('EXPORT FAILED'); } };
@@ -1609,9 +1609,9 @@ function enemyHide() { for (const G of golems) if (G.m && G.m.visible) G.m.visib
 // SKY switches (perf panel): which painted panorama, and its turn (45-degree steps) -- both reload the page's sky on the next boot (a quick tap = reload).
 { const row = document.querySelector('#perf .prow');
   if (row) { const keys = Object.keys(SKYS);
-    const b = document.createElement('button'); b.textContent = 'SKY ' + SKYPICK + ' (tap = next, reloads)'; row.insertBefore(b, row.firstChild);
-    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const n = keys[(keys.indexOf(SKYPICK) + 1) % keys.length];
-      try { localStorage.setItem('jax.skypick2', n); localStorage.removeItem('jax.skyturn'); } catch (e) {} location.reload(); });
+    let skyNow = SKYPICK; const b = document.createElement('button'), bl = () => b.textContent = 'SKY ' + skyNow + ' (tap = next, live)'; bl(); row.insertBefore(b, row.firstChild);
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const n = keys[(keys.indexOf(skyNow) + 1) % keys.length]; skyNow = n;   /* (Dec 16) LIVE: no reload (00_core skyLoad) */
+      try { localStorage.setItem('jax.skypick2', n); localStorage.removeItem('jax.skyturn'); } catch (e) {} skyLoad(SKYS[n], n === 'NEBULA MOON' ? -135 * Math.PI / 180 : null); bl(); });
     const nxt = BACKDROPS[(BACKDROPS.indexOf(BACKDROP) + 1) % BACKDROPS.length], bd = document.createElement('button'); bd.textContent = 'BACKDROP: ' + BACKDROP + ' (tap = ' + nxt + ', reloads)'; row.insertBefore(bd, b.nextSibling);
     bd.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { localStorage.setItem('jax.backdrop2', nxt); } catch (e) {} location.reload(); });
     { const sk = document.createElement('button'); sk.textContent = 'SKYLINE: ' + SKYLINE + (SKYLINE === 'CYBER' ? ' (black towers + squid; tap = MOUNTAINS, the old, reloads)' : ' (old; BACKDROP picks which -- tap = CYBER, reloads)'); row.insertBefore(sk, b.nextSibling); /* (1262) */
