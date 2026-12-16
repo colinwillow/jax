@@ -1191,7 +1191,17 @@ function swapTo(i) {
 const JETHOLD = 130; // ms -- a tap shorter than this is still the double jump
 // AND ONLY THE STICK THAT STARTED THE JUMP (his, build 16): jumped with the right -> only a right hold flies; jumped with the left ->
 // only a left hold, so steering with the left after a right-stick jump never lights it by accident.
-const padA = { t0: 0, held: false }, padJetHeld = () => padA.held && performance.now() - padA.t0 > JETHOLD; // (build 187) the gamepad's A, held past JETHOLD
+/* (Colin, Dec 16: 'knocked into the air while shooting he instantly aims + shoots straight DOWN, the camera goes overhead, the jetpack fires -- I'm not pressing down')
+   AIR INPUT FRESHNESS: an air aim-down / the air thumb pitch's snap / the jet only start from a press made AFTER she left the ground and after her last hit --
+   never a hold that began on the ground (a held right-stick charge, the fire hold) or one carried through a hit / knockback. AIRS.t0 = when she left the ground
+   (0 on it), AIRS.hitAt = her last hit (P.hitN bumps, a knockdown) */
+const AIRS = { t0: 0, hitAt: -1e9, hitN: 0 };
+function airsTick(now) { const P = player; if (P.grounded) AIRS.t0 = 0; else if (!AIRS.t0) AIRS.t0 = now; if ((P.hitN || 0) !== AIRS.hitN) { AIRS.hitN = P.hitN || 0; AIRS.hitAt = now; } if (P.kd) AIRS.hitAt = now; }
+const GPAIR = { on: (() => { try { return localStorage.getItem('jax.gpair') !== 'OFF'; } catch (e) { return true; } })(), mode: 0 };   /* the pad's air aim: 0 forward, 1 down, 2 up */
+const airsFresh = t => !!t && t >= AIRS.t0 && t > AIRS.hitAt;
+setTimeout(() => { if (window.JAX) { window.JAX.AIRS = AIRS; window.JAX.GPAIR = GPAIR; } if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'PAD AIR AIM (R3 in the air): ' + (GPAIR.on ? 'CYCLE (forward / down / up; LT = scope)' : 'OFF (LT = scope, no down shot)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); GPAIR.on = !GPAIR.on; GPAIR.mode = 0; try { localStorage.setItem('jax.gpair', GPAIR.on ? 'ON' : 'OFF'); } catch (er) {} l(); }); perfRow('GAMEPAD', b); }, 0);
+const padA = { t0: 0, held: false }, padJetHeld = () => padA.held && performance.now() - padA.t0 > JETHOLD && padA.t0 > AIRS.hitAt; // (build 187) the gamepad's A, held past JETHOLD (AIRS: never one held through a hit)
 // (build 583, his: "when you press and hold jump after pressing it, she falls down a little before her jets kick in"): the held-jump HOVER (no jetpack
 // fuel) no longer waits JETHOLD (130 ms of free fall): a touch begun in the air on the jump's pad catches her after HCATCH.delay (perf HOVER CATCH DELAY,
 // default 60 ms); and if her double jump is still unused, that hold IS the double jump (fired the moment the hold is read) -- so "double jump and hold"
@@ -1588,6 +1598,7 @@ function readInput() {
   if (input.move.length() > 1) input.move.normalize();
   const rl = Math.hypot(pads.R.x, pads.R.y);
   const now = performance.now();
+  airsTick(now); /* (AIRS) when she left the ground / was last hit */
   { const p = hoverPad(); /* (build 626: either stick) (build 583) the held press in the air = the double jump, while it is unused (no jetpack fuel) */
     if (HCATCH.holdDJ && p && !p.djDone && hoverHeldNow() && now - p.t0 > HCATCH.djHold * 1000 && !player.grounded && player.jumps < 2 && JET.fuel <= 0 && !player.wr) { p.djDone = true; input.jump = true; input.jumpHold = true; input.jumpSide = player.jumpSide; } /* (869) jumpHold: the hold's double jump sounds as the jet, not a jump */ }
   if (rl > FIRE.at) { if (!pads.R.outT) pads.R.outT = now; } else if (rl < FIRE.at - .1) pads.R.outT = 0;
@@ -1607,7 +1618,7 @@ function readInput() {
     input.firing = up > FIRE.at && pads.R.outT2 && now - pads.R.outT2 > FIRE.wait && isGun();
     // DOWN SHOT: in the air, the stick HELD down (past FIRE.at for DOWN.wait ms -- a flick is over sooner and stays the pickaxe)
     if (-up > FIRE.at) { if (!pads.R.dnT) pads.R.dnT = now; } else if (-up < FIRE.at - .1) pads.R.dnT = 0;
-    input.downShot = !player.grounded && pads.R.dnT && now - pads.R.dnT > DOWN.wait && isGun(); // (build 60: every gun shoots down; only the RPG lifts him)
+    input.downShot = !player.grounded && pads.R.dnT && airsFresh(pads.R.dnT) && now - pads.R.dnT > DOWN.wait && isGun(); // (build 60: every gun shoots down; only the RPG lifts him) (AIRS: a down hold begun in the air only)
     /* (ATP, 09) AIR THUMB PITCH: in the air the whole pad aims (its y = the pitch) -- held past FIRE.wait it fires (release guns: hold / lift), never the binary down-shot */
     if (typeof atpRead === 'function' && atpRead(now)) { if (!pads.R.atT) pads.R.atT = now; input.firing = now - pads.R.atT > FIRE.wait; input.aiming = true; input.downShot = false; pads.R.dnT = 0; } else pads.R.atT = 0;
     puRead(now, up);
@@ -1651,7 +1662,10 @@ function readInput() {
     const mL = TPS.lock && mouse.down, mR = TPS.lock && mouse.aim;
     input.tpsAim = g.lt > .3 || g.rt > .3 || mL || mR; if (isGun()) input.firing = g.rt > .4 || mL; ADS.on = (g.lt > .3 || mR) && !HOL.on;
     if (weapon() === 'dual') { const r = g.rt > .4, l = g.lt > .4; input.firing = r || l || (TPS.lock && mouse.down); DUAL.side = r && l ? 'A' : r ? 'R' : 'L'; ADS.on = false; } // (build 189) dual: RT = the right gun, LT = the left, both = alternating
-    if (!player.grounded && g.lt > .3 && g.rt > .4 && isGun()) { input.downShot = true; input.firing = false; }
+    /* (Colin, Dec 16) LT in the air = the SCOPE, as on the ground (was: LT + RT in the air = the DOWN SHOT -- held aim + fire knocked into the air turned into a straight-down
+       barrage + the overhead camera). R3 in the air CYCLES the air aim: FORWARD -> STRAIGHT DOWN -> STRAIGHT UP -> FORWARD (a chime each step); landing = FORWARD. DOWN + RT = the
+       down shot; UP + RT = straight up (09 airPadLevel). GPAIR (perf: PAD AIR AIM R3 CYCLE ON / OFF) */
+    if (player.grounded) GPAIR.mode = 0; if (GPAIR.on && !player.grounded && GPAIR.mode === 1 && g.rt > .4 && isGun()) { input.downShot = true; input.firing = false; }
     if (g.hit(0)) { input.jump = true; input.jumpSide = 'K'; padA.t0 = performance.now(); } padA.held = g.held(0); // (build 187) A held in the air = the jetpack
     /* (build 902, his: CoD Xbox: "he keeps pressing X expecting a pickup") B = MELEE (X's old verb: in the air the air attack; L stick DOWN + B = the slam), X HELD = PICK UP /
        INTERACT (a world gun, the bike), Y = the next weapon, L3 = the DODGE (B's old verb), R3 = the slide (zoom 2 down the scope). The EMP keeps X while a missile
@@ -1662,7 +1676,7 @@ function readInput() {
     if (g.hit(1)) { if (!player.grounded && g.ly > .6 && Math.abs(g.ly) > Math.abs(g.lx)) input.slam = true; else { input.swing = true; input.swingQ = .25; input.swingDir.set(0, 0); input.swingAim.set(g.rx, -g.ry); } }
     if (typeof BLADES !== 'undefined') BLADES.gpTilt = Math.abs(g.ry || 0) > .2 ? -(g.ry) : 0; /* (1685) the pad's right stick y: the boost tilt in the air (05z) */
     { const up = g.ry < -.8; if (up && !GP.ryUp && ((player.wr && (player.wr.kind === 'up' || player.wr.kind === 'cling')) || (player.wrLip && !player.grounded))) { input.swing = true; input.swingQ = .25; input.swingDir.set(0, 1); } GP.ryUp = g.ry < -.5 && (GP.ryUp || up); } /* (build 347) on a wall run UP the RIGHT STICK flicked UP = the flick up (lip pop / kick up), like the touch pad's swipe */
-    if (SCOPE.want && g.hit(11)) SCOPE.step = SCOPE.step === 2 ? 1 : 2; /* (build 891) R3 down the scope = zoom 2 (09f) */ else if (g.hit(11) && player.grounded) GP.r3T = performance.now(); /* (968) R3: a TAP = the slide (on release), HELD = the rising-rocket charge */
+    if (SCOPE.want && g.hit(11)) SCOPE.step = SCOPE.step === 2 ? 1 : 2; /* (build 891) R3 down the scope = zoom 2 (09f) */ else if (g.hit(11) && !player.grounded && GPAIR.on) { GPAIR.mode = (GPAIR.mode + 1) % 3; try { sfxSet('ui', .5, [1, .8, 1.3][GPAIR.mode], [1.05, .85, 1.35][GPAIR.mode]); } catch (e) {} } /* (GPAIR) the air aim cycle */ else if (g.hit(11) && player.grounded) GP.r3T = performance.now(); /* (968) R3: a TAP = the slide (on release), HELD = the rising-rocket charge */
     if (GP.r3T && !g.held(11)) { if (performance.now() - GP.r3T < RKT.wait * 1000 && player.grounded) input.slide = true; GP.r3T = 0; } GP.r3Hold = !!GP.r3T && g.held(11) && performance.now() - GP.r3T >= RKT.wait * 1000; /* (build 902) R3 only: L3 is the dodge */ // (build 188) click EITHER stick = the slide
     // (build 188, his layout): d-pad LEFT / RIGHT cycle the weapons (Y still steps forward), d-pad DOWN = holster, RB = a QUICK GRENADE at the
     // crosshair from any weapon, LB free
