@@ -89,7 +89,7 @@ function flipStep(dt) {
   /* (his: "in KORAJIN the flips continue until you hit the ground ... flip kick, flip kick, flip kick") a right-stick FLICK reads as aiming for a few
      frames -- only a HELD aim / shot (AFLIP.aimHold s) breaks the flip, and never during an air kick */
   P.aimHoldT = (input.firing || input.aiming || P.holdUp) && !P.mel ? (P.aimHoldT || 0) + dt : 0;
-  if (((F.dj && typeof FLIPLOOP !== 'undefined' && FLIPLOOP.mode === 'LAND' && (P.aimHoldT > AFLIP.aimHold || P.fireCd > -.3)) || (typeof airActBusy === 'function' && airActBusy(P) && (P.mel || (typeof QN !== 'undefined' && QN.held) || (typeof nadeShown !== 'undefined' && nadeShown) || (typeof gb !== 'undefined' && gb) || (typeof AD !== 'undefined' && AD.ft >= 0)))) && !F.finish) { flipFinish(P); F.finish = Math.max(F.finish, 18); } /* (1742) a SHOT ends the double-jump loop: the turn FINISHES forward, fast, never snapped / unwound */
+  if (((F.dj && typeof FLIPLOOP !== 'undefined' && FLIPLOOP.mode === 'LAND' && (P.aimHoldT > AFLIP.aimHold || P.fireCd > -.3)) || (typeof airActBusy === 'function' && airActBusy(P) && (P.mel || (typeof QN !== 'undefined' && QN.held) || (typeof nadeShown !== 'undefined' && nadeShown) || (typeof gb !== 'undefined' && gb) || (typeof AD !== 'undefined' && AD.ft >= 0))) || (JETFLIP.mode === 'STOP' && (JET.on || P.hoverOn || P.jetHov) && clock - F.t0 > .12)) && !F.finish) { flipFinish(P); F.finish = Math.max(F.finish, 18); }   /* (2027, Colin) + the JETPACK or the JET-FEET hover firing: the turn finishes forward, then upright (JETPACK FLIP: STOP) */ /* (1742) a SHOT ends the double-jump loop: the turn FINISHES forward, fast, never snapped / unwound */
   else if (P.aimHoldT > AFLIP.aimHold && !F.fast && !F.finish && clock - F.t0 > .45 && F.ax !== 'z' /* (build 415) a SIDE flip keeps going while she shoots forward through it */) { F.fast = 1; F.settle = 1; F.tgt = Math.round(F.th / 6.283) * 6.283; }
   /* (his: the AIR BARREL ROLL 'at the END she HOLDS the TUCK ... especially since she's shooting') a SIDE flip while she SHOOTS is one barrel roll: it finishes
      its turn at its own rate (flipFinish: at least one whole turn), then releases -- it no longer rolls on toward the ground and settles slowly */
@@ -729,6 +729,12 @@ function smashProp(R, push, fall) { /* (build 383) fall: a set piece that lost i
 }
 
 // ---------------------------------------------------------------- the jetpack power-up
+/* (2027, Colin: double-jump flips loop on, which he likes, but "using the JETPACK while flipping should finish the flip and come upright, like shooting" -- he kind
+   of likes the ball too) JETPACK FLIP: STOP (default: the jetpack ends the flip loop the way a shot does -- the current turn finishes forward, fast, then she is
+   upright) / KEEP FLIPPING (the old ball). Perf PLAYER & MOVES. */
+var JETFLIP = { mode: (() => { try { return localStorage.getItem('jax.jetflip') === 'KEEP' ? 'KEEP' : 'STOP'; } catch (e) { return 'STOP'; } })() };
+setTimeout(() => { if (window.JAX) { window.JAX.JETFLIP = JETFLIP; window.JAX.JETst = () => ({ fuel: JET.fuel, on: JET.on }); } if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'JETPACK FLIP: ' + (JETFLIP.mode === 'STOP' ? 'STOP (the jetpack finishes the flip, upright)' : 'KEEP FLIPPING (the ball)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); JETFLIP.mode = JETFLIP.mode === 'STOP' ? 'KEEP' : 'STOP'; try { localStorage.setItem('jax.jetflip', JETFLIP.mode); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
 const JET = { fuel: 0, max: 5, thrust: 40, cap: 8.5, on: false, catchA: 90 }; /* (1054) catchA: the extra thrust while she is FALLING with the jet lit -- a re-press mid-fall used to net only ~10 m/s^2 against gravity (40 - g), so from a 25 m/s fall she just kept sinking to the ground; the eased JET CATCH (10 jcTick) still shapes it */
 const fuelEl = document.getElementById('fuel'), fuelIn = fuelEl.firstElementChild;
 function jetModel() {
