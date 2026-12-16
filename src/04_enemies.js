@@ -513,7 +513,7 @@ function hitPatch(m, LU) { if (!m || m.userData.hitP) return; m.userData.hitP = 
         outgoingLight += (vec3(1.8, 2.4, 2.6) * spot * 1.5 + vec3(1.6, .5, 1.5) * rim * .8 * exp(-d * d / 2.6)) * uHitK; } /* (bots / puppets share her materials: the rim stays round the hit, on HER) */
       #include <opaque_fragment>`); };
   m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|hit2'; }; m.needsUpdate = true; }
-/* (2057, Colin: "Cyan's JETPACK and her GUN are much darker than her body" in the dark hub) GEAR LIT: every lit material hung on the hero's rig -- held guns,
+/* (2090, Colin: "Cyan's JETPACK and her GUN are much darker than her body" in the dark hub) GEAR LIT: every lit material hung on the hero's rig -- held guns,
    melee weapons, the jetpack + its disc, jet feet, skates, anything a later part attaches to her bones -- gets the SAME hero luminosity as her body (the
    hitPatch term above: albedo self-light x HLUM.lum, brighter at night, + her accent rim + the hit flash). A sweep over her model (gearLitSweep, every
    GEARLIT.every frames, from 04 enemiesTick): new gear is caught the moment it is attached, every hero, no per-builder hook (NEW-HERO RULE). Unlit
@@ -562,7 +562,7 @@ function hpTick(dt) { const P = player; try { if (typeof shTick === 'function') 
   if (P.down) { P.down -= dt; if (P.down <= 0) { P.down = 0; P.kd = null; try { setTimeout(() => voicePlay('spawn', .75), 500); } catch (e) {} /* (VO) a spawn line */ P.pos.copy((typeof TER !== 'undefined' && TER.on && terRespawn()) || (typeof CP !== 'undefined' && CP.on && cpRespawn()) || netRespawnAt() || (!NET.vs && typeof spnHerSpot === 'function' && spnHerSpot()) || P.safe); P.cd = 0; /* (12) SPAWN POINTS in a bot match: not beside the bot that got her */ /* (CO-OP step 7) bled out: back at the team's nearest armed beacon / a teammate (11_net) */ GF.tpTag = 'knock-out respawn'; P.vel.set(0, 0, 0); P.hp = HP.max; P.grace = HP.respawnGrace; try { sppRespawn(); } catch (e) {} /* (H) facing the action, protected after GO (12) */ hpVeil.style.opacity = 0; hpDraw();
       for (let q = 0; q < 20; q++) spark(P.pos.clone().setY(P.pos.y + 1), new THREE.Vector3(rand(-3, 3), rand(0, 4), rand(-3, 3)), rand(.4, .7), rand(.3, .5), 8 + Math.floor(rand(0, 4)), facE([.6, 1.7, .9]), { drag: 2 }); sfxPickup(); } }
   // the grace blink
-  try { gearLitSweep(); } catch (e) {} /* (2057 GEAR LIT) */
+  try { gearLitSweep(); } catch (e) {} /* (2090 GEAR LIT) */
   shieldTick(dt); // (build 172) no more blinking: the SHIELD shows the hit
 }
 // POWER (build 147, his: "the loop should be about POWER -- you're a robot, when you kill the robots you suck up their power"): every kill
