@@ -1558,6 +1558,7 @@ for (const el of [cv, ...['pads', 'bombbtn', 'wswap', 'cam'].map(i => document.g
 // the old quick throw at the crosshair. In the air RB is unchanged (tap = the drop, hold = the drop aim). X TAP (< GPRB.xTap s) = the WEAPON melee (09f mwpGo,
 // alternating hands, or the right stick's side), X HELD = the pickup as before. GPMAP = every button's current action (the perf legend).
 const GPRB = { full: 1.0, tap: .18, xTap: .22 };
+const GPRIDE = { yHold: .4 };   /* (2086) Y held = get off any ride */
 /* (Colin, Dec 16: the Gears of War muscle memory) PAD LAYOUT: GEARS (default) / OLD. GEARS: RB = RELOAD (a press mid-reload = the active-reload tap), LB = the GRENADE
    (RB's old verb, the same: hold = charge the throw, release = throw, tap = quick throw; in the air tap = drop, hold = drop aim), L3: TAP = the dodge (on release),
    HELD (> GPL.l3Tap s) = the SPRINT (LB's old verb). OLD = RB grenade, LB sprint, L3 dodge on press */
@@ -1565,7 +1566,7 @@ const GPL = { gears: (() => { try { return localStorage.getItem('jax.padlayout')
 const gpNadeB = () => GPL.gears ? 4 : 5;
 const GPMAP_OLD = { A: 'jump (held in the air: jetpack)', B: 'melee (air: air attack; stick DOWN + B: slam)', X: 'TAP weapon melee (saber slash) / HOLD pick up + interact (guns, bike, jet)', Y: 'next weapon',
   LB: 'sprint (held)', RB: 'grenade: HOLD = charge the throw (the arc grows), release = throw; tap = quick throw; air: tap = drop, hold = drop aim', LT: 'aim (ADS; air: scope)', RT: 'fire',
-  L3: 'dodge roll', R3: 'slide / HOLD rising-rocket charge (air: aim FORWARD / DOWN / UP; scope: zoom 2)', 'D-pad L/R': 'previous / next weapon', 'D-pad DOWN': 'holster', 'D-pad UP': 'goggles (riding: drive-by)', START: 'menu' };
+  L3: 'dodge roll', R3: 'slide / HOLD rising-rocket charge (air: aim FORWARD / DOWN / UP; scope: zoom 2)', 'D-pad L/R': 'previous / next weapon', 'D-pad DOWN': 'holster', 'D-pad UP': 'goggles (riding: drive-by)', START: 'menu', RIDING: 'Y HOLD .4 s = get off (bike + jet)', 'JET BIKE': 'L stick fly + strafe | R stick X turn, Y aim up / down | RT guns | LT aim (slow, camera in) | A hold rise | B hold descend | LB / RB barrel roll | X bombs | Y hold get off' };
 const GPMAP_GEARS = Object.assign({}, GPMAP_OLD, { RB: 'RELOAD (mid-reload: the active-reload tap)', LB: 'grenade: HOLD = charge the throw, release = throw; tap = quick throw; air: tap = drop, hold = drop aim', L3: 'TAP dodge roll / HOLD sprint' });
 const GPMAP = Object.assign({}, GPL.gears ? GPMAP_GEARS : GPMAP_OLD);
 function gpRB(g) { const now = performance.now();
@@ -1674,6 +1675,13 @@ function readInput() {
   if (g && TPS.pad && !menuOpen()) { // (build 208) the menu card owns the pad while it is open (src/08_select.js)
     const dt = player.dtLast || .016;
     if (Math.hypot(g.lx, g.ly) > .05) input.move.set(g.lx, -g.ly); if (input.move.length() > 1) input.move.normalize();
+    /* (2086) RIDING on the pad: Y HELD GPRIDE.yHold s = get off, every ride (the bike, the jet); a shorter Y tap keeps its own job (the next weapon). THE JET BIKE takes the
+       pad whole (05q jvInputPad): the on-foot buttons are off while she flies it -- X = bombs, LB / RB = barrel roll; the sticks, RT / LT, A / B are read there */
+    const nowP = performance.now(), rideW = typeof RIDE_EXIT !== 'undefined' ? RIDE_EXIT.who.find(w => { try { return w.active(); } catch (e) { return false; } }) : null, jetR = typeof JETV !== 'undefined' && JETV.ride;
+    let yTap = false; if (rideW) { if (g.hit(3)) GP.yRideT = nowP; if (GP.yRideT && g.held(3) && nowP - GP.yRideT >= GPRIDE.yHold * 1000) { GP.yRideT = 0; GP.yRideUsed = true; GP.rideExits = (GP.rideExits || 0) + 1; try { rideW.exit(); } catch (e) {} }
+      if (GP.yRideT && !g.held(3)) { GP.yRideT = 0; yTap = true; } } else GP.yRideT = 0;
+    if (jetR) { JETV.pad = { t: nowP, rx: g.rx, ry: g.ry, rt: g.rt, lt: g.lt, a: g.held(0), b: g.held(1) }; if (g.hit(2) && typeof jvBombDrop === 'function') jvBombDrop(); if (g.hit(4) && typeof jvRoll === 'function') jvRoll(-1); if (g.hit(5) && typeof jvRoll === 'function') jvRoll(1); }
+    else {
     AIRNADE.sx = g.rx; AIRNADE.sy = g.ry; if (!AIRNADE.on) { const ss = scopeSens(); /* (build 891) slower down the scope (09f) */ camYaw -= g.rx * Math.abs(g.rx) * TPS.padX * dt * ss; TPS.pitch = clamp(TPS.pitch + g.ry * Math.abs(g.ry) * TPS.padY * dt * ss, -.55, 1.15); if (typeof ARPAD !== 'undefined' && ARPAD.own()) ARPAD.p = clamp(ARPAD.p + g.ry * Math.abs(g.ry) * TPS.padY * dt * ss, -1.2, 1.5); } /* (build 677) the right stick moves the air drop's landing point instead */
     /* (his: "LEFT CLICK doesn't shoot a gun"): with a pad plugged in, this line used to overwrite the mouse every frame -- the mouse (locked) now adds in */
     const mL = TPS.lock && mouse.down, mR = TPS.lock && mouse.aim;
@@ -1699,7 +1707,7 @@ function readInput() {
     // crosshair from any weapon, LB free
     // (build 473, his: "Y = PICK UP / EQUIP weapons, plus swapping"): Y HELD by a world gun = the equip hold (the ring, 401); a Y TAP with none in reach = the next
     // weapon. X melee, B dodge / roll, the d-pad LEFT / RIGHT swap, DOWN unarmed. (SUPERSEDED by build 902: X pickup, B melee, Y next, L3 dodge.)
-    if (g.hit(3)) { HOL.on = false; swapTo(wpn + 1); } /* (build 902) Y = the next weapon, always (the pickup is X's now) */
+    if (rideW ? yTap : g.hit(3)) { HOL.on = false; swapTo(wpn + 1); } /* (build 902) Y = the next weapon, always (the pickup is X's now); (2086) riding: on a short tap's release (held = get off) */
     if (g.hit(15)) { HOL.on = false; swapTo(wpn + 1); } if (g.hit(14)) { HOL.on = false; swapTo(wpn - 1); } if (g.hit(13)) { HOL.on = !HOL.on; sfxClink(); }
     if (GPL.gears) { if (g.hit(10)) GP.l3T = clock + 1e-6; const l3h = g.held(10) && GP.l3T && clock - GP.l3T > GPL.l3Tap; input.sprintPad = l3h; if (GP.l3T && !g.held(10)) { if (clock - GP.l3T <= GPL.l3Tap) { input.roll = true; input.rollDir.set(input.move.x, input.move.y); input.rollQ = .15; } GP.l3T = 0; } }   /* (GEARS) L3: a TAP = the dodge (on release), HELD = the sprint */
     else input.sprintPad = g.held(4); /* (build 565) LB held while moving = the SPRINT (07b); (build 864) LB is ONLY the sprint now */
@@ -1710,6 +1718,7 @@ function readInput() {
     else gpRB(g); /* RB: hold = wind up + aim, release = throw */
     if (QN.held) input.tpsAim = true; /* she faces the crosshair while winding up */
     if (weapon() === 'grenade' && g.hit(7)) throwReq.set(0, .3 + .7 * clamp((TPS.pitch + .2) / 1.1, 0, 1), 1);
+    }
   }
   gbAimInput(); /* (build 416) the grenade stick aims */
   // UNARMED (build 474, his: "we have those crazy unarmed flip-punch animations (the SMASH melee chain): you could just play those on the TRIGGER when unarmed"):

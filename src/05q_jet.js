@@ -87,7 +87,7 @@ function jvPark(first) { const J = JETV; if (!J.root) return; if (first || !J.ho
   J.pos.copy(J.home); J.pos.y = floorBelow(J.pos.x, J.pos.z, J.pos.y + 2) + JV.rest; J.yaw = J.homeYaw; J.yr = 0; J.pitch = J.bank = 0; J.vel.set(0, 0, 0); J.thr = 0; J.state = 'park'; J.root.visible = true; jvOrient(); }
 /* (for the vehicle cube, boombox) put the craft here, facing yaw: the new home it comes back to */
 function jetSpawn(pos, yaw) { const J = JETV; J.on = true; if (!J.root) jvBuild(); if (J.ride) jvEject(player, false); J.home = pos.clone(); J.homeYaw = yaw || 0; jvPark(false); return J.root; }
-function jvOrient() { const J = JETV, o = J.root; o.position.copy(J.pos); o.position.y += J.bobY || 0; o.rotation.order = 'YXZ'; o.rotation.set(-J.pitch, J.yaw, -J.bank); o.updateMatrixWorld(true);
+function jvOrient() { const J = JETV, o = J.root; o.position.copy(J.pos); o.position.y += J.bobY || 0; o.rotation.order = 'YXZ'; o.rotation.set(-J.pitch, J.yaw, -J.bank - (J.rollT > 0 ? (J.rollDir || 1) * 2 * Math.PI * (1 - J.rollT / JVPAD.rollT) : 0));   /* (2086) + the BARREL ROLL's turn */ o.updateMatrixWorld(true);
   J.fwd.set(0, 0, 1).applyQuaternion(o.quaternion); J.left.set(1, 0, 0).applyQuaternion(o.quaternion); J.up.set(0, 1, 0).applyQuaternion(o.quaternion);
   J.dot = J.up.x * Math.cos(J.yaw) - J.up.z * Math.sin(J.yaw); }   /* up . (the heading's LEFT): > 0 = its left side is down */
 // ---- get on / off (the bike's hold + prompt ring for getting ON; EXIT / G for off)
@@ -337,12 +337,24 @@ function jvInputD(I, dt) { const J = JETV, R = pads.R, t = R.id !== null, now = 
   if (J.dbgCam) { J.cy = J.dbgCam[0]; } if (J.dbgR) Object.assign(I, J.dbgR); if (I.fire) I.lift = false; return I; }
 function jvFlap() { const J = JETV; J.vel.y = Math.max(J.vel.y, 0) + JV.flapV; J.flaps = (J.flaps || 0) + 1; try { sfxSet('whoosh', .3, 1.3, 1.45); } catch (e) {} try { if (typeof jvSnd === 'function') jvSnd('flap'); } catch (e) {} /* (sound, 05v) the thrust puff */
   try { for (const p of [J.jt.podL, J.jt.podR]) { p.updateMatrixWorld(true); p.getWorldPosition(_jvA); for (let i = 0; i < 4; i++) puff(_jvA.clone(), new THREE.Vector3(rand(-1, 1), -6, rand(-1, 1)), .25, .2, .7, 0xffffff, 0x36f4ff, true, 1, 3); } } catch (e) {} }
-function jvInput(dt) { const J = JETV, R = pads.R, I = J.inp, t = R.id !== null; I.release = false; if (JV.ctl3 === 3) { J.held = false; return jvInputD(I, dt); } if (JV.ctl3 === 2) { J.held = false; return jvInputC(I, dt); } if (JV.ctl3 === 1) { if (J.dbgMove) { input.move.x = J.dbgMove[0]; input.move.y = J.dbgMove[1]; } return jvInputB(I); } I.mode = 0; J.held = false; I.mx = input.move.x; I.my = input.move.y;
+/* (2086, Colin: "the JET BIKE on GAMEPAD barely works": strafe / forward-back only -- no up / down, no guns, no barrel roll, RT threw bombs) THE PAD SCHEME (06 hands
+   it over in JETV.pad while she rides; the on-foot buttons are off): LEFT stick = forward / back + strafe; RIGHT stick X = turn (yaw), Y = pitch the aim up / down;
+   RT = the guns; LT = AIM ("tripod shooting": the bike slows to JVPAD.aimK, the camera comes in to JVPAD.camK); A held = rise, B held = descend; LB / RB tap =
+   barrel roll left / right (jvRoll); X = bombs; Y HELD .4 s = get off (06, every ride). */
+const JVPAD = { aimK: .45, camK: .7, pitchRate: 1.6, pMin: -1.05, pMax: .55, rollT: .5, rollV: 11 };
+function jvInputPad(I, dt) { const J = JETV, G = J.pad; I.mode = 3; I.mx = 0; const aim = G.lt > .3, k = aim ? JVPAD.aimK : 1; I.my = input.move.y * k; I.sx = input.move.x * k;
+  const ax = Math.abs(G.rx), turn = ax > CTRL.dead ? Math.sign(G.rx) * Math.pow((ax - CTRL.dead) / (1 - CTRL.dead), CTRL.curve) : 0; J.cy -= turn * CTRL.rate * dt * (CTRL.inv ? -1 : 1) * (J.magSlow || 1) * (aim ? .7 : 1);
+  J.padP = clamp((J.padP || 0) - G.ry * Math.abs(G.ry) * JVPAD.pitchRate * dt, JVPAD.pMin, JVPAD.pMax); J.aimP = J.padP; J.cpch = JV.cPitch + J.padP;   /* stick up = aim up */
+  I.fire = G.rt > .4; I.lift = !!G.a; I.down = !G.a && !!G.b; J.padAim = aim; J.latch = false; return I; }
+function jvRoll(dir) { const J = JETV; if (!J.ride || flipMountActive() || (J.rollT || 0) > 0) return false; J.rollT = JVPAD.rollT; J.rollDir = dir; J.rolls = (J.rolls || 0) + 1;
+  const lx = Math.cos(J.yaw), lz = -Math.sin(J.yaw); J.vel.x += -dir * lx * JVPAD.rollV; J.vel.z += -dir * lz * JVPAD.rollV;   /* (its strafe frame: + = the bike's left, as -sx) */
+  try { sfxSet('whoosh', .32, 1.15, 1.3); } catch (e) {} return true; }
+function jvInput(dt) { const J = JETV, R = pads.R, I = J.inp, t = R.id !== null; I.release = false; if (J.pad && performance.now() - J.pad.t < 250) { J.held = false; return jvInputPad(I, dt); } J.padAim = false; if (JV.ctl3 === 3) { J.held = false; return jvInputD(I, dt); } if (JV.ctl3 === 2) { J.held = false; return jvInputC(I, dt); } if (JV.ctl3 === 1) { if (J.dbgMove) { input.move.x = J.dbgMove[0]; input.move.y = J.dbgMove[1]; } return jvInputB(I); } I.mode = 0; J.held = false; I.mx = input.move.x; I.my = input.move.y;
   I.lift = t || !!keys.Space; I.sx = t && Math.abs(R.x) > .25 ? clamp((R.x - Math.sign(R.x) * .25) / .75, -1, 1) : (keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0);
   I.fire = (t && R.y < -.55) || !!keys.KeyF || !!(mouse.active && mouse.down) || J.dbgFire; I.down = (t && R.y > .55) || !!keys.KeyC; if (I.down) I.lift = false;
   if (J.dbgMove) { I.mx = J.dbgMove[0]; I.my = J.dbgMove[1]; } if (J.dbgR) Object.assign(I, J.dbgR); return I; }
 if (typeof rideExitReg === 'function') rideExitReg('jet', () => JETV.ride, () => { JETV.ejWhy = 'button'; jvEject(player, false); });
-function jetPre(P, dt) { const J = JETV; try { if (typeof rideExitTick === 'function') rideExitTick(dt); } catch (e) {} if (selecting || !J.on) return; J.t = (J.t || 0) + dt; if (!J.root) { jvBuild(); return; }
+function jetPre(P, dt) { const J = JETV; try { if (typeof rideExitTick === 'function') rideExitTick(dt); } catch (e) {} if (selecting || !J.on) return; J.t = (J.t || 0) + dt; if (J.rollT > 0) J.rollT = Math.max(0, J.rollT - dt); J.padAimK = (J.padAimK || 1) + ((J.padAim ? JVPAD.camK : 1) - (J.padAimK || 1)) * Math.min(1, 6 * dt); if (!J.root) { jvBuild(); return; }
   if (J.state === 'dead') { if (performance.now() - (J.deadAt || 0) > JV.respawn * 1000) jvPark(false); jvHold(P, dt); return; }
   if (J.ride && ((P.hp ?? 1) <= 0 || GF.local)) { J.ejWhy = (P.hp ?? 1) <= 0 ? 'hp' : 'gf'; jvEject(P, true); }
   if (J.ride && typeof rideJumpTap === 'function' && rideJumpTap()) { J.ejWhy = 'jump'; jvEject(P, false); input.jump = false; }   /* (1299) DOUBLE-TAP JUMP = she jumps off, mid-air too (05l); the jet then sinks at JV.sink and parks */
@@ -367,7 +379,7 @@ function jetPost(cam, P, dt) { const J = JETV; if (!J.root || selecting || !J.on
   cam.lookAt(J.pos.x + fx * 4, J.pos.y + .9, J.pos.z + fz * 4);
   const f = JV.fov + 8 * Math.min(1, J.speed / JV.vF); if (Math.abs(cam.fov - f) > .1) { cam.fov += (f - cam.fov) * Math.min(1, 4 * dt); cam.updateProjectionMatrix(); } camEaseApply(cam, dt, 'jet'); }
 /* B's camera: orbits on the drag (yaw + pitch); the screen centre ray runs through a point over the craft along the camera's look, so the reticle = the missiles' line */
-function jvCamB(cam, dt) { const J = JETV, d = jvCamDir(_jvD), piv = _jvO.set(J.pos.x, J.pos.y + JV.camH * 1.1, J.pos.z), want = _jvB.copy(piv).addScaledVector(d, -(JV.camD + J.speed * .06));
+function jvCamB(cam, dt) { const J = JETV, d = jvCamDir(_jvD), piv = _jvO.set(J.pos.x, J.pos.y + JV.camH * 1.1, J.pos.z), want = _jvB.copy(piv).addScaledVector(d, -(JV.camD + J.speed * .06) * (J.padAimK || 1));   /* (2086) LT AIM: the camera comes in */
   { const fl = floorBelow(want.x, want.z, want.y + 1); if (want.y < fl + .8) want.y = fl + .8; }
   { const dl = want.distanceTo(piv), st = Math.ceil(dl / .35); let k = 1; for (let i = 1; i <= st; i++) if (solidAt(_jvA.lerpVectors(piv, want, i / st))) { k = Math.max(.15, (i - 1.5) / st); break; } if (k < 1) want.lerpVectors(piv, want, k); }
   if (J.camSnap) { J.cp.copy(want); J.camSnap = false; } else J.cp.lerp(want, 1 - Math.exp(-JV.camK * 2 * dt)); cam.position.copy(J.cp); cam.lookAt(_jvA.copy(piv).addScaledVector(d, 25));
