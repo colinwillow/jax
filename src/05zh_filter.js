@@ -3,7 +3,7 @@
    Saved as jax.flt* ; live. */
 KL.flt = (() => { const g = (k, d) => { try { const v = localStorage.getItem('jax.flt' + k); return v == null ? d : v; } catch (e) { return d; } };
   return { mode: g('', 'OFF'), crtK: +g('k', .5), scan: +g('scan', 3), curve: g('curve', '1') === '1', ghost: g('ghost', '0') === '1',
-    px: +g('px', 3), tBands: +g('tbands', 3), tOut: g('tout', '1') === '1', tW: +g('tw', 1), tRim: g('trim', '1') === '1', blend: +g('blend', 1), ovMenus: g('menus', '1') === '1', ovLoader: g('loader', '1') === '1', ovHud: g('hud', '0') === '1', ovl: false, pal: +g('pal', 0), dith: g('dith', '1') === '1', outl: g('outl', '0') === '1', stable: g('stable', '1') === '1', focus: 8, off: null }; })();
+    px: +g('px', 3), tBands: +g('tbands', 3), tOut: g('tout', '1') === '1', tW: +g('tw', 1), tRim: g('trim', '1') === '1', blend: +g('blend', 1), res: g('res', 'PHONE') === 'NATIVE' ? 'NATIVE' : 'PHONE', ovMenus: g('menus', '1') === '1', ovLoader: g('loader', '1') === '1', ovHud: g('hud', '0') === '1', ovl: false, pal: +g('pal', 0), dith: g('dith', '1') === '1', outl: g('outl', '0') === '1', stable: g('stable', '1') === '1', focus: 8, off: null }; })();
 if (!['OFF', 'CRT', 'PIXEL', 'TOON', 'TOON+CRT'].includes(KL.flt.mode)) KL.flt.mode = 'OFF';
 function vflRow(label, opts, get, set, key, show, hint) { const b = document.createElement('button'), F = KL.flt;
   const l = () => { b.textContent = label + ': ' + opts.find(o => o[0] === get())?.[1] + (hint || ''); if (show) b.style.display = show() ? '' : 'none'; }; l();
@@ -26,6 +26,7 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const F = KL.flt, 
   vflRow('TOON OUTLINE', OO, () => F.tOut, v => F.tOut = v, 'tout', toon);
   vflRow('OUTLINE WIDTH', [[1, '1 px'], [2, '2 px']], () => F.tW, v => F.tW = v, 'tw', () => toon() && F.tOut);
   vflRow('TOON RIM', OO, () => F.tRim, v => F.tRim = v, 'trim', toon);
+  vflRow('FILTER RES', [['PHONE', 'PHONE (desktop renders the look phone-sized: same softness + line size)'], ['NATIVE', 'NATIVE (full window res, crisp)']], () => F.res, v => F.res = v, 'res', () => F.mode !== 'OFF' && F.mode !== 'PIXEL');
   vflRow('FILTER BLEND', [[0, '0 %'], [.25, '25 %'], [.5, '50 %'], [.75, '75 %'], [1, '100 %']], () => F.blend, v => F.blend = v, 'blend', () => F.mode !== 'OFF');
   vflRow('FILTER MENUS (title / select)', OO, () => F.ovMenus, v => F.ovMenus = v, 'menus', crt);
   vflRow('FILTER LOADER', OO, () => F.ovLoader, v => F.ovLoader = v, 'loader', crt);

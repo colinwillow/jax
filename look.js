@@ -310,8 +310,9 @@ function fltPass(R, q, F, prevT, W, H, Wd, Hd, cam) { const PX = F.mode === 'PIX
   if (!q.fl) q.fl = fltMat(); const m = q.fl, U = m.uniforms; if (q.fdef !== def) { q.fdef = def; m.defines = TC ? { TOON: 1, CRT: 1 } : { [def]: 1 }; m.needsUpdate = true; }
   U.tC.value = q.ft[q.fi].texture; U.tP.value = q.ft[q.fi ^ 1].texture; U.uRes.value.set(Wd, Hd); U.uLo.value.set(W, H);
   if (PX) { U.uPx.value = F.px; U.uOff.value.set(F.off ? F.off[0] : 0, F.off ? F.off[1] : 0); }
-  if (def === 'TOON' || TC) { U.tZ.value = q.tzT || null; U.tZw.value = q.tzW || q.tzT || null; U.uInk.value = q.tzT ? (F.tW || 1) * Math.max(1, Math.round(R.getPixelRatio() * .75)) : 0; U.uNF.value.set(cam.near, cam.far); }
-  if (def === 'CRT' || TC) { const pr = R.getPixelRatio(); U.uK.value = F.crtK; U.uScan.value = Math.max(2, Math.round(F.scan * pr)); U.uMask.value = Math.max(1, Math.round(pr)); U.uCurve.value = F.curve ? 1 : 0; U.uGhost.value = F.ghost && q.fgv ? 1 : 0; U.uNoSM.value = F.ovl ? 1 : 0; }
+  const pu = F.res !== 'NATIVE' ? Math.max(1, Hd / 664) : R.getPixelRatio();   /* FILTER RES PHONE: lines / mask / ink sized in PHONE units (664 CSS px tall = his phone, whose buffer ratio is 1.25), not device px */
+  if (def === 'TOON' || TC) { U.tZ.value = q.tzT || null; U.tZw.value = q.tzW || q.tzT || null; U.uInk.value = q.tzT ? (F.tW || 1) * Math.max(1, Math.round(pu * .75)) : 0; U.uNF.value.set(cam.near, cam.far); }
+  if (def === 'CRT' || TC) { const pr = pu; U.uK.value = F.crtK; U.uScan.value = Math.max(2, Math.round(F.scan * pr)); U.uMask.value = Math.max(1, Math.round(pr)); U.uCurve.value = F.curve ? 1 : 0; U.uGhost.value = F.ghost && q.fgv ? 1 : 0; U.uNoSM.value = F.ovl ? 1 : 0; }
   U.uBlend.value = F.blend != null ? Math.min(1, Math.max(0, F.blend)) : 1;
   q.me.material = m; R.setRenderTarget(prevT); R.render(q.s, q.cam); q.fgv = 1; q.fi ^= 1; }
 export function postDraw(R, S, cam) {
@@ -321,7 +322,8 @@ export function postDraw(R, S, cam) {
   if (KL.fltBench && !q.inB) { const B = KL.fltBench, g = R.getContext(), px = new Uint8Array(4), pt = R.getRenderTarget(); KL.fltBench = null; q.inB = 1;
     try { R.setRenderTarget(null); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); const t0 = performance.now(); for (let i = 0; i < (B.n || 10); i++) postDraw(R, S, cam);
       R.setRenderTarget(null); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); B.ms = (performance.now() - t0) / (B.n || 10); } finally { q.inB = 0; R.setRenderTarget(pt); } } R.getDrawingBufferSize(q.sz); const ex = R.extensions, hf = ex.has('EXT_color_buffer_half_float') || ex.has('EXT_color_buffer_float');
-  const F = KL.flt && KL.flt.mode !== 'OFF' ? KL.flt : null, PX = !!F && F.mode === 'PIXEL', Wd = q.sz.x, Hd = q.sz.y, W = PX ? Math.ceil(Wd / F.px) : Wd, H = PX ? Math.ceil(Hd / F.px) : Hd;
+  const F = KL.flt && KL.flt.mode !== 'OFF' ? KL.flt : null, PX = !!F && F.mode === 'PIXEL', Wd = q.sz.x, Hd = q.sz.y, FRk = !!F && !PX && F.res !== 'NATIVE' && Hd > 830 ? 830 / Hd : 1,   /* (Dec 16, his desktop vs phone) FILTER RES PHONE: with a filter on, the look renders at most 830 px tall (his phone's buffer) and the filter pass upscales it smoothly to the window -- desktop softens like the phone */
+    W = PX ? Math.ceil(Wd / F.px) : Math.max(1, Math.round(Wd * FRk)), H = PX ? Math.ceil(Hd / F.px) : Math.max(1, Math.round(Hd * FRk));
   const TN = !!F && (F.mode === 'TOON' || F.mode === 'TOON+CRT'), tz = TN && !!F.tOut && R.capabilities.isWebGL2;   /* (FILTER > TOON) the ink reads the scene's depth: a depth texture, no MSAA (FXAA stands in) */
   const wz = ((PX && !!F.outl) || tz) && R.capabilities.isWebGL2; /* (FILTER) PIXEL renders everything at 1/px; OUTLINES want the scene's depth as a texture */
   /* (optimization pass) MSAA AT LOW RES: below a 1.0 pixel ratio (RES AUTO sinking toward its floor = the GPU can't keep up) the scene target takes 2
