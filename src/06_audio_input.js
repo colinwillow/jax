@@ -1567,7 +1567,7 @@ const gpNadeB = () => GPL.gears ? 4 : 5;
 const GPMAP_OLD = { A: 'jump (held in the air: jetpack)', B: 'melee (air: air attack; stick DOWN + B: slam)', X: 'TAP weapon melee (saber slash) / HOLD pick up + interact (guns, bike, jet)', Y: 'next weapon',
   LB: 'sprint (held)', RB: 'grenade: HOLD = charge the throw (the arc grows), release = throw; tap = quick throw; air: tap = drop, hold = drop aim', LT: 'aim (ADS; air: scope)', RT: 'fire',
   L3: 'dodge roll', R3: 'slide / HOLD rising-rocket charge (air: aim FORWARD / DOWN / UP; scope: zoom 2)', 'D-pad L/R': 'previous / next weapon', 'D-pad DOWN': 'holster', 'D-pad UP': 'goggles (riding: drive-by)', START: 'menu', RIDING: 'Y HOLD .4 s = get off (bike + jet)', 'JET BIKE': 'L stick fly + strafe | R stick X turn, Y aim up / down | RT guns | LT aim (slow, camera in) | A hold rise | B hold descend | LB / RB barrel roll | X bombs | Y hold get off' };
-const GPMAP_GEARS = Object.assign({}, GPMAP_OLD, { RB: 'RELOAD (mid-reload: the active-reload tap)', LB: 'grenade: HOLD = charge the throw, release = throw; tap = quick throw; air: tap = drop, hold = drop aim', L3: 'TAP dodge roll / HOLD sprint' });
+const GPMAP_GEARS = Object.assign({}, GPMAP_OLD, { RB: 'RELOAD (mid-reload: the active-reload tap)', LB: 'grenade: HOLD = charge the throw, release = throw; tap = quick throw; air: tap = drop, hold = drop aim', L3: 'HOLD sprint (on skates: BOOST); tap: nothing' });
 const GPMAP = Object.assign({}, GPL.gears ? GPMAP_GEARS : GPMAP_OLD);
 function gpRB(g) { const now = performance.now();
   const NB = gpNadeB(); if (g.hit(NB)) { GP.rbT = now; QN.held = true; GP.qn = true; return; }
@@ -1583,7 +1583,7 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const d = document
   { const b = document.createElement('button'), l = () => b.textContent = 'PAD LAYOUT: ' + (GPL.gears ? 'GEARS (RB reload, LB grenade, L3 tap dodge / hold sprint)' : 'OLD (RB grenade, LB sprint, L3 dodge)'); l();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); GPL.gears = !GPL.gears; try { localStorage.setItem('jax.padlayout', GPL.gears ? 'GEARS' : 'OLD'); } catch (er) {} l(); dl(); }); perfRow('GAMEPAD', b); }
   perfRow('GAMEPAD', d); if (window.JAX) window.JAX.gp = { GP, GPRB, GPMAP, GPL, gb: () => gb }; }, 0);
-function gpReset(why) { if (typeof gb !== 'undefined' && gb && gb.pad) { gb = null; QN.held = false; } GP.rbT = 0; GP.rbSling = false; GP.xT = 0; GP.prev = []; GP.yT = 0; GP.ryUp = false; padA.held = false; LOAD.padHold = false; input.sprintPad = false;
+function gpReset(why) { if (typeof gb !== 'undefined' && gb && gb.pad) { gb = null; QN.held = false; } GP.rbT = 0; GP.rbSling = false; GP.xT = 0; GP.prev = []; GP.yT = 0; GP.ryUp = false; padA.held = false; LOAD.padHold = false; input.sprintPad = false; GP.r3T = 0; GP.r3Hold = false; GP.l3T = 0; GP.l3Boost = false; GP.yRideT = 0; if (typeof JETV !== 'undefined') JETV.pad = null;   /* (2096) EVERY held pad state: an R3 held while the pad block stopped (a menu, a pause, a lost pad) stayed GP.r3Hold = true -- on skates the BOOST forever, on foot the rocket charge (standing still) */
   if (GP.qn && QN.held && !QN.key) QN.held = false; GP.qn = false; /* a wind-up the pad began: dropped, not thrown */ if (AIRNADE.btn === 'pad') { try { airNadeUp(); } catch (e) { AIRNADE.btn = null; } }
   if (why) GP.why = why; }
 function gpModes() { const P = player, m = []; if (LOAD.padHold) m.push('equipHold'); if (input.sprintPad) m.push('sprint'); if (QN.held) m.push('nadeWind'); if (AIRNADE.on || AIRNADE.btn) m.push('airBomb');
@@ -1592,6 +1592,9 @@ function gpModes() { const P = player, m = []; if (LOAD.padHold) m.push('equipHo
 function gpToast(t) { try { lootToast(t, 0x9fe8ff); } catch (e) {} }
 addEventListener('gamepaddisconnected', e => { if (GP.id && e.gamepad && e.gamepad.id === GP.id) { GP.lost = true; } });
 addEventListener('gamepadconnected', () => { GP.lost = false; });
+/* (2096) the window losing focus (alt-tab, a notification, the app switcher) never sends the key-ups / the pad's releases: drop every held key + pad state */
+function inputDrop(why) { try { for (const k in keys) keys[k] = false; } catch (e) {} try { gpReset(why); } catch (e) {} if (typeof BOOST2 !== 'undefined') BOOST2.held = false; }
+addEventListener('blur', () => inputDrop('blur')); document.addEventListener('visibilitychange', () => { if (document.hidden) inputDrop('hidden'); });
 function readPad() {
   const pads0 = navigator.getGamepads ? navigator.getGamepads() : []; let g = null, first = null;
   for (const p of pads0) if (p && p.connected) { if (!first) first = p; if (GP.id && p.id === GP.id) { g = p; break; } } if (!g) g = first;
@@ -1651,7 +1654,7 @@ function readInput() {
     /* (Colin, after 1629: "while you're wearing skates the charge launch just becomes the jet boost") ON SKATES the right stick held DOWN = the JET BOOST (as long as it is
        held + the meter lasts), NO charge launch on skates; R3 held / keyboard B / V the same. On foot the charge launch is untouched */
     /* (1635) ON SKATES: the right stick held DOWN = the CHARGE LAUNCH (as on foot), only the stick; R3 / B / V = the BOOST (with the jet-feet hold in the air, 10) */
-    { const sk = typeof bladesOn === 'function' && bladesOn(); if (typeof BOOST2 !== 'undefined') BOOST2.held = !!(sk && (keys.KeyB || keys.KeyV || GP.r3Hold || BOOST2.dbg || (BLADES.rightBoost && BLADES.rhHold)));   /* (Colin: "boost happens on the ground too by holding the jump side") the right pad held still = BOOST */ if (sk) input.rkHold = (typeof RKT !== 'undefined' && RKT.on) && dn && now - pads.R.rkT > RKT.wait * 1000; }   /* (1629) the JET BOOST: no touch / pad input yet (Colin: only an obviously free one) -- keyboard B held (free on blades: B is only the bike / jet rides') + JAX.blades.boost(on) */
+    { const sk = typeof bladesOn === 'function' && bladesOn(); if (typeof BOOST2 !== 'undefined') BOOST2.held = !!(sk && (keys.KeyB || keys.KeyV || GP.r3Hold || GP.l3Boost || BOOST2.dbg || (BLADES.rightBoost && BLADES.rhHold)));   /* (Colin: "boost happens on the ground too by holding the jump side") the right pad held still = BOOST */ if (sk) input.rkHold = (typeof RKT !== 'undefined' && RKT.on) && dn && now - pads.R.rkT > RKT.wait * 1000; }   /* (1629) the JET BOOST: no touch / pad input yet (Colin: only an obviously free one) -- keyboard B held (free on blades: B is only the bike / jet rides') + JAX.blades.boost(on) */
     if (typeof bladesOn === 'function' && bladesOn()) { const R = pads.R, still = R.id !== null && (R.max || 0) < .3 && Math.hypot(R.x, R.y) < .2; R.stillT = still ? (R.stillT || now) : 0; const hold = (still && now - R.stillT > BLADES.sprintAt * 1000) || (R.id !== null && !!R.rhLatch); R.rhLatch = R.id !== null && hold; BLADES.rhHold = hold;
       /* (1685, Colin: "while BOOSTING in the air, the RIGHT stick up / down tilts her ... to aim the jets like Rocket League") the boost hold LATCHES until the thumb lifts; in the air its
          up / down (past a .2 dead zone) = BLADES.tilt (up = nose down), and that pad's aim / fire / down-shot / charge are off while it boosts */
@@ -1671,7 +1674,7 @@ function readInput() {
   faRead(now); /* (FREE 3D AIM) touch TPS: the drag turns the camera, the FIRE button fires */
   liRead(now, player.dtLast || .016); puTick(player.dtLast || .016); /* (LOCK-IN AIM) fire, back to the centre = the locked 3-D aim */
   const g = readPad();
-  if (!(g && TPS.pad && !menuOpen()) && (LOAD.padHold || input.sprintPad || padA.held || GP.yT || AIRNADE.btn === 'pad' || GP.qn)) gpReset('pad off'); /* (build 864) the pad block not running = nothing it latched stays held */
+  if (!(g && TPS.pad && !menuOpen()) && (LOAD.padHold || input.sprintPad || padA.held || GP.yT || AIRNADE.btn === 'pad' || GP.qn || GP.r3T || GP.r3Hold || GP.l3T || GP.l3Boost || GP.yRideT)) gpReset('pad off'); /* (build 864) the pad block not running = nothing it latched stays held */
   if (g && TPS.pad && !menuOpen()) { // (build 208) the menu card owns the pad while it is open (src/08_select.js)
     const dt = player.dtLast || .016;
     if (Math.hypot(g.lx, g.ly) > .05) input.move.set(g.lx, -g.ly); if (input.move.length() > 1) input.move.normalize();
@@ -1709,7 +1712,7 @@ function readInput() {
     // weapon. X melee, B dodge / roll, the d-pad LEFT / RIGHT swap, DOWN unarmed. (SUPERSEDED by build 902: X pickup, B melee, Y next, L3 dodge.)
     if (rideW ? yTap : g.hit(3)) { HOL.on = false; swapTo(wpn + 1); } /* (build 902) Y = the next weapon, always (the pickup is X's now); (2086) riding: on a short tap's release (held = get off) */
     if (g.hit(15)) { HOL.on = false; swapTo(wpn + 1); } if (g.hit(14)) { HOL.on = false; swapTo(wpn - 1); } if (g.hit(13)) { HOL.on = !HOL.on; sfxClink(); }
-    if (GPL.gears) { if (g.hit(10)) GP.l3T = clock + 1e-6; const l3h = g.held(10) && GP.l3T && clock - GP.l3T > GPL.l3Tap; input.sprintPad = l3h; if (GP.l3T && !g.held(10)) { if (clock - GP.l3T <= GPL.l3Tap) { input.roll = true; input.rollDir.set(input.move.x, input.move.y); input.rollQ = .15; } GP.l3T = 0; } }   /* (GEARS) L3: a TAP = the dodge (on release), HELD = the sprint */
+    if (GPL.gears) { if (g.hit(10)) GP.l3T = clock + 1e-6; const l3h = g.held(10) && GP.l3T && clock - GP.l3T > GPL.l3Tap; input.sprintPad = l3h; GP.l3Boost = l3h; if (GP.l3T && !g.held(10)) GP.l3T = 0; }   /* (2096, Colin: 'never use it') the L3 TAP dodge is gone; HELD = the sprint on foot, the BOOST on skates (05z BOOST2.held reads GP.l3Boost) */   /* (GEARS) L3: a TAP = the dodge (on release), HELD = the sprint */
     else input.sprintPad = g.held(4); /* (build 565) LB held while moving = the SPRINT (07b); (build 864) LB is ONLY the sprint now */
     if (GPL.gears && g.hit(5) && typeof arStart === 'function') { if (typeof AR !== 'undefined' && AR.st) arTap('pad'); else arStart(weapon(), true); }   /* (GEARS) RB = RELOAD (mid-reload: the active-reload tap) */
     gpXMelee(g);   /* (Colin, Dec 11) X TAP = the WEAPON melee (the saber slash, as the touch swipe); X HELD stays the pickup */
