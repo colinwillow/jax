@@ -497,16 +497,35 @@ const HITU = { uHitK: { value: 0 }, uHitP: { value: new THREE.Vector3(0, -999, 0
 const HLUM = { lift: .06, lum: .4, rim: .5, ground: .7, def: '#ff5ac8', acc: { cyber: '#ff3ab0', cyber2: '#36f4ff', cyber3: '#36f4ff', cyber4: '#c070ff', peaches: '#ff9a6a', robot: '#36f4ff', roach: '#7dff3a', jax: '#36f4ff', gillie: '#7dff3a', moussa: '#ffc23a', pink2: '#ff3aa8', relic: '#3affc8', r0h4: '#ff7a2a', stretch: '#ff5a4a', rodeo: '#ff4a9a', havoc: '#ff3a6a', mammoth: '#ffc83a', kilo: '#ff8a2a', bug: '#ffd23a' } };
 try { const o = JSON.parse(localStorage.getItem('jax.hlum') || 'null'); if (o) for (const k of ['lum', 'rim', 'ground']) if (o[k] != null) HLUM[k] = +o[k]; } catch (e) {}
 const HLU = { uHLum: { get value() { return HLUM.lum * .45 * (.6 + .7 * (TIME.f || 0)); } }, uHLRimK: { get value() { return HLUM.rim * (.35 + .65 * (TIME.f || 0)); } }, uHLRim: { value: new THREE.Color(HLUM.def) } };
-function hitPatch(m) { if (!m || m.userData.hitP) return; m.userData.hitP = 1; const prev = m.onBeforeCompile, pk = m.customProgramCacheKey;
-  m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); Object.assign(sh.uniforms, HITU, HLU);
+function hitPatch(m, LU) { if (!m || m.userData.hitP) return; m.userData.hitP = 1; const prev = m.onBeforeCompile, pk = m.customProgramCacheKey;
+  m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); Object.assign(sh.uniforms, HITU, LU || HLU);
     sh.vertexShader = 'varying vec3 vHW;\n' + sh.vertexShader.replace('#include <project_vertex>', 'vHW = (modelMatrix * vec4(transformed, 1.)).xyz;\n#include <project_vertex>');
     sh.fragmentShader = 'uniform float uHitK; uniform vec3 uHitP; uniform float uHitR; uniform float uHLum; uniform float uHLRimK; uniform vec3 uHLRim; varying vec3 vHW;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `
-      { float rim = pow(max(0., 1. - abs(dot(normalize(vNormal), normalize(vViewPosition)))), 2.);
+      {
+        #ifdef FLAT_SHADED
+          vec3 hlN = normal;   /* (GEAR LIT) a flat-shaded gear piece has no vNormal: the face normal */
+        #else
+          vec3 hlN = normalize(vNormal);
+        #endif
+        float rim = pow(max(0., 1. - abs(dot(hlN, normalize(vViewPosition)))), 2.);
         outgoingLight += diffuseColor.rgb * uHLum + uHLRim * rim * rim * uHLRimK * .5; /* HERO LUMINOSITY: self-illumination + an accent rim */
         float d = distance(vHW, uHitP), spot = exp(-d * d / max(uHitR * uHitR, .001)) ;
         outgoingLight += (vec3(1.8, 2.4, 2.6) * spot * 1.5 + vec3(1.6, .5, 1.5) * rim * .8 * exp(-d * d / 2.6)) * uHitK; } /* (bots / puppets share her materials: the rim stays round the hit, on HER) */
       #include <opaque_fragment>`); };
   m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|hit2'; }; m.needsUpdate = true; }
+/* (2057, Colin: "Cyan's JETPACK and her GUN are much darker than her body" in the dark hub) GEAR LIT: every lit material hung on the hero's rig -- held guns,
+   melee weapons, the jetpack + its disc, jet feet, skates, anything a later part attaches to her bones -- gets the SAME hero luminosity as her body (the
+   hitPatch term above: albedo self-light x HLUM.lum, brighter at night, + her accent rim + the hit flash). A sweep over her model (gearLitSweep, every
+   GEARLIT.every frames, from 04 enemiesTick): new gear is caught the moment it is attached, every hero, no per-builder hook (NEW-HERO RULE). Unlit
+   (basic / shader) glow parts are left as they are. Perf LOOK: GEAR LIT: ON (default) / OFF (jax.gearlit) -- OFF zeroes the gear's own uniforms (the
+   hero body keeps HLU). A material the gear shares with a world copy (a dropped gun, the jet pickup) self-lights there too: it is the same object. */
+const GEARLIT = { on: (() => { try { return localStorage.getItem('jax.gearlit') !== 'OFF'; } catch (e) { return true; } })(), every: 20, n: 0, f: 0, at: null };
+const GHLU = { uHLum: { get value() { return GEARLIT.on ? HLU.uHLum.value : 0; } }, uHLRimK: { get value() { return GEARLIT.on ? HLU.uHLRimK.value : 0; } }, uHLRim: HLU.uHLRim };
+function gearLitMat(m) { return !!m && !m.userData.hitP && !m.userData.noGearLit && (m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshToonMaterial); }
+function gearLitSweep(force) { if (!model || (!force && (GEARLIT.f++ % GEARLIT.every))) return; GEARLIT.at = model;
+  model.traverse(o => { if (!o.isMesh || o.userData.xray) return; for (const m of [].concat(o.material)) if (gearLitMat(m)) { hitPatch(m, GHLU); GEARLIT.n++; } }); }
+setTimeout(() => { if (window.JAX) window.JAX.gearlit = { GEARLIT, sweep: () => gearLitSweep(true) }; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'GEAR LIT: ' + (GEARLIT.on ? 'ON (guns, melee, jetpack, jet feet, skates: lit like her body)' : 'OFF (old: the gear darker than her)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); GEARLIT.on = !GEARLIT.on; try { localStorage.setItem('jax.gearlit', GEARLIT.on ? 'ON' : 'OFF'); } catch (er) {} l(); }); perfRow('LOOK', b); }, 0);
 const SHIELD = (() => { const U = { uT: { value: 9 }, uDir: { value: new THREE.Vector3(0, 0, 1) }, uK: { value: 0 }, uG: { value: 0 } };
   const m = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
     vertexShader: 'varying vec3 vN; varying vec3 vV; varying vec3 vL; void main() { vL = normalize(position); vec4 w = modelMatrix * vec4(position, 1.); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }',
@@ -543,6 +562,7 @@ function hpTick(dt) { const P = player; try { if (typeof shTick === 'function') 
   if (P.down) { P.down -= dt; if (P.down <= 0) { P.down = 0; P.kd = null; try { setTimeout(() => voicePlay('spawn', .75), 500); } catch (e) {} /* (VO) a spawn line */ P.pos.copy((typeof TER !== 'undefined' && TER.on && terRespawn()) || (typeof CP !== 'undefined' && CP.on && cpRespawn()) || netRespawnAt() || (!NET.vs && typeof spnHerSpot === 'function' && spnHerSpot()) || P.safe); P.cd = 0; /* (12) SPAWN POINTS in a bot match: not beside the bot that got her */ /* (CO-OP step 7) bled out: back at the team's nearest armed beacon / a teammate (11_net) */ GF.tpTag = 'knock-out respawn'; P.vel.set(0, 0, 0); P.hp = HP.max; P.grace = HP.respawnGrace; try { sppRespawn(); } catch (e) {} /* (H) facing the action, protected after GO (12) */ hpVeil.style.opacity = 0; hpDraw();
       for (let q = 0; q < 20; q++) spark(P.pos.clone().setY(P.pos.y + 1), new THREE.Vector3(rand(-3, 3), rand(0, 4), rand(-3, 3)), rand(.4, .7), rand(.3, .5), 8 + Math.floor(rand(0, 4)), facE([.6, 1.7, .9]), { drag: 2 }); sfxPickup(); } }
   // the grace blink
+  try { gearLitSweep(); } catch (e) {} /* (2057 GEAR LIT) */
   shieldTick(dt); // (build 172) no more blinking: the SHIELD shows the hit
 }
 // POWER (build 147, his: "the loop should be about POWER -- you're a robot, when you kill the robots you suck up their power"): every kill
