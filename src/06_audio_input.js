@@ -1562,8 +1562,8 @@ for (const el of [cv, ...['pads', 'bombbtn', 'wswap', 'cam'].map(i => document.g
 const GPRB = { full: 1.0, tap: .18, xTap: .22 };
 /* (Colin, Dec 16: no 'growing' arc) PAD GRENADE RANGE: CAMERA (default; the throw's distance comes from where the camera looks, down = short, up = far, the hold only cooks it) / HOLD (the old: the distance grows with the hold) */
 const GPNADE = { pitch: (() => { try { return localStorage.getItem('jax.padNadeRange') !== 'HOLD'; } catch (e) { return true; } })(), lo: -.45, hi: .3 };
-const _gpD = new THREE.Vector3();
-function gpNadeL() { camera.getWorldDirection(_gpD); const f = clamp((_gpD.y - GPNADE.lo) / (GPNADE.hi - GPNADE.lo), 0, 1); return Math.max(16, f * ssRange()); }
+const _gpND = new THREE.Vector3();
+function gpNadeL() { camera.getWorldDirection(_gpND); const f = clamp((_gpND.y - GPNADE.lo) / (GPNADE.hi - GPNADE.lo), 0, 1); return Math.max(16, f * ssRange()); }
 const GPRIDE = { yHold: .4 };   /* (2086) Y held = get off any ride */
 /* (Colin, Dec 16: the Gears of War muscle memory) PAD LAYOUT: GEARS (default) / OLD. GEARS: RB = RELOAD (a press mid-reload = the active-reload tap), LB = the GRENADE
    (RB's old verb, the same: hold = charge the throw, release = throw, tap = quick throw; in the air tap = drop, hold = drop aim), L3: TAP = the dodge (on release),
