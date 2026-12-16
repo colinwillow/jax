@@ -1083,8 +1083,9 @@ const LOAD = { runOn: (() => { try { return localStorage.getItem('jax.runpick') 
 try { if (localStorage.getItem('jax.loadout') === 'all') LOAD.mode = 'all'; } catch (e) {}
 const loadHas = w => LOAD.mode === 'all' || w === 'grenade' || w === 'none' || LOAD.slots.includes(w);
 function loadoutPick(i) { /* (06 swapTo) a step onto a gun she does not carry walks on to the next one she does */
-  const L = WEAPONS.length, n = x => ((x % L) + L) % L; let j = n(i); if (loadHas(WEAPONS[j])) return j;
-  const dir = i - wpn === -1 || i - wpn === L - 1 ? -1 : 1; for (let k = 0; k < L; k++) { j = n(j + dir); if (loadHas(WEAPONS[j])) return j; } return n(wpn); }
+  const L = WEAPONS.length, n = x => ((x % L) + L) % L; const ok = w => loadHas(w) && !(w === 'grenade' && typeof GP !== 'undefined' && GP.conn);   /* (Colin, Dec 16) on a gamepad the swap never lands on grenades (LB throws them) */
+  let j = n(i); if (ok(WEAPONS[j])) return j;
+  const dir = i - wpn === -1 || i - wpn === L - 1 ? -1 : 1; for (let k = 0; k < L; k++) { j = n(j + dir); if (ok(WEAPONS[j])) return j; } return n(wpn); }
 let loadShown = '';
 function rackSync() { const k = LOAD.mode + LOAD.slots.join(); if (k === loadShown) return; loadShown = k;
   for (const el of document.querySelectorAll('#wswap [data-w]')) el.style.display = loadHas(el.dataset.w) ? '' : 'none'; }

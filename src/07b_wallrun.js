@@ -724,7 +724,7 @@ function sprintK(P, wish, dt) { const held = sprintHeld(P, wish);
 /* (build 630, his: "tap = jump; tap again = double jump; press and HOLD -- after the single jump OR after the double -- = the JET FEET, end of story"): the
    hold no longer spends the double jump first (583's hold-double is HOLD AFTER 1ST JUMP: DOUBLE JUMP on the panel, off). A press in the air held past
    tapMax with the thumb still = the boots; shorter = a tap (the double jump on release). The double jump hands the boots a fresh puff (10_update) */
-const DJ = { k: 1 }, HCATCH = { delay: 0, finRate: 14, hold: 'LEVEL', lift: 1.2, liftT: .4, liftN: 2, djHold: .08, holdDJ: false, jetIn: true, tapMax: .15, either: true, otherWait: .1, again: true };
+const DJ = { k: 1.15 }, HCATCH = { delay: 0, finRate: 14, hold: 'LEVEL', lift: 1.2, liftT: .4, liftN: 2, djHold: .08, holdDJ: false, jetIn: true, tapMax: .15, either: true, otherWait: .1, again: true };
 /* (build 626) HCATCH.either: a hold on EITHER stick lights the boots (the other thumb waits otherWait s longer, still); HCATCH.again: a NEW press after the
    boots died out (SUBTLE spent) gives the slow fall again (no lift: the lift count still holds) -- never "nothing happens". Both perf switches (PLAYER & MOVES) */
 try { HCATCH.dbg = localStorage.getItem('jax.hdbg3') === '1'; /* (build 640) off again: the jet feet work (638) */ if (localStorage.getItem('jax.heither') === '0') HCATCH.either = false; if (localStorage.getItem('jax.hagain') === '0') HCATCH.again = false; } catch (e) {}
@@ -745,13 +745,13 @@ const BOOTJ = { mode: 'JET', JET: { time: 1.1, up: 1.2, rate: 7, fall: 2.5, sink
 try { { const m = localStorage.getItem('jax.bootj2'); if (m === 'STRONG' || m === 'SUBTLE') BOOTJ.mode = m; } const s = parseFloat(localStorage.getItem('jax.hliftS')); if (s >= 0 && s <= 2.5) BOOTJ.SUBTLE.lift = s; } catch (e) {}
 const bj = () => BOOTJ[BOOTJ.mode === 'JET' ? 'SUBTLE' : BOOTJ.mode]; /* (JET has no lift: HOVER LIFT edits SUBTLE's) */
 try { if (localStorage.getItem('jax.hoverhold') === 'SINK') HCATCH.hold = 'SINK'; if (localStorage.getItem('jax.holddj') === '1') HCATCH.holdDJ = true; if (localStorage.getItem('jax.jetin') === '0') HCATCH.jetIn = false; } catch (e) {}
-try { const a = parseFloat(localStorage.getItem('jax.djk2')), b = parseFloat(localStorage.getItem('jax.hcatch0')), c = parseFloat(localStorage.getItem('jax.hlift')); if (a >= 1 && a <= 1.8) DJ.k = a; if (b >= 0 && b <= .2) HCATCH.delay = b; if (c >= 0 && c <= 2.5) BOOTJ.STRONG.lift = c; } catch (e) {}
+try { const a = parseFloat(localStorage.getItem('jax.djk3')), b = parseFloat(localStorage.getItem('jax.hcatch0')), c = parseFloat(localStorage.getItem('jax.hlift')); if (a >= 1 && a <= 1.8) DJ.k = a; if (b >= 0 && b <= .2) HCATCH.delay = b; if (c >= 0 && c <= 2.5) BOOTJ.STRONG.lift = c; } catch (e) {}
 function perfStep(label, get, set, step, lo, hi, fmt, sec) { /* (789) sec: the perf section, default PLAYER & MOVES */ const row = document.createElement('div'); row.style.cssText = 'display:flex;align-items:center;gap:5px';
   row.innerHTML = '<span style="flex:1;font-size:10px">' + label + '</span><button data-d="-1" style="padding:3px 9px">&minus;</button><b style="min-width:52px;text-align:center;font-size:11px;color:#2ff"></b><button data-d="1" style="padding:3px 9px">+</button>';
   const v = row.querySelector('b'), show = () => v.textContent = fmt(get()); show();
   for (const b of row.querySelectorAll('button')) b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); set(clamp(+(get() + step * +b.dataset.d).toFixed(3), lo, hi)); show(); });
   perfRow(sec || 'PLAYER & MOVES', row); return show; }
-setTimeout(() => { perfStep('DOUBLE JUMP POWER', () => DJ.k, x => { DJ.k = x; try { localStorage.setItem('jax.djk2', x); } catch (e) {} }, .05, 1, 1.8, x => 'x' + x.toFixed(2));
+setTimeout(() => { perfStep('DOUBLE JUMP POWER', () => DJ.k, x => { DJ.k = x; try { localStorage.setItem('jax.djk3', x); } catch (e) {} }, .05, 1, 1.8, x => 'x' + x.toFixed(2));
   { const b = document.createElement('button'), l = () => b.textContent = 'HOVER HOLD ' + HCATCH.hold; l();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HCATCH.hold = HCATCH.hold === 'LEVEL' ? 'SINK' : 'LEVEL'; try { localStorage.setItem('jax.hoverhold', HCATCH.hold); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }
   { const b = document.createElement('button'), l = () => b.textContent = 'BOOT JETS ' + BOOTJ.mode + (BOOTJ.mode === 'JET' ? ' (like a small jetpack while held)' : BOOTJ.mode === 'SUBTLE' ? ' (a small puff that dies out)' : ' (601: lift x2, long hover)'); l();
