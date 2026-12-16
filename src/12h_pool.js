@@ -52,6 +52,11 @@ async function wuPlay2(ax, az, frame, wait) { if (!WU2.on) return; const t0 = pe
     /* (Dec 16) + the WARM STUBS parked below the world (the drone model at y -60, 12c DMOD.warm: 'warmAll compiles it' -- but phones skip warmAll, so its
        program + 20 textures came with the first drone) */
     const parked = scene.children.filter(o => !o.isLight && o.position.y < -40 && o.visible !== false);
+    /* (Dec 16, phone leftovers: the city's pipes, the goggles' x-ray set, a street piece -- in the scene at load but off screen / hidden, so a phone (no
+       warmAll) compiled each the first time it came into view) every top-level set with a material that has NO program yet joins this warm (shown +
+       un-culled for it). Only on the phone path, once (WU2.unc), and never her own root (her gear is warmed by the loader). */
+    if (!WU2.unc) { WU2.unc = 1; const P = renderer.properties; for (const o of scene.children) { if (o.isLight || o.isCamera || (typeof GFROOT !== 'undefined' && o === GFROOT) || parked.includes(o)) continue; let need = false;
+        o.traverse(c => { if (need || !c.material) return; for (const m of [].concat(c.material)) { const pr = m && P.get(m); if (m && (!pr || !pr.currentProgram)) { need = true; break; } } }); if (need) { parked.push(o); WU2.uncN = (WU2.uncN || 0) + 1; } } }
     const sh = [], cu = []; for (const o of [...own(), ...extra, ...parked]) { o.traverse(c => { if (!c.visible && !c.isLight) { c.visible = true; sh.push(c); } if (c.frustumCulled) { c.frustumCulled = false; cu.push(c); } }); try { wuPathCompile(o, scene); } catch (e) {} }
     /* (Dec 16, the hitch log: shadow-DEPTH programs -- the barrel pieces' batch, death pieces -- were compiled on their first real draw: compile() makes none)
        one real render, into a 4 x 4 target, shadows on: every un-culled new thing is drawn into the shadow map + the target (hidden under the loader) */
