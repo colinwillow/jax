@@ -113,7 +113,15 @@ GFROOT.add(launcher); // (build 235) beside her body, under the gravity field's 
 // run, the bob of an idle, the dip of a roll / get-up). A clip that only DRIFTS (loops, idles, small hits) loses just its straight-line drift
 // and keeps its sway; one that really travels (slide 6.9 m, fall roll 3.1 m, hit-back 1.7 m) is pinned to its first frame. allAxes pins Y too.
 const ROOTM = { sway: .25 };
-function stripRootXZ(clip, allAxes = false) {
+/* (2091, Colin: the melee weapon swings' "feet and legs go really weird" -- the same KORAJIN katana clips look right there) MELEE HIPS: AUTHORED (default) -- a melee
+   clip (MELCLIPS) keeps its hips' authored X / Z SWAY and loses only its net drift (start -> end, these clips end where they began). The old rule flattened any axis
+   whose sway passed ROOTM.sway (.25 m): katana_slash_1 (.28 m side / .56 m fore-aft of sway) lost both, so her pelvis was pinned while the clip turned her body round
+   it -- measured standing, each 'planted' foot skated ~1 m across the floor in one slash. With the sway kept the hips carry the turn and the feet stay where the clip
+   plants them. (KORAJIN plays these clips full body at weight 1 with no foot IK, as we do.) FLAT = the old rule. Perf PLAYER & MOVES: MELEE HIPS (jax.melhips, reload). */
+const MELHIPS = { mode: (() => { try { return localStorage.getItem('jax.melhips') === 'FLAT' ? 'FLAT' : 'AUTHORED'; } catch (e) { return 'AUTHORED'; } })() };
+setTimeout(() => { if (window.JAX) window.JAX.melhips = MELHIPS; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'MELEE HIPS: ' + (MELHIPS.mode === 'AUTHORED' ? 'AUTHORED (the swing clips keep their hip sway: feet stay planted)' : 'FLAT (old: hips pinned, feet skate)') + ' -- reload'; l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); MELHIPS.mode = MELHIPS.mode === 'AUTHORED' ? 'FLAT' : 'AUTHORED'; try { localStorage.setItem('jax.melhips', MELHIPS.mode); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
+function stripRootXZ(clip, allAxes = false) { const melKeep = !allAxes && MELHIPS.mode === 'AUTHORED' && MELCLIPS.includes(clip.name);
   for (const t of clip.tracks) {
     if (!/Hips\.position$/.test(t.name)) continue;
     const v = t.values, n = v.length / 3;
@@ -121,7 +129,7 @@ function stripRootXZ(clip, allAxes = false) {
       const a = v[ax], b = v[(n - 1) * 3 + ax];
       let lo = Infinity, hi = -Infinity;
       for (let i = 0; i < n; i++) { const r = v[i * 3 + ax] - (a + (b - a) * i / Math.max(1, n - 1)); lo = Math.min(lo, r); hi = Math.max(hi, r); }
-      const keep = !allAxes && hi - lo < ROOTM.sway;
+      const keep = !allAxes && (melKeep || hi - lo < ROOTM.sway);
       for (let i = 0; i < n; i++) v[i * 3 + ax] = keep ? v[i * 3 + ax] - (b - a) * i / Math.max(1, n - 1) : a;
     }
   }
