@@ -166,7 +166,7 @@ function bladeStep(P, dt, wish0) { if (!bladesOn() || P !== player) { if (P.sk) 
   const boosting = hold && BOOST2.mode !== 'UP', jetUp = hold && BOOST2.mode === 'UP';
   BOOST2.on = boosting; BOOST2.up = jetUp; BOOST2.fx = boosting || jetUp ? 1 : Math.max(0, BOOST2.fx - dt);
   if (jetUp) { BOOST2.fuel = Math.max(0, BOOST2.fuel - BOOST2.use * dt); if (v.y < SKJ.upCap) v.y = Math.min(SKJ.upCap, v.y + (BLADES.g + SKJ.upAcc) * dt); }
-  if (S.gnd) S.hovB = HOVER.budget; else if (SKJ.mode === 'UP' && !hold && (input.firing || P.fireCd > -.3 || input.aiming) && (S.hovB ?? HOVER.budget) > 0) { S.hovB = (S.hovB ?? HOVER.budget) - dt; v.y += BLADES.g * dt; v.y += (Math.max(-HOVER.fall, Math.min(0, v.y)) - v.y) * Math.min(1, SKJ.hovGrip * dt); S.hov = true; } else S.hov = false;
+  if (S.gnd) S.hovB = HOVER.budget; else if (SKJ.mode === 'UP' && !hold && (input.firing || P.fireCd > -.3 || input.aiming || (ADS.on && GP.conn && isGun())) && (S.hovB ?? HOVER.budget) > 0) { S.hovB = (S.hovB ?? HOVER.budget) - dt; v.y += BLADES.g * dt; v.y += (Math.max(-HOVER.fall, Math.min(0, v.y)) - v.y) * Math.min(1, SKJ.hovGrip * dt); S.hov = true; } else S.hov = false;
   /* ROCKET LEAGUE BOOST (Colin: "they just boost you forward, and same thing in the air ... angle your character and then boost"): the thrust is along her NOSE --
      on a surface her heading on it (the brace pose, 05z skBrain), in the air her body's forward (the AIR ROTATE frame: pitch up + boost = an aerial); capped
      along that axis (BOOST2.cap), the meter burns; no hover lift on skates */
