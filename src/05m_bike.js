@@ -901,7 +901,8 @@ function slideRamp(P, dt) { if (!SLRAMP.on || P.sk || P.grind || P.kd) { P.slR =
       P.slR = { vy: P.vel.y, vu, dx: R.dx, dz: R.dz }; P.slideT = Math.min(SLIDE.dur, P.slideT + dt); return; } }   /* on the face, going up it: ride it, the clock held */
   const L = P.slR; P.slR = null;
   if (L && !A && L.vy > 1) { P.vel.y = L.vy; P.grounded = false; P.air = Math.max(P.air || 0, .1); P.lastVy = 0; P.dropPeak = 0; P.slFly = { t: 0 }; SLRAMP.n++; SLRAMP.vy = L.vy; SLRAMP.air = 0; } }   /* off the lip: LAUNCH */
-function jkMats() { if (JK.mat) return; JK.mat = new THREE.MeshStandardMaterial({ color: 0x35304c, roughness: .5, metalness: .35 }); JK.mat.name = 'jump kit';
+try { if (localStorage.getItem('jax.rampTex') === 'OFF') JK.tex = false; } catch (e) {}
+function jkMats() { if (JK.mat) return; JK.mat = JK.tex === false ? new THREE.MeshStandardMaterial({ color: 0x35304c, roughness: .5, metalness: .35 }) : new THREE.MeshStandardMaterial({ color: 0x9a92ae, roughness: .88, metalness: .08, map: typeof STREETTEX !== 'undefined' ? STREETTEX.walk : null });   /* (Colin, Dec 16: 'they just look like shiny blackness') the ramps take the painted sidewalk concrete, matte; RAMP TEXTURE OFF = the old */ JK.mat.name = 'jump kit';
   JK.glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(.35, 2.6, 3.0), toneMapped: false }); JK.glow.name = 'jump kit lip'; JK.haz = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.5, .12), toneMapped: false }); JK.haz.name = 'jump kit chevrons'; }
 /* (2014) the CURVED wedge: the face in JKN slices along h = H (s/L)^2, two side walls, the back */
 const JKN = 12;
