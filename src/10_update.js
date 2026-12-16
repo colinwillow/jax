@@ -277,6 +277,7 @@ function update(dt) {
   if (onRail) {}
   else if (P.pos.y + P.vel.y * dt <= (P.ugF = ugFloor(P.pos.x, P.pos.z, P.pos.y)) && !voxDeep()) { P.pos.y = P.ugF; /* (958) ugFloor: 0, or the tunnel floor over a manhole / below the street (01b) */ /* (build 252) voxDeep: on the voxel planet the grid is the floor, she can dig below the face (02b) */ if (P.vel.y < 0) { P.vel.y = 0; P.grounded = true; } }
   else if (moveAxis('y', P.vel.y * dt)) { if (P.vel.y < 0) P.grounded = true; P.vel.y = 0; }
+  if (!onRail && typeof slideRamp === 'function') try { slideRamp(P, dt); } catch (e) {}   /* (05m) SLIDE OFF A JUMP: the slide rides a ramp face + launches off its lip */
   if (CON.on) conPush(P); /* (05za) the Construct's rotated blocks + its round wall */
   // stick to the floor when walking off small drops
   if (!P.grounded && wasGrounded && P.vel.y <= 0) { overlaps(P.pos.x - HALF, P.pos.y - .12, P.pos.z - HALF, P.pos.x + HALF, P.pos.y, P.pos.z + HALF, OV); if (OV.length || (P.pos.y < ugFloor(P.pos.x, P.pos.z, P.pos.y) + .12 && !voxDeep())) { P.grounded = true; } }

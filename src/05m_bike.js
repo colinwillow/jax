@@ -881,9 +881,26 @@ setTimeout(() => { if (window.JAX) window.JAX.bike = { B: BIKE, BK, BKD, ride: (
    merged per chunk (2 draws). Every piece is tagged { jump: 1, kind, lip, dir } in JK.ramps. NOT YET: destruction, quarter pipes, gap jumps, landing ramps.
    Perf PERFORMANCE: JUMP KIT (new chunks). */
 const JK = { on: (() => { try { return localStorage.getItem('jax.jumpkit') !== '0'; } catch (e) { return true; } })(), p: .55, ramps: [], mat: null, glow: null, haz: null, built: 0, rejected: 0, down: 0,
-  kinds: { KICK: { H: 1.2, len: 2 * 1.2 / Math.tan(25 * Math.PI / 180), wid: 3, land: 24, top: 5.5 }, LAUNCH: { H: 2.0, len: 2 * 2.0 / Math.tan(35 * Math.PI / 180), wid: 3.2, land: 42, top: 10 }, BIG: { H: 3.3, len: 2 * 3.3 / Math.tan(42 * Math.PI / 180), wid: 3.8, land: 50, top: 14 } }   /* (2031) BIG: a rarer 3.3 m / 42 deg launch for big air */, runup: 12, land: 12, chev: true, bigP: .15 };   /* (2001) land / top: the measured flight (skates + bike to 24 m/s: KICK 22 m / 3.5 m apex, LAUNCH 40+ m / 7.7 m) + her height */
+  kinds: { KICK: { H: 1.2, len: 2 * 1.2 / Math.tan(25 * Math.PI / 180), wid: 3, land: 24, top: 5.5 }, LAUNCH: { H: 2.0, len: 2 * 2.0 / Math.tan(35 * Math.PI / 180), wid: 3.2, land: 42, top: 10 }, BIG: { H: 3.3, len: 2 * 3.3 / Math.tan(42 * Math.PI / 180), wid: 3.8, land: 50, top: 14 } }   /* (2031) BIG: a rarer 3.3 m / 42 deg launch for big air */, runup: 12, land: 12, chev: true, lines: (() => { try { return localStorage.getItem('jax.jklines') === '1'; } catch (e) { return false; } })(), bigP: .15 };   /* (2001) land / top: the measured flight (skates + bike to 24 m/s: KICK 22 m / 3.5 m apex, LAUNCH 40+ m / 7.7 m) + her height */
 function jkRampH(x, z) { let best = null; for (const R of JK.ramps) { if (x < R.bx0 || x > R.bx1 || z < R.bz0 || z > R.bz1) continue; const h = bkRampH(R, x, z); if (h !== null && (best === null || h > best)) best = h; } return best; }
 jkH = jkRampH;   /* (03 groundUnder's hook) */
+/* (Colin: "a slide onto a ramp goes up and drops straight to where the ground would be") SLIDE OFF A JUMP: on foot, a slide that meets a jump-kit face RIDES
+   it (her y on the surface, vel.y = her speed up the slope), the slide's clock is held while she's on it, and at the lip she LAUNCHES with the slope's
+   vertical speed and the slide's speed kept: a low flying slide (the slide pose held) until the landing, where the slide runs out as usual.
+   10 calls slideRamp after the vertical move. Perf PLAYER & MOVES: SLIDE OFF JUMPS. Debug JAX.SLRAMP (n launches, vy of the last, air time). */
+const SLRAMP = { on: (() => { try { return localStorage.getItem('jax.slramp') !== '0'; } catch (e) { return true; } })(), n: 0, vy: 0, air: 0, fly: 4 };
+function jkRampAt(x, z) { let best = null, bh = -1e9; for (const R of JK.ramps) { if (x < R.bx0 || x > R.bx1 || z < R.bz0 || z > R.bz1) continue; const h = bkRampH(R, x, z); if (h !== null && h > bh) { bh = h; best = R; } } return best ? { R: best, h: bh } : null; }
+function slideRamp(P, dt) { if (!SLRAMP.on || P.sk || P.grind || P.kd) { P.slR = P.slFly = null; return; }
+  if (P.slFly) { const F = P.slFly; F.t += dt; SLRAMP.air = F.t;
+    if ((P.grounded && F.t > .08) || F.t > SLRAMP.fly || !(P.slideT > 0)) { P.slFly = null; return; }   /* landed: the slide runs out from here */
+    P.slideT = Math.min(SLIDE.dur, P.slideT + dt); return; }   /* in the air: the slide (its pose + its speed) is held */
+  if (!(P.slideT > 0) || P.slideStill) { P.slR = null; return; }
+  const A = jkRampAt(P.pos.x, P.pos.z);
+  if (A && P.pos.y <= A.h + .45 && P.pos.y >= A.h - .7) { const R = A.R, u = (P.pos.x - R.x0) * R.dx + (P.pos.z - R.z0) * R.dz, vu = P.vel.x * R.dx + P.vel.z * R.dz;
+    if (vu > .5) { const sl = R.prof ? 2 * R.H * u / (R.len * R.len) : R.H / R.len; P.pos.y = Math.max(P.pos.y, A.h); P.vel.y = vu * sl; P.grounded = true;
+      P.slR = { vy: P.vel.y, vu, dx: R.dx, dz: R.dz }; P.slideT = Math.min(SLIDE.dur, P.slideT + dt); return; } }   /* on the face, going up it: ride it, the clock held */
+  const L = P.slR; P.slR = null;
+  if (L && !A && L.vy > 1) { P.vel.y = L.vy; P.grounded = false; P.air = Math.max(P.air || 0, .1); P.lastVy = 0; P.dropPeak = 0; P.slFly = { t: 0 }; SLRAMP.n++; SLRAMP.vy = L.vy; SLRAMP.air = 0; } }   /* off the lip: LAUNCH */
 function jkMats() { if (JK.mat) return; JK.mat = new THREE.MeshStandardMaterial({ color: 0x35304c, roughness: .5, metalness: .35 }); JK.mat.name = 'jump kit';
   JK.glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(.35, 2.6, 3.0), toneMapped: false }); JK.glow.name = 'jump kit lip'; JK.haz = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.5, .12), toneMapped: false }); JK.haz.name = 'jump kit chevrons'; }
 /* (2014) the CURVED wedge: the face in JKN slices along h = H (s/L)^2, two side walls, the back */
@@ -916,9 +933,9 @@ function jkChunk(ch) { if (!JK.on || ch.skip) return; const cs = CH.size, x0 = c
     const M = new THREE.Matrix4().makeRotationY(Math.atan2(dx, dz)).setPosition(sx, GRID.y, sz), phi = -Math.atan2(K.H, K.len), sl = Math.hypot(K.H, K.len);
     wedges.push(jkWedge(R).applyMatrix4(M));
     const hq = s2 => K.H * (s2 / K.len) ** 2, tq = s2 => -Math.atan(2 * K.H * s2 / (K.len * K.len));   /* the curve's height + its tilt at s */
-    strips.push(jkStrip(K.wid, .08, .08, 0, K.H + .03, K.len).applyMatrix4(M));
+    if (JK.lines) { strips.push(jkStrip(K.wid, .08, .08, 0, K.H + .03, K.len).applyMatrix4(M));
     for (const sd of [-1, 1]) for (let q = 0; q < 6; q++) { const s0 = K.len * q / 6, s1 = K.len * (q + 1) / 6, sm = (s0 + s1) / 2, l = Math.hypot(s1 - s0, hq(s1) - hq(s0)); strips.push(jkStrip(.07, .07, l + .02, sd * K.wid / 2, hq(sm) + .03, sm, tq(sm)).applyMatrix4(M)); }
-    for (const u of [.45, .75]) strips.push(jkStrip(K.wid * .7, .02, .09, 0, hq(K.len * u) + .03, K.len * u, tq(K.len * u)).applyMatrix4(M));
+    for (const u of [.45, .75]) strips.push(jkStrip(K.wid * .7, .02, .09, 0, hq(K.len * u) + .03, K.len * u, tq(K.len * u)).applyMatrix4(M)); }   /* (Colin: ONE marking, the chevron) the lip bar, side strips + cross lines only with RAMP LINES on */
     if (JK.chev) for (const u of [.4, .6, .8]) for (const sg of [-1, 1]) { const g = new THREE.BoxGeometry(K.wid * .34, .025, .16); g.translate(sg * K.wid * .17, 0, 0); g.rotateY(sg * .55); g.rotateX(tq(K.len * u)); g.translate(0, hq(K.len * u) + .035, K.len * u); chevs.push(g.applyMatrix4(M)); }   /* (2001) HAZARD CHEVRONS: V's pointing up the slope */
     const n = Math.ceil(K.H / .2); for (let i = 0; i < n; i++) { const u0 = K.len * Math.sqrt(i / n), top = K.H * (i + .5) / n, p0 = [sx + dx * u0, sz + dz * u0], p1 = [sx + dx * K.len, sz + dz * K.len];   /* on foot: her steps */
       const st = { min: new THREE.Vector3(Math.min(p0[0], p1[0]) - (dz ? K.wid / 2 : 0), 0, Math.min(p0[1], p1[1]) - (dx ? K.wid / 2 : 0)), max: new THREE.Vector3(Math.max(p0[0], p1[0]) + (dz ? K.wid / 2 : 0), top, Math.max(p0[1], p1[1]) + (dx ? K.wid / 2 : 0)), m: null, bk: 1, jk: 1, surf: 'metal' };
@@ -928,4 +945,9 @@ function jkChunk(ch) { if (!JK.on || ch.skip) return; const cs = CH.size, x0 = c
 function jkUnload(ch) { if (!ch.jk) return; for (const R of ch.jk) { const i = JK.ramps.indexOf(R); if (i >= 0) JK.ramps.splice(i, 1); } ch.jk = null; }
 setTimeout(() => { for (const ch of window.__jkq || []) try { if (chunks.get(ch.cx + ',' + ch.cz) === ch) jkChunk(ch); } catch (e) { console.warn('jump kit', e); } window.__jkq = null;
   if (window.JAX) { window.JAX.JK = JK; window.JAX.jkDbg = () => ({ CSK, BIKE, SKFD, bkMount, BLADES }); } /* (debug) the ramp measurements */ if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'JUMP KIT: ' + (JK.on ? 'ON (' + JK.ramps.length + ' ramps loaded, ' + JK.built + ' built, ' + JK.down + ' launch -> kicker, ' + JK.rejected + ' spots not clear)' : 'OFF') + ' -- new chunks'; l(); setInterval(l, 2000);
-  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); JK.on = !JK.on; l(); try { localStorage.setItem('jax.jumpkit', JK.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); JK.on = !JK.on; l(); try { localStorage.setItem('jax.jumpkit', JK.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b);
+  { const c = document.createElement('button'), lc = () => c.textContent = 'RAMP LINES: ' + (JK.lines ? 'ON (lip bar + side strips + cross lines)' : 'OFF (chevrons only)') + ' -- new chunks'; lc();
+    c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); JK.lines = !JK.lines; lc(); try { localStorage.setItem('jax.jklines', JK.lines ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', c); }
+  { const c = document.createElement('button'), lc = () => c.textContent = 'SLIDE OFF JUMPS: ' + (SLRAMP.on ? 'ON (a slide rides the ramp + launches off the lip; ' + SLRAMP.n + ' launches)' : 'OFF'); lc(); setInterval(lc, 2000);
+    c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SLRAMP.on = !SLRAMP.on; lc(); try { localStorage.setItem('jax.slramp', SLRAMP.on ? '1' : '0'); } catch (er) {} }); perfRow('PLAYER & MOVES', c); }
+  if (window.JAX) window.JAX.SLRAMP = SLRAMP; }, 0);
