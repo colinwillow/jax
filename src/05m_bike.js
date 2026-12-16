@@ -694,7 +694,7 @@ const bkXH = document.createElement('div'); bkXH.id = 'bikexh'; bkXH.innerHTML =
 Object.assign(bkXH.style, { position: 'fixed', left: '50%', top: '50%', width: '26px', height: '26px', marginLeft: '-13px', marginTop: '-13px', display: 'none', pointerEvents: 'none', zIndex: 5 });
 { const st = document.createElement('style'); st.textContent = '#bikexh i { position: absolute; inset: 0; border: 2px solid rgba(255,255,255,.75); border-radius: 50%; box-shadow: 0 0 0 1px rgba(0,0,0,.35); } #bikexh b { position: absolute; left: 11px; top: 11px; width: 4px; height: 4px; border-radius: 50%; background: #ff2fb0; } #bikexh.on i { border-color: #ff2fb0; }'; document.head.appendChild(st); }
 document.body.appendChild(bkXH);
-function bkCamAimIn(B, dt) { const R = pads.R, on = R.id !== null, rx = on ? R.x : 0, ry = on ? R.y : 0;
+function bkCamAimIn(B, dt) { const R = pads.R, on = R.id !== null, gp = !on && typeof GP !== 'undefined' && GP.conn && performance.now() - (GP.rxT || 0) < 300, rx = on ? R.x : gp ? GP.rx || 0 : 0, ry = on ? R.y : 0;   /* (Colin, Dec 16) on a GAMEPAD the right stick turns the camera / crosshair too (RT fires; no wheelie on the pad's stick for now) */
   if (Math.abs(rx) > .25 && Math.abs(rx) > Math.abs(ry) * .8) { B.camOff = bkWrap((B.camOff || 0) + rx * BK.camTurn * dt * camTurnDir());   /* (Colin, 1295: 'the camera spins the opposite way') the on-foot sign (10 camTurnDir) */ B.camOffT = 1.2; }
   else if ((B.camOffT = (B.camOffT || 0) - dt) <= 0) B.camOff = damp(B.camOff || 0, 0, 1.4, dt);
   const up = ry < -.45 && -ry > Math.abs(rx) * .8, down = ry > .45 && ry > Math.abs(rx) * .8;
