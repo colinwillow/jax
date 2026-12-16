@@ -94,8 +94,8 @@ function flipStep(dt) {
   /* (his: the AIR BARREL ROLL 'at the END she HOLDS the TUCK ... especially since she's shooting') a SIDE flip while she SHOOTS is one barrel roll: it finishes
      its turn at its own rate (flipFinish: at least one whole turn), then releases -- it no longer rolls on toward the ground and settles slowly */
   F.age = (F.age || 0) + dt; if (F.ax === 'z' && !F.finish && !F.fast && P.aimHoldT > AFLIP.aimHold && F.age > .05) { flipFinish(P); const T = 6.2832, n = Math.round(F.th / T); if (n !== 0 && Math.abs(F.th - n * T) < .6) F.tgt = n * T; /* the NEAREST whole turn (a hair back is the unroll), never a second whole roll */ }   /* (its own age: the game clock does not tick every frame) */
-  if (F.finish) { const dd = F.tgt - F.th; F.th += Math.sign(dd) * Math.min(Math.abs(dd), F.finish * dt); if (Math.abs(dd) < .005) { F.th = F.tgt; P.aflip = null; P.flipT = 9; P.flipOutT = AFLIP.outT; } return; } // (build 436) see flipFinish
-  if (F.fast) { const dd = F.tgt - F.th; F.th += Math.sign(dd) * Math.min(Math.abs(dd), 26 * dt); if (Math.abs(dd) < .01) { P.aflip = null; P.flipOutT = AFLIP.outT; } return; }
+  if (F.finish) { const dd = F.tgt - F.th; F.th += Math.sign(dd) * Math.min(Math.abs(dd), (FFIN.ease ? Math.max(3, Math.min(F.finish * .6, Math.abs(dd) * 7)) : F.finish) * dt);   /* (Colin, Dec 16: 'she just sort of teleports to the new rotation') FLIP FINISH EASE: slower, easing out into upright */ if (Math.abs(dd) < .005) { F.th = F.tgt; P.aflip = null; P.flipT = 9; P.flipOutT = AFLIP.outT; } return; } // (build 436) see flipFinish
+  if (F.fast) { const dd = F.tgt - F.th; F.th += Math.sign(dd) * Math.min(Math.abs(dd), (FFIN.ease ? Math.max(3, Math.min(14, Math.abs(dd) * 7)) : 26) * dt); if (Math.abs(dd) < .01) { P.aflip = null; P.flipOutT = AFLIP.outT; } return; }
   const drop = Math.max(0, P.pos.y - floorBelow(P.pos.x, P.pos.z, P.pos.y + .1));
   const tl = (P.vel.y + Math.sqrt(Math.max(0, P.vel.y * P.vel.y + 2 * GRAV * drop))) / GRAV; // seconds until she lands
   const mv = input.move, mag = Math.hypot(mv.x, mv.y), la = Math.atan2(mv.x, mv.y);
@@ -732,9 +732,11 @@ function smashProp(R, push, fall) { /* (build 383) fall: a set piece that lost i
 /* (2027, Colin: double-jump flips loop on, which he likes, but "using the JETPACK while flipping should finish the flip and come upright, like shooting" -- he kind
    of likes the ball too) JETPACK FLIP: STOP (default: the jetpack ends the flip loop the way a shot does -- the current turn finishes forward, fast, then she is
    upright) / KEEP FLIPPING (the old ball). Perf PLAYER & MOVES. */
+var FFIN = { ease: (() => { try { return localStorage.getItem('jax.flipFinish') !== 'SNAP'; } catch (e) { return true; } })() };   /* FLIP FINISH: EASE (default) / SNAP (the old fast finish) */
 var JETFLIP = { mode: (() => { try { return localStorage.getItem('jax.jetflip') === 'KEEP' ? 'KEEP' : 'STOP'; } catch (e) { return 'STOP'; } })() };
 setTimeout(() => { if (window.JAX) { window.JAX.JETFLIP = JETFLIP; window.JAX.JETst = () => ({ fuel: JET.fuel, on: JET.on }); } if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'JETPACK FLIP: ' + (JETFLIP.mode === 'STOP' ? 'STOP (the jetpack finishes the flip, upright)' : 'KEEP FLIPPING (the ball)'); l();
-  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); JETFLIP.mode = JETFLIP.mode === 'STOP' ? 'KEEP' : 'STOP'; try { localStorage.setItem('jax.jetflip', JETFLIP.mode); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); JETFLIP.mode = JETFLIP.mode === 'STOP' ? 'KEEP' : 'STOP'; try { localStorage.setItem('jax.jetflip', JETFLIP.mode); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b);
+  { const c = document.createElement('button'), lc = () => c.textContent = 'FLIP FINISH: ' + (FFIN.ease ? 'EASE (eases out into upright)' : 'SNAP (the old fast finish)'); lc(); c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FFIN.ease = !FFIN.ease; try { localStorage.setItem('jax.flipFinish', FFIN.ease ? 'EASE' : 'SNAP'); } catch (er) {} lc(); }); perfRow('PLAYER & MOVES', c); } }, 0);
 const JET = { fuel: 0, max: 5, thrust: 40, cap: 8.5, on: false, catchA: 90 }; /* (1054) catchA: the extra thrust while she is FALLING with the jet lit -- a re-press mid-fall used to net only ~10 m/s^2 against gravity (40 - g), so from a 25 m/s fall she just kept sinking to the ground; the eased JET CATCH (10 jcTick) still shapes it */
 const fuelEl = document.getElementById('fuel'), fuelIn = fuelEl.firstElementChild;
 function jetModel() {
