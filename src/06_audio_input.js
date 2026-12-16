@@ -1379,7 +1379,14 @@ const faOn = () => FA.mode === 'FREE3D' && !selecting && !TPS.lock && !TPS.pad;
 /* (his, on 1462) FREE 3D CAMERA: SHOULDER (default again since 1464's feedback) / CLASSIC = the normal game camera (TPS.k held at 0: no over-the-shoulder zoom / side offset, both orientations the
    same as the CLASSIC aim mode's) with the drag's PITCH applied as a final tilt of that camera (faCam, after every other camera writer), so the centre reticle
    still aims up / down; SHOULDER = 1455's over-the-shoulder TPS rig. */
-const faClassicCam = () => (faOn() && FA.cam === 'CLASSIC') || LI.locked || !!PU.pitch;   /* LOCK-IN locked: the normal camera, tilted by the aim */
+/* (Colin, Dec 16, desktop + pad in portrait: 'the camera is closer and the character sits off to the left, like an over-the-shoulder cam -- make it look EXACTLY like the phone')
+   PAD CAMERA: MATCH MOBILE (default) / SHOULDER. MATCH: the pad's over-the-shoulder rig (TPS.k: TPS.side off her shoulder, TPS.dist back) is off -- the camera is the phone's rig
+   (distance, height, framing per orientation); the pad's right stick still pitches the view (faCam's tilt, as FREE 3D CLASSIC) and the shots go to the screen centre as before */
+const PADCAM = { match: (() => { try { return localStorage.getItem('jax.padcam') !== 'SHOULDER'; } catch (e) { return true; } })() };
+const padCamMatch = () => PADCAM.match && TPS.on && TPS.pad && !selecting;
+setTimeout(() => { if (window.JAX) window.JAX.PADCAM = PADCAM; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'PAD CAMERA: ' + (PADCAM.match ? 'MATCH MOBILE (the phone framing)' : 'SHOULDER (the old over-the-shoulder rig)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); PADCAM.match = !PADCAM.match; try { localStorage.setItem('jax.padcam', PADCAM.match ? 'MATCH' : 'SHOULDER'); } catch (er) {} l(); }); perfRow('GAMEPAD', b); }, 0);
+const faClassicCam = () => (faOn() && FA.cam === 'CLASSIC') || LI.locked || !!PU.pitch || padCamMatch();   /* LOCK-IN locked: the normal camera, tilted by the aim */
 /* (his: 'holding down keeps pitching ... round behind her ... she isn't on screen') LOCKED: the camera's FINAL pitch = the locked pitch exactly (the tilt is the
    camera's own base pitch - LI.pitch), so the view, the reticle and the aim share LI's clamp (+LI.upDeg / -LI.downDeg) -- never past it, she stays on screen */
 const _faD = new THREE.Vector3();
