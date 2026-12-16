@@ -60,6 +60,7 @@
 05zf_gatesign
 05zg_ringblocks
 05zh_filter
+05zi_colour
 06_audio_input
 07_player
 07b_wallrun

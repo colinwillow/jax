@@ -78,7 +78,7 @@ function postQuad(R) {
   const m = new THREE.ShaderMaterial({
     uniforms: { tD: { value: null }, tB: { value: null }, uPx: { value: new THREE.Vector2() }, uFx: { value: 1 }, uSh: { value: 0 }, uBk: { value: 0 }, uVig: { value: 0 },
       uAsp: { value: 1 }, uWarm: { value: new THREE.Vector3(1, 1, 1) }, uSat: { value: 1 }, uExp: { value: 1 }, uWp: { value: new THREE.Vector4(.5, .5, 0, 0) },
-      uWn: { value: 0 }, uTM: { value: 4 }, uTE: { value: 1 }, tZ: { value: null }, uNF: { value: new THREE.Vector2(.1, 700) }, uPN: { value: 0 }, uDith: { value: 1 }, uDS: { value: .1 }, uOut: { value: 0 }, uPal: { value: Array.from({ length: 64 }, () => new THREE.Vector3()) }, uWc: { value: new THREE.Vector3() }, uWa: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uWb: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) } }, /* GRID WARP LOCAL (src/03b_warp.js, KL.wsrc) */
+      uWn: { value: 0 }, uCG: { value: 0 }, uCon: { value: 1 }, uCSat: { value: 1 }, uCVig: { value: 0 }, uCMul: { value: new THREE.Vector3(1, 1, 1) }, uLGG: { value: new THREE.Vector3(0, 1, 1) }, uTM: { value: 4 }, uTE: { value: 1 }, tZ: { value: null }, uNF: { value: new THREE.Vector2(.1, 700) }, uPN: { value: 0 }, uDith: { value: 1 }, uDS: { value: .1 }, uOut: { value: 0 }, uPal: { value: Array.from({ length: 64 }, () => new THREE.Vector3()) }, uWc: { value: new THREE.Vector3() }, uWa: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uWb: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) } }, /* GRID WARP LOCAL (src/03b_warp.js, KL.wsrc) */
     depthTest: false, depthWrite: false, vertexShader: VS,
     fragmentShader: `uniform sampler2D tD, tB; uniform vec2 uPx; uniform float uFx, uSh, uBk, uVig, uAsp, uSat, uExp; uniform vec3 uWarm; uniform vec4 uWp; uniform float uWn; uniform vec3 uWc; uniform vec4 uWa[8], uWb[8]; varying vec2 vUv;
       #ifdef FT
@@ -108,6 +108,12 @@ function postQuad(R) {
           vec3 b = uPal[0]; float bd = 1e9; for (int i = 0; i < 64; i++) { if (float(i) >= uPN) break; vec3 d = c - uPal[i]; float dd = dot(d * d, vec3(0.30, 0.52, 0.18)); if (dd < bd) { bd = dd; b = uPal[i]; } } c = b; }
         return c; }
       #endif
+      /* COLOUR (KL.cg, perf COLOUR): a grade in DISPLAY space, after the tone map + sRGB, so its numbers mean what they look like. uCG 0 = skipped (the default:
+         every value at neutral). Contrast about mid-grey, saturation, temperature / tint (a channel multiply), then lift / gamma / gain. */
+      uniform float uCG, uCon, uCSat, uCVig; uniform vec3 uCMul, uLGG;
+      vec3 cGrade(vec3 c) { c = clamp(c * uCMul, 0.0, 1.0); c = (c - 0.45) * uCon + 0.45; float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(vec3(l), c, uCSat);
+        c = clamp(c, 0.0, 1.0); c = uLGG.z * (c + uLGG.x * (1.0 - c)); c = pow(clamp(c, 0.0, 1.0), vec3(1.0 / max(uLGG.y, 0.05)));
+        if (uCVig > 0.0) { vec2 q = (vUv - 0.5) * vec2(uAsp, 1.0) * (1.1 / length(vec2(uAsp, 1.0))); c *= mix(1.0, smoothstep(1.0, 0.2, length(q) * 1.2), uCVig); } return c; }
       float L(vec3 c) { float l = dot(c, vec3(0.299, 0.587, 0.114)); return sqrt(l / (1.0 + l)); }
       vec3 nzC(vec3 c) { return clamp((any(isnan(c)) || any(isinf(c))) ? vec3(0.0) : c, vec3(0.0), vec3(64.0)); }   /* (build 512) the clamp too: iOS fast-math can compile isnan() away, and max / min still drop a NaN */
       vec3 T(vec2 u) { return nzC(texture2D(tD, u).rgb); }   /* every scene tap guarded: one NaN pixel (FXAA / sharpen neighbours) smeared a 3 px BLACK blot, a row of them a black line */
@@ -136,12 +142,14 @@ function postQuad(R) {
         gl_FragColor = vec4(c, 1.0);
         #ifdef FT
         gl_FragColor.rgb = ftTM(gl_FragColor.rgb); gl_FragColor.rgb = ftOE(gl_FragColor.rgb);
+        if (uCG > 0.5) gl_FragColor.rgb = cGrade(gl_FragColor.rgb);
         #ifdef FPX
         gl_FragColor.rgb = fpx(gl_FragColor.rgb);
         #endif
         #else
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
+        if (uCG > 0.5) gl_FragColor.rgb = cGrade(gl_FragColor.rgb);
         #endif
       }` });
   // (heat pass) uOff > 0 (the quarter-res bloom): four bilinear taps, each thresholded, averaged -- every full-res pixel of the 4 x 4 block counts, so a
@@ -314,7 +322,9 @@ export function postDraw(R, S, cam) {
   // the composite, to the screen (the renderer's ACES + sRGB apply here)
   const U = q.m.uniforms; q.me.material = q.m;
   U.tD.value = q.rt.texture; U.tB.value = q.B[0].texture; U.uPx.value.set(1 / W, 1 / H); U.uFx.value = KL.aa === 'FXAA' || KL.aa === 'MSAA+FXAA' ? 1 : 0; U.uSh.value = KL.sharpen; U.uBk.value = KL.bloomK;
-  U.uVig.value = KL.vig; U.uAsp.value = W / Math.max(1, H); U.uWarm.value.copy(KL.warm); U.uSat.value = KL.sat; U.uExp.value = KL.exposure; if (KL.warp) { U.uWp.value.copy(KL.warp); U.uWp.value.z *= KL.wscr != null ? KL.wscr : 1; } else U.uWp.value.z = 0;   /* the combo ripple follows SCREEN WARP (03b) */
+  { const G = KL.cg; const on = !!G && (G.exp !== 0 || G.con !== 1 || G.sat !== 1 || G.temp !== 0 || G.tint !== 0 || G.lift !== 0 || G.gamma !== 1 || G.gain !== 1 || G.vig !== 0); U.uCG.value = on ? 1 : 0;   /* COLOUR (05zi) */
+    if (on) { U.uCon.value = G.con; U.uCSat.value = G.sat; U.uCMul.value.set(1 + .12 * G.temp, 1 - .1 * G.tint, 1 - .12 * G.temp); U.uLGG.value.set(G.lift, G.gamma, G.gain); U.uCVig.value = G.vig; } }
+  U.uVig.value = KL.vig; U.uAsp.value = W / Math.max(1, H); U.uWarm.value.copy(KL.warm); U.uSat.value = KL.sat; U.uExp.value = KL.exposure * (KL.cg && KL.cg.exp ? Math.pow(2, KL.cg.exp) : 1); if (KL.warp) { U.uWp.value.copy(KL.warp); U.uWp.value.z *= KL.wscr != null ? KL.wscr : 1; } else U.uWp.value.z = 0;   /* the combo ripple follows SCREEN WARP (03b) */
   { const S = KL.wsrc; U.uWn.value = S ? S.n : 0; if (S && S.c) U.uWc.value.copy(S.c); else U.uWc.value.z = 0; if (S) for (let i = 0; i < S.n; i++) { U.uWa.value[i].copy(S.a[i]); U.uWb.value[i].copy(S.b[i]); } } /* GRID WARP LOCAL (03b) */
   const fd = !F ? '' : PX ? 'FT+FPX' : 'FT'; if ((q.fd || '') !== fd) { q.fd = fd; q.m.defines = !F ? {} : PX ? { FT: 1, FPX: 1 } : { FT: 1 }; q.m.needsUpdate = true; }
   if (PX) { U.uOut.value = F.outl && q.rt.depthTexture ? 1 : 0; U.tZ.value = q.rt.depthTexture || null; U.uNF.value.set(cam.near, cam.far);
