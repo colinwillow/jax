@@ -64,9 +64,12 @@ function cbHiveAdd(q, kind, t) { if (!cbTileOk(q, t)) return null; const T = cbT
   const a = new THREE.Vector3(); const mn = new THREE.Vector3(1e9, 1e9, 1e9), mx = new THREE.Vector3(-1e9, -1e9, -1e9);
   for (const x of [-1.45, 1.45]) for (const y of [0, K.h]) for (const z of [-1.45, 1.45]) { cbWorld(H, x, y, z, a); mn.min(a); mx.max(a); } H.st0 = { min: mn, max: mx, m: null, surf: 'metal', cb: 1 }; STATIC.push(H.st0);
   H.c = cbWorld(H, 0, K.h * .5, 0, new THREE.Vector3()); H.top = cbWorld(H, 0, K.h + .3, 0, new THREE.Vector3());
+  /* (Dec 17) THE BUILDER (05zl): the hive's blocks are a kit of REAL pieces -- her hives are built by the helper robot (grab, arc, place, snap-lock), the AI's arc in on their own; a seam sweep when done */
+  if (typeof bldJob === 'function' && CBX.robo !== false) { const q0 = cbBasis(H.F).clone(); H.job = bldJob({ pieces: K.blocks.map(b => ({ p: cbWorld(H, b[0], b[1], b[2], new THREE.Vector3()), q: q0.clone(), s: new THREE.Vector3(b[3], b[4], b[5]) })), up: H.F.n.clone(), site: H.p.clone(), side: H.F.tx.clone(),
+    robot: t === 0, draw: false, h: K.h, col: (c => [c.r * 3, c.g * 3, c.b * 3])(cbTeamCol(t)), onDone: () => { if (H.st !== 'build') return; H.st = 'live'; try { sfxSet('clang', .5, 1.1, 1.2); } catch (e) {} if (H.team === 0) try { cpToast(H.K.n + ' ONLINE', 0); } catch (e) {} } }); }
   CBX.hives.push(H); CBX.had[t] = 1; try { sfxSet('ui', .5, .7, .75); } catch (e) {} return H; }
 function cbHiveHurt(H, dmg, by) { if (!H || H.st === 'dead' || by === H.team) return false; H.hp -= dmg; H.flash = 1; if (H.hp <= 0) cbHiveDie(H, by); return true; }
-function cbHiveDie(H, by) { H.st = 'dead'; const i = STATIC.indexOf(H.st0); if (i >= 0) STATIC.splice(i, 1); CBX.lost[H.team]++; if (by != null && by >= 0) CBX.kills[by]++;
+function cbHiveDie(H, by) { if (H.job && !H.job.done) try { bldCancel(H.job); } catch (e) {} H.st = 'dead'; const i = STATIC.indexOf(H.st0); if (i >= 0) STATIC.splice(i, 1); CBX.lost[H.team]++; if (by != null && by >= 0) CBX.kills[by]++;
   const col = cbTeamCol(H.team), dark = col.clone().multiplyScalar(.45), mn = new THREE.Vector3(), mx = new THREE.Vector3(), a = new THREE.Vector3();
   for (const b of H.K.blocks) { const [x, y, z, sx, sy, sz, gl] = b; mn.set(1e9, 1e9, 1e9); mx.set(-1e9, -1e9, -1e9); for (const dx of [-.5, .5]) for (const dy of [-.5, .5]) for (const dz of [-.5, .5]) { cbWorld(H, x + dx * sx, y + dy * sy, z + dz * sz, a); mn.min(a); mx.max(a); }
     try { chunkSpawn(mn.clone(), mx.clone(), gl ? col.getHex() : dark.getHex(), a.copy(mn).add(mx).multiplyScalar(.5).sub(H.c).addScaledVector(H.F.n, 2).normalize().multiplyScalar(6).clone(), 3, .8); } catch (e) {} }
@@ -75,6 +78,7 @@ function cbHiveDie(H, by) { H.st = 'dead'; const i = STATIC.indexOf(H.st0); if (
   for (const U of CBX.units) if (U.hive === H) U.hive = null;
   try { cpToast((H.team === 0 ? 'YOUR ' : 'GOLD ') + H.K.n + ' IS DOWN', H.team === 0 ? 1 : 0); } catch (e) {} }
 function cbHiveTick(H, dt) { if (H.st === 'dead') return; H.flash = Math.max(0, H.flash - dt * 5);
+  if (H.st === 'build' && H.job) { H.bt += dt; return; }   /* (the builder runs it) */
   if (H.st === 'build') { H.bt += dt; const n = H.K.blocks.length, k = Math.min(n, Math.floor(H.bt / (CBX.buildT * .85) * n + .001)); while (H.landed < k) { const b = H.K.blocks[H.landed++]; cbWorld(H, b[0], b[1], b[2], _bxV);   /* a block lands: a spark + a tick */
         const c = cbTeamCol(H.team); for (let s = 0; s < 4; s++) try { spark(_bxV.clone(), new THREE.Vector3(rand(-2, 2), rand(-2, 2), rand(-2, 2)).addScaledVector(H.F.n, 3), .35, .12, s, [c.r * 3, c.g * 3, c.b * 3], { drag: 3 }); } catch (e) {}
         try { if (H.p.distanceTo(player.pos) < 30) sfxSet('ui', .22, 1.5 + H.landed * .04, 1.6 + H.landed * .04); } catch (e) {} }
@@ -143,7 +147,12 @@ function cbPlace() { if (CBX.mode !== 'holo') return; const q = CBX.holoQ; if (q
   if (!cbAfford(CBX.kind)) { cpToast('NOT ENOUGH POINTS', 1); return; } if (!CBX.god) CBX.pts -= CBX.cost[CBX.kind] || 0; const H = cbHiveAdd(q, CBX.kind, 0); if (H) { cpToast('BUILDING ' + H.K.n, 0); CBX.mode = 'idle'; cbBtnLbl(); } }
 // ---- draw: the hives' blocks (a block drops in along the face's up while it builds) + the units
 function cbDraw(dt) { let ns = 0, ng = 0; for (const H of CBX.hives) { if (H.st === 'dead') continue; const col = cbTeamCol(H.team), n = H.K.blocks.length, q = cbBasis(H.F), fl = H.flash;
-    for (let k = 0; k < n; k++) { const b = H.K.blocks[k]; let drop = 0, s = 1; if (H.st === 'build') { const t0 = k / n * CBX.buildT * .85, u = (H.bt - t0) / .35; if (u < 0) continue; const e = Math.min(1, u); drop = (1 - e) * (1 - e) * 3; s = .4 + .6 * e; }
+    const J = H.job && H.st === 'build' ? H.job : null, sw = H.job && H.job.st === 'sweep' ? H.job : null;
+    for (let k = 0; k < n; k++) { const b = H.K.blocks[k];
+      if (J) { const pc = J.pieces[k]; if (!pc.vis) continue; _bxS.set(b[3], b[4], b[5]); _bxM.compose(pc.cur.p, pc.cur.q, _bxS); const f = b[1] / H.K.h, sk = bldSweepK(J, f);   /* (a real-size piece wherever the builder has it) */
+        if (b[6]) { _bxC.copy(col).multiplyScalar(pc.st === 'set' ? .9 + sk * 2 : .35); cbGlow.setMatrixAt(ng, _bxM); cbGlow.setColorAt(ng++, _bxC); }
+        else { _bxC.copy(col).lerp(CBGREY, .5).multiplyScalar(.85).lerp(new THREE.Color(1, 1, 1), sk * .7); cbShell.setMatrixAt(ns, _bxM); cbShell.setColorAt(ns++, _bxC); } continue; }
+      let drop = 0, s = 1; if (H.st === 'build') { const t0 = k / n * CBX.buildT * .85, u = (H.bt - t0) / .35; if (u < 0) continue; const e = Math.min(1, u); drop = (1 - e) * (1 - e) * 3; s = .4 + .6 * e; }
       cbWorld(H, b[0], b[1] + drop, b[2], _bxV); _bxS.set(b[3] * s, b[4] * s, b[5] * s); _bxM.compose(_bxV, q, _bxS);
       if (b[6]) { _bxC.copy(col).multiplyScalar(H.st === 'build' ? .9 : 1.6 + fl * 1.5); cbGlow.setMatrixAt(ng, _bxM); cbGlow.setColorAt(ng++, _bxC); }
       else { _bxC.copy(col).lerp(CBGREY, .5).multiplyScalar(.85).lerp(new THREE.Color(1, 1, 1), fl * .6); cbShell.setMatrixAt(ns, _bxM); cbShell.setColorAt(ns++, _bxC); } } }
