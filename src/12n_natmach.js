@@ -44,16 +44,16 @@ function nvmBuild() { NVM.built = true; const N = TER.N, NR = TER.NR, M = N * NR
   const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gg.setAttribute('aT', new THREE.Float32BufferAttribute(at, 2)); gg.setAttribute('aG', new THREE.Float32BufferAttribute(ag, 1));
   const gm = new THREE.Mesh(gg, new THREE.ShaderMaterial({ uniforms: NVMS, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, toneMapped: false,
     vertexShader: `attribute vec2 aT; attribute float aG; varying vec2 vT, vW; varying float vG, vD; void main() { vT = aT; vG = aG; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xz; vec4 mv = viewMatrix * w; vD = -mv.z; gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: GLN + NVSUN + NVMASK + `uniform float uT, uDay, uNight, uH, uA; uniform vec2 uO; uniform vec3 uMac; varying vec2 vT, vW; varying float vG, vD;
+    fragmentShader: GLN + NVSUN + NVMASK + NGPAINT + `uniform float uT, uDay, uNight, uH, uA; uniform vec2 uO; uniform vec3 uMac; varying vec2 vT, vW; varying float vG, vD;
       void main() { if (vG > .5) { vec2 X = vW - uO, c = abs(X - uH); if (!((c.x <= uA && c.y <= uH) || (c.x <= uH && c.y <= uA))) discard; }
         vec3 w = nvW(vT, vW); float n = w.r, m = w.g, fr = w.b, aa = max(fwidth(n), fwidth(m)) + .01;
         float nm = smoothstep(.47 - aa, .5 + aa, n), mm = smoothstep(.47 - aa, .5 + aa, m) * (1. - nm);
         vec3 col = vec3(0.); float A = 0.;
         /* NATURE: 12m's moss + the bright creeping rim on its front, springs deep inside */
         if (nm > .002) { float m1 = nn(vW * .8), m2 = nn(vW * 2.9 + 7.), m3 = nn(vW * 8.5);
-          vec3 c = mix(vec3(.05, .26, .08), vec3(.16, .6, .18), m1); c = mix(c, vec3(.36, .78, .22), smoothstep(.55, .82, m2) * .6); c = mix(c, vec3(.1, .42, .5), smoothstep(.7, .95, nn(vW * .5 + 3.)) * .5); c *= .78 + .4 * m3;
+          vec3 c = mix(vec3(.05, .26, .08), vec3(.16, .6, .18), m1); c = mix(c, vec3(.36, .78, .22), smoothstep(.55, .82, m2) * .6); c = mix(c, vec3(.1, .42, .5), smoothstep(.7, .95, nn(vW * .5 + 3.)) * .5); c *= .78 + .4 * m3; c = ngPaint(c, vW, uT);   /* the far grass, painted (NGRASS) */
           float rim = 1. - smoothstep(.0, .09 + .06 * fr, n - .5); c = mix(c, vec3(.45, 1., .4), rim * (.35 + .5 * fr));
-          float sp = smoothstep(.9, .97, n) * smoothstep(.74, .8, nn(vW * .045 + 5.)); if (sp > .01) { float rp = .5 + .5 * sin(length(fract(vW * .25) - .5) * 40. - uT * 3.); vec3 wc = mix(vec3(.06, .2, .32), vec3(.35, .75, 1.), rp * .5 + .2); c = mix(c, wc, sp); }   /* a little SPRING */
+          float sp = smoothstep(.93, .98, n) * smoothstep(.83, .88, nn(vW * .13 + 5.)); if (sp > .01) { float rp = .5 + .5 * sin(length(fract(vW * .5) - .5) * 30. - uT * 3.); vec3 wc = mix(vec3(.04, .14, .24), vec3(.2, .5, .8), rp * .45 + .15); c = mix(c, wc, sp * .9); }   /* a little SPRING */
           float sn = sunAt(vW); c = c * (.42 + .62 * uDay + .6 * sn) + vec3(.3, .22, .06) * sn; col = c; A = nm * .98; }
         /* ROOTS: glowing veins racing ahead of the nature front (outside it, in the band where the field is rising) */
         { float band = smoothstep(.16, .36, n) * (1. - smoothstep(.44, .5, n)) * (1. - mm); if (band > .002) { float v1 = abs(nn(vW * .55) - .5), v2 = abs(nn(vW * 1.3 + 4.) - .5);
@@ -62,10 +62,10 @@ function nvmBuild() { NVM.built = true; const N = TER.N, NR = TER.NR, M = N * NR
         /* MACHINE: plates laid along its front -- a scan on the edge, seams on the field's contours, panels + circuit pulses inside */
         if (mm > .002) { vec2 pq = fract(vW / 2.), pe = min(pq, 1. - pq); float seam = 1. - smoothstep(.0, .045, min(pe.x, pe.y)), riv = 1. - smoothstep(.04, .07, length(pe - .12));
           vec2 cq = vW / .5, cf = fract(cq), ci = floor(cq); float tr = max((1. - smoothstep(.04, .09, abs(cf.y - .5))) * step(.62, nh(ci + 3.1)), (1. - smoothstep(.04, .09, abs(cf.x - .5))) * step(.7, nh(ci + 9.7)));
-          float pulse = pow(.5 + .5 * sin((vW.x + vW.y) * .9 - uT * 4. + nh(floor(vW / 2.)) * 6.), 8.), cont = 1. - smoothstep(.0, .05 + aa, abs(fract(m * 5. + .1) - .5) * 2. - .92);
+          float pulse = pow(.5 + .5 * sin((vW.x + vW.y) * .9 - uT * 4. + nh(floor(vW / 2.)) * 6.), 8.), cont = smoothstep(.9, .97, abs(fract(m * 5. + .1) - .5) * 2.) * smoothstep(.56, .62, m);   /* seams on the field's contours, behind the front */
           vec3 c = vec3(.055, .06, .075) * (.75 + .5 * nn(vW * 3.)) + vec3(.03) * step(.5, nh(floor(vW / 2.) + 1.)) + vec3(.12) * riv;
           float front = 1. - smoothstep(.0, .07 + .05 * fr, m - .5); c += uMac * seam * .3 * smoothstep(.55, .7, m) + uMac * tr * (.18 + 1.3 * pulse) * smoothstep(.6, .75, m) + uMac * cont * .35;
-          c += uMac * front * (1.6 + 1.4 * fr) + vec3(.6) * front * fr * .5; col = mix(col, c * (.8 + .25 * uDay), mm); A = max(A, mm); }
+          c += uMac * front * (1.1 + 1.4 * fr) + vec3(.6) * front * fr * .5; col = mix(col, c * (.8 + .25 * uDay), mm); A = max(A, mm); }
         float fade = 1. - smoothstep(110., 200., vD); if (A * fade < .01) discard; gl_FragColor = vec4(col, A * fade); }` }));
   gm.frustumCulled = false; gm.renderOrder = 2; gm.name = 'nvm_ground'; gm.userData.noLook = 1; scene.add(gm); NVM.layers.push(gm);
   // scattered points over the plus (street level) for the grass + flowers
@@ -73,23 +73,15 @@ function nvmBuild() { NVM.built = true; const N = TER.N, NR = TER.NR, M = N * NR
   const inst = (base, pts, mat, name) => { const g = new THREE.InstancedBufferGeometry(); g.index = base.index; for (const k in base.attributes) g.setAttribute(k, base.attributes[k]); g.setAttribute('aP', new THREE.InstancedBufferAttribute(pts, 4)); g.instanceCount = pts.length / 4;
     const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.name = name; m.userData.noLook = 1; scene.add(m); NVM.layers.push(m); return m; };
   const VS = NVMASK + `uniform vec2 uO; uniform float uTile; vec3 nvAt(vec2 w) { return nvW((w - uO) / uTile, w); }`;
-  // GRASS: 3-blade tufts; height from the nature field (rising behind the rim), swaying (12m's blades)
-  const blades = []; for (let b = 0; b < 3; b++) blades.push(new THREE.PlaneGeometry(.12, .5, 1, 1).translate(0, .25, 0).rotateY(b * 1.05).toNonIndexed()); const tuft = mergeGeometries(blades); for (const k of Object.keys(tuft.attributes)) if (k !== 'position') tuft.deleteAttribute(k);
-  inst(tuft, scat(14000, 11), new THREE.ShaderMaterial({ uniforms: NVMS, side: THREE.DoubleSide,
-    vertexShader: GLN + VS + `uniform float uT; attribute vec4 aP; varying float vY, vS; varying vec2 vW;
-      void main() { vec3 base = aP.xyz; float cd = distance(base, cameraPosition); if (cd > 70.) { gl_Position = vec4(0., 0., 2., 1.); return; } float n = nvAt(base.xz).r; if (n < .52) { gl_Position = vec4(0., 0., 2., 1.); return; }
-        float g = smoothstep(.52, .66, n) * (1. - smoothstep(55., 70., cd)), y0 = position.y / .5, hgt = (.6 + fract(aP.w * 31.) * .9) * g; vec3 p = position; p.y *= hgt; p.xz *= (1. - y0 * .6) * (.8 + fract(aP.w * 7.) * .5);
-        float yaw = aP.w * 6.283; p.xz = mat2(cos(yaw), -sin(yaw), sin(yaw), cos(yaw)) * p.xz;
-        float sw = sin(uT * 1.6 + base.x * .7 + base.z * .5) * .12 + sin(uT * 3.1 + base.x * 2.) * .04; p.x += sw * p.y * p.y * 2.2; p.z += sw * p.y * p.y * 1.1;
-        vY = y0; vS = fract(aP.w * 51.); vW = base.xz; gl_Position = projectionMatrix * viewMatrix * vec4(base + p + vec3(0., .05, 0.), 1.); }`,
-    fragmentShader: NVSUN + `uniform float uDay; varying float vY, vS; varying vec2 vW; void main() { float sn = sunAt(vW); vec3 base = vec3(.03, .17, .06), tip = mix(vec3(.25, .78, .2), vec3(.5, .95, .3), vS); tip = mix(tip, vec3(.25, .7, .85), step(.86, vS) * .7);
-      gl_FragColor = vec4(mix(base, tip, vY) * (.45 + .6 * uDay + .55 * sn) + vec3(.25, .18, .05) * sn * vY, 1.); }` }), 'nvm_grass');
+  // GRASS: the shared NGRASS ring (Colin's recipe): blades only within ~20 m of the camera, where the nature field stands, thick along its fresh rim
+  ngrassMake({ name: 'nvm_grass', uniforms: { uW: NVMS.uW, uDim: NVMS.uDim, uO: NVMS.uO, uTile: NVMS.uTile }, light: NVM.gl = { value: .6 }, head: VS,
+    cover: 'float ngCover(vec2 w) { return smoothstep(.5, .6, nvAt(w).r); }', rim: 'float ngRim(vec2 w) { float n = nvAt(w).r; return smoothstep(.49, .53, n) * (1. - smoothstep(.56, .68, n)); }', y: 'float ngY(vec2 w) { return ' + SW.h.toFixed(3) + ' + .02; }' });
   // FLOWERS: deeper in than the grass, popping open (overshoot) as the field passes them -- a wave behind the front
   const fl = mergeGeometries([new THREE.PlaneGeometry(.5, .5).toNonIndexed(), new THREE.PlaneGeometry(.5, .5).rotateY(Math.PI / 2).toNonIndexed(), new THREE.PlaneGeometry(.5, .5).rotateX(-Math.PI / 2).toNonIndexed()]);
   for (const k of Object.keys(fl.attributes)) if (k !== 'position' && k !== 'uv') fl.deleteAttribute(k);
-  inst(fl, scat(5200, 23), new THREE.ShaderMaterial({ uniforms: NVMS, side: THREE.DoubleSide, toneMapped: false,
+  inst(fl, scat(3200, 23), new THREE.ShaderMaterial({ uniforms: NVMS, side: THREE.DoubleSide, toneMapped: false,
     vertexShader: GLN + VS + `attribute vec4 aP; varying vec2 vU; varying float vC; float ob(float x) { x = clamp(x, 0., 1.); float c = 1.9; float u = x - 1.; return 1. + (c + 1.) * u * u * u + c * u * u; }
-      void main() { vec3 base = aP.xyz; float cd = distance(base, cameraPosition); if (cd > 80.) { gl_Position = vec4(0., 0., 2., 1.); return; } float n = nvAt(base.xz).r, th = .64 + fract(aP.w * 17.) * .14; if (n < th) { gl_Position = vec4(0., 0., 2., 1.); return; }
+      void main() { vec3 base = aP.xyz; float cd = distance(base, cameraPosition); if (cd > 45.) { gl_Position = vec4(0., 0., 2., 1.); return; } float n = nvAt(base.xz).r, th = .64 + fract(aP.w * 17.) * .14; if (n < th) { gl_Position = vec4(0., 0., 2., 1.); return; }
         float s = ob((n - th) / .12); vU = uv; vC = fract(aP.w * 23.); gl_Position = projectionMatrix * viewMatrix * vec4(base + position * s * (.7 + fract(aP.w * 9.) * .6) + vec3(0., .32 * s, 0.), 1.); }`,
     fragmentShader: `uniform float uDay, uNight; varying vec2 vU; varying float vC; void main() { vec2 p = vU - .5; float r = length(p) * 2., a = atan(p.y, p.x), pet = .55 + .45 * cos(a * 5.);
       if (r > pet) discard; vec3 c = vC < .45 ? vec3(.3, .55, 1.) : vC < .65 ? vec3(.65, .45, 1.) : vC < .85 ? vec3(.95, .95, 1.) : vec3(1., .5, .75); c = mix(vec3(1., .85, .3), c, smoothstep(.12, .26, r));
@@ -108,7 +100,7 @@ function nvmShafts() { const sg = new THREE.InstancedBufferGeometry(), cyl = new
     fragmentShader: `varying float vY, vK; varying vec3 vN, vV; void main() { float f = abs(dot(vN, vV)); float a = vK * pow(f, 1.6) * smoothstep(0., .08, vY) * (1. - smoothstep(.35, 1., vY)) * .5; gl_FragColor = vec4(vec3(1., .86, .55) * a, a); }` }));
   sh.frustumCulled = false; sh.renderOrder = 6; sh.name = 'nvm_shafts'; scene.add(sh); NVM.layers.push(sh); }
 // ---- each frame: flips -> the weights ease to their side (the front creeps), a fresh glow; 4 x a second: the sky; the trees' events
-function nvmTick(dt) { if (!NVM.on) return; if (!NVM.built) nvmBuild(); NVM.t += dt; NVMS.uT.value = NVM.t; NATU.uT.value += dt; NATU.uWind.value.set(NATU.uT.value * 1.1, NATU.uT.value * .45);
+function nvmTick(dt) { if (!NVM.on) return; if (!NVM.built) nvmBuild(); NVM.t += dt; NVMS.uT.value = NVM.t; NATU.uT.value += dt; ngrassTick(dt); if (NVM.gl) NVM.gl.value = .5 + .55 * NATU.uDay.value; NATU.uWind.value.set(NATU.uT.value * 1.1, NATU.uT.value * .45);
   if (NVM.warmN > 0 && --NVM.warmN === 0 && NVM.warmSpot) { natDrop(NVM.warmSpot); NVM.warmSpot = null; }
   const O = TER.own, L = NVM.last, M = L.length, A = NVM.act; for (let q = 0; q < M; q++) { const o = O[q * 4]; if (o === L[q]) continue; L[q] = o; NVM.fr[q] = 1; A.add(q); }
   if (A.size) { const D = NVM.tex.image.data, k = dt / 1.6; for (const q of A) { const s = L[q] ? NVM.sideOf[L[q] - 1] || 0 : 0, tn = s === 1 ? 1 : 0, tm = s === 2 ? 1 : 0;

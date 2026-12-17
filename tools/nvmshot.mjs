@@ -23,14 +23,15 @@ await p.evaluate(() => { const st = document.createElement('style'); st.id = 'hi
   const T = J.ter.TER, N = T.N; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const f = 25 + Math.round(3.5 * Math.sin(i * .33) + 2 * Math.sin(i * .9 + 1)); J.ter.set(i, j, j >= f ? 0 : 1); }
   for (const d of T.decks) for (let j = 0; j < d.nz; j++) for (let i = 0; i < d.nx; i++) J.ter.set(i, d.row + j, d.z0 > T.C[1] * 32 + 6 ? 0 : 1);
   const P = J.player; window.__pin = () => { P.pos.set(T.C[0] * 32 + 70, 0, T.C[1] * 32 + 100); P.vel.set(0, 0, 0); }; });   /* her off to the side (painting nothing) */
-await p.waitForTimeout(3000); await p.evaluate(() => { JAX.nvm.grown(); JAX.nvm.sky(); JAX.nvm.tree(); }); await p.waitForTimeout(20000);
+await p.waitForTimeout(3000); await p.evaluate(() => { JAX.nvm.grown(); JAX.nvm.sky && JAX.nvm.sky(); JAX.nvm.tree && JAX.nvm.tree(); }); await p.waitForTimeout(20000);
 r.s1 = await p.evaluate(() => JAX.nvm.stat());
+const fms = () => p.evaluate(() => new Promise(res => { let n = 0; const t0 = performance.now(); const f = () => { if (++n >= 6) res(+((performance.now() - t0) / n).toFixed(0)); else requestAnimationFrame(f); }; requestAnimationFrame(f); }));   /* mean frame ms (headless: relative only) */
 const C = await p.evaluate(() => [JAX.ter.TER.C[0] * 32, JAX.ter.TER.C[1] * 32]);
-log('overview'); await p.evaluate(([x, z]) => { window.__cam = [[x - 120, 24, z + 95], [x + 10, 6, z - 10], 62]; }, C); await p.waitForTimeout(6000); await p.screenshot({ path: path.join(out, 'nvm_overview.png') }); r.overview = await p.evaluate(() => window.__info);
+log('overview'); await p.evaluate(([x, z]) => { window.__cam = [[x - 120, 24, z + 95], [x + 10, 6, z - 10], 62]; }, C); await p.waitForTimeout(6000); await p.screenshot({ path: path.join(out, 'nvm_overview.png') }); r.overview = await p.evaluate(() => window.__info); r.overview.ms = await fms();
 await p.evaluate(([x, z]) => { window.__cam = [[x + 30, 26, z + 140], [x - 5, 4, z - 30], 64]; }, C); await p.waitForTimeout(5000); await p.screenshot({ path: path.join(out, 'nvm_overview2.png') });
 log('close'); await p.evaluate(([x, z]) => { const T = JAX.ter.TER, i = 12, f = 25 + Math.round(3.5 * Math.sin(i * .33) + 2 * Math.sin(i * .9 + 1)), zb = z - 112 + f * 4; window.__cam = [[x - 104 + i * 4 - 5, 1.7, zb + 7], [x - 104 + i * 4 + 9, .3, zb - 2], 62]; }, C);
-await p.waitForTimeout(5000); await p.screenshot({ path: path.join(out, 'nvm_boundary.png') }); r.close = await p.evaluate(() => window.__info);
+await p.waitForTimeout(5000); await p.screenshot({ path: path.join(out, 'nvm_boundary.png') }); r.close = await p.evaluate(() => window.__info); r.close.ms = await fms();
 log('chase'); await p.setViewportSize({ width: 390, height: 844 }); await p.evaluate(([x, z]) => { window.__cam = null; const P = JAX.player; window.__pin = () => { P.pos.set(x + 6, 0, z + 20); P.vel.set(0, 0, 0); }; const e = document.getElementById('hidehud'); if (e) e.disabled = true; }, C);
-await p.waitForTimeout(6000); await p.screenshot({ path: path.join(out, 'nvm_chase.png') }); r.chase = await p.evaluate(() => window.__info);
+await p.waitForTimeout(6000); await p.screenshot({ path: path.join(out, 'nvm_chase.png') }); r.chase = await p.evaluate(() => window.__info); r.chase.ms = await fms();
 r.s2 = await p.evaluate(() => JAX.nvm.stat());
 console.log(JSON.stringify({ r, errs })); await b.close(); srv.kill();
