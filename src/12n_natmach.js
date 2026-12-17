@@ -110,7 +110,8 @@ function nvmSky() { const N = TER.N, O = TER.own, natT = NVM.sideOf.indexOf(1) +
   // the 32 m blocks of the ground: nature's fraction of each
   const B = 8, R = []; for (let bj = 0; bj < N / B; bj++) for (let bi = 0; bi < N / B; bi++) { let on = 0, nn = 0; for (let j = bj * B; j < bj * B + B; j++) for (let i = bi * B; i < bi * B + B; i++) { if (!terOnBoard(i, j)) continue; on++; if (O[(j * N + i) * 4] === natT) nn++; }
     if (on > 8) R.push({ x: terTileX(bi * B + B / 2 - .5) + TER.tile / 2, z: terTileZ(bj * B + B / 2 - .5) + TER.tile / 2, f: nn / on }); }
-  R.sort((a, b) => b.f - a.f); NVM.regions = R.slice(0, 8).filter(r => r.f > .3);
+  R.sort((a, b) => b.f - a.f); const pick = []; for (const sep of [44, 0]) for (const r of R) { if (pick.length >= 8 || r.f <= .3 || pick.includes(r)) continue; if (pick.every(o => Math.hypot(o.x - r.x, o.z - r.z) >= sep)) pick.push(r); }   /* spread out: the strongest blocks, ~44 m apart first */
+  NVM.regions = pick;
   const k = f => Math.max(0, Math.min(1, (f - .3) / .45));
   for (let i = 0; i < 8; i++) { const r = NVM.regions[i]; NATU.uHole.value[i].set(r ? r.x : 0, r ? r.z : 0, r ? 15 + 10 * r.f : 0, r ? k(r.f) : 0); }
   try { if (WXU.uClr) { for (let i = 0; i < 4; i++) { const r = NVM.regions[i]; WXU.uClr.value[i].set(r ? r.x : 0, r ? r.z : 0, r ? 16 : 0, r ? k(r.f) : 0); } WXU.uThin.value = 1 - .8 * NVM.day; } } catch (e) {}

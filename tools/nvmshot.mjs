@@ -26,9 +26,9 @@ await p.evaluate(() => { const st = document.createElement('style'); st.id = 'hi
 await p.waitForTimeout(3000); await p.evaluate(() => JAX.nvm.grown()); await p.waitForTimeout(12000);
 r.s1 = await p.evaluate(() => JAX.nvm.stat());
 const C = await p.evaluate(() => [JAX.ter.TER.C[0] * 32, JAX.ter.TER.C[1] * 32]);
-log('overview'); await p.evaluate(([x, z]) => { window.__cam = [[x - 135, 78, z + 30], [x + 10, 4, z - 4], 55]; }, C); await p.waitForTimeout(6000); await p.screenshot({ path: path.join(out, 'nvm_overview.png') }); r.overview = await p.evaluate(() => window.__info);
-await p.evaluate(([x, z]) => { window.__cam = [[x + 2, 150, z + 175], [x, 0, z - 10], 50]; }, C); await p.waitForTimeout(5000); await p.screenshot({ path: path.join(out, 'nvm_overview2.png') });
-log('close'); await p.evaluate(([x, z]) => { const T = JAX.ter.TER, i = 30, f = 25 + Math.round(3.5 * Math.sin(i * .33) + 2 * Math.sin(i * .9 + 1)), zb = z - 112 + f * 4; window.__cam = [[x - 104 + i * 4 - 5, 1.7, zb + 7], [x - 104 + i * 4 + 9, .3, zb - 2], 62]; }, C);
+log('overview'); await p.evaluate(([x, z]) => { window.__cam = [[x - 120, 24, z + 95], [x + 10, 6, z - 10], 62]; }, C); await p.waitForTimeout(6000); await p.screenshot({ path: path.join(out, 'nvm_overview.png') }); r.overview = await p.evaluate(() => window.__info);
+await p.evaluate(([x, z]) => { window.__cam = [[x + 30, 26, z + 140], [x - 5, 4, z - 30], 64]; }, C); await p.waitForTimeout(5000); await p.screenshot({ path: path.join(out, 'nvm_overview2.png') });
+log('close'); await p.evaluate(([x, z]) => { const T = JAX.ter.TER, i = 12, f = 25 + Math.round(3.5 * Math.sin(i * .33) + 2 * Math.sin(i * .9 + 1)), zb = z - 112 + f * 4; window.__cam = [[x - 104 + i * 4 - 5, 1.7, zb + 7], [x - 104 + i * 4 + 9, .3, zb - 2], 62]; }, C);
 await p.waitForTimeout(5000); await p.screenshot({ path: path.join(out, 'nvm_boundary.png') }); r.close = await p.evaluate(() => window.__info);
 log('chase'); await p.setViewportSize({ width: 390, height: 844 }); await p.evaluate(([x, z]) => { window.__cam = null; const P = JAX.player; window.__pin = () => { P.pos.set(x + 6, 0, z + 20); P.vel.set(0, 0, 0); }; const e = document.getElementById('hidehud'); if (e) e.disabled = true; }, C);
 await p.waitForTimeout(6000); await p.screenshot({ path: path.join(out, 'nvm_chase.png') }); r.chase = await p.evaluate(() => window.__info);
