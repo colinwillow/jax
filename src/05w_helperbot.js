@@ -377,7 +377,7 @@ function hbPalmSpot(out, k) { const u = Math.max(0, Math.min(1, (k - .2) / .8));
 /* three mechanical stages, each a quick snap with a click: the fold (dir -1) or the unfold (+1) at u in 0..1 -> k */
 function hbStages(u, dir) { const n = 3, i = Math.min(n - 1, Math.floor(u * n)), v = Math.min(1, (u * n - i) / .55), c1 = 1.7, sn = v >= 1 ? 1 : 1 + (c1 + 1) * Math.pow(v - 1, 3) + c1 * Math.pow(v - 1, 2);
   if (HBS.stg !== i) { HBS.stg = i; hbSfx('click', .32, .9 + .1 * i, 1 + .1 * i); } const f = (i + sn) / n; return dir > 0 ? .2 + .8 * f : 1 - .8 * f; }
-function hbSeqHand(dt) { const P = player, T = HBS.HT; HB.yaw = damp(HB.yaw, P.yaw + Math.PI, 6, dt); HBS.palm = true;
+function hbSeqHand(dt) { if (HBS.unf === 'STAGED') return hbSeqStaged(dt); const P = player, T = HBS.HT; HB.yaw = damp(HB.yaw, P.yaw + Math.PI, 6, dt); HBS.palm = true;
   if (HBS.st === 'dep0') { HBS.k = .001; HB.home.copy(HBA.palm); HB.flick = 0; if (HBS.t > T.d0 && (HBA.live || HBS.t > T.d0 + .3)) { HBS.st = 'dep1'; HBS.t = 0; HBS.stg = -1; hbSfx('click', .35, 1.2, 1.3); hbBlink(HBA.palm, 6); } return true; }
   if (HBS.st === 'dep1') { const u = Math.min(1, HBS.t / T.d1); HBS.k = .001 + .199 * _ease(u); HBM.tilt.x = .55; hbPalmSpot(HB.home, HBS.k); HB.flick = Math.sin(HBS.t * 40) > 0 ? 1.8 : 0;
     if (u >= 1) { HBS.st = 'dep2'; HBS.t = 0; HBS.stg = -1; HB.flick = 0; } return true; }
@@ -395,7 +395,37 @@ function hbSeqHand(dt) { const P = player, T = HBS.HT; HB.yaw = damp(HB.yaw, P.y
       HB.sum = false; HBS.st = 'stowed'; HBS.k = 1; HBM.tilt.set(0, 0, 0); HB.home = null; HB.vel = null; HB.g.visible = false; HB.pool.visible = false; HB.lit.visible = false; hbSave(false); hbSumUI(); hbSfx('click', .3, .7, .75); }
     return true; }
   return false; }
+function hbSeqStaged(dt) { const P = player, T = HBS.HT, ST = HBS.ST; HB.yaw = damp(HB.yaw, P.yaw + Math.PI, 6, dt); HBS.palm = true; HBS.k = 1; const pk = HBS.pak || (HBS.pak = {});
+  const at = (u, out = HB.home) => { hbPalmSpot(out, .2 + .8 * u); out.addScaledVector(_hbW.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)), .14); };   /* (real size: a touch further out over the palm) */
+  if (HBS.st === 'dep0') { for (const [k] of HBPK) pk[k] = 1, pk[k + '_u'] = 0; HBS.k = .001; HB.home.copy(HBA.palm); if (HBS.t > T.d0 && (HBA.live || HBS.t > T.d0 + .3)) { HBS.st = 'dep1'; HBS.t = 0; hbSfx('click', .35, 1.2, 1.3); hbBlink(HBA.palm, 6); } return true; }
+  if (HBS.st === 'dep1') { const u = Math.min(1, HBS.t / T.d1); HBM.tilt.x = .55; at(0); HB.flick = Math.sin(HBS.t * 40) > 0 ? 1.8 : 0; HBS.k = u > .05 ? 1 : .001;   /* a flicker-in, PACKED, at his real size */
+    if (u >= 1) { HBS.st = 'dep2'; HBS.t = 0; HB.flick = 0; hbSfx('whirr', .28, .9, 1); } return true; }
+  if (HBS.st === 'dep2') { if (HBS.pin != null) HBS.t = HBS.pin * ST.d2; const u = Math.min(1, HBS.t / ST.d2); hbPak(HBS.t, true); HBM.tilt.x = .55 * pk.body; at(1 - pk.body); HB.flick = HBS.t > 1.05 && HBS.t < 1.2 && Math.sin(HBS.t * 60) > 0 ? 1.7 : 0;
+    if (u >= 1) { HBS.st = 'dep3'; HBS.t = 0; HBA.tgt = 0; HBS.a.copy(HB.home); HB.flick = 0; HBS.pak = null; hbSfx('whirrDn', .25, 1.1, 1.2); } return true; }
+  if (HBS.st === 'dep3') { HBS.palm = false; const u = Math.min(1, HBS.t / T.d3), e = _ease(u); hbSide(HBS.b, P.pos.y + 1.35); HB.home.lerpVectors(HBS.a, HBS.b, e); HB.home.y += Math.sin(u * Math.PI) * .3; HBM.tilt.set(0, 0, 0); HB.yaw = damp(HB.yaw, P.yaw, 4 * u, dt);
+    if (u >= 1) { HBS.st = HBS.sitAfter ? 'sit' : 'out'; if (HBS.sitAfter) HBS.sitP = HB.home.clone(); HBS.sitAfter = false; HBS.hand = false; HB.vel = new THREE.Vector3(); hbMood('happy', 3, 1.4, true); hbSumUI(); } return true; }
+  if (HBS.st === 'stow1') { HBS.palm = false; HBA.tgt = 1; at(1, HBS.b); const d = HB.home.distanceTo(HBS.b); HB.home.lerp(HBS.b, 1 - Math.exp(-(HBA.live ? 9 : 5) * dt));
+    if ((HBA.live && d < .06) || HBS.t > T.s1) { HBS.st = 'stow2'; HBS.t = 0; for (const [k] of HBPK) pk[k] = 0; pk._fold = 0; HBM.spin.set(0, 0, 0); hbSfx('whirrDn', .26, 1, 1.1); } return true; }
+  if (HBS.st === 'stow2') { if (HBS.pin != null) HBS.t = HBS.pin * ST.s2; const u = Math.min(1, HBS.t / ST.s2); hbPakFold(HBS.t); HBM.tilt.x = .55 * pk.body; HBM.spin.set(0, 0, 0); at(1 - pk.body);
+    if (u >= 1) { HBS.st = 'stow3'; HBS.t = 0; } return true; }
+  if (HBS.st === 'stow3') { const u = Math.min(1, HBS.t / T.s3); at(0); HB.flick = Math.sin(HBS.t * 46) > 0 ? 2 : 0; HBS.k = u > .8 ? .001 : 1;   /* the blink-out: a flicker, then gone (no shrink) */
+    if (u >= 1) { hbBlink(HBA.palm, 10); HBA.tgt = 0; HBS.hand = false; HBS.palm = false; HB.flick = 0; HBS.pak = null;
+      HB.sum = false; HBS.st = 'stowed'; HBS.k = 1; HBM.tilt.set(0, 0, 0); HB.home = null; HB.vel = null; HB.g.visible = false; HB.pool.visible = false; HB.lit.visible = false; hbSave(false); hbSumUI(); hbSfx('click', .3, .7, .75); }
+    return true; }
+  return false; }
 HBS.HT = { d0: .38, d1: .22, d2: .95, d3: .6, s1: 1.8, s2: .95, s3: .32 };
+/* (Dec 17, his: "she holds her hand out and then the robot just grows in size ... that effect looks horrible" -- docs/DEPLOY_MOTION.md: a scale-up is not a transform)
+   HELPER UNFOLD: STAGED (default) -- he is his REAL size the whole time; packed = body tipped forward, head sunk into the shell + bowed, arms folded tight against him
+   (shoulder in, elbow shut, forearm turned in), claws shut, antenna folded flat. He UNPACKS through his own joints on staggered beats, each a lock (overshoot, a click /
+   clank): the body rights itself -> the head rises out -> the LEFT arm unfolds -> the RIGHT -> the antenna flips up -> the claws open -> the face wakes. The fold is the same
+   in reverse, then a blink-out at the palm. GROW = the old .2 -> 1 scale (kept for comparison). HBS.pak = per-part pack amounts (1 packed .. 0 open), read by the pose code. */
+HBS.unf = (() => { try { return localStorage.getItem('jax.hbunf') === 'GROW' ? 'GROW' : 'STAGED'; } catch (e) { return 'STAGED'; } })();
+HBS.ST = { d2: 1.25, s2: 1.05 };
+const HBPK = [['body', 0, .34], ['head', .2, .32], ['armL', .38, .36], ['armR', .5, .36], ['ant', .72, .16], ['fing', .82, .16]];   /* [part, start, length] of the unpack (0..1.25 s) */
+function hbPak(t, unpack) { const P = HBS.pak || (HBS.pak = {}); const back = u => { const c1 = 1.7, c3 = c1 + 1; return 1 + c3 * (u - 1) ** 3 + c1 * (u - 1) ** 2; };
+  for (const [k, t0, d] of HBPK) { const u = Math.max(0, Math.min(1, (t - t0) / d)), e = back(u), was = P[k + '_u'] || 0; P[k] = unpack ? 1 - e : e; if ((u >= 1 && was < 1) || (u <= 0 && was > 0)) hbSfx(k === 'armL' || k === 'armR' || k === 'body' ? 'click' : 'click', k.startsWith('arm') ? .38 : .3, k.startsWith('arm') ? .75 : 1.1, k.startsWith('arm') ? .85 : 1.25); P[k + '_u'] = u; } }
+/* (packing: the same beats in REVERSE order -- the claws first, the body last) */
+function hbPakFold(t) { const T = HBS.ST.s2, P = HBS.pak || (HBS.pak = {}); if (P._fold !== 1) { P._fold = 1; for (const [k] of HBPK) P[k + '_u'] = 1; } hbPak(Math.max(0, (T - t) / T * 1.2), true); }   /* the unpack's timeline run backwards */
 /* the blink at the palm: a few tiny cyan + pink sparks (no ball, no disc) */
 function hbBlink(p, n) { for (let q = 0; q < n; q++) hbSpark(p, _hbA.set(rand(-1, 1), rand(.2, 1.4), rand(-1, 1)), rand(.12, .26), rand(.04, .08), q, q % 2 ? [2, .5, 1.5] : [.5, 1.7, 2.1], { drag: 4 }); }
 function hbSeqTick(dt) { const P = player, T = HBS.T; dt *= HBS.slow || 1; /* (debug: a slowed sequence for frame strips) */ HBS.t += dt; if (HBS.hand) return hbSeqHand(dt); HBS.palm = false;
@@ -434,7 +464,7 @@ function hbTick(dt) { hbFrameCarry(); const X = HB.ext; if (HBS.st === 'restore'
   if (HB.dock) { const d = HB.home.distanceTo(_hbA.set(player.pos.x, player.pos.y + 1.25, player.pos.z)); if (d < .9 || HB.foldT > 0) HB.foldT += dt / .42; HB.face = 'happy';
     if (HB.foldT >= 1) { HB.sum = false; HB.dock = false; HB.foldT = 0; HB.home = null; HB.vel = null; HB.g.visible = false; HB.pool.visible = false; HB.lit.visible = false; try { sfxSet('clang', .45, 1.2, 1.35); } catch (e) {} hbSumUI(); return; } }
   { const f = HB.foldT, e = f * f * (3 - 2 * f); HB.g.scale.setScalar(HB.scale * (1 - .92 * e) * HBS.k); } if (!X) hbHintTick(dt); if (HBPB.cone) hbPBTick(dt); if (!X && (HBM.stT -= dt) <= 0) { HBM.stT = .25; hbState(dt); } if (HBM.dazedT > 0) HBM.dazedT -= dt;
-  if (!HBM.init) { HBM.init = true; hbGestureTargets(HB.face, t, HBM.gx); } if (HB.dock || HBS.st === 'dep0' || HBS.st === 'stow2' || HBS.st === 'stow3' || HBS.st === 'dep1' || (HBS.st === 'dep2' && HBS.t < HBS.T.d2 * .45)) HB.face = 'scared'; hbGestureStep(dt);   /* (the fold: arms + claws tucked in) */ const GX = HBM.gx;   /* (the fold: the cower pose = arms + claws pulled in) */
+  if (!HBM.init) { HBM.init = true; hbGestureTargets(HB.face, t, HBM.gx); } if (HB.dock || HBS.st === 'dep0' || HBS.st === 'stow2' || HBS.st === 'stow3' || HBS.st === 'dep1' || (HBS.st === 'dep2' && HBS.t < HBS.T.d2 * .45 && HBS.unf !== 'STAGED')) HB.face = 'scared'; hbGestureStep(dt);   /* (the fold: arms + claws tucked in) */ const GX = HBM.gx;   /* (the fold: the cower pose = arms + claws pulled in) */
   { const S = HBM.spin, T = HBM.tilt; S.x += (-38 * T.x - 5 * S.x) * Math.min(dt, .05); S.z += (-38 * T.z - 5 * S.z) * Math.min(dt, .05); T.x += S.x * dt; T.z += S.z * dt; HB.yaw += S.y * dt; S.y *= Math.exp(-2 * dt); }
   // the hover: a bob + a lazy sway, facing its yaw
   HBS.bobK = damp(HBS.bobK ?? 1, HBS.palm ? 0 : 1, 6, dt); const bob = Math.sin(t * 1.6) * .07 * HBS.bobK, B = HB.bones; HB.g.position.set(HB.home.x, HB.home.y + bob + (X ? X.dy || 0 : 0) + GX[14], HB.home.z); HB.g.rotation.set(Math.sin(t * .9 + 1) * .04 + HBM.tilt.x, HB.yaw + Math.sin(t * .37) * .12, Math.sin(t * .7) * .05 + HBM.tilt.z);
@@ -443,13 +473,16 @@ function hbTick(dt) { hbFrameCarry(); const X = HB.ext; if (HBS.st === 'restore'
      forearm's pivot is now the ELBOW (the GLB rebuilt: his FBX forearm origin sat at its wrist end, so it swung off the upper arm). */
   // the arms: hang (the T-pose's arms down), float with a lag behind the bob; the forearms forward + in; the claws open / close
   for (const s of ['L', 'R']) { const sg = s === 'L' ? -1 : 1, lag = Math.sin(t * 1.6 - .7 + (s === 'L' ? 0 : .4)) * .09, o = s === 'L' ? 0 : 6;   /* (pass 3: the gesture springs drive them; the base = his sheet's pose) */
-    const Lm = HB_ARM.lim, sw = clamp(GX[o], Lm[0][0], Lm[0][1]), dn = clamp(GX[o + 1] + lag * .4, Lm[1][0], Lm[1][1]), fl = clamp(GX[o + 2] + lag * .5, Lm[2][0], Lm[2][1]), tw = clamp(GX[o + 3], Lm[3][0], Lm[3][1]);
+    const Lm = HB_ARM.lim, pa = HBS.pak ? HBS.pak['arm' + s] || 0 : 0, mx = (v, p) => v + (p - v) * pa;   /* (STAGED unfold: the arm folded tight against him -- shoulder in, elbow shut, forearm turned in) */
+    const sw = mx(clamp(GX[o], Lm[0][0], Lm[0][1]), .05), dn = mx(clamp(GX[o + 1] + lag * .4, Lm[1][0], Lm[1][1]), Lm[1][1]), fl = mx(clamp(GX[o + 2] + lag * .5, Lm[2][0], Lm[2][1]), Lm[2][1]), tw = mx(clamp(GX[o + 3], Lm[3][0], Lm[3][1]), .35);
     hbRot('arm_' + s, 0, sg * sw, sg * dn);   /* the shoulder: droop + forward swing, both clamped (a front / side cone) */
     { const b = B['fore_' + s]; b.quaternion.copy(HB.rest[b.name].q).multiply(_hbQ.setFromAxisAngle(_hbV.set(0, 1, 0), sg * fl)).multiply(_hbQ2.setFromAxisAngle(_hbV.set(1, 0, 0), sg * tw)); }   /* the ELBOW: a hinge on its own Y, forward only (0.15..2.1 rad); then the forearm's twist about its own X */ hbRot('hand_' + s, 0, 0, sg * clamp(GX[o + 4], HB_ARM.lim[4][0], HB_ARM.lim[4][1]));
-    const open = clamp(GX[o + 5], 0, 1) * .6; for (let i = 0; i < 3; i++) { const f = B['fing_' + s + '_' + i], r = HB.rest[f.name]; f.quaternion.copy(r.q).multiply(_hbQ.setFromAxisAngle(f.userData.ax, -open + .2)); } }
+    const open = clamp(GX[o + 5], 0, 1) * .6 * (1 - (HBS.pak ? HBS.pak.fing || 0 : 0)) - (HBS.pak ? (HBS.pak.fing || 0) * .15 : 0); for (let i = 0; i < 3; i++) { const f = B['fing_' + s + '_' + i], r = HB.rest[f.name]; f.quaternion.copy(r.q).multiply(_hbQ.setFromAxisAngle(f.userData.ax, -open + .2)); } }
   // the head: looks around now and then (eased) -- or, following, at a robot / her; the antenna lags the bob
   const L = HB.look; if ((L.t -= dt) <= 0) { L.t = rand(2.2, 5); L.ty = Math.random() < .3 ? 0 : rand(-.9, .9); L.tp = rand(-.25, .18); }
   L.y = damp(L.y, L.ty, 3.2, dt); L.p = damp(L.p, L.tp, 3.2, dt); hbRot('head', L.p + GX[13], L.y, GX[12]); hbRot('antenna', Math.sin(t * 1.6 - 1.3) * .08, 0, Math.sin(t * 1.1 - 1.6) * .1);
+  if (HBS.pak) { const pk = HBS.pak, hd = B.head, an = B.antenna; if (hd) { const ph = pk.head || 0; hbRot('head', (L.p + GX[13]) * (1 - ph) + .55 * ph, L.y * (1 - ph), GX[12] * (1 - ph)); hd.position.copy(HB.rest.head.p).multiplyScalar(1 - .42 * ph); }   /* the head SINKS into the shell + bows */
+    if (an) { const pa = pk.ant || 0; an.quaternion.multiply(_hbQ.setFromEuler(_hbE.set(-1.45 * pa, 0, 0))); } } else if (B.head && HB.rest.head && !B.head.position.equals(HB.rest.head.p)) B.head.position.copy(HB.rest.head.p);
   // glow: brighter at night; the shimmer + the ground ring
   /* the glow: the heroes' own (their night ramp is in the shader); here only his two live touches on its keys -- ALERT / WARNING tint the cyan key RED,
      and the 05x puck's materialise flicker (HB.flick) multiplies every key */
@@ -522,6 +555,7 @@ function hbTick(dt) { hbFrameCarry(); const X = HB.ext; if (HBS.st === 'restore'
   setTimeout(() => { if (typeof PEZ !== 'undefined' && PEZ.add) PEZ.add('hbsum', () => typeof selecting === 'undefined' || !selecting); }, 0); }
 // ---- perf + debug
 setTimeout(() => { if (typeof perfRow !== 'function') return; const row = (lbl, fn, tap) => { const b = document.createElement('button'), l = () => b.textContent = lbl + ': ' + fn(); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); tap(); l(); }); perfRow('PLAYER & MOVES', b); };
+  row('HELPER UNFOLD', () => HBS.unf === 'STAGED' ? 'STAGED (real size, joints unfold)' : 'GROW (old scale-up)', () => { HBS.unf = HBS.unf === 'STAGED' ? 'GROW' : 'STAGED'; try { localStorage.setItem('jax.hbunf', HBS.unf); } catch (e) {} });
   row('HELPER SUMMON', () => HBS.mode === 'HAND' ? 'HAND (from her free hand)' : 'OLD (folds beside her)', () => { HBS.mode = HBS.mode === 'HAND' ? 'OLD' : 'HAND'; try { localStorage.setItem('jax.hbsum2', HBS.mode); } catch (e) {} });
   row('HELPER ROBOT (DEV: follows her)', () => HB.on ? 'ON' : 'OFF', () => { HB.on = !HB.on; try { localStorage.setItem('jax.hbdev', HB.on ? '1' : '0'); } catch (e) {} HB.home = null; });
   row('ROBOT HEAD LIGHT', () => HB.light ? 'ON (spot + beam)' : 'OFF', () => { HB.light = !HB.light; try { localStorage.setItem('jax.hblight', HB.light ? '1' : '0'); } catch (e) {} hbLight(); });
