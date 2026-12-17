@@ -225,6 +225,7 @@ function animate(dt, moveLocal, speed01) {
   else if (P.slamAfter > 0 && act.slam) { over = 'slam'; overT = SLAM.imp + (SLAM.after - P.slamAfter) * SLAM.afterRate; } // the follow-through
   else if (P.slam && !P.grounded && act.chop) { over = 'chop'; overT = SWING.from; } // (no slam clip: the pickaxe raised overhead)
   else if (P.mel && act[P.mel.clip]) { over = P.mel.clip; overT = (P.mel.span0 || 0) * P.mel.len + P.mel.u * P.mel.len * (P.mel.span || 1); }
+  else if (P.rch && P.rch.clip && act[P.rch.clip] && P.grounded) { over = P.rch.clip; overT = P.rch.ct; } /* (12m REACH + GRAB) the height band's base clip, on the reach's own clock */
   else if (P.aflip && act.tuck && !P.aflip.fast) { over = P.aflip.settle && act.flip_open ? 'flip_open' : 'tuck'; overT = 0; }
   else if (P.frollT > 0 && P.grounded && act.fallroll) { over = 'fallroll'; overT = FROLL.from + (FROLL.dur - P.frollT) * FROLL.speed; }
   else if (P.hitT > 0 && act.hithead1 && P.grounded && !(typeof shWouldBlock === 'function' && shWouldBlock(P))) { over = P.hitN % 2 ? 'hithead2' : 'hithead1'; overT = .1 + (.55 - P.hitT) * 1.3; }
@@ -255,7 +256,7 @@ function animate(dt, moveLocal, speed01) {
   // COMBAT.hold after the last shot; the RPG rides the shoulder all the time
   const pisDown = isPis() && !(P.aimNow || input.firing || P.downT > 0 || (P.shotT != null && clock - P.shotT < AIMUP.hold) /* (612) a touch shot: raised for its aim */ || (tposeOn() && !tqIdle())); /* (629) TITLE POSE IDLE: her own idle, the gun down */ /* (build 493) on the title EVERY hero stands in the upright ready stance (CYANIDE's own idle hunched + bowed her head: the 'looking down' look); the cursor aims it (titleAim) */ // (his, build 58: the moment the thumb leaves the right stick she runs free)
   const bare = weapon() === 'none'; /* (build 474, his: "she goes unarmed, but she's running around in a RIFLE POSE ... she should be running around UNARMED"): no gun = no hold, the plain runs */
-  const holdUp = !DANCEN.has(over) && !P.kd && !swapping && !nade && !bare && !idle2 && !pisDown && !(MELCLIPS.includes(over) || over === 'slam' || over === 'tuck' || over === 'flip_open' || over === 'chop' || over === 'sweep' || over === 'roll' || over === 'flip' || over === 'slide' || over === 'fallroll' || over === 'hithead1' || over === 'hithead2') && (P.grounded || shooting || over === 'jump' || over === 'land');
+  const holdUp = !DANCEN.has(over) && !P.kd && !swapping && !nade && !bare && !idle2 && !pisDown && !(MELCLIPS.includes(over) || over === 'slam' || over === 'tuck' || over === 'flip_open' || over === 'chop' || over === 'sweep' || over === 'roll' || over === 'flip' || over === 'slide' || over === 'fallroll' || over === 'hithead1' || over === 'hithead2' || (over && over.startsWith('rch_'))) && (P.grounded || shooting || over === 'jump' || over === 'land');
   /* (05z) ON BLADES: his move brain's weight table (girlAnimMoves r159) is the base layer -- a move above (melee, a hit, a slide) still wins */
   const skT = !over && (P.sk || (typeof cskOn === 'function' && cskOn() && P.grounded && P.skc && SKFD.k > .6)) && act.sk_idle_normal && typeof skBrain === 'function' ? skBrain(P, dt, act) : null; /* (1744) + the city skates on the ground */
   if (over) lo[over] = 1;

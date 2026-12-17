@@ -62,7 +62,8 @@ function update(dt) {
   if (WARMUP.hold && !selecting) { player.grace = Math.max(player.grace || 0, .5); } /* (1059) behind the warm-up: no damage */
   if (selecting || player.kd || player.readyT > 0 || WARMUP.hold) { input.move.set(0, 0); /* readyT: READY... GO! after a respawn (12b) */ input.aiming = input.firing = input.jump = input.roll = input.swing = false; throwReq.set(0, 0, 0); }
   const P = player; P.dtLast = dt;
-  try { jetPre(P, dt); } catch (e) { if (!JETV.err) { JETV.err = 1; console.warn('jet', e); } } /* (05q) THE JET: parked in the city; the ride eats the sticks first */
+  try { jetPre(P, dt); } catch (e) { if (!JETV.err) { JETV.err = 1; console.warn('jet', e); } }
+  try { if (typeof rchPre === 'function') rchPre(P, dt); } catch (e) {} /* (12m REACH + GRAB) her walk to the shelf: the stick driven for her, the other verbs held off */ /* (05q) THE JET: parked in the city; the ride eats the sticks first */
   if (BIKE.on || BIKE.city) { try { bikePre(P, dt); } catch (e) { if (!BIKE.err) { BIKE.err = 1; console.warn('bike', e); } } } /* (05m) ?sb=bike: the ride eats the sticks first; she sits on it */
   gravTick(dt, P); // (build 224/226) the gravity field: off the flat world she moves in the LOCAL frame of the face she is on (00b_gravity). FLAT: returns at once
   if (typeof bcamOwn === 'function' && bcamOwn()) bcamYaw(P, dt); else { const dY = (input.turn || 0) * CTRL.rate * dt * camTurnDir(); camYaw += dY; const R = pads.R; if (R.id !== null) { R.turnT = (R.turnT || 0) + dt; if (R.turnT < SWK.win) R.turnAcc = (R.turnAcc || 0) + dY; else R.turnAcc = 0; } } /* (06 SWK) a young touch's turn is kept on account: a swipe gives it back */ // default: stick right swings the view right; the ⇄ button flips it
@@ -470,7 +471,8 @@ function update(dt) {
     try { coverGunUp(dt); } catch (e) { if (!CGU.err) { CGU.err = 1; console.warn('cover gun up', e); } } /* (07e) COVER GUN UP: the gun held up against the wall */
     try { shPose(dt); } catch (e) { if (!SHP.err) { SHP.err = 1; console.warn('shield pose', e); } } /* (12e) THE SHIELD POSE: standing with the shield up */
     try { rlaTick(dt); } catch (e) { if (!RLA.err) { RLA.err = 1; console.warn('reload anim', e); } } /* (09h) RELOAD ANIM: the arms + head over the aim layers, before the guns are placed from the hands */
-    try { hbArmPose(dt); } catch (e) { if (!HBA.err++) console.warn('helper hand', e); } /* (05w) THE HAND SUMMON: her free hand out, palm up, while the helper robot unfolds from / folds into it */
+    try { hbArmPose(dt); } catch (e) { if (!HBA.err++) console.warn('helper hand', e); }
+    try { if (typeof reachPose === 'function') reachPose(dt); } catch (e) { if (!RCH.err++) console.warn('reach pose', e); } /* (12m) REACH + GRAB: lean, tiptoe, head look, the hand IK onto the item */ /* (05w) THE HAND SUMMON: her free hand out, palm up, while the helper robot unfolds from / folds into it */
     P.handK = damp(P.handK || 0, P.holdUp && !P.posedRpg ? 0 : 1, HANDK.rate, dt); // his RPG pose holds it IN HAND, exactly as he placed it
     const wr = handBone();
     if (P.handK > .001 && wr) {
@@ -484,7 +486,7 @@ function update(dt) {
     if (launcher.visible && P.holdUp && !P.posedRpg) rpgHold(gravVis(right.clone()), gravVis(new THREE.Vector3(fx, 0, fz)));
     pistolDraw(gravVis(right.clone()), gravVis(new THREE.Vector3(fx, 0, fz))); longGunUpdate(); if ((isPis() && weapon() !== 'dual') || isLong()) { const ge = gunEls(); P.gunEl = ge.length ? ge[0] : null; } /* (612) the barrel as drawn: gunArmAim's feedback */ flourishTick(dt); celeApply(dt) /* (12c) the kill celebration on the guns */; slingTick(dt) /* (12d) the slingshot: arms + band */; /* (09) the swap flourish, on the weapon's bone */ gunCatchArm(); /* (build 363) the equip catch pose (05g) */ gunLights(dt); if (typeof skxfTick === 'function') skxfTick(dt); /* (05zt) the skates' fold-on / fold-off hop */ if (typeof skLandBendUndo === 'function') skLandBendUndo(); if (typeof skCrouch === 'function') skCrouch(dt); if (typeof skTstop === 'function') skTstop(dt); if (typeof skStand === 'function') skStand(dt); if (typeof skPump === 'function') skPump(dt); /* (05z COAST PUMP) */ if (typeof skCharge === 'function') skCharge(dt); /* (05z BLADE CHARGE TUCK) */ if (typeof skLandBend === 'function') skLandBend(dt); /* (05z SKATE LAND BEND) */ if (typeof skRace === 'function') skRace(dt); /* (05z BOOST STRIDE) */ if (typeof skAirSwing === 'function') skAirSwing(dt); /* (05z AIR SHOOT LEG SWING) */ /* (05z 1683) the RL air crouch, before the pin / the skates */ if (typeof ridePin === 'function') ridePin(); /* (05y 1631) the blades' air tilt re-pinned to the hips she is drawn with */ headLamps(dt); if (typeof skateFeet === 'function') skateFeet(dt); /* (05z) the skates on her feet, from her foot bones */
   } else { launcher.visible = false; pick.visible = false; swordGlow(dt); }
-  try { gripCurl(dt, false); } catch (e) { if (!GRIP.err) { GRIP.err = 1; console.warn('finger grip', e); } } try { if (!selecting) geFingers(); } catch (e) {} /* (09i GRIP EDITOR) the fingers */ /* (09, his 864) the FINGER GRIP: after every arm / hand / gun placement of the frame */
+  try { gripCurl(dt, false); } catch (e) { if (!GRIP.err) { GRIP.err = 1; console.warn('finger grip', e); } } try { if (!selecting) geFingers(); } catch (e) {} try { if (typeof rchFingers === 'function') rchFingers(); } catch (e) {} /* (12m) the fingers round the item */ /* (09i GRIP EDITOR) the fingers */ /* (09, his 864) the FINGER GRIP: after every arm / hand / gun placement of the frame */
 
   // the CAMERA button EASES between its two views (every number glides toward the target view)
   let camRate = 3.2;
@@ -1532,6 +1534,7 @@ const SANDBOXES = [
   { q: 'sb=skatepark', name: 'SKATE PARK', d: 'the seeded SKATE PARK BLOCK generator: a measured line (BIG ramp -> deck -> curved rail -> floating ramps -> launch pad -> a power-up up top), quarter pipes + decks, kickers, rails; NEW SEED on top (12l)' },
   { q: 'sb=territory', name: 'TERRITORY', d: 'the DOMINATION test, step (a): the plus map (4 arms, a contested middle), the 8 m tile board, 4 colour teams vs bots, a 5 / 10 / 15 min clock (12h)' },
   { q: 'sb=nature', name: 'BACK TO NATURE', d: 'slice 1: a few city blocks under a low voxel storm: bust a building, take the SEED from the rubble, PLANT it on clear ground -- the ground greens, a tree grows, the clouds part for a god ray; every tree brightens the sky toward day (12m)' },
+  { q: 'sb=reach', name: 'REACH SHELF', d: 'ARTICULATE 1: a shelf of items at floor / waist / chest / overhead, front and back. Walk up, HOLD interact: she looks, steps in, reaches (a base clip per height + hand IK), grabs, pulls it in (12m)' },
   { q: 'sb=chamber', name: 'ASSEMBLY CHAMBER', d: 'the start-screen set (title / locker / drops): ring, platform, beam, cables, consoles, holograms. perf LOOK: CHAMBER VIEW TITLE / WIDE / KIT (08e)', title: 1 },
 ];
 // (874) the sandbox this page is (by its query), and a small label at the top in play -- "SANDBOX · NAME" (he forgets he's in one). Hidden on the title and in
