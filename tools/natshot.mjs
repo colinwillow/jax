@@ -19,7 +19,7 @@ await page.evaluate(() => { for (const d of document.querySelectorAll('body div'
 const stat = async n => { const s = await page.evaluate(() => { const N = JAX.nature.NAT, R = JAX.renderer.info.render; return { calls: R.calls, tris: R.triangles, clouds: N.clN, trees: N.trees.length, have: N.have, seeds: N.seeds.length, level: N.level, time: N.trees.length, err: N.err }; }); console.log(n, JSON.stringify(s)); };
 const cam = (o) => page.evaluate(o => { JAX.camHook = (cam, P) => { const a = P.yaw + (o.yaw || 0), s = Math.sin(a), c = Math.cos(a), p = o.at || P.pos; cam.position.set(p.x - s * o.d, p.y + o.h, p.z - c * o.d); cam.lookAt(p.x + s * (o.ahead || 6), p.y + (o.ly || 2), p.z + c * (o.ahead || 6)); cam.fov = o.fov || 60; cam.updateProjectionMatrix(); }; }, o);
 const shot = async n => { await page.waitForTimeout(400); await page.screenshot({ path: path.join(out, n + '.png') }); await stat(n); };
-await cam({ d: 9, h: 3.5, ly: 9, ahead: 14 }); await page.waitForTimeout(2500); await shot('1_storm');
+await cam({ d: 9, h: 3.5, ly: 11, ahead: 14 }); await page.waitForTimeout(2500); await shot('1_storm');
 // the nearest big building
 // find a building next to her: march out from her position along 8 headings to the first block column
 const spot = await page.evaluate(() => new Promise(res => { JAX.camHook = ((h) => (cam, P) => { window.__her = { x: P.pos.x, y: P.pos.y, z: P.pos.z, yaw: P.yaw }; h(cam, P); })(JAX.camHook); setTimeout(() => res(window.__her), 300); }));
@@ -38,14 +38,19 @@ await page.evaluate(s => { const P = JAX.nature; JAX.camHook = null; }, s0);
 await page.evaluate(s => new Promise(res => { const h = (cam, P) => { P.pos.set(s.x, s.y + .1, s.z); P.vel.set(0, 0, 0); }; JAX.camHook = h; setTimeout(() => { JAX.camHook = null; res(); }, 1200); }), s0);
 await stat('took');
 // plant at a clear spot near her
-await page.evaluate(() => { JAX.nature.NAT.grow = 3; });
+await page.evaluate(() => { JAX.nature.NAT.grow = 7; });
 const pl = await page.evaluate(() => new Promise(res => { JAX.camHook = (cam, P) => { window.__her = { x: P.pos.x, z: P.pos.z, y: P.pos.y }; }; setTimeout(() => { const h = window.__her, c = JAX.nature.clear; JAX.camHook = null; for (let r = 2; r < 30; r++) for (let a = 0; a < 6.28; a += .3) { const x = h.x + Math.cos(a) * r, z = h.z + Math.sin(a) * r; if (c(x, z) && c(x + 3, z) && c(x - 3, z) && c(x, z + 3) && c(x, z - 3)) { const N = JAX.nature.NAT; N.have = Math.max(N.have, 1); N.have--; N.have++; res({ x, z, ok: !!JAX.nature.plant(x, z) && (N.have--, true) }); return; } } res(null); }, 400); }));
 console.log('plant', JSON.stringify(pl));
-const T0 = pl; const tc = { at: { x: T0.x, y: 0, z: T0.z }, d: 11, h: 4, ly: 3.5, ahead: -11 + 11, fov: 62, yaw: .6 };
-await cam(tc); await page.waitForTimeout(2600); await shot('3_midgrowth');
-for (let w = 0; w < 60 && !(await page.evaluate(() => JAX.nature.NAT.trees[0] && JAX.nature.NAT.trees[0].t > 4.5)); w++) await page.waitForTimeout(1000); await cam({ ...tc, d: 16, h: 3, ly: 9 }); await page.waitForTimeout(1200); await shot('4_godray'); console.log('rays', JSON.stringify(await page.evaluate(() => JAX.nature.rays())));
+const T0 = pl; const tc = { at: { x: T0.x, y: 0, z: T0.z }, d: 13, h: 4.5, ly: 3.2, ahead: 0, fov: 62, yaw: .6 };
+await cam(tc); let si = 0;
+for (const [tt, n] of [[.25, 'g1_crack'], [1.2, 'g2_roots'], [2.4, 'g3_waves'], [3.6, 'g4_branches'], [5.2, 'g5_tear'], [7.5, 'g6_settled']]) {
+  for (let w = 0; w < 120 && !(await page.evaluate(tt => JAX.nature.NAT.trees[0] && JAX.nature.NAT.trees[0].t >= tt, tt)); w++) await page.waitForTimeout(150);
+  await shot(n); }
+console.log('rays', JSON.stringify(await page.evaluate(() => JAX.nature.rays())));
+await cam({ at: { x: T0.x, y: 0, z: T0.z }, d: 6.5, h: 2.2, ly: 3.4, ahead: 0, fov: 58, yaw: 2.2 }); await page.waitForTimeout(1500); await shot('4_tree_close');
 for (const [dx, dz] of [[14, 4], [-6, 15]]) await page.evaluate(([x, z]) => JAX.nature.plant(x, z), [T0.x + dx, T0.z + dz]);
-for (let w = 0; w < 90 && !(await page.evaluate(() => JAX.nature.NAT.trees.every(T => T.t > 4.5))); w++) await page.waitForTimeout(1000); await cam({ at: { x: T0.x + 3, y: 0, z: T0.z + 6 }, d: 22, h: 6, ly: 10, ahead: 0, fov: 66, yaw: .3 }); await page.waitForTimeout(2500); await shot('5_after3');
+for (let w = 0; w < 120 && !(await page.evaluate(() => JAX.nature.NAT.trees.every(T => T.t > 8))); w++) await page.waitForTimeout(1000);
+await cam({ at: { x: T0.x + 3, y: 0, z: T0.z + 6 }, d: 24, h: 6, ly: 12, ahead: 0, fov: 66, yaw: .3 }); await page.waitForTimeout(2500); await shot('5_after3');
 const fps = await page.evaluate(() => new Promise(r => { const t = []; let l = 0, n = 0; const f = now => { if (l) t.push(now - l); l = now; if (++n < 30) requestAnimationFrame(f); else { t.sort((a, b) => a - b); r(t[t.length >> 1]); } }; requestAnimationFrame(f); }));
 console.log('frame ms (headless)', fps.toFixed(1));
 await browser.close(); srv.kill();

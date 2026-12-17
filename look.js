@@ -29,7 +29,8 @@ export const LOOKU = { uLkLook: { value: 1 }, uLkBands: { value: 4 }, uLkBandK: 
    scatter glow toward the sun / moon (the 'shaft' read, without occlusion). Uniforms only: switching never recompiles. Unlit neon (MeshBasic) is not
    fogged by this, so it still glows through the gloom. */
 export const AFU = { uAfMode: { value: 0 }, uAfK: { value: .03 }, uAfH: { value: 2.6 }, uAfB: { value: 0 }, uAfT: { value: 0 }, uAfWind: { value: new THREE.Vector2(.6, .25) },
-  uAfCol: { value: new THREE.Color(.16, .13, .26) }, uAfSun: { value: new THREE.Vector3(0, 1, 0) }, uAfSunC: { value: new THREE.Color(.5, .38, .55) }, uAfMax: { value: .82 }, uAfNz: { value: .9 } };
+  uAfCol: { value: new THREE.Color(.16, .13, .26) }, uAfSun: { value: new THREE.Vector3(0, 1, 0) }, uAfSunC: { value: new THREE.Color(.5, .38, .55) }, uAfMax: { value: .82 }, uAfNz: { value: .9 },
+  uAfClr: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) } };   /* (12m BACK TO NATURE) up to 4 round patches (x, z, r, k) where the mist burns off */
 KL.afu = AFU;
 const AFFS = `
   #ifdef USE_FOG
@@ -38,6 +39,7 @@ const AFFS = `
     afI = uAfK * exp(-max(afY0, 0.0) / uAfH) * (abs(afDy) > 1e-4 ? (1.0 - exp(-afDy * afL)) / afDy : afL);
     vec2 afQ = vAfW.xz * 0.045 + uAfWind * uAfT * 0.02; float afN = afN2(afQ) * 0.65 + afN2(afQ * 2.3 + 7.1) * 0.35;
     afI *= mix(1.0, 0.35 + 1.3 * afN, uAfNz);
+    for (int i = 0; i < 4; i++) { vec4 c = uAfClr[i]; if (c.w > 0.0) afI *= 1.0 - c.w * (1.0 - smoothstep(c.z * 0.45, c.z, distance(vAfW.xz, c.xy))); }
     if (uAfMode > 1.5) { float st = min(afL, 60.0) / 6.0, j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), acc = 0.0;
       for (int i = 0; i < 6; i++) { vec3 p = cameraPosition + afR * (st * (float(i) + j)); float h = exp(-max(p.y - uAfB, 0.0) / (uAfH * 1.6));
         vec3 q = p * 0.07 + vec3(uAfWind.x, 0.05, uAfWind.y) * uAfT * 0.03; float n = afN3(q) * 0.6 + afN3(q * 2.1 + 3.7) * 0.4; acc += h * smoothstep(0.42, 0.85, n); }
@@ -47,7 +49,7 @@ const AFFS = `
     gl_FragColor.rgb = mix(gl_FragColor.rgb, afC, afA); }
   #endif
 `;
-const AFHEAD = `uniform float uAfMode, uAfK, uAfH, uAfB, uAfT, uAfMax, uAfNz; uniform vec2 uAfWind; uniform vec3 uAfCol, uAfSun, uAfSunC; varying vec3 vAfW;
+const AFHEAD = `uniform float uAfMode, uAfK, uAfH, uAfB, uAfT, uAfMax, uAfNz; uniform vec4 uAfClr[4]; uniform vec2 uAfWind; uniform vec3 uAfCol, uAfSun, uAfSunC; varying vec3 vAfW;
 float afH1(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float afN2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(afH1(i), afH1(i + vec2(1, 0)), f.x), mix(afH1(i + vec2(0, 1)), afH1(i + vec2(1, 1)), f.x), f.y); }
 float afH3(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
