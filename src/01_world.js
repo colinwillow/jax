@@ -1283,7 +1283,8 @@ function updateChunks() {
     const cx = pcx + dx, cz = pcz + dz;
     if (hubStrip(cx, cz)) continue;   /* (build 619) only the plus's cross is authored */
     if (typeof TER !== 'undefined' && TER.on && terSkip(cx, cz)) continue;   /* (12h TERRITORY) only the map's plus is generated */
-    if (typeof SKPK !== 'undefined' && SKPK.on && skpSkip(cx, cz)) continue;   /* (12l SKATE PARK) the block's footprint is the park's */
+    if (typeof SKPK !== 'undefined' && SKPK.on && skpSkip(cx, cz)) continue;
+    if (typeof FRX !== 'undefined' && FRX.on && frxSkip(cx, cz)) continue;   /* (12n FRACTURE) the lot is the houses' */   /* (12l SKATE PARK) the block's footprint is the park's */
     if (typeof NAT !== 'undefined' && NAT.on && natSkip(cx, cz)) continue;   /* (12m BACK TO NATURE) only the fixed slice */
     if (chunks.has(cx + ',' + cz)) continue;
     const d = Math.hypot(cx * cs - P.pos.x, cz * cs - P.pos.z), dl = Math.hypot(cx * cs - ax, cz * cs - az);

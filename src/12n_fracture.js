@@ -1,0 +1,360 @@
+// ================================================================ FRACTURE SANDBOX (sandbox ?sb=fracture; Colin, Dec 17: "houses that look like normal houses -- not
+// blocks -- and blow apart into huge numbers of varied pieces, and it still runs on a phone. See how far we can push the same idea, optimised.")
+// SLICE 1, no enemies: three houses on a lawn (A: two-storey clapboard colonial, B: hip-roof bungalow with a long porch, C: three-storey brick townhouse).
+// THE ASSETS are pre-fractured OFFLINE (tools/fracture/houses.py under the Blender pipeline's headless python + Draco): per house ONE glb with three meshes --
+//   intact (the house as normal meshes), big (level 1: Voronoi chunks of every part), small (level 2: every big chunk fractured again) -- plus a json:
+//   per big chunk its centre / box / part / neighbours / anchored / small range; per small its centre + half size. Cut faces carry their own core
+//   surface (broken plaster, broken brick, raw wood, concrete, glass).
+// DRAWING: one material (one shader program) for everything. Every vertex knows its chunk (_chunk) and its surface (_tile, a layer of one 12-layer
+//   texture array drawn here at load). A chunk's POSE (position, scale, quaternion) is two texels of a float texture: the vertex shader moves the chunk.
+//   So each house is 1 draw intact, then 2 draws broken (big + small), however many pieces fly: no per-piece draw, no per-piece material. The small mesh is
+//   drawn only over the index range of the big chunks opened so far (the big chunks are Morton-ordered offline, so a blast's pieces sit close together).
+// BREAKING: a hit / blast swaps the house's intact mesh for its big chunks. Only the chunks inside the blast go dynamic: the CORE breaks straight to small
+//   chunks (level 2), the ring round it goes as big chunks. A bullet knocks a few small pieces out of the big chunk it hits. Then THE SUPPORT GRAPH
+//   (chunk -> the chunks it touches; anchored = on the ground; glass / trim / shutters are WEAK: held, never holding) is walked from the ground: what
+//   still connects HANGS, what doesn't COLLAPSES as one compound body per island (a roof falls as a roof). A body that lands hard breaks: an island into
+//   a few slabs, a big chunk into its small chunks.
+// PHYSICS (perf MISC: FRACTURE PHYSICS): RAPIER (default) = big chunks + islands are real rigid bodies (convex hulls) in their own Rapier world, landing
+//   on the still-standing house (its chunks are fixed hulls) and on each other; the small chunks ride our own light solver (gravity, spin, a rubble
+//   height grid of everything standing + settled: floors, wall tops, rubble piles, no piece-to-piece). OWN = everything on the light solver (no download).
+//   OFF = no simulation: a broken piece just vanishes in dust (the render cost alone).
+//   Bodies SLEEP fast (still for .35 s) and freeze into rubble (a fixed hull: the next pieces land on it). Small pieces lie for DEBRIS LIFETIME, then sink
+//   into the ground and are gone. HARD CAPS: ACTIVE BODIES (awake big chunks + islands) and DEBRIS (awake small pieces): past the cap the oldest piece
+//   freezes / sinks early. Dust puffs ride along (a puff per broken chunk, impacts, a trail off the fast ones -- all budgeted per frame).
+// HUD (top left): bodies, debris, chunks drawn, draws, tris, frame ms, physics ms + RESET. Perf MISC: FRACTURE LEVEL / ACTIVE BODY CAP / DEBRIS CAP /
+//   DEBRIS LIFETIME / PHYSICS + RESET. Debug: JAX.frx (state), JAX.frxBlast(x, y, z, R), JAX.frxShot(x, y, z).
+var FRX = { on: /[?&]sb=fracture\b/.test(location.search), C: [0, -192], ready: false, loading: false, err: null, houses: [], placed: false,
+  phone: typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches,
+  lvl: 2, cap: 0, dcap: 0, life: 4, phys: 'RAPIER', bodies: [], debris: [], g: 18, W: null, wReady: false, colQ: [], acc: 0, msPh: 0, msPhS: 0, fx: 0, snd: 0,
+  hud: null, hudT: 0, dc0: 0, tc0: 0, fT: 0, fms: 0, fmsS: 0, dirty: false, n: { blasts: 0, shots: 0 }, statics: [] };
+FRX.cap = FRX.phone ? 40 : 100; FRX.dcap = FRX.phone ? 450 : 1200;
+for (const [k, key, lo, hi] of [['lvl', 'jax.frxlvl', 1, 2], ['cap', 'jax.frxcap', 4, 400], ['dcap', 'jax.frxdcap', 0, 4000], ['life', 'jax.frxlife', .5, 30]]) try { const v = parseFloat(localStorage.getItem(key)); if (v >= lo && v <= hi) FRX[k] = v; } catch (e) {}
+try { const v = localStorage.getItem('jax.frxphys'); if (v === 'OWN' || v === 'OFF' || v === 'RAPIER') FRX.phys = v; } catch (e) {}
+function frxSkip(cx, cz) { if (!FRX.on) return false; const cs = CH.size; return Math.abs(cx * cs - FRX.C[0]) < 44 + cs / 2 && Math.abs(cz * cs - FRX.C[1]) < 30 + cs / 2; }
+const FRXH = [{ f: 'house_a', x: -14, z: 0 }, { f: 'house_b', x: 1, z: -1 }, { f: 'house_c', x: 15.5, z: 0 }];
+const FRXT = { SIDING: 0, SHINGLE: 1, BRICK: 2, PAINT: 3, PLASTER: 4, WOOD: 5, TRIM: 6, GLASS: 7, DOOR: 8, CONCRETE: 9, BRICKCUT: 10, FLOOR: 11 };
+const FRXWEAK = { glass: 1, trim: 1, shutter: 1, door: 1 };
+const FRXSND = { wall: 'imp_wood', roof: 'imp_wood', floor: 'imp_wood', trim: 'imp_wood', shutter: 'imp_wood', door: 'imp_wood', post: 'imp_wood', glass: 'imp_glass', found: 'imp_rock', chimney: 'imp_rock' };
+
+// ---------------------------------------------------------------- THE SURFACES: one texture array, 12 layers of 512 px, drawn once (all tinted by the vertex colour)
+function frxAtlas() { if (FRX.atlas) return FRX.atlas; const S = 512, N = 12, data = new Uint8Array(S * S * 4 * N), cv = document.createElement('canvas'); cv.width = cv.height = S;
+  const g = cv.getContext('2d', { willReadFrequently: true }); let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+  const grit = (n, a, s0 = 1, s1 = 3, dark = true) => { for (let i = 0; i < n; i++) { const v = dark ? Math.floor(rnd() * 90) : 160 + Math.floor(rnd() * 95); g.fillStyle = `rgba(${v},${v},${v},${a * (.4 + rnd() * .6)})`; const s = s0 + rnd() * (s1 - s0); g.fillRect(rnd() * S, rnd() * S, s, s); } };
+  const base = v => { g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(0, 0, S, S); };
+  const L = [
+    () => { base(236); const n = 8, h = S / n; for (let i = 0; i < n; i++) { const y = i * h; const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, '#c9c9c9'); gr.addColorStop(.12, '#f4f4f4'); gr.addColorStop(.85, '#e6e6e6'); gr.addColorStop(1, '#a8a8a8'); g.fillStyle = gr; g.fillRect(0, y, S, h); }   /* SIDING: 8 clapboards a tile (25 cm), a shadow line under each lap */
+      for (let i = 0; i < 260; i++) { g.strokeStyle = `rgba(120,120,120,${.04 + rnd() * .05})`; g.lineWidth = 1; const y = rnd() * S; g.beginPath(); g.moveTo(0, y); g.lineTo(S, y + rnd() * 2 - 1); g.stroke(); } grit(900, .08, 1, 2); },
+    () => { base(150); const rows = 10, h = S / rows; for (let r = 0; r < rows; r++) { let x = (r % 2) * -26 - rnd() * 20; while (x < S) { const w = 34 + rnd() * 30, v = 120 + Math.floor(rnd() * 70);   /* SHINGLES: staggered tabs, each its own grey, a dark gap + a shadow at the butt */
+          g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(x, r * h, w - 3, h); g.fillStyle = 'rgba(30,30,30,.55)'; g.fillRect(x, r * h + h - 5, w, 5); g.fillStyle = 'rgba(20,20,20,.6)'; g.fillRect(x + w - 3, r * h, 3, h); x += w; } } grit(2500, .18, 1, 3); grit(800, .12, 1, 2, false); },
+    () => { base(205); const rows = 16, h = S / rows, bw = S / 4; for (let r = 0; r < rows; r++) for (let c = -1; c < 5; c++) { const x = c * bw + (r % 2) * bw / 2, v = 150 + Math.floor(rnd() * 70);   /* BRICK: running bond, mortar lines, every brick its own tone */
+          g.fillStyle = `rgb(${v},${Math.floor(v * .97)},${Math.floor(v * .95)})`; g.fillRect(x + 3, r * h + 3, bw - 6, h - 6); g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(x + 3, r * h + h - 7, bw - 6, 4); } grit(2200, .14, 1, 3); },
+    () => { base(238); grit(3000, .035, 1, 4); grit(1200, .04, 1, 3, false); },   /* PAINT (inside walls): a faint roller texture */
+    () => { base(220); for (let i = 0; i < 1600; i++) { const v = 150 + Math.floor(rnd() * 90), s = 2 + rnd() * 12; g.fillStyle = `rgba(${v},${v},${v},.55)`; g.beginPath(); g.arc(rnd() * S, rnd() * S, s, 0, 7); g.fill(); }   /* PLASTER (broken): crumbly gypsum lumps + pits */
+      grit(5000, .25, 1, 3); for (let i = 0; i < 40; i++) { g.strokeStyle = 'rgba(60,60,60,.35)'; g.lineWidth = 1 + rnd(); g.beginPath(); let x = rnd() * S, y = rnd() * S; g.moveTo(x, y); for (let k = 0; k < 6; k++) { x += rnd() * 40 - 20; y += rnd() * 40 - 20; g.lineTo(x, y); } g.stroke(); } },
+    () => { base(200); for (let i = 0; i < 140; i++) { const y = rnd() * S, v = 120 + Math.floor(rnd() * 90); g.strokeStyle = `rgba(${v},${v * .9 | 0},${v * .8 | 0},.5)`; g.lineWidth = 1 + rnd() * 4; g.beginPath(); g.moveTo(0, y);   /* WOOD: long grain + a few knots */
+        for (let x = 0; x <= S; x += 32) g.lineTo(x, y + Math.sin(x * .02 + i) * 4); g.stroke(); } for (let i = 0; i < 7; i++) { const x = rnd() * S, y = rnd() * S; for (let k = 6; k > 0; k--) { g.strokeStyle = `rgba(70,50,30,${.12 + k * .04})`; g.beginPath(); g.ellipse(x, y, k * 5, k * 2.2, 0, 0, 7); g.stroke(); } } grit(1500, .1, 1, 2); },
+    () => { base(244); grit(1400, .03, 1, 3); },   /* TRIM: smooth paint */
+    () => { const gr = g.createLinearGradient(0, 0, S, S); gr.addColorStop(0, '#5a5a5a'); gr.addColorStop(.42, '#2c2c2c'); gr.addColorStop(.5, '#9a9a9a'); gr.addColorStop(.56, '#303030'); gr.addColorStop(1, '#1e1e1e'); g.fillStyle = gr; g.fillRect(0, 0, S, S); },   /* GLASS: a dark pane + one reflection streak */
+    () => { base(215); g.fillStyle = 'rgba(0,0,0,.28)'; for (const [x, y, w, h] of [[.14, .08, .3, .34], [.56, .08, .3, .34], [.14, .55, .3, .37], [.56, .55, .3, .37]]) { g.fillRect(x * S, y * S, w * S, h * S); g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(x * S + 6, y * S + 6, w * S - 12, h * S - 12); g.fillStyle = 'rgba(0,0,0,.28)'; }   /* DOOR: four raised panels + a knob */
+      g.fillStyle = '#c9a23a'; g.beginPath(); g.arc(S * .86, S * .5, 9, 0, 7); g.fill(); grit(1200, .06, 1, 3); },
+    () => { base(190); grit(6000, .18, 1, 3); grit(2500, .15, 1, 2, false); for (let i = 0; i < 25; i++) { g.strokeStyle = 'rgba(70,70,70,.25)'; g.beginPath(); let x = rnd() * S, y = rnd() * S; g.moveTo(x, y); for (let k = 0; k < 5; k++) { x += rnd() * 60 - 30; y += rnd() * 60 - 30; g.lineTo(x, y); } g.stroke(); } },   /* CONCRETE */
+    () => { base(170); for (let i = 0; i < 700; i++) { const v = 120 + Math.floor(rnd() * 100); g.fillStyle = `rgba(${v},${v * .92 | 0},${v * .88 | 0},.7)`; g.beginPath(); g.moveTo(rnd() * S, rnd() * S); for (let k = 0; k < 4; k++) g.lineTo(rnd() * S, rnd() * S); g.fill(); }   /* BROKEN BRICK: shards + grey mortar crumbs */
+      for (let i = 0; i < 900; i++) { const v = 200 + Math.floor(rnd() * 40); g.fillStyle = `rgba(${v},${v},${v},.6)`; g.fillRect(rnd() * S, rnd() * S, 2 + rnd() * 5, 2 + rnd() * 5); } grit(3000, .2, 1, 3); },
+    () => { base(190); const n = 8, h = S / n; for (let i = 0; i < n; i++) { const v = 160 + Math.floor(rnd() * 60); g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(0, i * h, S, h - 3); g.fillStyle = 'rgba(30,20,10,.6)'; g.fillRect(0, i * h + h - 3, S, 3);   /* FLOOR: boards with joints + grain */
+        const j = rnd() * S; g.fillRect(j, i * h, 3, h); } for (let i = 0; i < 160; i++) { const y = rnd() * S; g.strokeStyle = 'rgba(80,60,40,.18)'; g.beginPath(); g.moveTo(0, y); g.lineTo(S, y + rnd() * 3); g.stroke(); } },
+  ];
+  for (let i = 0; i < N; i++) { g.clearRect(0, 0, S, S); L[i](); data.set(g.getImageData(0, 0, S, S).data, i * S * S * 4); }
+  const T = new THREE.DataArrayTexture(data, S, S, N); T.format = THREE.RGBAFormat; T.type = THREE.UnsignedByteType; T.colorSpace = THREE.SRGBColorSpace;
+  T.wrapS = T.wrapT = THREE.RepeatWrapping; T.minFilter = THREE.LinearMipmapLinearFilter; T.magFilter = THREE.LinearFilter; T.generateMipmaps = true; T.anisotropy = FRX.phone ? 2 : 4; T.needsUpdate = true;
+  FRX.atlasMB = +(S * S * 4 * N * 1.33 / 1048576).toFixed(1); return (FRX.atlas = T); }
+
+// ---------------------------------------------------------------- THE CHUNK SHADER: a MeshStandardMaterial + a pose fetch in the vertex shader + the atlas
+const FRXVS = `attribute float _chunk; attribute float _tile; uniform highp sampler2D uFrxPose; uniform int uFrxW; varying float vFrxTile; varying vec2 vFrxUv;
+vec3 frxRot(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
+void frxPose(out vec4 P0, out vec4 Q) { int id = int(_chunk + .5); ivec2 c = ivec2((id % uFrxW) * 2, id / uFrxW); P0 = texelFetch(uFrxPose, c, 0); Q = texelFetch(uFrxPose, c + ivec2(1, 0), 0); }
+`;
+function frxPatchV(vs, normals) { let s = FRXVS + vs;
+  if (normals) s = s.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n { vec4 fP, fQ; frxPose(fP, fQ); objectNormal = frxRot(fQ, objectNormal); }');
+  return s.replace('#include <begin_vertex>', '#include <begin_vertex>\n { vec4 fP, fQ; frxPose(fP, fQ); transformed = frxRot(fQ, transformed) * fP.w + fP.xyz; vFrxTile = _tile; vFrxUv = uv; }'); }
+function frxMat(poseTex, W) { const A = frxAtlas();
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .86, metalness: 0, envMapIntensity: .6, flatShading: true }); m.name = 'frx chunks';   /* flat: every face is flat, the assets carry no normals */
+  m.onBeforeCompile = sh => { sh.uniforms.uFrxPose = { value: poseTex }; sh.uniforms.uFrxW = { value: W }; sh.uniforms.uFrxAtlas = { value: A };
+    sh.vertexShader = frxPatchV(sh.vertexShader, false);
+    sh.fragmentShader = 'uniform highp sampler2DArray uFrxAtlas; varying float vFrxTile; varying vec2 vFrxUv;\n' + sh.fragmentShader
+      .replace('#include <map_fragment>', '#include <map_fragment>\n vec4 frxT = texture(uFrxAtlas, vec3(vFrxUv, floor(vFrxTile + .5))); diffuseColor.rgb *= frxT.rgb;')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = abs(vFrxTile - 7.0) < .5 ? .1 : clamp(roughnessFactor * (1.15 - .35 * frxT.g), .35, 1.0);'); };
+  m.customProgramCacheKey = () => 'frx1';
+  const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  d.onBeforeCompile = sh => { sh.uniforms.uFrxPose = { value: poseTex }; sh.uniforms.uFrxW = { value: W }; sh.vertexShader = frxPatchV(sh.vertexShader, false); sh.fragmentShader = 'varying float vFrxTile; varying vec2 vFrxUv;\n' + sh.fragmentShader; };
+  d.customProgramCacheKey = () => 'frx1d'; return { m, d }; }
+function frxPoseTex(n) { const W = 64, H = Math.max(1, Math.ceil(n / W)), a = new Float32Array(W * 2 * H * 4); const t = new THREE.DataTexture(a, W * 2, H, THREE.RGBAFormat, THREE.FloatType);
+  t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; return { t, a, W }; }
+
+// ---------------------------------------------------------------- loading: the glb (Draco) + json per house; the rubble grid; the lawn
+async function frxLoad() { if (FRX.loading || FRX.ready) return; FRX.loading = true; const t0 = performance.now();
+  try {
+    frxAtlas(); const ox = FRX.C[0], oz = FRX.C[1];
+    const got = await Promise.all(FRXH.map(async D => { const [J, G] = await Promise.all([fetch('./models/fracture/' + D.f + '.json?v=' + BUILD).then(r => r.json()),
+      new Promise((res, rej) => gltfLoader.load('./models/fracture/' + D.f + '.glb?v=' + BUILD, res, undefined, rej))]); return { D, J, G }; }));
+    for (const { D, J, G } of got) FRX.houses.push(frxHouse(D, J, G, ox + D.x, oz + D.z));
+    frxGrid(); frxLawn(); FRX.ready = true; try { WXC.mode = 'CLEAR'; TIME.mode = 'DAY'; } catch (e) {} /* a clear day (in memory: his saved weather / time are untouched) */ FRX.loadMs = Math.round(performance.now() - t0);
+    console.log('[fracture] loaded', FRX.houses.map(H => H.name + ' ' + H.nb + ' big / ' + H.ns + ' small').join(', '), FRX.loadMs, 'ms');
+    if (FRX.phys === 'RAPIER') frxRapier();
+  } catch (e) { FRX.err = String(e && e.message || e); console.warn('[fracture] load', e); }
+  FRX.loading = false; }
+function frxHouse(D, J, G, x, z) { const H = { name: J.name, J, x, z, broken: false, opened: 0, sLo: 1e9, sHi: -1, nb: J.big.length, ns: J.small.length, parts: J.parts };
+  const grp = H.grp = new THREE.Group(); grp.position.set(x, 0, z); grp.name = 'fracture ' + J.name; scene.add(grp);
+  const meshes = {}; G.scene.traverse(o => { if (o.isMesh) meshes[o.name] = o; });
+  const mk = (name, n) => { const src = meshes[name]; if (!src) throw new Error(J.name + ': no ' + name + ' mesh'); const P = frxPoseTex(n), M = frxMat(P.t, P.W); const m = new THREE.Mesh(src.geometry, M.m);
+    m.customDepthMaterial = M.d; m.castShadow = m.receiveShadow = true; m.name = 'fracture ' + J.name + ' ' + name; grp.add(m); return { m, P }; };
+  H.I = mk('intact', 1); H.I.P.a.set([0, 0, 0, 1, 0, 0, 0, 1]); H.I.P.t.needsUpdate = true;
+  H.B = mk('big', H.nb); H.S = mk('small', H.ns); H.B.m.visible = H.S.m.visible = false; H.B.m.frustumCulled = H.S.m.frustumCulled = false;
+  // rest state
+  H.bSt = new Int8Array(H.nb); H.bLeft = new Int16Array(H.nb); H.bHp = new Float32Array(H.nb); H.sSt = new Int8Array(H.ns); H.bBody = new Array(H.nb).fill(null);
+  for (let i = 0; i < H.nb; i++) { const b = J.big[i]; H.bLeft[i] = b.sn; H.bHp[i] = FRXWEAK[J.parts[b.p].k] ? 1 : 3; }
+  frxRestPoses(H);
+  // the big chunks' hull points (chunk-relative), from the big mesh
+  { const g = H.B.m.geometry, pos = g.attributes.position, ch = g.attributes._chunk, L = Array.from({ length: H.nb }, () => []); for (let i = 0; i < pos.count; i++) { const c = Math.round(ch.getX(i)); if (c >= 0 && c < H.nb) L[c].push(pos.getX(i), pos.getY(i), pos.getZ(i)); }
+    H.hull = L.map(a => { const f = new Float32Array(a.length); f.set(a); return f; }); }
+  // her collision: the parts' boxes (world), each part's share of its chunks still standing
+  H.partN = new Int16Array(J.parts.length); H.partAlive = new Int16Array(J.parts.length); for (const b of J.big) H.partN[b.p]++; H.partAlive.set(H.partN);
+  H.pStatic = J.parts.map(p => (p.col || []).map(([a, b]) => { const s = { min: new THREE.Vector3(a[0] + x, a[1], a[2] + z), max: new THREE.Vector3(b[0] + x, b[1], b[2] + z), m: null, surf: 'wood', frx: 1 }; STATIC.push(s); FRX.statics.push(s); return s; }));
+  return H; }
+function frxRestPoses(H) { const J = H.J, B = H.B.P.a, S = H.S.P.a;
+  for (let i = 0; i < H.nb; i++) { const c = J.big[i].c; B.set([c[0], c[1], c[2], 1, 0, 0, 0, 1], i * 8); }
+  for (let i = 0; i < H.ns; i++) { const c = J.small[i].c; S.set([c[0], c[1], c[2], 0, 0, 0, 0, 1], i * 8); }
+  H.B.P.t.needsUpdate = H.S.P.t.needsUpdate = true; }
+// THE RUBBLE GRID (the light solver's world): 25 cm cells over the lot; each cell lists the STANDING big chunks over it (bottom / top) + the settled rubble.
+// floorAt(x, z, y) = the highest top at or under y (+ a step); a cell holding something that spans y blocks a piece's sideways move.
+const FRXG = { cs: .25, x0: 0, z0: 0, nx: 0, nz: 0, st: null, rub: null };
+function frxGrid() { const ox = FRX.C[0], oz = FRX.C[1]; FRXG.x0 = ox - 40; FRXG.z0 = oz - 24; FRXG.nx = Math.ceil(80 / FRXG.cs); FRXG.nz = Math.ceil(48 / FRXG.cs); FRXG.st = new Map(); FRXG.rub = new Map();
+  FRX.houses.forEach((H, hi) => { H.bCells = []; for (let i = 0; i < H.nb; i++) { const b = H.J.big[i], cs = FRXG.cs, L = [];
+    const x0 = Math.floor((H.x + b.c[0] + b.lo[0] - FRXG.x0) / cs), x1 = Math.floor((H.x + b.c[0] + b.hi[0] - FRXG.x0) / cs), z0 = Math.floor((H.z + b.c[2] + b.lo[2] - FRXG.z0) / cs), z1 = Math.floor((H.z + b.c[2] + b.hi[2] - FRXG.z0) / cs);
+    for (let gx = x0; gx <= x1; gx++) for (let gz = z0; gz <= z1; gz++) { if (gx < 0 || gz < 0 || gx >= FRXG.nx || gz >= FRXG.nz) continue; const k = gx * FRXG.nz + gz; let a = FRXG.st.get(k); if (!a) FRXG.st.set(k, a = []); a.push({ hi, i, bot: b.c[1] + b.lo[1], top: b.c[1] + b.hi[1] }); L.push(k); }
+    H.bCells.push(L); } }); }
+function frxCell(x, z) { const gx = Math.floor((x - FRXG.x0) / FRXG.cs), gz = Math.floor((z - FRXG.z0) / FRXG.cs); return gx < 0 || gz < 0 || gx >= FRXG.nx || gz >= FRXG.nz ? -1 : gx * FRXG.nz + gz; }
+function frxStanding(e) { const H = FRX.houses[e.hi], s = H.bSt[e.i]; return s === 0 || (s === 1 && H.bLeft[e.i] > 0); }
+function frxFloor(x, z, y) { const k = frxCell(x, z); let f = 0; if (k < 0) return 0; const a = FRXG.st.get(k); if (a) for (const e of a) if (e.top <= y + .3 && e.top > f && frxStanding(e)) f = e.top;
+  const r = FRXG.rub.get(k); if (r) for (const e of r) if (e.top <= y + .3 && e.top > f) f = e.top; return f; }
+function frxWall(x, z, y) { const k = frxCell(x, z); if (k < 0) return false; const a = FRXG.st.get(k); if (a) for (const e of a) if (e.bot < y - .05 && e.top > y + .3 && frxStanding(e)) return true; return false; }
+function frxRubAdd(lo, hi) { const cs = FRXG.cs; for (let gx = Math.floor((lo.x - FRXG.x0) / cs); gx <= Math.floor((hi.x - FRXG.x0) / cs); gx++) for (let gz = Math.floor((lo.z - FRXG.z0) / cs); gz <= Math.floor((hi.z - FRXG.z0) / cs); gz++) {
+  if (gx < 0 || gz < 0 || gx >= FRXG.nx || gz >= FRXG.nz) continue; const k = gx * FRXG.nz + gz; let a = FRXG.rub.get(k); if (!a) FRXG.rub.set(k, a = []); if (a.length < 6) a.push({ bot: lo.y, top: hi.y }); else { a.sort((p, q) => p.top - q.top); a[0] = { bot: lo.y, top: Math.max(hi.y, a[0].top) }; } } }
+function frxLawn() { const t = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#5d7d3c'; g.fillRect(0, 0, w, h); for (let i = 0; i < 4000; i++) { const v = Math.random(); g.fillStyle = v < .5 ? `rgba(40,70,25,${.25 + Math.random() * .3})` : `rgba(130,160,80,${.2 + Math.random() * .3})`; g.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2, 2 + Math.random() * 4); } });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(24, 14); t.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(76, 44), new THREE.MeshStandardMaterial({ map: t, roughness: .95, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })); m.rotation.x = -Math.PI / 2; m.position.set(FRX.C[0], .012, FRX.C[1] + 3); m.receiveShadow = true; m.name = 'fracture lawn'; scene.add(m); FRX.lawn = m;
+  // a front path to each door (concrete) -- the same plane trick, one merged mesh
+  const gs = FRX.houses.map((H, i) => { const w = [1.8, 1.6, 2.2][i] || 1.8, dx = [0, 1.65, 1.42][i] || 0, z0 = H.z + H.J.hi[2]; const g = new THREE.PlaneGeometry(w, 16 - (z0 - FRX.C[1])); g.rotateX(-Math.PI / 2); g.translate(H.x + dx, .02, (z0 + FRX.C[1] + 16) / 2); return g; });
+  const ct = GTEX && GTEX.cem ? GTEX.cem.clone() : null; if (ct) { ct.needsUpdate = true; ct.wrapS = ct.wrapT = THREE.RepeatWrapping; ct.repeat.set(1, 6); }
+  const p = new THREE.Mesh(mergeGeometries(gs), new THREE.MeshStandardMaterial({ color: 0xc9c4b8, map: ct, roughness: .9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })); p.receiveShadow = true; p.name = 'fracture paths'; scene.add(p); FRX.paths = p; }
+
+// ---------------------------------------------------------------- RAPIER (its own world: gravity FRX.g; the standing chunks as fixed hulls, made a few a frame)
+function frxRapier() { if (FRX.W || !FRX.on) return; if (typeof RPH === 'undefined') return; if (!RPH.ready) { if (!RPH.loading) rphLoad(); setTimeout(frxRapier, 300); return; }
+  const R = RPH.R, W = FRX.W = new R.World({ x: 0, y: -FRX.g, z: 0 }); W.timestep = 1 / 60;
+  W.createCollider(R.ColliderDesc.cuboid(400, 1, 400).setTranslation(FRX.C[0], -1, FRX.C[1]).setFriction(.9).setRestitution(.05));
+  FRX.fixed = W.createRigidBody(R.RigidBodyDesc.fixed()); FRX.colQ.length = 0;
+  for (const H of FRX.houses) { H.col = new Array(H.nb).fill(null); for (let i = 0; i < H.nb; i++) if (H.bSt[i] === 0 || H.bSt[i] === 1) FRX.colQ.push([H, i]); } FRX.wReady = false; }
+function frxHullDesc(H, i) { const R = RPH.R; let d = null; try { d = R.ColliderDesc.convexHull(H.hull[i]); } catch (e) {} if (!d) { const b = H.J.big[i]; d = R.ColliderDesc.cuboid(Math.max(.02, (b.hi[0] - b.lo[0]) / 2), Math.max(.02, (b.hi[1] - b.lo[1]) / 2), Math.max(.02, (b.hi[2] - b.lo[2]) / 2)); } return d.setFriction(.8).setRestitution(.05); }
+function frxColPump() { if (!FRX.W || !FRX.colQ.length) { if (FRX.W && !FRX.wReady) FRX.wReady = true; return; } const t0 = performance.now();
+  while (FRX.colQ.length && performance.now() - t0 < 3) { const [H, i] = FRX.colQ.shift(); if (H.col[i] || !(H.bSt[i] === 0 || H.bSt[i] === 1)) continue; const b = H.J.big[i]; H.col[i] = FRX.W.createCollider(frxHullDesc(H, i).setTranslation(H.x + b.c[0], b.c[1], H.z + b.c[2]), FRX.fixed); } }
+function frxColDrop(H, i) { if (H.col && H.col[i]) { try { FRX.W.removeCollider(H.col[i], false); } catch (e) {} H.col[i] = null; } }
+
+// ---------------------------------------------------------------- bodies: B = one big chunk, C = an island (compound), S = one small piece (always the light solver)
+const _frQ = new THREE.Quaternion(), _frV = new THREE.Vector3(), _frV2 = new THREE.Vector3();
+function frxUseRapier() { return FRX.phys === 'RAPIER' && FRX.W && FRX.wReady; }
+function frxActive() { let n = 0; for (const b of FRX.bodies) if (!b.rest) n++; return n; }
+function frxBodyMake(H, ids, v, w) { // ids: big chunk ids (1 = a chunk, more = an island)
+  const J = H.J; let cx = 0, cy = 0, cz = 0, m = 0; for (const i of ids) { const b = J.big[i], mv = Math.max(.002, b.v); cx += b.c[0] * mv; cy += b.c[1] * mv; cz += b.c[2] * mv; m += mv; } cx /= m; cy /= m; cz /= m;
+  const B = { t: ids.length > 1 ? 'C' : 'B', H, ids, off: ids.map(i => { const c = J.big[i].c; return [c[0] - cx, c[1] - cy, c[2] - cz]; }), p: new THREE.Vector3(H.x + cx, cy, H.z + cz), q: new THREE.Quaternion(), v: v.clone(), w: w ? w.clone() : new THREE.Vector3(),
+    age: 0, still: 0, rest: false, mass: m, pv: v.clone(), lo: new THREE.Vector3(1e9, 1e9, 1e9), hi: new THREE.Vector3(-1e9, -1e9, -1e9), rb: null, dust: 0 };
+  ids.forEach((i, k) => { const b = J.big[i], o = B.off[k]; B.lo.min(_frV.set(o[0] + b.lo[0], o[1] + b.lo[1], o[2] + b.lo[2])); B.hi.max(_frV.set(o[0] + b.hi[0], o[1] + b.hi[1], o[2] + b.hi[2])); H.bSt[i] = 2; H.bBody[i] = B; });
+  if (frxUseRapier()) { const R = RPH.R, rb = B.rb = FRX.W.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(B.p.x, B.p.y, B.p.z).setLinvel(v.x, v.y, v.z).setAngvel(B.w).setLinearDamping(.05).setAngularDamping(.35).setCanSleep(true));
+    ids.forEach((i, k) => { const o = B.off[k]; FRX.W.createCollider(frxHullDesc(H, i).setTranslation(o[0], o[1], o[2]).setDensity(FRXWEAK[J.parts[J.big[i].p].k] ? .5 : 1), rb); }); }
+  FRX.bodies.push(B); return B; }
+function frxBodyGone(B) { const k = FRX.bodies.indexOf(B); if (k >= 0) FRX.bodies.splice(k, 1); if (B.rb && FRX.W) { try { FRX.W.removeRigidBody(B.rb); } catch (e) {} } B.rb = null; }
+// a body to rubble: it stays where it lies (a fixed hull in Rapier, its box in the rubble grid)
+function frxRest(B) { if (B.rest) return; B.rest = true; B.v.set(0, 0, 0); B.w.set(0, 0, 0); if (B.rb) { try { B.rb.setBodyType(RPH.R.RigidBodyType.Fixed, false); } catch (e) {} }
+  const lo = _frV.set(1e9, 1e9, 1e9), hi = _frV2.set(-1e9, -1e9, -1e9); for (const [sx, sy, sz] of [[0, 0, 0], [1, 1, 1], [0, 1, 1], [1, 0, 1], [1, 1, 0], [0, 0, 1], [0, 1, 0], [1, 0, 0]]) { const c = new THREE.Vector3(sx ? B.hi.x : B.lo.x, sy ? B.hi.y : B.lo.y, sz ? B.hi.z : B.lo.z).applyQuaternion(B.q).add(B.p); lo.min(c); hi.max(c); }
+  if (B.t === 'C') { for (const i of B.ids) { const b = B.H.J.big[i], o = B.off[B.ids.indexOf(i)], c = new THREE.Vector3(o[0], o[1], o[2]).applyQuaternion(B.q).add(B.p); frxRubAdd(new THREE.Vector3(c.x - .3, c.y - .3, c.z - .3), new THREE.Vector3(c.x + .3, c.y + Math.min(.5, (b.hi[1] - b.lo[1]) / 2), c.z + .3)); } }
+  else frxRubAdd(lo, hi); }
+// small pieces: the light solver only (no piece-to-piece): gravity, spin, the rubble grid; they lie for DEBRIS LIFETIME, sink and are gone
+function frxSmall(H, si, v, w) { if (FRX.phys === 'OFF') { frxSmallHide(H, si); return null; } const s = H.J.small[si];
+  const D = { H, i: si, p: new THREE.Vector3(H.x + s.c[0], s.c[1], H.z + s.c[2]), q: new THREE.Quaternion(), v: v.clone(), w: w || new THREE.Vector3(rand(-9, 9), rand(-9, 9), rand(-9, 9)), h: s.h, age: 0, rest: 0, sink: 0, lie: FRX.life * rand(.75, 1.25) };
+  H.sSt[si] = 2; FRX.debris.push(D); if (FRX.debris.length - FRX.sinking > FRX.dcap) frxDebrisCap(); return D; }
+function frxSmallHide(H, si) { H.sSt[si] = 5; const a = H.S.P.a; a[si * 8 + 3] = 0; H.sDirty = true; }
+function frxDebrisCap() { let over = FRX.debris.length - FRX.sinking - FRX.dcap; for (const D of FRX.debris) { if (over <= 0) break; if (!D.sink) { D.sink = .001; D.fast = 1; FRX.sinking++; over--; } } }
+FRX.sinking = 0;
+
+// ---------------------------------------------------------------- breaking
+function frxBreakHouse(H) { if (H.broken) return; H.broken = true; H.I.m.visible = false; H.B.m.visible = true; }
+function frxOpen(H, i) { // a big chunk -> its small chunks, in place (static)
+  if (H.bSt[i] !== 0) return; const b = H.J.big[i]; H.bSt[i] = 1; H.B.P.a[i * 8 + 3] = 0; H.bDirty = true; const S = H.S.P.a;
+  for (let k = b.s0; k < b.s0 + b.sn; k++) { if (H.sSt[k] === 0) { H.sSt[k] = 1; S[k * 8 + 3] = 1; } } H.sDirty = true; H.opened++;
+  H.sLo = Math.min(H.sLo, b.i0); H.sHi = Math.max(H.sHi, b.i1); H.S.m.visible = true; H.S.m.geometry.setDrawRange(H.sLo, H.sHi - H.sLo); }
+function frxLeave(H, i) { // a big chunk stops standing: the part's share, the fixed hull, the support graph
+  const p = H.J.big[i].p; H.partAlive[p]--; if (H.partAlive[p] < H.partN[p] * .55) for (const s of H.pStatic[p]) { const k = STATIC.indexOf(s); if (k >= 0) STATIC.splice(k, 1); }
+  frxColDrop(H, i); FRX.dirty = true; }
+function frxSmallOut(H, si, v, w) { // one static small piece of an opened chunk flies
+  if (H.sSt[si] !== 1) return; const s = H.J.small[si], b = s.b; frxSmall(H, si, v, w); H.bLeft[b]--; if (H.bLeft[b] === Math.floor(H.J.big[b].sn * .5)) frxLeave(H, b); if (H.bLeft[b] <= 0) H.bSt[b] = 4; }
+function frxShatter(H, i, v, spread = 3) { // a big chunk -> all its small pieces flying (level 2) or the chunk as a body (level 1)
+  const st = H.bSt[i]; if (FRX.lvl < 2) { if (st === 0) { if (FRX.phys === 'OFF') { frxGone(H, i); return; } frxCapRoom(); frxBodyMake(H, [i], v, new THREE.Vector3(rand(-2, 2), rand(-2, 2), rand(-2, 2))); frxLeave(H, i); } return; }
+  if (st === 0) frxOpen(H, i); const b = H.J.big[i];
+  for (let k = b.s0; k < b.s0 + b.sn; k++) if (H.sSt[k] === 1) frxSmallOut(H, k, _frV.set(v.x + rand(-spread, spread), v.y + rand(-spread * .4, spread), v.z + rand(-spread, spread)));
+  H.bSt[i] = 4; }
+function frxGone(H, i) { if (H.bSt[i] === 0) { H.B.P.a[i * 8 + 3] = 0; H.bDirty = true; frxLeave(H, i); } H.bSt[i] = 4; const b = H.J.big[i]; if (FRX.fx < 6) { FRX.fx++; frxDust(H.x + b.c[0], b.c[1], H.z + b.c[2], 1.2); } }
+function frxCapRoom() { // a HARD cap: before a new body, the oldest awake ones freeze into rubble (the slow first) / go to small pieces, until there is room
+  for (let guard = 0; guard < 64 && frxActive() >= FRX.cap; guard++) { let best = null; for (const B of FRX.bodies) if (!B.rest && (!best || (B.v.lengthSq() < 4) > (best.v.lengthSq() < 4) || ((B.v.lengthSq() < 4) === (best.v.lengthSq() < 4) && B.age > best.age))) best = B;
+    if (!best) return; if (best.v.lengthSq() < 9 || FRX.lvl < 2 || best.t === 'C') frxRest(best); else { const H = best.H, i = best.ids[0], o = best.off[0], p = new THREE.Vector3(o[0], o[1], o[2]).applyQuaternion(best.q).add(best.p), q = best.q.clone(), v = best.v.clone(); frxBodyGone(best); frxChunkPieces(H, i, p, q, v); } } }
+function frxDust(x, y, z, s = 1, n = 1) { if (typeof puff !== 'function') return; for (let k = 0; k < n; k++) puff(new THREE.Vector3(x + rand(-.3, .3) * s, y + rand(-.2, .3) * s, z + rand(-.3, .3) * s), new THREE.Vector3(rand(-.8, .8), rand(.2, 1), rand(-.8, .8)),
+  rand(1.1, 2.2), .5 * s, 1.9 * s, facH(0xc4bba9), facH(0x8f877a), false, .55, 1.6, .35); }
+function frxHit(p, R) { return FRX.houses.filter(H => p.x > H.x + H.J.lo[0] - R && p.x < H.x + H.J.hi[0] + R && p.z > H.z + H.J.lo[2] - R && p.z < H.z + H.J.hi[2] + R && p.y < H.J.hi[1] + R); }
+function frxDist(H, i, p) { const b = H.J.big[i], cx = H.x + b.c[0], cy = b.c[1], cz = H.z + b.c[2]; const dx = Math.max(cx + b.lo[0] - p.x, 0, p.x - cx - b.hi[0]), dy = Math.max(cy + b.lo[1] - p.y, 0, p.y - cy - b.hi[1]), dz = Math.max(cz + b.lo[2] - p.z, 0, p.z - cz - b.hi[2]); return Math.hypot(dx, dy, dz); }
+// A BLAST (03_fx explode -> here): the core to small pieces, the ring as big chunks, the near rubble kicked
+function frxBlast(p, R = 2.3, power = 1) { if (!FRX.ready) return; const Hs = frxHit(p, R * 2); if (!Hs.length && !FRX.bodies.length && !FRX.debris.length) return; FRX.n.blasts++;
+  const Re = R * 1.55 * Math.max(.6, power), Rc = Re * .55, out = new THREE.Vector3();
+  for (const H of Hs) { let any = false;
+    for (let i = 0; i < H.nb; i++) { const st = H.bSt[i]; if (st !== 0 && st !== 1) continue; const d = frxDist(H, i, p); if (d > Re) continue; if (!any) { any = true; frxBreakHouse(H); }
+      const b = H.J.big[i]; out.set(H.x + b.c[0] - p.x, b.c[1] - p.y + .4, H.z + b.c[2] - p.z); const L = out.length() || 1; out.multiplyScalar(1 / L); const k = 1 - d / Re, sp = (6 + 16 * k) * power;
+      if (d < Rc || st === 1 || FRX.bodies.length >= FRX.cap * 3) frxShatter(H, i, out.clone().multiplyScalar(sp).add(_frV2.set(0, 2.5 * k, 0)), 2 + 3 * k);
+      else if (FRX.phys === 'OFF') frxGone(H, i);
+      else { frxCapRoom(); frxBodyMake(H, [i], out.clone().multiplyScalar(sp * .55), new THREE.Vector3(rand(-4, 4), rand(-4, 4), rand(-4, 4)).multiplyScalar(k + .3)); frxLeave(H, i); }
+      if (FRX.fx < 10 && Math.random() < .35) { FRX.fx++; frxDust(H.x + b.c[0], b.c[1], H.z + b.c[2], 1.1); } }
+    if (any) { FRX.dirty = true; if (FRX.snd < 2) { FRX.snd++; try { sfxSet('crash', .9, .85, 1.05, p, true); } catch (e) {} } } }
+  for (const B of FRX.bodies) { const d = B.p.distanceTo(p); if (d > Re * 1.2) continue; out.copy(B.p).sub(p).normalize().multiplyScalar((1 - d / (Re * 1.2)) * 9 * power); B.v.add(out); if (B.rest) { if (B.t !== 'B' || frxActive() >= FRX.cap) { B.v.set(0, 0, 0); continue; } B.rest = false; B.still = 0; B.posed = false; if (B.rb) try { B.rb.setBodyType(RPH.R.RigidBodyType.Dynamic, true); } catch (e) {} } if (B.rb) try { B.rb.setLinvel(B.v, true); } catch (e) {} }   /* settled rubble wakes only while the cap has room */
+  for (const D of FRX.debris) { if (D.sink) continue; const d = D.p.distanceTo(p); if (d > Re * 1.2) continue; out.copy(D.p).sub(p).normalize().multiplyScalar((1 - d / (Re * 1.2)) * 10 * power); D.v.add(out).add(_frV2.set(0, 3, 0)); D.rest = 0; }
+  frxDust(p.x, p.y, p.z, 1.6, 4); }
+// A BULLET (09 bulletHit -> here): a few small pieces knocked out of the chunk it hit (level 1: the chunk's hit points, then the chunk)
+function frxShot(p, dir, dmg = 1) { if (!FRX.ready) return null; const Hs = frxHit(p, .3); for (const H of Hs) { const i = frxChunkAt(H, p, .04); if (i < 0) continue; FRX.n.shots++; frxBreakHouse(H);
+    const J = H.J, b = J.big[i], kind = J.parts[b.p].k, v = new THREE.Vector3(-dir.x, -dir.y * .5 + .3, -dir.z).multiplyScalar(rand(2.5, 4.5));
+    if (FRX.lvl >= 2) { if (H.bSt[i] === 0) frxOpen(H, i); const lp = _frV.set(p.x - H.x, p.y, p.z - H.z), L = []; for (let k = b.s0; k < b.s0 + b.sn; k++) if (H.sSt[k] === 1) { const c = J.small[k].c; L.push([(c[0] - lp.x) ** 2 + (c[1] - lp.y) ** 2 + (c[2] - lp.z) ** 2, k]); }
+      L.sort((a, q) => a[0] - q[0]); const n = kind === 'glass' ? L.length : Math.min(L.length, Math.max(1, Math.round(dmg * (1 + Math.random() * 1.6)))); for (let k = 0; k < n; k++) frxSmallOut(H, L[k][1], _frV2.copy(v).add(new THREE.Vector3(rand(-1.5, 1.5), rand(-.5, 1.5), rand(-1.5, 1.5))));
+      if (kind === 'glass') H.bSt[i] = 4; }
+    else { H.bHp[i] -= dmg; if (H.bHp[i] <= 0) frxShatter(H, i, v); }
+    if (FRX.fx < 8) { FRX.fx++; frxDust(p.x, p.y, p.z, .45); } FRX.dirty = true; return kind === 'glass' ? 'block_metal' : (kind === 'found' || kind === 'chimney' || (kind === 'wall' && H.name === 'house_c')) ? 'stone' : 'block_wood'; } return null; }
+function frxChunkAt(H, p, tol) { const J = H.J, lx = p.x - H.x, ly = p.y, lz = p.z - H.z; let best = -1, bd = 1e9;
+  for (let i = 0; i < H.nb; i++) { const st = H.bSt[i]; if (st !== 0 && !(st === 1 && H.bLeft[i] > 0)) continue; const b = J.big[i]; if (lx < b.c[0] + b.lo[0] - tol || lx > b.c[0] + b.hi[0] + tol || ly < b.c[1] + b.lo[1] - tol || ly > b.c[1] + b.hi[1] + tol || lz < b.c[2] + b.lo[2] - tol || lz > b.c[2] + b.hi[2] + tol) continue;
+    if (st === 1) { let hit = false; for (let k = b.s0; k < b.s0 + b.sn && !hit; k++) { if (H.sSt[k] !== 1) continue; const s = J.small[k]; if (Math.abs(lx - s.c[0]) < s.h[0] + tol && Math.abs(ly - s.c[1]) < s.h[1] + tol && Math.abs(lz - s.c[2]) < s.h[2] + tol) hit = true; } if (!hit) continue; }
+    const d = (lx - b.c[0]) ** 2 + (ly - b.c[1]) ** 2 + (lz - b.c[2]) ** 2; if (d < bd) { bd = d; best = i; } } return best; }
+function frxAt(p) { if (!FRX.ready || !FRX.on) return false; for (const H of FRX.houses) { if (!H.broken) { if (p.x > H.x + H.J.lo[0] && p.x < H.x + H.J.hi[0] && p.z > H.z + H.J.lo[2] && p.z < H.z + H.J.hi[2] && p.y < H.J.hi[1] && frxChunkAt(H, p, 0) >= 0) return true; continue; }
+  if (p.x > H.x + H.J.lo[0] && p.x < H.x + H.J.hi[0] && p.z > H.z + H.J.lo[2] && p.z < H.z + H.J.hi[2] && p.y < H.J.hi[1] && frxChunkAt(H, p, 0) >= 0) return true; } return false; }
+
+// ---------------------------------------------------------------- THE SUPPORT GRAPH: from the ground through the standing chunks; weak parts are held, never holding
+function frxSupport() { FRX.dirty = false; const t0 = performance.now();
+  for (const H of FRX.houses) { if (!H.broken) continue; const J = H.J, n = H.nb, up = new Uint8Array(n), alive = i => { const s = H.bSt[i]; return s === 0 || (s === 1 && H.bLeft[i] > J.big[i].sn * .5); }; const q = [];
+    for (let i = 0; i < n; i++) if (alive(i) && J.big[i].a && !FRXWEAK[J.parts[J.big[i].p].k]) { up[i] = 1; q.push(i); }
+    while (q.length) { const i = q.pop(); if (FRXWEAK[J.parts[J.big[i].p].k]) continue; for (const j of J.big[i].n) if (!up[j] && alive(j)) { up[j] = 1; q.push(j); } }
+    // the rest falls: one body per island
+    const seen = new Uint8Array(n); let falls = 0;
+    for (let i = 0; i < n; i++) { if (up[i] || seen[i] || !alive(i)) continue; const isl = [], st = [i]; seen[i] = 1;
+      while (st.length) { const a = st.pop(); isl.push(a); for (const j of J.big[a].n) if (!seen[j] && !up[j] && alive(j)) { seen[j] = 1; st.push(j); } }
+      falls++; frxFall(H, isl); }
+    // an opened chunk's leftover pieces whose chunk no longer counts: they drop
+    for (let i = 0; i < n; i++) if (H.bSt[i] === 1 && !alive(i) && H.bLeft[i] > 0) { const b = J.big[i]; for (let k = b.s0; k < b.s0 + b.sn; k++) if (H.sSt[k] === 1) frxSmallOut(H, k, _frV.set(rand(-1, 1), rand(-.5, .5), rand(-1, 1))); }
+    if (falls && FRX.snd < 3) { FRX.snd++; try { sfxSet('rumble', .8, .8, 1, new THREE.Vector3(H.x, 2, H.z), true); } catch (e) {} } }
+  FRX.msSup = +(performance.now() - t0).toFixed(2); }
+function frxFall(H, isl) { // an unsupported island: the opened chunks in it go to pieces, the rest falls as ONE body (OFF: it is gone)
+  const keep = []; for (const i of isl) { if (H.bSt[i] === 1) { const b = H.J.big[i]; for (let k = b.s0; k < b.s0 + b.sn; k++) if (H.sSt[k] === 1) frxSmallOut(H, k, _frV.set(rand(-.6, .6), 0, rand(-.6, .6))); H.bSt[i] = 4; } else keep.push(i); }
+  if (!keep.length) return; for (const i of keep) frxLeave(H, i);
+  if (FRX.phys === 'OFF') { for (const i of keep) frxGone(H, i); return; }
+  if (keep.length > 1 || FRX.lvl >= 1) { frxCapRoom(); const B = frxBodyMake(H, keep, new THREE.Vector3(rand(-.4, .4), -.5, rand(-.4, .4)), new THREE.Vector3(rand(-.3, .3), rand(-.2, .2), rand(-.3, .3))); B.fall = 1;
+    if (FRX.fx < 10) { FRX.fx++; frxDust(B.p.x, B.p.y, B.p.z, 1.5, 2); } } }
+// a body that lands hard breaks: an island into a few slabs (by its long axis), a chunk into its small pieces (level 2)
+function frxBodyBreak(B, why) { const H = B.H; if (B.t === 'C' && B.ids.length > 1) {
+    const parts = frxSplit(B, Math.min(6, Math.max(2, Math.ceil(B.ids.length / 10)))); const poses = B.ids.map((i, k) => { const o = B.off[k]; return new THREE.Vector3(o[0], o[1], o[2]).applyQuaternion(B.q).add(B.p); });
+    const q = B.q.clone(), v = B.v.clone(); frxBodyGone(B);
+    for (const grp of parts) { if (FRX.lvl >= 2 && grp.length === 1 && frxActive() >= FRX.cap) { frxChunkPieces(H, grp[0], poses[B.ids.indexOf(grp[0])], q, v); continue; }
+      frxCapRoom(); const nb = frxBodyMake(H, grp, v.clone().multiplyScalar(.5).add(_frV.set(rand(-1.5, 1.5), rand(0, 1.5), rand(-1.5, 1.5))), new THREE.Vector3(rand(-2, 2), rand(-2, 2), rand(-2, 2)));
+      // place it where its chunks are now
+      let cx = 0, cy = 0, cz = 0; for (const i of grp) { const p = poses[B.ids.indexOf(i)]; cx += p.x; cy += p.y; cz += p.z; } nb.p.set(cx / grp.length, cy / grp.length, cz / grp.length); nb.q.copy(q);
+      nb.off = grp.map(i => { const p = poses[B.ids.indexOf(i)].clone().sub(nb.p).applyQuaternion(_frQ.copy(q).invert()); return [p.x, p.y, p.z]; });
+      if (nb.rb) { try { FRX.W.removeRigidBody(nb.rb); } catch (e) {} const R = RPH.R; nb.rb = FRX.W.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(nb.p.x, nb.p.y, nb.p.z).setRotation(q).setLinvel(nb.v.x, nb.v.y, nb.v.z).setAngvel(nb.w).setLinearDamping(.05).setAngularDamping(.35));
+        grp.forEach((i, k) => { const o = nb.off[k], rq = new THREE.Quaternion(); FRX.W.createCollider(frxHullDesc(H, i).setTranslation(o[0], o[1], o[2]).setRotation(rq), nb.rb); }); } }
+    if (FRX.fx < 10) { FRX.fx++; frxDust(B.p.x, B.p.y, B.p.z, 1.8, 3); } if (FRX.snd < 3) { FRX.snd++; try { sfxSet('crash', .7, .8, 1, B.p, true); } catch (e) {} } return; }
+  if (FRX.lvl >= 2) { const i = B.ids[0], o = B.off[0]; const p = new THREE.Vector3(o[0], o[1], o[2]).applyQuaternion(B.q).add(B.p); const q = B.q.clone(), v = B.v.clone(); frxBodyGone(B); frxChunkPieces(H, i, p, q, v); } }
+function frxChunkPieces(H, i, p, q, v) { // a moving big chunk -> its small pieces at its current pose
+  const b = H.J.big[i], S = H.S.P.a; H.bSt[i] = 4; H.B.P.a[i * 8 + 3] = 0; H.bDirty = true; H.S.m.visible = true; H.sLo = Math.min(H.sLo, b.i0); H.sHi = Math.max(H.sHi, b.i1); H.S.m.geometry.setDrawRange(H.sLo, H.sHi - H.sLo);
+  for (let k = b.s0; k < b.s0 + b.sn; k++) { if (H.sSt[k] !== 0 && H.sSt[k] !== 1) continue; const s = H.J.small[k]; const D = frxSmall(H, k, _frV.set(v.x * .6 + rand(-2, 2), Math.abs(v.y) * .25 + rand(.5, 3), v.z * .6 + rand(-2, 2)));
+    if (!D) continue; D.p.set(s.c[0] - b.c[0], s.c[1] - b.c[1], s.c[2] - b.c[2]).applyQuaternion(q).add(p); D.q.copy(q); }
+  if (FRX.fx < 10) { FRX.fx++; frxDust(p.x, p.y, p.z, 1); } }
+function frxSplit(B, k) { // the island's chunks cut into k groups along its longest axis (in its own frame)
+  const L = B.ids.map((i, n) => [i, B.off[n]]); const ext = [0, 1, 2].map(a => Math.max(...L.map(e => e[1][a])) - Math.min(...L.map(e => e[1][a]))); const ax = ext.indexOf(Math.max(...ext));
+  L.sort((a, b) => a[1][ax] - b[1][ax]); const out = []; for (let g = 0; g < k; g++) { const s = L.slice(Math.floor(g * L.length / k), Math.floor((g + 1) * L.length / k)).map(e => e[0]); if (s.length) out.push(s); } return out; }
+
+// ---------------------------------------------------------------- the step: Rapier bodies, the light solver, the poses
+function frxStep(dt) { const t0 = performance.now(); FRX.fx = Math.max(0, FRX.fx - 1); FRX.snd = 0; const g = FRX.g, h = 1 / 60;
+  FRX.acc = Math.min(FRX.acc + dt, h * 3); let steps = 0; while (FRX.acc >= h && steps < 3) { FRX.acc -= h; steps++; }
+  if (!steps) { frxPoses(); FRX.msPh = performance.now() - t0; return; }
+  const sh = h * steps;
+  // Rapier bodies
+  if (FRX.W && FRX.bodies.some(B => B.rb && !B.rest)) { for (const B of FRX.bodies) if (B.rb && !B.rest) { const v = B.rb.linvel(); B.pv.set(v.x, v.y, v.z); } for (let s = 0; s < Math.min(steps, 2); s++) FRX.W.step(); }
+  for (let n = FRX.bodies.length - 1; n >= 0; n--) { const B = FRX.bodies[n]; if (B.rest) continue; B.age += sh;
+    if (B.rb) { const t = B.rb.translation(), r = B.rb.rotation(), v = B.rb.linvel(), w = B.rb.angvel(); B.p.set(t.x, t.y, t.z); B.q.set(r.x, r.y, r.z, r.w); B.v.set(v.x, v.y, v.z); B.w.set(w.x, w.y, w.z);
+      const dv = _frV.copy(B.v).sub(B.pv).length(); if (dv > (B.t === 'C' ? 6 : 8.5) && B.age > .15 && B.pv.length() > 5) { frxBodyBreak(B, 'hit'); continue; }
+      if (B.rb.isSleeping() || (B.v.lengthSq() < .09 && B.w.lengthSq() < .25 && (B.still += sh) > .35)) frxRest(B); else if (B.v.lengthSq() >= .09) B.still = 0;
+      if (B.p.y < -20) { frxRest(B); } }
+    else frxOwnBody(B, sh, g);
+    if (!B.rest && B.v.lengthSq() > 30 && FRX.fx < 8 && Math.random() < .08) { FRX.fx++; frxDust(B.p.x, B.p.y, B.p.z, .7); } }
+  // small pieces
+  for (let n = FRX.debris.length - 1; n >= 0; n--) { const D = FRX.debris[n]; D.age += sh;
+    if (D.sink) { D.sink += sh * (D.fast ? 2.5 : 1); D.p.y -= sh * (D.fast ? 1.2 : .45); if (D.sink > 1.4) { frxSmallHide(D.H, D.i); FRX.debris.splice(n, 1); FRX.sinking--; } continue; }
+    if (D.rest) { D.rest += sh; if (D.rest > D.lie) { D.sink = .001; FRX.sinking++; } continue; }
+    frxOwnSmall(D, sh, g); }
+  frxPoses(); FRX.msPh = performance.now() - t0; FRX.msPhS = FRX.msPhS * .9 + FRX.msPh * .1; }
+function frxSupportY(q, h) { // the half height of a box (half sizes h) along world up at rotation q
+  const x = q.x, y = q.y, z = q.z, w = q.w; return Math.abs(2 * (x * y - w * z)) * h[0] + Math.abs(1 - 2 * (x * x + z * z)) * h[1] + Math.abs(2 * (y * z + w * x)) * h[2]; }
+function frxIntQ(q, w, dt) { _frQ.set(w.x * dt * .5, w.y * dt * .5, w.z * dt * .5, 0).multiply(q); q.x += _frQ.x; q.y += _frQ.y; q.z += _frQ.z; q.w += _frQ.w; q.normalize(); }
+function frxOwnSmall(D, dt, g) { const v = D.v; v.y -= g * dt; const px = D.p.x, pz = D.p.z; D.p.addScaledVector(v, dt); frxIntQ(D.q, D.w, dt); const hy = frxSupportY(D.q, D.h), bot = D.p.y - hy;
+  if (frxWall(D.p.x, D.p.z, bot + hy)) { D.p.x = px; D.p.z = pz; v.x *= -.3; v.z *= -.3; }
+  const f = frxFloor(D.p.x, D.p.z, bot + Math.max(.05, -v.y * dt)); if (bot < f) { D.p.y = f + hy; const iv = -v.y; if (iv > 4 && FRX.snd < 2 && Math.random() < .2) { FRX.snd++; try { sfxSet('deb_tok', .25, .9, 1.25, D.p); } catch (e) {} }
+    v.y = iv > 2 ? iv * .22 : 0; v.x *= .62; v.z *= .62; D.w.multiplyScalar(.55); if (v.lengthSq() < .25 && D.w.lengthSq() < 1.5) { D.rest = .001; v.set(0, 0, 0); } }
+  if (D.p.y < -5) { D.rest = D.lie; } }
+function frxOwnBody(B, dt, g) { const v = B.v; B.pv.copy(v); v.y -= g * dt; const px = B.p.x, pz = B.p.z; B.p.addScaledVector(v, dt); frxIntQ(B.q, B.w, dt);
+  const h = [(B.hi.x - B.lo.x) / 2, (B.hi.y - B.lo.y) / 2, (B.hi.z - B.lo.z) / 2], hy = frxSupportY(B.q, h), cy = (B.hi.y + B.lo.y) / 2, bot = B.p.y + cy - hy;
+  if (B.t === 'B' && frxWall(B.p.x, B.p.z, B.p.y)) { B.p.x = px; B.p.z = pz; v.x *= -.25; v.z *= -.25; }
+  const f = frxFloor(B.p.x, B.p.z, bot + Math.max(.05, -v.y * dt)); if (bot < f) { B.p.y = f + hy - cy; const iv = -v.y;
+    if (iv > (B.t === 'C' ? 6 : 8.5) && B.age > .15) { frxBodyBreak(B, 'hit'); return; }
+    if (iv > 3 && FRX.fx < 8) { FRX.fx++; frxDust(B.p.x, f + .2, B.p.z, B.t === 'C' ? 1.6 : .9); }
+    v.y = iv > 2 ? iv * .15 : 0; v.x *= .55; v.z *= .55; B.w.multiplyScalar(.5); if (v.lengthSq() < .2 && B.w.lengthSq() < .6) { if ((B.still += dt) > .2) frxRest(B); } } }
+function frxPoses() { for (const H of FRX.houses) H.bDirty = H.bDirty || false;
+  for (const B of FRX.bodies) { if (B.rest && B.posed) continue; B.posed = B.rest; const H = B.H, A = H.B.P.a; B.ids.forEach((i, k) => { const o = B.off[k]; _frV.set(o[0], o[1], o[2]).applyQuaternion(B.q).add(B.p); const j = i * 8;
+    A[j] = _frV.x - H.x; A[j + 1] = _frV.y; A[j + 2] = _frV.z - H.z; A[j + 3] = 1; A[j + 4] = B.q.x; A[j + 5] = B.q.y; A[j + 6] = B.q.z; A[j + 7] = B.q.w; }); H.bDirty = true; }
+  for (const D of FRX.debris) { if (D.rest && !D.sink && D.posed) continue; D.posed = !!D.rest; const H = D.H, A = H.S.P.a, j = D.i * 8; A[j] = D.p.x - H.x; A[j + 1] = D.p.y; A[j + 2] = D.p.z - H.z;
+    A[j + 3] = D.sink ? Math.max(0, 1 - D.sink * .5) : 1; A[j + 4] = D.q.x; A[j + 5] = D.q.y; A[j + 6] = D.q.z; A[j + 7] = D.q.w; H.sDirty = true; }
+  for (const H of FRX.houses) { if (H.bDirty) { H.B.P.t.needsUpdate = true; H.bDirty = false; } if (H.sDirty) { H.S.P.t.needsUpdate = true; H.sDirty = false; } } }
+
+// ---------------------------------------------------------------- RESET: every house whole again, the bodies, the debris, the rubble, her boxes
+function frxReset() { if (!FRX.ready) return; for (const B of FRX.bodies.slice()) frxBodyGone(B); FRX.bodies.length = 0; FRX.debris.length = 0; FRX.sinking = 0;
+  if (FRX.W) { try { FRX.W.free(); } catch (e) {} FRX.W = null; FRX.wReady = false; }
+  for (const s of FRX.statics) if (!STATIC.includes(s)) STATIC.push(s);
+  for (const H of FRX.houses) { H.broken = false; H.opened = 0; H.sLo = 1e9; H.sHi = -1; H.bSt.fill(0); H.sSt.fill(0); H.bBody.fill(null); H.partAlive.set(H.partN);
+    for (let i = 0; i < H.nb; i++) { H.bLeft[i] = H.J.big[i].sn; H.bHp[i] = FRXWEAK[H.J.parts[H.J.big[i].p].k] ? 1 : 3; } frxRestPoses(H); H.I.m.visible = true; H.B.m.visible = H.S.m.visible = false; H.S.m.geometry.setDrawRange(0, Infinity); }
+  FRXG.rub = new Map(); if (FRX.phys === 'RAPIER') frxRapier(); }
+
+// ---------------------------------------------------------------- the tick (10_update, every frame in play) + the HUD
+function frxTick(dt) { if (!FRX.on) return; if (!FRX.ready) { if (!FRX.loading && !FRX.err) frxLoad(); return; }
+  // her at the lot's front, facing the houses: once play has really begun (not on the title / under the play loader), and again if the start put her elsewhere
+  if (typeof player !== 'undefined' && player && !selecting && !(typeof WARMUP !== 'undefined' && WARMUP.hold) && (!FRX.placed || (FRX.placedT < 3 && Math.hypot(player.pos.x - FRX.C[0], player.pos.z - FRX.C[1]) > 50))) {
+    const P = player; P.pos.set(FRX.C[0] + 1, .05, FRX.C[1] + 17); P.vel.set(0, 0, 0); P.yaw = Math.PI; try { camYaw = Math.PI; } catch (e) {} FRX.placed = true; }
+  if (FRX.placed) FRX.placedT = (FRX.placedT || 0) + dt;
+  frxColPump(); if (FRX.dirty) frxSupport(); frxStep(Math.min(dt, .1)); if (FRX.dirty) frxSupport(); frxHud(); }
+function frxCount() { let n = 0; for (const H of FRX.houses) { if (!H.broken) { n++; continue; } for (let i = 0; i < H.nb; i++) if (H.bSt[i] === 0 || H.bSt[i] === 2) n++; for (let i = 0; i < H.ns; i++) if (H.sSt[i] >= 1 && H.sSt[i] <= 3) n++; } return n; }
+function frxHud() { const now = performance.now(); if (FRX.fT) { const ms = now - FRX.fT; FRX.fmsS = FRX.fmsS ? FRX.fmsS * .9 + ms * .1 : ms; } FRX.fT = now;
+  { const dc = FRX.lastCalls || 0, tc = FRX.lastTris || 0; if (dc > 0) { FRX.dpf = FRX.dpf ? Math.round(FRX.dpf * .8 + dc * .2) : dc; FRX.tpf = FRX.tpf ? Math.round(FRX.tpf * .8 + tc * .2) : tc; } }   /* last frame's draws (caught at the frame loop's info.reset) */
+  if (now - FRX.hudT < 250) return; FRX.hudT = now;
+  if (!FRX.hud) { const el = FRX.hud = document.createElement('div'); el.id = 'frxhud'; document.body.appendChild(el);
+    const st = document.createElement('style'); st.textContent = '#frxhud { position: fixed; left: calc(env(safe-area-inset-left) + 8px); top: calc(env(safe-area-inset-top) + 96px); z-index: 7; font: 700 10px/1.35 ui-monospace, Menlo, monospace; color: #e9fbff; background: rgba(4,14,22,.55); border: 1px solid rgba(160,230,255,.25); border-radius: 8px; padding: 5px 7px; pointer-events: auto; white-space: pre; } #frxhud b { color: #7ff0ff; } #frxhud button { margin-top: 4px; font: 800 10px system-ui, sans-serif; letter-spacing: .1em; color: #04121a; background: #9ff3ff; border: 0; border-radius: 6px; padding: 5px 10px; } body.film #frxhud, body.sel #frxhud { display: none; }';
+    document.head.appendChild(st); el.innerHTML = '<span></span><br><button>RESET</button>'; el.querySelector('button').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); frxReset(); }); }
+  const sp = FRX.hud.querySelector('span'); if (sp) sp.innerHTML = `<b>FRACTURE</b> L${FRX.lvl} ${FRX.phys}${FRX.phys === 'RAPIER' && !FRX.wReady ? ' (loading)' : ''}\nbodies ${frxActive()}/${FRX.cap}  rubble ${FRX.bodies.length - frxActive()}\ndebris ${FRX.debris.length - FRX.sinking}/${FRX.dcap}  chunks ${frxCount()}\ndraws ${FRX.dpf || 0}  tris ${Math.round((FRX.tpf || 0) / 1000)}k\nframe ${FRX.fmsS.toFixed(1)} ms  phys ${FRX.msPhS.toFixed(2)} ms`;
+}
+// last frame's draws / tris: renderer.info is reset by hand at each frame's start (10 frame loop); read it just before that
+if (FRX.on) { const I = renderer.info, r0 = I.reset; I.reset = function () { FRX.lastCalls = this.render.calls; FRX.lastTris = this.render.triangles; return r0.apply(this, arguments); }; }
+// the perf panel (MISC): the switches
+setTimeout(() => { if (!FRX.on) return; const save = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+  if (typeof perfStep === 'function') {
+    perfStep('FRACTURE LEVEL (1 big / 2 big + small)', () => FRX.lvl, v => { FRX.lvl = v; save('jax.frxlvl', v); }, 1, 1, 2, v => v === 1 ? '1: BIG ONLY' : '2: BIG + SMALL', 'MISC');
+    perfStep('FRACTURE ACTIVE BODY CAP', () => FRX.cap, v => { FRX.cap = v; save('jax.frxcap', v); }, 4, 4, 400, v => String(v), 'MISC');
+    perfStep('FRACTURE DEBRIS CAP (small pieces)', () => FRX.dcap, v => { FRX.dcap = v; save('jax.frxdcap', v); frxDebrisCap(); }, 50, 0, 4000, v => String(v), 'MISC');
+    perfStep('FRACTURE DEBRIS LIFETIME (s)', () => FRX.life, v => { FRX.life = v; save('jax.frxlife', v); }, .5, .5, 30, v => v.toFixed(1) + ' s', 'MISC'); }
+  if (typeof perfRow === 'function') { const b = document.createElement('button'), lbl = () => { b.textContent = 'FRACTURE PHYSICS: ' + FRX.phys + (FRX.phys === 'RAPIER' ? ' (big) + OWN (small)' : FRX.phys === 'OWN' ? ' (all, light solver)' : ' (pieces just vanish)'); };
+    lbl(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FRX.phys = FRX.phys === 'RAPIER' ? 'OWN' : FRX.phys === 'OWN' ? 'OFF' : 'RAPIER'; save('jax.frxphys', FRX.phys); lbl(); frxReset(); }); perfRow('MISC', b);
+    const r = document.createElement('button'); r.textContent = 'FRACTURE: RESET (all houses whole)'; r.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); frxReset(); }); perfRow('MISC', r); } }, 1500);
+try { Object.assign(JAX, { frx: FRX, frxBlast: (x, y, z, R = 2.3, pw = 1) => { const p = new THREE.Vector3(x, y, z); explode(p, R, pw); }, frxShot: (x, y, z, dx = 0, dy = 0, dz = -1) => frxShot(new THREE.Vector3(x, y, z), new THREE.Vector3(dx, dy, dz).normalize(), 1), frxReset, frxSupport, frxCam: y => { camYaw = y; } }); } catch (e) {}
