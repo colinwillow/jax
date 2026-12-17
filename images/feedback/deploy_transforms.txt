@@ -1,0 +1,13 @@
+DEPLOYABLES WORKSHOP, slice 1 (?sb=workshop, DEV PLACES: DEPLOY WORKSHOP). Principles: docs/DEPLOY_MOTION.md (no piece ever scales: hinges, telescopes, slides, rotations).
+deploy_transforms.jpg rows = TURRET TOWER (3.6 s), HEALTH STATION (3.4 s), SHIELD PYLON (2.9 s); 8 frames each at 0 / 10 / 22 / 36 / 50 / 64 / 80 / 100 % of the timeline.
+ TURRET: latch + lid pops -> the 4 walls fall open one by one into feet (heavy ease, clank + dust each) -> foot extensions unfold 180 deg out of the walls -> claws bite ->
+   3-section octagon mast telescopes (each locks, clank; steam) -> the lid slides apart + swings up into side shields -> the gun pods swing from hanging to forward ->
+   barrels telescope out + spin up -> sensor flap + antenna -> head sweeps left / right / home -> lights wake feet -> mast -> head -> barrel tips -> steam.
+ HEALTH: bayonet lid twist -> walls fall into a deck -> 4 corner fins swing round on the diagonals -> 2-stage column -> umbrella collar slides up, 4 ribs open, tips flip level ->
+   a ring of 8 segments slides out radially + turns (keeps turning when up) -> the cross flap stands up off the front deck -> green lights travel up, ring lights chase round.
+ PYLON: bayonet cap -> the skirt splays into 4 legs while the body lifts -> 3-section mast -> a fork of two prongs swings out + up from along the mast -> ring segments slide + turn -> lights.
+deploy_plant_link.jpg top = her PLANT (the hard landing's kneel + both hands: the case comes down from her hands to the floor, she works on it -- taps + clicks -- then rises, it deploys);
+ bottom = two deployed pylons LINK: the beam runs fork to fork, then the hex wall fills down from it (walk-through; no bullet deflect yet).
+Every lock: overshoot + settle + a clank / click (+ servo whirr under the moves, pitch climbing with the stages), sparks / dust / steam; real STATIC colliders on the final shape.
+Menu (top bar; pad d-pad L/R pick, DOWN place, UP fold up): TURRET / HEALTH / PYLON, FOLD UP (the timeline backwards, 1.35x), SLOW 1x / .25x / .1x, REPLAY, CLEAR, +ENEMY.
+Note: headless frames of HER use the game camera (a camera override drops her separate hero pass in headless).

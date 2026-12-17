@@ -30,7 +30,7 @@ function dpPrism(n, r, h, b) { b = b ?? Math.min(.02, r * .2, h * .2); const k =
 const DPM = (() => { const pl = m => { m.onBeforeCompile = sh => { sh.vertexShader = 'varying vec3 vDpO;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vDpO = position;');
       sh.fragmentShader = 'varying vec3 vDpO;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
         { vec3 f = abs(fract(vDpO * 7.5 + .5) - .5); float l = 1. - smoothstep(.0, .045, min(f.x, min(f.y, f.z))); diffuseColor.rgb *= 1. - l * .38; }`); }; m.customProgramCacheKey = () => 'dpm1'; return m; };
-  return { shell: pl(new THREE.MeshStandardMaterial({ color: 0x4b4656, roughness: .42, metalness: .62 })), trim: new THREE.MeshStandardMaterial({ color: 0x221f29, roughness: .6, metalness: .5 }),
+  return { shell: pl(new THREE.MeshStandardMaterial({ color: 0x6a6478, roughness: .45, metalness: .4 })), trim: new THREE.MeshStandardMaterial({ color: 0x2c2934, roughness: .55, metalness: .45 }),
     acc: pl(new THREE.MeshStandardMaterial({ color: 0xc98a2c, roughness: .45, metalness: .45 })), pink: pl(new THREE.MeshStandardMaterial({ color: 0x8a3a6e, roughness: .45, metalness: .5 })),
     steel: new THREE.MeshStandardMaterial({ color: 0x8f8a99, roughness: .3, metalness: .85 }), glass: new THREE.MeshStandardMaterial({ color: 0x0b1620, roughness: .15, metalness: .7 }) }; })();
 const DPL = { cyan: [.35, 1.9, 2.4], pink: [2.4, .45, 1.7], amber: [2.6, 1.2, .3], green: [.5, 2.5, .9], red: [2.8, .35, .3] };
@@ -158,9 +158,9 @@ function dpWallMat() { if (DPWALL.mat) return DPWALL.mat.clone(); DPWALL.mat = n
     vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: `uniform float uFill, uT, uA; varying vec2 vU;
       float hexd(vec2 p){ p *= vec2(1., 1.1547); vec2 a = mod(p, vec2(1., 1.732)) - vec2(.5, .866), b = mod(p - vec2(.5, .866), vec2(1., 1.732)) - vec2(.5, .866); vec2 g = dot(a, a) < dot(b, b) ? a : b; vec2 q = abs(g); return max(q.x * .866 + q.y * .5, q.y); }
-      void main(){ float top = 1. - vU.y; if (top > uFill) discard; vec2 p = vec2(vU.x * 9., vU.y * 3.2) * 2.4; float h = hexd(p), edge = smoothstep(.36, .43, h);
+      void main(){ float top = 1. - vU.y; if (top > uFill) discard; vec2 p = vec2(vU.x * 9., vU.y * 3.2) * 3.4; float h = hexd(p), edge = smoothstep(.36, .43, h);
         float front = smoothstep(uFill - .08, uFill, top), scan = .5 + .5 * sin(vU.y * 60. - uT * 7.), fade = smoothstep(0., .08, vU.x) * smoothstep(0., .08, 1. - vU.x);
-        vec3 c = vec3(.25, 1.2, 1.9) * (edge * .9 + .1 + scan * .08) + vec3(1.6, .6, 1.8) * front * 1.4; gl_FragColor = vec4(c * fade * uA * (.55 + .45 * edge), 1.); }` }); return DPWALL.mat.clone(); }
+        vec3 c = vec3(.25, 1.2, 1.9) * (edge * .9 + .1 + scan * .08) + vec3(1.6, .6, 1.8) * front * 1.4; gl_FragColor = vec4(c * fade * uA * (.18 + .5 * edge), 1.); }` }); return DPWALL.mat.clone(); }
 function dpLinkCheck() { const up = DEP.list.filter(R => R.kind === 'pylon' && R.st === 'up');
   for (const L of DEP.links.slice()) if (!up.includes(L.a) || !up.includes(L.b)) { L.dying = true; }
   for (let i = 0; i < up.length; i++) for (let j = i + 1; j < up.length; j++) { const a = up[i], b = up[j]; if (DEP.links.some(L => !L.dying && ((L.a === a && L.b === b) || (L.a === b && L.b === a)))) continue;
@@ -203,7 +203,8 @@ function depPlantIK() { const D = DEP.plant; if (!D || !model || selecting) retu
     const hk = k * (t < DPP.carry[0] * .7 ? sm(t / (DPP.carry[0] * .7)) : 1); _wrPl.set(rx * sd * .9 - fx * .45, -.35, rz * sd * .9 - fz * .45); _wrIkD(_wrPl, _wrPw); wrLimb(B[S + 'Arm'], B[S + 'ForeArm'], B[S + 'Hand'], _wrPt, _wrPw, hk); }
   model.updateMatrixWorld(true); }
 // ===================================================================== THE WORKSHOP SANDBOX: a clean pad in the sky, enemies off, the menu
-function depPad() { const P = player, Y = groundUnder(P.pos.x, P.pos.z, P.pos.y + 1) + 160, f = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)), c = P.pos.clone().addScaledVector(f, 10).setY(Y), S = 60, T = 1.2;
+DEP.padY = +(/[?&]dpy=(\d+)/.exec(location.search) || [0, 160])[1];
+function depPad() { const P = player, Y = groundUnder(P.pos.x, P.pos.z, P.pos.y + 1) + DEP.padY, f = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)), c = P.pos.clone().addScaledVector(f, 10).setY(Y), S = 60, T = 1.2;
   const tex = typeof GTEX !== 'undefined' && GTEX.plate ? GTEX.plate.clone() : null; if (tex) { tex.needsUpdate = true; tex.repeat.set(S / 4, S / 4); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; }
   const m = new THREE.Mesh(new THREE.BoxGeometry(S, T, S), new THREE.MeshStandardMaterial({ color: 0x9a92aa, map: tex, roughness: .75, metalness: .3 })); m.position.set(c.x, Y - T / 2, c.z); m.receiveShadow = true; scene.add(m);
   STATIC.push({ min: new THREE.Vector3(c.x - S / 2, Y - T, c.z - S / 2), max: new THREE.Vector3(c.x + S / 2, Y, c.z + S / 2), m, surf: 'metal' });
@@ -224,7 +225,7 @@ function depPadInput() { let gp = null; try { gp = (navigator.getGamepads ? [...
   for (const i of [12, 13, 14, 15]) now[i] = b(i); const hit = i => now[i] && !was[i]; DEP.gpb = now;
   if (hit(14)) { DEP.kind = (DEP.kind + DEP.kinds.length - 1) % DEP.kinds.length; depUIRef(); } if (hit(15)) { DEP.kind = (DEP.kind + 1) % DEP.kinds.length; depUIRef(); }
   if (hit(13)) depPlace(DEP.kinds[DEP.kind]); if (hit(12)) for (const R of DEP.list) dpFold(R); }
-function depBuild() { DEP.built = true; ENEMY.on = false; try { enemyHide(); } catch (e) {} depPad(); depUI(); try { lootToast('DEPLOY WORKSHOP: PICK A DEVICE AT THE TOP -- SHE PLANTS IT, IT UNFOLDS', 0x7fe8ff); } catch (e) {} }
+function depBuild() { DEP.built = true; ENEMY.on = false; TIME.mode = 'DAY'; /* (a clean, bright workshop: this session only, not saved) */ try { enemyHide(); } catch (e) {} depPad(); depUI(); try { lootToast('DEPLOY WORKSHOP: PICK A DEVICE AT THE TOP -- SHE PLANTS IT, IT UNFOLDS', 0x7fe8ff); } catch (e) {} }
 update = (up => function (dt) { const r = up.apply(this, arguments); try { if (DEP.sb && !DEP.built && model && !selecting) depBuild(); if (DEP.pad && !selecting) { depPadKeep(dt); depPadInput(); }
     if (DEP.ui) DEP.ui.style.display = selecting ? 'none' : 'flex'; if (!selecting) { depPlantTick(dt); for (const R of DEP.list) dpTick(R, dt); if (DEP.links.length) dpLinkTick(dt); } } catch (e) { if (!DEP.err++) console.warn('deploy', e); } return r; })(update);
 setTimeout(() => { if (window.JAX) window.JAX.dep = { DEP, place: k => depPlace(k), spawn: (k, x, y, z, yaw = 0) => dpSpawn(k, x, y, z, yaw), deploy: R => dpDeploy(R), fold: R => dpFold(R), pose: (R, T) => { R.pin = T; dpPose(R, T); }, list: DEP.list, links: DEP.links }; }, 0);
