@@ -2832,13 +2832,23 @@ function qdBuild() { const R = .95, N = 8, g = new THREE.Group(); g.name = 'qdIr
     g.add(piv); QDROP.blades.push(piv); }
   const ring = new THREE.Mesh(new THREE.TorusGeometry(R + .02, .035, 8, 64).rotateX(Math.PI / 2).translate(0, .03, 0), new THREE.MeshStandardMaterial({ color: 0x2a2734, roughness: .5, metalness: .8 })); g.add(ring);
   for (let i = 0; i < 24; i++) { const t = new THREE.Mesh(new THREE.BoxGeometry(.03, .02, .07), i % 3 ? edgeC : edgeM), a = i / 24 * Math.PI * 2; t.position.set(Math.sin(a) * (R + .07), .035, Math.cos(a) * (R + .07)); t.rotation.y = a; g.add(t); } /* hinge ticks round the rim */
-  const sky = new THREE.Mesh(new THREE.CircleGeometry(R, 48).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 }, uA: { value: 0 } }, transparent: true, depthWrite: false,
-    vertexShader: 'varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: `uniform float uT; uniform float uA; varying vec2 vU; float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+  /* (2093, Colin's 3rd report: "he falls through a flat plane of light instead of a hole") it was never the sigil (gone by 40 % open, measured): the hole was a SKY DISC
+     painted at deck level -- bright pale blue + white clouds -- which from the select camera's low angle reads as a lit floor. Now the disc is an INTERIOR MAP: each pixel
+     casts the view ray into a SHAFT (radius R, uH deep) under the deck -- a dark ribbed wall darkening with depth (a few dim neon rings, the lip's shadow), and only where
+     the ray reaches the bottom, the sky far below (small, dim). A real hole from any angle, no new geometry. */
+  const sky = new THREE.Mesh(new THREE.CircleGeometry(R, 64).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 }, uA: { value: 0 }, uQC: QDROP.uC, uR: { value: R }, uH: { value: 1.6 } }, transparent: true, depthWrite: false,
+    vertexShader: 'varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: `uniform float uT, uA, uR, uH; uniform vec3 uQC; varying vec3 vW; float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + 1.), f.x), f.y); }
-      void main() { vec2 q = vU - .5; float r = length(q) * 2., a = atan(q.y, q.x); vec3 deep = vec3(.16, .26, .78), hz = vec3(.95, .45, .75); vec3 c = mix(vec3(.5, .72, 1.), deep, smoothstep(0., .8, r)); c = mix(c, hz, smoothstep(.55, .85, r) * .45); /* far below: open sky, a pink haze toward the lip */
-        float cl = n(vec2(a * 3.2, log(r + .05) * 3. - uT * 2.6)) * n(vec2(a * 7., log(r + .05) * 6. - uT * 4.)); c = mix(c, vec3(1.), smoothstep(.2, .55, cl) * .9 * smoothstep(.02, .4, r));
-        float st = smoothstep(.985, 1., sin(a * 40. + h(vec2(floor(a * 6.4), 1.)) * 6.) ) * fract(log(r + .05) * 2. - uT * 3.); c += st * .35; c *= 1. - smoothstep(.8, 1., r) * .85; /* the lip's shadow: depth */ gl_FragColor = vec4(c, uA); }` }));
+      void main() { vec3 d = normalize(vW - cameraPosition); vec2 o = vW.xz - uQC.xz; float a2 = dot(d.xz, d.xz), b = 2. * dot(o, d.xz), c0 = dot(o, o) - uR * uR, disc = max(0., b * b - 4. * a2 * c0);
+        float t = a2 > 1e-6 ? (-b + sqrt(disc)) / (2. * a2) : 1e4, yw = vW.y + d.y * t, dep = vW.y - yw; vec3 col;
+        if (dep < uH) { vec3 P = vW + d * t; float an = atan(P.z - uQC.z, P.x - uQC.x), k = clamp(dep / uH, 0., 1.);   /* the SHAFT WALL */
+          float rib = .55 + .45 * smoothstep(.2, .8, abs(sin(an * 12.))), band = smoothstep(.45, .49, abs(fract(dep * 2.2) - .5));   /* thin rings, every ~45 cm */
+          col = vec3(.07, .06, .1) * rib * (1. - k) * (1. - k) + vec3(.2, .9, 1.) * band * .35 * (1. - k) * step(.12, dep) + vec3(1., .2, .8) * smoothstep(.06, 0., abs(dep - .05)) * .25; }
+        else { float tb = (vW.y - uH - vW.y) / d.y; vec3 B = vW + d * tb; vec2 q = (B.xz - uQC.xz) / uR * .5; float r = length(q) * 2., an = atan(q.y, q.x);   /* the BOTTOM: the sky far below, dim */
+          vec3 c = mix(vec3(.28, .4, .75), vec3(.08, .12, .38), smoothstep(0., .9, r)); float cl = n(vec2(an * 3.2, log(r + .05) * 3. - uT * 2.6)) * n(vec2(an * 7., log(r + .05) * 6. - uT * 4.)); c = mix(c, vec3(.75, .8, .95), smoothstep(.25, .6, cl) * .5);
+          col = c * .55; }
+        float lip = length(vW.xz - uQC.xz) / uR; col *= 1. - smoothstep(.86, 1., lip) * .6;   /* the lip's own shadow */ gl_FragColor = vec4(col, uA); }` }));
   sky.position.y = .004; sky.renderOrder = 2; g.add(sky); QDROP.sky = sky; QDROP.g = g; return g; }
 function qdIris() { const g = QDROP.g || qdBuild(); if (g.parent) g.parent.remove(g); /* measured without itself */ const B = new THREE.Box3().setFromObject(model); QDROP.y0 = model.position.y; QDROP.feet = B.min.y;
   const c = new THREE.Vector3(); model.getWorldPosition(c); let fy = B.min.y; try { const f = selFloorAt(c.x, c.z, c.y + .35, true); if (isFinite(f) && f > -50 && f < c.y + .3) fy = f; else fy = c.y; } catch (e) {} QDROP.fy = fy; /* (1975: the deck, under the sigil's dish -- the dish + sigil open with the iris) */ g.position.set(c.x, fy + .004, c.z); /* the plinth's real top (selFloorAt), not her bind-pose box */ QDROP.uC.value.copy(g.position); stage.add(g); g.visible = true; QDROP.sky.material.uniforms.uA.value = 0;
