@@ -437,6 +437,7 @@ function update(dt) {
   animate(dt, moveLocal, sp);
   if (model && !selecting && typeof lrollFloor === 'function' && ((P.aflip && P.aflip.groll) || P.lrDrop)) model.position.y -= lrollFloor(P, model, null, dt);   /* (05zt LAND ROLL) her skin on the floor -- AFTER animate: this frame's pose (a frame late, the tuck opening read 19 cm into the floor) */
   wrIK(dt); /* (build 359) the wall PERCH: feet + hands solved onto the face, after the clips (07b) */ try { plantTick(dt); } catch (e) { if (!PLANT.err) { PLANT.err = 1; console.warn('plant', e); } } /* (07b) IDLE FEET PLANT: standing, both soles flush */
+  try { if (DEP.plant) depPlantIK(); } catch (e) { if (!DEP.err++) console.warn('plant', e); } /* (05zk) HER PLANT: the kneel + both hands on the case */
   if (!selecting) grIK(dt); /* (974) THE GRIND STANCE: side-on, crouched, feet on the rail, arms out (07c) */
   if (!selecting) coverTick(P, dt); /* SMART AUTO-COVER (07e): a pose layer only -- his moves are never touched */
 
@@ -1515,6 +1516,7 @@ const SANDBOXES = [
   { q: 'sb=puzzles', name: 'PUZZLES', d: 'the puzzle kit on the bare cube faces' },
   { q: 'zone=cube', name: 'CUBE ZONE', d: 'the cube planet prototype' },
   { q: 'sb=voxel', name: 'VOXEL MESHER', d: 'the voxel mesher test' },
+  { q: 'sb=workshop', name: 'DEPLOY WORKSHOP', d: 'a clean pad in the sky, no enemies: plant a TURRET / HEALTH STATION / SHIELD PYLON and watch it unfold (FOLD UP, SLOW, REPLAY, +ENEMY at the top)' },
   { q: 'sb=clam', name: 'TURRET CLAM', d: 'shoot the eye: it folds shut into a block you can stand on; 4 of them climb to a ledge; it re-opens and shoves you off (05zc)' },
   { q: 'sb=emp', name: 'EMP vs MISSILES', d: 'turrets fire homing rockets: hear the lock tone, EMP them at the last second (09e)' },
   { q: 'sb=grind', name: 'GRIND RAILS', d: 'the generated city with rails grown on every roof edge, ledge and cable: land on one to grind (07c)' },
