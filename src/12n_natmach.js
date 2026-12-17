@@ -59,7 +59,7 @@ function nvmBuild() { NVM.built = true; const N = TER.N, NR = TER.NR, M = N * NR
         float scan = (1. - smoothstep(0., .08, front - u)) * step(vK, .999); c += uMac * scan * 2.2 + vec3(.7) * scan * .4;
         gl_FragColor = vec4(c * (.8 + .25 * uDay), 1.); }`.replace('uNightK()', '1.') }), 'nvm_plates');
   // GRASS: 3 tufts a nature tile (3 crossed blades each), rising behind the moss and swaying (12m's blades), gone beyond ~70 m
-  const blades = []; for (let b = 0; b < 3; b++) { const p = new THREE.PlaneGeometry(.12, .5, 1, 2).translate(0, .25, 0).rotateY(b * 1.05); blades.push(p.toNonIndexed()); } const tuft = mergeGeometries(blades);
+  const blades = []; for (let b = 0; b < 3; b++) { const p = new THREE.PlaneGeometry(.12, .5, 1, 1).translate(0, .25, 0).rotateY(b * 1.05); blades.push(p.toNonIndexed()); } const tuft = mergeGeometries(blades);
   for (const k of Object.keys(tuft.attributes)) if (k !== 'position') tuft.deleteAttribute(k);
   layer(tuft, 3, new THREE.ShaderMaterial({ uniforms: NVMS, side: THREE.DoubleSide,
     vertexShader: NVHEAD + `attribute vec2 aQ; attribute vec4 aP; varying float vY, vS; varying vec2 vW;

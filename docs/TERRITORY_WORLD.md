@@ -278,3 +278,24 @@ What the slice has:
 3. **FACE LOCK + TRANSFORM.** Take a whole face (every hive on it yours, and no enemy unit standing on it) and it LOCKS. A locked face transforms:
    the cube, or later a sphere, opens like a ball whose shells split apart at the press of a button, so the face becomes a fortress or a cannon or
    opens a path to the core. Lock the enemy's home face, or most of the cube, to win.
+
+## NATURE vs MACHINE: the territory paint test (Colin, Dec 17; src/12n_natmach.js)
+
+Territory paint, reskinned as two sides and played 1v1: you against one AI bot on the other side. The perf MISC switch is TERRITORY SIDES:
+NATURE, MACHINE or OFF (OFF is the classic 4 teams). It takes effect on the next load. Painting works as before.
+
+- **Nature tiles grow.** Moss creeps out from the middle of the tile, then grass tufts rise and sway, then flowers pop open. The look is 12m's: the
+  moss palette, the grass blades and the blue-heavy flowers.
+- **Machine tiles** turn into dark gunmetal plates with glowing seams and circuit traces carrying neon pulses, laid down by a bright scan line.
+- **The board** draws only each patch's edge, so the boundary reads.
+- **The sky follows ownership.** Nature's share of the painted ground sets the light, stepping from NIGHT to DREAM to EVENING to DAY, along with the
+  cloud palette, the mist and the rain.
+  - Over the strongest nature blocks (32 m each, spread out), 12m's voxel clouds tear open, the mist burns off, the rain stops, and a sun shaft
+    stands with warm light pooled on the green.
+  - Machine ground keeps the storm.
+- **Cost:**
+  - Draws: one per tile type (moss, plates, grass, flowers), plus the shafts and the clouds, so 6 draws.
+  - Lights: no new ones, and the sky is all uniforms.
+  - Tile state: one float texture (side and flip time) that every layer reads.
+- **Headless check:** `node tools/nvmshot.mjs <outdir> [off]`.
+- **Later:** themed weapons per side. Flamethrowers and bombs that burn plants back, against plant bombs, vines and water that grow life.
