@@ -131,7 +131,8 @@ function tvDeckMesh() { const N = TER.N, NR = TER.NR, s = TER.tile, pos = [], at
         vec3 col = vec3(.8, .82, 1.); float a = .1 + line * .2;
         if (o > .5) { vec3 tc = tcol(o); float L2 = own(id + vec2(-1., 0.)) != o ? f.x : 99., R2 = own(id + vec2(1., 0.)) != o ? ${s}. - f.x : 99., U2 = own(id + vec2(0., -1.)) != o ? f.y : 99., D2 = own(id + vec2(0., 1.)) != o ? ${s}. - f.y : 99.;
           float ed = min(min(L2, R2), min(U2, D2)), edge = 1. - smoothstep(.12, .12 + aa * 2. + .35, ed), pulse = .85 + .15 * sin(uTime * 2.2 + (id.x + id.y) * .35);
-          col = tc * (1.15 + 1.4 * edge); a = max(a, .3 * pulse + .6 * edge); if (uNvm > .5) { col = tc * 1.7; a = .55 * edge; } }
+          col = tc * (1.15 + 1.4 * edge); a = max(a, .3 * pulse + .6 * edge); }
+        if (uNvm > .5) { if (rim < .01) discard; gl_FragColor = vec4(vec3(.85, .9, 1.), rim * .5 * fade); return; }   /* (12n) only the deck's rim */
         col = mix(col, vec3(1.), rim * .55); a = max(a, rim * .75);   /* the deck's own RIM: you see where the platform ends */
         float fl = texture2D(uT, (id + .5) / ${NS}).a; if (fl > .004) { col = mix(col, (o > .5 ? tcol(o) : vec3(1.)) * 2.4 + vec3(.6) * fl, fl); a = max(a, fl * .95); }
         gl_FragColor = vec4(col, a * fade); }` });

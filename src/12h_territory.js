@@ -68,7 +68,7 @@ function terBoardBuild() { const N = TER.N; if (typeof terVertLayout === 'functi
       float own(vec2 id) { if (id.x < 0. || id.y < 0. || id.x > ${TER.N - 1}. || id.y > ${TER.N - 1}.) return 0.; return floor(texture2D(uT, (id + .5) / vec2(${TER.N}., ${TER.NR}.)).r * 255. + .5); }
       vec4 cell(vec2 id) { return texture2D(uT, (id + .5) / vec2(${TER.N}., ${TER.NR}.)); }
       vec3 tcol(float o) { return o < 1.5 ? uC[0] : o < 2.5 ? uC[1] : o < 3.5 ? uC[2] : uC[3]; }
-      void main() { vec2 X = vW - uO, c = abs(X - uH); if (!((c.x <= uA && c.y <= uH) || (c.x <= uH && c.y <= uA))) discard;
+      void main() { if (uNvm > .5) discard;   /* (12n) NATURE vs MACHINE draws its own ground: no squares, no grid */ vec2 X = vW - uO, c = abs(X - uH); if (!((c.x <= uA && c.y <= uH) || (c.x <= uH && c.y <= uA))) discard;
         vec2 g = X / ${TER.tile}., id = floor(g), f = fract(g) * ${TER.tile}.; float o = own(id);
         float fade = 1. - smoothstep(55., 150., vD); if (fade <= 0.) discard;
         vec2 e2 = min(f, ${TER.tile}. - f); float e = min(e2.x, e2.y), aa = max(fwidth(e), .02);
@@ -79,7 +79,7 @@ function terBoardBuild() { const N = TER.N; if (typeof terVertLayout === 'functi
           float L = own(id + vec2(-1., 0.)) != o ? f.x : 99., R = own(id + vec2(1., 0.)) != o ? ${TER.tile}. - f.x : 99., U = own(id + vec2(0., -1.)) != o ? f.y : 99., Dn = own(id + vec2(0., 1.)) != o ? ${TER.tile}. - f.y : 99.;
           float ed = min(min(L, R), min(U, Dn)), edge = 1. - smoothstep(.12, .12 + aa * 2. + .35, ed);
           float pulse = .85 + .15 * sin(uTime * 2.2 + (id.x + id.y) * .35);
-          col = tc * (1.15 + 1.4 * edge); a = max(a, .24 * pulse + .6 * edge); if (uNvm > .5) { col = tc * 1.7; a = .55 * edge; } }   /* (2065) cube paint's look: a fuller fill + the bright patch edge */
+          col = tc * (1.15 + 1.4 * edge); a = max(a, .24 * pulse + .6 * edge); }   /* (2065) cube paint's look: a fuller fill + the bright patch edge */
         vec4 C = cell(id); float ct = floor(C.b * 255. + .5), pr = C.g, fl = C.a;
         /* TAKING IT: the taker's colour grows out from the middle of the tile as a square, a bright rim on its edge */
         if (ct > .5 && pr > .004) { vec2 q = abs(f - ${(TER.tile * .5).toFixed(2)}); float m = max(q.x, q.y), R = ${(TER.tile * .5).toFixed(2)} * pr, ins = 1. - smoothstep(R - .05, R + .05, m), rim = (1. - smoothstep(.0, .22, abs(m - R))) * step(m, R + .3);

@@ -23,7 +23,7 @@ await p.evaluate(() => { const st = document.createElement('style'); st.id = 'hi
   const T = J.ter.TER, N = T.N; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const f = 25 + Math.round(3.5 * Math.sin(i * .33) + 2 * Math.sin(i * .9 + 1)); J.ter.set(i, j, j >= f ? 0 : 1); }
   for (const d of T.decks) for (let j = 0; j < d.nz; j++) for (let i = 0; i < d.nx; i++) J.ter.set(i, d.row + j, d.z0 > T.C[1] * 32 + 6 ? 0 : 1);
   const P = J.player; window.__pin = () => { P.pos.set(T.C[0] * 32 + 70, 0, T.C[1] * 32 + 100); P.vel.set(0, 0, 0); }; });   /* her off to the side (painting nothing) */
-await p.waitForTimeout(3000); await p.evaluate(() => JAX.nvm.grown()); await p.waitForTimeout(12000);
+await p.waitForTimeout(3000); await p.evaluate(() => { JAX.nvm.grown(); JAX.nvm.sky(); JAX.nvm.tree(); }); await p.waitForTimeout(20000);
 r.s1 = await p.evaluate(() => JAX.nvm.stat());
 const C = await p.evaluate(() => [JAX.ter.TER.C[0] * 32, JAX.ter.TER.C[1] * 32]);
 log('overview'); await p.evaluate(([x, z]) => { window.__cam = [[x - 120, 24, z + 95], [x + 10, 6, z - 10], 62]; }, C); await p.waitForTimeout(6000); await p.screenshot({ path: path.join(out, 'nvm_overview.png') }); r.overview = await p.evaluate(() => window.__info);
