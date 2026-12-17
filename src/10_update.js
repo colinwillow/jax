@@ -1529,6 +1529,7 @@ const SANDBOXES = [
   { q: 'sb=cubepaint', name: 'CUBE PAINT', d: '2v2 on the cube: walk = paint, close a loop = take what it holds, fill a face = it locks, lock their home face = they are out; see-through cube (12i)' },
   { q: 'sb=skatepark', name: 'SKATE PARK', d: 'the seeded SKATE PARK BLOCK generator: a measured line (BIG ramp -> deck -> curved rail -> floating ramps -> launch pad -> a power-up up top), quarter pipes + decks, kickers, rails; NEW SEED on top (12l)' },
   { q: 'sb=territory', name: 'TERRITORY', d: 'the DOMINATION test, step (a): the plus map (4 arms, a contested middle), the 8 m tile board, 4 colour teams vs bots, a 5 / 10 / 15 min clock (12h)' },
+  { q: 'sb=nature', name: 'BACK TO NATURE', d: 'slice 1: a few city blocks under a low voxel storm: bust a building, take the SEED from the rubble, PLANT it on clear ground -- the ground greens, a tree grows, the clouds part for a god ray; every tree brightens the sky toward day (12m)' },
   { q: 'sb=chamber', name: 'ASSEMBLY CHAMBER', d: 'the start-screen set (title / locker / drops): ring, platform, beam, cables, consoles, holograms. perf LOOK: CHAMBER VIEW TITLE / WIDE / KIT (08e)', title: 1 },
 ];
 // (874) the sandbox this page is (by its query), and a small label at the top in play -- "SANDBOX · NAME" (he forgets he's in one). Hidden on the title and in
