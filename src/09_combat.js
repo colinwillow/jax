@@ -2326,7 +2326,7 @@ function pistolDraw(right, fwd) {
   if (!rec) return;
   // in the hand while it is the weapon (and the pickaxe / a throw is not using that hand); otherwise back in the thigh mount
   const inHand = isPis() && wr && !pick.visible && !(P.throwT < THROW.end) && !QN.held;
-  const home = inHand ? wr : rec.holster;
+  const hh = typeof hdrawHome === 'function' ? hdrawHome(inHand, wr, rec) : null, home = hh || (inHand ? wr : rec.holster); /* (12n HOLSTER / DRAW) while the put-away / draw plays, the gun stays where the animation has it */
   if (home && pisHome !== home) {
     home.add(pistol); pisHome = home;
     // HIS pistol (models/guns/pistol.glb) is authored IN weapon_root_right's frame: zeroed on the joint, as placed in Cinema 4D. In the thigh
@@ -2340,7 +2340,8 @@ function pistolDraw(right, fwd) {
   else if (inHand && gripPis() && gripWorld('Right', _gW)) { pistol.parent.updateWorldMatrix(true, false); _gL.copy(pistol.parent.matrixWorld).invert().multiply(_gW); _gL.decompose(pistol.position, pistol.quaternion, pistol.scale); GRIP.applied = true; } /* (build 375) THE GRIP off her right hand */
   else if (GRIP.applied && inHand) { GRIP.applied = false; pistol.position.set(0, 0, 0); pistol.scale.set(1, 1, 1); if (PISTOL.glb) pistol.quaternion.identity(); else pistol.quaternion.copy(PISTOL.grip); } /* back on his joint (the single pistol) */
   // THE DRAW: the right hand out to the holster and back, peaking when the weapon changes (SWAP.half)
-  if (P.swapPis && P.swapT < SWAP.half * 2 && !P.kd && rec.holster && B.RightHand && !(flourLive() && P.swapT >= SWAP.half)) { /* (the flourish owns the way back up) */
+  if (typeof hdrawPose === 'function') hdrawPose(right, fwd); /* (12n) the hand carries the gun to / from the thigh */
+  if (!(typeof HDRAW !== 'undefined' && HDRAW.on) && P.swapPis && P.swapT < SWAP.half * 2 && !P.kd && rec.holster && B.RightHand && !(flourLive() && P.swapT >= SWAP.half)) { /* (the old swap dip: only with HOLSTER ANIM off) */ /* (the flourish owns the way back up) */
     const u = P.swapT / (SWAP.half * 2), k = Math.sin(Math.PI * Math.min(1, u * 1.15)); // a touch early so it lingers at the leg
     rec.holster.getWorldPosition(_t).addScaledVector(right, .02);
     B.RightHand.getWorldPosition(_cc); const target = _cc.clone().lerp(_t, k);

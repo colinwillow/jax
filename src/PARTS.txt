@@ -115,3 +115,4 @@
 12m_nature
 12m_reach
 12n_fracture
+12n_holster
