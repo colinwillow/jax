@@ -25,9 +25,11 @@ var ARN = { on: /[?&]sb=arena\b/.test(location.search), booted: /[?&]sb=arena\b/
    26 x 9.3 (gw 13 half-width, gh 9.3), goal depth 8.8 -> 12.8, the wall-floor ramps r 6 -> 8 (RL's own transition is tighter; 8 keeps the skate ride smooth); the block
    floor's cube .5 -> .75 m there (about the same cube count as BIG). Cross time check: 148 m at the boost's ~34 m/s ~ 4.4 s (RL: 102 m at 23 m/s ~ 4.4 s).
    BIG = 1650's 100 x 80 (goals 16 x 7.5); OLD = 72 x 44. Reloads. */
-var ARNSIZE = { mode: (() => { try { const m = localStorage.getItem('jax.arnsize2'); if (m) return m; return localStorage.getItem('jax.arnsize') === 'OLD' ? 'OLD' : 'RL'; } catch (e) { return 'RL'; } })() };
+var ARNSIZE = { mode: (() => { try { const m = localStorage.getItem('jax.arnsize3'); return m === 'RL' || m === 'BIG' || m === 'OLD' ? m : 'LONG'; } catch (e) { return 'LONG'; } })() };   /* (2098, Colin: 'too square, not like a soccer field') LONG (default, a new key) = RL's walls / goals / ceiling on a 174 x 102 m pitch (1.7 : 1, about RL's area); RL = 148 x 120 (1.23 : 1) */
 ARNSIZE.big = ARNSIZE.mode !== 'OLD';
 if (ARNSIZE.mode === 'BIG') { ARN.ax = 50; ARN.az = 40; ARN.gw = 8; ARN.gh = 7.5; }
+ARNSIZE.rl = ARNSIZE.mode === 'RL' || ARNSIZE.mode === 'LONG';
+if (ARNSIZE.mode === 'LONG') { ARN.ax = 87; ARN.az = 51; ARN.gw = 13; ARN.gh = 9.3; ARN.gd = 12.8; ARN.H = 29; ARN.rc = 8; }
 if (ARNSIZE.mode === 'RL') { ARN.ax = 74; ARN.az = 60; ARN.gw = 13; ARN.gh = 9.3; ARN.gd = 12.8; ARN.H = 29; ARN.rc = 8; }
 /* (Colin on 1581: "the ball is MASSIVE" + "you can't get it going fast like Rocket League") the ball is drawn at R0 and SCALED to R (perf ARENA BALL SIZE, the
    diameter; default 2.3 m ~ 1.35x her, Rocket League's proportion), and every hit has ~2.2x the punch with low drag + a livelier bounce: a good strike crosses the
@@ -482,7 +484,7 @@ var ABK = { on: (() => { try { return localStorage.getItem('jax.arenabreak') !==
 /* (Dec 11, perf) ARENA CUBE SIZE 0.5 m (his look, the city's cell) / 1.0 m, and HIDDEN FACES CULLED: the main mesh draws only each column's TOP face (2 tris, the
    cube's own +y face: the same uv / material) -- a whole pitch of cubes was ~92k tris of side faces nobody sees; the pooled mesh draws FULL cubes only where a
    side shows (a crater's rim, a rising column, the cubes under it, the bedrock). 0.5 m: ~15k tris; 1.0 m: ~4k. Perf LOOK: ARENA CUBE SIZE (jax.arenacube). */
-ABK.S = (() => { try { return localStorage.getItem('jax.arenacube') === '1' ? 1 : ARNSIZE.mode === 'RL' ? .75 : .5; } catch (e) { return .5; } })(); ABK.HX = ARN.ax - ARN.rc; ABK.HZ = ARN.az - ARN.rc; ABK.NI = Math.round(2 * ABK.HX / ABK.S); ABK.NJ = Math.round(2 * ABK.HZ / ABK.S);   /* (1651) the pitch's flat, whatever ARENA SIZE */
+ABK.S = (() => { try { return localStorage.getItem('jax.arenacube') === '1' ? 1 : ARNSIZE.rl ? .75 : .5; } catch (e) { return .5; } })(); ABK.HX = ARN.ax - ARN.rc; ABK.HZ = ARN.az - ARN.rc; ABK.NI = Math.round(2 * ABK.HX / ABK.S); ABK.NJ = Math.round(2 * ABK.HZ / ABK.S);   /* (1651) the pitch's flat, whatever ARENA SIZE */
 function arnPitchGLSL(ax, az, r) { return `float ln(float d, float w) { float f = fwidth(d) + 1e-4; return 1. - smoothstep(w - f, w + f, abs(d)); }
   vec3 pitchLines(vec2 p, float uT) { float lines = ln(p.x, .18) + ln(length(p) - 7., .18) + ln(length(p), .5);
     float bx = 30. - abs(p.x); lines += ln(bx, .15) * step(abs(p.y), 10.) + ln(abs(p.y) - 10., .15) * step(0., bx) * step(bx, 6.);       // the goal boxes
@@ -573,8 +575,8 @@ function arnOverlaps(minx, miny, minz, maxx, maxy, maxz, out) { if (!ABK || !ABK
 function abkResize(S) { ABK.S = S; ABK.NI = Math.round(2 * ABK.HX / S); ABK.NJ = Math.round(2 * ABK.HZ / S); ABK._seen = null; try { localStorage.setItem('jax.arenacube', S === 1 ? '1' : '.5'); } catch (e) {}
   if (!ABK.mesh || !ARN.g) return; for (const m of [ABK.mesh, ABK.sub]) { ARN.g.remove(m); m.dispose(); } ARN.draws -= 2; ARN.tris -= ABK.tris; ABK.act.clear(); ABK.holes = 0; abkBuild(ARN.g);
   try { renderer.compile(ABK.mesh, camera, scene); } catch (e) {} }
-arnLater(() => { if (!ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'); b.textContent = 'ARENA SIZE: ' + ({ RL: 'RL (148 x 120 m, Rocket League scaled to our ball)', BIG: 'BIG (100 x 80 m)', OLD: 'OLD (72 x 44 m)' })[ARNSIZE.mode] + ' -- reloads';
-  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { localStorage.setItem('jax.arnsize2', ({ RL: 'BIG', BIG: 'OLD', OLD: 'RL' })[ARNSIZE.mode] || 'RL'); } catch (er) {} location.reload(); }); perfRow('PLAYER & MOVES', b); });
+arnLater(() => { if (!ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'); b.textContent = 'ARENA SIZE: ' + ({ LONG: 'LONG (174 x 102 m, soccer-like 1.7 : 1)', RL: 'RL (148 x 120 m, Rocket League scaled to our ball)', BIG: 'BIG (100 x 80 m)', OLD: 'OLD (72 x 44 m)' })[ARNSIZE.mode] + ' -- reloads';
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { localStorage.setItem('jax.arnsize3', ({ LONG: 'RL', RL: 'BIG', BIG: 'OLD', OLD: 'LONG' })[ARNSIZE.mode] || 'LONG'); } catch (er) {} location.reload(); }); perfRow('PLAYER & MOVES', b); });
 arnLater(() => { if (!ARN.on || typeof perfRow !== 'function') return; const c = document.createElement('button'), lc = () => c.textContent = 'ARENA CUBE SIZE: ' + (ABK.S === 1 ? '1.0 m (~4k tris)' : '0.5 m (his look, ~15k tris: tops only + crater sides)'); lc();
   c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); abkResize(ABK.S === 1 ? .5 : 1); lc(); }); perfRow('LOOK', c); }, 0);
 arnLater(() => { if (!ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'ARENA BREAKABLE PITCH ' + (ABK.on ? 'ON (the real block cubes, 2 draws: slam / rockets / finishers cut craters, they rebuild)' : 'OFF (the flat pitch)'); lb();
