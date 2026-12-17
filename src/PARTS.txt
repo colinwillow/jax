@@ -119,3 +119,4 @@
 12o_door
 12n_ngrass
 12n_natmach
+12o_shake

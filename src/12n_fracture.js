@@ -268,7 +268,7 @@ function frxFall(H, isl) { // an unsupported island: the opened chunks in it go 
   if (!keep.length) return; for (const i of keep) frxLeave(H, i);
   if (FRX.phys === 'OFF') { for (const i of keep) frxGone(H, i); return; }
   if (keep.length > 1 || FRX.lvl >= 1) { frxCapRoom(); const B = frxBodyMake(H, keep, new THREE.Vector3(rand(-.4, .4), -.5, rand(-.4, .4)), new THREE.Vector3(rand(-.3, .3), rand(-.2, .2), rand(-.3, .3))); B.fall = 1;
-    if (FRX.fx < 10) { FRX.fx++; frxDust(B.p.x, B.p.y, B.p.z, 1.5, 2); } } }
+    if (FRX.fx < 10) { FRX.fx++; frxDust(B.p.x, B.p.y, B.p.z, 1.5, 2); } if (keep.length >= 15 && typeof player !== 'undefined') shk('collapse', 1, B.p.distanceTo(player.pos)); } }   /* (SCREEN SHAKE) a building coming down close by */
 // a body that lands hard breaks: an island into a few slabs (by its long axis), a chunk into its small pieces (level 2)
 function frxBodyBreak(B, why) { const H = B.H; if (B.t === 'C' && B.ids.length > 1) {
     const parts = frxSplit(B, Math.min(6, Math.max(2, Math.ceil(B.ids.length / 10)))); const poses = B.ids.map((i, k) => { const o = B.off[k]; return new THREE.Vector3(o[0], o[1], o[2]).applyQuaternion(B.q).add(B.p); });

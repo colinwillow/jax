@@ -476,7 +476,7 @@ function vcbTick(dt) { if (!VCB.inited) vcbInit(); vcbWorld(); const P = player;
   if (typeof selecting !== 'undefined' && selecting) { VCB.st = 'idle'; g.visible = false; VCB.ring.visible = false; return; }
   if (VCB.st === 'hold') { bbgHand(g.position); g.position.y -= VCB.C / 2; g.rotation.set(0, P.yaw + Math.sin(VCB.t * 2) * .2, 0); }
   else if (VCB.st === 'fly') { const k = Math.min(1, VCB.t / (VCB.T || .6)); if (VCB.v0) bbxBallistic(g.position, VCB.a, VCB.v0, Math.min(VCB.t, VCB.T)); else { g.position.lerpVectors(VCB.a, VCB.b, k); g.position.y += Math.sin(k * Math.PI) * (VCB.H || 1.1); } g.rotation.set(k * 6.283, VCB.yaw + (1 - k) * 3, 0);
-    if (k >= 1) { g.position.copy(VCB.b); g.rotation.set(0, VCB.yaw, 0); bbxTone('clunk', 1); try { if (typeof shake !== 'undefined') shake = Math.max(shake, .12); } catch (e) {}
+    if (k >= 1) { g.position.copy(VCB.b); g.rotation.set(0, VCB.yaw, 0); bbxTone('clunk', 1); try { if (typeof shake !== 'undefined') shk('misc', .12); } catch (e) {}
       let sp = null; try { sp = vcbSpot(VCB.b.x, VCB.b.z, P.pos.y, VCB.yaw); } catch (e) {} VCB.settle = null;
       if (sp && Math.hypot(sp.x - VCB.b.x, sp.z - VCB.b.z) > .3) { VCB.a.copy(VCB.b); VCB.b.set(sp.x, sp.y, sp.z); VCB.st = 'hop'; VCB.t = 0; }   /* a bad spot: it hops to the nearest good one */
       else { if (sp) VCB.b.y = sp.y; else { /* none near: it opens here; the vehicle settles to the floor under it while it grows */ let f = VCB.b.y; try { if (typeof bkGround === 'function' && typeof bkNear === 'function') { bkNear(_vcS.set(VCB.b.x, VCB.b.y, VCB.b.z), 3); const fx = Math.sin(VCB.yaw), fz = Math.cos(VCB.yaw), L = VCB.foot[0] * .8; f = Math.min(...[0, L, -L].map(a => bkGround(VCB.b.x + fx * a, VCB.b.z + fz * a, VCB.b.y + .1))); /* the lowest under its wheels: on a ledge it settles off it, not falls */ } else f = floorBelow(VCB.b.x, VCB.b.z, VCB.b.y + .1); } catch (e) {} VCB.settle = [VCB.b.y, Math.min(VCB.b.y, f)]; /* the bike's own ground (what it will rest on), never upward */ } VCB.st = 'open'; VCB.t = 0; VCB.vehK = -1; VCB.ring.visible = true; } } }
@@ -1382,7 +1382,7 @@ function lcrBreak(C, push) { if (!C || C.state === 'broken') return; C.state = '
     C.pieces.push({ m: piece, v: new THREE.Vector3(pv.x * 1.5 + rand(-2.5, 2.5), rand(4, 7), pv.z * 1.5 + rand(-2.5, 2.5)), w: new THREE.Vector3(rand(-8, 8), rand(-8, 8), rand(-8, 8)), t: 0 }); }
   for (let q = 0; q < 18; q++) spawnDebris(C.x + rand(-.5, .5), C.y + rand(.05, .35), C.z + rand(-.5, .5), pv.x * 2 + rand(-4, 4), rand(3, 8), pv.z * 2 + rand(-4, 4), pickOf(Math.random, [0x3a3f4a, 0x23272f, 0xd0a040, 0x6a7080]), rand(.06, .16), rand(2, 3.5), 12);
   for (let q = 0; q < 4; q++) puff(C.c.clone(), new THREE.Vector3(rand(-2, 2), rand(.5, 2.5), rand(-2, 2)), rand(.5, .8), .2, .8, facH(0xd8c4a0), facH(0x8a7a5a), false, .5, 2);
-  sfxSet('imp_wood', .8, .7, .85); sfxSet('clang', .4, .8, .9); shake = Math.max(shake, .1); lcrItem(C); }
+  sfxSet('imp_wood', .8, .7, .85); sfxSet('clang', .4, .8, .9); shk('misc', .1); lcrItem(C); }
 setTimeout(() => {
   if (typeof smashProp === 'function') smashProp = (sp => function (R, push, fall) { if (R && R.lcrate) { if (R.state === 'closed') lcrBreak(R, push); return; } return sp.apply(this, arguments); })(smashProp);
   if (typeof loadTick === 'function') loadTick = (lt => function () { try { if (LCR.on && !LOAD.placed && !selecting && model && LCR.tpl) { LOAD.placed = true; const cx = 0, cz = -37 + (typeof SLICE !== 'undefined' ? SLICE.dz : 0);

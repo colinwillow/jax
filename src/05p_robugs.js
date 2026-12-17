@@ -110,7 +110,7 @@ function rbgPick(id) { const P = player, K = RBG.perks || (RBG.perks = {}); rbgC
   else if (id === 'revive') { if (typeof NETRV !== 'undefined') NETRV.t = Math.max(.8, NETRV.t * .6); }
   else if (id === 'repair' || id === 'pulse') { if (RBG.guest) netEv('rbc', { c: id }); else rbgTeam(id); } }
 function rbgTeam(id) { if (id === 'repair') { RBG.charge = Math.min(RBG.max, RBG.charge + 30); hiveToast('BEACON REPAIRED', '+30'); }
-  if (id === 'pulse' && RBG.B) { const c = RBG.B.c; ringFx(c.clone().setY(c.y + .3), { kind: 'shock', r: SECS.r + 3, normal: new THREE.Vector3(0, 1, 0), tint: [2.8, .6, 1.9], sparks: 24 }); shake = Math.max(shake, .2);
+  if (id === 'pulse' && RBG.B) { const c = RBG.B.c; ringFx(c.clone().setY(c.y + .3), { kind: 'shock', r: SECS.r + 3, normal: new THREE.Vector3(0, 1, 0), tint: [2.8, .6, 1.9], sparks: 24 }); shk('misc', .2);
     for (const G of RBG.live.slice()) { const p = G.c || G.pos; if (p && Math.hypot(p.x - c.x, p.z - c.z) < SECS.r + 3) try { hurtGolem(G, 999, new THREE.Vector3(p.x - c.x, 0, p.z - c.z), p.clone()); } catch (e) {} } hiveToast('RING PULSE', ''); }
   RBG.netT = 0; }
 function rbgCardsWant() { return RBG.on && RBG.st === 'brk' && RBG.wave >= 1 && RBG.cardW !== RBG.wave && !selecting; }

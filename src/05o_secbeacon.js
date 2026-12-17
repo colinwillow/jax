@@ -42,7 +42,7 @@ function secTickOne(B, dt) { const P = player; B.t += dt;
   for (const o of B.pop || []) { o.t += dt; o.m.scale.setScalar(1 + .25 * Math.exp(-o.t * 6) * Math.sin(o.t * 30)); }
   B.conds.forEach(C => { if (C.t < 0) return; C.t += dt; const u = (C.t * 9 / C.L) % 1; let d = u * C.L; for (const s of C.segs) { if (d <= s.L) { C.dash.position.copy(s.a).lerp(s.e, d / s.L).setY(.06); break; } d -= s.L; } });
   const want = B.lit.every(Boolean) && (B.host.kind !== 'machine' || B.host.S.M.taken);
-  if (want && !B.ready) { B.ready = true; B.rim.visible = true; hiveToast('BEACON READY', 'ARM IT'); if (!sfxSet('powerup', .55, .7, .75)) sfxPickup(); shake = Math.max(shake, .12);
+  if (want && !B.ready) { B.ready = true; B.rim.visible = true; hiveToast('BEACON READY', 'ARM IT'); if (!sfxSet('powerup', .55, .7, .75)) sfxPickup(); shk('misc', .12);
     for (let q = 0; q < 24; q++) spark(B.c.clone().setY(B.c.y + .3), new THREE.Vector3(rand(-4, 4), rand(1, 5), rand(-4, 4)), rand(.4, .7), rand(.3, .5), 8 + (q % 4), [2.8, .6, 1.9], { drag: 2 }); }
   if (B.ready) { const w = .5 + .5 * Math.sin(B.t * 3); B.rim.scale.setScalar(1 + .06 * w); B.rim.material.opacity = .45 + .45 * w; for (const m of B.segs) m.scale.setScalar(1 + .03 * w);
     // the HUM: a quiet loop by distance
@@ -66,7 +66,7 @@ function secStandIn(x, z) { const g = new THREE.Group(), y = hiveTop(x, z), c = 
   S.T = { beacon: true, S, alive: true, hurt: (d, p) => secStandHurt(S, d, p) }; S.beaconAt = (p, pad) => S.alive && Math.hypot(p.x - x, p.z - z) < 1.3 + pad && p.y > y - pad && p.y < y + 2.9 + pad ? S.T : null;
   S.beaconBlast = (p, R) => { if (S.alive && p.distanceTo(c.clone().setY(y + 1.2)) < R + 1.4) secStandHurt(S, 6, p); }; HIVE.live.push(S); return S; }
 function secStandHurt(S, d, p) { if (!S.alive) return; S.hp -= d; const q = S.c.clone().setY(S.c.y + rand(.6, 2.2)); for (let k = 0; k < 4; k++) spark(q, new THREE.Vector3(rand(-3, 3), rand(1, 4), rand(-3, 3)), rand(.2, .35), rand(.2, .35), k, [2.6, 1.6, .5], { drag: 3 }); sfxSet('imp_metal', .45, .8, 1);
-  if (S.hp > 0) return; S.alive = false; S.T.alive = false; const c = S.c.clone().setY(S.c.y + 1.2); for (const m of S.parts) hiveShatter(m, c, 1.2); explode(c, 3.5, 1.4, .6, false, 'boom', 'robot'); const i = STATIC.indexOf(S.col); if (i >= 0) STATIC.splice(i, 1); shake = Math.max(shake, .3); }
+  if (S.hp > 0) return; S.alive = false; S.T.alive = false; const c = S.c.clone().setY(S.c.y + 1.2); for (const m of S.parts) hiveShatter(m, c, 1.2); explode(c, 3.5, 1.4, .6, false, 'boom', 'robot'); const i = STATIC.indexOf(S.col); if (i >= 0) STATIC.splice(i, 1); shk('misc', .3); }
 // ---- the SANDBOX (?sb=beacon)
 function secBuildSb() { SEC.built = true; const [x, z] = SEC.at, P = player;
   const M = hiveBuild({ id: 'secsb', kind: 'wasp', beacon: [x, 0, z], hubs: [] });   /* the CENTRAL MACHINE: no generators -- its core is open from the start */
@@ -106,7 +106,7 @@ function secPress() { const A = SECA.cur; if (!A) return; if (!A.on) { secArmSta
   else { tsfx('ratchet', 4, .14); A.spd[k] *= 1.12; A.shake = .25; haptic(8); } }
 function secArmStart(B) { const R = secArmRings(B); SECA.cur = { B, on: true, rings: R, a: [rand(90, 270), rand(90, 270), rand(90, 270)], spd: SECA.spd.map(v => v * 60), locked: 0, hold: 0, shake: 0 }; for (const m of R) m.material = SECM.dark; tsfx('cock'); }
 function secArmAbort(A) { if (!A || !A.on || A.locked >= 3) return; tsfx('ratchet', 10, .5); for (const m of A.rings) { m.material = SECM.dark; m.rotation.set(0, 0, 0); } SECA.cur = { B: A.B, on: false }; }
-function secArmed(B) { if (!B.armed) cyScore('beacon_arm'); /* (1013) the score bus (08d) */ B.armed = true; if (!SECA.cur || SECA.cur.B === B) SECA.cur = null; netArmOut(B); /* ONLINE CO-OP: armed on every phone (11_net) */ tsfx('seal'); setTimeout(() => tsfx('cock'), 140); shake = Math.max(shake, .15); hiveToast('BEACON ARMED', ''); for (const m of B.segs) m.material = SECM.lit; if (typeof secPulse === 'function') secPulse(B); }
+function secArmed(B) { if (!B.armed) cyScore('beacon_arm'); /* (1013) the score bus (08d) */ B.armed = true; if (!SECA.cur || SECA.cur.B === B) SECA.cur = null; netArmOut(B); /* ONLINE CO-OP: armed on every phone (11_net) */ tsfx('seal'); setTimeout(() => tsfx('cock'), 140); shk('misc', .15); hiveToast('BEACON ARMED', ''); for (const m of B.segs) m.material = SECM.lit; if (typeof secPulse === 'function') secPulse(B); }
 function secArmTick(dt) { const P = player; let near = null; for (const B of SEC.list) { if (!B.ready || B.armed) continue; const r = SECA.near[B.host.kind] || 4; if (Math.hypot(P.pos.x - B.c.x, P.pos.z - B.c.z) < r) { near = B; break; } }
   let A = SECA.cur; const el = secHud();
   if (A && A.on) { const d = Math.hypot(P.pos.x - A.B.c.x, P.pos.z - A.B.c.z); if (P.kd || P.down || d > SECA.leave) { secArmAbort(A); A = SECA.cur; } }
@@ -141,7 +141,7 @@ function secPulse(B) { const c = B.c.clone().setY(B.c.y + .2), R = secArea(B), P
   const wall = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 64, 1, true).translate(0, .5, 0), SECPM.wall); wall.position.copy(c); wall.frustumCulled = false; scene.add(wall);
   B.pulse = { t: 0, R, c, wall, hit: new Set() }; ringFx(c.clone(), { kind: 'shock', r: R, T: SECP.T, tint: [1, .35, .85] }); ringFx(c.clone().setY(c.y + 1.5), { kind: 'shock', r: R * .6, T: SECP.T * .8, tint: [1, .5, .9] });
   if (typeof empCrackle === 'function') { empCrackle(c.clone().setY(c.y + .6), R, true); const F = EMP.fx[EMP.fx.length - 1]; if (F) { F.L.material.color.setRGB(1, .35, .85); F.T = SECP.T; } }
-  HST.t = Math.max(HST.t, .2); shake = Math.max(shake, .6); haptic(80); if (typeof empThoom === 'function') empThoom(true); sfxSet('crash', .6, .45, .5); setTimeout(() => { sfxSet('ping', .4, 1.5, 1.8); sfxSet('imp_metal', .3, 1.6, 1.9); }, 60);
+  HST.t = Math.max(HST.t, .2); shk('big', .6); haptic(80); if (typeof empThoom === 'function') empThoom(true); sfxSet('crash', .6, .45, .5); setTimeout(() => { sfxSet('ping', .4, 1.5, 1.8); sfxSet('imp_metal', .3, 1.6, 1.9); }, 60);
   flash.color.setRGB(1, .3, .8); flash.position.copy(c).setY(c.y + 3); flash.intensity = 60;
   if (SECP.flip) secFlip(B, R); }
 function secPulseTick(B, dt) { for (const f of B.flips || []) if (f.t < f.T) { f.t += dt; const on = f.t >= f.T || Math.floor(f.t * 14 + f.ph) % 2 === 0; f.m.material = on ? f.pink : f.orig; }
@@ -255,7 +255,7 @@ function secDropTick(B, dt) { const D = B.drop, P = player; if (!D) return; D.t 
   else if (D.st === 'hover') { s.position.y = D.hover.y + Math.sin(D.t * 4) * .12; if (D.t > .6 && !D.crate) { D.crate = lootCrate(D.hover.x, D.hover.y - 1.4, D.hover.z); D.crate.scale.setScalar(.8); D.cv = 0; sfxSet('imp_metal', .4, .7, .8); tsfx && tsfx('latch'); } if (D.t > 1.4) { D.st = 'out'; D.t = 0; D.to = D.hover.clone().add(new THREE.Vector3(rand(-60, 60), 30, rand(-60, 60))); sfxSet('whoosh', .4, .6, .7); } }
   else if (D.st === 'out') { const u = Math.min(1, D.t / 3); s.position.lerpVectors(D.hover, D.to, u * u); s.lookAt(D.to); if (u >= 1) { scene.remove(s); D.ship = null; D.st = 'done'; } }
   if (D.crate && !D.landed) { D.cv = (D.cv || 0) + dt * 9; D.crate.position.y = Math.max(D.at.y + .45 * .8, D.crate.position.y - D.cv * dt * 2.2); if (Math.random() < .5) puff(D.crate.position.clone().setY(D.crate.position.y - .5), new THREE.Vector3(rand(-.4, .4), -2, rand(-.4, .4)), .25, .1, .4, 0xffd0f0, 0xff3ab0, true, .6, 1);
-    if (D.crate.position.y <= D.at.y + .37) { D.landed = true; sfxThud(); shake = Math.max(shake, .08); for (let q = 0; q < 8; q++) puff(D.at.clone().setY(D.at.y + .1), new THREE.Vector3(rand(-2, 2), rand(.3, 1), rand(-2, 2)), rand(.3, .5), .2, .6, 0xcfc4b8, 0x6a6058, false, .6, 2); } }
+    if (D.crate.position.y <= D.at.y + .37) { D.landed = true; sfxThud(); shk('land', .08); for (let q = 0; q < 8; q++) puff(D.at.clone().setY(D.at.y + .1), new THREE.Vector3(rand(-2, 2), rand(.3, 1), rand(-2, 2)), rand(.3, .5), .2, .6, 0xcfc4b8, 0x6a6058, false, .6, 2); } }
   if (D.crate && D.landed && P.pos.distanceTo(D.crate.position) < 1.6) { const p = D.crate.position.clone().setY(D.crate.position.y + .5); scene.remove(D.crate); D.crate = null; for (let q = 0; q < SECS.rolls; q++) setTimeout(() => lootRoll(p.clone(), 'crate'), q * 140); if (!sfxSet('powerup', .55, 1.05, 1.1)) sfxPickup(); hiveToast('SUPPLY DROP', ''); }
   if (D.st === 'done' && !D.crate) B.drop = null; }
 function secSafeTick(B, dt) { if (!SECS.on || !B.armed || B.pulse) return false; const P = player, inR = Math.hypot(P.pos.x - B.c.x, P.pos.z - B.c.z) < SECS.r && Math.abs(P.pos.y - B.c.y) < 6;

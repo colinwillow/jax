@@ -1083,7 +1083,7 @@ function conTsLiftTick(dt) { const T = CONTS; if (!T.mov) return; const anyOn = 
   T.want = (CON.st !== 'hall') ? 1 : !CONGFD.on ? 0 : (CON.padLock ? T.lock : anyOn) ? 1 : (hv > .04 ? 1 : 0);   /* (Colin on 1915: GARAGE STAYS) a pad no longer folds the set away unless GARAGE FOLD is ON */   /* up again only once the hologram is down (PAD LOCK: the lock holds it down) */
   const k0 = T.k, dur = T.fold === 'INTRICATE' ? CONFO.TT : T.dur; T.k = T.want ? Math.min(1, T.k + dt / dur) : Math.max(0, T.k - dt / dur);
   if (T.fold !== 'INTRICATE' && (k0 === 0 && T.k > 0 || k0 === 1 && T.k < 1)) { if (MECH.g.lift && SFX.mech.liftDown) { try { (k0 === 0 ? SFX.mech.liftDown : SFX.mech.liftUp)(dur, .6); } catch (e) {} } else { try { sfxSet('rumble', .45, .7, .8); sfxSet('imp_metal', .45, .5, .6); } catch (e) {} conTone('sawtooth', 70, 42, 1.2, .1, 300); } }   /* (2015) MECH LIFT: the big lift's motor + its clunk */   /* the lift sets off */
-  if (k0 < 1 && T.k === 1 || k0 > 0 && T.k === 0) { try { if (!MECH.g.lift) sfxSet('slam', T.k ? .5 : .35, .55, .65); } catch (e) {} shake = Math.max(shake, .05); }   /* (2015) MECH LIFT: the clunk is in the lift file */   /* it hits its stop: CLUNK */
+  if (k0 < 1 && T.k === 1 || k0 > 0 && T.k === 0) { try { if (!MECH.g.lift) sfxSet('slam', T.k ? .5 : .35, .55, .65); } catch (e) {} shk('misc', .05); }   /* (2015) MECH LIFT: the clunk is in the lift file */   /* it hits its stop: CLUNK */
   if (T.fold === 'INTRICATE') { if (T.k !== T.kA || T.k > 0 && T.k < 1) conFoldApply(dt); T.kA = T.k; } else { const u = T.k, e = u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2, dy = -T.sink * e; T.mov.position.y = dy; T.mov.visible = e < .995;
   for (const C of T.cols || []) { C.b.y0 = C.y0 + dy; C.b.y1 = C.y1 + dy; } }
   const L = T.lamps; if (L) { L.visible = T.k > 0 && T.k < 1; L.rotation.y += dt * 6; } }
@@ -2151,7 +2151,7 @@ function conPadLock(p) { const P = player;   /* the plate hits its stop: everyth
   if (typeof PADSND !== 'undefined' && PADSND.mech) { if (!p.pressed) { p.pressed = true; try { padMechPress(); } catch (e) {} } } else { /* (1726) PAD SOUND MECH (06); OLD below */
   try { sfxSet('slam', .75, .5, .58); sfxSet('imp_metal', .55, .55, .65); sfxSet('rumble', .45, .55, .65); } catch (e) {}
   conTone('triangle', 92, 42, .32, .5, 380); conTone('sawtooth', 58, 36, 1.3, .2, 150); conClicks(6, 46, .16); }
-  { const nk = Math.max(.4, 1 - Math.hypot(camera.position.x - p.x, camera.position.z - p.z) / 30); shake = Math.max(shake, CONPF.shake * nk); if (p.on) camera.position.y -= CONPF.kick * nk; }   /* + a small DOWNWARD camera kick (the rig eases it back) */
+  { const nk = Math.max(.4, 1 - Math.hypot(camera.position.x - p.x, camera.position.z - p.z) / 30); shk('misc', CONPF.shake * nk); if (p.on) camera.position.y -= CONPF.kick * nk; }   /* + a small DOWNWARD camera kick (the rig eases it back) */
   conPadDust(p, 1); CON.sigP = 1; p.armT = CONPF.armDelay; }
 function conPuff(x, y, z, vx, vy, vz, ...r) { try { puff(_cV.set(x, y, z).clone(), new THREE.Vector3(vx, vy, vz), ...r); const q = PARTS[(partHead + PARTS.length - 1) % PARTS.length]; q.s.position.set(x, y, z); q.v.set(vx, vy, vz); } catch (e) {} }   /* exactly here (puff maps through the gravity frame) */
 function conPadDust(p, k) { const cs = Math.cos(p.ry), sn = Math.sin(p.ry), h = 1.2, n = Math.round(32 * k);   /* out of the seam, all 4 sides: grey dust low + out, a few hot sparks */
@@ -2644,7 +2644,7 @@ function conArriveDefer() { const S = CON.goObj0; if (!S || typeof renderer.comp
 function conDeresRestore() { const R = CONDR; for (const it of R.list) { it.q.position.copy(it.p0); it.q.scale.copy(it.s0); it.q.visible = true; } R.list = []; }
 
 function conGo(D, o) { if (!D || CON.st !== 'hall') return; conBwApply(); CON.st = 'dissolve'; conUntuck(); if (CONPORT.floor) conArSink(); else if (CON.drop === 'SHORT' || D.url) conArLift();   /* (Colin: she walked on nothingness into a page destination) every gate trip: she floats from the crossing */ if (CON.memb) CON.memb.visible = false;   /* (Colin: she DISAPPEARED in the warp) the gate disc writes depth and she is through it: it goes, she stays drawn */ CON.go = { D, t: 0 }; CONU.uDis.value.set(o.x, o.y, o.z, .01); try { conDeresStart(o); } catch (e) { console.warn('deres', e); }
-  try { sfxSet('whoosh', .5, .55, .7); } catch (e) {} try { shake = Math.max(shake || 0, .12); } catch (e) {} }
+  try { sfxSet('whoosh', .5, .55, .7); } catch (e) {} try { shk('misc', .12); } catch (e) {} }
 function conGoTick(dt) { const G = CON.go; G.t += dt;
   if (CON.st === 'dissolve') { const u = Math.min(1, G.t / CONGO.dis); if (G.D.url && u > .72 && !G.cov) { G.cov = 1; try { if (window.cpwCover) window.cpwCover(); } catch (e) {} }   /* (a page destination) the warp cover fades up over the white: it carries on across the page load (index.html) */ CONU.uDis.value.w = .01 + 130 * Math.pow(u, 1.6); if (u > .35) CON.beamM.visible = false;
     if (G.t < CONGO.dis) return;

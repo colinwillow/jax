@@ -114,7 +114,7 @@ function jvCrash(why) { const J = JETV; if (J.state === 'dead') return; J.crashe
   if (rode) jvEject(player, true); J.state = 'dead'; J.deadAt = performance.now(); J.root.visible = false;
   if (rode) player.grace = Math.max(player.grace || 0, .3); try { explode(p, 3, 1.4, 1, false, 'boom'); } catch (e) {} try { netBoom(p, 3, 1.4, 'boom'); } catch (e) {}
   for (let i = 0; i < 18; i++) spawnDebris(p.x + rand(-1, 1), p.y + rand(-.5, .5), p.z + rand(-1, 1), J.vel.x * .3 + rand(-7, 7), rand(3, 9), J.vel.z * .3 + rand(-7, 7), i % 3 ? 0x2a2e44 : 0x36f4ff, rand(.1, .35), rand(2, 3.5), 10);
-  shake = Math.max(shake, .4); }
+  shk('hurt', .4); }
 // ---- flight (a hover craft: it goes where the sticks say, not always forward)
 function jvLocal(lx, ly, lz, out) { const J = JETV, s = Math.sin(J.yaw), c = Math.cos(J.yaw); return out.set(J.pos.x + c * lx + s * lz, J.pos.y + ly, J.pos.z - s * lx + c * lz); }   /* yaw-only frame (the collision probes) */
 function jvHit() { const J = JETV; for (const [x, y, z] of [[0, .1, 1.5], [0, .3, -1.3], [1.35, 0, 0], [-1.35, 0, 0], [.9, .1, .9], [-.9, .1, .9]]) if (solidAt(jvLocal(x, y, z, _jvC))) return true;
@@ -219,7 +219,7 @@ function jvBombDrop() { const J = JETV; if (!J.ride || flipMountActive() || J.bo
 function jvBombs(dt) { const J = JETV; J.bombT -= dt;
   for (const b of J.bombs) { if (!b.live) continue; b.age += dt; b.v.y -= 18 * dt; const p = b.m.position; p.addScaledVector(b.v, dt); if (typeof NADE_EXACT !== 'undefined' && NADE_EXACT.on) p.y += 9 * dt * dt; /* (05 NADE EXACT) the exact drop: lands on its ring at any fps */ b.m.rotation.x += dt * 4; let hit = b.age > 8;
     if (!hit) hit = solidAt(p) || p.y <= floorBelow(p.x, p.z, p.y + 1) + .15; if (!hit) { try { hit = homingTargets(p, _jvD.set(0, -1, 0), Math.PI, 1.6).length > 0; } catch (e) {} }
-    if (hit) { b.live = false; b.m.visible = false; J.booms++; if (J.ride || J.pos.distanceTo(player.pos) < JV.bombR + 2) player.grace = Math.max(player.grace || 0, .15); try { explode(p.clone(), JV.bombR, JV.bombP, 1, false, 'boom'); } catch (e) {}   /* (her own bomb: her damage grace, not NET.noHurt -- that one turns ALL the damage off) */ try { netBoom(p.clone(), JV.bombR, JV.bombP, 'boom'); } catch (e) {} shake = Math.max(shake, .25); } }
+    if (hit) { b.live = false; b.m.visible = false; J.booms++; if (J.ride || J.pos.distanceTo(player.pos) < JV.bombR + 2) player.grace = Math.max(player.grace || 0, .15); try { explode(p.clone(), JV.bombR, JV.bombP, 1, false, 'boom'); } catch (e) {}   /* (her own bomb: her damage grace, not NET.noHurt -- that one turns ALL the damage off) */ try { netBoom(p.clone(), JV.bombR, JV.bombP, 'boom'); } catch (e) {} shk('misc', .25); } }
   if (!J.mark) { J.mark = new THREE.Mesh(new THREE.RingGeometry(.7, .9, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff3aa0, toneMapped: false, transparent: true, opacity: .7, depthWrite: false })); J.mark.renderOrder = 8; scene.add(J.mark); }
   J.mark.visible = false; if (!J.ride || flipMountActive() || J.onGround) return;
   _jvA.copy(J.pos).add(_jvB.set(0, -.45, 0)); _jvC.copy(J.vel).add(_jvB.set(0, -2, 0));   /* where a bomb dropped now would land */

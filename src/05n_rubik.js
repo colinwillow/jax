@@ -110,7 +110,7 @@ function rbChime() { [784, 988, 1175, 1568].forEach((f, i) => rbBlip(f, .09, i *
 function rbLock(f) { const F = RB.face[f], L = rbOnFace(f); F.st = 'locked'; F.col = L[0].col; F.t = 0; F.g.visible = true; F.port.visible = true; F.hole.material = F.neon;
   const cc = RBCOL[F.col].c; F.rimM.color.copy(cc).multiplyScalar(2.2); F.neon.color.copy(cc).multiplyScalar(2);
   for (const S of L) if (RB.cub[S.ci].idx.filter(v => v).length === 1) { S.gone = true; S.sink = 0; } /* the centre cubie's sticker: the port takes its place */
-  rbChime(); sfxSet('powerup', .4, .9, 1); shake = Math.max(shake, .12); haptic(25);
+  rbChime(); sfxSet('powerup', .4, .9, 1); shk('misc', .12); haptic(25);
   const c = RB.B.c.clone().addScaledVector(RBF[f].n, RB.h + .3); for (let q = 0; q < 24; q++) spark(c, RBF[f].n.clone().multiplyScalar(rand(3, 8)).add(new THREE.Vector3(rand(-4, 4), rand(-4, 4), rand(-4, 4))), rand(.3, .6), rand(.25, .45), 8 + (q % 4), [cc.r * 2.6, cc.g * 2.6, cc.b * 2.6], { drag: 2 });
   hiveToast(RBNAME[f] + ' FACE LOCKED', 'DROP A GRENADE IN'); }
 // a grenade in an open port: swallowed (a thump), then the face blows
@@ -122,7 +122,7 @@ function rbBlast(p, R) { if (!RB.built || RB.dead) return; for (const F of RB.fa
 function rbBlow(F) { if (F.st === 'blown' || RB.dead) return; F.st = 'blown'; const n = RBF[F.f].n, c = RB.B.c, q = c.clone().addScaledVector(n, RB.h + .5);
   for (const S of rbOnFace(F.f)) { if (!S.gone) { const w = S.pos.clone().applyQuaternion(RB.cub[S.ci].Q).add(c), qq = RB.cub[S.ci].Q.clone().multiply(S.base);
       rbShard(RB.stG, rbShardMat(S.col), w, qq, n.clone().multiplyScalar(rand(6, 12)).add(w.clone().sub(q).multiplyScalar(1.2)).add(new THREE.Vector3(rand(-2, 2), rand(-2, 2), rand(-2, 2))), 1.6, 0); } S.gone = true; }
-  explode(q, 4, 1.5, 1, false, 'boom', 'robot'); ringFx(q.clone(), { kind: 'shock', r: 6, T: .5, normal: n }); ringFx(q.clone(), { kind: 'shock', r: 3.5, T: .35 }); shake = Math.max(shake, .6); haptic(55);
+  explode(q, 4, 1.5, 1, false, 'boom', 'robot'); ringFx(q.clone(), { kind: 'shock', r: 6, T: .5, normal: n }); ringFx(q.clone(), { kind: 'shock', r: 3.5, T: .35 }); shk('big', .6); haptic(55);
   const cc = RBCOL[Math.max(0, F.col)].c; for (let k = 0; k < 34; k++) spark(q, n.clone().multiplyScalar(rand(5, 13)).add(new THREE.Vector3(rand(-4, 4), rand(-4, 4), rand(-4, 4))), rand(.4, .8), rand(.3, .6), 8 + (k % 4), k % 2 ? [2.6, 1.6, .5] : [cc.r * 2.6, cc.g * 2.6, cc.b * 2.6], { drag: 1.5 });
   F.hole.material = HVM.dead; F.rimM.color.setRGB(.25, .1, .05); RB.fire = (RB.fire || []).concat([{ p: q.clone(), t: 3 }]);
   if (RB.face.every(o => o.st === 'blown')) { RB.fin = 0; sfxSet('powerup', .8, .4, .45); } else hiveToast(RBNAME[F.f] + ' FACE BLOWN', RB.face.filter(o => o.st === 'blown').length + ' / 6'); }
@@ -157,7 +157,7 @@ function rbTick(dt) { const P = player, B = RB.B; RB.t += dt; RB.S.awake = true;
         if (Math.random() < dt * 3) { const pc = B.c.clone().addScaledVector(RBF[F.f].n, B.h); spark(pc, RBF[F.f].n.clone().multiplyScalar(rand(1, 3)), rand(.2, .4), rand(.25, .4), 8, [2.4, 2.4, 2.4], { drag: 1.5 }); } } } }
   for (const Fp of RB.fire || []) if (Fp.t > 0) { Fp.t -= dt; if (Math.random() < .6) fireEmit(Fp.p.x + rand(-.6, .6), Fp.p.y, Fp.p.z + rand(-.6, .6), 1 + Fp.t / 3); }
   // THE FINALE: all six faces blown -> the charge -> it bursts
-  if (RB.fin != null && !RB.dead) { RB.fin += dt; const k = Math.min(1, RB.fin / RB.charge); shake = Math.max(shake, .1 + .3 * k); RB.cubM.emissiveIntensity = .25 + k * 2.4 * (.6 + .4 * Math.sin(RB.t * (14 + 20 * k)));
+  if (RB.fin != null && !RB.dead) { RB.fin += dt; const k = Math.min(1, RB.fin / RB.charge); shk('misc', .1 + .3 * k); RB.cubM.emissiveIntensity = .25 + k * 2.4 * (.6 + .4 * Math.sin(RB.t * (14 + 20 * k)));
     if (Math.floor(RB.fin * 4) !== Math.floor((RB.fin - dt) * 4)) flyBeep(B.c, Math.floor(RB.fin * 4) % 2 ? 660 : 990, .25, true);
     if (RB.fin >= RB.charge) rbBoom(); }
   rbFlyTick(dt); rbHud(); }
@@ -165,7 +165,7 @@ function rbBoom() { const B = RB.B, P = player, c = B.c.clone(); rbTurnStop(); R
   if (GF.orb) { if (GF.orb.own === 0) orbTake('world', P); GF.orb.bodies.length = 0; GF.orb.ceil = 1e4; } const j = STATIC.indexOf(RB.stc); if (j >= 0) STATIC.splice(j, 1);
   RB.root.visible = false;
   for (const C of RB.cub) { const w = C.home.clone().applyQuaternion(C.Q).add(c), v = w.clone().sub(c).normalize().multiplyScalar(rand(8, 18)); v.y += rand(2, 8); rbShard(RB.cubes.geometry, RB.cubM, w, C.Q, v, 3.2, 14); }
-  flash.color.setHex(0xffe080); flash.position.copy(c); flash.intensity = 200; shake = Math.max(shake, 1.2); haptic(90); HST.t = Math.max(HST.t, .25);
+  flash.color.setHex(0xffe080); flash.position.copy(c); flash.intensity = 200; shk('big', 1.2); haptic(90); HST.t = Math.max(HST.t, .25);
   explode(c, 6, 2, .5, false, 'boom', 'robot'); sfxSet('crash', .9, .6, .7); sfxSet('boom', .8, .5, .6);
   for (let k = 0; k < 4; k++) setTimeout(() => explode(c.clone().add(new THREE.Vector3(rand(-B.h, B.h), rand(-B.h, B.h), rand(-B.h, B.h))), 4, 1.3, .3, false), 120 + k * 160);
   ringFx(c.clone(), { kind: 'shock', r: B.h * 2.6, T: .7 }); ringFx(c.clone(), { kind: 'shock', r: B.h * 1.6, T: .5, normal: new THREE.Vector3(1, 0, 0) }); ringFx(c.clone(), { kind: 'shock', r: B.h * 1.6, T: .5, normal: new THREE.Vector3(0, 0, 1) });
@@ -238,7 +238,7 @@ function rbMover(dt, P) { const T = RB.tq; if (!RB.built || RB.dead || !T || sel
   if (RB.wFade > 0) { RB.wFade -= dt; RB.warnM.opacity = Math.max(0, RB.wFade / .4); if (RB.wFade <= 0) RB.wSeam.visible = RB.wOut.visible = false; }
   if (T.st === 'idle') { if (!RB.tOn) { T.t = Math.max(T.t, RB.warn + .5); return; } T.t -= dt; if (T.t > RB.warn) return;
     const o = rbPickLayer(); if (!o) { T.t = RB.every; return; } Object.assign(T, o, { st: 'warn', w: 0 }); rbWarnShow(T); rbRumble(RB.warn + RB.tdur); return; }
-  if (T.st === 'warn') { T.w += dt; RB.warnM.opacity = Math.sin(T.w * 26) > 0 ? 1 : .2; if (onIt) shake = Math.max(shake, .04 + .05 * T.w / RB.warn);
+  if (T.st === 'warn') { T.w += dt; RB.warnM.opacity = Math.sin(T.w * 26) > 0 ? 1 : .2; if (onIt) shk('misc', .04 + .05 * T.w / RB.warn);
     if (T.w < RB.warn) return;
     T.st = 'turn'; T.k = 0; T.th = 0; T.lay = RB.cub.filter(C => Math.round(_rkT.copy(C.home).applyQuaternion(C.Q).getComponent(T.ax) / RB.s) === T.L); T.Q0 = T.lay.map(C => C.Q.clone());
     T.tf = RBF.findIndex(F => F.n.getComponent(T.ax) === T.L);
@@ -248,11 +248,11 @@ function rbMover(dt, P) { const T = RB.tq; if (!RB.built || RB.dead || !T || sel
   _rkDR.setFromAxisAngle(A, th - T.th); T.th = th; rbCarry(P, T, _rkDR);                  /* carried by this frame's step, measured on the slab as it was */
   GF.turn.q.setFromAxisAngle(A, th); GF.turn.qi.copy(GF.turn.q).invert();                   /* then the field takes the new angle: she and it agree */
   T.lay.forEach((C, i) => C.Q.copy(GF.turn.q).multiply(T.Q0[i])); RB.wOut.quaternion.copy(GF.turn.q); if (T.tf >= 0) RB.face[T.tf].g.quaternion.copy(GF.turn.q).multiply(RB.face[T.tf].qb);
-  if (onIt) shake = Math.max(shake, .07);
+  if (onIt) shk('misc', .07);
   if (T.k < 1) return;
   T.lay.forEach(C => { snapQ(C.Q); C.Q.normalize(); }); if (T.tf >= 0) RB.face[T.tf].g.quaternion.copy(RB.face[T.tf].qb); GF.turn.on = false;
   T.st = 'idle'; T.t = RB.every; T.last = T.ax + ',' + T.L; RB.wFade = .4; RB.turnN = (RB.turnN || 0) + 1;
-  sfxSet('clang', .45, .55, .65); sfxSet('imp_metal', .45, .6, .7); if (onIt) { shake = Math.max(shake, .25); haptic(30); }
+  sfxSet('clang', .45, .55, .65); sfxSet('imp_metal', .45, .6, .7); if (onIt) { shk('misc', .25); haptic(30); }
   for (let f = 0; f < 6; f++) if (RB.face[f].st === 'open' && rbSolid(f)) rbLock(f); }
 // ---- THE LAUNCHER (his, on 873: "I had no idea where it was. I saw it on the map eventually, but it's so high in the air, and you can't look in 3
 // dimensions on mobile"): a big "what is THAT" machine on the ground RB.ld m out from the cube -- a hex deck, four leaning pylons with light strips, hoops
@@ -282,7 +282,7 @@ function rbLauncherTick(dt, onIt) { const P = player, L = RB.pad, t = RB.t, off 
   if (!off && !RB.arc && GF.kind === 'flat' && P.grounded && Math.hypot(P.pos.x - L.position.x, P.pos.z - L.position.z) < 2.3 && Math.abs(P.pos.y - RB.padY) < 1.6) {
     const c = RB.B.c, aw = _rkV.set(L.position.x - c.x, 0, L.position.z - c.z).normalize().clone(), P3 = c.clone().add(new THREE.Vector3(0, RB.h + .5, 0)).addScaledVector(aw, 2.2);
     RB.arc = { t: 0, T: RB.arcT || 2.1, P0: P.pos.clone(), P1: P.pos.clone().add(new THREE.Vector3(0, 26, 0)).addScaledVector(aw, -2), P2: P3.clone().add(new THREE.Vector3(0, 7, 0)).addScaledVector(aw, 3), P3 };
-    sfxLaunch(); sfxSet('powerup', .5, 1.2, 1.3); rbBlip(180, .12, 0, .7, 'sawtooth'); shake = Math.max(shake, .35); haptic(40); flash.color.setHex(0xffc040); flash.position.copy(L.position).setY(L.position.y + 1); flash.intensity = 40;
+    sfxLaunch(); sfxSet('powerup', .5, 1.2, 1.3); rbBlip(180, .12, 0, .7, 'sawtooth'); shk('boost', .35); haptic(40); flash.color.setHex(0xffc040); flash.position.copy(L.position).setY(L.position.y + 1); flash.intensity = 40;
     ringFx(L.position.clone().setY(RB.padY + .3), { kind: 'shock', r: 5, T: .45 });
     for (let q = 0; q < 26; q++) puff(new THREE.Vector3(P.pos.x + rand(-1, 1), RB.padY + .3, P.pos.z + rand(-1, 1)), new THREE.Vector3(rand(-3, 3), rand(4, 12), rand(-3, 3)), rand(.3, .6), .1, .03, 0xfff3c0, 0xffb000, true, 1, 1.5); }
   // THE FLIGHT: she rides the curve (position + its velocity), the cube's gravity takes her near the end

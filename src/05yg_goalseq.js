@@ -23,7 +23,7 @@ function gsName() { try { const d = (typeof CHARS_ALL !== 'undefined' && CHARS_A
 // 1. the goal (05y arnGoal calls this after the score went up; true = the sequence owns the beat)
 function gsGoal(side, g, at) { if (!gsOn()) return false; const p = ARN.pos.clone(); GS.side = side; GS.ph = 'goal'; GS.t = 0; ARN.goalT = GS.pause + 1;
   try { (GOALFX[GS.fx] || GOALFX.NOVA)(p, side); } catch (e) { console.warn('goal fx', e); }
-  SLOW.t = Math.max(SLOW.t, GS.slowT); SLOW.k = GS.slowK; shake = Math.max(shake, .7); HST.t = Math.max(HST.t, .06);
+  SLOW.t = Math.max(SLOW.t, GS.slowT); SLOW.k = GS.slowK; shk('big', .7); HST.t = Math.max(HST.t, .06);
   const P = player, d = _gsA.copy(P.pos).sub(p); d.y = 0; const dist = d.length();
   if (dist < GS.blastR) { const k = 1 - dist / GS.blastR * .6; if (d.lengthSq() < 1e-4) d.set(-Math.sign(g ? g.fx : 1) || 1, 0, 0); d.normalize();
     if (P.sk) { P.sk.v.addScaledVector(d, GS.blastV * k); P.sk.v.y = Math.max(P.sk.v.y, GS.blastUp * k); P.sk.gnd = false; P.sk.air = 0; } else { P.vel.addScaledVector(d, GS.blastV * k); P.vel.y = Math.max(P.vel.y, GS.blastUp * k); P.grounded = false; } }
@@ -131,7 +131,7 @@ function gbBurst(g) { if (!GBURST.mesh || !g) return; const gi = g.x > 0 ? 0 : 1
       if (dist < 6) spawnDebris(C.p.x, C.p.y, C.p.z, d.x * sp * 1.2, d.y * sp + 4, d.z * sp * 1.2, C.col, sz * .55, 2.4, 12); } catch (e) {}
     C.gone = true; C.k = 0; gburSet(m, i); });
   m.instanceMatrix.needsUpdate = true; GBURST.regrowAt[gi] = (typeof clock !== 'undefined' ? clock : 0) + (GS.mode === 'FULL' ? GS.pause + .45 : 2.2);   /* (FULL: in the countdown, after the fade: seen) */ GBURST.last = { gi, n };
-  try { sfxSet('boom', .9, .75, .85); } catch (e) {} shake = Math.max(shake, .6); }
+  try { sfxSet('boom', .9, .75, .85); } catch (e) {} shk('big', .6); }
 function gburTick(dt) { if (!GBURST.on) return; gburBuild(); if (!GBURST.mesh) return; const m = GBURST.mesh, now = typeof clock !== 'undefined' ? clock : 0; let dirty = false;
   GBURST.cubes.forEach((C, i) => { if (!C.gone) return; const t0 = GBURST.regrowAt[C.gi]; if (!t0 || now < t0) return; const t = now - t0 - C.ord * .045; if (t <= 0) return; const u = Math.min(1, t / .25); C.k = u < 1 ? 1 - (1 - u) ** 3 : 1; if (u >= 1) C.gone = false; gburSet(m, i); dirty = true; });
   if (dirty) m.instanceMatrix.needsUpdate = true; }

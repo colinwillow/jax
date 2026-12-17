@@ -118,7 +118,7 @@ function centiKill(s, push, at) {
   powerBurst(c, head ? POWER.per.kasa / 2 : POWER.per.wasp);
   const N = head ? 26 : 12; for (let q = 0; q < N; q++) spark(c, new THREE.Vector3(rand(-6, 6), rand(-2, 6), rand(-6, 6)), rand(.25, .5), rand(.18, .34), 8 + Math.floor(rand(0, 4)), q % 2 ? s.col : head ? CEN.headCol : facE([2, 2, 2]), { drag: 2.5 });
   for (let q = 0; q < (head ? 7 : 3); q++) puff(c, new THREE.Vector3(rand(-2, 2), rand(-1, 2), rand(-2, 2)), rand(.4, .8), .2, .8, facE(0x5a5048), facE(0x2c2a28), false, .6, 1.6, .3);
-  if (head) { explodeSmall(c); sfxSet('boom', .55, 1.1, 1.3); shake = Math.max(shake, .22); } else { sfxSet('boom', .3, 1.6, 1.9); shake = Math.max(shake, .08); }
+  if (head) { explodeSmall(c); sfxSet('boom', .55, 1.1, 1.3); shk('misc', .22); } else { sfxSet('boom', .3, 1.6, 1.9); shk('misc', .08); }
   // THE BLOCK it leaves (the voxel it is nearest): a real 1 m cube of cells -- an obstacle for every centipede, she can shoot it out
   const node = C.trail[C.f < .5 ? k + 1 : k]; if (node) cenBlock(node.p, node.u, head ? CEN.headCol : s.col);
   // SPLIT: front = segs[0..k-1] keeps going; back = segs[k+1..] reversed (its tail becomes a head, retracing the path the other way)
@@ -171,7 +171,7 @@ function updateCentipedes(dt) {
       if (cenHurtT <= 0 && !P.kd && !P.down && (s.pos.distanceTo(herC) < CEN.hurtR || s.pos.distanceTo(herH) < CEN.hurtR * .8)) { cenHurtT = CEN.hitCd;
         const k = _cnC.subVectors(herC, s.pos); gravUp(P.pos, _cnX); k.addScaledVector(_cnX, -k.dot(_cnX)); if (k.lengthSq() < 1e-3) k.copy(B.d); k.normalize();
         P.vel.addScaledVector(k, CEN.push).addScaledVector(_cnX, 6); P.grounded = false; P.blastT = .3; P.hitT = .55; P.hitN = (P.hitN || 0) + 1; P.hitDmg = Math.max(P.hitDmg || 0, s.head ? 2 : 1);
-        shake = Math.max(shake, .25); sfxSet('mhit', .7, .9, 1.1); }
+        shk('misc', .25); sfxSet('mhit', .7, .9, 1.1); }
       // draw
       s.flash = Math.max(0, s.flash - dt); let sc = s.head ? 1.12 + (C.turnT > 0 ? .1 * Math.sin(C.turnT * 40) : 0) : 1 - Math.min(.18, i * .006); { let b = 0; for (const g of C.gulps) b = Math.max(b, Math.exp(-(g - i) * (g - i) * .6)); sc *= 1 + .38 * b; } /* the gulp travels down */
       _cnM.compose(s.pos, s.q, _cnS.set(sc, sc, sc)); if (ni >= CEN.max) continue;
@@ -265,7 +265,7 @@ function cenBlockBreak(M, at) { cenBlocks.delete(cenVK(M.v)); const c0 = new THR
     removeCell(c); }
   cellsDirty(); for (let q = 0; q < 12; q++) spark(c0, new THREE.Vector3(rand(-5, 5), rand(-2, 5), rand(-5, 5)), rand(.25, .45), rand(.2, .32), 8 + Math.floor(rand(0, 4)), facE([2.4, .5, 1.7]), { drag: 2.5 });
   puff(c0, new THREE.Vector3(0, 1, 0), .5, .4, 1.1, facE(0x9a7aa0), facE(0x3a2c40), false, .6, 2);
-  if (!sfxSet('stone', .6, .9, 1.05)) sfxThud(); sfxSet('imp_metal', .45, .7, .8); shake = Math.max(shake, .08); }
+  if (!sfxSet('stone', .6, .9, 1.05)) sfxThud(); sfxSet('imp_metal', .45, .7, .8); shk('misc', .08); }
 function cenBlockTick() { if (!cenBlocks.size) return; for (const M of [...cenBlocks.values()]) { let gone = 0; for (const K of M.keys) if (!cells.has(K)) gone++;
   if (gone === M.keys.length) cenBlocks.delete(cenVK(M.v)); else if (gone) cenBlockBreak(M); } }
 // ---- (build 329, his: "I'm shooting at the centipede in the blocks in the cube mode and it's barely hitting it -- my bullets are going over it")

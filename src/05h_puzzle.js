@@ -206,7 +206,7 @@ function pzSettle(B, h) {
   if (n > 0) { B.anim = { k: 'fall', t: 0, dur: Math.sqrt(2 * n / PZ.g), a: pzC(B.v), b: pzC(w), h: n }; B.v.copy(w); return; }
   B.anim = null; pzBoxPose(B); pzThud(B, h); }
 function pzThud(B, h) { const k = Math.min(1, .35 + h * .22), c = pzC(B.v, _pzA).addScaledVector(B.u, -.48);
-  B.land = 0; B.squash = .1 + .14 * k; shake = Math.max(shake, .05 + .1 * k);
+  B.land = 0; B.squash = .1 + .14 * k; shk('land', .05 + .1 * k);
   sfxSet('land', .5 + .3 * k, .55, .7); sfxSet('imp_metal', .3 * k, .45, .55);
   const t1 = Math.abs(B.u.x) > .5 ? _pzB.set(0, 1, 0) : _pzB.set(1, 0, 0), t2 = _pzC.crossVectors(B.u, t1);
   for (let q = 0; q < 14; q++) { const a = q / 14 * 6.283, v = new THREE.Vector3().addScaledVector(t1, Math.cos(a)).addScaledVector(t2, Math.sin(a)).multiplyScalar(rand(1.5, 3.2) * k).addScaledVector(B.u, rand(.2, .8));
@@ -250,7 +250,7 @@ function pzTick(S, dt) {
     else if (p.t === 'hazard') { p.zapT = Math.max(0, p.zapT - dt); const [x0, z0, x1, z1] = p.at, F = CZFR[p.f], o = _pzA.copy(P.pos).sub(CZ.c), hy = o.dot(F.n) - CZ.h, x = o.dot(F.tx), z = o.dot(F.tz);
       if (p.zapT <= 0 && hy < .25 && hy > -.5 && x > x0 && x < x1 && z > z0 && z < z1 && gravUp(P.pos, _pzB).dot(F.n) > .9) { /* (build 262) only on ITS face: near an edge the next face projected into the zone and shoved her back */ p.zapT = .5; const c = P.pos.clone();
         for (let q = 0; q < 18; q++) puff(c.clone().addScaledVector(F.n, rand(0, 1.4)), new THREE.Vector3().randomDirection().multiplyScalar(rand(2, 6)), rand(.2, .4), .08, .02, 0xffffff, 0xff3080, true, 1, 1.5);
-        sfxSet('imp_metal', .6, 1.6, 1.8); shake = Math.max(shake, .15); P.pos.copy(pzW(p.f, p.back[0], p.back[1], (p.back[2] || 0) + .05)); GF.tpTag = 'puzzle hazard'; P.vel.set(0, 0, 0); } }
+        sfxSet('imp_metal', .6, 1.6, 1.8); shk('misc', .15); P.pos.copy(pzW(p.f, p.back[0], p.back[1], (p.back[2] || 0) + .05)); GF.tpTag = 'puzzle hazard'; P.vel.set(0, 0, 0); } }
     else if (p.t === 'centipede') { let live = false; for (const C of centis) if (C.fence === p.fenceFn && C.alive && C.segs.length) { live = true; C.laneN = 99; }
       for (const C of centis) if (C.fence === p.fenceFn && C.alive && C.segs.length) { const o = _pzA.copy(C.trail[0].p).addScalar(.5).sub(CZ.c), F = CZFR[p.f]; /* climbed out (up a wall, off the stage): gone, a fresh one comes */
         if (o.dot(F.n) - CZ.h > p.box[4] + 2.5) { for (const sg of C.segs) { sg.G.alive = false; const i = golems.indexOf(sg.G); if (i >= 0) golems.splice(i, 1); } C.segs.length = 0; C.alive = false; } }
@@ -325,7 +325,7 @@ function pzKey(S, q, key) { if (key !== q.key) { if (q.clinkT > 0) return; q.cli
 function pzCrack(S, q, n, p) { q.hp -= n; q.flash = 1; sfxSet('imp_rock', .45, .8 + q.hp * .1, .9 + q.hp * .1);
   for (let k = 0; k < 5; k++) puff(p.clone(), new THREE.Vector3().randomDirection().multiplyScalar(rand(1, 3)), rand(.3, .6), .1, .3, 0x9a9088, 0x4a4540, false, .8, 2);
   if (q.hp > 0) return; q.broken = true; q.g.visible = false; const i = STATIC.indexOf(q.st); if (i >= 0) STATIC.splice(i, 1);
-  const c = q.g.getWorldPosition(new THREE.Vector3()); sfxSet('crash', .55, .9, 1.05); shake = Math.max(shake, .15);
+  const c = q.g.getWorldPosition(new THREE.Vector3()); sfxSet('crash', .55, .9, 1.05); shk('misc', .15);
   for (let k = 0; k < 26; k++) puff(c.clone().add(_pzA.set(rand(-.8, .8), rand(-.8, .8), rand(-.8, .8))), new THREE.Vector3(rand(-4, 4), rand(1, 6), rand(-4, 4)), rand(.6, 1.1), .25, .5, 0x8a8478, 0x3a3630, false, .9, 2.5, -6);
   if (q.gives) { const D = lootDrop(q.gives[0], c, q.gives[1]); if (D) D.v.set(rand(-1, 1), 4, rand(-1, 1)); } }
 // ---- per frame, WORLD space (after gravOut; 10_update)

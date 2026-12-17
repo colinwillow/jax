@@ -364,7 +364,7 @@ function arnKick(dv, big, at, kind) { if (!ARN.built || ARN.goalT > 0) return; A
   const m = dv.length(); /* (build 1621) the IMPACT HOOK: speed (m/s of the kick) + point, ARN.lastHit / ARN.onHit(m, point, big, kind) */ ARN.lastHit = { v: m, x: (at || ARN.pos).x, y: (at || ARN.pos).y, z: (at || ARN.pos).z, big: !!big, kind: kind || 'hit', t: performance.now() }; if (typeof ARN.onHit === 'function') { try { ARN.onHit(m, ARN.lastHit, !!big, kind); } catch (e) {} } ARN.flash = Math.max(ARN.flash, Math.min(1, m / 14));
   const nw = typeof sfxBall === 'function' && BALLSND.on; /* (1571) the BALL SET (06 sfxBall): by the change of speed, m/s; a bullet = its ping; a blast = its boom + the ball's own hit */
   if (nw) { try { if (kind === 'shot') sfxBall('shot', m, at); else sfxBall('hit', kind === 'blast' ? m * .8 : m, kind === 'blast' ? null : at); } catch (e) {} }
-  if (big || m > 11) { HST.t = Math.max(HST.t, .05 + Math.min(.06, m * .003)); shake = Math.max(shake, Math.min(.35, .08 + m * .012)); if (!nw) try { sfxSet('body', .55, .7, .8); sfxSet('crash', .3, 1.3, 1.5); } catch (e) {} }
+  if (big || m > 11) { HST.t = Math.max(HST.t, .05 + Math.min(.06, m * .003)); shk('misc', Math.min(.35, .08 + m * .012)); if (!nw) try { sfxSet('body', .55, .7, .8); sfxSet('crash', .3, 1.3, 1.5); } catch (e) {} }
   else if (m > 3 && !nw) { try { sfxSet('stone', .25, 1.1, 1.3); } catch (e) {} } }
 // a melee strike's segment (09 melSweep): the swing's sweep sends it along her push, up a little
 function arnMelee(a, b, m, push) { if (!ARN || !ARN.on || !ARN.built) return null;
@@ -417,7 +417,7 @@ function arnTick(dt) { if (!ARN || !ARN.on || selecting || !model) return; try {
   for (let it = 0; it < 2; it++) { const s = arnSDF(b.x, b.y, b.z); if (s <= -R) break; const n = arnGrad(b.x, b.y, b.z); b.addScaledVector(n, -(s + R));
     const vn = v.dot(n); if (vn > 0) { v.addScaledVector(n, -(1 + ARN.rest) * vn); const vt = v.clone().addScaledVector(n, -v.dot(n)); v.addScaledVector(vt, ARN.grip - 1);
       if (vn > 3 && arnRipOn()) arnRip(b.x + n.x * R, b.y + n.y * R, b.z + n.z * R, Math.min(2, vn / 12));   /* SQUARE GRID: the ball's dent where it struck the wall */
-      { if (typeof sfxBall === 'function' && BALLSND.on) { try { sfxBall('bounce', vn, b); } catch (e) {} } else if (vn > 5) { try { sfxSet('stone', Math.min(.4, vn * .03), .7, .85); } catch (e) {} } if (vn > 9) shake = Math.max(shake, Math.min(.12, vn * .006)); } } }
+      { if (typeof sfxBall === 'function' && BALLSND.on) { try { sfxBall('bounce', vn, b); } catch (e) {} } else if (vn > 5) { try { sfxSet('stone', Math.min(.4, vn * .03), .7, .85); } catch (e) {} } if (vn > 9) shk('misc', Math.min(.12, vn * .006)); } } }
   if (arnSDF(b.x, b.y, b.z) > -R - .08) { const n = arnGrad(b.x, b.y, b.z), vn = v.dot(n), fr = Math.pow(ARN.fric, h); v.set((v.x - n.x * vn) * fr + n.x * vn, (v.y - n.y * vn) * fr + n.y * vn, (v.z - n.z * vn) * fr + n.z * vn); }
   }
   // her BODY: a brush barely nudges it; running / dashing / striking into it sends it (closing speed drives it); it bounces off her too
@@ -459,7 +459,7 @@ function arnGoal(side, g) { if (ARN.goalT > 0) return; g = g || ARN.GOALS.find(r
   try { if (typeof gbBurst === 'function') gbBurst(g); } catch (e) { console.warn('goal burst', e); }   /* (1810, 05yg) the goal frame blows apart */
   if (typeof gsGoal === 'function' && gsGoal(side, g, at)) { if (ARN.ball) ARN.ball.visible = false; ARN.vel.set(0, 0, 0); return; }   /* (1763) the GOAL SEQUENCE (05yg) owns the beat */
   try { (ARN.CEL[ARN.cel] || ARN.CEL.nova)(at, side); } catch (e) { console.warn('arena celebration', e); }
-  if (ARN.ball) ARN.ball.visible = false; ARN.vel.set(0, 0, 0); shake = Math.max(shake, .4); HST.t = Math.max(HST.t, .08);
+  if (ARN.ball) ARN.ball.visible = false; ARN.vel.set(0, 0, 0); shk('misc', .4); HST.t = Math.max(HST.t, .08);
   try { if (!(typeof sfxGoalBoom === 'function' && sfxGoalBoom())) { sfxSet('powerup', .6, .9, 1); sfxSet('crash', .45, .8, .9); } } catch (e) {} } /* (1805) GOAL SOUND: BOOM (06) */
 /* (Colin, Dec 11: "the half-sphere domes sit lifted off the ground") every burst is set ON the floor under it (the dome's base = its point - .2 along up): flat
    side down on the goal floor / the pitch. A ring goal (in the air) keeps its height. */
@@ -541,7 +541,7 @@ function abkBreak(p, rad) { if (!ABK.on || !ABK.mesh || p.y > rad + .6) return 0
     if (chips < 24 && cut > 0 && Math.random() < 30 / Math.max(30, (r / ABK.S) ** 2 * 3.2) && typeof spawnDebris === 'function') { chips++; const a = Math.random() * 6.283, s = 2 + Math.random() * 4;
       spawnDebris(x, .3, z, Math.cos(a) * s + (x - p.x) * 1.2, 5 + Math.random() * 6, Math.sin(a) * s + (z - p.z) * 1.2, 0x56525e, (.3 + Math.random() * .25) * ABK.S * 2, 2.5 + Math.random(), 6, 'pj0'); } }
   if (!n) return 0; ABK.holes = ABK.act.size; ABK.broke += n; ABK.mesh.instanceMatrix.needsUpdate = true; ABK.mesh.instanceColor.needsUpdate = true; abkSub();
-  try { sfxSet('sw_stone', .55, .85, 1); sfxSet('imp_rock', .5, .7, .9); } catch (e) {} shake = Math.max(shake, Math.min(.3, .08 + n * .003)); return n; }
+  try { sfxSet('sw_stone', .55, .85, 1); sfxSet('imp_rock', .5, .7, .9); } catch (e) {} shk('misc', Math.min(.3, .08 + n * .003)); return n; }
 // the tick: a column waits, then rises from its crater floor to the top (only where clear of the ball + her), overshoots, clicks home and flashes
 function abkTick(d) { if (!ABK.on || !ABK.mesh || !ABK.act.size) return; let mv = false, fl = false, click = 0; const b = ARN.pos, P = player, done = [];
   for (const k of ABK.act) { const s = ABK.st[k];

@@ -205,7 +205,7 @@ function craneSupply(C, dt) { const S = C.sup; if (!S || !C.pad) return; const l
   if (S.st === 'wait') { if ((S.t -= dt) > 0) return; S.st = 'rise'; S.t = 0; if (C.load.parent !== scene) scene.attach(C.load); C.load.rotation.set(0, C.padYaw, 0); C.load.visible = true; ld.dead = false; ld.drop = -1;
     C.load.position.set(C.pad.x, C.pad.y - C.loadH / 2 - .1, C.pad.z); for (const T of C.tiles) if (T.ch === ld) craneTileOn(T, true); sfxSet('clang', .4, .55, .65); }
   if (S.st === 'rise') { S.t += dt; const u = Math.min(1, S.t / CR.sup.rise), c1 = 1.4, e = 1 + (c1 + 1) * Math.pow(u - 1, 3) + c1 * Math.pow(u - 1, 2);
-    C.load.position.y = C.pad.y + .05 + C.loadH / 2 - (1 - e) * (C.loadH + .15); if (u >= 1) { S.st = 'ready'; C.load.position.y = C.pad.y + .05 + C.loadH / 2; sfxSet('clang', .5, .9, 1); shake = Math.max(shake, .04); } } }
+    C.load.position.y = C.pad.y + .05 + C.loadH / 2 - (1 - e) * (C.loadH + .15); if (u >= 1) { S.st = 'ready'; C.load.position.y = C.pad.y + .05 + C.loadH / 2; sfxSet('clang', .5, .9, 1); shk('misc', .04); } } }
 function craneHookOn(C) { const ld = C.by('load'); craneRopeSeg(C); const top = _cv.set(C.load.position.x, C.load.position.y + C.loadH / 2, C.load.position.z); C.hook.getWorldPosition(_cw);
   if (Math.hypot(_cw.x - top.x, _cw.z - top.z) > 1.4 || Math.abs(_cw.y - C.hookHalf - top.y) > 1.2) return;   /* (not over it yet) */
   C.hook.add(C.load); C.load.position.copy(ld.pos); C.load.quaternion.copy(ld.quat); C.sling.visible = true; C.ropeHp = CR.rope; C.sup = null; ld.hp = ld.hp0; sfxSet('clang', .6, 1.1, 1.25); }
@@ -216,7 +216,7 @@ function craneDebris(ch, n, burst = 1) { const b = ch.box; for (let q = 0; q < n
     spawnDebris(_cv.x, _cv.y, _cv.z, rand(-4, 4) * burst, rand(1, 6) * burst, rand(-4, 4) * burst, q % 3 ? ch.col : 0x3a3646, rand(.18, .45), rand(2.5, 5), 10); } }
 function craneHide(ch) { ch.dead = true; ch.m.visible = false; ch.back = -1; for (const T of ch.crane.tiles) if (T.ch === ch) craneTileOn(T, false); }
 function craneBreak(ch) { const C = ch.crane, p = ch.m.localToWorld(ch.box.getCenter(new THREE.Vector3()));
-  craneDebris(ch, 18); craneHide(ch); ch.back = CR.chunkBack; sfxSet('clang', .8, .7, .85); shake = Math.max(shake, .25);
+  craneDebris(ch, 18); craneHide(ch); ch.back = CR.chunkBack; sfxSet('clang', .8, .7, .85); shk('big', .25);
   for (let q = 0; q < 10; q++) puff(p, new THREE.Vector3(rand(-3, 3), rand(0, 3), rand(-3, 3)), rand(.4, .8), .4, 1.4, 0xffe0a0, 0xff6a20, true, .8, 2.5);
   if (ch.slewSide && ch.name !== 'load') C.broke++;
   if (/^mast_/.test(ch.name)) return craneCollapse(C, true);
@@ -232,7 +232,7 @@ function craneCollapse(C, mast) { if (C.state !== 'run') return; C.state = 'fall
   if (mast) { const piv = new THREE.Group(); piv.position.copy(C.base); scene.add(piv); piv.attach(C.mast); C.mast.attach(C.slew); C.piv = piv;
     C.fall.push({ o: piv, piv: true, ax: new THREE.Vector3(dir.z, 0, -dir.x).multiplyScalar(side), th: 0, w: .22, chs: C.chunks.filter(c => !c.dead && (c.name !== 'load' || C.load.parent === C.hook)) }); C.fall.at(-1).test = C.fall.at(-1).chs.filter(c => c.slewSide); }
   else { scene.attach(C.slew); C.fall.push({ o: C.slew, v: new THREE.Vector3(0, 1.5, 0).addScaledVector(dir, side * 2), ax: new THREE.Vector3(dir.z, 0, -dir.x).multiplyScalar(side), w: .25, wa: 2.2, chs: C.chunks.filter(c => c.slewSide && !c.dead && (c.name !== 'load' || C.load.parent === C.hook)) }); }
-  sfxSet('crash', .8, .6, .75); sfxSet('clang', .9, .55, .7); shake = Math.max(shake, .4); }
+  sfxSet('crash', .8, .6, .75); sfxSet('clang', .9, .55, .7); shk('big', .4); }
 function craneFall(C, dt) { let live = 0;
   for (let i = C.fall.length - 1; i >= 0; i--) { const F = C.fall[i];
     if (F.piv) { F.w += (1.5 * 9.8 / CR.h) * Math.sin(F.th + .12) * dt; F.th += F.w * dt; F.o.quaternion.setFromAxisAngle(F.ax, F.th); }
@@ -247,8 +247,8 @@ function craneCrash(C, F) { let n = 0;
       for (let q = 0; q < 12; q++) puff(_cv, new THREE.Vector3(rand(-3, 3), rand(0, 1.5), rand(-3, 3)), rand(.6, 1), .35, 1.4, 0xcfc4b0, 0x8a8174, false, .6, 3); }
     else if (big || F.kind === 'load') { const b = ch.box; for (const f of [.25, .75]) { _cv.set(0, 0, 0).lerpVectors(b.min, b.max, f); ch.m.localToWorld(_cv); if (n++ < 4) explode(_cv.clone(), 2.4, 1, .6, false, 'boom'); } }
     craneHide(ch); }
-  if (F.kind === 'load') { if (CR.solid) { F.chs[0].back = -1; C.sup = { st: 'wait', t: CR.sup.wait }; } else F.chs[0].back = CR.chunkBack; sfxSet('crash', .9, .8, .95); sfxSet('slam', .6, .8, .9); shake = Math.max(shake, .3); return; }
-  C.cable.visible = false; shake = Math.max(shake, .9); sfxSet('slam', .9, .55, .65); sfxSet('crash', 1, .55, .7); }
+  if (F.kind === 'load') { if (CR.solid) { F.chs[0].back = -1; C.sup = { st: 'wait', t: CR.sup.wait }; } else F.chs[0].back = CR.chunkBack; sfxSet('crash', .9, .8, .95); sfxSet('slam', .6, .8, .9); shk('big', .3); return; }
+  C.cable.visible = false; shk('big', .9); sfxSet('slam', .9, .55, .65); sfxSet('crash', 1, .55, .7); }
 // ---- regeneration: everything back to its home transform, hidden, then the parts rain in lowest first
 function craneRebuild(C) { for (const T of C.tiles) craneTileOn(T, false); { const hk = C.by('hook'); if (hk) hk.pos.set(0, C.cable0 - CR.lenMin, 0); }
   if (C.load.parent !== C.hook) C.hook.attach(C.load);
@@ -264,7 +264,7 @@ function craneDropStep(ch, dt) { ch.drop += dt; const u = Math.min(1, ch.drop / 
   if (u < 1) return; ch.drop = -1; ch.dead = false; ch.hp = ch.hp0; ch.m.position.y = ch.pos.y; const C = ch.crane;
   for (const T of C.tiles) if (T.ch === ch) craneTileOn(T, true);
   const p = ch.m.getWorldPosition(_cv); for (let q = 0; q < 8; q++) puff(p, new THREE.Vector3(rand(-2.5, 2.5), rand(.2, 1.2), rand(-2.5, 2.5)), rand(.5, .8), .3, 1.1, 0xcfc4b0, 0x8a8174, false, .5, 3);
-  sfxSet('clang', .45, 1, 1.2); shake = Math.max(shake, .06); if (ch.name === 'hook' || ch.name === 'trolley_body') { C.hook.getWorldPosition(C.H); C.Hv.set(0, 0, 0); } }
+  sfxSet('clang', .45, 1, 1.2); shk('misc', .06); if (ch.name === 'hook' || ch.name === 'trolley_body') { C.hook.getWorldPosition(C.H); C.Hv.set(0, 0, 0); } }
 function craneRain(C, dt) { C.t -= dt; if (C.t <= 0 && C.queue.length) { craneChunkRain(C.queue.shift()); C.t = CR.rain.gap; }
   let busy = C.queue.length > 0; for (const ch of C.chunks) if (ch.drop >= 0) { craneDropStep(ch, dt); busy = true; }
   if (!busy) { C.state = 'run'; for (const T of C.tiles) if (!T.ch) craneTileOn(T, true); if (C.gem) { C.gem.visible = true; C.gemT = 0; } C.leg = -1; craneNextLeg(C); } }

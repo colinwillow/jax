@@ -73,12 +73,12 @@ function clamFold(C) { C.st = 'folding'; C.t = 0; for (const O of C.oct) O.clk =
   sfxSet('whoosh', .4, .6, .7); sfxSet('powerup', .3, .5, .55); for (let q = 0; q < 20; q++) spark(p, new THREE.Vector3(rand(-5, 5), rand(-2, 5), rand(-5, 5)), rand(.3, .6), rand(.3, .5), 8 + (q % 4), facE([2.6, .9, .3]), { drag: 2 }); }
 function clamShut(C) { C.st = 'closed'; C.t = 0; const R = C.root; R.rotation.set(0, Math.round(R.rotation.y / (Math.PI / 2)) * Math.PI / 2, 0); R.position.set(C.x, C.y, C.z); clamPose(C, 0); C.mat.userData.clamU.uSeam.value = .25;
   const h = CLAM.S / 2; C.sb = { min: new THREE.Vector3(C.x - h, C.y - h, C.z - h), max: new THREE.Vector3(C.x + h, C.y + h, C.z + h), m: null, surf: 'metal', clam: C }; STATIC.push(C.sb);   /* the REAL collider */
-  sfxSet('clang', .55, .55, .65); sfxSet('stone', .4, .7, .85); shake = Math.max(shake, .08);
+  sfxSet('clang', .55, .55, .65); sfxSet('stone', .4, .7, .85); shk('misc', .08);
   for (let q = 0; q < 14; q++) puff(new THREE.Vector3(C.x + rand(-1, 1), C.y + rand(-1, 1), C.z + rand(-1, 1)), new THREE.Vector3(rand(-2, 2), rand(-.5, 1.5), rand(-2, 2)), rand(.4, .7), .3, 1.1, 0xd8c8d8, 0x6a5a70, false, .5, 2);   /* block dust */
   for (let q = 0; q < 8; q++) spawnDebris(C.x + rand(-1, 1), C.y + rand(-1, 1), C.z + rand(-1, 1), rand(-3, 3), rand(1, 4), rand(-3, 3), 0x4a4352, rand(.08, .16), rand(1, 2), 10); }
 function clamOpen(C) { const P = player, h = CLAM.S / 2; if (C.sb) { const i = STATIC.indexOf(C.sb); if (i >= 0) STATIC.splice(i, 1); C.sb = null; }
   if (Math.abs(P.pos.x - C.x) < h + .35 && Math.abs(P.pos.z - C.z) < h + .35 && P.pos.y > C.y + h - .4 && P.pos.y < C.y + h + .8) {   /* she stands on it: SHOVED off, no damage */
-    const a = Math.atan2(P.pos.x - C.x, P.pos.z - C.z) || P.yaw; P.vel.set(Math.sin(a) * 7.5, 7, Math.cos(a) * 7.5); P.grounded = false; P.blastT = .35; shake = Math.max(shake, .15); C.shoves = (C.shoves || 0) + 1; }
+    const a = Math.atan2(P.pos.x - C.x, P.pos.z - C.z) || P.yaw; P.vel.set(Math.sin(a) * 7.5, 7, Math.cos(a) * 7.5); P.grounded = false; P.blastT = .35; shk('hurt', .15); C.shoves = (C.shoves || 0) + 1; }
   C.st = 'opening'; C.t = 0; C.hp = CLAM.hp; C.fireCd = CLAM.fire + .6; C.mat.userData.clamU.uSeam.value = 0; C.root.position.set(C.x, C.y, C.z); sfxSet('whoosh', .45, 1.1, 1.3); sfxSet('clang', .4, 1.1, 1.3);
   for (let q = 0; q < 16; q++) spark(new THREE.Vector3(C.x, C.y, C.z), new THREE.Vector3(rand(-6, 6), rand(-3, 6), rand(-6, 6)), rand(.3, .5), rand(.3, .5), 8 + (q % 4), facE([2.6, .9, .3]), { drag: 2 }); }
 // ---- hits: the shared bullet + blast paths (the eye = the weak point; the body takes CLAM.body of a hit; a shut clam is a block: the bullet stops on it)

@@ -142,7 +142,7 @@ function czLight(s) { if (s.lit) return; s.lit = true; s.t = 0; CZ.lit++;
   sfxSet('powerup', .7, .9 + CZ.lit * .08, 1 + CZ.lit * .08);
   for (let q = 0; q < 22; q++) puff(s.g.position.clone(), new THREE.Vector3().randomDirection().multiplyScalar(rand(2, 7)), rand(.25, .5), .06, .02, 0xffffff, s.col.getHex(), true, 1, 1.5);
   CZ.count.textContent = CZ.lit === 6 ? 'ALL CUBE SWITCHES LIT' : `CUBE SWITCHES ${CZ.lit} / 6`;
-  if (CZ.lit === 6) { CZ.powered = true; CZ.pT = 0; sfxSet('powerup', 1, .5, .55); sfxSet('boom', .5, .6, .7); shake = Math.max(shake, .35); CZ.banner.style.opacity = 1; setTimeout(() => CZ.banner.style.opacity = 0, 3500); window.CUBE_POWERED = true; } }
+  if (CZ.lit === 6) { CZ.powered = true; CZ.pT = 0; sfxSet('powerup', 1, .5, .55); sfxSet('boom', .5, .6, .7); shk('big', .35); CZ.banner.style.opacity = 1; setTimeout(() => CZ.banner.style.opacity = 0, 3500); window.CUBE_POWERED = true; } }
 function czHud(show) { const d = show ? '' : 'none'; for (const el of [CZ.count]) if (el && el.style.display !== d) el.style.display = d; } /* (build 311, his: "what is this FLOAT MID button just floating on the screen" -- it showed over the title) */
 function cubeZoneTick(dt) { orbTick(dt); czHud(!!(CZ.on && CZ.built && !selecting)); if (!CZ.on || !CZ.built) return; const now = clock;
   for (const s of CZ.sw) { s.spin.rotation.y += dt * (s.lit ? 2.4 : .9); s.r2.rotation.x = Math.sin(now * 1.3 + s.f) * .6; s.spin.position.y = Math.sin(now * 2 + s.f) * .12;

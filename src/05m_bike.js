@@ -258,7 +258,7 @@ function bkCrate(c, B) { const s = c.sid, ci = c.i, cj = c.j, ck = c.k, fx = Mat
   for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) for (let d = -2; d <= 2; d++) { const n = cells.get(key(ci + a, cj + b, ck + d)); if (n && n.sid === s && n.fam === c.fam) hit.push(n); }
   for (const n of hit) { removeCell(n); const x = (n.i + .5) * CELL, y = (n.j + .5) * CELL, z = (n.k + .5) * CELL;
     spawnDebris(x, y, z, fx * sp * rand(.4, .9) + rand(-2.5, 2.5), rand(3, 7) + sp * .15, fz * sp * rand(.4, .9) + rand(-2.5, 2.5), n.color, rand(.22, .4), rand(2.5, 4), 9, n.fam); }
-  if (hit.length) { B.crates++; B.speed *= .95; shake = Math.max(shake, .12); try { sfxImpact('wood', true); } catch (e) {} } }
+  if (hit.length) { B.crates++; B.speed *= .95; shk('misc', .12); try { sfxImpact('wood', true); } catch (e) {} } }
 function bkGolems() { const [cx, cz] = BIKE.C, P = player, spots = [[-20, 6], [-22, -8], [-8, 14], [-24, 14], [-6, -15], [2, 8], [40, 10], [-45, -5]];
   BIKE.mine = BIKE.mine.filter(G => G.alive && golems.includes(G)); let tries = 0;
   while (BIKE.mine.length < 4 && tries++ < 8) { const [lx, lz] = spots[Math.floor(Math.random() * spots.length)], x = cx + lx, z = cz + lz; if (Math.hypot(P.pos.x - x, P.pos.z - z) < 10) continue;
@@ -446,9 +446,9 @@ function bkVert(B, fx, fz, dt) { const p = B.pos, W = BKG.WB, y = p.y, gF = bkGr
   if (B.air) { B.vy -= BK.grav * dt; p.y += B.vy * dt; B.airT += dt; if (p.y <= g && B.vy <= 0) { const imp = -B.vy; p.y = g; B.air = false; B.vy = 0; B.gvy = 0; if (bkTouch(B, imp)) bkLand(B, imp); } }
   else if (g < y - .3) { B.air = true; B.airT = 0; B.vy = Math.max(0, B.gvy) * BK.kick; }   // off a lip: the ramp's climb rate is the launch
   else { B.gvy = damp(B.gvy, clamp((g - y) / Math.max(dt, 1e-3), -20, 25), 30, dt); p.y = g; } }
-function bkCrash(B, v) { B.hits++; B.sq = Math.max(B.sq, Math.min(.8, v / 20)); shake = Math.max(shake, Math.min(.45, v / 32)); try { sfxImpact('metal', v > 12); sfxThud(); } catch (e) {} }
+function bkCrash(B, v) { B.hits++; B.sq = Math.max(B.sq, Math.min(.8, v / 20)); shk('hurt', Math.min(.45, v / 32)); try { sfxImpact('metal', v > 12); sfxThud(); } catch (e) {} }
 function bkLand(B, imp) { B.sq = Math.max(B.sq, clamp(imp / 12, .15, 1)); if (imp < 4) return;
-  shake = Math.max(shake, clamp(imp / 60, .05, .25)); try { sfxSet('land', clamp(imp / 14, .3, .9), .7, .85); } catch (e) {}
+  shk('land', clamp(imp / 60, .05, .25)); try { sfxSet('land', clamp(imp / 14, .3, .9), .7, .85); } catch (e) {}
   for (let i = 0; i < 4; i++) try { puff(_bkA.set(B.pos.x + rand(-.6, .6), B.pos.y + .1, B.pos.z + rand(-.8, .8)), _bkB.set(rand(-2, 2), rand(.3, 1.2), rand(-2, 2)), .6, .3, 1.1, facE(0x6a6680), facE(0x2a2838), false, .5, 2.5); } catch (e) {} }
 // RAMMING: anything in `golems` (every enemy proxy) under the bike's length takes damage through the game's own path (hurtGolem + enemyHitFx), scaled
 // with speed; a plain golem that lives is thrown; barrels go off
@@ -461,7 +461,7 @@ function bkRam(B, dt) { for (const [G, t] of B.ramCd) { if (t - dt <= 0) B.ramCd
     try { hurtGolem(G, dmg, push.clone(), at); } catch (e) { console.warn('bike ram', e); }
     const killed = !G.alive; try { enemyHitFx(G, dmg, push.clone().normalize(), at, killed); } catch (e) {}
     if (!killed && G.vel && !G.robot && !G.kasa && !G.wasp && !G.flyer && !G.centi) { G.vel.set(fx * as * .75 + gx * .5, 5 + as * .3, fz * as * .75 + gz * .5); G.grounded = false; }
-    B.speed *= killed ? .92 : .8; B.rams++; shake = Math.max(shake, .22); try { if (!sfxImpact('robot', killed)) sfxThud(); sfxSet('imp_knock', .5, .8, 1); } catch (e) {} }
+    B.speed *= killed ? .92 : .8; B.rams++; shk('misc', .22); try { if (!sfxImpact('robot', killed)) sfxThud(); sfxSet('imp_knock', .5, .8, 1); } catch (e) {} }
   for (const b of barrels) if (b.alive && Math.hypot(b.pos.x - p.x - fx * .5, b.pos.z - p.z - fz * .5) < 1.1 && Math.abs(b.pos.y - p.y) < 1.2) b.fuse = .001; }
 function bkVisual(B, c, dt) { const as = Math.abs(B.speed);
   B.bank = damp(B.bank, bkBankTarget(B), BK.bankLag, dt); /* the lean's inertia (was 7) */
@@ -481,7 +481,7 @@ function bkVisual(B, c, dt) { const as = Math.abs(B.speed);
     { const pw = B.pool.getWorldPosition(_bkPW), gy = groundUnder(pw.x, pw.z, pw.y + 2); if (Math.abs(gy - pw.y) < 2.5) { pw.y = gy + .05; B.pool.parent.worldToLocal(pw); B.pool.position.y = pw.y; } } } }   /* (the pool on the REAL ground ahead, not the bike's own plane) */
 function bikePhys(dt, mx, my, boostReq, T = { fl: null, hx: 0, hy: 0 }) { const B = BIKE, c = bkInput(B, mx, my, B.ride && !B.crash);
   if (B.ride && boostReq && B.boostCd <= 0) { B.boostT = BK.boostT; B.boostCd = BK.boostCd + BK.boostT; B.speed = Math.max(B.speed, 0) + BK.boostKick; if (!B.air) B.wheelieKick = .4; if (B.wh > .2) B.whv += 4.5;   /* boosting a held wheelie: the front kicks up (too far = loop-out) */
-    try { sfxSet('whoosh', .7, .62, .72); } catch (e) {} shake = Math.max(shake, .12); }
+    try { sfxSet('whoosh', .7, .62, .72); } catch (e) {} shk('misc', .12); }
   B.boostT = Math.max(0, B.boostT - dt); B.boostCd = Math.max(0, B.boostCd - dt);
   if (B.loop) { bkLoopTick(B, c, dt); bkVisual(B, c, dt); return; }
   const x0 = B.pos.x; bkDrive(B, c, dt); bkTricks(B, T, c, dt); bkTrackTick(B, dt); bkMove(B, dt); bkLoopIn(B, x0); bkRam(B, dt); bkVisual(B, c, dt); }
@@ -627,13 +627,13 @@ function bkTricks(B, T, c, dt) {
     B.whv += ((tgt - B.wh) * 22 * BK.whK - B.whv * 4.5) * dt + rand(-.8, .8) * dt; }
   else B.whv += (-B.wh * 40 - B.whv * 3 - 6) * dt;
   B.wh += B.whv * dt;
-  if (B.wh <= 0) { if (B.whv < -1.8) { B.sq = Math.max(B.sq, .45); shake = Math.max(shake, .06); try { sfxThud(); } catch (e) {} } B.wh = 0; B.whv = Math.max(0, B.whv); }
+  if (B.wh <= 0) { if (B.whv < -1.8) { B.sq = Math.max(B.sq, .45); shk('land', .06); try { sfxThud(); } catch (e) {} } B.wh = 0; B.whv = Math.max(0, B.whv); }
   if (B.wh > BK.whMax * .8 && (B.sparkT -= dt) <= 0) { B.sparkT = .03; bkSparks(B, 3, bkRear(B)); }   // the rear fender scrapes
   if (B.wh > BK.whMax) { if (BK.crashOn) bkWipe(B, 'LOOPED OUT'); else { B.wh = BK.whMax; B.whv = Math.min(0, B.whv); } } }
 // TOUCHDOWN: the bike's up vs the ground's (only the trick part: a plain jump always lands). Inside BK.land degrees = CLEAN: each whole flip / roll is a
 // trick -- a banner, sparks, a speed reward; beyond it = a WIPEOUT. Returns false when the landing became a crash (no plain landing fx then).
 function bkTouch(B, imp) {
-  if (B.crash) { if (imp > 3) { B.air = true; B.vy = imp * .35; B.fwx *= .6; B.rwz *= .6; B.speed *= .7; bkSparks(B, 8, B.pos.clone().setY(B.pos.y + .2)); try { sfxImpact('metal', imp > 8); } catch (e) {} shake = Math.max(shake, .15); } return false; }
+  if (B.crash) { if (imp > 3) { B.air = true; B.vy = imp * .35; B.fwx *= .6; B.rwz *= .6; B.speed *= .7; bkSparks(B, 8, B.pos.clone().setY(B.pos.y + .2)); try { sfxImpact('metal', imp > 8); } catch (e) {} shk('misc', .15); } return false; }
   const n = Math.round(B.trk.fx / (2 * Math.PI)), r = Math.round(B.trk.rl / (2 * Math.PI)), da = bkWrap(B.fx), db = bkWrap(B.rl), ang = Math.acos(clamp(Math.cos(da) * Math.cos(db), -1, 1));
   B.trk.fx = B.trk.rl = 0; B.fwx = B.rwz = 0; B.lastLand = { deg: +(ang * 57.3).toFixed(1), flips: n, rolls: r };
   if (B.ride && BK.crashOn && ang > BK.land * Math.PI / 180) { bkWipe(B, 'WIPEOUT'); return false; }
@@ -648,7 +648,7 @@ function bkTouch(B, imp) {
 function bkWipe(B, why) { const P = player, rode = B.ride; B.crash = { t: 0 }; if (rode) B.wipeFix = 1; /* (Colin: after a wall crash "her torso turned, looking backwards") she lands facing ~170 deg off the camera's look -- turned round once she's up (bkWipeFix) */ B.wipes++; B.drift = false; B.boostT = 0; B.wh = B.whv = 0;
   if (rode) { bikeOff(false); P.pos.set(B.pos.x, B.pos.y + .9, B.pos.z); P.vel.set(B.v.x * .6, 6.5, B.v.z * .6); P.grounded = false; P.kd = { ph: 'fly', t: 0, back: Math.random() < .5 }; }
   B.fwx = B.fwx * .5 + rand(-6, 6); B.rwz = B.rwz * .5 + (Math.random() < .5 ? -1 : 1) * rand(5, 9); B.air = true; B.vy = Math.max(B.vy, 4.5);
-  shake = Math.max(shake, .5); const at = B.pos.clone().setY(B.pos.y + .4); bkSparks(B, 26, at);
+  shk('hurt', .5); const at = B.pos.clone().setY(B.pos.y + .4); bkSparks(B, 26, at);
   for (let i = 0; i < 8; i++) try { spawnDebris(at.x + rand(-.4, .4), at.y + rand(0, .5), at.z + rand(-.4, .4), B.v.x * rand(.2, .6) + rand(-3, 3), rand(3, 7), B.v.z * rand(.2, .6) + rand(-3, 3), i % 2 ? 0x2d3142 : 0x3b1d4a, rand(.12, .25), rand(2, 3.5), 9); } catch (e) {}
   try { sfxImpact('metal', true); sfxThud(); sfxSet('imp_knock', .7, .7, .85); } catch (e) {}
   if (rode) try { hiveToast(why, ''); } catch (e) {} }
@@ -678,7 +678,7 @@ function bkRocketCharge(B, want, held, dt) { if (!BK.rkOn) { B.rkC = 0; return; 
   if ((B.rkC || 0) > .15 && B.ride && !B.crash) bkRocket(B, B.rkC); B.rkC = 0; B.rkFull = 0; }
 function bkRocket(B, k) { const p = BK.rkPow * k; B.speed = Math.max(B.speed, 0) + BK.rkV * p; B.air = true; B.airT = 0; B.vy = Math.max(B.vy, BK.rkUp * p); B.boostT = Math.max(B.boostT, .6); B.wh = Math.max(B.wh, .2); B.rkFireT = .7; B.rkFires = (B.rkFires || 0) + 1;
   const at = B.rkTip.getWorldPosition(_bkE).clone(); try { ringFx(at, { kind: 'shock', r: 1 + 1.6 * k, normal: _bkD.set(-Math.sin(B.yaw), 0, -Math.cos(B.yaw)), tint: [2.4, 1.4, .6] }); } catch (e) {}
-  shake = Math.max(shake, .15 + .3 * k); haptic(30); try { sfxSet('whoosh', .8, .6, .7); sfxSet('boom', .45 + .3 * k, .9, 1); } catch (e) {} }
+  shk('boost', .15 + .3 * k); haptic(30); try { sfxSet('whoosh', .8, .6, .7); sfxSet('boom', .45 + .3 * k, .9, 1); } catch (e) {} }
 function bkRocketFx(B, dt) { const u = B.rkU = damp(B.rkU || 0, (B.rkC || 0) > 0 || (B.rkFireT || 0) > 0 ? 1 : 0, (B.rkC || 0) > 0 ? 9 : 4, dt);
   B.rkH.rotation.x = -1.75 * (1 - u); B.rkH.scale.setScalar(.6 + .4 * u); B.rkN.visible = u > .5;
   if ((B.rkFireT || 0) <= 0) return; B.rkFireT -= dt; const at = B.rkTip.getWorldPosition(_bkE), bx = -Math.sin(B.yaw), bz = -Math.cos(B.yaw);
