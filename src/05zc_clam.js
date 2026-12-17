@@ -8,9 +8,9 @@
 // TURRET CLAM) -- a climb of 4 clams up to a ledge, each one CLAM.step m above the last: more than her single jump (2.4 m), less than her double (~5.6 m), and two
 // steps (8 m) out of reach -- so every hop needs the closed clam below. Perf DEBUG: CLAM REOPEN, CLAM EYE HP, CLAM TURN, CLAM FIRE, CLAM BOB, CLAM SHOT. Debug: JAX.clam.
 const CLAM = { sb: /[?&]sb=clam\b/.test(location.search), reopen: 8, warn: 1.6, hp: 3, body: .1, turn: 140, fire: 1.8, bob: .15, shot: 'PLASMA', range: 32, S: 2, open: .55, twist: .38,
-  step: 4, list: [], built: false, n: 4, ledge: null };
-try { const o = JSON.parse(localStorage.getItem('jax.clam') || 'null'); if (o) { for (const k of ['reopen', 'hp', 'turn', 'fire', 'bob']) if (o[k] >= 0 && o[k] != null) CLAM[k] = +o[k]; if (o.shot === 'MISSILE') CLAM.shot = 'MISSILE'; } } catch (e) {}
-const clamSave = () => { try { localStorage.setItem('jax.clam', JSON.stringify({ reopen: CLAM.reopen, hp: CLAM.hp, turn: CLAM.turn, fire: CLAM.fire, bob: CLAM.bob, shot: CLAM.shot })); } catch (e) {} };
+  step: 4, list: [], built: false, n: 4, ledge: null, padY: 150, pad: null };
+try { const o = JSON.parse(localStorage.getItem('jax.clam') || 'null'); if (o) { for (const k of ['reopen', 'hp', 'turn', 'fire', 'bob', 'padY']) if (o[k] >= 0 && o[k] != null) CLAM[k] = +o[k]; if (o.shot === 'MISSILE') CLAM.shot = 'MISSILE'; } } catch (e) {}
+const clamSave = () => { try { localStorage.setItem('jax.clam', JSON.stringify({ reopen: CLAM.reopen, hp: CLAM.hp, turn: CLAM.turn, fire: CLAM.fire, bob: CLAM.bob, shot: CLAM.shot, padY: CLAM.padY })); } catch (e) {} };
 // ---- the meshes (made once): a bevelled section (a rounded square extruded with a bevel: no clean box edges) + its panel-line / seam-light material; the iris
 const CLG = (() => { const s = .94, r = .1, sh = new THREE.Shape(), h = s / 2 - .06; sh.moveTo(-h + r, -h); sh.lineTo(h - r, -h); sh.quadraticCurveTo(h, -h, h, -h + r); sh.lineTo(h, h - r); sh.quadraticCurveTo(h, h, h - r, h);
   sh.lineTo(-h + r, h); sh.quadraticCurveTo(-h, h, -h, h - r); sh.lineTo(-h, -h + r); sh.quadraticCurveTo(-h, -h, -h + r, -h);
@@ -87,7 +87,17 @@ bulletHit = (bh => function (p, dir, dmg) { try { if (CLAM.list.length) for (con
       else if (C.sb && p.x > C.sb.min.x && p.x < C.sb.max.x && p.y > C.sb.min.y && p.y < C.sb.max.y && p.z > C.sb.min.z && p.z < C.sb.max.z) return 'block_metal'; } } catch (e) {} return bh.apply(this, arguments); })(bulletHit);
 explode = (ex => function (p, R = 2.3, power = 1) { try { for (const C of CLAM.list) if (C.st === 'open' && p.distanceTo(C.lastEye) < R + .6) clamHurt(C, 2 * power, C.lastEye.clone(), true); } catch (e) {} return ex.apply(this, arguments); })(explode);
 // ---- the sandbox (?sb=clam): the climb in front of her start -- 4 clams zig-zagging up, CLAM.step m apart, to a ledge tower
-function clamBuild() { CLAM.built = true; const P = player, f = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)), r = new THREE.Vector3(f.z, 0, -f.x), g0 = groundUnder(P.pos.x, P.pos.z, P.pos.y + 1), h = CLAM.S / 2;
+/* (2114, his: out of the city clutter) the climb stands on its OWN PAD: a 50 m square of his painted deck plating CLAM.padY m up in the open sky, her start on its near edge facing the
+   climb -- the clams and the tower read against the sky from the start */
+function clamPad() { const P = player, Y = groundUnder(P.pos.x, P.pos.z, P.pos.y + 1) + CLAM.padY, f = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)), c = P.pos.clone().addScaledVector(f, 14).setY(Y), S = 50, T = 1.2;
+  const tex = typeof GTEX !== 'undefined' && GTEX.plate ? GTEX.plate.clone() : null; if (tex) { tex.needsUpdate = true; tex.repeat.set(S / 4, S / 4); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; }
+  const m = new THREE.Mesh(new THREE.BoxGeometry(S, T, S), new THREE.MeshStandardMaterial({ color: 0xb8aec8, map: tex, roughness: .7, metalness: .35 })); m.position.set(c.x, Y - T / 2, c.z); m.receiveShadow = true; scene.add(m);
+  const edge = new THREE.Mesh(new THREE.BoxGeometry(S + .1, .08, S + .1), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, .5, 1.5), toneMapped: false })); edge.position.set(c.x, Y + .01, c.z); edge.scale.set(1, 1, 1); scene.add(edge); edge.visible = false;
+  STATIC.push({ min: new THREE.Vector3(c.x - S / 2, Y - T, c.z - S / 2), max: new THREE.Vector3(c.x + S / 2, Y, c.z + S / 2), m, surf: 'metal' });
+  P.pos.set(c.x - f.x * 20, Y + .2, c.z - f.z * 20); P.vel.set(0, 0, 0); P.safe = P.pos.clone(); P.grounded = true; CLAM.pad = { c, Y, S, m, home: P.pos.clone(), yaw: P.yaw, hold: 3 }; return Y; }
+/* the start spot holds for her first 3 s (the sandbox spawn moved her back to the street after the build); a fall off the pad brings her back to it */
+function clamPadKeep(dt) { const D = CLAM.pad, P = player; if (!D) return; D.hold -= dt; if ((D.hold > 0 && P.pos.y < D.Y - 1.5) || P.pos.y < D.Y - 25) { P.pos.copy(D.home); P.vel.set(0, 0, 0); P.yaw = D.yaw; P.safe = D.home.clone(); P.grounded = true; if (typeof GF !== 'undefined') GF.tpTag = 'clam pad'; } }
+function clamBuild() { CLAM.built = true; const P = player; if (CLAM.padY > 0) clamPad(); const f = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)), r = new THREE.Vector3(f.z, 0, -f.x), g0 = groundUnder(P.pos.x, P.pos.z, P.pos.y + 1), h = CLAM.S / 2;
   for (let k = 0; k < CLAM.n; k++) { const top = g0 + 3.4 + k * CLAM.step, c = P.pos.clone().addScaledVector(f, 6 + k * 2.8).addScaledVector(r, (k % 2 ? 1.3 : -1.3)); clamMake(c.x, top - h, c.z); }
   const lt = g0 + 3.4 + CLAM.n * CLAM.step, lc = P.pos.clone().addScaledVector(f, 6 + CLAM.n * 2.8 + 2.2), w = 6, d = 3.4;
   const box = new THREE.Mesh(new THREE.BoxGeometry(w, lt - g0, d), new THREE.MeshStandardMaterial({ color: 0x3a3442, roughness: .7, metalness: .3 })); box.position.set(lc.x, g0 + (lt - g0) / 2, lc.z); box.rotation.y = P.yaw; box.castShadow = box.receiveShadow = true; scene.add(box);
@@ -96,6 +106,7 @@ function clamBuild() { CLAM.built = true; const P = player, f = new THREE.Vector
   const lip = new THREE.Mesh(new THREE.BoxGeometry(w, .12, .12), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, .6, 1.6), toneMapped: false })); lip.position.set(lc.x, lt + .06, lc.z).addScaledVector(f, -d / 2); lip.rotation.y = P.yaw; scene.add(lip);   /* the goal lip */
   try { lootToast('TURRET CLAMS: SHOOT THE EYE -- IT SHUTS: JUMP ON, CLIMB TO THE LEDGE', 0xffb050); } catch (e) {} }
 update = (up => function (dt) { const r = up.apply(this, arguments); try { if (CLAM.sb && !CLAM.built && model && !selecting) clamBuild();
+    if (CLAM.pad && !selecting) clamPadKeep(dt);
     if (CLAM.list.length && !selecting) { for (const C of CLAM.list) clamTick(C, dt); if (typeof ENEMY !== 'undefined' && !ENEMY.on && typeof mshots !== 'undefined' && mshots.length) updateMechShots(dt);
       if (typeof EMP !== 'undefined' && !EMP.sb && typeof missiles !== 'undefined' && missiles.length && typeof mslTick === 'function') mslTick(dt); } } catch (e) { if (!CLAM.err) { CLAM.err = 1; console.warn('clam', e); } } return r; })(update);
 setTimeout(() => { try { if (typeof aimRegister === 'function') aimRegister(1, 'clam', add => { for (const C of CLAM.list) if (C.st === 'open') add(() => C.lastEye.clone(), .5, C); }); } catch (e) {}   /* the eye: a shared aim target */
@@ -103,5 +114,6 @@ setTimeout(() => { try { if (typeof aimRegister === 'function') aimRegister(1, '
   if (typeof perfStep !== 'function') return;
   perfStep('CLAM REOPEN', () => CLAM.reopen, v => { CLAM.reopen = v; clamSave(); }, 1, 2, 30, v => v + ' s', 'DEBUG'); perfStep('CLAM EYE HP', () => CLAM.hp, v => { CLAM.hp = v; clamSave(); }, 1, 1, 12, v => String(v), 'DEBUG');
   perfStep('CLAM TURN', () => CLAM.turn, v => { CLAM.turn = v; clamSave(); }, 20, 20, 360, v => v + '\u00b0/s', 'DEBUG'); perfStep('CLAM FIRE (s between shots)', () => CLAM.fire, v => { CLAM.fire = +v.toFixed(1); clamSave(); }, .2, .4, 6, v => v.toFixed(1) + ' s', 'DEBUG');
+  perfStep('CLAM PAD HEIGHT (0 = on the street; reload)', () => CLAM.padY, v => { CLAM.padY = v; clamSave(); }, 20, 0, 300, v => v ? v + ' m up' : 'STREET', 'DEBUG');
   perfStep('CLAM BOB', () => CLAM.bob, v => { CLAM.bob = +v.toFixed(2); clamSave(); }, .05, 0, .6, v => v.toFixed(2) + ' m', 'DEBUG');
   if (typeof perfRow === 'function') { const b = document.createElement('button'), l = () => b.textContent = 'CLAM SHOT: ' + (CLAM.shot === 'MISSILE' ? 'MISSILE (homing)' : 'PLASMA (the mech bolt)'); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); CLAM.shot = CLAM.shot === 'MISSILE' ? 'PLASMA' : 'MISSILE'; clamSave(); l(); }); perfRow('DEBUG', b); } }, 0);
