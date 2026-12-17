@@ -70,43 +70,55 @@ function natMerge(L, attrs = []) { let n = 0; const G = L.map(g => g.index ? g.t
 function natAttr(g, name, v) { const n = g.attributes.position.count, A = new Float32Array(n * v.length); for (let i = 0; i < n; i++) A.set(v, i * v.length); g.setAttribute(name, new THREE.BufferAttribute(A, v.length)); return g; }
 const _nq = new THREE.Quaternion(), _nup = new THREE.Vector3(0, 1, 0);
 // the hero TREE: recursive branches, each segment born after its parent (aT), leaf clumps at the tips, blossoms on them
-function natTreeGeo(seed) { const R = natRng(seed), segs = [], leaves = [], blos = [], V = (x, y, z) => new THREE.Vector3(x, y, z);
-  const H = 1 + R() * .35, spread = .5 + R() * .35, maxD = 3, hue = R();
+/* SPECIES (Colin: "every seed should give a different result"): OAK (the round crown), PINE (tiered cones), BIRCH (slender, pale bark, light leaves),
+   BLOSSOM (pink / white crown, twice the blossoms), BUSH (low, wide, many stems). All the same 3 programs: only the geometry differs. */
+const NATSP = { OAK: { H: 1, sp: .5, maxD: 3, cr: 1, bark: [.36, .23, .16], leaf: 0, blos: 4 }, BIRCH: { H: 1.3, sp: .32, maxD: 2, cr: .72, bark: [.82, .8, .74], leaf: 1, blos: 2 },
+  BLOSSOM: { H: .95, sp: .62, maxD: 3, cr: 1.05, bark: [.3, .2, .17], leaf: 2, blos: 8 }, BUSH: { H: .38, sp: .95, maxD: 2, cr: 1.15, bark: [.3, .22, .15], leaf: 0, blos: 3 }, PINE: { pine: true, bark: [.3, .2, .14], blos: 0 } };
+function natTreeGeo(seed, spName = 'OAK') { const R = natRng(seed), segs = [], leaves = [], blos = [], V = (x, y, z) => new THREE.Vector3(x, y, z), SP = NATSP[spName] || NATSP.OAK;
+  const H = (SP.H || 1) * (1 + R() * .35), spread = (SP.sp || .5) + R() * .35, maxD = SP.maxD || 3, hue = R();
   function seg(p, dir, len, r0, r1, t0) { const g = new THREE.CylinderGeometry(r1, r0, len, 7, 1); g.translate(0, len / 2, 0); _nq.setFromUnitVectors(_nup, dir); g.applyQuaternion(_nq); g.translate(p.x, p.y, p.z);
-    natAttr(g, 'aB', [p.x, p.y, p.z]); natAttr(g, 'aT', [t0]); const tone = .85 + R() * .3; natAttr(g, 'color', [.36 * tone, .23 * tone, .16 * tone]); segs.push(g); }
+    natAttr(g, 'aB', [p.x, p.y, p.z]); natAttr(g, 'aT', [t0]); const tone = .85 + R() * .3, mark = SP === NATSP.BIRCH && R() < .35 ? .35 : 1; natAttr(g, 'color', SP.bark.map(v => v * tone * mark)); segs.push(g); }
   function grow(p, dir, len, r, depth, t0) { const n = Math.max(1, Math.round(len / 1.1)), step = len / n; let q = p.clone(), d = dir.clone();
     for (let i = 0; i < n; i++) { const r0 = r * (1 - i / n * .35), r1 = r * (1 - (i + 1) / n * .35); seg(q, d, step, r0, r1, t0 + i * .05); q = q.clone().addScaledVector(d, step); d.x += (R() - .5) * .18; d.z += (R() - .5) * .18; d.y += .05; d.normalize(); }
     const tEnd = t0 + n * .05;
-    if (depth >= maxD || len < .55) { const cr = .75 + R() * .55 + (maxD - depth) * .15; for (let k = 0; k < 3; k++) { const c = q.clone().add(V((R() - .5) * cr, (R() - .2) * cr * .7, (R() - .5) * cr)); leaves.push([c, cr * (.6 + R() * .45), tEnd + .04 + k * .03]);
-        for (let b = 0; b < 4; b++) { const u = V(R() - .5, R() * .6, R() - .5).normalize().multiplyScalar(cr * .75); blos.push([c.clone().add(u), tEnd + .25 + R() * .15, R()]); } } return; }
+    if (depth >= maxD || len < .55) { const cr = (.75 + R() * .55 + (maxD - depth) * .15) * (SP.cr || 1); for (let k = 0; k < 3; k++) { const c = q.clone().add(V((R() - .5) * cr, (R() - .2) * cr * .7, (R() - .5) * cr)); leaves.push([c, cr * (.6 + R() * .45), tEnd + .04 + k * .03]);
+        for (let b = 0; b < SP.blos; b++) { const u = V(R() - .5, R() * .6, R() - .5).normalize().multiplyScalar(cr * .75); blos.push([c.clone().add(u), tEnd + .25 + R() * .15, R()]); } } return; }
     const kids = depth === 0 ? 3 + Math.floor(R() * 2) : 2 + Math.floor(R() * 2), a0 = R() * 6.283;
     for (let k = 0; k < kids; k++) { const a = a0 + k / kids * 6.283 + (R() - .5) * .6, tilt = (.55 + R() * .4) * spread + depth * .1;
       const nd = V(Math.cos(a) * Math.sin(tilt), Math.cos(tilt), Math.sin(a) * Math.sin(tilt)).lerp(dir, .25).normalize(); grow(q, nd, len * (.62 + R() * .18), r * .6, depth + 1, tEnd); }
     if (depth > 0 && R() < .5) leaves.push([q.clone(), .7 + R() * .4, tEnd + .05]); }
-  grow(V(0, 0, 0), V((R() - .5) * .15, 1, (R() - .5) * .15).normalize(), 2.6 * H, .34, 0, 0);
+  if (SP.pine) { const th = 5.2 + R() * 1.6; let q = V(0, 0, 0); const n = 5; for (let i = 0; i < n; i++) { seg(q, V(0, 1, 0), th / n, .32 * (1 - i / n * .6), .32 * (1 - (i + 1) / n * .6), i * .06); q = q.clone().add(V(0, th / n, 0)); }
+    const tiers = 5 + Math.floor(R() * 2); for (let k = 0; k < tiers; k++) { const r = 1.75 * (1 - k / tiers * .8) + R() * .2; leaves.push([V(0, 1.9 + k * (th - 1.6) / tiers, 0), r, .18 + k * .09, 'cone']); } }
+  else grow(V(0, 0, 0), V((R() - .5) * .15, 1, (R() - .5) * .15).normalize(), (SP === NATSP.BUSH ? 1.4 : 2.6) * H, SP === NATSP.BUSH ? .22 : .34, 0, 0);
   // leaves: faceted clumps, saturated green with blue light in them
-  const lg = leaves.map(([c, r, t]) => { const g = new THREE.IcosahedronGeometry(r, 1); g.scale(1, .78, 1); g.translate(c.x, c.y, c.z); natAttr(g, 'aB', [c.x, c.y, c.z]); natAttr(g, 'aT', [t]);
+  const lg = leaves.map(([c, r, t, form]) => { let g; if (form === 'cone') { g = new THREE.ConeGeometry(r, 1.7, 9, 1).toNonIndexed(); g.translate(0, .5, 0); } else { g = new THREE.IcosahedronGeometry(r, 1); g.scale(1, .78, 1); } g.translate(c.x, c.y, c.z); natAttr(g, 'aB', [c.x, c.y, c.z]); natAttr(g, 'aT', [t]);
     const n = g.attributes.position.count, col = new Float32Array(n * 3); for (let i = 0; i < n; i += 3) { const blue = R() < .2 + hue * .15, k = .8 + R() * .35;
-      const cc = blue ? [.16 * k, .55 * k, .95 * k] : [.12 * k, (.62 + R() * .2) * k, (.22 + R() * .12) * k]; for (let j = 0; j < 3; j++) col.set(cc, (i + j) * 3); } g.setAttribute('color', new THREE.BufferAttribute(col, 3)); return g; });
+      const cc = SP.pine ? (blue ? [.08 * k, .38 * k, .55 * k] : [.06 * k, (.34 + R() * .12) * k, (.2 + R() * .08) * k]) : SP.leaf === 1 ? [(.45 + R() * .15) * k, .78 * k, .25 * k] : SP.leaf === 2 ? (R() < .7 ? [1 * k, (.5 + R() * .25) * k, .78 * k] : [1 * k, .95 * k, .95 * k]) : blue ? [.16 * k, .55 * k, .95 * k] : [.12 * k, (.62 + R() * .2) * k, (.22 + R() * .12) * k]; for (let j = 0; j < 3; j++) col.set(cc, (i + j) * 3); } g.setAttribute('color', new THREE.BufferAttribute(col, 3)); return g; });
   const bg = blos.map(([c, t, h]) => { const g = new THREE.IcosahedronGeometry(.1 + h * .06, 0); g.translate(c.x, c.y, c.z); natAttr(g, 'aB', [c.x, c.y, c.z]); natAttr(g, 'aT', [t]);
     natAttr(g, 'color', h < .45 ? [1, .45, .8] : h < .8 ? [.35, .75, 1] : [1, .95, .7]); return g; });
   let top = 0; for (const [c] of leaves) top = Math.max(top, c.y); return { br: natMerge(segs, ['aB', 'aT', 'color']), lf: natMerge(lg, ['aB', 'aT', 'color']), bl: bg.length ? natMerge(bg, ['aB', 'aT', 'color']) : null, top, leaves }; }
 const NATGROW = `attribute vec3 aB; attribute float aT; attribute vec3 color; uniform float uG; varying vec3 vC, vN; varying float vK;
   float ob(float x) { x = clamp(x, 0., 1.); float c = 1.9; float u = x - 1.; return 1. + (c + 1.) * u * u * u + c * u * u; }`;
 // ---------------------------------------------------------------- one planted spot
-function natSpot(x, z, seed = Math.floor(Math.random() * 1e9), warm = false, hold = false) { const R = NAT.radius, rng = natRng(seed), T = { x, z, y: warm ? -60 : natTop(x, z), t: 0, t2: 0, hold, R, chimed: false, popped: 0, g: new THREE.Group(), seed };
+/* OUTCOMES: a tree most of the time (five species), and the surprises -- a MEADOW (grass + moss), a FLOWER field, a SPRING (a bigger pool), a patch of SAND */
+const NATOUT = [['TREE:OAK', 26], ['TREE:PINE', 12], ['TREE:BIRCH', 10], ['TREE:BLOSSOM', 10], ['TREE:BUSH', 7], ['MEADOW', 10], ['FLOWERS', 9], ['SPRING', 9], ['SAND', 7]];
+function natPick(rng) { let t = 0; for (const o of NATOUT) t += o[1]; let r = rng() * t; for (const o of NATOUT) { if ((r -= o[1]) <= 0) return o[0]; } return 'TREE:OAK'; }
+const NATKIND = { MEADOW: { tree: 0, grass: 1.35, flow: .5, wat: 0, sand: 0 }, FLOWERS: { tree: 0, grass: .7, flow: 7, wat: 0, sand: 0 }, SPRING: { tree: 0, grass: 1, flow: 1.3, wat: 2.7, sand: 0 },
+  SAND: { tree: 0, grass: .3, flow: .15, wat: 0, sand: 1 } };
+function natSpot(x, z, seed = Math.floor(Math.random() * 1e9), warm = false, hold = false, kind = null) { const R = NAT.radius, rng = natRng(seed), out = kind || natPick(natRng(seed ^ 0x5bd1e995)), K = NATKIND[out] || { tree: 1, grass: 1, flow: 1, wat: 1, sand: 0 }, sp = out.startsWith('TREE:') ? out.slice(5) : 'OAK', T = { x, z, y: warm ? -60 : natTop(x, z), t: 0, t2: 0, hold, R, out, K, chimed: false, popped: 0, g: new THREE.Group(), seed };
   T.g.position.set(x, 0, z); scene.add(T.g);
-  const U = T.U = { uR: { value: 0 }, uF: { value: 0 }, uRoot: { value: 0 }, uPulse: { value: -1 }, uG: { value: 0 }, uRay: { value: 0 }, uWat: { value: 0 }, uT: NATU.uT, uDay: NATU.uDay, uNight: NATU.uNight,
+  const U = T.U = { uSand: { value: K.sand }, uR: { value: 0 }, uF: { value: 0 }, uRoot: { value: 0 }, uPulse: { value: -1 }, uG: { value: 0 }, uRay: { value: 0 }, uWat: { value: 0 }, uT: NATU.uT, uDay: NATU.uDay, uNight: NATU.uNight,
     uSunD: NATU.uSunD, uSunC: NATU.uSunC, uAmb: NATU.uAmb, uRmax: { value: R } };
   const add = (o, fc = false) => { o.position.y = T.y; if (fc) o.frustumCulled = false; T.g.add(o); return o; };
   // MOSS + ROOTS + the PULSE: one ground disc, bigger than the green (the roots run ahead of it)
   add(new THREE.Mesh(new THREE.CircleGeometry(R * 1.7 + 3, 64).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     vertexShader: 'varying vec2 vP; void main() { vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: GLN + `
-      uniform float uR, uRoot, uPulse, uDay, uNight, uRay; varying vec2 vP;
+      uniform float uR, uRoot, uPulse, uDay, uNight, uRay, uSand; varying vec2 vP;
       void main() { float d = length(vP), a = atan(vP.y, vP.x), edge = uR * (.86 + .22 * nn(vec2(a * 3., 1.7)) + .1 * nn(vP * 1.3)), k = 1. - smoothstep(edge - .9, edge, d);
         float m1 = nn(vP * .8), m2 = nn(vP * 2.9 + 7.), m3 = nn(vP * 8.5);
         vec3 c = mix(vec3(.05, .26, .08), vec3(.16, .6, .18), m1); c = mix(c, vec3(.36, .78, .22), smoothstep(.55, .82, m2) * .6); c = mix(c, vec3(.1, .42, .5), smoothstep(.7, .95, nn(vP * .5 + 3.)) * .5); c *= .78 + .4 * m3;
+        c = mix(c, mix(vec3(.62, .5, .3), vec3(.86, .74, .48), m1) * (.82 + .3 * m3) + vec3(.1, .07, 0.) * smoothstep(.6, .9, m2), uSand);   /* SAND: warm dunes */
         float fresh = smoothstep(edge - 2.2, edge - .4, d) * k; c = mix(c, vec3(.45, 1., .4), fresh * .35);   /* the fresh rim: a wave */
         c *= .38 + .55 * uDay + .5 * uRay * (1. - smoothstep(0., uR * .8, d));   /* warm sun pooled under the shafts */
         c += vec3(1., .8, .45) * uRay * .18 * (1. - smoothstep(0., uR * .7, d));
@@ -119,7 +131,7 @@ function natSpot(x, z, seed = Math.floor(Math.random() * 1e9), warm = false, hol
         if (uPulse >= 0.) { float pr = uPulse * 11., q2 = (d - pr) * 1.6, ring = exp(-q2 * q2) * exp(-uPulse * 1.4); c += vec3(.5, 1., .8) * ring * 2.2; A = max(A, ring); }
         gl_FragColor = vec4(c, A); }` })));
   // GRASS: rises behind the moss front, swaying, bluer and brighter in the warm patch
-  const nb = Math.min(5000, Math.round(1800 * (R / 8) * (R / 8))), gb = new THREE.InstancedBufferGeometry(), bl = new THREE.PlaneGeometry(.11, .45, 1, 3).translate(0, .225, 0);
+  const nb = Math.max(60, Math.min(6000, Math.round(1800 * (R / 8) * (R / 8) * K.grass))), gb = new THREE.InstancedBufferGeometry(), bl = new THREE.PlaneGeometry(.11, .45, 1, 3).translate(0, .225, 0);
   gb.index = bl.index; gb.setAttribute('position', bl.attributes.position); const ga = new Float32Array(nb * 4), gc = new Float32Array(nb * 2);
   for (let i = 0; i < nb; i++) { const r = Math.sqrt(rng()) * R, a = rng() * 6.283, px = Math.cos(a) * r, pz = Math.sin(a) * r; ga.set([px, warm ? 0 : natTop(x + px, z + pz) - T.y, pz, r], i * 4); gc.set([rng(), rng()], i * 2); }
   gb.setAttribute('aP', new THREE.InstancedBufferAttribute(ga, 4)); gb.setAttribute('aR', new THREE.InstancedBufferAttribute(gc, 2)); gb.instanceCount = nb;
@@ -129,11 +141,11 @@ function natSpot(x, z, seed = Math.floor(Math.random() * 1e9), warm = false, hol
         float yaw = aR.y * 6.283; p.xz = vec2(p.x * cos(yaw), p.x * sin(yaw));
         float sw = sin(uT * 1.6 + aP.x * .7 + aP.z * .5) * .12 + sin(uT * 3.1 + aP.x * 2.) * .04; p.x += sw * p.y * p.y * 2.2; p.z += sw * p.y * p.y * 1.1;
         vY = y0; vS = aR.x; vD = aP.w; gl_Position = projectionMatrix * modelViewMatrix * vec4(aP.xyz + p, 1.); }`,
-    fragmentShader: `uniform float uDay, uRay, uRmax; varying float vY, vS, vD; void main() { vec3 base = vec3(.03, .17, .06), tip = mix(vec3(.25, .78, .2), vec3(.5, .95, .3), vS);
+    fragmentShader: `uniform float uDay, uRay, uRmax, uSand; varying float vY, vS, vD; void main() { vec3 base = mix(vec3(.03, .17, .06), vec3(.3, .25, .1), uSand), tip = mix(mix(vec3(.25, .78, .2), vec3(.5, .95, .3), vS), vec3(.78, .72, .38), uSand);
       tip = mix(tip, vec3(.25, .7, .85), step(.86, vS) * .7); float warm = uRay * (1. - smoothstep(0., uRmax * .8, vD));
       vec3 c = mix(base, tip, vY) * (.42 + .58 * uDay + .55 * warm) + vec3(.25, .18, .05) * warm * vY; gl_FragColor = vec4(c, 1.); }` })), true);
   // FLOWERS: a staggered wave popping open (overshoot), blue-heavy, glowing softly at night
-  const nf = Math.round(nb * .07), fg = new THREE.InstancedBufferGeometry(), fh = new THREE.IcosahedronGeometry(.07, 0); fg.index = fh.index; fg.setAttribute('position', fh.attributes.position); fg.setAttribute('normal', fh.attributes.normal);
+  const nf = Math.max(4, Math.min(3000, Math.round(1800 * (R / 8) * (R / 8) * .07 * K.flow))), fg = new THREE.InstancedBufferGeometry(), fh = new THREE.IcosahedronGeometry(.07, 0); fg.index = fh.index; fg.setAttribute('position', fh.attributes.position); fg.setAttribute('normal', fh.attributes.normal);
   const fa = new Float32Array(nf * 4), fc = new Float32Array(nf * 3), FC = [[.3, .55, 1], [.35, .9, 1], [.25, .4, .95], [1, .45, .75], [1, .95, 1], [1, .85, .35]];
   for (let i = 0; i < nf; i++) { const r = Math.sqrt(rng()) * R * .92, a = rng() * 6.283, px = Math.cos(a) * r, pz = Math.sin(a) * r; fa.set([px, (warm ? 0 : natTop(x + px, z + pz) - T.y) + .3 + rng() * .2, pz, r], i * 4); fc.set(FC[Math.floor(rng() * (rng() < .6 ? 3 : 6))], i * 3); }
   fg.setAttribute('aP', new THREE.InstancedBufferAttribute(fa, 4)); fg.setAttribute('aC', new THREE.InstancedBufferAttribute(fc, 3)); fg.instanceCount = nf;
@@ -158,7 +170,7 @@ function natSpot(x, z, seed = Math.floor(Math.random() * 1e9), warm = false, hol
           vS = aQ.z; vH = aQ.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(aP.xyz + p, 1.); }`,
       fragmentShader: `uniform float uDay, uNight; varying float vS, vH; void main() { vec3 c = vS < .75 ? mix(vec3(.08, .4, .12), vec3(.3, .8, .25), vS) : vec3(.18, .55, .9); gl_FragColor = vec4(c * (.45 + .6 * uDay) + vec3(.1, .4, .3) * uNight * .15, 1.); }` })), true); }
   // the SPRING: a little pool bubbling up beside the tree -- deep blue, cyan rim, rings
-  const wa = rng() * 6.283, wx = Math.cos(wa) * 2.4, wz = Math.sin(wa) * 2.4; T.wat = [wx, wz];
+  const wa = rng() * 6.283, wr = K.tree ? 2.4 : 0, wx = Math.cos(wa) * wr, wz = Math.sin(wa) * wr; T.wat = [wx, wz];
   const wat = add(new THREE.Mesh(new THREE.CircleGeometry(1.25, 40).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
     vertexShader: 'varying vec2 vP; varying vec3 vW; void main() { vP = position.xz; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: GLN + `
@@ -168,9 +180,9 @@ function natSpot(x, z, seed = Math.floor(Math.random() * 1e9), warm = false, hol
         vec3 V = normalize(cameraPosition - vW); float fr = pow(1. - max(V.y, 0.), 3.), sp = pow(max(dot(reflect(-normalize(uSunD), vec3(0, 1, 0)), V), 0.), 40.) * (.3 + uRay);
         vec3 c = mix(vec3(.02, .12, .35), vec3(.1, .55, .9), d * .7 + fr * .4) + vec3(.4, .85, 1.) * (rim * .5 + rings * .55) + vec3(1., .95, .8) * sp + vec3(.2, .6, 1.) * nn(vP * 6. + uT) * .08;
         gl_FragColor = vec4(c * (.75 + .4 * uDay), (.85 - rim * .25) * smoothstep(1., .9, d)); }` })));
-  wat.position.set(wx, T.y + .05, wz);
+  wat.position.set(wx, T.y + .05, wz); wat.scale.setScalar(Math.max(.01, K.wat)); wat.visible = K.wat > 0;
   // the TREE: branches grow out in stages, clumps burst, blossoms glow at night
-  const TG = natTreeGeo(seed); T.top = TG.top; T.leaves = TG.leaves;
+  const TG = natTreeGeo(seed, sp); T.top = TG.top; T.leaves = TG.leaves;
   const tvs = `void main() { float g = clamp((uG - aT) / .16, 0., 1.); g = g * g * (3. - 2. * g); vec3 p = aB + (position - aB) * max(g, .001); vC = color; vN = normalMatrix * normal; vK = g;
       gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }`;
   const tree = new THREE.Group(); tree.position.set(0, T.y, 0); T.tree = tree; T.g.add(tree);
@@ -182,6 +194,7 @@ function natSpot(x, z, seed = Math.floor(Math.random() * 1e9), warm = false, hol
   tree.add(br, lf); if (TG.bl) tree.add(new THREE.Mesh(TG.bl, new THREE.ShaderMaterial({ uniforms: U, vertexShader: NATGROW + tvs,
     fragmentShader: `uniform float uNight, uDay; varying vec3 vC; varying float vK; void main() { gl_FragColor = vec4(vC * (.8 + uNight * 1.8 + .3 * uDay), 1.); }` })));
   for (const o of tree.children) { o.frustumCulled = false; o.castShadow = true; }
+  tree.visible = !!K.tree;   /* the surprises: no tree, the ground is the show */
   // the SHAFTS: three flared beams from the tear, each swaying, streaked, drifting
   const RH = 50, sg = []; for (let k = 0; k < 3; k++) { const a = k * 2.1 + rng(), off = k ? 2.2 : 0, g = new THREE.CylinderGeometry(k ? 1.6 : 2.8, k ? 2.4 : 4.4, RH, 32, 10, true); g.translate(0, RH / 2, 0);
     g.rotateZ((rng() - .5) * .16); g.translate(Math.cos(a) * off, 0, Math.sin(a) * off); natAttr(g, 'aK', [k, rng() * 6.28]); sg.push(g); }
@@ -226,8 +239,9 @@ if (NAT.on) removeCell = (rc => function (c) { try { if (c && c.sid != null && !
       B.n++; B.x += c.i * CELL; B.z += c.k * CELL; if (B.n0 >= 150 && B.n >= Math.max(40, Math.min(160, B.n0 * .3))) { NAT.busted.add(c.sid); const x = B.x / B.n, z = B.z / B.n; setTimeout(() => { try { natSeed(x + (Math.random() - .5), z + (Math.random() - .5)); } catch (e) {} }, 700); } } } catch (e) {} return rc.apply(this, arguments); })(removeCell);
 // ---------------------------------------------------------------- PLANT
 function natClear(x, z) { let n = 0; for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) for (let j = 1; j < 6; j++) if (cellAt(x + a * .5, j * CELL + .25, z + b * .5)) n++; return n < 4; }
-function natPlant(x, z) { if (NAT.have <= 0) return false; NAT.have--; const T = natSpot(x, z); natSndGrow(); NAT.level = Math.min(3, NAT.level + NAT.steps); natUI(); return T; }
+function natPlant(x, z, kind) { if (NAT.have <= 0) return false; NAT.have--; const T = natSpot(x, z, undefined, false, false, kind || NAT.force || null); natSay(T); natSndGrow(); NAT.level = Math.min(3, NAT.level + NAT.steps); natUI(); return T; }
 const NATMODES = ['NIGHT', 'DREAM', 'EVENING', 'DAY'];
+function natSay(T) { const L = { 'TREE:OAK': 'AN OAK', 'TREE:PINE': 'A PINE', 'TREE:BIRCH': 'A BIRCH', 'TREE:BLOSSOM': 'A BLOSSOM TREE', 'TREE:BUSH': 'A BUSH', MEADOW: 'A MEADOW', FLOWERS: 'A FLOWER FIELD', SPRING: 'A SPRING', SAND: 'A PATCH OF SAND' }[T.out] || T.out; try { if (typeof hiveToast === 'function') hiveToast('IT GREW ' + L, ''); } catch (e) {} }
 // ---------------------------------------------------------------- SOUND (synthesised on the game's AudioContext)
 function natOut() { try { return typeof OUT === 'function' ? OUT() : AC.destination; } catch (e) { return AC.destination; } }
 function natTone(f, at, dur, vol, type = 'sine') { const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol, at + Math.min(.08, dur * .2)); g.gain.exponentialRampToValueAtTime(.0004, at + dur); o.connect(g); g.connect(natOut()); o.start(at); o.stop(at + dur + .05); }
@@ -290,7 +304,7 @@ function natVines(Tg, rng) { const n = 7, segs = [], lv = [];
     fragmentShader: 'uniform float uFade, uNight; varying float vR; void main() { if (uFade < .02) discard; vec3 c = vR < .78 ? mix(vec3(.12, .5, .15), vec3(.35, .85, .3), vR) : vec3(.2, .6, 1.); gl_FragColor = vec4(c * (.7 + uNight * .3) * uFade, 1.); }' }));
   const g = new THREE.Group(); g.add(vm, lm); for (const o of g.children) o.frustumCulled = false; return { g, U }; }
 function natPop(p) { natSporeBurst(p); try { natTone(90, AC.currentTime, .7, .2); natTone(660, AC.currentTime + .02, .9, .03, 'triangle'); natTone(990, AC.currentTime + .08, 1.1, .02, 'triangle'); } catch (e) {}
-  const Tg = natTarget(p), sx = Tg ? Tg.x : p.x, sz = Tg ? Tg.z : p.z, T = natSpot(p.x, p.z, undefined, false, !!Tg); natSndGrow(); if (!Tg) { NAT.level = Math.min(3, NAT.level + NAT.steps); return; }
+  const Tg = natTarget(p), sx = Tg ? Tg.x : p.x, sz = Tg ? Tg.z : p.z, T = natSpot(p.x, p.z, undefined, false, !!Tg, NAT.force || (Tg ? (o => o.startsWith('TREE:') ? o : 'TREE:OAK')(natPick(Math.random)) : null)); natSay(T); natSndGrow(); if (!Tg) { NAT.level = Math.min(3, NAT.level + NAT.steps); return; }
   const V = natVines(Tg, natRng(Math.floor(Math.random() * 1e9))); V.g.position.set(Tg.x, Tg.kind === 'blocks' ? 0 : Tg.y0, Tg.z); scene.add(V.g);
   NATB.strg.push({ Tg, V, T, t: 0, sp: 0, done: false, pin: Tg.G ? Tg.G.pos.clone() : null }); }
 function natCreak() { try { if (!AC) return; const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(), lp = AC.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.setValueAtTime(90 + Math.random() * 40, t); o.frequency.exponentialRampToValueAtTime(45 + Math.random() * 20, t + .5);
@@ -337,7 +351,7 @@ function natTick(dt) { if (!NAT.on) return; const P = player;
   const G = NAT.grow, clr = [], fog = [], e3 = v => { v = Math.min(1, Math.max(0, v)); return 1 - Math.pow(1 - v, 3); };
   NAT.trees.forEach((T, i) => { T.t += dt; if (!T.hold) T.t2 += dt; const k = T.t / G, k2 = T.hold ? 0 : T.t2 / G, U = T.U;   /* k: the ground's event; k2: the tree + reveal (held while the vines strangle) */
     U.uPulse.value = T.t < 3 ? T.t : -1; U.uRoot.value = (T.R * 1.7 + 2) * e3(k * 1.6); U.uR.value = T.R * e3((k - .08) * 1.25); U.uG.value = Math.max(0, (k2 - .1) * 1.35); U.uWat.value = e3((k - .3) * 2.2); U.uF.value = (T.R + 2) * e3((k - .28) * 1.4);
-    const rk = e3((k2 - .62) / .35); U.uRay.value = rk; T.shafts.visible = T.motes.visible = rk > .01; T.shafts.material.uniforms.uK.value = rk; T.drips.visible = rk > .3; T.drips.material.uniforms.uK.value = e3((k2 - .8) * 2.5);
+    const rk = e3((k2 - .62) / .35); U.uRay.value = rk; T.shafts.visible = T.motes.visible = rk > .01; T.shafts.material.uniforms.uK.value = rk; T.drips.visible = rk > .3 && !!T.K.tree; T.drips.material.uniforms.uK.value = e3((k2 - .8) * 2.5);
     if (rk > .3 && !T.chimed) { T.chimed = true; natSndChime(); }
     if (i < 8) NATU.uHole.value[i].set(T.x, T.z, 17, rk); if (i < 4) { clr.push([T.x, T.z, 8.5, rk]); fog.push([T.x, T.z, T.R * 1.8 + 4, rk * .92]); } });
   try { if (WXU.uClr) { for (let i = 0; i < 4; i++) WXU.uClr.value[i].set(...(clr[i] || [0, 0, 0, 0])); WXU.uThin.value = 1 - .8 * (NAT.level / 3); } } catch (e) {}
@@ -349,10 +363,11 @@ setTimeout(() => { if (!NAT.on) return; if (typeof perfStep === 'function') {
     perfStep('NATURE GROWTH TIME (s)', () => NAT.grow, v => { NAT.grow = v; try { localStorage.setItem('jax.natgrow', v); } catch (e) {} }, 1, 2, 20, v => v + ' s', 'MISC');
     perfStep('NATURE GREEN RADIUS (m)', () => NAT.radius, v => { NAT.radius = v; try { localStorage.setItem('jax.natrad', v); } catch (e) {} }, 1, 3, 20, v => v + ' m', 'MISC');
     perfStep('NATURE SKY STEPS PER TREE', () => NAT.steps, v => { NAT.steps = v; try { localStorage.setItem('jax.natsteps', v); } catch (e) {} }, .5, .5, 3, v => v.toFixed(1), 'MISC');
-    perfStep('NATURE CLOUD DENSITY', () => NAT.dens, v => { NAT.dens = v; try { localStorage.setItem('jax.natdens', v); } catch (e) {} natClouds(); }, .1, .2, 1.6, v => v.toFixed(1), 'MISC'); }
+    perfStep('NATURE CLOUD DENSITY', () => NAT.dens, v => { NAT.dens = v; try { localStorage.setItem('jax.natdens', v); } catch (e) {} natClouds(); }, .1, .2, 1.6, v => v.toFixed(1), 'MISC');
+    const KO = ['RANDOM'].concat(NATOUT.map(o => o[0])); perfStep('NATURE: WHAT GROWS (random = weighted)', () => Math.max(0, KO.indexOf(NAT.force || 'RANDOM')), v => { NAT.force = v ? KO[v] : null; }, 1, 0, KO.length - 1, v => KO[v], 'MISC'); }
   if (typeof perfRow === 'function') for (const [t, f] of [['NATURE: RESET (trees, green, seeds, sky back to night)', natReset], ['NATURE: DROP A SEED HERE (test)', () => { const P = player; natSeed(P.pos.x + Math.sin(P.yaw) * 2, P.pos.z + Math.cos(P.yaw) * 2); }], ['NATURE: SPAWN TEST JET (the hover craft 7 m ahead, to strangle)', () => { const P = player; try { jetSpawn(new THREE.Vector3(P.pos.x + Math.sin(P.yaw) * 7, P.pos.y, P.pos.z + Math.cos(P.yaw) * 7), P.yaw); } catch (e) { console.warn('nature jet', e); } }], ['NATURE: SPAWN TEST ROBOT (a mech 8 m ahead -- throw a grenade: it is a PLANT BOMB here)', () => { const P = player; try { addGolem(P.pos.x + Math.sin(P.yaw) * 8, P.pos.z + Math.cos(P.yaw) * 8); } catch (e) { console.warn('nature robot', e); } }]]) {
     const b = document.createElement('button'); b.textContent = t; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); f(); }); perfRow('MISC', b); }
-  if (window.JAX) window.JAX.nature = { NAT, seed: natSeed, plant: (x, z) => { NAT.have++; return natPlant(x, z); }, reset: natReset, clear: natClear, jet: (x, z) => { jetSpawn(new THREE.Vector3(x, 0, z), 0); return JETV.pos.toArray(); }, robot: (x, z) => { addGolem(x, z); return golems.at(-1) && golems.at(-1).pos.toArray(); }, bomb: (p, v) => throwGrenade(new THREE.Vector3(...p), new THREE.Vector3(...v)), pop: (x, y, z) => natPop(new THREE.Vector3(x, y, z)), strg: () => NATB.strg.map(S => ({ kind: S.Tg.kind, t: +S.t.toFixed(1), done: S.done, alive: S.Tg.G ? S.Tg.G.alive : null, tg: [+S.Tg.x.toFixed(1), +S.Tg.z.toFixed(1)], pin: S.pin && [+S.pin.x.toFixed(1), +S.pin.z.toFixed(1)], mesh: S.Tg.G && S.Tg.G.m ? (S.Tg.G.m.updateMatrixWorld(), (v => [+v.x.toFixed(1), +v.z.toFixed(1)])(S.Tg.G.m.getWorldPosition(new THREE.Vector3()))) : null, spot: [+S.T.x.toFixed(1), +S.T.z.toFixed(1)] })),
+  if (window.JAX) window.JAX.nature = { NAT, seed: natSeed, plant: (x, z, kind) => { NAT.have++; const T = natPlant(x, z, kind); return T && T.out; }, kinds: () => NATOUT.map(o => o[0]), reset: natReset, clear: natClear, jet: (x, z) => { jetSpawn(new THREE.Vector3(x, 0, z), 0); return JETV.pos.toArray(); }, robot: (x, z) => { addGolem(x, z); return golems.at(-1) && golems.at(-1).pos.toArray(); }, bomb: (p, v) => throwGrenade(new THREE.Vector3(...p), new THREE.Vector3(...v)), pop: (x, y, z) => natPop(new THREE.Vector3(x, y, z)), strg: () => NATB.strg.map(S => ({ kind: S.Tg.kind, t: +S.t.toFixed(1), done: S.done, alive: S.Tg.G ? S.Tg.G.alive : null, tg: [+S.Tg.x.toFixed(1), +S.Tg.z.toFixed(1)], pin: S.pin && [+S.pin.x.toFixed(1), +S.pin.z.toFixed(1)], mesh: S.Tg.G && S.Tg.G.m ? (S.Tg.G.m.updateMatrixWorld(), (v => [+v.x.toFixed(1), +v.z.toFixed(1)])(S.Tg.G.m.getWorldPosition(new THREE.Vector3()))) : null, spot: [+S.T.x.toFixed(1), +S.T.z.toFixed(1)] })),
     treeW: () => NAT.trees.map(T => { const v = T.tree.getWorldPosition(new THREE.Vector3()); return [+v.x.toFixed(1), +v.z.toFixed(1), +T.tree.position.x.toFixed(1), +T.tree.position.z.toFixed(1)]; }), top: natTop, boom: (x, y, z, r = 3) => explode(new THREE.Vector3(x, y, z), r, 2),
     bld: (x, z) => { let best = null, bd = 1e9; for (const c of cells.values()) { if (c.j > 2) continue; const s = structs.get(c.sid); if (!s || s.size < 150) continue; const d = Math.hypot(c.i * CELL - x, c.k * CELL - z); if (d < bd) { bd = d; best = { x: c.i * CELL, z: c.k * CELL, sid: c.sid, n: s.size, d }; } } return best; },
     rays: () => NAT.trees.map(T => ({ k: +T.shafts.material.uniforms.uK.value.toFixed(2), t: +T.t.toFixed(1), y: T.y, top: T.top, ivy: T.ivN })) }; }, 0);
