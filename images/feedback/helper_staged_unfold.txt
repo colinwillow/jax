@@ -1,0 +1,7 @@
+HELPER ROBOT, STAGED UNFOLD (Colin: "the robot just grows in size... that effect looks horrible"; docs/DEPLOY_MOTION.md). Cyan, her free hand out (side view, game camera).
+Top row = SUMMON: flicker-in PACKED at his real size (body tipped, head sunk + bowed, arms folded tight, claws shut, antenna flat) -> the body rights itself -> the head rises
+  out -> LEFT arm unfolds -> RIGHT arm -> antenna flips up -> claws open -> the face wakes -> lifts off to follow. Bottom row = DISMISS: flies to the palm -> claws shut ->
+  antenna folds -> arms fold (R, L) -> head sinks -> body tips -> a flicker blink-out at the palm (sparks).
+His scale is 0.78 (his real size) in EVERY frame (logged: scale 0.78 throughout dep1 / dep2 / stow2 / stow3) -- nothing grows or shrinks; each beat ends with an overshoot + a click.
+Limit: his model is one skinned body (no shell panel bones), so "packed" = his own joints folded (limbs, head, antenna, body tilt); a hinged shell would need new bones in his GLB.
+Perf: HELPER UNFOLD  STAGED (default) / GROW (the old scale-up, for comparison).
