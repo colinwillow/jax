@@ -234,7 +234,7 @@ function bkRamp(lx, lz, dx, dz, len, wid, H, glow) { const [cx, cz] = BIKE.C, x0
     STATIC.push({ min, max, m: null, bk: 1, bkMine: true }); }
   return g; }
 function bkRampH(R, x, z) { const u = (x - R.x0) * R.dx + (z - R.z0) * R.dz, v = (x - R.x0) * R.dz - (z - R.z0) * R.dx;
-  if (u < 0 || u > R.len || Math.abs(v) > R.wid / 2) return null; const f = u / R.len; return R.prof ? R.H * f * f : R.H * f; }   /* (2014) prof: the jump kit's TRANSITION (h = H (s/L)^2: flat at the foot, the lip angle at the top) */
+  if (u < 0 || u > R.len || Math.abs(v) > R.wid / 2) return null; const f = u / R.len; return (R.y0 || 0) + (R.prof ? R.H * f * f : R.H * f); }   /* (12l) y0: a FLOATING ramp's platform top */   /* (2014) prof: the jump kit's TRANSITION (h = H (s/L)^2: flat at the foot, the lip angle at the top) */
 function bkFloor() { const cv = document.createElement('canvas'); cv.width = cv.height = 256; const x = cv.getContext('2d');
   /* (track pass, his: "white-sandbox simple: painted surfaces") a pale painted slab: speckle, a soft 4 m grid, a faint cyan seam */
   /* (894) four slab panels of different tones + a darker joint grid: the ground reads as painted concrete, not a flat wash, under night + rain */
@@ -882,7 +882,7 @@ setTimeout(() => { if (window.JAX) window.JAX.bike = { B: BIKE, BK, BKD, ride: (
    Perf PERFORMANCE: JUMP KIT (new chunks). */
 const JK = { on: (() => { try { return localStorage.getItem('jax.jumpkit') !== '0'; } catch (e) { return true; } })(), p: .55, ramps: [], mat: null, glow: null, haz: null, built: 0, rejected: 0, down: 0,
   kinds: { KICK: { H: 1.2, len: 2 * 1.2 / Math.tan(25 * Math.PI / 180), wid: 3, land: 24, top: 5.5 }, LAUNCH: { H: 2.0, len: 2 * 2.0 / Math.tan(35 * Math.PI / 180), wid: 3.2, land: 42, top: 10 }, BIG: { H: 3.3, len: 2 * 3.3 / Math.tan(42 * Math.PI / 180), wid: 3.8, land: 50, top: 14 } }   /* (2031) BIG: a rarer 3.3 m / 42 deg launch for big air */, runup: 12, land: 12, chev: true, lines: (() => { try { return localStorage.getItem('jax.jklines') === '1'; } catch (e) { return false; } })(), bigP: .15 };   /* (2001) land / top: the measured flight (skates + bike to 24 m/s: KICK 22 m / 3.5 m apex, LAUNCH 40+ m / 7.7 m) + her height */
-function jkRampH(x, z) { let best = null; for (const R of JK.ramps) { if (x < R.bx0 || x > R.bx1 || z < R.bz0 || z > R.bz1) continue; const h = bkRampH(R, x, z); if (h !== null && (best === null || h > best)) best = h; } return best; }
+function jkRampH(x, z, y) { let best = null; for (const R of JK.ramps) { if (x < R.bx0 || x > R.bx1 || z < R.bz0 || z > R.bz1 || (y !== undefined && (R.y0 || 0) > y + .5)) continue; const h = bkRampH(R, x, z); if (h !== null && (best === null || h > best)) best = h; } return best; }
 jkH = jkRampH;   /* (03 groundUnder's hook) */
 /* (Colin: "a slide onto a ramp goes up and drops straight to where the ground would be") SLIDE OFF A JUMP: on foot, a slide that meets a jump-kit face RIDES
    it (her y on the surface, vel.y = her speed up the slope), the slide's clock is held while she's on it, and at the lip she LAUNCHES with the slope's

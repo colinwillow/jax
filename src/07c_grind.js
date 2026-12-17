@@ -25,7 +25,7 @@ try { const o = JSON.parse(localStorage.getItem('jax.grind') || 'null'); if (o) 
 /* (2000, the rail slice) RAILS IN THE CITY by default: a new key (jax.grcity2) so a phone that saved OFF under the old one gets ON; the switch still turns it off */
 try { GRIND.city = localStorage.getItem('jax.grcity3') === '1'; } catch (e) { GRIND.city = false; }   /* (2031, his: 'aimlessly set across the path of everything') OFF by default again until they're laid out with intent; a new key (jax.grcity3) */
 function grSave() { const o = { city: GRIND.city }; for (const k of GRKEYS) o[k] = GRIND[k]; try { localStorage.setItem('jax.grind', JSON.stringify(o)); localStorage.setItem('jax.grcity3', GRIND.city ? '1' : '0'); } catch (e) {} }
-function grOn() { return GRIND.sb || GRIND.city; }
+function grOn() { return GRIND.sb || GRIND.city || GRIND.park; }   /* (12l) park: the skate park sandbox's own rails (its chunks build none) */
 function grDens() { return GRIND.sb ? 1 : GRIND.dens; }
 const _grA = new THREE.Vector3(), _grT = new THREE.Vector3(), _grN = { s: 0, d: 0, y: 0 };
 const GRMAT = { rail: null, post: null, pod: null, flame: null };
@@ -115,8 +115,8 @@ function grLook(r, G) { const rr = GRIND.rr, g = new THREE.TubeGeometry(r.curve,
     for (let q = 1; q < m; q++) { const p = r.curve.getPointAt(q / m), h = p.y - rr * 2; if (h < .25 || q / m > .85) continue;
       const po = new THREE.CylinderGeometry(.05, .07, h, 8); po.translate(p.x, h / 2, p.z); G.post.push(po); } } }
 // (02 genChunk, after the chunk's blocks are placed) queued: one chunk a frame (grTick)
-function grEmit(ch) { if (!grOn() || !ch || ch.skip || ch.grDone || !ch.keys || !ch.keys.length) return; ch.grDone = true; GRIND.q.push(ch); }
-function grBuildCh(ch) { if (!grOn() || chunks.get(ch.cx + ',' + ch.cz) !== ch) return;
+function grEmit(ch) { if (!(GRIND.sb || GRIND.city) || !ch || ch.skip || ch.grDone || !ch.keys || !ch.keys.length) return; ch.grDone = true; GRIND.q.push(ch); }
+function grBuildCh(ch) { if (!(GRIND.sb || GRIND.city) || chunks.get(ch.cx + ',' + ch.cz) !== ch) return;
   const t0 = performance.now(), dens = Math.min(1, grDens() * (typeof distR === 'function' ? distR(ch.cx, ch.cz).gr : 1)), R = rng(ch.cx * 31 + 7, ch.cz * 17 - 3), taken = [], pieces = [];
   const nRamp = R() < dens ? 1 : 0, nFloat = (R() < dens ? 1 : 0) + (R() < dens * .5 ? 1 : 0);
   if (nRamp) { const T = grTops(ch), p = grRamp(ch, R, T, taken); if (p) pieces.push(p); }
@@ -204,6 +204,9 @@ function grIK(dt) { const G = GRIND, P = player; G.poseK = damp(G.poseK, P.grind
     const reach = .62 * H, lift = sd > 0 ? .06 + sw * .05 : -.04 - sw * .05;
     _wrPt.set(x + fx * sd * reach + bx * .12, sy + lift * H, z + fz * sd * reach + bz * .12); _wrIkW(_wrPt, _wrTw);
     _wrPl.set(-bx * .3, -1, -bz * .3); _wrIkD(_wrPl, _wrPw); wrLimb(B[S + 'Arm'], B[S + 'ForeArm'], B[S + 'Hand'], _wrTw, _wrPw, k * .9); } }
+/* (12l, found running the skate park's line) OFF A RAIL ON SKATES: the skate model (05z) took back over with the velocity she had BEFORE the catch (P.sk.v was
+   never told), so an ollie off a curved rail flew her on the way she came in. The rail's exit velocity is handed to the skates. */
+function grSkOff(P) { const S = P.sk; if (!S || !S.v) return; S.v.copy(P.vel); S.gnd = false; S.air = Math.max(S.air || 0, .05); if (S.H) { const h = Math.hypot(P.vel.x, P.vel.z); if (h > .5) S.H.set(P.vel.x / h, 0, P.vel.z / h); } }
 // (10 update, before her moves) true = she is on a rail this frame: it set her position, velocity, facing; the axis moves are skipped
 function grTick(P, dt) { const G = GRIND; if (selecting) return false;
   if (!grOn()) { if (P.grind) P.grind = null; return false; }
@@ -214,7 +217,7 @@ function grTick(P, dt) { const G = GRIND; if (selecting) return false;
   if (g && (!g.R.live || P.kd || P.wr || (typeof BIKE !== 'undefined' && BIKE.ride))) { P.grind = g = null; }
   if (g && P.vel.y > g.vy + 4) {   /* the JUMP TAP (10's ground jump just set her vy): off with the rail's speed */
     const R = g.R; grAt(R, g.s, _grA, _grT); P.vel.x = _grT.x * g.dir * g.v; P.vel.z = _grT.z * g.dir * g.v; P.vel.y += Math.max(0, g.vy);
-    P.grind = null; G.lastR = R; G.cdT = G.cd; return false; }
+    P.grind = null; G.lastR = R; G.cdT = G.cd; grSkOff(P); return false; }
   if (input.grindAsk) { input.grindAsk = false; try { grindAsk(P); } catch (e) { console.warn('grind ask', e); } } if (P.grindWant > 0) P.grindWant -= dt;   /* (2042) the swipe-down ask */
   if (!g) { if (!grCatch(P, dt)) return false; g = P.grind; }
   const R = g.R; grAt(R, g.s, _grA, _grT);
@@ -224,7 +227,7 @@ function grTick(P, dt) { const G = GRIND; if (selecting) return false;
   else if (g.s <= 0 || g.s >= R.len) {   /* off the END: a LAUNCH along the rail */
     const s = g.s <= 0 ? 0 : R.len; grAt(R, s, _grA, _grT);
     P.pos.set(_grA.x + g.ox, _grA.y + g.oy, _grA.z + g.oz); P.vel.copy(_grT).multiplyScalar(g.dir * g.v); P.vel.y += G.launch;
-    P.grind = null; G.lastR = R; G.cdT = G.cd; P.grounded = false; return false; }
+    P.grind = null; G.lastR = R; G.cdT = G.cd; P.grounded = false; grSkOff(P); return false; }
   grAt(R, g.s, _grA, _grT); const e = Math.exp(-G.pull * dt); g.ox *= e; g.oy *= e; g.oz *= e;   /* the lock-on PULL: her offset eases onto the rail */
   P.pos.set(_grA.x + g.ox, _grA.y + g.oy, _grA.z + g.oz);
   P.vel.copy(_grT).multiplyScalar(g.dir * g.v); g.vy = P.vel.y;
