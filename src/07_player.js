@@ -1731,6 +1731,8 @@ function loadChar1(def, srcRec) {
       anchor.quaternion.copy(rec.upR.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(wq));
       anchor.scale.set(1 / ws.x, 1 / ws.y, 1 / ws.z);
       rec.holster = anchor;
+      /* (12n DUAL HOLSTERS) the LEFT hip's mount: the right one's mirror image across her centre plane (bind pose, model x), held in LeftUpLeg's frame -- the left gun (a reflected copy) seats there */
+      if (rec.upL) { rec.scene.updateMatrixWorld(true); const sw = rec.scene.matrixWorld, Rm = sw.clone().multiply(new THREE.Matrix4().makeScale(-1, 1, 1)).multiply(sw.clone().invert()); rec.holsterLM = rec.upL.matrixWorld.clone().invert().multiply(Rm).multiply(anchor.matrixWorld); }
     }
     // the spine bones the code twists after the clips (chest-to-aim, aim fix, down-shot bend, breath): their REST, put back every frame
     // before the mixer runs (his, build 66: "my torso started spinning 360 over and over" -- a twist added onto last frame's twist whenever

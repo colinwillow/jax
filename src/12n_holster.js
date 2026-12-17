@@ -70,3 +70,44 @@ setTimeout(() => { if (window.JAX) window.JAX.hdraw = { HDRAW, toggle: hdToggle,
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HDRAW.on = !HDRAW.on; hdSave(); l(); }); perfRow('PLAYER & MOVES', b);
   if (typeof perfStep !== 'function') return; const st = (lab, k, s, lo, hi, f) => perfStep(lab, () => HDRAW[k], v => { HDRAW[k] = Math.round(v * 100) / 100; hdSave(); }, s, lo, hi, f);
   st('HOLSTER: DRAW TIME', 'drawT', .02, .2, 1.2, v => (+v).toFixed(2) + ' s'); st('HOLSTER: PUT AWAY TIME', 'putT', .02, .2, 1.2, v => (+v).toFixed(2) + ' s'); st('HOLSTER: ARC OUT', 'arc', .01, 0, .2, v => (+v * 100).toFixed(0) + ' cm'); }, 0);
+// ---------------------------------------------------------------- DUAL PISTOLS: BOTH HIPS (the left gun -- 09's reflected copy, pistolL -- on its own LEFT thigh mount, 07 rec.holsterLM:
+// the right mount's mirror image). Holstered with the dual in her kit, the left gun sits seated there (it used to vanish); a put-away / draw of the dual plays on the LEFT hand
+// too, the same beats as the right (relaxed -> low ready -> the mount, exact; the reverse for the draw), HDL.stag s BEHIND the right hand -- one hand each, staggered.
+const HDL = { st: null, cur: null, gl: {}, stag: .12, err: [] };
+const _hlM = new THREE.Matrix4(), _hlA = new THREE.Vector3(), _hlQ = new THREE.Quaternion(), _hlS = new THREE.Vector3();
+function hdlMountM() { return _hlM.compose(_hlA.set(0, 0, 0), PISTOL.glb ? _hlQ.copy(PISTOL.grip).invert() : _hlQ.identity(), _hlS.set(1, 1, 1)); }
+function hdlPlace(M) { pistolL.matrix.copy(M); pistolL.matrixWorld.copy(M); pistolL.visible = true; for (const c of pistolL.children) c.updateMatrixWorld(true); }
+function hdLeft(right, fwd) { const H = HDRAW, L = HDL, rec = RECS[charId], LH = B.LeftHand; if (!H.on || selecting || !model || !rec || !rec.upL || !rec.holsterLM || !LH || !B.LeftArm || !B.LeftForeArm || !pistolL.children.length) { L.cur = null; L.st = null; return; }
+  const want = weapon() === 'dual', owned = (typeof WEAPONS !== 'undefined' && WEAPONS[wpn] === 'dual') || (typeof LOAD !== 'undefined' && LOAD.slots && LOAD.slots.includes('dual'));
+  rec.upL.updateWorldMatrix(true, false); const GLh = rec.upL.matrixWorld.clone().multiply(rec.holsterLM).multiply(hdlMountM()); LH.updateWorldMatrix(true, false);
+  if (!L.cur) { if (L.st === null) L.st = want ? 'hand' : 'hol';
+    if (want && L.st === 'hand') { if (pistolL.visible) (L.gl[charId] || (L.gl[charId] = new THREE.Matrix4())).copy(LH.matrixWorld).invert().multiply(pistolL.matrix); return; }   /* drawn: 09 places it; its offset in her hand kept fresh */
+    if (!want && L.st === 'hol') { if (owned) hdlPlace(GLh); return; }   /* holstered: seated on the left mount */
+    if (!L.gl[charId]) { L.st = want ? 'hand' : 'hol'; return; }   /* never seen in her hand: no offset to aim with -- as before */
+    L.cur = { dir: want ? 'draw' : 'put', t: -L.stag, T: want ? H.drawT : H.putT, sw: false }; }
+  const C = L.cur, P = player, dt = P.dtLast || 1 / 60; C.t = H.freeze != null ? H.freeze * C.T - L.stag * .5 : C.t + dt; const gl = L.gl[charId], glI = gl.clone().invert(), put = C.dir === 'put';
+  if (C.t < 0) { hdlPlace(put ? LH.matrixWorld.clone().multiply(gl) : GLh); return; }   /* the beat behind the right hand: still where it was */
+  const u = Math.min(1, C.t / C.T), g = put ? H.gPut : H.gDraw;
+  const Hp = new THREE.Vector3(), Hq = new THREE.Quaternion(); GLh.clone().multiply(glI).decompose(Hp, Hq, _hlS);
+  /* the LOW READY: the right hand's ready pose, mirrored across her centre plane */
+  const up = new THREE.Vector3(0, 1, 0), hpR = rec.holster.getWorldPosition(new THREE.Vector3()), bd = fwd.clone().multiplyScalar(Math.cos(H.readyDn)).addScaledVector(up, -Math.sin(H.readyDn)).normalize();
+  const X = bd.clone().negate(), Y = up.clone().addScaledVector(X, -up.dot(X)).normalize(), Z = new THREE.Vector3().crossVectors(X, Y), rq = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z));
+  const GRr = new THREE.Matrix4().compose(hpR.addScaledVector(fwd, H.readyF).addScaledVector(up, H.readyU).addScaledVector(right, -.03), rq, new THREE.Vector3(1, 1, 1));
+  const mw = model.matrixWorld, Mir = mw.clone().multiply(new THREE.Matrix4().makeScale(-1, 1, 1)).multiply(mw.clone().invert()), Rp = new THREE.Vector3(), Rq = new THREE.Quaternion(); Mir.multiply(GRr).multiply(glI).decompose(Rp, Rq, _hlS);
+  const Np = LH.getWorldPosition(new THREE.Vector3()), Nq = LH.getWorldQuaternion(new THREE.Quaternion());
+  const segs = put ? [[0, H.aPut, Np, Nq, Rp, Rq, 0], [H.aPut, g, Rp, Rq, Hp, Hq, 1], [g, 1, Hp, Hq, Np, Nq, -1]] : [[0, g, Np, Nq, Hp, Hq, 1], [g, H.bDraw, Hp, Hq, Rp, Rq, -1], [H.bDraw, 1, Rp, Rq, Np, Nq, 0]];
+  let S = segs[segs.length - 1]; for (const q of segs) if (u <= q[1]) { S = q; break; } const sl = hdSm((u - S[0]) / Math.max(1e-3, S[1] - S[0]));
+  const tgt = S[2].clone().lerp(S[4], sl), tq = S[3].clone().slerp(S[5], sl), e = S[6] === 1 ? sl : S[6] === -1 ? 1 - sl : 0;
+  if (S[6]) tgt.addScaledVector(right, -H.arc * Math.sin(Math.PI * sl)).addScaledVector(fwd, H.arc * .4 * Math.sin(Math.PI * sl));   /* out to HER LEFT round the thigh */
+  const pole = right.clone().multiplyScalar(-.8).addScaledVector(fwd, -.6).add(new THREE.Vector3(0, .15, 0)).normalize(); wrLimb(B.LeftArm, B.LeftForeArm, LH, tgt, pole, 1);
+  { const pq = LH.parent.getWorldQuaternion(new THREE.Quaternion()).invert(); LH.quaternion.copy(pq.multiply(tq)); LH.updateMatrixWorld(true); }
+  if (!C.sw && u >= g) { C.sw = true; C.take = LH.matrixWorld.clone().invert().multiply(GLh); L.err.push({ dir: C.dir, cm: +(LH.getWorldPosition(new THREE.Vector3()).distanceTo(Hp) * 100).toFixed(1), gunVsMount: +(new THREE.Vector3().setFromMatrixPosition(LH.matrixWorld.clone().multiply(gl)).distanceTo(new THREE.Vector3().setFromMatrixPosition(GLh)) * 100).toFixed(1), prevGun: C.tr && C.tr.length ? +(new THREE.Vector3(...C.tr[C.tr.length - 1].slice(0, 3)).distanceTo(new THREE.Vector3().setFromMatrixPosition(GLh)) * 100).toFixed(1) : null }); if (L.err.length > 20) L.err.shift();
+    try { sfxSet('clang', put ? .18 : .14, 1.75, 1.95); haptic(put ? 12 : 7); } catch (e2) {} }
+  const inHand = put ? !C.sw : C.sw;
+  const lerpM = (A, Bm, k) => { const a = new THREE.Vector3(), aq = new THREE.Quaternion(), as = new THREE.Vector3(), b = new THREE.Vector3(), bq = new THREE.Quaternion(), bs = new THREE.Vector3(); A.decompose(a, aq, as); Bm.decompose(b, bq, bs); return new THREE.Matrix4().compose(a.lerp(b, k), aq.slerp(bq, k), as.lerp(bs, k)); };
+  if (inHand && put) { hdlPlace(LH.matrixWorld.clone().multiply(lerpM(gl, LH.matrixWorld.clone().invert().multiply(GLh), e))); }   /* the put: its offset in the hand closes onto the mount's exact pose as the hand arrives */
+  else if (inHand) { let off = gl; if (!put && C.take) { const a = new THREE.Vector3(), aq = new THREE.Quaternion(), as = new THREE.Vector3(), b = new THREE.Vector3(), bq = new THREE.Quaternion(), bs = new THREE.Vector3(); C.take.decompose(a, aq, as); gl.decompose(b, bq, bs); const k = 1 - e; off = new THREE.Matrix4().compose(a.lerp(b, k), aq.slerp(bq, k), as.lerp(bs, k)); }   /* the draw: from exactly its holster pose to its grip */
+    hdlPlace(LH.matrixWorld.clone().multiply(off)); } else hdlPlace(GLh);
+  { const gp = new THREE.Vector3().setFromMatrixPosition(pistolL.matrix); (C.tr || (C.tr = [])).push([+gp.x.toFixed(3), +gp.y.toFixed(3), +gp.z.toFixed(3), C.sw ? 1 : 0, inHand ? 'H' : 'S']); L.lastTr = C.tr; }
+  if (u >= 1) { L.st = put ? 'hol' : 'hand'; L.cur = null; } }
+setTimeout(() => { if (window.JAX && window.JAX.hdraw) Object.assign(window.JAX.hdraw, { weap: n => { const i = WEAPONS.indexOf(n); if (i >= 0) setWeapon(i); return i; }, HDL, trL: () => HDL.lastTr, statL: () => ({ st: HDL.st, cur: HDL.cur ? { dir: HDL.cur.dir, t: +HDL.cur.t.toFixed(2) } : null, err: HDL.err }) }); }, 0);
