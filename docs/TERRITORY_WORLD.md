@@ -299,3 +299,20 @@ NATURE, MACHINE or OFF (OFF is the classic 4 teams). It takes effect on the next
   - Tile state: one float texture (side and flip time) that every layer reads.
 - **Headless check:** `node tools/nvmshot.mjs <outdir> [off]`.
 - **Later:** themed weapons per side. Flamethrowers and bombs that burn plants back, against plant bombs, vines and water that grow life.
+
+**Pass 2: organic spread** (Colin on 2133: the tiles "look kind of cheap"; the sandbox growth looks "a lot better").
+- **The tile grid is now data only.**
+  - Each tile eases toward its side over about 1.6 s in one weight texture.
+  - Ownership is drawn through a blurred, noise-warped sample of that texture, so patches spread, merge and fight along a ragged front.
+  - There are no squares and no grid lines; the board draws nothing in this mode, and the decks keep only their rims.
+- **The ground is one draw** covering the plus and every deck.
+  - Nature: 12m's moss with the bright creeping rim on the front, glowing ROOTS racing just ahead of it, little SPRINGS deep inside, and the far grass
+    painted in (brush strokes, colour variation, a slow wind band).
+  - Machine: plates laid along its own front, with a scan line on the edge, seams following the field's contours, and panels and circuit pulses inside.
+- **Grass is NGRASS** (src/12n_ngrass.js), Colin's recipe, shared so 12m can use it too.
+  - Real blades only in a ring of about 20 m round the camera, one tapered triangle per blade, one instanced draw.
+  - GRASS DENSITY LOW / MED / HIGH gives 6k / 10k / 14k blades.
+  - Blades grow in clumps and thick along the fresh rim. All wind motion is in the vertex shader, with a root-to-tip colour ramp, toon, and no cards.
+- **Flowers** pop open in waves behind the front, within 45 m of the camera.
+- **TREES:** where a 32 m block stays at least 85 % nature for 6 s, one of 12m's own hero trees grows there, with its whole seed event (the pulse, roots,
+  moss waves, the tree, its shafts and butterflies). There are at most 2 (perf MISC, 0 to 4), and machine retaking the block takes the tree down.
