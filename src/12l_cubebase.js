@@ -27,13 +27,13 @@ const CBK = {
     [1.32, .5, 0, .2, .32, 1, 1], [-1.32, .5, 0, .2, .32, 1, 1], [0, .5, 1.32, 1, .32, .2, 1], [0, .5, -1.32, 1, .32, .2, 1], [0, 1.0, 0, 1.6, 1.0, 1.6], [0, 1.56, 0, 1.05, .14, 1.05, 1], [0, 1.78, 0, .8, .36, .8]] } };
 const CBU = { flyer: { hp: 2, speed: 5.4, see: 26, range: 13, cd: 1.15, dmg: 1, alt: 3.1, r: .75 }, crawler: { hp: 3, speed: 4.6, see: 20, range: 1.5, cd: .8, dmg: 1, alt: 0, r: .7 } };
 const _bxV = new THREE.Vector3(), _bxW = new THREE.Vector3(), _bxD = new THREE.Vector3(), _bxX = new THREE.Vector3(), _bxM = new THREE.Matrix4(), _bxQ = new THREE.Quaternion(), _bxS = new THREE.Vector3(), _bxC = new THREE.Color();
-const cbTeamCol = t => new THREE.Color(TER.teams[t].col);
+const cbTeamCol = t => new THREE.Color(TER.teams[t].col), CBGREY = new THREE.Color(.55, .55, .62);
 // ---- the meshes: ONE instanced box for every hive block (shell), one for the glow blocks, one for the hologram; the units' instanced parts
 let cbShell = null, cbGlow = null, cbHolo = null, cbFly = null, cbCrS = null, cbCrB = null, cbCrE = null;
 const CBMAXB = 16 * 14;
 function cbMeshes() { if (cbShell) return; const box = new THREE.BoxGeometry(1, 1, 1);
   const mk = (geo, mat, n, sh) => { const m = new THREE.InstancedMesh(geo, mat, n); m.count = 0; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.setColorAt(0, _bxC.setRGB(1, 1, 1)); m.instanceColor.setUsage(THREE.DynamicDrawUsage); if (sh) m.castShadow = m.receiveShadow = true; m.userData.noLook = 1; scene.add(m); return m; };
-  cbShell = mk(box, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .45, metalness: .45 }), CBMAXB, true); cbShell.name = 'cb_shell';
+  cbShell = mk(box, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .55, metalness: .12, emissive: 0x15101f }), CBMAXB, true); cbShell.name = 'cb_shell';
   cbGlow = mk(box, new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), CBMAXB); cbGlow.name = 'cb_glow';
   const hm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, uniforms: { uCol: { value: new THREE.Color(0x40ff90) }, uTime: { value: 0 } },
     vertexShader: `varying vec3 vP; varying float vY; void main() { vP = position; vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.); vY = w.y + w.x * .3 + w.z * .2; gl_Position = projectionMatrix * viewMatrix * w; }`,
@@ -146,7 +146,7 @@ function cbDraw(dt) { let ns = 0, ng = 0; for (const H of CBX.hives) { if (H.st 
     for (let k = 0; k < n; k++) { const b = H.K.blocks[k]; let drop = 0, s = 1; if (H.st === 'build') { const t0 = k / n * CBX.buildT * .85, u = (H.bt - t0) / .35; if (u < 0) continue; const e = Math.min(1, u); drop = (1 - e) * (1 - e) * 3; s = .4 + .6 * e; }
       cbWorld(H, b[0], b[1] + drop, b[2], _bxV); _bxS.set(b[3] * s, b[4] * s, b[5] * s); _bxM.compose(_bxV, q, _bxS);
       if (b[6]) { _bxC.copy(col).multiplyScalar(H.st === 'build' ? .9 : 1.6 + fl * 1.5); cbGlow.setMatrixAt(ng, _bxM); cbGlow.setColorAt(ng++, _bxC); }
-      else { _bxC.copy(col).multiplyScalar(.42).lerp(new THREE.Color(1, 1, 1), fl * .6); cbShell.setMatrixAt(ns, _bxM); cbShell.setColorAt(ns++, _bxC); } } }
+      else { _bxC.copy(col).lerp(CBGREY, .5).multiplyScalar(.85).lerp(new THREE.Color(1, 1, 1), fl * .6); cbShell.setMatrixAt(ns, _bxM); cbShell.setColorAt(ns++, _bxC); } } }
   cbShell.count = ns; cbGlow.count = ng; for (const m of [cbShell, cbGlow]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
   let nf = 0, nc = 0, ne = 0; for (const U of CBX.units) { if (U.dead) continue; const p = cbUnitPos(U, _bxV), col = cbTeamCol(U.team); _bxX.crossVectors(U.nd, U.hd).normalize(); _bxM.makeBasis(_bxX, U.nd, U.hd); _bxQ.setFromRotationMatrix(_bxM);
     if (U.kind === 'flyer') { if (!cbFly) continue; _bxS.setScalar(.85); _bxM.compose(p, _bxQ, _bxS); cbFly.setMatrixAt(nf, _bxM); cbFly.setColorAt(nf++, _bxC.setRGB(1, 1, 1).lerp(col, .68).lerp(new THREE.Color(1, 1, 1), U.flash)); continue; }

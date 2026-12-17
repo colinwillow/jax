@@ -23,16 +23,16 @@ const look = (q, back = 7, up = 4.5) => p.evaluate(([q, back, up]) => { const T 
 // HOLOGRAM: the game's camera, HUD on
 log('holo'); await p.evaluate(() => JAX.cb.holo('flyer')); await p.waitForTimeout(3000); { const q = await p.evaluate(() => JAX.cb.aim()); await look(q, 8.5, 5); } await p.waitForTimeout(4000); await p.screenshot({ path: path.join(out, 'cb_1_hologram.png') }); r.holo = await p.evaluate(() => ({ q: JAX.cb.CBX.holoQ, aim: JAX.cb.aim() }));
 // PLACE + BUILDING
-log('place'); await p.evaluate(() => { JAX.cb.CBX.aiT = 1e9; JAX.cb.place(); }); r.placed = await stat(); { const q = await p.evaluate(() => (JAX.cb.CBX.hives.find(h => h.team === 0) || {}).q); if (q != null) await look(q, 7, 3.2); }
+log('place'); await p.evaluate(() => { JAX.cb.CBX.aiT = 1e9; JAX.cb.place(); }); r.placed = await stat(); { const q = await p.evaluate(() => (JAX.cb.CBX.hives.find(h => h.team === 0) || {}).q); if (q != null) await look(q, 12, 6.5); }
 const bt = () => p.evaluate(() => { const H = JAX.cb.CBX.hives.find(h => h.team === 0); return H ? [H.st, +H.bt.toFixed(2)] : null; });
-await p.waitForFunction(() => { const H = JAX.cb.CBX.hives.find(h => h.team === 0); return H && H.bt > 1.7; }, null, { timeout: 400000, polling: 500 }).catch(() => {}); await p.screenshot({ path: path.join(out, 'cb_2_building_a.png') }); r.b1 = await bt();
-await p.waitForFunction(() => { const H = JAX.cb.CBX.hives.find(h => h.team === 0); return H && H.bt > 3; }, null, { timeout: 400000, polling: 500 }).catch(() => {}); await p.screenshot({ path: path.join(out, 'cb_3_building_b.png') }); r.b2 = await bt();
+await p.waitForFunction(() => { const H = JAX.cb.CBX.hives.find(h => h.team === 0); return H && H.bt > .9; }, null, { timeout: 400000, polling: 500 }).catch(() => {}); await p.screenshot({ path: path.join(out, 'cb_2_building_a.png') }); r.b1 = await bt();
+await p.waitForFunction(() => { const H = JAX.cb.CBX.hives.find(h => h.team === 0); return H && H.bt > 2.2; }, null, { timeout: 400000, polling: 500 }).catch(() => {}); await p.screenshot({ path: path.join(out, 'cb_3_building_b.png') }); r.b2 = await bt();
 await p.waitForFunction(() => { const H = JAX.cb.CBX.hives.find(h => h.team === 0); return H && H.st === 'live'; }, null, { timeout: 400000, polling: 500 }).catch(() => {}); await p.screenshot({ path: path.join(out, 'cb_4_built.png') }); r.b3 = await bt();
 // THE FIGHT: more hives of both teams on her face (the TOP, face 2), fast spawns; the camera above
 log('fight'); await p.evaluate(() => { const C = JAX.cb.CBX; C.every = 1.2; C.buildT = 1; C.hiveCap = 4; for (const [q, k, t] of [[200 + 22, 'crawler', 0], [200 + 27, 'flyer', 1], [200 + 77, 'crawler', 1], [200 + 72, 'flyer', 0]]) JAX.cb.add(q, k, t);
   const P = JAX.player; P.hp = 999; window.__god = setInterval(() => { P.hp = Math.max(P.hp, 50); }, 200); });
 await p.waitForFunction(() => JAX.cb.CBX.units.length >= 10, null, { timeout: 500000, polling: 1000 }).catch(() => {});
-await p.evaluate(() => { const c = [0, 300, 0]; window.__cam = [[c[0] + 3, c[1] + 20 + 17, c[2] + 27], [c[0], c[1] + 20, c[2] + 1], [0, 1, 0]]; }); await p.waitForTimeout(6000);
+await p.evaluate(() => { const c = [0, 300, 0]; window.__cam = [[c[0] + 2, c[1] + 20 + 11, c[2] + 19], [c[0], c[1] + 20, c[2] - 1], [0, 1, 0]]; }); await p.waitForFunction(() => JAX.cb.CBX.kills[0] + JAX.cb.CBX.kills[1] >= 2, null, { timeout: 300000, polling: 1000 }).catch(() => {}); await p.waitForTimeout(2000);
 await p.screenshot({ path: path.join(out, 'cb_5_fight.png') }); r.fight = { stat: await stat(), info: await p.evaluate(() => window.__info) };
 await p.waitForTimeout(15000); await p.screenshot({ path: path.join(out, 'cb_6_fight_later.png') }); r.fight2 = { stat: await stat(), info: await p.evaluate(() => window.__info) };
 // a GOLD hive SHOT DOWN
