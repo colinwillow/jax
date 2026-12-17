@@ -245,6 +245,7 @@ function gravOut(P) {
   _gF.makeTranslation(W.x, W.y, W.z).multiply(_gT.makeRotationFromQuaternion(GF.Qc)).multiply(_gT.makeTranslation(-P.pos.x, -P.pos.y, -P.pos.z)); // (build 245) the CAMERA's own frame (slower than her body)
   camera.position.applyMatrix4(_gF); camera.quaternion.premultiply(GF.Qc); camera.up.set(0, 1, 0).applyQuaternion(GF.Qc);
   if (GF.lookOk) { const lw = _gw.copy(GF.lookL).sub(P.pos).applyQuaternion(GF.Qd).add(W); camera.lookAt(lw); } // (build 264) it swings + rolls with the slow frame, but AIMS at the true point (the landing)
+  if (typeof FA !== 'undefined' && Math.abs(FA.pk || 0) > 1e-4) camera.rotateX(-FA.pk); // (Colin, Dec 17: 'on the cube I couldn't aim up or down with the pad') the lookAt above wiped faCam's tilt (the pad's look up / down): put it back on top
   GF.lookOk = false; gravCamClear(W, P.dtLast || 1 / 60); camera.updateMatrixWorld();
   P.pos.copy(W); P.vel.applyQuaternion(GF.Qd); GF.local = false;
   if (!isFinite(P.pos.x + P.pos.y + P.pos.z + P.vel.x + P.vel.y + P.vel.z)) { P.pos.copy(GF.startW); P.vel.set(0, 0, 0); GF.L.copy(GF.dbgL0 ? _gw.fromArray(GF.dbgL0) : GF.L); gravTpNote(0, 'NaN in her update (undone)'); } /* (build 315) a backstop: nothing non-finite of hers ever reaches the camera / enemies / sound */
