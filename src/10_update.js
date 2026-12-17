@@ -1515,6 +1515,7 @@ const SANDBOXES = [
   { q: 'sb=puzzles', name: 'PUZZLES', d: 'the puzzle kit on the bare cube faces' },
   { q: 'zone=cube', name: 'CUBE ZONE', d: 'the cube planet prototype' },
   { q: 'sb=voxel', name: 'VOXEL MESHER', d: 'the voxel mesher test' },
+  { q: 'sb=clam', name: 'TURRET CLAM', d: 'shoot the eye: it folds shut into a block you can stand on; 4 of them climb to a ledge; it re-opens and shoves you off (05zc)' },
   { q: 'sb=emp', name: 'EMP vs MISSILES', d: 'turrets fire homing rockets: hear the lock tone, EMP them at the last second (09e)' },
   { q: 'sb=grind', name: 'GRIND RAILS', d: 'the generated city with rails grown on every roof edge, ledge and cable: land on one to grind (07c)' },
   { q: 'sb=boombox', name: 'BOOMBOX', d: 'the deployable boombox kit on a turntable: every piece on its own pivot. perf MISC: BOOMBOX VIEW / TURNTABLE / PIECES (05s)' },

@@ -52,6 +52,7 @@
 05zs_skstreak
 05zt_skxform
 05za_construct
+05zc_clam
 05zb_rafters
 05zg_gatelights
 05zc_mood
