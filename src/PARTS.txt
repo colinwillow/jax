@@ -116,4 +116,5 @@
 12m_reach
 12n_fracture
 12n_holster
+12o_door
 12n_natmach
