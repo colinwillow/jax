@@ -237,3 +237,44 @@ Next passes:
 4. Bots using the pads.
 5. A second sky deck per arm.
 6. Tuning the heights and gaps from play.
+
+## CUBE BASE-BUILD: slice 1 (Colin, Dec 17; src/12l_cubebase.js, ?sb=cubebase, plus a Construct pad)
+
+Colin: fast shooting plus real-time strategy, "like Fortnite building but with bases: you spawn small hives that make units, and the units fight for
+you."
+
+What the slice has:
+- **The match.** You (magenta, home on the TOP face) against one AI opponent (gold, a cube surface bot, home on the BOTTOM face).
+  - It runs on the cube paint mode's machinery: the cube, the surface bots, the knock-out and respawn, and the cards. The tile grid becomes the build grid.
+  - The win is a placeholder: destroy every enemy hive.
+- **Two small hives**, each one 4 m tile, on any tile of any face except the rim row:
+  - the FLYER hive, a tower that launches flyers;
+  - the CRAWLER hive, a low mound that lets out crawlers.
+- **Placing a hive.** A hologram shows on the tile about 5 m ahead of her: green if the tile is free, red if not. Confirm, and the hive builds itself
+  up out of its blocks over a few seconds. Each block drops in along the face's up and lands with a spark.
+- **Spawning.** A built hive spawns a unit on a timer, up to a cap per hive and a cap per team. When a hive is shot down, its blocks break into chunks
+  and debris.
+- **Units** are team-tinted and drawn instanced (one draw per part for all units of a kind):
+  - Flyers use the flyer model's own parts. They hover about 3 m up and shoot bolts.
+  - Crawlers are two centipede segments. They bite.
+  - Units walk and fly over the cube's edges. Each picks the nearest foe in sight (units, hives, her or the AI bot); with no foe in sight it marches on
+    the nearest enemy hive.
+- **The AI** builds by the same rules, starting on its home face and then the faces around it, and its bot attacks.
+- **GOD MODE** is on: any hive, free. The cost hook is `CBX.cost[kind]` against `CBX.pts` (`cbAfford`), ready for points and unlocks later.
+- **Controls.**
+  - Touch: the BUILD button on the right. Tap shows the hologram of the last hive, and tapping again places it. Hold opens the build ring (slide onto
+    a hive). x cancels.
+  - Pad: D-LEFT opens the ring (press again for the next hive), D-RIGHT picks or places, and D-LEFT in the hologram goes back to the ring.
+- **Tuning** lives in perf ENEMIES & BOTS, under BASE: build time, spawn every, units per hive, units per team, hive HP, AI builds every, AI max hives,
+  and GOD MODE.
+
+**Three loop options for Colin to pick from** (the win condition is still open):
+1. **TERRITORY PAINT.** A hive claims the ground around it: its tiles take the team colour in a radius that grows while it stands, and units paint as
+   they walk. The most ground at the clock wins, and a hive only builds on your own colour. It reuses cube paint's board and enclosure, and the
+   strategy is about where you plant.
+2. **CAPTURE / DISARM.** A few neutral nodes sit on the cube: generators or beacons. Hold one, standing or with your units, to capture it, and it feeds
+   your hives (faster spawns, or bigger hives unlocked). Disarming the enemy's core takes a channel of a few seconds that their units interrupt.
+   Points come from held nodes, which is the natural home for the coin cost hook.
+3. **FACE LOCK + TRANSFORM.** Take a whole face (every hive on it yours, and no enemy unit standing on it) and it LOCKS. A locked face transforms:
+   the cube, or later a sphere, opens like a ball whose shells split apart at the press of a button, so the face becomes a fortress or a cannon or
+   opens a path to the core. Lock the enemy's home face, or most of the cube, to win.

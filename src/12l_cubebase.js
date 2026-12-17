@@ -149,9 +149,9 @@ function cbDraw(dt) { let ns = 0, ng = 0; for (const H of CBX.hives) { if (H.st 
       else { _bxC.copy(col).multiplyScalar(.42).lerp(new THREE.Color(1, 1, 1), fl * .6); cbShell.setMatrixAt(ns, _bxM); cbShell.setColorAt(ns++, _bxC); } } }
   cbShell.count = ns; cbGlow.count = ng; for (const m of [cbShell, cbGlow]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
   let nf = 0, nc = 0, ne = 0; for (const U of CBX.units) { if (U.dead) continue; const p = cbUnitPos(U, _bxV), col = cbTeamCol(U.team); _bxX.crossVectors(U.nd, U.hd).normalize(); _bxM.makeBasis(_bxX, U.nd, U.hd); _bxQ.setFromRotationMatrix(_bxM);
-    if (U.kind === 'flyer') { if (!cbFly) continue; _bxS.setScalar(.85); _bxM.compose(p, _bxQ, _bxS); cbFly.setMatrixAt(nf, _bxM); cbFly.setColorAt(nf++, _bxC.setRGB(1, 1, 1).lerp(col, .55).lerp(new THREE.Color(1, 1, 1), U.flash)); continue; }
+    if (U.kind === 'flyer') { if (!cbFly) continue; _bxS.setScalar(.85); _bxM.compose(p, _bxQ, _bxS); cbFly.setMatrixAt(nf, _bxM); cbFly.setColorAt(nf++, _bxC.setRGB(1, 1, 1).lerp(col, .68).lerp(new THREE.Color(1, 1, 1), U.flash)); continue; }
     for (let s = 0; s < 2; s++) { const sp = _bxW.copy(p).addScaledVector(U.hd, -s * .62).addScaledVector(U.nd, -s * .05); _bxS.setScalar(s ? .62 : .72); _bxM.compose(sp, _bxQ, _bxS);
-      cbCrS.setMatrixAt(nc, _bxM); cbCrS.setColorAt(nc, _bxC.copy(col).multiplyScalar(.5).lerp(new THREE.Color(1, 1, 1), U.flash)); cbCrB.setMatrixAt(nc, _bxM); cbCrB.setColorAt(nc++, _bxC.copy(col).multiplyScalar(1.8));
+      cbCrS.setMatrixAt(nc, _bxM); cbCrS.setColorAt(nc, _bxC.copy(col).multiplyScalar(.75).lerp(new THREE.Color(1, 1, 1), U.flash)); cbCrB.setMatrixAt(nc, _bxM); cbCrB.setColorAt(nc++, _bxC.copy(col).multiplyScalar(1.8));
       if (!s) { cbCrE.setMatrixAt(ne, _bxM); cbCrE.setColorAt(ne++, _bxC.setRGB(1, 1, 1)); } } }
   if (cbFly) { cbFly.count = nf; cbFly.instanceMatrix.needsUpdate = true; if (cbFly.instanceColor) cbFly.instanceColor.needsUpdate = true; }
   cbCrS.count = cbCrB.count = nc; cbCrE.count = ne; for (const m of [cbCrS, cbCrB, cbCrE]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; } }
@@ -204,7 +204,7 @@ function cbPad() { let gp = null; try { gp = [...(navigator.getGamepads ? naviga
   CBUI.pl = L; CBUI.pr = R; }
 // ---- perf switches (ENEMIES & BOTS) + debug
 function cbStat() { return { ms: +(CBX.ms || 0).toFixed(2), st: CP.st, hives: CBX.hives.map(H => [H.team, H.kind, H.st, Math.round(H.hp), H.q]), units: [0, 1].map(t => CBX.units.filter(U => U.team === t).map(U => U.kind[0]).join('')), kills: CBX.kills, lost: CBX.lost, mode: CBX.mode, kind: CBX.kind, fly: !!cbFly }; }
-setTimeout(() => { if (window.JAX) window.JAX.cb = { CBX, CBK, CBU, stat: cbStat, add: (q, kind, t) => cbHiveAdd(q, kind, t), holo: k => { if (k) CBX.kind = k; CBX.mode = 'holo'; cbBtnLbl(); }, place: cbPlace, ring: on => cbRing(on !== false), aim: cbAim, pick: cbPick, reset: cbReset, hurt: (i, d) => cbHiveHurt(CBX.hives[i], d, 0) };
+setTimeout(() => { if (window.JAX) window.JAX.cb = { CBX, CBK, CBU, stat: cbStat, add: (q, kind, t) => cbHiveAdd(q, kind, t), holo: k => { if (k) CBX.kind = k; CBX.mode = 'holo'; cbBtnLbl(); }, place: cbPlace, ring: on => cbRing(on !== false), aim: cbAim, pick: cbPick, reset: cbReset, hurt: (i, d) => cbHiveHurt(CBX.hives[i], d, 0), tile: q => { const T = cbTile(q); return { p: T.p.toArray(), n: T.F.n.toArray(), tx: T.F.tx.toArray() }; } };
   if (typeof perfStep !== 'function') return; const S = 'ENEMIES & BOTS';
   for (const [lbl, k, st, lo, hi] of [['BASE: BUILD TIME (s)', 'buildT', 1, 1, 15], ['BASE: SPAWN EVERY (s)', 'every', 1, 1, 30], ['BASE: UNITS PER HIVE', 'hiveCap', 1, 1, 8], ['BASE: UNITS PER TEAM', 'teamCap', 2, 2, 24], ['BASE: HIVE HP', 'hiveHp', 5, 5, 120], ['BASE: AI BUILDS EVERY (s)', 'aiEvery', 1, 3, 60], ['BASE: AI MAX HIVES', 'aiMax', 1, 0, 8]])
     try { perfStep(lbl, () => CBX[k], v => { CBX[k] = v; cbSave(); }, st, lo, hi, v => String(v), S); } catch (e) {}
