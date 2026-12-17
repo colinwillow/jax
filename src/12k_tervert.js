@@ -117,9 +117,9 @@ function tvDeckMesh() { const N = TER.N, NR = TER.NR, s = TER.tile, pos = [], at
   const bt = TER.onTex = new THREE.DataTexture(B, N, NR, THREE.RGBAFormat, THREE.UnsignedByteType); bt.magFilter = bt.minFilter = THREE.NearestFilter; bt.generateMipmaps = false; bt.flipY = false; bt.needsUpdate = true;
   const U = TER.board.material.uniforms, NS = `vec2(${N}., ${NR}.)`;
   const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-    uniforms: { uT: U.uT, uC: U.uC, uTime: U.uTime, uGrid: U.uGrid, uB: { value: bt } },
+    uniforms: { uT: U.uT, uC: U.uC, uTime: U.uTime, uGrid: U.uGrid, uB: { value: bt }, uNvm: U.uNvm || { value: 0 } },
     vertexShader: `attribute vec2 aT; varying vec2 vT; varying float vD; void main() { vT = aT; vec4 mv = viewMatrix * modelMatrix * vec4(position, 1.); vD = -mv.z; gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `uniform sampler2D uT, uB; uniform vec3 uC[4]; uniform float uTime, uGrid; varying vec2 vT; varying float vD;
+    fragmentShader: `uniform sampler2D uT, uB; uniform vec3 uC[4]; uniform float uTime, uGrid, uNvm; varying vec2 vT; varying float vD;
       float onb(vec2 id) { if (id.x < 0. || id.y < 0. || id.x > ${N - 1}. || id.y > ${NR - 1}.) return 0.; return texture2D(uB, (id + .5) / ${NS}).r; }
       float own(vec2 id) { if (onb(id) < .5) return -1.; return floor(texture2D(uT, (id + .5) / ${NS}).r * 255. + .5); }
       vec3 tcol(float o) { return o < 1.5 ? uC[0] : o < 2.5 ? uC[1] : o < 3.5 ? uC[2] : uC[3]; }
@@ -131,7 +131,7 @@ function tvDeckMesh() { const N = TER.N, NR = TER.NR, s = TER.tile, pos = [], at
         vec3 col = vec3(.8, .82, 1.); float a = .1 + line * .2;
         if (o > .5) { vec3 tc = tcol(o); float L2 = own(id + vec2(-1., 0.)) != o ? f.x : 99., R2 = own(id + vec2(1., 0.)) != o ? ${s}. - f.x : 99., U2 = own(id + vec2(0., -1.)) != o ? f.y : 99., D2 = own(id + vec2(0., 1.)) != o ? ${s}. - f.y : 99.;
           float ed = min(min(L2, R2), min(U2, D2)), edge = 1. - smoothstep(.12, .12 + aa * 2. + .35, ed), pulse = .85 + .15 * sin(uTime * 2.2 + (id.x + id.y) * .35);
-          col = tc * (1.15 + 1.4 * edge); a = max(a, .3 * pulse + .6 * edge); }
+          col = tc * (1.15 + 1.4 * edge); a = max(a, .3 * pulse + .6 * edge); if (uNvm > .5) { col = tc * 1.7; a = .55 * edge; } }
         col = mix(col, vec3(1.), rim * .55); a = max(a, rim * .75);   /* the deck's own RIM: you see where the platform ends */
         float fl = texture2D(uT, (id + .5) / ${NS}).a; if (fl > .004) { col = mix(col, (o > .5 ? tcol(o) : vec3(1.)) * 2.4 + vec3(.6) * fl, fl); a = max(a, fl * .95); }
         gl_FragColor = vec4(col, a * fade); }` });
