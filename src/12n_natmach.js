@@ -16,8 +16,10 @@ if (NVM.on) { const nat = { name: 'NATURE', col: 0x5dff6e }, mac = { name: 'MACH
   terTeamsOf = (f => function (S) { return [1]; })(terTeamsOf);   /* 1 v 1: one bot, the other side */
   terReset = (f => function () { const r = f.apply(this, arguments); const O = TER.own; for (let q = 0; q < TER.N * TER.NR; q++) if (O[q * 4] > 2) O[q * 4] = 0; if (TER.tex) TER.tex.needsUpdate = true; return r; })(terReset);   /* no LIME / VIOLET bases */
   terTick = (f => function (dt) { const r = f.apply(this, arguments); if (TER.built) try { nvmTick(Math.min(.1, dt || 0)); } catch (e) { if (!NVM.err) { NVM.err = e.message; console.warn('natmach', e); } } return r; })(terTick); }
-const NVMS = { uT: { value: 0 }, uS: { value: null }, uDay: NATU.uDay, uNight: NATU.uNight, uDim: { value: new THREE.Vector2(56, 56) }, uMac: { value: new THREE.Color(0x4cc9ff) } };
+const NVMS = { uT: { value: 0 }, uS: { value: null }, uDay: NATU.uDay, uNight: NATU.uNight, uHole: NATU.uHole, uDim: { value: new THREE.Vector2(56, 56) }, uMac: { value: new THREE.Color(0x4cc9ff) } };
 const NVHEAD = `uniform sampler2D uS; uniform vec2 uDim; uniform float uT; vec4 tileS(vec2 q) { return texture2D(uS, (q + .5) / uDim); }`;
+// the SUN pooled under the cloud tears (12m uHole: x, z, r, k): warm light on the green there
+const NVSUN = `uniform vec4 uHole[8]; float sunAt(vec2 w) { float s = 0.; for (int i = 0; i < 8; i++) { vec4 h = uHole[i]; if (h.w > 0.) s = max(s, h.w * (1. - smoothstep(h.z * .35, h.z * 1.05, distance(w, h.xy)))); } return s; }`;
 // ---- build: the per-tile texture + the four layers (one InstancedBufferGeometry each: a static tile index + world point per instance)
 function nvmBuild() { NVM.built = true; const N = TER.N, NR = TER.NR, M = N * NR; NVMS.uDim.value.set(N, NR); NVMS.uMac.value.set(NVM.sideOf[0] === 2 ? TER.teams[0].col : TER.teams[1].col);
   const D = new Float32Array(M * 4); for (let q = 0; q < M; q++) D[q * 4 + 1] = -100; const tex = NVM.tex = new THREE.DataTexture(D, N, NR, THREE.RGBAFormat, THREE.FloatType); tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.flipY = false; tex.needsUpdate = true;
@@ -35,12 +37,12 @@ function nvmBuild() { NVM.built = true; const N = TER.N, NR = TER.NR, M = N * NR
     vertexShader: NVHEAD + `attribute vec2 aQ; attribute vec4 aP; varying vec2 vL, vW; varying float vK;
       void main() { vec4 S = tileS(aQ); if (abs(S.r - 1.) > .5) { gl_Position = vec4(0., 0., 2., 1.); return; } vK = clamp((uT - S.g) / 1.3, 0., 1.); vL = position.xz; vec3 w = aP.xyz + position + vec3(0., .045, 0.); vW = w.xz;
         gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }`,
-    fragmentShader: GLN + `uniform float uDay; varying vec2 vL, vW; varying float vK;
+    fragmentShader: GLN + NVSUN + `uniform float uDay; varying vec2 vL, vW; varying float vK;
       void main() { float d = length(vL), a = atan(vL.y, vL.x), R = vK * 3.3, edge = R * (.82 + .3 * nn(vec2(a * 2.5, 1.7) + vW * .1)); if (d > edge) discard;
         float m1 = nn(vW * .8), m2 = nn(vW * 2.9 + 7.), m3 = nn(vW * 8.5);
         vec3 c = mix(vec3(.05, .26, .08), vec3(.16, .6, .18), m1); c = mix(c, vec3(.36, .78, .22), smoothstep(.55, .82, m2) * .6); c = mix(c, vec3(.1, .42, .5), smoothstep(.7, .95, nn(vW * .5 + 3.)) * .5); c *= .78 + .4 * m3;
         float fresh = smoothstep(edge - 1.2, edge - .1, d) * step(vK, .999); c = mix(c, vec3(.45, 1., .4), fresh * .5);
-        gl_FragColor = vec4(c * (.42 + .62 * uDay), 1.); }` }), 'nvm_moss');
+        float sn = sunAt(vW); gl_FragColor = vec4(c * (.42 + .62 * uDay + .6 * sn) + vec3(.3, .22, .06) * sn, 1.); }` }), 'nvm_moss');
   // MACHINE PLATES: dark gunmetal panels (2 x 2 per tile), glowing seams, circuit traces with travelling pulses; laid by a scan line
   layer(quad, 1, new THREE.ShaderMaterial({ uniforms: NVMS, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, toneMapped: false,
     vertexShader: NVHEAD + `attribute vec2 aQ; attribute vec4 aP; varying vec2 vL, vW; varying float vK, vR;
@@ -60,14 +62,14 @@ function nvmBuild() { NVM.built = true; const N = TER.N, NR = TER.NR, M = N * NR
   const blades = []; for (let b = 0; b < 3; b++) { const p = new THREE.PlaneGeometry(.12, .5, 1, 2).translate(0, .25, 0).rotateY(b * 1.05); blades.push(p.toNonIndexed()); } const tuft = mergeGeometries(blades);
   for (const k of Object.keys(tuft.attributes)) if (k !== 'position') tuft.deleteAttribute(k);
   layer(tuft, 3, new THREE.ShaderMaterial({ uniforms: NVMS, side: THREE.DoubleSide,
-    vertexShader: NVHEAD + `attribute vec2 aQ; attribute vec4 aP; varying float vY, vS;
+    vertexShader: NVHEAD + `attribute vec2 aQ; attribute vec4 aP; varying float vY, vS; varying vec2 vW;
       void main() { vec4 S = tileS(aQ); vec3 off = vec3(fract(aP.w * 13.7) - .5, 0., fract(aP.w * 7.3) - .5) * 3.4; vec3 base = aP.xyz + off; float cd = distance(base, cameraPosition);
         if (abs(S.r - 1.) > .5 || cd > 72.) { gl_Position = vec4(0., 0., 2., 1.); return; }
         float g = smoothstep(S.g + .35, S.g + 1.7, uT) * (1. - smoothstep(55., 72., cd)), y0 = position.y / .5, hgt = (.6 + fract(aP.w * 31.) * .9) * g; vec3 p = position; p.y *= hgt; p.xz *= 1. - y0 * .6;
         float sw = sin(uT * 1.6 + base.x * .7 + base.z * .5) * .12 + sin(uT * 3.1 + base.x * 2.) * .04; p.x += sw * p.y * p.y * 2.2; p.z += sw * p.y * p.y * 1.1;
-        vY = y0; vS = fract(aP.w * 51.); gl_Position = projectionMatrix * viewMatrix * vec4(base + p + vec3(0., .05, 0.), 1.); }`,
-    fragmentShader: `uniform float uDay; varying float vY, vS; void main() { vec3 base = vec3(.03, .17, .06), tip = mix(vec3(.25, .78, .2), vec3(.5, .95, .3), vS); tip = mix(tip, vec3(.25, .7, .85), step(.86, vS) * .7);
-      gl_FragColor = vec4(mix(base, tip, vY) * (.45 + .6 * uDay), 1.); }` }), 'nvm_grass');
+        vY = y0; vS = fract(aP.w * 51.); vW = base.xz; gl_Position = projectionMatrix * viewMatrix * vec4(base + p + vec3(0., .05, 0.), 1.); }`,
+    fragmentShader: NVSUN + `uniform float uDay; varying float vY, vS; varying vec2 vW; void main() { float sn = sunAt(vW); vec3 base = vec3(.03, .17, .06), tip = mix(vec3(.25, .78, .2), vec3(.5, .95, .3), vS); tip = mix(tip, vec3(.25, .7, .85), step(.86, vS) * .7);
+      gl_FragColor = vec4(mix(base, tip, vY) * (.45 + .6 * uDay + .55 * sn) + vec3(.25, .18, .05) * sn * vY, 1.); }` }), 'nvm_grass');
   // FLOWERS: one on most nature tiles, popping open with an overshoot after the grass; 5 petals (blue-heavy), a soft glow at night
   const fl = mergeGeometries([new THREE.PlaneGeometry(.5, .5).toNonIndexed(), new THREE.PlaneGeometry(.5, .5).rotateY(Math.PI / 2).toNonIndexed(), new THREE.PlaneGeometry(.5, .5).rotateX(-Math.PI / 2).toNonIndexed()]);
   for (const k of Object.keys(fl.attributes)) if (k !== 'position' && k !== 'uv') fl.deleteAttribute(k);
@@ -88,7 +90,7 @@ function nvmBuild() { NVM.built = true; const N = TER.N, NR = TER.NR, M = N * NR
     vertexShader: `attribute vec4 aH; uniform float uT; varying float vY, vK, vF; varying vec3 vN, vV; void main() { if (aH.w < .01) { gl_Position = vec4(0., 0., 2., 1.); return; } vec3 p = position; p.xz *= aH.z; p.y *= 62.;
       p.x += p.y * .28 + sin(uT * .4 + aH.x) * p.y * .02; p.z += p.y * .12; vec3 w = vec3(aH.x, 0., aH.y) + p; vY = position.y; vK = aH.w; vN = normalize(vec3(normal.x, 0., normal.z)); vV = normalize(cameraPosition - w);
       gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }`,
-    fragmentShader: `varying float vY, vK; varying vec3 vN, vV; void main() { float f = abs(dot(vN, vV)); float a = vK * pow(f, 1.6) * smoothstep(0., .08, vY) * (1. - smoothstep(.35, 1., vY)) * .22;
+    fragmentShader: `varying float vY, vK; varying vec3 vN, vV; void main() { float f = abs(dot(vN, vV)); float a = vK * pow(f, 1.6) * smoothstep(0., .08, vY) * (1. - smoothstep(.35, 1., vY)) * .5;
       gl_FragColor = vec4(vec3(1., .86, .55) * a, a); }` }));
   sh.frustumCulled = false; sh.renderOrder = 6; sh.name = 'nvm_shafts'; scene.add(sh); NVM.layers.push(sh);
   // THE CLOUDS: 12m's voxel masses, centred on the plus
@@ -116,7 +118,7 @@ function nvmSky() { const N = TER.N, O = TER.own, natT = NVM.sideOf.indexOf(1) +
   for (let i = 0; i < 8; i++) { const r = NVM.regions[i]; NATU.uHole.value[i].set(r ? r.x : 0, r ? r.z : 0, r ? 15 + 10 * r.f : 0, r ? k(r.f) : 0); }
   try { if (WXU.uClr) { for (let i = 0; i < 4; i++) { const r = NVM.regions[i]; WXU.uClr.value[i].set(r ? r.x : 0, r ? r.z : 0, r ? 16 : 0, r ? k(r.f) : 0); } WXU.uThin.value = 1 - .8 * NVM.day; } } catch (e) {}
   try { if (KL.afu && KL.afu.uAfClr) for (let i = 0; i < 4; i++) { const r = NVM.regions[i]; KL.afu.uAfClr.value[i].set(r ? r.x : 0, r ? r.z : 0, r ? 24 : 0, r ? k(r.f) * .9 : 0); } } catch (e) {}
-  if (NVM.shA) { for (let i = 0; i < 6; i++) { const r = NVM.regions[i]; NVM.shA.setXYZW(i, r ? r.x - 6 : 0, r ? r.z - 2 : 0, r ? 7 + 3 * r.f : 0, r ? k(r.f) : 0); } NVM.shA.needsUpdate = true; } }
+  if (NVM.shA) { for (let i = 0; i < 6; i++) { const r = NVM.regions[i]; NVM.shA.setXYZW(i, r ? r.x - 8 : 0, r ? r.z - 3 : 0, r ? 9 + 4 * r.f : 0, r ? k(r.f) : 0); } NVM.shA.needsUpdate = true; } }
 function nvmStat() { return { on: NVM.on, side: NVM.side, built: NVM.built, tiles: NVM.tiles, counts: NVM.counts, share: +NVM.share.toFixed(2), day: +NATU.uDay.value.toFixed(2), mode: TIME.mode, regions: NVM.regions.map(r => [Math.round(r.x), Math.round(r.z), +r.f.toFixed(2)]), err: NVM.err }; }
 setTimeout(() => { if (window.JAX) window.JAX.nvm = { NVM, NVMS, stat: nvmStat, sky: nvmSky, grown: () => { if (!NVM.tex) return; const D = NVM.tex.image.data; for (let q = 0; q < D.length / 4; q++) D[q * 4 + 1] = -100; NVM.tex.needsUpdate = true; } };
   if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'TERRITORY SIDES (you): ' + NVM.side + (NVM.side === 'OFF' ? ' (4 teams)' : ' vs ' + (NVM.side === 'NATURE' ? 'MACHINE' : 'NATURE') + ' (1 v 1)') + ' -- next load'; l();

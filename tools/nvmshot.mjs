@@ -9,8 +9,8 @@ const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
 const port = 9600 + Math.floor(Math.random() * 60), srv = spawn('python3', ['-m', 'http.server', String(port)], { cwd: root, stdio: 'ignore' }); await new Promise(r => setTimeout(r, 800));
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }); const p = await b.newPage({ viewport: { width: 1100, height: 700 } });
 const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { const t = m.text(); if (/Shader Error|ERROR: 0:|natmach/.test(t)) errs.push(t.slice(0, 300)); });
-await p.addInitScript(() => { try { localStorage.setItem('jax.alive', 'ok'); localStorage.setItem('jax.crashes', '0'); localStorage.setItem('jax.nvm', 'NATURE'); localStorage.setItem('jax.ter', JSON.stringify({ len: 15, size: 1 })); } catch (e) {} });
-await p.goto(`http://localhost:${port}/index.html?sb=territory&go=1&noacct`);
+await p.addInitScript(() => { try { localStorage.setItem('jax.alive', 'ok'); localStorage.setItem('jax.crashes', '0'); localStorage.setItem('jax.nvm', location.search.includes('nvmoff') ? 'OFF' : 'NATURE'); localStorage.setItem('jax.ter', JSON.stringify({ len: 15, size: 1 })); } catch (e) {} });
+await p.goto(`http://localhost:${port}/index.html?sb=territory&go=1&noacct${process.argv[3] === 'off' ? '&nvmoff=1' : ''}`);
 await p.waitForFunction(() => window.JAX && JAX.ter && JAX.nvm && JAX.ter.TER.built && JAX.ter.TER.placed && window.LOADDONE && !document.getElementById('load'), null, { timeout: 600000, polling: 500 });
 const log = s => console.log('STEP ' + s + ' ' + new Date().toISOString().slice(11, 19)); log('booted');
 await p.evaluate(() => JAX.ter.start()); await p.waitForTimeout(4000);
