@@ -71,7 +71,7 @@ function botStep(B, dt) { const I = B.I, V = B.vel;
     let dy = face - B.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); B.yaw += dy * (1 - Math.exp(-(aiming ? MV.face : MV.faceRun) * dt)); }
   if (B.wr) { botWallTick(B, dt); return; }
   // ground / air: accelerated to the stick (with the GATHER from a standstill), DRAG to a stop, GRIP on the ground; weaker push in the air
-  const tx = wx * RUN, tz = wz * RUN, asking = wl > .1; B.pushT = asking ? B.pushT + dt : 0;
+  const sK = B.spdK || 1, tx = wx * RUN * sK, tz = wz * RUN * sK, asking = wl > .1;   /* (2115) B.spdK: a mode's sprint (05yb ARENA BOTS' boost) */ B.pushT = asking ? B.pushT + dt : 0;
   const air = !B.grounded, gather = MV.push0 + (1 - MV.push0) * clamp(B.pushT / MV.pushT, 0, 1);
   const acc = air ? (B.jetOn ? MV.airAcc * 1.4 : MV.airAcc) : (asking ? MV.acc * gather : MV.drag);
   if (air && !asking) { const f = Math.exp(-MV.airDrag * dt); V.x *= f; V.z *= f; }

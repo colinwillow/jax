@@ -426,6 +426,7 @@ function arnTick(dt) { if (!ARN || !ARN.on || selecting || !model) return; try {
       if (ARN.hitCd <= 0) { const pv = P.vel, along = Math.max(0, pv.dot(n)), hard = !!P.mel || (P.dashT || 0) > 0 || Math.hypot(pv.x, pv.z) > 9, pas = hard ? 1 : .28;
         const vin = -v.dot(n); if (vin > 0) v.addScaledVector(n, (1 + .72) * vin);
         arnKick(new THREE.Vector3(n.x, Math.max(n.y, .25), n.z).multiplyScalar((4 + along * 2.6) * pas * ARN.pow).addScaledVector(pv, .5 * pas), hard && along > 6, b); ARN.hitCd = hard ? .12 : .45; } } }
+  try { if (typeof abotTick === 'function') { abotTick(dt); abotBall(d); } } catch (e) { console.warn('arena bots', e); }   /* (2115 ARENA BOTS, 05yb) */
   // the JETPACK's thrust: the ball under her is blown down and away
   if (typeof JET !== 'undefined' && JET.on) { const dx = b.x - P.pos.x, dz = b.z - P.pos.z, h = Math.hypot(dx, dz), dy = P.pos.y - b.y;
     if (dy > 0 && dy < 9 && h < 3.5) { const k = (1 - dy / 9) * 26 * d; v.x += dx / (h || 1) * k * .6; v.z += dz / (h || 1) * k * .6; v.y -= k; } }

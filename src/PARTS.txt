@@ -47,6 +47,7 @@
 05x_puck
 05y_arena
 05yg_goalseq
+05yb_arnbots
 05yf_arnfloor
 05z_blades
 05zs_skstreak
