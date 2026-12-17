@@ -37,14 +37,17 @@ const GLLIT = `uniform vec3 uSunD, uSunC, uAmb; vec3 band(vec3 base, vec3 N) { f
 // ---------------------------------------------------------------- THE SKY: soft voxel masses
 function natClouds() { if (NAT.cl) { scene.remove(NAT.cl); NAT.cl.geometry.dispose(); }
   const S = 280, list = [], D = NAT.dens;
-  for (const L of [{ step: 9, base: 50, th: .56 - .18 * D, piles: 5, drop: 16, sc: 1 }, { step: 6, base: 31, th: .74 - .14 * D, piles: 1, drop: 3, sc: .8 }])
+  /* CLOUDS AS CLOUD (Colin jetted into the old low scud at 31 m: "all these cubes floating in the sky, am I supposed to get up there?"): both layers lifted well above jet
+     height (masses ~60-78 m, the scud ~54 m), translucent soft edges, no flat grey slab tops (puffs stacked smaller toward the top, the top face lit + feathered), and the
+     whole cloud fades out as she gets close / flies inside it. Same voxel boxes, same tear-open. */
+  for (const L of [{ step: 10, base: 78, th: .56 - .18 * D, piles: 5, drop: 18, sc: 1 }, { step: 6, base: 54, th: .74 - .14 * D, piles: 2, drop: 3, sc: .85 }])
     for (let x = -S / 2; x < S / 2; x += L.step) for (let z = -S / 2; z < S / 2; z += L.step) {
       const n = natNoise(x * .021 + L.base, z * .021) * .6 + natNoise(x * .06 + 9, z * .06 + 3) * .3 + natNoise(x * .15, z * .15 + 7) * .1; if (n < L.th) continue;
       const e = (n - L.th) / (1 - L.th), h = 1 + Math.floor(e * L.piles * 1.6), sz = L.step * (1.05 + natHash(x, z) * .55) * L.sc, drop = e * L.drop + natHash(z, x + 1) * 3;
-      for (let k = 0; k < Math.min(h, L.piles); k++) { const w = sz * (1 - k * .13); list.push([x + (natHash(z, x + k) - .5) * L.step * .6, L.base - drop + k * sz * .5, z + (natHash(x + k, z) - .5) * L.step * .6, w]); } }
+      for (let k = 0; k < Math.min(h, L.piles); k++) { const w = sz * (1 - k * .2) * (.8 + natHash(x + k * 3, z - k) * .3); list.push([x + (natHash(z, x + k) - .5) * L.step * .6, L.base - drop + k * sz * .5, z + (natHash(x + k, z) - .5) * L.step * .6, w]); } }
   const g = new THREE.InstancedBufferGeometry(), B = new THREE.BoxGeometry(1, .62, 1); g.index = B.index; g.setAttribute('position', B.attributes.position); g.setAttribute('normal', B.attributes.normal);
   const a = new Float32Array(list.length * 4); list.forEach((p, i) => a.set(p, i * 4)); g.setAttribute('aP', new THREE.InstancedBufferAttribute(a, 4)); g.instanceCount = list.length;
-  const m = new THREE.ShaderMaterial({ uniforms: NATU, fog: false,
+  const m = new THREE.ShaderMaterial({ uniforms: NATU, fog: false, transparent: true, depthWrite: false,
     vertexShader: `attribute vec4 aP; uniform float uT, uDay; uniform vec2 uWind; uniform vec4 uHole[8]; varying vec3 vN, vL; varying float vU, vD, vY, vTear;
       void main() { vec3 c = aP.xyz; c.xz += uWind; c.xz = mod(c.xz + 140., 280.) - 140.; c.x += ${natCX().toFixed(1)}; c.z += ${natCZ().toFixed(1)};
         vU = fract(sin(dot(aP.xz, vec2(12.9898, 78.233))) * 43758.5453); float tear = 0.; vec2 push = vec2(0.);
@@ -58,11 +61,15 @@ function natClouds() { if (NAT.cl) { scene.remove(NAT.cl); NAT.cl.geometry.dispo
       void main() { vec3 top = pal(vec3(.15, .13, .23), vec3(.2, .22, .34), vec3(.58, .4, .44), vec3(.93, .95, 1.)), und = pal(vec3(.05, .04, .08), vec3(.09, .09, .15), vec3(.22, .13, .22), vec3(.52, .58, .72));
         vec3 edgeC = pal(vec3(.55, .48, .8), vec3(.6, .66, .95), vec3(1.2, .72, .42), vec3(1.15, 1.1, 1.)), far = pal(vec3(.08, .06, .12), vec3(.13, .14, .22), vec3(.6, .42, .5), vec3(.62, .72, .9));
         float up = max(vN.y, 0.), down = max(-vN.y, 0.), side = 1. - up - down;
-        vec3 c = mix(und, top, clamp(.5 + vL.y * 1.1 + up * .5 - down * .3, 0., 1.)) * (.66 + .62 * vU);
+        vec3 c = mix(und, top, clamp(.5 + vL.y * 1.1 + up * .35 - down * .3, 0., 1.)) * (.72 + .5 * vU) * (1. + .12 * sin(vL.x * 9. + vU * 6.) * sin(vL.z * 9.) * up);
         float ed = smoothstep(.36, .5, max(abs(vL.x), abs(vL.z))) * (up + side * smoothstep(.0, .31, vL.y));   /* a lit rim on the top edges + the upper side band */
         c += edgeC * ed * (.32 + .3 * uDay) * (.6 + .4 * vU) + edgeC * vTear * .25;
-        c += vec3(.55, .1, .5) * (1. - uDay) * down * .12 + vec3(.1, .4, .5) * (1. - uDay) * down * smoothstep(40., 25., vY) * .1;   /* the neon city lights the undersides */
-        c = mix(c, far, clamp((vD - 80.) / 220., 0., .55)); gl_FragColor = vec4(c, 1.); }` });
+        c += vec3(.55, .1, .5) * (1. - uDay) * down * .12 + vec3(.1, .4, .5) * (1. - uDay) * down * smoothstep(75., 58., vY) * .1;   /* the neon city lights the undersides */
+        c = mix(c, far, clamp((vD - 80.) / 220., 0., .55));
+        float rim = smoothstep(.28, .5, max(abs(vL.x), abs(vL.z))), a = (.97 - .45 * rim) * (1. - .4 * up * rim) * (1. - .12 * down);   /* soft translucent edges, a feathered top */
+        a *= smoothstep(10., 38., vD);   /* she's close / inside it: the cloud thins away */
+        a *= 1. - smoothstep(250., 360., vD);   /* and melts at the far edge (no hard wrap line) */
+        if (a < .01) discard; gl_FragColor = vec4(c, a); }` });
   const M = new THREE.Mesh(g, m); M.frustumCulled = false; M.name = 'natClouds'; scene.add(M); NAT.cl = M; NAT.clN = list.length; }
 // ---------------------------------------------------------------- geometry helpers
 function natMerge(L, attrs = []) { let n = 0; const G = L.map(g => g.index ? g.toNonIndexed() : g); for (const g of G) n += g.attributes.position.count;
@@ -247,7 +254,7 @@ function natSpot(x, z, seed = Math.floor(Math.random() * 1e9), warm = false, hol
   for (const o of tree.children) { o.frustumCulled = false; o.castShadow = true; }
   tree.visible = !!K.tree;   /* the surprises: no tree, the ground is the show */
   // the SHAFTS: three flared beams from the tear, each swaying, streaked, drifting
-  const RH = 50, sg = []; for (let k = 0; k < 3; k++) { const a = k * 2.1 + rng(), off = k ? 2.2 : 0, g = new THREE.CylinderGeometry(k ? 1.6 : 2.8, k ? 2.4 : 4.4, RH, 32, 10, true); g.translate(0, RH / 2, 0);
+  const RH = 70, sg = []; for (let k = 0; k < 3; k++) { const a = k * 2.1 + rng(), off = k ? 2.2 : 0, g = new THREE.CylinderGeometry(k ? 1.6 : 2.8, k ? 2.4 : 4.4, RH, 32, 10, true); g.translate(0, RH / 2, 0);
     g.rotateZ((rng() - .5) * .16); g.translate(Math.cos(a) * off, 0, Math.sin(a) * off); natAttr(g, 'aK', [k, rng() * 6.28]); sg.push(g); }
   const shafts = add(new THREE.Mesh(natMerge(sg, ['aK']), new THREE.ShaderMaterial({ uniforms: { ...U, uK: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
     vertexShader: `attribute vec2 aK; uniform float uT; varying vec3 vN, vV, vL; varying vec2 vKK; varying float vCD;
