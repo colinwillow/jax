@@ -218,6 +218,7 @@ function depUI() { if (DEP.ui) return; const bar = document.createElement('div')
   DEP.kinds.forEach((k, i) => B(k.toUpperCase(), () => { DEP.kind = i; depPlace(k); }, k));
   B('FOLD UP', () => { for (const R of DEP.list) dpFold(R); }); DEP.slowB = B('SLOW 1x', () => { DEP.slow = DEP.slow === 1 ? .25 : DEP.slow === .25 ? .1 : 1; });
   B('REPLAY', () => { const R = DEP.list[DEP.list.length - 1]; if (!R) return; dpSolidOff(R); R.t = 0; R.ev0 = 0; dpPose(R, 0); R.st = 'packed'; dpDeploy(R); }); B('CLEAR', () => { while (DEP.list.length) dpRemove(DEP.list[0]); }); B('+ENEMY', depEnemy);
+  B('BUILD HIVE', () => depBuildTest());   /* (05zl) the BUILDER ROBOT puts up a FLYER HIVE (12l's block list) 6 m ahead of her */
   document.body.appendChild(bar); DEP.ui = bar; depUIRef(); }
 function depUIRef() { if (!DEP.ui) return; if (DEP.slowB) DEP.slowB.textContent = 'SLOW ' + (DEP.slow === 1 ? '1x' : DEP.slow + 'x'); for (const b of DEP.ui.children) if (b.dataset.k) b.style.borderColor = b.dataset.k === DEP.kinds[DEP.kind] ? '#ffcf5a' : 'rgba(120,230,255,.45)'; }
 /* the pad: d-pad LEFT / RIGHT pick, DOWN place, UP fold up (the workshop only) */
@@ -225,6 +226,10 @@ function depPadInput() { let gp = null; try { gp = (navigator.getGamepads ? [...
   for (const i of [12, 13, 14, 15]) now[i] = b(i); const hit = i => now[i] && !was[i]; DEP.gpb = now;
   if (hit(14)) { DEP.kind = (DEP.kind + DEP.kinds.length - 1) % DEP.kinds.length; depUIRef(); } if (hit(15)) { DEP.kind = (DEP.kind + 1) % DEP.kinds.length; depUIRef(); }
   if (hit(13)) depPlace(DEP.kinds[DEP.kind]); if (hit(12)) for (const R of DEP.list) dpFold(R); }
+function depBuildTest() { const P = player, f = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)), c = P.pos.clone().addScaledVector(f, 6), q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), P.yaw);
+  const blocks = typeof CBK !== 'undefined' ? CBK.flyer.blocks : [[0, .25, 0, 2.6, .5, 2.6], [0, 1.15, 0, 1.6, 1.1, 1.6], [0, 2.3, 0, 1.2, .85, 1.2]], up = new THREE.Vector3(0, 1, 0);
+  if (DEP.bjob) try { bldCancel(DEP.bjob); } catch (e) {}
+  DEP.bjob = bldJob({ pieces: blocks.map(b => ({ p: c.clone().add(new THREE.Vector3(b[0], b[1], b[2]).applyQuaternion(q)), q: q.clone(), s: new THREE.Vector3(b[3], b[4], b[5]) })), up, site: c.clone(), side: new THREE.Vector3(f.z, 0, -f.x), robot: true, h: 3.3 }); return DEP.bjob; }
 function depBuild() { DEP.built = true; ENEMY.on = false; TIME.mode = 'DAY'; /* (a clean, bright workshop: this session only, not saved) */ try { enemyHide(); } catch (e) {} depPad(); depUI(); try { lootToast('DEPLOY WORKSHOP: PICK A DEVICE AT THE TOP -- SHE PLANTS IT, IT UNFOLDS', 0x7fe8ff); } catch (e) {} }
 update = (up => function (dt) { const r = up.apply(this, arguments); try { if (DEP.sb && !DEP.built && model && !selecting) depBuild(); if (DEP.pad && !selecting) { depPadKeep(dt); depPadInput(); }
     if (DEP.ui) DEP.ui.style.display = selecting ? 'none' : 'flex'; if (!selecting) { depPlantTick(dt); for (const R of DEP.list) dpTick(R, dt); if (DEP.links.length) dpLinkTick(dt); } } catch (e) { if (!DEP.err++) console.warn('deploy', e); } return r; })(update);
