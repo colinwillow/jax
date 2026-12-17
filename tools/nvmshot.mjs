@@ -17,7 +17,7 @@ await p.evaluate(() => JAX.ter.start()); await p.waitForTimeout(4000);
 const r = {}; r.s0 = await p.evaluate(() => JAX.nvm.stat());
 await p.evaluate(() => { const st = document.createElement('style'); st.id = 'hidehud'; st.textContent = 'body > *:not(canvas) { visibility: hidden !important; }'; document.head.appendChild(st);
   const J = window.JAX, R = J.renderer, r0 = R.render.bind(R); window.__cam = null;
-  R.render = (sc, cam) => { if (cam === J.camera) { if (window.__pin) window.__pin(); if (window.__cam) { const [q, l, f] = window.__cam; cam.position.set(...q); cam.lookAt(...l); cam.fov = f; cam.far = 3000; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); } }
+  R.render = (sc, cam) => { if (cam === J.camera) { if (window.__pin) window.__pin(); if (window.__cam) { const [q, l, f] = window.__cam; cam.position.set(...q); cam.lookAt(...l); cam.fov = f; cam.far = 3000; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); if (J.ngrass) J.ngrass.NGR.u.uC.value.copy(cam.position); } }
     const o = r0(sc, cam); if (cam === J.camera) window.__info = { calls: R.info.render.calls, tris: R.info.render.triangles }; return o; };
   /* the mid-match board: a wavy front, nature (team 0) south of it */
   const T = J.ter.TER, N = T.N; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const f = 25 + Math.round(3.5 * Math.sin(i * .33) + 2 * Math.sin(i * .9 + 1)); J.ter.set(i, j, j >= f ? 0 : 1); }
