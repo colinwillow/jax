@@ -1,0 +1,7 @@
+HELPER ROBOT, STAGED = THE CASE (Colin on 2127: "it's the same frame over and over"). Close camera on him, the workshop pad (Cyan's hand out). helper_case_unfold.gif = the motion.
+Top row SUMMON: a closed bevelled CASE on her palm (lit seams; he is deep-tucked inside, head sunk) -> latch, the lid splits into two doors that swing up + over -> the four walls
+  BLOOM open (one after another, a clank each) -> every panel swings back flat to him and RETRACTS into his body (slides in, out of sight; the floor last) -> the case is gone ->
+  HIS joints unpack big: body rights, head rises out, left arm, right arm, antenna, claws, face wakes -> he lifts off to follow.
+Bottom row DISMISS: his joints pack first (claws, antenna, arms, head) -> the case comes back OUT of him around him (panels slide out, the walls swing up, the doors close) -> a closed case -> blink-out.
+Nothing scales (his scale reads 0.78 = his real size in every frame); the case is 05zk_deploy's rig (pivots, hinge + slide tracks, latch / clank per lock).
+Perf HELPER UNFOLD: STAGED (the case) / JOINTS (2127) / GROW (the old scale-up). Panel bones in his GLB (a shell of his own) not done: headless Blender is not in this container.
