@@ -18,7 +18,7 @@
 //   HUD: the clock pill (12h's), a score bar, a MINI CUBE MAP (the unfolded cross, 4 x a second). End: a team out, or the clock (5 / 10 min, most tiles).
 // Perf: +2 draws (overlay + nothing else; the bots are 3 hero bodies), 1 program for the overlay, compiled at build. Debug: JAX.cp (CP, stat(), start(), end()).
 // Perf MISC: CUBE SEE-THROUGH ON / OFF (jax.cpsee, live), CUBE PAINT (?sb=cubepaint).
-var CP = { on: /[?&]sb=cubepaint\b/.test(location.search), N: 10, T: 4, st: 'idle', len: 5, lens: [3, 5, 10], left: 0, home: [2, 3], encMax: 64, see: true, built: false, placed: false,
+var CP = { on: /[?&]sb=(cubepaint|cubebase)\b/.test(location.search), base: /[?&]sb=cubebase\b/.test(location.search), /* (12l) BASE-BUILD rides this mode: the cube, the surface bots, the KO, the cards -- no paint */ N: 10, T: 4, st: 'idle', len: 5, lens: [3, 5, 10], left: 0, home: [2, 3], encMax: 64, see: true, built: false, placed: false,
   own: null, lock: [-1, -1, -1, -1, -1, -1], out: [false, false], tex: null, mesh: null, nb: null, flash: null, bots: [], hud: null, err: '', kills: [0, 0], flips: 0, enc: 0 };
 try { const cap = localStorage.getItem('jax.cpcap'); if (cap) CP.encMax = cap === 'NO CAP' ? 600 : +cap || 64; } catch (e) {}
 try { const v = localStorage.getItem('jax.cpsee'); if (v === '0') CP.see = false; const l = +localStorage.getItem('jax.cplen'); if (CP.lens.includes(l)) CP.len = l; } catch (e) {}
@@ -120,10 +120,11 @@ const _ckUp = new THREE.Vector3(0, 1, 0);
 function cpLos(a, b) { const c = CZ.c, H = CZ.h - .6; for (let s = .1; s < .95; s += .1) { _ckD.lerpVectors(a, b, s).sub(c); if (Math.abs(_ckD.x) < H && Math.abs(_ckD.y) < H && Math.abs(_ckD.z) < H) return false; } return true; }
 function cpBotThink(B, dt) { const sk = { speed: 6.2 }, mine = CP.home[B.team], theirs = CP.home[1 - B.team]; B.tgtT -= dt;
   // the nearest visible foe (her or a bot of the other team) within 22 m
-  let foe = null, fd = 22; _ckW.copy(B.wp).addScaledVector(B.n, 1.4); for (const b of cpBodies()) { if (b.t === B.team) continue; const d = b.p.distanceTo(B.wp); if (d < fd) { _ckV.copy(b.p).addScaledVector(b.up, 1.2); if (cpLos(_ckW, _ckV)) { fd = d; foe = b; } } }
+  let foe = null, fd = 22; _ckW.copy(B.wp).addScaledVector(B.n, 1.4); for (const b of (CP.base ? cbFoes() : cpBodies())) { if (b.t === B.team) continue; const d = b.p.distanceTo(B.wp); if (d < fd) { _ckV.copy(b.p).addScaledVector(b.up, 1.2); if (cpLos(_ckW, _ckV)) { fd = d; foe = b; } } }
   // where to go: a DEFENDER keeps to its home face (foes on it first), an ATTACKER paints the enemy home face (a fight on the way when one is near)
   const myF = cpFaceOf(B.wp);
   if (foe && (B.role === 'att' || cpFaceOf(foe.p) === mine || fd < 9)) { B.goal = foe.p; B.fight = foe; }
+  else if (CP.base) { B.fight = null; B.goal = cbBotGoal(B); }   /* (12l) no foe in sight: the nearest enemy hive, else her */
   else { B.fight = null; if (B.tgtQ < 0 || B.tgtT <= 0 || cpOwner(B.tgtQ) === B.team) { const want = B.role === 'def' ? mine : theirs; let best = -1, bs = 1e9;
       for (let n = 0; n < 30; n++) { let f = want; if (B.role === 'def' && Math.random() < .25) f = [0, 1, 4, 5][Math.floor(Math.random() * 4)]; if (B.role === 'att' && Math.random() < .3) f = Math.floor(Math.random() * 6);
         if (CP.lock[f] >= 0) continue; const q = f * 100 + Math.floor(Math.random() * 100); if (cpOwner(q) === B.team) continue; cpTileCentre(q, _ckV); const d = _ckV.distanceTo(B.wp) * rand(.8, 1.2); if (d < bs) { bs = d; best = q; } }
@@ -150,7 +151,7 @@ function cpBotFire(B, foe) { const from = _ckW.copy(B.wp).addScaledVector(B.n, 1
   for (let k = 0; k < 6; k++) { P.lerpVectors(from, to, (k + Math.random()) / 6); try { spark(P, dir.clone().multiplyScalar(18), .12, .1, k, rgb, { drag: 0 }); } catch (e) {} }
   try { if (B.wp.distanceTo(player.pos) < 40) sfxPistol(); } catch (e) {}
   if (!hit) return; if (foe.me) { const Pl = player; if (Pl.down || Pl.grace > 0) return; Pl.hitT = .55; Pl.hitN = (Pl.hitN || 0) + 1; Pl.hitDmg = Math.max(Pl.hitDmg || 0, 1); Pl.netHit = 1; Pl.hitKind = 'bullet'; Pl.hitFrom = B.wp.clone(); Pl.hitFromT = performance.now(); CP.lastBy = B; }
-  else if (foe.B) cpBotHurt(foe.B, 1, B); }
+  else if (foe.B) cpBotHurt(foe.B, 1, B); else if (foe.U) cbUnitHurt(foe.U, 1, B.team); else if (foe.H) cbHiveHurt(foe.H, 1.5, B.team); }   /* (12l) a unit / a hive */
 function cpBotHurt(B, dmg, by) { if (B.cpDown || (B.grace || 0) > 0) return false; B.hp -= dmg; B.flashT = .12; try { hfxNum && hfxNum(B, B.wp.clone().addScaledVector(B.n, 1.8), dmg, B.hp <= 0); } catch (e) {}
   if (B.hp > 0 && !(B.dodgeT > 0) && Math.random() < .35) { B.dodgeT = .32; const sd = Math.random() < .5 ? 1 : -1; _ckDv(B).crossVectors(B.n, B.hd).multiplyScalar(sd * 10); try { botOnce(B, 'jump', .3); } catch (e) {} }   /* hit: now and then a quick sidestep */
   if (B.hp <= 0) { B.cpDown = TER.downT || 4; B.d++; try { netBodyBurst(B.root, false); } catch (e) {} B.root.visible = false; if (by && by.k != null) by.k++; if (by === 'you') { BOT.youK = (BOT.youK || 0) + 1; try { kfKill(B.name, 'cp' + B.i); } catch (e) {} } }
@@ -254,9 +255,10 @@ function cpCardEnd(w, why) { const T = TER.hud, C = T.inner, n = cpCounts(); C.i
 
 // ---- THE MATCH
 function cpReset() { CP.own.fill(0); CP.flash.fill(0); CP.lock = [-1, -1, -1, -1, -1, -1]; CP.out = [false, false]; CP.mesh.material.uniforms.uLock.value.fill(-1); CP.flips = 0; CP.enc = 0;
-  for (const t of [0, 1]) { const f = CP.home[t]; for (const q of [44, 45, 54, 55]) cpSet(f * 100 + q, t); } CP.tex.needsUpdate = true; }
+  if (!CP.base) for (const t of [0, 1]) { const f = CP.home[t]; for (const q of [44, 45, 54, 55]) cpSet(f * 100 + q, t); } CP.tex.needsUpdate = true; }
 function cpStart() { TER.hud.c.style.display = 'none'; cpReset(); CP.left = CP.len * 60; CP.st = 'play';
-  while (CP.bots.length < 3) { const B = cpBotMake(CP.bots.length); if (!B) break; CP.bots.push(B); }
+  if (CP.base) { if (!CP.bots.length) { const B = cpBotMake(2); if (B) CP.bots.push(B); } CP.left = 99 * 60; }   /* (12l) ONE AI opponent (GOLD, an attacker), no clock */
+  else while (CP.bots.length < 3) { const B = cpBotMake(CP.bots.length); if (!B) break; CP.bots.push(B); }
   for (const B of CP.bots) { B.k = 0; B.d = 0; cpBotSpawn(B); }
   const P = player, v = cpRespawn(); P.pos.copy(v); P.vel.set(0, 0, 0); P.hp = HP.max; P.safe = P.pos.clone(); try { hpDraw(); } catch (e) {} CP.gravFix = 2; cpGravFix(); cpToast('PAINT THE CUBE', 0, true); }
 function cpEnd(w) { if (CP.st !== 'play') return; CP.st = 'end'; const n = cpCounts(); let why = '';
@@ -272,7 +274,7 @@ function cpTick(dt) { if (!CP.on) return; if (!CZ.built) return;
   if (!CP.placed) { if (document.getElementById('load')) return; CP.placed = true; try { botMatch(0, { teams: [], youTeam: 0 }); } catch (e) {} try { terHudBuild(); } catch (e) {} BOT.recFn = i => { if (CP.want && RECS[CP.want]) return RECS[CP.want]; const ids = terRecIds(); if (!ids.length) return null; return RECS[ids[(i + 1) % ids.length]] || RECS[ids[0]]; }; try { terHeroLoad(); } catch (e) {} cpCardStart(); }
   cpGravFix(); const U = CP.mesh.material.uniforms; U.uTime.value += dt;
   cpBotsTick(dt); terTintOn(CP.st === 'play' && !selecting); if (SPOTU.uTerOn.value) cpTintTick(); cpMarkers();
-  if (CP.st === 'play') { cpPaintTick(dt); CP.left -= dt; if (CP.left <= 0) cpEnd(null); }
+  if (CP.st === 'play') { if (CP.base) { try { cbTick(dt); } catch (e) { CP.err = 'base: ' + e.message; if (!CP.errLog) { CP.errLog = 1; console.warn('cubebase', e); } } } else { cpPaintTick(dt); CP.left -= dt; if (CP.left <= 0) cpEnd(null); } }
   { const F = CP.flash, O = CP.own; let any = false; for (let q = 0; q < 600; q++) { if (F[q] > 0) { F[q] = Math.max(0, F[q] - dt * 2.2); O[q * 4 + 3] = Math.round(F[q] * 255); any = true; } } if (any || CP.dirty) { CP.tex.needsUpdate = true; CP.dirty = false; } }
   cpHud(dt); }
 function cpStat() { return { st: CP.st, left: Math.round(CP.left), tiles: cpCounts(), lock: CP.lock.slice(), out: CP.out.slice(), flips: CP.flips, enc: CP.enc, bots: CP.bots.map(B => [B.team, B.role, Object.keys(RECS).find(k => RECS[k] === B.rec) || '?', +B.hp.toFixed(1), B.cpDown > 0 ? 'down' : cpFaceOf(B.wp)]), see: CP.see, err: CP.err }; }
