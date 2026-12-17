@@ -283,6 +283,7 @@ function animate(dt, moveLocal, speed01) {
   }
   if (skT && holdUp && (shooting || P.aimNow || !BLADES.armsFree)) up[pis('idle')] = 1; /* (Colin on 1625, CYAN: 'the pose is wrong' -- her pistol's raised hold sat over the skating body: arm up at her head, chest twisted) BLADES ARMS FREE (default): the gun's upper body only while she aims / shoots; else his skating arms */ /* on blades with a gun up: the skating legs, the gun's upper body */
   if (!holdUp) Object.assign(up, lo); // whole body together
+  if (over && over.startsWith('rch_') && P.rch && RCH.upOnly[P.rch.band]) { for (const k in lo) lo[k] = 0; lo[act.calm ? 'calm' : 'idle'] = 1; } /* (12m REACH, Colin on 2126: 'she's stepping up onto the thing') the waist / chest clips drive her UPPER body only: her legs stand (the clips' wide steps stay out) */
   /* (Colin on 1666: "a very plain and simple straightforward idle, arms at your sides, like you're standing there like a normal human being") ON SKATES, calm (standing /
      coasting, no aim / fire): ONE writer for the WHOLE body -- BLADES.idleClip (the game's own plain idle), upper + lower; the skate idles' stance (a 75 deg shoulder
      twist, 13 deg forward lean, the crossed / behind-back arms) are only the VARIATIONS mode's */

@@ -16,7 +16,7 @@
 // Perf PLAYER & MOVES (REACH ...): ON / OFF, REACH s, PULL s, IK BLEND, LEAN, TIPTOE, FINGERS, HOLD s, HEAD LOOK. Debug: JAX.reach = { RCH, go(i), stat(), items }.
 const RCH = { sb: /[?&]sb=reach\b/.test(location.search), on: true, built: false, items: [], cur: null, hold: 0, holdT: .4, armT: 0, reachT: .8, pullT: .7, lookT: .28, stowT: .55,
   ik: 1, lean: 1, tip: 1, crouch: 1, crouchMax: .36, fing: 1, look: 1, clear: .13, walkV: .6, stand: { floor: .34, waist: .27, chest: .24, over: .14 },   /* m from the shelf face to her centre, per band (a deep item: 5 cm closer) */ respawn: 4, loaded: {}, loading: {}, stats: [], err: 0,
-  dir: './models/anims/reach/',
+  dir: './models/anims/reach/', upOnly: { waist: 1, chest: 1 },   /* the bands whose base clip drives the upper body only (legs stand: no clip step) */
   /* per band: the base clip, the hand it reaches with as authored, and its reach window in CLIP seconds (measured on Y Bot: tools hand height / reach per frame) */
   band: { floor: { file: 'Unarmed_Grab_Torch_From_Floor', hand: 'Left', from: .45, grab: 1.62, to: 2.75 },
     waist: { file: 'Taking_Item', hand: 'Right', from: .8, grab: 1.38, to: 2.1 },
@@ -117,7 +117,7 @@ function rchTick(dt) { const P = player; if (RCH.sb && !RCH.built && model && !s
     const Rp = pads.R, thumb = Rp.id !== null && !Rp.pend && Rp.trav < .35 && Rp.t0 > RCH.armT, held = !!best && (thumb || keys.KeyG || LOAD.padHold);
     if (held) { RCH.hold += dt; if (RCH.hold >= RCH.holdT) { RCH.hold = 0; RCH.armT = Rp.id !== null ? Rp.t0 : RCH.armT; rchGo(best); } } else RCH.hold = Math.max(0, RCH.hold - dt * 4);
     if (best && !LOAD.near) { LOAD.hold = RCH.hold / RCH.holdT * LOAD.holdT; try { eqPromptTick({ sub: 'grab' }); } catch (e) {} } return; }
-  R.t += dt; const B = R.B;
+  R.t += RCH.freeze ? 0 : dt; const B = R.B;
   if (RCH.hol0 != null) HOL.on = true;   /* held through the whole move (other systems restore their own) */
   if (R.ph === 'look') { R.lk = rchSm(R.t / RCH.lookT); if (R.t >= RCH.lookT) { R.ph = 'walk'; R.t = 0; } }
   else if (R.ph === 'walk') { const d = Math.hypot(R.stand.x - P.pos.x, R.stand.z - P.pos.z); if (d < .07 || R.t > 6) { R.ph = 'turn'; R.t = 0; R.yaw0 = P.yaw; R.miss = +d.toFixed(2); } }
@@ -204,7 +204,7 @@ function rchFingers() { const P = player, R = P.rch; if (!R || R.fk < .01 || !RC
     if (Math.abs(best * k) < .01) continue; rchRotW(b, ax, best * k); } }
 
 update = (up => function (dt) { const r = up.apply(this, arguments); try { rchTick(dt); } catch (e) { if (!RCH.err++) console.warn('reach', e); } return r; })(update);
-setTimeout(() => { if (window.JAX) window.JAX.reach = { RCH, items: RCH.items, go: i => rchGo(RCH.items[i]), idleClear: () => { const rec = RECS[charId], Bn = rchBones(rec), T = rchTorso(rec), o = {}; for (const s2 of ['Left', 'Right']) { const H = Bn[s2], el = H.fore.getWorldPosition(new THREE.Vector3()), hd = H.hand.getWorldPosition(new THREE.Vector3()); let m = 9; for (let i = 0; i <= 4; i++) m = Math.min(m, rchSkinD(T, el.clone().lerp(hd, i / 4))); o[s2] = +(m * 100).toFixed(1); } return o; }, stat: () => ({ cur: player.rch ? { ph: player.rch.ph, band: player.rch.band, side: player.rch.side, w: +player.rch.w.toFixed(2), clear: +(player.rch.clear * 100).toFixed(1) } : null, stats: RCH.stats, loaded: RCH.loaded }) };
+setTimeout(() => { if (window.JAX) window.JAX.reach = { RCH, items: RCH.items, go: i => rchGo(RCH.items[i]), freeze: (on, t) => { RCH.freeze = !!on; if (t != null && player.rch) player.rch.t = t; }, idleClear: () => { const rec = RECS[charId], Bn = rchBones(rec), T = rchTorso(rec), o = {}; for (const s2 of ['Left', 'Right']) { const H = Bn[s2], el = H.fore.getWorldPosition(new THREE.Vector3()), hd = H.hand.getWorldPosition(new THREE.Vector3()); let m = 9; for (let i = 0; i <= 4; i++) m = Math.min(m, rchSkinD(T, el.clone().lerp(hd, i / 4))); o[s2] = +(m * 100).toFixed(1); } return o; }, stat: () => ({ cur: player.rch ? { ph: player.rch.ph, band: player.rch.band, side: player.rch.side, w: +player.rch.w.toFixed(2), clear: +(player.rch.clear * 100).toFixed(1) } : null, stats: RCH.stats, loaded: RCH.loaded }) };
   if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'REACH + GRAB: ' + (RCH.on ? 'ON (hold interact on a shelf item: look, step, reach, grab)' : 'OFF'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); RCH.on = !RCH.on; rchSave(); l(); }); perfRow('PLAYER & MOVES', b);
   if (typeof perfStep !== 'function') return; const st = (lab, k, s, lo, hi, f) => perfStep(lab, () => RCH[k], v => { RCH[k] = Math.round(v * 100) / 100; rchSave(); }, s, lo, hi, f);
