@@ -18,14 +18,14 @@ await page.evaluate(() => { for (const d of document.querySelectorAll('body div'
 const her = await page.evaluate(() => new Promise(res => { JAX.camHook = (cam, P) => { window.__P = P; }; setTimeout(() => res({ x: window.__P.pos.x, y: window.__P.pos.y, z: window.__P.pos.z, yaw: window.__P.yaw }), 400); }));
 // a clear spot 7 m ahead for the robot
 const spot = await page.evaluate(h => { const c = JAX.nature.clear; for (let r = 6; r < 20; r += 1) for (let a = 0; a < 6.28; a += .35) { const x = h.x + Math.cos(a) * r, z = h.z + Math.sin(a) * r; if (c(x, z) && c(x + 1.5, z) && c(x, z + 1.5) && c(x - 1.5, z)) return { x, z }; } return null; }, her);
-const rp = await page.evaluate(s => JAX.nature.robot(s.x, s.z), spot); console.log('robot', JSON.stringify(rp));
+const rp = await page.evaluate(([s, t]) => t === 'jet' ? JAX.nature.jet(s.x, s.z) : JAX.nature.robot(s.x, s.z), [spot, process.env.TARGET || 'robot']); console.log('robot', JSON.stringify(rp));
 await page.waitForTimeout(2500);
 const cam = o => page.evaluate(o => { JAX.camHook = (cam, P) => { window.__P = P; cam.position.set(o.x + o.dx, o.y, o.z + o.dz); cam.lookAt(o.x, o.ly, o.z); cam.fov = 55; cam.updateProjectionMatrix(); }; }, o);
 const R = await page.evaluate(() => { const g = window.__P; return null; });
 const rpos = await page.evaluate(() => { const G = (window.JAX.nature.NAT, null); return null; });
 await cam({ x: spot.x, z: spot.z, dx: 6.5, dz: 5.5, y: 3.4, ly: 1.4 });
 const stat = async n => { const s = await page.evaluate(() => ({ calls: JAX.renderer.info.render.calls, tris: JAX.renderer.info.render.triangles, strg: JAX.nature.strg(), trees: JAX.nature.NAT.trees.length, err: JAX.nature.NAT.err })); console.log(n, JSON.stringify(s)); };
-const shot = async n => { await page.screenshot({ path: path.join(out, n + '.png') }); await stat(n); };
+const shot = async n => { await page.screenshot({ path: path.join(out, (process.env.TARGET === 'jet' ? 'jet_' : '') + n + '.png') }); await stat(n); };
 await page.waitForTimeout(1500); await shot('b0_robot');
 // throw a plant bomb at it (the grenade path); if nothing grabbed it in time, pop on it
 await page.evaluate(([h, s]) => { const dx = s.x - h.x, dz = s.z - h.z; JAX.nature.bomb([h.x, h.y + 1.6, h.z], [dx / 1.25, 5.2, dz / 1.25]); }, [her, spot]);
