@@ -247,6 +247,15 @@ anything.
   34 lots went plain; after it, 1 of 34.
 - **The roadway** is now painted asphalt (a lighter grey with white edge lines) instead of near-black.
 
+## Skate, more of it (Dec 18: "skating is his favourite part")
+
+- `BOWL` **SKATE BOWL**: four 2.4 m quarter pipes facing in round a flat bottom (05z's vert surface: the skates ride up, carve and air out; on foot
+  she climbs its steps), a coped deck all round the rim, a ramp up onto the deck from the W and E streets, and two grind rails on the N and S decks.
+  Open all round.
+- `SKATE` now has two **GRIND RAILS**: a 16 m flat rail across the plaza and one along the funbox top.
+- Rails are the game's own (07c `grRail`, caught with the swipe down), registered per chunk, so they unload with it. Frame:
+  `images/feedback/tiles_skate_bowl_rails.jpg`.
+
 ## Tile 1: MOVING PLATFORM (built)
 
 ```js

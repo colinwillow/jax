@@ -88,10 +88,12 @@ const CT2T = {
     faces: { W: { open: true, path: 'walk', h: 0 }, E: { open: true, path: 'walk', h: 0 }, N: { open: false }, S: { open: false } }, weight: .7, build: c2Wind, status: 'built (batch 2)' },
   CONVEYOR: { id: 'CONVEYOR', name: 'CONVEYOR + SMELTER', what: 'two belts running opposite ways that CARRY her, a glowing smelter with a stair onto its roof, robot-arm posts', sheet: 'factory [02] / F3',
     faces: { W: { open: true, path: 'walk', h: 0 }, E: { open: true, path: 'walk', h: 0 }, N: { open: true, path: 'walk', h: 0 }, S: { open: true, path: 'walk', h: 0 } }, weight: 1, build: c2Conv, status: 'built (batch 3)' },
-  SKATE: { id: 'SKATE', name: 'SKATE PLAZA', what: 'a painted pad with a funbox, two kickers (real launches), a coped ledge and manual pads', sheet: '(his skate verb)',
+  SKATE: { id: 'SKATE', name: 'SKATE PLAZA', what: 'a painted pad with a funbox, two kickers (real launches), a coped ledge, manual pads and two GRIND RAILS', sheet: '(his skate verb)',
     faces: { W: { open: true, path: 'skate', h: 0 }, E: { open: true, path: 'skate', h: 0 }, N: { open: true, path: 'walk', h: 0 }, S: { open: true, path: 'walk', h: 0 } }, weight: 1, build: c2Skate, status: 'built (batch 3)' },
   COLLAPSE: { id: 'COLLAPSE', name: 'COLLAPSED WALKWAY', what: 'a 2.5 m walkway on posts whose middle has come apart: two breakaway slabs, a 1.6 m gap over a rope net', sheet: 'F7 (collapsed hazard breakaway)',
     faces: { W: { open: true, path: 'walk', h: 0 }, E: { open: true, path: 'walk', h: 0 }, N: { open: true, path: 'walk', h: 0 }, S: { open: true, path: 'walk', h: 0 } }, weight: 1, build: c2Collapse, status: 'built (batch 3)' },
+  BOWL: { id: 'BOWL', name: 'SKATE BOWL', what: 'four 2.4 m quarter pipes round a flat bottom, a coped deck, ramps up from the W / E streets, two grind rails on the rim', sheet: '(his skate verb)',
+    faces: { W: { open: true, path: 'skate', h: 0 }, E: { open: true, path: 'skate', h: 0 }, N: { open: true, path: 'walk', h: 0 }, S: { open: true, path: 'walk', h: 0 } }, weight: 1, build: c2Bowl, status: 'built (batch 3b)' },
 };
 CT2.tiles.push({ cx: 6, cz: 6, T: CT2T.MOVPLAT, rot: 0, hand: 1 });   /* the hand-placed one (her start is on its W street) */
 // ---- TILE FILL (Colin, Dec 18: "the world just choose one of those for every block"). Perf MISC: TILE FILL OFF / SOME (1 in 3 lots) / ALL (default here).
@@ -324,7 +326,8 @@ function* c2Skate(ch, t, P, cs) { const K = c2Kit3(), vc = cs / 2, b0 = [], b2 =
   b2.push(c2W(P, 7, 0, 7, 25, .55, 7.8)); c2Solid(ch, c2W(P, 7, 0, 7, 25, .55 + GRID.y, 7.8)); CG.push(c2BoxG(c2W(P, 7, .55 + GRID.y, 7.72, 25, .6 + GRID.y, 7.82)));   /* the LEDGE, coped */
   for (const [u0, u1] of [[6, 10], [22, 26]]) { b0.push(c2W(P, u0, 0, 19.5, u1, .35, 21.5)); c2Solid(ch, c2W(P, u0, 0, 19.5, u1, .35 + GRID.y, 21.5)); CG.push(c2BoxG(c2W(P, u0, .35 + GRID.y, 19.48, u1, .4 + GRID.y, 19.56))); }   /* manual pads */
   CG.push(c2BoxG(c2W(P, 12.5, 1.2 + GRID.y, vc - 2.55, 19.5, 1.25 + GRID.y, vc - 2.45)), c2BoxG(c2W(P, 12.5, 1.2 + GRID.y, vc + 2.45, 19.5, 1.25 + GRID.y, vc + 2.55)));
-  c2Fm(ch, b0, 0, [1.05, 1.02, 1.1]); c2Fm(ch, b2, 2, [1, 1, 1]); c2Mesh(ch, CG, K.copeG); yield 1; t.h = 1.2; }
+  c2Fm(ch, b0, 0, [1.05, 1.02, 1.1]); c2Fm(ch, b2, 2, [1, 1, 1]); c2Mesh(ch, CG, K.copeG); yield 1;
+  c2Rails(ch, [{ pts: c2RailPts(P, 8, 10.6, 24, 10.6, .55), base: 0 }, { pts: c2RailPts(P, 12.9, vc - 1.6, 19.1, vc - 1.6, 1.2 + .45), base: 1.2 }]); t.h = 1.2; }   /* a long flat RAIL across the plaza + one along the funbox top */
 // TILE F7: COLLAPSED WALKWAY. A 2.5 m steel walkway across the lot on posts (a stair up at each end) whose middle has come apart: two sections are
 // BREAKAWAY slabs, one is already gone (a 1.6 m gap to jump, a rope net sagging under it), broken stubs at the edges. Walk under it from N / S.
 function* c2Collapse(ch, t, P, cs) { const K2 = c2Kit2(), vc = cs / 2, h = 2.5, W = 3, b0 = [], b5 = [], b3 = [], b6 = [], NG = [];
@@ -337,6 +340,25 @@ function* c2Collapse(ch, t, P, cs) { const K2 = c2Kit2(), vc = cs / 2, h = 2.5, 
   for (let u = 15.8; u <= 17.4; u += .27) for (let v = vc - W / 2; v < vc + W / 2; v += .2) { const s = Math.sin(Math.PI * (u - 15.8) / 1.6), y = h - .4 - .8 * s; NG.push(c2BoxG(c2W(P, u - .02, GRID.y + y, v, u + .02, GRID.y + y + .03, v + .2))); }
   c2Crumb(ch, P, 14.4, vc, h, 2.8); c2Crumb(ch, P, 20.9, vc, h, 2.8);
   c2Fm(ch, b0, 0, [.95, .92, 1]); c2Fm(ch, b5, 5, [1, 1, 1]); c2Fm(ch, b3, 3, [1.3, 1.15, .7]); c2Fm(ch, b6, 6, [.9, .88, 1]); c2Mesh(ch, NG, K2.rope); yield 1; t.h = h; }
+// ---- SKATE, more of it (Dec 18: "skating is his favourite part" -- ramps, RAILS, a BOWL)
+// real GRIND RAILS (07c's rails: caught with the game's swipe down, the skate park's look + posts), registered on the chunk (07c grUnload clears them)
+function c2Rails(ch, list) { if (typeof grRail !== 'function') return; const k = ch.cx + ',' + ch.cz; if (GRIND.byChunk.get(k)) return; const G = { rail: [], pod: [], flame: [], post: [] }, rails = [];
+  for (const { pts, base } of list) { const r = grRail(pts, false); r.kind = 'skp'; grLook(r, G); const m = Math.max(2, Math.round(r.len / 2.5));
+    for (let q = 0; q <= m; q++) { const p = r.curve.getPointAt(Math.min(1, q / m)), h = p.y - GRIND.rr * 2 - base; if (h < .2) continue; const po = new THREE.CylinderGeometry(.04, .05, h, 8); po.translate(p.x, base + h / 2, p.z); G.post.push(po); }
+    delete r.curve; r.ch = ch; r.c2 = 1; rails.push(r); }
+  const GM = grMats(), grp = new THREE.Group(); grp.userData.grind = 1; for (const [q, mat] of [['rail', GM.rail], ['post', GM.post]]) { if (!G[q].length) continue; const m = new THREE.Mesh(mergeGeometries(G[q].map(g => g.index ? g.toNonIndexed() : g)), mat); G[q].forEach(g => g.dispose()); m.castShadow = true; m.userData.grind = 1; grp.add(m); }
+  scene.add(grp); GRIND.byChunk.set(k, { ch, rails, mesh: grp }); }
+function c2RailPts(P, u0, v0, u1, v1, y) { const n = 4, o = []; for (let i = 0; i <= n; i++) { const [x, z] = P(u0 + (u1 - u0) * i / n, v0 + (v1 - v0) * i / n); o.push([x, y + GRID.y, z]); } return o; }
+// TILE SKATE BOWL. Four 2.4 m quarter pipes facing in (05z's vert surface: the skates ride up, carve, air out; on foot she climbs its steps) round a
+// flat bottom, a coped deck all round the rim, a ramp up onto the deck from the W and E streets, two grind rails on the N and S decks. Open all round.
+function* c2Bowl(ch, t, P, cs) { skpMats(); const M = SKPK.mat, c = cs / 2, a = 6, Hv = 2.4, dep = 2.4, B = { G: { conc: [], glow: [], haz: [], floor: [], pad: [], pod: [], flame: [] }, statics: [], qps: [], boxes: [], ramps: [], rails: [] }, G = [];
+  for (const [u, v, nu, nv] of [[c, c - a, 0, 1], [c, c + a, 0, -1], [c - a, c, 1, 0], [c + a, c, -1, 0]]) { const [fx, fz] = P(u, v), [nx, nz] = c2Dir(t, nu, nv); skpQP(B, fx, fz, nx, nz, 2 * a, Hv, dep); }
+  for (const Q of B.qps) (ch.qp = ch.qp || []).push(Q); for (const st of B.statics) (ch.hw = ch.hw || []).push(st);
+  for (const [k, mat] of [['conc', M.conc], ['glow', M.glow]]) { const L = B.G[k]; if (!L.length) continue; const g = mergeGeometries(L.map(q => q.index ? q.toNonIndexed() : q)); L.forEach(q => q.dispose()); const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = k === 'conc'; scene.add(m); ch.decor.push(m); }
+  yield 1;
+  c2Ramp(ch, t, P, 4.3, c, 0, 1, 0, c - a - dep - 4.3 + .05, Hv, 4, G); c2Ramp(ch, t, P, cs - 4.3, c, 0, -1, 0, c - a - dep - 4.3 + .05, Hv, 4, G);
+  { const m = fmGeoMesh(mergeGeometries(G.map(g => fmUV(g, 4, 4))), 0, [1.05, 1.02, 1.1]); G.forEach(g => g.dispose()); scene.add(m); ch.decor.push(m); }
+  c2Rails(ch, [{ pts: c2RailPts(P, c - a + 1, c - a - 1.3, c + a - 1, c - a - 1.3, Hv + .45), base: Hv }, { pts: c2RailPts(P, c - a + 1, c + a + 1.3, c + a - 1, c + a + 1.3, Hv + .45), base: Hv }]); t.h = Hv; }
 // the start: her on the W face's street, facing the tile
 function c2Place(P) { const t = CT2.tiles[0]; if (!t || !P) return; const cs = CH.size, x = t.cx * cs - cs / 2 + 1.5, z = t.cz * cs; P.pos.set(x, .1, z); P.vel.set(0, 0, 0); P.yaw = Math.PI / 2; try { camYaw = P.yaw; } catch (e) {} CT2.placed = true; }
 if (CT2.on) { genChunkG = c2GenChunkG;   /* the swap (only here, only under ?sb=city2) */
