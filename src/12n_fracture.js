@@ -24,7 +24,7 @@
 //   freezes / sinks early. Dust puffs ride along (a puff per broken chunk, impacts, a trail off the fast ones -- all budgeted per frame).
 // HUD (top left): bodies, debris, chunks drawn, draws, tris, frame ms, physics ms + RESET. Perf MISC: FRACTURE LEVEL / ACTIVE BODY CAP / DEBRIS CAP /
 //   DEBRIS LIFETIME / PHYSICS + RESET. Debug: JAX.frx (state), JAX.frxBlast(x, y, z, R), JAX.frxShot(x, y, z).
-var FRX = { wakeQ: [], chBoxes: 0, on: /[?&]sb=(fracture|mixstyles)\b/.test(location.search), mix: /[?&]sb=mixstyles\b/.test(location.search), C: [0, -192], ready: false, loading: false, err: null, houses: [], placed: false,
+var FRX = { crQ: [], clk: 0, coll: (() => { try { return localStorage.getItem('jax.frxcoll') === 'SLABS' ? 'SLABS' : 'CRUMBLE'; } catch (e) { return 'CRUMBLE'; } })(), wakeQ: [], chBoxes: 0, on: /[?&]sb=(fracture|mixstyles)\b/.test(location.search), mix: /[?&]sb=mixstyles\b/.test(location.search), C: [0, -192], ready: false, loading: false, err: null, houses: [], placed: false,
   phone: typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches,
   lvl: 2, cap: 0, dcap: 0, life: 4, phys: 'RAPIER', bodies: [], debris: [], g: 18, W: null, wReady: false, colQ: [], acc: 0, msPh: 0, msPhS: 0, fx: 0, snd: 0,
   hud: null, hudT: 0, dc0: 0, tc0: 0, fT: 0, fms: 0, fmsS: 0, dirty: false, n: { blasts: 0, shots: 0 }, statics: [] };
@@ -208,12 +208,12 @@ function frxGrounded(B) { const h = [(B.hi.x - B.lo.x) / 2, (B.hi.y - B.lo.y) / 
 function frxDemote(B) { if (B.rb && FRX.W) { try { FRX.W.removeRigidBody(B.rb); } catch (e) {} } B.rb = null; }   /* off Rapier, on with the light solver, same pose + velocity */
 function frxUnrest(B) { if (!B.rest) return; B.rest = false; B.still = 0; B.posed = false; if (B.rubE) { for (const [a, e] of B.rubE) { const k = a.indexOf(e); if (k >= 0) a.splice(k, 1); } B.rubE = null; } frxRubUnstatic(B);
   if (B.rb) { if (frxActive() < FRX.cap) { try { B.rb.setBodyType(RPH.R.RigidBodyType.Dynamic, true); } catch (e) {} } else frxDemote(B); } }
-function frxBodyMake(H, ids, v, w) { // ids: big chunk ids (1 = a chunk, more = an island)
+function frxBodyMake(H, ids, v, w, noRb) { // ids: big chunk ids (1 = a chunk, more = an island)
   const J = H.J; let cx = 0, cy = 0, cz = 0, m = 0; for (const i of ids) { const b = J.big[i], mv = Math.max(.002, b.v); cx += b.c[0] * mv; cy += b.c[1] * mv; cz += b.c[2] * mv; m += mv; } cx /= m; cy /= m; cz /= m;
   const B = { t: ids.length > 1 ? 'C' : 'B', H, ids, off: ids.map(i => { const c = J.big[i].c; return [c[0] - cx, c[1] - cy, c[2] - cz]; }), p: new THREE.Vector3(H.x + cx, cy, H.z + cz), q: new THREE.Quaternion(), v: v.clone(), w: w ? w.clone() : new THREE.Vector3(),
     age: 0, still: 0, rest: false, mass: m, pv: v.clone(), lo: new THREE.Vector3(1e9, 1e9, 1e9), hi: new THREE.Vector3(-1e9, -1e9, -1e9), rb: null, dust: 0 };
   ids.forEach((i, k) => { const b = J.big[i], o = B.off[k]; B.lo.min(_frV.set(o[0] + b.lo[0], o[1] + b.lo[1], o[2] + b.lo[2])); B.hi.max(_frV.set(o[0] + b.hi[0], o[1] + b.hi[1], o[2] + b.hi[2])); H.bSt[i] = 2; H.bBody[i] = B; });
-  if (frxUseRapier()) { const R = RPH.R, rb = B.rb = FRX.W.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(B.p.x, B.p.y, B.p.z).setLinvel(v.x, v.y, v.z).setAngvel(B.w).setLinearDamping(.05).setAngularDamping(.35).setCanSleep(true));
+  if (frxUseRapier() && !noRb) { const R = RPH.R, rb = B.rb = FRX.W.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(B.p.x, B.p.y, B.p.z).setLinvel(v.x, v.y, v.z).setAngvel(B.w).setLinearDamping(.05).setAngularDamping(.35).setCanSleep(true));
     ids.forEach((i, k) => { const o = B.off[k]; FRX.W.createCollider(frxHullDesc(H, i).setTranslation(o[0], o[1], o[2]).setDensity(FRXWEAK[J.parts[J.big[i].p].k] ? .5 : 1), rb); }); }
   FRX.bodies.push(B); return B; }
 function frxBodyGone(B) { const k = FRX.bodies.indexOf(B); if (k >= 0) FRX.bodies.splice(k, 1); if (B.rb && FRX.W) { try { FRX.W.removeRigidBody(B.rb); } catch (e) {} } B.rb = null; }
@@ -372,8 +372,25 @@ function frxFall(H, isl) { // an unsupported island: the opened chunks in it go 
   const keep = []; for (const i of isl) { if (H.bSt[i] === 1) { const b = H.J.big[i]; for (let k = b.s0; k < b.s0 + b.sn; k++) if (H.sSt[k] === 1) frxSmallOut(H, k, _frV.set(rand(-.6, .6), 0, rand(-.6, .6))); H.bSt[i] = 4; } else keep.push(i); }
   if (!keep.length) return; for (const i of keep) frxLeave(H, i);
   if (FRX.phys === 'OFF') { for (const i of keep) frxGone(H, i); return; }
+  if (FRX.coll === 'CRUMBLE') { frxCrumble(H, keep); return; }   /* (pass 5) the blocks' way */
   if (keep.length > 160) { keep.sort((a, b) => H.J.big[a].c[1] - H.J.big[b].c[1]); const g = Math.ceil(keep.length / 130); for (let k = 0; k < g; k++) frxFallBody(H, keep.slice(Math.floor(k * keep.length / g), Math.floor((k + 1) * keep.length / g))); return; }   /* (bug 3) a tall top falls as storey slabs */
   frxFallBody(H, keep); }
+// (pass 5, his: "it isn't as smooth as our blocks") THE CRUMBLE (COLLAPSE: CRUMBLE, default): an unsupported island lets go the way the blocks do -- chunk by
+// chunk, all sharing the island's drift, released BOTTOM-UP in a fast cascade (35 ms a metre), each on the LIGHT solver (no Rapier cost): it lands on the
+// rubble grid, sleeps fast, big rubble stays (small pieces fade). Past the light solver's cap a released chunk goes to its small pieces, past the debris cap
+// to dust. SLABS = the old way (the island as one rigid compound, broken on landing). Rapier stays for the capped hero chunks a blast throws.
+function frxCrumble(H, keep) { const J = H.J; let y0 = 1e9, cx = 0, cz = 0; for (const i of keep) { const b = J.big[i]; y0 = Math.min(y0, b.c[1]); cx += b.c[0]; cz += b.c[2]; } cx /= keep.length; cz /= keep.length;
+  const drift = new THREE.Vector3(rand(-1, 1), 0, rand(-1, 1)), now = FRX.clk || 0;
+  for (const i of keep) { const b = J.big[i]; H.bSt[i] = 2; const out = new THREE.Vector3(b.c[0] - cx, 0, b.c[2] - cz); const L = out.length() || 1; out.multiplyScalar(.6 / L);
+    FRX.crQ.push({ H, i, t: now + (b.c[1] - y0) * .035 + Math.random() * .06, v: drift.clone().add(out).add(new THREE.Vector3(rand(-.4, .4), rand(-.6, 0), rand(-.4, .4))) }); }
+  FRX.crQ.sort((a, b) => a.t - b.t);
+  if (FRX.fx < 10) { FRX.fx++; frxDust(H.x + cx, y0 + 1, H.z + cz, 1.6, 3); } if (keep.length >= 15 && typeof player !== 'undefined') shk('collapse', 1, Math.hypot(player.pos.x - H.x - cx, player.pos.z - H.z - cz)); }
+function frxCrumbleTick() { const Q = FRX.crQ; let n = 0; while (Q.length && Q[0].t <= FRX.clk && n < 60) { const e = Q.shift(), H = e.H, i = e.i; n++; if (H.bSt[i] !== 2 || H.bBody[i]) continue;
+    const gone = () => { H.B.P.a[i * 8 + 3] = 0; H.bDirty = true; H.bSt[i] = 4; if (FRX.fx < 8 && Math.random() < .3) { FRX.fx++; const b = H.J.big[i]; frxDust(H.x + b.c[0], b.c[1], H.z + b.c[2], 1.1); } };   /* (it has left already: no second frxLeave) */
+    if (FRX.phys === 'OFF') { gone(); continue; }
+    if (frxOwnActive() >= FRX.cap * 3) { const b = H.J.big[i]; if (FRX.lvl >= 2 && FRX.debris.length - FRX.sinking < FRX.dcap) frxChunkPieces(H, i, new THREE.Vector3(H.x + b.c[0], b.c[1], H.z + b.c[2]), new THREE.Quaternion(), e.v); else gone(); continue; }
+    const B = frxBodyMake(H, [i], e.v, new THREE.Vector3(rand(-1.2, 1.2), rand(-.8, .8), rand(-1.2, 1.2)), true); B.crumb = 1;
+    if (FRX.fx < 9 && Math.random() < .12) { FRX.fx++; frxDust(B.p.x, B.p.y, B.p.z, .9); } } }
 function frxFallBody(H, keep) {
   { frxCapRoom(); const B = frxBodyMake(H, keep, new THREE.Vector3(rand(-.4, .4), -.5, rand(-.4, .4)), new THREE.Vector3(rand(-.3, .3), rand(-.2, .2), rand(-.3, .3))); B.fall = 1;
     if (FRX.fx < 10) { FRX.fx++; frxDust(B.p.x, B.p.y, B.p.z, 1.5, 2); } if (keep.length >= 15 && typeof player !== 'undefined') shk('collapse', 1, B.p.distanceTo(player.pos)); } }   /* (SCREEN SHAKE) a building coming down close by */
@@ -404,7 +421,7 @@ function frxWake() { const Q = FRX.wakeQ; if (!Q.length) return; let n = 0;   /*
   for (const D of FRX.debris) { if (!D.rest || D.sink) continue; for (const q of Q) if (D.p.x > q[0] && D.p.x < q[3] && D.p.z > q[2] && D.p.z < q[4] && D.p.y > q[1] - .1) { D.rest = 0; D.posed = false; n++; break; } }
   for (const B of FRX.bodies) { if (!B.rest || !B.wlo) continue; for (const q of Q) if (B.whi.x > q[0] && B.wlo.x < q[3] && B.whi.z > q[2] && B.wlo.z < q[4] && B.wlo.y > q[1] - .3) { frxUnrest(B); n++; break; } }
   Q.length = 0; FRX.n.woke = (FRX.n.woke || 0) + n; }
-function frxStep(dt) { frxWake(); const t0 = performance.now(); FRX.fx = Math.max(0, FRX.fx - 1); FRX.snd = 0; const g = FRX.g, h = 1 / 60;
+function frxStep(dt) { FRX.clk += dt; frxCrumbleTick(); frxWake(); const t0 = performance.now(); FRX.fx = Math.max(0, FRX.fx - 1); FRX.snd = 0; const g = FRX.g, h = 1 / 60;
   FRX.acc = Math.min(FRX.acc + dt, h * 3); let steps = 0; while (FRX.acc >= h && steps < 3) { FRX.acc -= h; steps++; }
   if (!steps) { frxPoses(); FRX.msPh = performance.now() - t0; return; }
   const sh = h * steps;
@@ -435,7 +452,7 @@ function frxOwnBody(B, dt, g) { const v = B.v; B.pv.copy(v); v.y -= g * dt; cons
   const h = [(B.hi.x - B.lo.x) / 2, (B.hi.y - B.lo.y) / 2, (B.hi.z - B.lo.z) / 2], hy = frxSupportY(B.q, h), cy = (B.hi.y + B.lo.y) / 2, bot = B.p.y + cy - hy;
   if (B.t === 'B' && frxWall(B.p.x, B.p.z, B.p.y)) { B.p.x = px; B.p.z = pz; v.x *= -.25; v.z *= -.25; }
   const f = frxFloor(B.p.x, B.p.z, bot + Math.max(.05, -v.y * dt)); if (bot < f) { B.p.y = f + hy - cy; const iv = -v.y;
-    if (iv > (B.t === 'C' ? 6 : 8.5) && B.age > .15) { frxBodyBreak(B, 'hit'); return; }
+    if (iv > (B.t === 'C' ? 6 : B.crumb ? 12 : 8.5) && B.age > .15) { frxBodyBreak(B, 'hit'); return; }   /* a crumbling chunk breaks only off a real drop */
     if (iv > 3 && FRX.fx < 8) { FRX.fx++; frxDust(B.p.x, f + .2, B.p.z, B.t === 'C' ? 1.6 : .9); }
     v.y = iv > 2 ? iv * .15 : 0; v.x *= .55; v.z *= .55; B.w.multiplyScalar(.5); if (v.lengthSq() < .2 && B.w.lengthSq() < .6) { if ((B.still += dt) > .2) frxRest(B); } } }
 function frxPoses() { for (const H of FRX.houses) H.bDirty = H.bDirty || false;
@@ -498,7 +515,7 @@ function frxIvy(x, z, opt = {}) { if (!FRX.ready) return null; let H = null, bd 
   for (const k in A) A[k].needsUpdate = true; I.m.geometry.instanceCount = I.n; IVY.n += added; return { house: H.name, leaves: added, total: I.n }; }
 function frxIvyTick(dt) { for (const H of FRX.houses) if (H.ivy) { H.ivy.t += dt; const U = H.ivy.m.material.uniforms; U.uT.value = H.ivy.t; U.uNight.value = typeof TIME !== 'undefined' ? TIME.f : 0; } }
 // ---------------------------------------------------------------- RESET: every house whole again, the bodies, the debris, the rubble, her boxes
-function frxReset() { if (!FRX.ready) return; for (const B of FRX.bodies.slice()) frxBodyGone(B); FRX.bodies.length = 0; FRX.debris.length = 0; FRX.sinking = 0;
+function frxReset() { if (!FRX.ready) return; FRX.crQ.length = 0; for (const B of FRX.bodies.slice()) frxBodyGone(B); FRX.bodies.length = 0; FRX.debris.length = 0; FRX.sinking = 0;
   if (FRX.W) { try { FRX.W.free(); } catch (e) {} FRX.W = null; FRX.wReady = false; }
   for (const H of FRX.houses) { for (const s of H.bBox) if (s) frxUnstat(s); H.bBox.fill(null); H.pSplit.fill(0); } FRX.chBoxes = 0;
   for (const s of FRX.statics) if (!STATIC.includes(s)) STATIC.push(s); for (const s of FRX.rubS) { const k = STATIC.indexOf(s); if (k >= 0) STATIC.splice(k, 1); } FRX.rubS.length = 0;
@@ -536,6 +553,8 @@ setTimeout(() => { if (!FRX.on) return; const save = (k, v) => { try { localStor
     perfStep('FRACTURE DEBRIS CAP (small pieces)', () => FRX.dcap, v => { FRX.dcap = v; save('jax.frxdcap', v); frxDebrisCap(); }, 50, 0, 4000, v => String(v), 'MISC');
     perfStep('FRACTURE DEBRIS LIFETIME (s)', () => FRX.life, v => { FRX.life = v; save('jax.frxlife', v); }, .5, .5, 30, v => v.toFixed(1) + ' s', 'MISC'); }
   if (typeof perfRow === 'function') { const b = document.createElement('button'), lbl = () => { b.textContent = 'FRACTURE PHYSICS: ' + FRX.phys + (FRX.phys === 'RAPIER' ? ' (big) + OWN (small)' : FRX.phys === 'OWN' ? ' (all, light solver)' : ' (pieces just vanish)'); };
+    { const c = document.createElement('button'), lc = () => c.textContent = 'FRACTURE COLLAPSE: ' + FRX.coll + (FRX.coll === 'CRUMBLE' ? ' (like the blocks: chunk by chunk, bottom-up, light solver)' : ' (rigid islands, broken on landing)'); lc();
+      c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FRX.coll = FRX.coll === 'CRUMBLE' ? 'SLABS' : 'CRUMBLE'; save('jax.frxcoll', FRX.coll); lc(); }); perfRow('MISC', c); }
     lbl(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FRX.phys = FRX.phys === 'RAPIER' ? 'OWN' : FRX.phys === 'OWN' ? 'OFF' : 'RAPIER'; save('jax.frxphys', FRX.phys); lbl(); frxReset(); }); perfRow('MISC', b);
     const r = document.createElement('button'); r.textContent = 'FRACTURE: RESET (all houses whole)'; r.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); frxReset(); }); perfRow('MISC', r); } }, 1500);
 try { Object.assign(JAX, { frx: FRX, frxBlast: (x, y, z, R = 2.3, pw = 1) => { const p = new THREE.Vector3(x, y, z); explode(p, R, pw); }, frxShot: (x, y, z, dx = 0, dy = 0, dz = -1) => frxShot(new THREE.Vector3(x, y, z), new THREE.Vector3(dx, dy, dz).normalize(), 1), frxReset, frxSupport, frxImpact, FRXLV, frxFloorAt: (x, z, y) => frxFloor(x, z, y), TIME: typeof TIME !== 'undefined' ? TIME : null, frxKillBand: (hi, y0, y1, keepX) => { const H = FRX.houses[hi]; frxBreakHouse(H); let n = 0; H.J.big.forEach((b, i) => { const k = H.J.parts[b.p].k; if (FRXWEAK[k] || (H.bSt[i] !== 0)) return; if (b.c[1] < y0 || b.c[1] > y1) return; if (keepX != null && b.c[0] > keepX) return; frxGone(H, i); n++; }); FRX.dirty = true; return n; }, frxIvy, IVY, solidAt: p => solidAt(new THREE.Vector3(p.x, p.y, p.z)), STATIC, frxCam: y => { camYaw = y; } }); } catch (e) {}
