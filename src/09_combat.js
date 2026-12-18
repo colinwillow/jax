@@ -1910,7 +1910,7 @@ function dualAim(dt) { const P = player, wr = handBone(); { const up = P.holdUp 
 //    running while it eases OUT after the gun has left the hand, so the arm slides back to the clip instead of popping
 //  - AIM: after the arm IK, the HAND is turned so the real pistol's barrel (its -X) lies exactly on the aim line, then rolled about that line so the gun
 //    stands upright (its +Y toward the world's up): no yaw, no roll (OH.err = the barrel's miss in degrees, debug)
-const OH = { rate: 9, err: 0, roll: 0 }; const _ohB = new THREE.Vector3(), _ohU = new THREE.Vector3(), _ohW = new THREE.Vector3(), _ohQ = new THREE.Quaternion(), _ohR = new THREE.Quaternion();
+const OH = { rate: 9, down: (() => { try { const v = parseFloat(localStorage.getItem('jax.ohdown')); return v >= 1 && v <= 12 ? v : 3.5; } catch (e) { return 3.5; } })() /* (his: 'after I stop shooting she SNAPS from the aim straight to pistol-down') the lower's own gentler rate: ~.5 s eased (was the dual's 8: most of the drop in ~.15 s) */, err: 0, roll: 0 }; const _ohB = new THREE.Vector3(), _ohU = new THREE.Vector3(), _ohW = new THREE.Vector3(), _ohQ = new THREE.Quaternion(), _ohR = new THREE.Quaternion();
 /* (906, his: "PINK shoots her PISTOL with the RIFLE pose -- as per usual for every new character"): ONE-HANDED IS A PROPERTY OF THE GUN, NOT THE HERO. Every
    hero holds the pistol / uzi one-handed (the right arm up by code, the left arm relaxed -- ohLeftArm) BY DEFAULT; a hero who really wants a two-hand pistol
    stance opts in with def.pisTwoHand: true (none does). The old rule (only heroes on CYANIDE's clips without their own pistol clip) left every hero with
@@ -1926,8 +1926,8 @@ function pisOneHandTick(dt) { const rec = RECS[charId], P = player; if (!rec || 
   // her over until the CLIP arm's barrel points straight down (measured, every plain-clip hero ~13 deg off the shot); this arm IK ran AFTER that bend and re-aimed
   // the arm in the bent body's frame (26-30 deg off headless, worse on the move). During a down shot the code arm eases OUT, the bend owns the aim
   const down = P.downT > 0 && !P.grounded;
-  const r = DUALPOSE.rate; DUALPOSE.rate = OH.rate; DUALPOSE.ease = true; const hu = P.holdUp; if (!held || down) P.holdUp = false;
-  try { dualAim(dt); } finally { DUALPOSE.rate = r; DUALPOSE.ease = false; P.holdUp = hu; }
+  const r = DUALPOSE.rate, rd = DUALPOSE.rateDown; DUALPOSE.rate = OH.rate; DUALPOSE.rateDown = OH.down; DUALPOSE.ease = true; const hu = P.holdUp; if (!held || down) P.holdUp = false;
+  try { dualAim(dt); } finally { DUALPOSE.rate = r; DUALPOSE.rateDown = rd; DUALPOSE.ease = false; P.holdUp = hu; }
   const k = P.dualK * P.dualK * (3 - 2 * P.dualK); if (!held || down || k < .002) return;
   ohElbowSwivel(rec, k);   /* (KILO) a big hero's elbow swung out round the shoulder-wrist line: the forearm off his chest plate, the hand (the aim) unmoved */
   model.updateMatrixWorld(true); _ohB.set(-1, 0, 0).transformDirection(pistol.matrixWorld); const want = _dT.clone().normalize(); // dualAim leaves the barrel's target in _dT
