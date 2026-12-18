@@ -56,7 +56,13 @@ EPS = 1e-6
 # 13 = NEON tube (emissive, the vertex colour), 14 = AC / VENT grille, 15 = a SIGN face (emissive glyph blocks)
 T = dict(SIDING=0, SHINGLE=1, BRICK=2, PAINT=3, PLASTER=4, WOOD=5, TRIM=6, GLASS=7, DOOR=8, CONCRETE=9, BRICKCUT=10, FLOOR=11, GLOWWIN=12, NEON=13, VENT=14, SIGN=15, CLAP=16, SHING=17, PDOOR=18, PTRIM=19)  # 16-19: the 2128 house surfaces
 TILE_M = {16: 2.0, 17: 2.0, 18: 1.0, 19: 1.0, 0: 3.0, 1: 2.0, 2: 1.6, 3: 2.0, 4: 1.2, 5: 1.4, 6: 1.5, 7: 1.0, 8: 1.2, 9: 1.8, 10: 1.0, 11: 1.6, 12: 1.0, 13: 1.0, 14: 1.0, 15: 1.0}
-FIT = {T['GLASS'], T['GLOWWIN'], T['VENT'], T['SIGN'], T['PDOOR']}  # these map 0..1 across the part's own face
+FIT = {T['GLASS'], T['GLOWWIN'], T['VENT'], T['SIGN'], T['PDOOR']}
+# (pass 4) the helpers' tiles by style: the CITY set (metal trim, ribbed roofs, roll-shutter slats) or a HOUSE (painted trim, shingles, panelled shutters),
+# + for a house a share of its windows LIT (warm) so it reads at night
+CITYTT = dict(trim=T['TRIM'], roof=T['SHINGLE'], shut=T['DOOR'], glowp=0.0); HOUSETT = dict(trim=T['PTRIM'], roof=T['SHING'], shut=T['PDOOR'], glowp=.42)
+TT = dict(CITYTT); GLOWRNG = random.Random(3)
+def style(tt, seed=3):
+    TT.clear(); TT.update(tt); GLOWRNG.seed(seed)  # these map 0..1 across the part's own face
 
 def hexc(h): h = h.lstrip('#'); return (int(h[0:2], 16) / 255, int(h[2:4], 16) / 255, int(h[4:6], 16) / 255)
 
@@ -235,7 +241,8 @@ def add_window(H, axis, plane, t, s, u0, u1, v0, v1, C, mull=True, shutters=None
         xi = plane - t if s > 0 else plane + t
         xa, xb = (xi + d0, xi + d1) if s > 0 else (xi - d1, xi - d0)
         return box(xa, y0, a0, xb, y1, a1)
-    trim = (T['TRIM'], C['trim']); wood = (T['WOOD'], C['wood'])
+    trim = (TT['trim'], C['trim']); wood = (T['WOOD'], C['wood'])
+    if glow is None and TT['glowp'] and GLOWRNG.random() < TT['glowp']: glow = hexc(GLOWRNG.choice(['ffd27a', 'ffc266', 'ffe0a0', 'ffb36b']))   # a lit room
     for P in (B(u0, u1, v0, v0 + fw, -.02, fd - .02), B(u0, u1, v1 - fw, v1, -.02, fd - .02), B(u0, u0 + fw, v0 + fw, v1 - fw, -.02, fd - .02), B(u1 - fw, u1, v0 + fw, v1 - fw, -.02, fd - .02)):
         H.part(P, 'trim', {r: trim for r in ('+x', '-x', '+y', '-y', '+z', '-z')}, wood, weak=True, grain='long', area_per=.25, small_v=.004)
     gd = t * .55
@@ -259,7 +266,7 @@ def add_window(H, axis, plane, t, s, u0, u1, v0, v1, C, mull=True, shutters=None
     if shutters:
         w = (u1 - u0) * .42
         for a0, a1 in ((u0 - w - .04, u0 - .04), (u1 + .04, u1 + w + .04)):
-            H.part(B(a0, a1, v0, v1, t, t + .04), 'shutter', {r: (T['DOOR'], shutters) for r in ('+x', '-x', '+z', '-z')} | {r: (T['WOOD'], shutters) for r in ('+y', '-y')},
+            H.part(B(a0, a1, v0, v1, t, t + .04), 'shutter', {r: (TT['shut'], shutters) for r in ('+x', '-x', '+z', '-z')} | {r: (T['WOOD'], shutters) for r in ('+y', '-y')},
                    wood, weak=True, grain='y', area_per=.35, small_v=.003)
 
 def add_roof_slab(H, pts, thick, C, oh_dir=None):
@@ -268,7 +275,7 @@ def add_roof_slab(H, pts, thick, C, oh_dir=None):
     if n.y < 0: n = -n
     P = prism(pts, n * -thick, top_role='b', base_role='a')
     # roles: the original polygon (a) is the top, outward = +n
-    mats = {'a': (T['SHINGLE'], C['roof']), 'b': (T['WOOD'], C['soffit']), 's': (T['TRIM'], C['fascia'])}
+    mats = {'a': (TT['roof'], C['roof']), 'b': (T['WOOD'], C['soffit']), 's': (TT['trim'], C['fascia'])}
     lo, hi = bounds(P)
     # her collision: a few stacked boxes under the slope (a box per 0.6 m of rise)
     col = []; ys = [p.y for p in pts]; y0, y1 = min(ys), max(ys); steps = max(1, int((y1 - y0) / .6))
@@ -296,13 +303,13 @@ def finish(H):
 
 # ---------------------------------------------------------------- HOUSE A: the two-storey colonial (clapboard, gable roof, porch, chimney, shutters)
 def house_a():
-    H = House('house_a', 11)
+    style(HOUSETT, 49); H = House('house_a', 11)
     C = dict(siding=hexc('a9c4d6'), trim=hexc('f2efe6'), paint=hexc('e8dcc8'), plaster=hexc('c8bca8'), wood=hexc('b48a5e'), roof=hexc('4d4f57'), soffit=hexc('e9e4d8'),
              fascia=hexc('f2efe6'), glass=hexc('2a3a48'), glasscut=hexc('8fb4c4'), door=hexc('8c2a24'), shutter=hexc('2f4a3a'), brick=hexc('9a4a36'), brickcut=hexc('c0644a'),
              conc=hexc('a6a39c'), stonecut=hexc('c9c5bc'), floor=hexc('9c6f45'))
     W, D, t, fb = 8.4, 6.6, .24, .45  # width (x), depth (z), wall, foundation height
     st = 2.8; top = fb + 2 * st; pitch = math.radians(36); oh = .4
-    ext = (T['SIDING'], C['siding']); inn = (T['PAINT'], C['paint']); core = (T['PLASTER'], C['plaster'])
+    ext = (T['CLAP'], C['siding']); inn = (T['PAINT'], C['paint']); core = (T['PLASTER'], C['plaster'])
     conc = (T['CONCRETE'], C['conc'])
     # foundation (concrete) + ground floor + upper floor
     H.part(box(-W / 2 - .06, 0, -D / 2 - .06, W / 2 + .06, fb, D / 2 + .06), 'found', {r: conc for r in ('+x', '-x', '+y', '-y', '+z', '-z')}, (T['CONCRETE'], C['stonecut']), area_per=1.6, small_v=.03,
@@ -324,16 +331,16 @@ def house_a():
     for h in [h for h in sh if h[0] > 0]: add_window(H, 'z', -W / 2, t, -1, *h, C)
     # the door: slab + frame + transom trim
     d0, d1, dy0, dy1 = fh[0]
-    H.part(box(d0 + .06, dy0, D / 2 - t * .6, d1 - .06, dy1 - .06, D / 2 - t * .6 + .06), 'door', {'+z': (T['DOOR'], C['door']), '-z': (T['DOOR'], C['door'])}, (T['WOOD'], C['wood']), weak=True, grain='y', area_per=.5, small_v=.004)
+    H.part(box(d0 + .06, dy0, D / 2 - t * .6, d1 - .06, dy1 - .06, D / 2 - t * .6 + .06), 'door', {'+z': (T['PDOOR'], C['door']), '-z': (T['PDOOR'], C['door'])}, (T['WOOD'], C['wood']), weak=True, grain='y', area_per=.5, small_v=.004)
     for P in (box(d0, dy0, D / 2 - t - .02, d0 + .06, dy1, D / 2 + .05), box(d1 - .06, dy0, D / 2 - t - .02, d1, dy1, D / 2 + .05), box(d0 - .08, dy1 - .06, D / 2 - t - .02, d1 + .08, dy1 + .12, D / 2 + .06)):
-        H.part(P, 'trim', {r: (T['TRIM'], C['trim']) for r in ('+x', '-x', '+y', '-y', '+z', '-z')}, (T['WOOD'], C['wood']), weak=True, grain='long', area_per=.3, small_v=.004)
+        H.part(P, 'trim', {r: (T['PTRIM'], C['trim']) for r in ('+x', '-x', '+y', '-y', '+z', '-z')}, (T['WOOD'], C['wood']), weak=True, grain='long', area_per=.3, small_v=.004)
     # corner boards + the frieze board under the eaves
     for x in (-W / 2, W / 2):
         for z in (-D / 2, D / 2):
             sx, sz = (1 if x > 0 else -1), (1 if z > 0 else -1)
-            H.part(box(min(x, x + sx * .05), fb, min(z - sz * .16, z + sz * .05), max(x, x + sx * .05), top, max(z - sz * .16, z + sz * .05)), 'trim', {r: (T['TRIM'], C['trim']) for r in ('+x', '-x', '+y', '-y', '+z', '-z')}, (T['WOOD'], C['wood']), weak=True, grain='y', area_per=.6, small_v=.004)
+            H.part(box(min(x, x + sx * .05), fb, min(z - sz * .16, z + sz * .05), max(x, x + sx * .05), top, max(z - sz * .16, z + sz * .05)), 'trim', {r: (T['PTRIM'], C['trim']) for r in ('+x', '-x', '+y', '-y', '+z', '-z')}, (T['WOOD'], C['wood']), weak=True, grain='y', area_per=.6, small_v=.004)
     for z, s in ((D / 2, 1), (-D / 2, -1)):
-        H.part(box(-W / 2 - .05, top - .28, min(z, z + s * .04), W / 2 + .05, top, max(z, z + s * .04)), 'trim', {r: (T['TRIM'], C['trim']) for r in ('+x', '-x', '+y', '-y', '+z', '-z')}, (T['WOOD'], C['wood']), weak=True, grain='x', area_per=.6, small_v=.004)
+        H.part(box(-W / 2 - .05, top - .28, min(z, z + s * .04), W / 2 + .05, top, max(z, z + s * .04)), 'trim', {r: (T['PTRIM'], C['trim']) for r in ('+x', '-x', '+y', '-y', '+z', '-z')}, (T['WOOD'], C['wood']), weak=True, grain='x', area_per=.6, small_v=.004)
     # gables (x ends) + roof (ridge along x)
     rise = (D / 2) * math.tan(pitch); ry = top + rise
     for x, s in ((W / 2, 1), (-W / 2, -1)):
@@ -341,7 +348,7 @@ def house_a():
     e = oh; ey = top - e * math.tan(pitch); xo = W / 2 + .35
     for s in (1, -1):
         add_roof_slab(H, [V(-xo, ey, s * (D / 2 + e)), V(xo, ey, s * (D / 2 + e)), V(xo, ry + .1, s * -.0), V(-xo, ry + .1, s * -.0)], .17, C)
-    H.part(box(-xo - .02, ry - .02, -.14, xo + .02, ry + .2, .14), 'trim', {r: (T['SHINGLE'], C['roof']) for r in ('+x', '-x', '+y', '-y', '+z', '-z')}, (T['WOOD'], C['wood']), weak=True, grain='x', area_per=.8, small_v=.006)
+    H.part(box(-xo - .02, ry - .02, -.14, xo + .02, ry + .2, .14), 'trim', {r: (T['SHING'], C['roof']) for r in ('+x', '-x', '+y', '-y', '+z', '-z')}, (T['WOOD'], C['wood']), weak=True, grain='x', area_per=.8, small_v=.006)
     # chimney (brick, outside the -x gable, through the overhang) + cap
     cx0, cx1 = -W / 2 - .62, -W / 2 - .02
     H.part(box(cx0, 0, -.5, cx1, ry + 1.0, .5), 'chimney', {r: (T['BRICK'], C['brick']) for r in ('+x', '-x', '+y', '-y', '+z', '-z')}, (T['BRICKCUT'], C['brickcut']), area_per=.7, small_v=.012,
@@ -351,22 +358,23 @@ def house_a():
     pz = D / 2 + 1.55
     H.part(box(-1.5, fb - .2, D / 2 + .06, 1.5, fb - .02, pz + .1), 'floor', {'+y': (T['FLOOR'], C['floor'])}, (T['WOOD'], C['wood']), grain='x', area_per=1.0, small_v=.01, col=[((-1.5, 0, D / 2), (1.5, fb - .02, pz + .1))])
     for x in (-1.3, 1.3):
-        H.part(box(x - .08, fb - .02, pz - .16, x + .08, fb + 2.55, pz), 'post', {r: (T['TRIM'], C['trim']) for r in ('+x', '-x', '+y', '-y', '+z', '-z')}, (T['WOOD'], C['wood']), grain='y', area_per=.35, small_v=.003)
-    H.part(box(-1.55, fb + 2.55, pz - .2, 1.55, fb + 2.75, pz + .04), 'post', {r: (T['TRIM'], C['trim']) for r in ('+x', '-x', '+y', '-y', '+z', '-z')}, (T['WOOD'], C['wood']), grain='x', area_per=.5, small_v=.004)
+        H.part(box(x - .08, fb - .02, pz - .16, x + .08, fb + 2.55, pz), 'post', {r: (T['PTRIM'], C['trim']) for r in ('+x', '-x', '+y', '-y', '+z', '-z')}, (T['WOOD'], C['wood']), grain='y', area_per=.35, small_v=.003)
+    H.part(box(-1.55, fb + 2.55, pz - .2, 1.55, fb + 2.75, pz + .04), 'post', {r: (T['PTRIM'], C['trim']) for r in ('+x', '-x', '+y', '-y', '+z', '-z')}, (T['WOOD'], C['wood']), grain='x', area_per=.5, small_v=.004)
     add_roof_slab(H, [V(-1.75, fb + 2.75, pz + .3), V(1.75, fb + 2.75, pz + .3), V(1.75, fb + 3.35, D / 2 + .02), V(-1.75, fb + 3.35, D / 2 + .02)], .12, C)
     for k in range(3):  # steps
         H.part(box(-.9, 0, pz + .1 + k * .32, .9, (fb - .02) * (3 - k) / 3, pz + .42 + k * .32), 'found', {r: conc for r in ('+x', '-x', '+y', '-y', '+z', '-z')}, (T['CONCRETE'], C['stonecut']), area_per=.6, small_v=.01,
                col=[((-.9, 0, pz + .1 + k * .32), (.9, (fb - .02) * (3 - k) / 3, pz + .42 + k * .32))])
+    add_neon(H, box(-.25, fb + 2.42, D / 2 + .02, .25, fb + 2.5, D / 2 + .1), hexc('ffcf6a'))   # the porch light over the door
     return H
 
 # ---------------------------------------------------------------- HOUSE B: the bungalow (one storey, hip roof, a long porch, picture window)
 def house_b():
-    H = House('house_b', 23)
+    style(HOUSETT, 49); H = House('house_b', 23)
     C = dict(siding=hexc('a7b58f'), trim=hexc('efe9dc'), paint=hexc('efe2c9'), plaster=hexc('c9bda9'), wood=hexc('b98d60'), roof=hexc('5b4436'), soffit=hexc('ece6d8'),
              fascia=hexc('efe9dc'), glass=hexc('283846'), glasscut=hexc('94b8c8'), door=hexc('2c4f6e'), shutter=hexc('6a3e2a'), brick=hexc('8e4636'), brickcut=hexc('bf6650'),
              conc=hexc('a3a097'), stonecut=hexc('c8c3b8'), floor=hexc('a07448'))
     W, D, t, fb = 9.6, 7.2, .24, .5
-    top = fb + 3.0; ext = (T['SIDING'], C['siding']); inn = (T['PAINT'], C['paint']); core = (T['PLASTER'], C['plaster']); conc = (T['CONCRETE'], C['conc'])
+    top = fb + 3.0; ext = (T['CLAP'], C['siding']); inn = (T['PAINT'], C['paint']); core = (T['PLASTER'], C['plaster']); conc = (T['CONCRETE'], C['conc'])
     H.part(box(-W / 2 - .06, 0, -D / 2 - .06, W / 2 + .06, fb, D / 2 + .06), 'found', {r: (T['BRICK'], C['brick']) for r in ('+x', '-x', '+y', '-y', '+z', '-z')}, (T['BRICKCUT'], C['brickcut']), area_per=1.4, small_v=.03,
            col=[((-W / 2 - .06, 0, -D / 2 - .06), (W / 2 + .06, fb, D / 2 + .06))])
     wy0, wy1 = fb + .8, fb + 2.3
@@ -382,13 +390,13 @@ def house_b():
     for h in bh: add_window(H, 'x', -D / 2, t, -1, *h, C)
     for h in sh: add_window(H, 'z', W / 2, t, +1, *h, C); add_window(H, 'z', -W / 2, t, -1, *h, C)
     d0, d1, dy0, dy1 = fh[0]
-    H.part(box(d0 + .06, dy0, D / 2 - t * .6, d1 - .06, dy1 - .06, D / 2 - t * .6 + .06), 'door', {'+z': (T['DOOR'], C['door']), '-z': (T['DOOR'], C['door'])}, (T['WOOD'], C['wood']), weak=True, grain='y', area_per=.5, small_v=.004)
+    H.part(box(d0 + .06, dy0, D / 2 - t * .6, d1 - .06, dy1 - .06, D / 2 - t * .6 + .06), 'door', {'+z': (T['PDOOR'], C['door']), '-z': (T['PDOOR'], C['door'])}, (T['WOOD'], C['wood']), weak=True, grain='y', area_per=.5, small_v=.004)
     for P in (box(d0, dy0, D / 2 - t - .02, d0 + .06, dy1, D / 2 + .05), box(d1 - .06, dy0, D / 2 - t - .02, d1, dy1, D / 2 + .05), box(d0 - .08, dy1 - .06, D / 2 - t - .02, d1 + .08, dy1 + .1, D / 2 + .06)):
-        H.part(P, 'trim', {r: (T['TRIM'], C['trim']) for r in ('+x', '-x', '+y', '-y', '+z', '-z')}, (T['WOOD'], C['wood']), weak=True, grain='long', area_per=.3, small_v=.004)
+        H.part(P, 'trim', {r: (T['PTRIM'], C['trim']) for r in ('+x', '-x', '+y', '-y', '+z', '-z')}, (T['WOOD'], C['wood']), weak=True, grain='long', area_per=.3, small_v=.004)
     for x in (-W / 2, W / 2):
         for z in (-D / 2, D / 2):
             sx, sz = (1 if x > 0 else -1), (1 if z > 0 else -1)
-            H.part(box(min(x, x + sx * .05), fb, min(z - sz * .16, z + sz * .05), max(x, x + sx * .05), top, max(z - sz * .16, z + sz * .05)), 'trim', {r: (T['TRIM'], C['trim']) for r in ('+x', '-x', '+y', '-y', '+z', '-z')}, (T['WOOD'], C['wood']), weak=True, grain='y', area_per=.6, small_v=.004)
+            H.part(box(min(x, x + sx * .05), fb, min(z - sz * .16, z + sz * .05), max(x, x + sx * .05), top, max(z - sz * .16, z + sz * .05)), 'trim', {r: (T['PTRIM'], C['trim']) for r in ('+x', '-x', '+y', '-y', '+z', '-z')}, (T['WOOD'], C['wood']), weak=True, grain='y', area_per=.6, small_v=.004)
     # a ceiling / attic floor so the hip roof has something under it
     H.part(box(-W / 2 + t, top - .16, -D / 2 + t, W / 2 - t, top, D / 2 - t), 'floor', {'+y': (T['WOOD'], C['wood']), '-y': (T['PAINT'], C['soffit'])}, (T['WOOD'], C['wood']), grain='x', area_per=1.6, small_v=.02,
            col=[((-W / 2 + t, top - .16, -D / 2 + t), (W / 2 - t, top, D / 2 - t))])
@@ -398,7 +406,7 @@ def house_b():
     add_roof_slab(H, [V(ex, ey, -ez), V(-ex, ey, -ez), V(-rx, ry, 0), V(rx, ry, 0)], .16, C)
     add_roof_slab(H, [V(ex, ey, ez), V(ex, ey, -ez), V(rx, ry, 0)], .16, C)
     add_roof_slab(H, [V(-ex, ey, -ez), V(-ex, ey, ez), V(-rx, ry, 0)], .16, C)
-    H.part(box(-rx - .05, ry - .04, -.12, rx + .05, ry + .14, .12), 'trim', {r: (T['SHINGLE'], C['roof']) for r in ('+x', '-x', '+y', '-y', '+z', '-z')}, (T['WOOD'], C['wood']), weak=True, grain='x', area_per=.8, small_v=.006)
+    H.part(box(-rx - .05, ry - .04, -.12, rx + .05, ry + .14, .12), 'trim', {r: (T['SHING'], C['roof']) for r in ('+x', '-x', '+y', '-y', '+z', '-z')}, (T['WOOD'], C['wood']), weak=True, grain='x', area_per=.8, small_v=.006)
     # chimney through the roof (brick) + cap
     H.part(box(-2.3, top - .16, -1.4, -1.6, ry + 1.0, -.7), 'chimney', {r: (T['BRICK'], C['brick']) for r in ('+x', '-x', '+y', '-y', '+z', '-z')}, (T['BRICKCUT'], C['brickcut']), area_per=.6, small_v=.012,
            col=[((-2.3, top - .16, -1.4), (-1.6, ry + 1.0, -.7))])
@@ -407,17 +415,18 @@ def house_b():
     pz = D / 2 + 1.9
     H.part(box(-W / 2 + .3, fb - .2, D / 2 + .06, W / 2 - .3, fb - .02, pz + .12), 'floor', {'+y': (T['FLOOR'], C['floor'])}, (T['WOOD'], C['wood']), grain='x', area_per=1.2, small_v=.012, col=[((-W / 2 + .3, 0, D / 2), (W / 2 - .3, fb - .02, pz + .12))])
     for x in (-W / 2 + .5, -1.4, 1.4, W / 2 - .5):
-        H.part(box(x - .1, fb - .02, pz - .2, x + .1, top - .1, pz), 'post', {r: (T['TRIM'], C['trim']) for r in ('+x', '-x', '+y', '-y', '+z', '-z')}, (T['WOOD'], C['wood']), grain='y', area_per=.35, small_v=.004)
-    H.part(box(-W / 2 + .3, top - .1, pz - .24, W / 2 - .3, top + .1, pz + .04), 'post', {r: (T['TRIM'], C['trim']) for r in ('+x', '-x', '+y', '-y', '+z', '-z')}, (T['WOOD'], C['wood']), grain='x', area_per=.6, small_v=.005)
+        H.part(box(x - .1, fb - .02, pz - .2, x + .1, top - .1, pz), 'post', {r: (T['PTRIM'], C['trim']) for r in ('+x', '-x', '+y', '-y', '+z', '-z')}, (T['WOOD'], C['wood']), grain='y', area_per=.35, small_v=.004)
+    H.part(box(-W / 2 + .3, top - .1, pz - .24, W / 2 - .3, top + .1, pz + .04), 'post', {r: (T['PTRIM'], C['trim']) for r in ('+x', '-x', '+y', '-y', '+z', '-z')}, (T['WOOD'], C['wood']), grain='x', area_per=.6, small_v=.005)
     add_roof_slab(H, [V(-W / 2 + .1, top + .1, pz + .35), V(W / 2 - .1, top + .1, pz + .35), V(W / 2 - .1, ey - .05, D / 2 + .3), V(-W / 2 + .1, ey - .05, D / 2 + .3)], .12, C)
     for k in range(3):
         H.part(box(d0 - .3, 0, pz + .12 + k * .32, d1 + .3, (fb - .02) * (3 - k) / 3, pz + .44 + k * .32), 'found', {r: conc for r in ('+x', '-x', '+y', '-y', '+z', '-z')}, (T['CONCRETE'], C['stonecut']), area_per=.6, small_v=.01,
                col=[((d0 - .3, 0, pz + .12 + k * .32), (d1 + .3, (fb - .02) * (3 - k) / 3, pz + .44 + k * .32))])
+    add_neon(H, box(-W / 2 + .3, top + .1, pz + .05, W / 2 - .3, top + .16, pz + .1), hexc('ff5fc8'))   # a pink neon strip along the porch beam
     return H
 
 # ---------------------------------------------------------------- HOUSE C: the brick townhouse (3 storeys, flat roof, parapet + cornice, a stoop)
 def house_c():
-    H = House('house_c', 37)
+    style(HOUSETT, 49); H = House('house_c', 37)
     C = dict(siding=hexc('a5503c'), trim=hexc('ece6da'), paint=hexc('e4d6bd'), plaster=hexc('c6baa6'), wood=hexc('ab8058'), roof=hexc('3c3d42'), soffit=hexc('e8e2d6'),
              fascia=hexc('ece6da'), glass=hexc('26343f'), glasscut=hexc('90b0c0'), door=hexc('1f3a2c'), shutter=hexc('1f3a2c'), brick=hexc('a5503c'), brickcut=hexc('c8705a'),
              conc=hexc('b9b4aa'), stonecut=hexc('d3cec4'), floor=hexc('94693f'))
@@ -445,15 +454,15 @@ def house_c():
     for h in holes_b: add_window(H, 'x', -D / 2, t, -1, *h, C, lintel=lint)
     for h in holes_s: add_window(H, 'z', W / 2, t, +1, *h, C, lintel=lint)
     d0, d1, dy0, dy1 = holes_f[0]
-    H.part(box(d0 + .07, dy0, D / 2 - t * .6, d1 - .07, dy1 - .5, D / 2 - t * .6 + .06), 'door', {'+z': (T['DOOR'], C['door']), '-z': (T['DOOR'], C['door'])}, (T['WOOD'], C['wood']), weak=True, grain='y', area_per=.5, small_v=.004)
+    H.part(box(d0 + .07, dy0, D / 2 - t * .6, d1 - .07, dy1 - .5, D / 2 - t * .6 + .06), 'door', {'+z': (T['PDOOR'], C['door']), '-z': (T['PDOOR'], C['door'])}, (T['WOOD'], C['wood']), weak=True, grain='y', area_per=.5, small_v=.004)
     H.part(box(d0 + .07, dy1 - .44, D / 2 - t * .55, d1 - .07, dy1 - .07, D / 2 - t * .55 + .025), 'glass', {r: (T['GLASS'], C['glass']) for r in ('+z', '-z')}, (T['GLASS'], C['glasscut']), weak=True, area_per=.2, small_v=.0006)
     for P in (box(d0, dy0, D / 2 - t - .02, d0 + .07, dy1, D / 2 + .05), box(d1 - .07, dy0, D / 2 - t - .02, d1, dy1, D / 2 + .05), box(d0 + .07, dy1 - .5, D / 2 - t - .02, d1 - .07, dy1 - .44, D / 2 + .02), box(d0 - .14, dy1, D / 2 - .02, d1 + .14, dy1 + .26, D / 2 + .1)):
-        H.part(P, 'trim', {r: (T['TRIM'], C['trim']) for r in ('+x', '-x', '+y', '-y', '+z', '-z')}, (T['WOOD'], C['wood']), weak=True, grain='long', area_per=.3, small_v=.004)
+        H.part(P, 'trim', {r: (T['PTRIM'], C['trim']) for r in ('+x', '-x', '+y', '-y', '+z', '-z')}, (T['WOOD'], C['wood']), weak=True, grain='long', area_per=.3, small_v=.004)
     # the flat roof (inside the parapet) + the cornice band + the parapet cap
     H.part(box(-W / 2 + t, top - .26, -D / 2 + t, W / 2 - t, top, D / 2 - t), 'roof', {'+y': (T['CONCRETE'], C['roof']), '-y': (T['PAINT'], C['soffit'])}, (T['WOOD'], C['wood']), grain='z', area_per=1.6, small_v=.02,
            col=[((-W / 2 + t, top - .26, -D / 2 + t), (W / 2 - t, top, D / 2 - t))])
     for z, s in ((D / 2, 1), (-D / 2, -1)):
-        H.part(box(-W / 2 - .12, top - .35, min(z, z + s * .22), W / 2 + .12, top - .05, max(z, z + s * .22)), 'trim', {r: (T['TRIM'], C['trim']) for r in ('+x', '-x', '+y', '-y', '+z', '-z')}, (T['WOOD'], C['wood']), weak=True, grain='x', area_per=.6, small_v=.006)
+        H.part(box(-W / 2 - .12, top - .35, min(z, z + s * .22), W / 2 + .12, top - .05, max(z, z + s * .22)), 'trim', {r: (T['PTRIM'], C['trim']) for r in ('+x', '-x', '+y', '-y', '+z', '-z')}, (T['WOOD'], C['wood']), weak=True, grain='x', area_per=.6, small_v=.006)
         H.part(box(-W / 2 - .04, top + .9, min(z - s * t, z + s * .05), W / 2 + .04, top + 1.02, max(z - s * t, z + s * .05)), 'trim', {r: conc for r in ('+x', '-x', '+y', '-y', '+z', '-z')}, (T['CONCRETE'], C['stonecut']), weak=True, grain='x', area_per=.6, small_v=.006)
     for x, s in ((W / 2, 1), (-W / 2, -1)):
         H.part(box(min(x - s * t, x + s * .05), top + .9, -D / 2 + t, max(x - s * t, x + s * .05), top + 1.02, D / 2 - t), 'trim', {r: conc for r in ('+x', '-x', '+y', '-y', '+z', '-z')}, (T['CONCRETE'], C['stonecut']), weak=True, grain='z', area_per=.6, small_v=.006)
@@ -464,6 +473,8 @@ def house_c():
     # a chimney stack on the side wall's top
     H.part(box(-W / 2 + .05, top - .26, -1.6, -W / 2 + .85, top + 2.0, -.6), 'chimney', {r: brick for r in ('+x', '-x', '+y', '-y', '+z', '-z')}, core, area_per=.6, small_v=.012,
            col=[((-W / 2 + .05, top - .26, -1.6), (-W / 2 + .85, top + 2.0, -.6))])
+    add_sign(H, box(d1 + .2, dy1 - .7, D / 2, d1 + .9, dy1 - .2, D / 2 + .06), ['+z'], hexc('35f0ff'), hexc('2a2c33'))   # a little neon sign by the door
+    add_neon(H, box(d0 - .15, dy1 + .27, D / 2 + .1, d1 + .15, dy1 + .32, D / 2 + .14), hexc('ffcf6a'))
     return H
 
 
@@ -471,7 +482,7 @@ def house_c():
 # in the blocks' palette, painted metal, metal ROLL SHUTTERS, AC units, pipes, LIT windows, NEON trim + signs, rooftop tanks / vents / antennas.
 NEONC = dict(pink=hexc('ff2fd0'), cyan=hexc('35f0ff'), amber=hexc('ffae2a'), violet=hexc('9d5cff'))
 def city_pal(facade, glow):
-    return dict(siding=hexc(facade), trim=hexc('9aa0b2'), paint=hexc('cfc6ba'), plaster=hexc('bdb3a3'), wood=hexc('9a7552'), roof=hexc('2b2d35'), soffit=hexc('3a3d48'),
+    return dict(siding=hexc(facade), trim=hexc('b4bac8'), paint=hexc('d8cfc2'), plaster=hexc('bdb3a3'), wood=hexc('9a7552'), roof=hexc('2b2d35'), soffit=hexc('3a3d48'),
                 fascia=hexc('7d8394'), glass=hexc('1b2430'), glasscut=hexc('7fa6b8'), door=hexc('8f949e'), shutter=hexc('9da2ab'), brick=hexc('5a3a3c'), brickcut=hexc('a8584a'),
                 conc=hexc('5c5f69'), stonecut=hexc('a7a39b'), floor=hexc('7d5d40'), metal=hexc('8a90a2'), metalcut=hexc('b8bcc4'), glow=hexc(glow), dark=hexc('23252d'))
 MET = lambda C: {r: (T['TRIM'], C['metal']) for r in ('+x', '-x', '+y', '-y', '+z', '-z')}
@@ -528,7 +539,7 @@ def add_rooftop(H, C, items):
 
 # ---- A: THE SHOP-HOUSE (two storeys: a lit shop front under a roll shutter, a neon sign box, glowing flats upstairs, AC units, a pipe, a rooftop tank)
 def bld_shop():
-    H = House('bld_shop', 11); C = city_pal('5b6480', 'a8f2ff')
+    style(CITYTT); H = House('bld_shop', 11); C = city_pal('5f9a8c', 'a8f2ff')
     W, D, t, fb, st = 8.2, 6.6, .26, .25, 3.1; top = fb + 2 * st
     ext = (T['SIDING'], C['siding']); inn = (T['PAINT'], C['paint']); core = (T['PLASTER'], C['plaster'])
     add_found(H, W, D, fb, C); add_floor_slab(H, W, D, t, fb + st, C)
@@ -565,7 +576,7 @@ def bld_shop():
 
 # ---- B: THE SMALL TOWER (four storeys: window bands lit at random, a tall vertical sign, balconies' rails, stacked AC units, a rooftop vent + mast)
 def bld_tower():
-    H = House('bld_tower', 23); C = city_pal('4d5873', '4fe3ff'); rng = random.Random(5)
+    style(CITYTT); H = House('bld_tower', 23); C = city_pal('8a7fb0', '4fe3ff'); rng = random.Random(5)
     W, D, t, fb, st = 6.0, 6.0, .26, .25, 3.0; n = 4; top = fb + n * st
     ext = (T['SIDING'], C['siding']); inn = (T['PAINT'], C['paint']); core = (T['PLASTER'], C['plaster'])
     add_found(H, W, D, fb, C)
@@ -609,7 +620,7 @@ def bld_tower():
 
 # ---- C: THE NOODLE BAR (a wide one-storey corner shop + a loft: a big lit window, a metal awning with a neon edge, a roof sign, AC units on the roof)
 def bld_bar():
-    H = House('bld_bar', 37); C = city_pal('6a5878', 'ffb85a')
+    style(CITYTT); H = House('bld_bar', 37); C = city_pal('b07a58', 'ffb85a')
     W, D, t, fb, st = 9.4, 6.4, .26, .2, 3.4; top = fb + st + 2.2
     ext = (T['SIDING'], C['siding']); inn = (T['PAINT'], C['paint']); core = (T['PLASTER'], C['plaster'])
     add_found(H, W, D, fb, C); add_floor_slab(H, W, D, t, fb + st, C)
@@ -647,7 +658,7 @@ def oct_prism(cx, cz, r, y0, y1, n=8, rot=0.0):
     base = [V(cx + r * math.cos(rot + k * 2 * math.pi / n), y0, cz + r * math.sin(rot + k * 2 * math.pi / n)) for k in range(n)]
     return prism(base, V(0, y1 - y0, 0))
 def bld_spire():
-    H = House('bld_spire', 41); C = city_pal('4a5370', '4fe3ff'); rng = random.Random(9)
+    style(CITYTT); H = House('bld_spire', 41); C = city_pal('6f86a8', '4fe3ff'); rng = random.Random(9)
     W, D, t, fb, st = 8.0, 8.0, .3, .3, 3.2; nIn = 3; yIn = fb + nIn * st; top = 50.0
     ext = (T['SIDING'], C['siding']); inn = (T['PAINT'], C['paint']); core = (T['PLASTER'], C['plaster'])
     add_found(H, W, D, fb, C)
@@ -696,7 +707,7 @@ def bld_spire():
     return H
 def plat_float():
     """a FLOATING PLATFORM: a metal deck with a neon edge + rails, four thruster pods under it, a glowing core that holds it up"""
-    H = House('plat_float', 43); H.lift = 11.0; C = city_pal('5b6480', '4fe3ff'); W = 8.0; y0 = 1.2
+    style(CITYTT); H = House('plat_float', 43); H.lift = 11.0; C = city_pal('5b6480', '4fe3ff'); W = 8.0; y0 = 1.2
     deck = (T['TRIM'], C['metal']); grate = (T['VENT'], C['metalcut'])
     H.part(box(-W / 2, y0, -W / 2, W / 2, y0 + .35, W / 2), 'floor', {'+y': (T['SHINGLE'], C['metal']), '-y': deck, '+x': deck, '-x': deck, '+z': deck, '-z': deck}, (T['TRIM'], C['metalcut']), area_per=1.6, small_v=.02,
            col=[((-W / 2, y0, -W / 2), (W / 2, y0 + .35, W / 2))])
@@ -717,7 +728,7 @@ def plat_float():
     return H
 def carrier():
     """a CARRIER: a long armoured hull (a hexagonal prism, a wedge nose), a bridge tower, two engine nacelles (they hold it up), containers on deck"""
-    H = House('carrier', 47); H.lift = 22.0; H.rot90 = True; C = city_pal('59607a', 'ffb85a'); L = 20.0; hw = 2.6; y0 = 1.5; hh = 1.6
+    style(CITYTT); H = House('carrier', 47); H.lift = 22.0; H.rot90 = True; C = city_pal('59607a', 'ffb85a'); L = 20.0; hw = 2.6; y0 = 1.5; hh = 1.6
     hull = (T['SIDING'], C['siding']); met = (T['TRIM'], C['metal'])
     sec = [V(-hw, y0 + hh * .5, 0), V(-hw * .7, y0, 0), V(hw * .7, y0, 0), V(hw, y0 + hh * .5, 0), V(hw * .85, y0 + hh, 0), V(-hw * .85, y0 + hh, 0)]
     nseg = 4
@@ -753,7 +764,7 @@ def carrier():
 # foundation (1 m) and split by a BLOCK floor slab (1 m) -- the blocks are the game's own 0.5 m cells, listed in the json (H.blocks) and laid by the runtime;
 # heights on the 0.5 m grid. A fractured chunk resting on a block top is held while blocks are under it (bb); the slab's cells over the walls are held by them.
 def house_mix():
-    H = House('house_mix', 13); C = dict(siding=hexc('9fb3c2'), trim=hexc('e6e2d8'), paint=hexc('e3d7c3'), plaster=hexc('cdbfa9'), wood=hexc('a9825a'), roof=hexc('4a4b52'), soffit=hexc('e2ddd0'),
+    style(HOUSETT, 11); H = House('house_mix', 13); C = dict(siding=hexc('9fb3c2'), trim=hexc('e6e2d8'), paint=hexc('e3d7c3'), plaster=hexc('cdbfa9'), wood=hexc('a9825a'), roof=hexc('4a4b52'), soffit=hexc('e2ddd0'),
         fascia=hexc('e6e2d8'), glass=hexc('283846'), glasscut=hexc('8fb4c4'), door=hexc('8a2b25'), shutter=hexc('2f4a3a'), brick=hexc('8e4636'), brickcut=hexc('bf6650'), conc=hexc('a3a097'), stonecut=hexc('c8c3b8'),
         floor=hexc('9c6f45'), metal=hexc('8a90a2'), metalcut=hexc('b8bcc4'))
     W, D, t, fb, st, slab = 8.5, 6.5, .25, 1.0, 3.0, 1.0
@@ -1022,7 +1033,7 @@ def write_glb(path, meshes):
 if __name__ == '__main__':
     os.makedirs(WORK, exist_ok=True); os.makedirs(OUT, exist_ok=True)
     want = [a for a in sys.argv[1:] if not a.startswith('-')]
-    for Hf in (bld_shop, bld_tower, bld_bar, bld_spire, plat_float, carrier, house_mix):
+    for Hf in (house_a, house_b, house_c, bld_shop, bld_tower, bld_bar, bld_spire, plat_float, carrier, house_mix):
         if want and Hf.__name__ not in want: continue
         H, intact, big, small, meta = build(Hf)
         write_glb(os.path.join(WORK, H.name + '.glb'), [('intact', intact), ('big', big), ('small', small)])

@@ -2855,6 +2855,7 @@ function slideTackle(P, dt) { /* (10, while P.slideT > 0, in her frame) the hits
   const pw = gravPt(P.pos).clone(), dir = gravDir(P.slideDir.clone()).normalize(), up = (GF.kind === 'flat' ? _sU.set(0, 1, 0) : gravUp(pw, _sU)).clone();
   if (!SLT.on) { for (const G of golems) if (G.alive && !P.slideHit.has(G) && Math.hypot(G.pos.x - pw.x, G.pos.z - pw.z) < 1.1) { P.slideHit.add(G); hurtGolem(G, 1, dir.clone()); G.vel.y = 6; } return; }
   const k = clamp(P.slideT / SLIDE.dur, 0, 1), right = _sR.crossVectors(dir, up).normalize().clone(); /* her right */
+  if (typeof FRX !== 'undefined' && FRX.on && (P.frxSlT = (P.frxSlT || 0) - dt) <= 0) { P.frxSlT = .06; const sp = Math.hypot(P.vel.x, P.vel.z); if (sp > 2) try { frxImpact(pw.clone().addScaledVector(dir, .55).addScaledVector(up, .6), .55 + sp * .04, .8 + sp / 12, dir); } catch (e) {} }   /* (12n) the slide tackle breaks through the fractured buildings: reach + power from her speed */
   /* THE HIT: enemies in her path -- launched, a hit-stop, a camera kick */
   for (const G of golems) { if (!G.alive || P.slideHit.has(G) || G.drop > 0) continue; if (G.pos.distanceTo(pw) > SLT.reach + (G.r || .5) * .5) continue;
     P.slideHit.add(G); hurtGolem(G, SLT.dmg, dir.clone().multiplyScalar(2.2)); G.vel.y = Math.max(G.vel.y || 0, SLT.knock); if (G.vel) G.vel.addScaledVector(dir, 4);
