@@ -121,6 +121,26 @@ A held gun in the normal flow: a rack slot, a loot pickup (orange), the 'flame' 
 - **Cost:** no lights, no new particle pool. The stream uses the barrels' 700-sprite Points (already one draw); live sprites are about 50 while held. The scorch ring adds 1 draw.
 - **Test:** `node tools/flamegif.mjs <outdir> [frames]` (?sb=tunnel: 3 golems, a barrel, 2 grown plant spots; the aim is held on them through JAX.flame.fire(on, x, z)). Result: images/feedback/flamethrower_tunnels.gif.
 
+## 3e. The WATER JET (Colin, Dec 18; src/12r_water.js): the flamethrower's pair
+
+A held gun in the normal flow: a rack slot, a loot pickup (blue), the 'water' entry in GUNS (09, no recoil). Hold fire: a pressurised ARC, up to ~12 m.
+- **The arc:** one ballistic curve per shot, marched once (wSolid + the ground, so it lands on the street over a tunnel) to where it first touches. On desktop (the mouse, top-down) the speed is solved so the arc LANDS ON THE CURSOR (3 to 12 m). A pad or TPS aim keeps the full arc.
+- **Droplets:** 14 per shot from a pooled 600-sprite Points (1 draw), born ALONG the curve with its velocity, so it reads as a rope at any frame rate; they die where it lands.
+- **At the hit:** splash flecks (03 debris) and a soft mist puff now and then.
+- **Enemies:** golems and hostile bots on the stream are SHOVED along it (position, not into walls; robots half, mechs a quarter). A small one soaked for ~0.25 s is KNOCKED OVER (popped off its feet). No damage.
+- **Fires go out**, with steam:
+  - burning enemies (12r_flame burnT);
+  - a lit barrel fuse, and a barrel's own flame (doused 25 s; 05 updateFire skips it);
+  - flame sprites near the hit;
+  - burning plant spots;
+  - the scorch's embers.
+- **Growth:** 12m's sown seeds take water like the sprayer's (w to 1 sprouts flowers or a meadow; keep on it for a tree). 12m's sprout step is run here when the nature sandbox isn't. Unsettled spots grow faster.
+- **Wet patches:** an instanced ring of 40 decals (1 draw). Dark glossy ground with a fake neon-sky reflection and ripples while fresh; they dry over ~40 s.
+- **Tank:** a bar under the crosshair. About 10 s of water; it refills after 1 s off the trigger. A pickup fills it.
+- **Sound:** a WebAudio hiss loop (a highpass jet plus a band of water rush).
+- **Cost:** no lights. Droplets live about 100 while held (1 draw), plus wet patches (1 draw).
+- **Test:** `node tools/watergif.mjs <outdir>` (?sb=tunnel: flame the golems first, then the water puts them out, douses the barrel, waters 7 sown seeds). Result: images/feedback/waterjet_tunnels.gif.
+
 ## 4. Next builds
 
 1. Tuning + assist multipliers (build 1019).

@@ -355,7 +355,7 @@ function fireEmit(x, y, z, k = 1, v = null) { const i = FLAME.i; FLAME.i = (FLAM
   if (v) { FLAME.vx[i] = v.x; FLAME.vy[i] = v.y; FLAME.vz[i] = v.z; FLAME.lf[i] *= .35; } }
 function updateFire(dt) {
   FLAME.mat.uniforms.uScale.value = renderer.domElement.height * .5 / Math.tan(camera.fov * Math.PI / 360);
-  for (const b of barrels) { if (!b.alive) continue; const d2 = b.pos.distanceToSquared(player.pos); if (d2 > 1600) continue;
+  for (const b of barrels) { if (!b.alive || (b.doused > clock && !(b.fuse >= 0))) continue; /* (12r) put out by the WATER JET for a while */ const d2 = b.pos.distanceToSquared(player.pos); if (d2 > 1600) continue;
     const fuse = b.fuse >= 0, rate = fuse ? FLAME.fuseRate : FLAME.rate; b.fireAcc = (b.fireAcc || 0) + dt * rate;
     while (b.fireAcc >= 1) { b.fireAcc--; fireEmit(b.pos.x, b.pos.y + .5, b.pos.z, fuse ? 1.6 : 1); } }
   let live = 0; for (let i = 0; i < FLAME.max; i++) { if (FLAME.age[i] >= FLAME.lf[i]) { FLAME.alp[i] = 0; continue; } live++; FLAME.age[i] += dt; const u = FLAME.age[i] / FLAME.lf[i];
