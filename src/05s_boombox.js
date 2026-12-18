@@ -1989,10 +1989,12 @@ const tpkFmt = n => n === Infinity ? '∞' : String(n);
     background: 'rgba(10,14,10,.22)', border: '1px solid rgba(255,255,255,.22)', touchAction: 'none', opacity: 'var(--hudop, .85)', color: 'rgba(255,255,255,.75)', boxShadow: '0 2px 0 rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.12)' });
   const st = document.createElement('style'); st.textContent = '#thrpick .ic { display: flex; } #thrpick .ct { position: absolute; right: 5px; bottom: 3px; font: 800 9px/1 system-ui, sans-serif; color: #fff; text-shadow: 0 1px 0 #000; }'
     + ' #thrpick.ld, body.corebar #thrpick.ld, body.corebar.cdock #thrpick.ld { border-color: var(--tpc, #ffd0ee) !important; border-width: 1.5px !important; } body.selecting #thrpick, body.film #thrpick, html.recmode #thrpick { display: none !important; }'
-    + ' #tpkmenu .ch { position: absolute; width: 62px; height: 62px; margin: -31px 0 0 -31px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;'
-    + ' background: rgba(10,14,22,.9); border: 2px solid var(--c); color: #fff; box-shadow: 0 3px 0 rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.14); transition: transform .08s; pointer-events: auto; touch-action: none; }'
-    + ' #tpkmenu .ch b { font: 800 7px/1 system-ui, sans-serif; letter-spacing: .1em; } #tpkmenu .ch i { font: 800 10px/1 system-ui, sans-serif; font-style: normal; opacity: .85; } #tpkmenu .ch.cur { box-shadow: 0 0 0 3px rgba(255,255,255,.35), 0 3px 0 rgba(0,0,0,.45); }'
-    + ' #tpkmenu .ch.empty { opacity: .4; } #tpkmenu .ch.hov { transform: scale(1.18); }';
+    + ' #tpkmenu .tray { background: rgba(10,12,22,.78); border: 1px solid rgba(255,255,255,.22); border-radius: 14px; box-shadow: 0 4px 0 rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.14); }'
+    + ' #tpkmenu .ch { position: relative; border-radius: 11px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; box-sizing: border-box;'
+    + ' background: rgba(255,255,255,.05); border: 1.5px solid rgba(255,255,255,.3); border-color: color-mix(in srgb, var(--c) 55%, transparent); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.12); transition: transform .08s; pointer-events: auto; touch-action: none; }'
+    + ' #tpkmenu .ch b { font: 800 6px/1 system-ui, sans-serif; letter-spacing: .08em; max-width: 42px; overflow: hidden; white-space: nowrap; } #tpkmenu .ch i { font: 800 10px/1 system-ui, sans-serif; font-style: normal; color: #fff; }'
+    + ' #tpkmenu .ch.cur { border: 2px solid var(--c); background: color-mix(in srgb, var(--c) 22%, rgba(10,12,22,.6)); } #tpkmenu .ch u { position: absolute; top: -5px; right: -5px; width: 14px; height: 14px; border-radius: 7px; background: var(--c); color: #101018; font: 900 9px/14px system-ui, sans-serif; text-align: center; text-decoration: none; box-shadow: 0 1px 0 rgba(0,0,0,.5); }'
+    + ' #tpkmenu .ch.empty { opacity: .4; } #tpkmenu .ch.hov { transform: scale(1.1); }';
   document.head.appendChild(st); document.body.appendChild(b); TPK.btn = b;
   const ring = document.createElement('div'); ring.style.cssText = 'position:fixed;z-index:40;pointer-events:none;display:none;width:60px;height:60px';
   ring.innerHTML = '<svg width="60" height="60" viewBox="0 0 60 60"><circle cx="30" cy="30" r="26" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="4"/><circle class="f" cx="30" cy="30" r="26" fill="none" stroke="#ffd0ee" stroke-width="4" stroke-linecap="round" stroke-dasharray="163.4" stroke-dashoffset="163.4" transform="rotate(-90 30 30)"/></svg>';
@@ -2006,13 +2008,24 @@ const tpkFmt = n => n === Infinity ? '∞' : String(n);
   addEventListener('pointerup', e => { const P = TPK.p; if (!P || e.pointerId !== P.id) return; TPK.p = null; ring.style.display = 'none';
     if (TPK.open && P.held) { const s = TPK.sel; if (s) { tpkPick(s.dataset.k, s); } return; } if (!TPK.open) tpkOpen(); }, true);   /* (a tap opens it too; a hold opens it + let go on a chip = pick) */
   for (const ev of ['touchstart', 'touchmove', 'touchend']) b.addEventListener(ev, e => { if (e.cancelable) e.preventDefault(); }, { passive: false }); }
+/* (his, on 2178: "the circles run off the right edge, DRONE and TURRET OVERLAP ... it needs to be designed better") THE TRAY: one glass panel of small
+   chips (TPK.cw x TPK.ch), laid out from the width there IS -- as many columns as fit the safe width, wrapping into more rows (more throwables = more rows,
+   never overlap) -- and PLACED by the HUD layout solver (hlaySolve: nearest to centred above the slot, inside the safe area, above the bottom bar, clear of the
+   gun / grenade / reload buttons, the maps, the panels). The loaded one: a bright border + a check. */
+TPK.cw = 46; TPK.chh = 54; TPK.gap = 6; TPK.padX = 7;
 function tpkOpen() { const b = TPK.btn, r = b.getBoundingClientRect(); if (!r.width) return; TPK.open = true; TPK.ring.style.display = 'none'; const M = TPK.menu; M.innerHTML = ''; TPK.chips = []; const K = tpkKinds(), n = K.length;
-  const cx = r.left + r.width / 2, by = r.top - 46, gap = 70, x0 = cx - (n - 1) * gap / 2;
-  K.forEach((k, i) => { const c = document.createElement('div'), cnt = tpkCount(k); c.className = 'ch' + (THR.cur === k ? ' cur' : '') + (cnt <= 0 ? ' empty' : ''); c.dataset.k = k; c.style.setProperty('--c', TPK_K[k].c);
-    let x = x0 + i * gap; x = Math.max(36, Math.min(innerWidth - 36, x)); const y = Math.max(40, by - (Math.abs(i - (n - 1) / 2) < .6 ? 6 : 0));
-    c.style.left = x + 'px'; c.style.top = y + 'px'; c.innerHTML = tpkSvg(k, 24) + '<b>' + TPK_K[k].n + '</b><i>' + tpkFmt(cnt) + '</i>';
-    c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); tpkPick(k, c); }); M.appendChild(c); TPK.chips.push(c); });
-  M.style.display = ''; try { sfxSet('ui', .6, 1.3, 1.4); haptic(12); } catch (e) {} }
+  const S = typeof SAFE !== 'undefined' ? SAFE : { l: 0, r: 0, t: 0, b: 0 }, W = innerWidth, avail = Math.max(TPK.cw + 2 * TPK.padX, W - S.l - S.r - 16), maxC = Math.max(1, Math.min(n, Math.floor((avail - 2 * TPK.padX + TPK.gap) / (TPK.cw + TPK.gap))));
+  /* every layout from one row (maxC columns) down to one column: each placed by the solver; the one whose bottom-centre lands nearest the slot wins (a narrow phone: two rows low beside the buttons beats one row mid-screen) */
+  const obst = typeof hlayObst === 'function' ? hlayObst().filter(q => q[4] !== 'corebar' && q[4] !== 'thrpick') : [], top = typeof HUDL !== 'undefined' && HUDL.rect && document.body.classList.contains('corebar') ? HUDL.rect.y : r.top, sx = r.left + r.width / 2;
+  let best = null; for (let c = maxC; c >= Math.max(1, Math.ceil(n / 4)); c--) { const rw = Math.ceil(n / c), w = c * TPK.cw + (c - 1) * TPK.gap + 2 * TPK.padX, h = rw * TPK.chh + (rw - 1) * TPK.gap + 2 * TPK.padX;
+    let xy = [Math.round(sx - w / 2), Math.round(r.top - 10 - h)], ok = true; try { const res = hlaySolve(w, h, xy, [S.l + 6, S.t + 6, W - S.r - 6, top - 6], obst); xy = res.xy; ok = res.ok; } catch (e) {}
+    const d = Math.hypot(xy[0] + w / 2 - sx, (xy[1] + h - (top - 10)) * 1.6) + (ok ? 0 : 1e6); if (!best || d < best.d) best = { c, rw, w, h, xy, ok, d }; }
+  const cols = best.c, rows = best.rw, tw = best.w, th = best.h; let x = best.xy[0], y = best.xy[1]; TPK.fit = best.ok;
+  const tray = document.createElement('div'); tray.className = 'tray'; tray.style.cssText = `position:absolute;width:${tw}px;height:${th}px;box-sizing:border-box;padding:${TPK.padX}px;display:grid;grid-template-columns:repeat(${cols},${TPK.cw}px);grid-auto-rows:${TPK.chh}px;gap:${TPK.gap}px`;
+  K.forEach(k => { const c = document.createElement('div'), cnt = tpkCount(k); c.className = 'ch' + (THR.cur === k ? ' cur' : '') + (cnt <= 0 ? ' empty' : ''); c.dataset.k = k; c.style.setProperty('--c', TPK_K[k].c);
+    c.innerHTML = tpkSvg(k, 20) + '<b>' + TPK_K[k].n.replace('PLANT BOMB', 'PLANT') + '</b><i>' + tpkFmt(cnt) + '</i>' + (THR.cur === k ? '<u>✓</u>' : '');
+    c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); tpkPick(k, c); }); tray.appendChild(c); TPK.chips.push(c); });
+  tray.style.left = x + 'px'; tray.style.top = y + 'px'; TPK.trayRect = [x, y, tw, th, cols, rows]; M.appendChild(tray); M.style.display = ''; try { sfxSet('ui', .6, 1.3, 1.4); haptic(12); } catch (e) {} }
 function tpkClose() { TPK.open = false; TPK.sel = null; TPK.menu.style.display = 'none'; TPK.ring.style.display = 'none'; }
 function tpkHover(x, y) { let best = null, bd = 40 * 40; for (const c of TPK.chips) { const q = c.getBoundingClientRect(), dx = q.left + q.width / 2 - x, dy = q.top + q.height / 2 - y, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = c; } }
   if (best !== TPK.sel) { if (TPK.sel) TPK.sel.classList.remove('hov'); TPK.sel = best; if (best) best.classList.add('hov'); } }

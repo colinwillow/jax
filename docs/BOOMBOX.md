@@ -553,3 +553,13 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
   - In the nature sandbox (NAT.on) it stays the grenade itself, unlimited.
   - Tested with a mocked API: offered with 5; one throw = one throwPod call (her hand, the grenade velocity), count 4.
   - (2175's API, final) the gate is JAX.nature.plantReady existing (12m is always loaded; the growth wakes on the first pod); the throw is throwGrenade(hand, vel, 'plant'). Tested against the real 12m in the city: offered with 5, one throw -> 4, no errors.
+- (his, on 2178: "the circles run off the right edge, DRONE and TURRET OVERLAP ... designed better") THE TRAY:
+  - One glass panel of small chips (46 x 54 rounded tiles: icon, short name, count) in a grid.
+  - Every layout from one row down to 4-per-column is placed by the HUD layout solver (hlaySolve: inside the safe area, above the bottom bar, clear of the gun / grenade / reload (LOW place), maps, panels); the one whose bottom-centre lands nearest the slot wins. More throwables = more rows, never overlap.
+  - The loaded one: its colour border + fill + a check badge.
+  - Measured (5 kinds):
+    - narrow 320 px: 2 x 3, x 101-213, y 324-512 (the bar at 522)
+    - wide 430 px: 5 x 1 over the bar
+    - landscape: 5 x 1 over the bar
+    - 0 chip overlaps, 0 off screen, 0 HUD buttons covered.
+  - The old cause: each 62 px circle was clamped to the screen edge one by one, so the last two landed on the same spot.
