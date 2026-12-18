@@ -6,6 +6,11 @@ There is ONE world, tiled with hexagon plots. Every sandbox we have built become
 generates a new seeded layout: roads along the plot borders, the pieces placed by tags and adjacency, a blended ground so the hexes never show,
 and a goal in every plot that reports to the world's objective layer. Adding a piece is one table row and one builder function.
 
+**The target is Colin's concept sheet:** `images/reference/hexworld/hex_world_concept.png`. Hex regions are raised **plateau ISLANDS** with cliff edges
+and waterfalls, floating in a sea of pink / purple clouds under a huge pink moon and a ringed sky, with **thin cyan neon seams** on the hex borders
+and mixed biomes per tile (ochre desert mesas, green grass, pink-blossom forest, dark city clusters). **HQ / HUB sits at the centre.** The tile flow is
+1. a base tile (same size), 2. add a sandbox (terrain, structures, gameplay), 3. blend & variety (merge, scale, cluster).
+
 Code: `src/12p_hexworld.js`. Sandbox: `?sb=hexworld&seed=N` (DEV PLACES: HEX WORLD). The main game boots it with the perf switch
 **PERFORMANCE: WORLD: HEX** (`jax.world`, read on the next jack-in). Colin decides when it becomes the default.
 
@@ -20,16 +25,17 @@ Code: `src/12p_hexworld.js`. Sandbox: `?sb=hexworld&seed=N` (DEV PLACES: HEX WOR
 ## 2. The REGISTRY (one row a piece)
 
 ```js
-{ id: 'pond', hexes: [[0, 0]], tags: ['water', 'nature'], near: { nature: 3 }, avoid: ['hive'], rarity: 2, min: 1, max: 2,
+{ id: 'pond', cat: 'EXPLORE', hexes: [[0, 0]], tags: ['water', 'nature'], near: { nature: 3 }, avoid: ['hive'], rarity: 2, min: 1, max: 2,
   cover: { c: 'sand', amp: .4, bowl: 2.4 },
   build: I => hxPond(I),                       // entity pieces: built when she comes within HXW.build m (110)
   lots: I => [...],                            // block-building pieces: lots emitted with the streaming chunks (cells)
-  point: { text: 'HOP THE STONES TO THE ISLAND', done: (I, P) => ... } }
+  point: { mission: 'ACTIVATE', text: 'HOP THE STONES TO THE ISLAND', done: (I, P) => ... } }
 ```
 
 | field | meaning |
 |---|---|
 | `id` | its name (on the map, in the HUD) |
+| `cat` | its TILE TYPE (the sheet's colour code, table below) |
 | `hexes` | its FOOTPRINT: axial offsets from its anchor. `[[0,0]]` is one hex; `[[0,0],[1,0],[0,1]]` is a 3-hex triangle (a district, a racetrack or stadium later) |
 | `tags` | what it is: city, nature, water, hive, landmark, filler... |
 | `near` | adjacency LIKES: tag -> a weight bonus for each neighbouring hex that carries it (a pond likes nature next to it) |
@@ -39,7 +45,30 @@ Code: `src/12p_hexworld.js`. Sandbox: `?sb=hexworld&seed=N` (DEV PLACES: HEX WOR
 | `cover` | the ground under it: a colour (HXC: city, grass, meadow, sand, plate, moss), a height amplitude `amp` (rolling ground), a `bowl` depth (a pond's dip) |
 | `build(I)` | builds an ENTITY piece (meshes, colliders, enemies). It returns what to tear down. `I` = the instance: `c` (centre), `hexes`, `seed`, and the piece's own state |
 | `lots(I)` | returns block-building LOTS for a city-type piece. The chunk build emits them as cells (hollow, `MEGA.cgHollow`), so they stream with the world |
-| `point` | its GOAL: a text + a test, run every frame once the piece is near. Done -> "PLOT CLEARED (n / m)" |
+| `point` | its GOAL: `mission` (its MISSION TYPE, table below) + a text + a test, run every frame once the piece is near. Done -> "PLOT CLEARED (n / m)" |
+| `centre` | the HQ / HUB: always placed on the centre hex |
+| `low` | sits lower than its neighbours (a pond's plateau) |
+
+**TILE TYPES (`cat`)**, coloured as on the sheet's generation map (the map frame tints each hex by them):
+
+| cat | colour | what goes there |
+|---|---|---|
+| `HQ` | violet | HQ / HUB: the centre. Headquarters / armory, the landing pad, the missions board later |
+| `COMBAT` | magenta | COMBAT / HIVE: hive nests, the orbital sphere's guards, boss plots |
+| `PUZZLE` | purple | PUZZLE / PLATFORMING: the sentry-cube puzzle tower (turret clams), parkour climbs |
+| `EXPLORE` | cyan | EXPLORATION / BIOME: natural biomes, gardens, ponds, mesas, blossom forest, city blocks to climb |
+| `EVENT` | pink | EVENT / SPECIAL: the orbital sphere event, timed pieces, rare visitors |
+| `LARGE` | gold | LARGE AREA (multi-hex): district, racetrack, stadium / arena, bridge district, industrial complex, ruins / megastructure |
+
+**MISSION TYPES (`point.mission`)**, the sheet's five:
+
+| mission | the goal | slice 1 |
+|---|---|---|
+| `COLLECT` | gather resources | the world's 3 SHARDS on the filler plateaus (one plot for all 3) |
+| `ELIMINATE` | clear a hive / a boss | (hive nest, next) |
+| `ACTIVATE` | switches, nodes, platforms | the pond's stones, the clam climb (shut the clams, climb them) |
+| `EXPLORE` | find an entrance / a hidden area / a summit | report in at HQ, find the spring, climb the tallest tower |
+| `RETRIEVE` | open a sphere / a crate | (the orbital sphere, next) |
 
 **To add a piece:** write its builder (anything that can be placed at `I.c`: most sandboxes already build at a spot) and add one row.
 That's all. The generator will find it.
@@ -48,6 +77,9 @@ Slice 1's pieces:
 
 | piece | footprint | tags | point |
 |---|---|---|---|
+| `hq` | 1 hex (the centre) | hq, city | EXPLORE: report in at HQ (the tower + the CYANIDE-triangle landing pad + a light beam) |
+| `mesa` | 1 hex | desert, filler | none: ochre rock pillars, some climbable |
+| `blossom` | 1 hex | nature, filler | none: the pink BLOSSOM trees (natTreeGeo) |
 | `cityblock` | 1 hex | city | climb the tallest tower |
 | `district` | 3 hexes | city, landmark | climb the district tower |
 | `garden` | 1 hex | nature | find the spring (the nature sandbox's trees: `natTreeGeo`, glowing flowers, a pool) |
@@ -69,7 +101,23 @@ Slice 1's pieces:
 4. **Lots** for the city pieces: inside one hex each, clear of the border roads.
 5. The plan takes **1 - 10 ms**.
 
-## 4. Blending (you never see the hexes)
+## 4. The look and the blending (the sheet: islands in the clouds, seams glowing)
+
+- **PLATEAUS:** every hex is an island top at its own height. The HQ is at 2 m; each hex steps 0 - 4.5 m from the one it was reached from
+  (0 - 10 m), ponds sit lower, and a multi-hex piece is one level. Between neighbours the ground forms a BANK, using sharper blend weights
+  (1.08 - d / R)^5, and steep banks colour to ROCK.
+- **THE RIM:** past the world's last hex side, a ragged CLIFF drops 48 m to the clouds, in rock colour, darkening downward.
+- **THE CLOUD SEA:** one drifting fbm plane (pink / violet) at -24 m, under everything. In the hex world the flat ground plane and the line
+  sheet at y 0 are hidden; the islands are the ground. Falling off the edge, into the clouds, puts her back on the start road.
+- **WATERFALLS:** a falling sheet (scrolling streaks) off the rim beside a pond / garden / blossom on the edge of the world, up to 3 a world.
+- **CYAN SEAMS:** every hex side that is not under a road glows (0.6 m wide, on the bank's surface; along the rim, at the plateau's lip).
+  Road sides are already outlined by the street shader's cyan edges.
+- **Distance:** in the hex world the fog reaches 260 m, so islands read across the gaps. The ground has a self-lit base (half its cover
+  colour), so it reads at dusk.
+- Still to do for the sheet's hero view: bigger height variety (mesas, tall spires), the huge pink moon + far landmark spires + the ring on the
+  horizon (sky work), and buildings with pink-lit towers.
+
+### Blending (you never see the hexes)
 
 - **One ground**, built per streaming chunk (a 2 m grid). At each point the **cover colour and height** are mixed from every hex near it,
   with a smooth weight (1.15 - d / R)^3, so colours and slopes cross the borders as gradients: a meadow rolls into a garden, sand fades in

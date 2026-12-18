@@ -9,22 +9,30 @@ var HXW_READY = false;
 const HXW = { on: /[?&]sb=hexworld\b/.test(location.search) || (!/[?&]sb=/.test(location.search) && (() => { try { return localStorage.getItem('jax.world') === 'HEX'; } catch (e) { return false; } })()),
   seed: (() => { const s = +(new URLSearchParams(location.search).get('seed')); return s > 0 ? s | 0 : 1 + ((Date.now() / 1000) | 0) % 99991; })(), R: 40, C: [-900, 0], plan: null, placed: false, btn: null, err: null, cam: null,
   build: 110, done: 0, toastT: 0, n: 0, stat: { chunks: 0, cells: 0 } };
-const HXC = { city: [.36, .34, .44], grass: [.2, .42, .22], meadow: [.32, .46, .2], sand: [.62, .56, .42], plate: [.42, .38, .5], moss: [.16, .34, .2] };
+const HXC = { city: [.36, .34, .44], grass: [.2, .42, .22], meadow: [.32, .46, .2], sand: [.62, .56, .42], plate: [.42, .38, .5], moss: [.16, .34, .2], ochre: [.7, .45, .24], blossom: [.34, .4, .26], hq: [.4, .36, .5], rock: [.3, .22, .26] };
 // ---- THE PIECE REGISTRY: one row = one piece. hexes: its footprint (axial offsets); tags; near: tag -> weight bonus per neighbouring hex with it;
 //      avoid: tags it won't sit next to; rarity (higher = more often); min / max per world; cover: ground colour + height (amp m, bowl m); build(I) on
 //      approach -> {}; lots(I) -> block-building lots (cells, built with the chunks); point: { text, done(I, P) }
+/* cat: the tile TYPE (the concept sheet's colour code: HQ / HUB, COMBAT / HIVE, PUZZLE / PLATFORMING, EXPLORATION / BIOME, EVENT / SPECIAL, LARGE AREA);
+   point.mission: the MISSION TYPE its goal is (COLLECT, ELIMINATE, ACTIVATE, EXPLORE, RETRIEVE) */
+const HXCAT = { HQ: '#9b6bff', COMBAT: '#ff2fa8', PUZZLE: '#d36bff', EXPLORE: '#38e0ff', EVENT: '#ff6fb0', LARGE: '#ffb84a' };
 const HEXP = [
-  { id: 'cityblock', hexes: [[0, 0]], tags: ['city'], near: { city: 2, road: 1 }, avoid: ['water'], rarity: 3, min: 1, max: 3, cover: { c: 'city', amp: 0 },
-    lots: I => hxCityLots(I), point: { text: 'CLIMB THE TALLEST TOWER', done: (I, P) => I.top && P.pos.y > I.top.y - 1.2 && Math.hypot(P.pos.x - I.top.x, P.pos.z - I.top.z) < 9 } },
-  { id: 'district', hexes: [[0, 0], [1, 0], [0, 1]], tags: ['city', 'landmark'], near: { city: 2 }, avoid: ['water'], rarity: 1, max: 1, cover: { c: 'city', amp: 0 },
-    lots: I => hxCityLots(I, 1), point: { text: 'CLIMB THE DISTRICT TOWER', done: (I, P) => I.top && P.pos.y > I.top.y - 1.2 && Math.hypot(P.pos.x - I.top.x, P.pos.z - I.top.z) < 9 } },
-  { id: 'garden', hexes: [[0, 0]], tags: ['nature'], near: { water: 3, nature: 1 }, avoid: [], rarity: 2, min: 1, max: 2, cover: { c: 'grass', amp: 1.6 },
-    build: I => hxGarden(I), point: { text: 'FIND THE SPRING IN THE GARDEN', done: (I, P) => I.spring && Math.hypot(P.pos.x - I.spring[0], P.pos.z - I.spring[1]) < 2.6 } },
-  { id: 'pond', hexes: [[0, 0]], tags: ['water', 'nature'], near: { nature: 3 }, avoid: ['hive'], rarity: 2, min: 1, max: 2, cover: { c: 'sand', amp: .4, bowl: 2.4 },
-    build: I => hxPond(I), point: { text: 'HOP THE STONES TO THE ISLAND', done: (I, P) => I.isle && Math.hypot(P.pos.x - I.isle[0], P.pos.z - I.isle[1]) < 2.2 && P.pos.y > I.isle[2] - .3 } },
-  { id: 'clamclimb', hexes: [[0, 0]], tags: ['hive', 'landmark'], near: { city: 1 }, avoid: ['water'], rarity: 1, min: 1, max: 1, cover: { c: 'plate', amp: 0 },
-    build: I => hxClamClimb(I), point: { text: 'SHUT THE CLAMS, CLIMB TO THE LEDGE', done: (I, P) => I.ledge && P.pos.y > I.ledge.max.y - .4 && P.pos.x > I.ledge.min.x - .3 && P.pos.x < I.ledge.max.x + .3 && P.pos.z > I.ledge.min.z - .3 && P.pos.z < I.ledge.max.z + .3 } },
-  { id: 'meadow', hexes: [[0, 0]], tags: ['nature', 'filler'], near: { nature: 1 }, avoid: [], rarity: 2, cover: { c: 'meadow', amp: 2.2 }, filler: 1 } ];
+  { id: 'hq', cat: 'HQ', hexes: [[0, 0]], tags: ['hq', 'city'], near: {}, avoid: [], rarity: 0, max: 1, cover: { c: 'hq', amp: 0 }, centre: 1,
+    lots: I => [{ x: I.c[0] + 6, z: I.c[1] - 6, box: 5, minT: 12, maxT: 18, lvl: [6, 10, 1], seed: I.seed }], build: I => hxHQ(I),
+    point: { mission: 'EXPLORE', text: 'REPORT IN AT HQ', done: (I, P) => I.pad && Math.hypot(P.pos.x - I.pad[0], P.pos.z - I.pad[1]) < 2.4 } },
+  { id: 'cityblock', cat: 'EXPLORE', hexes: [[0, 0]], tags: ['city'], near: { city: 2, hq: 2 }, avoid: ['water'], rarity: 3, min: 1, max: 3, cover: { c: 'city', amp: 0 },
+    lots: I => hxCityLots(I), point: { mission: 'EXPLORE', text: 'CLIMB THE TALLEST TOWER', done: (I, P) => I.top && P.pos.y > I.top.y - 1.2 && Math.hypot(P.pos.x - I.top.x, P.pos.z - I.top.z) < 9 } },
+  { id: 'district', cat: 'LARGE', hexes: [[0, 0], [1, 0], [0, 1]], tags: ['city', 'landmark'], near: { city: 2 }, avoid: ['water'], rarity: 1, max: 1, cover: { c: 'city', amp: 0 },
+    lots: I => hxCityLots(I, 1), point: { mission: 'EXPLORE', text: 'CLIMB THE DISTRICT TOWER', done: (I, P) => I.top && P.pos.y > I.top.y - 1.2 && Math.hypot(P.pos.x - I.top.x, P.pos.z - I.top.z) < 9 } },
+  { id: 'garden', cat: 'EXPLORE', hexes: [[0, 0]], tags: ['nature'], near: { water: 3, nature: 1 }, avoid: [], rarity: 2, min: 1, max: 2, cover: { c: 'grass', amp: 1.6 },
+    build: I => hxGarden(I), point: { mission: 'EXPLORE', text: 'FIND THE SPRING IN THE GARDEN', done: (I, P) => I.spring && Math.hypot(P.pos.x - I.spring[0], P.pos.z - I.spring[1]) < 2.6 } },
+  { id: 'pond', cat: 'EXPLORE', hexes: [[0, 0]], tags: ['water', 'nature'], near: { nature: 3, rim: 2 }, avoid: ['hive'], rarity: 2, min: 1, max: 2, cover: { c: 'sand', amp: .4, bowl: 2.4 }, low: 1,
+    build: I => hxPond(I), point: { mission: 'ACTIVATE', text: 'HOP THE STONES TO THE ISLAND', done: (I, P) => I.isle && Math.hypot(P.pos.x - I.isle[0], P.pos.z - I.isle[1]) < 2.2 && P.pos.y > I.isle[2] - .3 } },
+  { id: 'clamclimb', cat: 'PUZZLE', hexes: [[0, 0]], tags: ['hive', 'landmark'], near: { city: 1 }, avoid: ['water', 'hq'], rarity: 1, min: 1, max: 1, cover: { c: 'plate', amp: 0 },
+    build: I => hxClamClimb(I), point: { mission: 'ACTIVATE', text: 'SHUT THE CLAMS, CLIMB TO THE LEDGE', done: (I, P) => I.ledge && P.pos.y > I.ledge.max.y - .4 && P.pos.x > I.ledge.min.x - .3 && P.pos.x < I.ledge.max.x + .3 && P.pos.z > I.ledge.min.z - .3 && P.pos.z < I.ledge.max.z + .3 } },
+  { id: 'mesa', cat: 'EXPLORE', hexes: [[0, 0]], tags: ['desert', 'filler'], near: { desert: 2 }, avoid: ['water'], rarity: 2, cover: { c: 'ochre', amp: 1 }, filler: 1, build: I => hxMesa(I) },
+  { id: 'blossom', cat: 'EXPLORE', hexes: [[0, 0]], tags: ['nature', 'filler'], near: { nature: 2, water: 1 }, avoid: [], rarity: 2, cover: { c: 'blossom', amp: 1.4 }, filler: 1, build: I => hxBlossom(I) },
+  { id: 'meadow', cat: 'EXPLORE', hexes: [[0, 0]], tags: ['nature', 'filler'], near: { nature: 1 }, avoid: [], rarity: 1, cover: { c: 'meadow', amp: 2.2 }, filler: 1 } ];
 // ---- hex math (pointy-top axial q, r; size R = centre to corner)
 const hxCtr = (q, r) => [HXW.C[0] + HXW.R * Math.sqrt(3) * (q + r / 2), HXW.C[1] + HXW.R * 1.5 * r];
 const HXN = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
@@ -42,10 +50,15 @@ function hxPlan(seed) { const R = hxRng(seed * 2654435761 + 11), t0 = performanc
   const score = (P, q, r) => { let w = P.rarity; for (const [a, b] of P.hexes) for (const [dq, dr] of HXN) { const tg = tagsAt(q + a + dq, r + b + dr); for (const t of tg) { if (P.avoid.includes(t)) return 0; w += (P.near[t] || 0); } } return w; };
   const place = (P, q, r) => { const I = { P, q, r, hexes: P.hexes.map(([a, b]) => hex.get(K(q + a, r + b))), id: inst.length, seed: Math.floor(R() * 1e9), built: false, done: false };
     for (const h of I.hexes) h.piece = I; I.c = [I.hexes.reduce((s, h) => s + h.c[0], 0) / I.hexes.length, I.hexes.reduce((s, h) => s + h.c[1], 0) / I.hexes.length]; inst.push(I); count[P.id] = (count[P.id] || 0) + 1; return I; };
-  const order = H.slice().sort(() => R() - .5);
+  const order = H.slice().sort(() => R() - .5); place(HEXP.find(p => p.centre), 0, 0);   /* HQ / HUB at the centre, always */
   for (const P of HEXP.filter(p => p.min).sort(() => R() - .5)) for (let k = 0; k < P.min; k++) { let best = null, bw = 0; for (const h of order) { if (!fits(P, h.q, h.r)) continue; const w = score(P, h.q, h.r) + R() * .5; if (w > bw) { bw = w; best = h; } } if (best) place(P, best.q, best.r); }
   for (const h of order) { if (h.piece) continue; const opts = HEXP.filter(P => fits(P, h.q, h.r) && (P.max == null || (count[P.id] || 0) < P.max)).map(P => [P, score(P, h.q, h.r)]).filter(o => o[1] > 0);
     let t = opts.reduce((s, o) => s + o[1], 0), x = R() * t, pick = null; for (const o of opts) { if ((x -= o[1]) <= 0) { pick = o[0]; break; } } place(pick || HEXP.find(p => p.id === 'meadow'), h.q, h.r); }
+  /* PLATEAUS: every hex an island top at its own height, stepped out from the HQ (a neighbour within 3 m; ponds sit low); the world's rim drops to the clouds */
+  { const seen = new Set(['0,0']), Q = [hex.get('0,0')]; hex.get('0,0').ph = 2; for (let qi = 0; qi < Q.length; qi++) { const a = Q[qi]; for (const [dq, dr] of HXN) { const b = hex.get(K(a.q + dq, a.r + dr)); if (!b || seen.has(K(b.q, b.r))) continue; seen.add(K(b.q, b.r));
+      let ph = a.ph + [-3, -1.5, 0, 1.5, 3, 4.5][Math.floor(R() * 6)]; if (b.piece.P.low) ph = Math.min(ph, a.ph - 1.5); b.ph = Math.max(0, Math.min(10, ph)); Q.push(b); } }
+    for (const I of inst) if (I.hexes.length > 1) { const m = Math.max(...I.hexes.map(h => h.ph)); for (const h of I.hexes) h.ph = m; } }   /* a multi-hex piece is one level */
+  for (const h of H) h.rim = HXN.some(([dq, dr]) => !hex.has(K(h.q + dq, h.r + dr)));
   /* ROADS along the hex borders: a tree over the corner graph that touches every plot (+ one extra loop), chained into polylines */
   const V = new Map(), vk = ([x, z]) => Math.round(x * 10) + ',' + Math.round(z * 10), E = new Map();
   for (const h of H) for (let i = 0; i < 6; i++) { const a = hxCorner(h.q, h.r, i), b = hxCorner(h.q, h.r, (i + 1) % 6), ka = vk(a), kb = vk(b); V.set(ka, a); V.set(kb, b); const ek = ka < kb ? ka + '|' + kb : kb + '|' + ka; if (!E.has(ek)) E.set(ek, { a: ka, b: kb, hx: [] }); E.get(ek).hx.push(h); }
@@ -63,6 +76,13 @@ function hxPlan(seed) { const R = hxRng(seed * 2654435761 + 11), t0 = performanc
     chains.push({ pts: pts.map(k => V.get(k)), ends: [pts[0], pts[pts.length - 1]].map(k => deg.get(k) >= 3 ? 1 : 0), keys: pts }); }
   const junc = [...deg].filter(([, d]) => d >= 3).map(([k]) => V.get(k));
   const roads = chains.map(ch => hxRoad(ch)); const P = { seed, hex, H, inst, roads, junc, lots: [], N, ms: 0 }; HXW.plan = P;
+  /* the SEAMS: every hex side not under a road glows (the calling card), the rim's sides too */
+  P.edges = []; for (const [ek, e] of E) { if (on.has(ek)) continue; P.edges.push({ a: V.get(e.a), b: V.get(e.b), rim: e.hx.length === 1, h: e.hx }); }
+  /* the COLLECT mission: 3 SHARDS on filler plateaus (built on approach) */
+  { const F = inst.filter(I => I.P.filler).sort(() => R() - .5); P.shards = F.slice(0, 3).map(I => { const a = R() * 6.28, d = 6 + R() * 12; return { x: I.c[0] + Math.cos(a) * d, z: I.c[1] + Math.sin(a) * d, got: false, m: null }; }); }
+  /* WATERFALLS: off the rim beside each pond / garden / blossom on the edge of the world */
+  P.falls = []; for (const I of inst) { if (!['pond', 'garden', 'blossom'].includes(I.P.id)) continue; const h = I.hexes[0]; if (!h.rim) continue; for (let i = 0; i < 6; i++) { const [dq, dr] = HXN[i]; if (hex.has(K(h.q + dq, h.r + dr))) continue;
+      const [nx, nz] = hxCtr(h.q + dq, h.r + dr), mx = (h.c[0] + nx) / 2, mz = (h.c[1] + nz) / 2; P.falls.push({ x: mx, z: mz, ux: (nx - h.c[0]) / (HXW.R * Math.sqrt(3)), uz: (nz - h.c[1]) / (HXW.R * Math.sqrt(3)), top: h.ph }); if (P.falls.filter(f => f.top === h.ph).length >= 1) break; } if (P.falls.length >= 3) break; }
   for (const I of inst) if (I.P.lots) for (const L of I.P.lots(I) || []) { L.I = I; P.lots.push(L); }
   P.pieces = hxPieces(P); P.ms = +(performance.now() - t0).toFixed(1); return P; }
 // a road from a chain of border corners: densely sampled (Catmull through the corners: the hex angles round off into curves), ends trimmed at junctions
@@ -73,14 +93,15 @@ function hxPieces(P) { const out = []; for (const r of P.roads) { const k = Math
 // the roads' distance (for the ground's flattening + the lots' setback)
 function hxRoadD(x, z) { let d = 1e9; const P = HXW.plan; if (!P) return d; for (const r of P.roads) for (let i = 0; i <= r.n; i += 2) { const dd = (r.xs[i] - x) ** 2 + (r.zs[i] - z) ** 2; if (dd < d) d = dd; } for (const [jx, jz] of P.junc) { const dd = (jx - x) ** 2 + (jz - z) ** 2; if (dd < d) d = dd; } return Math.sqrt(d); }
 // ---- THE GROUND: each hex's cover (colour) + height, blended across the borders (smooth weights from every hex near), flattened under the roads
-function hxGround(x, z, wantCol) { const P = HXW.plan, Rr = HXW.R; let ws = 0, h = 0, c0 = 0, c1 = 0, c2 = 0; const [q0, r0] = hxAt(x, z);
-  for (let dq = -1; dq <= 1; dq++) for (let dr = -1; dr <= 1; dr++) { if (Math.abs(dq + dr) > 1) continue; const q = q0 + dq, r = r0 + dr, hh = P.hex.get(q + ',' + r), [cx, cz] = hxCtr(q, r), d = Math.hypot(x - cx, z - cz) / Rr;
-    let w = Math.max(0, 1.15 - d); w = w * w * w; if (w <= 0) continue; const cv = hh ? hh.piece.P.cover : { c: 'meadow', amp: 0 }, col = HXC[cv.c] || HXC.meadow;
-    let hv = 0; if (hh) { const s = hh.piece.seed % 997; if (cv.amp) hv += cv.amp * (.6 * Math.sin(x * .07 + s) * Math.cos(z * .06 - s * .3) + .4 * Math.sin(x * .17 - z * .13 + s * .7)); if (cv.bowl) { const bd = Math.hypot(x - hh.piece.c[0], z - hh.piece.c[1]) / (Rr * .62); hv -= cv.bowl * Math.max(0, 1 - bd * bd); } }
-    else hv = -.6;   /* outside the world: it sinks away a little */
-    ws += w; h += w * hv; c0 += w * col[0]; c1 += w * col[1]; c2 += w * col[2]; }
-  if (ws <= 0) return wantCol ? [0, HXC.meadow] : 0; h /= ws; const rd = hxRoadD(x, z), f = Math.min(1, Math.max(0, (rd - 7) / 9)), fs = f * f * (3 - 2 * f); h *= fs;   /* flat under the road + its sidewalks, easing out over 9 m */
-  if (!wantCol) return h; return [h, [c0 / ws, c1 / ws, c2 / ws], fs]; }
+function hxGround(x, z, wantCol) { const P = HXW.plan, Rr = HXW.R; let ws = 0, h = 0, det = 0, c0 = 0, c1 = 0, c2 = 0, dIn = 9; const [q0, r0] = hxAt(x, z);
+  for (let dq = -1; dq <= 1; dq++) for (let dr = -1; dr <= 1; dr++) { if (Math.abs(dq + dr) > 1) continue; const q = q0 + dq, r = r0 + dr, hh = P.hex.get(q + ',' + r); if (!hh) continue; const [cx, cz] = hxCtr(q, r), d = Math.hypot(x - cx, z - cz) / Rr; dIn = Math.min(dIn, d);
+    let w = Math.max(0, 1.08 - d); w = w * w * w * w * w; if (w <= 0) continue; const cv = hh.piece.P.cover, col = HXC[cv.c] || HXC.meadow, s = hh.piece.seed % 997;   /* sharper weights: plateau tops with BANKS between them */
+    let dv = 0; if (cv.amp) dv += cv.amp * (.6 * Math.sin(x * .07 + s) * Math.cos(z * .06 - s * .3) + .4 * Math.sin(x * .17 - z * .13 + s * .7)); if (cv.bowl) { const bd = Math.hypot(x - hh.piece.c[0], z - hh.piece.c[1]) / (Rr * .62); dv -= cv.bowl * Math.max(0, 1 - bd * bd); }
+    ws += w; h += w * hh.ph; det += w * dv; c0 += w * col[0]; c1 += w * col[1]; c2 += w * col[2]; }
+  const inW = P.hex.has(q0 + ',' + r0), jag = 1.3 * Math.sin(x * .41 + z * .23) + .8 * Math.sin(x * .13 - z * .37);   /* the rim: past the world's last hex side, a CLIFF to the clouds (a ragged edge) */
+  let cliff = 0; if (!inW) { const out = (dIn - .866) * Rr + jag; cliff = Math.min(1, Math.max(0, (out + 1.2) / 3.2)); }
+  if (ws <= 0) { const hh2 = -46; return wantCol ? [hh2, HXC.rock, 0, 1] : hh2; } h /= ws; det /= ws; const rd = hxRoadD(x, z), f = Math.min(1, Math.max(0, (rd - 7) / 9)), fs = f * f * (3 - 2 * f);   /* flat (no detail) under the roads */
+  let y = h + det * fs; y = y * (1 - cliff) + -46 * cliff; if (!wantCol) return y; return [y, [c0 / ws, c1 / ws, c2 / ws], fs, cliff]; }
 function hxIn(x, z) { const P = HXW.plan; if (!P) return false; const [q, r] = hxAt(x, z); if (P.hex.has(q + ',' + r)) return true; for (const [dq, dr] of HXN) if (P.hex.has((q + dq) + ',' + (r + dr))) return true; return false; }
 function hxFloor(x, z, y) { if (!HXW.on || !HXW.plan || !hxIn(x, z)) return null; return hxGround(x, z); }
 // the ground tile of one chunk: 2 m grid, vertex colours from the blend, the NEON GRID drawn on top in the shader (the calling card)
@@ -89,10 +110,12 @@ function hxGroundMat() { if (HXW.gmat) return HXW.gmat; const m = new THREE.Mesh
     sh.vertexShader = 'varying vec3 vHW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vHW = (modelMatrix * vec4(transformed, 1.)).xyz;');
     sh.fragmentShader = 'varying vec3 vHW; uniform float uGT;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       { vec2 g = abs(fract(vHW.xz / 4. + .5) - .5) * 4.; vec2 fw = max(fwidth(vHW.xz), vec2(1e-3)); float l = max(1. - smoothstep(0., fw.x * 1.2, g.x), 1. - smoothstep(0., fw.y * 1.2, g.y));
-        float fade = 1. - smoothstep(30., 70., length(vHW.xz - cameraPosition.xz)); totalEmissiveRadiance += vec3(.15, .85, 1.1) * l * .32 * fade * (.85 + .15 * sin(uGT * 1.5)); }`); };
-  m.customProgramCacheKey = () => 'hexground1'; m.name = 'hex world ground'; return (HXW.gmat = m); }
+        float fade = 1. - smoothstep(30., 70., length(vHW.xz - cameraPosition.xz)); totalEmissiveRadiance += vec3(.15, .85, 1.1) * l * .32 * fade * (.85 + .15 * sin(uGT * 1.5));
+        totalEmissiveRadiance += vColor.rgb * .5; }   /* the islands' own glow: the blended cover reads at dusk, near and far */`); };
+  m.customProgramCacheKey = () => 'hexground2'; m.name = 'hex world ground'; return (HXW.gmat = m); }
 function hxGroundTile(x0, z0, cs) { const n = 16, g = new THREE.PlaneGeometry(cs, cs, n, n); g.rotateX(-Math.PI / 2); g.translate(x0 + cs / 2, 0, z0 + cs / 2); const p = g.attributes.position, uv = g.attributes.uv, col = new Float32Array(p.count * 3); let any = false;
-  for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); if (hxIn(x, z)) any = true; const [h, c] = hxGround(x, z, true); p.setY(i, h - .03); uv.setXY(i, x / 6, z / 6); col[i * 3] = c[0]; col[i * 3 + 1] = c[1]; col[i * 3 + 2] = c[2]; }
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); if (hxIn(x, z)) any = true; const [h, c, , cl] = hxGround(x, z, true); p.setY(i, h - .03); uv.setXY(i, x / 6, z / 6 + h / 6); const k = Math.min(1, cl * 1.4), R0 = HXC.rock, dk = 1 - .5 * Math.min(1, Math.max(0, -h / 40)); col[i * 3] = (c[0] * (1 - k) + R0[0] * k) * dk; col[i * 3 + 1] = (c[1] * (1 - k) + R0[1] * k) * dk; col[i * 3 + 2] = (c[2] * (1 - k) + R0[2] * k) * dk; }
+  { const N1 = n + 1; for (let a = 0; a < N1; a++) for (let b = 0; b < N1; b++) { const i = a * N1 + b, y = p.getY(i), gx = Math.abs(p.getY(a * N1 + Math.min(n, b + 1)) - p.getY(a * N1 + Math.max(0, b - 1))), gz = Math.abs(p.getY(Math.min(n, a + 1) * N1 + b) - p.getY(Math.max(0, a - 1) * N1 + b)), st = Math.min(1, Math.max(0, (Math.max(gx, gz) / (2 * cs / n) - .55) / .6)); if (st > 0) { const R0 = HXC.rock; for (let c3 = 0; c3 < 3; c3++) col[i * 3 + c3] = col[i * 3 + c3] * (1 - st) + R0[c3] * .9 * st; } void y; } }   /* banks + cliffs read as ROCK */
   if (!any) { g.dispose(); return null; } g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, hxGroundMat()); m.receiveShadow = true; m.name = 'hex ground'; return m; }
 // ---- CITY lots inside a piece's hexes (the block buildings: 02 megaPlan / megaEmit, hollow), clear of the border roads
 function hxCityLots(I, big) { const R = hxRng(I.seed), out = [], taken = [], inH = (x, z, h) => { const [q, r] = hxAt(x, z); return h.q === q && h.r === r; };
@@ -130,22 +153,60 @@ function hxClamClimb(I) { const [cx, cz] = I.c, R = hxRng(I.seed), a = R() * 6.2
   const ex = Math.abs(f.x) * d / 2 + Math.abs(r.x) * w / 2, ez = Math.abs(f.z) * d / 2 + Math.abs(r.z) * w / 2; I.ledge = { min: new THREE.Vector3(lc.x - ex, g0, lc.z - ez), max: new THREE.Vector3(lc.x + ex, lt, lc.z + ez), m: box, surf: 'metal' }; STATIC.push(I.ledge);
   const lip = new THREE.Mesh(new THREE.BoxGeometry(w, .12, .12), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, .6, 1.6), toneMapped: false })); lip.position.set(lc.x, lt + .06, lc.z).addScaledVector(f, -d / 2); lip.rotation.y = yaw; scene.add(lip);
   return { g: box, extra: [lip], statics: [I.ledge], clams }; }
+// ---- HQ / HUB: the tower (a lot) + the landing PAD with the CYANIDE triangle, a beam of light over it
+function hxHQ(I) { const [cx, cz] = I.c, px = cx - 9, pz = cz + 8, y = hxGround(px, pz), g = new THREE.Group(); scene.add(g); I.pad = [px, pz];
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.5, .3, 6), new THREE.MeshStandardMaterial({ color: 0x3b3550, roughness: .5, metalness: .6 })); base.position.set(px, y + .15, pz); g.add(base);
+  const tri = new THREE.Shape(); tri.moveTo(0, 2); tri.lineTo(1.73, -1); tri.lineTo(-1.73, -1); tri.lineTo(0, 2); const hole = new THREE.Path(); hole.moveTo(0, 1.1); hole.lineTo(.95, -.55); hole.lineTo(-.95, -.55); hole.lineTo(0, 1.1); tri.holes.push(hole);
+  const em = new THREE.Mesh(new THREE.ShapeGeometry(tri), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, .5, 1.7), toneMapped: false, side: THREE.DoubleSide })); em.rotation.x = -Math.PI / 2; em.position.set(px, y + .32, pz); g.add(em);
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(.5, 1.6, 60, 12, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(.9, .3, 1.2), transparent: true, opacity: .12, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })); beam.position.set(px, y + 30, pz); g.add(beam);
+  return { g }; }
+// ---- MESA (desert filler): ochre rock pillars + slabs, flat-topped, some climbable (STATIC tops)
+function hxMesa(I) { const R = hxRng(I.seed), [cx, cz] = I.c, g = new THREE.Group(), statics = []; scene.add(g); const mat = new THREE.MeshStandardMaterial({ color: 0xa0643a, roughness: .95 }), cap = new THREE.MeshStandardMaterial({ color: 0xc08a4e, roughness: .9 });
+  for (let k = 0; k < 6; k++) { const a = R() * 6.28, d = 5 + R() * 20, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d; if (hxRoadD(x, z) < 11) continue; const w = 2.5 + R() * 4, dd = 2.5 + R() * 4, hh = 2 + R() * 7, y = hxGround(x, z) - .5;
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, hh, dd), mat); m.position.set(x, y + hh / 2, z); m.castShadow = m.receiveShadow = true; g.add(m); const c = new THREE.Mesh(new THREE.BoxGeometry(w + .5, .5, dd + .5), cap); c.position.set(x, y + hh + .25, z); g.add(c);
+    statics.push({ min: new THREE.Vector3(x - w / 2, y, z - dd / 2), max: new THREE.Vector3(x + w / 2, y + hh + .5, z + dd / 2), m: null, surf: 'concrete' }); }
+  for (const q of statics) STATIC.push(q); return { g, statics }; }
+// ---- BLOSSOM (forest filler): the nature sandbox's pink BLOSSOM trees (natTreeGeo), fully grown
+function hxBlossom(I) { const R = hxRng(I.seed), [cx, cz] = I.c, g = new THREE.Group(); scene.add(g); const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8 });
+  for (let k = 0; k < 7; k++) { const a = R() * 6.28, d = 4 + R() * 22, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d; if (hxRoadD(x, z) < 11) continue;
+    try { const TG = natTreeGeo(Math.floor(R() * 1e9), R() < .75 ? 'BLOSSOM' : 'BIRCH'); const t = new THREE.Group(); t.position.set(x, hxGround(x, z) - .05, z); t.scale.setScalar(1.2 + R() * .6); for (const geo of [TG.br, TG.lf, TG.bl]) if (geo) t.add(new THREE.Mesh(geo, mat)); g.add(t); } catch (e) { HXW.err = 'blossom: ' + e.message; } }
+  return { g }; }
+// ---- a WATERFALL off the rim: a falling sheet (scrolling streaks) from the plateau's lip down into the clouds
+function hxFall(F) { const top = F.top + .2, bot = -40, H = top - bot, g = new THREE.PlaneGeometry(7, H, 1, 1); if (!HXW.fmat) HXW.fmat = new THREE.ShaderMaterial({ uniforms: { uT: typeof GLOWU !== 'undefined' ? GLOWU.uGT : { value: 0 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    vertexShader: 'varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: 'uniform float uT; varying vec2 vU; float h(float n) { return fract(sin(n) * 43758.5); } void main() { float x = vU.x * 18., col = floor(x), s = h(col) * .6 + .7; float v = fract(vU.y * 6. + uT * 1.6 * s + h(col + 3.)); float st = smoothstep(.0, .35, v) * (1. - smoothstep(.5, 1., v)); float edge = smoothstep(0., .12, vU.x) * smoothstep(1., .88, vU.x); float a = (.35 + .5 * st) * edge * (.55 + .45 * vU.y); gl_FragColor = vec4(mix(vec3(.55, .85, 1.), vec3(1.), st) * 1.3, a); }' });
+  const m = new THREE.Mesh(g, HXW.fmat); m.position.set(F.x + F.ux * .6, bot + H / 2, F.z + F.uz * .6); m.rotation.y = Math.atan2(F.ux, F.uz); m.name = 'hex waterfall'; return m; }
+// ---- THE CLOUD SEA under the islands (one draw, fbm, pink + violet, drifting)
+function hxSea() { if (HXW.sea) return; const g = new THREE.PlaneGeometry(2400, 2400, 1, 1); g.rotateX(-Math.PI / 2);
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { uT: typeof GLOWU !== 'undefined' ? GLOWU.uGT : { value: 0 } }, depthWrite: true,
+    vertexShader: 'varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: `uniform float uT; varying vec3 vW; float hs(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hs(i), hs(i + vec2(1, 0)), f.x), mix(hs(i + vec2(0, 1)), hs(i + vec2(1, 1)), f.x), f.y); }
+      float fb(vec2 p) { float a = .5, s = 0.; for (int i = 0; i < 5; i++) { s += a * n2(p); p *= 2.03; a *= .5; } return s; }
+      void main() { vec2 p = vW.xz / 60. + vec2(uT * .012, uT * .007); float c = fb(p) * .75 + fb(p * 2.7 - uT * .02) * .35; float d = length(vW.xz - cameraPosition.xz);
+        vec3 lo = vec3(.32, .14, .42), hi = vec3(1., .62, .9), col = mix(lo, hi, smoothstep(.35, .95, c)); col += vec3(.35, .1, .3) * smoothstep(.7, 1.1, c); col = mix(col, vec3(.86, .56, .86), smoothstep(250., 1000., d)); gl_FragColor = vec4(col, 1.); }` }));
+  m.position.set(HXW.C[0], -24, HXW.C[1]); m.name = 'hex cloud sea'; m.frustumCulled = false; scene.add(m); HXW.sea = m; }
 // ---- THE CHUNK BUILD (02 genChunkG hands a world chunk here): its ground tile, road pieces, junction pads, lots -> cells
 function* hxChunkG(ch) { const cs = CH.size, x0 = ch.cx * cs - cs / 2, z0 = ch.cz * cs - cs / 2, P = HXW.plan, own = (x, z) => x >= x0 && x < x0 + cs && z >= z0 && z < z0 + cs;
   if (!P) { ch.skip = 1; return ch; } const gt = hxGroundTile(x0, z0, cs); if (!gt) { ch.skip = 1; return ch; } scene.add(gt); ch.decor.push(gt);
   CUR = ch; recording = true;
-  const acc = {}; for (const pc of P.pieces) { if (!own(pc.x, pc.z)) continue; const r = pc.r, pts = []; for (let i = pc.i0; i <= pc.i1; i++) pts.push([r.xs[i], r.zs[i]]); if (pts.length < 3) continue; streetGeo({ pts, road: r.w, side: r.side, lampEvery: 22, y: GRID.y }, acc); }
+  const acc = {}; for (const pc of P.pieces) { if (!own(pc.x, pc.z)) continue; const r = pc.r, pts = []; for (let i = pc.i0; i <= pc.i1; i++) pts.push([r.xs[i], r.zs[i]]); if (pts.length < 3) continue; const span = pc.i1 - pc.i0, hf = u => { const i = pc.i0 + u * span, a = Math.floor(i), f2 = i - a, b = Math.min(r.n, a + 1); return hxGround(r.xs[a], r.zs[a]) * (1 - f2) + hxGround(r.xs[b], r.zs[b]) * f2; }; streetGeo({ pts, road: r.w, side: r.side, lampEvery: 22, y: GRID.y, hf }, acc); }   /* the road rides the plateaus' banks */
   if (Object.keys(acc).some(k => Array.isArray(acc[k]) && acc[k].length)) for (const m of streetMeshes(acc, 7, ch.cx * cs, ch.cz * cs)) { m.userData.street = 1; scene.add(m); ch.decor.push(m); }
-  for (const [jx, jz] of P.junc) { if (!own(jx, jz)) continue; const M = streetMats(7), gj = new THREE.CircleGeometry(9.5, 6); gj.rotateX(-Math.PI / 2); gj.rotateY(Math.PI / 6); gj.translate(jx, GRID.y - .003, jz); const uv = gj.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, .2, uv.getY(i)); const m = new THREE.Mesh(gj, M.road); m.receiveShadow = true; scene.add(m); ch.decor.push(m); }   /* a junction pad (plain asphalt: no lane lines) */
+  { const sg = []; for (const e of P.edges) { const mx = (e.a[0] + e.b[0]) / 2, mz = (e.a[1] + e.b[1]) / 2; if (!own(mx, mz)) continue; const L = Math.hypot(e.b[0] - e.a[0], e.b[1] - e.a[1]), n = Math.ceil(L / 2), ux = (e.b[0] - e.a[0]) / L, uz = (e.b[1] - e.a[1]) / L;
+      for (let q = 0; q < n; q++) { const f0 = q / n, f1 = (q + 1) / n, ax = e.a[0] + (e.b[0] - e.a[0]) * f0, az = e.a[1] + (e.b[1] - e.a[1]) * f0, bx = e.a[0] + (e.b[0] - e.a[0]) * f1, bz = e.a[1] + (e.b[1] - e.a[1]) * f1;
+        const ya = e.rim ? Math.max(...e.h.map(hh => hh.ph)) : hxGround(ax, az), yb = e.rim ? ya : hxGround(bx, bz), w = .32, ox = -uz * w, oz = ux * w;
+        sg.push(ax - ox, ya + .07, az - oz, bx - ox, yb + .07, bz - oz, bx + ox, yb + .07, bz + oz, ax - ox, ya + .07, az - oz, bx + ox, yb + .07, bz + oz, ax + ox, ya + .07, az + oz); } }
+    if (sg.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(sg, 3)); if (!HXW.smat) { HXW.smat = new THREE.MeshBasicMaterial({ color: new THREE.Color(.35, 2.2, 2.8), toneMapped: false, side: THREE.DoubleSide }); HXW.smat.name = 'hex seam'; } const m = new THREE.Mesh(g, HXW.smat); m.name = 'hex seams'; scene.add(m); ch.decor.push(m); } }   /* the CYAN SEAMS */
+  for (const F of P.falls || []) { if (!own(F.x, F.z)) continue; const m = hxFall(F); scene.add(m); ch.decor.push(m); }
+  for (const [jx, jz] of P.junc) { if (!own(jx, jz)) continue; const M = streetMats(7), gj = new THREE.CircleGeometry(9.5, 6); gj.rotateX(-Math.PI / 2); gj.rotateY(Math.PI / 6); gj.translate(jx, GRID.y - .003 + hxGround(jx, jz), jz); const uv = gj.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, .2, uv.getY(i)); const m = new THREE.Mesh(gj, M.road); m.receiveShadow = true; scene.add(m); ch.decor.push(m); }   /* a junction pad (plain asphalt: no lane lines) */
   recording = false; CUR = null; yield 1; CUR = ch; recording = true; let nb = 0;
   for (const L of P.lots) { if (!own(L.x, L.z)) continue; const Rb = rng(L.seed & 65535, (L.seed >> 16) & 65535), Pl = megaPlan(L.x, L.z, Rb, { box: L.box, minT: L.minT, maxT: L.maxT, towerP: L.lvl[2], towerUp: [1, L.lvl[1]] });
-    for (const [t, hv] of Pl.H) Pl.H.set(t, Math.max(1, Math.min(L.lvl[1], hv + L.lvl[0] - 1))); MEGA.cgHollow = true; let o = null; try { o = megaEmit(Pl); } finally { MEGA.cgHollow = false; }
+    for (const [t, hv] of Pl.H) Pl.H.set(t, Math.max(1, Math.min(L.lvl[1], hv + L.lvl[0] - 1))); { const hb = Math.ceil(Math.max(0, hxGround(L.x, L.z)) / (MEGA.lvl * CELL)); if (hb) for (const [t, hv] of Pl.H) Pl.H.set(t, hv + hb); } MEGA.cgHollow = true;   /* on a plateau: its base buried, a level per 2.5 m of rise */ let o = null; try { o = megaEmit(Pl); } finally { MEGA.cgHollow = false; }
     if (o && o.top && (!L.I.top || o.top.y > L.I.top.y)) L.I.top = o.top; nb++; if (nb % 2 === 0) { recording = false; CUR = null; yield 1; CUR = ch; recording = true; } }
   recording = false; CUR = null; yield 1;
   { const K = ch.keys, B = CHSTG.faceB; if (CHSTG.live && K.length > B) { for (let i = 0; i < K.length; i += B) { cellFacesKeys(K.slice(i, i + B)); yield 1; } } else cellFacesKeys(K); }
   ch.hx = 1; ch.appear = 0; appearing.push(ch); appearStep(ch, 0); HXW.stat.chunks++; HXW.stat.cells += ch.keys.length; cellsDirty(); return ch; }
 // ---- build / NEW SEED / her start / the objective layer
-function hxClearPieces() { const P = HXW.plan; if (!P) return; for (const I of P.inst) { const B = I.B; if (!B) continue; for (const o of [B.g, ...(B.extra || [])]) if (o) { scene.remove(o); o.traverse && o.traverse(q => { if (q.isMesh) q.geometry.dispose(); }); }
+function hxClearPieces() { const P = HXW.plan; if (!P) return; for (const sh of P.shards || []) if (sh.m) { scene.remove(sh.m); sh.m = null; } for (const I of P.inst) { const B = I.B; if (!B) continue; for (const o of [B.g, ...(B.extra || [])]) if (o) { scene.remove(o); o.traverse && o.traverse(q => { if (q.isMesh) q.geometry.dispose(); }); }
     for (const s of B.statics || []) { const i = STATIC.indexOf(s); if (i >= 0) STATIC.splice(i, 1); } for (const C of B.clams || []) { try { if (C && typeof clamKill === 'function') clamKill(C); else if (C && C.root) { scene.remove(C.root); const i = CLAM.list.indexOf(C); if (i >= 0) CLAM.list.splice(i, 1); } } catch (e) {} } } }
 function hxReload() { for (const [k, ch] of [...chunks]) { if (!ch.hx && !(HXW.plan && hxIn(ch.cx * CH.size, ch.cz * CH.size))) continue; try { unloadChunk(ch); } catch (e) { console.warn('hex world unload', e); } chunks.delete(k); } }
 function hxBuild(seed) { hxClearPieces(); HXW.plan = null; const P = hxPlan(seed); HXW.seed = seed; HXW.n++; HXW.err = null; HXW.done = 0;
@@ -153,9 +214,14 @@ function hxBuild(seed) { hxClearPieces(); HXW.plan = null; const P = hxPlan(seed
 function hxSeed(n) { hxClearPieces(); hxReload(); hxBuild(n > 0 ? n | 0 : 1 + Math.floor(Math.random() * 99991)); hxPlace(player); if (HXW.btn) HXW.btn.lbl(); try { const u = new URL(location.href); u.searchParams.set('seed', HXW.seed); history.replaceState(null, '', u); } catch (e) {} return hxInfo(); }
 function hxPlace(P) { const S = HXW.plan && HXW.plan.start; if (!S || !P) return; P.pos.set(S.x, hxGround(S.x, S.z) + .1, S.z); P.vel.set(0, 0, 0); P.yaw = S.yaw; try { camYaw = S.yaw; } catch (e) {} HXW.placed = true; }
 function hxInfo() { const P = HXW.plan; if (!P) return null; const by = {}; for (const I of P.inst) by[I.P.id] = (by[I.P.id] || 0) + 1;
-  return { seed: P.seed, hexes: P.N, pieces: by, roads: P.roads.length, km: +(P.roads.reduce((a, r) => a + r.L, 0) / 1000).toFixed(2), junctions: P.junc.length, lots: P.lots.length, ms: P.ms, done: P.inst.filter(I => I.done).length, goals: P.inst.filter(I => I.P.point).length, stat: HXW.stat }; }
+  return { seed: P.seed, hexes: P.N, pieces: by, roads: P.roads.length, km: +(P.roads.reduce((a, r) => a + r.L, 0) / 1000).toFixed(2), junctions: P.junc.length, lots: P.lots.length, ms: P.ms, done: HXW.done, goals: P.inst.filter(I => I.P.point).length + (P.shards && P.shards.length ? 1 : 0), cats: P.inst.reduce((o, I) => (o[I.P.cat] = (o[I.P.cat] || 0) + 1, o), {}), falls: (P.falls || []).length, seams: (P.edges || []).length, stat: HXW.stat }; }
 function hxTick(P, dt) { if (!HXW.on || !P) return; if (!HXW.plan) { try { hxBuild(HXW.seed); hxReload(); hxPlace(P); hxUI(); } catch (e) { HXW.err = String(e && e.message || e); console.warn('hex world', e); } return; }
   if (!HXW.placed || !hxIn(P.pos.x, P.pos.z) && Math.hypot(P.pos.x - HXW.C[0], P.pos.z - HXW.C[1]) > 400) hxPlace(P);   /* (the game's own spawn runs after the first frame) */
+  if (P.pos.y < -18) { hxPlace(P); try { lootToast('OFF THE EDGE -- BACK ON THE ROAD', 0xff7ad0); } catch (e) {} }   /* a fall off a plateau's rim: into the clouds, back to the start */
+  hxSea(); if (scene.fog && scene.fog.far < 260) { scene.fog.near = 80; scene.fog.far = 260; }   /* the islands read far (the hex world only) */
+  if (HXW.sea) HXW.sea.position.set(HXW.C[0], -24, HXW.C[1]);
+  { const S = HXW.plan.shards || []; for (const sh of S) { if (sh.got) continue; const d = Math.hypot(P.pos.x - sh.x, P.pos.z - sh.z); if (!sh.m && d < HXW.build) { const y = hxGround(sh.x, sh.z); sh.m = new THREE.Mesh(new THREE.OctahedronGeometry(.55, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(.4, 2.2, 2.6), toneMapped: false })); sh.m.position.set(sh.x, y + 1.3, sh.z); sh.m.scale.y = 1.8; scene.add(sh.m); }
+      if (sh.m) { sh.m.rotation.y += dt * 2; sh.m.position.y += Math.sin(performance.now() / 300) * .004; if (d < 1.6 && Math.abs(P.pos.y + 1 - sh.m.position.y) < 2) { sh.got = true; scene.remove(sh.m); sh.m.geometry.dispose(); const n = S.filter(q => q.got).length; try { lootToast('SHARD ' + n + ' / ' + S.length + (n === S.length ? ' -- COLLECT MISSION DONE' : ''), 0x5fffd0); sfxSet('ping', .5, 1.6, 1.9); } catch (e) {} if (n === S.length) HXW.done++; } } } }
   for (const I of HXW.plan.inst) { if (!I.built && I.P.build && Math.hypot(P.pos.x - I.c[0], P.pos.z - I.c[1]) < HXW.build) { I.built = true; try { I.B = I.P.build(I) || {}; } catch (e) { HXW.err = I.P.id + ': ' + e.message; console.warn('hex piece', I.P.id, e); } }
     if (!I.done && I.P.point) { let ok = false; try { ok = I.P.point.done(I, P); } catch (e) {} if (ok) { I.done = true; HXW.done++; const tot = HXW.plan.inst.filter(q => q.P.point).length; try { lootToast('PLOT CLEARED: ' + I.P.point.text + '  (' + HXW.done + ' / ' + tot + ')', 0x5fffd0); sfxSet('ping', .5, 1.4, 1.6); } catch (e) {} } } }
   HXW.toastT -= dt; if (HXW.toastT <= 0) { HXW.toastT = 1e9; try { const g = HXW.plan.inst.filter(q => q.P.point).map(q => q.P.point.text); lootToast('HEX WORLD: ' + g.length + ' PLOTS TO FIND -- ' + g.slice(0, 2).join(' / ') + (g.length > 2 ? ' ...' : ''), 0x5fffd0); } catch (e) {} } }
@@ -166,17 +232,21 @@ function hxMap(px = 900) { const P = HXW.plan; if (!P) return null; const c = do
   const mcx = (bx0 + bx1) / 2, mcz = (bz0 + bz1) / 2, span = Math.max(bx1 - bx0, bz1 - bz0) + HXW.R * 2.6, k = px / span, X = x => (x - mcx + span / 2) * k, Z = z => (z - mcz + span / 2) * k;
   g.fillStyle = '#12111a'; g.fillRect(0, 0, px, px); const step = 6;
   for (let a = 0; a < px; a += step) for (let b = 0; b < px; b += step) { const x = mcx - span / 2 + (a + step / 2) / k, z = mcz - span / 2 + (b + step / 2) / k; if (!hxIn(x, z)) continue; const [h, col] = hxGround(x, z, true), l = .8 + h * .06; g.fillStyle = `rgb(${col[0] * 255 * l | 0},${col[1] * 255 * l | 0},${col[2] * 255 * l | 0})`; g.fillRect(a, b, step, step); }
-  g.strokeStyle = 'rgba(120,240,255,.16)'; g.lineWidth = 1; for (const h of P.H) { g.beginPath(); for (let i = 0; i <= 6; i++) { const [x, z] = hxCorner(h.q, h.r, i % 6); if (!i) g.moveTo(X(x), Z(z)); else g.lineTo(X(x), Z(z)); } g.stroke(); }
+  for (const h of P.H) { g.fillStyle = (HXCAT[h.piece.P.cat] || '#888') + '40'; g.beginPath(); for (let i = 0; i <= 6; i++) { const [x, z] = hxCorner(h.q, h.r, i % 6); if (!i) g.moveTo(X(x), Z(z)); else g.lineTo(X(x), Z(z)); } g.fill(); }   /* the tile TYPE tint (the sheet's code) */
+  g.strokeStyle = 'rgba(90,240,255,.85)'; g.lineWidth = 1.6; for (const h of P.H) { g.beginPath(); for (let i = 0; i <= 6; i++) { const [x, z] = hxCorner(h.q, h.r, i % 6); if (!i) g.moveTo(X(x), Z(z)); else g.lineTo(X(x), Z(z)); } g.stroke(); }
   for (const r of P.roads) { for (const [w, col] of [[(r.w + 2 * r.side) * k, '#a9a4bc'], [r.w * k, '#2e2d3a']]) { g.strokeStyle = col; g.lineWidth = w; g.lineJoin = 'round'; g.beginPath(); for (let i = 0; i <= r.n; i++) { if (!i) g.moveTo(X(r.xs[i]), Z(r.zs[i])); else g.lineTo(X(r.xs[i]), Z(r.zs[i])); } g.stroke(); } }
   for (const [jx, jz] of P.junc) { g.fillStyle = '#2e2d3a'; g.beginPath(); g.arc(X(jx), Z(jz), 9 * k, 0, 6.29); g.fill(); }
   for (const L of P.lots) { const hh = L.box * 1.5 * k; g.fillStyle = L.lvl[1] >= 7 ? '#9d8acb' : '#6f6596'; g.fillRect(X(L.x) - hh, Z(L.z) - hh, hh * 2, hh * 2); }
-  const COL = { cityblock: '#c9c2ff', district: '#ffd36a', garden: '#7dff9a', pond: '#6fd0ff', clamclimb: '#ff7ad0', meadow: '#b8d89a' };
-  g.textAlign = 'center'; for (const I of P.inst) { g.fillStyle = COL[I.P.id] || '#fff'; g.font = '700 15px system-ui'; g.fillText(I.P.id.toUpperCase(), X(I.c[0]), Z(I.c[1])); if (I.P.point) { g.font = '11px system-ui'; g.fillStyle = 'rgba(255,255,255,.75)'; g.fillText(I.P.point.text, X(I.c[0]), Z(I.c[1]) + 15); } }
+  const COL = { hq: '#e2c8ff', cityblock: '#c9c2ff', district: '#ffd36a', garden: '#7dff9a', pond: '#6fd0ff', clamclimb: '#ff7ad0', meadow: '#b8d89a', mesa: '#ffc58a', blossom: '#ffa8e0' };
+  g.textAlign = 'center'; for (const I of P.inst) { g.fillStyle = COL[I.P.id] || '#fff'; g.font = '700 15px system-ui'; g.fillText(I.P.id.toUpperCase(), X(I.c[0]), Z(I.c[1])); if (I.P.point) { g.font = '11px system-ui'; g.fillStyle = 'rgba(255,255,255,.8)'; g.fillText(I.P.point.mission + ': ' + I.P.point.text, X(I.c[0]), Z(I.c[1]) + 15); } }
   if (P.start) { g.fillStyle = '#5ff'; g.beginPath(); g.arc(X(P.start.x), Z(P.start.z), 6, 0, 6.29); g.fill(); }
+  for (const sh of P.shards || []) { g.fillStyle = '#5ff'; g.save(); g.translate(X(sh.x), Z(sh.z)); g.rotate(.785); g.fillRect(-4, -4, 8, 8); g.restore(); }
+  for (const F of P.falls || []) { g.fillStyle = '#e8f8ff'; g.fillRect(X(F.x) - 4, Z(F.z) - 4, 8, 8); }
+  { let y = px - 16 - 18 * 6; g.font = '700 13px system-ui'; g.textAlign = 'left'; for (const [k, v] of Object.entries(HXCAT)) { g.fillStyle = v; g.fillRect(14, y - 10, 12, 12); g.fillStyle = '#fff'; g.fillText({ HQ: 'HQ / HUB', COMBAT: 'COMBAT / HIVE', PUZZLE: 'PUZZLE / PLATFORMING', EXPLORE: 'EXPLORATION / BIOME', EVENT: 'EVENT / SPECIAL', LARGE: 'LARGE AREA (multi-hex)' }[k], 32, y); y += 18; } g.fillStyle = '#5ff'; g.fillText('\u25c6 shards (COLLECT)   \u25a0 waterfalls', 14, y); }
   g.textAlign = 'left'; g.fillStyle = '#fff'; g.font = '700 20px system-ui'; g.fillText('HEX WORLD seed ' + P.seed + ' -- ' + P.N + ' hexes (' + HXW.R + ' m), ' + P.inst.length + ' pieces, ' + P.roads.length + ' roads', 14, 28);
   return c.toDataURL('image/jpeg', .9); }
 HXW_READY = true;
-setTimeout(() => { if (window.JAX) { window.JAX.HXW = HXW; window.JAX.hxSeed = hxSeed; window.JAX.hxMap = hxMap; window.JAX.hxInfo = hxInfo; window.JAX.hxFloorAt = (x, z) => { const h = hxFloor(x, z, 99); return h === null ? 0 : h; }; }
+setTimeout(() => { if (window.JAX) { window.JAX.HXW = HXW; window.JAX.hxSeed = hxSeed; window.JAX.hxMap = hxMap; window.JAX.hxInfo = hxInfo; window.JAX.hxHideBack = on => { let n = 0; scene.traverse(o => { if (!o.material || o === HXW.sea || o.material === HXW.fmat) return; const U = o.material.uniforms; if (U && (U.uFog || U.uHor)) { o.visible = !on; n++; } }); return n; }; window.JAX.hxPick = (nx, ny) => { const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(nx, ny), camera); const h = rc.intersectObjects(scene.children, true).filter(q => q.object.visible).slice(0, 4); return h.map(q => { let o = q.object, path = []; for (let k = 0; o && k < 4; k++, o = o.parent) path.push((o.name || o.type) + (o.material && o.material.name ? ":" + o.material.name : "")); return [+q.distance.toFixed(0), path.join(" < ")]; }); }; window.JAX.hxFog = (n, f) => { if (scene.fog) { scene.fog.near = n; scene.fog.far = f; } }; window.JAX.hxBuildAll = () => { for (const I of HXW.plan.inst) if (!I.built && I.P.build) { I.built = true; try { I.B = I.P.build(I) || {}; } catch (e) { HXW.err = I.P.id + ': ' + e.message; } } const L = [], seen = new Set(); for (const h of HXW.plan.H) for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) { const cx = Math.round(h.c[0] / CH.size) + a, cz = Math.round(h.c[1] / CH.size) + b, k = cx + ',' + cz; if (seen.has(k) || !hxIn(cx * CH.size, cz * CH.size)) continue; seen.add(k); L.push([cx, cz]); } return L; }; window.JAX.hxFloorAt = (x, z) => { const h = hxFloor(x, z, 99); return h === null ? 0 : h; }; }
   if (typeof perfRow !== 'function') return;
   { const b = document.createElement('button'), l = () => { let v = 'OFF'; try { v = localStorage.getItem('jax.world') === 'HEX' ? 'HEX' : 'CITY'; } catch (e) {} b.textContent = 'WORLD: ' + v + (v === 'HEX' ? ' (the hex-plot world on the next jack-in)' : ' (the city; HEX = the hex-plot world, next jack-in)'); }; l();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { const cur = localStorage.getItem('jax.world') === 'HEX'; localStorage.setItem('jax.world', cur ? 'CITY' : 'HEX'); } catch (er) {} l(); }); perfRow('PERFORMANCE', b); }
