@@ -1,0 +1,3 @@
+CUBE BASE item 3, HIVE LOOKS (shipped in 2193). A FLYER hive being built by her builder robot on the cube, left to right: the octagonal base ring -> the core seat + the first drum
+-> the corner pylons (neon strips) -> drums 2 + 3 with glowing bands and lit vents -> the spawn-mouth crown, fins + the beacon -> done (its neon pulses). Bevelled blocks, each with
+its own turn. The robot hand-carries the structure; the small details fly in alongside it, layer by layer. The Tripo part list: docs/HIVE_PARTS.md.
