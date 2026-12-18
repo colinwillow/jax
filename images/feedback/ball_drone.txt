@@ -1,0 +1,6 @@
+DEPLOY BALL: the HOVER DRONE (build 2 of 3). Workshop: DRONE BALL (+ENEMY for a target).
+Top row: throw -> bounce + roll -> settle, hop -> POP (light, sparks, steam) -> the shells open -> a 2-post RISER telescopes the core up out of the bowl -> four ARMS packed standing up
+ swing DOWN into an X (one after another, a clank each) -> each arm TELESCOPES out (2 sections) -> the rotor MOUNTS flip up -> the paired blades scissor OPEN -> a gun pod drops from
+ the belly and its barrel slides out -> the dome pops + turns -> the rotors SPIN UP (~2.7 s; nothing scales).
+Bottom row: it WORKS -- lifts off (the riser + shells stay behind and flicker out), banks into its motion, ORBITS the nearest enemy test robot at 4.5 m / 2.3 m up and FIRES a bolt every
+ 1.1 s (robotHurt): headless the robot's boss pool went 40 -> 35 over ~9 s of orbit. No enemy = it orbits her.

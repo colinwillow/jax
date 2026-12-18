@@ -218,7 +218,8 @@ function depUI() { if (DEP.ui) return; const bar = document.createElement('div')
   DEP.kinds.forEach((k, i) => B(k.toUpperCase(), () => { DEP.kind = i; depPlace(k); }, k));
   B('FOLD UP', () => { for (const R of DEP.list) dpFold(R); }); DEP.slowB = B('SLOW 1x', () => { DEP.slow = DEP.slow === 1 ? .25 : DEP.slow === .25 ? .1 : 1; });
   B('REPLAY', () => { const R = DEP.list[DEP.list.length - 1]; if (!R) return; dpSolidOff(R); R.t = 0; R.ev0 = 0; dpPose(R, 0); R.st = 'packed'; dpDeploy(R); }); B('CLEAR', () => { while (DEP.list.length) dpRemove(DEP.list[0]); if (typeof BALLS !== 'undefined') while (BALLS.list.length) ballRemove(BALLS.list[0]); }); B('+ENEMY', depEnemy);
-  B('SPIDER BALL', () => { if (typeof ballThrow === 'function') ballThrow('spider'); });   /* (05zm) DEPLOY BALLS: throw it, it pops, the machine builds itself + works */
+  B('SPIDER BALL', () => { if (typeof ballThrow === 'function') ballThrow('spider'); });
+  B('DRONE BALL', () => { if (typeof ballThrow === 'function') ballThrow('drone'); });   /* (05zm) DEPLOY BALLS: throw it, it pops, the machine builds itself + works */
   B('BUILD HIVE', () => depBuildTest());   /* (05zl) the BUILDER ROBOT puts up a FLYER HIVE (12l's block list) 6 m ahead of her */
   document.body.appendChild(bar); DEP.ui = bar; depUIRef(); }
 function depUIRef() { if (!DEP.ui) return; if (DEP.slowB) DEP.slowB.textContent = 'SLOW ' + (DEP.slow === 1 ? '1x' : DEP.slow + 'x'); for (const b of DEP.ui.children) if (b.dataset.k) b.style.borderColor = b.dataset.k === DEP.kinds[DEP.kind] ? '#ffcf5a' : 'rgba(120,230,255,.45)'; }
