@@ -240,7 +240,9 @@ function robotBuild(glb) {
 /* (his, Dec 10: 'I just killed him in like two or three hits with the rockets') the boss's pool 35 -> 45 (a saved 26 / 35 moves up) + on HIM only: BLAST RESIST % off every
    explosion's hit (3 x blastK), ONE blast hit per frame (a cluster's pops / a rocket + a barrel in the same frame count once), and any single hit capped at hitCap.
    Targets: pistol ~45 hits, rockets / grenades ~10 (45 / (3 x 2.2 x .75)). Perf: BOSS HP, BOSS BLAST RESIST %. */
-Object.assign(ROBOT, { bossHp: 45, blastK: 2.2, aggro: 8, resist: 25, hitCap: 6, blastOnce: true }); try { const o = JSON.parse(localStorage.getItem('jax.boss') || 'null'); if (o) { if (+o.bossHp === 26 || +o.bossHp === 35) o.bossHp = 45; for (const k of ['bossHp', 'blastK', 'aggro']) if (o[k] > 0) ROBOT[k] = +o[k]; if (o.resist >= 0) ROBOT.resist = +o.resist; } } catch (e) {}
+/* (2269, his: "about 5 s of pistol fire kills it" -- 45 hp at the pistol's 6.7 rounds/s) HARDER, not hugely: 200 hp = ~30 s of pistol fire alone; blasts scaled with it (blastK 12, cap 30:
+   a rocket / grenade ~27 = ~4 s of pistol) so explosives + the cannon stay the quick way. A new key (jax.boss2): the old saved 45 / 2.2 would have kept it easy. */
+Object.assign(ROBOT, { bossHp: 200, blastK: 12, aggro: 8, resist: 25, hitCap: 30, blastOnce: true, chestWeak: 1.5 }); try { const o = JSON.parse(localStorage.getItem('jax.boss2') || 'null'); if (o) { for (const k of ['bossHp', 'blastK', 'aggro']) if (o[k] > 0) ROBOT[k] = +o[k]; if (o.resist >= 0) ROBOT.resist = +o.resist; } } catch (e) {}
 const BLASTHIT = { on: false };
 function spawnRobot(x, z) {
   if (!ROBOGLB) { gltfLoader.load(ROBOT.file + '?v=' + BUILD, g => { ROBOGLB = g; spawnRobot(x, z); }, undefined, e => console.warn('robot', e)); return; }
@@ -269,7 +271,8 @@ function robotHurt(R, dmg, push, at) {
     const S1 = R.sec[frameSec]; S1.fhp -= dmg; R.frameMat.emissiveIntensity = 1.4;
     for (let q = 0; q < 8; q++) puff(at.clone(), new THREE.Vector3(rand(-4, 4), rand(1, 5), rand(-4, 4)), rand(.2, .4), .08, .02, facE(0xffd070), facE(0xff5010), true, 1, 1, -10);
     sfxSet('imp_metal', .5, .6, .8);
-    if (S1.fhp <= 0) { if (frameSec === 'chest') robotFall(R); else robotDetach(R, frameSec, push); }
+    if (frameSec === 'chest') { R.bhp -= Math.min(ROBOT.hitCap, dmg) * (ROBOT.chestWeak - 1); if (R.bhp <= 0) robotFall(R); return; }   /* (2269) the exposed CHEST is a weak spot (x chestWeak toward BOSS ROBOT HP), never a 3-shot kill on its own */
+    if (S1.fhp <= 0) robotDetach(R, frameSec, push);
     return; }
   if (!best) return; const S1 = R.sec[bs], leg = /^(hip|kn|an|pelvis)/.test(bs);
   if (leg && S1.left / S1.parts.length <= ROBOT.legKeep) { if (Math.random() < .5) sfxSet('ping', .3, 1.1, 1.5); return; } // leg + pelvis PLATING chips off down to legKeep; the frame left never breaks
@@ -1481,8 +1484,8 @@ spawnKasa = (f => function () { return NOROB.on ? null : f.apply(this, arguments
 spawnWasp = (f => function () { return NOROB.on ? null : f.apply(this, arguments); })(spawnWasp); /* NO ROBOTS (04 NOROB) */
 setTimeout(() => { if (window.JAX) window.JAX.norob = { NOROB, count: () => ({ golems: golems.length, robots: robots.length, hives: (typeof HIVE !== 'undefined' && HIVE.list ? HIVE.list.length : null) }) }; }, 0);
 // THE BOSS FIGHT tuning (perf ENEMIES): BOSS HP / BOSS BLAST x / BOSS AGGRO (s), each a stepper (tap = next value), remembered (jax.boss); a live boss's pool follows HP
-setTimeout(() => { if (typeof perfRow !== 'function') return; const save = () => { try { localStorage.setItem('jax.boss', JSON.stringify({ bossHp: ROBOT.bossHp, blastK: ROBOT.blastK, aggro: ROBOT.aggro, resist: ROBOT.resist })); } catch (e) {} };
-  for (const [lab, k, L] of [['BOSS HP', 'bossHp', [15, 20, 26, 35, 45, 60, 80, 112]], ['BOSS BLAST x', 'blastK', [1, 1.5, 2.2, 3, 4]], ['BOSS AGGRO (s)', 'aggro', [4, 6, 8, 12, 20]], ['BOSS BLAST RESIST %', 'resist', [0, 10, 25, 40, 55, 70]]]) {
-    const b = document.createElement('button'), lb = () => b.textContent = lab + ': ' + ROBOT[k] + (k === 'bossHp' ? ' (= ' + Math.ceil(ROBOT[k] / ((typeof PISTOL !== 'undefined' && PISTOL.dmg) || 1)) + ' pistol shots to kill; a rocket = 3 x BLAST)' : ''); lb();
+setTimeout(() => { if (typeof perfRow !== 'function') return; const save = () => { try { localStorage.setItem('jax.boss2', JSON.stringify({ bossHp: ROBOT.bossHp, blastK: ROBOT.blastK, aggro: ROBOT.aggro, resist: ROBOT.resist })); } catch (e) {} };
+  for (const [lab, k, L] of [['BOSS ROBOT HP', 'bossHp', [45, 80, 120, 160, 200, 240, 280]], ['BOSS BLAST x', 'blastK', [2.2, 4, 6, 9, 12, 16]], ['BOSS AGGRO (s)', 'aggro', [4, 6, 8, 12, 20]], ['BOSS BLAST RESIST %', 'resist', [0, 10, 25, 40, 55, 70]]]) {
+    const b = document.createElement('button'), lb = () => b.textContent = lab + ': ' + ROBOT[k] + (k === 'bossHp' ? ' (= ' + Math.ceil(ROBOT[k] / ((typeof PISTOL !== 'undefined' && PISTOL.dmg) || 1)) + ' pistol shots, ~' + Math.round(ROBOT[k] / ((typeof PISTOL !== 'undefined' && PISTOL.dmg) || 1) * ((typeof PISTOL !== 'undefined' && PISTOL.cd) || .15)) + ' s of pistol fire; a blast = ' + Math.round(Math.min(ROBOT.hitCap, 3 * ROBOT.blastK * (1 - ROBOT.resist / 100))) + ')' : ''); lb();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const i = L.indexOf(ROBOT[k]); const old = ROBOT[k]; ROBOT[k] = L[(i + 1) % L.length]; if (k === 'bossHp') for (const R of robots) if (R.alive && !R.dying) R.bhp = Math.max(1, (R.bhp ?? old) + ROBOT.bossHp - old); lb(); save(); }); perfRow('ENEMIES', b); } }, 0);
 setTimeout(() => { if (window.JAX) window.JAX.boss = { MEL: () => MEL, SLAM: () => SLAM, GUNS: () => GUNS, ROBOT, BLASTHIT, spawn: (x, z) => spawnRobot(x, z), list: () => robots, explode: (...a) => explode(...a), hurt: (G, d) => hurtGolem(G, d, new THREE.Vector3(0, 0, 1)) }; }, 0);   /* (debug) the boss fight's numbers */
