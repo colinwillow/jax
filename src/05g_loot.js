@@ -49,11 +49,11 @@ function vbTick(dt) { let n = 0; const B = VB.body, C = VB.core;
     if (D.rest && Math.random() < dt * .9 && VB.arcs.length < VB.arcN) { const o = D.m.position, a = rand(0, 6.283), e = rand(-.6, .9), dir = new THREE.Vector3(Math.cos(a), e, Math.sin(a)).normalize(), pts = [o.clone().addScaledVector(dir, .1)];
       for (let q = 1; q < 4; q++) pts.push(pts[q - 1].clone().addScaledVector(dir, rand(.06, .1)).add(new THREE.Vector3(rand(-.05, .05), rand(-.05, .05), rand(-.05, .05))));
       VB.arcs.push({ pts, t: rand(.06, .11) }); if (Math.random() < .35) sfxSet('pop', .04, 2.4, 3); } }
-  if (n === 0 && clock < 6) n = 1; else if (n === 0) { B.count = C.count = 0; } B.count = C.count = n; B.instanceMatrix.needsUpdate = C.instanceMatrix.needsUpdate = true;
+  if (n === 0 && clock < 6) n = 1; else if (n === 0) { B.count = C.count = 0; } B.count = C.count = n; upN(B.instanceMatrix, n); upN(C.instanceMatrix, n);
   const A = VB.arc.geometry.attributes.position.array; let k = 0;
   for (let i = VB.arcs.length - 1; i >= 0; i--) { const R = VB.arcs[i]; R.t -= dt; if (R.t <= 0) { VB.arcs.splice(i, 1); continue; }
     for (let q = 0; q < 3; q++) { const p0 = R.pts[q], p1 = R.pts[q + 1]; A[k++] = p0.x; A[k++] = p0.y; A[k++] = p0.z; A[k++] = p1.x; A[k++] = p1.y; A[k++] = p1.z; } }
-  VB.arc.geometry.setDrawRange(0, k / 3); VB.arc.geometry.attributes.position.needsUpdate = true; }
+  VB.arc.geometry.setDrawRange(0, k / 3); upN(VB.arc.geometry.attributes.position, k / 3); }
 const _vbV = new THREE.Vector3();
 function vbZap(D) { const p = D.m.position;
   for (let q = 0; q < 9; q++) spark(p, new THREE.Vector3(rand(-3.5, 3.5), rand(-1, 4), rand(-3.5, 3.5)), rand(.16, .28), rand(.09, .16), 8 + (q % 4), q % 3 ? [2.6, 2.1, .5] : [2.6, 2.6, 2.4], { drag: 4 });

@@ -485,8 +485,8 @@ function updateRebuild(dt) {
     _m.compose(_v.set(x, yy, z), _q, _s.set(1, gy, 1)); rainMesh.setMatrixAt(n, _m);
     _c.setHex(c.color); rainMesh.setColorAt(n, _c); n++;
   }
-  scanMesh.count = sn; scanMesh.visible = sn > 0; if (sn) { scanMesh.instanceMatrix.needsUpdate = true; scanMesh.instanceColor.needsUpdate = true; }
-  rainMesh.count = n; rainMesh.instanceMatrix.needsUpdate = true; if (rainMesh.instanceColor) rainMesh.instanceColor.needsUpdate = true;
+  scanMesh.count = sn; scanMesh.visible = sn > 0; if (sn) { upN(scanMesh.instanceMatrix, sn); upN(scanMesh.instanceColor, sn); }
+  rainMesh.count = n; upN(rainMesh.instanceMatrix, n); upN(rainMesh.instanceColor, n);
   if (landed) { cellsDirty(); }
 }
 

@@ -112,6 +112,9 @@ function debrisPush() {
     const rel = (B.v.x - A.v.x) * _v.x + (B.v.y - A.v.y) * _v.y + (B.v.z - A.v.z) * _v.z; if (rel < 0) { A.v.addScaledVector(_v, rel * .5); B.v.addScaledVector(_v, -rel * .5); }
   }
 }
+/* (idle uploads) upN: send only the first n instances of an attribute to the GPU, and nothing when n is 0
+   (a 0-count mesh draws nothing, so its stale buffer is never read). Was a full-buffer re-upload every frame. */
+function upN(a, n) { if (!a || !(n > 0)) return; a.clearUpdateRanges(); a.addUpdateRange(0, Math.min(a.count, n) * a.itemSize); a.needsUpdate = true; }
 function updateDebris(dt) {
   let n = 0; rphStep(dt); /* (build 383) PHYSICS: RAPIER bodies step first (02c) */
   debrisPush();
@@ -142,8 +145,8 @@ function updateDebris(dt) {
   if (debris.length > 64 && n < debris.length * .5) { const live = debris.filter(Boolean); debris.length = 0; debris.push(...live); debHead = 0; }
   n = rphDraw(n); /* (build 383) the Rapier bodies draw in these same meshes (02c) */
   debMesh.count = n;
-  debMesh.instanceMatrix.needsUpdate = true; if (debMesh.instanceColor) debMesh.instanceColor.needsUpdate = true;
-  for (const f in FAMDEB) { const F = FAMDEB[f]; F.count = F.userData.n; F.instanceMatrix.needsUpdate = true; }
+  upN(debMesh.instanceMatrix, n); upN(debMesh.instanceColor, n);
+  for (const f in FAMDEB) { const F = FAMDEB[f]; F.count = F.userData.n; upN(F.instanceMatrix, F.count); }
 }
 
 // ---------------------------------------------------------------- particles (fire, smoke, sparks) -- one pool of sprites
