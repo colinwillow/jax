@@ -32,6 +32,45 @@ once Colin likes it. Code: `src/12m_citygrid.js`.
 - **Plazas:** 2 - 3 PLAZAS (an 18 - 28 m radius, kept clear) are reserved as open COURTYARD blocks for landmark buildings later.
 - Buildings are the game's destructible blocks, so everything that works on them still works (smash, slam, wall run, rails grown from roofs).
 
+## 2b. Two kinds of building on a lot: BLOCK or PRE-FRACTURED
+
+Colin likes the pre-fractured house tech (`?sb=fracture`, `src/12n_fracture.js`, assets from `tools/fracture/houses.py`) for the spread-out city. A lot is
+therefore a **slot with a kind**. The plan stores `{ x, z, w, d, yaw, kind, type, seed }`, and the chunk build hands the lot to that kind's emitter.
+
+| | **BLOCK** (today's cells, 02 megaPlan / megaEmit) | **PRE-FRACTURED** (12n FRX house: intact / big / small meshes + a support graph) |
+|---|---|---|
+| look | blocky cyber towers, any size, procedural shapes | real houses (colonial, bungalow, brick townhouse); a fixed catalogue, Blender-built |
+| footprint | any multiple of 3 m (9 - 12 m now; towers up to 15 m) | the asset's own box (read from its json at load), plus a 2 m yard |
+| height | 1 - 7 levels, set per lot | the asset's (2 - 3 storeys); a lot asks for a type, not a height |
+| on a slope | yes (the base is buried; the hill adds levels) | **flat lots only** (grade under 3% across the footprint; no foundation fill yet) |
+| draws | **0 new** (the shared block-family instanced meshes) | **1 intact**; once broken **2 + up to 6** (big, small over the opened ranges) |
+| tris | ~2 - 6k a building once culled | intact 1.7 - 2.6k; broken big 7.4 - 9.2k + small up to 56 - 92k (only the opened chunks draw) |
+| memory | cells: 1 - 4k a building against the **14,000-cell cap per block family** | per HOUSE TYPE once: glb 0.76 - 1.1 MB + json 0.28 - 0.40 MB (3.7 MB for the 3 types), the shared 12-layer surface atlas; per placed house a pose texture (2 texels a chunk: 484 - 609 chunks) |
+| physics | the block system (smash, collapse, Rapier debris family caps) | FRX's own (Rapier hulls for big chunks + islands, the light solver for small ones), under its ACTIVE BODY + DEBRIS caps |
+| breaks | cell by cell, collapses by support (structs) | blast core to small, the ring to big chunks, the support graph walked from the ground |
+| game systems | wall run, rails grown from roofs, vert walls, slam dig: all work today | needs wiring: her collision with the intact / standing chunks (hull boxes into STATIC or a query), wall run, the jump kit's clearance tests |
+
+**Rules for the plan:**
+
+- **Which kind goes where:** AVENUE frontage stays BLOCK (towers, tall, any shape). STREET and SIDE STREET lots in a RESIDENTIAL district roll
+  PRE-FRACTURED (seeded, ~60%) when the lot is flat and fits the asset's box plus its yard. Everything else is BLOCK. Plazas stay open.
+- **Facing:** a pre-fractured house is turned to face its nearest road (yaw from the road's normal), its front yard on the sidewalk side. BLOCK
+  buildings stay grid-aligned (cells).
+- **Variety:** the 3 house types, mirrored, rotated in 90 degree steps on corner lots, and tinted per lot (the atlas layer + a per-house tint).
+  Later, more types from the same pipeline.
+- **Streaming:** the house types load once (the first time a residential chunk is in range, staged). Each lot makes an instance (its own pose
+  texture and chunk state) when its chunk builds, and frees it on unload. A broken house that streams out comes back intact (no saved damage in
+  slice 1).
+- **Budget in view (phones):**
+  - at most **12 intact pre-fractured houses** drawn (12 draws, ~30k tris);
+  - at most **2 broken at once**, each under its FRX caps (ACTIVE BODIES / DEBRIS). A third break freezes the oldest's rubble first (its small
+    mesh stays at its opened ranges);
+  - a broken house adds at most **~100k tris** while its small pieces fly, and they sink after DEBRIS LIFETIME;
+  - BLOCK buildings stay under the **14,000-cell cap per family** (hollow interiors, `MEGA.cgHollow`).
+  - Together with the streets (~150 - 200 draws), that keeps a residential street inside **<= 250 draws / <= 400k tris**.
+- **Fallback:** if the house assets haven't loaded, or the budget is full, a PRE-FRACTURED lot builds as a low BLOCK building of the same
+  footprint (so a lot is never empty by accident).
+
 ## 3. Vertical
 
 - **HILLS:** a smooth bump h(x, z) = H (1 - r^2 / R^2)^2, with H 6 - 8 m and R 75 - 90 m. The steepest grade is about 1.54 H / R, which is
@@ -76,4 +115,5 @@ once Colin likes it. Code: `src/12m_citygrid.js`.
 3. Landmark blocks in the plazas (courtyards).
 4. A drivable car on the lanes.
 5. Districts: a stadium, a hangar, a skate park (12l's block drops into a lot).
+   **Pre-fractured lots** (section 2b): a RESIDENTIAL district whose street lots take FRX houses, with her collision wired to their standing chunks.
 6. The jump kit, grind rails and vert walls re-placed on the new roads. Then the grid replaces the old city layout.
