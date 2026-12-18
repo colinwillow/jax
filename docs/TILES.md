@@ -155,6 +155,50 @@ tiles A - G on the floor grid with a valid route (IN -> A -> B -> C -> D -> E ->
 | H7 | silos + pipes | climb / walk@0 / - / - / - / - | "row of industrial silos linked by catwalks and pipes" |
 | H8 | harbour outpost | walk@0 / walk@0 / walk@0 / - / - / - | "harbour office on stilts, a jetty, rope coils, a neon sign" |
 
+## Adding a tile (for Colin: how you hand one over)
+
+You can hand a new tile over in any of these ways. Pick whichever is quickest:
+
+- **A description** in plain words: what's on the lot, what she does there (the verb: jump, ride, climb, skate...), and which sides she gets in and out.
+  "Two towers with a rope bridge, in from the W at street level, out the E from the bridge" is enough.
+- **A sketch**: a top-down scribble of the 32 x 32 m square, with the streets on its four edges. Mark the in / out sides and roughly how high things
+  are. Drop it in `images/reference/tiles/` (any name), or paste it in chat.
+- **A model**: a Tripo / .glb file for a set piece. Put it in `models/tiles/` and say what it is. The tile is then built around it from our blocks.
+
+What happens next (our side): the tile becomes **one row** in the registry at the top of the tile section in `src/12q_city2.js` (`CT2T`), plus one
+build function next to tile 1's:
+
+```js
+MYTILE: { id: 'MYTILE', name: 'ROPE BRIDGE', what: 'two towers, a bridge between',
+  faces: { W: { open: true, path: 'walk', h: 0 }, E: { open: true, path: 'walk', h: 6 }, N: { open: false }, S: { open: false } },
+  weight: 1, build: c2RopeBridge, status: 'new' },
+```
+
+- `faces`: the four sides as the tile is built (N is -z, W is -x). See "Faces" above.
+- `weight`: how often TILE FILL picks it. 1 is normal, 2 is twice as often, 0 keeps it out of the fill while it's being tuned.
+- `build`: draws the tile in tile-local metres (`u` along it W -> E, `v` across), so the fill can lay it either way round for free.
+
+Once a tile is in the registry, it shows up across CITY 2 straight away under TILE FILL.
+
+## TILE FILL (Dec 18: "the world just choose one of those for every block")
+
+`?sb=city2`, perf MISC **TILE FILL: OFF / SOME (1 lot in 3) / ALL** (default ALL; reload to rebuild). The story city is untouched.
+
+- Every city lot (one chunk) picks a registry tile at random, weighted by `weight` and **seeded by its chunk**, so a lot that streams out and back
+  in comes back as the same tile.
+- **Face matching:** each lot tries its tile both ways round (as built, or flipped so W <-> N and E <-> S) and scores each against the
+  neighbours' first pick:
+  - open face meets open face, same verb (or `walk`), heights within 0.5 m: **+1**;
+  - open face runs into a neighbouring tile's closed side (a dead end): **-1**;
+  - a plain street lot next door: **0**.
+  The better way round wins. If both ways are negative, the lot stays a **plain city lot**.
+- The hub (within ~3.5 chunks of the centre) stays the story city. The hand-placed tile 1 at chunk (6, 6) stays where it is; her start is on its
+  W street.
+- The perf MISC status line counts the lots: tiles, flipped, and plain (dead ends).
+- With one tile in the registry, ALL is honest but repetitive: every lot is a moving platform. It starts to look like a world once there are
+  three or four tiles with different faces. That's the point of adding one or two a day.
+- Debug: `JAX.CT2F` (mode, counts, the pick per lot), `JAX.CT2T` (the registry), `JAX.CT2.fog = [near, far]` (pushes the fog out for aerial frames).
+
 ## Tile 1: MOVING PLATFORM (built)
 
 ```js

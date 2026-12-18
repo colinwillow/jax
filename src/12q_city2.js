@@ -25,7 +25,7 @@ function* c2GenChunkG(cx, cz) {
   ch.theme = themeName;
   ch.streets = streetGrid(cx, cz); CURV.mask = curvMaskFor(cx, cz);   /* (2013) the bent roads round it: no blocks there (01 addCell) */
   ugChunk(ch); /* (958) THE UNDERGROUND: its tunnel piece + manhole plugs (01b) */
-  { const T = c2TileAt(cx, cz); if (T) { gm('pre'); yield* c2TileChunk(ch, T); gm('tile'); recording = false; CUR = null; yield 1;   /* (12q CITY2) a TILE takes the chunk's lot: no pieces / props / hives here */
+  { const T = c2Pick(cx, cz); if (T) { gm('pre'); yield* c2TileChunk(ch, T); gm('tile'); recording = false; CUR = null; yield 1;   /* (12q CITY2) a TILE takes the chunk's lot: no pieces / props / hives here */
     { const K = ch.keys; cellFacesKeys(K); } ch.appear = 0; appearing.push(ch); appearStep(ch, 0); CURV.mask = null; cellsDirty(); return ch; } }
   // (build 163) streets round the chunk: its slots pull in so nothing (barrels, lamps, golems, pieces) sits on a road or a junction
   const stOn = ch.streets || cityAt(cx, cz) || cityAt(cx + 1, cz) || cityAt(cx, cz + 1) || cityAt(cx - 1, cz) || cityAt(cx, cz - 1), S0 = stOn ? 6.5 : 4, SP = stOn ? 6.33 : 8; // (build 160) the neon avenue grid round city chunks
@@ -63,11 +63,35 @@ function* c2GenChunkG(cx, cz) {
   CURV.mask = null; cellsDirty(); return ch;
 }
 
-// ---- THE TILE LIST (one row a placed tile; the generator that lays paths comes later -- for now we place them by hand, one at a time)
-const CT2T = { MOVPLAT: { id: 'MOVPLAT', faces: { W: { open: true, path: 'jump', h: 2 }, E: { open: true, path: 'jump', h: 2 }, N: { open: false }, S: { open: false } }, build: c2MovPlat } };
-CT2.tiles.push({ cx: 6, cz: 6, T: CT2T.MOVPLAT });
-function c2TileAt(cx, cz) { for (const t of CT2.tiles) if (t.cx === cx && t.cz === cz) return t; return null; }
-function* c2TileChunk(ch, t) { const cs = CH.size, x0 = ch.cx * cs - cs / 2, z0 = ch.cz * cs - cs / 2; t.x0 = x0; t.z0 = z0; yield* t.T.build(ch, t, x0, z0, cs); }
+// ---- THE TILE REGISTRY: ONE ROW A TILE. Adding a tile = one row here + its build function (docs/TILES.md "Adding a tile").
+//   id, name, what (plain words), faces (W / E / N / S of the tile as built: open, path verb, h = height in m), weight (how often TILE FILL picks it,
+//   1 = normal), build (a generator function* (ch, t, P, cs): P(u, v) turns tile-local metres into world x / z, so the same build serves both ways round),
+//   status. N is -z, W is -x. A tile is built along its own u axis (W -> E); the fill may lay it FLIPPED (u along z), which swaps W <-> N and E <-> S.
+const CT2T = {
+  MOVPLAT: { id: 'MOVPLAT', name: 'MOVING PLATFORM', what: 'two 2 m ledges 17 m apart, too far to jump; a plated deck glides between them and carries her across',
+    faces: { W: { open: true, path: 'jump', h: 2 }, E: { open: true, path: 'jump', h: 2 }, N: { open: false }, S: { open: false } }, weight: 1, build: c2MovPlat, status: 'built (tile 1); Colin: "looks fine"' },
+};
+CT2.tiles.push({ cx: 6, cz: 6, T: CT2T.MOVPLAT, rot: 0, hand: 1 });   /* the hand-placed one (her start is on its W street) */
+// ---- TILE FILL (Colin, Dec 18: "the world just choose one of those for every block"). Perf MISC: TILE FILL OFF / SOME (1 in 3 lots) / ALL (default here).
+// Every city lot (one chunk) picks a tile from the registry at random, SEEDED by its chunk (so a lot streamed out + back in is the same tile), turned the
+// way its faces best meet its neighbours' first choice: an open face against an open face (the same verb, heights within 0.5 m) scores +1, an open face
+// into a neighbour tile's closed side (a dead end) -1, a street lot next door 0. Both ways round negative -> a plain city lot. The hub stays the story city.
+const CT2F = { mode: (() => { try { return localStorage.getItem('jax.c2fill') || 'ALL'; } catch (e) { return 'ALL'; } })(), seed: 9137, hubR: 3.5, n: { tile: 0, plain: 0, dead: 0, flip: 0 }, picked: new Map() };
+const C2OPP = { W: 'E', E: 'W', N: 'S', S: 'N' }, C2DIR = { W: [-1, 0], E: [1, 0], N: [0, -1], S: [0, 1] }, C2FLIP = { W: 'N', N: 'W', E: 'S', S: 'E' };
+function c2Hash(cx, cz, k) { let h = (cx * 374761393 + cz * 668265263 + k * 2147483647 + CT2F.seed * 1274126177) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; }
+function c2Face(T, rot, side) { return T.faces[rot ? C2FLIP[side] : side] || { open: false }; }
+function c2Raw(cx, cz) { for (const t of CT2.tiles) if (t.cx === cx && t.cz === cz) return t; if (CT2F.mode === 'OFF' || Math.hypot(cx, cz) < CT2F.hubR) return null;
+  if (CT2F.mode === 'SOME' && c2Hash(cx, cz, 1) > 1 / 3) return null; const rows = Object.values(CT2T).filter(T => T.weight > 0); if (!rows.length) return null;
+  let W = 0; for (const T of rows) W += T.weight; let u = c2Hash(cx, cz, 2) * W, T = rows[rows.length - 1]; for (const r of rows) { if ((u -= r.weight) < 0) { T = r; break; } }
+  return { cx, cz, T, rot: c2Hash(cx, cz, 3) < .5 ? 0 : 1 }; }
+function c2Score(T, rot, cx, cz) { let sc = 0; for (const side of ['W', 'E', 'N', 'S']) { const f = c2Face(T, rot, side), [dx, dz] = C2DIR[side], nb = c2Raw(cx + dx, cz + dz); if (!nb || !f.open) continue;
+    const g = c2Face(nb.T, nb.rot, C2OPP[side]); if (!g.open) sc -= 1; else if ((g.path === f.path || g.path === 'walk' || f.path === 'walk') && Math.abs((g.h || 0) - (f.h || 0)) <= .5) sc += 1; } return sc; }
+function c2Pick(cx, cz) { const raw = c2Raw(cx, cz); if (!raw) return null; if (raw.hand) return raw; const k = cx + ',' + cz;
+  const a = c2Score(raw.T, raw.rot, cx, cz), b = c2Score(raw.T, 1 - raw.rot, cx, cz), rot = b > a ? 1 - raw.rot : raw.rot, best = Math.max(a, b);
+  if (best < 0) { if (!CT2F.picked.has(k)) { CT2F.n.dead++; CT2F.n.plain++; } CT2F.picked.set(k, 'plain'); return null; }
+  if (!CT2F.picked.has(k)) { CT2F.n.tile++; if (rot !== raw.rot) CT2F.n.flip++; } CT2F.picked.set(k, raw.T.id + (rot ? '/flip' : '')); return { cx, cz, T: raw.T, rot }; }
+function* c2TileChunk(ch, t) { const cs = CH.size, x0 = ch.cx * cs - cs / 2, z0 = ch.cz * cs - cs / 2; t.x0 = x0; t.z0 = z0; ch.tile = t;
+  const P = t.rot ? (u, v) => [x0 + v, z0 + u] : (u, v) => [x0 + u, z0 + v]; yield* t.T.build(ch, t, P, cs); }
 // a hazard-stripe texture (the pink / black tape of his screenshots), shared
 function c2Haz() { if (CT2.haz) return CT2.haz; const c = document.createElement('canvas'); c.width = 128; c.height = 32; const g = c.getContext('2d'); g.fillStyle = '#16101c'; g.fillRect(0, 0, 128, 32); g.fillStyle = '#ff3fb4';
   for (let x = -32; x < 160; x += 32) { g.beginPath(); g.moveTo(x, 32); g.lineTo(x + 16, 32); g.lineTo(x + 32, 0); g.lineTo(x + 16, 0); g.fill(); } const T = new THREE.CanvasTexture(c); T.wrapS = T.wrapT = THREE.RepeatWrapping; T.colorSpace = THREE.SRGBColorSpace; T.anisotropy = 4;
@@ -76,34 +100,38 @@ function c2Band(G, x0, y, z0, x1, z1, h = .32) { const w = Math.abs(x1 - x0) || 
 // ---- TILE 1: THE MOVING PLATFORM. Measured from the move table: her run is 6.8 m/s, a single jump 2.4 m up (~0.83 s air: ~5.6 m across), the double
 // ~5.6 m up (~9 m across at a run). The two LEDGES are 2 m up (a single jump onto them from the street), 17 m apart -- out of reach of any jump, so the
 // only way across is the DECK: 5 x 5 m, 2 m up (flush with the ledges), 0.8 s rest at each face, an eased 6 s glide between them. She rides it (its motion
-// carries her, on foot or skates) and steps off onto the far ledge -- in on the W face, out on the E face.
-function* c2MovPlat(ch, t, x0, z0, cs) { const H = GRID.road / 2 + GRID.side, ix0 = x0 + H + .2, ix1 = x0 + cs - H - .2, zc = z0 + cs / 2, LD = 4, LW = 8, h = 2;   /* inside the sidewalks */
-  const sid = newSid(), cell = (x, y, z, fam) => addCell(Math.floor(x / CELL), Math.floor(y / CELL), Math.floor(z / CELL), FAMCOL[fam] || 0x56525e, sid, fam);
-  for (const [lx0, lx1] of [[ix0, ix0 + LD], [ix1 - LD, ix1]]) { for (let x = lx0 + CELL / 2; x < lx1; x += CELL) for (let z = zc - LW / 2 + CELL / 2; z < zc + LW / 2; z += CELL) for (let y = CELL / 2; y < h; y += CELL) {
-        const top = y + CELL > h - 1e-3, edge = x < lx0 + CELL || x > lx1 - CELL || z < zc - LW / 2 + CELL || z > zc + LW / 2 - CELL; if (!top && !edge) continue;   /* hollow: shell + deck */
-        cell(x, y, z, top ? (edge ? 'pj2' : 'pj0') : y < CELL ? 'pj5' : 'pj10'); } yield 1; }   /* the LEDGES: our blocks (breakable), hazard sides, a magenta rim */
-  const G = []; for (const lx of [ix0 + LD, ix1 - LD]) c2Band(G, lx, h - .16, zc - LW / 2, lx, zc + LW / 2);   /* tape on the ledges' gap faces */
-  const tape = new THREE.Mesh(mergeGeometries(G), c2Haz()); G.forEach(g => g.dispose()); tape.position.x += 0; scene.add(tape); ch.decor.push(tape);
-  /* the DECK: plating on top, tape round its edge, a thruster glow under it */
-  const D = 5, T = .5, deck = new THREE.Group(); const pt = GTEX.plate.clone(); pt.needsUpdate = true; pt.wrapS = pt.wrapT = THREE.RepeatWrapping; pt.repeat.set(D / 4, D / 4);
-  const top = new THREE.Mesh(new THREE.BoxGeometry(D, T, D), new THREE.MeshStandardMaterial({ color: 0xb8aec8, map: pt, roughness: .65, metalness: .4 })); top.position.y = -T / 2; top.castShadow = top.receiveShadow = true; deck.add(top);
+// carries her, on foot or skates) and steps off onto the far ledge -- in on the W face, out on the E face. (Built in tile-local u (along) / v (across).)
+function c2DeckKit() { if (CT2.kit) return CT2.kit; const D = 5, T = .5, pt = GTEX.plate.clone(); pt.needsUpdate = true; pt.wrapS = pt.wrapT = THREE.RepeatWrapping; pt.repeat.set(D / 4, D / 4);
   const EG = []; c2Band(EG, -D / 2, -T / 2, -D / 2, D / 2, -D / 2, T + .02); c2Band(EG, -D / 2, -T / 2, D / 2, D / 2, D / 2, T + .02); c2Band(EG, -D / 2, -T / 2, -D / 2, -D / 2, D / 2, T + .02); c2Band(EG, D / 2, -T / 2, -D / 2, D / 2, D / 2, T + .02);
-  deck.add(new THREE.Mesh(mergeGeometries(EG), c2Haz())); EG.forEach(g => g.dispose());
-  const glow = new THREE.Mesh(new THREE.BoxGeometry(D - 1.2, .06, D - 1.2), new THREE.MeshBasicMaterial({ color: new THREE.Color(.3, 2, 2.6), toneMapped: false })); glow.position.y = -T - .04; deck.add(glow);
-  for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const pod = new THREE.Mesh(new THREE.CylinderGeometry(.22, .3, .34, 10), new THREE.MeshStandardMaterial({ color: 0x2c2a38, metalness: .7, roughness: .4, emissive: 0xff2fa0, emissiveIntensity: .5 })); pod.position.set(sx * (D / 2 - .6), -T - .17, sz * (D / 2 - .6)); deck.add(pod); }
-  const xa = ix0 + LD + D / 2 + .05, xb = ix1 - LD - D / 2 - .05; deck.position.set(xa, GRID.y + h, zc); scene.add(deck); ch.decor.push(deck);
-  const st = { min: new THREE.Vector3(xa - D / 2, GRID.y + h - T, zc - D / 2), max: new THREE.Vector3(xa + D / 2, GRID.y + h, zc + D / 2), m: null, surf: 'metal', c2: 1 }; STATIC.push(st); (ch.hw = ch.hw || []).push(st);
-  const Pl = { deck, st, xa, xb, y: GRID.y + h, D, zc, t: 0, rest: .8, glide: 6, x: xa, dx: 0, ch, rides: 0, crossed: false }; CT2.plats.push(Pl); t.plat = Pl; t.ledgeW = [ix0, ix0 + LD]; t.ledgeE = [ix1 - LD, ix1]; t.h = h; t.zc = zc; }
-// the platform's motion (every frame): rest, glide (eased), rest, glide back; it CARRIES her when she stands on it
+  const PG = []; for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const g = new THREE.CylinderGeometry(.22, .3, .34, 10); g.translate(sx * (D / 2 - .6), -T - .17, sz * (D / 2 - .6)); PG.push(g); }
+  return (CT2.kit = { D, T, top: new THREE.BoxGeometry(D, T, D).translate(0, -T / 2, 0), topM: new THREE.MeshStandardMaterial({ color: 0xb8aec8, map: pt, roughness: .65, metalness: .4 }), band: mergeGeometries(EG),
+    glow: new THREE.BoxGeometry(D - 1.2, .06, D - 1.2).translate(0, -T - .04, 0), glowM: new THREE.MeshBasicMaterial({ color: new THREE.Color(.3, 2, 2.6), toneMapped: false }),
+    pods: mergeGeometries(PG), podM: new THREE.MeshStandardMaterial({ color: 0x2c2a38, metalness: .7, roughness: .4, emissive: 0xff2fa0, emissiveIntensity: .5 }) }); }
+function* c2MovPlat(ch, t, P, cs) { const H = GRID.road / 2 + GRID.side, i0 = H + .2, i1 = cs - H - .2, vc = cs / 2, LD = 4, LW = 8, h = 2;   /* inside the sidewalks */
+  const sid = newSid(), cell = (u, y, v, fam) => { const [x, z] = P(u, v); addCell(Math.floor(x / CELL), Math.floor(y / CELL), Math.floor(z / CELL), FAMCOL[fam] || 0x56525e, sid, fam); };
+  for (const [l0, l1] of [[i0, i0 + LD], [i1 - LD, i1]]) { for (let u = l0 + CELL / 2; u < l1; u += CELL) for (let v = vc - LW / 2 + CELL / 2; v < vc + LW / 2; v += CELL) for (let y = CELL / 2; y < h; y += CELL) {
+        const top = y + CELL > h - 1e-3, edge = u < l0 + CELL || u > l1 - CELL || v < vc - LW / 2 + CELL || v > vc + LW / 2 - CELL; if (!top && !edge) continue;   /* hollow: shell + deck */
+        cell(u, y, v, top ? (edge ? 'pj2' : 'pj0') : y < CELL ? 'pj5' : 'pj10'); } yield 1; }   /* the LEDGES: our blocks (breakable), hazard sides, a magenta rim */
+  const G = []; for (const lu of [i0 + LD, i1 - LD]) { const [ax, az] = P(lu, vc - LW / 2), [bx, bz] = P(lu, vc + LW / 2); c2Band(G, ax, h - .16, az, bx, bz); }   /* tape on the ledges' gap faces */
+  const tape = new THREE.Mesh(mergeGeometries(G), c2Haz()); G.forEach(g => g.dispose()); scene.add(tape); ch.decor.push(tape);
+  /* the DECK (shared geometry + materials across every tile): plating on top, tape round its edge, a thruster glow + pods under it */
+  const K = c2DeckKit(), D = K.D, deck = new THREE.Group(); const top = new THREE.Mesh(K.top, K.topM); top.castShadow = top.receiveShadow = true; deck.add(top);
+  deck.add(new THREE.Mesh(K.band, c2Haz())); deck.add(new THREE.Mesh(K.glow, K.glowM)); deck.add(new THREE.Mesh(K.pods, K.podM)); deck.userData.shared = 1;
+  const ua = i0 + LD + D / 2 + .05, ub = i1 - LD - D / 2 - .05, ax = t.rot ? 'z' : 'x', [wx, wz] = P(ua, vc), along0 = t.rot ? t.z0 : t.x0, cross = t.rot ? wx : wz;
+  deck.position.set(wx, GRID.y + h, wz); scene.add(deck); ch.decor.push(deck);
+  const st = { min: new THREE.Vector3(wx - D / 2, GRID.y + h - K.T, wz - D / 2), max: new THREE.Vector3(wx + D / 2, GRID.y + h, wz + D / 2), m: null, surf: 'metal', c2: 1 }; STATIC.push(st); (ch.hw = ch.hw || []).push(st);
+  const Pl = { deck, st, ax, xa: along0 + ua, xb: along0 + ub, y: GRID.y + h, D, zc: cross, t: c2Hash(ch.cx, ch.cz, 5) * 13.6, rest: .8, glide: 6, x: along0 + ua, dx: 0, ch, rides: 0, crossed: false };
+  CT2.plats.push(Pl); t.plat = Pl; t.ledgeW = [along0 + i0, along0 + i0 + LD]; t.ledgeE = [along0 + i1 - LD, along0 + i1]; t.h = h; t.zc = cross; }
+// the platforms' motion (every frame): rest, glide (eased), rest, glide back; one CARRIES her when she stands on it. ax: the axis it slides along.
 function c2Tick(dt) { const P = player; for (let i = CT2.plats.length - 1; i >= 0; i--) { const L = CT2.plats[i]; if (chunks.get(L.ch.cx + ',' + L.ch.cz) !== L.ch) { CT2.plats.splice(i, 1); continue; }
     const cyc = 2 * (L.rest + L.glide); L.t = (L.t + dt) % cyc; let u; const a = L.t; if (a < L.rest) u = 0; else if (a < L.rest + L.glide) { const f = (a - L.rest) / L.glide; u = f * f * (3 - 2 * f); } else if (a < 2 * L.rest + L.glide) u = 1; else { const f = (a - 2 * L.rest - L.glide) / L.glide; u = 1 - f * f * (3 - 2 * f); }
-    const nx = L.xa + (L.xb - L.xa) * u; L.dx = nx - L.x; L.x = nx; L.deck.position.x = nx; L.st.min.x = nx - L.D / 2; L.st.max.x = nx + L.D / 2;
-    const on = P && Math.abs(P.pos.x - nx) < L.D / 2 + .1 && Math.abs(P.pos.z - L.zc) < L.D / 2 + .1 && Math.abs(P.pos.y - L.y) < .3 && (P.grounded || (P.sk && P.sk.gnd));
-    if (on) { P.pos.x += L.dx; if (!L.on) L.rides++; } L.on = on; if (on && u > .98) L.crossed = true; } }
+    const cr = L.ax === 'x' ? 'z' : 'x', nx = L.xa + (L.xb - L.xa) * u; L.dx = nx - L.x; L.x = nx; L.deck.position[L.ax] = nx; L.st.min[L.ax] = nx - L.D / 2; L.st.max[L.ax] = nx + L.D / 2;
+    const on = P && Math.abs(P.pos[L.ax] - nx) < L.D / 2 + .1 && Math.abs(P.pos[cr] - L.zc) < L.D / 2 + .1 && Math.abs(P.pos.y - L.y) < .3 && (P.grounded || (P.sk && P.sk.gnd));
+    if (on) { P.pos[L.ax] += L.dx; if (!L.on) L.rides++; } L.on = on; if (on && u > .98) L.crossed = true; } }
 // the start: her on the W face's street, facing the tile
 function c2Place(P) { const t = CT2.tiles[0]; if (!t || !P) return; const cs = CH.size, x = t.cx * cs - cs / 2 + 1.5, z = t.cz * cs; P.pos.set(x, .1, z); P.vel.set(0, 0, 0); P.yaw = Math.PI / 2; try { camYaw = P.yaw; } catch (e) {} CT2.placed = true; }
 if (CT2.on) { genChunkG = c2GenChunkG;   /* the swap (only here, only under ?sb=city2) */
-  update = (up => function (dt) { const r = up.apply(this, arguments); try { if (!selecting && player) { if (!CT2.placed || (CT2.hold = (CT2.hold || 0) + dt) < 3) { if (Math.hypot(player.pos.x - (CT2.tiles[0].cx * CH.size - 14.5), player.pos.z - CT2.tiles[0].cz * CH.size) > 4 && (CT2.hold || 0) < 3) c2Place(player); CT2.placed = true; } c2Tick(dt); } } catch (e) { if (!CT2.err) { CT2.err = String(e && e.message || e); console.warn('city2', e); } } return r; })(update); }
+  update = (up => function (dt) { const r = up.apply(this, arguments); if (CT2.fog) { scene.fog.near = CT2.fog[0]; scene.fog.far = CT2.fog[1]; } /* debug (aerial frames): JAX.CT2.fog = [near, far] */ try { if (!selecting && player) { if (!CT2.placed || (CT2.hold = (CT2.hold || 0) + dt) < 3) { if (Math.hypot(player.pos.x - (CT2.tiles[0].cx * CH.size - 14.5), player.pos.z - CT2.tiles[0].cz * CH.size) > 4 && (CT2.hold || 0) < 3) c2Place(player); CT2.placed = true; } c2Tick(dt); } } catch (e) { if (!CT2.err) { CT2.err = String(e && e.message || e); console.warn('city2', e); } } return r; })(update); }
 // ---- ZONE STYLES (Colin, Dec 18): whole zones of the city in another block palette. ORANGE first (hot near-neon orange, burnt / amber / rust, grime),
 // from a hand-painted atlas made the same way as the purple wraps (textures/block_atlas_orange.webp, gpt-image-2, prompt in tools/block_atlas_orange_prompt.json:
 // 9 roles -- wall / trim / glass / pillar / roof / hazard / vent / tech / foundation). NO new materials or draws: the city's own block materials are patched
@@ -138,4 +166,6 @@ if (C2_READY_ON()) { const T = painted('block_atlas_orange'); T.wrapS = T.wrapT 
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ct2ZoneSet(CT2Z.style === 'ORANGE' ? 'PURPLE' : 'ORANGE'); l(); }); perfRow('MISC', b); if (window.JAX) { window.JAX.ct2Zone = ct2ZoneSet; window.JAX.CT2Z = CT2Z; } }, 0); }
 function C2_READY_ON() { return CT2.on; }
 C2_READY = true;
-setTimeout(() => { if (window.JAX) window.JAX.CT2 = CT2; if (typeof perfRow !== 'function' || !CT2.on) return; const d = document.createElement('div'), l = () => { const L = CT2.plats[0]; d.textContent = 'CITY 2: ' + CT2.tiles.length + ' tile(s) -- ' + CT2.tiles.map(t => t.T.id + ' @' + t.cx + ',' + t.cz).join(', ') + (L ? ' -- platform x ' + L.x.toFixed(1) + ', rides ' + L.rides : '') + (CT2.err ? ' -- ' + CT2.err : ''); }; l(); setInterval(l, 1000); perfRow('MISC', d); }, 0);
+setTimeout(() => { if (window.JAX) window.JAX.CT2 = CT2; window.JAX.CT2F = CT2F; window.JAX.CT2T = CT2T; if (typeof perfRow !== 'function' || !CT2.on) return; const d = document.createElement('div'), l = () => { const L = CT2.plats[0]; d.textContent = 'CITY 2: ' + Object.keys(CT2T).length + ' tile type(s); fill ' + CT2F.mode + ': ' + CT2F.n.tile + ' tile lots (' + CT2F.n.flip + ' flipped), ' + CT2F.n.plain + ' plain (dead ends)' + (L ? ' -- platform x ' + L.x.toFixed(1) + ', rides ' + L.rides : '') + (CT2.err ? ' -- ' + CT2.err : ''); }; l(); setInterval(l, 1000); perfRow('MISC', d);
+  const b = document.createElement('button'), M = ['OFF', 'SOME', 'ALL'], bl = () => b.textContent = 'TILE FILL: ' + CT2F.mode + (CT2F.mode === 'ALL' ? ' (every lot a tile)' : CT2F.mode === 'SOME' ? ' (1 lot in 3)' : ' (story-city lots + the one hand tile)') + ' -- reload to rebuild';
+  bl(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); CT2F.mode = M[(M.indexOf(CT2F.mode) + 1) % 3]; try { localStorage.setItem('jax.c2fill', CT2F.mode); } catch (e) {} bl(); }); perfRow('MISC', b); }, 0);
