@@ -182,6 +182,58 @@ function gdFly(B, dt) { const R = B.R, sp = DEP.slow || 1; dt *= sp; const c = R
   B.open = Math.max(0, Math.min(1, B.open + dt * (G && Math.abs(dy) < .4 ? 4 : -3))); R.petals.forEach((p, i) => { p.rotation.x = p.userData.b.r.x + 1.65 - (i < 2 ? .5 : .2) * B.open; });   /* the petals part to fire */
   if (G && R.lift >= 1 && B.open > .8 && (B.fireT -= dt) <= 0) { B.fireT = DGD.fire; const from = R.lens.getWorldPosition(new THREE.Vector3()), to = G.pos.clone();
     const m = new THREE.Mesh(dpBox(.05, .05, .34, .015), new THREE.MeshBasicMaterial({ color: new THREE.Color(.5, 2.4, 2.8), toneMapped: false })); m.position.copy(from); m.lookAt(to); scene.add(m); DRBOLTS.push({ m, to, G, t: 0, B, from: from.clone() }); try { sfxSet('ui', .25, 2.8, 3); } catch (e) {} } }
+/* (Dec 18, Colin: YES to the merge) DRAW MERGE: the rigs are built from many small bevelled pieces (the spider 74 draws). Every node's rigid MESH children that
+   share a material (+ shadow flags) become ONE mesh in that node's space -- the same look, the same motion (the nodes still move; only what rides them rigidly
+   is merged). Kept apart: anything the rig refers to (R's own fields, a few levels deep: legs, heads, tips, shells, lights), meshes with children, mirrored
+   ones (negative scale), single pieces. BALLS.merge false = off (perf DEPLOY SHAPE row's neighbour: none; debug only). dpMergeCands(R) lists what it would merge. */
+const _dmM = new THREE.Matrix4();
+function dpRefs(R) { const S = new Set(), seen = new Set(), walk = (v, d) => { if (!v || typeof v !== 'object' || seen.has(v) || d > 4) return; seen.add(v); if (v.isObject3D) { S.add(v); return; }
+    if (v.isMaterial || v.isBufferGeometry || v.isVector3 || v.isQuaternion || v.isColor) return; for (const k in v) { if (k === 'root' || k === 'nodes' || k === 'tracks' || k === 'evs') continue; try { walk(v[k], d + 1); } catch (e) {} } };
+  for (const k in R) if (!/^(root|nodes|tracks|evs|padTracks|padEvs)$/.test(k)) walk(R[k], 0);   /* (the deploy tracks / events: done by the time it is live) */ for (const t of R.tracks) if (t.n && t.n.isMesh) S.add(t.n); return S; }
+/* (each piece rides its OWN deploy pivot, so a merge per node gains ~nothing; it runs once the machine is LIVE instead: the deploy pivots are still from then on,
+   so every mesh is rigid to its nearest ANCHOR -- an object the rig's live code refers to (dpRefs: legs, joints, head, gun, core, shells) or the root) */
+const _dmI = new THREE.Matrix4();
+function dpMergeCands(R, root) { const refs = dpRefs(R), groups = new Map(); root.updateMatrixWorld(true);
+  root.traverse(o => { if (!o.isMesh || o.children.length || refs.has(o) || !o.parent || Array.isArray(o.material) || o.isInstancedMesh || o.isSkinnedMesh) return;
+    let a = o.parent, vis = o.visible; while (a !== root && !refs.has(a)) { vis = vis && a.visible; a = a.parent; if (!a) return; } if (!vis) return;
+    const g = o.geometry; if (!g || !g.attributes.position || g.morphAttributes && Object.keys(g.morphAttributes).length) return;
+    const M = new THREE.Matrix4().multiplyMatrices(_dmI.copy(a.matrixWorld).invert(), o.matrixWorld); if (M.determinant() <= 0) return;
+    const key = a.uuid + '|' + o.material.uuid + '|' + (o.castShadow ? 1 : 0) + (o.receiveShadow ? 1 : 0) + '|' + o.renderOrder; let L = groups.get(key); if (!L) groups.set(key, L = { a, list: [] }); L.list.push({ o, M }); });
+  return [...groups.values()].filter(L => L.list.length > 1); }
+function dpMerge(R, root = R.root) { if (BALLS.merge === false || typeof mergeGeometries !== 'function') return 0; let saved = 0;
+  for (const L of dpMergeCands(R, root)) { const uv = L.list.every(c => c.o.geometry.attributes.uv), geos = [];
+    for (const c of L.list) { let g = c.o.geometry.index ? c.o.geometry.toNonIndexed() : c.o.geometry.clone(); for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && !(uv && k === 'uv')) g.deleteAttribute(k);
+      if (!g.attributes.normal) g.computeVertexNormals(); g.applyMatrix4(c.M); g.clearGroups(); geos.push(g); }
+    const G = mergeGeometries(geos, false); for (const g of geos) g.dispose(); if (!G) continue; const o0 = L.list[0].o, m = new THREE.Mesh(G, o0.material);
+    m.castShadow = o0.castShadow; m.receiveShadow = o0.receiveShadow; m.renderOrder = o0.renderOrder; m.userData.merged = L.list.length; L.a.add(m); for (const c of L.list) c.o.parent.remove(c.o); saved += L.list.length - 1; }
+  R.merged = (R.merged || 0) + saved; return saved; }
+/* then the SKIN pass: what is left (each piece rigid to a DIFFERENT moving anchor: the spider's leg segments, the rotors, the gun) becomes one SKINNED mesh per
+   material -- every vertex weighted 1 to its own anchor, the anchors used as the bones (they keep moving exactly as before; the GPU places the pieces) */
+function dpSkin(R, root) { if (BALLS.skin === false) return 0; const refs = dpRefs(R), groups = new Map(); root.updateMatrixWorld(true); const iR = new THREE.Matrix4().copy(root.matrixWorld).invert();
+  root.traverse(o => { if (!o.isMesh || o.isSkinnedMesh || o.children.length || refs.has(o) || !o.parent || Array.isArray(o.material) || o.isInstancedMesh) return;
+    let a = o.parent, vis = o.visible; while (a !== root && !refs.has(a)) { vis = vis && a.visible; a = a.parent; if (!a) return; } if (!vis) return;
+    const g = o.geometry; if (!g || !g.attributes.position || g.morphAttributes && Object.keys(g.morphAttributes).length) return;
+    const M = new THREE.Matrix4().multiplyMatrices(iR, o.matrixWorld); if (M.determinant() <= 0) return;
+    const key = o.material.uuid + '|' + (o.castShadow ? 1 : 0) + (o.receiveShadow ? 1 : 0) + '|' + o.renderOrder; let L = groups.get(key); if (!L) groups.set(key, L = []); L.push({ o, a, M }); });
+  let saved = 0;
+  for (const L of groups.values()) { if (L.length < 2) continue; const bones = [], bi = new Map(), uv = L.every(c => c.o.geometry.attributes.uv), geos = [];
+    for (const c of L) { if (!bi.has(c.a)) { bi.set(c.a, bones.length); bones.push(c.a); } let g = c.o.geometry.index ? c.o.geometry.toNonIndexed() : c.o.geometry.clone();
+      for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && !(uv && k === 'uv')) g.deleteAttribute(k); if (!g.attributes.normal) g.computeVertexNormals(); g.applyMatrix4(c.M); g.clearGroups();
+      const n = g.attributes.position.count, si = new Uint16Array(n * 4), sw = new Float32Array(n * 4), b = bi.get(c.a); for (let v = 0; v < n; v++) { si[v * 4] = b; sw[v * 4] = 1; }
+      g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4)); geos.push(g); }
+    const G = mergeGeometries(geos, false); for (const g of geos) g.dispose(); if (!G) continue; const o0 = L[0].o, m = new THREE.SkinnedMesh(G, o0.material);
+    m.castShadow = o0.castShadow; m.receiveShadow = o0.receiveShadow; m.renderOrder = o0.renderOrder; m.frustumCulled = false; m.userData.merged = L.length; root.add(m); m.updateMatrixWorld(true);
+    const inv = bones.map(bn => new THREE.Matrix4().copy(bn.matrixWorld).invert()); m.bind(new THREE.Skeleton(bones, inv), m.matrixWorld);
+    for (const c of L) c.o.parent.remove(c.o); saved += L.length - 1; }
+  R.skinned = (R.skinned || 0) + saved; return saved; }
+function dpMergeLive(B) { const R = B.R; B.mg = 1; R.dLive0 = dpDraws(R.root) + (R.core && R.core.parent === scene ? dpDraws(R.core) : 0);
+  try { if (R.lights && R.lights.length) { const LM = new Map(R.lights.map(L => [L.mat, L])), SH = {};   /* the LIGHT strips are all lit by now (their own materials only ran the wake-up): one shared material per colour, so they merge too */
+      const sw = o => { if (!o.isMesh || !LM.has(o.material)) return; const L = LM.get(o.material), k = L.c.getHexString(); o.material = SH[k] || (SH[k] = new THREE.MeshBasicMaterial({ color: L.c.clone(), toneMapped: false })); };
+      R.root.traverse(sw); if (R.core && R.core.parent === scene) R.core.traverse(sw); } } catch (e) { console.warn('dpMerge lights', e); }
+  try { dpMerge(R, R.root); if (R.core && R.core.parent === scene) dpMerge(R, R.core); } catch (e) { console.warn('dpMerge', e); }
+  try { dpSkin(R, R.root); if (R.core && R.core.parent === scene) dpSkin(R, R.core); } catch (e) { console.warn('dpSkin', e); }
+  R.dLive1 = dpDraws(R.root) + (R.core && R.core.parent === scene ? dpDraws(R.core) : 0); }
+function dpDraws(o) { let n = 0; o.traverse(q => { if (q.isMesh) { let v = true; for (let p = q; p; p = p.parent) v = v && p.visible; if (v) n++; } }); return n; }
 const BALLMAKE = { spider: dpSpider, drone: dpDrone, turret: dpTurretBall, guard: dpGuard };
 function ballSpawn(kind, at, vel, yaw) { const R = BALLMAKE[kind](), K = BALLS.K[kind] || 1; if (BALLS.shape === 'PAD') padWrap(R); R.kind = kind; R.K = K; R.pk = 1 / Math.sqrt(K); R.root.scale.setScalar(K); for (const s of R.solid || []) { s.x *= K; s.y0 *= K; s.y1 *= K; }
   R.root.position.copy(at).addScaledVector(_bbUp, -BALLS.r * K); R.root.rotation.set(0, yaw, 0); scene.add(R.root); dpPose(R, 0);
@@ -195,7 +247,7 @@ function ballSupport(B, dt) { if (!B.n || B.falling || !(B.st === 'build' || B.s
   if (B.n.y > .9 && P.y - ballFloor(P.x, P.z, P.y + .2) < .3) return; B.falling = true; B.vy = 0; B.fq = new THREE.Quaternion().setFromAxisAngle(_bbUp, B.yaw); if (B.R.sb) dpSolidOff(B.R); try { sfxSet('clang', .4, .5, .6); } catch (e) {} }
 function ballFall(B, dt) { const R = B.R, P = R.root.position; B.vy -= BALLS.g * dt; P.y += B.vy * dt; R.root.quaternion.slerp(B.fq, Math.min(1, dt * 3)); R.root.updateMatrixWorld(true); const fy = ballFloor(P.x, P.z, P.y + .5);
   if (P.y <= fy) { P.y = fy; R.root.quaternion.copy(B.fq); R.root.updateMatrixWorld(true); B.falling = false; B.n = _bbUp.clone(); B.vy = 0; try { sfxSet('land', .6, .6, .7); sfxSet('clang', .45, .45, .55); } catch (e) {} for (let q = 0; q < 10; q++) try { puff(P.clone(), _bbA.set(rand(-2, 2), rand(.2, 1), rand(-2, 2)), rand(.5, .9), .2, .9, 0xc8c0cc, 0x5a5262, false, .4, 2); } catch (e) {} if (R.st === 'up' && R.solid && R.solid.length) dpSolidOn(R); } }   /* lands + carries on */
-function ballTick(B, dt) { const R = B.R, r = BALLS.r * B.K, P = R.root.position; B.t += dt; ballSupport(B, dt); if (B.falling) ballFall(B, dt);
+function ballTick(B, dt) { const R = B.R, r = BALLS.r * B.K, P = R.root.position; B.t += dt; if (B.st === 'live' && !B.mg && B.t > .05) dpMergeLive(B); ballSupport(B, dt); if (B.falling) ballFall(B, dt);
   if (B.disc && B.st === 'fly') { const c = B.c; B.vel.y -= BALLS.g * .55 * dt; B.spin += dt * 16; const d = _bbC.copy(B.vel).multiplyScalar(dt), L = d.length();   /* the FRISBEE: a flat spinning flight, a little lift */
     let hit = null; try { hit = L > 1e-5 && typeof worldRay === 'function' ? worldRay(c, d.clone().normalize(), L + .05) : null; } catch (e) {} const fy = ballFloor(c.x, c.z, c.y + .2);
     if (!hit && c.y + d.y <= fy) hit = { p: new THREE.Vector3(c.x + d.x, fy, c.z + d.z), n: new THREE.Vector3(0, 1, 0) };

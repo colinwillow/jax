@@ -1,0 +1,10 @@
+DEPLOY MERGE (Colin: yes to the merge), headless ?sb=workshop. Draws of the LIVE machine (root + its flying core), measured in-game, merge off vs on:
+  spider 74 -> 6, drone 41 -> 9, turret 57 -> 9, guard drone 36 -> 6.
+How: once a machine is LIVE (its deploy pivots are still from then on), (1) every piece rigid to the same anchor + material is merged into one mesh; (2) what is
+left (pieces on DIFFERENT moving anchors -- the spider's leg segments, rotors, the gun, the guard's petals) becomes ONE SKINNED mesh per material, each vertex weighted 1
+to its own anchor (the anchors are the bones: the same objects the walk / aim / fly code already moves). The lit light strips share one material per colour first.
+Anchors = whatever the rig's live code refers to (R.legs / body / head / tips / core / rotors / gun / lens / halo / petals...), found by scanning R.
+Proof the motion is unchanged: with the merge OFF, every candidate piece's pose relative to its anchor was recorded at live and again 7-12 s later (walking, aiming,
+flying): 0 changed (spider 35, drone 25, turret 52, guard 18 pieces). Frames: deploy_merge.jpg (top = off, bottom = on: spider, drone, turret, guard),
+deploy_merge_turret.jpg (turret + drone from one fixed camera, off / on). Same look. The deploy itself (the unfold) is not merged: it still draws every piece.
+Toggles (debug): BALLS.merge / BALLS.skin = false.
