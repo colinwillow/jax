@@ -7,19 +7,40 @@
 //    draw. Their face is a FAKE REFLECTION: the view ray reflected off the ground into a night sky with neon bands (pink / cyan / violet, by the reflected
 //    heading), a fresnel, blurred at the edges, bent by RIPPLE normals from the SAME drops the rain lands there (10b calls wetLand per landing) + her steps.
 //    Running through one throws splash flecks + droplets. They fade with the ground's wetness (WXC.wet): gone when the weather is CLEAR.
-// Perf LOOK: WET SHEEN ON / OFF, PUDDLES OFF / FEW (default) / MANY. Budget: puddles 1 draw (<= 24 quads), the sheen 0 draws (a few ALU in her shader).
+// Perf LOOK: WET SHEEN ON / OFF, RAIN STREAKS ON / OFF (2196: rivulets down her sides, a few ALU, needs the sheen on), PUDDLES OFF / FEW (default) / MANY. Budget: puddles 1 draw (<= 24 quads), the sheen 0 draws (a few ALU in her shader).
 const WET = { on: (() => { try { return localStorage.getItem('jax.wetSheen') !== 'OFF'; } catch (e) { return true; } })(), k: 0, under: false,
   pud: (() => { try { const v = localStorage.getItem('jax.puddles'); return v === 'OFF' || v === 'MANY' ? v : 'FEW'; } catch (e) { return 'FEW'; } })(),
-  U: { uWet: { value: 0 } }, N: 24, list: [], at: new THREE.Vector3(1e9, 0, 1e9), rip: Array.from({ length: 24 }, () => new THREE.Vector4(0, 0, -99, 0)), ri: 0, stepT: 0, n: { rip: 0, steps: 0 } };
-function wetPatch(m) { if (!m || !m.isMeshStandardMaterial || m.userData.wetP) return; m.userData.wetP = 1; const prev = m.onBeforeCompile, pk = m.customProgramCacheKey;
-  m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); sh.uniforms.uWet = WET.U.uWet;
-    if (sh.fragmentShader.indexOf('#include <lights_physical_fragment>') < 0) return;
-    sh.fragmentShader = 'uniform float uWet;\n' + sh.fragmentShader.replace('#include <lights_physical_fragment>', `if (uWet > .001) {
+  U: { uWet: { value: 0 }, uWetT: { value: 0 }, uStreak: { value: 1 } }, streak: (() => { try { return localStorage.getItem('jax.rainStreaks') !== 'OFF'; } catch (e) { return true; } })(), N: 24, list: [], at: new THREE.Vector3(1e9, 0, 1e9), rip: Array.from({ length: 24 }, () => new THREE.Vector4(0, 0, -99, 0)), ri: 0, stepT: 0, n: { rip: 0, steps: 0 } };
+/* metres per model unit, per hero material: a skinned body's units are whatever its armature scale makes them (her bones carry the .01), so it is MEASURED once a model
+   shows up (wetScale: the posed skinned box in the world / the raw geometry box) */
+const WETS = new WeakMap(); function wetS(m, a) { let u = WETS.get(m); if (!u) { u = { s: { value: 1 }, a: { value: new THREE.Matrix3() } }; WETS.set(m, u); } return a ? u.a : u.s; }
+function wetScale(root) { const v = new THREE.Vector3(), w = new THREE.Vector3(); root.updateMatrixWorld(true);
+  root.traverse(o => { if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return; const ms = [].concat(o.material).filter(m => m && WETS.has(m)); if (!ms.length) return;
+    try { const P = o.geometry.attributes.position, n = P.count, ix = [[0, 0], [0, 0], [0, 0]];   /* per local axis: the vertices at its min / max */
+      for (let i = 0; i < n; i++) for (let a = 0; a < 3; a++) { const c = P.getComponent(i, a); if (c < P.getComponent(ix[a][0], a)) ix[a][0] = i; if (c > P.getComponent(ix[a][1], a)) ix[a][1] = i; }
+      const wp = i => { v.fromBufferAttribute(P, i); if (o.isSkinnedMesh) o.applyBoneTransform(i, v); return v.applyMatrix4(o.matrixWorld).clone(); };
+      let best = 1, bd = 0, sg = 1, k = 1; for (let a = 0; a < 3; a++) { const lo = wp(ix[a][0]), hi = wp(ix[a][1]), ext = P.getComponent(ix[a][1], a) - P.getComponent(ix[a][0], a); if (ext < 1e-9) continue;
+        const dy = (hi.y - lo.y) / ext; if (Math.abs(dy) > Math.abs(bd)) { bd = dy; best = a; sg = Math.sign(dy) || 1; k = hi.distanceTo(lo) / ext; } }
+      const up = [0, 0, 0]; up[best] = sg; const o1 = [0, 0, 0], o2 = [0, 0, 0]; o1[(best + 1) % 3] = 1; o2[(best + 2) % 3] = 1;
+      for (const m of ms) { wetS(m).value = k; wetS(m, 1).value.set(...o1, ...up, ...o2); } } catch (e) {} }); }
+function wetPatch(m) { if (!m || !m.isMeshStandardMaterial || m.userData.wetP) return; m.userData.wetP = 1; wetS(m); const prev = m.onBeforeCompile, pk = m.customProgramCacheKey;
+  m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); sh.uniforms.uWet = WET.U.uWet; sh.uniforms.uWetT = WET.U.uWetT; sh.uniforms.uStreak = WET.U.uStreak; sh.uniforms.uWetS = wetS(this); sh.uniforms.uWetA = wetS(this, 1);
+    if (sh.fragmentShader.indexOf('#include <lights_physical_fragment>') < 0 || sh.vertexShader.indexOf('#include <begin_vertex>') < 0) return;
+    /* (2196) RAIN STREAKS: the body-local position in metres (her bind pose, so a streak stays ON her as she moves; uWetS = metres per model unit, uWetA turns the model's axes so .y is her UP: both measured by wetScale) */
+    sh.vertexShader = 'uniform float uWetS; uniform mat3 uWetA; varying vec3 vWetP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vWetP = uWetA * position * uWetS;');
+    sh.fragmentShader = 'uniform float uWet, uWetT, uStreak; varying vec3 vWetP;\n' + sh.fragmentShader.replace('#include <lights_physical_fragment>', `if (uWet > .001) {
       vec3 wUp = normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz); float wTop = smoothstep(.15, .9, dot(normal, wUp)), wk = uWet * (.35 + .65 * wTop);
       diffuseColor.rgb *= 1. - .34 * wk; roughnessFactor = mix(roughnessFactor, .14, wk * .9);
-      float wRim = pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 3.); totalEmissiveRadiance += vec3(.55, .7, .95) * (wRim * .45 + wTop * .07) * wk; }   // WET (12p)
+      float wRim = pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 3.); totalEmissiveRadiance += vec3(.55, .7, .95) * (wRim * .45 + wTop * .07) * wk;
+      if (uStreak > .5) {   // RAIN STREAKS (2196): thin rivulets running DOWN her sides, each column its own pace, a bead at the head, the tail thinning above it
+        float cx = (vWetP.x + vWetP.z * .83) * 13., col = floor(cx), fx = fract(cx), r1 = fract(sin(col * 12.9898) * 43758.5453), r2 = fract(sin(col * 78.233) * 12543.17);
+        float v = vWetP.y * (1.6 + r2) + uWetT * (.22 + .4 * r1) + r2 * 7., cyc = floor(v), f = fract(v), on = step(.62, fract(sin(col * 3.17 + cyc * 9.71) * 9137.3)), aa = clamp(fwidth(cx) * 1.2, .02, .45);
+        float tail = smoothstep(0., .015, f) * (1. - smoothstep(.04, .42, f)), w = .17 * (1. - .5 * smoothstep(0., .4, f)), line = (1. - smoothstep(w * .5, w * .5 + aa, abs(fx - .5))) * (.55 + .45 * smoothstep(.45, .1, aa));
+        float bead = smoothstep(.05, .0, abs(f - .02)) * (1. - smoothstep(.12, .12 + aa, abs(fx - .5))), side = 1. - smoothstep(.55, .85, abs(dot(normal, wUp)));
+        float st = clamp(max(line * tail, bead * 1.3), 0., 1.) * on * side * uWet;
+        diffuseColor.rgb *= 1. - .3 * st; roughnessFactor = mix(roughnessFactor, .04, st); totalEmissiveRadiance += vec3(.62, .8, 1.) * st * (.1 + .4 * wRim + .3 * bead); } }   // WET (12p)
     #include <lights_physical_fragment>`); };
-  m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|wet1'; }; m.needsUpdate = true; }
+  m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|wet2'; }; m.needsUpdate = true; }
 // ---- the puddles
 const wetPud = (() => { const N = WET.N, g = new THREE.InstancedBufferGeometry(), P = new THREE.PlaneGeometry(1, 1); P.rotateX(-Math.PI / 2); g.index = P.index; g.setAttribute('position', P.attributes.position); g.setAttribute('uv', P.attributes.uv);
   const a = new Float32Array(N * 4); const A = new THREE.InstancedBufferAttribute(a, 4); A.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aP', A); g.instanceCount = 0;   /* x, y, z, size */
@@ -58,7 +79,8 @@ function wetTick(dt) { const P = typeof player !== 'undefined' ? player : null; 
   // under cover? the rain map / a column test over her head
   let cov = false; if (raining && GF.kind === 'flat' && !GF.local) { try { const t = wxTop(P.pos.x, P.pos.z, P.pos.y + 14); cov = !Number.isFinite(t) || t > P.pos.y + 1.9; } catch (e) {} }
   WET.under = cov; const want = raining && !cov ? 1 : 0; WET.k = want > WET.k ? Math.min(1, WET.k + dt / 6) : Math.max(0, WET.k - dt / 8);
-  WET.U.uWet.value = WET.on ? WET.k * WXC.k : 0;
+  try { const R = typeof RECS !== 'undefined' && typeof charId !== 'undefined' ? RECS[charId] : null; if (R && R.scene && R.scene !== WET.mdl && WET.k > 0) { WET.mdl = R.scene; wetScale(R.scene); } } catch (e) {}   /* (2196) the streaks' scale, once per hero */
+  WET.U.uWet.value = WET.on ? WET.k * WXC.k : 0; WET.U.uWetT.value += dt; WET.U.uStreak.value = WET.streak ? 1 : 0;
   // puddles
   const show = WET.pud !== 'OFF' && WXC.wet > .02 && GF.kind === 'flat' && !GF.local && !selecting; wetPud.visible = show; if (!show) return;
   if (Math.hypot(P.pos.x - WET.at.x, P.pos.z - WET.at.z) > 4) wetPlace(P.pos);
@@ -72,5 +94,7 @@ setTimeout(() => { if (typeof perfRow !== 'function') return;
   const a = document.createElement('button'), la = () => a.textContent = 'WET SHEEN: ' + (WET.on ? 'ON (heroes get wet in the rain, dry under cover)' : 'OFF'); la();
   a.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); WET.on = !WET.on; try { localStorage.setItem('jax.wetSheen', WET.on ? 'ON' : 'OFF'); } catch (er) {} la(); }); perfRow('LOOK', a);
   const b = document.createElement('button'), lb = () => b.textContent = 'PUDDLES: ' + WET.pud + (WET.pud === 'OFF' ? '' : ' (reflect the neon, ripple with the drops, splash when she runs)'); lb();
-  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); WET.pud = WET.pud === 'FEW' ? 'MANY' : WET.pud === 'MANY' ? 'OFF' : 'FEW'; try { localStorage.setItem('jax.puddles', WET.pud); } catch (er) {} WET.at.set(1e9, 0, 1e9); lb(); }); perfRow('LOOK', b); }, 1700);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); WET.pud = WET.pud === 'FEW' ? 'MANY' : WET.pud === 'MANY' ? 'OFF' : 'FEW'; try { localStorage.setItem('jax.puddles', WET.pud); } catch (er) {} WET.at.set(1e9, 0, 1e9); lb(); }); perfRow('LOOK', b);
+  const c = document.createElement('button'), lc = () => c.textContent = 'RAIN STREAKS: ' + (WET.streak ? 'ON (rivulets run down her when wet)' : 'OFF'); lc();
+  c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); WET.streak = !WET.streak; try { localStorage.setItem('jax.rainStreaks', WET.streak ? 'ON' : 'OFF'); } catch (er) {} lc(); }); perfRow('LOOK', c); }, 1700);
 try { JAX.WET = WET; JAX.wetPud = wetPud; } catch (e) {}
