@@ -127,3 +127,4 @@
 12m_citygrid
 12p_wet
 05mt_truck
+12p_hexworld
