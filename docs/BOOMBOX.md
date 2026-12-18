@@ -563,3 +563,4 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
     - landscape: 5 x 1 over the bar
     - 0 chip overlaps, 0 off screen, 0 HUD buttons covered.
   - The old cause: each 62 px circle was clamped to the screen edge one by one, so the last two landed on the same spot.
+- (his: "the little icon flies in from the UPPER-LEFT corner") The fly-in now starts at the tapped tile. Its rect is read BEFORE the tray closes (a hidden element reads 0,0, the old start) and passed to thrSwapIn as a fixed rect. The flying disc carries the item's own icon; grenades fly in too. Measured: tap at (261, 455) -> the flight starts at (263, 457).
