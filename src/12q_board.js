@@ -14,10 +14,13 @@
 //   No enemies (perf: BOARD: +ENEMY). Perf MISC: BOARD: NEW BOARD / +ENEMY / CLAIM THE NEAREST PLATE. Debug: JAX.board.
 var BRD = { on: /[?&]sb=board\b/.test(location.search), seed: +((location.search.match(/[?&]seed=(\d+)/) || [])[1] || 7), C: [-20, 20], half: 64, cell: 2, R: 11,
   plates: [], built: false, placed: false, t: 0, err: '', meshes: [], dirty: true, enemies: 0, stat: null };
-const brdCX = () => BRD.C[0] * 32, brdCZ = () => BRD.C[1] * 32;
+// THE ROW (a piece of the hex-plot world, docs/HEX_WORLD.md): everything the builder reads. ?sb=board = one row at the default spot.
+//   { kind: 'board', seed, center: [x, z] (world m), half (m: the square it fills; a hex footprint + blended edges is the next step) }
+BRD.row = { kind: 'board', seed: BRD.seed, center: [BRD.C[0] * 32, BRD.C[1] * 32], half: BRD.half };
+const brdCX = () => BRD.row.center[0], brdCZ = () => BRD.row.center[1];
 const brdSkip = () => BRD.on;   /* (01 updateChunks) no city chunks: the board is the whole world */
 // ---- the layout (local metres from the board's middle; +z = south, where she starts)
-function brdLayout() { const R = natRng(BRD.seed * 7919 + 13), j = (a) => (R() * 2 - 1) * a, flip = R() < .5 ? -1 : 1;
+function brdLayout() { const R = natRng(BRD.row.seed * 7919 + 13), j = (a) => (R() * 2 - 1) * a, flip = R() < .5 ? -1 : 1;
   const L = BRD.L = { flip, canalA: R() * 6.283, canalZ: 31 + j(3),
     rises: [{ cx: flip * (30 + j(4)), cz: -24 + j(4), hx: 14, hz: 11, h: .5, soft: 1.4, paved: 1 }, null, { cx: -flip * (36 + j(3)), cz: 6 + j(5), hx: 11, hz: 9, h: .5, soft: 1.6 }],
     ledge: { cx: -flip * (30 + j(3)), cz: -36 + j(3), hx: 12, hz: 9, h: 2.5 }, paths: [] };
@@ -36,7 +39,7 @@ function brdH(x, z) { const L = BRD.L; let h = 0;
 const smooth01 = t => t * t * (3 - 2 * t);
 function brdPathD(x, z) { let d = 1e9; for (const P of BRD.L.paths) for (let k = 0; k < P.length - 1; k++) { const [ax, az] = P[k], [bx, bz] = P[k + 1], vx = bx - ax, vz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz))); d = Math.min(d, Math.hypot(x - ax - vx * t, z - az - vz * t)); } return d; }
 // ---- build
-function brdBuild() { BRD.built = true; const L = brdLayout(), cx = brdCX(), cz = brdCZ(), R = natRng(BRD.seed * 31 + 5);
+function brdBuild(row = BRD.row) { BRD.row = row; BRD.seed = row.seed; BRD.half = row.half || BRD.half; BRD.built = true; const L = brdLayout(), cx = brdCX(), cz = brdCZ(), R = natRng(BRD.row.seed * 31 + 5);
   // THE TERRAIN: zones per vertex (aZ: plaza, paved, rough, canal) + a cliff weight, on a MeshStandardMaterial with the patterns patched in
   const S = 220, n = 160, g = new THREE.PlaneGeometry(S, S, n, n); g.rotateX(-Math.PI / 2); const P = g.attributes.position, zA = new Float32Array(P.count * 4), cA = new Float32Array(P.count * 3);
   for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i), h = brdH(x, z), out = Math.max(0, Math.max(Math.abs(x), Math.abs(z)) - BRD.half); P.setY(i, h + .012 - Math.min(2.5, out * .02) * 0);
@@ -121,11 +124,11 @@ function brdPlates(R) { const L = BRD.L, list = [], add = (x, z, n) => { for (le
   const g = new THREE.CylinderGeometry(1.5, 1.6, .22, 6).rotateY(Math.PI / 6), rg = new THREE.RingGeometry(1.18, 1.42, 6, 1).rotateX(-Math.PI / 2).rotateY(Math.PI / 6), ig = new THREE.CircleGeometry(.42, 6).rotateX(-Math.PI / 2).rotateY(Math.PI / 6);
   const cx = brdCX(), cz = brdCZ(), N = list.length, body = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ color: 0x3a3646, roughness: .4, metalness: .7 }), N), glow = new THREE.InstancedMesh(rg, new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, transparent: true, opacity: .9, depthWrite: false }), N), core = new THREE.InstancedMesh(ig, new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), N);
   const M = new THREE.Matrix4(); BRD.plates = list.map(([x, z], id) => { const y = brdH(x, z); M.makeTranslation(cx + x, y + .04, cz + z); body.setMatrixAt(id, M); M.makeTranslation(cx + x, y + .16, cz + z); glow.setMatrixAt(id, M); core.setMatrixAt(id, M);
-    M.makeTranslation(cx + x, y + .06, cz + z); pool.setMatrixAt(id, M); return { id, x: cx + x, y, z: cz + z, center: new THREE.Vector3(cx + x, y + .15, cz + z), owner: -1, flash: 0 }; });
+    return { id, x: cx + x, y, z: cz + z, center: new THREE.Vector3(cx + x, y + .15, cz + z), owner: -1, flash: 0 }; });
   const pool = new THREE.InstancedMesh(new THREE.CircleGeometry(3.4, 24).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
     vertexShader: `varying vec2 vL; varying vec3 vC; void main() { vL = position.xz / 3.4; vC = instanceColor; gl_Position = projectionMatrix * viewMatrix * modelMatrix * instanceMatrix * vec4(position, 1.); }`,
     fragmentShader: `varying vec2 vL; varying vec3 vC; void main() { float d = length(vL); gl_FragColor = vec4(vC * pow(1. - d, 2.) * .35, 1.); }` }), N);
-  for (const m of [body, glow, core, pool]) { m.frustumCulled = false; m.instanceMatrix.needsUpdate = true; scene.add(m); BRD.meshes.push(m); } body.receiveShadow = true; glow.renderOrder = 4; BRD.plateM = { body, glow, core, pool }; pool.renderOrder = 3; for (let id = 0; id < N; id++) { pool.getMatrixAt(id, M); }
+  for (const m of [body, glow, core, pool]) { m.frustumCulled = false; m.instanceMatrix.needsUpdate = true; scene.add(m); BRD.meshes.push(m); } body.receiveShadow = true; glow.renderOrder = 4; BRD.plateM = { body, glow, core, pool }; pool.renderOrder = 3; for (const p of BRD.plates) { M.makeTranslation(p.x, p.y + .06, p.z); pool.setMatrixAt(p.id, M); } pool.instanceMatrix.needsUpdate = true;
   boardClaim(BRD.plates[BRD.plates.length - 1].id, 0); boardClaim((BRD.plates.find(p => p.z < brdCZ() - 25) || BRD.plates[0]).id, 1); brdPlateCol(); }
 function brdTeamCol(t) { return t < 0 ? new THREE.Color(.25, .55, .7) : new THREE.Color(t === brdNatTeam() ? 0x5dff6e : 0x4cc9ff); }
 const brdNatTeam = () => (typeof NVM !== 'undefined' && NVM.side === 'MACHINE') ? 1 : 0;   /* you = team 0; NATURE unless 12n's switch says MACHINE */
@@ -164,7 +167,7 @@ function brdPaintTick(dt) { const n = BRD.n, cs = BRD.cell, nat = brdNatTeam();
     D[q * 4] = BRD.wN[q] * 255; D[q * 4 + 1] = BRD.wM[q] * 255; D[q * 4 + 2] = BRD.fr[q] * 255; }
   BRD.tex.needsUpdate = true; if (!moving) BRD.easing = false; }
 // ---- THE SKY: night, readable; 12m's clouds over the board, torn over the nature-held plates
-function brdSky() { try { NAT.C = [BRD.C[0], BRD.C[1]]; natClouds(); } catch (e) { BRD.err = 'clouds: ' + e.message; } try { WXC.mode = 'CLEAR'; } catch (e) {} TIME.mode = 'NIGHT'; }
+function brdSky() { try { NAT.C = [brdCX() / 32, brdCZ() / 32]; natClouds(); } catch (e) { BRD.err = 'clouds: ' + e.message; } try { WXC.mode = 'CLEAR'; } catch (e) {} TIME.mode = 'NIGHT'; }
 function brdSkyTick() { const nat = brdNatTeam(), L = BRD.plates.filter(p => p.owner === nat); for (let i = 0; i < 8; i++) { const p = L[i]; NATU.uHole.value[i].set(p ? p.x : 0, p ? p.z : 0, p ? 14 : 0, p ? .8 : 0); } }
 // ---- the frame
 function brdTick(dt) { if (!BRD.on) return; const P = player;
@@ -176,7 +179,7 @@ function brdTick(dt) { if (!BRD.on) return; const P = player;
   for (const p of BRD.plates) if (p.flash > 0) p.flash = Math.max(0, p.flash - dt * 1.5); BRD.colT = (BRD.colT || 0) - dt; if (BRD.colT <= 0) { BRD.colT = .1; brdPlateCol(); }
   brdPaintTick(dt); BRD.skT = (BRD.skT || 0) - dt; if (BRD.skT <= 0) { BRD.skT = .5; brdSkyTick(); } }
 update = (up => function (dt) { const r = up.apply(this, arguments); if (BRD.on) try { brdTick(Math.min(.1, dt || 0)); } catch (e) { if (!BRD.err) { BRD.err = e.message; console.warn('board', e); } } return r; })(update);
-setTimeout(() => { if (window.JAX) window.JAX.board = { BRD, plates: boardPlates, plateAt: boardPlateAt, claim: boardClaim, h: (x, z) => brdH(x - brdCX(), z - brdCZ()), stat: () => BRD.stat, clouds: v => { if (NAT.cl) NAT.cl.visible = !!v; } };
+setTimeout(() => { if (window.JAX) window.JAX.board = { BRD, build: brdBuild, plates: boardPlates, plateAt: boardPlateAt, claim: boardClaim, h: (x, z) => brdH(x - brdCX(), z - brdCZ()), stat: () => BRD.stat, clouds: v => { if (NAT.cl) NAT.cl.visible = !!v; } };
   if (typeof perfRow !== 'function') return; const row = (t, f) => { const b = document.createElement('button'); b.textContent = t; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); f(); }); perfRow('MISC', b); };
   row('THE BOARD (?sb=board)', () => navGo('./index.html?sb=board&go=1'));
   if (!BRD.on) return;
