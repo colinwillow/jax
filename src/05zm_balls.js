@@ -99,7 +99,23 @@ function drFly(B, dt) { const R = B.R, sp = DEP.slow || 1; dt *= sp; const c = R
 function boltTick(dt) { for (const b of DRBOLTS.slice()) { b.t += dt; const d = _bbA.subVectors(b.to, b.m.position), L = d.length(), step = DRBX.bolt * dt;
   if (L <= step || b.t > 2) { scene.remove(b.m); DRBOLTS.splice(DRBOLTS.indexOf(b), 1); if (L <= step && b.G.alive) { try { robotHurt(b.G.robot, 1, d.normalize().multiplyScalar(2), b.to.clone()); } catch (e) {} for (let q = 0; q < 5; q++) try { spark(b.to, _bbB.set(rand(-3, 3), rand(0, 3), rand(-3, 3)), .2, .07, q, [2.6, .7, .4], { drag: 3 }); } catch (e) {} } continue; }
   b.m.position.addScaledVector(d.multiplyScalar(1 / L), step); } }
-const BALLMAKE = { spider: dpSpider, drone: dpDrone };
+// ===================================================================== MACHINE 3: THE DEFENSE TURRET from a ball (05zk's turret tower transform, launched instead of planted)
+/* the tower's own rig, built at its BALL size (a fixed .55 model of it -- a constant, never animated: the packed case fits in the ball) under the shells; its whole timeline
+   shifts to after the pop. Then it WORKS: the head tracks the nearest enemy test robot and the two barrels fire in turn. */
+const TRB = { k: .55, at: .45, fire: .55 };
+function dpTurretBall() { const R = dpTurret(), inner = new THREE.Group(); inner.scale.setScalar(TRB.k); while (R.root.children.length) inner.add(R.root.children[0]); R.root.add(inner); R.inner = inner;
+  for (const k of R.tracks) k.t0 += TRB.at; for (const e of R.evs) e.t += TRB.at; for (const L of R.lights) L.t0 += TRB.at; R.T += TRB.at;
+  for (const s of R.solid || []) { s.x *= TRB.k; s.y0 *= TRB.k; s.y1 *= TRB.k; }
+  const [top, halves] = ballShell(R); R.shells = [top, ...halves]; dpEv(R, 0, 'pop', null, (R, rev) => { if (!rev) ballPop(R); }); return R; }
+function trWake(B) { const R = B.R; R.root.updateMatrixWorld(true); B.left = []; for (const n of R.shells) { scene.attach(n); B.left.push(n); } B.fireT = .8; B.side = 0; B.hy = 0; }
+function trAim(B, dt) { const R = B.R, sp = DEP.slow || 1; dt *= sp; const P = R.root.position, G = spTarget({ pos: P }); for (const s of R.tips) s.rotation.z += dt * (G ? 14 : 2);
+  if (!G) { B.hy += (Math.sin(B.t * .6) * .8 - B.hy) * Math.min(1, dt * 2); R.head.rotation.y = R.head.userData.b.r.y + B.hy; return; }
+  const loc = R.head.parent.worldToLocal(_bbA.copy(G.pos).setY(G.pos.y + 1.2)), ty = Math.atan2(loc.x, loc.z); let dy = ty - B.hy; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI; B.hy += Math.max(-4 * dt, Math.min(4 * dt, dy));
+  R.head.rotation.y = R.head.userData.b.r.y + B.hy;
+  if (Math.abs(dy) < .2 && (B.fireT -= dt) <= 0) { B.fireT = TRB.fire; const tip = R.tips[B.side = 1 - B.side], from = tip.getWorldPosition(new THREE.Vector3()), to = G.pos.clone().setY(G.pos.y + 1.2);
+    const m = new THREE.Mesh(dpBox(.04, .04, .28, .012), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, .9, .3), toneMapped: false })); m.position.copy(from); m.lookAt(to); scene.add(m); DRBOLTS.push({ m, to, G, t: 0 });
+    for (let q = 0; q < 3; q++) try { spark(from, _bbB.set(rand(-1, 1), rand(0, 1), rand(-1, 1)), .12, .05, q, [2.6, 1.2, .4], { drag: 4 }); } catch (e) {} try { sfxSet('ui', .22, 1.6, 1.8); } catch (e) {} } }
+const BALLMAKE = { spider: dpSpider, drone: dpDrone, turret: dpTurretBall };
 function ballSpawn(kind, at, vel, yaw) { const R = BALLMAKE[kind](); R.kind = kind; R.root.position.copy(at).addScaledVector(_bbUp, -BALLS.r); R.root.rotation.set(0, yaw, 0); scene.add(R.root); dpPose(R, 0);
   const B = { c: at.clone(), R, kind, st: 'fly', vel: vel.clone(), yaw, q: new THREE.Quaternion().setFromAxisAngle(_bbUp, yaw), t: 0, bounce: 0, live: null }; BALLS.list.push(B); while (BALLS.list.length > BALLS.max) ballRemove(BALLS.list[0]); return B; }
 function ballRemove(B) { scene.remove(B.R.root); if (B.R.core && B.R.core.parent === scene) scene.remove(B.R.core); if (B.left) for (const n of B.left) scene.remove(n); const i = BALLS.list.indexOf(B); if (i >= 0) BALLS.list.splice(i, 1); }
@@ -112,8 +128,8 @@ function ballTick(B, dt) { const R = B.R, r = BALLS.r, P = R.root.position; B.t 
     if (B.st === 'roll' && hs < .25) { B.st = 'settle'; B.t = 0; B.q0 = B.q.clone(); B.qe = new THREE.Quaternion().setFromAxisAngle(_bbUp, B.yaw); } return; }
   if (B.st === 'settle') { const u = Math.min(1, B.t / .45), e = 1 + 2.7 * (u - 1) ** 3 + 1.7 * (u - 1) ** 2; B.q.slerpQuaternions(B.q0, B.qe, e); ballOrient(B); if (u >= 1) { B.st = 'wait'; B.t = 0; try { sfxSet('ui', .3, 2, 2.2); } catch (e) {} } return; }   /* it rights itself (a little wobble) */
   if (B.st === 'wait') { B.c.y = ballFloor(B.c.x, B.c.z, B.c.y) + r + (B.t < .3 ? Math.sin(B.t / .3 * Math.PI) * .04 : 0); ballOrient(B); if (B.t > .35) { B.st = 'build'; R.st = 'packed'; R.t = 0; R.ev0 = 0; dpDeploy(R); } return; }   /* a hop, then it pops */
-  if (B.st === 'build') { const s0 = DEP.slow; DEP.slow = (s0 || 1) * BALLS.build; dpTick(R, dt); DEP.slow = s0; if (R.st === 'up') { B.st = 'live'; B.t = 0; if (B.kind === 'drone') drWake(B); else spWake(B); } if (B.kind === 'drone' && R.rotors) for (const rt of R.rotors) rt.rotation.y += dt * 38 * (R.spinK || 0); return; }
-  if (B.st === 'live') { if (B.left && B.left.length) { const u = B.t; for (const n of B.left) n.visible = u < 3.5 || (u < 4.2 && Math.sin(u * 50) > 0); if (u > 4.2) { for (const n of B.left) scene.remove(n); B.left = null; } } if (B.kind === 'spider') spWalk(B, dt); else if (B.kind === 'drone') drFly(B, dt); } }
+  if (B.st === 'build') { const s0 = DEP.slow; DEP.slow = (s0 || 1) * BALLS.build; dpTick(R, dt); DEP.slow = s0; if (R.st === 'up') { B.st = 'live'; B.t = 0; if (B.kind === 'drone') drWake(B); else if (B.kind === 'turret') trWake(B); else spWake(B); } if (B.kind === 'drone' && R.rotors) for (const rt of R.rotors) rt.rotation.y += dt * 38 * (R.spinK || 0); return; }
+  if (B.st === 'live') { if (B.left && B.left.length) { const u = B.t; for (const n of B.left) n.visible = u < 3.5 || (u < 4.2 && Math.sin(u * 50) > 0); if (u > 4.2) { for (const n of B.left) scene.remove(n); B.left = null; } } if (B.kind === 'spider') spWalk(B, dt); else if (B.kind === 'drone') drFly(B, dt); else if (B.kind === 'turret') trAim(B, dt); } }
 function ballOrient(B) { B.R.root.quaternion.copy(B.q); /* (the rig's root sits under the ball's centre, turned with it) */ _bbA.set(0, BALLS.r, 0).applyQuaternion(B.q); B.R.root.position.copy(B.c).sub(_bbA); B.R.root.updateMatrixWorld(true); }
 // ===================================================================== THE SPIDER AT WORK: the tripod gait + the chase + the bite
 function spWake(B) { const R = B.R; R.root.updateMatrixWorld(true); B.left = []; for (const n of R.shells || []) { scene.attach(n); B.left.push(n); }   /* the opened shells stay where it popped (then flicker out) */ B.pos = R.root.position.clone(); B.syaw = B.yaw; B.grp = 0; B.bite = 0; R.root.updateMatrixWorld(true); for (const L of R.legs) L.w.copy(R.root.localToWorld(_bbA.copy(L.home))); B.vel = new THREE.Vector3(); }

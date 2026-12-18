@@ -1,0 +1,6 @@
+DEPLOY BALL: the DEFENSE TURRET from a ball (build 3 of 3). Workshop: TURRET BALL (+ENEMY for a target).
+Top row: throw -> bounce + roll -> settle, hop -> POP -> the shells open on the turret's packed CASE -> the 05zk turret tower transform runs (walls fall into feet, extensions + claws,
+ the 3-stage mast telescopes, the lid splits into side shields, the pods swing forward, barrels telescope + spin up, sensor flap, lights) -- the same rig, its timeline after the pop.
+ Its ball model is the tower at a fixed .55 size (a constant model size so the case fits in the ball; never animated -- nothing grows).
+Bottom row: it WORKS -- the head tracks the nearest enemy test robot and the two barrels fire in turn every .55 s (robotHurt): headless the robot's boss pool went 40 -> 31.
+Real STATIC colliders on its final shape (scaled with it).

@@ -79,13 +79,13 @@ function dpTurret() { const R = dpRig('turret'), r = R.root, S = DPM.shell, A = 
   dpM(m2, dpPrism(8, .12, .3), A, 0, .02, 0); dpM(m2, dpPrism(8, .128, .04), Tm, 0, .28, 0); dpLight(R, m2, .025, .18, .02, DPL.cyan, 0, .08, .118, 3.14);
   dpM(m3, dpPrism(8, .095, .3), S, 0, .04, 0); dpLight(R, m3, .022, .16, .02, DPL.cyan, 0, .1, .093, 3.2);
   dpT(R, m1, 'py', 0, .27, 1.1, .4, 'heavy', 'clank'); dpT(R, m2, 'py', 0, .27, 1.36, .38, 'heavy', 'clank'); dpT(R, m3, 'py', 0, .27, 1.6, .36, 'heavy', 'clank'); dpEv(R, 1.98, 'hiss', m2);
-  const head = dpN(R, m3, 0, .34, 0); dpM(head, dpBox(.3, .15, .34), Tm, 0, .075, 0); dpM(head, dpBox(.22, .05, .26), S, 0, .17, -.02);   /* the HEAD (packed: its top is the case's lid) */
+  const head = dpN(R, m3, 0, .34, 0); R.head = head; R.tips = []; dpM(head, dpBox(.3, .15, .34), Tm, 0, .075, 0); dpM(head, dpBox(.22, .05, .26), S, 0, .17, -.02);   /* the HEAD (packed: its top is the case's lid) */
   const lid = []; for (const s of [-1, 1]) { const sl = dpN(R, head, 0, .225, 0), hg = dpN(R, sl, s * .15, 0, 0); dpM(hg, dpBox(.3, .04, .62), S, -s * .15, 0, 0); dpM(hg, dpBox(.12, .02, .5), A, -s * .12, .025, 0);
     dpLight(R, hg, .02, .03, .4, DPL.pink, -s * .26, .025, 0, 3.25); lid.push(hg);
     dpT(R, sl, 'py', 0, .025, .15, .12, 'out', s > 0 ? 'latch' : null); dpT(R, sl, 'px', 0, s * .07, 1.95, .25, 'back', 'click'); dpT(R, hg, 'rz', 0, s * Math.PI / 2, 2.08, .36, 'back', 'clank'); }   /* the LID splits: slides out, swings up into side shields */
   for (const s of [-1, 1]) { const pod = dpN(R, head, s * .2, .09, .02, Math.PI / 2, 0, 0); dpM(pod, dpBox(.1, .11, .3), S, 0, 0, .08); dpM(pod, dpBox(.11, .03, .16), A, 0, .06, .02);   /* a GUN POD: packed hanging down beside the mast */
     dpT(R, pod, 'rx', 0, -Math.PI / 2, 2.2 + (s > 0 ? .07 : 0), .34, 'back', 'clank');
-    const brl = dpN(R, pod, 0, 0, .1), spin = dpN(R, brl, 0, 0, 0); for (let q = 0; q < 3; q++) { const a = q / 3 * Math.PI * 2; const b = dpM(spin, dpPrism(6, .018, .3), DPM.steel, Math.cos(a) * .028, Math.sin(a) * .028, 0); b.rotation.x = Math.PI / 2; }
+    const brl = dpN(R, pod, 0, 0, .1), spin = dpN(R, brl, 0, 0, 0); R.tips.push(spin); for (let q = 0; q < 3; q++) { const a = q / 3 * Math.PI * 2; const b = dpM(spin, dpPrism(6, .018, .3), DPM.steel, Math.cos(a) * .028, Math.sin(a) * .028, 0); b.rotation.x = Math.PI / 2; }
     dpLight(R, spin, .07, .07, .015, DPL.red, 0, 0, .31, 3.45);
     dpT(R, brl, 'pz', 0, .2, 2.5 + (s > 0 ? .06 : 0), .26, 'back', 'click'); dpT(R, spin, 'rz', 0, Math.PI * 4, 2.75, .7, 'io'); }   /* barrels telescope out, then SPIN UP */
   dpEv(R, 2.74, 'spin', head);
@@ -219,7 +219,8 @@ function depUI() { if (DEP.ui) return; const bar = document.createElement('div')
   B('FOLD UP', () => { for (const R of DEP.list) dpFold(R); }); DEP.slowB = B('SLOW 1x', () => { DEP.slow = DEP.slow === 1 ? .25 : DEP.slow === .25 ? .1 : 1; });
   B('REPLAY', () => { const R = DEP.list[DEP.list.length - 1]; if (!R) return; dpSolidOff(R); R.t = 0; R.ev0 = 0; dpPose(R, 0); R.st = 'packed'; dpDeploy(R); }); B('CLEAR', () => { while (DEP.list.length) dpRemove(DEP.list[0]); if (typeof BALLS !== 'undefined') while (BALLS.list.length) ballRemove(BALLS.list[0]); }); B('+ENEMY', depEnemy);
   B('SPIDER BALL', () => { if (typeof ballThrow === 'function') ballThrow('spider'); });
-  B('DRONE BALL', () => { if (typeof ballThrow === 'function') ballThrow('drone'); });   /* (05zm) DEPLOY BALLS: throw it, it pops, the machine builds itself + works */
+  B('DRONE BALL', () => { if (typeof ballThrow === 'function') ballThrow('drone'); });
+  B('TURRET BALL', () => { if (typeof ballThrow === 'function') ballThrow('turret'); });   /* (05zm) DEPLOY BALLS: throw it, it pops, the machine builds itself + works */
   B('BUILD HIVE', () => depBuildTest());   /* (05zl) the BUILDER ROBOT puts up a FLYER HIVE (12l's block list) 6 m ahead of her */
   document.body.appendChild(bar); DEP.ui = bar; depUIRef(); }
 function depUIRef() { if (!DEP.ui) return; if (DEP.slowB) DEP.slowB.textContent = 'SLOW ' + (DEP.slow === 1 ? '1x' : DEP.slow + 'x'); for (const b of DEP.ui.children) if (b.dataset.k) b.style.borderColor = b.dataset.k === DEP.kinds[DEP.kind] ? '#ffcf5a' : 'rgba(120,230,255,.45)'; }
