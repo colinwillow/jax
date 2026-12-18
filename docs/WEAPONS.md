@@ -143,6 +143,13 @@ A held gun in the normal flow: a rack slot, a loot pickup (blue), the 'water' en
 
 - **Hold (Dec 18, after Colin's "she holds a pistol and points it off to the left"):** both guns now use the rifle's two-hand hold (06 isLong: pose_rifle, the long-gun seat, its measured barrel). The RIFLE MODEL is a tinted stand-in (orange / blue) until custom models exist. Measured with `node tools/holdshot.mjs <outdir>` (barrel vs aim): yaw 0 deg on Cyanide and on MINIMAL; pitch -3.7 deg (Cyanide) and -9.7 deg (MINIMAL), the same as the rifle itself on each skin. Frames: images/feedback/hold_flame_water_2skins.jpg (rows: Cyanide flame, Cyanide water, MINIMAL flame, MINIMAL water; columns: close day, close night, mid day, mid night).
 
+- **Painted sprites (Dec 18):** both guns' FX are dedicated gpt-image-2 sheets now (1024, 4 x 4, made on black with alpha taken from brightness). The prompts are in tools/flame_stream_sheet_prompt.json and tools/water_jet_sheet_prompt.json; the generator is `python3 tools/gen_fx_sheet.py <prompt.json>` (then saved as .webp). Preview: images/feedback/fx_sheets_flame_water.png.
+  - **Flame** (textures/fx/flame_stream_sheet.webp): 3 tongue variants x 4 life frames (ignition, roar, curl, burn-out), 2 smoke wisps, 2 ember clusters. They play in the SAME pooled FLAME draw as the barrels: frames 16..31 sample the second sheet (05 fireEmit takes `st`, `nf`). Barrels keep the old sheet. Past the nozzle a tongue skips its ignition frame.
+  - **Water** (textures/fx/water_jet_sheet.webp): 4 rope segments (each turned along its own screen-space motion), 4 droplet clusters, a 4-frame splash crown, 2 mist puffs, 2 steam clouds. All of it is in the water jet's one Points draw. Mist and steam left the puff system.
+  - **Draws:** unchanged (flame +0, water 1 + wet patches 1).
+  - **Frames:** images/feedback/fx_flame_water_closemid_daynight.jpg (close / mid x day / night; `FXCAM=1 node tools/holdshot.mjs <out> cyanb flame,water`).
+  - **GIFs:** images/feedback/flamethrower_sprites.gif, images/feedback/waterjet_sprites.gif.
+
 ## 4. Next builds
 
 1. Tuning + assist multipliers (build 1019).
