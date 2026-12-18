@@ -78,6 +78,14 @@ const CT2T = {
     faces: { W: { open: true, path: 'walk', h: 0 }, E: { open: true, path: 'walk', h: 0 }, N: { open: true, path: 'walk', h: 0 }, S: { open: true, path: 'walk', h: 0 } }, weight: 1, build: c2Pond, status: 'built (batch 1)' },
   BREAK: { id: 'BREAK', name: 'BREAKAWAY PLATFORMS', what: 'two 3 m ledges and four slabs between them that shake and drop a beat after she lands (back 4.5 s later)', sheet: 'G / [07]',
     faces: { W: { open: true, path: 'jump', h: 3 }, E: { open: true, path: 'jump', h: 3 }, N: { open: false }, S: { open: false } }, weight: 1, build: c2Break, status: 'built (batch 1)' },
+  ROPE: { id: 'ROPE', name: 'ROPE BRIDGE', what: 'two 7 m towers (a stair up each) and a sagging plank-and-rope bridge between them', sheet: 'sky [03]',
+    faces: { W: { open: true, path: 'walk', h: 0 }, E: { open: true, path: 'walk', h: 0 }, N: { open: false }, S: { open: false } }, weight: 1, build: c2Rope, status: 'built (batch 2)' },
+  TOWER: { id: 'TOWER', name: 'MOORING TOWER', what: 'a slim 13 m mast with a spiral stair round it to a lit lookout deck: the climb + a landmark', sheet: 'sky [02]',
+    faces: { W: { open: true, path: 'walk', h: 0 }, E: { open: true, path: 'walk', h: 0 }, N: { open: true, path: 'walk', h: 0 }, S: { open: true, path: 'walk', h: 0 } }, weight: .7, build: c2Tower, status: 'built (batch 2)' },
+  OUTPOST: { id: 'OUTPOST', name: 'SOLAR OUTPOST', what: 'a two-storey outpost with lit windows, an outside stair to a roof deck with solar panels, a lower wing to drop onto', sheet: 'sky [07] / city H',
+    faces: { W: { open: true, path: 'walk', h: 0 }, E: { open: true, path: 'walk', h: 0 }, N: { open: true, path: 'walk', h: 0 }, S: { open: false } }, weight: 1, build: c2Outpost, status: 'built (batch 2)' },
+  WIND: { id: 'WIND', name: 'WIND TURBINES', what: 'a railed deck with three slender turbines, blades turning, tips blinking: a landmark plaza', sheet: 'sky [08]',
+    faces: { W: { open: true, path: 'walk', h: 0 }, E: { open: true, path: 'walk', h: 0 }, N: { open: false }, S: { open: false } }, weight: .7, build: c2Wind, status: 'built (batch 2)' },
 };
 CT2.tiles.push({ cx: 6, cz: 6, T: CT2T.MOVPLAT, rot: 0, hand: 1 });   /* the hand-placed one (her start is on its W street) */
 // ---- TILE FILL (Colin, Dec 18: "the world just choose one of those for every block"). Perf MISC: TILE FILL OFF / SOME (1 in 3 lots) / ALL (default here).
@@ -135,7 +143,7 @@ function c2Tick(dt) { const P = player; for (let i = CT2.plats.length - 1; i >= 
     const cyc = 2 * (L.rest + L.glide); L.t = (L.t + dt) % cyc; let u; const a = L.t; if (a < L.rest) u = 0; else if (a < L.rest + L.glide) { const f = (a - L.rest) / L.glide; u = f * f * (3 - 2 * f); } else if (a < 2 * L.rest + L.glide) u = 1; else { const f = (a - 2 * L.rest - L.glide) / L.glide; u = 1 - f * f * (3 - 2 * f); }
     const cr = L.ax === 'x' ? 'z' : 'x', nx = L.xa + (L.xb - L.xa) * u; L.dx = nx - L.x; L.x = nx; L.deck.position[L.ax] = nx; L.st.min[L.ax] = nx - L.D / 2; L.st.max[L.ax] = nx + L.D / 2;
     const on = P && Math.abs(P.pos[L.ax] - nx) < L.D / 2 + .1 && Math.abs(P.pos[cr] - L.zc) < L.D / 2 + .1 && Math.abs(P.pos.y - L.y) < .3 && (P.grounded || (P.sk && P.sk.gnd));
-    if (on) { P.pos[L.ax] += L.dx; if (!L.on) L.rides++; } L.on = on; if (on && u > .98) L.crossed = true; } c2CrumbTick(dt); }
+    if (on) { P.pos[L.ax] += L.dx; if (!L.on) L.rides++; } L.on = on; if (on && u > .98) L.crossed = true; } c2CrumbTick(dt); c2SpinTick(dt); }
 // ---- BATCH 1 from his sheets (Dec 18: "eight sheets, 12 tiles each -- when are we gonna start building those?"): B STAIRS, D ROADWAY, E POND + HILL,
 // G BREAKAWAY. All built in tile-local metres (u along W -> E, v across, the streets on the edges: the interior is u / v 4.3 .. 27.7), from our painted
 // blocks (01 fmMesh: one draw a style a tile, no cell budget), box colliders (ch.hw), linear ramps on the jump kit's surface (JK.ramps: she walks them
@@ -218,6 +226,60 @@ function* c2Break(ch, t, P, cs) { const vc = cs / 2, b5 = [], b0 = [], G = [], h
   c2Fm(ch, b5, 10, [1, 1, 1]); c2Fm(ch, b0, 0, [1, 1, 1]); yield 1;
   { const [x, z] = P(16, vc), g = new THREE.PlaneGeometry(t.rot ? 6 : 15.4, t.rot ? 15.4 : 6); g.rotateX(-Math.PI / 2); g.translate(x, GRID.y + .03, z); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * 6); const m = new THREE.Mesh(g, c2Haz()); m.renderOrder = 1; scene.add(m); ch.decor.push(m); }   /* the hazard floor */
   for (const [u, y] of [[10.2, 3.1], [13.7, 3.5], [17.2, 3.1], [20.7, 3.4]]) c2Crumb(ch, P, u, vc, y, 2.2); t.h = h; }
+// ---- BATCH 2 (the sky-station sheet, voxel_sky_station.jpg [02] [03] [07] [08]): ROPE BRIDGE, MOORING TOWER, SOLAR OUTPOST, WIND TURBINES
+function c2Kit2() { if (CT2.M2) return CT2.M2; return (CT2.M2 = { wood: new THREE.MeshStandardMaterial({ color: 0x8a6a4a, roughness: .85 }), rope: new THREE.MeshStandardMaterial({ color: 0x2a2430, roughness: .8 }),
+    solar: new THREE.MeshStandardMaterial({ color: 0x1c2a5a, roughness: .25, metalness: .6, emissive: 0x0a1640, emissiveIntensity: .5 }), win: new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.5, .6), toneMapped: false }),
+    blade: new THREE.MeshStandardMaterial({ color: 0xd8d4e0, roughness: .5, metalness: .2 }), tip: new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, .3, .4), toneMapped: false }) }); }
+function c2Mesh(ch, G, mat) { if (!G.length) return null; const m = new THREE.Mesh(mergeGeometries(G.map(g => g.index ? g.toNonIndexed() : g)), mat); G.forEach(g => g.dispose()); m.castShadow = m.receiveShadow = true; scene.add(m); ch.decor.push(m); return m; }
+function c2BoxG(b) { const g = new THREE.BoxGeometry(b[3] - b[0], b[4] - b[1], b[5] - b[2]); g.translate((b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2); return g; }   /* a world AABB -> box geometry */
+// a stair along u or v: treads (fmMesh boxes) + the jump-kit surface under them. dir: [du, dv]. Rises H over len.
+function c2Stair(ch, t, P, u0, v0, du, dv, len, H, wid, b5, b3) { c2Ramp(ch, t, P, u0, v0, 0, du, dv, len, H, wid, null, .2); const n = Math.round(H / .3), su = len / n;
+  for (let i = 0; i < n; i++) { const a = i * su, y = (i + 1) * H / n, uc = u0 + du * (a + su / 2), vc = v0 + dv * (a + su / 2), hu = du ? su / 2 + .02 : wid / 2, hv = dv ? su / 2 + .02 : wid / 2; b5.push(c2W(P, uc - hu, y - .14, vc - hv, uc + hu, y, vc + hv)); }
+  for (const sg of [-1, 1]) for (let i = 0; i <= n; i += 3) { const a = Math.min(len, i * su), y = i * H / n, uc = u0 + du * a + (dv ? sg * wid / 2 : 0), vc = v0 + dv * a + (du ? sg * wid / 2 : 0); b3.push(c2W(P, uc - .04, y, vc - .04, uc + .04, y + 1, vc + .04)); } }
+// TILE S3: ROPE BRIDGE. Two 7 m block towers (a stair up each one's outer side) and a plank-and-rope bridge slung between them, sagging 1.2 m at
+// mid-span: cross it high over the lot. In W / out E at the street.
+function* c2Rope(ch, t, P, cs) { const K = c2Kit2(), vc = cs / 2, H = 7, b0 = [], b2 = [], b5 = [], b3 = [], PL = [], RP = [];
+  for (const [u0, u1] of [[6, 10], [22, 26]]) { b0.push(c2W(P, u0, 0, vc - 3, u1, H - .5, vc + 3)); b2.push(c2W(P, u0 - .05, H - .5, vc - 3.05, u1 + .05, H, vc + 3.05)); c2Solid(ch, c2W(P, u0, 0, vc - 3, u1, H + GRID.y, vc + 3)); }
+  c2Stair(ch, t, P, 8, 4.5, 0, 1, 8.5, H, 2.4, b5, b3); c2Stair(ch, t, P, 24, 27.5, 0, -1, 8.5, H, 2.4, b5, b3);
+  const yAt = u => H - 1.2 * Math.sin(Math.PI * (u - 10) / 12);
+  for (let u = 10; u < 22; u += .5) { const y = yAt(u + .25); PL.push(c2BoxG(c2W(P, u + .04, GRID.y + y - .1, vc - 1, u + .46, GRID.y + y, vc + 1))); c2Solid(ch, c2W(P, u, GRID.y + y - .12, vc - 1, u + .5, GRID.y + y, vc + 1), 'wood');
+    for (const sv of [-1.05, 1.05]) { RP.push(c2BoxG(c2W(P, u, GRID.y + y + .95, vc + sv - .03, u + .5, GRID.y + y + 1, vc + sv + .03))); if (Math.round(u * 2) % 3 === 0) RP.push(c2BoxG(c2W(P, u + .2, GRID.y + y, vc + sv - .02, u + .24, GRID.y + y + .95, vc + sv + .02))); } }
+  for (const u of [10, 22]) for (const sv of [-1.1, 1.1]) b3.push(c2W(P, u - .1, H, vc + sv - .1, u + .1, H + 1.6, vc + sv + .1));   /* the bridge's anchor posts */
+  c2Mesh(ch, PL, K.wood); c2Mesh(ch, RP, K.rope); c2Fm(ch, b0, 0, [.95, .92, 1]); c2Fm(ch, b2, 2, [1, 1, 1]); c2Fm(ch, b5, 5, [1, 1, 1]); c2Fm(ch, b3, 3, [1.3, 1.15, .7]); yield 1; t.h = H; }
+// TILE S2: MOORING TOWER. A slim 13 m mast with a spiral stair wound round it (44 treads, 0.3 m each) to a round lookout deck with a lit rail and an
+// antenna: the climb, and a landmark you can see from the streets. Open on all four sides at street level.
+function* c2Tower(ch, t, P, cs) { const K = c2Kit2(), c = cs / 2, R = 2.1, Ht = 13.2, b3 = [], b6 = [], b0 = [], GL = [];
+  { const [x, z] = P(c, c), g = fmUV(new THREE.CylinderGeometry(1.2, 1.5, Ht, 14), 7.5, Ht); g.translate(x, Ht / 2 + GRID.y, z); const m = fmGeoMesh(g, 6, [.9, .88, 1]); scene.add(m); ch.decor.push(m); c2Solid(ch, c2W(P, c - 1.2, 0, c - 1.2, c + 1.2, Ht + GRID.y, c + 1.2)); }
+  b0.push(c2W(P, c - 3, 0, c - 3, c + 3, .3, c + 3)); c2Solid(ch, c2W(P, c - 3, 0, c - 3, c + 3, .3 + GRID.y, c + 3));   /* the plinth */
+  for (let i = 0; i < 44; i++) { const a = i * .27, uc = c + Math.cos(a) * R, vc = c + Math.sin(a) * R, y = .3 + (i + 1) * .295; b3.push(c2W(P, uc - .45, y - .12, vc - .45, uc + .45, y, vc + .45)); c2Solid(ch, c2W(P, uc - .45, y - .3 + GRID.y, vc - .45, uc + .45, y + GRID.y, vc + .45), 'metal');
+    if (i % 3 === 0) { const ox = c + Math.cos(a) * (R + .5), oz = c + Math.sin(a) * (R + .5); b6.push(c2W(P, ox - .04, y, oz - .04, ox + .04, y + 1, oz + .04)); } }
+  for (let dv = -3.2; dv < 3.3; dv += .8) { const hw = Math.sqrt(Math.max(0, 3.4 * 3.4 - dv * dv)); if (hw < .5) continue; b0.push(c2W(P, c - hw, Ht - .3, c + dv - .4, c + hw, Ht, c + dv + .4)); c2Solid(ch, c2W(P, c - hw, Ht - .3 + GRID.y, c + dv - .4, c + hw, Ht + GRID.y, c + dv + .4), 'metal'); }   /* the lookout deck */
+  for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2, uc = c + Math.cos(a) * 3.3, vc = c + Math.sin(a) * 3.3; b6.push(c2W(P, uc - .05, Ht, vc - .05, uc + .05, Ht + 1, vc + .05)); const [x, z] = P(uc, vc), g = new THREE.BoxGeometry(.9, .06, .9); g.translate(x, Ht + 1.02 + GRID.y, z); GL.push(g); }
+  b6.push(c2W(P, c - .08, Ht, c - .08, c + .08, Ht + 6, c + .08)); { const [x, z] = P(c, c), g = new THREE.SphereGeometry(.22, 8, 6); g.translate(x, Ht + 6.2 + GRID.y, z); GL.push(g); }
+  c2Fm(ch, b3, 3, [1.2, 1.1, .75]); c2Fm(ch, b6, 6, [.9, .88, 1]); c2Fm(ch, b0, 0, [1, 1, 1]); c2Mesh(ch, GL, c2Kit().glow); yield 1; t.h = Ht; }
+// TILE S7 / H: SOLAR OUTPOST. A two-storey outpost (a 6 m block + a 3.5 m wing), lit windows, an outside stair to the roof deck, a tilted solar
+// array and an antenna on the roof: up onto the roof and off the wing. In W / E / N at the street.
+function* c2Outpost(ch, t, P, cs) { const K = c2Kit2(), b0 = [], b2 = [], b5 = [], b3 = [], b8 = [], WG = [], SG = [];
+  b0.push(c2W(P, 12, 0, 9, 22, 5.6, 19)); b2.push(c2W(P, 11.95, 5.6, 8.95, 22.05, 6, 19.05)); c2Solid(ch, c2W(P, 12, 0, 9, 22, 6 + GRID.y, 19));   /* the main block */
+  b8.push(c2W(P, 22, 0, 13, 27, 3.2, 19)); b2.push(c2W(P, 21.95, 3.2, 12.95, 27.05, 3.5, 19.05)); c2Solid(ch, c2W(P, 22, 0, 13, 27, 3.5 + GRID.y, 19));   /* the wing */
+  for (const y of [1.4, 4.1]) for (let u = 13; u < 21.5; u += 2) { WG.push(c2BoxG(c2W(P, u, y + GRID.y, 8.92, u + 1.1, y + .9 + GRID.y, 8.98))); WG.push(c2BoxG(c2W(P, u, y + GRID.y, 19.02, u + 1.1, y + .9 + GRID.y, 19.08))); }
+  for (let u = 23; u < 26.5; u += 1.6) WG.push(c2BoxG(c2W(P, u, 1.3 + GRID.y, 12.92, u + 1, 2.2 + GRID.y, 12.98)));
+  WG.push(c2BoxG(c2W(P, 11.92, GRID.y, 13, 11.98, 2.4 + GRID.y, 15)));   /* the door's light */
+  c2Stair(ch, t, P, 12, 20.15, 1, 0, 9.6, 6, 2, b5, b3);   /* along the N wall, landing on the roof's edge */
+  for (let k = 0; k < 3; k++) { const [x, z] = P(14 + k * 2.6, 11.5), g = new THREE.BoxGeometry(2.2, .08, 3.2); g.rotateX(t.rot ? 0 : -.5); if (t.rot) g.rotateZ(.5); g.translate(x, 6.9 + GRID.y, z); SG.push(g); b3.push(c2W(P, 14 + k * 2.6 - .05, 6, 11.4, 14 + k * 2.6 + .05, 6.9, 11.6)); }
+  b3.push(c2W(P, 20, 6, 17, 20.1, 10, 17.1)); for (const v of [9, 19]) b3.push(c2W(P, 12, 6.9, v - .04, 22, 7, v + .04));
+  c2Fm(ch, b0, 0, [.9, .9, 1]); c2Fm(ch, b8, 8, [1, 1, 1]); c2Fm(ch, b2, 2, [1, 1, 1]); c2Fm(ch, b5, 5, [1, 1, 1]); c2Fm(ch, b3, 3, [1.3, 1.15, .7]); c2Mesh(ch, WG, K.win); c2Mesh(ch, SG, K.solar); yield 1; t.h = 6; }
+// TILE S8: WIND TURBINES. A railed deck with three slender turbines, their blades turning (each its own speed), blinking tips: a landmark plaza.
+// In W / E at the street.
+function* c2Wind(ch, t, P, cs) { const K = c2Kit2(), vc = cs / 2, b0 = [], b3 = [], b6 = [];
+  b0.push(c2W(P, 6, 0, 8, 26, .5, 24)); c2Solid(ch, c2W(P, 6, 0, 8, 26, .5 + GRID.y, 24));
+  for (const v of [8, 24]) { b3.push(c2W(P, 6, 1.5, v - .05, 26, 1.6, v + .05)); for (let u = 6; u <= 26; u += 2.5) b3.push(c2W(P, u - .04, .5, v - .04, u + .04, 1.6, v + .04)); }
+  if (!CT2.bladeG) { const B = []; for (let k = 0; k < 3; k++) { const g = new THREE.BoxGeometry(.35, 6, .08); g.translate(0, 3.1, 0); g.rotateZ(k * Math.PI * 2 / 3); B.push(g); } CT2.bladeG = mergeGeometries(B); B.forEach(g => g.dispose()); CT2.hubG = new THREE.SphereGeometry(.4, 10, 8); CT2.tipG = new THREE.SphereGeometry(.18, 6, 4); }
+  for (const [u, v, hgt] of [[11, 12, 13], [16, 20, 15], [21, 12, 12]]) { const [x, z] = P(u, v); b6.push(c2W(P, u - .3, .5, v - .3, u + .3, hgt, v + .3)); c2Solid(ch, c2W(P, u - .3, 0, v - .3, u + .3, hgt + GRID.y, v + .3), 'metal');
+    const g = new THREE.Group(); g.position.set(x, hgt + GRID.y + .2, z); g.rotation.y = t.rot ? Math.PI / 2 : 0; const rotor = new THREE.Group(); rotor.position.z = .45; rotor.add(new THREE.Mesh(CT2.bladeG, K.blade)); rotor.add(new THREE.Mesh(CT2.hubG, K.blade)); g.add(rotor);
+    const tip = new THREE.Mesh(CT2.tipG, K.tip); tip.position.set(0, .5, -.2); g.add(tip); scene.add(g); ch.decor.push(g); (CT2.spin = CT2.spin || []).push({ rotor, tip, ch, w: .6 + c2Hash(ch.cx * 3 + u, ch.cz, 7) * .7, ph: c2Hash(ch.cx, ch.cz + v, 8) * 6 }); }
+  c2Fm(ch, b0, 0, [.9, .9, 1]); c2Fm(ch, b3, 3, [1.3, 1.15, .7]); c2Fm(ch, b6, 6, [.95, .95, 1.05]); yield 1; t.h = .5; }
+function c2SpinTick(dt) { const L = CT2.spin || [], now = performance.now() / 1000; for (let i = L.length - 1; i >= 0; i--) { const S = L[i]; if (chunks.get(S.ch.cx + ',' + S.ch.cz) !== S.ch) { L.splice(i, 1); continue; } S.rotor.rotation.z += S.w * dt; S.tip.visible = ((now + S.ph) % 1.6) < .5; } }
 // the start: her on the W face's street, facing the tile
 function c2Place(P) { const t = CT2.tiles[0]; if (!t || !P) return; const cs = CH.size, x = t.cx * cs - cs / 2 + 1.5, z = t.cz * cs; P.pos.set(x, .1, z); P.vel.set(0, 0, 0); P.yaw = Math.PI / 2; try { camYaw = P.yaw; } catch (e) {} CT2.placed = true; }
 if (CT2.on) { genChunkG = c2GenChunkG;   /* the swap (only here, only under ?sb=city2) */

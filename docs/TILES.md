@@ -218,6 +218,20 @@ the sheets. The contact sheet (`images/feedback/tiles_batch1_contact.jpg`) puts 
 - C (the portal) is still waiting on the Tripo arch. F (an open-air sky cube) needs a tile with no ground, which the world can't do yet.
 - **Preview one tile everywhere:** `localStorage['jax.c2only'] = 'POND'` (any registry id), then reload `?sb=city2`. Clear it to get the mix back.
 
+## Batch 2 (Dec 18): the sky-station sheet [02] [03] [07] [08]
+
+The contact sheet is `images/feedback/tiles_batch2_contact.jpg`. All four are built from our own blocks on the street level (the sheet floats
+them in the sky; that needs no-ground tiles, which come later).
+
+| registry id | sheet | what she does there | faces (W / E / N / S) |
+|---|---|---|---|
+| `ROPE` | sky [03] | two 7 m towers (a stair up each one's outer side) and a plank-and-rope bridge slung between them, sagging 1.2 m at mid-span | walk@0 / walk@0 / - / - |
+| `TOWER` | sky [02] | a slim 13 m mast, a 44-tread spiral stair round it, a lit round lookout deck and an antenna: the climb, and a landmark (weight 0.7) | walk@0 on all four |
+| `OUTPOST` | sky [07] / city H | a two-storey outpost (6 m block + a 3.5 m wing), lit windows, an outside stair to the roof deck, a tilted solar array | walk@0 / walk@0 / walk@0 / - |
+| `WIND` | sky [08] | a railed deck (0.5 m, a step up) with three slender turbines, blades turning, tips blinking: a landmark plaza (weight 0.7) | walk@0 / walk@0 / - / - |
+
+- Not yet: the sheet's cable-car gondola over the rope bridge, and the tower's docking ring.
+
 ## Tile 1: MOVING PLATFORM (built)
 
 ```js
