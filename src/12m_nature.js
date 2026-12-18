@@ -172,8 +172,61 @@ function natGrassInit() { if (NATG.m || typeof ngrassMake !== 'function') return
     rim: `float ngRim(vec2 w) { float r = 0.; ${L} r = max(r, smoothstep(s.z - 2.6, s.z - 1., d) * (1. - smoothstep(s.z - 1., s.z + .2, d)) * min(1., uNK[i].x)); } return r; }\n`,
     y: `float ngY(vec2 w) { float y = 0., bd = 1e9; ${L} if (d - s.z < bd) { bd = d - s.z; y = uNK[i].y; } } return y; }\n` }); }
 function natGrassTick(dt) { if (!NATG.m) return; if (!(typeof NVM !== 'undefined' && NVM.on)) ngrassTick(dt); NATG.light.value = .42 + .58 * NATU.uDay.value;
-  const c = camera.position, L = NAT.trees.slice().sort((a, b) => Math.hypot(a.x - c.x, a.z - c.z) - Math.hypot(b.x - c.x, b.z - c.z));
+  const c = camera.position, L = NAT.trees.filter(T => !T.mound).sort((a, b) => Math.hypot(a.x - c.x, a.z - c.z) - Math.hypot(b.x - c.x, b.z - c.z));
   for (let i = 0; i < 16; i++) { const T = L[i]; if (!T) { NATG.S[i].z = -1; continue; } NATG.S[i].set(T.x, T.z, T.U.uR.value > .05 ? T.U.uR.value + 1.6 : -1, 0); NATG.K[i].set(Math.min(1.25, T.K.grass) * (T.K.sand ? .35 : 1), T.y, 0, 0); } }
+/* OVERGROWTH THAT RESHAPES (Colin: the contrast is SHAPE as well as colour -- machines are squares, voxels, pipes, hard dark metal; nature is organic, no
+   straight lines). The sandbox lays a few MACHINE things near her to grow over: a crate pile, a rubble / debris heap, a pipe run, a kerb. When a spot's green front
+   reaches one, its OVERGROWTH shell grows over it from the ground up: a faceted earth-and-moss skin that starts hugging the hard shape and swells to a ROUND mound
+   (box edges vanish under it), grass tufts on its crown; a debris heap becomes a soft mound with a tree growing out of it. natTop sees the objects, so creepers
+   climb them. 2 programs (the shell, the tufts), drawn from placement (warm). */
+const NATO = { list: [] };
+function natObjTop(x, z) { let y = 0; for (const o of NATO.list) if (Math.abs(x - o.x) < o.hx && Math.abs(z - o.z) < o.hz) y = Math.max(y, o.y0 + o.h * (o.k > .5 ? 1.2 : 1)); return y; }
+function natObjMake(kind, x, z, yaw) { const y0 = natTop(x, z), parts = [], B = (w, h, d, px, py, pz, ry = 0) => { const g = new THREE.BoxGeometry(w, h, d); g.rotateY(ry); g.translate(px, py + h / 2, pz); parts.push(g); };
+  let hx, hz, h;
+  if (kind === 'crates') { B(1.6, 1.6, 1.6, -.6, 0, 0); B(1.4, 1.4, 1.4, .9, 0, .3, .3); B(1.2, 1.2, 1.2, -.2, 1.6, .1, .5); hx = 1.7; hz = 1.1; h = 2.8; }
+  else if (kind === 'rubble') { const R = natRng(77); for (let i = 0; i < 14; i++) { const r = Math.sqrt(R()) * 1.5, a = R() * 6.283, s = .3 + R() * .55; B(s, s * (.5 + R()), s, Math.cos(a) * r, Math.max(0, (1.5 - r) * .5 - .2) * R(), Math.sin(a) * r, R() * 3); } hx = hz = 1.8; h = 1.1; }
+  else if (kind === 'pipe') { const g = new THREE.CylinderGeometry(.45, .45, 6, 10).rotateZ(Math.PI / 2).translate(0, .55, 0); parts.push(g); for (const px of [-2.6, 0, 2.6]) { const r = new THREE.CylinderGeometry(.55, .55, .25, 10).rotateZ(Math.PI / 2).translate(px, .55, 0); parts.push(r); } B(.3, .3, .9, -2, 0, 0); B(.3, .3, .9, 2, 0, 0); hx = 3.1; hz = .6; h = 1.05; }
+  else { B(7, .35, .6, 0, 0, 0); B(7, .1, .1, 0, .35, .25); hx = 3.6; hz = .4; h = .45; }
+  const geo = natMerge(parts); const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x2a2f3a, metalness: .75, roughness: .38, flatShading: true }));
+  m.position.set(x, y0, z); m.rotation.y = yaw; m.castShadow = m.receiveShadow = true; scene.add(m);
+  // the overgrowth shell: an icosphere whose every vertex sits on the hard shape's surface (k = 0) and swells to a soft mound (k = 1)
+  const S = new THREE.IcosahedronGeometry(1, 3).toNonIndexed(), P = S.attributes.position, n = P.count, aB = new Float32Array(n * 3), aE = new Float32Array(n * 3), cy = h / 2;
+  for (let i = 0; i < n; i++) { const d = new THREE.Vector3(P.getX(i), P.getY(i), P.getZ(i)).normalize(), t = Math.min(hx / Math.max(1e-3, Math.abs(d.x)), cy / Math.max(1e-3, Math.abs(d.y)), hz / Math.max(1e-3, Math.abs(d.z)));
+    const b = d.clone().multiplyScalar(t * 1.06); b.y += cy; if (b.y < .02) b.y = .02 - (1 - d.y * d.y) * 0; aB.set([b.x, b.y, b.z], i * 3);
+    const nz = natNoise(d.x * 2.3 + 4, d.z * 2.3 + d.y * 1.7) - .5, rr = .5 + .22 * Math.min(hx, cy, hz) + nz * .25, ex = [hx, cy, hz].map(v => v - Math.min(v * .35, rr * .55)),
+      tt = Math.min(ex[0] / Math.max(1e-3, Math.abs(d.x)), ex[1] / Math.max(1e-3, Math.abs(d.y)), ex[2] / Math.max(1e-3, Math.abs(d.z))), e = d.clone().multiplyScalar(tt).addScaledVector(d, rr);   /* a ROUNDED hull: the shape shrunk, + a soft radius */
+    e.y += cy; e.y -= Math.max(0, e.y - cy) * .18 * (1 - Math.abs(d.y)); { const f = 1 + .42 * Math.max(0, 1 - e.y / (h + .3)) ** 1.5; e.x *= f; e.z *= f; }   /* a MOUND: slumped shoulders, spread at the foot */
+    if (e.y < .3) { const k = 1 + (.3 - e.y) * .9; e.x *= k; e.z *= k; }
+    if (e.y < 0) { e.y = 0; e.x *= 1.12; e.z *= 1.12; } aE.set([e.x, e.y, e.z], i * 3); }
+  S.setAttribute('aB', new THREE.BufferAttribute(aB, 3)); S.setAttribute('aE', new THREE.BufferAttribute(aE, 3));
+  const U = { uK: { value: 0 }, uT: NATU.uT, uDay: NATU.uDay, uNight: NATU.uNight, uSunD: NATU.uSunD, uSunC: NATU.uSunC, uAmb: NATU.uAmb, uH: { value: h * 1.25 } };
+  const sh = new THREE.Mesh(S, new THREE.ShaderMaterial({ uniforms: U,
+    vertexShader: `attribute vec3 aB, aE; uniform float uK, uT; varying vec3 vW, vL; varying float vUp;
+      void main() { float k = smoothstep(.25, 1., uK); vec3 p = mix(aB, aE, k * k * (3. - 2. * k)); p += normalize(aE + vec3(0., .01, 0.)) * sin(uT * 1.3 + aE.x * 2. + aE.z) * .02 * k; vL = p; vUp = normalize(aE - vec3(0., .2, 0.)).y;
+        vec4 w = modelMatrix * vec4(p, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: GLLIT + GLN + `uniform float uK, uH, uDay, uNight; varying vec3 vW, vL; varying float vUp;
+      void main() { float front = uK * 1.5 * uH - vL.y - .25 * nn(vW.xz * 2.1); if (uK < .01 || front < 0.) discard;   /* it creeps up from the ground */
+        vec3 N = normalize(cross(dFdx(vW), dFdy(vW))), Nv = (viewMatrix * vec4(N, 0.)).xyz; float g = smoothstep(.15, .65, N.y + .25 * nn(vW.xz * 1.3)), m1 = nn(vW.xz * 3.7 + vW.y);
+        vec3 earth = mix(vec3(.24, .16, .1), vec3(.33, .23, .13), m1), moss = mix(vec3(.16, .42, .12), vec3(.3, .62, .18), m1), c = mix(earth, moss, max(g, smoothstep(.6, 1., uK) * .35));
+        c = band(c, Nv) * 1.15 + vec3(.35, 1., .55) * (1. - smoothstep(0., .5, front)) * (.5 + uNight);   /* the bright creeping edge */
+        gl_FragColor = vec4(c, 1.); }` }));
+  sh.position.copy(m.position); sh.rotation.y = yaw; sh.frustumCulled = false; scene.add(sh);
+  // tufts on the crown: 1-tri blades scattered on the mound's top faces
+  const TA = []; const Rt = natRng(kind.length * 31 + 5); for (let i = 0; i < n; i += 3) { const ey = aE[i * 3 + 1]; if (ey < cy * .9) continue; for (let k = 0; k < 4; k++) { const j = i + Math.floor(Rt() * 3); TA.push(aE[j * 3] + (Rt() - .5) * .3, aE[j * 3 + 1], aE[j * 3 + 2] + (Rt() - .5) * .3, Rt()); } }
+  const tg = new THREE.InstancedBufferGeometry(); tg.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 0, 1, 0], 3)); tg.setIndex([0, 1, 2]); tg.setAttribute('aO', new THREE.InstancedBufferAttribute(new Float32Array(TA), 4)); tg.instanceCount = TA.length / 4;
+  const tf = new THREE.Mesh(tg, new THREE.ShaderMaterial({ uniforms: U, side: THREE.DoubleSide,
+    vertexShader: 'attribute vec4 aO; uniform float uK, uT; varying float vY, vS; void main() { float g = smoothstep(.75 + aO.w * .15, 1., uK), h = (.25 + aO.w * .4) * g, yaw = aO.w * 40.; vec3 p = vec3(position.x * .05 * (1. - position.y), position.y * h, 0.); p.xz = mat2(cos(yaw), -sin(yaw), sin(yaw), cos(yaw)) * p.xz; p.x += sin(uT * 1.7 + aO.x + aO.w * 5.) * .08 * position.y * h; vY = position.y; vS = aO.w; gl_Position = projectionMatrix * modelViewMatrix * vec4(aO.xyz - vec3(0., .03, 0.) + p, 1.); }',
+    fragmentShader: 'uniform float uDay; varying float vY, vS; void main() { gl_FragColor = vec4(mix(vec3(.04, .18, .06), mix(vec3(.28, .76, .22), vec3(.55, .95, .35), vS), vY * vY) * (.45 + .55 * uDay), 1.); }' }));
+  tf.position.copy(m.position); tf.rotation.y = yaw; tf.frustumCulled = false; scene.add(tf);
+  const c = Math.cos(yaw), sn = Math.sin(yaw), ex = Math.abs(c) * hx + Math.abs(sn) * hz, ez = Math.abs(sn) * hx + Math.abs(c) * hz;
+  const o = { kind, x, z, y0, hx: ex, hz: ez, h, k: 0, U, m, sh, tf, r: Math.hypot(hx, hz), tree: null }; NATO.list.push(o); return o; }
+function natObjsPlace(P) { for (const o of NATO.list) { for (const q of [o.m, o.sh, o.tf]) scene.remove(q); } NATO.list.length = 0;
+  const yaw = P.yaw || 0, f = [Math.sin(yaw), Math.cos(yaw)], r = [Math.cos(yaw), -Math.sin(yaw)], at = (a, b) => [P.pos.x + f[0] * a + r[0] * b, P.pos.z + f[1] * a + r[1] * b];
+  for (const [kind, a, b, ry] of [['crates', 7, -3.5, .4], ['rubble', 8.5, 3, 0], ['pipe', 12, -.5, yaw + .2], ['kerb', 4.5, .5, yaw + Math.PI / 2 + .1]]) { const [x, z] = at(a, b); try { natObjMake(kind, x, z, ry); } catch (e) { NAT.err = 'obj ' + kind + ': ' + e.message; } } }
+function natObjTick(dt) { for (const o of NATO.list) { let want = 0;
+    for (const T of NAT.trees) { const d = Math.hypot(T.x - o.x, T.z - o.z) - o.r * .6; if (T.U.uR.value + 1.5 > d) want = 1; }
+    if (want && o.k < 1) o.k = Math.min(1, o.k + dt / Math.max(2.5, NAT.grow * .95)); o.U.uK.value = o.k;
+    if (o.kind === 'rubble' && o.k > .7 && !o.tree) { try { o.tree = natSpot(o.x, o.z, undefined, false, false, ['TREE:OAK', 'TREE:BUSH', 'TREE:BIRCH'][Math.floor(Math.random() * 3)]); o.tree.mound = true; for (const q of o.tree.g.children) if (!o.tree.hero.includes(q)) q.visible = false; natSay(o.tree); } catch (e) { NAT.err = 'mound tree: ' + e.message; } } } }   /* only the tree (+ its light) grows out of the mound: the mound is its ground */
 function natSpot(x, z, seed = Math.floor(Math.random() * 1e9), warm = false, hold = false, kind = null) { const R = NAT.radius, rng = natRng(seed), out = kind || natPick(natRng(seed ^ 0x5bd1e995)), K = NATKIND[out] || { tree: 1, grass: 1, flow: 1, wat: 1, sand: 0 }, sp = out.startsWith('TREE:') ? out.slice(5) : 'OAK', T = { x, z, y: warm ? -60 : natTop(x, z), t: 0, t2: 0, hold, R, out, K, chimed: false, popped: 0, g: new THREE.Group(), seed };
   T.g.position.set(x, 0, z); scene.add(T.g);
   const U = T.U = { uSand: { value: K.sand }, uR: { value: 0 }, uF: { value: 0 }, uRoot: { value: 0 }, uPulse: { value: -1 }, uG: { value: 0 }, uRay: { value: 0 }, uWat: { value: 0 }, uT: NATU.uT, uDay: NATU.uDay, uNight: NATU.uNight,
@@ -287,7 +340,7 @@ function natSpot(x, z, seed = Math.floor(Math.random() * 1e9), warm = false, hol
   if (!warm) NAT.trees.push(T); return T; }
 function natDrop(T) { scene.remove(T.g); T.g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); }
 // ---------------------------------------------------------------- SEEDS: a busted building drops one
-function natTop(x, z) { let y = 0; try { y = Math.max(0, groundUnder(x, z, 8)); } catch (e) {} for (let j = 0; j < 8; j++) { if (cellAt(x, j * CELL + CELL / 2, z)) y = Math.max(y, (j + 1) * CELL); } return y; }
+function natTop(x, z) { let y = natObjTop(x, z); try { y = Math.max(y, groundUnder(x, z, 8)); } catch (e) {} for (let j = 0; j < 8; j++) { if (cellAt(x, j * CELL + CELL / 2, z)) y = Math.max(y, (j + 1) * CELL); } return y; }
 function natSeed(x, z) { const g = new THREE.Group(), y = natTop(x, z); g.position.set(x, y + .45, z);
   const pod = new THREE.Mesh(new THREE.IcosahedronGeometry(.18, 0), new THREE.MeshStandardMaterial({ color: 0x6fae3a, emissive: 0x2f8a34, emissiveIntensity: 1.6, roughness: .6, flatShading: true }));
   pod.scale.set(1, 1.35, 1); const leaf = new THREE.Mesh(new THREE.PlaneGeometry(.22, .12).translate(.11, 0, 0), new THREE.MeshStandardMaterial({ color: 0x9fdc4a, emissive: 0x3d9a48, emissiveIntensity: 1.3, side: THREE.DoubleSide }));
@@ -387,13 +440,14 @@ function natBombTick(dt) {
     if (S.done) { U.uFade.value = Math.max(0, 1 - (S.t - 3.3) / 1.4); if (U.uFade.value <= 0) { scene.remove(S.V.g); S.V.g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); NATB.strg.splice(i, 1); } } } }
 // ---------------------------------------------------------------- the tick
 const _nsd = new THREE.Vector3();
-function natTick(dt) { if (!NAT.on) return; const P = player; natGrassTick(dt);
+function natTick(dt) { if (!NAT.on) return; const P = player; natGrassTick(dt); natObjTick(dt);
   if (!NAT.built) { NAT.built = true; natClouds(); try { WXC.mode = 'STORM'; } catch (e) {} TIME.mode = 'NIGHT'; }
   if (!NAT.moved) { if (document.getElementById('load')) return; NAT.moved = performance.now(); P.pos.set(natCX(), 1, natCZ()); P.vel.set(0, 0, 0); P.safe = P.pos.clone(); }   /* to the slice: its chunks load round her */
   if (!NAT.placed) { if (!chunks.has(NAT.C[0] + ',' + NAT.C[1]) || performance.now() - NAT.moved < 2500) return; NAT.placed = true;
     let best = null; for (let r = 0; r < 40 && !best; r += 2) for (let a = 0; a < 6.28 && !best; a += .4) { const x = natCX() + Math.cos(a) * r, z = natCZ() + Math.sin(a) * r; if (natClear(x, z) && natClear(x + 2, z) && natClear(x, z + 2)) best = [x, z]; }
     if (best) { P.pos.set(best[0], natTop(best[0], best[1]) + .05, best[1]); P.vel.set(0, 0, 0); P.safe = P.pos.clone(); }
-    try { const W = natSpot(P.pos.x, P.pos.z, 7, true); W.U.uR.value = 3; W.U.uG.value = 1; W.U.uRoot.value = 3; W.U.uPulse.value = .2; W.U.uWat.value = 1; W.shafts.visible = W.motes.visible = W.drips.visible = true; W.shafts.material.uniforms.uK.value = .01; NAT.warmSpot = W; NAT.warm = 3; } catch (e) { NAT.err = 'warm: ' + e.message; } }   /* every program compiled now, not at the first plant */
+    try { const W = natSpot(P.pos.x, P.pos.z, 7, true); W.U.uR.value = 3; W.U.uG.value = 1; W.U.uRoot.value = 3; W.U.uPulse.value = .2; W.U.uWat.value = 1; W.shafts.visible = W.motes.visible = W.drips.visible = true; W.shafts.material.uniforms.uK.value = .01; NAT.warmSpot = W; NAT.warm = 3; } catch (e) { NAT.err = 'warm: ' + e.message; }
+    natObjsPlace(P); }   /* every program compiled now, not at the first plant */
   if (NAT.warm > 0 && --NAT.warm === 0 && NAT.warmSpot) { natDrop(NAT.warmSpot); NAT.warmSpot = null; }
   NAT.t += dt; NATU.uT.value = NAT.t; NATU.uWind.value.set(NAT.t * 1.1, NAT.t * .45);
   // the sky step + the light the plants see
@@ -424,9 +478,9 @@ setTimeout(() => { if (!NAT.on) return; if (typeof perfStep === 'function') {
     perfStep('NATURE SKY STEPS PER TREE', () => NAT.steps, v => { NAT.steps = v; try { localStorage.setItem('jax.natsteps', v); } catch (e) {} }, .5, .5, 3, v => v.toFixed(1), 'MISC');
     perfStep('NATURE CLOUD DENSITY', () => NAT.dens, v => { NAT.dens = v; try { localStorage.setItem('jax.natdens', v); } catch (e) {} natClouds(); }, .1, .2, 1.6, v => v.toFixed(1), 'MISC');
     const KO = ['RANDOM'].concat(NATOUT.map(o => o[0])); perfStep('NATURE: WHAT GROWS (random = weighted)', () => Math.max(0, KO.indexOf(NAT.force || 'RANDOM')), v => { NAT.force = v ? KO[v] : null; }, 1, 0, KO.length - 1, v => KO[v], 'MISC'); }
-  if (typeof perfRow === 'function') for (const [t, f] of [['NATURE: RESET (trees, green, seeds, sky back to night)', natReset], ['NATURE: DROP A SEED HERE (test)', () => { const P = player; natSeed(P.pos.x + Math.sin(P.yaw) * 2, P.pos.z + Math.cos(P.yaw) * 2); }], ['NATURE: SPAWN TEST JET (the hover craft 7 m ahead, to strangle)', () => { const P = player; try { jetSpawn(new THREE.Vector3(P.pos.x + Math.sin(P.yaw) * 7, P.pos.y, P.pos.z + Math.cos(P.yaw) * 7), P.yaw); } catch (e) { console.warn('nature jet', e); } }], ['NATURE: SPAWN TEST ROBOT (a mech 8 m ahead -- throw a grenade: it is a PLANT BOMB here)', () => { const P = player; try { addGolem(P.pos.x + Math.sin(P.yaw) * 8, P.pos.z + Math.cos(P.yaw) * 8); } catch (e) { console.warn('nature robot', e); } }]]) {
+  if (typeof perfRow === 'function') for (const [t, f] of [['NATURE: RESET (trees, green, seeds, sky back to night)', natReset], ['NATURE: OVERGROWTH TEST OBJECTS (lay them again in front of her)', () => natObjsPlace(player)], ['NATURE: DROP A SEED HERE (test)', () => { const P = player; natSeed(P.pos.x + Math.sin(P.yaw) * 2, P.pos.z + Math.cos(P.yaw) * 2); }], ['NATURE: SPAWN TEST JET (the hover craft 7 m ahead, to strangle)', () => { const P = player; try { jetSpawn(new THREE.Vector3(P.pos.x + Math.sin(P.yaw) * 7, P.pos.y, P.pos.z + Math.cos(P.yaw) * 7), P.yaw); } catch (e) { console.warn('nature jet', e); } }], ['NATURE: SPAWN TEST ROBOT (a mech 8 m ahead -- throw a grenade: it is a PLANT BOMB here)', () => { const P = player; try { addGolem(P.pos.x + Math.sin(P.yaw) * 8, P.pos.z + Math.cos(P.yaw) * 8); } catch (e) { console.warn('nature robot', e); } }]]) {
     const b = document.createElement('button'); b.textContent = t; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); f(); }); perfRow('MISC', b); }
-  if (window.JAX) window.JAX.nature = { NAT, seed: natSeed, plant: (x, z, kind) => { NAT.have++; const T = natPlant(x, z, kind); return T && T.out; }, kinds: () => NATOUT.map(o => o[0]), reset: natReset, clear: natClear, jet: (x, z) => { jetSpawn(new THREE.Vector3(x, 0, z), 0); return JETV.pos.toArray(); }, robot: (x, z) => { addGolem(x, z); return golems.at(-1) && golems.at(-1).pos.toArray(); }, bomb: (p, v) => throwGrenade(new THREE.Vector3(...p), new THREE.Vector3(...v)), pop: (x, y, z) => natPop(new THREE.Vector3(x, y, z)), strg: () => NATB.strg.map(S => ({ kind: S.Tg.kind, t: +S.t.toFixed(1), done: S.done, alive: S.Tg.G ? S.Tg.G.alive : null, tg: [+S.Tg.x.toFixed(1), +S.Tg.z.toFixed(1)], pin: S.pin && [+S.pin.x.toFixed(1), +S.pin.z.toFixed(1)], mesh: S.Tg.G && S.Tg.G.m ? (S.Tg.G.m.updateMatrixWorld(), (v => [+v.x.toFixed(1), +v.z.toFixed(1)])(S.Tg.G.m.getWorldPosition(new THREE.Vector3()))) : null, spot: [+S.T.x.toFixed(1), +S.T.z.toFixed(1)] })),
+  if (window.JAX) window.JAX.nature = { NAT, seed: natSeed, plant: (x, z, kind) => { NAT.have++; const T = natPlant(x, z, kind); return T && T.out; }, kinds: () => NATOUT.map(o => o[0]), objs: () => NATO.list.map(o => ({ kind: o.kind, x: +o.x.toFixed(1), z: +o.z.toFixed(1), k: +o.k.toFixed(2), tree: !!o.tree })), objsPlace: () => natObjsPlace(player), reset: natReset, clear: natClear, jet: (x, z) => { jetSpawn(new THREE.Vector3(x, 0, z), 0); return JETV.pos.toArray(); }, robot: (x, z) => { addGolem(x, z); return golems.at(-1) && golems.at(-1).pos.toArray(); }, bomb: (p, v) => throwGrenade(new THREE.Vector3(...p), new THREE.Vector3(...v)), pop: (x, y, z) => natPop(new THREE.Vector3(x, y, z)), strg: () => NATB.strg.map(S => ({ kind: S.Tg.kind, t: +S.t.toFixed(1), done: S.done, alive: S.Tg.G ? S.Tg.G.alive : null, tg: [+S.Tg.x.toFixed(1), +S.Tg.z.toFixed(1)], pin: S.pin && [+S.pin.x.toFixed(1), +S.pin.z.toFixed(1)], mesh: S.Tg.G && S.Tg.G.m ? (S.Tg.G.m.updateMatrixWorld(), (v => [+v.x.toFixed(1), +v.z.toFixed(1)])(S.Tg.G.m.getWorldPosition(new THREE.Vector3()))) : null, spot: [+S.T.x.toFixed(1), +S.T.z.toFixed(1)] })),
     treeW: () => NAT.trees.map(T => { const v = T.tree.getWorldPosition(new THREE.Vector3()); return [+v.x.toFixed(1), +v.z.toFixed(1), +T.tree.position.x.toFixed(1), +T.tree.position.z.toFixed(1)]; }), top: natTop, boom: (x, y, z, r = 3) => explode(new THREE.Vector3(x, y, z), r, 2),
     bld: (x, z) => { let best = null, bd = 1e9; for (const c of cells.values()) { if (c.j > 2) continue; const s = structs.get(c.sid); if (!s || s.size < 150) continue; const d = Math.hypot(c.i * CELL - x, c.k * CELL - z); if (d < bd) { bd = d; best = { x: c.i * CELL, z: c.k * CELL, sid: c.sid, n: s.size, d }; } } return best; },
     rays: () => NAT.trees.map(T => ({ k: +T.shafts.material.uniforms.uK.value.toFixed(2), t: +T.t.toFixed(1), y: T.y, top: T.top, ivy: T.ivN })) }; }, 0);
