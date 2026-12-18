@@ -113,16 +113,19 @@ setTimeout(() => { smNumRow('FUSE TIME', () => COOK.F, v => { COOK.F = +v.toFixe
   const b2 = document.createElement('button'), draw2 = () => { b2.textContent = 'FUSE TICK AFTER THROW: ' + (COOK.after ? 'ON' : 'OFF'); }; draw2();
   b2.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); COOK.after = !COOK.after; try { localStorage.setItem('jax.cookAfter', COOK.after ? '1' : '0'); } catch (er) {} draw2(); sfxSet('ui', .4, 1.1, 1.2); });
   perfRow('PLAYER & MOVES', b2); }, 0);
+/* is what she would throw a real grenade? Not a loaded non-grenade (05s THR / the throwables picker: plant pod, deploy discs, the cylinder's items), and not in the
+   nature sandbox where every plain grenade becomes a plant pod (12m NAT.on) */
+function cookIsNade() { try { if (typeof THR !== 'undefined' && THR.cur && THR.cur !== 'nade') return false; } catch (e) {} try { if (typeof NAT !== 'undefined' && NAT.on) return false; } catch (e) {} return true; }
 const cookStage = f => f < 1 / 3 ? 0 : f < 2 / 3 ? 1 : 2;
 // the light on the grenade in her hand: a band round its waist + a short arc spinning round it (both shaped, additive)
 const COOKFX = (() => { const g = new THREE.Group(), mk = (geo, op) => new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: COOK.cols[0], transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
   const band = mk(new THREE.TorusGeometry(.145, .02, 6, 36), 1), arc = mk(new THREE.TorusGeometry(.2, .022, 5, 18, 1.4), .95); band.rotation.x = Math.PI / 2; arc.rotation.x = Math.PI / 2;
   g.add(band, arc); g.visible = false; handNade.add(g); return { g, band, arc }; })();
 // called where a cooked-able grenade is made: quickFull = a throw (a tap = the full fuse)
-function cookApply(G, quickFull) { if (!G || G.sticky || G.kind) { COOK.armed = false; COOK.t = 0; return; }
+function cookApply(G, quickFull) { if (!G || G.sticky || G.kind || G.plant /* (his: 'the plant bomb isn't a bomb') a plant pod keeps its own plant timer (12m): no cooked fuse, never a burst */) { COOK.armed = false; COOK.t = 0; return; }
   if (COOK.armed) G.fuse = Math.max(.05, COOK.F - COOK.t); else if (quickFull) G.fuse = COOK.F; else { COOK.t = 0; return; }
   G.cookF = COOK.F; if (G.led) G.led.material = G.led.material.clone(); COOK.armed = false; COOK.t = 0; }
-function cookHeld() { if (typeof gb !== 'undefined' && gb && gb.sling) return false; /* (12d) a slingshot pull never cooks: it can't go off in her hand */ return !!(QN.held || (typeof gb !== 'undefined' && gb && (gb.stick || gb.air)) || (weapon() === 'grenade' && nadeShown) || (typeof AIRNADE !== 'undefined' && AIRNADE.on)); }
+function cookHeld() { if (typeof gb !== 'undefined' && gb && gb.sling) return false; if (!cookIsNade()) return false; /* (his: 'I don't want that countdown noise, the plant bomb isn't a bomb') only a GRENADE counts down */ /* (12d) a slingshot pull never cooks: it can't go off in her hand */ return !!(QN.held || (typeof gb !== 'undefined' && gb && (gb.stick || gb.air)) || (weapon() === 'grenade' && nadeShown) || (typeof AIRNADE !== 'undefined' && AIRNADE.on)); }
 function cookTick(dt) { const P = player, held = cookHeld() && !selecting && !P.kd && STICK.mode === 'BOUNCE' && !CHARGES[0]; /* (1111) only the TIMED grenade cooks */
   if (held && !COOK.held) { COOK.t = 0; COOK.armed = true; COOK.tick = 0; } COOK.held = held;
   if (COOK.armed) { COOK.t += dt; if (!held && !P.nadePend && !(typeof AD !== 'undefined' && AD.pend) && COOK.t > COOK.F + .5) { COOK.armed = false; COOK.t = 0; } } /* a hold let go without a throw: out */
@@ -140,7 +143,7 @@ function cookTick(dt) { const P = player, held = cookHeld() && !selecting && !P.
   // (his: "when you let go, they stop. Wouldn't they just keep going until they explode?") FUSE TICK AFTER THROW: the thrown one keeps the cook -- its band + LED
   // blink in the stage of its REMAINING fuse on the same speeding-up curve, and the tick sounds from it (the same interval curve + per-stage pitch, quieter with
   // distance), timed off its real fuse to the burst
-  for (const G of grenades) { if (!G.cookF || !G.led) continue; const g = clamp(1 - G.fuse / G.cookF, 0, 1), gs = cookStage(g), gc = COOK.cols[gs];
+  for (const G of grenades) { if (!G.cookF || !G.led || G.plant) continue; const g = clamp(1 - G.fuse / G.cookF, 0, 1), gs = cookStage(g), gc = COOK.cols[gs];
     if (!COOK.after) { G.led.material.color.setHex(gc).multiplyScalar(1.6); if (G.cband) G.cband.visible = false; continue; }
     const on = Math.sin(clock * (2.2 + 16 * g * g) * 6.283) > -.2; G.led.visible = on; G.led.material.color.setHex(gc).multiplyScalar(on ? 1.8 : .4);
     if (!G.cband) { G.cband = new THREE.Mesh(COOKFX.band.geometry, COOKFX.band.material.clone()); G.cband.rotation.x = Math.PI / 2; G.m.add(G.cband); }
