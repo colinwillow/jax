@@ -20,7 +20,7 @@ function rampTilt(dt) { const P = player, R = RTILT; rampTiltUndo(); if (!model 
   if (1 - Math.abs(R.q.w) < 1e-6) { R.q.identity(); return; }
   R.q0.copy(root.quaternion); root.quaternion.premultiply(R.q); root.updateMatrixWorld(true); R.applied = true; R.dbg = { deg: +(2 * Math.acos(Math.min(1, Math.abs(R.q.w))) * 57.3).toFixed(1) }; }
 const _rtI = new THREE.Quaternion();
-function stepGlide(P, dt, wasG, onRail) { rampTiltUndo(); try { slaunchTick(P, dt); } catch (e) {} if (!STPG.on || selecting) { P.stepDy = 0; P.stepY = null; return; }
+function stepGlide(P, dt, wasG, onRail) { rampTiltUndo(); try { slaunchTick(P, dt); vertSlide(P, dt); } catch (e) {} if (!STPG.on || selecting) { P.stepDy = 0; P.stepY = null; return; }
   if (!P.grounded && wasG && !onRail && !P.sk && P.vel.y <= 0 && !P.kd && !P.slam && !P.wr && typeof floorBelow === 'function') { const g = floorBelow(P.pos.x, P.pos.z, P.pos.y + .05), d = P.pos.y - g;
     if (d > .005 && d < STPG.down) { P.pos.y = g; P.vel.y = 0; P.grounded = true; STPG.snaps++; } }
   const gnd = P.grounded || !!(P.sk && P.sk.gnd); if (P.stepY == null || Math.abs(P.stepY - P.pos.y) > 1.5 || P.kd) { P.stepY = P.pos.y; P.stepV = 0; }
@@ -48,15 +48,35 @@ setTimeout(() => { if (window.JAX) { window.JAX.stepCourse = () => { const P = p
 var SLAUNCH = { k: (() => { try { const v = parseFloat(localStorage.getItem('jax.slaunch')); return isFinite(v) ? v : 1; } catch (e) { return 1; } })(), n: 0, fx: [], dbg: {} };
 function slideLaunch(P, L) { const S = SLAUNCH.k; if (!(S > 0)) return; SLAUNCH.n++;
   P.vel.y += 3 * S; P.slBoost = 1 + .6 * S; P.slBoostT = 0; P.bootKick = Math.max(P.bootKick || 0, .6);
-  try { sfxSet('whoosh', .55, 1.1, 1.3); sfxSet('ping', .25, 1.6, 1.8); } catch (e) {}
+  slFx(P); }
+function slFx(P, up) { try { sfxSet('whoosh', .55, 1.1, 1.3); sfxSet('ping', .25, 1.6, 1.8); } catch (e) {}
   const G = new THREE.Group(), cy = new THREE.MeshBasicMaterial({ color: new THREE.Color(.4, 2.4, 3), toneMapped: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), pk = cy.clone(); pk.color.setRGB(3, .6, 1.8);
   const hs = Math.hypot(P.vel.x, P.vel.z) || 1, fx = P.vel.x / hs, fz = P.vel.z / hs; let sd = SLAUNCH.n * 7;
   for (let i = 0; i < 14; i++) { sd = (sd * 16807) % 2147483647; const r1 = sd / 2147483647; sd = (sd * 16807) % 2147483647; const r2 = sd / 2147483647; const m = new THREE.Mesh(_slLine, i % 3 ? cy : pk); m.position.set((r1 - .5) * 1.1, .2 + r2 * 1.5, -.6 - r1 * .8); m.scale.set(1, 1, 1.2 + r2 * 2.2); G.add(m); }
   const ring = new THREE.Mesh(_slRing, cy.clone()); ring.position.set(0, .7, .2); G.add(ring);
-  G.position.copy(P.pos); G.rotation.y = Math.atan2(fx, fz); scene.add(G); SLAUNCH.fx.push({ G, t: 0, ring, mats: [cy, pk, ring.material] }); }
+  G.position.copy(P.pos); G.rotation.y = Math.atan2(fx, fz); if (up) { G.rotation.x = -Math.PI / 2; } scene.add(G); SLAUNCH.fx.push({ G, t: 0, ring, mats: [cy, pk, ring.material] }); }
 const _slLine = new THREE.BoxGeometry(.035, .035, 1), _slRing = new THREE.TorusGeometry(.7, .05, 6, 28);
 function slaunchTick(P, dt) { for (let i = SLAUNCH.fx.length - 1; i >= 0; i--) { const F = SLAUNCH.fx[i]; F.t += dt; const k = F.t / .55;
     if (k >= 1) { scene.remove(F.G); F.mats.forEach(m => m.dispose()); SLAUNCH.fx.splice(i, 1); continue; }
     F.G.position.lerp(P.pos, .6); F.ring.scale.setScalar(1 + k * 2.2); F.ring.material.opacity = (1 - k) * .9; F.mats[0].opacity = F.mats[1].opacity = (1 - k) * (1 - k); }
   if (P.slBoost > 1 && !P.slFly) { P.slBoostT = (P.slBoostT || 0) + dt; P.slBoost = 1 + (P.slBoost - 1) * Math.exp(-dt / .25); if (P.slBoost < 1.01 || !(P.slideT > 0)) P.slBoost = null; } }
 setTimeout(() => { if (window.JAX) window.JAX.slaunch = SLAUNCH; if (typeof perfStep === 'function') perfStep('SLIDE LAUNCH (off a jump ramp)', () => SLAUNCH.k, v => { SLAUNCH.k = Math.round(v * 10) / 10; try { localStorage.setItem('jax.slaunch', String(SLAUNCH.k)); } catch (e) {} }, .25, 0, 2.5, v => (+v).toFixed(2) + 'x'); }, 0);
+
+// ---------------------------------------------------------------- VERT SLIDE LAUNCH (Colin, Dec 18: "on foot off a VERT ramp: a slide-tackle into a vert launches her straight
+// up into the air, as if on blades"). A slide that meets a city VERT WALL's curve (05z QPV) going into it (> 3 m/s) turns into a launch straight UP the face: high
+// enough to clear its top by VLNCH.over (capped by her speed into it), her travel held on the face while she rises, then over the top she is carried onto the roof
+// (like the blades' top-of-wall launch), the burst + whoosh. Perf: VERT SLIDE LAUNCH ON / OFF.
+var VLNCH = { gK: 1.2, on: (() => { try { return localStorage.getItem('jax.vlnch') !== 'OFF'; } catch (e) { return true; } })(), over: 1.5, onto: 1.6, n: 0, dbg: {} };
+function vertSlide(P, dt) { if (P.vl) { const L = P.vl, Q = L.Q; L.t += dt;
+    if ((P.grounded && L.t > .1) || L.t > 3 || P.kd || P.sk) { P.vl = null; return; }
+    if (!L.over) { if (P.pos.y > Q.Hv + .25) { L.over = 1; const [a] = qpLocal(Q, P.pos.x, P.pos.z), D = Math.max(.3, a - Q.gap) + VLNCH.onto, vy = P.vel.y, t = (vy + Math.sqrt(Math.max(0, vy * vy + 2 * GRAV * (P.pos.y - Q.Hv)))) / GRAV; const h = D / Math.max(.2, t); P.vel.x = -Q.nx * h; P.vel.z = -Q.nz * h; }
+      else { P.vel.x = 0; P.vel.z = 0; P.pos.x = L.x; P.pos.z = L.z; } }   /* straight UP the face: held on the spot while she rises (no air drift into the wall) */
+    return; }
+  if (!VLNCH.on || !(P.slideT > 0) || !P.grounded || P.sk || typeof QPV === 'undefined' || !QPV.list.length) return;
+  for (const Q of QPV.list) { if (P.pos.x < Q.bx0 - 1 || P.pos.x > Q.bx1 + 1 || P.pos.z < Q.bz0 - 1 || P.pos.z > Q.bz1 + 1) continue; const [a, t] = qpLocal(Q, P.pos.x, P.pos.z); if (t < 0 || t > Q.W || a > Q.gap + Q.R + .6 || a < -.3) continue;
+    const into = -(P.vel.x * Q.nx + P.vel.z * Q.nz); if (into < 3) continue;
+    const need = Math.sqrt(2 * GRAV * VLNCH.gK * Math.max(.5, Q.Hv + VLNCH.over - P.pos.y)), vy = Math.min(need, into * 1.4 + 8 * Math.max(.4, SLAUNCH.k));   /* (gK: her air gravity runs ~1.15x GRAV -- measured 15.9 m/s -> 4.1 m) */
+    P.vel.set(0, vy, 0); P.grounded = false; P.air = Math.max(P.air || 0, .1); P.jumps = Math.max(P.jumps || 0, 1); P.slideT = 0; P.lastVy = 0; P.dropPeak = 0; P.bootKick = Math.max(P.bootKick || 0, .6);
+    P.vl = { Q, t: 0, over: 0, x: P.pos.x, z: P.pos.z }; VLNCH.n++; VLNCH.dbg = { vy: +vy.toFixed(1), need: +need.toFixed(1), into: +into.toFixed(1) }; try { slFx(P, true); } catch (e) {} return; } }
+setTimeout(() => { if (window.JAX) window.JAX.vlnch = VLNCH; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'VERT SLIDE LAUNCH: ' + (VLNCH.on ? 'ON (a slide into a vert wall launches her up it, onto the roof)' : 'OFF'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); VLNCH.on = !VLNCH.on; try { localStorage.setItem('jax.vlnch', VLNCH.on ? 'ON' : 'OFF'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
