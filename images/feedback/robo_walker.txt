@@ -1,0 +1,8 @@
+ROBO WALKER (Colin's models/powerups/robo_walker.glb) -- a new deployable: WALKER in the throwables picker (3), thrown like the deploy balls.
+Headless ?sb=workshop, thrown through the real picker path (thrLoad('walker') -> thrCubeRelease). robo_walker_day.jpg: [1] her throw, [2-4] the pad opens,
+it rises CROUCHED and stands, [5] up, [6-8] stomping after her (she moved 8 m), [9-10] an enemy robot spawned: it turns to it and fires its pink bolts.
+robo_walker_night.jpg: the same at night (the camera behind workshop props at first). robo_walker.gif = every day frame.
+Weld: 2971 -> 2971 (no duplicates at .0001 with matching uv / normal). 2027 tris. LIVE DRAWS: 1. Rig: body + per leg hip > knee > foot, fitted from his mesh
+(hips at y .45, knees .29, ankles .09); the build crouch + the walk are 2-bone IK per leg (the feet plant, lift, the body bobs + sways, a thud + dust each step).
+Log: walked 0 -> 2.57 m/s, 8.8 -> 4 m from her, stopped; with the robot out: a target (tg true) and bolts fired. NOT checked: a bolt's damage landing on the
+robot (the hp I logged was a different, far robot), stairs / ledges (ground only: no climb, no hop yet), the city.
