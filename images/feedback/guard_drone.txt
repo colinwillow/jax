@@ -1,0 +1,6 @@
+DEFENSE (GUARD) DRONE (Colin: "a proper little DEFENSE drone, a shield / guard look that hovers by her and shoots threats", distinct from the attack drone). Workshop: GUARD DRONE.
+Its own disc (white / steel, a SHIELD emblem: three arcs + a bar). Build (~2.3 s, nothing scales): the iris opens -> a 2-post riser lifts a domed white CORE -> FOUR SHIELD PETALS,
+ packed flat over it, swing out + up round it one after another (a clank each: a shield wall in four) -> a HALO ring's 8 segments slide out, it rises + turns -> the LENS slides out
+ -> the ring thruster drops -> the lights wake. No rotors (the attack drone has four).
+It WORKS: it hovers at her SHOULDER (follows her), turns to the nearest threat within 18 m (the shared enemy registry), its petals PART and the lens fires (every .7 s, the
+ normal hit path); with no threat the petals close round it and it rides along. Headless: guarding by her, it took the test robot's boss pool 40 -> 31.
