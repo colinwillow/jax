@@ -176,7 +176,7 @@ function brdTick(dt) { if (!BRD.on) return; const P = player;
   for (const p of BRD.plates) if (p.flash > 0) p.flash = Math.max(0, p.flash - dt * 1.5); BRD.colT = (BRD.colT || 0) - dt; if (BRD.colT <= 0) { BRD.colT = .1; brdPlateCol(); }
   brdPaintTick(dt); BRD.skT = (BRD.skT || 0) - dt; if (BRD.skT <= 0) { BRD.skT = .5; brdSkyTick(); } }
 update = (up => function (dt) { const r = up.apply(this, arguments); if (BRD.on) try { brdTick(Math.min(.1, dt || 0)); } catch (e) { if (!BRD.err) { BRD.err = e.message; console.warn('board', e); } } return r; })(update);
-setTimeout(() => { if (window.JAX) window.JAX.board = { BRD, plates: boardPlates, plateAt: boardPlateAt, claim: boardClaim, h: (x, z) => brdH(x - brdCX(), z - brdCZ()), stat: () => BRD.stat };
+setTimeout(() => { if (window.JAX) window.JAX.board = { BRD, plates: boardPlates, plateAt: boardPlateAt, claim: boardClaim, h: (x, z) => brdH(x - brdCX(), z - brdCZ()), stat: () => BRD.stat, clouds: v => { if (NAT.cl) NAT.cl.visible = !!v; } };
   if (typeof perfRow !== 'function') return; const row = (t, f) => { const b = document.createElement('button'); b.textContent = t; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); f(); }); perfRow('MISC', b); };
   row('THE BOARD (?sb=board)', () => navGo('./index.html?sb=board&go=1'));
   if (!BRD.on) return;
