@@ -56,6 +56,27 @@ W: { open: true, path: 'jump', h: 2, w: 8 }
   off the path take any tile whose closed faces face the path.
 - The streets on the edges stay walkable either way: a `closed` face only means the tile's *content* has no way through on that side.
 
+## The palette: his sheet's tiles A - F (`images/reference/tiles/voxel_system_concept.jpg`)
+
+His sheet ("Modular voxel environment system: bottom layer slice, 6-face connectivity") draws each tile as a **glass cube** with 6 faces (N / S / E /
+W / TOP / BOTTOM). It shows a bottom-layer slice snapped together with an **ENTRY FACE**, an **EXIT FACE** and arrows of the path flowing through.
+The single-tile palette, with the faces each would carry (proposed; we build them one at a time, his notes between):
+
+| tile | what it is | faces (bottom layer) | status |
+|---|---|---|---|
+| **A** | MOVING PLATFORM: a sliding mechanism, hazard stripes | W / E open, `jump`, h 2. N / S closed | **built** (tile 1, below) |
+| **B** | STAIRCASE + BREAKAWAY PLATFORMS: stairs up to a deck; platforms that crumble a beat after she lands | W open `walk` h 0, E open `jump` h 6 (up and out); or the reverse | next, after his notes on A |
+| **C** | DARK STRUCTURE + PORTAL: the arc + cables megastructure (the target accent look), a glowing portal to walk through | W / E open `walk` h 0; the portal links to another tile's portal (a jump across the map) | wants the Tripo arch (prompt 7) |
+| **D** | MODULAR ROADWAY + BRIDGE: a road segment side to side, a bridge deck over a gap / under-road | W / E open `walk` / `ride` / `skate` h 0 (or a raised bridge at h 6); N / S closed | the city's street kit (`streetGeo`) |
+| **E** | NATURAL: pond + hill | open on all four, `walk` h 0; the hill top a `climb` | the nature pieces (pond stones, garden trees) |
+| **F** | OPEN AIR / SKY: no ground, clouds, a floating ship | W / E open `fly` / `jump` at height; BOTTOM open (a fall) | the ship as a moving platform (A's mechanism) |
+
+The sheet also shows a **beacon** (a red light on a post) at a junction: a waypoint marking where the path turns. That's worth a tiny tile prop
+later, for wayfinding.
+
+Debug view idea (from the sheet): draw each tile's glass cube + its open faces as arrows (a perf switch in `?sb=city2`), so a laid path reads at a
+glance.
+
 ## Tile 1: MOVING PLATFORM (built)
 
 ```js
