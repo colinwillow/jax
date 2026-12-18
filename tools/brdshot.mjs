@@ -8,8 +8,8 @@ const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
 const port = 9700 + Math.floor(Math.random() * 60), srv = spawn('python3', ['-m', 'http.server', String(port)], { cwd: root, stdio: 'ignore' }); await new Promise(r => setTimeout(r, 800));
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }); const p = await b.newPage({ viewport: { width: 1100, height: 700 } });
 const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { const t = m.text(); if (/Shader Error|ERROR: 0:|board/.test(t) && !/LD /.test(t)) errs.push(t.slice(0, 300)); });
-await p.addInitScript(() => { try { localStorage.setItem('jax.alive', 'ok'); localStorage.setItem('jax.crashes', '0'); } catch (e) {} });
-await p.goto(`http://localhost:${port}/index.html?sb=board&go=1&noacct&seed=${seed}`);
+await p.addInitScript(() => { try { localStorage.setItem('jax.alive', 'ok'); localStorage.setItem('jax.crashes', '0'); const bl = new URLSearchParams(location.search).get('ngblade'); if (bl) localStorage.setItem('jax.ngblade', bl); } catch (e) {} });
+const blade = process.argv[4] || ''; await p.goto(`http://localhost:${port}/index.html?sb=board&go=1&noacct&seed=${seed}${blade ? '&ngblade=' + blade : ''}`);
 await p.waitForFunction(() => window.JAX && JAX.board && JAX.board.BRD.built && window.LOADDONE && !document.getElementById('load'), null, { timeout: 600000, polling: 500 });
 const log = s => console.log('STEP ' + s + ' ' + new Date().toISOString().slice(11, 19)); log('booted'); await p.waitForTimeout(4000);
 const r = {}; r.stat = await p.evaluate(() => JAX.board.stat()); r.err = await p.evaluate(() => JAX.board.BRD.err);
@@ -27,5 +27,9 @@ log('top'); await p.evaluate(([x, z]) => { window.__cam = [[x, 105, z + 1], [x, 
 log('ground1'); await p.evaluate(([x, z]) => { window.__cam = [[x + 6, 2.2, z + 40], [x, 6, z], 60]; }, C); await p.waitForTimeout(5000); await p.screenshot({ path: path.join(out, 'brd_ground_spire.png') }); r.g1 = { ...(await p.evaluate(() => window.__info)), ms: await fms() };
 log('ground2'); await p.evaluate(([x, z]) => { const L = JAX.board.BRD.L, cz = L.canalZ; window.__cam = [[x - 30, 2.4, z + cz + 9], [x + 10, 1.5, z + cz - 8], 62]; }, C); await p.waitForTimeout(5000); await p.screenshot({ path: path.join(out, 'brd_ground_canal.png') }); r.g2 = { ...(await p.evaluate(() => window.__info)), ms: await fms() };
 log('night'); await p.evaluate(([x, z]) => { window.__cam = [[x - 55, 22, z + 60], [x, 4, z - 4], 55]; }, C); await p.waitForTimeout(5000); await p.screenshot({ path: path.join(out, 'brd_night.png') }); r.night = { ...(await p.evaluate(() => window.__info)), ms: await fms() };
+// GRASS: close + mid on a nature-held cluster (hers: plates 16-19, the rough-ground cluster)
+log('grass'); { const q = await p.evaluate(() => { const L = JAX.board.plates().filter(p => p.owner === 0), c = L[L.length - 1]; return [c.x, c.y, c.z]; });
+  await p.evaluate(([x, y, z]) => { window.__cam = [[x + 3.2, y + 1.1, z + 3.6], [x - 1, y + .2, z - 1], 60]; }, q); await p.waitForTimeout(5000); await p.screenshot({ path: path.join(out, 'brd_grass_close.png') }); r.gclose = { ...(await p.evaluate(() => window.__info)), ms: await fms() };
+  await p.evaluate(([x, y, z]) => { window.__cam = [[x + 9, y + 4, z + 10], [x, y, z], 58]; }, q); await p.waitForTimeout(5000); await p.screenshot({ path: path.join(out, 'brd_grass_mid.png') }); r.gmid = { ...(await p.evaluate(() => window.__info)), ms: await fms() }; }
 log('chase'); await p.setViewportSize({ width: 390, height: 844 }); await p.evaluate(() => { window.__cam = null; const e = document.getElementById('hidehud'); if (e) e.disabled = true; }); await p.waitForTimeout(5000); await p.screenshot({ path: path.join(out, 'brd_chase.png') }); r.chase = { ...(await p.evaluate(() => window.__info)), ms: await fms() };
 console.log(JSON.stringify({ r, errs })); await b.close(); srv.kill();
