@@ -20,8 +20,8 @@
 // (a hidden spot drawn once), so planting never compiles mid-play. Budget: clouds 1 draw; per tree 13 (moss, grass, flowers, ivy, water, branches, leaves,
 // blossoms, shafts, motes, drips, butterflies, pulse is in the moss). Debug: JAX.nature.
 var NAT = { on: /[?&]sb=nature\b/.test(location.search), C: [-5, 7], R: 1, placed: false, built: false, seeds: [], have: 0, trees: [], level: 0, t: 0,
-  grow: 7, radius: 9, steps: 1, dens: 1, bust: new Map(), busted: new Set(), err: null, snd: null, warm: 0 };
-for (const [k, d, lo, hi] of [['grow', 'jax.natgrow', 2, 20], ['radius', 'jax.natrad', 3, 20], ['steps', 'jax.natsteps', .5, 3], ['dens', 'jax.natdens', .2, 1.6]]) try { const v = parseFloat(localStorage.getItem(d)); if (v >= lo && v <= hi) NAT[k] = v; } catch (e) {}
+  grow: 7, slow: 2.5, radius: 9, steps: 1, dens: 1, bust: new Map(), busted: new Set(), err: null, snd: null, warm: 0 };
+for (const [k, d, lo, hi] of [['grow', 'jax.natgrow', 2, 20], ['radius', 'jax.natrad', 3, 20], ['steps', 'jax.natsteps', .5, 3], ['dens', 'jax.natdens', .2, 1.6], ['slow', 'jax.natslow', .5, 4]]) try { const v = parseFloat(localStorage.getItem(d)); if (v >= lo && v <= hi) NAT[k] = v; } catch (e) {}
 function natSkip(cx, cz) { if (!NAT.on) return false; return Math.abs(cx - NAT.C[0]) > NAT.R || Math.abs(cz - NAT.C[1]) > NAT.R; }
 const natCX = () => NAT.C[0] * 32, natCZ = () => NAT.C[1] * 32;
 const NATU = { uT: { value: 0 }, uDay: { value: 0 }, uHole: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 0, 0)) }, uWind: { value: new THREE.Vector2() },
@@ -257,7 +257,7 @@ function natObjsPlace(P) { for (const o of NATO.list) { for (const q of [o.m, o.
   for (const [kind, a, b, ry] of [['crates', 7, -3.5, .4], ['rubble', 8.5, 3, 0], ['pipe', 12, -.5, yaw + .2], ['kerb', 4.5, .5, yaw + Math.PI / 2 + .1]]) { const [x, z] = at(a, b); try { natObjMake(kind, x, z, ry); } catch (e) { NAT.err = 'obj ' + kind + ': ' + e.message; } } }
 function natObjTick(dt) { for (const o of NATO.list) { let want = 0; if (o.lock) { o.U.uK.value = o.k; continue; } if (o.force) want = 1;   /* (12mc) a living machine: no overgrowth until it is SEALED */
     for (const T of NAT.trees) { const d = Math.hypot(T.x - o.x, T.z - o.z) - o.r * .6; if (T.U.uR.value + 1.5 > d) want = 1; }
-    if (want && o.k < 1) o.k = Math.min(1, o.k + dt / Math.max(2.5, NAT.grow * .95)); o.U.uK.value = o.k;
+    if (want && o.k < 1) o.k = Math.min(1, o.k + dt / Math.max(2.5, NAT.grow * NAT.slow * .95)); o.U.uK.value = o.k;
     if (o.kind === 'pipe' && o.k > .04) { if (!o.vin) { const V = natVines({ r: .48, h: 6.1 }, natRng(4711), { noCrack: true, noDrape: true }), G0 = new THREE.Group(); G0.position.set(o.x, o.y0, o.z); G0.rotation.y = o.m.rotation.y; V.g.position.set(-3.05, .55, 0); V.g.rotation.z = -Math.PI / 2; G0.add(V.g); scene.add(G0); o.vin = V; o.vg = G0; }
       o.vin.U.uGr.value = Math.min(1, o.k * 1.35); o.vin.U.uTi.value = Math.max(0, (o.k - .6) / .4) * .55; }   /* vines STRANGLE the pipe along its length */ if (o.st && o.k > .5 && !o.st.grown) { o.st.grown = 1; o.st.max.y = o.y0 + o.h * 1.12; o.st.surf = 'grass'; }
     if ((o.kind === 'rubble' || o.kind === 'gen') && o.k > .7 && !o.tree) { try { NAT.grip = true; o.tree = natSpot(o.x, o.z, undefined, false, false, ['TREE:OAK', 'TREE:BUSH', 'TREE:BIRCH'][Math.floor(Math.random() * 3)]); NAT.grip = false; o.tree.mound = true; for (const q of o.tree.g.children) if (!o.tree.hero.includes(q)) q.visible = false; natSay(o.tree); } catch (e) { NAT.err = 'mound tree: ' + e.message; } } } }   /* only the tree (+ its light) grows out of the mound: the mound is its ground */
@@ -396,16 +396,32 @@ function natPlant(x, z, kind) { if (NAT.have <= 0) return false; NAT.have--; con
 const NATMODES = ['NIGHT', 'DREAM', 'EVENING', 'DAY'];
 function natSay(T) { const L = { 'TREE:OAK': 'AN OLD OAK', 'TREE:UMBRELLA': 'AN UMBRELLA TREE', 'TREE:WILLOW': 'A WILLOW', 'TREE:CYPRESS': 'A CYPRESS', 'TREE:PINE': 'A PINE', 'TREE:BIRCH': 'A BIRCH', 'TREE:BLOSSOM': 'A BLOSSOM TREE', 'TREE:BUSH': 'A BUSH', MEADOW: 'A MEADOW', FLOWERS: 'A FLOWER FIELD', SPRING: 'A SPRING', SAND: 'A PATCH OF SAND' }[T.out] || T.out; try { if (typeof hiveToast === 'function') hiveToast('IT GREW ' + L, ''); } catch (e) {} }
 // ---------------------------------------------------------------- SOUND (synthesised on the game's AudioContext)
+/* GROWTH SOUNDS (Colin: satisfying, layered, low, fading with distance -- and the pod OPENS organically, no explosion). natSfx(event, pos) is the one door:
+   'pod' (a seed-pod crack + a soft whoomp + a pollen fizz), 'root' (roots cracking into the ground), 'creak' (wood rising), 'rustle' (a canopy filling),
+   'stretch' (a vine's soft squeak), 'bloom' (a chime as flowers open). The sound worker can take any of them over: JAX.natSfxHook = (ev, pos, gain) => true. */
+let NATNB = null; const natNoiseBuf = () => { if (NATNB) return NATNB; const b = AC.createBuffer(1, AC.sampleRate, AC.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return NATNB = b; };
+function natNz(t, dur, vol, type, f, q = 1, att = .005) { const s = AC.createBufferSource(), bp = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = natNoiseBuf(); s.playbackRate.value = .7 + Math.random() * .6; bp.type = type; bp.frequency.value = f; bp.Q.value = q;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + att); g.gain.exponentialRampToValueAtTime(.0004, t + dur); s.connect(bp); bp.connect(g); g.connect(natOut()); s.start(t, Math.random() * .5); s.stop(t + dur + .05); }
+function natGlide(t, f0, f1, dur, vol, type = 'sine', lp = 0) { const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + Math.min(.04, dur * .2)); g.gain.exponentialRampToValueAtTime(.0004, t + dur);
+  let n = o; if (lp) { const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; o.connect(f); n = f; } n.connect(g); g.connect(natOut()); o.start(t); o.stop(t + dur + .05); }
+function natSfx(ev, pos) { try { if (!AC) return; const c = camera.position, d = pos ? Math.hypot(pos.x - c.x, (pos.y || 0) - c.y, pos.z - c.z) : 0; if (d > 45) return; const k = 1 / (1 + d / 7), t = AC.currentTime + .01;
+    if (window.JAX && typeof window.JAX.natSfxHook === 'function' && window.JAX.natSfxHook(ev, pos, k)) return;
+    if (ev === 'pod') { natNz(t, .07, .32 * k, 'bandpass', 2600, 1.6); natNz(t + .02, .05, .18 * k, 'bandpass', 4200, 2); natGlide(t, 130, 42, .32, .34 * k); natNz(t + .04, .7, .06 * k, 'highpass', 5200, .7, .05); natNz(t + .03, .45, .07 * k, 'bandpass', 900, .6, .03); }
+    else if (ev === 'root') { for (let i = 0, n = 3 + (Math.random() * 3 | 0); i < n; i++) natNz(t + i * (.05 + Math.random() * .08), .05, .12 * k, 'bandpass', 1100 + Math.random() * 1100, 2.5); natGlide(t, 75, 48, .14, .08 * k); }
+    else if (ev === 'creak') { const f = 70 + Math.random() * 45, dur = .5 + Math.random() * .4; natGlide(t, f * 1.25, f * .8, dur, .045 * k, 'sawtooth', 520); natGlide(t + .05, f * 2.4, f * 1.7, dur * .8, .012 * k, 'triangle', 900); }
+    else if (ev === 'rustle') natNz(t, .75 + Math.random() * .4, .055 * k, 'bandpass', 3000 + Math.random() * 1200, .7, .25);
+    else if (ev === 'stretch') natGlide(t, 360 + Math.random() * 80, 620 + Math.random() * 160, .22 + Math.random() * .12, .022 * k, 'sine', 1800);
+    else if (ev === 'bloom') natSndChime(k); } catch (e) {} }
 function natOut() { try { return typeof OUT === 'function' ? OUT() : AC.destination; } catch (e) { return AC.destination; } }
 function natTone(f, at, dur, vol, type = 'sine') { const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol, at + Math.min(.08, dur * .2)); g.gain.exponentialRampToValueAtTime(.0004, at + dur); o.connect(g); g.connect(natOut()); o.start(at); o.stop(at + dur + .05); }
-function natSndGrow() { try { if (!AC) return; const t = AC.currentTime, o = natOut(), len = NAT.grow;
+function natSndGrow() { try { if (!AC) return; const t = AC.currentTime, o = natOut(), len = NAT.grow * NAT.slow;
     natTone(70, t, .9, .22); natTone(140, t, .5, .08, 'triangle');   /* the crack: a low thump */
     const nb = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate), d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const src = AC.createBufferSource(); src.buffer = nb; src.loop = true; const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.6; bp.frequency.setValueAtTime(250, t); bp.frequency.exponentialRampToValueAtTime(3200, t + len);
     const g = AC.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.05, t + len * .45); g.gain.linearRampToValueAtTime(0, t + len * 1.05); src.connect(bp); bp.connect(g); g.connect(o); src.start(t); src.stop(t + len * 1.1);
     [[196, 0], [247, .12], [294, .25], [392, .4]].forEach(([f, k]) => natTone(f, t + .2 + k * len, len * (1.1 - k), .028));   /* a pad that builds */
     for (let i = 0; i < 9; i++) natTone([784, 880, 988, 1175, 1319][i % 5] * (i > 4 ? 1 : .5) * 2, t + len * (.4 + i * .055), .7, .02, 'triangle');   /* plucks as the flowers open */ } catch (e) {} }
-function natSndChime() { try { if (!AC) return; const t = AC.currentTime; [[1046.5, .05], [1568, .03], [2093, .022], [2637, .012], [523.25, .03]].forEach(([f, v], i) => natTone(f, t + i * .015, 3.4, v)); } catch (e) {} }
+function natSndChime(kv = 1) { try { if (!AC) return; const t = AC.currentTime; [[1046.5, .05], [1568, .03], [2093, .022], [2637, .012], [523.25, .03]].forEach(([f, v], i) => natTone(f, t + i * .015, 3.4, v * kv)); } catch (e) {} }
 function natRainBed() { if (NAT.snd || !AC) return; try { const nb = AC.createBuffer(1, AC.sampleRate * 3, AC.sampleRate), d = nb.getChannelData(0); let b = 0; for (let i = 0; i < d.length; i++) { b = b * .6 + (Math.random() * 2 - 1) * .4; d[i] = b; }
     const src = AC.createBufferSource(); src.buffer = nb; src.loop = true; const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200; const g = AC.createGain(); g.gain.value = 0; src.connect(lp); lp.connect(g); g.connect(natOut()); src.start(); NAT.snd = { g, lp }; } catch (e) {} }
 // ---------------------------------------------------------------- HUD
@@ -526,7 +542,7 @@ function natVines(Tg, rng, o = {}) { const RR = Tg.r * 1.06, H = Tg.h, paths = [
         float L = 0.; for (int i = 0; i < 9; i++) { float ai = float(i) * .698 + nn(vec2(float(i), 3.)) * .5 + (nn(vec2(d * 1.7, float(i))) - .5) * .5, da = abs(mod(a - ai + 3.1416, 6.2832) - 3.1416) * d; L = max(L, (1. - smoothstep(.015, .05, da)) * step(d, rr + .3 + 1.1 * nn(vec2(float(i), 7.)))); }
         float k = L * smoothstep(rr, rr + .1, d) * step(d - rr, uGr * 2.2) * uFade; if (k < .02) discard; gl_FragColor = vec4(vec3(.03, .025, .02), k * .85); }` })); cg.position.y = .02; g.add(cg); }
   for (const q of g.children) q.frustumCulled = false; return { g, U }; }
-function natPop(p) { natSporeBurst(p); try { natTone(90, AC.currentTime, .7, .2); natTone(660, AC.currentTime + .02, .9, .03, 'triangle'); natTone(990, AC.currentTime + .08, 1.1, .02, 'triangle'); } catch (e) {}
+function natPop(p) { natSporeBurst(p); natSfx('pod', p);   /* the POD opens: a seed-pod crack + a soft whoomp + a pollen fizz (no explosion) */
   const Tg = natTarget(p), sx = Tg ? Tg.x : p.x, sz = Tg ? Tg.z : p.z, T = natSpot(p.x, p.z, undefined, false, !!Tg, NAT.force || (Tg ? (o => o.startsWith('TREE:') ? o : 'TREE:OAK')(natPick(Math.random)) : null)); natSay(T); natSndGrow(); if (!Tg) { NAT.level = Math.min(3, NAT.level + NAT.steps); return; }
   natCreep(T, p.x, p.z, natRng(Math.floor(Math.random() * 1e9)), { aims: [Math.atan2(Tg.z - p.z, Tg.x - p.x)], n: 4, len: Math.hypot(Tg.x - p.x, Tg.z - p.z) + 4 });   /* creepers race from the pod to the target and up it */
   const V = natVines(Tg, natRng(Math.floor(Math.random() * 1e9))); V.g.position.set(Tg.x, Tg.kind === 'blocks' ? 0 : Tg.y0, Tg.z); scene.add(V.g);
@@ -537,7 +553,7 @@ function natBombTick(dt) {
   for (let i = grenades.length - 1; i >= 0; i--) { const G = grenades[i]; if (!G.plant) continue; G.pt -= dt; G.m.rotation.y += dt * 4;
     if (G.pt <= 0) { const p = G.m.position.clone(); p.y = natTop(p.x, p.z); try { if (typeof nadeGone === 'function') nadeGone(G, 'plant'); } catch (e) {} scene.remove(G.m); grenades.splice(i, 1); natPop(p); } }
   for (let i = NATB.pops.length - 1; i >= 0; i--) { const B = NATB.pops[i]; B.t += dt; B.U.uA.value = B.t; if (B.t > 2) { scene.remove(B.m); B.m.geometry.dispose(); B.m.material.dispose(); NATB.pops.splice(i, 1); } }
-  for (let i = NATB.strg.length - 1; i >= 0; i--) { const S = NATB.strg[i], Tg = S.Tg, U = S.V.U; S.t += dt;
+  for (let i = NATB.strg.length - 1; i >= 0; i--) { const S = NATB.strg[i], Tg = S.Tg, U = S.V.U; S.t += dt / Math.min(2, NAT.slow); S.sq = (S.sq || 0) - dt; if (S.sq <= 0 && S.t < 3.3) { S.sq = .45 + Math.random() * .4; natSfx('stretch', new THREE.Vector3(Tg.x, (Tg.y0 || 0) + 1, Tg.z)); }
     const alive = Tg.kind === 'golem' ? Tg.G.alive : true; if (Tg.kind === 'veh' && !S.done) { try { Tg.J.vel.set(0, 0, 0); } catch (e) {} S.V.g.position.set(Tg.x, Tg.y0, Tg.z); }
     if (Tg.kind === 'golem' && S.pin && alive && !S.done) { Tg.G.pos.copy(S.pin); if (Tg.G.vel) Tg.G.vel.set(0, 0, 0); S.V.g.position.set(S.pin.x, S.pin.y, S.pin.z); }
     U.uGr.value = Math.min(1, S.t / 1.6); U.uTi.value = Math.min(1, Math.max(0, (S.t - 1.5) / 1.7));
@@ -552,6 +568,7 @@ function natBombTick(dt) {
     if (S.done) { U.uFade.value = Math.max(0, 1 - (S.t - 3.3) / 1.4); if (U.uFade.value <= 0) { scene.remove(S.V.g); S.V.g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); NATB.strg.splice(i, 1); } } } }
 // ---------------------------------------------------------------- the tick
 const _nsd = new THREE.Vector3();
+const K_TREE = T => !!(T.K && T.K.tree);
 function natTick(dt) { if (!NAT.on) return; const P = player; natGrassTick(dt); natObjTick(dt);
   if (!NAT.built) { NAT.built = true; natClouds(); try { WXC.mode = 'STORM'; } catch (e) {} TIME.mode = 'NIGHT'; }
   if (!NAT.moved) { if (document.getElementById('load')) return; NAT.moved = performance.now(); P.pos.set(natCX(), 1, natCZ()); P.vel.set(0, 0, 0); P.safe = P.pos.clone(); }   /* to the slice: its chunks load round her */
@@ -573,11 +590,15 @@ function natTick(dt) { if (!NAT.on) return; const P = player; natGrassTick(dt); 
   if (cp !== NAT.canPlant) { NAT.canPlant = cp; natUI(); }
   natBombTick(dt);
   // the spots: the event, staged on k = t / growth time
-  const G = NAT.grow, clr = [], fog = [], e3 = v => { v = Math.min(1, Math.max(0, v)); return 1 - Math.pow(1 - v, 3); };
-  NAT.trees.forEach((T, i) => { T.t += dt; if (!T.hold) T.t2 += dt; const k = T.t / G, k2 = T.hold ? 0 : T.t2 / G, U = T.U;   /* k: the ground's event; k2: the tree + reveal (held while the vines strangle) */
+  /* SLOWER, EASED (Colin: "too fast" -> a gradual growth, slow start, a steady swell, a gentle settle): the time runs NATURE GROWTH SPEED x slower, and each
+     timeline is eased (a smootherstep over its whole span) before the stages read it. */
+  const G = NAT.grow * NAT.slow, clr = [], fog = [], e3 = v => { v = Math.min(1, Math.max(0, v)); return 1 - Math.pow(1 - v, 3); }, ez = (u, span = 1.6) => { const x = Math.min(1, Math.max(0, u / span)); return span * x * x * x * (x * (x * 6 - 15) + 10); };
+  NAT.trees.forEach((T, i) => { T.t += dt; if (!T.hold) T.t2 += dt; const k = ez(T.t / G), k2 = T.hold ? 0 : ez(T.t2 / G), U = T.U, wp = T.wp || (T.wp = new THREE.Vector3(T.x, T.y + 1, T.z));   /* k: the ground's event; k2: the tree + reveal (held while the vines strangle) */
     U.uPulse.value = T.t < 3 ? T.t : -1; U.uRoot.value = (T.R * 1.7 + 2) * e3(k * 1.6); U.uR.value = T.R * e3((k - .08) * 1.25); U.uG.value = Math.max(0, (k2 - .1) * 1.35); U.uWat.value = e3((k - .3) * 2.2); U.uF.value = (T.R + 2) * e3((k - .28) * 1.4);
     const rk = e3((k2 - .62) / .35); U.uRay.value = rk; T.shafts.visible = T.motes.visible = rk > .01; T.shafts.material.uniforms.uK.value = rk; T.drips.visible = rk > .3 && !!T.K.tree; T.drips.material.uniforms.uK.value = e3((k2 - .8) * 2.5);
-    if (rk > .3 && !T.chimed) { T.chimed = true; natSndChime(); }
+    if (rk > .3 && !T.chimed) { T.chimed = true; natSfx('bloom', wp); }
+    T.sfx = (T.sfx || 0) - dt; if (T.sfx <= 0 && !T.mute) { T.sfx = 1.1 + Math.random() * 1.3;   /* the growth, heard: roots crack early, the wood creaks as it rises, the canopy rustles as it fills */
+      if (k > .02 && k < .45) natSfx('root', wp); if (K_TREE(T) && k2 > .08 && k2 < .75) natSfx('creak', wp); if (K_TREE(T) && k2 > .45 && k2 < 1.15) natSfx('rustle', wp); if (k > .3 && k < .9 && Math.random() < .5) natSfx('stretch', wp); }
     if (i < 8) NATU.uHole.value[i].set(T.x, T.z, 17, rk); if (i < 4) { clr.push([T.x, T.z, 8.5, rk]); fog.push([T.x, T.z, T.R * 1.8 + 4, rk * .92]); } });
   try { if (WXU.uClr) { for (let i = 0; i < 4; i++) WXU.uClr.value[i].set(...(clr[i] || [0, 0, 0, 0])); WXU.uThin.value = 1 - .8 * (NAT.level / 3); } } catch (e) {}
   try { if (KL.afu && KL.afu.uAfClr) for (let i = 0; i < 4; i++) KL.afu.uAfClr.value[i].set(...(fog[i] || [0, 0, 0, 0])); } catch (e) {}
@@ -585,6 +606,7 @@ function natTick(dt) { if (!NAT.on) return; const P = player; natGrassTick(dt); 
 }
 update = (up => function (dt) { const r = up.apply(this, arguments); if (NAT.on) try { natTick(Math.min(.1, dt || 0)); } catch (e) { if (!NAT.err) { NAT.err = e.message; console.warn('nature', e); } } return r; })(update);
 setTimeout(() => { if (!NAT.on) return; if (typeof perfStep === 'function') {
+    perfStep('NATURE GROWTH SPEED (x slower)', () => NAT.slow, v => { NAT.slow = v; try { localStorage.setItem('jax.natslow', v); } catch (e) {} }, .25, .5, 4, v => v.toFixed(2) + 'x' + (v === 2.5 ? ' (default)' : v === 1 ? ' (the old speed)' : ''), 'MISC');
     perfStep('NATURE GROWTH TIME (s)', () => NAT.grow, v => { NAT.grow = v; try { localStorage.setItem('jax.natgrow', v); } catch (e) {} }, 1, 2, 20, v => v + ' s', 'MISC');
     perfStep('NATURE GREEN RADIUS (m)', () => NAT.radius, v => { NAT.radius = v; try { localStorage.setItem('jax.natrad', v); } catch (e) {} }, 1, 3, 20, v => v + ' m', 'MISC');
     perfStep('NATURE SKY STEPS PER TREE', () => NAT.steps, v => { NAT.steps = v; try { localStorage.setItem('jax.natsteps', v); } catch (e) {} }, .5, .5, 3, v => v.toFixed(1), 'MISC');

@@ -23,9 +23,10 @@ const p = await page.evaluate(h => { const c = JAX.nature.clear; for (let r = 5;
 await page.evaluate(() => { JAX.nature.NAT.grow = 9; });
 console.log('plant', await page.evaluate(([p, k]) => JAX.nature.plant(p.x, p.z, k), [p, process.env.KIND || 'TREE:OAK']));
 const dx = her.x - p.x, dz = her.z - p.z, dl = Math.hypot(dx, dz) || 1;
-await page.evaluate(([p, ux, uz]) => { JAX.camHook = (cam, P) => { P.hp = 999; cam.position.set(p.x + ux * 14.5 - uz * 2, 3.4, p.z + uz * 14.5 + ux * 2); cam.lookAt(p.x, 4.2, p.z); cam.fov = 58; cam.updateProjectionMatrix(); }; }, [p, dx / dl, dz / dl]);
+await page.evaluate(([p, ux, uz]) => { JAX.camHook = (cam, P) => { P.hp = 999; cam.position.set(p.x + ux * 14 - uz * 2, 10, p.z + uz * 14 + ux * 2); cam.lookAt(p.x, 3.8, p.z); cam.fov = 58; cam.updateProjectionMatrix(); }; }, [p, dx / dl, dz / dl]);
 let f = 0; const T = () => page.evaluate(() => JAX.nature.NAT.trees.at(-1).t);
-for (const tt of [1.5, 2.2, 2.9, 3.6, 4.3, 5, 5.7, 6.4, 7.1, 7.8, 8.6, 9.5, 11]) { for (let w = 0; w < 200 && (await T()) < tt; w++) await page.waitForTimeout(120); await page.screenshot({ path: path.join(out, 't_' + String(f++).padStart(2, '0') + '.png') }); console.log('t', tt); }
+const SL = await page.evaluate(() => JAX.nature.NAT.grow * (JAX.nature.NAT.slow || 1) / 9); console.log('timescale', SL);
+for (const tt0 of [1.5, 2.2, 2.9, 3.6, 4.3, 5, 5.7, 6.4, 7.1, 7.8, 8.6, 9.5, 11]) { const tt = tt0 * SL; for (let w = 0; w < 600 && (await T()) < tt; w++) await page.waitForTimeout(120); await page.screenshot({ path: path.join(out, 't_' + String(f++).padStart(2, '0') + '.png') }); console.log('t', tt); }
 // the IVY on the capture tower: break it, clear the bots, seal it
 const G = await page.evaluate(() => JAX.nature.cap());
 if (G) { await page.evaluate(() => { const c = JAX.nature.cap(); JAX.nature.capHurt(c.hp - 5); });

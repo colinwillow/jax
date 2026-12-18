@@ -105,7 +105,7 @@ function capPop(p, Tg) { const G = Tg.G; try { natSporeBurst(p); natSndGrow(); }
   const V = natVines(Tg, natRng(Math.floor(Math.random() * 1e9))); V.g.position.set(G.x, G.y0, G.z); scene.add(V.g); const st = capState(G);
   const W = { V, G, t: 0, mode: st === CAPST.HEALTHY ? 'burst' : st === CAPST.DAMAGED ? 'burn' : 'seal', done: false, sp: 0 }; CAP.wraps.push(W);
   if (W.mode === 'burn') { const R = capBotMesh(true), m = R.m; m.scale.setScalar(1.2); m.position.set(G.x + 22, G.y0 + 12, G.z - 14); CAP.burner = { R, m, hp: 4, W, st: 'fly', t: 0, hit: 0 }; } }
-function capWrapTick(W, dt) { const G = W.G, U = W.V.U; W.t += dt;
+function capWrapTick(W, dt) { const G = W.G, U = W.V.U; W.t += dt / (W.mode === 'burst' ? 1.3 : Math.min(2, NAT.slow)); W.sq = (W.sq || 0) - dt; if (W.sq <= 0 && !W.done) { W.sq = .5 + Math.random() * .4; natSfx('stretch', new THREE.Vector3(G.x, G.y0 + 1.5, G.z)); }
   if (W.mode === 'burst') { U.uGr.value = Math.min(1, W.t / 1.1); U.uTi.value = Math.min(.6, Math.max(0, (W.t - .9) / .5));
     if (W.t > 1.45 && !W.done) { W.done = true;   /* IT BURSTS OUT: a power surge throws the vines off */
       for (let k = 0; k < 40; k++) { const a = Math.random() * 6.283, y = G.y0 + Math.random() * G.h; spawnDebris(G.x + Math.cos(a) * 1.5, y, G.z + Math.sin(a) * 1.5, Math.cos(a) * (6 + Math.random() * 6), 2 + Math.random() * 5, Math.sin(a) * (6 + Math.random() * 6), k % 3 ? 0x2f8a34 : 0x8fffe0, .07 + Math.random() * .08, .7 + Math.random() * .5, 10); }
