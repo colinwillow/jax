@@ -1,0 +1,5 @@
+DEPLOY BALLS, BIG (Colin: "make everything way bigger... big turrets"). Each machine now has its own MODEL SIZE -- a constant on its root (the ball + the machine; never animated,
+nothing grows): SPIDER x2.6 (body ~1.1 m, legs span ~3.5 m: about her height), DRONE x2.4 (~1.4 m across), TURRET x3.3 under the ball x.62 = the tower ~3 m tall. Every distance
+scales with it (bounce / roll radius, gait steps + arcs, bite reach, follow distance, drone orbit + hover, the colliders) and the SOUND: heavier clanks, a deeper servo (pitch x 1/sqrt(K)),
+a heavy clang + rumble under the pop. The ball's top shell now hinges at its FRONT seam: it swings AWAY from her, so the build is in view.
+Top row: the spider's build (from her side). Bottom: all three deployed next to her (turret behind, spider, drone by her).
