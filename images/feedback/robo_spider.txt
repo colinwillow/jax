@@ -1,0 +1,9 @@
+ROBO SPIDER (Colin's models/powerups/robo_spider.glb) as OUR deployed spider + the PINK colour rule. Headless ?sb=workshop, NIGHT.
+robo_spider.jpg: [1-2] the pad opens, his spider rises folded out of it, [3-5] the legs unfold + it stands (8 legs), [6-8] walking after her, [9] close,
+[10] the turret under the pink rule (its strips now pink-red, the plate seams pink).
+Weld: 1804 -> 1804 vertices (no duplicates to merge at .0001 with matching uv / normal). 2118 tris. LIVE DRAWS: 1 (was 6 procedural after the merge).
+Rig: 8 legs found from the foot tips; per leg hip / knee / foot + upper / lower segment read off his mesh; leg segment lengths L1 / L2 = .17-.25 / .40-.56.
+NOT checked: the jet hop + wall crawl with his model (same code, not filmed), close-up seams at the knees (hard 0 / 1 weights), day frames.
+Pink rule (all OUR machines): DPL.cyan (every rig's 'cyan' strip) -> pink-red [2.7, .5, 1.05] (DPL.ice keeps the old cyan); the deck plating's cyan seams -> pink;
+the pop sparks, the guard's bolts, the drone pad colour, the spider's jet plume + puffs, the helper robot's hint rim -> pink. NOT changed: the helper robot's and the
+battle drone's own TEXTURE glow (their paint is cyan: Colin re-textures the drone himself), the board's team colours (12q), the hive pad's green (the board's).

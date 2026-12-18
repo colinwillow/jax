@@ -40,6 +40,7 @@ function dpPl(m, tk = .5, lines = .3) { if (m.userData.dpTex) return m; m.userDa
       { vec3 f = abs(fract(vDpO * 7.5 + .5) - .5); float l = 1. - smoothstep(.0, .045, min(f.x, min(f.y, f.z))); diffuseColor.rgb *= 1. - l * ${lines.toFixed(2)};
         vec3 w = pow(abs(vDpN) + 1e-3, vec3(4.)); w /= (w.x + w.y + w.z); vec3 p = vDpO * ${DPTX.k.toFixed(2)};
         vec3 t = texture2D(uDpT, p.yz).rgb * w.x + texture2D(uDpT, p.xz).rgb * w.y + texture2D(uDpT, p.xy).rgb * w.z;
+        { float cs = smoothstep(.08, .25, min(t.g, t.b) - t.r); t = mix(t, vec3(1., .28, .55) * max(t.g, t.b), cs); }   /* (the plate's cyan seams -> PINK: the good side's colour) */
         vec3 tl = vec3(dot(t, vec3(.3333))) * 3.4, tc = t * 2.7; diffuseColor.rgb *= mix(vec3(1.), mix(tl, tc, ${tk.toFixed(2)}), ${DPTX.mix.toFixed(2)}); }`); };
   m.customProgramCacheKey = () => 'dpm2|' + tk + '|' + lines;
   if (typeof glowPatch === 'function') glowPatch(m, { self: 1, kC: 1.5, vC: .5, kM: 1.1, vM: .55 }); return m; }
@@ -51,7 +52,9 @@ const DPM = (() => { const pl = dpPl;
   return { shell: pl(new THREE.MeshStandardMaterial({ color: 0x8a8498, roughness: .45, metalness: .4 }), .55), trim: pl(new THREE.MeshStandardMaterial({ color: 0x3a3644, roughness: .55, metalness: .45 }), .5, .15),
     acc: pl(new THREE.MeshStandardMaterial({ color: 0xc98a2c, roughness: .45, metalness: .45 }), 0), pink: pl(new THREE.MeshStandardMaterial({ color: 0x8a3a6e, roughness: .45, metalness: .5 }), .2),
     steel: pl(new THREE.MeshStandardMaterial({ color: 0x8f8a99, roughness: .3, metalness: .85 }), .15, .1), glass: new THREE.MeshStandardMaterial({ color: 0x0b1620, roughness: .15, metalness: .7 }) }; })();
-const DPL = { cyan: [.35, 1.9, 2.4], pink: [2.4, .45, 1.7], amber: [2.6, 1.2, .3], green: [.5, 2.5, .9], red: [2.8, .35, .3] };
+/* (Dec 18, Colin's colour rule: ENEMIES are CYAN, the GOOD side is PINK) our machines' 'cyan' light strips now burn PINK-RED (the key keeps its name: every rig
+   reads DPL.cyan); DPL.ice = the old cyan, for a small detail only */
+const DPL = { ice: [.35, 1.9, 2.4], cyan: [2.7, .5, 1.05], pink: [2.4, .45, 1.7], amber: [2.6, 1.2, .3], green: [.5, 2.5, .9], red: [2.8, .35, .3] };
 // ---- the rig
 function dpRig(kind) { const R = { kind, root: new THREE.Group(), nodes: [], tracks: [], evs: [], lights: [], solids: [], T: 1, t: 0, st: 'packed', dir: 0, after: null, tip: null, hold: 0 }; R.root.userData.dp = R; return R; }
 /* a pivot under p at (x, y, z), turned (rx, ry, rz): its rest pose is kept (the tracks add to it) */

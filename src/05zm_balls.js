@@ -24,7 +24,7 @@ function ballShell(R) { const r = R.root, rr = BALLS.r, A = DPM.acc, Tm = DPM.tr
    THE DISC (DEPLOY SHAPE: DISC, the default; BALL kept to compare): a flat bevelled disc in the machine's colours with its own emblem in light (SPIDER: six radial bars,
    DRONE: an X, TURRET: a ring + a cross), the packed machine under a low IRIS dome of six blades. It flies flat + spinning (a little lift), STICKS to whatever it meets --
    ground, a wall, a ceiling, a cube face -- turned to that surface's normal, and the IRIS opens (the blades swirl out + fold flat, each a click), then the machine folds out. */
-const DSC = { r: .34, h: .07, col: { spider: 0x8a3a6e, drone: 0x2c5a72, turret: 0xc98a2c, guard: 0xc8d6de } };
+const DSC = { r: .34, h: .07, col: { spider: 0x8a3a6e, drone: 0x6a2c4a, turret: 0xc98a2c, guard: 0xc8d6de } };
 BALLS.shape = (() => { try { const v = localStorage.getItem('jax.depshape2'); return v === 'BALL' || v === 'DISC' ? v : 'PAD'; } catch (e) { return 'PAD'; } })();
 function depShell(R, kind) { return BALLS.shape === 'BALL' ? ballShell(R) : BALLS.shape === 'PAD' ? padShell(R, kind) : discShell(R, kind); }
 /* (Dec 18, his on 2191: "the thrown thing is far too big... you throw a TINY thin pad and the giant machine grows OUT of it: it opens like a book, then one of its pages opens
@@ -61,7 +61,7 @@ function discShell(R, kind) { const r = R.root, Tm = DPM.trim, base = dpN(R, r, 
 function discThrow(kind, from, yaw) { const f = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)); return ballSpawn(kind, from, f.multiplyScalar(12.5).setY(3.4), yaw); }
 // ===================================================================== THE SPIDER (packed inside the ball)
 const SPD = { Hb: .44, foot: .62, L1: .32, L2: .38, hips: [[.12, .1, .35], [.14, 0, 1.5708], [.12, -.1, 2.79]] };   /* [hip x, hip z, the leg's home yaw] for the RIGHT side (mirrored for the left) */
-function dpSpider() { const R = dpRig('spider'); R.kind0 = 'spider'; const _r0 = R.root, r = R.root, rr = BALLS.r, S = DPM.shell, A = DPM.acc, P = DPM.pink, Tm = DPM.trim;
+function dpSpider(opt = null) { const R = dpRig('spider'); R.kind0 = 'spider'; const _r0 = R.root, r = R.root, rr = BALLS.r, S = DPM.shell, A = DPM.acc, P = DPM.pink, Tm = DPM.trim;
   const [top, halves] = depShell(R, R.kind0);
   /* THE RISER (2 telescoping posts) lifts the body out of the bowl */
   const r1 = dpN(R, r, 0, .06, 0), r2 = dpN(R, r1, 0, 0, 0); dpM(r1, dpPrism(6, .05, .12), Tm); dpM(r2, dpPrism(6, .036, .12), S, 0, .01, 0);
@@ -73,18 +73,20 @@ function dpSpider() { const R = dpRig('spider'); R.kind0 = 'spider'; const _r0 =
   for (const s of [-1, 1]) { dpLight(R, head, .03, .022, .015, DPL.red, s * .035, .012, .072, 2.95 + (s > 0 ? .06 : 0)); const md = dpN(R, head, s * .05, -.03, .06, 0, s * .9, 0); dpM(md, dpBox(.02, .02, .08), Tm, 0, 0, .04); dpT(R, md, 'ry', 0, -s * .7, 2.6, .2, 'back', s > 0 ? 'click' : null); }   /* eyes + mandibles */
   /* SIX LEGS: hip yaw > femur pitch > femur sections (telescope) > knee > tibia sections (telescope) > foot */
   R.shells = [top, ...halves]; R.legs = []; let li = 0;
-  for (const s of [1, -1]) for (const [hx, hz, yaw0] of SPD.hips) { const i = li++, yaw = s > 0 ? yaw0 : -yaw0, packed = s > 0 ? Math.PI * .97 : -Math.PI * .97, hip = dpN(R, body, s * hx, -.02, hz, 0, packed, 0);
+  /* (opt.legs: a model's own legs -- [{ s, x, y, z, yaw, L1, L2, grp }] in the body's frame; 05zn fits them to Colin's robo_spider) */
+  const LEGS = opt && opt.legs ? opt.legs : [1, -1].flatMap(s => SPD.hips.map(([hx, hz, yaw0]) => ({ s, x: s * hx, y: -.02, z: hz, yaw: s > 0 ? yaw0 : -yaw0, L1: SPD.L1, L2: SPD.L2 })));
+  for (const LG of LEGS) { const s = LG.s, hx = Math.abs(LG.x), hz = LG.z, i = li++, yaw = LG.yaw, packed = s > 0 ? Math.PI * .97 : -Math.PI * .97, hip = dpN(R, body, LG.x, LG.y, hz, 0, packed, 0);
     const fem = dpN(R, hip, 0, 0, 0, -1.05, 0, 0); dpM(fem, dpBox(.05, .05, .13), S, 0, 0, .065); const f2 = dpN(R, fem, 0, 0, 0), f3 = dpN(R, f2, 0, 0, 0); dpM(f2, dpBox(.042, .042, .11), A, 0, 0, .075); dpM(f3, dpBox(.036, .036, .1), S, 0, 0, .09);
-    const knee = dpN(R, f3, 0, 0, .13, 2.5, 0, 0); dpM(knee, dpBox(.05, .05, .05), Tm); const t1 = dpN(R, knee, 0, 0, 0); dpM(t1, dpBox(.038, .038, .15), Tm, 0, 0, .075); const t2 = dpN(R, t1, 0, 0, 0), t3 = dpN(R, t2, 0, 0, 0);
-    dpM(t2, dpBox(.032, .032, .12), S, 0, 0, .09); dpM(t3, dpBox(.026, .026, .12), A, 0, 0, .1); const foot = dpN(R, t3, 0, 0, .15); dpM(foot, dpBox(.04, .03, .04), Tm);
+    const knee = dpN(R, f3, 0, 0, LG.L1 - .19, 2.5, 0, 0); dpM(knee, dpBox(.05, .05, .05), Tm); const t1 = dpN(R, knee, 0, 0, 0); dpM(t1, dpBox(.038, .038, .15), Tm, 0, 0, .075); const t2 = dpN(R, t1, 0, 0, 0), t3 = dpN(R, t2, 0, 0, 0);
+    dpM(t2, dpBox(.032, .032, .12), S, 0, 0, .09); dpM(t3, dpBox(.026, .026, .12), A, 0, 0, .1); const foot = dpN(R, t3, 0, 0, LG.L2 - .23); dpM(foot, dpBox(.04, .03, .04), Tm);
     dpLight(R, f2, .01, .012, .07, DPL.cyan, 0, .024, .075, 2.62 + i * .03); dpLight(R, t2, .008, .01, .08, DPL.cyan, 0, .019, .09, 2.66 + i * .03);
     const k0 = .98 + (i % 3) * .05 + (s < 0 ? .03 : 0);   /* (each leg a beat behind the last: one, two, three) */
     dpT(R, hip, 'ry', 0, yaw - packed, k0, .36, 'back', i % 2 ? null : 'clank');   /* the leg swings out at the hip (EXPAND) */
     dpT(R, f2, 'pz', 0, .1, k0 + .28, .18, 'back', 'click'); dpT(R, f3, 'pz', 0, .09, k0 + .4, .18, 'back');   /* the femur TELESCOPES (ELONGATE) */
     dpT(R, fem, 'rx', 0, 1.05, k0 + .34, .3, 'back'); dpT(R, knee, 'rx', 0, -2.0, k0 + .5, .3, 'back', i % 2 ? 'clank' : null);   /* femur level, the knee unfolds */
     dpT(R, t2, 'pz', 0, .12, k0 + .66, .17, 'back', 'click'); dpT(R, t3, 'pz', 0, .11, k0 + .78, .17, 'back');   /* the tibia TELESCOPES */
-    R.legs.push({ s, yaw, hip, fem, knee, foot, hp: new THREE.Vector3(s * hx, -.02, hz), home: new THREE.Vector3(), w: new THREE.Vector3(), from: new THREE.Vector3(), to: new THREE.Vector3(), st: 0, t: 0, grp: (i + (s > 0 ? 0 : 1)) % 2 }); }
-  for (const L of R.legs) L.home.set(L.hp.x + Math.sin(L.yaw) * SPD.foot, 0, L.hp.z + Math.cos(L.yaw) * SPD.foot);   /* each foot's HOME on the ground, in the walker's frame */
+    R.legs.push({ s, yaw, hip, fem, f3, knee, t3, foot, L1: LG.L1, L2: LG.L2, hp: new THREE.Vector3(LG.x, LG.y, hz), home: new THREE.Vector3(), w: new THREE.Vector3(), from: new THREE.Vector3(), to: new THREE.Vector3(), st: 0, t: 0, grp: LG.grp != null ? LG.grp : (i + (s > 0 ? 0 : 1)) % 2, fh: LG.home || null }); }
+  for (const L of R.legs) if (L.fh) L.home.copy(L.fh); else L.home.set(L.hp.x + Math.sin(L.yaw) * SPD.foot, 0, L.hp.z + Math.cos(L.yaw) * SPD.foot);   /* each foot's HOME on the ground, in the walker's frame */
   dpEv(R, 0, 'pop', null, (R, rev) => { if (!rev) ballPop(R); }); dpEv(R, .95, 'servo', body); dpEv(R, 1.6, 'servo', body); dpEv(R, 2.15, 'servo', body); dpEv(R, 2.45, 'hiss', body); dpEv(R, 2.9, 'wake');
   R.tIK = 2.15; R.tUp = .45; R.T = 3.2;
   /* THE STAND-UP (from tIK): the feet planted at their homes, IK, the body rises to SPD.Hb, the riser slides back up into the body */
@@ -93,13 +95,13 @@ function dpSpider() { const R = dpRig('spider'); R.kind0 = 'spider'; const _r0 =
   return R; }
 /* set the body's height above the root (through the riser), and solve every leg onto its foot point (k: the IK's blend over the keyframes) */
 function spLift(R, bh, k = 1, feet = null) { const B = R.body, r2 = B.parent, r1 = r2.parent; B.updateMatrixWorld(true); const by = R.root.worldToLocal(B.getWorldPosition(_bbA)).y; B.position.y += bh - by; B.updateMatrixWorld(true);
-  for (const L of R.legs) { const F = feet ? B.worldToLocal(_bbB.copy(L.w)) : _bbB.set(L.home.x, -bh, L.home.z), d = _bbC.subVectors(F, L.hp); const yaw = Math.atan2(d.x, d.z), hd = Math.hypot(d.x, d.z), dy = d.y, L1 = SPD.L1, L2 = SPD.L2;
+  for (const L of R.legs) { const F = feet ? B.worldToLocal(_bbB.copy(L.w)) : _bbB.set(L.home.x, -bh, L.home.z), d = _bbC.subVectors(F, L.hp); const yaw = Math.atan2(d.x, d.z), hd = Math.hypot(d.x, d.z), dy = d.y, L1 = L.L1 || SPD.L1, L2 = L.L2 || SPD.L2;
     const D = Math.max(.05, Math.min(L1 + L2 - .002, Math.hypot(hd, dy))), a1 = Math.atan2(dy, hd) + Math.acos(Math.max(-1, Math.min(1, (L1 * L1 + D * D - L2 * L2) / (2 * L1 * D)))), kx = L1 * Math.cos(a1), ky = L1 * Math.sin(a1), a2 = Math.atan2(dy - ky, hd - kx);
     const mix = (n, ax, v) => { n.rotation[ax] = n.rotation[ax] + (v - n.rotation[ax]) * k; }; mix(L.hip, 'y', yaw); mix(L.fem, 'x', -a1); mix(L.knee, 'x', a1 - a2); } }
 // ===================================================================== THE BALL: throw, bounce, roll, settle, right itself, pop
 function ballPop(R) { const p = R.root.position.clone().addScaledVector(_bbUp, BALLS.r * (R.K || 1)); try { sfxSet('clang', .5, .45, .55); sfxSet('rumble', .3, .8, .9); } catch (e) {}
   try { sfxSet('pop', .45, .9, 1); sfxSet('powerup', .3, 1.6, 1.7); sfxSet('whoosh', .25, 1.4, 1.6); } catch (e) {}
-  for (let q = 0; q < 18; q++) { const a = q / 18 * Math.PI * 2; try { spark(p, _bbB.set(Math.sin(a) * rand(2, 4), rand(.6, 2.4), Math.cos(a) * rand(2, 4)), rand(.2, .35), rand(.05, .1), q, q % 3 ? [.5, 2, 2.4] : [2.4, .6, 1.7], { drag: 3 }); } catch (e) {} }   /* a ring of light, not a blast */
+  for (let q = 0; q < 18; q++) { const a = q / 18 * Math.PI * 2; try { spark(p, _bbB.set(Math.sin(a) * rand(2, 4), rand(.6, 2.4), Math.cos(a) * rand(2, 4)), rand(.2, .35), rand(.05, .1), q, q % 3 ? [2.7, .5, 1.05] : [2.4, .6, 1.7], { drag: 3 }); } catch (e) {} }   /* a ring of light, not a blast */
   for (let q = 0; q < 8; q++) { try { puff(p.clone(), _bbB.set(rand(-.6, .6), rand(.5, 1.2), rand(-.6, .6)), rand(.6, 1), .1, .5, 0xffffff, 0xb8c4d0, false, .4, 1.6, .3); } catch (e) {} } }
 function ballThrow(kind) { const P = player; if (!P || selecting || !model) return false; P.throwYaw = P.yaw; P.throwT = 0; P.nadePend = null; try { sfxWhoosh(); } catch (e) {}
   setTimeout(() => { try { let from = null; try { const hb = handBone(); if (hb) { model.updateMatrixWorld(true); from = hb.getWorldPosition(new THREE.Vector3()); } } catch (e) {} if (!from) from = P.pos.clone().setY(P.pos.y + 1.4);
@@ -181,7 +183,7 @@ function gdFly(B, dt) { const R = B.R, sp = DEP.slow || 1; dt *= sp; const c = R
   c.position.copy(B.dpos).y += Math.sin(B.t * 2.4) * .05 * B.K; c.rotation.set(0, B.dyaw, 0); R.halo.rotation.y += dt * (G ? 2.4 : .7);
   B.open = Math.max(0, Math.min(1, B.open + dt * (G && Math.abs(dy) < .4 ? 4 : -3))); R.petals.forEach((p, i) => { p.rotation.x = p.userData.b.r.x + 1.65 - (i < 2 ? .5 : .2) * B.open; });   /* the petals part to fire */
   if (G && R.lift >= 1 && B.open > .8 && (B.fireT -= dt) <= 0) { B.fireT = DGD.fire; const from = R.lens.getWorldPosition(new THREE.Vector3()), to = G.pos.clone();
-    const m = new THREE.Mesh(dpBox(.05, .05, .34, .015), new THREE.MeshBasicMaterial({ color: new THREE.Color(.5, 2.4, 2.8), toneMapped: false })); m.position.copy(from); m.lookAt(to); scene.add(m); DRBOLTS.push({ m, to, G, t: 0, B, from: from.clone() }); try { sfxSet('ui', .25, 2.8, 3); } catch (e) {} } }
+    const m = new THREE.Mesh(dpBox(.05, .05, .34, .015), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.8, .55, 1.2), toneMapped: false })); m.position.copy(from); m.lookAt(to); scene.add(m); DRBOLTS.push({ m, to, G, t: 0, B, from: from.clone() }); try { sfxSet('ui', .25, 2.8, 3); } catch (e) {} } }
 /* (Dec 18, Colin: YES to the merge) DRAW MERGE: the rigs are built from many small bevelled pieces (the spider 74 draws). Every node's rigid MESH children that
    share a material (+ shadow flags) become ONE mesh in that node's space -- the same look, the same motion (the nodes still move; only what rides them rigidly
    is merged). Kept apart: anything the rig refers to (R's own fields, a few levels deep: legs, heads, tips, shells, lights), meshes with children, mirrored
@@ -194,7 +196,7 @@ function dpRefs(R) { const S = new Set(), seen = new Set(), walk = (v, d) => { i
    so every mesh is rigid to its nearest ANCHOR -- an object the rig's live code refers to (dpRefs: legs, joints, head, gun, core, shells) or the root) */
 const _dmI = new THREE.Matrix4();
 function dpMergeCands(R, root) { const refs = dpRefs(R), groups = new Map(); root.updateMatrixWorld(true);
-  root.traverse(o => { if (!o.isMesh || o.children.length || refs.has(o) || !o.parent || Array.isArray(o.material) || o.isInstancedMesh || o.isSkinnedMesh) return;
+  root.traverse(o => { if (!o.isMesh || o.userData.noMerge || o.children.length || refs.has(o) || !o.parent || Array.isArray(o.material) || o.isInstancedMesh || o.isSkinnedMesh) return;
     let a = o.parent, vis = o.visible; while (a !== root && !refs.has(a)) { vis = vis && a.visible; a = a.parent; if (!a) return; } if (!vis) return;
     const g = o.geometry; if (!g || !g.attributes.position || g.morphAttributes && Object.keys(g.morphAttributes).length) return;
     const M = new THREE.Matrix4().multiplyMatrices(_dmI.copy(a.matrixWorld).invert(), o.matrixWorld); if (M.determinant() <= 0) return;
@@ -210,7 +212,7 @@ function dpMerge(R, root = R.root) { if (BALLS.merge === false || typeof mergeGe
 /* then the SKIN pass: what is left (each piece rigid to a DIFFERENT moving anchor: the spider's leg segments, the rotors, the gun) becomes one SKINNED mesh per
    material -- every vertex weighted 1 to its own anchor, the anchors used as the bones (they keep moving exactly as before; the GPU places the pieces) */
 function dpSkin(R, root) { if (BALLS.skin === false) return 0; const refs = dpRefs(R), groups = new Map(); root.updateMatrixWorld(true); const iR = new THREE.Matrix4().copy(root.matrixWorld).invert();
-  root.traverse(o => { if (!o.isMesh || o.isSkinnedMesh || o.children.length || refs.has(o) || !o.parent || Array.isArray(o.material) || o.isInstancedMesh) return;
+  root.traverse(o => { if (!o.isMesh || o.isSkinnedMesh || o.userData.noMerge || o.children.length || refs.has(o) || !o.parent || Array.isArray(o.material) || o.isInstancedMesh) return;
     let a = o.parent, vis = o.visible; while (a !== root && !refs.has(a)) { vis = vis && a.visible; a = a.parent; if (!a) return; } if (!vis) return;
     const g = o.geometry; if (!g || !g.attributes.position || g.morphAttributes && Object.keys(g.morphAttributes).length) return;
     const M = new THREE.Matrix4().multiplyMatrices(iR, o.matrixWorld); if (M.determinant() <= 0) return;
@@ -335,9 +337,9 @@ function spJetStart(B, goal, G) { const K = B.K, f = _bbA.set(goal.x - B.pos.x, 
   const g = SPJ.g, vy = Math.max(Math.sqrt(2 * g * Math.max(.3, up)), (L.y - B.pos.y) / T + .5 * g * T);
   B.jet = { st: 'crouch', t: 0, T, L, v: new THREE.Vector3((L.x - B.pos.x) / T, vy, (L.z - B.pos.z) / T), g, p0: B.pos.clone() }; B.jcd = SPJ.cd; B.jprog = null; SPJ.n.hops++;
   try { sfxSet('servo', .3, 1.3, 1.4); } catch (e) {} }
-function spJetFx(B, on, dt) { const R = B.R; if (!R.plume && typeof SPJET !== 'undefined') { R.plume = new THREE.Mesh(SPJET.geo, SPJET.mat); R.plume.position.set(0, -.05, 0); R.plume.scale.set(.55, .35, .55); R.plume.renderOrder = 6; R.plume.frustumCulled = false; R.body.add(R.plume); }
+function spJetFx(B, on, dt) { const R = B.R; if (!R.plume && typeof SPJET !== 'undefined') { R.plume = new THREE.Mesh(SPJET.geo, SPJ.mat || (SPJ.mat = (m => { m.color.setRGB(2.4, .5, 1.1); return m; })(SPJET.mat.clone()))); R.plume.position.set(0, -.05, 0); R.plume.scale.set(.55, .35, .55); R.plume.renderOrder = 6; R.plume.frustumCulled = false; R.body.add(R.plume); }
   if (R.plume) { R.plume.visible = on; if (on) R.plume.scale.y = .28 + Math.random() * .18; }
-  if (on) { B.jpuff = (B.jpuff || 0) - dt; if (B.jpuff <= 0) { B.jpuff = .05; const p = R.body.getWorldPosition(_bbB).addScaledVector(_bbUp, -.25 * B.K); try { puff(p.clone(), new THREE.Vector3(rand(-.4, .4), -rand(2, 3.5), rand(-.4, .4)), .35, .12, .45, 0xbff6ff, 0x3a5a70, true, .7, 3); } catch (e) {} }
+  if (on) { B.jpuff = (B.jpuff || 0) - dt; if (B.jpuff <= 0) { B.jpuff = .05; const p = R.body.getWorldPosition(_bbB).addScaledVector(_bbUp, -.25 * B.K); try { puff(p.clone(), new THREE.Vector3(rand(-.4, .4), -rand(2, 3.5), rand(-.4, .4)), .35, .12, .45, 0xffc0e0, 0x5a2a48, true, .7, 3); } catch (e) {} }
     B.jsnd = (B.jsnd || 0) - dt; if (B.jsnd <= 0) { B.jsnd = rand(.22, .32); const nr = Math.max(0, 1 - player.pos.distanceTo(B.pos) / 26); try { if (nr > 0 && !sfxPick('fj_pfft', .3 * nr, .9, 1.1, .05)) sfxSet('whoosh', .12 * nr, 1.4, 1.6); } catch (e) {} } } }
 function spJetLand(B, p, n) { const J = B.jet; B.jet = null; B.pos.copy(p); B.U = n.clone().normalize(); B.F.copy(J.v).setY(B.U.y > .7 ? 0 : J.v.y); if (B.F.lengthSq() < 1e-4) B.F.set(1, 0, 0); B.F.normalize(); cwOrtho(B); B.vy = 0;
   spJetFx(B, false, 0); _cwR.crossVectors(B.U, B.F).normalize(); _cwM.makeBasis(_cwR, B.U, B.F); _cwQ.setFromRotationMatrix(_cwM); B.R.root.position.copy(B.pos); B.R.root.quaternion.copy(_cwQ); B.R.root.updateMatrixWorld(true); for (const L of B.R.legs) { L.st = 0; B.R.root.localToWorld(L.w.copy(L.home)); } try { sfxSet('land', .45, .8, .9); sfxSet('clang', .3, 1.2, 1.3); } catch (e) {} if (B.U.y < .7) SPJ.n.landSurf++;

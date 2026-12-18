@@ -89,7 +89,7 @@ function hbBuild() { if (HB.g || HB.loading) return; HB.loading = true; HB.tLoad
       const sg = new THREE.PlaneGeometry(.32, .157).rotateY(Math.PI), uv = sg.attributes.uv, v0 = 1027 / 1280, v1 = 1277 / 1280; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * .5, v1 + (v0 - v1) * uv.getY(i));
       HB.back = new THREE.Mesh(sg, HB.mat); HB.back.position.set(.01, cy, -.205); bd.add(HB.back);
       const fr = new THREE.Mesh(ring(.37, .205, .318, .155).rotateY(Math.PI), new THREE.MeshStandardMaterial({ color: 0xd8924a, roughness: .6, metalness: .2 })); fr.position.set(.01, cy, -.207); bd.add(fr);
-      HB.rimMat = new THREE.MeshBasicMaterial({ color: 0x46f4ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+      HB.rimMat = new THREE.MeshBasicMaterial({ color: 0xff4fa8,   /* (Dec 18: the good side is PINK) */ transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
       HB.rims = [new THREE.Mesh(ring(.405, .24, .37, .205), HB.rimMat), new THREE.Mesh(ring(.405, .24, .37, .205), HB.rimMat)]; HB.rims[0].position.set(.01, cy, .2); HB.rims[1].position.set(.01, cy, -.211);
       for (const r of HB.rims) { r.renderOrder = 6; bd.add(r); } }
     { const L = 3.2, geo = new THREE.ConeGeometry(L * Math.tan(.38), L, 24, 1, true); geo.translate(0, -L / 2, 0); geo.rotateX(-Math.PI / 2 - Math.atan2(1.7, 3.2)); const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
