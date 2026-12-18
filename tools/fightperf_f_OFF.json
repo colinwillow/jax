@@ -1,124 +1,128 @@
 {
- "fps": 1.8,
- "frame": 552.2,
- "p95": 666.6,
+ "fps": 1.6,
+ "frame": 621.2,
+ "p95": 749.9,
  "cpu": {
-  "avg": 54.7,
-  "p95": 88,
-  "worst": 122.1
+  "avg": 60.2,
+  "p95": 104.2,
+  "worst": 154.8
  },
- "draws": 541,
- "drawsMax": 607,
- "ktris": 507,
- "frames": 82,
+ "draws": 566,
+ "drawsMax": 672,
+ "ktris": 520,
+ "frames": 73,
  "sys": [
   [
    "lookRender",
-   27.68
-  ],
-  [
-   "explode",
-   3.19
+   26.94
   ],
   [
    "updateDebris",
-   2.9
+   6.5
   ],
   [
-   "timeTick",
-   2.66
+   "explode",
+   5.12
   ],
   [
    "updateFlyers",
-   2.23
+   2.89
   ],
   [
-   "rphStep",
-   1.78
-  ],
-  [
-   "powerTick",
-   1.33
-  ],
-  [
-   "updateGolems",
-   1.26
+   "timeTick",
+   2.54
   ],
   [
    "updateRockets",
-   1.25
-  ],
-  [
-   "warpTick",
-   1.24
-  ],
-  [
-   "lootTick",
-   1.14
-  ],
-  [
-   "weather",
-   1.13
-  ],
-  [
-   "flyerDie",
-   0.87
-  ],
-  [
-   "barrelTick",
-   0.66
-  ],
-  [
-   "arrTick",
-   0.65
-  ],
-  [
-   "G.blocked",
-   0.51
-  ],
-  [
-   "wsTick",
-   0.47
+   2.51
   ],
   [
    "groundUnder",
-   0.43
+   2.47
   ],
   [
-   "sfxSet",
-   0.38
+   "rphStep",
+   2.25
   ],
   [
-   "updateGrenades",
-   0.34
+   "powerTick",
+   1.58
+  ],
+  [
+   "warpTick",
+   1.38
+  ],
+  [
+   "updateGolems",
+   1.28
+  ],
+  [
+   "lootTick",
+   1.26
+  ],
+  [
+   "weather",
+   1.09
+  ],
+  [
+   "flyerDie",
+   1.08
+  ],
+  [
+   "arrTick",
+   0.64
+  ],
+  [
+   "barrelTick",
+   0.62
   ],
   [
    "updateRobots",
-   0.34
+   0.61
   ],
   [
-   "updateParts",
-   0.28
-  ],
-  [
-   "netStep",
-   0.26
-  ],
-  [
-   "collapse",
-   0.26
-  ],
-  [
-   "updateNightLights",
-   0.24
+   "G.blocked",
+   0.54
   ],
   [
    "updateRobotBits",
+   0.48
+  ],
+  [
+   "wsTick",
+   0.46
+  ],
+  [
+   "sfxSet",
+   0.44
+  ],
+  [
+   "collapse",
+   0.33
+  ],
+  [
+   "updateParts",
+   0.32
+  ],
+  [
+   "updateNightLights",
+   0.3
+  ],
+  [
+   "spawnDebris",
+   0.28
+  ],
+  [
+   "debrisPush",
+   0.26
+  ],
+  [
+   "netStep",
    0.22
   ],
   [
-   "G.pose",
-   0.17
+   "updateGrenades",
+   0.2
   ],
   [
    "updateWasps",
@@ -133,179 +137,171 @@
    0.16
   ],
   [
-   "G.unstick",
+   "rphDraw",
    0.16
   ],
   [
-   "rphDraw",
-   0.12
+   "G.unstick",
+   0.15
   ],
   [
-   "debrisPush",
-   0.11
+   "G.pose",
+   0.15
+  ],
+  [
+   "lootDrop",
+   0.13
+  ],
+  [
+   "lootRoll",
+   0.13
   ],
   [
    "gbTick",
-   0.1
-  ],
-  [
-   "updateKasas",
-   0.09
-  ],
-  [
-   "rphBlast",
-   0.09
+   0.11
   ],
   [
    "updateSparks",
-   0.08
+   0.1
   ],
   [
    "pickFloor",
+   0.08
+  ],
+  [
+   "updateKasas",
    0.07
-  ],
-  [
-   "hfxTick",
-   0.06
-  ],
-  [
-   "botsTick",
-   0.06
   ]
  ],
  "mx": [
   [
    "explode",
-   70.7
-  ],
-  [
-   "updateRockets",
-   56.2
+   77.7
   ],
   [
    "lookRender",
-   54.8
+   58.3
+  ],
+  [
+   "updateRockets",
+   48.9
   ],
   [
    "updateFlyers",
-   41.7
+   44.6
   ],
   [
    "flyerDie",
-   21.8
-  ],
-  [
-   "collapse",
-   16.7
-  ],
-  [
-   "updateGrenades",
-   16.5
+   20.9
   ],
   [
    "updateDebris",
-   10
+   16
   ],
   [
    "warpTick",
-   8.2
+   14.6
   ],
   [
-   "rphStep",
-   8
+   "collapse",
+   10.9
+  ],
+  [
+   "wsTick",
+   10.4
+  ],
+  [
+   "powerTick",
+   7
   ]
  ],
  "counts": {
-  "golems": 48,
+  "golems": 50,
   "robots": 1,
   "bots": 0,
-  "debris": 972,
+  "debris": 1400,
   "sparks": null,
-  "scene": 4259
+  "scene": 4367
  },
  "bitsMax": 70,
- "flyers": 6,
+ "flyers": 8,
  "balls": 2,
  "err": null,
  "fk": {
   "n": {
-   "puff": 2310,
-   "spark": 3039,
-   "explode": 53,
-   "flyerDie": 42,
-   "spawnDebris": 914
+   "puff": 2296,
+   "spark": 3130,
+   "explode": 61,
+   "flyerDie": 43,
+   "spawnDebris": 2006
   },
   "by": [
    [
-    "puff<http://localhost:8850/jax-game.js:51061:12",
-    2312
-   ],
-   [
     "spark<powerTick",
-    2288
+    2408
    ],
    [
-    "spark<flyerDie",
-    672
+    "puff<http://localhost:8822/jax-game.js:51232:12",
+    2296
    ],
    [
     "spawnDebris<rphHandOff",
-    504
+    1304
+   ],
+   [
+    "spark<flyerDie",
+    688
    ],
    [
     "spawnDebris<smashProp",
-    216
+    312
    ],
    [
     "spawnDebris<explode",
-    96
-   ],
-   [
-    "explode<http://localhost:8850/jax-game.js:53036:214",
-    56
-   ],
-   [
-    "spawnDebris<lootBreak",
-    56
+    168
    ],
    [
     "spawnDebris<lcrBreak",
-    48
+    128
    ],
    [
-    "flyerDie<Object.flyerHurt",
-    32
+    "spawnDebris<lootBreak",
+    96
+   ],
+   [
+    "explode<http://localhost:8822/jax-game.js:53236:214",
+    64
+   ],
+   [
+    "flyerDie<flyerHurt",
+    40
    ],
    [
     "spark<dpFx",
-    32
-   ],
-   [
-    "spark<ballPop",
-    32
+    24
    ],
    [
     "spark<ballTick",
     16
    ],
    [
-    "flyerDie<flyerHurt",
-    16
+    "flyerDie<Object.flyerHurt",
+    8
    ]
   ]
  },
  "census": [
   [
    "?/M/MeshStandard/v24",
-   66.1
+   59.4
   ],
   [
    "?/M/MeshStandard/v180",
-   22.1
+   21
   ],
   [
    "?/I/Shader/v4",
-   20
+   20.1
   ],
   [
    "?/I/MeshStandard/v4",
@@ -320,8 +316,8 @@
    14
   ],
   [
-   "?/M/MeshBasic/v4",
-   13.8
+   "?/I/MeshStandard/v144",
+   13.4
   ],
   [
    "jetpack/S/MeshStandard:Mat/v3360",
@@ -332,12 +328,16 @@
    12
   ],
   [
+   "?/M/MeshBasic/v4",
+   10.6
+  ],
+  [
    "jet/M/MeshStandard/v24/sh",
    9
   ],
   [
    "top/M/MeshPhysical:Mat/v1015",
-   8
+   8.8
   ],
   [
    "truck/M/MeshBasic/v161",
@@ -349,41 +349,37 @@
   ],
   [
    "bottom/M/MeshPhysical:Mat/v942",
-   7.9
+   7.4
+  ],
+  [
+   "?/M/Shader/v4",
+   7.1
   ],
   [
    "Disc/M/MeshStandard:Mat.001/v17",
    7
   ],
   [
-   "?/M/Shader/v4",
-   6
+   "?/M/MeshBasic/v147",
+   6.9
+  ],
+  [
+   "?/M/MeshBasic/v24",
+   6.8
   ],
   [
    "body/S/MeshStandard:tripo_mat_32e79fd3-1414-4b1b-914e-282423fa4d5c/v6278",
    6
   ],
   [
-   "?/M/MeshStandard/v3600",
+   "?/S/MeshStandard:Material/v4104/sh",
    5.9
   ],
   [
-   "?/M/MeshBasic/v24",
-   5.8
-  ],
-  [
-   "?/M/MeshBasic/v147",
-   5.8
-  ],
-  [
-   "?/M/Shader/v1500",
+   "?/M/MeshStandard/v229",
    5.6
-  ],
-  [
-   "?/M/Shader/v540",
-   5.5
   ]
  ],
- "label": "s_ON3",
+ "label": "f_OFF",
  "errs": []
 }

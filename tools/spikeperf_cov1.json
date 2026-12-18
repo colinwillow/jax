@@ -1,0 +1,379 @@
+{
+ "label": "cov1",
+ "calm": {
+  "n": 13,
+  "frMed": 451,
+  "med": 41.8,
+  "max": 87.9,
+  "calls": 347
+ },
+ "ev": {
+  "barrel1_cold": {
+   "frames": 12,
+   "cpuSum": 567,
+   "worst": 61.3,
+   "worstTop": [
+    "lookRender 34.5",
+    "updateRockets 11.4",
+    "spawnDebris 5.7",
+    "updateDebris 2.9",
+    "explode 2.7",
+    "rphStep 2.6"
+   ],
+   "over2x": 0,
+   "draws": 358,
+   "drawsMax": 374,
+   "compiles": 0,
+   "compileMs": 0,
+   "tex": 1,
+   "progs": 0,
+   "lights": "10/1 -> 10/1",
+   "first": [
+    61.3,
+    35.9,
+    56.2,
+    40.4
+   ],
+   "frWorst": 575,
+   "covMax": 0.13,
+   "covSum": 1.4,
+   "puffsMax": 113,
+   "badMax": 0,
+   "bigMax": 0.05,
+   "frFirst": [
+    0,
+    575,
+    364,
+    491,
+    476
+   ],
+   "fk": {
+    "explode": 1,
+    "puff": 219,
+    "spawnDebris": 13
+   }
+  },
+  "barrel1_warm": {
+   "frames": 12,
+   "cpuSum": 562,
+   "worst": 80.2,
+   "worstTop": [
+    "lookRender 23.5",
+    "updateAppear 13.1",
+    "timeTick 3.6",
+    "warpTick 3.0",
+    "arrTick 2.9",
+    "updateGolems 2.3"
+   ],
+   "over2x": 0,
+   "draws": 347,
+   "drawsMax": 363,
+   "compiles": 0,
+   "compileMs": 0,
+   "tex": 0,
+   "progs": 0,
+   "lights": "10/1 -> 10/1",
+   "first": [
+    50.4,
+    32.6,
+    51.3,
+    80.2
+   ],
+   "frWorst": 638,
+   "covMax": 0.15,
+   "covSum": 1.6,
+   "puffsMax": 82,
+   "badMax": 0,
+   "bigMax": 0.06,
+   "frFirst": [
+    0,
+    397,
+    410,
+    638,
+    446
+   ],
+   "fk": {
+    "explode": 1,
+    "puff": 276,
+    "spawnDebris": 3
+   }
+  },
+  "death1_cold": {
+   "frames": 9,
+   "cpuSum": 401,
+   "worst": 62.6,
+   "worstTop": [
+    "lookRender 24.5",
+    "updateAppear 4.9",
+    "timeTick 3.4",
+    "updateGolems 2.4",
+    "updateDebris 1.7",
+    "weather 1.6"
+   ],
+   "over2x": 0,
+   "draws": 351,
+   "drawsMax": 365,
+   "compiles": 0,
+   "compileMs": 0,
+   "tex": 1,
+   "progs": 0,
+   "lights": "10/1 -> 10/1",
+   "first": [
+    30,
+    44.1,
+    40.4,
+    32.2
+   ],
+   "frWorst": 559,
+   "covMax": 0.07,
+   "covSum": 0.2,
+   "puffsMax": 63,
+   "badMax": 0,
+   "bigMax": 0.01,
+   "frFirst": [
+    365,
+    355,
+    382,
+    355,
+    456
+   ],
+   "fk": {
+    "puff": 239,
+    "flyerDie": 1,
+    "spark": 24,
+    "explode": 1
+   }
+  },
+  "death1_warm": {
+   "frames": 10,
+   "cpuSum": 392,
+   "worst": 54.7,
+   "worstTop": [
+    "lookRender 21.9",
+    "timeTick 3.2",
+    "updateGolems 2.1",
+    "updateDebris 1.3",
+    "weather 1.2",
+    "rphStep 1.1"
+   ],
+   "over2x": 0,
+   "draws": 352,
+   "drawsMax": 367,
+   "compiles": 0,
+   "compileMs": 0,
+   "tex": 1,
+   "progs": 0,
+   "lights": "10/1 -> 10/1",
+   "first": [
+    53.2,
+    31.5,
+    43,
+    40.1
+   ],
+   "frWorst": 486,
+   "covMax": 0.29,
+   "covSum": 2.4,
+   "puffsMax": 61,
+   "badMax": 0,
+   "bigMax": 0.12,
+   "frFirst": [
+    486,
+    462,
+    379,
+    382,
+    457
+   ],
+   "fk": {
+    "puff": 251,
+    "flyerDie": 1,
+    "spark": 30,
+    "explode": 1
+   }
+  },
+  "barrel5_cold": {
+   "frames": 8,
+   "cpuSum": 283,
+   "worst": 47.3,
+   "worstTop": [
+    "lookRender 17.4",
+    "updateRockets 5.0",
+    "explode 3.6",
+    "timeTick 2.2",
+    "updateDebris 2.0",
+    "rphStep 1.9"
+   ],
+   "over2x": 0,
+   "draws": 356,
+   "drawsMax": 375,
+   "compiles": 0,
+   "compileMs": 0,
+   "tex": 1,
+   "progs": 0,
+   "lights": "10/1 -> 10/1",
+   "first": [
+    35.1,
+    47.3,
+    29.2,
+    32.9
+   ],
+   "frWorst": 411,
+   "covMax": 0.73,
+   "covSum": 4.8,
+   "puffsMax": 213,
+   "badMax": 0,
+   "bigMax": 0.25,
+   "frFirst": [
+    0,
+    363,
+    382,
+    377,
+    411
+   ],
+   "fk": {
+    "explode": 6,
+    "puff": 380,
+    "spawnDebris": 18
+   }
+  },
+  "barrel5_warm": {
+   "frames": 12,
+   "cpuSum": 508,
+   "worst": 59.3,
+   "worstTop": [
+    "lookRender 21.2",
+    "timeTick 3.0",
+    "updateDebris 2.7",
+    "rphStep 2.5",
+    "warpTick 2.2",
+    "arrTick 2.1"
+   ],
+   "over2x": 0,
+   "draws": 383,
+   "drawsMax": 402,
+   "compiles": 0,
+   "compileMs": 0,
+   "tex": 2,
+   "progs": 0,
+   "lights": "10/1 -> 10/1",
+   "first": [
+    49.3,
+    57.5,
+    36,
+    37.1
+   ],
+   "frWorst": 484,
+   "covMax": 0.6,
+   "covSum": 4.8,
+   "puffsMax": 254,
+   "badMax": 0,
+   "bigMax": 0.05,
+   "frFirst": [
+    0,
+    484,
+    400,
+    442,
+    377
+   ],
+   "fk": {
+    "explode": 5,
+    "puff": 439,
+    "spawnDebris": 15,
+    "flyerDie": 1,
+    "spark": 38
+   }
+  },
+  "death5_cold": {
+   "frames": 6,
+   "cpuSum": 248,
+   "worst": 62.9,
+   "worstTop": [
+    "lookRender 22.1",
+    "updateDebris 3.7",
+    "rphStep 3.5",
+    "timeTick 2.6",
+    "warpTick 2.1",
+    "arrTick 2.0"
+   ],
+   "over2x": 0,
+   "draws": 428,
+   "drawsMax": 459,
+   "compiles": 0,
+   "compileMs": 0,
+   "tex": 0,
+   "progs": 0,
+   "lights": "10/1 -> 10/1",
+   "first": [
+    62.9,
+    42.3,
+    34.4,
+    35.1
+   ],
+   "frWorst": 544,
+   "covMax": 0.25,
+   "covSum": 1.1,
+   "puffsMax": 255,
+   "badMax": 0,
+   "bigMax": 0.02,
+   "frFirst": [
+    0,
+    544,
+    479,
+    368,
+    414
+   ],
+   "fk": {
+    "flyerDie": 5,
+    "spark": 143,
+    "puff": 209,
+    "explode": 5
+   }
+  },
+  "death5_warm": {
+   "frames": 7,
+   "cpuSum": 246,
+   "worst": 49.7,
+   "worstTop": [
+    "lookRender 23.3",
+    "timeTick 3.2",
+    "updateDebris 2.5",
+    "rphStep 2.4",
+    "lootTick 2.0",
+    "updateGolems 1.5"
+   ],
+   "over2x": 0,
+   "draws": 419,
+   "drawsMax": 453,
+   "compiles": 0,
+   "compileMs": 0,
+   "tex": 0,
+   "progs": 0,
+   "lights": "10/1 -> 10/1",
+   "first": [
+    32.1,
+    35.5,
+    32.9,
+    49.7
+   ],
+   "frWorst": 448,
+   "covMax": 0.49,
+   "covSum": 3.2,
+   "puffsMax": 197,
+   "badMax": 0,
+   "bigMax": 0.15,
+   "frFirst": [
+    0,
+    448,
+    395,
+    388,
+    390
+   ],
+   "fk": {
+    "flyerDie": 5,
+    "spark": 153,
+    "puff": 169,
+    "explode": 4
+   }
+  }
+ },
+ "errs": []
+}
