@@ -8,7 +8,7 @@
 // is busy) = the pieces arc in from the pile on their own, one after another, the same snap-locks. draw: false = the caller draws the pieces (it reads job.pieces[i].cur
 // p / q + .vis, job.sweep); otherwise the builder makes bevelled boxes (05zk dpBox) itself. Positions are WORLD; the robot lives in her gravity frame (gfL on the way in).
 // Perf (DEBUG): BUILDER SPEED. Debug: JAX.bld.
-const BLD = { jobs: [], speed: (() => { try { return +localStorage.getItem('jax.bldspd') || 1; } catch (e) { return 1; } })(), slow: 1, err: 0, ext: null, owner: null,
+const BLD = { small: .55, jobs: [], speed: (() => { try { return +localStorage.getItem('jax.bldspd') || 1; } catch (e) { return 1; } })(), slow: 1, err: 0, ext: null, owner: null,
   T: { dart: .2, grab: .1, place: .12, snap: .13, solo: .42, gap: .26, sweep: .6, deliver: .35 } };
 const _blA = new THREE.Vector3(), _blB = new THREE.Vector3(), _blC = new THREE.Vector3(), _blD = new THREE.Vector3(), _blQ = new THREE.Quaternion();
 function bldJob(o) { const up = o.up ? o.up.clone().normalize() : new THREE.Vector3(0, 1, 0), site = o.site.clone(), side = (o.side ? o.side.clone() : new THREE.Vector3(1, 0, 0)), J = { up, site, o, t: 0, st: 'deliver', sweep: 0, trips: 0, pieces: [], robot: !!o.robot, rs: null, done: false, meshes: null };
@@ -19,7 +19,10 @@ function bldJob(o) { const up = o.up ? o.up.clone().normalize() : new THREE.Vect
   for (const i of order) { const P = o.pieces[i], w = Math.max(P.s.x, P.s.z), d = Math.min(P.s.x, P.s.z); if (x + w > rowW && x > 0) { x = 0; z += row + .25; row = 0; }
     const g = base.clone().addScaledVector(t2, x + w / 2 - rowW / 2).addScaledVector(side, z + d / 2); slots[i] = g.addScaledVector(up, P.s.y / 2 - Math.max(0, P.p.clone().sub(site).dot(up) - P.s.y / 2) * 0); x += w + .2; row = Math.max(row, d); }
   o.pieces.forEach((P, i) => { const pl = slots[i].clone(), gy = site.clone().sub(pl).dot(up); pl.addScaledVector(up, gy + P.s.y / 2 - (P.groundOff || 0)); J.pieces.push({ i, P, st: 'wait', vis: false, slot: pl, q0: P.q.clone(), cur: { p: pl.clone(), q: P.q.clone() }, big: Math.max(P.s.x, P.s.z) > 1.25, t: 0 }); });
-  J.order = order; J.next = 0; if (o.draw !== false) bldMeshes(J); BLD.jobs.push(J); try { sfxSet('whoosh', .3, .8, .9); } catch (e) {} return J; }
+  J.order = order; J.next = 0;
+  /* (Dec 18) a big kit: the robot hand-carries the STRUCTURE; the small DETAIL pieces (vents, neon strips, fins, beacons: under BLD.small m) snap in on their own alongside him,
+     each once every robot piece under it is set -- busy, layered, quick */
+  if (o.robot) { J.det = order.filter(i => Math.max(o.pieces[i].s.x, o.pieces[i].s.y, o.pieces[i].s.z) < BLD.small); if (J.det.length && J.det.length < order.length) J.order = order.filter(i => !J.det.includes(i)); else J.det = []; J.dnext = 0; } if (o.draw !== false) bldMeshes(J); BLD.jobs.push(J); try { sfxSet('whoosh', .3, .8, .9); } catch (e) {} return J; }
 function bldMeshes(J) { J.meshes = J.pieces.map(k => { const m = new THREE.Mesh(typeof dpBox === 'function' ? dpBox(k.P.s.x, k.P.s.y, k.P.s.z) : new THREE.BoxGeometry(k.P.s.x, k.P.s.y, k.P.s.z), (typeof DPM !== 'undefined' ? DPM.shell : new THREE.MeshStandardMaterial()).clone());
   m.castShadow = m.receiveShadow = true; m.visible = false; scene.add(m); return m; }); }
 function bldCancel(J) { if (!J) return; J.done = true; if (BLD.owner === J) bldRelease(); if (J.meshes) for (const m of J.meshes) scene.remove(m); const i = BLD.jobs.indexOf(J); if (i >= 0) BLD.jobs.splice(i, 1); }
@@ -40,10 +43,15 @@ function bldTick(J, dt) { const T = BLD.T, sp = BLD.speed * BLD.slow; dt *= sp; 
   for (const k of J.pieces) if (k.st === 'snap') { k.t += dt; const u = Math.min(1, k.t / T.snap), c1 = 2.2, e = 1 + (c1 + 1) * (u - 1) ** 3 + c1 * (u - 1) ** 2; k.cur.p.lerpVectors(k.from, k.P.p, e); k.cur.q.slerpQuaternions(k.fromQ, k.P.q, Math.min(1, u * 1.4)); if (u >= 1) { k.st = 'set'; k.cur.p.copy(k.P.p); k.cur.q.copy(k.P.q); bldLockFx(J, k); } }
   if (J.st === 'build') { const left = J.pieces.filter(k => k.st !== 'set' && k.st !== 'snap').length;
     if (!left && !J.pieces.some(k => k.st === 'snap')) { J.st = 'sweep'; J.t = 0; if (BLD.owner === J) bldRelease(); try { sfxSet('powerup', .3, 1.4, 1.5); } catch (e) {} }
-    else if (J.robot) bldRobot(J, dt); else bldSolo(J, dt); }
+    else if (J.robot) { bldRobot(J, dt); bldDetail(J, dt); } else bldSolo(J, dt); }
   if (J.st === 'sweep') { J.sweep = Math.min(1, J.t / T.sweep); if (J.sweep >= 1) { J.st = 'done'; J.done = true; try { if (J.o.onDone) J.o.onDone(J); } catch (e) {} } }
   bldDraw(J); }
 /* NO ROBOT: each piece arcs in from the pile on its own, one after another */
+function bldDetail(J, dt) { if (!J.det || !J.det.length) return; const T = BLD.T, up = J.up, h = k => k.P.p.clone().sub(J.site).dot(up) - k.P.s.y / 2;
+  J.dgap = (J.dgap || 0) - dt; while (J.dnext < J.det.length && J.dgap <= 0) { const k = J.pieces[J.det[J.dnext]], hk = h(k);
+    if (J.order.some(i => { const q = J.pieces[i]; return q.st !== 'set' && h(q) < hk - .05; })) break;   /* (waits for the structure under it) */
+    k.st = 'fly'; k.t = 0; k.from = k.cur.p.clone(); J.dnext++; J.dgap = T.gap * .45; }
+  for (const k of J.pieces) if (k.st === 'fly') { k.t += dt; const u = Math.min(1, k.t / T.solo), e = u * u * (3 - 2 * u), hh = Math.min(2.2, .8 + k.from.distanceTo(k.P.p) * .3); k.cur.p.lerpVectors(k.from, k.P.p, e).addScaledVector(up, Math.sin(u * Math.PI) * hh); k.cur.q.slerpQuaternions(k.q0, k.P.q, e); if (u >= 1) { k.cur.p.copy(k.P.p); k.st = 'snap'; k.t = T.snap * .5; k.from = k.P.p.clone().addScaledVector(up, .12); k.fromQ = k.P.q.clone(); } } }
 function bldSolo(J, dt) { const T = BLD.T; J.st2 = (J.st2 || 0) + dt; while (J.next < J.order.length && J.st2 >= J.next * T.gap) { const k = J.pieces[J.order[J.next++]]; k.st = 'fly'; k.t = 0; k.from = k.cur.p.clone(); }
   for (const k of J.pieces) if (k.st === 'fly') { k.t += dt; const u = Math.min(1, k.t / T.solo), e = u * u * (3 - 2 * u), h = Math.min(2.2, .8 + k.from.distanceTo(k.P.p) * .3); k.cur.p.lerpVectors(k.from, k.P.p, e).addScaledVector(J.up, Math.sin(u * Math.PI) * h + (1 - u) * 0); k.cur.q.slerpQuaternions(k.q0, k.P.q, e); if (u >= 1) { k.cur.p.copy(k.P.p); k.st = 'snap'; k.t = T.snap * .5; k.from = k.P.p.clone().addScaledVector(J.up, .12); k.fromQ = k.P.q.clone(); } } }
 /* THE ROBOT'S TRIPS */
