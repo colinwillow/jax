@@ -93,7 +93,7 @@ function cbUnitAdd(H) { const kind = H.kind, S = CBU[kind], U = { kind, team: H.
   CBX.units.push(U); return U; }
 function cbUnitPos(U, out) { return out.copy(U.pd).addScaledVector(U.nd, U.kind === 'flyer' ? U.alt + Math.sin(U.bob) * .18 : .4); }
 function cbUnitHurt(U, dmg, by) { if (!U || U.hp <= 0 || by === U.team) return false; U.hp -= dmg; U.flash = 1; if (U.hp <= 0) cbUnitDie(U, by); return true; }
-function cbUnitDie(U, by) { U.hp = 0; U.dead = 1; if (by != null && by >= 0) CBX.kills[by]++; const p = cbUnitPos(U, new THREE.Vector3()), c = cbTeamCol(U.team);
+function cbUnitDie(U, by) { U.hp = 0; U.dead = 1; if (U.m) { scene.remove(U.m); U.m = null; } if (by != null && by >= 0) CBX.kills[by]++; const p = cbUnitPos(U, new THREE.Vector3()), c = cbTeamCol(U.team);
   for (let k = 0; k < 7; k++) try { spawnDebris(p.x, p.y, p.z, rand(-5, 5), rand(-5, 5), rand(-5, 5), k % 2 ? c.getHex() : 0x2a2632, rand(.12, .26), rand(.7, 1.2)); } catch (e) {}
   try { explodeSmall(p); } catch (e) {} try { sfxSet('clang', .35, 1.4, 1.6, p); } catch (e) {} }
 // the foes a unit / the AI bot can pick: enemy units, enemy hives, the other side's bodies (her / the AI bot)
@@ -159,6 +159,7 @@ function cbDraw(dt) { let ns = 0, ng = 0; for (const H of CBX.hives) { if (H.st 
   cbShell.count = ns; cbGlow.count = ng; for (const m of [cbShell, cbGlow]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
   let nf = 0, nc = 0, ne = 0; for (const U of CBX.units) { if (U.dead) continue; const p = cbUnitPos(U, _bxV), col = cbTeamCol(U.team); _bxX.crossVectors(U.nd, U.hd).normalize(); _bxM.makeBasis(_bxX, U.nd, U.hd); _bxQ.setFromRotationMatrix(_bxM);
     if (U.kind === 'flyer') { if (!cbFly) continue; _bxS.setScalar(.85); _bxM.compose(p, _bxQ, _bxS); cbFly.setMatrixAt(nf, _bxM); cbFly.setColorAt(nf++, _bxC.copy(col).multiplyScalar(1.25).lerp(new THREE.Color(1, 1, 1), U.flash));   /* (Dec 18, his "I couldn't tell who was an enemy": the FULL team colour, not a pink-on-pink tint) */ continue; }
+    if (cbCrawler(U, p, _bxQ, dt)) continue;   /* (Dec 18, his: "use our existing crawler model") the REAL spider walker, team-tinted, walking */
     for (let s = 0; s < 2; s++) { const sp = _bxW.copy(p).addScaledVector(U.hd, -s * .62).addScaledVector(U.nd, -s * .05); _bxS.setScalar(s ? .62 : .72); _bxM.compose(sp, _bxQ, _bxS);
       cbCrS.setMatrixAt(nc, _bxM); cbCrS.setColorAt(nc, _bxC.copy(col).multiplyScalar(.75).lerp(new THREE.Color(1, 1, 1), U.flash)); cbCrB.setMatrixAt(nc, _bxM); cbCrB.setColorAt(nc++, _bxC.copy(col).multiplyScalar(1.8));
       if (!s) { cbCrE.setMatrixAt(ne, _bxM); cbCrE.setColorAt(ne++, _bxC.setRGB(1, 1, 1)); } } }
@@ -179,6 +180,18 @@ function cbMarks() { const M = cbMarkMesh(); let n = 0; camera.getWorldQuaternio
   if (typeof CP !== 'undefined' && CP.bots) for (const B of CP.bots) { if (B.cpDown || !B.root || !B.root.visible) continue; put(B.pd || B.wp, B.nd || B.n, 2.5, B.team !== 0, B.team);
     if (!B.cbTint) { B.cbTint = 1; const c = cbTeamCol(B.team); B.root.traverse(o => { if (!o.isMesh || !o.material) return; const ms = Array.isArray(o.material) ? o.material : [o.material]; const nm = ms.map(m => { if (!m.emissive) return m; const k = m.clone(); k.emissive = c.clone().multiplyScalar(.55); k.emissiveIntensity = 1; return k; }); o.material = Array.isArray(o.material) ? nm : nm[0]; }); } }
   M.count = n; M.instanceMatrix.needsUpdate = true; if (M.instanceColor) M.instanceColor.needsUpdate = true; }
+// ---- THE CRAWLER = the game's own SPIDER WALKER (05j: models/enemies/spider_walker.glb), one clone a unit (<= CBX.MAXU), its 6 legs on their sockets, the team's colour
+//      on its materials (one tinted set per team), oriented to the cube's surface; the legs walk an alternating tripod (hip swing + knee lift, by the distance it covers)
+const CBCR = { s: .62, mats: [new Map(), new Map()] };
+function cbCrTint(m, t) { const M = CBCR.mats[t] || (CBCR.mats[t] = new Map()); if (M.has(m)) return M.get(m); const k = m.clone(), c = cbTeamCol(t); if (k.color) k.color.lerp(c, .55); if (k.emissive) { k.emissive = c.clone().multiplyScalar(.3); k.emissiveIntensity = 1; } M.set(m, k); return k; }
+function cbCrawler(U, p, q, dt) { if (typeof SPIDER === 'undefined' || !SPIDER.glb) return false;
+  if (!U.m) { const R = SPIDER.glb.clone(true), by = n => R.getObjectByName(n); R.scale.setScalar(CBCR.s); R.traverse(o => { if (o.isMesh && o.material) o.material = Array.isArray(o.material) ? o.material.map(m => cbCrTint(m, U.team)) : cbCrTint(o.material, U.team); });
+    const legs = []; for (let i = 0; i < 6; i++) { const sk = by('socket6_' + i), hip = by('leg' + i + '_hip'), kn = by('leg' + i + '_knee'); if (sk && hip) sk.add(hip); if (hip) legs.push({ hip, kn, h0: hip.quaternion.clone(), k0: kn ? kn.quaternion.clone() : null, g: i % 2 }); }
+    U.m = new THREE.Group(); U.m.add(R); scene.add(U.m); U.cr = { legs, ph: Math.random() * 6, last: p.clone() }; }
+  const C = U.cr, moved = C.last.distanceTo(p); C.last.copy(p); C.ph += moved * 7.5 + dt * .6; U.m.position.copy(p).addScaledVector(U.nd, -.38); U.m.quaternion.copy(q);
+  for (const L of C.legs) { const w = Math.sin(C.ph + L.g * Math.PI), up = Math.max(0, w); L.hip.quaternion.copy(L.h0).multiply(_bxQ2.setFromAxisAngle(_bxY, w * .32)); if (L.kn && L.k0) L.kn.quaternion.copy(L.k0).multiply(_bxQ2.setFromAxisAngle(_bxZx, -up * .45)); }
+  const fl = U.flash; if (fl > 0 && !U.flashOn) { U.flashOn = 1; } return true; }
+const _bxQ2 = new THREE.Quaternion(), _bxY = new THREE.Vector3(0, 1, 0), _bxZx = new THREE.Vector3(0, 0, 1);
 // ---- THE FRAME (12i cpTick, in a match)
 function cbTick(dt) { if (!CBX.on) return; const t0 = performance.now(); cbMeshes(); cbUi(); cbPad();
   for (const H of CBX.hives) cbHiveTick(H, dt); for (const U of CBX.units) if (!U.dead) cbUnitThink(U, dt); CBX.units = CBX.units.filter(U => !U.dead); CBX.hives = CBX.hives.filter(H => H.st !== 'dead');
@@ -186,6 +199,7 @@ function cbTick(dt) { if (!CBX.on) return; const t0 = performance.now(); cbMeshe
   CBX.ms = (CBX.ms || 0) * .9 + (performance.now() - t0) * .1;   /* the mode's own CPU per frame (EMA) */
   for (const t of [0, 1]) if (CBX.had[t] && !CBX.hives.some(H => H.team === t)) { cbEnd(1 - t); break; } }
 function cbReset() { for (const H of CBX.hives) { const i = STATIC.indexOf(H.st0); if (i >= 0) STATIC.splice(i, 1); } CBX.hives = []; CBX.units = []; CBX.had = [0, 0]; CBX.kills = [0, 0]; CBX.lost = [0, 0]; CBX.aiT = CBX.aiFirst; CBX.aiN = 0; CBX.mode = 'idle';
+  for (const U of CBX.units) if (U.m) { scene.remove(U.m); U.m = null; }
   if (cbShell) for (const m of [cbShell, cbGlow, cbHolo, cbCrS, cbCrB, cbCrE, cbFly]) if (m) m.count = 0; cbBtnLbl(); }
 function cbEnd(w) { if (CP.st !== 'play') return; CP.st = 'end'; CBX.mode = 'idle'; if (cbHolo) cbHolo.count = 0; cpCardEnd(w, (w === 0 ? 'GOLD' : 'MAGENTA') + ' LOST EVERY HIVE'); }
 cpStart = (f => function () { if (CP.base) cbReset(); return f.apply(this, arguments); })(cpStart);
