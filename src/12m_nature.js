@@ -162,6 +162,18 @@ function natCreep(T, x, z, rng, o = {}) { const U = T.U, warm = !!o.warm, top = 
         vN = normalMatrix * nn; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }`,
     fragmentShader: GLLIT + 'uniform float uNight; varying float vR, vL, vTip; varying vec3 vN; void main() { vec3 c = mix(vec3(.13, .48, .14), vec3(.42, .82, .26), vR) * (.85 + .3 * vL); c = band(c, vN) * 1.25 + vec3(.4, 1., .6) * vTip * .6 * (1. + uNight); gl_FragColor = vec4(c, 1.); }' }));
   lm.frustumCulled = false; T.g.add(lm); }
+/* GRASS via NGRASS (orchestrator, 2140: switch to the shared module): one camera-ring of 1-tri blades for all spots. Each spot -> uNS (x, z, the grass front
+   = the moss front + 1.6 m, so it still rises behind the moss) and uNK (density: meadow thick, sand sparse; the spot's ground height). The 16 spots nearest her. */
+const NATG = { m: null, S: [], K: [], light: { value: 1 } };
+function natGrassInit() { if (NATG.m || typeof ngrassMake !== 'function') return; for (let i = 0; i < 16; i++) { NATG.S.push(new THREE.Vector4(0, 0, -1, 0)); NATG.K.push(new THREE.Vector4()); }
+  const L = 'for (int i = 0; i < 16; i++) { vec4 s = uNS[i]; if (s.z <= 0.) continue; float d = distance(w, s.xy);';
+  NATG.m = ngrassMake({ name: 'nat_grass', light: NATG.light, uniforms: { uNS: { value: NATG.S }, uNK: { value: NATG.K } }, head: 'uniform vec4 uNS[16], uNK[16];\n',
+    cover: `float ngCover(vec2 w) { float c = 0.; ${L} c = max(c, (1. - smoothstep(s.z - 1.6, s.z + .2, d)) * uNK[i].x); } return c; }\n`,
+    rim: `float ngRim(vec2 w) { float r = 0.; ${L} r = max(r, smoothstep(s.z - 2.6, s.z - 1., d) * (1. - smoothstep(s.z - 1., s.z + .2, d)) * min(1., uNK[i].x)); } return r; }\n`,
+    y: `float ngY(vec2 w) { float y = 0., bd = 1e9; ${L} if (d - s.z < bd) { bd = d - s.z; y = uNK[i].y; } } return y; }\n` }); }
+function natGrassTick(dt) { if (!NATG.m) return; if (!(typeof NVM !== 'undefined' && NVM.on)) ngrassTick(dt); NATG.light.value = .42 + .58 * NATU.uDay.value;
+  const c = camera.position, L = NAT.trees.slice().sort((a, b) => Math.hypot(a.x - c.x, a.z - c.z) - Math.hypot(b.x - c.x, b.z - c.z));
+  for (let i = 0; i < 16; i++) { const T = L[i]; if (!T) { NATG.S[i].z = -1; continue; } NATG.S[i].set(T.x, T.z, T.U.uR.value > .05 ? T.U.uR.value + 1.6 : -1, 0); NATG.K[i].set(Math.min(1.25, T.K.grass) * (T.K.sand ? .35 : 1), T.y, 0, 0); } }
 function natSpot(x, z, seed = Math.floor(Math.random() * 1e9), warm = false, hold = false, kind = null) { const R = NAT.radius, rng = natRng(seed), out = kind || natPick(natRng(seed ^ 0x5bd1e995)), K = NATKIND[out] || { tree: 1, grass: 1, flow: 1, wat: 1, sand: 0 }, sp = out.startsWith('TREE:') ? out.slice(5) : 'OAK', T = { x, z, y: warm ? -60 : natTop(x, z), t: 0, t2: 0, hold, R, out, K, chimed: false, popped: 0, g: new THREE.Group(), seed };
   T.g.position.set(x, 0, z); scene.add(T.g);
   const U = T.U = { uSand: { value: K.sand }, uR: { value: 0 }, uF: { value: 0 }, uRoot: { value: 0 }, uPulse: { value: -1 }, uG: { value: 0 }, uRay: { value: 0 }, uWat: { value: 0 }, uT: NATU.uT, uDay: NATU.uDay, uNight: NATU.uNight,
@@ -188,20 +200,8 @@ function natSpot(x, z, seed = Math.floor(Math.random() * 1e9), warm = false, hol
         if (uPulse >= 0.) { float pr = uPulse * 11., q2 = (d - pr) * 1.6, ring = exp(-q2 * q2) * exp(-uPulse * 1.4); c += vec3(.5, 1., .8) * ring * 2.2; A = max(A, ring); }
         gl_FragColor = vec4(c, A); }` })));
   natCreep(T, x, z, natRng(seed ^ 0x2c1b3c6d), { warm, n: 8 + Math.floor(rng() * 5) });
-  // GRASS: rises behind the moss front, swaying, bluer and brighter in the warm patch
-  const nb = Math.max(60, Math.min(6000, Math.round(1800 * (R / 8) * (R / 8) * K.grass))), gb = new THREE.InstancedBufferGeometry(), bl = new THREE.PlaneGeometry(.11, .45, 1, 3).translate(0, .225, 0);
-  gb.index = bl.index; gb.setAttribute('position', bl.attributes.position); const ga = new Float32Array(nb * 4), gc = new Float32Array(nb * 2);
-  for (let i = 0; i < nb; i++) { const r = Math.sqrt(rng()) * R, a = rng() * 6.283, px = Math.cos(a) * r, pz = Math.sin(a) * r; ga.set([px, warm ? 0 : natTop(x + px, z + pz) - T.y, pz, r], i * 4); gc.set([rng(), rng()], i * 2); }
-  gb.setAttribute('aP', new THREE.InstancedBufferAttribute(ga, 4)); gb.setAttribute('aR', new THREE.InstancedBufferAttribute(gc, 2)); gb.instanceCount = nb;
-  add(new THREE.Mesh(gb, new THREE.ShaderMaterial({ uniforms: U, side: THREE.DoubleSide,
-    vertexShader: `attribute vec4 aP; attribute vec2 aR; uniform float uR, uT; varying float vY, vS, vD;
-      void main() { float y0 = position.y / .45, g = smoothstep(aP.w + .4, aP.w + 2.2, uR + 1.6), hgt = (.55 + aR.x * 1.) * g; vec3 p = position; p.y *= hgt; p.x *= (.7 + aR.y * .6) * (1. - y0 * .85);
-        float yaw = aR.y * 6.283; p.xz = vec2(p.x * cos(yaw), p.x * sin(yaw));
-        float sw = sin(uT * 1.6 + aP.x * .7 + aP.z * .5) * .12 + sin(uT * 3.1 + aP.x * 2.) * .04; p.x += sw * p.y * p.y * 2.2; p.z += sw * p.y * p.y * 1.1;
-        vY = y0; vS = aR.x; vD = aP.w; gl_Position = projectionMatrix * modelViewMatrix * vec4(aP.xyz + p, 1.); }`,
-    fragmentShader: `uniform float uDay, uRay, uRmax, uSand; varying float vY, vS, vD; void main() { vec3 base = mix(vec3(.03, .17, .06), vec3(.3, .25, .1), uSand), tip = mix(mix(vec3(.25, .78, .2), vec3(.5, .95, .3), vS), vec3(.78, .72, .38), uSand);
-      tip = mix(tip, vec3(.25, .7, .85), step(.86, vS) * .7); float warm = uRay * (1. - smoothstep(0., uRmax * .8, vD));
-      vec3 c = mix(base, tip, vY) * (.42 + .58 * uDay + .55 * warm) + vec3(.25, .18, .05) * warm * vY; gl_FragColor = vec4(c, 1.); }` })), true);
+  // GRASS: the shared NGRASS ring (12n_ngrass, one instanced draw for every spot): natGrass feeds it each spot's front / height / density
+  natGrassInit();
   // FLOWERS: a staggered wave popping open (overshoot), blue-heavy, glowing softly at night
   const nf = Math.max(4, Math.min(3000, Math.round(1800 * (R / 8) * (R / 8) * .07 * K.flow))), fg = new THREE.InstancedBufferGeometry(), fh = new THREE.IcosahedronGeometry(.07, 0); fg.index = fh.index; fg.setAttribute('position', fh.attributes.position); fg.setAttribute('normal', fh.attributes.normal);
   const fa = new Float32Array(nf * 4), fc = new Float32Array(nf * 3), FC = [[.3, .55, 1], [.35, .9, 1], [.25, .4, .95], [1, .45, .75], [1, .95, 1], [1, .85, .35]];
@@ -387,7 +387,7 @@ function natBombTick(dt) {
     if (S.done) { U.uFade.value = Math.max(0, 1 - (S.t - 3.3) / 1.4); if (U.uFade.value <= 0) { scene.remove(S.V.g); S.V.g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); NATB.strg.splice(i, 1); } } } }
 // ---------------------------------------------------------------- the tick
 const _nsd = new THREE.Vector3();
-function natTick(dt) { if (!NAT.on) return; const P = player;
+function natTick(dt) { if (!NAT.on) return; const P = player; natGrassTick(dt);
   if (!NAT.built) { NAT.built = true; natClouds(); try { WXC.mode = 'STORM'; } catch (e) {} TIME.mode = 'NIGHT'; }
   if (!NAT.moved) { if (document.getElementById('load')) return; NAT.moved = performance.now(); P.pos.set(natCX(), 1, natCZ()); P.vel.set(0, 0, 0); P.safe = P.pos.clone(); }   /* to the slice: its chunks load round her */
   if (!NAT.placed) { if (!chunks.has(NAT.C[0] + ',' + NAT.C[1]) || performance.now() - NAT.moved < 2500) return; NAT.placed = true;
