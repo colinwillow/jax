@@ -410,7 +410,9 @@ reticle.rotation.x = -Math.PI / 2; reticle.renderOrder = 5; reticle.visible = fa
 const arc = ribbon, mark = reticle, _mkFlat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0)); // (old names, still read elsewhere)
 const _rc = new THREE.Vector3(), _rt = new THREE.Vector3(), _rs = new THREE.Vector3(), _rp = [];
 const _rpS = [];
+function nadeStubOff() { try { if (THG.cubeOwn) { THG.cubeOwn = false; thgHide(); } } catch (e) {} }
 function drawGuide(from, vel, T, dt) {
+  drawGuide.T = T;
   const n = NG.n, pr = ribbon.geometry.attributes.position, ps = ribShadow.geometry.attributes.position;
   if (cubeGLive() && GF.local) { /* TRUE cube gravity: simulate the flight in the world (the same steps the grenade takes), n points evenly by time */
     const P0 = gfW(from, _cgPts[0] = _cgPts[0] || new THREE.Vector3()); const v = _cgV.copy(vel).applyQuaternion(GF.Qd), h = 1 / 60, L = []; const p = P0.clone(); let t = 0;
@@ -418,7 +420,7 @@ function drawGuide(from, vel, T, dt) {
     for (let i = 0; i < n; i++) { const k = Math.min(L.length - 1, Math.round(i / (n - 1) * (L.length - 1))); (_rp[i] = _rp[i] || new THREE.Vector3()).copy(L[k]); gravUp(L[k], CUBEG.up);
       const c = GF.cube.c, hh = GF.cube.h, r = GF.cube.r || 0, hi = hh - r, q = _cgD.set(Math.max(-hi, Math.min(hi, L[k].x - c.x)), Math.max(-hi, Math.min(hi, L[k].y - c.y)), Math.max(-hi, Math.min(hi, L[k].z - c.z)));
       (_rpS[i] = _rpS[i] || new THREE.Vector3()).copy(c).add(q).addScaledVector(CUBEG.up, r + .08); }   /* its shadow: on the cube's surface under each point */
-    drawGuide.sim = 1; drawGuide.land = L[L.length - 1]; }
+    drawGuide.sim = 1; drawGuide.land = L[L.length - 1]; drawGuide.T = Math.max(h, (L.length - 1) * h); /* the sim's own flight time (the points are even in time) */ }
   else { drawGuide.sim = 0; tarcSet(from, vel, NADE_G, T); for (let i = 0; i < n; i++) { const t = T * i / (n - 1); tarcAdd((_rp[i] = _rp[i] || new THREE.Vector3()).set(from.x + vel.x * t, from.y + vel.y * t - .5 * NADE_G * t * t, from.z + vel.z * t), t); } /* THROW ARC FROM: the shown start moved */
   /* (his, the CUBE ZONE: the stick-aim arc never showed) off the flat world the aim runs in HER face's frame (the pose window: GF.local), so the arc's points are
      local -- written straight into the (world) ribbon they were drawn ~300 m away. Each point (+ its shadow, on her face's plane at the landing's height) is mapped
@@ -501,8 +503,10 @@ function grenadeAim(dt, aimNow) {
     handPos(_hand); throwVel(_hand, nadeTarget, _tv);
     drawGuide(_hand, _tv, throwVel.T, dt); /* the lob's OWN flight time (slLoft included): the drawn arc ended past the ring (into the cube) whenever the loft was not 1 */
     ribbon.visible = ribShadow.visible = true;
+    /* (his, the CUBE: only the landing ring showed, no start of the arc) off the flat world the START guide = the flat world's stub (05s thgDrawPts) along THIS arc's world points */
+    if (GF.kind !== 'flat' && typeof thgDrawPts === 'function' && typeof THS !== 'undefined' && THS.on && THS.guide === 'START') { thgDrawPts(_rp.slice(0, NG.n), drawGuide.T); ribbon.visible = ribShadow.visible = false; } else nadeStubOff();
     mark.position.set(nadeTarget.x, nadeTarget.y + .1, nadeTarget.z); if (typeof GF !== 'undefined' && GF.local && GF.kind !== 'flat') { gfW(mark.position, mark.position); mark.quaternion.copy(GF.Qd).multiply(_mkFlat); } else mark.rotation.set(-Math.PI / 2, 0, 0); mark.visible = true; /* (cube) the landing ring on her face */
-  } else { ribbon.visible = ribShadow.visible = false; mark.visible = false; }
+  } else { ribbon.visible = ribShadow.visible = false; mark.visible = false; nadeStubOff(); }
   const wasShown = nadeShown; nadeShown = showPad;
   if (throwReq.z) {
     const ok = weapon() === 'grenade' && nadeCd <= 0 && P.rollT <= 0;
