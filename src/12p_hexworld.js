@@ -56,7 +56,7 @@ function hxPlan(seed) { const R = hxRng(seed * 2654435761 + 11), t0 = performanc
     let t = opts.reduce((s, o) => s + o[1], 0), x = R() * t, pick = null; for (const o of opts) { if ((x -= o[1]) <= 0) { pick = o[0]; break; } } place(pick || HEXP.find(p => p.id === 'meadow'), h.q, h.r); }
   /* PLATEAUS: every hex an island top at its own height, stepped out from the HQ (a neighbour within 3 m; ponds sit low); the world's rim drops to the clouds */
   { const seen = new Set(['0,0']), Q = [hex.get('0,0')]; hex.get('0,0').ph = 2; for (let qi = 0; qi < Q.length; qi++) { const a = Q[qi]; for (const [dq, dr] of HXN) { const b = hex.get(K(a.q + dq, a.r + dr)); if (!b || seen.has(K(b.q, b.r))) continue; seen.add(K(b.q, b.r));
-      let ph = a.ph + [-3, -1.5, 0, 1.5, 3, 4.5][Math.floor(R() * 6)]; if (b.piece.P.low) ph = Math.min(ph, a.ph - 1.5); b.ph = Math.max(0, Math.min(10, ph)); Q.push(b); } }
+      let ph = a.ph + [-4, -2, 0, 2, 4, 6][Math.floor(R() * 6)] + (b.piece.P.id === 'mesa' ? 3 : 0);   /* more relief: mesas stand tall */ if (b.piece.P.low) ph = Math.min(ph, a.ph - 1.5); b.ph = Math.max(0, Math.min(14, ph)); Q.push(b); } }
     for (const I of inst) if (I.hexes.length > 1) { const m = Math.max(...I.hexes.map(h => h.ph)); for (const h of I.hexes) h.ph = m; } }   /* a multi-hex piece is one level */
   for (const h of H) h.rim = HXN.some(([dq, dr]) => !hex.has(K(h.q + dq, h.r + dr)));
   /* ROADS along the hex borders: a tree over the corner graph that touches every plot (+ one extra loop), chained into polylines */
@@ -144,7 +144,7 @@ function hxPond(I) { const R = hxRng(I.seed), [cx, cz] = I.c, g = new THREE.Grou
   const sm = new THREE.MeshStandardMaterial({ color: 0x8d8a99, roughness: .85 }); const ea = ia + Math.PI + (R() - .5) * .6, steps = 6;
   for (let k = 1; k <= steps; k++) { const f = k / (steps + 1), x = ix + Math.cos(ea) * (ir + f * (HXW.R * .5 - ir + 1)), z = iz + Math.sin(ea) * (ir + f * (HXW.R * .5 - ir + 1)), y = wy + .25 + Math.sin(k * 1.7) * .15;
     const s = new THREE.Mesh(new THREE.CylinderGeometry(.75, .9, 1.2, 10), sm); s.position.set(x, y - .6, z); g.add(s); statics.push({ min: new THREE.Vector3(x - .6, y - 1.5, z - .6), max: new THREE.Vector3(x + .6, y, z + .6), m: null, surf: 'metal' }); }
-  for (const s of statics) STATIC.push(s); I.isle = [ix, iz, iy]; return { g, statics }; }
+  for (const s of statics) STATIC.push(s); I.isle = [ix, iz, iy]; return { g, statics, water: { x: cx, z: cz, r: HXW.R * .5, y: wy } }; }
 function hxClamClimb(I) { const [cx, cz] = I.c, R = hxRng(I.seed), a = R() * 6.28, f = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)), r = new THREE.Vector3(f.z, 0, -f.x), g0 = hxGround(cx, cz), h = CLAM.S / 2, st = CLAM.step || 3.2, n = 4;
   const b0 = new THREE.Vector3(cx, g0, cz).addScaledVector(f, -11), clams = [];
   for (let k = 0; k < n; k++) { const top = g0 + 3.4 + k * st, c = b0.clone().addScaledVector(f, 6 + k * 2.8).addScaledVector(r, k % 2 ? 1.3 : -1.3); try { clams.push(clamMake(c.x, top - h, c.z)); } catch (e) { HXW.err = 'clam: ' + e.message; } }
@@ -162,7 +162,7 @@ function hxHQ(I) { const [cx, cz] = I.c, px = cx - 9, pz = cz + 8, y = hxGround(
   return { g }; }
 // ---- MESA (desert filler): ochre rock pillars + slabs, flat-topped, some climbable (STATIC tops)
 function hxMesa(I) { const R = hxRng(I.seed), [cx, cz] = I.c, g = new THREE.Group(), statics = []; scene.add(g); const mat = new THREE.MeshStandardMaterial({ color: 0xa0643a, roughness: .95 }), cap = new THREE.MeshStandardMaterial({ color: 0xc08a4e, roughness: .9 });
-  for (let k = 0; k < 6; k++) { const a = R() * 6.28, d = 5 + R() * 20, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d; if (hxRoadD(x, z) < 11) continue; const w = 2.5 + R() * 4, dd = 2.5 + R() * 4, hh = 2 + R() * 7, y = hxGround(x, z) - .5;
+  for (let k = 0; k < 8; k++) { const a = R() * 6.28, d = 5 + R() * 20, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d; if (hxRoadD(x, z) < 11) continue; const spire = k < 2, w = spire ? 2.2 + R() * 1.5 : 2.5 + R() * 4, dd = spire ? 2.2 + R() * 1.5 : 2.5 + R() * 4, hh = spire ? 16 + R() * 10 : 4 + R() * 10, y = hxGround(x, z) - .5;
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, hh, dd), mat); m.position.set(x, y + hh / 2, z); m.castShadow = m.receiveShadow = true; g.add(m); const c = new THREE.Mesh(new THREE.BoxGeometry(w + .5, .5, dd + .5), cap); c.position.set(x, y + hh + .25, z); g.add(c);
     statics.push({ min: new THREE.Vector3(x - w / 2, y, z - dd / 2), max: new THREE.Vector3(x + w / 2, y + hh + .5, z + dd / 2), m: null, surf: 'concrete' }); }
   for (const q of statics) STATIC.push(q); return { g, statics }; }
@@ -176,6 +176,19 @@ function hxFall(F) { const top = F.top + .2, bot = -40, H = top - bot, g = new T
     vertexShader: 'varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: 'uniform float uT; varying vec2 vU; float h(float n) { return fract(sin(n) * 43758.5); } void main() { float x = vU.x * 18., col = floor(x), s = h(col) * .6 + .7; float v = fract(vU.y * 6. + uT * 1.6 * s + h(col + 3.)); float st = smoothstep(.0, .35, v) * (1. - smoothstep(.5, 1., v)); float edge = smoothstep(0., .12, vU.x) * smoothstep(1., .88, vU.x); float a = (.35 + .5 * st) * edge * (.55 + .45 * vU.y); gl_FragColor = vec4(mix(vec3(.55, .85, 1.), vec3(1.), st) * 1.3, a); }' });
   const m = new THREE.Mesh(g, HXW.fmat); m.position.set(F.x + F.ux * .6, bot + H / 2, F.z + F.uz * .6); m.rotation.y = Math.atan2(F.ux, F.uz); m.name = 'hex waterfall'; return m; }
+// ---- THE SKY of the sheet: a huge PINK MOON with a ring, the GIANT RING structure + far SPIRES on the horizon (one group riding with the camera, inside its 700 m)
+function hxSky() { if (!HXW.sky) { const g = new THREE.Group(), B = (c, o = {}) => new THREE.MeshBasicMaterial(Object.assign({ color: c, fog: false, toneMapped: false, depthWrite: false }, o));
+    const moon = new THREE.Mesh(new THREE.SphereGeometry(120, 32, 20), new THREE.ShaderMaterial({ fog: false, depthWrite: false, vertexShader: 'varying vec3 vN, vP; void main() { vN = normalize(normalMatrix * normal); vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      fragmentShader: 'varying vec3 vN, vP; float h(vec2 p) { return fract(sin(dot(p, vec2(12.9, 78.2))) * 43758.5); } void main() { float l = clamp(dot(vN, normalize(vec3(-.4, .5, .8))), 0., 1.); float cr = smoothstep(.55, .6, h(floor(vP.xy / 18.))) * .12; vec3 c = mix(vec3(.55, .2, .45), vec3(1., .66, .86), l) - cr; gl_FragColor = vec4(c + vec3(.25, .08, .2) * pow(1. - abs(vN.z), 3.), 1.); }' }));
+    moon.position.set(-260, 330, -520); g.add(moon);
+    const mr = new THREE.Mesh(new THREE.RingGeometry(150, 205, 96, 1), B(new THREE.Color(.95, .62, .85), { transparent: true, opacity: .45, side: THREE.DoubleSide })); mr.position.copy(moon.position); mr.rotation.set(1.25, .35, .2); g.add(mr);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(110, 9, 10, 64), B(new THREE.Color(.16, .1, .22))); ring.position.set(420, 115, -470); ring.rotation.set(.15, -.7, 0); g.add(ring);
+    const rl = new THREE.Mesh(new THREE.TorusGeometry(110, 1.6, 6, 64), B(new THREE.Color(.3, 2, 2.6))); rl.position.copy(ring.position); rl.rotation.copy(ring.rotation); rl.scale.setScalar(1.0); g.add(rl);
+    const R = hxRng(91); for (let k = 0; k < 14; k++) { const a = -2.6 + k * .4 + R() * .2, d = 560 + R() * 90, h = 90 + R() * 160, w = 6 + R() * 10, x = Math.sin(a) * d, z = -Math.cos(a) * d;
+      const sp = new THREE.Mesh(new THREE.CylinderGeometry(w * .25, w, h, 6), B(new THREE.Color(.12 + R() * .05, .07, .16))); sp.position.set(x, h / 2 - 30, z); g.add(sp);
+      const tip = new THREE.Mesh(new THREE.BoxGeometry(w * .8, 2.5, w * .8), B(new THREE.Color(2.2, .4, 1.5))); tip.position.set(x, h - 30, z); g.add(tip); }
+    g.renderOrder = -1; g.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.renderOrder = -1; } }); g.name = 'hex sky'; scene.add(g); HXW.sky = g; }
+  HXW.sky.position.set(camera.position.x, 0, camera.position.z); HXW.sky.visible = true; }
 // ---- THE CLOUD SEA under the islands (one draw, fbm, pink + violet, drifting)
 function hxSea() { if (HXW.sea) return; const g = new THREE.PlaneGeometry(2400, 2400, 1, 1); g.rotateX(-Math.PI / 2);
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { uT: typeof GLOWU !== 'undefined' ? GLOWU.uGT : { value: 0 } }, depthWrite: true,
@@ -201,13 +214,18 @@ function* hxChunkG(ch) { const cs = CH.size, x0 = ch.cx * cs - cs / 2, z0 = ch.c
   recording = false; CUR = null; yield 1; CUR = ch; recording = true; let nb = 0;
   for (const L of P.lots) { if (!own(L.x, L.z)) continue; const Rb = rng(L.seed & 65535, (L.seed >> 16) & 65535), Pl = megaPlan(L.x, L.z, Rb, { box: L.box, minT: L.minT, maxT: L.maxT, towerP: L.lvl[2], towerUp: [1, L.lvl[1]] });
     for (const [t, hv] of Pl.H) Pl.H.set(t, Math.max(1, Math.min(L.lvl[1], hv + L.lvl[0] - 1))); { const hb = Math.ceil(Math.max(0, hxGround(L.x, L.z)) / (MEGA.lvl * CELL)); if (hb) for (const [t, hv] of Pl.H) Pl.H.set(t, hv + hb); } MEGA.cgHollow = true;   /* on a plateau: its base buried, a level per 2.5 m of rise */ let o = null; try { o = megaEmit(Pl); } finally { MEGA.cgHollow = false; }
-    if (o && o.top && (!L.I.top || o.top.y > L.I.top.y)) L.I.top = o.top; nb++; if (nb % 2 === 0) { recording = false; CUR = null; yield 1; CUR = ch; recording = true; } }
+    if (o && o.top && (!L.I.top || o.top.y > L.I.top.y)) L.I.top = o.top; if (o && o.top) (ch.hxCrown = ch.hxCrown || []).push([o.top.x, o.top.y, o.top.z, L.box]); nb++; if (nb % 2 === 0) { recording = false; CUR = null; yield 1; CUR = ch; recording = true; } }
   recording = false; CUR = null; yield 1;
+  if (ch.hxCrown) { const G = []; for (const [x, y, z, box] of ch.hxCrown) { const hw = box * .75 + .2; for (const [ax, az, w, d] of [[0, -hw, hw * 2, .12], [0, hw, hw * 2, .12], [-hw, 0, .12, hw * 2], [hw, 0, .12, hw * 2]]) { const g = new THREE.BoxGeometry(w, .14, d); g.translate(x + ax, y + .1, z + az); G.push(g); }
+      const st = new THREE.BoxGeometry(.14, 6, .14); st.translate(x + hw, y - 3, z + hw); G.push(st); const st2 = new THREE.BoxGeometry(.14, 4, .14); st2.translate(x - hw, y - 2, z - hw); G.push(st2); }   /* PINK-LIT TOWERS: a neon crown + corner strips on every roof */
+    if (!HXW.cmat) { HXW.cmat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, .45, 1.6), toneMapped: false }); HXW.cmat.name = 'hex tower crown'; } const m = new THREE.Mesh(mergeGeometries(G), HXW.cmat); G.forEach(g => g.dispose()); m.name = 'hex crowns'; scene.add(m); ch.decor.push(m); }
   { const K = ch.keys, B = CHSTG.faceB; if (CHSTG.live && K.length > B) { for (let i = 0; i < K.length; i += B) { cellFacesKeys(K.slice(i, i + B)); yield 1; } } else cellFacesKeys(K); }
   ch.hx = 1; ch.appear = 0; appearing.push(ch); appearStep(ch, 0); HXW.stat.chunks++; HXW.stat.cells += ch.keys.length; cellsDirty(); return ch; }
 // ---- build / NEW SEED / her start / the objective layer
-function hxClearPieces() { const P = HXW.plan; if (!P) return; for (const sh of P.shards || []) if (sh.m) { scene.remove(sh.m); sh.m = null; } for (const I of P.inst) { const B = I.B; if (!B) continue; for (const o of [B.g, ...(B.extra || [])]) if (o) { scene.remove(o); o.traverse && o.traverse(q => { if (q.isMesh) q.geometry.dispose(); }); }
-    for (const s of B.statics || []) { const i = STATIC.indexOf(s); if (i >= 0) STATIC.splice(i, 1); } for (const C of B.clams || []) { try { if (C && typeof clamKill === 'function') clamKill(C); else if (C && C.root) { scene.remove(C.root); const i = CLAM.list.indexOf(C); if (i >= 0) CLAM.list.splice(i, 1); } } catch (e) {} } } }
+function hxTear(I) { const B = I.B; if (!B) return; for (const o of [B.g, ...(B.extra || [])]) if (o) { scene.remove(o); o.traverse && o.traverse(q => { if (q.isMesh) q.geometry.dispose(); }); }
+  for (const s2 of B.statics || []) { const i = STATIC.indexOf(s2); if (i >= 0) STATIC.splice(i, 1); } for (const C of B.clams || []) { try { if (C && typeof clamKill === 'function') clamKill(C); else if (C && C.root) { scene.remove(C.root); const i = CLAM.list.indexOf(C); if (i >= 0) CLAM.list.splice(i, 1); } } catch (e) {} }
+  if (I.ledge) { const i = STATIC.indexOf(I.ledge); if (i >= 0) STATIC.splice(i, 1); } I.B = null; }
+function hxClearPieces() { const P = HXW.plan; if (!P) return; for (const sh of P.shards || []) if (sh.m) { scene.remove(sh.m); sh.m = null; } for (const I of P.inst) hxTear(I); }
 function hxReload() { for (const [k, ch] of [...chunks]) { if (!ch.hx && !(HXW.plan && hxIn(ch.cx * CH.size, ch.cz * CH.size))) continue; try { unloadChunk(ch); } catch (e) { console.warn('hex world unload', e); } chunks.delete(k); } }
 function hxBuild(seed) { hxClearPieces(); HXW.plan = null; const P = hxPlan(seed); HXW.seed = seed; HXW.n++; HXW.err = null; HXW.done = 0;
   const pick = P.roads.slice().sort((a, b) => b.n - a.n)[0], i = Math.min(pick.n, 6); let tx = pick.xs[i + 1] - pick.xs[i], tz = pick.zs[i + 1] - pick.zs[i]; const l = Math.hypot(tx, tz) || 1; P.start = { x: pick.xs[i] + tz / l * 2, z: pick.zs[i] - tx / l * 2, yaw: Math.atan2(tx / l, tz / l) }; return P; }
@@ -222,6 +240,14 @@ function hxTick(P, dt) { if (!HXW.on || !P) return; if (!HXW.plan) { try { hxBui
   if (HXW.sea) HXW.sea.position.set(HXW.C[0], -24, HXW.C[1]);
   { const S = HXW.plan.shards || []; for (const sh of S) { if (sh.got) continue; const d = Math.hypot(P.pos.x - sh.x, P.pos.z - sh.z); if (!sh.m && d < HXW.build) { const y = hxGround(sh.x, sh.z); sh.m = new THREE.Mesh(new THREE.OctahedronGeometry(.55, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(.4, 2.2, 2.6), toneMapped: false })); sh.m.position.set(sh.x, y + 1.3, sh.z); sh.m.scale.y = 1.8; scene.add(sh.m); }
       if (sh.m) { sh.m.rotation.y += dt * 2; sh.m.position.y += Math.sin(performance.now() / 300) * .004; if (d < 1.6 && Math.abs(P.pos.y + 1 - sh.m.position.y) < 2) { sh.got = true; scene.remove(sh.m); sh.m.geometry.dispose(); const n = S.filter(q => q.got).length; try { lootToast('SHARD ' + n + ' / ' + S.length + (n === S.length ? ' -- COLLECT MISSION DONE' : ''), 0x5fffd0); sfxSet('ping', .5, 1.6, 1.9); } catch (e) {} if (n === S.length) HXW.done++; } } } }
+  hxSky();
+  /* WADING: in a pond's water she moves at ~55% (this frame's horizontal step is pulled back), skates bleed speed, a splash now and then */
+  for (const I of HXW.plan.inst) { const W = I.B && I.B.water; if (!W) continue; const d = Math.hypot(P.pos.x - W.x, P.pos.z - W.z); if (d > W.r || P.pos.y > W.y - .12 || P.grind) { I.wading = false; continue; }
+    I.wading = true; HXW.wade = (HXW.wade || 0) + dt; const k = .45; P.pos.x -= P.vel.x * dt * k; P.pos.z -= P.vel.z * dt * k; if (P.sk && P.sk.v) { const e = Math.exp(-1.6 * dt); P.sk.v.x *= e; P.sk.v.z *= e; }
+    if (Math.hypot(P.vel.x, P.vel.z) > 1.5 && Math.random() < dt * 6) try { puff(new THREE.Vector3(P.pos.x + rand(-.3, .3), W.y + .05, P.pos.z + rand(-.3, .3)), new THREE.Vector3(rand(-1, 1), rand(1.5, 3), rand(-1, 1)), rand(.15, .3), .1, .05, 0xd8f4ff, 0x7fd0ff, true, 1, 1.2); } catch (e) {} }
+  /* TEARDOWN: an entity piece past HXW.build + 60 m comes down (its goal stays done); shards hide too */
+  for (const I of HXW.plan.inst) if (I.built && I.B && Math.hypot(P.pos.x - I.c[0], P.pos.z - I.c[1]) > HXW.build + 60) { hxTear(I); I.built = false; HXW.torn = (HXW.torn || 0) + 1; }
+  for (const sh of HXW.plan.shards || []) if (sh.m && !sh.got && Math.hypot(P.pos.x - sh.x, P.pos.z - sh.z) > HXW.build + 60) { scene.remove(sh.m); sh.m.geometry.dispose(); sh.m = null; }
   for (const I of HXW.plan.inst) { if (!I.built && I.P.build && Math.hypot(P.pos.x - I.c[0], P.pos.z - I.c[1]) < HXW.build) { I.built = true; try { I.B = I.P.build(I) || {}; } catch (e) { HXW.err = I.P.id + ': ' + e.message; console.warn('hex piece', I.P.id, e); } }
     if (!I.done && I.P.point) { let ok = false; try { ok = I.P.point.done(I, P); } catch (e) {} if (ok) { I.done = true; HXW.done++; const tot = HXW.plan.inst.filter(q => q.P.point).length; try { lootToast('PLOT CLEARED: ' + I.P.point.text + '  (' + HXW.done + ' / ' + tot + ')', 0x5fffd0); sfxSet('ping', .5, 1.4, 1.6); } catch (e) {} } } }
   HXW.toastT -= dt; if (HXW.toastT <= 0) { HXW.toastT = 1e9; try { const g = HXW.plan.inst.filter(q => q.P.point).map(q => q.P.point.text); lootToast('HEX WORLD: ' + g.length + ' PLOTS TO FIND -- ' + g.slice(0, 2).join(' / ') + (g.length > 2 ? ' ...' : ''), 0x5fffd0); } catch (e) {} } }
