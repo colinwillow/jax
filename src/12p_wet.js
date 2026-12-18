@@ -10,7 +10,7 @@
 // Perf LOOK: WET SHEEN ON / OFF, RAIN STREAKS ON / OFF (2196: rivulets down her sides, a few ALU, needs the sheen on), PUDDLES OFF / FEW (default) / MANY. Budget: puddles 1 draw (<= 24 quads), the sheen 0 draws (a few ALU in her shader).
 const WET = { on: (() => { try { return localStorage.getItem('jax.wetSheen') !== 'OFF'; } catch (e) { return true; } })(), k: 0, under: false,
   pud: (() => { try { const v = localStorage.getItem('jax.puddles'); return v === 'OFF' || v === 'MANY' ? v : 'FEW'; } catch (e) { return 'FEW'; } })(),
-  U: { uWet: { value: 0 }, uWetT: { value: 0 }, uStreak: { value: 1 } }, streak: (() => { try { return localStorage.getItem('jax.rainStreaks') !== 'OFF'; } catch (e) { return true; } })(), N: 24, list: [], at: new THREE.Vector3(1e9, 0, 1e9), rip: Array.from({ length: 24 }, () => new THREE.Vector4(0, 0, -99, 0)), ri: 0, stepT: 0, n: { rip: 0, steps: 0 } };
+  U: { uWet: { value: 0 }, uWetT: { value: 0 }, uStreak: { value: 1 } }, streak: (() => { try { return localStorage.getItem('jax.rainStreaks') !== 'OFF'; } catch (e) { return true; } })(), N: 32, list: [], at: new THREE.Vector3(1e9, 0, 1e9), rip: Array.from({ length: 24 }, () => new THREE.Vector4(0, 0, -99, 0)), ri: 0, stepT: 0, n: { rip: 0, steps: 0 } };
 /* metres per model unit, per hero material: a skinned body's units are whatever its armature scale makes them (her bones carry the .01), so it is MEASURED once a model
    shows up (wetScale: the posed skinned box in the world / the raw geometry box) */
 const WETS = new WeakMap(); function wetS(m, a) { let u = WETS.get(m); if (!u) { u = { s: { value: 1 }, a: { value: new THREE.Matrix3() } }; WETS.set(m, u); } return a ? u.a : u.s; }
@@ -44,11 +44,12 @@ function wetPatch(m) { if (!m || !m.isMeshStandardMaterial || m.userData.wetP) r
 // ---- the puddles
 const wetPud = (() => { const N = WET.N, g = new THREE.InstancedBufferGeometry(), P = new THREE.PlaneGeometry(1, 1); P.rotateX(-Math.PI / 2); g.index = P.index; g.setAttribute('position', P.attributes.position); g.setAttribute('uv', P.attributes.uv);
   const a = new Float32Array(N * 4); const A = new THREE.InstancedBufferAttribute(a, 4); A.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aP', A); g.instanceCount = 0;   /* x, y, z, size */
+  const Q = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4); Q.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aQ', Q);   /* (2204) its long axis (tx, tz) + length + width: a GUTTER puddle is a long strip along the kerb */
   const U = { uK: { value: 0 }, uT: { value: 0 }, uNight: { value: 0 }, uRip: { value: WET.rip } };
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6,
-    vertexShader: `attribute vec4 aP; varying vec2 vL; varying vec3 vW; varying float vS, vSeed;
-      void main() { vL = uv * 2. - 1.; vS = aP.w; vSeed = fract(aP.x * .137 + aP.z * .291); vec3 w = vec3(aP.x + position.x * aP.w, aP.y + .015, aP.z + position.z * aP.w); vW = w; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }`,
-    fragmentShader: `uniform float uK, uT, uNight; uniform vec4 uRip[24]; varying vec2 vL; varying vec3 vW; varying float vS, vSeed;
+    vertexShader: `attribute vec4 aP, aQ; varying vec2 vL; varying vec3 vW; varying float vS, vSeed, vK;
+      void main() { vL = uv * 2. - 1.; vS = abs(aP.w); vSeed = fract(aP.x * .137 + aP.z * .291); vec2 o = aQ.xy * position.x * aQ.z + vec2(-aQ.y, aQ.x) * position.z * aQ.w; vec3 w = vec3(aP.x + o.x, aP.y + .015, aP.z + o.y); vK = aP.w == 0. ? -9. : dot(o, -aP.w * vec2(-aQ.y, aQ.x)) / (aQ.w * .5);   /* (2204) a gutter's across coordinate, 1 = the far edge on the kerb side */ vW = w; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }`,
+    fragmentShader: `uniform float uK, uT, uNight; uniform vec4 uRip[24]; varying vec2 vL; varying vec3 vW; varying float vS, vSeed, vK;
       float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
       void main() { float r = length(vL); float edge = r + (vn(vL * 2.3 + vSeed * 17.) - .5) * .55 + (vn(vL * 5.1 + vSeed * 9.) - .5) * .18; float mask = 1. - smoothstep(.62, .86, edge); if (mask < .01) discard;
@@ -62,16 +63,41 @@ const wetPud = (() => { const N = WET.N, g = new THREE.InstancedBufferGeometry()
         vec3 neon = vec3(1., .25, .8) * b1 * 2.2 + vec3(.2, .95, 1.) * b2 * 2. + vec3(.6, .4, 1.) * smoothstep(.9, 1., vn(vec2(az * 3. + 9., .5))) * .6 * (1. - el);
         float fres = .45 + .55 * pow(1. - abs(V.y), 2.);
         vec3 c = (sky + neon * (.6 + .4 * uNight)) * fres;
-        c += vec3(.12, .14, .2) * (1. - mask) * 0.; gl_FragColor = vec4(c, mask * uK * (.7 + .25 * fres)); }` }));
+        float gk = 0.; if (vK > -8.) { float k = vK + n.x * 1.6 + n.y * 1.6 + (vn(vW.xz * 3.) - .5) * .25; gk = exp(-pow((k - .62) * 3.2, 2.)) + .35 * exp(-pow((k - .2) * 1.6, 2.));   /* the KERB's cyan lip mirrored in the gutter water, broken by the ripples */
+          c += vec3(.2, .9, 1.) * gk * (.55 + .7 * fres) + vec3(.06, .07, .1); }
+        c += vec3(.12, .14, .2) * (1. - mask) * 0.; gl_FragColor = vec4(c, mask * uK * (.7 + .25 * fres + .2 * gk)); }` }));
   m.frustumCulled = false; m.renderOrder = 4; m.visible = false; m.name = 'wet puddles'; scene.add(m); return m; })();
 function wetSpot(cx, cz, dens) { const h = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7 + 7.3) * 43758.5453; return s - Math.floor(s); }; if (h(cx, cz) > dens) return null;
   return { x: (cx + .2 + h(cz, cx) * .6) * 6, z: (cz + .2 + h(cx + 3, cz) * .6) * 6, s: 1.1 + h(cz + 1, cx + 2) * 1.6 }; }
 function wetPlace(P) { const dens = WET.pud === 'MANY' ? .34 : .14, L = WET.list; L.length = 0; const c = 6, cx0 = Math.floor(P.x / c), cz0 = Math.floor(P.z / c);
-  for (let a = -5; a <= 5 && L.length < WET.N; a++) for (let b = -5; b <= 5 && L.length < WET.N; b++) { const s = wetSpot(cx0 + a, cz0 + b, dens); if (!s) continue; if (Math.hypot(s.x - P.x, s.z - P.z) > 30) continue;
+  for (let a = -5; a <= 5 && L.length < WET.N - 10; a++) for (let b = -5; b <= 5 && L.length < WET.N - 10; b++) { const s = wetSpot(cx0 + a, cz0 + b, dens); if (!s) continue; if (Math.hypot(s.x - P.x, s.z - P.z) > 30) continue;
     let ok = true, y = 0; try { for (const [dx, dz] of [[0, 0], [s.s * .8, 0], [-s.s * .8, 0], [0, s.s * .8], [0, -s.s * .8]]) { const t = wxTop(s.x + dx, s.z + dz, 30); if (!Number.isFinite(t) || t > .35) { ok = false; break; } y = Math.max(y, t); } } catch (e) { ok = false; }   /* open, flat, low ground only */
-    if (ok) L.push({ x: s.x, y, z: s.z, s: s.s }); }
-  const a = wetPud.geometry.attributes.aP.array; L.forEach((q, i) => a.set([q.x, q.y, q.z, q.s], i * 4)); wetPud.geometry.instanceCount = L.length; wetPud.geometry.attributes.aP.needsUpdate = true; WET.at.set(P.x, 0, P.z); }
-function wetIn(x, z) { for (const q of WET.list) { const dx = x - q.x, dz = z - q.z; if (dx * dx + dz * dz < q.s * q.s * .45) return q; } return null; }
+    if (ok) L.push({ x: s.x, y, z: s.z, s: s.s, tx: 1, tz: 0, L: s.s, W: s.s }); }
+  wetGutterPlace(P, L);
+  const a = wetPud.geometry.attributes.aP.array, aq = wetPud.geometry.attributes.aQ.array; L.forEach((q, i) => { a.set([q.x, q.y, q.z, q.gut ? q.sg : 0], i * 4); aq.set([q.tx, q.tz, q.L, q.W], i * 4); }); wetPud.geometry.attributes.aQ.needsUpdate = true; wetPud.geometry.instanceCount = L.length; wetPud.geometry.attributes.aP.needsUpdate = true; WET.at.set(P.x, 0, P.z); }
+function wetIn(x, z) { for (const q of WET.list) { const dx = x - q.x, dz = z - q.z, u = (dx * q.tx + dz * q.tz) / q.L, v = (dz * q.tx - dx * q.tz) / q.W; if (u * u + v * v < .45) return q; } return null; }
+/* (2204) GUTTER PUDDLES (Colin's leftover: "puddles in the real street gutters"): the road meshes the street builder already made (01 SURFM, surf 'asphalt') are
+   read once each: their OUTER edges (a triangle edge no other triangle shares, the short .5 m steps along a street's side) ARE the gutter, the kerb right there.
+   Nothing in the city is changed: this only reads its geometry. Long strips hug the kerb (their kerb half runs under the sidewalk slab), the same draw. */
+const GUT = { seen: new WeakSet(), cell: new Map(), c: 6, n: 0, ms: 0 };
+function wetGutters() { if (typeof SURFM === 'undefined') return; const t0 = performance.now(), v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  for (const m of SURFM) { if (GUT.seen.has(m) || m.userData.surf !== 'asphalt' || !m.geometry || !m.parent) continue; GUT.seen.add(m); m.updateMatrixWorld(true);
+    const P = m.geometry.attributes.position, idx = m.geometry.index, nt = (idx ? idx.count : P.count) / 3, E = new Map(), W = [], key = i => { const o = i * 3; return Math.round(W[o] * 50) + ',' + Math.round(W[o + 2] * 50) + ',' + Math.round(W[o + 1] * 50); };
+    for (let i = 0; i < P.count; i++) { v[0].fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld); W.push(v[0].x, v[0].y, v[0].z); }
+    const K = []; for (let i = 0; i < P.count; i++) K.push(key(i));
+    for (let t = 0; t < nt; t++) { const ii = [0, 1, 2].map(k => idx ? idx.getX(t * 3 + k) : t * 3 + k); for (let e = 0; e < 3; e++) { const a = ii[e], b = ii[(e + 1) % 3], c = ii[(e + 2) % 3], ka = K[a], kb = K[b], k = ka < kb ? ka + '|' + kb : kb + '|' + ka, r = E.get(k); if (r) r.n++; else E.set(k, { n: 1, a, b, c }); } }
+    for (const e of E.values()) { if (e.n !== 1) continue; const ax = W[e.a * 3], az = W[e.a * 3 + 2], bx = W[e.b * 3], bz = W[e.b * 3 + 2], len = Math.hypot(bx - ax, bz - az); if (len < .05 || len > 1.2) continue;
+      const tx = (bx - ax) / len, tz = (bz - az) / len, mx = (ax + bx) / 2, mz = (az + bz) / 2, y = (W[e.a * 3 + 1] + W[e.b * 3 + 1]) / 2; if (y > .35) continue;
+      let nx = -tz, nz = tx; if ((W[e.c * 3] - mx) * nx + (W[e.c * 3 + 2] - mz) * nz < 0) { nx = -nx; nz = -nz; }   /* inward: toward the road */
+      const ck = Math.floor(mx / GUT.c) + ',' + Math.floor(mz / GUT.c); let C = GUT.cell.get(ck); if (!C) GUT.cell.set(ck, C = []); C.push({ x: mx, y, z: mz, tx, tz, nx, nz }); GUT.n++; } }
+  GUT.ms += performance.now() - t0; }
+function wetGutterPlace(P, L) { wetGutters(); if (!GUT.n) return; const dens = WET.pud === 'MANY' ? .5 : .26, h = (a, b) => { const s = Math.sin(a * 91.7 + b * 213.3 + 1.9) * 43758.5453; return s - Math.floor(s); }, cx0 = Math.floor(P.x / GUT.c), cz0 = Math.floor(P.z / GUT.c), G = [];
+  for (let a = -5; a <= 5; a++) for (let b = -5; b <= 5; b++) { const C = GUT.cell.get((cx0 + a) + ',' + (cz0 + b)); if (C) for (const g of C) G.push(g); }
+  G.sort((p, q) => Math.hypot(p.x - P.x, p.z - P.z) - Math.hypot(q.x - P.x, q.z - P.z)); const took = [];
+  for (const g of G) { if (L.length >= WET.N) break; if (Math.hypot(g.x - P.x, g.z - P.z) > 30) break; const gx = Math.round(g.x / 3.5), gz = Math.round(g.z / 3.5); if (h(gx, gz) > dens) continue;   /* a hashed few, every 3.5 m of kerb at most */
+    if (took.some(t => Math.hypot(t.x - g.x, t.z - g.z) < 3.6)) continue; const r = h(gz + 2, gx + 5), Lg = 1.7 + r * 2.4, Wg = .55 + h(gx + 7, gz) * .4, x = g.x + g.nx * Wg * .3, z = g.z + g.nz * Wg * .3;
+    let ok = true; try { const t = wxTop(x, z, 30); ok = Number.isFinite(t) && t <= .35; } catch (e) { ok = false; } if (!ok) continue;   /* not under a roof / a box */
+    took.push(g); L.push({ x, y: g.y, z, s: Wg, tx: g.tx, tz: g.tz, nx: g.nx, nz: g.nz, L: Lg, W: Wg, gut: 1, sg: g.nx * -g.tz + g.nz * g.tx >= 0 ? 1 : -1 });   /* sg: n = sg * perp(t) */ } }
 function wetRipple(x, z, t, w = 0) { const R = WET.rip[WET.ri]; WET.ri = (WET.ri + 1) % WET.rip.length; R.set(x, z, t, w); WET.n.rip++; }
 function wetLand(x, y, z, t) { if (!wetPud.visible || y > .5) return; if (wetIn(x, z)) wetRipple(x, z, t, 0); }   /* (10b) a drop landed: a ring if it landed in a puddle */
 // ---- the tick (10b's weather tick calls it)
@@ -97,4 +123,4 @@ setTimeout(() => { if (typeof perfRow !== 'function') return;
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); WET.pud = WET.pud === 'FEW' ? 'MANY' : WET.pud === 'MANY' ? 'OFF' : 'FEW'; try { localStorage.setItem('jax.puddles', WET.pud); } catch (er) {} WET.at.set(1e9, 0, 1e9); lb(); }); perfRow('LOOK', b);
   const c = document.createElement('button'), lc = () => c.textContent = 'RAIN STREAKS: ' + (WET.streak ? 'ON (rivulets run down her when wet)' : 'OFF'); lc();
   c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); WET.streak = !WET.streak; try { localStorage.setItem('jax.rainStreaks', WET.streak ? 'ON' : 'OFF'); } catch (er) {} lc(); }); perfRow('LOOK', c); }, 1700);
-try { JAX.WET = WET; JAX.wetPud = wetPud; } catch (e) {}
+try { JAX.WET = WET; JAX.wetPud = wetPud; JAX.GUT = GUT; } catch (e) {}
