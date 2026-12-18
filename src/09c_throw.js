@@ -162,7 +162,7 @@ function cookOver() { const P = player;
   explode(at, 1.7, .55, .6, false, 'boom'); const back = gravDir(new THREE.Vector3(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)));
   P.vel.x += back.x * 7; P.vel.z += back.z * 7; P.vel.y = Math.max(P.vel.y, 5); P.grounded = false; P.blastT = .4; P.hitT = .55; P.hitN = (P.hitN || 0) + 1; P.hitDmg = Math.max(P.hitDmg || 0, 1);
   shk('misc', .35); haptic(45); }
-setTimeout(() => { if (window.JAX) Object.assign(window.JAX, { COOK, cookTick }); }, 0);
+setTimeout(() => { if (window.JAX) Object.assign(window.JAX, { COOK, cookTick, cookIsNade, cookHeld }); }, 0);
 // ---------------------------------------------------------------- AIR GRENADE AIM: ARC+DOWN (his: "you press and hold on the grenade, so you can still throw the grenade
 // normally ... she still does the flying float and the little arc comes out and you can move it around -- but if you bring your thumb to the down position, the arc
 // will come closer and then go to the straight-down position. So you can do both"). In the air (AIRNADE.mode DROP), a HELD grenade opens the ground throw's own
