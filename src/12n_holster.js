@@ -11,7 +11,7 @@
 // is measured on her own thigh). Dual pistols (both hips, one hand each, staggered) come in a later pass. The old swap dip stands down while this is on.
 // Sandbox ?sb=holster (DEV PLACES: HOLSTER LAB): the clean pad, a HOLSTER / DRAW button (touch), d-pad DOWN on a pad. Perf PLAYER & MOVES: HOLSTER ANIM ON / OFF,
 // HOLSTER: DRAW s / PUT AWAY s / ARC. Debug: JAX.hdraw = { HDRAW, toggle(), stat() }.
-const HDRAW = { on: true, drawT: .58, putT: .62, gPut: .6, aPut: .28, gDraw: .36, bDraw: .74, readyF: .3, readyU: .2, readyDn: .42, arc: .06, cur: null, gl: {}, n: 0, err: [], sb: /[?&]sb=holster\b/.test(location.search), built: false };
+const HDRAW = { thrHold: .6, thrAfter: (() => { try { return localStorage.getItem('jax.thrpis') === 'SNAP' ? 'SNAP' : 'SPIN'; } catch (e) { return 'SPIN'; } })(), thrSpins: 0, on: true, drawT: .58, putT: .62, gPut: .6, aPut: .28, gDraw: .36, bDraw: .74, readyF: .3, readyU: .2, readyDn: .42, arc: .06, cur: null, gl: {}, n: 0, err: [], sb: /[?&]sb=holster\b/.test(location.search), built: false };
 try { const s = JSON.parse(localStorage.getItem('jax.hdraw') || '{}'); for (const k of ['on', 'drawT', 'putT', 'arc']) if (s[k] != null) HDRAW[k] = s[k]; } catch (e) {}
 function hdSave() { try { localStorage.setItem('jax.hdraw', JSON.stringify({ on: HDRAW.on, drawT: HDRAW.drawT, putT: HDRAW.putT, arc: HDRAW.arc })); } catch (e) {} }
 const hdSm = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
@@ -19,8 +19,15 @@ const _hdM = new THREE.Matrix4(), _hdM2 = new THREE.Matrix4(), _hdM3 = new THREE
 /* (09 pistolDraw asks, every frame) where the pistol lives this frame: null = as before (no anim). Starts a put-away / draw when its place should change */
 function hdrawHome(inHand, wr, rec) { const H = HDRAW; if (!H.on || !rec || !rec.holster || !wr || selecting || !model) { H.cur = null; return null; }
   const inNow = pisHome === wr, A = H.cur;
+  /* (his: 'every grenade throw fires the put-away -- she spins the pistol and holsters it in the hand holding the bomb') a THROW never plays the put-away / draw:
+     the gun just snaps to the hip for it and back after (the spin stays for real swaps). Held off while a throw is on + HDRAW.thrHold s after */
+  let thr = false; try { thr = nadeQuick() || (typeof gb !== 'undefined' && !!gb && !!(gb.stick || gb.air)) || (weapon() === 'grenade' && nadeShown) || !!player.nadePend; } catch (e) {}
+  /* (his: 'she could take the pistol out and spin it AFTER she throws') THROW PISTOL: SPIN AFTER (default) -- snapped away only while the bomb is in her hand; the moment
+     it has left, the DRAW plays with the spin flourish (below). SNAP BACK -- held off HDRAW.thrHold s more: the gun just snaps back */
+  if (thr) H.thrAt = clock; const hold = H.thrAfter === 'SPIN' ? thr : clock - (H.thrAt == null ? -9 : H.thrAt) < H.thrHold; if (hold) { if (A) { H.cur = null; H.thrSnaps = (H.thrSnaps || 0) + 1; } return null; }
   if (inNow && !A && pistol.visible) { wr.updateWorldMatrix(true, false); pistol.updateWorldMatrix(true, false); (H.gl[charId] || (H.gl[charId] = new THREE.Matrix4())).copy(wr.matrixWorld).invert().multiply(pistol.matrixWorld); }   /* the gun's own offset in her hand, kept fresh */
   if (!A) { if (pisHome && (pisHome === wr || pisHome === rec.holster) && inNow !== inHand && H.gl[charId] && !player.kd) { H.cur = { dir: inHand ? 'draw' : 'put', t: 0, T: inHand ? H.drawT : H.putT, sw: false, rec, wr, err: null }; H.n++;
+      if (inHand && H.thrAfter === 'SPIN' && clock - (H.thrAt == null ? -9 : H.thrAt) < 1.2) { H.thrSpins++; try { gunTwirl(pistol, 3, H.drawT * .7, H.drawT * .45, 'z'); sfxSet('whoosh', .28, 1.35, 1.55); } catch (e) {} }   /* the draw back from a throw: with the spin */
       try { sfxSet(inHand ? 'whoosh' : 'ui', inHand ? .22 : .12, 1.4, 1.6); } catch (e) {} } else return null; }
   const C = H.cur; if (C.rec !== rec || C.wr !== wr) { H.cur = null; return null; }
   return C.dir === 'put' ? (C.sw ? rec.holster : wr) : (C.sw ? wr : rec.holster); }
@@ -68,6 +75,8 @@ HDRAW.e2 = 0;
 setTimeout(() => { if (window.JAX) window.JAX.hdraw = { HDRAW, toggle: hdToggle, tr: () => HDRAW.lastTr, freeze: u => { HDRAW.freeze = u; }, stat: () => ({ cur: HDRAW.cur ? { dir: HDRAW.cur.dir, t: +HDRAW.cur.t.toFixed(2), sw: HDRAW.cur.sw } : null, n: HDRAW.n, err: HDRAW.err, hol: HOL.on, inHand: pisHome === handBone() }) };
   if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'HOLSTER ANIM: ' + (HDRAW.on ? 'ON (put away / draw play: the hand takes the gun to the thigh and back)' : 'OFF (old: the gun jumps)'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HDRAW.on = !HDRAW.on; hdSave(); l(); }); perfRow('PLAYER & MOVES', b);
+  const b2 = document.createElement('button'), l2 = () => b2.textContent = 'THROW PISTOL: ' + (HDRAW.thrAfter === 'SPIN' ? 'SPIN AFTER (snaps to the hip for the throw, drawn back with the spin)' : 'SNAP BACK (to the hip and back, no anim)'); l2();
+  b2.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HDRAW.thrAfter = HDRAW.thrAfter === 'SPIN' ? 'SNAP' : 'SPIN'; try { localStorage.setItem('jax.thrpis', HDRAW.thrAfter); } catch (er) {} l2(); }); perfRow('PLAYER & MOVES', b2);
   if (typeof perfStep !== 'function') return; const st = (lab, k, s, lo, hi, f) => perfStep(lab, () => HDRAW[k], v => { HDRAW[k] = Math.round(v * 100) / 100; hdSave(); }, s, lo, hi, f);
   st('HOLSTER: DRAW TIME', 'drawT', .02, .2, 1.2, v => (+v).toFixed(2) + ' s'); st('HOLSTER: PUT AWAY TIME', 'putT', .02, .2, 1.2, v => (+v).toFixed(2) + ' s'); st('HOLSTER: ARC OUT', 'arc', .01, 0, .2, v => (+v * 100).toFixed(0) + ' cm'); }, 0);
 // ---------------------------------------------------------------- DUAL PISTOLS: BOTH HIPS (the left gun -- 09's reflected copy, pistolL -- on its own LEFT thigh mount, 07 rec.holsterLM:

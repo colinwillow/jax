@@ -2749,7 +2749,7 @@ const FLOUR = { on: true, rapid: .6, last: -9, prev: -9, t: 9, d: .7, kind: null
     rpg: { d: .45, dip: .14, at: 'end' }, homing: { d: .45, dip: .14, at: 'end' } } };
 try { if (localStorage.getItem('jax.flourish') === '0') FLOUR.on = false; } catch (e) {}
 function flourishSwapNote() { FLOUR.prev = FLOUR.last; FLOUR.last = clock; } /* (06 swapTo) */
-function flourishStart(at = 'end') { const w = weapon(), K = FLOUR.K[w]; if (!FLOUR.on || !K || K.at !== at || FLOUR.last - FLOUR.prev < FLOUR.rapid) return;
+function flourishStart(at = 'end') { const w = weapon(), K = FLOUR.K[w]; if (!FLOUR.on || !K || K.at !== at || FLOUR.last - FLOUR.prev < FLOUR.rapid) return; try { if (clock - (HDRAW.thrAt == null ? -9 : HDRAW.thrAt) < (HDRAW.thrAfter === 'SPIN' ? .05 : HDRAW.thrHold + .3)) return; } catch (e) {} /* (12n) back from a THROW: no spin (real swaps keep it) */
   FLOUR.kind = w; FLOUR.t = 0; FLOUR.d = K.d; FLOUR.p0 = null; twirlStop();
   if (K.dip) { sfxSet('clang', .32, .62, .72); return; } sfxSet('whoosh', .3, 1.35, 1.55);
   const o = isPis() ? pistol : longGun; gunTwirl(o, K.spins, K.d * .58, K.d * .24, K.ax); }
