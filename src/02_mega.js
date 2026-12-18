@@ -9,7 +9,7 @@
 //      ACCENT (glass / vents / tech / neon / hazard -- one PALETTE per structure, so it reads as one building); tower levels are all energy glass.
 //   4. Hollow inside (2 m rooms you walk into), every cell breakable and collapsing like the rest.
 // One per chunk in the MEGA themes (megablock / megaport), plus a satellite in town / industrial / outpost chunks.
-const MEGA = { tile: 6, lvl: 5, maxTiles: 7, minTiles: 3, box: 4, towerP: .45,
+const MEGA = { cgHollow: false, tile: 6, lvl: 5, maxTiles: 7, minTiles: 3, box: 4, towerP: .45,
   palettes: [ { name: 'glass', acc: ['pj4', 'pj4', 'pj8'], low: 'pj5' }, { name: 'industrial', acc: ['pj7', 'pj8', 'pj7'], low: 'pj10' },
     { name: 'neon', acc: ['pj9', 'pj4', 'pj9'], low: 'pj5' }, { name: 'tech', acc: ['pj8', 'pj4', 'pj7'], low: 'pj5' } ] };
 // (build 161) THE OLD STYLES, GENERATED: the same grammar in the plain painted blocks (family 'base', the colour picks the painted atlas tile).
@@ -56,7 +56,7 @@ function megaEmit(Pl, skip) {
       const exW = la === 0 && hAt(ta - 1, tb) < lvlN, exE = la === T - 1 && hAt(ta + 1, tb) < lvlN, exS = lb === 0 && hAt(ta, tb - 1) < lvlN, exN = lb === T - 1 && hAt(ta, tb + 1) < lvlN;
       const exX = exW || exE, exZ = exS || exN, ext = exX || exZ;
       let fam = null;
-      if (lc === 0) fam = b === 0 ? (ext ? 'pj5' : 'pj0') : ext ? (b === topY ? 'pj3' : 'pj2') : 'pj0';
+      if (lc === 0) { if (MEGA.cgHollow && !ext && b !== 0 && b !== topY) continue; fam = b === 0 ? (ext ? 'pj5' : 'pj0') : ext ? (b === topY ? 'pj3' : 'pj2') : 'pj0'; }   /* (12m CITY GRID) cgHollow: no inner floor slabs between the ground + the roof (the cell budget) */
       else if (ext) { const along = exX ? lb : la, mid = along >= 2 && along <= 3, dirA = exW ? -1 : exE ? 1 : 0, dirB = exS ? -1 : exN ? 1 : 0, dk = [ta, tb, dirA, dirB].join(',');
         if (exX && exZ) fam = 'pj1';
         else if ((exX && (lb === 0 || lb === T - 1) && !hAt(ta, tb + (lb === 0 ? -1 : 1))) || (exZ && (la === 0 || la === T - 1) && !hAt(ta + (la === 0 ? -1 : 1), tb))) fam = 'pj6';
@@ -309,6 +309,7 @@ function* genChunkG(cx, cz) {
   const ch = { cx, cz, keys: [], sids: [], statics: [], barrels: [], pickups: [], decor: [], golems: [], lamps: [], crystals: [] };
   chunks.set(cx + ',' + cz, ch);
   CURV.mask = null;   /* (2013) a build stopped mid-way never left its mask on */
+  if (CGR_READY && CGR.on) return yield* cgChunkG(ch);   /* (12m CITY GRID sandbox) the patch's chunks come from the plan */
   if (bkChunkSkip(cx, cz) || (typeof arnChunkSkip === 'function' && arnChunkSkip(cx, cz)) || (typeof conChunkSkip === 'function' && conChunkSkip(cx, cz)) /* (05za) the Construct: its own dimension */) { ch.skip = 1; return ch; }   /* + (05y) the ball arena's ground */   /* (05m) the bike's track zone (?sb=bike) stays clear */   /* (05m) the bike's track zone (?sb=bike) stays clear */
   CUR = ch; recording = true; const gt0 = performance.now(), GT = GENT.last = { at: gt0, id: cx + ',' + cz }; let gt = gt0; const gm = k => { const t = performance.now(); GT[k] = (GT[k] || 0) + t - gt; gt = t; };
   const themeName = themePick(R, distTW(cx, cz)), T = THEMES[themeName]; // (build 200) weighted: mostly city   /* (2002) its DISTRICT's weights (01 distTW) */
