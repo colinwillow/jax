@@ -29,23 +29,82 @@ function capBuild() { capClear(); const P = player; let spot = null;
 function capClear() { const G = CAP.G; if (G) { scene.remove(G.g); scene.remove(G.hatch); const i = NATO.list.indexOf(G.o); if (i >= 0) { for (const q of [G.o.m, G.o.sh, G.o.tf]) scene.remove(q); NATO.list.splice(i, 1); } const si = STATIC.indexOf(G.o.st); if (si >= 0) STATIC.splice(si, 1); }
   for (const b of CAP.bots) scene.remove(b.m); CAP.bots.length = 0; if (CAP.burner) scene.remove(CAP.burner.m); CAP.burner = null; for (const W of CAP.wraps) scene.remove(W.V.g); CAP.wraps.length = 0; CAP.G = null; }
 // ---------------------------------------------------------------- the bots: REPAIR (small, welding, they rush in when it's hurt) + the BURNER (flies in, burns vines)
-function capBotMesh(burner) { const g = new THREE.Group(), dark = new THREE.MeshStandardMaterial({ color: burner ? 0x3a2a24 : 0x2c3038, metalness: .7, roughness: .4, flatShading: true });
-  const body = new THREE.Mesh(new THREE.BoxGeometry(burner ? .9 : .55, burner ? .5 : .45, burner ? 1.1 : .55), dark); g.add(body);
-  const eye = new THREE.Mesh(new THREE.BoxGeometry(burner ? .5 : .32, .1, .05), new THREE.MeshBasicMaterial({ color: burner ? 0xff7a1a : 0xff2a4a })); eye.position.set(0, .06, burner ? .56 : .29); g.add(eye);
-  if (burner) { const nz = new THREE.Mesh(new THREE.CylinderGeometry(.08, .14, .6, 6).rotateX(Math.PI / 2), dark); nz.position.set(0, -.3, .5); g.add(nz); for (const s of [-1, 1]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(.35, .35, .06, 10), dark); r.position.set(s * .7, .2, 0); g.add(r); } }
-  else { const arm = new THREE.Mesh(new THREE.BoxGeometry(.07, .07, .45), dark); arm.position.set(.2, -.1, .35); g.add(arm); for (const s of [-1, 1]) { const l = new THREE.Mesh(new THREE.BoxGeometry(.08, .35, .08), dark); l.position.set(s * .2, -.36, 0); g.add(l); } }
-  const bc = new THREE.Mesh(new THREE.BoxGeometry(.16, .16, .16), new THREE.MeshBasicMaterial({ color: 0xff2a3a })); bc.position.y = burner ? .38 : .32; bc.name = 'beacon'; g.add(bc); if (!burner) g.scale.setScalar(1.35);   /* a blinking beacon: you can find them */
-  g.traverse(q => { q.castShadow = true; }); scene.add(g); return g; }
-function capSpawnBots(n = 3) { const G = CAP.G; if (!G || G.sealed) return; for (let i = 0; i < n; i++) { const m = capBotMesh(false); m.position.copy(G.bay).add(new THREE.Vector3((Math.random() - .5) * 1.2, .5, (Math.random() - .5) * 1.2));
-    CAP.bots.push({ m, hp: 2, st: 'run', t: 0, a: i / n * 6.283 + Math.random(), sp: 0 }); }
+/* REAL ROBOTS (Colin: "make the repair bots look like real robots"). Each bot is ONE draw: its bevelled parts are merged into one geometry with a bone index
+   per vertex, and a small skeleton of empties (body > head, shoulder > elbow > torch x2, hip > knee x4 -- or the burner's nozzle + 4 rotors) is posed in JS
+   each frame and handed to the shader as a mat4 array. Dark metal + neon accents, panel lines, a hazard decal, a visor eye, an antenna beacon.
+   Vertex colour + an emissive tag (1 eye, 2 beacon, 3 torch / pilot flame, 4 neon) -- the GLLIT band light like the rest of the sandbox. */
+function capBev(w, h, d, b = .018) { const s = new THREE.Shape(), x = w / 2 - b, y = h / 2 - b; s.moveTo(-x, -y); s.lineTo(x, -y); s.lineTo(x, y); s.lineTo(-x, y); s.lineTo(-x, -y);
+  const g = new THREE.ExtrudeGeometry(s, { depth: Math.max(.001, d - 2 * b), bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 1, curveSegments: 1 }); g.translate(0, 0, -(d - 2 * b) / 2); return g.toNonIndexed(); }
+const CAPC = { dark: [.16, .18, .22], mid: [.24, .27, .32], deep: [.08, .09, .11], tank: [.36, .14, .1], warn: [.95, .72, .12] };
+function capRig(spec) { const pos = [], nor = [], col = [], bon = [], emi = [], bones = [];
+  spec.forEach((P, i) => { const o = new THREE.Object3D(); o.position.set(...P.at); (P.parent >= 0 ? bones[P.parent] : null)?.add(o); bones.push(o);
+    for (const [g0, c, e, t, r] of P.g) { const g = g0.index ? g0.toNonIndexed() : g0.clone(); if (r) g.rotateX(r[0] || 0).rotateY(r[1] || 0).rotateZ(r[2] || 0); if (t) g.translate(...t); g.computeVertexNormals();
+      const n = g.attributes.position.count; pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); for (let k = 0; k < n; k++) { col.push(...c); bon.push(i); emi.push(e || 0); } } });
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setAttribute('aBone', new THREE.Float32BufferAttribute(bon, 1)); geo.setAttribute('aE', new THREE.Float32BufferAttribute(emi, 1));
+  const NB = bones.length, U = { uB: { value: bones.map(() => new THREE.Matrix4()) }, uEye: { value: new THREE.Color(0xff2a4a) }, uBea: { value: new THREE.Color(0xff2a3a) }, uTorch: { value: new THREE.Color(0x7fd0ff) }, uNeon: { value: new THREE.Color(0x40f0ff) },
+    uHit: { value: 0 }, uSunD: NATU.uSunD, uSunC: NATU.uSunC, uAmb: NATU.uAmb };
+  const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: U, vertexColors: true,
+    vertexShader: `attribute float aBone, aE; uniform mat4 uB[${NB}]; varying vec3 vC, vN, vV; varying float vE;
+      void main() { mat4 B = uB[int(aBone + .5)]; vec4 lp = B * vec4(position, 1.); vN = normalize(normalMatrix * (mat3(B) * normal)); vC = color; vE = aE; vec4 mv = modelViewMatrix * lp; vV = -mv.xyz; gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: GLLIT + `uniform vec3 uEye, uBea, uTorch, uNeon; uniform float uHit; varying vec3 vC, vN, vV; varying float vE;
+      void main() { vec3 c = band(vC, vN) * 1.25; vec3 v = normalize(vV); float rim = pow(1. - max(dot(normalize(vN), v), 0.), 3.); c += vec3(.25, .3, .4) * rim * .5;   /* metal: a cool rim */
+        float sp = pow(max(dot(reflect(-normalize(uSunD), normalize(vN)), v), 0.), 24.); c += uSunC * sp * .35;
+        if (vE > .5) c = vE < 1.5 ? uEye : vE < 2.5 ? uBea : vE < 3.5 ? uTorch : uNeon;
+        gl_FragColor = vec4(mix(c, vec3(1.), uHit), 1.); }` }));
+  m.frustumCulled = false; m.castShadow = true; scene.add(m); return { m, bones, U }; }
+function capRigSync(R) { R.bones[0].updateMatrixWorld(true); R.bones.forEach((b, i) => R.U.uB.value[i].copy(b.matrixWorld)); }
+function capBotMesh(burner) { const C = CAPC, S = THREE.SphereGeometry, Cy = THREE.CylinderGeometry, B = capBev;
+  if (!burner) { const sp = [
+      { parent: -1, at: [0, 0, 0], g: [[B(.56, .26, .66), C.dark], [B(.4, .08, .46, .012), C.mid, 0, [0, .16, -.04]], [B(.58, .012, .012, .004), C.deep, 0, [0, .05, 0]], [B(.012, .012, .62, .004), C.deep, 0, [0, .135, 0]],
+        [new THREE.BoxGeometry(.02, .035, .5), C.mid, 4, [.285, 0, 0]], [new THREE.BoxGeometry(.02, .035, .5), C.mid, 4, [-.285, 0, 0]], [new THREE.BoxGeometry(.13, .006, .13), C.warn, 0, [.12, .203, .08]],
+        [new THREE.BoxGeometry(.04, .006, .13), C.deep, 0, [.12, .207, .08]], [B(.2, .1, .1, .012), C.mid, 0, [0, -.12, -.26]], [new Cy(.045, .06, .06, 8), C.deep, 3, [0, -.17, -.26]]] },   /* 0 body: shell, top plate, panel lines, neon strips, hazard decal, a belly thruster */
+      { parent: 0, at: [0, .14, .3], g: [[B(.3, .15, .16, .02), C.dark, 0, [0, .06, .04]], [new THREE.BoxGeometry(.22, .045, .02), C.dark, 1, [0, .07, .125]], [B(.32, .03, .04, .008), C.mid, 0, [0, .14, .06]],
+        [new Cy(.01, .012, .22, 5), C.deep, 0, [-.1, .24, -.02]], [new S(.035, 8, 6), C.dark, 2, [-.1, .36, -.02]]] },   /* 1 head: visor, eye strip, brow, antenna + beacon */
+      ...[1, -1].flatMap(sd => [
+        { parent: 0, at: [sd * .31, .02, .2], g: [[new S(.07, 8, 6), C.mid], [B(.075, .075, .24, .012), C.dark, 0, [0, 0, .12]], [new THREE.BoxGeometry(.08, .012, .1), C.mid, 4, [0, .04, .12]]] },   /* shoulder */
+        { parent: -2, at: [0, 0, .24], g: [[new S(.05, 8, 6), C.mid], [B(.06, .06, .22, .01), C.dark, 0, [0, 0, .11]]] },   /* elbow */
+        { parent: -2, at: [0, 0, .22], g: [[new Cy(.028, .022, .1, 8), C.mid, 0, [0, 0, .05], [Math.PI / 2, 0, 0]], [new S(.022, 6, 5), C.dark, 3, [0, 0, .11]]] }]),   /* torch */
+      ...[[1, 1], [-1, 1], [1, -1], [-1, -1]].flatMap(([sx, sz]) => [
+        { parent: 0, at: [sx * .25, -.06, sz * .26], g: [[new S(.055, 8, 6), C.mid], [B(.05, .05, .26, .01), C.dark, 0, [0, 0, .13]]] },   /* hip > thigh */
+        { parent: -2, at: [0, 0, .26], g: [[new S(.04, 6, 5), C.mid], [B(.045, .045, .34, .01), C.dark, 0, [0, 0, .17]], [B(.08, .03, .08, .01), C.deep, 0, [0, 0, .34]]] }])];   /* knee > shin + foot */
+    sp.forEach((P, i) => { if (P.parent < -1) P.parent = i + P.parent + 1; });   /* relative parents (-2 = the part before) */
+    const R = capRig(sp); R.kind = 'repair'; R.arm = [[2, 3, 4], [5, 6, 7]]; R.leg = [[8, 9, 1, 1], [10, 11, -1, 1], [12, 13, 1, -1], [14, 15, -1, -1]]; R.m.scale.setScalar(1.3); return R; }
+  const sp = [
+    { parent: -1, at: [0, 0, 0], g: [[B(.62, .3, .86, .03), C.dark], [B(.5, .06, .6, .012), C.mid, 0, [0, .18, -.05]], [new Cy(.15, .15, .62, 12), C.tank, 0, [0, .32, -.1], [0, 0, Math.PI / 2]], [new Cy(.155, .155, .06, 12), C.warn, 0, [.18, .32, -.1], [0, 0, Math.PI / 2]],
+      [new Cy(.155, .155, .06, 12), C.warn, 0, [-.18, .32, -.1], [0, 0, Math.PI / 2]], [new THREE.BoxGeometry(.4, .05, .02), C.dark, 1, [0, .03, .44]], [new THREE.BoxGeometry(.02, .04, .7), C.mid, 4, [.31, 0, 0]], [new THREE.BoxGeometry(.02, .04, .7), C.mid, 4, [-.31, 0, 0]],
+      ...[[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([sx, sz]) => [new THREE.BoxGeometry(.42, .04, .05), C.mid, 0, [sx * .38, .1, sz * .34], [0, sx * sz * .6, 0]]), [new S(.03, 6, 5), C.dark, 2, [0, .48, -.1]]] },   /* 0 body + fuel tank + struts */
+    { parent: 0, at: [0, -.14, .4], g: [[new Cy(.05, .085, .46, 10), C.mid, 0, [0, 0, .2], [Math.PI / 2, 0, 0]], [new Cy(.07, .07, .05, 10), C.deep, 3, [0, 0, .45], [Math.PI / 2, 0, 0]], [new Cy(.02, .02, .3, 5), C.tank, 0, [0, .08, -.05], [Math.PI / 2, 0, 0]]] },   /* 1 nozzle + fuel line */
+    ...[[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([sx, sz]) => ({ parent: 0, at: [sx * .55, .14, sz * .5], g: [[new Cy(.04, .05, .08, 8), C.mid], [new THREE.BoxGeometry(.56, .012, .06), C.deep, 0, [0, .05, 0]], [new THREE.BoxGeometry(.06, .012, .56), C.deep, 0, [0, .05, 0]], [new THREE.TorusGeometry(.3, .015, 4, 18), C.mid, 4, [0, .05, 0], [Math.PI / 2, 0, 0]]] }))];   /* 2-5 rotors in guards */
+  const R = capRig(sp); R.kind = 'burner'; R.U.uEye.value.setHex(0xff7a1a); R.U.uTorch.value.setHex(0xffa030); R.U.uNeon.value.setHex(0xff5a20); return R; }
+function capBotPose(b, dt, G) { const R = b.R, bo = R.bones, t = b.t, P = player.pos, wp = b.m.position;
+  const un = Math.min(1, Math.max(0, (t - b.dl) / .7)), e = un * un * (3 - 2 * un);   /* UNFOLD out of the hatch */
+  const moving = b.st === 'run', weld = b.st === 'weld'; b.ph += dt * (moving ? 13 : 0);
+  bo[0].position.y = (weld ? -.05 : 0) + Math.sin(t * (weld ? 6 : 12)) * (weld ? .012 : .02); bo[0].rotation.set(-b.hit * .7 + (moving ? .08 : 0), 0, Math.sin(t * 3.1) * .03);
+  for (const [h, k, sx, sz] of R.leg) { const pair = (sx * sz > 0) ? 0 : Math.PI, lift = moving ? Math.max(0, Math.sin(b.ph + pair)) : 0, sw = moving ? Math.cos(b.ph + pair) * .32 : 0;
+    bo[h].rotation.set(0, 0, 0); bo[h].rotation.order = 'YXZ'; bo[h].rotation.y = Math.atan2(sx, sz) + sw * sz; bo[h].rotation.x = (-1.4 + .8 * e) - lift * .4 - (weld ? -.12 : 0); bo[k].rotation.x = -1 + 2.9 * e - lift * .3; }
+  // the head: glances at her when she's close, else watches the weld / the way
+  const dP = Math.hypot(P.x - wp.x, P.z - wp.z), look = dP < 6 ? Math.atan2(P.x - wp.x, P.z - wp.z) : Math.atan2(G.x - wp.x, G.z - wp.z); let yaw = look - b.m.rotation.y; yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw));
+  b.hy = (b.hy || 0) + (Math.max(-1.1, Math.min(1.1, yaw)) - (b.hy || 0)) * Math.min(1, dt * 6); bo[1].rotation.set((1 - e) * .8 + (weld ? .25 : 0) + (dP < 6 ? -.15 : 0), b.hy, 0);
+  R.arm.forEach(([s, el, tc], i) => { const act = weld && Math.floor(t * 1.1 + i * .5) % 2 === i;   /* the arms take turns */
+    if (act) { bo[s].rotation.set(.35 + Math.sin(t * 9 + i) * .05, (i ? 1 : -1) * .25, 0); bo[el].rotation.set(.55 + Math.sin(t * 15) * .1, 0, 0); bo[tc].rotation.set(.2 + Math.sin(t * 31) * .08, 0, 0); }
+    else { bo[s].rotation.set(1.2 - .3 * e * (moving ? 0 : 1) + (1 - e) * .6, (i ? 1 : -1) * .1, 0); bo[el].rotation.set(-1.9 * e, 0, 0); bo[tc].rotation.set(.3, 0, 0); } });
+  R.U.uHit.value = Math.max(0, b.hit) * 1.4; b.hit = Math.max(0, b.hit - dt * 4); R.U.uBea.value.setHex(Math.sin(t * 12) > 0 ? 0xff2a3a : 0xffe0e0);
+  b.m.updateMatrixWorld(); capRigSync(R); }
+function capTip(b, i) { const R = b.R, tc = R.bones[R.arm[i][2]]; return _capv.set(0, 0, .11).applyMatrix4(tc.matrixWorld).applyMatrix4(b.m.matrixWorld); }
+function capSpawnBots(n = 3) { const G = CAP.G; if (!G || G.sealed) return; for (let i = 0; i < n; i++) { const R = capBotMesh(false), m = R.m; m.position.copy(G.bay).add(new THREE.Vector3((Math.random() - .5) * 1.2, -.3, (Math.random() - .5) * 1.2));
+    CAP.bots.push({ R, m, hp: 2, st: 'out', t: 0, dl: i * .35, a: i / n * 6.283 + Math.random(), sp: 0, ph: Math.random() * 6, hit: 0 }); }
   for (let k = 0; k < 10; k++) spawnDebris(G.bay.x, G.bay.y + .2, G.bay.z, (Math.random() - .5) * 3, 2 + Math.random() * 2, (Math.random() - .5) * 3, 0xff3050, .06, .5, 8); try { natTone(220, AC.currentTime, .3, .05, 'square'); natTone(330, AC.currentTime + .12, .3, .05, 'square'); } catch (e) {} capSay('REPAIR BOTS!'); }
-function capBotDie(b, i) { try { explodeSmall(b.m.position.clone()); sfxImpact('metal', true, .7); } catch (e) {} scene.remove(b.m); CAP.bots.splice(i, 1); }
+function capPopFx(p, burner) { const c = p.clone(); try { for (let q = 0; q < 14; q++) spawnDebris(c.x, c.y + .1, c.z, (Math.random() - .5) * 7, 2 + Math.random() * 5, (Math.random() - .5) * 7, q % 4 ? 0x2a2f38 : (burner ? 0xff6a20 : 0x40f0ff), .05 + Math.random() * .08, .9 + Math.random() * .6, 12);   /* a pop of PARTS */
+    for (let q = 0; q < 10; q++) puff(c, new THREE.Vector3((Math.random() - .5) * 10, Math.random() * 6, (Math.random() - .5) * 10), .25, .1, .02, facE(0xffffff), facE(burner ? 0xffa040 : 0x7fd0ff), true, 1, 1.5, -10);   /* + sparks */
+    explodeSmall(c); sfxSet('imp_knock', .6, 1.1, 1.3, c); sfxImpact('metal', true, .7); } catch (e) {} }
+function capBotDie(b, i) { capPopFx(b.m.position, false); scene.remove(b.m); b.m.geometry.dispose(); CAP.bots.splice(i, 1); }
 // ---------------------------------------------------------------- the plant bomb on the generator: BURST / BURN / SEAL by its state
 function capTarget(p) { const G = CAP.G; if (!G || G.sealed) return null; return Math.hypot(p.x - G.x, p.z - G.z) < 4.5 ? { kind: 'gen', G, x: G.x, z: G.z, y0: G.y0, r: 1.55, h: G.h } : null; }
 function capPop(p, Tg) { const G = Tg.G; try { natSporeBurst(p); natSndGrow(); } catch (e) {}
   const V = natVines(Tg, natRng(Math.floor(Math.random() * 1e9))); V.g.position.set(G.x, G.y0, G.z); scene.add(V.g); const st = capState(G);
   const W = { V, G, t: 0, mode: st === CAPST.HEALTHY ? 'burst' : st === CAPST.DAMAGED ? 'burn' : 'seal', done: false, sp: 0 }; CAP.wraps.push(W);
-  if (W.mode === 'burn') { const m = capBotMesh(true); m.position.set(G.x + 22, G.y0 + 12, G.z - 14); CAP.burner = { m, hp: 4, W, st: 'fly', t: 0 }; } }
+  if (W.mode === 'burn') { const R = capBotMesh(true), m = R.m; m.scale.setScalar(1.2); m.position.set(G.x + 22, G.y0 + 12, G.z - 14); CAP.burner = { R, m, hp: 4, W, st: 'fly', t: 0, hit: 0 }; } }
 function capWrapTick(W, dt) { const G = W.G, U = W.V.U; W.t += dt;
   if (W.mode === 'burst') { U.uGr.value = Math.min(1, W.t / 1.1); U.uTi.value = Math.min(.6, Math.max(0, (W.t - .9) / .5));
     if (W.t > 1.45 && !W.done) { W.done = true;   /* IT BURSTS OUT: a power surge throws the vines off */
@@ -80,14 +139,17 @@ function capTick(dt) { const G = CAP.G; if (!G) return; G.t += dt; const st = ca
     if (k < .6 && !CAP.bots.length) { CAP.cd -= dt; if (CAP.cd <= 0) { capSpawnBots(3); CAP.cd = 7; } } else if (k >= .6) CAP.cd = 2.5; }
   else { G.core.material.color.setHex(0x101410); for (const c of G.cracks) c.visible = false; G.seg.forEach(b => b.material.color.setHex(0x1a2a1a)); G.halo.material.opacity = 0; }
   G.hitT = Math.max(0, G.hitT - dt * 3);
-  for (let i = CAP.bots.length - 1; i >= 0; i--) { const b = CAP.bots[i], p = b.m.position; b.t += dt; { const bc = b.m.getObjectByName('beacon'); if (bc) bc.material.color.setHex(Math.sin(b.t * 12) > 0 ? 0xff2a3a : 0xffe0e0); }
-    const tx = G.x + Math.cos(b.a) * 1.75, tz = G.z + Math.sin(b.a) * 1.75, dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz);
-    if (d > .2) { const s = Math.min(d, dt * 5.5); p.x += dx / d * s; p.z += dz / d * s; b.m.rotation.y = Math.atan2(dx, dz); p.y = natTop(p.x, p.z) + .55 + Math.abs(Math.sin(b.t * 14)) * .08; }
-    else { b.m.rotation.y = Math.atan2(G.x - p.x, G.z - p.z); p.y = G.y0 + .55; G.hp = Math.min(CAP.max, G.hp + dt * 1.6); b.sp -= dt;   /* WELD */
-      if (b.sp <= 0) { b.sp = .07; _capv.set(p.x + (G.x - p.x) * .3, p.y - .05, p.z + (G.z - p.z) * .3); for (let j = 0; j < 2; j++) spawnDebris(_capv.x, _capv.y, _capv.z, (Math.random() - .5) * 2.5, Math.random() * 2, (Math.random() - .5) * 2.5, j ? 0xbfe8ff : 0x4fa8ff, .035, .3, 10); } }
-    if (G.hp >= CAP.max) { b.a += dt; } }
+  for (let i = CAP.bots.length - 1; i >= 0; i--) { const b = CAP.bots[i], p = b.m.position; b.t += dt;
+    const tx = G.x + Math.cos(b.a) * 1.85, tz = G.z + Math.sin(b.a) * 1.85, dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz), gy = natTop(p.x, p.z) + .32;
+    if (b.st === 'out') { p.y += (gy - p.y) * Math.min(1, dt * 5); if (b.t > b.dl + .8) b.st = 'run'; b.m.rotation.y += dt * 2; }   /* rising out of the hatch, unfolding */
+    else if (d > .25) { b.st = 'run'; const s = Math.min(d, dt * 4.5); p.x += dx / d * s; p.z += dz / d * s; let r = Math.atan2(dx, dz) - b.m.rotation.y; r = Math.atan2(Math.sin(r), Math.cos(r)); b.m.rotation.y += r * Math.min(1, dt * 8); p.y = natTop(p.x, p.z) + .32; }
+    else { b.st = 'weld'; let r = Math.atan2(G.x - p.x, G.z - p.z) - b.m.rotation.y; r = Math.atan2(Math.sin(r), Math.cos(r)); b.m.rotation.y += r * Math.min(1, dt * 6); p.y = G.y0 + .32; G.hp = Math.min(CAP.max, G.hp + dt * 1.6); }
+    capBotPose(b, dt, G);
+    if (b.st === 'weld') { b.sp -= dt; if (b.sp <= 0) { b.sp = .06; const k = Math.floor(b.t * 1.1) % 2 === 0 ? 0 : 1, q = capTip(b, k);   /* the WELD: blue sparks at the working torch */
+        for (let j = 0; j < 3; j++) spawnDebris(q.x, q.y, q.z, (Math.random() - .5) * 2.8, Math.random() * 2.2, (Math.random() - .5) * 2.8, j ? 0xbfe8ff : 0x4fa8ff, .03, .3, 10); } }
+    if (G.hp >= CAP.max) { b.a += dt * .5; } }
   // the BURNER: flies to the vines, hovers, burns them off -- unless she brings it down first
-  const B = CAP.burner; if (B) { const p = B.m.position, W = B.W; B.t += dt;
+  const B = CAP.burner; if (B) { const p = B.m.position, W = B.W; B.t += dt; for (let r = 2; r < 6; r++) B.R.bones[r].rotation.y += dt * 38 * (r % 2 ? 1 : -1); B.R.bones[1].rotation.x = B.st === 'burn' ? .35 + Math.sin(B.t * 9) * .1 : 0; B.R.bones[0].rotation.z = Math.sin(B.t * 2.3) * .06; B.R.U.uHit.value = Math.max(0, (B.hit || 0) * 1.4); B.hit = Math.max(0, (B.hit || 0) - dt * 4); B.R.U.uTorch.value.setHex(B.st === 'burn' ? 0xffe070 : 0xff8a30); B.m.updateMatrixWorld(); capRigSync(B.R);
     const tx = G.x + 3, ty = G.y0 + 3.2, tz = G.z - 2; _capv.set(tx - p.x, ty - p.y, tz - p.z); const d = _capv.length();
     if (B.st === 'fly') { p.addScaledVector(_capv.normalize(), Math.min(d, dt * 11)); B.m.lookAt(G.x, G.y0 + 2, G.z); if (d < .4) { B.st = 'burn'; B.t = 0; capSay('A BURNER -- SHOOT IT DOWN'); } }
     else if (B.st === 'burn') { B.m.lookAt(G.x, G.y0 + 1.5, G.z); p.y = ty + Math.sin(B.t * 3) * .15; W.V.U.uFade.value = Math.max(0, 1 - B.t / 2.4);
@@ -98,13 +160,13 @@ function capTick(dt) { const G = CAP.G; if (!G) return; G.t += dt; const st = ca
 function capHurt(dmg) { const G = CAP.G; if (!G || G.sealed) return; G.hp = Math.max(0, G.hp - dmg); G.hitT = Math.min(1, G.hitT + .3); }
 // ---------------------------------------------------------------- hooks: shots, blasts, the plant bomb, the sandbox tick + placement
 bulletHit = (bh => function (p, dir, dmg = 1) { if (CAP.on && !BOT.shooter) { const G = CAP.G;
-    if (CAP.burner && CAP.burner.st !== 'leave' && p.distanceTo(CAP.burner.m.position) < .8) { if (--CAP.burner.hp <= 0) { const B = CAP.burner; try { explode(B.m.position.clone(), 1.4, .4, .2); } catch (e) {} scene.remove(B.m); CAP.burner = null; } return 'robot'; }
-    for (let i = CAP.bots.length - 1; i >= 0; i--) { const b = CAP.bots[i]; if (p.distanceTo(b.m.position) < .5) { b.hp -= dmg; if (b.hp <= 0) capBotDie(b, i); return 'robot'; } }
+    if (CAP.burner && CAP.burner.st !== 'leave' && p.distanceTo(CAP.burner.m.position) < .8) { CAP.burner.hit = .3; if (--CAP.burner.hp <= 0) { const B = CAP.burner; capPopFx(B.m.position, true); try { explode(B.m.position.clone(), 1.4, .4, .2); } catch (e) {} scene.remove(B.m); CAP.burner = null; } return 'robot'; }
+    for (let i = CAP.bots.length - 1; i >= 0; i--) { const b = CAP.bots[i]; if (p.distanceTo(b.m.position) < .55) { b.hp -= dmg; b.hit = .3; if (b.hp <= 0) capBotDie(b, i); return 'robot'; } }
     if (G && !G.sealed && Math.abs(p.x - G.x) < G.hx && Math.abs(p.z - G.z) < G.hz && p.y > G.y0 && p.y < G.y0 + G.h) { capHurt(dmg); return 'block_metal'; } }
   return bh.apply(this, arguments); })(bulletHit);
 explode = (ex => function (p, R = 2.3, power = 1) { try { if (CAP.on) { const G = CAP.G;
       for (let i = CAP.bots.length - 1; i >= 0; i--) if (CAP.bots[i].m.position.distanceTo(p) < R + .5) capBotDie(CAP.bots[i], i);
-      if (CAP.burner && CAP.burner.m.position.distanceTo(p) < R + .8) { scene.remove(CAP.burner.m); CAP.burner = null; }
+      if (CAP.burner && CAP.burner.m.position.distanceTo(p) < R + .8) { capPopFx(CAP.burner.m.position, true); scene.remove(CAP.burner.m); CAP.burner = null; }
       if (G && !G.sealed) { const d = Math.max(0, Math.hypot(p.x - G.x, p.z - G.z) - 1.3); if (d < R + 1.5) capHurt(14 * power * (1 - d / (R + 1.5))); } } } catch (e) {}
   return ex.apply(this, arguments); })(explode);
 natPop = (np => function (p) { const Tg = CAP.on ? capTarget(p) : null; if (Tg) return capPop(p, Tg); return np(p); })(natPop);
@@ -114,4 +176,4 @@ setTimeout(() => { if (!NAT.on) return;
   if (typeof perfStep === 'function') perfStep('CAPTURE: GENERATOR HP', () => CAP.G ? Math.round(CAP.G.hp) : 0, v => { if (CAP.G && !CAP.G.sealed) CAP.G.hp = v; }, 4, 0, CAP.max, v => v + ' / ' + CAP.max + ' ' + (capState() || ''), 'MISC');
   if (typeof perfRow === 'function') for (const [t, f] of [['CAPTURE: RESET THE GENERATOR', () => capBuild()], ['CAPTURE: SPAWN REPAIR BOTS', () => capSpawnBots(3)]]) { const b = document.createElement('button'); b.textContent = t; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); f(); }); perfRow('MISC', b); }
   if (window.JAX && window.JAX.nature) window.JAX.nature.cap = () => { const G = CAP.G; return G ? { x: +G.x.toFixed(1), z: +G.z.toFixed(1), y0: G.y0, hp: +G.hp.toFixed(1), st: capState(), bots: CAP.bots.length, burner: CAP.burner && CAP.burner.st, wraps: CAP.wraps.map(W => W.mode + (W.done ? ':done' : '')), k: +G.o.k.toFixed(2), tree: !!G.o.tree, log: CAP.log.slice(-6) } : null; };
-  if (window.JAX && window.JAX.nature) { window.JAX.nature.capHurt = d => capHurt(d); window.JAX.nature.capBots = () => CAP.bots.map(b => b.m.position.toArray()); } }, 0);
+  if (window.JAX && window.JAX.nature) { window.JAX.nature.capHurt = d => capHurt(d); window.JAX.nature.capBots = () => CAP.bots.map(b => b.m.position.toArray()); window.JAX.nature.capHitBot = i => { const b = CAP.bots[i]; return b ? bulletHit(b.m.position.clone(), new THREE.Vector3(1, 0, 0), 1) : null; }; window.JAX.nature.capBotSt = () => CAP.bots.map(b => b.st); window.JAX.nature.capBurner = () => CAP.burner && { p: CAP.burner.m.position.toArray(), st: CAP.burner.st }; } }, 0);
