@@ -466,7 +466,22 @@ function pmRestart() { pmClose(); pmReset(); try { portalArrive(); } catch (e) {
 function pmQuit() { if (typeof sbTitleUrl === 'function' && sbTitleUrl()) { navGo(sbTitleUrl()); return; } /* (874) from a SANDBOX: its world is built at boot -- the plain page is the title */ pmClose(); pmReset(); try { if (NET.on && typeof netLeave === 'function') netLeave(); } catch (e) {}
   selecting = true; document.body.classList.add('selecting'); try { titleLeave(); } catch (e) {}
   if (model) { model.removeFromParent(); model.position.set(0, 0, 0); model.visible = true; } useChar(charId); /* back on the title stage (useChar parents to selRoot while selecting) */
-  try { heroPreload(); } catch (e) {} mnavSet(null); PMENU.quits = (PMENU.quits || 0) + 1; }
+  try { heroPreload(); } catch (e) {} mnavSet(null); PMENU.quits = (PMENU.quits || 0) + 1; heroStageLog('quit'); setTimeout(() => heroStageLog('quit+3s'), 3000); }
+/* (quit fix, Colin live 2226: quit to the menu -> the select stage EMPTY) the hero came back from play on PLAYER HI-RES's layer 5 (10 hiresTick puts all of GFROOT there);
+   the stage camera draws layer 0, so only her gun (the title's own) showed. heroStageFix puts every non-light under her back on layer 0, shows her, ends a stale swarm / scan;
+   heroStageLog writes her state to the black box (hero, visible, in scene, opacity, layer) and repairs her if she still can't be drawn */
+function heroStageFix(m) { if (!m || !HEROSTG.on) return 0; let n = 0; m.traverse(c => { if (c.isLight) return; if (c.layers.mask && !(c.layers.mask & 1)) { c.layers.set(0); n++; } /* drawn on some layer but not 0 (hi-res 5, fx 6): back to 0; a mask-0 object (an empty pool, a culled helper) stays as it is */ }); m.visible = true; try { if (typeof HIRES !== 'undefined') HIRES.roots.delete(m); } catch (e) {} return n; }
+function heroStageState() { const m = model; if (!m) return { ok: false, s: 'no model' }; let inSc = false, vis = m.visible, q = m.parent; while (q) { if (q === stage) inSc = true; if (!q.visible) vis = false; q = q.parent; }
+  let me = 0, l0 = 0, op = 1; m.traverse(c => { if (!c.isMesh) return; me++; if (c.layers.mask & 1) l0++; for (const mt of [].concat(c.material)) if (mt && mt.opacity < op) op = mt.opacity; });
+  const D = typeof TSW !== 'undefined' && TSW.D ? +TSW.D.value : 1, sw = typeof TSW !== 'undefined' ? TSW.mode : 'off';
+  return { ok: vis && inSc && l0 > me * .5 && (sw !== 'off' || D >= .99), s: (charId || '?') + ' vis ' + (vis ? 1 : 0) + ' stage ' + (inSc ? 1 : 0) + ' op ' + op.toFixed(2) + ' L0 ' + l0 + '/' + me + ' swarm ' + sw + (sw === 'off' ? '' : ' ' + D.toFixed(2)) }; }
+function heroStageLog(tag) { if (!selecting) return; let st = heroStageState(), fix = '';
+  if (!st.ok && model) { const n = heroStageFix(model); if (!model.parent || model.parent !== selRoot) selRoot.add(model); try { if (TSW.mode === 'off') TSW.D.value = 1; } catch (e) {} fix = ' FIXED ' + n; st = heroStageState(); }
+  const line = 'HERO ' + tag + ': ' + st.s + fix; try { if (typeof bbEv === 'function') bbEv(line); } catch (e) {} try { ldlog(line); } catch (e) {} HEROSTG.last = line; return line; }
+const HEROSTG = { last: '', on: (() => { try { return localStorage.getItem('jax.herostg') !== '0'; } catch (e) { return true; } })() };
+setTimeout(() => { if (window.JAX) { window.JAX.heroStage = () => heroStageState(); window.JAX.heroStageLog = t => heroStageLog(t || 'dbg'); } if (typeof perfRow !== 'function') return;
+  const b = document.createElement('button'), l = () => b.textContent = 'HERO STAGE FIX (quit -> menu): ' + (HEROSTG.on ? 'ON (her layers back to 0 + checked)' : 'OFF (old: may come back invisible)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HEROSTG.on = !HEROSTG.on; try { localStorage.setItem('jax.herostg', HEROSTG.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('TITLE', b); }, 0);
 setTimeout(() => { const m = document.getElementById('menu'); if (m) m.addEventListener('pointerdown', e => { if (selecting) return; e.stopImmediatePropagation(); e.preventDefault(); try { audio(); sfxSet('ui', .5, 1.1, 1.2); } catch (er) {} pmOpen(); }, true);
   document.getElementById('setclose').addEventListener('pointerdown', () => { if (PMENU.el.classList.contains('on') && document.body.classList.contains('gpnav')) setTimeout(mnavCardOpen, 0); });
   if (window.JAX) Object.assign(window.JAX, { pmOpen, pmClose, pmQuit, pmRestart, PAUSE }); }, 0);
