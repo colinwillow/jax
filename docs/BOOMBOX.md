@@ -531,3 +531,19 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
 - The score bar ('score', prio 2) keeps the top centre (landscape: in the band; portrait: flush under it, y 151-172).
 - Solver: the grid now runs THROUGH each anchor, plus candidates flush against every obstacle edge (exact fits); pad 2 px.
 - Measured (iPhone 13, emulated safe areas), city + territory, portrait + landscape: no overlaps.
+
+## THROWABLES PICKER (his, Dec 18)
+- A bottom-bar slot (#thrpick, one more core-bar tab; HUDL.ids at load) shows the loaded throwable's icon + count.
+- HOLD (.4 s, a fill ring) or a tap opens the picker: glass chips above the bar, one per kind with its count:
+  - GRENADE (AMMO.grenade or ∞)
+  - PLANT BOMB, only where its system runs (12m NAT.on, the nature sandbox), ∞
+  - SPIDER / DRONE / TURRET (05zm deploy balls)
+- TAP a chip (or slide + let go) = 05s thrSwapIn: it flies into the GRENADE button and loads into the cylinder (THR.K + a thrItems wrap: listed while its count > 0).
+- The grenade button / gesture then throws it exactly like a grenade. At the release frame (05 updateThrow -> the thrCubeRelease wrap; the sling too):
+  - a deploy ball goes through 05zm ballSpawn from her hand with the grenade's own velocity (throwVel);
+  - the plant bomb goes through throwGrenade (12m turns it into the pod).
+- It stays loaded until its count runs out, then falls back to GRENADES.
+- Counts: TPK.ammo (spider / drone / turret 3 each to start); throwAmmoAdd(kind, n) for pickups.
+- Gamepad: HOLD the d-pad UP = the picker; LEFT / RIGHT (or the left stick) choose; let go = load. swapTo is held off while it is open. No pad button used the bottom bar before.
+- Glass style, baked shadows, no CSS filter.
+- Proof (work/tpk.mjs, CDP touch, portrait + landscape): tap opens; tap SPIDER loads (the grenade button wears it, count 3); grenade-button taps spawn spider balls (3 -> 2 -> 1 -> 0); at 0 it falls back to grenades.

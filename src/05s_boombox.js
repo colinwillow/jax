@@ -1941,3 +1941,92 @@ function hlayCubeSlot(show) { const on = HLAY.on && show && typeof CPM !== 'unde
   if (!on || !act) return; const q = (slotEl && slotEl.getBoundingClientRect().width > 4 ? slotEl : fr || slotEl).getBoundingClientRect(); if (!q || !q.width) return;
   const s = Math.round(Math.min(q.width, q.height) * (CPM.mode === '3D' ? 1.05 : 1)), w = CPM.mode === '3D' ? s : Math.round(Math.min(q.width, q.height * 4 / 3)), h = CPM.mode === '3D' ? s : Math.round(w * .75);
   Object.assign(act.style, { left: Math.round(q.left + q.width / 2 - w / 2) + 'px', top: Math.round(q.top + q.height / 2 - h / 2) + 'px', right: 'auto', width: w + 'px', height: h + 'px' }); }
+// ================================================================ THROWABLES PICKER (Colin, Dec 18: "a THROWABLES picker in the bottom menu bar")
+// A bottom-bar slot (#thrpick, one more core-bar tab) shows the LOADED throwable's icon + its count. PRESS + HOLD (TPK.hold s, a fill ring) -- or a tap -- opens a
+// picker above the bar: every throwable kind there is (GRENADE; PLANT BOMB where its system runs: the nature sandbox, 12m; the three DEPLOY BALLS -- SPIDER /
+// DRONE / TURRET, 05zm), each with its count. TAP one (or slide onto it + let go) = it flies into the GRENADE button and loads there (the cylinder: THR, its
+// thrSwapIn). The grenade button / gesture then throws it EXACTLY like a grenade (same aim, arc, hold / release): at the release frame thrCubeRelease launches
+// the loaded kind instead -- a deploy ball through 05zm ballSpawn (from her hand with the grenade's own velocity, throwVel); the plant bomb through the grenade
+// itself (throwGrenade: 12m turns it into the pod). It stays loaded until its count runs out, then the slot falls back to GRENADES. Counts: TPK.ammo, a plain
+// table (throwAmmoAdd(kind, n) for pickups later). Gamepad: HOLD the d-pad UP (TPK.hold s) = the picker; LEFT / RIGHT choose; let go = load (weapon swaps are
+// held off while it is open). Glass style, no CSS filter.
+var TPK = { hold: .4, ammo: { spider: 3, drone: 3, turret: 3 }, open: false, sel: null, chips: [], pad: { t0: 0, open: false, i: 0, prev: {} }, n: { load: 0, thrown: 0, out: 0 } };
+const TPK_IC = {
+  nade: '<circle cx="11" cy="14" r="6.6" fill="currentColor"/><path d="M14.6 8.6l2.2-2.2M16 4.4l1.6 1.6M18.8 5.2l1.4-.6M17.8 2.8l.4-1.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="9" cy="12" r="1.6" fill="#0b1220" opacity=".5"/>',
+  hand: '<path d="M7 20c-2-1.5-3-3.6-3-6v-4.2c0-.8.6-1.4 1.4-1.4s1.4.6 1.4 1.4V12V5.6c0-.8.6-1.4 1.4-1.4s1.4.6 1.4 1.4V11V4.4C9.6 3.6 10.2 3 11 3s1.4.6 1.4 1.4V11V5.4c0-.8.6-1.4 1.4-1.4s1.4.6 1.4 1.4v8.2l1.6-1.8c.6-.6 1.6-.6 2.1 0 .5.5.5 1.3.1 1.9L15.6 18c-1 1.3-2.6 2-4.2 2z" fill="currentColor"/><circle cx="19.5" cy="5" r="2.2" fill="none" stroke="currentColor" stroke-width="1.4"/>',
+  ivy: '<path d="M12 21c0-5 0-9 0-12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M12 12C8 12 5.5 9.5 5.5 5.5 9.5 5.5 12 8 12 12zM12 10c3.5 0 6.5-2 6.5-6-4 0-6.5 2.5-6.5 6z" fill="currentColor"/><ellipse cx="12" cy="18" rx="3.4" ry="2.6" fill="currentColor" opacity=".55"/>',
+  spider: '<circle cx="12" cy="12" r="5.4" fill="currentColor"/><path d="M6.8 10L3 7M6.6 13H2.5M6.8 15.5L3.5 19M17.2 10L21 7M17.4 13h4.1M17.2 15.5l3.3 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M6.6 12h10.8" stroke="#0b1220" stroke-width="1.2" opacity=".55"/>',
+  drone: '<circle cx="12" cy="13" r="5.4" fill="currentColor"/><path d="M12 7.6V4.4M5 4.4h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M6.6 13h10.8" stroke="#0b1220" stroke-width="1.2" opacity=".55"/><circle cx="12" cy="13" r="1.6" fill="#0b1220" opacity=".6"/>',
+  turret: '<circle cx="11" cy="14" r="5.4" fill="currentColor"/><path d="M13.5 11.5l7-4.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M5.6 14h10.8" stroke="#0b1220" stroke-width="1.2" opacity=".55"/><path d="M7 20h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>' };
+const TPK_K = { nade: { n: 'GRENADE', c: '#ffd0ee' }, ivy: { n: 'PLANT BOMB', c: '#7fe36a' }, spider: { n: 'SPIDER', c: '#ff5fd2' }, drone: { n: 'DRONE', c: '#36eeff' }, turret: { n: 'TURRET', c: '#ffd23a' } };
+const TPK_MINE = ['ivy', 'spider', 'drone', 'turret'];
+function tpkAvail(k) { if (k === 'nade') return true; if (k === 'ivy') return typeof NAT !== 'undefined' && !!NAT.on; return typeof ballSpawn === 'function' && typeof BALLMAKE !== 'undefined' && !!BALLMAKE[k]; }
+function tpkCount(k) { if (k === 'nade') return typeof AMMO !== 'undefined' && 'grenade' in AMMO && !(typeof GOD !== 'undefined' && GOD.on) ? AMMO.grenade : Infinity; if (k === 'ivy') return Infinity; return TPK.ammo[k] || 0; }
+function tpkKinds() { return ['nade', ...TPK_MINE].filter(tpkAvail); }
+function throwAmmoAdd(k, n = 1) { if (!(k in TPK.ammo)) TPK.ammo[k] = 0; TPK.ammo[k] = Math.max(0, TPK.ammo[k] + n); tpkUI(); }
+for (const k of TPK_MINE) THR.K[k] = { i: '', c: TPK_K[k].c, n: TPK_K[k].n };
+const tpkSvg = (k, s = 24) => '<svg viewBox="0 0 24 24" width="' + s + '" height="' + s + '" style="color:' + (TPK_K[k] ? TPK_K[k].c : '#fff') + '">' + (TPK_IC[k] || TPK_IC.hand) + '</svg>';
+const tpkFmt = n => n === Infinity ? '∞' : String(n);
+/* the slot: one more core-bar tab */
+{ const b = document.createElement('div'); b.id = 'thrpick'; b.setAttribute('role', 'button'); b.setAttribute('aria-label', 'throwables');
+  b.innerHTML = '<span class="ic"></span><small class="ct"></small>';
+  Object.assign(b.style, { position: 'fixed', left: 'calc(env(safe-area-inset-left) + 14px)', bottom: 'calc(env(safe-area-inset-bottom) + 34%)', zIndex: 6, width: '48px', height: '40px', borderRadius: '20px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+    background: 'rgba(10,14,10,.22)', border: '1px solid rgba(255,255,255,.22)', touchAction: 'none', opacity: 'var(--hudop, .85)', color: 'rgba(255,255,255,.75)', boxShadow: '0 2px 0 rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.12)' });
+  const st = document.createElement('style'); st.textContent = '#thrpick .ic { display: flex; } #thrpick .ct { position: absolute; right: 5px; bottom: 3px; font: 800 9px/1 system-ui, sans-serif; color: #fff; text-shadow: 0 1px 0 #000; }'
+    + ' #thrpick.ld, body.corebar #thrpick.ld, body.corebar.cdock #thrpick.ld { border-color: var(--tpc, #ffd0ee) !important; border-width: 1.5px !important; } body.selecting #thrpick, body.film #thrpick, html.recmode #thrpick { display: none !important; }'
+    + ' #tpkmenu .ch { position: absolute; width: 62px; height: 62px; margin: -31px 0 0 -31px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;'
+    + ' background: rgba(10,14,22,.9); border: 2px solid var(--c); color: #fff; box-shadow: 0 3px 0 rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.14); transition: transform .08s; pointer-events: auto; touch-action: none; }'
+    + ' #tpkmenu .ch b { font: 800 7px/1 system-ui, sans-serif; letter-spacing: .1em; } #tpkmenu .ch i { font: 800 10px/1 system-ui, sans-serif; font-style: normal; opacity: .85; } #tpkmenu .ch.cur { box-shadow: 0 0 0 3px rgba(255,255,255,.35), 0 3px 0 rgba(0,0,0,.45); }'
+    + ' #tpkmenu .ch.empty { opacity: .4; } #tpkmenu .ch.hov { transform: scale(1.18); }';
+  document.head.appendChild(st); document.body.appendChild(b); TPK.btn = b;
+  const ring = document.createElement('div'); ring.style.cssText = 'position:fixed;z-index:40;pointer-events:none;display:none;width:60px;height:60px';
+  ring.innerHTML = '<svg width="60" height="60" viewBox="0 0 60 60"><circle cx="30" cy="30" r="26" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="4"/><circle class="f" cx="30" cy="30" r="26" fill="none" stroke="#ffd0ee" stroke-width="4" stroke-linecap="round" stroke-dasharray="163.4" stroke-dashoffset="163.4" transform="rotate(-90 30 30)"/></svg>';
+  const menu = document.createElement('div'); menu.id = 'tpkmenu'; menu.style.cssText = 'position:fixed;inset:0;z-index:41;display:none;touch-action:none'; document.body.appendChild(ring); document.body.appendChild(menu); TPK.ring = ring; TPK.menu = menu;
+  menu.addEventListener('pointerdown', e => { if (e.target === menu) { e.preventDefault(); e.stopPropagation(); tpkClose(); } });
+  for (const ev of ['pointerup', 'touchstart', 'touchend', 'click']) menu.addEventListener(ev, e => { e.stopPropagation(); }, { passive: true });
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { audio(); } catch (er) {} if (TPK.open) { tpkClose(); return; } TPK.p = { id: e.pointerId, t0: performance.now(), ts: e.timeStamp };
+    const r = b.getBoundingClientRect(); ring.style.left = (r.left + r.width / 2 - 30) + 'px'; ring.style.top = (r.top + r.height / 2 - 30) + 'px'; ring.querySelector('.f').setAttribute('stroke-dashoffset', '163.4'); ring.style.display = '';
+    const tick = () => { if (!TPK.p || TPK.open) return; const u = (performance.now() - TPK.p.t0) / 1000 / TPK.hold; ring.querySelector('.f').setAttribute('stroke-dashoffset', (163.4 * (1 - Math.min(1, u))).toFixed(1)); if (u >= 1) { TPK.p.held = true; tpkOpen(); } else requestAnimationFrame(tick); }; requestAnimationFrame(tick); });
+  addEventListener('pointermove', e => { if (TPK.open && TPK.p && e.pointerId === TPK.p.id) tpkHover(e.clientX, e.clientY); }, true);
+  addEventListener('pointerup', e => { const P = TPK.p; if (!P || e.pointerId !== P.id) return; TPK.p = null; ring.style.display = 'none';
+    if (TPK.open && P.held) { const s = TPK.sel; if (s) { tpkPick(s.dataset.k, s); } return; } if (!TPK.open) tpkOpen(); }, true);   /* (a tap opens it too; a hold opens it + let go on a chip = pick) */
+  for (const ev of ['touchstart', 'touchmove', 'touchend']) b.addEventListener(ev, e => { if (e.cancelable) e.preventDefault(); }, { passive: false }); }
+function tpkOpen() { const b = TPK.btn, r = b.getBoundingClientRect(); if (!r.width) return; TPK.open = true; TPK.ring.style.display = 'none'; const M = TPK.menu; M.innerHTML = ''; TPK.chips = []; const K = tpkKinds(), n = K.length;
+  const cx = r.left + r.width / 2, by = r.top - 46, gap = 70, x0 = cx - (n - 1) * gap / 2;
+  K.forEach((k, i) => { const c = document.createElement('div'), cnt = tpkCount(k); c.className = 'ch' + (THR.cur === k ? ' cur' : '') + (cnt <= 0 ? ' empty' : ''); c.dataset.k = k; c.style.setProperty('--c', TPK_K[k].c);
+    let x = x0 + i * gap; x = Math.max(36, Math.min(innerWidth - 36, x)); const y = Math.max(40, by - (Math.abs(i - (n - 1) / 2) < .6 ? 6 : 0));
+    c.style.left = x + 'px'; c.style.top = y + 'px'; c.innerHTML = tpkSvg(k, 24) + '<b>' + TPK_K[k].n + '</b><i>' + tpkFmt(cnt) + '</i>';
+    c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); tpkPick(k, c); }); M.appendChild(c); TPK.chips.push(c); });
+  M.style.display = ''; try { sfxSet('ui', .6, 1.3, 1.4); haptic(12); } catch (e) {} }
+function tpkClose() { TPK.open = false; TPK.sel = null; TPK.menu.style.display = 'none'; TPK.ring.style.display = 'none'; }
+function tpkHover(x, y) { let best = null, bd = 40 * 40; for (const c of TPK.chips) { const q = c.getBoundingClientRect(), dx = q.left + q.width / 2 - x, dy = q.top + q.height / 2 - y, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = c; } }
+  if (best !== TPK.sel) { if (TPK.sel) TPK.sel.classList.remove('hov'); TPK.sel = best; if (best) best.classList.add('hov'); } }
+function tpkPick(k, chip) { if (tpkCount(k) <= 0) { if (chip) chip.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(0)' }], { duration: 220 }); try { sfxSet('ui', .4, .6, .65); } catch (e) {} return false; }
+  tpkClose(); TPK.n.load++; if (k === 'nade') { thrLoad('nade'); tpkUI(); return true; } const src = chip || TPK.btn; let ok = false; try { ok = thrSwapIn(k, src); } catch (e) {} if (!ok) thrLoad(k); tpkUI(); return true; }
+function tpkUI() { const b = TPK.btn; if (!b) return; const k = THR.cur && (THR.cur === 'nade' || TPK_MINE.includes(THR.cur)) ? THR.cur : 'nade', ic = b.querySelector('.ic'), ct = b.querySelector('.ct'), key = k + '|' + tpkFmt(tpkCount(k));
+  if (b.dataset.key === key) return; b.dataset.key = key; ic.innerHTML = tpkSvg(k === 'nade' ? 'nade' : k, 24); ct.textContent = k === 'nade' && tpkCount(k) === Infinity ? '' : tpkFmt(tpkCount(k)); b.classList.toggle('ld', k !== 'nade'); b.style.setProperty('--tpc', TPK_K[k].c);
+  try { const K = THR.K[k]; if (TPK_MINE.includes(k) && THR.ico && THR.cur === k) { THR.ico.innerHTML = tpkSvg(k, 26); if (THR.badge) THR.badge.textContent = tpkFmt(tpkCount(k)); } } catch (e) {} }
+if (typeof HUDL !== 'undefined' && !HUDL.ids.includes('thrpick')) HUDL.ids.push('thrpick');   /* (at load: the dock's CSS is built from HUDL.ids once) */
+setTimeout(() => {
+  /* the cylinder knows the new kinds: listed while they have a count (+ their system exists) */
+  if (typeof thrItems === 'function') thrItems = (f => function () { const L = f.apply(this, arguments); for (const k of TPK_MINE) if (tpkAvail(k) && tpkCount(k) > 0 && !L.includes(k)) L.push(k); return L; })(thrItems);
+  if (typeof thrDraw === 'function') thrDraw = (f => function () { const r = f.apply(this, arguments); try { if (TPK_MINE.includes(THR.cur) && THR.ico) { THR.ico.innerHTML = tpkSvg(THR.cur, 26); if (THR.badge) THR.badge.textContent = tpkFmt(tpkCount(THR.cur)); } TPK.btn.dataset.key = ''; tpkUI(); } catch (e) {} return r; })(thrDraw);
+  /* the release frame: a loaded new kind leaves her hand on the grenade's own aimed arc, into its own spawn */
+  if (typeof thrCubeRelease === 'function') thrCubeRelease = (f => function (hand, tgt) { const k = THR.cur; if (!TPK_MINE.includes(k)) return f.apply(this, arguments);
+    if (!tpkAvail(k) || tpkCount(k) <= 0) { thrLoad('nade', true); return false; }
+    const P = player, to = new THREE.Vector3(tgt.x, tgt.y, tgt.z); try { const g = groundUnder(to.x, to.z, to.y + 1.5); if (g > to.y - 4) to.y = g; } catch (e) {}
+    const v0 = typeof throwVel === 'function' ? throwVel(hand, to, new THREE.Vector3()) : new THREE.Vector3(Math.sin(P.yaw) * 6.2, 4.6, Math.cos(P.yaw) * 6.2);
+    try { if (k === 'ivy') { if (typeof throwGrenade !== 'function') return false; throwGrenade(hand.clone(), v0.clone()); } else ballSpawn(k, hand.clone(), v0.clone(), P.yaw); } catch (e) { console.warn('throwable', k, e); return false; }
+    if (k !== 'ivy') TPK.ammo[k] = Math.max(0, (TPK.ammo[k] || 0) - 1); TPK.n.thrown++; THR.thrown = (THR.thrown || 0) + 1;
+    if (tpkCount(k) <= 0) { TPK.n.out++; thrLoad('nade', true); try { sfxSet('ui', .35, .8, .85); } catch (e) {} } else thrDraw(true); tpkUI(); return true; })(thrCubeRelease);
+  /* gamepad: hold d-pad UP = the picker, LEFT / RIGHT choose, let go = load; weapon swaps held off while it is open */
+  if (typeof swapTo === 'function') swapTo = (f => function () { if (TPK.pad.open || TPK.open) return; return f.apply(this, arguments); })(swapTo);
+  const padLoop = () => { try { const pads = navigator.getGamepads ? navigator.getGamepads() : []; let g = null; for (const p of pads) if (p && p.connected) { g = p; break; }
+      if (g) { const bt = i => !!(g.buttons[i] && (g.buttons[i].pressed || g.buttons[i].value > .5)), Q = TPK.pad, up = bt(12), now = performance.now();
+        if (up && !Q.prev[12]) Q.t0 = now; if (up && !Q.open && Q.t0 && now - Q.t0 > TPK.hold * 1000 && !(typeof selecting !== 'undefined' && selecting)) { tpkOpen(); Q.open = true; const K = tpkKinds(); Q.i = Math.max(0, K.indexOf(THR.cur)); tpkPadHi(); }
+        if (Q.open) { for (const [b, d] of [[14, -1], [15, 1]]) if (bt(b) && !Q.prev[b]) { Q.i = (Q.i + d + TPK.chips.length) % TPK.chips.length; tpkPadHi(); try { sfxSet('ui', .4, 1.1, 1.2); } catch (e) {} } const ax = g.axes[0] || 0; if (Math.abs(ax) > .6 && !Q.ax) { Q.ax = 1; Q.i = (Q.i + (ax > 0 ? 1 : -1) + TPK.chips.length) % TPK.chips.length; tpkPadHi(); } else if (Math.abs(ax) < .3) Q.ax = 0;
+          if (!up) { Q.open = false; const c = TPK.chips[Q.i]; if (c) tpkPick(c.dataset.k, c); else tpkClose(); } }
+        if (!up) Q.t0 = 0; Q.prev = {}; for (const b of [12, 14, 15]) Q.prev[b] = bt(b); } } catch (e) {} requestAnimationFrame(padLoop); };
+  requestAnimationFrame(padLoop); setInterval(tpkUI, 500); tpkUI();
+  if (window.JAX) window.JAX.tpk = { TPK, toss: () => { try { return quickNade(); } catch (e) { return 'err ' + e.message; } }, cur: () => THR.cur, open: tpkOpen, close: tpkClose, pick: k => tpkPick(k, null), add: throwAmmoAdd, kinds: tpkKinds, count: tpkCount }; }, 0);
+function tpkPadHi() { TPK.chips.forEach((c, i) => c.classList.toggle('hov', i === TPK.pad.i)); }
