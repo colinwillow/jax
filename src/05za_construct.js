@@ -1083,7 +1083,7 @@ function conTsLiftTick(dt) { const T = CONTS; if (!T.mov) return; const anyOn = 
   T.want = (CON.st !== 'hall') ? 1 : !CONGFD.on ? 0 : (CON.padLock ? T.lock : anyOn) ? 1 : (hv > .04 ? 1 : 0);   /* (Colin on 1915: GARAGE STAYS) a pad no longer folds the set away unless GARAGE FOLD is ON */   /* up again only once the hologram is down (PAD LOCK: the lock holds it down) */
   const k0 = T.k, dur = T.fold === 'INTRICATE' ? CONFO.TT : T.dur; T.k = T.want ? Math.min(1, T.k + dt / dur) : Math.max(0, T.k - dt / dur);
   if (T.fold !== 'INTRICATE' && (k0 === 0 && T.k > 0 || k0 === 1 && T.k < 1)) { if (MECH.g.lift && SFX.mech.liftDown) { try { (k0 === 0 ? SFX.mech.liftDown : SFX.mech.liftUp)(dur, .6); } catch (e) {} } else { try { sfxSet('rumble', .45, .7, .8); sfxSet('imp_metal', .45, .5, .6); } catch (e) {} conTone('sawtooth', 70, 42, 1.2, .1, 300); } }   /* (2015) MECH LIFT: the big lift's motor + its clunk */   /* the lift sets off */
-  if (k0 < 1 && T.k === 1 || k0 > 0 && T.k === 0) { try { if (!MECH.g.lift) sfxSet('slam', T.k ? .5 : .35, .55, .65); } catch (e) {} shk('misc', .05); }   /* (2015) MECH LIFT: the clunk is in the lift file */   /* it hits its stop: CLUNK */
+  if (k0 < 1 && T.k === 1 || k0 > 0 && T.k === 0) { try { if (!MECH.g.lift) sfxSlamX(T.k ? .5 : .35, .55, .65); } catch (e) {} shk('misc', .05); }   /* (2015) MECH LIFT: the clunk is in the lift file */   /* it hits its stop: CLUNK */
   if (T.fold === 'INTRICATE') { if (T.k !== T.kA || T.k > 0 && T.k < 1) conFoldApply(dt); T.kA = T.k; } else { const u = T.k, e = u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2, dy = -T.sink * e; T.mov.position.y = dy; T.mov.visible = e < .995;
   for (const C of T.cols || []) { C.b.y0 = C.y0 + dy; C.b.y1 = C.y1 + dy; } }
   const L = T.lamps; if (L) { L.visible = T.k > 0 && T.k < 1; L.rotation.y += dt * 6; } }
@@ -1255,7 +1255,7 @@ function conSwLoad(def, skinI) { const S = CONSW; if (!def) return; const tok = 
 function conSwPut(id) { const old = model; useChar(id); clearTimeout(CONSW.freeT); CONSW.freeT = setTimeout(() => { if (CONSW.noFree) return; try { heroFree(); CONSW.freed++; } catch (e) {} }, 1500);   /* the old hero's textures + geometry DISPOSED once she is built (08 heroFree: keeps the one she wears + any loading), never left to the 15 s sweep */ if (model) { model.position.set(0, 0, 0); model.scale.setScalar(1); model.visible = true; } if (CONSW.fx === 'LIFT' && CONSW.lift) CONSW.lift.ph = 'up'; else if (CONSW.tmode) { try { heroSwap(old, model, model.parent, () => {}); } catch (e) { console.warn('heroSwap', e); conSwScan(); } } else conSwScan(); for (const f of CONSW.hook.onSwap) try { f(id); } catch (e) {} }
 function conSwScan() { const S = CONSW; S.scan = -1; S.rv = { t: 0, flash: .12, scan: .73, end: .15, h: 1.75, clang: 0 }; try { renderer.localClippingEnabled = true; TW.clip.constant = player.pos.y - .05; } catch (e) { S.rv = null; }   /* hidden from the first frame */
   try { const rec = RECS[charId]; if (rec && model) { if (!rec.twHub) { let h = null; model.traverse(o => { if (!h && o.isBone && /Head$/.test(o.name)) h = o; }); model.updateMatrixWorld(true); rec.twHub = h ? h.getWorldPosition(new THREE.Vector3()).y - player.pos.y + .22 : 1.75; } S.rv.h = rec.twHub; } } catch (e) {}
-  try { sfxSet('plasma', .22, 1.55, 1.7); } catch (e) {} }
+  try { if (LASERFIX.on) sfxSet('whoosh', .2, 1.5, 1.7); else sfxSet('plasma', .22, 1.55, 1.7); } catch (e) {} }
 /* (Colin on 2009: "it doesn't play our cool effect") SWAP FX: TITLE (default): the title select's own hero REVEAL (08 twRevealFx: the scan ring + its core
    line, four laser threads from an emitter ring over her head down to the scan plane, sparks off the edge, a light column at the start, a ring burst at her
    head + a clang), built once and moved into the hub, driven here round her on the platform with the same timing (.12 flash, .73 scan, .15 end) and the same
@@ -2149,7 +2149,7 @@ function conKorRelease(p) { p.locked = false; conKorJolt(p, CONKJ.kickUp); try {
 function conClicks(n, gap, vol, f = 2100) { for (let i = 0; i < n; i++) setTimeout(() => { conTone('square', f * (1 - i * .04), f * .45, .03, vol * (1 - i * .08), 5200); conTone('triangle', 420, 160, .05, vol * .6, 1400); }, i * gap); }
 function conPadLock(p) { const P = player;   /* the plate hits its stop: everything at once */
   if (typeof PADSND !== 'undefined' && PADSND.mech) { if (!p.pressed) { p.pressed = true; try { padMechPress(); } catch (e) {} } } else { /* (1726) PAD SOUND MECH (06); OLD below */
-  try { sfxSet('slam', .75, .5, .58); sfxSet('imp_metal', .55, .55, .65); sfxSet('rumble', .45, .55, .65); } catch (e) {}
+  try { sfxSlamX(.75, .5, .58); sfxSet('imp_metal', .55, .55, .65); sfxSet('rumble', .45, .55, .65); } catch (e) {}
   conTone('triangle', 92, 42, .32, .5, 380); conTone('sawtooth', 58, 36, 1.3, .2, 150); conClicks(6, 46, .16); }
   { const nk = Math.max(.4, 1 - Math.hypot(camera.position.x - p.x, camera.position.z - p.z) / 30); shk('misc', CONPF.shake * nk); if (p.on) camera.position.y -= CONPF.kick * nk; }   /* + a small DOWNWARD camera kick (the rig eases it back) */
   conPadDust(p, 1); CON.sigP = 1; p.armT = CONPF.armDelay; }

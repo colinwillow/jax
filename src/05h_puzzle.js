@@ -192,7 +192,7 @@ function pzBoxCol(B) { const p = B.g.position; B.st.min.set(p.x - .5, p.y - .5, 
 function pzPush(B, d) {
   const t = B.v.clone().add(d), below = t.clone().sub(B.u);
   if (pzSolid(t, B) || pzHerIn(t)) { B.squash = .12; B.land = 0; sfxSet('imp_metal', .25, .55, .65); B.cd = .3; return false; }   // blocked: a bump
-  sfxSet('slam', .35, .7, .85); B.cd = PZ.slide + .06;
+  sfxSlamX(.35, .7, .85); B.cd = PZ.slide + .06;
   if (!pzSolid(below, B)) { gravUp(pzC(below, _pzA), _pzB);
     if (_pzB.dot(d) > .5 && !pzSolid(below, B) && !pzHerIn(below)) { // ROUND THE EDGE: it rolls over the cube's edge onto the next face (up = d)
       const pivot = pzC(B.v).addScaledVector(d, .5).addScaledVector(B.u, -.5), axis = new THREE.Vector3().crossVectors(B.u, d).normalize();

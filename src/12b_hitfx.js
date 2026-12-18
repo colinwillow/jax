@@ -201,7 +201,7 @@ function armBreak(m, T) { m.getWorldPosition(_armP); m.getWorldScale(_armS); con
   for (let q = 0; q < 14; q++) spark(_armP.clone(), new THREE.Vector3(rand(-4, 4), rand(1, 5), rand(-4, 4)), rand(.25, .5), rand(.2, .35), 8 + (q % 4), [2.6, 1.6, .6], { drag: 2.2 }); }
 function armThud(root, T, broke) { root.getWorldPosition(_armP); _armP.y += T * 3; const d = _armP.distanceTo(camera.position), v = clamp(1 - d / 45, .15, 1);
   for (let q = 0; q < (broke ? 6 : 9); q++) spark(_armP.clone().add(new THREE.Vector3(rand(-.2, .2), rand(-.3, .3), rand(-.2, .2))), new THREE.Vector3(rand(-3, 3), rand(0, 3), rand(-3, 3)), rand(.2, .4), rand(.15, .3), 8 + (q % 4), [2.4, 1.8, 1], { drag: 2.5 });
-  sfxSet('imp_metal', (broke ? .85 : .6) * v, .55, .7); if (typeof sfxThud === 'function') sfxThud(); if (broke) { sfxSet('slam', .45 * v, .9, 1.05); if (d < 25) shk('misc', .06); } }
+  sfxSet('imp_metal', (broke ? .85 : .6) * v, .55, .7); if (typeof sfxThud === 'function') sfxThud(); if (broke) { sfxSlamX(.45 * v, .9, 1.05); if (d < 25) shk('misc', .06); } }
 // every frame: hers, every puppet's, every bot's
 function armTick() { const show = !selecting;
   if (model) { armHp(model, player.hp ?? HP.max, HP.max, show && !NET.koHid); }
@@ -248,7 +248,7 @@ function kfSting(big) { if (typeof AC === 'undefined' || !AC) return; try { cons
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v * (big ? 1.2 : .9), t + .015); g.gain.exponentialRampToValueAtTime(.001, t + .7); o.connect(g); g.connect(OUT()); o.start(t); o.stop(t + .75);
     const n = Math.floor(AC.sampleRate * .14), b = AC.createBuffer(1, n, AC.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
     const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g2 = AC.createGain(); s.buffer = b; f.type = 'bandpass'; f.frequency.value = 2200; f.Q.value = .8; g2.gain.value = v * .7; s.connect(f); f.connect(g2); g2.connect(OUT()); s.start(t);
-    sfxSet('clang', .5 * KF.vol, .55, .62); if (big) sfxSet('slam', .55 * KF.vol, .7, .78); } catch (e) {} }
+    sfxSet('clang', .5 * KF.vol, .55, .62); if (big) sfxSlamX(.55 * KF.vol, .7, .78); } catch (e) {} }
 setTimeout(() => { if (typeof perfRow !== 'function') return; const save = () => { try { localStorage.setItem('jax.kf', JSON.stringify({ on: KF.on, ann: KF.ann, hero: KF.hero, vol: KF.vol, stop: KF.stop })); } catch (e) {} };
   for (const [k, on, off] of [['on', 'KILL CALLOUTS ON (the word slams in)', 'KILL CALLOUTS OFF'], ['ann', 'ANNOUNCER ON', 'ANNOUNCER OFF'], ['hero', 'HERO KILL LINES ON', 'HERO KILL LINES OFF']]) { const b = document.createElement('button'), lb = () => b.textContent = KF[k] ? on : off; lb();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); KF[k] = !KF[k]; lb(); save(); }); perfRow('AUDIO', b); }

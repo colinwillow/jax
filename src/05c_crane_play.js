@@ -247,8 +247,8 @@ function craneCrash(C, F) { let n = 0;
       for (let q = 0; q < 12; q++) puff(_cv, new THREE.Vector3(rand(-3, 3), rand(0, 1.5), rand(-3, 3)), rand(.6, 1), .35, 1.4, 0xcfc4b0, 0x8a8174, false, .6, 3); }
     else if (big || F.kind === 'load') { const b = ch.box; for (const f of [.25, .75]) { _cv.set(0, 0, 0).lerpVectors(b.min, b.max, f); ch.m.localToWorld(_cv); if (n++ < 4) explode(_cv.clone(), 2.4, 1, .6, false, 'boom'); } }
     craneHide(ch); }
-  if (F.kind === 'load') { if (CR.solid) { F.chs[0].back = -1; C.sup = { st: 'wait', t: CR.sup.wait }; } else F.chs[0].back = CR.chunkBack; sfxSet('crash', .9, .8, .95); sfxSet('slam', .6, .8, .9); shk('big', .3); return; }
-  C.cable.visible = false; shk('big', .9); sfxSet('slam', .9, .55, .65); sfxSet('crash', 1, .55, .7); }
+  if (F.kind === 'load') { if (CR.solid) { F.chs[0].back = -1; C.sup = { st: 'wait', t: CR.sup.wait }; } else F.chs[0].back = CR.chunkBack; sfxSet('crash', .9, .8, .95); sfxSlamX(.6, .8, .9); shk('big', .3); return; }
+  C.cable.visible = false; shk('big', .9); sfxSlamX(.9, .55, .65); sfxSet('crash', 1, .55, .7); }
 // ---- regeneration: everything back to its home transform, hidden, then the parts rain in lowest first
 function craneRebuild(C) { for (const T of C.tiles) craneTileOn(T, false); { const hk = C.by('hook'); if (hk) hk.pos.set(0, C.cable0 - CR.lenMin, 0); }
   if (C.load.parent !== C.hook) C.hook.attach(C.load);
