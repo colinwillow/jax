@@ -220,13 +220,14 @@ function natObjMake(kind, x, z, yaw) { const y0 = natTop(x, z), parts = [], B = 
     fragmentShader: 'uniform float uDay; varying float vY, vS; void main() { gl_FragColor = vec4(mix(vec3(.04, .18, .06), mix(vec3(.28, .76, .22), vec3(.55, .95, .35), vS), vY * vY) * (.45 + .55 * uDay), 1.); }' }));
   tf.position.copy(m.position); tf.rotation.y = yaw; tf.frustumCulled = false; scene.add(tf);
   const c = Math.cos(yaw), sn = Math.sin(yaw), ex = Math.abs(c) * hx + Math.abs(sn) * hz, ez = Math.abs(sn) * hx + Math.abs(c) * hz;
-  const o = { kind, x, z, y0, hx: ex, hz: ez, h, k: 0, U, m, sh, tf, r: Math.hypot(hx, hz), tree: null }; NATO.list.push(o); return o; }
-function natObjsPlace(P) { for (const o of NATO.list) { for (const q of [o.m, o.sh, o.tf]) scene.remove(q); } NATO.list.length = 0;
+  const st = { min: new THREE.Vector3(x - ex * .92, y0, z - ez * .92), max: new THREE.Vector3(x + ex * .92, y0 + h, z + ez * .92), m: null, surf: 'metal', nat: 1 }; STATIC.push(st);   /* SOLID for her: one cheap box (grows to the mound's height once overgrown) */
+  const o = { kind, x, z, y0, hx: ex, hz: ez, h, k: 0, U, m, sh, tf, st, r: Math.hypot(hx, hz), tree: null }; NATO.list.push(o); return o; }
+function natObjsPlace(P) { for (const o of NATO.list) { for (const q of [o.m, o.sh, o.tf]) scene.remove(q); const i = STATIC.indexOf(o.st); if (i >= 0) STATIC.splice(i, 1); } NATO.list.length = 0;
   const yaw = P.yaw || 0, f = [Math.sin(yaw), Math.cos(yaw)], r = [Math.cos(yaw), -Math.sin(yaw)], at = (a, b) => [P.pos.x + f[0] * a + r[0] * b, P.pos.z + f[1] * a + r[1] * b];
   for (const [kind, a, b, ry] of [['crates', 7, -3.5, .4], ['rubble', 8.5, 3, 0], ['pipe', 12, -.5, yaw + .2], ['kerb', 4.5, .5, yaw + Math.PI / 2 + .1]]) { const [x, z] = at(a, b); try { natObjMake(kind, x, z, ry); } catch (e) { NAT.err = 'obj ' + kind + ': ' + e.message; } } }
 function natObjTick(dt) { for (const o of NATO.list) { let want = 0; if (o.lock) { o.U.uK.value = o.k; continue; } if (o.force) want = 1;   /* (12mc) a living machine: no overgrowth until it is SEALED */
     for (const T of NAT.trees) { const d = Math.hypot(T.x - o.x, T.z - o.z) - o.r * .6; if (T.U.uR.value + 1.5 > d) want = 1; }
-    if (want && o.k < 1) o.k = Math.min(1, o.k + dt / Math.max(2.5, NAT.grow * .95)); o.U.uK.value = o.k;
+    if (want && o.k < 1) o.k = Math.min(1, o.k + dt / Math.max(2.5, NAT.grow * .95)); o.U.uK.value = o.k; if (o.st && o.k > .5 && !o.st.grown) { o.st.grown = 1; o.st.max.y = o.y0 + o.h * 1.12; o.st.surf = 'grass'; }
     if ((o.kind === 'rubble' || o.kind === 'gen') && o.k > .7 && !o.tree) { try { o.tree = natSpot(o.x, o.z, undefined, false, false, ['TREE:OAK', 'TREE:BUSH', 'TREE:BIRCH'][Math.floor(Math.random() * 3)]); o.tree.mound = true; for (const q of o.tree.g.children) if (!o.tree.hero.includes(q)) q.visible = false; natSay(o.tree); } catch (e) { NAT.err = 'mound tree: ' + e.message; } } } }   /* only the tree (+ its light) grows out of the mound: the mound is its ground */
 function natSpot(x, z, seed = Math.floor(Math.random() * 1e9), warm = false, hold = false, kind = null) { const R = NAT.radius, rng = natRng(seed), out = kind || natPick(natRng(seed ^ 0x5bd1e995)), K = NATKIND[out] || { tree: 1, grass: 1, flow: 1, wat: 1, sand: 0 }, sp = out.startsWith('TREE:') ? out.slice(5) : 'OAK', T = { x, z, y: warm ? -60 : natTop(x, z), t: 0, t2: 0, hold, R, out, K, chimed: false, popped: 0, g: new THREE.Group(), seed };
   T.g.position.set(x, 0, z); scene.add(T.g);
