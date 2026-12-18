@@ -27,12 +27,14 @@ const BKD = { top: 24, acc: 15, brake: 26, coast: 4, rev: 5, steer: 2.6, steerFa
 function bkWrap(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
 function bkToward(a, b, s) { return a < b ? Math.min(b, a + s) : Math.max(b, a - s); }
 // the left stick -> throttle / steer / brake. The stick is CAMERA-relative (like her run): the wish direction vs the bike's heading is the steer.
+var BKREV = { on: (() => { try { return localStorage.getItem('jax.bkrev') !== 'OFF'; } catch (e) { return true; } })() };
+setTimeout(() => { if (window.JAX) window.JAX.BKREV = BKREV; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'BIKE REVERSE STEER: ' + (BKREV.on ? 'ON (pull back + left / right steers while rolling backwards)' : 'OFF (reverse straight)'); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BKREV.on = !BKREV.on; try { localStorage.setItem('jax.bkrev', BKREV.on ? 'ON' : 'OFF'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
 function bkInput(B, mx, my, ride) { const o = { thr: 0, steer: 0, brake: 0, mag: 0 };
   if (!ride) { o.brake = .35; return o; }   // nobody on it: it rolls to a stop
   const mag = Math.min(1, Math.hypot(mx, my)); o.mag = mag; if (mag < .12) return o;
   const cy = B.camYaw, wx = -Math.cos(cy) * mx + Math.sin(cy) * my, wz = Math.sin(cy) * mx + Math.cos(cy) * my; // camR * x + camF * y
   const d = bkWrap(Math.atan2(wx, wz) - B.yaw);
-  if (Math.abs(d) > 2.3) { if (B.speed > 2) o.brake = mag; else o.thr = -.6 * mag; return o; }   // pulled back: brake, then reverse
+  if (Math.abs(d) > 2.3) { if (B.speed > 2) o.brake = mag; else { o.thr = -.6 * mag; if (BKREV.on) o.steer = clamp(-bkWrap(d - Math.PI) / .75, -1, 1); } return o; }   // pulled back: brake, then reverse -- (2262, Colin) and STEER in reverse: down-left / down-right swings her rear that way (bkDrive flips the yaw with the speed)
   o.steer = clamp(d / .75, -1, 1); o.thr = mag * (Math.abs(d) < 1.5 ? 1 : .5); return o; }
 // speed, yaw (speed-scaled steering), the drift (low grip: the velocity lags the heading), the planar velocity
 function bkDrive(B, c, dt) { const top = BK.top * (B.boostT > 0 ? BK.boost : 1) * (B.wh > .25 ? 1.08 : 1);   /* a held wheelie: a little faster */ let thr = c.thr; if (B.boostT > 0 && B.ride) thr = Math.max(thr, .9);

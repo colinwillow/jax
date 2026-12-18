@@ -13,8 +13,8 @@
 const TRK = { on: !/[?&]sb=/.test(location.search) || /[?&]sb=citygrid\b/.test(location.search), root: null, ride: false, built: false, err: 0,
   pos: new THREE.Vector3(), vel: new THREE.Vector3(), yaw: 0, yr: 0, pitch: 0, pv: 0, roll: 0, rv: 0, hold: 0, near: false, offT: 0, speed: 0, camP: new THREE.Vector3(), camYaw: 0, camSnap: true,
   wheels: [], air: 0, landT: 0, smashes: 0, shoves: 0, shots: 0, gunT: 0, flipT: 0,
-  /* tuning */ top: 24, rev: 9, acc: 13, brake: 24, coast: 2.2, turn: 1.25, grip: 7, airGrip: .2, k: 34, c: 3.4, travel: .9, rest: .88, wR: .86, track: 1.5, base: 2.1, mountY: .05,
-  Ip: 3.2, Ir: 4.2, angD: 2.2, rollTurn: .003, pitchAcc: .018, g: 24, smashV: 7, mass: 1 };
+  /* tuning */ top: 24, rev: 9, acc: 13, brake: 24, coast: 2.2, turn: 1.25, grip: 7, airGrip: .2, k: 62, c: 8, cR: 14, kick: 3, tyreK: .85, travel: .9, rest: .88, wR: .86, track: 1.75, base: 2.35, mountY: .05,
+  Ip: 3.2, Ir: 4.2, angD: 2.2, rollTurn: .003, pitchAcc: .018, g: 24, smashV: 7, mass: 2 };
 const _tkA = new THREE.Vector3(), _tkB = new THREE.Vector3(), _tkC = new THREE.Vector3(), _tkQ = new THREE.Quaternion(), _tkE = new THREE.Euler(0, 0, 0, 'YXZ'), _tkF = new THREE.Vector3(), _tkR = new THREE.Vector3(), _tkU = new THREE.Vector3();
 const TKC = { PLUM: 0x6e3c78, PLUM2: 0x48294f, DK: 0x22182a, OCH: 0xe09a35, ORG: 0xe8742c, PINK: 0xff3aa0, TYRE: 0x4a3a50, CY: 0x22f0ff, STEEL: 0x6a6478 };
 /* (2124, his CONCEPT SHEET images/reference/offroad/offroad_4x4_concept.png) an open BUGGY on a pink tube ROLL CAGE, a cyan LED light bar on top; chunky bevelled plum
@@ -65,9 +65,15 @@ function tkModel() { const R = new THREE.Group(); R.name = 'truck'; const B = []
   const cg = [], P = C.PINK, r = .06, TOP = 1.62; for (const z of [.5, -1.25]) { for (const s of [-1, 1]) tkTube(cg, [s * 1.07, .78, z], [s * .97, TOP, z], r, P); tkTube(cg, [-.97, TOP, z], [.97, TOP, z], r, P); }
   for (const s of [-1, 1]) { tkTube(cg, [s * .97, TOP, .5], [s * .97, TOP, -1.25], r, P); tkTube(cg, [s * .97, TOP, .5], [s * 1.07, .9, 1.15], r, P); tkTube(cg, [s * .97, TOP, -1.25], [s * 1.0, .92, -2.75], r, P); tkTube(cg, [s * 1.07, 1.0, .5], [s * 1.07, 1.0, -1.25], r * .8, P); }
   tkTube(cg, [-.97, TOP, .5], [.97, TOP, -1.25], r * .8, P); tkTube(cg, [-.97, 1.0, -1.25], [.97, 1.0, -1.25], r * .8, P); for (const s of [-1, 1]) tkTube(cg, [s * .5, .28, 3.42], [s * .5, .28, 3.12], .07, C.ORG);
+  /* (2264) DETAIL PASS: side STEP bars under the doors, pink GRAB handles on the A-pillars, hood VENTS, fender BOLTS, a rear tow hitch, the cage's gusset plates */
+  for (const sd of [-1, 1]) { tkTube(cg, [sd * 1.32, -.36, .8], [sd * 1.32, -.36, -.85], .05, C.DK); for (const z of [.7, -.75]) tkTube(cg, [sd * 1.32, -.36, z], [sd * 1.12, -.3, z], .04, C.DK);
+    tkTube(cg, [sd * 1.0, 1.05, .75], [sd * .98, 1.35, .62], .035, C.PINK); for (const z of [1.5, 1.9, 2.3, 2.65, -1.55, -1.95, -2.35, -2.7]) tkBox(B, .05, .05, .05, sd * 1.425, .66, z, C.STEEL);
+    for (const z of [.5, -1.25]) tkBox(B, .1, .18, .18, sd * 1.05, .84, z, C.DK); }
+  for (let i = 0; i < 4; i++) tkBox(B, .62, .03, .07, 0, .99 + i * .012, 2.3 - i * .14, C.DK, .06);
+  tkBox(B, .26, .14, .4, 0, -.1, -3.3, C.DK); tkTube(cg, [0, -.12, -3.5], [0, -.12, -3.62], .06, C.ORG);
   const body = bkMesh(B, BKM.body, true), cage = bkMesh(cg, BKM.body, true), shell = bkMesh(E, BKM.body, true); R.add(body, cage, shell);
   /* glow: the cyan LED BAR (5 cells) on the cage front with its two top pods, the cyan corner pods, pink headlights + tail lights, the pink triangle emblems, the dash screen, the shackles, the antenna tip */
-  const nc = new THREE.MeshBasicMaterial({ color: C.CY, toneMapped: false }), np = new THREE.MeshBasicMaterial({ color: C.PINK, toneMapped: false, side: THREE.DoubleSide }), no = new THREE.MeshStandardMaterial({ color: C.PINK, roughness: .4, metalness: .3 });
+  const nc = T.ledM = new THREE.MeshBasicMaterial({ color: C.CY, toneMapped: false }), np = new THREE.MeshBasicMaterial({ color: C.PINK, toneMapped: false, side: THREE.DoubleSide }), no = new THREE.MeshStandardMaterial({ color: C.PINK, roughness: .4, metalness: .3 });
   const lbar = new THREE.Mesh(new THREE.BoxGeometry(1.6, .2, .22), new THREE.MeshStandardMaterial({ color: C.DK })); lbar.position.set(0, TOP + .16, .55); R.add(lbar);
   for (const [x, w] of [[-.55, .36], [-.25, .14], [0, .3], [.25, .14], [.55, .36]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, .12, .05), nc); m.position.set(x, TOP + .16, .67); R.add(m); }
   const pods = []; for (const s of [-1, 1]) { pods.push(bkBox(.4, .14, .26, s * .58, TOP + .33, .55, C.PLUM2), bkBox(.2, .06, .27, s * .5, TOP + .41, .55, C.OCH)); } R.add(bkMesh(pods, BKM.body, true));
@@ -80,6 +86,7 @@ function tkModel() { const R = new THREE.Group(); R.name = 'truck'; const B = []
   const sw = new THREE.Mesh(new THREE.TorusGeometry(.19, .028, 6, 16), new THREE.MeshStandardMaterial({ color: C.DK })); sw.position.set(.48, .98, .36); sw.rotation.x = -1.0; R.add(sw); T.wheelPt = sw;
   const ug = new THREE.Mesh(new THREE.BoxGeometry(1.4, .03, 4.6), nc); ug.position.set(0, -.52, 0); R.add(ug); T.glow = ug;
   /* the roof GUN (on the cage, rear) */ const gun = new THREE.Group(); gun.position.set(0, TOP + .15, -1.1); gun.add(bkMesh([bkBox(.32, .2, .32, 0, 0, 0, C.DK), bkBox(.09, .09, .85, 0, .02, .48, C.STEEL)], BKM.body, true)); R.add(gun); T.gun = gun;
+  /* (2262) the BOOST flames: two orange cones out of the tail pods (shown while boosting) */ T.flames = []; for (const sx of [-.95, .95]) { const f = new THREE.Mesh(new THREE.ConeGeometry(.16, .9, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 1.3, .3), toneMapped: false, transparent: true, opacity: .85, depthWrite: false, blending: THREE.AdditiveBlending })); f.rotation.x = -Math.PI / 2; f.position.set(sx, .35, -3.7); f.visible = false; R.add(f); T.flames.push(f); }
   /* the driver's anchors: the seat, the pedals, the wheel's grips (local) */ T.seatL = new THREE.Vector3(.48, .6, -.5); T.pedL = [new THREE.Vector3(.62, .3, 1.0), new THREE.Vector3(.34, .3, 1.0)]; T.gripL = [new THREE.Vector3(.66, 1.02, .4), new THREE.Vector3(.3, 1.02, .4)];
   /* the WHEELS: huge knobby tyres on PINK rims; the A-ARMS + the COILOVERS (stretched each frame between the body and the hub) */
   /* (2171) the TYRES: fat (.8), big square TREAD BLOCKS in two staggered rows + SHOULDER LUGS down each sidewall; the RIMS: a dark dish, 6 spokes, 8 bolts, a pink hub cap */
@@ -90,11 +97,15 @@ function tkModel() { const R = new THREE.Group(); R.name = 'truck'; const B = []
     for (let i = 0; i < 8; i++) { const g = new THREE.BoxGeometry(.05, .05, .05); g.translate(0, .19, 0); g.rotateX(i / 8 * Math.PI * 2 + .2); g.translate(o * .43, 0, 0); rp.push(g); } } const rimP = mergeGeometries(rp); rp.forEach(g => g.dispose());
   const rimM = new THREE.MeshStandardMaterial({ color: C.DK, roughness: .5, metalness: .5 });
   const ringG = new THREE.TorusGeometry(.46, .05, 6, 22), coilP = tkCoilGeo(5, .14, .028), coilC = tkCoilGeo(5, .14, .028), am = new THREE.MeshStandardMaterial({ color: C.PINK, roughness: .4, metalness: .4 }), cpM = new THREE.MeshBasicMaterial({ color: C.PINK, toneMapped: false }), ccM = new THREE.MeshBasicMaterial({ color: C.CY, toneMapped: false }), sm = new THREE.MeshStandardMaterial({ color: C.STEEL, metalness: .6, roughness: .4 });
-  T.wheels = []; for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { const w = new THREE.Group(), sp = new THREE.Group(); const ty = new THREE.Mesh(tyre, tm), kb = new THREE.Mesh(knob, tm), hb = new THREE.Mesh(hub, rm); ty.castShadow = kb.castShadow = true; const rimD = new THREE.Mesh(T.rimG || (T.rimG = (() => { const g = new THREE.CylinderGeometry(.5, .5, .78, 14); g.rotateZ(Math.PI / 2); return g; })()), new THREE.MeshStandardMaterial({ color: C.PLUM2, roughness: .6, metalness: .3 })); const rpm = new THREE.Mesh(rimP, rimM); sp.add(ty, kb, rimD, hb, rpm);
+  T.wheels = []; for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { const w = new THREE.Group(), sp = new THREE.Group(); const ty = new THREE.Mesh(tyre, tm), kb = new THREE.Mesh(knob, tm), hb = new THREE.Mesh(hub, rm); ty.castShadow = kb.castShadow = true; const rimD = new THREE.Mesh(T.rimG || (T.rimG = (() => { const g = new THREE.CylinderGeometry(.5, .5, .78, 14); g.rotateZ(Math.PI / 2); return g; })()), new THREE.MeshStandardMaterial({ color: C.PLUM2, roughness: .6, metalness: .3 })); const rpm = new THREE.Mesh(rimP, rimM); sp.add(ty, kb, rimD, hb, rpm); sp.scale.x = T.tyreK;
     for (const o of [-1, 1]) { const ring = new THREE.Mesh(ringG, rm); ring.rotation.y = Math.PI / 2; ring.position.x = o * .4; sp.add(ring); } w.add(sp); w.position.set(sx * T.track, T.mountY - T.rest, sz * T.base); R.add(w);
     const armU = new THREE.Mesh(TKLINK, am), armL = new THREE.Mesh(TKLINK, am), coil = new THREE.Group(), cP = new THREE.Mesh(coilP, cpM), cC = new THREE.Mesh(coilC, ccM), rod = new THREE.Mesh(TKLINK, sm); cP.scale.y = .5; cC.scale.y = .5; cP.position.y = .5; coil.add(cC, cP, rod); rod.scale.set(.05, 1, .05); rod.position.y = .5; R.add(armU, armL, coil);
     T.wheels.push({ g: w, sp, lx: sx * T.track, lz: sz * T.base, sx, sz, front: sz > 0, s: T.rest, sPrev: T.rest, hit: false, h: 0, spin: 0, armU, armL, coil }); }
+  { const d = T.base - 2.1; if (Math.abs(d) > 1e-3) R.traverse(o => { if (o === R || !o.isMesh || T.wheels.some(W => W.g === o || W.armU === o || W.armL === o || W.coil === o) || o.parent !== R) return;
+      if (o.userData.bk) { const a = o.geometry.attributes.position; for (let i = 0; i < a.count; i++) { const z = a.getZ(i); if (Math.abs(z) > 1.05) a.setZ(i, z + Math.sign(z) * d); } a.needsUpdate = true; o.geometry.computeBoundingSphere(); }
+      else if (Math.abs(o.position.z) > 1.05) o.position.z += Math.sign(o.position.z) * d; }); }   /* (2263) a LONGER wheelbase: the nose + tail sections slide out with the axles (the cab stays) */
   R.traverse(o => { o.userData.noLook = true; }); scene.add(R); T.root = R; tkLinks(); return R; }
+function tkRebuild() { const T = TRK; if (!T.root) return; const vis = T.root.visible; scene.remove(T.root); T.root.traverse(o => { if (o.geometry) o.geometry.dispose(); }); T.root = null; tkModel(); T.root.visible = vis; for (const W of T.wheels) W.s = W.sPrev = T.rest; tkOrient(); }
 /* a unit-Y mesh stretched from a to b (local), r thick */
 function tkLink(m, a, b, r) { const d = _tkC.copy(b).sub(a), L = d.length() || 1e-3; m.position.copy(a).addScaledVector(d, .5); m.quaternion.setFromUnitVectors(_tkU.set(0, 1, 0), d.divideScalar(L)); m.scale.set(r, L, r); }
 const _tkL1 = new THREE.Vector3(), _tkL2 = new THREE.Vector3(), _tkL3 = new THREE.Vector3(), _tkL4 = new THREE.Vector3();
@@ -130,22 +141,22 @@ function tkCourse() { const T = TRK, C = TKCRS; if (!T.root) return false; if (C
   G.position.copy(C.o); G.rotation.y = T.yaw; scene.add(G); C.grp = G; return true; }
 function tkCourseOff() { const C = TKCRS; C.on = false; if (C.grp) { scene.remove(C.grp); C.grp = null; } }
 function tkLocal(lx, ly, lz, out) { return out.set(lx, ly, lz).applyQuaternion(_tkQ).add(TRK.pos); }
-function tkInput() { const T = TRK, m = input.move; return { thr: T.ride ? clamp(m.y, -1, 1) : 0, steer: T.ride ? clamp(m.x, -1, 1) : 0 }; }
+function tkInput() { const T = TRK, m = input.move; return { thr: T.ride ? clamp(m.y, -1, 1) : 0, steer: T.ride ? clamp(-m.x, -1, 1) : 0 }; }   /* (2262, Colin: 'steering is INVERTED') her yaw grows to the LEFT (+x is her left): the stick's right is -yaw */
 function tkPhys(dt, I) { const T = TRK, n = dt > 1 / 45 ? 2 : 1, h = dt / n;
   for (let s = 0; s < n; s++) { tkFrame(); let fy = 0, tp = 0, tr = 0, hits = 0;
     for (const W of T.wheels) { const m = tkLocal(W.lx, T.mountY, W.lz, _tkA), gh = tkFloor(m.x, m.z, m.y + .3), len = m.y - (gh + T.wR);   /* the spring's length to the ground under it */
       W.sPrev = W.s; W.hit = len < T.rest + T.travel * .5; W.h = gh;
-      if (W.hit) { const comp = clamp(T.rest - len, -T.travel * .5, T.travel), vs = (len - (W.lenPrev ?? len)) / h; let F = T.k * comp - T.c * vs; if (len < .02) F += Math.min(.3, .02 - len) * 900; F = clamp(F, 0, 420);   /* (the bump stop is capped: a wheel shoved INTO a block must not launch it to the sky) */   /* the spring + the damper; a bump stop */
+      if (W.hit) { const comp = clamp(T.rest - len, -T.travel * .5, T.travel), vs = (len - (W.lenPrev ?? len)) / h; let F = T.k * comp - (vs < 0 ? T.c : T.cR) * vs;   /* (2263) the damper: compression c, REBOUND cR (an extending spring is held back: no throw upward) */ if (len < .02) F += Math.min(.3, .02 - len) * 900; F = clamp(F, 0, 420);   /* (the bump stop is capped: a wheel shoved INTO a block must not launch it to the sky) */   /* the spring + the damper; a bump stop */
         fy += F; tp += F * W.lz; tr += F * W.lx; hits++; W.s = clamp(len, .05, T.rest + T.travel * .5); }
       else W.s = Math.min(T.rest + T.travel * .5, W.s + 3 * h);   /* the wheel droops out */
       W.lenPrev = len; }
     /* the body: gravity + the springs (along world up: a small-angle body) */
-    T.vel.y += (fy / T.mass - T.g) * h; if (T.vel.y > 16) T.vel.y = 16;
-    T.pv += (tp / T.Ip - T.pv * T.angD) * h; T.rv += (-tr / T.Ir - T.rv * T.angD) * h;   /* front harder = nose UP; left (lx < 0) harder = roll right */
+    T.vel.y += (fy / T.mass - T.g) * h; if (T.vel.y > 16) T.vel.y = 16; if (hits && !(T.hopT > 0) && T.vel.y > T.kick) T.vel.y = T.kick; if (T.hopT > 0) T.hopT -= h;   /* (2263, Colin: 'it pops into the air over every bump') the springs' upward kick capped at T.kick m/s (a HOP is let through) */
+    T.pv += (tp / (T.Ip * T.mass) - T.pv * T.angD) * h; T.rv += (-tr / (T.Ir * T.mass) - T.rv * T.angD) * h;   /* front harder = nose UP; left (lx < 0) harder = roll right */
     /* drive (wheels on the ground only) */
     const f = _tkB.set(Math.sin(T.yaw), 0, Math.cos(T.yaw)), r = _tkC.set(Math.cos(T.yaw), 0, -Math.sin(T.yaw)); let vf = T.vel.x * f.x + T.vel.z * f.z, vl = T.vel.x * r.x + T.vel.z * r.z; const g = hits / 4;
-    if (hits) { const thr = I.thr; if (thr > .05) vf += (vf < -.5 ? T.brake : T.acc) * thr * h * g; else if (thr < -.05) vf += (vf > .5 ? -T.brake : -T.acc * .7) * -thr * h * g; else vf -= Math.sign(vf) * Math.min(Math.abs(vf), T.coast * h * g);
-      vf = clamp(vf, -T.rev, T.top); vl *= Math.exp(-T.grip * g * h);
+    if (hits) { const thr = I.thr; if (thr > .05 || T.boosting) vf += (vf < -.5 ? T.brake : T.acc * (T.boosting ? TKB.acc : 1)) * Math.max(thr, T.boosting ? 1 : 0) * h * g; else if (thr < -.05) vf += (vf > .5 ? -T.brake : -T.acc * .7) * -thr * h * g; else vf -= Math.sign(vf) * Math.min(Math.abs(vf), T.coast * h * g);
+      vf = clamp(vf, -T.rev, T.top * (T.boosting ? TKB.top : 1)); vl *= Math.exp(-T.grip * g * h);
       const yrT = I.steer * T.turn * clamp(vf / 7, -1, 1) * (1 - .35 * clamp(Math.abs(vf) / T.top, 0, 1)); T.yr += (yrT - T.yr) * Math.min(1, 6 * g * h);
       T.rv += -T.yr * vf * T.rollTurn * g * 60 * h; T.pv += (vf - (T.vfPrev ?? vf)) / Math.max(h, 1e-4) * T.pitchAcc * g * 60 * h * .05; }   /* the body rolls OUT of the turn; squats under throttle, dives on the brake */
     else { vl *= Math.exp(-T.airGrip * h); T.yr *= Math.exp(-.6 * h); }
@@ -180,9 +191,10 @@ function tkHold(P, dt) { const T = TRK, R = pads.R, keyH = !!(keys.KeyG || LOAD.
   T.near = !T.ride && !P.kd && !GF.local && P.grounded && Math.hypot(T.pos.x - P.pos.x, T.pos.z - P.pos.z) < 4.2 && Math.abs(T.pos.y - P.pos.y) < 3;
   T.offT = Math.max(0, T.offT - dt);
   if ((T.near || T.ride) && held && !(T.offT > 0)) { T.hold += dt; if (T.hold >= .4) { T.hold = 0; T.armT = R.id !== null ? R.t0 : performance.now(); T.keyLock = keyH; if (T.ride) tkOff(P, false); else tkOn(P); } } else T.hold = Math.max(0, T.hold - dt * 4); }
-function tkOn(P) { const T = TRK; if (T.ride) return; T.ride = true; T.near = false; T.camSnap = true; T.camYaw = T.yaw; T.hol0 = HOL.on; HOL.on = true; try { sfxSet('clang', .35, .6, .7); } catch (e) {} if (typeof rideTapReset === 'function') rideTapReset(); }
-function tkOff(P, crash) { const T = TRK; if (!T.ride) return; T.ride = false; T.offT = .8; HOL.on = T.hol0; tkFrame(); const side = tkLocal(-2.3, .6, 0, new THREE.Vector3());
-  P.pos.set(side.x, Math.max(side.y, floorBelow(side.x, side.z, side.y + 1)) + .05, side.z); P.vel.copy(T.vel).multiplyScalar(.4); P.vel.y = Math.max(P.vel.y, 5); P.grounded = false; P.air = .01; P.yaw = T.yaw; camYaw = T.yaw;
+function tkOn(P) { const T = TRK; if (T.ride) return; T.ride = true; T.board = TKG.on ? { t: 0, from: P.pos.clone(), yaw0: P.yaw } : null; T.near = false; T.camSnap = true; T.camYaw = T.yaw; T.hol0 = HOL.on; HOL.on = true; try { sfxSet('clang', .35, .6, .7); } catch (e) {} if (typeof rideTapReset === 'function') rideTapReset(); }
+function tkOff(P, crash) { const T = TRK; if (!T.ride) return; T.ride = false; T.offT = .8; HOL.on = T.hol0; tkFrame(); const side = tkLocal(-2.3, .6, 0, new THREE.Vector3()); T.board = null;
+  if (TKG.on && !crash) { const st = tkLocal(.45, .75, -.1, new THREE.Vector3()), out = tkLocal(1, 0, 0, new THREE.Vector3()).sub(T.pos).setY(0).normalize(); P.pos.copy(st); P.vel.copy(T.vel).multiplyScalar(.5).addScaledVector(out, TKG.outV); P.vel.y = Math.max(P.vel.y, TKG.outUp); }   /* (2264) she JUMPS OUT over her side (the driver's, +x) from the seat */
+  else { P.pos.set(side.x, Math.max(side.y, floorBelow(side.x, side.z, side.y + 1)) + .05, side.z); P.vel.copy(T.vel).multiplyScalar(.4); P.vel.y = Math.max(P.vel.y, 5); } P.grounded = false; P.air = .01; P.yaw = T.yaw; camYaw = T.yaw;
   try { if (typeof resetOnFoot === 'function') resetOnFoot(P, T.yaw); } catch (e) {} if (model) { model.position.set(0, 0, 0); model.rotation.set(0, 0, 0); } try { sfxSet('whoosh', .4, .8, .9); } catch (e) {} }
 if (typeof rideExitReg === 'function') rideExitReg('truck', () => TRK.ride, () => tkOff(player, false));
 function tkPrompt() { const T = TRK, R = pads.R; if (typeof bkP === 'undefined') return; const other = (typeof BIKE !== 'undefined' && (BIKE.near || BIKE.ride)) || (typeof JETV !== 'undefined' && (JETV.near || JETV.ride)); const show = !selecting && !other && T.near;
@@ -192,10 +204,37 @@ function tkPrompt() { const T = TRK, R = pads.R; if (typeof bkP === 'undefined')
 function truckPre(P, dt) { const T = TRK; if (selecting || !T.on || GF.local) return;
   if (!T.built) { if (!model || document.getElementById('load')) return; T.built = true; if (!T.root) tkModel(); const p = tkSpot(P.pos); if (p) tkPlace(p, P.yaw + Math.PI / 2); else if (!truckSpawn(true)) T.root.visible = false; return; }
   if (!T.root || !T.root.visible) return;
+  if (T.ride) tkJumpBtn(dt, !!input.jump);   /* (2262) the jump button's tap (hop) / hold (boost), read before the double-tap exit takes the press */
   if (T.ride && typeof rideJumpTap === 'function' && rideJumpTap()) { tkOff(P, false); input.jump = false; }
   const I = tkInput(); if (T.ride) { input.move.set(0, 0); input.jump = input.roll = input.swing = input.slide = input.slam = false; input.rollQ = input.swingQ = 0; P.jumpBuf = 0; }
   tkHold(P, dt); tkPhys(Math.min(dt, 1 / 20), I); tkShove(dt); tkGuns(dt); if (T.ride) { input.firing = input.downShot = input.fist = false; } tkOrient();   /* (her own gun stays quiet: the roof gun fires) */
-  if (T.ride) { tkLocal(.45, .55, -.1, _tkA); P.pos.copy(_tkA); P.vel.set(0, 0, 0); P.yaw = T.yaw; P.grounded = true; P.air = 0; P.jumps = 0; P.rollT = 0; P.slideT = 0; } }
+  if (T.ride) { tkLocal(.45, .55, -.1, _tkA);
+    if (T.board) { const B = T.board, J = TKG.t; B.t += dt; const u = Math.min(1, B.t / J), h = tkSm(Math.min(1, u * 1.2)), y0 = B.from.y, y1 = _tkA.y, yc = Math.max(y0, y1) + TKG.h;   /* (2264) THE JUMP IN: up over the side in an arc, then down into the seat (the horizontal lands first) */
+      P.pos.set(B.from.x + (_tkA.x - B.from.x) * h, (1 - u) * (1 - u) * y0 + 2 * u * (1 - u) * yc + u * u * y1, B.from.z + (_tkA.z - B.from.z) * h); P.vel.set(0, (2 * (1 - u) * (yc - y0) + 2 * u * (y1 - yc)) / J, 0);
+      P.grounded = false; P.air = Math.max(.12, B.t); P.jumpT = B.t; P.yaw += Math.atan2(Math.sin(T.yaw - P.yaw), Math.cos(T.yaw - P.yaw)) * Math.min(1, 8 * dt);
+      if (u >= 1) { T.board = null; P.pos.copy(_tkA); P.vel.set(0, 0, 0); P.grounded = true; P.air = 0; try { sfxSet('land', .3, .9, 1); sfxSet('clang', .25, .7, .8); } catch (e) {} } return; }
+    P.pos.copy(_tkA); P.vel.set(0, 0, 0); P.yaw = T.yaw; P.grounded = true; P.air = 0; P.jumps = 0; P.rollT = 0; P.slideT = 0; } }
+/* (2264, Colin: 'she should jump up and drop into the driver's seat over the side, and jump out over the side when leaving') TKG: the jump in (TKG.t s, TKG.h m over the
+   higher end) and out (TKG.outV m/s sideways + TKG.outUp up, from the seat). Perf: TRUCK JUMP IN / OUT ON / OFF (OFF = the old pop). */
+var TKG = { on: (() => { try { return localStorage.getItem('jax.tkjump') !== 'OFF'; } catch (e) { return true; } })(), t: .6, h: 1.3, outV: 4.2, outUp: 6.5 };
+const tkSm = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'TRUCK JUMP IN / OUT: ' + (TKG.on ? 'ON (over the side, into the seat)' : 'OFF (the old pop)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TKG.on = !TKG.on; try { localStorage.setItem('jax.tkjump', TKG.on ? 'ON' : 'OFF'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
+/* (2262, Colin) TRUCK BOOST + HOP on the jump button: a TAP (released under TKB.tapT s) = a HOP (the springs load, then up ~1 m: kerbs, rubble, fun); HELD = BOOST
+   (x TKB.top top speed, x TKB.acc drive) while its meter lasts (TKB.drain / s, refills TKB.fill / s, re-arms at .2), the LED bar + underglow flare, the tail flames, a
+   whoosh; the double tap still gets her out (05l). Perf: TRUCK HOP ON / OFF, TRUCK BOOST power. */
+var TKB = { top: 1.45, acc: 2.2, drain: .4, fill: .22, tapT: .22, hop: (() => { try { return localStorage.getItem('jax.tkhop') !== 'OFF'; } catch (e) { return true; } })(), hopV: 6.5, hops: 0, boosts: 0 };
+function tkJumpBtn(dt, edge) { const T = TRK, held = !!keys.Space || (typeof hoverHeldNow === 'function' && hoverHeldNow()) || (typeof padA !== 'undefined' && !!padA.held); T.bst = T.bst ?? 1;
+  if (edge) { T.jT = 0; T.jArm = true; }
+  if (T.jArm && held) { T.jT += dt; if (T.jT >= TKB.tapT && !T.boosting && T.bst > .2) { T.boosting = true; TKB.boosts++; try { sfxSet('whoosh', .55, .7, .85); } catch (e) {} } }
+  if (T.jArm && !held) { T.jArm = false; if (T.jT < TKB.tapT && TKB.hop) tkHop(); }
+  if (T.boosting && (!held || T.bst <= 0)) T.boosting = false;
+  T.bst = clamp(T.bst + (T.boosting ? -TKB.drain : TKB.fill) * dt, 0, 1);
+  const k = T.boosting ? 1 + .6 * Math.sin(performance.now() * .03) : 0; if (T.ledM) T.ledM.color.setRGB(.13 * (1 + k * 2.5), .94 * (1 + k * 1.6), 1 * (1 + k * 1.6)); for (const f of T.flames || []) { f.visible = !!T.boosting; if (T.boosting) f.scale.set(1, .8 + .5 * Math.random(), 1); } }
+function tkHop() { const T = TRK; const on = T.wheels.filter(w => w.hit).length; if (on < 3) return; T.vel.y = Math.max(T.vel.y, TKB.hopV); T.hopT = .35; T.pv -= .25; TKB.hops++; try { sfxSet('land', .3, 1.3, 1.5); } catch (e) {} }
+setTimeout(() => { if (window.JAX) window.JAX.TKB = TKB; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'TRUCK HOP: ' + (TKB.hop ? 'ON (tap jump = hop, hold = boost)' : 'OFF (hold jump = boost)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TKB.hop = !TKB.hop; try { localStorage.setItem('jax.tkhop', TKB.hop ? 'ON' : 'OFF'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b);
+  if (typeof perfStep === 'function') perfStep('TRUCK BOOST (top speed x)', () => TKB.top, v => { TKB.top = Math.round(v * 100) / 100; }, .05, 1, 2.2, v => (+v).toFixed(2) + 'x'); }, 0);
 /* she DRIVES, seated: her hips on the driver's seat, the feet on the pedals, the hands on the wheel (05m's IK) */
 function tkPose(P) { const T = TRK; if (!model || !T.seatL) return; T.root.updateMatrixWorld(true); const q = T.root.quaternion, seat = T.root.localToWorld(_tkA.copy(T.seatL));
   root.position.copy(seat); root.quaternion.copy(q); model.position.set(0, 0, 0); model.rotation.set(0, 0, 0); root.updateMatrixWorld(true);
@@ -205,7 +244,7 @@ function tkPose(P) { const T = TRK; if (!model || !T.seatL) return; T.root.updat
   const sp = [bn.sp, bn.sp1, bn.sp2].filter(Boolean); for (const s of sp) bkRotW(s, new THREE.Quaternion().setFromAxisAngle(L, .12 / sp.length));
   for (const s of [1, -1]) { const Lf = s > 0, ped = T.root.localToWorld(T.pedL[Lf ? 0 : 1].clone()), grip = T.root.localToWorld(T.gripL[Lf ? 0 : 1].clone());
     try { bkIK(Lf ? bn.ul : bn.ur, Lf ? bn.ll : bn.lr, Lf ? bn.fl : bn.fr, ped, F.clone().addScaledVector(U, .6)); bkIK(Lf ? bn.al : bn.ar, Lf ? bn.fal : bn.far, Lf ? bn.hl : bn.hr, grip, U.clone().negate().addScaledVector(L, .5 * s)); } catch (e) {} } }
-function truckPost(cam, P, dt) { const T = TRK; if (!T.root || selecting || !T.on || !T.root.visible) return; tkPrompt(); if (T.ride) tkPose(P); if (!T.ride || (typeof DBG !== 'undefined' && DBG.camHook)) return;
+function truckPost(cam, P, dt) { const T = TRK; if (!T.root || selecting || !T.on || !T.root.visible) return; tkPrompt(); if (T.ride && !T.board) tkPose(P); if (!T.ride || (typeof DBG !== 'undefined' && DBG.camHook)) return;
   T.camYaw += Math.atan2(Math.sin(T.yaw - T.camYaw), Math.cos(T.yaw - T.camYaw)) * (1 - Math.exp(-3 * dt)); camYaw = T.camYaw;
   const d = 11 + Math.abs(T.speed) * .12, fx = Math.sin(T.camYaw), fz = Math.cos(T.camYaw), want = _tkB.set(T.pos.x - fx * d, T.pos.y + 4.6, T.pos.z - fz * d);
   { const fl = floorBelow(want.x, want.z, want.y + 1); if (want.y < fl + 1) want.y = fl + 1; }
@@ -213,4 +252,4 @@ function truckPost(cam, P, dt) { const T = TRK; if (!T.root || selecting || !T.o
 setTimeout(() => { if (window.JAX) window.JAX.truck = { TRK, spawn: (f = true) => truckSpawn(f), on: () => tkOn(player), off: () => tkOff(player, false), course: () => tkCourse(), courseOff: () => tkCourseOff(), TKCRS };
   if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'TRUCK: SPAWN IN FRONT OF HER'; l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); truckSpawn(true); }); perfRow('PLAYER & MOVES', b);
   { const c = document.createElement('button'), lc = () => c.textContent = 'TRUCK: TEST COURSE ' + (TKCRS.on ? 'ON (tap: off)' : 'OFF (tap: lay it in front)'); lc(); c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (TKCRS.on) tkCourseOff(); else { if (!TRK.root || !TRK.root.visible) truckSpawn(true); tkCourse(); } lc(); }); perfRow('PLAYER & MOVES', c); }
-  if (typeof perfStep === 'function') { perfStep('TRUCK SPRING (k)', () => TRK.k, v => { TRK.k = v; }, 2, 14, 80, v => (+v).toFixed(0)); perfStep('TRUCK DAMPING (c)', () => TRK.c, v => { TRK.c = Math.round(v * 10) / 10; }, .2, .6, 10, v => (+v).toFixed(1)); perfStep('TRUCK TOP SPEED', () => TRK.top, v => { TRK.top = v; }, 1, 10, 40, v => v + ' m/s'); } }, 0);
+  if (typeof perfStep === 'function') { perfStep('TRUCK SPRING (k)', () => TRK.k, v => { TRK.k = v; }, 4, 14, 160, v => (+v).toFixed(0)); perfStep('TRUCK DAMPING (c, compression)', () => TRK.c, v => { TRK.c = Math.round(v * 10) / 10; }, .5, .5, 30, v => (+v).toFixed(1)); perfStep('TRUCK REBOUND (cR)', () => TRK.cR, v => { TRK.cR = Math.round(v * 10) / 10; }, .5, .5, 40, v => (+v).toFixed(1)); perfStep('TRUCK MASS', () => TRK.mass, v => { TRK.mass = Math.round(v * 10) / 10; }, .1, .5, 4, v => (+v).toFixed(1)); perfStep('TRUCK UP-KICK CAP', () => TRK.kick, v => { TRK.kick = Math.round(v * 10) / 10; }, .5, 1, 16, v => v + ' m/s'); perfStep('TRUCK TRACK (half width)', () => TRK.track, v => { TRK.track = Math.round(v * 100) / 100; for (const W of TRK.wheels) W.lx = W.sx * TRK.track; tkRebuild(); }, .05, 1.3, 2.2, v => (+v).toFixed(2) + ' m'); perfStep('TRUCK WHEELBASE (half)', () => TRK.base, v => { TRK.base = Math.round(v * 100) / 100; tkRebuild(); }, .05, 1.8, 2.8, v => (+v).toFixed(2) + ' m'); perfStep('TRUCK TOP SPEED', () => TRK.top, v => { TRK.top = v; }, 1, 10, 40, v => v + ' m/s'); } }, 0);
