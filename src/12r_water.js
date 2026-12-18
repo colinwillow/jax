@@ -112,3 +112,9 @@ lootTake = (f => function (D) { if (D && D.type === 'weapon' && D.sub === 'water
 setTimeout(() => { if (!window.JAX) return; window.JAX.water = { WTR, stat: () => ({ tank: +WTR.tank.toFixed(2), shots: WTR.shots, hits: WTR.hits, out: WTR.out, knocked: WTR.knocked, watered: WTR.watered, seeds: WTR.seeds, sow: typeof NATW !== 'undefined' ? NATW.sow.length : -1, spots: typeof NAT !== 'undefined' ? NAT.trees.length : -1, wet: WTR.wet.length, drops: WTR.liveN || 0, hit: [+_wtH.x.toFixed(1), +_wtH.z.toFixed(1)], sp: +(WTR.spU || 0).toFixed(1), tps: typeof TPS !== 'undefined' ? [!!TPS.on, !!TPS.lock] : 0, err: WTR.err || '' }),
   fire: (on, x, z) => { try { setWeapon(WEAPONS.indexOf('water')); } catch (e) {} if (typeof FLM !== 'undefined') FLM.aimAt = on && x !== undefined ? [x, z, 0] : null; mouse.active = true; mouse.down = !!on; input.firing = !!on; },
   sow: () => { try { natWake(); } catch (e) {} try { natSow(player); } catch (e) { return e.message; } return NATW.sow.map(S => [+S.x.toFixed(1), +S.z.toFixed(1)]); } }; }, 0);
+/* (2240) debug: drop the FLAMETHROWER + WATER JET pickups in front of her (perf PLAYER & MOVES), until the start courtyard racks them */
+setTimeout(() => { try { if (typeof perfRow !== 'function') return; const b = document.createElement('button'); b.textContent = 'GUNS: DROP FLAMETHROWER + WATER JET HERE';
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { const P = player, fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), rx = -fz, rz = fx;
+    lootDrop('weapon', new THREE.Vector3(P.pos.x + fx * 3 + rx * 1.2, P.pos.y + .5, P.pos.z + fz * 3 + rz * 1.2), 'flame');
+    lootDrop('weapon', new THREE.Vector3(P.pos.x + fx * 3 - rx * 1.2, P.pos.y + .5, P.pos.z + fz * 3 - rz * 1.2), 'water'); } catch (err) { console.warn('gun drop', err); } });
+  perfRow('PLAYER & MOVES', b); } catch (e) {} }, 0);
