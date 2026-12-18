@@ -37,9 +37,13 @@ function flyPrep(g) { // once per GLB: the baked part geometries, the measured p
   const hc = s => { raw['hd' + s].computeBoundingBox(); return raw['hd' + s].boundingBox.getCenter(new THREE.Vector3()); };
   P.bomb = hc('L').add(hc('R')).multiplyScalar(.5); // the bomb sits between the claws
   FLYGLB.rig = { P, G, mat }; console.log('[flyer] pivots', JSON.stringify(Object.fromEntries(Object.entries(P).map(([k, v]) => [k, v.toArray().map(x => +x.toFixed(3))])))); }
+/* (growth over time, Colin: "it gets slower the longer I play") every bomb a flyer fetched made its own ring (03c RFX.single: a new geometry) and a spent bomb
+   only took it out of the scene -- never disposed: ~700 orphan GPU geometries in 6 min of fighting. Spent rings go back to FBRING; past 24 spare, freed. */
+const FBRING = []; const FBRING_NONE = { visible: false, position: new THREE.Vector3(), scale: new THREE.Vector3(), quaternion: new THREE.Quaternion(), isStub: 1 };   /* a blown bomb's ring slot: no longer its own */
+function fbRingFree(r) { if (!r || r.isStub) return; if (!r) return; scene.remove(r); if (FBRING.length < 24 && !FBRING.includes(r)) FBRING.push(r); else r.geometry.dispose(); }
 function makeFBomb() { // the bomb: a dark shell + cap, a band that blinks (two shared materials swapped, no per-bomb material)
   const g = new THREE.Group(), sh = new THREE.Mesh(fbShellGeo, fbShellMat), band = new THREE.Mesh(fbBandGeo, fbLedOff); sh.castShadow = true; g.add(sh, band); g.scale.setScalar(FLYER.br);
-  const ring = RFX.single('mark', { ground: true, tint: [1.8, .45, .55] }); ring.u = 1; ring.visible = false; ring.renderOrder = 2; scene.add(ring); /* (build 449) the shared ring (03c): the blast-radius telegraph */
+  const ring = FBRING.pop() || RFX.single('mark', { ground: true, tint: [1.8, .45, .55] }); ring.u = 1; ring.visible = false; ring.renderOrder = 2; ring.scale.setScalar(1); ring.quaternion.identity(); scene.add(ring);   /* (growth fix) a spent bomb's ring is REUSED (FBRING) */ /* (build 449) the shared ring (03c): the blast-radius telegraph */
   return { g, band, ring, st: 'held', v: new THREE.Vector3(), t: 0, fuse: 0, blink: 0, owner: null }; }
 function spawnFlyer(x, z, home) {
   if (!FLYGLB) { if (FLYER.loading) { FLYER.loading.push([x, z, home]); return; } FLYER.loading = [[x, z, home]];
@@ -131,7 +135,7 @@ function flyerDie(F, push, how) {
   scene.remove(F.root); skelFree(F.root); F.deadT = 0;
 }
 function fbombBlow(B) {
-  const p = B.g.getWorldPosition(new THREE.Vector3()); B.gone = true; scene.remove(B.g); scene.remove(B.ring); if (B.owner && B.owner.bomb === B) B.owner.bomb = null;
+  const p = B.g.getWorldPosition(new THREE.Vector3()); B.gone = true; scene.remove(B.g); fbRingFree(B.ring); B.ring = FBRING_NONE; if (B.owner && B.owner.bomb === B) B.owner.bomb = null;
   explode(p, FLYER.blastR, .85, .7, false); const P = player;
   if (P.pos.clone().setY(P.pos.y + .9).distanceTo(p) < FLYER.blastR + .4 && !P.kd) { P.hitT = .55; P.hitN++; P.hitDmg = Math.max(P.hitDmg || 0, 2); } }
 const _fq = new THREE.Vector3();
