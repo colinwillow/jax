@@ -47,7 +47,7 @@ function brdBuild() { BRD.built = true; const L = brdLayout(), cx = brdCX(), cz 
   const tm = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: .88, metalness: .06 });
   tm.onBeforeCompile = sh => { sh.uniforms.uT = BRDU.uT; sh.uniforms.uNight = NATU.uNight;
     sh.vertexShader = 'attribute vec4 aZ; varying vec4 vZ; varying vec3 vBW; varying vec3 vBN;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vZ = aZ; vBW = (modelMatrix * vec4(transformed, 1.)).xyz; vBN = normalize(mat3(modelMatrix) * objectNormal);');
-    sh.fragmentShader = 'uniform float uT, uNight; varying vec4 vZ; varying vec3 vBW; varying vec3 vBN;\n' + GLN + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    sh.fragmentShader = 'uniform float uT, uNight; varying vec4 vZ; varying vec3 vBW; varying vec3 vBN;\n' + GLN + '\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       vec2 w = vBW.xz, lw = w - vec2(${cx.toFixed(1)}, ${cz.toFixed(1)}); float n1 = nn(w * .35), n2 = nn(w * 1.7 + 3.), n3 = nn(w * 6.);
       vec3 rough = mix(vec3(.13, .11, .12), vec3(.2, .17, .16), n1) * (.8 + .4 * n2) + vec3(.08) * step(.86, n3);   /* mottled earth + pebbles */
       vec2 tq = fract(w / 2.), te = min(tq, 1. - tq); float seam = 1. - smoothstep(.0, .05, min(te.x, te.y));
