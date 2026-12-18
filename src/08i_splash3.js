@@ -40,7 +40,7 @@ function majFieldMake(T, N, c, O) {
   const WV = []; for (let k = 0; k < 10; k++) { const f = k < 5 ? 2.2 + r() * 1.6 : 5 + r() * 3, a = r() * 6.283; WV.push([Math.cos(a) * f, Math.sin(a) * f, (r() - .5) * 2.4, r() * 6.283, (k < 5 ? 1 : .45) / f]); }
   const NG = 30, gw = [], ga = [], gv = []; for (let g = 0; g < NG; g++) { gw.push(.3 + r() * r() * 3); ga.push(r() * 6.283); gv.push(.75 + r() * .5); } const gs = gw.reduce((a, b) => a + b, 0);   /* 30 flocks of very different sizes */
   for (let i = 0; i < N; i++) { const u = r(); cls[i] = u < .3 ? 0 : u < .75 ? 1 : 2; let q = r() * gs, g = 0; while (g < NG - 1 && (q -= gw[g]) > 0) g++; grp[i] = g;
-    tl[i] = O.tLaunch + .28 * Math.pow(r(), 1.6); ta[i] = 1.0 + .95 * O.stagger * Math.pow(r(), .9) + (cls[i] === 0 ? .2 : cls[i] === 2 ? -.12 : 0); seat[i] = -1;
+    tl[i] = O.tLaunch + .28 * Math.pow(r(), 1.6); ta[i] = O.tLaunch + .55 + .95 * O.stagger * Math.pow(r(), .9) + (cls[i] === 0 ? .2 : cls[i] === 2 ? -.12 : 0); seat[i] = -1;
     for (let j = 0; j < 4; j++) jit[i * 4 + j] = .8 + r() * .4; ph[i] = r() * 6.283;
     const C = K[cls[i]], a = ga[grp[i]] + (r() - .5) * .55, sp = (C.v[0] + r() * (C.v[1] - C.v[0])) * jit[i * 4] * gv[grp[i]];   /* a flock leaves TOGETHER: its own sector + speed (ribbons, clumps) */ v0.set([Math.cos(a) * sp, Math.sin(a) * sp * .85, (r() - .5) * .6 * sp], i * 3);
     P.set([c[0] + Math.cos(a) * .03, c[1] + Math.sin(a) * .03, c[2]], i * 3); }
@@ -198,16 +198,20 @@ function spl3Build() { const C = CHB.g; if (!C) return false; const g = SPL3.g =
 const _s3V = new THREE.Vector3(), _s3W = new THREE.Vector3(), _s3Q = new THREE.Quaternion();
 function spl3PenAt(J, k) { const want = k * J.L, S = J.seq; let lo = 0, hi = S.length - 1; if (!S.length) return { i: 0, p: [0, 0] }; while (lo < hi) { const m = (lo + hi) >> 1; if (S[m][0] < want) lo = m + 1; else hi = m; } return { i: lo, p: [S[lo][1], S[lo][2]] }; }
 // the timeline (s): light on .0-.6 | draw .7-2.5 | fill 2.55 | hold | retract 3.0 | glitch-out 3.45-3.85 | dark 4.2
-const SPL3T = { light: [0, .3], bolt: [.15, .45], blast: .45, arrive: [1, 3.6], holo: 3.35, ret: 9, out: [9, 9], end: 4.6, xfade: [3.55, 3.9], sceneOut: [3.57, 4.1], fadeOut: 4.0, fill: 9 }; SPL3.end = SPL3T.end;   /* (2084) bolt .15-.45 | the pop .45 | the FIELD: out, curl + swirl + flocks ~.5-2.5, the pulls (staggered, per particle) ~1-3.6, the seat recoils -> formed ~3.3 (the last few under the crossfade) | solidify 3.55-3.9 | hold | fade 4.0-4.6 */
+/* (2121, Colin: "the timing is backwards -- the formation takes most of the time and the finished logo is on screen for a split second") the field runs on a
+   FORM SPEED clock (1.4: ~29 % quicker), the solid logo HOLDS (1.5 s) before the fade. The shipped clip bakes these defaults; splash.js retunes them at PLAYBACK (rate through
+   the formation, a pause / skip in the hold) from perf TITLE: SPLASH FORM SPEED / SPLASH LOGO HOLD -- the live scene (?splashscene=1) reads them too */
+const SPLFORM = (() => { const g = (k, d) => { try { const v = parseFloat(localStorage.getItem(k)); return isFinite(v) && v > 0 ? v : d; } catch (e) { return d; } }; return { fs: SPL3.want ? g('jax.splForm', 1.4) : 1.4, hold: SPL3.want ? g('jax.splHold', 1.5) : 1.5 }; })();
+const SPL3T = (() => { const bl = .3, fs = SPLFORM.fs, f = x => bl + (x - .45) / fs, x0 = f(3.55), x1 = x0 + .35, fo = x1 + SPLFORM.hold; return { light: [0, .25], bolt: [.1, .3], blast: bl, arrive: [f(1), f(3.6)], holo: f(3.35), ret: 9, out: [9, 9], end: fo + .6, xfade: [x0, x1], sceneOut: [x0 + .02, x0 + .55], fadeOut: fo, fill: 9, FS: fs }; })(); SPL3.end = SPL3T.end;   /* (defaults) bolt .1-.3 | the pop .3 | the field on its 1.4x clock -> formed ~2.4 | solidify 2.55-2.9 | HOLD 1.5 s | fade 4.4-5.0 */
 /* (2084) the FIELD, stepped to t (spl3 majFieldMake: curl noise, a breathing vortex, boids in 30 flocks, per-particle staggered attractors, the seat
    recoils; three classes); into the shader: position, velocity (the streak), speed (the tint), plus a 5-frame TRAIL ring of past positions */
-function spl3Sim(t) { const S = SPL3.sim, F = S.F, N = S.N; F.step(t); const T = SPL3T;
-  for (let i = 0; i < N; i++) { const sp = F.sp[i], sf = Math.min(1, sp / 2.6), on = t >= F.tl[i]; S.aL.array[i] = on ? 1 : 0; S.aF.array[i] = F.seat[i] >= 0 ? Math.min(sf, .1) : sf;   /* seated: its recoil wobbles, it never stretches into a spike */ S.aR.array[i] = 0;
-    S.aTn.array[i] = F.seat[i] >= 0 ? Math.min(1, sf * 3) * Math.max(0, 1 - (t - F.seat[i]) * 1.4) : Math.max(.35, Math.min(1, sf * 1.6)); }   /* the palette in flight (by speed), white once seated */
+function spl3Sim(t) { const S = SPL3.sim, F = S.F, N = S.N, T = SPL3T, tf = t <= T.blast ? t : T.blast + (t - T.blast) * T.FS; F.step(tf);   /* the field on its FORM SPEED clock */
+  for (let i = 0; i < N; i++) { const sp = F.sp[i], sf = Math.min(1, sp / 2.6), on = tf >= F.tl[i]; S.aL.array[i] = on ? 1 : 0; S.aF.array[i] = F.seat[i] >= 0 ? Math.min(sf, .1) : sf;   /* seated: its recoil wobbles, it never stretches into a spike */ S.aR.array[i] = 0;
+    S.aTn.array[i] = F.seat[i] >= 0 ? Math.min(1, sf * 3) * Math.max(0, 1 - (tf - F.seat[i]) * 1.4) : Math.max(.35, Math.min(1, sf * 1.6)); }   /* the palette in flight (by speed), white once seated */
   if (S.trail) { const R = S.trail, K = R.K, fr = Math.round(t * 30); if (fr !== R.fr) { if (fr < R.fr || R.fr < 0) { for (let k = 0; k < K; k++) R.hist[k].set(F.P); } else { const last = R.hist.pop(); last.set(F.P); R.hist.unshift(last); } R.fr = fr;
-      const A = R.aP.array, Q = R.aQ.array; for (let k = 0; k < K; k++) { const H = R.hist[k]; for (let i = 0; i < N; i++) { const o = (k * N + i) * 3; A[o] = H[i * 3]; A[o + 1] = H[i * 3 + 1]; A[o + 2] = H[i * 3 + 2]; Q[k * N + i] = (F.seat[i] >= 0 && F.sp[i] < .3) || t < F.tl[i] ? 0 : (1 - k / K) * Math.min(1, F.sp[i] / 1.2); } }
+      const A = R.aP.array, Q = R.aQ.array; for (let k = 0; k < K; k++) { const H = R.hist[k]; for (let i = 0; i < N; i++) { const o = (k * N + i) * 3; A[o] = H[i * 3]; A[o + 1] = H[i * 3 + 1]; A[o + 2] = H[i * 3 + 2]; Q[k * N + i] = (F.seat[i] >= 0 && F.sp[i] < .3) || tf < F.tl[i] ? 0 : (1 - k / K) * Math.min(1, F.sp[i] / 1.2); } }
       R.aP.needsUpdate = R.aQ.needsUpdate = true; } }
-  if (S.trace) for (const [i, L] of S.trace) L.push([t, F.P[i * 3], F.P[i * 3 + 1], F.P[i * 3 + 2], F.sp[i]]);
+  if (S.trace) for (const [i, L] of S.trace) L.push([tf, F.P[i * 3], F.P[i * 3 + 1], F.P[i * 3 + 2], F.sp[i]]);
   S.aP.array.set(F.P); S.aV.array.set(F.V); S.aP.needsUpdate = S.aV.needsUpdate = S.aL.needsUpdate = S.aF.needsUpdate = S.aR.needsUpdate = S.aTn.needsUpdate = true; }
 function spl3Pose(t) { const ss = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); }, T = SPL3T, D = CHB.DECK || .82, C = CHB.g, c = SPL3.c;
   /* the 2075 room (the 2041 one at ~75 %); a flash at the blast */

@@ -5,7 +5,7 @@
 // WebAudio graph keyed to video.currentTime (silent where the browser won't start audio before a tap). A tap skips; once per launch (sessionStorage);
 // localStorage jax.splash = OFF skips it; a clip that isn't playing within 1.5 s (or errors) goes straight to the loader -- it never holds the boot.
 // The game loads underneath the whole time. window.majiaPlay() replays it (perf TITLE: SPLASH NOW). RECORD MODE's hold dot (#recbtn) rides on top.
-// (2061) the studio card: fades in from / out to black (in the clip), ~4.6 s (2084: the reactor ignition + a force-field swarm); perf TITLE: SPLASH STYLE SCENE (the clip) / SIMPLE (a 2-D canvas: the mark fades
+// (2061) the studio card: fades in from / out to black (in the clip), ~5 s (2121: a quicker formation, the logo HELD 1.5 s; 2084: the reactor ignition + a force-field swarm); perf TITLE: SPLASH STYLE SCENE (the clip) / SIMPLE (a 2-D canvas: the mark fades
 // in on black, holds, fades out, ~2.5 s). It plays every launch except right after a run that died DURING it or in its first ~10 s (a boot crash).
 (() => {
   const V = (() => { try { const m = /[?&]v=(\d+)/.exec(document.currentScript && document.currentScript.src || ''); return m ? m[1] : '0'; } catch (e) { return '0'; } })();
@@ -58,15 +58,22 @@
         tick(c) { if (!live()) return; if (!hum) start(); const ct = ac.currentTime;
           const hit = () => { tone('sine', 98, 33, 1.4, .6, 360); tone('square', 49, 40, .45, .09, 240); burst(2600, .8, .25, .2); for (const f of [392, 587.3, 784, 1174.7]) tone('sawtooth', f, f * .998, 1.7, .04, 2200); };   /* THE beat: a low drop + an open chord */
           if (SIMPLE) { hum.g.gain.setTargetAtTime(c < 2.1 ? .03 : 0, ct, .15); at('hit', .45, c, hit); return; }
-          /* (2084) the scene, ~5.35 s: the room hum; the BOLT (.15-.45); the swirl POP (.45); a soft SHIMMER through the field's swirl and the pulls home (.45-4.2);
-             ONE hit as the seated swarm SOLIDIFIES into the logo (3.55); the room tone dips as the scene leaves it */
-          hum.g.gain.setTargetAtTime(c < 3.57 ? .04 : c < 4.0 ? .015 : 0, ct, c < 3.57 ? .1 : .2);
-          at('bolt', .15, c, () => { tone('sawtooth', 180, 1400, .32, .05, 3000); burst(2400, 1.5, .32, .06); });
-          at('blast', .45, c, () => { tone('sine', 90, 30, .9, .35, 300); burst(900, .8, .5, .22); for (let i = 0; i < 5; i++) burst(1500 + Math.random() * 4000, 7, .05, .1, .05 + i * .07); });
-          const sh = c > .45 && c < 3.55 ? Math.sin(Math.min(1, (c - .45) / 3.1) * Math.PI) : 0; hiss.g.gain.setTargetAtTime(.03 * sh, ct, .08);
-          servo.g.gain.setTargetAtTime(.01 * sh, ct, .1); servo.n[0].frequency.setTargetAtTime(240 + 360 * Math.min(1, Math.max(0, (c - .45) / 3.1)), ct, .12);
-          at('hit', 3.55, c, hit); } }; })();   /* (2069) the lock moved to 2.05 */
-    const loopT = () => { if (done) return; try { snd.tick(clock()); } catch (e) {} requestAnimationFrame(loopT); }; requestAnimationFrame(loopT);
+          /* (2121) the scene, ~5 s (the clip's own clock): the room hum; the BOLT (.1-.3); the swirl POP (.3); a soft SHIMMER through the formation (.3-2.5);
+             ONE hit as the swarm SOLIDIFIES into the logo (2.55); the room tone dips through the HOLD and leaves with the fade (4.4) */
+          hum.g.gain.setTargetAtTime(c < 2.57 ? .04 : c < 4.4 ? .015 : 0, ct, c < 2.57 ? .1 : .2);
+          at('bolt', .1, c, () => { tone('sawtooth', 180, 1400, .25, .05, 3000); burst(2400, 1.5, .25, .06); });
+          at('blast', .3, c, () => { tone('sine', 90, 30, .9, .35, 300); burst(900, .8, .5, .22); for (let i = 0; i < 5; i++) burst(1500 + Math.random() * 4000, 7, .05, .1, .05 + i * .07); });
+          const sh = c > .3 && c < 2.55 ? Math.sin(Math.min(1, (c - .3) / 2.25) * Math.PI) : 0; hiss.g.gain.setTargetAtTime(.03 * sh, ct, .08);
+          servo.g.gain.setTargetAtTime(.01 * sh, ct, .1); servo.n[0].frequency.setTargetAtTime(240 + 360 * Math.min(1, Math.max(0, (c - .3) / 2.25)), ct, .12);
+          at('hit', 2.55, c, hit); } }; })();   /* (2069) the lock moved to 2.05 */
+    /* (2121) PLAYBACK TUNING of the baked clip (FORM 1.4, HOLD 1.5 s, solid from 2.9 s, fade at 4.4): perf TITLE SPLASH FORM SPEED speeds / slows the formation (the video's
+       rate up to the solidify, the sound follows its clock); SPLASH LOGO HOLD (s) pauses on the held logo for longer, or skips some of it */
+    const TUNE = (() => { const g = (k, d) => { try { const v = parseFloat(localStorage.getItem(k)); return isFinite(v) && v > 0 ? v : d; } catch (e) { return d; } }; return { fs: g('jax.splForm', 1.4), hold: g('jax.splHold', 1.5) }; })(), BAKE = { fs: 1.4, hold: 1.5, solid: 2.55, h0: 2.95 };
+    let holdDone = false, holdUntil = 0; const tune = () => { if (SIMPLE || !started) return; const c = vd.currentTime || 0;
+      if (c < BAKE.solid) { const r = Math.max(.5, Math.min(2.5, TUNE.fs / BAKE.fs)); if (Math.abs(vd.playbackRate - r) > .01) vd.playbackRate = r; } else if (vd.playbackRate !== 1) vd.playbackRate = 1;
+      if (!holdDone && c >= BAKE.h0) { holdDone = true; const ex = TUNE.hold - BAKE.hold; if (ex > .02) { vd.pause(); holdUntil = performance.now() + ex * 1000; } else if (ex < -.02) { try { vd.currentTime = Math.min(c - ex, BAKE.h0 + BAKE.hold - .05); } catch (e) {} } }
+      if (holdUntil && performance.now() >= holdUntil) { holdUntil = 0; try { const p = vd.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {} } };
+    const loopT = () => { if (done) return; try { tune(); } catch (e) {} try { snd.tick(clock()); } catch (e) {} requestAnimationFrame(loopT); }; requestAnimationFrame(loopT);
   };
   window.majiaPlay = () => play();
   /* (2036) SAFETY NET (b2035 died 2.6 s after launch on Colin's phone, the splash decoding while the boot started): skip the splash when
@@ -83,7 +90,7 @@
   window.JAXSPLASH = { want, why: want ? '' : (why || (off ? 'switched OFF' : !first ? 'already played this session' : 'url')), style };
   const note = () => { try { const S = window.JAXSPLASH, L = JSON.parse(localStorage.getItem('jax.splashLog') || '[]'); L.push({ at: Date.now(), d: S.played ? 'play' : 'skip', why: S.why || '', st: S.style }); localStorage.setItem('jax.splashLog', JSON.stringify(L.slice(-6))); } catch (e) {} };   /* the decision, for the black box (12f logs it as an event) */
   if (!want) { note(); window._majiaDone = true; openGate(); return; }
-  window.JAXSPLASHGATE = gate; setTimeout(openGate, 6000);   /* (2084) the clip is ~4.6 s */
+  window.JAXSPLASHGATE = gate; setTimeout(openGate, 7000);   /* (2121) the clip is ~5 s, + a longer HOLD if he tunes one */
   /* the frame-rate probe: ~10 frames; a median frame over 24 ms (a 30 Hz cap) = no splash */
   const ft = []; let lt = 0; const probe = now => { if (lt) ft.push(now - lt); lt = now; if (ft.length < 9) { requestAnimationFrame(probe); return; } const m = ft.slice().sort((a, b) => a - b)[4];
     window.JAXSPLASH.ms = +m.toFixed(1); if (m > 24) { window.JAXSPLASH.why = 'throttled frames (' + m.toFixed(0) + ' ms)'; note(); window._majiaDone = true; openGate(); return; } window.JAXSPLASH.played = true; note(); play(); };
