@@ -10,7 +10,7 @@
 var CAP = { on: false, G: null, bots: [], burner: null, wraps: [], cd: 0, max: 40, log: [] };
 const CAPST = { HEALTHY: 'HEALTHY', DAMAGED: 'DAMAGED', BROKEN: 'BROKEN', SEALED: 'SEALED' };
 function capState(G = CAP.G) { if (!G) return null; if (G.sealed) return CAPST.SEALED; const k = G.hp / CAP.max; return k > .6 ? CAPST.HEALTHY : k > .3 ? CAPST.DAMAGED : CAPST.BROKEN; }
-function capSay(a) { CAP.log.push(a); try { if (typeof hiveToast === 'function') hiveToast(a, ''); } catch (e) {} }
+function capSay(a) { CAP.log.push(a); }   /* (Colin) show, don't tell: the log stays for the tools, no captions */
 const _capv = new THREE.Vector3();
 function capBuild() { capClear(); const P = player; let spot = null;
   for (let r = 13; r < 34 && !spot; r += 1.5) for (let a = 0; a < 6.28 && !spot; a += .35) { const x = P.pos.x - Math.sin(P.yaw || 0) * 4 + Math.cos(a) * r, z = P.pos.z - Math.cos(P.yaw || 0) * 4 + Math.sin(a) * r;

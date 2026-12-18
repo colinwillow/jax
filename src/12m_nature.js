@@ -213,12 +213,12 @@ const NATG = { m: null, S: [], K: [], light: { value: 1 } };
 function natGrassInit() { if (NATG.m || typeof ngrassMake !== 'function') return; for (let i = 0; i < 16; i++) { NATG.S.push(new THREE.Vector4(0, 0, -1, 0)); NATG.K.push(new THREE.Vector4()); }
   const L = 'for (int i = 0; i < 16; i++) { vec4 s = uNS[i]; if (s.z <= 0.) continue; float d = distance(w, s.xy);';
   NATG.m = ngrassMake({ name: 'nat_grass', light: NATG.light, uniforms: { uNS: { value: NATG.S }, uNK: { value: NATG.K }, uNM: NATK.mask.u.uNM, uNMr: NATK.mask.u.uNMr }, head: 'uniform vec4 uNS[16], uNK[16]; uniform sampler2D uNM; uniform vec4 uNMr;\n',
-    cover: `float ngCover(vec2 w) { vec4 mk = texture2D(uNM, (w - uNMr.xy) / uNMr.z); float c = mk.r * (1. - .65 * mk.g); ${L} c = max(c, (1. - smoothstep(s.z - 1.6, s.z + .2, d)) * uNK[i].x); } return c; }\n`,
+    cover: `float ngCover(vec2 w) { vec4 mk = texture2D(uNM, (w - uNMr.xy) / uNMr.z); float c = mk.r * (1. - .65 * mk.g); ${L} float pw = s.w > 0. ? smoothstep(s.w * .78, s.w * 1.12, distance(w, s.xy + uNK[i].zw)) : 1.; c = max(c, (1. - smoothstep(s.z - 1.6, s.z + .2, d)) * uNK[i].x) * pw; } return c; }\n`,
     rim: `float ngRim(vec2 w) { float r = 0.; ${L} r = max(r, smoothstep(s.z - 2.6, s.z - 1., d) * (1. - smoothstep(s.z - 1., s.z + .2, d)) * min(1., uNK[i].x)); } return r; }\n`,
     y: `float ngY(vec2 w) { float y = 0., bd = 1e9; ${L} if (d - s.z < bd) { bd = d - s.z; y = uNK[i].y; } } return y; }\n` }); }
 function natGrassTick(dt) { if (!NATG.m) return; if (!(typeof NVM !== 'undefined' && NVM.on)) ngrassTick(dt); NATG.light.value = .42 + .58 * NATU.uDay.value;
   const c = camera.position, L = NAT.trees.filter(T => !T.mound && !T.baked).sort((a, b) => Math.hypot(a.x - c.x, a.z - c.z) - Math.hypot(b.x - c.x, b.z - c.z));
-  for (let i = 0; i < 16; i++) { const T = L[i]; if (!T) { NATG.S[i].z = -1; continue; } NATG.S[i].set(T.x, T.z, T.U.uR.value > .05 ? T.U.uR.value + 1.6 : -1, 0); NATG.K[i].set(Math.min(1.25, T.K.grass) * (T.K.sand ? .35 : 1), T.y, 0, 0); } }
+  for (let i = 0; i < 16; i++) { const T = L[i]; if (!T) { NATG.S[i].z = -1; continue; } NATG.S[i].set(T.x, T.z, T.U.uR.value > .05 ? T.U.uR.value + 1.6 : -1, T.pondW ? T.pondW * 1.25 * 1.2 * T.U.uWat.value : 0); NATG.K[i].set(Math.min(1.25, T.K.grass) * (T.K.sand ? .35 : 1), T.y, T.wat ? T.wat[0] : 0, T.wat ? T.wat[1] : 0); } }
 /* OVERGROWTH THAT RESHAPES (Colin: the contrast is SHAPE as well as colour -- machines are squares, voxels, pipes, hard dark metal; nature is organic, no
    straight lines). The sandbox lays a few MACHINE things near her to grow over: a crate pile, a rubble / debris heap, a pipe run, a kerb. When a spot's green front
    reaches one, its OVERGROWTH shell grows over it from the ground up: a faceted earth-and-moss skin that starts hugging the hard shape and swells to a ROUND mound
@@ -320,27 +320,29 @@ function natSpot(x, z, seed = Math.floor(Math.random() * 1e9), warm = false, hol
       for (let r = 1.5; r < R * 1.6 + 2; r += .5) { const hx = x + dx * r, hz = z + dz * r; let hit = -1; for (let j = 0; j < 4; j++) if (cellAt(hx, T.y + j * CELL + .25, hz)) { hit = j; break; }
         if (hit >= 0) { let h = 0; while (h < 24 && cellAt(hx, T.y + (h + .5) * CELL, hz)) h++; for (let k = 0; k < h * 1.6; k++) { const yy = rng() * h * CELL, side = (rng() - .5) * .8;
             iv.push([hx - dx * .52 - dz * side - x, yy, hz - dz * .52 + dx * side - z, a, r, yy]); } break; } } }
-  T.ivN = iv.length; if (iv.length) { const n = Math.min(iv.length, 1400), ig = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(.32, .32); ig.index = q.index; ig.setAttribute('position', q.attributes.position);
-    const A = new Float32Array(n * 4), B2 = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const v = iv[Math.floor(i / n * iv.length)]; A.set([v[0], v[1], v[2], v[3]], i * 4); B2.set([v[4], v[5], rng()], i * 3); }
-    ig.setAttribute('aP', new THREE.InstancedBufferAttribute(A, 4)); ig.setAttribute('aQ', new THREE.InstancedBufferAttribute(B2, 3)); ig.instanceCount = n;
-    T.pIvy = add(new THREE.Mesh(ig, new THREE.ShaderMaterial({ uniforms: U, side: THREE.DoubleSide,
-      vertexShader: `attribute vec4 aP; attribute vec3 aQ; uniform float uRoot, uT; varying float vS, vH;
-        void main() { float climb = (uRoot - aQ.x) * 1.6, g = smoothstep(aQ.y - .3, aQ.y + .4, climb) * smoothstep(aQ.x, aQ.x + 1., uRoot); vec3 p = position * g * (.7 + aQ.z * .6);
-          float rot = aQ.z * 6.283; p.xy = mat2(cos(rot), -sin(rot), sin(rot), cos(rot)) * p.xy; float ya = aP.w + 1.5708; p = vec3(p.x * cos(ya), p.y, p.x * sin(ya)); p += vec3(cos(aP.w), 0., sin(aP.w)) * sin(uT * 2. + aQ.y * 3.) * .015;
-          vS = aQ.z; vH = aQ.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(aP.xyz + p, 1.); }`,
-      fragmentShader: `uniform float uDay, uNight; varying float vS, vH; void main() { vec3 c = vS < .75 ? mix(vec3(.08, .4, .12), vec3(.3, .8, .25), vS) : vec3(.18, .55, .9); gl_FragColor = vec4(c * (.45 + .6 * uDay) + vec3(.1, .4, .3) * uNight * .15, 1.); }` })), true); }
+  T.ivN = iv.length; if (iv.length) { const n = Math.min(iv.length, 1400), LB = natLeafGeo(), ig = new THREE.InstancedBufferGeometry(); ig.index = LB.index; for (const k of ['position', 'uv', 'aK']) ig.setAttribute(k, LB.attributes[k]);   /* (Colin: "most of the leaves are just squares") the wall ivy is REAL leaves now: the shared shapes + painted texture */
+    const A = new Float32Array(n * 4), NN = new Float32Array(n * 4), SS = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const v = iv[Math.floor(i / n * iv.length)], dx = Math.cos(v[3]), dz = Math.sin(v[3]), sg = rng() < .5 ? 1 : -1;
+      A.set([v[0], v[1], v[2], v[4] + v[5] / 1.6], i * 4); NN.set([-dx, 0, -dz, .08 + rng() * .78], i * 4); SS.set([-dz * sg, .25 + rng() * .3, dx * sg], i * 3); }   /* climbing order: distance, then height; no moss/flower patches on a wall */
+    ig.setAttribute('aP', new THREE.InstancedBufferAttribute(A, 4)); ig.setAttribute('aN', new THREE.InstancedBufferAttribute(NN, 4)); ig.setAttribute('aS', new THREE.InstancedBufferAttribute(SS, 3)); ig.instanceCount = n;
+    T.pIvy = add(new THREE.Mesh(ig, natLeafMat(U, '(uRoot - aP.w - delay * 4.) / .9', 'uniform float uRoot;')), true); }
   // the SPRING: a little pool bubbling up beside the tree -- deep blue, cyan rim, rings
   const wa = rng() * 6.283, wr = K.tree ? 2.4 : 0, wx = Math.cos(wa) * wr, wz = Math.sin(wa) * wr; T.wat = [wx, wz];
-  const wat = add(new THREE.Mesh(new THREE.CircleGeometry(1.25, 40).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
-    vertexShader: 'varying vec2 vP; varying vec3 vW; void main() { vP = position.xz; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+  const pf = [rng() * 6.283, rng() * 6.283, rng() * 6.283, .16 + rng() * .14, .08 + rng() * .1], pondR = th => 1.25 * (1 + pf[3] * Math.sin(2 * th + pf[0]) + pf[4] * Math.sin(3 * th + pf[1]) + .06 * Math.sin(5 * th + pf[2]));   /* an ORGANIC outline: lobed, kidney / puddle, per seed */
+  T.pond = { pf, R: pondR }; const wg = new THREE.CircleGeometry(1.25, 48), wp = wg.attributes.position, we = new Float32Array(wp.count);
+  for (let i = 1; i < wp.count; i++) { const th = Math.atan2(wp.getY(i), wp.getX(i)), r = pondR(th); wp.setXY(i, Math.cos(th) * r, Math.sin(th) * r); we[i] = 1; } wg.setAttribute('aE', new THREE.BufferAttribute(we, 1)); wg.rotateX(-Math.PI / 2);
+  const wat = add(new THREE.Mesh(wg, new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+    vertexShader: 'attribute float aE; varying float vE; varying vec2 vP; varying vec3 vW; void main() { vP = position.xz; vE = aE; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: GLN + `
-      uniform float uWat, uT, uDay, uRay; uniform vec3 uSunD; varying vec2 vP; varying vec3 vW;
-      void main() { float d = length(vP) / max(uWat, .01) / 1.25; if (d > 1.) discard; float rim = smoothstep(.62, 1., d);
+      uniform float uWat, uT, uDay, uRay; uniform vec3 uSunD; varying vec2 vP; varying vec3 vW; varying float vE;
+      void main() { float d = vE / max(uWat, .01);   /* the distance to the (lobed) shore, not to a circle */ if (d > 1.) discard; float rim = smoothstep(.62, 1., d);
         float rings = 0.; for (int i = 0; i < 3; i++) { float ph = fract(uT * .45 + float(i) / 3.); rings += smoothstep(.06, 0., abs(d - ph)) * (1. - ph); }
         vec3 V = normalize(cameraPosition - vW); float fr = pow(1. - max(V.y, 0.), 3.), sp = pow(max(dot(reflect(-normalize(uSunD), vec3(0, 1, 0)), V), 0.), 40.) * (.3 + uRay);
         vec3 c = mix(vec3(.02, .12, .35), vec3(.1, .55, .9), d * .7 + fr * .4) + vec3(.4, .85, 1.) * (rim * .5 + rings * .55) + vec3(1., .95, .8) * sp + vec3(.2, .6, 1.) * nn(vP * 6. + uT) * .08;
         gl_FragColor = vec4(c * (.75 + .4 * uDay), (.85 - rim * .25) * smoothstep(1., .9, d)); }` })));
   wat.position.set(wx, T.y + .05, wz); wat.scale.setScalar(Math.max(.01, K.wat)); wat.visible = K.wat > 0;
+  if (K.wat > 0) { const sg = []; for (let k = 0; k < 9; k++) { const th = rng() * 6.283, r = pondR(th) * 1.04, st = new THREE.IcosahedronGeometry(.09 + rng() * .14, 0); st.scale(1, .55, 1); st.rotateY(rng() * 3); st.translate(Math.cos(th) * r, .03, Math.sin(th) * r); natAttr(st, 'color', [.42 + rng() * .1, .4 + rng() * .1, .36 + rng() * .08]); sg.push(st); }   /* STONES on the shore */
+    for (let k = 0; k < 12; k++) { const th = rng() * 6.283, r = pondR(th) * (1.06 + rng() * .08); for (let j = 0; j < 3; j++) { const h = .45 + rng() * .5, rd = new THREE.ConeGeometry(.018, h, 4); rd.translate(Math.cos(th) * r + (rng() - .5) * .12, h / 2, Math.sin(th) * r + (rng() - .5) * .12); natAttr(rd, 'color', [.3 + rng() * .1, .5 + rng() * .1, .2]); sg.push(rd); } }   /* REEDS */
+    const shore = new THREE.Mesh(natMerge(sg, ['color']), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8, flatShading: true })); shore.position.set(wx, T.y, wz); shore.scale.setScalar(.01); T.shore = shore; T.g.add(shore); T.pondW = K.wat; }
   // the TREE: branches grow out in stages, clumps burst, blossoms glow at night
   const hero = !warm && K.tree && !NAT.trees.some(Q => Q.K && Q.K.tree && !Q.mound), TG = natTreeGeo(seed, sp, { grip: !!NAT.grip }); T.top = TG.top * (hero ? 1.45 : 1); T.leaves = TG.leaves; T.heroT = hero;   /* the FIRST tree is the landmark */
   const tvs = `void main() { float g = clamp((uG - aT) / .16, 0., 1.); g = g * g * (3. - 2. * g); vec3 p = aB + (position - aB) * max(g, .001); vC = color; vN = normalMatrix * normal; vK = g;
@@ -411,7 +413,8 @@ if (NAT.on) removeCell = (rc => function (c) { try { if (c && c.sid != null && !
 function natClear(x, z) { let n = 0; for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) for (let j = 1; j < 6; j++) if (cellAt(x + a * .5, j * CELL + .25, z + b * .5)) n++; return n < 4; }
 function natPlant(x, z, kind) { if (NAT.have <= 0) return false; NAT.have--; const T = natSpot(x, z, undefined, false, false, kind || NAT.force || null); natSay(T); natSndGrow(); NAT.level = Math.min(3, NAT.level + NAT.steps); natUI(); return T; }
 const NATMODES = ['NIGHT', 'DREAM', 'EVENING', 'DAY'];
-function natSay(T) { const L = { 'TREE:OAK': 'AN OLD OAK', 'TREE:UMBRELLA': 'AN UMBRELLA TREE', 'TREE:WILLOW': 'A WILLOW', 'TREE:CYPRESS': 'A CYPRESS', 'TREE:PINE': 'A PINE', 'TREE:BIRCH': 'A BIRCH', 'TREE:BLOSSOM': 'A BLOSSOM TREE', 'TREE:BUSH': 'A BUSH', MEADOW: 'A MEADOW', FLOWERS: 'A FLOWER FIELD', SPRING: 'A SPRING', SAND: 'A PATCH OF SAND' }[T.out] || T.out; try { if (typeof hiveToast === 'function') hiveToast('IT GREW ' + L, ''); } catch (e) {} }
+function natSay(T) { return;   /* (Colin: "don't make it say stuff like that") show, don't tell -- no growth / species captions */
+}
 // ---------------------------------------------------------------- SOUND (synthesised on the game's AudioContext)
 /* GROWTH SOUNDS (Colin: satisfying, layered, low, fading with distance -- and the pod OPENS organically, no explosion). natSfx(event, pos) is the one door:
    'pod' (a seed-pod crack + a soft whoomp + a pollen fizz), 'root' (roots cracking into the ground), 'creak' (wood rising), 'rustle' (a canopy filling),
@@ -613,6 +616,9 @@ function natMaskInit(cx, cz) { if (NATK.mask) return NATK.mask; const N = 256, S
 function natMaskPaint(T) { const M = natMaskInit(T.x, T.z), R = T.R * 1.25 + 1, px = M.N / M.S, cx = (T.x - M.x0) * px, cz = (T.z - M.z0) * px, rr = (R + 2) * px, sand = T.K && T.K.sand ? 1 : 0;
   for (let j = Math.max(0, Math.floor(cz - rr)); j < Math.min(M.N, Math.ceil(cz + rr)); j++) for (let i = Math.max(0, Math.floor(cx - rr)); i < Math.min(M.N, Math.ceil(cx + rr)); i++) {
     const d = Math.hypot(i - cx, j - cz) / px, n = natNoise(i * .21, j * .21) * 1.6, v = Math.max(0, Math.min(1, (R + n - d) / 2.2)), o = (j * M.N + i) * 4; if (v * 255 > M.d[o]) { M.d[o] = v * 255; M.d[o + 1] = sand * 255; M.d[o + 3] = 255; } }
+  if (T.pondW && T.pond) { const ox = T.x + T.wat[0], oz = T.z + T.wat[1], pr = 1.25 * 1.5 * T.pondW + 1;   /* no grass / moss mask in the pond */
+    for (let j = Math.max(0, Math.floor((oz - M.z0 - pr) * px)); j < Math.min(M.N, Math.ceil((oz - M.z0 + pr) * px)); j++) for (let i = Math.max(0, Math.floor((ox - M.x0 - pr) * px)); i < Math.min(M.N, Math.ceil((ox - M.x0 + pr) * px)); i++) {
+      const wx = M.x0 + i / px - ox, wz = M.z0 + j / px - oz, th = Math.atan2(wz, wx); if (Math.hypot(wx, wz) < T.pond.R(th) * T.pondW * 1.02) M.d[(j * M.N + i) * 4] = 0; } }
   M.tex.needsUpdate = true; }
 const NATBK = { br: ['aB', 'aT', 'aDv', 'aDu', 'color'], lf: ['aB', 'aT', 'color'], bl: ['aB', 'aT', 'color'], ctube: ['aD'] };   /* non-instanced kinds: attributes (aB is a point) */
 function natBatchMat(src) { const m = src.clone(), live = new Set(Object.values(NATU)); for (const k in src.uniforms) if (live.has(src.uniforms[k]) || k === 'uLeafTex' || k === 'uNM' || k === 'uBark' || k === 'uCrown') m.uniforms[k] = src.uniforms[k]; return m; }
@@ -645,7 +651,7 @@ function natSpotsTick(dt, live = false) {
   const G = NAT.grow * NAT.slow, clr = [], fog = [], e3 = v => { v = Math.min(1, Math.max(0, v)); return 1 - Math.pow(1 - v, 3); }, ez = (u, span = 1.6) => { const x = Math.min(1, Math.max(0, u / span)); return span * x * x * x * (x * (x * 6 - 15) + 10); };
   if (live) { const act = NAT.trees.filter(T => !T.st); for (let i = 0; i < act.length - NATL.cap; i++) natSettle(act[i]); }
   NAT.trees.forEach((T, i) => { if (T.st) return; T.t += dt; if (!T.hold) T.t2 += dt; const k = ez(T.t / G), k2 = T.hold ? 0 : ez(T.t2 / G), U = T.U, wp = T.wp || (T.wp = new THREE.Vector3(T.x, T.y + 1, T.z));   /* k: the ground's event; k2: the tree + reveal (held while the vines strangle) */
-    U.uPulse.value = T.t < 3 ? T.t : -1; U.uRoot.value = (T.R * 1.7 + 2) * e3(k * 1.6); U.uR.value = T.R * e3((k - .08) * 1.25); U.uG.value = Math.max(0, (k2 - .1) * 1.35); U.uWat.value = e3((k - .3) * 2.2); U.uF.value = (T.R + 2) * e3((k - .28) * 1.4);
+    U.uPulse.value = T.t < 3 ? T.t : -1; U.uRoot.value = (T.R * 1.7 + 2) * e3(k * 1.6); U.uR.value = T.R * e3((k - .08) * 1.25); U.uG.value = Math.max(0, (k2 - .1) * 1.35); U.uWat.value = e3((k - .3) * 2.2); if (T.shore) T.shore.scale.setScalar(Math.max(.01, U.uWat.value * T.pondW)); U.uF.value = (T.R + 2) * e3((k - .28) * 1.4);
     const rk = e3((k2 - .62) / .35); U.uRay.value = rk; T.shafts.visible = T.motes.visible = rk > .01; T.shafts.material.uniforms.uK.value = rk; T.drips.visible = rk > .3 && !!T.K.tree; T.drips.material.uniforms.uK.value = e3((k2 - .8) * 2.5);
     if (rk > .3 && !T.chimed) { T.chimed = true; natSfx('bloom', wp); }
     T.sfx = (T.sfx || 0) - dt; if (T.sfx <= 0 && !T.mute) { T.sfx = 1.1 + Math.random() * 1.3;   /* the growth, heard: roots crack early, the wood creaks as it rises, the canopy rustles as it fills */
@@ -662,7 +668,7 @@ const NATL = { cap: 6, warmed: false };
 function natWake() { if (NAT.on || NAT.live) return; NAT.live = true; NAT.t = NAT.t || 0;
   if (!NATL.warmed) { NATL.warmed = true; try { const c = camera.position, W = natSpot(c.x, c.z, 7, true); W.U.uR.value = 3; W.U.uG.value = 1; W.U.uRoot.value = 3; W.U.uWat.value = 1; W.shafts.visible = W.motes.visible = W.drips.visible = true; NAT.warmSpot = W; NAT.warm = 3;
       const V = natVines({ r: .6, h: 1.5 }, natRng(5)); V.g.position.set(c.x, -60, c.z); V.U.uGr.value = 1; scene.add(V.g); NATL.wv = V; } catch (e) { NAT.err = 'live warm: ' + e.message; } } }
-function natSettle(T) { if (T.st) return; T.st = true; T.t = T.t2 = 1e3; const U = T.U; U.uRoot.value = T.R * 1.7 + 2; U.uR.value = T.R; U.uG.value = 2; U.uWat.value = 1; U.uF.value = T.R + 2; U.uRay.value = 0; U.uPulse.value = -1; T.mute = true;
+function natSettle(T) { if (T.st) return; T.st = true; T.t = T.t2 = 1e3; const U = T.U; U.uRoot.value = T.R * 1.7 + 2; U.uR.value = T.R; U.uG.value = 2; U.uWat.value = 1; if (T.shore) T.shore.scale.setScalar(T.pondW); U.uF.value = T.R + 2; U.uRay.value = 0; U.uPulse.value = -1; T.mute = true;
   for (const o of [T.shafts, T.motes, T.drips, T.flies]) if (o) { o.visible = false; if (o.parent) o.parent.remove(o); } }
 function natLive(dt) { NAT.t += dt; NATU.uT.value = NAT.t; NATU.uWind.value.set(NAT.t * 1.1, NAT.t * .45);
   if (NAT.warm > 0 && --NAT.warm === 0) { if (NAT.warmSpot) { natDrop(NAT.warmSpot); NAT.warmSpot = null; } if (NATL.wv) { scene.remove(NATL.wv.g); NATL.wv = null; } }
@@ -701,7 +707,7 @@ const NATW = { on: false, sow: [], n: 420, i: 0, P: null };
 function natSowMesh() { const g = new THREE.Mesh(new THREE.IcosahedronGeometry(.17, 0), new THREE.MeshStandardMaterial({ color: 0xb08a4a, roughness: .7, flatShading: true, emissive: 0x6a8a20, emissiveIntensity: 1.1 })); g.scale.set(1, .7, 1); return g; }
 function natSow(P) { const yaw = P.yaw || 0; for (let k = 0; k < 7; k++) { const a = yaw + (k - 3) * .22, r = 3.5 + Math.random() * 3.5, x = P.pos.x + Math.sin(a) * r, z = P.pos.z + Math.cos(a) * r, y = natTop(x, z), m = natSowMesh();
     m.position.set(x, y + .06, z); m.rotation.y = Math.random() * 6; scene.add(m); NATW.sow.push({ x, y, z, m, w: 0, t: 0, sp: -1 }); }
-  natSfx('root', P.pos); try { hiveToast('SEEDS SOWN -- WATER THEM', ''); } catch (e) {} }
+  natSfx('root', P.pos); }
 function natWaterInit() { if (NATW.P) return; const n = NATW.n, g = new THREE.BufferGeometry(), p = new Float32Array(n * 3).fill(-999), a = new Float32Array(n); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('aA', new THREE.BufferAttribute(a, 1));
   const m = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uDay: NATU.uDay },
     vertexShader: 'attribute float aA; varying float vA; void main() { vA = aA; vec4 mv = modelViewMatrix * vec4(position, 1.); gl_PointSize = (70. + 70. * aA) / max(-mv.z, 1.); gl_Position = projectionMatrix * mv; }',

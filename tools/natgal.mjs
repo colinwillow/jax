@@ -29,7 +29,7 @@ for (const k of (process.env.KINDS ? process.env.KINDS.split(',') : kinds)) {
   const out_ = await page.evaluate(([p, k]) => JAX.nature.plant(p.x, p.z, k), [p, k]);
   await cam({ at: { x: p.x, y: 0, z: p.z }, d: +(process.env.CD || 16), h: +(process.env.CH || 5), ly: 3.4, ahead: 0, fov: 60, yaw: .6 });
   if (process.env.MID) { for (let w = 0; w < 160 && !(await page.evaluate(m => { const T = JAX.nature.NAT.trees.at(-1); return T && T.t > m; }, +process.env.MID)); w++) await page.waitForTimeout(250); await shot('m_' + k.replace(':', '_').toLowerCase()); }
-  for (let w = 0; w < 160 && !(await page.evaluate(() => { const T = JAX.nature.NAT.trees.at(-1); return T && T.t > 4.5; })); w++) await page.waitForTimeout(250);
+  for (let w = 0; w < 400 && !(await page.evaluate(wt => { const T = JAX.nature.NAT.trees.at(-1); return T && T.t > wt; }, +(process.env.WAITT || 4.5))); w++) await page.waitForTimeout(250);
   await page.waitForTimeout(1200); await shot('k_' + k.replace(':', '_').toLowerCase()); console.log('grew', out_);
 }
 await browser.close(); srv.kill();
