@@ -56,6 +56,18 @@ W: { open: true, path: 'jump', h: 2, w: 8 }
   off the path take any tile whose closed faces face the path.
 - The streets on the edges stay walkable either way: a `closed` face only means the tile's *content* has no way through on that side.
 
+## What makes a good tile (Colin, Dec 18: the sheets are loose ideas, not a list to build)
+
+The concept sheets below are **things to draw from, not a spec**. Pull what's good, leave out the rest; we are not building every tile on them.
+We work one tile at a time. Each new tile should earn its place by:
+- **looking like it's in the game** (our blocks, buildings, hazard tape, the accent pieces);
+- **having a function**: a verb, a challenge, a way through;
+- **fitting modularly**: its faces snap to the tiles we already have;
+- **being interesting**: it adds dynamics or breaks the linearity, it adds something new;
+- **working with the others**: a good tile can also be a secondary tile that makes an existing one better.
+
+Tile 1 (the moving platform): Colin's note, "looks fine" (from the frames, not yet checked in game).
+
 ## The palette: his sheet's tiles A - F (`images/reference/tiles/voxel_system_concept.jpg`)
 
 His sheet ("Modular voxel environment system: bottom layer slice, 6-face connectivity") draws each tile as a **glass cube** with 6 faces (N / S / E /
@@ -77,7 +89,7 @@ later, for wayfinding.
 Debug view idea (from the sheet): draw each tile's glass cube + its open faces as arrows (a perf switch in `?sb=city2`), so a laid path reads at a
 glance.
 
-## The long palette (his six further sheets, `images/reference/tiles/voxel_*.jpg`)
+## The long palette (his six further sheets, `images/reference/tiles/voxel_*.jpg`; ideas to pull from, not a build list)
 
 All the sheets use **32 m cubes** (our tile size). Two of them stack **3 tiers**: Z = -1 (a lower chasm, below the street), Z = 0 (the street /
 mid level) and Z = +1 (the upper sky level). So layers run -1 / 0 / +1, each 32 m, and a TOP / BOTTOM face joins tiers. `grid_layout_AtoG` lays
