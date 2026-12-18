@@ -2641,7 +2641,9 @@ const HOMING = { downOn: (() => { try { return localStorage.getItem('jax.homdown
 const homingMat = new THREE.MeshStandardMaterial({ color: 0x8a3a1e, roughness: .5, metalness: .4, emissive: 0x401000 });
 const _hU = new THREE.Vector3();
 function homingAimLine(P, o, d) { /* WORLD: her chest + the camera's look (or her facing), mapped out of her local frame off the flat world */
-  o.set(P.pos.x, P.pos.y + 1.3, P.pos.z); if (HOMING.downOn && HOMING.downT > 0) d.set(0, -1, 0); /* (the down shot) straight down */ else if (TPS.on) { camera.getWorldDirection(d); d.y = Math.max(d.y, P.grounded || !HOMING.downOn ? -.12 : -1); /* (Dec 10) in the AIR the aim may pitch all the way down (it was clamped to 7 deg below level everywhere) */ } else d.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)); d.normalize();
+  o.set(P.pos.x, P.pos.y + 1.3, P.pos.z); if (HOMING.downOn && HOMING.downT > 0) d.set(0, -1, 0); /* (the down shot) straight down */ else if (TPS.on) { camera.getWorldDirection(d); d.y = Math.max(d.y, P.grounded || !HOMING.downOn ? -.12 : -1); /* (Dec 10) in the AIR the aim may pitch all the way down (it was clamped to 7 deg below level everywhere) */ } else { d.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)); if (!GF.local) { try { aimY(o, d); } catch (e) {} } } d.normalize();
+  /* (his: 'the triple launcher in the AIR: the crosshair goes down, she doesn't aim down at all') with no pad / mouse aim the volley ran LEVEL off her facing: now the
+     touch path the RPG takes (10 aimY: the assist + the air aim's pitch), and fire reports that pitch so her body bends onto it (09 tpsPitch) */
   if (GF.local) { gfW(o, o); d.applyQuaternion(GF.Qv); } /* the camera is drawn through the VIEW frame Qv */ return d; }
 function homingUp(p) { return GF.kind === 'flat' ? _hU.set(0, 1, 0) : gravUp(p, _hU); }
 function homingTargets(o, d, cone = HOMING.cone, range = HOMING.range) { const out = []; const ca = Math.cos(cone);
@@ -2652,7 +2654,7 @@ function homingTargets(o, d, cone = HOMING.cone, range = HOMING.range) { const o
 const homingPos = t => { const r = t.ref, b = r.g ? r.g.position : r.pos, k = r.g ? 1 : (r.cy || (r.h || 1.4) * .55); return b.clone().addScaledVector(homingUp(b), k); };
 const homingLive = t => t && t.ref && t.ref.alive && !(t.ref.drop > 0);
 function homingFire(P) { P.fireCd = HOMING.cd; P.recoil = 1; tpsSnap(P); lootShot('homing'); /* one ammo per volley (05g) */
-  const o = new THREE.Vector3(), d = new THREE.Vector3(); homingAimLine(P, o, d); const T = relHoming(homingTargets(o, d)).slice(0, HOMING.n); /* (build 822) a release volley: the reticle's lock first */
+  const o = new THREE.Vector3(), d = new THREE.Vector3(); homingAimLine(P, o, d); if (!TPS.on && !(HOMING.downOn && HOMING.downT > 0)) { P.shotPitch = Math.asin(clamp(d.y, -1, 1)); P.shotT = clock; } /* (as the RPG: her body aims along the volley's pitch) */ const T = relHoming(homingTargets(o, d)).slice(0, HOMING.n); /* (build 822) a release volley: the reticle's lock first */
   const rel = !!HOMING.relNow; HOMING.relNow = false; for (let i = 0; i < HOMING.n; i++) HOMING.queue.push({ t: i * HOMING.gap, i, rel, tgt: T.length ? T[i % T.length] : null }); sfxLaunch(); }
 function homingTick(dt) { const P = player;
   for (let q = HOMING.queue.length - 1; q >= 0; q--) { const Q = HOMING.queue[q]; Q.t -= dt; if (Q.t > 0) continue; HOMING.queue.splice(q, 1); if (!launcher.visible) continue;
