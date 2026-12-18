@@ -1,0 +1,9 @@
+THE BUILDER ROBOT (Colin: "better than the peon swinging an axe until the building pops in"). src/05zl_builder.js: ONE shared routine, bldJob({ pieces: [{ p, q, s }], up, site, side, robot, draw, onLock, onDone }).
+builder_hive.jpg = a FLYER HIVE (12l's own 13-block list) built by him on the workshop pad (DEV PLACES: DEPLOY WORKSHOP -> BUILD HIVE), 7 frames in order:
+ 1 the KIT lands: the 13 pieces flicker in at their REAL size in a pile beside the site (nothing ever scales) -> 2 he zips in, grabs the BASE SLAB with both claws ->
+ 3 arcs it over, dips, the claw opens, it SNAPS home (overshoot + settle, spark + clank) -> 4-6 trips of TWO pieces (one per claw: dart to the pile, grab, arc, place, hop, place,
+ dart back), bottom up -> 7 the last piece in: a SEAM-LIGHT SWEEP runs up the hive, done, he flies back to her.
+Numbers (both runs): 13 pieces locked, 8 trips, ~9 s at 1x (the frames are at .2x), the robot released after. Perf DEBUG: BUILDER SPEED (x) to make it zippier.
+CUBE BASE (?sb=cubebase): HER hives are now built this way (verified headless: hive 'build' -> 13 set in 8 trips -> 'live', the robot released; no errors). The AI's hives (no robot)
+ = the pieces arc in from the pile on their own, the same snap-locks. If he is put away, he is summoned from her hand first; no robot within 6 s = the solo build.
+(The cube frames themselves did not frame in headless -- the cube's camera in headless -- so the strip is the same hive on the flat pad.)

@@ -66,7 +66,7 @@ function bldRobot(J, dt) { const T = BLD.T; if (BLD.owner !== J) { if (bldRobotF
   /* drive him (in her frame) + face the work */
   bldToLocal(R.pos, X.home); const tgt = R.hold.length ? R.hold[0][0].P.p : J.site; bldToLocal(tgt, _blA); _blA.sub(X.home); if (_blA.x * _blA.x + _blA.z * _blA.z > 1e-4) X.yaw = Math.atan2(_blA.x, _blA.z); }
 /* the builder's own meshes (draw !== false): real-size bevelled boxes at their current spots; the sweep brightens a band running up */
-function bldDraw(J) { if (!J.meshes) return; J.pieces.forEach((k, i) => { const m = J.meshes[i]; m.visible = k.vis && !J.done; m.position.copy(k.cur.p); m.quaternion.copy(k.cur.q);
+function bldDraw(J) { if (!J.meshes) return; J.pieces.forEach((k, i) => { const m = J.meshes[i]; m.visible = k.vis;   /* (the finished structure stays: the caller removes it, bldCancel) */ m.position.copy(k.cur.p); m.quaternion.copy(k.cur.q);
     const h = k.P.p.clone().sub(J.site).dot(J.up), H = J.o.h || 3, band = J.st === 'sweep' ? Math.max(0, 1 - Math.abs(h / H - J.sweep) * 5) : 0; if (m.material.emissive) m.material.emissive.setRGB(.6 * band, 1.6 * band, 2 * band); }); }
 /* sweep brightness for a caller that draws its own pieces: 0..1 for a piece at height frac f */
 function bldSweepK(J, f) { return J && J.st === 'sweep' ? Math.max(0, 1 - Math.abs(f - J.sweep) * 5) : 0; }
