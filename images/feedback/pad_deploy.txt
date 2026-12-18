@@ -1,0 +1,8 @@
+DEPLOY PAD (Colin on 2191: "you throw a TINY thin pad... it opens like a book, then one of its pages opens like a book, and again, until it's 4x; then each quarter's sides fold out;
+then parts extrude -- a thing 1/10 the size is a giant turret"). Perf DEBUG: DEPLOY SHAPE: PAD (default) / DISC / BALL.
+THE PAD: a palm-sized stack of four thin sheets, 0.28 m square (real size, the same for every machine), in the machine's colours + its light strips. Thrown flat + spinning, it STICKS
+ like the disc (floor / wall / ceiling, along the normal). Then (each a lock: overshoot, clank): BOOK 1 the top sheet flips open beside it -> BOOK 2 a page flips off it -> BOOK 3 and off
+ the other (a 2x2 deck: 4x) -> FLAPS: each quarter's two outer flaps swing out from under it, one after another -> EXTRUDE: the machine rises out of the surface through the deck in three
+ locked steps (the floor / wall hides it until it is out; steam) -> the machine's own unfold (the big turret here, 3 m). Nothing scales.
+AFTER (his item 2, the leftover "+" left floating): every leftover -- pad, disc iris, ball shells -- now SINKS into its surface and is gone within ~2.7 s.
+Frames: the pad in flight from her own camera (it's the speck), the pad's unfold (close), the extrude + the tower (wide), after.
