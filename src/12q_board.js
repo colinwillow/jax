@@ -77,7 +77,7 @@ const BRDU = { uT: { value: 0 } };
 function brdWater() { const cx = brdCX(), cz = brdCZ(), pos = [], uv = []; for (let x = -74; x < 74; x += 2) { const z0 = brdCanalZ(x), z1 = brdCanalZ(x + 2), w = 3.3;
     pos.push(x, .07, z0 - w, x + 2, .07, z1 - w, x + 2, .07, z1 + w, x, .07, z0 - w, x + 2, .07, z1 + w, x, .07, z0 + w); uv.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { uT: BRDU.uT, uNight: NATU.uNight }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { uT: BRDU.uT, uNight: NATU.uNight }, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
     vertexShader: `varying vec3 vW; varying vec2 vU; void main() { vU = uv; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: GLN + `uniform float uT, uNight; varying vec3 vW; varying vec2 vU;
       void main() { vec2 q = vW.xz; float e = .14; vec2 rn = vec2(nn(q * .9 + vec2(uT * .35, 0.)) - nn(q * .9 + vec2(e, uT * .35)), nn(q * 1.7 - vec2(0., uT * .5)) - nn(q * 1.7 + vec2(e, -uT * .5))) * 1.4;   /* ripples */
@@ -121,19 +121,19 @@ function brdPlates(R) { const L = BRD.L, list = [], add = (x, z, n) => { for (le
   add(L.rises[1].cx, L.rises[1].cz, 3); add(L.rises[2].cx, L.rises[2].cz, 4); add(L.ledge.cx - L.flip * 3, L.ledge.cz, 3);
   for (let t = 0, k = 0; k < 2 && t < 300; t++) { const x = (R() * 2 - 1) * 46, z = -10 + (R() * 2 - 1) * 30; if (Math.hypot(x, z) < 26 || brdPathD(x, z) < 4 || Math.abs(x - L.ledge.cx) < 18 && Math.abs(z - L.ledge.cz) < 14) continue; if (L.rises.some(P => brdRR(x - P.cx, z - P.cz, P.hx + 4, P.hz + 4, 1) < 0)) continue; add(x, z, 5 - k * 2); k++; }   /* clusters on the rough ground */
   add(L.flip * 22, brdCanalZ(L.flip * 22) - 9, 3); add(8, 48, 2);   /* by the canal; by the spawn */
-  const g = new THREE.CylinderGeometry(1.5, 1.6, .22, 6).rotateY(Math.PI / 6), rg = new THREE.RingGeometry(1.18, 1.42, 6, 1).rotateX(-Math.PI / 2).rotateY(Math.PI / 6), ig = new THREE.CircleGeometry(.42, 6).rotateX(-Math.PI / 2).rotateY(Math.PI / 6);
+  const g = new THREE.CylinderGeometry(1.5, 1.6, .22, 6).rotateY(Math.PI / 6), rg = new THREE.RingGeometry(1.08, 1.46, 6, 1).rotateX(-Math.PI / 2).rotateY(Math.PI / 6), ig = new THREE.CircleGeometry(.42, 6).rotateX(-Math.PI / 2).rotateY(Math.PI / 6);
   const cx = brdCX(), cz = brdCZ(), N = list.length, body = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ color: 0x3a3646, roughness: .4, metalness: .7 }), N), glow = new THREE.InstancedMesh(rg, new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, transparent: true, opacity: .9, depthWrite: false }), N), core = new THREE.InstancedMesh(ig, new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), N);
   const M = new THREE.Matrix4(); BRD.plates = list.map(([x, z], id) => { const y = brdH(x, z); M.makeTranslation(cx + x, y + .04, cz + z); body.setMatrixAt(id, M); M.makeTranslation(cx + x, y + .16, cz + z); glow.setMatrixAt(id, M); core.setMatrixAt(id, M);
     return { id, x: cx + x, y, z: cz + z, center: new THREE.Vector3(cx + x, y + .15, cz + z), owner: -1, flash: 0 }; });
   const pool = new THREE.InstancedMesh(new THREE.CircleGeometry(3.4, 24).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
     vertexShader: `varying vec2 vL; varying vec3 vC; void main() { vL = position.xz / 3.4; vC = instanceColor; gl_Position = projectionMatrix * viewMatrix * modelMatrix * instanceMatrix * vec4(position, 1.); }`,
-    fragmentShader: `varying vec2 vL; varying vec3 vC; void main() { float d = length(vL); gl_FragColor = vec4(vC * pow(1. - d, 2.) * .35, 1.); }` }), N);
+    fragmentShader: `varying vec2 vL; varying vec3 vC; void main() { float d = length(vL); gl_FragColor = vec4(vC * pow(1. - d, 1.6) * .6, 1.); }` }), N);
   for (const m of [body, glow, core, pool]) { m.frustumCulled = false; m.instanceMatrix.needsUpdate = true; scene.add(m); BRD.meshes.push(m); } body.receiveShadow = true; glow.renderOrder = 4; BRD.plateM = { body, glow, core, pool }; pool.renderOrder = 3; for (const p of BRD.plates) { M.makeTranslation(p.x, p.y + .06, p.z); pool.setMatrixAt(p.id, M); } pool.instanceMatrix.needsUpdate = true;
   boardClaim(BRD.plates[BRD.plates.length - 1].id, 0); boardClaim((BRD.plates.find(p => p.z < brdCZ() - 25) || BRD.plates[0]).id, 1); brdPlateCol(); }
-function brdTeamCol(t) { return t < 0 ? new THREE.Color(.25, .55, .7) : new THREE.Color(t === brdNatTeam() ? 0x5dff6e : 0x4cc9ff); }
+function brdTeamCol(t) { return t < 0 ? new THREE.Color(.3, .7, .9) : new THREE.Color(t === brdNatTeam() ? 0x5dff6e : 0x4cc9ff); }
 const brdNatTeam = () => (typeof NVM !== 'undefined' && NVM.side === 'MACHINE') ? 1 : 0;   /* you = team 0; NATURE unless 12n's switch says MACHINE */
-function brdPlateCol() { const M = BRD.plateM; if (!M) return; const c = new THREE.Color(); for (const p of BRD.plates) { const k = p.owner < 0 ? .9 : 2.2 + p.flash * 2.5; c.copy(brdTeamCol(p.owner)).multiplyScalar(k * (.85 + .15 * Math.sin(BRD.t * 2 + p.id))); M.glow.setColorAt(p.id, c); M.core.setColorAt(p.id, c.multiplyScalar(p.owner < 0 ? .5 : 1.2)); }
-  for (const p of BRD.plates) { c.copy(brdTeamCol(p.owner)).multiplyScalar(p.owner < 0 ? .35 : 1 + p.flash * 1.5); M.pool.setColorAt(p.id, c); } M.glow.instanceColor.needsUpdate = M.core.instanceColor.needsUpdate = M.pool.instanceColor.needsUpdate = true; }
+function brdPlateCol() { const M = BRD.plateM; if (!M) return; const c = new THREE.Color(); for (const p of BRD.plates) { const k = p.owner < 0 ? 1.4 : 2.6 + p.flash * 2.5; c.copy(brdTeamCol(p.owner)).multiplyScalar(k * (.85 + .15 * Math.sin(BRD.t * 2 + p.id))); M.glow.setColorAt(p.id, c); M.core.setColorAt(p.id, c.multiplyScalar(p.owner < 0 ? .5 : 1.2)); }
+  for (const p of BRD.plates) { c.copy(brdTeamCol(p.owner)).multiplyScalar(p.owner < 0 ? .55 : 1.2 + p.flash * 1.5); M.pool.setColorAt(p.id, c); } M.glow.instanceColor.needsUpdate = M.core.instanceColor.needsUpdate = M.pool.instanceColor.needsUpdate = true; }
 // ---- THE PLATE API (for the helper robot's build balls: builders come out + build hives on a plate)
 function boardPlates() { return BRD.plates; }
 function boardPlateAt(x, z) { let best = null, bd = 1.7; for (const p of BRD.plates) { const d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; best = p; } } return best ? { id: best.id, center: best.center.clone(), owner: best.owner } : null; }
@@ -174,7 +174,7 @@ function brdTick(dt) { if (!BRD.on) return; const P = player;
   if (!BRD.placed) { if (document.getElementById('load')) return; BRD.placed = true; try { brdBuild(); } catch (e) { BRD.err = String(e && e.stack || e).slice(0, 300); console.warn('board', e); }
     P.pos.set(brdCX(), brdH(0, 54) + .05, brdCZ() + 54); P.vel.set(0, 0, 0); P.safe = P.pos.clone(); try { camYaw = P.yaw = Math.PI; } catch (e) {} }
   if (!BRD.built) return; BRD.t += dt; BRDU.uT.value = BRD.t; NATU.uT.value += dt; NATU.uWind.value.set(NATU.uT.value * 1.1, NATU.uT.value * .45); ngrassTick(dt); if (BRD.gl) BRD.gl.value = .6 + .5 * NATU.uDay.value;
-  if (TIME.mode !== 'NIGHT') TIME.mode = 'NIGHT'; NATU.uDay.value = 0; try { if (typeof AFOG !== 'undefined') AFOG.k = .55; } catch (e) {} NATU.uNight.value = TIME.f;
+  if (TIME.mode !== 'NIGHT') TIME.mode = 'NIGHT'; NATU.uDay.value = 0; try { if (typeof AFOG !== 'undefined') AFOG.k = BRD.noFog ? 0 : .55; } catch (e) {}   /* (noFog: the debug top-down shot) */ NATU.uNight.value = TIME.f;
   if (BRD.ring) BRD.ring.rotation.z += dt * .35, BRD.ring.position.y = 11.5 + Math.sin(BRD.t * .7) * .3; if (BRD.beacon) BRD.beacon.rotation.y += dt * 1.2;
   for (const p of BRD.plates) if (p.flash > 0) p.flash = Math.max(0, p.flash - dt * 1.5); BRD.colT = (BRD.colT || 0) - dt; if (BRD.colT <= 0) { BRD.colT = .1; brdPlateCol(); }
   brdPaintTick(dt); BRD.skT = (BRD.skT || 0) - dt; if (BRD.skT <= 0) { BRD.skT = .5; brdSkyTick(); } }
