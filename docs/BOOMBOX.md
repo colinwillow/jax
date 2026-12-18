@@ -547,3 +547,8 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
 - Gamepad: HOLD the d-pad UP = the picker; LEFT / RIGHT (or the left stick) choose; let go = load. swapTo is held off while it is open. No pad button used the bottom bar before.
 - Glass style, baked shadows, no CSS filter.
 - Proof (work/tpk.mjs, CDP touch, portrait + landscape): tap opens; tap SPIDER loads (the grenade button wears it, count 3); grenade-button taps spawn spider balls (3 -> 2 -> 1 -> 0); at 0 it falls back to grenades.
+- (Dec 18, the look worker: plant bombs EVERYWHERE)
+  - PLANT BOMB is offered wherever 12m says it is ready: JAX.nature.plantReady() is true and JAX.nature.throwPod(from, vel) exists.
+  - It is thrown through throwPod with the grenade's own launch velocity, and counts down from TPK.ammo.ivy (5).
+  - In the nature sandbox (NAT.on) it stays the grenade itself, unlimited.
+  - Tested with a mocked API: offered with 5; one throw = one throwPod call (her hand, the grenade velocity), count 4.

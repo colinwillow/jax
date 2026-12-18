@@ -1961,7 +1961,7 @@ function hlayCubeSlot(show) { const on = HLAY.on && show && typeof CPM !== 'unde
 // itself (throwGrenade: 12m turns it into the pod). It stays loaded until its count runs out, then the slot falls back to GRENADES. Counts: TPK.ammo, a plain
 // table (throwAmmoAdd(kind, n) for pickups later). Gamepad: HOLD the d-pad UP (TPK.hold s) = the picker; LEFT / RIGHT choose; let go = load (weapon swaps are
 // held off while it is open). Glass style, no CSS filter.
-var TPK = { hold: .4, ammo: { spider: 3, drone: 3, turret: 3 }, open: false, sel: null, chips: [], pad: { t0: 0, open: false, i: 0, prev: {} }, n: { load: 0, thrown: 0, out: 0 } };
+var TPK = { hold: .4, ammo: { ivy: 5, spider: 3, drone: 3, turret: 3 }, open: false, sel: null, chips: [], pad: { t0: 0, open: false, i: 0, prev: {} }, n: { load: 0, thrown: 0, out: 0 } };
 const TPK_IC = {
   nade: '<circle cx="11" cy="14" r="6.6" fill="currentColor"/><path d="M14.6 8.6l2.2-2.2M16 4.4l1.6 1.6M18.8 5.2l1.4-.6M17.8 2.8l.4-1.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="9" cy="12" r="1.6" fill="#0b1220" opacity=".5"/>',
   hand: '<path d="M7 20c-2-1.5-3-3.6-3-6v-4.2c0-.8.6-1.4 1.4-1.4s1.4.6 1.4 1.4V12V5.6c0-.8.6-1.4 1.4-1.4s1.4.6 1.4 1.4V11V4.4C9.6 3.6 10.2 3 11 3s1.4.6 1.4 1.4V11V5.4c0-.8.6-1.4 1.4-1.4s1.4.6 1.4 1.4v8.2l1.6-1.8c.6-.6 1.6-.6 2.1 0 .5.5.5 1.3.1 1.9L15.6 18c-1 1.3-2.6 2-4.2 2z" fill="currentColor"/><circle cx="19.5" cy="5" r="2.2" fill="none" stroke="currentColor" stroke-width="1.4"/>',
@@ -1971,8 +1971,12 @@ const TPK_IC = {
   turret: '<circle cx="11" cy="14" r="5.4" fill="currentColor"/><path d="M13.5 11.5l7-4.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M5.6 14h10.8" stroke="#0b1220" stroke-width="1.2" opacity=".55"/><path d="M7 20h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>' };
 const TPK_K = { nade: { n: 'GRENADE', c: '#ffd0ee' }, ivy: { n: 'PLANT BOMB', c: '#7fe36a' }, spider: { n: 'SPIDER', c: '#ff5fd2' }, drone: { n: 'DRONE', c: '#36eeff' }, turret: { n: 'TURRET', c: '#ffd23a' } };
 const TPK_MINE = ['ivy', 'spider', 'drone', 'turret'];
-function tpkAvail(k) { if (k === 'nade') return true; if (k === 'ivy') return typeof NAT !== 'undefined' && !!NAT.on; return typeof ballSpawn === 'function' && typeof BALLMAKE !== 'undefined' && !!BALLMAKE[k]; }
-function tpkCount(k) { if (k === 'nade') return typeof AMMO !== 'undefined' && 'grenade' in AMMO && !(typeof GOD !== 'undefined' && GOD.on) ? AMMO.grenade : Infinity; if (k === 'ivy') return Infinity; return TPK.ammo[k] || 0; }
+/* PLANT BOMB everywhere (the look worker, Dec 18: 12m's pod + growth tick wakes anywhere): offered when 12m says it is ready (JAX.nature.plantReady()), thrown through
+   its JAX.nature.throwPod(from, vel); in the nature sandbox (NAT.on) it stays the grenade itself, unlimited. Elsewhere it counts down from TPK.ammo.ivy (5). */
+function tpkNatSb() { return typeof NAT !== 'undefined' && !!NAT.on; }
+function tpkNatReady() { try { const N = window.JAX && window.JAX.nature; return !!(N && typeof N.plantReady === 'function' && N.plantReady() && typeof N.throwPod === 'function'); } catch (e) { return false; } }
+function tpkAvail(k) { if (k === 'nade') return true; if (k === 'ivy') return tpkNatSb() || tpkNatReady(); return typeof ballSpawn === 'function' && typeof BALLMAKE !== 'undefined' && !!BALLMAKE[k]; }
+function tpkCount(k) { if (k === 'nade') return typeof AMMO !== 'undefined' && 'grenade' in AMMO && !(typeof GOD !== 'undefined' && GOD.on) ? AMMO.grenade : Infinity; if (k === 'ivy' && tpkNatSb()) return Infinity; return TPK.ammo[k] || 0; }
 function tpkKinds() { return ['nade', ...TPK_MINE].filter(tpkAvail); }
 function throwAmmoAdd(k, n = 1) { if (!(k in TPK.ammo)) TPK.ammo[k] = 0; TPK.ammo[k] = Math.max(0, TPK.ammo[k] + n); tpkUI(); }
 for (const k of TPK_MINE) THR.K[k] = { i: '', c: TPK_K[k].c, n: TPK_K[k].n };
@@ -2027,8 +2031,8 @@ setTimeout(() => {
     if (!tpkAvail(k) || tpkCount(k) <= 0) { thrLoad('nade', true); return false; }
     const P = player, to = new THREE.Vector3(tgt.x, tgt.y, tgt.z); try { const g = groundUnder(to.x, to.z, to.y + 1.5); if (g > to.y - 4) to.y = g; } catch (e) {}
     const v0 = typeof throwVel === 'function' ? throwVel(hand, to, new THREE.Vector3()) : new THREE.Vector3(Math.sin(P.yaw) * 6.2, 4.6, Math.cos(P.yaw) * 6.2);
-    try { if (k === 'ivy') { if (typeof throwGrenade !== 'function') return false; throwGrenade(hand.clone(), v0.clone()); } else ballSpawn(k, hand.clone(), v0.clone(), P.yaw); } catch (e) { console.warn('throwable', k, e); return false; }
-    if (k !== 'ivy') TPK.ammo[k] = Math.max(0, (TPK.ammo[k] || 0) - 1); TPK.n.thrown++; THR.thrown = (THR.thrown || 0) + 1;
+    try { if (k === 'ivy') { const N = window.JAX && window.JAX.nature; if (tpkNatSb() && typeof throwGrenade === 'function') throwGrenade(hand.clone(), v0.clone()); else if (N && typeof N.throwPod === 'function') N.throwPod(hand.clone(), v0.clone()); else return false; } else ballSpawn(k, hand.clone(), v0.clone(), P.yaw); } catch (e) { console.warn('throwable', k, e); return false; }
+    if (!(k === 'ivy' && tpkNatSb())) TPK.ammo[k] = Math.max(0, (TPK.ammo[k] || 0) - 1); TPK.n.thrown++; THR.thrown = (THR.thrown || 0) + 1;
     if (tpkCount(k) <= 0) { TPK.n.out++; thrLoad('nade', true); try { sfxSet('ui', .35, .8, .85); } catch (e) {} } else thrDraw(true); tpkUI(); return true; })(thrCubeRelease);
   /* gamepad: hold d-pad UP = the picker, LEFT / RIGHT choose, let go = load; weapon swaps held off while it is open */
   if (typeof swapTo === 'function') swapTo = (f => function () { if (TPK.pad.open || TPK.open) return; return f.apply(this, arguments); })(swapTo);
