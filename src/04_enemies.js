@@ -1404,6 +1404,8 @@ function mechBlowApart(G, push) { // every piece flies off on its own
   const parts = []; // (build 170) the merged parts break back into their real pieces here
   for (const k in G.rig) { const R = G.rig[k]; R.updateMatrixWorld(true); for (const pc of MECH2.pieces[k] || []) { const o = new THREE.Mesh(pc.geo, MECH2.mat); o.castShadow = true;
       R.matrixWorld.clone().multiply(pc.m4).decompose(o.position, o.quaternion, o.scale); scene.add(o); parts.push(o); } }
+  /* (FXOPT, the breakup draw spike) only the 6 BIGGEST pieces of a death cast shadows (each caster is one more draw in the shadow pass every frame it lives) */
+  if (FXO.on && parts.length > 6) { const r = o => { const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); return g.boundingSphere.radius * o.scale.x; }; const big = parts.slice().sort((a, b) => r(b) - r(a)).slice(0, 6); for (const o of parts) o.castShadow = big.includes(o); }
   for (const o of parts) { const d = o.getWorldPosition(new THREE.Vector3()).sub(c); d.y = Math.max(0, d.y) + .4; d.normalize();
     robotBits.push({ o, v: d.multiplyScalar(rand(3, 8)).add(new THREE.Vector3(push.x * 3, rand(2, 5), push.z * 3)), w: new THREE.Vector3(rand(-9, 9), rand(-7, 7), rand(-9, 9)), t: 0, small: 1 }); }
   for (let q = 0; q < 18; q++) spark(c, new THREE.Vector3(rand(-6, 6), rand(1, 7), rand(-6, 6)), rand(.4, .7), rand(.3, .6), 8 + Math.floor(rand(0, 4)), facE([1.8, .6, 1.4]), { drag: 2, rise: -6 });

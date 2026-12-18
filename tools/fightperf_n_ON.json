@@ -1,0 +1,386 @@
+{
+ "fps": 1.6,
+ "frame": 610.6,
+ "p95": 766.7,
+ "cpu": {
+  "avg": 59.5,
+  "p95": 99,
+  "worst": 117.9
+ },
+ "draws": 538,
+ "drawsMax": 612,
+ "ktris": 514,
+ "frames": 74,
+ "sys": [
+  [
+   "lookRender",
+   27.63
+  ],
+  [
+   "updateDebris",
+   5.23
+  ],
+  [
+   "updateRockets",
+   3.65
+  ],
+  [
+   "explode",
+   3.6
+  ],
+  [
+   "rphStep",
+   2.96
+  ],
+  [
+   "timeTick",
+   2.7
+  ],
+  [
+   "lootTick",
+   1.63
+  ],
+  [
+   "warpTick",
+   1.57
+  ],
+  [
+   "hurtGolem",
+   1.35
+  ],
+  [
+   "updateRobots",
+   1.26
+  ],
+  [
+   "powerTick",
+   1.25
+  ],
+  [
+   "updateGolems",
+   1.17
+  ],
+  [
+   "weather",
+   1.15
+  ],
+  [
+   "updateRobotBits",
+   1.13
+  ],
+  [
+   "barrelTick",
+   1.05
+  ],
+  [
+   "collapse",
+   0.99
+  ],
+  [
+   "rphSpawn",
+   0.86
+  ],
+  [
+   "arrTick",
+   0.8
+  ],
+  [
+   "spawnDebris",
+   0.71
+  ],
+  [
+   "wsTick",
+   0.59
+  ],
+  [
+   "groundUnder",
+   0.58
+  ],
+  [
+   "G.blocked",
+   0.47
+  ],
+  [
+   "netStep",
+   0.34
+  ],
+  [
+   "hiveTick",
+   0.32
+  ],
+  [
+   "updateParts",
+   0.32
+  ],
+  [
+   "sfxSet",
+   0.27
+  ],
+  [
+   "updateWasps",
+   0.25
+  ],
+  [
+   "debrisPush",
+   0.25
+  ],
+  [
+   "removeCell",
+   0.25
+  ],
+  [
+   "lootRoll",
+   0.24
+  ],
+  [
+   "barrelBreak",
+   0.24
+  ],
+  [
+   "updateGrenades",
+   0.21
+  ],
+  [
+   "lootDrop",
+   0.21
+  ],
+  [
+   "pickFloor",
+   0.18
+  ],
+  [
+   "updateNightLights",
+   0.17
+  ],
+  [
+   "rphDraw",
+   0.17
+  ],
+  [
+   "G.unstick",
+   0.15
+  ],
+  [
+   "G.pose",
+   0.15
+  ],
+  [
+   "lootFloor",
+   0.14
+  ],
+  [
+   "vbTick",
+   0.12
+  ]
+ ],
+ "mx": [
+  [
+   "lookRender",
+   50.9
+  ],
+  [
+   "explode",
+   50.5
+  ],
+  [
+   "updateRockets",
+   36.1
+  ],
+  [
+   "hurtGolem",
+   34.3
+  ],
+  [
+   "collapse",
+   25.3
+  ],
+  [
+   "warpTick",
+   16.6
+  ],
+  [
+   "rphSpawn",
+   14.6
+  ],
+  [
+   "wsTick",
+   13.8
+  ],
+  [
+   "spawnDebris",
+   13.8
+  ],
+  [
+   "updateDebris",
+   12.7
+  ]
+ ],
+ "counts": {
+  "golems": 32,
+  "robots": 1,
+  "bots": 0,
+  "debris": 1080,
+  "sparks": null,
+  "scene": 4327
+ },
+ "bitsMax": 100,
+ "flyers": 6,
+ "wasps": 10,
+ "crawlers": 14,
+ "balls": 2,
+ "err": null,
+ "fk": {
+  "n": {
+   "puff": 2675,
+   "spark": 2558,
+   "explode": 47,
+   "spawnDebris": 2237
+  },
+  "by": [
+   [
+    "puff<http://localhost:8826/jax-game.js:51402:12",
+    2680
+   ],
+   [
+    "spark<powerTick",
+    2056
+   ],
+   [
+    "spawnDebris<rphHandOff",
+    984
+   ],
+   [
+    "spawnDebris<collapse",
+    840
+   ],
+   [
+    "spawnDebris<explode",
+    384
+   ],
+   [
+    "spark<mechBlowApart",
+    352
+   ],
+   [
+    "spark<dpFx",
+    64
+   ],
+   [
+    "explode<http://localhost:8826/jax-game.js:53406:214",
+    48
+   ],
+   [
+    "spawnDebris<padHurt",
+    32
+   ],
+   [
+    "spark<ballPop",
+    32
+   ],
+   [
+    "spark<baseSpawnTick",
+    24
+   ],
+   [
+    "spark<ballTick",
+    16
+   ],
+   [
+    "spark<hubTick",
+    16
+   ]
+  ]
+ },
+ "census": [
+  [
+   "?/M/MeshStandard/v24",
+   52.1
+  ],
+  [
+   "?/M/MeshStandard/v180",
+   26
+  ],
+  [
+   "?/I/MeshStandard/v4",
+   18
+  ],
+  [
+   "?/I/Shader/v4",
+   17
+  ],
+  [
+   "?/M/MeshStandard/v52",
+   15
+  ],
+  [
+   "truck/M/MeshBasic/v24",
+   14
+  ],
+  [
+   "?/I/MeshStandard/v144",
+   12.3
+  ],
+  [
+   "jetpack/S/MeshStandard:Mat/v3360",
+   12
+  ],
+  [
+   "truck/M/MeshStandard/v52",
+   12
+  ],
+  [
+   "?/M/MeshBasic/v4",
+   9
+  ],
+  [
+   "jet/M/MeshStandard/v24/sh",
+   9
+  ],
+  [
+   "?/M/MeshStandard/v3600",
+   8
+  ],
+  [
+   "bottom/M/MeshPhysical:Mat/v942",
+   8
+  ],
+  [
+   "top/M/MeshPhysical:Mat/v1015",
+   8
+  ],
+  [
+   "truck/M/MeshBasic/v161",
+   8
+  ],
+  [
+   "truck/M/MeshBasic/v486",
+   8
+  ],
+  [
+   "Disc/M/MeshStandard:Mat.001/v17",
+   7
+  ],
+  [
+   "?/M/MeshStandard/v720",
+   6
+  ],
+  [
+   "?/M/Shader/v4",
+   6
+  ],
+  [
+   "?/S/MeshStandard:Material/v4104/sh",
+   6
+  ],
+  [
+   "?/M/MeshStandard/v229",
+   6
+  ],
+  [
+   "?/M/MeshBasic/v147",
+   6
+  ]
+ ],
+ "label": "n_ON",
+ "errs": []
+}

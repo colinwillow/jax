@@ -28,14 +28,15 @@ try { const dev = { ...devices['iPhone 13'] }; delete dev.defaultBrowserType; co
   const calm = await page.evaluate(async () => { const J = JAX; J.prof.start(); J.fightKit.trace(true); await new Promise(r => setTimeout(r, 3000)); const tr = J.fightKit.trace(false); J.prof.report(); const c = tr.map(f => f.cpu).sort((a, b) => a - b), fr = tr.map(f => f.fr).sort((a, b) => a - b); return { n: tr.length, frMed: fr[Math.floor(fr.length / 2)], med: c[Math.floor(c.length / 2)], max: c[c.length - 1], calls: Math.round(tr.reduce((a, f) => a + f.calls, 0) / Math.max(1, tr.length)) }; });
   console.log(`[${label}] calm: ${calm.n} frames, frame median ${calm.frMed} ms, cpu median ${calm.med} max ${calm.max} ms, draws ${calm.calls}`);
   const EV = {
+    mech1: `(() => { const p = window.__c, K = JAX.fightKit; const G = K.golem(p.x, p.z - 7); setTimeout(() => { const L = JAX.golems.filter(g => g.alive && g.mech); const g = L.sort((a, b) => a.pos.distanceTo(p) - b.pos.distanceTo(p))[0]; if (g) K.hurt(g); }, 1500); })()`,
     barrel1: `(() => { const p = window.__c, K = JAX.fightKit; K.barrel(p.x - 1, p.z - 6); const b = BARRELDBG.barrels().filter(b => b.alive); b[b.length - 1].fuse = .01; })()`,
     death1: `(() => { const p = window.__c; JAX.spawnFlyer(p.x, p.z - 6); setTimeout(() => { const F = JAX.flyers.filter(f => f.alive).slice(-1)[0]; if (F) { F.root.position.set(p.x, 2, p.z - 6); JAX.flyerHurt(F, 99, new JAX.THREE.Vector3(0, 0, -1)); } }, 1500); })()`,
     barrel5: `(() => { const p = window.__c, K = JAX.fightKit; for (let i = 0; i < 5; i++) K.barrel(p.x - 4 + i * 2, p.z - 7); for (const b of BARRELDBG.barrels().filter(b => b.alive).slice(-5)) b.fuse = .01; })()`,
     death5: `(() => { const p = window.__c; const L = JAX.flyers.filter(f => f.alive).slice(0, 5); L.forEach((F, i) => { F.root.position.set(p.x - 3 + i * 1.5, 2, p.z - 7); JAX.flyerHurt(F, 99, new JAX.THREE.Vector3(0, 0, -1)); }); return L.length; })()` };
   const res = { label, calm, ev: {} };
-  for (const k of Object.keys(EV)) for (const pass of ['cold', 'warm']) {
+  const ONLY = arg('only'); for (const k of Object.keys(EV).filter(k => !ONLY || ONLY.split(',').includes(k))) for (const pass of ['cold', 'warm']) {
     const pre = await page.evaluate(() => ({ link: __gl.link, linkMs: __gl.linkMs, tex: __gl.tex, progs: JAX.renderer.info.programs.length, lights: __lights() }));
-    const delay = k === 'death1' ? 1500 : 0;
+    const delay = k === 'death1' || k === 'mech1' ? 1500 : 0;
     const r = await page.evaluate(async ([src, delay]) => { const J = JAX; J.prof.start(); J.fightKit.fkc(); J.fightKit.trace(true); const n = eval(src); await new Promise(r => setTimeout(r, 2200 + delay)); const tr = J.fightKit.trace(false); J.prof.report(); return { n, fk: J.fightKit.fkc().n, tr: tr.filter(f => f.t >= delay - 50) }; }, [EV[k], delay]);
     const post = await page.evaluate(() => ({ link: __gl.link, linkMs: __gl.linkMs, tex: __gl.tex, progs: JAX.renderer.info.programs.length, lights: __lights() }));
     const tr = r.tr, cs = tr.map(f => f.cpu), worst = tr.reduce((a, f) => f.cpu > a.cpu ? f : a, { cpu: 0 }), sum = cs.reduce((a, b) => a + b, 0);
