@@ -184,9 +184,11 @@ def seeds_in(P, n, rng, cluster=0.0):
 class House:
     def __init__(s, name, seed):
         s.name = name; s.parts = []; s.rng = random.Random(seed)
-    def part(s, P, kind, mats, core, weak=False, grain=None, area_per=0.9, small_v=0.016, col=None, cluster=0.25, nbig=None):
+    dens = 1.0   # (mixed styles) a section's chunk-size multiplier: the tower's upper shell breaks into bigger pieces
+    anchor = False  # (mixed styles) every part added while set holds the object up (a floating platform's core, a carrier's engines)
+    def part(s, P, kind, mats, core, weak=False, grain=None, area_per=0.9, small_v=0.016, col=None, cluster=0.25, nbig=None, anchor=None):
         """mats: role -> (tile, colour); core: (tile, colour) for the cut faces"""
-        s.parts.append(dict(P=P, kind=kind, mats=mats, core=core, weak=weak, grain=grain, area_per=area_per, small_v=small_v, col=col, cluster=cluster, nbig=nbig))
+        s.parts.append(dict(P=P, kind=kind, mats=mats, core=core, weak=weak, grain=grain, area_per=area_per * s.dens, small_v=small_v * s.dens, col=col, cluster=cluster, nbig=nbig, anchor=s.anchor if anchor is None else anchor))
 
 def wall_pieces(a0, a1, y0, y1, holes):
     """a 1-D wall from a0..a1 (along its own axis), y0..y1, with rectangular holes [(h0, h1, hy0, hy1)] -> solid rectangles"""
@@ -639,6 +641,113 @@ def bld_bar():
     add_rooftop(H, C, [('vent', (-3.8, top, -2.4, -2.6, top + .75, -1.6)), ('vent', (-2.2, top, -2.4, -1.0, top + .75, -1.6)), ('tank', (2.4, top, -2.4, 3.8, top + 1.2, -1.2))])
     return H
 
+# ================================================================ THE MIXED STYLES TEST (Colin, Dec 18): a TALL TOWER (50 m: 3 real floors, then a hollow shell), a FLOATING
+# PLATFORM and a CARRIER, pre-fractured like the city set. Anchors: ground for the tower; the platform's CORE and the carrier's ENGINES hold them up.
+def oct_prism(cx, cz, r, y0, y1, n=8, rot=0.0):
+    base = [V(cx + r * math.cos(rot + k * 2 * math.pi / n), y0, cz + r * math.sin(rot + k * 2 * math.pi / n)) for k in range(n)]
+    return prism(base, V(0, y1 - y0, 0))
+def bld_spire():
+    H = House('bld_spire', 41); C = city_pal('4a5370', '4fe3ff'); rng = random.Random(9)
+    W, D, t, fb, st = 8.0, 8.0, .3, .3, 3.2; nIn = 3; yIn = fb + nIn * st; top = 50.0
+    ext = (T['SIDING'], C['siding']); inn = (T['PAINT'], C['paint']); core = (T['PLASTER'], C['plaster'])
+    add_found(H, W, D, fb, C)
+    # the three real floors: windows, a lobby door, floors, one inner wall with a doorway per floor
+    fh, sh = [(-.6, .6, fb, fb + 2.4)], []
+    for k in range(nIn):
+        y0 = fb + k * st + .8; y1 = y0 + 1.6
+        if k: fh += [(-3.2, -1.4, y0, y1), (1.4, 3.2, y0, y1)]
+        else: fh += [(-3.2, -1.4, y0, y1), (1.4, 3.2, y0, y1)]
+        sh += [(-2.6, -.8, y0, y1), (.8, 2.6, y0, y1)]
+    for (ax, pl, sg, holes) in (('x', D / 2, 1, fh), ('x', -D / 2, -1, sh), ('z', W / 2, 1, sh), ('z', -W / 2, -1, sh)):
+        a0, a1 = (-W / 2, W / 2) if ax == 'x' else (-D / 2 + t, D / 2 - t)
+        add_wall(H, ax, pl, t, sg, a0, a1, fb, yIn, holes, ext, inn, core)
+        for h in holes[1:] if holes is fh else holes: add_window(H, ax, pl, t, sg, *h, C, mull=True, glow=hexc(rng.choice(['4fe3ff', 'ffb85a', 'ff6fd8', 'a782ff'])))
+    d0, d1, dy0, dy1 = fh[0]
+    H.part(box(d0 + .05, dy0, D / 2 - t * .6, d1 - .05, dy1 - .05, D / 2 - t * .6 + .06), 'door', {'+z': (T['GLOWWIN'], hexc('6aeaff')), '-z': (T['GLOWWIN'], hexc('6aeaff'))}, (T['GLASS'], C['glasscut']), weak=True, area_per=.4, small_v=.002)
+    for k in range(1, nIn + 1): add_floor_slab(H, W, D, t, fb + k * st, C)
+    for k in range(nIn):
+        y0 = fb + k * st + (0 if k == 0 else .0); add_wall(H, 'z', .12, .24, 1, -D / 2 + t, D / 2 - t, y0 + (.0 if k == 0 else 0), fb + (k + 1) * st - .22, [(-.6, .6, y0, y0 + 2.2)], inn, inn, core, kind='wall')
+    F = wall_fixture('x', D / 2, t, +1)
+    add_sign(H, F(-3.4, 3.4, fb + 2.6, fb + 3.05, 0, .22), ['+z'], NEONC['cyan'], C['dark'])
+    # the SHELL: one wall slab per face per 3-storey band (bigger chunks: dens 2.6), lit window panels on it, metal bands, corner neon, a floor every band
+    H.dens = 4.2; band = 3 * st; y = yIn
+    while y < top - .1:
+        y1 = min(top, y + band)
+        for (ax, pl, sg) in (('x', D / 2, 1), ('x', -D / 2, -1), ('z', W / 2, 1), ('z', -W / 2, -1)):
+            a0, a1 = (-W / 2, W / 2) if ax == 'x' else (-D / 2 + t, D / 2 - t)
+            add_wall(H, ax, pl, t, sg, a0, a1, y, y1, [], ext, inn, core)
+            Bf = wall_fixture(ax, pl, t, sg)
+            for k in range(3):
+                fy = y + k * st + .7
+                if fy + 1.5 > y1: break
+                for u in (-2.6, 0.0, 2.6):
+                    g = rng.random()
+                    col = hexc(rng.choice(['4fe3ff', 'ffb85a', 'ff6fd8', 'a782ff', '9fb3ff'])) if g < .62 else C['glass']
+                    H.part(Bf(u - .8, u + .8, fy, fy + 1.5, 0, .04), 'glass', {r: ((T['GLOWWIN'], col) if g < .62 else (T['GLASS'], col)) for r in ('+x', '-x', '+z', '-z')} | {r: (T['TRIM'], C['metal']) for r in ('+y', '-y')}, (T['GLASS'], C['glasscut']), weak=True, nbig=1, small_v=.004)
+            H.part(Bf(-W / 2 - .02, W / 2 + .02, y1 - .14, y1, 0, .08), 'trim', MET(C), (T['TRIM'], C['metalcut']), weak=True, grain='long', area_per=1.0, small_v=.01)
+        add_floor_slab(H, W, D, t, y1, C, th=.2)
+        for (cx, cz) in ((W / 2, D / 2), (-W / 2, D / 2)):
+            add_neon(H, box(cx - .06, y, cz, cx + .06 if cx > 0 else cx + .0, y1, cz + .06), NEONC['pink'] if cx > 0 else NEONC['cyan'])
+        y = y1
+    H.dens = 1.0
+    add_parapet(H, W, D, top, t, .8, C, neon=NEONC['violet'])
+    add_rooftop(H, C, [('antenna', (-.1, top, -.1, .1, top + 9, .1)), ('vent', (-3.0, top, -3.0, -1.4, top + 1.0, -1.8)), ('tank', (1.2, top, -3.2, 3.2, top + 1.8, -1.6))])
+    add_sign(H, box(-3.6, top + 1.0, D / 2 - .4, 3.6, top + 3.2, D / 2 - .22), ['+z'], NEONC['pink'], C['dark'])
+    return H
+def plat_float():
+    """a FLOATING PLATFORM: a metal deck with a neon edge + rails, four thruster pods under it, a glowing core that holds it up"""
+    H = House('plat_float', 43); H.lift = 11.0; C = city_pal('5b6480', '4fe3ff'); W = 8.0; y0 = 1.2
+    deck = (T['TRIM'], C['metal']); grate = (T['VENT'], C['metalcut'])
+    H.part(box(-W / 2, y0, -W / 2, W / 2, y0 + .35, W / 2), 'floor', {'+y': (T['SHINGLE'], C['metal']), '-y': deck, '+x': deck, '-x': deck, '+z': deck, '-z': deck}, (T['TRIM'], C['metalcut']), area_per=1.6, small_v=.02,
+           col=[((-W / 2, y0, -W / 2), (W / 2, y0 + .35, W / 2))])
+    for (x0, z0, x1, z1) in ((-W / 2, W / 2 - .06, W / 2, W / 2), (-W / 2, -W / 2, W / 2, -W / 2 + .06), (W / 2 - .06, -W / 2, W / 2, W / 2), (-W / 2, -W / 2, -W / 2 + .06, W / 2)):
+        add_neon(H, box(x0, y0 + .12, z0, x1, y0 + .22, z1), NEONC['cyan'])
+        H.part(box(x0, y0 + 1.0, z0, x1, y0 + 1.06, z1), 'trim', MET(C), (T['TRIM'], C['metalcut']), weak=True, grain='long', area_per=.5, small_v=.003)
+    for k in range(9):
+        for (x, z) in ((-W / 2 + .03 + k * (W - .06) / 8, W / 2 - .03), (-W / 2 + .03 + k * (W - .06) / 8, -W / 2 + .03)):
+            H.part(box(x - .03, y0 + .35, z - .03, x + .03, y0 + 1.0, z + .03), 'trim', MET(C), (T['TRIM'], C['metalcut']), weak=True, area_per=.3, small_v=.002)
+    H.anchor = True
+    H.part(oct_prism(0, 0, 1.2, 0, y0, 8, .39), 'chimney', {r: (T['TRIM'], C['dark']) for r in ('a', 'b', 's')}, (T['TRIM'], C['metalcut']), area_per=.8, small_v=.012)   # the CORE
+    add_neon(H, oct_prism(0, 0, .7, -.12, 0, 8, .39), NEONC['cyan'])
+    H.anchor = False
+    for (x, z) in ((2.6, 2.6), (-2.6, 2.6), (2.6, -2.6), (-2.6, -2.6)):
+        H.part(oct_prism(x, z, .55, y0 - .9, y0, 8, .39), 'ac', {r: (T['TRIM'], C['metal']) for r in ('a', 'b', 's')}, (T['TRIM'], C['metalcut']), area_per=.5, small_v=.006)
+        add_neon(H, oct_prism(x, z, .4, y0 - 1.0, y0 - .9, 8, .39), NEONC['pink'])
+    H.part(box(-2.2, y0 + .35, -2.2, 2.2, y0 + .38, 2.2), 'trim', {'+y': grate}, (T['TRIM'], C['metalcut']), weak=True, area_per=1.2, small_v=.005)
+    return H
+def carrier():
+    """a CARRIER: a long armoured hull (a hexagonal prism, a wedge nose), a bridge tower, two engine nacelles (they hold it up), containers on deck"""
+    H = House('carrier', 47); H.lift = 22.0; H.rot90 = True; C = city_pal('59607a', 'ffb85a'); L = 20.0; hw = 2.6; y0 = 1.5; hh = 1.6
+    hull = (T['SIDING'], C['siding']); met = (T['TRIM'], C['metal'])
+    sec = [V(-hw, y0 + hh * .5, 0), V(-hw * .7, y0, 0), V(hw * .7, y0, 0), V(hw, y0 + hh * .5, 0), V(hw * .85, y0 + hh, 0), V(-hw * .85, y0 + hh, 0)]
+    nseg = 4
+    for k in range(nseg):
+        z0 = -L / 2 + 3 + k * (L - 3) / nseg
+        P = prism([p + V(0, 0, z0) for p in sec], V(0, 0, (L - 3) / nseg))
+        H.part(P, 'wall', {'a': hull, 'b': hull, 's': hull}, (T['PLASTER'], C['plaster']), area_per=1.4, small_v=.03)
+    # the nose: a box clipped into a wedge
+    N = box(-hw, y0, -L / 2, hw, y0 + hh, -L / 2 + 3)
+    N = clip(N, V(0, -1, -.9).normalized(), V(0, -1, -.9).normalized().dot(V(0, y0 + hh * .2, -L / 2 + 3)), 's'); N = clip(N, V(-1, 0, -.7).normalized(), V(-1, 0, -.7).normalized().dot(V(-hw * .9, 0, -L / 2 + 3)), 's'); N = clip(N, V(1, 0, -.7).normalized(), V(1, 0, -.7).normalized().dot(V(hw * .9, 0, -L / 2 + 3)), 's')
+    H.part(N, 'wall', {r: hull for r in ('+x', '-x', '+y', '-y', '+z', '-z', 's')}, (T['PLASTER'], C['plaster']), area_per=1.2, small_v=.03)
+    # the bridge tower + its lit windows
+    H.part(box(-1.4, y0 + hh, L / 2 - 5.5, 1.4, y0 + hh + 2.4, L / 2 - 2.0), 'wall', {r: hull for r in ('+x', '-x', '+y', '-y', '+z', '-z')}, (T['PLASTER'], C['plaster']), area_per=1.0, small_v=.02)
+    H.part(box(-1.2, y0 + hh + 1.2, L / 2 - 5.56, 1.2, y0 + hh + 1.9, L / 2 - 5.5), 'glass', {r: (T['GLOWWIN'], hexc('ffb85a')) for r in ('+z', '-z')}, (T['GLASS'], C['glasscut']), weak=True, nbig=2, small_v=.003)
+    add_neon(H, box(-1.45, y0 + hh + 2.4, L / 2 - 5.55, 1.45, y0 + hh + 2.48, L / 2 - 1.95), NEONC['amber'])
+    # containers on the deck
+    for k, col in enumerate(('c0473b', '3b7dc0', 'c09a3b', '5aa36a')):
+        z = -L / 2 + 4 + k * 2.7
+        H.part(box(-1.9, y0 + hh, z, 1.9, y0 + hh + 1.25, z + 2.4), 'found', {r: (T['DOOR'], hexc(col)) for r in ('+x', '-x', '+z', '-z')} | {'+y': (T['SHINGLE'], hexc(col)), '-y': met}, (T['TRIM'], C['metalcut']), area_per=1.2, small_v=.02)
+    # two engine nacelles (the anchors) on short wings + their glowing exhausts
+    for sx in (-1, 1):
+        H.part(box(sx * hw - (.0 if sx > 0 else 1.6), y0 + .5, -2, sx * hw + (1.6 if sx > 0 else 0), y0 + .8, 2), 'roof', {r: met for r in ('+x', '-x', '+y', '-y', '+z', '-z')}, (T['TRIM'], C['metalcut']), area_per=.8, small_v=.008)
+        H.anchor = True
+        P = prism([V(sx * (hw + 2.3) + .8 * math.cos(k * math.pi / 4 + .39), y0 + .65 + .8 * math.sin(k * math.pi / 4 + .39), -3.0) for k in range(8)], V(0, 0, 6.0))
+        H.part(P, 'chimney', {'a': met, 'b': met, 's': (T['SIDING'], C['dark'])}, (T['TRIM'], C['metalcut']), area_per=.9, small_v=.015)
+        H.anchor = False
+        add_neon(H, prism([V(sx * (hw + 2.3) + .6 * math.cos(k * math.pi / 4 + .39), y0 + .65 + .6 * math.sin(k * math.pi / 4 + .39), 3.0) for k in range(8)], V(0, 0, .12)), NEONC['cyan'])
+    add_neon(H, box(-hw * .85, y0 + hh - .05, -L / 2 + 3, -hw * .85 + .06, y0 + hh + .02, L / 2), NEONC['pink']); add_neon(H, box(hw * .85 - .06, y0 + hh - .05, -L / 2 + 3, hw * .85, y0 + hh + .02, L / 2), NEONC['pink'])
+    return H
+
 # ---------------------------------------------------------------- fracture one house
 GRAIN = {'x': (0.35, 1, 1), 'y': (1, 0.35, 1), 'z': (1, 1, 0.35)}
 
@@ -774,8 +883,21 @@ def emit(M, P, part, chunk, origin, rng, orig=None):
         j = jit * (rng.uniform(.9, 1.04) if role == 'cut' else 1.0)
         M.face(vs, n, tile, colr, chunk, origin, fit, j)
 
+def place(H):
+    """(mixed styles) H.lift (m up) + H.rot90 (a quarter turn about Y): baked into every part (its faces keep their surfaces) and its collision boxes"""
+    lift, rot = getattr(H, 'lift', 0.0), getattr(H, 'rot90', False)
+    if not lift and not rot: return
+    tf = (lambda p: V(p.z, p.y + lift, -p.x)) if rot else (lambda p: V(p.x, p.y + lift, p.z))
+    for part in H.parts:
+        part['P'] = [[[tf(v) for v in vs], role] for vs, role in part['P']]
+        if part['col']:
+            nc = []
+            for a, b in part['col']:
+                pts = [tf(V(x, y, z)) for x in (a[0], b[0]) for y in (a[1], b[1]) for z in (a[2], b[2])]
+                nc.append(((min(q.x for q in pts), min(q.y for q in pts), min(q.z for q in pts)), (max(q.x for q in pts), max(q.y for q in pts), max(q.z for q in pts))))
+            part['col'] = nc
 def build(Hf):
-    H = Hf(); bigs = fracture(H); rng = random.Random(7)
+    H = Hf(); place(H); bigs = fracture(H); rng = random.Random(7)
     # order the big chunks by a Morton code of their centre (a blast's chunks then sit in one short index range)
     for b in bigs: b['c'] = centroid_vol(b['P'])
     lo = V(min(b['c'].x for b in bigs), min(b['c'].y for b in bigs), min(b['c'].z for b in bigs)); hi = V(max(b['c'].x for b in bigs), max(b['c'].y for b in bigs), max(b['c'].z for b in bigs))
@@ -796,7 +918,7 @@ def build(Hf):
             sidx += 1
         lo_, hi_ = b['lo'], b['hi']
         meta_b.append(dict(c=[round(c.x, 4), round(c.y, 4), round(c.z, 4)], lo=[round(lo_.x - c.x, 3), round(lo_.y - c.y, 3), round(lo_.z - c.z, 3)], hi=[round(hi_.x - c.x, 3), round(hi_.y - c.y, 3), round(hi_.z - c.z, 3)],
-                           v=round(b['vol'], 5), p=b['part'], n=sorted(nb[bi]), a=1 if lo_.y < .03 else 0, s0=i0, sn=sidx - i0, i0=t0, i1=len(small.idx)))
+                           v=round(b['vol'], 5), p=b['part'], n=sorted(nb[bi]), a=1 if (lo_.y < .03 or H.parts[b['part']].get('anchor')) else 0, s0=i0, sn=sidx - i0, i0=t0, i1=len(small.idx)))
     parts = []
     for part in H.parts:
         lo_, hi_ = bounds(part['P'])
@@ -842,7 +964,7 @@ def write_glb(path, meshes):
 if __name__ == '__main__':
     os.makedirs(WORK, exist_ok=True); os.makedirs(OUT, exist_ok=True)
     want = [a for a in sys.argv[1:] if not a.startswith('-')]
-    for Hf in (bld_shop, bld_tower, bld_bar):
+    for Hf in (bld_shop, bld_tower, bld_bar, bld_spire, plat_float, carrier):
         if want and Hf.__name__ not in want: continue
         H, intact, big, small, meta = build(Hf)
         write_glb(os.path.join(WORK, H.name + '.glb'), [('intact', intact), ('big', big), ('small', small)])
