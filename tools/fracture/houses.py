@@ -54,9 +54,9 @@ EPS = 1e-6
 # ---------------------------------------------------------------- surfaces: atlas layer + tile size (m per repeat). The runtime draws the layers (12n).
 # (pass 2, the CITY set) 0 = facade PANELS, 1 = ribbed METAL roof / awning, 6 = painted METAL, 8 = roll SHUTTER slats, 12 = a LIT WINDOW (emissive),
 # 13 = NEON tube (emissive, the vertex colour), 14 = AC / VENT grille, 15 = a SIGN face (emissive glyph blocks)
-T = dict(SIDING=0, SHINGLE=1, BRICK=2, PAINT=3, PLASTER=4, WOOD=5, TRIM=6, GLASS=7, DOOR=8, CONCRETE=9, BRICKCUT=10, FLOOR=11, GLOWWIN=12, NEON=13, VENT=14, SIGN=15)
-TILE_M = {0: 3.0, 1: 2.0, 2: 1.6, 3: 2.0, 4: 1.2, 5: 1.4, 6: 1.5, 7: 1.0, 8: 1.2, 9: 1.8, 10: 1.0, 11: 1.6, 12: 1.0, 13: 1.0, 14: 1.0, 15: 1.0}
-FIT = {T['GLASS'], T['GLOWWIN'], T['VENT'], T['SIGN']}  # these map 0..1 across the part's own face
+T = dict(SIDING=0, SHINGLE=1, BRICK=2, PAINT=3, PLASTER=4, WOOD=5, TRIM=6, GLASS=7, DOOR=8, CONCRETE=9, BRICKCUT=10, FLOOR=11, GLOWWIN=12, NEON=13, VENT=14, SIGN=15, CLAP=16, SHING=17, PDOOR=18, PTRIM=19)  # 16-19: the 2128 house surfaces
+TILE_M = {16: 2.0, 17: 2.0, 18: 1.0, 19: 1.0, 0: 3.0, 1: 2.0, 2: 1.6, 3: 2.0, 4: 1.2, 5: 1.4, 6: 1.5, 7: 1.0, 8: 1.2, 9: 1.8, 10: 1.0, 11: 1.6, 12: 1.0, 13: 1.0, 14: 1.0, 15: 1.0}
+FIT = {T['GLASS'], T['GLOWWIN'], T['VENT'], T['SIGN'], T['PDOOR']}  # these map 0..1 across the part's own face
 
 def hexc(h): h = h.lstrip('#'); return (int(h[0:2], 16) / 255, int(h[2:4], 16) / 255, int(h[4:6], 16) / 255)
 
@@ -748,6 +748,64 @@ def carrier():
     add_neon(H, box(-hw * .85, y0 + hh - .05, -L / 2 + 3, -hw * .85 + .06, y0 + hh + .02, L / 2), NEONC['pink']); add_neon(H, box(hw * .85 - .06, y0 + hh - .05, -L / 2 + 3, hw * .85, y0 + hh + .02, L / 2), NEONC['pink'])
     return H
 
+# ================================================================ BLOCK + FRACTURE (pass 3, his: "a FOUNDATION of blocks, buildings on top, FLOORS divided by block slabs"): the
+# 2128 colonial's shape and surfaces (clapboard, shingles, a panelled door, painted trim; lightly grimed), its two storeys FRACTURED, standing on a BLOCK
+# foundation (1 m) and split by a BLOCK floor slab (1 m) -- the blocks are the game's own 0.5 m cells, listed in the json (H.blocks) and laid by the runtime;
+# heights on the 0.5 m grid. A fractured chunk resting on a block top is held while blocks are under it (bb); the slab's cells over the walls are held by them.
+def house_mix():
+    H = House('house_mix', 13); C = dict(siding=hexc('9fb3c2'), trim=hexc('e6e2d8'), paint=hexc('e3d7c3'), plaster=hexc('cdbfa9'), wood=hexc('a9825a'), roof=hexc('4a4b52'), soffit=hexc('e2ddd0'),
+        fascia=hexc('e6e2d8'), glass=hexc('283846'), glasscut=hexc('8fb4c4'), door=hexc('8a2b25'), shutter=hexc('2f4a3a'), brick=hexc('8e4636'), brickcut=hexc('bf6650'), conc=hexc('a3a097'), stonecut=hexc('c8c3b8'),
+        floor=hexc('9c6f45'), metal=hexc('8a90a2'), metalcut=hexc('b8bcc4'))
+    W, D, t, fb, st, slab = 8.5, 6.5, .25, 1.0, 3.0, 1.0
+    y1a, y1b = fb, fb + st; y2a = y1b + slab; y2b = y2a + st; top = y2b
+    ext = (T['CLAP'], C['siding']); inn = (T['PAINT'], C['paint']); core = (T['PLASTER'], C['plaster']); trim = (T['PTRIM'], C['trim']); wood = (T['WOOD'], C['wood'])
+    H.blocks = [(-W / 2 - .25, 0, -D / 2 - .25, W / 2 + .25, fb, D / 2 + 1.75, 'stone'), (-W / 2, y1b, -D / 2, W / 2, y2a, D / 2, 'pj6')]   # the foundation (+ the porch's), the slab
+    H.btops = [fb, y2a]
+    for (ya, yb) in ((y1a, y1b), (y2a, y2b)):
+        wy0, wy1 = ya + .85, ya + 2.2
+        if ya == y1a: fh = [(-.5, .5, ya, ya + 2.2), (-3.1, -2.0, wy0, wy1), (2.0, 3.1, wy0, wy1)]
+        else: fh = [(-3.1, -2.0, wy0, wy1), (-.55, .55, wy0, wy1), (2.0, 3.1, wy0, wy1)]
+        bh = [(-3.1, -2.0, wy0, wy1), (2.0, 3.1, wy0, wy1), (-.5, .5, wy0 + .3, wy1)]
+        sh = [(-1.6, -.6, wy0, wy1), (.9, 1.9, wy0, wy1)]
+        add_wall(H, 'x', D / 2, t, +1, -W / 2, W / 2, ya, yb, fh, ext, inn, core)
+        add_wall(H, 'x', -D / 2, t, -1, -W / 2, W / 2, ya, yb, bh, ext, inn, core)
+        add_wall(H, 'z', W / 2, t, +1, -D / 2 + t, D / 2 - t, ya, yb, sh, ext, inn, core)
+        add_wall(H, 'z', -W / 2, t, -1, -D / 2 + t, D / 2 - t, ya, yb, sh[1:], ext, inn, core)
+        for h in (fh[1:] if ya == y1a else fh): add_window(H, 'x', D / 2, t, +1, *h, C, shutters=C['shutter'])
+        for h in bh: add_window(H, 'x', -D / 2, t, -1, *h, C, mull=h[1] - h[0] > .9)
+        for h in sh: add_window(H, 'z', W / 2, t, +1, *h, C)
+        for h in sh[1:]: add_window(H, 'z', -W / 2, t, -1, *h, C)
+        for x in (-W / 2, W / 2):
+            for z in (-D / 2, D / 2):
+                sx, sz = (1 if x > 0 else -1), (1 if z > 0 else -1)
+                H.part(box(min(x, x + sx * .05), ya, min(z - sz * .16, z + sz * .05), max(x, x + sx * .05), yb, max(z - sz * .16, z + sz * .05)), 'trim', {r: trim for r in ('+x', '-x', '+y', '-y', '+z', '-z')}, wood, weak=True, grain='y', area_per=.6, small_v=.004)
+        for z, sgn in ((D / 2, 1), (-D / 2, -1)):
+            H.part(box(-W / 2 - .05, yb - .26, min(z, z + sgn * .04), W / 2 + .05, yb, max(z, z + sgn * .04)), 'trim', {r: trim for r in ('+x', '-x', '+y', '-y', '+z', '-z')}, wood, weak=True, grain='x', area_per=.6, small_v=.004)
+    d0, d1, dy0, dy1 = -.5, .5, y1a, y1a + 2.2
+    H.part(box(d0 + .06, dy0, D / 2 - t * .6, d1 - .06, dy1 - .06, D / 2 - t * .6 + .06), 'door', {'+z': (T['PDOOR'], C['door']), '-z': (T['PDOOR'], C['door'])}, wood, weak=True, grain='y', area_per=.5, small_v=.004)
+    for P in (box(d0, dy0, D / 2 - t - .02, d0 + .06, dy1, D / 2 + .05), box(d1 - .06, dy0, D / 2 - t - .02, d1, dy1, D / 2 + .05), box(d0 - .08, dy1 - .06, D / 2 - t - .02, d1 + .08, dy1 + .12, D / 2 + .06)):
+        H.part(P, 'trim', {r: trim for r in ('+x', '-x', '+y', '-y', '+z', '-z')}, wood, weak=True, grain='long', area_per=.3, small_v=.004)
+    # the gable roof (as 2128), on the top storey
+    pitch = math.radians(36); oh = .4; rise = (D / 2) * math.tan(pitch); ry = top + rise; C2 = C | {'roof': hexc('4a4b52')}
+    for x, sg in ((W / 2, 1), (-W / 2, -1)): add_gable(H, x, t, sg, -D / 2, D / 2, top, 0, ry, C2, ext)
+    ey = top - oh * math.tan(pitch); xo = W / 2 + .35
+    for sg in (1, -1):
+        add_roof_slab(H, [V(-xo, ey, sg * (D / 2 + oh)), V(xo, ey, sg * (D / 2 + oh)), V(xo, ry + .1, 0), V(-xo, ry + .1, 0)], .17, C2)
+    for part in H.parts[-2:]: part['mats']['a'] = (T['SHING'], C['roof'])   # shingles, not the city's ribbed metal
+    H.part(box(-xo - .02, ry - .02, -.14, xo + .02, ry + .2, .14), 'trim', {r: (T['SHING'], C['roof']) for r in ('+x', '-x', '+y', '-y', '+z', '-z')}, wood, weak=True, grain='x', area_per=.8, small_v=.006)
+    # the brick chimney, on the foundation's west edge, up past the roof
+    H.part(box(-W / 2 - .6, fb, -.5, -W / 2 - .02, ry + 1.0, .5), 'chimney', {r: (T['BRICK'], C['brick']) for r in ('+x', '-x', '+y', '-y', '+z', '-z')}, (T['BRICKCUT'], C['brickcut']), area_per=.7, small_v=.012,
+           col=[((-W / 2 - .6, fb, -.5), (-W / 2 - .02, ry + 1.0, .5))])
+    # the porch: two posts on the foundation, a beam, a shed roof; concrete steps up to the door
+    pz = D / 2 + 1.5
+    for x in (-1.3, 1.3): H.part(box(x - .08, fb, pz - .16, x + .08, fb + 2.55, pz), 'post', {r: trim for r in ('+x', '-x', '+y', '-y', '+z', '-z')}, wood, grain='y', area_per=.35, small_v=.003)
+    H.part(box(-1.55, fb + 2.55, pz - .2, 1.55, fb + 2.75, pz + .04), 'post', {r: trim for r in ('+x', '-x', '+y', '-y', '+z', '-z')}, wood, grain='x', area_per=.5, small_v=.004)
+    add_roof_slab(H, [V(-1.75, fb + 2.75, pz + .3), V(1.75, fb + 2.75, pz + .3), V(1.75, fb + 2.98, D / 2 + .02), V(-1.75, fb + 2.98, D / 2 + .02)], .12, C2); H.parts[-1]['mats']['a'] = (T['SHING'], C['roof'])
+    for k in range(3):
+        H.part(box(-.9, 0, D / 2 + 1.75 + k * .32, .9, fb * (3 - k) / 3, D / 2 + 2.07 + k * .32), 'found', {r: (T['CONCRETE'], C['conc']) for r in ('+x', '-x', '+y', '-y', '+z', '-z')}, (T['CONCRETE'], C['stonecut']), area_per=.6, small_v=.01,
+               col=[((-.9, 0, D / 2 + 1.75 + k * .32), (.9, fb * (3 - k) / 3, D / 2 + 2.07 + k * .32))])
+    return H
+
 # ---------------------------------------------------------------- fracture one house
 GRAIN = {'x': (0.35, 1, 1), 'y': (1, 0.35, 1), 'z': (1, 1, 0.35)}
 
@@ -918,7 +976,7 @@ def build(Hf):
             sidx += 1
         lo_, hi_ = b['lo'], b['hi']
         meta_b.append(dict(c=[round(c.x, 4), round(c.y, 4), round(c.z, 4)], lo=[round(lo_.x - c.x, 3), round(lo_.y - c.y, 3), round(lo_.z - c.z, 3)], hi=[round(hi_.x - c.x, 3), round(hi_.y - c.y, 3), round(hi_.z - c.z, 3)],
-                           v=round(b['vol'], 5), p=b['part'], n=sorted(nb[bi]), a=1 if (lo_.y < .03 or H.parts[b['part']].get('anchor')) else 0, s0=i0, sn=sidx - i0, i0=t0, i1=len(small.idx)))
+                           v=round(b['vol'], 5), p=b['part'], n=sorted(nb[bi]), a=1 if (lo_.y < .03 or H.parts[b['part']].get('anchor')) else 0, bb=1 if any(abs(lo_.y - y) < .04 for y in getattr(H, 'btops', [])) else 0, s0=i0, sn=sidx - i0, i0=t0, i1=len(small.idx)))
     parts = []
     for part in H.parts:
         lo_, hi_ = bounds(part['P'])
@@ -927,7 +985,7 @@ def build(Hf):
     allp = [p for part in H.parts for f in part['P'] for p in f[0]]
     meta = dict(name=H.name, lo=[round(min(p.x for p in allp), 3), round(min(p.y for p in allp), 3), round(min(p.z for p in allp), 3)],
                 hi=[round(max(p.x for p in allp), 3), round(max(p.y for p in allp), 3), round(max(p.z for p in allp), 3)],
-                parts=parts, big=meta_b, small=meta_s, tris=dict(intact=len(intact.idx) // 3, big=len(big.idx) // 3, small=len(small.idx) // 3),
+                parts=parts, blocks=[[round(v, 3) for v in b[:6]] + [b[6]] for b in getattr(H, 'blocks', [])], big=meta_b, small=meta_s, tris=dict(intact=len(intact.idx) // 3, big=len(big.idx) // 3, small=len(small.idx) // 3),
                 verts=dict(intact=len(intact.pos) // 3, big=len(big.pos) // 3, small=len(small.pos) // 3))
     return H, intact, big, small, meta
 
@@ -964,7 +1022,7 @@ def write_glb(path, meshes):
 if __name__ == '__main__':
     os.makedirs(WORK, exist_ok=True); os.makedirs(OUT, exist_ok=True)
     want = [a for a in sys.argv[1:] if not a.startswith('-')]
-    for Hf in (bld_shop, bld_tower, bld_bar, bld_spire, plat_float, carrier):
+    for Hf in (bld_shop, bld_tower, bld_bar, bld_spire, plat_float, carrier, house_mix):
         if want and Hf.__name__ not in want: continue
         H, intact, big, small, meta = build(Hf)
         write_glb(os.path.join(WORK, H.name + '.glb'), [('intact', intact), ('big', big), ('small', small)])
