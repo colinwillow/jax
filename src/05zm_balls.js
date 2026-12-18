@@ -270,3 +270,87 @@ setTimeout(() => { if (window.JAX) window.JAX.balls = { BALLS, throw: k => ballT
   if (typeof perfRow === 'function') { const b = document.createElement('button'), l = () => b.textContent = 'DEPLOY SHAPE: ' + (BALLS.shape === 'PAD' ? 'PAD (tiny, opens like a book)' : BALLS.shape === 'DISC' ? 'DISC (sticky frisbee)' : 'BALL (rolls, pops)'); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BALLS.shape = BALLS.shape === 'PAD' ? 'DISC' : BALLS.shape === 'DISC' ? 'BALL' : 'PAD'; try { localStorage.setItem('jax.depshape2', BALLS.shape); } catch (er) {} l(); }); perfRow('DEBUG', b); }
   if (typeof perfStep === 'function') { perfStep('BALL BUILD SPEED (x)', () => BALLS.build, v => { BALLS.build = +(+v).toFixed(2); try { localStorage.setItem('jax.ballbuild', BALLS.build); } catch (e) {} }, .1, .2, 3, v => 'x' + (+v).toFixed(1), 'DEBUG');
     perfStep('SPIDER SPEED (m/s)', () => BALLS.spd, v => { BALLS.spd = +(+v).toFixed(1); try { localStorage.setItem('jax.spiderspd', BALLS.spd); } catch (e) {} }, .2, .6, 6, v => (+v).toFixed(1) + ' m/s', 'DEBUG'); } }, 0);
+// ================================================================ BUILD BY THROWING (board item 4; Colin, Dec 18: "a build ball ... loaded into the grenade slot through
+// the THROWABLES picker ... she throws it; where it lands the little BUILDER ROBOTS come out and build the hive there ... it snaps to a HEX PLATE"). Kind 'hive' in
+// the picker (TPK, 05s): thrown like a grenade (05s calls ballSpawn('hive', ...), which hands it here). A small HEX PAD flies, lands, SLIDES onto the nearest
+// board plate (12q boardPlateAt, 3.2 m reach), its lid flips open, HPD.bots little builder bots pop out of it and carry the hive's pieces in (05zl bldJob, solo
+// mode: each piece arcs from the kit pile with a bot riding over it on a tractor beam); the seam sweep, the glow blocks light in her colour, boardClaim(id, 0),
+// the bots fly back in, the pad sinks. Off the board it builds where it lands (no claim). A plate that is not there / already has her hive = a fizzle + the
+// pad comes back (ammo refunded). The hive keeps a STATIC box. Debug: JAX.hpd (HPD.n counts, HPD.hives, throw: JAX.hpd.drop(x, z)).
+const HPD = { reach: 3.2, bots: 3, list: [], hives: [], n: { thrown: 0, landed: 0, built: 0, claimed: 0, fizz: 0 } };
+function hpdMats() { if (HPD.M) return HPD.M; const c = typeof brdTeamCol === 'function' ? brdTeamCol(0) : new THREE.Color(0x5dff6e);
+  return HPD.M = { body: new THREE.MeshStandardMaterial({ color: 0x2a3338, roughness: .4, metalness: .7 }), lid: new THREE.MeshStandardMaterial({ color: 0x48565e, roughness: .35, metalness: .6 }),
+    glow: new THREE.MeshStandardMaterial({ color: 0x0a1a10, emissive: c.clone().multiplyScalar(2.4), roughness: .5 }), beam: new THREE.MeshBasicMaterial({ color: c.clone().multiplyScalar(1.6), transparent: true, opacity: .35, blending: THREE.AdditiveBlending, depthWrite: false }), col: c }; }
+function hpdPadMesh() { const M = hpdMats(), g = new THREE.Group(), r = .42;
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.06, .1, 6), M.body); body.position.y = .05; g.add(body);
+  const ring = new THREE.Mesh(new THREE.CylinderGeometry(r * .9, r * .9, .02, 6, 1, true), M.glow); ring.position.y = .1; g.add(ring);
+  const hinge = new THREE.Group(); hinge.position.set(0, .1, -r * .86); g.add(hinge);   /* the lid hinges on its back edge */
+  const lid = new THREE.Mesh(new THREE.CylinderGeometry(r * .84, r * .84, .04, 6), M.lid); lid.position.set(0, .02, r * .86); hinge.add(lid);
+  const eye = new THREE.Mesh(new THREE.CircleGeometry(.12, 6).rotateX(-Math.PI / 2), M.glow); eye.position.set(0, .041, r * .86); hinge.add(eye);
+  for (const m of [body, lid]) m.castShadow = true; g.userData = { hinge }; return g; }
+function hpdBotMesh() { const M = hpdMats(), g = new THREE.Group();
+  const b = new THREE.Mesh(new THREE.SphereGeometry(.13, 12, 8), M.lid); b.scale.y = .8; g.add(b);
+  const e = new THREE.Mesh(new THREE.SphereGeometry(.05, 8, 6), M.glow); e.position.set(0, .01, .11); g.add(e);
+  const ro = new THREE.Mesh(new THREE.BoxGeometry(.34, .015, .04), M.body); ro.position.y = .12; g.add(ro);
+  const beam = new THREE.Mesh(new THREE.ConeGeometry(.16, .5, 10, 1, true), M.beam); beam.position.y = -.3; beam.visible = false; g.add(beam);
+  g.userData = { ro, beam }; b.castShadow = true; g.scale.setScalar(1.5); return g; }
+function hpdSpawn(at, vel, yaw) { const m = hpdPadMesh(); m.position.copy(at); scene.add(m); const D = { m, st: 'fly', t: 0, vel: vel.clone(), yaw, bots: [], plate: null }; HPD.list.push(D); HPD.n.thrown++;
+  try { sfxWhoosh(); } catch (e) {} return D; }
+function hpdHiveBlocks() { return typeof CBK !== 'undefined' && CBK.flyer ? CBK.flyer.blocks : [[0, .25, 0, 2.4, .5, 2.4, 0, 0], [0, 1.1, 0, 1.5, 1.2, 1.5, 0, 0], [0, 1.95, 0, .9, .5, .9, 1, 0], [0, 2.5, 0, .4, .6, .4, 1, 0]]; }
+function hpdFizz(D, why) { HPD.n.fizz++; D.st = 'fizz'; D.t = 0; try { lootToast(why, 0xff6a7a); } catch (e) {} try { sfxSet('ui', .4, .6, .65); } catch (e) {}
+  try { if (typeof TPK !== 'undefined') { TPK.ammo.hive = (TPK.ammo.hive || 0) + 1; if (typeof tpkUI === 'function') tpkUI(); } } catch (e) {} }   /* (the pad comes back: refunded) */
+function hpdLand(D) { HPD.n.landed++; const p = D.m.position; let pl = null;
+  if (typeof boardPlateAt === 'function' && typeof BRD !== 'undefined' && BRD.on) { let best = null, bd = HPD.reach; for (const q of boardPlates()) { const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < bd) { bd = d; best = q; } }
+    if (!best) return hpdFizz(D, 'NO BUILD PLATE HERE -- THROW IT ONTO A HEX PLATE'); if (HPD.hives.some(H => H.plate === best.id)) return hpdFizz(D, 'THAT PLATE ALREADY HAS YOUR HIVE');
+    pl = { id: best.id, center: best.center.clone() }; }
+  D.plate = pl; D.p0 = p.clone(); D.p1 = pl ? pl.center.clone() : p.clone(); D.st = 'slide'; D.t = 0; D.yaw1 = Math.PI / 6 + Math.round((D.yaw - Math.PI / 6) / (Math.PI / 3)) * Math.PI / 3;
+  try { sfxSet('land', .5, .9, 1); sfxSet('clang', .35, 1.1, 1.2); } catch (e) {} }
+function hpdBuild(D) { const site = D.p1.clone(), up = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion().setFromAxisAngle(up, D.yaw1), blocks = hpdHiveBlocks(), M = hpdMats(), K = typeof CBK !== 'undefined' && CBK.flyer ? CBK.flyer : { h: 3 };
+  const f = new THREE.Vector3(Math.sin(D.yaw1), 0, Math.cos(D.yaw1)), side = new THREE.Vector3(f.z, 0, -f.x); if (player && side.dot(_bbA.subVectors(player.pos, site)) > 0) side.negate();   /* (the kit pile on the far side from her: she sees the build) */
+  D.job = bldJob({ pieces: blocks.map(b => ({ p: site.clone().add(new THREE.Vector3(b[0], b[1], b[2]).applyQuaternion(q)), q: q.clone().multiply(new THREE.Quaternion().setFromAxisAngle(up, b[7] || 0)), s: new THREE.Vector3(b[3], b[4], b[5]) })),
+    up, site, side, robot: false, h: K.h || 3, col: [M.col.r * 3, M.col.g * 3, M.col.b * 3], onDone: J => hpdDone(D, J, blocks) });
+  if (D.job.meshes) D.job.meshes.forEach((m, k) => { m.material.color.setHex(blocks[k][6] ? 0x9affb0 : k % 3 ? 0x8e98a6 : 0x6f7a88); m.material.metalness = .55; m.material.roughness = .38; }); }   /* (lighter than the deploy shell: it reads at night) */
+function hpdDone(D, J, blocks) { const M = hpdMats(); const i = BLD.jobs.indexOf(J); if (i >= 0) BLD.jobs.splice(i, 1);   /* (off the builder's list: its sweep no longer repaints the glow) */
+  const mn = new THREE.Vector3(1e9, 1e9, 1e9), mx = new THREE.Vector3(-1e9, -1e9, -1e9);
+  D.glow = blocks; J.meshes.forEach((m, k) => { m.geometry.computeBoundingBox(); const bb = m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld); mn.min(bb.min); mx.max(bb.max); });
+  const st0 = { min: mn, max: mx, m: null, surf: 'metal' }; try { STATIC.push(st0); } catch (e) {}
+  const H = { plate: D.plate ? D.plate.id : null, site: D.p1.clone(), meshes: J.meshes, st0, job: J }; HPD.hives.push(H); HPD.n.built++;
+  if (D.plate && typeof boardClaim === 'function') { try { boardClaim(D.plate.id, 0); HPD.n.claimed++; } catch (e) { console.warn('hpd claim', e); } }
+  try { lootToast(D.plate ? 'HIVE BUILT -- THE PLATE IS YOURS' : 'HIVE BUILT', 0x7dff8a); } catch (e) {} try { sfxSet('powerup', .4, 1.2, 1.3); } catch (e) {}
+  D.st = 'home'; D.t = 0; }
+/* the bots: out of the pad, then each rides a flying piece (over it, beam on) or waits over the next piece in the pile; home = back into the pad */
+function hpdBots(D, dt) { const J = D.job, up = _bbUp, pad = _bbB.copy(D.m.position).addScaledVector(up, .12);
+  D.bots.forEach((b, i) => { const U = b.m.userData; U.ro.rotation.y += dt * 40; b.t += dt; let tgt = null, carry = false;
+    if (D.st === 'bots') { const u = Math.min(1, b.t / .5), a = D.yaw1 + i / HPD.bots * 6.283; tgt = _bbC.copy(pad).add(_bbA.set(Math.cos(a) * .9 * u, 1.4 * Math.sin(u * Math.PI * .5), Math.sin(a) * .9 * u)); }
+    else if (D.st === 'build' && J) { if (b.k && b.k.st !== 'fly') b.k = null;
+      if (!b.k) b.k = J.pieces.find(k => k.st === 'fly' && !D.bots.some(o => o.k === k)) || null;
+      if (b.k) { tgt = _bbC.copy(b.k.cur.p).addScaledVector(up, b.k.P.s.y / 2 + .45); carry = true; }
+      else { const w = J.pieces.filter(k => k.st === 'wait'), k = w[i % Math.max(1, w.length)]; tgt = k ? _bbC.copy(k.cur.p).addScaledVector(up, k.P.s.y / 2 + .7 + Math.sin(b.t * 3 + i) * .1) : _bbC.copy(J.site).addScaledVector(up, (J.o.h || 3) + .6 + i * .2).add(_bbA.set(Math.cos(b.t * 2 + i * 2.1) * 1.4, 0, Math.sin(b.t * 2 + i * 2.1) * 1.4)); } }
+    else if (D.st === 'home') tgt = _bbC.copy(pad);
+    if (!tgt) return; const k = carry ? 1 - Math.exp(-dt * 30) : 1 - Math.exp(-dt * 9); b.m.position.lerp(tgt, k);
+    const d = _bbA.subVectors(tgt, b.m.position); if (d.lengthSq() > .01) b.m.rotation.y = Math.atan2(d.x, d.z); b.m.rotation.z = Math.sin(b.t * 6 + i) * .12;
+    U.beam.visible = carry; if (carry) U.beam.scale.y = 1 + Math.sin(b.t * 20) * .1; });
+  if (D.st === 'home') { let all = true; for (const b of D.bots) { const dd = b.m.position.distanceTo(pad); b.m.scale.setScalar(Math.max(.01, Math.min(1, dd / .6))); if (dd > .12) all = false; } return all; } return false; }
+function hpdTick(D, dt) { const m = D.m, P = m.position, U = m.userData; D.t += dt;
+  if (D.st === 'fly') { D.vel.y -= BALLS.g * dt; P.addScaledVector(D.vel, dt); m.rotation.y += dt * 14; m.rotation.x = Math.sin(D.t * 9) * .2; const fy = ballFloor(P.x, P.z, P.y);
+    if (P.y <= fy) { P.y = fy; m.rotation.x = 0; hpdLand(D); } else if (D.t > 6) { D.st = 'sink'; D.t = 0; } return; }
+  if (D.st === 'slide') { const u = Math.min(1, D.t / .4), e = u * u * (3 - 2 * u); P.lerpVectors(D.p0, D.p1, e); P.y += Math.sin(u * Math.PI) * .35; m.rotation.y += (D.yaw1 - m.rotation.y) * Math.min(1, dt * 12);
+    if (u >= 1) { P.copy(D.p1); m.rotation.y = D.yaw1; D.st = 'open'; D.t = 0; try { sfxSet('clang', .4, .8, .9); } catch (e) {} } return; }
+  if (D.st === 'open') { const u = Math.min(1, D.t / .45), e = 1 + 2.7 * (u - 1) ** 3 + 1.7 * (u - 1) ** 2; U.hinge.rotation.x = -e * 1.9;
+    if (u >= 1) { D.st = 'bots'; D.t = 0; for (let i = 0; i < HPD.bots; i++) { const b = { m: hpdBotMesh(), t: -i * .12, k: null }; b.m.position.copy(P).addScaledVector(_bbUp, .1); scene.add(b.m); D.bots.push(b); } try { sfxSet('ui', .4, 1.5, 1.7); } catch (e) {} } return; }
+  if (D.st === 'bots') { hpdBots(D, dt); if (D.t > .75) { D.st = 'build'; D.t = 0; hpdBuild(D); } return; }
+  if (D.st === 'build') { hpdBots(D, dt); return; }   /* (hpdDone, from the job, moves it on) */
+  if (D.st === 'home') { if (D.glow) { D.job.meshes.forEach((m, k) => { if (D.glow[k][6]) m.material = hpdMats().glow; }); D.glow = null; }   /* (a frame after the job's last repaint) */
+    if (hpdBots(D, dt) || D.t > 2.5) { for (const b of D.bots) scene.remove(b.m); D.bots = []; D.st = 'shut'; D.t = 0; } return; }
+  if (D.st === 'shut') { U.hinge.rotation.x = -1.9 * Math.max(0, 1 - D.t / .3); if (D.t > .5) { D.st = 'sink'; D.t = 0; } return; }
+  if (D.st === 'fizz') { m.scale.setScalar(Math.max(.01, 1 - D.t / .4)); if (D.t > .4) hpdRemove(D); return; }
+  if (D.st === 'sink') { P.y -= dt * .25; if (D.t > 1.2) hpdRemove(D); } }
+function hpdRemove(D) { scene.remove(D.m); for (const b of D.bots) scene.remove(b.m); const i = HPD.list.indexOf(D); if (i >= 0) HPD.list.splice(i, 1); }
+/* the picker kind: ballSpawn('hive', ...) (what 05s calls for a TPK mine kind) is this pad */
+BALLMAKE.hive = () => null;
+ballSpawn = (f => function (kind, at, vel, yaw) { if (kind === 'hive') return hpdSpawn(at, vel, yaw); return f.apply(this, arguments); })(ballSpawn);
+update = (up => function (dt) { const r = up.apply(this, arguments); try { if (!selecting && HPD.list.length) for (const D of HPD.list.slice()) hpdTick(D, dt); } catch (e) { if (!HPD.err++) console.warn('hpd', e); } return r; })(update);
+HPD.err = 0;
+setTimeout(() => { try { if (typeof TPK_K !== 'undefined' && !TPK_K.hive) { TPK_K.hive = { n: 'HIVE', c: '#7dff8a' }; TPK_MINE.push('hive'); TPK.ammo.hive = 3; THR.K.hive = { i: '', c: TPK_K.hive.c, n: TPK_K.hive.n };
+    TPK_IC.hive = '<path d="M12 3.5l7 4v8l-7 4-7-4v-8z" fill="currentColor"/><path d="M12 8.2l3.4 2v3.8L12 16l-3.4-2v-3.8z" fill="#0b1220"/><path d="M12 10.4l1.5.9v1.7l-1.5.9-1.5-.9v-1.7z" fill="currentColor"/>'; } } catch (e) { console.warn('hpd tpk', e); }
+  if (window.JAX) window.JAX.hpd = { HPD, drop: (x, z, h = 6) => { const y = typeof ballFloor === 'function' ? ballFloor(x, z, 50) : 0; return hpdSpawn(new THREE.Vector3(x, y + h, z), new THREE.Vector3(0, 0, 0), player ? player.yaw : 0); } }; }, 0);

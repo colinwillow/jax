@@ -1,0 +1,6 @@
+BUILD BY THROWING (board item 4), headless ?sb=board, swiftshader (slow: real time is far quicker).
+Path tested is the real picker path: thrLoad('hive') -> thrCubeRelease(hand, plate centre) (05s), which calls ballSpawn('hive') -> the hex pad (05zm HPD).
+Run log: thrown -> landed 0.4 m off plate 27 -> slid onto its centre (-632, .15, 688) -> lid open -> 3 builder bots out -> 41/41 pieces built (bots ride each piece on a beam)
+-> seam sweep -> glow strips lit green -> boardClaim(27, 0): owner -1 -> 0 -> bots home, lid shut, pad sinks. Ammo 3 -> 2. err 0.
+Frames: build_by_throwing.jpg (top: pad open, bots out, bots carrying, base up; bottom: mid build, done, done, her view), .gif = every frame.
+NOT verified: the fizzle (a throw onto no plate: toast + refund) -- the test's drop landed by a plate, so that path is unchecked. Hive shell reads dark at night.
