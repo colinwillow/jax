@@ -77,10 +77,10 @@ The single-tile palette, with the faces each would carry (proposed; we build the
 | tile | what it is | faces (bottom layer) | status |
 |---|---|---|---|
 | **A** | MOVING PLATFORM: a sliding mechanism, hazard stripes | W / E open, `jump`, h 2. N / S closed | **built** (tile 1, below) |
-| **B** | STAIRCASE + BREAKAWAY PLATFORMS: stairs up to a deck; platforms that crumble a beat after she lands | W open `walk` h 0, E open `jump` h 6 (up and out); or the reverse | next, after his notes on A |
+| **B** | STAIRCASE + BREAKAWAY PLATFORMS: stairs up to a deck; platforms that crumble a beat after she lands | W open `walk` h 0, E open `jump` h 4 | **built** (batch 1: `STAIRS`) |
 | **C** | DARK STRUCTURE + PORTAL: the arc + cables megastructure (the target accent look), a glowing portal to walk through | W / E open `walk` h 0; the portal links to another tile's portal (a jump across the map) | wants the Tripo arch (prompt 7) |
-| **D** | MODULAR ROADWAY + BRIDGE: a road segment side to side, a bridge deck over a gap / under-road | W / E open `walk` / `ride` / `skate` h 0 (or a raised bridge at h 6); N / S closed | the city's street kit (`streetGeo`) |
-| **E** | NATURAL: pond + hill | open on all four, `walk` h 0; the hill top a `climb` | the nature pieces (pond stones, garden trees) |
+| **D** | MODULAR ROADWAY + BRIDGE: a road segment side to side, a bridge deck over a gap / under-road | W / E `ride` h 0 (ramps up to a 3 m deck); N / S `walk` h 0 (under it) | **built** (batch 1: `ROADWAY`) |
+| **E** | NATURAL: pond + hill | open on all four, `walk` h 0; the hill top a `climb` | **built** (batch 1: `POND`) |
 | **F** | OPEN AIR / SKY: no ground, clouds, a floating ship | W / E open `fly` / `jump` at height; BOTTOM open (a fall) | the ship as a moving platform (A's mechanism) |
 
 The sheet also shows a **beacon** (a red light on a post) at a junction: a waypoint marking where the path turns. That's worth a tiny tile prop
@@ -198,6 +198,25 @@ Once a tile is in the registry, it shows up across CITY 2 straight away under TI
 - With one tile in the registry, ALL is honest but repetitive: every lot is a moving platform. It starts to look like a world once there are
   three or four tiles with different faces. That's the point of adding one or two a day.
 - Debug: `JAX.CT2F` (mode, counts, the pick per lot), `JAX.CT2T` (the registry), `JAX.CT2.fog = [near, far]` (pushes the fog out for aerial frames).
+
+
+## Batch 1 (Dec 18): B, D, E, G from the sheets
+
+Colin's go: "eight sheets, 12 tiles each -- when are we gonna start building those?" From here on, tiles come in batches of 3-5 a build, straight from
+the sheets. The contact sheet (`images/feedback/tiles_batch1_contact.jpg`) puts each one next to its sketch.
+
+| registry id | sheet | what she does there | faces (W / E / N / S) |
+|---|---|---|---|
+| `STAIRS` | B / [02] | a steel stair (10 m run, 6 m up, yellow rails) on scaffold to a 6 x 6 m deck, then two breakaway slabs stepping down toward the E street | walk@0 / jump@4 / - / - |
+| `ROADWAY` | D / [04] | a 6 m road deck 3 m up with ramps down to both streets: ride or skate over it, or walk N-S under it | ride@0 / ride@0 / walk@0 / walk@0 |
+| `POND` | E / [05] | a terraced mossy hill (four 1 m steps to a 4.2 m lookout) and a three-pool pond with a stone rim and lily pads | walk@0 on all four |
+| `BREAK` | G / [07] | two 3 m ledges (a ramp up each one's outer side), four BREAKAWAY slabs between them over a hazard floor: each shakes 0.55 s after she lands, drops, and is back 4.5 s later | jump@3 / jump@3 / - / - |
+
+- They're built from painted blocks (one draw per style per tile, no block budget) with box colliders. Ramps and stairs use the jump kit's surface, so
+  she walks them and the skates / bike ride them.
+- Not yet: the pond's waterfall from the sheet, and B's second stair flight.
+- C (the portal) is still waiting on the Tripo arch. F (an open-air sky cube) needs a tile with no ground, which the world can't do yet.
+- **Preview one tile everywhere:** `localStorage['jax.c2only'] = 'POND'` (any registry id), then reload `?sb=city2`. Clear it to get the mix back.
 
 ## Tile 1: MOVING PLATFORM (built)
 
