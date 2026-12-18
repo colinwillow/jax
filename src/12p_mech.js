@@ -2,78 +2,122 @@
 // ... really loud and big and crushing through walls"; a proper model comes later -- this is the BLOCKOUT: bevelled parts, the house palette, neon strips, ~4.1 m).
 // BUILD 1 (this): get in / walk / get out + the arm guns + HP / wreck.
 //   GET IN   walk up to it (XMECH.reach m) and HOLD interact (the pickup hold: still right thumb, G, gamepad X; the gold ring): her guns holster (12n),
-//            she steps INTO the open XO frame (Colin's sheet: images/reference/exosuit/) and it CLAMPS round her -- arms in, the arch down, the leg cuffs shut;
-//            the camera eases back and up (the TPS / classic rig pulled out). She stays fully visible: hips at its hips, legs in its thigh cuffs, hands on two grips
+//            the parked XO KNEELS with its chest doors open; she JUMPS up in an arc and drops straight down into the cockpit tub, the doors swing shut round her,
+//            the fists close and it STANDS (Colin's concept 02); the camera eases back and up. Her head and shoulders out over the rim, hands on two grips inside
 //   DRIVE    the controls she has on foot: the left stick walks it (HEAVY: the stick low-passed, a walk's top speed, the legs turn slowly while the torso
 //            follows her aim), the right pad aims + fires -- the two arm guns at the crosshair's point (09 fireBullet, GUNS.mg), alternating, barrels spinning.
 //            The legs are two-bone IK onto PLANTED feet (a gait planner: a foot lifts when the hip has left it XMECH.trig m behind, swings ahead on an arc,
-//            lands): every footfall a THUD (a low slam + a haptic tick) and a puff of dust -- no screen shake (03 SUBTLE: steps never shake)
-//   GET OUT  HOLD G / gamepad X again (or the shared EXIT button, 05l): the frame opens (arms out, the arch up), she steps out in front, her gun comes back
+//            lands): every footfall a heavy STOMP (thud + clank + a hydraulic hiss, varied; a haptic tick) and a puff of dust -- no screen shake (03 SUBTLE: steps never shake)
+//   GET OUT  HOLD G / gamepad X again (or the shared EXIT button, 05l): it kneels, the doors open, she jumps out forward, her gun comes back
 //   HP       it takes the hits meant for her (12e enAbsorbMe); at 0 it WRECKS: she is thrown clear, explosions, a scorched hulk, a new one after XMECH.respawn s
 // Placed: ?sb=workshop (05zk's pad), the city (near her start), and a perf DEBUG spawn row (XMECH: SPAWN IN FRONT). Debug: JAX.mech = { XMECH, spawn(), board(), out(), stat() }.
 // BUILD 2 (next): shoulder heat-seeking missiles + the stomp / charge that smashes block walls and fractured buildings.
 const XMECH = { on: true, list: [], cur: null, reach: 3.2, hold: 0, holdT: .45, armT: 0, exitHold: 0, exitT: .5, speed: .36, stickK: 2.6, turn: 1.5, torsoK: 7, stride: 1.25, trig: .62, stepT: .46, lift: .38,
-  hang: 1.15, hpMax: 600, respawn: 12, fireCd: .075, camK: 0, camD: 2.1, camH: 2.9, boardT: 1.05, outT: .8, err: 0, steps: 0, shots: 0, city: true, sbW: /[?&]sb=workshop\b/.test(location.search), placed: false };
-try { const s = JSON.parse(localStorage.getItem('jax.mech') || '{}'); for (const k of ['speed', 'stepT', 'camD', 'camH', 'city']) if (s[k] != null) XMECH[k] = s[k]; } catch (e) {}
-function mcSave() { try { localStorage.setItem('jax.mech', JSON.stringify({ speed: XMECH.speed, stepT: XMECH.stepT, camD: XMECH.camD, camH: XMECH.camH, city: XMECH.city })); } catch (e) {} }
+  hang: 1.15, hpMax: 600, respawn: 12, fireCd: .075, camK: 0, camD: 2.1, camH: 2.9, boardJ: .72, outA: .38, outJ: .7, jumpH: 2.6, hipUp: .95, kneel: .55, guns: 'BOTH', fist: 1.25, splay: .14, err: 0, steps: 0, shots: 0, city: true, sbW: /[?&]sb=workshop\b/.test(location.search), placed: false };
+try { const s = JSON.parse(localStorage.getItem('jax.mech') || '{}'); for (const k of ['speed', 'stepT', 'camD', 'camH', 'city', 'guns']) if (s[k] != null) XMECH[k] = s[k]; } catch (e) {}
+function mcSave() { try { localStorage.setItem('jax.mech', JSON.stringify({ speed: XMECH.speed, stepT: XMECH.stepT, camD: XMECH.camD, camH: XMECH.camH, guns: XMECH.guns, city: XMECH.city })); } catch (e) {} }
 const mcSm = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
 const _mcA = new THREE.Vector3(), _mcB = new THREE.Vector3(), _mcC = new THREE.Vector3(), _mcD = new THREE.Vector3(), _mcQ = new THREE.Quaternion();
 // ---- the blockout parts: bevelled boxes (an extruded rounded rect), the palette
 function mcBox(w, h, d, r = .05) { r = Math.min(r, w / 2 - .005, h / 2 - .005, d / 2 - .005); const s = new THREE.Shape(), x = w / 2 - r, y = h / 2 - r; s.moveTo(-x, -y); s.lineTo(x, -y); s.lineTo(x, y); s.lineTo(-x, y); s.lineTo(-x, -y);
   const g = new THREE.ExtrudeGeometry(s, { depth: d - 2 * r, bevelEnabled: true, bevelThickness: r, bevelSize: r, bevelSegments: 2, curveSegments: 1 }); g.translate(0, 0, -(d - 2 * r) / 2); g.computeVertexNormals(); return g; }
-/* (Colin's XO sheet, images/reference/exosuit/exosuit_concept.png) ochre worn panels, hot pink, dark metal, cyan; HAZARD stripes on the feet */
-const XMCM = (() => { const hz = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.fillStyle = '#1c1a20'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#f2b21c';
-    for (let k = -64; k < 128; k += 24) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k + 12, 0); g.lineTo(k + 12 - 64, 64); g.lineTo(k - 64, 64); g.closePath(); g.fill(); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 1); return t; })();
-  return { hull: new THREE.MeshStandardMaterial({ color: 0xd8a060, roughness: .7, metalness: .25 }), pink: new THREE.MeshStandardMaterial({ color: 0xe23a86, roughness: .5, metalness: .3 }), dark: new THREE.MeshStandardMaterial({ color: 0x2c2834, roughness: .45, metalness: .75 }),
-    joint: new THREE.MeshStandardMaterial({ color: 0x4a4458, roughness: .35, metalness: .85 }), trim: new THREE.MeshStandardMaterial({ color: 0xff4a9a, roughness: .4, metalness: .35 }), hazard: new THREE.MeshStandardMaterial({ color: 0xffffff, map: hz, roughness: .7, metalness: .2 }),
-    cyan: new THREE.MeshBasicMaterial({ color: new THREE.Color(.3, 2.3, 2.7), toneMapped: false }), mark: new THREE.MeshBasicMaterial({ color: new THREE.Color(2.0, .3, 1.1), toneMapped: false }), wreck: new THREE.MeshStandardMaterial({ color: 0x1c1a20, roughness: .9, metalness: .2 }) }; })();
-function mcMesh(g, m, x = 0, y = 0, z = 0, p) { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; if (p) p.add(o); return o; }
-/* a flat TRIANGLE mark (the XO sign) */
-function mcTri(sz, m, x, y, z, ry, p) { const sh = new THREE.Shape(); sh.moveTo(0, sz * .55); sh.lineTo(sz * .5, -sz * .3); sh.lineTo(-sz * .5, -sz * .3); sh.closePath(); const o = new THREE.Mesh(new THREE.ShapeGeometry(sh), m); o.position.set(x, y, z); o.rotation.y = ry; p.add(o); return o; }
-/* THE XO (the open exosuit): she STANDS in the middle, hips at its hips, hands on two waist grips, her legs in the thigh cuffs (her feet at its knees); round her: the back spine +
-   pack (cyan cells), the overhead ARCH with its cyan light bar, two huge arms (shoulder blocks with the triangle marks, ochre forearms + the rotaries on top, claw HANDS), and long
-   legs outside hers down to big hazard-striped feet. Parked it stands OPEN (arms spread, the arch up); she steps in and it CLAMPS (arms in, the arch down, the cuffs shut). */
-function mcBuild(pos, yaw) { const M = { root: new THREE.Group(), pos: pos.clone(), yaw, legYaw: yaw, torsoYaw: yaw, hp: XMECH.hpMax, st: 'park', t: 0, legs: [], guns: [], vel: new THREE.Vector3(), bob: 0, spin: 0, gunT: 0, side: 1, home: pos.clone(), homeYaw: yaw, clamp: 0, cuffs: [] };
-  const R = M.root; R.name = 'mech'; scene.add(R); M.hipH = 2.0;
+/* a bevelled prism from a 2D outline (x, y points), extruded along z and centred on it */
+function mcPrism(pts, d, r = .04) { const s = new THREE.Shape(); s.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) s.lineTo(pts[i][0], pts[i][1]); s.closePath();
+  const g = new THREE.ExtrudeGeometry(s, { depth: Math.max(.01, d - 2 * r), bevelEnabled: true, bevelThickness: r, bevelSize: r, bevelSegments: 2, curveSegments: 1 }); g.translate(0, 0, -Math.max(.01, d - 2 * r) / 2); g.computeVertexNormals(); return g; }
+const mcTrapPts = (wt, wb, h) => [[-wb / 2, -h / 2], [wb / 2, -h / 2], [wt / 2, h / 2], [-wt / 2, h / 2]];
+const mcOctPts = (w, h, c) => [[-w / 2 + c, -h / 2], [w / 2 - c, -h / 2], [w / 2, -h / 2 + c], [w / 2, h / 2 - c], [w / 2 - c, h / 2], [-w / 2 + c, h / 2], [-w / 2, h / 2 - c], [-w / 2, -h / 2 + c]];
+/* (Colin's XO concept 02, images/reference/exosuit/xo_mech_concept_02_colin.png) dark PLUM hull, tan / peach edge plates, hot PINK neon strips (pink = the good side),
+   small cyan lights, white stencils ('08', the skull, '0827') */
+const XMCM = (() => { const cv = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); f(g, w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+  const dec = t => new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+  const n08 = cv(128, 128, (g, w, h) => { g.fillStyle = '#f4eef6'; g.font = '900 78px Impact, Arial Black, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('08', w / 2, h / 2 + 4); g.fillStyle = '#ff3aa0'; g.fillRect(14, 104, 100, 9); });
+  const skull = cv(128, 128, (g, w, h) => { g.strokeStyle = '#f4eef6'; g.lineWidth = 7; g.strokeRect(10, 10, 108, 108); g.fillStyle = '#f4eef6'; g.save(); g.translate(64, 60);
+    for (const a of [.75, -.75]) { g.save(); g.rotate(a); g.fillRect(-40, -5, 80, 10); g.beginPath(); g.arc(-42, -6, 6, 0, 7); g.arc(-42, 6, 6, 0, 7); g.arc(42, -6, 6, 0, 7); g.arc(42, 6, 6, 0, 7); g.fill(); g.restore(); }
+    g.beginPath(); g.arc(0, -6, 24, 0, Math.PI * 2); g.fill(); g.fillRect(-14, 10, 28, 16); g.fillStyle = '#2a1830'; g.beginPath(); g.arc(-9, -7, 7, 0, 7); g.arc(9, -7, 7, 0, 7); g.fill(); g.beginPath(); g.moveTo(0, 2); g.lineTo(-4, 9); g.lineTo(4, 9); g.fill();
+    for (const x of [-7, 0, 7]) g.fillRect(x - 1.5, 17, 3, 9); g.restore(); g.fillStyle = '#f4eef6'; for (const x of [30, 98]) { g.beginPath(); g.moveTo(x, 98); g.lineTo(x + 5, 110); g.lineTo(x - 6, 103); g.lineTo(x + 6, 103); g.lineTo(x - 5, 110); g.closePath(); g.fill(); } });
+  const sten = cv(128, 64, (g, w, h) => { g.fillStyle = '#f4eef6'; g.font = '800 30px Impact, Arial Black, sans-serif'; g.textBaseline = 'top'; g.fillText('0827', 8, 4); g.fillRect(8, 40, 52, 5); g.fillRect(8, 50, 34, 5); g.fillStyle = '#ff3aa0'; g.fillRect(84, 8, 34, 8); });
+  const hz = cv(64, 64, (g) => { g.fillStyle = '#24182c'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#ff3a9a'; for (let k = -64; k < 128; k += 24) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k + 12, 0); g.lineTo(k + 12 - 64, 64); g.lineTo(k - 64, 64); g.closePath(); g.fill(); } }); hz.wrapS = hz.wrapT = THREE.RepeatWrapping; hz.repeat.set(3, 1);
+  const M = { hull: new THREE.MeshStandardMaterial({ color: 0x573468, roughness: .55, metalness: .4 }), deep: new THREE.MeshStandardMaterial({ color: 0x2a1a32, roughness: .5, metalness: .55 }),
+    tan: new THREE.MeshStandardMaterial({ color: 0xdca27c, roughness: .62, metalness: .2 }), dark: new THREE.MeshStandardMaterial({ color: 0x221c28, roughness: .42, metalness: .8 }), joint: new THREE.MeshStandardMaterial({ color: 0x4a3c56, roughness: .35, metalness: .85 }),
+    hazard: new THREE.MeshStandardMaterial({ color: 0xffffff, map: hz, roughness: .6, metalness: .3 }),
+    neon: new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, .28, 1.35), toneMapped: false }), cyan: new THREE.MeshBasicMaterial({ color: new THREE.Color(.3, 2.3, 2.7), toneMapped: false }),
+    d08: dec(n08), dskull: dec(skull), dsten: dec(sten), wreck: new THREE.MeshStandardMaterial({ color: 0x1c1a20, roughness: .9, metalness: .2 }) };
+  M.lit = [M.neon, M.cyan]; M.decals = [M.d08, M.dskull, M.dsten]; return M; })();
+function mcMesh(g, m, x = 0, y = 0, z = 0, p) { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = !XMCM.lit.includes(m) && !XMCM.decals.includes(m); if (p) p.add(o); return o; }
+function mcDecal(m, w, h, x, y, z, ry, p) { const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); o.position.set(x, y, z); o.rotation.y = ry; o.renderOrder = 2; p.add(o); return o; }
+/* a ribbed hose along a curve (a tube + rings) */
+function mcHose(pts, r, m, rings, p) { const c = new THREE.CatmullRomCurve3(pts.map(v => new THREE.Vector3(...v))); mcMesh(new THREE.TubeGeometry(c, 24, r, 8, false), m, 0, 0, 0, p);
+  for (let i = 1; i <= rings; i++) { const u = i / (rings + 1), q = c.getPointAt(u), t = c.getTangentAt(u), o = mcMesh(new THREE.TorusGeometry(r * 1.15, r * .35, 6, 12), XMCM.dark, q.x, q.y, q.z, p); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), t); } }
+/* THE XO, brawler cut (concept 02): she JUMPS up and drops into the open cockpit in its chest -- a trapezoid tub with ribbed front doors that swing shut round her, her
+   head and shoulders out over the rim, the domed sensor behind her. Big rounded-octagon shoulder pads ('08' / the skull), long segmented arms ending in heavy FISTS with
+   twin barrels on each forearm, a twin-barrel GATLING on the right hip fed by a ribbed hose over the shoulder, chunky legs (round knee drums, armoured shins with pink strips,
+   wide treaded feet). Parked it KNEELS with its doors open and its hands open; she lands in, it clamps, closes its fists and stands. Perf: XO GUNS (BOTH / GUN ARMS / GATLING). */
+function mcBuild(pos, yaw) { const M = { root: new THREE.Group(), pos: pos.clone(), yaw, legYaw: yaw, torsoYaw: yaw, hp: XMECH.hpMax, st: 'park', t: 0, legs: [], guns: [], vel: new THREE.Vector3(), bob: 0, spin: 0, gunT: 0, side: 0, home: pos.clone(), homeYaw: yaw, clamp: 0, stand: 0, doors: [], fingers: [], barrels: [] };
+  const R = M.root; R.name = 'mech'; scene.add(R); M.hipH = 1.9;
   const pelvis = new THREE.Group(); pelvis.position.y = M.hipH; R.add(pelvis); M.pelvis = pelvis;
-  /* the hip ring round her waist: a dark belt frame, side hubs, the two joystick grips forward at her waist */
-  mcMesh(mcBox(.96, .16, .14, .05), XMCM.dark, 0, .12, -.22, pelvis); for (const s of [-1, 1]) { mcMesh(mcBox(.16, .3, .42, .06), XMCM.joint, s * .43, .08, -.04, pelvis); mcMesh(new THREE.CylinderGeometry(.13, .13, .1, 16), XMCM.pink, s * .5, 0, 0, pelvis).rotation.z = Math.PI / 2; }
-  M.hipC = new THREE.Object3D(); M.hipC.position.set(0, 0, 0); pelvis.add(M.hipC);
-  /* the legs: hip hub -> a THIGH long enough to hold her whole leg (her foot in a cuff at its knee) -> a knee wheel -> a long shin with a cyan piston -> the hazard foot */
-  for (const s of [-1, 1]) { const hip = new THREE.Group(); hip.position.set(s * .5, -.02, 0); pelvis.add(hip); mcMesh(new THREE.SphereGeometry(.15, 14, 10), XMCM.joint, 0, 0, 0, hip);
-    mcMesh(mcBox(.16, .95, .2, .05), XMCM.dark, s * .14, -.5, -.06, hip); mcMesh(mcBox(.2, .4, .26, .06), XMCM.hull, s * .16, -.3, -.04, hip); mcMesh(mcBox(.03, .5, .03, .01), XMCM.cyan, s * .23, -.55, .02, hip);
-    const cuffU = mcMesh(new THREE.TorusGeometry(.13, .035, 8, 18), XMCM.pink, -s * .02, -.35, .02, hip); cuffU.rotation.x = Math.PI / 2; const cuffL = mcMesh(new THREE.TorusGeometry(.09, .03, 8, 18), XMCM.pink, -s * .02, -.82, .03, hip); cuffL.rotation.x = Math.PI / 2; M.cuffs.push(cuffU, cuffL);
-    const knee = new THREE.Group(); knee.position.y = -1.0; hip.add(knee); mcMesh(new THREE.CylinderGeometry(.17, .17, .16, 18), XMCM.pink, s * .1, 0, 0, knee).rotation.z = Math.PI / 2; mcMesh(new THREE.CylinderGeometry(.08, .08, .18, 12), XMCM.dark, s * .1, 0, 0, knee).rotation.z = Math.PI / 2;
-    mcMesh(mcBox(.12, .2, .32, .04), XMCM.dark, 0, .05, .02, knee);   /* her foot plate (in the cuff at the knee) */
-    mcMesh(mcBox(.28, .95, .3, .07), XMCM.hull, s * .1, -.5, -.02, knee); mcMesh(mcBox(.1, .7, .1, .03), XMCM.dark, s * .1, -.48, .16, knee); mcMesh(mcBox(.04, .55, .04, .01), XMCM.cyan, s * .1, -.48, .22, knee);
-    const ank = new THREE.Group(); ank.position.y = -1.0; knee.add(ank); mcMesh(new THREE.SphereGeometry(.12, 12, 8), XMCM.joint, s * .1, 0, 0, ank);
-    const foot = new THREE.Group(); foot.position.set(s * .1, -.14, 0); ank.add(foot); mcMesh(mcBox(.5, .26, .82, .08), XMCM.hazard, 0, -.02, .1, foot); mcMesh(mcBox(.42, .14, .5, .05), XMCM.dark, 0, .16, 0, foot); mcMesh(mcBox(.46, .06, .1, .02), XMCM.pink, 0, .08, .5, foot);
-    M.legs.push({ s, hip, knee, ank, foot, a: 1.0, b: 1.0, plant: null, step: null, down: true }); }
-  /* the upper frame (turns with her aim): the back SPINE + pack (cyan cells, the triangle), shoulder yokes, the overhead ARCH + its light bar */
-  const torso = new THREE.Group(); torso.position.y = .1; pelvis.add(torso); M.torso = torso;
-  mcMesh(mcBox(.18, 1.0, .16, .05), XMCM.dark, 0, .5, -.34, torso); mcMesh(mcBox(.62, .58, .3, .08), XMCM.pink, 0, .62, -.48, torso); mcMesh(mcBox(.5, .44, .1, .04), XMCM.dark, 0, .62, -.65, torso);
-  for (const s of [-1, 1]) mcMesh(mcBox(.07, .3, .04, .02), XMCM.cyan, s * .13, .62, -.71, torso); mcTri(.16, XMCM.mark, 0, .62, -.71, Math.PI, torso);
-  mcMesh(mcBox(1.25, .14, .18, .05), XMCM.dark, 0, .98, -.32, torso);   /* the shoulder yoke behind her shoulders */
-  const arch = new THREE.Group(); arch.position.set(0, 1.0, -.3); torso.add(arch); M.arch = arch;
-  for (const s of [-1, 1]) { mcMesh(mcBox(.12, .85, .14, .04), XMCM.pink, s * .5, .45, .06, arch); mcMesh(mcBox(.14, .14, .5, .04), XMCM.dark, s * .5, .9, .22, arch); }
-  mcMesh(mcBox(1.15, .16, .22, .06), XMCM.dark, 0, .96, .42, arch); mcMesh(mcBox(.8, .06, .05, .02), XMCM.cyan, 0, .94, .55, arch); mcMesh(mcBox(.8, .05, .05, .02), XMCM.cyan, 0, .88, .55, arch);
-  /* the arms: a big shoulder block (the XO mark), a dark upper arm, the ochre forearm with the rotary on top, the claw HAND (three fingers + a thumb) */
-  for (const s of [-1, 1]) { const sh = new THREE.Group(); sh.position.set(s * .88, .92, -.12); torso.add(sh); const blk = mcMesh(mcBox(.62, .58, .62, .1), XMCM.pink, s * .08, .12, 0, sh); mcMesh(mcBox(.64, .1, .64, .04), XMCM.hull, s * .08, -.18, 0, sh); mcTri(.26, XMCM.mark, s * .08 + s * .315, .12, 0, s * Math.PI / 2, sh);
-    mcMesh(mcBox(.3, .55, .32, .07), XMCM.dark, s * .1, -.45, 0, sh); mcMesh(new THREE.CylinderGeometry(.14, .14, .3, 14), XMCM.joint, s * .1, -.78, 0, sh).rotation.z = Math.PI / 2;
-    const fore = new THREE.Group(); fore.position.set(s * .1, -.8, 0); sh.add(fore); mcMesh(mcBox(.46, .48, .78, .09), XMCM.hull, 0, -.02, .32, fore); mcMesh(mcBox(.48, .1, .3, .03), XMCM.pink, 0, .2, .18, fore); mcTri(.18, XMCM.mark, s * .24, 0, .36, s * Math.PI / 2, fore);
-    const hand = new THREE.Group(); hand.position.set(0, -.08, .78); fore.add(hand); mcMesh(mcBox(.34, .26, .26, .07), XMCM.dark, 0, 0, .06, hand);
-    for (let f = 0; f < 3; f++) { const fg = new THREE.Group(); fg.position.set(-.11 + f * .11, -.05, .2); hand.add(fg); mcMesh(mcBox(.08, .08, .2, .025), XMCM.joint, 0, -.02, .09, fg); const f2 = mcMesh(mcBox(.075, .075, .17, .025), XMCM.dark, 0, -.1, .2, fg); f2.rotation.x = .9; fg.rotation.x = .5; }
-    { const th = new THREE.Group(); th.position.set(-s * .17, 0, .1); hand.add(th); mcMesh(mcBox(.08, .08, .18, .025), XMCM.joint, -s * .04, -.04, .08, th); th.rotation.z = -s * .6; }
-    const spin = new THREE.Group(); spin.position.set(0, .3, .3); fore.add(spin); for (let k = 0; k < 3; k++) { const a = k * 2.094, b = mcMesh(new THREE.CylinderGeometry(.035, .035, .62, 10), XMCM.joint, Math.cos(a) * .06, Math.sin(a) * .06, .28, spin); b.rotation.x = Math.PI / 2; }
-    mcMesh(new THREE.CylinderGeometry(.1, .1, .07, 16), XMCM.trim, 0, 0, 0, spin).rotation.x = Math.PI / 2; const mz = new THREE.Object3D(); mz.position.set(0, 0, .62); spin.add(mz);
-    const pod = new THREE.Group(); pod.position.set(s * .08, .48, -.05); sh.add(pod); mcMesh(mcBox(.4, .24, .5, .06), XMCM.dark, 0, 0, 0, pod); for (let k = 0; k < 4; k++) mcMesh(new THREE.CylinderGeometry(.045, .045, .02, 10), XMCM.cyan, -.12 + (k % 2) * .24, -.05 + Math.floor(k / 2) * .1, .26, pod).rotation.x = Math.PI / 2;
-    fore.rotation.x = XMECH.hang; M.guns.push({ s, sh, fore, spin, mz, pod, hand }); }
-  /* the two joystick GRIPS, forward at her waist (they turn with the frame) */
-  M.sticks = []; for (const s of [-1, 1]) { mcMesh(mcBox(.06, .06, .3, .02), XMCM.dark, s * .3, .08, .12, torso); mcMesh(mcBox(.07, .2, .07, .02), XMCM.joint, s * .3, .18, .28, torso); mcMesh(mcBox(.08, .06, .08, .02), XMCM.trim, s * .3, .3, .28, torso); const tip = new THREE.Object3D(); tip.position.set(s * .3, .24, .28); torso.add(tip); M.sticks.push(tip); }
-  M.wreck = null; mcOrient(M); for (const L of M.legs) mcPlantHome(M, L); XMECH.list.push(M); return M; }
-function mcOrient(M) { M.root.position.copy(M.pos); M.root.rotation.set(0, M.legYaw, 0); M.pelvis.position.y = M.hipH + M.bob; mcClampPose(M); M.torso.rotation.y = Math.atan2(Math.sin(M.torsoYaw - M.legYaw), Math.cos(M.torsoYaw - M.legYaw)); M.root.updateMatrixWorld(true); }
-/* the CLAMP: 0 = open (parked: arms swung out, the arch up + back, the cuffs wide), 1 = shut round her */
-function mcClampPose(M) { const o = 1 - M.clamp; if (M.arch) { M.arch.position.y = 1.0 + .35 * o; M.arch.rotation.x = -.55 * o; } for (const G of M.guns) { G.sh.rotation.z = G.s * .5 * o; G.hand.rotation.x = -.5 * o; } for (const c of M.cuffs) c.scale.setScalar(1 + .7 * o); }
+  /* the hip block, the front skirt with its '0827' stencil, the side hubs */
+  mcMesh(mcBox(1.05, .36, .72, .08), XMCM.deep, 0, 0, -.02, pelvis); { const sk = mcMesh(mcPrism(mcTrapPts(.66, .46, .4), .09, .03), XMCM.tan, 0, -.14, .4, pelvis); sk.rotation.x = .14; mcDecal(XMCM.dsten, .4, .2, 0, -.12, .456, 0, pelvis).rotation.x = .14; }
+  for (const s of [-1, 1]) { mcMesh(new THREE.CylinderGeometry(.21, .21, .2, 20), XMCM.joint, s * .58, -.04, 0, pelvis).rotation.z = Math.PI / 2; const rg = mcMesh(new THREE.TorusGeometry(.17, .022, 6, 20), XMCM.neon, s * .69, -.04, 0, pelvis); rg.rotation.y = Math.PI / 2; }
+  /* the legs: hip drum -> armoured thigh -> the round KNEE drum (tan cap, pink ring) -> the shin (front plate, two pink strips) -> the wide treaded foot */
+  for (const s of [-1, 1]) { const hip = new THREE.Group(); hip.position.set(s * .6, -.05, 0); pelvis.add(hip);
+    mcMesh(mcBox(.42, .78, .5, .08), XMCM.hull, 0, -.46, 0, hip); mcMesh(mcBox(.07, .56, .4, .025), XMCM.tan, s * .23, -.46, 0, hip); mcMesh(mcBox(.3, .1, .06, .02), XMCM.tan, 0, -.22, .26, hip);
+    const knee = new THREE.Group(); knee.position.y = -.95; hip.add(knee);
+    mcMesh(new THREE.CylinderGeometry(.25, .25, .44, 22), XMCM.dark, 0, 0, 0, knee).rotation.z = Math.PI / 2; mcMesh(new THREE.CylinderGeometry(.18, .18, .05, 22), XMCM.tan, s * .23, 0, 0, knee).rotation.z = Math.PI / 2;
+    { const rg = mcMesh(new THREE.TorusGeometry(.215, .022, 6, 22), XMCM.neon, s * .225, 0, 0, knee); rg.rotation.y = Math.PI / 2; } mcMesh(new THREE.CylinderGeometry(.07, .07, .06, 12), XMCM.joint, s * .26, 0, 0, knee).rotation.z = Math.PI / 2;
+    mcMesh(mcBox(.5, .82, .54, .08), XMCM.hull, 0, -.5, 0, knee); { const pl = mcMesh(mcPrism(mcTrapPts(.46, .36, .66), .08, .03), XMCM.tan, 0, -.42, .29, knee); pl.rotation.x = -.05; }
+    for (const x of [-.09, .09]) mcMesh(mcBox(.05, .44, .03, .012), XMCM.neon, x, -.44, .34, knee); mcMesh(mcBox(.06, .5, .42, .025), XMCM.deep, s * .27, -.5, 0, knee); mcMesh(mcBox(.08, .16, .5, .03), XMCM.joint, s * .2, -.86, 0, knee);
+    const ank = new THREE.Group(); ank.position.y = -.95; knee.add(ank); mcMesh(new THREE.CylinderGeometry(.13, .13, .36, 16), XMCM.joint, 0, 0, 0, ank).rotation.z = Math.PI / 2;
+    const foot = new THREE.Group(); foot.position.set(0, -.14, 0); ank.add(foot); mcMesh(mcBox(.66, .2, 1.0, .07), XMCM.deep, 0, 0, .08, foot);
+    for (let k = 0; k < 7; k++) mcMesh(mcBox(.68, .05, .08, .015), XMCM.dark, 0, -.125, -.36 + k * .145, foot);   /* the treads */
+    mcMesh(mcBox(.6, .15, .24, .05), XMCM.tan, 0, .04, .5, foot); mcMesh(mcBox(.46, .16, .5, .05), XMCM.hull, 0, .16, -.02, foot); mcMesh(mcBox(.4, .035, .02, .01), XMCM.neon, 0, .05, .625, foot); mcMesh(mcBox(.62, .06, .14, .02), XMCM.hazard, 0, .04, -.4, foot);
+    M.legs.push({ s, hip, knee, ank, foot, a: .95, b: .95, plant: null, step: null, down: true }); }
+  /* the upper frame (turns with her aim): the cockpit TUB -- floor, back wall (the domed sensor on top), flared side walls, the two ribbed front DOORS on side hinges */
+  const torso = new THREE.Group(); torso.position.y = .17; pelvis.add(torso); M.torso = torso;
+  M.floor = new THREE.Object3D(); M.floor.position.set(0, .02, .02); torso.add(M.floor); M.hipC = new THREE.Object3D(); M.hipC.position.set(0, XMECH.hipUp, .02); torso.add(M.hipC);
+  mcMesh(mcBox(1.05, .16, .78, .05), XMCM.deep, 0, -.06, .02, torso);
+  mcMesh(mcPrism(mcTrapPts(1.6, 1.08, 1.3), .3, .06), XMCM.hull, 0, .6, -.37, torso); for (let k = 0; k < 4; k++) mcMesh(mcBox(1.0 + k * .1, .05, .04, .015), XMCM.dark, 0, .28 + k * .22, -.2, torso);
+  for (const s of [-1, 1]) { const w = mcMesh(mcBox(.26, .9, .74, .06), XMCM.hull, s * .62, .44, .02, torso); w.rotation.z = -s * .2; const t = mcMesh(mcBox(.3, .07, .76, .025), XMCM.tan, s * .72, .9, .02, torso); t.rotation.z = -s * .2;
+    mcMesh(mcBox(.03, .36, .03, .01), XMCM.cyan, s * .76, .44, .4, torso).rotation.z = -s * .2; }
+  mcMesh(mcBox(1.12, .38, .12, .04), XMCM.hull, 0, .12, .42, torso); mcMesh(mcBox(1.0, .05, .03, .01), XMCM.neon, 0, .3, .485, torso);   /* the fixed lower front panel (the gatling's mount) */
+  for (const s of [-1, 1]) { const dg = new THREE.Group(); dg.position.set(s * .72, 0, .42); torso.add(dg); const half = [[-s * .14, .32], [-s * .72, .32], [-s * .72, .9], [0, .96], [0, .46]];
+    mcMesh(mcPrism(half, .13, .035), XMCM.hull, 0, 0, 0, dg); for (let k = 0; k < 3; k++) mcMesh(mcBox(.56, .045, .05, .015), XMCM.deep, -s * .4, .46 + k * .16, .085, dg);
+    mcMesh(mcBox(.08, .62, .1, .03), XMCM.tan, -s * .03, .8, .04, dg); mcMesh(mcBox(.035, .3, .02, .01), XMCM.neon, -s * .64, .78, .08, dg); M.doors.push({ s, g: dg }); }
+  /* the domed sensor head on the back wall, its cyan eye; the spine pack behind (cyan cells, pink vents, the hazard band) */
+  { const hd = new THREE.Group(); hd.position.set(0, 1.3, -.4); torso.add(hd); mcMesh(new THREE.CylinderGeometry(.2, .24, .12, 18), XMCM.dark, 0, 0, 0, hd); mcMesh(new THREE.SphereGeometry(.17, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), XMCM.deep, 0, .06, 0, hd);
+    mcMesh(new THREE.CylinderGeometry(.05, .05, .03, 14), XMCM.cyan, 0, .12, .15, hd).rotation.x = Math.PI / 2 - .3; M.head = hd; }
+  mcMesh(mcBox(.95, .78, .32, .08), XMCM.deep, 0, .7, -.66, torso); mcMesh(mcBox(.97, .1, .34, .03), XMCM.hazard, 0, .3, -.66, torso); for (const s of [-1, 1]) { mcMesh(mcBox(.08, .36, .03, .01), XMCM.cyan, s * .2, .78, -.83, torso); mcMesh(mcBox(.2, .05, .03, .01), XMCM.neon, s * .36, .95, -.83, torso); }
+  mcMesh(mcBox(2.05, .26, .42, .07), XMCM.dark, 0, 1.2, -.42, torso);   /* the shoulder yoke behind her */
+  /* the arms: the octagon shoulder PAD ('08' on its right, the skull on its left), a segmented upper arm, the elbow drum, the armoured forearm with its twin BARRELS on top, the FIST */
+  for (const s of [-1, 1]) { const sh = new THREE.Group(); sh.position.set(s * 1.12, 1.18, -.18); torso.add(sh);
+    const pad = new THREE.Group(); pad.position.set(s * .1, .16, .02); sh.add(pad); pad.rotation.y = s * .32; mcMesh(mcPrism(mcOctPts(.92, .8, .22), .64, .07), XMCM.hull, 0, 0, 0, pad); mcMesh(mcPrism(mcOctPts(.98, .86, .24), .3, .05), XMCM.tan, 0, 0, -.12, pad);
+    mcDecal(s < 0 ? XMCM.d08 : XMCM.dskull, .46, .46, 0, .04, .325, 0, pad); mcMesh(mcBox(.5, .045, .02, .01), XMCM.neon, 0, -.27, .33, pad); mcMesh(mcBox(.045, .36, .02, .01), XMCM.neon, -s * .4, .02, .33, pad);
+    mcMesh(mcBox(.34, .34, .36, .07), XMCM.dark, s * .06, -.32, 0, sh); mcMesh(mcBox(.3, .3, .32, .06), XMCM.hull, s * .06, -.6, 0, sh); mcMesh(mcBox(.06, .26, .3, .02), XMCM.tan, s * .23, -.6, 0, sh);
+    mcMesh(new THREE.CylinderGeometry(.17, .17, .36, 18), XMCM.joint, s * .06, -.84, 0, sh).rotation.z = Math.PI / 2;
+    const fore = new THREE.Group(); fore.position.set(s * .06, -.86, 0); sh.add(fore); mcMesh(mcBox(.52, .5, .88, .1), XMCM.hull, 0, -.02, .4, fore); mcMesh(mcBox(.44, .08, .62, .03), XMCM.tan, 0, .24, .36, fore);
+    for (const x of [-1, 1]) mcMesh(mcBox(.02, .06, .62, .01), XMCM.neon, x * .27, -.04, .42, fore); mcMesh(mcBox(.12, .3, .5, .04), XMCM.tan, s * .25, -.06, .4, fore);
+    const gun = new THREE.Group(); gun.position.set(0, .4, .42); fore.add(gun); mcMesh(mcBox(.36, .22, .56, .06), XMCM.dark, 0, 0, 0, gun); mcMesh(mcBox(.04, .03, .4, .01), XMCM.neon, 0, .115, -.02, gun); const mz = [];
+    for (const x of [-.085, .085]) { mcMesh(new THREE.CylinderGeometry(.065, .065, .72, 14), XMCM.joint, x, 0, .55, gun).rotation.x = Math.PI / 2; mcMesh(new THREE.CylinderGeometry(.085, .085, .14, 14), XMCM.dark, x, 0, .9, gun).rotation.x = Math.PI / 2; const o = new THREE.Object3D(); o.position.set(x, 0, .98); gun.add(o); mz.push(o); }
+    const hand = new THREE.Group(); hand.position.set(0, -.06, .86); fore.add(hand); mcMesh(mcBox(.44, .36, .32, .08), XMCM.dark, 0, 0, .12, hand); mcMesh(mcBox(.46, .12, .14, .04), XMCM.tan, 0, .13, .25, hand);
+    for (let f = 0; f < 4; f++) { const fg = new THREE.Group(); fg.position.set(-.16 + f * .107, -.02, .27); hand.add(fg); mcMesh(mcBox(.095, .11, .17, .03), XMCM.joint, 0, 0, .08, fg);
+      const f2 = new THREE.Group(); f2.position.set(0, 0, .16); fg.add(f2); mcMesh(mcBox(.09, .1, .15, .03), XMCM.deep, 0, 0, .07, f2); M.fingers.push({ a: fg, b: f2, th: false, s }); }
+    { const tg = new THREE.Group(); tg.position.set(-s * .23, -.04, .14); hand.add(tg); mcMesh(mcBox(.11, .11, .22, .03), XMCM.joint, 0, 0, .1, tg); M.fingers.push({ a: tg, b: null, th: true, s }); }
+    fore.rotation.x = XMECH.hang; fore.scale.setScalar(XMECH.fist); M.guns.push({ s, sh, fore, hand, gun, mz }); }   /* (his 'TWO BIG GUNNER HANDS': the whole gun forearm + fist built up) */
+  /* the twin-barrel GATLING on the belly panel (under the doors): housing, the ammo drum, two rotating barrel clusters, the ribbed feed hose up and over the right shoulder to the pack */
+  { const gt = new THREE.Group(); gt.position.set(-.26, .1, .7); torso.add(gt); M.gat = gt; mcMesh(mcBox(.34, .3, .5, .07), XMCM.dark, 0, 0, 0, gt); mcMesh(mcBox(.36, .06, .4, .02), XMCM.tan, 0, .17, 0, gt); mcMesh(new THREE.CylinderGeometry(.15, .15, .18, 18), XMCM.deep, .27, -.02, -.06, gt).rotation.z = Math.PI / 2;
+    mcMesh(mcBox(.02, .18, .02, .01), XMCM.cyan, -.18, 0, .08, gt); M.gatSpin = []; M.gatMz = [];
+    for (const y of [.072, -.072]) { const sp = new THREE.Group(); sp.position.set(0, y, .26); gt.add(sp); for (let k = 0; k < 3; k++) { const a = k * 2.094, b = mcMesh(new THREE.CylinderGeometry(.027, .027, .7, 8), XMCM.joint, Math.cos(a) * .048, Math.sin(a) * .048, .35, sp); b.rotation.x = Math.PI / 2; }
+      mcMesh(new THREE.CylinderGeometry(.082, .082, .05, 14), XMCM.dark, 0, 0, .08, sp).rotation.x = Math.PI / 2; mcMesh(new THREE.CylinderGeometry(.078, .078, .05, 14), XMCM.dark, 0, 0, .64, sp).rotation.x = Math.PI / 2; const o = new THREE.Object3D(); o.position.set(0, 0, .72); sp.add(o); M.gatSpin.push(sp); M.gatMz.push(o); }
+    M.hose = new THREE.Group(); torso.add(M.hose); mcHose([[-.36, .16, .5], [-.7, .34, .58], [-.9, .9, .32], [-.94, 1.46, -.12], [-.6, 1.52, -.58], [-.3, 1.08, -.8]], .05, XMCM.deep, 8, M.hose); }
+  /* the two GRIPS inside the tub at her waist (they turn with the frame) */
+  M.sticks = []; for (const s of [-1, 1]) { mcMesh(mcBox(.07, .07, .26, .02), XMCM.dark, s * .3, .78, .14, torso); mcMesh(mcBox(.07, .18, .07, .02), XMCM.joint, s * .3, .86, .27, torso); const tip = new THREE.Object3D(); tip.position.set(s * .3, .9, .27); torso.add(tip); M.sticks.push(tip); }
+  M.wreck = null; mcGunMode(M); mcOrient(M); for (const L of M.legs) mcPlantHome(M, L); XMECH.list.push(M); return M; }
+function mcGunMode(M) { const g = XMECH.guns; for (const G of M.guns) G.gun.visible = g !== 'GATLING'; if (M.gat) M.gat.visible = M.hose.visible = g !== 'GUN ARMS';
+  M.muz = []; if (g !== 'GATLING') for (const G of M.guns) for (const o of G.mz) M.muz.push({ o, G }); if (g !== 'GUN ARMS') for (const o of M.gatMz) M.muz.push({ o, gat: true }); }
+function mcOrient(M) { M.root.position.copy(M.pos); M.root.rotation.set(0, M.legYaw, 0); mcClampPose(M); M.torso.rotation.y = Math.atan2(Math.sin(M.torsoYaw - M.legYaw), Math.cos(M.torsoYaw - M.legYaw)); M.root.updateMatrixWorld(true); }
+/* the CLAMP (doors / hands) + the STAND (kneel -> up): parked it kneels low, doors swung open, arms out, hands open; shut round her the doors close, the fists close, it stands */
+function mcClampPose(M) { const o = 1 - M.clamp, k = 1 - M.stand; M.pelvis.position.y = M.hipH + M.bob - XMECH.kneel * k; M.torso.rotation.x = .12 * k;
+  for (const D of M.doors) D.g.rotation.y = D.s * 1.45 * o; for (const G of M.guns) { G.sh.rotation.z = G.s * (XMECH.splay + .3 * o); }
+  const c = .12 + .88 * M.clamp; for (const F of M.fingers) { if (F.th) { F.a.rotation.set(0, F.s * (.2 + .9 * c), 0); continue; } F.a.rotation.x = 1.25 * c; F.b.rotation.x = 1.45 * c; } }
 function mcNeutral(M, L, out) { const s = Math.sin(M.legYaw), c = Math.cos(M.legYaw), x = L.s * .6; out.set(M.pos.x + c * x, 0, M.pos.z - s * x); out.y = floorBelow(out.x, out.z, M.pos.y + 1.5); return out; }
 function mcPlantHome(M, L) { L.plant = mcNeutral(M, L, new THREE.Vector3()); L.step = null; }
 // ---- the legs: the gait planner + two-bone IK (in the pelvis's own frame; the knee forward, the foot kept level)
@@ -90,24 +134,32 @@ function mcLegs(M, dt) { const sp = Math.hypot(M.vel.x, M.vel.z), moving = sp > 
     const phi = Math.atan2(t.z, -t.y), beta = Math.acos(Math.max(-1, Math.min(1, (a * a + d * d - b * b) / (2 * a * d)))), th = phi + beta;
     L.hip.rotation.set(-th, 0, Math.atan2(t.x, Math.max(.3, -t.y)) * .6); L.knee.rotation.x = bend; L.ank.rotation.x = th - bend; } }
 function mcThud(M, L) { XMECH.steps++; const ride = XMECH.cur === M, near = player.pos.distanceTo(M.pos);
-  try { if (near < 40) { const v = Math.max(.15, .6 * (1 - near / 40)); sfxSet('slam', v * (ride ? .9 : .7), .5, .62); sfxSet('imp_metal', v * .4, .45, .55); } if (ride) haptic(16); } catch (e) {}
-  try { for (let i = 0; i < 8; i++) puff(L.plant.clone().add(new THREE.Vector3(rand(-.35, .35), .05, rand(-.35, .35))), new THREE.Vector3(rand(-1.6, 1.6), rand(.2, .9), rand(-1.6, 1.6)), rand(.45, .8), .2, .8, 0xcfc0d0, 0x6a5a70, false, .5, 2.2); } catch (e) {}
+  /* (Colin: 'every step plays a LASER SHOT') the old step played 'slam' (audio/k_slam: the falling 400 -> 100 Hz sweep). Now a heavy mechanical STOMP, varied per step:
+     the low body THUD (06 sfxSlamX), a metal CLANK, and on most steps the hydraulic HISS as the leg takes the weight (12o drHiss); the left foot a shade lower */
+  try { if (near < 40) { const v = Math.max(.15, .6 * (1 - near / 40)) * (ride ? 1 : .75), lo = L.s < 0 ? 0 : .04, r = Math.random;
+    sfxSlamX(v * (.85 + .25 * r()), .42 + lo + .06 * r(), .5 + lo + .06 * r()); sfxSet('imp_metal', v * (.2 + .18 * r()), .4 + .12 * r(), .5 + .12 * r());
+    if (typeof drHiss === 'function' && (XMECH.steps % 2 === 0 || r() < .4)) setTimeout(() => { try { drHiss(.2 + .22 * r(), v * (.16 + .12 * r())); } catch (e) {} }, 50 + 70 * r()); }
+    if (ride) haptic(16); } catch (e) {}
+  try { for (let i = 0; i < 8; i++) puff(L.plant.clone().add(new THREE.Vector3(rand(-.4, .4), .05, rand(-.4, .4))), new THREE.Vector3(rand(-1.6, 1.6), rand(.2, .9), rand(-1.6, 1.6)), rand(.45, .8), .2, .8, 0xcfc0d0, 0x6a5a70, false, .5, 2.2); } catch (e) {}
   try { shk('land', .12); } catch (e) {} }   /* (03 SUBTLE: a step is not a shake kind -- nothing; FULL keeps a tick) */
 // ---- the arm guns: aimed at the crosshair's point, fired in turn
 function mcAimPt(out) { const P = player; if (typeof TPS !== 'undefined' && TPS.on && TPS.tgt) return out.copy(TPS.tgt); return out.set(P.pos.x + Math.sin(P.yaw) * 40, P.pos.y + 2.6, P.pos.z + Math.cos(P.yaw) * 40); }
 function mcGuns(M, dt, fire) { M.aimK = damp(M.aimK || 0, fire || input.aiming || (typeof TPS !== 'undefined' && input.tpsAim) ? 1 : 0, 6, dt); M.spin = Math.max(0, Math.min(34, M.spin + (fire ? 60 : -40) * dt)); const aim = mcAimPt(_mcC);
-  for (const G of M.guns) { G.spin.rotation.z += M.spin * dt * G.s; G.sh.updateWorldMatrix(true, false); const lp = G.sh.worldToLocal(aim.clone()), pitch = Math.atan2(lp.y + .8, Math.max(1, lp.z)), yaw = Math.max(-.35, Math.min(.35, Math.atan2(lp.x, Math.max(1, lp.z))));
-    G.sh.rotation.x = damp(G.sh.rotation.x, -Math.max(-.6, Math.min(.9, pitch)) * M.aimK, 10, dt); G.sh.rotation.y = damp(G.sh.rotation.y, yaw * M.aimK, 10, dt); G.fore.rotation.x = XMECH.hang * (1 - M.aimK); }   /* (the XO sheet: at rest the forearms HANG, claws by her knees; aiming / firing swings them up onto the aim) */   /* (the upper arm hangs, the gun forearm points forward: the whole arm pitches onto the aim) */
-  M.gunT -= dt; if (!fire || M.gunT > 0) return; M.gunT = XMECH.fireCd; M.side = -M.side; const G = M.guns[M.side > 0 ? 1 : 0]; G.mz.updateWorldMatrix(true, false); const from = G.mz.getWorldPosition(new THREE.Vector3()), dir = aim.clone().sub(from).normalize();
+  for (const G of M.guns) { G.sh.updateWorldMatrix(true, false); const lp = G.sh.worldToLocal(aim.clone()), pitch = Math.atan2(lp.y + .86, Math.max(1, lp.z)), yaw = Math.max(-.35, Math.min(.35, Math.atan2(lp.x, Math.max(1, lp.z))));
+    G.sh.rotation.x = damp(G.sh.rotation.x, -Math.max(-.6, Math.min(.9, pitch)) * M.aimK, 10, dt); G.sh.rotation.y = damp(G.sh.rotation.y, yaw * M.aimK, 10, dt); G.kick = damp(G.kick || 0, 0, 14, dt); G.fore.rotation.x = XMECH.hang * (1 - M.aimK) + G.kick; }   /* (at rest the fists HANG by its knees; aiming swings the gun forearms up onto the aim) */
+  if (M.gat && M.gat.visible) { M.torso.updateWorldMatrix(true, false); const lp = M.torso.worldToLocal(aim.clone()).sub(M.gat.position), yw = Math.max(-.5, Math.min(.5, Math.atan2(lp.x, Math.max(1, lp.z)))), pt = Math.max(-.5, Math.min(.6, Math.atan2(lp.y, Math.max(1, Math.hypot(lp.x, lp.z)))));
+    M.gat.rotation.y = damp(M.gat.rotation.y, yw, 8, dt); M.gat.rotation.x = damp(M.gat.rotation.x, -pt, 8, dt); for (const sp of M.gatSpin) sp.rotation.z += M.spin * dt * 1.4; }
+  M.gunT -= dt; if (!fire || M.gunT > 0 || !M.muz.length) return; M.gunT = XMECH.fireCd; M.side = (M.side + 1) % M.muz.length; const U = M.muz[M.side]; U.o.updateWorldMatrix(true, false); const from = U.o.getWorldPosition(new THREE.Vector3()), dir = aim.clone().sub(from).normalize();
+  if (U.G) U.G.kick = -.07;
   try { fireBullet(from, dir, GUNS.mg); XMECH.shots++; } catch (e) {}
-  try { puff(from.clone().addScaledVector(dir, .15), dir.clone().multiplyScalar(5), .05, .16, .34, 0xffffff, 0xffb040, true, 1, 5); spawnDebris(from.x, from.y, from.z, rand(-1.5, 1.5), 2, rand(-1.5, 1.5), 0xd8a040, .05, .9, 6); } catch (e) {}
-  try { if (typeof jvSnd === 'function') jvSnd('nose', M.side); else sfxSet('shot', .35, .7, .8); } catch (e) { try { sfxSet('shot', .35, .7, .8); } catch (e2) {} } }
+  try { puff(from.clone().addScaledVector(dir, .15), dir.clone().multiplyScalar(5), .05, .16, .34, 0xffffff, 0xff70c0, true, 1, 5); spawnDebris(from.x, from.y, from.z, rand(-1.5, 1.5), 2, rand(-1.5, 1.5), 0xd8a040, .05, .9, 6); } catch (e) {}
+  try { if (typeof jvSnd === 'function') jvSnd('nose', U.gat ? 1 : U.G.s); else sfxSet('shot', .35, .7, .8); } catch (e) { try { sfxSet('shot', .35, .7, .8); } catch (e2) {} } }
 // ---- get in / get out
 function mcNear() { const P = player; if (XMECH.cur || P.dr || P.rch || P.kd || !P.grounded) return null; let best = null, bd = XMECH.reach; for (const M of XMECH.list) { if (M.st !== 'park') continue; const d = Math.hypot(M.pos.x - P.pos.x, M.pos.z - P.pos.z); if (d < bd && Math.abs(M.pos.y - P.pos.y) < 2) { bd = d; best = M; } } return best; }
-function mcBoard(M) { const P = player; if (!M || M.st !== 'park' || XMECH.cur) return false; XMECH.cur = M; M.st = 'board'; M.t = 0; M.from = P.pos.clone(); XMECH.hol0 = HOL.on; HOL.on = true; M.torsoYaw = M.legYaw; M.stick = new THREE.Vector2();
-  XMECH.cam0 = { td: TPS.dist, th: TPS.hgt, ts: TPS.side, cd: CAM.dist, ch: CAM.hgt }; try { sfxSet('clang', .35, .7, .8); sfxSet('rumble', .3, .7, .8); } catch (e) {} return true; }
-function mcOut(crash) { const M = XMECH.cur, P = player; if (!M || M.st === 'out') return; M.st = 'out'; M.t = 0; M.crash = !!crash; try { sfxSet('clang', .3, .75, .85); } catch (e) {} }
-function mcLeft() { const M = XMECH.cur, P = player; XMECH.cur = null; if (M) { M.st = M.hp > 0 ? 'park' : 'dead'; } if (XMECH.hol0 != null) { HOL.on = XMECH.hol0; XMECH.hol0 = null; } if (model) { model.position.set(0, 0, 0); } P.vel.set(0, 0, 0); P.grounded = true; XMECH.camK = 0; try { if (XMECH.cam0) { TPS.dist = XMECH.cam0.td; TPS.hgt = XMECH.cam0.th; TPS.side = XMECH.cam0.ts; CAM.dist = XMECH.cam0.cd; CAM.hgt = XMECH.cam0.ch; } } catch (e) {} }
+function mcBoard(M) { const P = player; if (!M || M.st !== 'park' || XMECH.cur) return false; XMECH.cur = M; M.st = 'board'; M.t = 0; M.from = P.pos.clone(); M.landed = M.rose = M.shut = false; M.to = null; XMECH.hol0 = HOL.on; HOL.on = true; M.torsoYaw = M.legYaw; M.stick = new THREE.Vector2();
+  XMECH.cam0 = { td: TPS.dist, th: TPS.hgt, ts: TPS.side, cd: CAM.dist, ch: CAM.hgt }; try { sfxSet('whoosh', .4, .8, .95); } catch (e) {} return true; }
+function mcOut(crash) { const M = XMECH.cur, P = player; if (!M || M.st === 'out') return; M.st = 'out'; M.t = 0; M.to = null; M.crash = !!crash; try { sfxSet('clang', .3, .75, .85); if (typeof drHiss === 'function') drHiss(.5, .26); } catch (e) {} }
+function mcLeft() { const M = XMECH.cur, P = player; XMECH.cur = null; if (M) { M.st = M.hp > 0 ? 'park' : 'dead'; } if (XMECH.hol0 != null) { HOL.on = XMECH.hol0; XMECH.hol0 = null; } if (model) { model.position.set(0, 0, 0); } P.vel.set(0, 0, 0); P.grounded = true; P.jumpT = 99; P.air = 0; XMECH.camK = 0; try { if (XMECH.cam0) { TPS.dist = XMECH.cam0.td; TPS.hgt = XMECH.cam0.th; TPS.side = XMECH.cam0.ts; CAM.dist = XMECH.cam0.cd; CAM.hgt = XMECH.cam0.ch; } } catch (e) {} }
 // the sticks (rchPre's slot, after readInput): in the cockpit the left stick drives it heavy, the other verbs are off, her guns stay holstered
 rchPre = (pre => function (P, dt) { pre.apply(this, arguments); const M = XMECH.cur; if (!M) return; input.jump = input.roll = input.swing = input.slide = input.slam = input.fist = false; P.jumpBuf = 0; HOL.on = true;
   if (M.st !== 'ride') { input.move.set(0, 0); input.aiming = input.firing = false; return; } M.fire = !!(input.firing) || !!XMECH.dbgFire; const k = 1 - Math.exp(-XMECH.stickK * dt), ix = XMECH.dbgStick ? XMECH.dbgStick[0] : input.move.x, iy = XMECH.dbgStick ? XMECH.dbgStick[1] : input.move.y; M.stick.x += (ix - M.stick.x) * k; M.stick.y += (iy - M.stick.y) * k;
@@ -115,12 +167,12 @@ rchPre = (pre => function (P, dt) { pre.apply(this, arguments); const M = XMECH.
 // her in the seat (reachPose's slot: after the arm layers): hips on the seat, thighs forward, shins down, hands on the sticks
 // her IN it (reachPose's slot: after the arm layers): hips at its hips, her legs riding its thighs (each foot in the cuff at its knee), hands on the grips
 reachPose = (rp => function (dt) { rp.apply(this, arguments); const M = XMECH.cur, P = player; if (!M || !model || selecting) return; const rec = RECS[charId], Bn = rec && rchBones(rec), wb = wrBones(); if (!Bn || !wb) return;
-  const u = M.st === 'board' ? mcSm((M.t - .2) / (XMECH.boardT * .6)) : M.st === 'out' ? 1 - mcSm(M.t / (XMECH.outT * .55)) : 1; if (u < .01) return;
-  M.root.updateMatrixWorld(true); const fw = new THREE.Vector3(Math.sin(M.torsoYaw), 0, Math.cos(M.torsoYaw)), up = new THREE.Vector3(0, 1, 0), dn = up.clone().negate();
-  { const hc = M.hipC.getWorldPosition(new THREE.Vector3()), hips = Bn.hips.getWorldPosition(new THREE.Vector3()); model.position.add(model.parent.worldToLocal(hips.clone().lerp(hc, u)).sub(model.parent.worldToLocal(hips.clone()))); model.updateMatrixWorld(true); }
-  for (const [s, i] of [['Left', 1], ['Right', 0]]) { const L = M.legs[s === 'Right' ? 0 : 1], kn = L.knee.getWorldPosition(new THREE.Vector3()).addScaledVector(up, .14); /* (legs[0] is the s = -1 side: her right in the frame's +z-forward) */
-    const ft = wb[s + 'Foot'].getWorldPosition(new THREE.Vector3()).lerp(kn, u); wrLimb(wb[s + 'UpLeg'], wb[s + 'Leg'], wb[s + 'Foot'], ft, fw.clone().addScaledVector(dn, .2).normalize(), 1); }
-  for (const [s, i] of [['Left', 1], ['Right', 0]]) { const tip = M.sticks[i].getWorldPosition(new THREE.Vector3()), H = Bn[s]; wrLimb(H.arm, H.fore, H.hand, tip, new THREE.Vector3().addScaledVector(dn, .7).addScaledVector(fw, -.5).normalize(), u * .95); } })(reachPose);
+  if (M.st === 'board' ? M.t < XMECH.boardJ : M.st === 'out' ? M.t >= XMECH.outA : false) return;   /* (in the air on the jump in / out she is simply herself at her own place) */
+  M.root.updateMatrixWorld(true); const fw = new THREE.Vector3(Math.sin(M.torsoYaw), 0, Math.cos(M.torsoYaw)), rt = new THREE.Vector3(-fw.z, 0, fw.x), up = new THREE.Vector3(0, 1, 0), dn = up.clone().negate();
+  { const hc = M.hipC.getWorldPosition(new THREE.Vector3()), hips = Bn.hips.getWorldPosition(new THREE.Vector3()); model.position.add(model.parent.worldToLocal(hc.clone()).sub(model.parent.worldToLocal(hips.clone()))); model.updateMatrixWorld(true); }
+  const fl = M.floor.getWorldPosition(new THREE.Vector3());
+  for (const [s, k] of [['Left', -1], ['Right', 1]]) { const ft = fl.clone().addScaledVector(rt, .13 * k).addScaledVector(up, .09); wrLimb(wb[s + 'UpLeg'], wb[s + 'Leg'], wb[s + 'Foot'], ft, fw.clone().addScaledVector(dn, .1).normalize(), 1); }   /* her feet on the tub floor */
+  for (const [s, i] of [['Left', 1], ['Right', 0]]) { const tip = M.sticks[i].getWorldPosition(new THREE.Vector3()), H = Bn[s]; wrLimb(H.arm, H.fore, H.hand, tip, new THREE.Vector3().addScaledVector(dn, .7).addScaledVector(fw, -.5).normalize(), .95); } })(reachPose);
 // ---- the frame: prompt + hold, the states, the camera rig, the HUD bar
 function mcTick(dt) { const P = player; if (selecting || !XMECH.on) return;
   mcPlace();
@@ -128,24 +180,41 @@ function mcTick(dt) { const P = player; if (selecting || !XMECH.on) return;
   if (!M) { const near = mcNear(), Rp = pads.R, thumb = Rp.id !== null && !Rp.pend && Rp.trav < .35 && Rp.t0 > XMECH.armT, held = !!near && (thumb || keys.KeyG || LOAD.padHold);
     if (held) { XMECH.hold += dt; if (XMECH.hold >= XMECH.holdT) { XMECH.hold = 0; XMECH.armT = Rp.id !== null ? Rp.t0 : XMECH.armT; mcBoard(near); } } else XMECH.hold = Math.max(0, XMECH.hold - dt * 4);
     if (near && !LOAD.near) { LOAD.hold = XMECH.hold / XMECH.holdT * LOAD.holdT; try { eqPromptTick({ sub: 'mech' }); } catch (e) {} } }
-  for (const Q of XMECH.list) { if (Q.st === 'dead') { Q.t += dt; if (Q.t > XMECH.respawn) mcRespawn(Q); continue; } if (Q !== XMECH.cur) { Q.vel.set(0, 0, 0); Q.clamp = damp(Q.clamp, 0, 5, dt); mcLegs(Q, dt); } }
-  if (!M) { mcHud(null); return; }
+  for (const Q of XMECH.list) { if (Q.st === 'dead') { Q.t += dt; if (Q.t > XMECH.respawn) mcRespawn(Q); continue; } if (Q !== XMECH.cur) { Q.vel.set(0, 0, 0); Q.clamp = damp(Q.clamp, 0, 5, dt); Q.stand = damp(Q.stand, 0, 2.5, dt); mcLegs(Q, dt); } }
+  if (!M) { mcXray(false); mcHud(null); return; }
   M.t += dt;
-  if (M.st === 'board') { const u = mcSm(M.t / XMECH.boardT); /* her root rides an arc from the ground to under the seat (the pose puts her hips on it) */
-    P.pos.lerpVectors(M.from, M.pos, mcSm(M.t / (XMECH.boardT * .5))); P.vel.set(0, 0, 0); P.yaw += Math.atan2(Math.sin(M.legYaw - P.yaw), Math.cos(M.legYaw - P.yaw)) * Math.min(1, 8 * dt);
-    { const c0 = M.clamp; M.clamp = mcSm((M.t - XMECH.boardT * .55) / (XMECH.boardT * .4)); if (c0 < .02 && M.clamp >= .02) try { sfxSet('clang', .4, .6, .7); sfxSet('rumble', .25, .9, 1); } catch (e) {} } XMECH.camK = u;   /* the CLAMP: arms in, the arch down, the cuffs shut */
-    if (M.t >= XMECH.boardT) { M.st = 'ride'; M.t = 0; M.clamp = 1; P.pos.copy(M.pos); try { sfxSet('clang', .45, .55, .65); haptic(30); } catch (e) {} } }
+  if (M.st === 'board') { const J = XMECH.boardJ; M.root.updateMatrixWorld(true); const C = M.floor.getWorldPosition(_mcD);
+    if (M.t < J) { /* THE JUMP IN: up off the ground in an arc over the open tub, turning to face its way, then straight DOWN into it (the horizontal lands first, at 80 %) */
+      const u = M.t / J, h = mcSm(Math.min(1, u * 1.25)), y0 = M.from.y, y1 = C.y, yc = Math.max(y0, y1) + XMECH.jumpH;
+      P.pos.set(M.from.x + (C.x - M.from.x) * h, (1 - u) * (1 - u) * y0 + 2 * u * (1 - u) * yc + u * u * y1, M.from.z + (C.z - M.from.z) * h);
+      P.vel.set(0, (2 * (1 - u) * (yc - y0) + 2 * u * (y1 - yc)) / J, 0); P.grounded = false; P.jumpT = M.t; P.air = M.t;
+      P.yaw += Math.atan2(Math.sin(M.legYaw - P.yaw), Math.cos(M.legYaw - P.yaw)) * Math.min(1, 7 * dt); }
+    else { const t2 = M.t - J; if (!M.landed) { M.landed = true; try { sfxSlamX(.55, .46, .54); sfxSet('imp_metal', .3, .5, .6); haptic(30); for (let i = 0; i < 6; i++) puff(C.clone().add(new THREE.Vector3(rand(-.3, .3), .3, rand(-.3, .3))), new THREE.Vector3(rand(-1, 1), rand(.5, 1.4), rand(-1, 1)), .4, .15, .6, 0xcfc0d0, 0x6a5a70, false, .5, 2); } catch (e) {} }
+      P.pos.copy(M.pos); P.vel.set(0, 0, 0); P.grounded = true; P.jumpT = 99; P.air = 0; P.yaw = M.legYaw;
+      M.clamp = mcSm(t2 / .38); if (!M.shut && M.clamp > .02) { M.shut = true; try { sfxSet('clang', .45, .6, .7); } catch (e) {} }   /* the CLAMP: the doors swing shut, the fists close */
+      M.stand = mcSm((t2 - .32) / .6); if (!M.rose && M.stand > .02) { M.rose = true; try { sfxSet('rumble', .3, .7, .8); if (typeof drHiss === 'function') drHiss(.6, .3); } catch (e) {} }   /* and it STANDS */
+      if (t2 >= .95) { M.st = 'ride'; M.t = 0; M.clamp = M.stand = 1; try { sfxSet('clang', .4, .55, .65); haptic(20); } catch (e) {} } }
+    XMECH.camK = mcSm(M.t / (J + .95)); }
   else if (M.st === 'ride') { if (XMECH.exitHold > XMECH.exitT) { XMECH.exitHold = 0; mcOut(false); } XMECH.exitHold = keys.KeyG || LOAD.padHold ? XMECH.exitHold + dt : 0;
     M.vel.set((P.pos.x - M.pos.x) / Math.max(dt, 1e-3), 0, (P.pos.z - M.pos.z) / Math.max(dt, 1e-3)); M.pos.copy(P.pos);
     const sp = Math.hypot(M.vel.x, M.vel.z); if (sp > .3) { const want = Math.atan2(M.vel.x, M.vel.z); let a = want - M.legYaw; a = Math.atan2(Math.sin(a), Math.cos(a)); if (Math.abs(a) > 2.2) a = a - Math.sign(a) * Math.PI; M.legYaw += Math.sign(a) * Math.min(Math.abs(a), XMECH.turn * dt); }   /* (past ~125 deg the legs walk it backward instead of turning round) */
     { let a = P.yaw - M.torsoYaw; a = Math.atan2(Math.sin(a), Math.cos(a)); M.torsoYaw += a * Math.min(1, XMECH.torsoK * dt); } let tw = M.torsoYaw - M.legYaw; tw = Math.atan2(Math.sin(tw), Math.cos(tw)); if (Math.abs(tw) > 1.4) M.legYaw += (tw - Math.sign(tw) * 1.4);
     mcGuns(M, dt, M.fire); XMECH.camK = 1; }
-  else if (M.st === 'out') { const u = mcSm(M.t / XMECH.outT), fw = new THREE.Vector3(Math.sin(M.torsoYaw), 0, Math.cos(M.torsoYaw)), to = M.pos.clone().addScaledVector(fw, 1.9); to.y = floorBelow(to.x, to.z, M.pos.y + 1.5);
-    M.clamp = damp(M.clamp, 0, 9, dt); P.pos.lerpVectors(M.pos, to, u); P.vel.set(0, 0, 0); XMECH.camK = 1 - u; if (M.t >= XMECH.outT) mcLeft(); }
+  else if (M.st === 'out') { const A = XMECH.outA, J = XMECH.outJ; M.clamp = damp(M.clamp, 0, 9, dt); M.stand = damp(M.stand, 0, 5, dt);   /* the doors swing open, it kneels... */
+    if (M.t < A) { P.pos.copy(M.pos); P.vel.set(0, 0, 0); XMECH.camK = 1; }
+    else { if (!M.to) { M.root.updateMatrixWorld(true); M.from = M.floor.getWorldPosition(new THREE.Vector3()); const fw = new THREE.Vector3(Math.sin(M.torsoYaw), 0, Math.cos(M.torsoYaw)); M.to = M.pos.clone().addScaledVector(fw, 2.6); M.to.y = floorBelow(M.to.x, M.to.z, M.pos.y + 1.5); try { sfxSet('whoosh', .35, .85, 1); } catch (e) {} }
+      const u = Math.min(1, (M.t - A) / J), h = mcSm(Math.min(1, u * 1.1)), y0 = M.from.y, y1 = M.to.y, yc = Math.max(y0, y1) + 1.5;   /* ...and she JUMPS OUT forward over the doors */
+      P.pos.set(M.from.x + (M.to.x - M.from.x) * h, (1 - u) * (1 - u) * y0 + 2 * u * (1 - u) * yc + u * u * y1, M.from.z + (M.to.z - M.from.z) * h); P.vel.set(0, (2 * (1 - u) * (yc - y0) + 2 * u * (y1 - yc)) / J, 0); P.grounded = false; P.jumpT = M.t - A; P.air = M.t - A;
+      XMECH.camK = 1 - mcSm(u); if (u >= 1) { P.pos.copy(M.to); M.to = null; mcLeft(); return; } } }
+  mcXray(M.st === 'ride' || (M.st === 'board' && M.t >= XMECH.boardJ) || (M.st === 'out' && M.t < XMECH.outA));
   if (M.st !== 'ride') { M.vel.set(0, 0, 0); } mcLegs(M, dt);
   /* the camera: her follow rig eased out -- back and up over the cockpit */
   try { const C0 = XMECH.cam0, k = mcSm(XMECH.camK); if (C0) { TPS.dist = C0.td + (C0.td * XMECH.camD - C0.td) * k; TPS.hgt = C0.th + XMECH.camH * k; TPS.side = C0.ts * (1 + 1.2 * k); CAM.dist = C0.cd * (1 + .35 * k); CAM.hgt = C0.ch * (1 + .3 * k); } } catch (e) {}
   mcHud(M); }
+/* her X-RAY twins off while she is in the tub (the hull is hers, not cover: she showed as a cyan ghost through it). Hidden once; R.xrayOn held true so 10's look
+   sweep leaves them; on the way out xrayOn = false and the sweep shows them again within .5 s */
+function mcXray(inside) { const R = RECS[charId]; if (inside && R && R.scene && XMECH.xrHid !== R) { if (XMECH.xrHid) XMECH.xrHid.xrayOn = false; XMECH.xrHid = R; R.scene.traverse(o => { if (o.userData.xray) o.visible = false; }); R.xrayOn = true; }
+  else if (!inside && XMECH.xrHid) { XMECH.xrHid.xrayOn = false; XMECH.xrHid = null; } }
 function mcHud(M) { let el = XMECH.hud; if (!M || M.st !== 'ride') { if (el) el.style.display = 'none'; return; } if (!el) { el = XMECH.hud = document.createElement('div'); el.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 34px);transform:translateX(-50%);z-index:7;pointer-events:none;width:160px;height:8px;border-radius:4px;background:rgba(10,8,16,.6);border:1px solid rgba(120,240,255,.55);overflow:hidden';
     el.innerHTML = '<div style="height:100%;width:100%;background:linear-gradient(90deg,#ff3a90,#40e8ff)"></div>'; document.body.appendChild(el); } el.style.display = ''; el.firstChild.style.width = (100 * Math.max(0, M.hp) / XMECH.hpMax).toFixed(1) + '%'; }
 // ---- the damage: the mech takes what was meant for her (12e's absorber), wrecks at 0
@@ -153,9 +222,9 @@ if (typeof enAbsorbMe === 'function') enAbsorbMe = (ab => function (dmg, kind) {
 function mcHurt(M, n) { if (M.st === 'dead') return; M.hp -= n; try { sfxSet('imp_metal', .3, .6, .75); } catch (e) {} if (M.hp <= 0) mcWreck(M); }
 function mcWreck(M) { const P = player, rode = XMECH.cur === M; if (rode) { mcLeft(); P.vel.set(rand(-4, 4), 8, rand(-4, 4)); P.grounded = false; } M.st = 'dead'; M.t = 0; M.hp = 0;
   const c = M.pos.clone().add(new THREE.Vector3(0, 2.6, 0)); try { explode(c, 4.5, 2.2); setTimeout(() => { try { explode(c.clone().add(new THREE.Vector3(rand(-1, 1), -1, rand(-1, 1))), 3, 1.4); } catch (e) {} }, 220); } catch (e) {}
-  M.root.traverse(o => { if (o.isMesh && o.material !== XMCM.cyan && o.material !== XMCM.mark) { o.userData.m0 = o.userData.m0 || o.material; o.material = XMCM.wreck; } if (o.isMesh && (o.material === XMCM.cyan || o.material === XMCM.mark)) o.visible = false; });
+  M.root.traverse(o => { const lit = o.isMesh && (XMCM.lit.includes(o.userData.m0 || o.material) || XMCM.decals.includes(o.userData.m0 || o.material)); if (o.isMesh && !lit) { o.userData.m0 = o.userData.m0 || o.material; o.material = XMCM.wreck; } if (lit) o.visible = false; });
   M.torso.rotation.x = .35; M.bob = -.9; mcOrient(M); }
-function mcRespawn(M) { M.root.traverse(o => { if (o.isMesh && o.userData.m0) o.material = o.userData.m0; if (o.isMesh) o.visible = true; }); M.root.children[0] && (M.torso.rotation.x = 0); M.hp = XMECH.hpMax; M.st = 'park'; M.t = 0; M.pos.copy(M.home); M.legYaw = M.torsoYaw = M.homeYaw; M.bob = 0; mcOrient(M); for (const L of M.legs) mcPlantHome(M, L); }
+function mcRespawn(M) { M.root.traverse(o => { if (o.isMesh && o.userData.m0) o.material = o.userData.m0; if (o.isMesh) o.visible = true; }); M.root.children[0] && (M.torso.rotation.x = 0); M.hp = XMECH.hpMax; M.st = 'park'; M.clamp = M.stand = 0; mcGunMode(M); M.t = 0; M.pos.copy(M.home); M.legYaw = M.torsoYaw = M.homeYaw; M.bob = 0; mcOrient(M); for (const L of M.legs) mcPlantHome(M, L); }
 // ---- where they stand: the workshop pad, the city start, the debug row
 function mcSpawn(pos, yaw) { const M = mcBuild(pos, yaw); return M; }
 function mcFront(d = 7) { const P = player, p = P.pos.clone().add(new THREE.Vector3(Math.sin(P.yaw) * d, 0, Math.cos(P.yaw) * d)); p.y = floorBelow(p.x, p.z, P.pos.y + 3); return mcSpawn(p, P.yaw + Math.PI); }
@@ -168,5 +237,6 @@ setTimeout(() => { try { if (typeof rideExitReg === 'function') rideExitReg('mec
   if (window.JAX) window.JAX.mech = { XMECH, spawn: d => mcFront(d), board: () => mcBoard(XMECH.list.find(q => q.st === 'park')), out: () => mcOut(false), hurt: n => XMECH.cur && mcHurt(XMECH.cur, n), stat: () => ({ n: XMECH.list.length, cur: XMECH.cur ? { st: XMECH.cur.st, hp: Math.round(XMECH.cur.hp), legYaw: +XMECH.cur.legYaw.toFixed(2), torsoYaw: +XMECH.cur.torsoYaw.toFixed(2) } : null, steps: XMECH.steps, shots: XMECH.shots }) };
   if (typeof perfRow !== 'function') return; const b = document.createElement('button'); b.textContent = 'XMECH: SPAWN IN FRONT (walk up, HOLD interact to get in)'; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); mcFront(7); }); perfRow('DEBUG', b);
   { const c = document.createElement('button'), lc = () => c.textContent = 'XMECH IN THE CITY: ' + (XMECH.city ? 'ON (one parked near her start)' : 'OFF'); lc(); c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); XMECH.city = !XMECH.city; mcSave(); lc(); }); perfRow('DEBUG', c); }
+  { const c = document.createElement('button'), O = ['BOTH', 'GUN ARMS', 'GATLING'], lc = () => c.textContent = 'XO GUNS: ' + XMECH.guns + (XMECH.guns === 'BOTH' ? ' (fist barrels + the belly gatling)' : ''); lc(); c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); XMECH.guns = O[(O.indexOf(XMECH.guns) + 1) % O.length]; mcSave(); lc(); for (const M of XMECH.list) mcGunMode(M); }); perfRow('PLAYER & MOVES', c); }
   if (typeof perfStep !== 'function') return; const st = (lab, k, s, lo, hi, f) => perfStep(lab, () => XMECH[k], v => { XMECH[k] = Math.round(v * 100) / 100; mcSave(); }, s, lo, hi, f);
   st('XMECH: WALK SPEED (x her stick)', 'speed', .05, .2, 1, v => 'x' + (+v).toFixed(2)); st('XMECH: STEP TIME', 'stepT', .05, .25, 1, v => (+v).toFixed(2) + ' s'); st('XMECH: CAM BACK', 'camD', .1, 1, 4, v => 'x' + (+v).toFixed(1)); st('XMECH: CAM UP', 'camH', .1, 0, 5, v => (+v).toFixed(1) + ' m'); }, 0);
