@@ -1,0 +1,8 @@
+DEPLOY BALL + SPIDER WALKER (build 1 of 3), src/05zm_balls.js on the 05zk rig. Workshop (?sb=workshop): SPIDER BALL (+ENEMY for a target).
+Top row: she THROWS it (her throw clip) -> it bounces (2) + ROLLS (it turns by the distance it covers) -> settles, rights itself, a hop -> POPS (a ring of light sparks, a puff of
+ steam, a pop + chime: not a blast) -> the top shell hinges back, the lower halves fall open -> a 2-post RISER telescopes the body out of the bowl -> the side plates swing out ->
+ six legs swing out at the hip (staggered) -> each femur + tibia TELESCOPES out in 3 sections, the knees unfold -> it STANDS UP on IK (feet planted) -> head + mandibles + eyes wake.
+ (~3.2 s; every lock an overshoot + settle + clank / click, the servo pitch climbing, the lights last; nothing scales.)
+Bottom row: it WORKS -- a procedural TRIPOD GAIT (two groups of three take turns, a foot steps when it drifts from its home), it chases the nearest enemy test robot and BITES it
+ (robotHurt; headless: walked 4.6 m to it, stopped at 1.2 m, biting). The opened shells stay where it popped and flicker out.
+Perf DEBUG: BALL BUILD SPEED, SPIDER SPEED. Next builds: the HOVER DRONE, then the TURRET from a ball.
