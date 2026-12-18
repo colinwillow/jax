@@ -268,10 +268,11 @@ function fltMat() { const VS = 'varying vec2 vUv; void main() { vUv = uv; gl_Pos
         return mix(c, c * vec3(0.16, 0.1, 0.3) + vec3(0.02, 0.012, 0.05), k); }
       #endif
       void main() {
+        vec2 bu = vUv; float bE = 1.0;   /* (his, 2210: 'doubled lines' at FILTER BLEND 50 %) the lens bend applies to the WHOLE result: the blend's unfiltered sample goes through the SAME bent uv + edge */
       #ifdef CRT
         vec2 uv = vUv; float edge = 1.0;
-        if (uCurve > 0.5) { vec2 q = uv * 2.0 - 1.0; q *= 1.0 + vec2(q.y * q.y * 0.045, q.x * q.x * 0.065); uv = q * 0.5 + 0.5;
-          vec2 e = smoothstep(vec2(0.0), vec2(0.006, 0.008), uv) * smoothstep(vec2(0.0), vec2(0.006, 0.008), 1.0 - uv); edge = e.x * e.y; }
+        if (uCurve > 0.001) { vec2 q = uv * 2.0 - 1.0; q *= 1.0 + vec2(q.y * q.y * 0.045, q.x * q.x * 0.065) * uCurve; uv = q * 0.5 + 0.5;   /* uCurve: the CRT CURVE AMOUNT 0..1 */
+          vec2 e = smoothstep(vec2(0.0), vec2(0.006, 0.008), uv) * smoothstep(vec2(0.0), vec2(0.006, 0.008), 1.0 - uv); edge = e.x * e.y; } bu = uv; bE = edge;
         vec2 px = 1.0 / uRes; float ca = (0.6 + 1.4 * length(uv - 0.5)) * uK * 1.6 * px.x * uMask;
         vec3 c = vec3(C(uv + vec2(ca, 0.0)).r, C(uv).g, C(uv - vec2(ca, 0.0)).b);
         vec3 bl = (C(uv + vec2(2.0, 0.0) * px * uMask) + C(uv - vec2(2.0, 0.0) * px * uMask) + C(uv + vec2(4.5, 0.0) * px * uMask) + C(uv - vec2(4.5, 0.0) * px * uMask)) * 0.25;
@@ -298,7 +299,7 @@ function fltMat() { const VS = 'varying vec2 vUv; void main() { vUv = uv; gl_Pos
         gl_FragColor = vec4(c, 1.0);
       #endif
       #ifndef PIXEL
-        if (uBlend < 0.999) gl_FragColor.rgb = mix(C(vUv), gl_FragColor.rgb, uBlend);   /* FILTER BLEND: the unfiltered look frame <-> the filtered one (PIXEL has no full-res unfiltered frame) */
+        if (uBlend < 0.999) gl_FragColor.rgb = mix(C(bu) * bE, gl_FragColor.rgb, uBlend);   /* FILTER BLEND: the unfiltered look frame <-> the filtered one (PIXEL has no full-res unfiltered frame) */
       #endif
       }` }); }
 /* the palettes (sRGB): ramps of the game's look -- violet-navy shade, cyan, magenta, neutrals, warm skin / brick, orange-yellow, a little green */
@@ -334,7 +335,7 @@ function fltPass(R, q, F, prevT, W, H, Wd, Hd, cam) { const PX = F.mode === 'PIX
   U.tC.value = q.ft[q.fi].texture; U.tP.value = q.ft[q.fi ^ 1].texture; U.uRes.value.set(Wd, Hd); U.uLo.value.set(W, H);
   if (PX) { U.uPx.value = F.px; U.uOff.value.set(F.off ? F.off[0] : 0, F.off ? F.off[1] : 0); }
   if (def === 'TOON' || TC) { U.tZ.value = q.tzT || null; U.tZw.value = q.tzW || q.tzT || null; U.uFxM.value = q.fmOn ? 1 : 0; U.tFx.value = q.fmOn ? q.fm.texture : null; U.uInk.value = q.tzT ? (F.tW || 1) * Math.max(1, Math.round(R.getPixelRatio() * .75)) : 0; U.uNF.value.set(cam.near, cam.far); }
-  if (def === 'CRT' || TC) { const pr = R.getPixelRatio(); U.uK.value = F.crtK; U.uScan.value = Math.max(2, Math.round(F.scan * pr)); U.uMask.value = Math.max(1, Math.round(pr)); U.uCurve.value = F.curve ? 1 : 0; U.uGhost.value = F.ghost && q.fgv ? 1 : 0; U.uNoSM.value = F.ovl ? 1 : 0; }
+  if (def === 'CRT' || TC) { const pr = R.getPixelRatio(); U.uK.value = F.crtK; U.uScan.value = Math.max(2, Math.round(F.scan * pr)); U.uMask.value = Math.max(1, Math.round(pr)); U.uCurve.value = F.curveA != null ? Math.min(1, Math.max(0, F.curveA)) : (F.curve ? 1 : 0); U.uGhost.value = F.ghost && q.fgv ? 1 : 0; U.uNoSM.value = F.ovl ? 1 : 0; }
   U.uBlend.value = F.blend != null ? Math.min(1, Math.max(0, F.blend)) : 1;
   q.me.material = m; R.setRenderTarget(prevT); R.render(q.s, q.cam); q.fgv = 1; q.fi ^= 1; }
 export function postDraw(R, S, cam) {

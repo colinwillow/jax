@@ -564,3 +564,11 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
     - 0 chip overlaps, 0 off screen, 0 HUD buttons covered.
   - The old cause: each 62 px circle was clamped to the screen edge one by one, so the last two landed on the same spot.
 - (his: "the little icon flies in from the UPPER-LEFT corner") The fly-in now starts at the tapped tile. Its rect is read BEFORE the tray closes (a hidden element reads 0,0, the old start) and passed to thrSwapIn as a fixed rect. The flying disc carries the item's own icon; grenades fly in too. Measured: tap at (261, 455) -> the flight starts at (263, 457).
+
+## CRT CURVE AMOUNT + the blend through the lens (filter fix)
+- Bug (his, TOON+CRT, FILTER BLEND 50 %, CURVE on): the blend mixed the BENT filtered frame with the UNBENT original, so the corners showed doubled edges.
+- Fix (look.js fltPass): the lens warp runs first; the blend's unfiltered sample `C(bu) * bE` goes through the same bent uv and edge fade. One lens over the whole result.
+- New row in the perf / filter panel, CRT CURVE AMOUNT: OFF / 25 / 50 / 75 / 100 % (`jax.fltcurvea`). It scales the shader bend (`uCurve` 0..1) and the CRTOV overlay's tube corners.
+  - With no saved amount: CURVE on = 100 %, CURVE off = OFF.
+  - It is independent of FILTER BLEND.
+  - `F.curve` (and `jax.fltcurve`) stays in sync as amount > 0.
