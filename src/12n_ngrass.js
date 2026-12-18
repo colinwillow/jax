@@ -38,7 +38,7 @@ function ngrassMake(o) { const cv = NGR.blade === 'CURVED', n = (cv ? NGR.NC : N
   m.frustumCulled = false; m.name = o.name || 'ngrass'; m.userData.noLook = 1; scene.add(m); NGR.list.push(m); return m; }
 function ngrassTick(dt) { NGR.u.uT.value += dt || 0; try { NGR.u.uC.value.copy(camera.position); } catch (e) {} }
 setTimeout(() => { if (window.JAX) window.JAX.ngrass = { NGR, make: ngrassMake };
-  if ((typeof NVM !== 'undefined' && NVM.on) || (typeof NAT !== 'undefined' && NAT.on) || (typeof BRD !== 'undefined' && BRD.on)) if (typeof perfRow === 'function') { const b = document.createElement('button'), l = () => b.textContent = 'GRASS DENSITY: ' + NGR.dens + ' (' + NGR.N[NGR.dens] / 1000 + 'k blades) -- next load'; l();
+  if (typeof perfRow === 'function') {   /* (always: NGRASS also runs in the tunnels + the city's live nature) */ const b = document.createElement('button'), l = () => b.textContent = 'GRASS DENSITY: ' + NGR.dens + ' (' + NGR.N[NGR.dens] / 1000 + 'k blades) -- next load'; l();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); NGR.dens = { LOW: 'MED', MED: 'HIGH', HIGH: 'LOW' }[NGR.dens]; try { localStorage.setItem('jax.ngrass', NGR.dens); } catch (er) {} l(); }); perfRow('MISC', b);
     const c = document.createElement('button'), lc = () => c.textContent = 'GRASS BLADE: ' + NGR.blade + (NGR.blade === 'CURVED' ? ' (3 segments, a bend each)' : ' (one triangle)') + ' -- next load'; lc();
     c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); NGR.blade = NGR.blade === 'CURVED' ? 'FLAT' : 'CURVED'; try { localStorage.setItem('jax.ngblade', NGR.blade); } catch (er) {} lc(); }); perfRow('MISC', c); } }, 0);
