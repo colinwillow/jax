@@ -190,7 +190,7 @@ function tkPrompt() { const T = TRK, R = pads.R; if (typeof bkP === 'undefined')
   bkPf.setAttribute('stroke-dashoffset', (402.1 * (1 - clamp(T.hold / .4, 0, 1))).toFixed(1)); if (bkPt.textContent !== 'DRIVE') bkPt.textContent = 'DRIVE'; }
 /* the frame hooks (10): the ride eats the sticks first; after the frame, her seat + the chase cam */
 function truckPre(P, dt) { const T = TRK; if (selecting || !T.on || GF.local) return;
-  if (!T.built) { if (!model || document.getElementById('load')) return; T.built = true; if (!T.root) tkModel(); const p = tkSpot(P.pos); if (p) tkPlace(p, P.yaw + Math.PI / 2); else T.root.visible = false; return; }
+  if (!T.built) { if (!model || document.getElementById('load')) return; T.built = true; if (!T.root) tkModel(); const p = tkSpot(P.pos); if (p) tkPlace(p, P.yaw + Math.PI / 2); else if (!truckSpawn(true)) T.root.visible = false; return; }
   if (!T.root || !T.root.visible) return;
   if (T.ride && typeof rideJumpTap === 'function' && rideJumpTap()) { tkOff(P, false); input.jump = false; }
   const I = tkInput(); if (T.ride) { input.move.set(0, 0); input.jump = input.roll = input.swing = input.slide = input.slam = false; input.rollQ = input.swingQ = 0; P.jumpBuf = 0; }
