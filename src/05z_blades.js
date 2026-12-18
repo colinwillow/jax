@@ -104,6 +104,10 @@ function skGrad(x, y, z) { if (skArena()) return arnGrad(x, y, z); if (QPV.list.
      (bladeGround: p += n * sdf) lifts her straight onto the tread, grounded (07f STEP GLIDE smooths the drawn height) */
   if (STEPA.on) { const e2 = .06, dx2 = (skFloor(x + e2, z, q) - h0) / e2, dz2 = (skFloor(x, z + e2, q) - h0) / e2; if (Math.abs(dx - dx2) > STEPA.tol) { dx = Math.abs(dx2) <= 1.5 ? dx2 : 0; STEPA.n++; } if (Math.abs(dz - dz2) > STEPA.tol) { dz = Math.abs(dz2) <= 1.5 ? dz2 : 0; STEPA.n++; } }
   if (!(Math.abs(dx) <= 1.5)) dx = 0; if (!(Math.abs(dz) <= 1.5)) dz = 0; return _zgG.set(dx, -1, dz).normalize(); }
+var LIPE = { on: (() => { try { return localStorage.getItem('jax.lipe') !== 'OFF'; } catch (e) { return true; } })(), t: .2, pop: 2.6, n: 0 };
+setTimeout(() => { if (window.JAX) window.JAX.lipe = LIPE; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'LIP EASE: ' + (LIPE.on ? 'ON (over a vert lip her body eases to upright, no snap, no half roll)' : 'OFF (the old snap)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); LIPE.on = !LIPE.on; try { localStorage.setItem('jax.lipe', LIPE.on ? 'ON' : 'OFF'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b);
+  if (typeof perfStep === 'function') perfStep('LIP EASE TIME', () => LIPE.t, v => { LIPE.t = Math.round(v * 100) / 100; }, .05, .05, .6, v => (+v).toFixed(2) + ' s'); }, 0);
 var STEPA = { on: (() => { try { return localStorage.getItem('jax.stepa') !== 'OFF'; } catch (e) { return true; } })(), tol: .2, n: 0 };
 setTimeout(() => { if (window.JAX) window.JAX.stepa = STEPA; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'BLADE STEP ASSIST: ' + (STEPA.on ? 'ON (curbs / stair treads roll up as a step, grounded)' : 'OFF (the riser reads as a ramp: a hop)'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); STEPA.on = !STEPA.on; try { localStorage.setItem('jax.stepa', STEPA.on ? 'ON' : 'OFF'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
@@ -288,13 +292,18 @@ function bladeGround(P, S, dt, wish, mag, boosting) { const B = BLADES, p = P.po
 function bladeLeave(P, S, nrm, stall) { S.gnd = false; S.air = 0; S.drift = 0; S.aimArm = true; const v = S.v;
   if (RAMPJ.on && typeof jkRampH === 'function') { const h = jkRampH(P.pos.x - v.x * .05, P.pos.z - v.z * .05, P.pos.y); if (h !== null && h > .3) { S.jkAir = RAMPJ.win; S.jkN = (S.jkN || new THREE.Vector3()).copy(nrm); } }   /* (2031) off a ramp's lip: the late-ollie window opens */
   /* (2020) off the top of a city VERT WALL going up: onto the ROOF -- her flight's horizontal set so it comes down QPV.onto m past the edge (no auto 180: the roof is the landing) */
-  if (!skArena() && QPV.list.length && v.y > 2 && !stall) { const Q = qpTopAt(P.pos); if (Q) { v.y = Math.min(v.y, Math.sqrt(2 * BLADES.g * Math.max(.5, Q.Hv + QPV.over - P.pos.y)));   /* the apex at most QPV.over m over the roof: she clears the edge at any speed, never a 14 m drop onto it */
-    const t = 2 * v.y / BLADES.g, h = (Q.gap + Math.min(QPV.onto, Q.depth * .33)) / t, a = v.x * Q.nx + v.z * Q.nz; v.x += Q.nx * (-h - a); v.z += Q.nz * (-h - a); S.vertTurn = 0; S.bq = (S.bq || new THREE.Quaternion()).setFromAxisAngle(_zbY, Math.atan2(-Q.nx, -Q.nz)); S.bqG = false; QPV.launches++; return; } }   /* her air body UPRIGHT, facing the roof: she lands on her wheels (a wall-pitched body landed mid-turn = the land roll, off a small roof) */
+  if (!skArena() && QPV.list.length && v.y > (LIPE.on ? .3 : 2) && !stall) { const Q = qpTopAt(P.pos); if (Q) { if (LIPE.on) v.y = Math.max(v.y, LIPE.pop); v.y = Math.min(v.y, Math.sqrt(2 * BLADES.g * Math.max(.5, Q.Hv + QPV.over - P.pos.y)));   /* the apex at most QPV.over m over the roof: she clears the edge at any speed, never a 14 m drop onto it */
+    const t = 2 * v.y / BLADES.g, h = (Q.gap + Math.min(QPV.onto, Q.depth * .33)) / t, a = v.x * Q.nx + v.z * Q.nz; v.x += Q.nx * (-h - a); v.z += Q.nz * (-h - a); S.vertTurn = 0; S.bq = (S.bq || new THREE.Quaternion()).setFromAxisAngle(_zbY, Math.atan2(-Q.nx, -Q.nz)); S.bqG = false; QPV.launches++;
+    /* (2225, Colin: 'at the lip she SNAPS straight upright in one frame, then jumps halfway into a roll') LIP EASE: her air body starts as her WALL body (parallel to the
+       face) and eases to that upright one over LIPE.t s (bladeAir); a landing mid-ease is no land roll -- the ground tilt eases her the rest of the way */
+    if (LIPE.on && BLADES.airRot && RIDE.tq) { S.lipQ = (S.lipQ || new THREE.Quaternion()).copy(S.bq); S.bq.copy(RIDE.tq).multiply(_zbQ.setFromAxisAngle(_zbY, P.yaw - (S.swiv || 0))); S.lip0 = (S.lip0 || new THREE.Quaternion()).copy(S.bq); S.lipT = 0; S.spinW = null; S.afRem = null; S.qpT = .4; LIPE.n++; }   /* (no stale wall-ride spin for FLIP LAND to finish as a 360; the face she just left is not a landing for .4 s) */
+    return; } }   /* her air body UPRIGHT, facing the roof: she lands on her wheels (a wall-pitched body landed mid-turn = the land roll, off a small roof) */
   if (stall && BLADES.airRot && RIDE.tq) { S.bq = (S.bq || new THREE.Quaternion()).copy(RIDE.tq).multiply(_zbQ.setFromAxisAngle(_zbY, P.yaw - (S.swiv || 0))); S.bqG = false; }   /* (1719) the stall's air body = her wall body NOW (taken a frame later, the tilt had already eased toward upright: the swing) */
   if (nrm.y < BLADES.vertAt && !stall) { const nh = Math.hypot(nrm.x, nrm.z) || 1, ix = nrm.x / nh, iz = nrm.z / nh, out = -(v.x * ix + v.z * iz); v.x += ix * (Math.max(0, out) + BLADES.vertIn); v.z += iz * (Math.max(0, out) + BLADES.vertIn);
     const air = 2 * Math.max(.5, v.y) / BLADES.g; S.vertTurn = Math.PI; S.vertRate = Math.min(4 * Math.PI, Math.PI / Math.max(.15, air * .6)); if (S.H.x * S.H.x + S.H.z * S.H.z < .04) S.H.set(-ix * S.stance, 0, -iz * S.stance); }   /* VERT: straight up, and an auto 180 so she lands rolling back in */
   else S.vertTurn = 0; }
 function bladeAir(P, S, dt, wish, mag) { const B = BLADES, p = P.pos, v = S.v; S.air += dt;
+  if (S.qpT > 0) S.qpT -= dt; if (S.lipQ && S.bq) { S.lipT += dt; const k = zbSm(0, 1, S.lipT / LIPE.t); S.bq.copy(S.lip0).slerp(S.lipQ, k); if (k >= 1) S.lipQ = null; }   /* (2225) LIP EASE */
   v.y = Math.max(-34, v.y - B.g * dt);
   /* (Colin on 1625: "if it thinks you've left the wall it turns you from 90 deg straight to upright. You need to STAY ALIGNED with the wall and orient yourself")
      AIR ROTATE (perf BLADES AIR CONTROL, default): off a surface she KEEPS her body's orientation (S.bq, taken at the take-off from what is drawn); the left
@@ -361,7 +370,7 @@ function bladeAir(P, S, dt, wish, mag) { const B = BLADES, p = P.pos, v = S.v; S
   if (!ARNCEIL.on && p.y > top) { const s2 = skSDF(p.x, p.y, p.z); if (s2 > -.3) { const g = skGrad(p.x, p.y, p.z); _zbT.set(g.x, 0, g.z); if (_zbT.lengthSq() > 1e-6) { _zbT.normalize(); p.addScaledVector(_zbT, -(s2 + .3)); const o = v.x * _zbT.x + v.z * _zbT.z; if (o > 0) { v.x -= _zbT.x * o; v.z -= _zbT.z * o; } } }
     if (p.y > ARN.H - .6) { p.y = ARN.H - .6; v.y = Math.min(v.y, 0); } return; }
   // LANDING ("below the surface is below the surface, whichever way she is going")
-  const s = skSDF(p.x, p.y, p.z); if (s >= 0 && S.air > .05) { bladeN(p, _zbN); p.addScaledVector(skGrad(p.x, p.y, p.z), -s - .001);
+  const s = skSDF(p.x, p.y, p.z); if (s >= 0 && S.air > .05 && !(S.qpT > 0 && bladeN(p, _zbN).y < .6)) { bladeN(p, _zbN); p.addScaledVector(skGrad(p.x, p.y, p.z), -s - .001);
     const v0 = v.length(), into = Math.max(0, -v.dot(_zbN)); v.addScaledVector(_zbN, into); const v1 = v.length(), graze = Math.max(0, Math.min(1, 1 - into / Math.max(v0, 1e-3)));
     if (v1 > 1e-3) v.multiplyScalar(1 + (v0 / v1 - 1) * .85 * graze * graze);
     if (_zbN.y < -.3 && v.length() < ARNCEIL.minV) { v.addScaledVector(_zbN, 1.5); return; }   /* (1647) the CEILING: too slow to stick = a bounce off it, she stays in the air */
@@ -369,7 +378,7 @@ function bladeAir(P, S, dt, wish, mag) { const B = BLADES, p = P.pos, v = S.v; S
     S.H.addScaledVector(_zbN, -S.H.dot(_zbN)); if (S.H.lengthSq() < 1e-6) S.H.copy(v); S.H.addScaledVector(_zbN, -S.H.dot(_zbN)).normalize();
     _zbT.copy(v).addScaledVector(_zbN, -v.dot(_zbN)); const vs = _zbT.length();
     if (vs > B.landMinV) { _zbT.divideScalar(vs); const c = S.H.dot(_zbT), ok = Math.cos(B.landOk * Math.PI / 180); S.stance = c >= 0 ? 1 : -1; if (Math.abs(c) < ok) S.H.copy(_zbT).multiplyScalar(S.stance); }
-    if (AIRLAND.mode === 'ROLL' && S.bq && _zgU.set(0, 1, 0).applyQuaternion(S.bq).dot(_zbN) < Math.cos(AIRLAND.near)) { S.djLoop = false; S.djPh = null; const F = typeof LROLL !== 'undefined' && LROLL.mode === 'TUCK' && typeof lrollFromBq === 'function' ? lrollFromBq(P, S) : null; if (!(F && lrollTuck(P, v, F))) landRoll(P, v); }   /* (05zt LAND ROLL: TUCK) */   /* (1784) down mid-turn: the ROLL out, along her travel, momentum kept (the skates take her back after it) */
+    if (S.lipQ) S.lipQ = null; else if (AIRLAND.mode === 'ROLL' && S.bq && _zgU.set(0, 1, 0).applyQuaternion(S.bq).dot(_zbN) < Math.cos(AIRLAND.near)) { S.djLoop = false; S.djPh = null; const F = typeof LROLL !== 'undefined' && LROLL.mode === 'TUCK' && typeof lrollFromBq === 'function' ? lrollFromBq(P, S) : null; if (!(F && lrollTuck(P, v, F))) landRoll(P, v); }   /* (05zt LAND ROLL: TUCK) */   /* (1784) down mid-turn: the ROLL out, along her travel, momentum kept (the skates take her back after it) */
     S.gnd = true; S.vertTurn = 0; P.landT = 0; S.landHard = into; S.lbV = into;   /* (1836 SKATE LAND BEND) */
     if (into > 6) { try { sfxSet('land', Math.min(.6, into * .04), .9, 1.1); } catch (e) {} } } }
 // ---------------------------------------------------------------- HIS MOVE BRAIN (girlAnimMoves r159): animation is WEIGHTS, not crossfades -- each frame a table {clip: weight}
