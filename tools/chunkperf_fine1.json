@@ -1,0 +1,354 @@
+{
+ "dbg": [],
+ "unl": [],
+ "frames": 241,
+ "cpu": {
+  "avg": 42.3,
+  "p95": 66.8,
+  "worst": 91.2
+ },
+ "worstCh": [
+  {
+   "t": 65548,
+   "cpu": 63.4,
+   "top": [
+    "updateChunks 23.6",
+    "lookRender 21.3",
+    "updateAppear 9.5",
+    "timeTick 2.2",
+    "weather 1.0"
+   ],
+   "ch": 23.6,
+   "ap": 9.5
+  },
+  {
+   "t": 76312,
+   "cpu": 64.9,
+   "top": [
+    "lookRender 32.4",
+    "updateChunks 22.9",
+    "timeTick 1.4",
+    "weather 0.6",
+    "netStep 0.2"
+   ],
+   "ch": 22.9
+  },
+  {
+   "t": 45998,
+   "cpu": 62.6,
+   "top": [
+    "lookRender 25.4",
+    "updateChunks 19.2",
+    "updateAppear 4.6",
+    "timeTick 2.8",
+    "weather 1.3"
+   ],
+   "ch": 19.2,
+   "ap": 4.6
+  },
+  {
+   "t": 81452,
+   "cpu": 45.2,
+   "top": [
+    "updateChunks 19.2",
+    "lookRender 13.0",
+    "updateAppear 4.1",
+    "updateDebris 2.3",
+    "timeTick 1.4"
+   ],
+   "ch": 19.2,
+   "ap": 4.1
+  },
+  {
+   "t": 89826,
+   "cpu": 70,
+   "top": [
+    "updateChunks 18.9",
+    "lookRender 17.8",
+    "updateAppear 5.8",
+    "updateDebris 2.9",
+    "timeTick 1.6"
+   ],
+   "ch": 18.9,
+   "ap": 5.8
+  },
+  {
+   "t": 80918,
+   "cpu": 41.2,
+   "top": [
+    "updateChunks 18.8",
+    "lookRender 12.7",
+    "updateDebris 2.4",
+    "timeTick 1.2",
+    "lootTick 0.6"
+   ],
+   "ch": 18.8
+  },
+  {
+   "t": 38841,
+   "cpu": 81.9,
+   "top": [
+    "lookRender 48.0",
+    "updateChunks 18.7",
+    "updateAppear 4.4",
+    "timeTick 3.0",
+    "weather 1.3"
+   ],
+   "ch": 18.7,
+   "ap": 4.4
+  },
+  {
+   "t": 76609,
+   "cpu": 89.7,
+   "top": [
+    "updateRockets 33.0",
+    "updateChunks 18.2",
+    "lookRender 16.7",
+    "updateDebris 10.3",
+    "updateAppear 4.8"
+   ],
+   "ch": 18.2,
+   "ap": 4.8
+  },
+  {
+   "t": 53243,
+   "cpu": 43.9,
+   "top": [
+    "updateChunks 17.6",
+    "lookRender 13.6",
+    "updateAppear 5.2",
+    "timeTick 1.6",
+    "weather 0.6"
+   ],
+   "ch": 17.6,
+   "ap": 5.2
+  },
+  {
+   "t": 80682,
+   "cpu": 38.1,
+   "top": [
+    "updateChunks 17.2",
+    "lookRender 10.4",
+    "updateDebris 2.2",
+    "timeTick 2.0",
+    "lootTick 0.8"
+   ],
+   "ch": 17.2
+  }
+ ],
+ "worstAp": [
+  {
+   "t": 66287,
+   "cpu": 56.6,
+   "top": [
+    "lookRender 17.2",
+    "updateAppear 15.7",
+    "updateChunks 8.7",
+    "warpTick 3.0",
+    "arrTick 2.9"
+   ],
+   "ap": 15.7,
+   "ch": 8.7
+  },
+  {
+   "t": 66655,
+   "cpu": 57.1,
+   "top": [
+    "lookRender 22.4",
+    "updateAppear 14.9",
+    "updateChunks 9.5",
+    "timeTick 3.0",
+    "weather 1.3"
+   ],
+   "ap": 14.9,
+   "ch": 9.5
+  },
+  {
+   "t": 67366,
+   "cpu": 60.3,
+   "top": [
+    "lookRender 24.4",
+    "updateAppear 11.8",
+    "updateChunks 8.0",
+    "timeTick 3.2",
+    "warpTick 2.7"
+   ],
+   "ap": 11.8,
+   "ch": 8
+  },
+  {
+   "t": 65934,
+   "cpu": 67.4,
+   "top": [
+    "lookRender 16.9",
+    "updateAppear 11.3",
+    "updateChunks 11.1",
+    "timeTick 3.0",
+    "hiveTick 1.3"
+   ],
+   "ap": 11.3,
+   "ch": 11.1
+  },
+  {
+   "t": 65133,
+   "cpu": 60.8,
+   "top": [
+    "lookRender 21.2",
+    "timeTick 12.4",
+    "updateAppear 10.0",
+    "updateChunks 9.2",
+    "weather 6.0"
+   ],
+   "ap": 10,
+   "ch": 9.2
+  },
+  {
+   "t": 89393,
+   "cpu": 57.3,
+   "top": [
+    "lookRender 19.7",
+    "updateChunks 14.3",
+    "updateAppear 10.0",
+    "updateDebris 3.8",
+    "timeTick 2.6"
+   ],
+   "ch": 14.3,
+   "ap": 10
+  }
+ ],
+ "gens": [
+  {
+   "at": 233445.5,
+   "id": "1,-10",
+   "pre": 12.2,
+   "city": 19.5,
+   "pieces": 4.8,
+   "props": 13.2,
+   "faces": 64.9,
+   "hive": 0,
+   "beacons": 0.8,
+   "rails": 0,
+   "vert": 0,
+   "beacons+rails": 3.8,
+   "appear0": 12.5,
+   "cells": 4773,
+   "ms": 4904.7,
+   "wall": 3707.4
+  },
+  {
+   "at": 220485,
+   "id": "10,-9",
+   "pre": 10.9,
+   "city": 32.1,
+   "pieces": 2.2,
+   "props": 10,
+   "faces": 60,
+   "hive": 0.7,
+   "beacons": 1.8,
+   "rails": 0,
+   "vert": 17.4,
+   "beacons+rails": 0,
+   "appear0": 18.2,
+   "cells": 4550,
+   "ms": 4703.3,
+   "wall": 3447.6
+  },
+  {
+   "at": 99624,
+   "id": "1,-7",
+   "pre": 16.3,
+   "city": 24,
+   "pieces": 2.4,
+   "props": 11,
+   "faces": 43.8,
+   "hive": 2.4,
+   "beacons": 0,
+   "rails": 0,
+   "vert": 0,
+   "beacons+rails": 0.1,
+   "appear0": 17,
+   "cells": 3303,
+   "ms": 3420,
+   "wall": 117
+  },
+  {
+   "at": 191398.8,
+   "id": "1,-5",
+   "pre": 6.3,
+   "pieces": 6.5,
+   "props": 10.1,
+   "faces": 27.3,
+   "hive": 0,
+   "beacons": 0,
+   "rails": 0,
+   "vert": 0,
+   "beacons+rails": 6.3,
+   "appear0": 12.8,
+   "cells": 2055,
+   "ms": 2124.3,
+   "wall": 1923.6
+  },
+  {
+   "at": 210526.5,
+   "id": "0,-9",
+   "pre": 14.9,
+   "city": 9.6,
+   "pieces": 0.7,
+   "props": 6.5,
+   "faces": 24.5,
+   "hive": 18.4,
+   "beacons": 1.9,
+   "rails": 0,
+   "vert": 9.2,
+   "beacons+rails": 0.1,
+   "appear0": 8.6,
+   "cells": 1951,
+   "ms": 2045.4,
+   "wall": 3081.3
+  }
+ ],
+ "mx": [
+  [
+   "lookRender",
+   57.2
+  ],
+  [
+   "updateRockets",
+   33
+  ],
+  [
+   "updateChunks",
+   23.6
+  ],
+  [
+   "updateAppear",
+   15.7
+  ],
+  [
+   "timeTick",
+   12.4
+  ],
+  [
+   "updateDebris",
+   10.3
+  ],
+  [
+   "weather",
+   6
+  ],
+  [
+   "warpTick",
+   4.7
+  ],
+  [
+   "arrTick",
+   4.6
+  ],
+  [
+   "hiveTick",
+   4.2
+  ]
+ ],
+ "label": "fine1",
+ "errs": []
+}
