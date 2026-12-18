@@ -1,0 +1,6 @@
+Drones stay close (Colin: the radar power-up "flew up into the sky and I never saw it again"), headless ?sb=workshop, she runs in a turning circle for 100 s.
+RADAR drone: now his battle_drone_01 model (green scan ring turning under it + a green beacon; guns hidden) and it hovers over + behind her LEFT shoulder in the camera's
+frame (2.6-5 m above her; RADAR.near, sx/sy). Helper keeps the right shoulder (CLOSE leash, unchanged). Log: both "vis" true and 3.4-4.7 m above her the whole run,
+except two moments where she ran off the workshop edge and fell (both drones followed the camera and came back within ~6 s).
+LEAVE (both): stops, spins up, rises a little, shrinks over ~0.8 s into a puff + sparks of its colour, "RADAR DRONE DONE" / "DRONE DONE" -- seen on screen (frames 3-5).
+Frames: drones_stay_close.jpg = [both beside her] [her falling off the edge: test artifact] [leave 1] [leave 2] [gone, puff].
