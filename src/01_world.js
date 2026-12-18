@@ -1286,11 +1286,12 @@ function updateChunks() {
     if (typeof SKPK !== 'undefined' && SKPK.on && skpSkip(cx, cz)) continue;
     if (typeof FRX !== 'undefined' && FRX.on && frxSkip(cx, cz)) continue;   /* (12n FRACTURE) the lot is the houses' */   /* (12l SKATE PARK) the block's footprint is the park's */
     if (typeof NAT !== 'undefined' && NAT.on && natSkip(cx, cz)) continue;   /* (12m BACK TO NATURE) only the fixed slice */
+    if (typeof BRD !== 'undefined' && BRD.on) continue;   /* (12q THE BOARD) no city chunks: the board is the world */
     if (chunks.has(cx + ',' + cz)) continue;
     const d = Math.hypot(cx * cs - P.pos.x, cz * cs - P.pos.z), dl = Math.hypot(cx * cs - ax, cz * cs - az);
     if (d < CH.load && dl < bd) { bd = dl; best = [cx, cz]; }
   }
-  if (LMG.on && !(best && bd < cs)) { /* (1943) a landmark ahead, built early (unless the ground under her is missing) */ const [LX, LZ] = lmCell(pcx, pcz); let lb = null, ld = 1e9;
+  if (LMG.on && !(typeof BRD !== 'undefined' && BRD.on) && !(best && bd < cs)) { /* (1943) a landmark ahead, built early (unless the ground under her is missing) */ const [LX, LZ] = lmCell(pcx, pcz); let lb = null, ld = 1e9;
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const sp = lmSpot(LX + a, LZ + b); if (chunks.has(sp[0] + ',' + sp[1]) || hubStrip(sp[0], sp[1]) || (typeof TER !== 'undefined' && TER.on && terSkip(sp[0], sp[1])) || (typeof SKPK !== 'undefined' && SKPK.on && skpSkip(sp[0], sp[1])) || (typeof NAT !== 'undefined' && NAT.on && natSkip(sp[0], sp[1]))) continue; const d = Math.hypot(sp[0] * cs - P.pos.x, sp[1] * cs - P.pos.z), dl = Math.hypot(sp[0] * cs - ax, sp[1] * cs - az);
       if (d < LMG.ahead && dl < ld) { ld = dl; lb = sp; } }
     if (lb) { best = lb; LMG.built.push([Math.round(performance.now()), lb[0] + ',' + lb[1], Math.round(Math.hypot(lb[0] * cs - P.pos.x, lb[1] * cs - P.pos.z))]); if (LMG.built.length > 40) LMG.built.shift(); } }

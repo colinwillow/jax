@@ -33,16 +33,8 @@ NVM.treeMax = (() => { try { const v = +localStorage.getItem('jax.nvmtrees'); re
 const NVMASK = `uniform sampler2D uW; uniform vec2 uDim;
   vec3 nvW(vec2 t, vec2 w) { t += (vec2(nn(w * .085), nn(w * .085 + 17.3)) - .5) * 1.5 + (vec2(nn(w * .33 + 3.1), nn(w * .33 + 9.7)) - .5) * .55;   /* warped: blobby, ragged */
     return (texture2D(uW, t / uDim).rgb * 2. + texture2D(uW, (t + vec2(.75, .75)) / uDim).rgb + texture2D(uW, (t + vec2(-.75, .75)) / uDim).rgb + texture2D(uW, (t + vec2(.75, -.75)) / uDim).rgb + texture2D(uW, (t + vec2(-.75, -.75)) / uDim).rgb) / 6.; }`;
-function nvmBuild() { NVM.built = true; const N = TER.N, NR = TER.NR, M = N * NR, s = TER.tile; NVMS.uDim.value.set(N, NR); NVMS.uMac.value.set(NVM.sideOf[0] === 2 ? TER.teams[0].col : TER.teams[1].col);
-  const D = new Uint8Array(M * 4); const tex = NVM.tex = new THREE.DataTexture(D, N, NR, THREE.RGBAFormat, THREE.UnsignedByteType); tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false; tex.flipY = false; tex.needsUpdate = true;
-  NVMS.uW = { value: tex }; NVMS.uO = { value: new THREE.Vector2(terCX() - TER.half, terCZ() - TER.half) }; NVMS.uH = { value: TER.half }; NVMS.uA = { value: TER.armH }; NVMS.uTile = { value: s };
-  NVM.last = new Int8Array(M).fill(0); NVM.wN = new Float32Array(M); NVM.wM = new Float32Array(M); NVM.fr = new Float32Array(M); NVM.tiles = 0; for (let q = 0; q < M; q++) if (TER.onB[q]) NVM.tiles++;
-  // THE GROUND: one plane over the plus box + a quad per deck (aT = continuous tile coords into the texture; aG = 1 on the street: clipped to the plus)
-  const pos = [], at = [], ag = [], quad = (x0, z0, x1, z1, y, t0, r0, t1, r1, g) => { const c = [[x0, z0, t0, r0], [x1, z0, t1, r0], [x1, z1, t1, r1], [x0, z1, t0, r1]]; for (const k of [0, 2, 1, 0, 3, 2]) { pos.push(c[k][0], y, c[k][1]); at.push(c[k][2], c[k][3]); ag.push(g); } };
-  const ox = terCX() - TER.half, oz = terCZ() - TER.half; quad(ox, oz, ox + N * s, oz + N * s, SW.h + .045, 0, 0, N, N, 1);
-  for (const Dk of TER.decks) quad(Dk.x0, Dk.z0, Dk.x1, Dk.z1, Dk.y + .05, 0, Dk.row, Dk.nx, Dk.row + Dk.nz, 0);
-  const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gg.setAttribute('aT', new THREE.Float32BufferAttribute(at, 2)); gg.setAttribute('aG', new THREE.Float32BufferAttribute(ag, 1));
-  const gm = new THREE.Mesh(gg, new THREE.ShaderMaterial({ uniforms: NVMS, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, toneMapped: false,
+// (the ground material, shared with 12q THE BOARD: aT = continuous cell coords into uW; aG = 1 = clip to the territory plus)
+function nvmGroundMat(NVMS) { return new THREE.ShaderMaterial({ uniforms: NVMS, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, toneMapped: false,
     vertexShader: `attribute vec2 aT; attribute float aG; varying vec2 vT, vW; varying float vG, vD; void main() { vT = aT; vG = aG; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xz; vec4 mv = viewMatrix * w; vD = -mv.z; gl_Position = projectionMatrix * mv; }`,
     fragmentShader: GLN + NVSUN + NVMASK + NGPAINT + `uniform float uT, uDay, uNight, uH, uA; uniform vec2 uO; uniform vec3 uMac; varying vec2 vT, vW; varying float vG, vD;
       void main() { if (vG > .5) { vec2 X = vW - uO, c = abs(X - uH); if (!((c.x <= uA && c.y <= uH) || (c.x <= uH && c.y <= uA))) discard; }
@@ -66,13 +58,24 @@ function nvmBuild() { NVM.built = true; const N = TER.N, NR = TER.NR, M = N * NR
           vec3 c = vec3(.055, .06, .075) * (.75 + .5 * nn(vW * 3.)) + vec3(.03) * step(.5, nh(floor(vW / 2.) + 1.)) + vec3(.12) * riv;
           float front = 1. - smoothstep(.0, .07 + .05 * fr, m - .5); c += uMac * seam * .3 * smoothstep(.55, .7, m) + uMac * tr * (.18 + 1.3 * pulse) * smoothstep(.6, .75, m) + uMac * cont * .35;
           c += uMac * front * (1.1 + 1.4 * fr) + vec3(.6) * front * fr * .5; col = mix(col, c * (.8 + .25 * uDay), mm); A = max(A, mm); }
-        float fade = 1. - smoothstep(110., 200., vD); if (A * fade < .01) discard; gl_FragColor = vec4(col, A * fade); }` }));
+        float fade = 1. - smoothstep(110., 200., vD); if (A * fade < .01) discard; gl_FragColor = vec4(col, A * fade); }` }); }
+const NVVS = NVMASK + `uniform vec2 uO; uniform float uTile; vec3 nvAt(vec2 w) { return nvW((w - uO) / uTile, w); }`;
+function nvmBuild() { NVM.built = true; const N = TER.N, NR = TER.NR, M = N * NR, s = TER.tile; NVMS.uDim.value.set(N, NR); NVMS.uMac.value.set(NVM.sideOf[0] === 2 ? TER.teams[0].col : TER.teams[1].col);
+  const D = new Uint8Array(M * 4); const tex = NVM.tex = new THREE.DataTexture(D, N, NR, THREE.RGBAFormat, THREE.UnsignedByteType); tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false; tex.flipY = false; tex.needsUpdate = true;
+  NVMS.uW = { value: tex }; NVMS.uO = { value: new THREE.Vector2(terCX() - TER.half, terCZ() - TER.half) }; NVMS.uH = { value: TER.half }; NVMS.uA = { value: TER.armH }; NVMS.uTile = { value: s };
+  NVM.last = new Int8Array(M).fill(0); NVM.wN = new Float32Array(M); NVM.wM = new Float32Array(M); NVM.fr = new Float32Array(M); NVM.tiles = 0; for (let q = 0; q < M; q++) if (TER.onB[q]) NVM.tiles++;
+  // THE GROUND: one plane over the plus box + a quad per deck (aT = continuous tile coords into the texture; aG = 1 on the street: clipped to the plus)
+  const pos = [], at = [], ag = [], quad = (x0, z0, x1, z1, y, t0, r0, t1, r1, g) => { const c = [[x0, z0, t0, r0], [x1, z0, t1, r0], [x1, z1, t1, r1], [x0, z1, t0, r1]]; for (const k of [0, 2, 1, 0, 3, 2]) { pos.push(c[k][0], y, c[k][1]); at.push(c[k][2], c[k][3]); ag.push(g); } };
+  const ox = terCX() - TER.half, oz = terCZ() - TER.half; quad(ox, oz, ox + N * s, oz + N * s, SW.h + .045, 0, 0, N, N, 1);
+  for (const Dk of TER.decks) quad(Dk.x0, Dk.z0, Dk.x1, Dk.z1, Dk.y + .05, 0, Dk.row, Dk.nx, Dk.row + Dk.nz, 0);
+  const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gg.setAttribute('aT', new THREE.Float32BufferAttribute(at, 2)); gg.setAttribute('aG', new THREE.Float32BufferAttribute(ag, 1));
+  const gm = new THREE.Mesh(gg, nvmGroundMat(NVMS));
   gm.frustumCulled = false; gm.renderOrder = 2; gm.name = 'nvm_ground'; gm.userData.noLook = 1; scene.add(gm); NVM.layers.push(gm);
   // scattered points over the plus (street level) for the grass + flowers
   const scat = (n, seed) => { const R = natRng(seed), a = new Float32Array(n * 4); let k = 0; while (k < n) { const x = terCX() + (R() * 2 - 1) * TER.half, z = terCZ() + (R() * 2 - 1) * TER.half; if (!terIn(x, z, .5)) continue; const t = terTileAt(x, z); if (!t || !terOnBoard(t[0], t[1])) continue; a.set([x, SW.h, z, R()], k * 4); k++; } return a; };
   const inst = (base, pts, mat, name) => { const g = new THREE.InstancedBufferGeometry(); g.index = base.index; for (const k in base.attributes) g.setAttribute(k, base.attributes[k]); g.setAttribute('aP', new THREE.InstancedBufferAttribute(pts, 4)); g.instanceCount = pts.length / 4;
     const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.name = name; m.userData.noLook = 1; scene.add(m); NVM.layers.push(m); return m; };
-  const VS = NVMASK + `uniform vec2 uO; uniform float uTile; vec3 nvAt(vec2 w) { return nvW((w - uO) / uTile, w); }`;
+  const VS = NVVS;
   // GRASS: the shared NGRASS ring (Colin's recipe): blades only within ~20 m of the camera, where the nature field stands, thick along its fresh rim
   ngrassMake({ name: 'nvm_grass', uniforms: { uW: NVMS.uW, uDim: NVMS.uDim, uO: NVMS.uO, uTile: NVMS.uTile }, light: NVM.gl = { value: .6 }, head: VS,
     cover: 'float ngCover(vec2 w) { return smoothstep(.5, .6, nvAt(w).r); }', rim: 'float ngRim(vec2 w) { float n = nvAt(w).r; return smoothstep(.49, .53, n) * (1. - smoothstep(.56, .68, n)); }', y: 'float ngY(vec2 w) { return ' + SW.h.toFixed(3) + ' + .02; }' });

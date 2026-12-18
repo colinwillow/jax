@@ -1534,6 +1534,7 @@ const SANDBOXES = [
   { q: 'sb=arena', name: 'BALL ARENA', d: 'slice 1: the stadium (a skate-bowl curve all round, two goals, an energy dome) + the giant machine ball -- melee it, shoot it, rocket it, slam it, run into it; score = a stylized goal burst (05y)' },
   { q: 'sb=sewer', name: 'SEWERS', d: 'break the manhole, drop 13 m into the arched sewer: the water channel, the lamps, her head lamps, the lived-in junction + the crystal; the pad under the far hole pops her back up (01c)' },
   { q: 'sb=tunnel', name: 'TUNNELS', d: 'manholes into the underground: shoot the plug, drop in, walk the tunnel (01b)' },
+  { q: 'sb=board', name: 'THE BOARD', d: 'a playing board: a seeded cyberpunk landscape (plaza + spire, paths, rises, a ledge, a canal, cover), HEX build plates by owner, nature vs machine paint round owned plates (12q)' },
   { q: 'sb=cubebase', name: 'CUBE BASE', d: 'you vs one AI on the cube: place FLYER + CRAWLER hives (a hologram, then it builds itself), they spawn team units that fight; destroy every enemy hive (12l)' },
   { q: 'sb=cubepaint', name: 'CUBE PAINT', d: '2v2 on the cube: walk = paint, close a loop = take what it holds, fill a face = it locks, lock their home face = they are out; see-through cube (12i)' },
   { q: 'sb=city2', name: 'CITY 2 (TILES)', d: 'a DUPLICATE of the story city to build the TILE world in, one tile at a time (docs/TILES.md, 12q); tile 1: the MOVING PLATFORM' },
