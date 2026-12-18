@@ -728,7 +728,7 @@ def plat_float():
     return H
 def carrier():
     """a CARRIER: a long armoured hull (a hexagonal prism, a wedge nose), a bridge tower, two engine nacelles (they hold it up), containers on deck"""
-    style(CITYTT); H = House('carrier', 47); H.lift = 22.0; H.rot90 = True; C = city_pal('59607a', 'ffb85a'); L = 20.0; hw = 2.6; y0 = 1.5; hh = 1.6
+    style(CITYTT); H = House('carrier', 47); H.lift = 22.0; H.rot90 = True; C = city_pal('a4aec8', 'ffb85a'); C['plaster'] = hexc('d2d6de'); C['metal'] = hexc('b0b6c6'); L = 20.0; hw = 2.6; y0 = 1.5; hh = 1.6   # (2206) a BRIGHTER hull: light steel, not a night silhouette
     hull = (T['SIDING'], C['siding']); met = (T['TRIM'], C['metal'])
     sec = [V(-hw, y0 + hh * .5, 0), V(-hw * .7, y0, 0), V(hw * .7, y0, 0), V(hw, y0 + hh * .5, 0), V(hw * .85, y0 + hh, 0), V(-hw * .85, y0 + hh, 0)]
     nseg = 4
@@ -757,6 +757,15 @@ def carrier():
         H.anchor = False
         add_neon(H, prism([V(sx * (hw + 2.3) + .6 * math.cos(k * math.pi / 4 + .39), y0 + .65 + .6 * math.sin(k * math.pi / 4 + .39), 3.0) for k in range(8)], V(0, 0, .12)), NEONC['cyan'])
     add_neon(H, box(-hw * .85, y0 + hh - .05, -L / 2 + 3, -hw * .85 + .06, y0 + hh + .02, L / 2), NEONC['pink']); add_neon(H, box(hw * .85 - .06, y0 + hh - .05, -L / 2 + 3, hw * .85, y0 + hh + .02, L / 2), NEONC['pink'])
+    # (2206) lit PORTHOLE rows down both flanks (warm, a few dark) + a cyan BELLY strip, so it reads from the street at night
+    yp = y0 + hh * .66; xp = hw * (1 - (yp - y0 - hh * .5) / (hh * .5) * .15)
+    for sx in (-1, 1):
+        for k in range(13):
+            z = -L / 2 + 3.6 + k * 1.3
+            if k in (4, 9): continue
+            x0, x1 = (xp - .03, xp + .04) if sx > 0 else (-xp - .04, -xp + .03)
+            add_neon(H, box(x0, yp - .11, z, x1, yp + .11, z + .42), NEONC['amber'] if (k + (sx > 0)) % 5 else NEONC['cyan'])
+    add_neon(H, box(-.09, y0 - .05, -L / 2 + 3.2, .09, y0 + .01, L / 2 - .4), NEONC['cyan'])
     return H
 
 # ================================================================ BLOCK + FRACTURE (pass 3, his: "a FOUNDATION of blocks, buildings on top, FLOORS divided by block slabs"): the

@@ -33,7 +33,7 @@ for (const [k, key, lo, hi] of [['lvl', 'jax.frxlvl', 1, 2], ['cap', 'jax.frxcap
 try { const v = localStorage.getItem('jax.frxphys'); if (v === 'OWN' || v === 'OFF' || v === 'RAPIER') FRX.phys = v; } catch (e) {}
 function frxSkip(cx, cz) { if (!FRX.on) return false; const cs = CH.size; return Math.abs(cx * cs - FRX.C[0]) < 44 + cs / 2 && Math.abs(cz * cs - FRX.C[1]) < 30 + cs / 2; }
 const FRXH = FRX.mix   /* (MIXED STYLES, ?sb=mixstyles) 3 x 50 m towers (one glb, shared), 2 floating platforms (one glb), a carrier overhead */
-  ? [{ f: 'house_mix', x: -30, z: 2 }, { f: 'bld_spire', x: -16, z: -6, tint: [1.2, .95, .85] }, { f: 'bld_spire', x: 0, z: -10 }, { f: 'bld_spire', x: 16, z: -6, tint: [.85, 1.12, 1.0] }, { f: 'plat_float', x: -8, z: 6 }, { f: 'plat_float', x: 9, z: 4 }, { f: 'carrier', x: 0, z: 4 }]
+  ? [{ f: 'house_mix', x: -30, z: 2 }, { f: 'bld_spire', x: -16, z: -6, tint: [1.2, .95, .85] }, { f: 'bld_spire', x: 0, z: -10 }, { f: 'bld_spire', x: 16, z: -6, tint: [.85, 1.12, 1.0] }, { f: 'plat_float', x: -8, z: 6 }, { f: 'plat_float', x: 9, z: 4 }, { f: 'carrier', x: 0, z: 4, tint: [1.3, 1.3, 1.4], self: .2 }   /* (2206) a BRIGHTER hull: light steel (houses.py) + its own floodlit glow, so it reads against the night */]
   : [{ f: 'house_a', x: -14, z: 2 }, { f: 'house_b', x: 1, z: 1 }, { f: 'house_c', x: 15.5, z: 2 },   /* (pass 4, his: "I really liked the house BEFORE we changed it to our colours") the 2128 houses, up front */
      { f: 'bld_shop', x: -13, z: -20 }, { f: 'bld_tower', x: 0, z: -20.5 }, { f: 'bld_bar', x: 13.5, z: -20 }];   /* the city set behind, in lighter varied hues   /* (pass 2) the CITY set: a shop-house, a small tower, a noodle bar */
 const FRXT = { SIDING: 0, SHINGLE: 1, BRICK: 2, PAINT: 3, PLASTER: 4, WOOD: 5, TRIM: 6, GLASS: 7, DOOR: 8, CONCRETE: 9, BRICKCUT: 10, FLOOR: 11 };
@@ -110,13 +110,13 @@ function frxPatchV(vs, normals) { let s = FRXVS + vs;
   if (normals) s = s.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n { vec4 fP, fQ; frxPose(fP, fQ); objectNormal = frxRot(fQ, objectNormal); }');
   return s.replace('#include <begin_vertex>', '#include <begin_vertex>\n { vec4 fP, fQ; frxPose(fP, fQ); transformed = frxRot(fQ, transformed) * fP.w + fP.xyz; vFrxTile = _tile; vFrxUv = uv; }'); }
 const FRXLIFT = { value: 0 };   /* (pass 4) a little light of their own at night (the city's glow on them): the buildings READ */
-function frxMat(poseTex, W, tint) { const A = frxAtlas(), TN = new THREE.Vector3(...(tint || [1, 1, 1]));
+function frxMat(poseTex, W, tint, self) { const A = frxAtlas(), TN = new THREE.Vector3(...(tint || [1, 1, 1])), SL = { value: self || 0 };
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .86, metalness: 0, envMapIntensity: .6, flatShading: true, side: THREE.DoubleSide });   /* (pass 2) double-sided: a broken wall never shows through */ m.name = 'frx chunks';   /* flat: every face is flat, the assets carry no normals */
-  m.onBeforeCompile = sh => { sh.uniforms.uFrxPose = { value: poseTex }; sh.uniforms.uFrxW = { value: W }; sh.uniforms.uFrxAtlas = { value: A }; sh.uniforms.uFrxTint = { value: TN }; sh.uniforms.uFrxLift = FRXLIFT;
+  m.onBeforeCompile = sh => { sh.uniforms.uFrxPose = { value: poseTex }; sh.uniforms.uFrxW = { value: W }; sh.uniforms.uFrxAtlas = { value: A }; sh.uniforms.uFrxTint = { value: TN }; sh.uniforms.uFrxLift = FRXLIFT; sh.uniforms.uFrxSelf = SL;
     sh.vertexShader = frxPatchV(sh.vertexShader, false);
-    sh.fragmentShader = 'uniform highp sampler2DArray uFrxAtlas; uniform vec3 uFrxTint; uniform float uFrxLift; varying float vFrxTile; varying vec2 vFrxUv;\n' + sh.fragmentShader
+    sh.fragmentShader = 'uniform highp sampler2DArray uFrxAtlas; uniform vec3 uFrxTint; uniform float uFrxLift, uFrxSelf; varying float vFrxTile; varying vec2 vFrxUv;\n' + sh.fragmentShader
       .replace('#include <map_fragment>', '#include <map_fragment>\n vec4 frxT = texture(uFrxAtlas, vec3(vFrxUv, floor(vFrxTile + .5))); diffuseColor.rgb *= frxT.rgb * (abs(vFrxTile) < .5 || abs(vFrxTile - 16.) < .5 ? uFrxTint : vec3(1.));')   /* (pass 4) the facade tinted per building */
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n { float frxL = floor(vFrxTile + .5); totalEmissiveRadiance += diffuseColor.rgb * ((frxL == 12. ? .75 : frxL == 13. ? 2.6 : frxL == 15. ? 1.8 : 0.) + uFrxLift); }')   /* (pass 2) LIT windows, NEON, signs glow */
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n { float frxL = floor(vFrxTile + .5); totalEmissiveRadiance += diffuseColor.rgb * ((frxL == 12. ? .75 : frxL == 13. ? 2.6 : frxL == 15. ? 1.8 : 0.) + uFrxLift + uFrxSelf); }')   /* (pass 2) LIT windows, NEON, signs glow */
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = abs(vFrxTile - 7.0) < .5 ? .1 : clamp(roughnessFactor * (1.15 - .35 * frxT.g), .35, 1.0);'); };
   m.customProgramCacheKey = () => 'frx1';
   const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
@@ -145,7 +145,7 @@ async function frxLoad() { if (FRX.loading || FRX.ready) return; FRX.loading = t
 function frxHouse(D, J, G, x, z) { const H = { name: J.name, J, x, z, broken: false, opened: 0, sLo: 1e9, sHi: -1, nb: J.big.length, ns: J.small.length, parts: J.parts };
   const grp = H.grp = new THREE.Group(); grp.position.set(x, 0, z); grp.name = 'fracture ' + J.name; scene.add(grp);
   const meshes = {}; G.scene.traverse(o => { if (o.isMesh) meshes[o.name] = o; });
-  const mk = (name, n) => { const src = meshes[name]; if (!src) throw new Error(J.name + ': no ' + name + ' mesh'); const P = frxPoseTex(n), M = frxMat(P.t, P.W, D.tint), sg = new THREE.BufferGeometry(); for (const k in src.geometry.attributes) sg.setAttribute(k, src.geometry.attributes[k]); sg.setIndex(src.geometry.index); sg.boundingSphere = src.geometry.boundingSphere; const m = new THREE.Mesh(sg, M.m);   /* own groups, SHARED buffers */
+  const mk = (name, n) => { const src = meshes[name]; if (!src) throw new Error(J.name + ': no ' + name + ' mesh'); const P = frxPoseTex(n), M = frxMat(P.t, P.W, D.tint, D.self), sg = new THREE.BufferGeometry(); for (const k in src.geometry.attributes) sg.setAttribute(k, src.geometry.attributes[k]); sg.setIndex(src.geometry.index); sg.boundingSphere = src.geometry.boundingSphere; const m = new THREE.Mesh(sg, M.m);   /* own groups, SHARED buffers */
     m.customDepthMaterial = M.d; m.castShadow = m.receiveShadow = true; m.name = 'fracture ' + J.name + ' ' + name; grp.add(m); return { m, P }; };
   H.I = mk('intact', 1); H.I.P.a.set([0, 0, 0, 1, 0, 0, 0, 1]); H.I.P.t.needsUpdate = true;
   H.B = mk('big', H.nb); H.S = mk('small', H.ns); H.S.m.material = [H.S.m.material]; H.S.m.geometry.clearGroups(); H.sR = []; H.B.m.visible = H.S.m.visible = false; H.B.m.frustumCulled = H.S.m.frustumCulled = false;
