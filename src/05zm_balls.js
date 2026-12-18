@@ -152,7 +152,7 @@ function trAim(B, dt) { const R = B.R, sp = DEP.slow || 1; dt *= sp; const P = R
   if (!G) { B.hy += (Math.sin(B.t * .6) * .8 - B.hy) * Math.min(1, dt * 2); R.head.rotation.y = R.head.userData.b.r.y + B.hy; return; }
   const loc = R.head.parent.worldToLocal(_bbA.copy(G.pos)), ty = Math.atan2(loc.x, loc.z); let dy = ty - B.hy; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI; B.hy += Math.max(-4 * dt, Math.min(4 * dt, dy));
   R.head.rotation.y = R.head.userData.b.r.y + B.hy;
-  if (Math.abs(dy) < .2 && (B.fireT -= dt) <= 0) { B.fireT = TRB.fire; const tip = R.tips[B.side = 1 - B.side], from = tip.getWorldPosition(new THREE.Vector3()), to = G.pos.clone();
+  if ((Math.abs(dy) < .35 || (B.n && B.n.y < .9)) && (B.fireT -= dt) <= 0) { B.fireT = TRB.fire;   /* (on a wall mount the head turns about the wall's normal: it fires once it has a target) */ const tip = R.tips[B.side = 1 - B.side], from = tip.getWorldPosition(new THREE.Vector3()), to = G.pos.clone();
     const m = new THREE.Mesh(dpBox(.04, .04, .28, .012), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, .9, .3), toneMapped: false })); m.position.copy(from); m.lookAt(to); scene.add(m); DRBOLTS.push({ m, to, G, t: 0, B, from: from.clone() });
     for (let q = 0; q < 3; q++) try { spark(from, _bbB.set(rand(-1, 1), rand(0, 1), rand(-1, 1)), .12, .05, q, [2.6, 1.2, .4], { drag: 4 }); } catch (e) {} try { sfxSet('ui', .22, 1.6, 1.8); } catch (e) {} } }
 // ===================================================================== MACHINE 4: THE DEFENSE DRONE (his: "a proper little DEFENSE drone, a shield / guard look that hovers by her
@@ -188,7 +188,14 @@ function ballSpawn(kind, at, vel, yaw) { const R = BALLMAKE[kind](), K = BALLS.K
   const B = { disc: BALLS.shape !== 'BALL', spin: 0, K, c: at.clone().addScaledVector(_bbUp, BALLS.r * K * .6), R, kind, st: 'fly', vel: vel.clone(), yaw, q: new THREE.Quaternion().setFromAxisAngle(_bbUp, yaw), t: 0, bounce: 0, live: null }; BALLS.list.push(B); while (BALLS.list.length > BALLS.max) ballRemove(BALLS.list[0]); return B; }
 function ballRemove(B) { scene.remove(B.R.root); if (B.R.core && B.R.core.parent === scene) scene.remove(B.R.core); if (B.left) for (const n of B.left) scene.remove(n); const i = BALLS.list.indexOf(B); if (i >= 0) BALLS.list.splice(i, 1); }
 function ballFloor(x, z, y) { try { const f = floorBelow(x, z, y + .5); return isFinite(f) ? f : y - 99; } catch (e) { return 0; } }
-function ballTick(B, dt) { const R = B.R, r = BALLS.r * B.K, P = R.root.position; B.t += dt;
+/* (Dec 18, his: "when he broke the building it stayed in mid-air") SUPPORT: a stuck machine (building / built / a wall turret) checks the surface it sits on every .3 s (a ray
+   back along its normal); gone -> it FALLS (gravity, turning upright as it drops), lands on what is below and carries on there (upright) */
+function ballSupport(B, dt) { if (!B.n || B.falling || !(B.st === 'build' || B.st === 'stick' || (B.st === 'live' && B.kind === 'turret'))) return; if ((B.supT = (B.supT || 0) - dt) > 0) return; B.supT = .3;
+  const P = B.R.root.position, o = _bbA.copy(P).addScaledVector(B.n, .15 * B.K), hit = cwRay(o, _bbB.copy(B.n).negate(), .45 * B.K); if (hit) return;
+  if (B.n.y > .9 && P.y - ballFloor(P.x, P.z, P.y + .2) < .3) return; B.falling = true; B.vy = 0; B.fq = new THREE.Quaternion().setFromAxisAngle(_bbUp, B.yaw); if (B.R.sb) dpSolidOff(B.R); try { sfxSet('clang', .4, .5, .6); } catch (e) {} }
+function ballFall(B, dt) { const R = B.R, P = R.root.position; B.vy -= BALLS.g * dt; P.y += B.vy * dt; R.root.quaternion.slerp(B.fq, Math.min(1, dt * 3)); R.root.updateMatrixWorld(true); const fy = ballFloor(P.x, P.z, P.y + .5);
+  if (P.y <= fy) { P.y = fy; R.root.quaternion.copy(B.fq); R.root.updateMatrixWorld(true); B.falling = false; B.n = _bbUp.clone(); B.vy = 0; try { sfxSet('land', .6, .6, .7); sfxSet('clang', .45, .45, .55); } catch (e) {} for (let q = 0; q < 10; q++) try { puff(P.clone(), _bbA.set(rand(-2, 2), rand(.2, 1), rand(-2, 2)), rand(.5, .9), .2, .9, 0xc8c0cc, 0x5a5262, false, .4, 2); } catch (e) {} if (R.st === 'up' && R.solid && R.solid.length) dpSolidOn(R); } }   /* lands + carries on */
+function ballTick(B, dt) { const R = B.R, r = BALLS.r * B.K, P = R.root.position; B.t += dt; ballSupport(B, dt); if (B.falling) ballFall(B, dt);
   if (B.disc && B.st === 'fly') { const c = B.c; B.vel.y -= BALLS.g * .55 * dt; B.spin += dt * 16; const d = _bbC.copy(B.vel).multiplyScalar(dt), L = d.length();   /* the FRISBEE: a flat spinning flight, a little lift */
     let hit = null; try { hit = L > 1e-5 && typeof worldRay === 'function' ? worldRay(c, d.clone().normalize(), L + .05) : null; } catch (e) {} const fy = ballFloor(c.x, c.z, c.y + .2);
     if (!hit && c.y + d.y <= fy) hit = { p: new THREE.Vector3(c.x + d.x, fy, c.z + d.z), n: new THREE.Vector3(0, 1, 0) };
@@ -207,7 +214,7 @@ function ballTick(B, dt) { const R = B.R, r = BALLS.r * B.K, P = R.root.position
   if (B.st === 'settle') { const u = Math.min(1, B.t / .45), e = 1 + 2.7 * (u - 1) ** 3 + 1.7 * (u - 1) ** 2; B.q.slerpQuaternions(B.q0, B.qe, e); ballOrient(B); if (u >= 1) { B.st = 'wait'; B.t = 0; try { sfxSet('ui', .3, 2, 2.2); } catch (e) {} } return; }   /* it rights itself (a little wobble) */
   if (B.st === 'wait') { B.c.y = ballFloor(B.c.x, B.c.z, B.c.y) + r + (B.t < .3 ? Math.sin(B.t / .3 * Math.PI) * .04 : 0); ballOrient(B); if (B.t > .35) { B.st = 'build'; R.st = 'packed'; R.t = 0; R.ev0 = 0; dpDeploy(R); } return; }   /* a hop, then it pops */
   if (B.st === 'build') { const s0 = DEP.slow; DEP.slow = (s0 || 1) * BALLS.build; dpTick(R, dt); DEP.slow = s0; if (R.st === 'up') { B.st = 'live'; B.t = 0; if (B.kind === 'drone') drWake(B); else if (B.kind === 'guard') gdWake(B); else if (B.kind === 'turret') trWake(B);
-      else if (B.n && B.n.y < .7) { B.st = 'hop'; B.t = 0; R.root.updateMatrixWorld(true); B.left = []; for (const n of R.shells || []) { scene.attach(n); B.left.push(n); } R.shells = []; B.h0 = R.root.position.clone(); const out = B.h0.clone().addScaledVector(B.n, 1.6 * B.K);
+      else if (false && B.n && B.n.y < .7) { B.st = 'hop'; B.t = 0; R.root.updateMatrixWorld(true); B.left = []; for (const n of R.shells || []) { scene.attach(n); B.left.push(n); } R.shells = []; B.h0 = R.root.position.clone(); const out = B.h0.clone().addScaledVector(B.n, 1.6 * B.K);
         B.h1 = out.setY(ballFloor(out.x, out.z, out.y)); B.hq0 = R.root.quaternion.clone(); B.hq1 = new THREE.Quaternion().setFromAxisAngle(_bbUp, B.yaw = Math.atan2(B.n.x, B.n.z)); }
       else spWake(B); } if (B.kind === 'drone' && R.rotors) for (const rt of R.rotors) rt.rotation.y += dt * 38 * (R.spinK || 0); return; }
   if (B.st === 'live') { if (B.left && B.left.length) { const u = B.t, nn = B.n || _bbUp; for (const n of B.left) { if (u > .6) n.position.addScaledVector(nn, -dt * .5 * (B.K || 1) * (DEP.slow || 1)); n.visible = u < 2.2 || (u < 2.7 && Math.sin(u * 50) > 0); } if (u > 2.7) { for (const n of B.left) scene.remove(n); B.left = null; } }   /* (his: "the folded-out pad stays floating") the leftovers SINK into the surface + are gone */ if (B.kind === 'spider') spWalk(B, dt); else if (B.kind === 'drone') drFly(B, dt); else if (B.kind === 'guard') gdFly(B, dt); else if (B.kind === 'turret') trAim(B, dt); } }
@@ -225,18 +232,37 @@ function spTarget(B, range = DPT.spider, ground = false) { if (typeof aimCands !
 /* the hit: through the game's own bullet path (the enemy's hurt + death FX, kills counted) at the target's aim point; B.kills counts what this machine finished */
 function depHit(T, dmg, from, B) { if (!T || aimGone(T.C)) return false; const p = T.C.pt() || T.pos, dir = p.clone().sub(from).normalize(); let r = null; try { r = bulletHit(p, dir, dmg); } catch (e) {}
   const ref = T.C.ref; if (B && ref && (ref.alive === false || ref.down || ref.dead) && !ref._depK) { ref._depK = 1; B.kills = (B.kills || 0) + 1; BALLS.kills = (BALLS.kills || 0) + 1; } return r; }
-function spWalk(B, dt) { const R = B.R, sp = (DEP.slow || 1); dt *= sp; B.t += dt; if ((B.tgT = (B.tgT || 0) - dt) <= 0 || (B.tg && aimGone(B.tg.C))) { B.tgT = .4; B.tg = spTarget(B, DPT.spider, true); } const G = B.tg ? (B.tg.pos = B.tg.C.pt() || B.tg.pos, B.tg) : null; let mv = 0;
-  if (G) { const dx = G.pos.x - B.pos.x, dz = G.pos.z - B.pos.z, d = Math.hypot(dx, dz), ty = Math.atan2(dx, dz); let dy = ty - B.syaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI; B.syaw += Math.max(-3 * dt, Math.min(3 * dt, dy));
-    if (d > 1.3 * B.K) mv = BALLS.spd * Math.sqrt(B.K) * Math.max(0, Math.cos(dy)); else { B.bite -= dt; if (B.bite <= 0) { B.bite = .8; depHit(G, 2, R.body.getWorldPosition(new THREE.Vector3()), B);
+/* (Dec 18, his: "spiders can't climb walls... they teleport up onto things -- a crawler should actually crawl up and along walls") THE CRAWL: the walker carries its own
+   surface frame (B.U = the surface's up, B.F = forward along it). It steers toward the target (or her) inside that plane; a probe AHEAD finds a wall (a hit whose normal turns
+   from its up) and it climbs onto it (U = the wall's normal, F = its old up); a probe UNDER it keeps it on the surface (any slope); over a top edge it wraps onto the next face
+   (U = F, F = -U); with nothing under it at all it falls (gravity) until it lands, upright. Every foot plants on ITS surface point (a ray down the walker's U); the body turns to
+   the normal (smoothed). Never a teleport: every move is along the surface it is on. */
+const _cwR = new THREE.Vector3(), _cwM = new THREE.Matrix4(), _cwQ = new THREE.Quaternion(), _cwP = new THREE.Vector3();
+function cwRay(o, d, L) { try { return typeof worldRay === 'function' ? worldRay(o, d, L) : null; } catch (e) { return null; } }
+function cwOrtho(B) { B.F.addScaledVector(B.U, -B.F.dot(B.U)); if (B.F.lengthSq() < 1e-6) B.F.set(1, 0, 0).addScaledVector(B.U, -B.U.x); B.F.normalize(); }
+function spWalk(B, dt) { const R = B.R, sp = (DEP.slow || 1), K = B.K; dt *= sp; B.t += dt; if (!B.U) { B.U = (B.n && !B.hopped ? B.n : _bbUp).clone(); B.F = new THREE.Vector3(Math.sin(B.yaw), 0, Math.cos(B.yaw)); cwOrtho(B); B.vy = 0; }
+  if ((B.tgT = (B.tgT || 0) - dt) <= 0 || (B.tg && aimGone(B.tg.C))) { B.tgT = .4; B.tg = spTarget(B, DPT.spider, false); } const G = B.tg ? (B.tg.pos = B.tg.C.pt() || B.tg.pos, B.tg) : null; let mv = 0;
+  /* steer inside the surface plane */
+  const goal = G ? G.pos : (player && player.pos.distanceTo(B.pos) > 2.5 + 1.5 * K ? player.pos : null);
+  if (goal) { const d = _bbA.subVectors(goal, B.pos), dist = d.length(); d.addScaledVector(B.U, -d.dot(B.U)); if (d.lengthSq() > 1e-6) { d.normalize(); const ang = Math.atan2(_bbB.crossVectors(B.F, d).dot(B.U), B.F.dot(d)), turn = Math.max(-3 * dt, Math.min(3 * dt, ang)); B.F.applyAxisAngle(B.U, turn); cwOrtho(B);
+      const near = G ? 1.3 * K : 2 + 1.2 * K; if (dist > near) mv = Math.min(BALLS.spd * Math.sqrt(K), (dist - near) * 2 + .5) * Math.max(0, Math.cos(ang)); } }
+  if (G) { const dist = G.pos.distanceTo(B.pos); if (dist <= 1.6 * K) { B.bite -= dt; if (B.bite <= 0) { B.bite = .8; depHit(G, 2, R.body.getWorldPosition(new THREE.Vector3()), B);
       const hp = R.body.getWorldPosition(_bbA); for (let q = 0; q < 6; q++) try { spark(hp, _bbB.set(rand(-2, 2), rand(0, 2), rand(-2, 2)), .2, .07, q, [2.6, .5, .4], { drag: 3 }); } catch (e) {} try { sfxSet('imp_metal', .35, 1.5, 1.7); } catch (e) {} } } }
-  if (!G && player) { const dx = player.pos.x - B.pos.x, dz = player.pos.z - B.pos.z, d = Math.hypot(dx, dz); if (d > 2.5 + 1.5 * B.K) { const ty = Math.atan2(dx, dz); let dy = ty - B.syaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI; B.syaw += Math.max(-3 * dt, Math.min(3 * dt, dy)); mv = Math.min(BALLS.spd * Math.sqrt(B.K), (d - 2 - 1.2 * B.K) * 1.5) * Math.max(0, Math.cos(dy)); } }   /* nothing in range: it follows her */
-  B.vel.set(Math.sin(B.syaw), 0, Math.cos(B.syaw)).multiplyScalar(mv); B.pos.addScaledVector(B.vel, dt); B.pos.y = ballFloor(B.pos.x, B.pos.z, B.pos.y + .3 * B.K);
-  R.root.position.copy(B.pos); R.root.quaternion.setFromAxisAngle(_bbUp, B.syaw); R.root.updateMatrixWorld(true);
-  /* the TRIPOD GAIT: a foot whose home (led by the motion) is .2 m away steps -- only one group at a time */
-  const stepping = R.legs.some(L => L.st); for (const L of R.legs) { if (L.st) { L.t += dt; const u = Math.min(1, L.t / .17), e = u * u * (3 - 2 * u); L.w.lerpVectors(L.from, L.to, e); L.w.y += Math.sin(u * Math.PI) * .12 * B.K; if (u >= 1) { L.st = 0; L.w.copy(L.to); try { if (Math.random() < .35) sfxSet('ui', .05, 2.6, 3); } catch (e) {} } continue; }
-    R.root.localToWorld(_bbA.copy(L.home)).addScaledVector(B.vel, .16); _bbA.y = ballFloor(_bbA.x, _bbA.z, B.pos.y + .3 * B.K);
-    if (!stepping && L.grp === B.grp && L.w.distanceTo(_bbA) > (mv > .1 ? .16 : .06) * B.K) { L.st = 1; L.t = 0; L.from.copy(L.w); L.to.copy(_bbA); } }
-  if (!stepping && R.legs.some(L => L.st)) {} else if (!R.legs.some(L => L.st)) B.grp = 1 - B.grp;
+  /* move along the surface: a wall ahead -> climb it; else step, then stick to what is under it (or wrap over an edge, or fall) */
+  const step = mv * dt, eye = _cwP.copy(B.pos).addScaledVector(B.U, .35 * K); B.vel.copy(B.F).multiplyScalar(mv);
+  const ahead = step > 0 ? cwRay(eye, B.F, step + .55 * K) : null;
+  if (ahead && ahead.n.dot(B.U) < .5) { const oldU = B.U.clone(); B.U.copy(ahead.n); B.F.copy(oldU); cwOrtho(B); B.pos.copy(ahead.p); B.vy = 0; try { sfxSet('clang', .18, 1.4, 1.6); } catch (e) {} }
+  else { B.pos.addScaledVector(B.F, step); const under = cwRay(_cwP.copy(B.pos).addScaledVector(B.U, .5 * K), _bbC.copy(B.U).negate(), 1.3 * K);
+    if (under) { B.pos.copy(under.p); if (under.n.dot(B.U) < .999) { B.U.lerp(under.n, Math.min(1, dt * 10)).normalize(); cwOrtho(B); } B.vy = 0; }
+    else { const wrapO = _cwP.copy(B.pos).addScaledVector(B.F, -.3 * K), wrap = cwRay(wrapO.addScaledVector(B.U, -.2 * K), _bbC.copy(B.F).negate(), .8 * K);   /* over a top edge: onto the next face */
+      if (wrap && wrap.n.dot(B.U) < .5) { const oldU = B.U.clone(); B.U.copy(wrap.n); B.F.copy(oldU).negate(); cwOrtho(B); B.pos.copy(wrap.p); }
+      else { B.vy -= BALLS.g * dt; B.pos.y += B.vy * dt; B.U.lerp(_bbUp, Math.min(1, dt * 4)).normalize(); cwOrtho(B); const fy = ballFloor(B.pos.x, B.pos.z, B.pos.y + .5); if (B.pos.y <= fy) { B.pos.y = fy; B.vy = 0; B.U.copy(_bbUp); cwOrtho(B); } } } }   /* nothing at all: it FALLS, lands upright */
+  _cwR.crossVectors(B.U, B.F).normalize(); _cwM.makeBasis(_cwR, B.U, B.F); _cwQ.setFromRotationMatrix(_cwM); R.root.position.copy(B.pos); R.root.quaternion.slerp(_cwQ, Math.min(1, dt * 12)); R.root.updateMatrixWorld(true);
+  /* the TRIPOD GAIT on the surface: each foot's home (led by the motion) projected onto ITS surface along -U */
+  const stepping = R.legs.some(L => L.st); for (const L of R.legs) { if (L.st) { L.t += dt; const u = Math.min(1, L.t / .17), e = u * u * (3 - 2 * u); L.w.lerpVectors(L.from, L.to, e).addScaledVector(B.U, Math.sin(u * Math.PI) * .12 * K); if (u >= 1) { L.st = 0; L.w.copy(L.to); try { if (Math.random() < .35) sfxSet('ui', .05, 2.6, 3); } catch (e) {} } continue; }
+    R.root.localToWorld(_bbA.copy(L.home)).addScaledVector(B.vel, .16); const fh = cwRay(_bbB.copy(_bbA).addScaledVector(B.U, .6 * K), _bbC.copy(B.U).negate(), 1.4 * K); if (fh) _bbA.copy(fh.p);
+    if (!stepping && L.grp === B.grp && L.w.distanceTo(_bbA) > (mv > .1 ? .16 : .06) * K) { L.st = 1; L.t = 0; L.from.copy(L.w); L.to.copy(_bbA); } }
+  if (!R.legs.some(L => L.st)) B.grp = 1 - B.grp;
   spLift(R, SPD.Hb + Math.sin(B.t * 18) * .012 * Math.min(1, mv), 1, true); }
 // ---- wired in: the tick, the workshop button, perf
 update = (up => function (dt) { const r = up.apply(this, arguments); try { if (!selecting && BALLS.list.length) { for (const B of BALLS.list.slice()) ballTick(B, dt * (B.st === 'build' || B.st === 'live' ? 1 : (DEP.slow || 1))); if (DRBOLTS.length) boltTick(dt * (DEP.slow || 1)); } } catch (e) { if (!BALLS.err++) console.warn('balls', e); } return r; })(update);

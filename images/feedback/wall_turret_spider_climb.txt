@@ -1,0 +1,8 @@
+DEPLOYABLES 3+4. Frames 1-3 THE WALL TURRET: its pad thrown onto a test building's side -> built on the wall (normal (0,0,-1)) -> it TRACKS + FIRES from the mount (headless: the test
+robot's boss pool 45 -> 38.5 in 12 s) -> the building is removed under it -> it FALLS (gravity, turning upright) -> LANDS on the floor (a thud + dust) and keeps firing (35.5 -> 34).
+ (a support check every .3 s: a ray back along its normal; the fire rule on a wall mount no longer waits for a yaw match the wall's frame never gives.)
+Frames 4-6 THE SPIDER CRAWLS: a real surface frame (its own up + forward): a probe ahead finds the wall -> it climbs onto it (up = the wall's normal), a probe under keeps it on any
+ surface, over an edge it wraps to the next face, with nothing under it it falls + lands upright; every foot plants on its own surface point; the body turns to the normal. Headless:
+ floor (0 m, up y) -> up the wall (1.46, 1.62 m, up x) -> round onto the next face (up -z) -> back down to the floor as its target walked off: a continuous path, no teleports.
+POLY COUNTS: the deployed SPIDER machine = 6,712 tris in 74 meshes (its own bevelled pieces; the pad not counted). The enemy pink CRAWLER (models/enemies/spider_walker.glb) = 1,852 tris
+ in 4 meshes. (The deployed spider's cost is mostly its 74 draws; merging its rigid pieces per bone would cut that a lot if it matters on the phone.)
