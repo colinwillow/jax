@@ -52,7 +52,7 @@ function brdBuild(row = BRD.row) { BRD.row = row; BRD.seed = row.seed; BRD.half 
     sh.vertexShader = 'attribute vec4 aZ; varying vec4 vZ; varying vec3 vBW; varying vec3 vBN;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vZ = aZ; vBW = (modelMatrix * vec4(transformed, 1.)).xyz; vBN = normalize(mat3(modelMatrix) * objectNormal);');
     sh.fragmentShader = 'uniform float uT, uNight; varying vec4 vZ; varying vec3 vBW; varying vec3 vBN; vec3 vBase;\n' + GLN + '\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       vec2 w = vBW.xz, lw = w - vec2(${cx.toFixed(1)}, ${cz.toFixed(1)}); float n1 = nn(w * .35), n2 = nn(w * 1.7 + 3.), n3 = nn(w * 6.);
-      vec3 rough = mix(vec3(.16, .13, .11), vec3(.27, .22, .17), n1) * (.75 + .5 * n2) + vec3(.1) * step(.85, n3) - vec3(.05) * step(.9, nn(w * 2.3 + 8.));   /* mottled earth + pebbles */
+      vec3 rough = mix(vec3(.16, .13, .11), vec3(.27, .22, .17), n1) * (.75 + .5 * n2) + vec3(.1) * step(.85, n3) * (1. - .35 * step(.9, nn(w * 2.3 + 8.)));   /* mottled earth + pebbles */
       vec2 tq = fract(w / 2.), te = min(tq, 1. - tq); float seam = 1. - smoothstep(.0, .05, min(te.x, te.y));
       vec3 paved = mix(vec3(.3, .3, .36), vec3(.38, .37, .44), nh(floor(w / 2.))) * (.9 + .15 * n2) * (1. - .6 * seam);
       float r = length(lw), ring = 1. - smoothstep(.0, .06, abs(fract(r / 3.) - .5) * 2. - .9), rad = 1. - smoothstep(.0, .04, abs(fract(atan(lw.y, lw.x) / 6.2832 * 24.) - .5) * 2. - .94);
