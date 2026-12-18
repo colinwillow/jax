@@ -73,3 +73,19 @@ These principles come from real deployable hardware and from the deploy animatio
 ## Applied: the helper robot
 
 The robot's summon used to scale him from 0.2 up to 1.0. That broke rule 1. Redone: in his packed form his limbs are tucked and his body panels closed round him, at his real size, on her palm. He unpacks through his own joints: the shell panels swing out, the arms unfold at shoulder and elbow, the thruster drops, the head lifts and the face lights last. Folding away runs the same motion in reverse. The old grow stays on a switch for comparison.
+
+## SPIDER MODEL SWAP (Dec 18: Colin is making our own attack spider)
+
+The deployed spider runs on states that a rigged model can take over without touching the motion code (05zm). `spAnim(B)` names the clip to play:
+
+| state | when | the model's clip |
+|---|---|---|
+| `ball` | thrown, rolling, stuck, settling (B.st fly / roll / stick / settle / wait) | curled ball (a still pose, or a slow roll) |
+| `unfold` | the build (B.st build; R.t runs 0..R.T) | curl -> open, scrubbed by R.t / R.T |
+| `walk` / `idle` | live on a surface (spWalk; B.U = the surface normal, B.F = forward) | walk cycle, its speed from B.vel; idle |
+| `crouch` / `jet` | the jet hop (B.jet.st) | crouch, then legs tucked + the belly jet |
+| `fall` | its support went (B.falling) | legs out, flailing |
+
+The swap: a `SPMODEL` loader (one glb, one skinned mesh, his materials self-lit through glowPatch like the heroes) builds `R.root` instead of dpSpider; the walk keeps
+its surface frame and its foot IK targets (`R.legs[i].w`) if the rig has leg bones, else it plays the clips. The jet hop (SPJ: gap / stuck triggers, the arc,
+landing on whatever surface it meets) and the targets (spTarget / depHit) stay as they are. One model, one material = ~1-2 draws (today: 6 after the merge).

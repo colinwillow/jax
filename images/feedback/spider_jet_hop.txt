@@ -1,0 +1,7 @@
+SPIDER JET HOP (Colin: a spider landed on a flying platform and stayed stuck there). Headless ?sb=workshop, a 3 m platform 8 m from her.
+Case A: the spider lands + unfolds ON the platform, she is on the ground -> it crouches, jets off (the enemy walkers' belly-jet cone + pfft puffs), lands by her
+  (2.8 m away). Top row of spider_jet_hop.jpg (side camera).
+Case B: she stands ON the platform, the spider below -> it walks in, crouches, jets UP and lands on top beside her (0.9 m). Bottom row (her camera).
+An earlier run (before the "land right by it" fix) hit the platform's side and stuck to the wall (U = 0,0,-1): wall landings work too.
+Triggers (05zm SPJ): a height gap > 1.6 m to its goal, or no progress for 1.6 s. In flight it lands on anything it meets. No spot by the goal = the floor below.
+NOT checked: wall-to-wall hops, hopping to an enemy target (only "back to her" was run), hops in the city.

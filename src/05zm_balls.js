@@ -293,13 +293,15 @@ const _cwR = new THREE.Vector3(), _cwM = new THREE.Matrix4(), _cwQ = new THREE.Q
 function cwRay(o, d, L) { try { return typeof worldRay === 'function' ? worldRay(o, d, L) : null; } catch (e) { return null; } }
 function cwOrtho(B) { B.F.addScaledVector(B.U, -B.F.dot(B.U)); if (B.F.lengthSq() < 1e-6) B.F.set(1, 0, 0).addScaledVector(B.U, -B.U.x); B.F.normalize(); }
 function spWalk(B, dt) { const R = B.R, sp = (DEP.slow || 1), K = B.K; dt *= sp; B.t += dt; if (!B.U) { B.U = (B.n && !B.hopped ? B.n : _bbUp).clone(); B.F = new THREE.Vector3(Math.sin(B.yaw), 0, Math.cos(B.yaw)); cwOrtho(B); B.vy = 0; }
+  if (B.jet) { spJetTick(B, dt); return; }
   if ((B.tgT = (B.tgT || 0) - dt) <= 0 || (B.tg && aimGone(B.tg.C))) { B.tgT = .4; B.tg = spTarget(B, DPT.spider, false); } const G = B.tg ? (B.tg.pos = B.tg.C.pt() || B.tg.pos, B.tg) : null; let mv = 0;
   /* steer inside the surface plane */
-  const goal = G ? G.pos : (player && player.pos.distanceTo(B.pos) > 2.5 + 1.5 * K ? player.pos : null);
+  const goal = G ? G.pos : (player && (player.pos.distanceTo(B.pos) > 2.5 + 1.5 * K || Math.abs(player.pos.y - B.pos.y) > SPJ.gapY) ? player.pos : null);   /* (her up a ledge / down off a platform: still a goal, so it hops) */
   if (goal) { const d = _bbA.subVectors(goal, B.pos), dist = d.length(); d.addScaledVector(B.U, -d.dot(B.U)); if (d.lengthSq() > 1e-6) { d.normalize(); const ang = Math.atan2(_bbB.crossVectors(B.F, d).dot(B.U), B.F.dot(d)), turn = Math.max(-3 * dt, Math.min(3 * dt, ang)); B.F.applyAxisAngle(B.U, turn); cwOrtho(B);
       const near = G ? 1.3 * K : 2 + 1.2 * K; if (dist > near) mv = Math.min(BALLS.spd * Math.sqrt(K), (dist - near) * 2 + .5) * Math.max(0, Math.cos(ang)); } }
   if (G) { const dist = G.pos.distanceTo(B.pos); if (dist <= 1.6 * K) { B.bite -= dt; if (B.bite <= 0) { B.bite = .8; depHit(G, 2, R.body.getWorldPosition(new THREE.Vector3()), B);
       const hp = R.body.getWorldPosition(_bbA); for (let q = 0; q < 6; q++) try { spark(hp, _bbB.set(rand(-2, 2), rand(0, 2), rand(-2, 2)), .2, .07, q, [2.6, .5, .4], { drag: 3 }); } catch (e) {} try { sfxSet('imp_metal', .35, 1.5, 1.7); } catch (e) {} } } }
+  if (goal) spJetWant(B, goal, G, dt);
   /* move along the surface: a wall ahead -> climb it; else step, then stick to what is under it (or wrap over an edge, or fall) */
   const step = mv * dt, eye = _cwP.copy(B.pos).addScaledVector(B.U, .35 * K); B.vel.copy(B.F).multiplyScalar(mv);
   const ahead = step > 0 ? cwRay(eye, B.F, step + .55 * K) : null;
@@ -316,6 +318,46 @@ function spWalk(B, dt) { const R = B.R, sp = (DEP.slow || 1), K = B.K; dt *= sp;
     if (!stepping && L.grp === B.grp && L.w.distanceTo(_bbA) > (mv > .1 ? .16 : .06) * K) { L.st = 1; L.t = 0; L.from.copy(L.w); L.to.copy(_bbA); } }
   if (!R.legs.some(L => L.st)) B.grp = 1 - B.grp;
   spLift(R, SPD.Hb + Math.sin(B.t * 18) * .012 * Math.min(1, mv), 1, true); }
+/* (Dec 18, Colin: a spider landed on a flying platform and was stuck there until he broke it) THE JET HOP, as the enemy pink walkers do (05j: crouch, jump,
+   the belly jet's plume + its pfft puffs -- the same SPJET cone + sound): when its goal (a target, or her) is out of walking reach -- a drop / a rise of more
+   than SPJ.gapY, or no progress for SPJ.stuck s -- it crouches, then JETS on a short arc to a landing spot by the goal (on the floor under it); anything it
+   meets on the way (a wall, a platform, a roof) it lands ON, turned to that surface, and walks on from there. No landing spot = the nearest floor below. */
+const SPJ = { gapY: 1.6, stuck: 1.6, far: 16, cd: 1.2, crouch: .28, g: 15, apex: 1.6, n: { hops: 0, landSurf: 0 } };
+function spJetWant(B, goal, G, dt) { const K = B.K; if ((B.jcd = (B.jcd || 0) - dt) > 0) return; const dy = goal.y - B.pos.y, hd = Math.hypot(goal.x - B.pos.x, goal.z - B.pos.z), d = Math.hypot(hd, dy), near = (G ? 1.3 : 2.2) * K + .6;
+  if (d <= near + .4 && Math.abs(dy) <= SPJ.gapY) { B.jprog = null; return; }
+  if (!B.jprog) B.jprog = { t: 0, d }; B.jprog.t += dt; if (d < B.jprog.d - .5) { B.jprog.t = 0; B.jprog.d = d; }
+  const gap = Math.abs(dy) > SPJ.gapY && hd < SPJ.far, stuck = B.jprog.t > SPJ.stuck;
+  if (gap || stuck) spJetStart(B, goal, G); }
+function spJetStart(B, goal, G) { const K = B.K, f = _bbA.set(goal.x - B.pos.x, 0, goal.z - B.pos.z); const hd = f.length() || 1; f.multiplyScalar(1 / hd);
+  const upTo = goal.y - B.pos.y > SPJ.gapY, stop = upTo ? .7 : (G ? 1.2 : 2.2) * K, L = new THREE.Vector3(goal.x - f.x * Math.min(stop, hd * .6), goal.y + 1, goal.z - f.z * Math.min(stop, hd * .6));   /* (up onto a ledge: land right by it, on top) */ let fy = ballFloor(L.x, L.z, L.y + 1);
+  if (!(fy > L.y - 12)) { L.set(B.pos.x + f.x * 1.5, B.pos.y, B.pos.z + f.z * 1.5); fy = ballFloor(L.x, L.z, B.pos.y); }   /* nothing by the goal: the nearest floor below */
+  L.y = fy; const T = Math.max(.55, Math.min(1.5, Math.hypot(L.x - B.pos.x, L.z - B.pos.z) / 7 + Math.abs(L.y - B.pos.y) * .05 + .3)), up = Math.max(B.pos.y, L.y) + SPJ.apex * Math.sqrt(K) - B.pos.y;
+  const g = SPJ.g, vy = Math.max(Math.sqrt(2 * g * Math.max(.3, up)), (L.y - B.pos.y) / T + .5 * g * T);
+  B.jet = { st: 'crouch', t: 0, T, L, v: new THREE.Vector3((L.x - B.pos.x) / T, vy, (L.z - B.pos.z) / T), g, p0: B.pos.clone() }; B.jcd = SPJ.cd; B.jprog = null; SPJ.n.hops++;
+  try { sfxSet('servo', .3, 1.3, 1.4); } catch (e) {} }
+function spJetFx(B, on, dt) { const R = B.R; if (!R.plume && typeof SPJET !== 'undefined') { R.plume = new THREE.Mesh(SPJET.geo, SPJET.mat); R.plume.position.set(0, -.05, 0); R.plume.scale.set(.55, .35, .55); R.plume.renderOrder = 6; R.plume.frustumCulled = false; R.body.add(R.plume); }
+  if (R.plume) { R.plume.visible = on; if (on) R.plume.scale.y = .28 + Math.random() * .18; }
+  if (on) { B.jpuff = (B.jpuff || 0) - dt; if (B.jpuff <= 0) { B.jpuff = .05; const p = R.body.getWorldPosition(_bbB).addScaledVector(_bbUp, -.25 * B.K); try { puff(p.clone(), new THREE.Vector3(rand(-.4, .4), -rand(2, 3.5), rand(-.4, .4)), .35, .12, .45, 0xbff6ff, 0x3a5a70, true, .7, 3); } catch (e) {} }
+    B.jsnd = (B.jsnd || 0) - dt; if (B.jsnd <= 0) { B.jsnd = rand(.22, .32); const nr = Math.max(0, 1 - player.pos.distanceTo(B.pos) / 26); try { if (nr > 0 && !sfxPick('fj_pfft', .3 * nr, .9, 1.1, .05)) sfxSet('whoosh', .12 * nr, 1.4, 1.6); } catch (e) {} } } }
+function spJetLand(B, p, n) { const J = B.jet; B.jet = null; B.pos.copy(p); B.U = n.clone().normalize(); B.F.copy(J.v).setY(B.U.y > .7 ? 0 : J.v.y); if (B.F.lengthSq() < 1e-4) B.F.set(1, 0, 0); B.F.normalize(); cwOrtho(B); B.vy = 0;
+  spJetFx(B, false, 0); _cwR.crossVectors(B.U, B.F).normalize(); _cwM.makeBasis(_cwR, B.U, B.F); _cwQ.setFromRotationMatrix(_cwM); B.R.root.position.copy(B.pos); B.R.root.quaternion.copy(_cwQ); B.R.root.updateMatrixWorld(true); for (const L of B.R.legs) { L.st = 0; B.R.root.localToWorld(L.w.copy(L.home)); } try { sfxSet('land', .45, .8, .9); sfxSet('clang', .3, 1.2, 1.3); } catch (e) {} if (B.U.y < .7) SPJ.n.landSurf++;
+  try { puff(B.pos.clone(), new THREE.Vector3(0, 1, 0), .4, .2, .8, 0x8a8aa0, 0x2a2a38, false, .5, 3); } catch (e) {} }
+function spJetTick(B, dt) { const J = B.jet, R = B.R, K = B.K; J.t += dt;
+  if (J.st === 'crouch') { spLift(R, SPD.Hb * (1 - .45 * Math.min(1, J.t / SPJ.crouch)), 1, true); R.root.position.copy(B.pos); R.root.updateMatrixWorld(true); if (J.t >= SPJ.crouch) { J.st = 'air'; J.t = 0; B.U.copy(_bbUp); try { sfxSet('whoosh', .3, .9, 1.1); } catch (e) {} } return; }
+  const o = B.pos.clone(); J.v.y -= J.g * dt; B.pos.addScaledVector(J.v, dt); const seg = _bbC.subVectors(B.pos, o), L = seg.length();
+  if (L > 1e-4 && J.t > .08) { const hit = cwRay(o, seg.clone().multiplyScalar(1 / L), L + .3 * K); if (hit && hit.n.dot(J.v) < 0) { spJetLand(B, hit.p, hit.n); return; } }
+  if (J.v.y < 0) { const fy = ballFloor(B.pos.x, B.pos.z, o.y + .2); if (B.pos.y <= fy) { spJetLand(B, B.pos.setY(fy), _bbUp); return; } }
+  if (J.t > 4) { spJetLand(B, B.pos.setY(ballFloor(B.pos.x, B.pos.z, B.pos.y + 1)), _bbUp); return; }
+  spJetFx(B, J.t < J.T * .55 || (J.v.y < 0 && B.pos.y - J.L.y < 1.2 * K), dt);   /* the jet: the push off, then a landing burst */
+  const f = _bbA.set(J.v.x, 0, J.v.z); if (f.lengthSq() > .01) { B.F.copy(f.normalize()); } B.U.copy(_bbUp); cwOrtho(B);
+  _cwR.crossVectors(B.U, B.F).normalize(); _cwM.makeBasis(_cwR, B.U, B.F); _cwQ.setFromRotationMatrix(_cwM); R.root.position.copy(B.pos); R.root.quaternion.slerp(_cwQ, Math.min(1, dt * 10)); R.root.updateMatrixWorld(true);
+  for (const L2 of R.legs) { R.root.localToWorld(_bbB.copy(L2.home).multiplyScalar(.7)).addScaledVector(_bbUp, -.25 * K); L2.w.lerp(_bbB, Math.min(1, dt * 14)); L2.st = 0; }   /* legs tucked under, hanging */
+  spLift(R, SPD.Hb, 1, true); }
+/* (Colin is making our own attack spider: a ball that unfolds, walks, jet-hops.) THE SWAP POINT: spAnim(B) names the state a model's clips play --
+   'ball' (thrown / rolling), 'unfold' (the build), 'walk' / 'idle' (live on a surface), 'crouch' / 'jet' (the hop), 'fall'. A rigged model with those
+   clips replaces the procedural rig inside the same states (docs/DEPLOY_MOTION.md, "SPIDER MODEL SWAP"); the motion code above stays. */
+function spAnim(B) { if (B.st === 'fly' || B.st === 'roll' || B.st === 'stick' || B.st === 'settle' || B.st === 'wait') return 'ball'; if (B.st === 'build') return 'unfold'; if (B.falling) return 'fall';
+  if (B.jet) return B.jet.st === 'crouch' ? 'crouch' : 'jet'; return B.vel && B.vel.lengthSq() > .04 ? 'walk' : 'idle'; }
 // ---- wired in: the tick, the workshop button, perf
 update = (up => function (dt) { const r = up.apply(this, arguments); try { if (!selecting && BALLS.list.length) { for (const B of BALLS.list.slice()) ballTick(B, dt * (B.st === 'build' || B.st === 'live' ? 1 : (DEP.slow || 1))); if (DRBOLTS.length) boltTick(dt * (DEP.slow || 1)); } } catch (e) { if (!BALLS.err++) console.warn('balls', e); } return r; })(update);
 setTimeout(() => { if (window.JAX) window.JAX.balls = { BALLS, throw: k => ballThrow(k), spawn: (k, at, v, yaw = 0) => ballSpawn(k, at, v, yaw), list: BALLS.list };
