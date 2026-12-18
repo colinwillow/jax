@@ -108,6 +108,19 @@ Measured headless (5 s of fire at a bot strafing 6 m/s, hit fraction of shots; O
 | Pistol | 0.59 -> 0.62 | 0.85 -> 0.97 | 0.94 -> 0.18 |
 | Rifle | 0.93 -> 0.86 | 0.93 -> 1.0 | 0.93 -> 1.0 |
 
+## 3d. The FLAMETHROWER (Colin, Dec 18; src/12r_flame.js)
+
+A held gun in the normal flow: a rack slot, a loot pickup (orange), the 'flame' entry in GUNS (09). Hold fire: a cone of the 05 flipbook flames, ~8 m, cut short at a wall (rayHitD).
+- **Stream:** 7 flames per shot (cd .04 s), born ALONG the aim (not only at the nozzle), small + fast at the nozzle, fat + slow at the tip, so it reads as one tongue at any frame rate. A smoke wisp at the tip now and then.
+- **Enemies:** golems and hostile bots in the cone (and in sight) take a little hit damage and are SET ON FIRE (3 s, damage every .35 s, flames on the body).
+- **Barrels:** in the cone, the fuse is lit (they roar, then blow).
+- **Plants:** nature spots (12m) in the cone heat up; past ~1.1 s they BURN AWAY: a burst of fire, ash puffs, the growth dropped, the green mask lowered, a scorch decal.
+- **Scorch:** an instanced ring of 48 decals (one draw): char plus embers, fading out over 60 to 90 s.
+- **Fuel:** a bar under the crosshair. It drains in ~7 s of fire and refills after 1.2 s off the trigger; a flame pickup fills it. When empty it sputters.
+- **Sound:** a WebAudio noise roar loop (a lowpass body, a bandpass crackle, a whoomp on the press).
+- **Cost:** no lights, no new particle pool. The stream uses the barrels' 700-sprite Points (already one draw); live sprites are about 50 while held. The scorch ring adds 1 draw.
+- **Test:** `node tools/flamegif.mjs <outdir> [frames]` (?sb=tunnel: 3 golems, a barrel, 2 grown plant spots; the aim is held on them through JAX.flame.fire(on, x, z)). Result: images/feedback/flamethrower_tunnels.gif.
+
 ## 4. Next builds
 
 1. Tuning + assist multipliers (build 1019).
