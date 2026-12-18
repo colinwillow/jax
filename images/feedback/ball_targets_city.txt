@@ -1,0 +1,7 @@
+DEPLOY BALLS target REAL enemies (Colin: in the city "they don't attack anything... they just stand there" -- they only looked for the workshop's +ENEMY robot).
+NOW: every machine picks from the game's own AIM REGISTRY (09 aimCands, the list her auto-aim uses): tier 1 = every real enemy (golems: robots, wasps, flyers, crawlers / spiders,
+ mechs, the centipede; hostile bots + drones in modes; clams); enemy hives / nests only when no tier-1 is in range; never her team (the registry lists hostiles only).
+ Ranges: spider 24 m (ground targets only), drone 28 m, turret 26 m; re-picked every .4-.5 s or when the target dies. Hits go through bulletHit at the target's aim point =
+ the enemy's normal hurt path + death FX; each machine counts its kills. Nothing in range: the spider FOLLOWS her (keeps within ~4 m), the drone orbits her, the turret sweeps.
+HEADLESS PROOF, the city sandbox (real spawnWasp x4 + spawnRobot ahead of her, then all three balls thrown): spider live -> target 'enemies' -> 1 kill; drone live -> 1 kill;
+ turret live, tracking 'enemies' and firing (no kill yet in the ~2.5 min window; headless frames are slow). Enemies near her 5 -> 3. err 0. (Frames: mid-fight, end.)

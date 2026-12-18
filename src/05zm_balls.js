@@ -87,17 +87,17 @@ function drWake(B) { const R = B.R; R.root.updateMatrixWorld(true); B.left = [];
   B.dpos = R.core.getWorldPosition(new THREE.Vector3()); B.dvel = new THREE.Vector3(); B.orb = Math.random() * 6.28; B.fireT = 1; B.dyaw = B.yaw;
   scene.attach(R.core); R.core.quaternion.setFromAxisAngle(_bbUp, B.yaw); R.lift = 0; }   /* the core (+ arms, rotors, gun) flies free; the riser stays with the shells */
 const DRBOLTS = [];
-function drFly(B, dt) { const R = B.R, sp = DEP.slow || 1; dt *= sp; const c = R.core, G = spTarget({ pos: B.dpos }) || null, P = player;
+function drFly(B, dt) { const R = B.R, sp = DEP.slow || 1; dt *= sp; const c = R.core, P = player; if ((B.tgT = (B.tgT || 0) - dt) <= 0 || (B.tg && aimGone(B.tg.C))) { B.tgT = .5; B.tg = spTarget({ pos: B.dpos }, DPT.drone); } const G = B.tg ? (B.tg.pos = B.tg.C.pt() || B.tg.pos, B.tg) : null;
   for (const rt of R.rotors) rt.rotation.y += dt * 38;   /* (full speed) */
   const ctr = G ? G.pos : P.pos, fy = ballFloor(B.dpos.x, B.dpos.z, B.dpos.y) , rad = G ? DRBX.orbit : 3; B.orb += dt * (G ? .7 : .45); R.lift = Math.min(1, R.lift + dt * 1.2);
   const tgt = _bbA.set(ctr.x + Math.sin(B.orb) * rad, Math.max(fy, ctr.y) + DRBX.hover * (.35 + .65 * R.lift), ctr.z + Math.cos(B.orb) * rad);
   B.dvel.lerp(_bbB.subVectors(tgt, B.dpos).multiplyScalar(2.2), 1 - Math.exp(-3 * dt)); B.dpos.addScaledVector(B.dvel, dt);
   const look = G ? G.pos : _bbC.copy(B.dpos).add(B.dvel); const ty = Math.atan2(look.x - B.dpos.x, look.z - B.dpos.z); let dy = ty - B.dyaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI; B.dyaw += dy * Math.min(1, dt * 4);
   c.position.copy(B.dpos).y += Math.sin(B.t * 3.1) * .04; c.rotation.set(Math.max(-.35, Math.min(.35, B.dvel.z * Math.cos(B.dyaw) * .05 + B.dvel.x * Math.sin(B.dyaw) * .05)), B.dyaw, 0, 'YXZ');   /* it banks into its motion */
-  if (G && R.lift >= 1 && (B.fireT -= dt) <= 0) { B.fireT = DRBX.fire; const from = R.gun.getWorldPosition(new THREE.Vector3()), to = G.pos.clone().setY(G.pos.y + 1.2);
-    const m = new THREE.Mesh(dpBox(.05, .05, .32, .015), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, .5, .4), toneMapped: false })); m.position.copy(from); m.lookAt(to); scene.add(m); DRBOLTS.push({ m, to, G, t: 0 }); try { sfxSet('ui', .25, 2.4, 2.6); } catch (e) {} } }
+  if (G && R.lift >= 1 && (B.fireT -= dt) <= 0) { B.fireT = DRBX.fire; const from = R.gun.getWorldPosition(new THREE.Vector3()), to = G.pos.clone();
+    const m = new THREE.Mesh(dpBox(.05, .05, .32, .015), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, .5, .4), toneMapped: false })); m.position.copy(from); m.lookAt(to); scene.add(m); DRBOLTS.push({ m, to, G, t: 0, B, from: from.clone() }); try { sfxSet('ui', .25, 2.4, 2.6); } catch (e) {} } }
 function boltTick(dt) { for (const b of DRBOLTS.slice()) { b.t += dt; const d = _bbA.subVectors(b.to, b.m.position), L = d.length(), step = DRBX.bolt * dt;
-  if (L <= step || b.t > 2) { scene.remove(b.m); DRBOLTS.splice(DRBOLTS.indexOf(b), 1); if (L <= step && b.G.alive) { try { robotHurt(b.G.robot, 1, d.normalize().multiplyScalar(2), b.to.clone()); } catch (e) {} for (let q = 0; q < 5; q++) try { spark(b.to, _bbB.set(rand(-3, 3), rand(0, 3), rand(-3, 3)), .2, .07, q, [2.6, .7, .4], { drag: 3 }); } catch (e) {} } continue; }
+  if (L <= step || b.t > 2) { scene.remove(b.m); DRBOLTS.splice(DRBOLTS.indexOf(b), 1); if (L <= step && !aimGone(b.G.C)) { depHit(b.G, 1.5, b.from, b.B); for (let q = 0; q < 5; q++) try { spark(b.to, _bbB.set(rand(-3, 3), rand(0, 3), rand(-3, 3)), .2, .07, q, [2.6, .7, .4], { drag: 3 }); } catch (e) {} } continue; }
   b.m.position.addScaledVector(d.multiplyScalar(1 / L), step); } }
 // ===================================================================== MACHINE 3: THE DEFENSE TURRET from a ball (05zk's turret tower transform, launched instead of planted)
 /* the tower's own rig, built at its BALL size (a fixed .55 model of it -- a constant, never animated: the packed case fits in the ball) under the shells; its whole timeline
@@ -108,12 +108,12 @@ function dpTurretBall() { const R = dpTurret(), inner = new THREE.Group(); inner
   for (const s of R.solid || []) { s.x *= TRB.k; s.y0 *= TRB.k; s.y1 *= TRB.k; }
   const [top, halves] = ballShell(R); R.shells = [top, ...halves]; dpEv(R, 0, 'pop', null, (R, rev) => { if (!rev) ballPop(R); }); return R; }
 function trWake(B) { const R = B.R; R.root.updateMatrixWorld(true); B.left = []; for (const n of R.shells) { scene.attach(n); B.left.push(n); } B.fireT = .8; B.side = 0; B.hy = 0; }
-function trAim(B, dt) { const R = B.R, sp = DEP.slow || 1; dt *= sp; const P = R.root.position, G = spTarget({ pos: P }); for (const s of R.tips) s.rotation.z += dt * (G ? 14 : 2);
+function trAim(B, dt) { const R = B.R, sp = DEP.slow || 1; dt *= sp; const P = R.root.position; if ((B.tgT = (B.tgT || 0) - dt) <= 0 || (B.tg && aimGone(B.tg.C))) { B.tgT = .4; B.tg = spTarget({ pos: P }, DPT.turret); } const G = B.tg ? (B.tg.pos = B.tg.C.pt() || B.tg.pos, B.tg) : null; for (const s of R.tips) s.rotation.z += dt * (G ? 14 : 2);
   if (!G) { B.hy += (Math.sin(B.t * .6) * .8 - B.hy) * Math.min(1, dt * 2); R.head.rotation.y = R.head.userData.b.r.y + B.hy; return; }
-  const loc = R.head.parent.worldToLocal(_bbA.copy(G.pos).setY(G.pos.y + 1.2)), ty = Math.atan2(loc.x, loc.z); let dy = ty - B.hy; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI; B.hy += Math.max(-4 * dt, Math.min(4 * dt, dy));
+  const loc = R.head.parent.worldToLocal(_bbA.copy(G.pos)), ty = Math.atan2(loc.x, loc.z); let dy = ty - B.hy; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI; B.hy += Math.max(-4 * dt, Math.min(4 * dt, dy));
   R.head.rotation.y = R.head.userData.b.r.y + B.hy;
-  if (Math.abs(dy) < .2 && (B.fireT -= dt) <= 0) { B.fireT = TRB.fire; const tip = R.tips[B.side = 1 - B.side], from = tip.getWorldPosition(new THREE.Vector3()), to = G.pos.clone().setY(G.pos.y + 1.2);
-    const m = new THREE.Mesh(dpBox(.04, .04, .28, .012), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, .9, .3), toneMapped: false })); m.position.copy(from); m.lookAt(to); scene.add(m); DRBOLTS.push({ m, to, G, t: 0 });
+  if (Math.abs(dy) < .2 && (B.fireT -= dt) <= 0) { B.fireT = TRB.fire; const tip = R.tips[B.side = 1 - B.side], from = tip.getWorldPosition(new THREE.Vector3()), to = G.pos.clone();
+    const m = new THREE.Mesh(dpBox(.04, .04, .28, .012), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, .9, .3), toneMapped: false })); m.position.copy(from); m.lookAt(to); scene.add(m); DRBOLTS.push({ m, to, G, t: 0, B, from: from.clone() });
     for (let q = 0; q < 3; q++) try { spark(from, _bbB.set(rand(-1, 1), rand(0, 1), rand(-1, 1)), .12, .05, q, [2.6, 1.2, .4], { drag: 4 }); } catch (e) {} try { sfxSet('ui', .22, 1.6, 1.8); } catch (e) {} } }
 const BALLMAKE = { spider: dpSpider, drone: dpDrone, turret: dpTurretBall };
 function ballSpawn(kind, at, vel, yaw) { const R = BALLMAKE[kind](); R.kind = kind; R.root.position.copy(at).addScaledVector(_bbUp, -BALLS.r); R.root.rotation.set(0, yaw, 0); scene.add(R.root); dpPose(R, 0);
@@ -133,11 +133,22 @@ function ballTick(B, dt) { const R = B.R, r = BALLS.r, P = R.root.position; B.t 
 function ballOrient(B) { B.R.root.quaternion.copy(B.q); /* (the rig's root sits under the ball's centre, turned with it) */ _bbA.set(0, BALLS.r, 0).applyQuaternion(B.q); B.R.root.position.copy(B.c).sub(_bbA); B.R.root.updateMatrixWorld(true); }
 // ===================================================================== THE SPIDER AT WORK: the tripod gait + the chase + the bite
 function spWake(B) { const R = B.R; R.root.updateMatrixWorld(true); B.left = []; for (const n of R.shells || []) { scene.attach(n); B.left.push(n); }   /* the opened shells stay where it popped (then flicker out) */ B.pos = R.root.position.clone(); B.syaw = B.yaw; B.grp = 0; B.bite = 0; R.root.updateMatrixWorld(true); for (const L of R.legs) L.w.copy(R.root.localToWorld(_bbA.copy(L.home))); B.vel = new THREE.Vector3(); }
-function spTarget(B) { let best = null, bd = 30; for (const G of golems) { if (!G.alive || !G.robot) continue; const d = G.pos.distanceTo(B.pos); if (d < bd) { bd = d; best = G; } } return best; }
-function spWalk(B, dt) { const R = B.R, sp = (DEP.slow || 1); dt *= sp; B.t += dt; const G = spTarget(B); let mv = 0;
+/* (Dec 18, his: "they don't attack anything... they just stand there") THE TARGET: the game's own AIM REGISTRY (09 aimCands) -- tier 1 = every real enemy (golems: robots,
+   wasps, flyers, crawlers / spiders, mechs, the centipede; hostile bots + drones in modes; clams), tier 2 objectives that are ENEMY structures (hives / nests) only when no
+   tier-1 is in range. Never her own team (the registry lists only hostiles). Nearest in range wins; ground-only machines (the spider) skip targets in the air. */
+const DPT = { spider: 24, drone: 28, turret: 26, objs: ['hive', 'nest', 'cubehive', 'clam'] };
+function spTarget(B, range = DPT.spider, ground = false) { if (typeof aimCands !== 'function') return null; const me = B.pos || B.c; let best = null, bd = range, bt = 9;
+  for (const C of aimCands(true)) { if (C.tier > 2 || (C.tier === 2 && !DPT.objs.includes(C.name)) || aimGone(C)) continue; const p = C.pt(); if (!p) continue;
+    if (ground && p.y - me.y > 2.6) continue; const d = p.distanceTo(me); if (C.tier < bt || (C.tier === bt && d < bd)) { if (d >= range) continue; bt = C.tier; bd = d; best = { pos: p, C, alive: true }; } }
+  return best; }
+/* the hit: through the game's own bullet path (the enemy's hurt + death FX, kills counted) at the target's aim point; B.kills counts what this machine finished */
+function depHit(T, dmg, from, B) { if (!T || aimGone(T.C)) return false; const p = T.C.pt() || T.pos, dir = p.clone().sub(from).normalize(); let r = null; try { r = bulletHit(p, dir, dmg); } catch (e) {}
+  const ref = T.C.ref; if (B && ref && (ref.alive === false || ref.down || ref.dead) && !ref._depK) { ref._depK = 1; B.kills = (B.kills || 0) + 1; BALLS.kills = (BALLS.kills || 0) + 1; } return r; }
+function spWalk(B, dt) { const R = B.R, sp = (DEP.slow || 1); dt *= sp; B.t += dt; if ((B.tgT = (B.tgT || 0) - dt) <= 0 || (B.tg && aimGone(B.tg.C))) { B.tgT = .4; B.tg = spTarget(B, DPT.spider, true); } const G = B.tg ? (B.tg.pos = B.tg.C.pt() || B.tg.pos, B.tg) : null; let mv = 0;
   if (G) { const dx = G.pos.x - B.pos.x, dz = G.pos.z - B.pos.z, d = Math.hypot(dx, dz), ty = Math.atan2(dx, dz); let dy = ty - B.syaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI; B.syaw += Math.max(-3 * dt, Math.min(3 * dt, dy));
-    if (d > 1.25) mv = BALLS.spd * Math.max(0, Math.cos(dy)); else { B.bite -= dt; if (B.bite <= 0) { B.bite = .8; try { robotHurt(G.robot, 1, new THREE.Vector3(dx / d, .3, dz / d).multiplyScalar(2), G.pos.clone().setY(G.pos.y + .5)); } catch (e) {}
+    if (d > 1.3) mv = BALLS.spd * Math.max(0, Math.cos(dy)); else { B.bite -= dt; if (B.bite <= 0) { B.bite = .8; depHit(G, 2, R.body.getWorldPosition(new THREE.Vector3()), B);
       const hp = R.body.getWorldPosition(_bbA); for (let q = 0; q < 6; q++) try { spark(hp, _bbB.set(rand(-2, 2), rand(0, 2), rand(-2, 2)), .2, .07, q, [2.6, .5, .4], { drag: 3 }); } catch (e) {} try { sfxSet('imp_metal', .35, 1.5, 1.7); } catch (e) {} } } }
+  if (!G && player) { const dx = player.pos.x - B.pos.x, dz = player.pos.z - B.pos.z, d = Math.hypot(dx, dz); if (d > 4) { const ty = Math.atan2(dx, dz); let dy = ty - B.syaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI; B.syaw += Math.max(-3 * dt, Math.min(3 * dt, dy)); mv = Math.min(BALLS.spd, (d - 3) * 1.5) * Math.max(0, Math.cos(dy)); } }   /* nothing in range: it follows her */
   B.vel.set(Math.sin(B.syaw), 0, Math.cos(B.syaw)).multiplyScalar(mv); B.pos.addScaledVector(B.vel, dt); B.pos.y = ballFloor(B.pos.x, B.pos.z, B.pos.y + .3);
   R.root.position.copy(B.pos); R.root.quaternion.setFromAxisAngle(_bbUp, B.syaw); R.root.updateMatrixWorld(true);
   /* the TRIPOD GAIT: a foot whose home (led by the motion) is .2 m away steps -- only one group at a time */

@@ -1,0 +1,3 @@
+CUBE BASE item 2: the CRAWLERS are now the game's own SPIDER WALKER (models/enemies/spider_walker.glb, 05j) -- one clone a unit, its 6 legs on their sockets,
+the TEAM colour on its materials (a tinted set per team), oriented to the cube surface, the legs walking an alternating tripod (hip swing + knee lift by the distance covered).
+Frame 2: her crawler hive (YOURS CRAWLER) built by her robot, and her pink spider-walker crawler beside her under its ally marker. The old centipede-brick placeholder stays as the fallback until the GLB loads.
