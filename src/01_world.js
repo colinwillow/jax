@@ -966,27 +966,34 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ESL.on = !ESL.on; try { localStorage.setItem('jax.esl', ESL.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('LOOK', b);
   { const v = document.createElement('button'), lv = () => v.textContent = 'VEHICLE SELF-LIT: ' + (VSL.on ? 'ON' : 'OFF'); lv(); v.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); VSL.on = !VSL.on; try { localStorage.setItem('jax.vsl', VSL.on ? '1' : '0'); } catch (er) {} lv(); }); perfRow('LOOK', v); }
   if (typeof perfStep === 'function') perfStep('ENEMY SELF-LIT LEVEL (x the hero\'s)', () => ESL.k, v => { ESL.k = v; try { localStorage.setItem('jax.eslk', v); } catch (e) {} }, .05, 0, 3, v => 'x' + (+v).toFixed(2)); }, 0);
+const GLOWFOLD = { on: (() => { try { return localStorage.getItem('jax.glowfold') !== '0'; } catch (e) { return true; } })() };
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'GLOW FOLD: ' + (GLOWFOLD.on ? 'ON (the glow keys as uniforms: materials share programs)' : 'OFF (each material its own baked numbers)') + ' -- next load'; lb(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); GLOWFOLD.on = !GLOWFOLD.on; try { localStorage.setItem('jax.glowfold', GLOWFOLD.on ? '1' : '0'); } catch (er) {} lb(); }); perfRow('MISC', b); }, 1700);
 function glowPatch(m, o) {
   if (!m || m.userData.glowP) return; m.userData.glowP = 1;
   const prev = m.onBeforeCompile, pk = m.customProgramCacheKey;
-  const key = `g|${o.kC || 0}|${o.vC || 0}|${o.kM || 0}|${o.vM || 0}|${o.kP || 0}|${o.cells ? 1 : 0}|${o.pulse ? 1 : 0}${o.self ? '|esl' : ''}${o.kW ? '|w' + o.kW : ''}${o.kR ? '|r' + o.kR : ''}`;
-  m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); Object.assign(sh.uniforms, GLOWU, o.kP ? HPAINT : {}); if (o.pulse) sh.uniforms.uGlowPulse = o.pulse; if (o.self) Object.assign(sh.uniforms, o.self === 'veh' ? VESLU : ESLU);
+  /* (PROGRAM FOLD, Colin's C) GLOW UNIFORMS: the keys' strengths + thresholds were written INTO the shader (each material its own numbers = its own program);
+     now they are this material's uniforms (uGlK = kC, vC, kM, vM; uGlK2 = kW, kR, kP) and the white / red / paint keys are always in, x 0 when unused -- the
+     programs only differ in what really changes the code (cells, pulse, self-lit). GLOW FOLD OFF = the old baked constants (next load). */
+  const F = GLOWFOLD.on, GU = { uGlK: { value: new THREE.Vector4(o.kC || 0, o.vC || .7, o.kM || 0, o.vM || .9) }, uGlK2: { value: new THREE.Vector4(o.kW || 0, o.kR || 0, o.kP || 0, 0) } };
+  const key = F ? `g2|${o.cells ? 1 : 0}|${o.pulse ? 1 : 0}${o.self ? '|esl' : ''}` : `g|${o.kC || 0}|${o.vC || 0}|${o.kM || 0}|${o.vM || 0}|${o.kP || 0}|${o.cells ? 1 : 0}|${o.pulse ? 1 : 0}${o.self ? '|esl' : ''}${o.kW ? '|w' + o.kW : ''}${o.kR ? '|r' + o.kR : ''}`;
+  const N = (v, d) => F ? null : (v || d).toFixed(2), kC = F ? 'uGlK.x' : N(o.kC, 0), vC = F ? 'uGlK.y' : N(o.vC, .7), kM = F ? 'uGlK.z' : N(o.kM, 0), vM = F ? 'uGlK.w' : N(o.vM, .9), kW = F ? 'uGlK2.x' : (o.kW ? o.kW.toFixed(2) : null), kR = F ? 'uGlK2.y' : (o.kR ? o.kR.toFixed(2) : null), kP = F ? 'uGlK2.z' : (o.kP ? o.kP.toFixed(2) : null);
+  m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); Object.assign(sh.uniforms, GLOWU, (o.kP || F) ? HPAINT : {}); if (F) Object.assign(sh.uniforms, GU); if (o.pulse) sh.uniforms.uGlowPulse = o.pulse; if (o.self) Object.assign(sh.uniforms, o.self === 'veh' ? VESLU : ESLU);
     if (o.cells) sh.vertexShader = 'varying vec2 vGUv; varying float vGSeed; varying float vGTop;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       vGUv = uv; vGSeed = -2.; vGTop = 0.; // -2 = not a block cell (the slice's merged set pieces share the material)
       #ifdef USE_INSTANCING
         vGSeed = 0.;
       #endif`);
-    sh.fragmentShader = 'uniform float uGT;' + (o.kP && !/uniform float uHPaint\b/.test(sh.fragmentShader) ? 'uniform float uHPaint;' : '') + (o.pulse ? 'uniform float uGlowPulse;' : '') + (o.cells ? 'varying vec2 vGUv; varying float vGSeed; varying float vGTop;' + GLOWPAT : '') + '\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    sh.fragmentShader = 'uniform float uGT;' + (F ? 'uniform vec4 uGlK, uGlK2;' : '') + ((o.kP || F) && !/uniform float uHPaint\b/.test(sh.fragmentShader) ? 'uniform float uHPaint;' : '') + (o.pulse ? 'uniform float uGlowPulse;' : '') + (o.cells ? 'varying vec2 vGUv; varying float vGSeed; varying float vGTop;' + GLOWPAT : '') + '\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       ${o.cells ? `vec3 gGlow = vec3(0.); if (vGSeed > -1.5) { float e = min(min(vGUv.x, 1. - vGUv.x), min(vGUv.y, 1. - vGUv.y)); diffuseColor.rgb *= .72 + .28 * smoothstep(.0, .08, e); }` : ''}`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       { vec3 s = pow(max(diffuseColor.rgb, vec3(0.)), vec3(.4545)); float mx = max(s.r, max(s.g, s.b)), mn = min(s.r, min(s.g, s.b)), sat = (mx - mn) / max(mx, 1e-3);
-        float cy = smoothstep(.5, .7, sat) * smoothstep(${(o.vC || .7).toFixed(2)} - .08, ${(o.vC || .7).toFixed(2)} + .04, mx) * step(s.r, .62 * max(s.g, s.b));
-        float mg = smoothstep(.5, .7, sat) * smoothstep(${(o.vM || .9).toFixed(2)} - .05, ${(o.vM || .9).toFixed(2)} + .04, mx) * step(s.g, .55 * min(s.r, s.b));
-        totalEmissiveRadiance += diffuseColor.rgb * (cy * ${(o.kC || 0).toFixed(2)}${o.pulse ? ' * uGlowPulse' : ''} + mg * ${(o.kM || 0).toFixed(2)});
-        ${o.kW ? `totalEmissiveRadiance += diffuseColor.rgb * smoothstep(.8, .94, mx) * (1. - smoothstep(.1, .24, sat)) * ${o.kW.toFixed(2)};   /* a WHITE key: lenses / lamps */` : ''}
-        ${o.kR ? `totalEmissiveRadiance += diffuseColor.rgb * smoothstep(.55, .7, sat) * smoothstep(.55, .7, mx) * step(max(s.g, s.b), .45 * s.r) * ${o.kR.toFixed(2)};   /* a RED key: tail lights */` : ''}
-        ${o.kP ? `{ float d = mx - mn, hue = d < 1e-4 ? 0. : (mx == s.r ? mod((s.g - s.b) / d, 6.) : mx == s.g ? (s.b - s.r) / d + 2. : (s.r - s.g) / d + 4.) * 60.;
+        float cy = smoothstep(.5, .7, sat) * smoothstep(${vC} - .08, ${vC} + .04, mx) * step(s.r, .62 * max(s.g, s.b));
+        float mg = smoothstep(.5, .7, sat) * smoothstep(${vM} - .05, ${vM} + .04, mx) * step(s.g, .55 * min(s.r, s.b));
+        totalEmissiveRadiance += diffuseColor.rgb * (cy * ${kC}${o.pulse ? ' * uGlowPulse' : ''} + mg * ${kM});
+        ${kW ? `totalEmissiveRadiance += diffuseColor.rgb * smoothstep(.8, .94, mx) * (1. - smoothstep(.1, .24, sat)) * ${kW};   /* a WHITE key: lenses / lamps */` : ''}
+        ${kR ? `totalEmissiveRadiance += diffuseColor.rgb * smoothstep(.55, .7, sat) * smoothstep(.55, .7, mx) * step(max(s.g, s.b), .45 * s.r) * ${kR};   /* a RED key: tail lights */` : ''}
+        ${kP ? `{ float d = mx - mn, hue = d < 1e-4 ? 0. : (mx == s.r ? mod((s.g - s.b) / d, 6.) : mx == s.g ? (s.b - s.r) / d + 2. : (s.r - s.g) / d + 4.) * 60.;
           float band = smoothstep(262., 280., hue) * (1. - smoothstep(330., 342., hue)) * smoothstep(.22, .38, sat) * smoothstep(.28, .45, mx);   // pink / magenta / violet: armour, not skin
-          totalEmissiveRadiance += diffuseColor.rgb * band * ${o.kP.toFixed(2)} * uHPaint; }` : ''} }
+          totalEmissiveRadiance += diffuseColor.rgb * band * ${kP} * uHPaint; }` : ''} }
       ${o.cells ? `totalEmissiveRadiance += gGlow * ${GLOW.cellK.toFixed(2)};` : ''}`);
     if (o.self) sh.fragmentShader = 'uniform float uELum;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * uELum; /* ENEMY SELF-LIT: the hero\'s albedo self-light */\n#include <opaque_fragment>'); };
   m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + key; }; m.needsUpdate = true;

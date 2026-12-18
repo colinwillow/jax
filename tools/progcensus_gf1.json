@@ -1,0 +1,486 @@
+{
+ "patch": {
+  "ex": [
+   [
+    " uLkRimC;\\n' + F;\n  }|gi2|klook4",
+    " uLkRimC;\\n' + F;\n  }|rim1|gi2|klook4",
+    " uLkRimC;\\n' + F;\n  }|fac4|ehit1|ac1|gi2|klook4"
+   ],
+   [
+    " uLkRimC;\\n' + F;\n  }g2|0|0|esl|gi2|klook4",
+    " uLkRimC;\\n' + F;\n  }g2|0|0|esl|fac4|ehit1|ac1|gib2|klook4",
+    " uLkRimC;\\n' + F;\n  }g2|0|0|esl|fac4|ehit1|ac1|gi2|klook4",
+    " uLkRimC;\\n' + F;\n  }|wscut4|gi2|klook4",
+    " uLkRimC;\\n' + F;\n  }|wscut4|gi2|klook4|lay1"
+   ],
+   [
+    "fn|klook4|rim1|gi2",
+    "fn|klook4|hglow3h|hit2|wet2|spot3|tsw3|ehit1|fac4|gi2",
+    "fn|klook4|hit2|ehit1|spot3|fac4|gi2",
+    "fn|klook4|gi2",
+    "fn|ac1|klook4|gi2",
+    "fn|klook4|gib2",
+    "fn|ac1|fac4|klook4|gi2",
+    "fn|nf|klook4|gi2",
+    "fn|klook4g2|0|0|esl|gi2",
+    "fn|klook4|hit2|ehit1|spot3|fac4|gi2|rim1",
+    "fn|klook4|gi2|rim1"
+   ],
+   [
+    " uLkRimC;\\n' + F;\n  }|gi2|klook4",
+    " uLkRimC;\\n' + F;\n  }|wf2g8|ac1|gi2|klook4",
+    " uLkRimC;\\n' + F;\n  }|wf2g8|ac1|gi2|klook4|lay1"
+   ],
+   [
+    "fn|nf|klook4|gi2",
+    "fn|klook4|gib2",
+    "fn|0|0|klook4|hit2|ehit1|spot3|fac4|gi2",
+    "fn|hglow3|hbrim2|klook4|gi2",
+    "fn|ac1|klook4|gi2",
+    "fn|wf2g8|ac1|klook4|gi2",
+    "fn|klook4|gi2",
+    "fn|spot3|fac4|gi2",
+    "fn|nf|klook4|ac1|gi2",
+    "fn|0|0|esl|deye|klook4|gi2",
+    "fn|0|0|klook4|hit2|ehit1|spot3|fac4|gi2|rim1",
+    "fn|klook4|rim1|gi2",
+    "fn|rim1|gi2"
+   ],
+   [
+    "fn|gi2|klook4|ac1|fac4",
+    "fn|klook4|hit2|ehit1|spot3|fac4"
+   ]
+  ],
+  "side": {
+   "with": [
+    [
+     "Mesh/MeshStandard ud:facP|facU|hitE|acP|acU|gi|kP",
+     1
+    ],
+    [
+     "SkinnedMesh/MeshStandard:Material ud:srcMap|glowP|facP|facU|hitE|acP|acU|gi|kP",
+     1
+    ],
+    [
+     "body/MeshStandard:tripo_mat_32e79fd3-1 ud:srcMap|wg|glowP|hornet|facP|facU|hitE|acP|acU|gi|kP",
+     1
+    ],
+    [
+     "head/MeshStandard:tripo_mat_32e79fd3-1 ud:srcMap|wg|glowP|hornet|facP|facU|hitE|acP|acU|gi|kP",
+     1
+    ],
+    [
+     "Mesh/MeshStandard:Material ud:srcMap|glowP|facP|facU|hitE|acP|acU|gi|kP",
+     1
+    ],
+    [
+     "body/MeshStandard:tripo_mat_5e202b41-7 ud:srcMap|glowP|facP|facU|hitE|acP|acU|gi|kP",
+     1
+    ],
+    [
+     "rock_8/MeshStandard:tripo_mat_5e202b41-7 ud:srcMap|glowP|facP|facU|hitE|acP|acU|gi|kP",
+     1
+    ],
+    [
+     "rock_5/MeshStandard:tripo_mat_5e202b41-7 ud:srcMap|glowP|facP|facU|hitE|acP|acU|gi|kP",
+     1
+    ],
+    [
+     "rock_1/MeshStandard:tripo_mat_5e202b41-7 ud:srcMap|glowP|facP|facU|hitE|acP|acU|gi|kP",
+     1
+    ],
+    [
+     "Mesh/MeshStandard ud:acP|acU|kP|gi",
+     6
+    ],
+    [
+     "slm pipe_glass|1,1,1/MeshStandard ud:acP|acU|kP|gi",
+     1
+    ],
+    [
+     "mast_0/MeshStandard ud:acP|acU|kP|gi",
+     1
+    ]
+   ],
+   "without": [
+    [
+     "(unused)  uLkRimC;\\n' + F;\n  }|gi2|klook4",
+     2
+    ],
+    [
+     "Mesh/MeshStandard ud:gi|kP",
+     1
+    ],
+    [
+     "Mesh/MeshStandard:tripo_mat_7b5919b6-d ud:srcMap|glowP|gi|kP",
+     1
+    ],
+    [
+     "Mesh/MeshStandard ud:wsCut|gi|kP",
+     1
+    ],
+    [
+     "(unused)  uLkRimC;\\n' + F;\n  }|wscut4|gi2|klook4|lay1",
+     1
+    ],
+    [
+     "Mesh/MeshStandard ud:kP|gi",
+     6
+    ],
+    [
+     "collider_L/MeshStandard ud:kP|srcMap|hgP|hgHair|hgU|hgK|hitP|wetP|terT|terMU|tsw|hitE|f",
+     1
+    ],
+    [
+     "collider_R/MeshStandard ud:kP|srcMap|hgP|hgHair|hgU|hgK|hitP|wetP|terT|terMU|tsw|hitE|f",
+     1
+    ],
+    [
+     "Mesh/MeshStandard ud:kP|hitP|hitE|terT|terMU|facP|facU|gi",
+     1
+    ],
+    [
+     "mcnHeld/MeshStandard ud:kP|gi",
+     1
+    ],
+    [
+     "body/MeshStandard ud:kP|gi",
+     1
+    ],
+    [
+     "sky freighter/MeshStandard ud:kP|gi",
+     2
+    ],
+    [
+     "platform/MeshStandard ud:srcMap|kP|gi",
+     1
+    ],
+    [
+     "Mesh/MeshStandard ud:nf|kP|gi",
+     2
+    ],
+    [
+     "Mesh/MeshStandard ud:kP|glowP|gi",
+     1
+    ],
+    [
+     "(unused)  0.); totalEmissiveRadiance += diffuseColor.rgb * ge / (1. +",
+     9
+    ],
+    [
+     "rifle/MeshStandard ud:glowP|kP|hitP|hitE|terT|terMU|facP|facU|gi",
+     1
+    ],
+    [
+     "rifle_auto/MeshStandard ud:glowP|kP|hitP|hitE|terT|terMU|facP|facU|gi",
+     1
+    ],
+    [
+     "pistol/MeshStandard ud:glowP|kP|hitP|hitE|terT|terMU|facP|facU|gi",
+     1
+    ],
+    [
+     "RPG/MeshStandard ud:glowP|kP|hitP|hitE|terT|terMU|facP|facU|gi",
+     1
+    ]
+   ]
+  },
+  "foldable": 81,
+  "groups": 32,
+  "tokens": [
+   [
+    "ac1",
+    20
+   ],
+   [
+    "fac4",
+    16
+   ],
+   [
+    "gi2",
+    15
+   ],
+   [
+    "0",
+    14
+   ],
+   [
+    "klook4",
+    13
+   ],
+   [
+    "ehit1",
+    12
+   ],
+   [
+    "onBeforeCompile(){}",
+    11
+   ],
+   [
+    "lay1",
+    11
+   ],
+   [
+    "esl",
+    8
+   ],
+   [
+    "gib2",
+    8
+   ],
+   [
+    "spot3",
+    8
+   ],
+   [
+    "rim1",
+    7
+   ],
+   [
+    "hit2",
+    7
+   ],
+   [
+    "wf2g8",
+    6
+   ],
+   [
+    "tsw3",
+    5
+   ],
+   [
+    "nf",
+    5
+   ],
+   [
+    "klook4g2",
+    5
+   ],
+   [
+    "pj1",
+    5
+   ],
+   [
+    "xrayPull1",
+    3
+   ],
+   [
+    "neonroad35",
+    3
+   ],
+   [
+    "gritflat2",
+    3
+   ],
+   [
+    "wscut4",
+    3
+   ],
+   [
+    "1",
+    3
+   ],
+   [
+    "slamp1",
+    2
+   ],
+   [
+    " uLkRimC;\\n' + F;\n  }g2",
+    2
+   ]
+  ]
+ },
+ "ut": {
+  "1": 3,
+  "2": 80,
+  "3": 18,
+  "4": 7,
+  "5": 5,
+  "6": 1,
+  "7": 3,
+  "8": 5,
+  "9": 3,
+  "10": 1,
+  "12": 1,
+  "13": 2,
+  "14": 1,
+  "15": 2,
+  "21": 1,
+  "33": 1,
+  "38": 2
+ },
+ "lightCfg": [
+  [
+   "dir0 pt spot5 hemi1 sh1/0/1",
+   [
+    119,
+    38
+   ]
+  ],
+  [
+   "dir ptfalse spot0 hemi5 sh1/0/1",
+   [
+    8,
+    4
+   ]
+  ]
+ ],
+ "lit": 127,
+ "hold": [
+  [
+   "ShaderMaterial | @6s http://localhost:9941/vendor/three.module.min.js:6:310467<ca.renderBufferDirect<R.renderBu",
+   5,
+   0
+  ],
+  [
+   "MeshStandardMaterial | @62s http://localhost:9941/vendor/three.module.min.js:6:316719<Dn.traverse<ra.traverse",
+   5,
+   0
+  ],
+  [
+   "MeshStandardMaterial | @66s http://localhost:9941/jax-game.js:45470:129<Dn.traverse<la.traverse",
+   5,
+   0
+  ],
+  [
+   "MeshBasicMaterial | @23s http://localhost:9941/vendor/three.module.min.js:6:316719<Dn.traverse<ca.compile",
+   4,
+   0
+  ],
+  [
+   "ShaderMaterial | @39s http://localhost:9941/vendor/three.module.min.js:6:310467<ca.renderBufferDirect<R.renderBu",
+   3,
+   0
+  ],
+  [
+   "ShaderMaterial | @47s http://localhost:9941/vendor/three.module.min.js:6:310467<ca.renderBufferDirect<R.renderBu",
+   3,
+   0
+  ],
+  [
+   "MeshBasicMaterial | @66s http://localhost:9941/jax-game.js:45470:129<Dn.traverse<la.traverse",
+   3,
+   0
+  ],
+  [
+   "MeshBasicMaterial | @9s http://localhost:9941/vendor/three.module.min.js:6:316719<Dn.traverse<ra.traverse",
+   2,
+   0
+  ],
+  [
+   "MeshBasicMaterial | @16s http://localhost:9941/vendor/three.module.min.js:6:310467<ca.renderBufferDirect<R.renderBu",
+   2,
+   0
+  ],
+  [
+   "ShaderMaterial | @19s http://localhost:9941/vendor/three.module.min.js:6:310467<ca.renderBufferDirect<R.renderBu",
+   2,
+   0
+  ],
+  [
+   "MeshBasicMaterial | @22s http://localhost:9941/vendor/three.module.min.js:6:316719<Dn.traverse<ca.compile",
+   2,
+   0
+  ],
+  [
+   "MeshStandardMaterial | @37s http://localhost:9941/jax-game.js:45470:129<Dn.traverse<ra.traverse",
+   2,
+   0
+  ],
+  [
+   "MeshStandardMaterial | @65s http://localhost:9941/vendor/three.module.min.js:6:316719<Dn.traverse<ca.compile",
+   2,
+   0
+  ],
+  [
+   "MeshBasicMaterial | @6s http://localhost:9941/vendor/three.module.min.js:6:310467<ca.renderBufferDirect<R.renderBu",
+   1,
+   0
+  ],
+  [
+   "lboxHolo | @11s http://localhost:9941/vendor/three.module.min.js:6:310467<ca.renderBufferDirect<R.renderBu",
+   1,
+   0
+  ],
+  [
+   "ShaderMaterial | @21s http://localhost:9941/vendor/three.module.min.js:6:316719<Dn.traverse<ca.compile",
+   1,
+   0
+  ],
+  [
+   "MeshBasicMaterial | @23s http://localhost:9941/vendor/three.module.min.js:6:316719<eo.traverse<ca.compile",
+   1,
+   0
+  ],
+  [
+   "SpriteMaterial | @23s http://localhost:9941/vendor/three.module.min.js:6:316719<za.traverse<ca.compile",
+   1,
+   0
+  ],
+  [
+   "PointsMaterial | @23s http://localhost:9941/vendor/three.module.min.js:6:316719<Qo.traverse<ca.compile",
+   1,
+   0
+  ],
+  [
+   "ShaderMaterial | @32s http://localhost:9941/vendor/three.module.min.js:6:316719<Dn.traverse<ra.traverse",
+   1,
+   0
+  ],
+  [
+   "tripo_mat_32e79fd3-1414-4b1b-914e-282423fa4d5c | @37s http://localhost:9941/jax-game.js:45470:129<Dn.traverse<ra.traverse",
+   1,
+   0
+  ],
+  [
+   "Material | @37s http://localhost:9941/jax-game.js:45470:129<Dn.traverse<Rr.traverse",
+   1,
+   0
+  ],
+  [
+   "tripo_mat_5e202b41-75c9-4303-8bee-dd6778cb9985 | @37s http://localhost:9941/jax-game.js:45470:129<Dn.traverse<ra.traverse",
+   1,
+   0
+  ],
+  [
+   "tripo_mat_f73e180a-4e45-4ece-82fa-8fc501df4d8f | @37s http://localhost:9941/jax-game.js:45470:129<Dn.traverse<ra.traverse",
+   1,
+   0
+  ],
+  [
+   "ShaderMaterial | @37s http://localhost:9941/jax-game.js:45470:129<Dn.traverse<ra.traverse",
+   1,
+   0
+  ],
+  [
+   "MeshDepthMaterial | @39s http://localhost:9941/vendor/three.module.min.js:6:310467<ca.renderBufferDirect<R.renderBu",
+   1,
+   0
+  ],
+  [
+   "BackgroundCubeMaterial | @45s http://localhost:9941/vendor/three.module.min.js:6:310467<ca.renderBufferDirect<R.renderBu",
+   1,
+   0
+  ],
+  [
+   "tripo_mat_32e79fd3-1414-4b1b-914e-282423fa4d5c | @62s http://localhost:9941/vendor/three.module.min.js:6:316719<Da.traverse<Rr.traverse",
+   1,
+   0
+  ],
+  [
+   "MeshStandardMaterial | @66s http://localhost:9941/jax-game.js:45470:129<Dn.traverse<ra.traverse",
+   1,
+   0
+  ],
+  [
+   "ShaderMaterial | @66s http://localhost:9941/jax-game.js:45470:129<Dn.traverse<la.traverse",
+   1,
+   0
+  ]
+ ],
+ "low": true,
+ "total": 339,
+ "unusedTotal": 136,
+ "groups": [],
+ "keyLen": 54
+}
