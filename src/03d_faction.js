@@ -29,7 +29,7 @@ FACU.uEnCy.value = ENCY.on ? 1 : 0;   /* (FACU is declared above: set it here, n
    it was) / CYAN. On CYAN only the PINK / MAGENTA window of every enemy material's albedo + glow (after every emissive patch: the glow patches, the accent atlas, the tint)
    turns CYAN, saturation + value kept -- the other colours untouched, not a tint; the enemy FX through facE (sparks, the plasma, puffs) and the minimap marks follow.
    One uniform: no texture, no draw. Heroes, her side and our deployables are never patched as 'enemy', so they stay. Perf DEBUG: ENEMY ACCENT. Debug: JAX.EACC */
-const EACC = { mode: (() => { try { return localStorage.getItem('jax.enacc') === 'CYAN' ? 'CYAN' : 'PINK'; } catch (e) { return 'PINK'; } })(), c: .895, w: .085, f: .135, to: .515 };
+const EACC = { mode: (() => { try { return localStorage.getItem('jax.enacc') === 'PINK' ? 'PINK' : 'CYAN'; } catch (e) { return 'CYAN'; } })(), c: .895, w: .085, f: .135, to: .515 };
 FACU.uEnAcc = { value: EACC.mode === 'CYAN' ? 1 : 0 };
 function encyAcc(kind) { if (kind === 'wasp' && typeof HORNET !== 'undefined' && HORNET.skin === 'PURPLE') return ENCY.acc.waspP; return ENCY.acc[kind] ?? ENCY.fx; }
 const ENT = { hue: 0, sat: 1, val: 1, presets: { OFF: 0, YELLOW: 100, GREEN: 165, CYAN: -130 } };
