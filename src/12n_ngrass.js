@@ -29,7 +29,7 @@ function ngrassMake(o) { const cv = NGR.blade === 'CURVED', n = (cv ? NGR.NC : N
         float clump = smoothstep(.5, .78, nn(w * .42 + 1.7)) * .85 + .1, rim = ngRim(w), ring = 1. - smoothstep(uR * .55, uR, d), k = cov * max(clump, rim) * ring;
         if (aO.z > k) { gl_Position = vec4(0., 0., 2., 1.); return; }   /* density: tufts + the rim, thinning to the ring's edge */
         float h = (.32 + aO.w * .55) * (.45 + .55 * cov) * (.55 + .45 * ring) * (1. + .35 * rim), wd = .055 + .035 * fract(aO.w * 7.3), yaw = fract(aO.z * 13.1 + aO.w * 3.7) * 6.283;
-        float t = position.y, cb = (.22 + .58 * fract(aO.w * 19.3)) * uCurve;   /* this blade's bend */
+        float t = position.y, cb = (.18 + .36 * fract(aO.w * 19.3)) * uCurve;   /* this blade's bend */
         vec3 p = vec3(position.x * wd * mix(1. - t, pow(1. - t, .8), uCurve), t * h * (1. - .22 * cb * t), cb * h * t * t); p.xz = mat2(cos(yaw), -sin(yaw), sin(yaw), cos(yaw)) * p.xz;   /* lean + curve out of the blade's plane, tapering */
         float wave = sin(dot(w, vec2(.62, .48)) * .35 - uT * 1.8 + aO.w * .6) * .5 + .5; p.xz += vec2(.62, .48) * (wave * .28 + .04) * t * t * h * (1. + .35 * uCurve * t);   /* the wind: one wave over the field, a little phase each */
         vY = position.y; vS = fract(aO.w * 51.); gl_Position = projectionMatrix * viewMatrix * vec4(vec3(w.x, ngY(w), w.y) + p, 1.); }`,
