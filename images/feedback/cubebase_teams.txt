@@ -1,0 +1,6 @@
+CUBE BASE-BUILD, item 1: TEAM CLARITY (Colin: "I couldn't tell who was an enemy or a teammate -- someone in my colour was shooting me").
+CAUSE: the flyers were the pink wasp texture with only a 68% team tint (GOLD's wasps still read pink = his colour); the AI bot's hero model can wear HER look.
+FIX: flyers take the FULL team colour; the AI bot glows its team colour (emissive); a MARKER over every unit / hive / bot, drawn through the terrain:
+ ENEMY = a big red-gold DIAMOND that pulses, YOURS = a small diamond chip in your colour; every hive a NAME CHIP (YOURS FLYER / ENEMY CRAWLER ...).
+Own-team units never pick her or each other (they skip their own team's bodies; checked). Frames (game camera, 7 s apart): her flyer hive going up (her robot builds it),
+ its YOURS chip + ally marker; at the right, GOLD's crawler under its orange ENEMY diamond.

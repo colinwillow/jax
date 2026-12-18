@@ -69,7 +69,7 @@ function cbHiveAdd(q, kind, t) { if (!cbTileOk(q, t)) return null; const T = cbT
     robot: t === 0, draw: false, h: K.h, col: (c => [c.r * 3, c.g * 3, c.b * 3])(cbTeamCol(t)), onDone: () => { if (H.st !== 'build') return; H.st = 'live'; try { sfxSet('clang', .5, 1.1, 1.2); } catch (e) {} if (H.team === 0) try { cpToast(H.K.n + ' ONLINE', 0); } catch (e) {} } }); }
   CBX.hives.push(H); CBX.had[t] = 1; try { sfxSet('ui', .5, .7, .75); } catch (e) {} return H; }
 function cbHiveHurt(H, dmg, by) { if (!H || H.st === 'dead' || by === H.team) return false; H.hp -= dmg; H.flash = 1; if (H.hp <= 0) cbHiveDie(H, by); return true; }
-function cbHiveDie(H, by) { if (H.job && !H.job.done) try { bldCancel(H.job); } catch (e) {} H.st = 'dead'; const i = STATIC.indexOf(H.st0); if (i >= 0) STATIC.splice(i, 1); CBX.lost[H.team]++; if (by != null && by >= 0) CBX.kills[by]++;
+function cbHiveDie(H, by) { if (H.chip) { scene.remove(H.chip); H.chip = null; } if (H.job && !H.job.done) try { bldCancel(H.job); } catch (e) {} H.st = 'dead'; const i = STATIC.indexOf(H.st0); if (i >= 0) STATIC.splice(i, 1); CBX.lost[H.team]++; if (by != null && by >= 0) CBX.kills[by]++;
   const col = cbTeamCol(H.team), dark = col.clone().multiplyScalar(.45), mn = new THREE.Vector3(), mx = new THREE.Vector3(), a = new THREE.Vector3();
   for (const b of H.K.blocks) { const [x, y, z, sx, sy, sz, gl] = b; mn.set(1e9, 1e9, 1e9); mx.set(-1e9, -1e9, -1e9); for (const dx of [-.5, .5]) for (const dy of [-.5, .5]) for (const dz of [-.5, .5]) { cbWorld(H, x + dx * sx, y + dy * sy, z + dz * sz, a); mn.min(a); mx.max(a); }
     try { chunkSpawn(mn.clone(), mx.clone(), gl ? col.getHex() : dark.getHex(), a.copy(mn).add(mx).multiplyScalar(.5).sub(H.c).addScaledVector(H.F.n, 2).normalize().multiplyScalar(6).clone(), 3, .8); } catch (e) {} }
@@ -158,16 +158,31 @@ function cbDraw(dt) { let ns = 0, ng = 0; for (const H of CBX.hives) { if (H.st 
       else { _bxC.copy(col).lerp(CBGREY, .5).multiplyScalar(.85).lerp(new THREE.Color(1, 1, 1), fl * .6); cbShell.setMatrixAt(ns, _bxM); cbShell.setColorAt(ns++, _bxC); } } }
   cbShell.count = ns; cbGlow.count = ng; for (const m of [cbShell, cbGlow]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
   let nf = 0, nc = 0, ne = 0; for (const U of CBX.units) { if (U.dead) continue; const p = cbUnitPos(U, _bxV), col = cbTeamCol(U.team); _bxX.crossVectors(U.nd, U.hd).normalize(); _bxM.makeBasis(_bxX, U.nd, U.hd); _bxQ.setFromRotationMatrix(_bxM);
-    if (U.kind === 'flyer') { if (!cbFly) continue; _bxS.setScalar(.85); _bxM.compose(p, _bxQ, _bxS); cbFly.setMatrixAt(nf, _bxM); cbFly.setColorAt(nf++, _bxC.setRGB(1, 1, 1).lerp(col, .68).lerp(new THREE.Color(1, 1, 1), U.flash)); continue; }
+    if (U.kind === 'flyer') { if (!cbFly) continue; _bxS.setScalar(.85); _bxM.compose(p, _bxQ, _bxS); cbFly.setMatrixAt(nf, _bxM); cbFly.setColorAt(nf++, _bxC.copy(col).multiplyScalar(1.25).lerp(new THREE.Color(1, 1, 1), U.flash));   /* (Dec 18, his "I couldn't tell who was an enemy": the FULL team colour, not a pink-on-pink tint) */ continue; }
     for (let s = 0; s < 2; s++) { const sp = _bxW.copy(p).addScaledVector(U.hd, -s * .62).addScaledVector(U.nd, -s * .05); _bxS.setScalar(s ? .62 : .72); _bxM.compose(sp, _bxQ, _bxS);
       cbCrS.setMatrixAt(nc, _bxM); cbCrS.setColorAt(nc, _bxC.copy(col).multiplyScalar(.75).lerp(new THREE.Color(1, 1, 1), U.flash)); cbCrB.setMatrixAt(nc, _bxM); cbCrB.setColorAt(nc++, _bxC.copy(col).multiplyScalar(1.8));
       if (!s) { cbCrE.setMatrixAt(ne, _bxM); cbCrE.setColorAt(ne++, _bxC.setRGB(1, 1, 1)); } } }
   if (cbFly) { cbFly.count = nf; cbFly.instanceMatrix.needsUpdate = true; if (cbFly.instanceColor) cbFly.instanceColor.needsUpdate = true; }
   cbCrS.count = cbCrB.count = nc; cbCrE.count = ne; for (const m of [cbCrS, cbCrB, cbCrE]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; } }
+// ---- (Dec 18) TEAM CLARITY: a marker over EVERY unit / hive / bot, seen through the terrain -- ENEMY = a big red-gold DIAMOND (a pulse), YOURS = a small chip in your colour;
+//      every hive carries a name chip (YOURS / ENEMY + its kind); the AI bot glows its team colour (its hero model could be HER look). Own-team units never pick her (or each other).
+let cbMark = null; const CBMK = { enemy: new THREE.Color(2.6, .55, .3), n: 0 };
+function cbMarkMesh() { if (cbMark) return cbMark; const s = new THREE.Shape(); s.moveTo(0, .5); s.lineTo(.32, 0); s.lineTo(0, -.5); s.lineTo(-.32, 0); s.lineTo(0, .5); const h = new THREE.Path(); h.moveTo(0, .28); h.lineTo(.17, 0); h.lineTo(0, -.28); h.lineTo(-.17, 0); h.lineTo(0, .28); s.holes.push(h);
+  cbMark = new THREE.InstancedMesh(new THREE.ShapeGeometry(s), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, transparent: true, opacity: .9, depthTest: false, depthWrite: false, side: THREE.DoubleSide }), 96);
+  cbMark.count = 0; cbMark.frustumCulled = false; cbMark.renderOrder = 30; cbMark.instanceMatrix.setUsage(THREE.DynamicDrawUsage); cbMark.setColorAt(0, _bxC.setRGB(1, 1, 1)); cbMark.instanceColor.setUsage(THREE.DynamicDrawUsage); scene.add(cbMark); return cbMark; }
+function cbChip(txt, col) { const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d'); g.fillStyle = 'rgba(8,10,16,.78)'; g.beginPath(); g.roundRect(4, 6, 248, 52, 14); g.fill(); g.strokeStyle = col; g.lineWidth = 4; g.stroke();
+  g.fillStyle = col; g.font = '800 30px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, 128, 33); const t = new THREE.CanvasTexture(c); const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true, toneMapped: false })); sp.scale.set(2.4, .6, 1); sp.renderOrder = 31; scene.add(sp); return sp; }
+function cbMarks() { const M = cbMarkMesh(); let n = 0; camera.getWorldQuaternion(_bxQ); const pulse = .85 + .15 * Math.sin(clock * 6);
+  const put = (p, up, lift, enemy, team) => { if (n >= 96) return; _bxV.copy(p).addScaledVector(up, lift); const sz = enemy ? .75 * pulse : .38; _bxS.set(sz, sz, sz); _bxM.compose(_bxV, _bxQ, _bxS); M.setMatrixAt(n, _bxM); M.setColorAt(n++, enemy ? CBMK.enemy : _bxC.copy(cbTeamCol(team)).multiplyScalar(1.6)); };
+  for (const U of CBX.units) if (!U.dead) put(cbUnitPos(U, _bxW), U.nd, U.kind === 'flyer' ? 1.1 : 1.3, U.team !== 0, U.team);
+  for (const H of CBX.hives) if (H.st !== 'dead') { put(H.top, H.F.n, .9, H.team !== 0, H.team); if (!H.chip) H.chip = cbChip((H.team === 0 ? 'YOURS ' : 'ENEMY ') + (H.kind === 'flyer' ? 'FLYER' : 'CRAWLER'), H.team === 0 ? '#' + cbTeamCol(0).getHexString() : '#ff7a4a'); H.chip.position.copy(H.top).addScaledVector(H.F.n, 1.9); }
+  if (typeof CP !== 'undefined' && CP.bots) for (const B of CP.bots) { if (B.cpDown || !B.root || !B.root.visible) continue; put(B.pd || B.wp, B.nd || B.n, 2.5, B.team !== 0, B.team);
+    if (!B.cbTint) { B.cbTint = 1; const c = cbTeamCol(B.team); B.root.traverse(o => { if (!o.isMesh || !o.material) return; const ms = Array.isArray(o.material) ? o.material : [o.material]; const nm = ms.map(m => { if (!m.emissive) return m; const k = m.clone(); k.emissive = c.clone().multiplyScalar(.55); k.emissiveIntensity = 1; return k; }); o.material = Array.isArray(o.material) ? nm : nm[0]; }); } }
+  M.count = n; M.instanceMatrix.needsUpdate = true; if (M.instanceColor) M.instanceColor.needsUpdate = true; }
 // ---- THE FRAME (12i cpTick, in a match)
 function cbTick(dt) { if (!CBX.on) return; const t0 = performance.now(); cbMeshes(); cbUi(); cbPad();
   for (const H of CBX.hives) cbHiveTick(H, dt); for (const U of CBX.units) if (!U.dead) cbUnitThink(U, dt); CBX.units = CBX.units.filter(U => !U.dead); CBX.hives = CBX.hives.filter(H => H.st !== 'dead');
-  cbAiTick(dt); cbHoloTick(dt); cbDraw(dt);
+  cbAiTick(dt); cbHoloTick(dt); cbDraw(dt); try { cbMarks(); } catch (e) { if (!CBX.mkErr) { CBX.mkErr = 1; console.warn('cb marks', e); } }
   CBX.ms = (CBX.ms || 0) * .9 + (performance.now() - t0) * .1;   /* the mode's own CPU per frame (EMA) */
   for (const t of [0, 1]) if (CBX.had[t] && !CBX.hives.some(H => H.team === t)) { cbEnd(1 - t); break; } }
 function cbReset() { for (const H of CBX.hives) { const i = STATIC.indexOf(H.st0); if (i >= 0) STATIC.splice(i, 1); } CBX.hives = []; CBX.units = []; CBX.had = [0, 0]; CBX.kills = [0, 0]; CBX.lost = [0, 0]; CBX.aiT = CBX.aiFirst; CBX.aiN = 0; CBX.mode = 'idle';
