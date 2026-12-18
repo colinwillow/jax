@@ -175,6 +175,10 @@ const CHARS_ALL = [ /* (1371) the FULL list: a hidden hero can still lend its cl
   // (build 714; named by him in 727) CYANIDE ULTRA (his newer CYANIDE variant after 03, a candidate replacement for the SUIT -- right after it in the order: models/characters/cyber_suit.glb): the borrowed-clip path like PEACHES (her A-pose rest
   // corrected), the title lift, weapon joints derived, the pistol on the code arm until her own clip comes, CYANIDE's voice, her own spot glow keys (HERO_GLOW.cyberx)
   { id: 'cyberx', name: 'CYAN ULTRA', /* (Dec 8, his: renamed from CYANIDE ULTRA) */ lampMount: 'head', danceArm: [13.5, 14], /* (dance arms: armfit.mjs) */ file: './models/characters/cyber_suit.glb?v=' + BUILD, clipsFrom: 'cyber', poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.517, titleLift: 30, leanFix: 10, /* (735, his: 'she's like leaning ... shifted her weight to her front leg') her mesh's forward lean, corrected */ voice: 'cyanide', skins: [{ name: 'DEFAULT' }, { name: 'ULTIMATE', map: './images/skins/cyber_suit_skin_01.jpg' }], ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
+  // (CYAN MINIMAL) his cyan_minimal_01: her minimal BASE body (a Mixamo rig, full fingers, no clips) -- the body a cyber suit / armour goes ON later, in pieces that
+  // come off in battle, so her rig stays the stock mixamorig skeleton of the other Cyan skins. Her weapon joints baked in (tools/addweapjoints.py, weighted to nothing,
+  // on the hands) and re-seated at load as on every borrowed-clip hero; CYANIDE CLASSIC's clips + stance poses retargeted, a Cyan skin (HVAR) right after the SUIT
+  { id: 'cyanmin', name: 'MINIMAL', lampMount: 'head', file: './models/characters/cyan_minimal_01.glb?v=' + BUILD, clipsFrom: 'cyber', poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.517, titleLift: 30, leanFix: 10, voice: 'cyanide', ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
   // (build 303) THE NEW HERO (his cyber_girl_outfit_03 -> tools/mixamo/pack.sh): his mixamorig rig scaled to CYANIDE's height with the scale APPLIED,
   // every clip + his three stance poses baked on (for now retargeted from CYANIDE -- the Mixamo set fitted to HER body replaces them: mixamo_set.js
   // then pack.sh), her weapon joints set to the original's hold in the file itself (measured 14.6 deg / ~8 cm off as authored; tools/mixamo/weaponframe.mjs)
@@ -283,7 +287,7 @@ const CHARS_ALL = [ /* (1371) the FULL list: a hidden hero can still lend its cl
    flip through the lead's texture skins + every variant model (08 hvarList / hvarPick). The chosen variant (jax.var.<lead>) is what is shown + loads into play.
    Perf PLAYER & MOVES: HERO VARIANTS ON / OFF (jax.hvar, a reload; OFF = the old roster, each a hero of its own) */
 const HVAR = { on: (() => { try { return localStorage.getItem('jax.hvar') !== '0'; } catch (e) { return true; } })(),
-  g: { cyanb: ['cyanb', 'cyanrobe', 'cyber2', 'cyberx', 'cyber', 'cyber3', 'cyan'], bunny: ['bunny', 'bunnybase', 'bunnymix'], pink: ['pink', 'pink2'] }, lead: {} };
+  g: { cyanb: ['cyanb', 'cyanrobe', 'cyber2', 'cyberx', 'cyanmin', 'cyber', 'cyber3', 'cyan'], bunny: ['bunny', 'bunnybase', 'bunnymix'], pink: ['pink', 'pink2'] }, lead: {} };
 if (HVAR.on) for (const L in HVAR.g) for (const v of HVAR.g[L]) HVAR.lead[v] = L;
 function hvarDefs(lead) { return (HVAR.on && HVAR.g[lead] || [lead]).map(id => CHARS_ALL.find(c => c.id === id)).filter(c => c && (!c.dev || ROSTERF.dev)); } /* a dev variant (BUNNY MIX): only with DEV UNLOCK ALL */
 function hvarCur(lead) { if (lead && lead.id) lead = lead.id; const L = hvarDefs(lead); let v = null; try { v = localStorage.getItem('jax.var.' + lead); } catch (e) {} return L.find(c => c.id === v) || L[0] || CHARS_ALL.find(c => c.id === lead); }
