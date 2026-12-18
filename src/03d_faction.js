@@ -25,6 +25,12 @@ const FACU = { uFacOn: { value: FAC.mode === 'CVM' ? 1 : 0 }, uEnCy: { value: 0 
 const ENCY = { on: (() => { try { return localStorage.getItem('jax.enemycyan') !== 'OLD'; } catch (e) { return true; } })(), fx: .9,
   acc: { robot: .9, golem: .92, kasa: .07, wasp: .1, waspP: .86, flyer: .88, walker: .92, centi: .95, hive: .9, bomb: .07 } };
 FACU.uEnCy.value = ENCY.on ? 1 : 0;   /* (FACU is declared above: set it here, never read ENCY before it exists) */
+/* (2164, his look test: our team's robots come out pink too, so the sides read the same -- "cyan is touched by the same stuff as the bad guys") ENEMY ACCENT: PINK (as
+   it was) / CYAN. On CYAN only the PINK / MAGENTA window of every enemy material's albedo + glow (after every emissive patch: the glow patches, the accent atlas, the tint)
+   turns CYAN, saturation + value kept -- the other colours untouched, not a tint; the enemy FX through facE (sparks, the plasma, puffs) and the minimap marks follow.
+   One uniform: no texture, no draw. Heroes, her side and our deployables are never patched as 'enemy', so they stay. Perf DEBUG: ENEMY ACCENT. Debug: JAX.EACC */
+const EACC = { mode: (() => { try { return localStorage.getItem('jax.enacc') === 'CYAN' ? 'CYAN' : 'PINK'; } catch (e) { return 'PINK'; } })(), c: .895, w: .085, f: .135, to: .515 };
+FACU.uEnAcc = { value: EACC.mode === 'CYAN' ? 1 : 0 };
 function encyAcc(kind) { if (kind === 'wasp' && typeof HORNET !== 'undefined' && HORNET.skin === 'PURPLE') return ENCY.acc.waspP; return ENCY.acc[kind] ?? ENCY.fx; }
 const ENT = { hue: 0, sat: 1, val: 1, presets: { OFF: 0, YELLOW: 100, GREEN: 165, CYAN: -130 } };
 try { const o = JSON.parse(localStorage.getItem('jax.entint') || 'null'); if (o) { if (Math.abs(o.hue) <= 180) ENT.hue = +o.hue; if (o.sat >= 0 && o.sat <= 2) ENT.sat = +o.sat; if (o.val >= .3 && o.val <= 2) ENT.val = +o.val; } } catch (e) {}
@@ -42,7 +48,7 @@ function entHive() { if (typeof HIVE_COLORS === 'undefined' || FAC.mode === 'CVM
 entApply(false); { let n = 0; const iv = setInterval(() => { try { entHive(); clearInterval(iv); } catch (e) { if (++n > 120) clearInterval(iv); } }, 500); }
 function enemyTint(G, deg) { const root = G && (G.m || (G.flyer && (G.flyer.root || G.flyer.g)) || (G.robot && G.robot.root) || (G.wasp && G.wasp.root) || G.root); if (!root || !root.traverse) return 0; let n = 0; if (G) G.tintHue = deg;
   root.traverse(o => { if (o.isMesh || o.isSkinnedMesh) for (const m of [].concat(o.material)) if (m && m.userData && m.userData.facU) { m.userData.facU.uEnOv.value = (deg || 0) / 360; n++; } }); return n; }
-const FACFN = `uniform float uFacOn, uFacHue, uFacWin, uFacPaint, uEnOn, uEnHue, uEnSat, uEnVal, uEnOv, uEnSide, uEnCy, uEnCyH;
+const FACFN = `uniform float uFacOn, uFacHue, uFacWin, uFacPaint, uEnOn, uEnHue, uEnSat, uEnVal, uEnOv, uEnSide, uEnCy, uEnCyH, uEnAcc;
 vec3 facHsv(vec3 c) { vec4 K = vec4(0., -1. / 3., 2. / 3., -1.); vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g)); vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r));
   float d = q.x - min(q.w, q.y); return vec3(abs(q.z + (q.w - q.y) / (6. * d + 1e-10)), d / (q.x + 1e-10), q.x); }
 vec3 facRgb(vec3 c) { vec3 p = abs(fract(c.xxx + vec3(1., 2. / 3., 1. / 3.)) * 6. - 3.); return c.z * mix(vec3(1.), clamp(p - 1., 0., 1.), c.y); }
@@ -53,6 +59,8 @@ vec3 enCyan(vec3 c) { if (uEnCy < .5 || uEnSide < .5 || uEnCyH < 0.) return c; f
   float d = abs(fract(h.x - .515 + .5) - .5), w = smoothstep(.2, .32, h.y) * (1. - smoothstep(.075, .11, d)); return w <= 0. ? c : mix(c, facRgb(vec3(uEnCyH, h.y, 1.)) * M, w); }
 vec3 enTint(vec3 c) { if (uEnSide < .5 || (uEnOn < .5 && uEnOv == 0.)) return c; float M = max(c.r, max(c.g, c.b)); if (M < 1e-4) return c * uEnVal; vec3 h = facHsv(c / M);   /* ENEMY TINT: hue turn + sat / val, albedo + glow */
   return facRgb(vec3(fract(h.x + uEnHue + uEnOv), clamp(h.y * uEnSat, 0., 1.), 1.)) * M * uEnVal; }
+vec3 enAcc(vec3 c) { if (uEnAcc < .5 || uEnSide < .5) return c; float M = max(c.r, max(c.g, c.b)); if (M < 1e-4) return c; vec3 h = facHsv(c / M);   /* ENEMY ACCENT: the pink window -> cyan */
+  float d = abs(fract(h.x - ${EACC.c} + .5) - .5), w = smoothstep(.15, .28, h.y) * (1. - smoothstep(${EACC.w}, ${EACC.f}, d)); return w <= 0. ? c : mix(c, facRgb(vec3(${EACC.to}, h.y, 1.)) * M, w); }
 `;
 function facPatch(m, side, hue, cyh) { if (!m || !m.isMaterial || m.userData.facP || m.isShaderMaterial) return; const lit = m.isMeshStandardMaterial || m.isMeshPhysicalMaterial, basic = m.isMeshBasicMaterial;
   if (!lit && !basic) return; m.userData.facP = side;
@@ -60,9 +68,9 @@ function facPatch(m, side, hue, cyh) { if (!m || !m.isMaterial || m.userData.fac
   const prev = m.onBeforeCompile, pk = m.customProgramCacheKey;
   m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); Object.assign(sh.uniforms, FACU, U);
     if (lit && sh.fragmentShader.indexOf('#include <lights_physical_fragment>') >= 0) sh.fragmentShader = FACFN + sh.fragmentShader.replace('#include <lights_physical_fragment>',
-      'totalEmissiveRadiance = enTint(enCyan(facHue(totalEmissiveRadiance))); if (uFacPaint > .5) diffuseColor.rgb = facHue(diffuseColor.rgb); diffuseColor.rgb = enTint(enCyan(diffuseColor.rgb));   /* FACTION + ENEMY TINT (after every emissive patch) */\n#include <lights_physical_fragment>');
-    else if (basic && sh.fragmentShader.indexOf('#include <opaque_fragment>') >= 0) sh.fragmentShader = FACFN + sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = enTint(enCyan(facHue(outgoingLight)));\n#include <opaque_fragment>'); };
-  m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|fac3'; }; m.needsUpdate = true; }
+      'totalEmissiveRadiance = enAcc(enTint(enCyan(facHue(totalEmissiveRadiance)))); if (uFacPaint > .5) diffuseColor.rgb = facHue(diffuseColor.rgb); diffuseColor.rgb = enAcc(enTint(enCyan(diffuseColor.rgb)));   /* FACTION + ENEMY TINT (after every emissive patch) */\n#include <lights_physical_fragment>');
+    else if (basic && sh.fragmentShader.indexOf('#include <opaque_fragment>') >= 0) sh.fragmentShader = FACFN + sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = enAcc(enTint(enCyan(facHue(outgoingLight))));\n#include <opaque_fragment>'); };
+  m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|fac4'; }; m.needsUpdate = true; }
 // HIVE_COLORS (05d: the minimap markers, the bars, the puffs + each kind's shared neon material): cyan in CVM, restored in TYPES
 function facHive(on) { if (typeof HIVE_COLORS === 'undefined') return; const C = HIVE_COLORS;
   if (!FAC.hiveOrig) { FAC.hiveOrig = {}; for (const k of ['flyer', 'wasp', 'golem']) FAC.hiveOrig[k] = { hex: C[k].hex, rgb: C[k].rgb.slice(), neon: C[k].neon ? C[k].neon.color.clone() : null, krgb: typeof HVK !== 'undefined' && HVK[k] && HVK[k].rgb ? HVK[k].rgb.slice() : null }; }
@@ -111,14 +119,20 @@ function facCol(x, side) { if (x == null) return x; let r, g, b, M = 1, kind = t
   M = Math.max(r, g, b); if (M < 1e-4) return x; _fcC.setRGB(r / M, g / M, b / M); _fcC.getHSL(_fcH); const s = (M - Math.min(r, g, b)) / M; if (s < .25) return x;
   if (side === 'hero') { const d = Math.abs(((_fcH.h - .52 + 1.5) % 1) - .5); if (d > .11) return x; }
   if (side === 'cyan') { const d = Math.abs(((_fcH.h - .515 + 1.5) % 1) - .5); if (d > .1) return x; }   /* (ENEMY CYAN) only the cyans */
-  _fcC.setHSL(side === 'hero' ? FAC.magenta : side === 'cyan' ? ENCY.fx : FAC.cyan, _fcH.s, _fcH.l); const o = [_fcC.r * M, _fcC.g * M, _fcC.b * M];
+  if (side === 'acc') { const d = Math.abs(((_fcH.h - EACC.c + 1.5) % 1) - .5); if (d > EACC.f) return x; }   /* (ENEMY ACCENT) only the pinks */
+  _fcC.setHSL(side === 'hero' ? FAC.magenta : side === 'cyan' ? ENCY.fx : side === 'acc' ? EACC.to : FAC.cyan, _fcH.s, _fcH.l); const o = [_fcC.r * M, _fcC.g * M, _fcC.b * M];
   if (kind === 'number') return _fcC.setRGB(o[0], o[1], o[2]).getHex(); if (kind === 'string') return '#' + _fcC.setRGB(o[0], o[1], o[2]).getHexString();
   if (Array.isArray(x)) return x.length > 3 ? [...o, ...x.slice(3)] : o; return new THREE.Color(o[0], o[1], o[2]); }
-function facE(x) { return FAC.mode === 'CVM' ? facCol(x, 'enemy') : ENCY.on ? facCol(x, 'cyan') : x; }   /* (ENEMY CYAN) an enemy FX colour's cyan -> magenta */
+function facE(x) { const y = FAC.mode === 'CVM' ? facCol(x, 'enemy') : ENCY.on ? facCol(x, 'cyan') : x; return EACC.mode === 'CYAN' ? facCol(y, 'acc') : y; }   /* (ENEMY CYAN) an enemy FX colour's cyan -> magenta */
 function facH(x) { return FAC.mode === 'CVM' ? facCol(x, 'hero') : x; }
 // the grid warp's paint colour per cause (03b WKCOL): in CVM her warps paint magenta, the enemies' cyan (the resting ramp goes neutral there, uWfFac)
 function facWarp(hex, kind) { return FAC.mode !== 'CVM' ? hex : kind === 'robot' ? 0x30e0ff : 0xff3ad2; }
 
+/* the ENEMY ACCENT switch + the minimap marks (11b mapKindCol caches a CSS rgb() per kind: re-mapped here, cached per string) */
+setTimeout(() => { try { if (window.JAX) window.JAX.EACC = EACC; if (typeof mapKindCol === 'function') { const mk = mapKindCol, cache = {}; mapKindCol = function (kind) { const c = mk(kind); if (EACC.mode !== 'CYAN' || typeof c !== 'string') return c; if (cache[c]) return cache[c];
+      const m = c.match(/rgb\((\d+),(\d+),(\d+)\)/); if (!m) return c; const o = facCol([+m[1] / 255, +m[2] / 255, +m[3] / 255], 'acc'); return cache[c] = 'rgb(' + o.map(v => Math.round(255 * Math.min(1, v))).join(',') + ')'; }; } } catch (e) {}
+  if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'ENEMY ACCENT: ' + (EACC.mode === 'CYAN' ? 'CYAN (the enemies\' pinks -> cyan)' : 'PINK (as it was)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); EACC.mode = EACC.mode === 'CYAN' ? 'PINK' : 'CYAN'; FACU.uEnAcc.value = EACC.mode === 'CYAN' ? 1 : 0; try { localStorage.setItem('jax.enacc', EACC.mode); } catch (er) {} if (typeof MAPKC !== 'undefined') for (const k in MAPKC) delete MAPKC[k]; l(); }); perfRow('DEBUG', b); }, 0);
 setTimeout(() => { if (window.JAX) { window.JAX.ENT = ENT; window.JAX.enemyTint = enemyTint; window.JAX.entApply = entApply; if (typeof HORNET !== 'undefined') window.JAX.HORNET = HORNET; } if (typeof perfStep !== 'function') return;
   perfStep('ENEMY HUE (all enemies)', () => ENT.hue, v => { ENT.hue = v; entApply(); }, 10, -180, 180, v => (v > 0 ? '+' : '') + v + '\u00b0', 'DEBUG');
   perfStep('ENEMY SAT', () => ENT.sat, v => { ENT.sat = +v.toFixed(2); entApply(); }, .1, 0, 2, v => 'x' + v.toFixed(1), 'DEBUG');

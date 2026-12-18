@@ -77,7 +77,9 @@ function clamMake(x, y, z) { const root = new THREE.Group(), oct = [], mats = []
     root.add(m); oct.push({ m, d, rate: rand(.28, .4), delay: 0, u: 0 }); }
   const ord = oct.map((_, i) => i).sort(() => Math.random() - .5); ord.forEach((i, k) => oct[i].delay = k * .055);   /* the STAGGER: one after another */
   const C = { root, mats, oct, x, y, z, st: 'open', t: 0, taken: 0, hitAt: -9, src: '', fireCd: rand(.8, CLAM.fire + .8), yaw: 0, pitch: 0, k: 1, flash: 0, sb: null, seed: rand(0, 9), lastEye: new THREE.Vector3(x, y, z) };
-  clamCore(C); clamPose(C, 1); clamLit(C); CLAM.list.push(C); return C; }
+  clamCore(C); clamPose(C, 1); clamLit(C); CLAM.list.push(C);
+  try { for (const m of [...mats, C.lm, C.pm, C.ring.material, C.beam.material]) facPatch(m, 'enemy', 0, -1); } catch (e) {}   /* (2164) the enemy patch: ENEMY ACCENT turns its pinks cyan; its own cyan kept (no ENEMY CYAN) */
+  return C; }
 // e per block: 1 = OPEN, 0 = shut (negative = the overshoot past home)
 const _cmV = new THREE.Vector3(), _cmQ = new THREE.Quaternion(), _cmW = new THREE.Vector3(), _cmM = new THREE.Matrix4(), _cmS = new THREE.Vector3(), _cmZ = new THREE.Vector3(0, 0, 1);
 function clamBlock(C, i, e) { const O = C.oct[i], o = .5 + CLAM.open * e; O.m.position.set(O.d.x * o, O.d.y * o, O.d.z * o); O.e = e;
