@@ -38,7 +38,7 @@ GB.tier = { pistol: 0, uzi: 0, arc: 1, rifle: 1, shotgun: 1, rifle_auto: 1, mg: 
 GB.tierName = ['COMMON', 'RARE', 'EPIC', 'LEGENDARY'];
 GB.tierCol = [[.55, 1.5, 1.35], [.45, .9, 2.2], [1.6, .45, 2.2], [2.3, 1.45, .35]];
 GB.tierCss = ['#7fffe6', '#6aa8ff', '#d26aff', '#ffc23a'];
-GB.gunName = { pistol: 'PISTOL', uzi: 'UZI', arc: 'ARC GUN', ink: 'INK JET', flame: 'FLAMETHROWER', water: 'WATER JET', rifle: 'RIFLE', rifle_auto: 'AUTO RIFLE', shotgun: 'SHOTGUN', mg: 'MINIGUN', rpg: 'RPG', homing: 'SEEKER' };
+GB.gunName = { pistol: 'PISTOL', uzi: 'UZI', arc: 'ARC GUN', ink: 'INK JET', flame: 'FLAMETHROWER', water: 'WATER JET', rifle: 'RIFLE', rifle_auto: 'AUTO RIFLE', shotgun: 'SHOTGUN', mg: 'MINIGUN', rpg: 'RPG', homing: 'SEEKER', mega: 'MEGA CANNON' };
 { const head = `attribute vec3 aC; attribute vec4 aK; attribute vec2 aL; varying vec3 vC; varying vec4 vK; varying vec3 vP, vW; varying vec2 vU; uniform float uT;`;
   const lnF = `float ln(float x, float w) { float f = max(fwidth(x), 1e-4); return 1. - smoothstep(w, w + f * 1.5, abs(x)); }`;
   const mk = (vs, fs, side = THREE.DoubleSide) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side, toneMapped: false, uniforms: { uT: GB.uT || (GB.uT = { value: 0 }) },

@@ -469,7 +469,7 @@ function sfxPick(set, vol, r0 = 1, r1 = r0, pan = .2) { if (!AC) return false; i
   if (AC.createStereoPanner) { const P = AC.createStereoPanner(); P.pan.value = rand(-pan, pan); g.connect(P); out = P; } out.connect(OUT());
   const src = AC.createBufferSource(); src.buffer = buf; src.playbackRate.value = rand(r0, r1); src.connect(g); src.start(); return true; }
 // GUN EQUIP: each gun its own handling -- the pistol's SLIDE RACK, the rifle's MAG + CHARGING HANDLE, the launchers a PROPANE TANK clunk + hiss + latch
-const EQSND = { pistol: 'eq_pistol', dual: 'eq_pistol', uzi: 'eq_pistol', arc: 'eq_pistol', flame: 'eq_heavy', water: 'eq_heavy', rifle: 'eq_rifle', rifle_auto: 'eq_rifle', mg: 'eq_heavy', shotgun: 'eq_rifle', rpg: 'eq_heavy', homing: 'eq_heavy', grenade: 'am', last: '', t: -9 };
+const EQSND = { pistol: 'eq_pistol', dual: 'eq_pistol', uzi: 'eq_pistol', arc: 'eq_pistol', flame: 'eq_heavy', water: 'eq_heavy', rifle: 'eq_rifle', rifle_auto: 'eq_rifle', mg: 'eq_heavy', shotgun: 'eq_rifle', rpg: 'eq_heavy', homing: 'eq_heavy', mega: 'eq_heavy', grenade: 'am', last: '', t: -9 };
 function sfxEquip(w) { if (!AC) return; const set = EQSND[w]; if (!set) return; const now = AC.currentTime; if (w === EQSND.last && now - EQSND.t < .6) return; EQSND.last = w; EQSND.t = now; /* a pickup that swaps in racks ONCE */
   sfxPick(set, set === 'eq_heavy' ? .85 : .75, w === 'dual' ? 1.06 : w === 'rifle_auto' ? 1.05 : w === 'homing' ? 1.04 : .97, w === 'dual' ? 1.1 : w === 'rifle_auto' ? 1.09 : w === 'homing' ? 1.08 : 1.02); }
 function sfxAmmo() { sfxPick('am', .75, .96, 1.06); }
@@ -1008,7 +1008,7 @@ function sfxLaunch() { sfxSet('launch', .75, .92, 1.08); } /* (build 329) a punc
 // ---------------------------------------------------------------- input: two floating pads (left = body, right = verb) + keyboard/mouse
 const input = { move: new THREE.Vector2(), aim: new THREE.Vector2(), aiming: false, firing: false, jump: false, roll: false, rollQ: 0, rollDir: new THREE.Vector2(), swing: false, swingQ: 0, swingDir: new THREE.Vector2(), swingAim: new THREE.Vector2() /* (SMASH chain) the pad's right stick at an X press */ };
 // weapons: the RPG (hold the right stick past half = auto-fire) and the GRENADE (hold to aim the arc, release to throw)
-const WEAPONS = ['pistol', 'dual', 'uzi', 'arc', 'ink', 'flame', 'water', 'rifle', 'rifle_auto', 'mg', 'shotgun', 'rpg', 'homing', 'grenade']; /* (shotgun, 05g SG) */ /* (mg) the heavy machine gun (05g MG) */ /* (his: "its own weapon ... HEAT-SEEKING rockets") 'homing' rides the RPG's launcher + pose */ // the PISTOL is the starting gun (his, build 50); the select stage still shows the shouldered RPG
+const WEAPONS = ['pistol', 'dual', 'uzi', 'arc', 'ink', 'flame', 'water', 'rifle', 'rifle_auto', 'mg', 'shotgun', 'rpg', 'homing', 'mega', 'grenade']; /* (12q) 'mega': the MEGA CANNON, a giant held launcher (the RPG's pose), from its rare pickup */ /* (shotgun, 05g SG) */ /* (mg) the heavy machine gun (05g MG) */ /* (his: "its own weapon ... HEAT-SEEKING rockets") 'homing' rides the RPG's launcher + pose */ // the PISTOL is the starting gun (his, build 50); the select stage still shows the shouldered RPG
 let wpn = 0; /* (his: "an idle pose with the pistol instead") the select stage shows her relaxed pistol idle */
 // (build 188) HOLSTER: d-pad DOWN puts every weapon away (weapon() = 'none': no gun shows or fires, melee still works); any swap draws again
 const HOL = { on: false };
@@ -1018,7 +1018,7 @@ const ADS = { on: false, k: 0, fov: .72, dist: .62, move: .7, spread: .25 };
 const weapon = () => HOL.on ? 'none' : WEAPONS[wpn];
 const isPis = () => weapon() === 'pistol' || weapon() === 'dual' || weapon() === 'uzi' || weapon() === 'arc' || weapon() === 'ink' ; /* (12r: the FLAMETHROWER + WATER JET moved to the two-hand RIFLE hold, isLong) */ /* (12r) the FLAMETHROWER: the pistol's hold */ /* (1029) the ARC GUN: one-handed too */ /* (12j) the INK JET: the pistol's hold */ /* (uzi) one-handed: the pistol's hold + gun (05g UZI swaps its model) */ // (build 189) DUAL pistols ride every pistol rule
 const DUAL = { side: 'A', next: 'R' };
-const isTube = () => weapon() === 'rpg' || weapon() === 'homing'; /* the launcher weapons */
+const isTube = () => weapon() === 'rpg' || weapon() === 'homing' || weapon() === 'mega'; /* the launcher weapons */
 const isGun = () => isTube() || weapon() in GUNS;
 const isLong = () => weapon() === 'rifle' || weapon() === 'rifle_auto' || weapon() === 'mg' || weapon() === 'shotgun' || weapon() === 'flame' || weapon() === 'water'; /* (12r) the FLAMETHROWER + WATER JET: the rifle's two-hand hold (the rifle model as a stand-in) */
 const throwReq = new THREE.Vector3(); // x, y = stick, z = 1 pad / 2 mouse / 0 none
