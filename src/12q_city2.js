@@ -104,5 +104,38 @@ function c2Tick(dt) { const P = player; for (let i = CT2.plats.length - 1; i >= 
 function c2Place(P) { const t = CT2.tiles[0]; if (!t || !P) return; const cs = CH.size, x = t.cx * cs - cs / 2 + 1.5, z = t.cz * cs; P.pos.set(x, .1, z); P.vel.set(0, 0, 0); P.yaw = Math.PI / 2; try { camYaw = P.yaw; } catch (e) {} CT2.placed = true; }
 if (CT2.on) { genChunkG = c2GenChunkG;   /* the swap (only here, only under ?sb=city2) */
   update = (up => function (dt) { const r = up.apply(this, arguments); try { if (!selecting && player) { if (!CT2.placed || (CT2.hold = (CT2.hold || 0) + dt) < 3) { if (Math.hypot(player.pos.x - (CT2.tiles[0].cx * CH.size - 14.5), player.pos.z - CT2.tiles[0].cz * CH.size) > 4 && (CT2.hold || 0) < 3) c2Place(player); CT2.placed = true; } c2Tick(dt); } } catch (e) { if (!CT2.err) { CT2.err = String(e && e.message || e); console.warn('city2', e); } } return r; })(update); }
+// ---- ZONE STYLES (Colin, Dec 18): whole zones of the city in another block palette. ORANGE first (hot near-neon orange, burnt / amber / rust, grime),
+// from a hand-painted atlas made the same way as the purple wraps (textures/block_atlas_orange.webp, gpt-image-2, prompt in tools/block_atlas_orange_prompt.json:
+// 9 roles -- wall / trim / glass / pillar / roof / hazard / vent / tech / foundation). NO new materials or draws: the city's own block materials are patched
+// HERE, only under ?sb=city2 (01_world untouched): inside a zone's rectangle a cell samples the orange tile for its role and its neon turns orange;
+// outside it is the purple look as it is. Perf MISC: ZONE STYLE: PURPLE / ORANGE (jax.c2zone).
+const CT2Z = { style: (() => { try { return localStorage.getItem('jax.c2zone') === 'PURPLE' ? 'PURPLE' : 'ORANGE'; } catch (e) { return 'ORANGE'; } })(),
+  U: { uZoneR: { value: new THREE.Vector4(144, 144, 240, 240) }, uZoneOn: { value: 0 }, uZoneTex: { value: null } }, n: 0 };
+const CT2ZROLE = 'float zRole(float st, float top) { if (top > .5 && !(st > 9.5)) return 4.; if (st < .5) return 0.; if (st < 1.5) return 3.; if (st < 3.5) return 1.; if (st < 4.5) return 2.; if (st < 5.5) return 8.; if (st < 6.5) return 3.; if (st < 7.5) return 6.; if (st < 8.5) return 7.; if (st < 9.5) return 1.; return 5.; }\n' +
+  'vec3 zTex(float role, vec2 u) { float col = mod(role, 3.), row = floor(role / 3.); vec2 q = vec2((col + .02 + fract(u.x) * .96) / 3., (2. - row + .02 + fract(u.y) * .96) / 3.); return texture2D(uZoneTex, q).rgb; }\n' +
+  'float zIn(vec3 W) { return uZoneOn * step(uZoneR.x, W.x) * step(W.x, uZoneR.z) * step(uZoneR.y, W.z) * step(W.z, uZoneR.w); }\n';
+function ct2ZonePatch(mat) { if (!mat || mat.userData.c2z) return; mat.userData.c2z = 1; const prev = mat.onBeforeCompile, pk = mat.customProgramCacheKey;
+  mat.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); Object.assign(sh.uniforms, CT2Z.U);
+    const head = 'uniform vec4 uZoneR; uniform float uZoneOn; uniform sampler2D uZoneTex;\n' + CT2ZROLE;
+    if (sh.fragmentShader.includes('diffuseColor.rgb *= pc; }')) {   /* the PJ block families (pjMat / pjMatI) */
+      const st = sh.fragmentShader.includes('vPSt >= 0. ? vPSt : uStyle') ? '(vPSt >= 0. ? vPSt : uStyle)' : 'uStyle';
+      sh.fragmentShader = head + sh.fragmentShader.replace('diffuseColor.rgb *= pc; }', `if (zIn(vPW) > .5) { float zr = zRole(${st}, vPT); vec3 zt = zTex(zr, vPU);
+          diffuseColor.rgb = zt * .92; float hot = smoothstep(.72, .95, zt.r) * step(zt.b, .35) * (zr == 1. || zr == 7. || zr == 2. ? 1. : .15);
+          pjG = vec3(1., .42, .07) * dot(pjG, vec3(.45)) * 1.3 + vec3(1., .5, .12) * hot * .55; } else diffuseColor.rgb *= pc; }`); CT2Z.n++; }
+    else if (sh.fragmentShader.includes('diffuseColor.rgb *= mix(vec3(1.), t / .31, .9); }')) {   /* the painted 'base' cells (block_atlas): orange-tinted in the zone */
+      sh.fragmentShader = head + 'varying vec3 vZW;\n' + sh.fragmentShader.replace('diffuseColor.rgb *= mix(vec3(1.), t / .31, .9); }', 'if (zIn(vZW) > .5) diffuseColor.rgb = (t / .31) * vec3(.95, .42, .14) * .8; else diffuseColor.rgb *= mix(vec3(1.), t / .31, .9); }');
+      sh.vertexShader = 'varying vec3 vZW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n { vec4 zw = vec4(transformed, 1.);\n #ifdef USE_INSTANCING\n zw = instanceMatrix * zw;\n #endif\n vZW = (modelMatrix * zw).xyz; }'); CT2Z.n++; }
+    else if (sh.fragmentShader.includes('#include <color_fragment>')) {   /* any other block family (the kit stone / moss / tile, crates): its own paint, warmed into the orange family */
+      sh.fragmentShader = head + 'varying vec3 vZW;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n if (zIn(vZW) > .5) { float zl = dot(diffuseColor.rgb, vec3(.3, .55, .15)); diffuseColor.rgb = mix(vec3(.95, .4, .1), vec3(1., .62, .25), smoothstep(.2, .7, zl)) * (.35 + zl * 1.3); }');
+      sh.vertexShader = 'varying vec3 vZW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n { vec4 zw = vec4(transformed, 1.);\n #ifdef USE_INSTANCING\n zw = instanceMatrix * zw;\n #endif\n vZW = (modelMatrix * zw).xyz; }'); CT2Z.n++; } };
+  mat.customProgramCacheKey = () => (pk ? pk.call(mat) : '') + '|c2zone1'; mat.needsUpdate = true; }
+function ct2ZoneSet(style) { CT2Z.style = style === 'PURPLE' ? 'PURPLE' : 'ORANGE'; CT2Z.U.uZoneOn.value = CT2Z.style === 'ORANGE' ? 1 : 0; try { localStorage.setItem('jax.c2zone', CT2Z.style); } catch (e) {} return CT2Z.style; }
+if (C2_READY_ON()) { const T = painted('block_atlas_orange'); T.wrapS = T.wrapT = THREE.ClampToEdgeWrapping; T.anisotropy = 4; CT2Z.U.uZoneTex.value = T; ct2ZoneSet(CT2Z.style);
+  for (const k in FAM) if (FAM[k] && FAM[k].material) ct2ZonePatch(FAM[k].material);
+  for (const k in FMTEX.M) ct2ZonePatch(FMTEX.M[k]); fmTexMat = (fx => function (fam) { const m = fx.apply(this, arguments); ct2ZonePatch(m); return m; })(fmTexMat);   /* the street kit's textured pieces (pillars, posts, kerbs in plate / concrete / metal) */
+  famMesh = (fm => function (name) { const m = fm.apply(this, arguments); if (m && m.material) ct2ZonePatch(m.material); return m; })(famMesh);
+  setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'ZONE STYLE: ' + CT2Z.style + ' (the blocks round the tile)'; l();
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ct2ZoneSet(CT2Z.style === 'ORANGE' ? 'PURPLE' : 'ORANGE'); l(); }); perfRow('MISC', b); if (window.JAX) { window.JAX.ct2Zone = ct2ZoneSet; window.JAX.CT2Z = CT2Z; } }, 0); }
+function C2_READY_ON() { return CT2.on; }
 C2_READY = true;
 setTimeout(() => { if (window.JAX) window.JAX.CT2 = CT2; if (typeof perfRow !== 'function' || !CT2.on) return; const d = document.createElement('div'), l = () => { const L = CT2.plats[0]; d.textContent = 'CITY 2: ' + CT2.tiles.length + ' tile(s) -- ' + CT2.tiles.map(t => t.T.id + ' @' + t.cx + ',' + t.cz).join(', ') + (L ? ' -- platform x ' + L.x.toFixed(1) + ', rides ' + L.rides : '') + (CT2.err ? ' -- ' + CT2.err : ''); }; l(); setInterval(l, 1000); perfRow('MISC', d); }, 0);
