@@ -27,12 +27,30 @@ function dpPrism(n, r, h, b) { b = b ?? Math.min(.02, r * .2, h * .2); const k =
   for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2 + Math.PI / n; i ? s.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : s.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); }
   g = new THREE.ExtrudeGeometry(s, { depth: Math.max(.001, h - 2 * b), bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 1 }); g.rotateX(-Math.PI / 2); g.translate(0, b, 0); g.computeVertexNormals(); DPG.set(k, g); return g; }
 // ---- materials: the gunmetal shell (panel lines in the shader), a dark trim, a hazard accent; LIGHT strips (MeshBasic, toneMapped off, their colour = base x the track's level)
-const DPM = (() => { const pl = m => { m.onBeforeCompile = sh => { sh.vertexShader = 'varying vec3 vDpO;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vDpO = position;');
-      sh.fragmentShader = 'varying vec3 vDpO;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-        { vec3 f = abs(fract(vDpO * 7.5 + .5) - .5); float l = 1. - smoothstep(.0, .045, min(f.x, min(f.y, f.z))); diffuseColor.rgb *= 1. - l * .38; }`); }; m.customProgramCacheKey = () => 'dpm1'; return m; };
-  return { shell: pl(new THREE.MeshStandardMaterial({ color: 0x6a6478, roughness: .45, metalness: .4 })), trim: new THREE.MeshStandardMaterial({ color: 0x2c2934, roughness: .55, metalness: .45 }),
-    acc: pl(new THREE.MeshStandardMaterial({ color: 0xc98a2c, roughness: .45, metalness: .45 })), pink: pl(new THREE.MeshStandardMaterial({ color: 0x8a3a6e, roughness: .45, metalness: .5 })),
-    steel: new THREE.MeshStandardMaterial({ color: 0x8f8a99, roughness: .3, metalness: .85 }), glass: new THREE.MeshStandardMaterial({ color: 0x0b1620, roughness: .15, metalness: .7 }) }; })();
+/* (Dec 18, Colin: "none of the things we built are self-illuminated, and they need better textures") every DPM material now wears his deck PLATING
+   (textures/ground/plating.webp -- the city ground's own GTEX.plate: already loaded, no new texture) sampled TRIPLANAR in the piece's own space (attributes
+   dpo / dpn = its build-time local position + normal, so a later merge does not move the pattern; dpPrep adds them), tinted by the material's colour
+   (tk = how much of the plate's purple shows: 0 = its light / dark only), the old panel lines on top; then the heroes' SELF-LIGHT (01 glowPatch o.self)
+   and the plate's cyan seams + any cyan / magenta paint lit by its keys. dpKeep(clone, src): a material clone keeps all that (three's clone drops it). */
+const DPTX = { k: 1.6, mix: .85 };
+function dpPl(m, tk = .5, lines = .3) { if (m.userData.dpTex) return m; m.userData.dpTex = 1;
+  m.onBeforeCompile = sh => { sh.uniforms.uDpT = { value: typeof GTEX !== 'undefined' ? GTEX.plate : null };
+    sh.vertexShader = 'attribute vec3 dpo; attribute vec3 dpn; varying vec3 vDpO; varying vec3 vDpN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vDpO = dpo; vDpN = dpn;');
+    sh.fragmentShader = 'uniform sampler2D uDpT; varying vec3 vDpO; varying vec3 vDpN;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      { vec3 f = abs(fract(vDpO * 7.5 + .5) - .5); float l = 1. - smoothstep(.0, .045, min(f.x, min(f.y, f.z))); diffuseColor.rgb *= 1. - l * ${lines.toFixed(2)};
+        vec3 w = pow(abs(vDpN) + 1e-3, vec3(4.)); w /= (w.x + w.y + w.z); vec3 p = vDpO * ${DPTX.k.toFixed(2)};
+        vec3 t = texture2D(uDpT, p.yz).rgb * w.x + texture2D(uDpT, p.xz).rgb * w.y + texture2D(uDpT, p.xy).rgb * w.z;
+        vec3 tl = vec3(dot(t, vec3(.3333))) * 3.4, tc = t * 2.7; diffuseColor.rgb *= mix(vec3(1.), mix(tl, tc, ${tk.toFixed(2)}), ${DPTX.mix.toFixed(2)}); }`); };
+  m.customProgramCacheKey = () => 'dpm2|' + tk + '|' + lines;
+  if (typeof glowPatch === 'function') glowPatch(m, { self: 1, kC: 1.5, vC: .5, kM: 1.1, vM: .55 }); return m; }
+function dpKeep(c, src) { c.onBeforeCompile = src.onBeforeCompile; c.customProgramCacheKey = src.customProgramCacheKey; return c; }
+/* the attributes the plating reads: a mesh's own position / normal (shared buffers, no copy) */
+function dpPrep(root) { root.traverse(o => { if (!o.isMesh || !o.material || !o.material.userData || !o.material.userData.dpTex) return; const g = o.geometry; if (!g || g.attributes.dpo) return;
+  if (!g.attributes.normal) g.computeVertexNormals(); g.setAttribute('dpo', g.attributes.position); g.setAttribute('dpn', g.attributes.normal); }); }
+const DPM = (() => { const pl = dpPl;
+  return { shell: pl(new THREE.MeshStandardMaterial({ color: 0x8a8498, roughness: .45, metalness: .4 }), .55), trim: pl(new THREE.MeshStandardMaterial({ color: 0x3a3644, roughness: .55, metalness: .45 }), .5, .15),
+    acc: pl(new THREE.MeshStandardMaterial({ color: 0xc98a2c, roughness: .45, metalness: .45 }), 0), pink: pl(new THREE.MeshStandardMaterial({ color: 0x8a3a6e, roughness: .45, metalness: .5 }), .2),
+    steel: pl(new THREE.MeshStandardMaterial({ color: 0x8f8a99, roughness: .3, metalness: .85 }), .15, .1), glass: new THREE.MeshStandardMaterial({ color: 0x0b1620, roughness: .15, metalness: .7 }) }; })();
 const DPL = { cyan: [.35, 1.9, 2.4], pink: [2.4, .45, 1.7], amber: [2.6, 1.2, .3], green: [.5, 2.5, .9], red: [2.8, .35, .3] };
 // ---- the rig
 function dpRig(kind) { const R = { kind, root: new THREE.Group(), nodes: [], tracks: [], evs: [], lights: [], solids: [], T: 1, t: 0, st: 'packed', dir: 0, after: null, tip: null, hold: 0 }; R.root.userData.dp = R; return R; }
@@ -137,7 +155,7 @@ function dpPylon() { const R = dpRig('pylon'), r = R.root, S = DPM.shell, A = DP
   R.tips = tips; R.solid = [{ o: r, x: .28, y0: 0, y1: .15 }, { o: m1, x: .12, y0: 0, y1: 1.5 }]; R.T = Math.max(R.T, 2.9); return R; }
 const DPMAKE = { turret: dpTurret, health: dpHealth, pylon: dpPylon };
 // ---- a device in the world: its own state (packed / deploying / up / folding), its clock (slow-mo), its colliders
-function dpSpawn(kind, x, y, z, yaw) { const R = DPMAKE[kind](); R.root.position.set(x, y, z); R.root.rotation.y = yaw; scene.add(R.root); R.t = 0; dpPose(R, 0); DEP.list.push(R);
+function dpSpawn(kind, x, y, z, yaw) { const R = DPMAKE[kind](); dpPrep(R.root); R.root.position.set(x, y, z); R.root.rotation.y = yaw; scene.add(R.root); R.t = 0; dpPose(R, 0); DEP.list.push(R);
   while (DEP.list.length > DEP.max) dpRemove(DEP.list[0]); return R; }
 function dpRemove(R) { dpSolidOff(R); scene.remove(R.root); const i = DEP.list.indexOf(R); if (i >= 0) DEP.list.splice(i, 1); dpLinkCheck(); }
 function dpDeploy(R) { if (R.st === 'deploy' || R.st === 'up') return; dpSolidOff(R); R.st = 'deploy'; R.dir = 1; }

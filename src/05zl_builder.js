@@ -23,8 +23,8 @@ function bldJob(o) { const up = o.up ? o.up.clone().normalize() : new THREE.Vect
   /* (Dec 18) a big kit: the robot hand-carries the STRUCTURE; the small DETAIL pieces (vents, neon strips, fins, beacons: under BLD.small m) snap in on their own alongside him,
      each once every robot piece under it is set -- busy, layered, quick */
   if (o.robot) { J.det = order.filter(i => Math.max(o.pieces[i].s.x, o.pieces[i].s.y, o.pieces[i].s.z) < BLD.small); if (J.det.length && J.det.length < order.length) J.order = order.filter(i => !J.det.includes(i)); else J.det = []; J.dnext = 0; } if (o.draw !== false) bldMeshes(J); BLD.jobs.push(J); try { sfxSet('whoosh', .3, .8, .9); } catch (e) {} return J; }
-function bldMeshes(J) { J.meshes = J.pieces.map(k => { const m = new THREE.Mesh(typeof dpBox === 'function' ? dpBox(k.P.s.x, k.P.s.y, k.P.s.z) : new THREE.BoxGeometry(k.P.s.x, k.P.s.y, k.P.s.z), (typeof DPM !== 'undefined' ? DPM.shell : new THREE.MeshStandardMaterial()).clone());
-  m.castShadow = m.receiveShadow = true; m.visible = false; scene.add(m); return m; }); }
+function bldMeshes(J) { J.meshes = J.pieces.map(k => { const m = new THREE.Mesh(typeof dpBox === 'function' ? dpBox(k.P.s.x, k.P.s.y, k.P.s.z) : new THREE.BoxGeometry(k.P.s.x, k.P.s.y, k.P.s.z), (typeof DPM !== 'undefined' ? dpKeep(DPM.shell.clone(), DPM.shell) : new THREE.MeshStandardMaterial()));   /* (dpKeep: the clone keeps the plating + self-light) */
+  m.castShadow = m.receiveShadow = true; m.visible = false; scene.add(m); if (typeof dpPrep === 'function') dpPrep(m); return m; }); }
 function bldCancel(J) { if (!J) return; J.done = true; if (BLD.owner === J) bldRelease(); if (J.meshes) for (const m of J.meshes) scene.remove(m); const i = BLD.jobs.indexOf(J); if (i >= 0) BLD.jobs.splice(i, 1); }
 /* the robot: free = out (or sitting), not on another job, not mid-sequence */
 function bldRobotFree() { return typeof HB !== 'undefined' && HB.ready && HB.g && !HB.on && typeof HBS !== 'undefined' && (HBS.st === 'out' || HBS.st === 'sit') && !HB.ext && !BLD.owner; }

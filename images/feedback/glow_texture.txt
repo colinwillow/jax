@@ -1,0 +1,16 @@
+GLOW + TEXTURE pass (Colin: the drone "isn't self-illuminated"; "crates also have no self illumination"; "none of the things we built are self-illuminated, and
+they need better textures"). Headless ?sb=tunnel at NIGHT. glow_texture_night.jpg: top = before (build 2215), bottom = after. Columns: her view, the drone close
+(from its front), her view 2, the turret, the spider, a crate.
+WHAT CHANGED
+- HELPER / RADAR DRONE (12c): the cause -- every drone's hull is a CLONE of the patched material, and three's material clone drops onBeforeCompile but copies
+  userData, so the self-light never re-applied: the drones were plain unlit PBR. The clones now keep the patch (the heroes' albedo self-light, ESL level).
+  Its front EYE (cyan, at the nose) has its own boost x2.6 pulsing slowly (DMOD.eyeU / eyeK; ~2-3 HDR, under 4). Still 1 draw, no light, no sprite.
+- DEPLOYABLES (05zk DPM: shell / trim / accent / pink / steel; the pads, discs, ball shells, the hive pad + its bots, the builder's pieces): his deck PLATING
+  texture (GTEX.plate, the city ground's: already loaded, no new texture or draw) sampled TRIPLANAR in each piece's own space, tinted by the material's
+  colour, the old panel lines on top, then the heroes' self-light + the plate's cyan seams lit (glowPatch keys). Build-time position / normal attributes
+  (dpo / dpn) keep the pattern still through the live merge. The builder's piece clones keep it too (same clone bug).
+- CRATES / BARRELS (a sweep from 05zm, materials patched in place, one per type): the city crate cells (CRATEMAT body), the red barrels (old body + band,
+  the barrel model + its low LOD), the loot-test crate. The draw count is the same (197 both, this view).
+- The helper ROBOT was already self-lit (05w ESL): unchanged.
+NOT DONE / NOT CHECKED: day frames follow in a docs push; the hive pad + builder pieces are covered by the same materials but not framed; the cube base's own
+hive blocks (12l cbShell) are not in this pass.

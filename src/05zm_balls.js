@@ -11,7 +11,7 @@
 const BALLS = { K: { spider: 2.6, drone: 2.4, turret: 3.3, guard: 1.7 }, list: [], max: 6, r: .3, g: 22, build: (() => { try { return +localStorage.getItem('jax.ballbuild') || 1; } catch (e) { return 1; } })(), spd: (() => { try { return +localStorage.getItem('jax.spiderspd') || 2.6; } catch (e) { return 2.6; } })(), err: 0 };
 const _bbA = new THREE.Vector3(), _bbB = new THREE.Vector3(), _bbC = new THREE.Vector3(), _bbQ = new THREE.Quaternion(), _bbUp = new THREE.Vector3(0, 1, 0);
 const BALLG = (() => { const r = BALLS.r; return { top: new THREE.SphereGeometry(r, 22, 10, 0, Math.PI * 2, 0, Math.PI / 2), half: new THREE.SphereGeometry(r, 11, 10, 0, Math.PI, Math.PI / 2, Math.PI / 2) }; })();
-function ballShellMat(c) { const m = new THREE.MeshStandardMaterial({ color: c, roughness: .35, metalness: .45, side: THREE.DoubleSide }); return m; }
+function ballShellMat(c) { const m = new THREE.MeshStandardMaterial({ color: c, roughness: .35, metalness: .45, side: THREE.DoubleSide }); return dpPl(m, .4); }
 /* THE BALL's own parts (every machine's): the top shell hinged at the back of the seam (it swings up + back), the lower shell = two halves hinged at the bottom (they fall open
    sideways), the seam band of blocky segments + its lights */
 function ballShell(R) { const r = R.root, rr = BALLS.r, A = DPM.acc, Tm = DPM.trim;
@@ -33,7 +33,7 @@ function depShell(R, kind) { return BALLS.shape === 'BALL' ? ballShell(R) : BALL
    each (4x, a 2x2 deck); FLAPS -- each quarter's two outer flaps fold out from under it, one after another; EXTRUDE -- the machine rises out of the surface through the deck in
    three locked steps (the floor / wall hides it until it is out); then the machine's own unfold. After: the pad SINKS into the surface and is gone. */
 const PADW = .28, PADT = 1.95;
-function padShell(R, kind) { const K = BALLS.K[kind] || 1, w = PADW / K, t = .014 / K, Tm = DPM.trim, n0 = R.tracks.length, col = DSC.col[kind] || 0x6a6478, mat = new THREE.MeshStandardMaterial({ color: col, roughness: .4, metalness: .55 }), lc = kind === 'drone' || kind === 'guard' ? DPL.cyan : kind === 'turret' ? DPL.amber : DPL.pink;
+function padShell(R, kind) { const K = BALLS.K[kind] || 1, w = PADW / K, t = .014 / K, Tm = DPM.trim, n0 = R.tracks.length, col = DSC.col[kind] || 0x6a6478, mat = dpPl(new THREE.MeshStandardMaterial({ color: col, roughness: .4, metalness: .55 }), .35), lc = kind === 'drone' || kind === 'guard' ? DPL.cyan : kind === 'turret' ? DPL.amber : DPL.pink;
   const pad = dpN(R, R.root, 0, 0, 0); R.padNode = pad; const sheet = (p, x, y, z) => { const n = dpN(R, p, x, y, z); dpM(n, dpBox(w * .98, t, w * .98, t * .3), mat, 0, t / 2, 0); dpM(n, dpBox(w * .7, t * .4, w * .7, t * .15), Tm, 0, t, 0); dpLight(R, n, w * .5, t * .3, w * .05, lc, 0, t * 1.15, w * .25, -.5); R.lights[R.lights.length - 1].pad = 1; return n; };
   const s0 = sheet(pad, -w / 2, 0, -w / 2);
   const h1 = dpN(R, s0, w / 2, t, 0, 0, 0, Math.PI), s1 = sheet(h1, w / 2, -t, 0); dpT(R, h1, 'rz', 0, -Math.PI, .05, .3, 'back', 'clank');   /* BOOK 1: the top sheet flips open to +x */
@@ -47,7 +47,7 @@ function padWrap(R) { if (!R.padNode) return; const mach = dpN(R, R.root, 0, -.5
   for (const k of R.tracks) if (!R.padTracks.has(k)) k.t0 += PADT; for (const e of R.evs) if (!R.padEvs.has(e)) e.t += PADT; for (const L of R.lights) if (!L.pad) L.t0 += PADT;
   dpT(R, mach, 'py', 0, .2, 1.45, .14, 'heavy', 'clank'); dpT(R, mach, 'py', 0, .2, 1.62, .14, 'heavy', 'clank'); dpT(R, mach, 'py', 0, .15, 1.79, .14, 'heavy', 'clank'); dpEv(R, 1.44, 'hiss', R.padNode);   /* EXTRUDE: out of the surface in three locks */
   R.T += PADT; }
-function discShell(R, kind) { const r = R.root, Tm = DPM.trim, base = dpN(R, r, 0, 0, 0), mat = new THREE.MeshStandardMaterial({ color: DSC.col[kind] || 0x6a6478, roughness: .4, metalness: .55 });
+function discShell(R, kind) { const r = R.root, Tm = DPM.trim, base = dpN(R, r, 0, 0, 0), mat = dpPl(new THREE.MeshStandardMaterial({ color: DSC.col[kind] || 0x6a6478, roughness: .4, metalness: .55 }), .35);
   dpM(base, dpPrism(16, DSC.r, DSC.h), mat); dpM(base, dpPrism(16, DSC.r * .82, .02), Tm, 0, DSC.h - .005, 0);
   const L = (w, d, x, z, a) => dpLight(R, base, w, .014, d, kind === 'drone' || kind === 'guard' ? DPL.cyan : kind === 'turret' ? DPL.amber : DPL.pink, x, DSC.h + .012, z, -.5, 0, a, 0);   /* the EMBLEM (lit from the start) */
   if (kind === 'spider') for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; L(.025, .07, Math.sin(a) * .3, Math.cos(a) * .3, a); }
@@ -202,7 +202,7 @@ function dpMergeCands(R, root) { const refs = dpRefs(R), groups = new Map(); roo
   return [...groups.values()].filter(L => L.list.length > 1); }
 function dpMerge(R, root = R.root) { if (BALLS.merge === false || typeof mergeGeometries !== 'function') return 0; let saved = 0;
   for (const L of dpMergeCands(R, root)) { const uv = L.list.every(c => c.o.geometry.attributes.uv), geos = [];
-    for (const c of L.list) { let g = c.o.geometry.index ? c.o.geometry.toNonIndexed() : c.o.geometry.clone(); for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && !(uv && k === 'uv')) g.deleteAttribute(k);
+    for (const c of L.list) { let g = c.o.geometry.index ? c.o.geometry.toNonIndexed() : c.o.geometry.clone(); for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'dpo' && k !== 'dpn' && !(uv && k === 'uv')) g.deleteAttribute(k);
       if (!g.attributes.normal) g.computeVertexNormals(); g.applyMatrix4(c.M); g.clearGroups(); geos.push(g); }
     const G = mergeGeometries(geos, false); for (const g of geos) g.dispose(); if (!G) continue; const o0 = L.list[0].o, m = new THREE.Mesh(G, o0.material);
     m.castShadow = o0.castShadow; m.receiveShadow = o0.receiveShadow; m.renderOrder = o0.renderOrder; m.userData.merged = L.list.length; L.a.add(m); for (const c of L.list) c.o.parent.remove(c.o); saved += L.list.length - 1; }
@@ -218,7 +218,7 @@ function dpSkin(R, root) { if (BALLS.skin === false) return 0; const refs = dpRe
   let saved = 0;
   for (const L of groups.values()) { if (L.length < 2) continue; const bones = [], bi = new Map(), uv = L.every(c => c.o.geometry.attributes.uv), geos = [];
     for (const c of L) { if (!bi.has(c.a)) { bi.set(c.a, bones.length); bones.push(c.a); } let g = c.o.geometry.index ? c.o.geometry.toNonIndexed() : c.o.geometry.clone();
-      for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && !(uv && k === 'uv')) g.deleteAttribute(k); if (!g.attributes.normal) g.computeVertexNormals(); g.applyMatrix4(c.M); g.clearGroups();
+      for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'dpo' && k !== 'dpn' && !(uv && k === 'uv')) g.deleteAttribute(k); if (!g.attributes.normal) g.computeVertexNormals(); g.applyMatrix4(c.M); g.clearGroups();
       const n = g.attributes.position.count, si = new Uint16Array(n * 4), sw = new Float32Array(n * 4), b = bi.get(c.a); for (let v = 0; v < n; v++) { si[v * 4] = b; sw[v * 4] = 1; }
       g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4)); geos.push(g); }
     const G = mergeGeometries(geos, false); for (const g of geos) g.dispose(); if (!G) continue; const o0 = L[0].o, m = new THREE.SkinnedMesh(G, o0.material);
@@ -226,7 +226,7 @@ function dpSkin(R, root) { if (BALLS.skin === false) return 0; const refs = dpRe
     const inv = bones.map(bn => new THREE.Matrix4().copy(bn.matrixWorld).invert()); m.bind(new THREE.Skeleton(bones, inv), m.matrixWorld);
     for (const c of L) c.o.parent.remove(c.o); saved += L.length - 1; }
   R.skinned = (R.skinned || 0) + saved; return saved; }
-function dpMergeLive(B) { const R = B.R; B.mg = 1; R.dLive0 = dpDraws(R.root) + (R.core && R.core.parent === scene ? dpDraws(R.core) : 0);
+function dpMergeLive(B) { const R = B.R; B.mg = 1; dpPrep(R.root); if (R.core) dpPrep(R.core); R.dLive0 = dpDraws(R.root) + (R.core && R.core.parent === scene ? dpDraws(R.core) : 0);
   try { if (R.lights && R.lights.length) { const LM = new Map(R.lights.map(L => [L.mat, L])), SH = {};   /* the LIGHT strips are all lit by now (their own materials only ran the wake-up): one shared material per colour, so they merge too */
       const sw = o => { if (!o.isMesh || !LM.has(o.material)) return; const L = LM.get(o.material), k = L.c.getHexString(); o.material = SH[k] || (SH[k] = new THREE.MeshBasicMaterial({ color: L.c.clone(), toneMapped: false })); };
       R.root.traverse(sw); if (R.core && R.core.parent === scene) R.core.traverse(sw); } } catch (e) { console.warn('dpMerge lights', e); }
@@ -235,7 +235,7 @@ function dpMergeLive(B) { const R = B.R; B.mg = 1; R.dLive0 = dpDraws(R.root) + 
   R.dLive1 = dpDraws(R.root) + (R.core && R.core.parent === scene ? dpDraws(R.core) : 0); }
 function dpDraws(o) { let n = 0; o.traverse(q => { if (q.isMesh) { let v = true; for (let p = q; p; p = p.parent) v = v && p.visible; if (v) n++; } }); return n; }
 const BALLMAKE = { spider: dpSpider, drone: dpDrone, turret: dpTurretBall, guard: dpGuard };
-function ballSpawn(kind, at, vel, yaw) { const R = BALLMAKE[kind](), K = BALLS.K[kind] || 1; if (BALLS.shape === 'PAD') padWrap(R); R.kind = kind; R.K = K; R.pk = 1 / Math.sqrt(K); R.root.scale.setScalar(K); for (const s of R.solid || []) { s.x *= K; s.y0 *= K; s.y1 *= K; }
+function ballSpawn(kind, at, vel, yaw) { const R = BALLMAKE[kind](), K = BALLS.K[kind] || 1; if (BALLS.shape === 'PAD') padWrap(R); dpPrep(R.root); R.kind = kind; R.K = K; R.pk = 1 / Math.sqrt(K); R.root.scale.setScalar(K); for (const s of R.solid || []) { s.x *= K; s.y0 *= K; s.y1 *= K; }
   R.root.position.copy(at).addScaledVector(_bbUp, -BALLS.r * K); R.root.rotation.set(0, yaw, 0); scene.add(R.root); dpPose(R, 0);
   const B = { disc: BALLS.shape !== 'BALL', spin: 0, K, c: at.clone().addScaledVector(_bbUp, BALLS.r * K * .6), R, kind, st: 'fly', vel: vel.clone(), yaw, q: new THREE.Quaternion().setFromAxisAngle(_bbUp, yaw), t: 0, bounce: 0, live: null }; BALLS.list.push(B); while (BALLS.list.length > BALLS.max) ballRemove(BALLS.list[0]); return B; }
 function ballRemove(B) { scene.remove(B.R.root); if (B.R.core && B.R.core.parent === scene) scene.remove(B.R.core); if (B.left) for (const n of B.left) scene.remove(n); const i = BALLS.list.indexOf(B); if (i >= 0) BALLS.list.splice(i, 1); }
@@ -331,7 +331,7 @@ setTimeout(() => { if (window.JAX) window.JAX.balls = { BALLS, throw: k => ballT
 // pad comes back (ammo refunded). The hive keeps a STATIC box. Debug: JAX.hpd (HPD.n counts, HPD.hives, throw: JAX.hpd.drop(x, z)).
 const HPD = { reach: 3.2, bots: 3, list: [], hives: [], n: { thrown: 0, landed: 0, built: 0, claimed: 0, fizz: 0 } };
 function hpdMats() { if (HPD.M) return HPD.M; const c = typeof brdTeamCol === 'function' ? brdTeamCol(0) : new THREE.Color(0x5dff6e);
-  return HPD.M = { body: new THREE.MeshStandardMaterial({ color: 0x2a3338, roughness: .4, metalness: .7 }), lid: new THREE.MeshStandardMaterial({ color: 0x48565e, roughness: .35, metalness: .6 }),
+  return HPD.M = { body: dpPl(new THREE.MeshStandardMaterial({ color: 0x4a5660, roughness: .4, metalness: .7 }), .4), lid: dpPl(new THREE.MeshStandardMaterial({ color: 0x6a7884, roughness: .35, metalness: .6 }), .4),
     glow: new THREE.MeshStandardMaterial({ color: 0x0a1a10, emissive: c.clone().multiplyScalar(2.4), roughness: .5 }), beam: new THREE.MeshBasicMaterial({ color: c.clone().multiplyScalar(1.6), transparent: true, opacity: .35, blending: THREE.AdditiveBlending, depthWrite: false }), col: c }; }
 function hpdPadMesh() { const M = hpdMats(), g = new THREE.Group(), r = .42;
   const body = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.06, .1, 6), M.body); body.position.y = .05; g.add(body);
@@ -339,13 +339,13 @@ function hpdPadMesh() { const M = hpdMats(), g = new THREE.Group(), r = .42;
   const hinge = new THREE.Group(); hinge.position.set(0, .1, -r * .86); g.add(hinge);   /* the lid hinges on its back edge */
   const lid = new THREE.Mesh(new THREE.CylinderGeometry(r * .84, r * .84, .04, 6), M.lid); lid.position.set(0, .02, r * .86); hinge.add(lid);
   const eye = new THREE.Mesh(new THREE.CircleGeometry(.12, 6).rotateX(-Math.PI / 2), M.glow); eye.position.set(0, .041, r * .86); hinge.add(eye);
-  for (const m of [body, lid]) m.castShadow = true; g.userData = { hinge }; return g; }
+  for (const m of [body, lid]) m.castShadow = true; g.userData = { hinge }; dpPrep(g); return g; }
 function hpdBotMesh() { const M = hpdMats(), g = new THREE.Group();
   const b = new THREE.Mesh(new THREE.SphereGeometry(.13, 12, 8), M.lid); b.scale.y = .8; g.add(b);
   const e = new THREE.Mesh(new THREE.SphereGeometry(.05, 8, 6), M.glow); e.position.set(0, .01, .11); g.add(e);
   const ro = new THREE.Mesh(new THREE.BoxGeometry(.34, .015, .04), M.body); ro.position.y = .12; g.add(ro);
   const beam = new THREE.Mesh(new THREE.ConeGeometry(.16, .5, 10, 1, true), M.beam); beam.position.y = -.3; beam.visible = false; g.add(beam);
-  g.userData = { ro, beam }; b.castShadow = true; g.scale.setScalar(1.5); return g; }
+  g.userData = { ro, beam }; b.castShadow = true; g.scale.setScalar(1.5); dpPrep(g); return g; }
 function hpdSpawn(at, vel, yaw) { const m = hpdPadMesh(); m.position.copy(at); scene.add(m); const D = { m, st: 'fly', t: 0, vel: vel.clone(), yaw, bots: [], plate: null }; HPD.list.push(D); HPD.n.thrown++;
   try { sfxWhoosh(); } catch (e) {} return D; }
 function hpdHiveBlocks() { return typeof CBK !== 'undefined' && CBK.flyer ? CBK.flyer.blocks : [[0, .25, 0, 2.4, .5, 2.4, 0, 0], [0, 1.1, 0, 1.5, 1.2, 1.5, 0, 0], [0, 1.95, 0, .9, .5, .9, 1, 0], [0, 2.5, 0, .4, .6, .4, 1, 0]]; }
@@ -406,3 +406,18 @@ HPD.err = 0;
 setTimeout(() => { try { if (typeof TPK_K !== 'undefined' && !TPK_K.hive) { TPK_K.hive = { n: 'HIVE', c: '#7dff8a' }; TPK_MINE.push('hive'); TPK.ammo.hive = 3; THR.K.hive = { i: '', c: TPK_K.hive.c, n: TPK_K.hive.n };
     TPK_IC.hive = '<path d="M12 3.5l7 4v8l-7 4-7-4v-8z" fill="currentColor"/><path d="M12 8.2l3.4 2v3.8L12 16l-3.4-2v-3.8z" fill="#0b1220"/><path d="M12 10.4l1.5.9v1.7l-1.5.9-1.5-.9v-1.7z" fill="currentColor"/>'; } } catch (e) { console.warn('hpd tpk', e); }
   if (window.JAX) window.JAX.hpd = { HPD, drop: (x, z, h = 6) => { const y = typeof ballFloor === 'function' ? ballFloor(x, z, 50) : 0; return hpdSpawn(new THREE.Vector3(x, y + h, z), new THREE.Vector3(0, 0, 0), player ? player.yaw : 0); } }; }, 0);
+/* (Dec 18, Colin: "crates also have no self illumination" -- a dark crate on the crosswalk read as a black lump) the SELF-LIGHT sweep for props whose
+   materials never got the heroes' albedo self-light: the city's crate cells (01 CRATEMAT body), the red barrels (old body / band, the barrel model + its
+   low LOD: 05i), the loot-test crate (05g LTC). One shared material each, patched in place: no new materials, no draw change. Retried until each exists. */
+const SLW = { done: new Set(), n: 0 };
+function slwSweep() { const L = [];
+  try { if (typeof CRATEMAT !== 'undefined') L.push(['crate', CRATEMAT[0]]); } catch (e) {}
+  try { if (typeof barrelMat !== 'undefined') L.push(['barrel', barrelMat], ['barrelBand', barrelBand]); } catch (e) {}
+  try { if (typeof BARREL !== 'undefined' && BARREL.mat) L.push(['barrelModel', BARREL.mat]); } catch (e) {}
+  try { if (typeof BLOD !== 'undefined' && BLOD.mat) L.push(['barrelLo', BLOD.mat]); } catch (e) {}
+  try { if (typeof LTC !== 'undefined') L.push(['lootCrate', LTC.body], ['lootBand', LTC.band]); } catch (e) {}
+  for (const [k, m] of L) { if (!m || SLW.done.has(m) || !m.isMeshStandardMaterial) continue; if (m.userData && m.userData.glowP) { SLW.done.add(m); continue; }
+    try { glowPatch(m, { self: 1, kC: 1.4, vC: .5, kM: 1.1, vM: .55 }); SLW.done.add(m); SLW.n++; (SLW.k = SLW.k || []).push(k); } catch (e) {} }
+  return SLW.n; }
+setTimeout(function slwLoop() { slwSweep(); if ((SLW.tries = (SLW.tries || 0) + 1) < 30) setTimeout(slwLoop, 2000); }, 0);
+setTimeout(() => { if (window.JAX) window.JAX.slw = SLW; }, 0);

@@ -65,7 +65,7 @@ function drnSpawn(kind, at, vel, bot = null, uid = null) { const m = drnMesh(kin
   D.dur = kind === 'radar' ? RADAR.dur : (typeof HELPER !== 'undefined' ? HELPER.dur : 30); DRN.list.push(D); if (kind === 'helper' && typeof drnHelperInit === 'function') drnHelperInit(D);
   return D; }
 // ---- every frame
-function droneTick(dt) { if (DRB.length) drnBullets(dt); if (!DRN.list.length && !DRN.ghost.size) return; const now = performance.now();
+function droneTick(dt) { DMOD.eyeU.value = DMOD.eyeK * (.82 + .18 * Math.sin(performance.now() / 1000 * 1.7)); if (DRB.length) drnBullets(dt); if (!DRN.list.length && !DRN.ghost.size) return; const now = performance.now();
   for (let i = DRN.list.length - 1; i >= 0; i--) { const D = DRN.list[i]; if (D.dead) { DRN.list.splice(i, 1); continue; }
     try { if (D.bot && (!BOT.list.includes(D.bot))) { drnGone(D, false); continue; } D.t += dt; if (D.kind === 'radar') drnRadarStep(D, dt); else if (typeof drnHelperStep === 'function') drnHelperStep(D, dt); drnLook(D, dt); }
     catch (e) { DRN.err = 'step ' + e.message; drnGone(D, false); } }
@@ -255,11 +255,24 @@ function dmodLoad() { if (DMOD.geo || DMOD.loading || typeof gltfLoader === 'und
       const G = mergeGeometries(geos); G.computeBoundingBox(); const c = G.boundingBox.getCenter(new THREE.Vector3()); G.translate(-c.x, -c.y, -c.z); G.scale(DMOD.k, DMOD.k, DMOD.k);
       for (const v of barrels) v.sub(c).multiplyScalar(DMOD.k);
       const m = mat.clone(); m.side = THREE.FrontSide; if (typeof glowPatch === 'function') glowPatch(m, { self: 1, kC: 1.6, vC: .45, kM: 1.2, vM: .5 }); m.emissive = new THREE.Color(0);
+      G.computeBoundingBox(); DMOD.eyeZ = G.boundingBox.max.z; dmodEye(m);
       DMOD.geo = G; DMOD.mat = m; DMOD.muz = { L: barrels.filter(v => v.x < 0).sort((a, b) => b.y - a.y), R: barrels.filter(v => v.x > 0).sort((a, b) => b.y - a.y) }; DMOD.tris = G.attributes.position.count / 3; DMOD.draws = 1;
       const w = new THREE.Mesh(G, m); w.position.set(0, -60, 0); scene.add(w); DMOD.warm = w; /* warmAll compiles it with the level: the first drop does not hitch */ } catch (e) { DMOD.err = String(e); console.warn('battle drone', e); } },
     undefined, e => { DMOD.err = String(e); DMOD.loading = false; }); }
 setTimeout(dmodLoad, 0);
-function dmodMesh() { const root = new THREE.Group(), body = new THREE.Group(); root.add(body); const hullM = DMOD.mat.clone(); hullM.emissive = new THREE.Color(0);
+/* (Dec 18, Colin: his drone "isn't self-illuminated ... reads dark", 17 fps in that shot: still 1 draw, no light) every drone's hull clone now KEEPS the self-light
+   (three's material clone drops onBeforeCompile but copies userData, so glowPatch never re-ran: the clones were plain unlit PBR), and its front EYE (the cyan
+   at the nose, +Z) gets its own strong boost, pulsing slowly: DMOD.eyeU (x the albedo: ~2-3 HDR, the bloom catches it). No sprite, no light. */
+DMOD.eyeU = { value: 2.6 }; DMOD.eyeK = 2.6;
+function dmodEye(m) { const prev = m.onBeforeCompile, pk = m.customProgramCacheKey, z = DMOD.eyeZ || .3;
+  m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); sh.uniforms.uDEye = DMOD.eyeU;
+    sh.vertexShader = 'varying vec3 vDLoc;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vDLoc = position;');
+    sh.fragmentShader = 'uniform float uDEye; varying vec3 vDLoc;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      { vec3 s = pow(max(diffuseColor.rgb, vec3(0.)), vec3(.4545)); float mx = max(s.r, max(s.g, s.b)), mn = min(s.r, min(s.g, s.b)), sat = (mx - mn) / max(mx, 1e-3);
+        float cy = smoothstep(.35, .55, sat) * smoothstep(.3, .5, mx) * step(s.r, .7 * max(s.g, s.b)), front = smoothstep(${(z * .5).toFixed(3)}, ${(z * .72).toFixed(3)}, vDLoc.z);
+        totalEmissiveRadiance += diffuseColor.rgb * cy * front * uDEye; }`); };
+  m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|deye'; }; m.needsUpdate = true; }
+function dmodMesh() { const root = new THREE.Group(), body = new THREE.Group(); root.add(body); const hullM = DMOD.mat.clone(); hullM.onBeforeCompile = DMOD.mat.onBeforeCompile; hullM.customProgramCacheKey = DMOD.mat.customProgramCacheKey; hullM.emissive = new THREE.Color(0);
   const mesh = new THREE.Mesh(DMOD.geo, hullM); mesh.castShadow = true; body.add(mesh); const guns = [];
   for (const sd of ['L', 'R']) { const g = new THREE.Group(), T = DMOD.muz[sd]; body.add(g); g.userData.tips = T.length ? T.map(v => v.clone()) : [new THREE.Vector3(sd === 'L' ? -.25 : .25, 0, .1)]; g.userData.k = 0; guns.push(g); }
   root.userData = { body, hullM, guns, mesh, battle: true }; return root; }
