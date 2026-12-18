@@ -375,7 +375,7 @@ function arnMelee(a, b, m, push) { if (!ARN || !ARN.on || !ARN.built) return nul
   /* (1809, Colin: "when you melee the ball it shoots off where your crosshair would be") BALL HIT DIR: AIM (default) -- along the camera's aim line (the reticle is screen
      centre), the camera's own resting look-down (the RL boom looks at her pivot) counted as level, so a level camera drives it flat and looking UP lofts it; the swing's power,
      + .35 of her own travel; never down into the floor. PHYSICS = the old flat push (the blade's side of the ball + the strike direction, a fixed pop) */
-  if (BHIT.mode === 'AIM') { const d = arnAimDir(_bArA); const t = player.sk ? player.sk.v : player.vel; const kv = new THREE.Vector3(d.x * f + t.x * .35, d.y * f + Math.max(0, t.y) * .35 + (m.air ? 2 : 1.5), d.z * f + t.z * .35);
+  if (BHIT.mode === 'AIM') { const d = arnAimDir(_bArA); const t = player.sk ? player.sk.v : player.vel; const tk = typeof bmcOn === 'function' && bmcOn(player) ? .5 : .35; /* (09 BLADE MELEE CARRY) her travel counts more */ const kv = new THREE.Vector3(d.x * f + t.x * tk, d.y * f + Math.max(0, t.y) * tk + (m.air ? 2 : 1.5), d.z * f + t.z * tk);
     BHIT.last = { dir: d.toArray().map(v => +v.toFixed(3)), cam: _bArB.toArray().map(v => +v.toFixed(3)) }; arnKick(kv, true, b, 'melee'); return p.clone().addScaledVector(n, -ARN.R); }
   arnKick(new THREE.Vector3(n.x * f, (5.5 + (m.air ? 3 : 0)) * Math.min(1.6, ARN.pow), n.z * f), true, b, 'melee'); return p.clone().addScaledVector(n, -ARN.R); }
 var BHIT = { mode: (() => { try { return localStorage.getItem('jax.ballhit') || 'AIM'; } catch (e) { return 'AIM'; } })(), last: null };
