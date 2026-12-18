@@ -1236,13 +1236,18 @@ function loadTake(D) { const i = drops.indexOf(D); if (i < 0) return; drops.spli
 // the PAIR whenever picking it up would put that gun in BOTH hands (dbpEquip's own outcome: a pistol unless she is already dual; an Uzi when she has one),
 // two copies of its own model side by side like the old dual pickup; re-checked every .25 s, so it turns back to one gun when that changes. The catch then
 // flies TWO guns, one flipping into each hand (gunCatch).
+/* (fight perf) cloneLite: a world gun cloned WITHOUT three's JSON deep copy of every part's userData -- its shell / charge overlays keep userData.src (an
+   Object3D) and the outline list keeps meshes, so JSON serialised whole geometries + textures: a ~360 ms freeze each time a dropped pistol / Uzi turned into a
+   PAIR (dbpPairSync) or was caught as two (gunCatch). The copies get SHALLOW copies of the userData instead (same keys, same references). */
+function cloneLite(o) { const src = []; o.traverse(x => { src.push([x, x.userData]); x.userData = {}; }); let c; try { c = o.clone(true); } finally { for (const [x, u] of src) x.userData = u; }
+  let i = 0; c.traverse(x => { const e = src[i++]; if (e) x.userData = Object.assign({}, e[1]); }); return c; }
 function dbpPairWant(g) { if (!DBP.on || LOAD.mode !== 'two') return false; const S = LOAD.slots; return g === 'pistol' ? !S.includes('dual') : g === 'uzi' ? S.includes('uzi') : false; }
 function dbpPairSync(D) { const want = dbpPairWant(D.sub); if (!!D.pair === want) return; const body = D.m.userData.body; if (!body) return;
   if (!D.single) { if (body.children.length !== 1) return; D.single = body.children[0]; }
   body.clear(); if (!want) { body.add(D.single); D.pair = false; return; }
   const m = D.single; m.updateMatrixWorld(true); const bx = new THREE.Box3().setFromObject(m), sz = bx.getSize(new THREE.Vector3()), longX = sz.x >= sz.z;
   const across = longX ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(1, 0, 0), along = longX ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1), up = new THREE.Vector3(0, 1, 0);
-  const w = new THREE.Group(), a = m.clone(true), b = m.clone(true); a.position.addScaledVector(across, -.065).addScaledVector(along, -.015); b.position.addScaledVector(across, .065).addScaledVector(along, .015);
+  const w = new THREE.Group(), a = cloneLite(m), b = cloneLite(m); a.position.addScaledVector(across, -.065).addScaledVector(along, -.015); b.position.addScaledVector(across, .065).addScaledVector(along, .015);
   a.rotateOnWorldAxis(up, .09); b.rotateOnWorldAxis(up, -.09); w.add(a, b); body.add(w); D.pair = true; }
 const GCAT = { T: .5, twirl: .45, rise: .18, down: .4, h: 1.2, live: null, arm: { up: .34, out: .24, fwd: .2 },
   /* (build 575, his: "when you get the double guns ... both guns go to the RIGHT hand ... make them go up to EACH hand"): a DUAL kind flies TWO guns, one
@@ -1256,7 +1261,7 @@ function gunCatch(D) { const o = D.m; o.userData.body.rotation.set(0, 0, 0); if 
   GCAT.live = { D, o, t: 0, p0: o.position.clone(), q0: o.quaternion.clone(), ax, flips: 2, s0: o.scale.x, dual: D.sub === 'dual' || !!D.pair, caught: false, tc: 0 };
   const one = GCAT.dual[D.sub] || (D.pair ? D.sub : null); if (one) { /* (build 826) a PAIR (dual by pickup) flies as two guns, one into each hand */ /* TWO flyers: split the pair, one per hand */
     const right = new THREE.Vector3(-Math.cos(player.yaw), 0, Math.sin(player.yaw)), parts = [];
-    for (const [s, dl] of [[1, 0], [-1, GCAT.stagger]]) { let m = null; try { m = D.single ? D.single.clone(true) : worldGunModel(one); } catch (e) {} if (!m) continue; const g = new THREE.Group(); g.add(m);
+    for (const [s, dl] of [[1, 0], [-1, GCAT.stagger]]) { let m = null; try { m = D.single ? cloneLite(D.single) : worldGunModel(one); } catch (e) {} if (!m) continue; const g = new THREE.Group(); g.add(m);
       g.position.copy(o.position).addScaledVector(right, .08 * s); g.quaternion.copy(o.quaternion); scene.add(g);
       const b2 = new THREE.Box3().setFromObject(m).getSize(new THREE.Vector3()); parts.push({ o: g, s, dl, p0: g.position.clone(), q0: g.quaternion.clone(), ax: b2.x >= b2.z ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(1, 0, 0), sock: s > 0 ? pfSock.hand : pfSock.handL, done: false }); }
     if (parts.length === 2) { GCAT.live.parts = parts; scene.remove(o); } else for (const p of parts) scene.remove(p.o); }
