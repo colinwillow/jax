@@ -437,3 +437,34 @@ fpsChip = (fc => function (fps, worst, more) { const r = fc.call(this, fps, wors
     SPK.el.textContent = 'SPIKE CATCHER (tap to clear)' + (SPK.ww ? '\nWORST 1 s: ' + SPK.ww.fps + ' fps, its worst frame ' + spkLine(SPK.ww.f) : '') + (SPK.wf ? '\nWORST FRAME ' + spkLine(SPK.wf) : ''); } catch (e) {} return r; })(fpsChip);
 setTimeout(() => { if (window.JAX) window.JAX.SPK = SPK; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'SPIKE CATCHER (FPS chip, expanded): ' + (SPK.on ? 'ON' : 'OFF'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SPK.on = !SPK.on; try { localStorage.setItem('jax.spkc', SPK.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('PERFORMANCE', b); }, 0);
+
+// ---------------------------------------------------------------- STALE LIGHT PROGRAMS (Colin's b2241 crash: progs 401 / budget 250; tools/progcensus.mjs: ~35 lit programs
+// compiled under the TITLE / select light setup, held by warmed materials that are never drawn again -- dead weight in the budget). During the boot every material
+// the renderer touches is noted (a WeakRef, the hook comes OFF once play starts); 8 s into play, each lit material that nothing in the scene uses and whose program
+// was built for an OLD light setup lets go of its GPU state (material.dispose: three releases the program once nobody uses it). Its first real use would have
+// recompiled anyway (the lights differ), so nothing is rebuilt that wasn't going to be. Perf MISC: STALE PROGRAM DROP.
+const SPDROP = { on: (() => { try { return localStorage.getItem('jax.spdrop') !== '0'; } catch (e) { return true; } })(), refs: [], seen: new WeakSet(), done: false, dropped: 0, before: 0, after: 0, playT: 0 };
+{ const P = renderer.properties, g0 = P.get; P.get = function (o) { if (o && o.isMaterial && !SPDROP.seen.has(o)) { SPDROP.seen.add(o); SPDROP.refs.push(new WeakRef(o)); } return g0.call(this, o); }; SPDROP.unhook = () => { P.get = g0; }; }
+/* three keeps EVERY program variant a material ever compiled (materialProperties.programs) until the material is disposed -- so the hero / city materials in play still
+   held their TITLE-light variants. A variant's light counts sit at fixed places in its cache key (after the shader id(s) + the defines' pairs: precision .. 5 colour /
+   env fields + 23 map-uv fields + 5 more, then the 11 light counts); a variant whose counts are not the PLAY scene's can never be asked for in play: it is released
+   (the one three releaseProgram: usedTimes - 1, destroyed at 0). Variants that differ in anything else (instancing, skinning ...) are kept. */
+function spdLights(m, key) { const k = key.split(','), p0 = k.findIndex((v, i) => i > 0 && (v === 'highp' || v === 'mediump' || v === 'lowp')); return p0 < 0 ? '' : k.slice(p0 + 32, p0 + 43).join(','); }
+function spdRel(p) { const L = renderer.info.programs; if (--p.usedTimes === 0) { const i = L.indexOf(p); if (i >= 0) { L[i] = L[L.length - 1]; L.pop(); } p.destroy(); return 1; } return 0; }
+function spdRun() { const R = renderer, used = new Set(); scene.traverse(o => { if (o.visible) for (const m of [].concat(o.material || [])) if (m) used.add(m); });
+  const sig = new Map(); for (const m of used) { if (!(m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshToonMaterial)) continue; const p = R.properties.get(m); if (!p || !p.needsLights || !p.currentProgram) continue; const g = spdLights(m, p.currentProgram.cacheKey); sig.set(g, (sig.get(g) || 0) + 1); }
+  const play = [...sig].sort((a, b) => b[1] - a[1])[0]; if (!play || play[1] < 5) return; SPDROP.before = R.info.programs.length; let n = 0, freed = 0;
+  for (const w of SPDROP.refs) { const m = w.deref(); if (!m || m.isShaderMaterial || m.isRawShaderMaterial) continue; const p = R.properties.get(m); if (!p || !p.needsLights || !p.programs) continue;
+    for (const [key, prog] of [...p.programs]) { if (spdLights(m, prog.cacheKey) === play[0]) continue; p.programs.delete(key); if (p.currentProgram === prog) { p.currentProgram = undefined; m.needsUpdate = true; } freed += spdRel(prog); n++; } }
+  /* what is left of the old-light programs is held only by materials that are GONE (clones dropped without dispose: their usedTimes never comes down) -- no live
+     material can ask for them again, so they are destroyed outright. The light counts are found from the precision entry (+32), whatever the defines. */
+  const live = new Set(); for (const m of used) { const p = R.properties.get(m); if (p && p.currentProgram) live.add(p.currentProgram); }
+  for (const w of SPDROP.refs) { const m = w.deref(); if (!m) continue; const p = R.properties.get(m); if (p && p.programs) for (const q of p.programs.values()) live.add(q); }
+  for (const prog of [...R.info.programs]) { if (live.has(prog)) continue; const k = prog.cacheKey.split(','); if (!/^(physical|standard|lambert|phong|toon)$/.test(k[0])) continue;
+    const p0 = k.findIndex((v, i) => i > 0 && (v === 'highp' || v === 'mediump' || v === 'lowp')); if (p0 < 0 || k.slice(p0 + 32, p0 + 43).join(',') === play[0]) continue;
+    const L = R.info.programs, i = L.indexOf(prog); if (i >= 0) { L[i] = L[L.length - 1]; L.pop(); } prog.usedTimes = 0; prog.destroy(); freed++; }
+  SPDROP.dropped = n; SPDROP.freed = freed; SPDROP.after = R.info.programs.length; SPDROP.refs.length = 0; console.log('[spd] old-light variants released ' + n + ' (' + freed + ' programs destroyed): programs ' + SPDROP.before + ' -> ' + SPDROP.after + ' · play lights ' + play[0] + ' x' + play[1]); }
+setInterval(() => { if (SPDROP.done) return; const inPlay = !selecting && typeof WARMUP !== 'undefined' && !WARMUP.hold && !WARMUP.noDraw; if (!inPlay) { SPDROP.playT = 0; return; }
+  if (!SPDROP.playT) { SPDROP.playT = performance.now(); return; } if (performance.now() - SPDROP.playT < 8000) return; SPDROP.done = true; SPDROP.unhook(); if (SPDROP.on) try { spdRun(); } catch (e) { console.warn('[spd]', e); } else SPDROP.refs.length = 0; }, 1000);
+setTimeout(() => { if (window.JAX) window.JAX.SPDROP = SPDROP; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'STALE PROGRAM DROP: ' + (SPDROP.on ? 'ON (title-light program variants released 8 s into play' + (SPDROP.done ? ': ' + SPDROP.dropped + ' variants, programs ' + SPDROP.before + ' -> ' + SPDROP.after : '') + ')' : 'OFF') + ' -- next load'; lb(); setInterval(lb, 3000);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SPDROP.on = !SPDROP.on; try { localStorage.setItem('jax.spdrop', SPDROP.on ? '1' : '0'); } catch (er) {} lb(); }); perfRow('MISC', b); }, 1700);

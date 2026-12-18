@@ -10,7 +10,7 @@ const port = 9800 + Math.floor(Math.random() * 80), srv = spawn('python3', ['-m'
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-precise-memory-info', '--js-flags=--expose-gc'] }); const W = ms => new Promise(r => setTimeout(r, ms));
 try { const dev = { ...devices['iPhone 13'] }; delete dev.defaultBrowserType; const ctx = await browser.newContext({ ...dev, viewport: { width: 844, height: 390 }, deviceScaleFactor: 1 }); const page = await ctx.newPage();
   const rdir = arg('rapier'); if (rdir && existsSync(rdir)) await page.route(/cdn\.jsdelivr\.net\/npm\/@dimforge\/rapier3d-compat@[^/]+\/dist\/(.*)$/, (r, req) => { const f = path.join(rdir, 'dist', req.url().split('/dist/')[1].split('?')[0]); r.fulfill({ status: 200, contentType: 'text/javascript', body: readFileSync(f) }); });
-  const errs = []; page.on('pageerror', e => errs.push(e.message.slice(0, 200)));
+  const errs = [], glw = []; page.on('pageerror', e => errs.push(e.message.slice(0, 200))); page.on('console', m => { const t = m.text(); if (/\[spd\]/.test(t)) console.log('  console:', t); if (/WebGL|GL_INVALID|INVALID_OPERATION|useProgram|program/i.test(t) && glw.length < 8) glw.push(t.slice(0, 200)); });
   await page.addInitScript(([ls]) => { try { for (const [k, v] of [['jax.alive', 'ok'], ['jax.crashes', '0'], ['jax.god', '1'], ['jax.lowruns', '0'], ['jax.bots', '0']]) localStorage.setItem(k, v); const o = JSON.parse(ls); for (const k in o) localStorage.setItem(k, o[k]); } catch (e) {}
     window.__geoReg = new Set(); window.__geoDisp = new WeakSet(); const hook = () => { const T = window.THREE_REF; }; 
     const iv = setInterval(() => { const T = window.JAX && window.JAX.THREE; if (!T) return; clearInterval(iv); const P = T.BufferGeometry.prototype, ael = P.addEventListener, dsp = P.dispose;
@@ -40,6 +40,8 @@ try { const dev = { ...devices['iPhone 13'] }; delete dev.defaultBrowserType; co
   console.log('  GPU geometries not in the scene and never disposed:', leak.notInScene, 'of', leak.registered); for (const [k, [n, t]] of leak.top) console.log('    ' + n + '  ' + k + '  (last seen @' + t + 's)');
   const a = S[1].by, b = end.by, g = Object.keys({ ...a, ...b }).map(k => [k, (b[k] || 0) - (a[k] || 0)]).filter(x => x[1]).sort((x, y) => y[1] - x[1]);
   console.log('  scene children grew (after min 1 -> settled):', JSON.stringify(g.slice(0, 20)));
+  await page.evaluate(() => { const J = JAX, P = J.player; J.camHook = (c) => { c.position.set(P.pos.x + 3, P.pos.y + 2.4, P.pos.z + 4); c.lookAt(P.pos.x, P.pos.y + 1, P.pos.z); }; }); await W(3000); await page.screenshot({ path: path.join(root, 'tools', `growth_${label}.png`) });
+  console.log('  GL warnings:', JSON.stringify(glw));
   if (errs.length) console.log('  page errors:', errs.slice(0, 3).join(' || '));
   writeFileSync(path.join(root, 'tools', `growth_${label}.json`), JSON.stringify({ label, S, errs: errs.slice(0, 5) }, null, 1));
 } catch (e) { console.log('ERR', e && e.message || e); } finally { await browser.close(); srv.kill(); }

@@ -1,0 +1,240 @@
+{
+ "ut": {
+  "1": 3,
+  "2": 86,
+  "3": 18,
+  "4": 7,
+  "5": 5,
+  "6": 1,
+  "7": 3,
+  "8": 5,
+  "9": 3,
+  "10": 1,
+  "12": 1,
+  "13": 2,
+  "14": 1,
+  "15": 2,
+  "21": 1,
+  "33": 1,
+  "38": 2
+ },
+ "lightCfg": [
+  [
+   "dir0 pt spot5 hemi1 sh1/0/1",
+   [
+    124,
+    40
+   ]
+  ],
+  [
+   "dir ptfalse spot0 hemi5 sh1/0/1",
+   [
+    8,
+    4
+   ]
+  ]
+ ],
+ "lit": 132,
+ "hold": [
+  [
+   "ShaderMaterial | @8s http://localhost:9927/vendor/three.module.min.js:6:310467<ca.renderBufferDirect<R.renderBu",
+   5,
+   0
+  ],
+  [
+   "MeshStandardMaterial | @85s http://localhost:9927/vendor/three.module.min.js:6:316719<Dn.traverse<ra.traverse",
+   5,
+   0
+  ],
+  [
+   "MeshStandardMaterial | @89s http://localhost:9927/jax-game.js:45463:129<Dn.traverse<la.traverse",
+   5,
+   0
+  ],
+  [
+   "MeshBasicMaterial | @34s http://localhost:9927/vendor/three.module.min.js:6:316719<Dn.traverse<ca.compile",
+   3,
+   0
+  ],
+  [
+   "ShaderMaterial | @56s http://localhost:9927/vendor/three.module.min.js:6:310467<ca.renderBufferDirect<R.renderBu",
+   3,
+   0
+  ],
+  [
+   "ShaderMaterial | @65s http://localhost:9927/vendor/three.module.min.js:6:310467<ca.renderBufferDirect<R.renderBu",
+   3,
+   0
+  ],
+  [
+   "MeshBasicMaterial | @89s http://localhost:9927/jax-game.js:45463:129<Dn.traverse<la.traverse",
+   3,
+   0
+  ],
+  [
+   "MeshBasicMaterial | @9s http://localhost:9927/vendor/three.module.min.js:6:316719<Dn.traverse<ca.compile",
+   2,
+   0
+  ],
+  [
+   "MeshBasicMaterial | @14s http://localhost:9927/vendor/three.module.min.js:6:316719<Dn.traverse<ra.traverse",
+   2,
+   0
+  ],
+  [
+   "MeshBasicMaterial | @25s http://localhost:9927/vendor/three.module.min.js:6:310467<ca.renderBufferDirect<R.renderBu",
+   2,
+   0
+  ],
+  [
+   "ShaderMaterial | @28s http://localhost:9927/vendor/three.module.min.js:6:310467<ca.renderBufferDirect<R.renderBu",
+   2,
+   0
+  ],
+  [
+   "MeshBasicMaterial | @32s http://localhost:9927/vendor/three.module.min.js:6:316719<Dn.traverse<ca.compile",
+   2,
+   0
+  ],
+  [
+   "MeshBasicMaterial | @33s http://localhost:9927/vendor/three.module.min.js:6:316719<Dn.traverse<ca.compile",
+   2,
+   0
+  ],
+  [
+   "MeshStandardMaterial | @53s http://localhost:9927/jax-game.js:45463:129<Dn.traverse<ra.traverse",
+   2,
+   0
+  ],
+  [
+   "MeshStandardMaterial | @88s http://localhost:9927/vendor/three.module.min.js:6:316719<Dn.traverse<ca.compile",
+   2,
+   0
+  ],
+  [
+   "MeshStandardMaterial | @8s http://localhost:9927/vendor/three.module.min.js:6:316719<Dn.traverse<ca.compile",
+   1,
+   0
+  ],
+  [
+   "MeshBasicMaterial | @8s http://localhost:9927/vendor/three.module.min.js:6:310467<ca.renderBufferDirect<R.renderBu",
+   1,
+   0
+  ],
+  [
+   "ShaderMaterial | @9s http://localhost:9927/vendor/three.module.min.js:6:316719<Dn.traverse<ca.compile",
+   1,
+   0
+  ],
+  [
+   "MeshStandardMaterial | @9s http://localhost:9927/vendor/three.module.min.js:6:316719<Dn.traverse<ca.compile",
+   1,
+   0
+  ],
+  [
+   "ShaderMaterial | @9s http://localhost:9927/vendor/three.module.min.js:6:316719<eo.traverse<ra.traverse",
+   1,
+   0
+  ],
+  [
+   "ShaderMaterial | @9s http://localhost:9927/vendor/three.module.min.js:6:316719<Dn.traverse<ra.traverse",
+   1,
+   0
+  ],
+  [
+   "lboxHolo | @17s http://localhost:9927/vendor/three.module.min.js:6:310467<ca.renderBufferDirect<R.renderBu",
+   1,
+   0
+  ],
+  [
+   "ShaderMaterial | @31s http://localhost:9927/vendor/three.module.min.js:6:316719<Dn.traverse<ca.compile",
+   1,
+   0
+  ],
+  [
+   "MeshBasicMaterial | @31s http://localhost:9927/vendor/three.module.min.js:6:316719<Dn.traverse<ca.compile",
+   1,
+   0
+  ],
+  [
+   "MeshBasicMaterial | @33s http://localhost:9927/vendor/three.module.min.js:6:316719<eo.traverse<ca.compile",
+   1,
+   0
+  ],
+  [
+   "SpriteMaterial | @34s http://localhost:9927/vendor/three.module.min.js:6:316719<za.traverse<ca.compile",
+   1,
+   0
+  ],
+  [
+   "PointsMaterial | @34s http://localhost:9927/vendor/three.module.min.js:6:316719<Qo.traverse<ca.compile",
+   1,
+   0
+  ],
+  [
+   "ShaderMaterial | @48s http://localhost:9927/vendor/three.module.min.js:6:316719<Dn.traverse<ra.traverse",
+   1,
+   0
+  ],
+  [
+   "tripo_mat_32e79fd3-1414-4b1b-914e-282423fa4d5c | @53s http://localhost:9927/jax-game.js:45463:129<Dn.traverse<ra.traverse",
+   1,
+   0
+  ],
+  [
+   "Material | @53s http://localhost:9927/jax-game.js:45463:129<Dn.traverse<Rr.traverse",
+   1,
+   0
+  ],
+  [
+   "tripo_mat_5e202b41-75c9-4303-8bee-dd6778cb9985 | @53s http://localhost:9927/jax-game.js:45463:129<Dn.traverse<ra.traverse",
+   1,
+   0
+  ],
+  [
+   "tripo_mat_f73e180a-4e45-4ece-82fa-8fc501df4d8f | @53s http://localhost:9927/jax-game.js:45463:129<Dn.traverse<ra.traverse",
+   1,
+   0
+  ],
+  [
+   "ShaderMaterial | @53s http://localhost:9927/jax-game.js:45463:129<Dn.traverse<ra.traverse",
+   1,
+   0
+  ],
+  [
+   "MeshDepthMaterial | @56s http://localhost:9927/vendor/three.module.min.js:6:310467<ca.renderBufferDirect<R.renderBu",
+   1,
+   0
+  ],
+  [
+   "BackgroundCubeMaterial | @62s http://localhost:9927/vendor/three.module.min.js:6:310467<ca.renderBufferDirect<R.renderBu",
+   1,
+   0
+  ],
+  [
+   "tripo_mat_32e79fd3-1414-4b1b-914e-282423fa4d5c | @85s http://localhost:9927/vendor/three.module.min.js:6:316719<Da.traverse<Rr.traverse",
+   1,
+   0
+  ],
+  [
+   "tripo_mat_5e202b41-75c9-4303-8bee-dd6778cb9985 | @89s http://localhost:9927/jax-game.js:45463:129<Dn.traverse<ra.traverse",
+   1,
+   0
+  ],
+  [
+   "MeshStandardMaterial | @89s http://localhost:9927/jax-game.js:45463:129<Dn.traverse<ra.traverse",
+   1,
+   0
+  ],
+  [
+   "ShaderMaterial | @89s http://localhost:9927/jax-game.js:45463:129<Dn.traverse<la.traverse",
+   1,
+   0
+  ]
+ ],
+ "low": true,
+ "total": 348,
+ "unusedTotal": 142,
+ "groups": [],
+ "keyLen": 54
+}
