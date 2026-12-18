@@ -20,7 +20,7 @@ function rampTilt(dt) { const P = player, R = RTILT; rampTiltUndo(); if (!model 
   if (1 - Math.abs(R.q.w) < 1e-6) { R.q.identity(); return; }
   R.q0.copy(root.quaternion); root.quaternion.premultiply(R.q); root.updateMatrixWorld(true); R.applied = true; R.dbg = { deg: +(2 * Math.acos(Math.min(1, Math.abs(R.q.w))) * 57.3).toFixed(1) }; }
 const _rtI = new THREE.Quaternion();
-function stepGlide(P, dt, wasG, onRail) { rampTiltUndo(); if (!STPG.on || selecting) { P.stepDy = 0; P.stepY = null; return; }
+function stepGlide(P, dt, wasG, onRail) { rampTiltUndo(); try { slaunchTick(P, dt); } catch (e) {} if (!STPG.on || selecting) { P.stepDy = 0; P.stepY = null; return; }
   if (!P.grounded && wasG && !onRail && !P.sk && P.vel.y <= 0 && !P.kd && !P.slam && !P.wr && typeof floorBelow === 'function') { const g = floorBelow(P.pos.x, P.pos.z, P.pos.y + .05), d = P.pos.y - g;
     if (d > .005 && d < STPG.down) { P.pos.y = g; P.vel.y = 0; P.grounded = true; STPG.snaps++; } }
   const gnd = P.grounded || !!(P.sk && P.sk.gnd); if (P.stepY == null || Math.abs(P.stepY - P.pos.y) > 1.5 || P.kd) { P.stepY = P.pos.y; P.stepV = 0; }
@@ -40,3 +40,23 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
   if (typeof perfStep === 'function') perfStep('STEP GLIDE TIME', () => STPG.st, v => { STPG.st = Math.round(v * 100) / 100; }, .02, .04, .3, v => (+v).toFixed(2) + ' s');
   const c = document.createElement('button'); c.textContent = 'STEP TEST COURSE (stairs, curb, stepped ramp in front of her)'; c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const P = player; P.yaw = Math.round(P.yaw / (Math.PI / 2)) * (Math.PI / 2); stepCourse(); }); perfRow('PLAYER & MOVES', c); }, 0);
 setTimeout(() => { if (window.JAX) { window.JAX.stepCourse = () => { const P = player; P.yaw = Math.round(P.yaw / (Math.PI / 2)) * (Math.PI / 2); return stepCourse(); }; window.JAX.STPG = STPG; } }, 0);
+
+// ---------------------------------------------------------------- SLIDE LAUNCH (Colin, Dec 18: "the slide-tackle off a jump ramp gives a real LAUNCH boost, Sonic-boost-pad style:
+// extra speed and lift, a glow / speed-trail burst and a whoosh. Running into it should be enough"). 05m slideRamp's lip launch calls slideLaunch: her slide speed
+// x (1 + .6 S) through the flight (P.slBoost, 10's slide speed; eased back to 1 over .6 s after the landing), + 3 S m/s up; a cyan / pink SPEED-LINE burst trailing
+// her + a shock RING at the lip, the jet-feet kick, a whoosh. S = SLIDE LAUNCH strength (perf, 0 = the old plain launch).
+var SLAUNCH = { k: (() => { try { const v = parseFloat(localStorage.getItem('jax.slaunch')); return isFinite(v) ? v : 1; } catch (e) { return 1; } })(), n: 0, fx: [], dbg: {} };
+function slideLaunch(P, L) { const S = SLAUNCH.k; if (!(S > 0)) return; SLAUNCH.n++;
+  P.vel.y += 3 * S; P.slBoost = 1 + .6 * S; P.slBoostT = 0; P.bootKick = Math.max(P.bootKick || 0, .6);
+  try { sfxSet('whoosh', .55, 1.1, 1.3); sfxSet('ping', .25, 1.6, 1.8); } catch (e) {}
+  const G = new THREE.Group(), cy = new THREE.MeshBasicMaterial({ color: new THREE.Color(.4, 2.4, 3), toneMapped: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), pk = cy.clone(); pk.color.setRGB(3, .6, 1.8);
+  const hs = Math.hypot(P.vel.x, P.vel.z) || 1, fx = P.vel.x / hs, fz = P.vel.z / hs; let sd = SLAUNCH.n * 7;
+  for (let i = 0; i < 14; i++) { sd = (sd * 16807) % 2147483647; const r1 = sd / 2147483647; sd = (sd * 16807) % 2147483647; const r2 = sd / 2147483647; const m = new THREE.Mesh(_slLine, i % 3 ? cy : pk); m.position.set((r1 - .5) * 1.1, .2 + r2 * 1.5, -.6 - r1 * .8); m.scale.set(1, 1, 1.2 + r2 * 2.2); G.add(m); }
+  const ring = new THREE.Mesh(_slRing, cy.clone()); ring.position.set(0, .7, .2); G.add(ring);
+  G.position.copy(P.pos); G.rotation.y = Math.atan2(fx, fz); scene.add(G); SLAUNCH.fx.push({ G, t: 0, ring, mats: [cy, pk, ring.material] }); }
+const _slLine = new THREE.BoxGeometry(.035, .035, 1), _slRing = new THREE.TorusGeometry(.7, .05, 6, 28);
+function slaunchTick(P, dt) { for (let i = SLAUNCH.fx.length - 1; i >= 0; i--) { const F = SLAUNCH.fx[i]; F.t += dt; const k = F.t / .55;
+    if (k >= 1) { scene.remove(F.G); F.mats.forEach(m => m.dispose()); SLAUNCH.fx.splice(i, 1); continue; }
+    F.G.position.lerp(P.pos, .6); F.ring.scale.setScalar(1 + k * 2.2); F.ring.material.opacity = (1 - k) * .9; F.mats[0].opacity = F.mats[1].opacity = (1 - k) * (1 - k); }
+  if (P.slBoost > 1 && !P.slFly) { P.slBoostT = (P.slBoostT || 0) + dt; P.slBoost = 1 + (P.slBoost - 1) * Math.exp(-dt / .25); if (P.slBoost < 1.01 || !(P.slideT > 0)) P.slBoost = null; } }
+setTimeout(() => { if (window.JAX) window.JAX.slaunch = SLAUNCH; if (typeof perfStep === 'function') perfStep('SLIDE LAUNCH (off a jump ramp)', () => SLAUNCH.k, v => { SLAUNCH.k = Math.round(v * 10) / 10; try { localStorage.setItem('jax.slaunch', String(SLAUNCH.k)); } catch (e) {} }, .25, 0, 2.5, v => (+v).toFixed(2) + 'x'); }, 0);
