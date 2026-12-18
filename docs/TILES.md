@@ -191,7 +191,7 @@ Once a tile is in the registry, it shows up across CITY 2 straight away under TI
   - open face meets open face, same verb (or `walk`), heights within 0.5 m: **+1**;
   - open face runs into a neighbouring tile's closed side (a dead end): **-1**;
   - a plain street lot next door: **0**.
-  The better way round wins. If both ways are negative, the lot stays a **plain city lot**.
+  The better way round wins. If both ways score -2 or worse, the lot stays a **plain city lot**.
 - The hub (within ~3.5 chunks of the centre) stays the story city. The hand-placed tile 1 at chunk (6, 6) stays where it is; her start is on its
   W street.
 - The perf MISC status line counts the lots: tiles, flipped, and plain (dead ends).
@@ -231,6 +231,21 @@ them in the sky; that needs no-ground tiles, which come later).
 | `WIND` | sky [08] | a railed deck (0.5 m, a step up) with three slender turbines, blades turning, tips blinking: a landmark plaza (weight 0.7) | walk@0 / walk@0 / - / - |
 
 - Not yet: the sheet's cable-car gondola over the rope bridge, and the tower's docking ring.
+
+## Batch 3 (Dec 18): conveyor, skate plaza, collapsed walkway + fewer plain lots
+
+The contact sheet is `images/feedback/tiles_batch3_contact.jpg`. Every side of these three is open (`walk@0` or `skate@0`), so they connect to
+anything.
+
+| registry id | sheet | what she does there |
+|---|---|---|
+| `CONVEYOR` | factory [02] / F3 | two raised belts (0.4 m) running opposite ways that CARRY her at 4 m/s, a glowing smelter with a stair onto its roof, robot-arm posts |
+| `SKATE` | (his skate verb) | a painted concrete pad with a 1.2 m funbox (ramps both ends), two curved KICKERS (real launches), a cyan-coped ledge, manual pads |
+| `COLLAPSE` | F7 | a 2.5 m walkway on posts (a stair up each end) whose middle has come apart: two breakaway slabs, a 1.6 m gap over a sagging rope net |
+
+- **Fewer plain lots:** a lot now goes plain only when both ways round score -2 or worse, so one dead end is just a closed side. Before this, 17 of
+  34 lots went plain; after it, 1 of 34.
+- **The roadway** is now painted asphalt (a lighter grey with white edge lines) instead of near-black.
 
 ## Tile 1: MOVING PLATFORM (built)
 

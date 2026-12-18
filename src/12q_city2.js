@@ -86,12 +86,19 @@ const CT2T = {
     faces: { W: { open: true, path: 'walk', h: 0 }, E: { open: true, path: 'walk', h: 0 }, N: { open: true, path: 'walk', h: 0 }, S: { open: false } }, weight: 1, build: c2Outpost, status: 'built (batch 2)' },
   WIND: { id: 'WIND', name: 'WIND TURBINES', what: 'a railed deck with three slender turbines, blades turning, tips blinking: a landmark plaza', sheet: 'sky [08]',
     faces: { W: { open: true, path: 'walk', h: 0 }, E: { open: true, path: 'walk', h: 0 }, N: { open: false }, S: { open: false } }, weight: .7, build: c2Wind, status: 'built (batch 2)' },
+  CONVEYOR: { id: 'CONVEYOR', name: 'CONVEYOR + SMELTER', what: 'two belts running opposite ways that CARRY her, a glowing smelter with a stair onto its roof, robot-arm posts', sheet: 'factory [02] / F3',
+    faces: { W: { open: true, path: 'walk', h: 0 }, E: { open: true, path: 'walk', h: 0 }, N: { open: true, path: 'walk', h: 0 }, S: { open: true, path: 'walk', h: 0 } }, weight: 1, build: c2Conv, status: 'built (batch 3)' },
+  SKATE: { id: 'SKATE', name: 'SKATE PLAZA', what: 'a painted pad with a funbox, two kickers (real launches), a coped ledge and manual pads', sheet: '(his skate verb)',
+    faces: { W: { open: true, path: 'skate', h: 0 }, E: { open: true, path: 'skate', h: 0 }, N: { open: true, path: 'walk', h: 0 }, S: { open: true, path: 'walk', h: 0 } }, weight: 1, build: c2Skate, status: 'built (batch 3)' },
+  COLLAPSE: { id: 'COLLAPSE', name: 'COLLAPSED WALKWAY', what: 'a 2.5 m walkway on posts whose middle has come apart: two breakaway slabs, a 1.6 m gap over a rope net', sheet: 'F7 (collapsed hazard breakaway)',
+    faces: { W: { open: true, path: 'walk', h: 0 }, E: { open: true, path: 'walk', h: 0 }, N: { open: true, path: 'walk', h: 0 }, S: { open: true, path: 'walk', h: 0 } }, weight: 1, build: c2Collapse, status: 'built (batch 3)' },
 };
 CT2.tiles.push({ cx: 6, cz: 6, T: CT2T.MOVPLAT, rot: 0, hand: 1 });   /* the hand-placed one (her start is on its W street) */
 // ---- TILE FILL (Colin, Dec 18: "the world just choose one of those for every block"). Perf MISC: TILE FILL OFF / SOME (1 in 3 lots) / ALL (default here).
 // Every city lot (one chunk) picks a tile from the registry at random, SEEDED by its chunk (so a lot streamed out + back in is the same tile), turned the
 // way its faces best meet its neighbours' first choice: an open face against an open face (the same verb, heights within 0.5 m) scores +1, an open face
-// into a neighbour tile's closed side (a dead end) -1, a street lot next door 0. Both ways round negative -> a plain city lot. The hub stays the story city.
+// into a neighbour tile's closed side (a dead end) -1, a street lot next door 0. Both ways round at -2 or worse -> a plain city lot (one dead
+// end is just a closed side; Dec 18: half the lots went plain at < 0). The hub stays the story city.
 const CT2F = { mode: (() => { try { return localStorage.getItem('jax.c2fill') || 'ALL'; } catch (e) { return 'ALL'; } })(), seed: 9137, hubR: 3.5, n: { tile: 0, plain: 0, dead: 0, flip: 0 }, picked: new Map(), only: (() => { try { return localStorage.getItem('jax.c2only') || ''; } catch (e) { return ''; } })() };   /* only: debug / preview -- jax.c2only = a tile id fills every lot with that tile */
 const C2OPP = { W: 'E', E: 'W', N: 'S', S: 'N' }, C2DIR = { W: [-1, 0], E: [1, 0], N: [0, -1], S: [0, 1] }, C2FLIP = { W: 'N', N: 'W', E: 'S', S: 'E' };
 function c2Hash(cx, cz, k) { let h = (cx * 374761393 + cz * 668265263 + k * 2147483647 + CT2F.seed * 1274126177) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; }
@@ -104,7 +111,7 @@ function c2Score(T, rot, cx, cz) { let sc = 0; for (const side of ['W', 'E', 'N'
     const g = c2Face(nb.T, nb.rot, C2OPP[side]); if (!g.open) sc -= 1; else if ((g.path === f.path || g.path === 'walk' || f.path === 'walk') && Math.abs((g.h || 0) - (f.h || 0)) <= .5) sc += 1; } return sc; }
 function c2Pick(cx, cz) { const raw = c2Raw(cx, cz); if (!raw) return null; if (raw.hand) return raw; const k = cx + ',' + cz;
   const a = c2Score(raw.T, raw.rot, cx, cz), b = c2Score(raw.T, 1 - raw.rot, cx, cz), rot = b > a ? 1 - raw.rot : raw.rot, best = Math.max(a, b);
-  if (best < 0) { if (!CT2F.picked.has(k)) { CT2F.n.dead++; CT2F.n.plain++; } CT2F.picked.set(k, 'plain'); return null; }
+  if (best <= -2) { if (!CT2F.picked.has(k)) { CT2F.n.dead++; CT2F.n.plain++; } CT2F.picked.set(k, 'plain'); return null; }
   if (!CT2F.picked.has(k)) { CT2F.n.tile++; if (rot !== raw.rot) CT2F.n.flip++; } CT2F.picked.set(k, raw.T.id + (rot ? '/flip' : '')); return { cx, cz, T: raw.T, rot }; }
 function* c2TileChunk(ch, t) { const cs = CH.size, x0 = ch.cx * cs - cs / 2, z0 = ch.cz * cs - cs / 2; t.x0 = x0; t.z0 = z0; ch.tile = t;
   const P = t.rot ? (u, v) => [x0 + v, z0 + u] : (u, v) => [x0 + u, z0 + v]; yield* t.T.build(ch, t, P, cs); }
@@ -143,15 +150,15 @@ function c2Tick(dt) { const P = player; for (let i = CT2.plats.length - 1; i >= 
     const cyc = 2 * (L.rest + L.glide); L.t = (L.t + dt) % cyc; let u; const a = L.t; if (a < L.rest) u = 0; else if (a < L.rest + L.glide) { const f = (a - L.rest) / L.glide; u = f * f * (3 - 2 * f); } else if (a < 2 * L.rest + L.glide) u = 1; else { const f = (a - 2 * L.rest - L.glide) / L.glide; u = 1 - f * f * (3 - 2 * f); }
     const cr = L.ax === 'x' ? 'z' : 'x', nx = L.xa + (L.xb - L.xa) * u; L.dx = nx - L.x; L.x = nx; L.deck.position[L.ax] = nx; L.st.min[L.ax] = nx - L.D / 2; L.st.max[L.ax] = nx + L.D / 2;
     const on = P && Math.abs(P.pos[L.ax] - nx) < L.D / 2 + .1 && Math.abs(P.pos[cr] - L.zc) < L.D / 2 + .1 && Math.abs(P.pos.y - L.y) < .3 && (P.grounded || (P.sk && P.sk.gnd));
-    if (on) { P.pos[L.ax] += L.dx; if (!L.on) L.rides++; } L.on = on; if (on && u > .98) L.crossed = true; } c2CrumbTick(dt); c2SpinTick(dt); }
+    if (on) { P.pos[L.ax] += L.dx; if (!L.on) L.rides++; } L.on = on; if (on && u > .98) L.crossed = true; } c2CrumbTick(dt); c2SpinTick(dt); c2BeltTick(dt); }
 // ---- BATCH 1 from his sheets (Dec 18: "eight sheets, 12 tiles each -- when are we gonna start building those?"): B STAIRS, D ROADWAY, E POND + HILL,
 // G BREAKAWAY. All built in tile-local metres (u along W -> E, v across, the streets on the edges: the interior is u / v 4.3 .. 27.7), from our painted
 // blocks (01 fmMesh: one draw a style a tile, no cell budget), box colliders (ch.hw), linear ramps on the jump kit's surface (JK.ramps: she walks them
 // on 20 cm steps, the skates + bike ride them), shared materials. Each tile's sketch is on images/reference/tiles/voxel_grid_layout_AtoG.jpg.
-function c2Kit() { if (CT2.M) return CT2.M; const road = (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 256; const g = c.getContext('2d'); g.fillStyle = '#26222e'; g.fillRect(0, 0, 64, 256);
+function c2Kit() { if (CT2.M) return CT2.M; const road = (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 256; const g = c.getContext('2d'); g.fillStyle = '#4d4858'; g.fillRect(0, 0, 64, 256); for (let i = 0; i < 1400; i++) { const k = 60 + Math.random() * 60; g.fillStyle = `rgba(${k},${k - 6},${k + 14},.35)`; g.fillRect(Math.random() * 64, Math.random() * 256, 1 + Math.random() * 2, 1 + Math.random() * 2); } g.fillStyle = '#e8e4ee'; g.fillRect(8, 0, 2, 256); g.fillRect(54, 0, 2, 256);   /* (Dec 18: "don't read dark") painted asphalt, white edge lines */
     for (let i = 0; i < 400; i++) { g.fillStyle = `rgba(${150 + Math.random() * 60},${140 + Math.random() * 50},${170 + Math.random() * 50},${Math.random() * .08})`; g.fillRect(Math.random() * 64, Math.random() * 256, 2, 2); }
     g.fillStyle = '#ff4fc0'; g.fillRect(30, 20, 4, 90); g.fillStyle = '#5ae8ff'; g.fillRect(2, 0, 3, 256); g.fillRect(59, 0, 3, 256); const T = new THREE.CanvasTexture(c); T.colorSpace = THREE.SRGBColorSpace; T.wrapS = T.wrapT = THREE.RepeatWrapping; return T; })();
-  return (CT2.M = { road: new THREE.MeshStandardMaterial({ map: road, roughness: .8, metalness: .1 }), glow: new THREE.MeshBasicMaterial({ color: new THREE.Color(.3, 2, 2.6), toneMapped: false }),
+  return (CT2.M = { road: new THREE.MeshStandardMaterial({ map: road, roughness: .75, metalness: .05, color: 0xd8d2e4 }), glow: new THREE.MeshBasicMaterial({ color: new THREE.Color(.3, 2, 2.6), toneMapped: false }),
     water: new THREE.MeshStandardMaterial({ color: 0x1c5e78, roughness: .08, metalness: .35, transparent: true, opacity: .86, emissive: 0x0a2a3a, emissiveIntensity: .6 }), bed: new THREE.MeshBasicMaterial({ color: 0x0c1a24 }),
     pad: new THREE.MeshStandardMaterial({ color: 0x4f8a3c, roughness: .7 }), slab: new THREE.BoxGeometry(1, 1, 1) }); }
 function c2W(P, u0, y0, v0, u1, y1, v1) { const [ax, az] = P(u0, v0), [bx, bz] = P(u1, v1); return [Math.min(ax, bx), y0, Math.min(az, bz), Math.max(ax, bx), y1, Math.max(az, bz)]; }   /* a tile-local box -> a world AABB */
@@ -280,6 +287,56 @@ function* c2Wind(ch, t, P, cs) { const K = c2Kit2(), vc = cs / 2, b0 = [], b3 = 
     const tip = new THREE.Mesh(CT2.tipG, K.tip); tip.position.set(0, .5, -.2); g.add(tip); scene.add(g); ch.decor.push(g); (CT2.spin = CT2.spin || []).push({ rotor, tip, ch, w: .6 + c2Hash(ch.cx * 3 + u, ch.cz, 7) * .7, ph: c2Hash(ch.cx, ch.cz + v, 8) * 6 }); }
   c2Fm(ch, b0, 0, [.9, .9, 1]); c2Fm(ch, b3, 3, [1.3, 1.15, .7]); c2Fm(ch, b6, 6, [.95, .95, 1.05]); yield 1; t.h = .5; }
 function c2SpinTick(dt) { const L = CT2.spin || [], now = performance.now() / 1000; for (let i = L.length - 1; i >= 0; i--) { const S = L[i]; if (chunks.get(S.ch.cx + ',' + S.ch.cz) !== S.ch) { L.splice(i, 1); continue; } S.rotor.rotation.z += S.w * dt; S.tip.visible = ((now + S.ph) % 1.6) < .5; } }
+// ---- BATCH 3 (megafactory + city sheets, Dec 18 asks: the collapsed floor, a skate plaza, a conveyor; every side walk@0 so the fill connects)
+function c2Kit3() { if (CT2.M3) return CT2.M3; const belt = (() => { const c = document.createElement('canvas'); c.width = 128; c.height = 32; const g = c.getContext('2d'); g.fillStyle = '#24202c'; g.fillRect(0, 0, 128, 32);
+    g.fillStyle = '#f0b020'; for (let x = 0; x < 128; x += 32) { g.beginPath(); g.moveTo(x, 4); g.lineTo(x + 14, 16); g.lineTo(x, 28); g.lineTo(x + 8, 28); g.lineTo(x + 22, 16); g.lineTo(x + 8, 4); g.fill(); } const T = new THREE.CanvasTexture(c); T.colorSpace = THREE.SRGBColorSpace; T.wrapS = T.wrapT = THREE.RepeatWrapping; return T; })();
+  const pad = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#8a8496'; g.fillRect(0, 0, 128, 128); for (let i = 0; i < 900; i++) { const k = 110 + Math.random() * 60; g.fillStyle = `rgba(${k},${k - 4},${k + 12},.4)`; g.fillRect(Math.random() * 128, Math.random() * 128, 2, 2); }
+    g.strokeStyle = 'rgba(40,36,52,.6)'; g.lineWidth = 2; g.strokeRect(1, 1, 126, 126); const T = new THREE.CanvasTexture(c); T.colorSpace = THREE.SRGBColorSpace; T.wrapS = T.wrapT = THREE.RepeatWrapping; return T; })();
+  const bf = belt, bb = belt.clone(); bb.needsUpdate = true;
+  return (CT2.M3 = { beltF: new THREE.MeshStandardMaterial({ map: bf, roughness: .6, metalness: .3 }), beltB: new THREE.MeshStandardMaterial({ map: bb, roughness: .6, metalness: .3 }), tf: bf, tb: bb,
+    pad: new THREE.MeshStandardMaterial({ map: pad, roughness: .85 }), padT: pad, fire: new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 1.1, .2), toneMapped: false }), copeG: new THREE.MeshBasicMaterial({ color: new THREE.Color(.3, 2, 2.6), toneMapped: false }) }); }
+// TILE F3: CONVEYOR + SMELTER. Two raised belts (0.4 m, a step up) running opposite ways through the lot -- stand on one and it CARRIES her (4 m/s),
+// a glowing smelter block at the E end with a gantry stair over it, robot-arm posts, hazard edges. Walk in from any side.
+function* c2Conv(ch, t, P, cs) { const K = c2Kit3(), b0 = [], b5 = [], b3 = [], b6 = [], b10 = [];
+  for (const [v, dir] of [[12.5, 1], [19.5, -1]]) { const L = 17, u0 = 5, g = new THREE.BoxGeometry(L, .12, 2.4); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * L / 2.4);
+    if (t.rot) g.rotateY(Math.PI / 2); const [x, z] = P(u0 + L / 2, v); g.translate(x, .46 + GRID.y, z); const m = new THREE.Mesh(g, dir > 0 ? K.beltF : K.beltB); m.receiveShadow = true; scene.add(m); ch.decor.push(m);
+    b5.push(c2W(P, u0, 0, v - 1.3, u0 + L, .4, v + 1.3)); b10.push(c2W(P, u0, .4, v - 1.45, u0 + L, .5, v - 1.25), c2W(P, u0, .4, v + 1.25, u0 + L, .5, v + 1.45)); const bx = c2W(P, u0, 0, v - 1.2, u0 + L, .52 + GRID.y, v + 1.2); c2Solid(ch, bx, 'metal');
+    for (let u = u0 + 1; u < u0 + L; u += 3) b6.push(c2W(P, u - .15, 0, v - 1.6, u + .15, .5, v + 1.6));
+    (CT2.belts = CT2.belts || []).push({ ch, ax: t.rot ? 'z' : 'x', cr: t.rot ? 'x' : 'z', d: (dir), sp: 4, bx, top: .52 + GRID.y }); }
+  /* the SMELTER: a block furnace with a glowing mouth, a chimney, a gantry stair over the belts' end */
+  b0.push(c2W(P, 22.5, 0, 9.5, 27.5, 5, 22.5)); c2Solid(ch, c2W(P, 22.5, 0, 9.5, 27.5, 5 + GRID.y, 22.5)); b6.push(c2W(P, 24, 5, 14.5, 26, 9, 17.5));
+  { const FG = [c2BoxG(c2W(P, 22.44, .6 + GRID.y, 11, 22.5, 3 + GRID.y, 14)), c2BoxG(c2W(P, 22.44, .6 + GRID.y, 18, 22.5, 3 + GRID.y, 21)), c2BoxG(c2W(P, 24.5, 9 + GRID.y, 15, 25.5, 9.15 + GRID.y, 17))]; c2Mesh(ch, FG, K.fire); }
+  c2Stair(ch, t, P, 22.5, 16, -1, 0, 6, 5, 2.4, b5, b3);   /* up onto the smelter's roof from the belts' end */
+  for (const [u, v] of [[9, 16], [16, 16]]) { b6.push(c2W(P, u - .3, 0, v - .3, u + .3, 3.2, v + .3)); b3.push(c2W(P, u - .15, 3, v - 2.6, u + .15, 3.3, v + .3)); b10.push(c2W(P, u - .25, 2.4, v - 2.8, u + .25, 3, v - 2.3)); c2Solid(ch, c2W(P, u - .3, 0, v - .3, u + .3, 3.2 + GRID.y, v + .3), 'metal'); }   /* robot-arm posts over the belts */
+  c2Fm(ch, b0, 8, [.85, .8, .9]); c2Fm(ch, b5, 5, [1, 1, 1]); c2Fm(ch, b3, 3, [1.3, 1.15, .7]); c2Fm(ch, b6, 6, [.9, .88, 1]); c2Fm(ch, b10, 10, [1, 1, 1]); yield 1; t.h = 5; }
+function c2BeltTick(dt) { const P = player, L = CT2.belts || [], K = CT2.M3; if (K) { K.tf.offset.x -= 4 * dt / 2.4; K.tb.offset.x += 4 * dt / 2.4; }
+  for (let i = L.length - 1; i >= 0; i--) { const B = L[i]; if (chunks.get(B.ch.cx + ',' + B.ch.cz) !== B.ch) { L.splice(i, 1); continue; } if (!P || !P.grounded) continue; const b = B.bx;
+    if (P.pos.x > b[0] && P.pos.x < b[3] && P.pos.z > b[2] && P.pos.z < b[5] && Math.abs(P.pos.y - B.top) < .3) P.pos[B.ax] += B.d * B.sp * dt; } }
+// TILE SKATE PLAZA. A painted concrete pad with a FUNBOX (1.2 m, ramps up both ends along the lot), two KICKERS facing each other across it (the
+// jump kit's own curved lip: a skate / bike launch), a long cyan-coped LEDGE, two manual pads. Skate it from any street.
+function* c2Skate(ch, t, P, cs) { const K = c2Kit3(), vc = cs / 2, b0 = [], b2 = [], G = [], CG = [];
+  { const [x, z] = P(16, 16), g = new THREE.PlaneGeometry(23.4, 23.4); g.rotateX(-Math.PI / 2); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 6, uv.getY(i) * 6); g.translate(x, GRID.y + .02, z); const m = new THREE.Mesh(g, K.pad); m.receiveShadow = true; scene.add(m); ch.decor.push(m); }
+  b0.push(c2W(P, 12.5, 0, vc - 2.5, 19.5, 1.2, vc + 2.5)); c2Solid(ch, c2W(P, 12.5, 0, vc - 2.5, 19.5, 1.2 + GRID.y, vc + 2.5));   /* the funbox */
+  c2Ramp(ch, t, P, 8.5, vc, 0, 1, 0, 4, 1.2, 5, G); c2Ramp(ch, t, P, 23.5, vc, 0, -1, 0, 4, 1.2, 5, G);
+  { const m = fmGeoMesh(mergeGeometries(G.map(g => fmUV(g, 5, 4))), 0, [1.05, 1.02, 1.1]); G.forEach(g => g.dispose()); scene.add(m); ch.decor.push(m); }
+  for (const [u, du] of [[5.5, 1], [26.5, -1]]) { const R = c2Ramp(ch, t, P, u, 24.5, 0, du, 0, 2.6, .9, 2.6, null); const last = ch.jk[ch.jk.length - 1]; last.prof = 1; last.jump = 1; last.kind = 'KICK'; last.dir = [last.dx, last.dz]; last.lip = [last.x0 + last.dx * last.len, .9, last.z0 + last.dz * last.len];
+    const KG = [jkWedge(last)]; const [sx, sz] = P(u, 24.5), [dx, dz] = c2Dir(t, du, 0); KG[0].applyMatrix4(new THREE.Matrix4().makeRotationY(Math.atan2(dx, dz)).setPosition(sx, GRID.y, sz)); const m = fmGeoMesh(mergeGeometries(KG.map(g => fmUV(g, 2.6, 2.6))), 3, [1.25, 1.1, .7]); KG.forEach(g => g.dispose()); scene.add(m); ch.decor.push(m); }   /* KICKERS */
+  b2.push(c2W(P, 7, 0, 7, 25, .55, 7.8)); c2Solid(ch, c2W(P, 7, 0, 7, 25, .55 + GRID.y, 7.8)); CG.push(c2BoxG(c2W(P, 7, .55 + GRID.y, 7.72, 25, .6 + GRID.y, 7.82)));   /* the LEDGE, coped */
+  for (const [u0, u1] of [[6, 10], [22, 26]]) { b0.push(c2W(P, u0, 0, 19.5, u1, .35, 21.5)); c2Solid(ch, c2W(P, u0, 0, 19.5, u1, .35 + GRID.y, 21.5)); CG.push(c2BoxG(c2W(P, u0, .35 + GRID.y, 19.48, u1, .4 + GRID.y, 19.56))); }   /* manual pads */
+  CG.push(c2BoxG(c2W(P, 12.5, 1.2 + GRID.y, vc - 2.55, 19.5, 1.25 + GRID.y, vc - 2.45)), c2BoxG(c2W(P, 12.5, 1.2 + GRID.y, vc + 2.45, 19.5, 1.25 + GRID.y, vc + 2.55)));
+  c2Fm(ch, b0, 0, [1.05, 1.02, 1.1]); c2Fm(ch, b2, 2, [1, 1, 1]); c2Mesh(ch, CG, K.copeG); yield 1; t.h = 1.2; }
+// TILE F7: COLLAPSED WALKWAY. A 2.5 m steel walkway across the lot on posts (a stair up at each end) whose middle has come apart: two sections are
+// BREAKAWAY slabs, one is already gone (a 1.6 m gap to jump, a rope net sagging under it), broken stubs at the edges. Walk under it from N / S.
+function* c2Collapse(ch, t, P, cs) { const K2 = c2Kit2(), vc = cs / 2, h = 2.5, W = 3, b0 = [], b5 = [], b3 = [], b6 = [], NG = [];
+  c2Stair(ch, t, P, 4.3, vc, 1, 0, 5, h, W, b5, b3); c2Stair(ch, t, P, 27.7, vc, -1, 0, 5, h, W, b5, b3);
+  for (const [u0, u1] of [[9.3, 13], [17.4, 19.5]]) { b0.push(c2W(P, u0, h - .3, vc - W / 2, u1, h, vc + W / 2)); c2Solid(ch, c2W(P, u0, GRID.y + h - .3, vc - W / 2, u1, GRID.y + h, vc + W / 2), 'metal'); for (const u of [u0 + .3, u1 - .3]) for (const sv of [-1, 1]) b6.push(c2W(P, u - .12, 0, vc + sv * (W / 2 - .2) - .12, u + .12, h - .3, vc + sv * (W / 2 - .2) + .12)); }
+  b0.push(c2W(P, 22.3, h - .3, vc - W / 2, 22.7, h, vc + W / 2)); c2Solid(ch, c2W(P, 22.3, GRID.y + h - .3, vc - W / 2, 22.7, GRID.y + h, vc + W / 2), 'metal');
+  for (const [u, sv] of [[15.9, -1], [16.2, 1], [17.2, -1]]) b0.push(c2W(P, u, h - .3, vc + sv * W / 2 - (sv > 0 ? .5 : 0), u + .25, h - .05, vc + sv * W / 2 + (sv > 0 ? 0 : .5)));   /* broken stubs at the gap */
+  for (const sv of [-1, 1]) { b3.push(c2W(P, 9.3, h + .95, vc + sv * W / 2 - .04, 13, h + 1.02, vc + sv * W / 2 + .04), c2W(P, 17.4, h + .95, vc + sv * W / 2 - .04, 19.5, h + 1.02, vc + sv * W / 2 + .04)); for (const u of [9.4, 12.9, 17.5, 19.4]) b3.push(c2W(P, u - .04, h, vc + sv * W / 2 - .04, u + .04, h + 1, vc + sv * W / 2 + .04)); }
+  for (let k = 0; k <= 6; k++) { const v = vc - W / 2 + k * W / 6; for (let u = 15.8; u < 17.4; u += .2) { const s = Math.sin(Math.PI * (u - 15.8) / 1.6), y = h - .4 - .8 * s; NG.push(c2BoxG(c2W(P, u, GRID.y + y, v - .02, u + .2, GRID.y + y + .03, v + .02))); } }
+  for (let u = 15.8; u <= 17.4; u += .27) for (let v = vc - W / 2; v < vc + W / 2; v += .2) { const s = Math.sin(Math.PI * (u - 15.8) / 1.6), y = h - .4 - .8 * s; NG.push(c2BoxG(c2W(P, u - .02, GRID.y + y, v, u + .02, GRID.y + y + .03, v + .2))); }
+  c2Crumb(ch, P, 14.4, vc, h, 2.8); c2Crumb(ch, P, 20.9, vc, h, 2.8);
+  c2Fm(ch, b0, 0, [.95, .92, 1]); c2Fm(ch, b5, 5, [1, 1, 1]); c2Fm(ch, b3, 3, [1.3, 1.15, .7]); c2Fm(ch, b6, 6, [.9, .88, 1]); c2Mesh(ch, NG, K2.rope); yield 1; t.h = h; }
 // the start: her on the W face's street, facing the tile
 function c2Place(P) { const t = CT2.tiles[0]; if (!t || !P) return; const cs = CH.size, x = t.cx * cs - cs / 2 + 1.5, z = t.cz * cs; P.pos.set(x, .1, z); P.vel.set(0, 0, 0); P.yaw = Math.PI / 2; try { camYaw = P.yaw; } catch (e) {} CT2.placed = true; }
 if (CT2.on) { genChunkG = c2GenChunkG;   /* the swap (only here, only under ?sb=city2) */
