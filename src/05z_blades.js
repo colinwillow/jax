@@ -98,7 +98,15 @@ function qpTopAt(p) { for (const Q of QPV.list) { if (p.x < Q.bx0 || p.x > Q.bx1
 function qpNear(x, y, z) { for (const Q of QPV.list) if (x > Q.bx0 && x < Q.bx1 && z > Q.bz0 && z < Q.bz1 && y < Q.Hv + 1) return true; return false; }
 function skGrad(x, y, z) { if (skArena()) return arnGrad(x, y, z); if (QPV.list.length && qpNear(x, y, z)) { const e = .04, g = _zgG.set(skSDF(x + e, y, z) - skSDF(x - e, y, z), skSDF(x, y + e, z) - skSDF(x, y - e, z), skSDF(x, y, z + e) - skSDF(x, y, z - e)); return g.lengthSq() > 1e-12 ? g.normalize() : g.set(0, -1, 0); }   /* (2020) by a VERT wall: the SDF's own gradient */
   const e = .3, q = y + .6, h0 = skFloor(x, z, q), hx = skFloor(x + e, z, q), hz = skFloor(x, z + e, q);
-  let dx = (hx - h0) / e, dz = (hz - h0) / e; if (!(Math.abs(dx) <= 1.5)) dx = 0; if (!(Math.abs(dz) <= 1.5)) dz = 0; return _zgG.set(dx, -1, dz).normalize(); }
+  let dx = (hx - h0) / e, dz = (hz - h0) / e;
+  /* (2218) BLADE STEP ASSIST: a 30 cm sample across a curb / a stair tread read the riser as a 34 deg RAMP -- her speed was turned up it and on the flat top she left the
+     ground (a hop, air frames). A 6 cm sample tells a step from a slope: where the two disagree it is a STEP, the surface is the flat it sits on, and the snap
+     (bladeGround: p += n * sdf) lifts her straight onto the tread, grounded (07f STEP GLIDE smooths the drawn height) */
+  if (STEPA.on) { const e2 = .06, dx2 = (skFloor(x + e2, z, q) - h0) / e2, dz2 = (skFloor(x, z + e2, q) - h0) / e2; if (Math.abs(dx - dx2) > STEPA.tol) { dx = Math.abs(dx2) <= 1.5 ? dx2 : 0; STEPA.n++; } if (Math.abs(dz - dz2) > STEPA.tol) { dz = Math.abs(dz2) <= 1.5 ? dz2 : 0; STEPA.n++; } }
+  if (!(Math.abs(dx) <= 1.5)) dx = 0; if (!(Math.abs(dz) <= 1.5)) dz = 0; return _zgG.set(dx, -1, dz).normalize(); }
+var STEPA = { on: (() => { try { return localStorage.getItem('jax.stepa') !== 'OFF'; } catch (e) { return true; } })(), tol: .2, n: 0 };
+setTimeout(() => { if (window.JAX) window.JAX.stepa = STEPA; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'BLADE STEP ASSIST: ' + (STEPA.on ? 'ON (curbs / stair treads roll up as a step, grounded)' : 'OFF (the riser reads as a ramp: a hop)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); STEPA.on = !STEPA.on; try { localStorage.setItem('jax.stepa', STEPA.on ? 'ON' : 'OFF'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
 const SKW = { calls: 0, hits: 0, endHit: 0 }, _skwP = new THREE.Vector3(); setTimeout(() => { if (window.JAX) window.JAX.SKW = SKW; }, 0);
 /* what the skates' wall test meets: block cells, static boxes but the kit's invisible on-foot steps (jk: ramps, vert walls -- their own surfaces are in the SDF),
    the crane, a hive hull. (Not solidAt: the steps stopped her on a ramp / a vert wall the moment the test worked.) */
