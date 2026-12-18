@@ -62,6 +62,7 @@ function update(dt) {
   if (WARMUP.hold && !selecting) { player.grace = Math.max(player.grace || 0, .5); } /* (1059) behind the warm-up: no damage */
   if (selecting || player.kd || player.readyT > 0 || WARMUP.hold) { input.move.set(0, 0); /* readyT: READY... GO! after a respawn (12b) */ input.aiming = input.firing = input.jump = input.roll = input.swing = false; throwReq.set(0, 0, 0); }
   const P = player; P.dtLast = dt;
+  try { if (typeof truckPre === 'function') truckPre(P, dt); } catch (e) { if (!TRK.err) { TRK.err = 1; console.warn('truck', e); } } /* (05mt) THE TRUCK */
   try { jetPre(P, dt); } catch (e) { if (!JETV.err) { JETV.err = 1; console.warn('jet', e); } }
   try { if (typeof rchPre === 'function') rchPre(P, dt); } catch (e) {} /* (12m REACH + GRAB) her walk to the shelf: the stick driven for her, the other verbs held off */ /* (05q) THE JET: parked in the city; the ride eats the sticks first */
   if (BIKE.on || BIKE.city) { try { bikePre(P, dt); } catch (e) { if (!BIKE.err) { BIKE.err = 1; console.warn('bike', e); } } } /* (05m) ?sb=bike: the ride eats the sticks first; she sits on it */
@@ -1367,6 +1368,7 @@ renderer.setAnimationLoop(() => {
     else { CAMGOOD.n++; gfHeal(); if (CAMGOOD.ok) { o.copy(CAMGOOD.p); q.copy(CAMGOOD.q); } else { o.set(0, 5, -10); q.set(0, 0, 0, 1); } c.updateMatrixWorld(true); const el = document.getElementById('err'); if (el) el.textContent = 'CAM NaN x' + CAMGOOD.n + ' (restored) -- P ' + [player.pos.x, player.pos.y, player.pos.z].map(v => (+v).toFixed(1)).join(','); } }
   if (NET.on) try { bkPuppets(); } catch (e) {} /* (05m) other players' bikes under their puppets */
   if ((BIKE.on || BIKE.city) && !PAUSE.on) { try { bikePost(camera, player, dt); } catch (e) { if (BIKE.err < 2) { BIKE.err = 2; console.warn('bike post', e); } } } /* (05m) her pose on the bike + the chase cam, after update */
+  if (!PAUSE.on) { try { if (typeof truckPost === 'function') truckPost(camera, player, dt); } catch (e) { if (TRK.err < 2) { TRK.err = 2; console.warn('truck post', e); } } } /* (05mt) the chase cam */
   if (!PAUSE.on) { try { jetPost(camera, player, dt); } catch (e) { if (JETV.err < 2) { JETV.err = 2; console.warn('jet post', e); } } } /* (05q) her seat + the chase cam (after the bike: the jet's prompt wins while near it) */
   if (!PAUSE.on && ((typeof BIKE !== 'undefined' && BIKE.ride) || (typeof JETV !== 'undefined' && JETV.ride))) { try { headLamps(dt); } catch (e) {} } /* (his: the hero lamps floated off on vehicles) on a ride, the lamps are seated AGAIN after the vehicle's pose moved her: they follow her bones */
   try { scopeCam(camera); } catch (e) { if (!SCOPE.err) { SCOPE.err = 1; console.warn('scope', e); } } /* (build 891) the SNIPER SCOPE's eye + lens + tube (09f) */
