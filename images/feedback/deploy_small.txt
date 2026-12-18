@@ -1,0 +1,11 @@
+DEPLOY SIZE: SMALL (Colin: walker-sized, "kinda little and cute") + THE THROW STAYS SMALL + turret seated + self-lit. Headless ?sb=workshop.
+THROW: in flight + landed, only the hand-sized PAD shows (the machine is hidden inside); it opens, then the machine GROWS out of it (x0.1 -> 1 over the rise) as its
+parts fold out. Measured: the grenade in her hand 0.387 m; every kind's pad in flight 0.39 x 0.11 x 0.39 m (spider, walker, turret, drone, guard: all the same).
+LIVE SIZES (SMALL, w x h x d m): spider 1.82 x 0.83 x 1.81 (K .95), walker 1.14 x 1.25 x 1.03 (the reference), turret 1.61 x 1.07 x 1.61 (K 1.1; was 3.3),
+drone 1.14 x 0.26 (K 1.0; was 2.4), guard drone 0.54 x 0.24 (K 1.1). The helper / battle drone (12c HELPER.scale) 1.15 -> 0.85. BIG = the old sizes (perf DEPLOY:
+DEPLOY SIZE). Draws live: spider 1, walker 1, turret 9, drone 9, guard 6.
+TURRET JOINT: the raised mast left a gap over the tray; a fixed COLLAR now stands on the tray and the mast seats in it (deploy_small_day.jpg frame 9, night frame 9).
+SELF-LIT: every deployable material gets the heroes' self-light + an extra share (DPTX.self .7); the guard drone's white petals were the one unpatched material.
+deploy_small_day.jpg / _night.jpg: [1] the landed pad, [2-5] the turret: pad opens, grows out, mast up, head; [6-8] the spider: pad, grows, stands; [9] the turret
+joint close-up; [10, day] the line-up next to Cyan: turret, Cyan, walker, spider, the guard drone (left, white); the drone was orbiting out of frame.
+NOT checked: the jet hop / wall crawl at the new spider size (same code, scaled by K), BIG mode frames.

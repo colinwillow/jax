@@ -70,7 +70,7 @@ setTimeout(() => { if (window.JAX) window.JAX.robo = RBO; if (typeof perfRow !==
 // spTarget) or back to her with a short STOMPY gait (2-bone IK per leg on a phase: the feet plant + lift, the body bobs + sways, a thud + dust each step)
 // and fires PINK bolts from its eye (the drones' bolt: DRBOLTS -> depHit). Ground only (no wall climb, no hop yet).
 const WKX = { K: 1.25, s: 1, spd: 2.3, near: 2.4, range: 16, fire: .85, stride: .36, lift: .16, turn: 4 };
-BALLS.K.walker = WKX.K; DSC.col.walker = 0x6a2c4a; DPT.walker = WKX.range;
+if (typeof dszApply === 'function') dszApply(); else BALLS.K.walker = WKX.K; DSC.col.walker = 0x6a2c4a; DPT.walker = WKX.range;
 function rwFit() { const M = RBO.wk, P = M.g.attributes.position.array, n = P.length / 3, part = new Int8Array(n).fill(-1); let top = 0;
   for (let i = 0; i < n; i++) top = Math.max(top, P[i * 3 + 1]);
   /* the legs: below the hip band, out from the middle; the hip height = where the leg vertices stop going up */

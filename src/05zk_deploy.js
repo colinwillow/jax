@@ -32,7 +32,7 @@ function dpPrism(n, r, h, b) { b = b ?? Math.min(.02, r * .2, h * .2); const k =
    dpo / dpn = its build-time local position + normal, so a later merge does not move the pattern; dpPrep adds them), tinted by the material's colour
    (tk = how much of the plate's purple shows: 0 = its light / dark only), the old panel lines on top; then the heroes' SELF-LIGHT (01 glowPatch o.self)
    and the plate's cyan seams + any cyan / magenta paint lit by its keys. dpKeep(clone, src): a material clone keeps all that (three's clone drops it). */
-const DPTX = { k: 1.6, mix: .85 };
+const DPTX = { k: 1.6, mix: .85, self: .7, selfU: { get value() { return typeof ESLU !== 'undefined' ? ESLU.uELum.value * DPTX.self : .2; } } };
 function dpPl(m, tk = .5, lines = .3) { if (m.userData.dpTex) return m; m.userData.dpTex = 1;
   m.onBeforeCompile = sh => { sh.uniforms.uDpT = { value: typeof GTEX !== 'undefined' ? GTEX.plate : null };
     sh.vertexShader = 'attribute vec3 dpo; attribute vec3 dpn; varying vec3 vDpO; varying vec3 vDpN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vDpO = dpo; vDpN = dpn;');
@@ -42,6 +42,7 @@ function dpPl(m, tk = .5, lines = .3) { if (m.userData.dpTex) return m; m.userDa
         vec3 t = texture2D(uDpT, p.yz).rgb * w.x + texture2D(uDpT, p.xz).rgb * w.y + texture2D(uDpT, p.xy).rgb * w.z;
         { float cs = smoothstep(.08, .25, min(t.g, t.b) - t.r); t = mix(t, vec3(1., .28, .55) * max(t.g, t.b), cs); }   /* (the plate's cyan seams -> PINK: the good side's colour) */
         vec3 tl = vec3(dot(t, vec3(.3333))) * 3.4, tc = t * 2.7; diffuseColor.rgb *= mix(vec3(1.), mix(tl, tc, ${tk.toFixed(2)}), ${DPTX.mix.toFixed(2)}); }`); };
+  { const ob = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => { ob(sh, r); sh.uniforms.uDpSelf = DPTX.selfU; sh.fragmentShader = 'uniform float uDpSelf;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * uDpSelf;\n#include <opaque_fragment>'); }; }   /* (a bit more self-light than the enemies' share: ours read at night) */
   m.customProgramCacheKey = () => 'dpm2|' + tk + '|' + lines;
   if (typeof glowPatch === 'function') glowPatch(m, { self: 1, kC: 1.5, vC: .5, kM: 1.1, vM: .55 }); return m; }
 function dpKeep(c, src) { c.onBeforeCompile = src.onBeforeCompile; c.customProgramCacheKey = src.customProgramCacheKey; return c; }
@@ -96,6 +97,7 @@ function dpTurret() { const R = dpRig('turret'), r = R.root, S = DPM.shell, A = 
     dpT(R, ext, 'rx', 0, -Math.PI, .72 + i * .06, .38, 'back', 'click');
     const claw = dpN(R, ext, 0, .24, .02, 0, 0, 0); dpM(claw, dpBox(.16, .08, .05), Tm, 0, .03, -.01); dpT(R, claw, 'rx', 0, .55, 1.02 + i * .04, .2, 'back', 'clank'); }   /* the claw bites the floor */
   const m1 = dpN(R, r, 0, .08, 0), m2 = dpN(R, m1, 0, 0, 0), m3 = dpN(R, m2, 0, 0, 0);   /* the MAST: three nested octagon sections */
+  dpM(r, dpPrism(8, .168, .29), Tm, 0, .07, 0); dpM(r, dpPrism(8, .178, .04), S, 0, .33, 0);   /* (Colin: the head 'floats off its base') a fixed COLLAR on the tray: the raised mast seats in it, no gap */
   dpM(m1, dpPrism(8, .15, .3), S, 0, 0, 0); dpM(m1, dpPrism(8, .158, .04), Tm, 0, .27, 0); dpLight(R, m1, .03, .2, .02, DPL.cyan, 0, .06, .148, 3.08);
   dpM(m2, dpPrism(8, .12, .3), A, 0, .02, 0); dpM(m2, dpPrism(8, .128, .04), Tm, 0, .28, 0); dpLight(R, m2, .025, .18, .02, DPL.cyan, 0, .08, .118, 3.14);
   dpM(m3, dpPrism(8, .095, .3), S, 0, .04, 0); dpLight(R, m3, .022, .16, .02, DPL.cyan, 0, .1, .093, 3.2);

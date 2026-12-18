@@ -9,6 +9,12 @@
 // Perf (DEBUG): BALL BUILD SPEED, SPIDER SPEED. Debug: JAX.balls.
 /* (Dec 18, his: "make everything way bigger... big turrets") BALLS.K = each machine's MODEL SIZE (a constant on its root: the ball + the machine, every distance + sound with it -- never animated) */
 const BALLS = { K: { spider: 2.6, drone: 2.4, turret: 3.3, guard: 1.7 }, list: [], max: 6, r: .3, g: 22, build: (() => { try { return +localStorage.getItem('jax.ballbuild') || 1; } catch (e) { return 1; } })(), spd: (() => { try { return +localStorage.getItem('jax.spiderspd') || 2.6; } catch (e) { return 2.6; } })(), err: 0 };
+/* (Dec 18, Colin: "kinda little and cute" -- the robo WALKER's size is the reference for every deployable) DEPLOY SIZE: SMALL (default) / BIG (the old sizes).
+   BALLS.K per kind follows it; the helper / battle drone (12c HELPER.scale) too. Perf DEPLOY: DEPLOY SIZE. */
+const DSZ = { mode: (() => { try { return localStorage.getItem('jax.depsize') === 'BIG' ? 'BIG' : 'SMALL'; } catch (e) { return 'SMALL'; } })(),
+  BIG: { spider: 2.6, drone: 2.4, turret: 3.3, guard: 1.7, walker: 2.0, helper: 1.15 }, SMALL: { spider: .95, drone: 1.0, turret: 1.1, guard: 1.1, walker: 1.25, helper: .85 } };
+function dszApply() { const T = DSZ[DSZ.mode]; for (const k in T) if (k !== 'helper') BALLS.K[k] = T[k]; try { if (typeof HELPER !== 'undefined') HELPER.scale = T.helper; } catch (e) {} }
+dszApply(); setTimeout(dszApply, 0);
 const _bbA = new THREE.Vector3(), _bbB = new THREE.Vector3(), _bbC = new THREE.Vector3(), _bbQ = new THREE.Quaternion(), _bbUp = new THREE.Vector3(0, 1, 0);
 const BALLG = (() => { const r = BALLS.r; return { top: new THREE.SphereGeometry(r, 22, 10, 0, Math.PI * 2, 0, Math.PI / 2), half: new THREE.SphereGeometry(r, 11, 10, 0, Math.PI, Math.PI / 2, Math.PI / 2) }; })();
 function ballShellMat(c) { const m = new THREE.MeshStandardMaterial({ color: c, roughness: .35, metalness: .45, side: THREE.DoubleSide }); return dpPl(m, .4); }
@@ -161,7 +167,7 @@ function trAim(B, dt) { const R = B.R, sp = DEP.slow || 1; dt *= sp; const P = R
 // and shoots threats" -- distinct from the attack drone): no rotors -- a domed CORE with a lens, a HALO ring (it slides up + turns), FOUR SHIELD PETALS stacked flat that fan out
 // round it (each swings out + up + locks), a ring thruster under it. It GUARDS her: hovers at her shoulder, turns to the nearest threat within DGD.range, its petals part and the lens fires.
 const DGD = { range: 18, fire: .7, side: 1.5, up: 2.1 };
-function dpGuard() { const R = dpRig('guard'); R.kind0 = 'guard'; const r = R.root, S = DPM.shell, A = DPM.acc, Tm = DPM.trim, W = new THREE.MeshStandardMaterial({ color: 0xd8e4ea, roughness: .35, metalness: .5 });
+function dpGuard() { const R = dpRig('guard'); R.kind0 = 'guard'; const r = R.root, S = DPM.shell, A = DPM.acc, Tm = DPM.trim, W = dpPl(new THREE.MeshStandardMaterial({ color: 0xd8e4ea, roughness: .35, metalness: .5 }), .3);
   const [top, halves] = depShell(R, R.kind0); R.shells = [top, ...halves];
   const r1 = dpN(R, r, 0, .06, 0), r2 = dpN(R, r1, 0, 0, 0); dpM(r1, dpPrism(6, .05, .1), Tm); dpM(r2, dpPrism(6, .036, .1), S, 0, .01, 0); dpT(R, r1, 'py', 0, .1, .34, .26, 'heavy', 'clank'); dpT(R, r2, 'py', 0, .1, .5, .24, 'heavy', 'clank');
   const core = dpN(R, r2, 0, .12, 0); R.core = core; dpM(core, dpPrism(10, .1, .12), W, 0, -.06, 0); dpM(core, dpPrism(10, .07, .05), Tm, 0, .05, 0);
@@ -249,7 +255,7 @@ function ballSupport(B, dt) { if (!B.n || B.falling || !(B.st === 'build' || B.s
   if (B.n.y > .9 && P.y - ballFloor(P.x, P.z, P.y + .2) < .3) return; B.falling = true; B.vy = 0; B.fq = new THREE.Quaternion().setFromAxisAngle(_bbUp, B.yaw); if (B.R.sb) dpSolidOff(B.R); try { sfxSet('clang', .4, .5, .6); } catch (e) {} }
 function ballFall(B, dt) { const R = B.R, P = R.root.position; B.vy -= BALLS.g * dt; P.y += B.vy * dt; R.root.quaternion.slerp(B.fq, Math.min(1, dt * 3)); R.root.updateMatrixWorld(true); const fy = ballFloor(P.x, P.z, P.y + .5);
   if (P.y <= fy) { P.y = fy; R.root.quaternion.copy(B.fq); R.root.updateMatrixWorld(true); B.falling = false; B.n = _bbUp.clone(); B.vy = 0; try { sfxSet('land', .6, .6, .7); sfxSet('clang', .45, .45, .55); } catch (e) {} for (let q = 0; q < 10; q++) try { puff(P.clone(), _bbA.set(rand(-2, 2), rand(.2, 1), rand(-2, 2)), rand(.5, .9), .2, .9, 0xc8c0cc, 0x5a5262, false, .4, 2); } catch (e) {} if (R.st === 'up' && R.solid && R.solid.length) dpSolidOn(R); } }   /* lands + carries on */
-function ballTick(B, dt) { const R = B.R, r = BALLS.r * B.K, P = R.root.position; B.t += dt; if (B.st === 'live' && !B.mg && B.t > .05) dpMergeLive(B); ballSupport(B, dt); if (B.falling) ballFall(B, dt);
+function ballTick(B, dt) { const R = B.R, r = BALLS.r * B.K, P = R.root.position; B.t += dt; if (R.mach && !B.grown) dpGrow(B); if (B.st === 'live' && !B.mg && B.t > .05) dpMergeLive(B); ballSupport(B, dt); if (B.falling) ballFall(B, dt);
   if (B.disc && B.st === 'fly') { const c = B.c; B.vel.y -= BALLS.g * .55 * dt; B.spin += dt * 16; const d = _bbC.copy(B.vel).multiplyScalar(dt), L = d.length();   /* the FRISBEE: a flat spinning flight, a little lift */
     let hit = null; try { hit = L > 1e-5 && typeof worldRay === 'function' ? worldRay(c, d.clone().normalize(), L + .05) : null; } catch (e) {} const fy = ballFloor(c.x, c.z, c.y + .2);
     if (!hit && c.y + d.y <= fy) hit = { p: new THREE.Vector3(c.x + d.x, fy, c.z + d.z), n: new THREE.Vector3(0, 1, 0) };
@@ -272,6 +278,11 @@ function ballTick(B, dt) { const R = B.R, r = BALLS.r * B.K, P = R.root.position
         B.h1 = out.setY(ballFloor(out.x, out.z, out.y)); B.hq0 = R.root.quaternion.clone(); B.hq1 = new THREE.Quaternion().setFromAxisAngle(_bbUp, B.yaw = Math.atan2(B.n.x, B.n.z)); }
       else if (B.kind !== 'walker') spWake(B); } if (B.kind === 'drone' && R.rotors) for (const rt of R.rotors) rt.rotation.y += dt * 38 * (R.spinK || 0); return; }
   if (B.st === 'live') { if (B.left && B.left.length) { const u = B.t, nn = B.n || _bbUp; for (const n of B.left) { if (u > .6) n.position.addScaledVector(nn, -dt * .5 * (B.K || 1) * (DEP.slow || 1)); n.visible = u < 2.2 || (u < 2.7 && Math.sin(u * 50) > 0); } if (u > 2.7) { for (const n of B.left) scene.remove(n); B.left = null; } }   /* (his: "the folded-out pad stays floating") the leftovers SINK into the surface + are gone */ if (B.kind === 'spider') spWalk(B, dt); else if (B.kind === 'drone') drFly(B, dt); else if (B.kind === 'guard') gdFly(B, dt); else if (B.kind === 'turret') trAim(B, dt); } }
+/* (Colin: "it unfolds out of a TINY thing ... no size pop in the air") THE THROW STAYS SMALL: in flight / on landing only the PAD shows (the hand-sized case);
+   the machine is hidden inside it, then GROWS as it extrudes out of the opened pad (x DPG0 -> 1 over the rise), the parts folding out and up as before */
+const DPG0 = .1;
+function dpGrow(B) { const R = B.R, m = R.mach; if (B.st !== 'build') { m.visible = B.st === 'live'; if (B.st === 'live') { m.scale.setScalar(1); B.grown = 1; } return; }
+  const u = Math.max(0, Math.min(1, (R.t - (PADT - .25)) / 1.35)), e = u * u * (3 - 2 * u); m.visible = u > 0; m.scale.setScalar(DPG0 + (1 - DPG0) * e); if (u >= 1) B.grown = 1; }
 function ballOrient(B) { B.R.root.quaternion.copy(B.q); /* (the rig's root sits under the ball's centre, turned with it) */ _bbA.set(0, BALLS.r * B.K, 0).applyQuaternion(B.q); B.R.root.position.copy(B.c).sub(_bbA); B.R.root.updateMatrixWorld(true); }
 // ===================================================================== THE SPIDER AT WORK: the tripod gait + the chase + the bite
 function spWake(B) { const R = B.R; R.root.updateMatrixWorld(true); B.left = B.left || []; for (const n of R.shells || []) { scene.attach(n); B.left.push(n); }   /* the opened shells stay where it popped (then flicker out) */ B.pos = R.root.position.clone(); B.syaw = B.yaw; B.grp = 0; B.bite = 0; R.root.updateMatrixWorld(true); for (const L of R.legs) L.w.copy(R.root.localToWorld(_bbA.copy(L.home))); B.vel = new THREE.Vector3(); }
@@ -360,6 +371,8 @@ function spJetTick(B, dt) { const J = B.jet, R = B.R, K = B.K; J.t += dt;
    clips replaces the procedural rig inside the same states (docs/DEPLOY_MOTION.md, "SPIDER MODEL SWAP"); the motion code above stays. */
 function spAnim(B) { if (B.st === 'fly' || B.st === 'roll' || B.st === 'stick' || B.st === 'settle' || B.st === 'wait') return 'ball'; if (B.st === 'build') return 'unfold'; if (B.falling) return 'fall';
   if (B.jet) return B.jet.st === 'crouch' ? 'crouch' : 'jet'; return B.vel && B.vel.lengthSq() > .04 ? 'walk' : 'idle'; }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'DEPLOY SIZE: ' + (DSZ.mode === 'SMALL' ? 'SMALL (walker-sized, cute)' : 'BIG (the old sizes)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); DSZ.mode = DSZ.mode === 'SMALL' ? 'BIG' : 'SMALL'; try { localStorage.setItem('jax.depsize', DSZ.mode); } catch (er) {} dszApply(); l(); }); perfRow('DEPLOY', b); }, 0);
 // ---- wired in: the tick, the workshop button, perf
 update = (up => function (dt) { const r = up.apply(this, arguments); try { if (!selecting && BALLS.list.length) { for (const B of BALLS.list.slice()) ballTick(B, dt * (B.st === 'build' || B.st === 'live' ? 1 : (DEP.slow || 1))); if (DRBOLTS.length) boltTick(dt * (DEP.slow || 1)); } } catch (e) { if (!BALLS.err++) console.warn('balls', e); } return r; })(update);
 setTimeout(() => { if (window.JAX) window.JAX.balls = { BALLS, throw: k => ballThrow(k), spawn: (k, at, v, yaw = 0) => ballSpawn(k, at, v, yaw), list: BALLS.list };
