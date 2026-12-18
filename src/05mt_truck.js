@@ -16,13 +16,17 @@ const TRK = { on: !/[?&]sb=/.test(location.search) || /[?&]sb=citygrid\b/.test(l
   /* tuning */ top: 24, rev: 9, acc: 13, brake: 24, coast: 2.2, turn: 1.25, grip: 7, airGrip: .2, k: 34, c: 3.4, travel: .9, rest: .88, wR: .86, track: 1.5, base: 2.1, mountY: .05,
   Ip: 3.2, Ir: 4.2, angD: 2.2, rollTurn: .003, pitchAcc: .018, g: 24, smashV: 7, mass: 1 };
 const _tkA = new THREE.Vector3(), _tkB = new THREE.Vector3(), _tkC = new THREE.Vector3(), _tkQ = new THREE.Quaternion(), _tkE = new THREE.Euler(0, 0, 0, 'YXZ'), _tkF = new THREE.Vector3(), _tkR = new THREE.Vector3(), _tkU = new THREE.Vector3();
-const TKC = { PLUM: 0x5a3262, PLUM2: 0x3c2444, DK: 0x1e1624, OCH: 0xe09a35, ORG: 0xe8742c, PINK: 0xff3aa0, TYRE: 0x3a2b40, CY: 0x22f0ff, STEEL: 0x6a6478 };
+const TKC = { PLUM: 0x6e3c78, PLUM2: 0x48294f, DK: 0x22182a, OCH: 0xe09a35, ORG: 0xe8742c, PINK: 0xff3aa0, TYRE: 0x4a3a50, CY: 0x22f0ff, STEEL: 0x6a6478 };
 /* (2124, his CONCEPT SHEET images/reference/offroad/offroad_4x4_concept.png) an open BUGGY on a pink tube ROLL CAGE, a cyan LED light bar on top; chunky bevelled plum
    panels with worn ochre / orange paint blocks + a pink inverted-triangle emblem; pink headlight strips; a front PUSH BAR with orange tow shackles + a winch; a spare
    + fuel cans + an antenna at the back; huge knobby dark tyres on pink rims on long A-ARMS with exposed GLOWING COILOVERS (pink over cyan) that compress / extend
    with each wheel's spring (tkLinks); two open pink / black bucket seats, a dash with a glowing screen, a steering wheel; she drives, seated (tkPose). */
 function tkBox(L, w, h, d, x, y, z, hex, rx = 0, ry = 0, rz = 0) { L.push(bkBox(w, h, d, x, y, z, hex, rx, ry, rz)); }
 function tkTube(L, a, b, r, hex) { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), g = new THREE.CylinderGeometry(r, r, d.length(), 8); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize())); g.translate((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2); bkCol(g, hex); L.push(g); }
+/* a side-view outline (pts: [z, y]) extruded across x0..x1, its edges CHAMFERED by bev (the sheet's bevelled panels) */
+function tkExt(L, pts, x0, x1, hex, bev) { const sh = new THREE.Shape(); pts.forEach(([z, y], i) => i ? sh.lineTo(z, y) : sh.moveTo(z, y)); const b = bev || 0;
+  const g = new THREE.ExtrudeGeometry(sh, { depth: Math.max(.005, x1 - x0 - 2 * b), bevelEnabled: b > 0, bevelThickness: b, bevelSize: b, bevelSegments: 1, curveSegments: 1 });
+  g.rotateY(-Math.PI / 2); g.translate(x1 - b, 0, 0); g.clearGroups(); bkCol(g, hex); L.push(g); }
 const TKLINK = new THREE.CylinderGeometry(1, 1, 1, 8);   /* a unit tube along Y (the arms, stretched each frame) */
 function tkCoilGeo(turns, r, tube) { const pts = []; for (let i = 0; i <= turns * 16; i++) { const a = i / 16 * Math.PI * 2; pts.push(new THREE.Vector3(Math.cos(a) * r, i / (turns * 16), Math.sin(a) * r)); } return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), turns * 16, tube, 5, false); }
 function tkModel() { const R = new THREE.Group(); R.name = 'truck'; const B = [], C = TKC, T = TRK;
@@ -30,15 +34,24 @@ function tkModel() { const R = new THREE.Group(); R.name = 'truck'; const B = []
      tyre 1.72 m; the hub is local y -.61 so the GROUND is local -1.47 -- the deep tub (belly 1.0 m off the ground, beltline 2.35), the cage top 3.0, the light bar 3.15 */
   /* the CHASSIS (dark, inside the wheel wells) + the lower TUB step + the pink SILL band between the wheels */
   tkBox(B, 1.5, .85, 5.8, 0, -.08, 0, C.DK); tkBox(B, 2.2, .4, 2.3, 0, -.3, 0, C.PLUM2); tkBox(B, 2.32, .2, 2.5, 0, -.02, 0, C.PINK);
-  /* the SIDES: the doors between the wheels, the fenders over them, worn ochre / orange paint blocks */
-  for (const s of [-1, 1]) { tkBox(B, .18, .78, 2.3, s * 1.1, .4, 0, C.PLUM); tkBox(B, .18, .55, 1.75, s * 1.1, .62, 2.02, C.PLUM); tkBox(B, .18, .58, 1.95, s * 1.1, .63, -2.05, C.PLUM);
-    tkBox(B, .19, .3, 1.4, s * 1.11, .7, 1.95, C.OCH); tkBox(B, .19, .45, .75, s * 1.11, .32, .8, C.OCH); tkBox(B, .19, .4, 1.2, s * 1.11, .7, -1.9, C.OCH); tkBox(B, .19, .14, .4, s * 1.11, .45, -2.5, C.ORG);
-    tkBox(B, .48, .14, 1.85, s * 1.28, .72, 2.0, C.PLUM2, 0, 0, s * .32); tkBox(B, .48, .14, 1.85, s * 1.28, .72, -2.05, C.PLUM2, 0, 0, s * .32);   /* the fender flares */
-    tkBox(B, .2, .2, .2, s * 1.2, 1.0, 1.0, C.PLUM2);   /* the mirrors */
-    tkBox(B, .34, .1, 1.7, s * 1.0, .93, 2.0, C.OCH, .06, 0, s * .55); tkBox(B, .34, .1, 1.9, s * 1.0, .94, -2.05, C.OCH, 0, 0, s * .55); tkBox(B, .2, .12, 2.3, s * 1.12, .02, 0, C.PINK); }   /* chamfered ochre beltline edges, the pink sill */
-  /* the HOOD (stepped, sloping to the nose) + its raised centre panel, the NOSE; the REAR DECK + the tail pods */
-  tkBox(B, 2.2, .3, 1.75, 0, .74, 2.0, C.PLUM, .06); tkBox(B, 1.0, .12, 1.2, 0, .9, 2.0, C.PLUM2, .06); tkBox(B, .5, .1, .5, .55, .9, 1.7, C.OCH, .06); tkBox(B, 2.1, .55, .4, 0, .4, 2.98, C.PLUM2);
-  tkBox(B, 2.2, .3, 1.95, 0, .76, -2.05, C.PLUM); for (const s of [-1, 1]) tkBox(B, .3, .7, .3, s * .95, .55, -3.1, C.PLUM2);
+  /* (2171) the SIDES are his side view's OUTLINE, extruded (tkExt): the nose up the sloped hood to the windshield, the cabin dip, the raised rear deck, the
+     chamfered tail; under it the two TRAPEZOID wheel arches + the deep sill between them (points traced off offroad_side.png, local z / y) */
+  const E = [], SIDE = [[2.91, .73], [2.6, .85], [1.19, .97], [.96, .68], [-1.07, .68], [-1.31, .97], [-2.87, 1.01], [-3.18, .89], [-3.22, .34], [-3.03, .23], [-2.64, .51], [-1.46, .51], [-1.15, .03], [-1.07, -.44], [.96, -.44], [1.11, .03], [1.43, .51], [2.68, .51], [2.95, .34]];
+  for (const s of [-1, 1]) { const x0 = s > 0 ? 1.0 : -1.2, x1 = x0 + .2, o0 = s > 0 ? 1.245 : -1.26, o1 = o0 + .015;
+    tkExt(E, SIDE, x0, x1, C.PLUM, .04);
+    /* the fender FLARES: a band round each arch, standing proud of the side */
+    tkExt(E, [[1.11, .03], [1.43, .51], [2.68, .51], [2.95, .34], [3.0, .5], [2.72, .68], [1.38, .68], [.97, .07]], s > 0 ? 1.18 : -1.42, s > 0 ? 1.42 : -1.18, C.PLUM2, .03);
+    tkExt(E, [[-1.15, .03], [-1.46, .51], [-2.64, .51], [-3.03, .23], [-3.08, .42], [-2.68, .68], [-1.42, .68], [-1.01, .07]], s > 0 ? 1.18 : -1.42, s > 0 ? 1.42 : -1.18, C.PLUM2, .03);
+    /* worn OCHRE paint: along the hood edge, the slanted door patch, the rear fender; an orange chip */
+    tkExt(E, [[2.75, .8], [1.25, .93], [1.12, .78], [2.55, .72]], o0, o1, C.OCH, 0); tkExt(E, [[.9, .62], [.35, .62], [.12, .2], [.6, .05], [.9, .1]], o0, o1, C.OCH, 0);
+    tkExt(E, [[-1.36, .93], [-2.6, .97], [-2.85, .8], [-1.55, .74]], o0, o1, C.OCH, 0); tkExt(E, [[-2.3, .62], [-2.9, .64], [-2.95, .5], [-2.4, .5]], o0, o1, C.ORG, 0);
+    tkExt(E, [[.9, .02], [-.95, .02], [-.95, -.16], [.9, -.16]], s > 0 ? 1.24 : -1.3, s > 0 ? 1.3 : -1.24, C.PINK, 0);   /* the pink SILL band */
+    tkBox(B, .2, .2, .2, s * 1.25, 1.0, 1.0, C.PLUM2); tkBox(B, .3, .7, .3, s * .95, .55, -3.1, C.PLUM2); }   /* the mirrors, the tail pods */
+  /* the HOOD + the REAR DECK between the sides (the same lines), the hood's raised centre panel, the NOSE block */
+  tkExt(E, [[2.91, .73], [2.6, .85], [1.19, .97], [.95, .9], [.95, 0], [2.95, 0], [2.95, .34]], -1.0, 1.0, C.PLUM, .02);
+  tkExt(E, [[-1.1, .8], [-1.31, .97], [-2.87, 1.01], [-3.18, .89], [-3.22, .34], [-3.03, 0], [-1.1, 0]], -1.0, 1.0, C.PLUM, .02);
+  tkExt(E, [[2.55, .91], [1.3, 1.03], [1.3, .9], [2.55, .78]], -.5, .5, C.PLUM2, .03); tkExt(E, [[2.0, .99], [1.5, 1.04], [1.5, .98], [2.0, .93]], .3, .65, C.OCH, 0);
+  tkBox(B, 2.1, .55, .4, 0, .4, 2.98, C.PLUM2);
   /* the front BUMPER + the PUSH BAR, the WINCH, the lower SKID plate */
   tkBox(B, 1.9, .22, .3, 0, .28, 3.25, C.PLUM2); tkBox(B, 1.3, .12, .12, 0, .46, 3.28, C.DK); for (const s of [-1, 1]) tkBox(B, .14, .52, .14, s * .62, .2, 3.3, C.DK, 0, 0, s * .2);
   tkBox(B, .7, .22, .26, 0, .04, 3.2, C.DK); tkBox(B, .5, .14, .28, 0, .04, 3.22, C.OCH); tkBox(B, .9, .32, .5, 0, -.42, 2.95, C.PLUM2, -.4);
@@ -46,13 +59,13 @@ function tkModel() { const R = new THREE.Group(); R.name = 'truck'; const B = []
   for (const x of [.48, -.48]) { tkBox(B, .55, .16, .62, x, .52, -.5, C.DK); tkBox(B, .56, .78, .16, x, .92, -.86, C.DK, .16); tkBox(B, .12, .7, .1, x - .2, .92, -.78, C.PINK, .16); tkBox(B, .12, .7, .1, x + .2, .92, -.78, C.PINK, .16); tkBox(B, .3, .12, .12, x, 1.25, -.92, C.PINK, .16); }
   tkBox(B, 2.0, .32, .4, 0, .82, .62, C.DK, -.35); tkBox(B, 2.0, .1, 2.2, 0, .2, 0, C.PLUM2);
   /* the BACK: the strapped cargo BOX (the spare box), two fuel cans, the antenna base */
-  tkBox(B, 1.5, .42, 1.05, 0, 1.12, -2.36, C.PLUM2); tkBox(B, 1.52, .08, 1.07, 0, 1.34, -2.36, C.PLUM); for (const z of [-2.0, -2.72]) tkBox(B, 1.56, .44, .1, 0, 1.12, z, C.OCH);
+  tkBox(B, 1.5, .42, 1.05, 0, 1.24, -2.36, C.PLUM2); tkBox(B, 1.52, .08, 1.07, 0, 1.46, -2.36, C.PLUM); for (const z of [-2.0, -2.72]) tkBox(B, 1.56, .44, .1, 0, 1.24, z, C.OCH);
   tkBox(B, .4, .42, .26, -.6, .48, -3.0, C.ORG); tkBox(B, .4, .42, .26, -.15, .48, -3.0, C.OCH); tkBox(B, .16, .3, .16, .9, .98, -3.05, C.DK); tkBox(B, .05, 1.2, .05, .9, 1.7, -3.05, C.DK);
   /* the ROLL CAGE: pink tubes -- the front + rear hoops, the A-pillars down to the hood, the roof rails, the back braces down to the deck, side + cross braces */
   const cg = [], P = C.PINK, r = .06, TOP = 1.62; for (const z of [.5, -1.25]) { for (const s of [-1, 1]) tkTube(cg, [s * 1.07, .78, z], [s * .97, TOP, z], r, P); tkTube(cg, [-.97, TOP, z], [.97, TOP, z], r, P); }
   for (const s of [-1, 1]) { tkTube(cg, [s * .97, TOP, .5], [s * .97, TOP, -1.25], r, P); tkTube(cg, [s * .97, TOP, .5], [s * 1.07, .9, 1.15], r, P); tkTube(cg, [s * .97, TOP, -1.25], [s * 1.0, .92, -2.75], r, P); tkTube(cg, [s * 1.07, 1.0, .5], [s * 1.07, 1.0, -1.25], r * .8, P); }
   tkTube(cg, [-.97, TOP, .5], [.97, TOP, -1.25], r * .8, P); tkTube(cg, [-.97, 1.0, -1.25], [.97, 1.0, -1.25], r * .8, P); for (const s of [-1, 1]) tkTube(cg, [s * .5, .28, 3.42], [s * .5, .28, 3.12], .07, C.ORG);
-  const body = bkMesh(B, BKM.body, true), cage = bkMesh(cg, BKM.body, true); R.add(body, cage);
+  const body = bkMesh(B, BKM.body, true), cage = bkMesh(cg, BKM.body, true), shell = bkMesh(E, BKM.body, true); R.add(body, cage, shell);
   /* glow: the cyan LED BAR (5 cells) on the cage front with its two top pods, the cyan corner pods, pink headlights + tail lights, the pink triangle emblems, the dash screen, the shackles, the antenna tip */
   const nc = new THREE.MeshBasicMaterial({ color: C.CY, toneMapped: false }), np = new THREE.MeshBasicMaterial({ color: C.PINK, toneMapped: false, side: THREE.DoubleSide }), no = new THREE.MeshStandardMaterial({ color: C.PINK, roughness: .4, metalness: .3 });
   const lbar = new THREE.Mesh(new THREE.BoxGeometry(1.6, .2, .22), new THREE.MeshStandardMaterial({ color: C.DK })); lbar.position.set(0, TOP + .16, .55); R.add(lbar);
@@ -69,11 +82,16 @@ function tkModel() { const R = new THREE.Group(); R.name = 'truck'; const B = []
   /* the roof GUN (on the cage, rear) */ const gun = new THREE.Group(); gun.position.set(0, TOP + .15, -1.1); gun.add(bkMesh([bkBox(.32, .2, .32, 0, 0, 0, C.DK), bkBox(.09, .09, .85, 0, .02, .48, C.STEEL)], BKM.body, true)); R.add(gun); T.gun = gun;
   /* the driver's anchors: the seat, the pedals, the wheel's grips (local) */ T.seatL = new THREE.Vector3(.48, .6, -.5); T.pedL = [new THREE.Vector3(.62, .3, 1.0), new THREE.Vector3(.34, .3, 1.0)]; T.gripL = [new THREE.Vector3(.66, 1.02, .4), new THREE.Vector3(.3, 1.02, .4)];
   /* the WHEELS: huge knobby tyres on PINK rims; the A-ARMS + the COILOVERS (stretched each frame between the body and the hub) */
-  const wr = T.wR, tyre = new THREE.CylinderGeometry(wr, wr, .74, 22, 1); tyre.rotateZ(Math.PI / 2); const tm = new THREE.MeshStandardMaterial({ color: C.TYRE, roughness: .92 }), rm = new THREE.MeshBasicMaterial({ color: C.PINK, toneMapped: false }), hub = new THREE.CylinderGeometry(.24, .24, .82, 10); hub.rotateZ(Math.PI / 2);
-  const kn = []; for (let i = 0; i < 20; i++) { const a = i / 20 * Math.PI * 2; for (const x of [-.22, .22]) { const g = new THREE.BoxGeometry(.26, .16, .24); g.translate(0, wr + .04, 0); g.rotateX(a + (x > 0 ? .16 : 0)); g.translate(x, 0, 0); kn.push(g); } } const knob = mergeGeometries(kn); kn.forEach(g => g.dispose());
+  /* (2171) the TYRES: fat (.8), big square TREAD BLOCKS in two staggered rows + SHOULDER LUGS down each sidewall; the RIMS: a dark dish, 6 spokes, 8 bolts, a pink hub cap */
+  const wr = T.wR, tyre = new THREE.CylinderGeometry(wr - .04, wr - .04, .8, 22, 1); tyre.rotateZ(Math.PI / 2); const tm = new THREE.MeshStandardMaterial({ color: C.TYRE, roughness: .92 }), rm = new THREE.MeshBasicMaterial({ color: C.PINK, toneMapped: false }), hub = new THREE.CylinderGeometry(.13, .13, .9, 8); hub.rotateZ(Math.PI / 2);
+  const kn = []; for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; for (const x of [-.21, .21]) { const g = new THREE.BoxGeometry(.36, .2, .34); g.translate(0, wr + .02, 0); g.rotateX(a + (x > 0 ? Math.PI / 16 : 0)); g.translate(x, 0, 0); kn.push(g); }
+    for (const x of [-.41, .41]) { const g = new THREE.BoxGeometry(.06, .2, .22); g.translate(0, wr - .14, 0); g.rotateX(a + Math.PI / 32); g.translate(x, 0, 0); kn.push(g); } } const knob = mergeGeometries(kn); kn.forEach(g => g.dispose());
+  const rp = []; for (const o of [-1, 1]) { for (let i = 0; i < 6; i++) { const g = new THREE.BoxGeometry(.06, .32, .08); g.translate(0, .3, 0); g.rotateX(i / 6 * Math.PI * 2); g.translate(o * .39, 0, 0); rp.push(g); }
+    for (let i = 0; i < 8; i++) { const g = new THREE.BoxGeometry(.05, .05, .05); g.translate(0, .19, 0); g.rotateX(i / 8 * Math.PI * 2 + .2); g.translate(o * .43, 0, 0); rp.push(g); } } const rimP = mergeGeometries(rp); rp.forEach(g => g.dispose());
+  const rimM = new THREE.MeshStandardMaterial({ color: C.DK, roughness: .5, metalness: .5 });
   const ringG = new THREE.TorusGeometry(.46, .05, 6, 22), coilP = tkCoilGeo(5, .14, .028), coilC = tkCoilGeo(5, .14, .028), am = new THREE.MeshStandardMaterial({ color: C.PINK, roughness: .4, metalness: .4 }), cpM = new THREE.MeshBasicMaterial({ color: C.PINK, toneMapped: false }), ccM = new THREE.MeshBasicMaterial({ color: C.CY, toneMapped: false }), sm = new THREE.MeshStandardMaterial({ color: C.STEEL, metalness: .6, roughness: .4 });
-  T.wheels = []; for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { const w = new THREE.Group(), sp = new THREE.Group(); const ty = new THREE.Mesh(tyre, tm), kb = new THREE.Mesh(knob, tm), hb = new THREE.Mesh(hub, new THREE.MeshStandardMaterial({ color: C.DK })); ty.castShadow = kb.castShadow = true; const rimD = new THREE.Mesh(T.rimG || (T.rimG = (() => { const g = new THREE.CylinderGeometry(.5, .5, .76, 14); g.rotateZ(Math.PI / 2); return g; })()), new THREE.MeshStandardMaterial({ color: C.PLUM2, roughness: .6, metalness: .3 })); sp.add(ty, kb, rimD, hb);
-    for (const o of [-1, 1]) { const ring = new THREE.Mesh(ringG, rm); ring.rotation.y = Math.PI / 2; ring.position.x = o * .38; sp.add(ring); } w.add(sp); w.position.set(sx * T.track, T.mountY - T.rest, sz * T.base); R.add(w);
+  T.wheels = []; for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { const w = new THREE.Group(), sp = new THREE.Group(); const ty = new THREE.Mesh(tyre, tm), kb = new THREE.Mesh(knob, tm), hb = new THREE.Mesh(hub, rm); ty.castShadow = kb.castShadow = true; const rimD = new THREE.Mesh(T.rimG || (T.rimG = (() => { const g = new THREE.CylinderGeometry(.5, .5, .78, 14); g.rotateZ(Math.PI / 2); return g; })()), new THREE.MeshStandardMaterial({ color: C.PLUM2, roughness: .6, metalness: .3 })); const rpm = new THREE.Mesh(rimP, rimM); sp.add(ty, kb, rimD, hb, rpm);
+    for (const o of [-1, 1]) { const ring = new THREE.Mesh(ringG, rm); ring.rotation.y = Math.PI / 2; ring.position.x = o * .4; sp.add(ring); } w.add(sp); w.position.set(sx * T.track, T.mountY - T.rest, sz * T.base); R.add(w);
     const armU = new THREE.Mesh(TKLINK, am), armL = new THREE.Mesh(TKLINK, am), coil = new THREE.Group(), cP = new THREE.Mesh(coilP, cpM), cC = new THREE.Mesh(coilC, ccM), rod = new THREE.Mesh(TKLINK, sm); cP.scale.y = .5; cC.scale.y = .5; cP.position.y = .5; coil.add(cC, cP, rod); rod.scale.set(.05, 1, .05); rod.position.y = .5; R.add(armU, armL, coil);
     T.wheels.push({ g: w, sp, lx: sx * T.track, lz: sz * T.base, sx, sz, front: sz > 0, s: T.rest, sPrev: T.rest, hit: false, h: 0, spin: 0, armU, armL, coil }); }
   R.traverse(o => { o.userData.noLook = true; }); scene.add(R); T.root = R; tkLinks(); return R; }
@@ -90,11 +108,32 @@ function truckSpawn(front = true) { const P = player, f = _tkA.set(Math.sin(P.ya
 function tkOrient() { const T = TRK, o = T.root; if (!o) return; o.position.copy(T.pos); o.rotation.order = 'YXZ'; o.rotation.set(-T.pitch, T.yaw, -T.roll); o.updateMatrixWorld(true); }
 /* the body frame: forward / right / up of the body as drawn */
 function tkFrame() { const T = TRK; _tkE.set(-T.pitch, T.yaw, -T.roll); _tkQ.setFromEuler(_tkE); _tkF.set(0, 0, 1).applyQuaternion(_tkQ); _tkR.set(-1, 0, 0).applyQuaternion(_tkQ); _tkU.set(0, 1, 0).applyQuaternion(_tkQ); }
+/* (2171) the TRUCK TEST COURSE (perf: TRUCK: TEST COURSE): laid out in front of the truck -- a RUBBLE pile, three LOGS, a kicker RAMP up to a 2.4 m
+   table + its drop. The truck's own ground (tkFloor = floorBelow + the course's analytic heights), so it costs nothing when it's gone. */
+const TKCRS = { on: false, o: new THREE.Vector3(), f: new THREE.Vector3(), r: new THREE.Vector3(), rub: [], logs: [22, 25.5, 29], grp: null };
+function tkCourseH(u, v) { const C = TKCRS; let h = -1e9;
+  for (const b of C.rub) if (Math.abs(u - b.u) < b.hl && Math.abs(v - b.v) < b.hw) h = Math.max(h, b.h);
+  if (Math.abs(v) < 3.5) { for (const lu of C.logs) { const d = Math.abs(u - lu); if (d < .45) h = Math.max(h, Math.sqrt(.45 * .45 - d * d) * .9); }
+    if (u > 36 && u < 44) h = Math.max(h, (u - 36) / 8 * 2.4); else if (u >= 44 && u < 47) h = Math.max(h, 2.4); }
+  return h; }
+function tkFloor(x, z, y) { const f = floorBelow(x, z, y); if (!TKCRS.on) return f; const C = TKCRS, dx = x - C.o.x, dz = z - C.o.z, h = tkCourseH(dx * C.f.x + dz * C.f.z, dx * C.r.x + dz * C.r.z);
+  return h > -1e8 && C.o.y + h <= y + .3 ? Math.max(f, C.o.y + h) : f; }
+function tkCourse() { const T = TRK, C = TKCRS; if (!T.root) return false; if (C.grp) { scene.remove(C.grp); C.grp.traverse(o => o.geometry && o.geometry.dispose()); }
+  C.on = true; C.f.set(Math.sin(T.yaw), 0, Math.cos(T.yaw)); C.r.set(Math.cos(T.yaw), 0, -Math.sin(T.yaw)); C.o.set(T.pos.x, floorBelow(T.pos.x, T.pos.z, T.pos.y), T.pos.z);
+  let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647; C.rub = []; for (let i = 0; i < 22; i++) C.rub.push({ u: 9 + rnd() * 7, v: (rnd() - .5) * 5, hl: .25 + rnd() * .35, hw: .25 + rnd() * .4, h: .2 + rnd() * .45 });
+  const G = new THREE.Group(), L = [], col = [0x6a6478, 0x55505f, 0x7d6a5a, 0x4a4352]; let k = 0;
+  for (const b of C.rub) L.push(bkBox(b.hw * 2, b.h, b.hl * 2, b.v, b.h / 2, b.u, col[k++ % 4]));
+  for (const lu of C.logs) { const g = new THREE.CylinderGeometry(.45, .45, 7, 10); g.rotateZ(Math.PI / 2); g.scale(1, .9, 1); g.translate(0, 0, lu); L.push(bkCol(g.toNonIndexed ? g : g, 0x6b4a32)); }
+  const rs = new THREE.Shape(); rs.moveTo(36, 0); rs.lineTo(44, 2.4); rs.lineTo(47, 2.4); rs.lineTo(47, 0); const rg = new THREE.ExtrudeGeometry(rs, { depth: 7, bevelEnabled: false }); rg.rotateY(-Math.PI / 2); rg.translate(3.5, 0, 0); rg.clearGroups(); bkCol(rg, 0x8a5a9a);
+  const m1 = new THREE.Mesh(mergeGeometries(L), BKM.body), m2 = new THREE.Mesh(rg, BKM.body); m1.castShadow = m1.receiveShadow = m2.castShadow = m2.receiveShadow = true; G.add(m1, m2);
+  for (const z of [36.05, 44, 46.95]) { const s = new THREE.Mesh(new THREE.BoxGeometry(7.1, .08, .12), new THREE.MeshBasicMaterial({ color: 0x22f0ff, toneMapped: false })); s.position.set(0, (z - 36) / 8 * 2.4 > 2.4 ? 2.42 : Math.min(2.42, (z - 36) / 8 * 2.4 + .04), z); G.add(s); }
+  G.position.copy(C.o); G.rotation.y = T.yaw; scene.add(G); C.grp = G; return true; }
+function tkCourseOff() { const C = TKCRS; C.on = false; if (C.grp) { scene.remove(C.grp); C.grp = null; } }
 function tkLocal(lx, ly, lz, out) { return out.set(lx, ly, lz).applyQuaternion(_tkQ).add(TRK.pos); }
 function tkInput() { const T = TRK, m = input.move; return { thr: T.ride ? clamp(m.y, -1, 1) : 0, steer: T.ride ? clamp(m.x, -1, 1) : 0 }; }
 function tkPhys(dt, I) { const T = TRK, n = dt > 1 / 45 ? 2 : 1, h = dt / n;
   for (let s = 0; s < n; s++) { tkFrame(); let fy = 0, tp = 0, tr = 0, hits = 0;
-    for (const W of T.wheels) { const m = tkLocal(W.lx, T.mountY, W.lz, _tkA), gh = floorBelow(m.x, m.z, m.y + .3), len = m.y - (gh + T.wR);   /* the spring's length to the ground under it */
+    for (const W of T.wheels) { const m = tkLocal(W.lx, T.mountY, W.lz, _tkA), gh = tkFloor(m.x, m.z, m.y + .3), len = m.y - (gh + T.wR);   /* the spring's length to the ground under it */
       W.sPrev = W.s; W.hit = len < T.rest + T.travel * .5; W.h = gh;
       if (W.hit) { const comp = clamp(T.rest - len, -T.travel * .5, T.travel), vs = (len - (W.lenPrev ?? len)) / h; let F = T.k * comp - T.c * vs; if (len < .02) F += Math.min(.3, .02 - len) * 900; F = clamp(F, 0, 420);   /* (the bump stop is capped: a wheel shoved INTO a block must not launch it to the sky) */   /* the spring + the damper; a bump stop */
         fy += F; tp += F * W.lz; tr += F * W.lx; hits++; W.s = clamp(len, .05, T.rest + T.travel * .5); }
@@ -171,6 +210,7 @@ function truckPost(cam, P, dt) { const T = TRK; if (!T.root || selecting || !T.o
   const d = 11 + Math.abs(T.speed) * .12, fx = Math.sin(T.camYaw), fz = Math.cos(T.camYaw), want = _tkB.set(T.pos.x - fx * d, T.pos.y + 4.6, T.pos.z - fz * d);
   { const fl = floorBelow(want.x, want.z, want.y + 1); if (want.y < fl + 1) want.y = fl + 1; }
   if (T.camSnap) { T.camP.copy(want); T.camSnap = false; } else T.camP.lerp(want, 1 - Math.exp(-5 * dt)); cam.position.copy(T.camP); cam.lookAt(T.pos.x + fx * 4, T.pos.y + 1.2, T.pos.z + fz * 4); }
-setTimeout(() => { if (window.JAX) window.JAX.truck = { TRK, spawn: (f = true) => truckSpawn(f), on: () => tkOn(player), off: () => tkOff(player, false) };
+setTimeout(() => { if (window.JAX) window.JAX.truck = { TRK, spawn: (f = true) => truckSpawn(f), on: () => tkOn(player), off: () => tkOff(player, false), course: () => tkCourse(), courseOff: () => tkCourseOff(), TKCRS };
   if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'TRUCK: SPAWN IN FRONT OF HER'; l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); truckSpawn(true); }); perfRow('PLAYER & MOVES', b);
+  { const c = document.createElement('button'), lc = () => c.textContent = 'TRUCK: TEST COURSE ' + (TKCRS.on ? 'ON (tap: off)' : 'OFF (tap: lay it in front)'); lc(); c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (TKCRS.on) tkCourseOff(); else { if (!TRK.root || !TRK.root.visible) truckSpawn(true); tkCourse(); } lc(); }); perfRow('PLAYER & MOVES', c); }
   if (typeof perfStep === 'function') { perfStep('TRUCK SPRING (k)', () => TRK.k, v => { TRK.k = v; }, 2, 14, 80, v => (+v).toFixed(0)); perfStep('TRUCK DAMPING (c)', () => TRK.c, v => { TRK.c = Math.round(v * 10) / 10; }, .2, .6, 10, v => (+v).toFixed(1)); perfStep('TRUCK TOP SPEED', () => TRK.top, v => { TRK.top = v; }, 1, 10, 40, v => v + ' m/s'); } }, 0);
