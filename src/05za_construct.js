@@ -546,7 +546,7 @@ function conBeam(c, R) { const cyl = new THREE.CylinderGeometry(1.0, 1.0, 26, 24
 // A page destination (url) warps, dissolves, then loads its own page with &hub=1 (its pause BACK TO HUB returns here); the others build in this page.
 const CON_DEST = [
   { id: 'story', name: 'HAZARD CITY', col: 0xff8a2a, phi: -.3, holo: 'city', hs: 1.25 },
-  { id: 'arena', name: 'BALL ARENA', col: 0x3fe8ff, phi: 0, holo: 'arena', hs: 1.5 },
+  { id: 'arena', name: 'SMASHBALL', col: 0x3fe8ff, phi: 0, holo: 'arena', hs: 1.5 },
   { id: 'cube', name: 'CUBE ARENA', col: 0xb06cff, phi: .3, holo: 'cube', hs: 1.5, url: './index.html?zone=cube&go=1&hub=1&via=gate', spin: 1 },
   { id: 'territory', name: 'TERRITORY', col: 0x62ff4a, phi: -1.2, holo: 'city', hs: 1.25, url: './index.html?sb=territory&go=1&hub=1&via=gate' },
   { id: 'cubepaint', name: 'CUBE PAINT', col: 0xffc21a, phi: 1.2, holo: 'cube', hs: 1.5, url: './index.html?sb=cubepaint&go=1&hub=1&via=gate', spin: 1 },

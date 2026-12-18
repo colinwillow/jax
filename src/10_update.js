@@ -1535,7 +1535,7 @@ const SANDBOXES = [
   { q: 'sb=boombox', name: 'BOOMBOX', d: 'the deployable boombox kit on a turntable: every piece on its own pivot. perf MISC: BOOMBOX VIEW / TURNTABLE / PIECES (05s)' },
   { q: 'sb=armlab', name: 'ARM LAB', d: 'the assembly chamber robotic arms: rigged, IK, grab / place / weld (05r)' },
   { q: 'sb=construct', name: 'THE CONSTRUCT', d: 'slice 1: the white home hall -- hub tower + turning ring (walkable) + beam, 6 portal arches (empty frames), floating + hop cubes, galleries at 8 / 16 m. perf LOOK: CONSTRUCT ... (05za)' },
-  { q: 'sb=arena', name: 'BALL ARENA', d: 'slice 1: the stadium (a skate-bowl curve all round, two goals, an energy dome) + the giant machine ball -- melee it, shoot it, rocket it, slam it, run into it; score = a stylized goal burst (05y)' },
+  { q: 'sb=arena', name: 'SMASHBALL', d: 'slice 1: the stadium (a skate-bowl curve all round, two goals, an energy dome) + the giant machine ball -- melee it, shoot it, rocket it, slam it, run into it; score = a stylized goal burst (05y)' },
   { q: 'sb=sewer', name: 'SEWERS', d: 'break the manhole, drop 13 m into the arched sewer: the water channel, the lamps, her head lamps, the lived-in junction + the crystal; the pad under the far hole pops her back up (01c)' },
   { q: 'sb=tunnel', name: 'TUNNELS', d: 'manholes into the underground: shoot the plug, drop in, walk the tunnel (01b)' },
   { q: 'sb=board', name: 'THE BOARD', d: 'a playing board: a seeded cyberpunk landscape (plaza + spire, paths, rises, a ledge, a canal, cover), HEX build plates by owner, nature vs machine paint round owned plates (12q)' },

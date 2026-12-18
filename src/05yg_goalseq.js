@@ -77,7 +77,7 @@ function gsBoardDraw() { if (!GS.bb) return; const x = GS.bb.cv.getContext('2d')
   x.fillStyle = 'rgba(8,6,16,.86)'; x.fillRect(6, 6, W - 12, H - 12); x.strokeStyle = 'rgba(160,240,255,.9)'; x.lineWidth = 4; x.strokeRect(8, 8, W - 16, H - 16);
   x.fillStyle = '#5ff0ff'; x.fillRect(22, 30, 210, 140); x.fillStyle = '#ff5ac0'; x.fillRect(W - 232, 30, 210, 140);
   x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '900 112px system-ui, sans-serif'; x.fillStyle = '#062a33'; x.fillText(String(a), 127, 104); x.fillStyle = '#3a0a26'; x.fillText(String(b), W - 127, 104);
-  x.fillStyle = '#ffe2b8'; x.font = '900 56px system-ui, sans-serif'; x.fillText(gsClock(), W / 2, 86); x.font = '800 22px system-ui, sans-serif'; x.fillStyle = 'rgba(255,226,184,.75)'; x.fillText(GS.ph === 'goal' ? 'GOAL!' : 'BALL ARENA', W / 2, 140); GS.bb.t.needsUpdate = true; }
+  x.fillStyle = '#ffe2b8'; x.font = '900 56px system-ui, sans-serif'; x.fillText(gsClock(), W / 2, 86); x.font = '800 22px system-ui, sans-serif'; x.fillStyle = 'rgba(255,226,184,.75)'; x.fillText(GS.ph === 'goal' ? 'GOAL!' : 'SMASHBALL', W / 2, 140); GS.bb.t.needsUpdate = true; }
 // ---- 6. the GOAL STINGER: audio/goal_stinger.mp3 if it is there (Colin's Suno track drops in), else a synth (a drum hit + a rising saw)
 function gsSting() { try { if (typeof audio === 'function') audio(); if (!AC) return; const out = MASTER || AC.destination; if (typeof sfxGoalBoom === 'function' && sfxGoalBoom()) return; /* (1805) GOAL SOUND: BOOM (06) */
   if (!GS.stingTried) { GS.stingTried = true; fetch('audio/goal_stinger.mp3?v=' + (typeof BUILD !== 'undefined' ? BUILD : 0)).then(r => r.ok ? r.arrayBuffer() : null).then(b => b && AC.decodeAudioData(b)).then(buf => { if (buf) GS.stingBuf = buf; }).catch(() => {}); }
