@@ -141,6 +141,8 @@ A held gun in the normal flow: a rack slot, a loot pickup (blue), the 'water' en
 - **Cost:** no lights. Droplets live about 100 while held (1 draw), plus wet patches (1 draw).
 - **Test:** `node tools/watergif.mjs <outdir>` (?sb=tunnel: flame the golems first, then the water puts them out, douses the barrel, waters 7 sown seeds). Result: images/feedback/waterjet_tunnels.gif.
 
+- **Hold (Dec 18, after Colin's "she holds a pistol and points it off to the left"):** both guns now use the rifle's two-hand hold (06 isLong: pose_rifle, the long-gun seat, its measured barrel). The RIFLE MODEL is a tinted stand-in (orange / blue) until custom models exist. Measured with `node tools/holdshot.mjs <outdir>` (barrel vs aim): yaw 0 deg on Cyanide and on MINIMAL; pitch -3.7 deg (Cyanide) and -9.7 deg (MINIMAL), the same as the rifle itself on each skin. Frames: images/feedback/hold_flame_water_2skins.jpg (rows: Cyanide flame, Cyanide water, MINIMAL flame, MINIMAL water; columns: close day, close night, mid day, mid night).
+
 ## 4. Next builds
 
 1. Tuning + assist multipliers (build 1019).
