@@ -1735,7 +1735,7 @@ function readInput() {
     const nowP = performance.now(), rideW = typeof RIDE_EXIT !== 'undefined' ? RIDE_EXIT.who.find(w => { try { return w.active(); } catch (e) { return false; } }) : null, jetR = typeof JETV !== 'undefined' && JETV.ride;
     let yTap = false; if (rideW) { if (g.hit(3)) GP.yRideT = nowP; if (GP.yRideT && g.held(3) && nowP - GP.yRideT >= GPRIDE.yHold * 1000) { GP.yRideT = 0; GP.yRideUsed = true; GP.rideExits = (GP.rideExits || 0) + 1; try { rideW.exit(); } catch (e) {} }
       if (GP.yRideT && !g.held(3)) { GP.yRideT = 0; yTap = true; } } else GP.yRideT = 0;
-    GP.rx = g.rx; GP.ry = g.ry; GP.rxT = nowP;   /* (Dec 16) the right stick for the motorcycle's camera aim (05m bkCamAimIn) */
+    GP.rx = g.rx; GP.ry = g.ry; GP.rxT = nowP; GP.rt = g.rt; GP.rtT = nowP;   /* (12p) the XO reads RT itself: her gun is holstered in the suit, so isGun() gates the normal fire off */   /* (Dec 16) the right stick for the motorcycle's camera aim (05m bkCamAimIn) */
     if (jetR) { JETV.pad = { t: nowP, rx: g.rx, ry: g.ry, rt: g.rt, lt: g.lt, a: g.held(0), b: g.held(1) }; if (g.hit(2) && typeof jvBombDrop === 'function') jvBombDrop(); if (g.hit(4) && typeof jvRoll === 'function') jvRoll(-1); if (g.hit(5) && typeof jvRoll === 'function') jvRoll(1); }
     else {
     AIRNADE.sx = g.rx; AIRNADE.sy = g.ry; if (!AIRNADE.on) { const ss = scopeSens(); /* (build 891) slower down the scope (09f) */ camYaw -= g.rx * Math.abs(g.rx) * TPS.padX * dt * ss; TPS.pitch = clamp(TPS.pitch + g.ry * Math.abs(g.ry) * TPS.padY * dt * ss, -.55, 1.15); if (typeof ARPAD !== 'undefined' && ARPAD.own()) ARPAD.p = clamp(ARPAD.p + g.ry * Math.abs(g.ry) * TPS.padY * dt * ss, -1.2, 1.5); } /* (build 677) the right stick moves the air drop's landing point instead */
