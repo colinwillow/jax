@@ -80,3 +80,15 @@ function vertSlide(P, dt) { if (P.vl) { const L = P.vl, Q = L.Q; L.t += dt;
     P.vl = { Q, t: 0, over: 0, x: P.pos.x, z: P.pos.z }; VLNCH.n++; VLNCH.dbg = { vy: +vy.toFixed(1), need: +need.toFixed(1), into: +into.toFixed(1) }; try { slFx(P, true); } catch (e) {} return; } }
 setTimeout(() => { if (window.JAX) window.JAX.vlnch = VLNCH; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'VERT SLIDE LAUNCH: ' + (VLNCH.on ? 'ON (a slide into a vert wall launches her up it, onto the roof)' : 'OFF'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); VLNCH.on = !VLNCH.on; try { localStorage.setItem('jax.vlnch', VLNCH.on ? 'ON' : 'OFF'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
+
+// ---------------------------------------------------------------- SLAM CAM (Colin, Dec 18: "the AIR SLAM tilts the camera DOWN every time, even from a normal jump where she and the
+// enemies are already in frame"). ONLY IF NEEDED (default): a slam pitches the camera down (10's drop camera) only when it would take her OUT of frame -- from a
+// big height (CAMDROP.high m+ over the floor) or her feet projected under SLAMCAM.bot of the screen (NDC); latched for that slam, eased back after the landing as
+// before. ALWAYS = the old (every slam), OFF = never. Perf: SLAM CAM.
+var SLAMCAM = { mode: (() => { try { const v = localStorage.getItem('jax.slamcam'); return ['NEEDED', 'ALWAYS', 'OFF'].includes(v) ? v : 'NEEDED'; } catch (e) { return 'NEEDED'; } })(), bot: -.72, v: new THREE.Vector3(), dbg: {} };
+function slamCamWants(P) { const M = SLAMCAM.mode; if (M === 'ALWAYS') return true; if (M === 'OFF') return false;
+  if (P.slamCamOn && P.slamCamOn === P.slam) return true; let need = (P.dropPeak || 0) >= CAMDROP.high;
+  if (!need) { const v = SLAMCAM.v.copy(P.pos); v.y -= .1; v.project(camera); need = v.y < SLAMCAM.bot; }
+  if (need) P.slamCamOn = P.slam; SLAMCAM.dbg = { need, peak: +(P.dropPeak || 0).toFixed(1) }; return need; }
+setTimeout(() => { if (window.JAX) window.JAX.slamcam = SLAMCAM; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'SLAM CAM: ' + (SLAMCAM.mode === 'NEEDED' ? 'ONLY IF NEEDED (pitches down only when a slam would take her out of frame)' : SLAMCAM.mode === 'ALWAYS' ? 'ALWAYS (the old: every slam)' : 'OFF'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SLAMCAM.mode = SLAMCAM.mode === 'NEEDED' ? 'ALWAYS' : SLAMCAM.mode === 'ALWAYS' ? 'OFF' : 'NEEDED'; try { localStorage.setItem('jax.slamcam', SLAMCAM.mode); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);

@@ -522,7 +522,7 @@ function update(dt) {
   // her, or faster than CAMDROP.fast m/s; a jump / double jump keeps the old gentle follow. And it EASES OUT over the last CAMDROP.ease m above the ground
   // (no jolt into the landing).
   { const hg = Math.max(0, P.pos.y - floorBelow(P.pos.x, P.pos.z, P.pos.y + .1)); if (P.grounded) P.dropPeak = 0; else P.dropPeak = Math.max(P.dropPeak || 0, hg);
-    P.bigDrop = !P.grounded && (!!P.slam || (P.dropPeak >= CAMDROP.high && P.vel.y < -2) || P.vel.y < CAMDROP.fast); /* (build 503) only while she is coming DOWN: a jetpack climb past 6 m switched the drop camera on and pitched the view DOWN under her as she rose */ P.dropEase = 1; }
+    P.bigDrop = !P.grounded && ((!!P.slam && (typeof slamCamWants !== 'function' || slamCamWants(P))) /* (07f SLAM CAM) */ || (P.dropPeak >= CAMDROP.high && P.vel.y < -2) || P.vel.y < CAMDROP.fast); /* (build 503) only while she is coming DOWN: a jetpack climb past 6 m switched the drop camera on and pitched the view DOWN under her as she rose */ P.dropEase = 1; }
   /* (build 432, his: "falling from 50 feet up, the last 5 or 10 feet felt like she SPED UP right before hitting the ground"): her body falls on pure
      gravity to the ground (sim: +.011 m/frame every frame, no snap), but 396's ease-out let go of the drop camera over the last CAMDROP.ease m -- at
      33 m/s that is the last 2 frames, and she lurched down the screen (screen-y speed .02 -> 1.0 -> 2.2 /s) right before touchdown. A big drop now
