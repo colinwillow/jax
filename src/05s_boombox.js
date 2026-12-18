@@ -1969,7 +1969,7 @@ const TPK_IC = {
   spider: '<circle cx="12" cy="12" r="5.4" fill="currentColor"/><path d="M6.8 10L3 7M6.6 13H2.5M6.8 15.5L3.5 19M17.2 10L21 7M17.4 13h4.1M17.2 15.5l3.3 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M6.6 12h10.8" stroke="#0b1220" stroke-width="1.2" opacity=".55"/>',
   drone: '<circle cx="12" cy="13" r="5.4" fill="currentColor"/><path d="M12 7.6V4.4M5 4.4h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M6.6 13h10.8" stroke="#0b1220" stroke-width="1.2" opacity=".55"/><circle cx="12" cy="13" r="1.6" fill="#0b1220" opacity=".6"/>',
   turret: '<circle cx="11" cy="14" r="5.4" fill="currentColor"/><path d="M13.5 11.5l7-4.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M5.6 14h10.8" stroke="#0b1220" stroke-width="1.2" opacity=".55"/><path d="M7 20h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>' };
-const TPK_K = { nade: { n: 'GRENADE', c: '#ffd0ee' }, ivy: { n: 'PLANT BOMB', c: '#7fe36a' }, spider: { n: 'SPIDER', c: '#ff5fd2' }, drone: { n: 'DRONE', c: '#36eeff' }, turret: { n: 'TURRET', c: '#ffd23a' } };
+const TPK_K = { nade: { n: 'GRENADE', c: '#ffd0ee' }, ivy: { n: 'PLANT POD', c: '#7fe36a' }, spider: { n: 'SPIDER', c: '#ff5fd2' }, drone: { n: 'DRONE', c: '#36eeff' }, turret: { n: 'TURRET', c: '#ffd23a' } };
 const TPK_MINE = ['ivy', 'spider', 'drone', 'turret'];
 /* PLANT BOMB everywhere (the look worker, Dec 18: 12m's pod + growth tick wakes anywhere): offered when 12m says it is ready (JAX.nature.plantReady()), thrown through
    throwGrenade(from, vel, 'plant') (12m, 2175); in the nature sandbox (NAT.on) it stays the grenade itself, unlimited. Elsewhere it counts down from TPK.ammo.ivy (5). */
@@ -2023,7 +2023,7 @@ function tpkOpen() { const b = TPK.btn, r = b.getBoundingClientRect(); if (!r.wi
   const cols = best.c, rows = best.rw, tw = best.w, th = best.h; let x = best.xy[0], y = best.xy[1]; TPK.fit = best.ok;
   const tray = document.createElement('div'); tray.className = 'tray'; tray.style.cssText = `position:absolute;width:${tw}px;height:${th}px;box-sizing:border-box;padding:${TPK.padX}px;display:grid;grid-template-columns:repeat(${cols},${TPK.cw}px);grid-auto-rows:${TPK.chh}px;gap:${TPK.gap}px`;
   K.forEach(k => { const c = document.createElement('div'), cnt = tpkCount(k); c.className = 'ch' + (THR.cur === k ? ' cur' : '') + (cnt <= 0 ? ' empty' : ''); c.dataset.k = k; c.style.setProperty('--c', TPK_K[k].c);
-    c.innerHTML = tpkSvg(k, 20) + '<b>' + TPK_K[k].n.replace('PLANT BOMB', 'PLANT') + '</b><i>' + tpkFmt(cnt) + '</i>' + (THR.cur === k ? '<u>✓</u>' : '');
+    c.innerHTML = tpkSvg(k, 20) + '<b>' + TPK_K[k].n.replace('PLANT POD', 'PLANT') + '</b><i>' + tpkFmt(cnt) + '</i>' + (THR.cur === k ? '<u>✓</u>' : '');
     c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); tpkPick(k, c); }); tray.appendChild(c); TPK.chips.push(c); });
   tray.style.left = x + 'px'; tray.style.top = y + 'px'; TPK.trayRect = [x, y, tw, th, cols, rows]; M.appendChild(tray); M.style.display = ''; try { sfxSet('ui', .6, 1.3, 1.4); haptic(12); } catch (e) {} }
 function tpkClose() { TPK.open = false; TPK.sel = null; TPK.menu.style.display = 'none'; TPK.ring.style.display = 'none'; }
