@@ -552,3 +552,4 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
   - It is thrown through throwPod with the grenade's own launch velocity, and counts down from TPK.ammo.ivy (5).
   - In the nature sandbox (NAT.on) it stays the grenade itself, unlimited.
   - Tested with a mocked API: offered with 5; one throw = one throwPod call (her hand, the grenade velocity), count 4.
+  - (2175's API, final) the gate is JAX.nature.plantReady existing (12m is always loaded; the growth wakes on the first pod); the throw is throwGrenade(hand, vel, 'plant'). Tested against the real 12m in the city: offered with 5, one throw -> 4, no errors.

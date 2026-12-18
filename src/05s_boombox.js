@@ -1972,9 +1972,9 @@ const TPK_IC = {
 const TPK_K = { nade: { n: 'GRENADE', c: '#ffd0ee' }, ivy: { n: 'PLANT BOMB', c: '#7fe36a' }, spider: { n: 'SPIDER', c: '#ff5fd2' }, drone: { n: 'DRONE', c: '#36eeff' }, turret: { n: 'TURRET', c: '#ffd23a' } };
 const TPK_MINE = ['ivy', 'spider', 'drone', 'turret'];
 /* PLANT BOMB everywhere (the look worker, Dec 18: 12m's pod + growth tick wakes anywhere): offered when 12m says it is ready (JAX.nature.plantReady()), thrown through
-   its JAX.nature.throwPod(from, vel); in the nature sandbox (NAT.on) it stays the grenade itself, unlimited. Elsewhere it counts down from TPK.ammo.ivy (5). */
+   throwGrenade(from, vel, 'plant') (12m, 2175); in the nature sandbox (NAT.on) it stays the grenade itself, unlimited. Elsewhere it counts down from TPK.ammo.ivy (5). */
 function tpkNatSb() { return typeof NAT !== 'undefined' && !!NAT.on; }
-function tpkNatReady() { try { const N = window.JAX && window.JAX.nature; return !!(N && typeof N.plantReady === 'function' && N.plantReady() && typeof N.throwPod === 'function'); } catch (e) { return false; } }
+function tpkNatReady() { try { const N = window.JAX && window.JAX.nature; return !!(N && typeof N.plantReady === 'function') && typeof throwGrenade === 'function'; } catch (e) { return false; } }   /* (2175: 12m's code is always loaded; the growth wakes on the first pod) */
 function tpkAvail(k) { if (k === 'nade') return true; if (k === 'ivy') return tpkNatSb() || tpkNatReady(); return typeof ballSpawn === 'function' && typeof BALLMAKE !== 'undefined' && !!BALLMAKE[k]; }
 function tpkCount(k) { if (k === 'nade') return typeof AMMO !== 'undefined' && 'grenade' in AMMO && !(typeof GOD !== 'undefined' && GOD.on) ? AMMO.grenade : Infinity; if (k === 'ivy' && tpkNatSb()) return Infinity; return TPK.ammo[k] || 0; }
 function tpkKinds() { return ['nade', ...TPK_MINE].filter(tpkAvail); }
@@ -2031,7 +2031,7 @@ setTimeout(() => {
     if (!tpkAvail(k) || tpkCount(k) <= 0) { thrLoad('nade', true); return false; }
     const P = player, to = new THREE.Vector3(tgt.x, tgt.y, tgt.z); try { const g = groundUnder(to.x, to.z, to.y + 1.5); if (g > to.y - 4) to.y = g; } catch (e) {}
     const v0 = typeof throwVel === 'function' ? throwVel(hand, to, new THREE.Vector3()) : new THREE.Vector3(Math.sin(P.yaw) * 6.2, 4.6, Math.cos(P.yaw) * 6.2);
-    try { if (k === 'ivy') { const N = window.JAX && window.JAX.nature; if (tpkNatSb() && typeof throwGrenade === 'function') throwGrenade(hand.clone(), v0.clone()); else if (N && typeof N.throwPod === 'function') N.throwPod(hand.clone(), v0.clone()); else return false; } else ballSpawn(k, hand.clone(), v0.clone(), P.yaw); } catch (e) { console.warn('throwable', k, e); return false; }
+    try { if (k === 'ivy') { if (typeof throwGrenade !== 'function') return false; throwGrenade(hand.clone(), v0.clone(), 'plant'); }   /* (2175) kind 'plant' = 12m's pod, anywhere */ else ballSpawn(k, hand.clone(), v0.clone(), P.yaw); } catch (e) { console.warn('throwable', k, e); return false; }
     if (!(k === 'ivy' && tpkNatSb())) TPK.ammo[k] = Math.max(0, (TPK.ammo[k] || 0) - 1); TPK.n.thrown++; THR.thrown = (THR.thrown || 0) + 1;
     if (tpkCount(k) <= 0) { TPK.n.out++; thrLoad('nade', true); try { sfxSet('ui', .35, .8, .85); } catch (e) {} } else thrDraw(true); tpkUI(); return true; })(thrCubeRelease);
   /* gamepad: hold d-pad UP = the picker, LEFT / RIGHT choose, let go = load; weapon swaps held off while it is open */
