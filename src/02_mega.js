@@ -410,10 +410,12 @@ function collapse(sids) {
   // building: 32 ms headless, 1400 pieces then simulated for 5-8 s). Over COLL.cap loose blocks they fall as CHUNKS -- the blocks binned into b x b x b
   // groups (b the smallest of 2..5 that fits the cap), one piece per group at its centre, b x the size, the group's first block's colour + family. The
   // mass still comes down; it's coarser. Perf panel: COLLAPSE DEBRIS CHUNKED / FULL (jax.collfull).
-  let bs = 1; if (!COLL.full && loose.length > COLL.cap) { for (bs = 2; bs < 5; bs++) { const S = new Set(); for (const c of loose) S.add(key(Math.floor(c.i / bs), Math.floor(c.j / bs), Math.floor(c.k / bs))); if (S.size <= COLL.cap) break; } }
+  /* (12q MEGA TOPPLE) a big loose mass the mega cannon cut free falls as ONE rigid chunk (tilts + crashes, then breaks) instead of a rain of blocks: the hook takes it */
+  let took = false; try { if (typeof COLL.topple === 'function' && loose.length) took = !!COLL.topple(loose); } catch (e) { took = false; }
+  let bs = 1; if (!took && !COLL.full && loose.length > COLL.cap) { for (bs = 2; bs < 5; bs++) { const S = new Set(); for (const c of loose) S.add(key(Math.floor(c.i / bs), Math.floor(c.j / bs), Math.floor(c.k / bs))); if (S.size <= COLL.cap) break; } }
   const bins = new Map();
   for (const c of loose) { const bk = bs === 1 ? c.K : key(Math.floor(c.i / bs), Math.floor(c.j / bs), Math.floor(c.k / bs)); let B = bins.get(bk); if (!B) bins.set(bk, B = { c, n: 0, x: 0, y: 0, z: 0 }); B.n++; B.x += c.i; B.y += c.j; B.z += c.k; }
-  for (const B of bins.values()) { const c = B.c;
+  if (!took) for (const B of bins.values()) { const c = B.c;
     let dv = drift.get(c.sid); if (!dv) drift.set(c.sid, dv = new THREE.Vector3(rand(-1, 1), 0, rand(-1, 1)));   // a loose block falls as debris that keeps its structure's shared drift + a little spin
     _c.setHex(c.color); const sz = bs === 1 ? 1 : Math.max(1, Math.cbrt(B.n));
     spawnDebris((B.x / B.n + .5) * CELL, (B.y / B.n + .5) * CELL, (B.z / B.n + .5) * CELL, dv.x + rand(-.4, .4), rand(-.5, .5), dv.z + rand(-.4, .4), _c.getHex(), CELL * .98 * sz, rand(5, 8), .6, c.fam); }

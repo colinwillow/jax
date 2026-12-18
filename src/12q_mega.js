@@ -92,7 +92,7 @@ function mcnLen(a, d) { let len = MGC.range; for (let t = .5; t < len; t += .5) 
   return len; }
 function mcnTick(dt) { const t0 = performance.now(); try { mcnTick0(dt); } finally { if (MGC.st === 'fire') { const ms = performance.now() - t0; MGC.ms = (MGC.ms || ms) * .9 + ms * .1; MGC.msMax = Math.max(MGC.msMax || 0, ms); } } }   /* the measured cost while it fires */
 function mcnTick0(dt) { const P = player; if (!MGC.on) { if (MGC.g) MGC.g.visible = false; mcnBeamOff(); mcnUI(); return; }
-  if (MGC.forceT > 0) MGC.forceT -= dt; mcnUI(); mcnDropTick(dt);
+  if (MGC.forceT > 0) MGC.forceT -= dt; mcnUI(); mcnDropTick(dt); if (MTOP.list.length) mtopTick(dt);
   if (!model || selecting) { if (MGC.g) MGC.g.visible = false; if (MGC.st !== 'idle') mcnStop(); return; }
   if (MGC.ammo > 0 || MGC.st !== 'idle') P.fireCd = Math.max(P.fireCd || 0, .12);   /* she carries it: the FIRE input is the cannon's, her guns hold */
   const fire = mcnFiring();
@@ -108,7 +108,7 @@ function mcnTick0(dt) { const P = player; if (!MGC.on) { if (MGC.g) MGC.g.visibl
     if (!fire) { MGC.st = 'fold'; MGC.t = 0; mcnBeamOff(); try { sfxSet('imp_metal', .3, .8, .9); } catch (e) {} return; }   /* let go mid-charge: powers down, no beam time spent */
     if (u >= 1) { MGC.st = 'fire'; MGC.t = 0; MGC.colAt = MGC.tickAt = MGC.boomAt = 0; try { sfxSet('boom', 1, .4, .5); sfxSet('xboom', .7, .5, .6); haptic(70); shk('misc', .08, .25); } catch (e) {} }
     return; }
-  if (MGC.st === 'fire') { mcnAim(); P.yaw = Math.atan2(MGC.dir.x, MGC.dir.z); mcnPlace(1);   /* she braces + turns onto the aim */
+  if (MGC.st === 'fire') { MGC.lastFireAt = performance.now(); mcnAim(); P.yaw = Math.atan2(MGC.dir.x, MGC.dir.z); mcnPlace(1);   /* she braces + turns onto the aim */
     MGC.ammo = Math.max(0, MGC.ammo - dt);
     const a = MGC.mz, d = MGC.dir, len = mcnLen(a, d); MGC.len = len; const fade = Math.min(1, MGC.t / .12);
     MGC.U.uT.value += dt; MGC.U.uA.value = fade; MGC.U.uP.value = .5 + .5 * Math.sin(MGC.t * 9); const r = MGC.R * (.9 + .12 * Math.sin(MGC.t * 9) + .05 * Math.sin(MGC.t * 37)) * (.6 + .4 * Math.min(1, MGC.t / .2));
@@ -143,8 +143,43 @@ function mcnUI() { if (!MGC.btn) { const b = document.createElement('div'); b.id
     document.head.appendChild(st); }
   const b = MGC.btn, show = MGC.on && !selecting && (MGC.ammo > 0 || MGC.st !== 'idle'); b.style.display = show ? 'flex' : 'none'; if (!show) return;
   b.style.setProperty('--c', Math.round(MGC.ammo / MGC.cap * 100) + '%'); b.classList.toggle('busy', MGC.st !== 'idle'); const sm = b.lastChild, tx = MGC.ammo.toFixed(1) + ' s'; if (sm.textContent !== tx) sm.textContent = tx; }
+// ---- THE TOPPLE (orchestrator / Colin: "when the beam cuts a block building's base, the part above falls as a big dramatic chunk: tilt and crash, not a trickle").
+// 02 collapse hands a loose mass (>= MTOP.min blocks, while the cannon fires or just after) to mcnTopple: it is drawn as ONE instanced rigid chunk on a pivot at
+// the cut's far edge (away from her, along the beam) and falls like a toppling rod -- the base gone, the pivot drops to the ground while the chunk tips over
+// (theta'' = 1.5 g / H sin theta) -- until it lies past MTOP.crashA or a corner meets the ground: then it BREAKS -- the blocks binned (02 COLL.cap) into debris
+// that leave with the chunk's own velocity at that point, a crash + a blast at the impact, a shake. MTOP.max chunks at once; each block costs one instance.
+const MTOP = { on: true, min: 30, max: 3, crashA: 1.25, list: [], n: { topples: 0, crash: 0, blocks: 0 } };
+const _mtA = new THREE.Vector3(), _mtB = new THREE.Vector3(), _mtQ = new THREE.Quaternion(), _mtM = new THREE.Matrix4(), _mtC = new THREE.Color(), _mtS = new THREE.Vector3(1, 1, 1), _mtI = new THREE.Quaternion();
+function mcnTopple(loose) { const LG = MTOP.log || (MTOP.log = []); if (LG.length < 40) LG.push(loose.length); /* (debug: the hand-offs) */ if (!MTOP.on || loose.length < MTOP.min || MTOP.list.length >= MTOP.max) return false;
+  const live = MGC.st === 'fire' || MGC.st === 'fold' || (performance.now() - (MGC.lastFireAt || -1e9)) < 2500; if (!live) return false;
+  let x0 = 1e9, x1 = -1e9, j0 = 1e9, j1 = -1e9, z0 = 1e9, z1 = -1e9, cx = 0, cz = 0; for (const c of loose) { const x = (c.i + .5) * CELL, z = (c.k + .5) * CELL; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); j0 = Math.min(j0, c.j); j1 = Math.max(j1, c.j); cx += x; cz += z; }
+  cx /= loose.length; cz /= loose.length; const H = (j1 - j0 + 1) * CELL; if (LG.length < 40) LG.push('H' + H.toFixed(1)); if (H < 2.5) return false;   /* a low slab: the old rain */
+  const d = _mtA.set(MGC.dir.x, 0, MGC.dir.z); if (d.lengthSq() < 1e-4) d.set(Math.sin(player.yaw), 0, Math.cos(player.yaw)); d.normalize();
+  const half = Math.abs(d.x) * (x1 - x0) / 2 + Math.abs(d.z) * (z1 - z0) / 2 + CELL * .5, by = j0 * CELL;
+  const piv = new THREE.Vector3(cx + d.x * half, by, cz + d.z * half), axis = new THREE.Vector3(0, 1, 0).cross(d).normalize();   /* it tips AWAY from her: about the far bottom edge */
+  const g = new THREE.Group(); g.position.copy(piv); scene.add(g);
+  const m = new THREE.InstancedMesh(cellGeo, cellMat, loose.length); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(loose.length * 3), 3); m.castShadow = true; m.frustumCulled = false;
+  const L = []; loose.forEach((c, i) => { const p = new THREE.Vector3((c.i + .5) * CELL - piv.x, (c.j + .5) * CELL - piv.y, (c.k + .5) * CELL - piv.z); _mtM.makeTranslation(p.x, p.y, p.z); m.setMatrixAt(i, _mtM); _mtC.setHex(c.color); m.setColorAt(i, _mtC); L.push({ p, color: c.color, fam: c.fam }); });
+  g.add(m); const ground = groundUnder(piv.x, piv.z, by + .5);
+  MTOP.list.push({ g, m, L, piv, axis, d: d.clone(), H, th: .05, w: .25, vy: 0, ground, t: 0, by }); MTOP.n.topples++; MTOP.n.blocks += loose.length;
+  try { sfxSet('crash', .8, .55, .65); sfxSet('imp_rock', .6, .5, .6); shk('misc', .06, .3); } catch (e) {} return true; }
+function mtopTick(dt) { for (let i = MTOP.list.length - 1; i >= 0; i--) { const T = MTOP.list[i]; T.t += dt;
+    T.w += 1.5 * 24 / Math.max(2, T.H) * Math.sin(T.th) * dt * .55; T.th += T.w * dt;   /* the rod: tips faster as it goes (game gravity, eased a touch so it reads) */
+    if (T.g.position.y > T.ground) { T.vy -= 24 * dt; T.g.position.y = Math.max(T.ground, T.g.position.y + T.vy * dt); }   /* the cut base: the pivot drops to the street */
+    T.g.quaternion.setFromAxisAngle(T.axis, T.th);
+    let low = 1e9; if ((T.t * 30 | 0) % 2 === 0 || T.th > .8) { T.g.updateMatrixWorld(true); for (let k = 0; k < T.L.length; k += 7) { _mtB.copy(T.L[k].p).applyQuaternion(T.g.quaternion).add(T.g.position); low = Math.min(low, _mtB.y - groundUnder(_mtB.x, _mtB.z, _mtB.y + 1)); } }
+    if (T.th >= MTOP.crashA || (T.th > .45 && low < -.2) || T.t > 6) mtopCrash(T, i); } }
+function mtopCrash(T, i) { MTOP.list.splice(i, 1); MTOP.n.crash++; T.g.updateMatrixWorld(true);
+  const n = T.L.length, cap = COLL.cap || 260; let bs = 1; while (bs < 5 && Math.ceil(n / (bs * bs * bs)) > cap) bs++;
+  const step = bs * bs * bs, tw = T.w, R = new THREE.Vector3(); let hit = null;
+  for (let k = 0; k < n; k += step) { const B = T.L[k]; R.copy(B.p).applyQuaternion(T.g.quaternion); const w = _mtB.copy(R).add(T.g.position);
+    const v = new THREE.Vector3().crossVectors(T.axis.clone().multiplyScalar(tw), R); v.y = Math.min(v.y, 0) + T.vy * .3 + rand(.5, 3); v.x += rand(-1.2, 1.2); v.z += rand(-1.2, 1.2);   /* each piece leaves with the chunk's own swing */
+    spawnDebris(w.x, w.y, w.z, v.x, v.y, v.z, B.color, CELL * .98 * Math.max(1, Math.cbrt(step) * .9), rand(4, 7), .6, B.fam); if (!hit || w.y < hit.y) hit = w.clone(); }
+  scene.remove(T.g); T.m.dispose();
+  try { const at = T.piv.clone().addScaledVector(T.d, T.H * .6); at.y = T.ground + .3; explode(at, 3.2, 1.2, .6, false, 'xboom'); sfxSet('crash', 1, .45, .55); sfxSet('rumble', .7, .45, .5); shk('misc', .12, .45); haptic(60); } catch (e) {} }
+setTimeout(() => { try { COLL.topple = mcnTopple; } catch (e) {} }, 0);
 (function mcnLoop() { requestAnimationFrame(mcnLoop); const now = performance.now(), dt = DBG && DBG.dt ? DBG.dt : Math.min(.05, (now - (MGC.lt || now)) / 1000); MGC.lt = now; if (typeof PAUSE !== 'undefined' && PAUSE.on) return; try { mcnTick(dt); } catch (e) { if (!MGC.err) { MGC.err = String(e && e.message); console.warn('[mega]', e); } } })();
-setTimeout(() => { if (window.JAX) window.JAX.mega = { M: MGC, give: mcnGive, fire: (s = 6) => { if (MGC.ammo <= 0) mcnGive(); MGC.forceT = s; return true; }, stop: () => { MGC.forceT = 0; }, drop: (x, z) => mcnDrop(new THREE.Vector3(x != null ? x : player.pos.x + Math.sin(player.yaw) * 4, player.pos.y, z != null ? z : player.pos.z + Math.cos(player.yaw) * 4)),
+setTimeout(() => { if (window.JAX) window.JAX.mega = { M: MGC, MTOP, give: mcnGive, fire: (s = 6) => { if (MGC.ammo <= 0) mcnGive(); MGC.forceT = s; return true; }, stop: () => { MGC.forceT = 0; }, drop: (x, z) => mcnDrop(new THREE.Vector3(x != null ? x : player.pos.x + Math.sin(player.yaw) * 4, player.pos.y, z != null ? z : player.pos.z + Math.cos(player.yaw) * 4)),
   /* (debug) the nearest block building at least h m tall within R m of (x, z): its column + the block count of its structure */
   tall: (x, z, R = 30, h = 8) => { let best = null; for (const c of cells.values()) { const cx = (c.i + .5) * CELL, cz = (c.k + .5) * CELL, d = Math.hypot(cx - x, cz - z); if (d > R || d < 6) continue; const top = (c.j + 1) * CELL; if (top >= h && (!best || d < best.d)) best = { x: cx, z: cz, d, sid: c.sid, top }; }
     if (best) best.n = (structs.get(best.sid) || { size: 0 }).size; return best; } };
