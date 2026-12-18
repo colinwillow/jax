@@ -692,7 +692,7 @@ def bld_spire():
     H.dens = 1.0
     add_parapet(H, W, D, top, t, .8, C, neon=NEONC['violet'])
     add_rooftop(H, C, [('antenna', (-.1, top, -.1, .1, top + 9, .1)), ('vent', (-3.0, top, -3.0, -1.4, top + 1.0, -1.8)), ('tank', (1.2, top, -3.2, 3.2, top + 1.8, -1.6))])
-    add_sign(H, box(-3.6, top + 1.0, D / 2 - .4, 3.6, top + 3.2, D / 2 - .22), ['+z'], NEONC['pink'], C['dark'])
+    add_sign(H, box(-3.6, top + .8, D / 2 - .4, 3.6, top + 3.2, D / 2 - .22), ['+z'], NEONC['pink'], C['dark'])   # (sits ON the parapet: a sign in the air fell at the first hit)
     return H
 def plat_float():
     """a FLOATING PLATFORM: a metal deck with a neon edge + rails, four thruster pods under it, a glowing core that holds it up"""

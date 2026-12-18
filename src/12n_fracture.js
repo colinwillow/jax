@@ -258,9 +258,9 @@ function frxDist(H, i, p) { const b = H.J.big[i], cx = H.x + b.c[0], cy = b.c[1]
 function frxBlast(p, R = 2.3, power = 1) { if (!FRX.ready) return; const Hs = frxHit(p, R * 2); if (!Hs.length && !FRX.bodies.length && !FRX.debris.length) return; FRX.n.blasts++;
   const Re = R * 1.55 * Math.max(.6, power), Rc = Re * .55, out = new THREE.Vector3();
   for (const H of Hs) { let any = false;
-    for (let i = 0; i < H.nb; i++) { const st = H.bSt[i]; if (st !== 0 && st !== 1) continue; const d = frxDist(H, i, p); if (d > Re) continue; if (!any) { any = true; frxBreakHouse(H); }
+    for (let i = 0; i < H.nb; i++) { const st = H.bSt[i]; if (st !== 0 && st !== 1) continue; const d = frxDist(H, i, p), weak = FRXWEAK[H.J.parts[H.J.big[i].p].k]; if (d > (weak ? Re * 1.5 : Re)) continue;   /* (bug 2) glass / trim / signs go first: 1.5 x the reach */ if (!any) { any = true; frxBreakHouse(H); }
       const b = H.J.big[i]; out.set(H.x + b.c[0] - p.x, b.c[1] - p.y + .4, H.z + b.c[2] - p.z); const L = out.length() || 1; out.multiplyScalar(1 / L); const k = 1 - d / Re, sp = (6 + 16 * k) * power;
-      if (d < Rc || st === 1 || FRX.bodies.length >= FRX.cap * 3) frxShatter(H, i, out.clone().multiplyScalar(sp).add(_frV2.set(0, 2.5 * k, 0)), 2 + 3 * k);
+      if (d < Rc || weak || st === 1 || FRX.bodies.length >= FRX.cap * 3) frxShatter(H, i, out.clone().multiplyScalar(sp).add(_frV2.set(0, 2.5 * k, 0)), 2 + 3 * k);
       else if (FRX.phys === 'OFF') frxGone(H, i);
       else { frxCapRoom(); frxBodyMake(H, [i], out.clone().multiplyScalar(sp * .55), new THREE.Vector3(rand(-4, 4), rand(-4, 4), rand(-4, 4)).multiplyScalar(k + .3)); frxLeave(H, i); }
       if (FRX.fx < 10 && Math.random() < .35) { FRX.fx++; frxDust(H.x + b.c[0], b.c[1], H.z + b.c[2], 1.1); } }
@@ -268,6 +268,18 @@ function frxBlast(p, R = 2.3, power = 1) { if (!FRX.ready) return; const Hs = fr
   for (const B of FRX.bodies) { const d = B.p.distanceTo(p); if (d > Re * 1.2) continue; out.copy(B.p).sub(p).normalize().multiplyScalar((1 - d / (Re * 1.2)) * 9 * power); B.v.add(out); if (B.rest) { if (B.t !== 'B' || frxActive() >= FRX.cap) { B.v.set(0, 0, 0); continue; } B.rest = false; B.still = 0; B.posed = false; frxRubUnstatic(B); if (B.rb) try { B.rb.setBodyType(RPH.R.RigidBodyType.Dynamic, true); } catch (e) {} } if (B.rb) try { B.rb.setLinvel(B.v, true); } catch (e) {} }   /* settled rubble wakes only while the cap has room */
   for (const D of FRX.debris) { if (D.sink) continue; const d = D.p.distanceTo(p); if (d > Re * 1.2) continue; out.copy(D.p).sub(p).normalize().multiplyScalar((1 - d / (Re * 1.2)) * 10 * power); D.v.add(out).add(_frV2.set(0, 3, 0)); D.rest = 0; }
   frxDust(p.x, p.y, p.z, 1.6, 4); }
+// (bug 1) MELEE + SLAM (09 melSweep / slamImpact -> here): a close impact -- the small pieces within R of p fly off along dir (+ out), weak parts in reach
+// shatter whole, and a heavy one (power >= 1.4: a finisher, a smash, the slam) breaks the chunks it lands square on. Returns the pieces knocked out.
+function frxImpact(p, R, power = 1, dir = null) { if (!FRX.ready) return 0; const Hs = frxHit(p, R); let n = 0; const out = new THREE.Vector3();
+  for (const H of Hs) { const J = H.J; for (let i = 0; i < H.nb; i++) { const st = H.bSt[i]; if (st !== 0 && st !== 1) continue; const d = frxDist(H, i, p); if (d > R) continue; const b = J.big[i], weak = FRXWEAK[J.parts[b.p].k];
+      if (!n) frxBreakHouse(H); out.set(H.x + b.c[0] - p.x, b.c[1] - p.y, H.z + b.c[2] - p.z).normalize(); if (dir) out.multiplyScalar(.45).addScaledVector(dir, .9); out.y += .35;
+      const sp = (5 + 6 * power) * (1 - d / R * .5);
+      if (weak || (power >= 1.4 && d < R * .45) || FRX.lvl < 2) { frxShatter(H, i, out.clone().multiplyScalar(sp), 2); n += 4; continue; }
+      if (st === 0) frxOpen(H, i); const lp = _frV.set(p.x - H.x, p.y, p.z - H.z);
+      for (let k = b.s0; k < b.s0 + b.sn; k++) { if (H.sSt[k] !== 1) continue; const c = J.small[k].c; if ((c[0] - lp.x) ** 2 + (c[1] - lp.y) ** 2 + (c[2] - lp.z) ** 2 > R * R) continue;
+        frxSmallOut(H, k, _frV2.copy(out).multiplyScalar(sp * rand(.7, 1.2)).add(new THREE.Vector3(rand(-1.5, 1.5), rand(0, 2), rand(-1.5, 1.5))), new THREE.Vector3(rand(-12, 12), rand(-12, 12), rand(-12, 12))); n++; } }
+    if (n) { FRX.dirty = true; if (FRX.fx < 8) { FRX.fx++; frxDust(p.x, p.y, p.z, .5 + R * .3, 2); } } }
+  FRX.n.impacts = (FRX.n.impacts || 0) + (n ? 1 : 0); return n; }
 // A BULLET (09 bulletHit -> here): a few small pieces knocked out of the chunk it hit (level 1: the chunk's hit points, then the chunk)
 function frxShot(p, dir, dmg = 1) { if (!FRX.ready) return null; const Hs = frxHit(p, .3); for (const H of Hs) { const i = frxChunkAt(H, p, .04); if (i < 0) continue; FRX.n.shots++; frxBreakHouse(H);
     const J = H.J, b = J.big[i], kind = J.parts[b.p].k, v = new THREE.Vector3(-dir.x, -dir.y * .5 + .45, -dir.z).normalize().multiplyScalar(rand(4, 6.5));   /* (pass 2) a real kick back toward the gun */
@@ -285,11 +297,21 @@ function frxChunkAt(H, p, tol) { const J = H.J, lx = p.x - H.x, ly = p.y, lz = p
 function frxAt(p) { if (!FRX.ready || !FRX.on) return false; for (const H of FRX.houses) { if (!H.broken) { if (p.x > H.x + H.J.lo[0] && p.x < H.x + H.J.hi[0] && p.z > H.z + H.J.lo[2] && p.z < H.z + H.J.hi[2] && p.y < H.J.hi[1] && frxChunkAt(H, p, 0) >= 0) return true; continue; }
   if (p.x > H.x + H.J.lo[0] && p.x < H.x + H.J.hi[0] && p.z > H.z + H.J.lo[2] && p.z < H.z + H.J.hi[2] && p.y < H.J.hi[1] && frxChunkAt(H, p, 0) >= 0) return true; } return false; }
 
+const FRXLV = { k: .38, step: 1 };
+function frxLevels(H) { if (H.lv) return H.lv; const J = H.J, top = J.hi[1], h = []; for (let y = .5; y < top - .3; y += FRXLV.step) h.push(y); const a = new Float32Array(h.length), e = new Array(H.nb).fill(null);
+  J.big.forEach((b, i) => { const k = J.parts[b.p].k; if (FRXWEAK[k] || k === 'floor' || k === 'roof') return; const y0 = b.c[1] + b.lo[1], y1 = b.c[1] + b.hi[1], ar = b.v / Math.max(.1, y1 - y0);   /* walls, posts, the chimney, the foundation carry */
+    let k0 = -1, k1 = -1; h.forEach((y, k) => { if (y0 <= y && y1 >= y) { if (k0 < 0) k0 = k; k1 = k; a[k] += ar; } }); if (k0 >= 0) e[i] = [k0, k1, ar]; });
+  return (H.lv = { h, a, e }); }
 // ---------------------------------------------------------------- THE SUPPORT GRAPH: from the ground through the standing chunks; weak parts are held, never holding
 function frxSupport() { FRX.dirty = false; const t0 = performance.now();
   for (const H of FRX.houses) { if (!H.broken) continue; const J = H.J, n = H.nb, up = new Uint8Array(n), alive = i => { const s = H.bSt[i]; return s === 0 || (s === 1 && H.bLeft[i] > J.big[i].sn * .5); }; const q = [];
     for (let i = 0; i < n; i++) if (alive(i) && J.big[i].a && !FRXWEAK[J.parts[J.big[i].p].k]) { up[i] = 1; q.push(i); }
-    while (q.length) { const i = q.pop(); if (FRXWEAK[J.parts[J.big[i].p].k]) continue; for (const j of J.big[i].n) if (!up[j] && alive(j)) { up[j] = 1; q.push(j); } }
+    while (q.length) { const i = q.pop(), wi = FRXWEAK[J.parts[J.big[i].p].k]; for (const j of J.big[i].n) if (!up[j] && alive(j) && (!wi || FRXWEAK[J.parts[J.big[j].p].k])) { up[j] = 1; q.push(j); } }   /* a weak part holds only other weak parts (glass in its frame), never a wall */
+    // (bug 3, his: "a whole floor wiped out and the building above just hangs") STRUCTURE: at every 1 m level, the standing load-bearing cross-section
+    // (strong chunks spanning it: volume / height) vs the intact one; the LOWEST level under FRXLV.k loses everything wholly above it (it falls too)
+    if (J.lo[1] < .5) { const L = frxLevels(H), cur = new Float32Array(L.h.length); for (let i = 0; i < n; i++) { if (!alive(i)) continue; const e = L.e[i]; if (e) for (let k = e[0]; k <= e[1]; k++) cur[k] += e[2]; }
+      let fail = -1; for (let k = 0; k < L.h.length; k++) if (L.a[k] > .05 && cur[k] < L.a[k] * FRXLV.k) { fail = k; break; } H.lvFail = fail;
+      if (fail >= 0) { const y = L.h[fail]; for (let i = 0; i < n; i++) if (up[i] && J.big[i].c[1] + J.big[i].lo[1] >= y - .05) up[i] = 0; } }
     // the rest falls: one body per island
     const seen = new Uint8Array(n); let falls = 0;
     for (let i = 0; i < n; i++) { if (up[i] || seen[i] || !alive(i)) continue; const isl = [], st = [i]; seen[i] = 1;
@@ -303,7 +325,10 @@ function frxFall(H, isl) { // an unsupported island: the opened chunks in it go 
   const keep = []; for (const i of isl) { if (H.bSt[i] === 1) { const b = H.J.big[i]; for (let k = b.s0; k < b.s0 + b.sn; k++) if (H.sSt[k] === 1) frxSmallOut(H, k, _frV.set(rand(-.6, .6), 0, rand(-.6, .6))); H.bSt[i] = 4; } else keep.push(i); }
   if (!keep.length) return; for (const i of keep) frxLeave(H, i);
   if (FRX.phys === 'OFF') { for (const i of keep) frxGone(H, i); return; }
-  if (keep.length > 1 || FRX.lvl >= 1) { frxCapRoom(); const B = frxBodyMake(H, keep, new THREE.Vector3(rand(-.4, .4), -.5, rand(-.4, .4)), new THREE.Vector3(rand(-.3, .3), rand(-.2, .2), rand(-.3, .3))); B.fall = 1;
+  if (keep.length > 160) { keep.sort((a, b) => H.J.big[a].c[1] - H.J.big[b].c[1]); const g = Math.ceil(keep.length / 130); for (let k = 0; k < g; k++) frxFallBody(H, keep.slice(Math.floor(k * keep.length / g), Math.floor((k + 1) * keep.length / g))); return; }   /* (bug 3) a tall top falls as storey slabs */
+  frxFallBody(H, keep); }
+function frxFallBody(H, keep) {
+  { frxCapRoom(); const B = frxBodyMake(H, keep, new THREE.Vector3(rand(-.4, .4), -.5, rand(-.4, .4)), new THREE.Vector3(rand(-.3, .3), rand(-.2, .2), rand(-.3, .3))); B.fall = 1;
     if (FRX.fx < 10) { FRX.fx++; frxDust(B.p.x, B.p.y, B.p.z, 1.5, 2); } if (keep.length >= 15 && typeof player !== 'undefined') shk('collapse', 1, B.p.distanceTo(player.pos)); } }   /* (SCREEN SHAKE) a building coming down close by */
 // a body that lands hard breaks: an island into a few slabs (by its long axis), a chunk into its small pieces (level 2)
 function frxBodyBreak(B, why) { const H = B.H; if (B.t === 'C' && B.ids.length > 1) {
@@ -454,4 +479,4 @@ setTimeout(() => { if (!FRX.on) return; const save = (k, v) => { try { localStor
   if (typeof perfRow === 'function') { const b = document.createElement('button'), lbl = () => { b.textContent = 'FRACTURE PHYSICS: ' + FRX.phys + (FRX.phys === 'RAPIER' ? ' (big) + OWN (small)' : FRX.phys === 'OWN' ? ' (all, light solver)' : ' (pieces just vanish)'); };
     lbl(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FRX.phys = FRX.phys === 'RAPIER' ? 'OWN' : FRX.phys === 'OWN' ? 'OFF' : 'RAPIER'; save('jax.frxphys', FRX.phys); lbl(); frxReset(); }); perfRow('MISC', b);
     const r = document.createElement('button'); r.textContent = 'FRACTURE: RESET (all houses whole)'; r.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); frxReset(); }); perfRow('MISC', r); } }, 1500);
-try { Object.assign(JAX, { frx: FRX, frxBlast: (x, y, z, R = 2.3, pw = 1) => { const p = new THREE.Vector3(x, y, z); explode(p, R, pw); }, frxShot: (x, y, z, dx = 0, dy = 0, dz = -1) => frxShot(new THREE.Vector3(x, y, z), new THREE.Vector3(dx, dy, dz).normalize(), 1), frxReset, frxSupport, frxIvy, IVY, solidAt: p => solidAt(new THREE.Vector3(p.x, p.y, p.z)), STATIC, frxCam: y => { camYaw = y; } }); } catch (e) {}
+try { Object.assign(JAX, { frx: FRX, frxBlast: (x, y, z, R = 2.3, pw = 1) => { const p = new THREE.Vector3(x, y, z); explode(p, R, pw); }, frxShot: (x, y, z, dx = 0, dy = 0, dz = -1) => frxShot(new THREE.Vector3(x, y, z), new THREE.Vector3(dx, dy, dz).normalize(), 1), frxReset, frxSupport, frxImpact, FRXLV, frxKillBand: (hi, y0, y1, keepX) => { const H = FRX.houses[hi]; frxBreakHouse(H); let n = 0; H.J.big.forEach((b, i) => { const k = H.J.parts[b.p].k; if (FRXWEAK[k] || (H.bSt[i] !== 0)) return; if (b.c[1] < y0 || b.c[1] > y1) return; if (keepX != null && b.c[0] > keepX) return; frxGone(H, i); n++; }); FRX.dirty = true; return n; }, frxIvy, IVY, solidAt: p => solidAt(new THREE.Vector3(p.x, p.y, p.z)), STATIC, frxCam: y => { camYaw = y; } }); } catch (e) {}

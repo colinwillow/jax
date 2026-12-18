@@ -183,6 +183,7 @@ setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) 
 function slamImpact(p, h = 1) { try { if (typeof arnBlast === 'function') arnBlast(p, 2.2 + Math.min(4, h * .25), 1.2); } catch (e) {} /* (05y) the slam launches the arena ball */ cyScore('slam', { h }); /* (1013) the score bus (08d): wall-run slams + multi-kill slams */
   const pl = GF.local ? p.clone() : null; if (pl) gfW(p, p); // (build 238) called from her local frame: the crater digs along HER down (pl), everything else at the world point p
   const k = clamp((h - SLAM.lowH) / (SLAM.highH - SLAM.lowH), 0, 1), RR = SLAM.R * (1 + k * 1.6);
+  if (typeof FRX !== 'undefined' && FRX.on) try { frxImpact(p, RR * 1.1, 1.6 + k, null); } catch (e) {}   /* (12n) the slam breaks the fractured buildings round it */
   warpSlam(p, k); voxWarpSlam(p, k); /* GRID WARP (03b): the slam hits the grid; (build 278) the voxel planet's too (02b) */
   for (const PR of PROPS) if (PR.alive && Math.hypot(PR.c.x - p.x, PR.c.z - p.z) < RR + .5 && Math.abs(PR.c.y - p.y) < 2) smashProp(PR, PR.c.clone().sub(p));
   for (const G of golems) if (G.alive && G.drop <= 0) { const d = Math.hypot(G.pos.x - p.x, G.pos.z - p.z); if (d < RR && Math.abs(G.pos.y - p.y) < 1.6 + k) { hurtGolem(G, SLAM.dmg + Math.round(k * 3), G.pos.clone().sub(p)); G.vel.y = Math.max(G.vel.y, (7 + k * 6) * (1 - d / RR) + 3); } }
@@ -674,6 +675,7 @@ function melSweep(m) {
     { if (typeof hbMelee === 'function' && !m.hitT.has(HB) && hbMelee(b, push)) { m.hitT.set(HB, m.t); at.copy(b); hit++; hm = 'metal'; } } /* (Dec 9) her melee knocks the helper robot (05w) */
     { const CC = craneAt(b, .15); if (CC && !m.hitT.has(CC)) { m.hitT.set(CC, m.t); craneHurt(CC, CR.melee, b.clone()); at.copy(b); hit++; hm = 'metal'; } } // (build 202) the crane (05c)
     { const HV = hiveAt(b, .15); if (HV && !m.hitT.has(HV)) { m.hitT.set(HV, m.t); hiveHurt(HV, 3, b.clone()); at.copy(b); hit++; hm = 'robot'; } } // (build 216) the hive (05d)
+    if (typeof FRX !== 'undefined' && FRX.on && !m.hitT.has(FRX)) { const fn = frxImpact(b, sword ? .5 : m.sm ? .75 : .55, m.fin || m.sm ? 1.5 : 1, push); if (fn) { m.hitT.set(FRX, m.t); at.copy(b); cut += Math.min(4, fn); hm = hm || 'stone'; } }   /* (12n) the fractured buildings take her melee */
     // the blocks it passes through (the sword cuts; fists knock out a few)
     for (let s = 0; s <= 2; s++) { const q = _k.copy(a).lerp(b, s / 2), R = sword ? .32 : .24;
       for (let ii = Math.floor((q.x - R) / CELL); ii <= Math.floor((q.x + R) / CELL); ii++) for (let jj = Math.max(0, Math.floor((q.y - R) / CELL)); jj <= Math.floor((q.y + R) / CELL); jj++) for (let kk = Math.floor((q.z - R) / CELL); kk <= Math.floor((q.z + R) / CELL); kk++) {
