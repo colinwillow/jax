@@ -77,6 +77,72 @@ later, for wayfinding.
 Debug view idea (from the sheet): draw each tile's glass cube + its open faces as arrows (a perf switch in `?sb=city2`), so a laid path reads at a
 glance.
 
+## The long palette (his six further sheets, `images/reference/tiles/voxel_*.jpg`)
+
+All the sheets use **32 m cubes** (our tile size). Two of them stack **3 tiers**: Z = -1 (a lower chasm, below the street), Z = 0 (the street /
+mid level) and Z = +1 (the upper sky level). So layers run -1 / 0 / +1, each 32 m, and a TOP / BOTTOM face joins tiers. `grid_layout_AtoG` lays
+tiles A - G on the floor grid with a valid route (IN -> A -> B -> C -> D -> E -> OUT, entry W, exit E).
+
+**How to read this list:**
+- Faces are written as `side: verb @ height` (h in m above the tile floor); `-` means closed.
+- "Tz" is the tier.
+- The Tripo column says what model the tile needs; `blocks` means our own block / street kit is enough.
+
+### City (`editor_outpost_arch`, `grid_layout_AtoG`, `system_concept`)
+
+| id | tile | faces (W / E / N / S / top / bottom) | Tripo |
+|---|---|---|---|
+| A | sliding hazard platform (BUILT) | jump@2 / jump@2 / - / - / - / - | blocks |
+| B | scaffold stairs + breakaway gantry | walk@0 / jump@6 / - / - / - / - | "steel scaffold stair tower, 2 flights, yellow handrails, grated landings, hazard tape" |
+| C | dark arch portal (landmark) | walk@0 / walk@0 / - / - / - / - (+ portal link) | prompt 7 (the megastructure arch) |
+| D | elevated highway / suspended roadway | ride@6 / ride@6 / - / - / - / - | blocks + street kit (a raised `streetGeo`, pillars) |
+| E | pond + hill (natural) | walk@0 all four | prompt 1 / 2 / 4 (rock island, knoll, pond basin) |
+| F | open-air sky cube: a ship lowering a crate | jump@6 / jump@6 / - / - / - / fall | "boxy cargo dropship hovering, winch cable, a wooden crate hanging" |
+| G | breakaway hazard platforms | jump@3 / jump@3 / - / - / - / fall | blocks (they crumble a beat after she lands) |
+| H | multi-storey outpost / habitat building | walk@0 / walk@6 (roof) / walk@0 / - / - / - | "stacked cyberpunk outpost, 3 storeys, balconies, pipes, a neon shop sign, rooftop deck" |
+
+### Factory tiers (`chasm_factory_skyrail_3tier`, `industrial_megafactory_3tier`)
+
+| id | tile (tier) | faces | Tripo |
+|---|---|---|---|
+| F1 | lower dock + sludge canal (Tz -1) | walk@0 / walk@0 / - / - / up (lift) / - | "industrial canal dock, sludge water, a cargo barge with containers, a yellow dock crane" |
+| F2 | vertical lift shaft + spiral gantry (Tz -1..+1) | walk@0 / - / - / - / climb / climb | "open steel lift shaft frame, cage elevator, spiral stair wrapped round it" |
+| F3 | magnetic conveyor + smelter rig (Tz 0) | walk@0 / walk@0 / - / - / - / - | "factory floor, conveyor belt, glowing orange smelter, robot arms, hazard floor stripes" |
+| F4 | sky-rail bridge + junction (Tz +1) | ride@0 / ride@0 / - / - / - / - | "elevated mag-rail track junction, gantry arch over it, a small 2-car rail tram" |
+| F5 | heavy pipeline junction + pump (Tz 0 / -1) | climb / climb / - / - / - / - | prompt 19 (pipe bundle), plus "pump house with valve wheels" |
+| F6 | multi-level factory outpost (Tz 0) | walk@0 / walk@6 / - / - / - / - | "two-storey factory control block, satellite dish, solar panels, neon sign" |
+| F7 | collapsed hazard breakaway (Tz 0) | jump@2 / jump@2 / - / - / - / fall | blocks (a collapsing floor, rope-net remains) |
+| F8 | sky-highway overpass + interchange (Tz +1) | ride@0 / ride@0 / - / - / - / - | blocks + street kit (a curved raised road) |
+| F9 | void portal landmark (Tz 0) | walk@0 / walk@0 / - / - / - / - | "massive industrial portal frame, hazard bands, violet void energy, cables" |
+| F10 | sub-level slum (Tz -1) | walk@0 / walk@0 / walk@0 / - / - / - | "makeshift shanty stack, corrugated sheets, string lights, ladders" |
+| F11 | sky-ship dock + crane (Tz +1) | walk@0 / fly / - / - / - / - | prompt 16 (docked freighter), plus "tower crane on a dock pad" |
+
+### Sky (`sky_station`: floating tiles, NO portals)
+
+| id | tile | faces | Tripo |
+|---|---|---|---|
+| S1 | moving sky-gantry | jump@0 / jump@0 / - / - / - / fall | blocks (A's mechanism on a floating deck) |
+| S2 | mooring tower + spiral stairs | climb / walk@12 / - / - / - / - | "slim mooring mast, a spiral stair round it, a docking ring at the top" |
+| S3 | aerial tram + rope suspension bridge | walk@0 / walk@0 / - / - / - / fall | "rope suspension bridge with plank deck; a small cable-car gondola" |
+| S4 | cloud-harvester aerostat | jump@6 / jump@6 / - / - / - / fall | "blimp-like aerostat with collector fins and a hanging platform" |
+| S5 | mag-lev track | ride@0 / ride@0 / - / - / - / - | blocks (a rail line + a moving car) |
+| S6 | solar outpost | walk@0 / walk@0 / - / - / - / - | "small floating outpost, solar panel wings, antenna" |
+| S7 | wind turbines | walk@0 / walk@0 / - / - / - / - | "slender wind turbine, 3 blades, cyberpunk paint, blinking tip" |
+| S8 | pure cloud cube (air) | fly all four / - / fall | prompt 6 (cloud bank) |
+
+### Hydro (`hydro_reclamation`; fits the nature theme)
+
+| id | tile | faces | Tripo |
+|---|---|---|---|
+| H1 | gantry crane | walk@0 / walk@0 / - / - / climb / - | "harbour gantry crane, rail wheels, hazard stripes" |
+| H2 | wind-turbine scaffold | climb / climb / - / - / - / - | the S7 turbine on a scaffold |
+| H3 | sluice spillway + waterfall | walk@0 / walk@4 / - / - / - / - | "concrete sluice gate, a spillway with a waterfall notch" |
+| H4 | overgrown greenhouse dome | walk@0 / walk@0 / walk@0 / - / - / - | "glass geodesic greenhouse dome, broken panes, overgrown with vines and trees" |
+| H5 | mag-lev rail (hydro) | ride@0 / ride@0 / - / - / - / - | blocks (S5) |
+| H6 | flooded canal + barge | ride (barge) / ride / - / - / - / - | "flat river barge, cargo crates, a small wheelhouse" |
+| H7 | silos + pipes | climb / walk@0 / - / - / - / - | "row of industrial silos linked by catwalks and pipes" |
+| H8 | harbour outpost | walk@0 / walk@0 / walk@0 / - / - / - | "harbour office on stilts, a jetty, rope coils, a neon sign" |
+
 ## Tile 1: MOVING PLATFORM (built)
 
 ```js
