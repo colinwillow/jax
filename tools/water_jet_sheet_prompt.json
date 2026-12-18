@@ -1,0 +1,11 @@
+{
+"model": "gpt-image-2",
+"size": "1024x1024",
+"quality": "high",
+"n": 1,
+"background": "opaque",
+"out": "textures/fx/water_jet_sheet.png",
+"alpha": "luma",
+"prompt": "A game VFX sprite sheet for a pressurised WATER JET: a precise 4x4 grid of 16 separate water sprites on a pure black background, each centered in its own equal square cell with generous black margin, nothing touching the cell edges, no grid lines. Row 1: four horizontal segments of a glossy rope of water flowing left to right, each a slightly different wobble, translucent cyan-blue water with bright white highlights and a darker blue edge, thicker in the middle, broken ends. Row 2: four clusters of round water droplets of mixed sizes, each droplet glossy with a white specular glint, translucent blue. Row 3: four splash bursts seen from the side, a crown of water spraying up and outward with flying droplets, white foam at the base, getting wider frame to frame. Row 4: two soft pale blue-white mist puffs (very soft, low opacity, airy), then two billowing white steam clouds (soft, rising, wispy edges). Hand-painted, painterly, soft brush strokes, stylised anime game VFX, clean silhouettes, no text. High contrast against black.",
+"then": "saved as .webp (q88) next to it: the game loads textures/fx/water_jet_sheet.webp"
+}

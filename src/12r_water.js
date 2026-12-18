@@ -11,17 +11,26 @@
 //   spots grow faster. WET PATCHES: dark, glossy ground with a fake neon reflection + ripples where it lands (one instanced draw, a ring of 40; they dry
 //   over ~40 s). TANK: a bar under the crosshair (~10 s of water; refills when she stops; full from a pickup). HISS: a noise loop (a hiss + a water rush).
 //   Debug: JAX.water (WTR, fire(on, x, z), sow(), stat()).
-const WTR = { tank: 1, drain: .1, regen: .07, regenWait: 1, range: 12, sp: 16, up: .13, g: 11, push: .9, knockAt: .25, last: -9, shots: 0, hits: 0, out: 0, knocked: 0, watered: 0, seeds: 0, wet: [], wi: 0, snd: null, hud: null, N: 600, i: 0, P: null };
+const WTR = { tank: 1, drain: .1, regen: .07, regenWait: 1, range: 12, sp: 16, up: .13, g: 11, push: .9, knockAt: .25, last: -9, shots: 0, hits: 0, out: 0, knocked: 0, watered: 0, seeds: 0, wet: [], wi: 0, snd: null, hud: null, N: 700, i: 0, P: null };
 const _wtA = new THREE.Vector3(), _wtB = new THREE.Vector3(), _wtV = new THREE.Vector3(), _wtD = new THREE.Vector3(), _wtH = new THREE.Vector3(), _wtQ = new THREE.Vector3(), _wtS = [];
 for (let k = 0; k < 24; k++) _wtS.push(new THREE.Vector3());
 const _wtM = new THREE.Vector2(), _wtPl = new THREE.Plane(), _wtUp = new THREE.Vector3(0, 1, 0);
-function wtrPool() { if (WTR.P) return WTR.P; const n = WTR.N, g = new THREE.BufferGeometry(), p = new Float32Array(n * 3).fill(-999), a = new Float32Array(n);
-  g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('aA', new THREE.BufferAttribute(a, 1)); g.attributes.position.setUsage(THREE.DynamicDrawUsage); g.attributes.aA.setUsage(THREE.DynamicDrawUsage);
-  const m = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, toneMapped: false, uniforms: { uScale: { value: 400 } },
-    vertexShader: 'attribute float aA; uniform float uScale; varying float vA; void main() { vA = aA; vec4 mv = modelViewMatrix * vec4(position, 1.); gl_PointSize = (.14 + .22 * fract(aA * 7.)) * (.5 + .5 * fract(aA * 3.1)) * uScale / max(-mv.z, .5); gl_Position = projectionMatrix * mv; }',
-    fragmentShader: 'varying float vA; void main() { vec2 q = gl_PointCoord - .5; float d = dot(q, q) * 4.; if (d > 1.) discard; float a = min(1., floor(vA) * .25); float hl = smoothstep(.5, 0., length(q - vec2(-.12, -.14)) * 2.6);'
-      + ' gl_FragColor = vec4(mix(vec3(.35, .62, .95), vec3(.92, .98, 1.), (1. - d) * .5 + hl * .5), (1. - d * d) * .55 * a); }' }));
-  m.frustumCulled = false; m.renderOrder = 5; m.name = 'water_jet'; m.visible = false; scene.add(m); return WTR.P = { m, p, a, v: new Float32Array(n * 3), life: new Float32Array(n), live: 0 }; }
+// THE POOL: one Points draw, its sprites cut from the painted sheet (textures/fx/water_jet_sheet.webp, tools/water_jet_sheet_prompt.json, 4 x 4):
+//   cells 0-3 ROPE segments (turned along their own screen-space motion), 4-7 DROPLET clusters, 8-11 a SPLASH burst (its 4 frames over its life), 12-13 MIST, 14-15 STEAM.
+//   kinds: 0 rope, 1 drops, 2 splash, 3 mist, 4 steam (size s0 -> s1 + alpha over life, own gravity)
+function wtrPool() { if (WTR.P) return WTR.P; const n = WTR.N, g = new THREE.BufferGeometry(), p = new Float32Array(n * 3).fill(-999), v = new Float32Array(n * 3), c = new Float32Array(n), sz = new Float32Array(n), a = new Float32Array(n);
+  for (const [k, arr, w] of [['position', p, 3], ['aV', v, 3], ['aC', c, 1], ['aS', sz, 1], ['aA', a, 1]]) { g.setAttribute(k, new THREE.BufferAttribute(arr, w)); g.attributes[k].setUsage(THREE.DynamicDrawUsage); }
+  const tex = texL.load('./textures/fx/water_jet_sheet.webp?v=' + BUILD); tex.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uMap: { value: tex }, uScale: { value: 400 }, uAsp: { value: 1 } },
+    vertexShader: 'attribute vec3 aV; attribute float aC, aS, aA; uniform float uScale, uAsp; varying float vC, vA, vR; void main() { vC = aC; vA = aA; vec4 mv = modelViewMatrix * vec4(position, 1.); vec4 p0 = projectionMatrix * mv, p1 = projectionMatrix * (modelViewMatrix * vec4(position + aV * .04, 1.));'
+      + ' vec2 d = (p1.xy / max(p1.w, .01) - p0.xy / max(p0.w, .01)) * vec2(uAsp, 1.); vR = atan(d.y, d.x); gl_PointSize = aS * uScale / max(-mv.z, .3); gl_Position = p0; }',
+    fragmentShader: 'uniform sampler2D uMap; varying float vC, vA, vR; void main() { if (vA <= .003) discard; vec2 q = gl_PointCoord - .5; q.y = -q.y; if (vC < 3.5) { float c = cos(vR), s = sin(vR); q = vec2(c * q.x + s * q.y, -s * q.x + c * q.y); } q += .5;'
+      + ' if (q.x < 0. || q.x > 1. || q.y < 0. || q.y > 1.) discard; float f = floor(vC + .5); vec2 cell = vec2(mod(f, 4.), 3. - floor(f / 4.)); vec4 c = texture2D(uMap, (cell + q) / 4.); if (c.a < .03) discard; gl_FragColor = vec4(c.rgb, c.a * vA); }' }));
+  m.frustumCulled = false; m.renderOrder = 5; m.name = 'water_jet'; m.visible = false; scene.add(m);
+  return WTR.P = { m, p, v, c, sz, a, life: new Float32Array(n), l0: new Float32Array(n).fill(1), k: new Uint8Array(n), s0: new Float32Array(n), s1: new Float32Array(n), gk: new Float32Array(n), cb: new Float32Array(n), live: 0 }; }
+// one sprite into the pool
+function wtrPut(kind, x, y, z, vx, vy, vz, life, s0, s1, gk, cell) { const P = wtrPool(), i = WTR.i = (WTR.i + 1) % WTR.N; P.p[i * 3] = x; P.p[i * 3 + 1] = y; P.p[i * 3 + 2] = z; P.v[i * 3] = vx; P.v[i * 3 + 1] = vy; P.v[i * 3 + 2] = vz;
+  P.life[i] = P.l0[i] = life; P.k[i] = kind; P.s0[i] = s0; P.s1[i] = s1; P.gk[i] = gk; P.cb[i] = cell; P.c[i] = cell; P.sz[i] = s0; P.a[i] = 0; P.live = 1; P.m.visible = true; return i; }
 // the arc from the muzzle: samples (every .05 s) to the first solid touch; returns the count (the last one = the hit point, in _wtH) + the flight time
 function wtrArc(from, v0) { let n = 0, t = 0, hit = false; const dt = .05; _wtS[n++].copy(from);
   while (n < _wtS.length && t < 1.15) { t += dt; const q = _wtS[n].set(from.x + v0.x * t, from.y + v0.y * t - .5 * WTR.g * t * t, from.z + v0.z * t);
@@ -37,14 +46,16 @@ function wtrShot(from, dir) { const now = clock; if (typeof FLM !== 'undefined' 
         sp = Math.min(WTR.sp, Math.max(4, Math.sqrt(WTR.g * D * D / (2 * ch * ch * dy)))); } } } catch (e) {}   /* (the exact ballistic speed for that ground distance from the muzzle's height) */
   WTR.spU = sp; const v0 = _wtB.copy(dir); v0.y += WTR.up; v0.normalize().multiplyScalar(sp); const n = wtrArc(from, v0), T = WTR.tHit, H = _wtH;
   // the droplets: born along the curve (its position + velocity at a random time), a little spread that grows with the time; they die at the hit
-  const P = wtrPool(); for (let k = 0; k < 14; k++) { const i = WTR.i = (WTR.i + 1) % WTR.N, t0 = k === 0 ? rand(0, .04) : Math.random() * T * .95, j = .25 + 2.2 * t0;
-    P.p[i * 3] = from.x + v0.x * t0 + rand(-.04, .04) * j; P.p[i * 3 + 1] = from.y + v0.y * t0 - .5 * WTR.g * t0 * t0 + rand(-.04, .04) * j; P.p[i * 3 + 2] = from.z + v0.z * t0 + rand(-.04, .04) * j;
-    P.v[i * 3] = v0.x + rand(-1, 1) * j * .5; P.v[i * 3 + 1] = v0.y - WTR.g * t0 + rand(-1, 1) * j * .4; P.v[i * 3 + 2] = v0.z + rand(-1, 1) * j * .5; P.life[i] = Math.max(.03, T - t0 + rand(-.03, .05)); P.a[i] = 4 + Math.random() * .99; }
-  P.m.material.uniforms.uScale.value = renderer.domElement.height * .5 / Math.tan(camera.fov * Math.PI / 360);
-  P.live = 1; P.m.visible = true;
-  // the hit: splash flecks + a mist now and then
-  if (WTR.hitOk) { try { for (let k = 0; k < 2; k++) spawnDebris(H.x + rand(-.2, .2), H.y + .08, H.z + rand(-.2, .2), rand(-1.6, 1.6) + v0.x * .08, rand(1.2, 2.8), rand(-1.6, 1.6) + v0.z * .08, 0xcfeaff, rand(.03, .06), rand(.25, .45), 4); } catch (e) {}
-    if (WTR.shots % 3 === 0) try { puff(H.clone().setY(H.y + .25), new THREE.Vector3(rand(-.6, .6), rand(.4, 1), rand(-.6, .6)), rand(.7, 1.1), .5, 1.8, 0xe8f4ff, 0xb8d4ee, false, .28, 1.5, .3); } catch (e) {} }
+  // the stream: ROPE segments + DROPLET clusters born along the curve (its position + velocity at a random time; a spread that grows with the time); they die at the hit
+  for (let k = 0; k < 13; k++) { const t0 = k === 0 ? rand(0, .04) : Math.random() * T * .95, j = .25 + 2.2 * t0, u = t0 / Math.max(T, .05), drop = Math.random() < .12 + .5 * u;
+    wtrPut(drop ? 1 : 0, from.x + v0.x * t0 + rand(-.04, .04) * j, from.y + v0.y * t0 - .5 * WTR.g * t0 * t0 + rand(-.04, .04) * j, from.z + v0.z * t0 + rand(-.04, .04) * j,
+      v0.x + rand(-1, 1) * j * .5, v0.y - WTR.g * t0 + rand(-1, 1) * j * .4, v0.z + rand(-1, 1) * j * .5, Math.max(.03, T - t0 + rand(-.03, .05)),
+      drop ? rand(.35, .6) : (.38 + .5 * u) * rand(.9, 1.15), drop ? rand(.5, .8) : (.45 + .55 * u), 1, drop ? 4 + (Math.random() * 4 | 0) : (Math.random() * 4 | 0)); }
+  { const P = WTR.P; P.m.material.uniforms.uScale.value = renderer.domElement.height * .5 / Math.tan(camera.fov * Math.PI / 360); P.m.material.uniforms.uAsp.value = renderer.domElement.width / Math.max(1, renderer.domElement.height); }
+  // the hit: a SPLASH burst now and then (its 4 frames), splash flecks, a MIST puff drifting off
+  if (WTR.hitOk) { if (WTR.shots % 2 === 0) wtrPut(2, H.x + rand(-.15, .15), H.y + .35, H.z + rand(-.15, .15), 0, 0, 0, rand(.3, .42), rand(.7, .9), rand(1.3, 1.7), 0, 8);
+    try { if (WTR.shots % 2 === 1) spawnDebris(H.x + rand(-.2, .2), H.y + .08, H.z + rand(-.2, .2), rand(-1.6, 1.6) + v0.x * .08, rand(1.2, 2.8), rand(-1.6, 1.6) + v0.z * .08, 0xcfeaff, rand(.03, .06), rand(.25, .45), 4); } catch (e) {}
+    if (WTR.shots % 3 === 0) wtrPut(3, H.x + rand(-.3, .3), H.y + rand(.2, .5), H.z + rand(-.3, .3), rand(-.5, .5) + v0.x * .03, rand(.25, .6), rand(-.5, .5) + v0.z * .03, rand(.7, 1), rand(.8, 1.1), rand(1.8, 2.4), -.02, 12 + (Math.random() * 2 | 0)); }
   const dh = _wtD.set(dir.x, 0, dir.z); if (dh.lengthSq() < 1e-6) dh.set(0, 0, 1); dh.normalize(); const ph = dh.clone();
   // ENEMIES on the stream: shoved along it, a soaked small one knocked over; a burning one goes out
   for (const G of golems) { if (!G.alive || G.drop > 0 || !G.pos) continue; _wtQ.copy(G.pos); _wtQ.y += (G.cy || .8); if (wtrNear(_wtQ, n) > (G.r || .6) + .45) continue;
@@ -66,7 +77,7 @@ function wtrShot(from, dir) { const now = clock; if (typeof FLM !== 'undefined' 
   if (typeof FLM !== 'undefined' && FLM.scorch) for (const s of FLM.scorch) { if (Math.hypot(s.x - H.x, s.z - H.z) > s.r + .8) continue; if (now - s.t < 25) { s.t = now - 25; try { flmScorchPut(s); } catch (e) {} if (Math.random() < .5) wtrSteam(new THREE.Vector3(s.x, s.y + .1, s.z)); } }
   // a WET PATCH where it lands (on the ground, not a wall)
   if (WTR.hitOk) wtrWetAt(H); }
-function wtrSteam(p) { WTR.steamN = (WTR.steamN || 0) + 1; try { for (let k = 0; k < 3; k++) puff(p.clone().add(new THREE.Vector3(rand(-.3, .3), rand(0, .4), rand(-.3, .3))), new THREE.Vector3(rand(-.4, .4), rand(1.2, 2.2), rand(-.4, .4)), rand(1, 1.6), .4, 1.6, 0xf2f4f8, 0xb8bcc6, false, .4, 1.2, .8); } catch (e) {}
+function wtrSteam(p) { WTR.steamN = (WTR.steamN || 0) + 1; for (let k = 0; k < 3; k++) wtrPut(4, p.x + rand(-.3, .3), p.y + rand(0, .4), p.z + rand(-.3, .3), rand(-.35, .35), rand(1, 1.8), rand(-.35, .35), rand(1, 1.5), rand(.7, 1), rand(2, 2.8), -.03, 14 + (Math.random() * 2 | 0));
   if (clock - (WTR.hssT || 0) > .25) { WTR.hssT = clock; try { sfxSet('ui', .18, .35, .45, p); } catch (e) {} } }
 // WET PATCHES: dark glossy ground + a fake neon sky reflection + ripples while fresh; one instanced draw, a ring of 40; dry over ~40 s
 let wtrWetM = null; const WTWN = 40;
@@ -89,9 +100,12 @@ function wtrWetPut(s) { const m = wtrWetMesh(), M = new THREE.Matrix4().compose(
 function wtrTick(dt) { const now = clock, firing = now - WTR.last < .12 && weapon() === 'water';
   if (wtrWetM) wtrWetM.material.uniforms.uT.value = now;
   if (!firing && now - WTR.last > WTR.regenWait) WTR.tank = Math.min(1, WTR.tank + WTR.regen * dt);
-  const P = WTR.P; if (P && P.live) { let live = 0; for (let i = 0; i < WTR.N; i++) { if (P.life[i] <= 0) continue; P.life[i] -= dt; if (P.life[i] <= 0) { P.p[i * 3 + 1] = -999; continue; } live++;
-      P.v[i * 3 + 1] -= WTR.g * dt; P.p[i * 3] += P.v[i * 3] * dt; P.p[i * 3 + 1] += P.v[i * 3 + 1] * dt; P.p[i * 3 + 2] += P.v[i * 3 + 2] * dt; }
-    P.m.geometry.attributes.position.needsUpdate = P.m.geometry.attributes.aA.needsUpdate = true; WTR.liveN = live; if (!live) { P.live = 0; P.m.visible = false; } }
+  const P = WTR.P; if (P && P.live) { let live = 0; for (let i = 0; i < WTR.N; i++) { if (P.life[i] <= 0) continue; P.life[i] -= dt; if (P.life[i] <= 0) { P.p[i * 3 + 1] = -999; P.a[i] = 0; continue; } live++;
+      const k = P.k[i], u = 1 - P.life[i] / P.l0[i]; P.v[i * 3 + 1] -= WTR.g * P.gk[i] * dt; if (k >= 3) { const dr = Math.exp(-dt * 1.2); P.v[i * 3] *= dr; P.v[i * 3 + 2] *= dr; }
+      P.p[i * 3] += P.v[i * 3] * dt; P.p[i * 3 + 1] += P.v[i * 3 + 1] * dt; P.p[i * 3 + 2] += P.v[i * 3 + 2] * dt; P.sz[i] = P.s0[i] + (P.s1[i] - P.s0[i]) * (k >= 2 ? Math.sqrt(u) : u);
+      P.a[i] = k <= 1 ? Math.min(1, u * 10 + .3) * .9 : k === 2 ? Math.pow(1 - u, 1.3) : k === 3 ? Math.min(1, u * 4) * (1 - u) * .55 : Math.min(1, u * 5) * (1 - u) * .8;
+      if (k === 2) P.c[i] = P.cb[i] + Math.min(3, Math.floor(u * 4)); }
+    const G = P.m.geometry.attributes; G.position.needsUpdate = G.aV.needsUpdate = G.aC.needsUpdate = G.aS.needsUpdate = G.aA.needsUpdate = true; WTR.liveN = live; if (!live) { P.live = 0; P.m.visible = false; } }
   for (const G of golems) if (G.soak > 0 && now - (G.soakT || 0) > 1.5) G.soak = 0;   /* (it dries off: a soak needs a held stream) */
   if (typeof NAT !== 'undefined' && !NAT.on && typeof NATW !== 'undefined' && NATW.sow.length) try { natWaterTick(dt); } catch (e) {}
   wtrSnd(firing); wtrHud(weapon() === 'water' && !selecting); }

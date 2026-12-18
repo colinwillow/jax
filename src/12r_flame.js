@@ -10,6 +10,8 @@
 //   FUEL: a bar under the crosshair (drains ~7 s of flame; refills slowly when she stops, full from a pickup); empty = a sputter. ROAR: a noise loop
 //   (two filtered noise beds + a crackle), ramped with the trigger. Debug: JAX.flame (FLM, fire(on), golem(), plant(), stat()).
 const FLM = { fuel: 1, drain: .14, regen: .06, regenWait: 1.2, range: 8, cone: .3, burnT: 3, burnDmg: .45, hitDmg: .22, last: -9, shots: 0, hits: 0, lit: 0, burned: 0, scorch: [], si: 0, snd: null, hud: null };
+// the painted sheet (05 FLAME frames 16..31): a tongue (one of 3 variants, 4 life frames), a smoke wisp, an ember cluster -- in the same pooled draw as the barrels
+const flmTongue = () => 16 + (Math.random() * 3 | 0) * 4, flmSmoke = () => 28 + (Math.random() * 2 | 0), flmEmber = () => 30 + (Math.random() * 2 | 0);
 const _flV = new THREE.Vector3(), _flW = new THREE.Vector3(), _flD = new THREE.Vector3(), _flZ = new THREE.Vector3();
 // is a point inside the flame's reach (a cone that widens a little, cut at the wall distance)? returns the distance or -1
 function flmIn(from, dir, p, reach, pad = .5) { _flV.copy(p).sub(from); const d = _flV.dot(dir); if (d < 0 || d > reach + pad) return -1; const perp = Math.sqrt(Math.max(0, _flV.lengthSq() - d * d)); return perp <= pad + d * FLM.cone ? d : -1; }
@@ -19,8 +21,11 @@ function flameShot(from, dir) { const now = clock; if (FLM.aimAt) { dir = dir.cl
   //   (born ALONG the line, not only at the nozzle: the stream reads as one long tongue at any frame rate; small + fast at the nozzle, fat + slow at the tip)
   for (let k = 0; k < 7; k++) { const u = k === 0 ? rand(0, .08) : Math.pow(Math.random(), .8) * .85, d0 = u * reach;
     _flD.copy(dir).add(_flW.set(rand(-1, 1), rand(-.6, 1), rand(-1, 1)).multiplyScalar(FLM.cone * (.25 + .5 * u))).normalize(); const sp = (4 + 9 * (1 - u)) * rand(.8, 1.1); /* (slow: the line itself is the reach -- they don't have to fly it) */
-    _flV.copy(from).addScaledVector(_flD, d0); try { fireEmit(_flV.x, _flV.y, _flV.z, (.6 + .85 * u) * rand(.85, 1.15), _flD.multiplyScalar(sp)); } catch (e) {} }
-  if (Math.random() < .25) try { const e = from.clone().addScaledVector(dir, reach * .9); puff(e, new THREE.Vector3(rand(-.5, .5), rand(.8, 1.6), rand(-.5, .5)), rand(.8, 1.3), .4, 1.3, 0x3a3030, 0x1a1616, false, .35, 1.5, .6); } catch (e) {}
+    _flV.copy(from).addScaledVector(_flD, d0); try { const tg = flmTongue(), late = u > .25 ? 1 : 0; fireEmit(_flV.x, _flV.y, _flV.z, (.8 + .8 * u) * rand(.85, 1.15), _flD.multiplyScalar(sp), tg + late, 4 - late); /* (past the nozzle a tongue skips its small ignition frame) */ } catch (e) {} }
+  // the sheet's SMOKE wisps off the tip (rising, lit from below) + EMBER clusters thrown down the stream
+  if (FLM.shots % 3 === 0) try { const t = from.clone().addScaledVector(dir, reach * rand(.75, 1)); fireEmit(t.x, t.y + rand(.1, .5), t.z, rand(1.3, 1.9), null, flmSmoke(), 1); } catch (e) {}
+  if (FLM.shots % 2 === 0) try { const u = rand(.3, .95), t = from.clone().addScaledVector(dir, reach * u); fireEmit(t.x, t.y, t.z, rand(.45, .7), _flW.copy(dir).multiplyScalar(rand(3, 6)).add(_flZ.set(rand(-1, 1), rand(.5, 2), rand(-1, 1))), flmEmber(), 1); } catch (e) {}
+  if (Math.random() < .12) try { const e = from.clone().addScaledVector(dir, reach * .9); puff(e, new THREE.Vector3(rand(-.5, .5), rand(.8, 1.6), rand(-.5, .5)), rand(.8, 1.3), .4, 1.3, 0x3a3030, 0x1a1616, false, .35, 1.5, .6); } catch (e) {}
   // ENEMIES in the cone + in sight: a bit of damage, set on fire
   for (const G of golems) { if (!G.alive || G.drop > 0 || !G.pos) continue; _flZ.copy(G.pos); _flZ.y += (G.cy || .8); const d = flmIn(from, dir, _flZ, reach, (G.r || .6) + .3); if (d < 0) continue;
     try { if (!losClear(from, _flZ)) continue; } catch (e) {} if (!(G.burnT > 0)) FLM.lit++; G.burnT = FLM.burnT; FLM.hits++; try { hurtGolem(G, FLM.hitDmg, dir.clone(), _flZ.clone()); } catch (e) {} }
@@ -30,11 +35,11 @@ function flameShot(from, dir) { const now = clock; if (FLM.aimAt) { dir = dir.cl
   for (const b of barrels) { if (!b.alive || b.fuse >= 0) continue; if (flmIn(from, dir, b.pos, reach, .6) < 0) continue; b.fuse = 1.6; FLM.barrels = (FLM.barrels || 0) + 1; }
   // GROWTH burns: 12m's spots in the cone char + come down; the green mask under the flame's end burns back (scorch + ash)
   if (typeof NAT !== 'undefined' && NAT.trees && NAT.trees.length) for (let i = NAT.trees.length - 1; i >= 0; i--) { const T = NAT.trees[i]; if (!T || T.warm || T.y < -30) continue; _flZ.set(T.x, (T.y || 0) + .6, T.z);
-    if (flmIn(from, dir, _flZ, reach, (T.R || 4) * .6) < 0) continue; T.burnT = (T.burnT || 0) + GUNS.flame.cd; if (Math.random() < .5) try { fireEmit(T.x + rand(-1, 1) * T.R * .4, (T.y || 0) + rand(.2, 1.4), T.z + rand(-1, 1) * T.R * .4, rand(.8, 1.3)); } catch (e) {}
+    if (flmIn(from, dir, _flZ, reach, (T.R || 4) * .6) < 0) continue; T.burnT = (T.burnT || 0) + GUNS.flame.cd; if (Math.random() < .5) try { fireEmit(T.x + rand(-1, 1) * T.R * .4, (T.y || 0) + rand(.2, 1.4), T.z + rand(-1, 1) * T.R * .4, rand(.8, 1.3), null, flmTongue(), 4); } catch (e) {}
     if (T.burnT > 1.1) { flmBurnSpot(T, i); } }
   const end = _flW.copy(from).addScaledVector(dir, reach * .9); flmScorchAt(end, 1.6, .2); }
 function flmBurnSpot(T, i) { const p = new THREE.Vector3(T.x, T.y || 0, T.z), R = T.R || 4; FLM.burned++;
-  for (let k = 0; k < 18; k++) try { fireEmit(T.x + rand(-1, 1) * R * .5, p.y + rand(0, 2), T.z + rand(-1, 1) * R * .5, rand(1, 1.6)); } catch (e) {}
+  for (let k = 0; k < 18; k++) try { fireEmit(T.x + rand(-1, 1) * R * .5, p.y + rand(0, 2), T.z + rand(-1, 1) * R * .5, rand(1, 1.6), null, flmTongue(), 4); } catch (e) {}
   for (let k = 0; k < 10; k++) try { puff(p.clone().add(new THREE.Vector3(rand(-1, 1) * R * .5, rand(.3, 1.5), rand(-1, 1) * R * .5)), new THREE.Vector3(rand(-.6, .6), rand(1, 2.4), rand(-.6, .6)), rand(1.6, 2.6), .5, 2, 0x4a4440, 0x26221f, false, .5, 1.2, .5); } catch (e) {}   /* ash */
   try { if (T.baked) { if (typeof natDropGrowth === 'function') natDropGrowth(p, R); } else { natDrop(T); NAT.trees.splice(i, 1); } } catch (e) {}
   flmScorchAt(p, R * 1.1, 1); try { sfxSet('clang', .35, .45, .5, p); } catch (e) {} }
@@ -62,10 +67,10 @@ function flmTick(dt) { const now = clock, firing = now - FLM.last < .12 && weapo
   if (flmScM) flmScM.material.uniforms.uT.value = now;
   if (!firing && now - FLM.last > FLM.regenWait) FLM.fuel = Math.min(1, FLM.fuel + FLM.regen * dt);
   for (const G of golems) { if (!(G.burnT > 0)) continue; if (!G.alive) { G.burnT = 0; continue; } G.burnT -= dt; G.burnAcc = (G.burnAcc || 0) + dt; const y = G.pos.y + (G.cy || .8);
-    if (Math.random() < dt * 22) try { fireEmit(G.pos.x + rand(-.35, .35), y + rand(-.4, .5), G.pos.z + rand(-.35, .35), rand(.6, 1)); } catch (e) {}
+    if (Math.random() < dt * 22) try { fireEmit(G.pos.x + rand(-.35, .35), y + rand(-.4, .5), G.pos.z + rand(-.35, .35), rand(.6, 1), null, flmTongue(), 4); } catch (e) {}
     if (G.burnAcc >= .35) { G.burnAcc = 0; try { hurtGolem(G, FLM.burnDmg, new THREE.Vector3(), new THREE.Vector3(G.pos.x, y, G.pos.z)); } catch (e) {} } }
   if (typeof BOT !== 'undefined') for (const B of BOT.list || []) { if (!(B.burnT > 0)) continue; if (B.down) { B.burnT = 0; continue; } B.burnT -= dt; B.burnAcc = (B.burnAcc || 0) + dt;
-    if (Math.random() < dt * 22) try { fireEmit(B.pos.x + rand(-.3, .3), B.pos.y + rand(.4, 1.6), B.pos.z + rand(-.3, .3), rand(.6, 1)); } catch (e) {}
+    if (Math.random() < dt * 22) try { fireEmit(B.pos.x + rand(-.3, .3), B.pos.y + rand(.4, 1.6), B.pos.z + rand(-.3, .3), rand(.6, 1), null, flmTongue(), 4); } catch (e) {}
     if (B.burnAcc >= .35) { B.burnAcc = 0; try { botHurt(B, FLM.burnDmg * 2, new THREE.Vector3(), 'you', 'fire', B.pos.clone()); } catch (e) {} } }
   flmSnd(firing, dt); flmHud(weapon() === 'flame' && !selecting); }
 // THE ROAR: two filtered noise beds (the body + a hiss) + a crackle, ramped with the trigger (no sample needed)
