@@ -1097,10 +1097,10 @@ function updateKasas(dt) {
   // the flame wisps: home slowly on her, trail green flame, burst on her / the ground / a shot
   for (let i = kbolts.length - 1; i >= 0; i--) { const B = kbolts[i]; B.t += dt;
     const to = P.pos.clone().add(new THREE.Vector3(0, 1, 0)).sub(B.p).normalize().multiplyScalar(KASA.bolt.v); B.v.lerp(to, 1 - Math.exp(-KASA.bolt.turn * dt)); B.p.addScaledVector(B.v, dt);
-    puff(B.p, B.v.clone().multiplyScalar(-.15).add(new THREE.Vector3(rand(-.4, .4), rand(.2, .9), rand(-.4, .4))), rand(.25, .4), .45, .1, facE(0xe8fff4), facE(0x20e8a0), true, .95, 1.5, 2);
+    puff(B.p, B.v.clone().multiplyScalar(-.15).add(new THREE.Vector3(rand(-.4, .4), rand(.2, .9), rand(-.4, .4))), rand(.25, .4), .45, .1, B.c0 || facE(0xe8fff4), B.c1 || facE(0x20e8a0), true, .95, 1.5, 2);
     const hitP = B.p.distanceTo(P.pos.clone().setY(P.pos.y + 1)) < KASA.bolt.r && !P.kd, gnd = B.p.y < groundUnder(B.p.x, B.p.z, B.p.y + .5) + .1;
     if (hitP || gnd || B.t > KASA.bolt.life || B.dead) {
-      for (let q = 0; q < 14; q++) puff(B.p, new THREE.Vector3(rand(-3, 3), rand(0, 3), rand(-3, 3)), rand(.3, .5), .35, .05, facE(0xe8fff4), facE(0x20e8a0), true, 1, 2);
+      for (let q = 0; q < 14; q++) puff(B.p, new THREE.Vector3(rand(-3, 3), rand(0, 3), rand(-3, 3)), rand(.3, .5), .35, .05, B.c0 || facE(0xe8fff4), B.c1 || facE(0x20e8a0), true, 1, 2); /* (04d) an octo's wisp is cyan */
       if (hitP) { const k = B.v.clone().setY(0).normalize(); P.vel.x += k.x * KASA.bolt.push; P.vel.z += k.z * KASA.bolt.push; P.vel.y = Math.max(P.vel.y, 5); P.grounded = false; P.blastT = .35; P.hitT = .55; P.hitN++; P.hitDmg = Math.max(P.hitDmg || 0, 2); shk('hurt', .3); sfxSet('plasmaHit', .7, .9, 1.1); }
       else sfxSet('plasmaHit', .35, 1.1, 1.3);
       kbolts.splice(i, 1); }
