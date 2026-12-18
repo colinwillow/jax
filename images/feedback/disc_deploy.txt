@@ -1,0 +1,9 @@
+DEPLOY DISCS (Colin: "throw a FOLDED version of the thing... flat like a FRISBEE... sticky like a mine, including walls"). Perf DEBUG: DEPLOY SHAPE: DISC (default) / BALL.
+Each machine's disc: a flat bevelled disc in its colours + its own EMBLEM in light (SPIDER pink, six radial bars / DRONE cyan, an X / TURRET amber, a ring + a cross), the packed
+machine under a low IRIS dome of six blades. Thrown flat + SPINNING (a frisbee arc, a little lift), raycast every frame (05j worldRay: boxes + blocks + ground, with the surface
+NORMAL): it STICKS to whatever it meets -- floor, WALL, ceiling, cube face -- turned to that normal (a clang + sparks). The IRIS opens (the blades swirl out + fold flat past the rim),
+then the machine folds out as before, out of that surface.
+ TURRET on a wall: it builds out of the wall and stays mounted there (no floor colliders on a wall); it tracks + fires from the wall.
+ SPIDER on a wall / ceiling: built, it HOPS off onto the floor below, upright, then walks. DRONE: lifts off as before.
+Top row: the TURRET disc thrown at a test wall: in flight -> stuck to the wall face -> the iris -> the tower unfolds sideways out of the wall. Bottom: all three deployed by her
+ (the wall turret, the spider + the drone from floor discs). Headless: turret stuck n (0,0,-1) = the wall; spider + drone n (0,1,0); all three live, no errors.
