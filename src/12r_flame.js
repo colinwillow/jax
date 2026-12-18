@@ -1,0 +1,86 @@
+// ================================================================ THE FLAMETHROWER (Colin, Dec 18: "a FLAMETHROWER and a WATER JET as a matched pair of real guns" -- machine
+// is destructive, nature restorative: these are the two sides' tools). Weapon 'flame' (06 WEAPONS, the pistol's hold, 09 GUNS.flame, a rack slot, the loot +
+// gun-beacon tables): HOLD fire = a continuous CONE of flame (~8 m) out of the muzzle.
+//   THE STREAM: 05 fireEmit's flipbook flames (the one pooled Points draw the barrels use), thrown along the aim with a spread, cut short at a wall
+//   (09 rayHitD), a little smoke at the tail. No bullets, no lights, no glow balls.
+//   WHAT IT DOES (25 x a second, to whatever is in the cone + in sight): ENEMIES (golems / flyers / wasps / robots / mechs / bots of the other team) take
+//   a little damage and CATCH FIRE -- 3 s of burning (damage every 0.35 s, flames on the body; more flame keeps it lit); BARRELS light (their fuse + the
+//   roar: then they blow); GROWTH burns -- 12m's plants in the cone char and come down (a live spot is removed, a baked one drops its growth), the green
+//   mask under the flame is burned back (so the grass + moss go), leaving SCORCH (charred ground, embers that die down) + ASH.
+//   FUEL: a bar under the crosshair (drains ~7 s of flame; refills slowly when she stops, full from a pickup); empty = a sputter. ROAR: a noise loop
+//   (two filtered noise beds + a crackle), ramped with the trigger. Debug: JAX.flame (FLM, fire(on), golem(), plant(), stat()).
+const FLM = { fuel: 1, drain: .14, regen: .06, regenWait: 1.2, range: 8, cone: .3, burnT: 3, burnDmg: .45, hitDmg: .22, last: -9, shots: 0, hits: 0, lit: 0, burned: 0, scorch: [], si: 0, snd: null, hud: null };
+const _flV = new THREE.Vector3(), _flW = new THREE.Vector3(), _flD = new THREE.Vector3(), _flZ = new THREE.Vector3();
+// is a point inside the flame's reach (a cone that widens a little, cut at the wall distance)? returns the distance or -1
+function flmIn(from, dir, p, reach, pad = .5) { _flV.copy(p).sub(from); const d = _flV.dot(dir); if (d < 0 || d > reach + pad) return -1; const perp = Math.sqrt(Math.max(0, _flV.lengthSq() - d * d)); return perp <= pad + d * FLM.cone ? d : -1; }
+function flameShot(from, dir) { const now = clock; if (FLM.fuel <= 0) { if (now - (FLM.sput || 0) > .25) { FLM.sput = now; try { puff(from.clone(), dir.clone().multiplyScalar(2), .4, .2, .5, 0x666666, 0x333333, false, .5); sfxSet('ui', .2, .5, .55); } catch (e) {} } return; }
+  FLM.last = now; FLM.shots++; FLM.fuel = Math.max(0, FLM.fuel - FLM.drain * GUNS.flame.cd); let reach = FLM.range; try { const h = rayHitD(from, dir, FLM.range); if (h < reach) reach = Math.max(.6, h); } catch (e) {}
+  // the stream: flames thrown down the aim (spread), sized up along it; a wisp of smoke at the tail now and then
+  for (let k = 0; k < 5; k++) { _flD.copy(dir).add(_flW.set(rand(-1, 1), rand(-.6, 1), rand(-1, 1)).multiplyScalar(FLM.cone * .55)).normalize(); const sp = reach / .3 * rand(.75, 1.05);
+    _flV.copy(from).addScaledVector(dir, rand(0, .5)); try { fireEmit(_flV.x, _flV.y, _flV.z, rand(.7, 1.15), _flD.multiplyScalar(sp)); } catch (e) {} }
+  if (Math.random() < .25) try { const e = from.clone().addScaledVector(dir, reach * .9); puff(e, new THREE.Vector3(rand(-.5, .5), rand(.8, 1.6), rand(-.5, .5)), rand(.8, 1.3), .4, 1.3, 0x3a3030, 0x1a1616, false, .35, 1.5, .6); } catch (e) {}
+  // ENEMIES in the cone + in sight: a bit of damage, set on fire
+  for (const G of golems) { if (!G.alive || G.drop > 0 || !G.pos) continue; _flZ.copy(G.pos); _flZ.y += (G.cy || .8); const d = flmIn(from, dir, _flZ, reach, (G.r || .6) + .3); if (d < 0) continue;
+    try { if (!losClear(from, _flZ)) continue; } catch (e) {} if (!(G.burnT > 0)) FLM.lit++; G.burnT = FLM.burnT; FLM.hits++; try { hurtGolem(G, FLM.hitDmg, dir.clone(), _flZ.clone()); } catch (e) {} }
+  if (typeof BOT !== 'undefined') for (const B of BOT.list || []) { if (B.down || !B.root || !B.root.visible || !botHostile(BOT.you || { team: 0 }, B)) continue; _flZ.copy(B.pos); _flZ.y += 1; const d = flmIn(from, dir, _flZ, reach, .7); if (d < 0) continue;
+    if (!(B.burnT > 0)) FLM.lit++; B.burnT = FLM.burnT; FLM.hits++; try { botHurt(B, FLM.hitDmg * 2, dir.clone(), 'you', 'fire', _flZ.clone()); } catch (e) {} }
+  // BARRELS light (their own fuse + roar, then they blow)
+  for (const b of barrels) { if (!b.alive || b.fuse >= 0) continue; if (flmIn(from, dir, b.pos, reach, .6) < 0) continue; b.fuse = 1.6; FLM.barrels = (FLM.barrels || 0) + 1; }
+  // GROWTH burns: 12m's spots in the cone char + come down; the green mask under the flame's end burns back (scorch + ash)
+  if (typeof NAT !== 'undefined' && NAT.trees && NAT.trees.length) for (let i = NAT.trees.length - 1; i >= 0; i--) { const T = NAT.trees[i]; if (!T || T.warm || T.y < -30) continue; _flZ.set(T.x, (T.y || 0) + .6, T.z);
+    if (flmIn(from, dir, _flZ, reach, (T.R || 4) * .6) < 0) continue; T.burnT = (T.burnT || 0) + GUNS.flame.cd; if (Math.random() < .5) try { fireEmit(T.x + rand(-1, 1) * T.R * .4, (T.y || 0) + rand(.2, 1.4), T.z + rand(-1, 1) * T.R * .4, rand(.8, 1.3)); } catch (e) {}
+    if (T.burnT > 1.1) { flmBurnSpot(T, i); } }
+  const end = _flW.copy(from).addScaledVector(dir, reach * .9); flmScorchAt(end, 1.6, .2); }
+function flmBurnSpot(T, i) { const p = new THREE.Vector3(T.x, T.y || 0, T.z), R = T.R || 4; FLM.burned++;
+  for (let k = 0; k < 18; k++) try { fireEmit(T.x + rand(-1, 1) * R * .5, p.y + rand(0, 2), T.z + rand(-1, 1) * R * .5, rand(1, 1.6)); } catch (e) {}
+  for (let k = 0; k < 10; k++) try { puff(p.clone().add(new THREE.Vector3(rand(-1, 1) * R * .5, rand(.3, 1.5), rand(-1, 1) * R * .5)), new THREE.Vector3(rand(-.6, .6), rand(1, 2.4), rand(-.6, .6)), rand(1.6, 2.6), .5, 2, 0x4a4440, 0x26221f, false, .5, 1.2, .5); } catch (e) {}   /* ash */
+  try { if (T.baked) { if (typeof natDropGrowth === 'function') natDropGrowth(p, R); } else { natDrop(T); NAT.trees.splice(i, 1); } } catch (e) {}
+  flmScorchAt(p, R * 1.1, 1); try { sfxSet('clang', .35, .45, .5, p); } catch (e) {} }
+// SCORCH: the green mask (12m) burned back + a charred decal with embers (one instanced draw, a ring of 48)
+let flmScM = null; const FLSC = 48;
+function flmScorchMesh() { if (flmScM) return flmScM; const g = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), A = new THREE.InstancedBufferAttribute(new Float32Array(FLSC * 2).fill(-999), 2); A.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aA', A);
+  const m = flmScM = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 } }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6, toneMapped: false,
+    vertexShader: `attribute vec2 aA; varying vec2 vL, vW; varying float vAge, vSeed; uniform float uT; void main() { vL = position.xz * 2.; vAge = uT - aA.x; vSeed = aA.y; vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.); vW = w.xz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: GLN + `varying vec2 vL, vW; varying float vAge, vSeed; void main() { if (vAge < 0. || vAge > 90.) discard; float r = length(vL), e = .78 + .22 * nn(vW * 1.3 + vSeed * 9.); if (r > e) discard;
+      float k = 1. - smoothstep(e - .35, e, r), fade = 1. - smoothstep(60., 90., vAge), ash = nn(vW * 5.), emb = step(.8, nn(vW * 3.1 + vSeed)) * exp(-vAge * .25) * (.6 + .4 * sin(vAge * 9. + vSeed * 20.));
+      vec3 c = mix(vec3(.035, .03, .028), vec3(.16, .15, .14), ash * .6) + vec3(1., .35, .08) * emb * 2.2; gl_FragColor = vec4(c, k * .9 * fade); }` }), FLSC);
+  m.count = FLSC; m.frustumCulled = false; m.renderOrder = 3; m.name = 'flame_scorch'; const M = new THREE.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < FLSC; i++) m.setMatrixAt(i, M); scene.add(m); return m; }
+function flmScorchAt(p, r, strong) { const now = clock; let y = 0; try { y = typeof natTop === 'function' ? natTop(p.x, p.z) : Math.max(0, groundUnder(p.x, p.z, p.y + 1)); } catch (e) {} if (Math.abs(p.y - y) > 2.2) return;
+  // the green mask: burned back (a share each touch; a whole spot at once)
+  try { if (typeof NATK !== 'undefined' && NATK.mask) { const M = NATK.mask, px = M.N / M.S, cx = (p.x - M.x0) * px, cz = (p.z - M.z0) * px, rr = r * px * 1.2; let any = false;
+      for (let j = Math.max(0, Math.floor(cz - rr)); j < Math.min(M.N, Math.ceil(cz + rr)); j++) for (let i = Math.max(0, Math.floor(cx - rr)); i < Math.min(M.N, Math.ceil(cx + rr)); i++) { const d = Math.hypot(i - cx, j - cz) / rr; if (d > 1) continue; const o = (j * M.N + i) * 4; if (!M.d[o]) continue; M.d[o] = Math.max(0, M.d[o] - 255 * strong * (1 - d * d)); any = true; }
+      if (any) { M.dirty = true; if (M.tex) M.tex.needsUpdate = true; } } } catch (e) {}
+  // a decal: merged with a near one, else a new one (at most every 0.2 s)
+  const L = FLM.scorch; for (const s of L) if (Math.hypot(s.x - p.x, s.z - p.z) < s.r * .6) { if (r > s.r) s.r = Math.min(r, s.r + .3); s.t = now; flmScorchPut(s); return; }
+  if (strong < 1 && now - (FLM.scT || 0) < .2) return; FLM.scT = now; const s = { x: p.x, y: y + .02, z: p.z, r: r * rand(.85, 1.1), t: now, i: FLM.si, seed: Math.random() }; FLM.si = (FLM.si + 1) % FLSC; const old = L.findIndex(o => o.i === s.i); if (old >= 0) L.splice(old, 1); L.push(s); flmScorchPut(s); }
+function flmScorchPut(s) { const m = flmScorchMesh(), M = new THREE.Matrix4().compose(new THREE.Vector3(s.x, s.y, s.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), s.seed * 6.28), new THREE.Vector3(s.r * 2, 1, s.r * 2));
+  m.setMatrixAt(s.i, M); m.instanceMatrix.needsUpdate = true; const A = m.geometry.attributes.aA; A.setXY(s.i, s.t, s.seed); A.needsUpdate = true; }
+// ---- each frame: the burning bodies, fuel, the roar, the bar
+function flmTick(dt) { const now = clock, firing = now - FLM.last < .12 && weapon() === 'flame';
+  if (flmScM) flmScM.material.uniforms.uT.value = now;
+  if (!firing && now - FLM.last > FLM.regenWait) FLM.fuel = Math.min(1, FLM.fuel + FLM.regen * dt);
+  for (const G of golems) { if (!(G.burnT > 0)) continue; if (!G.alive) { G.burnT = 0; continue; } G.burnT -= dt; G.burnAcc = (G.burnAcc || 0) + dt; const y = G.pos.y + (G.cy || .8);
+    if (Math.random() < dt * 22) try { fireEmit(G.pos.x + rand(-.35, .35), y + rand(-.4, .5), G.pos.z + rand(-.35, .35), rand(.6, 1)); } catch (e) {}
+    if (G.burnAcc >= .35) { G.burnAcc = 0; try { hurtGolem(G, FLM.burnDmg, new THREE.Vector3(), new THREE.Vector3(G.pos.x, y, G.pos.z)); } catch (e) {} } }
+  if (typeof BOT !== 'undefined') for (const B of BOT.list || []) { if (!(B.burnT > 0)) continue; if (B.down) { B.burnT = 0; continue; } B.burnT -= dt; B.burnAcc = (B.burnAcc || 0) + dt;
+    if (Math.random() < dt * 22) try { fireEmit(B.pos.x + rand(-.3, .3), B.pos.y + rand(.4, 1.6), B.pos.z + rand(-.3, .3), rand(.6, 1)); } catch (e) {}
+    if (B.burnAcc >= .35) { B.burnAcc = 0; try { botHurt(B, FLM.burnDmg * 2, new THREE.Vector3(), 'you', 'fire', B.pos.clone()); } catch (e) {} } }
+  flmSnd(firing, dt); flmHud(weapon() === 'flame' && !selecting); }
+// THE ROAR: two filtered noise beds (the body + a hiss) + a crackle, ramped with the trigger (no sample needed)
+function flmSnd(on, dt) { if (!AC) return; let S = FLM.snd; if (!S) { if (!on) return; try { const n = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      const src = () => { const s = AC.createBufferSource(); s.buffer = n; s.loop = true; s.loopStart = Math.random(); return s; }, lp = AC.createBiquadFilter(), bp = AC.createBiquadFilter(), gA = AC.createGain(), gB = AC.createGain(), gM = AC.createGain(), a = src(), b = src();
+      lp.type = 'lowpass'; lp.frequency.value = 520; lp.Q.value = .8; bp.type = 'bandpass'; bp.frequency.value = 2400; bp.Q.value = 1.4; gA.gain.value = 1; gB.gain.value = .25; gM.gain.value = 0;
+      a.connect(lp); lp.connect(gA); gA.connect(gM); b.connect(bp); bp.connect(gB); gB.connect(gM); gM.connect(typeof OUT === 'function' ? OUT() : AC.destination); a.start(); b.start(); S = FLM.snd = { gM, gB, lp, on: false }; } catch (e) { FLM.snd = { dead: 1 }; return; } }
+  if (S.dead) return; const t = AC.currentTime; if (on && !S.on) { S.lp.frequency.cancelScheduledValues(t); S.lp.frequency.setValueAtTime(1600, t); S.lp.frequency.setTargetAtTime(520, t, .12); }   /* the WHOOMP of the light */
+  S.on = on; S.gM.gain.setTargetAtTime(on ? .55 : 0, t, on ? .04 : .14); if (on) S.gB.gain.setTargetAtTime(.12 + Math.random() * .35, t, .02); }
+function flmHud(show) { if (!FLM.hud) { const d = document.createElement('div'); d.id = 'flamefuel'; d.style.cssText = 'position:fixed;left:50%;top:calc(50% + 46px);transform:translateX(-50%);width:96px;height:7px;border-radius:4px;background:rgba(10,8,18,.75);border:1px solid rgba(255,255,255,.25);z-index:19;pointer-events:none;display:none;overflow:hidden';
+    d.innerHTML = '<div style="height:100%;width:100%;background:linear-gradient(90deg,#ff2a10,#ff7a20,#ffd040)"></div>'; document.body.appendChild(d); FLM.hud = d; FLM.hudIn = d.firstChild; }
+  if ((FLM.hud.style.display !== 'none') !== show) FLM.hud.style.display = show ? '' : 'none'; if (!show) return;
+  FLM.hudIn.style.width = (FLM.fuel * 100).toFixed(0) + '%'; FLM.hud.style.borderColor = FLM.fuel < .15 ? (clock % .3 < .15 ? '#ff3a20' : 'rgba(255,255,255,.25)') : 'rgba(255,255,255,.25)'; }
+// hooks: the shot (no bullet), the frame, a pickup fills the tank
+fireBullet = (fb => function (from, dir, GN) { if (GN && GN.flame) { flameShot(from, dir); return; } return fb.apply(this, arguments); })(fireBullet);
+update = (up => function (dt) { const r = up.apply(this, arguments); try { flmTick(Math.min(.1, dt || 0)); } catch (e) { if (!FLM.err) { FLM.err = e.message; console.warn('flame', e); } } return r; })(update);
+lootTake = (f => function (D) { if (D && D.type === 'weapon' && D.sub === 'flame') FLM.fuel = 1; return f.apply(this, arguments); })(lootTake);
+setTimeout(() => { if (!window.JAX) return; window.JAX.flame = { FLM, stat: () => ({ fuel: +FLM.fuel.toFixed(2), shots: FLM.shots, hits: FLM.hits, lit: FLM.lit, barrels: FLM.barrels || 0, burned: FLM.burned, scorch: FLM.scorch.length, burning: golems.filter(G => G.alive && G.burnT > 0).length, err: FLM.err || '' }),
+  fire: on => { try { setWeapon(WEAPONS.indexOf('flame')); } catch (e) {} mouse.active = true; mouse.down = !!on; input.firing = !!on; },
+  golem: (x, z) => addGolem(x, z), plant: (x, z, kind) => { try { natWake(); } catch (e) {} const T = natSpot(x, z, undefined, false, false, kind || null); try { natSettle(T); } catch (e) {} return T ? [T.x, T.z, T.R] : null; } }; }, 0);

@@ -14,7 +14,7 @@ const LOOT = { on: true, life: 30, magnet: 3.4, take: .75, grav: 20, volts: 0,
     tank: [['volts', 26], ['ammo', 26], ['health', 10], ['power', 18], ['orb', 10], ['weapon', 10], ['drone', 5]],
     barrel: [['none', 36], ['volts', 28], ['ammo', 14], ['health', 9], ['power', 9], ['weapon', 4], ['drone', 2]], /* (1029) 'drone' x DRN.dropW / 3 (perf DRONE DROPS) */
     cell: [['none', 88], ['volts', 9], ['ammo', 2], ['health', 1]] },
-  col: { volts: 0xffd84a, health: 0x5dff9a, rifle: 0xffa030, rifle_auto: 0x7dff3a, mg: 0xff7a20, shotgun: 0xff5a2a, uzi: 0x5affc8, arc: 0x7ff0ff, rpg: 0xff4a5a, homing: 0xff8a2a, pistol: 0x9effe0, dual: 0xff7ad0 } };
+  col: { volts: 0xffd84a, health: 0x5dff9a, rifle: 0xffa030, rifle_auto: 0x7dff3a, mg: 0xff7a20, shotgun: 0xff5a2a, uzi: 0x5affc8, arc: 0x7ff0ff, flame: 0xff6a1a, rpg: 0xff4a5a, homing: 0xff8a2a, pistol: 0x9effe0, dual: 0xff7ad0 } };
 const AMMO = { rifle: 20, rifle_auto: 80, rpg: 4, homing: 4 }; /* homing: one per VOLLEY (09 HOMING) */ // what she starts with (his guns stay testable; they run out now)
 const AMMO_MAX = { rifle: 60, rifle_auto: 300, rpg: 16, homing: 12 }, AMMO_GIVE = { rifle: 8, rifle_auto: 40, rpg: 2, homing: 2 };
 const AMMO_NAME = { rifle: 'RIFLE', rifle_auto: 'AUTO', rpg: 'RPG', homing: 'SEEKER' };
@@ -641,7 +641,7 @@ function lootRoll(p, src = 'crate') { if (!LOOT.on) return; const k = lootPick(s
   const at = p.clone ? p.clone() : new THREE.Vector3(p.x, p.y, p.z);
   if (k === 'volts') { const n = src === 'cell' ? 1 + Math.floor(Math.random() * 2) : 3 + Math.floor(Math.random() * 5); for (let i = 0; i < n; i++) lootDrop('volts', at, null, i / n); }
   else if (k === 'ammo') lootDrop('ammo', at, lootAmmoGun());
-  else if (k === 'weapon') lootDrop('weapon', at, pickOf(Math.random, ['rifle', 'rifle_auto', 'mg', 'shotgun', 'uzi', 'arc', 'rpg', 'homing']));
+  else if (k === 'weapon') lootDrop('weapon', at, pickOf(Math.random, ['rifle', 'rifle_auto', 'mg', 'shotgun', 'uzi', 'arc', 'flame', 'rpg', 'homing']));
   else if (k === 'power') lootDrop('power', at, pickOf(Math.random, Object.keys(PWD).filter(q => !PWD[q].drone)));
   else if (k === 'drone') lootDrop('power', at, droneRollKind()); /* (1029) a drone power-up (12c) */
   else if (k === 'orb') { const kind = pickOf(Math.random, ['plasma', 'cluster', 'vortex', 'plasma', 'cluster']), g = makeOrb(kind); g.position.copy(at).setY(at.y + .4); scene.add(g); ORBS.push({ g, kind, t: -1, drop: 1 }); }

@@ -1159,6 +1159,7 @@ const GUNS = {
      target in a cone ahead of them (robots, enemies, hero bots in versus), the bend IS its assist (assistK 0). docs/WEAPONS.md */
   /* (12j, Colin: "a PAINT WEAPON -- an ink flamethrower / water-jet painter that paints the tiles it sprays") THE INK JET: a short, fast, wide spray of fat ink
      rounds (~11 m), weak as a gun; in TERRITORY / CUBE PAINT every round paints the tile it lands on in your colour (12j paintShot / inkLand). Unlimited. */
+  flame: { cd: .04, dmg: 0, speed: 22, spread: .12, snd: null, vol: 0, kick: .015, life: .4, assistK: 0, flame: 1 },   /* (12r) the FLAMETHROWER: no bullets -- 12r flameShot takes the shot */
   ink: { cd: .045, dmg: .2, speed: 26, spread: .1, snd: 'auto', vol: .16, kick: .05, life: .42, assistK: .3, ink: 1 },
   arc: { cd: .2, dmg: .7, speed: 42, spread: 0, snd: 'shot', vol: .5, kick: .25, life: 1.1, assistK: 0, seek: { cone: .55, turn: 6.5, range: 32 } }, /* (mg) the heavy machine gun: ~18 rps, heat instead of ammo (05g MG) */
 };
