@@ -121,7 +121,7 @@ function wxBuildBolt() { const g = wxBolt.geometry, P = g.attributes.position.ar
   pts.forEach((L, k) => { const w = k ? .55 : 1; for (let i = 0; i < L.length - 1; i++) { quad(L[i], L[i + 1], 1.3 * w, 1); quad(L[i], L[i + 1], 9 * w, 0); } });
   g.attributes.position.needsUpdate = g.attributes.aU.needsUpdate = true; g.setDrawRange(0, qn * 6); return dist; }
 // ---- the tick (called from the backdrop tick every frame; returns at once when CLEAR and everything has dried / faded)
-WX.tick = dt => { const M = WXC.mode, on = M !== 'CLEAR', st = M === 'STORM';
+WX.tick = dt => { const M = WXC.mode, on = M !== 'CLEAR', st = M === 'STORM'; if (typeof wetTick === 'function') try { wetTick(dt); } catch (e) {} /* (12p) her wet sheen + the puddles */
   if (!on && WXC.k < .001 && WXC.wet < .002 && WXC.storm < .001 && WXC.strike < 0) { if (wxRain.visible) { wxRain.visible = wxSplash.visible = wxBolt.visible = false; WETU.uWet.value = WETU.uStorm.value = WX.dark = WX.flash = WETU.uFlash.value = 0; WX.fogK = 1; } return; }   /* CLEAR: zero cost */
   WXC.k = damp(WXC.k, on ? 1 : 0, 1.2, dt); WXC.storm = damp(WXC.storm, st ? 1 : 0, .8, dt); WXC.wet = damp(WXC.wet, on ? 1 : 0, on ? .25 : .06, dt);   /* wet in ~8 s, dries over ~40 */
   WETU.uWet.value = WXC.wet < .002 ? 0 : WXC.wet; WETU.uStorm.value = WXC.storm; WX.dark = WXC.storm; WXC.fk = damp(WXC.fk, WXC.fogK[M], 1, dt); WX.fogK = WXC.fk;
@@ -152,7 +152,7 @@ WX.tick = dt => { const M = WXC.mode, on = M !== 'CLEAR', st = M === 'STORM';
         _wxP.addScaledVector(up, onHer ? g + (Math.random() - .5) * .25 : (R.hmOn ? 0 : g)); if (R.hmOn && !onHer) _wxP.y = y;
         const k = WXS.i * 4; WXS.i = (WXS.i + 1) % N; spawned++; R.lands++; if (onHer) R.flecks++;
         if (onHer) { _wxP.addScaledVector(R.e1, (Math.random() - .5) * .3).addScaledVector(R.e2, (Math.random() - .5) * .3); }
-        w[k] = _wxP.x; w[k + 1] = _wxP.y; w[k + 2] = _wxP.z; w[k + 3] = T + (onHer ? 1e5 : 0);
+        w[k] = _wxP.x; w[k + 1] = _wxP.y; w[k + 2] = _wxP.z; w[k + 3] = T + (onHer ? 1e5 : 0); if (!onHer && typeof wetLand === 'function') wetLand(_wxP.x, _wxP.y, _wxP.z, T);   /* (12p) a ring in the puddle it hit */
         WXS.ref[k >> 2] = onHer ? null : hit === 'arr' ? { arr: 1 } : hit ? { b: hit, ox: _wxP.x - hit.min.x, oz: _wxP.z - hit.min.z, x0: hit.min.x, y0: hit.max.y, z0: hit.min.z } : null; }
       WXS.ms = performance.now() - t0;
       // RIDERS: a splash on a box that has moved since it landed follows it (its offset from the box's corner, on its top); one on the arrival piece

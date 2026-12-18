@@ -1748,7 +1748,7 @@ function loadChar1(def, srcRec) {
     if (HERO_PAINT[def.id]) rec.scene.traverse(o => { if (o.isMesh && !o.userData.xray) for (const m of [].concat(o.material)) heroPaintPatch(m, HERO_PAINT[def.id]); }); // HERO PAINT: YELLOW's painted patches
     if (HERO_GLOW[def.id] && HERO_GLOW[def.id].some(k => k.hair)) hairHeadAttr(rec.scene); /* (HAIR GLOW) the head weights the hair key needs */
     if (HERO_GLOW[def.id]) rec.scene.traverse(o => { if (o.isMesh && !o.userData.xray) for (const m of [].concat(o.material)) heroGlowPatch(m, HERO_GLOW[def.id]); }); // HERO GLOW: her accent keys, on top
-    rec.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) hitPatch(m); });
+    rec.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) { hitPatch(m); if (!o.userData.xray && typeof wetPatch === 'function') wetPatch(m); } });   /* (12p) WET SHEEN on every hero */
     /* (Colin: STRETCH "looks faded and blue-washed, like a haze over him" on the title) his GLB exported its one body material as alphaMode BLEND: three drew
        the whole hero in the TRANSPARENT pass (no depth write, blended over the stage) -- washed out against the backdrop. Every hero body is opaque: a material
        that came in transparent is made opaque here unless the row says keepAlpha (none does today; STRETCH is the only BLEND in models/characters) */
