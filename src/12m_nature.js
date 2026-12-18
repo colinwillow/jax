@@ -569,10 +569,33 @@ function natVines(Tg, rng, o = {}) { const RR = Tg.r * 1.06, H = Tg.h, paths = [
   for (const q of g.children) q.frustumCulled = false; return { g, U }; }
 /* RESTORATIVE, NOT EXPLOSIVE (Colin: "it is NOT a weapon, the plant bomb is NOT a bomb"). The strangled structure CRUMBLES: its blocks let go and fall as
    slow debris (no flash, no blast sound, no shockwave, no launch); a low settling rumble + creaks; a soft green BLOOM of light. */
+/* GROWTH COMES DOWN WITH ITS STRUCTURE (Colin: the ivy stayed standing in the air when the building fell -- "that doesn't make any sense"). After a crumble or a
+   blast, every wall-ivy / creeper leaf and creeper stem point near it that has lost its support (no block behind it, nothing under it) DROPS to the ground and
+   lies flat, a few green leaves tumble with the debris, the strangle vines on a fallen building wither away, and where it all landed the COVERAGE MASK gets a
+   moss patch: the expensive grown part settles into a cheap ground patch. Done once at the collapse (+ once more after the falling chunks land), no bodies. */
+function natUnsupported(x, y, z) { if (y < natTop(x, z) + .45) return false; for (const [a, b] of [[0, 0], [.35, 0], [-.35, 0], [0, .35], [0, -.35]]) if (cellAt(x + a, y, z + b) || cellAt(x + a, y - .3, z + b)) return false; return true; }
+function natMaskSpot(x, z, r) { if (!NATK.mask) return; const M = NATK.mask, px = M.N / M.S, cx = (x - M.x0) * px, cz = (z - M.z0) * px, rr = r * px;
+  for (let j = Math.max(0, Math.floor(cz - rr)); j < Math.min(M.N, Math.ceil(cz + rr)); j++) for (let i = Math.max(0, Math.floor(cx - rr)); i < Math.min(M.N, Math.ceil(cx + rr)); i++) { const d = Math.hypot(i - cx, j - cz) / rr, v = Math.max(0, 1 - d * d) * (.75 + .25 * natNoise(i * .3, j * .3)), o = (j * M.N + i) * 4; if (v * 255 > M.d[o]) { M.d[o] = v * 255; M.d[o + 3] = 255; } }
+  M.dirty = true; }
+function natDropGrowth(p, R) { const R2 = R + 3, land = [], v = new THREE.Vector3(); let leafFx = 0;
+  const dropInst = (geo, W) => { if (!geo || !geo.attributes.aP) return; const aP = geo.attributes.aP, aN = geo.attributes.aN, n = geo.instanceCount; let ch = false;
+    for (let i = 0; i < n; i++) { v.set(aP.getX(i), aP.getY(i), aP.getZ(i)); if (W) v.applyMatrix4(W); if (Math.abs(v.x - p.x) > R2 || Math.abs(v.z - p.z) > R2 || !natUnsupported(v.x, v.y, v.z)) continue;
+      const gy = natTop(v.x, v.z) + .03; if (leafFx++ < 26) spawnDebris(v.x, v.y, v.z, (Math.random() - .5) * 2, Math.random(), (Math.random() - .5) * 2, Math.random() < .5 ? 0x3f8f34 : 0x6fbf4a, .07, 2.2, 4);
+      const dy = gy - v.y; aP.setY(i, aP.getY(i) + dy); if (aN) aN.setXYZ(i, 0, 1, 0); ch = true; if (land.length < 60 && Math.random() < .25) land.push([v.x, v.z]); }
+    if (ch) { aP.needsUpdate = true; if (aN) aN.needsUpdate = true; } };
+  const dropTube = (geo, W, inv) => { const P = geo.attributes.position, C = geo.attributes.aC; let ch = false;
+    for (let i = 0; i < P.count; i++) { v.set(P.getX(i), P.getY(i), P.getZ(i)); if (W) v.applyMatrix4(W); if (Math.abs(v.x - p.x) > R2 || Math.abs(v.z - p.z) > R2 || !natUnsupported(v.x, v.y, v.z)) continue; const dy = natTop(v.x, v.z) + .05 - v.y; P.setY(i, P.getY(i) + dy); if (C) C.setY(i, C.getY(i) + dy); ch = true; if (land.length < 60 && Math.random() < .05) land.push([v.x, v.z]); }
+    if (ch) { P.needsUpdate = true; if (C) C.needsUpdate = true; geo.computeBoundingSphere(); } };
+  for (const T of NAT.trees) { if (Math.hypot(T.x - p.x, T.z - p.z) > T.R * 2.2 + R2 + 6) continue; T.g.updateMatrixWorld(true);
+    if (T.pIvy && T.pIvy.parent) dropInst(T.pIvy.geometry, T.pIvy.matrixWorld); for (const [k, m] of (T.pCreep || [])) { if (!m.parent) continue; if (k === 'cleaf') dropInst(m.geometry, m.matrixWorld); else dropTube(m.geometry, m.matrixWorld); } }
+  for (const key in NATK.B) { const B = NATK.B[key]; if (!B.mesh || !B.c || B.c.distanceTo(p) > R2 + 40) continue; if (B.kind === 'ivy' || B.kind === 'cleaf') dropInst(B.mesh.geometry, null); else if (B.kind === 'ctube') dropTube(B.mesh.geometry, null); }
+  if (land.length) { natMaskInit(p.x, p.z); for (const [x, z] of land) natMaskSpot(x, z, 1.4 + Math.random()); if (NATK.mask.dirty) { NATK.mask.tex.needsUpdate = true; NATK.mask.dirty = false; } }
+  return land.length; }
+function natDropSoon(p, R) { if (!NAT.trees.length) return; natDropGrowth(p, R); setTimeout(() => { try { natDropGrowth(p, R + 3); } catch (e) {} }, 1600); }   /* once now, once when the collapsing chunks have come down */
 function natCrumble(p, R) { const touched = new Set(), r2 = (R + CELL) * (R + CELL); let n = 0; const i0 = Math.floor((p.x - R) / CELL), i1 = Math.floor((p.x + R) / CELL), j0 = Math.max(0, Math.floor((p.y - R) / CELL)), j1 = Math.floor((p.y + R) / CELL), k0 = Math.floor((p.z - R) / CELL), k1 = Math.floor((p.z + R) / CELL);
   for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (let k = k0; k <= k1; k++) { const c = cells.get(key(i, j, k)); if (!c) continue; const dx = (i + .5) * CELL - p.x, dy = (j + .5) * CELL - p.y, dz = (k + .5) * CELL - p.z; if (dx * dx + dy * dy + dz * dz > r2) continue;
     if (c.sid != null) touched.add(c.sid); if (n++ < 40 || Math.random() < .2) spawnDebris((i + .5) * CELL, (j + .5) * CELL, (k + .5) * CELL, dx * .4 + (Math.random() - .5), Math.random() * 1.2, dz * .4 + (Math.random() - .5), c.color, CELL * (.5 + Math.random() * .35), 3 + Math.random() * 2, 3, c.fam); removeCell(c); }
-  try { if (touched.size) { collapse(touched); markHit(touched); } cellsDirty(); } catch (e) {} natSfx('crumble', p); }
+  try { if (touched.size) { collapse(touched); markHit(touched); } cellsDirty(); } catch (e) {} natSfx('crumble', p); natDropSoon(p, R); }
 function natBloom(p, k = 1) { try { for (let i = 0; i < 2; i++) puff(p.clone(), new THREE.Vector3(0, .6, 0), 1.4 + i * .5, .6 * k, 4.2 * k, facE(0xc8ffb0), facE(0x4fbf5a), true, .55, 1.5, .3); for (let i = 0; i < 14; i++) puff(p.clone(), new THREE.Vector3((Math.random() - .5) * 3, Math.random() * 2.5, (Math.random() - .5) * 3), 1.2, .12, .02, facE(0xfff6c0), facE(0x9fff9a), true, .9, 1.2, .5); } catch (e) {} }
 function natPop(p) { natSporeBurst(p); natSfx('pod', p); natBloom(p.clone().setY(p.y + .4), .7);
   try { if (typeof FRX !== 'undefined' && FRX.ready && typeof frxIvy === 'function') { let near = 1e9; for (const Q of FRX.houses) { const cx = Q.x + (Q.J.lo[0] + Q.J.hi[0]) / 2, cz = Q.z + (Q.J.lo[2] + Q.J.hi[2]) / 2; near = Math.min(near, Math.hypot(p.x - cx, p.z - cz) - Math.max(Q.J.hi[0] - Q.J.lo[0], Q.J.hi[2] - Q.J.lo[2]) / 2); }
@@ -598,9 +621,10 @@ function natBombTick(dt) {
       try { if (Tg.kind === 'veh') { const J = Tg.J; for (let a = 0; a < 6.28; a += .5) { const x = Tg.x + Math.cos(a) * 18, z = Tg.z + Math.sin(a) * 18; if (natClear(x, z) && !natSkip(Math.round(x / 32), Math.round(z / 32))) { J.home = new THREE.Vector3(x, 0, z); break; } } jvCrash('vines'); }   /* it respawns AWAY from the new tree */ else if (Tg.kind === 'golem') { if (Tg.G.alive) hurtGolem(Tg.G, 99999, new THREE.Vector3(0, 2, 0), Tg.G.pos.clone().setY(Tg.G.pos.y + Tg.h * .5)); }
         else if (Tg.kind === 'hive') { try { hiveHurt(Tg.H, 999, Tg.H.c.clone()); } catch (e) {} natBloom(new THREE.Vector3(Tg.x, Tg.y0 + 1.2, Tg.z), 1.4); }
         else { for (const yy of [1.2, Math.max(1.2, Tg.h * .6)]) natCrumble(new THREE.Vector3(Tg.x, yy, Tg.z), Math.min(3.6, Tg.r * .9 + 1)); natBloom(new THREE.Vector3(Tg.x, 1.4, Tg.z), 1.8); } } catch (e) {}   /* RESTORATIVE: no blast -- the structure crumbles under the growth */
+      if (Tg.kind === 'blocks') { S.wither = 0; natMaskInit(Tg.x, Tg.z); natMaskSpot(Tg.x, Tg.z, Tg.r + 2.5); NATK.mask.tex.needsUpdate = true; }   /* its vines come down with it: a moss patch where it stood */
       const T = S.T; if (T) { const dx = Tg.x - T.x, dz = Tg.z - T.z; for (const o of T.hero) { o.position.x = dx; o.position.z = dz; } T.hold = false; NAT.level = Math.min(3, NAT.level + NAT.steps); natUI(); }
       try { natTone(55, AC.currentTime, 1.2, .25); } catch (e) {} }
-    if (S.done) { U.uFade.value = Math.max(0, 1 - (S.t - 3.3) / 1.4); if (U.uFade.value <= 0) { scene.remove(S.V.g); S.V.g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); NATB.strg.splice(i, 1); } } } }
+    if (S.done) { U.uFade.value = Math.max(0, 1 - (S.t - 3.3) / 1.4); if (S.wither != null && Math.random() < .6) { const a = Math.random() * 6.283, y = (Tg.y0 || 0) + Math.random() * Tg.h; spawnDebris(Tg.x + Math.cos(a) * Tg.r, y, Tg.z + Math.sin(a) * Tg.r, Math.cos(a) * .8, .3, Math.sin(a) * .8, Math.random() < .5 ? 0x3f8f34 : 0x7fbf4a, .08, 2.4, 5); }   /* the leaves tumble as its vines wither */ if (U.uFade.value <= 0) { scene.remove(S.V.g); S.V.g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); NATB.strg.splice(i, 1); } } } }
 // ---------------------------------------------------------------- the tick
 const _nsd = new THREE.Vector3();
 const K_TREE = T => !!(T.K && T.K.tree);
@@ -609,7 +633,7 @@ const K_TREE = T => !!(T.K && T.K.tree);
    uniforms stay live, so the wind still sways), and its ground disc is painted into a COVERAGE MASK that one ground-cover plane + the NGRASS ring read.
    Draws stay flat however much is greened; only the spots still growing + the 3 newest spots' light shafts cost their own draws.
    NATK.on (MISC > NATURE: BAKE SETTLED GROWTH) to compare. */
-const NATK = { on: true, B: {}, n: 0, mask: null, keepHero: 3 };
+const NATK = { on: true, B: {}, n: 0, mask: null, keepHero: 3, area: 4 };
 try { const v = localStorage.getItem('jax.natbake'); if (v === '0') NATK.on = false; } catch (e) {}
 function natMaskInit(cx, cz) { if (NATK.mask) return NATK.mask; const N = 256, S = 192, d = new Uint8Array(N * N * 4), tex = new THREE.DataTexture(d, N, N, THREE.RGBAFormat); tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.needsUpdate = true;
   const M = NATK.mask = { N, S, d, tex, x0: cx - S / 2, z0: cz - S / 2, u: { uNM: { value: tex }, uNMr: { value: new THREE.Vector4(cx - S / 2, cz - S / 2, S, 0) } } };
@@ -666,6 +690,9 @@ function natSpotsTick(dt, live = false) {
       if (k > .02 && k < .45) natSfx('root', wp); if (K_TREE(T) && k2 > .08 && k2 < .75) natSfx('creak', wp); if (K_TREE(T) && k2 > .45 && k2 < 1.15) natSfx('rustle', wp); if (k > .3 && k < .9 && Math.random() < .5) natSfx('stretch', wp); }
     if (i < 8) NATU.uHole.value[i].set(T.x, T.z, 17, rk); if (i < 4) { clr.push([T.x, T.z, 8.5, rk]); fog.push([T.x, T.z, T.R * 1.8 + 4, rk * .92]); } });
   if ((NATK.dchk = (NATK.dchk || 0) - dt) <= 0) { NATK.dchk = .35; const c = camera.position; for (const k in NATK.B) { const B = NATK.B[k]; if (B.mesh && B.c) B.mesh.visible = B.c.distanceTo(c) < (B.fine ? 60 : 150); } }   /* far cells: drop the fine detail */
+  if ((NATK.achk = (NATK.achk || 0) - dt) <= 0) { NATK.achk = .5; const L = NAT.trees.filter(T => !T.baked && !T.st);   /* PER-AREA BUDGET: past NATK.area live growths within 20 m, the oldest FINISH now (a strangle crumbles now) + bake */
+    for (let i = 0; i < L.length; i++) { let newer = 0; for (let j = i + 1; j < L.length; j++) if (Math.hypot(L[j].x - L[i].x, L[j].z - L[i].z) < 20) newer++; if (newer < NATK.area) continue;
+      const S = NATB.strg.find(S => S.T === L[i]); if (S) { if (!S.done) S.t = Math.max(S.t, 3.3); continue; } if (L[i].hold) continue; natSettle(L[i]); if (NATK.on) natBake(L[i]); NATK.budgeted = (NATK.budgeted || 0) + 1; } }
   if (NATK.on && (NATK.chk = (NATK.chk || 0) - dt) <= 0) { NATK.chk = .5; const L = NAT.trees.filter(T => !T.baked && !T.hold);   /* BAKE the finished spots (not the newest NATK.keepHero) */
     L.forEach((T, i) => { if (i < L.length - NATK.keepHero && (T.st || T.t > G * 1.85 + 4) && !NATB.strg.some(S => S.T === T)) { natSettle(T); natBake(T); } }); }
   return { clr, fog }; }
@@ -735,6 +762,7 @@ function natWaterTick(dt) { const W = NATW.P; if (W) { let live = 0; for (let i 
     if (S.sp >= 0 && (S.sp -= dt) <= 0) { scene.remove(S.m); NATW.sow.splice(k, 1); const tree = S.w >= 2, kind = tree ? ['TREE:OAK', 'TREE:BLOSSOM', 'TREE:WILLOW', 'TREE:UMBRELLA', 'TREE:BIRCH'][Math.random() * 5 | 0] : (Math.random() < .5 ? 'FLOWERS' : 'MEADOW'), r0 = NAT.radius; try { NAT.radius = tree ? Math.min(r0, 6) : 3.5; const T = natSpot(S.x, S.z, undefined, false, false, kind); NAT.radius = r0; natSay(T); natSfx('bloom', new THREE.Vector3(S.x, S.y + 1, S.z)); } catch (e) { NAT.radius = r0; NAT.err = 'sprout: ' + e.message; } continue; }
     if (S.t > 60 && S.sp < 0) { S.m.material.transparent = true; S.m.material.opacity = Math.max(0, 1 - (S.t - 60) / 3); if (S.t > 63) { scene.remove(S.m); NATW.sow.splice(k, 1); } } } }
 fireBullet = (fb => function (from, dir, GN) { if (NAT.on && NATW.on && from && dir) { natSpray(from, dir); return; } return fb.apply(this, arguments); })(fireBullet);
+explode = (ex => function (p, R = 2.3) { const r = ex.apply(this, arguments); try { if ((NAT.on || NAT.live) && NAT.trees.length && p) natDropSoon(p, R); } catch (e) {} return r; })(explode);   /* a blast brings the growth on what it broke down too */
 update = (up => function (dt) { const r = up.apply(this, arguments); if (NAT.on || NAT.live) try { natTick(Math.min(.1, dt || 0)); } catch (e) { if (!NAT.err) { NAT.err = e.message; console.warn('nature', e); } } return r; })(update);
 setTimeout(() => { if (NAT.on || !window.JAX) return;   /* outside the sandbox: the plant-bomb API (the HUD's TPK throws with kind 'plant') */
   window.JAX.nature = { NAT, NATL, plantReady: () => true, throwPlant: (p, v) => throwGrenade(new THREE.Vector3(...p), new THREE.Vector3(...v), 'plant'),  throwPod: (p, v) => throwGrenade(p.isVector3 ? p.clone() : new THREE.Vector3(...p), v.isVector3 ? v.clone() : new THREE.Vector3(...v), 'plant'), pop: (x, y, z) => { natWake(); natPop(new THREE.Vector3(x, y, z)); },
@@ -742,6 +770,7 @@ setTimeout(() => { if (NAT.on || !window.JAX) return;   /* outside the sandbox: 
     robots: () => golems.filter(G => G.alive && G.pos).map(G => [G.pos.x, G.pos.y, G.pos.z]), hives: () => { const o = []; try { for (const S of HIVE.live) for (const H of S.hubs) if (H.alive && H.c) o.push(H.c.toArray()); } catch (e) {} return o; },
     bld: (x, z) => { let best = null, bd = 1e9; for (const c of cells.values()) { if (c.j > 2) continue; const st = structs.get(c.sid); if (!st || st.size < 150) continue; const d = Math.hypot(c.i * CELL - x, c.k * CELL - z); if (d < bd) { bd = d; best = { x: c.i * CELL, z: c.k * CELL, n: st.size, d }; } } return best; } }; }, 0);
 setTimeout(() => { if (!NAT.on) return; if (typeof perfStep === 'function') {
+    perfStep('NATURE: LIVE GROWTHS PER AREA (20 m)', () => NATK.area, v => { NATK.area = v; }, 1, 1, 30, v => v + (v === 4 ? ' (default)' : ''), 'MISC');
     perfStep('NATURE: PAINTED TEXTURES (1 painted / 0 plain)', () => NATU.uPaint.value, v => { NATU.uPaint.value = v; }, 1, 0, 1, v => v ? 'PAINTED' : 'PLAIN', 'MISC');
     perfStep('NATURE: BAKE SETTLED GROWTH (1 on / 0 off)', () => NATK.on ? 1 : 0, v => { NATK.on = !!v; try { localStorage.setItem('jax.natbake', v ? '1' : '0'); } catch (e) {} }, 1, 0, 1, v => v ? 'ON (batched)' : 'OFF (every spot its own draws)', 'MISC');
     perfStep('NATURE GROWTH SPEED (x slower)', () => NAT.slow, v => { NAT.slow = v; try { localStorage.setItem('jax.natslow', v); } catch (e) {} }, .25, .5, 4, v => v.toFixed(2) + 'x' + (v === 2.5 ? ' (default)' : v === 1 ? ' (the old speed)' : ''), 'MISC');
