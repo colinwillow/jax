@@ -11,84 +11,134 @@
    body first and counted a TENTH of a shot -- the eye almost never registered. Now it counts HITS, not damage: any round inside the open cube's hull, a blast, or a melee strike is a
    hit (CLAM.hits to close; a blast counts CLAM.blast); each hit lights one more section's edges CYAN (the fill), and the count is on the debug chip. A shotgun's pellets = 1 hit
    (CLAM.gap). Closed for CLAM.closed s (his 4-in-a-row could never all be shut at once); the last CLAM.warn s the edges BLINK faster and faster with a click. */
-const CLAM = { sb: /[?&]sb=clam\b/.test(location.search), closed: 9, warn: 2.5, hits: 3, blast: 2, gap: .1, turn: 140, fire: 1.8, bob: .15, shot: 'PLASMA', range: 32, S: 2, open: .55, twist: .38,
+const CLAM = { sb: /[?&]sb=clam\b/.test(location.search), closed: 9, warn: 2.5, hits: 3, blast: 2, gap: .1, turn: 140, fire: 1.8, bob: .15, shot: 'PLASMA', range: 32, S: 2, open: .62,
   step: 4, list: [], built: false, n: 4, ledge: null, padY: 150, pad: null };
 try { const o = JSON.parse(localStorage.getItem('jax.clam') || 'null'); if (o) { for (const k of ['closed', 'hits', 'blast', 'warn', 'turn', 'fire', 'bob', 'padY']) if (o[k] >= 0 && o[k] != null) CLAM[k] = +o[k]; if (o.shot === 'MISSILE') CLAM.shot = 'MISSILE'; } } catch (e) {}
 const clamSave = () => { try { localStorage.setItem('jax.clam', JSON.stringify({ closed: CLAM.closed, hits: CLAM.hits, blast: CLAM.blast, warn: CLAM.warn, turn: CLAM.turn, fire: CLAM.fire, bob: CLAM.bob, shot: CLAM.shot, padY: CLAM.padY })); } catch (e) {} };
-// ---- the meshes (made once): a bevelled section (a rounded square extruded with a bevel: no clean box edges) + its panel-line / seam-light material; the iris
+// ---- (2161, his concept images/reference/clam/sentry_cube_concept.png: "really dark, I could barely see them... just disconnected cubes") THE SENTRY CUBE LOOK. 8 chunky bevelled
+// STONE-METAL blocks (his lavender stone, cracks, an etched mark: a canvas atlas sampled per face) on visible RAILS round a glowing pink octagonal CORE lens. Every block carries
+// cyan + pink NEON STRIPS on its outer edges that light the face round them (self-lit: it reads at night with no lamp); shut, the 2x2x2 shows CYAN SEAMS where the blocks meet
+// and PINK PANEL squares across them. The core's 8-segment rim is the HIT FILL (pink -> cyan per hit). Slides are staggered, overshoot and clank; the core dims as it is covered;
+// steam vents on the shut; a pink beam flashes with each bolt.
 const CLG = (() => { const s = .94, r = .1, sh = new THREE.Shape(), h = s / 2 - .06; sh.moveTo(-h + r, -h); sh.lineTo(h - r, -h); sh.quadraticCurveTo(h, -h, h, -h + r); sh.lineTo(h, h - r); sh.quadraticCurveTo(h, h, h - r, h);
   sh.lineTo(-h + r, h); sh.quadraticCurveTo(-h, h, -h, h - r); sh.lineTo(-h, -h + r); sh.quadraticCurveTo(-h, -h, -h + r, -h);
-  const g = new THREE.ExtrudeGeometry(sh, { depth: s - .16, bevelEnabled: true, bevelThickness: .06, bevelSize: .06, bevelSegments: 2, curveSegments: 3 }); g.computeBoundingBox(); const c = g.boundingBox.getCenter(new THREE.Vector3()); g.translate(-c.x, -c.y, -c.z); g.computeVertexNormals(); return g; })();
-function clamMat() { const m = new THREE.MeshStandardMaterial({ color: 0x4a4352, roughness: .45, metalness: .55 }), U = { uSeam: { value: 0 }, uSeamC: { value: new THREE.Color(1, .45, .15) }, uLit: { value: 0 } }; m.userData.clamU = U;
-  m.onBeforeCompile = sh => { Object.assign(sh.uniforms, U); sh.vertexShader = 'varying vec3 vClO;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vClO = position;');
-    sh.fragmentShader = 'uniform float uSeam; uniform vec3 uSeamC; uniform float uLit; varying vec3 vClO;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-      { vec3 a = abs(vClO); float edge = max(max(min(a.x, a.y), min(a.y, a.z)), min(a.x, a.z));   /* near a section's edge */ vec3 f = abs(fract(vClO * 2.4 + .5) - .5);
-        float pl = (1. - smoothstep(.0, .035, min(f.x, min(f.y, f.z)))) * step(.22, edge) * .5; diffuseColor.rgb *= 1. - pl * .55; }`)   /* PANEL LINES */
+  const g = new THREE.ExtrudeGeometry(sh, { depth: s - .12, bevelEnabled: true, bevelThickness: .06, bevelSize: .06, bevelSegments: 2, curveSegments: 3 }); g.computeBoundingBox(); const c = g.boundingBox.getCenter(new THREE.Vector3()); g.translate(-c.x, -c.y, -c.z); g.computeVertexNormals(); return g; })();
+/* the STONE ATLAS (made once, 2x2 tiles): his lavender stone, speckle, cracks; tiles 0 and 3 carry the etched mark */
+const CLTEX = (() => { const N = 512, cv = document.createElement('canvas'); cv.width = cv.height = N; const x = cv.getContext('2d'); let sd = 7; const rn = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  x.fillStyle = '#a69fb8'; x.fillRect(0, 0, N, N); for (let i = 0; i < 9000; i++) { const v = 130 + rn() * 70 | 0; x.fillStyle = `rgba(${v},${v - 8},${v + 14},${.12 + rn() * .2})`; x.fillRect(rn() * N, rn() * N, 1 + rn() * 3, 1 + rn() * 3); }
+  for (let i = 0; i < 40; i++) { const g = x.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, 'rgba(70,60,90,.07)'); g.addColorStop(1, 'rgba(70,60,90,0)'); x.save(); x.translate(rn() * N, rn() * N); x.scale(20 + rn() * 50, 20 + rn() * 50); x.fillStyle = g; x.fillRect(-1, -1, 2, 2); x.restore(); }
+  for (let t = 0; t < 4; t++) { const ox = (t & 1) * 256, oy = (t >> 1) * 256; for (let c = 0; c < 3 + (rn() * 3 | 0); c++) { let px = ox + 20 + rn() * 216, py = oy + 20 + rn() * 216, an = rn() * 6.3; const pts = [[px, py]];
+      for (let k = 0; k < 6 + rn() * 8; k++) { an += (rn() - .5) * 1.3; px += Math.cos(an) * (8 + rn() * 14); py += Math.sin(an) * (8 + rn() * 14); px = Math.max(ox + 4, Math.min(ox + 252, px)); py = Math.max(oy + 4, Math.min(oy + 252, py)); pts.push([px, py]); }
+      for (const [col, off, w] of [['rgba(255,250,255,.35)', 1, 1.2], ['rgba(40,32,56,.85)', 0, 1.6]]) { x.strokeStyle = col; x.lineWidth = w; x.beginPath(); pts.forEach((q, i) => i ? x.lineTo(q[0] + off, q[1] + off) : x.moveTo(q[0] + off, q[1] + off)); x.stroke(); } } }
+  for (const [t, s] of [[0, 'CY'], [3, 'X']]) { const cx = (t & 1) * 256 + 128, cy = (t >> 1) * 256 + 132; x.save(); x.translate(cx, cy); x.rotate(-.18); x.font = 'italic 900 64px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.lineWidth = 5; x.strokeStyle = 'rgba(60,50,78,.5)'; x.strokeText(s, 0, 0); x.fillStyle = 'rgba(126,114,146,.7)'; x.fillText(s, 0, 0); x.lineWidth = 1.5; x.strokeStyle = 'rgba(255,250,255,.35)'; x.strokeText(s, 2, 2); x.restore(); }   /* the ETCHED MARK */
+  const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4; return tx; })();
+const CLH = .47;   /* a block's half size */
+function clamMat(d, mix, id) { const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .62, metalness: .25 }), U = { uSeam: { value: 0 }, uSeamC: { value: new THREE.Color(2.4, .35, 1.5) }, uLit: { value: 0 }, uDir: { value: d.clone() },
+    uMix: { value: mix }, uId: { value: id }, uShut: { value: 0 }, uOpen: { value: 1 }, uFlash: { value: 0 }, uBlink: { value: 1 }, uStone: { value: CLTEX } }; m.userData.clamU = U;
+  m.onBeforeCompile = sh => { Object.assign(sh.uniforms, U); sh.vertexShader = 'varying vec3 vClO; varying vec3 vClN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vClO = position; vClN = normal;');
+    sh.fragmentShader = `uniform float uSeam, uLit, uMix, uId, uShut, uOpen, uFlash, uBlink; uniform vec3 uSeamC, uDir; uniform sampler2D uStone; varying vec3 vClO; varying vec3 vClN;
+      const float CH = ${CLH.toFixed(3)};
+      vec3 clA() { return vClO * uDir; } vec3 clNn() { return vClN * uDir; }
+      int clAx(vec3 n) { vec3 b = abs(n); return b.x > b.y && b.x > b.z ? 0 : b.y > b.z ? 1 : 2; }
+` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      { vec3 a = clA(), n = clNn(); int ax = clAx(n); vec2 q = ax == 0 ? a.zy : ax == 1 ? a.xz : a.xy; float tl = mod(uId * 3. + float(ax) * 5. + (n[ax] > 0. ? 1. : 0.) * 2., 4.);
+        vec2 uv = (q / (2. * CH) + .5) * .5 + vec2(mod(tl, 2.), floor(tl / 2.)) * .5; diffuseColor.rgb *= texture2D(uStone, uv).rgb * vec3(.78, .74, .86); }`)   /* STONE per face */
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-      { vec3 a = abs(vClO); float e = max(max(min(a.x, a.y), min(a.y, a.z)), min(a.x, a.z)); totalEmissiveRadiance += uSeamC * uSeam * smoothstep(.36, .44, e) * 2.2 + vec3(.25, 1.7, 2.3) * uLit * smoothstep(.37, .45, e) * 1.8; }`); };   /* + the HIT FILL (cyan) */   /* the SEAMS light up */
-  m.customProgramCacheKey = () => 'clam2'; return m; }
-const CLAMEYE = { rim: new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 1.0, .25), toneMapped: false }), mag: new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, .35, 1.6), toneMapped: false }),
-  dark: new THREE.MeshStandardMaterial({ color: 0x141018, roughness: .6, metalness: .4 }), ring: new THREE.TorusGeometry(.4, .03, 6, 40), ring2: new THREE.TorusGeometry(.27, .022, 6, 32), blade: new THREE.BoxGeometry(.2, .05, .02).translate(.1, 0, 0), hub: new THREE.CylinderGeometry(.46, .46, .06, 24, 1, true).rotateX(Math.PI / 2) };
-function clamEye() { const g = new THREE.Group(), r1 = new THREE.Mesh(CLAMEYE.ring, CLAMEYE.rim), r2 = new THREE.Mesh(CLAMEYE.ring2, CLAMEYE.mag), back = new THREE.Mesh(CLAMEYE.hub, CLAMEYE.dark), blades = new THREE.Group(); back.position.z = -.04;
-  for (let i = 0; i < 6; i++) { const b = new THREE.Mesh(CLAMEYE.blade, CLAMEYE.rim), p = new THREE.Group(); p.rotation.z = i / 6 * Math.PI * 2; p.add(b); b.position.x = .1; blades.add(p); }
-  g.add(back, r1, r2, blades); g.userData = { r1, r2, blades }; return g; }
-// ---- one clam: root (the centre, turning to her) -> 8 sections round it + the eye at the centre
-function clamMake(x, y, z) { const root = new THREE.Group(), oct = [], mats = []; root.position.set(x, y, z); scene.add(root);
-  for (let a = -1; a <= 1; a += 2) for (let b = -1; b <= 1; b += 2) for (let c = -1; c <= 1; c += 2) { const mat = clamMat(); mats.push(mat); const m = new THREE.Mesh(CLG, mat); m.castShadow = m.receiveShadow = true; const d = new THREE.Vector3(a, b, c);
-    root.add(m); oct.push({ m, d, rate: rand(.45, .75), delay: rand(0, .16), spin: (Math.random() < .5 ? -1 : 1) * rand(.7, 1.3), u: 0 }); }
-  const eye = clamEye(); root.add(eye); const C = { root, mats, oct, eye, x, y, z, st: 'open', t: 0, taken: 0, hitAt: -9, src: '', fireCd: rand(.8, CLAM.fire + .8), yaw: 0, pitch: 0, k: 1, flash: 0, sb: null, seed: rand(0, 9), lastEye: new THREE.Vector3(x, y, z) };
-  clamPose(C, 1); CLAM.list.push(C); return C; }
-// k: 1 = OPEN, 0 = shut; each section on its own u (the fold's own rate)
-const _cmV = new THREE.Vector3(), _cmQ = new THREE.Quaternion(), _cmW = new THREE.Vector3();
-function clamPose(C, k) { for (const O of C.oct) { const u = O.u = k; const e = u, o = .5 + CLAM.open * e; O.m.position.set(O.d.x * o, O.d.y * o, O.d.z * o);
-    O.m.quaternion.setFromAxisAngle(_cmV.copy(O.d).normalize(), CLAM.twist * O.spin * e); }
-  C.eye.scale.setScalar(Math.max(.001, k)); }
+      { vec3 a = clA(), n = clNn(); const float W = .045; vec3 CY = vec3(.25, 1.7, 2.6), PK = vec3(2.6, .35, 1.7);
+        vec3 ex = vec3(max(CH - a.y, CH - a.z), max(CH - a.x, CH - a.z), max(CH - a.x, CH - a.y));   /* distance to each OUTER edge (x-, y-, z-running) */
+        vec3 on = vec3(step(-.08, a.x), step(-.08, a.y), step(-.08, a.z));                            /* the strip runs the outer ~60 % of the edge */
+        vec3 st = (1. - smoothstep(W * .5, W, ex)) * on, ha = (1. - smoothstep(0., .2, ex)) * on * .22;
+        vec3 cY = mix(CY, PK, uMix), cXZ = mix(PK, CY, uMix); cXZ = mix(cXZ, CY, uLit);
+        vec3 neon = (cXZ * (st.x + st.z) + cY * st.y) * 1.6 + (cXZ * (ha.x + ha.z) + cY * ha.y);
+        totalEmissiveRadiance += neon * uBlink;
+        int ax = clAx(n); float outF = step(CH - .035, a[ax]) * step(0., n[ax]);                     /* on an OUTER face */
+        vec3 ix = a + CH; float sm = 0.; for (int k = 0; k < 3; k++) if (k != ax) sm = max(sm, 1. - smoothstep(W * .4, W * .9, ix[k]));
+        totalEmissiveRadiance += CY * sm * outF * uShut * 1.5 * uBlink;                                     /* the SHUT cube's CYAN SEAMS */
+        vec2 pq = ax == 0 ? ix.zy : ax == 1 ? ix.xz : ix.xy; float b = max(pq.x, pq.y), pan = step(.22, b) * step(b, .27) * step(min(pq.x, pq.y), .27);
+        totalEmissiveRadiance += PK * pan * outF * uShut * 1.3 * uBlink;                                    /* PINK PANEL squares across the seams */
+        float inF = step(.5, -dot(n, normalize(vec3(1.)))); totalEmissiveRadiance += PK * inF * uOpen * .16 * (1. - smoothstep(.0, 1.1, length(a + CH)));   /* the core lights the inner faces */
+        totalEmissiveRadiance += uSeamC * uSeam * smoothstep(.37, .45, max(max(min(abs(vClO.x), abs(vClO.y)), min(abs(vClO.y), abs(vClO.z))), min(abs(vClO.x), abs(vClO.z)))) * 1.6;
+        totalEmissiveRadiance += vec3(1.6, 1.3, 1.8) * uFlash; }`); };
+  m.customProgramCacheKey = () => 'clam3'; return m; }
+const CLCORE = { house: new THREE.CylinderGeometry(.5, .5, .55, 8).rotateX(Math.PI / 2).rotateZ(Math.PI / 8), lens: new THREE.CylinderGeometry(.3, .3, .08, 8).rotateX(Math.PI / 2).rotateZ(Math.PI / 8),
+  pupil: new THREE.CylinderGeometry(.13, .13, .1, 8).rotateX(Math.PI / 2).rotateZ(Math.PI / 8), seg: new THREE.BoxGeometry(.17, .055, .05), rail: new THREE.BoxGeometry(.13, .13, 1), beam: new THREE.BoxGeometry(.07, .07, 1).translate(0, 0, .5),
+  dark: new THREE.MeshStandardMaterial({ color: 0x2c2636, roughness: .38, metalness: .75 }), PK: new THREE.Color(3.0, .45, 2.0), CY: new THREE.Color(.3, 1.9, 2.8), DIM: new THREE.Color(.5, .08, .35) };
+function clamCore(C) { const g = new THREE.Group(), K = CLCORE, lm = new THREE.MeshBasicMaterial({ color: K.PK.clone(), toneMapped: false }), pm = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.4, 2.2, 3.2), toneMapped: false });
+  const house = new THREE.Mesh(K.house, K.dark), lens = new THREE.Mesh(K.lens, lm), pupil = new THREE.Mesh(K.pupil, pm); lens.position.z = .27; pupil.position.z = .3;
+  const ring = new THREE.InstancedMesh(K.seg, new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), 8), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), Sc = new THREE.Vector3(1, 1, 1);
+  for (let i = 0; i < 8; i++) { const an = i / 8 * Math.PI * 2 + Math.PI / 2; Q.setFromAxisAngle(V.set(0, 0, 1), an + Math.PI / 2); M.compose(V.set(Math.cos(an) * .4, Math.sin(an) * .4, .29), Q, Sc); ring.setMatrixAt(i, M); ring.setColorAt(i, K.DIM); }
+  const rails = new THREE.InstancedMesh(K.rail, K.dark, 8); rails.castShadow = true;
+  g.add(house, lens, pupil, ring); C.root.add(g, rails); Object.assign(C, { core: g, lens, pupil, lm, pm, ring, rails, coreK: 1 }); C.eye = g;
+  const beam = new THREE.Mesh(K.beam, new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, .5, 2.2), toneMapped: false, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); beam.visible = false; scene.add(beam); C.beam = beam; C.beamT = 0; }
+// ---- one clam: root (the centre, turning to her) -> 8 blocks on rails round the core
+function clamMake(x, y, z) { const root = new THREE.Group(), oct = [], mats = []; root.position.set(x, y, z); scene.add(root); let id = 0;
+  for (let a = -1; a <= 1; a += 2) for (let b = -1; b <= 1; b += 2) for (let c = -1; c <= 1; c += 2) { const d = new THREE.Vector3(a, b, c), mat = clamMat(d, (a * b * c > 0) ? 0 : 1, id++); mats.push(mat); const m = new THREE.Mesh(CLG, mat); m.castShadow = m.receiveShadow = true;
+    root.add(m); oct.push({ m, d, rate: rand(.28, .4), delay: 0, u: 0 }); }
+  const ord = oct.map((_, i) => i).sort(() => Math.random() - .5); ord.forEach((i, k) => oct[i].delay = k * .055);   /* the STAGGER: one after another */
+  const C = { root, mats, oct, x, y, z, st: 'open', t: 0, taken: 0, hitAt: -9, src: '', fireCd: rand(.8, CLAM.fire + .8), yaw: 0, pitch: 0, k: 1, flash: 0, sb: null, seed: rand(0, 9), lastEye: new THREE.Vector3(x, y, z) };
+  clamCore(C); clamPose(C, 1); clamLit(C); CLAM.list.push(C); return C; }
+// e per block: 1 = OPEN, 0 = shut (negative = the overshoot past home)
+const _cmV = new THREE.Vector3(), _cmQ = new THREE.Quaternion(), _cmW = new THREE.Vector3(), _cmM = new THREE.Matrix4(), _cmS = new THREE.Vector3(), _cmZ = new THREE.Vector3(0, 0, 1);
+function clamBlock(C, i, e) { const O = C.oct[i], o = .5 + CLAM.open * e; O.m.position.set(O.d.x * o, O.d.y * o, O.d.z * o); O.e = e;
+  const L = Math.max(.01, o * 1.732 - .2); _cmV.copy(O.d).normalize(); _cmQ.setFromUnitVectors(_cmZ, _cmV); _cmM.compose(_cmW.copy(_cmV).multiplyScalar(L / 2), _cmQ, _cmS.set(1, 1, L)); C.rails.setMatrixAt(i, _cmM); C.rails.instanceMatrix.needsUpdate = true; }
+function clamPose(C, k) { for (let i = 0; i < 8; i++) clamBlock(C, i, k); clamCoreK(C, k); }
+function clamCoreK(C, k) { C.coreK = k; C.lm.color.copy(CLCORE.PK).multiplyScalar(.08 + .92 * k); C.pm.color.setRGB(3.4 * k + .1, 2.2 * k + .02, 3.2 * k + .08); C.core.scale.setScalar(.75 + .25 * k);
+  for (const m of C.mats) { m.userData.clamU.uOpen.value = k; m.userData.clamU.uShut.value = 1 - k; } }
 const clamSeam = (C, v, col) => { for (const m of C.mats) { const U = m.userData.clamU; U.uSeam.value = v; if (col) U.uSeamC.value.setRGB(col[0], col[1], col[2]); } };
-const clamLit = C => { const n = C.taken >= CLAM.hits ? 8 : Math.round(8 * C.taken / Math.max(1, CLAM.hits)); C.mats.forEach((m, i) => m.userData.clamU.uLit.value = i < n ? 1 : 0); };
-function clamEyeW(C, out) { return C.eye.getWorldPosition(out); }
+const clamBlink = (C, v) => { for (const m of C.mats) m.userData.clamU.uBlink.value = v; };
+const clamLit = C => { const f = C.taken / Math.max(1, CLAM.hits), n = C.taken >= CLAM.hits ? 8 : Math.round(8 * f); C.mats.forEach((m, i) => m.userData.clamU.uLit.value = i < n ? 1 : 0);
+  if (C.ring) { for (let i = 0; i < 8; i++) C.ring.setColorAt(i, i < n ? CLCORE.CY : CLCORE.DIM); C.ring.instanceColor.needsUpdate = true; } };   /* the RIM fills pink -> cyan, one arc per hit */
+function clamEyeW(C, out) { return C.lens.getWorldPosition(out); }
 // ---- the state machine (per frame)
 function clamTick(C, dt) { C.t += dt; const P = player, R = C.root;
+  if (C.beamT > 0) { C.beamT -= dt; const f = Math.max(0, C.beamT / .14); C.beam.scale.x = C.beam.scale.y = .3 + f; C.beam.material.opacity = f; if (C.beamT <= 0) C.beam.visible = false; }
+  if (C.flash > 0) { C.flash -= dt; const f = Math.max(0, C.flash / .1) * .5; for (const m of C.mats) m.userData.clamU.uFlash.value = f; }
   if (C.st === 'open' || C.st === 'opening') { /* hover + track her + fire */ R.position.y = C.y + Math.sin(clock * 1.6 + C.seed) * CLAM.bob;
     const dx = P.pos.x - R.position.x, dz = P.pos.z - R.position.z, dy = P.pos.y + 1 - R.position.y, ty = Math.atan2(dx, dz), tp = -Math.atan2(dy, Math.hypot(dx, dz)), mx = CLAM.turn * Math.PI / 180 * dt;
     C.yaw += clamp(wrapA(ty - C.yaw), -mx, mx); C.pitch += clamp(tp - C.pitch, -mx, mx); R.rotation.set(C.pitch, C.yaw, 0, 'YXZ');
-    const E = C.eye.userData; E.r1.rotation.z += dt * 1.2; E.r2.rotation.z -= dt * 2.1; const ap = .55 + .45 * Math.sin(clock * 2.3 + C.seed); E.blades.children.forEach((p, i) => { p.children[0].position.x = .1 + .12 * ap; p.rotation.z = i / 6 * Math.PI * 2 + clock * .6; });
-    if (C.flash > 0) { C.flash -= dt; E.r1.material = C.flash > 0 ? CLAMEYE.mag : CLAMEYE.rim; }
-    if (C.st === 'opening') { const u = Math.min(1, C.t / .45); clamPose(C, 1 - Math.pow(1 - u, 3)); if (u >= 1) { C.st = 'open'; C.t = 0; } }
+    C.pupil.scale.setScalar(.85 + .25 * Math.sin(clock * 5 + C.seed)); C.ring.rotation.z = 0;
+    if (C.st === 'opening') { let done = true, s = 0; for (let i = 0; i < 8; i++) { const O = C.oct[i], u = clamp((C.t - O.delay * .7) / (O.rate * 1.1), 0, 1); if (u < 1) done = false; s += u;
+        const e = u < 1 ? (u * u * (3 - 2 * u)) * (1 + .14 * Math.sin(u * Math.PI)) : 1; clamBlock(C, i, e); if (u >= 1 && !O.clk) { O.clk = 1; sfxSet('clang', .16, 1.2 + Math.random() * .3, 1.5); } }   /* staggered, overshooting OUT */
+      clamCoreK(C, s / 8); if (done) { C.st = 'open'; C.t = 0; clamPose(C, 1); } }
     else { C.fireCd -= dt; const d = Math.hypot(dx, dz, dy); if (C.fireCd <= 0 && d < CLAM.range && !P.down && !selecting) { C.fireCd = CLAM.fire * rand(.85, 1.2); clamFire(C); } }
     clamEyeW(C, C.lastEye); return; }
-  if (C.st === 'folding') { let done = true; const R0 = R.rotation; R.rotation.set(R0.x * Math.exp(-9 * dt), R0.y + wrapA(Math.round(R0.y / (Math.PI / 2)) * Math.PI / 2 - R0.y) * Math.min(1, 9 * dt), 0, 'YXZ');   /* squares up */
+  if (C.st === 'folding') { let done = true, s = 0; const R0 = R.rotation; R.rotation.set(R0.x * Math.exp(-9 * dt), R0.y + wrapA(Math.round(R0.y / (Math.PI / 2)) * Math.PI / 2 - R0.y) * Math.min(1, 9 * dt), 0, 'YXZ');   /* squares up */
     R.position.y += (C.y - R.position.y) * Math.min(1, 8 * dt);
-    for (const O of C.oct) { const u = clamp((C.t - O.delay) / O.rate, 0, 1), e = u < 1 ? 1 - (u * u * (3 - 2 * u)) * (1 + .12 * Math.sin(u * Math.PI)) : 0; if (u < 1) done = false; const o = .5 + CLAM.open * Math.max(0, e);
-      O.m.position.set(O.d.x * o, O.d.y * o, O.d.z * o); O.m.quaternion.setFromAxisAngle(_cmV.copy(O.d).normalize(), CLAM.twist * O.spin * e);
-      if (u >= 1 && !O.clk) { O.clk = 1; sfxSet('clang', .22, .9 + Math.random() * .3, 1.2); } }
-    C.eye.scale.setScalar(Math.max(.001, 1 - C.t / .35));
+    for (let i = 0; i < 8; i++) { const O = C.oct[i], u = clamp((C.t - O.delay) / O.rate, 0, 1); if (u < 1) done = false; s += u;
+      const e = u < 1 ? 1 - (u * u * (3 - 2 * u)) * (1 + .1 * Math.sin(u * Math.PI)) : 0; clamBlock(C, i, Math.max(-.06, e));   /* a SLIDE home on its rail, a little past, back */
+      if (u >= 1 && !O.clk) { O.clk = 1; sfxSet('clang', .26, .85 + Math.random() * .25, 1.1); const p = O.m.getWorldPosition(new THREE.Vector3()); for (let q = 0; q < 3; q++) spark(p, new THREE.Vector3(rand(-2, 2), rand(0, 2), rand(-2, 2)), rand(.15, .3), rand(.2, .3), q % 4, [2.6, 1.8, 1.4], { drag: 4 }); } }   /* CLANK */
+    clamCoreK(C, Math.max(0, 1 - s / 8 * 1.15));   /* the core DIMS as it is covered */
     if (done) clamShut(C); return; }
   if (C.st === 'closed' || C.st === 'warn') { const left = CLAM.closed - C.t;
     if (left <= CLAM.warn) { if (C.st !== 'warn') { C.st = 'warn'; C.wb = 0; C.blk = 0; } const w = 1 - left / CLAM.warn;
       if ((C.wb -= dt) <= 0) { C.blk ^= 1; C.wb = (.42 - .35 * w) / 2; if (C.blk) sfxSet('deb_tok', .25 + .25 * w, 1.6 + .8 * w, 1.8 + .9 * w); }   /* the edges BLINK faster and faster, a click on each */
-      clamSeam(C, C.blk ? 1.3 + w : .1, [2.4, .35, 1.5]);
+      clamBlink(C, C.blk ? 1.5 + w : .12); clamSeam(C, C.blk ? .6 + w : 0, [2.4, .35, 1.5]);
       if (w > .6) R.position.set(C.x + rand(-1, 1) * .03 * w, C.y + rand(-1, 1) * .02 * w, C.z + rand(-1, 1) * .03 * w); }   /* a shudder at the very end */
     if (left <= 0) clamOpen(C); } }
-function clamFire(C) { const P = player, from = clamEyeW(C, new THREE.Vector3()), aim = new THREE.Vector3(P.pos.x, P.pos.y + 1, P.pos.z), dir = aim.sub(from).normalize(); from.addScaledVector(dir, .55);
+function clamFire(C) { const P = player, from = clamEyeW(C, new THREE.Vector3()), aim = new THREE.Vector3(P.pos.x, P.pos.y + 1, P.pos.z), dist = aim.distanceTo(from), dir = aim.clone().sub(from).normalize(); from.addScaledVector(dir, .35);
   if (CLAM.shot === 'MISSILE' && typeof mslLaunch === 'function') mslLaunch(from, dir);
-  else if (typeof mshots !== 'undefined') { mshots.push({ p: from, v: dir.multiplyScalar(MECH2.shot.v), t: 0, by: null }); sfxSet('plasmaHit', .4, 1.3, 1.5); }
-  for (let q = 0; q < 8; q++) spark(from, new THREE.Vector3(rand(-2, 2), rand(-2, 2), rand(-2, 2)), rand(.2, .35), rand(.25, .4), q % 4, facE([2.4, .8, .3]), { drag: 4 }); C.flash = .12; }
+  else if (typeof mshots !== 'undefined') { mshots.push({ p: from.clone(), v: dir.clone().multiplyScalar(MECH2.shot.v), t: 0, by: null }); sfxSet('plasmaHit', .4, 1.3, 1.5); }
+  C.beam.position.copy(from); C.beam.lookAt(aim); C.beam.scale.z = Math.min(dist, 30); C.beam.visible = true; C.beamT = .14;   /* the BEAM flash */
+  for (let q = 0; q < 8; q++) spark(from, new THREE.Vector3(rand(-2, 2), rand(-2, 2), rand(-2, 2)), rand(.2, .35), rand(.25, .4), q % 4, [3, .5, 2.1], { drag: 4 }); }
 function clamHurt(C, n, at, src) { if (C.st !== 'open' && C.st !== 'opening') return false; if (src === 'shot' && clock - C.hitAt < CLAM.gap) return true; C.hitAt = clock; C.src = src; C.srcT = clock;
-  C.taken += n; clamLit(C); C.flash = .1; const p = at || C.lastEye, eye = true;
-  for (let q = 0; q < (eye ? 10 : 4); q++) spark(p, new THREE.Vector3(rand(-3, 3), rand(-1, 3), rand(-3, 3)), rand(.2, .4), rand(.25, .45), q % 4, facE(eye ? [2.6, .9, .3] : [1.6, 1.4, 1.2]), { drag: 3 });
+  C.taken += n; clamLit(C); C.flash = .1; const p = at || C.lastEye;
+  for (let q = 0; q < 10; q++) spark(p, new THREE.Vector3(rand(-3, 3), rand(-1, 3), rand(-3, 3)), rand(.2, .4), rand(.25, .45), q % 4, q % 2 ? [.3, 1.9, 2.8] : [2.8, .5, 1.9], { drag: 3 });
   sfxSet('clang', .35, 1.2 + .15 * C.taken, 1.4 + .15 * C.taken); if (C.taken >= CLAM.hits) clamFold(C); return true; }
 function clamFold(C) { C.st = 'folding'; C.t = 0; for (const O of C.oct) O.clk = 0; const p = C.lastEye.clone();
-  sfxSet('whoosh', .4, .6, .7); sfxSet('powerup', .3, .5, .55); for (let q = 0; q < 20; q++) spark(p, new THREE.Vector3(rand(-5, 5), rand(-2, 5), rand(-5, 5)), rand(.3, .6), rand(.3, .5), 8 + (q % 4), facE([2.6, .9, .3]), { drag: 2 }); }
-function clamShut(C) { C.st = 'closed'; C.t = 0; const R = C.root; R.rotation.set(0, Math.round(R.rotation.y / (Math.PI / 2)) * Math.PI / 2, 0); R.position.set(C.x, C.y, C.z); clamPose(C, 0); clamSeam(C, .25, [1, .45, .15]);
+  sfxSet('whoosh', .4, .6, .7); sfxSet('powerup', .3, .5, .55); for (let q = 0; q < 16; q++) spark(p, new THREE.Vector3(rand(-5, 5), rand(-2, 5), rand(-5, 5)), rand(.3, .6), rand(.3, .5), 8 + (q % 4), [3, .5, 2.1], { drag: 2 }); }
+function clamShut(C) { C.st = 'closed'; C.t = 0; const R = C.root; R.rotation.set(0, Math.round(R.rotation.y / (Math.PI / 2)) * Math.PI / 2, 0); R.position.set(C.x, C.y, C.z); clamPose(C, 0); clamSeam(C, 0); clamBlink(C, 1);
   const h = CLAM.S / 2; C.sb = { min: new THREE.Vector3(C.x - h, C.y - h, C.z - h), max: new THREE.Vector3(C.x + h, C.y + h, C.z + h), m: null, surf: 'metal', clam: C }; STATIC.push(C.sb);   /* the REAL collider */
-  sfxSet('clang', .55, .55, .65); sfxSet('stone', .4, .7, .85); shk('misc', .08);
-  for (let q = 0; q < 14; q++) puff(new THREE.Vector3(C.x + rand(-1, 1), C.y + rand(-1, 1), C.z + rand(-1, 1)), new THREE.Vector3(rand(-2, 2), rand(-.5, 1.5), rand(-2, 2)), rand(.4, .7), .3, 1.1, 0xd8c8d8, 0x6a5a70, false, .5, 2);   /* block dust */
-  for (let q = 0; q < 8; q++) spawnDebris(C.x + rand(-1, 1), C.y + rand(-1, 1), C.z + rand(-1, 1), rand(-3, 3), rand(1, 4), rand(-3, 3), 0x4a4352, rand(.08, .16), rand(1, 2), 10); }
+  sfxSet('clang', .55, .55, .65); sfxSet('stone', .4, .7, .85); sfxSet('whoosh', .25, .4, .5); shk('misc', .08);
+  for (let q = 0; q < 18; q++) { const ax = q % 3, p = new THREE.Vector3(C.x + rand(-.9, .9), C.y + rand(-.9, .9), C.z + rand(-.9, .9)), v = new THREE.Vector3(rand(-.6, .6), rand(.8, 2), rand(-.6, .6));
+    const sd = Math.random() < .5 ? -1 : 1; if (ax === 0) { p.x = C.x; v.x += sd * 2.5; } else if (ax === 1) { p.z = C.z; v.z += sd * 2.5; } else { p.y = C.y + h; v.y += 1; }   /* STEAM out of the seams */
+    puff(p, v, rand(.9, 1.4), .2, rand(.9, 1.4), 0xf4f0ff, 0x9a90aa, false, .55, 1.6, 1.4); }
+  for (let q = 0; q < 6; q++) spawnDebris(C.x + rand(-1, 1), C.y + rand(-1, 1), C.z + rand(-1, 1), rand(-3, 3), rand(1, 4), rand(-3, 3), 0xa69fb8, rand(.06, .12), rand(1, 2), 10); }
 function clamOpen(C) { const P = player, h = CLAM.S / 2; if (C.sb) { const i = STATIC.indexOf(C.sb); if (i >= 0) STATIC.splice(i, 1); C.sb = null; }
   if (Math.abs(P.pos.x - C.x) < h + .35 && Math.abs(P.pos.z - C.z) < h + .35 && P.pos.y > C.y + h - .4 && P.pos.y < C.y + h + .8) {   /* she stands on it: SHOVED off, no damage */
     const a = Math.atan2(P.pos.x - C.x, P.pos.z - C.z) || P.yaw; P.vel.set(Math.sin(a) * 7.5, 7, Math.cos(a) * 7.5); P.grounded = false; P.blastT = .35; shk('hurt', .15); C.shoves = (C.shoves || 0) + 1; }
-  C.st = 'opening'; C.t = 0; C.taken = 0; clamLit(C); C.fireCd = CLAM.fire + .6; clamSeam(C, 0, [1, .45, .15]); C.root.position.set(C.x, C.y, C.z); sfxSet('whoosh', .45, 1.1, 1.3); sfxSet('clang', .4, 1.1, 1.3);
-  for (let q = 0; q < 16; q++) spark(new THREE.Vector3(C.x, C.y, C.z), new THREE.Vector3(rand(-6, 6), rand(-3, 6), rand(-6, 6)), rand(.3, .5), rand(.3, .5), 8 + (q % 4), facE([2.6, .9, .3]), { drag: 2 }); }
+  C.st = 'opening'; C.t = 0; C.taken = 0; for (const O of C.oct) O.clk = 0; clamLit(C); clamBlink(C, 1); C.fireCd = CLAM.fire + .6; clamSeam(C, 0); C.root.position.set(C.x, C.y, C.z); sfxSet('whoosh', .45, 1.1, 1.3); sfxSet('clang', .4, 1.1, 1.3);
+  for (let q = 0; q < 12; q++) spark(new THREE.Vector3(C.x, C.y, C.z), new THREE.Vector3(rand(-6, 6), rand(-3, 6), rand(-6, 6)), rand(.3, .5), rand(.3, .5), 8 + (q % 4), [3, .5, 2.1], { drag: 2 }); }
 // ---- hits: the shared bullet + blast paths (any round inside the open hull = 1 hit; a shut clam is a block: the bullet stops on it)
 bulletHit = (bh => function (p, dir, dmg) { try { if (CLAM.list.length) for (const C of CLAM.list) {
       if ((C.st === 'open' || C.st === 'opening') && clamIn(C, p)) { if (dmg === 0) return 'robot'; clamHurt(C, 1, p.clone(), 'shot'); return p.distanceTo(C.lastEye) < .7 ? 'robot' : 'block_metal'; }
