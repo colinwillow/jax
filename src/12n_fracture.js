@@ -495,12 +495,12 @@ function frxIvy(x, z, opt = {}) { if (!FRX.ready) return null; let H = null, bd 
   const lx = x - H.x, lz = z - H.z, dx = Math.max(xmin - lx, lx - xmax), dz = Math.max(zmin - lz, lz - zmax);   // the face nearest the seed
   let n, fx, fz, ux, uz, u0, u1; if (dx > dz) { n = new THREE.Vector3(lx > xmax ? 1 : -1, 0, 0); fx = lx > xmax ? xmax : xmin; ux = 0; uz = 1; u0 = zmin; u1 = zmax; } else { n = new THREE.Vector3(0, 0, lz > zmax ? 1 : -1); fz = lz > zmax ? zmax : zmin; ux = 1; uz = 0; u0 = xmin; u1 = xmax; }
   const I = frxIvyMesh(H), A = I.A, T0 = I.t, rng = (() => { let a = (opt.seed || (Math.random() * 1e9)) | 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })();
-  const uc = THREE.MathUtils.clamp(dx > dz ? lz : lx, u0 + .3, u1 - .3), H0 = opt.h || 16, nT = opt.n || 9, speed = H0 / IVY.grow; let added = 0;
-  const put = (u, y, ang, size, stem, d) => { if (I.n >= IVY.cap) return; const px = dx > dz ? fx : u, pz = dx > dz ? u : fz, lp = new THREE.Vector3(px + n.x * .01, y, pz + n.z * .01);
+  const uc = THREE.MathUtils.clamp(dx > dz ? lz : lx, u0 + .3, u1 - .3), H0 = opt.fit ? THREE.MathUtils.clamp((J.hi[1] - J.lo[1]) * .75, opt.h || 14, 30) : (opt.h || 16), nT = Math.max(3, Math.round((opt.n || 9) * (opt.fit ? Math.min(1, 1.3 * (opt.h || 14) / H0) : 1))), speed = H0 / IVY.grow; let added = 0, tb = 1e9;
+  const put = (u, y, ang, size, stem, d) => { if (I.n >= IVY.cap || tb <= 0) return; const px = dx > dz ? fx : u, pz = dx > dz ? u : fz, lp = new THREE.Vector3(px + n.x * .01, y, pz + n.z * .01);
     const probe = new THREE.Vector3(H.x + px - n.x * .08, y, H.z + pz - n.z * .08), bi = frxChunkAt(H, probe, .06); if (bi < 0) return; const b = J.big[bi];
     let si = -1, sd = 1e9; for (let k = b.s0; k < b.s0 + b.sn; k++) { const c = J.small[k].c, dd = (c[0] - lp.x) ** 2 + (c[1] - lp.y) ** 2 + (c[2] - lp.z) ** 2; if (dd < sd) { sd = dd; si = k; } }
     const i = I.n++, sc = J.small[si].c; A.aB.array.set([lp.x - b.c[0], lp.y - b.c[1], lp.z - b.c[2], bi], i * 4); A.aS.array.set([lp.x - sc[0], lp.y - sc[1], lp.z - sc[2], si], i * 4);
-    A.aO.array.set([ang, size, T0 + d / speed, rng()], i * 4); A.aN.array.set([n.x, n.y, n.z, stem ? 1 : 0], i * 4); added++; };
+    A.aO.array.set([ang, size, T0 + d / speed, rng()], i * 4); A.aN.array.set([n.x, n.y, n.z, stem ? 1 : 0], i * 4); added++; tb--; };
   /* (look worker, Colin: ivy must really GROW -- not a uniform march): each tendril its own PACE (some race, some lag), STALLS now and then, its heading has
      MOMENTUM (it wanders, leans back up), side shoots branch off later and SAG toward sideways-down, a few stop short. The birth stamp is the tip's TIME, not its distance. */
   const walk = (u, y, ang, len, d0, depth) => { let d = 0, tt = 0, va = 0, stall = 0; const spd = (.5 + rng() * 1.15) * (depth ? .8 : 1);
@@ -509,9 +509,10 @@ function frxIvy(x, z, opt = {}) { if (!FRX.ready) return null; let H = null, bd 
       if (!stall && rng() < .03) stall = 3 + Math.floor(rng() * 8); const sp = stall ? (stall--, .12) : spd, ds = d0 + tt * speed;
       put(u, y, Math.atan2(dy, du) - Math.PI / 2, .24 * (depth ? .8 : 1), true, ds); for (const sd of [-1, 1]) if (rng() < .85) put(u + sd * .04, y + .05, Math.atan2(dy, du) - Math.PI / 2 + sd * (.7 + rng() * .8), .14 + rng() * .14, false, ds + .3 * speed);
       u = THREE.MathUtils.clamp(u + du, u0 + .05, u1 - .05); y += dy; d += st; tt += st / speed / sp;
-      if (depth < 2 && rng() < (depth ? .03 : .07)) walk(u, y, ang + (rng() < .5 ? 1 : -1) * (.8 + rng() * .6), len * (.2 + rng() * .3), ds + (.3 + rng() * .5) * speed, depth + 1);
+      if (depth < 2 && rng() < (depth ? .03 : .07) && tb > bud * .4) walk(u, y, ang + (rng() < .5 ? 1 : -1) * (.8 + rng() * .6), len * (.2 + rng() * .3), ds + (.3 + rng() * .5) * speed, depth + 1);
       if (!depth && rng() < .004) break; } };
-  for (let k = 0; k < nT; k++) walk(uc + (rng() - .5) * 2.4, .1, Math.PI / 2 + (rng() - .5) * .6, H0 * (.55 + rng() * .5), 0, 0);
+  const bud = Math.min(opt.max || 4500, IVY.cap - I.n) / nT;   /* (2191) each tendril its share of the leaf budget: a tall climb's branching can't eat the cap */
+  for (let k = 0; k < nT; k++) if ((tb = bud) > 0) walk(uc + (rng() - .5) * 2.4, .1, Math.PI / 2 + (rng() - .5) * .6, H0 * (.55 + rng() * .5), 0, 0);
   for (const k in A) A[k].needsUpdate = true; I.m.geometry.instanceCount = I.n; IVY.n += added; return { house: H.name, leaves: added, total: I.n }; }
 function frxIvyTick(dt) { for (const H of FRX.houses) if (H.ivy) { H.ivy.t += dt; const U = H.ivy.m.material.uniforms; U.uT.value = H.ivy.t; U.uNight.value = typeof TIME !== 'undefined' ? TIME.f : 0; } }
 // ---------------------------------------------------------------- RESET: every house whole again, the bodies, the debris, the rubble, her boxes
