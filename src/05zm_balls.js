@@ -325,13 +325,13 @@ function spWalk(B, dt) { const R = B.R, sp = (DEP.slow || 1), K = B.K; dt *= sp;
    than SPJ.gapY, or no progress for SPJ.stuck s -- it crouches, then JETS on a short arc to a landing spot by the goal (on the floor under it); anything it
    meets on the way (a wall, a platform, a roof) it lands ON, turned to that surface, and walks on from there. No landing spot = the nearest floor below. */
 const SPJ = { gapY: 1.6, stuck: 1.6, far: 16, cd: 1.2, crouch: .28, g: 15, apex: 1.6, n: { hops: 0, landSurf: 0 } };
-function spJetWant(B, goal, G, dt) { const K = B.K; if ((B.jcd = (B.jcd || 0) - dt) > 0) return; const dy = goal.y - B.pos.y, hd = Math.hypot(goal.x - B.pos.x, goal.z - B.pos.z), d = Math.hypot(hd, dy), near = (G ? 1.3 : 2.2) * K + .6;
+function spJetWant(B, goal, G, dt) { const K = B.K; if ((B.jcd = (B.jcd || 0) - dt) > 0) return; const dy = goal.y - B.pos.y, hd = Math.hypot(goal.x - B.pos.x, goal.z - B.pos.z), d = Math.hypot(hd, dy), near = B.jnear != null ? B.jnear : (G ? 1.3 : 2.2) * K + .6;
   if (d <= near + .4 && Math.abs(dy) <= SPJ.gapY) { B.jprog = null; return; }
   if (!B.jprog) B.jprog = { t: 0, d }; B.jprog.t += dt; if (d < B.jprog.d - .5) { B.jprog.t = 0; B.jprog.d = d; }
   const gap = Math.abs(dy) > SPJ.gapY && hd < SPJ.far, stuck = B.jprog.t > SPJ.stuck;
   if (gap || stuck) spJetStart(B, goal, G); }
 function spJetStart(B, goal, G) { const K = B.K, f = _bbA.set(goal.x - B.pos.x, 0, goal.z - B.pos.z); const hd = f.length() || 1; f.multiplyScalar(1 / hd);
-  const upTo = goal.y - B.pos.y > SPJ.gapY, stop = upTo ? .7 : (G ? 1.2 : 2.2) * K, L = new THREE.Vector3(goal.x - f.x * Math.min(stop, hd * .6), goal.y + 1, goal.z - f.z * Math.min(stop, hd * .6));   /* (up onto a ledge: land right by it, on top) */ let fy = ballFloor(L.x, L.z, L.y + 1);
+  const upTo = goal.y - B.pos.y > SPJ.gapY, stop = upTo ? (B.jup || .7) : B.jstop != null ? B.jstop : (G ? 1.2 : 2.2) * K, L = new THREE.Vector3(goal.x - f.x * Math.min(stop, hd * .6), goal.y + 1, goal.z - f.z * Math.min(stop, hd * .6));   /* (up onto a ledge: land right by it, on top) */ let fy = ballFloor(L.x, L.z, L.y + 1);
   if (!(fy > L.y - 12)) { L.set(B.pos.x + f.x * 1.5, B.pos.y, B.pos.z + f.z * 1.5); fy = ballFloor(L.x, L.z, B.pos.y); }   /* nothing by the goal: the nearest floor below */
   L.y = fy; const T = Math.max(.55, Math.min(1.5, Math.hypot(L.x - B.pos.x, L.z - B.pos.z) / 7 + Math.abs(L.y - B.pos.y) * .05 + .3)), up = Math.max(B.pos.y, L.y) + SPJ.apex * Math.sqrt(K) - B.pos.y;
   const g = SPJ.g, vy = Math.max(Math.sqrt(2 * g * Math.max(.3, up)), (L.y - B.pos.y) / T + .5 * g * T);

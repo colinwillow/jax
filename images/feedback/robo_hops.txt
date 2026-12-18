@@ -1,0 +1,8 @@
+ROBO HOPS (Colin: give the walker the spider's jet hop; film the robo spider's hop + wall crawl). Headless ?sb=workshop, a 3 m platform (6 m for the crawl).
+robo_hops.jpg: row 1 = the ROBO WALKER: lands + stands on the platform, she is on the ground -> it crouches, jets off, lands by her (2.5 m); then she goes up ->
+  it jets UP and lands on top beside her. Row 2 = the ROBO SPIDER (his model): the same two hops (down: 2.8 m from her; up: 0.9 m). Row 3 = the robo spider's
+  WALL CRAWL (hops switched off for the test): it walks into the platform's side and climbs onto the wall face (surface normal 0,0,-1), holding there 5.3 m
+  from her (inside its follow distance, so it stops).
+Walker hop = the spider's SPJ rules (a gap > 1.6 m or no progress for 1.6 s; the walker's own stop distances), a crouch (the IK sinks it), the belly-jet arc
+(spJetFx), legs tucked, a stomp landing on the first FLOOR it meets (a wall it meets: it drops down it -- the walker does not climb). Draws: 1 standing, 2 mid-jet (the plume).
+NOT checked: hops toward an enemy target, the city.

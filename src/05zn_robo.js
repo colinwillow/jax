@@ -104,9 +104,11 @@ function wkLeg(L, dy, dz) { const D = Math.max(.05, Math.min(L.L1 + L.L2 - .002,
   const a1 = base + L.sg * off, ky = Math.cos(a1) * L.L1, kz = Math.sin(a1) * L.L1, a2 = Math.atan2(dz - kz, dy - ky), h = wkWrap(a1 - L.a1);
   L.hip.rotation.x = h; L.knee.rotation.x = wkWrap(a2 - L.a2) - h; L.foot.rotation.x = -L.hip.rotation.x - L.knee.rotation.x; }
 function wkWalk(B, dt) { const R = B.R, K = B.K, sp = DEP.slow || 1; dt *= sp;
+  if (B.jet) { wkJetTick(B, dt); return; }
   if ((B.tgT = (B.tgT || 0) - dt) <= 0 || (B.tg && aimGone(B.tg.C))) { B.tgT = .4; B.tg = spTarget(B, WKX.range, false); } const G = B.tg ? (B.tg.pos = B.tg.C.pt() || B.tg.pos, B.tg) : null;
   const goal = G ? G.pos : player.pos, d = Math.hypot(goal.x - B.pos.x, goal.z - B.pos.z), want = G ? Math.max(4, WKX.near * K * 2) : WKX.near * K + 1;
   const ty = Math.atan2(goal.x - B.pos.x, goal.z - B.pos.z); let dy = ty - B.wyaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI; B.wyaw += Math.max(-WKX.turn * dt, Math.min(WKX.turn * dt, dy));
+  B.jnear = want + .3; B.jup = 1.3; B.jstop = G ? want * .8 : WKX.near * K; spJetWant(B, goal, G, dt); if (B.jet) return;   /* (the spider's JET HOP rules: out of walking reach -> crouch, jet) */
   let v = d > want ? Math.min(WKX.spd * Math.sqrt(K), (d - want) * 1.5) * Math.max(0, Math.cos(dy)) : 0; const f = _bbA.set(Math.sin(B.wyaw), 0, Math.cos(B.wyaw));
   if (v > 0) { const hit = cwRay(_bbB.copy(B.pos).addScaledVector(_bbUp, .4 * K), f, .6 * K + v * dt); if (hit && hit.n.y < .6) v = 0; }
   B.wv += (v - B.wv) * Math.min(1, dt * 6); B.pos.addScaledVector(f, B.wv * dt); const fy = ballFloor(B.pos.x, B.pos.z, B.pos.y + .6); if (isFinite(fy) && fy > B.pos.y - 3) B.pos.y += (fy - B.pos.y) * Math.min(1, dt * 12); B.vel.copy(f).multiplyScalar(B.wv);
@@ -120,6 +122,22 @@ function wkWalk(B, dt) { const R = B.R, K = B.K, sp = DEP.slow || 1; dt *= sp;
   if (G && (B.fireT -= dt) <= 0 && d < WKX.range) { B.fireT = WKX.fire; const from = R.body.localToWorld(new THREE.Vector3(0, (RBO.wk.top * .75 - RBO.wk.legs[0].hip[1]) * WKX.s, .32 * WKX.s)), to = G.pos.clone();
     const m = new THREE.Mesh(dpBox(.06, .06, .34, .015), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.8, .5, 1.1), toneMapped: false })); m.position.copy(from); m.lookAt(to); scene.add(m); DRBOLTS.push({ m, to, G, t: 0, B, from: from.clone() });
     try { sfxSet('ui', .25, 1.9, 2.1); } catch (e) {} R.body.rotation.x -= .08; } }
+/* THE WALKER'S JET HOP (05zm SPJ: spJetWant / spJetStart set B.jet): a crouch (the IK sinks the body), the jet arc with the belly jet (spJetFx), legs tucked,
+   then it lands on the first floor it meets (a wall it meets: it drops down it -- the walker does not climb) with a stomp */
+function wkJetTick(B, dt) { const J = B.jet, R = B.R, K = B.K, W = R.wk; J.t += dt; const base = R.body.userData.b.p.y;
+  if (J.st === 'crouch') { const c = Math.min(1, J.t / SPJ.crouch) * base * .35; R.body.position.y = base - c; for (const L of W.legs) wkLeg(L, L.an[1] - L.h[1] + c, L.an[2] - L.h[2]);
+    if (J.t >= SPJ.crouch) { J.st = 'air'; J.t = 0; try { sfxSet('whoosh', .3, .9, 1.1); } catch (e) {} } R.root.updateMatrixWorld(true); return; }
+  const o = B.pos.clone(); J.v.y -= J.g * dt; B.pos.addScaledVector(J.v, dt); const seg = _bbC.subVectors(B.pos, o), Ls = seg.length();
+  if (Ls > 1e-4 && J.t > .08) { const hit = cwRay(o.clone().addScaledVector(_bbUp, .3 * K), seg.clone().multiplyScalar(1 / Ls), Ls + .3 * K); if (hit && hit.n.dot(J.v) < 0) { if (hit.n.y > .6) return wkJetLand(B, hit.p); J.v.x *= -.15; J.v.z *= -.15; B.pos.copy(o); } }
+  if (J.v.y < 0) { const fy = ballFloor(B.pos.x, B.pos.z, o.y + .3); if (B.pos.y <= fy) return wkJetLand(B, B.pos.setY(fy)); }
+  if (J.t > 4) return wkJetLand(B, B.pos.setY(ballFloor(B.pos.x, B.pos.z, B.pos.y + 1)));
+  spJetFx(B, J.t < J.T * .55 || (J.v.y < 0 && B.pos.y - J.L.y < 1.2 * K), dt);
+  const hs = Math.hypot(J.v.x, J.v.z); if (hs > .3) B.wyaw = Math.atan2(J.v.x, J.v.z);
+  R.body.position.y += (base - R.body.position.y) * Math.min(1, dt * 10); R.body.rotation.x = .12; R.body.rotation.z = 0;
+  for (const L of W.legs) wkLeg(L, (L.an[1] - L.h[1]) * .8, L.an[2] - L.h[2] + .06);   /* legs tucked a little */
+  R.root.position.copy(B.pos); R.root.quaternion.setFromAxisAngle(_bbUp, B.wyaw); R.root.updateMatrixWorld(true); }
+function wkJetLand(B, p) { B.jet = null; B.pos.copy(p); B.wv = 0; spJetFx(B, false, 0); B.R.body.position.y = B.R.body.userData.b.p.y; for (const L of B.R.wk.legs) wkLeg(L, L.an[1] - L.h[1], L.an[2] - L.h[2]);
+  try { sfxSet('land', .5, .8, .9); sfxSet('clang', .3, 1.1, 1.2); puff(B.pos.clone(), new THREE.Vector3(0, 1, 0), .45, .25, .9, 0x9a90a8, 0x2a2a38, false, .5, 3); } catch (e) {} }
 BALLMAKE.walker = () => { if (!(RBO.wk && RBO.wk.ready)) throw new Error('walker model not loaded'); return dpWalker(); };
 setTimeout(() => { rboLoad('models/powerups/robo_walker.glb', M => { RBO.wk = M; try { rwFit(); M.ready = true; } catch (e) { RBO.err = 'wfit ' + e; console.warn('walker fit', e); } }); }, 0);
 /* the build -> live hand-off + the live tick (05zm ballTick knows the four older kinds; the walker is added here) */
