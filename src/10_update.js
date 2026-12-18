@@ -286,6 +286,7 @@ function update(dt) {
   if (CON.on) conPush(P); /* (05za) the Construct's rotated blocks + its round wall */
   // stick to the floor when walking off small drops
   if (!P.grounded && wasGrounded && P.vel.y <= 0) { overlaps(P.pos.x - HALF, P.pos.y - .12, P.pos.z - HALF, P.pos.x + HALF, P.pos.y, P.pos.z + HALF, OV); if (OV.length || (P.pos.y < ugFloor(P.pos.x, P.pos.z, P.pos.y) + .12 && !voxDeep())) { P.grounded = true; } }
+  if (typeof stepGlide === 'function') try { stepGlide(P, dt, wasGrounded, onRail); } catch (e) {} /* (07f 2210) STEP DOWN + the damped drawn / camera height */
   /* (1378, his: the slam stopped on the first floor it met) landing ON BLOCKS mid-slam with SLAM BREAKS BLOCKS on: they go and she keeps driving down (09 slamDig) --
      the slam ends only on the street / a static floor / nothing left to break */
   if (P.grounded && P.slam && typeof slamDig === 'function' && slamDig(P)) { P.grounded = false; P.vel.y = Math.min(P.vel.y, -SLAM.v); }
@@ -379,7 +380,7 @@ function update(dt) {
 
   // drive the model
   gravPoseIn(); // (build 240) off the flat world: her body is posed in her own frame (00b)
-  root.position.copy(P.pos); try { root.position.y += surfLift(P, dt); } catch (e) {} if (P.sk || (typeof cskOn === 'function' && cskOn())) root.position.y += (BLADES.lift + (typeof skLift === 'function' ? skLift() : 0)) * Math.min(1, (typeof SKFD !== 'undefined' ? SKFD.k : 1)); /* (05z WHEEL CONTACT) + her own learned correction */ /* (05z) on blades: her soles ride the skates' height (her root sits inside the tilt: on a wall this lifts off the wall) */ /* (05, 1403) her feet on the drawn sidewalk (no collider under it) */
+  root.position.copy(P.pos); root.position.y += P.stepDy || 0; /* (07f STEP GLIDE) */ try { root.position.y += surfLift(P, dt); } catch (e) {} if (P.sk || (typeof cskOn === 'function' && cskOn())) root.position.y += (BLADES.lift + (typeof skLift === 'function' ? skLift() : 0)) * Math.min(1, (typeof SKFD !== 'undefined' ? SKFD.k : 1)); /* (05z WHEEL CONTACT) + her own learned correction */ /* (05z) on blades: her soles ride the skates' height (her root sits inside the tilt: on a wall this lifts off the wall) */ /* (05, 1403) her feet on the drawn sidewalk (no collider under it) */
   if (!(P.kd && P.kd.ph === 'fly')) brIdle(); else if (brTick(P, dt)) { /* (1133) BLAST RECOVER: mashed out of the launch -- the flip takes over */ }
   if (P.kd) {
     const K = P.kd; K.t += dt;
@@ -501,6 +502,7 @@ function update(dt) {
     const c = CAMS.close, t = CAMS.top; for (const k in c) A.blend[k] = c[k] + (t[k] - c[k]) * e;
     camTo = A.blend; camRate = 8; }
   for (const k in camTo) CAM[k] = damp(CAM[k], camTo[k], camRate, dt);
+  const _stDy = !selecting && P.stepDy ? P.stepDy : 0; P.pos.y += _stDy; /* (07f STEP GLIDE) the camera, through to the safe frame, follows her GLIDED height -- restored below */
   // camera: high three-quarter view, leading a little toward the aim
   // (his, build 76: "her origin is well behind her... spin the left stick in the air"): the look point used to lead along the STICK, so
   // spinning it swung the camera's aim in a circle round her and she seemed to orbit a point behind. Now it leads along where she is
@@ -581,6 +583,7 @@ function update(dt) {
     if (over > 0 && TPS.k < .5) P.camRaise = Math.min(CAMSAFE.max || 6, (P.camRaise || 0) + over * H * 1.3 * (1 - Math.exp(-CAMSAFE.in * dt))); /* (build 520) bounded, and not under the over-the-shoulder camera: it grew without end there (her head sits high when you look UP) and leaked through TPS.k's last 0.1 % -- the camera drifted off and the aim flipped BACKWARDS */
     else if (TPS.k >= .5) P.camRaise = (P.camRaise || 0) * Math.exp(-CAMSAFE.out * dt);
     else if (_t.y < CAMSAFE.rel || P.grounded) P.camRaise = (P.camRaise || 0) * Math.exp(-CAMSAFE.out * dt); }
+  P.pos.y -= _stDy;
   selLights(selecting, dt);
   if (selecting) { // the select stage: a close, slightly low view; he stands turned 3/4 (SEL.yaw) so the shouldered RPG reads side-on
     const portraitS = innerHeight >= innerWidth, back = (portraitS ? SELW.pBack : SELW.back) / (SELW.zoom || 1) * (typeof selWideBack === 'function' ? selWideBack() : 1) /* (1611) SELECT WIDE CENTRED: a step back, head-room under the logo */ /* (build 767) TITLE HERO SIZE */ / (!portraitS && typeof CHB !== 'undefined' && CHB.live && CHB.view === 'TITLE' ? CHB.wZoom : 1) /* (08e, his: 'the hero BIGGER in landscape, filling the tube') */, t = clock * .15;
