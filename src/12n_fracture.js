@@ -463,9 +463,16 @@ function frxIvy(x, z, opt = {}) { if (!FRX.ready) return null; let H = null, bd 
     let si = -1, sd = 1e9; for (let k = b.s0; k < b.s0 + b.sn; k++) { const c = J.small[k].c, dd = (c[0] - lp.x) ** 2 + (c[1] - lp.y) ** 2 + (c[2] - lp.z) ** 2; if (dd < sd) { sd = dd; si = k; } }
     const i = I.n++, sc = J.small[si].c; A.aB.array.set([lp.x - b.c[0], lp.y - b.c[1], lp.z - b.c[2], bi], i * 4); A.aS.array.set([lp.x - sc[0], lp.y - sc[1], lp.z - sc[2], si], i * 4);
     A.aO.array.set([ang, size, T0 + d / speed, rng()], i * 4); A.aN.array.set([n.x, n.y, n.z, stem ? 1 : 0], i * 4); added++; };
-  const walk = (u, y, ang, len, d0, depth) => { let d = 0; while (d < len && y < (opt.top || 58)) { ang += (rng() - .5) * .5; ang = THREE.MathUtils.clamp(ang, .5, 2.64); const st = .22, du = Math.cos(ang) * st, dy = Math.sin(ang) * st;
-      put(u, y, Math.atan2(dy, du) - Math.PI / 2, .24, true, d0 + d); for (const sd of [-1, 1]) if (rng() < .85) put(u + sd * .04, y + .05, Math.atan2(dy, du) - Math.PI / 2 + sd * (.7 + rng() * .8), .14 + rng() * .14, false, d0 + d);
-      u = THREE.MathUtils.clamp(u + du, u0 + .05, u1 - .05); y += dy; d += st; if (depth < 1 && rng() < .05) walk(u, y, ang + (rng() < .5 ? .9 : -.9), len * (.25 + rng() * .3), d0 + d, depth + 1); } };
+  /* (look worker, Colin: ivy must really GROW -- not a uniform march): each tendril its own PACE (some race, some lag), STALLS now and then, its heading has
+     MOMENTUM (it wanders, leans back up), side shoots branch off later and SAG toward sideways-down, a few stop short. The birth stamp is the tip's TIME, not its distance. */
+  const walk = (u, y, ang, len, d0, depth) => { let d = 0, tt = 0, va = 0, stall = 0; const spd = (.5 + rng() * 1.15) * (depth ? .8 : 1);
+    while (d < len && y < (opt.top || 58) && y > .05) { va = va * .7 + (rng() - .5) * .3; ang += va; if (depth) ang += ((ang > Math.PI / 2 ? Math.PI + .5 : -.5) - ang) * .04; else ang += (Math.PI / 2 - ang) * .06;
+      ang = depth ? THREE.MathUtils.clamp(ang, -.7, Math.PI + .7) : THREE.MathUtils.clamp(ang, .35, 2.8); const st = .22, du = Math.cos(ang) * st, dy = Math.sin(ang) * st;
+      if (!stall && rng() < .03) stall = 3 + Math.floor(rng() * 8); const sp = stall ? (stall--, .12) : spd, ds = d0 + tt * speed;
+      put(u, y, Math.atan2(dy, du) - Math.PI / 2, .24 * (depth ? .8 : 1), true, ds); for (const sd of [-1, 1]) if (rng() < .85) put(u + sd * .04, y + .05, Math.atan2(dy, du) - Math.PI / 2 + sd * (.7 + rng() * .8), .14 + rng() * .14, false, ds + .3 * speed);
+      u = THREE.MathUtils.clamp(u + du, u0 + .05, u1 - .05); y += dy; d += st; tt += st / speed / sp;
+      if (depth < 2 && rng() < (depth ? .03 : .07)) walk(u, y, ang + (rng() < .5 ? 1 : -1) * (.8 + rng() * .6), len * (.2 + rng() * .3), ds + (.3 + rng() * .5) * speed, depth + 1);
+      if (!depth && rng() < .004) break; } };
   for (let k = 0; k < nT; k++) walk(uc + (rng() - .5) * 2.4, .1, Math.PI / 2 + (rng() - .5) * .6, H0 * (.55 + rng() * .5), 0, 0);
   for (const k in A) A[k].needsUpdate = true; I.m.geometry.instanceCount = I.n; IVY.n += added; return { house: H.name, leaves: added, total: I.n }; }
 function frxIvyTick(dt) { for (const H of FRX.houses) if (H.ivy) { H.ivy.t += dt; const U = H.ivy.m.material.uniforms; U.uT.value = H.ivy.t; U.uNight.value = typeof TIME !== 'undefined' ? TIME.f : 0; } }
@@ -511,3 +518,4 @@ setTimeout(() => { if (!FRX.on) return; const save = (k, v) => { try { localStor
     lbl(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FRX.phys = FRX.phys === 'RAPIER' ? 'OWN' : FRX.phys === 'OWN' ? 'OFF' : 'RAPIER'; save('jax.frxphys', FRX.phys); lbl(); frxReset(); }); perfRow('MISC', b);
     const r = document.createElement('button'); r.textContent = 'FRACTURE: RESET (all houses whole)'; r.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); frxReset(); }); perfRow('MISC', r); } }, 1500);
 try { Object.assign(JAX, { frx: FRX, frxBlast: (x, y, z, R = 2.3, pw = 1) => { const p = new THREE.Vector3(x, y, z); explode(p, R, pw); }, frxShot: (x, y, z, dx = 0, dy = 0, dz = -1) => frxShot(new THREE.Vector3(x, y, z), new THREE.Vector3(dx, dy, dz).normalize(), 1), frxReset, frxSupport, frxImpact, FRXLV, frxKillBand: (hi, y0, y1, keepX) => { const H = FRX.houses[hi]; frxBreakHouse(H); let n = 0; H.J.big.forEach((b, i) => { const k = H.J.parts[b.p].k; if (FRXWEAK[k] || (H.bSt[i] !== 0)) return; if (b.c[1] < y0 || b.c[1] > y1) return; if (keepX != null && b.c[0] > keepX) return; frxGone(H, i); n++; }); FRX.dirty = true; return n; }, frxIvy, IVY, solidAt: p => solidAt(new THREE.Vector3(p.x, p.y, p.z)), STATIC, frxCam: y => { camYaw = y; } }); } catch (e) {}
+try { if (window.JAX) window.JAX.frxIvy = (x, z, o) => frxIvy(x, z, o); } catch (e) {}   /* (look worker) for tools/frxivyshot.mjs */
