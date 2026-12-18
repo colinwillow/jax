@@ -52,9 +52,11 @@ WORK = os.path.join(ROOT, 'work', 'fracture'); OUT = os.path.join(ROOT, 'models'
 EPS = 1e-6
 
 # ---------------------------------------------------------------- surfaces: atlas layer + tile size (m per repeat). The runtime draws the layers (12n).
-T = dict(SIDING=0, SHINGLE=1, BRICK=2, PAINT=3, PLASTER=4, WOOD=5, TRIM=6, GLASS=7, DOOR=8, CONCRETE=9, BRICKCUT=10, FLOOR=11)
-TILE_M = {0: 2.0, 1: 2.0, 2: 1.6, 3: 2.0, 4: 1.2, 5: 1.4, 6: 1.0, 7: 1.0, 8: 1.0, 9: 1.8, 10: 1.0, 11: 1.6}
-FIT = {T['DOOR'], T['GLASS']}  # these map 0..1 across the part's own face
+# (pass 2, the CITY set) 0 = facade PANELS, 1 = ribbed METAL roof / awning, 6 = painted METAL, 8 = roll SHUTTER slats, 12 = a LIT WINDOW (emissive),
+# 13 = NEON tube (emissive, the vertex colour), 14 = AC / VENT grille, 15 = a SIGN face (emissive glyph blocks)
+T = dict(SIDING=0, SHINGLE=1, BRICK=2, PAINT=3, PLASTER=4, WOOD=5, TRIM=6, GLASS=7, DOOR=8, CONCRETE=9, BRICKCUT=10, FLOOR=11, GLOWWIN=12, NEON=13, VENT=14, SIGN=15)
+TILE_M = {0: 3.0, 1: 2.0, 2: 1.6, 3: 2.0, 4: 1.2, 5: 1.4, 6: 1.5, 7: 1.0, 8: 1.2, 9: 1.8, 10: 1.0, 11: 1.6, 12: 1.0, 13: 1.0, 14: 1.0, 15: 1.0}
+FIT = {T['GLASS'], T['GLOWWIN'], T['VENT'], T['SIGN']}  # these map 0..1 across the part's own face
 
 def hexc(h): h = h.lstrip('#'); return (int(h[0:2], 16) / 255, int(h[2:4], 16) / 255, int(h[4:6], 16) / 255)
 
@@ -220,7 +222,7 @@ def add_wall(H, axis, plane, t, outer_sign, a0, a1, y0, y1, holes, ext, inn, cor
         H.part(P, kind, {ro: ext, ri: inn}, core, area_per=0.85, small_v=0.014,
                col=[(bounds(P)[0][:], bounds(P)[1][:])])
 
-def add_window(H, axis, plane, t, s, u0, u1, v0, v1, C, mull=True, shutters=None, sill=True, lintel=None):
+def add_window(H, axis, plane, t, s, u0, u1, v0, v1, C, mull=True, shutters=None, sill=True, lintel=None, glow=None, roll=None):
     """frame + glass (+ mullions, sill, shutters, lintel) in the hole u0..u1, v0..v1 of a wall (axis / plane / t / outer sign s as add_wall)"""
     fw, fd = .07, t + .04
     def B(a0, a1, y0, y1, d0, d1):  # d measured outward from the wall's inner face
@@ -235,7 +237,8 @@ def add_window(H, axis, plane, t, s, u0, u1, v0, v1, C, mull=True, shutters=None
     for P in (B(u0, u1, v0, v0 + fw, -.02, fd - .02), B(u0, u1, v1 - fw, v1, -.02, fd - .02), B(u0, u0 + fw, v0 + fw, v1 - fw, -.02, fd - .02), B(u1 - fw, u1, v0 + fw, v1 - fw, -.02, fd - .02)):
         H.part(P, 'trim', {r: trim for r in ('+x', '-x', '+y', '-y', '+z', '-z')}, wood, weak=True, grain='long', area_per=.25, small_v=.004)
     gd = t * .55
-    H.part(B(u0 + fw, u1 - fw, v0 + fw, v1 - fw, gd, gd + .025), 'glass', {r: (T['GLASS'], C['glass']) for r in ('+x', '-x', '+z', '-z')}, (T['GLASS'], C['glasscut']),
+    gl = (T['GLOWWIN'], glow) if glow else (T['GLASS'], C['glass'])
+    H.part(B(u0 + fw, u1 - fw, v0 + fw, v1 - fw, gd, gd + .025), 'glass', {r: gl for r in ('+x', '-x', '+z', '-z')}, (T['GLASS'], C['glasscut']),
            weak=True, area_per=.22, small_v=.0006, cluster=.5)
     if mull:
         cu, cv = (u0 + u1) / 2, (v0 + v1) / 2
@@ -246,6 +249,11 @@ def add_window(H, axis, plane, t, s, u0, u1, v0, v1, C, mull=True, shutters=None
         H.part(B(u0 - .08, u1 + .08, v0 - .06, v0, -.02, t + .12), 'trim', {r: trim for r in ('+x', '-x', '+y', '-y', '+z', '-z')}, wood, weak=True, grain='long', area_per=.3, small_v=.004)
     if lintel:
         H.part(B(u0 - .1, u1 + .1, v1, v1 + .22, t - .02, t + .04), 'trim', {r: lintel for r in ('+x', '-x', '+y', '-y', '+z', '-z')}, (T['CONCRETE'], C['stonecut']), weak=True, area_per=.25, small_v=.006)
+    if roll:  # a ROLL SHUTTER part-way down over the opening (its box + the housing on top)
+        k = roll
+        H.part(B(u0 - .02, u1 + .02, v1 - (v1 - v0) * k, v1, t + .01, t + .05), 'shutter', {r: (T['DOOR'], C['shutter']) for r in ('+x', '-x', '+z', '-z')} | {r: (T['TRIM'], C['shutter']) for r in ('+y', '-y')},
+               (T['TRIM'], C['metalcut']), weak=True, grain='x', area_per=.4, small_v=.004)
+        H.part(B(u0 - .06, u1 + .06, v1, v1 + .2, t, t + .2), 'trim', {r: (T['TRIM'], C['metal']) for r in ('+x', '-x', '+y', '-y', '+z', '-z')}, (T['TRIM'], C['metalcut']), weak=True, grain='x', area_per=.5, small_v=.004)
     if shutters:
         w = (u1 - u0) * .42
         for a0, a1 in ((u0 - w - .04, u0 - .04), (u1 + .04, u1 + w + .04)):
@@ -456,6 +464,181 @@ def house_c():
            col=[((-W / 2 + .05, top - .26, -1.6), (-W / 2 + .85, top + 2.0, -.6))])
     return H
 
+
+# ================================================================ THE CITY SET (pass 2, his: "they don't fit our vibe"): buildings from our cyberpunk city -- dark facade panels
+# in the blocks' palette, painted metal, metal ROLL SHUTTERS, AC units, pipes, LIT windows, NEON trim + signs, rooftop tanks / vents / antennas.
+NEONC = dict(pink=hexc('ff2fd0'), cyan=hexc('35f0ff'), amber=hexc('ffae2a'), violet=hexc('9d5cff'))
+def city_pal(facade, glow):
+    return dict(siding=hexc(facade), trim=hexc('9aa0b2'), paint=hexc('cfc6ba'), plaster=hexc('bdb3a3'), wood=hexc('9a7552'), roof=hexc('2b2d35'), soffit=hexc('3a3d48'),
+                fascia=hexc('7d8394'), glass=hexc('1b2430'), glasscut=hexc('7fa6b8'), door=hexc('8f949e'), shutter=hexc('9da2ab'), brick=hexc('5a3a3c'), brickcut=hexc('a8584a'),
+                conc=hexc('5c5f69'), stonecut=hexc('a7a39b'), floor=hexc('7d5d40'), metal=hexc('8a90a2'), metalcut=hexc('b8bcc4'), glow=hexc(glow), dark=hexc('23252d'))
+MET = lambda C: {r: (T['TRIM'], C['metal']) for r in ('+x', '-x', '+y', '-y', '+z', '-z')}
+def wall_fixture(axis, plane, t, s):
+    """a box builder ON a wall's outer face: (a0, a1) along the wall, (y0, y1), (d0, d1) outward from the outer face"""
+    def B(a0, a1, y0, y1, d0, d1):
+        if axis == 'x':
+            return box(a0, y0, plane + d0, a1, y1, plane + d1) if s > 0 else box(a0, y0, plane - d1, a1, y1, plane - d0)
+        return box(plane + d0, y0, a0, plane + d1, y1, a1) if s > 0 else box(plane - d1, y0, a0, plane - d0, y1, a1)
+    return B
+def add_ac(H, B, u, y, C, w=.75, h=.55, d=.5):
+    """an AC unit hung on a wall: the box (grille face out), two brackets under it"""
+    H.part(B(u - w / 2, u + w / 2, y, y + h, 0, d), 'ac', {r: (T['TRIM'], C['metalcut']) for r in ('+x', '-x', '+y', '-y', '+z', '-z')} | ({'+z': (T['VENT'], C['metalcut'])} if True else {}),
+           (T['TRIM'], C['metal']), weak=True, area_per=.4, small_v=.006)
+    for a in (u - w / 2 + .08, u + w / 2 - .1):
+        H.part(B(a, a + .03, y - .2, y, 0, d * .8), 'ac', MET(C), (T['TRIM'], C['metal']), weak=True, area_per=.2, small_v=.002)
+def add_pipe(H, B, u, y0, y1, C, r=.07, off=.06):
+    H.part(B(u - r, u + r, y0, y1, off, off + 2 * r), 'pipe', MET(C), (T['TRIM'], C['metalcut']), weak=True, grain='y', area_per=.35, small_v=.002)
+    for y in [y0 + (y1 - y0) * k / 4 for k in (1, 2, 3)]:
+        H.part(B(u - r - .03, u + r + .03, y, y + .06, 0, off + 2 * r + .02), 'pipe', MET(C), (T['TRIM'], C['metalcut']), weak=True, area_per=.2, small_v=.002)
+def add_neon(H, P, col):
+    H.part(P, 'neon', {r: (T['NEON'], col) for r in ('+x', '-x', '+y', '-y', '+z', '-z')}, (T['GLASS'], hexc('d8e8ff')), weak=True, grain='long', area_per=.35, small_v=.0015)
+def add_sign(H, P, face_roles, col, frame_col):
+    """a lit sign box: its face(s) the SIGN tile in the colour, the rest metal"""
+    m = {r: (T['TRIM'], frame_col) for r in ('+x', '-x', '+y', '-y', '+z', '-z')}
+    for r in face_roles: m[r] = (T['SIGN'], col)
+    H.part(P, 'sign', m, (T['TRIM'], frame_col), weak=True, area_per=.45, small_v=.004)
+def add_parapet(H, W, D, top, t, h, C, neon=None):
+    """a flat roof's parapet: four walls up from the roof line + a metal cap (+ a neon strip on the front's cap)"""
+    ext = (T['SIDING'], C['siding']); inn = (T['CONCRETE'], C['conc']); core = (T['PLASTER'], C['plaster'])
+    add_wall(H, 'x', D / 2, t, +1, -W / 2, W / 2, top, top + h, [], ext, inn, core, kind='wall')
+    add_wall(H, 'x', -D / 2, t, -1, -W / 2, W / 2, top, top + h, [], ext, inn, core, kind='wall')
+    add_wall(H, 'z', W / 2, t, +1, -D / 2 + t, D / 2 - t, top, top + h, [], ext, inn, core, kind='wall')
+    add_wall(H, 'z', -W / 2, t, -1, -D / 2 + t, D / 2 - t, top, top + h, [], ext, inn, core, kind='wall')
+    for (x0, z0, x1, z1) in ((-W / 2 - .04, D / 2 - t - .02, W / 2 + .04, D / 2 + .04), (-W / 2 - .04, -D / 2 - .04, W / 2 + .04, -D / 2 + t + .02), (W / 2 - t - .02, -D / 2 + t, W / 2 + .04, D / 2 - t), (-W / 2 - .04, -D / 2 + t, -W / 2 + t + .02, D / 2 - t)):
+        H.part(box(x0, top + h, z0, x1, top + h + .08, z1), 'trim', MET(C), (T['CONCRETE'], C['stonecut']), weak=True, grain='long', area_per=.6, small_v=.006)
+    if neon:
+        add_neon(H, box(-W / 2, top + h - .12, D / 2 + .02, W / 2, top + h - .06, D / 2 + .07), neon)
+def add_floor_slab(H, W, D, t, y, C, th=.22, top=None):
+    H.part(box(-W / 2 + t, y - th, -D / 2 + t, W / 2 - t, y, D / 2 - t), 'floor', {'+y': top or (T['FLOOR'], C['floor']), '-y': (T['PAINT'], C['soffit'])}, (T['WOOD'], C['wood']), grain='x', area_per=1.5, small_v=.02,
+           col=[((-W / 2 + t, y - th, -D / 2 + t), (W / 2 - t, y, D / 2 - t))])
+def add_found(H, W, D, fb, C):
+    conc = (T['CONCRETE'], C['conc'])
+    H.part(box(-W / 2 - .05, 0, -D / 2 - .05, W / 2 + .05, fb, D / 2 + .05), 'found', {r: conc for r in ('+x', '-x', '+y', '-y', '+z', '-z')}, (T['CONCRETE'], C['stonecut']), area_per=1.6, small_v=.03,
+           col=[((-W / 2 - .05, 0, -D / 2 - .05), (W / 2 + .05, fb, D / 2 + .05))])
+def add_rooftop(H, C, items):
+    for kind, (x0, y0, z0, x1, y1, z1) in items:
+        if kind == 'tank':
+            H.part(box(x0, y0, z0, x1, y1, z1), 'chimney', MET(C) | {'+y': (T['SHINGLE'], C['metal'])}, (T['TRIM'], C['metalcut']), area_per=.6, small_v=.01, col=[((x0, y0, z0), (x1, y1, z1))])
+        elif kind == 'vent':
+            H.part(box(x0, y0, z0, x1, y1, z1), 'ac', MET(C) | {'+z': (T['VENT'], C['metalcut']), '-z': (T['VENT'], C['metalcut'])}, (T['TRIM'], C['metal']), weak=True, area_per=.4, small_v=.006)
+        elif kind == 'antenna':
+            H.part(box(x0, y0, z0, x1, y1, z1), 'pipe', MET(C), (T['TRIM'], C['metalcut']), weak=True, grain='y', area_per=.3, small_v=.002)
+
+# ---- A: THE SHOP-HOUSE (two storeys: a lit shop front under a roll shutter, a neon sign box, glowing flats upstairs, AC units, a pipe, a rooftop tank)
+def bld_shop():
+    H = House('bld_shop', 11); C = city_pal('5b6480', 'a8f2ff')
+    W, D, t, fb, st = 8.2, 6.6, .26, .25, 3.1; top = fb + 2 * st
+    ext = (T['SIDING'], C['siding']); inn = (T['PAINT'], C['paint']); core = (T['PLASTER'], C['plaster'])
+    add_found(H, W, D, fb, C); add_floor_slab(H, W, D, t, fb + st, C)
+    shop = (-3.4, 1.4, fb + .15, fb + 2.55); door = (1.9, 3.0, fb, fb + 2.3); uy0, uy1 = fb + st + .8, fb + st + 2.2
+    fh = [shop, door, (-3.2, -1.9, uy0, uy1), (-.65, .65, uy0, uy1), (1.9, 3.2, uy0, uy1)]
+    bh = [(-2.8, -1.6, uy0, uy1), (1.4, 2.6, uy0, uy1), (-.6, .6, fb + 1.0, fb + 2.2)]
+    sh = [(-1.6, -.5, uy0, uy1), (.6, 1.7, fb + .9, fb + 2.1)]
+    add_wall(H, 'x', D / 2, t, +1, -W / 2, W / 2, fb, top, fh, ext, inn, core)
+    add_wall(H, 'x', -D / 2, t, -1, -W / 2, W / 2, fb, top, bh, ext, inn, core)
+    add_wall(H, 'z', W / 2, t, +1, -D / 2 + t, D / 2 - t, fb, top, sh, ext, inn, core)
+    add_wall(H, 'z', -W / 2, t, -1, -D / 2 + t, D / 2 - t, fb, top, sh[:1], ext, inn, core)
+    add_window(H, 'x', D / 2, t, +1, *shop, C, mull=True, sill=False, glow=hexc('6aeaff'), roll=.32)   # the shop window, lit, its shutter a third down
+    for h, g in zip(fh[2:], ('ffb85a', '4fe3ff', 'ff6fd8')): add_window(H, 'x', D / 2, t, +1, *h, C, mull=True, glow=hexc(g))
+    for h, g in zip(bh, ('4fe3ff', None, 'ffb85a')): add_window(H, 'x', -D / 2, t, -1, *h, C, glow=hexc(g) if g else None)
+    for h, g in zip(sh, ('ff6fd8', '4fe3ff')): add_window(H, 'z', W / 2, t, +1, *h, C, glow=hexc(g)); 
+    add_window(H, 'z', -W / 2, t, -1, *sh[0], C, glow=hexc('ffb85a'))
+    d0, d1, dy0, dy1 = door   # a metal door under its own roll shutter housing
+    H.part(box(d0 + .05, dy0, D / 2 - t * .6, d1 - .05, dy1 - .05, D / 2 - t * .6 + .06), 'door', {'+z': (T['DOOR'], C['door']), '-z': (T['DOOR'], C['door'])}, (T['TRIM'], C['metalcut']), weak=True, grain='x', area_per=.5, small_v=.004)
+    for P in (box(d0, dy0, D / 2 - t - .02, d0 + .06, dy1, D / 2 + .05), box(d1 - .06, dy0, D / 2 - t - .02, d1, dy1, D / 2 + .05), box(d0 - .08, dy1 - .06, D / 2 - t - .02, d1 + .08, dy1 + .14, D / 2 + .08)):
+        H.part(P, 'trim', MET(C), (T['TRIM'], C['metalcut']), weak=True, grain='long', area_per=.3, small_v=.004)
+    F = wall_fixture('x', D / 2, t, +1)
+    add_sign(H, F(-3.6, 1.6, fb + 2.75, fb + 3.0 + .05, 0, .22), ['+z'], NEONC['pink'], C['dark'])   # the shop's sign box over the window
+    add_neon(H, F(-3.6, 1.6, fb + 2.68, fb + 2.74, .02, .08), NEONC['cyan'])
+    add_ac(H, F, -2.55, uy0 - .75, C); add_ac(H, F, 2.55, uy0 - .75, C)
+    add_pipe(H, F, W / 2 - .22, fb, top + .6, C)
+    S = wall_fixture('z', W / 2, t, +1); add_ac(H, S, -1.05, uy0 - .7, C); add_pipe(H, S, 2.4, fb, top + .6, C)
+    # a vertical blade sign on the front corner
+    add_sign(H, box(W / 2 + .05, fb + st, D / 2 - .1, W / 2 + .2, top + .4, D / 2 + .75), ['+x', '-x'], NEONC['amber'], C['dark'])
+    add_neon(H, box(W / 2 + .2, fb + st, D / 2 - .1, W / 2 + .25, top + .4, D / 2 - .04), NEONC['pink'])
+    add_floor_slab(H, W, D, t, top, C, th=.24, top=(T['CONCRETE'], C['roof']))
+    add_parapet(H, W, D, top, t, .7, C, neon=NEONC['cyan'])
+    add_rooftop(H, C, [('tank', (-2.8, top, -2.2, -1.4, top + 1.6, -.8)), ('vent', (1.0, top, -1.8, 2.2, top + .7, -1.0)), ('antenna', (2.8, top, 1.6, 2.86, top + 3.0, 1.66))])
+    return H
+
+# ---- B: THE SMALL TOWER (four storeys: window bands lit at random, a tall vertical sign, balconies' rails, stacked AC units, a rooftop vent + mast)
+def bld_tower():
+    H = House('bld_tower', 23); C = city_pal('4d5873', '4fe3ff'); rng = random.Random(5)
+    W, D, t, fb, st = 6.0, 6.0, .26, .25, 3.0; n = 4; top = fb + n * st
+    ext = (T['SIDING'], C['siding']); inn = (T['PAINT'], C['paint']); core = (T['PLASTER'], C['plaster'])
+    add_found(H, W, D, fb, C)
+    for k in range(1, n): add_floor_slab(H, W, D, t, fb + k * st, C)
+    fh, bh, sh, wh = [(-.55, .55, fb, fb + 2.3), (-2.4, -1.2, fb + .9, fb + 2.3), (1.2, 2.4, fb + .9, fb + 2.3)], [], [], []
+    for k in range(1, n):
+        y0 = fb + k * st + .75; y1 = y0 + 1.45
+        fh += [(-2.4, -.2, y0, y1), (.4, 2.4, y0, y1)]; bh += [(-1.8, -.6, y0, y1), (.6, 1.8, y0, y1)]; sh += [(-1.4, 1.4, y0, y1)]; wh += [(-.6, .6, y0, y1)]
+    add_wall(H, 'x', D / 2, t, +1, -W / 2, W / 2, fb, top, fh, ext, inn, core)
+    add_wall(H, 'x', -D / 2, t, -1, -W / 2, W / 2, fb, top, bh, ext, inn, core)
+    add_wall(H, 'z', W / 2, t, +1, -D / 2 + t, D / 2 - t, fb, top, sh, ext, inn, core)
+    add_wall(H, 'z', -W / 2, t, -1, -D / 2 + t, D / 2 - t, fb, top, wh, ext, inn, core)
+    glows = ['4fe3ff', 'ffb85a', 'ff6fd8', 'a782ff', None]
+    pick = lambda: (hexc(g) if (g := rng.choice(glows)) else None)
+    add_window(H, 'x', D / 2, t, +1, *fh[1], C, glow=hexc('ff6fd8'), roll=.25); add_window(H, 'x', D / 2, t, +1, *fh[2], C, glow=hexc('4fe3ff'), roll=.55)
+    for h in fh[3:]: add_window(H, 'x', D / 2, t, +1, *h, C, mull=True, glow=pick())
+    for h in bh: add_window(H, 'x', -D / 2, t, -1, *h, C, glow=pick())
+    for h in sh: add_window(H, 'z', W / 2, t, +1, *h, C, mull=True, glow=pick())
+    for h in wh: add_window(H, 'z', -W / 2, t, -1, *h, C, glow=pick())
+    d0, d1, dy0, dy1 = fh[0]
+    H.part(box(d0 + .05, dy0, D / 2 - t * .6, d1 - .05, dy1 - .05, D / 2 - t * .6 + .06), 'door', {'+z': (T['DOOR'], C['door']), '-z': (T['DOOR'], C['door'])}, (T['TRIM'], C['metalcut']), weak=True, grain='x', area_per=.5, small_v=.004)
+    F = wall_fixture('x', D / 2, t, +1)
+    for k in range(1, n):   # a balcony rail per floor: a slab + a metal rail + a neon edge on the top one
+        y = fb + k * st
+        H.part(F(-2.6, 2.6, y - .12, y + .02, 0, .9), 'post', MET(C) | {'+y': (T['CONCRETE'], C['conc'])}, (T['CONCRETE'], C['stonecut']), area_per=.7, small_v=.008)
+        H.part(F(-2.6, 2.6, y + .95, y + 1.0, .82, .88), 'trim', MET(C), (T['TRIM'], C['metalcut']), weak=True, grain='x', area_per=.4, small_v=.002)
+        for a in (-2.55, -1.3, 0, 1.3, 2.5): H.part(F(a, a + .05, y + .02, y + .95, .82, .87), 'trim', MET(C), (T['TRIM'], C['metalcut']), weak=True, grain='y', area_per=.2, small_v=.002)
+        if k == n - 1: add_neon(H, F(-2.6, 2.6, y - .12, y - .07, .9, .95), NEONC['violet'])
+    S = wall_fixture('z', W / 2, t, +1)
+    for k in range(1, n): add_ac(H, S, 2.2, fb + k * st + .3, C, w=.65, h=.5, d=.45)
+    add_pipe(H, S, -2.5, fb, top + .5, C)
+    B2 = wall_fixture('x', -D / 2, t, -1); add_pipe(H, B2, 2.6, fb, top + .5, C); add_ac(H, B2, 0, fb + 2 * st + .3, C)
+    # the tall vertical sign off the front-left corner + its neon edges
+    add_sign(H, box(-W / 2 - .95, fb + st * 1.2, D / 2 - .45, -W / 2 - .15, top + 1.2, D / 2 - .3), ['+z', '-z'], NEONC['cyan'], C['dark'])
+    for (x0, x1) in ((-W / 2 - 1.0, -W / 2 - .95), (-W / 2 - .15, -W / 2 - .1)): add_neon(H, box(x0, fb + st * 1.2, D / 2 - .45, x1, top + 1.2, D / 2 - .3), NEONC['pink'])
+    H.part(box(-W / 2 - .15, fb + st * 2, D / 2 - .42, -W / 2, fb + st * 2 + .12, D / 2 - .33), 'pipe', MET(C), (T['TRIM'], C['metalcut']), weak=True, area_per=.2, small_v=.002)
+    add_floor_slab(H, W, D, t, top, C, th=.24, top=(T['CONCRETE'], C['roof']))
+    add_parapet(H, W, D, top, t, .6, C, neon=NEONC['pink'])
+    add_rooftop(H, C, [('vent', (-1.8, top, -1.6, -.4, top + .9, -.6)), ('antenna', (1.6, top, 1.2, 1.68, top + 4.0, 1.28)), ('tank', (.6, top, -2.0, 2.0, top + 1.3, -.8))])
+    return H
+
+# ---- C: THE NOODLE BAR (a wide one-storey corner shop + a loft: a big lit window, a metal awning with a neon edge, a roof sign, AC units on the roof)
+def bld_bar():
+    H = House('bld_bar', 37); C = city_pal('6a5878', 'ffb85a')
+    W, D, t, fb, st = 9.4, 6.4, .26, .2, 3.4; top = fb + st + 2.2
+    ext = (T['SIDING'], C['siding']); inn = (T['PAINT'], C['paint']); core = (T['PLASTER'], C['plaster'])
+    add_found(H, W, D, fb, C); add_floor_slab(H, W, D, t, fb + st, C)
+    shop = (-4.2, .6, fb + .2, fb + 2.7); door = (1.2, 2.3, fb, fb + 2.35); side = (2.9, 4.1, fb + .9, fb + 2.4); loft = [(-3.6, -1.0, fb + st + .5, fb + st + 1.6), (.4, 3.0, fb + st + .5, fb + st + 1.6)]
+    add_wall(H, 'x', D / 2, t, +1, -W / 2, W / 2, fb, top, [shop, door, side] + loft, ext, inn, core)
+    add_wall(H, 'x', -D / 2, t, -1, -W / 2, W / 2, fb, top, [(-1.0, 1.0, fb + 1.0, fb + 2.2)], ext, inn, core)
+    sh = [(-1.9, 1.9, fb + .3, fb + 2.6)]
+    add_wall(H, 'z', W / 2, t, +1, -D / 2 + t, D / 2 - t, fb, top, sh, ext, inn, core)
+    add_wall(H, 'z', -W / 2, t, -1, -D / 2 + t, D / 2 - t, fb, top, [], ext, inn, core)
+    add_window(H, 'x', D / 2, t, +1, *shop, C, mull=True, sill=False, glow=hexc('ffb85a'))
+    add_window(H, 'x', D / 2, t, +1, *side, C, glow=hexc('ff6fd8'), roll=.45)
+    for h, g in zip(loft, ('4fe3ff', 'a782ff')): add_window(H, 'x', D / 2, t, +1, *h, C, glow=hexc(g))
+    add_window(H, 'x', -D / 2, t, -1, -1.0, 1.0, fb + 1.0, fb + 2.2, C, glow=None)
+    add_window(H, 'z', W / 2, t, +1, *sh[0], C, mull=True, sill=False, glow=hexc('ffb85a'), roll=.2)   # the corner's side window
+    d0, d1, dy0, dy1 = door
+    H.part(box(d0 + .05, dy0, D / 2 - t * .6, d1 - .05, dy1 - .05, D / 2 - t * .6 + .06), 'door', {'+z': (T['GLOWWIN'], hexc('ffb85a')), '-z': (T['GLOWWIN'], hexc('ffb85a'))}, (T['GLASS'], C['glasscut']), weak=True, area_per=.4, small_v=.002)
+    F = wall_fixture('x', D / 2, t, +1)
+    # the awning: a sloped ribbed-metal slab over the whole front + its neon edge + two struts
+    ay = fb + 2.95
+    add_roof_slab(H, [V(-W / 2 - .1, ay, D / 2 + 1.5), V(W / 2 + .1, ay, D / 2 + 1.5), V(W / 2 + .1, ay + .55, D / 2 + .02), V(-W / 2 - .1, ay + .55, D / 2 + .02)], .08, C | {'roof': hexc('8a3a5a'), 'soffit': hexc('2a2c33'), 'fascia': hexc('2a2c33')})
+    add_neon(H, box(-W / 2 - .1, ay - .07, D / 2 + 1.46, W / 2 + .1, ay - .01, D / 2 + 1.52), NEONC['cyan'])
+    for x in (-W / 2 + .4, W / 2 - .4): H.part(F(x - .03, x + .03, ay - .6, ay + .5, 0, 1.45), 'trim', MET(C), (T['TRIM'], C['metalcut']), weak=True, grain='z', area_per=.2, small_v=.002)
+    add_sign(H, box(-3.4, top + .2, D / 2 - .3, 2.6, top + 1.3, D / 2 - .14), ['+z'], NEONC['pink'], C['dark'])   # the roof sign
+    for (x0, x1) in ((-3.4, -3.3), (2.5, 2.6)): H.part(box(x0, top, D / 2 - .28, x1, top + .2, D / 2 - .16), 'trim', MET(C), (T['TRIM'], C['metalcut']), weak=True, area_per=.2, small_v=.002)
+    add_neon(H, box(-3.45, top + 1.3, D / 2 - .3, 2.65, top + 1.36, D / 2 - .12), NEONC['amber'])
+    add_pipe(H, F, -W / 2 + .2, fb, top + .4, C); S = wall_fixture('z', -W / 2, t, -1); add_pipe(H, S, 1.5, fb, top + .4, C); add_ac(H, S, -1.2, fb + 2.2, C)
+    add_floor_slab(H, W, D, t, top, C, th=.24, top=(T['CONCRETE'], C['roof']))
+    add_parapet(H, W, D, top, t, .45, C)
+    add_rooftop(H, C, [('vent', (-3.8, top, -2.4, -2.6, top + .75, -1.6)), ('vent', (-2.2, top, -2.4, -1.0, top + .75, -1.6)), ('tank', (2.4, top, -2.4, 3.8, top + 1.2, -1.2))])
+    return H
+
 # ---------------------------------------------------------------- fracture one house
 GRAIN = {'x': (0.35, 1, 1), 'y': (1, 0.35, 1), 'z': (1, 1, 0.35)}
 
@@ -474,7 +657,7 @@ def major_area(P):
     lo, hi = bounds(P); s = sorted([hi.x - lo.x, hi.y - lo.y, hi.z - lo.z]); return s[1] * s[2], s[0]
 
 # the piece budget, per kind (x the part's own numbers): small_v = target small-chunk volume, area = target big-chunk face area
-KSV = dict(wall=2.0, roof=2.0, glass=2.2, trim=2.0, found=2.4, floor=2.0, chimney=2.0, shutter=1.6, post=1.5, door=1.6)
+KSV = dict(wall=2.0, roof=2.0, glass=2.2, trim=2.0, found=2.4, floor=2.0, chimney=2.0, shutter=1.6, post=1.5, door=1.6, ac=1.6, pipe=1.6, neon=2.0, sign=1.6)
 KA = dict(trim=1.6, glass=1.4, found=1.3, wall=1.15, roof=1.1)
 def fracture(H):
     rng = H.rng; bigs = []; smalls = []
@@ -659,7 +842,7 @@ def write_glb(path, meshes):
 if __name__ == '__main__':
     os.makedirs(WORK, exist_ok=True); os.makedirs(OUT, exist_ok=True)
     want = [a for a in sys.argv[1:] if not a.startswith('-')]
-    for Hf in (house_a, house_b, house_c):
+    for Hf in (bld_shop, bld_tower, bld_bar):
         if want and Hf.__name__ not in want: continue
         H, intact, big, small, meta = build(Hf)
         write_glb(os.path.join(WORK, H.name + '.glb'), [('intact', intact), ('big', big), ('small', small)])

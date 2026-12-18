@@ -35,7 +35,7 @@ try {
   const shot = async (name) => { await page.evaluate(() => { for (const e of document.querySelectorAll('body *')) { if (e.id === 'frxhud' || e.closest('#frxhud') || e.tagName === 'CANVAS') continue; const t = e.textContent || ''; if (/SPIKE CATCHER|BUILD \d+ ·/.test(t) && e.children.length < 40 && !e.querySelector('canvas')) e.style.visibility = 'hidden'; } }); await page.screenshot({ path: path.join(OUT, `${TAG}_${name}.png`) }); };
   // aim: stand her in front of the house, the camera behind her
   const stand = (i, wide) => page.evaluate(([i, wide]) => { const H = JAX.frx.houses[i], zf = H.z + H.J.hi[2]; JAX.camHook = (cam, P) => { P.pos.set(H.x - 5.2, .05, zf + 3.2); P.vel.set(0, 0, 0); P.yaw = Math.PI * .92; P.hp = 999;
-      if (wide) { cam.position.set(H.x + 2, 9, zf + 22); cam.lookAt(H.x, 2.5, H.z); } else { cam.position.set(H.x + 5.5, 2.3, zf + 12.5); cam.lookAt(H.x - .4, 4.3, H.z + .5); } const f = wide ? 62 : 62; if (cam.fov !== f) { cam.fov = f; cam.updateProjectionMatrix(); } }; }, [i, !!wide]);
+      if (wide) { cam.position.set(H.x + 2, 9, zf + 22); cam.lookAt(H.x, 2.5, H.z); } else { cam.position.set(H.x + 7.5, 3.0, zf + 11); cam.lookAt(H.x - .5, 4.8, H.z); } const f = wide ? 62 : 62; if (cam.fov !== f) { cam.fov = f; cam.updateProjectionMatrix(); } }; }, [i, !!wide]);
   if (arg('eval')) { await stand(0); await W(2500); console.log('EVAL', JSON.stringify(await page.evaluate(arg('eval')))); await shot('probe'); process.exitCode = 0; throw 'done'; }
   const rows = [];
   for (const i of [0, 1, 2]) {
