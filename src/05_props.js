@@ -342,14 +342,15 @@ function updateRockets(dt) {
 // ONE points system (every fire in the level = 1 draw). Every barrel burns in its open top; a lit fuse makes it ROAR; the fires light the ground (GI).
 const FLAME = { max: 700, n: 0, i: 0, rate: 16, fuseRate: 70, life: [.6, 1.0], size: [.55, .95] };
 { const N = FLAME.max, geo = new THREE.BufferGeometry();
-  FLAME.pos = new Float32Array(N * 3); FLAME.siz = new Float32Array(N); FLAME.frm = new Float32Array(N); FLAME.alp = new Float32Array(N); FLAME.age = new Float32Array(N).fill(9); FLAME.lf = new Float32Array(N).fill(1); FLAME.vy = new Float32Array(N); FLAME.vx = new Float32Array(N); FLAME.vz = new Float32Array(N); FLAME.s0 = new Float32Array(N);
+  FLAME.pos = new Float32Array(N * 3); FLAME.siz = new Float32Array(N); FLAME.frm = new Float32Array(N); FLAME.alp = new Float32Array(N); FLAME.age = new Float32Array(N).fill(9); FLAME.lf = new Float32Array(N).fill(1); FLAME.vy = new Float32Array(N); FLAME.vx = new Float32Array(N); FLAME.vz = new Float32Array(N); FLAME.s0 = new Float32Array(N); FLAME.st = new Float32Array(N); FLAME.nf = new Float32Array(N).fill(16); /* (12r) st > 0: a frame range in the FLAMETHROWER's own painted atlas (frames 16..31), nf frames over its life */
   geo.setAttribute('position', new THREE.BufferAttribute(FLAME.pos, 3)); geo.setAttribute('aSize', new THREE.BufferAttribute(FLAME.siz, 1)); geo.setAttribute('aFrame', new THREE.BufferAttribute(FLAME.frm, 1)); geo.setAttribute('aAlpha', new THREE.BufferAttribute(FLAME.alp, 1));
   const tex = texL.load('./textures/fire_sheet.webp?v=' + BUILD); tex.colorSpace = THREE.SRGBColorSpace;
-  FLAME.mat = new THREE.ShaderMaterial({ uniforms: { uMap: { value: tex }, uScale: { value: 600 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  const tex2 = texL.load('./textures/fx/flame_stream_sheet.webp?v=' + BUILD); tex2.colorSpace = THREE.SRGBColorSpace;   /* (12r) the flamethrower's sheet: 3 tongue variants x 4 life frames, 2 smoke wisps, 2 ember clusters (tools/flame_stream_sheet_prompt.json) */
+  FLAME.mat = new THREE.ShaderMaterial({ uniforms: { uMap: { value: tex }, uMap2: { value: tex2 }, uScale: { value: 600 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: 'attribute float aSize, aFrame, aAlpha; varying float vF, vA; uniform float uScale; void main() { vF = aFrame; vA = aAlpha; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = aSize * uScale / max(.1, -mv.z); gl_Position = projectionMatrix * mv; }',
-    fragmentShader: 'uniform sampler2D uMap; varying float vF, vA; void main() { if (vA <= .001) discard; float f = floor(vF); vec2 cell = vec2(mod(f, 4.), 3. - floor(f / 4.)); vec2 uv = (cell + vec2(gl_PointCoord.x, 1. - gl_PointCoord.y)) / 4.; vec4 c = texture2D(uMap, uv); gl_FragColor = vec4(c.rgb * c.a * vA * 2.2, c.a * vA); }' });
+    fragmentShader: 'uniform sampler2D uMap, uMap2; varying float vF, vA; void main() { if (vA <= .001) discard; float f = floor(vF), two = step(16., f); f -= 16. * two; vec2 cell = vec2(mod(f, 4.), 3. - floor(f / 4.)); vec2 uv = (cell + vec2(gl_PointCoord.x, 1. - gl_PointCoord.y)) / 4.; vec4 c = two > .5 ? texture2D(uMap2, uv) : texture2D(uMap, uv); gl_FragColor = vec4(c.rgb * c.a * vA * 2.2, c.a * vA); }' });
   FLAME.pts = new THREE.Points(geo, FLAME.mat); FLAME.pts.frustumCulled = false; FLAME.pts.renderOrder = 5; scene.add(FLAME.pts); }
-function fireEmit(x, y, z, k = 1, v = null) { const i = FLAME.i; FLAME.i = (FLAME.i + 1) % FLAME.max; // (build 174) v: a thrust velocity (a jet nozzle)
+function fireEmit(x, y, z, k = 1, v = null, st = 0, nf = 4) { const i = FLAME.i; FLAME.st[i] = st; FLAME.nf[i] = st ? nf : 16; FLAME.i = (FLAME.i + 1) % FLAME.max; // (build 174) v: a thrust velocity (a jet nozzle)
   FLAME.pos[i * 3] = x + rand(-.12, .12); FLAME.pos[i * 3 + 1] = y; FLAME.pos[i * 3 + 2] = z + rand(-.12, .12); FLAME.age[i] = 0; FLAME.lf[i] = rand(FLAME.life[0], FLAME.life[1]) * (.8 + .4 * k);
   FLAME.s0[i] = rand(FLAME.size[0], FLAME.size[1]) * k; FLAME.vy[i] = rand(.7, 1.3) * (.8 + .5 * k); FLAME.vx[i] = rand(-.15, .15); FLAME.vz[i] = rand(-.15, .15);
   if (v) { FLAME.vx[i] = v.x; FLAME.vy[i] = v.y; FLAME.vz[i] = v.z; FLAME.lf[i] *= .35; } }
@@ -360,7 +361,7 @@ function updateFire(dt) {
     while (b.fireAcc >= 1) { b.fireAcc--; fireEmit(b.pos.x, b.pos.y + .5, b.pos.z, fuse ? 1.6 : 1); } }
   let live = 0; for (let i = 0; i < FLAME.max; i++) { if (FLAME.age[i] >= FLAME.lf[i]) { FLAME.alp[i] = 0; continue; } live++; FLAME.age[i] += dt; const u = FLAME.age[i] / FLAME.lf[i];
     FLAME.pos[i * 3] += FLAME.vx[i] * dt; FLAME.pos[i * 3 + 1] += FLAME.vy[i] * dt; FLAME.pos[i * 3 + 2] += FLAME.vz[i] * dt;
-    FLAME.frm[i] = Math.min(15.99, u * 16); FLAME.siz[i] = FLAME.s0[i] * (.7 + .5 * u); FLAME.alp[i] = Math.min(1, u * 8) * (1 - Math.max(0, u - .75) * 4); }
+    FLAME.frm[i] = FLAME.st[i] ? FLAME.st[i] + Math.min(FLAME.nf[i] - .01, u * FLAME.nf[i]) : Math.min(15.99, u * 16); FLAME.siz[i] = FLAME.s0[i] * (.7 + .5 * u); FLAME.alp[i] = Math.min(1, u * 8) * (1 - Math.max(0, u - .75) * 4); }
   /* (idle uploads) all flames dead and already sent dead: no re-upload of the 700-sprite pool */
   if (!live && FLAME.idle) return; FLAME.idle = !live; const g = FLAME.pts.geometry; for (const k of ['position', 'aSize', 'aFrame', 'aAlpha']) g.attributes[k].needsUpdate = true;
 }
