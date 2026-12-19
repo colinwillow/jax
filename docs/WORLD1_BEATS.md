@@ -158,6 +158,19 @@ lit in the order done. The HUD's "go here" = the next unlit segment's spot (secN
   Sector 02's START pad near its east edge; ~7 s; her pose held, the camera looking up at 02 as it comes. On padLive only.
 - Budget: **<= 8 draws, <= 12k tris** for both pads (segments + cables merged).
 
+### IF COLIN WANTS THE GRAPPLE (it does not exist; every route above assumes launch pads, wall-run chains and the jetpack)
+Routes that would change, and the range a grapple would need to matter:
+- TOWER -> CUBE: the tower-top launch pad could become a grapple point on the cube's near face. The tower top (60 m) to the cube's
+  underside (95 m), 89 m out: a grapple range of **~90-100 m**, far longer than anything else she has (jetpack 59 m across).
+- CUBE -> SPHERE: the cube-top pad -> a grapple across the 70 m skin-to-skin gap (**>= 75 m** range), caught by the sphere's gravity.
+- SPHERE -> back down: the return pad could stay (a grapple down is a fall anyway).
+- TOWER CLIMB: grapple points on the 10 m ledges would shortcut the wall-run chain. Keep the chain as the main way; a grapple point only
+  at the last ledge, if at all, or the traversal beat loses its climb.
+- EXIT PAD: a grapple across the 30 m gap instead of the jetpack / the floating steps.
+- Stays the same with or without a grapple: the streets and alleys (sized on jumps), the building heights (wall runs), the Sector 02
+  launch (scripted, 245 m: past any grapple), and the power loop's events.
+- Cost: a new mechanic (aim, rope, swing / pull, its own art and sounds) -- its own build and frames before World 1 uses it.
+
 ## REUSABLE SECTORS (his rule, Dec 19 -- the slabs will populate the open world later)
 - A sector's layout is DATA: one placement table (tiles / buildings / props / ENC rows / puzzle parts / pads), built by ONE builder,
   secBuild(table, { origin, rotY, story }). Nothing hand-placed in code.
