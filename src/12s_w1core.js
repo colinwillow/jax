@@ -10,7 +10,7 @@
 // base centre at 0, +Y up, the door on -Z), dropped at origin (world) turned by rot / rotY (multiples of 90 deg: the colliders are axis-aligned STATIC boxes).
 // nodes / exitSeg are WORLD points (the receiver spot on each sub-world, the pad segment). Every id / event is namespaced by sec.
 // EVENTS (the layout's API, 12s_world1): listens secListen(sec, 'nodeLit') (id 'cube' / 'sphere'); at 2 of 2 emits secEmit(sec, 'coreOpen', { id: 'core' }) +
-// secBeat(sec, 'core') once; secSpotSet(sec, 'core') = the base door (the go-here). rot = the layout's quarter turns (or rotY in radians).
+// secBeat(sec, 'core') once; secSpotSet(sec, 'core') = the top deck centre. rot = the layout's quarter turns (or rotY in radians).
 // BUDGET (spec): <= 20 draws, <= 40k tris. This build: body 1 + doors 2 + panels 1 + beams 3 = 7 draws (W1K.stat()).
 // SANDBOX ?sb=w1core: one instance on a 140 m deck 200 m up in the sky, mock cube / sphere / exit segment (not part of the piece), two floor plates that
 // fire nodeLit cube / sphere as their pieces will. Perf DEBUG: W1 CORE rows. Debug: JAX.w1core.
@@ -117,8 +117,8 @@ function w1kBuild(sec, o = {}) { const T = W1KT, origin = new THREE.Vector3(...(
   const socket = new THREE.Object3D(); socket.name = 'w1core:' + sec + ':launchSocket'; socket.position.set(sock.x, top + T.socket.h, sock.y); socket.rotation.y = Math.atan2(lc.x - sock.x, lc.z - sock.y); root.add(socket); socket.userData.aim = nCube.clone();
   for (const c of colliders) STATIC.push(c); STATIC.push(doorBox);
   const I = { sec, root, body, leaves, panels, beams: [bA, bB, bC], PU, UA, UB, UC, colliders, doorBox, socket, top, nodes: { cube: nCube, sphere: nSph }, exitSeg, lit: { cube: false, sphere: false }, open: false, openT: -1, kA: 0, kB: 0, kO: 0,
-    hiveAt: toW(0, 0, 0), doorAt: toW(0, 0, -T.tiers[0] - 4) };
-  secListen(sec, 'nodeLit', d => { if (!I.gone) w1kNode(I, d.id); }); secSpotSet(sec, 'core', () => I.doorAt.toArray());   /* the core beat's go-here: the base door */
+    hiveAt: toW(0, 0, 0), topAt: toW(0, top, 0), doorAt: toW(0, 0, -T.tiers[0] - 4) };
+  secListen(sec, 'nodeLit', d => { if (!I.gone) w1kNode(I, d.id); }); secSpotSet(sec, 'core', () => I.topAt.toArray());   /* the core beat's spot: the top deck (the layout's call: a cable from 60 m reads over the roofs); the hive spot (the layout's) = hiveAt */
   W1K.list.push(I); return { root, launchSocket: socket, colliders, hiveAt: I.hiveAt, doorAt: I.doorAt, state: () => w1kState(I), light: id => w1kNode(I, id), reset: () => w1kReset(I), dispose: () => w1kDispose(I), I }; }
 function w1kState(I) { const n = (I.lit.cube ? 1 : 0) + (I.lit.sphere ? 1 : 0); return I.open ? 'open' : n === 2 ? 'full' : n === 1 ? 'half' : 'dead'; }
 function w1kNode(I, id) { if (id !== 'cube' && id !== 'sphere') return; if (I.lit[id]) return; I.lit[id] = true; const at = id === 'cube' ? I.nodes.cube : I.nodes.sphere;
