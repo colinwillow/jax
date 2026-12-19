@@ -14,6 +14,34 @@ import { NIGHTSKY, nightSkyBuild } from './nightsky.js?v=324';
 import { cbox, kitMats, kitBuild, kitTick, irisHatch } from './kit.js?v=64';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=612';
+/* (2295, Colin: option C) FIXED PATCH ORDER: the material patches (look, hit flash, enemy hit, spot, facade, GI, glow, wet, warp, accents ...) each wrap
+   onBeforeCompile + customProgramCacheKey (prev.call / pk + '|tag'), so a material's shader + program key were the ORDER its sweeps happened to reach it --
+   the same gun got 'klook|hit|fac|gi' one load and 'klook|fac|gi|hit' the next: a second program, compiled the first time play drew it. Here both become
+   accessors on THREE.Material: each chained patch is one ENTRY of the material's list; three gets one composite that runs the entries in a FIXED rank
+   (FPO.rank by the tag each patch adds, then source) with every inner prev / pk call a no-op, and one key = the untagged entries' sources + the tags sorted
+   the same way. Same set of patches = same shader = same program, whatever ran first. A patch that does not chain (no prev / pk in its source) replaces
+   the list, as before. Perf DEBUG: FIXED PATCH ORDER (jax.fpo = 0: off from the next load). */
+const FPO = { on: (() => { try { return localStorage.getItem('jax.fpo') !== '0'; } catch (e) { return true; } })(), rank: ['g', 'klook', 'hit', 'ehit', 'spot', 'fac', 'gi'], mats: 0, err: 0 };
+if (FPO.on) try { const MP = THREE.Material.prototype, OBC0 = MP.onBeforeCompile, KEY0 = MP.customProgramCacheKey, chO = /\b(prev|ob|p2)\b/, chK = /\b(pk|ck|k2)\b/;
+  const nm = t => { const m = /[a-z]+/i.exec(t || ''); return m ? m[0] : '~'; }, rk = t => { const i = FPO.rank.indexOf(nm(t)); return i < 0 ? FPO.rank.length : i; };
+  const st = m => { let S = m.__fpo; if (S) return S; S = { E: [], pend: null, inO: false, inK: false }; Object.defineProperty(m, '__fpo', { value: S, enumerable: false, writable: true }); FPO.mats++;
+    S.O = function (sh, r) { if (S.inO) return; S.inO = true; try { for (const e of fpoSort(this, S)) e.f.call(this, sh, r); } finally { S.inO = false; } };
+    S.O.toString = () => S.inK ? '' : (S.E.filter(e => e.f).map(e => String(e.f)).sort().join('\n') || String(OBC0));   /* (sorted: stable; '' while the tags are read -- a pk captured before any entry is three's default key = this toString) */
+    S.K = function () { if (S.inK) return ''; if (!S.E.length) return KEY0.call(this); S.inK = true; try { let src = '', tg = ''; for (const e of fpoSort(this, S)) { if (e.k) tg += e.tag; else if (e.f) src += String(e.f); } return src + tg; } finally { S.inK = false; } };
+    S.O.__fpoC = S.K.__fpoC = 1; return S; };
+  /* the tag each entry's key adds (its own part: the inner pk is a no-op), its rank from that; entries of one rank keep the order of their tag, then source */
+  function fpoSort(m, S) { for (const e of S.E) { if (e.k) { S.inK = true; let t = ''; try { t = String(e.k.call(m)); } catch (er) {} e.tag = t; } } S.inK = false;
+    return S.E.slice().sort((a, b) => { const ra = a.k ? rk(a.tag) : FPO.rank.length + 1, rb = b.k ? rk(b.tag) : FPO.rank.length + 1; if (ra !== rb) return ra - rb;
+      const ta = a.k ? a.tag : '', tb = b.k ? b.tag : ''; if (ta !== tb) return ta < tb ? -1 : 1; const sa = a.f ? String(a.f) : '', sb = b.f ? String(b.f) : ''; return sa < sb ? -1 : sa > sb ? 1 : 0; }); }
+  Object.defineProperty(MP, 'onBeforeCompile', { configurable: true, get() { const S = this.__fpo; return S && S.E.length ? S.O : OBC0; },
+    set(f) { const S = st(this); if (typeof f !== 'function' || f === OBC0) { S.E = S.E.filter(e => e.k && !e.f); S.pend = null; return; } if (f === S.O) return;
+      if (f.__fpoC || !chO.test(String(f))) S.E = S.E.filter(e => e.k && !e.f);   /* (another material's composite, copied: a replace too) */   /* a replacing patch: the old shader parts go (their keys stay, as before) */
+      if (S.pend && S.pend.k && !S.pend.f) S.pend.f = f; else { S.pend = { f, k: null, tag: '' }; S.E.push(S.pend); } } });
+  Object.defineProperty(MP, 'customProgramCacheKey', { configurable: true, get() { const S = this.__fpo; return S && S.E.length ? S.K : KEY0; },
+    set(k) { const S = st(this); if (typeof k !== 'function' || k === KEY0) { for (const e of S.E) e.k = null; S.E = S.E.filter(e => e.f); S.pend = null; return; } if (k === S.K) return;
+      if (k.__fpoC || !chK.test(String(k))) { for (const e of S.E) e.k = null; S.E = S.E.filter(e => e.f); }   /* a replacing key */
+      if (S.pend && S.pend.f && !S.pend.k) S.pend.k = k; else { S.pend = { f: null, k, tag: '' }; S.E.push(S.pend); } } });
+} catch (e) { FPO.err = 1; console.warn('[fpo]', e); }
 // ---- (the memory hunt, Colin Dec 6: "the game had RESET when I came back" = iOS dropping the tab; play held ~459 MB of GPU textures) FX SHEET MEMORY: every
 // effect flipbook (sparks, fire, the jet sprays, images/fx + textures/fx) is uploaded WITHOUT mipmaps (a sprite is never minified enough to need them: -25 %),
 // and the ones that are small on screen (sparks, fire, the jet boot / pack sprays) at HALF size. Applied as each loads (after the loader's own callback, so
