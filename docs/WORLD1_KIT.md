@@ -1,6 +1,6 @@
 # WORLD 1 KIT -- building it like Lego (Colin, Dec 19 2026)
 
-References (gospel): images/reference/world1/
+References: images/reference/world1/ -- IDEAS, not literal targets (Colin: "it wasn't supposed to be a literal representation, more of an idea"). Take the structure, the mechanics and the vibe; don't copy the picture's details or its added extras.
 - sector01_module_colin.jpg -- Sector 01, the bottom face (purple neon city slab, cube, sphere, core, exit saucer)
 - cube_level_two_faces_colin.jpg -- the level is a CUBE: Sector 01 = bottom face, Sector 02 = the side wall (gravity inward), joined by a 90 deg gravity seam
 - sector02_side_wall_colin.jpg -- Sector 02, the orange side wall: gears, kinetic lift, ore barrier, wall-anchored sphere + cube, slingshot exit
@@ -27,7 +27,7 @@ Priorities: (1) the visual, (2) the dynamics / logic: how everything moves, spin
 Snap rules: a shared grid (2 m major / 0.5 m minor), sockets named on each piece (top, side, pin), quarter turns only (colliders are axis-aligned), one master material per family per sector palette (purple stone, neon pink, neon cyan, orange ore, gold, dark metal), variation inside a family.
 
 ## The quality bar for every piece (a piece is DONE only when all hold)
-- Matches the reference side by side (frame pair shipped).
+- Reads as the IDEA of the reference (frame pair shipped for comparison), not a literal copy.
 - Silhouette breaks; no clean box edge (bevel minimum); big / medium / small detail.
 - Hand-painted texture on every surface (shared atlases, no flat colour).
 - Alive: at least one composed motion (spin, pulse, fold, flicker) -- motion placed, not sprayed.
@@ -49,7 +49,7 @@ Snap rules: a shared grid (2 m major / 0.5 m minor), sockets named on each piece
 | 7 | Gravity sphere: stepped voxel ball, cyan seams, buildings + greenery, docking ports, its node | sphere worker |
 | 8 | Puzzle core tower: stepped tower, neon bands, screens, beams | core worker |
 | 9 | Exit saucer: floating platform, thrusters, ring beam, launch | pads worker |
-| 10 | Backdrop: nebula space sky, floating voxel asteroids + debris, far grid | NEW: backdrop |
+| 10 | ~~Backdrop~~ CUT by Colin: the nebula / asteroids were extras the image added | -- |
 
 Order inside each: parts sheet first (sandbox shows every part on a shelf), then sub-assemblies, then the structure, then it goes into the sector. The layout worker composes the sector from them.
 
