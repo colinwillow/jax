@@ -9,7 +9,7 @@ Spec: docs/WORLD1_BEATS.md, PIECE SPECS 4 + "LAUNCH PADS FEEL LIKE MARIO'S CANNO
 ```js
 const I = w1padsBuild(rows, { origin: sectorOrigin /* Vector3 */, rotY, sec: 'sec01', story: true });
 // rows, in the SECTOR frame (origin = the slab's top centre, +Y up, +Z north, +X east):
-{ kind: 'w1start', at: [-200, 0, -275], rotY: 0, bridge: [20, 6] }            // 30 m hex pad; the bridge leaves its +Z corner (20 m long, 6 m wide)
+{ kind: 'w1start', at: [-114, 0, -275], rotY: 0, bridge: [-260, -240], bridgeW: 8, gap: [-252.5, -247.5] } // bridge + gap z in the SECTOR frame
 { kind: 'w1exit', at: [215, 0, 285], rotY: 0, steps: true, to: [x, y, z],     // to = Sector 02's start pad (default: at + (-115, 232, 0))
   beats: { fight1: [x,y,z], cube: [...], sphere: [...], core: [...], hive: [...] } } // each beat's spot = where its cable starts
 { kind: 'w1launch', id: 'tower', at: [x,y,z], up: [0,1,0], to: [x,y,z], orb: 0, apex: 12 } // one launcher; orb = the GF.orb body index it lands INTO (or omit)

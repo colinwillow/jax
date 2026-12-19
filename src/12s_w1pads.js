@@ -1,7 +1,8 @@
 // ================================================================ WORLD 1, PIECE 4 (b): THE START PAD + THE EXIT PAD, `W1P` (docs/WORLD1_BEATS.md, PIECE SPECS 4)
 // A BUILDER + a PLACEMENT TABLE in the sector's own frame: w1padsBuild(rows, { origin, rotY, sec, story }) -> { start, exit, launchers, next(), dispose() }.
 // Rows (sector frame: +Y up, +Z north, +X east; the layout worker's table):
-//   { kind: 'w1start', at: [x, y, z], rotY, bridge: [len, width] }        a 30 m lit hex landing pad + its bridge (its +Z side) to the slab. The drop-in lands here.
+//   { kind: 'w1start', at: [x, y, z], rotY, bridge: [z0, z1], bridgeW: 8, gap: [z0, z1] }   a 30 m lit hex landing pad + its bridge off its +Z corner (the
+//        bridge's and the gap's z in the SECTOR frame, the layout's numbers; the gap = beat 1's running jump). The drop-in (the layout's story layer) lands here.
 //   { kind: 'w1exit', at, rotY, beats: { fight1: [x,y,z], cube, sphere, core, hive }, steps: true, to: [x,y,z] }
 //        the EXIT pad: DEAD on arrival. 5 POWER SEGMENTS round its launcher, one per beat, each with a CABLE from that beat's spot. A beat done (secBeat ->
 //        the sector's 'beat' event, id = the beat) lights its segment + cable pink. All 5 lit -> padLive (emitted once), the pad comes alive and its centre
@@ -45,13 +46,17 @@ function w1pMarks(list, R, y) { for (let k = 0; k < 6; k++) { const a0 = k * Mat
 // ---- START
 function w1pStart(row, X, I) { const M = w1pMats(), c = X.p(row.at), q = X.q.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), row.rotY || 0)), g = new THREE.Group(); g.position.copy(c); g.quaternion.copy(q); I.root.add(g);
   const R = 15, th = 2.2, G = { deck: [], hull: [], trim: [] }; w1pHex(G, R, th); w1pMarks(G.trim, R, 0);
-  const [bl, bw] = row.bridge || [20, 6], fl = R * Math.sqrt(3) / 2, z0 = R - 1.2;   /* the bridge leaves the +Z corner */
-  G.deck.push(new THREE.BoxGeometry(bw, .45, bl).translate(0, -.225, z0 + bl / 2)); G.hull.push(new THREE.BoxGeometry(bw * .7, 1, bl).translate(0, -.95, z0 + bl / 2));
-  for (const s of [-1, 1]) { G.hull.push(new THREE.BoxGeometry(.25, .9, bl).translate(s * (bw / 2 - .15), .45, z0 + bl / 2)); G.trim.push(new THREE.BoxGeometry(.12, .07, bl).translate(s * (bw / 2 - .15), .93, z0 + bl / 2)); }
-  for (let k = 0; k < bl; k += 3) G.trim.push(new THREE.BoxGeometry(bw * .5, .05, .2).translate(0, .03, z0 + 1.5 + k));
-  G.hull.forEach(q => w1pCol(q, HULLC)); G.deck.forEach(q => w1pCol(q, DECKC)); const m = [w1pMesh(G.hull.concat(G.deck), M.body, g, 'w1 start body'), w1pMesh(G.trim, M.glow, g, 'w1 start trim', TRIMON)];
-  const cols = []; w1pHexCols(c, q, R, th, cols); { const a = new THREE.Vector3(-bw / 2, 0, z0).applyQuaternion(q).add(c), b = new THREE.Vector3(bw / 2, 0, z0 + bl).applyQuaternion(q).add(c);
+  const fl = R * Math.sqrt(3) / 2, zc = row.at[2], br = row.bridge || [zc + R, zc + R + 20], bw = row.bridgeW || 8, cols = [];   /* the bridge leaves the +Z corner */
+  const gp = row.gap ? [row.gap[0] - zc, row.gap[1] - zc] : null, b0 = Math.min(R - 1.2, br[0] - zc), b1 = br[1] - zc, spans = gp ? [[b0, gp[0]], [gp[1], b1]] : [[b0, b1]];
+  for (const [s0, s1] of spans) { const bl = s1 - s0, zm = (s0 + s1) / 2; if (bl <= .05) continue;
+    G.deck.push(new THREE.BoxGeometry(bw, .45, bl).translate(0, -.225, zm)); G.hull.push(new THREE.BoxGeometry(bw * .7, 1, bl).translate(0, -.95, zm));
+    for (const sd of [-1, 1]) { G.hull.push(new THREE.BoxGeometry(.25, .9, bl).translate(sd * (bw / 2 - .15), .45, zm)); G.trim.push(new THREE.BoxGeometry(.12, .07, bl).translate(sd * (bw / 2 - .15), .93, zm)); }
+    for (let k = Math.max(s0, R) + 1.5; k < s1 - .5; k += 3) G.trim.push(new THREE.BoxGeometry(bw * .5, .05, .2).translate(0, .03, k));
+    if (gp) for (const ze of [s0, s1]) if (Math.abs(ze - gp[0]) < .01 || Math.abs(ze - gp[1]) < .01) G.trim.push(new THREE.BoxGeometry(bw - .4, .07, .16).translate(0, .04, ze + (ze === s0 ? .2 : -.2)));   /* the gap's lips, lit */
+    const a = new THREE.Vector3(-bw / 2, 0, s0).applyQuaternion(q).add(c), b = new THREE.Vector3(bw / 2, 0, s1).applyQuaternion(q).add(c);
     const st = { min: new THREE.Vector3(Math.min(a.x, b.x), c.y - .45, Math.min(a.z, b.z)), max: new THREE.Vector3(Math.max(a.x, b.x), c.y, Math.max(a.z, b.z)), m: null, surf: 'metal' }; STATIC.push(st); cols.push(st); }
+  G.hull.forEach(q => w1pCol(q, HULLC)); G.deck.forEach(q => w1pCol(q, DECKC)); const m = [w1pMesh(G.hull.concat(G.deck), M.body, g, 'w1 start body'), w1pMesh(G.trim, M.glow, g, 'w1 start trim', TRIMON)];
+  w1pHexCols(c, q, R, th, cols);
   const S = { id: I.sec + ':start', c, g, cols, meshes: m.filter(Boolean),
     dropIn: (alt = 60) => typeof conSkyDive === 'function' ? conSkyDive({ x: c.x, z: c.z, alt }) : (player.pos.set(c.x, c.y + .2, c.z), player.vel.set(0, 0, 0), false) };
   return S; }
@@ -136,7 +141,7 @@ function w1pSandbox() { W1P.built = true; const Y = W1P.Y, O = new THREE.Vector3
   for (const [k, b] of Object.entries(beats)) if (b[1] < 1) box(b[0] - .6, 0, b[2] - .6, b[0] + .6, 2.4, b[2] + .6);
   // THE PIECE, from its placement table (sector frame = the sandbox's O)
   const rows = [
-    { kind: 'w1start', at: [-50, 0, -60 - 13], bridge: [20, 6] },
+    { kind: 'w1start', at: [-50, 0, -75], bridge: [-60, -40], bridgeW: 8, gap: [-52.5, -47.5] },   /* (the layout's row shape: bridge + gap z in the sector frame) */
     { kind: 'w1exit', at: [55, 0, 165], beats, steps: true, to: [-60, 232, 165] },
     { kind: 'w1launch', id: 'A', at: [-20, 0, 20], to: [36, 60, 56], apex: 14 },
     { kind: 'w1launch', id: 'B', at: [40, 60, 60], to: [-16, 128, 100], orb: 0, apex: 12 },
