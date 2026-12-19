@@ -71,6 +71,10 @@ world (World 1's is the cables).
   2. SECTOR 2 twists it (harder or turned around: beams bounced off mirrors, a gravity world hanging under the slab...).
   3. SECTOR 3 combines it with something known (a beam puzzle mid-fight, or on skates).
   4. BOSS SECTOR tests it all (the boss fight uses the idea: e.g. the octopus fights her across a gravity cube).
+- SECTORS STACK UPWARD (his, Dec 19): Sector 02 floats ABOVE Sector 01 (and 03 above 02, the boss on top). The EXIT pad
+  is a LAUNCH PAD that shoots her up to the next sector -- higher than any move could take her (above jump + wall run +
+  a full jetpack), so the launch is the only way up. The climb itself is the level's spine: you can look up and see where
+  you're going.
 - The game: aim for 6-8 levels, each with its own new idea.
 - Build order: Sector 01 first, refined until fun, then Sector 02, then 03, then the boss.
 - The beat chart above is now SECTOR 01 (its boss beat becomes a mini-boss or moves to the boss sector).
