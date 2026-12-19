@@ -156,6 +156,7 @@ function w1SecTick(P, dt) { if (!W1.on || !P) return; try {
     try { const Pd = W1.inst.P && W1.inst.P.pads; if (Pd && Pd.tick) Pd.tick(dt); } catch (e) {}
     if (!W1.placed && !selecting && model) { W1.placed = true; w1Place(P, true); }
     if (P.pos.y < W1.O[1] + W1.fall) { w1Place(P, false); }   /* the void: back on the start pad */
+    if (W1.inst.neon) W1.inst.neon.tick(P,dt);
     w1Look();
     if (W1.cullOn) { const c = camera.position; for (const m of W1.inst.cells) { const s = m.geometry.boundingSphere; m.visible = !s || c.distanceTo(s.center) - s.radius < W1.cull; } } else for (const m of W1.inst.cells) m.visible = true;
   } catch (e) { if (!W1.err) { W1.err = String(e && e.message || e); console.warn('world1', e); } } }

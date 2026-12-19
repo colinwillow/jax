@@ -10,8 +10,10 @@ const load = search => runInNewContext(part('12s_neon01')+'\n'+tables+'\nW1T',{l
 const original = load('?sb=world1');
 const district = load('?sb=neon01&go=1');
 assert.equal(district.size,480);
-const route = district.boxes.slice(original.boxes.length);
+const route = district.boxes.slice(-4);
 assert.equal(route.length,4);
+assert.equal(district.boxes.filter(row=>row[6]==='wall').length,3);
+assert.ok(!district.boxes.some(([a,b,c,d,y])=>a < -111 && c > -117 && b < -178.5 && d > -181.5 && y < 5));
 route.unshift(original.boxes.find(([x,z])=>x===-99 && z===-105));
 for (const [i, gap] of [5,9,5,9].entries()) {
   const a=route[i], b=route[i+1], axis=i<2?0:1;
