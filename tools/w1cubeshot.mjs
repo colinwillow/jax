@@ -12,7 +12,7 @@ window.__w1 = { fr, I: () => W1C.inst,
   snap() { const P = player, I = W1C.inst; return { own: GF.orb ? GF.orb.own : null, kind: GF.kind, g: P.grounded ? 1 : 0, skin: +orbDist(I.body, P.pos).toFixed(2), up: GF.up.toArray().map(v => +v.toFixed(3)), y: +P.pos.y.toFixed(2), vy: +P.vel.y.toFixed(2), v: +P.vel.length().toFixed(2) }; },
   clear() { for (const k in keys) keys[k] = false; input.jump = false; },
   // drop her 'off' m out from a face's point (u, v), the world owning her (a fresh capture), and wait until she stands on it
-  async dropOn(face, u, v, off = 5) { const I = W1C.inst, F = W1FACE[face], N = new THREE.Vector3(...F[0]).applyQuaternion(I.g.quaternion).round(), T1 = new THREE.Vector3(...F[1]).applyQuaternion(I.g.quaternion), T2 = new THREE.Vector3(...F[2]).applyQuaternion(I.g.quaternion);
+  async dropOn(face, u, v, off = 5) { const I = W1C.inst, F = W1CFACE[face], N = new THREE.Vector3(...F[0]).applyQuaternion(I.g.quaternion).round(), T1 = new THREE.Vector3(...F[1]).applyQuaternion(I.g.quaternion), T2 = new THREE.Vector3(...F[2]).applyQuaternion(I.g.quaternion);
     this.clear(); if (GF.kind !== 'flat') orbFlat(true); GF.orb.own = 'world'; const P = player; P.pos.copy(I.c).addScaledVector(N, I.h + off).addScaledVector(T1, u).addScaledVector(T2, v); P.vel.set(0, 0, 0); P.grounded = false; camLook.copy(P.pos); camPos.copy(P.pos).addScaledVector(N, 3);
     const tr = await this.run(150, (i, P) => !(i > 5 && P.grounded && GF.orb.own !== 'world' && GF.up.dot(N) > .999)); return { tr, n: N }; },
 };
@@ -31,11 +31,11 @@ const EXP = [
         if (GF.orb.own === 'world') lost = true; pk = Math.max(pk, orbDist(W1C.inst.body, P.pos)); });
       const e = M.snap(); R[f] = { land: { skin: s0.skin, up: s0.up }, jumpPeakSkin: +pk.toFixed(2), lostOwner: lost, back: e.g === 1 && e.own !== 'world' }; }
     return R; })()`],
-  ['node', `(async () => { const M = __w1, I = W1C.inst; let ev = []; const L = e => ev.push(e.detail); window.addEventListener('nodeLit', L);
+  ['node', `(async () => { const M = __w1, I = W1C.inst; let ev = []; const L = e => ev.push(e.detail); window.addEventListener('sec:nodeLit', L);
     I.lit = false; await M.dropOn('-x', 2.6, 0); await M.run(10); const touch = { lit: I.lit, how: I.litHow, ev: ev.slice() };
     I.lit = false; ev = []; await M.dropOn('-x', 12, 4); const far = I.lit; const sh = bulletHit(I.nodePos.clone().add(new THREE.Vector3(.3, .2, 0)), new THREE.Vector3(1, 0, 0), 1); await M.run(2);
-    const shot = { lit: I.lit, how: I.litHow, ev: ev.slice(), surf: sh }; bulletHit(I.nodePos.clone(), new THREE.Vector3(1, 0, 0), 1); const twice = ev.length;
-    window.removeEventListener('nodeLit', L); return { touch, untouchedFar: far, shot, eventsAfterSecondShot: twice }; })()`],
+    const shot = { lit: I.lit, how: I.litHow, ev: ev.slice(), surf: sh }; bulletHit(I.nodePos.clone(), new THREE.Vector3(1, 0, 0), 1); const twice = ev.length; const beats = secOf('sb').done.has('cube') ? 1 : 0; const spot = typeof secSpotGet === 'function' ? secSpotGet('sb', 'cube') : null;
+    window.removeEventListener('sec:nodeLit', L); return { touch, untouchedFar: far, shot, eventsAfterSecondShot: twice, secBeats: beats, spot: typeof spot === 'function' ? spot() : spot }; })()`],
   ['fall', `(async () => { const M = __w1, P = player; const D0 = await M.dropOn('-y', 4, 4); const s0 = M.snap(); const dtr = D0.tr.filter((f, i) => i < 8 || i % 10 === 0); P.hp = HP.max; const hp0 = P.hp; W1C.lastFall = null; JET.fuel = JET.max;
     let esc = null, t = 0; const tr = await M.run(30 * 14, (i, P) => { if (i === 1) { input.jump = true; input.jumpSide = 'K'; } keys.Space = i > 2 && i < 90; if (!esc && GF.orb.own === 'world') esc = { i, skin: +orbDist(W1C.inst.body, P.pos).toFixed(2), hAboveSlab: +(P.pos.y - W1C.origin[1]).toFixed(1) }; if (W1C.lastFall) return false; });
     keys.Space = false; const slab = M.snap(); await M.run(20); return { dtr, onBottom: s0, escape: esc, fall: W1C.lastFall, hp0, hpEnd: P.hp, down: !!P.down, end: M.snap(), upEnd: GF.up.toArray(), kind: GF.kind }; })()`],
