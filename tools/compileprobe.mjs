@@ -17,14 +17,16 @@ try { const dev = { ...devices['iPhone 13'] }; delete dev.defaultBrowserType; co
   await page.goto(`http://localhost:${port}/?go=1&noacct&x=${Date.now()}`);
   for (let w = 0; w < 600; w++) { if (await page.evaluate(() => !!(window.JAX && JAX.sess && !JAX.sess.sel() && JAX.WARMUP && !JAX.WARMUP.hold && JAX.cprobe)).catch(() => false)) break; await W(1000); }
   await W(12000);
-  const base = await page.evaluate(() => ({ n: __cp.n, progs: JAX.renderer.info.programs.length }));
+  const base = await page.evaluate(() => ({ n: __cp.n, progs: JAX.renderer.info.programs.length, mem: (() => { try { const m = JAX.mem(1); return { mb: Math.round(m.mb), tex: JAX.renderer.info.memory.textures, geo: JAX.renderer.info.memory.geometries }; } catch (e) { return null; } })(), lvl: JAX.WARMUP.lvl, idle: JAX.CUPL.log.filter(e => e[2] === 'prog').slice(-12).map(e => e[3]) }));
+  console.log('  after load:', base.progs, 'progs', JSON.stringify(base.mem), base.lvl, '| last progs logged:', JSON.stringify(base.idle));
   const list = await page.evaluate(() => JAX.cprobe.list()); const ev = [];
-  const run = async (name, src, ms = 1800) => { const r = await page.evaluate(async ([src, ms]) => { const G = __cp, n0 = G.n, m0 = G.ms; G.fr.length = 0; try { eval(src); } catch (e) { return { err: String(e).slice(0, 80) }; } await new Promise(r => setTimeout(r, ms)); try { JAX.cprobe.fire(false); } catch (e) {} return { n: G.n - n0, ms: Math.round(G.ms - m0), worst: Math.round(Math.max(0, ...G.fr)) }; }, [src, ms]); ev.push([name, r]); console.log('  ' + name.padEnd(16) + JSON.stringify(r)); };
+  const run = async (name, src, ms = 1800) => { const r = await page.evaluate(async ([src, ms]) => { const G = __cp, n0 = G.n, m0 = G.ms, c0 = JAX.CUPL.log.length; G.fr.length = 0; try { eval(src); } catch (e) { return { err: String(e).slice(0, 80) }; } await new Promise(r => setTimeout(r, ms)); try { JAX.cprobe.fire(false); } catch (e) {} return { n: G.n - n0, ms: Math.round(G.ms - m0), worst: Math.round(Math.max(0, ...G.fr)), what: JAX.CUPL.log.slice(c0).filter(e => e[2] === 'prog').map(e => e[3]) }; }, [src, ms]); ev.push([name, r]); console.log('  ' + name.padEnd(16) + JSON.stringify(r)); };
   await page.evaluate(() => { const J = JAX, P = J.player; P.yaw = Math.PI; J.camHook = (c, Pl) => { Pl.vel.set(0, 0, 0); Pl.hp = 999; }; });
   for (const w of list) if (w !== 'grenade' && w !== 'ink') await run('gun ' + w, `JAX.cprobe.weap('${w}'); setTimeout(() => JAX.cprobe.fire(true), 600);`, 2200);
   const p = `JAX.player.pos`; await run('flyer', `JAX.spawnFlyer(${p}.x + 3, ${p}.z - 8)`, 2500); await run('wasp', `JAX.cprobe.wasp(${p}.x - 3, ${p}.z - 8)`, 2500); await run('mech', `JAX.cprobe.golem(${p}.x, ${p}.z - 9)`, 2500); await run('floater/octo', `JAX.cprobe.kasa(${p}.x + 2, ${p}.z - 10)`, 4000);
   await run('big blast', `JAX.cprobe.boom(${p}.x + 2, .5, ${p}.z - 6, 3.2, 1.4)`, 2000); await run('kill flyer', `{ const F = JAX.flyers.find(f => f.alive); if (F) JAX.flyerHurt(F, 99, new JAX.THREE.Vector3(0, 0, 1)); }`, 2000);
-  const end = await page.evaluate(() => ({ n: __cp.n, progs: JAX.renderer.info.programs.length }));
+  const end = await page.evaluate(() => ({ n: __cp.n, progs: JAX.renderer.info.programs.length, cprog: JAX.CPROG && JAX.CPROG.log }));
+  console.log('  CPROG (every compile after the loader faded):'); for (const e of end.cprog || []) console.log('    ' + JSON.stringify(e));
   const tot = ev.reduce((a, [, r]) => a + (r.n || 0), 0), totMs = ev.reduce((a, [, r]) => a + (r.ms || 0), 0);
   console.log(`[${label}] programs after load ${base.progs} -> ${end.progs} · compiled during the events: ${tot} (${totMs} ms link) · page errors ${errs.length}`);
   writeFileSync(path.join(path.resolve(path.dirname(new URL(import.meta.url).pathname)), `compileprobe_${label}.json`), JSON.stringify({ base, end, ev, errs }, null, 1));

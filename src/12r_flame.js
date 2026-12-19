@@ -95,8 +95,18 @@ setTimeout(() => { if (!window.JAX) return; window.JAX.flame = { FLM, stat: () =
 // seat on the weapon bone, its measured barrel) and the RIFLE MODEL as a stand-in (a tinted clone, its muzzle + barrel copied) until he makes custom models
 (function flmLong() { if (typeof LONG === 'undefined' || !LONG.rifle || !LONG.rifle.obj.children.length) { setTimeout(flmLong, 400); return; }
   for (const [n, tint] of [['flame', 0xff5a10], ['water', 0x2aa8ff]]) { if (LONG[n]) continue; const R = LONG.rifle, o = R.obj.clone(true); const col = new THREE.Color(tint);
-    o.traverse(m => { if (m.isMesh && m.material) { m.material = m.material.clone(); if (m.material.emissive) m.material.emissive = col.clone().multiplyScalar(.25); } }); o.visible = false; longGun.add(o);
+    o.traverse(m => { if (m.isMesh && m.material) { const src = m.material; m.material = src.clone(); m.material.onBeforeCompile = src.onBeforeCompile; m.material.customProgramCacheKey = src.customProgramCacheKey; /* (2292) clone() copies userData (the sweeps' 'patched' flags) but NOT the patches: the tinted clone drew unpatched at load and compiled its real variant on the first flame shot in play. Sharing the rifle's patch chain = the rifle's program, compiled at load */ if (m.material.emissive) m.material.emissive = col.clone().multiplyScalar(.25); } }); o.visible = false; longGun.add(o);
     LONG[n] = { obj: o, muzzle: R.muzzle.clone(), bar: R.bar ? R.bar.clone() : undefined, stand: 'rifle' }; } })();
+/* (2292) ...and the clone can be made while the rifle is still mid-patch (look + facade done, spot / GI / hit not yet): those three then landed on the clone
+   in another order, on the first flame shot = a compile in play. Once every rifle material carries its full chain (userData gi + hitP), the clones take the
+   rifle's chain + flags again (same key = the rifle's program, nothing new). Polled 400 ms, up to 90 s. */
+const FLMSYNC = { at: 0 };
+(function flmSync(k = 0) { const R = typeof LONG !== 'undefined' && LONG.rifle; const ms = []; let ok = !!(R && LONG.flame && LONG.water);
+  if (ok) R.obj.traverse(m => { if (m.isMesh && m.material) { ms.push(m.material); if (!(m.material.userData.gi && m.material.userData.hitP)) ok = false; } });
+  if (!ok) { if (k < 225) setTimeout(() => flmSync(k + 1), 400); return; }
+  for (const n of ['flame', 'water']) { let i = 0; LONG[n].obj.traverse(m => { if (!m.isMesh || !m.material) return; const src = ms[i++], c = m.material; if (!src || c.customProgramCacheKey() === src.customProgramCacheKey()) return;
+    const e = c.emissive && c.emissive.clone(); c.onBeforeCompile = src.onBeforeCompile; c.customProgramCacheKey = src.customProgramCacheKey; c.userData = Object.assign({}, src.userData); if (e) c.emissive.copy(e); c.needsUpdate = true; }); }
+  FLMSYNC.at = Math.round(performance.now() / 100) / 10; })();
 // (hold check) the held gun's barrel (world) vs her aim line: degrees off in yaw + pitch, the muzzle's offset from the aim ray
 function flmHoldStat() { const w = weapon(), L = LONG[w], P = player; if (!L || !longGun.visible) return { w, held: false, pis: isPis(), long: isLong() }; longGun.updateMatrixWorld(true);
   const q = new THREE.Quaternion(); longGun.getWorldQuaternion(q); const b = (L.bar ? L.bar.clone() : new THREE.Vector3(-1, 0, 0)).applyQuaternion(q).normalize(), a = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw));

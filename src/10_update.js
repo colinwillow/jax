@@ -837,6 +837,13 @@ async function wuSounds() { const L = (typeof sndHot === 'function' ? sndHot() :
    for the LOOK's target again -- with the look on, play draws the world only through the look's target, so the canvas variants were never used. ONE PATH:
    compiled for the path play draws with. Perf PERFORMANCE: LOADER COMPILE PATH (jax.wupath). */
 const WUPATH = { look: (() => { try { return localStorage.getItem('jax.wupath') !== 'both'; } catch (e) { return true; } })() };
+/* (2292, his on 2290: "a big PAUSE every time something new appears -- a new weapon, a big shot") LOADER FX DRAWS ON A PHONE: the LIGHT warm-up (phones) skipped
+   the first-use FX draws (a barrel break + its blast, every SMASH sheet card, sparks, a shock ring) -- compiling ahead is not enough on iOS, the GPU pipeline
+   is built on the first real DRAW. ON = LIGHT draws them too (pooled FX, nothing new kept; the hero-death clone stays FULL only). Perf PERFORMANCE (jax.wufx). */
+const WUFX = { on: (() => { try { return localStorage.getItem('jax.wufx') !== '0'; } catch (e) { return true; } })() };
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'LOADER FX DRAWS (phone / LIGHT): ' + (WUFX.on ? 'ON (barrel, smash, sparks, ring drawn under the loader)' : 'OFF (FULL only, as before)') + ' -- next load'; l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); WUFX.on = !WUFX.on; l(); try { localStorage.setItem('jax.wufx', WUFX.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
+const BKLD = { on: (() => { try { return localStorage.getItem('jax.bkld') !== '0'; } catch (e) { return true; } })(), done: 0 };
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'CITY BIKES BUILT UNDER THE LOADER: ' + (BKLD.on ? 'ON' + (BKLD.done ? ' (done)' : '') : 'OFF (built the frame after the fade, as before)') + ' -- next load'; l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BKLD.on = !BKLD.on; l(); try { localStorage.setItem('jax.bkld', BKLD.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
 const WUGOL = { on: (() => { try { return localStorage.getItem('jax.wugol') !== '0'; } catch (e) { return true; } })() };
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'LOADER WARMS A GOLEM: ' + (WUGOL.on ? 'ON' : 'OFF') + ' -- next load'; l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); WUGOL.on = !WUGOL.on; l(); try { localStorage.setItem('jax.wugol', WUGOL.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
 function wuPathCompile(o, sc) { if (WUPATH.look && KL.on) { if (!WARMUP.rt) WARMUP.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }); const pv = renderer.getRenderTarget(); renderer.setRenderTarget(WARMUP.rt); try { return renderer.compile(o, camera, sc); } finally { renderer.setRenderTarget(pv); } } return renderer.compile(o, camera, sc); }
@@ -1026,19 +1033,29 @@ function playLoad() { if (PLOAD.on) { try { ldlog('PLAY LOADER asked again while
         /* (1272, his: "the FIRST time an enemy shows up and you shoot it there's a freeze; hit something in an explosion: a freeze") the rest of the first-use FX
            are DRAWN here too, far away under the cover: on the phone a program compiled ahead still builds its GPU pipeline on its first real draw. A red BARREL
            breaking (its pieces' batch + fire), its blast, every SMASH sheet card, a spark of each sheet row, a shock ring. */
-        if (WU && WARMUP.lvl === 'FULL') { const y0 = camera.position.y;
+        if (WU && (WARMUP.lvl === 'FULL' || WUFX.on)) { const y0 = camera.position.y;
           try { const q2 = new THREE.Vector3(ax + 6, y0, az - 3); if (typeof barrelBreak === 'function') barrelBreak({ pos: q2, ry: 0 }); explode(q2.clone(), 3.2, .3, 0, false, 'boom'); } catch (e) {}
           try { if (typeof SMSHEET !== 'undefined') for (const k in SMSHEET) if (SMSHEET[k].ok) smashSheet(k, new THREE.Vector3(ax - 6, y0 + 1, az + 3), {}); } catch (e) {}
           try { for (let i = 0; i < 4; i++) spark(new THREE.Vector3(ax, y0 + 2, az + 5), new THREE.Vector3(0, 2, 0), .5, .3, i * 4); } catch (e) {}
           try { ringFx(new THREE.Vector3(ax + 2, y0, az + 6), { kind: 'shock' }); } catch (e) {} }
-        await frame(); await frame(); newObjPatch(scene); warmAll();
+        await frame(); await frame(); newObjPatch(scene);
+        /* (2292, the first flyer in play compiled its SKINNED shadow-depth program) the rehearsal wasp + flyer stand 600 m off, outside the shadow camera: for this
+           one (synchronous, covered) warm render they stand by her, then go back */
+        { const mv = []; try { const q = player.pos; for (const [E, dx] of [[W, 2.5], [F, -2.5]]) if (E && E.root) { mv.push([E.root, E.root.position.clone()]); E.root.position.set(q.x + dx, q.y + 1.5, q.z + 3); E.root.updateMatrixWorld(true); } } catch (e) {}
+          try { warmAll(); } finally { for (const [r, p0] of mv) { r.position.copy(p0); r.updateMatrixWorld(true); } } }
         try { if (W && W.alive !== false) waspDie(W, new THREE.Vector3(0, 1, 0)); } catch (e) {} try { if (Gw && Gw.alive) removeGolem(Gw); } catch (e) {} try { if (F && F.alive) flyerDie(F, new THREE.Vector3(0, 1, 0), 'shot'); } catch (e) {}
         POWER.motes.length = Math.min(POWER.motes.length, motes0); Object.assign(COMBO, combo0);
         await wait(700); newObjPatch(scene); warmAll(); await frame(); POWER.motes.length = Math.min(POWER.motes.length, motes0); Object.assign(COMBO, combo0);
         if (WU && typeof wuPlay2 === 'function') try { await wuPlay2(ax, az, frame, wait); } catch (e) { console.warn('[wu2]', e); } /* (12h) PLAY REHEARSAL 2: kasa, mech, walker hive, freighter, loot, jet, barrel */
         /* (1322, his HEAVY MG pickup froze, then the context lost) every weapon IN HER HAND for two real frames under the cover: the held-gun variants (the
            rifle_auto / mg materials measured compiling on first equip) are made here, not on the pickup */
+        /* (2292, 'compiles in play' on the chip: 7, all the CITY BIKES -- 05m bkCityBuild ran the frame after the fade, its pickWarm + the new model's warmObj
+           compiling in play) the bikes are built HERE, under the cover, and the new model waited for (<= 6 s): the frames below draw them for real */
+        if (WU && BKLD.on) try { if (typeof BIKE !== 'undefined' && BIKE.city && !BIKE.on && !BIKE.built && typeof bkCityBuild === 'function') { bkCityBuild(); const tq = performance.now(); while (!BKNM.parts && !BKNM.err && performance.now() - tq < 6000) await wait(100); BKLD.done = 1; } } catch (e) { console.warn('[pload] bikes', e); }
+        if (WU) { const tq = performance.now(); while (performance.now() - tq < 6000 && !(LONG.mg && LONG.flame && LONG.water && FLMSYNC.at)) await wait(100); }   /* (2292) the late gun models (the mg = the auto rifle's model, the flame / water clones of the rifle) are in before the in-hand frames: the mg compiled on its first equip when its model came after them */
+        let mpw = null; if (WU) try { if (typeof MECH2 !== 'undefined' && MECH2.mat && MECH2.pieces) { const k = Object.keys(MECH2.pieces).find(q => MECH2.pieces[q] && MECH2.pieces[q].length); if (k) { mpw = new THREE.Mesh(MECH2.pieces[k][0].geo, MECH2.mat); mpw.castShadow = true; mpw.frustumCulled = false; mpw.position.set(player.pos.x + Math.sin(player.yaw) * 4, player.pos.y + .5, player.pos.z + Math.cos(player.yaw) * 4); scene.add(mpw); WARMUP.mechP = 1; } } } catch (e) {}   /* (2292) a MECH BREAKUP piece (04 mechBlowApart: plain meshes of the mech's material, casting) drawn for real in these frames, by her: its shadow-depth variant compiled on the first mech kill in play (the pieces exist only once a mech is skinned, after the warm renders) */
         if (WU) { const w0 = wpn; for (let i = 0; i < WEAPONS.length; i++) { try { setWeapon(i); } catch (e) {} await frame(); await frame(); } try { setWeapon(w0); } catch (e) {} }
+        if (mpw) scene.remove(mpw);
         for (const D of wuG) { const i = drops.indexOf(D); if (i >= 0) drops.splice(i, 1); if (D.m && D.m.parent) D.m.parent.remove(D.m); }
         for (const c of wuC) { scene.remove(c); c.traverse(o => { if (o.skeleton) o.skeleton.dispose(); }); } }
       setP(.95);
