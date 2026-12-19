@@ -51,6 +51,23 @@ const W1SECS = new Map();   /* the placed sectors by id: secBeat / secOn take th
 function secOf(S) { return typeof S === 'string' ? (W1SECS.get(S) || (W1SECS.set(S, { id: S, done: new Set() }), W1SECS.get(S))) : S; }
 function secBeat(S, id) { S = secOf(S); if (S.done.has(id)) return; S.done.add(id); W1.beats.push([S.id, id, +clock.toFixed(1)]); try { window.dispatchEvent(new CustomEvent('secBeat', { detail: { sec: S.id, id } })); } catch (e) {} }
 function secOn(S, id, fn) { const sid = typeof S === 'string' ? S : S.id; window.addEventListener('secBeat', e => { if (e.detail && e.detail.sec === sid && (!id || e.detail.id === id)) fn(e.detail); }); }
+/* THE SECTOR EVENT API (the layout owns it; the piece workers call it -- docs/WORLD1_BEATS.md "PIECE SPECS"):
+   secBeat(sec, id)            a BEAT done (fight1 / cube / sphere / core / hive): counted ONCE per sector, -> window 'secBeat' { sec, id }. The piece that owns the
+                               beat calls it itself (cube -> 'cube', sphere -> 'sphere', core -> 'core' at 2/2); the layout fires fight1 + hive (its ENC fights).
+   secOn(sec, id|null, fn)     hear a sector's beats (null = all of them)
+   secEmit(sec, name, detail)  any other signal (nodeLit { id }, coreOpen, padLive): -> window 'sec:' + name, detail { sec, ...detail }
+   secListen(sec, name, fn)    hear one of those for this sector
+   secSpotSet(sec, id, p)         register a beat's SPOT (world [x, y, z], or a function returning one) -- the exit pad's cable starts + the HUD's go-here
+   secSpotGet(sec, id)         -> world [x, y, z] | null
+   secNext(sec)                -> the next unlit beat's world spot (the exit pad registers its own order with secNextFn(sec, fn); else the first spot not done)
+   sec = the sector instance id ('s01') or the instance. All on window too (window.secBeat ...). */
+function secEmit(S, name, d = {}) { const sid = typeof S === 'string' ? S : S.id; try { window.dispatchEvent(new CustomEvent('sec:' + name, { detail: Object.assign({}, d, { sec: sid }) })); } catch (e) {} }
+function secListen(S, name, fn) { const sid = typeof S === 'string' ? S : S.id; window.addEventListener('sec:' + name, e => { if (e.detail && e.detail.sec === sid) fn(e.detail); }); }
+function secSpotSet(S, id, p) { const X = secOf(S); (X.spots || (X.spots = new Map())).set(id, p); }
+function secSpotGet(S, id) { const X = secOf(S), p = X.spots && X.spots.get(id); try { return typeof p === 'function' ? p() : p || null; } catch (e) { return null; } }
+function secNextFn(S, fn) { secOf(S).nextFn = fn; }
+function secNext(S) { const X = secOf(S); if (X.nextFn) try { return X.nextFn(); } catch (e) {} for (const id of ['fight1', 'cube', 'sphere', 'core', 'hive']) if (!X.done.has(id)) { const p = secSpotGet(X, id); if (p) return p; } return null; }
+Object.assign(window, { secBeat, secOn, secEmit, secListen, secSpotSet, secSpotGet, secNext, secNextFn });
 // ---- THE BUILDER: one table -> one placed sector (meshes merged per material per BLOCK CELL so the far side culls; colliders = STATIC boxes; ENC rows)
 function secBuild(T, o = {}) { const S = { id: o.id || 'sec' + (++W1.n), O: o.origin || [0, 0, 0], rot: o.rot || 0, story: o.story !== false, T, floors: [], statics: [], cells: [], done: new Set(), enc: [] }, Y0 = S.O[1]; { const pre = W1SECS.get(S.id); if (pre) pre.done.forEach(d => S.done.add(d)); W1SECS.set(S.id, S); }
   const geo = new Map(), cellOf = (x, z) => Math.floor((x + T.H) / 120) + ',' + Math.floor((z + T.H) / 120);   /* 4 x 4 cells of 120 m */
@@ -73,7 +90,7 @@ function secBuild(T, o = {}) { const S = { id: o.id || 'sec' + (++W1.n), O: o.or
     const m = new THREE.Mesh(g, mat); m.castShadow = G.mat.startsWith('bld') || G.mat === 'wall'; m.receiveShadow = true; m.userData.cell = G.key; g.computeBoundingSphere(); S.group.add(m); S.cells.push(m); }
   scene.add(S.group);
   /* the ENC rows, in the world frame; each clear = a BEAT */
-  for (const R of T.enc) { const c = secTf(S, R.c[0], R.c[1]), id = S.id + ':' + R.id; const E = encAdd(Object.assign({}, R, { id, c })); E.sec = S; S.enc.push(E);
+  for (const R of T.enc) { const c = secTf(S, R.c[0], R.c[1]), id = S.id + ':' + R.id; const E = encAdd(Object.assign({}, R, { id, c })); E.sec = S; S.enc.push(E); secSpotSet(S, R.beat || R.id, [c[0], S.O[1], c[1]]);
     window.addEventListener('encCleared', e => { if (e.detail && e.detail.id === id) secBeat(S, R.beat || R.id); }); }
   return S; }
 // ---- the floor: only the sector's own (off it = the void). Under the slab (more than 3 m below a top) is the void too, so a fall never snaps back up

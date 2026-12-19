@@ -46,5 +46,5 @@ const srv = spawn('python3', ['-m', 'http.server', String(PORT)], { cwd: ROOT, s
     R.cleared = await ev(`(async () => { const E = W1.inst.enc[0]; for (const G of E.mine) try { if (G.alive) hurtGolem(G, 999, new THREE.Vector3(0, 0, 1), G.pos.clone()); } catch (e) {} let i = 0; for (; i < 30 * 15; i++) { await __fr(1); if (E.st === 'CLEARED') break; } await __fr(60);
       return { st: E.st, beats: W1.beats, crate: !!E.crate, t: +(i / 30).toFixed(1) }; })()`);
     await shot('w1_cleared');
-    R.err = await ev('W1.err'); require('fs').writeFileSync(join(OUT, 'w1shot.json'), JSON.stringify(R, null, 1));
+    R.api = await ev(`(() => { let heard = null; secListen('s01', 'padLive', d => heard = d); secEmit('s01', 'padLive', { id: 'x' }); const n0 = secNext('s01'); return { win: ['secBeat', 'secOn', 'secEmit', 'secListen', 'secSpotSet', 'secSpotGet', 'secNext', 'secNextFn'].map(k => typeof window[k]).join(), heard, nextAfterFight: n0, fight1Spot: secSpotGet('s01', 'fight1') }; })()`); R.err = await ev('W1.err'); require('fs').writeFileSync(join(OUT, 'w1shot.json'), JSON.stringify(R, null, 1));
   } finally { await b.close(); srv.kill(); } console.log(JSON.stringify(R, null, 1)); })().catch(e => { console.error('w1shot:', e.message); srv.kill(); process.exit(1); });

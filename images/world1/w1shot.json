@@ -1,35 +1,35 @@
 {
  "errors": [],
- "boot": 75,
+ "boot": 79,
  "dropIn": {
   "s": 8.8,
   "heights": [
-   49.1,
-   47.2,
-   44.8,
-   42.4,
-   40,
-   37.5,
-   35.1,
-   32.7,
-   30.3,
-   27.8,
-   25.4,
-   23,
-   20.5,
-   18.1,
-   15.7,
-   13.2,
-   10.8,
-   6.9
+   49.7,
+   47.6,
+   45.2,
+   42.7,
+   40.3,
+   37.9,
+   35.5,
+   33,
+   30.6,
+   28.2,
+   25.7,
+   23.3,
+   20.9,
+   18.4,
+   16,
+   13.6,
+   11.2,
+   8.3
   ],
   "onPad": true,
   "y": 0,
   "dove": true
  },
  "w1_pad": {
-  "draws": 170,
-  "tris": 111333,
+  "draws": 176,
+  "tris": 112301,
   "png": "images/world1/w1_pad.jpg (from the png)"
  },
  "drawsBy": [
@@ -82,8 +82,8 @@
   "skylife"
  ],
  "w1_street": {
-  "draws": 165,
-  "tris": 97866,
+  "draws": 170,
+  "tris": 109477,
   "png": "images/world1/w1_street.jpg (from the png)"
  },
  "moves": {
@@ -111,8 +111,8 @@
   }
  },
  "w1_aerial": {
-  "draws": 212,
-  "tris": 178669,
+  "draws": 214,
+  "tris": 179629,
   "png": "images/world1/w1_aerial.jpg (from the png)"
  },
  "fight": {
@@ -137,31 +137,31 @@
    ],
    [
     "?",
-    33,
-    2,
-    -1567,
-    "",
-    ""
-   ],
-   [
-    "?",
-    35,
-    2,
-    -1569,
+    31,
+    3,
+    -1570,
     "",
     ""
    ],
    [
     "?",
     34,
-    2,
-    -1566,
+    3,
+    -1570,
     "",
     ""
    ],
    [
     "?",
-    -44,
+    36,
+    2,
+    -1570,
+    "",
+    ""
+   ],
+   [
+    "?",
+    -42,
     2,
     -1579,
     "",
@@ -172,8 +172,8 @@
   "t": 0.4
  },
  "w1_fight": {
-  "draws": 279,
-  "tris": 138453,
+  "draws": 399,
+  "tris": 166673,
   "png": "images/world1/w1_fight.jpg (from the png)"
  },
  "cleared": {
@@ -182,16 +182,29 @@
    [
     "s01",
     "fight1",
-    42.1
+    42
    ]
   ],
   "crate": true,
   "t": 0
  },
  "w1_cleared": {
-  "draws": 234,
-  "tris": 131863,
+  "draws": 250,
+  "tris": 135005,
   "png": "images/world1/w1_cleared.jpg (from the png)"
+ },
+ "api": {
+  "win": "function,function,function,function,function,function,function,function",
+  "heard": {
+   "id": "x",
+   "sec": "s01"
+  },
+  "nextAfterFight": null,
+  "fight1Spot": [
+   -114,
+   0,
+   1486
+  ]
  },
  "err": null
 }

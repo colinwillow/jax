@@ -114,6 +114,15 @@ secOn(sec, name, fn) -- namespaced by the sector instance so two copies never cr
 The exit pad has ONE SEGMENT PER BEAT (5: fight1, cube, sphere, core, hive), each with a cable / beam from that beat's spot to the pad,
 lit in the order done. The HUD's "go here" = the next unlit segment's spot (secNext(sec) -> [x, y, z]).
 
+THE API AS SHIPPED (src/12s_world1.js, also on window; `sec` = the sector id, 's01', or its instance):
+- secBeat(sec, id) -- a beat done, counted once -> window 'secBeat' { sec, id }. The piece that owns a beat calls it (cube, sphere, core); the layout
+  fires fight1 + hive (its ENC fights). secOn(sec, id | null, fn) hears them.
+- secEmit(sec, name, detail) / secListen(sec, name, fn) -- the other signals: 'nodeLit' { id }, 'coreOpen', 'padLive' -> window 'sec:' + name, detail { sec, ... }.
+- secSpotSet(sec, id, [x, y, z] | fn) / secSpotGet(sec, id) -- each beat's world spot (cables, go-here). secNext(sec) -> the next unlit beat's spot
+  (the exit pad can own the order: secNextFn(sec, fn)).
+- GF.orb: the cube's w1OrbAdd creates it (ceil 1e4, y0 = the slab top) or pushes onto it; a body may carry its own R / B (the sphere: 24 / 8).
+- Sector turns: quarter turns only.
+
 ### 1. PUZZLE CORE tower + its beams
 - Footprint 30 x 30 m at the base, stepping in to 14 x 14 m at the top; **60 m** tall; at the slab centre (0, 0, 0).
 - Reach: a chain of wall runs up its faces -- a LEDGE every ~10 m (each 2-3 m deep, sized to the run's 9.6-11 m), 5-6 runs; the jetpack
