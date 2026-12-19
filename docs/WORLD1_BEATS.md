@@ -209,6 +209,13 @@ Routes that would change, and the range a grapple would need to matter:
   layout worker slots it in: 1 PUZZLE CORE tower + beams, 2 GRAVITY CUBE world + node, 3 GRAVITY SPHERE world + node,
   4 START pad + EXIT launch pad.
 
+## LAUNCH PADS FEEL LIKE MARIO'S CANNON (his, Dec 19; no grapple)
+Hit a launcher and it fires her through the air on a big arc -- arms out like a squirrel suit, a dynamic camera -- and she
+can steer a little and spin herself in the air; her velocity carries her to the next piece and she lands INTO its gravity
+(cube / sphere / Sector 02). A flight, not a teleport. One launcher piece, used at the tower top, the cube, the sphere and
+the exit pad.
+(Also his, not decided: maybe make the skates' jump-and-hold-a-direction FLIP work on foot too, all the time.)
+
 ## Build plan (one beat at a time, his slice rule)
 1. ENC (encounter system) -- needed by every FIGHT. (Started Dec 19.)
 2. World 1 blockout: one contained space (tiles kit, city2 pieces), beats 0-2 first. Play, passes, then 3-5, then 6-9. Built as a
