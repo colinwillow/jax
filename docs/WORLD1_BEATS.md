@@ -40,6 +40,27 @@ world (World 1's is the cables).
 | 8 | BOSS | 1:30 | The OCTOPUS on floating platforms guards the core: it throws barrels; shoot the holding tentacle, drop barrels on it, tear off all 6. | the octo crashes |
 | 9 | OUT | 0:30 | Grab the core (held up + the jingle), beam out to the hub. The world turns green; World 2 unlocks. | back in the hub |
 
+## His concept (Dec 19): images/reference/world1/world1_concept_colin.jpg
+- MODULE SECTOR 01: one floating 100 m x 100 m city block slab in space (voxel asteroids, a purple nebula, a grid below).
+  Contained: the edges are the level's edge.
+- START / ENTRY: a lit hex landing pad off one corner (the drop-in lands here).
+- The block: 4-6 storey voxel buildings (purple stone, cyan windows, pink neon trim), streets with a crosswalk, a raised
+  broken bridge, breakable orange BRICK WALLS that block routes (blast through), barrels, small fires, a spider robot on a roof.
+- PUZZLE CORE: a stepped tower at the centre with glowing panels. BEAMS link it to two floating sub-worlds above the block:
+  a GRAVITY CUBE (pink, rings) and a GRAVITY SPHERE (voxel ball with buildings and plants on it).
+- EXIT: a floating launch pad with a cyan beam: "launch to sector 02".
+
+### How the beats map onto it (revised)
+- 0 DROP IN -> the START pad. 1 CALM -> the first street off the pad. 2 SMALL FIGHT -> the first crossroads.
+- 3 TRAVERSE -> up a building, across the broken bridge, through a brick wall.
+- 4 PUZZLE -> the PUZZLE CORE is dead; its 2 beams are off. Light each beam by reaching its sub-world:
+  the GRAVITY CUBE (walk all its faces, find its power node) and the GRAVITY SPHERE (run around it, find its node).
+  Getting up there = a launch pad / grapple off the tower. Each node lit = its beam reconnects to the core.
+- 5 BIGGER FIGHT -> both beams on, the core's base opens: the hive defends it.
+- 6-8 -> the core is the CORE: it lifts free; the octo boss takes it to the EXIT pad's platform; beat it there.
+- 9 OUT -> carry the core onto the EXIT launch pad -> launch to sector 02.
+- The RIDE beat moves to a later sector (the slab is too small for a bike chase), or a short skate line round the block.
+
 ## Build plan (one beat at a time, his slice rule)
 1. ENC (encounter system) -- needed by every FIGHT. (Started Dec 19.)
 2. World 1 blockout: one contained space (tiles kit, city2 pieces), beats 0-2 first. Play, passes, then 3-5, then 6-9.
