@@ -50,7 +50,7 @@ function octoTemplate(gltf) { let src = null; gltf.scene.traverse(o => { if (o.i
   return { geo, mat: src.material, chains, pieces: pg, nIsl: isl.size }; }
 function octoLoad(then) { if (OCTO.tpl) return then(); if (OCTO.loading) { OCTO.loading.push(then); return; } OCTO.loading = [then];
   gltfLoader.load(OCTO.file + '?v=' + BUILD, g => { try { OCTO.tpl = octoTemplate(g); } catch (e) { console.warn('octo rig', e); } const L = OCTO.loading; OCTO.loading = null; if (OCTO.tpl) for (const fn of L) fn(); }, undefined, e => { console.warn('octo', e); OCTO.loading = null; }); }
-function spawnOcto(x, z) { if (typeof selecting !== 'undefined' && selecting && OCTO.titleWait) { setTimeout(() => spawnOcto(x, z), 1500); return; }   /* (crash fix) never load or build the octo on the title / select: wait for play */
+function spawnOcto(x, z) { if (OCTO.safeOff) return spawnKasa(x, z); /* SAFE: the old floater */ if (typeof selecting !== 'undefined' && selecting && OCTO.titleWait) { setTimeout(() => spawnOcto(x, z), 1500); return; }   /* (crash fix) never load or build the octo on the title / select: wait for play */
   if (!OCTO.tpl) { octoLoad(() => spawnOcto(x, z)); return; }   /* (2272) always: the 2 fixed homes are asked for at 2.2 s, on the title -- the old 'not while selecting' dropped them */
   const T = OCTO.tpl, S = OCTO.S, N = OCTO.N, root = new THREE.Group(), inner = new THREE.Group(); root.scale.setScalar(S); inner.position.y = OCTO.lift / S; root.add(inner);
   const mat = T.mat.clone(); glowPatch(mat, { self: 1, kC: 2.6, vC: .45 }); mat.emissive = new THREE.Color(0); try { if (typeof facPatch === 'function') facPatch(mat, 'enemy', FAC.kindHue.kasa, -1); } catch (e) {}   /* his cyan kept */
@@ -58,7 +58,7 @@ function spawnOcto(x, z) { if (typeof selecting !== 'undefined' && selecting && 
   const body = new THREE.Bone(); body.position.copy(_ocB); const bones = [body], ch = [];
   for (const C of T.chains) { let prev = body, pp = _ocB; const js = []; for (let k = 0; k < N; k++) { const b = new THREE.Bone(); b.position.copy(C.jp[k]).sub(pp); prev.add(b); bones.push(b); js.push({ b, ax: 0, az: 0, vx: 0, vz: 0 }); prev = b; pp = C.jp[k]; }
     ch.push({ js, sx: C.sx, sz: C.sz, ph: rand(0, 6.28), pi: C.pi, hp: OCTO.tentHp, off: false, hold: 0 }); }
-  const sm = new THREE.SkinnedMesh(T.geo, mat); sm.add(body); sm.updateMatrixWorld(true); sm.bind(new THREE.Skeleton(bones)); sm.castShadow = true; sm.frustumCulled = false; inner.add(sm);
+  OCTO.builtAt = performance.now(); const sm = new THREE.SkinnedMesh(T.geo, mat); sm.add(body); sm.updateMatrixWorld(true); sm.bind(new THREE.Skeleton(bones)); sm.castShadow = true; sm.frustumCulled = false; inner.add(sm);
   const K = { root, U: { t: { value: 0 }, lag: { value: new THREE.Vector3() } }, hp: KASA.hp, alive: true, home: [x, z], vel: new THREE.Vector3(), t: rand(0, 9), cd: rand(1.5, 3), flareT: 0,
     rocks: [], cloth: [], flames: [], body: null, yaw: 0, orb: 0, dead: null, flash: 0, mats: [mat],
     octo: { sm, inner, ch, hist: [], fl: 0, lash: 0, hitF: 0, lastY: 0, wasFlare: false, uHold, grab: null, nextTry: clock + rand(2, 4), falling: null } };
@@ -66,7 +66,12 @@ function spawnOcto(x, z) { if (typeof selecting !== 'undefined' && selecting && 
   K.G = { kasa: K, octoG: 1, pos: new THREE.Vector3(x, y + OCTO.lift, z), alive: true, drop: 0, hp: 1, r: .42 * S, h: .96 * S, cy: .58 * S, vel: new THREE.Vector3(), yaw: 0, m: root };
   golems.push(K.G); kasas.push(K); if (CUR) (CUR.kasas = CUR.kasas || []).push(K); OCTO.n = (OCTO.n || 0) + 1;
   return K; }
-spawnKasa = (sk => function (x, z) { if (OCTO.on) return spawnOcto(x, z); return sk.apply(this, arguments); })(spawnKasa);
+spawnKasa = (sk => function (x, z) { if (OCTO.on && !OCTO.safeOff) return spawnOcto(x, z); return sk.apply(this, arguments); })(spawnKasa);
+/* SELF-HEAL: a lost WebGL context within 5 s of an octo being built marks it (jax.octoSafe): the next loads play with the old floater instead, and say so in the
+   console + the perf row. Clears itself when OCTO REPLACES FLOATER is pressed. */
+OCTO.safeOff = (() => { try { return localStorage.getItem('jax.octoSafe') === '1'; } catch (e) { return false; } })();
+try { renderer.domElement.addEventListener('webglcontextlost', () => { if (OCTO.builtAt && performance.now() - OCTO.builtAt < 5000) { try { localStorage.setItem('jax.octoSafe', '1'); } catch (e) {} console.warn('[octo] context lost ' + Math.round(performance.now() - OCTO.builtAt) + ' ms after an octo build: octo off from the next load (jax.octoSafe)'); } }, false); } catch (e) {}
+if (OCTO.safeOff) console.warn('[octo] SAFE: off this load (a context loss followed an octo build before; OCTO REPLACES FLOATER clears it)');
 /* the tentacles, per frame (after updateKasas moved + turned the body) */
 function octoTick(K, dt) { const O = K.octo, r = K.root.position, N = OCTO.N, t = K.t;
   const c = Math.cos(-K.yaw), s = Math.sin(-K.yaw), lx = K.vel.x * c + K.vel.z * s, lz = -K.vel.x * s + K.vel.z * c, ly = dt > 0 ? (r.y - O.lastY) / dt : 0; O.lastY = r.y;   /* her own frame */
@@ -95,15 +100,18 @@ updateKasas = (uk => function (dt) { const res = uk.apply(this, arguments); try 
 try { const o = JSON.parse(localStorage.getItem('jax.octoGrab') || 'null'); if (o) { for (const k of ['range', 'chance', 'tentHp', 'mash', 'throwK']) if (o[k] > 0) OCTO[k] = +o[k]; if (o.grabOn === false) OCTO.grabOn = false; } } catch (e) {}
 const octoGrabSave = () => { try { localStorage.setItem('jax.octoGrab', JSON.stringify({ grabOn: OCTO.grabOn, range: OCTO.range, chance: OCTO.chance, tentHp: OCTO.tentHp, mash: OCTO.mash, throwK: OCTO.throwK })); } catch (e) {} };
 const OCTOG = { holder: null, mashN: 0, breather: 0, thrown: null, fly: [], pad: [], cube: new THREE.BoxGeometry(CELL, CELL, CELL), log: [] };
-function octoGlowPatch(m, uHold) { const prev = m.onBeforeCompile, pk = m.customProgramCacheKey;
-  m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); sh.uniforms.uOcHold = uHold; sh.uniforms.uOcTime = { get value() { return clock; } };
+/* (iPhone crash, b2273-2274: the title died at ~6 s when the octo built there (2272), and with 2274 moving the octo to play the context was LOST on entering play)
+   the fragment shader indexed a uniform ARRAY by a per-pixel value (uOcHold[int(vOcC)]) -- the one construct in the game that does, and the classic one Apple's
+   Metal compiler (via ANGLE) chokes on. Now two vec3 uniforms (tentacles 0-2, 3-5) and a plain compare chain: the same glow, no dynamic indexing. */
+function octoGlowPatch(m, uHold) { const prev = m.onBeforeCompile, pk = m.customProgramCacheKey, h0 = new THREE.Vector3(), h1 = new THREE.Vector3(), a = uHold.value;
+  m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); sh.uniforms.uOcH0 = { get value() { return h0.set(a[0], a[1], a[2]); } }; sh.uniforms.uOcH1 = { get value() { return h1.set(a[3], a[4], a[5]); } }; sh.uniforms.uOcTime = { get value() { return clock; } };
     sh.vertexShader = 'attribute float aOcT; attribute float aOcC; varying float vOcT; varying float vOcC;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vOcT = aOcT; vOcC = aOcC;');
-    sh.fragmentShader = 'uniform float uOcHold[6]; uniform float uOcTime; varying float vOcT; varying float vOcC;\n' + sh.fragmentShader.replace('#include <lights_physical_fragment>', `
-      if (vOcC > -.5) { float g = uOcHold[int(vOcC + .5)]; if (g > 0.) { float rim = pow(1. - abs(dot(normalize(normal), normalize(vViewPosition))), 1.5);
+    sh.fragmentShader = 'uniform vec3 uOcH0, uOcH1; uniform float uOcTime; varying float vOcT; varying float vOcC;\n' + sh.fragmentShader.replace('#include <lights_physical_fragment>', `
+      if (vOcC > -.5) { float ci = floor(vOcC + .5), g = ci < .5 ? uOcH0.x : ci < 1.5 ? uOcH0.y : ci < 2.5 ? uOcH0.z : ci < 3.5 ? uOcH1.x : ci < 4.5 ? uOcH1.y : uOcH1.z; if (g > 0.) { float rim = pow(1. - abs(dot(normalize(normal), normalize(vViewPosition))), 1.5);
         float band = pow(.5 + .5 * sin(vOcT * 14. - uOcTime * 9.), 3.);   /* a pulse running down to the tip */
         totalEmissiveRadiance += vec3(.25, 1.6, 2.4) * g * (.35 + rim * 1.4) * (.45 + band * 1.1) * (.4 + vOcT); } }
       #include <lights_physical_fragment>`); };
-  m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|octg'; }; }
+  m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|octg2'; }; }
 const _ogA = new THREE.Vector3(), _ogB = new THREE.Vector3();
 function octoTentPts(K, c) { const C = K.octo.ch[c], out = []; for (const j of C.js) out.push(j.b.getWorldPosition(new THREE.Vector3())); const n = out.length; out.push(out[n - 1].clone().add(_ogA.copy(out[n - 1]).sub(out[n - 2]).multiplyScalar(.9))); return out; }
 const octoTip = (K, c) => { const p = octoTentPts(K, c); return p[p.length - 1]; };
@@ -206,7 +214,7 @@ function octoHere() { const P = player, f = new THREE.Vector3(Math.sin(P.yaw), 0
     STATIC.push(st); PROPS.push({ g, st, hp: 2, id: 'crate', alive: true, c: new THREE.Vector3(q.x, y + .45, q.z), home: g.position.clone() }); }
   try { lootToast('OCTO: SHOOT THE GLOWING TENTACLE', 0x40e0ff); } catch (e) {} }
 const OCTO_PLAY = !/[?&]sb=[^&]/.test(location.search) || /[?&]sb=city2\b/.test(location.search);
-function octoAmbient(dt) { if (!OCTO.on || !OCTO.rate || !OCTO_PLAY || selecting || (typeof ENEMY !== 'undefined' && !ENEMY.on) || (typeof NET !== 'undefined' && NET.vs) || GF.kind !== 'flat') return;
+function octoAmbient(dt) { if (!OCTO.on || OCTO.safeOff || !OCTO.rate || !OCTO_PLAY || selecting || (typeof ENEMY !== 'undefined' && !ENEMY.on) || (typeof NET !== 'undefined' && NET.vs) || GF.kind !== 'flat') return;
   if (OCTO.spT === null) OCTO.spT = OCTO.first; OCTO.spT -= dt; if (OCTO.spT > 0) return; OCTO.spT = 60 / OCTO.rate;
   if (kasas.filter(K => K.octo && K.alive).length >= OCTO.cap) return; const P = player;
   for (let q = 0; q < 12; q++) { const a = rand(0, 6.28), d = rand(22, 32), x = P.pos.x + Math.sin(a) * d, z = P.pos.z + Math.cos(a) * d; if (typeof quietAt === 'function' && quietAt(x, z)) continue; spawnOcto(x, z); OCTO.ambient = (OCTO.ambient || 0) + 1; return; } }
@@ -217,8 +225,8 @@ kasaDie = (kd => function (K, push) { try { if (K.octo && OCTO.tpl) { const O = 
       for (let q = 0; q < 24; q++) spark(c, new THREE.Vector3(rand(-5, 5), rand(-2, 6), rand(-5, 5)), rand(.35, .7), rand(.25, .45), q % 8, [.3, 1.9, 2.8], { drag: 2 }); } } catch (e) { console.warn('octo die', e); }
   return kd.apply(this, arguments); })(kasaDie);
 setTimeout(() => { if (window.JAX) window.JAX.octo = { OCTO, list: () => kasas.filter(K => K.octo), G: OCTOG, grab: (K, kind) => { const T = octoPick(K); return T; }, hurtTent: (K, c, d) => octoTentHurt(K, c, d), tentOff: (K, c) => octoTentOff(K, c, 'debug'), tip: (K, c) => octoTip(K, c), pick: K => octoPick(K), here: () => octoHere(), barrel: (x, z) => { addBarrel(x, z, groundUnder(x, z, 40)); return barrels[barrels.length - 1]; }, spawn: (x, z) => { const P = player; return spawnOcto(x ?? P.pos.x + Math.sin(P.yaw) * 7, z ?? P.pos.z + Math.cos(P.yaw) * 7); } };
-  if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'OCTO REPLACES FLOATER: ' + (OCTO.on ? 'ON (his octo robot)' : 'OFF (the old kasa)') + ' -- reload'; l();
-  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); OCTO.on = !OCTO.on; try { localStorage.setItem('jax.octo', OCTO.on ? 'ON' : 'OFF'); } catch (er) {} l(); }); perfRow('DEBUG', b);
+  if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'OCTO REPLACES FLOATER: ' + (OCTO.on ? (OCTO.safeOff ? 'ON but SAFE-OFF this load (a context loss followed an octo build; press to clear)' : 'ON (his octo robot)') : 'OFF (the old kasa)') + ' -- reload'; l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); OCTO.on = !OCTO.on; try { localStorage.removeItem('jax.octoSafe'); } catch (er) {} try { localStorage.setItem('jax.octo', OCTO.on ? 'ON' : 'OFF'); } catch (er) {} l(); }); perfRow('DEBUG', b);
   { const h = document.createElement('button'); h.textContent = 'SPAWN OCTO HERE (+ a barrel + 2 crates)'; h.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { octoHere(); } catch (er) { console.warn('octo here', er); } }); perfRow('DEBUG', h); }
   if (typeof perfStep === 'function') perfStep('OCTO SPAWN RATE (a minute; 0 = only the 2 fixed)', () => OCTO.rate, v => { OCTO.rate = +v.toFixed(2); OCTO.spT = Math.min(OCTO.spT ?? 60, v ? 60 / v : 60); try { localStorage.setItem('jax.octoRate', String(OCTO.rate)); } catch (er) {} }, .25, 0, 4, v => v ? v.toFixed(2) + '/min' : 'OFF', 'DEBUG');
   { const g = document.createElement('button'), gl = () => g.textContent = 'OCTO GRAB: ' + (OCTO.grabOn ? 'ON (grabs + throws barrels / crates / blocks / her)' : 'OFF'); gl(); g.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); OCTO.grabOn = !OCTO.grabOn; octoGrabSave(); gl(); }); perfRow('DEBUG', g); }

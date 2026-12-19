@@ -1,0 +1,682 @@
+{
+ "rows": [
+  {
+   "buf": 0.1,
+   "tex": 30.4,
+   "progs": 54,
+   "geo": 14,
+   "heap": 229,
+   "st": "title",
+   "t": 2
+  },
+  {
+   "buf": 0.1,
+   "tex": 34.7,
+   "progs": 59,
+   "geo": 14,
+   "heap": 210,
+   "st": "title",
+   "t": 4
+  },
+  {
+   "buf": 13.4,
+   "tex": 46.2,
+   "progs": 80,
+   "geo": 48,
+   "heap": 232,
+   "st": "title",
+   "t": 6
+  },
+  {
+   "buf": 13.7,
+   "tex": 52.4,
+   "progs": 81,
+   "geo": 50,
+   "heap": 234,
+   "st": "title",
+   "t": 8
+  },
+  {
+   "buf": 13.8,
+   "tex": 56.5,
+   "progs": 103,
+   "geo": 61,
+   "heap": 267,
+   "st": "title",
+   "t": 10
+  },
+  {
+   "buf": 15.7,
+   "tex": 57.8,
+   "progs": 122,
+   "geo": 68,
+   "heap": 278,
+   "st": "title",
+   "t": 12
+  },
+  {
+   "buf": 15.7,
+   "tex": 57.8,
+   "progs": 130,
+   "geo": 68,
+   "heap": 266,
+   "st": "title",
+   "t": 14
+  },
+  {
+   "buf": 15.7,
+   "tex": 57.8,
+   "progs": 140,
+   "geo": 68,
+   "heap": 267,
+   "st": "title",
+   "t": 16
+  },
+  {
+   "buf": 15.7,
+   "tex": 57.8,
+   "progs": 144,
+   "geo": 68,
+   "heap": 282,
+   "st": "title",
+   "t": 18
+  },
+  {
+   "buf": 15.7,
+   "tex": 57.8,
+   "progs": 154,
+   "geo": 68,
+   "heap": 256,
+   "st": "title",
+   "t": 20
+  },
+  {
+   "buf": 15.7,
+   "tex": 57.8,
+   "progs": 187,
+   "geo": 68,
+   "heap": 273,
+   "st": "title",
+   "t": 22
+  },
+  {
+   "buf": 1.9,
+   "tex": 45.6,
+   "progs": 132,
+   "geo": 28,
+   "heap": 255,
+   "st": "play",
+   "t": 24
+  },
+  {
+   "buf": 1.9,
+   "tex": 46.7,
+   "progs": 149,
+   "geo": 28,
+   "heap": 279,
+   "st": "play",
+   "t": 26
+  },
+  {
+   "buf": 1.9,
+   "tex": 53.4,
+   "progs": 144,
+   "geo": 28,
+   "heap": 355,
+   "st": "play",
+   "t": 28
+  },
+  {
+   "buf": 1.9,
+   "tex": 84.8,
+   "progs": 144,
+   "geo": 28,
+   "heap": 343,
+   "st": "play",
+   "t": 30
+  },
+  {
+   "buf": 1.9,
+   "tex": 95.8,
+   "progs": 207,
+   "geo": 28,
+   "heap": 345,
+   "st": "play",
+   "t": 32
+  },
+  {
+   "buf": 20.1,
+   "tex": 140.3,
+   "progs": 314,
+   "geo": 412,
+   "heap": 358,
+   "st": "play",
+   "t": 34
+  },
+  {
+   "buf": 20.1,
+   "tex": 140.3,
+   "progs": 323,
+   "geo": 412,
+   "heap": 239,
+   "st": "play",
+   "t": 36
+  },
+  {
+   "buf": 20.1,
+   "tex": 140.3,
+   "progs": 323,
+   "geo": 414,
+   "heap": 236,
+   "st": "play",
+   "t": 38
+  },
+  {
+   "buf": 20.6,
+   "tex": 140.5,
+   "progs": 329,
+   "geo": 419,
+   "heap": 254,
+   "st": "play",
+   "t": 40
+  },
+  {
+   "buf": 27.9,
+   "tex": 148.7,
+   "progs": 374,
+   "geo": 655,
+   "heap": 247,
+   "st": "play",
+   "t": 42
+  },
+  {
+   "buf": 28.3,
+   "tex": 148.7,
+   "progs": 386,
+   "geo": 683,
+   "heap": 253,
+   "st": "play",
+   "t": 44
+  },
+  {
+   "buf": 29.1,
+   "tex": 148.7,
+   "progs": 389,
+   "geo": 744,
+   "heap": 249,
+   "st": "play",
+   "t": 46
+  },
+  {
+   "buf": 28.8,
+   "tex": 148.7,
+   "progs": 387,
+   "geo": 733,
+   "heap": 247,
+   "st": "play",
+   "t": 48
+  },
+  {
+   "buf": 28.4,
+   "tex": 148.7,
+   "progs": 387,
+   "geo": 718,
+   "heap": 246,
+   "st": "play",
+   "t": 50
+  },
+  {
+   "buf": 28.5,
+   "tex": 148.7,
+   "progs": 388,
+   "geo": 719,
+   "heap": 266,
+   "st": "play",
+   "t": 52
+  },
+  {
+   "buf": 27.2,
+   "tex": 148.7,
+   "progs": 389,
+   "geo": 720,
+   "heap": 256,
+   "st": "play",
+   "t": 54
+  },
+  {
+   "buf": 27.3,
+   "tex": 148.7,
+   "progs": 389,
+   "geo": 721,
+   "heap": 249,
+   "st": "play",
+   "t": 56
+  },
+  {
+   "buf": 27.3,
+   "tex": 148.7,
+   "progs": 383,
+   "geo": 719,
+   "heap": 276,
+   "st": "play",
+   "t": 58
+  },
+  {
+   "buf": 27.7,
+   "tex": 147.3,
+   "progs": 390,
+   "geo": 743,
+   "heap": 282,
+   "st": "play",
+   "t": 60
+  },
+  {
+   "buf": 27.9,
+   "tex": 148.7,
+   "progs": 390,
+   "geo": 735,
+   "heap": 271,
+   "st": "play",
+   "t": 62
+  },
+  {
+   "buf": 27.9,
+   "tex": 148.7,
+   "progs": 390,
+   "geo": 735,
+   "heap": 259,
+   "st": "play",
+   "t": 64
+  },
+  {
+   "buf": 27.9,
+   "tex": 148.7,
+   "progs": 390,
+   "geo": 735,
+   "heap": 278,
+   "st": "play",
+   "t": 66
+  },
+  {
+   "buf": 27.9,
+   "tex": 148.7,
+   "progs": 390,
+   "geo": 735,
+   "heap": 264,
+   "st": "play",
+   "t": 68
+  },
+  {
+   "buf": 27.9,
+   "tex": 148.7,
+   "progs": 390,
+   "geo": 735,
+   "heap": 282,
+   "st": "play",
+   "t": 70
+  },
+  {
+   "buf": 27.9,
+   "tex": 148.7,
+   "progs": 390,
+   "geo": 735,
+   "heap": 267,
+   "st": "play",
+   "t": 72
+  },
+  {
+   "buf": 27.9,
+   "tex": 148.7,
+   "progs": 390,
+   "geo": 735,
+   "heap": 283,
+   "st": "play",
+   "t": 74
+  },
+  {
+   "buf": 27.9,
+   "tex": 148.7,
+   "progs": 390,
+   "geo": 735,
+   "heap": 268,
+   "st": "play",
+   "t": 76
+  },
+  {
+   "buf": 27.9,
+   "tex": 148.7,
+   "progs": 390,
+   "geo": 735,
+   "heap": 284,
+   "st": "play",
+   "t": 78
+  },
+  {
+   "buf": 27.9,
+   "tex": 148.7,
+   "progs": 390,
+   "geo": 735,
+   "heap": 266,
+   "st": "play",
+   "t": 80
+  },
+  {
+   "buf": 27.7,
+   "tex": 148.7,
+   "progs": 390,
+   "geo": 732,
+   "heap": 283,
+   "st": "play",
+   "t": 82
+  },
+  {
+   "buf": 27.6,
+   "tex": 148.7,
+   "progs": 390,
+   "geo": 731,
+   "heap": 265,
+   "st": "play",
+   "t": 84
+  },
+  {
+   "buf": 27.6,
+   "tex": 148.7,
+   "progs": 390,
+   "geo": 730,
+   "heap": 282,
+   "st": "play",
+   "t": 86
+  },
+  {
+   "buf": 27.6,
+   "tex": 148.7,
+   "progs": 390,
+   "geo": 730,
+   "heap": 264,
+   "st": "play",
+   "t": 88
+  },
+  {
+   "buf": 27.6,
+   "tex": 148.7,
+   "progs": 390,
+   "geo": 730,
+   "heap": 277,
+   "st": "play",
+   "t": 90
+  },
+  {
+   "buf": 27.6,
+   "tex": 148.7,
+   "progs": 390,
+   "geo": 729,
+   "heap": 287,
+   "st": "play",
+   "t": 92
+  },
+  {
+   "buf": 27.6,
+   "tex": 148.7,
+   "progs": 390,
+   "geo": 729,
+   "heap": 271,
+   "st": "play",
+   "t": 94
+  },
+  {
+   "buf": 27.6,
+   "tex": 148.7,
+   "progs": 390,
+   "geo": 728,
+   "heap": 286,
+   "st": "play",
+   "t": 96
+  },
+  {
+   "buf": 27.6,
+   "tex": 148.7,
+   "progs": 390,
+   "geo": 728,
+   "heap": 269,
+   "st": "play",
+   "t": 98
+  },
+  {
+   "buf": 27.6,
+   "tex": 148.7,
+   "progs": 390,
+   "geo": 728,
+   "heap": 283,
+   "st": "play",
+   "t": 100
+  },
+  {
+   "buf": 27.6,
+   "tex": 148.7,
+   "progs": 390,
+   "geo": 727,
+   "heap": 266,
+   "st": "play",
+   "t": 102
+  },
+  {
+   "buf": 27.5,
+   "tex": 148.7,
+   "progs": 390,
+   "geo": 726,
+   "heap": 281,
+   "st": "play",
+   "t": 104
+  },
+  {
+   "buf": 27.5,
+   "tex": 148.7,
+   "progs": 390,
+   "geo": 726,
+   "heap": 295,
+   "st": "play",
+   "t": 106
+  },
+  {
+   "buf": 27.5,
+   "tex": 148.7,
+   "progs": 390,
+   "geo": 726,
+   "heap": 277,
+   "st": "play",
+   "t": 108
+  },
+  {
+   "buf": 27.5,
+   "tex": 148.7,
+   "progs": 390,
+   "geo": 725,
+   "heap": 292,
+   "st": "play",
+   "t": 110
+  },
+  {
+   "buf": 27.5,
+   "tex": 148.7,
+   "progs": 390,
+   "geo": 724,
+   "heap": 273,
+   "st": "play",
+   "t": 112
+  },
+  {
+   "buf": 27.5,
+   "tex": 148.7,
+   "progs": 390,
+   "geo": 722,
+   "heap": 288,
+   "st": "play",
+   "t": 114
+  },
+  {
+   "buf": 27.5,
+   "tex": 148.7,
+   "progs": 390,
+   "geo": 722,
+   "heap": 268,
+   "st": "play",
+   "t": 116
+  },
+  {
+   "buf": 27.5,
+   "tex": 148.7,
+   "progs": 390,
+   "geo": 722,
+   "heap": 280,
+   "st": "play",
+   "t": 118
+  },
+  {
+   "buf": 27.5,
+   "tex": 148.7,
+   "progs": 390,
+   "geo": 722,
+   "heap": 294,
+   "st": "play",
+   "t": 120
+  },
+  {
+   "buf": 27.5,
+   "tex": 148.7,
+   "progs": 390,
+   "geo": 722,
+   "heap": 276,
+   "st": "play",
+   "t": 122
+  },
+  {
+   "buf": 27.5,
+   "tex": 148.7,
+   "progs": 390,
+   "geo": 722,
+   "heap": 288,
+   "st": "play",
+   "t": 124
+  },
+  {
+   "buf": 27.5,
+   "tex": 148.7,
+   "progs": 390,
+   "geo": 722,
+   "heap": 300,
+   "st": "play",
+   "t": 126
+  },
+  {
+   "buf": 27.5,
+   "tex": 148.7,
+   "progs": 390,
+   "geo": 722,
+   "heap": 281,
+   "st": "play",
+   "t": 128
+  },
+  {
+   "buf": 27.5,
+   "tex": 148.7,
+   "progs": 390,
+   "geo": 722,
+   "heap": 295,
+   "st": "play",
+   "t": 130
+  },
+  {
+   "buf": 27.5,
+   "tex": 148.7,
+   "progs": 390,
+   "geo": 722,
+   "heap": 276,
+   "st": "play",
+   "t": 132
+  },
+  {
+   "buf": 27.5,
+   "tex": 148.7,
+   "progs": 390,
+   "geo": 722,
+   "heap": 290,
+   "st": "play",
+   "t": 134
+  },
+  {
+   "buf": 27.5,
+   "tex": 148.7,
+   "progs": 390,
+   "geo": 722,
+   "heap": 272,
+   "st": "play",
+   "t": 136
+  },
+  {
+   "buf": 27.5,
+   "tex": 148.7,
+   "progs": 390,
+   "geo": 722,
+   "heap": 286,
+   "st": "play",
+   "t": 138
+  },
+  {
+   "buf": 27.5,
+   "tex": 148.7,
+   "progs": 390,
+   "geo": 722,
+   "heap": 300,
+   "st": "play",
+   "t": 140
+  }
+ ],
+ "fin": {
+  "peak": 29.1,
+  "peakAt": 113346,
+  "lost": [],
+  "big": [],
+  "top": [
+   [
+    "Mesh/ShaderMaterial 512x512",
+    48
+   ],
+   [
+    "Mesh/ShaderMaterial 256x256",
+    9.2
+   ],
+   [
+    "Mesh/ShaderMaterial 512x169",
+    8.8
+   ],
+   [
+    "? 768x1024",
+    8
+   ],
+   [
+    "Mesh/ShaderMaterial 768x1024",
+    8
+   ],
+   [
+    "Mesh/ShaderMaterial 506x506",
+    7.8
+   ],
+   [
+    "<L44037>Mesh/ShaderMaterial 487x1055",
+    7.2
+   ],
+   [
+    "Mesh/CubemapFromEquirect 1024x1024",
+    5.3
+   ]
+  ]
+ },
+ "errs": [
+  "console: The AudioContext was not allowed to start. It must be resumed (or created) after a user gesture on the page. https://developer.chrome.com/blog/autoplay/#web_aud",
+  "console: The AudioContext was not allowed to start. It must be resumed (or created) after a user gesture on the page. https://developer.chrome.com/blog/autoplay/#web_aud",
+  "console: The AudioContext was not allowed to start. It must be resumed (or created) after a user gesture on the page. https://developer.chrome.com/blog/autoplay/#web_aud",
+  "console: The AudioContext was not allowed to start. It must be resumed (or created) after a user gesture on the page. https://developer.chrome.com/blog/autoplay/#web_aud",
+  "console: The AudioContext was not allowed to start. It must be resumed (or created) after a user gesture on the page. https://developer.chrome.com/blog/autoplay/#web_aud",
+  "console: The AudioContext was not allowed to start. It must be resumed (or created) after a user gesture on the page. https://developer.chrome.com/blog/autoplay/#web_aud"
+ ]
+}
