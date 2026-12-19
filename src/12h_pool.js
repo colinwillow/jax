@@ -50,7 +50,7 @@ async function wuPlay2(ax, az, frame, wait) { if (!WU2.on) return; const t0 = pe
   /* (phones) warmAll is skipped under SAFE BOOT / LOW WARM (10 LOWWARM.act: every phone boots SAFE) -- so this rehearsal compiles what IT made itself:
      every scene child added since it began, shown + un-culled for the call, on the path play draws with (10 wuPathCompile) */
   const kids0 = new Set(scene.children); const own = () => scene.children.filter(o => !kids0.has(o) || (WU2.mb && WU2.mb.includes(o)));
-  const warm = (extra = []) => { newObjPatch(scene); try { warpSweep(); kSweep(scene); ehitSweep(); accentSweep(true); giSweep(scene); } catch (e) {} if (!LOWWARM.act()) { try { renderer.shadowMap.needsUpdate = true; } catch (e) {} warmAll(); return; }   /* (Dec 16) the shadow map re-drawn in that warm render: the shadow-DEPTH programs of what the rehearsal made */
+  const warm = (extra = []) => { newObjPatch(scene); try { warpSweep(); kSweep(scene); ehitSweep(); accentSweep(true); giSweep(scene); } catch (e) {} if (!LOWWARM.act()) { try { renderer.shadowMap.needsUpdate = true; } catch (e) {} warmAll(); try { if (typeof shWarm === 'function') shWarm(); } catch (e) {} return; }   /* (Dec 16) the shadow map re-drawn in that warm render: the shadow-DEPTH programs of what the rehearsal made */
     /* (Dec 16) + the WARM STUBS parked below the world (the drone model at y -60, 12c DMOD.warm: 'warmAll compiles it' -- but phones skip warmAll, so its
        program + 20 textures came with the first drone) */
     const parked = scene.children.filter(o => !o.isLight && o.position.y < -40 && o.visible !== false);
@@ -63,7 +63,7 @@ async function wuPlay2(ax, az, frame, wait) { if (!WU2.on) return; const t0 = pe
     /* (Dec 16, the hitch log: shadow-DEPTH programs -- the barrel pieces' batch, death pieces -- were compiled on their first real draw: compile() makes none)
        one real render, into a 4 x 4 target, shadows on: every un-culled new thing is drawn into the shadow map + the target (hidden under the loader) */
     try { const pv = renderer.getRenderTarget(); if (!CPATH.rt) CPATH.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }); renderer.shadowMap.needsUpdate = true; renderer.setRenderTarget(CPATH.rt); try { renderer.render(scene, camera); } finally { renderer.setRenderTarget(pv); } WU2.rend = (WU2.rend || 0) + 1; } catch (e) {}
-    for (const c of sh) c.visible = false; for (const c of cu) c.frustumCulled = true; };
+    for (const c of sh) c.visible = false; for (const c of cu) c.frustumCulled = true; try { if (typeof shWarm === 'function') shWarm(); } catch (e) {} };   /* (2296) + the shadow warm (10): this rehearsal's casters (debris families, kasa, mech, hive) are in the scene now */
   WU2.st = []; const combo0 = { n: COMBO.n, t: COMBO.t, best: COMBO.best }, motes0 = POWER.motes.length, volts0 = LOOT.volts, d0 = drops.length, c0 = CORES.length;
   T('freighter', () => { if (typeof sfBuild === 'function') sfBuild(); });
   const K = T('kasa', () => spawnKasa(ax + 4, az + 4)), G = T('mech', () => addGolem(ax - 4, az + 4, 0)), W = T('wasp', () => spawnWasp(ax - 8, az + 6)), F = T('flyer', () => spawnFlyer(ax + 8, az + 6)); const RB = WU2.robot ? T('robot', () => spawnRobot(ax + 12, az - 6)) : null;   /* (2292) + the ROBOT BOSS: its death (tripo body pieces, glass, 2 fx shaders, its dropped gun) compiled 4-5 programs on the first robot kill in play (jax.wu2robot) */

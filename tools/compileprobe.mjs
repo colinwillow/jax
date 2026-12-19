@@ -28,7 +28,8 @@ try { const dev = { ...devices['iPhone 13'] }; delete dev.defaultBrowserType; co
   await run('walkers 10', `JAX.cprobe.walkers(${p}.x, ${p}.z - 14, 10)`, 3500); await run('kill all', `JAX.cprobe.killAll()`, 3000);
   await run('rain', `JAX.cprobe.wx('RAIN')`, 3000); await run('storm', `JAX.cprobe.wx('STORM')`, 3500); await run('clear', `JAX.cprobe.wx('CLEAR')`, 1500);
   await run('big blast', `JAX.cprobe.boom(${p}.x + 2, .5, ${p}.z - 6, 3.2, 1.4)`, 2000); await run('kill flyer', `{ const F = JAX.flyers.find(f => f.alive); if (F) JAX.flyerHurt(F, 99, new JAX.THREE.Vector3(0, 0, 1)); }`, 2000);
-  const end = await page.evaluate(() => ({ n: __cp.n, progs: JAX.renderer.info.programs.length, cprog: JAX.CPROG && JAX.CPROG.log }));
+  const end = await page.evaluate(() => ({ n: __cp.n, progs: JAX.renderer.info.programs.length, cprog: JAX.CPROG && JAX.CPROG.log, shw: JAX.SHW, pms: JAX.PLOAD && JAX.PLOAD.ms }));
+  console.log('  SHADOW WARM', JSON.stringify(end.shw), 'play loader ms', end.pms);
   console.log('  CPROG (every compile after the loader faded):'); for (const e of end.cprog || []) console.log('    ' + JSON.stringify(e));
   const tot = ev.reduce((a, [, r]) => a + (r.n || 0), 0), totMs = ev.reduce((a, [, r]) => a + (r.ms || 0), 0);
   console.log(`[${label}] programs after load ${base.progs} -> ${end.progs} · compiled during the events: ${tot} (${totMs} ms link) · page errors ${errs.length}`);

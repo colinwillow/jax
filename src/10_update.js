@@ -710,6 +710,24 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
 /* (1446) LOW: the core SFX decode AFTER spawn, one at a time (was all at once at the start of the play load -- the load-time peak his phone died in) */
 function sfxAfterSpawn() { const iv = setInterval(() => { if (selecting || (typeof WARMUP !== 'undefined' && WARMUP.hold)) return; clearInterval(iv); let L = []; try { L = (typeof sndHot === 'function' ? sndHot() : Object.keys(SNDRAW)).filter(n => SNDRAW[n] && !SND[n]); } catch (e) {}
   let i = 0; const st = setInterval(() => { if (i >= L.length) { clearInterval(st); return; } try { sndGet(L[i++]); } catch (e) {} }, 120); }, 500); }
+/* (2296) SHADOW WARM: a shadow-DEPTH program depends only on what a caster IS (skinned / instanced / batched, morph targets, its extra uv sets, the side,
+   an alpha-tested map, a displacement map) -- not on its look. One caster of every such kind in the scene is shown, made to cast, un-culled (and an empty
+   instanced mesh given 1 instance) for ONE forced shadow redraw into a 4 x 4 target, then put back. Measured: the misses left after 2295 were such variants
+   (a flyer's skinned depth, a debris family's instanced depth) whose casters were hidden, far (shadow cut by distance) or had no shadow pass that frame.
+   Perf PERFORMANCE: SHADOW WARM (jax.shwarm). */
+const SHW = { on: (() => { try { return localStorage.getItem('jax.shwarm') !== '0'; } catch (e) { return true; } })(), runs: 0, reps: 0, n: 0, ms: 0 };
+function shWarm() { if (!SHW.on) return; const t0 = performance.now(), p0 = renderer.info.programs.length, seen = new Set(), reps = [];
+  scene.traverse(o => { if (!o.isMesh || !o.geometry || !o.material || o.isLine || o.isPoints || o.isSprite) return; const g = o.geometry, A = g.attributes, ms = [].concat(o.material);
+    for (const m of ms) { if (!m || m.colorWrite === false && !m.depthWrite) continue; const k = [o.isSkinnedMesh ? 's' : '', o.isInstancedMesh ? 'i' : '', o.isBatchedMesh ? 'b' : '', g.morphAttributes && g.morphAttributes.position ? 'm' + g.morphAttributes.position.length : '', g.morphAttributes && g.morphAttributes.normal ? 'n' : '',
+      A.uv1 ? 'u1' : '', A.uv2 ? 'u2' : '', A.uv3 ? 'u3' : '', m.side, m.shadowSide, m.alphaTest > 0 && (m.map || m.alphaMap) ? 'a' : '', m.displacementMap ? 'd' : '', m.clipShadows && m.clippingPlanes && m.clippingPlanes.length ? 'c' + m.clippingPlanes.length : ''].join(',');
+      if (seen.has(k)) continue; seen.add(k); reps.push(o); break; } });
+  const back = [], up = new Set(); for (const o of reps) { back.push([o, o.castShadow, o.frustumCulled, o.isInstancedMesh ? o.count : -1]); o.castShadow = true; o.frustumCulled = false; if (o.isInstancedMesh && o.count === 0 && o.instanceMatrix.count > 0) o.count = 1;
+    for (let a = o; a; a = a.parent) if (!a.visible && !up.has(a)) { up.add(a); a.visible = true; } }
+  try { if (!WARMUP.rt) WARMUP.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }); const pv = renderer.getRenderTarget(); renderer.shadowMap.needsUpdate = true; renderer.setRenderTarget(WARMUP.rt); try { renderer.render(scene, camera); } finally { renderer.setRenderTarget(pv); } } catch (e) { console.warn('[shwarm]', e); }
+  finally { for (const [o, cs, fc, n] of back) { o.castShadow = cs; o.frustumCulled = fc; if (n >= 0) o.count = n; } for (const a of up) a.visible = false; }
+  SHW.runs++; SHW.reps = reps.length; SHW.n += renderer.info.programs.length - p0; SHW.ms += Math.round(performance.now() - t0); }
+setTimeout(() => { if (window.JAX) window.JAX.SHW = SHW; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'SHADOW WARM (one caster of each kind into the shadow map under the loader): ' + (SHW.on ? 'ON' + (SHW.runs ? ' (' + SHW.runs + ' passes, ' + SHW.reps + ' kinds, +' + SHW.n + ' programs, ' + SHW.ms + ' ms)' : '') : 'OFF') + ' -- next load'; l(); setInterval(l, 3000);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SHW.on = !SHW.on; l(); try { localStorage.setItem('jax.shwarm', SHW.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
 function warmAll() { if (LOWWARM.act()) return; const ex = placeDetach(); try { warmAll0(); } finally { placeAttach(ex); } }
 function warmAll0() {
   giSweep(scene);
@@ -1043,7 +1061,7 @@ function playLoad() { if (PLOAD.on) { try { ldlog('PLAY LOADER asked again while
         /* (2292, the first flyer in play compiled its SKINNED shadow-depth program) the rehearsal wasp + flyer stand 600 m off, outside the shadow camera: for this
            one (synchronous, covered) warm render they stand by her, then go back */
         { const mv = []; try { const q = player.pos; for (const [E, dx] of [[W, 2.5], [F, -2.5]]) if (E && E.root) { mv.push([E.root, E.root.position.clone()]); E.root.position.set(q.x + dx, q.y + 1.5, q.z + 3); E.root.updateMatrixWorld(true); E.root.traverse(o => { if (o.isMesh && !o.castShadow) { o.castShadow = true; mv.push([o, null]); } }); } } catch (e) {}   /* + casting for this render (a far enemy's shadow is cut by distance: no caster, no depth program) */
-          try { renderer.shadowMap.needsUpdate = true; warmAll(); } finally { for (const [r, p0] of mv) { if (!p0) { r.castShadow = false; continue; } r.position.copy(p0); r.updateMatrixWorld(true); } } }
+          try { renderer.shadowMap.needsUpdate = true; warmAll(); shWarm(); } finally { for (const [r, p0] of mv) { if (!p0) { r.castShadow = false; continue; } r.position.copy(p0); r.updateMatrixWorld(true); } } }
         try { if (W && W.alive !== false) waspDie(W, new THREE.Vector3(0, 1, 0)); } catch (e) {} try { if (Gw && Gw.alive) removeGolem(Gw); } catch (e) {} try { if (F && F.alive) flyerDie(F, new THREE.Vector3(0, 1, 0), 'shot'); } catch (e) {}
         POWER.motes.length = Math.min(POWER.motes.length, motes0); Object.assign(COMBO, combo0);
         await wait(700); newObjPatch(scene); warmAll(); await frame(); POWER.motes.length = Math.min(POWER.motes.length, motes0); Object.assign(COMBO, combo0);
@@ -1057,6 +1075,7 @@ function playLoad() { if (PLOAD.on) { try { ldlog('PLAY LOADER asked again while
         if (WU) { const tq = performance.now(); while (performance.now() - tq < 6000 && !(LONG.mg && LONG.flame && LONG.water && FLMSYNC.at)) await wait(100); }   /* (2292) the late gun models (the mg = the auto rifle's model, the flame / water clones of the rifle) are in before the in-hand frames: the mg compiled on its first equip when its model came after them */
         let mpw = null; if (WU) try { if (typeof MECH2 !== 'undefined' && MECH2.mat && MECH2.pieces) { const k = Object.keys(MECH2.pieces).find(q => MECH2.pieces[q] && MECH2.pieces[q].length); if (k) { mpw = new THREE.Mesh(MECH2.pieces[k][0].geo, MECH2.mat); mpw.castShadow = true; mpw.frustumCulled = false; mpw.position.set(player.pos.x + Math.sin(player.yaw) * 4, player.pos.y + .5, player.pos.z + Math.cos(player.yaw) * 4); scene.add(mpw); WARMUP.mechP = 1; } } } catch (e) {}   /* (2292) a MECH BREAKUP piece (04 mechBlowApart: plain meshes of the mech's material, casting) drawn for real in these frames, by her: its shadow-depth variant compiled on the first mech kill in play (the pieces exist only once a mech is skinned, after the warm renders) */
         if (WU) { const w0 = wpn; for (let i = 0; i < WEAPONS.length; i++) { try { setWeapon(i); } catch (e) {} await frame(); try { if (typeof gearLitSweep === 'function') gearLitSweep(true); } catch (e) {} await frame(); await frame(); }   /* (2292) + GEAR LIT forced on each (04: it sweeps her rig every 20 frames -- a gun held 2 frames was missed and took its hit patch on the first real equip: the mg compiled in play) */ try { setWeapon(w0); } catch (e) {} }
+        try { shWarm(); } catch (e) {}
         if (mpw) scene.remove(mpw);
         /* (2292) the DROPPED-GUN clones (05g worldGun: the rim-lit pickup) once more, AFTER the in-hand frames: a drop copies the held gun's patch chain, and the
            in-hand GEAR LIT sweep just changed it (the mg + hit) -- the first robot kill's dropped mg compiled its 'rim' variant in play */
