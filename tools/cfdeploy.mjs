@@ -6,7 +6,7 @@
 // The Cloudflare credential is injected by the session proxy (this environment's network secret for api.cloudflare.com): no key lives here.
 // Uses curl, not fetch (node's fetch ignores the proxy). GitHub Pages keeps working as a fallback.
 import { execSync, exec } from 'child_process';
-import { writeFileSync, mkdtempSync } from 'fs';
+import { writeFileSync, mkdtempSync, unlinkSync } from 'fs';
 import { gzipSync } from 'zlib';
 import { tmpdir } from 'os';
 import { join } from 'path';
@@ -27,15 +27,22 @@ const FRESH = /\.(html|js|mjs|css|json|webmanifest)$/i;     // the page + code r
 // NOT shipped: docs, tools, screenshots, reference art, the iOS app shell (ios-app/, see docs/IOS_APP.md), dot / underscore paths
 // (tools/app_stage.mjs mirrors this SKIP for the app's bundled copy: keep the two in step)
 const SKIP = p => /\.md$/i.test(p) || /^(tools|server|shots|images\/reference|ios-app)\//.test(p) || p.split('/').some(s => s.startsWith('.') || s.startsWith('_'));
+// Auth: in Claude cloud sessions the network proxy adds the Cloudflare credential itself, so nothing is set here.
+// Anywhere else (your own computer, Codex, CI): set CF_API_TOKEN (or CLOUDFLARE_API_TOKEN) to an R2 Edit token for this account.
+// It goes to curl through a private header file, never on the command line or in the repo.
+const TOKEN = (process.env.CF_API_TOKEN || process.env.CLOUDFLARE_API_TOKEN || '').trim();
+let AUTH = '';
+if (TOKEN) { const f = join(tmpdir(), 'cfdeploy_auth_' + process.pid); writeFileSync(f, 'Authorization: Bearer ' + TOKEN + '\n', { mode: 0o600 });
+  process.on('exit', () => { try { unlinkSync(f); } catch (e) {} }); AUTH = ` -H @'${f}'`; }
 const curlJ = cmd => { try { return JSON.parse(sh(cmd)); } catch (e) { return null; } };
 const put = (key, file, headers) => new Promise((res, rej) => {
   const h = Object.entries(headers).map(([k, v]) => `-H '${k}: ${v}'`).join(' ');
-  const go = n => exec(`curl -sS --max-time 600 -X PUT ${h} --data-binary @'${file}' '${API}${encodeURIComponent(key)}'`, { maxBuffer: 1 << 24 }, (e, out) => {
+  const go = n => exec(`curl -sS --max-time 600 -X PUT${AUTH} ${h} --data-binary @'${file}' '${API}${encodeURIComponent(key)}'`, { maxBuffer: 1 << 24 }, (e, out) => {
     if (!e && /"success":\s*true/.test(out)) return res();
     if (n < 4) return setTimeout(() => go(n + 1), 2000 * 2 ** n);
     rej(new Error(key + ': ' + (out || (e && e.message) || '').slice(0, 300))); });
   go(0); });
-const del = key => new Promise(res => exec(`curl -sS --max-time 60 -X DELETE '${API}${encodeURIComponent(key)}'`, () => res()));
+const del = key => new Promise(res => exec(`curl -sS --max-time 60 -X DELETE${AUTH} '${API}${encodeURIComponent(key)}'`, () => res()));
 
 sh('git fetch -q origin main');
 const REF = (process.env.CF_SHA || '').trim() || 'FETCH_HEAD';
@@ -45,7 +52,7 @@ const tree = sh(`git ls-tree -r --full-tree ${REF}`).trim().split('\n').map(l =>
   .filter(f => f.type === 'blob' && !SKIP(f.path));
 // the manifest: a transient error must not read as "nothing live" (that re-uploads everything) -- only a 404 does
 let old = null;
-for (let i = 0; i < 4 && old === null; i++) { const raw = (() => { try { return sh(`curl -sS --max-time 30 -w '\\n%{http_code}' '${API}${encodeURIComponent(STATE)}'`); } catch (e) { return ''; } })();
+for (let i = 0; i < 4 && old === null; i++) { const raw = (() => { try { return sh(`curl -sS --max-time 30${AUTH} -w '\\n%{http_code}' '${API}${encodeURIComponent(STATE)}'`); } catch (e) { return ''; } })();
   const code = raw.slice(raw.lastIndexOf('\n') + 1), body = raw.slice(0, raw.lastIndexOf('\n'));
   if (code === '200') { try { old = JSON.parse(body); } catch (e) {} } else if (code === '404') old = { files: {}, build: 0 }; }
 if (old === null) { console.error('cfdeploy: could not read the live manifest -- aborting (nothing changed)'); process.exit(1); }
