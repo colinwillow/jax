@@ -12,11 +12,12 @@
 const W1S = { sb: /[?&]sb=w1sphere\b/.test(location.search), list: [], built: false, err: 0, yawLock: true, cols: true, ui: null, fall: null, fallLog: [], twistN: 0 };
 // ---- THE PLACEMENT TABLE (piece frame: origin = the ball's centre, the sector's axes turned by rotY). Directions are unit vectors from the centre.
 //   land: where the cube's pad arc lands her (toward the cube, and up); the NODE is the far side (-land, half way round, ~18 s running).
-//   tower: toward the tower roof (the return launcher's aim, piece 4); the SOCKET sits sockS of the way from the node toward it.
+//   tower: toward the tower roof (the return launcher's aim, piece 4). The SOCKET sits at sockAt deg along the route (290: the UPPER side -- the launcher's arc
+//   rises in world-up, so from the underside it cuts the ball; scanned with lchPlan, 290 keeps the flight >= 12 m off the skin, 77 m from the node).
 //   The ROUTE is the great circle through land, node and tower (all three lie on it); the rule axis A is its pole (+-A: open ground, no buildings).
 //   bld rows: [s deg along the route from the landing, t m off it (along A), w, d, h, (w2, d2, h2: a second tier on top, offset ox, oz)]
 //   plants: a seeded scatter (data, not hand-placed): n trees + bushes anywhere but the route, the buildings and the clearings.
-const W1S_T = { R: 40, land: [-.74, .59, -.31], tower: [-.29, -.71, -.64], aim: [-40, -100, -90], sockS: .42, path: 3.5, body: { R: 24, B: 8 },
+const W1S_T = { R: 40, land: [-.74, .59, -.31], tower: [-.29, -.71, -.64], aim: [-40, -100, -90], sockAt: 290, sockS: .42, path: 3.5, body: { R: 24, B: 8 },
   bld: [[14, 9, 6, 5, 4], [22, -10, 5, 6, 6, 3, 3, 3], [38, 8, 7, 6, 3], [47, -9, 5, 5, 8, 3, 3, 2, .5, .5], [62, 11, 6, 8, 5, 4, 4, 3], [70, -8, 4, 4, 3],
     [88, 9, 5, 5, 7], [96, -11, 8, 6, 4, 4, 3, 4, -1, 0], [114, 10, 6, 6, 5, 3, 4, 2], [124, -9, 5, 7, 6], [140, 9, 4, 4, 4], [148, -10, 6, 5, 9, 3, 3, 3],
     [164, 11, 5, 5, 5], [168, -10, 5, 6, 4], [192, 10, 6, 5, 6, 3, 3, 2], [196, -11, 5, 5, 3], [212, 9, 7, 6, 4], [222, -9, 5, 5, 7, 3, 3, 2],
@@ -38,7 +39,7 @@ function w1sBuild(T = W1S_T, o = {}) {
   I.land = W(T.land).normalize(); I.tower = W(T.tower).normalize(); I.A = new THREE.Vector3().crossVectors(I.land, I.tower).normalize(); I.B = new THREE.Vector3().crossVectors(I.A, I.land);
   I.dirAt = (s, t = 0) => { const a = s * Math.PI / 180; return new THREE.Vector3().addScaledVector(I.land, Math.cos(a) * I.R).addScaledVector(I.B, Math.sin(a) * I.R).addScaledVector(I.A, t).normalize(); };
   I.nodeN = I.land.clone().negate(); const sT = Math.atan2(I.tower.dot(I.B), I.tower.dot(I.land)) * 180 / Math.PI, sT2 = sT < 0 ? sT + 360 : sT;
-  I.sockS = 180 + (sT2 - 180) * T.sockS; I.sockN = I.dirAt(I.sockS);
+  I.sockS = T.sockAt != null ? T.sockAt : 180 + (sT2 - 180) * T.sockS; I.sockN = I.dirAt(I.sockS);
   I.nodeP = I.c.clone().addScaledVector(I.nodeN, I.R); I.landP = I.c.clone().addScaledVector(I.land, I.R);
   I.body = { c: I.c, h: I.R, r: I.R, R: T.body.R, B: T.body.B, w1s: I };   /* the GF.orb body (00b orbW reads its own R / B: the sphere's reach is bigger than the small cubes') */
   // the sockets other pieces use: the RETURN LAUNCHER (piece 4) stands at sockets.ret, its up = the ball's normal there, aimed at the tower roof
@@ -143,10 +144,18 @@ function w1sOrbJoin(I, slabY, home) { if (typeof w1OrbAdd === 'function') return
 function w1sSandbox() { W1S.built = true; ENEMY.on = false; try { enemyHide(); } catch (e) {} const P = player;
   const C = new THREE.Vector3(P.pos.x, 160, P.pos.z + 40), I = w1sBuild(W1S_T, { origin: C, rotY: 0, sec: 'sb' }); W1S.sbI = I;
   w1sOrbJoin(I, 0, P.pos);
+  // piece 4's LAUNCHER (12s_w1launch), when loaded: a stand-in for the cube's top-face pad where the cube's top is in the sector (centre - (120, 17, 50)),
+  // thrown at the landing spot into the sphere's pull, and the RETURN launcher on the socket aimed at the tower roof (sandbox only: in the sector both are piece 4's)
+  if (typeof lchMake === 'function') { const at = I.c.clone().add(new THREE.Vector3(-120, -17, -50)); W1S.padAt = at;
+    STATIC.push({ min: at.clone().add(new THREE.Vector3(-6, -1, -6)), max: at.clone().add(new THREE.Vector3(6, 0, 6)), m: null });
+    const m = new THREE.Mesh(new THREE.BoxGeometry(12, 1, 12), new THREE.MeshStandardMaterial({ color: 0x4a4458, roughness: .9 })); m.position.copy(at).add(new THREE.Vector3(0, -.5, 0)); m.receiveShadow = true; scene.add(m);
+    W1S.lchIn = lchMake({ id: 'sb:cubePad', p: at.clone(), up: new THREE.Vector3(0, 1, 0), to: { p: I.landP.clone(), orb: I.orbI }, apex: 12 });
+    const R0 = I.sockets.ret; W1S.lchRet = lchMake({ id: 'sb:ret', p: R0.pos.clone(), up: R0.up.clone(), to: { p: R0.aim.clone() }, apex: 16 }); }
   w1sPut('land'); w1sUI(); try { lootToast('W1 SPHERE', 0x7fe8ff); } catch (e) {} }
 // put her on the ball (above a spot, falling onto it: the TOUCH capture takes her) -- 'land', 'node', 'sock', or the ARC: the last 2.4 s of a pad's flight in
 function w1sPut(where) { const I = W1S.sbI || W1S.list[0], P = player; if (!I) return; P.vel.set(0, 0, 0);
   if (GF.orb && GF.orb.own !== 'world') { orbTake('world', P); orbFlat(true); }
+  if (where === 'pad' && W1S.padAt) { P.pos.copy(W1S.padAt).add(new THREE.Vector3(0, .05, 0)); P.grounded = true; P.air = 0; return; }
   if (where === 'arc') { const T = I.landP.clone().addScaledVector(I.land, 2), h = _w1v.copy(I.land).setY(0).normalize(), S = T.clone().addScaledVector(h, 55).add(new THREE.Vector3(0, -30, 0)), t = 2.4;
     P.pos.copy(S); P.vel.subVectors(T, S).divideScalar(t); P.vel.y += .5 * GRAV * t; P.dlaunch = true; P.dlT = 0; /* a launch flies its own arc (no air drag / air control: 05g DL) */ }
   else { const n = where === 'node' ? I.land.clone().negate().applyAxisAngle(I.A, .12) : where === 'sock' ? I.sockN.clone().applyAxisAngle(I.A, .06) : I.land; P.pos.copy(I.c).addScaledVector(n, I.R + 1.2); }
@@ -154,7 +163,7 @@ function w1sPut(where) { const I = W1S.sbI || W1S.list[0], P = player; if (!I) r
 function w1sUI() { if (W1S.ui || typeof perfRow !== 'function') return; const row = (lbl, fn) => { const b = document.createElement('button'); const l = () => b.textContent = typeof lbl === 'function' ? lbl() : lbl; l();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); fn(); l(); }); perfRow('DEBUG', b); return b; };
   row('W1 SPHERE: PUT HER ON THE LANDING SPOT', () => w1sPut('land')); row('W1 SPHERE: PUT HER BY THE NODE', () => w1sPut('node')); row('W1 SPHERE: PUT HER ON THE RETURN SOCKET', () => w1sPut('sock'));
-  row('W1 SPHERE: TEST ARC IN (a pad flight into its pull)', () => w1sPut('arc')); row('W1 SPHERE: RESET THE NODE', () => W1S.list.forEach(w1sReset));
+  row('W1 SPHERE: TEST ARC IN (a pad flight into its pull)', () => w1sPut('arc')); if (W1S.padAt) row('W1 SPHERE: PUT HER ON THE CUBE-PAD STAND-IN (the piece 4 launcher fires her at the landing)', () => w1sPut('pad')); row('W1 SPHERE: RESET THE NODE', () => W1S.list.forEach(w1sReset));
   row(() => 'W1 SPHERE: YAW LOCK ' + (W1S.yawLock ? 'ON (her frame keeps the buildings\' yaw)' : 'OFF (plain transport: building boxes inflate)'), () => W1S.yawLock = !W1S.yawLock);
   row(() => 'W1 SPHERE: BUILDINGS ' + (W1S.cols ? 'SOLID' : 'NOT SOLID'), () => W1S.cols = !W1S.cols);
   const info = document.createElement('div'); info.style.cssText = 'font:11px monospace;color:#bfe;white-space:pre-wrap;padding:4px'; perfRow('DEBUG', info); W1S.ui = info;
