@@ -1,6 +1,6 @@
 {
  "errors": [],
- "boot": 100,
+ "boot": 103,
  "setup": {
   "pieces": [
    "cube ok",
@@ -35,7 +35,7 @@
    "sectorMeshes": 63
   }
  },
- "b0": 225,
+ "b0": 184,
  "frames": [
   "b0_pad",
   "aerial_concept",
@@ -56,8 +56,8 @@
   "legs": [
    {
     "name": "0 drop-in (played)",
-    "t": 7.6,
-    "s": 7.5,
+    "t": 6.2,
+    "s": 6.1,
     "end": [
      -114,
      0,
@@ -66,7 +66,7 @@
    },
    {
     "name": "1 calm street (played)",
-    "t": 33.2,
+    "t": 31.8,
     "f": 707,
     "done": true,
     "end": [
@@ -77,13 +77,13 @@
    },
    {
     "name": "2 fight1 (spawn played, kills scripted)",
-    "t": 34.8,
+    "t": 33.5,
     "st": "CLEARED",
     "s": 0
    },
    {
     "name": "3a street -> base launcher -> roof (played; the launcher is beat 3s PLACEHOLDER for the ledge climb)",
-    "t": 71,
+    "t": 69.6,
     "walk": {
      "f": 912,
      "done": false,
@@ -126,7 +126,7 @@
    },
    {
     "name": "3b tower top -> INTO the cube (played)",
-    "t": 76.2,
+    "t": 74.9,
     "flight": {
      "fired": true,
      "flightS": 2.6,
@@ -160,7 +160,7 @@
    },
    {
     "name": "4a cube node (walk SCRIPTED, est 10.6 s) -> cube launcher (fired by the test) -> INTO the sphere",
-    "t": 82.2,
+    "t": 80.8,
     "estWalkS": 10.6,
     "flight": {
      "fired": true,
@@ -197,65 +197,62 @@
    },
    {
     "name": "4b sphere node (walk SCRIPTED, est 18.5 s) -> return launcher (fired by the test) -> the tower roof; the core opens",
-    "t": 86.4,
+    "t": 88.1,
     "estWalkS": 18.5,
     "flight": {
      "fired": true,
-     "flightS": 0.6,
-     "landS": 1.1,
+     "flightS": 5.5,
+     "landS": 0.1,
      "last": {
       "id": "s01:sphere",
-      "why": "blocked",
+      "why": "end",
       "T": 4.02,
-      "t": 0.63,
-      "vMax": 28.8,
-      "vEnd": 16.8,
+      "t": 5.53,
+      "vMax": 30.7,
+      "vEnd": 22.5,
       "top": 128.4,
       "steer": 0,
       "spins": 0,
       "captT": null,
       "skin": null,
       "at": [
-       73.2,
-       117.4,
-       1693.3
+       2.6,
+       61,
+       1599.5
       ]
      },
-     "own": 1,
+     "own": "world",
      "end": [
-      63.6,
-      127.7,
-      90.2
+      2.2,
+      60,
+      -1.1
      ],
-     "kind": "cube"
+     "kind": "flat"
     },
-    "onRoof": false,
-    "coreAfterS": 0.8,
+    "onRoof": true,
+    "coreAfterS": 0,
     "core": true
    },
    {
-    "name": "FAIL: sphere -> tower roof -- she is not on the roof after the return flight (blocked); the test puts her on the roof to go on (a flagged teleport)"
-   },
-   {
     "name": "the 60 m drop off the tower roof (played: walk off the south edge)",
-    "t": 92.2,
+    "t": 92.7,
     "fromY": 60,
-    "s": 3.5,
+    "s": 3.4,
     "landedY": 0,
     "fall": 0
    },
    {
     "name": "5 hive fight in the base room (walk in played, kills scripted)",
-    "t": 126.9,
+    "t": 125.5,
     "st": "CLEARED",
-    "s": 29,
+    "s": 27,
     "waves": 2
    },
    {
     "name": "6 walk tower -> NE edge (played, sprint) + the jetpack hop onto the exit pad (played)",
-    "t": 179.1,
+    "t": 177.7,
     "walk": {
-     "f": 1295,
+     "f": 1296,
      "done": true,
      "end": [
       214.7,
@@ -273,7 +270,7 @@
    },
    {
     "name": "7 the exit lift -> Sector 02 stand-in deck (played)",
-    "t": 187.5,
+    "t": 186.2,
     "flight": {
      "fired": true,
      "flightS": 5.1,
@@ -310,54 +307,54 @@
    [
     "beat",
     "fight1",
-    34.8
+    33.5
    ],
    [
     "nodeLit",
     "cube",
-    77.2
+    75.8
    ],
    [
     "beat",
     "cube",
-    77.2
+    75.8
    ],
    [
     "nodeLit",
     "sphere",
-    83.2
+    81.8
    ],
    [
     "beat",
     "sphere",
-    83.2
+    81.8
    ],
    [
     "coreOpen",
     "core",
-    86.4
+    85
    ],
    [
     "beat",
     "core",
-    86.4
+    85
    ],
    [
     "padLive",
     "exit",
-    126.9
+    125.5
    ],
    [
     "beat",
     "hive",
-    126.9
+    125.5
    ]
   ],
   "perf": {
    "pad": {
-    "draws": 190,
-    "tris": 124579,
-    "programs": 304,
+    "draws": 193,
+    "tris": 137598,
+    "programs": 305,
     "at": [
      -114,
      0,
@@ -365,8 +362,8 @@
     ]
    },
    "fight1": {
-    "draws": 408,
-    "tris": 188972,
+    "draws": 424,
+    "tris": 176447,
     "programs": 308,
     "at": [
      -114,
@@ -405,18 +402,18 @@
     ]
    },
    "hive": {
-    "draws": 190,
-    "tris": 97941,
+    "draws": 175,
+    "tris": 93401,
     "programs": 309,
     "at": [
      0,
      0,
-     -1.3
+     -1.1
     ]
    },
    "exit_pad": {
-    "draws": 163,
-    "tris": 108496,
+    "draws": 162,
+    "tris": 109432,
     "programs": 309,
     "at": [
      215.1,
@@ -429,11 +426,11 @@
   "stuck": [],
   "tele": [],
   "hpMin": 10,
-  "t0": 12.326699999999292
+  "t0": 13.675200000003024
  },
  "perf_aerial": {
-  "draws": 169,
-  "tris": 99674
+  "draws": 177,
+  "tris": 100014
  },
  "b1": {
   "f": 707,
@@ -566,58 +563,58 @@
  },
  "b4b": {
   "fired": true,
-  "flightS": 0.6,
-  "landS": 1.1,
+  "flightS": 5.5,
+  "landS": 0.1,
   "last": {
    "id": "s01:sphere",
-   "why": "blocked",
+   "why": "end",
    "T": 4.02,
-   "t": 0.63,
-   "vMax": 28.8,
-   "vEnd": 16.8,
+   "t": 5.53,
+   "vMax": 30.7,
+   "vEnd": 22.5,
    "top": 128.4,
    "steer": 0,
    "spins": 0,
    "captT": null,
    "skin": null,
    "at": [
-    73.2,
-    117.4,
-    1693.3
+    2.6,
+    61,
+    1599.5
    ]
   },
-  "own": 1,
+  "own": "world",
   "end": [
-   63.6,
-   127.7,
-   90.2
+   2.2,
+   60,
+   -1.1
   ],
-  "kind": "cube"
+  "kind": "flat"
  },
  "drop": {
   "r": {
-   "f": 84,
+   "f": 80,
    "done": false,
    "end": [
-    1.2,
+    0.9,
     0,
     -19.5
    ]
   },
   "end": [
-   1.2,
+   0.9,
    0,
    -19.8
   ]
  },
  "b5": {
   "walk": {
-   "f": 126,
+   "f": 127,
    "done": true,
    "end": [
     0,
     0,
-    -1.6
+    -1.4
    ]
   },
   "st": "WAVES",
