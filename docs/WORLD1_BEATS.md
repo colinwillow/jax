@@ -41,7 +41,9 @@ world (World 1's is the cables).
 | 9 | OUT | 0:30 | Grab the core (held up + the jingle), beam out to the hub. The world turns green; World 2 unlocks. | back in the hub |
 
 ## His concept (Dec 19): images/reference/world1/world1_concept_colin.jpg
-- MODULE SECTOR 01: one floating 100 m x 100 m city block slab in space (voxel asteroids, a purple nebula, a grid below).
+- SIZES (his, Dec 19): the concept's 100 m is a sketch, probably far too small for a jetpack + wall runs; the game should feel
+  LARGE (mini planets). Every size and distance is set from OUR measured move table (docs/MOVE_TABLE.md), not the image.
+- MODULE SECTOR 01: one floating city block slab in space (voxel asteroids, a purple nebula, a grid below).
   Contained: the edges are the level's edge.
 - START / ENTRY: a lit hex landing pad off one corner (the drop-in lands here).
 - The block: 4-6 storey voxel buildings (purple stone, cyan windows, pink neon trim), streets with a crosswalk, a raised
