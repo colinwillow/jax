@@ -149,7 +149,7 @@ lit in the order done. The HUD's "go here" = the next unlit segment's spot (secN
 - Budget: **<= 15 draws, <= 40k tris** (a faceted voxel ball + a few props).
 
 ### 4. START pad + EXIT launch pad
-- START: a 30 m hex pad off the south edge near the west corner, centre (-200, 0, -275), a 20 m bridge to the slab (z -240 .. -260).
+- START: a 30 m hex pad off the south edge, centre (-114, 0, -275) (on the boulevard's line, the street at x -114), a 20 m bridge to the slab (z -240 .. -260) with a 5 m GAP in it (a running jump, 5.7 m; standing 4.1 m fails).
   The drop-in (story layer) lands her on it. The calm first street runs 120 m north from the bridge to the crossroads (ENC 'fight1').
 - EXIT: a 30 m pad off the far (north-east) corner, centre (215, 0, 285) -- its edge 30 m past the slab's edge (the jetpack, 59 m), or
   three floating steps 9 m apart (each a run double jump, 10.0 m). DEAD on arrival: 5 power segments (above), each with its cable.
@@ -218,7 +218,12 @@ the exit pad.
 
 ## Build plan (one beat at a time, his slice rule)
 1. ENC (encounter system) -- needed by every FIGHT. (Started Dec 19.)
-2. World 1 blockout: one contained space (tiles kit, city2 pieces), beats 0-2 first. Play, passes, then 3-5, then 6-9. Built as a
+2. World 1 blockout: one contained space (tiles kit, city2 pieces), beats 0-2 first.
+   BUILT (blockout, ?sb=world1, src/12s_world1.js, frames: images/world1/, tools/w1shot.mjs): the slab floating in the void (480 m, the street grid,
+   kerbed blocks), the START pad + the bridge gap, the boulevard's frontage (low 8-9 m / mid 12 m / tall 20-22 m with a 10 m ledge -- colour-coded by
+   height class), the 9 m teaching WALL across the boulevard, the crossroads + its DRAIN, ENC 'fight1' (6 spiders out of the drain, a crate, the
+   'fight1' beat); the core tower's footprint marked flat. The story layer: the drop-in skydive. Played headless: the gap by a running jump, a
+   walk-off = back on the pad, the wall by a wall run from a run (9.5 m), the fight cleared. Play, passes, then 3-5, then 6-9. Built as a
    REUSABLE SECTOR from the start (a placement table + secBuild, relative to its origin, the story layer separate: see above).
 3. Look passes once it plays well (reveal path, sky, mountains, night).
 4. World 2: a different place and a different new idea (sewers? a sphere world? a skate world?), his pick.

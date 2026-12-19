@@ -1543,6 +1543,7 @@ const SANDBOXES = [
   { q: 'sb=cubebase', name: 'CUBE BASE', d: 'you vs one AI on the cube: place FLYER + CRAWLER hives (a hologram, then it builds itself), they spawn team units that fight; destroy every enemy hive (12l)' },
   { q: 'sb=cubepaint', name: 'CUBE PAINT', d: '2v2 on the cube: walk = paint, close a loop = take what it holds, fill a face = it locks, lock their home face = they are out; see-through cube (12i)' },
   { q: 'sb=city2', name: 'CITY 2 (TILES)', d: 'a DUPLICATE of the story city to build the TILE world in, one tile at a time (docs/TILES.md, 12q); tile 1: the MOVING PLATFORM' },
+  { q: 'sb=world1', name: 'WORLD 1', d: 'World 1, Sector 01 BLOCKOUT (docs/WORLD1_BEATS.md): the drop-in onto the start pad, the calm first street, the first spider fight (ENC) -- a reusable sector floating in the void (12s)' },
   { q: 'sb=citygrid', name: 'CITY GRID', d: 'the seeded CITY GRID plan (docs/CITY_GRID.md): a 400 m patch of 4-lane avenues, streets, side streets, curves, a diagonal, junctions + zebras, lots with block buildings, plazas, a hill, an overpass; NEW SEED on top (12m)' },
   { q: 'sb=skatepark', name: 'SKATE PARK', d: 'the seeded SKATE PARK BLOCK generator: a measured line (BIG ramp -> deck -> curved rail -> floating ramps -> launch pad -> a power-up up top), quarter pipes + decks, kickers, rails; NEW SEED on top (12l)' },
   { q: 'sb=territory', name: 'TERRITORY', d: 'the DOMINATION test, step (a): the plus map (4 arms, a contested middle), the 8 m tile board, 4 colour teams vs bots, a 5 / 10 / 15 min clock (12h)' },

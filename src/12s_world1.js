@@ -1,0 +1,109 @@
+// ================================================================ WORLD 1, SECTOR 01 (docs/WORLD1_BEATS.md; Colin, Dec 19 2026: "the game is one steady beat ... a
+// contained, hand-built level of varied beats"). ?sb=world1. BLOCKOUT, BEATS 0-2 ONLY: the drop-in onto the START pad (a skydive), the calm first
+// street (a 5 m gap in the bridge = a running jump; a 9 m wall across the street = a wall run), the first spider fight at the crossroads (ENC, 6 spiders
+// out of a drain, a crate; its clear = the sector's first BEAT for the exit pad's power).
+// A REUSABLE SECTOR (his rule): the layout is DATA -- W1T, one placement table in the sector's own frame (origin = the slab's top centre, +Z north
+// toward the exit corner, +X east; the slab 480 x 480 x 12 m) -- built by ONE builder, secBuild(table, { origin, rot, story }), so the same sector can be
+// dropped anywhere, several times, turned in QUARTER turns (the colliders are axis-aligned boxes) and still work (its floors, boxes, ENC rows, ids --
+// namespaced per instance). The STORY layer (the drop-in) is separate: story false = world filler. Every size is from docs/MOVE_TABLE.md (the measured moves).
+// It floats in the void: the city's chunks are skipped while it is on (02 / 12q genChunkG -> w1ChunkSkip), the floor is only the sector's own (01b ugFloor
+// -> w1Floor: off its floors = the void), ambient spawns are off (04 quietAt -> W1.on). A fall into the void = back on the start pad. The SPACE LOOK:
+// the ground plane hidden, a dark nebula background, the fog pushed out (W1.fogFar) so the slab reads; blocks beyond W1.cull m from the camera hidden.
+// Boxes are a BLOCKOUT only. Perf MISC: WORLD 1 rows. Debug: JAX.w1 (W1, inst, table, beat log).
+var W1 = { on: /[?&]sb=world1\b/.test(location.search), O: [0, 0, 1600], rot: 0, inst: null, placed: false, err: null, fall: -15,   /* (above the game's own fall rescue at y -20, 10: that one sends her to the city spawn) */
+  story: (() => { try { return localStorage.getItem('jax.w1story') !== 'OFF'; } catch (e) { return true; } })(),
+  look: (() => { try { return localStorage.getItem('jax.w1look') !== 'OFF'; } catch (e) { return true; } })(),
+  cullOn: (() => { try { return localStorage.getItem('jax.w1cull') !== 'OFF'; } catch (e) { return true; } })(), cull: 340, fogNear: 140, fogFar: 560, beats: [], n: 0 };
+// ---- THE PLACEMENT TABLE (sector frame). Street centrelines every 114 m (a 96 m block + an 18 m street); the BOULEVARD (24 m) is x -114 from the south
+// edge to the crossroads at z -114. floors: [x0, z0, x1, z1, top] rects (+ hex pads); boxes: [x0, z0, x1, z1, y0, y1, mat] (solid); plates: visual only.
+const W1T = (() => { const H = 240, L = [-228, -114, 0, 114, 228], SW = 18, BW = 24, plates = [], boxes = [], floors = [];
+  floors.push([-H, -H, H, H, 0]);                                          /* the slab's top */
+  /* the streets (dark) + the block plinths (a 0.2 m kerb step, solid) */
+  for (const c of L) { const w = c === -114 ? BW : SW; plates.push([c - w / 2, -H, c + w / 2, H, 'road']); plates.push([-H, c - SW / 2, H, c + SW / 2, 'road']); }
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const xa = L[i] + (L[i] === -114 ? BW : SW) / 2, xb = L[i + 1] - (L[i + 1] === -114 ? BW : SW) / 2, za = L[j] + SW / 2, zb = L[j + 1] - SW / 2;
+    boxes.push([xa, za, xb, zb, 0, .2, 'kerb']); }
+  /* the BOULEVARD's frontage (beat 1): low 8-9 m (one wall run from a run), mid 12 m (sprint + the lip tap), tall 22 m with a 10 m setback ledge (a chain);
+     alleys between them 5 m (a running jump) and 9 m (a double jump) -- the sizes table */
+  const W = -126 - 3, E = -102 + 3;                                         /* the building faces: the boulevard's edge + a 3 m walk */
+  boxes.push([W - 20, -216, W, -196, .2, 8, 'bldL'], [W - 20, -191, W, -166, .2, 12, 'bldM'], [W - 20, -157, W, -129, .2, 10, 'bldT'], [W - 20, -157, W - 6, -129, 10, 22, 'bldT']);
+  boxes.push([E, -216, E + 20, -186, .2, 10, 'bldT'], [E + 6, -216, E + 20, -186, 10, 20, 'bldT'], [E, -181, E + 20, -161, .2, 9, 'bldL'], [E, -152, E + 20, -129, .2, 12, 'bldM']);
+  boxes.push([-126, -181.5, -102, -178.5, 0, 9, 'wall']);                   /* the 9 m WALL across the street: run at it, run up it (9.6 m from a run) */
+  /* the crossroads' corner buildings (the fight's frame) */
+  boxes.push([W - 24, -105, W, -81, .2, 14, 'bldM'], [E, -105, E + 24, -81, .2, 9, 'bldL']);
+  plates.push([-116, -116, -112, -112, 'drain']);                           /* the DRAIN the spiders come out of */
+  /* the START pad (hex r 15) off the south edge on the boulevard's line, the BRIDGE (20 m, 8 m wide) with a 5 m GAP (a running jump: 5.7 m; standing 4.1 fails) */
+  const pad = { c: [-114, -275], r: 15 };
+  floors.push([-118, -260, -110, -252.5, 0], [-118, -247.5, -110, -240, 0]);
+  /* the FUTURE pieces' footprints, marked flat (built by the piece workers): the core tower (30 x 30 at the centre), the exit pad's site */
+  plates.push([-15, -15, 15, 15, 'site']);
+  return { size: 480, thick: 12, H, plates, boxes, floors, pads: [pad], exitSite: { c: [215, 285], r: 15 },
+    enc: [{ id: 'fight1', c: [-114, -114], r: 20, trig: 15, reward: { crate: [0, -9], item: 'grenade' },
+      waves: [{ spawn: [{ kind: 'spider', n: 6, at: [[2.6, 0, 0], [-2.6, 0, 0], [0, 2.6, 0], [0, -2.6, 0], [1.9, 1.9, 0], [-1.9, -1.9, 0]] }] }], beat: 'fight1', drainAt: [-114, -114] }],
+    story: { drop: { at: pad.c, alt: 90 } } }; })();
+/* BLOCKOUT COLOURS by role (a code, not a look): the road darkest, the kerbed blocks mid, buildings lighter by HEIGHT CLASS (low = one wall run, mid = sprint + lip tap,
+   tall = a chain), the teaching wall lightest, the start pad + bridge steel with her PINK ring */
+const W1MAT = { slab: 0x2a2636, road: 0x17141d, kerb: 0x3d3750, bldL: 0x6f6a8e, bldM: 0x8f89b2, bldT: 0xb3adcf, wall: 0xd6d0ea, drain: 0x08070a, site: 0x2f2a40, pad: 0x5d5b70, trim: 0xff4fb0 };
+// ---- the sector frame -> the world (quarter turns)
+function secTf(S, x, z) { const r = ((S.rot % 4) + 4) % 4, c = [[1, 0], [0, 1], [-1, 0], [0, -1]][r]; return [S.O[0] + x * c[0] - z * c[1], S.O[2] + x * c[1] + z * c[0]]; }
+function secRect(S, x0, z0, x1, z1) { const a = secTf(S, x0, z0), b = secTf(S, x1, z1); return [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])]; }
+// ---- the sector's BEATS (the exit pad's power, later): secBeat emits, secOn listens; namespaced per instance
+const W1SECS = new Map();   /* the placed sectors by id: secBeat / secOn take the instance OR its id (a piece's own part may only know the id) */
+function secOf(S) { return typeof S === 'string' ? (W1SECS.get(S) || (W1SECS.set(S, { id: S, done: new Set() }), W1SECS.get(S))) : S; }
+function secBeat(S, id) { S = secOf(S); if (S.done.has(id)) return; S.done.add(id); W1.beats.push([S.id, id, +clock.toFixed(1)]); try { window.dispatchEvent(new CustomEvent('secBeat', { detail: { sec: S.id, id } })); } catch (e) {} }
+function secOn(S, id, fn) { const sid = typeof S === 'string' ? S : S.id; window.addEventListener('secBeat', e => { if (e.detail && e.detail.sec === sid && (!id || e.detail.id === id)) fn(e.detail); }); }
+// ---- THE BUILDER: one table -> one placed sector (meshes merged per material per BLOCK CELL so the far side culls; colliders = STATIC boxes; ENC rows)
+function secBuild(T, o = {}) { const S = { id: o.id || 'sec' + (++W1.n), O: o.origin || [0, 0, 0], rot: o.rot || 0, story: o.story !== false, T, floors: [], statics: [], cells: [], done: new Set(), enc: [] }, Y0 = S.O[1]; { const pre = W1SECS.get(S.id); if (pre) pre.done.forEach(d => S.done.add(d)); W1SECS.set(S.id, S); }
+  const geo = new Map(), cellOf = (x, z) => Math.floor((x + T.H) / 120) + ',' + Math.floor((z + T.H) / 120);   /* 4 x 4 cells of 120 m */
+  const add = (key, mat, g) => { const k = key + '|' + mat; if (!geo.has(k)) geo.set(k, { key, mat, list: [] }); geo.get(k).list.push(g); };
+  const boxG = (x0, z0, x1, z1, y0, y1) => { const [a, b, c, d] = secRect(S, x0, z0, x1, z1), g = new THREE.BoxGeometry(c - a, y1 - y0, d - b); g.translate((a + c) / 2, Y0 + (y0 + y1) / 2, (b + d) / 2); return g; };
+  /* the slab itself: 16 tiles (one per cell) so it culls with its cell */
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const x0 = -T.H + i * 120, z0 = -T.H + j * 120; add(i + ',' + j, 'slab', boxG(x0, z0, x0 + 120, z0 + 120, -T.thick, 0)); }
+  for (const [x0, z0, x1, z1, mat] of T.plates) { /* long plates (streets) are cut at the cell lines */
+    const cuts = (a, b) => { const out = []; let s = a; for (let k = -T.H + 120; k < T.H; k += 120) if (k > a && k < b) { out.push([s, k]); s = k; } out.push([s, b]); return out; };
+    for (const [xa, xb] of cuts(x0, x1)) for (const [za, zb] of cuts(z0, z1)) add(cellOf((xa + xb) / 2, (za + zb) / 2), mat, boxG(xa, za, xb, zb, 0, mat === 'road' ? .02 : .04)); }
+  for (const [x0, z0, x1, z1, y0, y1, mat] of T.boxes) { add(cellOf((x0 + x1) / 2, (z0 + z1) / 2), mat, boxG(x0, z0, x1, z1, y0, y1)); const [a, b, c, d] = secRect(S, x0, z0, x1, z1);
+    const st = { min: new THREE.Vector3(a, Y0 + y0, b), max: new THREE.Vector3(c, Y0 + y1, d), m: null, w1: S.id }; STATIC.push(st); S.statics.push(st); }
+  for (const [x0, z0, x1, z1, top] of T.floors) { const [a, b, c, d] = secRect(S, x0, z0, x1, z1); S.floors.push([a, b, c, d, Y0 + top]);
+    if (Math.abs(x1 - x0) < 100) add('pads', 'pad', boxG(x0, z0, x1, z1, -1.5, 0)); }   /* the bridge pieces (the slab draws itself) */
+  for (const P of T.pads) { const [x, z] = secTf(S, P.c[0], P.c[1]); S.floors.push({ c: [x, z], r: P.r * .93, top: Y0 }); const g = new THREE.CylinderGeometry(P.r, P.r * .8, 3, 6); g.translate(x, Y0 - 1.5, z); add('pads', 'pad', g);
+    const tg = new THREE.TorusGeometry(P.r * .72, .18, 4, 6); tg.rotateX(Math.PI / 2); tg.rotateY(Math.PI / 6); tg.translate(x, Y0 + .06, z); add('pads', 'trim', tg); }   /* the pad's pink ring (her side) */
+  S.group = new THREE.Group(); S.group.name = 'world1 ' + S.id;
+  for (const G of geo.values()) { const g = mergeGeometries(G.list); G.list.forEach(q => q.dispose()); const col = W1MAT[G.mat] ?? 0x888888;
+    const mat = W1.mats && W1.mats[G.mat] || ((W1.mats = W1.mats || {})[G.mat] = G.mat === 'trim' ? new THREE.MeshBasicMaterial({ color: col }) : new THREE.MeshStandardMaterial({ color: col, roughness: .9, metalness: .02 }));
+    const m = new THREE.Mesh(g, mat); m.castShadow = G.mat.startsWith('bld') || G.mat === 'wall'; m.receiveShadow = true; m.userData.cell = G.key; g.computeBoundingSphere(); S.group.add(m); S.cells.push(m); }
+  scene.add(S.group);
+  /* the ENC rows, in the world frame; each clear = a BEAT */
+  for (const R of T.enc) { const c = secTf(S, R.c[0], R.c[1]), id = S.id + ':' + R.id; const E = encAdd(Object.assign({}, R, { id, c })); E.sec = S; S.enc.push(E);
+    window.addEventListener('encCleared', e => { if (e.detail && e.detail.id === id) secBeat(S, R.beat || R.id); }); }
+  return S; }
+// ---- the floor: only the sector's own (off it = the void). Under the slab (more than 3 m below a top) is the void too, so a fall never snaps back up
+function w1Floor(x, z, y) { if (typeof W1 === 'undefined' || !W1 || !W1.on || !W1.inst) return null;   /* (a hoisted var: earlier parts can ask before it is set) */ let best = -500; for (const F of W1.inst.floors) { let top, inside;
+    if (Array.isArray(F)) { inside = x >= F[0] && x <= F[2] && z >= F[1] && z <= F[3]; top = F[4]; } else { inside = Math.hypot(x - F.c[0], z - F.c[1]) <= F.r; top = F.top; }
+    if (inside && (y === undefined || y > top - 3) && top > best) best = top; } return best; }
+function w1ChunkSkip() { return typeof W1 !== 'undefined' && !!W1 && !!W1.on; }
+function w1Place(P, dive) { const S = W1.inst, d = S.T.story.drop, [x, z] = secTf(S, d.at[0], d.at[1]); P.vel.set(0, 0, 0); P.yaw = camYaw = 0;
+  if (dive && S.story) { try { if (conSkyDive({ x, z, alt: d.alt })) return; } catch (e) { console.warn('w1 dive', e); } }
+  P.pos.set(x, S.O[1] + .05, z); P.grounded = true; }
+function w1Look() { if (!W1.look) return; try { ground.visible = false; } catch (e) {} try { for (const S of WSH.list) S.group.visible = false; } catch (e) {}
+  if (!w1Look.hook) { w1Look.hook = true; const prev = scene.onBeforeRender; scene.onBeforeRender = function (...a) { const r = prev ? prev.apply(this, a) : undefined;   /* AT RENDER, after the look / weather set theirs */
+      if (W1.on && W1.look && scene.fog) { scene.fog.color.setHex(0x120c22); scene.fog.near = W1.fogNear; scene.fog.far = W1.fogFar; }
+      if (W1.on && W1.look) try { for (const id in HZN.g) HZN.g[id].visible = false; } catch (e) {}   /* the city's horizon cards (skyline, bluffs, terrain): a floating slab has none */
+      return r; }; }
+  if (!W1.bg) W1.bg = new THREE.Color(0x0c0818); scene.background = W1.bg;   /* (in the tick, not at render: the hero's own pass keeps its clear background) */
+  try { for (const g of mtnL) g.visible = false; } catch (e) {} }   /* the city's skyline / mountain rings: a floating slab has no horizon */
+function w1SecTick(P, dt) { if (!W1.on || !P) return; try {
+    if (!W1.inst) { W1.inst = secBuild(W1T, { id: 's01', origin: W1.O, rot: W1.rot, story: W1.story }); }
+    if (!W1.placed && !selecting && model) { W1.placed = true; w1Place(P, true); }
+    if (P.pos.y < W1.O[1] + W1.fall) { w1Place(P, false); }   /* the void: back on the start pad */
+    w1Look();
+    if (W1.cullOn) { const c = camera.position; for (const m of W1.inst.cells) { const s = m.geometry.boundingSphere; m.visible = !s || c.distanceTo(s.center) - s.radius < W1.cull; } } else for (const m of W1.inst.cells) m.visible = true;
+  } catch (e) { if (!W1.err) { W1.err = String(e && e.message || e); console.warn('world1', e); } } }
+if (W1.on) update = (up => function (dt) { const r = up.apply(this, arguments); w1SecTick(player, dt); return r; })(update);
+setTimeout(() => { if (window.JAX) window.JAX.w1 = { W1, T: W1T, get inst() { return W1.inst; }, place: dive => w1Place(player, dive), beat: id => W1.inst && secBeat(W1.inst, id) };
+  if (!W1.on || typeof perfRow !== 'function') return;
+  const row = (label, k, key, on, off) => { const b = document.createElement('button'), l = () => b.textContent = label + ': ' + (W1[k] ? on : off); l();
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); W1[k] = !W1[k]; try { localStorage.setItem(key, W1[k] ? 'ON' : 'OFF'); } catch (er) {} l(); }); perfRow('MISC', b); };
+  row('WORLD 1 DROP-IN', 'story', 'jax.w1story', 'ON (the story layer: she skydives onto the start pad; reload)', 'OFF (world filler: she starts on the pad)');
+  row('WORLD 1 SPACE LOOK', 'look', 'jax.w1look', 'ON (void + nebula dark, the fog out to ' + W1.fogFar + ' m)', 'OFF (the game\'s own sky + fog)');
+  row('WORLD 1 FAR CULL', 'cullOn', 'jax.w1cull', 'ON (block cells past ' + W1.cull + ' m hidden)', 'OFF (all drawn)');
+  const b = document.createElement('button'); b.textContent = 'WORLD 1: BACK TO THE START PAD'; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (W1.inst) w1Place(player, false); }); perfRow('MISC', b); }, 0);

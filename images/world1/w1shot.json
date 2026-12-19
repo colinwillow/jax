@@ -1,0 +1,197 @@
+{
+ "errors": [],
+ "boot": 75,
+ "dropIn": {
+  "s": 8.8,
+  "heights": [
+   49.1,
+   47.2,
+   44.8,
+   42.4,
+   40,
+   37.5,
+   35.1,
+   32.7,
+   30.3,
+   27.8,
+   25.4,
+   23,
+   20.5,
+   18.1,
+   15.7,
+   13.2,
+   10.8,
+   6.9
+  ],
+  "onPad": true,
+  "y": 0,
+  "dove": true
+ },
+ "w1_pad": {
+  "draws": 170,
+  "tris": 111333,
+  "png": "images/world1/w1_pad.jpg (from the png)"
+ },
+ "drawsBy": [
+  [
+   "Mesh",
+   72
+  ],
+  [
+   "Group",
+   33
+  ],
+  [
+   "world1 s01",
+   32
+  ],
+  [
+   "walker jets",
+   3
+  ],
+  [
+   "Points",
+   2
+  ],
+  [
+   "skylife",
+   1
+  ],
+  [
+   "LineSegments",
+   1
+  ],
+  [
+   "wet puddles",
+   1
+  ],
+  [
+   "armCables",
+   1
+  ]
+ ],
+ "nearPad": [
+  "Group",
+  "hzn.cfar",
+  "hzn.cmid",
+  "hzn.cnear",
+  "hzn.terr",
+  "Mesh",
+  "hzn.floor",
+  "hzn.cmark",
+  "skylife"
+ ],
+ "w1_street": {
+  "draws": 165,
+  "tris": 97866,
+  "png": "images/world1/w1_street.jpg (from the png)"
+ },
+ "moves": {
+  "gapRunJump": {
+   "end": [
+    -114,
+    0,
+    -247.3
+   ],
+   "maxY": 2.2,
+   "pass": true
+  },
+  "gapWalkOff": {
+   "fellTo": -15,
+   "backOnPad": true
+  },
+  "wallRun": {
+   "end": [
+    -114,
+    5.6,
+    -175.8
+   ],
+   "maxY": 9.5,
+   "pass": true
+  }
+ },
+ "w1_aerial": {
+  "draws": 212,
+  "tris": 178669,
+  "png": "images/world1/w1_aerial.jpg (from the png)"
+ },
+ "fight": {
+  "st": "WAVES",
+  "spawned": 6,
+  "ambient": [
+   [
+    "?",
+    28,
+    0,
+    -1610,
+    "",
+    ""
+   ],
+   [
+    "?",
+    -28,
+    0,
+    -1590,
+    "",
+    ""
+   ],
+   [
+    "?",
+    33,
+    2,
+    -1567,
+    "",
+    ""
+   ],
+   [
+    "?",
+    35,
+    2,
+    -1569,
+    "",
+    ""
+   ],
+   [
+    "?",
+    34,
+    2,
+    -1566,
+    "",
+    ""
+   ],
+   [
+    "?",
+    -44,
+    2,
+    -1579,
+    "",
+    ""
+   ]
+  ],
+  "nAmb": 13,
+  "t": 0.4
+ },
+ "w1_fight": {
+  "draws": 279,
+  "tris": 138453,
+  "png": "images/world1/w1_fight.jpg (from the png)"
+ },
+ "cleared": {
+  "st": "CLEARED",
+  "beats": [
+   [
+    "s01",
+    "fight1",
+    42.1
+   ]
+  ],
+  "crate": true,
+  "t": 0
+ },
+ "w1_cleared": {
+  "draws": 234,
+  "tris": 131863,
+  "png": "images/world1/w1_cleared.jpg (from the png)"
+ },
+ "err": null
+}
