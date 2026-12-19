@@ -75,6 +75,11 @@ world (World 1's is the cables).
   is a LAUNCH PAD that shoots her up to the next sector -- higher than any move could take her (above jump + wall run +
   a full jetpack), so the launch is the only way up. The climb itself is the level's spine: you can look up and see where
   you're going.
+- EVERY SECTOR'S GOAL = POWER THE LAUNCH PAD (his, Dec 19). The exit pad is dead when she arrives. Each beat she
+  finishes (a fight cleared, the cube node lit, the sphere node lit, the core opened...) sends power to it; when every
+  beat is done it comes alive and launches her up. The pad shows it: one power segment per beat, lighting up one by one,
+  with a beam / cable running from each finished beat to the pad, so from anywhere she can see what's done and what's
+  left. (This also gives the HUD its "go here": the next unpowered segment.)
 - The game: aim for 6-8 levels, each with its own new idea.
 - Build order: Sector 01 first, refined until fun, then Sector 02, then 03, then the boss.
 - The beat chart above is now SECTOR 01 (its boss beat becomes a mini-boss or moves to the boss sector).
