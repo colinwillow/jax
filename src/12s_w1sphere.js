@@ -12,12 +12,12 @@
 const W1S = { sb: /[?&]sb=w1sphere\b/.test(location.search), list: [], built: false, err: 0, yawLock: true, cols: true, ui: null, fall: null, fallLog: [], twistN: 0 };
 // ---- THE PLACEMENT TABLE (piece frame: origin = the ball's centre, the sector's axes turned by rotY). Directions are unit vectors from the centre.
 //   land: where the cube's pad arc lands her (toward the cube, and up); the NODE is the far side (-land, half way round, ~18 s running).
-//   tower: toward the tower roof (the return launcher's aim, piece 4). The SOCKET sits at sockAt deg along the route (290: the UPPER side -- the launcher's arc
-//   rises in world-up, so from the underside it cuts the ball; scanned with lchPlan, 290 keeps the flight >= 12 m off the skin, 77 m from the node).
+//   tower: toward the tower roof (the return launcher's aim, piece 4). The SOCKET sits at sockAt deg along the route (165: by the node, 10.5 m
+//   off, toward the tower; piece 4's planner leaves along the launcher's up, so the tower-facing half is clear -- scanned with lchPlan, flown in ?sb=world1).
 //   The ROUTE is the great circle through land, node and tower (all three lie on it); the rule axis A is its pole (+-A: open ground, no buildings).
 //   bld rows: [s deg along the route from the landing, t m off it (along A), w, d, h, (w2, d2, h2: a second tier on top, offset ox, oz)]
 //   plants: a seeded scatter (data, not hand-placed): n trees + bushes anywhere but the route, the buildings and the clearings.
-const W1S_T = { R: 40, land: [-.74, .59, -.31], tower: [-.29, -.71, -.64], aim: [-40, -100, -90], sockAt: 290, sockS: .42, path: 3.5, body: { R: 24, B: 8 },
+const W1S_T = { R: 40, land: [-.74, .59, -.31], tower: [-.29, -.71, -.64], aim: [-40, -100, -90], sockAt: 165, sockS: .42, path: 3.5, body: { R: 24, B: 8 },
   bld: [[14, 9, 6, 5, 4], [22, -10, 5, 6, 6, 3, 3, 3], [38, 8, 7, 6, 3], [47, -9, 5, 5, 8, 3, 3, 2, .5, .5], [62, 11, 6, 8, 5, 4, 4, 3], [70, -8, 4, 4, 3],
     [88, 9, 5, 5, 7], [96, -11, 8, 6, 4, 4, 3, 4, -1, 0], [114, 10, 6, 6, 5, 3, 4, 2], [124, -9, 5, 7, 6], [140, 9, 4, 4, 4], [148, -10, 6, 5, 9, 3, 3, 3],
     [164, 11, 5, 5, 5], [168, -10, 5, 6, 4], [192, 10, 6, 5, 6, 3, 3, 2], [196, -11, 5, 5, 3], [212, 9, 7, 6, 4], [222, -9, 5, 5, 7, 3, 3, 2],
