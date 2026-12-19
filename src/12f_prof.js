@@ -443,7 +443,7 @@ setTimeout(() => { if (window.JAX) window.JAX.SPK = SPK; if (typeof perfRow !== 
 // the renderer touches is noted (a WeakRef, the hook comes OFF once play starts); 8 s into play, each lit material that nothing in the scene uses and whose program
 // was built for an OLD light setup lets go of its GPU state (material.dispose: three releases the program once nobody uses it). Its first real use would have
 // recompiled anyway (the lights differ), so nothing is rebuilt that wasn't going to be. Perf MISC: STALE PROGRAM DROP.
-const SPDROP = { on: (() => { try { return localStorage.getItem('jax.spdrop') !== '0'; } catch (e) { return true; } })(), refs: [], seen: new WeakSet(), done: false, dropped: 0, before: 0, after: 0, playT: 0 };
+const SPDROP = { on: (() => { try { return localStorage.getItem('jax.spdrop') === '1'; } catch (e) { return true; } })(), refs: [], seen: new WeakSet(), done: false, dropped: 0, before: 0, after: 0, playT: 0 };
 { const P = renderer.properties, g0 = P.get; P.get = function (o) { if (o && o.isMaterial && !SPDROP.seen.has(o)) { SPDROP.seen.add(o); SPDROP.refs.push(new WeakRef(o)); } return g0.call(this, o); }; SPDROP.unhook = () => { P.get = g0; }; }
 /* three keeps EVERY program variant a material ever compiled (materialProperties.programs) until the material is disposed -- so the hero / city materials in play still
    held their TITLE-light variants. A variant's light counts sit at fixed places in its cache key (after the shader id(s) + the defines' pairs: precision .. 5 colour /

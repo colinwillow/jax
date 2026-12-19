@@ -15,7 +15,7 @@
 // when it rises, flare when it drops); a FLARE on the attack (the eye flare before the throw spreads them open) and a forward LASH as the wisp leaves; a
 // hit KICKS every joint (the springs ring out). Self-lit like the kasa (glowPatch self + the flash / flare emissive); his cyan kept (the enemy colour now:
 // no ENEMY CYAN remap on it). Debug: JAX.octo.
-const OCTO = { on: (() => { try { return localStorage.getItem('jax.octo') !== 'OFF'; } catch (e) { return true; } })(), file: './models/enemies/octo_robo.glb', S: 2.3, lift: .8,
+const OCTO = { titleWait: (() => { try { return localStorage.getItem('jax.octoTitle') !== '1'; } catch (e) { return true; } })(), on: (() => { try { return localStorage.getItem('jax.octo') !== 'OFF'; } catch (e) { return true; } })(), file: './models/enemies/octo_robo.glb', S: 2.3, lift: .8,
   N: 5, grabOn: true, range: 9, chance: .45, tentHp: 3, mash: 8, throwK: 1, holdT: 1.4, holdHer: 1.8, reachT: .9, breather: 6, landDmg: 2, tr: .3, sway: .1, swayHz: 1.1, phase: .75, trail: .065, lagStep: .07, stiff: 40, dampK: 7.5, flare: .5, lash: .45, kick: 5, tpl: null, loading: null };
 const _ocB = new THREE.Vector3(0, .66, 0);
 /* the template, once: the islands, the 6 tentacle chains (joint positions + weights), the skinned geometry */
@@ -50,7 +50,8 @@ function octoTemplate(gltf) { let src = null; gltf.scene.traverse(o => { if (o.i
   return { geo, mat: src.material, chains, pieces: pg, nIsl: isl.size }; }
 function octoLoad(then) { if (OCTO.tpl) return then(); if (OCTO.loading) { OCTO.loading.push(then); return; } OCTO.loading = [then];
   gltfLoader.load(OCTO.file + '?v=' + BUILD, g => { try { OCTO.tpl = octoTemplate(g); } catch (e) { console.warn('octo rig', e); } const L = OCTO.loading; OCTO.loading = null; if (OCTO.tpl) for (const fn of L) fn(); }, undefined, e => { console.warn('octo', e); OCTO.loading = null; }); }
-function spawnOcto(x, z) { if (!OCTO.tpl) { octoLoad(() => spawnOcto(x, z)); return; }   /* (2272) always: the 2 fixed homes are asked for at 2.2 s, on the title -- the old 'not while selecting' dropped them */
+function spawnOcto(x, z) { if (typeof selecting !== 'undefined' && selecting && OCTO.titleWait) { setTimeout(() => spawnOcto(x, z), 1500); return; }   /* (crash fix) never load or build the octo on the title / select: wait for play */
+  if (!OCTO.tpl) { octoLoad(() => spawnOcto(x, z)); return; }   /* (2272) always: the 2 fixed homes are asked for at 2.2 s, on the title -- the old 'not while selecting' dropped them */
   const T = OCTO.tpl, S = OCTO.S, N = OCTO.N, root = new THREE.Group(), inner = new THREE.Group(); root.scale.setScalar(S); inner.position.y = OCTO.lift / S; root.add(inner);
   const mat = T.mat.clone(); glowPatch(mat, { self: 1, kC: 2.6, vC: .45 }); mat.emissive = new THREE.Color(0); try { if (typeof facPatch === 'function') facPatch(mat, 'enemy', FAC.kindHue.kasa, -1); } catch (e) {}   /* his cyan kept */
   const uHold = { value: [0, 0, 0, 0, 0, 0] }; octoGlowPatch(mat, uHold);

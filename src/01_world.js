@@ -966,7 +966,7 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ESL.on = !ESL.on; try { localStorage.setItem('jax.esl', ESL.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('LOOK', b);
   { const v = document.createElement('button'), lv = () => v.textContent = 'VEHICLE SELF-LIT: ' + (VSL.on ? 'ON' : 'OFF'); lv(); v.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); VSL.on = !VSL.on; try { localStorage.setItem('jax.vsl', VSL.on ? '1' : '0'); } catch (er) {} lv(); }); perfRow('LOOK', v); }
   if (typeof perfStep === 'function') perfStep('ENEMY SELF-LIT LEVEL (x the hero\'s)', () => ESL.k, v => { ESL.k = v; try { localStorage.setItem('jax.eslk', v); } catch (e) {} }, .05, 0, 3, v => 'x' + (+v).toFixed(2)); }, 0);
-const GLOWFOLD = { on: (() => { try { return localStorage.getItem('jax.glowfold') !== '0'; } catch (e) { return true; } })() };
+const GLOWFOLD = { on: (() => { try { return localStorage.getItem('jax.glowfold') === '1'; } catch (e) { return true; } })() };
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'GLOW FOLD: ' + (GLOWFOLD.on ? 'ON (the glow keys as uniforms: materials share programs)' : 'OFF (each material its own baked numbers)') + ' -- next load'; lb(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); GLOWFOLD.on = !GLOWFOLD.on; try { localStorage.setItem('jax.glowfold', GLOWFOLD.on ? '1' : '0'); } catch (er) {} lb(); }); perfRow('MISC', b); }, 1700);
 function glowPatch(m, o) {
   if (!m || m.userData.glowP) return; m.userData.glowP = 1;
