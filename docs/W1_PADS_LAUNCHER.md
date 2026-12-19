@@ -15,6 +15,8 @@ const I = w1padsBuild(rows, { origin: sectorOrigin /* Vector3 */, rotY, sec: 'se
 { kind: 'w1launch', id: 'tower', at: [x,y,z], up: [0,1,0], to: [x,y,z], orb: 0, apex: 12 } // one launcher; orb = the GF.orb body index it lands INTO (or omit)
 ```
 
+The exit draws NO cable for 'core' (the core tower's beam C arcs to that segment); override with the row's `noCable: [...]`.
+
 Returns `{ start, exit, launchers, next(), tick(dt), dispose() }`. `I.next()` = the next unlit segment's beat spot (world `[x,y,z]`), so
 `secNext(sec)` can just call it. `I.start.dropIn(alt)` runs the game's own skydive (05za `conSkyDive`) onto the start pad.
 Call `I.tick(dt)` each frame (the sandbox does; your sector builder should).

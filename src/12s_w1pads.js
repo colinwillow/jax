@@ -3,7 +3,7 @@
 // Rows (sector frame: +Y up, +Z north, +X east; the layout worker's table):
 //   { kind: 'w1start', at: [x, y, z], rotY, bridge: [z0, z1], bridgeW: 8, gap: [z0, z1] }   a 30 m lit hex landing pad + its bridge off its +Z corner (the
 //        bridge's and the gap's z in the SECTOR frame, the layout's numbers; the gap = beat 1's running jump). The drop-in (the layout's story layer) lands here.
-//   { kind: 'w1exit', at, rotY, beats: { fight1: [x,y,z], cube, sphere, core, hive }, steps: true, to: [x,y,z] }
+//   { kind: 'w1exit', at, rotY, beats: { fight1: [x,y,z], cube, sphere, core, hive }, steps: true, to: [x,y,z], noCable: ['core'] (default: the core's own beam C) }
 //        the EXIT pad: DEAD on arrival. 5 POWER SEGMENTS round its launcher, one per beat, each with a CABLE from that beat's spot. A beat done (secBeat ->
 //        the sector's 'beat' event, id = the beat) lights its segment + cable pink. All 5 lit -> padLive (emitted once), the pad comes alive and its centre
 //        LAUNCHER (12s_w1launch, path 'lift': the 245 m scripted climb, spec 4) fires her up to `to` (Sector 02's start pad). steps: the three floating
@@ -87,9 +87,10 @@ function w1pExit(row, X, I) { const M = w1pMats(), c = X.p(row.at), q = X.q.clon
   const spots = ids.map(id => row.beats && row.beats[id] ? X.p(row.beats[id]) : null);
   const prism = (a, b, r) => { const d = _w1A.subVectors(b, a), L = d.length(), gq = new THREE.CylinderGeometry(r, r, L, 4, 1, true); gq.translate(0, L / 2, 0); gq.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())); gq.translate(a.x - c.x, a.y - c.y, a.z - c.z); gq.applyQuaternion(new THREE.Quaternion().copy(q).invert()); return gq; };
   const E = { id: I.sec + ':exit', c, q, g, cols, steps, meshes, segMesh, lit: ids.map(() => false), live: false, spots, segPt, ids, cableM: null, beamM: null, prism, R };
+  const noCable = row.noCable || ['core'];   /* (the core tower's beam C already arcs to the 'core' segment: no cable of ours there) */
   E.spotsFill = () => ids.forEach((id, i) => { if (!spots[i] && typeof secSpotGet === 'function') { const p = secSpotGet(I.sec, id); if (p) spots[i] = new THREE.Vector3(p[0], p[1], p[2]); } });   /* a beat with no spot in the row: the layout's registered one (secSpotSet) */
   E.rebuild = () => { E.spotsFill(); for (const k of ['cableM', 'beamM']) if (E[k]) { g.remove(E[k]); E[k].geometry.dispose(); E[k] = null; }
-    const off = [], on = []; ids.forEach((id, i) => { if (!spots[i]) return; (E.lit[i] ? on : off).push(prism(spots[i], segPt(i), E.lit[i] ? .22 : .09)); });
+    const off = [], on = []; ids.forEach((id, i) => { if (!spots[i] || noCable.includes(id)) return; (E.lit[i] ? on : off).push(prism(spots[i], segPt(i), E.lit[i] ? .22 : .09)); });
     if (E.live) on.push(new THREE.CylinderGeometry(.9, 1.6, 60, 8, 1, true).translate(0, 30, 0));   /* LIVE: the pad's beam straight up (the launch rides it) */
     E.cableM = w1pMesh(off, M.cable, g, 'w1 exit cables'); E.beamM = w1pMesh(on, M.beam, g, 'w1 exit beams'); if (E.cableM) E.cableM.castShadow = false; };
   E.rebuild();
