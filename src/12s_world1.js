@@ -127,14 +127,14 @@ function w1Pieces(S) { const T = S.T.pieces, P = S.P = { log: [] }, O = new THRE
     rows.push({ kind: 'w1launch', id: 'base', at: T.baseLaunch.at, up: [0, 1, 0], to: L(land), apex: T.baseLaunch.apex });
     if (cu) rows.push({ kind: 'w1launch', id: 'tower', at: L(sock), up: [0, 1, 0], to: L(cu.c.clone().add(W([cu.h + 1, 0, 0]).sub(O))), orb: cu.orbI, apex: 16 });
     if (cu && sp && cu.socket) rows.push({ kind: 'w1launch', id: 'cube', at: L(cu.socket.pos), up: cu.socket.up.toArray(), to: L(sp.landP.clone().addScaledVector(sp.land, 2)), orb: sp.orbI, apex: 18 });
-    if (sp && sp.sockets && sp.sockets.ret) rows.push({ kind: 'w1launch', id: 'sphere', at: L(sp.sockets.ret.pos), up: sp.sockets.ret.up.toArray(), to: L(sp.sockets.ret.aim.clone().add(new THREE.Vector3(0, .4, 0))), apex: 10 });
+    if (sp && sp.sockets && sp.sockets.ret) rows.push({ kind: 'w1launch', id: 'sphere', at: L(sp.sockets.ret.pos), up: sp.sockets.ret.up.toArray(), to: L(land), apex: 10 });   /* the tower roof, 5 m off its own launcher (never onto the cannon) */
     const I = w1padsBuild(rows, { origin: O.clone(), rotY, sec: S.id, story: S.story });
     try { const E = I.exit, k = E.ids.indexOf('core'), real = E.segPt(k); P.segErr = +real.distanceTo(segCore).toFixed(2); if (P.segErr > .5) P.log.push('beam C end off the core segment by ' + P.segErr + ' m'); } catch (e) {}
     return I; });
   try { if (P.core && P.core.hiveAt) { const E = S.enc.find(E => E.id === S.id + ':hive'); if (E) { E.c = [P.core.hiveAt.x, P.core.hiveAt.z]; secSpotSet(S, 'hive', P.core.hiveAt.toArray()); if (E.ring) E.ring.position.set(E.c[0], E.ring.position.y, E.c[1]); } } } catch (e) {}
   return P; }
 // ---- the floor: only the sector's own (off it = the void). Under the slab (more than 3 m below a top) is the void too, so a fall never snaps back up
-function w1Floor(x, z, y) { if (typeof W1 === 'undefined' || !W1 || !W1.on || !W1.inst) return null;   /* (a hoisted var: earlier parts can ask before it is set) */ let best = -500; for (const F of W1.inst.floors) { let top, inside;
+function w1Floor(x, z, y) { if (typeof W1 === 'undefined' || !W1 || !W1.on || !W1.inst) return null; if (typeof GF !== 'undefined' && GF.local) return null;   /* on a gravity body (the cube / the sphere) her floor is that body's own (her local frame): never the slab's (the sphere worker's find, 2299: -500 here = no floor on the ball) */   /* (a hoisted var: earlier parts can ask before it is set) */ let best = -500; for (const F of W1.inst.floors) { let top, inside;
     if (Array.isArray(F)) { inside = x >= F[0] && x <= F[2] && z >= F[1] && z <= F[3]; top = F[4]; } else { inside = Math.hypot(x - F.c[0], z - F.c[1]) <= F.r; top = F.top; }
     if (inside && (y === undefined || y > top - 3) && top > best) best = top; } return best; }
 function w1ChunkSkip() { return typeof W1 !== 'undefined' && !!W1 && !!W1.on; }
