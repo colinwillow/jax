@@ -234,6 +234,14 @@ the exit pad.
    'fight1' beat); the core tower's footprint marked flat. The story layer: the drop-in skydive. Played headless: the gap by a running jump, a
    walk-off = back on the pad, the wall by a wall run from a run (9.5 m), the fight cleared. Play, passes, then 3-5, then 6-9. Built as a
    REUSABLE SECTOR from the start (a placement table + secBuild, relative to its origin, the story layer separate: see above).
+2b. ALL FOUR PIECES SLOTTED (his go, Dec 19: "slot all four ... one rough playable level"), ?sb=world1, src/12s_world1.js w1Pieces:
+   - the cube (w1CubeBuild, GF.orb body 0), the sphere (w1sBuild + w1sOrbJoin, body 1), the core tower (w1kBuild, beams A / B / C), the pads
+     (w1padsBuild: the start pad + bridge gap replace the placeholder; the exit pad at (215, 0, 285), 5 segments, no 'core' cable).
+   - The LAUNCHERS (piece 4's rows, built by the layout): tower top -> INTO the cube; cube top -> INTO the sphere; sphere -> the tower roof; and
+     beat 3's PLACEHOLDER: the street west of the tower (-30, 0, 0) -> the roof (the ledge climb is the designed route).
+   - Beat 5 PLACEHOLDER: ENC 'hive' in the core's base room (5 spiders, then 2 flyers + 3 spiders), armed by coreOpen, then a trigger.
+   - The STORY layer: a Sector 02 stand-in deck at (100, 232, 285) for the exit lift to land on.
+   - The full route, headless: tools/w1route.mjs (images/world1/route/).
 3. Look passes once it plays well (reveal path, sky, mountains, night).
 4. World 2: a different place and a different new idea (sewers? a sphere world? a skate world?), his pick.
 
