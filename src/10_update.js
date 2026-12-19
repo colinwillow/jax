@@ -1522,6 +1522,7 @@ const SANDBOXES = [
   { q: 'sb=shaft', name: 'SHAFT', d: 'the pitch-black shaft down to a buried generator (goggles)' },
   { q: 'sb=crane', name: 'CRANE', d: 'the tower crane + sky bridge' },
   { q: 'sb=orbit', name: 'GRAVITY ORBIT', d: 'the flat world + floating cubes with their own gravity' },
+  { q: 'sb=w1cube', name: 'W1 GRAVITY CUBE', d: 'World 1 piece 2: the 48 m gravity cube world over a stand-in slab + tower; the stand-in pad flies her onto it; walk all 6 faces to the power node on the hidden face (05zo)' },
   { q: 'sb=beacon', name: 'SECTOR BEACON', d: 'clear the bases, take the crystal: the beacon lights up, READY to arm' },
   { q: 'sb=cubehive', name: 'CUBE HIVE', d: 'the centipede\'s floating cube hive over the city: pad, ports, finale' },
   { q: 'sb=rubik', name: 'RUBIK CUBE', d: 'a floating 3x3 cube: shoot stickers to recolour, lock a face, bomb its port' },

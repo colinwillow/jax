@@ -1,0 +1,70 @@
+// tools/w1cubeshot.mjs -- `node tools/w1cubeshot.mjs [--frames] [--only=a,b]`: World 1 PIECE 2 (the gravity cube, src/05zo_w1cube.js) proved headless in its
+// sandbox (?sb=w1cube): the stand-in pad's flight -> CAPTURE -> landing on the near face (her up's turn per frame: no snap / flip), a jump + double jump on
+// every face (she stays owned), the node by touch and by shot (nodeLit fires once), and the ESCAPE + 95 m fall to the slab (landing speed, hp before / after).
+// The piece's own draws / tris (its meshes) + the whole frame's renderer.info. --frames: day + night frames to images/feedback/w1cube_*.jpg (dsf 2).
+import { createRequire } from 'module'; import { spawn } from 'child_process'; import { join, dirname } from 'path'; import { fileURLToPath } from 'url';
+const require = createRequire(import.meta.url); const pw = require('playwright');
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..'), PORT = 7700 + Math.floor(Math.random() * 90), W = ms => new Promise(r => setTimeout(r, ms));
+const FR = process.argv.includes('--frames'), only = ((process.argv.find(a => a.startsWith('--only=')) || '').split('=')[1] || '').split(',').filter(Boolean);
+const LIB = `(() => { JAX.dt = 1 / 30; const fr = () => new Promise(r => requestAnimationFrame(() => r()));
+window.__w1 = { fr, I: () => W1C.inst,
+  async run(n, fn) { const out = []; for (let i = 0; i < n; i++) { if (fn && fn(i, player) === false) break; await fr(); out.push(this.snap()); } return out; },
+  snap() { const P = player, I = W1C.inst; return { own: GF.orb ? GF.orb.own : null, kind: GF.kind, g: P.grounded ? 1 : 0, skin: +orbDist(I.body, P.pos).toFixed(2), up: GF.up.toArray().map(v => +v.toFixed(3)), y: +P.pos.y.toFixed(2), vy: +P.vel.y.toFixed(2), v: +P.vel.length().toFixed(2) }; },
+  clear() { for (const k in keys) keys[k] = false; input.jump = false; },
+  // drop her 'off' m out from a face's point (u, v), the world owning her (a fresh capture), and wait until she stands on it
+  async dropOn(face, u, v, off = 5) { const I = W1C.inst, F = W1FACE[face], N = new THREE.Vector3(...F[0]).applyQuaternion(I.g.quaternion).round(), T1 = new THREE.Vector3(...F[1]).applyQuaternion(I.g.quaternion), T2 = new THREE.Vector3(...F[2]).applyQuaternion(I.g.quaternion);
+    this.clear(); if (GF.kind !== 'flat') orbFlat(true); GF.orb.own = 'world'; const P = player; P.pos.copy(I.c).addScaledVector(N, I.h + off).addScaledVector(T1, u).addScaledVector(T2, v); P.vel.set(0, 0, 0); P.grounded = false; camLook.copy(P.pos); camPos.copy(P.pos).addScaledVector(N, 3);
+    const tr = await this.run(150, (i, P) => !(i > 5 && P.grounded && GF.orb.own !== 'world' && GF.up.dot(N) > .999)); return { tr, n: N }; },
+};
+return 'ok'; })()`;
+const EXP = [
+  ['budget', `(async () => { const I = W1C.inst; return { draws: I.draws, tris: I.tris, statics: I.statics.length, nodePos: I.nodePos.toArray().map(v => +v.toFixed(1)), socket: { pos: I.socket.pos.toArray().map(v => +v.toFixed(1)), up: I.socket.up.toArray() }, c: I.c.toArray() }; })()`],
+  ['launch', `(async () => { const M = __w1, P = player; JAX.w1c.home(); await M.run(5); P.pos.copy(W1C.padP).add(new THREE.Vector3(0, .05, 0)); P.grounded = true;
+    let prev = GF.up.clone(), maxStep = 0, capAt = null, landAt = null, upAtLand = null; const tr = await M.run(240, (i, P) => { const s = GF.up.angleTo(prev); prev.copy(GF.up); maxStep = Math.max(maxStep, s);
+      if (capAt === null && GF.orb.own !== 'world') capAt = { i, skin: +orbDist(W1C.inst.body, P.pos).toFixed(2), v: +P.vel.length().toFixed(1) };
+      if (capAt && landAt === null && P.grounded) { landAt = { i, skin: +orbDist(W1C.inst.body, P.pos).toFixed(2) }; upAtLand = GF.up.toArray().map(v => +v.toFixed(3)); }
+      if (landAt && i > landAt.i + 20) return false; });
+    return { capAt, landAt, upAtLand, maxUpTurnPerFrameDeg: +(maxStep * 180 / Math.PI).toFixed(2), maxUpTurnRate: +(maxStep * 30).toFixed(2), log: W1C.log.slice(-3), end: M.snap() }; })()`],
+  ['faces', `(async () => { const M = __w1, R = {};
+    for (const f of ['+x', '+z', '-x', '-z', '+y', '-y']) { const { tr, n } = await M.dropOn(f, 6, -4); const s0 = M.snap(); if (!s0.g || s0.own === 'world') { R[f] = { fail: 'no landing', s0 }; continue; }
+      let lost = false, pk = 0, j = 0; const t2 = await M.run(70, (i, P) => { if (i === 2) { input.jump = true; input.jumpSide = 'K'; } if (i === 14) { input.jump = true; input.jumpSide = 'K'; }
+        if (GF.orb.own === 'world') lost = true; pk = Math.max(pk, orbDist(W1C.inst.body, P.pos)); });
+      const e = M.snap(); R[f] = { land: { skin: s0.skin, up: s0.up }, jumpPeakSkin: +pk.toFixed(2), lostOwner: lost, back: e.g === 1 && e.own !== 'world' }; }
+    return R; })()`],
+  ['node', `(async () => { const M = __w1, I = W1C.inst; let ev = []; const L = e => ev.push(e.detail); window.addEventListener('nodeLit', L);
+    I.lit = false; await M.dropOn('-x', 2.6, 0); await M.run(10); const touch = { lit: I.lit, how: I.litHow, ev: ev.slice() };
+    I.lit = false; ev = []; await M.dropOn('-x', 12, 4); const far = I.lit; const sh = bulletHit(I.nodePos.clone().add(new THREE.Vector3(.3, .2, 0)), new THREE.Vector3(1, 0, 0), 1); await M.run(2);
+    const shot = { lit: I.lit, how: I.litHow, ev: ev.slice(), surf: sh }; bulletHit(I.nodePos.clone(), new THREE.Vector3(1, 0, 0), 1); const twice = ev.length;
+    window.removeEventListener('nodeLit', L); return { touch, untouchedFar: far, shot, eventsAfterSecondShot: twice }; })()`],
+  ['fall', `(async () => { const M = __w1, P = player; const D0 = await M.dropOn('-y', 4, 4); const s0 = M.snap(); const dtr = D0.tr.filter((f, i) => i < 8 || i % 10 === 0); P.hp = HP.max; const hp0 = P.hp; W1C.lastFall = null; JET.fuel = JET.max;
+    let esc = null, t = 0; const tr = await M.run(30 * 14, (i, P) => { if (i === 1) { input.jump = true; input.jumpSide = 'K'; } keys.Space = i > 2 && i < 90; if (!esc && GF.orb.own === 'world') esc = { i, skin: +orbDist(W1C.inst.body, P.pos).toFixed(2), hAboveSlab: +(P.pos.y - W1C.origin[1]).toFixed(1) }; if (W1C.lastFall) return false; });
+    keys.Space = false; const slab = M.snap(); await M.run(20); return { dtr, onBottom: s0, escape: esc, fall: W1C.lastFall, hp0, hpEnd: P.hp, down: !!P.down, end: M.snap(), upEnd: GF.up.toArray(), kind: GF.kind }; })()`],
+];
+const SHOTS = [ // [name, setup js] -- camHook views (fixed cameras) + her own camera
+  ['wide', `(() => { const I = W1C.inst, c = I.c; DBG.camHook = cam => { cam.position.set(c.x + 120, c.y - 30, c.z - 90); cam.lookAt(c.x - 10, c.y - 8, c.z); }; })()`],
+  ['tower', `(() => { JAX.w1c.home(); const P = player, c = W1C.inst.c; DBG.camHook = cam => { const d = new THREE.Vector3(c.x - P.pos.x, 0, c.z - P.pos.z).normalize(); cam.position.copy(P.pos).addScaledVector(d, -5).add(new THREE.Vector3(1.5, 1.6, 0)); cam.lookAt(c.x + 10, c.y - 14, c.z); }; })()`],
+  ['nodeface', `(() => { const I = W1C.inst, p = I.nodePos, n = I.nodeUp; DBG.camHook = cam => { cam.position.copy(p).addScaledVector(n, 26).add(new THREE.Vector3(0, 9, -14)); cam.lookAt(p); }; })()`],
+  ['under', `(() => { const I = W1C.inst, c = I.c; DBG.camHook = cam => { cam.position.set(c.x + 40, c.y - 75, c.z + 50); cam.lookAt(c.x, c.y - 10, c.z); }; })()`],
+];
+const srv = spawn('python3', ['-m', 'http.server', String(PORT)], { cwd: ROOT, stdio: 'ignore' });
+(async () => { await W(800); const b = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  try { const c = await b.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: FR ? 2 : 1, isMobile: true, hasTouch: true }), p = await c.newPage();
+    p.on('pageerror', e => console.error('pageerror', e.message.slice(0, 200))); p.on('console', m => { if (/w1cube|TPDBG/.test(m.text())) console.error('console', m.text().slice(0, 300)); });
+    await p.route(/src\/12r_court\.js/, async r => { const res = await r.fetch(), t = await res.text(); await r.fulfill({ response: res, body: t + '\n;window.__ev = s => eval(s);\n' }); });
+    await p.goto(`http://localhost:${PORT}/index.html?sb=w1cube&go=1&noacct`); const t0 = Date.now();
+    for (let i = 0; i < 600; i++) { if (await p.evaluate(() => !!(window.JAX && JAX.sess && !JAX.sess.sel() && JAX.WARMUP && !JAX.WARMUP.hold && window.__ev && window.__ev('W1C.inst'))).catch(() => false)) break; await W(1000); }
+    console.error('w1cube: in play after', Math.round((Date.now() - t0) / 1000), 's'); console.log(JSON.stringify({ build: await p.evaluate(() => window.__ev('BUILD')) }));
+    await p.evaluate(s => window.__ev(s), LIB);
+    if (FR) { for (const night of [false, true]) { await p.evaluate(n => window.__ev(`W1C.night = ${n}; TIME.mode = ${n} ? 'NIGHT' : 'DAY'; 0`), night); await W(4000);
+        for (const [name, js] of SHOTS) { if (only.length && !only.includes(name)) continue; await p.evaluate(s => window.__ev(s), js); await W(3500);
+          const info = await p.evaluate(() => window.__ev(`(() => { const I = W1C.inst; const a = [renderer.info.render.calls, renderer.info.render.triangles]; I.g.visible = false; return a; })()`)); await W(1200);
+          const off = await p.evaluate(() => window.__ev(`(() => { const a = [renderer.info.render.calls, renderer.info.render.triangles]; W1C.inst.g.visible = true; return a; })()`)); await W(1200);
+          await p.evaluate(() => { const cv = document.querySelector('canvas.maincv') || document.querySelector('canvas'); for (const e of document.querySelectorAll('body *')) if (e !== cv && !e.contains(cv)) e.style.setProperty('visibility', 'hidden', 'important'); });
+          const f = `images/feedback/w1cube_${name}_${night ? 'night' : 'day'}.jpg`; await p.screenshot({ path: join(ROOT, f), type: 'jpeg', quality: 82 });
+          console.log(JSON.stringify({ shot: f, frame: { draws: info[0], tris: info[1] }, pieceOff: { draws: off[0], tris: off[1] }, piece: { draws: info[0] - off[0], tris: info[1] - off[1] } })); } }
+      await p.evaluate(() => window.__ev('DBG.camHook = null; W1C.night = false; TIME.mode = "DAY"; 0')); }
+    for (const [name, src] of EXP) { if (FR && !only.includes(name)) continue; if (!FR && only.length && !only.includes(name)) continue; const t = Date.now();
+      const r = await p.evaluate(s => window.__ev(s).then(v => JSON.stringify(v)), src).catch(e => JSON.stringify({ error: e.message.slice(0, 300) }));
+      console.log(JSON.stringify({ [name]: JSON.parse(r) })); console.error('w1cube:', name, Math.round((Date.now() - t) / 1000), 's');
+      if (name === 'launch' && FR) { await p.screenshot({ path: join(ROOT, 'images/feedback/w1cube_landed_day.jpg'), type: 'jpeg', quality: 82 }); } } }
+  finally { await b.close(); srv.kill(); } })().catch(e => { console.error('w1cube:', e.message); srv.kill(); process.exit(1); });
