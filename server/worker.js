@@ -5,14 +5,17 @@
 //   (someone leaves)                                  server -> { type: 'player_left', id }
 // ROUTES
 //   GET  /r/<ROOM>   (WebSocket upgrade)  one ROOM Durable Object per room name, WebSocket HIBERNATION (an idle room costs nothing)
-//   POST /mm/announce {code, mode, hum, bots, n, free, round}   a match host's heartbeat (every ~3 s) into the MATCH LIST
-//   POST /mm/claim    {mode}   QUICK MATCH: the fullest live match of that mode with a free slot; the slot is HELD for the caller (CLAIM_MS)
+//   POST /mm/announce {code, mode, hum, bots, n, free, round, inp, mi}   a match host's heartbeat (every ~3 s) into the MATCH LIST
+//   POST /mm/claim    {mode, inp, mi}   QUICK MATCH: the fullest live match of that mode with a free slot; the slot is HELD for the caller (CLAIM_MS)
+//     MATCH BY INPUT (Dec 19): inp = touch / pad / kbm (a room's = its strictest human's), mi = that side has the switch ON. When the caller OR the room
+//     has mi, only the same inp matches. The answer carries inpOk: 1 (so a game can tell this relay knows inputs).
 //   POST /mm/end      {code}   a host leaving its match
 //   GET  /mm/list?mode=2v2     the live matches (for a browser later)
 //   GET  /                     'cyanide relay ok' (the game's wake touch; Workers never sleep, so it is instant)
 // LIMITS: a message <= MAX_BYTES, <= RATE messages a second per socket (a burst of BURST), <= MAX_PLAYERS a room,
 // a socket silent IDLE_MS is closed (an alarm sweeps), room / code names are short and plain.
 const MAX_BYTES = 24000, RATE = 60, BURST = 120, MAX_PLAYERS = 12, IDLE_MS = 90000, FRESH_MS = 10000, CLAIM_MS = 15000;
+const INPUTS = ['touch', 'pad', 'kbm'], inpOf = v => INPUTS.includes(String(v)) ? String(v) : '';
 const ROOM_RE = /^[A-Z0-9-]{3,24}$/, MODES = ['ffa4', '1v1', '2v2', '3v3', 'zombies', 'coop'];
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' };
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'Content-Type': 'application/json', ...CORS } });
@@ -78,12 +81,12 @@ export class Matches {
     const mode = String(b.mode || url.searchParams.get('mode') || '').toLowerCase();
     if (p === '/mm/announce') { const code = String(b.code || '').toUpperCase(); if (!ROOM_RE.test(code) || !MODES.includes(mode)) return json({ err: 'bad' }, 400);
       const old = this.list.get(code); const n = Math.min(12, b.n | 0), hum = Math.min(12, b.hum | 0);
-      this.list.set(code, { code, mode, n, hum, bots: Math.min(12, b.bots | 0), free: Math.max(0, Math.min(12, b.free | 0)), round: b.round | 0, t: Date.now(), holds: old ? old.holds : [], cf: String(req.headers.get('CF-IPCountry') || '') });
+      this.list.set(code, { code, mode, n, hum, bots: Math.min(12, b.bots | 0), free: Math.max(0, Math.min(12, b.free | 0)), round: b.round | 0, inp: inpOf(b.inp), mi: b.mi ? 1 : 0, t: Date.now(), holds: old ? old.holds : [], cf: String(req.headers.get('CF-IPCountry') || '') });
       return json({ ok: 1 }); }
     if (p === '/mm/end') { this.list.delete(String(b.code || '').toUpperCase()); return json({ ok: 1 }); }
-    if (p === '/mm/claim') { if (!MODES.includes(mode)) return json({ err: 'bad mode' }, 400); let best = null;
-      for (const M of this.list.values()) if (M.mode === mode && M.free - M.holds.length > 0 && (!best || M.hum > best.hum)) best = M;
-      if (!best) return json({ code: null }); best.holds.push(Date.now()); return json({ code: best.code, hum: best.hum, bots: best.bots, n: best.n }); }
+    if (p === '/mm/claim') { if (!MODES.includes(mode)) return json({ err: 'bad mode' }, 400); let best = null; const inp = inpOf(b.inp), mi = b.mi ? 1 : 0;
+      for (const M of this.list.values()) if (M.mode === mode && M.free - M.holds.length > 0 && (!(mi || M.mi) || (inp && M.inp === inp)) && (!best || M.hum > best.hum)) best = M;
+      if (!best) return json({ code: null, inpOk: 1 }); best.holds.push(Date.now()); return json({ code: best.code, hum: best.hum, bots: best.bots, n: best.n, inp: best.inp, inpOk: 1 }); }
     if (p === '/mm/list') return json({ matches: [...this.list.values()].filter(M => !mode || M.mode === mode).map(({ holds, ...M }) => ({ ...M, held: holds.length })) });
     return json({ err: 'no route' }, 404);
   }

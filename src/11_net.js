@@ -47,7 +47,7 @@ function netHostId() { let best = { id: String(NET.myId), cr: NET.creator, jt: N
 function netIsHost() { return !NET.on || NET.myId == null || netHostId() === String(NET.myId); }
 function netPeer(id) { id = String(id); return NET.peers[id] || (NET.peers[id] = { id, buf: [], lastT: performance.now(), gear: {}, ghosts: new Map(), hp: null }); }
 function netMsg(m) {
-  if (m.type === 'room_state') { NET.myId = m.yourId != null ? m.yourId : m.id; NET.st = 'in'; netEv('hi', { jt: NET.jt, cr: NET.creator, c: charId || '' }); return; }
+  if (m.type === 'room_state') { NET.myId = m.yourId != null ? m.yourId : m.id; NET.st = 'in'; netEv('hi', { jt: NET.jt, cr: NET.creator, c: charId || '', inp: netInp() }); return; }
   if (m.type === 'player_left') { netDrop(m.id); for (const k in NET.peers) if (k.startsWith(String(m.id) + ':')) netDrop(k); return; }
   if (m.id == null || String(m.id) === String(NET.myId)) return;
   if (m.to != null && String(m.to) !== String(NET.myId) && !(String(m.to).startsWith(String(NET.myId) + ':'))) return;     /* `me:b0` = one of MY bots (a hit on it) */
@@ -62,7 +62,8 @@ function netMsg(m) {
 // everything they DID shows when their puppet (NET.delay s behind) gets there
 function netLater(f) { setTimeout(() => { try { f(); } catch (e) { NET.err = 'fx ' + e.message; } }, NET.delay * 1000); }
 function netEvent(P, m) { const e = m.e;
-  if (e === 'hi') { P.jt = m.jt; P.cr = m.cr; if (m.c) P.c = m.c; if (!P.hiBack) { P.hiBack = 1; netEv('hi', { jt: NET.jt, cr: NET.creator, c: charId || '' }); } netCoopSync(m.id); /* (CO-OP step 4) every phone answers a newcomer with what it knows (crates: only the host's count) */ return; }
+  if (e === 'hi') { P.jt = m.jt; P.cr = m.cr; if (m.c) P.c = m.c; if (m.inp) P.inp = m.inp; if (!P.hiBack) { P.hiBack = 1; netEv('hi', { jt: NET.jt, cr: NET.creator, c: charId || '', inp: netInp() }); } netCoopSync(m.id); /* (CO-OP step 4) every phone answers a newcomer with what it knows (crates: only the host's count) */ return; }
+  if (e === 'inp') { P.inp = m.k; netUi(); return; }   /* (MATCH BY INPUT) they switched what they play with */
   if (e === 'pg') { netEv('po', { to: m.id, t: m.t }); if (m.jt != null) { P.jt = m.jt; P.cr = m.cr; } return; }
   if (e === 'po') { const r = performance.now() - m.t; NET.ping = NET.ping ? Math.round(NET.ping * .6 + r * .4) : Math.round(r); return; }
   if (e === 'sh') { try { mapeFired(P); } catch (er) {} /* (J) they fired: on the map for a beat */ netLater(() => { netGhostShot(P, m); mapPing({ x: m.a[0], z: m.a[2] }, mapPeerCol(P.id)); }); return; }
@@ -200,8 +201,8 @@ function netStatus() { if (NETQ.find) return netQmStatus(); if (!NET.on) return 
   if (!open) return el >= 4 ? 'waking the server... ' + el + ' s (a sleeping free server takes up to ~1 min)' : 'connecting to ' + NET.room + '...';
   if (NET.myId == null) return 'joining ' + NET.room + '...';
   return 'in room ' + NET.room + ' · ' + n + ' player' + (n > 1 ? 's' : '') + (n > 1 ? ' · ping ' + (NET.ping || '?') + ' ms' : ' (waiting for a friend)') + ' · ' + (netIsHost() ? (NET.coop && !NET.match ? 'HOST' : 'HOST (you run the match + enemies)') : (NET.coop && !NET.match && NETCO.zones ? 'GUEST (each of us runs the enemies round us)' : 'GUEST (the host runs the enemies)')) +
-    (typeof netStatus2 === 'function' ? netStatus2() : '') + (NET.err ? ' · ERR ' + NET.err : ''); }
-function netChip() { if (!NET.chip) return; const t = netStatus(); NET.chip.style.display = t ? 'block' : 'none'; if (NET.chip.textContent !== t) NET.chip.textContent = t; }
+    (typeof netStatus2 === 'function' ? netStatus2() : '') + netInpStatus() + (NET.err ? ' · ERR ' + NET.err : ''); }
+function netChip() { if (!NET.chip) return; if (typeof NETIN !== 'undefined' && NETIN.lb) NETIN.lb(); let t = netStatus(); if (typeof NETIN !== 'undefined' && NETIN.list && performance.now() - (NETIN.listT || 0) < 8000) t = (t ? t + '\n' : '') + NETIN.list; NET.chip.style.display = t ? 'block' : 'none'; if (NET.chip.textContent !== t) NET.chip.textContent = t; }
 function netUi() { if (!NET.bHost) return; if (NET.bSrv) NET.bSrv.textContent = 'ONLINE SERVER: ' + (NET.srv === 'cf' ? 'CLOUDFLARE (ours, never sleeps)' : 'ROBITS (his Render relay; sleeps)') + ' (tap = switch)'; if (NETQ.btn) { NETQ.btn.textContent = NETQ.find ? 'ONLINE: QUICK MATCH -- finding... (tap = stop)' : 'ONLINE: QUICK MATCH ' + (NETMATCH[NET.mode] ? NET.mode.toUpperCase() : 'FFA4') + ' (no code: drops you in)'; NETQ.btn.style.display = NET.on && !NET.pub ? 'none' : ''; } NET.bHost.textContent = NET.on ? 'ONLINE: LEAVE ROOM ' + NET.room : 'ONLINE: HOST ROOM (makes a code)'; NET.bJoin.style.display = NET.on ? 'none' : ''; if (typeof netUi2 === 'function') netUi2(); netChip(); }
 
 // ---------------------------------------------------------------- STAGE 2: VERSUS (his: "co-op or versus"). A room-wide switch on the perf panel. Fair + simple, as KORAJIN:
@@ -666,6 +667,39 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); NETDH.drop = !NETDH.drop; lb(); try { localStorage.setItem('jax.dhdrop', NETDH.drop ? '1' : '0'); } catch (er) {} }); perfRow('ONLINE', b); }, 0);
 setTimeout(() => { if (window.JAX) window.JAX.dh = { NETDH, me: () => { netKoBurstMe(); player.down = 3; }, show: () => netKoShow(), state: () => ({ hidden: NETDH.hid.size, lamps: HLAMPS.some(g => g.visible), gun: launcher.visible || pistolL.visible || longGun.visible, koHid: !!NET.koHid, drops: drops.filter(D => D.life).map(D => ({ y: +D.m.position.y.toFixed(2), rest: D.rest, t: +D.t.toFixed(1) })) }) }; }, 0);
 
+// ---------------------------------------------------------------- MATCH BY INPUT (Colin, Dec 19; perf ONLINE: MATCH BY INPUT, default OFF -- he tests a phone vs his own
+// browser on keyboard / gamepad, so mixing must stay possible). Each phone knows what it is ACTUALLY played with (NETIN.kind, from the last real input: a touch,
+// a gamepad button / stick, a key or the mouse) and tells its room ('hi' + an 'inp' event when it changes). A public room's input = the STRICTEST of its humans
+// (kbm > gamepad > touch: a party of friends joined by code plays together whatever they hold, and the room then counts as its most precise input).
+// ON: the quick-match ticket carries the input -- only rooms of the SAME input match (robits lobby ads + the Cloudflare match list: worker `inp` / `mi`);
+// a room whose host has it ON refuses other inputs too (`mi` in its ad). Bots still fill the empty slots. OFF: anyone with anyone (the input still shows).
+var NETIN = { on: (() => { try { return localStorage.getItem('jax.matchin') === '1'; } catch (e) { return false; } })(),
+  kind: (() => { try { return matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches ? 'touch' : 'kbm'; } catch (e) { return 'kbm'; } })(), sw: 0 };
+var NETIN_RANK = { touch: 1, pad: 2, kbm: 3 }, NETIN_NAME = { touch: 'TOUCH', pad: 'GAMEPAD', kbm: 'KEYBOARD+MOUSE' }, NETIN_SHORT = { touch: 'TCH', pad: 'PAD', kbm: 'KBM' };
+function netInp() { return NETIN.kind; }
+function netInpSet(k) { if (!NETIN_RANK[k] || k === NETIN.kind) return; NETIN.kind = k; NETIN.sw++; try { if (NET.on && NET.myId != null) netEv('inp', { k }); } catch (e) {} try { netUi(); } catch (e) {} }
+addEventListener('pointerdown', e => netInpSet(e.pointerType === 'touch' ? 'touch' : e.pointerType === 'mouse' ? 'kbm' : NETIN.kind), { capture: true, passive: true });
+addEventListener('touchstart', () => netInpSet('touch'), { capture: true, passive: true });
+addEventListener('keydown', e => { if (!e.repeat) netInpSet('kbm'); }, { capture: true, passive: true });
+setInterval(() => { try { for (const g of (navigator.getGamepads ? navigator.getGamepads() : [])) { if (!g || !g.connected) continue; if (g.buttons.some(b => b && (b.pressed || b.value > .5)) || g.axes.some(a => Math.abs(a) > .55)) { netInpSet('pad'); return; } } } catch (e) {} }, 300);
+// the room's input: the strictest of its humans (me + every peer that said)
+function netRoomInp() { let k = NETIN.kind; for (const id of netHumanIds()) { const q = NET.peers[id] && NET.peers[id].inp; if (q && NETIN_RANK[q] > NETIN_RANK[k]) k = q; } return k; }
+// does this open room fit my ticket? (mine ON, or the room's host ON: the same input; both OFF: anything)
+function netInpFits(F, A) { if (!(F.mi || A.mi)) return true; return !!A.inp && A.inp === F.inp; }
+function netInpStatus() { if (!NET.on || typeof NETIN === 'undefined' || !NETIN) return ''; const hs = netHumanIds(), mine = NETIN_SHORT[NETIN.kind], peers = hs.map(id => NETIN_SHORT[NET.peers[id].inp] || '?');
+  return ' · INPUT ' + mine + (hs.length ? ' (room ' + NETIN_SHORT[netRoomInp()] + ': ' + [mine, ...peers].join(' ') + ')' : '') + (NETIN.on ? ' · MATCH BY INPUT' : ''); }
+// the lobby list (robits: the ads seen while finding): code, players, input
+function netAdsList(F) { const now = performance.now(), L = [...F.ads.values()].filter(A => now - A.t < NETQ.fresh); if (!L.length) return '';
+  return '\n' + L.slice(0, 6).map(A => '  ' + A.code + '  ' + A.hum + '/' + (A.n || '?') + '  ' + (NETIN_NAME[A.inp] || 'INPUT ?') + (A.mi ? ' (input-matched)' : '') + (netInpFits(F, A) ? '' : '  -- not your input')).join('\n'); }
+// the Cloudflare match list (perf ONLINE: MATCH LIST): the live public matches + their inputs, into the chip for 8 s
+function netMatchList() { if (NET.srv !== 'cf') { NETIN.list = 'MATCH LIST: Cloudflare only (robits: the open matches show while QUICK MATCH looks)'; netUi(); return; } const base = NET.url.replace(/^ws/, 'http').replace(/\/$/, '');
+  NETIN.list = 'MATCH LIST: asking...'; netUi(); fetch(base + '/mm/list').then(r => r.json()).then(j => { const M = (j && j.matches) || []; NETIN.list = 'MATCH LIST (' + M.length + ' live)' + (M.length ? '\n' + M.slice(0, 10).map(m => '  ' + m.code + '  ' + String(m.mode).toUpperCase() + '  ' + m.hum + '/' + m.n + '  ' + (NETIN_NAME[m.inp] || 'INPUT ?') + (m.mi ? ' (input-matched)' : '')).join('\n') : ''); NETIN.listT = performance.now(); netUi(); })
+    .catch(() => { NETIN.list = 'MATCH LIST: no answer'; NETIN.listT = performance.now(); netUi(); }); NETIN.listT = performance.now(); }
+setTimeout(() => { if (typeof perfRow !== 'function') return;
+  const b = document.createElement('button'), lb = () => b.textContent = 'MATCH BY INPUT: ' + (NETIN.on ? 'ON (quick match: only ' + NETIN_NAME[NETIN.kind] + ' rooms)' : 'OFF (any input with any)') + ' · you: ' + NETIN_NAME[NETIN.kind]; lb(); NETIN.lb = lb;
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); NETIN.on = !NETIN.on; try { localStorage.setItem('jax.matchin', NETIN.on ? '1' : '0'); } catch (er) {} lb(); netUi(); }); perfRow('ONLINE', b);
+  const l = document.createElement('button'); l.textContent = 'ONLINE: MATCH LIST (live public matches + their input)'; l.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); netMatchList(); }); perfRow('ONLINE', l); }, 0);
+
 // ---------------------------------------------------------------- QUICK MATCH (MULTIPLAYER.md step 4, option A: his relay as it is, no server change). One well-known LOBBY room per
 // mode (`CY-QM-2V2` ...). The host of a quick match keeps a second, light connection in its mode's lobby and ANNOUNCES the match every NETQ.every s
 // (code, mode, humans, size, open slots). QUICK MATCH = join that lobby, ask who is there, listen NETQ.listen s, then join the fullest match that has
@@ -681,14 +715,14 @@ function netLobbySend(o) { if (NETQ.ws && NETQ.ws.readyState === 1) { try { NETQ
 function netLobbyMsg(m) { if (m.type === 'room_state') { NETQ.lobId = m.yourId != null ? m.yourId : m.id; if (NETQ.find) { NETQ.find.t1 = performance.now(); netLobbySend({ e: 'who' }); } if (NET.pub) netAd(); return; }
   if (m.type !== 'event' || m.id == null || String(m.id) === String(NETQ.lobId)) return;
   if (m.e === 'who' && NET.pub) { netAd(); return; }
-  if (m.e === 'ad' && NETQ.find && m.mo === NETQ.find.mo && m.code) NETQ.find.ads.set(m.code, { code: m.code, hum: m.hum || 0, free: m.free || 0, t: performance.now() }); }
+  if (m.e === 'ad' && NETQ.find && m.mo === NETQ.find.mo && m.code) NETQ.find.ads.set(m.code, { code: m.code, hum: m.hum || 0, n: m.n || 0, free: m.free || 0, inp: m.inp || '', mi: m.mi ? 1 : 0, t: performance.now() }); }
 // the host of a public match: what it says in the lobby
 // (CO-OP step 9) the open slots a public room of this mode has: a match's own count, CO-OP = 4 (2-4 players)
 function netModeN(mo) { return NETMATCH[mo] ? NETMATCH[mo].n : mo === 'coop' ? 4 : 0; }
 function netAd() { if (!NET.pub || !NET.on || NET.myId == null || !netModeN(NET.mode) || !netIsHost()) return; const hum = Object.keys(NET.peers).length + 1, n = netModeN(NET.mode);
-  netLobbySend({ e: 'ad', code: NET.room.replace(/^CY-/, ''), mo: NET.mode, hum, n, free: Math.max(0, n - hum), round: NET.ms ? NET.ms.round : 1 }); NETQ.adT = performance.now(); }
-function netQuick(mo) { if (!netModeN(mo)) mo = 'ffa4'; /* (CO-OP step 9) QUICK CO-OP too: an open co-op room with room for one more, or a new public one */ netLeave(); NETQ.find = { mo, t0: performance.now(), t1: 0, ads: new Map() }; netMode(mo, false);
-  if (NET.srv === 'cf') { const F = NETQ.find; F.cf = 1; netMm('claim', { mode: mo }).then(r => { if (NETQ.find === F) { F.res = r && r.code ? r : { code: null }; F.t1 = 1; } }); }     /* CLOUDFLARE: the match list claims a slot server-side */
+  netLobbySend({ e: 'ad', code: NET.room.replace(/^CY-/, ''), mo: NET.mode, hum, n, free: Math.max(0, n - hum), round: NET.ms ? NET.ms.round : 1, inp: netRoomInp(), mi: NETIN.on ? 1 : 0 }); NETQ.adT = performance.now(); }
+function netQuick(mo) { if (!netModeN(mo)) mo = 'ffa4'; /* (CO-OP step 9) QUICK CO-OP too: an open co-op room with room for one more, or a new public one */ netLeave(); NETQ.find = { mo, t0: performance.now(), t1: 0, ads: new Map(), inp: netInp(), mi: NETIN.on ? 1 : 0 }; netMode(mo, false);
+  if (NET.srv === 'cf') { const F = NETQ.find; F.cf = 1; netMm('claim', { mode: mo, inp: F.inp, mi: F.mi }).then(r => { if (NETQ.find === F) { F.res = r && r.code && (!F.mi || r.inpOk) ? r : { code: null }; if (F.mi && r && r.code && !r.inpOk) NET.err = 'relay has no MATCH BY INPUT yet (redeploy server/worker.js): hosting'; F.t1 = 1; } }); }     /* CLOUDFLARE: the match list claims a slot server-side */
   else netLobbyOpen(mo); netUi(); }
 // the match list on our relay (CLOUDFLARE only): POST /mm/<what>
 function netMm(what, body) { const base = NET.url.replace(/^ws/, 'http').replace(/\/$/, ''); try { return fetch(base + '/mm/' + what, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json()).catch(() => null); } catch (e) { return Promise.resolve(null); } }
@@ -698,16 +732,16 @@ function netQmStep() { const now = performance.now(), F = NETQ.find;
   if (F && F.cf) { if (F.res) { NETQ.find = null; netMode(F.mo, false); if (F.res.code) netJoin(F.res.code, 0); else { netJoin(netCode(), 1); NET.pub = 1; NETQ.adT = 0; } netUi(); }
     else if (now - F.t0 > 15000) { NETQ.find = null; netMode(F.mo, false); netJoin(netCode(), 1); NET.pub = 1; NETQ.adT = 0; netUi(); } return; }
   if (NET.pub && NET.srv === 'cf') { if (!NET.on || !netIsHost() || !netModeN(NET.mode)) { netMm('end', { code: NET.room.replace(/^CY-/, '') }); NET.pub = 0; netUi(); }
-    else if (NET.myId != null && now - (NETQ.adT || 0) > NETQ.every) { NETQ.adT = now; const hum = Object.keys(NET.peers).length + 1, n = netModeN(NET.mode); netMm('announce', { code: NET.room.replace(/^CY-/, ''), mode: NET.mode, hum, bots: 0, n, free: Math.max(0, n - hum), round: NET.ms ? NET.ms.round : 1 }); } return; }
-  if (F && F.t1 && now - F.t1 > NETQ.listen) { let best = null; for (const A of F.ads.values()) if (now - A.t < NETQ.fresh && A.free > 0 && (!best || A.hum > best.hum)) best = A;
+    else if (NET.myId != null && now - (NETQ.adT || 0) > NETQ.every) { NETQ.adT = now; const hum = Object.keys(NET.peers).length + 1, n = netModeN(NET.mode); netMm('announce', { code: NET.room.replace(/^CY-/, ''), mode: NET.mode, hum, bots: 0, n, free: Math.max(0, n - hum), round: NET.ms ? NET.ms.round : 1, inp: netRoomInp(), mi: NETIN.on ? 1 : 0 }); } return; }
+  if (F && F.t1 && now - F.t1 > NETQ.listen) { let best = null; for (const A of F.ads.values()) if (now - A.t < NETQ.fresh && A.free > 0 && netInpFits(F, A) && (!best || A.hum > best.hum)) best = A;
     NETQ.find = null; netMode(F.mo, false);
     if (best) { netLobbyClose(); netJoin(best.code, 0); } else { netJoin(netCode(), 1); NET.pub = 1; NETQ.adT = 0; }     /* nobody open: this phone hosts a new one and announces it (the lobby connection stays) */
     netUi(); return; }
   if (NET.pub) { if (!NET.on || !netIsHost() || !netModeN(NET.mode)) { NET.pub = 0; netLobbyClose(); netUi(); }
     else { if (!NETQ.ws || NETQ.wsMo !== NET.mode) netLobbyOpen(NET.mode); if (now - (NETQ.adT || 0) > NETQ.every) netAd(); } } }
-function netQmStatus() { const F = NETQ.find; if (F.cf) return 'QUICK MATCH ' + F.mo.toUpperCase() + ': asking the match list...'; const el = Math.round((performance.now() - F.t0) / 1000), open = NETQ.ws && NETQ.ws.readyState === 1;
+function netQmStatus() { const F = NETQ.find; if (F.cf) return 'QUICK MATCH ' + F.mo.toUpperCase() + (F.mi ? ' [' + NETIN_NAME[F.inp] + ' only]' : '') + ': asking the match list...'; const el = Math.round((performance.now() - F.t0) / 1000), open = NETQ.ws && NETQ.ws.readyState === 1;
   return !open ? (el >= 4 ? 'QUICK MATCH ' + F.mo.toUpperCase() + ': waking the server... ' + el + ' s (a sleeping free server takes up to ~1 min)' : 'QUICK MATCH ' + F.mo.toUpperCase() + ': connecting...')
-    : 'QUICK MATCH ' + F.mo.toUpperCase() + ': looking for an open match... (' + F.ads.size + ' seen)'; }
+    : 'QUICK MATCH ' + F.mo.toUpperCase() + (F.mi ? ' [' + NETIN_NAME[F.inp] + ' only]' : '') + ': looking for an open match... (' + F.ads.size + ' seen)' + netAdsList(F); }
 
 netMode((() => { try { return localStorage.getItem('jax.netmode') || 'coop'; } catch (e) { return 'coop'; } })(), false);
 
@@ -722,7 +756,7 @@ netMode((() => { try { return localStorage.getItem('jax.netmode') || 'coop'; } c
     bh.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (NET.on) netLeave(); else netJoin(netCode(), 1); });
     bj.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); setTimeout(() => { const c = prompt('Room code (4 letters)'); if (c && c.trim()) netJoin(c.trim(), 0); }, 0); });
     netUi(); } }
-if (window.JAX) Object.assign(window.JAX, { NET, netJoin, netLeave, netHostId, netIsHost, netKO, netMode }); /* debug handles */
+if (window.JAX) Object.assign(window.JAX, { NET, netJoin, netLeave, netHostId, netIsHost, netKO, netMode, netin: { NETIN, set: netInpSet, room: netRoomInp, quick: netQuick, status: () => netStatus() } }); /* debug handles */
 
 // NO ROBOTS (04 NOROB): the perf switch -- solo vs bots, and the HOST's room setting for versus / co-op (guests are told + adopt it on their next load)
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'NO ROBOTS: ' + (NOROB.on ? 'ON (no enemies, no hives)' : 'OFF (robots + hives)') + ((localStorage.getItem('jax.norob') === '1') !== NOROB.on ? ' -- RELOAD TO APPLY' : '');
