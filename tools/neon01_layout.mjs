@@ -1,0 +1,28 @@
+// Check the authored jump sequence without loading WebGL.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+
+const part = name => readFileSync(new URL('../src/'+name+'.js',import.meta.url),'utf8');
+const world = part('12s_world1');
+const tables = world.slice(world.indexOf('const W1Base ='),world.indexOf('/* BLOCKOUT COLOURS'));
+const load = search => runInNewContext(part('12s_neon01')+'\n'+tables+'\nW1T',{location:{search},URLSearchParams});
+const original = load('?sb=world1');
+const district = load('?sb=neon01&go=1');
+assert.equal(district.size,480);
+const route = district.boxes.slice(original.boxes.length);
+assert.equal(route.length,4);
+route.unshift(original.boxes.find(([x,z])=>x===-99 && z===-105));
+for (const [i, gap] of [5,9,5,9].entries()) {
+  const a=route[i], b=route[i+1], axis=i<2?0:1;
+  assert.equal(a[5],b[5]);
+  assert.equal(b[axis]-a[axis+2],gap);
+  assert.ok(Math.min(a[3-axis],b[3-axis])-Math.max(a[1-axis],b[1-axis])>=6);
+}
+for (const roof of route.slice(1)) {
+  for (const box of original.boxes) {
+    if (box[5]<=roof[4] || box[4]>=roof[5]) continue;
+    assert.ok(roof[0]>=box[2] || roof[2]<=box[0] || roof[1]>=box[3] || roof[3]<=box[1]);
+  }
+}
+console.log('Neon District: 480 m sector, four level roof gaps (5/9/5/9 m), no overlapping buildings');

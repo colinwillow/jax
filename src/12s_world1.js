@@ -10,13 +10,13 @@
 // -> w1Floor: off its floors = the void), ambient spawns are off (04 quietAt -> W1.on). A fall into the void = back on the start pad. The SPACE LOOK:
 // the ground plane hidden, a dark nebula background, the fog pushed out (W1.fogFar) so the slab reads; blocks beyond W1.cull m from the camera hidden.
 // Boxes are a BLOCKOUT only. Perf MISC: WORLD 1 rows. Debug: JAX.w1 (W1, inst, table, beat log).
-var W1 = { on: /[?&]sb=world1\b/.test(location.search), O: [0, 0, 1600], rot: 0, inst: null, placed: false, err: null, fall: -15,   /* (above the game's own fall rescue at y -20, 10: that one sends her to the city spawn) */
-  story: (() => { try { return localStorage.getItem('jax.w1story') !== 'OFF'; } catch (e) { return true; } })(),
-  look: (() => { try { return localStorage.getItem('jax.w1look') !== 'OFF'; } catch (e) { return true; } })(),
+var W1 = { on: neon01 || /[?&]sb=world1\b/.test(location.search), O: [0, 0, 1600], rot: 0, inst: null, placed: false, err: null, fall: -15,   /* (above the game's own fall rescue at y -20, 10: that one sends her to the city spawn) */
+  story: neon01 || (() => { try { return localStorage.getItem('jax.w1story') !== 'OFF'; } catch (e) { return true; } })(),
+  look: neon01 || (() => { try { return localStorage.getItem('jax.w1look') !== 'OFF'; } catch (e) { return true; } })(),
   cullOn: (() => { try { return localStorage.getItem('jax.w1cull') !== 'OFF'; } catch (e) { return true; } })(), cull: 340, fogNear: 140, fogFar: 560, beats: [], n: 0 };
 // ---- THE PLACEMENT TABLE (sector frame). Street centrelines every 114 m (a 96 m block + an 18 m street); the BOULEVARD (24 m) is x -114 from the south
 // edge to the crossroads at z -114. floors: [x0, z0, x1, z1, top] rects (+ hex pads); boxes: [x0, z0, x1, z1, y0, y1, mat] (solid); plates: visual only.
-const W1T = (() => { const H = 240, L = [-228, -114, 0, 114, 228], SW = 18, BW = 24, plates = [], boxes = [], floors = [];
+const W1Base = (() => { const H = 240, L = [-228, -114, 0, 114, 228], SW = 18, BW = 24, plates = [], boxes = [], floors = [];
   floors.push([-H, -H, H, H, 0]);                                          /* the slab's top */
   /* the streets (dark) + the block plinths (a 0.2 m kerb step, solid) */
   for (const c of L) { const w = c === -114 ? BW : SW; plates.push([c - w / 2, -H, c + w / 2, H, 'road']); plates.push([-H, c - SW / 2, H, c + SW / 2, 'road']); }
@@ -52,6 +52,7 @@ const W1T = (() => { const H = 240, L = [-228, -114, 0, 114, 228], SW = 18, BW =
       { id: 'hive', c: [0, 0], r: 11, trig: 0, armOn: 'coreOpen', reward: { crate: [0, -6], item: 'grenade' }, beat: 'hive',
         waves: [{ spawn: [{ kind: 'spider', n: 5 }], next: 1, after: 25 }, { spawn: [{ kind: 'flyer', n: 2 }, { kind: 'spider', n: 3 }] }] }],
     story: { drop: { at: pad.c, alt: 90 } } }; })();
+const W1T = neon01 ? neonLayout(W1Base) : W1Base;
 /* BLOCKOUT COLOURS by role (a code, not a look): the road darkest, the kerbed blocks mid, buildings lighter by HEIGHT CLASS (low = one wall run, mid = sprint + lip tap,
    tall = a chain), the teaching wall lightest, the start pad + bridge steel with her PINK ring */
 const W1MAT = { slab: 0x2a2636, road: 0x17141d, kerb: 0x3d3750, bldL: 0x6f6a8e, bldM: 0x8f89b2, bldT: 0xb3adcf, wall: 0xd6d0ea, drain: 0x08070a, site: 0x2f2a40, pad: 0x5d5b70, trim: 0xff4fb0 };
@@ -100,6 +101,7 @@ function secBuild(T, o = {}) { const S = { id: o.id || 'sec' + (++W1.n), O: o.or
   for (const G of geo.values()) { const g = mergeGeometries(G.list); G.list.forEach(q => q.dispose()); const col = W1MAT[G.mat] ?? 0x888888;
     const mat = W1.mats && W1.mats[G.mat] || ((W1.mats = W1.mats || {})[G.mat] = G.mat === 'trim' ? new THREE.MeshBasicMaterial({ color: col }) : new THREE.MeshStandardMaterial({ color: col, roughness: .9, metalness: .02 }));
     const m = new THREE.Mesh(g, mat); m.castShadow = G.mat.startsWith('bld') || G.mat === 'wall'; m.receiveShadow = true; m.userData.cell = G.key; g.computeBoundingSphere(); S.group.add(m); S.cells.push(m); }
+  if (T.decorate) T.decorate(S);
   scene.add(S.group);
   /* the ENC rows, in the world frame; each clear = a BEAT */
   for (const R of T.enc) { const c = secTf(S, R.c[0], R.c[1]), id = S.id + ':' + R.id; const E = encAdd(Object.assign({}, R, { id, c })); E.sec = S; S.enc.push(E); secSpotSet(S, R.beat || R.id, [c[0], S.O[1], c[1]]); if (R.armOn) secListen(S, R.armOn, () => { E.trig = R.armTrig || 13; encArm(E); });   /* armed by its event; from then on a trigger too, so a fight that gave up (she was away) resumes when she walks in */
@@ -150,7 +152,7 @@ function w1Look() { if (!W1.look) return; try { ground.visible = false; } catch 
   if (!W1.bg) W1.bg = new THREE.Color(0x0c0818); scene.background = W1.bg;   /* (in the tick, not at render: the hero's own pass keeps its clear background) */
   try { for (const g of mtnL) g.visible = false; } catch (e) {} }   /* the city's skyline / mountain rings: a floating slab has no horizon */
 function w1SecTick(P, dt) { if (!W1.on || !P) return; try {
-    if (!W1.inst) { W1.inst = secBuild(W1T, { id: 's01', origin: W1.O, rot: W1.rot, story: W1.story }); w1Pieces(W1.inst); }
+    if (!W1.inst) { W1.inst = secBuild(W1T, { id: 's01', origin: W1.O, rot: W1.rot, story: W1.story }); w1Pieces(W1.inst); if (neon01) neonConnect(W1.inst); }
     try { const Pd = W1.inst.P && W1.inst.P.pads; if (Pd && Pd.tick) Pd.tick(dt); } catch (e) {}
     if (!W1.placed && !selecting && model) { W1.placed = true; w1Place(P, true); }
     if (P.pos.y < W1.O[1] + W1.fall) { w1Place(P, false); }   /* the void: back on the start pad */
