@@ -61,7 +61,39 @@ world (World 1's is the cables).
 - 5 BIGGER FIGHT -> both beams on, the core's base opens: the hive defends it.
 - 6-8 -> the core is the CORE: it lifts free; the octo boss takes it to the EXIT pad's platform; beat it there.
 - 9 OUT -> carry the core onto the EXIT launch pad -> launch to sector 02.
-- The RIDE beat moves to a later sector (the slab is too small for a bike chase), or a short skate line round the block.
+- The RIDE beat: a short chase round the slab's outer ring road, or a later sector (at 24 m/s the bike crosses even the 480 m slab in ~20 s; see the sizes below).
+
+## World 1 sizes -- from the move table (docs/MOVE_TABLE.md), for Colin to approve before the blockout
+Each number names the move it is sized against and how far it is past the easier moves. (Measured: run 6.8 m/s, sprint 10.2, jump 5.7 m
+long / 2.2 m high, sprint double jump 10.6 m long / 5.1 m high, wall run up 9.6 m (run) / 11 m (sprint) / 14.7 m (jump + double jump into
+it), roof reach 10-12 m, jetpack 46 m up / 59 m across, skates 27 m/s, bike 24 m/s. No grapple exists.)
+
+| what | size | sized against | margin over the easier moves |
+|---|---|---|---|
+| THE SLAB | **480 m x 480 m** (the concept's 100 m x 4.8) | edge to edge on foot: **71 s running, 47 s sprinting** (the 45-90 s goal) | skates 20 s, bike 21 s: wheels are the shortcut, not the norm |
+| city blocks | ~95 m, 4 x 4 of them | a block's face on foot: 14 s running | big enough to hold several buildings + alleys |
+| STREETS | **18 m** (12 m road + 3 m walks) | wider than a sprint double jump (10.6 m): roof to roof across a street needs the jetpack (59 m) or a ramp | +7.4 m past the double jump; the jetpack clears it 3x |
+| the BOULEVARD (the first street + the crossroads) | **24 m** | room for a 6-spider fight: the ENC area r 20 m fits the crossroads | |
+| ALLEY, a jump | **5 m** | a running jump (5.7 m) | standing jump (4.1 m) fails by 0.9 m: teaches "run at it" |
+| ALLEY, a double jump | **9 m** | a run double jump (10.0 m) | a sprint single jump (6.3 m) fails by 2.7 m |
+| GAP, the jetpack | **25-35 m** | the jetpack (59 m across) | the best jump (sprint double jump 10.6 m) fails by 14+ m; a skate double jump (42 m) clears it only with a run-up street |
+| LOW buildings | **8-9 m** | one wall run from a run (9.6 m, roof reach 10 m) | a walk-in run (3.8 m) and a double jump (5.1 m) fail |
+| MID buildings | **12 m** | a sprint wall run + the jump tap at the lip (roof reach 12 m) | a plain run's wall run reaches 10 m: fails by 2 m |
+| TALL buildings | **20-24 m**, a setback ledge at ~10 m | a CHAIN: wall run to the ledge, a second wall run to the roof | 6-9 m past the best single climb (14.7 m); the jetpack (46 m) also does it |
+| the PUZZLE CORE tower | **60 m**, ledges every ~10 m | a chain of 5-6 wall runs up its faces (the traversal beat) | 14 m above a jetpack hop from the street (46 m); from a 24 m roof the jetpack reaches 70 m: the top is still the designed climb |
+| GRAVITY CUBE | **48 m** a side, its underside **95 m** above the slab | reached by a LAUNCH PAD on the tower top (the skate park's pad, 12l: it throws her onto a target top) | 49 m above the jetpack from the street, 25 m above the jetpack from the tallest roof; 35 m above the tower's own top, so the pad is the way |
+| GRAVITY SPHERE | **radius 40 m** (once round: 251 m, 37 s running), its underside **120 m** above the slab | a second launch pad (from the cube, or the tower) | 50 m above anything the jetpack reaches; the jetpack from the tower top (60 + 46 = 106 m) still falls 14 m short |
+| cube <-> sphere | **~110 m** apart, both ~150 m in from the tower | too far for the jetpack (59 m): the beams / a pad link them | |
+| START PAD | a 30 m hex pad off one corner, a 20 m bridge to the slab | the drop-in lands here (a skydive) | |
+| the calm first street (beat 1) | **120 m** to the crossroads | 18 s running, ~45 s walking: the calm beat's minute with the 5 m jump-alley and a 9 m wall to run up on the way | |
+| EXIT PAD | at the far corner, **30 m** off the slab's edge (or 3 floating steps 9 m apart) | the jetpack (59 m) -- or the steps, each a double jump (10.0 m) | a sprint single jump (6.3 m) fails each step by 2.7 m |
+| SECTOR 02 above it (the stack) | its underside **~220 m** above Sector 01's slab | only the EXIT pad's launch gets there | 114 m past the highest anything reaches (the tower top + a full jetpack, 106 m), and above the sphere's top (200 m), so the sphere never touches it |
+| start -> exit | ~680 m straight, ~800 m by the streets | ~2 min sprinting with nothing in the way: the whole level is ~10 min with the beats | |
+
+Notes for Colin:
+- **No grapple** exists in the game. The plan above routes round it (launch pads, wall-run chains, the jetpack). A grapple would be its own build.
+- The RIDE beat: at 24 m/s the bike crosses the slab in ~20 s -- a short chase round the outer ring road, or (as drafted) a later sector.
+- Gravity on the cube / sphere: the game has it (the orbit sandbox's local gravity, GF.local); not tried at these sizes yet.
 
 ## LEVEL STRUCTURE (his, Dec 19): 3 SECTORS + a BOSS sector
 - A SECTOR = one floating slab (like his Sector 01 concept), ~8-12 min, with several beats of its own
