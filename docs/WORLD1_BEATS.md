@@ -83,17 +83,89 @@ it), roof reach 10-12 m, jetpack 46 m up / 59 m across, skates 27 m/s, bike 24 m
 | the PUZZLE CORE tower | **60 m**, ledges every ~10 m | a chain of 5-6 wall runs up its faces (the traversal beat) | 14 m above a jetpack hop from the street (46 m); from a 24 m roof the jetpack reaches 70 m: the top is still the designed climb |
 | GRAVITY CUBE | **48 m** a side, its underside **95 m** above the slab | reached by a LAUNCH PAD on the tower top (the skate park's pad, 12l: it throws her onto a target top) | 49 m above the jetpack from the street, 25 m above the jetpack from the tallest roof; 35 m above the tower's own top, so the pad is the way |
 | GRAVITY SPHERE | **radius 40 m** (once round: 251 m, 37 s running), its underside **120 m** above the slab | a second launch pad (from the cube, or the tower) | 50 m above anything the jetpack reaches; the jetpack from the tower top (60 + 46 = 106 m) still falls 14 m short |
-| cube <-> sphere | **~110 m** apart, both ~150 m in from the tower | too far for the jetpack (59 m): the beams / a pad link them | |
+| cube <-> sphere | **~70 m** skin to skin (centres 136 m apart), each ~90-100 m out from the tower | too far for the jetpack (59 m): a pad on the cube links them | |
 | START PAD | a 30 m hex pad off one corner, a 20 m bridge to the slab | the drop-in lands here (a skydive) | |
 | the calm first street (beat 1) | **120 m** to the crossroads | 18 s running, ~45 s walking: the calm beat's minute with the 5 m jump-alley and a 9 m wall to run up on the way | |
 | EXIT PAD | at the far corner, **30 m** off the slab's edge (or 3 floating steps 9 m apart) | the jetpack (59 m) -- or the steps, each a double jump (10.0 m) | a sprint single jump (6.3 m) fails each step by 2.7 m |
-| SECTOR 02 above it (the stack) | its underside **~220 m** above Sector 01's slab | only the EXIT pad's launch gets there | 114 m past the highest anything reaches (the tower top + a full jetpack, 106 m), and above the sphere's top (200 m), so the sphere never touches it |
+| SECTOR 02 above it (the stack) | its underside **220 m** above Sector 01's slab, its centre offset **(-120, +300)** so it overhangs 01's north-west and the exit pad sits outside its footprint | only the EXIT pad's launch gets there | 114 m past the highest anything else reaches (the tower top + a full jetpack, 106 m); above the sphere's top (200 m) |
+| can 01 SEE 02? | **only with World 1's own fog.** The live fog is 13-57 m (his DREAM standard, read headless), so anything above ~60 m -- the cube (95 m), the sphere (120 m), Sector 02 (220 m) -- is invisible today. The camera's far plane (700 m) is enough: 02's underside is ~400 m from the start pad | World 1 needs its own space look: fog pushed out to ~450 m (or off), a dark nebula sky, and 02's underside lit (pink trim, a few lit hull panels) so it reads from the start pad | phone cost: the far fog draws more; the slab must cull its far side |
 | start -> exit | ~680 m straight, ~800 m by the streets | ~2 min sprinting with nothing in the way: the whole level is ~10 min with the beats | |
 
 Notes for Colin:
 - **No grapple** exists in the game. The plan above routes round it (launch pads, wall-run chains, the jetpack). A grapple would be its own build.
 - The RIDE beat: at 24 m/s the bike crosses the slab in ~20 s -- a short chase round the outer ring road, or (as drafted) a later sector.
 - Gravity on the cube / sphere: the game has it (the orbit sandbox's local gravity, GF.local); not tried at these sizes yet.
+
+## PIECE SPECS (layout worker -> the four piece workers). Coordinates: the SECTOR's own frame -- origin at the slab's top centre,
++Y up, +Z toward the exit corner (north), +X east; the slab spans x, z in [-240, 240], 12 m thick. Every piece is a BUILDER + a PLACEMENT
+TABLE in its own frame (its origin listed here), dropped by the sector builder with the sector's origin + rotation (see the reusable rule
+below). Budgets are TARGETS for the phone, not measured (a reliable in-game draw / tri reading is still to do -- the headless one reads
+the post pass). No glow balls; enemies + construct CYAN, her side PINK; boxes are blockout only.
+
+The POWER LOOP (his rule: every beat powers the exit pad). Chosen: the PUZZLE CORE is the HUB of the two sub-world beams AND one beat
+of the pad. Events (window CustomEvents, detail { sec, id }; each piece emits through one call, secBeat(sec, id), and listens with
+secOn(sec, name, fn) -- namespaced by the sector instance so two copies never cross):
+  encCleared 'fight1' (ENC, the crossroads)  -> secBeat 'fight1'
+  nodeLit 'cube'   (cube piece)             -> core: beam A on;  secBeat 'cube'
+  nodeLit 'sphere' (sphere piece)           -> core: beam B on;  secBeat 'sphere'
+  coreOpen         (core, when it counts 2/2) -> its base opens, ENC 'hive' arms; secBeat 'core'
+  encCleared 'hive' (ENC, the core's base)  -> secBeat 'hive'
+  padLive          (exit pad, all segments lit) -> the launch is armed
+The exit pad has ONE SEGMENT PER BEAT (5: fight1, cube, sphere, core, hive), each with a cable / beam from that beat's spot to the pad,
+lit in the order done. The HUD's "go here" = the next unlit segment's spot (secNext(sec) -> [x, y, z]).
+
+### 1. PUZZLE CORE tower + its beams
+- Footprint 30 x 30 m at the base, stepping in to 14 x 14 m at the top; **60 m** tall; at the slab centre (0, 0, 0).
+- Reach: a chain of wall runs up its faces -- a LEDGE every ~10 m (each 2-3 m deep, sized to the run's 9.6-11 m), 5-6 runs; the jetpack
+  from the street (46 m) must NOT reach the top (14 m short). Leave: jump / jetpack down to any roof, or the pad.
+- Top: a LAUNCH PAD (the skate park's 12l pad, solved for her gravity) aimed at the GRAVITY CUBE's near face.
+- Beams: two, top of the tower -> each sub-world's node, OFF until its nodeLit (dark cable, then a pink-white beam); a third from the
+  core's base to the exit pad's 'core' segment. Merged, 1 draw each.
+- Base: a door / shell that opens on coreOpen to the HIVE yard (ENC 'hive' inside it: hive + flyers + spiders).
+- Listens nodeLit cube / sphere; emits coreOpen at 2/2. Budget: **<= 20 draws, <= 40k tris** (beams included).
+
+### 2. GRAVITY CUBE world + its power node
+- **48 m** a side, rounded edges r 2-3 m; centre (-80, 119, 40) -> its underside **95 m** above the slab, 89 m out from the tower.
+- OWN GRAVITY: one GF.orb body { c, h: 24, r: 2.5 } (src/00b_gravity.js, the orbit sandbox's rounded-box field: up = away from the
+  inner box, so edges blend, no seam). The slab = the 'world' owner (normal down).
+- HAND-OVER (the existing orbit rules, O.R 10, O.B 5, hyst 1.25, turn 5 rad/s): she is CAPTURED when the cube pulls 1.25x harder than the
+  world -- within ~7-10 m of its skin (the tower pad's arc ends inside that). Her frame then TURNS onto the cube at 5 rad/s with her
+  momentum, heading and camera carried (parallel transport) -- no snap, no flip. TOUCH (within 1.2 m of its skin) always captures, so
+  she can never pass into it. Never re-owned while standing.
+- FALLING OFF: a jump (2.2 m) never leaves the 10 m reach -> she lands back on the cube. Only the jetpack / a pad past 10 m escapes:
+  the world takes her back (ESCAPE), her frame turns upright the same way, she falls 95 m to the slab -- **to check: fall damage /
+  landing from 95-120 m (not measured)**; the boots' hover should catch her.
+- Node: one POWER NODE on the face hidden from the tower (she must walk round -- 3-4 faces, ~7 s a face running); touching / shooting it
+  = nodeLit 'cube'. A second LAUNCH PAD on the cube's top face (in its gravity) aimed at the sphere.
+- Budget: **<= 15 draws, <= 30k tris** (rings, the node, the pad).
+
+### 3. GRAVITY SPHERE world + its node
+- **Radius 40 m** (once round: 251 m, 37 s running); centre (40, 160, 90) -> its underside **120 m** above the slab; 70 m skin to skin
+  from the cube (the jetpack's 59 m does not bridge it).
+- OWN GRAVITY: a GF.orb body with r = h = 40 (a rounded box with no inner box IS a sphere: up = away from the centre). The same
+  hand-over and falling-off rules as the cube; captured from the cube's pad arc (a cube -> sphere HOP, the frame carries on).
+- Node: on the far side from the cube's pad landing (half way round, ~18 s running), among small buildings / plants; nodeLit 'sphere'.
+- Leave: a return pad (or jump off with the jetpack) -> the world takes her; aim it at the tower roof (60 m) so the fall is short.
+- Budget: **<= 15 draws, <= 40k tris** (a faceted voxel ball + a few props).
+
+### 4. START pad + EXIT launch pad
+- START: a 30 m hex pad off the south edge near the west corner, centre (-200, 0, -275), a 20 m bridge to the slab (z -240 .. -260).
+  The drop-in (story layer) lands her on it. The calm first street runs 120 m north from the bridge to the crossroads (ENC 'fight1').
+- EXIT: a 30 m pad off the far (north-east) corner, centre (215, 0, 285) -- its edge 30 m past the slab's edge (the jetpack, 59 m), or
+  three floating steps 9 m apart (each a run double jump, 10.0 m). DEAD on arrival: 5 power segments (above), each with its cable.
+- THE LAUNCH (story layer: "up to Sector 02"): scripted, not ballistic -- a ballistic 245 m rise would need ~117 m/s off the pad.
+  Arc: straight up the pad's beam, easing to ~45 m/s, **245 m** high (13 m over Sector 02's top at 232 m), curving **115 m** west onto
+  Sector 02's START pad near its east edge; ~7 s; her pose held, the camera looking up at 02 as it comes. On padLive only.
+- Budget: **<= 8 draws, <= 12k tris** for both pads (segments + cables merged).
+
+## REUSABLE SECTORS (his rule, Dec 19 -- the slabs will populate the open world later)
+- A sector's layout is DATA: one placement table (tiles / buildings / props / ENC rows / puzzle parts / pads), built by ONE builder,
+  secBuild(table, { origin, rotY, story }). Nothing hand-placed in code.
+- Everything in it is relative to the slab's own origin + rotation (ENC centres, triggers, the core, the beams, the GF.orb bodies' centres),
+  so the same sector can be dropped anywhere, several times, turned, and still work. Event / ENC ids are namespaced per instance.
+- A standard edge and size (480 x 480 m, 12 m thick), so slabs sit side by side or float as islands.
+- The STORY layer is separate and switchable (story: false for world filler): the drop-in, the exit's launch to the next sector, the boss
+  link. Without it the pad is just a pad and the beats still play.
 
 ## LEVEL STRUCTURE (his, Dec 19): 3 SECTORS + a BOSS sector
 - A SECTOR = one floating slab (like his Sector 01 concept), ~8-12 min, with several beats of its own
@@ -126,7 +198,8 @@ Notes for Colin:
 
 ## Build plan (one beat at a time, his slice rule)
 1. ENC (encounter system) -- needed by every FIGHT. (Started Dec 19.)
-2. World 1 blockout: one contained space (tiles kit, city2 pieces), beats 0-2 first. Play, passes, then 3-5, then 6-9.
+2. World 1 blockout: one contained space (tiles kit, city2 pieces), beats 0-2 first. Play, passes, then 3-5, then 6-9. Built as a
+   REUSABLE SECTOR from the start (a placement table + secBuild, relative to its origin, the story layer separate: see above).
 3. Look passes once it plays well (reveal path, sky, mountains, night).
 4. World 2: a different place and a different new idea (sewers? a sphere world? a skate world?), his pick.
 
