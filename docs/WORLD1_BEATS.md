@@ -63,6 +63,18 @@ world (World 1's is the cables).
 - 9 OUT -> carry the core onto the EXIT launch pad -> launch to sector 02.
 - The RIDE beat moves to a later sector (the slab is too small for a bike chase), or a short skate line round the block.
 
+## LEVEL STRUCTURE (his, Dec 19): 3 SECTORS + a BOSS sector
+- A SECTOR = one floating slab (like his Sector 01 concept), ~8-12 min, with several beats of its own
+  (calm / fight / traversal / puzzle). Its exit launch pad SAVES progress: one sector = one phone sitting.
+- A LEVEL (world) = 3 sectors + a boss sector, ~30-40 min, built on ONE new idea (kishotenketsu):
+  1. SECTOR 1 teaches the idea safely (World 1: the beams + the gravity cube / sphere, one of each).
+  2. SECTOR 2 twists it (harder or turned around: beams bounced off mirrors, a gravity world hanging under the slab...).
+  3. SECTOR 3 combines it with something known (a beam puzzle mid-fight, or on skates).
+  4. BOSS SECTOR tests it all (the boss fight uses the idea: e.g. the octopus fights her across a gravity cube).
+- The game: aim for 6-8 levels, each with its own new idea.
+- Build order: Sector 01 first, refined until fun, then Sector 02, then 03, then the boss.
+- The beat chart above is now SECTOR 01 (its boss beat becomes a mini-boss or moves to the boss sector).
+
 ## Build plan (one beat at a time, his slice rule)
 1. ENC (encounter system) -- needed by every FIGHT. (Started Dec 19.)
 2. World 1 blockout: one contained space (tiles kit, city2 pieces), beats 0-2 first. Play, passes, then 3-5, then 6-9.
