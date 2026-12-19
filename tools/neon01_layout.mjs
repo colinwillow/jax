@@ -28,3 +28,35 @@ for (const roof of route.slice(1)) {
   }
 }
 console.log('Neon District: 480 m sector, four level roof gaps (5/9/5/9 m), no overlapping buildings');
+
+// Check the actual lift motion at phone and desktop timesteps. Ground contact
+// carries the rider, jumping releases them and the lower deck can be recalled.
+const {motion,zs}=runInNewContext(part('12s_neon01')+'\n({motion:neonPulseMotion,zs:NEON_LINE})',{location:{search:'?sb=neon01'},URLSearchParams});
+assert.equal(zs[1]-zs[0]-8,4.5);
+assert.equal(zs[2]-zs[1]-8,8.5);
+for(const fps of [24,30,60,120]){
+  const decks=zs.map((z,i)=>({z,top:[.16,5,9][i],collider:{max:{}},
+    matrix:{makeTranslation(x,y,z){this.y=y;}}}));
+  const step=motion(decks,[0,0,1600]);
+  const rider={pos:{x:-114,y:.16,z:1600+zs[0]},grounded:true};
+  const run=(n)=>{
+    for(let i=0;i<n*fps;i++){
+      step(rider,1/fps);
+      for(const d of decks.slice(0,2)) {
+        assert.equal(d.top,d.collider.max.y);
+        assert.equal(d.top,d.matrix.y);
+      }
+    }
+  };
+  run(2);
+  assert.ok(Math.abs(rider.pos.y-5)<1e-5);
+  rider.pos.z=1600+zs[1];
+  run(2);
+  assert.ok(Math.abs(rider.pos.y-9)<1e-5);
+  assert.equal(decks[0].top,.16);
+  rider.grounded=false;
+  run(3);
+  assert.ok(Math.abs(rider.pos.y-9)<1e-5);
+  assert.ok(Math.abs(decks[1].top-5)<1e-5);
+}
+console.log('Pulse line: synchronized deck and collision, carry, release and return at 24/30/60/120 Hz');

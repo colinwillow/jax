@@ -5,10 +5,10 @@ const browser = await chromium.launch({args:['--use-gl=angle','--use-angle=swift
 try {
   const page = await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
   const errors=[];
-  page.on('pageerror', e=>errors.push(e.message));
-  await page.route(/src\/12r_court\.js/,async route=>{
+  page.on('pageerror', e=>{errors.push(e.message);console.error(e.message)});
+  await page.route(/src\/12t_budget\.js/,async route=>{
     const response=await route.fetch();
-    await route.fulfill({response,body:await response.text()+'\n;window.neonTest={player,cells,explode,THREE,CONSD};\n'});
+    await route.fulfill({response,body:await response.text()+'\n;window.neonTest={player,cells,explode,THREE,CONSD,step:()=>update(1/30),keys,input,LCH,forward:()=>{camYaw=player.yaw=0}};\n'});
   });
   await page.addInitScript(()=>{localStorage.setItem('jax.fpschip','0');localStorage.setItem('jax.spkc','0');});
   await page.goto('http://127.0.0.1:8000/index.html?sb=neon01&go=1&noacct');
@@ -48,6 +48,58 @@ try {
   assert.equal(probe.closed,0);
   assert.deepEqual(gate,[7.1,7.1]);
   await page.screenshot({path:'/tmp/relay-open.png'});
+  const line=await page.evaluate(async()=>{
+    const S=JAX.w1.inst, {decks}=S.neon.pulse;
+    const {player:P,step}=window.neonTest;
+    const point=(x,y,z)=>new JAX.THREE.Vector3(x+S.O[0],y+S.O[1],z+S.O[2]);
+    P.pos.copy(point(-114,.17,-170)); P.vel.set(0,0,0); P.grounded=true;
+    for(let i=0;i<55;i++) step();
+    const atTop=P.pos.y;
+    JAX.camHook=cam=>{cam.position.copy(point(-123,14,-178));cam.lookAt(point(-114,5,-156));};
+    for(let i=0;i<5;i++) await new Promise(requestAnimationFrame);
+    let draws=0, triangles=0;
+    const pulse=S.neon.pulse;
+    for(const group of [pulse.visual,pulse.launch.g]) group.traverseVisible(m=>{
+      if(!m.isMesh) return;
+      draws++;
+      triangles+=(m.geometry.index?.count ?? m.geometry.attributes.position.count)/3*(m.isInstancedMesh?m.count:1);
+    });
+    return {atTop,draws,triangles,platforms:decks.map((d,i)=>[d.top,d.collider.max.y,pulse.body.instanceMatrix.array[16*i+13]])};
+  });
+  console.log(line);
+  await page.screenshot({path:'/tmp/neon-line.png',timeout:90000});
+  const run=await page.evaluate(()=>{
+    const S=JAX.w1.inst,{decks,launch}=S.neon.pulse;
+    const {player:P,step,forward,keys,input,LCH}=window.neonTest;
+    const z=()=>P.pos.z-S.O[2], trace=[];
+    const walk=()=>{forward(); keys.KeyW=true; step();};
+    const jump=()=>{input.jump=true;input.jumpSide='K';};
+    const waitLow=()=>{for(let i=0;i<220;i++){step();if(decks[1].top===5)break;}};
+    // Start at the boarding dwell. Drive with the same inputs as the route test.
+    if(decks[1].top===5)for(let i=0;i<65;i++)step();
+    waitLow();
+    for(let i=0;i<34 && z()<-166.5;i++)walk();
+    jump();
+    for(let i=0;i<48 && z()<-158.5;i++)walk();
+    keys.KeyW=false;
+    trace.push([z(),P.pos.y,P.grounded]);
+    for(let i=0;i<215;i++){step();if(decks[1].top===9)break;}
+    trace.push([z(),P.pos.y,P.grounded]);
+    for(let i=0;i<34 && z()<-154;i++)walk();
+    jump();
+    for(let i=0;i<78 && !LCH.F;i++){if(i===12)jump();walk();}
+    keys.KeyW=false;
+    trace.push([z(),P.pos.y,P.grounded]);
+    const fired=launch.n;
+    for(let i=0;i<160 && LCH.F;i++)step();
+    return {trace,fired,landing:z()};
+  });
+  console.log(run);
+  assert.ok(Math.abs(line.atTop-5)<.12);
+  assert.ok(line.draws===4 && line.triangles<10000);
+  for(const [top,collision,model] of line.platforms) assert.ok(top===collision && Math.abs(top-model)<1e-5);
+  assert.equal(run.fired,1);
+  assert.ok(Math.abs(run.landing+119)<3);
   const result=await page.evaluate(()=>{
     const {W1,inst:S,beat}=JAX.w1;
     if(W1.err) throw Error(W1.err);

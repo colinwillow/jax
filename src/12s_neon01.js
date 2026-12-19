@@ -88,7 +88,15 @@ function neonFacades(S) {
     }
     return {box,finish,group};
   }
-  const city=kit(root), box=city.box;
+  const city=kit(root), close=new Map();
+  let box=city.box;
+  // Keep silhouettes and roof lights in one batch. Fine facade trim is
+  // submitted only for the blocks near the camera.
+  function trimAt(x,z) {
+    const key=Math.floor(x/104)+','+Math.floor(z/104);
+    if(!close.has(key)) close.set(key,kit(root));
+    return close.get(key).box;
+  }
   // Staggered industrial blocks around the original route. Keep the two
   // approach streets and the northeast exit corridor clear.
   const solid=(x,y,z,w,h,d)=>{
@@ -102,6 +110,12 @@ function neonFacades(S) {
     box(x,h/2,z,w+.03,h,l+.03,iron);
     for(const s of [-1,1]) for(const t of [-1,1])
       box(x+s*(w/2-.3),h/2,z+t*(l/2-.3),.93,h,.93,ink);
+    // Keep a lit crown on distant buildings even after the bays cull.
+    if(!detail) for(const sign of [-1,1]) {
+      box(x,h-2,z+sign*l/2,w-3,.55,.21,0x3c9db2);
+      box(x+sign*w/2,h-2,z,.21,.55,l-3,0x3c9db2);
+    }
+    box=trimAt(x,z);
     for(let y=1.9;y<h-.8;y+=detail?3.3:5) {
       box(x,y-.99,z,w+.34,.37,l+.34,ink);
       for(const sign of [-1,1]) {
@@ -114,10 +128,13 @@ function neonFacades(S) {
           box(side,y,b+u,.22,1.18,detail?1.4:2.8,Math.sin(u*y+b)>.1?accent:0x403b63);
       }
     }
+    const trim=box;
+    box=city.box;
     box(x,h-.52,z,w+.65,.72,l+.65,ink);
     box(x,h-.47,z,w+.71,.14,l+.71,accent);
     box(x,h-.1,z,w+.28,.22,l+.28,steel);
     if (!detail) return;
+    box=trim;
     // Street-level roller doors, louvered returns and a striped rain hood.
     const facade=b-.26;
     box(x,1.7,facade,6.6,3.4,.32,ink);
@@ -141,6 +158,7 @@ function neonFacades(S) {
       box(sx,h*.5,b-.18,.5,h-.7,.46,steel);
       for(let y=1;y<h-1;y+=2) box(sx,y,b-.39,.69,.22,.21,edge);
     }
+    box=city.box;
   }
   for(const [a,b,c,d,,h,key] of S.T.boxes)
     if(key.startsWith('bld')) building(a,b,c,d,h,true);
@@ -157,6 +175,7 @@ function neonFacades(S) {
   for(const z of [-81,-76,-57,-48,-28]) box(-34,9.05,z,14,.08,.24,pink);
   // Break up the large empty roof planes with maintenance access tiles.
   for (const [a,b,c,d,,h,key] of S.T.boxes) if(key.startsWith('bld')) {
+    const box=trimAt((a+c)/2,(b+d)/2);
     const nx=Math.ceil((c-a)/4), nz=Math.ceil((d-b)/4);
     const w=(c-a)/nx,l=(d-b)/nz;
     for(let i=0;i<nx;i++) for(let j=0;j<nz;j++)
@@ -317,11 +336,15 @@ function neonFacades(S) {
     car.finish(); cars.push(car.group);
   }
   let distance=65;
+  // Sample the rail once. Avoid per-frame tangent probes and temporary vectors.
+  const pathSamples=Array.from({length:512},(_,i)=>frame(i/512).p);
   function transit(dt) {
     distance=(distance+dt*16)%trackLength;
     cars.forEach((car,i)=>{
-      const {p,yaw}=frame((distance-i*11.4)/trackLength);
-      car.position.copy(p); car.position.y+=2.52; car.rotation.y=yaw;
+      const u=((distance-i*11.4+trackLength)%trackLength)*512/trackLength;
+      const n=Math.floor(u), a=pathSamples[n], b=pathSamples[(n+1)%512];
+      car.position.lerpVectors(a,b,u-n); car.position.y+=2.52;
+      car.rotation.y=Math.atan2(b.x-a.x,b.z-a.z);
     });
   }
   transit(0);
@@ -352,16 +375,36 @@ function neonFacades(S) {
     lights.setColorAt(i,new THREE.Color(c));
   });
   root.add(lights);
+  const pulse=neonPulseLine(S,root,solid,paint);
   city.finish();
+  const trimMeshes=Array.from(close.values(),batch=>{
+    const mesh=batch.finish();
+    mesh.computeBoundingSphere();
+    return mesh;
+  });
+  function cull(view) {
+    const dx=view.x-S.O[0], dy=view.y-S.O[1], dz=view.z-S.O[2];
+    for(const mesh of trimMeshes) {
+      const {center:c,radius}=mesh.boundingSphere;
+      mesh.visible=(dx-c.x)**2+(dy-c.y)**2+(dz-c.z)**2 < (radius+93)**2;
+    }
+    const nearby=(dx+114)**2+(dy-6)**2+(dz+158)**2<135**2;
+    pulse.visual.visible=nearby;
+    pulse.launch.g.visible=nearby;
+  }
   let phase=0;
-  S.neon={tick(P,dt) {
+  S.neon={pulse,cull,tick(P,dt) {
+    cull(camera.position);
+    if (!GF.local && Math.abs(P.pos.z-S.O[2]+158)<110) pulse.advance(P,dt);
     transit(dt);
     const p=P.pos;
     if (!phase && Math.abs(p.x-S.O[0]-center)<2.05 && Math.abs(p.z-S.O[2]+235)<2.05 && Math.abs(p.y-S.O[1])<1.1) {
       phase=.001; plate.group.position.y=.04; message('GATE ONLINE','#70ffff');
       sfxSet('chime',.8,1,1);
     }
-    for(const [i,r] of rotors.entries()) r.rotation.z+=dt*(i===1?-1:1)*(phase?2.8:.5);
+    const spin=dt*(phase?2.8:.5);
+    rotors[0].rotation.z+=spin;
+    rotors[1].rotation.z-=spin;
     if(phase>0 && phase<1) {
       phase=Math.min(1,phase+dt*.65);
       const lift=7.1*phase*phase*(3-2*phase);
@@ -488,6 +531,141 @@ function neonMachinery(root,shutter,plate) {
   pad.add(new THREE.CylinderGeometry(1.88,2.07,.21,32),gun);
   pad.add(new THREE.CylinderGeometry(1.46,1.56,.1,16).translate(0,.13,0),silver);
   for(const r of [1.65,.91]) pad.add(ring(r,.07,0,0,0).rotateX(Math.PI/2).translate(0,.18,0),rose,true);
+  // The relay's sister substations flank the rhythm crossing. Swept copper
+  // bus ducts and glow strips bend around projecting inspection galleries.
+  const bays=shop(root);
+  for(const side of [-1,1]) {
+    const x=-114+15*side, z=side<0?-143:-139, h=side<0?10:12;
+    for(const dy of [-3.8,-.8]) {
+      const pts=[[x,h+dy,z-7],[x-side*1.5,h+dy,z-6],[x-side*2,h+dy,z],
+        [x-side*1.5,h+dy,z+6],[x,h+dy,z+7]];
+      bays.tube(pts,.28,gun);
+      bays.tube(pts.map(([a,b,c])=>[a-side*.25,b+.11,c]),.087,side<0?rose:cyan,true);
+    }
+    for(let i=-3;i<=3;i++) {
+      const dx=1.95-.052*i*i;
+      bays.add(new THREE.CylinderGeometry(.09,.13,3.1,6).translate(x-side*dx,h-2.35,z+2*i),silver);
+    }
+    for(const dz of [-8,8]) {
+      bays.tube([[x+side*3,h+1,z+dz],[x,h+.85,z+dz],[x-side*.7,h-1,z+dz],
+        [x-side*.7,2,z+dz],[x-side*1.1,.6,z+dz],[x-side*2,.4,z+dz]],.26,brass);
+    }
+    // Recessed inset glass follows the curved edge of the canopy.
+    bays.add(new THREE.CylinderGeometry(26,26,2.62,18,1,true,-side*Math.PI/2-.25,.5)
+      .translate(x+side*24.2,h-2.3,z),0x315776);
+  }
+  bays.finish();
   pad.finish();frame.finish();door.finish();
   return rotors;
+}
+
+// Pulse line. The deck is eight metres across. Edge gaps of 4.5 and 8.5 m
+// leave 1.2 and 1.5 m of margin at a run (docs/MOVE_TABLE.md).
+const NEON_LINE=[-170,-157.5,-141];
+function neonPulseMotion(decks,origin) {
+  let cycle=0, charge=0;
+  const ease=t=>t*t*(3-2*t);
+  return function advance(P,dt) {
+    const x=P.pos.x-origin[0]+114, z=P.pos.z-origin[2], y=P.pos.y-origin[1];
+    const standing=i=>P.grounded && Math.abs(y-decks[i].top)<.19 &&
+      Math.abs(x)<4.24 && Math.abs(z-NEON_LINE[i])<4.24;
+    // First lift stays up for the approach. Stepping off onto the street
+    // calls it back. A player jumping from the wall can land on it too.
+    const ride=standing(0), board=standing(1);
+    const call=ride || (Math.abs(x)<5 && Math.abs(z-NEON_LINE[0])<5 && y>1);
+    charge=Math.min(1,Math.max(0,charge+dt*(call ? .68 : -.9)));
+    cycle=(cycle+dt)%7;
+    const stroke=Math.min(1,Math.max(0,Math.min((cycle-2)/1.5,(7-cycle)/1.5)));
+    function move(d,top,rider) {
+      if(rider) P.pos.y+=top-d.top;
+      d.top=top;
+      d.matrix.makeTranslation(-114,top,d.z);
+      d.collider.max.y=origin[1]+top;
+
+    }
+    move(decks[0],.16+4.84*ease(charge),ride);
+    move(decks[1],5+4*ease(stroke),board);
+  };
+}
+
+function neonPulseLine(S,root,solid,paint) {
+  // Shared chamfered deck, concentric actuator sleeves and luminous indexing
+  // marks. Only the group transforms move. No mesh rebuild on the stroke.
+  const parts=[], marks=[];
+  function part(g,color,lit=false) {
+    const geo=g.index?g.toNonIndexed():g, c=new THREE.Color(lit?0xffffff:color).multiplyScalar(lit?1.7:1);
+    const a=new Float32Array(geo.attributes.position.count*3);
+    for(let i=0;i<a.length;i+=3)c.toArray(a,i);
+    geo.setAttribute('color',new THREE.BufferAttribute(a,3));
+    (lit?marks:parts).push(geo);
+  }
+  const corners=[[-3.4,-4],[3.4,-4],[4,-3.4],[4,3.4],[3.4,4],[-3.4,4],[-4,3.4],[-4,-3.4]];
+  const shape=new THREE.Shape(corners.map(([x,z])=>new THREE.Vector2(x,z)));
+  function layer(scale,y,h,c,lit) {
+    const g=new THREE.ExtrudeGeometry(shape,{depth:h,bevelSegments:1,bevelSize:.045,bevelThickness:.035});
+    part(g.rotateX(-Math.PI/2).scale(scale,1,scale).translate(0,y,0),c,lit);
+  }
+  layer(1,-.83,.59,0x38324f);
+  layer(.998,-.23,.08,0xff409d,true);
+  layer(.99,-.14,.105,0x8a819c);
+  const sleeve=(r,y,h,c)=>part(new THREE.CylinderGeometry(r,r,h,24).translate(0,y,0),c);
+  sleeve(3.55,-.93,.32,0x211e35);
+  sleeve(3.2,-1.15,.28,0xbdb5cd);
+  sleeve(2.82,-5.3,8.1,0x47475e);
+  for(let i=0;i<12;i++) {
+    const a=i*Math.PI/6;
+    part(new THREE.BoxGeometry(.38,7.95,.32).translate(0,-5.3,2.84).rotateY(a),0xa68768);
+    part(new THREE.BoxGeometry(.18,7.81,.1).translate(0,-5.3,3.03).rotateY(a),0x62eeff,true);
+    part(new THREE.BoxGeometry(.23,.05,.66).translate(0,.045,2.81).rotateY(a),0xff65bb,true);
+  }
+  for(const r of [2.24,3.36])
+    part(new THREE.TorusGeometry(r,.062,5,40).rotateX(Math.PI/2).translate(0,.055,0),0xff55ba,true);
+  for(const s of [-1,1]) for(const z of [-.58,.58])
+    part(new THREE.BoxGeometry(1.67,.06,.34).rotateY(s*.57).translate(s*.68,.07,z),0xffecba,true);
+  // Broken brass skirt and recessed vents around the motor.
+  for(let i=0;i<8;i++) {
+    const yaw=Math.PI*i/4;
+    part(new THREE.TorusGeometry(3.16,.16,5,7,.57).rotateZ(yaw).rotateX(Math.PI/2).translate(0,-1.29,0),0xda965b);
+    if(i<4) for(const s of [-1,1])
+      part(new THREE.BoxGeometry(.36,.28,.15).translate(s*.49,-.52,4).rotateY(yaw*2),0x221b39);
+  }
+  part(new THREE.TorusGeometry(3.47,.105,6,32).rotateX(Math.PI/2).translate(0,-.94,0),0xffab44,true);
+  const visual=new THREE.Group();
+  root.add(visual);
+  const body=new THREE.InstancedMesh(mergeGeometries(parts),paint,3);
+  const signal=new THREE.InstancedMesh(mergeGeometries(marks),new THREE.MeshBasicMaterial({vertexColors:true}),3);
+  visual.add(body,signal);
+  const decks=NEON_LINE.map((z,i)=>{
+    const top=[.16,5,9][i];
+    return {top,z,matrix:new THREE.Matrix4().makeTranslation(-114,top,z),
+      collider:solid(-114,-.2,z,8,top+.2,8)};
+  });
+  // Both batches have the same three translations. Fixed bounds enclose
+  // the entire stroke so the low starting pose never culls a raised lift.
+  signal.instanceMatrix=body.instanceMatrix;
+  for(const mesh of [body,signal]) mesh.boundingSphere=new THREE.Sphere(new THREE.Vector3(-114,1,-156),24);
+  const point=(x,y,z)=>new THREE.Vector3(...S.O).add(new THREE.Vector3(x,y,z));
+  const launch=lchMake({id:S.id+':pulse',p:point(-114,9,-141),to:{p:point(-114,.35,-119)},apex:5,steerR:2});
+  const motion=neonPulseMotion(decks,S.O);
+  const tint=new THREE.Color(0xff65bb);
+  for(let i=0;i<3;i++) {
+    body.setMatrixAt(i,decks[i].matrix);
+    signal.setColorAt(i,tint);
+  }
+  let previous=-1;
+  return {decks,visual,body,launch,advance(P,dt){
+    const a=decks[0].top,b=decks[1].top;
+    motion(P,dt);
+    if(a!==decks[0].top || b!==decks[1].top) {
+      for(let i=0;i<2;i++) body.setMatrixAt(i,decks[i].matrix);
+      body.instanceMatrix.needsUpdate=true;
+    }
+    const state=decks[1].top>8.7?2:decks[1].top<5.3?0:1;
+    if(previous!==state) {
+      // Cool cyan at boarding, amber in transit, pink for the double jump.
+      signal.setColorAt(1,tint.setHex([0x67ffff,0xffac51,0xff479f][state]));
+      signal.instanceColor.needsUpdate=true;
+      previous=state;
+    }
+  }};
 }
