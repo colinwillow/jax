@@ -212,7 +212,10 @@ function w1cSbStand() { const O = W1CV(W1C.origin), rotY = W1C.rot, R = v => v.c
   const pad = new THREE.Mesh(new THREE.TorusGeometry(1.3, .1, 6, 6), padM); pad.rotation.x = Math.PI / 2; pad.position.copy(R(new THREE.Vector3(-4, 60.08, 0))); scene.add(pad); W1C.stand.push({ m: pad, b: null }); W1C.padP = R(new THREE.Vector3(-4, 60, 0)); }
 function w1cSbBuild() { W1C.built = true; ENEMY.on = false; try { enemyHide(); } catch (e) {} TIME.mode = W1C.night ? 'NIGHT' : 'DAY';
   const O = W1CV(W1C.origin); w1cSbStand(); W1C.home = W1CV([4, 60.05, 0]).applyAxisAngle(new THREE.Vector3(0, 1, 0), W1C.rot).add(O);
-  W1C.inst = w1CubeBuild(W1CUBE, { origin: O, rotY: W1C.rot, sec: 'sb', home: W1C.home }); w1cSbHome(); }
+  W1C.inst = w1CubeBuild(W1CUBE, { origin: O, rotY: W1C.rot, sec: 'sb', home: W1C.home }); w1cSbHome();
+  if (/[?&]w1c=parts\b/.test(location.search)) w1cSbParts(true); }
+// the PARTS SHEET (05zp): the cube kit's parts on a shelf on the stand-in slab, sector frame (-165, 0, 115)
+function w1cSbParts(on) { if (!on) { w1ckSheetDrop(); return; } const O = W1CV(W1C.origin), at = W1CV([-165, 0, 115]).applyAxisAngle(new THREE.Vector3(0, 1, 0), W1C.rot).add(O); w1ckSheet(at, W1C.rot); }
 function w1cSbHome() { const P = player, H = W1C.home; if (GF.kind !== 'flat') orbFlat(true); P.pos.copy(H); P.vel.set(0, 0, 0); P.safe = H.clone(); P.grounded = true; W1C.fl = null;
   const c = W1C.inst.c; camYaw = P.yaw = Math.atan2(c.x - H.x, c.z - H.z); camLook.copy(P.pos); camPos.copy(P.pos).add(new THREE.Vector3(-Math.sin(P.yaw) * 6, 3, -Math.cos(P.yaw) * 6)); }
 function w1cSbRebuild() { if (W1C.inst) w1CubeDispose(W1C.inst); W1C.inst = null; GF.orb = null; GF.kind = 'flat'; w1cSbBuild(); }
@@ -245,6 +248,7 @@ setTimeout(() => { if (!W1C.sb || typeof perfRow !== 'function') return; const B
   B(() => 'NODE ' + (W1C.inst && W1C.inst.lit ? 'LIT (tap: reset)' : 'DARK'), () => { const I = W1C.inst; if (!I) return; I.lit = false; I.nodeM.color.setRGB(.16, .12, .24); I.coreM.color.setHex(0x2a2236); I.coreM.emissiveIntensity = 0; });
   B(() => 'DRESSING ' + (W1C.dress ? 'ON' : 'OFF'), () => { W1C.dress = !W1C.dress; const I = W1C.inst; if (I) for (const m of [I.fac, I.roof, I.neon, ...I.ringG]) m.visible = W1C.dress; });
   B(() => 'RINGS TURN ' + (W1C.rings ? 'ON' : 'OFF'), () => { W1C.rings = !W1C.rings; });
+  B(() => 'PARTS SHEET ' + (W1CK.sheet ? 'ON' : 'OFF'), () => { w1cSbParts(!W1CK.sheet); });
   B(() => 'SECTOR TURN ' + Math.round(W1C.rot * 180 / Math.PI) + ' deg', () => { W1C.rot = (W1C.rot + Math.PI / 2) % (Math.PI * 2); w1cSbRebuild(); });
   const st = document.createElement('div'); st.style.cssText = 'font:11px monospace;color:#cfe;padding:4px;white-space:pre-wrap'; perfRow('MISC', st);
   setInterval(() => { const I = W1C.inst; if (!I || !GF.orb) return; st.textContent = `W1 CUBE: owner ${GF.orb.own} | skin ${orbDist(I.body, player.pos).toFixed(1)} m | node ${I.lit ? 'LIT' : 'dark'} | piece ${I.draws} draws ${I.tris} tris\n` + W1C.log.slice(-4).join('\n'); }, 500); }, 0);
