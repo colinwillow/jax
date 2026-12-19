@@ -50,3 +50,14 @@ are lit. It uses your `secBeat` / `secOn` / `secEmit` when they exist (`typeof` 
 
 Cost (the sandbox's whole piece, `JAX.w1p.cost()`): 13 draws, ~4.1k tris = start 2 + exit 4 (5 when lit beams show) + 4 launchers x 2
 (the start + exit pads with the exit's launcher: 8 draws, inside spec 4's <= 8; the tower / cube / sphere launchers count in those pieces).
+
+## Build 2295 fixes (from the layout worker's ?sb=world1 run)
+
+- **A gravity-body target keeps flying through the capture.** The flight is written in the body's frame while it turns her, and it lets go only within `skin` m (3 by default) of the body's skin, or at the path's end, arriving at `vLand` (16 m/s for an orb row). Before this it let go AT the capture, at the edge of the sphere's 24 m reach at 29 m/s, and she flew back out.
+- **A launcher on a tilted surface leaves along its own up first**, so the arc never cuts back through the body it stands on. The "blocked" check is off for the first 10 m and 0.6 s, and while the target body owns her.
+- **Landing on a launcher never re-fires it** until she has stepped off its deck once. Before this, the sphere's return aimed at the tower roof re-fired the tower's pad.
+- Measured in the sandbox, with a sphere stand-in (r 40, its own reach R 24 / B 8):
+  - D, cube top -> INTO the sphere: captured at 2.3 s, let go at 3.1 s 2.7 m off the skin at 18.1 m/s, standing on the sphere.
+  - E, the sphere's underside socket -> the tower roof, from a standing start on it: 4.65 s, landed and stayed on the roof.
+  - The camera never came within 3.5 m of her chest during or after those flights (no inside-her frame).
+  - The exit pad turned a quarter (rotY pi/2): lit, live, and the lift landed at 6.3 m/s on the 02 pad.

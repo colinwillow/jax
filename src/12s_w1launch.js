@@ -63,7 +63,10 @@ function lchS(F, t) { const u = Math.min(1, t / F.T); if (F.kind === 'arc') retu
 // plan a flight from a to b (world). arc: the apex over the higher end along U (world up); the quadratic's control solved for that peak; T from LCH.g
 function lchPlan(L, a, b) { const F = { L, kind: L.path, P0: a.clone(), P3: b.clone(), P1: new THREE.Vector3(), P2: new THREE.Vector3(), U: _lnchY.clone() };
   if (F.kind === 'arc') { const ya = a.y, yb = b.y, H = Math.max(ya, yb) + Math.max(2, L.apex), c = H + Math.sqrt(Math.max(0, (H - ya) * (H - yb)));
-    const C = _lnchA.set((a.x + b.x) / 2, c, (a.z + b.z) / 2); F.P1.copy(a).lerp(C, 2 / 3); F.P2.copy(b).lerp(C, 2 / 3); F.T = Math.sqrt(2 * (2 * c - ya - yb) / LCH.g); F.H = H; }
+    const C = _lnchA.set((a.x + b.x) / 2, c, (a.z + b.z) / 2); F.P1.copy(a).lerp(C, 2 / 3); F.P2.copy(b).lerp(C, 2 / 3); F.T = Math.sqrt(2 * (2 * c - ya - yb) / LCH.g); F.H = H;
+    /* (2291 fix, the sphere's return socket) a launcher on a TILTED surface leaves along its own up first: the first control point is pushed out along the
+       surface normal, so the arc never cuts back through the body it stands on */
+    if (L.up.y < .9) { const k = Math.max(10, F.P1.distanceTo(a)); F.P1.copy(a).addScaledVector(L.up, k); } }
   else { const H = L.H || 245, top = a.y + H; F.P1.set(a.x, a.y + H * 1.05, a.z); F.P2.set(b.x + (a.x - b.x) * .18, top + 26, b.z + (a.z - b.z) * .18); F.T = L.T || 7.5; F.H = top; }
   return F; }
 // ---- FIRE
@@ -76,8 +79,12 @@ function lchFire(L, P) { const F = lchPlan(L, _lnchB.copy(L.p).addScaledVector(L
   return F; }
 // ---- per frame, before her move: the trigger; in flight: the stick read, then eaten (nothing else moves her)
 function lchPre(P, dt) { LCH.frame++; LCH.dt = dt; const F = LCH.F;
+  if (LCH.snap) { const L = LCH.snap; LCH.snap = null; if (GF.local) gfL(_lnchA.copy(L.p).addScaledVector(L.up, .05), P.pos); else P.pos.copy(L.p).addScaledVector(L.up, .05); P.vel.set(0, 0, 0); return; }   /* (debug: JAX.w1p.snap) */
   if (!F) { if (!LCH.list.length || !P.grounded || P.kd || selecting) return; const W = lchWorldPos(P, _lnchE), now = performance.now();
-    for (const L of LCH.list) { if (!L.live || now < L.cd) continue; _lnchA.subVectors(W, L.p); const h = _lnchA.dot(L.up); if (h < -.4 || h > 1.6) continue; _lnchA.addScaledVector(L.up, -h); if (_lnchA.length() < L.r) { lchFire(L, P); break; } }
+    let on = null; for (const L of LCH.list) { if (!L.live || now < L.cd) continue; _lnchA.subVectors(W, L.p); const h = _lnchA.dot(L.up); if (h < -.4 || h > 1.6) continue; _lnchA.addScaledVector(L.up, -h); if (_lnchA.length() < L.r) { on = L; break; } }
+    /* (2291) a flight that LANDS on a launcher never fires it again by itself (the sphere's return aimed at the tower roof re-fired the tower's pad): it waits
+       until she has stepped off its deck once */
+    if (LCH.lock && on !== LCH.lock) LCH.lock = null; if (on && on !== LCH.lock) lchFire(on, P);
     if (!LCH.F) return; }
   const G = LCH.F; if (G.ph !== 'fly') return;
   G.mx = input.move.x || 0; G.my = input.move.y || 0; G.tap = G.tap || !!input.jump;
@@ -103,8 +110,11 @@ function lchPost(P, dt) { const F = LCH.F; if (!F) return;
   if (F.spinT >= 0) { F.spinT += dt; const k = Math.min(1, F.spinT / .6), e = k * k * (3 - 2 * k); F.spin = F.spin0 + F.spinDir * Math.PI * 2 * e; if (k >= 1) { F.spinT = -1; F.spin = 0; } }
   F.bank += (-F.mx * .55 - F.bank) * (1 - Math.exp(-5 * dt));
   // the end: the target body captured her / the end of the path / something solid ahead
-  const capt = L.to.orb != null && GF.orb && GF.orb.own === L.to.orb, end = u >= 1, late = u > .86;
-  let hit = false; if (!capt && !end && F.t > .25 && typeof solidAt === 'function') { _lnchC.copy(_lnchA).addScaledVector(_lnchB, dt * 2); try { hit = solidAt(_lnchC) || solidAt(_lnchD.copy(_lnchC).addScaledVector(F.U, 1)); } catch (e) {} }
+  /* (2291 fix, the cube -> sphere hop: captured at the edge of the sphere's 24 m reach at 29 m/s, she flew back out of it) a gravity-body target keeps the
+     FLIGHT going through the capture (written in the body's frame while it turns her) and lets go only within L.skin m of its skin, or at the path's end */
+  const B = L.to.orb != null && GF.orb ? GF.orb.bodies[L.to.orb] : null, own = !!B && GF.orb.own === L.to.orb; if (own && F.captT == null) F.captT = F.t;
+  const capt = own && typeof orbDist === 'function' && orbDist(B, _lnchA) < (L.skin || 3), end = u >= 1, late = u > .86;
+  let hit = false; if (!capt && !end && !own && F.t > .6 && _lnchA.distanceTo(F.P0) > 10 && typeof solidAt === 'function')   /* (not off its own deck, not inside the target's frame) */ { _lnchC.copy(_lnchA).addScaledVector(_lnchB, dt * 2); try { hit = solidAt(_lnchC) || solidAt(_lnchD.copy(_lnchC).addScaledVector(F.U, 1)); } catch (e) {} }
   F.pW.copy(_lnchA); F.vW.copy(_lnchB); F.vMax = Math.max(F.vMax, _lnchB.length()); F.hMax = Math.max(F.hMax, _lnchA.y);
   if (capt || end || hit) { lchRelease(P, F, capt ? 'captured' : hit && !late ? 'blocked' : 'end'); return; }
   lchPut(P, _lnchA, _lnchB); lchWind(.35 + .65 * Math.min(1, _lnchB.length() / 40)); }
@@ -112,10 +122,10 @@ function lchPost(P, dt) { const F = LCH.F; if (!F) return;
 function lchPut(P, pw, vw) { if (GF.local && typeof gfL === 'function') { gfL(pw, P.pos); P.vel.copy(vw).applyQuaternion(_lnchQ.copy(GF.Qd).invert()); } else { P.pos.copy(pw); P.vel.copy(vw); }
   P.grounded = false; P.air = Math.max(P.air || 0, .6); P.jumps = 2; P.dropPeak = 0; P.jumpT = 9;
   const h = Math.hypot(P.vel.x, P.vel.z); if (h > .5) P.yaw = Math.atan2(P.vel.x, P.vel.z); }
-function lchRelease(P, F, why) { F.ph = 'out'; F.why = why; F.out = 0; const v = why === 'blocked' ? _lnchC.copy(F.vW).multiplyScalar(.4) : _lnchC.copy(F.vW);
-  if (why !== 'captured') lchPut(P, F.pW, v); else { if (GF.local) P.vel.copy(v).applyQuaternion(_lnchQ.copy(GF.Qd).invert()); else P.vel.copy(v); P.grounded = false; }
+function lchRelease(P, F, why) { F.ph = 'out'; LCH.lock = LCH.list.find(L => L !== F.L && L.p.distanceTo(F.pW) < L.r + 3) || null; F.why = why; F.out = 0; const v = why === 'blocked' ? _lnchC.copy(F.vW).multiplyScalar(.4) : _lnchC.copy(F.vW);
+  lchPut(P, F.pW, v);
   P.dropPeak = 0; try { sfxSet('whoosh', .45, 1.2, 1.4); } catch (e) {}
-  LCH.last = { id: F.L.id, why, T: +F.T.toFixed(2), t: +F.t.toFixed(2), vMax: +F.vMax.toFixed(1), vEnd: +F.vW.length().toFixed(1), top: +F.hMax.toFixed(1), steer: +F.s.length().toFixed(1), spins: F.spins || 0, at: F.pW.toArray().map(x => +x.toFixed(1)) }; }
+  LCH.last = { id: F.L.id, why, T: +F.T.toFixed(2), t: +F.t.toFixed(2), vMax: +F.vMax.toFixed(1), vEnd: +F.vW.length().toFixed(1), top: +F.hMax.toFixed(1), steer: +F.s.length().toFixed(1), spins: F.spins || 0, captT: F.captT != null ? +F.captT.toFixed(2) : null, skin: F.L.to.orb != null && GF.orb && typeof orbDist === 'function' ? +orbDist(GF.orb.bodies[F.L.to.orb], F.pW).toFixed(1) : null, at: F.pW.toArray().map(x => +x.toFixed(1)) }; }
 // ---- AT RENDER (chained onto scene.onBeforeRender, re-chained if something replaced it): her pose, the camera, the speed lines
 function lchHook() { if (scene.onBeforeRender === LCH.hookFn) return; const prev = scene.onBeforeRender;
   LCH.hookFn = function (...a) { try { lchRender(); } catch (e) { if (!LCH.err) { LCH.err = String(e && e.stack || e).slice(0, 300); console.warn('launcher', e); } } if (prev) return prev.apply(this, a); }; scene.onBeforeRender = LCH.hookFn; }
@@ -141,7 +151,8 @@ function lchPose(F) { const P = player, w = F.wk; if (!model) return; const rc =
   aim(bn.ul, bn.ll, S.leg, 1); aim(bn.ll, bn.fl, S.shin, 1); aim(bn.ur, bn.lr, S.leg, -1); aim(bn.lr, bn.fr, S.shin, -1); }
 // (the camera is applied at the END of update, not at render: the hero is drawn in a pass that reads the camera as update left it)
 update = (up => function (dt) { const r = up.apply(this, arguments); try { const F = LCH.F; if (F || LCH.cw > .002) { const d = Math.min(.1, dt), want = F && F.ph === 'fly' && LCH.sw.cam ? 1 : 0;
-  LCH.cw += (want - LCH.cw) * (1 - Math.exp(-(want ? 5 : 3) * d)); if (LCH.cw > .002 && F && !selecting) lchCam(F, d); } } catch (e) { if (!LCH.err) LCH.err = String(e && e.stack || e).slice(0, 300); } return r; })(update);
+  LCH.cw += (want - LCH.cw) * (1 - Math.exp(-(want ? 5 : 3) * d)); if (LCH.cw > .002 && F && !selecting) lchCam(F, d); }
+  if (F || (LCH.logT = (LCH.logT || 0) - dt) > 0) { if (F) LCH.logT = 3; const P = player, L = LCH.camLog || (LCH.camLog = []); L.push([+(performance.now() / 1000).toFixed(2), +camera.position.distanceTo(_lnchF.copy(P.pos).addScaledVector(camera.up, 1.1)).toFixed(2), +LCH.cw.toFixed(2), F ? F.ph : '-', GF.orb ? GF.orb.own : null]); if (L.length > 400) L.shift(); } }   /* (debug) the camera's distance to her chest, per frame, through a flight + 3 s after */ catch (e) { if (!LCH.err) LCH.err = String(e && e.stack || e).slice(0, 300); } return r; })(update);
 // THE CAMERA: behind + above along the flight, looking ahead; late in the flight it turns to the landing; a FOV rush with speed
 function lchCam(F, dt) { const P = player, W = P.pos /* (world at render) */, v = F.ph === 'fly' ? F.vW : F.vW, cw = LCH.cw, sp = v.length();
   const d = _lnchA.copy(v); d.y *= .45; if (d.lengthSq() < 1e-4) d.set(0, 0, 1); d.normalize(); const u = F.sp, up = camera.up;

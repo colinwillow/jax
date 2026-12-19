@@ -32,9 +32,14 @@ const srv = spawn('python3', ['-m', 'http.server', String(PORT)], { cwd: ROOT, s
     if (want('drop')) { await p.evaluate(() => JAX.w1p.go('start')); await W(1000); await p.evaluate(() => JAX.w1p.sb().I.start.dropIn(60)); await shot('drop_1', 2500); await shot('drop_2', 3500); for (let i = 0; i < 80; i++) { if (await p.evaluate(() => JAX.player.grounded)) break; await W(250); } await shot('drop_land', 1500); await stat('drop-in landed'); }
     if (want('B')) { await p.evaluate(() => JAX.w1p.go('B')); await W(1500); await fly('sb01:B', 'B', [.15, .5, .85]); await W(2500); await shot('B_oncube', 0); await stat('B on cube'); }
     if (want('C')) { await fly('sb01:C', 'C', [.2, .6]); }
-    if (want('exit')) { await p.evaluate(() => JAX.w1p.go('exit')); await W(1500); await cam([85, 252, 538], [55, 240, 566]); await shot('exit_dead', 1200); await stat('exit dead');
+    const camlog = async tag => { const L = await p.evaluate(() => { const L = JAX.lch.LCH.camLog || []; JAX.lch.LCH.camLog = []; return L; }); const out = L.filter(r => r[3] === 'out' || r[3] === '-'); console.log(JSON.stringify({ tag: tag + ' camera', frames: L.length, minDistInFlight: Math.min(...L.filter(r => r[3] === 'fly').map(r => r[1])), minDistAfter: out.length ? Math.min(...out.map(r => r[1])) : null, under1m: L.filter(r => r[1] < 1).map(r => r.slice(1)) })); };
+    const auto = async (k, tag, us) => { await p.evaluate(k => JAX.w1p.go(k), k); for (let i = 0; i < 80; i++) { if (await p.evaluate(() => !!JAX.lch.F() || (JAX.player.grounded && window.GF && GF.orb && GF.orb.own !== 'world'))) break; await W(150); } if (!(await p.evaluate(() => !!JAX.lch.F()))) { await W(600); console.log('snap', await p.evaluate(k => JAX.w1p.snap(k), k)); } for (let i = 0; i < 200; i++) { if (await p.evaluate(() => !!JAX.lch.F())) break; await W(100); } for (const u of us) { await at(u); await shot(tag + '_' + Math.round(u * 100), 0); } await done(); await W(2500); await shot(tag + '_land', 0); await stat(tag + ' done'); await camlog(tag); };
+    if (want('D')) await auto('D', 'D', [.2, .6, .9]);
+    if (want('E')) await auto('E', 'E', [.1, .5, .9]);
+    if (want('B2')) { await p.evaluate(() => { JAX.w1p.go('B'); JAX.lch.LCH.camLog = []; }); await W(1500); await fly('sb01:B', 'B2', [.5]); await camlog('B2'); }
+    if (want('exit')) { await p.evaluate(() => JAX.w1p.go('exit')); await W(1500); await cam([153, 254, 438], [123, 240, 460]); await shot('exit_dead', 1200); await stat('exit dead');
       await p.evaluate(() => { JAX.w1p.beat('fight1'); JAX.w1p.beat('cube'); }); await shot('exit_2of5', 900);
-      await cam([150, 300, 470], [40, 270, 540]); await shot('exit_cables', 1200);
-      await p.evaluate(() => { JAX.w1p.beat('sphere'); JAX.w1p.beat('core'); JAX.w1p.beat('hive'); }); await cam([85, 252, 538], [55, 240, 566]); await shot('exit_live', 1200); await stat('exit live'); await cam(null); await W(800);
+      await cam([200, 305, 360], [80, 270, 470]); await shot('exit_cables', 1200);
+      await p.evaluate(() => { JAX.w1p.beat('sphere'); JAX.w1p.beat('core'); JAX.w1p.beat('hive'); }); await cam([153, 254, 438], [123, 240, 460]); await shot('exit_live', 1200); await stat('exit live'); await cam(null); await W(800);
       await fly('sb01:exitLaunch', 'X', [.1, .35, .6, .85]); }
   } finally { await b.close(); srv.kill(); } })().catch(e => { console.error('w1pshot:', e.message); srv.kill(); process.exit(1); });

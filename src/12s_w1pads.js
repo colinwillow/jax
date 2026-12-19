@@ -111,7 +111,7 @@ const _w1A = new THREE.Vector3();
 function w1padsBuild(rows, o = {}) { const I = { sec: o.sec || 'sec01', story: o.story, root: new THREE.Group(), launchers: [], start: null, exit: null }; I.root.name = 'w1 pads ' + I.sec; scene.add(I.root);
   const X = w1pXf({ origin: o.origin || new THREE.Vector3(), rotY: o.rotY || 0 });
   for (const r of rows) { if (r.kind === 'w1start') I.start = w1pStart(r, X, I); else if (r.kind === 'w1exit') I.exit = w1pExit(r, X, I);
-    else if (r.kind === 'w1launch') I.launchers.push(lchMake({ id: I.sec + ':' + r.id, p: X.p(r.at), up: X.d(r.up || [0, 1, 0]).normalize(), to: { p: X.p(r.to), orb: r.orb ?? null }, apex: r.apex ?? 16, steerR: r.steerR ?? 8, parent: I.root })); }
+    else if (r.kind === 'w1launch') I.launchers.push(lchMake({ id: I.sec + ':' + r.id, p: X.p(r.at), up: X.d(r.up || [0, 1, 0]).normalize(), to: { p: X.p(r.to), orb: r.orb ?? null }, apex: r.apex ?? 16, steerR: r.steerR ?? 8, vLand: r.vLand ?? (r.orb != null ? 16 : 22), skin: r.skin ?? 3, parent: I.root })); }   /* (a gravity body: a softer arrival, let go 3 m off its skin) */
   I.next = () => I.exit ? I.exit.next() : null;
   I.tick = dt => { const E = I.exit; if (!E) return; if (E.pop) { E.pop.t += dt; if (E.pop.t > .6) E.pop = null; }
     if (E.live && E.beamM) { const k = .6 + .4 * Math.sin(performance.now() / 260); E.beamM.material.opacity = .55 + .3 * k; } };
@@ -135,18 +135,26 @@ function w1pSandbox() { W1P.built = true; const Y = W1P.Y, O = new THREE.Vector3
     const st = { min: cc.clone().subScalar(ch), max: cc.clone().addScalar(ch), m: null, cz: 1, czI: 0 }; STATIC.push(st); sb.statics.push(st);
     GF.cube.c.copy(cc); GF.cube.h = ch; GF.cube.r = cr; GF.hs = ch; GF.g = 1; if (GF.rc) GF.rc.lift = 0;
     GF.orb = { bodies: [sb.cube], ws: [], own: 'world', y0: O.y, ceil: 1e4, band: 12, R: 10, B: 5, gC: 2, hyst: 1.25, touch: 1.2, drift: .12, turn: 5, turnAcc: 18, wOwn: 1, ww: 1, wc: 0, log: [], home: new THREE.Vector3(-50, 0, -75).add(O) }; }
+  // the GRAVITY SPHERE stand-in: radius 40 (a rounded box with no inner box), its own reach R 24 / B 8 like piece 3's, centre (80, 160, 150) (the spec's (40, 160, 90)
+  // from a tower at (0, 0, 0)); its RETURN socket on its lower side, its up = the ball's normal there (42 % of the way from the landing side to the tower)
+  { const sc = new THREE.Vector3(80, 160, 150).add(O), sR = 40, m = new THREE.Mesh(new THREE.SphereGeometry(sR, 32, 20), new THREE.MeshStandardMaterial({ color: 0x3f8fc8, roughness: .85, emissive: 0x0a2a44, emissiveIntensity: .4 }));
+    m.position.copy(sc); m.receiveShadow = true; scene.add(m); sb.meshes.push(m); sb.sph = { c: sc, h: sR, r: sR, R: 24, B: 8 }; GF.orb.bodies.push(sb.sph);
+    const land = new THREE.Vector3(-40, 119, 100).add(O).sub(sc).normalize(), tw = new THREE.Vector3(40, 60, 60).add(O).sub(sc).normalize();
+    sb.sphLand = sc.clone().addScaledVector(land, sR).sub(O); sb.sphN = land.clone().lerp(tw, .62).normalize(); sb.sphSock = sc.clone().addScaledVector(sb.sphN, sR).sub(O); }
   // Sector 02's start pad stand-in, 232 m over the exit pad, 115 m west
-  box(-60 - 20, 232 - 12, 165 - 20, -60 + 20, 232, 165 + 20);
+  box(8 - 20, 232 - 12, 60 - 20, 8 + 20, 232, 60 + 20);
   // stand-in beat spots (small posts): fight1 (a crossroads), cube (its node face), sphere (in the sky), core (the tower base), hive (by the tower)
   const beats = { fight1: [-30, 0, 60], cube: [-40, 119, 76], sphere: [70, 160, 150], core: [40, 0, 52], hive: [20, 0, 90] };
   for (const [k, b] of Object.entries(beats)) if (b[1] < 1) box(b[0] - .6, 0, b[2] - .6, b[0] + .6, 2.4, b[2] + .6);
   // THE PIECE, from its placement table (sector frame = the sandbox's O)
   const rows = [
     { kind: 'w1start', at: [-50, 0, -75], bridge: [-60, -40], bridgeW: 8, gap: [-52.5, -47.5] },   /* (the layout's row shape: bridge + gap z in the sector frame) */
-    { kind: 'w1exit', at: [55, 0, 165], beats, steps: true, to: [-60, 232, 165] },
+    { kind: 'w1exit', at: [123, 0, 60], rotY: Math.PI / 2, beats, steps: true, to: [8, 232, 60] },   /* (off the slab's EAST side, a quarter turn: its steps face the slab; clear of the sphere stand-in) */
     { kind: 'w1launch', id: 'A', at: [-20, 0, 20], to: [36, 60, 56], apex: 14 },
     { kind: 'w1launch', id: 'B', at: [40, 60, 60], to: [-16, 128, 100], orb: 0, apex: 12 },
     { kind: 'w1launch', id: 'C', at: [-40, 143, 100], up: [0, 1, 0], to: [10, 0, 30], apex: 10 },
+    { kind: 'w1launch', id: 'D', at: [-30, 143, 108], up: [0, 1, 0], to: sb.sphLand.clone().add(new THREE.Vector3(-40, 119, 100).add(O).sub(sb.sph.c).normalize().multiplyScalar(2)).toArray(), orb: 1, apex: 18 },   /* cube top -> INTO the sphere */
+    { kind: 'w1launch', id: 'E', at: sb.sphSock.toArray(), up: sb.sphN.toArray(), to: [40, 60.4, 60], apex: 10 },   /* the sphere's tilted return socket -> the tower roof */
   ];
   sb.I = w1padsBuild(rows, { origin: O, rotY: 0, sec: 'sb01', story: true }); sb.rows = rows; sb.beats = beats;
   const s = sb.I.start.c; P.pos.set(s.x, s.y + .1, s.z + 4); P.vel.set(0, 0, 0); camYaw = P.yaw = 0; P.safe = P.pos.clone();
@@ -156,15 +164,16 @@ function w1pSbTick(dt) { const sb = W1P.sb, P = player; if (!sb) return; for (co
   if (P.grounded) JET.fuel = Math.min(JET.max, JET.fuel + dt * 2.5); }
 function w1pFog() { if (!W1P.sb || !scene.fog || selecting) return; scene.fog.near = Math.max(scene.fog.near, 160); scene.fog.far = Math.max(scene.fog.far, 900); }
 function w1pGo(k) { const sb = W1P.sb, P = player; if (!sb) return; if (GF.orb && GF.orb.own !== 'world') try { orbFlat(true); } catch (e) {} let p;
-  if (k === 'start') p = sb.I.start.c.clone().add(new THREE.Vector3(0, .2, 4)); else if (k === 'exit') p = sb.I.exit.c.clone().add(new THREE.Vector3(0, .2, -11)); else { const L = LCH.list.find(q => q.id === 'sb01:' + k); if (!L) return; p = L.p.clone().add(new THREE.Vector3(-3, .2, -3)); }
+  if (k === 'start') p = sb.I.start.c.clone().add(new THREE.Vector3(0, .2, 4)); else if (k === 'exit') p = sb.I.exit.c.clone().add(new THREE.Vector3(0, .2, -11)); else { const L = LCH.list.find(q => q.id === 'sb01:' + k); if (!L) return; p = k === 'D' || k === 'E' ? L.p.clone().addScaledVector(L.up, 2.5) /* ON its deck, on a gravity body: she falls onto it, the body takes her, it fires = a real standing start */ : L.p.clone().add(new THREE.Vector3(-3, .2, -3)); }
   P.pos.copy(p); P.vel.set(0, 0, 0); P.grounded = true; LCH.F = null; }
 function w1pUI() { if (W1P.ui) return; const bar = document.createElement('div'); bar.id = 'w1pui'; bar.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 74px);transform:translateX(-50%);z-index:42;display:flex;gap:5px;flex-wrap:wrap;justify-content:center;max-width:96vw;font:800 10px system-ui,sans-serif';
   const B = (lbl, fn) => { const b = document.createElement('button'); b.textContent = lbl; b.style.cssText = 'padding:6px 8px;border-radius:9px;border:1px solid rgba(255,120,210,.5);background:rgba(14,8,18,.78);color:#ffd0f0;letter-spacing:.04em;touch-action:none';
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { fn(); } catch (er) { console.warn(er); } }); bar.appendChild(b); return b; };
   B('DROP IN', () => W1P.sb.I.start.dropIn()); B('LIGHT NEXT BEAT', () => { const E = W1P.sb.I.exit, i = E.lit.indexOf(false); if (i >= 0) w1pEmit('sb01', 'beat', E.ids[i]); }); B('RESET BEATS', () => W1P.sb.I.exit.reset());
-  for (const k of ['start', 'A', 'B', 'C', 'exit']) B('GO ' + k.toUpperCase(), () => w1pGo(k)); document.body.appendChild(bar); W1P.ui = bar; }
+  for (const k of ['start', 'A', 'B', 'C', 'D', 'E', 'exit']) B('GO ' + k.toUpperCase(), () => w1pGo(k)); document.body.appendChild(bar); W1P.ui = bar; }
 update = (up => function (dt) { const r = up.apply(this, arguments); try { if (W1P.on && !W1P.built && model && !selecting) w1pSandbox(); if (W1P.sb && !selecting) { w1pSbTick(dt); w1pFog(); } if (W1P.ui) W1P.ui.style.display = selecting ? 'none' : 'flex'; }
   catch (e) { if (!W1P.err) { W1P.err = String(e && e.stack || e).slice(0, 300); console.warn('w1pads', e); } } return r; })(update);
-setTimeout(() => { if (window.JAX) window.JAX.w1p = { W1P, build: w1padsBuild, cost: I => w1pCost(I || W1P.list[0]), go: w1pGo, beat: (id, sec = 'sb01') => w1pEmit(sec, 'beat', id), sb: () => W1P.sb, err: () => W1P.err, time: m => { try { setTime(m); } catch (e) {} return TIME.mode; } };
+setTimeout(() => { if (window.JAX) window.JAX.w1p = { W1P, build: w1padsBuild, cost: I => w1pCost(I || W1P.list[0]), go: w1pGo, beat: (id, sec = 'sb01') => w1pEmit(sec, 'beat', id), sb: () => W1P.sb, err: () => W1P.err, time: m => { try { setTime(m); } catch (e) {} return TIME.mode; },
+  snap: k => { const L = LCH.list.find(q => q.id === 'sb01:' + k); if (!L) return false; LCH.snap = L; return true; } };   /* (debug) her standing ON a launcher on the body that owns her: applied inside her update (lchPre), where her frame is local */   /* (debug) her standing ON a launcher on the body that owns her */
   if (typeof perfRow !== 'function' || !W1P.on) return; const d = document.createElement('div'), l = () => { const I = W1P.list[0]; if (!I) { d.textContent = 'W1 PADS: not built' + (W1P.err ? ' ERR ' + W1P.err : ''); return; } const c = w1pCost(I), E = I.exit;
     d.textContent = 'W1 PADS (piece 4): ' + c.draws + ' draws, ' + c.tris + ' tris visible | exit ' + (E ? E.lit.filter(Boolean).length + '/5' + (E.live ? ' LIVE' : '') : '-') + (W1P.err ? ' | ERR ' + W1P.err : ''); }; l(); setInterval(l, 1500); perfRow('MISC', d); }, 0);
