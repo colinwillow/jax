@@ -1,0 +1,40 @@
+// tools/w1pshot.mjs -- `node tools/w1pshot.mjs [out-prefix] [--night]`: World 1 piece 4 frames (?sb=w1pads): the START pad, a launcher flight (A: slab -> tower
+// top; B: tower top -> INTO the gravity cube), the EXIT pad dead / half lit / LIVE, the exit's 245 m launch. Boots the main game headless (swiftshader), real
+// time. Prints the launcher's last-flight numbers and the piece's draws / tris (JAX.w1p.cost) plus the renderer's frame totals.
+import { createRequire } from 'module'; import { spawn } from 'child_process'; import { join, dirname } from 'path'; import { fileURLToPath } from 'url';
+const require = createRequire(import.meta.url); const pw = require('playwright');
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..'), PORT = 7700 + Math.floor(Math.random() * 90), W = ms => new Promise(r => setTimeout(r, ms));
+const OUT = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : 'images/feedback/w1p', NIGHT = process.argv.includes('--night'), DAY = process.argv.includes('--day'), ONLY = (process.argv.find(a => a.startsWith('--only=')) || '').slice(7).split(',').filter(Boolean);
+const srv = spawn('python3', ['-m', 'http.server', String(PORT)], { cwd: ROOT, stdio: 'ignore' });
+(async () => { await W(800); const b = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  try { const c = await b.newContext({ viewport: { width: 420, height: 760 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 }), p = await c.newPage();
+    p.on('pageerror', e => console.error('pageerror', e.message.slice(0, 200))); p.on('console', m => { const t = m.text(); if (/launcher|w1pads|TypeError|ReferenceError/.test(t)) console.error('console', t.slice(0, 300)); });
+    await p.goto(`http://localhost:${PORT}/index.html?sb=w1pads&go=1&noacct`); const t0 = Date.now();
+    for (let i = 0; i < 600; i++) { if (await p.evaluate(() => !!(window.JAX && JAX.w1p && JAX.w1p.sb() && JAX.sess && !JAX.sess.sel() && !(JAX.WARMUP && JAX.WARMUP.hold))).catch(() => false)) break; await W(1000); }
+    console.error('w1pshot: in play after', Math.round((Date.now() - t0) / 1000), 's');
+    if (NIGHT || DAY) console.error('time', await p.evaluate(m => JAX.w1p.time(m), NIGHT ? 'NIGHT' : 'DAY'));
+    await p.evaluate(() => { const st = document.createElement('style'); st.textContent = 'body > *:not(canvas) { visibility: hidden !important; }'; document.head.appendChild(st); });
+    const sfx = NIGHT ? '_night' : DAY ? '_day' : '', png = n => `${OUT}_${n}${sfx}.png`;
+    const cam = (e, l) => p.evaluate(([e, l]) => { JAX.camHook = e ? (c => { c.position.set(...e); c.lookAt(...l); c.updateMatrixWorld(); }) : null; }, [e, l]);
+    const side = on => p.evaluate(on => { const L = JAX.lch.LCH; L.sw.cam = !on; L.cw = 0; JAX.camHook = on ? (c => { const P = JAX.player, F = L.F, v = F ? F.vW : new JAX.THREE.Vector3(0, 0, 1), d = v.clone().setY(0).normalize(), r = new JAX.THREE.Vector3(-d.z, 0, d.x);
+      c.position.copy(P.pos).addScaledVector(r, 4.2).addScaledVector(d, 1.2).add(new JAX.THREE.Vector3(0, 1.6, 0)); c.lookAt(P.pos.x, P.pos.y + .6, P.pos.z); c.updateMatrixWorld(); }) : null; }, on);
+    const shot = async (n, ms = 500) => { await W(ms); await p.screenshot({ path: png(n) }); console.error('shot', n); };
+    const at = async u => { for (let i = 0; i < 400; i++) { const k = await p.evaluate(() => { const F = JAX.lch.F(); return F ? (F.ph === 'fly' ? F.t / F.T : 2) : 3; }); if (k >= u) return k; await W(60); } return -1; };
+    const done = async () => { for (let i = 0; i < 600; i++) { if (await p.evaluate(() => !JAX.lch.F())) return; await W(100); } };
+    const stat = async tag => console.log(JSON.stringify({ tag, ...(await p.evaluate(() => { const r = JAX.renderer.info.render; return { cost: JAX.w1p.cost(), calls: r.calls, tris: r.triangles, last: JAX.lch.last(), err: JAX.w1p.err(), lerr: JAX.lch.LCH.err, pos: JAX.player.pos.toArray().map(v => +v.toFixed(1)), own: window.GF && GF.orb ? GF.orb.own : null, grounded: JAX.player.grounded }; })) }));
+    const want = k => !ONLY.length || ONLY.includes(k);
+    await W(3000); await stat('boot');
+    if (want('start')) { await cam([150, 335, 245], [-10, 300, 470]); await shot('overview', 1500); await cam([-14, 254, 296], [-50, 240, 332]); await shot('start', 1200); await cam(null); await shot('start_play', 1200); await stat('start'); }
+    const fly = async (id, tag, us) => { await p.evaluate(id => JAX.lch.fire(id), id); for (const u of us) { await at(u); await shot(tag + '_' + Math.round(u * 100), 0); } await done(); await W(1500); await shot(tag + '_land', 0); await stat(tag + ' done'); };
+    if (want('A')) await fly('sb01:A', 'A', [.12, .45, .8]);
+    if (want('pose')) { await p.evaluate(() => JAX.w1p.go('A')); await W(1500); await side(true); await p.evaluate(() => JAX.lch.fire('sb01:A')); await at(.3); await shot('pose_30', 0); await at(.55); await shot('pose_55', 0); await done(); await side(false); }
+    if (want('steer')) { await p.evaluate(() => JAX.w1p.go('A')); await W(1500); await p.evaluate(() => JAX.lch.fire('sb01:A')); await at(.15); await p.keyboard.down('d'); await at(.5); await p.keyboard.press('Space'); await W(250); await shot('spin', 0); await at(.7); await p.keyboard.up('d'); await done(); await W(1200); await shot('steer_land', 0); await stat('steer (D held .15-.7, a Space tap at .5)'); }
+    if (want('drop')) { await p.evaluate(() => JAX.w1p.go('start')); await W(1000); await p.evaluate(() => JAX.w1p.sb().I.start.dropIn(60)); await shot('drop_1', 2500); await shot('drop_2', 3500); for (let i = 0; i < 80; i++) { if (await p.evaluate(() => JAX.player.grounded)) break; await W(250); } await shot('drop_land', 1500); await stat('drop-in landed'); }
+    if (want('B')) { await p.evaluate(() => JAX.w1p.go('B')); await W(1500); await fly('sb01:B', 'B', [.15, .5, .85]); await W(2500); await shot('B_oncube', 0); await stat('B on cube'); }
+    if (want('C')) { await fly('sb01:C', 'C', [.2, .6]); }
+    if (want('exit')) { await p.evaluate(() => JAX.w1p.go('exit')); await W(1500); await cam([85, 252, 538], [55, 240, 566]); await shot('exit_dead', 1200); await stat('exit dead');
+      await p.evaluate(() => { JAX.w1p.beat('fight1'); JAX.w1p.beat('cube'); }); await shot('exit_2of5', 900);
+      await cam([150, 300, 470], [40, 270, 540]); await shot('exit_cables', 1200);
+      await p.evaluate(() => { JAX.w1p.beat('sphere'); JAX.w1p.beat('core'); JAX.w1p.beat('hive'); }); await cam([85, 252, 538], [55, 240, 566]); await shot('exit_live', 1200); await stat('exit live'); await cam(null); await W(800);
+      await fly('sb01:exitLaunch', 'X', [.1, .35, .6, .85]); }
+  } finally { await b.close(); srv.kill(); } })().catch(e => { console.error('w1pshot:', e.message); srv.kill(); process.exit(1); });

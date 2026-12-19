@@ -140,3 +140,5 @@
 12r_water
 12r_court
 12s_world1
+12s_w1launch
+12s_w1pads

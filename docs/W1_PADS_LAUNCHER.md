@@ -1,0 +1,50 @@
+# World 1, piece 4: the START pad, the EXIT pad and the LAUNCHER
+
+Code: `src/12s_w1launch.js` (the launcher, `LCH`) and `src/12s_w1pads.js` (the pads + their builder, `W1P`).
+Sandbox: `?sb=w1pads` (SANDBOXES row "W1: PADS + LAUNCHER"). Frames: `node tools/w1pshot.mjs [out-prefix] [--night] [--only=start,A,steer,drop,pose,B,C,exit]`.
+Spec: docs/WORLD1_BEATS.md, PIECE SPECS 4 + "LAUNCH PADS FEEL LIKE MARIO'S CANNON".
+
+## For the layout worker: how to place it
+
+```js
+const I = w1padsBuild(rows, { origin: sectorOrigin /* Vector3 */, rotY, sec: 'sec01', story: true });
+// rows, in the SECTOR frame (origin = the slab's top centre, +Y up, +Z north, +X east):
+{ kind: 'w1start', at: [-200, 0, -275], rotY: 0, bridge: [20, 6] }            // 30 m hex pad; the bridge leaves its +Z corner (20 m long, 6 m wide)
+{ kind: 'w1exit', at: [215, 0, 285], rotY: 0, steps: true, to: [x, y, z],     // to = Sector 02's start pad (default: at + (-115, 232, 0))
+  beats: { fight1: [x,y,z], cube: [...], sphere: [...], core: [...], hive: [...] } } // each beat's spot = where its cable starts
+{ kind: 'w1launch', id: 'tower', at: [x,y,z], up: [0,1,0], to: [x,y,z], orb: 0, apex: 12 } // one launcher; orb = the GF.orb body index it lands INTO (or omit)
+```
+
+Returns `{ start, exit, launchers, next(), tick(dt), dispose() }`. `I.next()` = the next unlit segment's beat spot (world `[x,y,z]`), so
+`secNext(sec)` can just call it. `I.start.dropIn(alt)` runs the game's own skydive (05za `conSkyDive`) onto the start pad.
+Call `I.tick(dt)` each frame (the sandbox does; your sector builder should).
+
+Events: the exit pad listens `secOn(sec, 'beat', d => ...)` (d.id = fight1 / cube / sphere / core / hive) and emits `padLive` once, when all five
+are lit. It uses your `secBeat` / `secOn` / `secEmit` when they exist (`typeof` checks); until then a private shim dispatches the same shape
+— wired to 12s_world1's secBeat / secOn (the 'secBeat' event, secOn(sec, null, fn)); padLive goes out through `secEmit(sec, 'padLive', { id: 'exit' })`; the pad registers `secNextFn(sec, ...)` so `secNext` = the next unlit segment; a beat with no spot in the row uses `secSpotGet(sec, id)`. Ids are namespaced `sec + ':' + id`.
+
+## The launcher (one piece: the tower top, the cube, the sphere, the exit)
+
+- Fires when she stands on its deck (grounded within 1.9 m, any gravity: it reads her world position).
+- `arc`: a real ballistic arc (the quadratic Bezier through an apex `apex` m over the higher end, run at linear time = constant gravity 18 m/s2).
+  Going DOWN it GLIDES: her speed is held to 30 m/s, easing to 22 m/s over the last 15 % (the suit), so a long drop still lands in one piece.
+- `lift` (the exit only): straight up the pad's beam, 245 m, over and down onto the target pad; eased, held to 48 m/s.
+- Steer: the stick slides her up to 8 m across the arc (2 m on the exit lift). Jump tap = a barrel roll; the stick sideways banks her.
+- An `orb` target hands her over the frame that body CAPTURES her (00b's own rule, ~8 m off its skin): her velocity goes to the normal physics
+  and the orbit code turns her frame onto it. A point target ends at the point and her own landing takes over. Something solid in the way ends it.
+- Her pose (at render): her air clip, pitched about the hips along the flight, rolled by the spin / bank, arms + legs spread (bones turned
+  toward a squirrel-suit pose, blended by the flight weight). Camera: behind + above along the flight, late in the flight it turns to the
+  landing, a FOV rush with speed. Speed lines: one 44-streak mesh, vertex-shader driven. Sound: a wind loop by speed, the launch thump + whoosh.
+- Perf panel (PLAYER & MOVES): LAUNCH CAM / SPEED LINES / ARMS OUT / STEER, and the last flight's numbers.
+
+## Measured (headless, the sandbox, blockout pass 1)
+
+| flight | plan | actual | top | v max | v end | how it ended |
+|---|---|---|---|---|---|---|
+| A: slab -> 60 m tower top | 4.1 s | 4.05 s | +74 m | 53 m/s | 23.9 m/s | end (landed on the roof) |
+| B: tower top -> INTO the 48 m cube | 4.1 s | 3.65 s | +140 m | 55 m/s | 20.8 m/s | captured by the cube (own = 0), standing on its face |
+| C: cube top -> slab (150 m drop) | 5.2 s | 7.45 s (glide) | +154 m | 30.8 m/s | 22.5 m/s | end |
+| exit lift -> Sector 02 pad | 7.5 s | 7.45 s | +249 m | 47.7 m/s | 6.3 m/s | end, grounded on the 02 pad |
+
+Cost (the sandbox's whole piece, `JAX.w1p.cost()`): 13 draws, ~4.1k tris = start 2 + exit 4 (5 when lit beams show) + 4 launchers x 2
+(the start + exit pads with the exit's launcher: 8 draws, inside spec 4's <= 8; the tower / cube / sphere launchers count in those pieces).

@@ -66,7 +66,7 @@ function update(dt) {
   try { jetPre(P, dt); } catch (e) { if (!JETV.err) { JETV.err = 1; console.warn('jet', e); } }
   try { if (typeof rchPre === 'function') rchPre(P, dt); } catch (e) {} /* (12m REACH + GRAB) her walk to the shelf: the stick driven for her, the other verbs held off */ /* (05q) THE JET: parked in the city; the ride eats the sticks first */
   if (BIKE.on || BIKE.city) { try { bikePre(P, dt); } catch (e) { if (!BIKE.err) { BIKE.err = 1; console.warn('bike', e); } } } /* (05m) ?sb=bike: the ride eats the sticks first; she sits on it */
-  gravTick(dt, P); // (build 224/226) the gravity field: off the flat world she moves in the LOCAL frame of the face she is on (00b_gravity). FLAT: returns at once
+  gravTick(dt, P); try { if (typeof lchPre === 'function') lchPre(P, dt); } catch (e) { LCH.err = String(e && e.stack || e).slice(0, 300); LCH.F = null; } /* (12s) THE LAUNCHER: its trigger; in flight the stick is read + eaten */ // (build 224/226) the gravity field: off the flat world she moves in the LOCAL frame of the face she is on (00b_gravity). FLAT: returns at once
   if (typeof bcamOwn === 'function' && bcamOwn()) bcamYaw(P, dt); else { const dY = (input.turn || 0) * CTRL.rate * dt * camTurnDir(); camYaw += dY; const R = pads.R; if (R.id !== null) { R.turnT = (R.turnT || 0) + dt; if (R.turnT < SWK.win) R.turnAcc = (R.turnAcc || 0) + dY; else R.turnAcc = 0; } } /* (06 SWK) a young touch's turn is kept on account: a swipe gives it back */ // default: stick right swings the view right; the ⇄ button flips it
   try { dcamTick(dt); } catch (e) {} /* (12) DEATH CAM: down, the view swings to her killer */
   camF.set(Math.sin(camYaw), 0, Math.cos(camYaw)); camR.set(-camF.z, 0, camF.x);
@@ -281,6 +281,7 @@ function update(dt) {
   else if (moveAxis('y', P.vel.y * dt)) { if (P.vel.y < 0) P.grounded = true; P.vel.y = 0; }
   if (HXW_READY && HXW.on) try { hxTick(P, dt); } catch (e) { HXW.err = String(e && e.message || e); }   /* (12p) the HEX WORLD: its plan, pieces on approach, plots */
   if (CGR_READY && CGR.on) try { cgTick(P); } catch (e) { CGR.err = String(e && e.message || e); }   /* (12m) the CITY GRID sandbox: its plan + her start */
+  try { if (typeof lchPost === 'function') lchPost(P, dt); } catch (e) { LCH.err = String(e && e.stack || e).slice(0, 300); LCH.F = null; } /* (12s) THE LAUNCHER: in flight her position + velocity are the flight's */
   if (typeof skpTick === 'function' && SKPK.on) try { skpTick(P, dt); } catch (e) { SKPK.err = String(e && e.message || e); }   /* (12l) the SKATE PARK sandbox: its build + launch pads */
   if (!onRail && typeof slideRamp === 'function') try { slideRamp(P, dt); } catch (e) {}   /* (05m) SLIDE OFF A JUMP: the slide rides a ramp face + launches off its lip */
   if (CON.on) conPush(P); /* (05za) the Construct's rotated blocks + its round wall */
@@ -1553,6 +1554,7 @@ const SANDBOXES = [
   { q: 'sb=reach', name: 'REACH SHELF', d: 'ARTICULATE 1: a shelf of items at floor / waist / chest / overhead, front and back. Walk up, HOLD interact: she looks, steps in, reaches (a base clip per height + hand IK), grabs, pulls it in (12m)' },
   { q: 'sb=mixstyles', name: 'MIXED STYLES', d: 'the pre-fractured tech at scale: three 50 m towers (3 real floors, then a hollow shell; wall-runnable, a rocket hole takes the face with it), two floating platforms + a carrier (their cores / engines hold them up), PLANT IVY climbs a face and rides its chunks off (12n)' },
   { q: 'sb=fracture', name: 'FRACTURE HOUSES', d: 'three city buildings (a shop-house, a small tower, a noodle bar: neon, roll shutters, AC units, lit windows) pre-fractured offline (big + small chunks), no enemies: shoot / rocket them -- the blast goes to pieces, the rest hangs or collapses by its support; HUD: bodies, debris, draws, ms + RESET; perf MISC: FRACTURE LEVEL / CAPS / LIFETIME / PHYSICS (12n)' },
+  { q: 'sb=w1pads', name: 'W1: PADS + LAUNCHER', d: 'World 1 piece 4: the START pad (drop in), the LAUNCHER (Mario\'s cannon: an arc, steer, jump = spin, lands INTO a gravity cube), the dead EXIT pad (5 power segments + cables; LIGHT NEXT BEAT) -> its 245 m launch (12s)' },
   { q: 'sb=chamber', name: 'ASSEMBLY CHAMBER', d: 'the start-screen set (title / locker / drops): ring, platform, beam, cables, consoles, holograms. perf LOOK: CHAMBER VIEW TITLE / WIDE / KIT (08e)', title: 1 },
 ];
 // (874) the sandbox this page is (by its query), and a small label at the top in play -- "SANDBOX · NAME" (he forgets he's in one). Hidden on the title and in
