@@ -75,6 +75,14 @@ world (World 1's is the cables).
 - Build order: Sector 01 first, refined until fun, then Sector 02, then 03, then the boss.
 - The beat chart above is now SECTOR 01 (its boss beat becomes a mini-boss or moves to the boss sector).
 
+## WHO BUILDS WHAT (his, Dec 19 -- the KORAJIN way)
+- ONE LAYOUT worker (the World 1 worker): the slab, the move table, the street plan, piece placement, the beats, the ENC
+  fights, the whole reading together. It writes a PIECE SPEC per piece (footprint, height, where it sits, how she reaches
+  it, its events, its budget).
+- FOUR PIECE workers, started once Colin OKs the sizes, each refining ONE piece in isolation (frames every pass), then the
+  layout worker slots it in: 1 PUZZLE CORE tower + beams, 2 GRAVITY CUBE world + node, 3 GRAVITY SPHERE world + node,
+  4 START pad + EXIT launch pad.
+
 ## Build plan (one beat at a time, his slice rule)
 1. ENC (encounter system) -- needed by every FIGHT. (Started Dec 19.)
 2. World 1 blockout: one contained space (tiles kit, city2 pieces), beats 0-2 first. Play, passes, then 3-5, then 6-9.
