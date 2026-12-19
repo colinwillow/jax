@@ -10,7 +10,7 @@ const QUIET = { r: 38 };
 // callers already allow it), no hive is built. Read at load (perf ONLINE: NO ROBOTS, applies on reload; ?norob=1; a host's room setting: 11_net `nr`).
 const NOROB = { on: (() => { try { return /[?&]norob=1\b/.test(location.search) || localStorage.getItem('jax.norob') === '1'; } catch (e) { return false; } })() };
 if (NOROB.on) QUIET.r = 1e9;
-const quietAt = (x, z) => (typeof FRX !== 'undefined' && FRX.on) || (typeof TER !== 'undefined' && TER.on && TER.calm) || (typeof CP !== 'undefined' && CP.on) || Math.hypot(x - SLICE.spawn[0], z - SLICE.spawn[2]) < QUIET.r;   /* (12h TERRITORY: the plus is calm -- TER is a var, hoisted) */
+const quietAt = (x, z) => (typeof FRX !== 'undefined' && FRX.on) || (typeof TER !== 'undefined' && TER.on && TER.calm) || (typeof CP !== 'undefined' && CP.on) || Math.hypot(x - SLICE.spawn[0], z - SLICE.spawn[2]) < QUIET.r || encQuiet(x, z);   /* (2273) || an ENCOUNTER's area (04e: its ambient spawns stay off) */   /* (12h TERRITORY: the plus is calm -- TER is a var, hoisted) */
 const GOLEM = { space: .95, hp: 2, speed: 2.6, see: 18, reach: 1.25, shove: 7, shoveUp: 3.5, cd: 1.4, respawn: 14, half: .42, height: 1.3 };
 const GOLEM_HOME = [[28, -9.5], [-28, 9.5], [-3, -27 + SLICE.dz], [4.5, -27.5 + SLICE.dz]]; // (build 619) beside the E / W avenues + the slice's tier (the quadrants are city again) // (build 607) two loop quarters + the slice's tier; the old sandbox spots are gone // the last two guard the slice's tier
 const golems = [];
