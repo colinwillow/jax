@@ -133,11 +133,16 @@ function w1sTick(dt) { const P = player;
   if (W1S.fall) { const F = W1S.fall; F.t += dt; F.vMin = Math.min(F.vMin, P.vel.y);
     if (P.grounded || !onW) { F.y1 = P.pos.y; F.drop = +(F.y0 - F.y1).toFixed(1); F.hp1 = P.hp; F.land = !onW ? 'recaptured' : 'ground'; F.vImpact = +F.vMin.toFixed(1); F.t = +F.t.toFixed(2);
       W1S.fallLog.push(F); if (W1S.fallLog.length > 6) W1S.fallLog.shift(); W1S.fall = null; } } }
+// ---- JOIN THE SHARED GF.orb (the sector's one gravity table): the cube piece's w1OrbAdd (05zo) creates it if nobody has yet (ceil 4000, y0 = the slab top)
+//      and pushes the body, so the build order never matters; without that part loaded, the same table by hand. Returns the body's index; I.orbI.
+function w1sOrbJoin(I, slabY, home) { if (typeof w1OrbAdd === 'function') return I.orbI = w1OrbAdd(I.body, slabY, home);
+  if (!GF.orb) { GF.orb = { bodies: [], ws: [], own: 'world', y0: slabY, ceil: 4000, band: 12, R: 10, B: 5, gC: 2, hyst: 1.25, touch: 1.2, drift: .12, turn: 5, turnAcc: 18, wOwn: 1, ww: 1, wc: 0, log: [], home: home.clone() };
+    GF.g = 1; GF.rc.lift = 0; GF.cube.c.copy(I.body.c); GF.cube.h = I.R; GF.cube.r = I.R; GF.hs = I.R; }
+  GF.orb.bodies.push(I.body); return I.orbI = GF.orb.bodies.length - 1; }
 // ---- THE SANDBOX: ?sb=w1sphere. The city below, enemies off, the ball 160 m up over her start; she starts on its landing spot.
 function w1sSandbox() { W1S.built = true; ENEMY.on = false; try { enemyHide(); } catch (e) {} const P = player;
   const C = new THREE.Vector3(P.pos.x, 160, P.pos.z + 40), I = w1sBuild(W1S_T, { origin: C, rotY: 0, sec: 'sb' }); W1S.sbI = I;
-  GF.cube.c.copy(C); GF.cube.h = I.R; GF.cube.r = I.R; GF.hs = I.R; GF.g = 1; GF.rc.lift = 0;
-  GF.orb = { bodies: [I.body], ws: [], own: 'world', y0: 0, ceil: 1e4, band: 20, R: 10, B: 5, gC: 2, hyst: 1.25, touch: 1.2, drift: .12, turn: 5, turnAcc: 18, wOwn: 1, ww: 1, wc: 0, log: [], home: P.pos.clone() };
+  w1sOrbJoin(I, 0, P.pos);
   w1sPut('land'); w1sUI(); try { lootToast('W1 SPHERE', 0x7fe8ff); } catch (e) {} }
 // put her on the ball (above a spot, falling onto it: the TOUCH capture takes her) -- 'land', 'node', 'sock', or the ARC: the last 2.4 s of a pad's flight in
 function w1sPut(where) { const I = W1S.sbI || W1S.list[0], P = player; if (!I) return; P.vel.set(0, 0, 0);
@@ -156,4 +161,4 @@ function w1sUI() { if (W1S.ui || typeof perfRow !== 'function') return; const ro
   setInterval(() => { if (!W1S.ui || !W1S.ui.isConnected) return; const I = W1S.list[0], O = GF.orb, P = player; if (!I || !O) return; const F = W1S.fallLog[W1S.fallLog.length - 1];
     W1S.ui.textContent = `W1 SPHERE ${I.stat.draws} draws ${I.stat.tris} tris · ${I.boxes.length} boxes · ${I.plantN} plants\nowner ${O.own === 'world' ? 'WORLD' : 'SPHERE'} · skin ${(P.pos.distanceTo(I.c) - I.R).toFixed(1)} m · node ${I.lit ? 'LIT' : 'dark'} ${P.pos.distanceTo(I.crysP).toFixed(0)} m · twists ${W1S.twistN}\n${O.log.slice(-2).join('\n')}` + (F ? `\nlast fall: ${F.drop} m, ${F.t} s, impact ${F.vImpact} m/s, hp ${F.hp0} -> ${F.hp1} (${F.land})` : ''); }, 500); }
 update = (up => function (dt) { const r = up.apply(this, arguments); try { if (W1S.sb && !W1S.built && model && !selecting) w1sSandbox(); if (W1S.list.length && !selecting) w1sTick(dt); } catch (e) { if (!W1S.err++) console.warn('w1sphere', e); } return r; })(update);
-setTimeout(() => { if (window.JAX) window.JAX.w1s = { W1S, W1S_T, build: (o) => w1sBuild(W1S_T, o), put: w1sPut, light: () => W1S.list.forEach(w1sLight), reset: () => W1S.list.forEach(w1sReset) }; }, 0);
+setTimeout(() => { if (window.JAX) window.JAX.w1s = { W1S, W1S_T, build: (o) => w1sBuild(W1S_T, o), join: w1sOrbJoin, put: w1sPut, light: () => W1S.list.forEach(w1sLight), reset: () => W1S.list.forEach(w1sReset) }; }, 0);
