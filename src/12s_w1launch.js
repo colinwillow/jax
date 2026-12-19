@@ -114,7 +114,11 @@ function lchPost(P, dt) { const F = LCH.F; if (!F) return;
      FLIGHT going through the capture (written in the body's frame while it turns her) and lets go only within L.skin m of its skin, or at the path's end */
   const B = L.to.orb != null && GF.orb ? GF.orb.bodies[L.to.orb] : null, own = !!B && GF.orb.own === L.to.orb; if (own && F.captT == null) F.captT = F.t;
   const capt = own && typeof orbDist === 'function' && orbDist(B, _lnchA) < (L.skin || 3), end = u >= 1, late = u > .86;
-  let hit = false; if (!capt && !end && !own && F.t > .6 && _lnchA.distanceTo(F.P0) > 10 && typeof solidAt === 'function')   /* (not off its own deck, not inside the target's frame) */ { _lnchC.copy(_lnchA).addScaledVector(_lnchB, dt * 2); try { hit = solidAt(_lnchC) || solidAt(_lnchD.copy(_lnchC).addScaledVector(F.U, 1)); } catch (e) {} }
+  let hit = false; if (!capt && !end && !own && GF.kind !== 'cube' /* (2301) in a gravity body's frame solidAt also counts that body's whole bounding BOX as solid (the sphere: an 80 m cube): skipped until she is back in the world's */ && F.t > .6 && _lnchA.distanceTo(F.P0) > 10 && typeof solidAt === 'function')   /* (not off its own deck, not inside the target's frame) */ { _lnchC.copy(_lnchA).addScaledVector(_lnchB, dt * 2); _lnchD.copy(_lnchC).addScaledVector(F.U, 1);
+    /* (2301, the sphere worker's find) solidAt reads a point in HER frame while a gravity body owns her (05 solidAt: gfW, + local y <= 0 = solid): the world
+       points go in through gfL then, or a launch off the cube / sphere read as 'blocked' */
+    if (GF.local && typeof gfL === 'function') { gfL(_lnchC, _lnchC); gfL(_lnchD, _lnchD); }
+    try { hit = solidAt(_lnchC) || solidAt(_lnchD); } catch (e) {} }
   F.pW.copy(_lnchA); F.vW.copy(_lnchB); F.vMax = Math.max(F.vMax, _lnchB.length()); F.hMax = Math.max(F.hMax, _lnchA.y);
   if (capt || end || hit) { lchRelease(P, F, capt ? 'captured' : hit && !late ? 'blocked' : 'end'); return; }
   lchPut(P, _lnchA, _lnchB); lchWind(.35 + .65 * Math.min(1, _lnchB.length() / 40)); }
