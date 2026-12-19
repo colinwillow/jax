@@ -213,7 +213,9 @@ function w1cSbStand() { const O = W1CV(W1C.origin), rotY = W1C.rot, R = v => v.c
 function w1cSbBuild() { W1C.built = true; ENEMY.on = false; try { enemyHide(); } catch (e) {} TIME.mode = W1C.night ? 'NIGHT' : 'DAY';
   const O = W1CV(W1C.origin); w1cSbStand(); W1C.home = W1CV([4, 60.05, 0]).applyAxisAngle(new THREE.Vector3(0, 1, 0), W1C.rot).add(O);
   W1C.inst = w1CubeBuild(W1CUBE, { origin: O, rotY: W1C.rot, sec: 'sb', home: W1C.home }); w1cSbHome();
-  if (/[?&]w1c=parts\b/.test(location.search)) w1cSbParts(true); }
+  if (/[?&]w1c=parts\b/.test(location.search)) w1cSbParts(true); if (/[?&]w1c=sub\b/.test(location.search)) w1cSbSub(true); }
+// the SUB-ASSEMBLY SHEET (05zp): a whole face laid flat on the stand-in slab (walkable), its halo set, the 4 quadrant variants; sector frame (-130, 0, 100)
+function w1cSbSub(on) { if (!on) { w1ckSubDrop(); return; } const at = W1CV([-130, 0, 100]).applyAxisAngle(new THREE.Vector3(0, 1, 0), W1C.rot).add(W1CV(W1C.origin)); w1ckSubSheet(at, W1C.rot); }
 // the PARTS SHEET (05zp): the cube kit's parts on a shelf on the stand-in slab, sector frame (-165, 0, 115)
 function w1cSbParts(on) { if (!on) { w1ckSheetDrop(); return; } const O = W1CV(W1C.origin), at = W1CV([-165, 0, 115]).applyAxisAngle(new THREE.Vector3(0, 1, 0), W1C.rot).add(O); w1ckSheet(at, W1C.rot); }
 function w1cSbHome() { const P = player, H = W1C.home; if (GF.kind !== 'flat') orbFlat(true); P.pos.copy(H); P.vel.set(0, 0, 0); P.safe = H.clone(); P.grounded = true; W1C.fl = null;
@@ -249,6 +251,8 @@ setTimeout(() => { if (!W1C.sb || typeof perfRow !== 'function') return; const B
   B(() => 'DRESSING ' + (W1C.dress ? 'ON' : 'OFF'), () => { W1C.dress = !W1C.dress; const I = W1C.inst; if (I) for (const m of [I.fac, I.roof, I.neon, ...I.ringG]) m.visible = W1C.dress; });
   B(() => 'RINGS TURN ' + (W1C.rings ? 'ON' : 'OFF'), () => { W1C.rings = !W1C.rings; });
   B(() => 'PARTS SHEET ' + (W1CK.sheet ? 'ON' : 'OFF'), () => { w1cSbParts(!W1CK.sheet); });
+  B(() => 'SUB-ASSEMBLIES ' + (W1CKSUB.sheet ? 'ON' : 'OFF'), () => { w1cSbSub(!W1CKSUB.sheet); });
+  B(() => 'WALK THE FACE', () => { if (!W1CKSUB.sheet) w1cSbSub(true); const P = player, O = W1CKSUB.sheet.root.position; if (GF.kind !== 'flat') orbFlat(true); P.pos.set(O.x, O.y + 3, O.z - 12); P.vel.set(0, 0, 0); P.grounded = false; });
   B(() => 'SECTOR TURN ' + Math.round(W1C.rot * 180 / Math.PI) + ' deg', () => { W1C.rot = (W1C.rot + Math.PI / 2) % (Math.PI * 2); w1cSbRebuild(); });
   const st = document.createElement('div'); st.style.cssText = 'font:11px monospace;color:#cfe;padding:4px;white-space:pre-wrap'; perfRow('MISC', st);
   setInterval(() => { const I = W1C.inst; if (!I || !GF.orb) return; st.textContent = `W1 CUBE: owner ${GF.orb.own} | skin ${orbDist(I.body, player.pos).toFixed(1)} m | node ${I.lit ? 'LIT' : 'dark'} | piece ${I.draws} draws ${I.tris} tris\n` + W1C.log.slice(-4).join('\n'); }, 500); }, 0);

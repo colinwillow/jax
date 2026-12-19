@@ -18,4 +18,4 @@ for key, name in (('d', 'day'), ('n', 'night')):
         x, y = (k % COLS) * CW, (k // COLS) * CH; im = im.copy(); im.thumbnail((CW - 8, CH - 8)); S.paste(im, (x + (CW - im.width) // 2, y + (CH - im.height) // 2))
         D.rectangle((x + 4, y + 4, x + 4 + 12 * len(lab) + 16, y + 34), fill=(0, 0, 0)); D.text((x + 10, y + 8), lab, fill=(255, 180, 235), font=F)
         if st: D.rectangle((x + 4, y + CH - 32, x + 220, y + CH - 6), fill=(0, 0, 0)); D.text((x + 10, y + CH - 30), st, fill=(190, 240, 255), font=F2)
-    out = os.path.join(ROOT, f'images/feedback/w1ck_parts_{name}.jpg'); S.save(out, quality=84); print('sheet', out, S.size)
+    out = os.path.join(ROOT, f"images/feedback/{J.get('prefix', 'w1ck_parts')}_{name}.jpg"); S.save(out, quality=84); print('sheet', out, S.size)
