@@ -151,6 +151,7 @@ function w1sSandbox() { W1S.built = true; ENEMY.on = false; try { enemyHide(); }
     const m = new THREE.Mesh(new THREE.BoxGeometry(12, 1, 12), new THREE.MeshStandardMaterial({ color: 0x4a4458, roughness: .9 })); m.position.copy(at).add(new THREE.Vector3(0, -.5, 0)); m.receiveShadow = true; scene.add(m);
     W1S.lchIn = lchMake({ id: 'sb:cubePad', p: at.clone(), up: new THREE.Vector3(0, 1, 0), to: { p: I.landP.clone(), orb: I.orbI }, apex: 12 });
     const R0 = I.sockets.ret; W1S.lchRet = lchMake({ id: 'sb:ret', p: R0.pos.clone(), up: R0.up.clone(), to: { p: R0.aim.clone() }, apex: 16 }); }
+  if (/[?&]sheet=2\b/.test(location.search) && typeof w1ssSheet === 'function') { W1S.sheet = w1ssSheet(new THREE.Vector3(P.pos.x + 300, 400, P.pos.z)); P.pos.copy(W1S.sheet.at).add(new THREE.Vector3(0, .2, 0)); P.vel.set(0, 0, 0); w1sUI(); return; }   /* the SUB-ASSEMBLY sheet (12s_w1ssub) */
   if (/[?&]sheet=1\b/.test(location.search) && typeof w1spSheet === 'function') { W1S.sheet = w1spSheet(new THREE.Vector3(P.pos.x + 300, 400, P.pos.z)); P.pos.copy(W1S.sheet.at).add(new THREE.Vector3(0, .1, -(W1SP_SHELF.length * 9) / 2 - 2)); P.vel.set(0, 0, 0); camYaw = P.yaw = 0; w1sUI(); return; }   /* the PARTS SHEET (12s_w1sparts) */
   w1sPut('land'); w1sUI(); try { lootToast('W1 SPHERE', 0x7fe8ff); } catch (e) {} }
 // put her on the ball (above a spot, falling onto it: the TOUCH capture takes her) -- 'land', 'node', 'sock', or the ARC: the last 2.4 s of a pad's flight in

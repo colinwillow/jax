@@ -52,7 +52,8 @@ function w1spPaint() { if (W1SP.tex) return W1SP.tex; const mk = (N, fn, rep = t
   return W1SP.tex = { stone, metal, leaf, glow, seam }; }
 function w1spMats() { if (W1SP.mats) return W1SP.mats; const T = w1spPaint();
   const std = (map, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ map, vertexColors: true, roughness: .86, metalness: .06 }, o)), bas = map => new THREE.MeshBasicMaterial({ map, vertexColors: true, toneMapped: false });
-  return W1SP.mats = { stone: std(T.stone), metal: std(T.metal, { roughness: .5, metalness: .55 }), leaf: std(T.leaf, { roughness: .92, metalness: 0 }), glow: bas(T.glow), seam: bas(T.seam) }; }
+  const seam2 = bas(T.seam); seam2.color.setRGB(.45, 2.1, 2.6); /* the NODE's own seams: white vertex colour x this colour (cyan dark, pink once lit) -- the same program */
+  return W1SP.mats = { stone: std(T.stone), metal: std(T.metal, { roughness: .5, metalness: .55 }), leaf: std(T.leaf, { roughness: .92, metalness: 0 }), glow: bas(T.glow), seam: bas(T.seam), seam2 }; }
 // ---- GEOMETRY HELPERS (every piece: non-indexed, position + normal + uv (metres) + color)
 const W1SPC = { stone: [1, 1, 1], stoneD: [.78, .74, .86], bark: [.62, .46, .38], metal: [1, 1, 1], metalD: [.62, .62, .7], leaf: [1, 1, 1], leaf2: [.8, 1.05, .78],
   cyan: [.45, 2.1, 2.6], cyanD: [.25, 1.1, 1.4], pink: [2.5, .55, 1.7], pinkD: [1.3, .3, .9], white: [2.2, 2.1, 2.3], warm: [2.4, 1.5, .9], dark: [.08, .08, .12] };
@@ -70,7 +71,7 @@ function w1spPlanarUV(g, k = 1) { if (g.index) g = g.toNonIndexed(); const p = g
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return g; }
 function w1spLathe(prof, n = 8) { const g = new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), n); const uv = g.attributes.uv, rmax = Math.max(...prof.map(p => p[0])); for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 6.283 * rmax, uv.getY(i) * 2); return g; }
 const w1spM = (x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz));
-function w1spNew() { return { bins: { stone: [], metal: [], leaf: [], glow: [], seam: [] }, anim: [] }; }
+function w1spNew() { return { bins: { stone: [], metal: [], leaf: [], glow: [], seam: [], seam2: [] }, anim: [] }; }
 function w1spAdd(P, bin, geo, tint, m) { P.bins[bin].push(w1spFin(geo, tint || W1SPC[bin] || [1, 1, 1], m)); return P; }
 // ---- THE PARTS
 const W1SPK = {
@@ -97,9 +98,9 @@ const W1SPK = {
     for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283; w1spAdd(P, 'glow', w1spBox(.1, .05, R - 1.2, .01), W1SPC.cyanD, w1spM(Math.cos(a) * (R - .8) / 2, .62, Math.sin(a) * (R - .8) / 2, 0, -a + Math.PI / 2)); }
     w1spAdd(P, 'glow', w1spLathe([[.55, .64], [.62, .68], [.5, .7]], 12), W1SPC.cyan);
     for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283 + Math.PI / 8; w1spAdd(P, 'glow', w1spBox(.5, .06, .12, .02), W1SPC.cyanD, w1spM(Math.cos(a) * (R + .38), .81, Math.sin(a) * (R + .38), 0, -a)); }
-    const lens = new THREE.SphereGeometry(R - .8, 8, 3, 0, 6.283, 0, Math.PI / 2); lens.scale(1, .3, 1); lens.translate(0, .35, 0); P.lens = w1spFin(lens, [.6, 2.2, 2.6]);
+    const lens = new THREE.SphereGeometry(R - .8, 8, 3, 0, 6.283, 0, Math.PI / 2); lens.scale(1, .3, 1); lens.translate(0, .35, 0); P.lens = w1spFin(lens, [.28, 1.15, 1.45]);   /* dim: the lens is never a bright disc -- its light shows through the iris star */
     const pg = w1spBox(R * .62, .08, R * .9, .03); pg.translate(0, 0, R * .45); const petal = w1spFin(pg, [1.25, 1.22, 1.35]);
-    P.anim.push({ kind: 'iris', geo: petal, bin: 'metal', n: 6, y: .98, R, tick: (t, i, m, st) => { const open = st.litK, a = i / 6 * 6.283; m.compose(new THREE.Vector3(Math.cos(a) * open * R * .55, .98 + i * .004, Math.sin(a) * open * R * .55), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -a + Math.PI / 2 + .55, 0)), new THREE.Vector3(1, 1, 1)); } }); },
+    P.anim.push({ kind: 'iris', geo: petal, bin: 'metal', n: 6, y: .98, R, tick: (t, i, m, st) => { const open = st.litK * .62, a = i / 6 * 6.283; m.compose(new THREE.Vector3(Math.cos(a) * open * R * .55, .98 + i * .004, Math.sin(a) * open * R * .55), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -a + Math.PI / 2 + .55, 0)), new THREE.Vector3(1, 1, 1)); } }); },
   // THE POWER NODE: an octagonal plinth (stone, metal trim, lit slots), four CLAWS that fold up round a faceted CRYSTAL when dark and fold open when lit;
   //   lit, the crystal rises and spins and a halo ring clicks out. On the sheet it cycles dark <-> lit.
   node(P, o) { w1spAdd(P, 'stone', w1spLathe([[2.2, 0], [2.2, .5], [1.9, .7], [1.9, 1.1], [1.6, 1.3], [0, 1.3]], 8), W1SPC.stone); w1spAdd(P, 'metal', w1spLathe([[1.95, .72], [2.02, .8], [2.02, 1.02], [1.95, 1.08]], 8), W1SPC.metal);
@@ -160,7 +161,7 @@ const W1SPK = {
 function w1spPart(kind, o = {}) { const P = w1spNew(); P.kind = kind; W1SPK[kind](P, o); return P; }
 // ---- a part (or a sub-assembly: many parts already placed) -> a Group: one merged mesh per family + one InstancedMesh per mover kind. Returns { g, stat, tick }
 function w1spMesh(P, o = {}) { const M = w1spMats(), g = new THREE.Group(), stat = { draws: 0, tris: 0, meshes: [] }, movers = [];
-  for (const k of Object.keys(P.bins)) { const L = P.bins[k]; if (!L.length) continue; const geo = mergeGeometries(L); geo.computeBoundingSphere(); const me = new THREE.Mesh(geo, M[k]); me.castShadow = k !== 'glow' && k !== 'seam'; me.receiveShadow = k === 'stone'; me.name = 'w1sp ' + (P.kind || '') + ' ' + k; g.add(me); stat.draws++; stat.tris += geo.attributes.position.count / 3; }
+  for (const k of Object.keys(P.bins)) { const L = P.bins[k]; if (!L.length) continue; const geo = mergeGeometries(L); geo.computeBoundingSphere(); const me = new THREE.Mesh(geo, M[k]); me.castShadow = !/glow|seam/.test(k); me.receiveShadow = k === 'stone'; me.name = 'w1sp ' + (P.kind || '') + ' ' + k; g.add(me); stat.draws++; stat.tris += geo.attributes.position.count / 3; }
   for (const A of P.anim) { const im = new THREE.InstancedMesh(A.geo, M[A.bin], A.n); im.castShadow = true; im.frustumCulled = false; im.name = 'w1sp ' + A.kind; g.add(im); movers.push({ A, im, m: new THREE.Matrix4() }); stat.draws++; stat.tris += A.geo.attributes.position.count / 3 * A.n; }
   const st = { litK: 0, lit: false };
   if (P.crystal) { st.crys = new THREE.Mesh(P.crystal, M.glow); st.crysOff = new THREE.MeshStandardMaterial({ color: 0x1a1724, roughness: .3, metalness: .6, map: M.metal.map, vertexColors: true }); st.crys.material = st.crysOff; st.crys.position.y = 2.4; g.add(st.crys); stat.draws++; stat.tris += 8;
@@ -174,7 +175,7 @@ function w1spMesh(P, o = {}) { const M = w1spMats(), g = new THREE.Group(), stat
     for (const V of movers) { for (let i = 0; i < V.A.n; i++) { V.A.tick(t, i, V.m, st); V.im.setMatrixAt(i, V.m); } V.im.instanceMatrix.needsUpdate = true; } };
   stat.tris = Math.round(stat.tris); return { g, stat, tick, st }; }
 // the SEAMS pulse: one texture offset for every seam in the game (no shader of its own)
-function w1spTick(dt) { W1SP.t += dt; if (W1SP.tex) W1SP.tex.seam.offset.x = -W1SP.t * .25; if (W1SP.sheet) for (const S of W1SP.sheet.items) S.tick(W1SP.t, dt); }
+function w1spTick(dt) { W1SP.t += dt; if (typeof w1ssTick === 'function') w1ssTick(dt); if (W1SP.tex) W1SP.tex.seam.offset.x = -W1SP.t * .25; if (W1SP.sheet) for (const S of W1SP.sheet.items) S.tick(W1SP.t, dt); }
 // ---- THE PARTS SHEET: ?sb=w1sphere&sheet=1 -- every part on a shelf (a clean deck 400 m up), the iris / node / turret / drone animating, the seams pulsing
 const W1SP_SHELF = [['tile', { v: 'plain' }], ['tile', { v: 'cracked' }], ['tile', { v: 'vent' }], ['outcrop', {}], ['seam', { v: 'straight' }], ['seam', { v: 'corner' }], ['seam', { v: 'junction' }],
   ['port', {}], ['node', {}], ['house', {}], ['tower', {}], ['tree', {}], ['bush', {}], ['grass', {}], ['vine', {}], ['turret', {}], ['dock', {}], ['gear', {}], ['socket', {}], ['lod', {}]];
