@@ -98,6 +98,7 @@ function gravOverlaps(a, b, c, d, e, f, out, fn) { GF.local = false; GF.noBody =
   const rd = v => Math.round(v * 1e6) / 1e6; // (build 265) exact: a turned frame left ~1e-14 slivers -- a box 'overlapping' her by nothing
   for (let o = 0; o < out.length; o += 6) { gravBoxMap(out[o], out[o + 1], out[o + 2], out[o + 3], out[o + 4], out[o + 5], gfL);
     for (let i = 0; i < 6; i++) out[o + i] = rd(_gbx[i]); }
+  for (const h of GF.lcols) h(a, b, c, d, e, f, out); /* (World 1 sphere, 12s) colliders handed over already in HER frame (oriented boxes on a ball: no world AABB round trip) */
   GF.local = true; GF.noBody = false; return out; }
 const _gOV = [], _gbx = [0, 0, 0, 0, 0, 0], _gbc = new THREE.Vector3();
 function gravBoxMap(a, b, c, d, e, f, map) { _gbx[0] = _gbx[1] = _gbx[2] = Infinity; _gbx[3] = _gbx[4] = _gbx[5] = -Infinity;
@@ -112,6 +113,7 @@ GF.hyst = .35;
 function gravSwitchOk(pos, want, cur) { if (GF.kind !== 'cube') return true; const d = _gw.subVectors(pos, GF.cube.c); return Math.abs(d.dot(want)) > Math.abs(d.dot(cur)) + GF.hyst; }
 // top of update(): her (world) state into the local frame of the face she is over
 function gravTick(dt, P) {
+  for (const h of GF.pre) h(dt, P);   // (World 1 sphere, 12s) per-piece frame hooks: a yaw twist she cannot see (gravTwist), before the field reads her frame
   if (GF.mover) GF.mover(dt, P);     // (rubik, 05n) a moving body under her: it carries her (pos, velocity, frame) here, the one place her frame is written, before the field reads it
   if (GF.orb) gravOrbit(dt, P);           // (build 3xx) ?sb=orbit: which body owns her (the flat world or a cube); capture / escape
   if (GF.kind === 'flat') return;
@@ -190,7 +192,7 @@ const _gpU = new THREE.Vector3(), _gpD = new THREE.Vector3(), _gpV = new THREE.V
 //     the frame turns onto the cube at O.turn rad/s (gravTickRound, rate-limited): the same parallel transport as an edge -- her momentum, heading,
 //     held stick and camera all carry. ESCAPE: the world owns her again; her frame turns back upright the same way, and once frame, body and camera
 //     are all upright the kind goes back to 'flat' (nothing to see: they already are).
-GF.orb = null;
+GF.orb = null; GF.pre = []; GF.lcols = [];
 const GIFE = { on: (() => { try { return localStorage.getItem('jax.gife') !== '0'; } catch (e) { return true; } })() };
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'GRAVITY HANDOFF: ' + (GIFE.on ? 'IF-ELSE (always exactly one body, full pull)' : 'OLD (faded at the edge, weak drift between)'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); GIFE.on = !GIFE.on; try { localStorage.setItem('jax.gife', GIFE.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
@@ -198,7 +200,7 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
 function orbDist(B, p, up) { const hi = B.h - B.r, d = _gpD.subVectors(p, B.c), qx = Math.max(-hi, Math.min(hi, d.x)), qy = Math.max(-hi, Math.min(hi, d.y)), qz = Math.max(-hi, Math.min(hi, d.z));
   const v = (up || _gpV).set(d.x - qx, d.y - qy, d.z - qz), L = v.length(); if (L > 1e-6) v.divideScalar(L); else v.set(0, 1, 0); return L - B.r; }
 function orbW(p, who) { const O = GF.orb; if (who === 'world') { const y = p.y - O.y0; return y <= O.ceil ? 1 : y >= O.ceil + O.band ? 0 : 1 - gravSS((y - O.ceil) / O.band); }
-  const d = orbDist(O.bodies[who], p); return O.gC * (d <= O.R - O.B ? 1 : d >= O.R ? 0 : 1 - gravSS((d - (O.R - O.B)) / O.B)); }
+  const Bd = O.bodies[who], R = Bd.R || O.R, BB = Bd.B || O.B, d = orbDist(Bd, p); return O.gC * (d <= R - BB ? 1 : d >= R ? 0 : 1 - gravSS((d - (R - BB)) / BB)); } /* (World 1 sphere) a body may carry its own reach R / blend B (the 40 m ball: 24 / 8) */
 const gravSS = t => t * t * (3 - 2 * t);
 function orbOwnerAt(p) { const O = GF.orb; let best = 'world', bw = orbW(p, 'world'); O.bodies.forEach((B, i) => { const w = orbW(p, i); if (w > bw) { bw = w; best = i; } }); return best; }
 function gravOrbit(dt, P) { const O = GF.orb, bad = v => !isFinite(v.x + v.y + v.z);

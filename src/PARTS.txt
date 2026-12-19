@@ -142,3 +142,4 @@
 12s_world1
 12s_w1launch
 12s_w1pads
+12s_w1sphere
