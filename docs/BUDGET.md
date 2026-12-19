@@ -94,6 +94,7 @@ Headless, iPhone 13 emulation; "draws" = the averaged delta of the step (it incl
 | blasts x5 + debris | BLASTS | ~0 (pooled) | 0 | 0 | 0 | pooled: OK |
 | rain / storm | RAIN, STORM | +8 / +1 | +6k | 0 phone (+3 desktop) | 0 | 2 draws (+ the wet floor) |
 | sky life (6 squids) | SKY LIFE ON | +3 .. +9 | **+34k** | 0 | +1.5 MB | ~1 draw per row, ~5.7k tris per squid |
+| W1 street props + breakables (docs/W1_PROPS.md, ?sb=w1props) | the parts sheet | **2 per part type** (body + glow; holo 3; vent +1 fan; cables 2 + beads 1), however many are placed; bricks 1 per 32 m square | lamp 1.0k, crate 1.5k, bollard .7k, vent 1.8k, rubble 1.7k, holo .4k, brick 108 each | **0 in play** (warm-up group) | +3 textures (1024 atlas + 2 x 512) | LINE: <= 30 draws, <= 60k tris for Sector 01's street |
 
 ### The bare base, draw by draw (one frame, headless)
 
