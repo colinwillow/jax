@@ -14,7 +14,7 @@
 // BUDGET (spec): <= 20 draws, <= 40k tris. This build: body 1 + doors 2 + panels 1 + beams 3 = 7 draws (W1K.stat()).
 // SANDBOX ?sb=w1core: one instance on a 140 m deck 200 m up in the sky, mock cube / sphere / exit segment (not part of the piece), two floor plates that
 // fire nodeLit cube / sphere as their pieces will. Perf DEBUG: W1 CORE rows. Debug: JAX.w1core.
-const W1K = { sb: /[?&]sb=w1core\b/.test(location.search), list: [], built: false, fog: true, padY: 200, err: null };
+const W1K = { sb: /[?&]sb=w1core\b/.test(location.search) && !W1KP.sheet, list: [], built: false, fog: true, padY: 200, err: null };
 const W1KT = {   // the PLACEMENT TABLE, the piece's own frame (metres)
   tierH: 10, tiers: [15, 13.4, 11.8, 10.2, 8.6, 7.0],          // half widths: a 1.6 m ledge at every step, 30 m -> 14 m
   wall: 2, roof: 1.5, door: { w: 12, h: 8.5, t: 1 },             // the hollow base (the hive yard): 26 x 26 x 8.5 m inside, the door on -Z
