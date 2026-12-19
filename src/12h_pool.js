@@ -43,6 +43,8 @@ setTimeout(() => { if (window.JAX) window.JAX.PKEEP = PKEEP; if (typeof perfRow 
 // patches + the late sweeps that add a patch a half-second later), kills / breaks them, two more warm passes over the pieces, then removes every trace.
 // Perf PERFORMANCE: PLAY REHEARSAL 2 (jax.wu2, default ON; the readout says how many programs it added and how long it took).
 const WU2 = { on: (() => { try { return localStorage.getItem('jax.wu2') !== '0'; } catch (e) { return true; } })(), n: 0, ms: 0, err: '' };
+try { WU2.robot = localStorage.getItem('jax.wu2robot') !== '0'; } catch (e) { WU2.robot = true; }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'REHEARSAL ROBOT (a robot boss spawned + killed under the loader): ' + (WU2.robot ? 'ON' : 'OFF') + ' -- next load'; l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); WU2.robot = !WU2.robot; l(); try { localStorage.setItem('jax.wu2robot', WU2.robot ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
 async function wuPlay2(ax, az, frame, wait) { if (!WU2.on) return; const t0 = performance.now(), p0 = renderer.info.programs.length, y0 = camera.position.y, V = (x, y, z) => new THREE.Vector3(x, y, z);
   const T = (n, f) => { const a = renderer.info.programs.length; try { return f(); } catch (e) { WU2.err += n + ' '; console.warn('[wu2] ' + n, e); return null; } finally { WU2.st.push(n + ' ' + (renderer.info.programs.length - a)); } };
   /* (phones) warmAll is skipped under SAFE BOOT / LOW WARM (10 LOWWARM.act: every phone boots SAFE) -- so this rehearsal compiles what IT made itself:
@@ -64,7 +66,7 @@ async function wuPlay2(ax, az, frame, wait) { if (!WU2.on) return; const t0 = pe
     for (const c of sh) c.visible = false; for (const c of cu) c.frustumCulled = true; };
   WU2.st = []; const combo0 = { n: COMBO.n, t: COMBO.t, best: COMBO.best }, motes0 = POWER.motes.length, volts0 = LOOT.volts, d0 = drops.length, c0 = CORES.length;
   T('freighter', () => { if (typeof sfBuild === 'function') sfBuild(); });
-  const K = T('kasa', () => spawnKasa(ax + 4, az + 4)), G = T('mech', () => addGolem(ax - 4, az + 4, 0)), W = T('wasp', () => spawnWasp(ax - 8, az + 6)), F = T('flyer', () => spawnFlyer(ax + 8, az + 6));
+  const K = T('kasa', () => spawnKasa(ax + 4, az + 4)), G = T('mech', () => addGolem(ax - 4, az + 4, 0)), W = T('wasp', () => spawnWasp(ax - 8, az + 6)), F = T('flyer', () => spawnFlyer(ax + 8, az + 6)); const RB = WU2.robot ? T('robot', () => spawnRobot(ax + 12, az - 6)) : null;   /* (2292) + the ROBOT BOSS: its death (tripo body pieces, glass, 2 fx shaders, its dropped gun) compiled 4-5 programs on the first robot kill in play (jax.wu2robot) */
   const S = T('walker', () => hiveBuild({ id: 'wu2w', kind: 'golem', style: 'walker', face: 0, beacon: [ax + 14, 0, az + 14], hubs: [], chunk: 'wu2' }));
   T('mech batch', () => { if (MBAT.on && mbatBuild()) for (const k in MBAT.I) { const I = MBAT.I[k]; I.count = 1; I.setMatrixAt(0, new THREE.Matrix4().makeTranslation(ax - 4, y0, az + 4)); I.visible = true; WU2.mb = (WU2.mb || []).concat(I); } });
   T('loot', () => { let i = 0; const at = () => V(ax - 6 + (i++ % 4) * 1.5, y0, az - 6 - Math.floor(i / 4) * 1.5);
@@ -88,7 +90,7 @@ async function wuPlay2(ax, az, frame, wait) { if (!WU2.on) return; const t0 = pe
   T('skin twins', () => { const box = new THREE.BoxGeometry(.1, .1, .1), seen = new Set(), L = []; scene.traverse(o => { if (o.isSkinnedMesh) for (const m of [].concat(o.material)) if (m && !seen.has(m) && !m.isMeshBasicMaterial && !m.isShaderMaterial && !/skinning_vertex/.test(String(m.onBeforeCompile))) {   /* (2096) not the unlit / skin-only patches (12e's shield: objectNormal exists only when skinned) */ seen.add(m); const p = new THREE.Mesh(box, m); p.position.set(ax, y0, az); L.push(p); } });
     for (const p of L) scene.add(p); try { warm(); } finally { for (const p of L) scene.remove(p); box.dispose(); } WU2.twins = L.length; });
   WU2.st.push('kasa ' + !!(K && K.alive) + ' mech ' + !!(G && G.mech));
-  T('kasa kill', () => { if (K && K.alive) kasaHurt(K, 999, V(0, 0, 1)); }); T('mech kill', () => { if (G && G.alive) hurtGolem(G, 999, V(0, 0, 1)); }); T('wasp kill', () => { if (W && W.alive !== false) waspDie(W, V(0, 1, 0)); }); T('flyer kill', () => { if (F && F.alive) flyerDie(F, V(0, 1, 0), 'shot'); }); T('core', () => dropCore(V(ax, y0 + 1, az - 9)));
+  T('kasa kill', () => { if (K && K.alive) kasaHurt(K, 999, V(0, 0, 1)); }); T('mech kill', () => { if (G && G.alive) hurtGolem(G, 999, V(0, 0, 1)); }); T('wasp kill', () => { if (W && W.alive !== false) waspDie(W, V(0, 1, 0)); }); T('flyer kill', () => { if (F && F.alive) flyerDie(F, V(0, 1, 0), 'shot'); }); T('robot kill', () => { if (RB && RB.alive) robotDie(RB, V(0, 1, 0)); }); T('core', () => dropCore(V(ax, y0 + 1, az - 9)));
   await frame(); await frame(); T('warm3', () => warm()); await wait(500); T('warm4', () => warm()); await frame(); WU2.st.push('kasa dead ' + !!(K && !K.alive));
   /* every trace gone: the hive, the drops, the jet pickup, the combo / volts / motes the kills gave */
   /* (Dec 16) the programs of everything this rehearsal made are HELD before it frees them (the core, the pieces, the hive): PROGRAM KEEP only holds from the
@@ -104,7 +106,7 @@ async function wuPlay2(ax, az, frame, wait) { if (!WU2.on) return; const t0 = pe
   POWER.motes.length = Math.min(POWER.motes.length, motes0); Object.assign(COMBO, combo0); LOOT.volts = volts0;
   WU2.n = renderer.info.programs.length - p0; WU2.ms = Math.round(performance.now() - t0); console.log('[wu2] +' + WU2.n + ' programs, ' + WU2.ms + ' ms | ' + WU2.st.join(', ') + (WU2.err ? ' (failed: ' + WU2.err + ')' : '')); }
 setTimeout(() => { if (window.JAX) window.JAX.WU2 = WU2; if (typeof perfRow !== 'function') return; const b = document.createElement('button'),
-  l = () => b.textContent = 'PLAY REHEARSAL 2 (kasa, mech, walker hive, freighter, loot, jet, barrel under the loader): ' + (WU2.on ? 'ON' + (WU2.ms ? ' (+' + WU2.n + ' programs, ' + WU2.ms + ' ms)' : '') : 'OFF') + ' -- next load'; l(); setInterval(l, 3000);
+  l = () => b.textContent = 'PLAY REHEARSAL 2 (kasa, mech, ' + (WU2.robot ? 'robot, ' : '') + 'walker hive, freighter, loot, jet, barrel under the loader): ' + (WU2.on ? 'ON' + (WU2.ms ? ' (+' + WU2.n + ' programs, ' + WU2.ms + ' ms)' : '') : 'OFF') + ' -- next load'; l(); setInterval(l, 3000);
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); WU2.on = !WU2.on; l(); try { localStorage.setItem('jax.wu2', WU2.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
 
 // BLAST FX BUDGET (Colin, Dec 14 on 2041: "idle 60-62 fps; shoot ONE barrel -> ~30 fps; an enemy breaking -> ~40; several at once far worse; the CRT filter makes no
