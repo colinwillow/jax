@@ -255,7 +255,8 @@ function w1ckAsm(rows, opt = {}) { const M = w1ckMats(), lists = { master: [...(
   const tris = meshes.reduce((t, m) => t + m.geometry.attributes.position.count / 3, 0) | 0;
   return { g, meshes, S, movers, groups, cols, draws: meshes.length, tris, info, byList }; }
 // blank one row's geometry in the merged meshes (its vertices collapse to a point: nothing drawn, nothing re-merged)
-function w1ckAsmHide(A, RI) { for (const r of RI.ranges) { const m = A.byList[r.list]; if (!m) continue; const P = m.geometry.attributes.position; P.array.fill(0, r.start * 3, (r.start + r.count) * 3); P.needsUpdate = true; } RI.hidden = true; }
+function w1ckAsmHide(A, RI) { if (RI.hidden) return; for (const r of RI.ranges) { const m = A.byList[r.list]; if (!m) continue; const P = m.geometry.attributes.position; if (!r.bak) r.bak = P.array.slice(r.start * 3, (r.start + r.count) * 3); P.array.fill(0, r.start * 3, (r.start + r.count) * 3); P.needsUpdate = true; } RI.hidden = true; }
+function w1ckAsmShow(A, RI) { if (!RI.hidden) return; for (const r of RI.ranges) { const m = A.byList[r.list]; if (!m || !r.bak) continue; const P = m.geometry.attributes.position; P.array.set(r.bak, r.start * 3); P.needsUpdate = true; } RI.hidden = false; }
 // the assembly's motions: keyed movers (an inset set breathes out along the assembly's +Y; a halo set turns), the node groups (open value)
 function w1ckAsmAnim(A, dt, clk) { for (const m of A.movers) { const a = m.userData.anim;
     if (a === 'slide') m.position.y = .32 * Math.max(0, Math.sin(clk * .7 + (m.userData.key === 'insetB' ? 2.4 : 0)));
@@ -339,8 +340,9 @@ function w1ckCube(T, faceB) { const h = T.h, r = T.r, rows = [], extra = { maste
     for (const s of [-1, 1]) rows.push(['halo', { r: H[1] }, [0, s * H[2], 0], 0, { key: 'halo' + axis.toUpperCase(), base, noClamps: true }]); }   /* the halo part is two rings itself (r, .78 r) */
   const A = w1ckAsm(rows, { extra }); A.frames = frames;
   // the far LOD: the skin (coarse) + every mass as a plain block + the neon cross as flat strips
-  const G = w1ckG(); for (const c of A.cols) if (c.kind === 'mass') w1ckBox(G, c.lo, c.hi, W1CK.reg.top);
+  const G = w1ckG(), lodSkin = w1ckSkin(h, r, true), s0 = lodSkin.reduce((t, g) => t + g.attributes.position.count, 0); A.lodBox = new Map();
+  A.cols.forEach((c, ci) => { if (c.kind !== 'mass') return; A.lodBox.set(ci, s0 + G.p.length / 3); w1ckBox(G, c.lo, c.hi, W1CK.reg.top); });   /* each block's LOD box: its range (a broken block's goes) */
   const P = w1ckG(); for (const [fk, F] of Object.entries(faceB)) { const M = frames[fk], Q = w1ckG(); for (const s of [-1, 1]) { w1ckStrip(Q, -21.5, s * 4.13 - .12, 21.5, s * 4.13 + .12, .5, W1CK.reg.glow); w1ckStrip(Q, s * 4.13 - .12, -21.5, s * 4.13 + .12, 21.5, .5, W1CK.reg.glow); } P.p.push(...w1ckApplyM(w1ckGeo(Q), M).attributes.position.array); }
   const Pg = new THREE.BufferGeometry(); Pg.setAttribute('position', new THREE.Float32BufferAttribute(P.p, 3));
-  A.lod = { master: w1ckMerge([...w1ckSkin(h, r, true), w1ckGeo(G)]), pink: Pg };
+  A.lod = { master: w1ckMerge([...lodSkin, w1ckGeo(G)]), pink: Pg };
   return A; }

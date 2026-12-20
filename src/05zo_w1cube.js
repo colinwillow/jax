@@ -61,7 +61,7 @@ function w1CubeBuild(T, opt) { const O = opt.origin.clone(), rotY = opt.rotY || 
   I.goal = () => I.lit ? null : I.nodePos.toArray();
   if (typeof secSpotSet === 'function') secSpotSet(sec, T.id, () => I.nodePos.toArray());   /* the node's spot: the pad's cable + the HUD's go-here */
   W1C.insts.push(I); return I; }
-function w1CubeDispose(I) { for (const U of I.units || []) if (U.sid) { for (const K of [...(structs.get(U.sid) || [])]) { const c = cells.get(K); if (c) removeCell(c); } ANCHSID.delete(U.sid); } try { cellsDirty(); } catch (e) {} scene.remove(I.g); for (const m of I.meshes) m.geometry.dispose(); for (const B of I.statics) { const k = STATIC.indexOf(B); if (k >= 0) STATIC.splice(k, 1); }
+function w1CubeDispose(I) { for (const U of I.units || []) if (U.broken) W1C.cellsN -= U.n0 || 0; W1C.cellsN = Math.max(0, W1C.cellsN); for (const U of I.units || []) if (U.sid) { for (const K of [...(structs.get(U.sid) || [])]) { const c = cells.get(K); if (c) removeCell(c); } ANCHSID.delete(U.sid); } try { cellsDirty(); } catch (e) {} scene.remove(I.g); for (const m of I.meshes) m.geometry.dispose(); for (const B of I.statics) { const k = STATIC.indexOf(B); if (k >= 0) STATIC.splice(k, 1); }
   w1OrbDrop(I.body); const k = W1C.insts.indexOf(I); if (k >= 0) W1C.insts.splice(k, 1); }
 // THE EVENT: the one call (secBeat) if the layout's power loop is loaded, else the plain window event the spec names
 function w1CubeLight(I, how) { if (I.lit) return; I.lit = true; I.litT = 0; I.litHow = how;   /* the node OPENS (w1CubeTick): shutters slide, the crystal rises + lights */
@@ -86,6 +86,7 @@ function w1CubeTick(I, dt) { const P = player, t = clock, nf = typeof TIME !== '
   // the far LOD: past T.lod m from the camera the detail sleeps and the LOD draws (camera.position is world here)
   const far = (I.camD !== undefined ? I.camD : camera.position.distanceTo(I.c)) > I.T.lod && !W1C.noLod; if (far !== I.isFar) { I.isFar = far; for (const m of I.detail) m.visible = !far && W1C.dress !== false; I.lodG.visible = far; if (I.node) I.node.g.visible = !far; }
   if (far) return;
+  if (I.units && !W1C.noPrep) w1cPrep(I, dt);
   // the motions: halo sets turn about their axes; the inset sets breathe out (scaled about the centre: every face at once, A and B out of step); the node opens when lit
   for (const m of I.halos) { const k = m.userData.key, w = dt * .22 * (W1C.rings ? 1 : 0); if (k === 'haloY') m.rotation.y += w; else if (k === 'haloX') m.rotation.x += w * 1.15; else m.rotation.z -= w * .9; }
   for (const m of I.insets) { const u = Math.max(0, Math.sin(t * .7 + (m.userData.key === 'insetB' ? 2.4 : 0))); m.scale.setScalar(1 + .32 / I.h * u); }
@@ -93,17 +94,55 @@ function w1CubeTick(I, dt) { const P = player, t = clock, nf = typeof TIME !== '
   if (I.lit) I.litT += dt; else if (P.pos.distanceTo(I.nodePos) < 3.4) w1CubeLight(I, 'touch'); }   /* TOUCH: she walks up to it */
 // ---- BREAKING (the game's OWN block system: 01 addCell / removeCell, the carve of 03 explode / 09 bulletHit / melSweep, its debris). A unit is drawn by the merged
 // kit meshes (cheap: 0 cells) until something reaches it; then it is CELLIFIED: its kit geometry (+ what sits on it) is blanked, its colliders go, and the same
-// volume is laid as .5 m cells of the 'stone' family (no new program), tinted the cube's violet, held where they are (ANCHSID: a blown-out block never drags the
+// volume is laid as .5 m cells of its own 'w1cube' family (w1cFam: the kit's purple paint, no new program), held where they are (ANCHSID: a blown-out block never drags the
 // rest down) -- then the game's own carve takes the hit. Not recorded: nothing rebuilds itself (the sandbox's RESTORE rebuilds the whole cube).
-W1C.cellCol = new THREE.Color(.78, .58, 1.25);   /* violet over the stone family's warm paint (it read olive at .62 .5 .86) */ W1C.cellsN = 0; W1C.cellMs = 0;
-function w1cBreak(I, U) { if (U.broken) return 0; const t0 = performance.now(); U.broken = true; const A = I.asm; w1ckAsmHide(A, U.RI); for (const RI of U.att) w1ckAsmHide(A, RI);
-  for (const ci of U.cols) { const B = I.colStat[ci], k = STATIC.indexOf(B); if (k >= 0) STATIC.splice(k, 1); }
-  const sid = U.sid = nextSid++; ANCHSID.add(sid); let n = 0;
+// THE CUBE'S OWN CELL FAMILY 'w1cube': the kit's carved purple stone on a .5 m block (one bevelled slab a face, painted), built on the SAME material chain as the
+// kit's orange cells and the breakables' bricks (MeshStandard map + glowPatch cells + cellRot: one program, warmed at load) -- broken blocks match the intact kit.
+function w1cFam() { if (FAM.w1cube) return FAM.w1cube; const N = 128, cv = document.createElement('canvas'); cv.width = cv.height = N; const g = cv.getContext('2d'), R = (() => { let s = 77; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; })();
+  const gr = g.createLinearGradient(0, 0, N, N); gr.addColorStop(0, 'hsl(268,30%,52%)'); gr.addColorStop(1, 'hsl(262,32%,36%)'); g.fillStyle = gr; g.fillRect(0, 0, N, N);
+  for (let k = 0; k < 500; k++) { g.fillStyle = R() < .5 ? `rgba(255,230,255,${R() * .08})` : `rgba(0,0,0,${R() * .14})`; g.fillRect(R() * N, R() * N, 1 + R() * 3, 1 + R() * 2); }
+  g.fillStyle = 'rgba(255,235,255,.32)'; g.fillRect(0, 0, N, 5); g.fillRect(0, 0, 5, N); g.fillStyle = 'rgba(10,4,20,.55)'; g.fillRect(0, N - 6, N, 6); g.fillRect(N - 6, 0, 6, N);   // its bevel (lit / shadow)
+  g.strokeStyle = 'rgba(14,6,24,.6)'; g.lineWidth = 1.4; g.beginPath(); let x = 30 + R() * 60, y = 8; g.moveTo(x, y); for (let k = 0; k < 6; k++) { x += (R() - .5) * 18; y += 8 + R() * 10; g.lineTo(x, Math.min(y, N - 8)); } g.stroke();   // a hairline crack
+  g.fillStyle = 'rgba(14,6,24,.85)'; g.beginPath(); g.moveTo(N, 0); g.lineTo(N - 18, 0); g.lineTo(N, 14); g.fill();   // a chipped corner
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  const mat = new THREE.MeshStandardMaterial({ map: t, color: new THREE.Color(1, 1, 1), roughness: .82, metalness: .04 }); mat.name = 'w1cube cell'; glowPatch(mat, { cells: 1 }); cellRot(mat);
+  const m = new THREE.InstancedMesh(bevTag(new THREE.BoxGeometry(CELL * .985, CELL * .985, CELL * .985)), mat, 1); m.count = 0; m.userData.by = []; FAM.w1cube = m; try { FAMCOL.w1cube = 0x8a72b8; } catch (e) {} return m; }
+W1C.cellsN = 0; W1C.cellMs = 0; W1C.sliceMs = 3; W1C.prepR = 6; W1C.prepMax = 4;
+// A BLOCK -> CELLS as a JOB (a generator: it lays its cells bottom layer first, so a few frames' slices never show a gap; the kit block stays drawn + solid until
+// the last cell is down, then it swaps in one step). w1cBreak runs a job to the end now (a hit needs the cells this frame); the PREP (w1cPrep) runs jobs in
+// W1C.sliceMs slices across frames for the blocks near her, so a shot at a block she is next to costs only the game's own carve.
+function* w1cJob(I, U) { w1cFam(); const A = I.asm, sid = U.sid = nextSid++; ANCHSID.add(sid); let n = 0; const box = [];
   for (const ci of U.cols) { const c = A.cols[ci], a = I.g.localToWorld(c.lo.clone()), b = I.g.localToWorld(c.hi.clone()), lo = a.clone().min(b), hi = a.max(b);
-    const i0 = Math.round(lo.x / CELL), i1 = Math.round(hi.x / CELL), j0 = Math.round(lo.y / CELL), j1 = Math.round(hi.y / CELL), k0 = Math.round(lo.z / CELL), k1 = Math.round(hi.z / CELL);
-    for (let i = i0; i < Math.max(i1, i0 + 1); i++) for (let j = j0; j < Math.max(j1, j0 + 1); j++) for (let k = k0; k < Math.max(k1, k0 + 1); k++) { const K = key(i, j, k); if (cells.has(K)) continue; addCell(i, j, k, 0x8a72b8, sid, 'stone'); const cl = cells.get(K); if (cl) { cellTint(cl, W1C.cellCol); n++; } } }
-  try { cellsDirty(); } catch (e) {} W1C.cellsN += n; const ms = performance.now() - t0; W1C.cellMs = Math.max(W1C.cellMs, ms); I.brokenN = (I.brokenN || 0) + 1; W1C.lastBreak = { cells: n, ms: +ms.toFixed(1) }; return n; }
-function w1cBreakAt(p, R) { let n = 0; for (const I of W1C.insts) { if (!I.units || orbDist(I.body, p) > R + 8) continue; for (const U of I.units) if (!U.broken && U.box.distanceToPoint(p) <= R) n += w1cBreak(I, U); } return n; }
+    box.push([Math.round(lo.x / CELL), Math.round(hi.x / CELL), Math.round(lo.y / CELL), Math.round(hi.y / CELL), Math.round(lo.z / CELL), Math.round(hi.z / CELL)]); }
+  // bottom-up = along the face's normal, out from the skin
+  const nrm = U.box.getCenter(new THREE.Vector3()).sub(I.c); const ax = ['x', 'y', 'z'].reduce((m, k) => Math.abs(nrm[k]) > Math.abs(nrm[m]) ? k : m, 'x'), sg = Math.sign(nrm[ax]);
+  const layers = new Map(); for (const [i0, i1, j0, j1, k0, k1] of box) for (let i = i0; i < Math.max(i1, i0 + 1); i++) for (let j = j0; j < Math.max(j1, j0 + 1); j++) for (let k = k0; k < Math.max(k1, k0 + 1); k++) { const L = sg * (ax === 'x' ? i : ax === 'y' ? j : k); (layers.get(L) || layers.set(L, []).get(L)).push(i, j, k); }
+  for (const L of [...layers.keys()].sort((a, b) => a - b)) { const q = layers.get(L); for (let t = 0; t < q.length; t += 3) { const K = key(q[t], q[t + 1], q[t + 2]); if (!cells.has(K)) { addCell(q[t], q[t + 1], q[t + 2], 0x8a72b8, sid, 'w1cube'); if (cells.has(K)) n++; } if (n % 40 === 0) yield n; } }
+  U.n0 = n; return n; }
+function w1cJobDone(I, U) { const A = I.asm; U.job = null; U.broken = true; w1ckAsmHide(A, U.RI); for (const RI of U.att) w1ckAsmHide(A, RI);
+  for (const ci of U.cols) { const B = I.colStat[ci], k = STATIC.indexOf(B); if (k >= 0) STATIC.splice(k, 1); const lb = A.lodBox.get(ci); if (lb !== undefined) { const P = I.lodG.children[0].geometry.attributes.position; P.array.fill(0, lb * 3, (lb + 36) * 3); P.needsUpdate = true; } }
+  try { cellsDirty(); } catch (e) {} W1C.cellsN += U.n0 || 0; I.brokenN = (I.brokenN || 0) + 1; }
+function w1cBreak(I, U, why = 'hit') { if (U.broken) { if (why === 'hit') U.prep = false; return 0; } const t0 = performance.now(); if (!U.job) U.job = w1cJob(I, U); let r; do r = U.job.next(); while (!r.done);
+  w1cJobDone(I, U); U.prep = why === 'prep'; const ms = performance.now() - t0; W1C.cellMs = Math.max(W1C.cellMs, ms); W1C.lastBreak = { cells: U.n0, ms: +ms.toFixed(1), why }; return U.n0; }
+// back to the kit: an UNDAMAGED prepped block she walked away from (its cells counted = laid) -- the kit block + its colliders return at once, the cells go in slices
+function w1cRevertStart(I, U) { const A = I.asm; w1ckAsmShow(A, U.RI); for (const RI of U.att) w1ckAsmShow(A, RI);
+  for (const ci of U.cols) { const B = I.colStat[ci]; if (!STATIC.includes(B)) STATIC.push(B); const lb = A.lodBox.get(ci); if (lb !== undefined) { const c = A.cols[ci], G = w1ckG(); w1ckBox(G, c.lo, c.hi, W1CK.reg.top); const P = I.lodG.children[0].geometry.attributes.position; P.array.set(G.p, lb * 3); P.needsUpdate = true; } }
+  U.broken = false; U.prep = false; W1C.cellsN -= U.n0 || 0; I.brokenN--; const sid = U.sid; U.sid = null; ANCHSID.delete(sid); const keys = [...(structs.get(sid) || [])];
+  U.rev = (function* () { let n = 0; for (const K of keys) { const c = cells.get(K); if (c) removeCell(c); if (++n % 60 === 0) yield n; } try { cellsDirty(); } catch (e) {} })(); }
+const w1cUndamaged = U => U.broken && U.prep && U.sid && (structs.get(U.sid) || { size: -1 }).size === U.n0;
+function w1cPrep(I, dt) { const t0 = performance.now(); try { w1cPrep0(I, dt, t0); } finally { const ms = performance.now() - t0; W1C.prepMsMax = Math.max(W1C.prepMsMax || 0, ms); } }
+function w1cPrep0(I, dt, t0) { const P = player, budget = W1C.sliceMs; I.prepT = (I.prepT || 0) - dt;
+  // run the running jobs (prep + revert) inside the slice budget
+  for (const U of I.units) { if (U.rev) { while (performance.now() - t0 < budget) { if (U.rev.next().done) { U.rev = null; break; } } }
+    if (U.job && U.prepping) { while (performance.now() - t0 < budget) { const r = U.job.next(); if (r.done) { w1cJobDone(I, U); U.prep = true; U.prepping = false; break; } } } if (performance.now() - t0 >= budget) return; }
+  if (!GF.orb || GF.orb.bodies[GF.orb.own] !== I.body) return;   /* only while THIS cube holds her */
+  if (I.prepT > 0) return; I.prepT = .25;
+  if (I.units.some(U => U.prepping)) return;
+  let best = null, bd = W1C.prepR; for (const U of I.units) { if (U.broken || U.job || U.rev) continue; const d = U.box.distanceToPoint(P.pos); if (d < bd) { bd = d; best = U; } }
+  if (best) { best.job = w1cJob(I, best); best.prepping = true; return; }
+  // too many undamaged prepped blocks: the farthest one (well out of reach) goes back to the kit
+  const prepped = I.units.filter(w1cUndamaged); if (prepped.length > W1C.prepMax) { let far = null, fd = W1C.prepR + 5; for (const U of prepped) { const d = U.box.distanceToPoint(P.pos); if (d > fd) { fd = d; far = U; } } if (far) w1cRevertStart(I, far); } }
+function w1cBreakAt(p, R) { let n = 0; for (const I of W1C.insts) { if (!I.units || orbDist(I.body, p) > R + 8) continue; for (const U of I.units) if (U.box.distanceToPoint(p) <= R) { if (!U.broken) { U.prepping = false; n += w1cBreak(I, U, 'hit'); } else U.prep = false; } } return n; }
 melSweep = (f => function (m) { try { if (W1C.insts.length) { const P = player; w1cBreakAt(P.pos, 2.6); } } catch (e) {} return f.apply(this, arguments); })(melSweep);
 bulletHit = (f => function (p, dir) { if (W1C.insts.length) { if (w1CubeShot(p)) return 'block_metal'; w1CubeHit(p, 'shot');
     if (w1cBreakAt(p, .2) && dir) { const q = p.clone().addScaledVector(dir, .06); arguments[0] = q; } } return f.apply(this, arguments); })(bulletHit);   /* a shot into a whole block: it turns to cells, then the shot carves one */
@@ -164,6 +203,7 @@ setTimeout(() => { if (!W1C.sb || typeof perfRow !== 'function') return; const B
   B(() => 'SUB-ASSEMBLIES ' + (W1CKSUB.sheet ? 'ON' : 'OFF'), () => { w1cSbSub(!W1CKSUB.sheet); });
   B(() => 'WALK THE FACE', () => { if (!W1CKSUB.sheet) w1cSbSub(true); const P = player, O = W1CKSUB.sheet.root.position; if (GF.kind !== 'flat') orbFlat(true); P.pos.set(O.x, O.y + 3, O.z - 12); P.vel.set(0, 0, 0); P.grounded = false; });
   B(() => 'RESTORE THE CUBE (rebuild its blocks)', () => w1cSbRebuild());
+  B(() => 'BLOCK PREP ' + (W1C.noPrep ? 'OFF (a block turns to cells on its first hit)' : 'ON (blocks near her turn to cells in ' + W1C.sliceMs + ' ms slices)'), () => { W1C.noPrep = !W1C.noPrep; });
   B(() => 'SECTOR TURN ' + Math.round(W1C.rot * 180 / Math.PI) + ' deg', () => { W1C.rot = (W1C.rot + Math.PI / 2) % (Math.PI * 2); w1cSbRebuild(); });
   const st = document.createElement('div'); st.style.cssText = 'font:11px monospace;color:#cfe;padding:4px;white-space:pre-wrap'; perfRow('MISC', st);
   setInterval(() => { const I = W1C.inst; if (!I || !GF.orb) return; st.textContent = `W1 CUBE: owner ${GF.orb.own} | skin ${orbDist(I.body, player.pos).toFixed(1)} m | node ${I.lit ? 'LIT' : 'dark'} | piece ${I.draws} draws ${I.tris} tris | broken ${I.brokenN || 0}/${I.units.length} blocks, ${W1C.cellsN} cells\n` + W1C.log.slice(-4).join('\n'); }, 500); }, 0);

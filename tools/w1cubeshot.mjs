@@ -56,6 +56,20 @@ const EXP = [
     let ev = 0; const L = () => ev++; window.addEventListener('sec:nodeLit', L); explode(I.nodePos.clone().addScaledVector(I.nodeUp, 2.5), 2.3, 1); await M.run(3); window.removeEventListener('sec:nodeLit', L);
     R.blastAtNode = { lit: I.lit, how: I.litHow, events: ev, flash: +I.flash.toFixed(2) }; w1CubeUnlight(I);
     explode(I.c.clone().add(new THREE.Vector3(0, 200, 0)), 2.3, 1); R.blastFarAway = { lit: I.lit }; return R; })()`],
+  ['prep', `(async () => { const M = __w1, I = W1C.inst, R = {}, pg = () => (renderer.info.programs || []).length, p0 = pg(), fw = (f, u, v, up) => { const F = W1CFACE[f]; return new THREE.Vector3(...F[0]).multiplyScalar(I.h + up).addScaledVector(new THREE.Vector3(...F[1]), u).addScaledVector(new THREE.Vector3(...F[2]), v).applyQuaternion(I.g.quaternion).add(I.c); };
+    // 1 she stands in the +y face's channel: the blocks near her turn to cells in slices
+    await M.dropOn('+y', 3, 9); W1C.prepMsMax = 0; const own = () => I.units.reduce((t, U) => t + (U.sid ? (structs.get(U.sid) || { size: 0 }).size : 0), 0); await M.run(150); R.prep = { prepped: I.units.filter(U => U.broken && U.prep).length, cubeCells: own(), worstPrepSliceMs: +W1C.prepMsMax.toFixed(1), stillOnCube: GF.orb.own !== 'world', grounded: player.grounded };
+    // 2 a shot into a PREPPED block near her: only the game's carve
+    const U = I.units.find(U => U.broken && U.prep && U.sid); if (U) { const cl = cells.get([...structs.get(U.sid)].pop()), p = new THREE.Vector3((cl.i + .5) * CELL, (cl.j + .5) * CELL, (cl.k + .5) * CELL), n0 = structs.get(U.sid).size;
+      const t0 = performance.now(), sf = bulletHit(p, new THREE.Vector3(0, -1, 0), 1); R.shotPrepped = { ms: +(performance.now() - t0).toFixed(2), surf: sf, cellsCarved: n0 - structs.get(U.sid).size, kind: U.RI.kind }; }
+    // 3 a shot into an UNPREPPED block far from her (the +x face): it turns to cells on the spot
+    { W1C.noPrep = true; const q = I.units.find(U => !U.broken && U.box.distanceToPoint(fw('+x', 0, 0, 0)) < 30 && U.RI.kind === 'mass'); const p = q.box.getCenter(new THREE.Vector3()); const t0 = performance.now(); bulletHit(p, new THREE.Vector3(-1, 0, 0), 1); R.shotUnprepped = { ms: +(performance.now() - t0).toFixed(1), cells: W1C.lastBreak && W1C.lastBreak.cells }; W1C.noPrep = false; }
+    // 4 she leaves (the -y face): the undamaged prepped blocks go back to the kit, in slices
+    const before = I.units.filter(U => U.broken && U.prep).length; await M.dropOn('-y', 3, 9); W1C.prepMsMax = 0; await M.run(240);
+    R.revert = { preppedBefore: before, preppedOnPlusY: I.units.filter(U => U.broken && U.prep && U.box.getCenter(new THREE.Vector3()).y > I.c.y + 20).length, preppedNow: I.units.filter(U => U.broken && U.prep).length, worstSliceMs: +W1C.prepMsMax.toFixed(1), cubeCells: own() };
+    // 5 the far LOD: a broken block's box is gone from it
+    { const ci = I.units.find(U => U.broken && !U.prep && U.RI.kind === 'mass').cols[0], lb = I.asm.lodBox.get(ci), P = I.lodG.children[0].geometry.attributes.position; let z = true; for (let k = lb * 3; k < (lb + 36) * 3; k++) if (P.array[k] !== 0) z = false; R.lodShowsBreak = z; }
+    R.newPrograms = pg() - p0; return R; })()`],
   ['breaks', `(async () => { const M = __w1, I = W1C.inst, R = {}, fw = (f, u, v, up) => { const F = W1CFACE[f]; return new THREE.Vector3(...F[0]).multiplyScalar(I.h + up).addScaledVector(new THREE.Vector3(...F[1]), u).addScaledVector(new THREE.Vector3(...F[2]), v).applyQuaternion(I.g.quaternion).add(I.c); };
     const unitAt = p => I.units.find(U => U.box.containsPoint(p)), nC = () => cells.size, nS = () => STATIC.length;
     // 1 a SHOT into a whole block (the +y face): it turns to cells, the shot carves one
