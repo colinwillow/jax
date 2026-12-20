@@ -150,5 +150,6 @@
 12s_w1kparts
 12s_w1core
 12s_w1props
+12s_w1bld
 12t_budget
 12s_w1padkit
