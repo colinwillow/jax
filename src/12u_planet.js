@@ -42,6 +42,11 @@ PLN.cPatched = 0;
 function plnBendMat(m) { if (!m || m.userData.pbB || !m.isShaderMaterial || m.isRawShaderMaterial || m.side === THREE.BackSide || m.userData.pbFlat) return; m.userData.pbB = 1; const v = m.vertexShader || '';
   if (/project_vertex|pbClip/.test(v) || !/(modelViewMatrix|viewMatrix)/.test(v) || !/gl_Position\s*=/.test(v)) return;
   m.vertexShader = PB_GLSL + v.replace(/gl_Position\s*=\s*([^;]+);/g, 'gl_Position = pbClip($1);'); m.needsUpdate = true; PLN.cPatched++; }
+/* BEFORE THE FIRST COMPILE: three calls an object's onBeforeRender just before it sets (and so links) the program -- the base Object3D's (a no-op, kept by
+   every object that sets none) rewrites a fresh custom material right there, so it links bent once, at the warm-up like everything else. The scene scan
+   (plnLook, every 60 frames) stays as the backstop for objects with their own onBeforeRender */
+if (PLN.bend) { const obr = THREE.Object3D.prototype.onBeforeRender;
+  THREE.Object3D.prototype.onBeforeRender = function (r, sc, cam, geo, mat) { if (mat && mat.isShaderMaterial && !mat.userData.pbB && this.renderOrder > -2) plnBendMat(mat); if (obr) obr.apply(this, arguments); }; }
 // a flat point -> where the bend draws it (the same maths, on the CPU: frames + checks)
 if (PLN.on) CGR.free = true;   /* (12m: she may leave the patch -- the rest of the ball is the stand-in, and the wrap brings her round) */
 /* a chunk coordinate -> its copy inside the period (02 genChunkG / 01 themeOf seed from it): the story city repeats round the ball. Off the ball: unchanged */
