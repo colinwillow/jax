@@ -890,6 +890,24 @@ function ldGuard() { if (!LDGUARD.on || !MEMSAFE.low || LDGUARD.hit) return; con
   try { WU2.skip = true; } catch (e) {} try { PKEEP.off = true; } catch (e) {} console.warn('[ldguard] ' + LDGUARD.hit); try { if (typeof bbEv === 'function') bbEv('LOAD GUARD ' + LDGUARD.hit); } catch (e) {} }
 setTimeout(() => { if (window.JAX) window.JAX.LDGUARD = LDGUARD; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'LOAD GUARD (LOW: a load over ' + LDGUARD.progs + ' programs / ' + LDGUARD.texMB + ' MB at compile scene skips rehearsal 2 + program keep): ' + (LDGUARD.on ? 'ON' + (LDGUARD.hit ? ' -- FIRED: ' + LDGUARD.hit : '') : 'OFF'); l(); setInterval(l, 3000);
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); LDGUARD.on = !LDGUARD.on; l(); try { localStorage.setItem('jax.ldguard', LDGUARD.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
+/* (2447, the material-sharing pass, the budget worker's progfeat: ~100 programs no scene object uses, held from the fade by PROGRAM KEEP) PATCH PRUNE: the
+   loader compiles a material before its LAST patch lands (a sweep a frame later adds GI / hit / facade ...), so the material keeps the older program too --
+   superseded, it can never be asked for again (patches are only ever added). At the play loader's fade, before PROGRAM KEEP holds anything, a program is let
+   go when its material ALSO holds the up-to-date sibling: the same key but for the patch part, whose tags are a strict SUBSET of the current ones. A key
+   that varies with state (other tags, not fewer) is never touched. Perf PERFORMANCE: PATCH PRUNE (jax.pprune). */
+const PPRUNE = { on: (() => { try { return localStorage.getItem('jax.pprune') !== '0'; } catch (e) { return true; } })(), n: 0, freed: 0, before: 0, after: 0 };
+function ppTail(k) { const m = /,(srgb|srgb-linear|linear|),(?!.*,(srgb|srgb-linear|linear),)/.exec(k); return m ? m.index + m[0].length : -1; }
+function patchPrune() { if (!PPRUNE.on || typeof spdRel !== 'function') return; const R = renderer, P = R.properties, seen = new Set(); PPRUNE.before = R.info.programs.length;
+  const tags = s => new Set(String(s).split('|').filter(Boolean));
+  scene.traverse(o => { for (const m of o.material ? [].concat(o.material) : []) { if (!m || seen.has(m)) continue; seen.add(m); const p = P.get(m); if (!p || !p.programs || p.programs.size < 2) continue;
+    let ck = ''; try { ck = String(m.customProgramCacheKey()); } catch (e) { continue; } if (!ck || ck.length > 400) continue; const cur = tags(ck);
+    for (const [key, q] of [...p.programs]) { if (q === p.currentProgram) continue; const i = ppTail(key); if (i < 0) continue; const old = key.slice(i); if (old === ck || old.length > 400) continue;
+      const ot = tags(old); if (ot.size >= cur.size) continue; let sub = true; for (const t of ot) if (!cur.has(t)) { sub = false; break; } if (!sub) continue;
+      if (!p.programs.has(key.slice(0, i) + ck)) continue;   /* the up-to-date sibling must be here */
+      p.programs.delete(key); PPRUNE.n++; PPRUNE.freed += spdRel(q); } } });
+  PPRUNE.after = R.info.programs.length; console.log('[pprune] superseded patch variants released ' + PPRUNE.n + ' (' + PPRUNE.freed + ' destroyed): ' + PPRUNE.before + ' -> ' + PPRUNE.after); }
+setTimeout(() => { if (window.JAX) window.JAX.PPRUNE = PPRUNE; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'PATCH PRUNE (superseded patch variants let go at jack-in): ' + (PPRUNE.on ? 'ON' + (PPRUNE.n ? ' (' + PPRUNE.freed + ' freed, ' + PPRUNE.before + ' -> ' + PPRUNE.after + ')' : '') : 'OFF') + ' -- next load'; l(); setInterval(l, 3000);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); PPRUNE.on = !PPRUNE.on; l(); try { localStorage.setItem('jax.pprune', PPRUNE.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
 /* (2444, Colin: 'free the title stage's programs once play starts') TITLE RELEASE: at the play loader's fade, on LOW, every program only the TITLE STAGE's materials
    hold (none of the play scene's materials has it) is let go -- the title compiles them again if he goes back to it. Programs both use stay. Perf PERFORMANCE:
    TITLE RELEASE (jax.stgrel). */
@@ -1119,6 +1137,7 @@ function playLoad() { if (PLOAD.on) { try { ldlog('PLAY LOADER asked again while
       /* whatever threw, the warm state never outlives the loader: everything put back, the zoo gone, and play fades in */
       for (const o of culled) o.frustumCulled = true; for (const o of shown) o.visible = false; if (PLOAD.zoo) { scene.remove(PLOAD.zoo); ploadZooFree(PLOAD.zoo); PLOAD.zoo = null; } }
     setP(1); want = 1; p = 1; fill.style.width = '58.2%'; clearInterval(iv);
+    try { patchPrune(); } catch (e) { console.warn('[pprune]', e); }   /* (2447) */
     try { stageRelease(); } catch (e) { console.warn('[stgrel]', e); }   /* (2444) before PROGRAM KEEP starts holding (from the fade) */
     const p1 = renderer.info.programs.length; console.log('[pload] programs', p0, '->', p1, Math.round(performance.now() - t0) + ' ms'); PLOAD.fade = p1; PLOAD.ms = Math.round(performance.now() - t0);
     setTimeout(() => { PLOAD.after20 = renderer.info.programs.length; console.log('[pload] programs 20 s after the fade', PLOAD.after20, '(+' + (PLOAD.after20 - p1) + ')'); }, 20000);
