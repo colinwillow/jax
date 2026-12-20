@@ -180,6 +180,14 @@ function conMat(gk, ch) { const m = new THREE.MeshStandardMaterial({ vertexColor
   ${CONPAL.dark ? 'if (uHt > .5 && vG < .01) { roughnessFactor = clamp(.66 - cTx.b * .5 + (cTx.r - .5) * .3, .18, .9); metalnessFactor = mix(.5, .85, cGold); }' : ''}`)
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n  float gch = 1.; if (uGch.z > 0.) { float ga = atan(vWp.y - uGch.y, vWp.x - uGch.x); gch = 1. + uGch.z * (2.6 * pow(.5 + .5 * sin(ga * 3. - uGch.w), 8.) - .35); }\n  totalEmissiveRadiance += vColor.rgb * vG * uGK * gch + vec3(.4, 2.2, 2.6) * disE * 2.;\n  conMoodApply(reflectedLight, material.diffuseColor, vWp, normalize(vWn));\n  if (uWarm > .5) reflectedLight.directDiffuse += material.diffuseColor * conPool(vWp, normalize(vWn));'); };
   m.customProgramCacheKey = () => 'construct-blk2' + (CONPAL.dark ? 'd' : ''); return m; }
+/* (beat 1 KIT SPLIT) kitMat = conMat's core with NO hall state (no dissolve, mood pools, gate chase or hall skin uniforms), so the kit's pieces (conBlk / conGlow /
+   conTube / kitPad / kitCables, merged by conMerge) can stand in the city: the vertex colour, aG = its glow (emissive x gk), aAO = its baked shade. The hub keeps conMat. */
+function kitMat(gk = 2.2) { if (CONTEX.kit) return CONTEX.kit; const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .38, metalness: 0, envMapIntensity: .55 });
+  m.onBeforeCompile = s => { s.uniforms.uGK = { value: gk };
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aG; attribute float aAO; varying float vG; varying float vAO;').replace('#include <begin_vertex>', '#include <begin_vertex>\n  vG = aG; vAO = aAO;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uGK; varying float vG; varying float vAO;').replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb *= vAO * (1. - vG * .75);')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n  totalEmissiveRadiance += vColor.rgb * vG * uGK;'); };
+  m.customProgramCacheKey = () => 'kit-blk1'; return (CONTEX.kit = m); }
 // ---- the geometry kit: every piece a chamfered box (kit cbox) or a plain box (neon), baked into the shared lists with colour / glow / AO
 const _cM = new THREE.Matrix4(), _cM2 = new THREE.Matrix4(), _cQ = new THREE.Quaternion(), _cE = new THREE.Euler(), _cP = new THREE.Vector3(), _cS = new THREE.Vector3(1, 1, 1), _cC = new THREE.Color(), _cV = new THREE.Vector3();
 // F = a frame {x, y, z, ry} (world, a turn about y); a piece at local (x, y, z) turned (rx, ry, rz); col = register a ROTATED BOX collider (her floor + sides)
@@ -210,7 +218,9 @@ function conBox(F, x, z, hx, hz, y0, y1) { const cs = Math.cos(F.ry || 0), sn = 
 function conTube(L, pts, r, col, glow = 0) { const g0 = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), Math.max(8, pts.length * 6), r, 6, false), g = g0.toNonIndexed(); g0.dispose(); g.deleteAttribute('uv');
   const n = g.attributes.position.count, C = new Float32Array(n * 3), G = new Float32Array(n).fill(glow), A = new Float32Array(n).fill(glow ? 1 : .8); _cC.setHex(col).convertSRGBToLinear();
   for (let i = 0; i < n; i++) C.set([_cC.r, _cC.g, _cC.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setAttribute('aG', new THREE.BufferAttribute(G, 1)); g.setAttribute('aAO', new THREE.BufferAttribute(A, 1)); L.push(g); }
-function conCenterPad(L, c) { const PU = CONC.purple, P2 = CONC.purple2, P3 = CONC.purple3, TN = CONC.tan, PK = CONC.pink, CY = CONC.cyan, DK = 0x4a3d5c, DK2 = 0x5a4b6e, R = CON.R;
+/* (beat 1 KIT SPLIT) the pad's blocks are kitPad (no hub state): the hub's call below is byte-for-byte the old build (the same pieces in the same order) */
+function conCenterPad(L, c) { kitPad(L, c); CON.ann.push({ r0: 0, r1: 7.6, y: .6 }, { r0: 7.6, r1: 9.2, y: .3 }); conCables(L, c, 9.1); }
+function kitPad(L, c) { const PU = CONC.purple, P2 = CONC.purple2, P3 = CONC.purple3, TN = CONC.tan, PK = CONC.pink, CY = CONC.cyan, DK = 0x4a3d5c, DK2 = 0x5a4b6e;
   const ring = (r, depth, h, y, n, colFn, opt = {}) => { for (let i = 0; i < n; i++) { const a = (i + .5) * 2 * Math.PI / n, F = { x: c.x + r * Math.sin(a), z: c.z + r * Math.cos(a), ry: a };
       conBlk(L, F, 2 * (r + depth / 2) * Math.sin(Math.PI / n) * 1.02, h, depth, 0, y, 0, colFn(i), Object.assign({ ch: .05 }, opt)); if (opt.each) opt.each(F, i, a); } };
   // the RIM (step 1, top .3): purple chord blocks, a pink light on its outer face, tan CHEVRONS every 4th (taller, a cyan slot on top)
@@ -222,10 +232,11 @@ function conCenterPad(L, c) { const PU = CONC.purple, P2 = CONC.purple2, P3 = CO
   // the IRIS (top .66): purple segments with a pink inner edge; the EMITTER: a dark disc, two cyan light rings
   ring(2.25, 1.3, .66, .33, 16, i => i % 2 ? P3 : P2, { each: (F) => conGlow(L, F, .6, .04, .05, 0, .67, -.62, PK, 1.5) });
   ring(.85, 1.2, .62, .31, 12, () => CONC.plate, { each: (F, i) => { conGlow(L, F, .42, .03, .05, 0, .63, .55, CY, 2); conGlow(L, F, .25, .03, .05, 0, .63, -.15, CY, 2); } });
-  CON.ann.push({ r0: 0, r1: 7.6, y: .6 }, { r0: 7.6, r1: 9.2, y: .3 }); conCables(L, c, 9.1); }
+}
 // the CABLES: out across the floor to the wall (clear of the pads, the call plate, her lane and the gate), clamps along them, a socket at the wall
-function conCables(L, c, r0) { const TN = CONC.tan, CY = CONC.cyan, PK = CONC.pink, R = CON.R;
-  for (const [k, phi] of [1.22, 1.6, 2.75, -1.22, -1.6, -2.4, -2.75].entries()) { const pts = [], r1 = R - .6, sw = (k % 2 ? 1 : -1) * .07;
+function conCables(L, c, r0) { kitCables(L, c, r0, CON.R - .6); }   /* (beat 1 KIT SPLIT) the same cables, the hall's radius passed in */
+function kitCables(L, c, r0, r1, phis = [1.22, 1.6, 2.75, -1.22, -1.6, -2.4, -2.75]) { const TN = CONC.tan, CY = CONC.cyan, PK = CONC.pink;
+  for (const [k, phi] of phis.entries()) { const pts = [], sw = (k % 2 ? 1 : -1) * .07;
     for (let s = 0; s <= 12; s++) { const u = s / 12, r = r0 + (r1 - r0) * u, a = phi + Math.sin(u * Math.PI) * sw; pts.push(new THREE.Vector3(c.x + r * Math.sin(a), .13 + .05 * Math.sin(u * 9), c.z + r * Math.cos(a))); }
     conTube(L, pts, .15, 0x2e2638); for (const off of [-.32, .32]) conTube(L, pts.map((p, i) => { const a = Math.atan2(p.x - c.x, p.z - c.z); return new THREE.Vector3(p.x + Math.cos(a) * off, .08, p.z - Math.sin(a) * off); }), .07, k % 2 ? 0x45324f : 0x3a3448);
     for (let s = 2; s < 12; s += 3) { const p = pts[s], a = Math.atan2(p.x - c.x, p.z - c.z); conBlk(L, { x: p.x, z: p.z, ry: a }, 1.1, .32, .4, 0, .16, 0, s % 2 ? TN : CONC.pale, { ch: .05 }); conGlow(L, { x: p.x, z: p.z, ry: a }, .5, .04, .05, 0, .33, .21, k % 2 ? CY : PK, 1.5); }
