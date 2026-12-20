@@ -1,0 +1,3697 @@
+{
+ "label": "pflat",
+ "build": 2447,
+ "low": true,
+ "jackInS": 105,
+ "programsAtJackIn": 317,
+ "programsAfter": 274,
+ "afterSecs": 15,
+ "budget": 250,
+ "texMB": 135,
+ "geos": 488,
+ "createdBy": [
+  [
+   "warm (title stage) Mesh",
+   19
+  ],
+  [
+   "warm 00b_gravity:89",
+   18
+  ],
+  [
+   "draw (scene other) Mesh",
+   11
+  ],
+  [
+   "draw (title stage) Mesh",
+   11
+  ],
+  [
+   "warm streetGrid",
+   9
+  ],
+  [
+   "warm lootDrop",
+   7
+  ],
+  [
+   "warm hiveWalkerMake",
+   7
+  ],
+  [
+   "warm bkCityBuild",
+   6
+  ],
+  [
+   "warm 00_core:329",
+   6
+  ],
+  [
+   "warm Array.map",
+   6
+  ],
+  [
+   "warm street_ave_s2",
+   6
+  ],
+  [
+   "warm hiveFlyerMake",
+   5
+  ],
+  [
+   "warm summon puck",
+   5
+  ],
+  [
+   "warm (detached) helper robot",
+   5
+  ],
+  [
+   "warm 05k_beacon:77",
+   5
+  ],
+  [
+   "warm 10_update:1034",
+   5
+  ],
+  [
+   "warm b1Add",
+   4
+  ],
+  [
+   "draw 00b_gravity:89",
+   4
+  ],
+  [
+   "draw (title stage) armWarm",
+   3
+  ],
+  [
+   "warm (title stage) Group",
+   3
+  ],
+  [
+   "warm 00_core:379",
+   3
+  ],
+  [
+   "warm mk",
+   3
+  ],
+  [
+   "warm shardOf",
+   3
+  ],
+  [
+   "draw (detached) Mesh",
+   2
+  ],
+  [
+   "draw (title stage) selSpot",
+   2
+  ],
+  [
+   "warm truck",
+   2
+  ],
+  [
+   "draw (title stage) armCables",
+   2
+  ],
+  [
+   "draw (title stage) selSpotPool",
+   2
+  ],
+  [
+   "warm 05g_loot:1369",
+   2
+  ],
+  [
+   "warm 10c_goggles:79",
+   2
+  ],
+  [
+   "warm 10c_goggles:138",
+   2
+  ],
+  [
+   "warm 10c_goggles:209",
+   2
+  ],
+  [
+   "draw boombox",
+   2
+  ],
+  [
+   "warm spawnFlyer",
+   2
+  ],
+  [
+   "warm (title stage) Points",
+   2
+  ],
+  [
+   "warm (title stage) Sprite",
+   2
+  ],
+  [
+   "draw THREE.TextureLoader.load.S.ok",
+   2
+  ],
+  [
+   "warm 00_core:498",
+   2
+  ],
+  [
+   "warm new",
+   2
+  ],
+  [
+   "warm pklBuild",
+   2
+  ],
+  [
+   "warm walker jets",
+   2
+  ],
+  [
+   "(before the hook)",
+   1
+  ],
+  [
+   "warm (title stage) chamber",
+   1
+  ],
+  [
+   "warm 05k_shaft:26",
+   1
+  ],
+  [
+   "warm 10c_goggles:136",
+   1
+  ],
+  [
+   "warm 10c_goggles:92",
+   1
+  ],
+  [
+   "warm makeFBomb",
+   1
+  ],
+  [
+   "warm skylife",
+   1
+  ],
+  [
+   "warm (title stage) armCables",
+   1
+  ],
+  [
+   "warm (title stage) armBeam",
+   1
+  ],
+  [
+   "shadow spawnWasp",
+   1
+  ],
+  [
+   "shadow boombox",
+   1
+  ],
+  [
+   "shadow 05g_loot:44",
+   1
+  ],
+  [
+   "draw (title stage) chamber",
+   1
+  ],
+  [
+   "shadow 00_core:329",
+   1
+  ],
+  [
+   "shadow barrel pieces",
+   1
+  ],
+  [
+   "warm (title stage) armSmoke",
+   1
+  ],
+  [
+   "warm (title stage) armMolten",
+   1
+  ],
+  [
+   "shadow 10_update:1106",
+   1
+  ],
+  [
+   "draw barrel pieces",
+   1
+  ],
+  [
+   "warm spawnWasp",
+   1
+  ],
+  [
+   "draw (title stage) SkinnedMesh",
+   1
+  ],
+  [
+   "draw 09g_wmel:146",
+   1
+  ],
+  [
+   "draw 05zs_skstreak:82",
+   1
+  ],
+  [
+   "draw 10b_weather:95",
+   1
+  ],
+  [
+   "warm (title stage) SkinnedMesh",
+   1
+  ],
+  [
+   "draw 10b_weather:76",
+   1
+  ],
+  [
+   "draw launcher speed lines",
+   1
+  ],
+  [
+   "draw wet puddles",
+   1
+  ],
+  [
+   "draw skdMesh",
+   1
+  ],
+  [
+   "draw 05g_loot:46",
+   1
+  ],
+  [
+   "warm hzn.floor",
+   1
+  ],
+  [
+   "warm hzn.cfar",
+   1
+  ],
+  [
+   "warm hzn.terr",
+   1
+  ],
+  [
+   "warm hzn.edge",
+   1
+  ],
+  [
+   "warm 00c_backdrop:641",
+   1
+  ],
+  [
+   "warm 01_world:138",
+   1
+  ],
+  [
+   "warm 02_mega:439",
+   1
+  ],
+  [
+   "warm 02_mega:443",
+   1
+  ],
+  [
+   "warm 03_fx:16",
+   1
+  ],
+  [
+   "warm 03g_styfx:65",
+   1
+  ],
+  [
+   "warm 04_enemies:636",
+   1
+  ],
+  [
+   "warm 04_enemies:1467",
+   1
+  ],
+  [
+   "warm 05_props:352",
+   1
+  ],
+  [
+   "warm 05g_loot:44",
+   1
+  ],
+  [
+   "warm 05g_loot:411",
+   1
+  ],
+  [
+   "warm 05k_beacon:23",
+   1
+  ],
+  [
+   "warm 05k_beacon:78",
+   1
+  ],
+  [
+   "warm 07b_wallrun:838",
+   1
+  ],
+  [
+   "warm 07b_wallrun:865",
+   1
+  ],
+  [
+   "warm 07b_wallrun:902",
+   1
+  ],
+  [
+   "warm 09_combat:2851",
+   1
+  ],
+  [
+   "warm 09b_chunks:13",
+   1
+  ],
+  [
+   "warm shardGrow",
+   1
+  ],
+  [
+   "warm slm wall_vent|1,1,1",
+   1
+  ],
+  [
+   "warm slm lantern|1,1,1",
+   1
+  ],
+  [
+   "warm slm pipe_glass|1,1,1",
+   1
+  ],
+  [
+   "warm cko warm",
+   1
+  ],
+  [
+   "warm cko warm pool",
+   1
+  ],
+  [
+   "warm gscat_peb",
+   1
+  ],
+  [
+   "warm gscat_scrap",
+   1
+  ],
+  [
+   "warm gscat_tuft",
+   1
+  ],
+  [
+   "warm gscat_crys",
+   1
+  ],
+  [
+   "warm addGolem",
+   1
+  ],
+  [
+   "warm red barrels",
+   1
+  ],
+  [
+   "warm armSmoke",
+   1
+  ],
+  [
+   "warm rbkBuild",
+   1
+  ],
+  [
+   "draw mk",
+   1
+  ],
+  [
+   "draw 09_combat:469",
+   1
+  ],
+  [
+   "draw 03_fx:204",
+   1
+  ],
+  [
+   "draw lcrHolo",
+   1
+  ],
+  [
+   "draw 00c_backdrop:167",
+   1
+  ],
+  [
+   "draw mech batch armL",
+   1
+  ],
+  [
+   "draw spawnOcto",
+   1
+  ],
+  [
+   "draw crtSign",
+   1
+  ],
+  [
+   "draw crtPad",
+   1
+  ],
+  [
+   "draw armCables",
+   1
+  ],
+  [
+   "draw 12c_drone:260",
+   1
+  ],
+  [
+   "shadow red barrels lo",
+   1
+  ],
+  [
+   "shadow b1Add",
+   1
+  ],
+  [
+   "shadow spawnOcto",
+   1
+  ],
+  [
+   "shadow streetGrid",
+   1
+  ],
+  [
+   "shadow mech batch torso",
+   1
+  ],
+  [
+   "draw 01_world:152",
+   1
+  ],
+  [
+   "draw skyBlocks",
+   1
+  ]
+ ],
+ "createdByFeature": [
+  [
+   "(title stage) Mesh",
+   30
+  ],
+  [
+   "00b_gravity",
+   22
+  ],
+  [
+   "00_core",
+   12
+  ],
+  [
+   "(scene other) Mesh",
+   11
+  ],
+  [
+   "streetGrid",
+   10
+  ],
+  [
+   "10c_goggles",
+   8
+  ],
+  [
+   "lootDrop",
+   7
+  ],
+  [
+   "hiveWalkerMake",
+   7
+  ],
+  [
+   "05k_beacon",
+   7
+  ],
+  [
+   "bkCityBuild",
+   6
+  ],
+  [
+   "05g_loot",
+   6
+  ],
+  [
+   "10_update",
+   6
+  ],
+  [
+   "Array.map",
+   6
+  ],
+  [
+   "street_ave_s2",
+   6
+  ],
+  [
+   "hiveFlyerMake",
+   5
+  ],
+  [
+   "summon puck",
+   5
+  ],
+  [
+   "b1Add",
+   5
+  ],
+  [
+   "(detached) helper robot",
+   5
+  ],
+  [
+   "mk",
+   4
+  ],
+  [
+   "(title stage) armCables",
+   3
+  ],
+  [
+   "boombox",
+   3
+  ],
+  [
+   "(title stage) armWarm",
+   3
+  ],
+  [
+   "(title stage) Group",
+   3
+  ],
+  [
+   "07b_wallrun",
+   3
+  ],
+  [
+   "shardOf",
+   3
+  ],
+  [
+   "(detached) Mesh",
+   2
+  ],
+  [
+   "(title stage) selSpot",
+   2
+  ],
+  [
+   "truck",
+   2
+  ],
+  [
+   "(title stage) chamber",
+   2
+  ],
+  [
+   "(title stage) selSpotPool",
+   2
+  ],
+  [
+   "spawnFlyer",
+   2
+  ],
+  [
+   "spawnWasp",
+   2
+  ],
+  [
+   "(title stage) Points",
+   2
+  ],
+  [
+   "barrel pieces",
+   2
+  ],
+  [
+   "(title stage) Sprite",
+   2
+  ],
+  [
+   "THREE.TextureLoader.load.S.ok",
+   2
+  ],
+  [
+   "(title stage) SkinnedMesh",
+   2
+  ],
+  [
+   "10b_weather",
+   2
+  ],
+  [
+   "00c_backdrop",
+   2
+  ],
+  [
+   "01_world",
+   2
+  ],
+  [
+   "02_mega",
+   2
+  ],
+  [
+   "03_fx",
+   2
+  ],
+  [
+   "04_enemies",
+   2
+  ],
+  [
+   "09_combat",
+   2
+  ],
+  [
+   "new",
+   2
+  ],
+  [
+   "pklBuild",
+   2
+  ],
+  [
+   "walker jets",
+   2
+  ],
+  [
+   "spawnOcto",
+   2
+  ],
+  [
+   "(before the hook)",
+   1
+  ],
+  [
+   "05k_shaft",
+   1
+  ],
+  [
+   "makeFBomb",
+   1
+  ],
+  [
+   "skylife",
+   1
+  ],
+  [
+   "(title stage) armBeam",
+   1
+  ],
+  [
+   "(title stage) armSmoke",
+   1
+  ],
+  [
+   "(title stage) armMolten",
+   1
+  ],
+  [
+   "09g_wmel",
+   1
+  ],
+  [
+   "05zs_skstreak",
+   1
+  ],
+  [
+   "launcher speed lines",
+   1
+  ],
+  [
+   "wet puddles",
+   1
+  ],
+  [
+   "skdMesh",
+   1
+  ],
+  [
+   "hzn.floor",
+   1
+  ],
+  [
+   "hzn.cfar",
+   1
+  ],
+  [
+   "hzn.terr",
+   1
+  ],
+  [
+   "hzn.edge",
+   1
+  ],
+  [
+   "03g_styfx",
+   1
+  ],
+  [
+   "05_props",
+   1
+  ],
+  [
+   "09b_chunks",
+   1
+  ],
+  [
+   "shardGrow",
+   1
+  ],
+  [
+   "slm wall_vent|1,1,1",
+   1
+  ],
+  [
+   "slm lantern|1,1,1",
+   1
+  ],
+  [
+   "slm pipe_glass|1,1,1",
+   1
+  ],
+  [
+   "cko warm",
+   1
+  ],
+  [
+   "cko warm pool",
+   1
+  ],
+  [
+   "gscat_peb",
+   1
+  ],
+  [
+   "gscat_scrap",
+   1
+  ],
+  [
+   "gscat_tuft",
+   1
+  ],
+  [
+   "gscat_crys",
+   1
+  ],
+  [
+   "addGolem",
+   1
+  ],
+  [
+   "red barrels",
+   1
+  ],
+  [
+   "armSmoke",
+   1
+  ],
+  [
+   "rbkBuild",
+   1
+  ],
+  [
+   "lcrHolo",
+   1
+  ],
+  [
+   "mech batch armL",
+   1
+  ],
+  [
+   "crtSign",
+   1
+  ],
+  [
+   "crtPad",
+   1
+  ],
+  [
+   "armCables",
+   1
+  ],
+  [
+   "12c_drone",
+   1
+  ],
+  [
+   "red barrels lo",
+   1
+  ],
+  [
+   "mech batch torso",
+   1
+  ],
+  [
+   "skyBlocks",
+   1
+  ]
+ ],
+ "unclaimedCreatedBy": [
+  [
+   "warm (title stage) Mesh",
+   13
+  ],
+  [
+   "draw (scene other) Mesh",
+   11
+  ],
+  [
+   "draw (title stage) Mesh",
+   8
+  ],
+  [
+   "warm streetGrid",
+   7
+  ],
+  [
+   "warm 00b_gravity:89",
+   7
+  ],
+  [
+   "warm lootDrop",
+   5
+  ],
+  [
+   "warm 10_update:1034",
+   5
+  ],
+  [
+   "draw (title stage) armWarm",
+   3
+  ],
+  [
+   "warm (title stage) Group",
+   3
+  ],
+  [
+   "draw (detached) Mesh",
+   2
+  ],
+  [
+   "draw (title stage) selSpot",
+   2
+  ],
+  [
+   "draw (title stage) armCables",
+   2
+  ],
+  [
+   "draw (title stage) selSpotPool",
+   2
+  ],
+  [
+   "warm 10c_goggles:138",
+   2
+  ],
+  [
+   "warm 10c_goggles:209",
+   2
+  ],
+  [
+   "warm (detached) helper robot",
+   2
+  ],
+  [
+   "(before the hook)",
+   1
+  ],
+  [
+   "warm hiveFlyerMake",
+   1
+  ],
+  [
+   "warm hiveWalkerMake",
+   1
+  ],
+  [
+   "warm (title stage) armCables",
+   1
+  ],
+  [
+   "shadow spawnWasp",
+   1
+  ],
+  [
+   "shadow boombox",
+   1
+  ],
+  [
+   "shadow 05g_loot:44",
+   1
+  ],
+  [
+   "warm summon puck",
+   1
+  ],
+  [
+   "warm (title stage) Points",
+   1
+  ],
+  [
+   "draw (title stage) chamber",
+   1
+  ],
+  [
+   "shadow 00_core:329",
+   1
+  ],
+  [
+   "shadow barrel pieces",
+   1
+  ],
+  [
+   "warm (title stage) Sprite",
+   1
+  ],
+  [
+   "warm (title stage) armSmoke",
+   1
+  ],
+  [
+   "shadow 10_update:1106",
+   1
+  ],
+  [
+   "warm spawnWasp",
+   1
+  ],
+  [
+   "draw (title stage) SkinnedMesh",
+   1
+  ],
+  [
+   "draw 00b_gravity:89",
+   1
+  ],
+  [
+   "warm (title stage) SkinnedMesh",
+   1
+  ],
+  [
+   "warm 00_core:329",
+   1
+  ],
+  [
+   "warm 00_core:498",
+   1
+  ],
+  [
+   "warm bkCityBuild",
+   1
+  ],
+  [
+   "shadow red barrels lo",
+   1
+  ],
+  [
+   "shadow b1Add",
+   1
+  ],
+  [
+   "shadow spawnOcto",
+   1
+  ],
+  [
+   "shadow streetGrid",
+   1
+  ],
+  [
+   "shadow mech batch torso",
+   1
+  ]
+ ],
+ "exclusive": [
+  [
+   "00b_gravity:89",
+   15
+  ],
+  [
+   "(title stage)",
+   11
+  ],
+  [
+   "00_core:329",
+   5
+  ],
+  [
+   "05k_beacon:77",
+   5
+  ],
+  [
+   "mk",
+   4
+  ],
+  [
+   "summon puck",
+   3
+  ],
+  [
+   "b1Add",
+   3
+  ],
+  [
+   "00_core:379",
+   3
+  ],
+  [
+   "Array.map",
+   3
+  ],
+  [
+   "lootDrop",
+   2
+  ],
+  [
+   "10c_goggles:79",
+   2
+  ],
+  [
+   "boombox",
+   2
+  ],
+  [
+   "THREE.TextureLoader.load.S.ok",
+   2
+  ],
+  [
+   "new",
+   2
+  ],
+  [
+   "pklBuild",
+   2
+  ],
+  [
+   "streetGrid",
+   2
+  ],
+  [
+   "walker jets",
+   2
+  ],
+  [
+   "shardOf",
+   2
+  ],
+  [
+   "hiveFlyerMake",
+   1
+  ],
+  [
+   "truck",
+   1
+  ],
+  [
+   "armSparks",
+   1
+  ],
+  [
+   "05k_shaft:26",
+   1
+  ],
+  [
+   "jump kit",
+   1
+  ],
+  [
+   "10c_goggles:136",
+   1
+  ],
+  [
+   "10c_goggles:92",
+   1
+  ],
+  [
+   "spawnFlyer",
+   1
+  ],
+  [
+   "skylife",
+   1
+  ],
+  [
+   "armBeam",
+   1
+  ],
+  [
+   "armMolten",
+   1
+  ],
+  [
+   "09g_wmel:146",
+   1
+  ],
+  [
+   "05zs_skstreak:82",
+   1
+  ],
+  [
+   "10b_weather:95",
+   1
+  ],
+  [
+   "10b_weather:76",
+   1
+  ],
+  [
+   "launcher speed lines",
+   1
+  ],
+  [
+   "wet puddles",
+   1
+  ],
+  [
+   "05g_loot:46",
+   1
+  ],
+  [
+   "00_core:498",
+   1
+  ],
+  [
+   "hzn.floor",
+   1
+  ],
+  [
+   "hzn.terr",
+   1
+  ],
+  [
+   "hzn.edge",
+   1
+  ],
+  [
+   "00c_backdrop:641",
+   1
+  ],
+  [
+   "01_world:138",
+   1
+  ],
+  [
+   "02_mega:443",
+   1
+  ],
+  [
+   "03_fx:16",
+   1
+  ],
+  [
+   "03g_styfx:65",
+   1
+  ],
+  [
+   "04_enemies:636",
+   1
+  ],
+  [
+   "04_enemies:1467",
+   1
+  ],
+  [
+   "05_props:352",
+   1
+  ],
+  [
+   "05g_loot:411",
+   1
+  ],
+  [
+   "05k_beacon:23",
+   1
+  ],
+  [
+   "05k_beacon:78",
+   1
+  ],
+  [
+   "07b_wallrun:838",
+   1
+  ],
+  [
+   "07b_wallrun:865",
+   1
+  ],
+  [
+   "07b_wallrun:902",
+   1
+  ],
+  [
+   "09_combat:2851",
+   1
+  ],
+  [
+   "cko warm",
+   1
+  ],
+  [
+   "cko warm pool",
+   1
+  ],
+  [
+   "gscat_peb",
+   1
+  ],
+  [
+   "gscat_scrap",
+   1
+  ],
+  [
+   "gscat_tuft",
+   1
+  ],
+  [
+   "gscat_crys",
+   1
+  ],
+  [
+   "addGolem",
+   1
+  ],
+  [
+   "red barrels lo",
+   1
+  ],
+  [
+   "armSmoke",
+   1
+  ],
+  [
+   "rbkBuild",
+   1
+  ],
+  [
+   "bkCityBuild",
+   1
+  ],
+  [
+   "09_combat:469",
+   1
+  ],
+  [
+   "03_fx:204",
+   1
+  ],
+  [
+   "lcrHolo",
+   1
+  ],
+  [
+   "00c_backdrop:167",
+   1
+  ],
+  [
+   "spawnOcto",
+   1
+  ],
+  [
+   "crtSign",
+   1
+  ],
+  [
+   "crtPad",
+   1
+  ],
+  [
+   "armCables",
+   1
+  ],
+  [
+   "12c_drone:260",
+   1
+  ],
+  [
+   "01_world:152",
+   1
+  ],
+  [
+   "skyBlocks",
+   1
+  ]
+ ],
+ "exclusiveByPart": [
+  [
+   "00b_gravity",
+   15
+  ],
+  [
+   "(title stage)",
+   11
+  ],
+  [
+   "00_core",
+   9
+  ],
+  [
+   "05k_beacon",
+   7
+  ],
+  [
+   "10c_goggles",
+   4
+  ],
+  [
+   "mk",
+   4
+  ],
+  [
+   "summon puck",
+   3
+  ],
+  [
+   "b1Add",
+   3
+  ],
+  [
+   "Array.map",
+   3
+  ],
+  [
+   "07b_wallrun",
+   3
+  ],
+  [
+   "lootDrop",
+   2
+  ],
+  [
+   "boombox",
+   2
+  ],
+  [
+   "THREE.TextureLoader.load.S.ok",
+   2
+  ],
+  [
+   "10b_weather",
+   2
+  ],
+  [
+   "05g_loot",
+   2
+  ],
+  [
+   "00c_backdrop",
+   2
+  ],
+  [
+   "01_world",
+   2
+  ],
+  [
+   "03_fx",
+   2
+  ],
+  [
+   "04_enemies",
+   2
+  ],
+  [
+   "09_combat",
+   2
+  ],
+  [
+   "new",
+   2
+  ],
+  [
+   "pklBuild",
+   2
+  ],
+  [
+   "streetGrid",
+   2
+  ],
+  [
+   "walker jets",
+   2
+  ],
+  [
+   "shardOf",
+   2
+  ],
+  [
+   "hiveFlyerMake",
+   1
+  ],
+  [
+   "truck",
+   1
+  ],
+  [
+   "armSparks",
+   1
+  ],
+  [
+   "05k_shaft",
+   1
+  ],
+  [
+   "jump kit",
+   1
+  ],
+  [
+   "spawnFlyer",
+   1
+  ],
+  [
+   "skylife",
+   1
+  ],
+  [
+   "armBeam",
+   1
+  ],
+  [
+   "armMolten",
+   1
+  ],
+  [
+   "09g_wmel",
+   1
+  ],
+  [
+   "05zs_skstreak",
+   1
+  ],
+  [
+   "launcher speed lines",
+   1
+  ],
+  [
+   "wet puddles",
+   1
+  ],
+  [
+   "hzn.floor",
+   1
+  ],
+  [
+   "hzn.terr",
+   1
+  ],
+  [
+   "hzn.edge",
+   1
+  ],
+  [
+   "02_mega",
+   1
+  ],
+  [
+   "03g_styfx",
+   1
+  ],
+  [
+   "05_props",
+   1
+  ],
+  [
+   "cko warm",
+   1
+  ],
+  [
+   "cko warm pool",
+   1
+  ],
+  [
+   "gscat_peb",
+   1
+  ],
+  [
+   "gscat_scrap",
+   1
+  ],
+  [
+   "gscat_tuft",
+   1
+  ],
+  [
+   "gscat_crys",
+   1
+  ],
+  [
+   "addGolem",
+   1
+  ],
+  [
+   "red barrels lo",
+   1
+  ],
+  [
+   "armSmoke",
+   1
+  ],
+  [
+   "rbkBuild",
+   1
+  ],
+  [
+   "bkCityBuild",
+   1
+  ],
+  [
+   "lcrHolo",
+   1
+  ],
+  [
+   "spawnOcto",
+   1
+  ],
+  [
+   "crtSign",
+   1
+  ],
+  [
+   "crtPad",
+   1
+  ],
+  [
+   "armCables",
+   1
+  ],
+  [
+   "12c_drone",
+   1
+  ],
+  [
+   "skyBlocks",
+   1
+  ]
+ ],
+ "sharedPrograms": 42,
+ "sharedBy": [
+  [
+   "Array.map",
+   11
+  ],
+  [
+   "00b_gravity:89",
+   8
+  ],
+  [
+   "street_ave_s2",
+   7
+  ],
+  [
+   "street_ave_n",
+   7
+  ],
+  [
+   "street_ave_n2",
+   7
+  ],
+  [
+   "street_ave_e",
+   7
+  ],
+  [
+   "street_ave_e2",
+   7
+  ],
+  [
+   "street_ave_w",
+   7
+  ],
+  [
+   "street_ave_s",
+   7
+  ],
+  [
+   "streetGrid",
+   6
+  ],
+  [
+   "bkCityBuild",
+   5
+  ],
+  [
+   "hiveWalkerMake",
+   5
+  ],
+  [
+   "truck",
+   4
+  ],
+  [
+   "05g_loot:619",
+   4
+  ],
+  [
+   "hiveFlyerMake",
+   4
+  ],
+  [
+   "hubSump",
+   3
+  ],
+  [
+   "crtBuild",
+   3
+  ],
+  [
+   "09_combat:1705",
+   3
+  ],
+  [
+   "(title stage)",
+   3
+  ],
+  [
+   "shardGrow",
+   3
+  ],
+  [
+   "shardOf",
+   3
+  ],
+  [
+   "slm pipe_glass|1,1,1",
+   3
+  ],
+  [
+   "01_world:170",
+   3
+  ],
+  [
+   "mcnDrop",
+   2
+  ],
+  [
+   "lootDrop",
+   2
+  ],
+  [
+   "spawnFlyer",
+   2
+  ],
+  [
+   "summon puck",
+   2
+  ],
+  [
+   "b1Add",
+   2
+  ],
+  [
+   "05g_loot:44",
+   2
+  ],
+  [
+   "05k_beacon:23",
+   2
+  ],
+  [
+   "01_world:174",
+   2
+  ],
+  [
+   "hubPad",
+   2
+  ],
+  [
+   "slm lantern|1,1,1",
+   2
+  ],
+  [
+   "01_world:268",
+   1
+  ],
+  [
+   "01_world:270",
+   1
+  ],
+  [
+   "jump kit",
+   1
+  ],
+  [
+   "crtSign",
+   1
+  ],
+  [
+   "crtPad",
+   1
+  ],
+  [
+   "addLamp",
+   1
+  ],
+  [
+   "spawnWasp",
+   1
+  ]
+ ],
+ "unclaimed": 103,
+ "unclaimedByShader": [
+  [
+   "",
+   82
+  ],
+  [
+   "armCables",
+   3
+  ],
+  [
+   "Mat",
+   3
+  ],
+  [
+   "tripo_mat_32e79fd3-1414-4b1b-914e-282423fa4d5c",
+   3
+  ],
+  [
+   "robot",
+   3
+  ],
+  [
+   "armSmoke",
+   2
+  ],
+  [
+   "PMREM.Background",
+   1
+  ],
+  [
+   "armBeam",
+   1
+  ],
+  [
+   "armMolten",
+   1
+  ],
+  [
+   "Material.002",
+   1
+  ],
+  [
+   "Mat.001",
+   1
+  ],
+  [
+   "tripo_mat_f73e180a-4e45-4ece-82fa-8fc501df4d8f",
+   1
+  ],
+  [
+   "BackgroundCubeMaterial",
+   1
+  ]
+ ],
+ "nearDupPrograms": 197,
+ "nearDup": [
+  {
+   "programs": 22,
+   "saves": 21,
+   "piece": "custom key (last)",
+   "shader": "? / robot / Material",
+   "values": [
+    "|klook4|gi2neonroad35|lay1",
+    "|klook4|gi2",
+    "|klook4|gi2|nf",
+    "|klook4|gi2onBeforeCompile(){}|lay1",
+    "|klook4|gi2gritflat2|lay1",
+    "|klook4|gi2b1ring1",
+    "<42 ch>",
+    "|klook4|rim1|gi2"
+   ],
+   "around": "132099,srgb",
+   "creators": [
+    "warm streetGrid",
+    "warm hiveWalkerMake",
+    "warm b1Add",
+    "warm lootDrop",
+    "warm 00b_gravity:89",
+    "warm (detached) helper robot"
+   ]
+  },
+  {
+   "programs": 11,
+   "saves": 10,
+   "piece": "custom key (last)",
+   "shader": "?",
+   "values": [
+    "|klook4|gi2",
+    "|klook4|gi2|rim1",
+    "|klook4|rim1|gi2",
+    "|klook4|fac4|gi2|ac1",
+    "|klook4|ehit1|fac4|gi2|ac1",
+    "onBeforeCompile(){}",
+    "|klook4|hit2|spot3|fac4|gi2|rim1",
+    "|klook4|hit2|spot3|fac4"
+   ],
+   "around": "132099,srgb",
+   "creators": [
+    "warm hiveFlyerMake",
+    "warm lootDrop",
+    "warm 05g_loot:1369",
+    "warm hiveWalkerMake",
+    "warm spawnFlyer",
+    "warm summon puck"
+   ]
+  },
+  {
+   "programs": 9,
+   "saves": 8,
+   "piece": "custom key (last)",
+   "shader": "? / Mat.001 / tripo_mat_7b5919b6-df8b-466d-8d64-e21799848b9e",
+   "values": [
+    "|klook4|gi2onBeforeCompile(){}|lay1",
+    "g2|0|1|klook4|gi2",
+    "g2|0|0|esl|klook4|gi2",
+    "g2|0|1|klook4|hit2|spot3|fac4|gi2",
+    "|klook4|gi2|wscut4",
+    "g2|0|0|esl|klook4|ehit1|fac4|gi2|ac1",
+    "|klook4|ehit1|gi2",
+    "|klook4|gi2"
+   ],
+   "around": "134147,srgb",
+   "creators": [
+    "warm streetGrid",
+    "warm (title stage) Group",
+    "warm bkCityBuild",
+    "warm 00b_gravity:89",
+    "warm street_ave_s2",
+    "warm addGolem"
+   ]
+  },
+  {
+   "programs": 8,
+   "saves": 7,
+   "piece": "piece 1 of 54",
+   "shader": "?",
+   "values": [
+    "11",
+    "12",
+    "13",
+    "179",
+    "178",
+    "147",
+    "148",
+    "149"
+   ],
+   "around": "10",
+   "creators": [
+    "draw (scene other) Mesh"
+   ]
+  },
+  {
+   "programs": 7,
+   "saves": 6,
+   "piece": "custom key (last)",
+   "shader": "?",
+   "values": [
+    "onBeforeCompile(){}",
+    "|fac4",
+    "onBeforeCompile(){}|lay1",
+    "slamp1|lay1",
+    "|fac4|nf",
+    "|wscut4",
+    "slamp1"
+   ],
+   "around": "132099,srgb",
+   "creators": [
+    "warm hiveFlyerMake",
+    "warm hiveWalkerMake",
+    "warm streetGrid",
+    "warm street_ave_s2"
+   ]
+  },
+  {
+   "programs": 6,
+   "saves": 5,
+   "piece": "piece 50 of 53",
+   "shader": "?",
+   "values": [
+    "132099",
+    "5123",
+    "1027",
+    "134147",
+    "5121",
+    "1025"
+   ],
+   "around": "0,1",
+   "creators": [
+    "warm hiveFlyerMake",
+    "warm truck",
+    "warm 00_core:329"
+   ]
+  },
+  {
+   "programs": 5,
+   "saves": 4,
+   "piece": "custom key (last)",
+   "shader": "Material / Mat / tripo_mat_32e79fd3-1414-4b1b-914e-282423fa4d5c",
+   "values": [
+    "g2|0|0|esl|klook4|ehit1|fac4|ac1|gib2",
+    "g2|0|1|klook4|gib2",
+    "g2|0|0|esl|fac4|ac1",
+    "g2|0|1|klook4|hit2|spot3|fac4|gib2",
+    "|klook4|ehit1|gi2"
+   ],
+   "around": "134179,srgb",
+   "creators": [
+    "warm spawnFlyer",
+    "warm (title stage) Group",
+    "warm spawnWasp",
+    "warm 00b_gravity:89",
+    "warm 10_update:1034"
+   ]
+  },
+  {
+   "programs": 4,
+   "saves": 3,
+   "piece": "piece 49 of 53",
+   "shader": "?",
+   "values": [
+    "1",
+    "2049",
+    "3",
+    "2051"
+   ],
+   "around": "0,0",
+   "creators": [
+    "warm hiveFlyerMake",
+    "warm bkCityBuild",
+    "warm summon puck",
+    "warm 09_combat:2851"
+   ]
+  },
+  {
+   "programs": 4,
+   "saves": 3,
+   "piece": "piece 50 of 53",
+   "shader": "?",
+   "values": [
+    "0",
+    "2",
+    "131074",
+    "131072"
+   ],
+   "around": "0,1",
+   "creators": [
+    "draw (title stage) Mesh",
+    "warm (title stage) Mesh"
+   ]
+  },
+  {
+   "programs": 4,
+   "saves": 3,
+   "piece": "piece 50 of 53",
+   "shader": "?",
+   "values": [
+    "4098",
+    "2",
+    "0",
+    "131074"
+   ],
+   "around": "0,1",
+   "creators": [
+    "draw (title stage) Mesh",
+    "warm (title stage) Mesh"
+   ]
+  },
+  {
+   "programs": 4,
+   "saves": 3,
+   "piece": "piece 50 of 53",
+   "shader": "?",
+   "values": [
+    "1027",
+    "5121",
+    "1025",
+    "134147"
+   ],
+   "around": "0,1",
+   "creators": [
+    "warm 05g_loot:1369",
+    "warm 00_core:498",
+    "draw crtSign"
+   ]
+  },
+  {
+   "programs": 4,
+   "saves": 3,
+   "piece": "custom key (last)",
+   "shader": "?",
+   "values": [
+    "onBeforeCompile(){}",
+    "|klook4|gi2b1slab1",
+    "|klook4|gi2",
+    "|klook4|gi2|ac1"
+   ],
+   "around": "132099,srgb",
+   "creators": [
+    "warm summon puck",
+    "warm b1Add",
+    "warm 05g_loot:44",
+    "warm slm lantern|1,1,1"
+   ]
+  },
+  {
+   "programs": 4,
+   "saves": 3,
+   "piece": "piece 50 of 53",
+   "shader": "?",
+   "values": [
+    "142368",
+    "142336",
+    "144416",
+    "144384"
+   ],
+   "around": "3201,1",
+   "creators": [
+    "shadow spawnWasp",
+    "shadow 10_update:1106",
+    "shadow spawnOcto",
+    "shadow streetGrid"
+   ]
+  },
+  {
+   "programs": 3,
+   "saves": 2,
+   "piece": "piece 51 of 55",
+   "shader": "?",
+   "values": [
+    "33",
+    "35",
+    "39"
+   ],
+   "around": "0,0",
+   "creators": [
+    "warm hiveFlyerMake",
+    "warm 05g_loot:44",
+    "warm 09b_chunks:13"
+   ]
+  },
+  {
+   "programs": 3,
+   "saves": 2,
+   "piece": "custom key (last)",
+   "shader": "?",
+   "values": [
+    "onBeforeCompile(){}",
+    "|fac4",
+    "|fac4xrayPull1|tsw3"
+   ],
+   "around": "1027,srgb",
+   "creators": [
+    "warm hiveFlyerMake",
+    "warm hiveWalkerMake",
+    "warm 00b_gravity:89"
+   ]
+  },
+  {
+   "programs": 3,
+   "saves": 2,
+   "piece": "piece 50 of 53",
+   "shader": "?",
+   "values": [
+    "132099",
+    "5121",
+    "1025"
+   ],
+   "around": "0,2049",
+   "creators": [
+    "warm bkCityBuild"
+   ]
+  },
+  {
+   "programs": 3,
+   "saves": 2,
+   "piece": "piece 50 of 53",
+   "shader": "?",
+   "values": [
+    "132099",
+    "5123",
+    "1027"
+   ],
+   "around": "0,1",
+   "creators": [
+    "warm hiveWalkerMake"
+   ]
+  },
+  {
+   "programs": 3,
+   "saves": 2,
+   "piece": "custom key (last)",
+   "shader": "?",
+   "values": [
+    "g2|0|0|esl|klook4|gi2",
+    "|klook4|gi2b1kit2",
+    "|klook4|ehit1|fac4|gi2|ac1"
+   ],
+   "around": "132099,srgb",
+   "creators": [
+    "warm truck",
+    "warm b1Add",
+    "warm 10_update:1034"
+   ]
+  },
+  {
+   "programs": 3,
+   "saves": 2,
+   "piece": "piece 50 of 53",
+   "shader": "?",
+   "values": [
+    "131072",
+    "2",
+    "131074"
+   ],
+   "around": "0,1",
+   "creators": [
+    "warm (title stage) Mesh"
+   ]
+  },
+  {
+   "programs": 3,
+   "saves": 2,
+   "piece": "custom key (last)",
+   "shader": "?",
+   "values": [
+    "onBeforeCompile(){}",
+    "|fac4xrayPull1|tsw3",
+    "|fac4"
+   ],
+   "around": "2,srgb",
+   "creators": [
+    "warm (title stage) Mesh"
+   ]
+  },
+  {
+   "programs": 3,
+   "saves": 2,
+   "piece": "piece 49 of 53",
+   "shader": "?",
+   "values": [
+    "524289",
+    "3",
+    "1"
+   ],
+   "around": "0,3201",
+   "creators": [
+    "shadow barrel pieces",
+    "shadow red barrels lo",
+    "shadow streetGrid"
+   ]
+  },
+  {
+   "programs": 3,
+   "saves": 2,
+   "piece": "piece 50 of 53",
+   "shader": "?",
+   "values": [
+    "2",
+    "0",
+    "131074"
+   ],
+   "around": "0,1",
+   "creators": [
+    "draw (title stage) Mesh",
+    "warm (title stage) Mesh"
+   ]
+  },
+  {
+   "programs": 3,
+   "saves": 2,
+   "piece": "piece 50 of 53",
+   "shader": "?",
+   "values": [
+    "131074",
+    "4098",
+    "2"
+   ],
+   "around": "0,1",
+   "creators": [
+    "warm (title stage) Mesh"
+   ]
+  },
+  {
+   "programs": 3,
+   "saves": 2,
+   "piece": "piece 50 of 53",
+   "shader": "?",
+   "values": [
+    "1027",
+    "1025",
+    "132099"
+   ],
+   "around": "0,1",
+   "creators": [
+    "draw 05g_loot:46",
+    "warm 00_core:329",
+    "draw crtPad"
+   ]
+  },
+  {
+   "programs": 3,
+   "saves": 2,
+   "piece": "custom key (last)",
+   "shader": "robot / db2cccd9_3fc5_4145_85be_24f7410843ce.001",
+   "values": [
+    "|hbrim2|hglow3",
+    "|klook4|gi2|hbrim2|hglow3",
+    "<43 ch>"
+   ],
+   "around": "132131,srgb",
+   "creators": [
+    "warm (detached) helper robot",
+    "warm 00b_gravity:89",
+    "draw spawnOcto"
+   ]
+  },
+  {
+   "programs": 3,
+   "saves": 2,
+   "piece": "piece 49 of 53",
+   "shader": "?",
+   "values": [
+    "1",
+    "7",
+    "2049"
+   ],
+   "around": "0,0",
+   "creators": [
+    "warm 00_core:329",
+    "warm 02_mega:443",
+    "warm bkCityBuild"
+   ]
+  },
+  {
+   "programs": 3,
+   "saves": 2,
+   "piece": "custom key (last)",
+   "shader": "?",
+   "values": [
+    "|klook4|gi2blockpaint1|ac1|nf|rot1|wf2",
+    "|klook4|gi2blockpaint-deb",
+    "|klook4|gi2"
+   ],
+   "around": "132099,srgb",
+   "creators": [
+    "warm 02_mega:439",
+    "warm 03_fx:16",
+    "warm 09b_chunks:13"
+   ]
+  },
+  {
+   "programs": 3,
+   "saves": 2,
+   "piece": "custom key (last)",
+   "shader": "? / barrel_red",
+   "values": [
+    "|klook4|gi2",
+    "|klook4|gi2|ac1",
+    "g2|0|0|esl|klook4|gi2|ac1"
+   ],
+   "around": "132099,srgb",
+   "creators": [
+    "warm Array.map",
+    "warm slm wall_vent|1,1,1",
+    "warm red barrels"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 7 of 55",
+   "shader": "?",
+   "values": [
+    "false",
+    "uv"
+   ],
+   "around": "306,1024",
+   "creators": [
+    "warm hiveFlyerMake",
+    "warm hiveWalkerMake"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 52 of 55",
+   "shader": "?",
+   "values": [
+    "132099",
+    "136195"
+   ],
+   "around": "0,33",
+   "creators": [
+    "warm hiveFlyerMake"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 28 of 53",
+   "shader": "?",
+   "values": [
+    "0",
+    ""
+   ],
+   "around": "false,false",
+   "creators": [
+    "warm hiveFlyerMake",
+    "draw crtPad"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "custom key (last)",
+   "shader": "?",
+   "values": [
+    "onBeforeCompile(){}",
+    "|fac4"
+   ],
+   "around": "5123,srgb",
+   "creators": [
+    "warm hiveFlyerMake",
+    "warm hiveWalkerMake"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 5 of 53",
+   "shader": "?",
+   "values": [
+    "false",
+    "uv"
+   ],
+   "around": "false,",
+   "creators": [
+    "warm hiveFlyerMake",
+    "warm 05g_loot:1369"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 28 of 53",
+   "shader": "?",
+   "values": [
+    "0",
+    ""
+   ],
+   "around": "false,false",
+   "creators": [
+    "warm hiveFlyerMake",
+    "draw 05g_loot:46"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 50 of 53",
+   "shader": "PMREM.Background / ?",
+   "values": [
+    "135170",
+    "131074"
+   ],
+   "around": "0,1",
+   "creators": [
+    "draw (detached) Mesh",
+    "draw (scene other) Mesh"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 5 of 53",
+   "shader": "?",
+   "values": [
+    "false",
+    "uv"
+   ],
+   "around": "false,",
+   "creators": [
+    "draw (title stage) Mesh"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 5 of 53",
+   "shader": "?",
+   "values": [
+    "uv",
+    "false"
+   ],
+   "around": "false,",
+   "creators": [
+    "draw (title stage) Mesh"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 34 of 53",
+   "shader": "?",
+   "values": [
+    "2",
+    "3"
+   ],
+   "around": ",6",
+   "creators": [
+    "draw (title stage) Mesh"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "custom key (last)",
+   "shader": "?",
+   "values": [
+    "onBeforeCompile(){}",
+    "sigOpen"
+   ],
+   "around": "2,srgb",
+   "creators": [
+    "draw (title stage) Mesh",
+    "warm (title stage) Mesh"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 1 of 54",
+   "shader": "?",
+   "values": [
+    "55",
+    "56"
+   ],
+   "around": "54",
+   "creators": [
+    "draw (title stage) selSpot",
+    "draw (title stage) selSpotPool"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 3 of 54",
+   "shader": "?",
+   "values": [
+    "srgb",
+    "srgb-linear"
+   ],
+   "around": "55,highp",
+   "creators": [
+    "draw (title stage) selSpot"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 34 of 53",
+   "shader": "?",
+   "values": [
+    "2",
+    "3"
+   ],
+   "around": ",6",
+   "creators": [
+    "draw (title stage) Mesh",
+    "warm (title stage) Mesh"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 5 of 53",
+   "shader": "?",
+   "values": [
+    "false",
+    "uv"
+   ],
+   "around": "false,",
+   "creators": [
+    "warm truck",
+    "draw crtSign"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 34 of 53",
+   "shader": "?",
+   "values": [
+    "3",
+    "2"
+   ],
+   "around": ",6",
+   "creators": [
+    "warm (title stage) chamber",
+    "draw (title stage) chamber"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 3 of 54",
+   "shader": "?",
+   "values": [
+    "srgb",
+    "srgb-linear"
+   ],
+   "around": "56,highp",
+   "creators": [
+    "draw (title stage) selSpotPool"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 7 of 55",
+   "shader": "?",
+   "values": [
+    "false",
+    "uv"
+   ],
+   "around": "306,1024",
+   "creators": [
+    "warm 05g_loot:1369",
+    "warm lootDrop"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 49 of 53",
+   "shader": "? / cko glow pool",
+   "values": [
+    "1",
+    "7"
+   ],
+   "around": "0,0",
+   "creators": [
+    "warm 05g_loot:1369",
+    "warm cko warm pool"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 51 of 55",
+   "shader": "?",
+   "values": [
+    "33",
+    "35"
+   ],
+   "around": "0,0",
+   "creators": [
+    "warm hiveWalkerMake",
+    "warm Array.map"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 52 of 55",
+   "shader": "? / tripo_mat_f73e180a-4e45-4ece-82fa-8fc501df4d8f",
+   "values": [
+    "132099",
+    "134147"
+   ],
+   "around": "0,33",
+   "creators": [
+    "warm hiveWalkerMake",
+    "warm 10_update:1034"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 52 of 55",
+   "shader": "?",
+   "values": [
+    "132099",
+    "134147"
+   ],
+   "around": "0,33",
+   "creators": [
+    "warm streetGrid"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 1 of 54",
+   "shader": "?",
+   "values": [
+    "21",
+    "22"
+   ],
+   "around": "20",
+   "creators": [
+    "warm 10c_goggles:79"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 50 of 54",
+   "shader": "?",
+   "values": [
+    "3",
+    "1"
+   ],
+   "around": "0,0",
+   "creators": [
+    "warm 10c_goggles:138"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 51 of 54",
+   "shader": "?",
+   "values": [
+    "1025",
+    "1057"
+   ],
+   "around": "0,1",
+   "creators": [
+    "warm 10c_goggles:209"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 51 of 55",
+   "shader": "?",
+   "values": [
+    "35",
+    "33"
+   ],
+   "around": "0,0",
+   "creators": [
+    "warm summon puck"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 2 of 53",
+   "shader": "?",
+   "values": [
+    "srgb",
+    "srgb-linear"
+   ],
+   "around": "basic,highp",
+   "creators": [
+    "draw (title stage) Mesh"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 34 of 53",
+   "shader": "?",
+   "values": [
+    "2",
+    "3"
+   ],
+   "around": ",6",
+   "creators": [
+    "draw (title stage) Mesh"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 51 of 55",
+   "shader": "?",
+   "values": [
+    "33",
+    "2081"
+   ],
+   "around": "0,0",
+   "creators": [
+    "warm spawnFlyer",
+    "warm 10_update:1034"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 35 of 54",
+   "shader": "armCables",
+   "values": [
+    "3",
+    "2"
+   ],
+   "around": ",6",
+   "creators": [
+    "warm (title stage) armCables",
+    "draw (title stage) armCables"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 35 of 54",
+   "shader": "armBeam",
+   "values": [
+    "3",
+    "2"
+   ],
+   "around": ",6",
+   "creators": [
+    "warm (title stage) armBeam",
+    "draw (title stage) armWarm"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 5 of 53",
+   "shader": "?",
+   "values": [
+    "uv",
+    "false"
+   ],
+   "around": "false,",
+   "creators": [
+    "shadow spawnWasp",
+    "shadow boombox"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 50 of 53",
+   "shader": "?",
+   "values": [
+    "142368",
+    "140288"
+   ],
+   "around": "3201,1",
+   "creators": [
+    "shadow boombox",
+    "shadow 00_core:329"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 5 of 53",
+   "shader": "?",
+   "values": [
+    "false",
+    "uv"
+   ],
+   "around": "false,",
+   "creators": [
+    "shadow 05g_loot:44",
+    "shadow red barrels lo"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 49 of 53",
+   "shader": "?",
+   "values": [
+    "3",
+    "7"
+   ],
+   "around": "0,3201",
+   "creators": [
+    "shadow 05g_loot:44",
+    "shadow b1Add"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 1 of 54",
+   "shader": "?",
+   "values": [
+    "64",
+    "63"
+   ],
+   "around": "62",
+   "creators": [
+    "warm summon puck"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 34 of 53",
+   "shader": "?",
+   "values": [
+    "3",
+    "2"
+   ],
+   "around": ",6",
+   "creators": [
+    "warm (title stage) Mesh"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 34 of 53",
+   "shader": "?",
+   "values": [
+    "3",
+    "2"
+   ],
+   "around": ",6",
+   "creators": [
+    "warm (title stage) Points"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 5 of 53",
+   "shader": "?",
+   "values": [
+    "false",
+    "uv"
+   ],
+   "around": "false,",
+   "creators": [
+    "warm (title stage) Mesh",
+    "draw (title stage) Mesh"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 35 of 54",
+   "shader": "armMolten",
+   "values": [
+    "2",
+    "3"
+   ],
+   "around": ",6",
+   "creators": [
+    "draw (title stage) armWarm",
+    "warm (title stage) armMolten"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 35 of 54",
+   "shader": "armSmoke",
+   "values": [
+    "2",
+    "3"
+   ],
+   "around": ",6",
+   "creators": [
+    "draw (title stage) armWarm",
+    "warm (title stage) armSmoke"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 35 of 54",
+   "shader": "?",
+   "values": [
+    "3",
+    "2"
+   ],
+   "around": ",6",
+   "creators": [
+    "warm (title stage) Mesh"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 34 of 53",
+   "shader": "?",
+   "values": [
+    "3",
+    "2"
+   ],
+   "around": ",6",
+   "creators": [
+    "warm (title stage) Sprite"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 52 of 55",
+   "shader": "Material.002",
+   "values": [
+    "5123",
+    "1027"
+   ],
+   "around": "0,33",
+   "creators": [
+    "warm 00b_gravity:89"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "custom key (last)",
+   "shader": "Mat",
+   "values": [
+    "g2|0|0|klook4|gi2",
+    "g2|0|0|klook4|hit2|spot3|fac4|gi2"
+   ],
+   "around": "134147,srgb",
+   "creators": [
+    "warm (title stage) Group",
+    "warm 00b_gravity:89"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 1 of 54",
+   "shader": "?",
+   "values": [
+    "183",
+    "182"
+   ],
+   "around": "8",
+   "creators": [
+    "draw THREE.TextureLoader.load.S.ok"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 2 of 53",
+   "shader": "?",
+   "values": [
+    "srgb",
+    "srgb-linear"
+   ],
+   "around": "basic,highp",
+   "creators": [
+    "draw (title stage) Mesh"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "custom key (last)",
+   "shader": "?",
+   "values": [
+    "onBeforeCompile(){}",
+    "sigOpen"
+   ],
+   "around": "2,srgb",
+   "creators": [
+    "draw (title stage) Mesh"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 49 of 53",
+   "shader": "?",
+   "values": [
+    "1",
+    "3"
+   ],
+   "around": "0,3201",
+   "creators": [
+    "shadow 10_update:1106",
+    "shadow mech batch torso"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 34 of 53",
+   "shader": "?",
+   "values": [
+    "3",
+    "2"
+   ],
+   "around": ",6",
+   "creators": [
+    "draw (title stage) Mesh",
+    "warm (title stage) Mesh"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 51 of 55",
+   "shader": "barrel_red",
+   "values": [
+    "524321",
+    "35"
+   ],
+   "around": "0,0",
+   "creators": [
+    "draw barrel pieces",
+    "warm red barrels"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 7 of 55",
+   "shader": "?",
+   "values": [
+    "false",
+    "uv"
+   ],
+   "around": "306,1024",
+   "creators": [
+    "warm lootDrop"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 52 of 55",
+   "shader": "tripo_mat_32e79fd3-1414-4b1b-914e-282423fa4d5c",
+   "values": [
+    "134179",
+    "134147"
+   ],
+   "around": "0,33",
+   "creators": [
+    "warm spawnWasp",
+    "draw mk"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 34 of 53",
+   "shader": "?",
+   "values": [
+    "3",
+    "2"
+   ],
+   "around": ",6",
+   "creators": [
+    "warm (title stage) Mesh"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 49 of 53",
+   "shader": "?",
+   "values": [
+    "7",
+    "1"
+   ],
+   "around": "0,0",
+   "creators": [
+    "warm (title stage) Mesh"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 46 of 53",
+   "shader": "?",
+   "values": [
+    "1",
+    "0"
+   ],
+   "around": "2,0",
+   "creators": [
+    "draw (title stage) Mesh",
+    "warm (title stage) Mesh"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 50 of 53",
+   "shader": "?",
+   "values": [
+    "2",
+    "34"
+   ],
+   "around": "0,1",
+   "creators": [
+    "draw (title stage) Mesh",
+    "draw (title stage) SkinnedMesh"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 46 of 53",
+   "shader": "?",
+   "values": [
+    "1",
+    "0"
+   ],
+   "around": "2,0",
+   "creators": [
+    "draw (title stage) SkinnedMesh",
+    "warm (title stage) SkinnedMesh"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 50 of 53",
+   "shader": "?",
+   "values": [
+    "2",
+    "34"
+   ],
+   "around": "0,1",
+   "creators": [
+    "warm (title stage) Mesh",
+    "warm (title stage) SkinnedMesh"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 46 of 53",
+   "shader": "?",
+   "values": [
+    "1",
+    "0"
+   ],
+   "around": "2,0",
+   "creators": [
+    "draw 00b_gravity:89",
+    "warm 00b_gravity:89"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 50 of 53",
+   "shader": "?",
+   "values": [
+    "1059",
+    "1027"
+   ],
+   "around": "0,1",
+   "creators": [
+    "draw 00b_gravity:89"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 1 of 54",
+   "shader": "?",
+   "values": [
+    "55",
+    "56"
+   ],
+   "around": "54",
+   "creators": [
+    "draw (title stage) selSpot",
+    "draw (title stage) selSpotPool"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 46 of 53",
+   "shader": "?",
+   "values": [
+    "1",
+    "0"
+   ],
+   "around": "2,0",
+   "creators": [
+    "draw 00b_gravity:89",
+    "warm 00b_gravity:89"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 50 of 57",
+   "shader": "Mat",
+   "values": [
+    "1",
+    "0"
+   ],
+   "around": "2,0",
+   "creators": [
+    "draw 00b_gravity:89",
+    "warm 00b_gravity:89"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "custom key (last)",
+   "shader": "?",
+   "values": [
+    "|fac4",
+    "onBeforeCompile(){}"
+   ],
+   "around": "131074,srgb",
+   "creators": [
+    "warm (title stage) Mesh"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 35 of 54",
+   "shader": "?",
+   "values": [
+    "3",
+    "2"
+   ],
+   "around": ",6",
+   "creators": [
+    "warm (title stage) Mesh"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 5 of 53",
+   "shader": "?",
+   "values": [
+    "false",
+    "uv"
+   ],
+   "around": "false,",
+   "creators": [
+    "warm (title stage) Mesh"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 34 of 53",
+   "shader": "?",
+   "values": [
+    "3",
+    "2"
+   ],
+   "around": ",6",
+   "creators": [
+    "warm (title stage) Mesh"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 34 of 53",
+   "shader": "?",
+   "values": [
+    "3",
+    "2"
+   ],
+   "around": ",6",
+   "creators": [
+    "warm (title stage) Mesh"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 52 of 55",
+   "shader": "robot",
+   "values": [
+    "132099",
+    "132131"
+   ],
+   "around": "0,33",
+   "creators": [
+    "warm (detached) helper robot"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 50 of 53",
+   "shader": "?",
+   "values": [
+    "1059",
+    "1027"
+   ],
+   "around": "0,1",
+   "creators": [
+    "warm 00b_gravity:89"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "custom key (last)",
+   "shader": "?",
+   "values": [
+    "|fac4xrayPull1|tsw3",
+    "|fac4hshield1"
+   ],
+   "around": "1059,srgb",
+   "creators": [
+    "warm 00b_gravity:89"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 5 of 53",
+   "shader": "?",
+   "values": [
+    "false",
+    "uv"
+   ],
+   "around": "false,",
+   "creators": [
+    "warm 00_core:329",
+    "warm 00_core:498"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 49 of 53",
+   "shader": "?",
+   "values": [
+    "1",
+    "2049"
+   ],
+   "around": "0,0",
+   "creators": [
+    "warm 00_core:329",
+    "warm bkCityBuild"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 5 of 53",
+   "shader": "?",
+   "values": [
+    "false",
+    "uv"
+   ],
+   "around": "false,",
+   "creators": [
+    "warm 00_core:329",
+    "warm 00_core:498"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 28 of 53",
+   "shader": "?",
+   "values": [
+    "0",
+    ""
+   ],
+   "around": "false,false",
+   "creators": [
+    "warm 00_core:329"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 49 of 53",
+   "shader": "?",
+   "values": [
+    "1",
+    "2049"
+   ],
+   "around": "0,0",
+   "creators": [
+    "warm 00_core:329",
+    "warm new"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 1 of 54",
+   "shader": "?",
+   "values": [
+    "82",
+    "83"
+   ],
+   "around": "81",
+   "creators": [
+    "warm 00_core:379"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 1 of 54",
+   "shader": "?",
+   "values": [
+    "88",
+    "105"
+   ],
+   "around": "8",
+   "creators": [
+    "warm Array.map",
+    "warm 04_enemies:1467"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 7 of 55",
+   "shader": "?",
+   "values": [
+    "false",
+    "uv"
+   ],
+   "around": "306,1024",
+   "creators": [
+    "warm 00b_gravity:89",
+    "draw 00b_gravity:89"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 52 of 55",
+   "shader": "robot",
+   "values": [
+    "132099",
+    "132131"
+   ],
+   "around": "0,33",
+   "creators": [
+    "warm 00b_gravity:89"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 50 of 53",
+   "shader": "?",
+   "values": [
+    "1025",
+    "132097"
+   ],
+   "around": "0,7",
+   "creators": [
+    "warm 02_mega:443",
+    "warm rbkBuild"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 7 of 55",
+   "shader": "?",
+   "values": [
+    "false",
+    "uv"
+   ],
+   "around": "306,1024",
+   "creators": [
+    "warm 05g_loot:44",
+    "warm Array.map"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 1 of 54",
+   "shader": "?",
+   "values": [
+    "111",
+    "112"
+   ],
+   "around": "110",
+   "creators": [
+    "warm mk"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 7 of 55",
+   "shader": "?",
+   "values": [
+    "uv",
+    "false"
+   ],
+   "around": "306,1024",
+   "creators": [
+    "warm slm wall_vent|1,1,1",
+    "warm slm lantern|1,1,1"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 52 of 55",
+   "shader": "?",
+   "values": [
+    "132099",
+    "1027"
+   ],
+   "around": "0,35",
+   "creators": [
+    "warm slm lantern|1,1,1",
+    "warm slm pipe_glass|1,1,1"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 28 of 53",
+   "shader": "?",
+   "values": [
+    "",
+    "0"
+   ],
+   "around": "false,false",
+   "creators": [
+    "warm new",
+    "warm bkCityBuild"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "custom key (last)",
+   "shader": "?",
+   "values": [
+    "|klook4|gi2kit-blk1",
+    "g2|0|0|esl|klook4|gi2|ac1|nf|wf2"
+   ],
+   "around": "132099,srgb",
+   "creators": [
+    "warm cko warm",
+    "warm shardOf"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "custom key (last)",
+   "shader": "?",
+   "values": [
+    "|klook4|gi2gsgrow1scrap|wscut4",
+    "|klook4|gi2gsgrow1tuft|wscut4"
+   ],
+   "around": "132103,srgb",
+   "creators": [
+    "warm gscat_scrap",
+    "warm gscat_tuft"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 52 of 55",
+   "shader": "tripo_mat_32e79fd3-1414-4b1b-914e-282423fa4d5c",
+   "values": [
+    "134147",
+    "134179"
+   ],
+   "around": "0,33",
+   "creators": [
+    "warm 10_update:1034"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 5 of 53",
+   "shader": "?",
+   "values": [
+    "false",
+    "uv"
+   ],
+   "around": "false,",
+   "creators": [
+    "warm (title stage) Mesh"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 49 of 53",
+   "shader": "?",
+   "values": [
+    "1",
+    "7"
+   ],
+   "around": "0,0",
+   "creators": [
+    "warm (title stage) Mesh"
+   ]
+  },
+  {
+   "programs": 2,
+   "saves": 1,
+   "piece": "piece 50 of 53",
+   "shader": "?",
+   "values": [
+    "144384",
+    "142336"
+   ],
+   "around": "3201,3",
+   "creators": [
+    "shadow red barrels lo",
+    "shadow mech batch torso"
+   ]
+  }
+ ],
+ "errs": []
+}
