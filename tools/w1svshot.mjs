@@ -49,14 +49,14 @@ const srv = spawn('python3', ['-m', 'http.server', String(PORT)], { cwd: ROOT, s
       return { landedAtR: r0, intactR: +w1svTop0(d).toFixed(2), maxOffAfter6RunsM: +maxOff.toFixed(1), stillInIt: P.pos.distanceTo(I.c) < w1svTop0(d) - 1 }; })()`);
     await scr('crater_play');
     // THE PUZZLE (BANDS): the bands turning, one locked, every gap in line (the shaft opens) -- the shots land on each band's switch as its gap comes round
-    const pzView = `__w.shot(__w.I.c.clone().addScaledVector(__w.I.tunnel, 13).addScaledVector(__w.I.A, 6).addScaledVector(JAX.w1sr.W1SR.Z, 5), __w.I.c, __w.I.A, 960, 540)`;
+    const pzView = `__w.shot(__w.I.c.clone().addScaledVector(__w.I.tunnel, 15).addScaledVector(JAX.w1sr.W1SR.Y, 11).addScaledVector(JAX.w1sr.W1SR.Z, 4), __w.I.c.clone().addScaledVector(__w.I.tunnel, 2), JAX.w1sr.W1SR.Y, 960, 540)`;   /* high over the north cap's slot, down the target line */
     R.puzzle = await evA(`(async () => { const W = JAX.w1sr, R = W.W1SR, Z = W.W1SPZ.BANDS, I = __w.I; if (R.puzzle !== 'BANDS') return { puzzle: R.puzzle }; const o = { hpBefore: R.core.hp }; W.reset();   /* (the blasts above may have hit a switch) */
       const swW = S => S.d.clone().multiplyScalar(R.R + .2).applyAxisAngle(R.Y, S.G.ang).add(I.c), da = G => Math.atan2(Math.sin(G.ang - Z.target), Math.cos(G.ang - Z.target));
       if (GF.orb.own !== 'world') { orbTake('world', player); orbFlat(true); } player.pos.copy(I.c).addScaledVector(R.X, R.R + 1); player.vel.set(0, 0, 0); __w.clear(); await __w.run(20);
       const a0 = R.groups.map(G => G.ang); await __w.run(30); o.turnedRad = R.groups.map((G, i) => +(G.ang - a0[i]).toFixed(2)); window.__pz = { swW, da }; return o; })()`);
     if (R.puzzle && !R.puzzle.puzzle) { save('bands_turning', await ev(pzView));
       R.puzzle.lock = []; for (let k = 0; k < 3; k++) { const wt = await evA(`(async () => { const Z = JAX.w1sr.W1SPZ.BANDS, S = Z.sw[${k}]; let n = 0; while (Math.abs(__pz.da(S.G)) > Z.snap * .6 && n < 900) { await __w.run(1); n++; } return n; })()`); if (k === 0) save('band_passing', await ev(pzView));
-        R.puzzle.lock.push(await evA(`(async () => { const Z = JAX.w1sr.W1SPZ.BANDS, S = Z.sw[${k}]; let n = ${'$'}{wt}; const hit = Z.hit('shot', __pz.swW(S), .5); await __w.run(30);   /* the snap (.28 s) + the beam (.5 s) */ return { band: S.G.i, waitedS: +(n / 30).toFixed(1), hit, locked: S.G.locked, inLine: Math.abs(__pz.da(S.G)) < 1e-3 }; })()`));
+        R.puzzle.lock.push(await evA(`(async () => { const Z = JAX.w1sr.W1SPZ.BANDS, S = Z.sw[${k}]; let n = ${wt}; const hit = Z.hit('shot', __pz.swW(S), .5); await __w.run(30);   /* the snap (.28 s) + the beam (.5 s) */ return { band: S.G.i, waitedS: +(n / 30).toFixed(1), hit, locked: S.G.locked, inLine: Math.abs(__pz.da(S.G)) < 1e-3 }; })()`));
         if (k === 0) save('one_locked', await ev(pzView)); }
       R.puzzle.solved = await ev('JAX.w1sr.W1SPZ.BANDS.solved'); R.puzzle.armourLeft = await ev('JAX.w1sr.W1SR.blocks.armour.reduce((a, v) => a + v, 0)');
       R.puzzle.shaftSolid = await evA(`(() => { const R = JAX.w1sr.W1SR, I = __w.I, o = []; for (let r = R.R - .5; r > R.chamber; r -= .5) { const p = I.c.clone().addScaledVector(I.tunnel, r); o.push(JAX.w1sr.solid(p.x, p.y, p.z) ? 1 : 0); } return o; })()`);

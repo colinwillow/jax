@@ -16,7 +16,7 @@
 //   glass under the trench opens -- the shaft to the core. Movable: I.moveTo(p). Debug: JAX.w1sr.
 const W1SR = { on: false, R: 6, s: 1, chamber: 3, rc: 1.4, smash: 16, reach: [10, 4], I: null, layers: [], blocks: null, n: 0, groups: [], bands: [[-56, -19], [-19, 19], [19, 56]], dirty: true, stat: {},
   puzzle: (() => { try { return localStorage.getItem('jax.w1spuz') || 'BANDS'; } catch (e) { return 'BANDS'; } })(), core: null };
-const W1SRP = { shell: [.56, .36, .84], shell2: [.46, .3, .72], mantle: [.34, .22, .52], seam: [.4, 2.1, 2.6], glass: [.25, 1.25, 1.55], armour: [.5, 1.6, 2.2] };
+const W1SRP = { gap: [1.7, 2.5, 2.7], shell: [.56, .36, .84], shell2: [.46, .3, .72], mantle: [.34, .22, .52], seam: [.4, 2.1, 2.6], glass: [.25, 1.25, 1.55], armour: [.5, 1.6, 2.2] };
 const _w1r1 = new THREE.Vector3(), _w1r2 = new THREE.Vector3(), _w1r3 = new THREE.Vector3(), _w1rq = new THREE.Quaternion(), _w1rm = new THREE.Matrix4(), _w1rs = new THREE.Vector3();
 // the planet's own axes: Y = the pole (the LANDING: she lands on the still north cap), X = the rule axis A; latitude / longitude of a unit direction (radians)
 function w1srLL(d) { const P = W1SR; return [Math.asin(Math.max(-1, Math.min(1, d.dot(P.Y)))), Math.atan2(d.dot(P.Z), d.dot(P.X))]; }
@@ -72,7 +72,7 @@ function w1srBuild(I) { const R = W1SR.R, s = W1SR.s; I.R = R; W1SR.I = I; W1SR.
 function w1srUpload() { const B = W1SR.blocks, col = new THREE.Color(); let shown = 0;
   for (const G of W1SR.groups) { let a = 0, b = 0;
     for (const id of G.ids) { if (!B.alive[id]) continue; _w1rq.fromArray(B.q, id * 4); _w1rs.fromArray(B.sc, id * 3); _w1r2.fromArray(B.c, id * 3); _w1rm.compose(_w1r2, _w1rq, _w1rs);
-      const st = B.style[id], t = B.tint[id], P = B.armour[id] ? W1SRP.armour : st === 1 ? W1SRP.shell : st === 2 ? W1SRP.shell2 : st === 3 ? W1SRP.mantle : st === 4 ? (G.seamCol || W1SRP.seam) : W1SRP.glass; col.setRGB(P[0] * t, P[1] * t, P[2] * t);
+      const st = B.style[id], t = B.tint[id], P = B.armour[id] ? W1SRP.armour : st === 1 ? W1SRP.shell : st === 2 ? W1SRP.shell2 : st === 3 ? W1SRP.mantle : st === 4 ? (G.seamCol || W1SRP.seam) : st === 6 ? (G.seamCol || W1SRP.gap) : W1SRP.glass; col.setRGB(P[0] * t, P[1] * t, P[2] * t);
       if (st >= 4 || B.armour[id]) { G.lit.setMatrixAt(b, _w1rm); G.lit.setColorAt(b, col); b++; } else { G.stone.setMatrixAt(a, _w1rm); G.stone.setColorAt(a, col); a++; } }
     for (const [M, k] of [[G.stone, a], [G.lit, b]]) { M.count = k; M.instanceMatrix.needsUpdate = true; if (M.instanceColor) M.instanceColor.needsUpdate = true; } shown += a + b; }
   W1SR.stat.shown = shown; W1SR.stat.tris = shown * 12; W1SR.dirty = false; }
@@ -107,7 +107,7 @@ function w1srClang(p) { if ((W1SR.clangT || 0) > clock) return; W1SR.clangT = cl
   try { puff(p.clone().addScaledVector(n, .15), n.clone(), .12, .35, .7, 0xffffff, 0x9fe8ff, true, .9, 6); sfxSet('imp_metal', .55, .9, 1.05); } catch (e) {} }
 function w1srSolidBlock(id) { const G = W1SR.groups[W1SR.blocks.grp[id]]; return !!(G && G.band && W1SR.pz && W1SR.pz.solidBands); }
 function w1srKill(id, push, force) { const B = W1SR.blocks; if (!B.alive[id] || (B.armour[id] && !force) || (!force && w1srSolidBlock(id))) return false; B.alive[id] = 0; W1SR.dirty = true; W1SR.stat.broken = (W1SR.stat.broken || 0) + 1;
-  const I = W1SR.I, w = w1srWorld(id, new THREE.Vector3()), st = B.style[id], P = st === 1 ? W1SRP.shell : st === 2 ? W1SRP.shell2 : st === 3 ? W1SRP.mantle : st === 4 ? W1SRP.seam : W1SRP.glass, hex = new THREE.Color(Math.min(1, P[0] * .55), Math.min(1, P[1] * .55), Math.min(1, P[2] * .55)).getHex();
+  const I = W1SR.I, w = w1srWorld(id, new THREE.Vector3()), st = B.style[id], P = st === 1 ? W1SRP.shell : st === 2 ? W1SRP.shell2 : st === 3 ? W1SRP.mantle : st === 4 || st === 6 ? W1SRP.seam : W1SRP.glass, hex = new THREE.Color(Math.min(1, P[0] * .55), Math.min(1, P[1] * .55), Math.min(1, P[2] * .55)).getHex();
   _w1r3.subVectors(w, I.c).normalize(); if (push) _w1r3.lerp(push, .5); const nc = Math.random() < .4 ? 2 : 1;
   for (let q = 0; q < nc; q++) { const f = rand(3, 7), d = spawnDebris(w.x, w.y, w.z, _w1r3.x * f + rand(-2, 2), _w1r3.y * f + rand(-2, 2), _w1r3.z * f + rand(-2, 2), hex, rand(.25, .42), rand(2.5, 4.5), 10, null); if (d) { d.vg = 1; d.w1r = 1; } }
   return st; }
@@ -156,7 +156,7 @@ const W1SPZ = {
       for (let k = 0; k < n; k++) { const lat = a + (b - a) * (k + .5) / n, d = Z.tdir(P, lat), nn = base.clone().multiplyScalar(-Math.sin(lat)).addScaledVector(P.Y, Math.cos(lat)), e = new THREE.Vector3().crossVectors(d, nn), L = Math.abs(b - a) / n * r * 1.04;
         const m = new THREE.Matrix4().makeBasis(e, d, nn).setPosition(d.clone().multiplyScalar(r));
         if (o.beam) w1spAdd(T, 'glow', w1spBox(w, .3, L, .05), [2.6, .7, 1.9], m);
-        else { for (const sg of [-1, 1]) w1spAdd(T, 'glow', w1spBox(.2, .1, L, .03).translate(sg * w / 2, 0, 0), [2.7, .65, 1.9], m); w1spAdd(T, 'glow', w1spBox(w - .25, .04, L * .96, .01), [1.1, .22, .75], m); } }
+        else { for (const sg of [-1, 1]) w1spAdd(T, 'glow', w1spBox(.26, .14, L * 1.02, .03).translate(sg * w / 2, 0, 0), [2.8, .6, 1.9], m); w1spAdd(T, 'glow', w1spBox(w - .3, .03, L * .9, .01), [.42, .08, .3], m); } }   /* two bright RAILS (a slot), a dim floor between */
       if (o.chev) { const lat = a + (b - a) * .02, d = Z.tdir(P, lat), nn = base.clone().multiplyScalar(-Math.sin(lat)).addScaledVector(P.Y, Math.cos(lat)), e = new THREE.Vector3().crossVectors(d, nn), dir = Math.sign(a - b);
         for (let c = 0; c < 2; c++) { const m = new THREE.Matrix4().makeBasis(e, d, nn).setPosition(d.clone().multiplyScalar(r + .03)); for (const sg of [-1, 1]) { const g = w1spBox(.75, .1, .18, .03).rotateY(sg * dir * .7).translate(sg * .26, .03, dir * (.5 + c * .55) * r / P.R); w1spAdd(T, 'glow', g, [2.8, .8, 2], m); } } }
       const S = w1spMesh(T), mesh = S.g.children.find(c => c.isMesh), mat = mesh.material.clone(); mesh.material = mat; P.g.add(S.g); return { g: S.g, mesh, mat, segs: n }; },
@@ -167,7 +167,7 @@ const W1SPZ = {
       for (const G of P.groups) { if (!G.band) continue; G.w = Z.speeds[(G.i - 1) % Z.speeds.length]; G.ang = (G.i * 2.1) % 6.283; G.locked = false; G.seamCol = null;
         for (const id of G.ids) { const Ly = P.layers[B.layer[id]], cl = Math.cos(Ly.rows[B.row[id]].lat), lon = B.lon[id], dl = Math.abs(Math.atan2(Math.sin(lon), Math.cos(lon))) * Ly.rm * cl;
           if (B.layer[id] < last && dl < Z.gapW * .55) B.alive[id] = 0;
-          else if (B.layer[id] === 0 && (dl < Z.gapW * .55 + B.sc[id * 3] * 1.05 || B.row[id] === Ly.rows.findIndex(r => w1srGroupOf(r.lat) === G.i))) B.style[id] = 4; }   /* THE GAP GLOWS along its whole length */
+          else if (B.layer[id] === 0 && (dl < Z.gapW * .55 + B.sc[id * 3] * 1.05 || B.row[id] === Ly.rows.findIndex(r => w1srGroupOf(r.lat) === G.i))) B.style[id] = dl < Z.gapW * .55 + B.sc[id * 3] * 1.05 ? 6 : 4; }   /* THE GAP GLOWS along its whole length (its own white-cyan, pink once in line) */
         // its SWITCH: a lit button on the band beside its gap (it rides the band): hit it -> lock / free; it PULSES as its gap comes round to the target
         const latM = ((P.bands[G.i - 1][0] + P.bands[G.i - 1][1]) / 2) * Math.PI / 180, lon = (Z.gapW * .55 + .9) / (P.R * Math.cos(latM)), d = new THREE.Vector3().addScaledVector(P.X, Math.cos(latM) * Math.cos(lon)).addScaledVector(P.Z, Math.cos(latM) * Math.sin(lon)).addScaledVector(P.Y, Math.sin(latM));
         const SW = w1spNew(); w1spAdd(SW, 'metal', w1spLathe([[.45, 0], [.45, .25], [.35, .35], [0, .35]], 8), W1SPC.metal); w1spAdd(SW, 'glow', w1spLathe([[.3, .36], [.3, .42], [0, .44]], 8), [1, 1, 1]);
@@ -178,7 +178,7 @@ const W1SPZ = {
         Z.sw.push({ G, d, mat, g: mesh.g, cd: 0, beam, beamT: -1, snapA: 0, snapT: -1, near: false }); }
       // THE TARGET SLOT on both still caps: two glowing pink rails the width of a gap, from the band edge up the cap, chevrons pointing into the bands -- where every gap must go
       const N = P.bands[P.bands.length - 1][1] * Math.PI / 180, S0 = P.bands[0][0] * Math.PI / 180;
-      Z.slots = [Z.strip(P, N + .015, 86 * Math.PI / 180, P.R + .04, Z.slotW, { chev: true }), Z.strip(P, S0 - .015, -86 * Math.PI / 180, P.R + .04, Z.slotW, { chev: true })]; },
+      Z.slots = [Z.strip(P, N + .015, 86 * Math.PI / 180, P.R + .04, Z.slotW, {}), Z.strip(P, S0 - .015, -86 * Math.PI / 180, P.R + .04, Z.slotW, {})]; },
     shaft(P) { return P.X.clone().applyAxisAngle(P.Y, this.target); },   /* the aligned trench runs down the target meridian: the shaft is under it */
     da(G) { return Math.atan2(Math.sin(G.ang - this.target), Math.cos(G.ang - this.target)); },
     tick(dt, P) { const Z = this; let near = false; Z.flash = Math.max(0, Z.flash - dt * 2.2);
