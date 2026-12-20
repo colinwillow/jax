@@ -236,19 +236,26 @@ function w1ckCols(kind, o = {}) { const B = (a, b) => [a, b];
 function w1ckRowM(pos, q, ex) { const m = new THREE.Matrix4().makeRotationY((q || 0) * Math.PI / 2); if (ex && (ex.rx || ex.rz)) m.multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(ex.rx || 0, 0, ex.rz || 0)));
   return new THREE.Matrix4().makeTranslation(pos[0], pos[1], pos[2]).multiply(m); }
 function w1ckAsm(rows, opt = {}) { const M = w1ckMats(), lists = { master: [...(opt.extra && opt.extra.master || [])], pink: [...(opt.extra && opt.extra.pink || [])], cyan: [...(opt.extra && opt.extra.cyan || [])] }, keyed = {}, g = new THREE.Group(), meshes = [], groups = [], cols = [];
+  /* ROW INFO (the breakables, w1cube): each row's vertex ranges in the merged meshes (so one row can be blanked) + its colliders + where it sits */
+  const vc = g => g.attributes.position.count, off = { master: lists.master.reduce((t, g) => t + vc(g), 0), pink: lists.pink.reduce((t, g) => t + vc(g), 0), cyan: lists.cyan.reduce((t, g) => t + vc(g), 0) }, info = [];
   for (const [kind, o = {}, pos = [0, 0, 0], q = 0, ex = {}] of rows) { const D = W1CKP[kind](o), Mx = ex.base ? ex.base.clone().multiply(w1ckRowM(pos, q, ex)) : w1ckRowM(pos, q, ex);
-    for (const k of ['master', 'pink', 'cyan']) if (D[k]) lists[k].push(D[k].clone().applyMatrix4(Mx));
-    if (D.moving && ex.key) for (const mv of D.moving) { if (ex.noClamps && mv.name === 'clamps') continue; const K = ex.key + ':' + mv.mat; (keyed[K] = keyed[K] || { mat: mv.mat, anim: mv.anim, key: ex.key, geos: [] }).geos.push(mv.geo.clone().applyMatrix4(Mx)); }
+    const RI = { kind, ranges: [], cols: [], at: new THREE.Vector3().setFromMatrixPosition(Mx) }; info.push(RI);
+    for (const k of ['master', 'pink', 'cyan']) if (D[k]) { const gg = D[k].clone().applyMatrix4(Mx); lists[k].push(gg); RI.ranges.push({ list: k, start: off[k], count: vc(gg) }); off[k] += vc(gg); }
+    if (D.moving && ex.key) for (const mv of D.moving) { if (ex.noClamps && mv.name === 'clamps') continue; const K = ex.key + ':' + mv.mat; const KK = (keyed[K] = keyed[K] || { mat: mv.mat, anim: mv.anim, key: ex.key, geos: [], n: 0 }), gg = mv.geo.clone().applyMatrix4(Mx);
+      KK.geos.push(gg); RI.ranges.push({ list: K, start: KK.n, count: vc(gg) }); KK.n += vc(gg); }
     else if (D.moving) { const G2 = new THREE.Group(); G2.matrixAutoUpdate = false; G2.matrix.copy(Mx); g.add(G2); const B = { kind, moving: {}, open: 0, ph: pos[0] * .3 + pos[2] * .2, g: G2, o, M: Mx };
       for (const mv of D.moving) { const mat = mv.mat === 'core' ? (B.core = M.core.clone()) : M[mv.mat], m = new THREE.Mesh(mv.geo, mat); m.castShadow = mv.mat === 'master'; m.receiveShadow = true; m.userData.anim = mv.anim; G2.add(m); meshes.push(m); B.moving[mv.name] = m; }
       groups.push(B); }
-    if (!(ex.rx || ex.rz)) for (const [a, b] of w1ckCols(kind, o)) { const A = new THREE.Vector3(...a).applyMatrix4(Mx), Bv = new THREE.Vector3(...b).applyMatrix4(Mx); cols.push({ lo: A.clone().min(Bv), hi: A.max(Bv), kind }); } }
+    if (!(ex.rx || ex.rz)) for (const [a, b] of w1ckCols(kind, o)) { const A = new THREE.Vector3(...a).applyMatrix4(Mx), Bv = new THREE.Vector3(...b).applyMatrix4(Mx); RI.cols.push(cols.length); cols.push({ lo: A.clone().min(Bv), hi: A.max(Bv), kind }); } }
   // (the face's edge neon halves into the next face: N steps to the edge's middle)
   const add = (geo, mat) => { if (!geo) return null; const m = new THREE.Mesh(geo, mat); m.castShadow = mat === M.master; m.receiveShadow = true; g.add(m); meshes.push(m); return m; };
   const S = { master: add(w1ckMerge(lists.master), M.master), pink: add(w1ckMerge(lists.pink), M.pink), cyan: add(w1ckMerge(lists.cyan), M.cyan) };
-  const movers = Object.values(keyed).map(K => { const m = add(w1ckMerge(K.geos), M[K.mat]); m.userData.anim = K.anim; m.userData.key = K.key; return m; });
+  const byList = { master: S.master, pink: S.pink, cyan: S.cyan };
+  const movers = Object.entries(keyed).map(([KN, K]) => { const m = add(w1ckMerge(K.geos), M[K.mat]); m.userData.anim = K.anim; m.userData.key = K.key; byList[KN] = m; return m; });
   const tris = meshes.reduce((t, m) => t + m.geometry.attributes.position.count / 3, 0) | 0;
-  return { g, meshes, S, movers, groups, cols, draws: meshes.length, tris }; }
+  return { g, meshes, S, movers, groups, cols, draws: meshes.length, tris, info, byList }; }
+// blank one row's geometry in the merged meshes (its vertices collapse to a point: nothing drawn, nothing re-merged)
+function w1ckAsmHide(A, RI) { for (const r of RI.ranges) { const m = A.byList[r.list]; if (!m) continue; const P = m.geometry.attributes.position; P.array.fill(0, r.start * 3, (r.start + r.count) * 3); P.needsUpdate = true; } RI.hidden = true; }
 // the assembly's motions: keyed movers (an inset set breathes out along the assembly's +Y; a halo set turns), the node groups (open value)
 function w1ckAsmAnim(A, dt, clk) { for (const m of A.movers) { const a = m.userData.anim;
     if (a === 'slide') m.position.y = .32 * Math.max(0, Math.sin(clk * .7 + (m.userData.key === 'insetB' ? 2.4 : 0)));

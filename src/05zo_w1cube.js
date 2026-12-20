@@ -46,7 +46,11 @@ function w1CubeBuild(T, opt) { const O = opt.origin.clone(), rotY = opt.rotY || 
   /* the distance to the camera that DRAWS it (a perspective camera: not the shadow pass's), read as it renders -- a sandbox's fixed camera counts too */
   const camD = (r, s, cam) => { if (cam && cam.isPerspectiveCamera) I.camD = cam.position.distanceTo(I.c); }; A.S.master.onBeforeRender = camD; I.lodG.children[0].onBeforeRender = camD;
   // her colliders: every part's real shape + the body's box (bullets / rockets / enemies stop on it; she skips it while it owns her: cz)
-  for (const cl of A.cols) stat(cl.lo, cl.hi, { surf: cl.kind === 'node' || cl.kind === 'socket' ? 'metal' : 'concrete' });
+  I.colStat = A.cols.map(cl => stat(cl.lo, cl.hi, { surf: cl.kind === 'node' || cl.kind === 'socket' ? 'metal' : 'concrete' }));
+  // THE BREAKABLES (his rule: the OUTER blocks break): every carved MASS (its tiers too) and every KERB is a unit; whatever sits on it (trim, rubble, an inset) goes with it
+  I.units = []; for (const RI of A.info) if ((RI.kind === 'mass' || RI.kind === 'kerb') && RI.cols.length) { const U = { RI, cols: RI.cols.slice(), att: [], broken: false, box: new THREE.Box3() };
+      for (const ci of U.cols) { const c = A.cols[ci]; U.box.expandByPoint(toW(c.lo)).expandByPoint(toW(c.hi)); } I.units.push(U); }
+  for (const RI of A.info) if (RI.kind === 'trim' || RI.kind === 'rubble' || RI.kind === 'inset') { const w = toW(RI.at); for (const U of I.units) if (U.RI.kind === 'mass' && U.box.clone().expandByScalar(.7).containsPoint(w)) { U.att.push(RI); break; } }
   stat(new THREE.Vector3(-h, -h, -h), new THREE.Vector3(h, h, h), { cz: 1, w1: id });
   I.body = { c: c.clone(), h, r, R: T.R, B: T.B, mesh: I.g, w1: id };
   // the node + the socket in the world (the beam's end, the HUD's spot, the launcher's stand)
@@ -57,7 +61,7 @@ function w1CubeBuild(T, opt) { const O = opt.origin.clone(), rotY = opt.rotY || 
   I.goal = () => I.lit ? null : I.nodePos.toArray();
   if (typeof secSpotSet === 'function') secSpotSet(sec, T.id, () => I.nodePos.toArray());   /* the node's spot: the pad's cable + the HUD's go-here */
   W1C.insts.push(I); return I; }
-function w1CubeDispose(I) { scene.remove(I.g); for (const m of I.meshes) m.geometry.dispose(); for (const B of I.statics) { const k = STATIC.indexOf(B); if (k >= 0) STATIC.splice(k, 1); }
+function w1CubeDispose(I) { for (const U of I.units || []) if (U.sid) { for (const K of [...(structs.get(U.sid) || [])]) { const c = cells.get(K); if (c) removeCell(c); } ANCHSID.delete(U.sid); } try { cellsDirty(); } catch (e) {} scene.remove(I.g); for (const m of I.meshes) m.geometry.dispose(); for (const B of I.statics) { const k = STATIC.indexOf(B); if (k >= 0) STATIC.splice(k, 1); }
   w1OrbDrop(I.body); const k = W1C.insts.indexOf(I); if (k >= 0) W1C.insts.splice(k, 1); }
 // THE EVENT: the one call (secBeat) if the layout's power loop is loaded, else the plain window event the spec names
 function w1CubeLight(I, how) { if (I.lit) return; I.lit = true; I.litT = 0; I.litHow = how;   /* the node OPENS (w1CubeTick): shutters slide, the crystal rises + lights */
@@ -87,8 +91,24 @@ function w1CubeTick(I, dt) { const P = player, t = clock, nf = typeof TIME !== '
   for (const m of I.insets) { const u = Math.max(0, Math.sin(t * .7 + (m.userData.key === 'insetB' ? 2.4 : 0))); m.scale.setScalar(1 + .32 / I.h * u); }
   I.open += ((I.lit ? 1 : 0) - I.open) * Math.min(1, dt * 1.6); if (I.node) { I.node.open = I.open; w1ckAnim(I.node, dt, t); if (I.node.core) I.node.core.emissiveIntensity = .12 + I.open * (1.6 + .3 * Math.sin(t * 5)); }
   if (I.lit) I.litT += dt; else if (P.pos.distanceTo(I.nodePos) < 3.4) w1CubeLight(I, 'touch'); }   /* TOUCH: she walks up to it */
-bulletHit = (f => function (p) { if (W1C.insts.length) { if (w1CubeShot(p)) return 'block_metal'; w1CubeHit(p, 'shot'); } return f.apply(this, arguments); })(bulletHit);
-explode = (f => function (p) { try { if (W1C.insts.length && p) w1CubeHit(p, 'blast'); } catch (e) {} return f.apply(this, arguments); })(explode);
+// ---- BREAKING (the game's OWN block system: 01 addCell / removeCell, the carve of 03 explode / 09 bulletHit / melSweep, its debris). A unit is drawn by the merged
+// kit meshes (cheap: 0 cells) until something reaches it; then it is CELLIFIED: its kit geometry (+ what sits on it) is blanked, its colliders go, and the same
+// volume is laid as .5 m cells of the 'stone' family (no new program), tinted the cube's violet, held where they are (ANCHSID: a blown-out block never drags the
+// rest down) -- then the game's own carve takes the hit. Not recorded: nothing rebuilds itself (the sandbox's RESTORE rebuilds the whole cube).
+W1C.cellCol = new THREE.Color(.78, .58, 1.25);   /* violet over the stone family's warm paint (it read olive at .62 .5 .86) */ W1C.cellsN = 0; W1C.cellMs = 0;
+function w1cBreak(I, U) { if (U.broken) return 0; const t0 = performance.now(); U.broken = true; const A = I.asm; w1ckAsmHide(A, U.RI); for (const RI of U.att) w1ckAsmHide(A, RI);
+  for (const ci of U.cols) { const B = I.colStat[ci], k = STATIC.indexOf(B); if (k >= 0) STATIC.splice(k, 1); }
+  const sid = U.sid = nextSid++; ANCHSID.add(sid); let n = 0;
+  for (const ci of U.cols) { const c = A.cols[ci], a = I.g.localToWorld(c.lo.clone()), b = I.g.localToWorld(c.hi.clone()), lo = a.clone().min(b), hi = a.max(b);
+    const i0 = Math.round(lo.x / CELL), i1 = Math.round(hi.x / CELL), j0 = Math.round(lo.y / CELL), j1 = Math.round(hi.y / CELL), k0 = Math.round(lo.z / CELL), k1 = Math.round(hi.z / CELL);
+    for (let i = i0; i < Math.max(i1, i0 + 1); i++) for (let j = j0; j < Math.max(j1, j0 + 1); j++) for (let k = k0; k < Math.max(k1, k0 + 1); k++) { const K = key(i, j, k); if (cells.has(K)) continue; addCell(i, j, k, 0x8a72b8, sid, 'stone'); const cl = cells.get(K); if (cl) { cellTint(cl, W1C.cellCol); n++; } } }
+  try { cellsDirty(); } catch (e) {} W1C.cellsN += n; const ms = performance.now() - t0; W1C.cellMs = Math.max(W1C.cellMs, ms); I.brokenN = (I.brokenN || 0) + 1; W1C.lastBreak = { cells: n, ms: +ms.toFixed(1) }; return n; }
+function w1cBreakAt(p, R) { let n = 0; for (const I of W1C.insts) { if (!I.units || orbDist(I.body, p) > R + 8) continue; for (const U of I.units) if (!U.broken && U.box.distanceToPoint(p) <= R) n += w1cBreak(I, U); } return n; }
+melSweep = (f => function (m) { try { if (W1C.insts.length) { const P = player; w1cBreakAt(P.pos, 2.6); } } catch (e) {} return f.apply(this, arguments); })(melSweep);
+bulletHit = (f => function (p, dir) { if (W1C.insts.length) { if (w1CubeShot(p)) return 'block_metal'; w1CubeHit(p, 'shot');
+    if (w1cBreakAt(p, .2) && dir) { const q = p.clone().addScaledVector(dir, .06); arguments[0] = q; } } return f.apply(this, arguments); })(bulletHit);   /* a shot into a whole block: it turns to cells, then the shot carves one */
+explode = (f => function (p, R = 2.3) { try { if (W1C.insts.length && p) { w1CubeHit(p, 'blast'); const t0 = performance.now(), n = w1cBreakAt(p, R + .5); if (n) W1C.lastBlast = { cells: n, cellifyMs: +(performance.now() - t0).toFixed(1) }; } } catch (e) {}
+  const t1 = performance.now(), r = f.apply(this, arguments); if (W1C.lastBlast && !W1C.lastBlast.carveMs) W1C.lastBlast.carveMs = +(performance.now() - t1).toFixed(1); return r; })(explode);
 setTimeout(() => aimRegister(2, 'w1cubenode', add => { for (const I of W1C.insts) if (!I.lit) add(() => I.nodePos.clone(), 1, null); }), 0);
 
 // ---------------------------------------------------------------- THE SANDBOX ?sb=w1cube
@@ -143,7 +163,8 @@ setTimeout(() => { if (!W1C.sb || typeof perfRow !== 'function') return; const B
   B(() => 'PARTS SHEET ' + (W1CK.sheet ? 'ON' : 'OFF'), () => { w1cSbParts(!W1CK.sheet); });
   B(() => 'SUB-ASSEMBLIES ' + (W1CKSUB.sheet ? 'ON' : 'OFF'), () => { w1cSbSub(!W1CKSUB.sheet); });
   B(() => 'WALK THE FACE', () => { if (!W1CKSUB.sheet) w1cSbSub(true); const P = player, O = W1CKSUB.sheet.root.position; if (GF.kind !== 'flat') orbFlat(true); P.pos.set(O.x, O.y + 3, O.z - 12); P.vel.set(0, 0, 0); P.grounded = false; });
+  B(() => 'RESTORE THE CUBE (rebuild its blocks)', () => w1cSbRebuild());
   B(() => 'SECTOR TURN ' + Math.round(W1C.rot * 180 / Math.PI) + ' deg', () => { W1C.rot = (W1C.rot + Math.PI / 2) % (Math.PI * 2); w1cSbRebuild(); });
   const st = document.createElement('div'); st.style.cssText = 'font:11px monospace;color:#cfe;padding:4px;white-space:pre-wrap'; perfRow('MISC', st);
-  setInterval(() => { const I = W1C.inst; if (!I || !GF.orb) return; st.textContent = `W1 CUBE: owner ${GF.orb.own} | skin ${orbDist(I.body, player.pos).toFixed(1)} m | node ${I.lit ? 'LIT' : 'dark'} | piece ${I.draws} draws ${I.tris} tris\n` + W1C.log.slice(-4).join('\n'); }, 500); }, 0);
+  setInterval(() => { const I = W1C.inst; if (!I || !GF.orb) return; st.textContent = `W1 CUBE: owner ${GF.orb.own} | skin ${orbDist(I.body, player.pos).toFixed(1)} m | node ${I.lit ? 'LIT' : 'dark'} | piece ${I.draws} draws ${I.tris} tris | broken ${I.brokenN || 0}/${I.units.length} blocks, ${W1C.cellsN} cells\n` + W1C.log.slice(-4).join('\n'); }, 500); }, 0);
 setTimeout(() => { if (window.JAX) window.JAX.w1c = { W1C, W1CUBE, build: w1CubeBuild, dispose: w1CubeDispose, light: w1CubeLight, home: () => w1cSbHome(), rebuild: () => w1cSbRebuild() }; }, 0);

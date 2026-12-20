@@ -56,6 +56,22 @@ const EXP = [
     let ev = 0; const L = () => ev++; window.addEventListener('sec:nodeLit', L); explode(I.nodePos.clone().addScaledVector(I.nodeUp, 2.5), 2.3, 1); await M.run(3); window.removeEventListener('sec:nodeLit', L);
     R.blastAtNode = { lit: I.lit, how: I.litHow, events: ev, flash: +I.flash.toFixed(2) }; w1CubeUnlight(I);
     explode(I.c.clone().add(new THREE.Vector3(0, 200, 0)), 2.3, 1); R.blastFarAway = { lit: I.lit }; return R; })()`],
+  ['breaks', `(async () => { const M = __w1, I = W1C.inst, R = {}, fw = (f, u, v, up) => { const F = W1CFACE[f]; return new THREE.Vector3(...F[0]).multiplyScalar(I.h + up).addScaledVector(new THREE.Vector3(...F[1]), u).addScaledVector(new THREE.Vector3(...F[2]), v).applyQuaternion(I.g.quaternion).add(I.c); };
+    const unitAt = p => I.units.find(U => U.box.containsPoint(p)), nC = () => cells.size, nS = () => STATIC.length;
+    // 1 a SHOT into a whole block (the +y face): it turns to cells, the shot carves one
+    { let U = null, p = null; for (const [u, v] of [[12, 12], [-12, 12], [12, -12], [-12, -12], [10, 14], [14, 10]]) { const q = fw('+y', u, v, .9); U = unitAt(q); if (U) { p = q; break; } }
+      const c0 = nC(), s0 = nS(); const surf = bulletHit(p.clone(), new THREE.Vector3(0, -1, 0).applyQuaternion(I.g.quaternion), 1); await M.run(2);
+      R.shot = { broken: U.broken, cellsAdded: nC() - c0, staticsGone: s0 - nS(), surf, lastBreak: W1C.lastBreak }; }
+    // 2 a GRENADE-size blast (R 2.3) and a ROCKET-size one (R 4) on the +x face's quadrants
+    for (const [lbl, u, v, Rr] of [['grenade', 12, 12, 2.3], ['rocket', -12, -12, 4]]) { W1C.lastBlast = null; const c0 = nC(), t0 = performance.now(); explode(fw('+x', u, v, 2.6), Rr, 1); const ms = performance.now() - t0; await M.run(3);
+      R[lbl] = { R: Rr, totalMs: +ms.toFixed(1), ...(W1C.lastBlast || {}), cellsNow: nC() - c0 }; }
+    // 3 she STANDS on the cells (a cell top) and in the blast hole (the skin under it)
+    { const top = await M.dropOn('+x', -12, -12, 9); R.inTheHole = { standsAt: M.snap().skin, onCube: GF.orb.own !== 'world' }; }
+    // 4 the whole +x face blasted: 9 rockets over its quadrants -> cells, draws, tris
+    const c0 = nC(); for (const u of [-13, 0, 13]) for (const v of [-13, 0, 13]) explode(fw('+x', u, v, 3), 4, 1); await M.run(4);
+    let sh = 0; for (const Mx of SHARDS.values()) if (Mx.visible && Mx.count && Mx.userData.sk && Mx.userData.sk.startsWith('stone')) sh++;
+    R.faceBlasted = { cellsAdded: nC() - c0, w1cubeCellsTotal: W1C.cellsN, blocksBroken: I.brokenN + '/' + I.units.length, stoneShardsDrawn: sh, worstCellifyMs: +W1C.cellMs.toFixed(1) };
+    return R; })()`],
   ['fall', `(async () => { const M = __w1, P = player; const D0 = await M.dropOn('-y', 4, 4); const s0 = M.snap(); const dtr = D0.tr.filter((f, i) => i < 8 || i % 10 === 0); P.hp = HP.max; const hp0 = P.hp; W1C.lastFall = null; JET.fuel = JET.max;
     let esc = null, t = 0; const tr = await M.run(30 * 14, (i, P) => { if (i === 1) { input.jump = true; input.jumpSide = 'K'; } keys.Space = i > 2 && i < 90; if (!esc && GF.orb.own === 'world') esc = { i, skin: +orbDist(W1C.inst.body, P.pos).toFixed(2), hAboveSlab: +(P.pos.y - W1C.origin[1]).toFixed(1) }; if (W1C.lastFall) return false; });
     keys.Space = false; const slab = M.snap(); await M.run(20); return { dtr, onBottom: s0, escape: esc, fall: W1C.lastFall, hp0, hpEnd: P.hp, down: !!P.down, end: M.snap(), upEnd: GF.up.toArray(), kind: GF.kind }; })()`],
@@ -68,6 +84,9 @@ const SHOTS = [ // [name, setup js] -- camHook views (fixed cameras) + her own c
   ['onface', `(async () => { DBG.camHook = null; await __w1.dropOn('+y', 2, -15); player.yaw = camYaw = Math.PI; for (let i = 0; i < 40; i++) await __w1.fr(); })()`],
   ['edge', `(() => { const I = W1C.inst, c = I.c; DBG.camHook = cam => { cam.position.set(c.x + 34, c.y + 30, c.z - 14); cam.lookAt(c.x + 18, c.y + 22, c.z - 2); }; })()`],
   ['nodelit', `(() => { const I = W1C.inst; JAX.w1c.light(I, 'frame'); const p = I.nodePos, n = I.nodeUp; DBG.camHook = cam => { cam.position.copy(p).addScaledVector(n, 9).add(new THREE.Vector3(0, 4, -6)); cam.lookAt(p); }; })()`],
+  ['intact', `(() => { const I = W1C.inst, c = I.c; DBG.camHook = cam => { cam.position.set(c.x + 62, c.y + 14, c.z - 30); cam.lookAt(c.x + 20, c.y, c.z); }; })()`],
+  ['blasted', `(() => { const I = W1C.inst, c = I.c, F = W1CFACE['+x']; for (const u of [-13, 0, 13]) for (const v of [-13, 13]) explode(new THREE.Vector3(...F[0]).multiplyScalar(I.h + 3).addScaledVector(new THREE.Vector3(...F[1]), u).addScaledVector(new THREE.Vector3(...F[2]), v).applyQuaternion(I.g.quaternion).add(c), 4, 1);
+    DBG.camHook = cam => { cam.position.set(c.x + 62, c.y + 14, c.z - 30); cam.lookAt(c.x + 20, c.y, c.z); }; })()`],
   ['far', `(() => { const I = W1C.inst, c = I.c; DBG.camHook = cam => { cam.position.set(c.x + 190, c.y + 40, c.z - 150); cam.lookAt(c.x, c.y, c.z); }; })()`],
 ];
 const srv = spawn('python3', ['-m', 'http.server', String(PORT)], { cwd: ROOT, stdio: 'ignore' });
@@ -87,7 +106,7 @@ const srv = spawn('python3', ['-m', 'http.server', String(PORT)], { cwd: ROOT, s
           const f = `images/feedback/w1cube_${name}_${night ? 'night' : 'day'}.jpg`; await p.screenshot({ path: join(ROOT, f), type: 'jpeg', quality: 82 });
           console.log(JSON.stringify({ shot: f, frame: { draws: info[0], tris: info[1] }, pieceOff: { draws: off[0], tris: off[1] }, piece: { draws: info[0] - off[0], tris: info[1] - off[1] } }));
           const k = SHOTS.findIndex(x => x[0] === name); SH.parts[k] = { label: name.toUpperCase() + (name === 'far' ? ' (the far LOD)' : ''), draws: info[0] - off[0], tris: info[1] - off[1] }; (SH.shots[k] = SH.shots[k] || {})[night ? 'n' : 'd'] = join(ROOT, f); }
-        await p.evaluate(() => window.__ev(`(() => { const I = W1C.inst; if (I && I.lit) w1CubeUnlight(I); })()`)); }
+        await p.evaluate(() => window.__ev(`(() => { DBG.camHook = null; JAX.w1c.rebuild(); return 0; })()`)); await W(3000); }
       writeFileSync(process.env.W1CK_TMP ? process.env.W1CK_TMP + '/w1cube_sheet.json' : '/tmp/w1cube_sheet.json', JSON.stringify(SH)); execFileSync('python3', [join(ROOT, 'tools/w1ck_sheet.py'), process.env.W1CK_TMP ? process.env.W1CK_TMP + '/w1cube_sheet.json' : '/tmp/w1cube_sheet.json', ROOT], { stdio: 'inherit' });
       await p.evaluate(() => window.__ev('DBG.camHook = null; W1C.night = false; TIME.mode = "DAY"; 0')); }
     for (const [name, src] of EXP) { if (FR && !only.includes(name)) continue; if (!FR && only.length && !only.includes(name)) continue; const t = Date.now();
