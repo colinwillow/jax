@@ -1,9 +1,9 @@
 // ================================================================ WORLD 1, PIECE 3 -- THE ROUND BLOCK PLANET (Colin on 2350: "the cubes are huge ... the planet should be quite a bit
 // smaller ... made of cubes but actually ROUND ... I can't melee or smash into it ... too big, boring").
-// A LITTLE PLANET, radius W1SR.R = 12 m (a lap 75 m: 11 s running, 7 s sprinting -- MOVE_TABLE), made of REAL BREAKABLE 1 m BLOCKS laid as a CUBED SPHERE:
+// A LITTLE PLANET, radius W1SR.R = 6 m (a lap 38 m: 5.5 s running, 3.7 s sprinting -- MOVE_TABLE), made of REAL BREAKABLE 1 m BLOCKS laid as a CUBED SPHERE:
 //   * LAYERS of blocks, each a cubed-sphere grid (equi-angular, the cube turned to the piece: X = the landing, Y = the rule axis A) at its own radius, its
 //     cells ~1 m: every block sits TANGENT to the sphere, oriented to its normal, in curved rows like tiles on a globe -- the silhouette is round, and the
-//     tangent boxes leave a thin groove at the top of every joint (the grout). 9 layers from the 12 m skin down to a hollow CORE CHAMBER (3 m).
+//     tangent boxes leave a thin groove at the top of every joint (the grout). 3 layers from the 6 m skin down to a hollow CORE CHAMBER (3 m): a slam or two digs to the core.
 //   * the OUTER two layers: purple STONE (the shell); three SEAMS (great circles) cut the top layer away and light the block under it cyan; then the dark
 //     purple MANTLE; the innermost layer is cyan GLASS round the chamber; the CORE in it (the voxel ball's machine heart, scaled down).
 //   * DRAWN: only EXPOSED blocks (an open face toward air: the skin, a crater's walls), as TWO InstancedMeshes (stone: Standard, a painted block face +
@@ -15,8 +15,8 @@
 //     floor = the outer radius of the topmost block under her (so on the intact skin she runs on a ROUND 12 m sphere), she drops into a hole and stands on
 //     what is left, its walls are exact in her frame, the shaft drops her onto the core (the beat).
 // Movable: the blocks live in a group at the planet's centre (instance matrices relative to it); I.moveTo(p) moves the whole planet. Debug: JAX.w1sr.
-const W1SR = { on: false, R: 12, s: 1, chamber: 3, rc: 2.2, smash: 16, I: null, L: [], blocks: null, n: 0, dirty: false, broken: [], regrowT: 0, stat: {} };
-const W1SRP = { shell: [.74, .52, 1.02], shell2: [.62, .44, .9], mantle: [.42, .3, .62], seam: [.4, 2.1, 2.6], glass: [.25, 1.25, 1.55] };
+const W1SR = { on: false, R: 6, s: 1, chamber: 3, rc: 2.3, smash: 16, reach: [10, 4],   /* (his scale ref, Dec 20: 'a few hero-heights across') R 6: a lap 38 m = 5.5 s running, 3.7 s sprinting; the core 3 blocks down (one or two slams); the pull reach scaled with it */ I: null, L: [], blocks: null, n: 0, dirty: false, broken: [], regrowT: 0, stat: {} };
+const W1SRP = { shell: [.56, .36, .84], shell2: [.46, .3, .72], mantle: [.34, .22, .52],   /* a deeper purple by day */ seam: [.4, 2.1, 2.6], glass: [.25, 1.25, 1.55] };
 // the cube's six faces in its own axes [normal, e (i grows), u (j grows)]: the same convention as the tile grid (12s_w1ssub W1SSF)
 const W1SRF = [['X', 'Z', 'Y'], ['-X', '-Z', 'Y'], ['Y', 'X', '-Z'], ['-Y', 'X', 'Z'], ['Z', '-X', 'Y'], ['-Z', 'X', 'Y']];
 function w1srAx(F, k) { const s = k[0] === '-' ? -1 : 1; return F[k.replace('-', '')].clone().multiplyScalar(s); }

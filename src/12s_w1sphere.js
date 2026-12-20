@@ -41,7 +41,8 @@ function w1sBuild(T = W1S_T, o = {}) {
   I.nodeN = I.land.clone().negate(); const sT = Math.atan2(I.tower.dot(I.B), I.tower.dot(I.land)) * 180 / Math.PI, sT2 = sT < 0 ? sT + 360 : sT;
   I.sockS = T.sockAt != null ? T.sockAt : 180 + (sT2 - 180) * T.sockS; I.sockN = I.dirAt(I.sockS);
   I.nodeP = I.c.clone().addScaledVector(I.nodeN, I.R); I.landP = I.c.clone().addScaledVector(I.land, I.R);
-  I.body = { c: I.c, h: I.R, r: I.R, R: T.body.R, B: T.body.B, w1s: I };   /* the GF.orb body (00b orbW reads its own R / B: the sphere's reach is bigger than the small cubes') */
+  const rnd = typeof W1SV !== 'undefined' && W1SV.look === 'ROUND' && typeof W1SR !== 'undefined';
+  I.body = { c: I.c, h: I.R, r: I.R, R: rnd ? W1SR.reach[0] : T.body.R, B: rnd ? W1SR.reach[1] : T.body.B, w1s: I };   /* (the little round planet pulls from 10 m off its skin, full to 6) */   /* the GF.orb body (00b orbW reads its own R / B: the sphere's reach is bigger than the small cubes') */
   // the sockets other pieces use: the RETURN LAUNCHER (piece 4) stands at sockets.ret, its up = the ball's normal there, aimed at the tower roof
   const sockP = I.c.clone().addScaledVector(I.sockN, I.R);
   I.sockets = { ret: { pos: sockP, up: I.sockN.clone(), q: w1sBasis(I.A, I.sockN), aim: I.c.clone().add(W(T.aim)), id: I.id + ':ret' } };
