@@ -570,6 +570,7 @@ function meleeGo(flick, aimNow) { if (player.melLockT && clock < player.melLockT
   P.mel.cv = new THREE.Vector3(P.vel.x, 0, P.vel.z); /* (MKM) her momentum at the strike's start */
   P.mel.v0 = Math.max(0, P.vel.x * Math.sin(h) + P.vel.z * Math.cos(h)); if (fists && !air) P.mel.segI = 0; // (build 111) FLOW: her speed in, along the strike
   P.melIx = ix; P.melKey = key; P.melQ = null; P.melQn = 0; P.yaw = h; P.swingT = 9;
+  if (key === 'up' && !air && P.grounded && typeof sprLive === 'function' && sprLive(P) && !(P.sk)) { /* (07b SPRINT CARRY) the FLYING KICK: out of the sprint the up-kick leaves the ground, its momentum carried (MKM) + the trail */ P.vel.y = Math.max(P.vel.y, JUMPV * SPC.kick); P.grounded = false; P.jumps = Math.max(P.jumps || 0, 1); P.sprJump = true; P.sprintK = 1; SPC.n.fly++; }
   if (air && P.jumps === 2 && act.tuck) { const F = P.aflip; /* after the double jump EVERY air kick is a FLIP kick until she lands: the flip is re-armed */
     if (F) { F.fast = 0; F.settle = 0; F.finish = 0; F.th = Math.round(F.th / 6.283) * 6.283; F.w = Math.sign(F.w || 1) * Math.max(Math.abs(F.w), AFLIP.rate); F.t0 = clock; } else flipStart(null); }
   if (!sfxSet('whoosh', .55, .9, 1.1)) sfxWhoosh(); sfxMeleeVoice('swing'); /* (build 564) her effort voice (06) */ return true;
@@ -2908,7 +2909,22 @@ function slideTackle(P, dt) { /* (10, while P.slideT > 0, in her frame) the hits
   if (typeof wsWake === 'function' && typeof wSheet === 'function' && wSheet()) { const wk = slK('warp'); wsWake(pw, (3.5 * k + 1.2) * wk, hexRGB(cosC('slide', 0x36e8ff)), 16, .7 * Math.min(1, wk)); for (const sg of [-1, 1]) wsWake(_sP.copy(pw).addScaledVector(right, sg * .9).addScaledVector(dir, -.6), (2 * k + .6) * wk, hexRGB(cosC('slide', 0xff3ad2)), 10, .5 * Math.min(1, wk)); }
   SLT.kick -= dt; if (SLT.kick <= 0 && typeof warpBlast === 'function') { SLT.kick = SLT.kickEvery; WARP.slide = true; warpBlast(_sP.copy(pw).addScaledVector(dir, -.4), 1.1, .45 * k + .2, 'plasma', '', 1); WARP.slide = false; }
   if (!SLSND.on && Math.random() < dt * 10) sfxSet('imp_metal', .1, 1.6, 2.1); /* the crackle (OLD; NEW: 06 sfxSlideTick) */ }
-function slideFxTick(dt) { /* (10, every frame) the crystals grow / crack / sink; the gouge cools */
+/* (his: the slide's trail 'goes where she was and she carries forward ... really satisfying'; the up-kick has nothing) MELEE TRAIL: the up-kick (a flick UP) and the
+   L / R swings lay the SLIDE's streak (the same ribbon, colours, fade and budget: SLT.n points, .35 s) standing UPRIGHT from her knees to her chest along her path --
+   where she was glows on behind her as she carries forward. Perf PLAYER & MOVES: MELEE TRAIL ON / OFF */
+var MTRL = { on: (() => { try { return localStorage.getItem('jax.mtrl') !== 'OFF'; } catch (e) { return true; } })(), pts: [], mesh: null, n: 0, lo: .35, hi: 1.45 };
+function mtrlTick(dt) { if (!MTRL.on || !SLT.trail) { if (MTRL.mesh) MTRL.mesh.visible = false; return; } const P = player, m = P.mel, N = SLT.n;
+  if (!MTRL.mesh) { MTRL.mesh = new THREE.Mesh(SLT.trail.geometry.clone(), SLT.trail.material); MTRL.mesh.frustumCulled = false; MTRL.mesh.visible = false; scene.add(MTRL.mesh); }
+  const live = !!m && !selecting && (m.sm || P.melKey === 'up' || P.melKey === 'side' || m.air);   /* (SMASH melee too: the up-kick is a smash attack) */ if (live) { const up = gravDir(_sU.set(0, 1, 0)); MTRL.pts.unshift({ p: P.pos.clone().addScaledVector(up, (MTRL.lo + MTRL.hi) / 2), r: up.clone(), t: 0 }); if (MTRL.pts.length > N) MTRL.pts.length = N; MTRL.n++; }
+  for (const s of MTRL.pts) s.t += dt; while (MTRL.pts.length && MTRL.pts[MTRL.pts.length - 1].t > .35) MTRL.pts.pop();
+  const k = MTRL.pts.length; MTRL.mesh.visible = k > 1; if (k < 2) return; const g = MTRL.mesh.geometry, Pa = g.attributes.position.array, C = g.attributes.color.array, hw = (MTRL.hi - MTRL.lo) / 2;
+  for (let i = 0; i < N; i++) { const s = MTRL.pts[Math.min(i, k - 1)], u = i < k ? Math.max(0, 1 - s.t / .35) * (1 - i / N) : 0, w = hw * (.55 + .45 * u);
+    for (let e = 0; e < 2; e++) { const o = (i * 2 + e) * 3, sg = e ? 1 : -1; Pa[o] = s.p.x + s.r.x * w * sg; Pa[o + 1] = s.p.y + s.r.y * w * sg; Pa[o + 2] = s.p.z + s.r.z * w * sg;
+      const mm = u * u * 1.1; C[o] = (2.6 * u + SLT.col2[0] * (1 - u)) * mm; C[o + 1] = (2.6 * u + SLT.col2[1] * (1 - u)) * mm; C[o + 2] = (2.8 * u + SLT.col2[2] * (1 - u)) * mm; } }
+  g.attributes.position.needsUpdate = g.attributes.color.needsUpdate = true; }
+setTimeout(() => { if (window.JAX) window.JAX.mtrl = MTRL; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'MELEE TRAIL: ' + (MTRL.on ? 'ON (the slide streak behind the up-kick + L / R swings)' : 'OFF'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); MTRL.on = !MTRL.on; try { localStorage.setItem('jax.mtrl', MTRL.on ? 'ON' : 'OFF'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
+function slideFxTick(dt) { /* (10, every frame) the crystals grow / crack / sink; the gouge cools */ try { mtrlTick(dt); } catch (e) {}
   const L = SLT.spk; let n = 0;
   for (let i = L.length - 1; i >= 0; i--) { const S = L[i]; S.t += dt; if (S.t >= S.life) { if (Math.random() < .6) spawnDebris(S.p.x + S.ax.x * S.h * .5, S.p.y + S.ax.y * S.h * .5, S.p.z + S.ax.z * S.h * .5, S.out.x * rand(1, 3), rand(1.5, 4), S.out.z * rand(1, 3), cosC('slide', 0x7ff6ff), rand(.05, .1), rand(.3, .6), 10); L.splice(i, 1); } }
   for (const S of L) { const u = S.t / S.life, grow = Math.min(1, S.t / .055), sink = u > .55 ? (u - .55) / .45 : 0;

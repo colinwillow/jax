@@ -700,13 +700,21 @@ function autoSprintOn(P, wish, dt) { const m = AUTOSPR.mode, here = m === 'AUTO'
   const run = here && P === player && wish.length() > AUTOSPR.full && !P.kd && !(P.slideT > 0) && !(P.rollT > 0) && !input.aiming && !input.firing && !P.grind && Math.hypot(P.vel.x, P.vel.z) > RUN * .8;
   if (!run) { if (!P.grounded && P.autoT > AUTOSPR.wait && wish.length() > AUTOSPR.full) return true; P.autoT = 0; return false; }   /* (a hop keeps it: only the stick lets it go) */
   if (P.grounded || P.autoT > AUTOSPR.wait) P.autoT = (P.autoT || 0) + dt; return P.autoT > AUTOSPR.wait; }
+setTimeout(() => { if (window.JAX) window.JAX.spc = SPC; if (typeof perfStep === 'function') perfStep('SPRINT CARRY (s at full sprint after the thumb lifts)', () => SPC.t, v => { SPC.t = v; try { localStorage.setItem('jax.sprc', v); } catch (e) {} }, .1, 0, 1.2, v => (+v).toFixed(1) + ' s'); }, 0);
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'SPRINT: ' + AUTOSPR.mode + (AUTOSPR.mode === 'OFF' ? '' : ' (1 s of full-stick running ramps her to x' + AUTOSPR.k.toFixed(2) + ')'); lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); AUTOSPR.mode = AUTOSPR.modes[(AUTOSPR.modes.indexOf(AUTOSPR.mode) + 1) % 3]; try { localStorage.setItem('jax.autosprint', AUTOSPR.mode); } catch (er) {} lb(); }); perfRow('PLAYER & MOVES', b);
   if (typeof perfStep === 'function') perfStep('SPRINT SPEED (x her run)', () => AUTOSPR.k, v => { AUTOSPR.k = v; try { localStorage.setItem('jax.autosprintk', v); } catch (e) {} lb(); }, .05, 1.1, 2.5, v => 'x' + (+v).toFixed(2)); }, 0);
-function sprintK(P, wish, dt) { const held = sprintHeld(P, wish);
+/* (his: 'the moment he lifts his thumb she drops to run speed, so a sprint into a tap-jump or a flick has no follow-through') SPRINT CARRY: letting go of the sprint
+   keeps it at full for SPC.t s, then the usual ease out (SPRINT.outT); a jump out of a sprint (or inside that window) is a LONG JUMP (10: flatter + further,
+   P.sprJump keeps the sprint through the air), a flick UP out of the hold / the window is the FLYING KICK (09 meleeGo: a jump + the momentum + the trail). */
+var SPC = { t: (() => { try { const s = localStorage.getItem('jax.sprc'), v = +s; return s != null && s !== '' && v >= 0 && v <= 1.2 ? v : .4; } catch (e) { return .4; } })(), ly: .82, lx: 1.08, kick: .62, n: { long: 0, fly: 0 } };
+const sprLive = P => (P.sprintK || 0) > .5 || (P.sprCarry || 0) > 0;
+function sprintK(P, wish, dt) { const held0 = sprintHeld(P, wish); if (P.sprCarry > 0) P.sprCarry -= dt; if (P.sprJump && P.grounded && (P.air || 0) <= 0) P.sprJump = false;
+  const held = held0 || (P.sprCarry > 0 && wish.length() > .2) || (!!P.sprJump && !P.grounded);
   if (P.sprintBoost && !(P.bd || (P.grounded && wish.length() > BOOST.hold))) P.sprintBoost = false; /* BOOST mode's sprint after its dash (552) */
   const auto = !held && !P.sprintBoost && !P.bd && autoSprintOn(P, wish, dt); P.autoSpr = auto;
-  const on = held || P.sprintBoost || !!P.bd || auto; P.sprintK = clamp((P.sprintK || 0) + (on ? dt / (auto ? AUTOSPR.inT : SPRINT.inT) : -dt / SPRINT.outT), 0, 1); if (on) P.sprintMul = auto ? AUTOSPR.k : BOOST.sprint;   /* (the multiplier holds while it eases off)*/
+  const on0 = held0 || P.sprintBoost || !!P.bd || auto; if (P.sprWas && !on0 && SPC.t > 0 && P.grounded) P.sprCarry = SPC.t; P.sprWas = on0;   /* (SPRINT CARRY) any sprint letting go: the thumb, the boost, the auto sprint */
+  const on = on0 || held || (P.sprCarry > 0 && wish.length() > .2); P.sprintK = clamp((P.sprintK || 0) + (on ? dt / (auto ? AUTOSPR.inT : SPRINT.inT) : -dt / SPRINT.outT), 0, 1); if (on) P.sprintMul = auto ? AUTOSPR.k : BOOST.sprint;   /* (the multiplier holds while it eases off)*/
   if (P.sprintK > .5 && P.grounded && (P.sprFx = (P.sprFx || 0) - dt) <= 0) { P.sprFx = .07; /* the light foot-jet trail */
     gravFx(() => { const p = P.pos.clone().setY(P.pos.y + .08); puff(p, new THREE.Vector3(-P.vel.x * .25 + rand(-.3, .3), rand(.3, .9), -P.vel.z * .25 + rand(-.3, .3)), rand(.18, .28), .12, .35, facH(0xe0fbff), Math.random() < .5 ? facH(0x30d8ff) : facH(0xff3ab0), true, .7, 2.5); }); }
   const e = P.sprintK; return e * e * (3 - 2 * e); }

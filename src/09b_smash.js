@@ -106,6 +106,8 @@ function smAssist(h, tS, R) { const P = player, cone = SMAS.ang * Math.PI / 180;
   for (const G of golems) if (G.alive && !(G.drop > 0)) consider(G.c || G.pos, G.c ? 0 : G.robot ? ROBOT.S * .55 : (G.cy || .8), G._smT && G._smT.v, G, 0);
   if (!best) { for (const b of barrels) if (b.alive) consider(b.pos, .5, null, null, 1); for (const Rp of PROPS) if (Rp.alive && Rp.c) consider(Rp.c, 0, null, null, 1); }
   return best; }
+setTimeout(() => { if (window.JAX) window.JAX.mspr = MSPR; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'MELEE SPRITE: ' + (MSPR.mode === 'TRAVEL' ? 'TRAVEL (along her direction of travel)' : 'LIMB (turned with the limb, old)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); MSPR.mode = MSPR.mode === 'TRAVEL' ? 'LIMB' : 'TRAVEL'; try { localStorage.setItem('jax.mspr', MSPR.mode); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
 function smashSet(on) { SMASH.on = !!on; try { localStorage.setItem('jax.smash', SMASH.on ? '1' : '0'); } catch (e) {} }
 
 // a flick: start the next attack now, or buffer it while the current one is still in its hit window
@@ -283,7 +285,13 @@ const smCards = [], _smUp = new THREE.Vector3(), _smX = new THREE.Vector3(), _sm
         m.frustumCulled = false; m.renderOrder = S.add ? 1001 : 1000; m.visible = false; scene.add(m); smCards.push({ S, m, t: 9, n: S.frames, fps: 30, p: new THREE.Vector3(), fw: new THREE.Vector3(0, 0, 1), k: 1, flip: 1, ang: 0 }); } }, undefined, () => { S.ok = false; }); } }
 function smSwipe() { return { V1: 'swipe', V2: 'swipe2', V3: 'swipe3' }[SMSTY.sheets] || 'swipe3'; }
 function smHit() { return SMSTY.sheets === 'V3' ? 'hit3' : 'hit'; }
+/* (his: 'the flipbook sprite is drawn at the hand's angle and spins with the complex actions, so it never lines up') MELEE SPRITE: TRAVEL (default) -- a melee card
+   that would ride the limb's swing plane (09g 'plane') is drawn along her DIRECTION OF TRAVEL instead (her velocity, else the strike's heading): a camera-facing card,
+   its +X along that, at her chest just ahead, never turned with the limb. LIMB = as before. */
+var MSPR = { mode: (() => { try { return localStorage.getItem('jax.mspr') === 'LIMB' ? 'LIMB' : 'TRAVEL'; } catch (e) { return 'TRAVEL'; } })(), n: 0 };
+function msprTravel(fw) { const P = player, h = Math.hypot(P.vel.x, P.vel.z), hd = P.mel && P.mel.h != null ? P.mel.h : P.yaw; if (h > 1.5) fw.set(P.vel.x / h, 0, P.vel.z / h); else fw.set(Math.sin(hd), 0, Math.cos(hd)); return gravDir(fw); }
 function smashSheet(name, at, o = {}) { const S = SMSHEET[name]; if (!S || !S.ok) return null;
+  if (MSPR.mode === 'TRAVEL' && (o.mode || S.mode) === 'plane') { const f0 = o.follow; MSPR.n++; o = Object.assign({}, o, { mode: 'bill', dir: msprTravel(new THREE.Vector3()), follow: C => { const keep = f0 ? f0(C) : false, P = player; msprTravel(C.fw); C.p.copy(P.pos).addScaledVector(C.fw, .55).addScaledVector(gravDir(_smUp.set(0, 1, 0)), 1.15); return keep; } }); }
   const C = smCards.filter(c => c.S === S).reduce((a, b) => (b.m.visible ? b.t : 99) > (a.m.visible ? a.t : 99) ? b : a); /* a free card, else the oldest */
   C.t = -(o.delay > 0 ? o.delay : 0); C.n = S.frames; C.fps = o.fps || S.fps || 30; C.p.copy(at); C.k = (o.size || S.size) * SMSTY.size; C.flip = o.flip ? -1 : 1; C.mode = o.mode || S.mode || 'bill'; C.side = o.side || 1;
   C.follow = o.follow || null; C.mir = null; if (o.dir) C.fw.copy(o.dir).normalize(); if (C.follow) C.follow(C); C.m.visible = true; smCardPose(C); return C; }
