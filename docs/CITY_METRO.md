@@ -81,3 +81,25 @@ at every district edge. A seam chunk blends two pools, so there's no hard wall.
 
 SKATE YARD → FACTORY → PARK (+ the tower moves to (96, 300)) → RING HIGHWAY (+ a lap timer) → METRO → SKYLINE, then more sections (Sector 02 above the
 first, one over the skate yard).
+
+## Step 2: BUILT (`?sb=metro`, `src/12t_metro.js` + World 1 SKY MODE)
+
+- **The mode:** CITY 2's copied generator, with its lot hook replaced by the metro district picker. The story city is untouched.
+- **CITY CENTRE** (chunks within 176 m of the hub): the SKYLINE recipe (towers 4-7 tiers), and one lot in four an OUTPOST or TOWER tile. The hub plaza
+  stays authored.
+- **LAUNCH TOWER** at chunk (1, 4) = world (32, 128): a 40 m tower with a stair wrapped round it twice (8 flights of 5 m, corner landings), and a
+  pink beam up at the section. Measured heights: 2.5 / 7.5 / 12.5 / 17.5 / 22.5 ... 40.04 (the roof).
+- **The LAUNCHER** on the roof is World 1's own (`lchMake`), aimed at the section's START pad. That pad's position is read from the propeller's live
+  data, so the layout worker's resizing carries through.
+  - Measured: from the roof (y 40) it lands on the pad at (32, 130, 228.5), grounded; peak 148 m.
+- **THE SECTION:** World 1's PROPELLER in SKY MODE (`W1.sky`, `12s_world1.js`):
+  - the city's chunks stay, the floor is the city's off the sector's floors, enemies spawn as usual;
+  - no space look, no skydive, no fall-death, nothing culled.
+  - It draws without the city's fog (any material the city shares is cloned first). Perf MISC: METRO SECTION LOOK.
+  - Every other World 1 mode is unchanged (all the changes are behind `W1.sky`).
+- **A fall off the section** lands her in the city: measured from the start pad, on the street in ~9 s game time.
+- **One shared fix** (`03_fx groundUnder`): the ramp-surface hook now gets her y, so a stair lap stacked above her no longer hides the one she's on.
+  Ramps on the street are unchanged.
+- **Cost:** about 400-420 draws at the jack-in with the section in view (the section isn't culled: it's the landmark), ~210-240 at the tower, ~150
+  on the start pad.
+- **Frames:** `images/feedback/metro_step2_route.jpg`.

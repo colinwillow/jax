@@ -16,6 +16,13 @@ var W1 = { on: neon01 || /[?&]sb=(world1|w1street)\b/.test(location.search), kit
   layout: (() => { const ok = v => ['SLAB', 'ARCH', 'VOXNET', 'PROPELLER'].includes(v) ? v : null, m = /[?&]w1layout=(\w+)/.exec(location.search); const al = { PROP: 'PROPELLER' }; if (m && ok(al[m[1].toUpperCase()] || m[1].toUpperCase())) return al[m[1].toUpperCase()] || m[1].toUpperCase(); try { return ok(localStorage.getItem('jax.w1layout')) || 'SLAB'; } catch (e) { return 'SLAB'; } })(),   /* SLAB / ARCH (on hold) / VOXNET (the voxel-beam network); ?w1layout=VOXNET overrides */
   flipTurn: (() => { try { return localStorage.getItem('jax.w1flip') === 'ROLL' ? 'ROLL' : 'PITCH'; } catch (e) { return 'PITCH'; } })(),   /* the flip door's 180 deg turn: PITCH = head-over (about her right), ROLL = sideways (about her facing) */
   voxGrav: (() => { try { return localStorage.getItem('jax.w1voxg') !== 'OFF'; } catch (e) { return true; } })(),   /* VOXNET: every beam its own gravity (OFF: plain solid boxes, the flat world's gravity) */ ckpt: null, ckptLog: [], riding: null, die: null, fallLog: [], fallMode: (() => { try { return localStorage.getItem('jax.w1fall') === 'WRAP' ? 'WRAP' : 'DEATH'; } catch (e) { return 'DEATH'; } })(), dieY: -70, cullOn: (() => { try { return localStorage.getItem('jax.w1cull') !== 'OFF'; } catch (e) { return true; } })(), dress: (() => { try { return localStorage.getItem('jax.w1dress') === 'ON'; } catch (e) { return false; } })() /* (parked, default OFF: the sector is being re-laid as floating platforms -- Colin, b2327) */, cull: 340, fogNear: 140, fogFar: 560, beats: [], n: 0 };
+/* (12t CITY: METRO, Dec 20) SKY MODE: under ?sb=metro this sector floats OVER THE CITY (docs/CITY_METRO.md) -- the city stays on (no chunk skip, no void
+   floor, no space look, no skydive, no fall-death: a fall lands her in the city), the layout is the PROPELLER, nothing culled (she sees it from the
+   streets). Its origin is read from the propeller's own data (its START pad lands at world (32, 130, 228), above the launch tower's route). Every other
+   mode is exactly as before (W1.sky false). */
+W1.sky = /[?&]sb=metro\b/.test(location.search);
+if (W1.sky) { W1.on = true; W1.story = false; W1.look = false; W1.layout = 'PROPELLER'; W1.cullOn = false;
+  W1.O = (() => { const st = typeof W1PROP !== 'undefined' && W1PROP.pieces && W1PROP.pieces.start ? W1PROP.pieces.start.at : [18, 63, -110]; return [32 - st[0], 130 - st[1], 228 - st[2]]; })(); }
 // ---- THE PLACEMENT TABLE (sector frame). Street centrelines every 114 m (a 96 m block + an 18 m street); the BOULEVARD (24 m) is x -114 from the south
 // edge to the crossroads at z -114. floors: [x0, z0, x1, z1, top] rects (+ hex pads); boxes: [x0, z0, x1, z1, y0, y1, mat] (solid); plates: visual only.
 const W1Base = (() => { const H = 240, L = [-228, -114, 0, 114, 228], SW = 18, BW = 24, plates = [], boxes = [], floors = [];
@@ -350,8 +357,8 @@ function w1Dress(S) { if (typeof w1skSub !== 'function' || neon01) return null; 
 // ---- the floor: only the sector's own (off it = the void). Under the slab (more than 3 m below a top) is the void too, so a fall never snaps back up
 function w1Floor(x, z, y) { if (typeof W1 === 'undefined' || !W1 || !W1.on || !W1.inst) return null; if (typeof GF !== 'undefined' && GF.local) return GF.holeOn ? -1e4 : null;   /* (propeller) a FLIP DOOR open under her: no floor at the body's face (10_update's street-plane floor) */   /* on a gravity body (the cube / the sphere) her floor is that body's own (her local frame): never the slab's (the sphere worker's find, 2299: -500 here = no floor on the ball) */   /* (a hoisted var: earlier parts can ask before it is set) */ let best = -500; for (const F of W1.inst.floors) { let top, inside;
     if (Array.isArray(F)) { inside = x >= F[0] && x <= F[2] && z >= F[1] && z <= F[3]; top = F[4]; } else { inside = Math.hypot(x - F.c[0], z - F.c[1]) <= F.r; top = F.top; }
-    if (inside && (y === undefined || y > top - 3) && top > best) best = top; } return best; }
-function w1ChunkSkip() { return typeof W1 !== 'undefined' && !!W1 && !!W1.on; }
+    if (inside && (y === undefined || y > top - 3) && top > best) best = top; } return W1.sky && best <= -500 ? null : best; }   /* (12t) sky mode: off its floors = the city below, not the void */
+function w1ChunkSkip() { return typeof W1 !== 'undefined' && !!W1 && !!W1.on && !W1.sky; }   /* (12t) sky mode: the city's chunks stay */
 /* FALL (perf WORLD 1: FALL). DEATH: off any edge she falls for real; once she is W1.dieY below the sector the camera STAYS where she left (the last ground she
    stood on, a little above and behind) and watches her drop away for 2.5 s, then she is back on the LAST CHECKPOINT (START until she reaches P2 / P3 / P5 / P7).
    (WRAP: the next build; for now it falls back to DEATH.) A secret platform below an edge catches her before that. */
@@ -379,11 +386,12 @@ function w1SecTick(P, dt) { if (!W1.on || !P) return; try {
     if (!W1.inst) { W1.inst = secBuild(W1T, { id: 's01', origin: W1.O, rot: W1.rot, story: W1.story }); if (W1T.vox) w1VoxBuild(W1.inst); w1Pieces(W1.inst); if (neon01) neonConnect(W1.inst); else if (W1T.arch) w1ArchBuild(W1.inst); if (W1T.prop) w1PropBuild(W1.inst); }
     if (W1T.arch) w1ArchTick(W1.inst, P, dt); else if (W1T.vox) { w1VoxTick(W1.inst, P, dt); if (W1T.prop) w1PropTick(W1.inst, P, dt); }
     try { const Pd = W1.inst.P && W1.inst.P.pads; if (Pd && Pd.tick) Pd.tick(dt); } catch (e) {}
-    if (!W1.placed && !selecting && model) { W1.placed = true; w1Place(P, true); }
-    if (!W1.ownFall) { if (P.pos.y < W1.O[1] + W1.fall) w1Place(P, false); }   /* (the slab + Colin's neon01: the old void rule) */
+    if (!W1.placed && !selecting && model) { W1.placed = true; if (!W1.sky) w1Place(P, true); }   /* (12t) sky mode: she jacks into the city */
+    if (W1.sky) { /* (12t) sky mode: a fall lands her in the city -- no void rule, no death */ }
+    else if (!W1.ownFall) { if (P.pos.y < W1.O[1] + W1.fall) w1Place(P, false); }   /* (the slab + Colin's neon01: the old void rule) */
     else w1Fall(P, dt);
     if (W1.inst.neon) W1.inst.neon.tick(P,dt);
-    w1Look();
+    if (!W1.sky) w1Look();
     if (W1.cullOn) { const c = camera.position; for (const m of W1.inst.cells) { const s = m.geometry.boundingSphere; m.visible = !s || c.distanceTo(s.center) - s.radius < W1.cull; } } else for (const m of W1.inst.cells) m.visible = true;
   } catch (e) { if (!W1.err) { W1.err = String(e && e.message || e); console.warn('world1', e); } } }
 if (W1.on) update = (up => function (dt) { const r = up.apply(this, arguments); w1SecTick(player, dt); return r; })(update);

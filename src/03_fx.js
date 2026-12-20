@@ -36,7 +36,7 @@ function groundUnder(x, z, y) { // highest solid top at or below y (static boxes
   if (GF.local) return gravFloor(x, z, y); // (build 226) in her local frame: the top under her along her own down
   let top = ugFloor(x, z, y); /* (958) the street plane -- or, over a manhole / below the street, the tunnel floor (01b) */
   for (const b of STATIC) if (!b.jk && x > b.min.x && x < b.max.x && z > b.min.z && z < b.max.z && b.max.y <= y + .3) top = Math.max(top, b.max.y);   /* (1999) a ramp's walking steps: its exact slope below instead */
-  if (jkH) { const h = jkH(x, z); if (h !== null && h <= y + .3 && h > top) top = h; }
+  if (jkH) { const h = jkH(x, z, y); if (h !== null && h <= y + .3 && h > top) top = h; }   /* (12t) her y: a ramp stacked ABOVE her (a stair's next lap) no longer hides the one under her */
   top = Math.max(top, arrGround(x, z, y)); /* the ARRIVAL PIECE (03d) */
   top = Math.max(top, bkGroundAt(x, z, y)); /* (05m) the bike track's surface (?sb=bike) */
   return top;
@@ -54,7 +54,7 @@ function groundUnderFx(x, z, y) { if (!FXO.on || GF.local) return groundUnder(x,
   let top = ugFloor(x, z, y); const L = FXO.m.get(Math.floor(x / FXO.c) * 73856093 ^ Math.floor(z / FXO.c) * 19349663), y3 = y + .3;
   if (L) for (const b of L) if (x > b.min.x && x < b.max.x && z > b.min.z && z < b.max.z && b.max.y <= y3 && b.max.y > top) top = b.max.y;
   for (const b of FXO.big) if (x > b.min.x && x < b.max.x && z > b.min.z && z < b.max.z && b.max.y <= y3 && b.max.y > top) top = b.max.y;
-  if (jkH) { const h = jkH(x, z); if (h !== null && h <= y3 && h > top) top = h; }
+  if (jkH) { const h = jkH(x, z, y); if (h !== null && h <= y3 && h > top) top = h; }
   top = Math.max(top, arrGround(x, z, y)); top = Math.max(top, bkGroundAt(x, z, y)); return top; }
 setTimeout(() => { if (window.JAX) window.JAX.FXO = FXO; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'FIGHT FX OPT: ' + (FXO.on ? 'ON (grid ground for debris / bits, no per-death geometry copies, lean debris push)' : 'OFF (the old paths)'); lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FXO.on = !FXO.on; try { localStorage.setItem('jax.fxopt', FXO.on ? 'ON' : 'OFF'); } catch (er) {} lb(); }); perfRow('MISC', b); }, 1600);
