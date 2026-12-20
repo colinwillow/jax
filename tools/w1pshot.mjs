@@ -4,13 +4,13 @@
 import { createRequire } from 'module'; import { spawn } from 'child_process'; import { join, dirname } from 'path'; import { fileURLToPath } from 'url';
 const require = createRequire(import.meta.url); const pw = require('playwright');
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..'), PORT = 7700 + Math.floor(Math.random() * 90), W = ms => new Promise(r => setTimeout(r, ms));
-const OUT = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : 'images/feedback/w1p', NIGHT = process.argv.includes('--night'), DAY = process.argv.includes('--day'), ONLY = (process.argv.find(a => a.startsWith('--only=')) || '').slice(7).split(',').filter(Boolean);
+const QS = (process.argv.find(a => a.startsWith('--qs=')) || '').slice(5), OUT = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : 'images/feedback/w1p', NIGHT = process.argv.includes('--night'), DAY = process.argv.includes('--day'), ONLY = (process.argv.find(a => a.startsWith('--only=')) || '').slice(7).split(',').filter(Boolean);
 const srv = spawn('python3', ['-m', 'http.server', String(PORT)], { cwd: ROOT, stdio: 'ignore' });
 (async () => { await W(800); const b = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   try { const c = await b.newContext({ viewport: { width: 420, height: 760 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 }), p = await c.newPage();
     p.on('pageerror', e => console.error('pageerror', e.message.slice(0, 200))); p.on('console', m => { const t = m.text(); if (/launcher|w1pads|TypeError|ReferenceError/.test(t)) console.error('console', t.slice(0, 300)); });
     await p.addInitScript(() => { try { localStorage.setItem('jax.minimap', '0'); } catch (e) {} });
-    await p.goto(`http://localhost:${PORT}/index.html?sb=w1pads&go=1&noacct`); const t0 = Date.now();
+    await p.goto(`http://localhost:${PORT}/index.html?sb=w1pads&go=1&noacct${QS ? '&' + QS : ''}`); const t0 = Date.now();
     for (let i = 0; i < 600; i++) { if (await p.evaluate(() => !!(window.JAX && JAX.w1p && JAX.w1p.sb() && JAX.sess && !JAX.sess.sel() && !(JAX.WARMUP && JAX.WARMUP.hold))).catch(() => false)) break; await W(1000); }
     console.error('w1pshot: in play after', Math.round((Date.now() - t0) / 1000), 's');
     if (NIGHT || DAY) console.error('time', await p.evaluate(m => JAX.w1p.time(m), NIGHT ? 'NIGHT' : 'DAY'));
@@ -32,6 +32,10 @@ const srv = spawn('python3', ['-m', 'http.server', String(PORT)], { cwd: ROOT, s
       console.log(JSON.stringify({ tag: 'break start', ...(await rd()) })); await p.evaluate(() => { JAX.player.pos.set(70, 240.1, 470); });
       await cam([158, 256, 432], [123, 244, 460]); await shot('br_exit_0', 1500); await p.evaluate(() => { JAX.boom(123 + 13.5, 240.5, 460); JAX.boom(123 + 9.5, 240.5, 460 - 9.5); }); await shot('br_exit_1', 1500); await shot('br_exit_2', 2500);
       console.log(JSON.stringify({ tag: 'break exit', ...(await rd()) })); }
+    if (want('thr')) { await p.evaluate(() => { JAX.player.pos.set(-30, 240.1, 345); JAX.player.vel.set(0, 0, 0); });
+      await cam([-27, 233, 343], [-43.3, 230, 331.7]); await shot('thr_idle', 2500); await cam([-14, 228, 318], [-50, 230, 325]); await shot('thr_idle_wide', 1500);
+      await p.evaluate(() => { JAX.player.pos.set(-50, 246, 322); JAX.player.vel.set(0, 0, 0); JAX.player.grounded = false; }); for (let i = 0; i < 60; i++) { if (await p.evaluate(() => JAX.player.grounded)) break; await W(100); }
+      await cam([-27, 233, 343], [-43.3, 230, 331.7]); await shot('thr_land', 300); await shot('thr_land_2', 900); }
     if (want('kitexit')) { const cost = () => p.evaluate(() => { const E = JAX.w1p.sb().I.exit; return { kit: !!E.kit, ...(E.cost ? E.cost() : {}) }; }); console.log(JSON.stringify({ tag: 'saucer cost dead', cost: await cost() }));
       await p.evaluate(() => { JAX.w1p.sb().I.exit.reset(); JAX.player.pos.set(70, 240.1, 470); JAX.player.vel.set(0, 0, 0); });
       const hero = () => cam([158, 256, 432], [123, 244, 460]); await hero(); await shot('kx_dead', 1500); await cam([168, 221, 432], [123, 230, 460]); await shot('kx_under', 1200); await cam([123, 300, 460.1], [123, 240, 460]); await shot('kx_top', 1200);

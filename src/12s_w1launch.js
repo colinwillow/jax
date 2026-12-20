@@ -180,7 +180,7 @@ function lchLinesMake() { const N = 44, pos = [], sd = [], cr = [], idx = [];
   const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.visible = false; mesh.name = 'launcher speed lines'; mesh.renderOrder = 5; scene.add(mesh); return mesh; }
 // (2326) the speed lines' ShaderMaterial is WARMED under the loader: the mesh is made at load, drawn (blank: uK 0) while the loader is up, hidden a few s into play --
 // before, its program linked on the first flight (a compile in play)
-setTimeout(function lchWarm() { try { if (!LCH.lines) LCH.lines = lchLinesMake(); const m = LCH.lines; m.visible = true; m.position.set(0, -4000, 0); m.material.uniforms.uK.value = 0; LCH.warmT = 1;
+setTimeout(function lchWarm() { if (/[?&]lchwarm=0\b/.test(location.search)) return; /* (A/B: ?lchwarm=0 skips it) */ try { if (!LCH.lines) LCH.lines = lchLinesMake(); const m = LCH.lines; m.visible = true; m.position.set(0, -4000, 0); m.material.uniforms.uK.value = 0; LCH.warmT = 1;
   (function drop() { if ((typeof WARMUP !== 'undefined' && WARMUP.hold) || selecting) { setTimeout(drop, 2000); return; } setTimeout(() => { if (!LCH.F) m.visible = false; LCH.warmT = 0; }, 4000); })(); } catch (e) { LCH.err = 'warm: ' + e; } }, 0);
 function lchLines(F) { const on = !!(F && LCH.sw.lines && F.wk > .01); if (!on && (!LCH.lines || LCH.warmT)) return; if (!LCH.lines) LCH.lines = lchLinesMake(); const m = LCH.lines; m.visible = on; if (!on) return;
   const v = F.vW, sp = v.length(); if (sp < .5) { m.visible = false; return; } m.position.copy(player.pos); m.quaternion.setFromUnitVectors(_lnchZ, _lnchA.copy(v).normalize());
