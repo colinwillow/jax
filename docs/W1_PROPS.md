@@ -45,6 +45,15 @@ PMREM + the DAY sky, not this part's).
 Also new: a barrier that loses 6+ bricks to a blast leaves RUBBLE heaps at its foot (visual only, at most 18); her MELEE reaches every prop (09 melSweep's
 points against the props' boxes, once per prop per attack: sparks, a metal clank, a hard jolt; it counts on a loot crate).
 
+## THE PROPELLER PLACEMENTS (?sb=world1&w1layout=PROP; the layout worker's spots in each blade's frame, `W1BPT_PROP`)
+Rows are (a, b) m from a blade face's centre along its u / v (12s_world1 `w1Blade(id, face)`), standing along its normal; placed once the sector is built. Flat blades only.
+- PURPLE (+y): a lamp street from the start pad north to fight1 (4 lamps + cables), 6 bollards + 2 crate covers round fight1 (6 m clear of the drain), the
+  GENERATOR'S BRICK SHELL round the layout's seal (a 12 x 12 m, 7.5 m tall box of breakable bricks, 1 m walls + a roof, only its bottom course holds: the deck is a
+  gravity body, no STATIC under it) + 2 barrels at its south face, 2 puddles, a holo kiosk. A hole in the shell's lower 2.5 m emits `secEmit(S, 'w1bpSeal', { open: true })`
+  once (the layout's own seal opens on a blast within R + 6 m, so they agree).
+- YELLOW (+y): 4 lamps at the deck corners (heads to the centre), a crate stack with the loot crate, a puddle; clear of the plates, the ziggurat, the generator.
+- Shots in her local frame (a body owns her) are matched in the world too (gfW).
+
 ## SECTOR 01 PLACEMENTS -- ON HOLD (W1BPT_S01.hold; Dec 20: Sector 01 becomes an archipelago of floating platforms, docs/WORLD1_ARCHIPELAGO.md; new spots come in the platform frame)
 The old street table (built 2328, kept as data, nothing placed while on hold):
 `W1BPT_S01` in src/12s_w1props.js (sector frame), placed by a chain on `W1T.decorate` (never replacing it) through secTf / S.O / S.rot:

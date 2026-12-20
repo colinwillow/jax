@@ -235,6 +235,7 @@ function w1bpBrickFam() { if (FAM[W1BRK.fam]) return FAM[W1BRK.fam]; const t = t
 /* a brick WALL / block in world metres (snapped to the .5 m cells): x0..x1, z0..z1, y0..y1; o.gaps(i, j, k) -> true leaves a hole (a ragged top, a broken corner) */
 function w1bpWall(x0, z0, x1, z1, y0, y1, o = {}) { w1bpBrickFam(); const sid = nextSid++, I0 = Math.round(x0 / CELL), I1 = Math.round(x1 / CELL), J0 = Math.round(y0 / CELL), J1 = Math.round(y1 / CELL), K0 = Math.round(z0 / CELL), K1 = Math.round(z1 / CELL); let n = 0;
   for (let i = I0; i < I1; i++) for (let j = J0; j < J1; j++) for (let k = K0; k < K1; k++) { if (o.gaps && o.gaps(i - I0, j - J0, k - K0, I1 - I0, J1 - J0, K1 - K0)) continue; const f = (o.fam && o.fam(i - I0, j - J0, k - K0, I1 - I0, J1 - J0, K1 - K0)) || W1BRK.fam; addCell(i, j, k, f === W1BRK.fam ? W1BRK.col : (FAMCOL[f] ?? 0x5b5162), sid, f); n++; }
+  if (o.anchorBase) { const S = structs.get(sid); if (S) for (const K of S) { const c = cells.get(K); if (c) c.anchored = c.j === J0; } }   /* a FLOATING deck (a gravity body, no STATIC under it): only the bottom course holds */
   W1BRK.n += n; try { cellsDirty(); } catch (e) {} return { sid, n }; }
 // ================================================================ SUB-ASSEMBLIES (parts snapped together; world metres, quarter turns, every one a pure builder)
 const w1bpH = (a, b, c = 0) => { const v = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return v - Math.floor(v); };
@@ -298,15 +299,15 @@ function w1bpRubble(p, gone) { const n = Math.min(3, Math.floor(gone / 10) + 1);
 function w1bpSparks(p, dir, n = 8, col = 0xffd890) { for (let i = 0; i < n; i++) { const v = new THREE.Vector3(rand(-1, 1), rand(-.2, 1.2), rand(-1, 1)).normalize().multiplyScalar(rand(3, 7)); if (dir) v.addScaledVector(dir, -rand(2, 4));
     puff(p, v, rand(.18, .35), .06, .02, facH(0xffffff), facH(col), true, 1, 1.5, -10); } }
 if (W1BP.act) {
-  bulletHit = (f => function (p, dir, dmg) { try { if (W1BP.recs.length) { const R = w1bpAt(p); if (R) { w1bpHit(R, .6, p, 'shot'); if (R.id === 'rubble') puff(p, new THREE.Vector3(0, .6, 0), .9, .2, .9, facH(0xb89a80), facH(0x6a5a50), false, .6, 2);
+  bulletHit = (f => function (p, dir, dmg) { try { if (W1BP.recs.length) { const R = w1bpAt(p) || (GF.local && typeof gfW === 'function' ? w1bpAt(gfW(p, new THREE.Vector3())) : null); if (R) { w1bpHit(R, .6, p, 'shot'); if (R.id === 'rubble') puff(p, new THREE.Vector3(0, .6, 0), .9, .2, .9, facH(0xb89a80), facH(0x6a5a50), false, .6, 2);
         return R.id === 'rubble' ? 'stone' : 'block_metal'; } } } catch (e) { if (!W1BP.err) W1BP.err = 'hit ' + e.message; } return f.apply(this, arguments); })(bulletHit);
-  explode = (f => function (p, R = 2.3, power = 1) { let nb = 0; try { if (W1BRK.n) { const r = R + CELL, i0 = Math.floor((p.x - r) / CELL), i1 = Math.floor((p.x + r) / CELL), j0 = Math.max(0, Math.floor((p.y - r) / CELL)), j1 = Math.floor((p.y + r) / CELL), k0 = Math.floor((p.z - r) / CELL), k1 = Math.floor((p.z + r) / CELL);
+  explode = (f => function (p0, R = 2.3, power = 1) { let nb = 0; const p = p0 && GF.local && typeof gfW === 'function' && p0.y < 30 ? gfW(p0, new THREE.Vector3()) : p0;   /* (a point in her local frame while a body owns her: the decks are 60 m up) */ try { if (W1BRK.n) { const r = R + CELL, i0 = Math.floor((p.x - r) / CELL), i1 = Math.floor((p.x + r) / CELL), j0 = Math.max(0, Math.floor((p.y - r) / CELL)), j1 = Math.floor((p.y + r) / CELL), k0 = Math.floor((p.z - r) / CELL), k1 = Math.floor((p.z + r) / CELL);
         for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (let k = k0; k <= k1; k++) { const c = cells.get(key(i, j, k)); if (c && c.fam === W1BRK.fam) nb++; } } } catch (e) {}
     const out = f.apply(this, arguments);
     try { for (const Q of W1BP.recs.slice()) { const d = Q.p.distanceTo(p); if (d < R + 2.5) w1bpHit(Q, Math.min(1.4, 1.6 - d / (R + 2.5)), p, 'blast'); }
       if (nb) { let left = 0; const r = R + CELL; for (let i = Math.floor((p.x - r) / CELL); i <= Math.floor((p.x + r) / CELL); i++) for (let j = Math.max(0, Math.floor((p.y - r) / CELL)); j <= Math.floor((p.y + r) / CELL); j++) for (let k = Math.floor((p.z - r) / CELL); k <= Math.floor((p.z + r) / CELL); k++) { const c = cells.get(key(i, j, k)); if (c && c.fam === W1BRK.fam) left++; }
         const gone = nb - left; W1BRK.n = Math.max(0, W1BRK.n - gone); if (gone > 0) for (let i = 0; i < Math.min(26, 6 + gone); i++) puff(_w1bpV.set(p.x + rand(-R, R) * .6, Math.max(.3, p.y + rand(-.5, 1.2)), p.z + rand(-R, R) * .6), new THREE.Vector3(rand(-2, 2), rand(.4, 2), rand(-2, 2)), rand(1.4, 2.4), .5, R * .9, facH(0xc89a78), facH(0x6a5248), false, .6, 1.3, .25);   /* BRICK DUST */
-        w1bpScorchCells(p, R); if (gone >= 6) w1bpRubble(p, gone); } } catch (e) { if (!W1BP.err) W1BP.err = 'blast ' + e.message; } return out; })(explode);
+        w1bpScorchCells(p, R); if (gone >= 6) w1bpRubble(p, gone); } w1bpShellCheck(); } catch (e) { if (!W1BP.err) W1BP.err = 'blast ' + e.message; } return out; })(explode);
   melSweep = (f => function (m) { const r = f.apply(this, arguments); try { w1bpMelee(m); } catch (e) { if (!W1BP.err) W1BP.err = 'melee ' + e.message; } return r; })(melSweep);
   barrelBreak = (f => function (b) { try { if (b && b.alive === false && (W1BP.recs.length || W1.on)) w1bpBlown(b.pos); }   /* (a real barrel: the warm-up's rehearsal hands a bare { pos, ry }) */ catch (e) {} return f.apply(this, arguments); })(barrelBreak);
   /* the WARM-UP group: one instance of every part's every layer + a brick + the scorch pool, in the scene from load, so the loader compiles them (0 in play) */
@@ -320,7 +321,7 @@ if (W1BP.act) {
 // ---- THE TICK: lamp flicker, fans, holo flicker + scroll, cable beads, jolts, burns
 /* W1 BRICK GRAFFITI: the accent layer's density for the BRICK material only (its own uAc0.x, a uniform: no program change); re-applied once a second (it compiles late) */
 function w1bpGraf() { const F = FAM[W1BRK.fam]; if (!F) return; try { const u = renderer.properties.get(F.material).uniforms; if (!u || !u.uAc0) return; const v = u.uAc0.value; if (F.userData.acD == null) F.userData.acD = v.x; v.x = W1BP.graf ? F.userData.acD : 0; } catch (e) {} }
-function w1bpTick(dt) { W1BP.t += dt; const t = W1BP.t, M = W1BP.M; if (!M) return; if ((W1BP.lT = (W1BP.lT || 0) - dt) <= 0) { W1BP.lT = .25; w1bpLod(); } if ((W1BP.gT = (W1BP.gT || 0) - dt) <= 0) { W1BP.gT = 1; w1bpGraf(); }
+function w1bpTick(dt) { W1BP.t += dt; const t = W1BP.t, M = W1BP.M; if (!M) return; if ((W1BP.lT = (W1BP.lT || 0) - dt) <= 0) { W1BP.lT = .25; w1bpLod(); } if ((W1BP.gT = (W1BP.gT || 0) - dt) <= 0) { W1BP.gT = 1; w1bpGraf(); w1bpShellCheck(); }
   for (const R of W1BP.recs) { const id = R.id;
     if (R.jolt > .01) { R.jolt = Math.max(0, R.jolt - dt * 3.2); const a = Math.sin(t * 38 + R.ph) * R.jolt * (id === 'crate' ? .05 : id === 'lamp' ? .025 : .035); _w1bpE.set(a, 0, a * .7); w1bpPose(R, _w1bpQ.clone().setFromEuler(_w1bpE)); }
     else if (R.jolt !== 0) { R.jolt = 0; w1bpPose(R); }
@@ -367,6 +368,37 @@ function w1bpS01(S) { const T = W1BPT_S01, Y = S.O[1], rot = -S.rot * Math.PI / 
   W1BP.S01 = out; return out; }
 if (W1BP.s01 && !W1BPT_S01.hold && /[?&]sb=world1\b/.test(location.search) && !neon01 && typeof W1T !== 'undefined') { const prev = W1T.decorate;
   W1T.decorate = function (S) { const r = prev ? prev.apply(this, arguments) : undefined; try { w1bpS01(S); } catch (e) { W1BP.err = 's01 ' + (e && e.message); console.warn('w1bp s01', e); } return r; }; }
+// ================================================================ THE PROPELLER (?sb=world1&w1layout=PROP; the layout worker's spots, Dec 20, docs/WORLD1_PROPELLER.md): rows in each
+// BLADE'S OWN FRAME, (a, b) metres from its face centre along u / v (12s_world1 w1Blade(id, face)), standing along its normal. Flat blades only (purple, yellow):
+// the walls (green, orange) take none (the debris falls along world -Y). PURPLE: a lamp street from the start pad (b -32) north to fight1 (0, -12), bollards + crate
+// covers round fight1 (6 m clear of the drain), the GENERATOR'S BRICK SHELL round the layout's seal (10 x 7 x 10 at (0, +12)): 1 m walls + a roof of breakable bricks,
+// two barrels at its south face; a blast that opens a hole low in it emits secEmit(S, 'w1bpSeal', { open: true }) (the layout's own seal opens on any blast within
+// R + 6 m of it, so the two agree); puddles, a kiosk. YELLOW: lamps at the deck's corners (heads to the centre), a crate stack (a perch) and a puddle, clear of the plates,
+// the ziggurat and the generator. The pink tower (22, -20) and the hub channel (0, +32) kept clear.
+const W1BPT_PROP = {
+  purple: { face: '+y', lamps: [[-7, -29, 'cyan'], [7, -29, 'pink'], [-7, -20, 'pink'], [7, -20, 'cyan']], bollards: [[-6, -18], [6, -18], [-6, -6], [6, -6], [-8.5, -12], [8.5, -12]],
+    crates: [[-10.5, -8, 0, 'cyan'], [10, -16.5, Math.PI / 2, 'pink']], shell: { a0: -6, a1: 6, b0: 6, b1: 18, h: 7.5 }, barrels: [[-2.2, 4.6], [2.8, 4.8]], puddles: [[3.5, -25, 1, .3], [-4, -16.5, 3, -.6]], kiosk: [-20, 10, Math.PI / 2] },
+  yellow: { face: '+y', lamps: [[-28, -28, 'cyan'], [28, -30, 'pink'], [-28, 28, 'pink'], [30, 6, 'cyan']], stack: [-24, 14, 0], puddles: [[6, -14, 0, .8]] } };
+function w1bpProp(S) { const T = W1BPT_PROP, out = { recs: [], blades: {} }, B = id => typeof w1Blade === 'function' ? w1Blade(id, T[id].face) : null;
+  for (const id of ['purple', 'yellow']) { const F = B(id); if (!F) { out.blades[id] = 'no frame'; continue; } const O = new THREE.Vector3(...F.origin), U = new THREE.Vector3(...F.u), V = new THREE.Vector3(...F.v);
+    const W = (a, b) => O.clone().addScaledVector(U, a).addScaledVector(V, b), ryOf = (a, b) => Math.atan2(-a * U.x - b * V.x, -a * U.z - b * V.z);   /* a head turned to the blade's centre */
+    const put = (k, a, b, ry, o = {}) => { const w = W(a, b), R = w1bpPlace(k, w.x, w.y, w.z, ry, o); if (R) out.recs.push(R); return R; }, D = T[id]; out.blades[id] = { origin: F.origin, n: F.n };
+    const heads = []; for (const [a, b, col] of D.lamps) { const ry = id === 'purple' ? (a < 0 ? Math.PI / 2 : -Math.PI / 2) : ryOf(a, b), R = put('lamp', a, b, ry, { col }); if (R) heads.push([R, a, b]); }
+    if (id === 'purple') { const sp = []; for (const s of [-1, 1]) { const L = heads.filter(h => Math.sign(h[1]) === s).sort((p, q) => p[2] - q[2]); for (let i = 1; i < L.length; i++) { const hd = R => [R.p.x + Math.sin(R.ry) * .2, R.p.y + 5.05, R.p.z + Math.cos(R.ry) * .2]; sp.push([hd(L[i - 1][0]), hd(L[i][0]), .9, s > 0 ? 'cyan' : 'pink']); } }
+      if (heads.length >= 4) { const hd = R => [R.p.x + Math.sin(R.ry) * .2, R.p.y + 5.05, R.p.z + Math.cos(R.ry) * .2]; sp.push([hd(heads[2][0]), hd(heads[3][0]), 2.2, 'pink']); } if (sp.length) out.cab = w1bpCables(sp);   /* the two runs + one across the street */
+      for (const [a, b] of D.bollards) put('bollard', a, b, 0, { col: a > 0 ? 'pink' : undefined }); for (const [a, b, ry, col] of D.crates) put('crate', a, b, ry, { col });
+      { const Q = D.shell, p0 = W(Q.a0, Q.b0), p1 = W(Q.a1, Q.b1), x0 = Math.min(p0.x, p1.x), x1 = Math.max(p0.x, p1.x), z0 = Math.min(p0.z, p1.z), z1 = Math.max(p0.z, p1.z), y0 = O.y, y1 = O.y + Q.h, t = 1;
+        const sh = out.shell = w1bpWall(x0, z0, x1, z1, y0, y1, { anchorBase: true, gaps: (i, j, k, I, J, K) => { const edge = i < 2 || i >= I - 2 || k < 2 || k >= K - 2; if (j === J - 1) return w1bpH(i, k, 3) < .12; return !edge; } });   /* 1 m walls, a roof course, a few roof bricks knocked off */
+        sh.base = Math.round(y0 / CELL); const set0 = structs.get(sh.sid) || new Set(); sh.n0 = set0.size; sh.lowN0 = 0; for (const K of set0) { const c = cells.get(K); if (c && c.j < sh.base + 5) sh.lowN0++; } sh.open = false; W1BP.shell = sh; W1BP.shellS = S;
+        for (const [a, b] of D.barrels) { const w = W(a, b); addBarrel(w.x, w.z, w.y); } }
+      for (const [a, b, seed, ry] of D.puddles) put('puddle', a, b, ry, { seed }); { const [a, b, ry] = D.kiosk, w = W(a, b); out.kiosk = w1bpKiosk(w.x, w.z, ry, { face: 0, y: w.y }); } }
+    if (id === 'yellow') { const [a, b, ry] = D.stack, w = W(a, b); out.stack = w1bpCrateStack(w.x, w.z, ry); for (const R of out.stack) { R.p.y += w.y; if (R.st) { R.st.min.y += w.y; R.st.max.y += w.y; } w1bpPose(R); if (R.lid) w1bpLid(R, 0); }
+      for (const [a, b, seed, ry] of D.puddles) put('puddle', a, b, ry, { seed }); } }
+  W1BP.PROP = out; return out; }
+/* the shell's state after a blast: a hole in its lower 2.5 m (a cell of the first 5 courses gone) = OPEN, emitted once */
+function w1bpShellCheck() { const sh = W1BP.shell; if (!sh || sh.open) return; const set = structs.get(sh.sid); if (!set || set.size >= sh.n0) return; let low = 0; for (const K of set) { const c = cells.get(K); if (c && c.j < sh.base + 5) low++; }
+  if (low < sh.lowN0) { sh.open = true; try { secEmit(W1BP.shellS, 'w1bpSeal', { open: true }); } catch (e) {} } }
+W1BP.propOn = W1BP.s01 && /[?&]sb=world1\b/.test(location.search) && typeof W1 !== 'undefined' && W1.layout === 'PROPELLER' && !neon01;
 // ================================================================ THE PARTS SHEET (?sb=w1props): a shelf of plinths in the void (the city's chunks skipped), labels with each part's cost
 if (W1BP.on) { try { QUIET.r = 1e9; } catch (e) {} try { HIVE.built = 1; } catch (e) {} try { SKYLIFE.on = false; } catch (e) {} try { WXC.mode = 'CLEAR'; } catch (e) {}
   genChunkG = function* (cx, cz) { const ch = { cx, cz, keys: [], sids: [], statics: [], barrels: [], pickups: [], decor: [], golems: [], lamps: [], crystals: [] }; chunks.set(cx + ',' + cz, ch); ch.skip = 1; return ch; }; }
@@ -420,15 +452,15 @@ function w1bpLabels(camera) { const el = W1BP.labEl; if (!el) return; if (el.chi
   const C = w1bpCost(), W = innerWidth, H = innerHeight; for (const Lb of W1BP.lbl) { _w1bpV.copy(Lb.p).project(camera); const on = _w1bpV.z < 1 && Math.abs(_w1bpV.x) < 1.1 && Math.abs(_w1bpV.y) < 1.1 && camera.position.distanceTo(Lb.p) < 24; Lb.el.style.display = on ? '' : 'none'; if (!on) continue;
     Lb.el.style.left = ((_w1bpV.x + 1) / 2 * W).toFixed(0) + 'px'; Lb.el.style.top = ((1 - _w1bpV.y) / 2 * H).toFixed(0) + 'px'; const c = Lb.part && C[Lb.part]; const txt = Lb.s + (c ? '\n' + c.draws + ' draw' + (c.draws === 1 ? '' : 's') + ' all · ' + (c.tris / 1000).toFixed(1) + 'k tris each' : '');
     if (Lb.el.textContent !== txt) { Lb.el.textContent = txt; Lb.el.style.whiteSpace = 'pre'; } } }
-update = (up => function (dt) { const r = up.apply(this, arguments); try { if (W1BP.on && !W1BP.built && model && !selecting) w1bpSandbox(); if (W1BP.act && !selecting) w1bpTick(dt);
+update = (up => function (dt) { const r = up.apply(this, arguments); try { if (W1BP.on && !W1BP.built && model && !selecting) w1bpSandbox(); if (W1BP.act && !selecting) w1bpTick(dt); if (W1BP.propOn && !W1BP.PROP && typeof W1 !== 'undefined' && W1.inst && W1.inst.T.prop) { try { w1bpProp(W1.inst); } catch (e) { W1BP.err = 'prop ' + (e && e.message); W1BP.PROP = { err: W1BP.err }; } }
     if (W1BP.on && W1BP.built && !selecting) { w1bpLook(); if (player.pos.y < -20 || player.pos.distanceTo(W1BP.home) > 300) { player.pos.copy(W1BP.home); player.vel.set(0, 0, 0); } }
     if (W1BP.ui) { W1BP.ui.style.display = selecting ? 'none' : 'flex'; W1BP.labEl.style.display = selecting ? 'none' : ''; } }
   catch (e) { if (!W1BP.err) { W1BP.err = String(e && e.stack || e).slice(0, 300); console.warn('w1props', e); } } return r; })(update);
-setTimeout(() => { if (window.JAX) window.JAX.w1bp = { W1BP, place: w1bpPlace, wall: w1bpWall, barrier: w1bpBarrier, barrierL: w1bpBarrierL, barrierT: w1bpBarrierT, corner: w1bpBlastCorner, lampRun: w1bpLampRun, crateStack: w1bpCrateStack, kiosk: w1bpKiosk, hit: w1bpHit, melee: w1bpMelee, cables: w1bpCables, scorch: w1bpScorch, cost: w1bpCost, err: () => W1BP.err, time: m => { try { setTime(m); } catch (e) {} return TIME.mode; }, s01: () => W1BP.S01 };
+setTimeout(() => { if (window.JAX) window.JAX.w1bp = { W1BP, place: w1bpPlace, wall: w1bpWall, barrier: w1bpBarrier, barrierL: w1bpBarrierL, barrierT: w1bpBarrierT, corner: w1bpBlastCorner, lampRun: w1bpLampRun, crateStack: w1bpCrateStack, kiosk: w1bpKiosk, hit: w1bpHit, melee: w1bpMelee, cables: w1bpCables, scorch: w1bpScorch, cost: w1bpCost, err: () => W1BP.err, time: m => { try { setTime(m); } catch (e) {} return TIME.mode; }, s01: () => W1BP.S01, prop: () => W1BP.PROP, shell: () => W1BP.shell };
   if (!W1BP.act || typeof perfRow !== 'function') return;
   const row = (label, k, key, on, off) => { const b = document.createElement('button'), l = () => b.textContent = label + ': ' + (W1BP[k] ? on : off); l();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); W1BP[k] = !W1BP[k]; try { localStorage.setItem(key, W1BP[k] ? 'ON' : 'OFF'); } catch (er) {} l(); }); perfRow('MISC', b); };
-  row('W1 STREET PROPS', 's01', 'jax.w1bpS01', W1BPT_S01.hold ? 'ON, but ON HOLD (the archipelago layout is coming: nothing placed)' : 'ON (Sector 01: lamps, fight1 covers, the west barrier shortcut, kiosk, puddles; reload)', 'OFF (no props placed in Sector 01; reload)');
+  row('W1 STREET PROPS', 's01', 'jax.w1bpS01', W1BPT_S01.hold ? 'ON (PROPELLER: purple + yellow blades; the old street table on hold; reload)' : 'ON (Sector 01: lamps, fight1 covers, the west barrier shortcut, kiosk, puddles; reload)', 'OFF (no props placed in Sector 01; reload)');
   row('W1 PROPS FLICKER', 'flick', 'jax.w1bpFlick', 'ON (lamps stutter now and then, holo signs glitch)', 'OFF (steady glows)');
   row('W1 PROPS HIT REACTIONS', 'react', 'jax.w1bpReact', 'ON (shots / blasts: sparks, flicker, jolt, glitch)', 'OFF (sparks only)');
   row('W1 PROPS FAR LOD', 'lodOn', 'jax.w1bpLod', 'ON (lamps + holo signs past ' + W1BPS.lodD + ' m: the light far part)', 'OFF (always the full part)');
