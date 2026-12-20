@@ -59,7 +59,7 @@ points against the props' boxes, once per prop per attack: sparks, a metal clank
 - Debug: `JAX.w1bp` (W1BP, place, wall, cables, scorch, cost, time).
 
 ## Perf panel (MISC)
-W1 PROPS FLICKER ON / OFF, W1 PROPS HIT REACTIONS ON / OFF, W1 BLAST SCORCH ON / OFF, and the cost line (every part: count, draws, tris).
+W1 PROPS FLICKER ON / OFF, W1 PROPS HIT REACTIONS ON / OFF, W1 BRICK GRAFFITI ON (default) / OFF (the block accent splats on the bricks only: the brick material's own accent density, a uniform), W1 BLAST SCORCH ON / OFF, and the cost line (every part: count, draws, tris).
 
 ## Next steps (each its own build, after his notes)
 1. (done, 2314) the sub-assemblies above.
