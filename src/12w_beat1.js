@@ -77,7 +77,7 @@ function* b1CellsG() { const C = CELL, T = Math.round(B1.top / C), S = B1.sid = 
   /* COVER: stepped block piles (dark base, grey body, a yellow course on top), GLOW CRATES (1 m, stacked), a tech CONSOLE by the pad */
   const blk = (x0, z0, w, d, h, top = 'pj3') => { const I0 = Math.round(x0 / C), K0 = Math.round(z0 / C); for (let a = 0; a < Math.round(w / C); a++) for (let b = 0; b < Math.round(d / C); b++) for (let j = 0; j < Math.round(h / C); j++) b1Put(I0 + a, T + j, K0 + b, j === Math.round(h / C) - 1 ? top : j === 0 ? 'pj5' : 'pj0', S.blk); };
   for (const [x, z, w, d, h] of [[-13, -163, 2, 2, 1.5], [-12, -162, 1, 1, 2.5], [-2, -167, 1.5, 3, 1], [9, -162, 2, 2, 2.5], [10, -161, 1, 1, 3.5], [-15, -147, 1.5, 1.5, 1], [13, -159, 1.5, 2, 3], [-9, -142, 2, 1.5, 1.5],
-    [-9, -157, 3, 4, 2], [-7.5, -153, 2, 2.5, 1], [-6.5, -159.5, 1.5, 1.5, 1.5], [-9.5, -150, 1.5, 2, .5], [1, -161, 2.5, 1.5, 1], [2.5, -162.5, 2, 1.5, 2], [-6.5, -145, 2, 1.5, 1]]) blk(x, z, w, d, h);
+    [-9, -157, 3, 4, 2], [-7.5, -153, 2, 2.5, 1], [-6.5, -159.5, 1.5, 1.5, 1.5], [-9.5, -150, 1.5, 2, .5], [1, -161, 2.5, 1.5, 1], [2.5, -162.5, 2, 1.5, 2], [-6.5, -145, 2, 1.5, 1], [0, -147.5, 1.5, 2.5, .5], [-.5, -151.5, 1.5, 1.5, 1], [.5, -145, 1.5, 1.5, 1.5], [-1, -144, 1, 1, .5]]) blk(x, z, w, d, h);
   for (const [x, z, s] of [[-16, -157, 0], [-15, -157, 1], [3, -159, 3], [4, -158.5, 0], [15, -153, 1], [15, -152, 2]]) { const I0 = Math.round(x / C), K0 = Math.round(z / C);
     for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) for (let j = 0; j < 2; j++) b1Put(I0 + a, T + j, K0 + b, 'crate' + s, S.blk); }
   for (const [x, z] of [[-15.5, -157]]) { const I0 = Math.round(x / C), K0 = Math.round(z / C); for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) for (let j = 2; j < 4; j++) b1Put(I0 + a, T + j, K0 + b, 'crate2', S.blk); }
@@ -205,12 +205,15 @@ function b1Kit() { const top = B1.top, [rx, rz] = B1.ring.at, s = B1.ring.pad, L
     for (let q = 0; q <= 14; q++) { const t = q / 14, w = Math.sin(t * Math.PI * 2.2 + x) * .55 * Math.sin(t * Math.PI); pts.push(new THREE.Vector3(x + ux * L2 * t - uz * w, top + .1, z + uz * L2 * t + ux * w)); pts2.push(new THREE.Vector3(x + ux * L2 * t - uz * (w + .28), top + .05, z + uz * L2 * t + ux * (w + .28))); }
     conTube(L, pts, .11, 0x221c2a); conTube(L, pts2, .035, PKc, .55);
     for (let q = 3; q < 14; q += 4) { const P = pts[q]; conBlk(L, { x: P.x, y: top, z: P.z, ry: Math.atan2(ux, uz) }, .45, .26, .3, 0, .13, 0, 0xd9a01e, { ch: .04 }); } }
+  /* a fat CABLE draped over the big block on her right, down its face and across the floor to a lamp */
+  { const P = [[-7.6, 2.06, -154.2], [-6.2, 2.08, -154.3], [-5.95, 1.6, -154.4], [-5.9, .6, -154.2], [-5.6, .12, -153.4], [-4.6, .1, -152.6], [-5.2, .1, -151.2]].map(([x, y, z]) => new THREE.Vector3(x, top + y, z));
+    conTube(L, P, .13, 0x221c2a); conTube(L, P.map(v => v.clone().add(new THREE.Vector3(.2, .02, -.12))), .05, PKc, .6); }
   /* MOSS + WEEDS at the wall bases (inside the rim) and round the cover piles: a low moss patch + a tuft of blades */
   const tuft = (x, z, sd) => { const F = { x, y: top, z, ry: b1H(sd, 1, 41) * 6.28 }; conBlk(L, F, .7 + b1H(sd, 2, 41) * .7, .05, .5 + b1H(sd, 3, 41) * .5, 0, .025, 0, 0x2a4422, { ch: .02 });
     for (let q = 0; q < 7; q++) { const h = .2 + b1H(sd, q, 43) * .45; conBlk(L, F, .03, h, .03, (b1H(sd, q, 44) - .5) * .6, h / 2, (b1H(sd, q, 45) - .5) * .4, [0x4e7a2a, 0x5e8a32, 0x7a8a36][q % 3], { rz: (b1H(sd, q, 46) - .5) * .7, rx: (b1H(sd, q, 47) - .5) * .5, ch: .005 }); } };
   { const P = B1.outline; let n = 0; for (let e = 0; e < P.length; e++) { const [ax, az] = P[e], [bx, bz] = P[(e + 1) % P.length], len = Math.hypot(bx - ax, bz - az), nx = -(bz - az) / len, nz = (bx - ax) / len, inx = b1In((ax + bx) / 2 + nx, (az + bz) / 2 + nz) ? .8 : -.8;
       for (let t = 1.2; t < len - 1; t += 2.3) { const x = ax + (bx - ax) * t / len + nx * inx, z = az + (bz - az) * t / len + nz * inx; if (b1H(x * 3 | 0, z * 3 | 0, 48) < .35 || Math.hypot(x - B1.land[0], z - B1.land[1]) < 4 || (Math.abs(x) < 3.5 && z > -140)) continue; tuft(x, z, ++n); } }
-    for (const [x, z] of [[-11.8, -163.3], [-2.4, -164.2], [8.6, -162.3], [-14.6, -145.7], [12.6, -157.2], [-9.4, -140.8], [-15.8, -158.4], [3.2, -160]]) tuft(x, z, ++n); B1.n.tufts = n; }
+    for (const [x, z] of [[-11.8, -163.3], [-2.4, -164.2], [8.6, -162.3], [-14.6, -145.7], [12.6, -157.2], [-9.4, -140.8], [-15.8, -158.4], [3.2, -160], [1.4, -146], [1.2, -152.5], [2.2, -155.5], [-.8, -143.6], [-6.2, -153.8], [-5.8, -158.6]]) tuft(x, z, ++n); B1.n.tufts = n; }
   /* a cyan LANE line on the floor, her landing -> the pad (two thin strips) */
   { const [lx, lz] = B1.land, dx = rx - lx, dz = rz - lz, len = Math.hypot(dx, dz) - 9.2 * s - 1.5, ry = Math.atan2(dx, dz), F = { x: lx + dx / Math.hypot(dx, dz) * (len / 2 + 1), y: top, z: lz + dz / Math.hypot(dx, dz) * (len / 2 + 1), ry };
     for (const o of [-.45, .45]) conGlow(L, F, .07, .02, len, o, .015, 0, CYc, 1.2); }
@@ -227,20 +230,22 @@ function b1RingCollide(m, e, rIn, rOut) { const k = m.scale.x, rMid = (rIn + rOu
   B1.n.ringBoxes = n; }
 // HIS RING SELF-LIT (Colin: "why isn't the texture for the ring self-illuminated?"): its own texture as the emissive, the backdrop copy's mask (00c cybTexMat):
 // the CYAN panels glow (stronger at night, a slow breathe), the rest a faint self-light (t * t: pale stone a little, dark stone stays dark); lit + shaded as before.
-function b1RingMat(map) { const m = new THREE.MeshStandardMaterial({ map: map || null, color: 0xc8c2d4, roughness: .72, metalness: .25 }); if (!map) return m;
+function b1RingMat(map) { const m = new THREE.MeshStandardMaterial({ map: map || null, color: 0xf0ecf6, roughness: .8, metalness: .12 }); if (!map) return m;
   m.onBeforeCompile = s => { s.uniforms.uNight = MTNU.uNight; s.uniforms.uT = B1.vU ? B1.vU.uT : { value: 0 };
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight, uT;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight, uT;').replace('#include <map_fragment>', `#include <map_fragment>
+  { vec3 t0 = diffuseColor.rgb; float cy0 = smoothstep(.08, .3, t0.b - t0.r) * smoothstep(.25, .55, t0.g), lm = dot(t0, vec3(.3, .55, .15));   /* (match pass 4) the ref's PALE STONE: the dark stone re-toned to a lavender grey (its shading kept), the cyan panels kept */
+    diffuseColor.rgb = mix(vec3(.5, .47, .58) * (.45 + lm * 2.2), t0, cy0); }`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
   { vec3 t = texture2D(map, vMapUv).rgb; float cy = smoothstep(.08, .3, t.b - t.r) * smoothstep(.25, .55, t.g);
-    totalEmissiveRadiance += t * (.3 + .32 * uNight) + t * cy * (1.8 + 3.6 * uNight) * (.85 + .15 * sin(uT * 1.1 + vMapUv.y * 20.)); }`); };
+    totalEmissiveRadiance += diffuseColor.rgb * (.16 + .22 * uNight) * (1. - cy) + t * cy * (1.8 + 3.6 * uNight) * (.85 + .15 * sin(uT * 1.1 + vMapUv.y * 20.)); }`); };
   m.customProgramCacheKey = () => 'b1ring1'; return m; }
 // MOSS + VINES on his ring (the ref's overgrowth): moss clumps along its top, vines hanging from its top arc (in the opening + off its outer face), leaves on them
-function b1Vines(m, rIn, rOut, dep) { const L = [], k = m.scale.x, W = m.matrixWorld, V = (a, r, z) => new THREE.Vector3(Math.cos(a) * r / k, Math.sin(a) * r / k, z / k).applyMatrix4(W);
-  for (let i = 0; i < 16; i++) { const a = .55 + i / 15 * 2.05, p = V(a, rOut - .05, (b1H(i, 1, 61) - .5) * dep * .7), F = { x: p.x, y: p.y, z: p.z, ry: m.rotation.y };
-    conBlk(L, F, .55 + b1H(i, 2, 61) * .5, .22, dep * (.5 + b1H(i, 3, 61) * .4), 0, 0, 0, i % 3 ? 0x2c4a24 : 0x3e5e2a, { rz: a - Math.PI / 2, ch: .06 }); }
-  for (let i = 0; i < 14; i++) { const inner = i < 8, a = inner ? 1.0 + i / 7 * 1.15 : .45 + (i - 8) / 5 * 2.25, r = inner ? rIn + .1 : rOut - .2, zo = (b1H(i, 4, 62) - .5) * dep * .8, p0 = V(a, r, zo), len = (inner ? 1.2 : .8) + b1H(i, 5, 62) * (inner ? 2.6 : 3.4), pts = [];
+function b1Vines(m, rIn, rOut, dep) { m.updateMatrixWorld(true); const L = [], k = m.scale.x, W = m.matrixWorld, V = (a, r, z) => new THREE.Vector3(Math.cos(a) * r / k, Math.sin(a) * r / k, z / k).applyMatrix4(W);
+  for (let i = 0; i < 26; i++) { const a = .3 + i / 25 * 2.55, p = V(a, rOut - .05, (b1H(i, 1, 61) - .5) * dep * .7), F = { x: p.x, y: p.y, z: p.z, ry: m.rotation.y };
+    conBlk(L, F, .7 + b1H(i, 2, 61) * .7, .3, dep * (.7 + b1H(i, 3, 61) * .4), 0, 0, 0, i % 3 ? 0x4a7030 : 0x5e8236, { rz: a - Math.PI / 2, ch: .06 }); }
+  for (let i = 0; i < 22; i++) { const inner = i < 12, a = inner ? .8 + i / 11 * 1.55 : .4 + (i - 12) / 9 * 2.35, r = inner ? rIn + .1 : rOut - .2, zo = (b1H(i, 4, 62) - .5) * dep * .8, p0 = V(a, r, zo), len = (inner ? 1.2 : .8) + b1H(i, 5, 62) * (inner ? 2.6 : 3.4), pts = [];
     if (!inner && Math.sin(a) < .3) continue;
     for (let q = 0; q <= 8; q++) { const t = q / 8; pts.push(new THREE.Vector3(p0.x + Math.sin(t * 5 + i) * .12 * t, p0.y - len * t, p0.z + Math.cos(t * 4 + i) * .12 * t)); }
-    conTube(L, pts, .06 + b1H(i, 6, 62) * .05, 0x34582a);
+    conTube(L, pts, .07 + b1H(i, 6, 62) * .07, 0x3e6630);
     for (let q = 1; q < 8; q++) { const P = pts[q]; conBlk(L, { x: P.x, y: P.y, z: P.z, ry: b1H(i, q, 63) * 6.28 }, .34, .03, .2, .12, 0, 0, q % 2 ? 0x5e8e36 : 0x4a7a2e, { rz: .5, ch: .005 }); } }
   const g = mergeGeometries(L); for (const q of L) q.dispose(); const vm = new THREE.Mesh(g, kitMat()); vm.userData.noLook = true; b1Add(vm); B1.n.vineTris = g.attributes.position.count / 3 | 0; }
 function b1Build() { B1.built = true; b1VortexMat(); B1.gen = b1CellsG();
