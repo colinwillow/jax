@@ -2,44 +2,54 @@
  "tag": "b1",
  "errors": [],
  "cams": {
-  "wide": {
+  "pad": {
    "off": {
-    "draws": 465,
-    "tris": 322137
+    "draws": 218,
+    "tris": 275457
    },
    "on": {
-    "draws": 468,
-    "tris": 349936
+    "draws": 224,
+    "tris": 302575
    }
   },
   "blade": {
    "off": {
-    "draws": 242,
-    "tris": 278938
+    "draws": 270,
+    "tris": 307776
    },
    "on": {
-    "draws": 248,
-    "tris": 308956
+    "draws": 284,
+    "tris": 352898
+   }
+  },
+  "wide": {
+   "off": {
+    "draws": 414,
+    "tris": 369476
+   },
+   "on": {
+    "draws": 476,
+    "tris": 454993
    }
   },
   "hub": {
    "off": {
-    "draws": 203,
-    "tris": 268329
+    "draws": 226,
+    "tris": 274127
    },
    "on": {
-    "draws": 205,
-    "tris": 297501
+    "draws": 232,
+    "tris": 310910
    }
   },
   "drop": {
    "off": {
-    "draws": 147,
-    "tris": 216159
+    "draws": 300,
+    "tris": 303429
    },
    "on": {
-    "draws": 157,
-    "tris": 246111
+    "draws": 306,
+    "tris": 319244
    }
   }
  },

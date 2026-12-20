@@ -7,7 +7,7 @@ const require = createRequire(import.meta.url); const pw = require('playwright')
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..'), TAG = process.argv[2] || 'look', OUT = process.argv[3] || join(ROOT, 'images/world1/prop/look'), PORT = 7700 + Math.floor(Math.random() * 90), W = ms => new Promise(r => setTimeout(r, ms));
 mkdirSync(OUT, { recursive: true });
 const srv = spawn('python3', ['-m', 'http.server', String(PORT)], { cwd: ROOT, stdio: 'ignore' });
-const CAMS = { wide: [[-300, 240, -330], [5, 60, -10]], blade: [[44, 70, -112], [14, 61, -70]], hub: [[64, 96, -70], [0, 62, -4]], drop: [[-8, 68, -100], [-60, -20, -60]] };
+const CAMS = { pad: [[18, 66.5, -124], [18, 62, -100]], blade: [[30, 64.5, -96], [16, 62, -66]], wide: [[-300, 240, -330], [5, 60, -10]], hub: [[64, 96, -70], [0, 62, -4]], drop: [[-8, 68, -100], [-60, -20, -60]] };   /* pad + blade: behind her, at her height, as in Colin's phone shots */
 (async () => { await W(800); const b = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }); const R = { tag: TAG, errors: [], cams: {} };
   try { const c = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }), p = await c.newPage();
     p.on('pageerror', e => R.errors.push(e.message.slice(0, 200)));
@@ -18,10 +18,10 @@ const CAMS = { wide: [[-300, 240, -330], [5, 60, -10]], blade: [[44, 70, -112], 
     const ev = s => p.evaluate(s => Promise.resolve(window.__ev(s)).then(v => JSON.stringify(v ?? null)), s).then(JSON.parse);
     const hud = on => p.evaluate(on => { for (const e of document.querySelectorAll('body > div, body > button, body > img, body > svg, body > span')) e.style.visibility = on ? '' : 'hidden'; }, on);
     R.setup = await ev(`(() => { JAX.dt = 1 / 30; const r0 = renderer.render.bind(renderer); window.__dr = {}; renderer.render = function (sc, cam) { const o = r0(sc, cam); if (sc === scene) { __dr.calls = renderer.info.render.calls; __dr.tris = renderer.info.render.triangles; } return o; };
-      window.__fr = async n => { for (let i = 0; i < n; i++) await new Promise(r => requestAnimationFrame(() => r())); }; const S = W1.inst, O = S.O; player.pos.set(O[0] + 18, O[1] + 60.05, O[2] - 70); player.vel.set(0, 0, 0); player.yaw = camYaw = Math.PI; player.grounded = true;
+      window.__fr = async n => { for (let i = 0; i < n; i++) await new Promise(r => requestAnimationFrame(() => r())); }; const S = W1.inst, O = S.O; player.pos.set(O[0] + 18, O[1] + 60.05, O[2] - 104); player.vel.set(0, 0, 0); player.yaw = camYaw = Math.PI; player.grounded = true;
       W1.cullOn = false; W1.fogFar = 1600; W1.fogNear = 420; camera.far = 2400; camera.updateProjectionMatrix(); return { err: W1.err, skin: S.prop.skinStat || null, skinErr: S.prop.skinErr || null }; })()`);
     for (const [k, [pos, at]] of Object.entries(CAMS)) { R.cams[k] = {};
-      for (const on of [false, true]) { await ev(`(async () => { const O = W1.inst.O; w1PropSkinShow(W1.inst, ${on}); JAX.camHook = cam => { cam.up.set(0, 1, 0); cam.position.set(O[0] + ${pos[0]}, O[1] + ${pos[1]}, O[2] + ${pos[2]}); cam.lookAt(O[0] + ${at[0]}, O[1] + ${at[1]}, O[2] + ${at[2]}); }; await __fr(14); return 1; })()`);
+      for (const on of [false, true]) { await ev(`(async () => { const O = W1.inst.O; w1PropSkinShow(W1.inst, ${on}); W1.skyOn = ${on}; JAX.camHook = cam => { cam.up.set(0, 1, 0); cam.position.set(O[0] + ${pos[0]}, O[1] + ${pos[1]}, O[2] + ${pos[2]}); cam.lookAt(O[0] + ${at[0]}, O[1] + ${at[1]}, O[2] + ${at[2]}); }; await __fr(14); return 1; })()`);
         await hud(false); const f = join(OUT, `${TAG}_${k}_${on ? 'on' : 'off'}.png`); await p.screenshot({ path: f }); await hud(true); R.cams[k][on ? 'on' : 'off'] = await ev('({ draws: __dr.calls, tris: __dr.tris })'); } }
     await ev(`(w1PropSkinShow(W1.inst, W1.skin), JAX.camHook = null, 1)`);
   } finally { await b.close(); srv.kill(); writeFileSync(join(OUT, TAG + '.json'), JSON.stringify(R, null, 1)); console.log(JSON.stringify(R)); } })().catch(e => { console.error('w1propshot:', e.message); srv.kill(); process.exit(1); });
