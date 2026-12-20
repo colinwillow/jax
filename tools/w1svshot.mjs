@@ -50,7 +50,7 @@ const srv = spawn('python3', ['-m', 'http.server', String(PORT)], { cwd: ROOT, s
     await scr('crater_play');
     // THE PUZZLE (BANDS): the bands turning, one locked, every gap in line (the shaft opens) -- the shots land on each band's switch as its gap comes round
     const pzView = `__w.shot(__w.I.c.clone().addScaledVector(__w.I.tunnel, 13).addScaledVector(__w.I.A, 6).addScaledVector(JAX.w1sr.W1SR.Z, 5), __w.I.c, __w.I.A, 960, 540)`;
-    R.puzzle = await evA(`(async () => { const W = JAX.w1sr, R = W.W1SR, Z = W.W1SPZ.BANDS, I = __w.I; if (R.puzzle !== 'BANDS') return { puzzle: R.puzzle }; const o = {};
+    R.puzzle = await evA(`(async () => { const W = JAX.w1sr, R = W.W1SR, Z = W.W1SPZ.BANDS, I = __w.I; if (R.puzzle !== 'BANDS') return { puzzle: R.puzzle }; const o = { hpBefore: R.core.hp }; W.reset();   /* (the blasts above may have hit a switch) */
       const swW = S => S.d.clone().multiplyScalar(R.R + .2).applyAxisAngle(R.Y, S.G.ang).add(I.c), da = G => Math.atan2(Math.sin(G.ang - Z.target), Math.cos(G.ang - Z.target));
       if (GF.orb.own !== 'world') { orbTake('world', player); orbFlat(true); } player.pos.copy(I.c).addScaledVector(R.X, R.R + 1); player.vel.set(0, 0, 0); __w.clear(); await __w.run(20);
       const a0 = R.groups.map(G => G.ang); await __w.run(30); o.turnedRad = R.groups.map((G, i) => +(G.ang - a0[i]).toFixed(2)); window.__pz = { swW, da }; return o; })()`);

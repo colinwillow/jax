@@ -94,7 +94,7 @@ function w1srCore(I) { const M = w1spMats(), cg = new THREE.Group(); cg.position
     rings.push({ g: rg, ax: new THREE.Vector3(Math.sin(k * 2.1), Math.cos(k * 1.3), Math.sin(k * .7 + 1)).normalize(), w: .35 + k * .22 }); }
   W1SV.core = W1SR.core = { g: cg, heart, shell, rings, taken: false, hp: 3, crack: 0, boomT: -1 }; }
 // a hit on the core (a bullet / melee / slam / blast reaching it): it cracks, at 0 it BLOWS -- the shell flies, the heart flares pink-white, the beat
-function w1srCoreHit(p, dmg = 1) { const K = W1SR.core, I = W1SR.I; if (!K || K.hp <= 0 || !I || (K.cd || 0) > clock) return false; if (p.distanceTo(I.c) > W1SR.rc + .6) return false; K.hp = Math.max(0, K.hp - dmg); K.crack = 1; K.cd = clock + .25;
+function w1srCoreHit(p, dmg = 1) { const K = W1SR.core, I = W1SR.I; if (!K || K.hp <= 0 || !I || (K.cd || 0) > clock) return false; if (W1SR.pz && W1SR.pz.solved === false) return false;   /* sealed in its armour until the puzzle is solved */ if (p.distanceTo(I.c) > W1SR.rc + .6) return false; K.hp = Math.max(0, K.hp - dmg); K.crack = 1; K.cd = clock + .25;
   try { sfxSet(K.hp > 0 ? 'imp_rock' : 'boom', K.hp > 0 ? .7 : 1, .8, 1); shk('misc', K.hp > 0 ? .2 : .6); } catch (e) {}
   for (let q = 0; q < (K.hp > 0 ? 10 : 40); q++) try { spark(I.c.clone(), new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize().multiplyScalar(rand(3, 9)), rand(.25, .5), rand(.08, .16), 8, q % 2 ? [2.4, .6, 1.8] : [.5, 2.1, 2.6], { drag: 2 }); } catch (e) {}
   if (K.hp <= 0) { K.boomT = 0; K.shell.visible = false; for (let q = 0; q < 12; q++) { const d = spawnDebris(I.c.x, I.c.y, I.c.z, rand(-7, 7), rand(-7, 7), rand(-7, 7), 0x3a3448, rand(.25, .45), 4, 10, null); if (d) { d.vg = 1; d.w1r = 1; } }
@@ -108,7 +108,7 @@ function w1srKill(id, push) { const B = W1SR.blocks; if (!B.alive[id] || B.armou
   return st; }
 // a ragged ball of blocks round a world point (a blast, a melee blow, the slam's crater, a hard landing); the puzzle sees it first (a switch), the core too
 function w1srCarve(p, R, push = null, cap = 60, kind = 'blast') { if (!W1SR.on || !W1SR.blocks) return 0; const I = W1SR.I, B = W1SR.blocks; if (p.distanceTo(I.c) > W1SR.R + R + 1) return 0; let n = 0;
-  if (W1SR.pz.hit && W1SR.pz.hit(kind, p, R)) n++; if (p.distanceTo(I.c) < W1SR.rc + R + 1.2) w1srCoreHit(I.c.clone().addScaledVector(p.clone().sub(I.c).normalize(), W1SR.rc), kind === 'slam' ? 3 : 1);   /* a SLAM onto it blows it at once; blows / shots / blasts take three */
+  if (W1SR.pz.hit && W1SR.pz.hit(kind, p, R)) n++; if (p.distanceTo(I.c) < W1SR.rc + Math.min(R, 1.6)) w1srCoreHit(I.c.clone().addScaledVector(p.clone().sub(I.c).normalize(), W1SR.rc), kind === 'slam' ? 3 : 1);   /* a SLAM onto it blows it at once; blows / shots / blasts take three */
   for (let id = 0; id < B.n; id++) { if (!B.alive[id]) continue; w1srWorld(id, _w1r2); const d = _w1r2.distanceTo(p); if (d > R - .15 + Math.random() * .45) continue; if (w1srKill(id, push)) n++; if (n >= cap) break; }
   return n; }
 // a bullet: the puzzle's switch, the core, else the block it reaches (every block)
@@ -161,6 +161,8 @@ const W1SPZ = {
       Z.marks = w1spMesh(T); P.g.add(Z.marks.g); },
     shaft(P) { return P.X.clone().applyAxisAngle(P.Y, this.target); },   /* the aligned trench runs down the target meridian: the shaft is under it */
     tick(dt, P) { for (const S of this.sw) S.cd = Math.max(0, S.cd - dt); },
+    // back to the start: every band free and turning (its switch cyan) -- the sandbox / the frame tool; a solved puzzle stays solved
+    reset() { const Z = this, P = Z.P; if (!P || Z.solved) return; for (const S of Z.sw) { const G = S.G; G.locked = false; G.w = Z.speeds[(G.i - 1) % Z.speeds.length]; G.seamCol = null; S.mat.color.setRGB(.5, 2.1, 2.6); S.cd = 0; } P.dirty = true; },
     // a hit (kind: shot / melee / slam / blast) near a switch: lock / free its band. Locking within SNAP of the target clicks it into line
     hit(kind, p, R) { const Z = this, P = Z.P; if (!P) return false; for (const S of Z.sw) { if (S.cd > 0) continue; const w = S.d.clone().multiplyScalar(P.R + .2).applyAxisAngle(P.Y, S.G.ang).add(P.I.c);
         if (w.distanceTo(p) > (kind === 'shot' ? .7 : R + .9)) continue; S.cd = .5; const G = S.G;
@@ -174,4 +176,4 @@ const W1SPZ = {
       const B = P.blocks; for (let id = 0; id < B.n; id++) { if (!B.armour[id]) continue; B.armour[id] = 0; const lon = B.lon[id], Ly = P.layers[B.layer[id]], cl = Math.cos(Ly.rows[B.row[id]].lat);
         if (Math.abs(Math.atan2(Math.sin(lon), Math.cos(lon))) * Ly.rm * cl < Z.gapW * .55) w1srKill(id, null); }
       P.dirty = true; W1SR.stat.solvedAt = +clock.toFixed(1); } } };
-setTimeout(() => { if (window.JAX) window.JAX.w1sr = { W1SR, W1SPZ, carve: w1srCarve, solid: w1srSolid, build: w1srBuild, core: w1srCoreHit }; }, 0);
+setTimeout(() => { if (window.JAX) window.JAX.w1sr = { W1SR, W1SPZ, reset: () => W1SR.pz && W1SR.pz.reset && W1SR.pz.reset(), carve: w1srCarve, solid: w1srSolid, build: w1srBuild, core: w1srCoreHit }; }, 0);
