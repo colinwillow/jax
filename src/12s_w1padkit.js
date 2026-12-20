@@ -11,7 +11,7 @@
 //    flicker / pulse by VERTEX COLOUR, never by a new material: 0 new programs in play (the three materials are drawn once under the loader: W1PK.warm).
 // Part ids (the sheet's order): START pad -- deck, rimBlock, rimCorner, innerRing, edgeStrip, holoPost, holoPanel, keel, thruster, plume, bridge;
 // EXIT saucer -- tier, tierBlock, collar, well, ringBeam, beamRing, fin, segment, walkway, pod; LAUNCHER -- lchBase, lchBarrel, lchCheek.
-const W1PK = { on: /[?&]sb=w1parts\b/.test(location.search), N: 1024, C: 4, parts: {}, built: false, err: null, shelf: [], t: 0 };
+const W1PK = { on: /[?&]sb=w1parts\b/.test(location.search), N: 1024, C: 4, parts: {}, built: false, err: null, shelf: [], asm: [], t: 0 };
 // ---- THE ATLAS: 16 cells (index = row * 4 + col; v up from the bottom like three's uvs)
 const W1PKCELL = { stone: 0, stoneDark: 1, deck: 2, metal: 3, light: 4, holoA: 5, holoB: 6, holoC: 7, plume: 8, ringDash: 9, windows: 10, chevron: 11, under: 12, nozzle: 13, cable: 14, trimTile: 15 };
 function w1pkPaint(imgs = {}) { const N = W1PK.N, S = N / W1PK.C, cv = W1PK.cv || (W1PK.cv = document.createElement('canvas')); cv.width = cv.height = N; const g = cv.getContext('2d');
@@ -58,7 +58,7 @@ function w1pkLoad() { w1pkPaint(); const imgs = {}, want = { concrete: 'textures
   for (const [k, u] of Object.entries(want)) { const im = new Image(); im.onload = () => { imgs[k] = im; if (++n === 2) w1pkPaint(imgs); }; im.onerror = () => { if (++n === 2) w1pkPaint(imgs); }; im.src = u; } }
 // ---- THE THREE SHARED MATERIALS (made at load, drawn under the loader: W1PK.warm)
 function w1pkMats() { if (W1PK.M) return W1PK.M; if (!W1PK.tex) w1pkLoad();
-  const M = W1PK.M = { body: new THREE.MeshStandardMaterial({ map: W1PK.tex, vertexColors: true, roughness: .72, metalness: .14, side: THREE.DoubleSide, emissive: 0xffffff, emissiveMap: W1PK.tex, emissiveIntensity: .16 }),   /* (a faint self-light from the paint: the stone's painted detail still reads at night) */
+  const M = W1PK.M = { body: new THREE.MeshStandardMaterial({ map: W1PK.tex, vertexColors: true, roughness: .72, metalness: .14, side: THREE.DoubleSide, emissive: 0xffffff, emissiveMap: W1PK.tex, emissiveIntensity: .3 }),   /* (the paint's own self-light: the stone's painted detail still reads at night -- 2306's .16 went black) */
     glow: new THREE.MeshBasicMaterial({ map: W1PK.tex, vertexColors: true, toneMapped: false, side: THREE.DoubleSide }),
     add: new THREE.MeshBasicMaterial({ map: W1PK.tex, vertexColors: true, toneMapped: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }) };
   M.body.name = 'w1 kit body'; M.glow.name = 'w1 kit glow'; M.add.name = 'w1 kit add'; M.body.userData.noAccent = 1; return M; }
@@ -173,9 +173,65 @@ const W1PKP = {
 function w1pkMeshes(P, parent) { const M = w1pkMats(), out = []; for (const k of ['body', 'glow', 'add']) { if (!P[k].length) continue; const m = new THREE.Mesh(mergeGeometries(P[k]), M[k]); m.name = 'w1 kit ' + k; if (k === 'body') m.castShadow = m.receiveShadow = true; if (k === 'add') m.renderOrder = 4; parent.add(m); out.push(m); } return out; }
 function w1pkCost(list) { let d = 0, t = 0; for (const m of list) { d++; const g = m.geometry; t += (g.index ? g.index.count : g.attributes.position.count) / 3; } return { draws: d, tris: Math.round(t) }; }
 // ---- WARM: the three materials drawn once under the loader (a tiny triangle each, far under the world): their programs exist before play
-function w1pkWarm() { if (W1PK.warmG) return; const M = w1pkMats(), g = new THREE.Group(); g.name = 'w1 kit warm'; g.position.set(0, -4000, 0); for (const k of ['body', 'glow', 'add']) { const t = w1pkFix(new THREE.PlaneGeometry(.01, .01)); const m = new THREE.Mesh(t, M[k]); m.frustumCulled = false; m.castShadow = k === 'body'; g.add(m); }
-  scene.add(g); W1PK.warmG = g; setTimeout(function drop() { if (typeof WARMUP !== 'undefined' && (WARMUP.hold || selecting)) { setTimeout(drop, 2000); return; } setTimeout(() => { scene.remove(g); }, 4000); }, 6000); }   /* (removed a few s into play) */
-try { w1pkWarm(); } catch (e) { W1PK.err = String(e && e.message || e); }
+function w1pkWarm() { if (W1PK.warmG) return; const M = w1pkMats(), g = new THREE.Group(); g.name = 'w1 kit warm'; g.position.set(0, -4000, 0); for (const k of ['body', 'glow', 'add']) { const t = w1pkFix(new THREE.PlaneGeometry(.01, .01)); const m = new THREE.Mesh(t, M[k]); m.frustumCulled = false; m.castShadow = m.receiveShadow = k === 'body'; /* (the exact variant play draws: the body casts AND receives -- 2306's warm missed the receive variant, A/B on 2308) */ g.add(m); }
+  scene.add(g); W1PK.warmG = g; try { giSweep(g); kSweep(g); } catch (e) {}   /* (the game's own material patches -- GI + the look -- on now, so the loader compiles the variant play draws; 2308's A/B: without them the body recompiled in play) */ setTimeout(function drop() { if (typeof WARMUP !== 'undefined' && (WARMUP.hold || selecting)) { setTimeout(drop, 2000); return; } setTimeout(() => { scene.remove(g); }, 4000); }, 6000); }   /* (removed a few s into play) */
+W1PK.warmOn = !/[?&]w1pkwarm=0\b/.test(location.search);   /* (A/B: ?w1pkwarm=0 skips the loader warm -- the kit's compiles then show in play, JAX.CPROG.log) */
+try { if (W1PK.warmOn) w1pkWarm(); } catch (e) { W1PK.err = String(e && e.message || e); }
+
+// ================================================================ STEP 2: SUB-ASSEMBLIES -- parts snapped together. An assembly = { stat: part (merged, transformed), movers: { key: { part, pivot } },
+// ranges } ; w1pkAsmMesh(A, parent) -> its static meshes (<= 3) + a group per mover. Snap rule: the 0.5 m grid; quarter / eighth turns round its own origin.
+function w1pkAsm() { const A = { stat: w1pkPart(), movers: {}, ranges: {} }; A.add = (id, o, m) => { A.stat.merge(W1PKP[id](o || {}), m); return A; };
+  A.mover = (key, pivot) => (A.movers[key] = A.movers[key] || { part: w1pkPart(), pivot: pivot || [0, 0, 0] }).part;
+  A.mark = (key, kind) => { const n = A.stat[kind].reduce((a, g) => a + g.attributes.position.count, 0); (A.ranges[key] = A.ranges[key] || []).push(n); return n; };   /* (a vertex range of the merged static mesh: [start, end] once closed) */
+  return A; }
+const W1PKA = {
+  // START: one side of the octagon -- chunky rim blocks of varied width / height (the voxel-ish silhouette), each with its light slot
+  rimSide: (o = {}) => { const A = w1pkAsm(), L = o.L || 11.4, W = [3.4, 2.3, 3.1, 2.6, 3.0]; let x = -L / 2, k = 0;
+    while (x < L / 2 - .4) { const w = Math.min(W[k % W.length], L / 2 - x), h = [1.6, 1.95, 1.5, 1.8][k % 4]; A.add('rimBlock', { w: w - .08, h, d: 1.5 + (k % 2) * .25 }, w1pkTRS(x + w / 2, (h - 1.6) * .5, 0)); x += w; k++; } return A; },
+  // START: a corner pier + its holo mount (the post on the pier, the panel tilted out over the deck edge)
+  cornerHolo: (o = {}) => { const A = w1pkAsm(); A.add('rimCorner', {}); A.add('holoPost', { h: o.h || 2.4 }, w1pkTRS(0, .95, 0));
+    A.add('holoPanel', { w: o.w || 2.6, h: o.ph || 1.6, cell: o.cell ?? W1PKCELL.holoA }, w1pkTRS(0, .95 + (o.h || 2.4) + .95, -.5, 0, -.18)); return A; },
+  // START: a thruster unit (nacelle + its light down)
+  thrusterUnit: (o = {}) => { const A = w1pkAsm(); A.add('thruster', {}); A.add('plume', { L: o.L || 9 }); return A; },
+  // START: the bridge run -- 4 m spans to the gap (lit lips), on again past it
+  bridgeRun: (o = {}) => { const A = w1pkAsm(), L = o.L || 20, g0 = o.g0 ?? 7.5, g1 = o.g1 ?? 12.5, w = o.w || 8;
+    for (const [a, b] of [[0, g0], [g1, L]]) for (let z = a; z < b - .05; z += 4) { const l = Math.min(4, b - z); A.add('bridge', { L: l - .06, w }, w1pkTRS(0, 0, z + l / 2)); }
+    for (const z of [g0 - .2, g1 + .2]) A.stat.put('glow', new THREE.BoxGeometry(w - .5, .08, .16).translate(0, .04, z), W1PKCELL.light, W1PKC.cyan); return A; },
+  // SAUCER: a tier ring -- the stepped deck + its ring of chunky blocks (lit window slabs every other)
+  tierRing: (o = {}) => { const A = w1pkAsm(), R = o.R || 14, n = o.n || 18; A.add('tier', { R, h: o.h || 1.6 });
+    for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2; A.add('tierBlock', { w: 2 * Math.PI * R / n - .25, h: 1.3 + (k % 3) * .2, d: 1.4, win: k % 2 === 0 }, w1pkTRS(Math.sin(a) * (R - .5), -.2, Math.cos(a) * (R - .5), a)); } return A; },
+  // SAUCER: the launch core -- the collar, the well, the beam, and its RINGS (a mover: they spin up as the segments light)
+  launchCore: (o = {}) => { const A = w1pkAsm(), H = o.H || 26; A.add('collar', { R: 5.2 }); A.add('well', { R: 4.4 }); A.add('ringBeam', { H, R0: 3.2 });
+    const rg = A.mover('rings', [0, 0, 0]); [[.3, 4.4], [.5, 5.2], [.7, 6.0], [.9, 6.8]].forEach(([u, r]) => rg.merge(W1PKP.beamRing({ R: r }), w1pkTRS(0, H * u, 0))); return A; },
+  // SAUCER: a fin mount -- the pedestal, the hinge, and the FIN (a mover: the docking arm swings in / out about the hinge)
+  finMount: (o = {}) => { const A = w1pkAsm(); A.stat.put('body', w1pkLathe([[1.9, 0], [1.9, .9], [1.6, 1.2], [0, 1.2]], 8, Math.PI / 8), W1PKCELL.stoneDark); A.stat.put('body', new THREE.CylinderGeometry(.35, .35, 2.4, 10).rotateZ(Math.PI / 2).translate(0, 1.4, 0), W1PKCELL.metal);
+    A.mover('arm', [0, 1.4, 0]).merge(W1PKP.fin({ H: o.H || 9 }), w1pkTRS(0, -.2, 0)); return A; },
+  // SAUCER: the segment ring -- 5 power segments round the well; each one's lit face is a range (dead -> pink one by one)
+  segmentRing: (o = {}) => { const A = w1pkAsm(), n = 5; for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2, s0 = A.mark('seg' + k, 'glow'); A.add('segment', { da: Math.PI * 2 / n * .8 }, w1pkTRS(0, 0, 0, a)); A.ranges['seg' + k] = [s0, A.mark('_', 'glow')]; } return A; },
+  // SAUCER: the walkway + its three floating steps (9 m apart: a run double jump each, MOVE_TABLE)
+  walkSteps: (o = {}) => { const A = w1pkAsm(); A.add('walkway', { L: 7 }); for (let k = 0; k < 3; k++) { const z = -3.5 - 6 - k * 9;
+      A.stat.put('body', w1pkLathe([[1.9, 0], [1.9, -.3], [1.5, -.6], [.6, -1.8], [0, -2]], 8, Math.PI / 8).translate(0, 0, z), W1PKCELL.stoneDark); A.stat.put('body', w1pkFlat(0, 1.9, 8, Math.PI / 8, Math.PI * 2, 0).translate(0, 0, z), W1PKCELL.deck);
+      A.stat.put('glow', w1pkLathe([[1.92, -.12], [1.92, -.22]], 8, Math.PI / 8).translate(0, 0, z), W1PKCELL.light, W1PKC.pink); } return A; },
+  // SAUCER: the under cluster -- block pods + a thruster pair with their light
+  underCluster: (o = {}) => { const A = w1pkAsm(); for (const [x, z] of [[-3, 0], [3, 0], [0, 3]]) A.add('pod', {}, w1pkTRS(x, 0, z)); for (const x of [-1.4, 1.4]) { A.add('thruster', {}, w1pkTRS(x, -1.2, -2)); A.add('plume', { L: 8 }, w1pkTRS(x, -1.2, -2)); } return A; },
+  // LAUNCHER: the assembled cannon -- base + cheek plates (static), the BARREL a mover (it tilts to its aim and recoils on the shot)
+  launcher: (o = {}) => { const A = w1pkAsm(); A.add('lchBase', {}); for (const sd of [-1, 1]) A.add('lchCheek', {}, w1pkTRS(sd * 1.95, .6, 0));
+    A.mover('barrel', [0, 1.2, 0]).merge(W1PKP.lchBarrel(), w1pkTRS(0, -.6, 0)); return A; },
+};
+function w1pkAsmMesh(A, parent) { const out = { meshes: w1pkMeshes(A.stat, parent), movers: {} }; for (const [k, Mv] of Object.entries(A.movers)) { const g = new THREE.Group(); g.position.set(...Mv.pivot); parent.add(g); out.movers[k] = { g, meshes: w1pkMeshes(Mv.part, g) }; } out.all = out.meshes.concat(...Object.values(out.movers).map(m => m.meshes)); return out; }
+// a mesh's colour multiplied by k over [a, b) (b = all): flicker / fade / lighting by vertex colour, never a new material
+function w1pkTint(m, k, a = 0, b = Infinity, to) { const ca = m.geometry.attributes.color; if (!m.userData.c0) m.userData.c0 = ca.array.slice(); const c0 = m.userData.c0, e = Math.min(ca.count, b);
+  for (let i = a; i < e; i++) { if (to) ca.setXYZ(i, to[0] * k, to[1] * k, to[2] * k); else ca.setXYZ(i, c0[i * 3] * k, c0[i * 3 + 1] * k, c0[i * 3 + 2] * k); } ca.needsUpdate = true; }
+const W1PKASHEET = [['start', ['rimSide', 'cornerHolo', 'thrusterUnit', 'bridgeRun']], ['saucer', ['tierRing', 'launchCore', 'finMount', 'segmentRing', 'walkSteps', 'underCluster', 'launcher']]];
+// the assemblies' motion on the shelf (each its own beat, a 6 s cycle): the holo FLICKERS ON (as when she lands), the rings SPIN UP, the arm SWINGS in,
+// the segments LIGHT one by one, the barrel TILTS + RECOILS, the plumes breathe
+function w1pkAsmTick(S, t) { const u = (t % 6) / 6, M = W1PK.M, add = S.o.meshes.find(m => m.material === M.add), glow = S.o.meshes.find(m => m.material === M.glow);
+  if (S.id === 'cornerHolo' && add) { const k = u < .12 ? (Math.random() < u / .12 ? 1 : .1) : u < .9 ? .85 + .15 * Math.sin(t * 11) : 1 - (u - .9) / .1; w1pkTint(add, k); }
+  if ((S.id === 'thrusterUnit' || S.id === 'underCluster') && add) w1pkTint(add, .75 + .25 * Math.sin(t * 7) + .08 * Math.sin(t * 23));
+  if (S.id === 'launchCore') { const rg = S.o.movers.rings, sp = u < .5 ? u * 2 : 1; rg.g.rotation.y += S.dt * (.3 + 3.2 * sp * sp); for (const m of rg.meshes) w1pkTint(m, .25 + .75 * sp); if (add) w1pkTint(add, .3 + .7 * sp); }
+  if (S.id === 'finMount') { const a = u < .4 ? u / .4 : u < .6 ? 1 : u < .9 ? 1 - (u - .6) / .3 : 0, e = a * a * (3 - 2 * a); S.o.movers.arm.g.rotation.x = -.55 + .55 * e; }
+  if (S.id === 'segmentRing' && glow) for (let k = 0; k < 5; k++) { const [a, b] = S.A.ranges['seg' + k]; w1pkTint(glow, 1, a, b, u * 6 > k + .5 ? W1PKC.pink : W1PKC.dead); }
+  if (S.id === 'launcher') { const b = S.o.movers.barrel.g, k = u < .5 ? u / .5 : 1, e = k * k * (3 - 2 * k); b.rotation.x = .62 * e; const r = u > .55 && u < .62 ? (u - .55) / .07 : u >= .62 && u < .8 ? 1 - (u - .62) / .18 : 0; b.position.y = 1.2 - .45 * r; } }
 // ================================================================ THE PARTS SHEET (?sb=w1parts): every part on its own plinth, in rows (start pad / saucer / launcher), alive
 const W1PKSHEET = [
   ['start', [['deck', {}], ['rimBlock', {}], ['rimCorner', {}], ['innerRing', { R: 3.2 }], ['edgeStrip', {}], ['holoPost', {}], ['holoPanel', {}], ['keel', { R: 4.2 }], ['thruster', {}], ['plume', { L: 6 }], ['bridge', {}]]],
@@ -183,20 +239,27 @@ const W1PKSHEET = [
   ['launcher', [['lchBase', {}], ['lchBarrel', {}], ['lchCheek', {}]]],
 ];
 function w1pkSheet() { W1PK.built = true; W1PK.prog0 = renderer.info.programs ? renderer.info.programs.length : 0;   /* (the programs linked before the sheet: any growth after = compiled in play) */ const P = player, Y = 300, O = new THREE.Vector3(0, Y, 900), M = w1pkMats(); W1PK.O = O;
-  const floor = new THREE.Mesh(w1pkFix(w1pkUV(new THREE.BoxGeometry(150, 1, 70), W1PKCELL.metal)), M.body); floor.position.set(O.x + 50, Y - .5, O.z + 8); floor.receiveShadow = true; scene.add(floor);
-  STATIC.push({ min: new THREE.Vector3(O.x - 25, Y - 1, O.z - 27), max: new THREE.Vector3(O.x + 125, Y, O.z + 43), m: null, surf: 'metal' });
+  const floor = new THREE.Mesh(w1pkFix(w1pkUV(new THREE.BoxGeometry(170, 1, 190), W1PKCELL.metal)), M.body); floor.position.set(O.x + 60, Y - .5, O.z + 68); floor.name = 'w1 kit sandbox floor'; floor.receiveShadow = floor.castShadow = true; scene.add(floor);
+  STATIC.push({ min: new THREE.Vector3(O.x - 25, Y - 1, O.z - 27), max: new THREE.Vector3(O.x + 145, Y, O.z + 163), m: null, surf: 'metal' });
+  // (step 2) the ASSEMBLIES: two more shelves behind the parts
+  W1PKASHEET.forEach(([row, list], ri) => { let x = 0; list.forEach(id => { const span = { rimSide: 14, cornerHolo: 8, thrusterUnit: 8, bridgeRun: 12, tierRing: 32, launchCore: 16, finMount: 9, segmentRing: 20, walkSteps: 12, underCluster: 12, launcher: 9 }[id] || 10; x += span / 2;
+    const g = new THREE.Group(), up = ['thrusterUnit', 'underCluster'].includes(id) ? 11 : ['rimSide', 'cornerHolo'].includes(id) ? 1.7 : id === 'walkSteps' ? 2.5 : 0; g.position.set(O.x + x, Y + up, O.z + 75 + ri * 45); if (id === 'bridgeRun') g.rotation.y = Math.PI / 2; if (id === 'walkSteps') g.rotation.y = -Math.PI / 2; scene.add(g);
+    const A = W1PKA[id](), o = w1pkAsmMesh(A, g); W1PK.asm.push({ row, id, g, A, o, cost: w1pkCost(o.all), x: g.position.x, z: g.position.z, up, dt: 0 }); x += span / 2; }); });
   W1PKSHEET.forEach(([row, list], ri) => { let x = 0; list.forEach(([id, o]) => { const span = id === 'deck' ? 28 : ['keel', 'tier', 'walkway', 'segment', 'bridge'].includes(id) ? 12 : 7; x += span / 2;
     const g = new THREE.Group(); g.position.set(O.x + x, Y + (['keel', 'thruster', 'plume', 'pod', 'well'].includes(id) ? 8 : id === 'rimBlock' || id === 'rimCorner' || id === 'innerRing' ? 1.7 : 0), O.z + ri * 22); scene.add(g);
     const part = W1PKP[id](o), meshes = w1pkMeshes(part, g); const c = w1pkCost(meshes); W1PK.shelf.push({ row, id, g, meshes, cost: c, x: g.position.x, z: g.position.z }); x += span / 2; }); });
   P.pos.set(O.x - 10, Y + .2, O.z + 8); P.vel.set(0, 0, 0); camYaw = P.yaw = Math.PI / 2; P.safe = P.pos.clone(); try { ENEMY.on = false; enemyHide(); } catch (e) {} }
+// (A/B) ?w1pklate=1: the sheet is built only 2 s after the play loader has faded -- in PLAY, where JAX.CPROG counts compiles (with ?w1pkwarm=0 they show; warmed, none)
+W1PK.late = /[?&]w1pklate=1\b/.test(location.search);
+function w1pkLateOk(dt) { if (!W1PK.late) return true; if (typeof PLOAD === 'undefined' || !PLOAD.fade) return false; W1PK.lateT = (W1PK.lateT || 0) + dt; return W1PK.lateT > 2; }
 // alive on the shelf: the holo screens flicker on, the plumes breathe, the beam ring spins, the barrel recoils, the segment lights and dies
-function w1pkTick(dt) { W1PK.t += dt; const t = W1PK.t;
+function w1pkTick(dt) { W1PK.t += dt; const t = W1PK.t; for (const S of W1PK.asm) { S.dt = dt; w1pkAsmTick(S, t); }
   for (const S of W1PK.shelf) { if (S.id === 'beamRing') S.g.rotation.y += dt * (1.2 + Math.sin(t * .5) * .8);
     if (S.id === 'lchBarrel') { const u = (t % 3) / 3, k = u < .08 ? u / .08 : u < .3 ? 1 - (u - .08) / .22 : 0; S.g.position.y = W1PK.O.y - .5 * k; }
     for (const m of S.meshes) { if (m.material !== W1PK.M.add && !(S.id === 'segment' && m.material === W1PK.M.glow)) continue; const ca = m.geometry.attributes.color; if (!m.userData.c0) m.userData.c0 = ca.array.slice();
       const c0 = m.userData.c0; let k = 1; if (S.id === 'holoPanel') { const ph = (t % 4); k = ph < .6 ? (Math.random() < ph / .6 ? 1 : .15) : .85 + .15 * Math.sin(t * 9); } else if (S.id === 'plume' || S.id === 'ringBeam') k = .8 + .2 * Math.sin(t * 6 + S.x); else if (S.id === 'segment') k = (t % 4) < 2 ? 1 : 0;
       if (S.id === 'segment') { for (let i = 0; i < ca.count; i++) ca.setXYZ(i, ...(k ? W1PKC.pink : W1PKC.dead)); } else for (let i = 0; i < ca.array.length; i++) ca.array[i] = c0[i] * k; ca.needsUpdate = true; } } }
-update = (up => function (dt) { const r = up.apply(this, arguments); try { if (W1PK.on && !W1PK.built && model && !selecting) w1pkSheet(); if (W1PK.built && !selecting) { w1pkTick(dt); if (scene.fog) { scene.fog.near = Math.max(scene.fog.near, 120); scene.fog.far = Math.max(scene.fog.far, 600); } } }
+update = (up => function (dt) { const r = up.apply(this, arguments); try { if (W1PK.on && !W1PK.built && model && !selecting && w1pkLateOk(dt)) w1pkSheet(); if (W1PK.built && !selecting) { w1pkTick(dt); if (scene.fog) { scene.fog.near = Math.max(scene.fog.near, 120); scene.fog.far = Math.max(scene.fog.far, 600); } } }
   catch (e) { if (!W1PK.err) { W1PK.err = String(e && e.stack || e).slice(0, 300); console.warn('w1 pad kit', e); } } return r; })(update);
-setTimeout(() => { if (window.JAX) window.JAX.w1pk = { W1PK, P: W1PKP, part: (id, o) => W1PKP[id](o || {}), sheet: () => W1PK.shelf.map(S => ({ row: S.row, id: S.id, ...S.cost, at: [S.x, S.z] })), err: () => W1PK.err, time: m => { try { setTime(m); } catch (e) {} return TIME.mode; } };
+setTimeout(() => { if (window.JAX) window.JAX.w1pk = { W1PK, P: W1PKP, part: (id, o) => W1PKP[id](o || {}), sheet: () => W1PK.shelf.map(S => ({ row: S.row, id: S.id, ...S.cost, at: [S.x, S.z] })), asm: () => W1PK.asm.map(S => ({ row: S.row, id: S.id, ...S.cost, at: [S.x, S.z], up: S.up, movers: Object.keys(S.A.movers) })), warmOn: () => W1PK.warmOn, err: () => W1PK.err, time: m => { try { setTime(m); } catch (e) {} return TIME.mode; } };
   if (typeof perfRow !== 'function' || !W1PK.on) return; const d = document.createElement('div'), l = () => { const s = W1PK.shelf, tot = w1pkCost(s.flatMap(S => S.meshes)); d.textContent = 'W1 PADS PARTS SHEET: ' + s.length + ' parts, ' + tot.draws + ' draws / ' + tot.tris + ' tris on the shelf (3 shared materials)' + (W1PK.err ? ' | ERR ' + W1PK.err : ''); }; l(); setInterval(l, 2000); perfRow('MISC', d); }, 0);
