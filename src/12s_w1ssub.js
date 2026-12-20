@@ -63,13 +63,12 @@ function w1ssBuild(ctx, SA, f, i0, j0, o = {}) { const P = w1spNew(), kids = [],
     if (v === 'x') { w1ssTile(P, ctx, f, i, j, -.75, W1SPC.metalD, 'metal'); continue; }   /* a RECESS: a sunken metal floor (a part sits in it) */ const tone = R(), tint = v === 'd' || tone < .25 ? W1SPC.stoneD : tone > .85 ? [1.08, 1.04, 1.12] : W1SPC.stone; w1ssTile(P, ctx, f, i, j, h, tint);
     if (v === 'v') { const F = w1ssFrame(ctx, f, i + .5, j + .5, h); const V = w1spPart('tile', { v: 'vent' }); for (const k of ['metal', 'glow']) for (const g of V.bins[k]) { const gg = g.clone(); gg.applyMatrix4(new THREE.Matrix4().makeTranslation(0, -.62, 0)); gg.applyMatrix4(F.m); P.bins[k].push(gg); } }
     if (h > .01) { const F = w1ssFrame(ctx, f, i + .5, j + .5, 0), w = 2 * Math.PI * ctx.R / 4 / W1ST.N; cols.push({ p: F.p.clone().addScaledVector(F.n, (h - .3) / 2 - .15), q: F.q.clone(), hx: w / 2, hy: (h + .3) / 2, hz: w / 2 }); } }
-  for (const run of SA.seams || []) w1ssSeam(P, ctx, f, run.map(([x, y]) => [i0 + x, j0 + y]));
+  for (const run of SA.seams || []) w1ssSeam(P, ctx, f, run.map(([x, y]) => [i0 + x, j0 + y]), o.seamBin || 'seam');
   for (const run of SA.seams2 || []) w1ssSeam(P, ctx, f, run.map(([x, y]) => [i0 + x, j0 + y]), 'seam2');
   for (const [kind, x, y, op] of SA.props || []) { const hh = op.h || (over.get(Math.floor(x) + ',' + Math.floor(y)) || [0, 0, 0])[2] || 0, F = w1ssFrame(ctx, f, i0 + x, j0 + y, hh + (op.sink || 0));
     const m = F.m.clone().multiply(new THREE.Matrix4().makeRotationY((op.ry || 0) * Math.PI / 2)); if (op.at) m.multiply(new THREE.Matrix4().makeTranslation(0, op.at, 0));
     const part = w1spPart(kind, op);
-    if (op.mover || op.node || kind === 'port' || part.anim.length) { const S = w1spMesh(part, {}); S.g.matrixAutoUpdate = false; S.g.matrix.copy(m); kids.push({ S, m, kind });
-      if (kind === 'house' || kind === 'tower') {} continue; }
+    if (op.mover || op.node || kind === 'port' || part.anim.length) { if (o.raw) { kids.push({ P: part, m, kind }); continue; } const S = w1spMesh(part, {}); S.g.matrixAutoUpdate = false; S.g.matrix.copy(m); kids.push({ S, m, kind }); continue; }   /* o.raw: the part itself (the finished ball instances its movers) */
     for (const k of Object.keys(part.bins)) for (const g of part.bins[k]) { const gg = g.clone(); gg.applyMatrix4(m); P.bins[k].push(gg); }
     if (kind === 'house' || kind === 'tower' || kind === 'outcrop') { const bx = kind === 'house' ? [op.w || 5, op.h || 4.2, op.d || 4.4] : kind === 'tower' ? [op.w || 3.6, op.h || 8, op.w || 3.6] : [3.2, 2.7, 3.2]; cols.push({ p: new THREE.Vector3(0, bx[1] / 2, 0).applyMatrix4(m), q: F.q.clone(), hx: bx[0] / 2, hy: bx[1] / 2, hz: bx[2] / 2 }); } }
   return { P, kids, cols }; }

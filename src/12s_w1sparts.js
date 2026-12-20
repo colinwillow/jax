@@ -63,6 +63,8 @@ function w1spFin(geo, tint, m) { if (geo.index) geo = geo.toNonIndexed(); if (m)
 // a CHAMFERED box: w x h x d, base at y = 0, every edge bevelled b m (a rect extruded with a one-step bevel: ~28 tris, UVs in metres)
 function w1spBox(w, h, d, b = .1) { b = Math.min(b, w / 3, h / 3, d / 3); const s = new THREE.Shape(); const x = w / 2 - b, z = d / 2 - b; s.moveTo(-x, -z); s.lineTo(x, -z); s.lineTo(x, z); s.lineTo(-x, z); s.closePath();
   const g = new THREE.ExtrudeGeometry(s, { depth: Math.max(.001, h - 2 * b), bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 1, curveSegments: 1 }); g.rotateX(-Math.PI / 2); g.translate(0, b, 0); return g; }
+// the same box, plain (12 tris) when lo -- small trims on the finished ball
+function w1spB(w, h, d, b, lo) { return lo ? new THREE.BoxGeometry(w, h, d).translate(0, h / 2, 0) : w1spBox(w, h, d, b); }
 // a chamfered ring / collar by lathe (an n-sided turned profile [r, y] list), UVs in metres round it
 // face-planar UVs (each triangle projected on its dominant axis, metres x k): no stretched seams on a ball
 function w1spPlanarUV(g, k = 1) { if (g.index) g = g.toNonIndexed(); const p = g.attributes.position, uv = new Float32Array(p.count * 2), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3();
@@ -114,7 +116,7 @@ const W1SPK = {
   // SMALL BUILDINGS (voxel stone, never a bare box): a HOUSE (chamfered block, two lit window bays a face in metal frames, a door, a parapet, a roof unit
   //   with a fan grille, a pink neon strip on the top edge) and a TOWER (stacked window rows, a setback, an antenna mast with a lit tip)
   house(P, o) { const w = o.w || 5, d = o.d || 4.4, h = o.h || 4.2; w1spAdd(P, 'stone', w1spBox(w, h, d, .16), W1SPC.stone);
-    const win = (x, y, z, ry) => { const m = w1spM(x, y, z, 0, ry); w1spAdd(P, 'metal', w1spBox(1.05, 1.15, .14, .03), W1SPC.metalD, m); w1spAdd(P, 'glow', w1spBox(.85, .95, .06, .01), (x + y + z) % 2 > 1 ? W1SPC.cyan : W1SPC.pink, m.clone().multiply(w1spM(0, .1, .06))); w1spAdd(P, 'metal', w1spBox(.06, .95, .08, .01), W1SPC.metal, m.clone().multiply(w1spM(0, .1, .1))); };
+    const win = (x, y, z, ry) => { const m = w1spM(x, y, z, 0, ry); w1spAdd(P, 'metal', w1spB(1.05, 1.15, .14, .03, o.lo), W1SPC.metalD, m); w1spAdd(P, 'glow', w1spB(.85, .95, .06, .01, o.lo), (x + y + z) % 2 > 1 ? W1SPC.cyan : W1SPC.pink, m.clone().multiply(w1spM(0, .1, .06))); if (!o.lo) w1spAdd(P, 'metal', w1spBox(.06, .95, .08, .01), W1SPC.metal, m.clone().multiply(w1spM(0, .1, .1))); };
     for (const [sx, sz, ry, L] of [[0, 1, 0, w], [0, -1, Math.PI, w], [1, 0, Math.PI / 2, d], [-1, 0, -Math.PI / 2, d]]) { const n = Math.max(1, Math.floor((L - 1) / 2)); for (let r = 0; r < Math.max(1, Math.floor((h - .8) / 2.1)); r++) for (let i = 0; i < n; i++) { if (sz === 1 && r === 0 && i === 0) continue; const u = (i - (n - 1) / 2) * 2;
         win(sx ? sx * (w / 2 + .02) : u, 1.2 + r * 2.1, sz ? sz * (d / 2 + .02) : u, ry); } }
     { const m = w1spM(-(Math.max(1, Math.floor((w - 1) / 2)) - 1), 0, d / 2 + .03); w1spAdd(P, 'metal', w1spBox(1.1, 2.1, .16, .04), W1SPC.metalD, m); w1spAdd(P, 'glow', w1spBox(.9, .08, .05, .01), W1SPC.cyan, m.clone().multiply(w1spM(0, 2.0, .08))); }
@@ -123,7 +125,7 @@ const W1SPK = {
     w1spAdd(P, 'metal', w1spBox(1.4, .8, 1.1, .08), W1SPC.metal, w1spM(w * .18, h, -d * .12)); w1spAdd(P, 'metal', w1spLathe([[.38, .8], [.42, .86], [.38, .9], [0, .9]], 8), W1SPC.metalD, w1spM(w * .18, h, -d * .12)); },
   tower(P, o) { const w = o.w || 3.6, h = o.h || 8; w1spAdd(P, 'stone', w1spBox(w, h, w, .16), W1SPC.stone); w1spAdd(P, 'stone', w1spBox(w * .7, 2.2, w * .7, .14), W1SPC.stoneD, w1spM(0, h, 0));
     for (let r = 0; r < Math.floor((h - 1) / 1.8); r++) for (const [sx, sz, ry] of [[0, 1, 0], [0, -1, Math.PI], [1, 0, Math.PI / 2], [-1, 0, -Math.PI / 2]]) { const m = w1spM(sx * (w / 2 + .02), 1.1 + r * 1.8, sz * (w / 2 + .02), 0, ry);
-      w1spAdd(P, 'metal', w1spBox(w * .62, .9, .12, .03), W1SPC.metalD, m); w1spAdd(P, 'glow', w1spBox(w * .5, .7, .05, .01), r % 3 === 1 ? W1SPC.pink : W1SPC.cyan, m.clone().multiply(w1spM(0, .1, .05))); }
+      w1spAdd(P, 'metal', w1spB(w * .62, .9, .12, .03, o.lo), W1SPC.metalD, m); w1spAdd(P, 'glow', w1spB(w * .5, .7, .05, .01, o.lo), r % 3 === 1 ? W1SPC.pink : W1SPC.cyan, m.clone().multiply(w1spM(0, .1, .05))); }
     w1spAdd(P, 'seam', w1spBox(.08, h - .6, .08, .01), W1SPC.cyan, w1spM(w / 2 + .03, .3, w / 2 + .03)); w1spAdd(P, 'seam', w1spBox(.08, h - .6, .08, .01), W1SPC.cyan, w1spM(-w / 2 - .03, .3, -w / 2 - .03));
     w1spAdd(P, 'metal', new THREE.CylinderGeometry(.06, .1, 3, 6).translate(0, h + 2.2 + 1.5, 0), W1SPC.metal); w1spAdd(P, 'metal', w1spBox(.8, .1, .1, .03), W1SPC.metal, w1spM(0, h + 3.6, 0)); w1spAdd(P, 'glow', new THREE.OctahedronGeometry(.16, 0).translate(0, h + 5.25, 0), W1SPC.pink); },
   // GREENERY: a voxel TREE (a chamfered trunk, three stepped leaf blocks), a BUSH, a GRASS tuft cluster (thin leaf blades), a hanging VINE (leaf cubes down a wall)
