@@ -32,18 +32,22 @@ try { const p = await b.newPage({ viewport: { width: 1280, height: 720 } }); con
        ahead (w1coreshot's climb rule), and the chain keeps going face to face (the tall: the 10 m ledge, then the tower). Each test: the grounded heights she
        stood on, her peak, the face tops. */
     R.climb = await p.evaluate(() => __ev(`(async () => { const H = W1BD.blk.houses, out = [], sleep = () => new Promise(r => requestAnimationFrame(() => r())), P = player; JAX.dt = 1 / 30;
-      const tests = [['low 8.5 m', 5, [.3, .7]], ['mid 12 m (corner)', 4, [.25]], ['tall 21 m: ledge 10 m + tower', 2, [.3, .7]]];
-      for (const [name, hi, xs] of tests) for (const fx of xs) { const h = H[hi], b = h.b, R0 = h.roofs[0], dir = b.street === 0 ? 1 : -1, faces = h.roofs.map(q => ({ z: dir > 0 ? q.z0 : q.z1, top: q.top + (q === R0 && b.pod ? 0 : .5) }));
-        const x = R0.x0 + (R0.x1 - R0.x0) * fx, Y = W1BD.blk.O.y; for (const k in keys) keys[k] = false; W1B.home.hold = 0;
-        P.pos.set(x, Y + .2, faces[0].z - dir * 9); P.vel.set(0, 0, 0); P.yaw = camYaw = dir > 0 ? 0 : Math.PI; P.grounded = true; P.wr = null; JET.fuel = 0; for (let q = 0; q < 10; q++) await sleep();
-        const res = { name, fx, faces: faces.map(f => +(f.top - Y).toFixed(2)), stood: [], peak: 0 }; let st = 0, cd = 0, last = -1;
-        for (let i = 0; i < 30 * 14; i++) { keys.KeyW = true; cd--; const f = faces[Math.min(st, faces.length - 1)], dist = (f.z - P.pos.z) * dir, hgt = P.pos.y - Y;
-          if (P.grounded && cd <= 0 && dist < 1.0 && dist > -.5) { input.jump = true; input.jumpSide = 'K'; cd = 14; }
+      if (!window.__sprP) { const _sh = sprintHeld; sprintHeld = (Q, w) => window.__spr ? (Q.grounded && !Q.kd && !(Q.slideT > 0) && w.length() > .3) : _sh(Q, w); window.__sprP = 1; }   /* (tools/movetable's sprint hook) */
+      const tests = [['low 8.5 m (run)', 0, 0, 0], ['low 8.5 m (run)', 5, 0, 0], ['mid 12 m (run)', 1, 0, 0], ['mid 12 m (sprint + lip tap)', 1, 1, 1], ['corner mid 12 m (sprint + lip tap)', 4, 1, 1], ['tall 20 m: ledge 10 + tower 9.5 (run)', 2, 0, 0], ['tall 20 m (sprint + lip tap)', 2, 1, 1]];
+      for (const [name, hi, spr, tap] of tests) { const h = H[hi], Sx = h.stripes; if (!Sx || !Sx.length) { out.push({ name, err: 'no stripe' }); continue; } const s0 = Sx[0], n = s0.n, Y = W1BD.blk.O.y, back = 9;
+        for (const k in keys) keys[k] = false; W1B.home.hold = 0; window.__spr = !!spr;
+        P.pos.set(s0.x + n[0] * back, Y + .2, s0.z + n[2] * back); P.vel.set(0, 0, 0); P.yaw = camYaw = Math.atan2(-n[0], -n[2]); P.grounded = true; P.wr = null; JET.fuel = 0; for (let q = 0; q < 10; q++) await sleep();
+        const faces = Sx.map(q => ({ x: q.x, z: q.z, top: q.top })), res = { name, faces: faces.map(f => +(f.top - Y).toFixed(2)), stood: [], peak: 0, wr: 0 }; let st = 0, cd = 0, last = -1, tapped = 0;
+        for (let i = 0; i < 30 * 14; i++) { keys.KeyW = true; cd--; const f = faces[Math.min(st, faces.length - 1)], dist = (P.pos.x - f.x) * n[0] + (P.pos.z - f.z) * n[2], hgt = P.pos.y - Y;
+          if (P.grounded && cd <= 0 && dist < 1.0 && dist > -.5) { input.jump = true; input.jumpSide = 'K'; cd = 14; tapped = 0; }
+          if (tap && P.wr && P.vel.y < 1.5 && tapped < 1) { input.jump = true; tapped++; } if (P.wr) res.wr++;
           await sleep(); res.peak = Math.max(res.peak, hgt);
-          if (P.grounded) { const g = Math.round(hgt * 10) / 10; if (Math.abs(g - last) > .4) { res.stood.push(g); last = g; } if (st < faces.length && hgt > faces[st].top - Y - .6) st++; if (st >= faces.length && hgt > faces[faces.length - 1].top - Y - .6) { res.top = true; break; } }
+          if (P.grounded) { const g = Math.round(hgt * 10) / 10; if (Math.abs(g - last) > .4) { res.stood.push(g); last = g; } while (st < faces.length && hgt > faces[st].top - Y - .6) st++; if (st >= faces.length) { res.top = true; break; } }
           if (P.pos.y < Y - 5) break; }
-        for (const k in keys) keys[k] = false; res.peak = +res.peak.toFixed(2); res.reached = st; out.push(res); }
+        for (const k in keys) keys[k] = false; window.__spr = false; res.peak = +res.peak.toFixed(2); res.reached = st + '/' + faces.length; out.push(res); }
       P.pos.set(W1B.deck.c.x, W1B.deck.Y + .2, W1B.deck.c.z - 6); W1B.home.p.copy(P.pos); return out; })()`)); log('climb');
+    { const sp = await p.evaluate(() => { const s = JAX.w1bld.W1BD.blk.houses[2].stripes[0], O = JAX.w1bld.W1B.bc; return [s.x - O.x, s.z - O.z, s.n]; });
+      cams.stripe = [[sp[0] + sp[2][0] * 4.5 - 6, 3, sp[1] + sp[2][2] * 4.5], [sp[0], 9, sp[1]], 64]; await shoot('stripe_tall_night', 'stripe'); }
     await p.evaluate(() => { __ev(`TIME.mode = 'DAY'`); }); await p.waitForTimeout(2500);
     const blasts = [['rowA', [.6, 4, -5.3]], ['tall', [17, 6, -5.3]], ['rowB', [-22, 2.2, 5.3]]]; R.blasts = [];
     for (const [k, [x, y, z]] of blasts) { const [q, l, f] = cams[k]; await p.evaluate(([q, l, f, B]) => { window.__cam = [[q[0] + B[0], q[1] + B[1], q[2] + B[2]], [l[0] + B[0], l[1] + B[1], l[2] + B[2]], f]; }, [q, l, f, B]); await p.waitForTimeout(1500);
