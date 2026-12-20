@@ -717,7 +717,7 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
 /* (1446) LOW: the core SFX decode AFTER spawn, one at a time (was all at once at the start of the play load -- the load-time peak his phone died in) */
 function sfxAfterSpawn() { const iv = setInterval(() => { if (selecting || (typeof WARMUP !== 'undefined' && WARMUP.hold)) return; clearInterval(iv); let L = []; try { L = (typeof sndHot === 'function' ? sndHot() : Object.keys(SNDRAW)).filter(n => SNDRAW[n] && !SND[n]); } catch (e) {}
   let i = 0; const st = setInterval(() => { if (i >= L.length) { clearInterval(st); return; } try { sndGet(L[i++]); } catch (e) {} }, 120); }, 500); }
-/* (2296) SHADOW WARM: a shadow-DEPTH program depends only on what a caster IS (skinned / instanced / batched, morph targets, its extra uv sets, the side,
+/* (2296) SHADOW WARM: a shadow-DEPTH program depends only on what a caster IS (skinned / instanced (+ per-instance colour, 2369) / batched, alpha test / map (its depth clone), morph targets, its extra uv sets, the side,
    an alpha-tested map, a displacement map) -- not on its look. One caster of every such kind in the scene is shown, made to cast, un-culled (and an empty
    instanced mesh given 1 instance) for ONE forced shadow redraw into a 4 x 4 target, then put back. Measured: the misses left after 2295 were such variants
    (a flyer's skinned depth, a debris family's instanced depth) whose casters were hidden, far (shadow cut by distance) or had no shadow pass that frame.
@@ -725,7 +725,7 @@ function sfxAfterSpawn() { const iv = setInterval(() => { if (selecting || (type
 const SHW = { on: (() => { try { return localStorage.getItem('jax.shwarm') !== '0'; } catch (e) { return true; } })(), runs: 0, reps: 0, n: 0, ms: 0 };
 function shWarm() { if (!SHW.on) return; const t0 = performance.now(), p0 = renderer.info.programs.length, seen = new Set(), reps = [];
   scene.traverse(o => { if (!o.isMesh || !o.geometry || !o.material || o.isLine || o.isPoints || o.isSprite) return; const g = o.geometry, A = g.attributes, ms = [].concat(o.material);
-    for (const m of ms) { if (!m || m.colorWrite === false && !m.depthWrite) continue; const k = [o.isSkinnedMesh ? 's' : '', o.isInstancedMesh ? 'i' : '', o.isBatchedMesh ? 'b' : '', g.morphAttributes && g.morphAttributes.position ? 'm' + g.morphAttributes.position.length : '', g.morphAttributes && g.morphAttributes.normal ? 'n' : '',
+    for (const m of ms) { if (!m || m.colorWrite === false && !m.depthWrite) continue; const k = [o.isSkinnedMesh ? 's' : '', o.isInstancedMesh ? 'i' + (o.instanceColor ? 'c' : '') : '', m.alphaTest > 0 ? 'at' : '', m.map ? 'mp' : '', m.alphaMap ? 'am' : '', o.isBatchedMesh ? 'b' : '', g.morphAttributes && g.morphAttributes.position ? 'm' + g.morphAttributes.position.length : '', g.morphAttributes && g.morphAttributes.normal ? 'n' : '',
       A.uv1 ? 'u1' : '', A.uv2 ? 'u2' : '', A.uv3 ? 'u3' : '', m.side, m.shadowSide, m.alphaTest > 0 && (m.map || m.alphaMap) ? 'a' : '', m.displacementMap ? 'd' : '', m.clipShadows && m.clippingPlanes && m.clippingPlanes.length ? 'c' + m.clippingPlanes.length : ''].join(',');
       if (seen.has(k)) continue; seen.add(k); reps.push(o); break; } });
   const back = [], up = new Set(); for (const o of reps) { back.push([o, o.castShadow, o.frustumCulled, o.isInstancedMesh ? o.count : -1]); o.castShadow = true; o.frustumCulled = false; if (o.isInstancedMesh && o.count === 0 && o.instanceMatrix.count > 0) o.count = 1;
