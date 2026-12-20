@@ -21,6 +21,13 @@ BL = {   # id: colour, axis it runs out along, its normal, the box (min, max), w
 # the CHANNELS: blade inner edge -> hub face (8 m wide beams; the slab's thickness across), one removed 8 m cell where the channel is long enough (not here: 16 m)
 CHAN = {'purple': ((U - 4, HUB[1] - T / 2, -HH - CH), (U + 4, HUB[1] + T / 2, -HH)), 'green': ((-HH - CH, HUB[1] - 4, -U - T / 2), (-HH, HUB[1] + 4, -U + T / 2)),
         'orange': ((-U - T / 2, HUB[1] - 4, HH), (-U + T / 2, HUB[1] + 4, HH + CH)), 'yellow': ((HH, HUB[1] - T / 2, U - 4), (HH + CH, HUB[1] + T / 2, U + 4))}
+# each channel runs 2 m INTO its blade: two rounded edges meeting end to end made a V-groove she stuck in (the route run, purple's channel); overlapped, the top is one plane
+_ov = {'purple': (2, -2), 'green': (0, -2), 'orange': (2, 2), 'yellow': (0, 2)}
+for _k, (_ax, _d) in _ov.items():
+    _a, _b = list(CHAN[_k][0]), list(CHAN[_k][1])
+    if _d < 0: _a[_ax] += _d
+    else: _b[_ax] += _d
+    CHAN[_k] = (tuple(_a), tuple(_b))
 FINAL = {'min': (-32, 196, -92), 'max': (32, 200, -28)}         # the final stage: 64 m deck, 116 m over the hub's top and OFF its axis (the launch rises clear of it, then lands on its north edge)
 PIECES = {'start': {'at': (U, HUB[1] + T / 2, -HH - CH - S - 14), 'bridge': None}, 'cube': {'c': HUB}, 'sphere': {'c': (-44, 60, 72)},
           'core': {'at': (0, 200, -64)}, 'exit': {'at': (0, 200, -106)}}
