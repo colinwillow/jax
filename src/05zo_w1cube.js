@@ -112,9 +112,23 @@ function w1cFam() { if (FAM.w1cube) return FAM.w1cube; const N = 128, cv = docum
    sandboxes the family is made now, at load: the loader's debris warm (10 warmDebris) covers every FAM key, and one warm SHARD (the block-faces variant, casting
    + receiving) hangs far below until play has started, so the loader compiles what a break draws. The city never loads it. ?w1cwarm=0: skip (A/B). */
 W1C.warmOn = /[?&]sb=(w1\w*|world1)\b/.test(location.search) && !/[?&]w1cwarm=0\b/.test(location.search);
+let w1cShadowWarm = () => false;
 function w1cWarm() { if (W1C.warmG) return; w1cFam(); const g = new THREE.Group(); g.name = 'w1cube warm'; const S = shardMake(FAM.w1cube, 4); S.count = 1; S.setMatrixAt(0, new THREE.Matrix4().makeTranslation(0, -4000, 0)); S.setColorAt(0, new THREE.Color(1, 1, 1));
-  S.visible = true; S.frustumCulled = false; g.add(S); scene.add(g); W1C.warmG = g; try { accentPatch(FAM.w1cube.material, 'block'); } catch (e) {} try { giSweep(g); kSweep(g); } catch (e) {}
-  setTimeout(function drop() { if (typeof WARMUP !== 'undefined' && (WARMUP.hold || selecting)) { setTimeout(drop, 2000); return; } setTimeout(() => { scene.remove(g); S.dispose(); }, 4000); }, 6000); }
+  S.visible = true; S.frustumCulled = false; g.add(S); scene.add(g); W1C.warmG = g;
+  /* ITS SHADOW-DEPTH VARIANT, compiled now: the loader's shadow warm (10 shWarm) takes one caster per kind, and its kind key has no per-instance COLOUR --
+     so an uncoloured instanced caster stood in for the block shards and their coloured depth variant (key field 49: 3 -> 7) linked in play (2348's report).
+     The shard alone into the sun's shadow map once, here, at load (the real shadow map redraws next frame). */
+  w1cShadowWarm = () => { try { if (!sun.castShadow) return false; const tmp = new THREE.Scene(); g.remove(S); tmp.add(S); S.position.copy(sun.target.position); S.updateMatrixWorld(true); sun.updateMatrixWorld(true); sun.target.updateMatrixWorld(true);
+      renderer.shadowMap.render([sun], tmp, camera); tmp.remove(S); S.position.set(0, 0, 0); g.add(S); renderer.shadowMap.needsUpdate = true; W1C.shWarmed = (W1C.shWarmed || 0) + 1; return true; } catch (e) { W1C.shWarmErr = String(e && e.message || e); try { if (!S.parent) g.add(S); } catch (e2) {} return false; } };
+  w1cShadowWarm();
+  /* it rides 25 m under the camera while it warms (inside the sun's shadow box: parked far away it was never drawn into the shadow map on desktop defaults, so
+     the shard's shadow-depth program still linked in play -- the core tower's 2348 report) */
+  const ride = setInterval(() => { try { if (!S.visible) { clearInterval(ride); return; } g.position.set(camera.position.x, camera.position.y - 25, camera.position.z); S.setMatrixAt(0, new THREE.Matrix4()); S.instanceMatrix.needsUpdate = true; } catch (e) {} }, 100); try { accentPatch(FAM.w1cube.material, 'block'); } catch (e) {} try { giSweep(g); kSweep(g); } catch (e) {}
+  setTimeout(function drop() { if (typeof WARMUP !== 'undefined' && (WARMUP.hold || selecting)) { setTimeout(drop, 2000); return; } w1cShadowWarm(); w1cPin(); setTimeout(() => { S.visible = false; w1cPin(); }, 4000); }, 6000); }
+/* PIN (the in-play re-link: the shadow-depth program the block shards share is dropped by three whenever its last user goes -- the city's chunks unloading
+   release dozens of programs -- and the next shard to cast a shadow links it again, in play; measured 0 / 1 across identical runs). Once warmed, the depth
+   programs + the w1cube cell programs are held (one extra use each), so three never releases them: no re-link. A few programs' memory, nothing drawn. */
+function w1cPin() { try { for (const q of renderer.info.programs || []) if (!q.__w1pin && (String(q.cacheKey || '').startsWith('depth') || q.name === 'w1cube cell')) { q.__w1pin = 1; q.usedTimes++; W1C.pinned = (W1C.pinned || 0) + 1; } } catch (e) {} }   /* (kept, hidden: removing + disposing it let three drop the shadow-depth program, and the first grown shard re-linked it in play -- the core tower's 2348 report) */
 try { if (W1C.warmOn) w1cWarm(); } catch (e) { W1C.warmErr = String(e && e.message || e); }
 W1C.cellsN = 0; W1C.cellMs = 0; W1C.sliceMs = 3; W1C.prepR = 6; W1C.prepMax = 4;
 // A BLOCK -> CELLS as a JOB (a generator: it lays its cells bottom layer first, so a few frames' slices never show a gap; the kit block stays drawn + solid until
