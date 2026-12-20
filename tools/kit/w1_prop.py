@@ -33,7 +33,7 @@ for _k, (_ax, _d) in _ov.items():
     CHAN[_k] = (tuple(_a), tuple(_b))
 FINAL = {'min': (-32, 196, -92), 'max': (32, 200, -28)}         # the final stage: 64 m deck, 116 m over the hub's top and OFF its axis (the launch rises clear of it, then lands on its north edge)
 PIECES = {'start': {'at': (U, FY, -HH - CH - S - 14), 'bridge': None}, 'cube': {'c': HUB}, 'sphere': {'c': (-44, 60, 72)},
-          'core': {'at': (0, 200, -64)}, 'exit': {'at': (0, 200, -106)}}
+          'core': {'at': (0, 200, -64)}, 'exit': {'at': (0, 200, -136), 'rotY': math.pi}}   # 30 m off the deck's south edge, turned so its 3 floating STEPS (piece 4: 9 m apart, a run double jump each) face the deck -- its other sides carry the stone rim
 # per blade: its landmark (identity from the air), its generator (on which face), its fight, its puzzle -- local (a, b) on the face = metres from the blade centre
 GEN = {'purple': {'face': '+y', 'at': (0, 30), 'landmark': 'a tall pink-lit tower (building kit) on the crossroads', 'fight': 'fight1: 6 spiders out of the drain (ENC)',
                   'puzzle': 'the generator sealed behind a BREAKABLE wall: fight1\'s crate gives the grenade -> blow the wall -> hit the switch'},
@@ -50,7 +50,7 @@ ROUTE = [((U, 60, -118), 'START pad'), ((U, 60, -84), 'PURPLE: fight1, the grena
          ((-24, 60, -U), 'HUB'), ((-U, 60, 24), 'round to its +z face'), ((-15, 60, 60), 'ORANGE front: the gears'), ((-21, 60, 92), 'its back: the launcher'),
          ((-36, 66, 64), 'the SPHERE'), ((-15, 60, 50), 'back, GEN 3'), ((-U, 60, 24), 'HUB'), ((24, 60, U), 'round to its +x face'),
          ((70, 60, 10), 'YELLOW: waves, plates'), ((90, 54, -6), 'the underside plate'), ((60, 60, U), 'GEN 4: 4/4'), ((0, 84, 0), 'HUB top: the launcher'),
-         ((0, 200, -36), 'FINAL: the core\'s puzzle + the BOSS'), ((0, 200, -106), 'EXIT pad')]
+         ((0, 200, -36), 'FINAL: the core\'s puzzle + the BOSS'), ((0, 200, -136), 'EXIT pad (over its 3 steps)')]
 # ---- every solid box: [x0, y0, z0, x1, y1, z1, mat, body] (body: the gravity body's id or '')
 boxes = []
 for k, B in BL.items(): boxes.append(list(B['min']) + list(B['max']) + [k, k])
@@ -158,7 +158,7 @@ def draw():
     lab = {'purple': 'PURPLE (flat, the start)', 'green': 'GREEN (wall, faces Z)', 'orange': 'ORANGE (wall, faces X)', 'yellow': 'YELLOW (flat)'}
     for k, B in BL.items():
         c = [(B['min'][q] + B['max'][q]) / 2 for q in range(3)]; c[1] = B['max'][1] + 4; p = iso(*c); d.text((p[0] - 50, p[1] - 10), lab[k], fill=(255, 255, 255))
-    for t, pp in [('HUB = the gravity CUBE', (HUB[0], HUB[1] + HH + 6, HUB[2])), ('SPHERE', (sc[0], sc[1] + 44, sc[2])), ('FINAL: core tower + boss', (0, 262, -64)), ('START', PIECES['start']['at']), ('EXIT', (0, 204, -106))]:
+    for t, pp in [('HUB = the gravity CUBE', (HUB[0], HUB[1] + HH + 6, HUB[2])), ('SPHERE', (sc[0], sc[1] + 44, sc[2])), ('FINAL: core tower + boss', (0, 262, -64)), ('START', PIECES['start']['at']), ('EXIT', (0, 204, -136))]:
         p = iso(*pp); d.text((p[0] - 40, p[1] - 14), t, fill=(255, 255, 255))
     d.text((10, 10), 'WORLD 1 SECTOR 01 -- THE PROPELLER (plan sketch): 4 double-sided blades round the gravity-cube hub, each its own gravity (into the slab from both faces)', fill=(230, 220, 255))
     d.text((10, 28), 'blades 96 x 96 x 6 m; channels 16 m (8 m beams) onto the hub faces\' clear arms; each blade: fight -> puzzle -> GENERATOR beam into the hub; 4/4 -> launch to the FINAL STAGE (116 m up, off-axis)', fill=(170, 160, 210))

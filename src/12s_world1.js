@@ -99,7 +99,7 @@ function w1VoxTable(Bs, V = W1VOX) { const T = Object.assign({}, Bs), P = V.piec
   T.enc = Bs.enc.map(R => R.id === 'fight1' ? Object.assign({}, R, { c: V.fight1, drainAt: V.fight1 }) : R.id === 'hive' && V.segs ? Object.assign({}, R, { beat: 'boss' }) : R).concat(V.enc || []);   /* (propeller) the hive in the core's base = the BOSS */
   const sb = P.start.bridge || [P.start.at[2] + 14, P.start.at[2] + 16];
   T.pieces = { core: { at: P.core.at, beamC: true }, cube: Object.assign({ c: P.cube.c }, V.gens ? { facesDark: ['+x', '-x', '+z', '-z'] } : {}), sphere: { c: P.sphere.c },
-    pads: [{ kind: 'w1start', at: P.start.at, rotY: 0, bridge: sb, bridgeW: 8 }, Object.assign({ kind: 'w1exit', at: P.exit.at, rotY: 0, steps: true, to: W1.sky && W1.skyHome ? W1.skyHome : Bs.s02 }, V.segs ? { segs: V.segs } : {})] };   /* (propeller) the exit's 5 power segments = gen1-4 + the boss (piece 4's row.segs, 2351) */
+    pads: [{ kind: 'w1start', at: P.start.at, rotY: 0, bridge: sb, bridgeW: 8 }, Object.assign({ kind: 'w1exit', at: P.exit.at, rotY: P.exit.rotY || 0, steps: true, to: W1.sky && W1.skyHome ? W1.skyHome : Bs.s02 }, V.segs ? { segs: V.segs } : {})] };   /* (propeller) the exit's 5 power segments = gen1-4 + the boss (piece 4's row.segs, 2351) */
   if (V.gens) T.pieces.launch = w1PropLaunch; if (V.gens) T.prop = V;
   T.story = { drop: { at: [P.start.at[0], P.start.at[2]], alt: 90, y: P.start.at[1] } }; return T; }
 const W1T = neon01 ? neonLayout(W1Base) : W1.layout === 'ARCH' ? w1ArchTable(W1Base) : W1.layout === 'VOXNET' && typeof W1VOX !== 'undefined' ? w1VoxTable(W1Base) : W1.layout === 'PROPELLER' && typeof W1PROP !== 'undefined' ? w1VoxTable(W1Base, W1PROP) : W1Base;   /* (perf WORLD 1 LAYOUT) */
