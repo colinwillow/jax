@@ -22,7 +22,7 @@ BL = {   # id: colour, axis it runs out along, its normal, the box (min, max), w
 CHAN = {'purple': ((U - 4, HUB[1] - T / 2, -HH - CH), (U + 4, HUB[1] + T / 2, -HH)), 'green': ((-HH - CH, HUB[1] - 4, -U - T / 2), (-HH, HUB[1] + 4, -U + T / 2)),
         'orange': ((-U - T / 2, HUB[1] - 4, HH), (-U + T / 2, HUB[1] + 4, HH + CH)), 'yellow': ((HH, HUB[1] - T / 2, U - 4), (HH + CH, HUB[1] + T / 2, U + 4))}
 FINAL = {'min': (-32, 196, -92), 'max': (32, 200, -28)}         # the final stage: 64 m deck, 116 m over the hub's top and OFF its axis (the launch rises clear of it, then lands on its north edge)
-PIECES = {'start': {'at': (U, HUB[1] + T / 2, -HH - CH - S - 14), 'bridge': None}, 'cube': {'c': HUB}, 'sphere': {'c': (-90, 60, 72)},
+PIECES = {'start': {'at': (U, HUB[1] + T / 2, -HH - CH - S - 14), 'bridge': None}, 'cube': {'c': HUB}, 'sphere': {'c': (-44, 60, 72)},
           'core': {'at': (0, 200, -64)}, 'exit': {'at': (0, 200, -106)}}
 # per blade: its landmark (identity from the air), its generator (on which face), its fight, its puzzle -- local (a, b) on the face = metres from the blade centre
 GEN = {'purple': {'face': '+y', 'at': (0, 30), 'landmark': 'a tall pink-lit tower (building kit) on the crossroads', 'fight': 'fight1: 6 spiders out of the drain (ENC)',
@@ -38,7 +38,7 @@ ROUTE = [((U, 63, -118), 'START pad'), ((U, 63, -84), 'PURPLE: fight1, the grena
          ((U, 60, -24), 'HUB -z face'), ((-24, 60, -U), 'round the hub to its -x face'), ((-60, 60, -21), 'GREEN front (sideways gravity)'),
          ((-88, 60, -21), 'SLAM: the flip door'), ((-94, 46, -15), 'the far-face rooms: the cell'), ((-70, 60, -21), 'slam back, GEN 2'),
          ((-24, 60, -U), 'HUB'), ((-U, 60, 24), 'round to its +z face'), ((-15, 60, 60), 'ORANGE front: the gears'), ((-21, 60, 92), 'its back: the launcher'),
-         ((-90, 100, 72), 'the SPHERE'), ((-15, 60, 50), 'back, GEN 3'), ((-U, 60, 24), 'HUB'), ((24, 60, U), 'round to its +x face'),
+         ((-36, 66, 64), 'the SPHERE'), ((-15, 60, 50), 'back, GEN 3'), ((-U, 60, 24), 'HUB'), ((24, 60, U), 'round to its +x face'),
          ((70, 63, 10), 'YELLOW: waves, plates'), ((90, 57, -6), 'the underside plate'), ((60, 63, U), 'GEN 4: 4/4'), ((0, 84, 0), 'HUB top: the launcher'),
          ((0, 200, -36), 'FINAL: the core\'s puzzle + the BOSS'), ((0, 200, -106), 'EXIT pad')]
 # ---- every solid box: [x0, y0, z0, x1, y1, z1, mat, body] (body: the gravity body's id or '')
@@ -126,7 +126,7 @@ def draw():
     L.sort(key=lambda t: (-((t[0][0] + t[0][3]) / 2 + (t[0][2] + t[0][5]) / 2), t[0][1]))
     for bx, col in L:
         if not drawn and (bx[0] + bx[3]) / 2 + (bx[2] + bx[5]) / 2 < spd:
-            cx, cy = iso(*sc); r = 40 * VIEW[0]; d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(235, 160, 90), outline=(90, 50, 20), width=2); drawn = True
+            cx, cy = iso(*sc); r = 6 * VIEW[0]; d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(235, 160, 90), outline=(90, 50, 20), width=2); drawn = True
         box(d, bx, col)
     # the flip door, the generators + their beams into the hub (dashed when off)
     fx, fy, fz = FLIP['at']; s = FLIP['size'] / 2
