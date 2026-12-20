@@ -57,7 +57,8 @@ SH = {'purple': (0, 0, D), 'green': (D, 0, 0), 'orange': (0, 0, -D), 'yellow': (
 def sh(blade, p): o = SH[blade]; return [p[0] + o[0], p[1] + o[1], p[2] + o[2]] + list(p[3:])
 def shb(blade, b): o = SH[blade]; return [b[0] + o[0], b[1] + o[1], b[2] + o[2], b[3] + o[0], b[4] + o[1], b[5] + o[2]] + list(b[6:])
 fx, fy, fz = -88 + D, 60, -U
-for (dx, dy, hx, hy) in [(0, 9, 10, 1.5), (0, -9, 10, 1.5), (9, 0, 1.5, 7.5), (-9, 0, 1.5, 7.5)]: extra.append(bx((fx + dx, fy + dy, GZF - 1.5), (hx, hy, 1.5), 'lm_green'))  # GREEN: the door's ring frame
+for (dx, dy, hx, hy) in [(-6.5, 9, 3.5, 1.5), (6.5, 9, 3.5, 1.5), (-6.5, -9, 3.5, 1.5), (6.5, -9, 3.5, 1.5), (9, -6, 1.5, 1.5), (9, 6, 1.5, 1.5), (-9, -6, 1.5, 1.5), (-9, 6, 1.5, 1.5)]:
+    extra.append(bx((fx + dx, fy + dy, GZF - 1.5), (hx, hy, 1.5), 'lm_green'))   # GREEN: the door's ring frame -- CORNER pieces only: a 6 m gap mid each side (the route test: the closed ring walled the door in)
 for (cx, cy) in [(-94, 38), (-94, 74), (-56, 78)]:      # GREEN far face: the underside ROOMS (U-shaped walls standing out of the back face)
     extra += [bx((cx, cy, GZB + 3), (8, .75, 3), 'room'), bx((cx - 8, cy + 5, GZB + 3), (.75, 5, 3), 'room'), bx((cx + 8, cy + 5, GZB + 3), (.75, 5, 3), 'room')]
 SEAL = bx((U, TOP + 3.5, -60), (5, 3.5, 5), 'seal')        # PURPLE: the breakable seal over the generator (a grenade opens it)
