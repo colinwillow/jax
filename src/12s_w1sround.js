@@ -1,138 +1,177 @@
-// ================================================================ WORLD 1, PIECE 3 -- THE ROUND BLOCK PLANET (Colin on 2350: "the cubes are huge ... the planet should be quite a bit
-// smaller ... made of cubes but actually ROUND ... I can't melee or smash into it ... too big, boring").
-// A LITTLE PLANET, radius W1SR.R = 6 m (a lap 38 m: 5.5 s running, 3.7 s sprinting -- MOVE_TABLE), made of REAL BREAKABLE 1 m BLOCKS laid as a CUBED SPHERE:
-//   * LAYERS of blocks, each a cubed-sphere grid (equi-angular, the cube turned to the piece: X = the landing, Y = the rule axis A) at its own radius, its
-//     cells ~1 m: every block sits TANGENT to the sphere, oriented to its normal, in curved rows like tiles on a globe -- the silhouette is round, and the
-//     tangent boxes leave a thin groove at the top of every joint (the grout). 3 layers from the 6 m skin down to a hollow CORE CHAMBER (3 m): a slam or two digs to the core.
-//   * the OUTER two layers: purple STONE (the shell); three SEAMS (great circles) cut the top layer away and light the block under it cyan; then the dark
-//     purple MANTLE; the innermost layer is cyan GLASS round the chamber; the CORE in it (the voxel ball's machine heart, scaled down).
-//   * DRAWN: only EXPOSED blocks (an open face toward air: the skin, a crater's walls), as TWO InstancedMeshes (stone: Standard, a painted block face +
-//     a colour per block; lit: Basic, the seams + the lining) = 2 draws, ~12 tris a block.
-//   * EVERYTHING BREAKS IT, as it breaks the buildings: every bullet takes the block it reaches (09 bulletHit, through 12s_w1sphere w1sShot), every blast a
-//     ragged ball (03 explode -> 02b voxBlast), melee -- the pick, the sword, the fists (09 -> 02b voxMelee), the air slam / ground pound's crater
-//     (09 slamImpact), and landing on it hard (> W1SR.smash m/s). The chips are the game's debris, falling to THIS planet (02b voxDeb, d.w1r).
-//   * WALKING: the voxel ball's walk surface and walls (12s_w1svox w1svFloor / w1svResolve) read this planet through W1SR.on (w1svSol / w1svTop0): her
-//     floor = the outer radius of the topmost block under her (so on the intact skin she runs on a ROUND 12 m sphere), she drops into a hole and stands on
-//     what is left, its walls are exact in her frame, the shaft drops her onto the core (the beat).
-// Movable: the blocks live in a group at the planet's centre (instance matrices relative to it); I.moveTo(p) moves the whole planet. Debug: JAX.w1sr.
-const W1SR = { on: false, R: 6, s: 1, chamber: 3, rc: 2.3, smash: 16, reach: [10, 4],   /* (his scale ref, Dec 20: 'a few hero-heights across') R 6: a lap 38 m = 5.5 s running, 3.7 s sprinting; the core 3 blocks down (one or two slams); the pull reach scaled with it */ I: null, L: [], blocks: null, n: 0, dirty: false, broken: [], regrowT: 0, stat: {} };
-const W1SRP = { shell: [.56, .36, .84], shell2: [.46, .3, .72], mantle: [.34, .22, .52],   /* a deeper purple by day */ seam: [.4, 2.1, 2.6], glass: [.25, 1.25, 1.55] };
-// the cube's six faces in its own axes [normal, e (i grows), u (j grows)]: the same convention as the tile grid (12s_w1ssub W1SSF)
-const W1SRF = [['X', 'Z', 'Y'], ['-X', '-Z', 'Y'], ['Y', 'X', '-Z'], ['-Y', 'X', 'Z'], ['Z', '-X', 'Y'], ['-Z', 'X', 'Y']];
-function w1srAx(F, k) { const s = k[0] === '-' ? -1 : 1; return F[k.replace('-', '')].clone().multiplyScalar(s); }
+// ================================================================ WORLD 1, PIECE 3 -- THE ROUND BLOCK PLANET + its PUZZLES (Colin, Dec 20: "made of cubes but actually ROUND";
+// his scale ref "a few hero-heights across"; "the basic visual identity is good, it just needs detail now" -> its first puzzle, SPINNING BANDS).
+// THE PLANET (independent of the puzzle it carries): radius W1SR.R = 6 m (a lap 38 m: 5.8 s running), REAL BREAKABLE 1 m BLOCKS in LATITUDE ROWS --
+//   3 layers (6 -> 3 m), each layer rows of blocks along its latitudes, every block tangent to the sphere and turned to its normal (a round silhouette, a
+//   groove at each joint), two polar CAPS + the BANDS between them (W1SR.bands latitude ranges: a puzzle may turn them; NONE leaves them still).
+//   Purple stone (two tones), a dark mantle, the innermost layer cyan GLASS round the CORE CHAMBER, the CORE (the machine heart) in it.
+//   Drawn: every live block (930 = ~11k tris), one InstancedMesh pair (stone + lit) per band / cap = a few draws; a band's pair rides its group.
+//   EVERYTHING BREAKS IT (bullets: the block they reach; blasts 02b voxBlast; melee 02b voxMelee = a blow in front of her feet; the slam's crater;
+//   landing on it hard) -- except ARMOURED blocks (a puzzle's lock: the glass round the core until it is solved). Chips = the game's debris, falling to it.
+//   WALKING (12s_w1svox's walk surface / walls read it): she runs on the round skin, drops into a hole, a turning band CARRIES her.
+//   THE CORE: blown up = the beat -- a slam onto it, or three hits (melee / shots / blasts), crack it (its shell flies, the heart flares), then it powers on (pink-white, the rings race), secBeat.
+// PUZZLES (W1SPZ: a registry; perf W1 SPHERE PUZZLE BANDS / NONE, reload): each is { build(P), tick(dt, P), hit(kind, p, R) -> true if it took the hit,
+//   shaft(P) -> the shaft's direction, solved }. BANDS: the bands keep turning (alternate ways, their own speeds), each with a GAP through its outer two
+//   layers and a SWITCH beside it; hit / shoot / slam a band's switch to lock it -- its gap within BANDS.snap of the TARGET meridian (marked by arrows on
+//   both caps) clicks into line (its switch + seam pink), else it stops where it is (amber: hit it again to free it). All in line: a chime, the armoured
+//   glass under the trench opens -- the shaft to the core. Movable: I.moveTo(p). Debug: JAX.w1sr.
+const W1SR = { on: false, R: 6, s: 1, chamber: 3, rc: 2.3, smash: 16, reach: [10, 4], I: null, layers: [], blocks: null, n: 0, groups: [], bands: [[-56, -19], [-19, 19], [19, 56]], dirty: true, stat: {},
+  puzzle: (() => { try { return localStorage.getItem('jax.w1spuz') || 'BANDS'; } catch (e) { return 'BANDS'; } })(), core: null };
+const W1SRP = { shell: [.56, .36, .84], shell2: [.46, .3, .72], mantle: [.34, .22, .52], seam: [.4, 2.1, 2.6], glass: [.25, 1.25, 1.55], armour: [.5, 1.6, 2.2] };
 const _w1r1 = new THREE.Vector3(), _w1r2 = new THREE.Vector3(), _w1r3 = new THREE.Vector3(), _w1rq = new THREE.Quaternion(), _w1rm = new THREE.Matrix4(), _w1rs = new THREE.Vector3();
-// the cell of layer k holding a (unit) direction d -> its index in W1SR.blocks, or -1
-function w1srCell(k, d) { const Ly = W1SR.L[k]; if (!Ly) return -1; let f = 0, best = -9; for (let q = 0; q < 6; q++) { const v = d.dot(W1SR.F[q].n); if (v > best) { best = v; f = q; } }
-  const F = W1SR.F[f], N = Ly.N, a = Math.atan(d.dot(F.e) / best) / (Math.PI / 4), b = Math.atan(d.dot(F.u) / best) / (Math.PI / 4);
-  const i = Math.min(N - 1, Math.max(0, Math.floor((a + 1) / 2 * N))), j = Math.min(N - 1, Math.max(0, Math.floor((b + 1) / 2 * N))); return Ly.o + (f * N + j) * N + i; }
-// is there a block at a world point (the walk surface, the walls, the debris, the bullets)
+// the planet's own axes: Y = the pole (the rule axis A), X = the landing; latitude / longitude of a unit direction (radians)
+function w1srLL(d) { const P = W1SR; return [Math.asin(Math.max(-1, Math.min(1, d.dot(P.Y)))), Math.atan2(d.dot(P.Z), d.dot(P.X))]; }
+// the group (band / cap) a latitude belongs to: 0 = the south cap, 1..n = the bands, n + 1 = the north cap
+function w1srGroupOf(lat) { const B = W1SR.bands, deg = lat * 180 / Math.PI; if (deg < B[0][0]) return 0; for (let b = 0; b < B.length; b++) if (deg < B[b][1]) return b + 1; return B.length + 1; }
+// the block of layer k at a (unit) direction, in its group's turned frame -> its index, or -1
+function w1srCell(k, d) { const Ly = W1SR.layers[k]; if (!Ly) return -1; let [lat, lon] = w1srLL(d); const g = W1SR.groups[w1srGroupOf(lat)]; lon += g ? g.ang : 0;   /* a group turned by +ang about the pole carries longitude atan2(z, x) by -ang (the meshes' turn) */
+  const row = Math.min(Ly.rows.length - 1, Math.max(0, Math.floor((lat + Math.PI / 2) / Math.PI * Ly.rows.length))), Rw = Ly.rows[row];
+  let u = lon / (2 * Math.PI); u -= Math.floor(u); return Rw.o + Math.min(Rw.M - 1, Math.floor(u * Rw.M)); }
 function w1srIdAt(x, y, z) { const I = W1SR.I; if (!I) return -1; _w1r1.set(x - I.c.x, y - I.c.y, z - I.c.z); const r = _w1r1.length(); if (r > W1SR.R || r < W1SR.chamber) return -1;
-  const k = Math.floor((W1SR.R - r) / W1SR.s); if (k < 0 || k >= W1SR.L.length) return -1; return w1srCell(k, _w1r1.divideScalar(r)); }
+  const k = Math.floor((W1SR.R - r) / W1SR.s); if (k < 0 || k >= W1SR.layers.length) return -1; return w1srCell(k, _w1r1.divideScalar(r)); }
 function w1srSolid(x, y, z) { const id = w1srIdAt(x, y, z); return id >= 0 && W1SR.blocks.alive[id] === 1; }
-// ---- BUILD the planet on instance I (its centre I.c, its axes from the piece: X = land, Y = A)
-function w1srBuild(I) { const R = W1SR.R, s = W1SR.s; I.R = R; W1SR.I = I; W1SR.on = true;
-  const X = I.land.clone(), Y = I.A.clone(), Z = new THREE.Vector3().crossVectors(X, Y), FA = { X, Y, Z }; W1SR.F = W1SRF.map(([n, e, u]) => ({ n: w1srAx(FA, n), e: w1srAx(FA, e), u: w1srAx(FA, u) }));
-  // the layers: outer radius R - k s, its grid N a face edge (cells ~s at its mid radius)
-  W1SR.L = []; let o = 0; for (let k = 0; R - k * s - s >= W1SR.chamber - 1e-6; k++) { const rm = R - k * s - s / 2, N = Math.max(2, Math.round(Math.PI / 2 * rm / s)); W1SR.L.push({ k, ro: R - k * s, rm, N, o }); o += 6 * N * N; }
-  const n = o, B = W1SR.blocks = { n, alive: new Uint8Array(n), style: new Uint8Array(n), vis: new Uint8Array(n), c: new Float32Array(n * 3), q: new Float32Array(n * 4), sc: new Float32Array(n * 3), tint: new Float32Array(n), layer: new Uint8Array(n) };
-  const seams = [I.A.clone().applyAxisAngle(I.land, .6), I.land.clone().applyAxisAngle(I.A, Math.PI / 2).applyAxisAngle(I.land, -.9), I.A.clone().applyAxisAngle(I.B, 1.1)].map(v => v.normalize());
-  // the TUNNEL to the core: along the world axis farthest from the landing / the socket (a shaft through every layer)
-  const cand = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].map(a => new THREE.Vector3(...a)); let best = null, bs = 9;
-  for (const a of cand) { const v = Math.max(a.dot(I.land), a.dot(I.sockN), Math.abs(a.dot(I.A)) * .9); if (v < bs) { bs = v; best = a; } } I.tunnel = best; I.tunnelP = I.c.clone().addScaledVector(best, R);
-  const RNG = w1spRng(13), last = W1SR.L.length - 1;
-  for (const Ly of W1SR.L) { const N = Ly.N; for (let f = 0; f < 6; f++) { const F = W1SR.F[f]; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const id = Ly.o + (f * N + j) * N + i;
-      const dir = (x, y) => _w1r2.copy(F.n).addScaledVector(F.e, Math.tan((x / N * 2 - 1) * Math.PI / 4)).addScaledVector(F.u, Math.tan((y / N * 2 - 1) * Math.PI / 4)).normalize();
-      const d = dir(i + .5, j + .5).clone(), p = d.clone().multiplyScalar(Ly.rm);
-      // the block's frame: up = the normal, z along the face's u (a meridian on the side faces), its width = the cell's own (edge midpoints)
-      const we = dir(i + 1, j + .5).clone().multiplyScalar(Ly.rm).distanceTo(dir(i, j + .5).clone().multiplyScalar(Ly.rm)), wu = dir(i + .5, j + 1).clone().multiplyScalar(Ly.rm).distanceTo(dir(i + .5, j).clone().multiplyScalar(Ly.rm));
-      const zz = F.u.clone().addScaledVector(d, -F.u.dot(d)).normalize(), xx = new THREE.Vector3().crossVectors(d, zz); _w1rq.setFromRotationMatrix(_w1rm.makeBasis(xx, d, zz));
-      B.c.set([p.x, p.y, p.z], id * 3); B.q.set([_w1rq.x, _w1rq.y, _w1rq.z, _w1rq.w], id * 4); B.sc.set([we * 1.01, s * .97, wu * 1.01], id * 3); B.layer[id] = Ly.k; B.tint[id] = .88 + RNG() * .24;
-      let st = Ly.k <= 1 ? (RNG() < .5 ? 1 : 2) : Ly.k === last ? 5 : 3, alive = 1;   /* 1/2 shell (two tones), 3 mantle, 4 seam, 5 glass */
-      if (Ly.k <= 1 && seams.some(a => Math.abs(d.dot(a)) * Ly.ro < .55)) { if (Ly.k === 0) alive = 0; else st = 4; }   /* a SEAM: the top block cut away, the one under it lit */
-      { const al = p.dot(best), off = p.clone().addScaledVector(best, -al).length(); if (al > 0 && off < .85) alive = 0; }   /* the shaft */
-      B.alive[id] = alive; B.style[id] = st; } } }
-  W1SR.alive0 = B.alive.slice();
-  // the spatial hash (2 m buckets of block centres): a break re-checks only its neighbours
-  W1SR.hash = new Map(); for (let id = 0; id < n; id++) { const k = w1srHK(B.c[id * 3], B.c[id * 3 + 1], B.c[id * 3 + 2]); let L = W1SR.hash.get(k); if (!L) W1SR.hash.set(k, L = []); L.push(id); }
-  for (let id = 0; id < n; id++) B.vis[id] = B.alive[id] && w1srExposed(id) ? 1 : 0;
-  // the meshes: a group at the centre (movable), two InstancedMeshes sized to every block that could ever show of their kind
-  const g = new THREE.Group(); g.position.copy(I.c); scene.add(g); W1SR.g = g; const T = w1srTex();
-  let nS = 0, nL = 0; for (let id = 0; id < n; id++) { if (B.style[id] >= 4) nL++; else nS++; }
-  const box = new THREE.BoxGeometry(1, 1, 1); W1SR.stoneM = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ map: T, roughness: .84, metalness: .05 }), nS); W1SR.litM = new THREE.InstancedMesh(box, new THREE.MeshBasicMaterial({ map: T, toneMapped: false }), nL);
-  for (const M of [W1SR.stoneM, W1SR.litM]) { M.instanceMatrix.setUsage(THREE.DynamicDrawUsage); M.frustumCulled = false; g.add(M); M.setColorAt(0, new THREE.Color(1, 1, 1)); } W1SR.stoneM.castShadow = true; W1SR.stoneM.receiveShadow = true;
-  w1srUpload(); w1srCore(I);
-  try { warmObj(g); warmObj(W1SR.core.g); } catch (e) {}
-  I.moveTo = p => { I.c.copy(p); g.position.copy(p); W1SR.core.g.position.copy(p); I.crysP.copy(p); I.nodeP.copy(p); };
+// the intact surface's radius along a direction (12s_w1svox w1svTop0: below it by > 1 m = in a hole)
+function w1srTop0(d) { return W1SR.R; }   /* untouched, the planet is a whole ball: a puzzle's gap / trench is a hole too (its walls hold her in it) */
+// a block's world centre (its group turned)
+function w1srWorld(id, out) { const B = W1SR.blocks, g = W1SR.groups[B.grp[id]]; out.fromArray(B.c, id * 3); if (g && g.ang) out.applyAxisAngle(W1SR.Y, g.ang); return out.add(W1SR.I.c); }
+// ---- BUILD the planet on instance I (centre I.c, pole I.A, x I.land)
+function w1srBuild(I) { const R = W1SR.R, s = W1SR.s; I.R = R; W1SR.I = I; W1SR.on = true; W1SR.X = I.land.clone(); W1SR.Y = I.A.clone(); W1SR.Z = new THREE.Vector3().crossVectors(W1SR.X, W1SR.Y);
+  W1SR.layers = []; let o = 0;
+  for (let k = 0; R - k * s - s >= W1SR.chamber - 1e-6; k++) { const rm = R - k * s - s / 2, nr = Math.max(3, Math.round(Math.PI * rm / s)), rows = [];
+    for (let i = 0; i < nr; i++) { const lat = -Math.PI / 2 + (i + .5) * Math.PI / nr, M = Math.max(3, Math.round(2 * Math.PI * rm * Math.cos(lat) / s)); rows.push({ lat, M, o }); o += M; }
+    W1SR.layers.push({ k, ro: R - k * s, rm, rows, nr }); }
+  const n = o, B = W1SR.blocks = { n, alive: new Uint8Array(n), style: new Uint8Array(n), armour: new Uint8Array(n), grp: new Uint8Array(n), c: new Float32Array(n * 3), q: new Float32Array(n * 4), sc: new Float32Array(n * 3), tint: new Float32Array(n), layer: new Uint8Array(n), lon: new Float32Array(n), row: new Uint16Array(n) };
+  const RNG = w1spRng(13), last = W1SR.layers.length - 1, nG = W1SR.bands.length + 2;
+  W1SR.groups = []; for (let gi = 0; gi < nG; gi++) W1SR.groups.push({ i: gi, band: gi > 0 && gi < nG - 1, ang: 0, w: 0, locked: false, ids: [] });
+  for (const Ly of W1SR.layers) for (let ri = 0; ri < Ly.rows.length; ri++) { const Rw = Ly.rows[ri], cl = Math.cos(Rw.lat), sl = Math.sin(Rw.lat);
+    for (let m = 0; m < Rw.M; m++) { const id = Rw.o + m, lon = (m + .5) / Rw.M * 2 * Math.PI, d = new THREE.Vector3().addScaledVector(W1SR.X, cl * Math.cos(lon)).addScaledVector(W1SR.Z, cl * Math.sin(lon)).addScaledVector(W1SR.Y, sl);
+      const p = d.clone().multiplyScalar(Ly.rm), east = new THREE.Vector3().addScaledVector(W1SR.X, -Math.sin(lon)).addScaledVector(W1SR.Z, Math.cos(lon)), zz = new THREE.Vector3().crossVectors(east, d);
+      _w1rq.setFromRotationMatrix(_w1rm.makeBasis(east, d, zz));
+      const w = 2 * Math.PI * Ly.rm * cl / Rw.M, h = Math.PI * Ly.rm / Ly.rows.length;
+      B.c.set([p.x, p.y, p.z], id * 3); B.q.set([_w1rq.x, _w1rq.y, _w1rq.z, _w1rq.w], id * 4); B.sc.set([Math.max(.35, w * 1.02), s * .97, h * 1.02], id * 3); B.layer[id] = Ly.k; B.tint[id] = .88 + RNG() * .24; B.lon[id] = lon; B.row[id] = ri;
+      B.style[id] = Ly.k === 0 ? (RNG() < .5 ? 1 : 2) : Ly.k === last ? 5 : 3; B.alive[id] = 1; B.grp[id] = w1srGroupOf(Rw.lat); W1SR.groups[B.grp[id]].ids.push(id); } }
+  // the meshes: one group per band / cap at the centre, two InstancedMeshes in each (stone, lit)
+  const root = new THREE.Group(); root.position.copy(I.c); scene.add(root); W1SR.g = root; const T = w1srTex(), box = new THREE.BoxGeometry(1, 1, 1);
+  const mS = new THREE.MeshStandardMaterial({ map: T, roughness: .84, metalness: .05 }), mL = new THREE.MeshBasicMaterial({ map: T, toneMapped: false });
+  for (const G of W1SR.groups) { G.g = new THREE.Group(); root.add(G.g); G.stone = new THREE.InstancedMesh(box, mS, Math.max(1, G.ids.length)); G.lit = new THREE.InstancedMesh(box, mL, Math.max(1, G.ids.length));
+    for (const M of [G.stone, G.lit]) { M.instanceMatrix.setUsage(THREE.DynamicDrawUsage); M.frustumCulled = false; M.setColorAt(0, new THREE.Color(1, 1, 1)); G.g.add(M); } G.stone.castShadow = G.stone.receiveShadow = true; }
+  // the puzzle it carries (BANDS / NONE): it may cut gaps, arm blocks, add switches + markers
+  W1SR.pz = W1SPZ[W1SR.puzzle] || W1SPZ.NONE; W1SR.pz.build(W1SR);
+  // the TUNNEL (only with no puzzle: the bands make their own shaft): the world axis farthest from the landing / the socket
+  if (!W1SR.pz.shaft) { const cand = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].map(a => new THREE.Vector3(...a)); let best = null, bs = 9;
+    for (const a of cand) { const v = Math.max(a.dot(I.land), a.dot(I.sockN), Math.abs(a.dot(I.A)) * .9); if (v < bs) { bs = v; best = a; } } I.tunnel = best;
+    for (let id = 0; id < n; id++) { _w1r2.fromArray(B.c, id * 3); const al = _w1r2.dot(best), off = _w1r2.clone().addScaledVector(best, -al).length(); if (al > 0 && off < .85) B.alive[id] = 0; } }
+  else I.tunnel = W1SR.pz.shaft(W1SR);
+  I.tunnelP = I.c.clone().addScaledVector(I.tunnel, R);
+  W1SR.alive0 = B.alive.slice(); w1srUpload(); w1srCore(I);
+  try { warmObj(root); warmObj(W1SR.core.g); } catch (e) {}
+  I.moveTo = p => { I.c.copy(p); root.position.copy(p); W1SR.core.g.position.copy(p); I.crysP.copy(p); I.nodeP.copy(p); };
   I.crysP = I.c.clone(); I.nodeP = I.c.clone(); I.round = true;
   W1SV.I = I; W1SV.rc = W1SR.rc; W1SV.on = true; w1svHooks(); w1srHooks();
-  I.stat.round = { blocks: n, layers: W1SR.L.length, N: W1SR.L.map(L => L.N), shown: W1SR.stat.shown }; return I; }
-const w1srHK = (x, y, z) => Math.floor(x / 2) + ',' + Math.floor(y / 2) + ',' + Math.floor(z / 2);
-// exposed = a face toward air: no block just outside it, inside it, or at its four sides (each tested by a point a little past that face)
-function w1srExposed(id) { const B = W1SR.blocks, I = W1SR.I, cx = B.c[id * 3], cy = B.c[id * 3 + 1], cz = B.c[id * 3 + 2]; _w1rq.fromArray(B.q, id * 4);
-  const hx = B.sc[id * 3] / 2 + .25, hy = W1SR.s / 2 + .25, hz = B.sc[id * 3 + 2] / 2 + .25;
-  for (const [x, y, z] of [[0, hy, 0], [0, -hy, 0], [hx, 0, 0], [-hx, 0, 0], [0, 0, hz], [0, 0, -hz]]) { _w1r3.set(x, y, z).applyQuaternion(_w1rq); const px = I.c.x + cx + _w1r3.x, py = I.c.y + cy + _w1r3.y, pz = I.c.z + cz + _w1r3.z;
-    const o = w1srIdAt(px, py, pz); if (o < 0 || !B.alive[o]) return true; } return false; }
-// rebuild the instance lists (only the exposed, alive blocks) -- once a frame at most, when something broke
-function w1srUpload() { const B = W1SR.blocks; let a = 0, b = 0; const col = new THREE.Color();
-  for (let id = 0; id < B.n; id++) { if (!B.vis[id] || !B.alive[id]) continue; _w1rq.fromArray(B.q, id * 4); _w1rs.fromArray(B.sc, id * 3); _w1r2.fromArray(B.c, id * 3); _w1rm.compose(_w1r2, _w1rq, _w1rs);
-    const st = B.style[id], t = B.tint[id], P = st === 1 ? W1SRP.shell : st === 2 ? W1SRP.shell2 : st === 3 ? W1SRP.mantle : st === 4 ? W1SRP.seam : W1SRP.glass; col.setRGB(P[0] * t, P[1] * t, P[2] * t);
-    if (st >= 4) { W1SR.litM.setMatrixAt(b, _w1rm); W1SR.litM.setColorAt(b, col); b++; } else { W1SR.stoneM.setMatrixAt(a, _w1rm); W1SR.stoneM.setColorAt(a, col); a++; } }
-  for (const [M, k] of [[W1SR.stoneM, a], [W1SR.litM, b]]) { M.count = k; M.instanceMatrix.needsUpdate = true; if (M.instanceColor) M.instanceColor.needsUpdate = true; }
-  W1SR.stat.shown = a + b; W1SR.stat.tris = (a + b) * 12; W1SR.dirty = false; }
-// THE PAINTED BLOCK FACE: one carved stone block (lit top-left lip, shadowed bottom-right, mottling, a chip or two) -- white, the instance colour tints it
+  I.stat.round = { blocks: n, layers: W1SR.layers.length, rows: W1SR.layers.map(L => L.rows.length), puzzle: W1SR.puzzle, draws: W1SR.groups.length * 2 }; return I; }
+// rebuild every group's instance lists (the live blocks; armour lit; a band's seam row takes the colour its puzzle gives it)
+function w1srUpload() { const B = W1SR.blocks, col = new THREE.Color(); let shown = 0;
+  for (const G of W1SR.groups) { let a = 0, b = 0;
+    for (const id of G.ids) { if (!B.alive[id]) continue; _w1rq.fromArray(B.q, id * 4); _w1rs.fromArray(B.sc, id * 3); _w1r2.fromArray(B.c, id * 3); _w1rm.compose(_w1r2, _w1rq, _w1rs);
+      const st = B.style[id], t = B.tint[id], P = B.armour[id] ? W1SRP.armour : st === 1 ? W1SRP.shell : st === 2 ? W1SRP.shell2 : st === 3 ? W1SRP.mantle : st === 4 ? (G.seamCol || W1SRP.seam) : W1SRP.glass; col.setRGB(P[0] * t, P[1] * t, P[2] * t);
+      if (st >= 4 || B.armour[id]) { G.lit.setMatrixAt(b, _w1rm); G.lit.setColorAt(b, col); b++; } else { G.stone.setMatrixAt(a, _w1rm); G.stone.setColorAt(a, col); a++; } }
+    for (const [M, k] of [[G.stone, a], [G.lit, b]]) { M.count = k; M.instanceMatrix.needsUpdate = true; if (M.instanceColor) M.instanceColor.needsUpdate = true; } shown += a + b; }
+  W1SR.stat.shown = shown; W1SR.stat.tris = shown * 12; W1SR.dirty = false; }
+// THE PAINTED BLOCK FACE: one carved stone block (lit top-left lip, shadowed bottom-right, mottling, a crack) -- white, the instance colour tints it
 function w1srTex() { if (W1SR.tex) return W1SR.tex; const N = 128, cv = document.createElement('canvas'); cv.width = cv.height = N; const g = cv.getContext('2d'), R = w1spRng(21);
   g.fillStyle = '#b8b4c0'; g.fillRect(0, 0, N, N);
-  for (let k = 0; k < 160; k++) { const x = R() * N, y = R() * N, lt = (1 - x / N) * .5 + (1 - y / N) * .5; g.globalAlpha = .06 + R() * .12; g.fillStyle = R() < .5 ? `rgba(255,255,255,1)` : `rgba(40,30,60,1)`; if (R() < lt) g.fillStyle = '#ffffff';
+  for (let k = 0; k < 160; k++) { const x = R() * N, y = R() * N, lt = (1 - x / N) * .5 + (1 - y / N) * .5; g.globalAlpha = .06 + R() * .12; g.fillStyle = R() < .5 ? '#ffffff' : '#281e3c'; if (R() < lt) g.fillStyle = '#ffffff';
     g.beginPath(); g.ellipse(x, y, 4 + R() * 14, 2 + R() * 5, R() * 3, 0, 6.283); g.fill(); }
   g.globalAlpha = .85; g.fillStyle = '#f4f0ff'; g.fillRect(0, 0, N, 5); g.fillRect(0, 0, 5, N); g.fillStyle = '#4a4058'; g.fillRect(0, N - 6, N, 6); g.fillRect(N - 6, 0, 6, N);
   g.globalAlpha = .5; g.strokeStyle = '#5a5068'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(N * .62, 6); g.lineTo(N * .55, N * .3); g.lineTo(N * .66, N * .48); g.stroke(); g.globalAlpha = 1;
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return W1SR.tex = t; }
-// THE CORE (scaled to the little planet): the faceted heart in three turning ring cages, light running round them; she stands on the cages (W1SR.rc)
+// THE CORE: the faceted heart in three turning ring cages, light running round them; she stands on the cages (W1SR.rc). Hit 3 times = it BLOWS (the beat)
 function w1srCore(I) { const M = w1spMats(), cg = new THREE.Group(); cg.position.copy(I.c); scene.add(cg);
-  const heart = new THREE.Mesh(w1spFin(new THREE.OctahedronGeometry(.85, 0).scale(1, 1.35, 1), [.4, 1.9, 2.4]), M.glow); cg.add(heart);
+  const heart = new THREE.Mesh(w1spFin(new THREE.OctahedronGeometry(.85, 0).scale(1, 1.35, 1), [.4, 1.9, 2.4]), M.glow.clone()); cg.add(heart);
   const shell = new THREE.Mesh(w1spFin(new THREE.IcosahedronGeometry(1.15, 0), [.5, .5, .58]), M.metal); cg.add(shell); const rings = [];
   for (let k = 0; k < 3; k++) { const rg = new THREE.Group(), R2 = W1SR.rc - .1 + k * .04, P = w1spNew();
     w1spAdd(P, 'metal', new THREE.TorusGeometry(R2, .14, 4, 24), W1SPC.metalD); for (let q = 0; q < 6; q++) { const a = q / 6 * 6.283; w1spAdd(P, 'metal', w1spBox(.32, .32, .38, .05), W1SPC.metal, w1spM(Math.cos(a) * R2, Math.sin(a) * R2, 0, 0, 0, a)); }
     w1spAdd(P, 'seam', new THREE.TorusGeometry(R2 + .03, .05, 3, 48), W1SPC.cyan); const S = w1spMesh(P); rg.add(S.g); cg.add(rg); rg.rotation.set(k * 1.1, k * .7, k * .4);
     rings.push({ g: rg, ax: new THREE.Vector3(Math.sin(k * 2.1), Math.cos(k * 1.3), Math.sin(k * .7 + 1)).normalize(), w: .35 + k * .22 }); }
-  W1SV.core = W1SR.core = { g: cg, heart, shell, rings, taken: false }; }
-// ---- BREAKING. A block goes: its neighbours are re-checked for exposure, the instance lists rebuild next frame, chips fly (falling to THIS planet)
-function w1srKill(id, push) { const B = W1SR.blocks; if (!B.alive[id]) return false; B.alive[id] = 0; B.vis[id] = 0; W1SR.dirty = true; W1SR.broken.push([id, clock]); W1SR.stat.broken = (W1SR.stat.broken || 0) + 1;
-  const I = W1SR.I, cx = B.c[id * 3], cy = B.c[id * 3 + 1], cz = B.c[id * 3 + 2];
-  for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) { const L = W1SR.hash.get(w1srHK(cx + dx * 2, cy + dy * 2, cz + dz * 2)); if (!L) continue;
-    for (const o of L) if (B.alive[o] && !B.vis[o]) { const ddx = B.c[o * 3] - cx, ddy = B.c[o * 3 + 1] - cy, ddz = B.c[o * 3 + 2] - cz; if (ddx * ddx + ddy * ddy + ddz * ddz < 4.2) B.vis[o] = w1srExposed(o) ? 1 : 0; } }
-  const wx = I.c.x + cx, wy = I.c.y + cy, wz = I.c.z + cz, st = B.style[id], P = st === 1 ? W1SRP.shell : st === 2 ? W1SRP.shell2 : st === 3 ? W1SRP.mantle : st === 4 ? W1SRP.seam : W1SRP.glass, hex = new THREE.Color(Math.min(1, P[0] * .55), Math.min(1, P[1] * .55), Math.min(1, P[2] * .55)).getHex();
-  _w1r3.set(cx, cy, cz).normalize(); if (push) _w1r3.lerp(push, .5); const nc = Math.random() < .4 ? 2 : 1;
-  for (let q = 0; q < nc; q++) { const f = rand(3, 7), d = spawnDebris(wx, wy, wz, _w1r3.x * f + rand(-2, 2), _w1r3.y * f + rand(-2, 2), _w1r3.z * f + rand(-2, 2), hex, rand(.3, .5), rand(2.5, 4.5), 10, null); if (d) { d.vg = 1; d.w1r = 1; } }
+  W1SV.core = W1SR.core = { g: cg, heart, shell, rings, taken: false, hp: 3, crack: 0, boomT: -1 }; }
+// a hit on the core (a bullet / melee / slam / blast reaching it): it cracks, at 0 it BLOWS -- the shell flies, the heart flares pink-white, the beat
+function w1srCoreHit(p, dmg = 1) { const K = W1SR.core, I = W1SR.I; if (!K || K.hp <= 0 || !I || (K.cd || 0) > clock) return false; if (p.distanceTo(I.c) > W1SR.rc + .6) return false; K.hp = Math.max(0, K.hp - dmg); K.crack = 1; K.cd = clock + .25;
+  try { sfxSet(K.hp > 0 ? 'imp_rock' : 'boom', K.hp > 0 ? .7 : 1, .8, 1); shk('misc', K.hp > 0 ? .2 : .6); } catch (e) {}
+  for (let q = 0; q < (K.hp > 0 ? 10 : 40); q++) try { spark(I.c.clone(), new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize().multiplyScalar(rand(3, 9)), rand(.25, .5), rand(.08, .16), 8, q % 2 ? [2.4, .6, 1.8] : [.5, 2.1, 2.6], { drag: 2 }); } catch (e) {}
+  if (K.hp <= 0) { K.boomT = 0; K.shell.visible = false; for (let q = 0; q < 12; q++) { const d = spawnDebris(I.c.x, I.c.y, I.c.z, rand(-7, 7), rand(-7, 7), rand(-7, 7), 0x3a3448, rand(.25, .45), 4, 10, null); if (d) { d.vg = 1; d.w1r = 1; } }
+    if (!I.lit) w1sLight(I); }
+  return true; }
+// ---- BREAKING. A block goes (not an armoured one): the instance lists rebuild next frame, chips fly (falling to THIS planet)
+function w1srKill(id, push) { const B = W1SR.blocks; if (!B.alive[id] || B.armour[id]) return false; B.alive[id] = 0; W1SR.dirty = true; W1SR.stat.broken = (W1SR.stat.broken || 0) + 1;
+  const I = W1SR.I, w = w1srWorld(id, new THREE.Vector3()), st = B.style[id], P = st === 1 ? W1SRP.shell : st === 2 ? W1SRP.shell2 : st === 3 ? W1SRP.mantle : st === 4 ? W1SRP.seam : W1SRP.glass, hex = new THREE.Color(Math.min(1, P[0] * .55), Math.min(1, P[1] * .55), Math.min(1, P[2] * .55)).getHex();
+  _w1r3.subVectors(w, I.c).normalize(); if (push) _w1r3.lerp(push, .5); const nc = Math.random() < .4 ? 2 : 1;
+  for (let q = 0; q < nc; q++) { const f = rand(3, 7), d = spawnDebris(w.x, w.y, w.z, _w1r3.x * f + rand(-2, 2), _w1r3.y * f + rand(-2, 2), _w1r3.z * f + rand(-2, 2), hex, rand(.25, .42), rand(2.5, 4.5), 10, null); if (d) { d.vg = 1; d.w1r = 1; } }
   return st; }
-// a ragged ball of blocks round a world point (a blast, a melee blow, the slam's crater, a hard landing)
-function w1srCarve(p, R, push = null, cap = 60) { if (!W1SR.on || !W1SR.blocks) return 0; const I = W1SR.I, B = W1SR.blocks; if (p.distanceTo(I.c) > W1SR.R + R + 1) return 0; let n = 0;
-  const lx = p.x - I.c.x, ly = p.y - I.c.y, lz = p.z - I.c.z, rb = Math.ceil(R / 2) + 1;
-  for (let dx = -rb; dx <= rb; dx++) for (let dy = -rb; dy <= rb; dy++) for (let dz = -rb; dz <= rb; dz++) { const L = W1SR.hash.get(w1srHK(lx + dx * 2, ly + dy * 2, lz + dz * 2)); if (!L) continue;
-    for (const id of L) { if (!B.alive[id]) continue; const d = Math.hypot(B.c[id * 3] - lx, B.c[id * 3 + 1] - ly, B.c[id * 3 + 2] - lz); if (d > R - .15 + Math.random() * .45) continue; if (w1srKill(id, push)) n++; if (n >= cap) return n; } }
+// a ragged ball of blocks round a world point (a blast, a melee blow, the slam's crater, a hard landing); the puzzle sees it first (a switch), the core too
+function w1srCarve(p, R, push = null, cap = 60, kind = 'blast') { if (!W1SR.on || !W1SR.blocks) return 0; const I = W1SR.I, B = W1SR.blocks; if (p.distanceTo(I.c) > W1SR.R + R + 1) return 0; let n = 0;
+  if (W1SR.pz.hit && W1SR.pz.hit(kind, p, R)) n++; if (p.distanceTo(I.c) < W1SR.rc + R + 1.2) w1srCoreHit(I.c.clone().addScaledVector(p.clone().sub(I.c).normalize(), W1SR.rc), kind === 'slam' ? 3 : 1);   /* a SLAM onto it blows it at once; blows / shots / blasts take three */
+  for (let id = 0; id < B.n; id++) { if (!B.alive[id]) continue; w1srWorld(id, _w1r2); const d = _w1r2.distanceTo(p); if (d > R - .15 + Math.random() * .45) continue; if (w1srKill(id, push)) n++; if (n >= cap) break; }
   return n; }
-// a bullet: the block it reaches (every block); the core lights from a shot too (12s_w1sphere w1sShot)
-function w1srShot(p) { const id = w1srIdAt(p.x, p.y, p.z); if (id < 0 || !W1SR.blocks.alive[id]) return null; const st = w1srKill(id, null); try { puff(p.clone(), new THREE.Vector3(rand(-1, 1), rand(0, 2), rand(-1, 1)), .35, .12, .45, 0xd8c8ff, 0x6a5a88, false, .6, 2); } catch (e) {} return st >= 4 ? 'block_glass' : 'block_rock'; }
+// a bullet: the puzzle's switch, the core, else the block it reaches (every block)
+function w1srShot(p) { if (W1SR.pz.hit && W1SR.pz.hit('shot', p, .5)) return 'block_metal'; if (w1srCoreHit(p)) return 'block_glass';
+  const id = w1srIdAt(p.x, p.y, p.z); if (id < 0 || !W1SR.blocks.alive[id]) return null; if (W1SR.blocks.armour[id]) return 'block_glass'; const st = w1srKill(id, null);
+  try { puff(p.clone(), new THREE.Vector3(rand(-1, 1), rand(0, 2), rand(-1, 1)), .35, .12, .45, 0xd8c8ff, 0x6a5a88, false, .6, 2); } catch (e) {} return st >= 4 ? 'block_glass' : 'block_rock'; }
 // a chip falling to the planet: gravity to the centre, settles on the block tops (02b voxDeb, d.w1r)
 function w1srDeb(d, dt) { const I = W1SR.I; if (!I) { d.vg = 0; return; } _w1r1.subVectors(d.p, I.c); const r = _w1r1.length() || 1; _w1r1.divideScalar(r); d.v.addScaledVector(_w1r1, -24 * dt); d.p.addScaledVector(d.v, dt);
   if (w1srSolid(d.p.x - _w1r1.x * d.size * .5, d.p.y - _w1r1.y * d.size * .5, d.p.z - _w1r1.z * d.size * .5) || r < W1SR.rc + d.size) { const vn = d.v.dot(_w1r1); d.p.addScaledVector(_w1r1, Math.max(0, -vn * dt));
     if (Math.abs(vn) < 2.2) { d.v.set(0, 0, 0); d.w.multiplyScalar(0); d.rest = true; } else { d.v.addScaledVector(_w1r1, -vn * 1.35); d.v.multiplyScalar(.55); d.w.multiplyScalar(.6); } }
   _w1rq.setFromEuler(new THREE.Euler(d.w.x * dt, d.w.y * dt, d.w.z * dt)); d.q.premultiply(_w1rq); }
-// ---- THE HOOKS (installed once the planet is built): blasts, melee, the slam, a hard landing, the chips; the slow regrow (perf W1 SPHERE REGROW)
+// ---- THE HOOKS (installed once the planet is built): blasts, melee, the slam, a hard landing, the chips; a turning band carries her
 function w1srHooks() { if (W1SR.hooked) return; W1SR.hooked = true;
-  if (typeof voxBlast === 'function') voxBlast = (f => function (p, R = 2.3, power = 1) { try { w1srCarve(p, R * 1.05, null, 80); } catch (e) {} return f.apply(this, arguments); })(voxBlast);
-  if (typeof voxMelee === 'function') voxMelee = (f => function (p, R, push, cap) { let n = 0; try { if (w1svOwner() && W1SR.meleeCd <= 0) {   /* a BLOW (pick / sword / fists) on the planet: the blocks in front of her feet -- the hook is the signal, the spot is hers (the blade points come in mixed frames) */
+  if (typeof voxBlast === 'function') voxBlast = (f => function (p, R = 2.3, power = 1) { try { w1srCarve(p, R * 1.05, null, 80, 'blast'); } catch (e) {} return f.apply(this, arguments); })(voxBlast);
+  if (typeof voxMelee === 'function') voxMelee = (f => function (p, R, push, cap) { let n = 0; try { if (w1svOwner() && W1SR.meleeCd <= 0) {   /* a BLOW (pick / sword / fists): the blocks in front of her feet -- the hook is the signal, the spot is hers */
       const I = W1SR.I, P = player, W = GF.local ? gfW(P.pos.clone(), new THREE.Vector3()) : P.pos.clone(), up = W.clone().sub(I.c).normalize(), fw = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)); if (GF.local) fw.applyQuaternion(GF.Qd);
       fw.addScaledVector(up, -fw.dot(up)).normalize(); const at = W.clone().addScaledVector(fw, .95).addScaledVector(up, .6), top = w1svTop(at, .8);
-      n = w1srCarve(I.c.clone().addScaledVector(at.sub(I.c).normalize(), top - .4), 1.05, fw, 6); if (n) { W1SR.meleeCd = .2; W1SR.meleeN = (W1SR.meleeN || 0) + n; } } } catch (e) {}
+      n = w1srCarve(I.c.clone().addScaledVector(at.sub(I.c).normalize(), top - .4), 1.05, fw, 6, 'melee'); if (n) { W1SR.meleeCd = .2; W1SR.meleeN = (W1SR.meleeN || 0) + n; } } } catch (e) {}
     const m = f.apply(this, arguments) || 0; return m + n; })(voxMelee);
   if (typeof slamImpact === 'function') slamImpact = (f => function (p, h = 1) { const pw = GF.local ? gfW(p.clone(), new THREE.Vector3()) : p.clone(); const r = f.apply(this, arguments);
-    try { const k = Math.min(1, Math.max(0, (h - SLAM.lowH) / (SLAM.highH - SLAM.lowH))); w1srCarve(pw, SLAM.crater * (1 + k * .9) + .5, null, 90); } catch (e) {} return r; })(slamImpact);
+    try { const k = Math.min(1, Math.max(0, (h - SLAM.lowH) / (SLAM.highH - SLAM.lowH))); w1srCarve(pw, SLAM.crater * (1 + k * .9) + .5, null, 90, 'slam'); } catch (e) {} return r; })(slamImpact);
   if (typeof voxDeb === 'function') voxDeb = (f => function (d, dt) { if (d.w1r) return w1srDeb(d, dt); return f.apply(this, arguments); })(voxDeb);
-  GF.pre.push((dt, P) => { if (!W1SR.on || !w1svOwner()) { W1SR.vr = 0; return; } const I = W1SR.I; _w1r2.subVectors(P.pos, I.c).normalize(); const vr = P.vel.dot(_w1r2);
-    if (P.grounded && !W1SR.wasG && W1SR.vr < -W1SR.smash) { w1srCarve(P.pos.clone().addScaledVector(_w1r2, -.4), 1.3, null, 40); try { shk('land', .5); sfxSet('crash', .6, .8, .95); } catch (e) {} W1SR.smashN = (W1SR.smashN || 0) + 1; }   /* SMASHED INTO IT */
-    W1SR.wasG = P.grounded; W1SR.vr = vr; }); }   /* (her radial speed last tick: the landing test reads it) */
-function w1srTick(dt) { if (!W1SR.on) return; if (W1SR.dirty) w1srUpload(); W1SR.meleeCd = Math.max(0, (W1SR.meleeCd || 0) - dt);   /* (a sweep calls the melee hook many times a frame: one bite per blow) */
-  if (W1SV.regrow !== 'OFF' && W1SR.broken.length) { W1SR.regrowT += dt; const [id, t] = W1SR.broken[0]; if (clock - t > 60 && W1SR.regrowT > .4) { W1SR.regrowT = 0; W1SR.broken.shift(); const P = player, B = W1SR.blocks;
-      if (Math.hypot(B.c[id * 3] + W1SR.I.c.x - P.pos.x, B.c[id * 3 + 1] + W1SR.I.c.y - P.pos.y, B.c[id * 3 + 2] + W1SR.I.c.z - P.pos.z) > 2) { B.alive[id] = 1; B.vis[id] = w1srExposed(id) ? 1 : 0; W1SR.dirty = true; } else W1SR.broken.push([id, clock]); } } }
-setTimeout(() => { if (window.JAX) window.JAX.w1sr = { W1SR, carve: w1srCarve, solid: w1srSolid, build: w1srBuild }; }, 0);
+  GF.pre.push((dt, P) => { if (!W1SR.on || !w1svOwner()) { W1SR.vr = 0; return; } const I = W1SR.I; _w1r2.subVectors(P.pos, I.c); const r = _w1r2.length(); _w1r2.divideScalar(r || 1); const vr = P.vel.dot(_w1r2);
+    if (P.grounded && !W1SR.wasG && W1SR.vr < -W1SR.smash) { w1srCarve(P.pos.clone().addScaledVector(_w1r2, -.4), 1.3, null, 40, 'slam'); try { shk('land', .5); sfxSet('crash', .6, .8, .95); } catch (e) {} W1SR.smashN = (W1SR.smashN || 0) + 1; }   /* SMASHED INTO IT */
+    W1SR.wasG = P.grounded; W1SR.vr = vr;
+    // A TURNING BAND CARRIES HER: standing on it (on its blocks, not down in the core), she turns with it about the pole
+    if (P.grounded && r > W1SR.chamber) { const G = W1SR.groups[w1srGroupOf(w1srLL(_w1r2)[0])]; if (G && G.band && G.w) { const a = G.w * dt; _w1r3.subVectors(P.pos, I.c).applyAxisAngle(W1SR.Y, a); P.pos.copy(I.c).add(_w1r3); P.vel.applyAxisAngle(W1SR.Y, a); W1SR.carried = (W1SR.carried || 0) + Math.abs(a); } } }); }
+function w1srTick(dt) { if (!W1SR.on) return; if (W1SR.pz.tick) W1SR.pz.tick(dt, W1SR); for (const G of W1SR.groups) if (G.band) { G.ang += G.w * dt; G.g.quaternion.setFromAxisAngle(W1SR.Y, G.ang); }
+  if (W1SR.dirty) w1srUpload(); W1SR.meleeCd = Math.max(0, (W1SR.meleeCd || 0) - dt);
+  const K = W1SR.core; if (K && K.boomT >= 0) { K.boomT += dt; const k = Math.min(1, K.boomT / .8); K.heart.scale.setScalar(1 + .6 * Math.sin(Math.min(1, K.boomT * 2) * Math.PI) + .15 * Math.sin(clock * 6)); K.heart.material.color.setRGB(1 + 1.4 * k, 1 - .3 * k, 1 + .4 * k); for (const r of K.rings) r.w = 2.5 + k * 3; } }
+// ================================================================ PUZZLES (a registry: the planet carries one; swap it at load -- perf W1 SPHERE PUZZLE)
+const W1SPZ = {
+  NONE: { build(P) {}, tick() {}, hit() { return false; } },
+  // SPINNING BANDS: the bands turn; each has a gap (its outer two layers) + a switch beside it; lock all three over the TARGET meridian -> the shaft opens
+  BANDS: { snap: 12 * Math.PI / 180, speeds: [.85, -.65, 1.05], gapW: 1.3, target: Math.PI, solved: false,
+    build(P) { const Z = this, B = P.blocks, M = w1spMats(); Z.solved = false; Z.P = P; Z.sw = [];
+      // the gaps: every band's outer two layers cut GAPW m wide at its own longitude 0; the innermost layer under every band ARMOURED (the lock); its lower edge row = its SEAM (lit)
+      for (const G of P.groups) { if (!G.band) continue; G.w = Z.speeds[(G.i - 1) % Z.speeds.length]; G.ang = (G.i * 2.1) % 6.283; G.locked = false; G.seamCol = null;
+        for (const id of G.ids) { const Ly = P.layers[B.layer[id]], cl = Math.cos(Ly.rows[B.row[id]].lat), lon = B.lon[id], dl = Math.abs(Math.atan2(Math.sin(lon), Math.cos(lon))) * Ly.rm * cl;
+          if (B.layer[id] < P.layers.length - 1 && dl < Z.gapW * .55) B.alive[id] = 0; if (B.layer[id] === P.layers.length - 1) B.armour[id] = 1;
+          if (B.layer[id] === 0 && B.row[id] === Ly.rows.findIndex(r => w1srGroupOf(r.lat) === G.i)) B.style[id] = 4; }
+        // its SWITCH: a lit button on the band beside its gap (it rides the band): hit it -> lock / free
+        const latM = ((P.bands[G.i - 1][0] + P.bands[G.i - 1][1]) / 2) * Math.PI / 180, lon = (Z.gapW * .55 + .6) / (P.R * Math.cos(latM)), d = new THREE.Vector3().addScaledVector(P.X, Math.cos(latM) * Math.cos(lon)).addScaledVector(P.Z, Math.cos(latM) * Math.sin(lon)).addScaledVector(P.Y, Math.sin(latM));
+        const SW = w1spNew(); w1spAdd(SW, 'metal', w1spLathe([[.45, 0], [.45, .25], [.35, .35], [0, .35]], 8), W1SPC.metal); w1spAdd(SW, 'glow', w1spLathe([[.3, .36], [.3, .42], [0, .44]], 8), [1, 1, 1]);
+        const mesh = w1spMesh(SW); mesh.g.position.copy(d).multiplyScalar(P.R); mesh.g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d); G.g.add(mesh.g);
+        const glow = mesh.g.children.find(c => c.material === M.glow), mat = M.glow.clone(); if (glow) glow.material = mat; mat.color.setRGB(.5, 2.1, 2.6); Z.sw.push({ G, d, mat, cd: 0 }); }
+      // the TARGET meridian: lit arrows on both caps pointing at it (where the gaps must line up)
+      const T = w1spNew(), tl = Z.target; for (const sg of [-1, 1]) { const lat = sg * 63 * Math.PI / 180, d = new THREE.Vector3().addScaledVector(P.X, Math.cos(lat) * Math.cos(tl)).addScaledVector(P.Z, Math.cos(lat) * Math.sin(tl)).addScaledVector(P.Y, Math.sin(lat)), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d);
+        const m = new THREE.Matrix4().compose(d.clone().multiplyScalar(P.R + .02), q, new THREE.Vector3(1, 1, 1)); for (let k = 0; k < 3; k++) { const g = w1spBox(.5, .06, .16, .02); g.translate(0, 0, k * .45 - .45); w1spAdd(T, 'seam', g, W1SPC.pink, m); } }
+      Z.marks = w1spMesh(T); P.g.add(Z.marks.g); },
+    shaft(P) { return P.X.clone().applyAxisAngle(P.Y, this.target); },   /* the aligned trench runs down the target meridian: the shaft is under it */
+    tick(dt, P) { for (const S of this.sw) S.cd = Math.max(0, S.cd - dt); },
+    // a hit (kind: shot / melee / slam / blast) near a switch: lock / free its band. Locking within SNAP of the target clicks it into line
+    hit(kind, p, R) { const Z = this, P = Z.P; if (!P) return false; for (const S of Z.sw) { if (S.cd > 0) continue; const w = S.d.clone().multiplyScalar(P.R + .2).applyAxisAngle(P.Y, S.G.ang).add(P.I.c);
+        if (w.distanceTo(p) > (kind === 'shot' ? .7 : R + .9)) continue; S.cd = .5; const G = S.G;
+        if (G.locked) { G.locked = false; G.w = Z.speeds[(G.i - 1) % Z.speeds.length]; G.seamCol = null; S.mat.color.setRGB(.5, 2.1, 2.6); try { sfxSet('imp_metal', .5, 1.2, 1.3); } catch (e) {} }
+        else { const a = Math.atan2(Math.sin(G.ang - Z.target), Math.cos(G.ang - Z.target)), ok = Math.abs(a) < Z.snap; G.locked = true; G.w = 0; if (ok) G.ang = Z.target;
+          G.seamCol = ok ? [2.5, .55, 1.7] : [2.6, 1.6, .35]; S.mat.color.setRGB(...G.seamCol); try { sfxSet(ok ? 'chime' : 'imp_metal', ok ? .6 : .5, ok ? 1.3 : .8, ok ? 1.4 : .9); } catch (e) {} }
+        P.dirty = true; Z.check(); return true; } return false; },
+    check() { const Z = this, P = Z.P; if (Z.solved) return; const bands = P.groups.filter(G => G.band); if (!bands.every(G => G.locked && Math.abs(Math.atan2(Math.sin(G.ang - Z.target), Math.cos(G.ang - Z.target))) < 1e-3)) return;
+      Z.solved = true; try { sfxSet('chime', 1, 1, 1); setTimeout(() => { try { sfxSet('chime', .9, 1.5, 1.5); } catch (e) {} }, 220); } catch (e) {}
+      // THE SHAFT: the armour drops everywhere (the core is open to her now), and the glass right under the aligned gaps breaks open
+      const B = P.blocks; for (let id = 0; id < B.n; id++) { if (!B.armour[id]) continue; B.armour[id] = 0; const lon = B.lon[id], Ly = P.layers[B.layer[id]], cl = Math.cos(Ly.rows[B.row[id]].lat);
+        if (Math.abs(Math.atan2(Math.sin(lon), Math.cos(lon))) * Ly.rm * cl < Z.gapW * .55) w1srKill(id, null); }
+      P.dirty = true; W1SR.stat.solvedAt = +clock.toFixed(1); } } };
+setTimeout(() => { if (window.JAX) window.JAX.w1sr = { W1SR, W1SPZ, carve: w1srCarve, solid: w1srSolid, build: w1srBuild, core: w1srCoreHit }; }, 0);

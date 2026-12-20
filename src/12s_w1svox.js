@@ -61,7 +61,7 @@ function w1svTop(W, up = .6) { const I = W1SV.I, c = I.c, d = _sv1.subVectors(W,
   let r = r0 + up;   /* up: how far above the point the ray starts (how much it may climb in one call) */ for (; r > rc; r -= st) { _sv2.copy(c).addScaledVector(u, r); if (w1svSol(_sv2.x, _sv2.y, _sv2.z)) break; } if (r <= rc) return rc;
   let lo = r, hi = r + st; for (let q = 0; q < 4; q++) { const mid = (lo + hi) / 2; _sv2.copy(c).addScaledVector(u, mid); if (w1svSol(_sv2.x, _sv2.y, _sv2.z)) lo = mid; else hi = mid; } return hi; }
 // the INTACT surface's radius along a direction (the untouched grid g0): a hole is anywhere she stands more than 1 m under it
-function w1svTop0(d) { const V = VOX, I = W1SV.I, c = I.c; if (typeof W1SR !== 'undefined' && W1SR.on) { for (const L of W1SR.L) { const id = w1srCell(L.k, d); if (id >= 0 && W1SR.alive0[id]) return L.ro; } return W1SR.rc; }   /* the round planet: its untouched blocks */
+function w1svTop0(d) { const V = VOX, I = W1SV.I, c = I.c; if (typeof W1SR !== 'undefined' && W1SR.on) return w1srTop0(d);   /* the round planet: its untouched blocks */
   if (!V || !V.g0) return I.R; for (let r = I.R + V.vs * 1.5; r > W1SV.rc; r -= .25) { _sv2.copy(c).addScaledVector(d, r); voxIdx(_sv2.x, _sv2.y, _sv2.z, _vi);
     const i = _vi[0], j = _vi[1], k = _vi[2], n = V.n; if (i >= 0 && j >= 0 && k >= 0 && i < n && j < n && k < n && V.g0[i + n * (j + n * k)]) return r + .25; } return I.R; }
 function w1svOwner() { if (!W1SV.on || !W1SV.I) return null; const I = typeof w1sOwner === 'function' ? w1sOwner() : null; return I === W1SV.I ? I : null; }
