@@ -1,0 +1,522 @@
+{
+ "hub": [
+  0,
+  60,
+  0
+ ],
+ "blades": {
+  "purple": {
+   "col": [
+    170,
+    90,
+    230
+   ],
+   "n": "y",
+   "min": [
+    -30.0,
+    57.0,
+    -136
+   ],
+   "max": [
+    66.0,
+    63.0,
+    -40
+   ],
+   "out": "-z"
+  },
+  "green": {
+   "col": [
+    80,
+    220,
+    110
+   ],
+   "n": "z",
+   "min": [
+    -136,
+    12.0,
+    -21.0
+   ],
+   "max": [
+    -40,
+    108.0,
+    -15.0
+   ],
+   "out": "-x"
+  },
+  "orange": {
+   "col": [
+    250,
+    140,
+    50
+   ],
+   "n": "x",
+   "min": [
+    -21.0,
+    12.0,
+    40
+   ],
+   "max": [
+    -15.0,
+    108.0,
+    136
+   ],
+   "out": "+z"
+  },
+  "yellow": {
+   "col": [
+    245,
+    215,
+    60
+   ],
+   "n": "y",
+   "min": [
+    40,
+    57.0,
+    -30.0
+   ],
+   "max": [
+    136,
+    63.0,
+    66.0
+   ],
+   "out": "+x"
+  }
+ },
+ "chan": {
+  "purple": [
+   [
+    14,
+    57.0,
+    -40
+   ],
+   [
+    22,
+    63.0,
+    -24
+   ]
+  ],
+  "green": [
+   [
+    -40,
+    56,
+    -21.0
+   ],
+   [
+    -24,
+    64,
+    -15.0
+   ]
+  ],
+  "orange": [
+   [
+    -21.0,
+    56,
+    24
+   ],
+   [
+    -15.0,
+    64,
+    40
+   ]
+  ],
+  "yellow": [
+   [
+    24,
+    57.0,
+    14
+   ],
+   [
+    40,
+    63.0,
+    22
+   ]
+  ]
+ },
+ "final": {
+  "min": [
+   -32,
+   196,
+   -32
+  ],
+  "max": [
+   32,
+   200,
+   32
+  ]
+ },
+ "pieces": {
+  "start": {
+   "at": [
+    18,
+    63.0,
+    -150
+   ],
+   "bridge": null
+  },
+  "cube": {
+   "c": [
+    0,
+    60,
+    0
+   ]
+  },
+  "sphere": {
+   "c": [
+    -80,
+    60,
+    100
+   ]
+  },
+  "core": {
+   "at": [
+    0,
+    200,
+    0
+   ]
+  },
+  "exit": {
+   "at": [
+    0,
+    200,
+    46
+   ]
+  }
+ },
+ "gen": {
+  "purple": {
+   "face": "+y",
+   "at": [
+    0,
+    30
+   ],
+   "landmark": "a tall pink-lit tower (building kit) on the crossroads",
+   "fight": "fight1: 6 spiders out of the drain (ENC)",
+   "puzzle": "the generator sealed behind a BREAKABLE wall: fight1's crate gives the grenade -> blow the wall -> hit the switch"
+  },
+  "green": {
+   "face": "-z",
+   "at": [
+    10,
+    0
+   ],
+   "landmark": "the FLIP DOOR's ring frame (a big green arch round the patch)",
+   "fight": "front: 3 flyers; the underside: 4 spiders in its rooms",
+   "puzzle": "the generator's CELL is on the far face: SLAM through the flip door, the underside rooms (her up flips), take the cell switch, slam back"
+  },
+  "orange": {
+   "face": "+x",
+   "at": [
+    0,
+    10
+   ],
+   "landmark": "the GEAR wall (stacked discs) + the SPHERE hanging off its back",
+   "fight": "flyers round the gears",
+   "puzzle": "a launcher on the back face -> the SPHERE (piece 3): its own beat -> the return launcher -> the orange generator"
+  },
+  "yellow": {
+   "face": "+y",
+   "at": [
+    10,
+    0
+   ],
+   "landmark": "a stepped yellow ZIGGURAT (stacked blocks)",
+   "fight": "two waves: spiders, then flyers + spiders",
+   "puzzle": "THREE PLATES: two on the top, one on the UNDERSIDE (round the blade's edge: it is double-sided) -> all lit -> the generator"
+  }
+ },
+ "flip": {
+  "blade": "green",
+  "at": [
+   -88,
+   60,
+   -18
+  ],
+  "size": 8
+ },
+ "route": [
+  [
+   [
+    18,
+    63,
+    -150
+   ],
+   "START pad"
+  ],
+  [
+   [
+    18,
+    63,
+    -100
+   ],
+   "PURPLE: fight1, the grenade"
+  ],
+  [
+   [
+    18,
+    63,
+    -70
+   ],
+   "blow the wall, GEN 1"
+  ],
+  [
+   [
+    18,
+    63,
+    -32
+   ],
+   "the channel"
+  ],
+  [
+   [
+    18,
+    60,
+    -24
+   ],
+   "HUB -z face"
+  ],
+  [
+   [
+    -24,
+    60,
+    -18
+   ],
+   "round the hub to its -x face"
+  ],
+  [
+   [
+    -60,
+    60,
+    -21
+   ],
+   "GREEN front (sideways gravity): flyers"
+  ],
+  [
+   [
+    -88,
+    60,
+    -21
+   ],
+   "SLAM: the flip door"
+  ],
+  [
+   [
+    -100,
+    60,
+    -15
+   ],
+   "the underside rooms: the cell"
+  ],
+  [
+   [
+    -60,
+    60,
+    -21
+   ],
+   "slam back, GEN 2"
+  ],
+  [
+   [
+    -24,
+    60,
+    -18
+   ],
+   "HUB"
+  ],
+  [
+   [
+    -18,
+    60,
+    24
+   ],
+   "round to its +z face"
+  ],
+  [
+   [
+    -15,
+    60,
+    80
+   ],
+   "ORANGE front: flyers"
+  ],
+  [
+   [
+    -21,
+    60,
+    100
+   ],
+   "its back: the launcher"
+  ],
+  [
+   [
+    -80,
+    100,
+    100
+   ],
+   "the SPHERE"
+  ],
+  [
+   [
+    -15,
+    60,
+    70
+   ],
+   "back, GEN 3"
+  ],
+  [
+   [
+    -18,
+    60,
+    24
+   ],
+   "HUB"
+  ],
+  [
+   [
+    24,
+    60,
+    18
+   ],
+   "round to its +x face"
+  ],
+  [
+   [
+    88,
+    63,
+    18
+   ],
+   "YELLOW: waves, plates"
+  ],
+  [
+   [
+    88,
+    57,
+    48
+   ],
+   "the underside plate"
+  ],
+  [
+   [
+    60,
+    63,
+    18
+   ],
+   "GEN 4: 4/4"
+  ],
+  [
+   [
+    0,
+    84,
+    0
+   ],
+   "HUB top: the launcher"
+  ],
+  [
+   [
+    0,
+    200,
+    0
+   ],
+   "FINAL: the core's puzzle + the BOSS"
+  ],
+  [
+   [
+    0,
+    200,
+    46
+   ],
+   "EXIT pad"
+  ]
+ ],
+ "boxes": [
+  [
+   -30.0,
+   57.0,
+   -136,
+   66.0,
+   63.0,
+   -40,
+   "purple",
+   "purple"
+  ],
+  [
+   -136,
+   12.0,
+   -21.0,
+   -40,
+   108.0,
+   -15.0,
+   "green",
+   "green"
+  ],
+  [
+   -21.0,
+   12.0,
+   40,
+   -15.0,
+   108.0,
+   136,
+   "orange",
+   "orange"
+  ],
+  [
+   40,
+   57.0,
+   -30.0,
+   136,
+   63.0,
+   66.0,
+   "yellow",
+   "yellow"
+  ],
+  [
+   14,
+   57.0,
+   -40,
+   22,
+   63.0,
+   -24,
+   "chan",
+   "ch_purple"
+  ],
+  [
+   -40,
+   56,
+   -21.0,
+   -24,
+   64,
+   -15.0,
+   "chan",
+   "ch_green"
+  ],
+  [
+   -21.0,
+   56,
+   24,
+   -15.0,
+   64,
+   40,
+   "chan",
+   "ch_orange"
+  ],
+  [
+   24,
+   57.0,
+   14,
+   40,
+   63.0,
+   22,
+   "chan",
+   "ch_yellow"
+  ],
+  [
+   -32,
+   196,
+   -32,
+   32,
+   200,
+   32,
+   "final",
+   ""
+  ]
+ ]
+}

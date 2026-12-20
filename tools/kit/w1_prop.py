@@ -1,0 +1,105 @@
+# tools/kit/w1_prop.py [outdir] -- WORLD 1 SECTOR 01 as the PROPELLER LEVEL (Colin, Dec 20: propeller_blades_colin.jpg + propeller_generators_colin.jpg,
+# ideas not targets). The ONE source of the layout: the plan sketch + prop.json, and (with --js) the game's data part src/12s_w1propdata.js.
+# FOUR BLADES (double-sided slabs, each its own gravity pulling into it from BOTH faces) round the central HUB (the gravity cube, piece 2), each at its own 90 deg
+# turn: PURPLE + YELLOW lie flat (their normal Y), GREEN stands as a wall facing Z, ORANGE as a wall facing X. Each blade's CHANNEL (8 m beams: the voxel-beam
+# idea) runs from its inner edge into a hub face, meeting the face on its clear channel arm (u = 18 m off the centre device, v = 0: the cube worker's rule).
+# Per blade: the enemies, a small puzzle, its GENERATOR (a beam into the hub). 4 / 4 -> the hub's top launcher -> the FINAL STAGE above (the core tower: its
+# puzzle + the boss, the exit pad). The GREEN blade has a FLIP DOOR (breakable blocks through the slab: slam through, gravity flips, the other face).
+# Sector frame, metres; y up; the hub's centre at HUB. Sizes from docs/MOVE_TABLE.md (see docs/WORLD1_PROPELLER.md).
+import sys, os, json, math
+from PIL import Image, ImageDraw
+OUT = sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith('--') else 'images/world1/prop'; os.makedirs(OUT, exist_ok=True)
+JS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'src', '12s_w1propdata.js')
+HUB = (0, 60, 0); HH = 24            # the gravity cube: 48 m, its faces at +-24
+S, T, U, CH = 96, 6, 18, 16          # a blade 96 x 96 m (12 x 8 m cells: ~9 s across at a sprint), 6 m thick; its channel 18 m off the face centre, 16 m long
+BL = {   # id: colour, axis it runs out along, its normal, the box (min, max), what
+  'purple': {'col': (170, 90, 230), 'n': 'y', 'min': (U - S / 2, HUB[1] - T / 2, -HH - CH - S), 'max': (U + S / 2, HUB[1] + T / 2, -HH - CH), 'out': '-z'},
+  'green':  {'col': (80, 220, 110), 'n': 'z', 'min': (-HH - CH - S, HUB[1] - S / 2, -U - T / 2), 'max': (-HH - CH, HUB[1] + S / 2, -U + T / 2), 'out': '-x'},
+  'orange': {'col': (250, 140, 50), 'n': 'x', 'min': (-U - T / 2, HUB[1] - S / 2, HH + CH), 'max': (-U + T / 2, HUB[1] + S / 2, HH + CH + S), 'out': '+z'},
+  'yellow': {'col': (245, 215, 60), 'n': 'y', 'min': (HH + CH, HUB[1] - T / 2, U - S / 2), 'max': (HH + CH + S, HUB[1] + T / 2, U + S / 2), 'out': '+x'},
+}
+# the CHANNELS: blade inner edge -> hub face (8 m wide beams; the slab's thickness across), one removed 8 m cell where the channel is long enough (not here: 16 m)
+CHAN = {'purple': ((U - 4, HUB[1] - T / 2, -HH - CH), (U + 4, HUB[1] + T / 2, -HH)), 'green': ((-HH - CH, HUB[1] - 4, -U - T / 2), (-HH, HUB[1] + 4, -U + T / 2)),
+        'orange': ((-U - T / 2, HUB[1] - 4, HH), (-U + T / 2, HUB[1] + 4, HH + CH)), 'yellow': ((HH, HUB[1] - T / 2, U - 4), (HH + CH, HUB[1] + T / 2, U + 4))}
+FINAL = {'min': (-32, 196, -32), 'max': (32, 200, 32)}          # the final stage: 64 m deck, 136 m over the hub's top (a launcher: past the jetpack's 46 m)
+PIECES = {'start': {'at': (U, HUB[1] + T / 2, -HH - CH - S - 14), 'bridge': None}, 'cube': {'c': HUB}, 'sphere': {'c': (-80, 60, 100)},
+          'core': {'at': (0, 200, 0)}, 'exit': {'at': (0, 200, 46)}}
+# per blade: its landmark (identity from the air), its generator (on which face), its fight, its puzzle -- local (a, b) on the face = metres from the blade centre
+GEN = {'purple': {'face': '+y', 'at': (0, 30), 'landmark': 'a tall pink-lit tower (building kit) on the crossroads', 'fight': 'fight1: 6 spiders out of the drain (ENC)',
+                  'puzzle': 'the generator sealed behind a BREAKABLE wall: fight1\'s crate gives the grenade -> blow the wall -> hit the switch'},
+       'green':  {'face': '-z', 'at': (10, 0), 'landmark': 'the FLIP DOOR\'s ring frame (a big green arch round the patch)', 'fight': 'front: 3 flyers; the underside: 4 spiders in its rooms',
+                  'puzzle': 'the generator\'s CELL is on the far face: SLAM through the flip door, the underside rooms (her up flips), take the cell switch, slam back'},
+       'orange': {'face': '+x', 'at': (0, 10), 'landmark': 'the GEAR wall (stacked discs) + the SPHERE hanging off its back', 'fight': 'flyers round the gears',
+                  'puzzle': 'a launcher on the back face -> the SPHERE (piece 3): its own beat -> the return launcher -> the orange generator'},
+       'yellow': {'face': '+y', 'at': (10, 0), 'landmark': 'a stepped yellow ZIGGURAT (stacked blocks)', 'fight': 'two waves: spiders, then flyers + spiders',
+                  'puzzle': 'THREE PLATES: two on the top, one on the UNDERSIDE (round the blade\'s edge: it is double-sided) -> all lit -> the generator'}}
+FLIP = {'blade': 'green', 'at': (-88, 60, -U), 'size': 8}       # the flip door: an 8 x 8 m patch of breakable blocks through the green slab
+ROUTE = [((U, 63, -150), 'START pad'), ((U, 63, -100), 'PURPLE: fight1, the grenade'), ((U, 63, -70), 'blow the wall, GEN 1'), ((U, 63, -32), 'the channel'),
+         ((U, 60, -24), 'HUB -z face'), ((-24, 60, -U), 'round the hub to its -x face'), ((-60, 60, -21), 'GREEN front (sideways gravity): flyers'),
+         ((-88, 60, -21), 'SLAM: the flip door'), ((-100, 60, -15), 'the underside rooms: the cell'), ((-60, 60, -21), 'slam back, GEN 2'),
+         ((-24, 60, -U), 'HUB'), ((-U, 60, 24), 'round to its +z face'), ((-15, 60, 80), 'ORANGE front: flyers'), ((-21, 60, 100), 'its back: the launcher'),
+         ((-80, 100, 100), 'the SPHERE'), ((-15, 60, 70), 'back, GEN 3'), ((-U, 60, 24), 'HUB'), ((24, 60, U), 'round to its +x face'),
+         ((88, 63, U), 'YELLOW: waves, plates'), ((88, 57, U + 30), 'the underside plate'), ((60, 63, U), 'GEN 4: 4/4'), ((0, 84, 0), 'HUB top: the launcher'),
+         ((0, 200, 0), 'FINAL: the core\'s puzzle + the BOSS'), ((0, 200, 46), 'EXIT pad')]
+# ---- every solid box: [x0, y0, z0, x1, y1, z1, mat, body] (body: the gravity body's id or '')
+boxes = []
+for k, B in BL.items(): boxes.append(list(B['min']) + list(B['max']) + [k, k])
+for k, (a, b) in CHAN.items(): boxes.append(list(a) + list(b) + ['chan', 'ch_' + k])
+boxes.append(list(FINAL['min']) + list(FINAL['max']) + ['final', ''])
+if '--json' in sys.argv: print(json.dumps(boxes))
+# ---- the PLAN SKETCH (isometric from the south-west, like his concept)
+VIEW = [1.0, 0.0, 0.0]
+def iso(x, y, z):
+    s, ox, oy = VIEW; return (ox + (x - z) * s * .866, oy - (x + z) * s * .5 - y * s)
+def shade(c, k): return tuple(min(255, int(v * k)) for v in c)
+def box(d, bx, col, ol=(30, 24, 44)):
+    x0, y0, z0, x1, y1, z1 = bx; P = iso
+    top = [P(x0, y1, z0), P(x1, y1, z0), P(x1, y1, z1), P(x0, y1, z1)]; lf = [P(x0, y0, z0), P(x0, y1, z0), P(x0, y1, z1), P(x0, y0, z1)]; rt = [P(x0, y0, z0), P(x0, y1, z0), P(x1, y1, z0), P(x1, y0, z0)]
+    for poly, k in [(lf, .55), (rt, .75), (top, 1)]: d.polygon(poly, fill=shade(col, k), outline=ol)
+def draw():
+    im = Image.new('RGB', (1500, 1100), (12, 10, 22)); d = ImageDraw.Draw(im)
+    L = [(tuple(B['min'] + B['max']), B['col']) for B in BL.values()] + [(a + b, (200, 190, 230)) for a, b in CHAN.values()]
+    L.append(((HUB[0] - HH, HUB[1] - HH, HUB[2] - HH, HUB[0] + HH, HUB[1] + HH, HUB[2] + HH), (150, 150, 165)))
+    L.append((FINAL['min'] + FINAL['max'], (120, 114, 150)))
+    tx, ty, tz = PIECES['core']['at']
+    for n, hw in enumerate([15, 13.4, 11.8, 10.2, 8.6, 7.0]): L.append(((tx - hw, ty + n * 10, tz - hw, tx + hw, ty + n * 10 + 10, tz + hw), (90, 210, 240)))
+    for k in ('start', 'exit'): x, y, z = PIECES[k]['at']; L.append(((x - 13, y - 2, z - 13, x + 13, y, z + 13), (255, 110, 210)))
+    VIEW[:] = [1, 0, 0]; pts = [iso(bx[a], bx[b], bx[e]) for bx, _ in L for a in (0, 3) for b in (1, 4) for e in (2, 5)]
+    x0 = min(p[0] for p in pts); x1 = max(p[0] for p in pts); y0 = min(p[1] for p in pts); y1 = max(p[1] for p in pts)
+    k = min((1500 - 360) / (x1 - x0), (1100 - 240) / (y1 - y0)); VIEW[:] = [k, 330 - x0 * k, 90 - y0 * k]
+    for x in range(-200, 201, 40): d.line([iso(x, -20, -220), iso(x, -20, 200)], fill=(26, 24, 40))
+    for z in range(-220, 201, 40): d.line([iso(-200, -20, z), iso(200, -20, z)], fill=(26, 24, 40))
+    sc = PIECES['sphere']['c']; spd = sc[0] + sc[2]; drawn = False
+    L.sort(key=lambda t: (-((t[0][0] + t[0][3]) / 2 + (t[0][2] + t[0][5]) / 2), t[0][1]))
+    for bx, col in L:
+        if not drawn and (bx[0] + bx[3]) / 2 + (bx[2] + bx[5]) / 2 < spd:
+            cx, cy = iso(*sc); r = 40 * VIEW[0]; d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(235, 160, 90), outline=(90, 50, 20), width=2); drawn = True
+        box(d, bx, col)
+    # the flip door, the generators + their beams into the hub (dashed when off)
+    fx, fy, fz = FLIP['at']; s = FLIP['size'] / 2
+    d.polygon([iso(fx - s, fy - s, fz - T / 2), iso(fx + s, fy - s, fz - T / 2), iso(fx + s, fy + s, fz - T / 2), iso(fx - s, fy + s, fz - T / 2)], fill=(200, 255, 200), outline=(20, 80, 30))
+    fxp = iso(fx, fy + s + 6, fz - T / 2); d.text((fxp[0] - 30, fxp[1] - 14), 'FLIP DOOR', fill=(220, 255, 220))
+    gpos = {'purple': (U, 66, -76), 'green': (-70, 60, -U - T / 2 - 3), 'orange': (-U + T / 2 + 3, 60, 76), 'yellow': (76, 66, U)}
+    for k, p in gpos.items():
+        a = iso(*p); b = iso(*HUB); col = BL[k]['col']
+        for t in range(0, 20, 2): d.line([(a[0] + (b[0] - a[0]) * t / 20, a[1] + (b[1] - a[1]) * t / 20), (a[0] + (b[0] - a[0]) * (t + 1) / 20, a[1] + (b[1] - a[1]) * (t + 1) / 20)], fill=col, width=3)
+        d.rectangle([a[0] - 6, a[1] - 10, a[0] + 6, a[1] + 4], fill=col, outline=(255, 255, 255)); d.text((a[0] + 9, a[1] - 8), 'GEN', fill=(255, 255, 255))
+    # the final launch
+    a = iso(0, 84, 0); b = iso(0, 196, 0); d.line([a, b], fill=(255, 255, 255), width=2); d.text((b[0] + 8, (a[1] + b[1]) / 2), '4/4 -> the hub launcher', fill=(255, 255, 255))
+    # route
+    pts = [iso(*p) for p, _ in ROUTE]
+    for i, (a, b) in enumerate(zip(pts, pts[1:])): d.line([a, b], fill=(255, 90, 200), width=3)
+    for i, p in enumerate(pts): d.ellipse([p[0] - 4, p[1] - 4, p[0] + 4, p[1] + 4], fill=(255, 90, 200)); d.text((p[0] + 6, p[1] - 4), str(i + 1), fill=(255, 170, 230))
+    for i, (_, why) in enumerate(ROUTE): d.text((10, 120 + i * 16), '%2d %s' % (i + 1, why), fill=(255, 170, 230))
+    lab = {'purple': 'PURPLE (flat, the start)', 'green': 'GREEN (wall, faces Z)', 'orange': 'ORANGE (wall, faces X)', 'yellow': 'YELLOW (flat)'}
+    for k, B in BL.items():
+        c = [(B['min'][q] + B['max'][q]) / 2 for q in range(3)]; c[1] = B['max'][1] + 4; p = iso(*c); d.text((p[0] - 50, p[1] - 10), lab[k], fill=(255, 255, 255))
+    for t, pp in [('HUB = the gravity CUBE', (HUB[0], HUB[1] + HH + 6, HUB[2])), ('SPHERE', (sc[0], sc[1] + 44, sc[2])), ('FINAL: core tower + boss', (0, 262, 0)), ('START', PIECES['start']['at']), ('EXIT', (0, 204, 60))]:
+        p = iso(*pp); d.text((p[0] - 40, p[1] - 14), t, fill=(255, 255, 255))
+    d.text((10, 10), 'WORLD 1 SECTOR 01 -- THE PROPELLER (plan sketch): 4 double-sided blades round the gravity-cube hub, each its own gravity (into the slab from both faces)', fill=(230, 220, 255))
+    d.text((10, 28), 'blades 96 x 96 x 6 m; channels 16 m (8 m beams) onto the hub faces\' clear arms; each blade: fight -> puzzle -> GENERATOR beam into the hub; 4/4 -> launch to the FINAL STAGE (136 m up)', fill=(170, 160, 210))
+    d.text((10, 46), 'pink line = her route (numbers below left); dashed = a generator\'s beam into the hub (lit when that blade is done)', fill=(170, 160, 210))
+    return im
+draw().save(os.path.join(OUT, 'prop_plan.png'))
+json.dump({'hub': HUB, 'blades': BL, 'chan': CHAN, 'final': FINAL, 'pieces': PIECES, 'gen': GEN, 'flip': FLIP, 'route': ROUTE, 'boxes': boxes}, open(os.path.join(OUT, 'prop.json'), 'w'), indent=1, default=list)
+print('blades', len(BL), 'boxes', len(boxes))
