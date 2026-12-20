@@ -7,7 +7,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..'), PORT = 8100 + 
 const srv = spawn('python3', ['-m', 'http.server', String(PORT)], { cwd: ROOT, stdio: 'ignore' });
 (async () => { await W(800); const b = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   try { const p = await (await b.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: FR ? 2 : 1, isMobile: true, hasTouch: true })).newPage();
-    p.on('pageerror', e => console.error('pageerror', e.message.slice(0, 220))); p.on('console', m => { if (/planet/.test(m.text())) console.error('console', m.text().slice(0, 300)); });
+    p.on('pageerror', e => console.error('pageerror', e.message.slice(0, 220))); p.on('console', m => { if (/planet|Shader Error|ERROR: /.test(m.text())) console.error('console', m.text().slice(0, process.env.LONG ? 3000 : 300)); });
     await p.route(/src\/12r_court\.js/, async r => { const res = await r.fetch(), t = await res.text(); await r.fulfill({ response: res, body: t + '\n;window.__ev = s => eval(s);\n' }); });
     const CITY = !!process.env.CITY; if (CITY) await p.addInitScript(() => { try { localStorage.setItem('jax.planetcity', '1'); } catch (e) {} });   /* CITY=1: the real story city with PLANET CITY: ON */
     await p.goto(CITY ? `http://localhost:${PORT}/index.html?go=1&noacct` : `http://localhost:${PORT}/index.html?sb=planet&go=1&noacct&seed=${process.env.SEED || 4242}`);

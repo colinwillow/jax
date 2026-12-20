@@ -29,6 +29,19 @@ if (PLN.bend) THREE.ShaderChunk.project_vertex = `vec4 mvPosition = vec4( transf
 mvPosition = modelViewMatrix * mvPosition;
 #endif
 gl_Position = projectionMatrix * mvPosition;`;
+// THE BEND FOR THE CUSTOM SHADERS (the streets' road shader, the street grid, puddles, launcher lines, pads, jets, sky blocks...: ShaderMaterials on their own
+// vertex code, never through project_vertex), found by the planet's scene scan and rewritten once (one recompile each): every
+// `gl_Position = X;` becomes `gl_Position = pbClip(X);`: X back to view space (inverse projection), the same bend done in view space (the world up is
+// viewMatrix's 2nd column, heights from cameraPosition), out again. Only shaders that use the camera matrices (fullscreen passes keep their quad) and not
+// back-face domes (the sky). Raw shaders are left alone (no built-ins). It changes a shader's source, not the number of programs.
+const PB_GLSL = `vec4 pbClip(vec4 c) { vec4 v = inverse(projectionMatrix) * c; v /= v.w; vec3 up = viewMatrix[1].xyz; float yv = dot(v.xyz, up); vec3 hz = v.xyz - up * yv; float s = length(hz);
+  if (s > 1e-3) { float t = min(s / ${PLN.R.toFixed(3)}, 3.14159), r = ${PLN.R.toFixed(3)} + yv + cameraPosition.y - ${PLN.Y.toFixed(2)}; v.xyz = hz * (r * sin(t) / s) + up * (${PLN.Y.toFixed(2)} - ${PLN.R.toFixed(3)} + r * cos(t) - cameraPosition.y); }
+  return projectionMatrix * v; }
+`;
+PLN.cPatched = 0;
+function plnBendMat(m) { if (!m || m.userData.pbB || !m.isShaderMaterial || m.isRawShaderMaterial || m.side === THREE.BackSide || m.userData.pbFlat) return; m.userData.pbB = 1; const v = m.vertexShader || '';
+  if (/project_vertex|pbClip/.test(v) || !/(modelViewMatrix|viewMatrix)/.test(v) || !/gl_Position\s*=/.test(v)) return;
+  m.vertexShader = PB_GLSL + v.replace(/gl_Position\s*=\s*([^;]+);/g, 'gl_Position = pbClip($1);'); m.needsUpdate = true; PLN.cPatched++; }
 // a flat point -> where the bend draws it (the same maths, on the CPU: frames + checks)
 if (PLN.on) CGR.free = true;   /* (12m: she may leave the patch -- the rest of the ball is the stand-in, and the wrap brings her round) */
 /* a chunk coordinate -> its copy inside the period (02 genChunkG / 01 themeOf seed from it): the story city repeats round the ball. Off the ball: unchanged */
@@ -75,7 +88,7 @@ function plnLook() { try { for (const gg of mtnL) gg.visible = false; } catch (e
     try { for (const id in HZN.g) HZN.g[id].visible = false; } catch (e) {}   /* (the horizon silhouettes: drawn unbent, a flat world's horizon) */
     /* the FLAT BACKDROPS: back-layer meshes (renderOrder <= -3) on their own vertex shader (not bent) that WRITE depth -- a flat world's skyline ring: on the
        ball it stood as a dark band across the horizon, hiding the curve's far ground (the near cover looked afloat in front of it); hidden on the planet */
-    if (!PLN.flatT || --PLN.flatT <= 0) { PLN.flatT = 60; scene.traverse(o => { const m = o.material; if (o.isMesh && m && m.isShaderMaterial && !/project_vertex/.test(m.vertexShader || '') && (o.renderOrder <= -3 && m.depthWrite || o.renderOrder <= -1 && !(o.geometry && o.geometry.type === 'SphereGeometry'))) PLN.flatOff.add(o);   /* (+ the flat horizon haze rings / cylinders round her: back layers on their own shader; the sky dome (a sphere) stays) */ }); }
+    if (!PLN.flatT || --PLN.flatT <= 0) { PLN.flatT = 60; scene.traverse(o => { const m = o.material; if ((o.isMesh || o.isPoints || o.isLine) && o.renderOrder > -2) for (const q of [].concat(m || [])) if (q && q.isShaderMaterial && !PLN.flatOff.has(o)) plnBendMat(q);   /* (the sky layers -- stars, dome, sheets, renderOrder <= -2 -- stay unbent) */ if (o.isMesh && m && m.isShaderMaterial && !/project_vertex/.test(m.vertexShader || '') && (o.renderOrder <= -3 && m.depthWrite || o.renderOrder <= -1 && !(o.geometry && o.geometry.type === 'SphereGeometry'))) PLN.flatOff.add(o);   /* (+ the flat horizon haze rings / cylinders round her: back layers on their own shader; the sky dome (a sphere) stays) */ }); }
     for (const o of PLN.flatOff) o.visible = false;
     if (PLN.high && !PLN.space && scene.fog) { const h = (a[2] && a[2].position ? a[2].position.y : 150) - PLN.Y; scene.fog.near = Math.max(scene.fog.near, h * 2); scene.fog.far = Math.max(scene.fog.far, h * 6); }   /* (halfway: the city's fog pushed out with her height, so the ball's city reads) */
     if (PLN.space) { if (scene.background) scene.background = PLN.bg; /* (null = the look's player hi-res pass: left null) */ if (scene.fog) { scene.fog.near = 1e5; scene.fog.far = 2e5; }
