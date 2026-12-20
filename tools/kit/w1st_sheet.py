@@ -11,6 +11,15 @@ for mode in ['day', 'night']:
         im = Image.open(os.path.join(src, 'part_%s_%s.png' % (e['id'], mode))).convert('RGB').resize((W, H))
         x, y = (i % cols) * W, (i // cols) * (H + 24); sh.paste(im, (x, y)); d.text((x + 6, y + H + 5), '%s   %d draws  %d tris%s' % (e['id'], e['draws'], e['tris'], ('  [' + ','.join(e['anim']) + ']') if e['anim'] else ''), fill=(225, 215, 255))
     sh.save(os.path.join(out, 'sheet_%s.jpg' % mode), quality=85)
+subs = R.get('subs') or []
+for mode in ['day', 'night']:
+    if not subs: break
+    W, H = 420, 420; sh = Image.new('RGB', (W * len(subs), H + 24), (12, 8, 20)); d = ImageDraw.Draw(sh)
+    for i, e in enumerate(subs):
+        f = os.path.join(src, 'sub_%s_%s.png' % (e['id'], mode))
+        if os.path.exists(f): sh.paste(Image.open(f).convert('RGB').resize((W, H)), (i * W, 0))
+        d.text((i * W + 6, H + 5), '%s   %d parts  %d draws  %d tris' % (e['id'], e['parts'], e['draws'], e['tris']), fill=(225, 215, 255))
+    sh.save(os.path.join(out, 'subs_%s.jpg' % mode), quality=85)
 ref = Image.open(os.path.join(os.path.dirname(__file__), '../../images/reference/world1/sector01_module_colin.jpg')).convert('RGB')
 crops = [(980, 760, 1460, 1060), (300, 860, 1000, 1330), (360, 1080, 800, 1440)]
 strip = Image.new('RGB', (sum(int((c[2] - c[0]) * 360 / (c[3] - c[1])) for c in crops) + 10 * len(crops), 360), (12, 8, 20)); x = 0

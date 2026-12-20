@@ -30,5 +30,12 @@ const VIEWS = { shelf: [[76, 26, -48], [76, 2, 0]], streetA: [[17, 7, -12], [17,
         const cp = hang ? [c[0] + d * .45, c[1] - d * .55, c[2] - d * .7] : edge ? [c[0] + d * .45, c[1] + d * .3, c[2] + d * .85] : [c[0] + d * .5, c[1] + d * .55, c[2] - d * .7];
         await ev(`(async () => { const O = JAX.w1sk.W1SK.O; JAX.camHook = cam => { cam.position.set(${cp}).add(new THREE.Vector3(...O)); cam.lookAt(new THREE.Vector3(${c}).add(new THREE.Vector3(...O))); }; await __fr(8); return 1; })()`);
         const n = 'part_' + e.id + (night ? '_night' : '_day'); await p.screenshot({ path: join(OUT, n + '.png') }); } }
+    /* the SUB-ASSEMBLIES, each framed (the bay from below, the edge run from its face) */
+    R.subs = await ev('JAX.w1sk.subs()');
+    for (const night of [false, true]) { await ev(`(async () => { JAX.w1sk.night(${night}); await __fr(30); return 1; })()`);
+      for (const e of R.subs) { const sz = Math.max(e.size[0], e.size[2]), d = sz * .95 + 3, c = [e.x, e.id === 'bay' ? e.y - 6 : e.id === 'edgeRun' ? 1 : 0, e.z];
+        const cp = e.id === 'bay' ? [c[0] + d * .5, c[1] - d * .55, c[2] - d * .6] : e.id === 'edgeRun' ? [c[0] + d * .3, c[1] + d * .2, c[2] + d * .75] : [c[0] + d * .45, c[1] + d * .6, c[2] - d * .6];
+        await ev(`(async () => { const O = JAX.w1sk.W1SK.O; JAX.camHook = cam => { cam.position.set(${cp}).add(new THREE.Vector3(...O)); cam.lookAt(new THREE.Vector3(${c}).add(new THREE.Vector3(...O))); }; await __fr(8); return 1; })()`);
+        await p.screenshot({ path: join(OUT, 'sub_' + e.id + (night ? '_night' : '_day') + '.png') }); } }
     R.programs1 = await ev('renderer.info.programs.length'); R.err = await ev('W1SK.err');
   } finally { await b.close(); srv.kill(); writeFileSync(join(OUT, 'w1stshot.json'), JSON.stringify(R, null, 1)); console.log(JSON.stringify(R)); } })().catch(e => { console.error('w1stshot:', e.message); srv.kill(); process.exit(1); });

@@ -190,48 +190,122 @@
    ]
   }
  ],
- "programs0": 470,
+ "programs0": 486,
  "views": {
   "shelf_day": {
-   "draws": 93,
-   "tris": 193522
+   "draws": 102,
+   "tris": 197802
   },
   "streetA_day": {
-   "draws": 98,
-   "tris": 217936
+   "draws": 115,
+   "tris": 195770
   },
   "streetB_day": {
-   "draws": 76,
-   "tris": 193258
+   "draws": 83,
+   "tris": 195038
   },
   "edge_day": {
-   "draws": 88,
-   "tris": 193014
+   "draws": 81,
+   "tris": 193190
   },
   "under_day": {
-   "draws": 81,
-   "tris": 193194
+   "draws": 90,
+   "tris": 195938
   },
   "shelf_night": {
-   "draws": 106,
-   "tris": 210334
+   "draws": 115,
+   "tris": 214578
   },
   "streetA_night": {
-   "draws": 104,
-   "tris": 207194
+   "draws": 119,
+   "tris": 210066
   },
   "streetB_night": {
-   "draws": 94,
-   "tris": 232444
+   "draws": 103,
+   "tris": 209022
   },
   "edge_night": {
-   "draws": 92,
-   "tris": 206970
+   "draws": 93,
+   "tris": 206846
   },
   "under_night": {
-   "draws": 99,
-   "tris": 206778
+   "draws": 100,
+   "tris": 209190
   }
  },
- "parts": {}
+ "parts": {},
+ "subs": [
+  {
+   "id": "street",
+   "x": 0,
+   "y": 0.12,
+   "z": 34,
+   "draws": 4,
+   "tris": 2248,
+   "parts": 59,
+   "size": [
+    18,
+    0.32,
+    16
+   ]
+  },
+  {
+   "id": "crossing",
+   "x": 26,
+   "y": 0.12,
+   "z": 34,
+   "draws": 3,
+   "tris": 556,
+   "parts": 25,
+   "size": [
+    18,
+    0.12,
+    18
+   ]
+  },
+  {
+   "id": "corner",
+   "x": 48,
+   "y": 0.32,
+   "z": 34,
+   "draws": 1,
+   "tris": 420,
+   "parts": 10,
+   "size": [
+    6.4,
+    0.32,
+    6.4
+   ]
+  },
+  {
+   "id": "edgeRun",
+   "x": 72,
+   "y": 3,
+   "z": 34,
+   "draws": 3,
+   "tris": 1056,
+   "parts": 10,
+   "size": [
+    16,
+    6.4,
+    4.5
+   ]
+  },
+  {
+   "id": "bay",
+   "x": 160,
+   "y": 14,
+   "z": 34,
+   "draws": 4,
+   "tris": 2376,
+   "parts": 12,
+   "size": [
+    16,
+    12,
+    16
+   ]
+  }
+ ],
+ "programs1": 421,
+ "err": 0
 }

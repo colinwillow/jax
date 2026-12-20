@@ -130,6 +130,37 @@ function w1skMesh(G, name) { const M = w1skMats(), grp = new THREE.Group(); grp.
   for (const f of Object.keys(G)) { if (!G[f].length) continue; const g = mergeGeometries(G[f]); if (!g) continue; g.computeBoundingSphere(); const m = new THREE.Mesh(g, M[f]);
     m.castShadow = f === 'stone' || f === 'metal'; m.receiveShadow = f !== 'neon' && f !== 'glow'; m.name = name + ' ' + f; if (f === 'glow') m.renderOrder = 3; grp.add(m); meshes[f] = m; draws++; tris += g.attributes.position.count / 3; }
   return { group: grp, meshes, draws, tris: Math.round(tris) }; }
+// ================================================================ SUB-ASSEMBLIES (parts snapped together on the grid; each merges per family = <= 5 draws)
+// w1skSub(id, { lod, len }) -> { id, geos, size, parts: n }. Frame: origin = its footprint centre at the street / slab top (y 0), +Z along the street.
+//   street   an 18 m street cross-section, len m long (default 8): a 12 m carriageway (3 lanes of 4 m... 2 x 4 m lanes + 2 m each side), lane dashes on the
+//            centre line, a NEON edge line each side, kerbs, a grate every 16 m, a 3 m paved sidewalk each side (the 0.2 m kerb step)
+//   crossing an 18 x 18 m junction: the carriageway both ways, a crosswalk on each arm (bars every 1.2 m), the neon lines turning the corners, a manhole
+//   corner   a block corner: the kerb turning round its 3 m radius + the pavers filling the quarter (the sidewalk's 3 m band wrapping it)
+//   edgeRun  the slab's EDGE, len m (default 16): edge blocks + their coping, a strut under every 8 m back to the belly
+//   bay      an UNDERSIDE bay, 16 x 16 m: four stepped tiers, the struts between them, two belly lights, two thrusters under the deepest tiers
+function w1skPut(G, part, at, rotY = 0) { for (const f of Object.keys(part.geos)) for (const g of part.geos[f]) { const c = g.clone(); if (rotY) c.rotateY(rotY); c.translate(at[0], at[1], at[2]); G[f].push(c); } }
+function w1skSub(id, o = {}) { const G = { stone: [], asphalt: [], metal: [], neon: [], glow: [] }, lod = o.lod || 0, S = { id, geos: G, size: [0, 0, 0], parts: 0 }, part = {}, P = k => part[k] || (part[k] = w1skPart(k, { lod }));
+  const put = (k, at, r) => { w1skPut(G, P(k), at, r); S.parts++; };
+  if (id === 'street') { const L = o.len || 8, n = Math.max(1, Math.round(L / 8));
+    for (let i = 0; i < n; i++) { const z = -L / 2 + 4 + i * 8;
+      for (const x of [-2, 2]) put('road', [x * 1.5, 0, z]);   /* 12 m of carriageway as 8 m tiles: x -6..6 (the tiles overlap 2 m, so no seam shows) */
+      put('laneDash', [0, 0, z]); for (const s of [-1, 1]) put('laneNeon', [s * 5.4, 0, z]);
+      for (const s of [-1, 1]) for (const dz of [-3, -1, 1, 3]) { put('kerb', [s * 6.17, 0, z + dz], s < 0 ? Math.PI : 0);   /* the reflector studs face the road */ }
+      for (const s of [-1, 1]) for (const px of [7.4, 9.0]) for (const dz of [-3, -1, 1, 3]) put('paver', [s * (px + .1), .2, z + dz]);
+      if (i % 2 === 0) put('grate', [(i % 4 ? 1 : -1) * 4.7, .005, z], Math.PI / 2); }
+    S.size = [18, .32, L]; }
+  else if (id === 'crossing') { for (const x of [-4, 4]) for (const z of [-4, 4]) put('road', [x * 1.25, 0, z * 1.25]);   /* the 12 x 12 box of carriageway (tiles overlap) */
+    for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2, c = Math.cos(a), sn = Math.sin(a); for (let b = -2; b <= 2; b++) { const along = b * 1.2; put('crossBar', [sn * 7.2 + c * along, 0, c * 7.2 - sn * along], a); }   /* a zebra on each arm (just outside the box) */
+      }   /* (no neon lines inside the junction: the streets bring theirs up to its edge) */
+    put('manhole', [2.5, .005, -2.5]); S.size = [18, .12, 18]; }
+  else if (id === 'corner') { put('kerbCorner', [3, 0, 3]); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) if (Math.hypot(i * 2 + 1, j * 2 + 1) > 1.2) put('paver', [i * 2 + 1.2, .2, j * 2 + 1.2]); S.size = [6.4, .32, 6.4]; }
+  else if (id === 'edgeRun') { const L = o.len || 16, n = Math.max(1, Math.round(L / 4));
+    for (let i = 0; i < n; i++) { const x = -L / 2 + 2 + i * 4; put('edgeBlock', [x, 0, 0]); put('edgeCap', [x, .25, -.25]); if (i % 2 === 0) put('strut', [x, -3, -3.2], Math.PI); }
+    S.size = [L, 6.4, 4.5]; }
+  else if (id === 'bay') { for (const [x, z] of [[-4, -4], [4, -4], [-4, 4], [4, 4]]) put('underTier', [x, 0, z]);
+    for (const [x, z, r] of [[0, -4, 0], [0, 4, Math.PI], [-4, 0, Math.PI / 2], [4, 0, -Math.PI / 2]]) put('strut', [x, -1.2, z], r);
+    put('underLight', [-4, -6.2, -4]); put('underLight', [4, -6.2, 4]); put('thruster', [4, -6.6, -4]); put('thruster', [-4, -6.6, 4]); S.size = [16, 12, 16]; }
+  return S; }
 // ---- the kit's MOTION (one tick for every placed kit mesh): the chase scrolls, the panels breathe, the plumes pulse
 function w1skTick(dt) { const M = W1SK.M; if (!M) return; W1SK.t += dt; const t = W1SK.t;
   M.neon.map.offset.x = -(t * .55) % 1;   /* the lane chase runs along every strip (u runs along each) */
@@ -147,10 +178,18 @@ function w1skSheet() { W1SK.built = true; const P = player, root = new THREE.Gro
     if (id === 'edgeBlock' || id === 'edgeCap') { const st = w1skMesh({ stone: [w1skG(w1skBev(4.4, 3, 1.6, .06), 'stone', 0x4a4262, [0, 0, -1.4])] }, 'w1st stand'); st.group.position.set(x, 0, 0); root.add(st.group); }
     if (mk.meshes.glow) W1SK.plumes.push({ m: mk.meshes.glow, ph: x * .3 });
     W1SK.sheet.push({ id, x, draws: mk.draws, tris: mk.tris, size: part.size, anim: part.anim }); x += id === 'road' || id === 'underTier' ? 14 : 10; }
+  /* the SUB-ASSEMBLIES shelf (z +34): street, crossing, corner on the deck; the edge run on the deck's +Z rim; the underside bay hung under a raised slab */
+  { const deck = w1skMesh({ stone: [w1skG(w1skBev(150, .6, 26, .1), 'stone', 0x3a3450, [60, -.6, 34])] }, 'w1 street sub shelf'); root.add(deck.group);
+    const O = W1SK.O; STATIC.push({ min: new THREE.Vector3(O[0] - 15, O[1] - .6, O[2] + 21), max: new THREE.Vector3(O[0] + 135, O[1], O[2] + 47), m: null, w1st: 1 }); W1SK.subs = [];
+    for (const [id, x, y, z, o] of [['street', 0, .12, 34, { len: 16 }], ['crossing', 26, .12, 34, {}], ['corner', 48, .32, 34, {}], ['edgeRun', 72, 3, 34, { len: 16 }], ['bay', 160, 14, 34, {}]]) {
+      const sub = w1skSub(id, o), mk = w1skMesh(sub.geos, 'w1sk sub ' + id); mk.group.position.set(x, y, z); root.add(mk.group);
+      if (id === 'bay') { const lid = w1skMesh({ stone: [w1skG(w1skBev(18, 1.2, 18, .1), 'stone', 0x5a5274, [0, 0, 0])] }, 'w1sk bay lid'); lid.group.position.set(x, y, z); root.add(lid.group); }
+      if (id === 'edgeRun') { const st = w1skMesh({ stone: [w1skG(w1skBev(17, 3, 3, .06), 'stone', 0x4a4262, [0, 0, -2.2])] }, 'w1sk run stand'); st.group.position.set(x, 0, z); root.add(st.group); }
+      W1SK.subs.push({ id, x, y, z, draws: mk.draws, tris: mk.tris, parts: sub.parts, size: sub.size }); } }
   try { warmObj(root); } catch (e) {}
   P.pos.set(W1SK.O[0] - 8, W1SK.O[1] + .05, W1SK.O[2] - 10); P.vel.set(0, 0, 0); P.yaw = camYaw = Math.PI / 2; P.grounded = true; }
 function w1skNight(on) { W1SK.night = on; try { TIME.mode = on ? 'NIGHT' : 'DAY'; } catch (e) {} }
 update = (up => function (dt) { const r = up.apply(this, arguments); try { if (W1SK.sb && !W1SK.built && model && !selecting) w1skSheet(); if (W1SK.M && !selecting) w1skTick(dt); } catch (e) { if (!W1SK.err++) console.warn('w1street', e); } return r; })(update);
-setTimeout(() => { if (window.JAX) window.JAX.w1sk = { W1SK, part: w1skPart, mesh: w1skMesh, sheet: () => W1SK.sheet, night: w1skNight };
+setTimeout(() => { if (window.JAX) window.JAX.w1sk = { W1SK, part: w1skPart, mesh: w1skMesh, sheet: () => W1SK.sheet, subs: () => W1SK.subs, sub: w1skSub, night: w1skNight };
   if (!W1SK.sb || typeof perfRow !== 'function') return;
   const b = document.createElement('button'), l = () => b.textContent = 'W1 STREET KIT: ' + (W1SK.night ? 'NIGHT' : 'DAY') + ' (tap to flip)'; l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); w1skNight(!W1SK.night); l(); }); perfRow('MISC', b); }, 0);
