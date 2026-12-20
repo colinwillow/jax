@@ -34,7 +34,7 @@ function w1sBasis(A, n, out = new THREE.Quaternion()) { const z = _w1v.copy(A).a
 // ---- THE BUILDER: one instance per placement. o.origin = the ball's centre in the world, o.rotY = the sector's turn, o.sec = the sector instance's id.
 function w1sBuild(T = W1S_T, o = {}) {
   const I = { T, sec: o.sec || 's01', id: (o.sec || 's01') + ':sphere', c: (o.origin || new THREE.Vector3()).clone(), q: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), o.rotY || 0),
-    R: T.R, boxes: [], lit: false, litT: 0, g: new THREE.Group(), stat: { draws: 0, tris: 0 }, colKey: '', colL: [] };
+    R: typeof W1SV !== 'undefined' && W1SV.look === 'ROUND' && typeof W1SR !== 'undefined' ? W1SR.R : T.R, boxes: [],   /* the ROUND planet is a little one (12 m) */ lit: false, litT: 0, g: new THREE.Group(), stat: { draws: 0, tris: 0 }, colKey: '', colL: [] };
   const W = a => new THREE.Vector3(...a).applyQuaternion(I.q);
   I.land = W(T.land).normalize(); I.tower = W(T.tower).normalize(); I.A = new THREE.Vector3().crossVectors(I.land, I.tower).normalize(); I.B = new THREE.Vector3().crossVectors(I.A, I.land);
   I.dirAt = (s, t = 0) => { const a = s * Math.PI / 180; return new THREE.Vector3().addScaledVector(I.land, Math.cos(a) * I.R).addScaledVector(I.B, Math.sin(a) * I.R).addScaledVector(I.A, t).normalize(); };
@@ -48,7 +48,7 @@ function w1sBuild(T = W1S_T, o = {}) {
   I.spot = () => I.nodeP.clone();
   if (typeof secSpotSet === 'function') secSpotSet(I.sec, 'sphere', () => I.nodeP.toArray());   /* the node's spot: the exit pad's cable + the HUD's go-here */
   // ---- THE LOOK: the VOXEL ball (12s_w1svox: real breakable blocks, the default) or the BLOCKOUT below (perf W1 SPHERE LOOK, reload)
-  if (typeof w1svBuild === 'function' && W1SV.look === 'VOXEL') { w1svBuild(I); I.plantN = 0; } else {
+  if (typeof w1srBuild === 'function' && W1SV.look === 'ROUND') { w1srBuild(I); I.plantN = 0; } else if (typeof w1svBuild === 'function' && W1SV.look === 'VOXEL') { w1svBuild(I); I.plantN = 0; } else {
   // ---- geometry: SOLID (ball, buildings, plants, the node's pedestal, the socket plate: one merged mesh), SELF-LIT (windows), SEAM (the planet's seam ring), NODE (the crystal)
   const solid = [], lit = [], put = (geo, col, m, list = solid) => { geo.applyMatrix4(m); const n = geo.attributes.position.count, c = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) { c[i * 3] = col[0]; c[i * 3 + 1] = col[1]; c[i * 3 + 2] = col[2]; } geo.setAttribute('color', new THREE.BufferAttribute(c, 3)); if (geo.index) geo = geo.toNonIndexed(); if (geo.attributes.uv) geo.deleteAttribute('uv'); list.push(geo); return geo; };
@@ -104,7 +104,7 @@ function w1sLight(I) { if (I.lit === true) return; I.lit = true; I.litT = 0; w1s
   for (let q = 0; q < 26; q++) puff(I.crysP.clone(), new THREE.Vector3(rand(-3, 3), rand(-3, 3), rand(-3, 3)), rand(.3, .6), .12, .03, 0xffd0f0, 0xff3ab0, true, 1, 2); }
 function w1sReset(I) { I.lit = false; I.litT = 0; if (I.crys) { I.crys.material.emissiveIntensity = 0; I.seamM.color.setRGB(...W1SC.seamOff); } }
 // shots: the node lights; the ball + buildings stop bullets (they are not world STATIC boxes)
-function w1sShot(p) { for (const I of W1S.list) { if (p.distanceTo(I.c) > I.R + 16) continue; if (I.vox) { if (!I.lit && p.distanceTo(I.crysP) < 2.2) { w1sLight(I); return 'block_glass'; } continue; }   /* the voxel ball: the game's own voxel carving takes the shot (02b voxShot) */ if (!I.lit && p.distanceTo(I.crysP) < 1.3) { w1sLight(I); return 'block_metal'; }
+function w1sShot(p) { for (const I of W1S.list) { if (p.distanceTo(I.c) > I.R + 16) continue; if (I.vox || I.round) { if (!I.lit && p.distanceTo(I.crysP) < 1.4) { w1sLight(I); return 'block_glass'; } if (I.round) { const r = w1srShot(p); if (r) return r; } continue; }   /* the voxel ball: the game's own voxel carving takes the shot (02b voxShot) */ if (!I.lit && p.distanceTo(I.crysP) < 1.3) { w1sLight(I); return 'block_metal'; }
     if (p.distanceTo(I.c) < I.R) return 'rock'; for (const b of I.boxes) { _w1v.copy(p).sub(b.p).applyQuaternion(_w1q.copy(b.q).invert()); if (Math.abs(_w1v.x) < b.hx && Math.abs(_w1v.y) < b.hy && Math.abs(_w1v.z) < b.hz) return 'rock'; } } return null; }
 if (typeof bulletHit === 'function') bulletHit = (f => function (p) { const r = W1S.list.length ? w1sShot(p) : null; return r || f.apply(this, arguments); })(bulletHit);
 // ---- HER FRAME ON THE BALL. Which instance owns her (null = none), the yaw rule (a twist she cannot see), her colliders in her frame
@@ -128,7 +128,7 @@ function w1sHooks() { if (W1S.hooked) return; W1S.hooked = true; GF.pre.push(w1s
 // ---- per frame: the node (touch), its lit animation, the fall-off log
 function w1sTick(dt) { const P = player;
   for (const I of W1S.list) { if (!I.lit && P.pos.distanceTo(I.crysP) < 3.6) w1sLight(I); /* she touches it standing at the pedestal (its crystal is 2.5 m up) */
-    if (I.vox) { w1svTick(dt); continue; }
+    if (I.round) { w1srTick(dt); w1svTick(dt); continue; } if (I.vox) { w1svTick(dt); continue; }
     I.crys.quaternion.copy(I.crysQ).multiply(_w1q.setFromAxisAngle(_w1v.set(0, 1, 0), clock * (I.lit ? 1.6 : .3)));
     if (I.lit) { I.litT += dt; const k = Math.min(1, I.litT / 1.2); I.crys.material.emissiveIntensity = k * (1.1 + .25 * Math.sin(clock * 4)); I.seamM.color.setRGB(...W1SC.seamOff.map((v, i) => v + (W1SC.seamOn[i] - v) * k)); } }
   // FALLING OFF: from an ESCAPE (the world owns her again, high up) to her landing -- the drop, the impact speed, any health lost
@@ -172,7 +172,7 @@ function w1sUI() { if (W1S.ui || typeof perfRow !== 'function') return; const ro
   row('W1 SPHERE: TEST ARC IN (a pad flight into its pull)', () => w1sPut('arc')); if (W1S.padAt) row('W1 SPHERE: PUT HER ON THE CUBE-PAD STAND-IN (the piece 4 launcher fires her at the landing)', () => w1sPut('pad')); row('W1 SPHERE: RESET THE NODE', () => W1S.list.forEach(w1sReset));
   row(() => 'W1 SPHERE: YAW LOCK ' + (W1S.yawLock ? 'ON (her frame keeps the buildings\' yaw)' : 'OFF (plain transport: building boxes inflate)'), () => W1S.yawLock = !W1S.yawLock);
   row(() => 'W1 SPHERE: BUILDINGS ' + (W1S.cols ? 'SOLID' : 'NOT SOLID'), () => W1S.cols = !W1S.cols);
-  if (typeof W1SV !== 'undefined') { row(() => 'W1 SPHERE LOOK: ' + W1SV.look + (W1SV.look === 'VOXEL' ? ' (real breakable blocks)' : ' (the faceted blockout)') + ' -- reload', () => { W1SV.look = W1SV.look === 'VOXEL' ? 'BLOCKOUT' : 'VOXEL'; try { localStorage.setItem('jax.w1slook', W1SV.look); } catch (e) {} });
+  if (typeof W1SV !== 'undefined') { row(() => 'W1 SPHERE LOOK: ' + W1SV.look + (W1SV.look === 'ROUND' ? ' (the little round block planet)' : W1SV.look === 'VOXEL' ? ' (the 40 m stepped voxel ball)' : ' (the faceted blockout)') + ' -- reload', () => { W1SV.look = W1SV.look === 'ROUND' ? 'VOXEL' : W1SV.look === 'VOXEL' ? 'BLOCKOUT' : 'ROUND'; try { localStorage.setItem('jax.w1slook2', W1SV.look); } catch (e) {} });
     row(() => 'W1 SPHERE REGROW: ' + (W1SV.regrow === 'OFF' ? 'OFF (holes stay)' : 'SLOW (a hole refills after 60 s)'), () => { W1SV.regrow = W1SV.regrow === 'OFF' ? 'SLOW' : 'OFF'; try { localStorage.setItem('jax.w1sregrow', W1SV.regrow); } catch (e) {} });
     row('W1 SPHERE: PUT HER AT THE TUNNEL (drop to the core)', () => w1svPutTunnel(false)); row('W1 SPHERE: PUT HER ON THE CORE', () => w1svPutTunnel(true)); row('W1 SPHERE: BLAST THE SHELL (6 craters)', () => w1svBlast(6)); }
   const info = document.createElement('div'); info.style.cssText = 'font:11px monospace;color:#bfe;white-space:pre-wrap;padding:4px'; perfRow('DEBUG', info); W1S.ui = info;
