@@ -1616,7 +1616,8 @@ const SANDBOXES = [
   { q: 'sb=chamber', name: 'ASSEMBLY CHAMBER', d: 'the start-screen set (title / locker / drops): ring, platform, beam, cables, consoles, holograms. perf LOOK: CHAMBER VIEW TITLE / WIDE / KIT (08e)', title: 1 },
 ];
 // (2389, his: "the DEV list is one long flat list, I can't tell what's what") THE SANDBOX FOLDERS: every SANDBOXES row's folder + a short plain line, in ONE
-// table. A new sandbox MUST get a row here: tools/check.sh fails when a SANDBOXES q has no SBF row (or SBF names a folder SBFOLDERS lacks).
+// table. (2393) Every sandbox boots STRAIGHT IN from its bare URL / a reload (08 autoGo); a row opts out with direct: false (title: 1 rows stay on the title).
+// A new sandbox MUST get a row here: tools/check.sh fails when a SANDBOXES q has no SBF row (or SBF names a folder SBFOLDERS lacks).
 const SBFOLDERS = [['WORLD 1', 'the World 1 sector and its pieces + kits'], ['CITY', 'city builds, districts, underground'], ['MODES', 'game modes + the home hall'],
   ['ENEMIES', 'one enemy or base, alone'], ['VEHICLES', 'ride + fly'], ['NATURE & LOOK', 'nature, water, the start-screen set'], ['MECHANICS', 'one move or mechanic on a clean pad, tools'],
   ['ARCHIVE', 'old prototypes and tests']];

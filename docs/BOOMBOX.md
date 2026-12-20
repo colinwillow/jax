@@ -598,3 +598,4 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
 - Gate: `tools/check.sh` fails if a SANDBOXES q has no SBF row, or if an SBF row names an unknown folder.
 - The perf panel's PLACES uses the same folders.
 - Fixed the stale W1 SPHERE notes: it's the 12 m round block planet + the spinning-bands puzzle now, not the 40 m sphere.
+- (2393) Every sandbox row is DIRECT by default: its bare URL, or a reload (iOS tab reload, refresh; go=1 is stripped after boot), boots straight back into it instead of the title. Opt out with `direct: false`; `title: 1` rows (the chamber) stay on the title.
