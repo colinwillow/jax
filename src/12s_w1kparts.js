@@ -340,7 +340,7 @@ function w1kWarm() { if (W1KWARM.g) return; const dt = new THREE.DataTexture(new
   const g = new THREE.Group(); g.name = 'w1k warm'; g.position.set(0, -4100, 0); for (const [geo, m, sh] of [[gs, st, 1], [gs, st, 0], [gg, gl, 0]]) { const o = new THREE.Mesh(geo, m); o.frustumCulled = false; o.castShadow = !!sh; o.receiveShadow = true; g.add(o); }
   scene.add(g); W1KWARM.g = g; W1KWARM.mats = { st, gl };
   setTimeout(function drop() { if (typeof WARMUP !== 'undefined' && (WARMUP.hold || selecting)) { setTimeout(drop, 2000); return; } setTimeout(() => { scene.remove(g); }, 4000); }, 6000); }
-try { w1kWarm(); } catch (e) { W1KP.err = 'warm ' + String(e && e.message || e); }
+if (/[?&]sb=(world1|w1[a-z0-9]*|neon01)\b/.test(location.search)) try { w1kWarm(); } catch (e) { W1KP.err = 'warm ' + String(e && e.message || e); }   /* (2443) only where World 1 can draw (its sandboxes): in the story city its programs were warmed for nothing */
 update = (up => function (dt) { const r = up.apply(this, arguments); try { if (W1KP.sheet && !W1KP.built && model && !selecting) w1kSheetBuild(); if (W1KP.built && !selecting) { w1kSheetTick(dt); if (scene.fog) { scene.fog.near = Math.max(scene.fog.near, 160); scene.fog.far = Math.max(scene.fog.far, 700); } } }
   catch (e) { if (!W1KP.err) { W1KP.err = String(e && e.message || e); console.warn('w1kparts', e); } } return r; })(update);
 setTimeout(() => { if (window.JAX) window.JAX.w1kparts = { W1KP, W1KPARTS, W1KSUBS, W1KSHEET, W1KSUBSHEET, mesh: w1kPartMesh, sub: w1kSubMesh, mats: w1kMats, drive: w1kDrive, state: s => { W1KP.st = s; W1KP.auto = false; }, cprog: () => typeof CPROG !== 'undefined' ? CPROG.n : null, progs: () => renderer.info.programs.length };
