@@ -71,11 +71,13 @@ function plnFace() { const C = CGR.C, h = CGR.half, N = 64, gq = new THREE.Plane
 function plnLook() { try { for (const gg of mtnL) gg.visible = false; } catch (e) {}   /* (the far mountain sheets: a flat-world backdrop, it would wrap the ball. The GRID WARP sheets (03b WSH) stay: line meshes, bent like everything else) */
   if (plnLook.hook) return; plnLook.hook = true; PLN.bg = new THREE.Color(0x07050f); const prev = scene.onBeforeRender;
   scene.onBeforeRender = function (...a) { const r = prev ? prev.apply(this, a) : undefined; if (!PLN.bend) return r;
+    if (a[2] && a[2].isPerspectiveCamera && a[2] === camera) { const h = a[2].position.y - PLN.Y; PLN.high = h > 90; PLN.space = h > 300; if (PLN.high) try { KL.afu.uAfMode.value = 0; } catch (e) {} }
     try { for (const id in HZN.g) HZN.g[id].visible = false; } catch (e) {}   /* (the horizon silhouettes: drawn unbent, a flat world's horizon) */
     /* the FLAT BACKDROPS: back-layer meshes (renderOrder <= -3) on their own vertex shader (not bent) that WRITE depth -- a flat world's skyline ring: on the
        ball it stood as a dark band across the horizon, hiding the curve's far ground (the near cover looked afloat in front of it); hidden on the planet */
     if (!PLN.flatT || --PLN.flatT <= 0) { PLN.flatT = 60; scene.traverse(o => { const m = o.material; if (o.isMesh && m && m.isShaderMaterial && !/project_vertex/.test(m.vertexShader || '') && (o.renderOrder <= -3 && m.depthWrite || o.renderOrder <= -1 && !(o.geometry && o.geometry.type === 'SphereGeometry'))) PLN.flatOff.add(o);   /* (+ the flat horizon haze rings / cylinders round her: back layers on their own shader; the sky dome (a sphere) stays) */ }); }
     for (const o of PLN.flatOff) o.visible = false;
+    if (PLN.high && !PLN.space && scene.fog) { const h = (a[2] && a[2].position ? a[2].position.y : 150) - PLN.Y; scene.fog.near = Math.max(scene.fog.near, h * 2); scene.fog.far = Math.max(scene.fog.far, h * 6); }   /* (halfway: the city's fog pushed out with her height, so the ball's city reads) */
     if (PLN.space) { if (scene.background) scene.background = PLN.bg; /* (null = the look's player hi-res pass: left null) */ if (scene.fog) { scene.fog.near = 1e5; scene.fog.far = 2e5; }
       if (!PLN.skyT || --PLN.skyT <= 0) { PLN.skyT = 30; const her = typeof GFROOT !== 'undefined' ? GFROOT : null; scene.traverse(o => { if (o === scene || !o.visible || o === PLN.g || o === her || o === ground) return; let sky = o.renderOrder <= -2 || /^(hzn\.|tripo|skylife|sky)/i.test(o.name || '');
           if (!sky && (o.isMesh || o.isPoints) && o.parent === scene || (!sky && (o.isMesh || o.isPoints) && !o.isInstancedMesh)) { const g = o.geometry; if (g) { if (!g.boundingSphere) g.computeBoundingSphere(); if (g.boundingSphere && _plsv.copy(g.boundingSphere.center).applyMatrix4(o.matrixWorld).y > 80) { let q = o.parent; while (q && q !== her) q = q.parent; sky = !q; } } }
@@ -109,11 +111,12 @@ function plnTick(dt) { const P = player; if (!PLN.built) { if (PLN.city ? typeof
   if (camera.far < 4000) { camera.far = 4000; camera.updateProjectionMatrix(); }   /* (this sandbox: the whole ball from ~1.3 km) */
   plnWrap(P);
   if (PLN.stand) { const T = PLN.tile; PLN.stand.position.x = Math.round(camera.position.x / T) * T; PLN.stand.position.z = Math.round(camera.position.z / T) * T; }
-  plnFlyTick(dt); PLN.space = camera.position.y - PLN.Y > 90;
+  plnFlyTick(dt);   /* (PLN.high / PLN.space: set at render from the camera that draws -- 90..300 m HALFWAY: the city's own look, its fog pushed out; above 300 m SPACE) */
   /* PLANET CITY: near her the stand-in IS the city ground (its material, its pattern); up high it wears the painted far skin (roof tiles, lit lines + windows), so
      the ball reads from orbit by day and night. The paint is drawn for its first frames after the build (it compiles at load, not at FLY OUT) */
   if (PLN.city && PLN.stand && PLN.paintMat) { const far = PLN.space || (PLN.paintWarm > 0 && PLN.paintWarm--); PLN.stand.material = far ? PLN.paintMat : ground.material; }
-  if (PLN.space) try { KL.afu.uAfMode.value = 0; } catch (e) {}   /* (space: the look's atmos fog -- up to 80 % violet by depth -- would swallow the ball from 1 km; set after 05zj's tick, a uniform: no compile) */
+  if (PLN.high) try { KL.afu.uAfMode.value = 0; } catch (e) {}
+  try { FOGC.k = PLN.high ? 60 : 1.1; } catch (e) {}   /* (10 FOG CULL drops block shards past the CITY fog: halfway up the fog is pushed out, so the cull goes with it) */   /* (space: the look's atmos fog -- up to 80 % violet by depth -- would swallow the ball from 1 km; set after 05zj's tick, a uniform: no compile) */
   { const n = TIME.f || 0; if (PLN.sMat) PLN.sMat.emissiveIntensity = (PLN.space ? 1.2 : .35) + 1.2 * n; if (PLN.fMat) PLN.fMat.emissiveIntensity = (PLN.space ? 1.1 : .2) + 1.3 * n; }
   { const C = CGR.C, near = PLN.city || Math.max(Math.abs(P.pos.x - C[0]), Math.abs(P.pos.z - C[1])) < CGR.half + 120; PLN.nearCity = near; try { ground.visible = !PLN.space && near; } catch (e) {} }   /* (the city's ground plane only round the city face: out on the stand-in its own world-placed pattern would jump at the wrap) */   /* (up high the face's painted plan reads instead of the ground plane) */
   PLN.stat.alt = +(P.pos.y - PLN.Y).toFixed(1); }
