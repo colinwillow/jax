@@ -1,6 +1,6 @@
 // tools/planetshot.mjs -- `node tools/planetshot.mjs [--frames]`: PLANET CITY step 1 (src/12u_planet.js, ?sb=planet: the city grid drawn bent onto a ball) headless
 // at a fixed 1/30 s step: one quick walk check (she runs 3 s down her start avenue), FLY OUT and back;
-// --frames: her eye / down a curving street / the whole ball from space, day + night (844 x 390 @2x) -> images/feedback/planet_*.jpg, each with draws / tris / ms.
+// --frames: her eye / down a curving street / the far side / halfway up (130 m) / the whole ball from space, day + night (844 x 390 @2x) -> images/feedback/planet_*.jpg, each with draws / tris / ms.
 import { createRequire } from 'module'; import { spawn } from 'child_process'; import { join, dirname } from 'path'; import { fileURLToPath } from 'url';
 const require = createRequire(import.meta.url); const pw = require('playwright');
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..'), PORT = 8100 + Math.floor(Math.random() * 90), W = ms => new Promise(r => setTimeout(r, ms)), FR = process.argv.includes('--frames');
@@ -28,8 +28,9 @@ const srv = spawn('python3', ['-m', 'http.server', String(PORT)], { cwd: ROOT, s
       const SH = [['eye', `(async () => { plnHome(); await __run(60); await __run(25, () => { keys.KeyW = true; }); keys.KeyW = false; await __run(40); return 0; })()`],
         ['street', `(async () => { const P = player, f = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)); DBG.camHook = c => { c.position.copy(P.pos).addScaledVector(f, -6).add(new THREE.Vector3(0, 6, 0)); c.up.set(0, 1, 0); c.lookAt(P.pos.clone().addScaledVector(f, 70).setY(-6)); }; await __run(30); return 0; })()`],
         ['farside', `(async () => { const P = player, C = CGR.C; P.pos.set(C[0] + PLN.P / 2 - 30, 1, C[1] + 40); P.vel.set(0, 0, 0); await __run(60); await __run(20, () => { keys.KeyW = true; }); keys.KeyW = false; await __run(30); return 0; })()`],
+        ['halfway', `(async () => { plnHome(); await __run(40); const P = player, f = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)); DBG.camHook = c => { c.position.copy(P.pos).addScaledVector(f, -110).add(new THREE.Vector3(0, 130, 0)); c.up.set(0, 1, 0); c.lookAt(P.pos.clone().addScaledVector(f, 60)); }; await __run(30); return 0; })()`],
         ['space', `(async () => { plnHome(); await __run(40); plnFlyOut(); await __run(190); return 0; })()`]];
       for (const night of [false, true]) { await ev(`PLN.night = ${night}; TIME.mode = ${night} ? 'NIGHT' : 'DAY'; 0`); await W(3000);
-        for (const [name, js] of SH) { await ev(js); await W(2500); const info = await ev('__info()'); await ev(hide); await W(400); const f = `images/feedback/planet_${name}_${night ? 'night' : 'day'}.jpg`;
+        for (const [name, js] of SH.filter(([n]) => !process.env.ONLY || process.env.ONLY.split(',').includes(n))) {   /* (ONLY=space,eye: a subset) */ await ev(js); await W(2500); const info = await ev('__info()'); await ev(hide); await W(400); const f = `images/feedback/planet_${name}_${night ? 'night' : 'day'}.jpg`;
           await p.screenshot({ path: join(ROOT, f), type: 'jpeg', quality: 84 }); console.log(JSON.stringify({ shot: f, ...info, alt: await ev('PLN.stat.alt'), space: await ev('PLN.space') })); await ev(`(() => { for (const e of document.querySelectorAll('body *')) e.style.removeProperty('visibility'); DBG.camHook = null; return 0; })()`); if (name === 'space') { await ev('plnHome(), 0'); await W(3000); } } } } }
   finally { await b.close(); srv.kill(); } })().catch(e => { console.error('planetshot:', e.message); srv.kill(); process.exit(1); });

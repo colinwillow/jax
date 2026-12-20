@@ -8,7 +8,7 @@
 // rest of the ball. FLY OUT (perf MISC) lifts her ~1 km to see the whole ball; up there the city's sky + fog give way to space. Debug: JAX.planet.
 // Not yet: a seam to a second city face, the patch's own edge (past it she walks on, over the stand-in), enemies tuned for it.
 const PLN = { on: /[?&]sb=planet\b/.test(location.search), R: (() => { try { const v = +localStorage.getItem('jax.planetR'); return [150, 255, 400].includes(v) ? v : 255; } catch (e) { return 255; } })(),
-  Y: 0, fly: null, /* THE WRAP: the flat world repeats every 2 pi R in x and in z -- straight on in any direction she comes back round to the start */ space: false, built: false, err: 0, stat: {}, skyOff: new Set(), flatOff: new Set() };
+  Y: 0, fly: null, /* THE WRAP: the flat world repeats every 2 pi R in x and in z -- straight on in any direction she comes back round to the start */ space: false, built: false, err: 0, stat: {}, skyOff: new Set(), flatOff: new Set(), L: 27, camMask: null, camR: null };
 // ---- THE BEND (before anything compiles: this part runs at load, the first program links later)
 if (PLN.on) THREE.ShaderChunk.project_vertex = `vec4 mvPosition = vec4( transformed, 1.0 );
 #ifdef USE_BATCHING
@@ -76,7 +76,12 @@ function plnLook() { try { for (const gg of mtnL) gg.visible = false; } catch (e
           if (sky) PLN.skyOff.add(o); }); }
       for (const o of PLN.skyOff) o.visible = false; }   /* (the sky dome, the backdrop sheets, the sky creatures + anything else floating over 80 m: its own systems show it each frame, so hidden EVERY frame up here; nested too -- a backdrop sheet at renderOrder -3 WRITES depth) */
     else if (PLN.skyOff.size) { for (const o of PLN.skyOff) o.visible = true; PLN.skyOff.clear(); PLN.skyT = 0; }
-    return r; }; }
+    /* SPACE DRAWS ONLY THE BALL: the city's chunks near her are under the face's painted plan up there -- above 300 m the camera sees one layer (PLN.L: the stand-in, the
+       face, her, the lights) for this render, put back after it (onAfterRender). No material changes: nothing compiles */
+    if (PLN.space && !PLN.noCull && a[2] && a[2].position && a[2].position.y - PLN.Y > 300) {   /* (above 300 m: halfway up the city still draws) */ if (!PLN.lit) { PLN.lit = 1; scene.traverse(o => { if (o.isLight) o.layers.enable(PLN.L); }); try { GFROOT.traverse(o => o.layers.enable(PLN.L)); } catch (e) {} for (const m of [PLN.stand, PLN.face]) if (m) m.layers.enable(PLN.L); }
+      const cam = a[2]; if (cam && cam.layers && PLN.camMask === null) { PLN.camMask = cam.layers.mask; PLN.camR = cam; cam.layers.set(PLN.L); } }
+    return r; };
+  const prevA = scene.onAfterRender; scene.onAfterRender = function (...a) { if (PLN.camMask !== null && PLN.camR) { PLN.camR.layers.mask = PLN.camMask; PLN.camMask = null; } return prevA ? prevA.apply(this, a) : undefined; }; }
 // ---- BUILD (once the city grid has its plan): the ground plane gets enough vertices to bend, the stand-in goes under it
 function plnBuild() { PLN.built = true; const g = PLN.g = new THREE.Group(); g.name = 'planet'; scene.add(g); g.add(PLN.stand = plnStandIn()); g.add(PLN.face = plnFace());
   try { ground.geometry.dispose(); ground.geometry = new THREE.PlaneGeometry(WORLD * 4, WORLD * 4, 160, 160); } catch (e) { PLN.err++; console.warn('planet ground', e); }   /* (the ground follows her; 3.5 m steps so it curves) */ }
