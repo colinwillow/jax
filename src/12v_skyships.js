@@ -29,7 +29,7 @@ function sk3Lights() { const n = SKY3.ships.length * 3, g = new THREE.BufferGeom
   const m = SKY3.lights = new THREE.Points(g, new THREE.PointsMaterial({ size: 3.2, sizeAttenuation: true, map: tx, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false }));
   m.frustumCulled = false; m.userData.noLook = true; m.renderOrder = -3.7; scene.add(m); }
 const _sk3M = new THREE.Matrix4(), _sk3Q = new THREE.Quaternion(), _sk3E = new THREE.Euler(0, 0, 0, 'YXZ'), _sk3P = new THREE.Vector3(), _sk3S = new THREE.Vector3(1, 1, 1), _sk3V = new THREE.Vector3();
-function sk3Tick() { const on = SKY3.on && SKY3.ready && BACKDROP === 'SKYLINE' && !selecting; if (SKY3.noSprites && SKY3.on && SKY3.ready && typeof SKT !== 'undefined' && SKT.mesh) SKT.mesh.visible = false;   /* (2387, Colin: 'why are there images when we have 3-D ships?') the 2-D sprite traffic goes when the 3-D ships are up */ for (const m of SKY3.meshes) if (m) m.visible = on; if (SKY3.lights) SKY3.lights.visible = on && MTNU.uNight.value > .05; if (!on) return;
+function sk3Tick() { sk3Arena(); const on = SKY3.on && SKY3.ready && BACKDROP === 'SKYLINE' && !selecting; if (SKY3.noSprites && SKY3.on && SKY3.ready && typeof SKT !== 'undefined' && SKT.mesh) SKT.mesh.visible = false;   /* (2387, Colin: 'why are there images when we have 3-D ships?') the 2-D sprite traffic goes when the 3-D ships are up */ for (const m of SKY3.meshes) if (m) m.visible = on; if (SKY3.lights) SKY3.lights.visible = on && MTNU.uNight.value > .05; if (!on) return;
   const t = performance.now() / 1000, cx = camera.position.x, cz = camera.position.z, night = MTNU.uNight.value, cnt = SKY3.meshes.map(() => 0), W = SKY3.win;
   const lp = SKY3.lights.geometry.attributes.position, lc = SKY3.lights.geometry.attributes.color; let li = 0;
   for (const S of SKY3.ships) { const fx = Math.sin(S.hd), fz = Math.cos(S.hd), rx = fz, rz = -fx, ca = cx * fx + cz * fz, cl = cx * rx + cz * rz;   /* the camera along / across the lane */
@@ -48,9 +48,28 @@ function sk3Far() { if (typeof SKT === 'undefined' || !SKT.mesh) return; if (SKY
   if (!SKY3.base) SKY3.base = { L: aL.array.slice(), M: aM.array.slice() };
   for (let i = 0; i < aL.count; i++) { const k = on ? SKY3.farK : 1, s = on ? SKY3.farS : 1; aL.array[i * 4 + 1] = SKY3.base.L[i * 4 + 1] * k; aL.array[i * 4 + 2] = SKY3.base.L[i * 4 + 2] * (on ? 1.6 : 1); aL.array[i * 4 + 3] = SKY3.base.L[i * 4 + 3] / k; aM.array[i * 4] = SKY3.base.M[i * 4] * s; aM.array[i * 4 + 1] = SKY3.base.M[i * 4 + 1] * s; }
   aL.needsUpdate = true; aM.needsUpdate = true; }
+/* (2390) the ARENA's sky traffic: 05y's 14 box hulls (ARNSTAD.sky, orbits in a vertex shader) become his ship models, on the SAME orbits (the shader's formula on the CPU:
+   angle a = aO.x + uT * aO.w round the arena centre at radius aO.y, height aO.z + a slow bob), nose along the orbit, a bank into the turn. One InstancedMesh per model
+   in the arena's group, sharing SKY3's geometry + material (no new programs). OFF = no ships at all (the hulls stay hidden). */
+const ARS = { built: false, ms: [], mi: [], k: .55 }; SKY3.arena = ARS; ARS.stad = () => typeof ARNSTAD !== 'undefined' ? ARNSTAD : null;
+function sk3Arena() { const A = typeof ARNSTAD !== 'undefined' ? ARNSTAD.sky : null; if (!A || !A.im.parent) return;
+  if (!SKY3.ready) { A.im.visible = SKY3.on; return; }
+  if (!ARS.built) { ARS.built = true; const order = [1, 2, 3, 4, 0, 2, 1, 4, 3, 1, 2, 0, 4, 3].filter(i => SKY3.M[i] && SKY3.M[i].geo); if (!order.length) return;
+    const cnt = []; for (let i = 0; i < A.n; i++) { const mi = order[i % order.length]; ARS.mi[i] = mi; cnt[mi] = (cnt[mi] || 0) + 1; }
+    cnt.forEach((c, mi) => { if (!c) return; const D = SKY3.M[mi], m = new THREE.InstancedMesh(D.geo, D.mat, c); m.frustumCulled = false; m.castShadow = m.receiveShadow = false; m.userData.noLook = true; m.name = 'arena sky ship ' + D.f; A.im.parent.add(m); ARS.ms[mi] = m;
+      try { renderer.compile(m, camera, scene); } catch (e) {} }); }
+  A.im.visible = false; const on = SKY3.on; for (const m of ARS.ms) if (m) m.visible = on; if (!on) return;
+  const t = ARNSTAD.uT.value, cnt = [], ao = A.ao, night = typeof MTNU !== 'undefined' ? MTNU.uNight.value : 1;
+  for (let i = 0; i < A.n; i++) { const mi = ARS.mi[i]; if (mi === undefined) continue; const x0 = ao[i * 4], R = ao[i * 4 + 1], h = ao[i * 4 + 2], w = ao[i * 4 + 3], a = x0 + t * w, D = SKY3.M[mi];
+    _sk3P.set(A.cx + Math.cos(a) * R, h + Math.sin(t * .4 + x0 * 5) * 3, A.cz + Math.sin(a) * R);
+    const sg = Math.sign(w) || 1, fx = -Math.sin(a) * sg, fz = Math.cos(a) * sg;   /* along the orbit */
+    _sk3E.set(Math.sin(t * .4 + x0) * .03, D.spin ? t * D.spin + x0 : Math.atan2(fx, fz), D.spin ? 0 : -sg * .14); _sk3Q.setFromEuler(_sk3E);   /* banked into the turn */
+    const k = ARS.k * (1 + (x0 * 3 % 1) * .4); _sk3S.set(k, k, k); _sk3M.compose(_sk3P, _sk3Q, _sk3S); _sk3S.set(1, 1, 1);
+    cnt[mi] = (cnt[mi] || 0); ARS.ms[mi].setMatrixAt(cnt[mi]++, _sk3M); }
+  ARS.ms.forEach((m, mi) => { if (!m) return; m.count = cnt[mi] || 0; m.instanceMatrix.needsUpdate = true; if (SKY3.M[mi].mat) SKY3.M[mi].mat.emissive.setScalar(.35 * night); }); }
 if (typeof hznTick === 'function') hznTick = (f => function () { const r = f.apply(this, arguments); try { sk3Tick(); padsTick(); } catch (e) { if (!SKY3.err) { SKY3.err = 1; console.warn('sky ships', e); } } return r; })(hznTick);
-setTimeout(() => { try { sk3Load(); } catch (e) { console.warn('sky ships load', e); } if (window.JAX) { window.JAX.sks = SKY3; SKY3.far = sk3Far; } if (typeof perfRow !== 'function' || BACKDROP !== 'SKYLINE') return;
-  const b = document.createElement('button'), lb = () => b.textContent = 'SKY SHIPS 3-D: ' + (SKY3.on ? 'ON (' + SKY3.n + ' ships on ' + SKY3.LN.length + ' lanes, ' + SKY3.meshes.filter(Boolean).length + ' + 1 draws; the sprites = the far layer)' : 'OFF (the sprite traffic only)'); lb();
+setTimeout(() => { try { sk3Load(); } catch (e) { console.warn('sky ships load', e); } if (window.JAX) { window.JAX.sks = SKY3; SKY3.far = sk3Far; } if (typeof perfRow !== 'function') return;
+  const b = document.createElement('button'), lb = () => b.textContent = 'SKY SHIPS 3-D: ' + (SKY3.on ? 'ON (' + SKY3.n + ' ships on ' + SKY3.LN.length + ' lanes, ' + SKY3.meshes.filter(Boolean).length + ' + 1 draws; arena ' + (ARNSTAD && ARNSTAD.sky ? ARNSTAD.sky.n : 0) + ' on orbits)' : 'OFF (no sky ships)'); lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SKY3.on = !SKY3.on; try { localStorage.setItem('jax.skyships', SKY3.on ? 'ON' : 'OFF'); } catch (er) {} sk3Far(); lb(); }); perfRow('LOOK', b); setInterval(() => { if (b.isConnected && b.offsetParent) lb(); }, 2000); }, 0);
 
 // ---------------------------------------------------------------- FLIGHT PADS (Colin, Dec 20, step 3: "ships land on and take off from pads"): the World 1 START pads (12s_w1pads W1P.list,

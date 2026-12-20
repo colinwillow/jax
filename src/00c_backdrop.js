@@ -594,7 +594,9 @@ const SKT = { on: (() => { try { return localStorage.getItem('jax.skytraffic') !
   L: [['jet', .4, 200, 165, 20, 82, 1.5, 0], ['freighter', 2.1, 280, 150, -8, 190, 2, 0], ['hauler', 3.6, 190, 92, 10, 96, 1.6, 0], ['gunship', 5.0, 240, 128, -13, 108, 1.8, 0],
       ['drone', 1.3, 150, 72, -7, 58, 2.2, 0], ['saucer', -1.95, 220, 104, 0, 92, 3, 1], ['jet', 4.3, 270, 185, -18, 78, 1.2, 0], ['hauler', .9, 250, 110, 8, 90, 1.4, 0]],   /* (follow-up) in to 150-280 m + ~1.5x: they read on a phone; the jets fly HIGH (~40 deg up) over the hub's towers */
   U: { uMap: { value: null }, uCen: { value: new THREE.Vector3() }, uT: CYBU.uT, uFog: MTNU.uFog, uNight: MTNU.uNight, uEve: MTNU.uEve }, mesh: null };
-if (BACKDROP === 'SKYLINE') { const P = new THREE.PlaneGeometry(1, 1), g = new THREE.InstancedBufferGeometry(), n = SKT.L.length; g.index = P.index; g.setAttribute('position', P.attributes.position);
+/* (2390, Colin: 'there should not be any pictures of ships anymore, they should all be 3-D') the sprite traffic is RETIRED: never built, its atlas never loaded -- 12v SKY3 flies the 3-D ships */
+SKT.retired = true;
+if (BACKDROP === 'SKYLINE' && !SKT.retired) { const P = new THREE.PlaneGeometry(1, 1), g = new THREE.InstancedBufferGeometry(), n = SKT.L.length; g.index = P.index; g.setAttribute('position', P.attributes.position);
   const aR = new Float32Array(n * 4), aL = new Float32Array(n * 4), aM = new Float32Array(n * 4);
   SKT.L.forEach(([k, b, d, y, v, w, bob, hov], i) => { const r = SKT.A[k]; aR.set(r.slice(0, 4), i * 4); aL.set([b, d, y, v / d], i * 4); aM.set([w, w / r[4], bob, hov], i * 4); });
   g.setAttribute('aR', new THREE.InstancedBufferAttribute(aR, 4)); g.setAttribute('aL', new THREE.InstancedBufferAttribute(aL, 4)); g.setAttribute('aM', new THREE.InstancedBufferAttribute(aM, 4)); g.instanceCount = n;
@@ -620,7 +622,7 @@ if (BACKDROP === 'SKYLINE') { const P = new THREE.PlaneGeometry(1, 1), g = new T
   new THREE.TextureLoader().load('./images/sky/traffic_atlas.webp?v=' + BUILD, t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; SKT.U.uMap.value = t; }); }
 function sktTick() { const m = SKT.mesh; if (!m) return; m.visible = SKT.on && !!SKT.U.uMap.value; if (!m.visible) return;
   SKT.U.uCen.value.set(camera.position.x * .985, 0, camera.position.z * .985); }   /* centred on her (a hair of parallax) */
-setTimeout(() => { if (window.JAX) window.JAX.skt = SKT; if (typeof perfRow !== 'function' || BACKDROP !== 'SKYLINE') return; const b = document.createElement('button'), lb = () => b.textContent = 'SKY TRAFFIC ' + (SKT.on ? 'ON' : 'OFF') + ' (' + SKT.L.length + ' craft, 1 draw)'; lb();
+setTimeout(() => { if (window.JAX) window.JAX.skt = SKT; if (typeof perfRow !== 'function' || BACKDROP !== 'SKYLINE' || SKT.retired) return; const b = document.createElement('button'), lb = () => b.textContent = 'SKY TRAFFIC ' + (SKT.on ? 'ON' : 'OFF') + ' (' + SKT.L.length + ' craft, 1 draw)'; lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SKT.on = !SKT.on; try { localStorage.setItem('jax.skytraffic', SKT.on ? '1' : '0'); } catch (er) {} lb(); }); perfRow('LOOK', b); }, 0);
 // THE FOG WALL (horizon follow-up, Dec 10: "from altitude the ground reads as a big curved HUMP -- the floor disc's edge arcs across the frame"): a finite disc
 // seen from above always draws its rim as a curve. So past the floor's rim the world is a fog-coloured WALL ringing the camera at 640 m (inside the night dome,
