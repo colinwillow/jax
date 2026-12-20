@@ -14,7 +14,7 @@
 const B1 = { on: !/[?&]sb=/.test(location.search) && (() => { try { return localStorage.getItem('jax.beat1') !== '0'; } catch (e) { return true; } })(),
   top: 15, outline: [[-18, -170], [2, -173], [17, -165], [18, -147], [9, -136], [-8, -136], [-19, -151]], skip: { cx: [-1, 1], cz: [-5, -4] },
   ring: { at: [7, -149], D: 11, tilt: .05, lean: -.04, pad: .6 }, land: [-2, -156], landYaw: .2,
-  bridge: { x: 0, z0: -136, z1: -97.5, gap: [-118, -115], lv: -114, w: 4 }, rail: [[-8.6, -137], [-18.2, -150.4]], haz: [[4, -157.5], [-1, -151.5], [-7, -146.5]], sigil: [-1, -155],
+  bridge: { x: 0, z0: -136, z1: -97.5, gap: [-118, -115], lv: -114, w: 4 }, rail: [[-8.6, -137], [-18.2, -150.4]], cover: [[-13, -163, 2, 2, 1.5], [-12, -162, 1, 1, 2.5], [-2, -167, 1.5, 3, 1], [9, -162, 2, 2, 2.5], [10, -161, 1, 1, 3.5], [-15, -147, 1.5, 1.5, 1], [13, -159, 1.5, 2, 3], [-9, -142, 2, 1.5, 1.5], [-9, -157, 3, 4, 2], [-7.5, -153, 2, 2.5, 1], [-6.5, -159.5, 1.5, 1.5, 1.5], [-9.5, -150, 1.5, 2, .5], [1, -161, 2.5, 1.5, 1], [2.5, -162.5, 2, 1.5, 2], [-6.5, -145, 2, 1.5, 1], [0, -147.5, 1.5, 2.5, .5], [-.5, -151.5, 1.5, 1.5, 1], [.5, -145, 1.5, 1.5, 1.5], [-1, -144, 1, 1, .5]], haz: [[4, -157.5], [-1, -151.5], [-7, -146.5]], sigil: [-1, -155],
   built: false, placed: false, meshes: [], statics: [], keys: [], gen: null, hold: 0, err: null, n: {} };
 const b1Solo = () => B1.on && !(typeof NET !== 'undefined' && NET.on);
 function b1In(x, z) { const P = B1.outline; let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, zi] = P[i], [xj, zj] = P[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; }
@@ -77,8 +77,7 @@ function* b1CellsG() { const C = CELL, T = Math.round(B1.top / C), S = B1.sid = 
   end(); yield 1; begin();
   /* COVER: stepped block piles (dark base, grey body, a yellow course on top), GLOW CRATES (1 m, stacked), a tech CONSOLE by the pad */
   const blk = (x0, z0, w, d, h, top = 'pj3') => { const I0 = Math.round(x0 / C), K0 = Math.round(z0 / C); for (let a = 0; a < Math.round(w / C); a++) for (let b = 0; b < Math.round(d / C); b++) for (let j = 0; j < Math.round(h / C); j++) b1Put(I0 + a, T + j, K0 + b, j === Math.round(h / C) - 1 ? top : j === 0 ? 'pj5' : 'pj0', S.blk); };
-  for (const [x, z, w, d, h] of [[-13, -163, 2, 2, 1.5], [-12, -162, 1, 1, 2.5], [-2, -167, 1.5, 3, 1], [9, -162, 2, 2, 2.5], [10, -161, 1, 1, 3.5], [-15, -147, 1.5, 1.5, 1], [13, -159, 1.5, 2, 3], [-9, -142, 2, 1.5, 1.5],
-    [-9, -157, 3, 4, 2], [-7.5, -153, 2, 2.5, 1], [-6.5, -159.5, 1.5, 1.5, 1.5], [-9.5, -150, 1.5, 2, .5], [1, -161, 2.5, 1.5, 1], [2.5, -162.5, 2, 1.5, 2], [-6.5, -145, 2, 1.5, 1], [0, -147.5, 1.5, 2.5, .5], [-.5, -151.5, 1.5, 1.5, 1], [.5, -145, 1.5, 1.5, 1.5], [-1, -144, 1, 1, .5]]) blk(x, z, w, d, h);
+  for (const [x, z, w, d, h] of B1.cover) blk(x, z, w, d, h);
   for (const [x, z, s] of [[-16, -157, 0], [-15, -157, 1], [3, -159, 3], [4, -158.5, 0], [15, -153, 1], [15, -152, 2]]) { const I0 = Math.round(x / C), K0 = Math.round(z / C);
     for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) for (let j = 0; j < 2; j++) b1Put(I0 + a, T + j, K0 + b, 'crate' + s, S.blk); }
   for (const [x, z] of [[-15.5, -157]]) { const I0 = Math.round(x / C), K0 = Math.round(z / C); for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) for (let j = 2; j < 4; j++) b1Put(I0 + a, T + j, K0 + b, 'crate2', S.blk); }
@@ -128,9 +127,9 @@ float b1Tri(vec2 p) { const float k = 1.7320508; p.x = abs(p.x) - 1.; p.y = p.y 
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n  totalEmissiveRadiance += diffuseColor.rgb * mix(vec3(.05, .045, .08), vec3(.13, .05, .13), uNight) * sEdge;')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(mix(.34, .62, sCr), .05, sPud) + (1. - sEdge) * .3;')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-  { vec3 V = normalize(cameraPosition - vWq); float fr = pow(1. - clamp(V.y, 0., 1.), 3.5);   /* WET: the sky's glow in it at a grazing look, strong in the puddles */
+  { vec3 V = normalize(cameraPosition - vWq); float fr = pow(1. - clamp(V.y, 0., 1.), 2.6);   /* WET: the sky's glow in it at a grazing look, strong in the puddles */
     vec3 sky = mix(vec3(.5, .42, .66), vec3(.8, .14, .62), uNight); float rip = .85 + .15 * sin(vWq.x * 9. + uT * 2.) * sin(vWq.z * 7. - uT * 1.6);
-    totalEmissiveRadiance += sky * fr * (.12 + .85 * sPud * rip) * sEdge * (1. - sHaz * .5) + vec3(2.6, .3, 2.) * sSig * (.85 + .15 * sin(uT * 2.3)); }`); };
+    totalEmissiveRadiance += sky * fr * (.2 + 1.1 * sPud * rip) * sEdge * (1. - sHaz * .5) + vec3(2.6, .3, 2.) * sSig * (.85 + .15 * sin(uT * 2.3)); }`); };
   mat.customProgramCacheKey = () => 'b1slab1';
   const m = new THREE.InstancedMesh(g, mat, N), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), S = new THREE.Vector3();
   list.forEach((sl, n) => { const tilt = sl.kind === 0 && sl.seed < .07, lift = tilt ? .05 + sl.seed : .012; E.set(tilt ? (b1H(n, 1, 53) - .5) * .12 : 0, 0, tilt ? (b1H(n, 2, 53) - .5) * .12 : 0); Q.setFromEuler(E);
@@ -240,6 +239,9 @@ function b1Kit() { const top = B1.top, [rx, rz] = B1.ring.at, s = B1.ring.pad, L
     for (let q = 0; q <= 14; q++) { const t = q / 14, w = Math.sin(t * Math.PI * 2.2 + x) * .55 * Math.sin(t * Math.PI); pts.push(new THREE.Vector3(x + ux * L2 * t - uz * w, top + .1, z + uz * L2 * t + ux * w)); pts2.push(new THREE.Vector3(x + ux * L2 * t - uz * (w + .28), top + .05, z + uz * L2 * t + ux * (w + .28))); }
     conTube(L, pts, .11, 0x221c2a); conTube(L, pts2, .035, PKc, .55);
     for (let q = 3; q < 14; q += 4) { const P = pts[q]; conBlk(L, { x: P.x, y: top, z: P.z, ry: Math.atan2(ux, uz) }, .45, .26, .3, 0, .13, 0, 0xd9a01e, { ch: .04 }); } }
+  /* (match pass 9) LIT EDGES: the big stone blocks' top edges picked out by a thin neon line (pink on her side, cyan beyond), like the ref's rim-lit stone */
+  for (const [x0, z0, w, d, h] of B1.cover.filter(b => b[4] >= 1)) { const c = (x0 + z0) % 2 ? PKc : CYc, y = h + .02, F = { x: 0, y: top, z: 0, ry: 0 };
+    conGlow(L, F, w, .035, .035, x0 + w / 2, y, z0, c, 1.5); conGlow(L, F, w, .035, .035, x0 + w / 2, y, z0 + d, c, 1.5); conGlow(L, F, .035, .035, d, x0, y, z0 + d / 2, c, 1.5); conGlow(L, F, .035, .035, d, x0 + w, y, z0 + d / 2, c, 1.5); }
   /* a fat CABLE draped over the big block on her right, down its face and across the floor to a lamp */
   { const P = [[-7.6, 2.06, -154.2], [-6.2, 2.08, -154.3], [-5.95, 1.6, -154.4], [-5.9, .6, -154.2], [-5.6, .12, -153.4], [-4.6, .1, -152.6], [-5.2, .1, -151.2]].map(([x, y, z]) => new THREE.Vector3(x, top + y, z));
     conTube(L, P, .13, 0x221c2a); conTube(L, P.map(v => v.clone().add(new THREE.Vector3(.2, .02, -.12))), .05, PKc, .6); }
