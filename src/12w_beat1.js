@@ -163,7 +163,17 @@ function b1Sky() { const G = new THREE.Group(), L = [], lt = []; let sd = 9; con
       void main() { vec2 p = vW.xz * .035 + vec2(uT * .02, uT * .013); float f = n(p) * .55 + n(p * 2.3 + 4.1) * .3 + n(p * 5.1 - uT * .03) * .15;
         float r = length(vW.xz - vec2(0., -152.)), a = smoothstep(.3, .85, f) * smoothstep(14., 40., r) * (1. - smoothstep(150., 205., r));
         vec3 c = mix(vec3(.75, .6, .85), vec3(.62, .18, .62), uNight); gl_FragColor = vec4(c, a * .55); }` }));
-  mist.position.set(0, 7, -152); mist.renderOrder = 3; scene.add(mist); B1.mist = mist; }
+  mist.position.set(0, 7, -152); mist.renderOrder = 3; scene.add(mist); B1.mist = mist;
+  /* (match pass 6) the HAZE VEIL (the ref's depth: the city past the bridge sinks into pink haze): a soft ring wall 55 m out round the terrace, thick at the foot,
+     clear by ~45 m up; it veils only what stands beyond it (the skyline, the towers), the terrace + the bridge's span stay clear. Shown while her camera is inside it. */
+  const veil = new THREE.Mesh(new THREE.CylinderGeometry(55, 55, 70, 64, 1, true), new THREE.ShaderMaterial({ uniforms: { uT: B1.vU.uT, uNight: MTNU.uNight }, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide,
+    vertexShader: 'varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: `uniform float uT, uNight; varying vec3 vW; float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5); }
+      float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+      void main() { float a = atan(vW.x, vW.z + 152.), y = vW.y; float nz = n(vec2(a * 9. + uT * .03, y * .06)) * .6 + n(vec2(a * 23. - uT * .05, y * .15)) * .4;
+        float al = pow(1. - smoothstep(-2., 48., y + nz * 8.), 1.4) * .82; vec3 c = mix(vec3(.78, .62, .9), vec3(.5, .16, .54), uNight) * (.9 + .2 * nz);
+        gl_FragColor = vec4(c, al); }` }));
+  veil.position.set(0, 21, -152); veil.renderOrder = 2; veil.frustumCulled = false; scene.add(veil); B1.veil = veil; }
 // THE KIT PIECES (hub kit, one draw): the PAD under the ring + its CABLES (kitPad / kitCables, through conMerge = the hub's dark palette), the sigil BANNERS,
 // CUBE LAMPS (pink / cyan) round the edge, the RAILING along the NW edge, a cyan lane line from her landing to the pad. Lights: the night-light pool.
 function b1Kit() { const top = B1.top, [rx, rz] = B1.ring.at, s = B1.ring.pad, Lp = [], L = [];
@@ -270,7 +280,7 @@ if (B1.on) {
   /* the jack-in: the story drop (the hub's gate -> a skydive) lands on the terrace, W of the ring */
   if (typeof conDropPt === 'function') conDropPt = (f => function () { if (b1Solo()) { CONDROP.land = { name: 'BEAT1', x: B1.land[0], z: B1.land[1], top: B1.top }; return [B1.land[0], 0, B1.land[1]]; } return f.apply(this, arguments); })(conDropPt);
   update = (up => function (dt) { const r = up.apply(this, arguments); try { if (b1Solo() && !selecting && model && player) { if (!B1.built) b1Build(); if (B1.vU) B1.vU.uT.value += dt; if ((B1.st = (B1.st || 0) + dt) > .25) { B1.st = 0; b1SlabTick(); }
-        if (B1.sky) { const c = camera.position, d = Math.hypot(c.x, c.z + 150); B1.sky.position.set(c.x, 0, c.z); B1.sky.visible = d < 160; if (B1.mist) B1.mist.visible = d < 220 && c.y > 7.5;
+        if (B1.sky) { const c = camera.position, d = Math.hypot(c.x, c.z + 150); B1.sky.position.set(c.x, 0, c.z); B1.sky.visible = d < 160; if (B1.mist) B1.mist.visible = d < 220 && c.y > 7.5; if (B1.veil) B1.veil.visible = Math.hypot(c.x, c.z + 152) < 47;
           /* the terrace's own AIR (the ref's pink-violet night): near it the fog sinks toward pink-violet (the sky layers follow) */
           const w = Math.max(0, Math.min(1, (130 - d) / 60)); if (w > 0 && scene.fog) { const n = MTNU.uNight.value; (B1._fc || (B1._fc = new THREE.Color())).setRGB(.72 - .44 * n, .55 - .45 * n, .8 - .46 * n); scene.fog.color.lerp(B1._fc, .6 * w); MTNU.uFog.value.copy(scene.fog.color); } }
         if (B1.gen) { const t0 = performance.now(); try { do { if (B1.gen.next().done) { B1.gen = null; break; } } while (performance.now() - t0 < 6); } catch (e) { B1.gen = null; if (recording && CUR && CUR.keys === B1.keys) { recording = false; CUR = null; } throw e; } }
