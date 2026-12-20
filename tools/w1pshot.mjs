@@ -65,4 +65,5 @@ const srv = spawn('python3', ['-m', 'http.server', String(PORT)], { cwd: ROOT, s
       await cam([200, 305, 360], [80, 270, 470]); await shot('exit_cables', 1200);
       await p.evaluate(() => { JAX.w1p.beat('sphere'); JAX.w1p.beat('core'); JAX.w1p.beat('hive'); }); await cam([153, 254, 438], [123, 240, 460]); await shot('exit_live', 1200); await stat('exit live'); await cam(null); await W(800);
       await fly('sb01:exitLaunch', 'X', [.1, .35, .6, .85]); }
+    console.log(JSON.stringify({ tag: 'compiles in play', n: await p.evaluate(() => JAX.CPROG ? JAX.CPROG.n : null), log: await p.evaluate(() => (JAX.CPROG ? JAX.CPROG.log : []).map(r => [r[0], r[1], r[2]])) }));
   } finally { await b.close(); srv.kill(); } })().catch(e => { console.error('w1pshot:', e.message); srv.kill(); process.exit(1); });

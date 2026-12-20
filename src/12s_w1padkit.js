@@ -97,8 +97,8 @@ const W1PKP = {
   rimBlock: (o = {}) => { const P = w1pkPart(), w = o.w || 3.6, h = o.h || 1.6, d = o.d || 1.5;
     P.put('body', w1pkBlock(w, h, d, .14).translate(0, -h + .55, 0), W1PKCELL.trimTile, W1PKC.stone);
     P.put('body', w1pkBlock(w * .96, .32, d * 1.08, .08).translate(0, .55, 0), W1PKCELL.stone, W1PKC.stoneB);   /* the cap */
-    P.put('body', w1pkBlock(w * .7, .38, .2, .05).translate(0, -h * .55, d / 2 - .02), W1PKCELL.metal, [.7, .7, .8]);   /* the slot's housing */
-    P.put('glow', w1pkBlock(w * .62, .16, .08, .03).translate(0, -h * .55 + .11, d / 2 + .08), W1PKCELL.light, W1PKC.cyan);   /* the light slot */
+    P.put('body', new THREE.BoxGeometry(w * .7, .38, .2).translate(0, -h * .55 + .19, d / 2 - .02), W1PKCELL.metal, [.7, .7, .8]);   /* the slot's housing */
+    P.put('glow', new THREE.BoxGeometry(w * .62, .16, .08).translate(0, -h * .55 + .19, d / 2 + .08), W1PKCELL.light, W1PKC.cyan);   /* the light slot */
     return P; },
   // a rim corner: a taller chamfered pier where two sides meet (it carries a holo post)
   rimCorner: (o = {}) => { const P = w1pkPart(), h = o.h || 2.1; P.put('body', w1pkLathe([[1.25, -1.6], [1.25, .2], [1.1, .4], [1.1, .75], [.85, .95], [0, .95]], 8, Math.PI / 8), W1PKCELL.stoneDark, W1PKC.stone);
@@ -110,8 +110,8 @@ const W1PKP = {
   edgeStrip: (o = {}) => { const P = w1pkPart(), L = o.L || 3.4; const t = new THREE.CylinderGeometry(.07, .07, L, 6, 1).rotateZ(Math.PI / 2); P.put('glow', t, W1PKCELL.light, o.c || W1PKC.cyan);
     for (const x of [-L / 2 + .2, 0, L / 2 - .2]) P.put('body', w1pkBlock(.12, .26, .2, .03).translate(x, -.13, -.06), W1PKCELL.metal); return P; },
   // a holo post: a slim mast + an emitter head (the panel floats from it)
-  holoPost: (o = {}) => { const P = w1pkPart(), h = o.h || 2.6; P.put('body', w1pkLathe([[.22, 0], [.18, .1], [.09, .2], [.08, h], [.16, h + .08], [.16, h + .2], [.06, h + .3]], 8), W1PKCELL.metal);
-    P.put('glow', w1pkLathe([[.17, h + .1], [.17, h + .18]], 8), W1PKCELL.light, W1PKC.cyan); return P; },
+  holoPost: (o = {}) => { const P = w1pkPart(), h = o.h || 2.6; P.put('body', w1pkLathe([[.22, 0], [.09, .2], [.08, h], [.16, h + .08], [.16, h + .2], [.06, h + .3]], 6), W1PKCELL.metal);
+    P.put('glow', w1pkLathe([[.17, h + .1], [.17, h + .18]], 6), W1PKCELL.light, W1PKC.cyan); return P; },
   // a holo panel: a thin frame + the painted UI screen (additive, flickers by vertex colour)
   holoPanel: (o = {}) => { const P = w1pkPart(), w = o.w || 2.4, h = o.h || 1.5, cell = o.cell ?? W1PKCELL.holoA;
     const scr = new THREE.PlaneGeometry(w, h); P.put('add', scr, cell, W1PKC.cyan.map(x => x * .55));
@@ -122,18 +122,18 @@ const W1PKP = {
     for (let k = 0; k < 8; k++) { const a = Math.PI / 8 + k * Math.PI / 4, g = w1pkFin([[0, 0], [R * .55, 0], [R * .5, -1.6], [R * .12, -4.4], [0, -4.6]], .5, .06); g.rotateY(-a + Math.PI / 2); g.translate(0, -2.6, 0); P.put('body', g, W1PKCELL.metal, [.8, .78, .9]); }
     P.put('glow', w1pkLathe([[R * .52, -4.6], [R * .52, -4.4]], 8, Math.PI / 8), W1PKCELL.light, W1PKC.cyanDim.map(x => x * 2)); return P; },
   // a thruster: a nacelle (lathe) with a lit nozzle facing down
-  thruster: (o = {}) => { const P = w1pkPart(); P.put('body', w1pkLathe([[0, .4], [.7, .3], [.95, 0], [1.0, -.9], [.85, -1.5], [.7, -1.65]], 12), W1PKCELL.metal);
-    P.put('body', w1pkLathe([[.72, -1.5], [.8, -1.9], [.62, -1.95]], 12), W1PKCELL.under); P.put('glow', new THREE.CircleGeometry(.6, 12).rotateX(Math.PI / 2).translate(0, -1.9, 0), W1PKCELL.nozzle, W1PKC.cyan); return P; },
+  thruster: (o = {}) => { const P = w1pkPart(), n = o.n || 12; P.put('body', w1pkLathe([[0, .4], [.7, .3], [.95, 0], [1.0, -.9], [.85, -1.5], [.7, -1.65]], n), W1PKCELL.metal);
+    P.put('body', w1pkLathe([[.72, -1.5], [.8, -1.9], [.62, -1.95]], n), W1PKCELL.under); P.put('glow', new THREE.CircleGeometry(.6, n).rotateX(Math.PI / 2).translate(0, -1.9, 0), W1PKCELL.nozzle, W1PKC.cyan); return P; },
   // its plume: a soft open cone of light shining down (the pad's underside light in the reference; no disc, no ball)
-  plume: (o = {}) => { const P = w1pkPart(), L = o.L || 9; const g = new THREE.CylinderGeometry(.6, 2.4, L, 12, 1, true).translate(0, -L / 2 - 1.9, 0); P.put('add', g, W1PKCELL.plume, W1PKC.cyan.map(x => x * .5)); return P; },
+  plume: (o = {}) => { const P = w1pkPart(), L = o.L || 9; const g = new THREE.CylinderGeometry(.6, 2.4, L, o.n || 12, 1, true).translate(0, -L / 2 - 1.9, 0); P.put('add', g, W1PKCELL.plume, W1PKC.cyan.map(x => x * .5)); return P; },
   // the bridge: one 4 m span -- a deck of plating tiles, chamfered side kerbs with a light strip, an under-truss
   bridge: (o = {}) => { const P = w1pkPart(), L = o.L || 4, w = o.w || 8; P.put('body', w1pkBlock(w, .45, L, .08).translate(0, -.45, 0), W1PKCELL.deck, W1PKC.stone);
     for (const s of [-1, 1]) { P.put('body', w1pkBlock(.45, .85, L, .1).translate(s * (w / 2 - .22), -.1, 0), W1PKCELL.trimTile, W1PKC.stoneB); P.put('glow', new THREE.BoxGeometry(.06, .1, L * .92).translate(s * (w / 2 - .48), .52, 0), W1PKCELL.light, W1PKC.cyan); }
     P.put('body', w1pkFin([[-w / 2 + .6, 0], [w / 2 - .6, 0], [w / 4, -1.2], [-w / 4, -1.2]], L * .9, .08).rotateY(Math.PI / 2).translate(0, -.45, 0), W1PKCELL.under); return P; },
   // ---- EXIT SAUCER
   // a tier: one stepped round deck of the saucer (lathe), its seam lines in the paint
-  tier: (o = {}) => { const P = w1pkPart(), R = o.R || 14, h = o.h || 1.6; P.put('body', w1pkLathe([[R - 2, h], [R - .2, h], [R, h - .2], [R, .2], [R - .3, 0], [R - 1.2, -.4]], 32), W1PKCELL.stone, W1PKC.stoneB, 4);
-    P.put('body', w1pkFlat(0, R - 2, 32, 0, Math.PI * 2, h - .01), W1PKCELL.deck, W1PKC.stone); return P; },
+  tier: (o = {}) => { const P = w1pkPart(), R = o.R || 14, h = o.h || 1.6, n = o.n || 32; P.put('body', w1pkLathe([[R - 2, h], [R - .2, h], [R, h - .2], [R, .2], [R - .3, 0], [R - 1.2, -.4]], n), W1PKCELL.stone, W1PKC.stoneB, 4);
+    if (o.top !== false) P.put('body', w1pkFlat(0, R - 2, n, 0, Math.PI * 2, h - .01), W1PKCELL.deck, W1PKC.stone); return P; },
   // a tier block: the chunky voxel-ish block that rings a tier (lit window slab or a plain one)
   tierBlock: (o = {}) => { const P = w1pkPart(), w = o.w || 3, h = o.h || 1.4, d = o.d || 1.6; P.put('body', w1pkBlock(w, h, d, .14), W1PKCELL.trimTile, W1PKC.stone);
     if (o.win !== false) P.put('glow', new THREE.PlaneGeometry(w * .6, h * .45).translate(0, h * .5, d / 2 + .01), W1PKCELL.windows, W1PKC.cyan.map(x => x * .8));
@@ -142,8 +142,8 @@ const W1PKP = {
   collar: (o = {}) => { const P = w1pkPart(), R = o.R || 5.2; for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2, g = w1pkBlock(1.9, 1.1 + (k % 2) * .25, 1.2, .12); g.applyMatrix4(w1pkTRS(Math.sin(a) * R, 0, Math.cos(a) * R, a)); P.put('body', g, W1PKCELL.stoneDark, W1PKC.stone); }
     P.put('glow', w1pkLathe([[R - .62, 1.0], [R - .62, 1.12]], 32), W1PKCELL.light, W1PKC.pink); return P; },
   // the well: the launch throat -- a bowl stepping down, its inner wall lit (cyan) from below
-  well: (o = {}) => { const P = w1pkPart(), R = o.R || 4.4; P.put('body', w1pkLathe([[R, .02], [R - .4, -.3], [R - .5, -1.2], [R - .9, -1.4]], 32), W1PKCELL.metal);
-    P.put('glow', w1pkLathe([[R - .95, -1.38], [R - 1.0, -.4], [R - .6, -.32]], 32), W1PKCELL.plume, W1PKC.cyan, 1); return P; },
+  well: (o = {}) => { const P = w1pkPart(), R = o.R || 4.4, n = o.n || 32; P.put('body', w1pkLathe([[R, .02], [R - .4, -.3], [R - .5, -1.2], [R - .9, -1.4]], n), W1PKCELL.metal);
+    P.put('glow', w1pkLathe([[R - .95, -1.38], [R - 1.0, -.4], [R - .6, -.32]], n), W1PKCELL.plume, W1PKC.cyan, 1); return P; },
   // the ring beam: the column of light up from the well (additive, widening upward)
   ringBeam: (o = {}) => { const P = w1pkPart(), H = o.H || 26, R0 = o.R0 || 3.2; const g = new THREE.CylinderGeometry(R0 * 2.1, R0, H, 24, 1, true).translate(0, H / 2, 0); P.put('add', g, W1PKCELL.plume, W1PKC.cyan.map(x => x * .45)); return P; },
   // a beam ring: one of the rings floating up the beam (dashed, pink): it spins up as the segments light
@@ -192,7 +192,7 @@ const W1PKA = {
   cornerHolo: (o = {}) => { const A = w1pkAsm(); A.add('rimCorner', {}); A.add('holoPost', { h: o.h || 2.4 }, w1pkTRS(0, .95, 0));
     A.add('holoPanel', { w: o.w || 2.6, h: o.ph || 1.6, cell: o.cell ?? W1PKCELL.holoA }, w1pkTRS(0, .95 + (o.h || 2.4) + .95, -.5, 0, -.18)); return A; },
   // START: a thruster unit (nacelle + its light down)
-  thrusterUnit: (o = {}) => { const A = w1pkAsm(); A.add('thruster', {}); A.add('plume', { L: o.L || 9 }); return A; },
+  thrusterUnit: (o = {}) => { const A = w1pkAsm(); A.add('thruster', { n: o.n }); A.add('plume', { L: o.L || 9, n: o.n }); return A; },
   // START: the bridge run -- 4 m spans to the gap (lit lips), on again past it
   bridgeRun: (o = {}) => { const A = w1pkAsm(), L = o.L || 20, g0 = o.g0 ?? 7.5, g1 = o.g1 ?? 12.5, w = o.w || 8;
     for (const [a, b] of [[0, g0], [g1, L]]) for (let z = a; z < b - .05; z += 4) { const l = Math.min(4, b - z); A.add('bridge', { L: l - .06, w }, w1pkTRS(0, 0, z + l / 2)); }
@@ -281,7 +281,7 @@ function w1pkStartAsm(row) { const A = w1pkAsm(), T = W1PKSP, oct = k => k * Mat
     if (T.holo.includes(k)) { const n0 = A.mark('_', 'add'); A.stat.merge(W1PKA.cornerHolo({ h: 2.6 + (k % 3) * .7, w: 3.8 + (k % 2) * 1.0, ph: 2.3 + (k % 2) * .6, cell: [W1PKCELL.holoA, W1PKCELL.holoB, W1PKCELL.holoC][k % 3] }).stat, w1pkTRS(x, 0, z, a + Math.PI)); holoR[k] = [n0, A.mark('_', 'add')]; }
     else A.add('rimCorner', {}, w1pkTRS(x, 0, z, a)); }
   A.add('keel', { R: T.ap - 1.4 });
-  const thrA = A.mark('_', 'add'); for (const a of T.thr) { const r = T.ap * .62, m = w1pkTRS(Math.sin(a) * r, -3.0, Math.cos(a) * r, a, -.32); A.stat.merge(W1PKA.thrusterUnit({ L: 11 }).stat, m); } const thrR = [thrA, A.mark('_', 'add')];   /* (angled out, the reference's beams) */
+  const thrA = A.mark('_', 'add'); for (const a of T.thr) { const r = T.ap * .62, m = w1pkTRS(Math.sin(a) * r, -3.0, Math.cos(a) * r, a, -.32); A.stat.merge(W1PKA.thrusterUnit({ L: 11, n: 10 }).stat, m); } const thrR = [thrA, A.mark('_', 'add')];   /* (angled out, the reference's beams) */
   const zc = row.at[2], br = row.bridge || [zc + T.ap, zc + T.ap + 20], gp = row.gap || null, b0 = T.ap - .6 - (br[0] - zc - T.ap), L = br[1] - zc - (T.ap - .6);
   if (L > .5) A.stat.merge(W1PKA.bridgeRun({ L, w: row.bridgeW || 8, g0: gp ? gp[0] - zc - (T.ap - .6) : L + 1, g1: gp ? gp[1] - zc - (T.ap - .6) : L + 2 }).stat, w1pkTRS(0, 0, T.ap - .6)); void b0;
   A.ranges.holo = holoR; A.ranges.thr = thrR; return A; }
@@ -320,18 +320,18 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
 // everything lights pink + cyan, the BEAM rises, the rings spin up, the FINS swing in and lock -- and the launch itself is a mechanical moment (a flash, the
 // rings whip, a shake). The moving parts are vertex RANGES of the 3 shared meshes, turned on the CPU (half rate): 3 draws + the cables (2, same materials).
 W1PK.exitOn = (() => { try { return localStorage.getItem('jax.w1pkExit') !== 'BLOCKOUT'; } catch (e) { return true; } })();
-const W1PKEX = { R: 14, segRi: 6.4, segRo: 9.2, finR: 11.6, finA: .72, ringH: [9, 14, 19, 24], ringR: [4.6, 5.4, 6.2, 7.0], beamH: 30 };
+const W1PKEX = { R: 14, segRi: 6.4, segRo: 9.2, finR: 11.6, finA: 1.22,   /* (2326: wider apart -- at +-.72 one stood in line with the beam seen from behind) */ ringH: [9, 14, 19, 24], ringR: [4.6, 5.4, 6.2, 7.0], beamH: 30 };
 function w1pkExitAsm(row) { const A = w1pkAsm(), T = W1PKEX, S = A.stat, put = (kind, g, cell, col, rep) => S.put(kind, g, cell, col, rep), range = (key, kinds, fn) => { const r0 = {}; for (const k of kinds) r0[k] = A.mark('_', k); fn(); A.ranges[key] = Object.fromEntries(kinds.map(k => [k, [r0[k], A.mark('_', k)]])); };
   range('hull', ['body', 'glow'], () => {
     // the tiers (top deck at y 0) + their block rings: the top one a low wall (open toward the gangway), the lower one a band of lit windows
-    A.add('tier', { R: T.R, h: 1.6 }, w1pkTRS(0, -1.6, 0)); A.add('tier', { R: T.R - 2.8, h: 1.6 }, w1pkTRS(0, -3.2, 0)); A.add('tier', { R: T.R - 6, h: 1.6 }, w1pkTRS(0, -4.8, 0));
+    A.add('tier', { R: T.R, h: 1.6, n: 24 }, w1pkTRS(0, -1.6, 0)); A.add('tier', { R: T.R - 2.8, h: 1.6, n: 20, top: false }, w1pkTRS(0, -3.2, 0)); A.add('tier', { R: T.R - 6, h: 1.6, n: 16, top: false }, w1pkTRS(0, -4.8, 0));   /* (2326 tri cut: the lower tiers' tops are under the one above) */
     A.units = []; const tb = (o, r, a, y, col) => { const r0 = { body: A.mark('_', 'body'), glow: A.mark('_', 'glow') }, x = Math.sin(a) * r, z = Math.cos(a) * r; A.add('tierBlock', o, w1pkTRS(x, y, z, a));
       A.units.push({ ranges: { body: [r0.body, A.mark('_', 'body')], glow: [r0.glow, A.mark('_', 'glow')] }, c: [x, y + o.h / 2, z], h: [o.w / 2, o.h / 2, o.d / 2], yaw: a, top: y + o.h, col }); };   /* (each block a BREAKABLE unit) */
     for (let k = 0; k < 20; k++) { const a = k / 20 * Math.PI * 2; if (Math.abs(Math.atan2(Math.sin(a - Math.PI), Math.cos(a - Math.PI))) < .3) continue; tb({ w: 2 * Math.PI * (T.R - .5) / 20 - .25, h: 1.25 + (k % 3) * .25, d: 1.3, win: k % 3 === 0 }, T.R - .5, a, -.25, true); }
     for (let k = 0; k < 16; k++) { const a = (k + .5) / 16 * Math.PI * 2; tb({ w: 2 * Math.PI * (T.R - 3.2) / 16 - .3, h: 1.3, d: 1.2, win: k % 2 === 0 }, T.R - 3.2, a, -3.0, false); }
     // the launch core: the collar (an entry gap toward the gangway), the well + its grate
     for (let k = 0; k < 16; k++) { if (k === 7 || k === 8) continue; const a = (k + .5) / 16 * Math.PI * 2; put('body', w1pkBlock(1.75, 1.0 + (k % 2) * .3, 1.1, .12).applyMatrix4(w1pkTRS(Math.sin(a) * 5.3, 0, Math.cos(a) * 5.3, a)), W1PKCELL.stoneDark); }
-    put('glow', w1pkLathe([[4.7, 1.0], [4.7, 1.1]], 32), W1PKCELL.light, W1PKC.pink); A.add('well', { R: 4.6 }); put('body', w1pkFlat(0, 3.5, 16, 0, Math.PI * 2, -.04), W1PKCELL.deck, [.7, .7, .8]);
+    put('glow', w1pkLathe([[4.7, 1.0], [4.7, 1.1]], 24), W1PKCELL.light, W1PKC.pink); A.add('well', { R: 4.6, n: 20 }); put('body', w1pkFlat(0, 3.5, 12, 0, Math.PI * 2, -.04), W1PKCELL.deck, [.7, .7, .8]);
     // the gangway (a docking lip) toward the steps, and the 3 floating steps
     A.add('walkway', { L: 3.2, w: 4.6 }, w1pkTRS(0, 0, -(T.R + 1.4)));
     for (let k = 0; k < 3; k++) { const z = -19.49 - 9 * k; put('body', w1pkLathe([[1.9, 0], [1.9, -.3], [1.5, -.6], [.6, -1.8], [0, -2]], 8, Math.PI / 8).translate(0, 0, z), W1PKCELL.stoneDark); put('body', w1pkFlat(0, 1.9, 8, Math.PI / 8, Math.PI * 2, 0).translate(0, 0, z), W1PKCELL.deck); put('glow', w1pkLathe([[1.93, -.1], [1.93, -.22]], 8, Math.PI / 8).translate(0, 0, z), W1PKCELL.light, W1PKC.pink); }
@@ -342,11 +342,11 @@ function w1pkExitAsm(row) { const A = w1pkAsm(), T = W1PKEX, S = A.stat, put = (
   // the fins (movers: they swing about their hinge)
   for (const sd of [-1, 1]) range('fin' + (sd < 0 ? 'L' : 'R'), ['body', 'glow'], () => { const a = sd * T.finA; S.merge(W1PKP.fin({ H: 10 }), w1pkTRS(Math.sin(a) * T.finR, 1.2, Math.cos(a) * T.finR, a + Math.PI)); });
   // the underside: 6 thruster units + 3 pods under the bottom tier (their light = the 'plume' add range)
-  range('under', ['body', 'glow', 'add'], () => { for (let k = 0; k < 6; k++) { const a = (k + .5) / 6 * Math.PI * 2; S.merge(W1PKA.thrusterUnit({ L: 12 }).stat, w1pkTRS(Math.sin(a) * 7.4, -4.4, Math.cos(a) * 7.4, a, -.18)); }
+  range('under', ['body', 'glow', 'add'], () => { for (let k = 0; k < 4; k++) { const a = (k + .5) / 4 * Math.PI * 2; S.merge(W1PKA.thrusterUnit({ L: 12, n: 10 }).stat, w1pkTRS(Math.sin(a) * 7.4, -4.4, Math.cos(a) * 7.4, a, -.18)); }
     for (const [x, z] of [[-2.6, 1.5], [2.6, 1.5], [0, -2.8]]) A.add('pod', {}, w1pkTRS(x, -6.2, z)); });
   // the beam + its rings (the rings a mover: they spin)
   range('beam', ['add'], () => A.add('ringBeam', { H: T.beamH, R0: 3.4 }));
-  range('rings', ['glow', 'add'], () => T.ringH.forEach((h, i) => S.merge(W1PKP.beamRing({ R: T.ringR[i], seg: 32 }), w1pkTRS(0, h, 0))));
+  range('rings', ['glow', 'add'], () => T.ringH.forEach((h, i) => S.merge(W1PKP.beamRing({ R: T.ringR[i], seg: 24 }), w1pkTRS(0, h, 0))));
   return A; }
 function w1pkExitLod() { const P = w1pkPart(), T = W1PKEX; P.put('body', w1pkLathe([[T.R, 1.2], [T.R, -1.6], [T.R - 2.8, -1.8], [T.R - 2.8, -3.2], [T.R - 6, -3.4], [T.R - 6, -4.8], [2, -6.6], [0, -6.8]], 12), W1PKCELL.stoneDark); P.put('body', w1pkFlat(0, T.R, 12, 0, Math.PI * 2, 1.2), W1PKCELL.deck);
   P.put('glow', w1pkLathe([[T.R + .05, -.6], [T.R + .05, -.4]], 12), W1PKCELL.light, W1PKC.pink); return P; }
