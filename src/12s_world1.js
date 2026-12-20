@@ -13,7 +13,7 @@
 var W1 = { on: neon01 || /[?&]sb=(world1|w1street)\b/.test(location.search), kit: /[?&]sb=w1street\b/.test(location.search) /* a KIT sheet sandbox (12s_w1street): the void + the space look, no sector */, O: [0, 0, 1600], rot: 0, inst: null, placed: false, err: null, fall: -15,   /* (above the game's own fall rescue at y -20, 10: that one sends her to the city spawn) */
   story: neon01 || (() => { try { return localStorage.getItem('jax.w1story') !== 'OFF'; } catch (e) { return true; } })(),
   look: neon01 || (() => { try { return localStorage.getItem('jax.w1look') !== 'OFF'; } catch (e) { return true; } })(),
-  cullOn: (() => { try { return localStorage.getItem('jax.w1cull') !== 'OFF'; } catch (e) { return true; } })(), dress: (() => { try { return localStorage.getItem('jax.w1dress') === 'ON'; } catch (e) { return false; } })() /* (parked, default OFF: the sector is being re-laid as floating platforms -- Colin, b2327) */, cull: 340, fogNear: 140, fogFar: 560, beats: [], n: 0 };
+  layout: (() => { try { return localStorage.getItem('jax.w1layout') === 'ARCH' ? 'ARCH' : 'SLAB'; } catch (e) { return 'SLAB'; } })(), ckpt: null, ckptLog: [], riding: null, die: null, fallLog: [], fallMode: (() => { try { return localStorage.getItem('jax.w1fall') === 'WRAP' ? 'WRAP' : 'DEATH'; } catch (e) { return 'DEATH'; } })(), dieY: -70, cullOn: (() => { try { return localStorage.getItem('jax.w1cull') !== 'OFF'; } catch (e) { return true; } })(), dress: (() => { try { return localStorage.getItem('jax.w1dress') === 'ON'; } catch (e) { return false; } })() /* (parked, default OFF: the sector is being re-laid as floating platforms -- Colin, b2327) */, cull: 340, fogNear: 140, fogFar: 560, beats: [], n: 0 };
 // ---- THE PLACEMENT TABLE (sector frame). Street centrelines every 114 m (a 96 m block + an 18 m street); the BOULEVARD (24 m) is x -114 from the south
 // edge to the crossroads at z -114. floors: [x0, z0, x1, z1, top] rects (+ hex pads); boxes: [x0, z0, x1, z1, y0, y1, mat] (solid); plates: visual only.
 const W1Base = (() => { const H = 240, L = [-228, -114, 0, 114, 228], SW = 18, BW = 24, plates = [], boxes = [], floors = [];
@@ -52,7 +52,63 @@ const W1Base = (() => { const H = 240, L = [-228, -114, 0, 114, 228], SW = 18, B
       { id: 'hive', c: [0, 0], r: 11, trig: 0, armOn: 'coreOpen', reward: { crate: [0, -6], item: 'grenade' }, beat: 'hive',
         waves: [{ spawn: [{ kind: 'spider', n: 5 }], next: 1, after: 25 }, { spawn: [{ kind: 'flyer', n: 2 }, { kind: 'spider', n: 3 }] }] }],
     story: { drop: { at: pad.c, alt: 90 } } }; })();
-const W1T = neon01 ? neonLayout(W1Base) : W1Base;
+/* ================================================================ THE ARCHIPELAGO (Colin, b2327 -> his OK on docs/WORLD1_ARCHIPELAGO.md): no slab -- floating platforms at varied
+   heights, movers, a long drop. The table is tools/kit/w1_archi.py's (its checker classifies every route link against the move table). [id, kind, x, z, w, d, top]
+   in the sector frame; START / the bridge / the steps / EXIT are piece 4's, P3 is the tower's plaza. Movers carry her; checkpoints catch her falls. */
+const W1ARCH = { P: [
+  ['P1', 'hub', -114, -210, 36, 60, 0], ['S1', 'step', -114, -171.5, 8, 8, 0], ['S2', 'step', -114, -159, 8, 8, 1.5], ['S3', 'step', -114, -141, 10, 10, 1.5],
+  ['P2', 'hub', -114, -101, 70, 70, 9], ['M1', 'mover', -62.5, -101, 10, 10, 9], ['I1', 'island', -30, -101, 24, 24, 3], ['R1', 'mover', -30, -77, 4, 24, 3],
+  ['S4', 'step', -30, -55, 10, 10, 3], ['P3', 'anchor', 0, 0, 80, 80, 0], ['P4', 'island', 95, 0, 50, 50, 6], ['L2', 'mover', 95, 30, 10, 10, 6],
+  ['P5', 'island', 95, 58, 30, 30, 26], ['P6', 'hub', 95, 150, 60, 80, 20], ['M3', 'mover', 160, 200, 10, 10, 15], ['P7', 'island', 215, 225, 40, 30, 0],
+  ['SEC1', 'secret', -66, -140, 16, 16, -30], ['SEC2', 'secret', 60, 60, 14, 14, -45]],
+  movers: { M1: { kind: 'slide', axis: 'x', a: -73, b: -52, T: 7 }, R1: { kind: 'rot', T: 12 }, L2: { kind: 'lift', a: 6, b: 26, T: 9 }, M3: { kind: 'slide', axis: 'x', a: 130, b: 190, T: 12 } },
+  ckpt: ['P2', 'P3', 'P5', 'P7'], fuel: [34, 0, 0],
+  /* blockout buildings on the hubs (rooftops are the route too; P2's south face stays plain for the 9 m wall run) */
+  bld: [[-131, -236, -121, -220, 0, 8, 'bldL'], [-107, -200, -97, -186, 0, 12, 'bldM'], [-149, -136, -137, -124, 9, 17, 'bldL'], [-91, -136, -79, -124, 9, 21, 'bldM'], [-149, -78, -137, -66, 9, 31, 'bldT'], [-91, -78, -79, -66, 9, 18, 'bldL'],
+    [110, -25, 120, -10, 6, 14, 'bldL'], [65, 170, 77, 190, 20, 32, 'bldM'], [113, 110, 125, 124, 20, 28, 'bldL']],
+  launch: [{ kind: 'w1launch', id: 'p5', at: [95, 26, 58], up: [0, 1, 0], to: [95, 20.3, 140], apex: 14 }, { kind: 'w1launch', id: 'sec1', at: [-66, -30, -140], up: [0, 1, 0], to: [-114, 9.3, -110], apex: 10 },
+    { kind: 'w1launch', id: 'sec2', at: [60, -45, 60], up: [0, 1, 0], to: [20, .3, 20], apex: 10 }] };
+function w1ArchTable(B) { const A = W1ARCH, T = Object.assign({}, B), boxes = [], plates = [];
+  for (const [id, k, x, z, w, d, y] of A.P) { if (k === 'mover') continue; const th = k === 'step' ? 2.5 : k === 'secret' ? 3 : 6, mat = k === 'hub' ? 'kerb' : k === 'anchor' ? 'site' : k === 'secret' ? 'drain' : 'pad';
+    boxes.push([x - w / 2, z - d / 2, x + w / 2, z + d / 2, y - th, y, mat]); if (k !== 'step') boxes.push([x - w * .35, z - d * .35, x + w * .35, z + d * .35, y - th - 5, y - th, 'slab']); }   /* the top + an underside tier */
+  for (const b of A.bld) boxes.push(b);
+  plates.push([-116, -103, -112, -99, 'drain']);   /* fight1's drain at P2's centre */
+  plates.push([A.fuel[0] - 3, A.fuel[2] - 3, A.fuel[0] + 3, A.fuel[2] + 3, 'trim']);   /* the JETPACK refuel pad (her side's pink) */
+  boxes.push(...B.boxes.filter(b => b[7] === 'story'));   /* Sector 02's stand-in deck */
+  T.boxes = boxes; T.plates = plates; T.floors = [];
+  T.enc = B.enc.map(R => R.id === 'fight1' ? Object.assign({}, R, { c: [-114, -101], drainAt: [-114, -101] }) : R);
+  T.pieces = Object.assign({}, B.pieces, { pads: B.pieces.pads.concat(A.launch) }); T.arch = A; return T; }
+const W1T = neon01 ? neonLayout(W1Base) : W1.layout === 'ARCH' ? w1ArchTable(W1Base) : W1Base;   /* (the archipelago: on HOLD for the voxel-beam network -- perf WORLD 1 LAYOUT) */
+/* the MOVERS: a slider / a lift (one STATIC box each) or the rotator (a chain of 2 m boxes along the turning bar); each frame its pose -> its colliders + mesh, and
+   she rides it (her position carried by its motion while she stands on it). Ping-pong with 15 % holds at the ends. */
+function w1MovU(t, T) { const u = (t % T) / T; return u < .15 ? 0 : u < .5 ? (1 - Math.cos((u - .15) / .35 * Math.PI)) / 2 : u < .65 ? 1 : (1 + Math.cos((u - .65) / .35 * Math.PI)) / 2; }
+function w1ArchBuild(S) { const A = S.T.arch; if (!A) return; S.movers = []; const O = S.O;
+  const mat = new THREE.MeshStandardMaterial({ color: 0x2d6f86, roughness: .6, metalness: .3 }), trim = W1.mats && W1.mats.trim || new THREE.MeshBasicMaterial({ color: 0xff4fb0 });
+  for (const [id, M] of Object.entries(A.movers)) { const p = A.P.find(q => q[0] === id), [, , x, z, w, d, y] = p, [X, Z] = secTf(S, x, z), g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.BoxGeometry(w, 1.2, d), mat); body.position.y = -.6; g.add(body); const rim = new THREE.Mesh(new THREE.BoxGeometry(w + .1, .12, d + .1), trim); rim.position.y = -.05; g.add(rim);
+    const under = new THREE.Mesh(new THREE.BoxGeometry(w * .5, .8, d * .5), mat); under.position.y = -1.6; g.add(under);
+    g.position.set(X, O[1] + y, Z); S.group.add(g);
+    const cols = []; const n = M.kind === 'rot' ? Math.round(d / 2) : 1; for (let i = 0; i < n; i++) { const b = { min: new THREE.Vector3(), max: new THREE.Vector3(), m: null, w1mov: id }; STATIC.push(b); cols.push(b); }
+    S.movers.push({ id, M, x: X, z: Z, y: O[1] + y, w, d, g, cols, pose: { x: X, y: O[1] + y, z: Z, a: 0 } }); }
+  try { warmObj(S.group); } catch (e) {} w1ArchPose(S, 0); }
+function w1ArchPose(S, t) { for (const V of S.movers) { const M = V.M, P = V.pose; let x = V.x, y = V.y, z = V.z, a = 0;
+    if (M.kind === 'slide') { const u = w1MovU(t, M.T), v = M.a + (M.b - M.a) * u, [X, Z] = M.axis === 'x' ? secTf(S, v, 0) : secTf(S, 0, v); if (M.axis === 'x') x = X; else z = Z; }
+    else if (M.kind === 'lift') y = S.O[1] + M.a + (M.b - M.a) * w1MovU(t, M.T);
+    else if (M.kind === 'rot') a = (t / M.T) * Math.PI * 2;
+    P.x = x; P.y = y; P.z = z; P.a = a; V.g.position.set(x, y, z); V.g.rotation.y = a;
+    if (M.kind === 'rot') { const n = V.cols.length, sn = Math.sin(a), cs = Math.cos(a); V.cols.forEach((b, i) => { const k = -V.d / 2 + 1 + i * 2, cx = x + sn * k, cz = z + cs * k, h = Math.max(V.w, 2) / 2; b.min.set(cx - h, y - 1.2, cz - h); b.max.set(cx + h, y, cz + h); }); }
+    else { const b = V.cols[0]; b.min.set(x - V.w / 2, y - 1.2, z - V.d / 2); b.max.set(x + V.w / 2, y, z + V.d / 2); } } }
+function w1ArchTick(S, P, dt) { if (!S.movers) return; S.archT = (S.archT || 0) + dt; const before = S.movers.map(V => Object.assign({}, V.pose));
+  w1ArchPose(S, S.archT);
+  /* ride: grounded on a mover's top (its last pose) -> carried by its motion */
+  if (P.grounded && GF.kind === 'flat') S.movers.forEach((V, i) => { const b = before[i]; if (Math.abs(P.pos.y - b.y) > .45) return; let on = false;
+      if (V.M.kind === 'rot') { const dx = P.pos.x - b.x, dz = P.pos.z - b.z, k = dx * Math.sin(b.a) + dz * Math.cos(b.a), q = dx * Math.cos(b.a) - dz * Math.sin(b.a); on = Math.abs(k) < V.d / 2 + .3 && Math.abs(q) < Math.max(V.w, 2) / 2 + .3;
+        if (on) { const da = V.pose.a - b.a, c = Math.cos(da), s2 = Math.sin(da); P.pos.x = b.x + dx * c + dz * s2; P.pos.z = b.z - dx * s2 + dz * c; P.yaw += da; } }
+      else { on = Math.abs(P.pos.x - b.x) < V.w / 2 + .3 && Math.abs(P.pos.z - b.z) < V.d / 2 + .3; if (on) { P.pos.x += V.pose.x - b.x; P.pos.y += V.pose.y - b.y; P.pos.z += V.pose.z - b.z; } }
+      if (on) W1.riding = V.id; });
+  /* checkpoints + the jetpack refuel pad (P3's east edge: the 30 m jet gap to P4) */
+  if (P.grounded && GF.kind === 'flat') { const A = S.T.arch; for (const id of A.ckpt) { const p = A.P.find(q => q[0] === id), [X, Z] = secTf(S, p[2], p[3]); if (Math.abs(P.pos.x - X) < p[4] / 2 && Math.abs(P.pos.z - Z) < p[5] / 2 && Math.abs(P.pos.y - S.O[1] - p[6]) < .6) { if (W1.ckpt !== id) W1.ckptLog.push([id, +clock.toFixed(1)]); W1.ckpt = id; } }
+    const [fx, fz] = secTf(S, A.fuel[0], A.fuel[2]); if (Math.hypot(P.pos.x - fx, P.pos.z - fz) < 4 && Math.abs(P.pos.y - S.O[1] - A.fuel[1]) < 1) JET.fuel = JET.max; } }
 /* BLOCKOUT COLOURS by role (a code, not a look): the road darkest, the kerbed blocks mid, buildings lighter by HEIGHT CLASS (low = one wall run, mid = sprint + lip tap,
    tall = a chain), the teaching wall lightest, the start pad + bridge steel with her PINK ring */
 const W1MAT = { slab: 0x2a2636, road: 0x17141d, kerb: 0x3d3750, bldL: 0x6f6a8e, bldM: 0x8f89b2, bldT: 0xb3adcf, wall: 0xd6d0ea, drain: 0x08070a, site: 0x2f2a40, pad: 0x5d5b70, trim: 0xff4fb0 };
@@ -183,6 +239,15 @@ function w1Floor(x, z, y) { if (typeof W1 === 'undefined' || !W1 || !W1.on || !W
     if (Array.isArray(F)) { inside = x >= F[0] && x <= F[2] && z >= F[1] && z <= F[3]; top = F[4]; } else { inside = Math.hypot(x - F.c[0], z - F.c[1]) <= F.r; top = F.top; }
     if (inside && (y === undefined || y > top - 3) && top > best) best = top; } return best; }
 function w1ChunkSkip() { return typeof W1 !== 'undefined' && !!W1 && !!W1.on; }
+/* FALL (perf WORLD 1: FALL). DEATH: off any edge she falls for real; once she is W1.dieY below the sector the camera STAYS where she left (the last ground she
+   stood on, a little above and behind) and watches her drop away for 2.5 s, then she is back on the LAST CHECKPOINT (START until she reaches P2 / P3 / P5 / P7).
+   (WRAP: the next build; for now it falls back to DEATH.) A secret platform below an edge catches her before that. */
+function w1Fall(P, dt) { const S = W1.inst; if (P.grounded && GF.kind === 'flat') { W1.lastG = W1.lastG || new THREE.Vector3(); W1.lastG.copy(P.pos); }
+  if (!W1.die && P.pos.y < S.O[1] + W1.dieY && GF.kind === 'flat') { const at = (W1.lastG || P.pos).clone(); W1.die = { t: 0, cam: at.clone().add(new THREE.Vector3(0, 5, 0)), prevHook: DBG.camHook };
+    try { sfxSet('whoosh', .6, .5, .6); } catch (e) {} DBG.camHook = cam => { cam.position.copy(W1.die.cam); cam.lookAt(P.pos); }; W1.fallLog.push([+clock.toFixed(1), W1.ckpt || 'START']); }
+  if (W1.die) { W1.die.t += dt; if (W1.die.t > 2.5) { DBG.camHook = W1.die.prevHook || null; W1.die = null; w1Respawn(P); } } }
+function w1Respawn(P) { const S = W1.inst, id = W1.ckpt; if (!id) { w1Place(P, false); return; } const p = S.T.arch.P.find(q => q[0] === id), [X, Z] = secTf(S, p[2], p[3]);
+  P.pos.set(X, S.O[1] + p[6] + .05, Z); P.vel.set(0, 0, 0); P.grounded = true; }
 function w1Place(P, dive) { const S = W1.inst, d = S.T.story.drop, [x, z] = secTf(S, d.at[0], d.at[1]); P.vel.set(0, 0, 0); P.yaw = camYaw = 0;
   if (dive && S.story) { try { if (conSkyDive({ x, z, alt: d.alt })) return; } catch (e) { console.warn('w1 dive', e); } }
   try { if (GF.orb && GF.kind !== 'flat') { if (GF.orb.own !== 'world') orbTake('world', P); orbFlat(true); } } catch (e) {}
@@ -196,10 +261,12 @@ function w1Look() { if (!W1.look) return; try { ground.visible = false; } catch 
   try { for (const g of mtnL) g.visible = false; } catch (e) {} }   /* the city's skyline / mountain rings: a floating slab has no horizon */
 function w1SecTick(P, dt) { if (!W1.on || !P) return; try {
     if (W1.kit) { w1Look(); return; }
-    if (!W1.inst) { W1.inst = secBuild(W1T, { id: 's01', origin: W1.O, rot: W1.rot, story: W1.story }); w1Pieces(W1.inst); if (neon01) neonConnect(W1.inst); }
+    if (!W1.inst) { W1.inst = secBuild(W1T, { id: 's01', origin: W1.O, rot: W1.rot, story: W1.story }); w1Pieces(W1.inst); if (neon01) neonConnect(W1.inst); else if (W1T.arch) w1ArchBuild(W1.inst); }
+    if (W1T.arch) w1ArchTick(W1.inst, P, dt);
     try { const Pd = W1.inst.P && W1.inst.P.pads; if (Pd && Pd.tick) Pd.tick(dt); } catch (e) {}
     if (!W1.placed && !selecting && model) { W1.placed = true; w1Place(P, true); }
-    if (P.pos.y < W1.O[1] + W1.fall) { w1Place(P, false); }   /* the void: back on the start pad */
+    if (!W1T.arch) { if (P.pos.y < W1.O[1] + W1.fall) w1Place(P, false); }   /* (the slab + Colin's neon01: the old void rule) */
+    else w1Fall(P, dt);
     if (W1.inst.neon) W1.inst.neon.tick(P,dt);
     w1Look();
     if (W1.cullOn) { const c = camera.position; for (const m of W1.inst.cells) { const s = m.geometry.boundingSphere; m.visible = !s || c.distanceTo(s.center) - s.radius < W1.cull; } } else for (const m of W1.inst.cells) m.visible = true;
@@ -212,5 +279,8 @@ setTimeout(() => { if (window.JAX) window.JAX.w1 = { W1, T: W1T, get inst() { re
   row('WORLD 1 DROP-IN', 'story', 'jax.w1story', 'ON (the story layer: she skydives onto the start pad; reload)', 'OFF (world filler: she starts on the pad)');
   row('WORLD 1 SPACE LOOK', 'look', 'jax.w1look', 'ON (void + nebula dark, the fog out to ' + W1.fogFar + ' m)', 'OFF (the game\'s own sky + fog)');
   row('WORLD 1 STREET KIT', 'dress', 'jax.w1dress', 'ON (the slab + street kit dresses the sector; reload)', 'OFF (the blockout plates)');
+  { const b = document.createElement('button'), l = () => b.textContent = 'WORLD 1: FALL ' + W1.fallMode + (W1.fallMode === 'DEATH' ? ' (a long watched fall, then the last checkpoint)' : ' (wrap: next build -- DEATH for now)'); l();
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); W1.fallMode = W1.fallMode === 'DEATH' ? 'WRAP' : 'DEATH'; try { localStorage.setItem('jax.w1fall', W1.fallMode); } catch (er) {} l(); }); perfRow('MISC', b); }
+  { const b = document.createElement('button'), l = () => b.textContent = 'WORLD 1 LAYOUT: ' + W1.layout + (W1.layout === 'ARCH' ? ' (the archipelago blockout, on hold; reload)' : ' (the slab; reload)'); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); W1.layout = W1.layout === 'ARCH' ? 'SLAB' : 'ARCH'; try { localStorage.setItem('jax.w1layout', W1.layout); } catch (er) {} l(); }); perfRow('MISC', b); }
   row('WORLD 1 FAR CULL', 'cullOn', 'jax.w1cull', 'ON (block cells past ' + W1.cull + ' m hidden)', 'OFF (all drawn)');
   const b = document.createElement('button'); b.textContent = 'WORLD 1: BACK TO THE START PAD'; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (W1.inst) w1Place(player, false); }); perfRow('MISC', b); }, 0);
