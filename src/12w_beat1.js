@@ -14,7 +14,7 @@
 const B1 = { on: !/[?&]sb=/.test(location.search) && (() => { try { return localStorage.getItem('jax.beat1') !== '0'; } catch (e) { return true; } })(),
   top: 15, outline: [[-18, -170], [2, -173], [17, -165], [18, -147], [9, -136], [-8, -136], [-19, -151]], skip: { cx: [-1, 1], cz: [-5, -4] },
   ring: { at: [7, -149], D: 11, tilt: .05, lean: -.04, pad: .6 }, land: [-2, -156], landYaw: .2,
-  bridge: { x: 0, z0: -136, z1: -97.5, gap: [-116, -112], w: 4 }, rail: [[-8.6, -137], [-18.2, -150.4]], haz: [[4, -157.5], [-1, -151.5], [-7, -146.5]], sigil: [-1, -155],
+  bridge: { x: 0, z0: -136, z1: -97.5, gap: [-118, -115], lv: -114, w: 4 }, rail: [[-8.6, -137], [-18.2, -150.4]], haz: [[4, -157.5], [-1, -151.5], [-7, -146.5]], sigil: [-1, -155],
   built: false, placed: false, meshes: [], statics: [], keys: [], gen: null, hold: 0, err: null, n: {} };
 const b1Solo = () => B1.on && !(typeof NET !== 'undefined' && NET.on);
 function b1In(x, z) { const P = B1.outline; let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, zi] = P[i], [xj, zj] = P[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; }
@@ -65,7 +65,7 @@ function* b1CellsG() { const C = CELL, T = Math.round(B1.top / C), S = B1.sid = 
   end(); yield 1; begin();
   /* the BROKEN BRIDGE: a block deck (two thick) stepping down half a metre at a time (her step-up is .55) to the yard's N lane, a 4 m gap to jump, magenta-trim
      kerbs, ragged ends at the gap; two block piers under it */
-  { const Bd = B1.bridge, i0 = Math.round((Bd.x - Bd.w / 2) / C), i1 = Math.round((Bd.x + Bd.w / 2) / C), J = z => Math.max(1, Math.round(B1.top * (Bd.z1 - z) / (Bd.z1 - Bd.z0) / C));
+  { const Bd = B1.bridge, i0 = Math.round((Bd.x - Bd.w / 2) / C), i1 = Math.round((Bd.x + Bd.w / 2) / C), J = z => z < Bd.lv ? Math.round(B1.top / C) : Math.max(1, Math.round(B1.top * (Bd.z1 - z) / (Bd.z1 - Bd.lv) / C));   /* (match pass 2) LEVEL out over the void past the gap (the ref's span), then a stair down to the yard */
     for (let k = Math.floor(Bd.z0 / C); k < Math.ceil(Bd.z1 / C); k++) { const z = (k + .5) * C; if (z > Bd.gap[0] && z < Bd.gap[1]) continue; const Jz = J(z), ng = Math.min(Math.abs(z - Bd.gap[0]), Math.abs(z - Bd.gap[1]));
       for (let i = i0; i < i1; i++) { if (ng < 1.6 && b1H(i, k, 20) < (1.6 - ng) * .5) continue;   /* the snapped ends: ragged */
         const ed = i === i0 || i === i1 - 1; b1Put(i, Jz - 1, k, ed ? 'pj3' : k % 5 === 0 ? 'pj5' : 'pj0', S.br); b1Put(i, Jz - 2, k, 'pj5', S.br);
@@ -153,7 +153,16 @@ function b1Sky() { const G = new THREE.Group(), L = [], lt = []; let sd = 9; con
       void main() { float r = length(vU); if (r > 1.) discard; float n = 0.; for (int i = 0; i < 9; i++) { vec2 c = vec2(h(vec2(float(i), 1.)), h(vec2(float(i), 2.))) * 1.4 - .7; n += smoothstep(.22, .0, length(vU - c) - h(vec2(float(i), 3.)) * .12) * .25; }
         vec3 col = mix(vec3(1.25, .45, .85), vec3(.85, .25, .6), n + r * r * .35); gl_FragColor = vec4(col * (1. - .25 * pow(r, 6.)), 1.); }` }));
   moon.position.set(Math.sin(mb) * md, 98, Math.cos(mb) * md); moon.lookAt(0, 20, 0); moon.frustumCulled = false; moon.renderOrder = -4; G.add(moon);
-  scene.add(G); B1.sky = G; }
+  scene.add(G); B1.sky = G;
+  /* the MIST over the void round the terrace (the ref's pink haze below the bridge): one big soft plane at 7 m, drifting noise, pink-violet, thinning at the terrace's foot */
+  const mist = new THREE.Mesh(new THREE.PlaneGeometry(420, 420).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: { uT: B1.vU.uT, uNight: MTNU.uNight }, transparent: true, depthWrite: false, fog: false,
+    vertexShader: 'varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: `uniform float uT, uNight; varying vec3 vW; float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5); }
+      float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+      void main() { vec2 p = vW.xz * .035 + vec2(uT * .02, uT * .013); float f = n(p) * .55 + n(p * 2.3 + 4.1) * .3 + n(p * 5.1 - uT * .03) * .15;
+        float r = length(vW.xz - vec2(0., -152.)), a = smoothstep(.3, .85, f) * smoothstep(14., 40., r) * (1. - smoothstep(150., 205., r));
+        vec3 c = mix(vec3(.75, .6, .85), vec3(.62, .18, .62), uNight); gl_FragColor = vec4(c, a * .55); }` }));
+  mist.position.set(0, 7, -152); mist.renderOrder = 3; scene.add(mist); B1.mist = mist; }
 // THE KIT PIECES (hub kit, one draw): the PAD under the ring + its CABLES (kitPad / kitCables, through conMerge = the hub's dark palette), the sigil BANNERS,
 // CUBE LAMPS (pink / cyan) round the edge, the RAILING along the NW edge, a cyan lane line from her landing to the pad. Lights: the night-light pool.
 function b1Kit() { const top = B1.top, [rx, rz] = B1.ring.at, s = B1.ring.pad, Lp = [], L = [];
@@ -161,7 +170,7 @@ function b1Kit() { const top = B1.top, [rx, rz] = B1.ring.at, s = B1.ring.pad, L
   const pad = conMerge(Lp); pad.applyMatrix4(new THREE.Matrix4().makeScale(s, s, s).setPosition(rx, top, rz));
   const PKc = 0xff3ad2, CYc = 0x3fe8ff, DK = 0x2a2633, DK2 = 0x3a3044;
   /* BANNERS: a dark pole + crossbar, a torn magenta banner (strips of uneven length), the triangle SIGIL in neon on it */
-  for (const [x, z] of [[-16.5, -160], [-9, -169], [11, -166.5], [15.5, -156]]) { const F = { x, y: top, z, ry: Math.atan2(rx - 3 - x, rz - z) };
+  for (const [x, z, fy] of [[-16.5, -160], [-9, -169], [11, -166.5], [15.5, -156], [-9.6, -146.2, 1]]) { const F = { x, y: top, z, ry: fy ? Math.atan2(B1.land[0] - x, B1.land[1] - z) : Math.atan2(rx - 3 - x, rz - z) };
     conBlk(L, F, .18, 6.4, .18, -1.2, 3.2, -.1, DK); conBlk(L, F, 2.8, .14, .14, -.1, 6.25, -.06, DK2); conBlk(L, F, .3, .3, .3, -1.2, 6.5, -.1, 0xd9a01e);
     for (let q = 0; q < 7; q++) { const ln = 3.2 + b1H(x * 7, q, 31) * 1.2 - (q === 1 || q === 4 ? .9 : q === 6 ? 1.4 : 0); conBlk(L, F, .32, ln, .03, -1.04 + q * .32, 6.18 - ln / 2, 0, q % 2 ? 0xb0306e : 0xc23a7c, { ch: .005 }); }
     conSigil(L, F, -.08, 4.75, .03, 1.25, 0xfff0fa, 1.6); conGlow(L, F, 2.3, .05, .05, -.08, 6.12, .03, PKc, 1.8); }
@@ -181,6 +190,11 @@ function b1Kit() { const top = B1.top, [rx, rz] = B1.ring.at, s = B1.ring.pad, L
   { const F = { x: 4, y: top, z: -158.5, ry: Math.atan2(B1.land[0] - 4, B1.land[1] + 158.5) }; conBlk(L, F, 2.3, .04, 1.4, 0, 1.03, 0, 0xb0306e, { ch: .01 });
     for (let q = 0; q < 6; q++) { const ln = .55 + b1H(q, 1, 71) * .4; conBlk(L, F, .38, ln, .03, -.95 + q * .38, 1.03 - ln / 2, .72, q % 2 ? 0xa82c68 : 0xc23a7c, { ch: .005, rx: -.08 }); }
     conSigil(L, F, 0, .78, .76, .42, 0xfff0fa, 1.4); }
+  /* the BRIDGE's span: a railing each side (hazard posts, two rails, a cyan strip) + cube lamps on the kerbs, out to the gap; lamps down the stair */
+  { const Bd = B1.bridge; for (const sx of [-1, 1]) { const x = Bd.x + sx * (Bd.w / 2 - .25); for (const [za, zb] of [[Bd.z0 + .3, Bd.gap[0] - 1.6], [Bd.gap[1] + 1.6, Bd.lv]]) { const len = zb - za, F = { x, y: top + .5, z: (za + zb) / 2, ry: 0 };
+        for (const y of [.5, .95]) conBlk(L, F, .07, .07, len, 0, y, 0, 0x4a4256); conGlow(L, F, .03, .03, len, 0, 1.0, 0, CYc, 1.4);
+        for (let q = 0; q <= Math.floor(len / 2); q++) for (let h = 0; h < 5; h++) conBlk(L, { x, y: top + .5, z: za + q * 2, ry: 0 }, .12, .2, .12, 0, .1 + h * .2, 0, h % 2 ? 0x1a1820 : 0xe0a81e, { ch: .01 }); }
+      for (let z = Bd.z0 + 3; z < Bd.gap[0] - 1; z += 6) { const c = ((z | 0) & 2) ? CYc : PKc, F = { x: Bd.x + sx * (Bd.w / 2 - .25), y: top + .5, z, ry: 0 }; conGlow(L, F, .4, .4, .4, 0, .2, 0, c, 2.4); LAMPS.push({ g: null, pos: new THREE.Vector3(F.x, top + 1, z), col: c === PKc ? 0xff4fd8 : 0x40e8ff, k: NL.lampI * .6, ph: z, b1: 1 }); } } }
   /* TECH CASES: dark cases, yellow lid edges, a CYAN glow panel + status lights on the front (a collider each) */
   for (const [x, z, ry] of [[-16.6, -153.6, 1.4], [12.3, -142.6, 2.6], [-4, -169.2, .1], [15.1, -160, -1.6], [-13.8, -166.5, .5]]) { const F = { x, y: top, z, ry };
     conBlk(L, F, 1.2, .78, .8, 0, .39, 0, 0x2c3646, { ch: .05 }); conBlk(L, F, 1.24, .07, .84, 0, .8, 0, 0xd9a01e, { ch: .02 }); conBlk(L, F, .9, .1, .6, 0, .87, 0, 0x3a4658, { ch: .03 });
@@ -213,11 +227,11 @@ function b1RingCollide(m, e, rIn, rOut) { const k = m.scale.x, rMid = (rIn + rOu
   B1.n.ringBoxes = n; }
 // HIS RING SELF-LIT (Colin: "why isn't the texture for the ring self-illuminated?"): its own texture as the emissive, the backdrop copy's mask (00c cybTexMat):
 // the CYAN panels glow (stronger at night, a slow breathe), the rest a faint self-light (t * t: pale stone a little, dark stone stays dark); lit + shaded as before.
-function b1RingMat(map) { const m = new THREE.MeshStandardMaterial({ map: map || null, color: 0x9a94aa, roughness: .7, metalness: .35 }); if (!map) return m;
+function b1RingMat(map) { const m = new THREE.MeshStandardMaterial({ map: map || null, color: 0xc8c2d4, roughness: .72, metalness: .25 }); if (!map) return m;
   m.onBeforeCompile = s => { s.uniforms.uNight = MTNU.uNight; s.uniforms.uT = B1.vU ? B1.vU.uT : { value: 0 };
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight, uT;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
   { vec3 t = texture2D(map, vMapUv).rgb; float cy = smoothstep(.08, .3, t.b - t.r) * smoothstep(.25, .55, t.g);
-    totalEmissiveRadiance += t * (.2 + .28 * uNight) + t * cy * (1.8 + 3.6 * uNight) * (.85 + .15 * sin(uT * 1.1 + vMapUv.y * 20.)); }`); };
+    totalEmissiveRadiance += t * (.3 + .32 * uNight) + t * cy * (1.8 + 3.6 * uNight) * (.85 + .15 * sin(uT * 1.1 + vMapUv.y * 20.)); }`); };
   m.customProgramCacheKey = () => 'b1ring1'; return m; }
 // MOSS + VINES on his ring (the ref's overgrowth): moss clumps along its top, vines hanging from its top arc (in the opening + off its outer face), leaves on them
 function b1Vines(m, rIn, rOut, dep) { const L = [], k = m.scale.x, W = m.matrixWorld, V = (a, r, z) => new THREE.Vector3(Math.cos(a) * r / k, Math.sin(a) * r / k, z / k).applyMatrix4(W);
@@ -249,7 +263,9 @@ if (B1.on) {
   /* the jack-in: the story drop (the hub's gate -> a skydive) lands on the terrace, W of the ring */
   if (typeof conDropPt === 'function') conDropPt = (f => function () { if (b1Solo()) { CONDROP.land = { name: 'BEAT1', x: B1.land[0], z: B1.land[1], top: B1.top }; return [B1.land[0], 0, B1.land[1]]; } return f.apply(this, arguments); })(conDropPt);
   update = (up => function (dt) { const r = up.apply(this, arguments); try { if (b1Solo() && !selecting && model && player) { if (!B1.built) b1Build(); if (B1.vU) B1.vU.uT.value += dt; if ((B1.st = (B1.st || 0) + dt) > .25) { B1.st = 0; b1SlabTick(); }
-        if (B1.sky) { const c = camera.position; B1.sky.position.set(c.x, 0, c.z); B1.sky.visible = Math.hypot(c.x, c.z + 150) < 160; }
+        if (B1.sky) { const c = camera.position, d = Math.hypot(c.x, c.z + 150); B1.sky.position.set(c.x, 0, c.z); B1.sky.visible = d < 160; if (B1.mist) B1.mist.visible = d < 220 && c.y > 7.5;
+          /* the terrace's own AIR (the ref's pink-violet night): near it the fog sinks toward pink-violet (the sky layers follow) */
+          const w = Math.max(0, Math.min(1, (130 - d) / 60)); if (w > 0 && scene.fog) { const n = MTNU.uNight.value; (B1._fc || (B1._fc = new THREE.Color())).setRGB(.72 - .44 * n, .55 - .45 * n, .8 - .46 * n); scene.fog.color.lerp(B1._fc, .6 * w); MTNU.uFog.value.copy(scene.fog.color); } }
         if (B1.gen) { const t0 = performance.now(); try { do { if (B1.gen.next().done) { B1.gen = null; break; } } while (performance.now() - t0 < 6); } catch (e) { B1.gen = null; if (recording && CUR && CUR.keys === B1.keys) { recording = false; CUR = null; } throw e; } }
         const P = player; if (!B1.placed) { B1.placed = true; const near = (x, z, d) => Math.hypot(P.pos.x - x, P.pos.z - z) < d;
           if (near(SLICE.spawn[0], SLICE.spawn[2], 12) || near(0, -82, 12)) { B1.hold = 1; P.yaw = B1.landYaw; try { camYaw = B1.landYaw; } catch (e) {} } }   /* a direct jack-in (no skydive): onto the terrace */
