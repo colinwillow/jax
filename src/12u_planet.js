@@ -120,7 +120,7 @@ function plnFlyTick(dt) { const F = PLN.fly; if (!F) return; const P = player; F
   DBG.camHook = c => { c.position.set(P.pos.x, P.pos.y + 40 + 160 * e, P.pos.z); c.up.set(0, 0, -1); c.lookAt(P.pos.x, PLN.Y - PLN.R * .35, P.pos.z + .01); }; }
 // ---- THE WRAP: past half a period from the city face's centre she (and the camera + its springs) moves one period back -- the stand-in under her is the
 // same tile there, the city face is far over the horizon, so nothing she can see changes; the bend then reads it as walking all the way round the ball
-function plnWrap(P) { const C = PLN.city ? [-16, -16] : CGR.C, Pd = PLN.P, sh = new THREE.Vector3(); for (const [a, c] of [['x', C[0]], ['z', C[1]]]) { const d = P.pos[a] - c; if (Math.abs(d) > Pd / 2) sh[a] = -Math.sign(d) * Pd; }
+function plnWrap(P) { const C = PLN.city ? [-16, -16] : CGR.C, Pd = PLN.P, sh = new THREE.Vector3(); for (const [a, c] of [['x', C[0]], ['z', C[1]]]) { const d = P.pos[a] - c; if (Math.abs(d) > Pd / 2 && Math.abs(d) < Pd / 2 + 60) sh[a] = -Math.sign(d) * Pd; }   /* (only a walk / flight across the line: a teleport far out -- the Construct hall at z -1500 -- is left where it put her) */
   if (!sh.x && !sh.z) return; P.pos.add(sh); if (P.safe && P.safe.isVector3) P.safe.add(sh); camPos.add(sh); camLook.add(sh); camera.position.add(sh); camera.updateMatrixWorld();
   try { if (TPS.look) TPS.look.add(sh); } catch (e) {} try { wrCamShift(sh); } catch (e) {} try { if (WALLB.base) WALLB.base.add(sh); } catch (e) {} try { if (PLN.fly) { PLN.fly.from.add(sh); PLN.fly.to.add(sh); } } catch (e) {}
   PLN.stat.wraps = (PLN.stat.wraps || 0) + 1; }
