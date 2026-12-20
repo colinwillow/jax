@@ -20,7 +20,7 @@ Four DOUBLE-SIDED BLADES surround the HUB, each at its own 90° turn:
 
 **Play it:** `?sb=world1&w1layout=PROP`, or perf MISC → WORLD 1 LAYOUT. Headless check: `node tools/w1prop.mjs`. Blade frames for piece rows: `JAX.w1.blade('purple', '+y')`.
 
-**Each blade's CHANNEL** is a 16 m run of 8 m beams, a gravity transition, from the blade's inner edge onto a hub face. It meets the face on its clear channel arm, 18 m off the centre device at v = 0, as the cube worker specified. The cube's pull (R 16) takes her a few metres out, then she walks round the hub to the next channel.
+**Each blade's CHANNEL** is one 8 m beam cell (tightened so blade, hub and blade read in one view), a gravity transition, from the blade's inner edge onto a hub face. It meets the face on its clear channel arm, 18 m off the centre device at v = 0, as the cube worker specified. The cube's pull (R 16) takes her a few metres out, then she walks round the hub to the next channel.
 
 There is nothing below: FALL is DEATH back to the last checkpoint.
 
@@ -46,7 +46,7 @@ Each blade is a loop: the fight, then the puzzle, then its GENERATOR fires a col
 **Engine:**
 
 - The slab body's floor gets a HOLE hook. While the door is open and she is over it, local y = 0 is not a floor, so she falls into the slab.
-- Inside the slab, the field's up flips at the mid-plane. Her frame turns at the orbit rate (about 0.6 s for 180°), so there is no snap. The camera turns with the frame.
+- Inside the open door the field has its own rule (00b gravRC's hook): up turns smoothly by 180° across the slab about a chosen axis, so there is no snap; her frame and the camera follow. Perf MISC → WORLD 1: FLIP DOOR TURN switches PITCH (head-over, about her right; default) and ROLL (sideways, about her facing).
 - The repair waits until she is clear.
 
 ## Route

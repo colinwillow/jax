@@ -11,7 +11,7 @@ from PIL import Image, ImageDraw
 OUT = sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith('--') else 'images/world1/prop'; os.makedirs(OUT, exist_ok=True)
 JS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'src', '12s_w1propdata.js')
 HUB = (0, 60, 0); HH = 24            # the gravity cube: 48 m, its faces at +-24
-S, T, U, CH = 64, 6, 18, 16          # a blade 64 x 64 m (8 x 8 m cells: ~6 s across at a sprint -- Colin: variety + pace, no long spans), 6 m thick; its channel 18 m off the face centre, 16 m long
+S, T, U, CH = 64, 6, 18, 8           # (the channel 8 m: blade, hub and blade read in one view) a blade 64 x 64 m (8 x 8 m cells: ~6 s across at a sprint -- Colin: variety + pace, no long spans), 6 m thick; its channel 18 m off the face centre, 16 m long
 BL = {   # id: colour, axis it runs out along, its normal, the box (min, max), what
   'purple': {'col': (170, 90, 230), 'n': 'y', 'min': (U - S / 2, HUB[1] - T / 2, -HH - CH - S), 'max': (U + S / 2, HUB[1] + T / 2, -HH - CH), 'out': '-z'},
   'green':  {'col': (80, 220, 110), 'n': 'z', 'min': (-HH - CH - S, HUB[1] - S / 2, -U - T / 2), 'max': (-HH - CH, HUB[1] + S / 2, -U + T / 2), 'out': '-x'},
@@ -52,7 +52,11 @@ TOP = HUB[1] + T / 2; UND = HUB[1] - T / 2; GZF, GZB = -U - T / 2, -U + T / 2; O
 extra = [bx((40, TOP + 20, -92), (5, 20, 5), 'lm_purple'), bx((40, TOP + 41, -92), (2, 1, 2), 'trim')]                      # PURPLE: the tall tower (+ its pink cap)
 for i, (w, h) in enumerate([(14, 3), (10, 3), (6, 3), (3, 2)]): extra.append(bx((88, TOP + 3 + i * 6, 20), (w, h, w), 'lm_yellow'))  # YELLOW: the ziggurat
 for i, r in enumerate([14, 10, 7]): extra.append(bx((OXF + 1.5 + i * 2, 76 - i * 8, 82 + i * 5), (1.5 + i, r, r), 'lm_orange'))  # ORANGE: the gear discs (front face)
-fx, fy, fz = -88, 60, -U
+D = 16 - CH   # the blade features below are written for a 16 m channel; each blade's moved D m in toward the hub -- SH shifts them with it
+SH = {'purple': (0, 0, D), 'green': (D, 0, 0), 'orange': (0, 0, -D), 'yellow': (-D, 0, 0)}
+def sh(blade, p): o = SH[blade]; return [p[0] + o[0], p[1] + o[1], p[2] + o[2]] + list(p[3:])
+def shb(blade, b): o = SH[blade]; return [b[0] + o[0], b[1] + o[1], b[2] + o[2], b[3] + o[0], b[4] + o[1], b[5] + o[2]] + list(b[6:])
+fx, fy, fz = -88 + D, 60, -U
 for (dx, dy, hx, hy) in [(0, 9, 10, 1.5), (0, -9, 10, 1.5), (9, 0, 1.5, 7.5), (-9, 0, 1.5, 7.5)]: extra.append(bx((fx + dx, fy + dy, GZF - 1.5), (hx, hy, 1.5), 'lm_green'))  # GREEN: the door's ring frame
 for (cx, cy) in [(-94, 38), (-94, 74), (-56, 78)]:      # GREEN far face: the underside ROOMS (U-shaped walls standing out of the back face)
     extra += [bx((cx, cy, GZB + 3), (8, .75, 3), 'room'), bx((cx - 8, cy + 5, GZB + 3), (.75, 5, 3), 'room'), bx((cx + 8, cy + 5, GZB + 3), (.75, 5, 3), 'room')]
@@ -65,6 +69,10 @@ GENS = [  # id, the switch point (on the face), the face's out-normal, what it n
 PLATES = [[60, TOP, -6, 0, 1, 0], [96, TOP, 44, 0, 1, 0], [90, UND, -6, 0, -1, 0]]   # yellow: two on the top, one on the UNDERSIDE
 CELL = [-94, 44, GZB, 0, 0, 1]                                                          # green: the cell switch, in the far face's lower room
 FLIPD = {'blade': 'green', 'c': [fx, fy, fz], 'n': 'z', 'half': 4, 'th': T / 2}
+MB = {'lm_purple': 'purple', 'trim': 'purple', 'lm_yellow': 'yellow', 'lm_orange': 'orange', 'room': 'green', 'seal': 'purple'}
+extra = [shb(MB[e[6]], e) if e[6] in MB else e for e in extra]; SEAL = shb('purple', SEAL)
+for G in GENS: G['at'] = sh(G['id'], G['at'])
+PLATES = [sh('yellow', q) for q in PLATES]; CELL = sh('green', CELL)
 bodies = []; out = []
 for k, B in BL.items():
     bodies.append({'arm': k, 'min': list(B['min']), 'max': list(B['max']), 'R': 10, 'B': 5}); bi = len(bodies) - 1
@@ -79,9 +87,12 @@ out.append(SEAL[:7] + [-1])
 CK = [('START', PIECES['start']['at'][0], TOP, PIECES['start']['at'][2], 14), ('PURPLE', U, TOP, -72, 30), ('YELLOW', 72, TOP, U, 30), ('FINAL', 0, 200, -40, 30)]
 ENC = [{'id': 'yellow', 'c': [70, U - 8], 'r': 14, 'trig': 14, 'beat': 'yellow', 'reward': {'crate': [0, -8], 'item': 'grenade'},
         'waves': [{'spawn': [{'kind': 'spider', 'n': 5}], 'next': 1, 'after': 25}, {'spawn': [{'kind': 'flyer', 'n': 2}, {'kind': 'spider', 'n': 3}]}]}]
-W1PROP = {'B': 8, 'boxes': out, 'bodies': bodies, 'r': 1.5, 'R': 6, 'Bl': 3, 'pieces': PIECES, 'ckpt': CK, 'dieY': -60, 'fight1': [U, -84], 'fight1Y': TOP,
+CK = [CK[0]] + [(c[0],) + tuple(sh(c[0].lower(), c[1:4])) + (c[4],) if c[0].lower() in SH else c for c in CK[1:]]
+for E in ENC: E['c'] = [E['c'][0] - D, E['c'][1]]
+PIECES['sphere']['c'] = tuple(sh('orange', PIECES['sphere']['c']))
+W1PROP = {'B': 8, 'boxes': out, 'bodies': bodies, 'r': 1.5, 'R': 6, 'Bl': 3, 'pieces': PIECES, 'ckpt': CK, 'dieY': -60, 'fight1': [U, -84 + D], 'fight1Y': TOP,
           'gens': GENS, 'plates': PLATES, 'cell': CELL, 'flip': FLIPD, 'seal': SEAL[:6], 'hub': HUB, 'hubLand': [0, 200.3, -36], 'enc': ENC,
-          'orangeLaunch': {'at': [OXB, 60, 92], 'up': [-1, 0, 0]}, 'sphereBack': [OXB - .3, 60, 64],
+          'orangeLaunch': {'at': sh('orange', [OXB, 60, 92]), 'up': [-1, 0, 0]}, 'sphereBack': sh('orange', [OXB - .3, 60, 64]),
           'segs': ['gen1', 'gen2', 'gen3', 'gen4', 'boss'], 'genSeg': {'purple': 'gen1', 'green': 'gen2', 'orange': 'gen3', 'yellow': 'gen4'}}
 with open(JS, 'w') as f:
     f.write('// GENERATED by tools/kit/w1_prop.py -- do not edit by hand. WORLD 1 SECTOR 01, THE PROPELLER (docs/WORLD1_PROPELLER.md): every solid box\n')

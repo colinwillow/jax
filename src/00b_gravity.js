@@ -42,7 +42,8 @@ const _grc = new THREE.Vector3();
 // (rubik, 05n) A TURNING LAYER: while GF.turn.on, the half-space past the seam plane (T.L x (p - c)[T.ax] > T.lim -- a turn about that axis never changes it)
 // is the static field TURNED by the layer's angle T.q: her floor there IS the turning tiles' surface (up and height rotate with it), one continuous rule.
 GF.turn = null; const _grt = new THREE.Vector3();
-function gravRC(pos, up) { const T = GF.turn; if (T && T.on) { const d = _grt.subVectors(pos, T.c); if (T.L * d.getComponent(T.ax) > T.lim) { d.applyQuaternion(T.qi).add(T.c); const s = gravRC0(d, up); up.applyQuaternion(T.q); return s; } }
+function gravRC(pos, up) { if (GF.fieldHook) { const s = GF.fieldHook(pos, up); if (s !== undefined) return s; }   /* (World 1 propeller) a FLIP DOOR's own field while she passes through it: up turns about a chosen axis (12s_world1) */
+  const T = GF.turn; if (T && T.on) { const d = _grt.subVectors(pos, T.c); if (T.L * d.getComponent(T.ax) > T.lim) { d.applyQuaternion(T.qi).add(T.c); const s = gravRC0(d, up); up.applyQuaternion(T.q); return s; } }
   return gravRC0(pos, up); }
 function gravRC0(pos, up) { const c = GF.cube.c, H = gfHv(), r = GF.cube.r, hx = H.x - r, hy = H.y - r, hz = H.z - r, d = _grc.subVectors(pos, c);
   const qx = Math.max(-hx, Math.min(hx, d.x)), qy = Math.max(-hy, Math.min(hy, d.y)), qz = Math.max(-hz, Math.min(hz, d.z));
