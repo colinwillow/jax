@@ -63,3 +63,8 @@ Cost (the sandbox's whole piece, `JAX.w1p.cost()`): 13 draws, ~4.1k tris = start
   - E, the sphere's underside socket -> the tower roof, from a standing start on it: 4.65 s, landed and stayed on the roof.
   - The camera never came within 3.5 m of her chest during or after those flights (no inside-her frame).
   - The exit pad turned a quarter (rotY pi/2): lit, live, and the lift landed at 6.3 m/s on the 02 pad.
+
+## Flight stutter (fixed in build 2395)
+Colin: "after a launcher fires it's smooth at first, then it STUTTERS, back and forth". Traced per rendered frame with `node tools/lchtrace.mjs out.json --qs=sb=world1|sb=metro` (JAX.lch.LCH.trace: her hips on screen, the camera, the flight's state).
+- Cause: STEP GLIDE (07f) damps her DRAWN height + the camera's height toward her collider's (.05 s in the air, clamped .6 m, reset past 1.5 m). At a launch's vertical speed its lag sat on that reset, so every other frame the root was 0 / .6 m off her body. Fix: in flight the path owns her height (lchPut keeps P.stepY = P.pos.y).
+- Also: the camera hand-back now blends out on the last flight's camera (it was dropped at ~22 % the frame the flight ended: a ~2.7 m pop on landing).

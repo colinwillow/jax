@@ -140,6 +140,10 @@ function lchPost(P, dt) { const F = LCH.F; if (!F) return;
 // her world position + velocity -> her state (her LOCAL frame when a gravity body owns her)
 function lchPut(P, pw, vw) { if (GF.local && typeof gfL === 'function') { gfL(pw, P.pos); P.vel.copy(vw).applyQuaternion(_lnchQ.copy(GF.Qd).invert()); } else { P.pos.copy(pw); P.vel.copy(vw); }
   P.grounded = false; P.air = Math.max(P.air || 0, .6); P.jumps = 2; P.dropPeak = 0; P.jumpT = 9;
+  /* (2389, Colin on 2386: 'it STUTTERS, the character is moving back and forth') ONE WRITER for her drawn height: STEP GLIDE (07f, after this in update) damps
+     her drawn + the camera's height toward her collider's (.05 s in the air, clamped .6 m, reset past 1.5 m) -- at a launch's vertical speed its lag sat on that
+     reset, so every other frame it snapped 0 / .6 m (traced: the root 0 / .6 m off her body on alternate frames). In flight the path is her height: no glide */
+  P.stepY = P.pos.y; P.stepV = 0; P.stepDy = 0;
   const h = Math.hypot(P.vel.x, P.vel.z); if (h > .5 && !(LCH.F && LCH.F.aimK > .3) && !P.mel) P.yaw = Math.atan2(P.vel.x, P.vel.z); }   /* (aiming: her facing is the gun code's) */
 function lchRelease(P, F, why) { F.ph = 'out'; LCH.lock = LCH.list.find(L => L !== F.L && L.p.distanceTo(F.pW) < L.r + 3) || null; F.why = why; F.out = 0; const v = why === 'blocked' ? _lnchC.copy(F.vW).multiplyScalar(.4) : _lnchC.copy(F.vW);
   lchPut(P, F.pW, v);
@@ -149,8 +153,14 @@ function lchRelease(P, F, why) { F.ph = 'out'; LCH.lock = LCH.list.find(L => L !
 function lchHook() { if (scene.onBeforeRender === LCH.hookFn) return; const prev = scene.onBeforeRender;
   LCH.hookFn = function (...a) { try { lchRender(); } catch (e) { if (!LCH.err) { LCH.err = String(e && e.stack || e).slice(0, 300); console.warn('launcher', e); } } if (prev) return prev.apply(this, a); }; scene.onBeforeRender = LCH.hookFn; }
 function lchRender() { const F = LCH.F, dt = Math.min(.1, LCH.dt || 1 / 60);
+  if (LCH.trace && model) { const rc = typeof RECS !== 'undefined' ? RECS[charId] : null; LCH.trace.pre = { hl: rc && rc.hipsB ? rc.hipsB.position.toArray().map(x => +x.toFixed(3)) : null, mp: model.position.toArray().map(x => +x.toFixed(3)), mr: model.rotation.toArray().slice(0, 3).map(x => +(+x).toFixed(3)), par: model.parent ? lchWorldPos(player, new THREE.Vector3()).sub(model.parent.getWorldPosition(new THREE.Vector3())).toArray().map(x => +x.toFixed(3)) : null }; }
   if (F && F.wk > .002) lchPose(F);
-  lchLines(F); LCH.poseF = LCH.frame; }
+  lchLines(F); LCH.poseF = LCH.frame;
+  /* (debug, the stutter trace: JAX.lch.LCH.trace = []) per RENDERED frame: what is drawn -- her hips in the world + on screen, the camera, the flight's state */
+  if (LCH.trace && (F || LCH.trace.tail > 0)) { const T = LCH.trace, P = player, rc = typeof RECS !== 'undefined' ? RECS[charId] : null; if (!F) T.tail--; else T.tail = 30;
+    const h = rc && rc.hipsB ? rc.hipsB.getWorldPosition(new THREE.Vector3()) : P.pos.clone(), sc = h.clone().project(camera), W = lchWorldPos(P, new THREE.Vector3());
+    T.push({ f: LCH.frame, dt: +(LCH.dt || 0).toFixed(4), now: +performance.now().toFixed(1), sp: F ? +F.sp.toFixed(4) : null, ph: F ? F.ph : '-', W: W.toArray(), h: h.toArray(), cam: camera.position.toArray(), sx: +sc.x.toFixed(4), sy: +sc.y.toFixed(4), sz: +sc.z.toFixed(5), fov: +camera.fov.toFixed(2), cw: +LCH.cw.toFixed(3),
+      yaw: +P.yaw.toFixed(3), loc: GF.local ? 1 : 0, own: GF.orb ? GF.orb.own : null, kind: GF.kind || null, aimK: F ? +(F.aimK || 0).toFixed(2) : 0, melK: F ? +(F.melK || 0).toFixed(2) : 0, mel: P.mel ? 1 : 0, gnd: P.grounded ? 1 : 0, aim: input.aiming ? 1 : 0, fire: input.firing ? 1 : 0, tps: input.tpsAim ? 1 : 0, aimNow: P.aimNow ? 1 : 0, wr: P.wr ? 1 : 0, air: +(P.air || 0).toFixed(2), jT: +(P.jumpT || 0).toFixed(2), pre: LCH.trace.pre, mp: model ? model.position.toArray().map(x => +x.toFixed(3)) : null, clips: typeof act !== 'undefined' ? Object.keys(act).map(k => [k, act[k] && act[k].getEffectiveWeight ? act[k].getEffectiveWeight() : 0]).filter(x => x[1] > .05).sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0] + ':' + x[1].toFixed(2)).join(' ') : '' }); if (T.length > 3000) T.shift(); } }
 // HER POSE: pitched about her hips so her body lies along the flight, rolled by the spin + bank, arms + legs spread
 const LCHPOSE = { arm: [.92, .3, -.24], fore: [.93, .36, -.06], leg: [.26, -.95, -.18], shin: [.22, -.92, -.32] };
 function lchPose(F) { const P = player, w = F.wk * (1 - .88 * Math.max(F.aimK || 0, F.melK || 0)); if (!model) return;   /* (shooting: she comes up out of the flight pose to aim; let go, straight back) */ const rc = typeof RECS !== 'undefined' ? RECS[charId] : null;
@@ -170,7 +180,7 @@ function lchPose(F) { const P = player, w = F.wk * (1 - .88 * Math.max(F.aimK ||
   aim(bn.ul, bn.ll, S.leg, 1); aim(bn.ll, bn.fl, S.shin, 1); aim(bn.ur, bn.lr, S.leg, -1); aim(bn.lr, bn.fr, S.shin, -1); }
 // (the camera is applied at the END of update, not at render: the hero is drawn in a pass that reads the camera as update left it)
 update = (up => function (dt) { const r = up.apply(this, arguments); try { const F = LCH.F; if (F || LCH.cw > .002) { const d = Math.min(.1, dt), want = F && F.ph === 'fly' && LCH.sw.cam ? 1 : 0;
-  LCH.cw += (want - LCH.cw) * (1 - Math.exp(-(want ? 5 : 3) * d)); if (LCH.cw > .002 && F && !selecting) lchCam(F, d); }
+  LCH.cw += (want - LCH.cw) * (1 - Math.exp(-(want ? 5 : 3) * d)); if (F) LCH.Fc = F; const Fc = F || LCH.Fc; if (LCH.cw > .002 && Fc && !selecting) lchCam(Fc, d); else LCH.Fc = null; }   /* (2389) the hand-back blends out on the last flight's camera (it was dropped at cw ~.22 the frame the flight ended: a 2.7 m camera pop on landing) */
   if (F || (LCH.logT = (LCH.logT || 0) - dt) > 0) { if (F) LCH.logT = 3; const P = player, L = LCH.camLog || (LCH.camLog = []); L.push([+(performance.now() / 1000).toFixed(2), +camera.position.distanceTo(_lnchF.copy(P.pos).addScaledVector(camera.up, 1.1)).toFixed(2), +LCH.cw.toFixed(2), F ? F.ph : '-', GF.orb ? GF.orb.own : null]); if (L.length > 400) L.shift(); } }   /* (debug) the camera's distance to her chest, per frame, through a flight + 3 s after */ catch (e) { if (!LCH.err) LCH.err = String(e && e.stack || e).slice(0, 300); } return r; })(update);
 // THE CAMERA: behind + above along the flight, looking ahead; late in the flight it turns to the landing; a FOV rush with speed
 function lchCam(F, dt) { const P = player, W = P.pos /* (world at render) */, v = F.ph === 'fly' ? F.vW : F.vW, cw = LCH.cw, sp = v.length();
