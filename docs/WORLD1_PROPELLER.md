@@ -14,9 +14,11 @@ Four DOUBLE-SIDED BLADES surround the HUB, each at its own 90° turn:
 - **GREEN** stands as a wall facing Z.
 - **ORANGE** stands as a wall facing X.
 
-**Each blade has its own gravity body.** It is a rounded box 96 × 96 × 6 m (12 × 8 m cells, about 9 s across at a sprint). Gravity pulls into the slab from both faces, so whichever face she is on is right side up. She can walk round its edges onto the other face.
+**Each blade has its own gravity body.** It is a rounded box 64 × 64 × 6 m (8 × 8 m cells, about 6 s across at a sprint; Colin's rule: variety and pace, short varied beats, no long spans). Gravity pulls into the slab from both faces, so whichever face she is on is right side up. She can walk round its edges onto the other face.
 
-**The HUB is the gravity CUBE** (piece 2, 48 m), centred 60 m up.
+**The HUB is the gravity CUBE** (piece 2, 48 m), centred 60 m up. The SPHERE hangs off orange's back with its skin 29 m away, past its 24 m pull.
+
+**Play it:** `?sb=world1&w1layout=PROP`, or perf MISC → WORLD 1 LAYOUT. Headless check: `node tools/w1prop.mjs`. Blade frames for piece rows: `JAX.w1.blade('purple', '+y')`.
 
 **Each blade's CHANNEL** is a 16 m run of 8 m beams, a gravity transition, from the blade's inner edge onto a hub face. It meets the face on its clear channel arm, 18 m off the centre device at v = 0, as the cube worker specified. The cube's pull (R 16) takes her a few metres out, then she walks round the hub to the next channel.
 
@@ -75,7 +77,7 @@ These are named here so nobody is surprised:
 
 - **Enemies on the walls are flyers only.** Ground enemies use the flat world's gravity, so spiders go on the flat blades and the green far-face rooms only work if they live in the flat world. In v1 the green far-face fight is flyers too, if spiders can't stand there.
 - **Final art:** kit surfaces, gears, the ziggurat detail.
-- **The exit pad's 5 power segments** still read fight1 / cube / sphere / core / hive. Mapping them to GEN 1-4 + the boss needs the pads worker.
+- **The exit pad's 5 power segments** are gen1-gen4 + boss (the pads worker's row.segs, 2351). Purple = gen1, green = gen2, orange = gen3, yellow = gen4; the hive = boss.
 - **WRAP fall.**
 
 ## Cost target (phone)

@@ -25,7 +25,7 @@ const LIB = `(() => { JAX.dt = 1 / 30; const S = W1.inst, P = player, O = S.O;
     p.on('pageerror', e => R.errors.push(e.message.slice(0, 200)));
     await c.addInitScript(() => { try { localStorage.setItem('jax.fpschip', '0'); localStorage.setItem('jax.spkc', '0'); localStorage.setItem('jax.w1story', 'OFF'); } catch (e) {} });
     await p.route(/src\/12r_court\.js/, async r => { const res = await r.fetch(), t = await res.text(); await r.fulfill({ response: res, body: t + '\n;window.__ev = s => eval(s);\n' }); });
-    await p.goto(`http://localhost:${PORT}/index.html?sb=world1&w1layout=PROPELLER&go=1&noacct`);
+    await p.goto(`http://localhost:${PORT}/index.html?sb=world1&w1layout=PROP&go=1&noacct`);
     for (let i = 0; i < 600; i++) { if (await p.evaluate(() => !!(window.JAX && JAX.sess && !JAX.sess.sel() && JAX.WARMUP && !JAX.WARMUP.hold && window.__ev && JAX.w1 && JAX.w1.inst && JAX.w1.inst.prop)).catch(() => false)) break; await W(1000); }
     const ev = s => p.evaluate(s => Promise.resolve(window.__ev(s)).then(v => JSON.stringify(v ?? null)), s).then(JSON.parse);
     const hud = on => p.evaluate(on => { for (const e of document.querySelectorAll('body > div, body > button, body > img, body > svg, body > span')) e.style.visibility = on ? '' : 'hidden'; }, on);
@@ -53,7 +53,7 @@ const LIB = `(() => { JAX.dt = 1 / 30; const S = W1.inst, P = player, O = S.O;
     /* 4 the other generators: green's cell, orange's sphere beat, yellow's beat + its 3 plates (one on the UNDERSIDE) */
     R.gens = await ev(`(async () => { const S = W1.inst, V = S.T.prop, out = {}; const touch = async (x, y, z) => { await __put(x, y, z, 0); await __fr(6); };
       const c = V.cell; await touch(c[0], c[1], c[2] + 1); await touch(-70, 60, -22.5); out.green = S.prop.gens.green.on;
-      secBeat(S, 'sphere'); await touch(-13.5, 60, 70); out.orange = S.prop.gens.orange.on;
+      secBeat(S, 'sphere'); await touch(-13.5, 60, 50); out.orange = S.prop.gens.orange.on;
       secBeat(S, 'yellow'); for (const q of V.plates) await touch(q[0], q[1] + q[4], q[2]); out.plates = S.prop.plates.slice(); await touch(60, 63, 18); out.yellow = S.prop.gens.yellow.on;
       out.lit = S.prop.lit; out.hubLive = S.prop.hubL && S.prop.hubL.live; out.beats = [...S.done]; out.log = S.prop.log.slice(-8); return out; })()`);
     await ev(wide); await shot('prop_4of4'); await ev(unwide);
@@ -62,7 +62,7 @@ const LIB = `(() => { JAX.dt = 1 / 30; const S = W1.inst, P = player, O = S.O;
       const tr = []; for (; f < 30 * 12; f++) { await __fr(1); if (LCH.F) fired = true; maxY = Math.max(maxY, __loc()[1]); if (f % 6 === 0) tr.push([f, LCH.F && LCH.F.ph, __own(), __loc(), player.grounded]); if (fired && !LCH.F && player.grounded) break; } return { fired, f, maxY, at: __loc(), own: __own(), grounded: player.grounded, to: L.to && L.to.p && L.to.p.toArray().map(v => +v.toFixed(1)), tr }; })()`);
     await ev('__fr(20)'); await shot('prop_final');
     /* 6 a FALL off purple's west edge -> the watched fall -> the checkpoint */
-    R.fall = await ev(`(async () => { W1.ckpt = 'PURPLE'; await __put(-27, 63, -90, -Math.PI / 2, 'purple'); let f = 0; for (; f < 30 * 14 && !W1.die; f++) { keys.KeyW = false; if (f === 1) { player.vel.set(-24, 12, 0); player.grounded = false; } await __fr(1); } keys.KeyW = false; return { died: !!W1.die, s: +(f / 30).toFixed(1), at: __loc() }; })()`);
+    R.fall = await ev(`(async () => { W1.ckpt = 'PURPLE'; await __put(-13, 63, -72, -Math.PI / 2, 'purple'); let f = 0; for (; f < 30 * 14 && !W1.die; f++) { keys.KeyW = false; if (f === 1) { player.vel.set(-24, 12, 0); player.grounded = false; } await __fr(1); } keys.KeyW = false; return { died: !!W1.die, s: +(f / 30).toFixed(1), at: __loc() }; })()`);
     await ev('__fr(30)'); R.respawn = await ev(`(async () => { let f = 0; while (W1.die && f < 30 * 5) { await __fr(1); f++; } await __fr(5); return { at: __loc(), ckpt: W1.ckpt, own: __own() }; })()`);
     R.perf_pad = await ev(`(async () => { await __put(18, 63, -150, 0); await __fr(30); return { draws: __dr.calls, tris: __dr.tris, programs: renderer.info.programs.length }; })()`); await shot('prop_pad');
     R.net = await ev(`(() => { const S = W1.inst; let t = 0; for (const m of S.cells) t += (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3; return { meshes: S.cells.length + S.prop.g.children.length, tris: t | 0 }; })()`);

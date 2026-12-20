@@ -13,7 +13,7 @@
 var W1 = { on: neon01 || /[?&]sb=(world1|w1street)\b/.test(location.search), kit: /[?&]sb=w1street\b/.test(location.search) /* a KIT sheet sandbox (12s_w1street): the void + the space look, no sector */, O: [0, 0, 1600], rot: 0, inst: null, placed: false, err: null, fall: -15,   /* (above the game's own fall rescue at y -20, 10: that one sends her to the city spawn) */
   story: neon01 || (() => { try { return localStorage.getItem('jax.w1story') !== 'OFF'; } catch (e) { return true; } })(),
   look: neon01 || (() => { try { return localStorage.getItem('jax.w1look') !== 'OFF'; } catch (e) { return true; } })(),
-  layout: (() => { const ok = v => ['SLAB', 'ARCH', 'VOXNET', 'PROPELLER'].includes(v) ? v : null, m = /[?&]w1layout=(\w+)/.exec(location.search); if (m && ok(m[1].toUpperCase())) return m[1].toUpperCase(); try { return ok(localStorage.getItem('jax.w1layout')) || 'SLAB'; } catch (e) { return 'SLAB'; } })(),   /* SLAB / ARCH (on hold) / VOXNET (the voxel-beam network); ?w1layout=VOXNET overrides */
+  layout: (() => { const ok = v => ['SLAB', 'ARCH', 'VOXNET', 'PROPELLER'].includes(v) ? v : null, m = /[?&]w1layout=(\w+)/.exec(location.search); const al = { PROP: 'PROPELLER' }; if (m && ok(al[m[1].toUpperCase()] || m[1].toUpperCase())) return al[m[1].toUpperCase()] || m[1].toUpperCase(); try { return ok(localStorage.getItem('jax.w1layout')) || 'SLAB'; } catch (e) { return 'SLAB'; } })(),   /* SLAB / ARCH (on hold) / VOXNET (the voxel-beam network); ?w1layout=VOXNET overrides */
   voxGrav: (() => { try { return localStorage.getItem('jax.w1voxg') !== 'OFF'; } catch (e) { return true; } })(),   /* VOXNET: every beam its own gravity (OFF: plain solid boxes, the flat world's gravity) */ ckpt: null, ckptLog: [], riding: null, die: null, fallLog: [], fallMode: (() => { try { return localStorage.getItem('jax.w1fall') === 'WRAP' ? 'WRAP' : 'DEATH'; } catch (e) { return 'DEATH'; } })(), dieY: -70, cullOn: (() => { try { return localStorage.getItem('jax.w1cull') !== 'OFF'; } catch (e) { return true; } })(), dress: (() => { try { return localStorage.getItem('jax.w1dress') === 'ON'; } catch (e) { return false; } })() /* (parked, default OFF: the sector is being re-laid as floating platforms -- Colin, b2327) */, cull: 340, fogNear: 140, fogFar: 560, beats: [], n: 0 };
 // ---- THE PLACEMENT TABLE (sector frame). Street centrelines every 114 m (a 96 m block + an 18 m street); the BOULEVARD (24 m) is x -114 from the south
 // edge to the crossroads at z -114. floors: [x0, z0, x1, z1, top] rects (+ hex pads); boxes: [x0, z0, x1, z1, y0, y1, mat] (solid); plates: visual only.
@@ -87,10 +87,10 @@ function w1VoxTable(Bs, V = W1VOX) { const T = Object.assign({}, Bs), P = V.piec
   T.boxes = V.boxes.map(b => [b[0], b[2], b[3], b[5], b[1], b[4], b[6]]);   /* the body boxes FIRST (S.statics[i] = V.boxes[i]; never the story layer) */
   T.boxes.push(...Bs.boxes.filter(b => b[7] === 'story'));                   /* Sector 02's stand-in deck */
   T.plates = [[V.fight1[0] - 2, V.fight1[1] - 2, V.fight1[0] + 2, V.fight1[1] + 2, 'drain']]; T.floors = []; T.noSlab = true; T.vox = V; T.home = P.start.at;
-  T.enc = Bs.enc.map(R => R.id === 'fight1' ? Object.assign({}, R, { c: V.fight1, drainAt: V.fight1 }) : R).concat(V.enc || []);
+  T.enc = Bs.enc.map(R => R.id === 'fight1' ? Object.assign({}, R, { c: V.fight1, drainAt: V.fight1 }) : R.id === 'hive' && V.segs ? Object.assign({}, R, { beat: 'boss' }) : R).concat(V.enc || []);   /* (propeller) the hive in the core's base = the BOSS */
   const sb = P.start.bridge || [P.start.at[2] + 14, P.start.at[2] + 16];
   T.pieces = { core: { at: P.core.at, beamC: true }, cube: { c: P.cube.c }, sphere: { c: P.sphere.c },
-    pads: [{ kind: 'w1start', at: P.start.at, rotY: 0, bridge: sb, bridgeW: 8 }, { kind: 'w1exit', at: P.exit.at, rotY: 0, steps: true, to: Bs.s02 }] };
+    pads: [{ kind: 'w1start', at: P.start.at, rotY: 0, bridge: sb, bridgeW: 8 }, Object.assign({ kind: 'w1exit', at: P.exit.at, rotY: 0, steps: true, to: Bs.s02 }, V.segs ? { segs: V.segs } : {})] };   /* (propeller) the exit's 5 power segments = gen1-4 + the boss (piece 4's row.segs, 2351) */
   if (V.gens) T.pieces.launch = w1PropLaunch; if (V.gens) T.prop = V;
   T.story = { drop: { at: [P.start.at[0], P.start.at[2]], alt: 90, y: P.start.at[1] } }; return T; }
 const W1T = neon01 ? neonLayout(W1Base) : W1.layout === 'ARCH' ? w1ArchTable(W1Base) : W1.layout === 'VOXNET' && typeof W1VOX !== 'undefined' ? w1VoxTable(W1Base) : W1.layout === 'PROPELLER' && typeof W1PROP !== 'undefined' ? w1VoxTable(W1Base, W1PROP) : W1Base;   /* (perf WORLD 1 LAYOUT) */
@@ -140,20 +140,26 @@ function w1PropBuild(S) { const V = S.T.prop, O = new THREE.Vector3(...S.O), Wp 
     const m = new THREE.Mesh(new THREE.BoxGeometry(4, 6, 4), M.dim); m.quaternion.setFromUnitVectors(Y, n); m.position.copy(at).addScaledVector(n, 3); g.add(m);
     const top = at.clone().addScaledVector(n, 6.5), len = top.distanceTo(hub), beam = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, len, 8, 1, true), M.lit);
     beam.position.copy(top).add(hub).multiplyScalar(.5); beam.quaternion.setFromUnitVectors(Y, hub.clone().sub(top).normalize()); beam.visible = false; g.add(beam);
-    st.gens[G.id] = { G, m, beam, sw: at.clone().addScaledVector(n, 1), on: false, ready: false }; }
+    st.gens[G.id] = { G, m, beam, sw: at.clone().addScaledVector(n, 1), on: false, ready: false }; try { secSpotSet(S, (V.genSeg || {})[G.id] || 'gen_' + G.id, top.toArray()); } catch (e) {} }   /* the exit pad's cable spots */
   st.plateP = []; st.plateM = V.plates.map(q => { const n = new THREE.Vector3(q[3], q[4], q[5]), m = new THREE.Mesh(new THREE.BoxGeometry(5, .3, 5), st.mats.yellow.dim); m.quaternion.setFromUnitVectors(Y, n); m.position.copy(Wp(q)).addScaledVector(n, .15); g.add(m); st.plateP.push(Wp(q).addScaledVector(n, 1)); return m; });
   { const q = V.cell, n = new THREE.Vector3(q[3], q[4], q[5]); st.cellM = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.4, 2.4), st.mats.green.dim); st.cellM.position.copy(Wp(q)).addScaledVector(n, 1.2); g.add(st.cellM); st.cellP = Wp(q).addScaledVector(n, 1); }
   { const F = V.flip, c = st.doorC = Wp(F.c), h = F.half; st.doorM = new THREE.Group(); for (const dx of [-h / 2, h / 2]) for (const dy of [-h / 2, h / 2]) { const m = new THREE.Mesh(new THREE.BoxGeometry(h - .15, h - .15, F.th * 2 + .3), st.mats.green.dim); m.position.set(c.x + dx, c.y + dy, c.z); st.doorM.add(m); } g.add(st.doorM); }
   { const si = V.boxes.length - 1; st.sealSt = S.statics[si]; st.sealC = Wp([(V.seal[0] + V.seal[3]) / 2, (V.seal[1] + V.seal[4]) / 2, (V.seal[2] + V.seal[5]) / 2]); }
   try { warmObj(g); } catch (e) {}
   st.hubL = (typeof LCH !== 'undefined' && LCH.list.find(L => L.id === 'hub' || L.id === S.id + ':hub')) || null; if (st.hubL) lchLive(st.hubL, false); }
+/* a BLADE'S FRAME for the piece workers (props, buildings): w1Blade('purple', '+y') -> { origin (the face's centre, world), n (its out-normal), u, v (the face's
+   axes: u along the blade's world X or Z, v the other), half: [hu, hv] } -- place a row at origin + u * a + v * b, standing along n. JAX.w1.blade(id, face). */
+function w1Blade(id, face) { const S = W1.inst; if (!S || !S.T.prop) return null; const V = S.T.prop, D = V.bodies.find(b => b.arm === id); if (!D) return null;
+  const c = [0, 1, 2].map(q => (D.min[q] + D.max[q]) / 2), h = [0, 1, 2].map(q => (D.max[q] - D.min[q]) / 2), ax = { x: 0, y: 1, z: 2 }[face[1]], sg = face[0] === '-' ? -1 : 1;
+  const o = c.slice(); o[ax] += sg * h[ax]; const n = [0, 0, 0]; n[ax] = sg; const rest = [0, 1, 2].filter(q => q !== ax), u = [0, 0, 0], v = [0, 0, 0]; u[rest[0]] = 1; v[rest[1]] = 1;
+  return { origin: [o[0] + S.O[0], o[1] + S.O[1], o[2] + S.O[2]], sector: o, n, u, v, half: [h[rest[0]], h[rest[1]]], up: ax === 1 && sg === 1 }; }
 function w1PropNeed(S, k) { const st = S.prop; if (k.startsWith('beat:')) return S.done.has(k.slice(5)); if (k === 'seal') return !st.seal; if (k === 'cell') return st.cell; if (k === 'plates') return st.plates.every(Boolean); return false; }
 function w1PropLog(S, what) { S.prop.log.push([+clock.toFixed(1), what]); if (S.prop.log.length > 24) S.prop.log.shift(); }
 function w1PropTick(S, P, dt) { const st = S.prop; if (!st) return; const p = P.pos, near = (q, r) => p.distanceTo(q) < r;
   st.plates.forEach((on, i) => { if (!on && near(st.plateP[i], 3)) { st.plates[i] = true; st.plateM[i].material = st.mats.yellow.lit; w1PropLog(S, 'plate ' + i); } });
   if (!st.cell && near(st.cellP, 3)) { st.cell = true; st.cellM.material = st.mats.green.lit; w1PropLog(S, 'cell'); }
   for (const id in st.gens) { const R = st.gens[id]; if (R.on) continue; const ready = R.G.need.every(k => w1PropNeed(S, k)); if (ready !== R.ready) { R.ready = ready; R.m.material.emissiveIntensity = ready ? .9 : .12; }
-    if (ready && near(R.sw, 4.5)) { R.on = true; R.m.material = st.mats[id].lit; R.beam.visible = true; st.lit++; w1PropLog(S, 'GEN ' + id + ' ' + st.lit + '/4'); secBeat(S, 'gen_' + id);
+    if (ready && near(R.sw, 4.5)) { R.on = true; R.m.material = st.mats[id].lit; R.beam.visible = true; st.lit++; w1PropLog(S, 'GEN ' + id + ' ' + st.lit + '/4'); secBeat(S, (S.T.prop.genSeg || {})[id] || 'gen_' + id);
       if (st.lit === 4) { if (st.hubL) lchLive(st.hubL, true); secBeat(S, 'gen4of4'); w1PropLog(S, 'HUB LAUNCHER LIVE'); } } } }
 /* the FLIP DOOR (a GF.pre hook: top of gravTick, her position in the world): owned by the green blade, SLAMMING, over the door within 3.5 m of its face -> it
    breaks open (GF.holeOn: no floor at the face) -- she drops into the slab, its field's up flips at the mid-plane (her frame turns at the orbit rate, the camera
@@ -282,7 +288,7 @@ function w1Pieces(S) { const T = S.T.pieces, P = S.P = { log: [] }, O = new THRE
     if (cu && sp && cu.socket) rows.push({ kind: 'w1launch', id: 'cube', at: L(cu.socket.pos), up: cu.socket.up.toArray(), to: L(sp.landP.clone().addScaledVector(sp.land, 2)), orb: sp.orbI, apex: 18 });
     if (sp && sp.sockets && sp.sockets.ret) rows.push({ kind: 'w1launch', id: 'sphere', at: L(sp.sockets.ret.pos), up: sp.sockets.ret.up.toArray(), to: L(land), apex: 10 });   /* the tower roof, 5 m off its own launcher (never onto the cannon) */ }
     const I = w1padsBuild(rows, { origin: O.clone(), rotY, sec: S.id, story: S.story });
-    try { const E = I.exit, k = E.ids.indexOf('core'), real = E.segPt(k); P.segErr = +real.distanceTo(segCore).toFixed(2); if (P.segErr > .5) P.log.push('beam C end off the core segment by ' + P.segErr + ' m'); } catch (e) {}
+    try { const E = I.exit, k = E.ids.indexOf('core'); if (k < 0) throw 0; const real = E.segPt(k); P.segErr = +real.distanceTo(segCore).toFixed(2); if (P.segErr > .5) P.log.push('beam C end off the core segment by ' + P.segErr + ' m'); } catch (e) {}
     return I; });
   try { if (P.core && P.core.hiveAt) { const E = S.enc.find(E => E.id === S.id + ':hive'); if (E) { E.c = [P.core.hiveAt.x, P.core.hiveAt.z]; secSpotSet(S, 'hive', P.core.hiveAt.toArray()); if (E.ring) E.ring.position.set(E.c[0], E.ring.position.y, E.c[1]); } } } catch (e) {}
   return P; }
@@ -366,7 +372,7 @@ function w1SecTick(P, dt) { if (!W1.on || !P) return; try {
     if (W1.cullOn) { const c = camera.position; for (const m of W1.inst.cells) { const s = m.geometry.boundingSphere; m.visible = !s || c.distanceTo(s.center) - s.radius < W1.cull; } } else for (const m of W1.inst.cells) m.visible = true;
   } catch (e) { if (!W1.err) { W1.err = String(e && e.message || e); console.warn('world1', e); } } }
 if (W1.on) update = (up => function (dt) { const r = up.apply(this, arguments); w1SecTick(player, dt); return r; })(update);
-setTimeout(() => { if (window.JAX) window.JAX.w1 = { W1, T: W1T, get inst() { return W1.inst; }, place: dive => w1Place(player, dive), get vox() { return W1.inst && W1.inst.vox; }, beat: id => W1.inst && secBeat(W1.inst, id) };
+setTimeout(() => { if (window.JAX) window.JAX.w1 = { W1, T: W1T, get inst() { return W1.inst; }, place: dive => w1Place(player, dive), get vox() { return W1.inst && W1.inst.vox; }, get prop() { return W1.inst && W1.inst.prop; }, blade: (id, face) => w1Blade(id, face), beat: id => W1.inst && secBeat(W1.inst, id) };
   if (!W1.on || typeof perfRow !== 'function') return;
   const row = (label, k, key, on, off) => { const b = document.createElement('button'), l = () => b.textContent = label + ': ' + (W1[k] ? on : off); l();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); W1[k] = !W1[k]; try { localStorage.setItem(key, W1[k] ? 'ON' : 'OFF'); } catch (er) {} l(); }); perfRow('MISC', b); };

@@ -11,7 +11,7 @@ from PIL import Image, ImageDraw
 OUT = sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith('--') else 'images/world1/prop'; os.makedirs(OUT, exist_ok=True)
 JS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'src', '12s_w1propdata.js')
 HUB = (0, 60, 0); HH = 24            # the gravity cube: 48 m, its faces at +-24
-S, T, U, CH = 96, 6, 18, 16          # a blade 96 x 96 m (12 x 8 m cells: ~9 s across at a sprint), 6 m thick; its channel 18 m off the face centre, 16 m long
+S, T, U, CH = 64, 6, 18, 16          # a blade 64 x 64 m (8 x 8 m cells: ~6 s across at a sprint -- Colin: variety + pace, no long spans), 6 m thick; its channel 18 m off the face centre, 16 m long
 BL = {   # id: colour, axis it runs out along, its normal, the box (min, max), what
   'purple': {'col': (170, 90, 230), 'n': 'y', 'min': (U - S / 2, HUB[1] - T / 2, -HH - CH - S), 'max': (U + S / 2, HUB[1] + T / 2, -HH - CH), 'out': '-z'},
   'green':  {'col': (80, 220, 110), 'n': 'z', 'min': (-HH - CH - S, HUB[1] - S / 2, -U - T / 2), 'max': (-HH - CH, HUB[1] + S / 2, -U + T / 2), 'out': '-x'},
@@ -22,7 +22,7 @@ BL = {   # id: colour, axis it runs out along, its normal, the box (min, max), w
 CHAN = {'purple': ((U - 4, HUB[1] - T / 2, -HH - CH), (U + 4, HUB[1] + T / 2, -HH)), 'green': ((-HH - CH, HUB[1] - 4, -U - T / 2), (-HH, HUB[1] + 4, -U + T / 2)),
         'orange': ((-U - T / 2, HUB[1] - 4, HH), (-U + T / 2, HUB[1] + 4, HH + CH)), 'yellow': ((HH, HUB[1] - T / 2, U - 4), (HH + CH, HUB[1] + T / 2, U + 4))}
 FINAL = {'min': (-32, 196, -92), 'max': (32, 200, -28)}         # the final stage: 64 m deck, 116 m over the hub's top and OFF its axis (the launch rises clear of it, then lands on its north edge)
-PIECES = {'start': {'at': (U, HUB[1] + T / 2, -HH - CH - S - 14), 'bridge': None}, 'cube': {'c': HUB}, 'sphere': {'c': (-80, 60, 100)},
+PIECES = {'start': {'at': (U, HUB[1] + T / 2, -HH - CH - S - 14), 'bridge': None}, 'cube': {'c': HUB}, 'sphere': {'c': (-90, 60, 72)},
           'core': {'at': (0, 200, -64)}, 'exit': {'at': (0, 200, -106)}}
 # per blade: its landmark (identity from the air), its generator (on which face), its fight, its puzzle -- local (a, b) on the face = metres from the blade centre
 GEN = {'purple': {'face': '+y', 'at': (0, 30), 'landmark': 'a tall pink-lit tower (building kit) on the crossroads', 'fight': 'fight1: 6 spiders out of the drain (ENC)',
@@ -34,12 +34,12 @@ GEN = {'purple': {'face': '+y', 'at': (0, 30), 'landmark': 'a tall pink-lit towe
        'yellow': {'face': '+y', 'at': (10, 0), 'landmark': 'a stepped yellow ZIGGURAT (stacked blocks)', 'fight': 'two waves: spiders, then flyers + spiders',
                   'puzzle': 'THREE PLATES: two on the top, one on the UNDERSIDE (round the blade\'s edge: it is double-sided) -> all lit -> the generator'}}
 FLIP = {'blade': 'green', 'at': (-88, 60, -U), 'size': 8}       # the flip door: an 8 x 8 m patch of breakable blocks through the green slab
-ROUTE = [((U, 63, -150), 'START pad'), ((U, 63, -100), 'PURPLE: fight1, the grenade'), ((U, 63, -70), 'blow the wall, GEN 1'), ((U, 63, -32), 'the channel'),
-         ((U, 60, -24), 'HUB -z face'), ((-24, 60, -U), 'round the hub to its -x face'), ((-60, 60, -21), 'GREEN front (sideways gravity): flyers'),
-         ((-88, 60, -21), 'SLAM: the flip door'), ((-100, 60, -15), 'the underside rooms: the cell'), ((-60, 60, -21), 'slam back, GEN 2'),
-         ((-24, 60, -U), 'HUB'), ((-U, 60, 24), 'round to its +z face'), ((-15, 60, 80), 'ORANGE front: flyers'), ((-21, 60, 100), 'its back: the launcher'),
-         ((-80, 100, 100), 'the SPHERE'), ((-15, 60, 70), 'back, GEN 3'), ((-U, 60, 24), 'HUB'), ((24, 60, U), 'round to its +x face'),
-         ((88, 63, U), 'YELLOW: waves, plates'), ((88, 57, U + 30), 'the underside plate'), ((60, 63, U), 'GEN 4: 4/4'), ((0, 84, 0), 'HUB top: the launcher'),
+ROUTE = [((U, 63, -118), 'START pad'), ((U, 63, -84), 'PURPLE: fight1, the grenade'), ((U, 63, -60), 'blow the seal, GEN 1'), ((U, 63, -32), 'the channel'),
+         ((U, 60, -24), 'HUB -z face'), ((-24, 60, -U), 'round the hub to its -x face'), ((-60, 60, -21), 'GREEN front (sideways gravity)'),
+         ((-88, 60, -21), 'SLAM: the flip door'), ((-94, 46, -15), 'the far-face rooms: the cell'), ((-70, 60, -21), 'slam back, GEN 2'),
+         ((-24, 60, -U), 'HUB'), ((-U, 60, 24), 'round to its +z face'), ((-15, 60, 60), 'ORANGE front: the gears'), ((-21, 60, 92), 'its back: the launcher'),
+         ((-90, 100, 72), 'the SPHERE'), ((-15, 60, 50), 'back, GEN 3'), ((-U, 60, 24), 'HUB'), ((24, 60, U), 'round to its +x face'),
+         ((70, 63, 10), 'YELLOW: waves, plates'), ((90, 57, -6), 'the underside plate'), ((60, 63, U), 'GEN 4: 4/4'), ((0, 84, 0), 'HUB top: the launcher'),
          ((0, 200, -36), 'FINAL: the core\'s puzzle + the BOSS'), ((0, 200, -106), 'EXIT pad')]
 # ---- every solid box: [x0, y0, z0, x1, y1, z1, mat, body] (body: the gravity body's id or '')
 boxes = []
@@ -49,21 +49,21 @@ boxes.append(list(FINAL['min']) + list(FINAL['max']) + ['final', ''])
 # ---- the BLOCKOUT extras (all axis-aligned boxes: every blade face is an axis face) -- landmarks, the purple seal, the green rooms, the flip door's frame
 def bx(c, h, mat, body=''): return [c[0] - h[0], c[1] - h[1], c[2] - h[2], c[0] + h[0], c[1] + h[1], c[2] + h[2], mat, body]
 TOP = HUB[1] + T / 2; UND = HUB[1] - T / 2; GZF, GZB = -U - T / 2, -U + T / 2; OXB, OXF = -U - T / 2, -U + T / 2   # green front / back face z; orange back / front face x
-extra = [bx((40, TOP + 20, -110), (5, 20, 5), 'lm_purple'), bx((40, TOP + 41, -110), (2, 1, 2), 'trim')]                      # PURPLE: the tall tower (+ its pink cap)
-for i, (w, h) in enumerate([(14, 3), (10, 3), (6, 3), (3, 2)]): extra.append(bx((110, TOP + 3 + i * 6, 0), (w, h, w), 'lm_yellow'))  # YELLOW: the ziggurat
-for i, r in enumerate([14, 10, 7]): extra.append(bx((OXF + 1.5 + i * 2, 80 - i * 8, 100 + i * 6), (1.5 + i, r, r), 'lm_orange'))  # ORANGE: the gear discs (front face)
+extra = [bx((40, TOP + 20, -92), (5, 20, 5), 'lm_purple'), bx((40, TOP + 41, -92), (2, 1, 2), 'trim')]                      # PURPLE: the tall tower (+ its pink cap)
+for i, (w, h) in enumerate([(14, 3), (10, 3), (6, 3), (3, 2)]): extra.append(bx((88, TOP + 3 + i * 6, 20), (w, h, w), 'lm_yellow'))  # YELLOW: the ziggurat
+for i, r in enumerate([14, 10, 7]): extra.append(bx((OXF + 1.5 + i * 2, 76 - i * 8, 82 + i * 5), (1.5 + i, r, r), 'lm_orange'))  # ORANGE: the gear discs (front face)
 fx, fy, fz = -88, 60, -U
 for (dx, dy, hx, hy) in [(0, 9, 10, 1.5), (0, -9, 10, 1.5), (9, 0, 1.5, 7.5), (-9, 0, 1.5, 7.5)]: extra.append(bx((fx + dx, fy + dy, GZF - 1.5), (hx, hy, 1.5), 'lm_green'))  # GREEN: the door's ring frame
-for (cx, cy) in [(-112, 40), (-112, 80), (-60, 84)]:      # GREEN far face: the underside ROOMS (U-shaped walls standing out of the back face)
+for (cx, cy) in [(-94, 38), (-94, 74), (-56, 78)]:      # GREEN far face: the underside ROOMS (U-shaped walls standing out of the back face)
     extra += [bx((cx, cy, GZB + 3), (8, .75, 3), 'room'), bx((cx - 8, cy + 5, GZB + 3), (.75, 5, 3), 'room'), bx((cx + 8, cy + 5, GZB + 3), (.75, 5, 3), 'room')]
 SEAL = bx((U, TOP + 3.5, -60), (5, 3.5, 5), 'seal')        # PURPLE: the breakable seal over the generator (a grenade opens it)
 GENS = [  # id, the switch point (on the face), the face's out-normal, what it needs
   {'id': 'purple', 'at': [U, TOP, -60], 'n': [0, 1, 0], 'need': ['beat:fight1', 'seal']},
   {'id': 'green', 'at': [-70, 60, GZF], 'n': [0, 0, -1], 'need': ['cell']},
-  {'id': 'orange', 'at': [OXF, 60, 70], 'n': [1, 0, 0], 'need': ['beat:sphere']},
+  {'id': 'orange', 'at': [OXF, 60, 50], 'n': [1, 0, 0], 'need': ['beat:sphere']},
   {'id': 'yellow', 'at': [60, TOP, U], 'n': [0, 1, 0], 'need': ['beat:yellow', 'plates']}]
-PLATES = [[70, TOP, -10, 0, 1, 0], [110, TOP, 44, 0, 1, 0], [100, UND, -10, 0, -1, 0]]   # yellow: two on the top, one on the UNDERSIDE
-CELL = [-112, 46, GZB, 0, 0, 1]                                                          # green: the cell switch, in the far face's lower room
+PLATES = [[60, TOP, -6, 0, 1, 0], [96, TOP, 44, 0, 1, 0], [90, UND, -6, 0, -1, 0]]   # yellow: two on the top, one on the UNDERSIDE
+CELL = [-94, 44, GZB, 0, 0, 1]                                                          # green: the cell switch, in the far face's lower room
 FLIPD = {'blade': 'green', 'c': [fx, fy, fz], 'n': 'z', 'half': 4, 'th': T / 2}
 bodies = []; out = []
 for k, B in BL.items():
@@ -76,12 +76,13 @@ for k, (a2, b2) in CHAN.items(): bodies.append({'arm': 'ch_' + k, 'min': list(a2
 out.append(list(FINAL['min']) + list(FINAL['max']) + ['final', -1])
 for e in extra: out.append(e[:7] + [-1])
 out.append(SEAL[:7] + [-1])
-CK = [('START', PIECES['start']['at'][0], TOP, PIECES['start']['at'][2], 14), ('PURPLE', U, TOP, -88, 40), ('YELLOW', 88, TOP, U, 40), ('FINAL', 0, 200, -40, 30)]
-ENC = [{'id': 'yellow', 'c': [88, U - 20], 'r': 18, 'trig': 16, 'beat': 'yellow', 'reward': {'crate': [0, -8], 'item': 'grenade'},
+CK = [('START', PIECES['start']['at'][0], TOP, PIECES['start']['at'][2], 14), ('PURPLE', U, TOP, -72, 30), ('YELLOW', 72, TOP, U, 30), ('FINAL', 0, 200, -40, 30)]
+ENC = [{'id': 'yellow', 'c': [70, U - 8], 'r': 14, 'trig': 14, 'beat': 'yellow', 'reward': {'crate': [0, -8], 'item': 'grenade'},
         'waves': [{'spawn': [{'kind': 'spider', 'n': 5}], 'next': 1, 'after': 25}, {'spawn': [{'kind': 'flyer', 'n': 2}, {'kind': 'spider', 'n': 3}]}]}]
-W1PROP = {'B': 8, 'boxes': out, 'bodies': bodies, 'r': 1.5, 'R': 6, 'Bl': 3, 'pieces': PIECES, 'ckpt': CK, 'dieY': -60, 'fight1': [U, -100], 'fight1Y': TOP,
+W1PROP = {'B': 8, 'boxes': out, 'bodies': bodies, 'r': 1.5, 'R': 6, 'Bl': 3, 'pieces': PIECES, 'ckpt': CK, 'dieY': -60, 'fight1': [U, -84], 'fight1Y': TOP,
           'gens': GENS, 'plates': PLATES, 'cell': CELL, 'flip': FLIPD, 'seal': SEAL[:6], 'hub': HUB, 'hubLand': [0, 200.3, -36], 'enc': ENC,
-          'orangeLaunch': {'at': [OXB, 60, 112], 'up': [-1, 0, 0]}, 'sphereBack': [OXB - .3, 60, 90]}
+          'orangeLaunch': {'at': [OXB, 60, 92], 'up': [-1, 0, 0]}, 'sphereBack': [OXB - .3, 60, 64],
+          'segs': ['gen1', 'gen2', 'gen3', 'gen4', 'boss'], 'genSeg': {'purple': 'gen1', 'green': 'gen2', 'orange': 'gen3', 'yellow': 'gen4'}}
 with open(JS, 'w') as f:
     f.write('// GENERATED by tools/kit/w1_prop.py -- do not edit by hand. WORLD 1 SECTOR 01, THE PROPELLER (docs/WORLD1_PROPELLER.md): every solid box\n')
     f.write('// [x0, y0, z0, x1, y1, z1, mat, gravity body index or -1] in the sector frame (metres), the blade / channel bodies (rounded boxes, both faces pull in), the\n')

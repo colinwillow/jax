@@ -6,7 +6,7 @@
    "cube ok",
    "sphere ok",
    "core ok",
-   "beam C end off the core segment by 0.8 m",
+   "beam C end off the core segment by 10.72 m",
    "pads ok"
   ],
   "bodies": 8,
@@ -43,7 +43,7 @@
  ],
  "perf_wide": {
   "draws": 302,
-  "tris": 242217
+  "tris": 245829
  },
  "purple": {
   "before": {
@@ -240,17 +240,17 @@
   ],
   "log": [
    [
-    13.4,
+    14.7,
     "onto purple",
     0
    ],
    [
-    13.9,
+    15.2,
     "onto purple",
     0
    ],
    [
-    14.4,
+    15.7,
     "onto purple",
     0
    ]
@@ -288,19 +288,19 @@
   "flips": 1,
   "log": [
    [
-    13.8,
+    15.1,
     "SEAL blown"
    ],
    [
-    14,
+    15.3,
     "GEN purple 1/4"
    ],
    [
-    22.1,
+    23.4,
     "DOOR OPEN (slam)"
    ],
    [
-    22.5,
+    23.8,
     "THROUGH: door repaired"
    ]
   ],
@@ -960,45 +960,45 @@
   "hubLive": true,
   "beats": [
    "fight1",
-   "gen_purple",
-   "gen_green",
+   "gen1",
+   "gen2",
    "sphere",
-   "gen_orange",
+   "gen3",
    "yellow",
-   "gen_yellow",
+   "gen4",
    "gen4of4"
   ],
   "log": [
    [
-    27,
+    28.3,
     "cell"
    ],
    [
-    27.3,
+    28.6,
     "GEN green 2/4"
    ],
    [
-    27.7,
+    29,
     "GEN orange 3/4"
    ],
    [
-    28.1,
+    29.4,
     "plate 0"
    ],
    [
-    28.4,
+    29.7,
     "plate 1"
    ],
    [
-    28.8,
+    30.1,
     "plate 2"
    ],
    [
-    29.2,
+    30.5,
     "GEN yellow 4/4"
    ],
    [
-    29.2,
+    30.5,
     "HUB LAUNCHER LIVE"
    ]
   ]
@@ -1376,11 +1376,11 @@
  },
  "fall": {
   "died": true,
-  "s": 3.6,
+  "s": 3.5,
   "at": [
-   -39.4,
-   -61.2,
-   -90
+   -28.5,
+   -62.4,
+   -72
   ]
  },
  "respawn": {
@@ -1393,9 +1393,9 @@
   "own": "world"
  },
  "perf_pad": {
-  "draws": 164,
-  "tris": 161241,
-  "programs": 318
+  "draws": 183,
+  "tris": 155885,
+  "programs": 322
  },
  "net": {
   "meshes": 29,
@@ -1406,7 +1406,7 @@
   "cube ok",
   "sphere ok",
   "core ok",
-  "beam C end off the core segment by 0.8 m",
+  "beam C end off the core segment by 10.72 m",
   "pads ok"
  ]
 }
