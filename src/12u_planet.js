@@ -8,7 +8,7 @@
 // rest of the ball. FLY OUT (perf MISC) lifts her ~1 km to see the whole ball; up there the city's sky + fog give way to space. Debug: JAX.planet.
 // Not yet: a seam to a second city face, the patch's own edge (past it she walks on, over the stand-in), enemies tuned for it.
 const PLN = { on: /[?&]sb=planet\b/.test(location.search), R: (() => { try { const v = +localStorage.getItem('jax.planetR'); return [150, 255, 400].includes(v) ? v : 255; } catch (e) { return 255; } })(),
-  Y: 0, fly: null, space: false, built: false, err: 0, stat: {}, skyOff: new Set(), flatOff: new Set() };
+  Y: 0, fly: null, /* THE WRAP: the flat world repeats every 2 pi R in x and in z -- straight on in any direction she comes back round to the start */ space: false, built: false, err: 0, stat: {}, skyOff: new Set(), flatOff: new Set() };
 // ---- THE BEND (before anything compiles: this part runs at load, the first program links later)
 if (PLN.on) THREE.ShaderChunk.project_vertex = `vec4 mvPosition = vec4( transformed, 1.0 );
 #ifdef USE_BATCHING
@@ -26,22 +26,22 @@ mvPosition = modelViewMatrix * mvPosition;
 #endif
 gl_Position = projectionMatrix * mvPosition;`;
 // a flat point -> where the bend draws it (the same maths, on the CPU: frames + checks)
+if (PLN.on) CGR.free = true;   /* (12m: she may leave the patch -- the rest of the ball is the stand-in, and the wrap brings her round) */
+PLN.P = 2 * Math.PI * PLN.R; PLN.tile = PLN.P / 64;   /* the period + the stand-in's tile (a whole number of tiles a period: the wrap is seamless) */
 const _plsv = new THREE.Vector3();
 function plnBent(p, cam = camera.position, out = new THREE.Vector3()) { const dx = p.x - cam.x, dz = p.z - cam.z, s = Math.hypot(dx, dz), R = PLN.R; if (s < 1e-3) return out.copy(p);
   const t = Math.min(s / R, Math.PI), r = R + p.y - PLN.Y; return out.set(cam.x + dx * r * Math.sin(t) / s, PLN.Y - R + r * Math.cos(t), cam.z + dz * r * Math.sin(t) / s); }
-// ---- THE STAND-IN (the other faces): a disc of dark painted tiles + faint neon lines round the patch, out to half the ball's circumference and past it
-function plnStandIn() { const C = CGR.C, R = PLN.R, rMax = Math.PI * R + 320, NR = 110, NS = 160, pos = [], uv = [], idx = [];
-  for (let i = 0; i <= NR; i++) { const r = rMax * Math.pow(i / NR, 1.15); for (let j = 0; j <= NS; j++) { const a = j / NS * Math.PI * 2, x = C[0] + Math.cos(a) * r, z = C[1] + Math.sin(a) * r; pos.push(x, PLN.Y - .6, z); uv.push(x / 24, z / 24); } }
-  for (let i = 0; i < NR; i++) for (let j = 0; j < NS; j++) { const a = i * (NS + 1) + j, b = a + NS + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
-  const mk = paint => { const cv = document.createElement('canvas'); cv.width = cv.height = 256; const q = cv.getContext('2d'); paint(q); const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+// ---- THE STAND-IN (the other faces): dark painted tiles + faint neon lines, one tile = 1/64 of the wrap period, everywhere off the city face
+function plnStandIn() { const S = 2 * (Math.PI * PLN.R + 80), T = PLN.tile, NQ = 220;   /* a square that FOLLOWS her (snapped to whole tiles: its pattern never moves), as wide as the ball's whole cap round the camera */
+  const g = new THREE.PlaneGeometry(S, S, NQ, NQ); g.rotateX(-Math.PI / 2); const ps = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, ps.getX(i) / T, -ps.getZ(i) / T);
+  const mk = paint => { const cv = document.createElement('canvas'); cv.width = cv.height = 256; const q = cv.getContext('2d'); paint(q); const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
   /* hand-painted: a dark roof-and-street tile (lots of block tops, a street on two edges) + the lines lit at night */
   const base = mk(q => { q.fillStyle = '#231a33'; q.fillRect(0, 0, 256, 256); let s = 7; const Rn = () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
       for (let k = 0; k < 26; k++) { const x = 40 + Rn() * 190, y = 40 + Rn() * 190, w = 14 + Rn() * 40, h = 14 + Rn() * 40; q.fillStyle = `hsl(${262 + Rn() * 16},${20 + Rn() * 14}%,${18 + Rn() * 16}%)`; q.fillRect(x - w / 2, y - h / 2, w, h); q.fillStyle = 'rgba(0,0,0,.35)'; q.fillRect(x - w / 2, y + h / 2 - 3, w, 3); }
       q.fillStyle = '#120d1c'; q.fillRect(0, 0, 256, 34); q.fillRect(0, 0, 34, 256); for (let k = 0; k < 400; k++) { q.fillStyle = Rn() < .5 ? 'rgba(255,225,255,.05)' : 'rgba(0,0,0,.12)'; q.fillRect(Rn() * 256, Rn() * 256, 1 + Rn() * 3, 1 + Rn() * 2); } }),
     glow = mk(q => { q.fillStyle = '#000'; q.fillRect(0, 0, 256, 256); q.fillStyle = '#ff4fc8'; q.fillRect(0, 15, 256, 4); q.fillStyle = '#3ff2ff'; q.fillRect(15, 0, 4, 256); q.fillStyle = 'rgba(255,190,120,.9)'; for (let k = 0; k < 9; k++) q.fillRect(60 + (k * 53) % 170, 50 + (k * 97) % 170, 3, 3); });
   const m = new THREE.Mesh(g, PLN.sMat = new THREE.MeshStandardMaterial({ map: base, emissiveMap: glow, emissive: 0xffffff, emissiveIntensity: .6, roughness: .9, metalness: 0 }));
-  m.name = 'planet stand-in'; PLN.sMat.name = 'planet stand-in'; m.frustumCulled = false; m.receiveShadow = false; return m; }
+  m.name = 'planet stand-in'; PLN.sMat.name = 'planet stand-in'; m.frustumCulled = false; m.position.y = PLN.Y - .6; m.receiveShadow = false; return m; }
 // ---- THE FACE FROM SPACE: the city grid's own plan painted top-down (its roads, lots by height, plazas, the lit lines) on one 400 m square, 1 draw --
 // from up high the chunks near her are all that is loaded, so this is the face's far version (shown in space, under the city; the ground plane hides it below)
 function plnFaceTex() { const P = CGR.plan, px = 1024, k = px / (2 * CGR.half), X = x => (x - CGR.C[0] + CGR.half) * k, Z = z => (z - CGR.C[1] + CGR.half) * k;
@@ -87,13 +87,21 @@ function plnFlyTick(dt) { const F = PLN.fly; if (!F) return; const P = player; F
   P.vel.copy(want).sub(P.pos).divideScalar(Math.max(dt, 1e-3)); P.grounded = false; try { JET.fuel = JET.max; } catch (er) {}
   /* (the debug camera hook runs after her update, in the world: straight above her, looking down at the ball's top -- the bend centres on the camera, so the ball sits right under it) */
   DBG.camHook = c => { c.position.set(P.pos.x, P.pos.y + 40 + 160 * e, P.pos.z); c.up.set(0, 0, -1); c.lookAt(P.pos.x, PLN.Y - PLN.R * .35, P.pos.z + .01); }; }
+// ---- THE WRAP: past half a period from the city face's centre she (and the camera + its springs) moves one period back -- the stand-in under her is the
+// same tile there, the city face is far over the horizon, so nothing she can see changes; the bend then reads it as walking all the way round the ball
+function plnWrap(P) { const C = CGR.C, Pd = PLN.P, sh = new THREE.Vector3(); for (const [a, c] of [['x', C[0]], ['z', C[1]]]) { const d = P.pos[a] - c; if (Math.abs(d) > Pd / 2) sh[a] = -Math.sign(d) * Pd; }
+  if (!sh.x && !sh.z) return; P.pos.add(sh); if (P.safe && P.safe.isVector3) P.safe.add(sh); camPos.add(sh); camLook.add(sh); camera.position.add(sh); camera.updateMatrixWorld();
+  try { if (TPS.look) TPS.look.add(sh); } catch (e) {} try { wrCamShift(sh); } catch (e) {} try { if (WALLB.base) WALLB.base.add(sh); } catch (e) {} try { if (PLN.fly) { PLN.fly.from.add(sh); PLN.fly.to.add(sh); } } catch (e) {}
+  PLN.stat.wraps = (PLN.stat.wraps || 0) + 1; }
 // ---- TICK
 function plnTick(dt) { const P = player; if (!PLN.built) { if (CGR.plan) plnBuild(); else return; }
   if (camera.far < 4000) { camera.far = 4000; camera.updateProjectionMatrix(); }   /* (this sandbox: the whole ball from ~1.3 km) */
+  plnWrap(P);
+  if (PLN.stand) { const T = PLN.tile; PLN.stand.position.x = Math.round(camera.position.x / T) * T; PLN.stand.position.z = Math.round(camera.position.z / T) * T; }
   plnFlyTick(dt); PLN.space = camera.position.y - PLN.Y > 90;
   if (PLN.space) try { KL.afu.uAfMode.value = 0; } catch (e) {}   /* (space: the look's atmos fog -- up to 80 % violet by depth -- would swallow the ball from 1 km; set after 05zj's tick, a uniform: no compile) */
   { const n = TIME.f || 0; if (PLN.sMat) PLN.sMat.emissiveIntensity = (PLN.space ? 1.2 : .35) + 1.2 * n; if (PLN.fMat) PLN.fMat.emissiveIntensity = (PLN.space ? 1.1 : .2) + 1.3 * n; }
-  try { ground.visible = !PLN.space; } catch (e) {}   /* (up high the face's painted plan reads instead of the ground plane) */
+  { const C = CGR.C, near = Math.max(Math.abs(P.pos.x - C[0]), Math.abs(P.pos.z - C[1])) < CGR.half + 120; PLN.nearCity = near; try { ground.visible = !PLN.space && near; } catch (e) {} }   /* (the city's ground plane only round the city face: out on the stand-in its own world-placed pattern would jump at the wrap) */   /* (up high the face's painted plan reads instead of the ground plane) */
   PLN.stat.alt = +(P.pos.y - PLN.Y).toFixed(1); }
 update = (up => function (dt) { const r = up.apply(this, arguments); try { if (PLN.on && !selecting) { plnLook(); plnTick(dt); } } catch (e) { if (!PLN.err++) console.warn('planet', e); } return r; })(update);
 // GROUND COVER off the city grid's ROADS: the scatter (01 gscatBuild) keeps off the old street list only, so on the grid it grew tufts + pebbles down the
