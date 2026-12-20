@@ -192,7 +192,7 @@ function slamImpact(p, h = 1) { try { if (typeof arnBlast === 'function') arnBla
   if (typeof FRX !== 'undefined' && FRX.on) try { frxImpact(p, RR * 1.1, 1.6 + k, null); } catch (e) {}   /* (12n) the slam breaks the fractured buildings round it */
   warpSlam(p, k); voxWarpSlam(p, k); /* GRID WARP (03b): the slam hits the grid; (build 278) the voxel planet's too (02b) */
   for (const PR of PROPS) if (PR.alive && Math.hypot(PR.c.x - p.x, PR.c.z - p.z) < RR + .5 && Math.abs(PR.c.y - p.y) < 2) smashProp(PR, PR.c.clone().sub(p));
-  for (const G of golems) if (G.alive && G.drop <= 0) { const d = Math.hypot(G.pos.x - p.x, G.pos.z - p.z); if (d < RR && Math.abs(G.pos.y - p.y) < 1.6 + k) { hurtGolem(G, SLAM.dmg + Math.round(k * 3), G.pos.clone().sub(p)); G.vel.y = Math.max(G.vel.y, (7 + k * 6) * (1 - d / RR) + 3); } }
+  for (const G of golems.slice() /* (2405) a copy: a body that dies is spliced out of golems mid-loop, and the one after it was skipped */) if (G.alive && G.drop <= 0) { const d = Math.hypot(G.pos.x - p.x, G.pos.z - p.z); if (d < RR && Math.abs(G.pos.y - p.y) < 1.6 + k) { hurtGolem(G, SLAM.dmg + Math.round(k * 3), G.pos.clone().sub(p)); G.vel.y = Math.max(G.vel.y, (7 + k * 6) * (1 - d / RR) + 3); } }
   for (const b of barrels) if (b.alive && b.fuse < 0 && Math.hypot(b.pos.x - p.x, b.pos.z - p.z) < RR) b.fuse = rand(.15, .35);
   if (typeof heroBodies === 'function') for (const H of heroBodies()) { const d = Math.hypot(H.p.x - p.x, H.p.z - p.z); if (d < RR + .3 && Math.abs(H.p.y - p.y) < 1.8 + k) heroHurt(H, 3 + Math.round(k * 3), _v.set(H.p.x - p.x, 0, H.p.z - p.z), 'blast', (7 + k * 5) * (1 - d / (RR + .3))); } /* (Colin) the SLAM hits heroes too (12 heroHurt) */
   // the crater: the blocks under and around her feet

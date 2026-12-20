@@ -79,7 +79,7 @@ function lchFire(L, P) { const F = lchPlan(L, _lnchB.copy(L.p).addScaledVector(L
   for (let q = 0; q < 16; q++) try { const d = _lnchC.set(rand(-1, 1), 0, rand(-1, 1)).applyQuaternion(L.g.quaternion); puff(L.p.clone().addScaledVector(L.up, .7).addScaledVector(d, 1.2), d.multiplyScalar(rand(2, 5)).addScaledVector(L.up, rand(2, 6)), rand(.3, .55), .12, .5, 0xffe6f6, 0xff58c0, true, 1, 1.5); } catch (e) {}
   return F; }
 // ---- per frame, before her move: the trigger; in flight: the stick read, then eaten (nothing else moves her)
-function lchPre(P, dt) { LCH.frame++; LCH.dt = dt; const F = LCH.F;
+function lchPre(P, dt) { LCH.frame++; LCH.dt = dt; const F = LCH.F; if (typeof ulsPre === 'function') ulsPre(P, dt);   /* (12s_uplaunch: the steerable up-launch, the same slot) */
   if (LCH.snap) { const L = LCH.snap; LCH.snap = null; if (GF.local) gfL(_lnchA.copy(L.p).addScaledVector(L.up, .05), P.pos); else P.pos.copy(L.p).addScaledVector(L.up, .05); P.vel.set(0, 0, 0); return; }   /* (debug: JAX.w1p.snap) */
   if (!F) { if (!LCH.list.length || !P.grounded || P.kd || selecting) return; const W = lchWorldPos(P, _lnchE), now = performance.now();
     let on = null; for (const L of LCH.list) { if (!L.live || now < L.cd) continue; _lnchA.subVectors(W, L.p); const h = _lnchA.dot(L.up); if (h < -.4 || h > 1.6) continue; _lnchA.addScaledVector(L.up, -h); if (_lnchA.length() < L.r) { on = L; break; } }
@@ -103,7 +103,7 @@ function lchPre(P, dt) { LCH.frame++; LCH.dt = dt; const F = LCH.F;
   input.move.set(0, 0); input.jump = input.roll = input.slide = input.slam = input.fist = false; input.rollQ = 0; P.jumpBuf = 0; if (!mel) { input.swing = false; input.swingQ = 0; }
   P.aflip = null; P.flipT = 9; P.slam = null; P.slamAfter = 0; P.rollT = 0; P.slideT = 0; P.wr = null; P.wrKick = null; P.wrPrime = null; P.wrLip = null; if (P.mel && !LCH.sw.mel) P.mel = null; }
 // ---- per frame, after her move: the flight writes her
-function lchPost(P, dt) { const F = LCH.F; if (!F) return;
+function lchPost(P, dt) { if (typeof ulsPost === 'function') ulsPost(P, dt); const F = LCH.F; if (!F) return;
   if (F.ph === 'out') { F.out += dt; F.wk = Math.max(0, F.wk - dt / .4); if (F.wk <= 0 && F.out > .4) { LCH.F = null; lchWind(0); if (model) { model.rotation.set(0, 0, 0); model.position.set(0, 0, 0); } } return; }
   F.t += dt; F.wk = Math.min(1, F.wk + dt / .22); F.aimK = (F.aimK || 0) + (((F.aimT || 0) > 0 ? 1 : 0) - (F.aimK || 0)) * (1 - Math.exp(-(F.aimT > 0 ? 14 : 11) * dt)); if (P.mel && P.mel.hitT) { if (F.mRef !== P.mel) { F.mRef = P.mel; F.mN = 0; } const n = P.mel.hitT.size; if (n > F.mN) { F.hits = (F.hits || 0) + n - F.mN; F.mN = n; } } F.melK = (F.melK || 0) + ((P.mel ? 1 : 0) - (F.melK || 0)) * (1 - Math.exp(-(P.mel ? 16 : 9) * dt)); const L = F.L;   /* (melK: 1 while a kick plays) */   /* (aimK: 1 while she shoots, eased back to the flight pose) */
   // the path parameter: the arc runs at linear time (a real throw) and the lift on its eased schedule -- each capped by a GLIDE: going DOWN her speed is held
@@ -155,6 +155,7 @@ function lchHook() { if (scene.onBeforeRender === LCH.hookFn) return; const prev
 function lchRender() { const F = LCH.F, dt = Math.min(.1, LCH.dt || 1 / 60);
   if (LCH.trace && model) { const rc = typeof RECS !== 'undefined' ? RECS[charId] : null; LCH.trace.pre = { hl: rc && rc.hipsB ? rc.hipsB.position.toArray().map(x => +x.toFixed(3)) : null, mp: model.position.toArray().map(x => +x.toFixed(3)), mr: model.rotation.toArray().slice(0, 3).map(x => +(+x).toFixed(3)), par: model.parent ? lchWorldPos(player, new THREE.Vector3()).sub(model.parent.getWorldPosition(new THREE.Vector3())).toArray().map(x => +x.toFixed(3)) : null }; }
   if (F && F.wk > .002) lchPose(F);
+  if (typeof ulsPose === 'function' && (ULS.F || ULS.k > .002 || ULS.posed)) ulsPose(dt);
   lchLines(F); LCH.poseF = LCH.frame;
   /* (debug, the stutter trace: JAX.lch.LCH.trace = []) per RENDERED frame: what is drawn -- her hips in the world + on screen, the camera, the flight's state */
   if (LCH.trace && (F || LCH.trace.tail > 0)) { const T = LCH.trace, P = player, rc = typeof RECS !== 'undefined' ? RECS[charId] : null; if (!F) T.tail--; else T.tail = 30;
