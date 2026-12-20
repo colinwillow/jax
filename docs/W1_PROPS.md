@@ -11,7 +11,7 @@ Frames: `node tools/w1bpshot.mjs [out-prefix]` (day + night views of every part,
 ## The parts
 | part | what | tags | draws (ALL of that part in the sector) | tris each |
 |---|---|---|---|---|
-| BRICK (`w1brk` cell family) | a .5 m chipped-bevel orange brick, hand-painted face (textures/w1/brick_orange.webp) -- a real cell on the game's block system | breakable, solid | 1 per 32 m square (the cell shards) | 108 |
+| BRICK (`w1brk` cell family) | a .5 m orange brick on the kit's cell box (the look shader rounds its edges), hand-painted face with chips + mortar (textures/w1/brick_orange.webp) -- a real cell on the game's block system; BLOCK FACES draws only its exposed faces | breakable, solid | 1 per 32 m square (the cell shards) | 2 per exposed face |
 | BARREL | the game's own red barrel (01 addBarrel / 05i): fuse, chain, blast, pieces | explosive | the game's | -- |
 | LAMP (cyan / pink) | 5.6 m post, swan-neck bent head, neon tube under the hood + lit hood edges, junction box, two neon lines up the post, bolted base; flickers, stutters when hit, can break (strobes) | pole | 2 (body + glow) per colour | 968 |
 | CRATE | 1.2 x 1.1 x 1.2: gunmetal frame, orange corner caps, stencil panels, hazard seal, lit status strips, skids under it | cover, perch | 2 per colour | 1472 |
@@ -22,11 +22,28 @@ Frames: `node tools/w1bpshot.mjs [out-prefix]` (day + night views of every part,
 | CABLES | sagging cables between any anchors, orange sleeves, lit rings, DATA BEADS running along them | -- | 2 per cable set + 1 (beads) | ~520 per span |
 | PUDDLE (4 shapes) | a glossy wet patch on the painted wet-asphalt tile (its neon streaks + the sky in it), a darker soaked rim | -- | 1 per shape | 54 |
 | SCORCH | a charred decal (pooled 24, the oldest re-used) | -- | 1 | 2 |
+| POST | a barrier end post: concrete body, hazard bands, bolted base, a blinking amber BEACON + strips | cover | 2 | ~700 |
+| REBAR | bent rusted bars bursting from a break, broken concrete at the roots | -- | 1 per shape | ~400 |
+| LOOT CRATE (crate `loot: true`) | a hollow crate, its inside finished, a lit power cell in it; 3 hits (shot / melee) or a blast and the LID flips open (its own pool, +2 draws) and the game's loot pops | cover, perch, pickup | 2 + 2 (lid) | ~1.5k + ~500 |
 
 Materials: `body` (the props atlas textures/w1/props_atlas.webp, 4 x 4 hand-painted tiles, vertex tint), `wet` (the same program, glossy), `glow` (unlit HDR,
 per-instance colour = the flicker), `holo` (additive), `scorch`; the brick = the kit's orange-cell patch chain (glowPatch + cellRot: one cache key). All instanced,
 all in the warm-up group (built at load, hidden): **0 programs compiled in play from this part** (measured: the only in-play compiles in the sandbox are the sky's
 PMREM + the DAY sky, not this part's).
+
+## Step 2 (build 2314): SUB-ASSEMBLIES (row 3 of the sheet, the far pavement)
+| sub-assembly | builder | what |
+|---|---|---|
+| BARRIER RUN | `w1bpBarrier(x, z, len, 'x' / 'z', { h, t, posts, seed, gaps })` | a 1 m brick barrier, a RAGGED top (bricks knocked off), an end POST at each end |
+| BARRIER CORNER (L) | `w1bpBarrierL(x, z, la, lb, o)` | a run along +x, a run along +z, one shared post at the corner |
+| BARRIER T | `w1bpBarrierT(x, z, la, lb, o)` | a run along +x, a stem along +z from its middle |
+| BLASTED BUILDING CORNER | `w1bpBlastCorner(x, z, { w, d, h, seed })` | two 1 m walls (purple stone outside: the kit's stone cells; orange brick inside; a stone footing), the corner blown out in a jagged wedge widening upward, REBAR from the break, RUBBLE + a scorch at its foot |
+| LAMP RUN + CABLES | `w1bpLampRun(x0, z0, x1, z1, every, { ry, cols })` | lamps every `every` m, cables strung head to head with data beads |
+| CRATE STACK | `w1bpCrateStack(x, z, ry)` | 3 + 2 + 1 crates (1.1 m steps: each a standing jump), the LOOT CRATE on top (the reward for the climb) |
+| HOLO KIOSK | `w1bpKiosk(x, z, ry, { face })` | a holo sign, a vent behind it, two bollards in front, a crate at its side, a puddle at its feet |
+
+Also new: a barrier that loses 6+ bricks to a blast leaves RUBBLE heaps at its foot (visual only, at most 18); her MELEE reaches every prop (09 melSweep's
+points against the props' boxes, once per prop per attack: sparks, a metal clank, a hard jolt; it counts on a loot crate).
 
 ## The break (reuses the game's block system, not a fork)
 - A brick is a cell: shots / melee / blasts carve it, `collapse` drops what lost its support, the debris is the game's (brick-painted chips that tumble, pile, settle, sink).
@@ -45,7 +62,6 @@ PMREM + the DAY sky, not this part's).
 W1 PROPS FLICKER ON / OFF, W1 PROPS HIT REACTIONS ON / OFF, W1 BLAST SCORCH ON / OFF, and the cost line (every part: count, draws, tris).
 
 ## Next steps (each its own build, after his notes)
-1. SUB-ASSEMBLIES: the barrier wall kit (straight run, end caps, a ragged top, a T, a corner), the BLASTED BUILDING CORNER (a broken corner of bricks + exposed
-   stone + rebar + rubble at its foot), a lamp + cable run, a crate stack (a perch climb), a holo kiosk. A broken barrier leaves RUBBLE at its foot (the part).
+1. (done, 2314) the sub-assemblies above.
 2. The structures placed in Sector 01 with the layout worker: barriers that open a path / a shortcut, the barrels at them.
-3. Melee hits on the props; a far LOD for the lamps / holo signs.
+3. A far LOD for the lamps / holo signs; puddles that read on the wet road.

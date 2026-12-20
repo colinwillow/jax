@@ -90,11 +90,14 @@ const W1BPK = {
     const tip = new THREE.Vector3(hx, hy, hz).addScaledVector(along, .44); K.gbox(.3, .035, .03, W1BPC.pink, tip.x, tip.y, tip.z, { rx: tilt }); } },
   /* CRATE: 1.2 x 1.1 x 1.2 (low cover, a perch), a gunmetal frame, orange corner caps, stencil panels, a lit status strip, skids under it (the underside). */
   crate: { tags: ['cover', 'perch'], box: [1.2, 1.1, 1.2], build(K, o = {}) { const W = 1.2, H = 1.1, D = 1.2, t = .09, C = W1BPC[o.col || 'cyan'];
-    K.box(W - .1, H - .12, D - .1, W1BPT.crate, 0, H / 2 + .02, 0, { c: .03 });                                       /* the body (its panels painted) */
+    if (o.loot) { K.box(W - .1, .3, D - .1, W1BPT.crate, 0, .17, 0, { c: .03 }); for (const sz of [-1, 1]) K.box(W - .1, H - .34, .06, W1BPT.crate, 0, .32 + (H - .34) / 2, sz * (D / 2 - .08), { c: .02 });
+      for (const sx of [-1, 1]) K.box(.06, H - .34, D - .2, W1BPT.crate, sx * (W / 2 - .08), .32 + (H - .34) / 2, 0, { c: .02 }); K.box(W - .3, .04, D - .3, W1BPT.metal, 0, .33, 0, { c: .01 });   /* LOOT: a hollow crate, its inside finished */
+      K.box(.36, .36, .36, W1BPT.panel, 0, .53, 0, { c: .05 }); K.gbox(.38, .06, .38, W1BPC.cyan, 0, .6, 0); K.gbox(.06, .3, .06, W1BPC.cyan, .19, .53, .19); K.gbox(.06, .3, .06, W1BPC.cyan, -.19, .53, -.19); }   /* ...a lit power cell sits in it */
+    else K.box(W - .1, H - .12, D - .1, W1BPT.crate, 0, H / 2 + .02, 0, { c: .03 });                                       /* the body (its panels painted) */
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) K.box(t, H, t, W1BPT.metal, sx * (W - t) / 2, H / 2, sz * (D - t) / 2, { c: .02 });
     for (const y of [t / 2 + .02, H - t / 2]) { for (const sz of [-1, 1]) K.box(W - t, t * .9, t * .9, W1BPT.metal, 0, y, sz * (D - t) / 2, { c: .02 }); for (const sx of [-1, 1]) K.box(t * .9, t * .9, D - t, W1BPT.metal, sx * (W - t) / 2, y, 0, { c: .02 }); }
     for (const sx of [-1, 1]) for (const sy of [0, 1]) for (const sz of [-1, 1]) K.box(.17, .17, .17, W1BPT.orange, sx * (W / 2 - .07), sy ? H - .07 : .09, sz * (D / 2 - .07), { c: .03 });   /* the corner caps */
-    K.box(W * .72, .05, .1, W1BPT.hazard, 0, H + .005, 0, { c: .015 });                                               /* the lid's hazard seal */
+    if (!o.loot) K.box(W * .72, .05, .1, W1BPT.hazard, 0, H + .005, 0, { c: .015 });                                   /* the lid's hazard seal */
     for (const sz of [-1, 1]) K.gbox(.5, .035, .02, C, 0, H * .78, sz * (D / 2 + .004)); K.gbox(.02, .035, .5, W1BPC.pink, W / 2 + .004, H * .78, 0);   /* status strips */
     for (const sx of [-1, 1]) K.box(.12, .07, D - .2, W1BPT.rust, sx * .35, .035, 0, { c: .015 }); } },          /* the skids under it */
   /* BOLLARD: .95 m (low cover, a perch), a tapered steel post, a hazard band, a domed cap with a lit ring, a bolted flange. */
@@ -136,9 +139,24 @@ W1BPK.puddle = { tags: [], bodyMat: 'wet', build(K, o = {}) { const [L, Wd] = [[
   for (let i = 0; i <= 28; i++) { const a = i / 28 * 6.2832, k = .78 + .22 * Math.sin(a * 3 + r() * 2) * (.6 + .4 * r()), x = Math.cos(a) * L / 2 * k, y = Math.sin(a) * Wd / 2 * k; i ? sh.lineTo(x, y) : sh.moveTo(x, y); }
   const g = new THREE.ShapeGeometry(sh, 2); g.rotateX(-Math.PI / 2); g.translate(0, .014, 0); K.body.push(w1bpPrep(g, W1BPT.wet, [1.3, 1.25, 1.5])); g.dispose();   /* the water: brighter + bluer than the road it sits on */
   const rim = g.clone(); rim.scale(1.12, 1, 1.16); rim.translate(0, -.005, 0); K.body.push(w1bpPrep(rim, W1BPT.wet, [.42, .4, .5])); } };   /* its darker soaked edge */
+/* LID: the loot crate's lid, its origin on the HINGE (the back top edge): it flips open */
+W1BPK.lid = { part: true, build(K) { K.box(1.12, .1, 1.12, W1BPT.crate, 0, .05, .56, { c: .025 }); K.box(.8, .05, .1, W1BPT.hazard, 0, .11, .56, { c: .015 });
+  for (const sx of [-1, 1]) for (const sz of [0, 1]) K.box(.17, .14, .17, W1BPT.orange, sx * .49, .06, sz ? 1.05 : .07, { c: .03 }); K.gbox(.5, .03, .02, W1BPC.cyan, 0, .06, 1.125); for (let i = -1; i <= 1; i++) K.cyl(.035, .035, .16, W1BPT.steel, i * .35, .02, 0, { n: 8, rz: Math.PI / 2 }); } };
+/* POST: a barrier's end post (.6 x 3.4 x .6): a concrete body, hazard bands, a bolted base, an amber BEACON on top that blinks; cover */
+W1BPK.post = { tags: ['cover'], box: [.6, 3.4, .6], build(K, o = {}) { const C = W1BPC[o.col || 'amber'];
+  K.box(.74, .26, .74, W1BPT.metal, 0, .13, 0, { c: .04 }); for (const sx of [-1, 1]) for (const sz of [-1, 1]) K.cyl(.03, .03, .05, W1BPT.steel, sx * .3, .27, sz * .3, { n: 6 });
+  K.box(.56, 2.9, .56, W1BPT.concrete, 0, .26 + 1.45, 0, { c: .05 }); for (const y of [.75, 2.55]) K.box(.6, .32, .6, W1BPT.hazard, 0, y, 0, { c: .03 });
+  K.box(.64, .12, .64, W1BPT.metal, 0, 3.2, 0, { c: .03 }); K.cyl(.15, .17, .1, W1BPT.metal, 0, 3.31, 0, { n: 10 });
+  K.gcyl(.11, .11, .18, C, 0, 3.45, 0, { n: 10 }); K.cyl(.13, .13, .03, W1BPT.steel, 0, 3.555, 0, { n: 10 });
+  for (const s of [-1, 1]) { K.gbox(.03, 1.2, .02, C, s * .16, 1.65, .285); K.gbox(.03, 1.2, .02, C, s * .16, 1.65, -.285); } } };
+/* REBAR: bent, rusted bars bursting out of a break, broken concrete at their roots (no collider) */
+W1BPK.rebar = { tags: [], build(K, o = {}) { let s = (o.seed || 1) * 977 + 13; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 6; i++) { const a = (r() - .5) * 1.6, x0 = (r() - .5) * .5, y0 = (r() - .5) * .5, A = new THREE.Vector3(x0, y0, -.2), B = new THREE.Vector3(x0 + Math.sin(a) * .4, y0 + (r() - .3) * .5, .35 + r() * .3), C = new THREE.Vector3(x0 + Math.sin(a) * (.7 + r() * .4), y0 - .2 - r() * .6, .5 + r() * .5);
+    K.tube(new THREE.QuadraticBezierCurve3(A, B, C), .018, W1BPT.rust, { seg: 8, rs: 5 }); }
+  for (let i = 0; i < 4; i++) K.chunk(.16 + r() * .12, .12 + r() * .1, .14, i % 2 ? W1BPT.stone : W1BPT.rubble, (r() - .5) * .5, (r() - .5) * .5, .02, { rx: r() * 2, ry: r() * 2 }, 200 + i); } };
 const W1BPN = Object.keys(W1BPK).filter(k => !W1BPK[k].part);
 // ---- the INSTANCED pools (one per part + layer); the warm-up group holds one of each so the loader compiles every program they draw with
-function w1bpKind(id, o = {}) { const key = id + (o.col ? ':' + o.col : '') + (o.face != null ? ':f' + o.face : '') + (o.seed != null ? ':s' + o.seed : ''); if (W1BP.K[key]) return W1BP.K[key];
+function w1bpKind(id, o = {}) { const key = id + (o.loot ? ':loot' : '') + (o.col ? ':' + o.col : '') + (o.face != null ? ':f' + o.face : '') + (o.seed != null ? ':s' + o.seed : ''); if (W1BP.K[key]) return W1BP.K[key];
   const M = w1bpMats(), K = w1bpKit(); W1BPK[id].build(K, o); const G = K.done(), cap = o.cap || 48, Kd = W1BP.K[key] = { id, key, o, meshes: {}, n: 0, cap, tris: 0 };
   for (const [layer, g] of Object.entries(G)) { const m = new THREE.InstancedMesh(g, layer === 'body' && W1BPK[id].bodyMat ? M[W1BPK[id].bodyMat] : M[layer], cap); m.count = 0; m.name = 'w1bp ' + key + ' ' + layer; m.castShadow = layer === 'body' && !W1BPK[id].bodyMat; m.receiveShadow = layer === 'body';
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); if (layer !== 'body') { m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3); m.instanceColor.setUsage(THREE.DynamicDrawUsage); }
@@ -148,13 +166,14 @@ function w1bpCull(Kd) { /* the pool's bounds = its instances (+ margin): frustum
   for (const m of Object.values(Kd.meshes)) { if (!m.boundingSphere) m.boundingSphere = new THREE.Sphere(); b.getBoundingSphere(m.boundingSphere); m.frustumCulled = true; } }
 // ---- PLACE one part (world frame). Returns its record: { id, Kd, i, p, ry, st (its STATIC box), tags, hit, jolt }
 function w1bpPlace(id, x, y, z, ry = 0, o = {}) { const D = W1BPK[id]; if (!D) throw new Error('w1bp: no part ' + id); const Kd = w1bpKind(id, o); if (Kd.n >= Kd.cap) return null;
-  const R = { id, Kd, i: Kd.n++, p: new THREE.Vector3(x, y, z), ry, o, tags: (o.tags || D.tags || []).slice(), hit: 0, jolt: 0, ph: Math.random() * 100, broke: o.broke || 0 };
+  const R = { id, Kd, i: Kd.n++, p: new THREE.Vector3(x, y, z), ry, o, tags: (o.tags || D.tags || []).slice(), hit: 0, jolt: 0, ph: Math.random() * 100, broke: o.broke || 0, sc: o.scale ? new THREE.Vector3(o.scale, o.scale, o.scale) : null };
   W1BP.recs.push(R); w1bpPose(R); for (const m of Object.values(Kd.meshes)) { m.count = Kd.n; m.visible = true; }
-  if (D.box && o.solid !== false) { const [w, h, d] = D.box, q = Math.abs(Math.sin(ry)) > .7, hw = (q ? d : w) / 2, hd = (q ? w : d) / 2;   /* quarter turns: the box swaps its sides (colliders are axis-aligned) */
+  if (D.box && o.solid !== false) { const k = o.scale || 1, [w, h, d] = D.box.map(v => v * k), q = Math.abs(Math.sin(ry)) > .7, hw = (q ? d : w) / 2, hd = (q ? w : d) / 2;   /* quarter turns: the box swaps its sides (colliders are axis-aligned) */
     R.st = { min: new THREE.Vector3(x - hw, y, z - hd), max: new THREE.Vector3(x + hw, y + h, z + hd), m: null, surf: 'metal', w1bp: R }; STATIC.push(R.st); }
   if (id === 'vent') { R.fan = w1bpPlace('fan', x, y + .3, z, 0, { solid: false }); W1BP.recs.splice(W1BP.recs.indexOf(R.fan), 1); R.fan.vent = R; }
+  if (id === 'crate' && o.loot) { R.hp = o.hp || 3; R.open = 0; R.tags.push('pickup'); R.lid = w1bpPlace('lid', x, y + 1.1, z, ry, { solid: false }); W1BP.recs.splice(W1BP.recs.indexOf(R.lid), 1); w1bpLid(R, 0); }
   w1bpCull(Kd); return R; }
-function w1bpPose(R, extra) { const Kd = R.Kd; _w1bpE.set(0, R.ry, 0); _w1bpQ.setFromEuler(_w1bpE); if (extra) _w1bpQ.multiply(extra); _w1bpM.compose(R.p, _w1bpQ, _w1bpS);
+function w1bpPose(R, extra) { const Kd = R.Kd; _w1bpE.set(0, R.ry, 0); _w1bpQ.setFromEuler(_w1bpE); if (extra) _w1bpQ.multiply(extra); _w1bpM.compose(R.p, _w1bpQ, R.sc || _w1bpS);
   for (const m of Object.values(Kd.meshes)) { m.setMatrixAt(R.i, _w1bpM); m.instanceMatrix.needsUpdate = true; } }
 function w1bpTint(R, layer, col, k) { const m = R.Kd.meshes[layer]; if (!m || !m.instanceColor) return; m.instanceColor.setXYZ(R.i, col[0] * k, col[1] * k, col[2] * k); m.instanceColor.needsUpdate = true; }
 // ---- CABLES: catenary-ish sags between anchor points, all of a set merged into one instanced draw (count 1) + DATA BEADS that run along them (one draw)
@@ -170,7 +189,7 @@ function w1bpCables(spans) { const K = w1bpKit(), M = w1bpMats(), set = { curves
   set.curves.forEach((C, i) => { for (let k = 0; k < 2; k++) { const c = W1BPC[C.col]; set.beads.setColorAt(i * 2 + k, _w1bpC.setRGB(c[0] * 1.3, c[1] * 1.3, c[2] * 1.3)); } });
   (W1BP.cables || (W1BP.cables = [])).push(set); return set; }
 // ---- SCORCH decals (pooled, the oldest re-used) + BURNS (a blown barrel's fire, burning down over BURN s)
-const W1BPS = { cap: 24, i: 0, burnT: 7 };
+const W1BPS = { cap: 24, i: 0, burnT: 7, rub: 18 };
 function w1bpScorch(x, y, z, s = 2.6) { if (!W1BP.scorch) return; const M = w1bpMats(); if (!W1BP.sc) { const g = new THREE.PlaneGeometry(1, 1); g.rotateX(-Math.PI / 2); const m = W1BP.sc = new THREE.InstancedMesh(g, M.scorch, W1BPS.cap);
     m.count = 0; m.frustumCulled = false; m.renderOrder = 3; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.name = 'w1bp scorch'; m.userData.w1bp = 1; scene.add(m); }
   const m = W1BP.sc, i = W1BPS.i; W1BPS.i = (i + 1) % W1BPS.cap; m.count = Math.max(m.count, i + 1); _w1bpE.set(0, Math.random() * 6.283, 0); _w1bpQ.setFromEuler(_w1bpE); _w1bpM.compose(_w1bpV.set(x, y + .02 + i * .0004, z), _w1bpQ, new THREE.Vector3(s, 1, s)); m.setMatrixAt(i, _w1bpM); m.instanceMatrix.needsUpdate = true; }
@@ -184,18 +203,53 @@ function w1bpBurnTick(dt) { for (let i = W1BP.burns.length - 1; i >= 0; i--) { c
     B.sm += dt * 3 * (.4 + k); while (B.sm >= 1) { B.sm--; puff(_w1bpV.set(B.x + rand(-.5, .5), B.y + .9, B.z + rand(-.5, .5)), new THREE.Vector3(rand(-.2, .2), rand(.8, 1.6), rand(-.2, .2)), rand(1.6, 2.6), .5, 1.8, facH(0x3a3236), facH(0x151216), false, .5, .4, .5); } } }
 // ---- BRICKS: the breakable cells (family 'w1brk', the game's own block system)
 const W1BRK = { fam: 'w1brk', col: 0xffeadb, n: 0 };
-function w1bpBrickGeo() { /* a .5 m brick: bevelled + CHIPPED (bites out of its corners), a hair under the cell so the mortar line reads; uv 0..1 per face (the painted brick face) */
-  const s = CELL * .955, g = new THREE.BoxGeometry(s, s, s, 3, 3, 3), P = g.attributes.position, h = (x, y, z) => { const v = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return v - Math.floor(v); }, e = s / 2 - 1e-4;
-  for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), ex = Math.abs(x) > e, ey = Math.abs(y) > e, ez = Math.abs(z) > e, n = ex + ey + ez; if (n < 2) continue;
-    const k = n === 3 ? .07 + .09 * h(x, y, z) : .015 + .035 * h(x * 3, y * 3, z * 3); P.setXYZ(i, x * (1 - k * ex), y * (1 - k * ey), z * (1 - k * ez)); }
-  g.computeVertexNormals(); return bevTag ? bevTag(g) : g; }
+function w1bpBrickGeo() { /* a .5 m brick = the kit's cell box (24 vertices, 6 faces): BLOCK FACES draws only its EXPOSED faces (2 tris each); the look shader rounds its
+  edges (bevTag) and the painted face carries the chips + mortar. (The chipped 108-tri shape drew every face of every brick: ~180k tris for the sheet's walls.) */
+  return bevTag(new THREE.BoxGeometry(CELL * .985, CELL * .985, CELL * .985)); }
 function w1bpBrickFam() { if (FAM[W1BRK.fam]) return FAM[W1BRK.fam]; const t = texL.load('./textures/w1/brick_orange.webp?v=' + BUILD); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   const mat = new THREE.MeshStandardMaterial({ map: t, color: new THREE.Color(.86, .66, .56), roughness: .82, metalness: .04 }); mat.name = 'w1bp brick'; glowPatch(mat, { cells: 1 }); cellRot(mat);   /* = the kit's orange cells' patch chain: one program */
   const m = new THREE.InstancedMesh(w1bpBrickGeo(), mat, 1); m.count = 0; m.userData.by = []; FAM[W1BRK.fam] = m; try { FAMCOL[W1BRK.fam] = 0xd8783a; } catch (e) {} return m; }
 /* a brick WALL / block in world metres (snapped to the .5 m cells): x0..x1, z0..z1, y0..y1; o.gaps(i, j, k) -> true leaves a hole (a ragged top, a broken corner) */
 function w1bpWall(x0, z0, x1, z1, y0, y1, o = {}) { w1bpBrickFam(); const sid = nextSid++, I0 = Math.round(x0 / CELL), I1 = Math.round(x1 / CELL), J0 = Math.round(y0 / CELL), J1 = Math.round(y1 / CELL), K0 = Math.round(z0 / CELL), K1 = Math.round(z1 / CELL); let n = 0;
-  for (let i = I0; i < I1; i++) for (let j = J0; j < J1; j++) for (let k = K0; k < K1; k++) { if (o.gaps && o.gaps(i - I0, j - J0, k - K0, I1 - I0, J1 - J0, K1 - K0)) continue; addCell(i, j, k, W1BRK.col, sid, W1BRK.fam); n++; }
+  for (let i = I0; i < I1; i++) for (let j = J0; j < J1; j++) for (let k = K0; k < K1; k++) { if (o.gaps && o.gaps(i - I0, j - J0, k - K0, I1 - I0, J1 - J0, K1 - K0)) continue; const f = (o.fam && o.fam(i - I0, j - J0, k - K0, I1 - I0, J1 - J0, K1 - K0)) || W1BRK.fam; addCell(i, j, k, f === W1BRK.fam ? W1BRK.col : (FAMCOL[f] ?? 0x5b5162), sid, f); n++; }
   W1BRK.n += n; try { cellsDirty(); } catch (e) {} return { sid, n }; }
+// ================================================================ SUB-ASSEMBLIES (parts snapped together; world metres, quarter turns, every one a pure builder)
+const w1bpH = (a, b, c = 0) => { const v = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return v - Math.floor(v); };
+/* BARRIER RUN: a brick barrier from (x, z) along +x or +z, len m, 1 m thick, o.h m tall (3), a RAGGED top (bricks knocked off the top courses), an end POST at each
+   end (o.posts: 'both' | 'start' | 'end' | 'none'). Breakable: it opens a path / a shortcut and stays open. -> { wall, posts } */
+function w1bpBarrier(x, z, len, ax = 'x', o = {}) { const t = o.t || 1, h = o.h || 3, seed = o.seed || 1, gx = ax === 'x';
+  const [x0, z0, x1, z1] = gx ? [x, z - t / 2, x + len, z + t / 2] : [x - t / 2, z, x + t / 2, z + len];
+  const wall = w1bpWall(x0, z0, x1, z1, 0, h, { gaps: (i, j, k, I, J, K) => { const a = gx ? i : k, hh = w1bpH(a + seed * 31, k + i, seed); return (j === J - 1 && hh < .34) || (j === J - 2 && hh < .07 && w1bpH(a, 9, seed) < .5) || (o.gaps && o.gaps(i, j, k, I, J, K)); } });
+  const P = o.posts || 'both', posts = [], at = s => gx ? [x + (s ? len + .3 : -.3), z] : [x, z + (s ? len + .3 : -.3)];
+  for (const e of [0, 1]) if (P === 'both' || P === (e ? 'end' : 'start')) { const [px, pz] = at(e); posts.push(w1bpPlace('post', px, 0, pz, 0, { col: o.col })); }
+  return { wall, posts }; }
+/* CORNER (an L: a run along +x, then one along +z from its end; one shared post at the corner) and a T (a run along +x, a stem along +z from its middle) */
+function w1bpBarrierL(x, z, la, lb, o = {}) { const A = w1bpBarrier(x, z, la, 'x', Object.assign({}, o, { posts: 'start' })), c = w1bpPlace('post', x + la + .3, 0, z, 0, { col: o.col }), B = w1bpBarrier(x + la + .3, z + .3, lb, 'z', Object.assign({}, o, { posts: 'end', seed: (o.seed || 1) + 7 }));
+  return { A, B, posts: [...A.posts, c, ...B.posts] }; }
+function w1bpBarrierT(x, z, la, lb, o = {}) { const A = w1bpBarrier(x, z, la, 'x', o), B = w1bpBarrier(x + Math.round(la / 2), z + .5, lb, 'z', Object.assign({}, o, { posts: 'end', seed: (o.seed || 1) + 3 })); return { A, B }; }
+/* THE BLASTED BUILDING CORNER: two 1 m walls meeting at (x, z) (the building to -x / -z), purple stone outside, orange brick inside, a stone footing; the corner
+   BLOWN OUT in a wedge that widens upward (jagged), REBAR bursting from the break, RUBBLE + a scorch at its foot. -> { wall, rebar } */
+function w1bpBlastCorner(x, z, o = {}) { const W = o.w || 7, D = o.d || 6, H = o.h || 7, seed = o.seed || 2, c = .5;
+  const brk = (wx, wy, wz) => { const r = (x - wx) + (z - wz), j = w1bpH(Math.floor(wx * 2), Math.floor(wy * 2), Math.floor(wz * 2) + seed); return r < .6 + wy * .55 + j * .9 && wy > .9 || (r < 1.4 + j * .6 && wy > 2.2 && wy < 3.4); };
+  const fam = (wx, wy, wz, outer) => wy < 1 ? 'stone' : outer ? 'stone' : W1BRK.fam;
+  const run = (x0, z0, x1, z1, outerAxis) => w1bpWall(x0, z0, x1, z1, 0, H, { gaps: (i, j, k) => brk(x0 + (i + .5) * c, (j + .5) * c, z0 + (k + .5) * c),
+    fam: (i, j, k, I, J, K) => fam(0, (j + .5) * c, 0, outerAxis === 'z' ? k === K - 1 : i === I - 1) });
+  const a = run(x - W, z - 1, x, z, 'z'), b = run(x - 1, z - D, x, z - 1, 'x'), rebar = [];
+  for (let i = 0; i < 4; i++) { const yy = 1.4 + i * 1.3, rr = .9 + yy * .55; rebar.push(w1bpPlace('rebar', x - .3 - (i % 2 ? rr : .2), yy, z - .3 - (i % 2 ? .2 : rr), i % 2 ? 0 : -Math.PI / 2, { seed: i + 1, solid: false })); }
+  const ru = w1bpPlace('rubble', x + .9, 0, z + .9, .6, { seed: 3 }); w1bpScorch(x + .4, 0, z + .4, 3.4); return { a, b, rebar, rubble: ru }; }
+/* LAMP RUN: lamps every `every` m from (x0, z0) to (x1, z1), heads toward the side o.ry faces, CABLES strung lamp head to lamp head (sagging, data beads) */
+function w1bpLampRun(x0, z0, x1, z1, every = 16, o = {}) { const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(L / every)), ry = o.ry || 0, lamps = [], heads = [];
+  for (let i = 0; i <= n; i++) { const u = i / n, x = x0 + (x1 - x0) * u, z = z0 + (z1 - z0) * u, col = o.cols ? o.cols[i % o.cols.length] : (o.col || 'cyan');
+    lamps.push(w1bpPlace('lamp', x, 0, z, ry, { col })); heads.push([x + Math.sin(ry) * .2, 5.05, z + Math.cos(ry) * .2]); }
+  const spans = []; for (let i = 0; i < n; i++) spans.push([heads[i], heads[i + 1], 1 + L / n * .04, i % 2 ? 'cyan' : 'pink']); const cab = spans.length ? w1bpCables(spans) : null; return { lamps, cab }; }
+/* CRATE STACK: a perch climb, 3 + 2 + 1 crates (1.1 m steps: each a standing jump, 2.2 m), the LOOT crate on top (3 hits / a blast: its lid flips, loot pops) */
+function w1bpCrateStack(x, z, ry = 0, o = {}) { const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry), P = (lx, ly) => { const v = new THREE.Vector3(lx, 0, 0).applyQuaternion(q); return [x + v.x, ly, z + v.z]; }, out = [];
+  for (const lx of [-1.25, 0, 1.25]) { const [a, y, b] = P(lx, 0); out.push(w1bpPlace('crate', a, y, b, ry, { col: lx ? 'cyan' : 'pink' })); }
+  for (const lx of [-.62, .62]) { const [a, y, b] = P(lx, 1.1); out.push(w1bpPlace('crate', a, y, b, ry, { col: 'pink' })); }
+  { const [a, y, b] = P(0, 2.2); out.push(w1bpPlace('crate', a, y, b, ry, { loot: true })); } return out; }
+/* HOLO KIOSK: a holo sign, a vent behind it, two bollards in front, a crate at its side, a puddle at its feet */
+function w1bpKiosk(x, z, ry = 0, o = {}) { const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry), at = (lx, lz) => { const v = new THREE.Vector3(lx, 0, lz).applyQuaternion(q); return [x + v.x, z + v.z]; }, pl = (id, lx, lz, oo, r = ry) => { const [a, b] = at(lx, lz); return w1bpPlace(id, a, 0, b, r, oo); };
+  return [pl('holo', 0, 0, { face: o.face ?? 1 }), pl('vent', 0, -1.7, {}), pl('bollard', -1.15, 1.05, {}), pl('bollard', 1.15, 1.05, { col: 'pink' }), pl('crate', 2.3, -.3, { col: 'cyan' }), pl('puddle', .7, 2.2, { seed: 1 })]; }
 /* SCORCH on the survivors: bricks within R + 1.2 of a blast darken toward soot (their tint, the same instance colour the game already keeps per cell) */
 function w1bpScorchCells(p, R) { if (!W1BP.scorch) return; const r = R + 1.2, i0 = Math.floor((p.x - r) / CELL), i1 = Math.floor((p.x + r) / CELL), j0 = Math.max(0, Math.floor((p.y - r) / CELL)), j1 = Math.floor((p.y + r) / CELL), k0 = Math.floor((p.z - r) / CELL), k1 = Math.floor((p.z + r) / CELL);
   for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (let k = k0; k <= k1; k++) { const c = cells.get(key(i, j, k)); if (!c || c.fam !== W1BRK.fam) continue;
@@ -205,24 +259,39 @@ function w1bpScorchCells(p, R) { if (!W1BP.scorch) return; const r = R + 1.2, i0
 function w1bpAt(p, pad = .18) { for (const R of W1BP.recs) { const s = R.st; if (s && p.x > s.min.x - pad && p.x < s.max.x + pad && p.y > s.min.y - pad && p.y < s.max.y + pad && p.z > s.min.z - pad && p.z < s.max.z + pad) return R; } return null; }
 function w1bpReact(R, k = 1, from = null) { if (!W1BP.react || !R) return; R.hit = Math.max(R.hit, .5 * k + .2); R.jolt = Math.max(R.jolt, k); R.from = from ? from.clone() : null;
   if (R.id === 'holo') R.glitch = .6 * k; if (R.id === 'lamp' && k > .8 && Math.random() < .35) R.broke = Math.max(R.broke, 1); }
+/* the LID's pose: its hinge on the crate's back top edge, flipped open by u (0..1, an overshoot that settles at ~110 deg) */
+function w1bpLid(R, u) { const L = R.lid, q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, R.ry, 0)), e = 1 - Math.pow(1 - u, 3), a = -(e * 1.95 + Math.sin(u * Math.PI) * .25);
+  L.p.copy(R.p).add(new THREE.Vector3(0, 1.1, -.6).applyQuaternion(q)); _w1bpE.set(a, 0, 0); L.ry = R.ry; w1bpPose(L, _w1bpQ.clone().setFromEuler(_w1bpE)); }
+/* ONE HIT on a part (a shot, her melee, a blast): its reaction, its sparks; a LOOT crate counts it down and pops open (the game's loot roll) */
+function w1bpHit(R, k, p, src) { w1bpReact(R, k, p); if (src !== 'blast') w1bpSparks(p, null, R.id === 'rubble' ? 3 : src === 'melee' ? 10 : 7, R.id === 'holo' ? 0x60f0ff : 0xffc060);
+  if (src === 'melee') { try { sfxSet(R.id === 'rubble' ? 'stone' : 'imp_metal', .6, .9, 1.1); } catch (e) {} R.jolt = Math.max(R.jolt, 1.3); }
+  if (R.lid && R.open === 0 && (R.hp -= src === 'blast' ? 3 : 1) <= 0) { R.open = .001; R.tags = R.tags.filter(t => t !== 'pickup');
+    const c = R.p.clone().add(new THREE.Vector3(0, 1.2, 0)); try { lootRoll(c, 'crate'); } catch (e) {} w1bpSparks(c, null, 18, 0x60f0ff); try { ringFx(c.clone(), { kind: 'pulse', r: 1.6, T: .6, tint: [.5, 1.6, 2] }); } catch (e) {} try { sfxSet('imp_metal', .8, .7, .9); } catch (e) {} } }
+/* her MELEE: the sweep's points this frame against the parts' boxes (09 melSweep keeps them in m.last); once per part per attack */
+function w1bpMelee(m) { if (!m || !m.last || !W1BP.recs.length) return 0; let n = 0; for (const b of m.last) { const R = w1bpAt(b, .15); if (R && !m.hitT.has(R)) { m.hitT.set(R, m.t); w1bpHit(R, 1, b, 'melee'); n++; } } return n; }
+/* a broken barrier leaves RUBBLE at its foot (small heaps, visual only: she can stand in them), at most W1BPS.rub */
+function w1bpRubble(p, gone) { const n = Math.min(3, Math.floor(gone / 10) + 1); for (let i = 0; i < n && (W1BP.rubN || 0) < W1BPS.rub; i++) { let gy = 0; const x = p.x + rand(-1.6, 1.6), z = p.z + rand(-1.6, 1.6); try { gy = groundUnder(x, z, p.y + .5); } catch (e) {}
+    const R = w1bpPlace('rubble', x, gy, z, rand(0, 6.28), { seed: 3, solid: false, scale: rand(.45, .75), tags: [] }); if (R) W1BP.rubN = (W1BP.rubN || 0) + 1; } }
 function w1bpSparks(p, dir, n = 8, col = 0xffd890) { for (let i = 0; i < n; i++) { const v = new THREE.Vector3(rand(-1, 1), rand(-.2, 1.2), rand(-1, 1)).normalize().multiplyScalar(rand(3, 7)); if (dir) v.addScaledVector(dir, -rand(2, 4));
     puff(p, v, rand(.18, .35), .06, .02, facH(0xffffff), facH(col), true, 1, 1.5, -10); } }
 if (W1BP.act) {
-  bulletHit = (f => function (p, dir, dmg) { try { if (W1BP.recs.length) { const R = w1bpAt(p); if (R) { w1bpReact(R, .6, p); w1bpSparks(p, dir, R.id === 'rubble' ? 3 : 7, R.id === 'holo' ? 0x60f0ff : 0xffc060); if (R.id === 'rubble') puff(p, new THREE.Vector3(0, .6, 0), .9, .2, .9, facH(0xb89a80), facH(0x6a5a50), false, .6, 2);
+  bulletHit = (f => function (p, dir, dmg) { try { if (W1BP.recs.length) { const R = w1bpAt(p); if (R) { w1bpHit(R, .6, p, 'shot'); if (R.id === 'rubble') puff(p, new THREE.Vector3(0, .6, 0), .9, .2, .9, facH(0xb89a80), facH(0x6a5a50), false, .6, 2);
         return R.id === 'rubble' ? 'stone' : 'block_metal'; } } } catch (e) { if (!W1BP.err) W1BP.err = 'hit ' + e.message; } return f.apply(this, arguments); })(bulletHit);
   explode = (f => function (p, R = 2.3, power = 1) { let nb = 0; try { if (W1BRK.n) { const r = R + CELL, i0 = Math.floor((p.x - r) / CELL), i1 = Math.floor((p.x + r) / CELL), j0 = Math.max(0, Math.floor((p.y - r) / CELL)), j1 = Math.floor((p.y + r) / CELL), k0 = Math.floor((p.z - r) / CELL), k1 = Math.floor((p.z + r) / CELL);
         for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (let k = k0; k <= k1; k++) { const c = cells.get(key(i, j, k)); if (c && c.fam === W1BRK.fam) nb++; } } } catch (e) {}
     const out = f.apply(this, arguments);
-    try { for (const Q of W1BP.recs) { const d = Q.p.distanceTo(p); if (d < R + 2.5) w1bpReact(Q, Math.min(1.4, 1.6 - d / (R + 2.5)), p); }
+    try { for (const Q of W1BP.recs.slice()) { const d = Q.p.distanceTo(p); if (d < R + 2.5) w1bpHit(Q, Math.min(1.4, 1.6 - d / (R + 2.5)), p, 'blast'); }
       if (nb) { let left = 0; const r = R + CELL; for (let i = Math.floor((p.x - r) / CELL); i <= Math.floor((p.x + r) / CELL); i++) for (let j = Math.max(0, Math.floor((p.y - r) / CELL)); j <= Math.floor((p.y + r) / CELL); j++) for (let k = Math.floor((p.z - r) / CELL); k <= Math.floor((p.z + r) / CELL); k++) { const c = cells.get(key(i, j, k)); if (c && c.fam === W1BRK.fam) left++; }
         const gone = nb - left; W1BRK.n = Math.max(0, W1BRK.n - gone); if (gone > 0) for (let i = 0; i < Math.min(26, 6 + gone); i++) puff(_w1bpV.set(p.x + rand(-R, R) * .6, Math.max(.3, p.y + rand(-.5, 1.2)), p.z + rand(-R, R) * .6), new THREE.Vector3(rand(-2, 2), rand(.4, 2), rand(-2, 2)), rand(1.4, 2.4), .5, R * .9, facH(0xc89a78), facH(0x6a5248), false, .6, 1.3, .25);   /* BRICK DUST */
-        w1bpScorchCells(p, R); } } catch (e) { if (!W1BP.err) W1BP.err = 'blast ' + e.message; } return out; })(explode);
+        w1bpScorchCells(p, R); if (gone >= 6) w1bpRubble(p, gone); } } catch (e) { if (!W1BP.err) W1BP.err = 'blast ' + e.message; } return out; })(explode);
+  melSweep = (f => function (m) { const r = f.apply(this, arguments); try { w1bpMelee(m); } catch (e) { if (!W1BP.err) W1BP.err = 'melee ' + e.message; } return r; })(melSweep);
   barrelBreak = (f => function (b) { try { if (b && b.alive === false && (W1BP.recs.length || W1.on)) w1bpBlown(b.pos); }   /* (a real barrel: the warm-up's rehearsal hands a bare { pos, ry }) */ catch (e) {} return f.apply(this, arguments); })(barrelBreak);
   /* the WARM-UP group: one instance of every part's every layer + a brick + the scorch pool, in the scene from load, so the loader compiles them (0 in play) */
   setTimeout(() => { try { w1bpBrickFam(); const wg = new THREE.Group(); wg.name = 'w1bp warm'; wg.position.set(0, -60, 0); wg.visible = false;
       const M = w1bpMats(), tg = w1bpPrep(new THREE.BoxGeometry(.1, .1, .1), -1, [1, 1, 1]);   /* a program = material + instancing (+ instance colour): one tiny instance per variant the pools draw with */
       for (const [mat, ic, sh] of [[M.body, 0, 1], [M.wet, 0, 0], [M.glow, 1, 0], [M.holo, 1, 0]]) { const w = new THREE.InstancedMesh(tg, mat, 1); w.setMatrixAt(0, new THREE.Matrix4()); if (ic) w.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3).fill(1), 3); w.castShadow = !!sh; w.receiveShadow = !!sh; wg.add(w); }
       const b = new THREE.InstancedMesh(FAM[W1BRK.fam].geometry, FAM[W1BRK.fam].material, 1); b.setMatrixAt(0, new THREE.Matrix4()); b.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3).fill(1), 3); b.castShadow = true; wg.add(b);
+      { const S = famMesh('stone'), w = new THREE.InstancedMesh(S.geometry, S.material, 1); w.setMatrixAt(0, new THREE.Matrix4()); w.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3).fill(1), 3); w.castShadow = true; wg.add(w); }   /* the blasted corner's stone face (the kit's stone cells) */
       wg.add(new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), M.scorch, 1)); scene.add(wg); W1BP.warm = wg; } catch (e) { W1BP.err = 'warm ' + e.message; console.warn('w1bp warm', e); } }, 0);
 }
 // ---- THE TICK: lamp flicker, fans, holo flicker + scroll, cable beads, jolts, burns
@@ -236,7 +305,9 @@ function w1bpTick(dt) { W1BP.t += dt; const t = W1BP.t, M = W1BP.M; if (!M) retu
       if (R.hit > 0) k *= Math.sin(t * 70) > 0 ? 1.4 : .1; w1bpTint(R, 'glow', [1, 1, 1], k); }
     else if (id === 'holo') { let k = .85 + .15 * Math.sin(t * 5 + R.ph); if (W1BP.flick && Math.sin(t * .7 + R.ph) > .97) k *= Math.sin(t * 90) > 0 ? .3 : 1; if (R.glitch > 0) { R.glitch -= dt; k *= Math.random() < .5 ? .15 : 1.3; }
       w1bpTint(R, 'holo', [1, 1, 1], k); w1bpTint(R, 'glow', [1, 1, 1], .8 + .2 * k); }
+    else if (id === 'post') { const ph = (t * .9 + R.ph) % 1, k = R.hit > 0 ? (Math.sin(t * 50) > 0 ? 2 : .3) : ph < .12 ? 1.6 : ph < .5 ? .35 + .65 * Math.max(0, 1 - (ph - .12) * 4) : .3; w1bpTint(R, 'glow', [1, 1, 1], k); }
     else if ((id === 'bollard' || id === 'crate' || id === 'vent') && (R.hit > 0 || R.lit !== 1)) { const k = R.hit > 0 ? (Math.sin(t * 50) > 0 ? 1.8 : .3) : 1; R.lit = R.hit > 0 ? 0 : 1; w1bpTint(R, 'glow', [1, 1, 1], k); }
+    if (R.lid && R.open > 0 && R.open < 1) { R.open = Math.min(1, R.open + dt * 2.6); w1bpLid(R, R.open); }
     if (R.fan) { R.fan.spin = (R.fan.spin || 0) + dt * (R.hit > 0 ? 1.5 : 9); _w1bpE.set(0, R.fan.spin, 0); _w1bpQ.setFromEuler(_w1bpE); _w1bpM.compose(R.fan.p, _w1bpQ, _w1bpS); const m = R.fan.Kd.meshes.body; m.setMatrixAt(R.fan.i, _w1bpM); m.instanceMatrix.needsUpdate = true;
       R.steam = (R.steam || Math.random() * 2) - dt; if (R.steam <= 0) { R.steam = rand(.25, .6); puff(_w1bpV.set(R.p.x + rand(-.3, .3), R.p.y + .6, R.p.z + rand(-.3, .3)), new THREE.Vector3(rand(-.15, .15), rand(1.2, 2), rand(-.15, .15)), rand(1.6, 2.4), .3, 1.4, facH(0xb8b0c8), facH(0x4a4458), false, .35, .6, .6); } } }
   if (W1BP.cables) for (const S of W1BP.cables) { S.curves.forEach((C, i) => { for (let k = 0; k < 2; k++) { const u = ((t * 6 / C.L + k * .5 + i * .37) % 1), p = C.c.getPoint(u), tg = C.c.getTangent(u); _w1bpQ.setFromUnitVectors(_w1bpV.set(0, 0, 1), tg); _w1bpM.compose(p, _w1bpQ, _w1bpS); S.beads.setMatrixAt(i * 2 + k, _w1bpM); } });
@@ -244,7 +315,7 @@ function w1bpTick(dt) { W1BP.t += dt; const t = W1BP.t, M = W1BP.M; if (!M) retu
   w1bpBurnTick(dt); }
 // ---- cost: per part = its draws (one per layer pool, all its instances) + its triangles per instance
 function w1bpCost() { const out = {}; for (const Kd of Object.values(W1BP.K)) { if (!Kd.n) continue; out[Kd.key] = { n: Kd.n, draws: Object.keys(Kd.meshes).length, tris: Math.round(Kd.tris) }; }
-  if (W1BP.cables) W1BP.cables.forEach((S, i) => out['cables' + i] = { n: S.curves.length, draws: Object.keys(S.meshes).length + 1, tris: Math.round(S.tris) });   if (FAM[W1BRK.fam]) { const g = FAM[W1BRK.fam].geometry; out.brick = { n: W1BRK.n, draws: '1 per 32 m square', tris: Math.round((g.index ? g.index.count : g.attributes.position.count) / 3) }; } return out; }
+  if (W1BP.cables) W1BP.cables.forEach((S, i) => out['cables' + i] = { n: S.curves.length, draws: Object.keys(S.meshes).length + 1, tris: Math.round(S.tris) });   if (FAM[W1BRK.fam]) { const g = FAM[W1BRK.fam].geometry; out.brick = { n: W1BRK.n, draws: '1 per 32 m square (exposed faces, 2 tris each)', tris: Math.round((g.index ? g.index.count : g.attributes.position.count) / 3) }; } return out; }
 // ================================================================ THE PARTS SHEET (?sb=w1props): a shelf of plinths in the void (the city's chunks skipped), labels with each part's cost
 if (W1BP.on) { try { QUIET.r = 1e9; } catch (e) {} try { HIVE.built = 1; } catch (e) {} try { SKYLIFE.on = false; } catch (e) {} try { WXC.mode = 'CLEAR'; } catch (e) {}
   genChunkG = function* (cx, cz) { const ch = { cx, cz, keys: [], sids: [], statics: [], barrels: [], pickups: [], decor: [], golems: [], lamps: [], crystals: [] }; chunks.set(cx + ',' + cz, ch); ch.skip = 1; return ch; }; }
@@ -252,9 +323,9 @@ function w1bpSandbox() { W1BP.built = true; const [X, Z] = W1BP.site, P = player
   /* the floor (a STAND-IN: the slab + street kit are the layout worker's): 2 m pavement + road tiles from the atlas, instanced (1 draw each), a lit kerb */
   { const M = w1bpMats(), tile = (t, w, d, h) => { const K = w1bpKit(); K.box(w - .04, h, d - .04, t, 0, -h / 2, 0, { c: .015 }); return K.done().body; }, mk = (g, list) => { const m = new THREE.InstancedMesh(g, M.body, list.length);
       list.forEach(([x, z], i) => m.setMatrixAt(i, _w1bpM.makeTranslation(X + x, 0, Z + z))); m.receiveShadow = true; m.name = 'w1bp sandbox floor'; scene.add(m); }, pv = [], rd = [];
-    for (let x = -30; x < 42; x += 2) { for (let z = -8; z < 4; z += 2) pv.push([x + 1, z + 1]); for (let z = 5; z < 17; z += 2) rd.push([x + 1, z + 1]); }
+    for (let x = -30; x < 42; x += 2) { for (let z = -8; z < 4; z += 2) pv.push([x + 1, z + 1]); for (let z = 5; z < 17; z += 2) rd.push([x + 1, z + 1]); for (let z = 18; z < 42; z += 2) pv.push([x + 1, z + 1]); }
     mk(tile(W1BPT.concrete, 2, 2, .2), pv); mk(tile(W1BPT.wet, 2, 2, .16), rd);
-    const K = w1bpKit(); K.box(72, .22, .45, W1BPT.metal, 6, .0, 4.5, { c: .04 }); K.gbox(72, .025, .05, W1BPC.cyan, 6, .115, 4.28); for (let x = -27; x <= 39; x += 4) K.gbox(2, .015, .14, [1.5, 1.45, 1.7], x, .008, 11);
+    const K = w1bpKit(); K.box(72, .22, .45, W1BPT.metal, 6, .0, 4.5, { c: .04 }); K.gbox(72, .025, .05, W1BPC.cyan, 6, .115, 4.28); K.box(72, .22, .45, W1BPT.metal, 6, .0, 17.5, { c: .04 }); K.gbox(72, .025, .05, W1BPC.pink, 6, .115, 17.72); for (let x = -27; x <= 39; x += 4) K.gbox(2, .015, .14, [1.5, 1.45, 1.7], x, .008, 11);
     const G = K.done(); for (const [l, g] of Object.entries(G)) { const m = new THREE.InstancedMesh(g, M[l], 1); m.setMatrixAt(0, _w1bpM.makeTranslation(X, 0, Z)); if (l !== 'body') m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3).fill(1), 3); m.receiveShadow = true; m.name = 'w1bp sandbox kerb ' + l; scene.add(m); } }
   /* ROW 1 (the shelf, pavement): every part */
   const S = (id, x, z, ry, o, lab) => { const R = w1bpPlace(id, X + x, 0, Z + z, ry, o); if (lab) L(lab, x, (W1BPK[id].box || [0, 1.2])[1] + .5, z, R.Kd.key); return R; };
@@ -274,6 +345,14 @@ function w1bpSandbox() { W1BP.built = true; const [X, Z] = W1BP.site, P = player
   w1bpWall(X + 4, Z + 13, X + 14, Z + 14, 0, 3, { gaps: (i, j, k, I, J) => j === J - 1 && (i * 7 + k * 3) % 5 === 0 }); L('BREAK TEST: a 10 m barrier, a barrel at its foot', 9, 3.8, 13.5, null);
   addBarrel(X + 6, Z + 12.1, 0); S('crate', 2, 12, 0, { col: 'pink' }); S('bollard', 16, 12, 0); S('lamp', 15.5, 15.5, Math.PI, { col: 'pink' });
   W1BP.test = { barrel: barrels[barrels.length - 1], wallAt: new THREE.Vector3(X + 12, 1.5, Z + 13) };
+  /* ROW 3 (the far pavement): the SUB-ASSEMBLIES */
+  w1bpBarrier(X - 27, Z + 23, 8, 'x', { seed: 1 }); L('BARRIER RUN (posts, ragged top)', -23, 4.2, 23, null);
+  w1bpBarrierL(X - 15, Z + 23, 6, 5, { seed: 4 }); L('BARRIER CORNER', -12, 4.2, 23, null);
+  w1bpBarrierT(X - 4, Z + 23, 8, 4, { seed: 6 }); L('BARRIER T', 0, 4.2, 23, null);
+  W1BP.test.corner = w1bpBlastCorner(X + 16, Z + 31, { seed: 2 }); L('BLASTED BUILDING CORNER', 12.5, 7.8, 28, null);
+  W1BP.test.stack = w1bpCrateStack(X + 24, Z + 26, 0); L('CRATE STACK (loot crate on top)', 24, 3.9, 26, null);
+  w1bpKiosk(X + 33, Z + 27, 0, { face: 1 }); L('HOLO KIOSK', 33, 2.8, 27, null);
+  W1BP.test.run = w1bpLampRun(X - 26, Z + 39, X + 30, Z + 39, 14, { ry: Math.PI, cols: ['cyan', 'pink'] }); L('LAMP RUN + CABLES', 2, 6.2, 39, null);
   P.pos.set(X, .1, Z + 6); P.vel.set(0, 0, 0); camYaw = P.yaw = Math.PI; P.safe = P.pos.clone(); P.grounded = true; W1BP.home = P.pos.clone();
   try { ENEMY.on = false; enemyHide(); } catch (e) {} w1bpLook(); w1bpUI();
   { const prev = scene.onBeforeRender; scene.onBeforeRender = function (r, sc, cam) { const o = prev ? prev.apply(this, arguments) : undefined; try { if (cam === camera && !selecting) w1bpLabels(cam); } catch (e) {} return o; }; } }   /* (the labels: at render, with the camera that draws) */
@@ -282,19 +361,19 @@ function w1bpLook() { try { ground.visible = false; } catch (e) {} try { TBD.g.v
 function w1bpUI() { if (W1BP.ui) return; const bar = document.createElement('div'); bar.id = 'w1bpui'; bar.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 74px);transform:translateX(-50%);z-index:42;display:flex;gap:5px;flex-wrap:wrap;justify-content:center;max-width:96vw;font:800 10px system-ui,sans-serif';
   const B = (lbl, fn) => { const b = document.createElement('button'); b.textContent = lbl; b.style.cssText = 'padding:6px 8px;border-radius:9px;border:1px solid rgba(255,160,80,.55);background:rgba(18,10,8,.8);color:#ffd8b0;letter-spacing:.04em;touch-action:none';
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { fn(); } catch (er) { console.warn(er); } }); bar.appendChild(b); return b; };
-  B('BLOW THE BARREL', () => { const b = W1BP.test && W1BP.test.barrel; if (b && b.alive) b.fuse = .05; }); B('BLAST THE WALL', () => explode(W1BP.test.wallAt.clone(), 2.3, 1));
+  B('BLOW THE BARREL', () => { const b = W1BP.test && W1BP.test.barrel; if (b && b.alive) b.fuse = .05; }); B('BLAST THE WALL', () => explode(W1BP.test.wallAt.clone(), 2.3, 1)); B('BLAST THE CORNER', () => explode(new THREE.Vector3(W1BP.site[0] + 15.2, 1.2, W1BP.site[1] + 30.2), 2.3, 1)); B('HIT THE LOOT CRATE', () => { const R = W1BP.test.stack.at(-1); w1bpHit(R, 1, R.p.clone().add(new THREE.Vector3(0, .6, .6)), 'melee'); });
   B('RESET', () => location.reload()); B('DAY', () => setTime('DAY')); B('NIGHT', () => setTime('NIGHT'));
   document.body.appendChild(bar); W1BP.ui = bar;
   const lab = document.createElement('div'); lab.id = 'w1bplbl'; lab.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:41;font:800 9px system-ui,sans-serif;color:#ffe0c8;text-shadow:0 1px 2px #000,0 0 6px #000'; document.body.appendChild(lab); W1BP.labEl = lab; }
 function w1bpLabels(camera) { const el = W1BP.labEl; if (!el) return; if (el.children.length !== W1BP.lbl.length) { el.innerHTML = ''; for (const Lb of W1BP.lbl) { const d = document.createElement('div'); d.style.cssText = 'position:absolute;transform:translate(-50%,-100%);text-align:center;white-space:nowrap'; el.appendChild(d); Lb.el = d; } }
-  const C = w1bpCost(), W = innerWidth, H = innerHeight; for (const Lb of W1BP.lbl) { _w1bpV.copy(Lb.p).project(camera); const on = _w1bpV.z < 1 && Math.abs(_w1bpV.x) < 1.1 && Math.abs(_w1bpV.y) < 1.1 && camera.position.distanceTo(Lb.p) < 40; Lb.el.style.display = on ? '' : 'none'; if (!on) continue;
+  const C = w1bpCost(), W = innerWidth, H = innerHeight; for (const Lb of W1BP.lbl) { _w1bpV.copy(Lb.p).project(camera); const on = _w1bpV.z < 1 && Math.abs(_w1bpV.x) < 1.1 && Math.abs(_w1bpV.y) < 1.1 && camera.position.distanceTo(Lb.p) < 24; Lb.el.style.display = on ? '' : 'none'; if (!on) continue;
     Lb.el.style.left = ((_w1bpV.x + 1) / 2 * W).toFixed(0) + 'px'; Lb.el.style.top = ((1 - _w1bpV.y) / 2 * H).toFixed(0) + 'px'; const c = Lb.part && C[Lb.part]; const txt = Lb.s + (c ? '\n' + c.draws + ' draw' + (c.draws === 1 ? '' : 's') + ' all · ' + (c.tris / 1000).toFixed(1) + 'k tris each' : '');
     if (Lb.el.textContent !== txt) { Lb.el.textContent = txt; Lb.el.style.whiteSpace = 'pre'; } } }
 update = (up => function (dt) { const r = up.apply(this, arguments); try { if (W1BP.on && !W1BP.built && model && !selecting) w1bpSandbox(); if (W1BP.act && !selecting) w1bpTick(dt);
     if (W1BP.on && W1BP.built && !selecting) { w1bpLook(); if (player.pos.y < -20 || player.pos.distanceTo(W1BP.home) > 300) { player.pos.copy(W1BP.home); player.vel.set(0, 0, 0); } }
     if (W1BP.ui) { W1BP.ui.style.display = selecting ? 'none' : 'flex'; W1BP.labEl.style.display = selecting ? 'none' : ''; } }
   catch (e) { if (!W1BP.err) { W1BP.err = String(e && e.stack || e).slice(0, 300); console.warn('w1props', e); } } return r; })(update);
-setTimeout(() => { if (window.JAX) window.JAX.w1bp = { W1BP, place: w1bpPlace, wall: w1bpWall, cables: w1bpCables, scorch: w1bpScorch, cost: w1bpCost, err: () => W1BP.err, time: m => { try { setTime(m); } catch (e) {} return TIME.mode; } };
+setTimeout(() => { if (window.JAX) window.JAX.w1bp = { W1BP, place: w1bpPlace, wall: w1bpWall, barrier: w1bpBarrier, barrierL: w1bpBarrierL, barrierT: w1bpBarrierT, corner: w1bpBlastCorner, lampRun: w1bpLampRun, crateStack: w1bpCrateStack, kiosk: w1bpKiosk, hit: w1bpHit, melee: w1bpMelee, cables: w1bpCables, scorch: w1bpScorch, cost: w1bpCost, err: () => W1BP.err, time: m => { try { setTime(m); } catch (e) {} return TIME.mode; } };
   if (!W1BP.act || typeof perfRow !== 'function') return;
   const row = (label, k, key, on, off) => { const b = document.createElement('button'), l = () => b.textContent = label + ': ' + (W1BP[k] ? on : off); l();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); W1BP[k] = !W1BP[k]; try { localStorage.setItem(key, W1BP[k] ? 'ON' : 'OFF'); } catch (er) {} l(); }); perfRow('MISC', b); };
