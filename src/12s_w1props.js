@@ -19,7 +19,8 @@ var W1BP = { on: /[?&]sb=w1props\b/.test(location.search), site: [-4000, 4000], 
   react: (() => { try { return localStorage.getItem('jax.w1bpReact') !== 'OFF'; } catch (e) { return true; } })(),
   scorch: (() => { try { return localStorage.getItem('jax.w1bpScorch') !== 'OFF'; } catch (e) { return true; } })(),
   lodOn: (() => { try { return localStorage.getItem('jax.w1bpLod') !== 'OFF'; } catch (e) { return true; } })(),
-  graf: (() => { try { return localStorage.getItem('jax.w1bpGraf') !== 'OFF'; } catch (e) { return true; } })() };   /* (Colin) the block ACCENT splats on the bricks: ON by default */
+  graf: (() => { try { return localStorage.getItem('jax.w1bpGraf') !== 'OFF'; } catch (e) { return true; } })(),
+  nightW: (() => { try { return localStorage.getItem('jax.w1bpWarm') !== 'OFF'; } catch (e) { return true; } })() };   /* (Colin) the block ACCENT splats on the bricks: ON by default */
 W1BP.act = W1BP.on || (typeof W1 !== 'undefined' && W1.on);   /* only World 1 + the sandbox load any of this (textures, materials, the brick family): the city is untouched */
 // ---- the shared ATLAS (textures/w1/props_atlas.webp, 4 x 4 tiles, tools/w1props_prompt.json): tile k = column k % 4, row k / 4 from the top
 const W1BPT = { metal: 0, orange: 1, hazard: 2, crate: 3, grille: 4, rubber: 5, stone: 6, rust: 7, steel: 8, rubble: 9, panel: 10, concrete: 11, tile: 12, plastic: 13, soot: 14, wet: 15 };
@@ -230,7 +231,7 @@ function w1bpBrickGeo() { /* a .5 m brick = the kit's cell box (24 vertices, 6 f
   edges (bevTag) and the painted face carries the chips + mortar. (The chipped 108-tri shape drew every face of every brick: ~180k tris for the sheet's walls.) */
   return bevTag(new THREE.BoxGeometry(CELL * .985, CELL * .985, CELL * .985)); }
 function w1bpBrickFam() { if (FAM[W1BRK.fam]) return FAM[W1BRK.fam]; const t = texL.load('./textures/w1/brick_orange.webp?v=' + BUILD); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  const mat = new THREE.MeshStandardMaterial({ map: t, color: new THREE.Color(.86, .66, .56), roughness: .82, metalness: .04 }); mat.name = 'w1bp brick'; glowPatch(mat, { cells: 1 }); cellRot(mat);   /* = the kit's orange cells' patch chain: one program */
+  const mat = new THREE.MeshStandardMaterial({ map: t, color: new THREE.Color(1.05, .8, .62), roughness: .82, metalness: .04 });   /* (Dec 20, the layout worker: warm ORANGE that pops, not dark red) */ mat.name = 'w1bp brick'; glowPatch(mat, { cells: 1 }); cellRot(mat);   /* = the kit's orange cells' patch chain: one program */
   const m = new THREE.InstancedMesh(w1bpBrickGeo(), mat, 1); m.count = 0; m.userData.by = []; FAM[W1BRK.fam] = m; try { FAMCOL[W1BRK.fam] = 0xd8783a; } catch (e) {} return m; }
 /* a brick WALL / block in world metres (snapped to the .5 m cells): x0..x1, z0..z1, y0..y1; o.gaps(i, j, k) -> true leaves a hole (a ragged top, a broken corner) */
 function w1bpWall(x0, z0, x1, z1, y0, y1, o = {}) { w1bpBrickFam(); const sid = nextSid++, I0 = Math.round(x0 / CELL), I1 = Math.round(x1 / CELL), J0 = Math.round(y0 / CELL), J1 = Math.round(y1 / CELL), K0 = Math.round(z0 / CELL), K1 = Math.round(z1 / CELL); let n = 0;
@@ -320,8 +321,12 @@ if (W1BP.act) {
 }
 // ---- THE TICK: lamp flicker, fans, holo flicker + scroll, cable beads, jolts, burns
 /* W1 BRICK GRAFFITI: the accent layer's density for the BRICK material only (its own uAc0.x, a uniform: no program change); re-applied once a second (it compiles late) */
+/* W1 BRICK NIGHT WARMTH: the brick material's own emissive (a uniform: no program change) rises with the evening / night, so the orange still pops under World 1's
+   dark night light (the layout worker, Dec 20: 'it reads dark red / brown'); its colour is the brick's own warm orange */
+const W1BRKW = { col: new THREE.Color(.19, .075, .022), eve: .45 };   /* (a first .3 / .12 / .035 flattened the paint into one glowing orange) */
+function w1bpWarm() { const F = FAM[W1BRK.fam]; if (!F) return; let k = 0; try { k = W1BP.nightW ? Math.max(TIME.f, TIME.e * W1BRKW.eve) : 0; } catch (e) {} F.material.emissive.copy(W1BRKW.col).multiplyScalar(k); }
 function w1bpGraf() { const F = FAM[W1BRK.fam]; if (!F) return; try { const u = renderer.properties.get(F.material).uniforms; if (!u || !u.uAc0) return; const v = u.uAc0.value; if (F.userData.acD == null) F.userData.acD = v.x; v.x = W1BP.graf ? F.userData.acD : 0; } catch (e) {} }
-function w1bpTick(dt) { W1BP.t += dt; const t = W1BP.t, M = W1BP.M; if (!M) return; if ((W1BP.lT = (W1BP.lT || 0) - dt) <= 0) { W1BP.lT = .25; w1bpLod(); } if ((W1BP.gT = (W1BP.gT || 0) - dt) <= 0) { W1BP.gT = 1; w1bpGraf(); w1bpShellCheck(); }
+function w1bpTick(dt) { W1BP.t += dt; const t = W1BP.t, M = W1BP.M; if (!M) return; if ((W1BP.lT = (W1BP.lT || 0) - dt) <= 0) { W1BP.lT = .25; w1bpLod(); } if ((W1BP.gT = (W1BP.gT || 0) - dt) <= 0) { W1BP.gT = 1; w1bpGraf(); w1bpShellCheck(); } w1bpWarm();
   for (const R of W1BP.recs) { const id = R.id;
     if (R.jolt > .01) { R.jolt = Math.max(0, R.jolt - dt * 3.2); const a = Math.sin(t * 38 + R.ph) * R.jolt * (id === 'crate' ? .05 : id === 'lamp' ? .025 : .035); _w1bpE.set(a, 0, a * .7); w1bpPose(R, _w1bpQ.clone().setFromEuler(_w1bpE)); }
     else if (R.jolt !== 0) { R.jolt = 0; w1bpPose(R); }
@@ -470,6 +475,7 @@ setTimeout(() => { if (window.JAX) window.JAX.w1bp = { W1BP, place: w1bpPlace, w
   row('W1 PROPS FLICKER', 'flick', 'jax.w1bpFlick', 'ON (lamps stutter now and then, holo signs glitch)', 'OFF (steady glows)');
   row('W1 PROPS HIT REACTIONS', 'react', 'jax.w1bpReact', 'ON (shots / blasts: sparks, flicker, jolt, glitch)', 'OFF (sparks only)');
   row('W1 PROPS FAR LOD', 'lodOn', 'jax.w1bpLod', 'ON (lamps + holo signs past ' + W1BPS.lodD + ' m: the light far part)', 'OFF (always the full part)');
+  row('W1 BRICK NIGHT WARMTH', 'nightW', 'jax.w1bpWarm', 'ON (the bricks glow warm orange at evening / night)', 'OFF (lit by the scene only)');
   row('W1 BRICK GRAFFITI', 'graf', 'jax.w1bpGraf', 'ON (the block paint splats on the bricks)', 'OFF (plain painted bricks)');
   row('W1 BLAST SCORCH', 'scorch', 'jax.w1bpScorch', 'ON (scorch marks + scorched bricks near a blast)', 'OFF');
   const d = document.createElement('div'), l = () => { const C = w1bpCost(); d.textContent = 'W1 PROPS (#3 + #4): ' + Object.entries(C).map(([k, c]) => k + ' x' + c.n + ' ' + c.draws + 'd ' + c.tris + 't').join(' | ') + (W1BP.err ? ' | ERR ' + W1BP.err : ''); }; l(); setInterval(l, 2000); perfRow('MISC', d); }, 0);
