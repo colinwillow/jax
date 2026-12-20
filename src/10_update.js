@@ -295,7 +295,7 @@ function update(dt) {
     if (act.slam) P.slamAfter = SLAM.after; // her own overhead: its follow-through plays on the ground
     else { P.swingDir.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)); P.swingT = Math.max(0, SWING.hitChop - .06); P.swingHit = false; P.swingN = 0; } }
   else if (P.grounded && !wasGrounded && !P.kd && (((P.dropPeak || 0) >= (HERO.on ? HERO.h : HLAND.h) && (P.lastVy || 0) < HLAND.vMin) || (P.lastVy || 0) < HLAND.v)) (P.sk && typeof skBigLand === 'function' && skBigLand(P, clamp(((P.dropPeak || 0) - (HERO.on ? HERO.h : HLAND.h)) / (HLAND.hiH - (HERO.on ? HERO.h : HLAND.h)), 0, 1))) || hlStart(P, clamp(((P.dropPeak || 0) - (HERO.on ? HERO.h : HLAND.h)) / (HLAND.hiH - (HERO.on ? HERO.h : HLAND.h)), 0, 1)); /* (916) from HERO.h (LANDING HEIGHT) */ /* (build 438) a BIG drop: the superhero impact (07b) -- not the fall roll */
-  else if (P.grounded && !wasGrounded && (P.lastVy || 0) < FROLL.at && !P.kd && act.fallroll && !P.sk && !(typeof cskOn === 'function' && cskOn()) && !(FLAND.on && (P.aflip || P.flv != null))) P.frollT = FROLL.dur; if (P.grounded && !wasGrounded && (P.aflip || P.flv != null)) { P.flLandT = clock; P.flLandF = true; } /* (FLIP LAND) a flip that lands carries on into its own roll (05zt TUCK): never ALSO the canned fall roll on top */ /* (1852) never on skates: a clean feet-first landing there is the SKATE LAND BEND (05z), not the on-foot fall roll (it laid her flat after a 7 m drop) */
+  else if (P.grounded && !wasGrounded && (P.lastVy || 0) < FROLL.at && !P.kd && act.fallroll && !P.sk && !(typeof cskOn === 'function' && cskOn()) && !(FLAND.on && (P.aflip || P.flv != null))) P.frollT = FROLL.dur; if (P.grounded && !wasGrounded && (P.aflip || P.flv != null)) { P.flLandT = clock; P.flLandF = true; P.flLandF2 = true; } /* (FLIP LAND) a flip that lands carries on into its own roll (05zt TUCK): never ALSO the canned fall roll on top */ /* (1852) never on skates: a clean feet-first landing there is the SKATE LAND BEND (05z), not the on-foot fall roll (it laid her flat after a 7 m drop) */
   if (P.grounded && !wasGrounded && P.air > .15) { const hd = 1 + heftK() * HEFT.land.dip; P.dip = Math.min(LEAN.dipMax * hd, Math.abs(P.lastVy || 0) * LEAN.dip * hd); } /* (HEFT) a heavy hero sinks deeper into a landing */
   if (P.grounded && !wasGrounded && !P.kd && (P.lastVy || 0) < HARD.at) { // a HARD LANDING: dust thrown out, a shake, a ground thud, scaled by the drop
     const k = clamp(((P.lastVy || 0) - HARD.at) / (HARD.big - HARD.at), 0, 1), hk = heftK(), nd = (8 + k * 10) * (1 + hk * HEFT.land.dust); /* (HEFT) more dust, a lower louder thud, a small thump */
@@ -449,6 +449,7 @@ function update(dt) {
   const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw);
   moveLocal.set(hv.x * fz - hv.z * fx, hv.x * fx + hv.z * fz);
   animate(dt, moveLocal, sp);
+  if (FLAND.on && model && !selecting) flandPose(P, RECS[charId], dt);   /* (FLIP LAND) the touch's pose blend FIRST: the floor contact below reads the blended pose */
   if (model && !selecting && typeof lrollFloor === 'function' && ((P.aflip && P.aflip.groll) || P.lrDrop)) model.position.y -= lrollFloor(P, model, null, dt);
   fland(P, dt);   /* (FLIP LAND) the landing's height carried, not snapped */   /* (05zt LAND ROLL) her skin on the floor -- AFTER animate: this frame's pose (a frame late, the tuck opening read 19 cm into the floor) */
   wrIK(dt); /* (build 359) the wall PERCH: feet + hands solved onto the face, after the clips (07b) */ try { plantTick(dt); } catch (e) { if (!PLANT.err) { PLANT.err = 1; console.warn('plant', e); } } /* (07b) IDLE FEET PLANT: standing, both soles flush */
@@ -2296,21 +2297,38 @@ function lkLock(P, portrait) { const L = CAMLK; L.lockA = 0; L.lockF = 0; if (!l
 /* (his, on 2309) FLIP LAND: SMOOTH (default) -- the flip carries into the landing: the drawn turn follows the flip at most FLAND.maxW rad/s (one-frame jumps of the
    flip's own angle at the touch / the release read as teleports), a flip let go short of upright eases on forward to it about the same hip pivot, and the canned fall
    roll never starts under a flip that lands. OLD = as before. */
-const FLAND = { on: (() => { try { return localStorage.getItem('jax.fland') !== 'OLD'; } catch (e) { return true; } })(), maxW: 20, n: 0, cap: .05, decay: 9, yo: 0, d0: null, win: .6, blendT: .18, snap: null, bt: 9, nb: 0 };
+/* her lowest skin point (a sampled ~120 vertices of her skinned meshes), world y */
+function flandLow(rc) { if (!rc._flS) { rc._flS = []; rc.scene.traverse(o => { if (o.isSkinnedMesh && !o.userData.xray) { const c = o.geometry.attributes.position.count, st = Math.max(1, Math.floor(c / 60)); for (let i = 0; i < c; i += st) rc._flS.push(o, i); } }); }
+  if (!rc._flK) { rc._flK = new Set(); for (let i = 0; i < rc._flS.length; i += 2) rc._flK.add(rc._flS[i].skeleton); } for (const k of rc._flK) k.update();   /* this frame's bones */
+  let lo = 1e9; const v = _flipR; for (let i = 0; i < rc._flS.length; i += 2) { const o = rc._flS[i]; if (!o.visible) continue; o.getVertexPosition(rc._flS[i + 1], v); v.applyMatrix4(o.matrixWorld); if (v.y < lo) lo = v.y; } return lo; }
+const FLAND = { pre: .3, air: 0, airLast: 0, step: .3, on: (() => { try { return localStorage.getItem('jax.fland') !== 'OLD'; } catch (e) { return true; } })(), maxW: 20, n: 0, cap: .05, decay: 9, yo: 0, d0: null, win: .6, blendT: .18, snap: null, bt: 9, nb: 0 };
 /* the HEIGHT: she is landed by her feet point, so a flip that touches down upside down was drawn ~.7-1 m higher the frame before -- in the landing window the drawn hips
    may move at most FLAND.cap m a frame, the difference carried as an offset that decays (FLAND.decay /s): the body comes down onto the roll instead of teleporting */
 /* the POSE (2341's last ~70 deg / 40 cm on the first ground frame: the body's own pose changing at the touch): while she flips in the air the last drawn bone
    rotations are kept; at the touch the new pose is blended in FROM that snapshot over FLAND.blendT s (a snapshot blend: each bone slerped from the air pose) */
-function flandPose(P, rc, dt) { if (!rc || !rc.scene) return; const B = rc._flb || (rc._flb = (() => { const L = []; rc.scene.traverse(o => { if (o.isBone) L.push(o); }); return L; })());
+function flandPose(P, rc, dt) { if (!FLAND.on || !rc || !rc.scene) return; const B = rc._flb || (rc._flb = (() => { const L = []; rc.scene.traverse(o => { if (o.isBone) L.push(o); }); return L; })());
   if (P.aflip && !P.grounded) { const S = FLAND.snap && FLAND.snap.rc === rc ? FLAND.snap : (FLAND.snap = { rc, q: B.map(() => new THREE.Quaternion()), p: new THREE.Vector3() }); B.forEach((b, i) => S.q[i].copy(b.quaternion)); if (rc.hipsB) S.p.copy(rc.hipsB.position); S.ok = true; FLAND.bt = 9; return; }
   if (P.flLandF) { P.flLandF = false; if (FLAND.snap && FLAND.snap.ok && FLAND.snap.rc === rc) { FLAND.bt = 0; FLAND.nb++; } }
   if (FLAND.bt < FLAND.blendT && FLAND.snap && FLAND.snap.rc === rc) { const u = FLAND.bt / FLAND.blendT, w = 1 - u * u * (3 - 2 * u), S = FLAND.snap; B.forEach((b, i) => b.quaternion.slerp(S.q[i], w)); if (rc.hipsB) rc.hipsB.position.lerp(S.p, w); FLAND.bt += dt; }
   else if (FLAND.snap) FLAND.snap.ok = false; }
-function fland(P, dt) { FLAND.calls = (FLAND.calls || 0) + 1; FLAND.lastDt = dt; if (!FLAND.on || !model || selecting) { FLAND.yo = 0; FLAND.d0 = null; return; } const rc = RECS[charId]; flandPose(P, rc, dt);
+/* (his, on 2364: 'she doesn't touch the ground -- she rolls IN THE AIR above an invisible floor') the HEIGHT at the touch: the body above her feet point keeps FALLING
+   (her landing speed + gravity) until it meets the floor -- never held up, never lifted: a drop is carried at the fall speed (FLAND.yo > 0 shrinks to 0 in ~.1 s),
+   a RISE (the stand-up out of the roll) is capped at FLAND.cap a step (FLAND.yo < 0: held DOWN, eased up) */
+function fland(P, dt) { FLAND.calls = (FLAND.calls || 0) + 1; if (!FLAND.on || !model || selecting) { FLAND.yo = 0; FLAND.d0 = null; return; } const rc = RECS[charId];
   const live = !!P.aflip || P.flv != null || (clock - (P.flLandT == null ? -9 : P.flLandT)) < FLAND.win; if (!live || !rc || !rc.hipsB) { FLAND.yo = 0; FLAND.d0 = null; return; }
-  model.updateMatrixWorld(true); const r = rc.hipsB.getWorldPosition(_flipR).y - P.pos.y; FLAND.yo *= Math.exp(-FLAND.decay * dt);
-  if (FLAND.d0 != null && P.grounded) { const D = r + FLAND.yo, dd = D - FLAND.d0; if (Math.abs(dd) > FLAND.cap) FLAND.yo = FLAND.d0 + Math.sign(dd) * FLAND.cap - r; }
-  if (Math.abs(FLAND.yo) > 1e-4) { model.position.y += FLAND.yo; } FLAND.d0 = r + FLAND.yo; }
+  model.updateMatrixWorld(true);
+  /* LAND BY HER LOWEST POINT: the flip turns about her hips (~1 m over her feet point), so a mid-turn touch had the tucked ball ~1 m up when her feet point met the
+     floor. Over the last FLAND.pre s of the fall the drawn body is let down so its LOWEST skin point reaches the floor exactly as she lands */
+  if (P.aflip && !P.grounded && P.vel.y < 0) { const fl = floorBelow(P.pos.x, P.pos.z, P.pos.y + .1), drop = Math.max(0, P.pos.y - fl), tl = (P.vel.y + Math.sqrt(Math.max(0, P.vel.y * P.vel.y + 2 * GRAV * drop))) / GRAV;
+    if (tl < FLAND.pre) { const lo = flandLow(rc) - fl, u = 1 - tl / FLAND.pre, k = u * u * (3 - 2 * u), want = -Math.max(0, lo - (P.pos.y - fl) - .02) * k;   /* the ball's bottom, over the floor, beyond where her feet point already is */
+      if (want < 0) { model.position.y += want; model.updateMatrixWorld(true); } FLAND.air = want; } else FLAND.air = 0; } else if (!P.aflip || P.grounded) FLAND.air = 0;
+  /* ON THE GROUND while the flip rolls (and its carry-on to upright): her lowest skin point is kept ON the floor -- raised if it sinks, let down if it floats --
+     the offset moving at most FLAND.step m a step (from the air's let-down at the touch: continuous); after the roll it eases back to 0 at the same rate */
+  if (P.grounded && (P.aflip || P.flv != null)) { const lo = flandLow(rc) - P.pos.y, want = clamp(-lo, -2, 2); if (P.flLandF2) FLAND.yo = want; /* the touch: exactly on the floor (the air's let-down had her lowest point there a frame ago) */ else FLAND.yo += clamp(want - FLAND.yo, -FLAND.step, FLAND.step); }
+  else if (P.grounded) FLAND.yo += clamp(-FLAND.yo, -FLAND.step * .5, FLAND.step * .5); else FLAND.yo = 0;
+  P.flLandF2 = false;
+  if (!P.grounded) FLAND.airLast = FLAND.air || 0;
+  if (Math.abs(FLAND.yo) > 1e-4) model.position.y += FLAND.yo; }
 setTimeout(() => { if (window.JAX) window.JAX.fland = FLAND; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'FLIP LAND: ' + (FLAND.on ? 'SMOOTH (the flip carries into the roll, no snap)' : 'OLD'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FLAND.on = !FLAND.on; try { localStorage.setItem('jax.fland', FLAND.on ? 'SMOOTH' : 'OLD'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
 function camPitch(P, dt, portrait) { if (selecting || GF.local) { CAMLK.a = CAMLK.df = 0; return; } const L = CAMLK;
