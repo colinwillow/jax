@@ -1566,6 +1566,7 @@ lookSet(LOOK.mode);
    SANDBOXES: one row per test level. A new sandbox = one row here (id = its ?sb= / query, name, one line of what it is). */
 const SANDBOXES = [
   { q: 'sb=neon01', name: 'NEON DISTRICT', d: 'World 1 remix · Clear the crossing, jump the pink rooftops and power the gravity launchers.' },
+  { q: 'sb=neonwater', name: 'NEON WATER', d: 'the future ocean: a neon-grid sea (waves in the shader), rings where you land / skate / shoot, blasts push a big ring + a glitch; perf MISC: WATER STYLE neon grid / real / mix' },
   { q: 'sb=jet', name: 'JET', d: 'the hover craft parked right in front of her: hold to get on; left stick = fly + turn, right thumb held = up (let go = sink), its x = strafe, push it up = guns; EXIT button to get off' },
   { q: 'sb=bike', name: 'MOTORCYCLE', d: 'the bike track: an oval with banked turns, quarter-pipes, a loop, crates to smash, golems' },
   { q: 'sb=hive', name: 'HIVE BASE', d: 'a wasp base: generators, the core, the lid' },
