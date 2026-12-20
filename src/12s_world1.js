@@ -162,6 +162,7 @@ function w1PropBuild(S) { const V = S.T.prop, O = new THREE.Vector3(...S.O), Wp 
   try { w1PropSkin(S); } catch (e) { console.warn('w1 skin', e); st.skinErr = String(e && e.message); }
   try { w1PropBld(S); } catch (e) { console.warn('w1 bld', e); st.bldErr = String(e && e.message); }
   try { w1PropStreet(S); } catch (e) { console.warn('w1 street', e); st.streetErr = String(e && e.message); }
+  try { w1PropBricks(S); } catch (e) { console.warn('w1 bricks', e); st.brickErr = String(e && e.message); }
   try { warmObj(g); } catch (e) {}
   st.hubL = (typeof LCH !== 'undefined' && LCH.list.find(L => L.id === 'hub' || L.id === S.id + ':hub')) || null;
   try { secListen(S, 'w1bpSeal', d => { if (d && d.open && st.seal) w1PropBoom(st.sealC.clone(), 99); }); } catch (e) {}   /* the props worker's brick SHELL round the seal (12s_w1props): a hole blown low in it opens the generator too */ if (st.hubL) lchLive(st.hubL, false); }
@@ -227,6 +228,13 @@ function w1PropStreet(S) { if (typeof w1skSub !== 'function') return; const O = 
   const lay = (sub, x, z, rotY = 0) => { for (const f of Object.keys(sub.geos)) for (const g of sub.geos[f]) { const c = g.clone(); if (rotY) c.rotateY(rotY); c.translate(O[0] + x, O[1] + top + .02, O[2] + z); G[f].push(c); } };
   lay(w1skSub('street', { len: 32 }), 18, -80); lay(w1skSub('crossing'), 18, -55);
   const M = w1skMesh(G, 'world1 start street'); scene.add(M.group); S.prop.street = M; S.prop.streetStat = { draws: M.draws, tris: M.tris }; }
+/* the START CORNER's orange BRICK walls (Colin's concept: walls you blast through): the props worker's breakable brick cells (12s_w1props w1bpWall, its orange
+   brick family), ragged tops (bricks knocked off the top courses), only the bottom course anchored (a floating platform: no ground under it). On the first street:
+   a wall on the west sidewalk, a broken one on the east, a low one across part of the road (cover for the first fight). [x0, z0, x1, z1, h, seed], sector frame. */
+const W1PROP_BRK = [[9, -87, 16, -86, 3.5, 11], [-1, -91, 9, -90, 3, 3], [27, -71, 36, -70, 3.5, 5], [10, -64, 16, -63, 1.5, 7]];   /* the first: across the road's left half, in the start view (blast it or go round) */
+function w1PropBricks(S) { if (typeof w1bpWall !== 'function') return; const O = S.O, top = S.T.prop.bodies.find(b => b.arm === 'purple').max[1]; S.prop.bricks = [];
+  for (const [x0, z0, x1, z1, h, seed] of W1PROP_BRK) { const gx = x1 - x0 > z1 - z0;
+    S.prop.bricks.push(w1bpWall(O[0] + x0, O[2] + z0, O[0] + x1, O[2] + z1, O[1] + top, O[1] + top + h, { anchorBase: true, gaps: (i, j, k, I, J, K) => { const a = gx ? i : k, hh = w1bpH(a + seed * 31, k + i, seed); return (j === J - 1 && hh < .34) || (j === J - 2 && hh < .07 && w1bpH(a, 9, seed) < .5) || (j >= J - 3 && w1bpH(a * .21, 3, seed) < .16); } })); } }
 function w1PropNeed(S, k) { const st = S.prop; if (k.startsWith('beat:')) return S.done.has(k.slice(5)); if (k === 'seal') return !st.seal; if (k === 'cell') return st.cell; if (k === 'plates') return st.plates.every(Boolean); return false; }
 function w1PropLog(S, what) { S.prop.log.push([+clock.toFixed(1), what]); if (S.prop.log.length > 24) S.prop.log.shift(); }
 function w1PropTick(S, P, dt) { const st = S.prop; if (!st) return; const p = P.pos, near = (q, r) => p.distanceTo(q) < r;

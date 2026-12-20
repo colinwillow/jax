@@ -1,0 +1,115 @@
+{
+ "tag": "b4",
+ "errors": [],
+ "cams": {
+  "pad": {
+   "off": {
+    "draws": 260,
+    "tris": 378737
+   },
+   "on": {
+    "draws": 267,
+    "tris": 408509
+   }
+  },
+  "blade": {
+   "off": {
+    "draws": 297,
+    "tris": 374642
+   },
+   "on": {
+    "draws": 317,
+    "tris": 418728
+   }
+  },
+  "street": {
+   "off": {
+    "draws": 344,
+    "tris": 460066
+   },
+   "on": {
+    "draws": 351,
+    "tris": 477726
+   }
+  },
+  "wide": {
+   "off": {
+    "draws": 516,
+    "tris": 451915
+   },
+   "on": {
+    "draws": 528,
+    "tris": 540441
+   }
+  },
+  "hub": {
+   "off": {
+    "draws": 255,
+    "tris": 346661
+   },
+   "on": {
+    "draws": 259,
+    "tris": 376842
+   }
+  },
+  "drop": {
+   "off": {
+    "draws": 310,
+    "tris": 313144
+   },
+   "on": {
+    "draws": 319,
+    "tris": 344244
+   }
+  }
+ },
+ "setup": {
+  "err": null,
+  "skin": {
+   "draws": 4,
+   "tris": 20684
+  },
+  "skinErr": null,
+  "bld": [
+   {
+    "houses": 6,
+    "draws": 19,
+    "tris": 76642,
+    "ms": 651.5,
+    "snap": 0
+   },
+   {
+    "houses": 3,
+    "draws": 14,
+    "tris": 29336,
+    "ms": 102.3,
+    "snap": 0
+   }
+  ],
+  "bldErr": null,
+  "street": {
+   "draws": 4,
+   "tris": 4156
+  },
+  "streetErr": null,
+  "bricks": [
+   {
+    "sid": 25,
+    "n": 150
+   },
+   {
+    "sid": 26,
+    "n": 201
+   },
+   {
+    "sid": 27,
+    "n": 225
+   },
+   {
+    "sid": 28,
+    "n": 56
+   }
+  ],
+  "brickErr": null
+ }
+}
