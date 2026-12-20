@@ -1,0 +1,83 @@
+# CITY: METRO -- districts + a sky section (PLAN, Dec 20 2026, step 1, nothing built)
+
+Colin, after falling off a World 1 sandbox into the city: "holy shit, there's a whole earth down here ... we have a pretty well developed city.
+Keep developing the city: urban areas, an underground area, a race track or highway system, a city centre."
+The shape is a Metroidvania:
+- you jack in and explore while the city lays itself out;
+- you SEE a whole floating section in the sky (several platforms, a ball, connective pieces, like World 1's propeller);
+- you drive, fly or skate over, can't reach it, spot a LAUNCHER, climb a building to it, and it fires you up to the section's start.
+
+Map sketch: `images/metro/metro_plan.png` (1 px = 1 m, N up, the hub at (0, 0), with an elevation of the launch route on the right).
+
+## Where it lives
+
+- **A separate city mode, `?sb=metro`** (SANDBOXES / DEV PLACES row "CITY: METRO"). It uses the same copy-and-swap as CITY 2:
+  - a copy of the chunk generator takes the `genChunkG` binding only under `?sb=metro`;
+  - the story city (`01_world`, `02_mega`) stays byte-for-byte.
+- **Every district reuses what exists:**
+  - the story city's generator for towers and blocks;
+  - the CITY 2 tile registry (13 tiles) as each district's lot pool;
+  - the jump kit, rails, vert walls, skyways and tunnels;
+  - World 1's sector builder for the sky.
+- Breakable blocks everywhere, as now.
+
+## The districts (one page)
+
+| district | where (m) | size | what makes it distinct | its lot pool (CITY 2 tiles + the city generator) | verbs | landmark | enemies |
+|---|---|---|---|---|---|---|---|
+| **CITY CENTRE** | the hub, \|x\|,\|z\| < 176 | 11 x 11 chunks | the densest, tallest blocks round the hub plaza and its 4 avenues; the jack-in courtyard on its N edge | the city generator in SKYLINE mode (cityBlock, maxT 6+), OUTPOST, TOWER | wall-run, roof to roof, the avenues | the hub plaza + its towers | golems at street level, wasps high |
+| **SKYLINE** | north, z -560..-256 | 14 x 10 | tower canyons, narrow gaps, sky rails tower to tower | the city generator (tall), TOWER, ROPE | wall-run chains, rails, jet | the tallest crowned tower | snipers / wasps |
+| **SKATE YARD** | east, x 256..560 | 10 x 14 | wide open lots, lines to ride | SKATE, BOWL, ROADWAY, STAIRS, the jump kit x3, street rails | skate, kick, grind, bike | a big bowl + launch set piece | light ground |
+| **FACTORY / WORKS** | west, x -560..-256 | 10 x 14 | belts, smelters, collapsing walkways, hazard tape | CONVEYOR, COLLAPSE, BREAK, MOVPLAT, STAIRS, the city's industrial theme | ride the belts, cross the breakaways | the smelter stack | robots, spiders |
+| **PARK + WATER** | south, z 256..560 | 14 x 10 | low, green, water, wind turbines, open sky; **the sky section hangs over it** | POND, WIND, ROPE, TOWER, low blocks | climb, walk, look up | the LAUNCH TOWER | flyers circling the section |
+| **URBAN RING** | between all of the above, to \|x\|,\|z\| 480 | the rest | today's Hazard City mix (WORKS) | the city generator as today | everything | today's landmark grid | today's mix |
+| **RING HIGHWAY** (race track) | a square loop at \|x\| or \|z\| = 384, round corners | ~2.6 km a lap | elevated 10 m, 16 m wide, on-ramps at the 4 avenue crossings, the 4 avenues as spokes | the skyway builder (`HW`) widened, + a lap timer | ride, drive the truck, skate fast | the 4 on-ramp gantries | none on the deck |
+| **METRO** (underground) | under the 2 avenues, 5 stations | 2 x 1.3 km | the tunnel builder (`01b_under`, ugChunk) grown into a line: platforms at the stations, a manhole stair down at each | tunnels + station rooms | drop down, run, come up elsewhere | station signs | a few in the dark (x-ray) |
+
+The pace rule (Mario Galaxy: quick varied beats): each district is about a minute across at a run. A landmark every 160 m cell. Its verbs change
+at every district edge. A seam chunk blends two pools, so there's no hard wall.
+
+## The sky section + its launcher route
+
+- **What she sees:** World 1's **PROPELLER** sector (four 64 m gravity blades round the 48 m gravity cube, the sphere off the orange blade) floating
+  **130-250 m** over the PARK district, about 550 m south of the jack-in.
+  - She spawns facing south, so it's straight ahead on the first frame.
+  - It draws with its own long fog curve (a silhouette with lit edges from anywhere in the centre). The city's 110 m fog would hide it otherwise.
+- **The route:**
+  - She heads south (on foot, skates, bike, truck or jet), past the ring highway, into the park.
+  - She can't reach it on her own: the jetpack tops out at 46 m. **The jet vehicle has no altitude cap that I could find**, so in metro mode it
+    needs a ceiling (a stall at ~60 m, the engines sputtering) or it skips the launcher. Colin's call; my default is the ceiling.
+  - She spots the **LAUNCH TOWER**, a 40 m tower at (96, 300) with a pink beam pointing up at the section.
+  - She climbs it: a switchback scaffold stair (CITY 2's stair kit) to 20 m, then two wall-run faces with ledges to the roof (sized from
+    MOVE_TABLE).
+  - On the roof, World 1's own **LAUNCHER** (`12s_w1launch`) fires her on a real arc (apex +18 m, ~4.5 s, the steer + barrel roll + speed lines
+    as in World 1) onto the section's START pad at +130 m.
+- **Falling off the section** lands her back in the city: the PARK is the floor, and she glides down in the launcher's glide. No death.
+- **Coming back down:** the section's EXIT lift, retargeted to the city centre's plaza. Or just jump.
+
+## Step 2 (one build, after the OK)
+
+1. `?sb=metro`, the mode with:
+   - a copied generator;
+   - the district map above, with only the **CITY CENTRE** district filled (its pool and recipe);
+   - every other district stays today's city mix for now.
+2. The **LAUNCH TOWER** (built at the CENTRE's south edge for step 2) + World 1's launcher on its roof.
+3. **World 1's PROPELLER sector** instanced over it at +130 m (`secBuild(W1T, { origin, rot, story: false })`) with a new **sky mode**:
+   - the city stays on (no chunk skip, no void floor, no space look);
+   - a fall lands in the city;
+   - the section's own long fog.
+   - This is the risky part: World 1's systems key on `W1.on`. They need a `W1.sky` path that keeps the city. It's gated on its own switch, and
+     the World 1 sandbox stays as it is.
+4. Frames:
+   - the first frame at jack-in (the section in the sky);
+   - the tower from the street;
+   - the climb;
+   - the flight;
+   - the landing on the section;
+   - a look down at the city.
+   - Draws, both in the city and on the section.
+
+## Later builds (one district each)
+
+SKATE YARD → FACTORY → PARK (+ the tower moves to (96, 300)) → RING HIGHWAY (+ a lap timer) → METRO → SKYLINE, then more sections (Sector 02 above the
+first, one over the skate yard).
