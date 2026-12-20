@@ -605,3 +605,13 @@ Colin: the pads are "scattered round the perimeter, you wouldn't even know they'
 - Framing: the dive camera looks CONSD.lookDn (8, was 14) m under her, so she rides the middle of the frame, not the top edge under the HUD.
 - Black box: "HUB drop START" / "HUB drop LANDED" lines (visible, opacity, in scene, clip plane, alt / y) in SYS.spikes + jax.hubLog. Opacity = her BODY (skinned meshes); her X-RAY see-through-walls silhouette (0.55 by design) and the shadow / shell layers are left out (they read as 0.55 in 2315). Measured: opacity 1 at START and LANDED.
 - Evidence: images/feedback/skydive_hero_visible_before_after.jpg (World 1 drop, two moments: before = no hero, after = her), images/feedback/skydive_hero_framed.jpg.
+
+## THE SIGIL PAD (src/12u_sigilpad.js, sandbox ?sb=sigilpad)
+A real platform built from the loading sigil's pieces (refs images/reference/sigil_pad/), not a decal. Reusable: `sigPadMake({ seed, R, colA, colB, beads, dots })`
+returns a pad object (`root` to add to the scene, `col` a STATIC box that rides the dip, ticked by `sigPadTick(pad, dt, player)` for every pad in `SIGPAD.list`).
+- Pieces: deck (her floor), 3 outer bars, 3 corner triangles, tick band + rune ring (counter-rotating groups), bead ring, outer dot ring, pink reticle (6 arcs,
+  4 studs, hub), one LineSegments of lasers (inner triangle, corner tethers, spokes), 3 additive thruster cones under the corners. All repeats instanced;
+  4 materials + 1 line material, compiled at build (`renderer.compile`), ~17 draws.
+- Land: a damped spring (k 45, c 5: one visible bounce) kicked by her fall speed x RECOIL, tipped toward the landing point; thrust flares with the dip. Then EXPAND (staggered per
+  piece, `delay` table, a small overshoot); step off -> close after .35 s, over `closeT`. Sounds: imp_metal + servo + liftUp on the land, liftDown on the close.
+- Perf SIGIL PAD: RE-LAND, EXPAND SPEED (.6/.9/1.3 s), RECOIL (SOFT/MEDIUM/STRONG), STATE (AUTO/CLOSED/OPEN). Debug `JAX.sigpad` (stat, reland, cam, state, make).
