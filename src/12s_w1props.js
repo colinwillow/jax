@@ -18,6 +18,7 @@ var W1BP = { on: /[?&]sb=w1props\b/.test(location.search), site: [-4000, 4000], 
   flick: (() => { try { return localStorage.getItem('jax.w1bpFlick') !== 'OFF'; } catch (e) { return true; } })(),
   react: (() => { try { return localStorage.getItem('jax.w1bpReact') !== 'OFF'; } catch (e) { return true; } })(),
   scorch: (() => { try { return localStorage.getItem('jax.w1bpScorch') !== 'OFF'; } catch (e) { return true; } })(),
+  lodOn: (() => { try { return localStorage.getItem('jax.w1bpLod') !== 'OFF'; } catch (e) { return true; } })(),
   graf: (() => { try { return localStorage.getItem('jax.w1bpGraf') !== 'OFF'; } catch (e) { return true; } })() };   /* (Colin) the block ACCENT splats on the bricks: ON by default */
 W1BP.act = W1BP.on || (typeof W1 !== 'undefined' && W1.on);   /* only World 1 + the sandbox load any of this (textures, materials, the brick family): the city is untouched */
 // ---- the shared ATLAS (textures/w1/props_atlas.webp, 4 x 4 tiles, tools/w1props_prompt.json): tile k = column k % 4, row k / 4 from the top
@@ -27,7 +28,7 @@ function w1bpMats() { if (W1BP.M) return W1BP.M; const tl = (f, srgb = true) => 
   const atlas = tl('props_atlas.webp'), holo = tl('holo_atlas.webp'), sc = w1bpScorchTex();
   W1BP.M = { atlas, holoT: holo,
     body: new THREE.MeshStandardMaterial({ map: atlas, vertexColors: true, roughness: .7, metalness: .3 }),
-    wet: new THREE.MeshStandardMaterial({ map: atlas, vertexColors: true, roughness: .06, metalness: .75 }),   /* (the body program: roughness / metalness are uniforms) */
+    wet: new THREE.MeshStandardMaterial({ map: atlas, vertexColors: true, roughness: .03, metalness: 1 }),   /* (the body program: roughness / metalness are uniforms) */
     glow: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
     holo: new THREE.MeshBasicMaterial({ map: holo, vertexColors: true, toneMapped: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
     scorch: new THREE.MeshBasicMaterial({ map: sc, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }) };
@@ -138,12 +139,21 @@ const W1BPK = {
 /* PUDDLE: a flat irregular wet patch on the painted wet-asphalt tile (its neon streaks), glossy (the sky / env in it): the body program, its own roughness */
 W1BPK.puddle = { tags: [], bodyMat: 'wet', build(K, o = {}) { const [L, Wd] = [[3.4, 2.2], [2.6, 1.5], [4.2, 1.4], [1.8, 1.2]][(o.seed || 0) % 4]; let s = (o.seed || 0) * 31 + 7;   /* four shapes (o.seed) */ const r = () => (s = (s * 16807) % 2147483647) / 2147483647, sh = new THREE.Shape();
   for (let i = 0; i <= 28; i++) { const a = i / 28 * 6.2832, k = .78 + .22 * Math.sin(a * 3 + r() * 2) * (.6 + .4 * r()), x = Math.cos(a) * L / 2 * k, y = Math.sin(a) * Wd / 2 * k; i ? sh.lineTo(x, y) : sh.moveTo(x, y); }
-  const g = new THREE.ShapeGeometry(sh, 2); g.rotateX(-Math.PI / 2); g.translate(0, .014, 0); K.body.push(w1bpPrep(g, W1BPT.wet, [1.3, 1.25, 1.5])); g.dispose();   /* the water: brighter + bluer than the road it sits on */
-  const rim = g.clone(); rim.scale(1.12, 1, 1.16); rim.translate(0, -.005, 0); K.body.push(w1bpPrep(rim, W1BPT.wet, [.42, .4, .5])); } };   /* its darker soaked edge */
+  const g = new THREE.ShapeGeometry(sh, 2); g.rotateX(-Math.PI / 2); g.translate(0, .014, 0); K.body.push(w1bpPrep(g, W1BPT.wet, [.95, 1, 1.3])); g.dispose();   /* the water: brighter + bluer than the road it sits on */
+  const rim = g.clone(); rim.scale(1.12, 1, 1.16); rim.translate(0, -.005, 0); K.body.push(w1bpPrep(rim, W1BPT.concrete, [.55, .52, .66])); } };   /* its darker soaked edge */
 /* LID: the loot crate's lid, its origin on the HINGE (the back top edge): it flips open */
 W1BPK.lid = { part: true, build(K) { K.box(1.12, .1, 1.12, W1BPT.crate, 0, .05, .56, { c: .025 }); K.box(.8, .05, .1, W1BPT.hazard, 0, .11, .56, { c: .015 });
   for (const sx of [-1, 1]) for (const sz of [0, 1]) K.box(.17, .14, .17, W1BPT.orange, sx * .49, .06, sz ? 1.05 : .07, { c: .03 }); K.gbox(.5, .03, .02, W1BPC.cyan, 0, .06, 1.125); for (let i = -1; i <= 1; i++) K.cyl(.035, .035, .16, W1BPT.steel, i * .35, .02, 0, { n: 8, rz: Math.PI / 2 }); } };
 /* POST: a barrier's end post (.6 x 3.4 x .6): a concrete body, hazard bands, a bolted base, an amber BEACON on top that blinks; cover */
+/* the FAR parts (past 45 m): the same silhouette + the same glows, a fraction of the triangles */
+W1BPK.lampF = { part: true, build(K, o = {}) { const C = W1BPC[o.col || 'cyan']; K.cyl(.3, .34, .32, W1BPT.metal, 0, .16, 0, { n: 6 }); K.cyl(.08, .1, 4.6, W1BPT.steel, 0, 2.72, 0, { n: 5 });
+  K.tube(new THREE.CubicBezierCurve3(new THREE.Vector3(0, 4.95, 0), new THREE.Vector3(0, 5.7, 0), new THREE.Vector3(0, 5.75, .7), new THREE.Vector3(0, 5.42, 1.32)), .07, W1BPT.steel, { seg: 5, rs: 4 });
+  K.box(.36, .14, .86, W1BPT.metal, 0, 5.3, 1.6, { rx: .28, c: .001 }); const d = new THREE.Vector3(0, -Math.cos(.28), Math.sin(.28)), tc = new THREE.Vector3(0, 5.3, 1.6).addScaledVector(d, .09);
+  K.gbox(.12, .06, .74, C, tc.x, tc.y, tc.z, { rx: .28 }); K.gbox(.04, 1.6, .04, C, 0, 2.6, .1); } };
+W1BPK.holoF = { part: true, build(K, o = {}) { const q = o.face ?? 0, C = W1BPC[o.col || (q === 1 || q === 3 ? 'pink' : 'cyan')], W = 1.5, H = 1.0, y0 = 1.25;
+  K.box(1.7, .55, .5, W1BPT.metal, 0, .275, 0, { c: .001 }); for (const s of [-1, 1]) K.box(.09, H + .9, .09, W1BPT.steel, s * (W / 2 + .06), .5 + (H + .9) / 2, 0, { c: .001 }); for (const y of [y0 - .03, y0 + H + .03]) K.gbox(W, .03, .02, C, 0, y, 0);
+  const g = new THREE.PlaneGeometry(W, H), U = g.attributes.uv, c = q % 2, r = q >> 1; for (let i = 0; i < U.count; i++) U.setXY(i, (c + U.getX(i)) / 2, 1 - (r + 1 - U.getY(i)) / 2); K.holo.push(w1bpPrep(g, -1, [1, 1, 1], w1bpM(0, y0 + H / 2, 0))); } };
+W1BPK.lamp.far = 'lampF'; W1BPK.holo.far = 'holoF';
 W1BPK.post = { tags: ['cover'], box: [.6, 3.4, .6], build(K, o = {}) { const C = W1BPC[o.col || 'amber'];
   K.box(.74, .26, .74, W1BPT.metal, 0, .13, 0, { c: .04 }); for (const sx of [-1, 1]) for (const sz of [-1, 1]) K.cyl(.03, .03, .05, W1BPT.steel, sx * .3, .27, sz * .3, { n: 6 });
   K.box(.56, 2.9, .56, W1BPT.concrete, 0, .26 + 1.45, 0, { c: .05 }); for (const y of [.75, 2.55]) K.box(.6, .32, .6, W1BPT.hazard, 0, y, 0, { c: .03 });
@@ -163,20 +173,32 @@ function w1bpKind(id, o = {}) { const key = id + (o.loot ? ':loot' : '') + (o.co
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); if (layer !== 'body') { m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3); m.instanceColor.setUsage(THREE.DynamicDrawUsage); }
     m.frustumCulled = false; m.visible = false; m.userData.w1bp = 1; scene.add(m); Kd.meshes[layer] = m; Kd.tris += g.attributes.position.count / 3; }
   Kd.box = new THREE.Box3(); return Kd; }
-function w1bpCull(Kd) { /* the pool's bounds = its instances (+ margin): frustum culling works on the whole pool */ const b = Kd.box; b.makeEmpty(); for (const R of W1BP.recs) if (R.Kd === Kd) { b.expandByPoint(R.p); } if (b.isEmpty()) return; b.expandByScalar(7);
+function w1bpCull(Kd) { /* the pool's bounds = its instances (+ margin): frustum culling works on the whole pool */ const b = Kd.box; b.makeEmpty(); for (const R of W1BP.recs) for (const Q of [R, R.lod, R.fan, R.lid]) if (Q && Q.Kd === Kd) b.expandByPoint(Q.p);   /* (+ the sub-parts: far LOD, fan, lid) */ if (b.isEmpty()) return; b.expandByScalar(7);
   for (const m of Object.values(Kd.meshes)) { if (!m.boundingSphere) m.boundingSphere = new THREE.Sphere(); b.getBoundingSphere(m.boundingSphere); m.frustumCulled = true; } }
 // ---- PLACE one part (world frame). Returns its record: { id, Kd, i, p, ry, st (its STATIC box), tags, hit, jolt }
 function w1bpPlace(id, x, y, z, ry = 0, o = {}) { const D = W1BPK[id]; if (!D) throw new Error('w1bp: no part ' + id); const Kd = w1bpKind(id, o); if (Kd.n >= Kd.cap) return null;
   const R = { id, Kd, i: Kd.n++, p: new THREE.Vector3(x, y, z), ry, o, tags: (o.tags || D.tags || []).slice(), hit: 0, jolt: 0, ph: Math.random() * 100, broke: o.broke || 0, sc: o.scale ? new THREE.Vector3(o.scale, o.scale, o.scale) : null };
-  W1BP.recs.push(R); w1bpPose(R); for (const m of Object.values(Kd.meshes)) { m.count = Kd.n; m.visible = true; }
+  W1BP.recs.push(R); (Kd.slot || (Kd.slot = []))[R.i] = R; Kd.vis = Kd.vis || 0; w1bpVis(R, true); w1bpPose(R); for (const m of Object.values(Kd.meshes)) m.visible = true;
   if (D.box && o.solid !== false) { const k = o.scale || 1, [w, h, d] = D.box.map(v => v * k), q = Math.abs(Math.sin(ry)) > .7, hw = (q ? d : w) / 2, hd = (q ? w : d) / 2;   /* quarter turns: the box swaps its sides (colliders are axis-aligned) */
     R.st = { min: new THREE.Vector3(x - hw, y, z - hd), max: new THREE.Vector3(x + hw, y + h, z + hd), m: null, surf: 'metal', w1bp: R }; STATIC.push(R.st); }
   if (id === 'vent') { R.fan = w1bpPlace('fan', x, y + .3, z, 0, { solid: false }); W1BP.recs.splice(W1BP.recs.indexOf(R.fan), 1); R.fan.vent = R; }
+  if (D.far && !o.noLod) { R.lod = w1bpPlace(D.far, x, y, z, ry, Object.assign({}, o, { solid: false, noLod: true })); W1BP.recs.splice(W1BP.recs.indexOf(R.lod), 1); w1bpVis(R.lod, false); }
   if (id === 'crate' && o.loot) { R.hp = o.hp || 3; R.open = 0; R.tags.push('pickup'); R.lid = w1bpPlace('lid', x, y + 1.1, z, ry, { solid: false }); W1BP.recs.splice(W1BP.recs.indexOf(R.lid), 1); w1bpLid(R, 0); }
-  w1bpCull(Kd); return R; }
+  w1bpCull(Kd); for (const Q of [R.lod, R.fan, R.lid]) if (Q) w1bpCull(Q.Kd); return R; }
+/* the pose; a part with a FAR LOD (R.lod: its far record) shows exactly one of the two (the other's instance scaled to nothing) */
 function w1bpPose(R, extra) { const Kd = R.Kd; _w1bpE.set(0, R.ry, 0); _w1bpQ.setFromEuler(_w1bpE); if (extra) _w1bpQ.multiply(extra); _w1bpM.compose(R.p, _w1bpQ, R.sc || _w1bpS);
-  for (const m of Object.values(Kd.meshes)) { m.setMatrixAt(R.i, _w1bpM); m.instanceMatrix.needsUpdate = true; } }
-function w1bpTint(R, layer, col, k) { const m = R.Kd.meshes[layer]; if (!m || !m.instanceColor) return; m.instanceColor.setXYZ(R.i, col[0] * k, col[1] * k, col[2] * k); m.instanceColor.needsUpdate = true; }
+  for (const m of Object.values(Kd.meshes)) { m.setMatrixAt(R.i, _w1bpM); m.instanceMatrix.needsUpdate = true; }
+  if (R.lod) for (const m of Object.values(R.lod.Kd.meshes)) { m.setMatrixAt(R.lod.i, _w1bpM); m.instanceMatrix.needsUpdate = true; } }
+/* SHOW / HIDE one instance: the pool keeps its shown instances first (slots 0..vis-1) and draws only those (mesh.count = vis): a hidden one costs nothing */
+function w1bpVis(R, on) { const Kd = R.Kd, shown = R.i < Kd.vis; if (shown === on) return; const j = on ? Kd.vis : Kd.vis - 1, Q = Kd.slot[j];
+  if (Q !== R) { for (const m of Object.values(Kd.meshes)) { const c = m.instanceColor; if (!c) continue; const a = [c.getX(j), c.getY(j), c.getZ(j)]; c.setXYZ(j, c.getX(R.i), c.getY(R.i), c.getZ(R.i)); c.setXYZ(R.i, ...a); c.needsUpdate = true; }
+    Kd.slot[j] = R; Kd.slot[R.i] = Q; Q.i = R.i; R.i = j; for (const P of W1BP.recs) if (P.lod === Q || P === Q) { w1bpPose(P); break; } if (Q.fan || Q.lid || !W1BP.recs.includes(Q)) w1bpPoseOne(Q); }
+  Kd.vis += on ? 1 : -1; for (const m of Object.values(Kd.meshes)) m.count = Kd.vis; w1bpPoseOne(R); }
+function w1bpPoseOne(R) { _w1bpE.set(0, R.ry, 0); _w1bpQ.setFromEuler(_w1bpE); _w1bpM.compose(R.p, _w1bpQ, R.sc || _w1bpS); for (const m of Object.values(R.Kd.meshes)) { m.setMatrixAt(R.i, _w1bpM); m.instanceMatrix.needsUpdate = true; } }
+function w1bpTint(R, layer, col, k) { for (const Q of R.lod ? [R, R.lod] : [R]) { const m = Q.Kd.meshes[layer]; if (!m || !m.instanceColor) continue; m.instanceColor.setXYZ(Q.i, col[0] * k, col[1] * k, col[2] * k); m.instanceColor.needsUpdate = true; } }
+/* FAR LOD: past W1BPS.lodD m from the camera (hysteresis 4 m) a lamp / holo sign swaps to its far part (checked 4x a second) */
+function w1bpLod() { if (!W1BP.lodOn && !W1BP.lodWas) return; W1BP.lodWas = W1BP.lodOn; const c = camera.position, D = W1BPS.lodD; let n = 0;
+  for (const R of W1BP.recs) { if (!R.lod) continue; const d = c.distanceTo(R.p), far = W1BP.lodOn && (R.isFar ? d > D - 4 : d > D + 4); if (far !== !!R.isFar) { R.isFar = far; w1bpVis(R, !far); w1bpVis(R.lod, far); } if (R.isFar) n++; } W1BP.nFar = n; }
 // ---- CABLES: catenary-ish sags between anchor points, all of a set merged into one instanced draw (count 1) + DATA BEADS that run along them (one draw)
 function w1bpCables(spans) { const K = w1bpKit(), M = w1bpMats(), set = { curves: [] };
   for (const [a, b, sag = 1.2, col = 'pink'] of spans) { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), mid = A.clone().lerp(B, .5); mid.y -= sag * 2; const c = new THREE.QuadraticBezierCurve3(A, mid, B), L = A.distanceTo(B);
@@ -190,7 +212,7 @@ function w1bpCables(spans) { const K = w1bpKit(), M = w1bpMats(), set = { curves
   set.curves.forEach((C, i) => { for (let k = 0; k < 2; k++) { const c = W1BPC[C.col]; set.beads.setColorAt(i * 2 + k, _w1bpC.setRGB(c[0] * 1.3, c[1] * 1.3, c[2] * 1.3)); } });
   (W1BP.cables || (W1BP.cables = [])).push(set); return set; }
 // ---- SCORCH decals (pooled, the oldest re-used) + BURNS (a blown barrel's fire, burning down over BURN s)
-const W1BPS = { cap: 24, i: 0, burnT: 7, rub: 18 };
+const W1BPS = { cap: 24, i: 0, burnT: 7, rub: 18, lodD: 45 };
 function w1bpScorch(x, y, z, s = 2.6) { if (!W1BP.scorch) return; const M = w1bpMats(); if (!W1BP.sc) { const g = new THREE.PlaneGeometry(1, 1); g.rotateX(-Math.PI / 2); const m = W1BP.sc = new THREE.InstancedMesh(g, M.scorch, W1BPS.cap);
     m.count = 0; m.frustumCulled = false; m.renderOrder = 3; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.name = 'w1bp scorch'; m.userData.w1bp = 1; scene.add(m); }
   const m = W1BP.sc, i = W1BPS.i; W1BPS.i = (i + 1) % W1BPS.cap; m.count = Math.max(m.count, i + 1); _w1bpE.set(0, Math.random() * 6.283, 0); _w1bpQ.setFromEuler(_w1bpE); _w1bpM.compose(_w1bpV.set(x, y + .02 + i * .0004, z), _w1bpQ, new THREE.Vector3(s, 1, s)); m.setMatrixAt(i, _w1bpM); m.instanceMatrix.needsUpdate = true; }
@@ -298,7 +320,7 @@ if (W1BP.act) {
 // ---- THE TICK: lamp flicker, fans, holo flicker + scroll, cable beads, jolts, burns
 /* W1 BRICK GRAFFITI: the accent layer's density for the BRICK material only (its own uAc0.x, a uniform: no program change); re-applied once a second (it compiles late) */
 function w1bpGraf() { const F = FAM[W1BRK.fam]; if (!F) return; try { const u = renderer.properties.get(F.material).uniforms; if (!u || !u.uAc0) return; const v = u.uAc0.value; if (F.userData.acD == null) F.userData.acD = v.x; v.x = W1BP.graf ? F.userData.acD : 0; } catch (e) {} }
-function w1bpTick(dt) { W1BP.t += dt; const t = W1BP.t, M = W1BP.M; if (!M) return; if ((W1BP.gT = (W1BP.gT || 0) - dt) <= 0) { W1BP.gT = 1; w1bpGraf(); }
+function w1bpTick(dt) { W1BP.t += dt; const t = W1BP.t, M = W1BP.M; if (!M) return; if ((W1BP.lT = (W1BP.lT || 0) - dt) <= 0) { W1BP.lT = .25; w1bpLod(); } if ((W1BP.gT = (W1BP.gT || 0) - dt) <= 0) { W1BP.gT = 1; w1bpGraf(); }
   for (const R of W1BP.recs) { const id = R.id;
     if (R.jolt > .01) { R.jolt = Math.max(0, R.jolt - dt * 3.2); const a = Math.sin(t * 38 + R.ph) * R.jolt * (id === 'crate' ? .05 : id === 'lamp' ? .025 : .035); _w1bpE.set(a, 0, a * .7); w1bpPose(R, _w1bpQ.clone().setFromEuler(_w1bpE)); }
     else if (R.jolt !== 0) { R.jolt = 0; w1bpPose(R); }
@@ -382,6 +404,7 @@ setTimeout(() => { if (window.JAX) window.JAX.w1bp = { W1BP, place: w1bpPlace, w
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); W1BP[k] = !W1BP[k]; try { localStorage.setItem(key, W1BP[k] ? 'ON' : 'OFF'); } catch (er) {} l(); }); perfRow('MISC', b); };
   row('W1 PROPS FLICKER', 'flick', 'jax.w1bpFlick', 'ON (lamps stutter now and then, holo signs glitch)', 'OFF (steady glows)');
   row('W1 PROPS HIT REACTIONS', 'react', 'jax.w1bpReact', 'ON (shots / blasts: sparks, flicker, jolt, glitch)', 'OFF (sparks only)');
+  row('W1 PROPS FAR LOD', 'lodOn', 'jax.w1bpLod', 'ON (lamps + holo signs past ' + W1BPS.lodD + ' m: the light far part)', 'OFF (always the full part)');
   row('W1 BRICK GRAFFITI', 'graf', 'jax.w1bpGraf', 'ON (the block paint splats on the bricks)', 'OFF (plain painted bricks)');
   row('W1 BLAST SCORCH', 'scorch', 'jax.w1bpScorch', 'ON (scorch marks + scorched bricks near a blast)', 'OFF');
   const d = document.createElement('div'), l = () => { const C = w1bpCost(); d.textContent = 'W1 PROPS (#3 + #4): ' + Object.entries(C).map(([k, c]) => k + ' x' + c.n + ' ' + c.draws + 'd ' + c.tris + 't').join(' | ') + (W1BP.err ? ' | ERR ' + W1BP.err : ''); }; l(); setInterval(l, 2000); perfRow('MISC', d); }, 0);

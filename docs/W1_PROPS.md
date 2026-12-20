@@ -20,7 +20,7 @@ Frames: `node tools/w1bpshot.mjs [out-prefix]` (day + night views of every part,
 | RUBBLE | a heap of broken brick lumps, purple stone slabs, bent rebar, a broken pipe | perch, cover | 1 per shape | 1700 |
 | HOLO SIGN (4 faces) | projector base + posts + an additive holographic screen (textures/w1/holo_atlas.webp: arrow / shop / data / warning), lit frame; flicker, glitches when hit | cover | 3 per face | 418 |
 | CABLES | sagging cables between any anchors, orange sleeves, lit rings, DATA BEADS running along them | -- | 2 per cable set + 1 (beads) | ~520 per span |
-| PUDDLE (4 shapes) | a glossy wet patch on the painted wet-asphalt tile (its neon streaks + the sky in it), a darker soaked rim | -- | 1 per shape | 54 |
+| PUDDLE (4 shapes) | a MIRROR (roughness .03, metal 1: the sky / env in it) over the painted wet-asphalt tile's neon streaks, a soaked concrete rim: darker than the road it sits on, so it reads on the road too | -- | 1 per shape | 54 |
 | SCORCH | a charred decal (pooled 24, the oldest re-used) | -- | 1 | 2 |
 | POST | a barrier end post: concrete body, hazard bands, bolted base, a blinking amber BEACON + strips | cover | 2 | ~700 |
 | REBAR | bent rusted bars bursting from a break, broken concrete at the roots | -- | 1 per shape | ~400 |
@@ -45,6 +45,11 @@ PMREM + the DAY sky, not this part's).
 Also new: a barrier that loses 6+ bricks to a blast leaves RUBBLE heaps at its foot (visual only, at most 18); her MELEE reaches every prop (09 melSweep's
 points against the props' boxes, once per prop per attack: sparks, a metal clank, a hard jolt; it counts on a loot crate).
 
+## FAR LOD (lamps + holo signs)
+Past 45 m from the play camera (4 m hysteresis, checked 4x a second) a lamp swaps to `lampF` (168 tris, the same silhouette + glows) and a holo sign to `holoF`.
+A pool draws only its shown instances (shown first, `mesh.count`), so a hidden one costs nothing; +2 draws per far pool. Measured: 8 lamps far = -3.4k tris on
+screen. Perf MISC: W1 PROPS FAR LOD ON / OFF.
+
 ## The break (reuses the game's block system, not a fork)
 - A brick is a cell: shots / melee / blasts carve it, `collapse` drops what lost its support, the debris is the game's (brick-painted chips that tumble, pile, settle, sink).
 - Bricks are placed at RUN time (not recorded): a broken barrier STAYS broken (no self-rebuild) -- a route opens for good.
@@ -59,9 +64,9 @@ points against the props' boxes, once per prop per attack: sparks, a metal clank
 - Debug: `JAX.w1bp` (W1BP, place, wall, cables, scorch, cost, time).
 
 ## Perf panel (MISC)
-W1 PROPS FLICKER ON / OFF, W1 PROPS HIT REACTIONS ON / OFF, W1 BRICK GRAFFITI ON (default) / OFF (the block accent splats on the bricks only: the brick material's own accent density, a uniform), W1 BLAST SCORCH ON / OFF, and the cost line (every part: count, draws, tris).
+W1 PROPS FLICKER ON / OFF, W1 PROPS HIT REACTIONS ON / OFF, W1 PROPS FAR LOD ON / OFF, W1 BRICK GRAFFITI ON (default) / OFF (the block accent splats on the bricks only: the brick material's own accent density, a uniform), W1 BLAST SCORCH ON / OFF, and the cost line (every part: count, draws, tris).
 
 ## Next steps (each its own build, after his notes)
 1. (done, 2314) the sub-assemblies above.
 2. The structures placed in Sector 01 with the layout worker: barriers that open a path / a shortcut, the barrels at them.
-3. A far LOD for the lamps / holo signs; puddles that read on the wet road.
+3. (done) far LOD + the puddle read.
