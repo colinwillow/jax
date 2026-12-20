@@ -103,3 +103,16 @@ first, one over the skate yard).
 - **Cost:** about 400-420 draws at the jack-in with the section in view (the section isn't culled: it's the landmark), ~210-240 at the tower, ~150
   on the start pad.
 - **Frames:** `images/feedback/metro_step2_route.jpg`.
+
+## Build after step 2 (b2377): the section's FAR version, the EXIT lift, the jack-in spot
+
+- **FAR VERSION:**
+  - Past 240 m from the section (20 m of hysteresis), the detailed sector is hidden and a one-draw impostor shows instead. It's every solid box of the
+    propeller's own data, plus the cube and the sphere, merged and vertex-coloured, with no fog.
+  - The sector's objects are collected exactly at its build (`secBuild` → `w1PropBuild`), so no city mesh is ever hidden with it.
+  - Measured at the jack-in: 259 draws with the far version vs 272 with full detail. **The section was never the big cost:** the 400+ came from the
+    view through the story gate, and the city view alone is ~230 there.
+- **EXIT lift:** in sky mode it lands on the hub plaza (world 0, 0, 14). Measured: grounded there.
+- **The jack-in** in metro is south of the story gate at (0, 0, -36), facing the section down the avenue. The gate's arch and walls blocked the low
+  view, and the start view went from ~420 draws to ~260.
+- Frame: `images/feedback/metro_section_lod.jpg`.

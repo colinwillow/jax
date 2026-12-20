@@ -13,7 +13,7 @@
 //   every other district: today's city (the districts come one a build: docs/CITY_METRO.md "Later builds").
 // Perf MISC: METRO rows. Debug: JAX.metro (M, the launcher, the route numbers).
 const METRO = { on: /[?&]sb=metro\b/.test(location.search), centreR: 5, hubR: 3.5, tower: { cx: 1, cz: 4, H: 40 }, lch: null, fogDone: false, before: null, err: null,
-  pool: ['OUTPOST', 'TOWER'], n: { centre: 0, tiles: 0, tower: 0 }, sectionFog: (() => { try { return localStorage.getItem('jax.metroFog') !== 'ON'; } catch (e) { return true; } })() };
+  pool: ['OUTPOST', 'TOWER'], lodR: 240, det: null, imp: null, far: null, start: [0, .1, -36], placed: false, n: { centre: 0, tiles: 0, tower: 0 }, sectionFog: (() => { try { return localStorage.getItem('jax.metroFog') !== 'ON'; } catch (e) { return true; } })() };
 function mtCentre(cx, cz) { return Math.abs(cx) <= METRO.centreR && Math.abs(cz) <= METRO.centreR; }
 // the LAUNCH TOWER (a lot builder in CITY 2's tile frame: P(u, v) -> world, u / v 0..32 across the chunk)
 function* mtTower(ch, t, P, cs) { const H = METRO.tower.H, c = cs / 2, h0 = 5, b0 = [], b2 = [], b5 = [], b3 = [], b6 = [], GL = [], a0 = c - 5, a1 = c + 5;   /* the core: 10 x 10 m */
@@ -37,22 +37,38 @@ function mtPick(cx, cz) { if (cx === METRO.tower.cx && cz === METRO.tower.cz) re
   if (!mtCentre(cx, cz) || Math.hypot(cx, cz) < METRO.hubR) return null;
   if (c2Hash(cx, cz, 41) > .25) return null; const id = METRO.pool[Math.floor(c2Hash(cx, cz, 42) * METRO.pool.length)], T = CT2T[id]; if (!T) return null; METRO.n.tiles++; return { cx, cz, T, rot: c2Hash(cx, cz, 43) < .5 ? 0 : 1 }; }
 // the sector's look from the city: none of the city's fog on it (its own materials: a material the city also uses is cloned first)
-function mtSectionFog() { if (METRO.fogDone || !W1.inst || !METRO.before) return; METRO.fogDone = true; if (!METRO.sectionFog) return;
+function mtSectionFog() { if (METRO.fogDone || !METRO.before) return; METRO.fogDone = true; METRO.det = scene.children.filter(o => !METRO.before.has(o) && o !== METRO.imp); if (!METRO.sectionFog) return;
   const city = new Set(); for (const o of scene.children) if (METRO.before.has(o)) o.traverse(q => { if (q.material) for (const m of [].concat(q.material)) city.add(m); });
   let n = 0; for (const o of scene.children) { if (METRO.before.has(o)) continue; o.traverse(q => { if (!q.isMesh && !q.isLine && !q.isPoints) return; const mats = [].concat(q.material).map(m => { if (!m || m.fog === false) return m; const mm = city.has(m) ? m.clone() : m; mm.fog = false; mm.needsUpdate = true; n++; return mm; }); q.material = Array.isArray(q.material) ? mats : mats[0]; }); }
   METRO.fogMats = n; }
+// the FAR VERSION of the section (an impostor): every solid box of the propeller's own data (W1PROP, so the layout worker's changes carry through) +
+// the cube + the sphere, merged into ONE vertex-coloured mesh (1 draw), no fog. Past METRO.lodR m from the section the detail is hidden and this shows.
+function mtImpostor() { if (METRO.imp || !W1.inst || typeof W1PROP === 'undefined') return METRO.imp; const S = W1.inst, O = S.O, G = [], col = new THREE.Color();
+  const C = { purple: 0x9a5ae0, green: 0x3ad07a, orange: 0xf08a2a, yellow: 0xf0d03a, chan: 0x5ae8ff, final: 0x9a96b0 }, colOf = m => C[m] ?? C[(m.split('_')[1] || '')] ?? 0x8a86a0;
+  const add = (g, hex) => { g = g.index ? g.toNonIndexed() : g; col.setHex(hex); const n = g.attributes.position.count, a = new Float32Array(n * 3), N = g.attributes.normal;
+    for (let i = 0; i < n; i++) { const k = .72 + .28 * Math.max(0, N.getY(i)) + .1 * N.getX(i); a[i * 3] = col.r * k; a[i * 3 + 1] = col.g * k; a[i * 3 + 2] = col.b * k; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.deleteAttribute('uv'); G.push(g); };
+  for (const b of W1PROP.boxes) { const g = new THREE.BoxGeometry(b[3] - b[0], b[4] - b[1], b[5] - b[2]), [x, z] = secTf(S, (b[0] + b[3]) / 2, (b[2] + b[5]) / 2); g.translate(x, O[1] + (b[1] + b[4]) / 2, z); add(g, colOf(b[6])); }
+  const pc = W1PROP.pieces; if (pc.cube) { const [x, z] = secTf(S, pc.cube.c[0], pc.cube.c[2]), g = new THREE.BoxGeometry(48, 48, 48); g.translate(x, O[1] + pc.cube.c[1], z); add(g, 0x6a5a90); }
+  if (pc.sphere) { const [x, z] = secTf(S, pc.sphere.c[0], pc.sphere.c[2]), g = new THREE.IcosahedronGeometry(typeof W1S_T !== 'undefined' ? W1S_T.R : 40, 2); g.translate(x, O[1] + pc.sphere.c[1], z); add(g, 0x4a9ae0); }
+  const m = new THREE.Mesh(mergeGeometries(G), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, toneMapped: false })); G.forEach(g => g.dispose()); m.name = 'metro section impostor'; m.visible = false; scene.add(m);
+  m.geometry.computeBoundingSphere(); METRO.impC = m.geometry.boundingSphere.center.clone(); METRO.imp = m; return m; }
+function mtLod() { const m = mtImpostor(); if (!m || !METRO.det) return; const d = camera.position.distanceTo(METRO.impC), far = METRO.far === true ? d > METRO.lodR - 20 : d > METRO.lodR;   /* 20 m of hysteresis */
+  if (far === METRO.far) return; METRO.far = far; m.visible = far; for (const o of METRO.det) o.visible = !far; METRO.lodN = (METRO.lodN || 0) + 1; }
 // the tower's launcher: World 1's own, from the roof to the section's START pad (read off the live sector)
 function mtLaunch() { const ch = METRO.towerCh, live = ch && chunks.get(ch.cx + ',' + ch.cz) === ch;
   if (METRO.lch && !live) { try { lchDispose(METRO.lch); } catch (e) {} METRO.lch = null; }
   if (METRO.lch || !live || !W1.inst || typeof lchMake !== 'function') return;
   const S = W1.inst, st = W1T.home || (W1T.vox && W1T.vox.pieces.start.at) || [18, 63, -110], [X, Z] = secTf(S, st[0], st[2]), to = new THREE.Vector3(X, S.O[1] + st[1] + .1, Z);
   METRO.to = to.toArray().map(v => +v.toFixed(1)); METRO.lch = lchMake({ id: 'metro:tower', p: new THREE.Vector3(...METRO.roof).add(new THREE.Vector3(0, .02, 0)), up: new THREE.Vector3(0, 1, 0), to: { p: to, orb: null }, apex: 18, vLand: 18 }); }
-function mtTick(dt) { if (!METRO.on) return; try { if (!W1.inst) METRO.before = new Set(scene.children); else mtSectionFog(); mtLaunch(); if (typeof c2Tick === 'function') c2Tick(dt); }
+function mtTick(dt) { if (!METRO.on) return; try { if (W1.inst) mtLod(); mtLaunch();
+    if (!METRO.placed && !selecting && model && player) { METRO.placed = true; const P = player; if (Math.hypot(P.pos.x - SLICE.spawn[0], P.pos.z - SLICE.spawn[2]) < 6) { P.pos.set(...METRO.start); P.vel.set(0, 0, 0); P.yaw = 0; try { camYaw = 0; } catch (e) {} } }   /* (b2377) the jack-in SOUTH of the story gate (its arch + walls blocked the low view of the section), facing it */ if (typeof c2Tick === 'function') c2Tick(dt); }
   catch (e) { if (!METRO.err) { METRO.err = String(e && e.message || e); console.warn('metro', e); } } }
 if (METRO.on) { genChunkG = c2GenChunkG; c2Pick = mtPick;
+  secBuild = (f => function () { if (!METRO.det) METRO.before = new Set(scene.children); return f.apply(this, arguments); })(secBuild);   /* the scene just before the sector builds ... */
+  w1PropBuild = (f => function () { const r = f.apply(this, arguments); if (METRO.before && !METRO.det) mtSectionFog(); return r; })(w1PropBuild);   /* ... and right after its last builder: exactly the sector's own objects */
   distOf = (d0 => function (cx, cz) { return mtCentre(cx, cz) ? 'SKYLINE' : d0(cx, cz); })(distOf);   /* the CITY CENTRE: the tall recipe (01 DISTRICTS.SKYLINE) */
   update = (up => function (dt) { const r = up.apply(this, arguments); mtTick(dt); return r; })(update); }
-setTimeout(() => { if (window.JAX) window.JAX.metro = { M: METRO, get lch() { return METRO.lch; }, fire: () => { if (METRO.lch && player) { player.pos.set(...METRO.roof); player.pos.y += .05; player.vel.set(0, 0, 0); player.grounded = true; } return METRO.to; } };
-  if (!METRO.on || typeof perfRow !== 'function') return; const d = document.createElement('div'), l = () => { d.textContent = 'METRO: centre ' + (METRO.n.tiles) + ' tile lots, tower ' + (METRO.n.tower ? 'built' : 'not yet') + ', launcher ' + (METRO.lch ? 'live -> ' + (METRO.to || []).join(', ') : 'off') + ', section ' + (W1.inst ? 'up (' + (METRO.fogMats || 0) + ' unfogged mats)' : 'not yet') + (METRO.err ? ' -- ' + METRO.err : ''); }; l(); setInterval(l, 1000); perfRow('MISC', d);
+setTimeout(() => { if (window.JAX) window.JAX.metro = { M: METRO, get lch() { return METRO.lch; }, fire: () => { if (METRO.lch && player) { player.pos.set(...METRO.roof); player.pos.y += .05; player.vel.set(0, 0, 0); player.grounded = true; } return METRO.to; }, exit: () => { const L = (LCH.list || []).find(q => /exit/.test(q.id)); if (!L || !player) return null; player.pos.copy(L.p); player.pos.y += .1; player.vel.set(0, 0, 0); player.grounded = true; lchFire(L, player); return { id: L.id, path: L.path, to: L.to.p.toArray().map(v => +v.toFixed(1)) }; } };   /* (debug) ride the section's EXIT lift now (it is normally live once all 5 segments are lit) */
+  if (!METRO.on || typeof perfRow !== 'function') return; const d = document.createElement('div'), l = () => { d.textContent = 'METRO: centre ' + (METRO.n.tiles) + ' tile lots, section ' + (METRO.far ? 'FAR (impostor)' : 'NEAR (detail)') + ', tower ' + (METRO.n.tower ? 'built' : 'not yet') + ', launcher ' + (METRO.lch ? 'live -> ' + (METRO.to || []).join(', ') : 'off') + ', section ' + (W1.inst ? 'up (' + (METRO.fogMats || 0) + ' unfogged mats)' : 'not yet') + (METRO.err ? ' -- ' + METRO.err : ''); }; l(); setInterval(l, 1000); perfRow('MISC', d);
   const b = document.createElement('button'), bl = () => b.textContent = 'METRO SECTION LOOK: ' + (METRO.sectionFog ? 'NO CITY FOG (reads from the streets)' : 'CITY FOG (hidden past ~110 m)') + ' -- reload'; bl();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); METRO.sectionFog = !METRO.sectionFog; try { localStorage.setItem('jax.metroFog', METRO.sectionFog ? 'OFF' : 'ON'); } catch (er) {} bl(); }); perfRow('MISC', b); }, 0);
