@@ -113,7 +113,8 @@ function w1VoxOwn() { const O = GF.orb; if (!O || typeof O.own !== 'number') ret
    (3) a beam owns her, she is on its top face, off its box and over a plain deck (a plaza, a pad) -> the flat world takes her back. */
 const _w1vp = new THREE.Vector3();
 function w1VoxPre(dt, P) { const S = W1.inst; if (!S || !S.vox || !S.vox.bodies.length || !GF.orb || !P.grounded) return; const O = GF.orb, L = S.vox.bodies, p = P.pos, take = (k, why) => { orbTake(k, P); S.vox.log.push([+clock.toFixed(1), why, k]); if (S.vox.log.length > 16) S.vox.log.shift(); };
-  if (O.own === 'world') { for (const v of L) for (const b of v.sts) { if (p.x > b.min.x && p.x < b.max.x && p.z > b.min.z && p.z < b.max.z && p.y > b.max.y - .3 && p.y < b.max.y + .3) { take(v.k, 'onto ' + v.body.arm); return; } } return; }
+  if (O.own === 'world') { const onPlain = () => { for (const b of STATIC) if (!b.cz && p.x > b.min.x - .5 && p.x < b.max.x + .5 && p.z > b.min.z - .5 && p.z < b.max.z + .5 && p.y > b.max.y - .4 && p.y < b.max.y + .4) return true; return false; };
+    for (const v of L) for (const b of v.sts) { if (p.x > b.min.x && p.x < b.max.x && p.z > b.min.z && p.z < b.max.z && p.y > b.max.y - .3 && p.y < b.max.y + .3) { if (onPlain()) return; take(v.k, 'onto ' + v.body.arm); return; } } return; }   /* (not while a plain deck -- a pad, a bridge -- is also under her: taken there, her frame's collision pushed her out of the pad's box: a 30 m shove) */
   if (typeof O.own !== 'number') return; const ownB = O.bodies[O.own];
   for (let k = 0; k < O.bodies.length; k++) { const B = O.bodies[k]; if (B !== ownB && orbDist(B, p) < -.15) { take(k, 'into ' + (B.arm || 'body' + k)); return; } }
   const own = w1VoxOwn(); if (!own) return;
@@ -147,7 +148,8 @@ function w1PropBuild(S) { const V = S.T.prop, O = new THREE.Vector3(...S.O), Wp 
   { const F = V.flip, c = st.doorC = Wp(F.c), h = F.half; st.doorM = new THREE.Group(); for (const dx of [-h / 2, h / 2]) for (const dy of [-h / 2, h / 2]) { const m = new THREE.Mesh(new THREE.BoxGeometry(h - .15, h - .15, F.th * 2 + .3), st.mats.green.dim); m.position.set(c.x + dx, c.y + dy, c.z); st.doorM.add(m); } g.add(st.doorM); }
   { const si = V.boxes.length - 1; st.sealSt = S.statics[si]; st.sealC = Wp([(V.seal[0] + V.seal[3]) / 2, (V.seal[1] + V.seal[4]) / 2, (V.seal[2] + V.seal[5]) / 2]); }
   try { warmObj(g); } catch (e) {}
-  st.hubL = (typeof LCH !== 'undefined' && LCH.list.find(L => L.id === 'hub' || L.id === S.id + ':hub')) || null; if (st.hubL) lchLive(st.hubL, false); }
+  st.hubL = (typeof LCH !== 'undefined' && LCH.list.find(L => L.id === 'hub' || L.id === S.id + ':hub')) || null;
+  try { secListen(S, 'w1bpSeal', d => { if (d && d.open && st.seal) w1PropBoom(st.sealC.clone(), 99); }); } catch (e) {}   /* the props worker's brick SHELL round the seal (12s_w1props): a hole blown low in it opens the generator too */ if (st.hubL) lchLive(st.hubL, false); }
 /* a BLADE'S FRAME for the piece workers (props, buildings): w1Blade('purple', '+y') -> { origin (the face's centre, world), n (its out-normal), u, v (the face's
    axes: u along the blade's world X or Z, v the other), half: [hu, hv] } -- place a row at origin + u * a + v * b, standing along n. JAX.w1.blade(id, face). */
 function w1Blade(id, face) { const S = W1.inst; if (!S || !S.T.prop) return null; const V = S.T.prop, D = V.bodies.find(b => b.arm === id); if (!D) return null;
