@@ -59,6 +59,10 @@ const srv = spawn('python3', ['-m', 'http.server', String(PORT)], { cwd: ROOT, s
         await at(.45); await shot('shoot_' + tag + '_45', 0); await at(.6); await p.evaluate(() => { JAX.lch.LCH.dbgFire = false; }); await at(.68); await shot('shoot_' + tag + '_70', 0); await done(); await W(1200);
         console.log(JSON.stringify({ tag: 'shoot ' + tag, last: await p.evaluate(() => JAX.lch.last()), gnd: await p.evaluate(() => JAX.player.grounded) })); };
       await run(false, 'none'); await run(true, 'fire'); }
+    if (want('segs')) { const r = await p.evaluate(async () => { const T = JAX.THREE, ids = ['gen1', 'gen2', 'gen3', 'gen4', 'boss'];
+        const I = JAX.w1p.build([{ kind: 'w1exit', at: [0, 0, 0], segs: ids }], { origin: new T.Vector3(400, 240, 400), sec: 'sb99' }), E = I.exit, out = { ids: E.ids.slice(), live0: E.live };
+        JAX.w1p.beat('fight1', 'sb99'); out.oldIdIgnored = E.lit.every(x => !x); for (const id of ids) JAX.w1p.beat(id, 'sb99'); await new Promise(r => setTimeout(r, 1500)); out.lit = E.lit.slice(); out.live = E.live;
+        const D = JAX.w1p.build([{ kind: 'w1exit', at: [0, 0, 0] }], { origin: new T.Vector3(500, 240, 400), sec: 'sb98' }); out.defIds = D.exit.ids.slice(); return out; }); console.log(JSON.stringify({ tag: 'segs', ...r })); }
     if (want('kick')) { const run = async (mode, tag) => { await p.evaluate(() => JAX.w1p.go('A')); await W(1500); await p.evaluate(() => JAX.lch.fire('sb01:A')); await at(.2);
         let dm = null; if (mode) dm = await p.evaluate(m => JAX.lch.dummy(.5, 7, m), mode);
         await at(.47); await shot('kick_' + tag + '_47', 0); await at(.51); await shot('kick_' + tag + '_51', 0); await at(.56); await shot('kick_' + tag + '_56', 0); await at(.66); await shot('kick_' + tag + '_66', 0); await done(); await W(1200);

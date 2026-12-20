@@ -406,7 +406,7 @@ function w1pkRot(mesh, r, pivot, axis) { if (!mesh || !r) return null; const pa 
 function w1pkExit(row, X, I) { const T = W1PKEX, c = X.p(row.at), q = X.q.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), row.rotY || 0)), g = new THREE.Group(); g.position.copy(c); g.quaternion.copy(q); I.root.add(g); g.name = 'w1 exit saucer (kit)';
   const A = w1pkExitAsm(row), near = new THREE.Group(), far = new THREE.Group(); g.add(near, far); const meshes = w1pkMeshes(A.stat, near), lod = w1pkMeshes(w1pkExitLod(), far); far.visible = false;
   for (const m of meshes) { m.frustumCulled = true; m.geometry.computeBoundingSphere(); }
-  const M = W1PK.M, mk = k => meshes.find(m => m.material === M[k]), body = mk('body'), glow = mk('glow'), add = mk('add'), R = A.ranges, ids = W1P.beats, n = ids.length;
+  const M = W1PK.M, mk = k => meshes.find(m => m.material === M[k]), body = mk('body'), glow = mk('glow'), add = mk('add'), R = A.ranges, ids = w1pSegIds(row), n = ids.length;
   // the movers
   const rings = [w1pkRot(glow, R.rings.glow, new THREE.Vector3(), new THREE.Vector3(0, 1, 0)), w1pkRot(add, R.rings.add, new THREE.Vector3(), new THREE.Vector3(0, 1, 0))];
   const fins = ['finL', 'finR'].map((k, j) => { const a = (j ? 1 : -1) * T.finA, piv = new THREE.Vector3(Math.sin(a) * T.finR, 1.4, Math.cos(a) * T.finR), ax = new THREE.Vector3(Math.cos(a), 0, -Math.sin(a)); return [w1pkRot(body, R[k].body, piv, ax), w1pkRot(glow, R[k].glow, piv, ax)]; });

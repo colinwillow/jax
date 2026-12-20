@@ -3,7 +3,7 @@
 // Rows (sector frame: +Y up, +Z north, +X east; the layout worker's table):
 //   { kind: 'w1start', at: [x, y, z], rotY, bridge: [z0, z1], bridgeW: 8, gap: [z0, z1] }   a 30 m lit hex landing pad + its bridge off its +Z corner (the
 //        bridge's and the gap's z in the SECTOR frame, the layout's numbers; the gap = beat 1's running jump). The drop-in (the layout's story layer) lands here.
-//   { kind: 'w1exit', at, rotY, beats: { fight1: [x,y,z], cube, sphere, core, hive }, steps: true, to: [x,y,z], noCable: ['core'] (default: the core's own beam C) }
+//   { kind: 'w1exit', at, rotY, segs: [5 ids] (default fight1 / cube / sphere / core / hive), beats: { <id>: [x,y,z], ... }, steps: true, to: [x,y,z], noCable: ['core'] (default: the core's own beam C) }
 //        the EXIT pad: DEAD on arrival. 5 POWER SEGMENTS round its launcher, one per beat, each with a CABLE from that beat's spot. A beat done (secBeat ->
 //        the sector's 'beat' event, id = the beat) lights its segment + cable pink. All 5 lit -> padLive (emitted once), the pad comes alive and its centre
 //        LAUNCHER (12s_w1launch, path 'lift': the 245 m scripted climb, spec 4) fires her up to `to` (Sector 02's start pad). steps: the three floating
@@ -19,6 +19,8 @@
 // the EXIT pad + its steps, five stand-in beat spots, and a Sector 02 pad stand-in 232 m over the exit. A bar at the top: DROP IN / LIGHT NEXT BEAT / RESET /
 // GO: START, A, EXIT.
 const W1P = { on: /[?&]sb=w1pads\b/.test(location.search), list: [], built: false, err: null, Y: 240, beats: ['fight1', 'cube', 'sphere', 'core', 'hive'], sb: null };
+/* (2350, the layout worker: the propeller's segments are gen1-gen4 + boss) the exit's 5 segment ids come from the row (row.segs, exactly 5 ids, in segment order); default W1P.beats */
+function w1pSegIds(row) { const s = row && row.segs; return Array.isArray(s) && s.length === W1P.beats.length && s.every(x => typeof x === 'string') ? s.slice() : W1P.beats; }
 // ---- events (the layout worker's, if shipped; else the shim)
 function w1pOn(sec, name, fn) { if (name === 'beat' && typeof secOn === 'function') return secOn(sec, null, fn);   /* (12s_world1: secOn(S, beatId | null, fn) on the 'secBeat' event) */ const h = e => { const d = e.detail || {}; if (d.sec === sec) fn(d); }; addEventListener('sec:' + name, h); return () => removeEventListener('sec:' + name, h); }
 function w1pEmit(sec, name, id) { if (name === 'beat' && typeof secBeat === 'function') return secBeat(sec, id); if (typeof secEmit === 'function') return secEmit(sec, name, { id }); dispatchEvent(new CustomEvent('sec:' + name, { detail: { sec, id } })); }
@@ -68,7 +70,7 @@ function w1pExit(row, X, I) { if (typeof W1PK !== 'undefined' && W1PK.exitOn && 
 function w1pExitBlock(row, X, I) { const M = w1pMats(), c = X.p(row.at), q = X.q.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), row.rotY || 0)), g = new THREE.Group(); g.position.copy(c); g.quaternion.copy(q); I.root.add(g);
   const R = 15, th = 2.4, G = { deck: [], hull: [], trim: [], lit: [] }; w1pHex(G, R, th); w1pMarks(G.trim, R, 0);
   // THE 5 POWER SEGMENTS: wedge blocks in a ring (r 5.2 .. 8.6) round the launcher, each with a lit face strip (vertex colours: dark -> pink when lit)
-  const ids = W1P.beats, n = ids.length, segG = [], segRange = [];
+  const ids = w1pSegIds(row), n = ids.length, segG = [], segRange = [];
   for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, da = Math.PI * 2 / n * .78, pos = [], col = [], idx = [], ri = 5.4, ro = 8.4, K = 6;
     const v = (r, ang, y) => { pos.push(Math.sin(ang) * r, y, Math.cos(ang) * r); col.push(...SEGOFF); return pos.length / 3 - 1; };
     for (let k = 0; k <= K; k++) { const ang = a - da / 2 + da * k / K; v(ri, ang, .05); v(ro, ang, .05); v(ri + .35, ang, .7); v(ro - .35, ang, .7); }
