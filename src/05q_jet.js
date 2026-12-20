@@ -145,7 +145,7 @@ function jvFlyC(dt, I, pil) { const J = JETV, cf = _jvF.set(Math.sin(J.cy), 0, M
 function jvVyD(I) { const J = JETV, h = J.pos.y - floorBelow(J.pos.x, J.pos.z, J.pos.y + 1.5);
   if (JV.flap) return -1.2; if (I.lift) return JV.up; if (I.down) return -JV.down; return JV.idleHold ? 0 : -JV.sink * clamp((h - JV.cruiseH) / 2, 0, 1); }
 function jvFly(dt, I) { const J = JETV, pil = J.ride && !flipMountActive();
-  if (I.mode === 2 && J.ride) { const vyT = jvFlyC(dt, I, pil); J.vel.y += (vyT - J.vel.y) * (1 - Math.exp(-JV.vAcc * dt)); return jvMove(dt, pil && I.lift, pil); }
+  if (I.mode === 2 && J.ride) { const vyT = jvFlyC(dt, I, pil); jvVert(dt, vyT, I, pil); return jvMove(dt, pil && (I.lift || J.hvBoost), pil); }
   const mx = pil ? I.mx : 0, my = pil ? I.my : 0, sx = pil ? I.sx : 0, lift = pil && I.lift, down = pil && I.down;
   const yrT = pil && (I.mode === 1 || I.mode === 3) ? clamp(Math.atan2(Math.sin(J.cy - J.yaw), Math.cos(J.cy - J.yaw)) * 4, -JV.turn * 1.5, JV.turn * 1.5) : -mx * JV.turn;   /* B: it turns to face the camera */
   J.yr += (yrT - J.yr) * Math.min(1, JV.turnIn * dt); J.yaw += J.yr * dt;   /* A: stick left (mx < 0) -> yaw grows = toward its LEFT */
@@ -153,13 +153,34 @@ function jvFly(dt, I) { const J = JETV, pil = J.ride && !flipMountActive();
   const k = 1 - Math.exp(-(I.mode === 3 && Math.abs(my) < .12 && Math.abs(sx) < .12 ? JV.glide : JV.acc) * dt), vf0 = vf;   /* D glides on like C when the stick is let go */ vf += ((my >= 0 ? my * JV.vF : my * JV.vB) - vf) * k; vl += (-sx * JV.vS - vl) * k; J.accF = J.accF + ((vf - vf0) / Math.max(dt, 1e-3) - J.accF) * Math.min(1, 8 * dt);
   J.vel.x = fx * vf + lx * vl; J.vel.z = fz * vf + lz * vl; J.vf = vf; J.vl = vl;
   const vyT = I.mode === 3 && pil ? jvVyD(I) : lift ? JV.up : down ? -JV.down : pil && I.mode === 1 ? clamp(vf * Math.sin(J.cpch) * 1.1, -JV.down, JV.up) : -JV.sink;   /* B: fly where it looks; stopped, it holds its height */
-  J.vel.y += (vyT - J.vel.y) * (1 - Math.exp(-JV.vAcc * dt)); return jvMove(dt, lift, pil); }
+  jvVert(dt, vyT, I, pil); return jvMove(dt, lift || !!J.hvBoost, pil); }
+/* (Dec 20, Colin: 'rework the JET into a HOVER vehicle, like a hover-tank or speeder ... its JET BOOST works like Cyan's jetpack: hold to rise to a FIXED height, hang
+   briefly, then it falls back down to hover height. A short burst to clear things, not free flight' -- World 1 sits up in the sky, reached by a launch tower) JET MODE:
+   HOVER (default): ridden, its height is a damped SPRING to JVH.h m over the ground under it (it follows the terrain, a slow bob); the lift input (Space / the right
+   thumb held / pad A) is a BOOST: thrust up at JVH.rise m/s to JVH.top m over the ground, a JVH.hang s hang, then it falls on JVH.g gravity back to the hover
+   (re-armed once it is back down: no climbing on in boosts); 'down' does nothing; no ground crash (the fall is caught by the spring). Dust kicked off the ground
+   under it. FLY = the old free flight. Perf BIKE / JET: JET MODE. */
+var JVH = { on: (() => { try { return localStorage.getItem('jax.jetmode') !== 'FLY'; } catch (e) { return true; } })(), h: 1.6, top: 10, rise: 13, hang: .35, g: 24, k: 38, z: .75, boosts: 0, dbg: {} };
+function jvVert(dt, vyT, I, pil) { const J = JETV; if (!(JVH.on && J.ride)) { J.vel.y += (vyT - J.vel.y) * (1 - Math.exp(-JV.vAcc * dt)); J.hvBoost = 0; return; }
+  const g = floorBelow(J.pos.x, J.pos.z, J.pos.y + 1.5), h = J.pos.y - g, want = pil && I.lift; J.hvT = (J.hvT || 0) + dt;
+  if (!J.hvBoost && want && J.hvArm !== false && h < JVH.h + 1.2) { J.hvBoost = 1; J.hvArm = false; JVH.boosts++; try { sfxSet('whoosh', .5, .75, .95); if (typeof jvSnd === 'function') jvSnd('flap'); } catch (e) {} }
+  if (!want && !J.hvBoost) J.hvArm = true;
+  if (J.hvBoost === 1) { J.vel.y += (JVH.rise - J.vel.y) * (1 - Math.exp(-6 * dt)); if (h + J.vel.y * .16 >= JVH.top || !want) { J.hvBoost = 2; J.hvHang = JVH.hang; } }   /* (the hang starts a little early: it eases to rest AT the top, no overshoot) */
+  else if (J.hvBoost === 2) { J.hvHang -= dt; J.vel.y += (0 - J.vel.y) * (1 - Math.exp(-8 * dt)); if (J.hvHang <= 0) J.hvBoost = 3; }
+  else if (J.hvBoost === 3) { J.vel.y -= JVH.g * dt; if (h <= JVH.h + .6 && J.vel.y < 0) { J.hvBoost = 0; } }
+  if (!J.hvBoost) { const bob = Math.sin(J.hvT * 2.1) * .12, e = (g + JVH.h + bob) - J.pos.y, c = 2 * Math.sqrt(JVH.k) * JVH.z; J.vel.y += (JVH.k * e - c * J.vel.y) * dt; J.vel.y = clamp(J.vel.y, -14, 9); }
+  JVH.dbg = { h: +h.toFixed(2), st: J.hvBoost || 0 };
+  if (h < 4.5 && typeof puff === 'function') { J.dustT = (J.dustT || 0) - dt; const sp = Math.hypot(J.vel.x, J.vel.z); if (J.dustT <= 0) { J.dustT = .07 + .1 / (1 + sp * .2) + (J.hvBoost ? 0 : .04);
+      const a = Math.random() * 6.283, r = .6 + Math.random() * 1.2, k = 1 - h / 4.5; try { puff(new THREE.Vector3(J.pos.x + Math.cos(a) * r, g + .15, J.pos.z + Math.sin(a) * r), new THREE.Vector3(Math.cos(a) * (2 + 3 * k) - J.vel.x * .2, .6 + Math.random(), Math.sin(a) * (2 + 3 * k) - J.vel.z * .2), .9, .5, 2.2 * (.6 + k), 0xc8bcd8, 0x6a5a78, false, .35 * k + .1, 2.5); } catch (e) {} } } }
+setTimeout(() => { if (window.JAX) window.JAX.jvh = JVH; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'JET MODE: ' + (JVH.on ? 'HOVER (follows the ground ~' + JVH.h + ' m; boost = a hop to ' + JVH.top + ' m, then back down)' : 'FLY (the old free flight)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); JVH.on = !JVH.on; try { localStorage.setItem('jax.jetmode', JVH.on ? 'HOVER' : 'FLY'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b);
+  if (typeof perfStep === 'function') { perfStep('JET HOVER HEIGHT', () => JVH.h, v => { JVH.h = Math.round(v * 10) / 10; }, .2, .6, 4, v => v + ' m'); perfStep('JET BOOST HEIGHT', () => JVH.top, v => { JVH.top = v; }, 1, 4, 20, v => v + ' m'); } }, 0);
 function jvMove(dt, lift, pil) { const J = JETV;
   const n = Math.max(1, Math.ceil(J.vel.length() * dt / .45)), h = dt / n;
   for (let s = 0; s < n; s++) for (const ax of ['x', 'z', 'y']) { const d = J.vel[ax] * h; if (!d) continue; J.pos[ax] += d;
     if (jvHit()) { J.pos[ax] -= d; if (Math.abs(J.vel[ax]) > JV.crashV) { jvCrash('block'); return; } J.vel[ax] *= -.25; J.bumps = (J.bumps || 0) + 1; } }
   const g = floorBelow(J.pos.x, J.pos.z, J.pos.y + 1.5), lo = g + JV.rest; J.onGround = J.pos.y <= lo + .02;
-  if (J.pos.y < lo) { if (J.vel.y < -JV.crashV) { jvCrash('ground'); return; } J.pos.y = lo; if (J.vel.y < 0) J.vel.y = 0; }
+  if (J.pos.y < lo) { if (J.vel.y < -JV.crashV && !(JVH.on && J.ride)) { jvCrash('ground'); return; } J.pos.y = lo; if (J.vel.y < 0) J.vel.y = 0; }
   if (J.pos.y > 170) { J.pos.y = 170; J.vel.y = Math.min(J.vel.y, 0); }
   J.speed = Math.hypot(J.vel.x, J.vel.z); if (!J.ride && J.onGround && J.speed < .6) { J.state = 'park'; J.vel.set(0, 0, 0); }
   J.thr = lift ? 1 : pil ? .35 + .35 * Math.min(1, J.speed / JV.vF) : J.onGround ? 0 : .15; }
