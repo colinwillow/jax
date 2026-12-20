@@ -26,7 +26,8 @@ function encSpawn(E, w) { const W = E.waves[w], P = player; let k = 0;
       else if (S.kind === 'flyer') spawnFlyer(x, z, [x, z]);
       else if (S.kind === 'octo') spawnOcto(x, z);
       else if (S.kind === 'wasp') spawnWasp(x, z, [x, z]);
-      else if (S.kind === 'robot') spawnRobot(x, z); } catch (e) { console.warn('enc spawn', S.kind, e); } }
+      else if (S.kind === 'robot') spawnRobot(x, z);
+      else if (S.kind === 'aflyer') afSpawn(x, z, player.pos.y); } catch (e) { console.warn('enc spawn', S.kind, e); } }
   E.wi = w; E.wt = 0; ENC.log && ENC.log.push(['wave', E.id, w, clock]); }
 /* her own enemies, as they join golems: the nearest pending spot (4 m; the async models land late) */
 function encTag(G) { if (!G || !G.pos) return; let best = -1, bd = 4.5; for (let i = 0; i < ENC.pend.length; i++) { const p = ENC.pend[i], d = Math.hypot(G.pos.x - p.x, G.pos.z - p.z); if (d < bd) { bd = d; best = i; } }
