@@ -129,7 +129,7 @@ function w1sHooks() { if (W1S.hooked) return; W1S.hooked = true; GF.pre.push(w1s
 // ---- per frame: the node (touch), its lit animation, the fall-off log
 function w1sTick(dt) { const P = player;
   for (const I of W1S.list) { if (!I.lit && !I.round && P.pos.distanceTo(I.crysP) < 3.6) w1sLight(I); /* she touches it standing at the pedestal (its crystal is 2.5 m up) */
-    if (I.round) { w1srTick(dt); w1svTick(dt); continue; } if (I.vox) { w1svTick(dt); continue; }
+    if (I.round) { w1srTick(dt); w1svTick(dt); w1sRetArm(I); continue; } if (I.vox) { w1svTick(dt); continue; }
     I.crys.quaternion.copy(I.crysQ).multiply(_w1q.setFromAxisAngle(_w1v.set(0, 1, 0), clock * (I.lit ? 1.6 : .3)));
     if (I.lit) { I.litT += dt; const k = Math.min(1, I.litT / 1.2); I.crys.material.emissiveIntensity = k * (1.1 + .25 * Math.sin(clock * 4)); I.seamM.color.setRGB(...W1SC.seamOff.map((v, i) => v + (W1SC.seamOn[i] - v) * k)); } }
   // FALLING OFF: from an ESCAPE (the world owns her again, high up) to her landing -- the drop, the impact speed, any health lost
@@ -145,6 +145,10 @@ function w1sOrbJoin(I, slabY, home) { if (typeof w1OrbAdd === 'function') return
   if (!GF.orb) { GF.orb = { bodies: [], ws: [], own: 'world', y0: slabY, ceil: 4000, band: 12, R: 10, B: 5, gC: 2, hyst: 1.25, touch: 1.2, drift: .12, turn: 5, turnAcc: 18, wOwn: 1, ww: 1, wc: 0, log: [], home: home.clone() };
     GF.g = 1; GF.rc.lift = 0; GF.cube.c.copy(I.body.c); GF.cube.h = I.R; GF.cube.r = I.R; GF.hs = I.R; }
   GF.orb.bodies.push(I.body); return I.orbI = GF.orb.bodies.length - 1; }
+// THE RETURN LAUNCHER is DEAD (unlit: no glow, no throw) until the core is blown -- then it ARMS (its pad lights) as the way home. (Colin walked onto it by
+// accident and was thrown back to the city before he had seen the puzzle.) Whoever made it (the sandbox, the World 1 layout, piece 4), it is the one on the socket.
+function w1sRetArm(I) { if (typeof LCH === 'undefined' || !LCH.list || !I.sockets || typeof lchLive !== 'function') return; const want = !!I.lit; if (I.retWant === want && I.retN === LCH.list.length) return;
+  I.retWant = want; I.retN = LCH.list.length; for (const L of LCH.list) if (L.p && L.p.distanceTo(I.sockets.ret.pos) < 3) lchLive(L, want); }
 // ---- THE SANDBOX: ?sb=w1sphere. The city below, enemies off, the ball 160 m up over her start; she starts on its landing spot.
 function w1sSandbox() { W1S.built = true; ENEMY.on = false; try { enemyHide(); } catch (e) {} const P = player;
   const C = new THREE.Vector3(P.pos.x, 160, P.pos.z + 40), I = w1sBuild(W1S_T, { origin: C, rotY: 0, sec: 'sb' }); W1S.sbI = I;

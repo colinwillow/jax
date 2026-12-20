@@ -101,7 +101,12 @@ function w1srCoreHit(p, dmg = 1) { const K = W1SR.core, I = W1SR.I; if (!K || K.
     if (!I.lit) w1sLight(I); }
   return true; }
 // ---- BREAKING. A block goes (not an armoured one): the instance lists rebuild next frame, chips fly (falling to THIS planet)
-function w1srKill(id, push) { const B = W1SR.blocks; if (!B.alive[id] || B.armour[id]) return false; B.alive[id] = 0; W1SR.dirty = true; W1SR.stat.broken = (W1SR.stat.broken || 0) + 1;
+// a blow on a SOLID block (a turning band: Colin broke straight through them and never saw the puzzle): sparks + a flash + a clang, nothing breaks
+function w1srClang(p) { if ((W1SR.clangT || 0) > clock) return; W1SR.clangT = clock + .09; W1SR.stat.clang = (W1SR.stat.clang || 0) + 1; const I = W1SR.I, n = _w1r3.subVectors(p, I.c).normalize().clone();
+  for (let q = 0; q < 7; q++) try { spark(p.clone().addScaledVector(n, .1), n.clone().multiplyScalar(rand(2, 5)).add(new THREE.Vector3(rand(-3, 3), rand(-3, 3), rand(-3, 3))), rand(.15, .3), rand(.06, .12), 8, q % 2 ? [2.4, 2.3, 2.6] : [.5, 2.1, 2.6], { drag: 3 }); } catch (e) {}
+  try { puff(p.clone().addScaledVector(n, .15), n.clone(), .12, .35, .7, 0xffffff, 0x9fe8ff, true, .9, 6); sfxSet('imp_metal', .55, .9, 1.05); } catch (e) {} }
+function w1srSolidBlock(id) { const G = W1SR.groups[W1SR.blocks.grp[id]]; return !!(G && G.band && W1SR.pz && W1SR.pz.solidBands); }
+function w1srKill(id, push, force) { const B = W1SR.blocks; if (!B.alive[id] || (B.armour[id] && !force) || (!force && w1srSolidBlock(id))) return false; B.alive[id] = 0; W1SR.dirty = true; W1SR.stat.broken = (W1SR.stat.broken || 0) + 1;
   const I = W1SR.I, w = w1srWorld(id, new THREE.Vector3()), st = B.style[id], P = st === 1 ? W1SRP.shell : st === 2 ? W1SRP.shell2 : st === 3 ? W1SRP.mantle : st === 4 ? W1SRP.seam : W1SRP.glass, hex = new THREE.Color(Math.min(1, P[0] * .55), Math.min(1, P[1] * .55), Math.min(1, P[2] * .55)).getHex();
   _w1r3.subVectors(w, I.c).normalize(); if (push) _w1r3.lerp(push, .5); const nc = Math.random() < .4 ? 2 : 1;
   for (let q = 0; q < nc; q++) { const f = rand(3, 7), d = spawnDebris(w.x, w.y, w.z, _w1r3.x * f + rand(-2, 2), _w1r3.y * f + rand(-2, 2), _w1r3.z * f + rand(-2, 2), hex, rand(.25, .42), rand(2.5, 4.5), 10, null); if (d) { d.vg = 1; d.w1r = 1; } }
@@ -109,11 +114,11 @@ function w1srKill(id, push) { const B = W1SR.blocks; if (!B.alive[id] || B.armou
 // a ragged ball of blocks round a world point (a blast, a melee blow, the slam's crater, a hard landing); the puzzle sees it first (a switch), the core too
 function w1srCarve(p, R, push = null, cap = 60, kind = 'blast') { if (!W1SR.on || !W1SR.blocks) return 0; const I = W1SR.I, B = W1SR.blocks; if (p.distanceTo(I.c) > W1SR.R + R + 1) return 0; let n = 0;
   if (W1SR.pz.hit && W1SR.pz.hit(kind, p, R)) n++; if (p.distanceTo(I.c) < W1SR.rc + Math.min(R, 1.6)) w1srCoreHit(I.c.clone().addScaledVector(p.clone().sub(I.c).normalize(), W1SR.rc), kind === 'slam' ? 3 : 1);   /* a SLAM onto it blows it at once; blows / shots / blasts take three */
-  for (let id = 0; id < B.n; id++) { if (!B.alive[id]) continue; w1srWorld(id, _w1r2); const d = _w1r2.distanceTo(p); if (d > R - .15 + Math.random() * .45) continue; if (w1srKill(id, push)) n++; if (n >= cap) break; }
-  return n; }
+  let hard = 0; for (let id = 0; id < B.n; id++) { if (!B.alive[id]) continue; w1srWorld(id, _w1r2); const d = _w1r2.distanceTo(p); if (d > R - .15 + Math.random() * .45) continue; if (w1srKill(id, push)) n++; else if (w1srSolidBlock(id) || B.armour[id]) hard++; if (n >= cap) break; }
+  if (hard && !n) w1srClang(p); return n; }
 // a bullet: the puzzle's switch, the core, else the block it reaches (every block)
 function w1srShot(p) { if (W1SR.pz.hit && W1SR.pz.hit('shot', p, .5)) return 'block_metal'; if (w1srCoreHit(p)) return 'block_glass';
-  const id = w1srIdAt(p.x, p.y, p.z); if (id < 0 || !W1SR.blocks.alive[id]) return null; if (W1SR.blocks.armour[id]) return 'block_glass'; const st = w1srKill(id, null);
+  const id = w1srIdAt(p.x, p.y, p.z); if (id < 0 || !W1SR.blocks.alive[id]) return null; if (W1SR.blocks.armour[id] || w1srSolidBlock(id)) { w1srClang(p); return 'block_metal'; } const st = w1srKill(id, null);
   try { puff(p.clone(), new THREE.Vector3(rand(-1, 1), rand(0, 2), rand(-1, 1)), .35, .12, .45, 0xd8c8ff, 0x6a5a88, false, .6, 2); } catch (e) {} return st >= 4 ? 'block_glass' : 'block_rock'; }
 // a chip falling to the planet: gravity to the centre, settles on the block tops (02b voxDeb, d.w1r)
 function w1srDeb(d, dt) { const I = W1SR.I; if (!I) { d.vg = 0; return; } _w1r1.subVectors(d.p, I.c); const r = _w1r1.length() || 1; _w1r1.divideScalar(r); d.v.addScaledVector(_w1r1, -24 * dt); d.p.addScaledVector(d.v, dt);
@@ -143,37 +148,65 @@ function w1srTick(dt) { if (!W1SR.on) return; if (W1SR.pz.tick) W1SR.pz.tick(dt,
 const W1SPZ = {
   NONE: { build(P) {}, tick() {}, hit() { return false; } },
   // SPINNING BANDS: the bands turn; each has a gap (its outer two layers) + a switch beside it; lock all three over the TARGET meridian -> the shaft opens
-  BANDS: { snap: 12 * Math.PI / 180, speeds: [.85, -.65, 1.05], gapW: 1.3, target: Math.PI, solved: false,
-    build(P) { const Z = this, B = P.blocks, M = w1spMats(); Z.solved = false; Z.P = P; Z.sw = [];
-      // the gaps: every band's outer two layers cut GAPW m wide at its own longitude 0; the innermost layer under every band ARMOURED (the lock); its lower edge row = its SEAM (lit)
+  BANDS: { snap: 12 * Math.PI / 180, speeds: [.85, -.65, 1.05], gapW: 1.3, slotW: 1.7, target: Math.PI, solved: false, solidBands: true,
+    // a direction on the planet ON THE TARGET MERIDIAN at latitude lat (world, from the centre)
+    tdir(P, lat) { return P.X.clone().applyAxisAngle(P.Y, this.target).multiplyScalar(Math.cos(lat)).addScaledVector(P.Y, Math.sin(lat)); },
+    // a merged glow strip of segments along the target meridian (lat a -> b, radius r): rails at +-w/2 (+ a dim fill, + chevrons at the band end) -> { mesh, mat, segs }
+    strip(P, a, b, r, w, o = {}) { const Z = this, T = w1spNew(), n = Math.max(2, Math.round(Math.abs(b - a) / (2.2 * Math.PI / 180))), base = P.X.clone().applyAxisAngle(P.Y, Z.target);
+      for (let k = 0; k < n; k++) { const lat = a + (b - a) * (k + .5) / n, d = Z.tdir(P, lat), nn = base.clone().multiplyScalar(-Math.sin(lat)).addScaledVector(P.Y, Math.cos(lat)), e = new THREE.Vector3().crossVectors(d, nn), L = Math.abs(b - a) / n * r * 1.04;
+        const m = new THREE.Matrix4().makeBasis(e, d, nn).setPosition(d.clone().multiplyScalar(r));
+        if (o.beam) w1spAdd(T, 'glow', w1spBox(w, .3, L, .05), [2.6, .7, 1.9], m);
+        else { for (const sg of [-1, 1]) w1spAdd(T, 'glow', w1spBox(.2, .1, L, .03).translate(sg * w / 2, 0, 0), [2.7, .65, 1.9], m); w1spAdd(T, 'glow', w1spBox(w - .25, .04, L * .96, .01), [1.1, .22, .75], m); } }
+      if (o.chev) { const lat = a + (b - a) * .02, d = Z.tdir(P, lat), nn = base.clone().multiplyScalar(-Math.sin(lat)).addScaledVector(P.Y, Math.cos(lat)), e = new THREE.Vector3().crossVectors(d, nn), dir = Math.sign(a - b);
+        for (let c = 0; c < 2; c++) { const m = new THREE.Matrix4().makeBasis(e, d, nn).setPosition(d.clone().multiplyScalar(r + .03)); for (const sg of [-1, 1]) { const g = w1spBox(.75, .1, .18, .03).rotateY(sg * dir * .7).translate(sg * .26, .03, dir * (.5 + c * .55) * r / P.R); w1spAdd(T, 'glow', g, [2.8, .8, 2], m); } } }
+      const S = w1spMesh(T), mesh = S.g.children.find(c => c.isMesh), mat = mesh.material.clone(); mesh.material = mat; P.g.add(S.g); return { g: S.g, mesh, mat, segs: n }; },
+    build(P) { const Z = this, B = P.blocks, M = w1spMats(); Z.solved = false; Z.P = P; Z.sw = []; Z.flash = 0; Z.solvedT = -1; const last = P.layers.length - 1;
+      // the innermost layer EVERYWHERE armoured (the caps too: no digging past the puzzle); the bands are solid (solidBands: sparks, nothing breaks)
+      for (let id = 0; id < B.n; id++) if (B.layer[id] === last) B.armour[id] = 1;
+      // the gaps: every band's outer two layers cut GAPW m wide at its own longitude 0; the blocks either side of the cut + the band's lower edge row LIT (its seam colour)
       for (const G of P.groups) { if (!G.band) continue; G.w = Z.speeds[(G.i - 1) % Z.speeds.length]; G.ang = (G.i * 2.1) % 6.283; G.locked = false; G.seamCol = null;
         for (const id of G.ids) { const Ly = P.layers[B.layer[id]], cl = Math.cos(Ly.rows[B.row[id]].lat), lon = B.lon[id], dl = Math.abs(Math.atan2(Math.sin(lon), Math.cos(lon))) * Ly.rm * cl;
-          if (B.layer[id] < P.layers.length - 1 && dl < Z.gapW * .55) B.alive[id] = 0; if (B.layer[id] === P.layers.length - 1) B.armour[id] = 1;
-          if (B.layer[id] === 0 && B.row[id] === Ly.rows.findIndex(r => w1srGroupOf(r.lat) === G.i)) B.style[id] = 4; }
-        // its SWITCH: a lit button on the band beside its gap (it rides the band): hit it -> lock / free
-        const latM = ((P.bands[G.i - 1][0] + P.bands[G.i - 1][1]) / 2) * Math.PI / 180, lon = (Z.gapW * .55 + .6) / (P.R * Math.cos(latM)), d = new THREE.Vector3().addScaledVector(P.X, Math.cos(latM) * Math.cos(lon)).addScaledVector(P.Z, Math.cos(latM) * Math.sin(lon)).addScaledVector(P.Y, Math.sin(latM));
+          if (B.layer[id] < last && dl < Z.gapW * .55) B.alive[id] = 0;
+          else if (B.layer[id] === 0 && (dl < Z.gapW * .55 + B.sc[id * 3] * 1.05 || B.row[id] === Ly.rows.findIndex(r => w1srGroupOf(r.lat) === G.i))) B.style[id] = 4; }   /* THE GAP GLOWS along its whole length */
+        // its SWITCH: a lit button on the band beside its gap (it rides the band): hit it -> lock / free; it PULSES as its gap comes round to the target
+        const latM = ((P.bands[G.i - 1][0] + P.bands[G.i - 1][1]) / 2) * Math.PI / 180, lon = (Z.gapW * .55 + .9) / (P.R * Math.cos(latM)), d = new THREE.Vector3().addScaledVector(P.X, Math.cos(latM) * Math.cos(lon)).addScaledVector(P.Z, Math.cos(latM) * Math.sin(lon)).addScaledVector(P.Y, Math.sin(latM));
         const SW = w1spNew(); w1spAdd(SW, 'metal', w1spLathe([[.45, 0], [.45, .25], [.35, .35], [0, .35]], 8), W1SPC.metal); w1spAdd(SW, 'glow', w1spLathe([[.3, .36], [.3, .42], [0, .44]], 8), [1, 1, 1]);
         const mesh = w1spMesh(SW); mesh.g.position.copy(d).multiplyScalar(P.R); mesh.g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d); G.g.add(mesh.g);
-        const glow = mesh.g.children.find(c => c.material === M.glow), mat = M.glow.clone(); if (glow) glow.material = mat; mat.color.setRGB(.5, 2.1, 2.6); Z.sw.push({ G, d, mat, cd: 0 }); }
-      // the TARGET meridian: lit arrows on both caps pointing at it (where the gaps must line up)
-      const T = w1spNew(), tl = Z.target; for (const sg of [-1, 1]) { const lat = sg * 63 * Math.PI / 180, d = new THREE.Vector3().addScaledVector(P.X, Math.cos(lat) * Math.cos(tl)).addScaledVector(P.Z, Math.cos(lat) * Math.sin(tl)).addScaledVector(P.Y, Math.sin(lat)), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d);
-        const m = new THREE.Matrix4().compose(d.clone().multiplyScalar(P.R + .02), q, new THREE.Vector3(1, 1, 1)); for (let k = 0; k < 3; k++) { const g = w1spBox(.5, .06, .16, .02); g.translate(0, 0, k * .45 - .45); w1spAdd(T, 'seam', g, W1SPC.pink, m); } }
-      Z.marks = w1spMesh(T); P.g.add(Z.marks.g); },
+        const glow = mesh.g.children.find(c => c.material === M.glow), mat = M.glow.clone(); if (glow) glow.material = mat; mat.color.setRGB(.5, 2.1, 2.6);
+        // its BEAM: the gap's floor along the target line, filled in (north -> south) when it LOCKS in line -- the three beams + the cap slots = one line cap to cap
+        const bl = P.bands[G.i - 1].map(v => v * Math.PI / 180), beam = Z.strip(P, bl[1], bl[0], P.R - 2 * P.s + .12, .7, { beam: true }); beam.g.visible = false;
+        Z.sw.push({ G, d, mat, g: mesh.g, cd: 0, beam, beamT: -1, snapA: 0, snapT: -1, near: false }); }
+      // THE TARGET SLOT on both still caps: two glowing pink rails the width of a gap, from the band edge up the cap, chevrons pointing into the bands -- where every gap must go
+      const N = P.bands[P.bands.length - 1][1] * Math.PI / 180, S0 = P.bands[0][0] * Math.PI / 180;
+      Z.slots = [Z.strip(P, N + .015, 86 * Math.PI / 180, P.R + .04, Z.slotW, { chev: true }), Z.strip(P, S0 - .015, -86 * Math.PI / 180, P.R + .04, Z.slotW, { chev: true })]; },
     shaft(P) { return P.X.clone().applyAxisAngle(P.Y, this.target); },   /* the aligned trench runs down the target meridian: the shaft is under it */
-    tick(dt, P) { for (const S of this.sw) S.cd = Math.max(0, S.cd - dt); },
-    // back to the start: every band free and turning (its switch cyan) -- the sandbox / the frame tool; a solved puzzle stays solved
-    reset() { const Z = this, P = Z.P; if (!P || Z.solved) return; for (const S of Z.sw) { const G = S.G; G.locked = false; G.w = Z.speeds[(G.i - 1) % Z.speeds.length]; G.seamCol = null; S.mat.color.setRGB(.5, 2.1, 2.6); S.cd = 0; } P.dirty = true; },
-    // a hit (kind: shot / melee / slam / blast) near a switch: lock / free its band. Locking within SNAP of the target clicks it into line
+    da(G) { return Math.atan2(Math.sin(G.ang - this.target), Math.cos(G.ang - this.target)); },
+    tick(dt, P) { const Z = this; let near = false; Z.flash = Math.max(0, Z.flash - dt * 2.2);
+      for (const S of Z.sw) { S.cd = Math.max(0, S.cd - dt); const G = S.G, a = Z.da(G);
+        if (!G.locked) { const k = Math.exp(-Math.pow(a / .45, 2)), inW = Math.abs(a) < Z.snap; if (inW && !S.near) Z.flash = Math.max(Z.flash, 1); S.near = inW; near = near || inW;   /* a gap PASSING the target: the slot flashes */
+          S.mat.color.setRGB(.5 * (.5 + 2 * k), 2.1 * (.5 + 1.1 * k), 2.6 * (.5 + 1 * k)); S.g.scale.setScalar(1 + .3 * k + .06 * Math.sin(clock * 9) * k); }   /* the switch PULSES in time with its band */
+        else S.g.scale.setScalar(1);
+        if (S.snapT >= 0) { S.snapT += dt; const u = Math.min(1, S.snapT / .28), e = 1 - Math.pow(1 - u, 3); G.ang = Z.target + S.snapA * (1 - e); if (u >= 1) { S.snapT = -1; G.ang = Z.target; S.beamT = 0; S.beam.g.visible = true; try { sfxSet('imp_metal', .7, .7, .75); shk('misc', .15); } catch (e2) {} } }   /* the gap SNAPS into the slot */
+        if (S.beamT >= 0 && S.beamT < 1) { S.beamT = Math.min(1, S.beamT + dt / .5); const geo = S.beam.mesh.geometry, per = geo.attributes.position.count / S.beam.segs; geo.setDrawRange(0, Math.ceil(S.beamT * S.beam.segs) * per); if (S.beamT >= 1) Z.check(); } }   /* the BEAM fills in, cap to cap */
+      const f = Z.solvedT >= 0 ? 1.6 + .5 * Math.sin(clock * 5) : .75 + (near ? .8 : 0) + Z.flash * 1.4; for (const sl of Z.slots) sl.mat.color.setRGB(f, f, f);
+      for (const S of Z.sw) if (S.beam.g.visible) { const b = Z.solvedT >= 0 ? 1.6 + .5 * Math.sin(clock * 5 + S.G.i) : 1; S.beam.mat.color.setRGB(b, b, b); }
+      if (Z.solvedT >= 0 && Z.solvedT < 2.2) { Z.solvedT += dt; const I = P.I, ax = Z.shaft(P); for (let q = 0; q < 3; q++) try { spark(I.c.clone().addScaledVector(ax, rand(1.5, 3)), ax.clone().multiplyScalar(rand(8, 16)).add(new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1))), rand(.4, .8), rand(.1, .2), 8, q % 2 ? [2.6, .7, 1.9] : [2.4, 2.3, 2.6], { drag: 1.2 }); } catch (e) {} }   /* THE SHAFT OPENS: light fountains out of it */
+      else if (Z.solvedT >= 2.2) Z.solvedT = 2.2; },
+    // back to the start: every band free and turning (its switch cyan, its beam off) -- the sandbox / the frame tool; a solved puzzle stays solved
+    reset() { const Z = this, P = Z.P; if (!P || Z.solved) return; for (const S of Z.sw) Z.free(S); P.dirty = true; },
+    free(S) { const Z = this, G = S.G; G.locked = false; G.w = Z.speeds[(G.i - 1) % Z.speeds.length]; G.seamCol = null; S.mat.color.setRGB(.5, 2.1, 2.6); S.cd = 0; S.snapT = -1; S.beamT = -1; S.beam.g.visible = false; },
+    // a hit (kind: shot / melee / slam / blast) near a switch: lock / free its band. Locking within SNAP of the target: the gap snaps into the slot + its beam fills
     hit(kind, p, R) { const Z = this, P = Z.P; if (!P) return false; for (const S of Z.sw) { if (S.cd > 0) continue; const w = S.d.clone().multiplyScalar(P.R + .2).applyAxisAngle(P.Y, S.G.ang).add(P.I.c);
-        if (w.distanceTo(p) > (kind === 'shot' ? .7 : R + .9)) continue; S.cd = .5; const G = S.G;
-        if (G.locked) { G.locked = false; G.w = Z.speeds[(G.i - 1) % Z.speeds.length]; G.seamCol = null; S.mat.color.setRGB(.5, 2.1, 2.6); try { sfxSet('imp_metal', .5, 1.2, 1.3); } catch (e) {} }
-        else { const a = Math.atan2(Math.sin(G.ang - Z.target), Math.cos(G.ang - Z.target)), ok = Math.abs(a) < Z.snap; G.locked = true; G.w = 0; if (ok) G.ang = Z.target;
+        if (w.distanceTo(p) > (kind === 'shot' ? .8 : R + .9)) continue; S.cd = .5; const G = S.G;
+        if (G.locked) { if (Z.solved) return true; Z.free(S); try { sfxSet('imp_metal', .5, 1.2, 1.3); } catch (e) {} }
+        else { const a = Z.da(G), ok = Math.abs(a) < Z.snap; G.locked = true; G.w = 0; if (ok) { S.snapA = a; S.snapT = 0; }
           G.seamCol = ok ? [2.5, .55, 1.7] : [2.6, 1.6, .35]; S.mat.color.setRGB(...G.seamCol); try { sfxSet(ok ? 'chime' : 'imp_metal', ok ? .6 : .5, ok ? 1.3 : .8, ok ? 1.4 : .9); } catch (e) {} }
-        P.dirty = true; Z.check(); return true; } return false; },
-    check() { const Z = this, P = Z.P; if (Z.solved) return; const bands = P.groups.filter(G => G.band); if (!bands.every(G => G.locked && Math.abs(Math.atan2(Math.sin(G.ang - Z.target), Math.cos(G.ang - Z.target))) < 1e-3)) return;
-      Z.solved = true; try { sfxSet('chime', 1, 1, 1); setTimeout(() => { try { sfxSet('chime', .9, 1.5, 1.5); } catch (e) {} }, 220); } catch (e) {}
+        P.dirty = true; return true; } return false; },
+    check() { const Z = this, P = Z.P; if (Z.solved) return; if (!Z.sw.every(S => S.G.locked && Math.abs(Z.da(S.G)) < 1e-3 && S.beamT >= 1)) return;
+      Z.solved = true; Z.solvedT = 0; Z.flash = 3; try { sfxSet('boom', .8, .7, .75); shk('misc', .7); sfxSet('chime', 1, 1, 1); setTimeout(() => { try { sfxSet('chime', .9, 1.5, 1.5); } catch (e) {} }, 220); setTimeout(() => { try { sfxSet('chime', .9, 2, 2); } catch (e) {} }, 440); } catch (e) {}
+      for (const S of Z.sw) { S.G.seamCol = [2.7, .7, 1.9]; S.mat.color.setRGB(2.7, .7, 1.9); }
       // THE SHAFT: the armour drops everywhere (the core is open to her now), and the glass right under the aligned gaps breaks open
-      const B = P.blocks; for (let id = 0; id < B.n; id++) { if (!B.armour[id]) continue; B.armour[id] = 0; const lon = B.lon[id], Ly = P.layers[B.layer[id]], cl = Math.cos(Ly.rows[B.row[id]].lat);
-        if (Math.abs(Math.atan2(Math.sin(lon), Math.cos(lon))) * Ly.rm * cl < Z.gapW * .55) w1srKill(id, null); }
+      const B = P.blocks; for (let id = 0; id < B.n; id++) { if (!B.armour[id]) continue; B.armour[id] = 0; if (!P.groups[B.grp[id]].band) continue; const lon = B.lon[id], Ly = P.layers[B.layer[id]], cl = Math.cos(Ly.rows[B.row[id]].lat);
+        if (Math.abs(Math.atan2(Math.sin(lon), Math.cos(lon))) * Ly.rm * cl < Z.gapW * .55) w1srKill(id, null, true); }
       P.dirty = true; W1SR.stat.solvedAt = +clock.toFixed(1); } } };
 setTimeout(() => { if (window.JAX) window.JAX.w1sr = { W1SR, W1SPZ, reset: () => W1SR.pz && W1SR.pz.reset && W1SR.pz.reset(), carve: w1srCarve, solid: w1srSolid, build: w1srBuild, core: w1srCoreHit }; }, 0);
