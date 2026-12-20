@@ -13,7 +13,7 @@
 var W1 = { on: neon01 || /[?&]sb=(world1|w1street)\b/.test(location.search), kit: /[?&]sb=w1street\b/.test(location.search) /* a KIT sheet sandbox (12s_w1street): the void + the space look, no sector */, O: [0, 0, 1600], rot: 0, inst: null, placed: false, err: null, fall: -15,   /* (above the game's own fall rescue at y -20, 10: that one sends her to the city spawn) */
   story: neon01 || (() => { try { return localStorage.getItem('jax.w1story') !== 'OFF'; } catch (e) { return true; } })(),
   look: neon01 || (() => { try { return localStorage.getItem('jax.w1look') !== 'OFF'; } catch (e) { return true; } })(),
-  layout: (() => { const ok = v => ['SLAB', 'ARCH', 'VOXNET'].includes(v) ? v : null, m = /[?&]w1layout=(\w+)/.exec(location.search); if (m && ok(m[1].toUpperCase())) return m[1].toUpperCase(); try { return ok(localStorage.getItem('jax.w1layout')) || 'SLAB'; } catch (e) { return 'SLAB'; } })(),   /* SLAB / ARCH (on hold) / VOXNET (the voxel-beam network); ?w1layout=VOXNET overrides */
+  layout: (() => { const ok = v => ['SLAB', 'ARCH', 'VOXNET', 'PROPELLER'].includes(v) ? v : null, m = /[?&]w1layout=(\w+)/.exec(location.search); if (m && ok(m[1].toUpperCase())) return m[1].toUpperCase(); try { return ok(localStorage.getItem('jax.w1layout')) || 'SLAB'; } catch (e) { return 'SLAB'; } })(),   /* SLAB / ARCH (on hold) / VOXNET (the voxel-beam network); ?w1layout=VOXNET overrides */
   voxGrav: (() => { try { return localStorage.getItem('jax.w1voxg') !== 'OFF'; } catch (e) { return true; } })(),   /* VOXNET: every beam its own gravity (OFF: plain solid boxes, the flat world's gravity) */ ckpt: null, ckptLog: [], riding: null, die: null, fallLog: [], fallMode: (() => { try { return localStorage.getItem('jax.w1fall') === 'WRAP' ? 'WRAP' : 'DEATH'; } catch (e) { return 'DEATH'; } })(), dieY: -70, cullOn: (() => { try { return localStorage.getItem('jax.w1cull') !== 'OFF'; } catch (e) { return true; } })(), dress: (() => { try { return localStorage.getItem('jax.w1dress') === 'ON'; } catch (e) { return false; } })() /* (parked, default OFF: the sector is being re-laid as floating platforms -- Colin, b2327) */, cull: 340, fogNear: 140, fogFar: 560, beats: [], n: 0 };
 // ---- THE PLACEMENT TABLE (sector frame). Street centrelines every 114 m (a 96 m block + an 18 m street); the BOULEVARD (24 m) is x -114 from the south
 // edge to the crossroads at z -114. floors: [x0, z0, x1, z1, top] rects (+ hex pads); boxes: [x0, z0, x1, z1, y0, y1, mat] (solid); plates: visual only.
@@ -83,25 +83,28 @@ function w1ArchTable(B) { const A = W1ARCH, T = Object.assign({}, B), boxes = []
    -> src/12s_w1voxdata.js (W1VOX: every solid box, the gravity bodies, the pieces' placements, the checkpoints) -- the same source as the sketches + the gap checker.
    No slab. 8 m BEAMS (each straight run = one gravity BODY: a rounded box with per-axis half sizes, 00b orbDist / gravRC0 -- she walks their tops, sides and
    undersides and round their edges), the disc's deck (a body too); the plazas, 4 m clusters, 2 m satellites and the cube's nubs are plain solid boxes. */
-function w1VoxTable(Bs) { const V = W1VOX, T = Object.assign({}, Bs), P = V.pieces;
+function w1VoxTable(Bs, V = W1VOX) { const T = Object.assign({}, Bs), P = V.pieces;
   T.boxes = V.boxes.map(b => [b[0], b[2], b[3], b[5], b[1], b[4], b[6]]);   /* the body boxes FIRST (S.statics[i] = V.boxes[i]; never the story layer) */
   T.boxes.push(...Bs.boxes.filter(b => b[7] === 'story'));                   /* Sector 02's stand-in deck */
   T.plates = [[V.fight1[0] - 2, V.fight1[1] - 2, V.fight1[0] + 2, V.fight1[1] + 2, 'drain']]; T.floors = []; T.noSlab = true; T.vox = V; T.home = P.start.at;
-  T.enc = Bs.enc.map(R => R.id === 'fight1' ? Object.assign({}, R, { c: V.fight1, drainAt: V.fight1 }) : R);
+  T.enc = Bs.enc.map(R => R.id === 'fight1' ? Object.assign({}, R, { c: V.fight1, drainAt: V.fight1 }) : R).concat(V.enc || []);
+  const sb = P.start.bridge || [P.start.at[2] + 14, P.start.at[2] + 16];
   T.pieces = { core: { at: P.core.at, beamC: true }, cube: { c: P.cube.c }, sphere: { c: P.sphere.c },
-    pads: [{ kind: 'w1start', at: P.start.at, rotY: 0, bridge: P.start.bridge, bridgeW: 8 }, { kind: 'w1exit', at: P.exit.at, rotY: 0, steps: true, to: Bs.s02 }] };
-  T.story = { drop: { at: [P.start.at[0], P.start.at[2]], alt: 90 } }; return T; }
-const W1T = neon01 ? neonLayout(W1Base) : W1.layout === 'ARCH' ? w1ArchTable(W1Base) : W1.layout === 'VOXNET' && typeof W1VOX !== 'undefined' ? w1VoxTable(W1Base) : W1Base;   /* (perf WORLD 1 LAYOUT) */
+    pads: [{ kind: 'w1start', at: P.start.at, rotY: 0, bridge: sb, bridgeW: 8 }, { kind: 'w1exit', at: P.exit.at, rotY: 0, steps: true, to: Bs.s02 }] };
+  if (V.gens) T.pieces.launch = w1PropLaunch; if (V.gens) T.prop = V;
+  T.story = { drop: { at: [P.start.at[0], P.start.at[2]], alt: 90, y: P.start.at[1] } }; return T; }
+const W1T = neon01 ? neonLayout(W1Base) : W1.layout === 'ARCH' ? w1ArchTable(W1Base) : W1.layout === 'VOXNET' && typeof W1VOX !== 'undefined' ? w1VoxTable(W1Base) : W1.layout === 'PROPELLER' && typeof W1PROP !== 'undefined' ? w1VoxTable(W1Base, W1PROP) : W1Base;   /* (perf WORLD 1 LAYOUT) */
 W1.ownFall = !neon01 && !!(W1T.arch || W1T.vox);   /* the archipelago / the network: no slab -- their own FALL (10_update's city fall rescue stays off) */
 if (W1T.vox) W1.dieY = W1T.vox.dieY;
 /* the bodies: one per beam run + the disc's deck, registered on the shared orbit (05zo w1OrbAdd: the cube + the sphere are bodies there too); their boxes are
    marked cz (solid to her only while the flat world owns her -- 07 overlaps; owned by a body, its rounded shape is her floor) */
-function w1VoxBuild(S) { const V = S.T.vox; S.vox = { bodies: [], log: [] }; if (!W1.voxGrav || typeof w1OrbAdd !== 'function') return;
+function w1VoxBuild(S) { const V = S.T.vox; S.vox = { bodies: [], log: [], byArm: {} }; if (!W1.voxGrav || typeof w1OrbAdd !== 'function') return;
   const home = new THREE.Vector3(...S.T.home).add(new THREE.Vector3(0, S.O[1], 0));
-  V.boxes.forEach((b, i) => { if (!(b[7] >= 0)) return; const [a, z0, c, z1] = secRect(S, b[0], b[2], b[3], b[5]), lo = new THREE.Vector3(a, S.O[1] + b[1], z0), hi = new THREE.Vector3(c, S.O[1] + b[4], z1);
-    const hv = hi.clone().sub(lo).multiplyScalar(.5), body = { c: lo.clone().add(hv), h: Math.max(hv.x, hv.y, hv.z), r: V.r, R: V.R, B: V.Bl, vox: S.vox.bodies.length, arm: V.bodies[b[7]].arm };
+  const byI = V.bodies.map(D => { const [a, z0, c, z1] = secRect(S, D.min[0], D.min[2], D.max[0], D.max[2]), lo = new THREE.Vector3(a, S.O[1] + D.min[1], z0), hi = new THREE.Vector3(c, S.O[1] + D.max[1], z1);
+    const hv = hi.clone().sub(lo).multiplyScalar(.5), body = { c: lo.clone().add(hv), h: Math.max(hv.x, hv.y, hv.z), r: V.r, R: D.R || V.R, B: D.B || V.Bl, vox: S.vox.bodies.length, arm: D.arm };
     const k = w1OrbAdd(body, S.O[1], home); body.hv = hv;   /* (hv after w1OrbAdd: its first body sets GF.cube.h, which clears hv) */
-    const st = S.statics[i]; st.cz = true; st.czI = k; S.vox.bodies.push({ body, st, k }); }); }
+    const v = { body, st: null, sts: [], k }; S.vox.bodies.push(v); S.vox.byArm[D.arm] = v; return v; });
+  V.boxes.forEach((b, i) => { if (!(b[7] >= 0)) return; const v = byI[b[7]], st = S.statics[i]; st.cz = true; st.czI = v.k; v.sts.push(st); if (!v.st) v.st = st; }); }
 function w1VoxOwn() { const O = GF.orb; if (!O || typeof O.own !== 'number') return null; const B = O.bodies[O.own]; return B && B.vox !== undefined ? B : null; }
 /* the GROUNDED hand-overs (00b's own rules only hand over in the air): a GF.pre hook, top of gravTick, her position in the world.
    (1) the flat world owns her, she stands on a beam's box -> the beam takes her (its top face: the same up, nothing turns);
@@ -109,14 +112,64 @@ function w1VoxOwn() { const O = GF.orb; if (!O || typeof O.own !== 'number') ret
    (3) a beam owns her, she is on its top face, off its box and over a plain deck (a plaza, a pad) -> the flat world takes her back. */
 const _w1vp = new THREE.Vector3();
 function w1VoxPre(dt, P) { const S = W1.inst; if (!S || !S.vox || !S.vox.bodies.length || !GF.orb || !P.grounded) return; const O = GF.orb, L = S.vox.bodies, p = P.pos, take = (k, why) => { orbTake(k, P); S.vox.log.push([+clock.toFixed(1), why, k]); if (S.vox.log.length > 16) S.vox.log.shift(); };
-  if (O.own === 'world') { for (const v of L) { const b = v.st; if (p.x > b.min.x && p.x < b.max.x && p.z > b.min.z && p.z < b.max.z && p.y > b.max.y - .3 && p.y < b.max.y + .3) { take(v.k, 'onto ' + v.body.arm); return; } } return; }
+  if (O.own === 'world') { for (const v of L) for (const b of v.sts) { if (p.x > b.min.x && p.x < b.max.x && p.z > b.min.z && p.z < b.max.z && p.y > b.max.y - .3 && p.y < b.max.y + .3) { take(v.k, 'onto ' + v.body.arm); return; } } return; }
+  if (typeof O.own !== 'number') return; const ownB = O.bodies[O.own];
+  for (let k = 0; k < O.bodies.length; k++) { const B = O.bodies[k]; if (B !== ownB && orbDist(B, p) < -.15) { take(k, 'into ' + (B.arm || 'body' + k)); return; } }
   const own = w1VoxOwn(); if (!own) return;
-  for (const v of L) if (v.body !== own && orbDist(v.body, p) < -.15) { take(v.k, 'into ' + v.body.arm); return; }
   if (_w1vp.set(0, 1, 0).applyQuaternion(GF.Qd).y > .95) { const H = own.hv, c = own.c; if (Math.abs(p.x - c.x) > H.x + .3 || Math.abs(p.z - c.z) > H.z + .3) {
       for (const b of STATIC) if (!b.cz && p.x > b.min.x && p.x < b.max.x && p.z > b.min.z && p.z < b.max.z && p.y > b.max.y - .4 && p.y < b.max.y + .4) { take('world', 'off ' + own.arm); return; } } } }
 GF.pre.push(w1VoxPre);
 function w1VoxTick(S, P, dt) { if (P.grounded) { (W1.lastG = W1.lastG || new THREE.Vector3()).copy(P.pos); for (const [id, x, y, z, r] of S.T.vox.ckpt) { const [X, Z] = secTf(S, x, z);
       if (Math.hypot(P.pos.x - X, P.pos.z - Z) < r && Math.abs(P.pos.y - S.O[1] - y) < 1.5) { if (W1.ckpt !== id) W1.ckptLog.push([id, +clock.toFixed(1)]); W1.ckpt = id; } } } }
+/* ================================================================ THE PROPELLER (Colin, Dec 20: docs/WORLD1_PROPELLER.md; data GENERATED by tools/kit/w1_prop.py
+   -> src/12s_w1propdata.js W1PROP, read through the VOXNET machinery above: its blades + channels are the bodies). Here: the GENERATORS (one per blade: its
+   needs met -> she touches it -> its coloured beam into the hub), purple's SEAL (a grenade opens it: explode is wrapped), green's CELL + FLIP DOOR (slam through
+   it: GF.holeOn, the body's face no floor while she passes; repaired behind her), yellow's three PLATES, the hub's launcher held OFF until 4 / 4. */
+const W1PC = { purple: 0xb070ff, green: 0x60ff80, orange: 0xff9a40, yellow: 0xffe050 };
+function w1PropLaunch(S, c) { const V = S.T.prop, out = [], cu = c.cu, sp = c.sp, L = c.L, ob = S.vox && S.vox.byArm.orange;
+  if (cu && cu.socket) out.push({ kind: 'w1launch', id: 'hub', at: L(cu.socket.pos), up: cu.socket.up.toArray(), to: V.hubLand, apex: 30 });
+  if (sp) out.push({ kind: 'w1launch', id: 'orange', at: V.orangeLaunch.at, up: V.orangeLaunch.up, to: L(sp.landP.clone().addScaledVector(sp.land, 2)), orb: sp.orbI, apex: 14 });
+  if (sp && sp.sockets && sp.sockets.ret) out.push({ kind: 'w1launch', id: 'sphere', at: L(sp.sockets.ret.pos), up: sp.sockets.ret.up.toArray(), to: V.sphereBack, orb: ob ? ob.k : undefined, apex: 10 });
+  return out; }
+function w1PropBuild(S) { const V = S.T.prop, O = new THREE.Vector3(...S.O), Wp = a => new THREE.Vector3(...a).add(O), g = new THREE.Group(), Y = new THREE.Vector3(0, 1, 0);
+  const st = S.prop = { gens: {}, lit: 0, plates: V.plates.map(() => false), cell: false, seal: true, door: 'shut', flips: 0, log: [], g }; g.name = 'world1 propeller'; scene.add(g);
+  const dim = c => new THREE.MeshStandardMaterial({ color: c, roughness: .5, metalness: .2, emissive: c, emissiveIntensity: .12 }), lit = c => new THREE.MeshBasicMaterial({ color: c });
+  st.mats = {}; for (const k in W1PC) st.mats[k] = { dim: dim(W1PC[k]), lit: lit(W1PC[k]) };
+  const hub = Wp(V.hub);
+  for (const G of V.gens) { const n = new THREE.Vector3(...G.n), at = Wp(G.at), M = st.mats[G.id];
+    const m = new THREE.Mesh(new THREE.BoxGeometry(4, 6, 4), M.dim); m.quaternion.setFromUnitVectors(Y, n); m.position.copy(at).addScaledVector(n, 3); g.add(m);
+    const top = at.clone().addScaledVector(n, 6.5), len = top.distanceTo(hub), beam = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, len, 8, 1, true), M.lit);
+    beam.position.copy(top).add(hub).multiplyScalar(.5); beam.quaternion.setFromUnitVectors(Y, hub.clone().sub(top).normalize()); beam.visible = false; g.add(beam);
+    st.gens[G.id] = { G, m, beam, sw: at.clone().addScaledVector(n, 1), on: false, ready: false }; }
+  st.plateP = []; st.plateM = V.plates.map(q => { const n = new THREE.Vector3(q[3], q[4], q[5]), m = new THREE.Mesh(new THREE.BoxGeometry(5, .3, 5), st.mats.yellow.dim); m.quaternion.setFromUnitVectors(Y, n); m.position.copy(Wp(q)).addScaledVector(n, .15); g.add(m); st.plateP.push(Wp(q).addScaledVector(n, 1)); return m; });
+  { const q = V.cell, n = new THREE.Vector3(q[3], q[4], q[5]); st.cellM = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.4, 2.4), st.mats.green.dim); st.cellM.position.copy(Wp(q)).addScaledVector(n, 1.2); g.add(st.cellM); st.cellP = Wp(q).addScaledVector(n, 1); }
+  { const F = V.flip, c = st.doorC = Wp(F.c), h = F.half; st.doorM = new THREE.Group(); for (const dx of [-h / 2, h / 2]) for (const dy of [-h / 2, h / 2]) { const m = new THREE.Mesh(new THREE.BoxGeometry(h - .15, h - .15, F.th * 2 + .3), st.mats.green.dim); m.position.set(c.x + dx, c.y + dy, c.z); st.doorM.add(m); } g.add(st.doorM); }
+  { const si = V.boxes.length - 1; st.sealSt = S.statics[si]; st.sealC = Wp([(V.seal[0] + V.seal[3]) / 2, (V.seal[1] + V.seal[4]) / 2, (V.seal[2] + V.seal[5]) / 2]); }
+  try { warmObj(g); } catch (e) {}
+  st.hubL = (typeof LCH !== 'undefined' && LCH.list.find(L => L.id === 'hub' || L.id === S.id + ':hub')) || null; if (st.hubL) lchLive(st.hubL, false); }
+function w1PropNeed(S, k) { const st = S.prop; if (k.startsWith('beat:')) return S.done.has(k.slice(5)); if (k === 'seal') return !st.seal; if (k === 'cell') return st.cell; if (k === 'plates') return st.plates.every(Boolean); return false; }
+function w1PropLog(S, what) { S.prop.log.push([+clock.toFixed(1), what]); if (S.prop.log.length > 24) S.prop.log.shift(); }
+function w1PropTick(S, P, dt) { const st = S.prop; if (!st) return; const p = P.pos, near = (q, r) => p.distanceTo(q) < r;
+  st.plates.forEach((on, i) => { if (!on && near(st.plateP[i], 3)) { st.plates[i] = true; st.plateM[i].material = st.mats.yellow.lit; w1PropLog(S, 'plate ' + i); } });
+  if (!st.cell && near(st.cellP, 3)) { st.cell = true; st.cellM.material = st.mats.green.lit; w1PropLog(S, 'cell'); }
+  for (const id in st.gens) { const R = st.gens[id]; if (R.on) continue; const ready = R.G.need.every(k => w1PropNeed(S, k)); if (ready !== R.ready) { R.ready = ready; R.m.material.emissiveIntensity = ready ? .9 : .12; }
+    if (ready && near(R.sw, 4.5)) { R.on = true; R.m.material = st.mats[id].lit; R.beam.visible = true; st.lit++; w1PropLog(S, 'GEN ' + id + ' ' + st.lit + '/4'); secBeat(S, 'gen_' + id);
+      if (st.lit === 4) { if (st.hubL) lchLive(st.hubL, true); secBeat(S, 'gen4of4'); w1PropLog(S, 'HUB LAUNCHER LIVE'); } } } }
+/* the FLIP DOOR (a GF.pre hook: top of gravTick, her position in the world): owned by the green blade, SLAMMING, over the door within 3.5 m of its face -> it
+   breaks open (GF.holeOn: no floor at the face) -- she drops into the slab, its field's up flips at the mid-plane (her frame turns at the orbit rate, the camera
+   with it), she comes out of the far face; the moment she is clear of it the door REPAIRS behind her (she lands on the far face). 4 s with no pass: it repairs. */
+function w1PropPre(dt, P) { const S = W1.inst; if (!S || !S.prop || !S.vox) return; const st = S.prop, F = S.T.prop.flip, gb = S.vox.byArm[F.blade]; if (!gb || !GF.orb) return;
+  const c = st.doorC, p = P.pos, inR = Math.abs(p.x - c.x) < F.half + .4 && Math.abs(p.y - c.y) < F.half + .4, dz = p.z - c.z;
+  if (st.door === 'shut') { if (GF.orb.own === gb.k && P.slam && !P.grounded && inR && Math.abs(dz) < F.th + 3.5) { st.door = 'open'; st.doorSide = Math.sign(dz) || 1; st.doorT = 0; GF.holeOn = true; st.doorM.visible = false; w1PropLog(S, 'DOOR OPEN (slam)'); try { sfxSet('whoosh', .5, .4, .5); } catch (e) {} } return; }
+  st.doorT += dt; const through = Math.sign(dz) === -st.doorSide && Math.abs(dz) > F.th + .4;
+  if (through) { const vn = P.vel.z * -st.doorSide; P.vel.z = -st.doorSide * Math.min(Math.max(vn, 0), 3); P.slam = false; }   /* out of the far face: her slam speed trimmed to 3 m/s along the normal, so the far face's pull catches her (and the slam cannot reopen it) */
+  if (through || st.doorT > 4 || !inR) { st.door = 'shut'; GF.holeOn = false; st.doorM.visible = true; if (through) st.flips++; w1PropLog(S, through ? 'THROUGH: door repaired' : 'door repaired (no pass)'); } }
+GF.pre.push(w1PropPre);
+/* purple's SEAL: a blast near it opens it (explode is wrapped: its point may be in her local frame while a body owns her -- both are tried) */
+function w1PropBoom(p, R) { const S = W1.inst; if (!S || !S.prop || !S.prop.seal || !p) return; const st = S.prop, w = GF.local && typeof gfW === 'function' ? gfW(p, new THREE.Vector3()) : p;
+  if (Math.min(p.distanceTo(st.sealC), w.distanceTo(st.sealC)) > (R || 2.3) + 6) return;
+  st.seal = false; const b = st.sealSt; b.min.set(1e6, 1e6, 1e6); b.max.set(1e6 + 1, 1e6 + 1, 1e6 + 1); S.cells = S.cells.filter(m => { if (W1.mats && m.material === W1.mats.seal) { m.visible = false; if (m.parent) m.parent.remove(m); return false; } return true; }); w1PropLog(S, 'SEAL blown'); }
+if (W1.on && typeof explode === 'function') explode = (f => function (p, R) { try { w1PropBoom(p, R); } catch (e) {} return f.apply(this, arguments); })(explode);
 /* the MOVERS: a slider / a lift (one STATIC box each) or the rotator (a chain of 2 m boxes along the turning bar); each frame its pose -> its colliders + mesh, and
    she rides it (her position carried by its motion while she stands on it). Ping-pong with 15 % holds at the ends. */
 function w1MovU(t, T) { const u = (t % T) / T; return u < .15 ? 0 : u < .5 ? (1 - Math.cos((u - .15) / .35 * Math.PI)) / 2 : u < .65 ? 1 : (1 + Math.cos((u - .65) / .35 * Math.PI)) / 2; }
@@ -149,7 +202,7 @@ function w1ArchTick(S, P, dt) { if (!S.movers) return; S.archT = (S.archT || 0) 
     const [fx, fz] = secTf(S, A.fuel[0], A.fuel[2]); if (Math.hypot(P.pos.x - fx, P.pos.z - fz) < 4 && Math.abs(P.pos.y - S.O[1] - A.fuel[1]) < 1) JET.fuel = JET.max; } }
 /* BLOCKOUT COLOURS by role (a code, not a look): the road darkest, the kerbed blocks mid, buildings lighter by HEIGHT CLASS (low = one wall run, mid = sprint + lip tap,
    tall = a chain), the teaching wall lightest, the start pad + bridge steel with her PINK ring */
-const W1MAT = { beam: 0x8f89b2, disc: 0x6f6a8e, plaza: 0x4a4560, blk4: 0xb3adcf, blk2: 0xd6d0ea, farblk: 0x3a3650, nub: 0xc9c3e0, slab: 0x2a2636, road: 0x17141d, kerb: 0x3d3750, bldL: 0x6f6a8e, bldM: 0x8f89b2, bldT: 0xb3adcf, wall: 0xd6d0ea, drain: 0x08070a, site: 0x2f2a40, pad: 0x5d5b70, trim: 0xff4fb0 };
+const W1MAT = { purple: 0x7a3fb0, green: 0x2f9a4a, orange: 0xc0652a, yellow: 0xc9a630, chan: 0xc9c3e0, final: 0x4a4560, room: 0x3d6e48, seal: 0x8a5a3a, lm_purple: 0x9a6ad0, lm_yellow: 0xf0d060, lm_orange: 0xe08040, lm_green: 0x70f090, beam: 0x8f89b2, disc: 0x6f6a8e, plaza: 0x4a4560, blk4: 0xb3adcf, blk2: 0xd6d0ea, farblk: 0x3a3650, nub: 0xc9c3e0, slab: 0x2a2636, road: 0x17141d, kerb: 0x3d3750, bldL: 0x6f6a8e, bldM: 0x8f89b2, bldT: 0xb3adcf, wall: 0xd6d0ea, drain: 0x08070a, site: 0x2f2a40, pad: 0x5d5b70, trim: 0xff4fb0 };
 // ---- the sector frame -> the world (quarter turns)
 function secTf(S, x, z) { const r = ((S.rot % 4) + 4) % 4, c = [[1, 0], [0, 1], [-1, 0], [0, -1]][r]; return [S.O[0] + x * c[0] - z * c[1], S.O[2] + x * c[1] + z * c[0]]; }
 function secRect(S, x0, z0, x1, z1) { const a = secTf(S, x0, z0), b = secTf(S, x1, z1); return [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])]; }
@@ -224,9 +277,10 @@ function w1Pieces(S) { const T = S.T.pieces, P = S.P = { log: [] }, O = new THRE
     /* beat 3 placeholder: the street -> the roof, landing 5 m off the tower-top launcher (never straight onto it) */
     const off = top.clone().sub(sock).setY(0); if (off.lengthSq() < 1) off.set(0, 0, -1); off.normalize(); const land = sock.clone().addScaledVector(off, 5).setY(top.y + .2);
     if (T.baseLaunch) rows.push({ kind: 'w1launch', id: 'base', at: T.baseLaunch.at, up: [0, 1, 0], to: L(land), apex: T.baseLaunch.apex });
+    if (T.launch) rows.push(...T.launch(S, { cu, sp, C, L, W })); else {
     if (cu) rows.push({ kind: 'w1launch', id: 'tower', at: L(sock), up: [0, 1, 0], to: L(cu.c.clone().add(W([cu.h + 1, 0, 0]).sub(O))), orb: cu.orbI, apex: 16 });
     if (cu && sp && cu.socket) rows.push({ kind: 'w1launch', id: 'cube', at: L(cu.socket.pos), up: cu.socket.up.toArray(), to: L(sp.landP.clone().addScaledVector(sp.land, 2)), orb: sp.orbI, apex: 18 });
-    if (sp && sp.sockets && sp.sockets.ret) rows.push({ kind: 'w1launch', id: 'sphere', at: L(sp.sockets.ret.pos), up: sp.sockets.ret.up.toArray(), to: L(land), apex: 10 });   /* the tower roof, 5 m off its own launcher (never onto the cannon) */
+    if (sp && sp.sockets && sp.sockets.ret) rows.push({ kind: 'w1launch', id: 'sphere', at: L(sp.sockets.ret.pos), up: sp.sockets.ret.up.toArray(), to: L(land), apex: 10 });   /* the tower roof, 5 m off its own launcher (never onto the cannon) */ }
     const I = w1padsBuild(rows, { origin: O.clone(), rotY, sec: S.id, story: S.story });
     try { const E = I.exit, k = E.ids.indexOf('core'), real = E.segPt(k); P.segErr = +real.distanceTo(segCore).toFixed(2); if (P.segErr > .5) P.log.push('beam C end off the core segment by ' + P.segErr + ' m'); } catch (e) {}
     return I; });
@@ -273,7 +327,7 @@ function w1Dress(S) { if (typeof w1skSub !== 'function' || neon01) return null; 
     const mk = w1skMesh(G, 'w1 dress ' + k); S.group.add(mk.group); for (const m of Object.values(mk.meshes)) { S.cells.push(m); out.push(m); } }
   S.dressStat = { quads: Q.size, meshes: out.length, tris: out.reduce((a, m) => a + m.geometry.attributes.position.count / 3, 0) | 0 }; try { warmObj(S.group); } catch (e) {} return S.dressStat; }
 // ---- the floor: only the sector's own (off it = the void). Under the slab (more than 3 m below a top) is the void too, so a fall never snaps back up
-function w1Floor(x, z, y) { if (typeof W1 === 'undefined' || !W1 || !W1.on || !W1.inst) return null; if (typeof GF !== 'undefined' && GF.local) return null;   /* on a gravity body (the cube / the sphere) her floor is that body's own (her local frame): never the slab's (the sphere worker's find, 2299: -500 here = no floor on the ball) */   /* (a hoisted var: earlier parts can ask before it is set) */ let best = -500; for (const F of W1.inst.floors) { let top, inside;
+function w1Floor(x, z, y) { if (typeof W1 === 'undefined' || !W1 || !W1.on || !W1.inst) return null; if (typeof GF !== 'undefined' && GF.local) return GF.holeOn ? -1e4 : null;   /* (propeller) a FLIP DOOR open under her: no floor at the body's face (10_update's street-plane floor) */   /* on a gravity body (the cube / the sphere) her floor is that body's own (her local frame): never the slab's (the sphere worker's find, 2299: -500 here = no floor on the ball) */   /* (a hoisted var: earlier parts can ask before it is set) */ let best = -500; for (const F of W1.inst.floors) { let top, inside;
     if (Array.isArray(F)) { inside = x >= F[0] && x <= F[2] && z >= F[1] && z <= F[3]; top = F[4]; } else { inside = Math.hypot(x - F.c[0], z - F.c[1]) <= F.r; top = F.top; }
     if (inside && (y === undefined || y > top - 3) && top > best) best = top; } return best; }
 function w1ChunkSkip() { return typeof W1 !== 'undefined' && !!W1 && !!W1.on; }
@@ -291,7 +345,7 @@ function w1Respawn(P) { const S = W1.inst, id = W1.ckpt; if (!id) { w1Place(P, f
 function w1Place(P, dive) { const S = W1.inst, d = S.T.story.drop, [x, z] = secTf(S, d.at[0], d.at[1]); P.vel.set(0, 0, 0); P.yaw = camYaw = 0;
   if (dive && S.story) { try { if (conSkyDive({ x, z, alt: d.alt })) return; } catch (e) { console.warn('w1 dive', e); } }
   try { if (GF.orb && GF.kind !== 'flat') { if (GF.orb.own !== 'world') orbTake('world', P); orbFlat(true); } } catch (e) {}
-  let y = S.O[1]; try { const f = floorBelow(x, z, S.O[1] + 30); if (f > S.O[1] - 5) y = f; } catch (e) {} P.pos.set(x, y + .05, z); P.grounded = true; }
+  let y = S.O[1] + (d.y || 0); try { const f = floorBelow(x, z, y + 30); if (f > y - 5) y = f; } catch (e) {} P.pos.set(x, y + .05, z); P.grounded = true; }
 function w1Look() { if (!W1.look) return; try { ground.visible = false; } catch (e) {} try { for (const S of WSH.list) S.group.visible = false; } catch (e) {}
   if (!w1Look.hook) { w1Look.hook = true; const prev = scene.onBeforeRender; scene.onBeforeRender = function (...a) { const r = prev ? prev.apply(this, a) : undefined;   /* AT RENDER, after the look / weather set theirs */
       if (W1.on && W1.look && scene.fog) { scene.fog.color.setHex(0x120c22); scene.fog.near = W1.fogNear; scene.fog.far = W1.fogFar; }
@@ -301,8 +355,8 @@ function w1Look() { if (!W1.look) return; try { ground.visible = false; } catch 
   try { for (const g of mtnL) g.visible = false; } catch (e) {} }   /* the city's skyline / mountain rings: a floating slab has no horizon */
 function w1SecTick(P, dt) { if (!W1.on || !P) return; try {
     if (W1.kit) { w1Look(); return; }
-    if (!W1.inst) { W1.inst = secBuild(W1T, { id: 's01', origin: W1.O, rot: W1.rot, story: W1.story }); w1Pieces(W1.inst); if (neon01) neonConnect(W1.inst); else if (W1T.arch) w1ArchBuild(W1.inst); else if (W1T.vox) w1VoxBuild(W1.inst); }
-    if (W1T.arch) w1ArchTick(W1.inst, P, dt); else if (W1T.vox) w1VoxTick(W1.inst, P, dt);
+    if (!W1.inst) { W1.inst = secBuild(W1T, { id: 's01', origin: W1.O, rot: W1.rot, story: W1.story }); if (W1T.vox) w1VoxBuild(W1.inst); w1Pieces(W1.inst); if (neon01) neonConnect(W1.inst); else if (W1T.arch) w1ArchBuild(W1.inst); if (W1T.prop) w1PropBuild(W1.inst); }
+    if (W1T.arch) w1ArchTick(W1.inst, P, dt); else if (W1T.vox) { w1VoxTick(W1.inst, P, dt); if (W1T.prop) w1PropTick(W1.inst, P, dt); }
     try { const Pd = W1.inst.P && W1.inst.P.pads; if (Pd && Pd.tick) Pd.tick(dt); } catch (e) {}
     if (!W1.placed && !selecting && model) { W1.placed = true; w1Place(P, true); }
     if (!W1.ownFall) { if (P.pos.y < W1.O[1] + W1.fall) w1Place(P, false); }   /* (the slab + Colin's neon01: the old void rule) */
@@ -321,7 +375,7 @@ setTimeout(() => { if (window.JAX) window.JAX.w1 = { W1, T: W1T, get inst() { re
   row('WORLD 1 STREET KIT', 'dress', 'jax.w1dress', 'ON (the slab + street kit dresses the sector; reload)', 'OFF (the blockout plates)');
   { const b = document.createElement('button'), l = () => b.textContent = 'WORLD 1: FALL ' + W1.fallMode + (W1.fallMode === 'DEATH' ? ' (a long watched fall, then the last checkpoint)' : ' (wrap: next build -- DEATH for now)'); l();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); W1.fallMode = W1.fallMode === 'DEATH' ? 'WRAP' : 'DEATH'; try { localStorage.setItem('jax.w1fall', W1.fallMode); } catch (er) {} l(); }); perfRow('MISC', b); }
-  { const b = document.createElement('button'), l = () => b.textContent = 'WORLD 1 LAYOUT: ' + W1.layout + ({ ARCH: ' (the archipelago blockout, on hold; reload)', VOXNET: ' (the voxel-beam network: every beam its own gravity; reload)' }[W1.layout] || ' (the slab; reload)'); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); W1.layout = { SLAB: 'VOXNET', VOXNET: 'ARCH', ARCH: 'SLAB' }[W1.layout] || 'SLAB'; try { localStorage.setItem('jax.w1layout', W1.layout); } catch (er) {} l(); }); perfRow('MISC', b); }
+  { const b = document.createElement('button'), l = () => b.textContent = 'WORLD 1 LAYOUT: ' + W1.layout + ({ ARCH: ' (the archipelago blockout, on hold; reload)', VOXNET: ' (the voxel-beam network: every beam its own gravity; reload)', PROPELLER: ' (the propeller: 4 blades round the gravity-cube hub; reload)' }[W1.layout] || ' (the slab; reload)'); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); W1.layout = { SLAB: 'PROPELLER', PROPELLER: 'VOXNET', VOXNET: 'ARCH', ARCH: 'SLAB' }[W1.layout] || 'SLAB'; try { localStorage.setItem('jax.w1layout', W1.layout); } catch (er) {} l(); }); perfRow('MISC', b); }
   row('WORLD 1 BEAM GRAVITY', 'voxGrav', 'jax.w1voxg', 'ON (VOXNET: every beam its own gravity -- tops, sides, undersides; reload)', 'OFF (VOXNET: the beams are plain solid boxes; reload)');
   row('WORLD 1 FAR CULL', 'cullOn', 'jax.w1cull', 'ON (block cells past ' + W1.cull + ' m hidden)', 'OFF (all drawn)');
   const b = document.createElement('button'); b.textContent = 'WORLD 1: BACK TO THE START PAD'; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (W1.inst) w1Place(player, false); }); perfRow('MISC', b); }, 0);

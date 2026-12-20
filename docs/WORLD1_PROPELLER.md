@@ -33,7 +33,7 @@ Each blade is a loop: the fight, then the puzzle, then its GENERATOR fires a col
 | **ORANGE** | wall facing X; front and back faces | the gear wall + the SPHERE hanging off its back | flyers round the gears | a launcher on the back face throws her onto the SPHERE; its own beat; the return launcher; the generator | SPHERE (piece 3); launchers (piece 4) |
 | **YELLOW** | flat; top and underside | a stepped yellow ziggurat | two waves: spiders, then flyers + spiders | THREE PLATES: two on top, one on the UNDERSIDE (round the edge); all lit, the generator comes on | ENC (hive-style waves); props |
 | **HUB** | the cube's own gravity (6 faces) | the cube itself | none | 4 beams arrive (4/4), then its +Y socket launcher fires her UP | CUBE (piece 2): node + socket |
-| **FINAL STAGE** | flat 64 m deck, 136 m over the hub top (a launcher: far past the jetpack's 46 m) | the core tower | the BOSS: the hive fight, scaled up | the core's own puzzle (its door / beams), then the EXIT pad | CORE TOWER (piece 1); EXIT pad + lift (piece 4) |
+| **FINAL STAGE** | flat 64 m deck, 116 m over the hub top and off its axis to the south, so the launch rises clear of it (a launcher: far past the jetpack's 46 m) | the core tower | the BOSS: the hive fight, scaled up | the core's own puzzle (its door / beams), then the EXIT pad | CORE TOWER (piece 1); EXIT pad + lift (piece 4) |
 
 ## The FLIP DOOR (green)
 
