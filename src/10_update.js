@@ -1615,6 +1615,7 @@ const SANDBOXES = [
   { q: 'sb=budget', name: 'BUDGET', d: 'the BARE BASE (ground + its texture, sky, 6 blocks; no city, enemies, rain or sky life) + the BUDGET chip (fps / ms / draws / tris / programs + compiles in play / tex MB / geos, green under budget, red over; tap = the step table); perf PERFORMANCE: BUDGET stress steps -- buildings, enemies 5/10/20/40 per type, each weapon, blasts, rain, sky life, RUN ALL (12t, docs/BUDGET.md)' },
   { q: 'sb=w1bld', name: 'W1: BUILDING KIT', d: 'World 1 Sector 01 part 2: the PARTS SHEET -- every building part on a shelf on a sky deck (window bays lit cyan / pink / warm / flicker / dark, door, shop + roll shutter, balcony, quoins, copings, neon, the 10 m ledge, fire escape, awnings, signs, broken corner, roof AC / tank / antenna / dish / vents / hut), draws + tris on each label; perf DEBUG: W1 BLD' },
   { q: 'sb=w1core', name: 'W1 CORE TOWER', d: 'WORLD 1 piece 1: the 60 m puzzle core tower on a sky deck: climb its 10 m ledges with wall runs, the launcher socket on top; step on the CUBE / SPHERE plates (or perf DEBUG: W1 CORE) to light its beams: dead -> half -> full -> the base opens; beam 3 arcs to the exit segment (12s)' },
+  { q: 'sb=ckit', name: 'CITY KIT: SCENE OBJECTS', d: 'the city scene-object kit (12x_ckit): torn sigil banners, cube lamps, tech crates + cases, floor cables, hazard railings, broken slabs, breakable blocks, moss + vines -- day / night, each with its draws + tris' },
   { q: 'sb=w1parts', name: 'W1: PADS PARTS SHEET', d: 'World 1 parts 5 + 9: every piece of the START pad, the EXIT saucer and the LAUNCHER on a shelf, alive (holo flicker, plumes, ring spin, barrel recoil, segment light); perf MISC: draws / tris (12s_w1padkit)' },
   { q: 'sb=chamber', name: 'ASSEMBLY CHAMBER', d: 'the start-screen set (title / locker / drops): ring, platform, beam, cables, consoles, holograms. perf LOOK: CHAMBER VIEW TITLE / WIDE / KIT (08e)', title: 1 },
 ];
@@ -1631,6 +1632,7 @@ const SBF = {
   'sb=w1sphere': ['WORLD 1', 'piece 3: the little round block planet + its spinning-bands puzzle'],
   'sb=w1pads': ['WORLD 1', 'piece 4: start pad, launcher cannon, exit pad'],
   'sb=w1bld': ['WORLD 1', 'kit: every building part on a shelf'],
+  'sb=ckit': ['CITY', 'kit: the city scene objects lineup'],
   'sb=w1parts': ['WORLD 1', 'kit: every pad + launcher part on a shelf, alive'],
   'sb=w1street': ['WORLD 1', 'kit: the slab + street parts sheet, day / night'],
   'sb=neon01': ['WORLD 1', 'World 1 remix: neon crossing, pink rooftops, gravity launchers'],
