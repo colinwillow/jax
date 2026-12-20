@@ -45,6 +45,13 @@ PMREM + the DAY sky, not this part's).
 Also new: a barrier that loses 6+ bricks to a blast leaves RUBBLE heaps at its foot (visual only, at most 18); her MELEE reaches every prop (09 melSweep's
 points against the props' boxes, once per prop per attack: sparks, a metal clank, a hard jolt; it counts on a loot crate).
 
+## SECTOR 01 PLACEMENTS (?sb=world1 only, not neon01; agreed with the layout worker)
+`W1BPT_S01` in src/12s_w1props.js (sector frame), placed by a chain on `W1T.decorate` (never replacing it) through secTf / S.O / S.rot:
+(a) lamp runs on both boulevard frontages (x -127 / -101, z -232..-136 every 16 m, heads over the street, cables head to head; clear of the 9 m wall z -184..-176
+and the bridge z < -234); (b) 6 bollards on the crossroads corners + 2 crate covers in the fight1 ring (6 m clear round the drain); (c) ONE optional brick barrier
+shortcut across the street west of the crossroads (x -155, z -123..-105, 3 m, end posts) + a barrel at its foot; (d) a holo kiosk on the SE corner (-100, -126);
+(e) 4 sparse puddles. Perf MISC: W1 STREET PROPS ON / OFF (reload). Later: beat 3's FORCED brick wall (the layout worker gives the spot).
+
 ## FAR LOD (lamps + holo signs)
 Past 45 m from the play camera (4 m hysteresis, checked 4x a second) a lamp swaps to `lampF` (168 tris, the same silhouette + glows) and a holo sign to `holoF`.
 A pool draws only its shown instances (shown first, `mesh.count`), so a hidden one costs nothing; +2 draws per far pool. Measured: 8 lamps far = -3.4k tris on

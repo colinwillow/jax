@@ -271,7 +271,7 @@ function w1bpCrateStack(x, z, ry = 0, o = {}) { const q = new THREE.Quaternion()
   for (const lx of [-.62, .62]) { const [a, y, b] = P(lx, 1.1); out.push(w1bpPlace('crate', a, y, b, ry, { col: 'pink' })); }
   { const [a, y, b] = P(0, 2.2); out.push(w1bpPlace('crate', a, y, b, ry, { loot: true })); } return out; }
 /* HOLO KIOSK: a holo sign, a vent behind it, two bollards in front, a crate at its side, a puddle at its feet */
-function w1bpKiosk(x, z, ry = 0, o = {}) { const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry), at = (lx, lz) => { const v = new THREE.Vector3(lx, 0, lz).applyQuaternion(q); return [x + v.x, z + v.z]; }, pl = (id, lx, lz, oo, r = ry) => { const [a, b] = at(lx, lz); return w1bpPlace(id, a, 0, b, r, oo); };
+function w1bpKiosk(x, z, ry = 0, o = {}) { const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry), at = (lx, lz) => { const v = new THREE.Vector3(lx, 0, lz).applyQuaternion(q); return [x + v.x, z + v.z]; }, pl = (id, lx, lz, oo, r = ry) => { const [a, b] = at(lx, lz); return w1bpPlace(id, a, o.y || 0, b, r, oo); };
   return [pl('holo', 0, 0, { face: o.face ?? 1 }), pl('vent', 0, -1.7, {}), pl('bollard', -1.15, 1.05, {}), pl('bollard', 1.15, 1.05, { col: 'pink' }), pl('crate', 2.3, -.3, { col: 'cyan' }), pl('puddle', .7, 2.2, { seed: 1 })]; }
 /* SCORCH on the survivors: bricks within R + 1.2 of a blast darken toward soot (their tint, the same instance colour the game already keeps per cell) */
 function w1bpScorchCells(p, R) { if (!W1BP.scorch) return; const r = R + 1.2, i0 = Math.floor((p.x - r) / CELL), i1 = Math.floor((p.x + r) / CELL), j0 = Math.max(0, Math.floor((p.y - r) / CELL)), j1 = Math.floor((p.y + r) / CELL), k0 = Math.floor((p.z - r) / CELL), k1 = Math.floor((p.z + r) / CELL);
@@ -341,6 +341,32 @@ function w1bpTick(dt) { W1BP.t += dt; const t = W1BP.t, M = W1BP.M; if (!M) retu
 // ---- cost: per part = its draws (one per layer pool, all its instances) + its triangles per instance
 function w1bpCost() { const out = {}; for (const Kd of Object.values(W1BP.K)) { if (!Kd.n) continue; out[Kd.key] = { n: Kd.n, draws: Object.keys(Kd.meshes).length, tris: Math.round(Kd.tris) }; }
   if (W1BP.cables) W1BP.cables.forEach((S, i) => out['cables' + i] = { n: S.curves.length, draws: Object.keys(S.meshes).length + 1, tris: Math.round(S.tris) });   if (FAM[W1BRK.fam]) { const g = FAM[W1BRK.fam].geometry; out.brick = { n: W1BRK.n, draws: '1 per 32 m square (exposed faces, 2 tris each)', tris: Math.round((g.index ? g.index.count : g.attributes.position.count) / 3) }; } return out; }
+// ================================================================ SECTOR 01 PLACEMENTS (?sb=world1 only, not neon01: agreed with the layout worker, Dec 20). The sector's own
+// frame (12s_world1 W1Base: +Z north, the BOULEVARD x -114 +- 12, the crossroads at (-114, -114), the cross street z -114 +- 9); placed through secTf / S.O / S.rot from a
+// chain on the table's T.decorate (never replacing it). Kept clear: the start bridge (z < -234), the 9 m teaching wall (z -184..-176), 6 m round the fight1 drain.
+// Perf MISC: W1 STREET PROPS ON / OFF (reload).
+const W1BPT_S01 = {
+  lamps: { xs: [[-127, Math.PI / 2], [-101, -Math.PI / 2]], zs: [-232, -216, -200, -168, -152, -136], cols: ['cyan', 'pink'], gap: [-184, -176] },   /* (a) both frontages, heads over the street */
+  fight1: { bollards: [[-125.5, -122], [-102.5, -122], [-125.5, -106], [-102.5, -106], [-124, -122], [-104, -106]], crates: [[-106, -120.5, 0], [-122, -107.5, Math.PI / 2]] },   /* (b) the crossroads corners + 2 covers, the drain clear */
+  barrier: { x: -155, z0: -123, z1: -105, barrel: [-152, -109] },   /* (c) the OPTIONAL shortcut, full width across the street west of the crossroads */
+  kiosk: [-100, -126, 0],   /* (d) the SE corner, off her line north */
+  puddles: [[-110, -210, 0, .4], [-118.5, -160, 2, -.3], [-108, -141, 1, 1.2], [-116, -101, 3, .2]] };   /* (e) sparse */
+W1BP.s01 = (() => { try { return localStorage.getItem('jax.w1bpS01') !== 'OFF'; } catch (e) { return true; } })();
+function w1bpS01(S) { const T = W1BPT_S01, Y = S.O[1], rot = -S.rot * Math.PI / 2, out = { lamps: [], props: [] };
+  const at = (x, z) => secTf(S, x, z), seat = (wx, wz) => { let y = Y; try { y = Math.max(Y, groundUnder(wx, wz, Y + 3)); } catch (e) {} return y; };
+  const put = (id, x, z, ry, o) => { const [wx, wz] = at(x, z), R = w1bpPlace(id, wx, seat(wx, wz), wz, ry + rot, o); if (R) out.props.push(R); return R; };
+  for (const [x, ry] of T.lamps.xs) { let prev = null; T.lamps.zs.forEach((z, i) => { const R = put('lamp', x, z, ry, { col: T.lamps.cols[i % 2] }); out.lamps.push(R);
+      const h = R && [R.p.x + Math.sin(ry + rot) * .2, R.p.y + 5.05, R.p.z + Math.cos(ry + rot) * .2]; if (prev && h && !(prev.z < T.lamps.gap[0] && z > T.lamps.gap[1])) (out.spans || (out.spans = [])).push([prev.h, h, 1.4, i % 2 ? 'cyan' : 'pink']); prev = { z, h }; }); }
+  if (out.spans) out.cab = w1bpCables(out.spans);
+  for (const [x, z] of T.fight1.bollards) put('bollard', x, z, 0, { col: (x + z) % 2 ? 'pink' : undefined });
+  for (const [x, z, ry] of T.fight1.crates) put('crate', x, z, ry, { col: 'cyan' });
+  { const B = T.barrier, a = at(B.x, B.z0), b = at(B.x, B.z1), gx = Math.abs(a[1] - b[1]) < .01; out.barrier = gx ? w1bpBarrier(Math.min(a[0], b[0]), a[1], Math.abs(a[0] - b[0]), 'x', { seed: 5 }) : w1bpBarrier(a[0], Math.min(a[1], b[1]), Math.abs(a[1] - b[1]), 'z', { seed: 5 });
+    const [bx, bz] = at(...B.barrel); addBarrel(bx, bz, seat(bx, bz)); }
+  { const [x, z, ry] = T.kiosk, [wx, wz] = at(x, z); out.kiosk = w1bpKiosk(wx, wz, ry + rot, { face: 1, y: seat(wx, wz) }); }
+  for (const [x, z, seed, ry] of T.puddles) put('puddle', x, z, ry, { seed });
+  W1BP.S01 = out; return out; }
+if (W1BP.s01 && /[?&]sb=world1\b/.test(location.search) && !neon01 && typeof W1T !== 'undefined') { const prev = W1T.decorate;
+  W1T.decorate = function (S) { const r = prev ? prev.apply(this, arguments) : undefined; try { w1bpS01(S); } catch (e) { W1BP.err = 's01 ' + (e && e.message); console.warn('w1bp s01', e); } return r; }; }
 // ================================================================ THE PARTS SHEET (?sb=w1props): a shelf of plinths in the void (the city's chunks skipped), labels with each part's cost
 if (W1BP.on) { try { QUIET.r = 1e9; } catch (e) {} try { HIVE.built = 1; } catch (e) {} try { SKYLIFE.on = false; } catch (e) {} try { WXC.mode = 'CLEAR'; } catch (e) {}
   genChunkG = function* (cx, cz) { const ch = { cx, cz, keys: [], sids: [], statics: [], barrels: [], pickups: [], decor: [], golems: [], lamps: [], crystals: [] }; chunks.set(cx + ',' + cz, ch); ch.skip = 1; return ch; }; }
@@ -398,10 +424,11 @@ update = (up => function (dt) { const r = up.apply(this, arguments); try { if (W
     if (W1BP.on && W1BP.built && !selecting) { w1bpLook(); if (player.pos.y < -20 || player.pos.distanceTo(W1BP.home) > 300) { player.pos.copy(W1BP.home); player.vel.set(0, 0, 0); } }
     if (W1BP.ui) { W1BP.ui.style.display = selecting ? 'none' : 'flex'; W1BP.labEl.style.display = selecting ? 'none' : ''; } }
   catch (e) { if (!W1BP.err) { W1BP.err = String(e && e.stack || e).slice(0, 300); console.warn('w1props', e); } } return r; })(update);
-setTimeout(() => { if (window.JAX) window.JAX.w1bp = { W1BP, place: w1bpPlace, wall: w1bpWall, barrier: w1bpBarrier, barrierL: w1bpBarrierL, barrierT: w1bpBarrierT, corner: w1bpBlastCorner, lampRun: w1bpLampRun, crateStack: w1bpCrateStack, kiosk: w1bpKiosk, hit: w1bpHit, melee: w1bpMelee, cables: w1bpCables, scorch: w1bpScorch, cost: w1bpCost, err: () => W1BP.err, time: m => { try { setTime(m); } catch (e) {} return TIME.mode; } };
+setTimeout(() => { if (window.JAX) window.JAX.w1bp = { W1BP, place: w1bpPlace, wall: w1bpWall, barrier: w1bpBarrier, barrierL: w1bpBarrierL, barrierT: w1bpBarrierT, corner: w1bpBlastCorner, lampRun: w1bpLampRun, crateStack: w1bpCrateStack, kiosk: w1bpKiosk, hit: w1bpHit, melee: w1bpMelee, cables: w1bpCables, scorch: w1bpScorch, cost: w1bpCost, err: () => W1BP.err, time: m => { try { setTime(m); } catch (e) {} return TIME.mode; }, s01: () => W1BP.S01 };
   if (!W1BP.act || typeof perfRow !== 'function') return;
   const row = (label, k, key, on, off) => { const b = document.createElement('button'), l = () => b.textContent = label + ': ' + (W1BP[k] ? on : off); l();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); W1BP[k] = !W1BP[k]; try { localStorage.setItem(key, W1BP[k] ? 'ON' : 'OFF'); } catch (er) {} l(); }); perfRow('MISC', b); };
+  row('W1 STREET PROPS', 's01', 'jax.w1bpS01', 'ON (Sector 01: lamps, fight1 covers, the west barrier shortcut, kiosk, puddles; reload)', 'OFF (no props placed in Sector 01; reload)');
   row('W1 PROPS FLICKER', 'flick', 'jax.w1bpFlick', 'ON (lamps stutter now and then, holo signs glitch)', 'OFF (steady glows)');
   row('W1 PROPS HIT REACTIONS', 'react', 'jax.w1bpReact', 'ON (shots / blasts: sparks, flicker, jolt, glitch)', 'OFF (sparks only)');
   row('W1 PROPS FAR LOD', 'lodOn', 'jax.w1bpLod', 'ON (lamps + holo signs past ' + W1BPS.lodD + ' m: the light far part)', 'OFF (always the full part)');
