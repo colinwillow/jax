@@ -13,8 +13,8 @@
 // Debug: JAX.beat1 (B1, the drop point, the heights, cost()).
 const B1 = { on: !/[?&]sb=/.test(location.search) && (() => { try { return localStorage.getItem('jax.beat1') !== '0'; } catch (e) { return true; } })(),
   top: 15, outline: [[-18, -170], [2, -173], [17, -165], [18, -147], [9, -136], [-8, -136], [-19, -151]], skip: { cx: [-1, 1], cz: [-5, -4] },
-  ring: { at: [7, -149], D: 11, tilt: .05, lean: -.04, pad: .6 }, land: [-6, -152], landYaw: 1.1,
-  bridge: { x: 0, z0: -136, z1: -97.5, gap: [-116, -112], w: 4 }, rail: [[-8.6, -137], [-18.2, -150.4]], haz: [[-15.5, -161], [-9, -150], [-2.5, -140]], sigil: [-5, -150],
+  ring: { at: [7, -149], D: 11, tilt: .05, lean: -.04, pad: .6 }, land: [-2, -156], landYaw: .2,
+  bridge: { x: 0, z0: -136, z1: -97.5, gap: [-116, -112], w: 4 }, rail: [[-8.6, -137], [-18.2, -150.4]], haz: [[4, -157.5], [-1, -151.5], [-7, -146.5]], sigil: [-1, -155],
   built: false, placed: false, meshes: [], statics: [], keys: [], gen: null, hold: 0, err: null, n: {} };
 const b1Solo = () => B1.on && !(typeof NET !== 'undefined' && NET.on);
 function b1In(x, z) { const P = B1.outline; let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, zi] = P[i], [xj, zj] = P[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; }
@@ -72,17 +72,16 @@ function* b1CellsG() { const C = CELL, T = Math.round(B1.top / C), S = B1.sid = 
         if (ed && b1H(i, k >> 2, 21) > .25) b1Put(i, Jz, k, 'pj2', S.br); }
       if (++n % 60 === 0) { end(); yield 1; begin(); } }
     for (const zc of [-126, -103]) { const kc = Math.round(zc / C), Jp = J(zc) - 2; for (let a = -2; a < 2; a++) for (let b = -2; b < 2; b++) for (let j = 0; j < Jp; j++) b1Put(a, j, kc + b, (a === -2 || a === 1) && (b === -2 || b === 1) ? 'pj1' : j < 3 ? 'pj5' : j % 8 === 6 ? 'pj3' : 'pj0', S.pil); }
-    /* the GATE at the bridge head: two cyan-strip posts + a HAZARD beam across (4 m up) */
-    for (const sx of [-1, 1]) { const ia = sx < 0 ? -7 : 5; for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) for (let j = 0; j < 9; j++) b1Put(ia + a, T + j, -276 + b, j === 8 ? 'pj3' : 'pj1', S.gate); }
-    for (let i = -7; i < 7; i++) for (let b = 0; b < 2; b++) for (const j of [9, 10]) b1Put(i, T + j, -276 + b, 'pj10', S.gate); }
+  }
   end(); yield 1; begin();
   /* COVER: stepped block piles (dark base, grey body, a yellow course on top), GLOW CRATES (1 m, stacked), a tech CONSOLE by the pad */
   const blk = (x0, z0, w, d, h, top = 'pj3') => { const I0 = Math.round(x0 / C), K0 = Math.round(z0 / C); for (let a = 0; a < Math.round(w / C); a++) for (let b = 0; b < Math.round(d / C); b++) for (let j = 0; j < Math.round(h / C); j++) b1Put(I0 + a, T + j, K0 + b, j === Math.round(h / C) - 1 ? top : j === 0 ? 'pj5' : 'pj0', S.blk); };
-  for (const [x, z, w, d, h] of [[-13, -163, 2, 2, 1.5], [-12, -162, 1, 1, 2.5], [-2, -167, 1.5, 3, 1], [9, -162, 2, 2, 2.5], [10, -161, 1, 1, 3.5], [-15, -147, 1.5, 1.5, 1], [13, -159, 1.5, 2, 3], [-9, -142, 2, 1.5, 1.5]]) blk(x, z, w, d, h);
+  for (const [x, z, w, d, h] of [[-13, -163, 2, 2, 1.5], [-12, -162, 1, 1, 2.5], [-2, -167, 1.5, 3, 1], [9, -162, 2, 2, 2.5], [10, -161, 1, 1, 3.5], [-15, -147, 1.5, 1.5, 1], [13, -159, 1.5, 2, 3], [-9, -142, 2, 1.5, 1.5],
+    [-9, -157, 3, 4, 2], [-7.5, -153, 2, 2.5, 1], [-6.5, -159.5, 1.5, 1.5, 1.5], [-9.5, -150, 1.5, 2, .5], [1, -161, 2.5, 1.5, 1], [2.5, -162.5, 2, 1.5, 2], [-6.5, -145, 2, 1.5, 1]]) blk(x, z, w, d, h);
   for (const [x, z, s] of [[-16, -157, 0], [-15, -157, 1], [3, -159, 3], [4, -158.5, 0], [15, -153, 1], [15, -152, 2]]) { const I0 = Math.round(x / C), K0 = Math.round(z / C);
     for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) for (let j = 0; j < 2; j++) b1Put(I0 + a, T + j, K0 + b, 'crate' + s, S.blk); }
   for (const [x, z] of [[-15.5, -157]]) { const I0 = Math.round(x / C), K0 = Math.round(z / C); for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) for (let j = 2; j < 4; j++) b1Put(I0 + a, T + j, K0 + b, 'crate2', S.blk); }
-  for (let a = 0; a < 3; a++) for (let j = 0; j < 2; j++) b1Put(Math.round(-.5 / C) + a, T + j, Math.round(-154 / C), 'pj8', S.blk);
+  for (let a = 0; a < 3; a++) for (let j = 0; j < 2; j++) b1Put(Math.round(-11.5 / C) + a, T + j, Math.round(-152 / C), 'pj8', S.blk);
   end(); B1.n.cells = B1.keys.length; B1.n.core = core.length;
   /* faced (BLOCK FACES) / culled a batch a frame */
   for (let i = 0; i < B1.keys.length; i += 1500) { const K = B1.keys.slice(i, i + 1500); cellFacesKeys(K); if (!BFACE.on) cullKeys(K); yield 1; }
@@ -125,10 +124,11 @@ float b1Tri(vec2 p) { const float k = 1.7320508; p.x = abs(p.x) - 1.; p.y = p.y 
     if (kd > 2.5) { vec2 q = (P - vec2(w, d) * .5) / (min(w, d) * .3); q.y = -q.y; float t = b1Tri(q); sSig = (1. - smoothstep(.03, .09, abs(t + .12))) + .6 * (1. - smoothstep(.02, .06, abs(t + .42))); }
     sEdge = smoothstep(.015, .06, e); base *= mix(.3, 1., sEdge); base += vec3(.05, .045, .07) * smoothstep(.04, .06, e) * (1. - smoothstep(.06, .09, e));   /* the joint + a worn bevel */
     diffuseColor.rgb = base; }`)
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n  totalEmissiveRadiance += diffuseColor.rgb * mix(vec3(.05, .045, .08), vec3(.13, .05, .13), uNight) * sEdge;')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(mix(.34, .62, sCr), .05, sPud) + (1. - sEdge) * .3;')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
   { vec3 V = normalize(cameraPosition - vWq); float fr = pow(1. - clamp(V.y, 0., 1.), 3.5);   /* WET: the sky's glow in it at a grazing look, strong in the puddles */
-    vec3 sky = mix(vec3(.5, .42, .66), vec3(.62, .12, .52), uNight); float rip = .85 + .15 * sin(vWq.x * 9. + uT * 2.) * sin(vWq.z * 7. - uT * 1.6);
+    vec3 sky = mix(vec3(.5, .42, .66), vec3(.8, .14, .62), uNight); float rip = .85 + .15 * sin(vWq.x * 9. + uT * 2.) * sin(vWq.z * 7. - uT * 1.6);
     totalEmissiveRadiance += sky * fr * (.12 + .85 * sPud * rip) * sEdge * (1. - sHaz * .5) + vec3(2.6, .3, 2.) * sSig * (.85 + .15 * sin(uT * 2.3)); }`); };
   mat.customProgramCacheKey = () => 'b1slab1';
   const m = new THREE.InstancedMesh(g, mat, N), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), S = new THREE.Vector3();
@@ -138,6 +138,22 @@ float b1Tri(vec2 p) { const float k = 1.7320508; p.x = abs(p.x) - 1.; p.y = p.y 
   b1Add(m); B1.slabM = m; B1.slabs = list; B1.n.slabs = N; try { if (typeof warmObj === 'function') warmObj(m); } catch (e) {} }
 const _b1Z = new THREE.Matrix4().makeScale(0, 0, 0);
 function b1SlabTick() { const m = B1.slabM; if (!m) return; let ch = 0; for (let n = 0; n < B1.slabs.length; n++) { const sl = B1.slabs[n], on = sl.keys.every(K => cells.has(K)); if (on !== sl.on) { sl.on = on; m.setMatrixAt(n, on ? sl.M : _b1Z); ch = 1; } } if (ch) m.instanceMatrix.needsUpdate = true; }
+// THE FAR SKYLINE LANDMARKS from her terrace (his ref: the PINK MOON over the city + the HALO TOWER): the backdrop's own pieces (00c cybTower / cybMat / cybLights:
+// the skyline tower kit) + a cyan HALO ring round it + the moon disc; in a group that follows the camera like the backdrop layers, shown only near the terrace.
+function b1Sky() { const G = new THREE.Group(), L = [], lt = []; let sd = 9; const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647, bear = .1, dist = 265, H = 150;
+  cybTower(L, R, bear, dist, H, 20, lt); cybTower(L, R, bear + .1, dist + 25, H * .62, 16, lt); cybTower(L, R, bear - .13, dist + 10, H * .5, 18, lt);
+  const tw = new THREE.Mesh(mergeGeometries(L), cybMat(.12, 150)); tw.frustumCulled = false; tw.renderOrder = -3; G.add(tw, cybLights(lt));
+  const x = Math.sin(bear) * dist, z = Math.cos(bear) * dist, halo = new THREE.Mesh(new THREE.TorusGeometry(34, 1.1, 6, 96), new THREE.ShaderMaterial({ uniforms: { uT: CYBU.uT }, fog: false, depthWrite: false, blending: THREE.AdditiveBlending, transparent: true,
+    vertexShader: 'varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: 'uniform float uT; varying vec2 vU; void main() { float b = .6 + .4 * pow(.5 + .5 * sin(vU.x * 6.2832 * 5. - uT * .9), 4.); gl_FragColor = vec4(vec3(.25, 1.6, 2.) * b, 1.); }' }));
+  halo.position.set(x, H * .62, z); halo.rotation.x = Math.PI / 2 - .12; halo.frustumCulled = false; halo.renderOrder = -3; G.add(halo);
+  const mb = bear + .2, md = 330, moon = new THREE.Mesh(new THREE.CircleGeometry(30, 48), new THREE.ShaderMaterial({ fog: false, transparent: true, depthWrite: false,
+    vertexShader: 'varying vec2 vU; void main() { vU = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `varying vec2 vU; float h(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
+      void main() { float r = length(vU); if (r > 1.) discard; float n = 0.; for (int i = 0; i < 9; i++) { vec2 c = vec2(h(vec2(float(i), 1.)), h(vec2(float(i), 2.))) * 1.4 - .7; n += smoothstep(.22, .0, length(vU - c) - h(vec2(float(i), 3.)) * .12) * .25; }
+        vec3 col = mix(vec3(1.25, .45, .85), vec3(.85, .25, .6), n + r * r * .35); gl_FragColor = vec4(col * (1. - .25 * pow(r, 6.)), 1.); }` }));
+  moon.position.set(Math.sin(mb) * md, 98, Math.cos(mb) * md); moon.lookAt(0, 20, 0); moon.frustumCulled = false; moon.renderOrder = -4; G.add(moon);
+  scene.add(G); B1.sky = G; }
 // THE KIT PIECES (hub kit, one draw): the PAD under the ring + its CABLES (kitPad / kitCables, through conMerge = the hub's dark palette), the sigil BANNERS,
 // CUBE LAMPS (pink / cyan) round the edge, the RAILING along the NW edge, a cyan lane line from her landing to the pad. Lights: the night-light pool.
 function b1Kit() { const top = B1.top, [rx, rz] = B1.ring.at, s = B1.ring.pad, Lp = [], L = [];
@@ -153,6 +169,7 @@ function b1Kit() { const top = B1.top, [rx, rz] = B1.ring.at, s = B1.ring.pad, L
   const lamps = []; { const P = B1.outline; for (let e = 0; e < P.length; e++) { const [ax, az] = P[e], [bx, bz] = P[(e + 1) % P.length], len = Math.hypot(bx - ax, bz - az), nx = -(bz - az) / len, nz = (bx - ax) / len, m = Math.max(1, Math.floor(len / 7));
       for (let q = 0; q < m; q++) { const t = (q + .5) / m; let x = ax + (bx - ax) * t, z = az + (bz - az) * t; const inx = b1In(x + nx * 1.1, z + nz * 1.1) ? 1.1 : -1.1; x += nx * inx; z += nz * inx;
         if (Math.abs(x) < 3.5 && z > -140) continue; lamps.push([x, z, lamps.length % 2 ? CYc : PKc]); } } }
+  lamps.push([-5.6, -150.5, PKc], [-4.6, -141.5, PKc], [1.6, -142.5, CYc]);
   for (const [x, z, c] of lamps) { const F = { x, y: top, z, ry: 0 }; conBlk(L, F, .16, .8, .16, 0, .4, 0, DK); conBlk(L, F, .7, .08, .7, 0, .82, 0, DK2); conGlow(L, F, .58, .58, .58, 0, 1.15, 0, c, 2.6); conBlk(L, F, .7, .07, .7, 0, 1.48, 0, DK2);
     LAMPS.push({ g: null, pos: new THREE.Vector3(x, top + 1.2, z), col: c === PKc ? 0xff4fd8 : 0x40e8ff, k: NL.lampI * .8, ph: b1H(x, z, 3) * 9, b1: 1 }); }
   B1.n.lamps = lamps.length;
@@ -160,6 +177,10 @@ function b1Kit() { const top = B1.top, [rx, rz] = B1.ring.at, s = B1.ring.pad, L
   { const [[ax, az], [bx, bz]] = B1.rail, len = Math.hypot(bx - ax, bz - az), ry = Math.atan2(bx - ax, bz - az), F = { x: (ax + bx) / 2, y: top, z: (az + bz) / 2, ry };
     for (const y of [.55, 1.05]) conBlk(L, F, .07, .07, len, 0, y, 0, 0x4a4256); conGlow(L, F, .03, .03, len, 0, 1.1, 0, CYc, 1.4);
     for (let q = 0; q <= Math.floor(len / 1.5); q++) { const t = q * 1.5 / len, x = ax + (bx - ax) * t, z = az + (bz - az) * t; for (let h = 0; h < 6; h++) conBlk(L, { x, y: top, z, ry }, .13, .19, .13, 0, .095 + h * .19, 0, h % 2 ? 0x1a1820 : 0xe0a81e, { ch: .01 }); b1Solid([x - .2, top, z - .2, x + .2, top + 1.1, z + .2], 'metal'); } }
+  /* a torn pink CLOTH draped over the crates on her left (top + hanging sides, a white sigil on its front) */
+  { const F = { x: 4, y: top, z: -158.5, ry: Math.atan2(B1.land[0] - 4, B1.land[1] + 158.5) }; conBlk(L, F, 2.3, .04, 1.4, 0, 1.03, 0, 0xb0306e, { ch: .01 });
+    for (let q = 0; q < 6; q++) { const ln = .55 + b1H(q, 1, 71) * .4; conBlk(L, F, .38, ln, .03, -.95 + q * .38, 1.03 - ln / 2, .72, q % 2 ? 0xa82c68 : 0xc23a7c, { ch: .005, rx: -.08 }); }
+    conSigil(L, F, 0, .78, .76, .42, 0xfff0fa, 1.4); }
   /* TECH CASES: dark cases, yellow lid edges, a CYAN glow panel + status lights on the front (a collider each) */
   for (const [x, z, ry] of [[-16.6, -153.6, 1.4], [12.3, -142.6, 2.6], [-4, -169.2, .1], [15.1, -160, -1.6], [-13.8, -166.5, .5]]) { const F = { x, y: top, z, ry };
     conBlk(L, F, 1.2, .78, .8, 0, .39, 0, 0x2c3646, { ch: .05 }); conBlk(L, F, 1.24, .07, .84, 0, .8, 0, 0xd9a01e, { ch: .02 }); conBlk(L, F, .9, .1, .6, 0, .87, 0, 0x3a4658, { ch: .03 });
@@ -209,6 +230,7 @@ function b1Vines(m, rIn, rOut, dep) { const L = [], k = m.scale.x, W = m.matrixW
     for (let q = 1; q < 8; q++) { const P = pts[q]; conBlk(L, { x: P.x, y: P.y, z: P.z, ry: b1H(i, q, 63) * 6.28 }, .34, .03, .2, .12, 0, 0, q % 2 ? 0x5e8e36 : 0x4a7a2e, { rz: .5, ch: .005 }); } }
   const g = mergeGeometries(L); for (const q of L) q.dispose(); const vm = new THREE.Mesh(g, kitMat()); vm.userData.noLook = true; b1Add(vm); B1.n.vineTris = g.attributes.position.count / 3 | 0; }
 function b1Build() { B1.built = true; b1VortexMat(); B1.gen = b1CellsG();
+  try { b1Sky(); } catch (e) { B1.err = 'sky: ' + e.message; }
   try { b1Kit(); } catch (e) { B1.err = 'kit: ' + e.message; console.warn('beat1 kit', e); }
   /* HIS RING: cyber_ring.glb (the backdrop's loader: one shared geometry), 11 m, standing on the pad facing her landing, its opening's foot at the pad's deck */
   try { libLoad('cyber_ring', e => { const Rg = B1.ring, k = Rg.D / Math.max(e.size.x, e.size.y), pos = e.geo.attributes.position, rs = [];
@@ -227,6 +249,7 @@ if (B1.on) {
   /* the jack-in: the story drop (the hub's gate -> a skydive) lands on the terrace, W of the ring */
   if (typeof conDropPt === 'function') conDropPt = (f => function () { if (b1Solo()) { CONDROP.land = { name: 'BEAT1', x: B1.land[0], z: B1.land[1], top: B1.top }; return [B1.land[0], 0, B1.land[1]]; } return f.apply(this, arguments); })(conDropPt);
   update = (up => function (dt) { const r = up.apply(this, arguments); try { if (b1Solo() && !selecting && model && player) { if (!B1.built) b1Build(); if (B1.vU) B1.vU.uT.value += dt; if ((B1.st = (B1.st || 0) + dt) > .25) { B1.st = 0; b1SlabTick(); }
+        if (B1.sky) { const c = camera.position; B1.sky.position.set(c.x, 0, c.z); B1.sky.visible = Math.hypot(c.x, c.z + 150) < 160; }
         if (B1.gen) { const t0 = performance.now(); try { do { if (B1.gen.next().done) { B1.gen = null; break; } } while (performance.now() - t0 < 6); } catch (e) { B1.gen = null; if (recording && CUR && CUR.keys === B1.keys) { recording = false; CUR = null; } throw e; } }
         const P = player; if (!B1.placed) { B1.placed = true; const near = (x, z, d) => Math.hypot(P.pos.x - x, P.pos.z - z) < d;
           if (near(SLICE.spawn[0], SLICE.spawn[2], 12) || near(0, -82, 12)) { B1.hold = 1; P.yaw = B1.landYaw; try { camYaw = B1.landYaw; } catch (e) {} } }   /* a direct jack-in (no skydive): onto the terrace */
