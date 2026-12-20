@@ -1615,6 +1615,62 @@ const SANDBOXES = [
   { q: 'sb=w1parts', name: 'W1: PADS PARTS SHEET', d: 'World 1 parts 5 + 9: every piece of the START pad, the EXIT saucer and the LAUNCHER on a shelf, alive (holo flicker, plumes, ring spin, barrel recoil, segment light); perf MISC: draws / tris (12s_w1padkit)' },
   { q: 'sb=chamber', name: 'ASSEMBLY CHAMBER', d: 'the start-screen set (title / locker / drops): ring, platform, beam, cables, consoles, holograms. perf LOOK: CHAMBER VIEW TITLE / WIDE / KIT (08e)', title: 1 },
 ];
+// (2389, his: "the DEV list is one long flat list, I can't tell what's what") THE SANDBOX FOLDERS: every SANDBOXES row's folder + a short plain line, in ONE
+// table. A new sandbox MUST get a row here: tools/check.sh fails when a SANDBOXES q has no SBF row (or SBF names a folder SBFOLDERS lacks).
+const SBFOLDERS = [['WORLD 1', 'the World 1 sector and its pieces + kits'], ['CITY', 'city builds, districts, underground'], ['MODES', 'game modes + the home hall'],
+  ['ENEMIES', 'one enemy or base, alone'], ['VEHICLES', 'ride + fly'], ['NATURE & LOOK', 'nature, water, the start-screen set'], ['MECHANICS', 'one move or mechanic on a clean pad, tools'],
+  ['ARCHIVE', 'old prototypes and tests']];
+const SBF = {
+  'sb=world1': ['WORLD 1', 'the whole Sector 01 blockout: drop in, first street, first spider fight'],
+  'sb=w1core': ['WORLD 1', 'piece 1: the 60 m core tower -- climb it, light its beams'],
+  'sb=w1cube': ['WORLD 1', 'piece 2: the 48 m gravity cube -- walk all 6 faces to its node'],
+  'sb=w1sphere': ['WORLD 1', 'piece 3: the little round block planet + its spinning-bands puzzle'],
+  'sb=w1pads': ['WORLD 1', 'piece 4: start pad, launcher cannon, exit pad'],
+  'sb=w1bld': ['WORLD 1', 'kit: every building part on a shelf'],
+  'sb=w1parts': ['WORLD 1', 'kit: every pad + launcher part on a shelf, alive'],
+  'sb=w1street': ['WORLD 1', 'kit: the slab + street parts sheet, day / night'],
+  'sb=neon01': ['WORLD 1', 'World 1 remix: neon crossing, pink rooftops, gravity launchers'],
+  'sb=metro': ['CITY', 'a city copy with districts + the floating propeller to launch to'],
+  'sb=city2': ['CITY', 'a city copy for the tile world, built tile by tile'],
+  'sb=citygrid': ['CITY', 'the seeded 400 m city plan: avenues, junctions, lots (NEW SEED)'],
+  'sb=sewer': ['CITY', 'break a manhole, drop into the sewer'],
+  'sb=tunnel': ['CITY', 'manholes into the underground tunnels'],
+  'sb=shaft': ['CITY', 'the pitch-black shaft down to a buried generator'],
+  'sb=crane': ['CITY', 'the tower crane + sky bridge'],
+  'sb=fracture': ['CITY', 'three pre-broken buildings: shoot them to pieces'],
+  'sb=mixstyles': ['CITY', 'three breakable 50 m towers + floating platforms'],
+  'sb=arena': ['MODES', 'SMASHBALL: the stadium + the giant machine ball'],
+  'sb=territory': ['MODES', 'DOMINATION: 4 teams paint the plus-shaped tile map'],
+  'sb=cubebase': ['MODES', 'you vs one AI on the cube: build hives, destroy theirs'],
+  'sb=cubepaint': ['MODES', '2v2 on the cube: walk = paint, close loops, lock faces'],
+  'sb=board': ['MODES', 'a seeded board landscape: nature vs machine plates'],
+  'sb=beacon': ['MODES', 'clear the bases, take the crystal, arm the beacon'],
+  'sb=construct': ['MODES', 'the white home hall: hub tower, ring, portal arches'],
+  'sb=hive': ['ENEMIES', 'a wasp base: generators, core, lid'],
+  'sb=cubehive': ['ENEMIES', 'the centipede\'s floating cube hive'],
+  'sb=clam': ['ENEMIES', 'the turret clam: shoot the eye, it shuts into a step'],
+  'sb=emp': ['ENEMIES', 'homing rockets: EMP them at the last second'],
+  'sb=jet': ['VEHICLES', 'the hover jet, parked in front of her'],
+  'sb=bike': ['VEHICLES', 'the bike track: banked turns, pipes, a loop'],
+  'sb=nature': ['NATURE & LOOK', 'BACK TO NATURE: plant seeds, green the storm city'],
+  'sb=neonwater': ['NATURE & LOOK', 'the neon-grid future ocean'],
+  'sb=chamber': ['NATURE & LOOK', 'the start-screen assembly chamber set'],
+  'sb=sigilpad': ['MECHANICS', 'the turning sigil platform: land, it dips + expands'],
+  'sb=workshop': ['MECHANICS', 'deployables: turret, health station, shield pylon'],
+  'sb=boombox': ['MECHANICS', 'the deployable boombox on a turntable'],
+  'sb=armlab': ['MECHANICS', 'the chamber\'s robot arms: grab, place, weld'],
+  'sb=grind': ['MECHANICS', 'rails on every roof edge: land on one to grind'],
+  'sb=skatepark': ['MECHANICS', 'the seeded skate park block (NEW SEED)'],
+  'sb=door': ['MECHANICS', 'hand on the door: palm panel, it traces + opens'],
+  'sb=holster': ['MECHANICS', 'holster + draw the pistol'],
+  'sb=reach': ['MECHANICS', 'reach + grab items off a shelf'],
+  'sb=budget': ['MECHANICS', 'the bare base + the perf BUDGET chip and stress steps'],
+  'sb=orbit': ['ARCHIVE', 'the first gravity test: floating cubes over a flat world'],
+  'sb=rubik': ['ARCHIVE', 'the old floating rubik cube'],
+  'sb=puzzles': ['ARCHIVE', 'the old puzzle kit on bare cube faces'],
+  'zone=cube': ['ARCHIVE', 'the cube planet prototype'],
+  'sb=voxel': ['ARCHIVE', 'the voxel mesher test'],
+};
 // (874) the sandbox this page is (by its query), and a small label at the top in play -- "SANDBOX · NAME" (he forgets he's in one). Hidden on the title and in
 // FILM MODE (body.film). QUIT TO TITLE from a sandbox: sbTitleUrl() -- the page without the sandbox query (a sandbox's world is built at boot)
 const SBNOW = SANDBOXES.find(S => new RegExp('[?&]' + S.q.replace('=', '\\=') + '(&|$)').test(location.search)) || null;
@@ -1623,11 +1679,45 @@ if (SBNOW) { const el = document.createElement('div'); el.id = 'sblabel'; el.inn
   const st = document.createElement('style'); st.textContent = '#sblabel { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 3px); transform: translateX(-50%); z-index: 6; pointer-events: none; font: 800 8px/1.15 system-ui, sans-serif; letter-spacing: .12em; color: #bff8ff; opacity: .5; padding: 2px 7px 3px; text-align: center; max-width: 30vw; border-radius: 8px; background: rgba(20,24,40,.28); border: 1px solid rgba(160,240,255,.18); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #sblabel i { display: block; font-style: normal; font-size: 6.5px; letter-spacing: .3em; opacity: .75; } body.selecting #sblabel, body.film #sblabel { display: none; }'; document.head.appendChild(st);
   setInterval(() => { if (selecting) return; const vis = id => { const e = document.getElementById(id); if (!e || e.offsetParent === null && getComputedStyle(e).position !== 'fixed') return null; const r = e.getBoundingClientRect(); return r.width > 0 && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden' ? r : null; };
     const L = vis('hudstack'), R = ['thudmap', 'mapframe', 'minimap'].map(vis).find(Boolean); const x = L && R && R.left > L.right ? (L.right + R.left) / 2 : innerWidth / 2; el.style.left = Math.round(x) + 'px'; }, 500); } /* centred in the real gap between the health frame and the map */
+/* (2389) THE DEV LIST IN FOLDERS: the top level = RECENT (the last 5 opened, jax.sbrecent) + one tile per folder (SBFOLDERS, its count + a plain hint);
+   a folder = BACK + its rows (name + the SBF short line; the long notes stay as the row's title). A SEARCH box filters every sandbox (name, line, notes,
+   query) across all folders, each hit tagged with its folder. Taps go through the menu's tap guard (08 psTapGuard) like before. */
+const SBV = { at: null, q: '', recent: (() => { try { return JSON.parse(localStorage.getItem('jax.sbrecent') || '[]'); } catch (e) { return []; } })() };
+const SBKIT = { q: 'kit', name: 'BUILDING KIT', d: 'the first-days block kit viewer (its own page): drag to turn, pinch to zoom; BACK returns to the title', kit: 1 };
+function sbAll() { return SANDBOXES.concat([SBKIT]); }
+function sbMeta(S) { return S.kit ? ['ARCHIVE', 'the first-days block kit viewer (its own page)'] : SBF[S.q] || ['ARCHIVE', '']; }
+function sbGoS(S) { try { sfxSet('ui', .5, 1.1, 1.2); } catch (er) {} SBV.recent = [S.q, ...SBV.recent.filter(x => x !== S.q)].slice(0, 5); try { localStorage.setItem('jax.sbrecent', JSON.stringify(SBV.recent)); } catch (e) {}
+  if (S.kit) navGo('./kit.html'); else navGo('./index.html?' + S.q + (S.title ? '' : '&go=1')); /* (08e) a title-set sandbox stays on the title */ }
+function sbBtn(cls, html, f, title) { const b = document.createElement('button'); b.className = cls; b.innerHTML = html; if (title) b.title = title; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); f(); }); return b; }
+const sbEsc = t => String(t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+function sbRow(S, crumb) { const [f, line] = sbMeta(S); return sbBtn('sbx', (crumb ? '<em>' + sbEsc(f) + '</em>' : '') + sbEsc(S.name) + '<small>' + sbEsc(line || S.d) + '</small>', () => sbGoS(S), S.d); }
+function sbDraw() { const list = document.getElementById('sblist'); if (!list) return; list.textContent = ''; const q = SBV.q.trim().toLowerCase(), nav = document.getElementById('sbnav');
+  if (nav) { nav.querySelector('.sbbk').style.visibility = SBV.at && !q ? 'visible' : 'hidden'; nav.querySelector('.sbat').textContent = q ? 'SEARCH' : SBV.at || ''; nav.style.display = q || SBV.at ? '' : 'none'; }
+  const head = t => { const h = document.createElement('div'); h.className = 'sbh'; h.textContent = t; list.appendChild(h); };
+  if (q) { const hits = sbAll().filter(S => (S.name + ' ' + sbMeta(S).join(' ') + ' ' + S.d + ' ' + S.q).toLowerCase().includes(q)); head(hits.length + (hits.length === 1 ? ' match' : ' matches')); for (const S of hits) list.appendChild(sbRow(S, true)); return; }
+  if (SBV.at) { const K = Object.keys(SBF), o = S => { const i = K.indexOf(S.q); return i < 0 ? 999 : i; }; for (const S of sbAll().filter(S => sbMeta(S)[0] === SBV.at).sort((a, b) => o(a) - o(b))) list.appendChild(sbRow(S)); return; }   /* the SBF table's order */
+  const rec = SBV.recent.map(x => sbAll().find(S => S.q === x)).filter(Boolean); if (rec.length) { head('RECENT'); const r = document.createElement('div'); r.className = 'sbrec';
+    for (const S of rec) r.appendChild(sbBtn('sbrc', sbEsc(S.name), () => sbGoS(S), sbMeta(S)[1])); list.appendChild(r); }
+  head('FOLDERS'); for (const [f, hint] of SBFOLDERS) { const n = sbAll().filter(S => sbMeta(S)[0] === f).length; if (!n) continue;
+    list.appendChild(sbBtn('sbx sbf', sbEsc(f) + '<i>' + n + '</i><small>' + sbEsc(hint) + '</small>', () => { SBV.at = f; sbDraw(); list.closest('.card').scrollTop = 0; })); } }
 function sbOpen() { const box = document.getElementById('sandboxes'), list = document.getElementById('sblist'); if (!box) return;
-  if (!list.childElementCount) for (const S of SANDBOXES) { const b = document.createElement('button'); b.className = 'sbx'; b.innerHTML = S.name + '<small>' + S.d + '</small>';
-    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { sfxSet('ui', .5, 1.1, 1.2); } catch (er) {} navGo('./index.html?' + S.q + (S.title ? '' : '&go=1')); /* (08e) a title-set sandbox stays on the title */ /* (874) straight in: no title, no PLAY STORY */ }); list.appendChild(b); }
-  if (!list.querySelector('.sbkit')) { const b = document.createElement('button'); b.className = 'sbx sbkit'; b.innerHTML = 'BUILDING KIT<small>the first-days block kit viewer (its own page): drag to turn, pinch to zoom; BACK returns to the title</small>';   /* (1720) the old EXTRAS / KIT, now a sandbox row */
-    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { sfxSet('ui', .5, 1.1, 1.2); } catch (er) {} navGo('./kit.html'); }); list.appendChild(b); }
+  if (!document.getElementById('sbnav')) { const st = document.createElement('style'); st.textContent = `
+      #sbnav { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; } #sbnav .sbbk { flex: none; padding: 9px 14px; border-radius: 9px; border: 1px solid rgba(54,244,255,.6); background: rgba(54,244,255,.1); color: #36f4ff; font: 900 13px system-ui, sans-serif; letter-spacing: .12em; }
+      #sbnav .sbat { flex: 1; font: 900 12px system-ui, sans-serif; letter-spacing: .2em; color: #ff6ad5; }
+      #sbsrch { display: block; width: 100%; box-sizing: border-box; margin: 0 0 6px; font: 16px/1.2 system-ui, sans-serif; color: #e8fbff; background: rgba(255,255,255,.08); border: 1px solid rgba(120,240,255,.4); border-radius: 9px; padding: 9px 11px; outline: none; -webkit-appearance: none; appearance: none; }
+      #sbsrch::placeholder { color: rgba(200,230,240,.45); }
+      #sandboxes .sbh { margin: 12px 2px 0; font: 900 10px/1 system-ui, sans-serif; letter-spacing: .22em; color: #ff6ad5; }
+      #sandboxes .sbf { position: relative; padding: 14px 52px 13px 14px; } #sandboxes .sbf i { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font: 800 12px/1 ui-monospace, monospace; font-style: normal; color: #36f4ff; background: rgba(54,244,255,.1); border: 1px solid rgba(54,244,255,.35); border-radius: 9px; padding: 4px 8px; }
+      #sandboxes .sbx em { display: block; font: 800 9px/1 system-ui, sans-serif; font-style: normal; letter-spacing: .18em; color: #ff8ae0; margin-bottom: 4px; }
+      #sandboxes .sbrec { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+      #sandboxes .sbrc { padding: 10px 12px; border-radius: 9px; border: 1px solid rgba(255,120,220,.45); background: rgba(255,90,210,.08); color: #fff; font: 800 11px system-ui, sans-serif; letter-spacing: .08em; }`;
+    document.head.appendChild(st);
+    const nav = document.createElement('div'); nav.id = 'sbnav'; nav.innerHTML = '<button class="sbbk">‹ BACK</button><span class="sbat"></span>'; nav.querySelector('.sbbk').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SBV.at = null; sbDraw(); });
+    const inp = document.createElement('input'); inp.id = 'sbsrch'; inp.type = 'text'; inp.placeholder = 'Search places...'; for (const a of ['autocomplete', 'autocorrect', 'autocapitalize']) inp.setAttribute(a, 'off'); inp.spellcheck = false; inp.setAttribute('enterkeyhint', 'search');
+    for (const ev of ['keydown', 'keyup', 'keypress']) inp.addEventListener(ev, e => { e.stopPropagation(); if (ev === 'keydown' && e.key === 'Enter') inp.blur(); if (ev === 'keydown' && e.key === 'Escape') { inp.value = ''; SBV.q = ''; sbDraw(); } });
+    for (const ev of ['pointerdown', 'touchstart', 'touchend', 'mousedown']) inp.addEventListener(ev, e => e.stopPropagation());
+    inp.addEventListener('input', () => { SBV.q = inp.value; sbDraw(); }); list.parentElement.insertBefore(inp, list); list.parentElement.insertBefore(nav, list); }
+  SBV.at = null; SBV.q = ''; const inp = document.getElementById('sbsrch'); if (inp) inp.value = ''; sbDraw();
   box.classList.add('on'); try { mfUnfold(box.querySelector('.card')); } catch (e) {} } /* (1723) the list unfolds */
 { const c = document.getElementById('sbclose'), box = document.getElementById('sandboxes'), shut = () => { try { mfFoldOut(box.querySelector('.card')); } catch (e) {} box.classList.remove('on'); }; if (c) c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); shut(); });
   if (box) box.addEventListener('pointerdown', e => { if (e.target === box) shut(); }); }

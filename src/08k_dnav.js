@@ -11,7 +11,7 @@
 // text; a plain switch is tapped in place, a row with its own +/- or sub-menu jumps to it (and flashes it). PLACES: every sandbox (SANDBOXES) as a jump
 // button, grouped WORLD 1 / CITY / ARENAS / NATURE / WORKSHOP / OTHER. Glass style, phone-first (tiles >= 52 px), no CSS filter / backdrop-filter.
 const DNAV = {
-  tree: [['PLACES', 'sandboxes + dev places', ['WORLD 1', 'CITY', 'ARENAS', 'NATURE', 'WORKSHOP', 'OTHER']],
+  tree: [['PLACES', 'sandboxes + dev places', ['WORLD 1', 'CITY', 'MODES', 'ENEMIES', 'VEHICLES', 'NATURE & LOOK', 'MECHANICS', 'ARCHIVE', 'OTHER']],
     ['MENUS', 'title, select, loader, splash', ['TITLE', 'SELECT', 'LOADER', 'SPLASH', 'CHAMBER', 'PORTALS & SIGIL']],
     ['LOOK', 'filters, colour, sky, weather, grid', ['FILTER', 'COLOUR', 'LIGHT & GLOW', 'SKY & HORIZON', 'WEATHER', 'GROUND & GRID', 'CLOTH & HAIR', 'FX', 'OTHER']],
     ['HUD', 'buttons, layout, top bars, combo', ['BUTTONS & LAYOUT', 'TOP HUD', 'COMBO & SCORE']],
@@ -42,8 +42,8 @@ const DNAV = {
 ['AUDIO/MUSIC & VOICE', /^(VO:|ENEMY CHATTER)/], ['AUDIO/SFX', /^ENEMY BEEPS/], ['AUDIO/VEHICLES & MOVES', /^ENEMY STEP/],
 ['SYSTEM/LOGS & BLACK BOX', /^(BLACK BOX|CRASH LOG|LOADER LOG|AUDIO DEBUG|AUDIO CTX|WHAT IS THIS|NOW TAP|CAM NAN|LIP POP|LAST SHOT|SELECT OVERLAP|LEFT OVERLAP|CANVAS \d)/],
 ['SYSTEM/SETTINGS & BOOT', /^(EXPORT SETTINGS|AUTO-UPDATE|SAFE BOOT|HOLD TO START|LOAD SCREEN START|DESKTOP SCALE|CANVAS FILL|BUILD IN PLAY|RECORD MODE|WORLD: |FIXED PATCH ORDER|FLAT MAT FIX|TEXTURES: )/],
-['PLACES/WORLD 1', /\?SB=(CUBE|W1|BOARD|TERRITORY|CUBEPAINT|CUBEBASE)/],
-['PLACES/ARENAS', /\?SB=(ARENA|BALL|GOAL)/], ['PLACES/NATURE', /\?SB=(NAT|GRASS|TUNNEL)/], ['PLACES/WORKSHOP', /\?SB=(ARMLAB|BOOMBOX|LAB|WORK)/], ['PLACES/OTHER', /\?SB=/],
+['PLACES/WORLD 1', /\?SB=W1/], ['PLACES/MODES', /\?SB=(CUBE|BOARD|TERRITORY|ARENA)/],
+['PLACES/NATURE & LOOK', /\?SB=(NAT|GRASS)/], ['PLACES/MECHANICS', /\?SB=(ARMLAB|BOOMBOX|LAB|WORK)/], ['PLACES/OTHER', /\?SB=/],
 ['MENUS/SPLASH', /^SPLASH/], ['MENUS/LOADER', /^(LOADER|LOADING|LOAD (ART|FOCUS|CARD|RING|TRI|STAGED|SCREEN)|START ART|WARM-UP: |HERO PRELOAD|HEROES LOADED)/],
 ['MENUS/CHAMBER', /^(CHAMBER|CHB |TW HOLO|NAME CARD 3D)/], ['MENUS/PORTALS & SIGIL', /^(PORTAL|SIGIL|PLACE CARD|PLACES LOADED)/],
 ['MENUS/SELECT', /^(SELECT|SKIN |HERO STAGE|HERO VARIANTS|QUICK PLAY|NAME CARDS|ARROW FX|BACK ART|BACK BUTTON|MENU|RING |ANNOUNCER DELAY|PLATE COLOUR|BUTTON SHATTER|CLOAK ON SELECT)/],
@@ -168,11 +168,11 @@ function dnavSweep() { if (!dnavInit()) return; let n = 0;
   if (n && PSEC.box.classList.contains('on') && !PSEC.box.classList.contains('pss')) dnavShow(); }
 function dnavPlaces() { if (DNAV.placesBuilt) return; try { if (!SANDBOXES.length) return; } catch (e) { return; } DNAV.placesBuilt = true;
   const have = new Set(); for (const p of Object.keys(DNAV.box)) if (p.startsWith('PLACES/')) for (const el of DNAV.box[p].children) { const m = (el.textContent || '').match(/\?sb=([\w-]+)/i); if (m) have.add(m[1].toLowerCase()); }
-  for (const S of SANDBOXES) { const id = S.q.replace(/^\w+=/, ''); if (have.has(id)) continue; const g = (DNAV.places.find(([, re]) => re.test(id)) || ['OTHER'])[0];
+  for (const S of SANDBOXES) { const id = S.q.replace(/^\w+=/, ''); if (have.has(id)) continue; const g = (typeof SBF !== 'undefined' && SBF[S.q] || DNAV.places.find(([, re]) => re.test(id)) || ['OTHER'])[0];   /* (2389) the DEV list's own folders (10 SBF) */
     const b = document.createElement('button'); b.textContent = S.name + '  ›  ' + S.q; b.title = S.d || '';
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { sfxSet('ui', .5, 1.1, 1.2); } catch (er) {} navGo('./index.html?' + S.q + (S.title ? '' : '&go=1')); });
     b.dataset.dpath = 'PLACES/' + g; dnavPut(b, 'PLACES/' + g); }
-  const k = document.createElement('button'); k.textContent = 'BUILDING KIT  ›  kit.html'; k.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); navGo('./kit.html'); }); k.dataset.dpath = 'PLACES/WORKSHOP'; dnavPut(k, 'PLACES/WORKSHOP'); }
+  const k = document.createElement('button'); k.textContent = 'BUILDING KIT  ›  kit.html'; k.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); navGo('./kit.html'); }); k.dataset.dpath = 'PLACES/ARCHIVE'; dnavPut(k, 'PLACES/ARCHIVE'); }
 const DN_CTL = 'button, select, input, textarea, [data-p]';
 function dnavCount(path) { const b = DNAV.box[path]; if (!b) return 0; let n = 0; for (const el of b.children) if (el.matches(DN_CTL) || el.querySelector(DN_CTL)) n++; return n; }
 function dnavTile(label, hint, count, f, cls) { const t = document.createElement('button'); t.className = 'dnt' + (cls ? ' ' + cls : ''); t.innerHTML = '<b></b><i></i><u>›</u>'; t.querySelector('b').textContent = label;

@@ -590,3 +590,11 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
 - Search (05s psrch) runs across every sub-category. Each match carries its CAT › SUB crumb; the crumb text matches whole rows only, never their +/- buttons.
 - The title's DEBUG pill opens MENUS › TITLE.
 - Debug: `JAX.dnav.state()` (path, pins, recent, row counts per sub), `JAX.dnav.go(['WORLD 1','CUBE'])`.
+
+## DEV PLACES IN FOLDERS (src/10_update.js sbOpen)
+- The DEV list on the start menu is now folders: WORLD 1 / CITY / MODES / ENEMIES / VEHICLES / NATURE & LOOK / MECHANICS / ARCHIVE (`SBFOLDERS`).
+- Each sandbox's folder and its short plain line come from ONE table, `SBF` (keyed by the SANDBOXES q). A folder's rows are listed in that table's order; the long notes stay as the row's title.
+- Top level: a SEARCH box (name, line, notes and query, across every folder; each hit tagged with its folder), RECENT (the last 5 opened, `jax.sbrecent`), then the folder tiles with counts. Inside a folder there's a BACK at the top.
+- Gate: `tools/check.sh` fails if a SANDBOXES q has no SBF row, or if an SBF row names an unknown folder.
+- The perf panel's PLACES uses the same folders.
+- Fixed the stale W1 SPHERE notes: it's the 12 m round block planet + the spinning-bands puzzle now, not the 40 m sphere.

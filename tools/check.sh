@@ -19,3 +19,13 @@ console.log("parts match (" + a.length + ")");'
 # while the syntax gate passed). ~1-3 min. Run it before pushing anything that runs code at module scope.
 if [ "$1" = "--boot" ]; then node tools/sbcheck.mjs city; fi
 if [ "$1" = "--full" ]; then node tools/sbcheck.mjs city,sewer,tunnel,arena; fi
+# (2389) every sandbox must have a folder: each SANDBOXES q needs a row in SBF (src/10_update.js), naming a folder in SBFOLDERS.
+node -e '
+const s = require("fs").readFileSync("src/10_update.js", "utf8"), blk = (a, b) => { const i = s.indexOf(a); return i < 0 ? "" : s.slice(i, s.indexOf(b, i)); };
+const qs = [...blk("const SANDBOXES = [", "\n];").matchAll(/\{ q: \x27([^\x27]+)\x27/g)].map(m => m[1]);
+const sbf = blk("const SBF = {", "\n};"), rows = Object.fromEntries([...sbf.matchAll(/\x27([^\x27]+)\x27: \[\x27([^\x27]+)\x27/g)].map(m => [m[1], m[2]]));
+const folders = [...blk("const SBFOLDERS = [", "]];").matchAll(/\[\x27([^\x27]+)\x27, \x27/g)].map(m => m[1]);
+const miss = qs.filter(q => !rows[q]), bad = Object.entries(rows).filter(([, f]) => !folders.includes(f)).map(([q, f]) => q + " -> " + f);
+if (!qs.length || !folders.length) { console.error("check FAIL: could not read SANDBOXES / SBFOLDERS in src/10_update.js"); process.exit(1); }
+if (miss.length || bad.length) { console.error("check FAIL: sandbox folders (SBF in src/10_update.js)" + (miss.length ? " | no folder: " + miss.join(", ") : "") + (bad.length ? " | unknown folder: " + bad.join(", ") : "")); process.exit(1); }
+console.log("sandbox folders ok (" + qs.length + " in " + folders.length + " folders)");'
