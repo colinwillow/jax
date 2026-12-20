@@ -108,6 +108,14 @@ function w1cFam() { if (FAM.w1cube) return FAM.w1cube; const N = 128, cv = docum
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   const mat = new THREE.MeshStandardMaterial({ map: t, color: new THREE.Color(1, 1, 1), roughness: .82, metalness: .04 }); mat.name = 'w1cube cell'; glowPatch(mat, { cells: 1 }); cellRot(mat);
   const m = new THREE.InstancedMesh(new THREE.BoxGeometry(CELL, CELL, CELL), mat, 1);   /* NO bevTag: the look shader's per-cell round-over read busy (his note); flat faces + the soft painted edge read as one carved mass (same program: an untagged box reads zeros) */ m.count = 0; m.userData.by = []; FAM.w1cube = m; try { FAMCOL.w1cube = 0x8a72b8; } catch (e) {} return m; }
+/* WARM AT LOAD (piece 4 found it: 'w1cube cell' compiled 3-4 programs IN PLAY -- its shard + its debris were first drawn after the fade). In World 1 and its
+   sandboxes the family is made now, at load: the loader's debris warm (10 warmDebris) covers every FAM key, and one warm SHARD (the block-faces variant, casting
+   + receiving) hangs far below until play has started, so the loader compiles what a break draws. The city never loads it. ?w1cwarm=0: skip (A/B). */
+W1C.warmOn = /[?&]sb=(w1\w*|world1)\b/.test(location.search) && !/[?&]w1cwarm=0\b/.test(location.search);
+function w1cWarm() { if (W1C.warmG) return; w1cFam(); const g = new THREE.Group(); g.name = 'w1cube warm'; const S = shardMake(FAM.w1cube, 4); S.count = 1; S.setMatrixAt(0, new THREE.Matrix4().makeTranslation(0, -4000, 0)); S.setColorAt(0, new THREE.Color(1, 1, 1));
+  S.visible = true; S.frustumCulled = false; g.add(S); scene.add(g); W1C.warmG = g; try { accentPatch(FAM.w1cube.material, 'block'); } catch (e) {} try { giSweep(g); kSweep(g); } catch (e) {}
+  setTimeout(function drop() { if (typeof WARMUP !== 'undefined' && (WARMUP.hold || selecting)) { setTimeout(drop, 2000); return; } setTimeout(() => { scene.remove(g); S.dispose(); }, 4000); }, 6000); }
+try { if (W1C.warmOn) w1cWarm(); } catch (e) { W1C.warmErr = String(e && e.message || e); }
 W1C.cellsN = 0; W1C.cellMs = 0; W1C.sliceMs = 3; W1C.prepR = 6; W1C.prepMax = 4;
 // A BLOCK -> CELLS as a JOB (a generator: it lays its cells bottom layer first, so a few frames' slices never show a gap; the kit block stays drawn + solid until
 // the last cell is down, then it swaps in one step). w1cBreak runs a job to the end now (a hit needs the cells this frame); the PREP (w1cPrep) runs jobs in

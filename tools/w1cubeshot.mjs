@@ -56,6 +56,10 @@ const EXP = [
     let ev = 0; const L = () => ev++; window.addEventListener('sec:nodeLit', L); explode(I.nodePos.clone().addScaledVector(I.nodeUp, 2.5), 2.3, 1); await M.run(3); window.removeEventListener('sec:nodeLit', L);
     R.blastAtNode = { lit: I.lit, how: I.litHow, events: ev, flash: +I.flash.toFixed(2) }; w1CubeUnlight(I);
     explode(I.c.clone().add(new THREE.Vector3(0, 200, 0)), 2.3, 1); R.blastFarAway = { lit: I.lit }; return R; })()`],
+  ['cprog', `(async () => { const M = __w1, I = W1C.inst, C = JAX.CPROG, R = { atStart: { n: C.n, log: C.log.slice(-12).map(x => typeof x === 'string' ? x.slice(0, 90) : JSON.stringify(x).slice(0, 90)) } }; const n0 = C.n;
+    W1C.noPrep = true; const U = I.units.find(U => !U.broken && U.RI.kind === 'mass'); bulletHit(U.box.getCenter(new THREE.Vector3()), new THREE.Vector3(0, -1, 0), 1);
+    explode(I.c.clone().add(new THREE.Vector3(0, I.h + 3, 10)), 4, 1); await M.run(40); W1C.noPrep = false;
+    R.afterBreaks = { newInPlay: C.n - n0, log: C.log.slice(-(C.n - n0 || 1)).map(x => typeof x === 'string' ? x.slice(0, 120) : JSON.stringify(x).slice(0, 120)) }; return R; })()`],
   ['prep', `(async () => { const M = __w1, I = W1C.inst, R = {}, pg = () => (renderer.info.programs || []).length, p0 = pg(), fw = (f, u, v, up) => { const F = W1CFACE[f]; return new THREE.Vector3(...F[0]).multiplyScalar(I.h + up).addScaledVector(new THREE.Vector3(...F[1]), u).addScaledVector(new THREE.Vector3(...F[2]), v).applyQuaternion(I.g.quaternion).add(I.c); };
     // 1 she stands in the +y face's channel: the blocks near her turn to cells in slices
     await M.dropOn('+y', 3, 9); W1C.prepMsMax = 0; const own = () => I.units.reduce((t, U) => t + (U.sid ? (structs.get(U.sid) || { size: 0 }).size : 0), 0); await M.run(150); R.prep = { prepped: I.units.filter(U => U.broken && U.prep).length, cubeCells: own(), worstPrepSliceMs: +W1C.prepMsMax.toFixed(1), stillOnCube: GF.orb.own !== 'world', grounded: player.grounded };
