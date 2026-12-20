@@ -22,6 +22,7 @@
 04c_eblocks
 04d_octo
 04e_encounter
+04f_threehit
 05_props
 05i_barrel
 05j_spider
