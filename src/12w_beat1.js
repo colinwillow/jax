@@ -55,7 +55,8 @@ function* b1CellsG() { const C = CELL, T = Math.round(B1.top / C), S = B1.sid = 
       const bx = Math.floor(x / 2), bz = Math.floor(z / 2), head = Math.abs(x) < 3 && z > -140, keep = head || Math.hypot(x - Lx, z - Lz) < 5.5 || b1Seg(x, z, B1.rail, false) < 1.2;
       if (rim) { const r = b1H(bx, bz, 5), h = keep ? T : T + (r < .38 ? -(2 + Math.floor(b1H(bx, bz, 6) * 9)) : r > .68 ? 2 : 0), pil = ((i + k) % 12 + 12) % 12 === 0 || ((i - k) % 12 + 12) % 12 === 0;
         for (let j = 0; j < h; j++) b1Put(i, j, k, b1RimFam(j, h, T, pil && h >= T - 2, bx, bz), S.rim); }
-      else { const rp = Math.hypot(x - rx, z - rz); if (rp < padR + .1) { n++; continue; }
+      else { const rp = Math.hypot(x - rx, z - rz); if (rp < padR + .1) { b1Put(i, T - 1, k, 'pj5', S.floor);   /* (match pass 5) the ring's PLINTH (the ref's stepped stone base): two tiers of blocks, yellow-capped edges */
+          b1Put(i, T, k, rp > padR - .55 ? 'pj3' : 'pj0', S.blk); if (rp < padR - 1.6) b1Put(i, T + 1, k, rp > padR - 2.15 ? 'pj3' : 'pj0', S.blk); n++; continue; }
         if (!keep && b1H(i, k, 8) < .03) continue;   /* a crack: a block gone, the dark core shows */
         const fam = rp < padR + .85 || (head && z > -138.6) ? 'pj10' : b1H(bx, bz, 7) < .3 ? 'pj5' : 'pj0'; b1Put(i, T - 1, k, fam, S.floor); B1.fl.set(i + ',' + k, [key(i, T - 1, k), fam]);
         if (!keep && b1H(bx, bz, 9) < .09 && rp > padR + 2) b1Put(i, T, k, b1H(bx, bz, 10) < .5 ? 'pj3' : 'pj0', S.blk); }   /* a raised slab (a step) */
@@ -166,7 +167,7 @@ function b1Sky() { const G = new THREE.Group(), L = [], lt = []; let sd = 9; con
 // THE KIT PIECES (hub kit, one draw): the PAD under the ring + its CABLES (kitPad / kitCables, through conMerge = the hub's dark palette), the sigil BANNERS,
 // CUBE LAMPS (pink / cyan) round the edge, the RAILING along the NW edge, a cyan lane line from her landing to the pad. Lights: the night-light pool.
 function b1Kit() { const top = B1.top, [rx, rz] = B1.ring.at, s = B1.ring.pad, Lp = [], L = [];
-  kitPad(Lp, { x: 0, z: 0 }); kitCables(Lp, { x: 0, z: 0 }, 9.1, 15, [.35, 1.1, 1.9, 2.6, -2.85]);
+  kitCables(Lp, { x: 0, z: 0 }, 9.1, 15, [.35, 1.1, 1.9, 2.6, -2.85]);
   const pad = conMerge(Lp); pad.applyMatrix4(new THREE.Matrix4().makeScale(s, s, s).setPosition(rx, top, rz));
   const PKc = 0xff3ad2, CYc = 0x3fe8ff, DK = 0x2a2633, DK2 = 0x3a3044;
   /* BANNERS: a dark pole + crossbar, a torn magenta banner (strips of uneven length), the triangle SIGIL in neon on it */
@@ -209,23 +210,24 @@ function b1Kit() { const top = B1.top, [rx, rz] = B1.ring.at, s = B1.ring.pad, L
   { const P = [[-7.6, 2.06, -154.2], [-6.2, 2.08, -154.3], [-5.95, 1.6, -154.4], [-5.9, .6, -154.2], [-5.6, .12, -153.4], [-4.6, .1, -152.6], [-5.2, .1, -151.2]].map(([x, y, z]) => new THREE.Vector3(x, top + y, z));
     conTube(L, P, .13, 0x221c2a); conTube(L, P.map(v => v.clone().add(new THREE.Vector3(.2, .02, -.12))), .05, PKc, .6); }
   /* MOSS + WEEDS at the wall bases (inside the rim) and round the cover piles: a low moss patch + a tuft of blades */
-  const tuft = (x, z, sd) => { const F = { x, y: top, z, ry: b1H(sd, 1, 41) * 6.28 }; conBlk(L, F, .7 + b1H(sd, 2, 41) * .7, .05, .5 + b1H(sd, 3, 41) * .5, 0, .025, 0, 0x2a4422, { ch: .02 });
+  const tuft = (x, z, sd, y = 0) => { const F = { x, y: top + y, z, ry: b1H(sd, 1, 41) * 6.28 }; conBlk(L, F, .7 + b1H(sd, 2, 41) * .7, .05, .5 + b1H(sd, 3, 41) * .5, 0, .025, 0, 0x2a4422, { ch: .02 });
     for (let q = 0; q < 7; q++) { const h = .2 + b1H(sd, q, 43) * .45; conBlk(L, F, .03, h, .03, (b1H(sd, q, 44) - .5) * .6, h / 2, (b1H(sd, q, 45) - .5) * .4, [0x4e7a2a, 0x5e8a32, 0x7a8a36][q % 3], { rz: (b1H(sd, q, 46) - .5) * .7, rx: (b1H(sd, q, 47) - .5) * .5, ch: .005 }); } };
   { const P = B1.outline; let n = 0; for (let e = 0; e < P.length; e++) { const [ax, az] = P[e], [bx, bz] = P[(e + 1) % P.length], len = Math.hypot(bx - ax, bz - az), nx = -(bz - az) / len, nz = (bx - ax) / len, inx = b1In((ax + bx) / 2 + nx, (az + bz) / 2 + nz) ? .8 : -.8;
       for (let t = 1.2; t < len - 1; t += 2.3) { const x = ax + (bx - ax) * t / len + nx * inx, z = az + (bz - az) * t / len + nz * inx; if (b1H(x * 3 | 0, z * 3 | 0, 48) < .35 || Math.hypot(x - B1.land[0], z - B1.land[1]) < 4 || (Math.abs(x) < 3.5 && z > -140)) continue; tuft(x, z, ++n); } }
-    for (const [x, z] of [[-11.8, -163.3], [-2.4, -164.2], [8.6, -162.3], [-14.6, -145.7], [12.6, -157.2], [-9.4, -140.8], [-15.8, -158.4], [3.2, -160], [1.4, -146], [1.2, -152.5], [2.2, -155.5], [-.8, -143.6], [-6.2, -153.8], [-5.8, -158.6]]) tuft(x, z, ++n); B1.n.tufts = n; }
+    for (const [x, z] of [[-11.8, -163.3], [-2.4, -164.2], [8.6, -162.3], [-14.6, -145.7], [12.6, -157.2], [-9.4, -140.8], [-15.8, -158.4], [3.2, -160], [1.4, -146], [1.2, -152.5], [2.2, -155.5], [-.8, -143.6], [-6.2, -153.8], [-5.8, -158.6]]) tuft(x, z, ++n);
+    for (let q = 0; q < 9; q++) { const a = q * .7 + 1.9, r = q % 2 ? 4.7 : 3.2; tuft(rx + Math.sin(a) * r, rz + Math.cos(a) * r, ++n, q % 2 ? .5 : 1); }   /* moss + weeds on the plinth's steps */ B1.n.tufts = n; }
   /* a cyan LANE line on the floor, her landing -> the pad (two thin strips) */
   { const [lx, lz] = B1.land, dx = rx - lx, dz = rz - lz, len = Math.hypot(dx, dz) - 9.2 * s - 1.5, ry = Math.atan2(dx, dz), F = { x: lx + dx / Math.hypot(dx, dz) * (len / 2 + 1), y: top, z: lz + dz / Math.hypot(dx, dz) * (len / 2 + 1), ry };
     for (const o of [-.45, .45]) conGlow(L, F, .07, .02, len, o, .015, 0, CYc, 1.2); }
   const g = mergeGeometries([pad, mergeGeometries(L)]); pad.dispose(); for (const q of L) q.dispose(); g.computeBoundingSphere();
   const m = new THREE.Mesh(g, kitMat()); m.receiveShadow = true; m.userData.noLook = true; b1Add(m); B1.n.kitTris = g.attributes.position.count / 3 | 0;
   /* the pad's floor (her walk onto it): its deck .36 up (under her .55 step) -- a cross + a square inside the round */
-  const pr = 9.2 * s; for (const [hx, hz] of [[pr * .96, pr * .34], [pr * .34, pr * .96], [pr * .7, pr * .7]]) b1Solid([rx - hx, top - CELL, rz - hz, rx + hx, top + .6 * s - .02, rz + hz], 'metal');
+  if (0) for (const [hx, hz] of []) b1Solid([rx - hx, top - CELL, rz - hz, rx + hx, top + .6 * s - .02, rz + hz], 'metal');
   /* RED BARRELS (the city's, burning at night: fire light + flames; she can blow them) */
   for (const [x, z] of [[-14, -165], [14.5, -162], [-11.5, -156.5]]) addBarrel(x, z, top); }
 // his ring's rim as a collider (40 boxes round the measured middle radius; the ones under the floor skipped): the opening stays walkable
 function b1RingCollide(m, e, rIn, rOut) { const k = m.scale.x, rMid = (rIn + rOut) / 2, th = (rOut - rIn) * .8, dep = Math.min(e.size.z * k * .8, 2), v = new THREE.Vector3(); m.updateMatrixWorld(true); let n = 0;
-  for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2; v.set(Math.cos(a) * rMid / k, Math.sin(a) * rMid / k, 0).applyMatrix4(m.matrixWorld); if (v.y < B1.top + .2) continue; const hs = Math.max(th, dep) / 2;
+  for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2; v.set(Math.cos(a) * rMid / k, Math.sin(a) * rMid / k, 0).applyMatrix4(m.matrixWorld); if (v.y < B1.top + 1.2) continue; const hs = Math.max(th, dep) / 2;
     b1Solid([v.x - hs, v.y - th / 2, v.z - hs, v.x + hs, v.y + th / 2, v.z + hs], 'stone'); n++; }
   B1.n.ringBoxes = n; }
 // HIS RING SELF-LIT (Colin: "why isn't the texture for the ring self-illuminated?"): its own texture as the emissive, the backdrop copy's mask (00c cybTexMat):
@@ -255,7 +257,7 @@ function b1Build() { B1.built = true; b1VortexMat(); B1.gen = b1CellsG();
   try { libLoad('cyber_ring', e => { const Rg = B1.ring, k = Rg.D / Math.max(e.size.x, e.size.y), pos = e.geo.attributes.position, rs = [];
       for (let i = 0; i < pos.count; i += 3) rs.push(Math.hypot(pos.getX(i), pos.getY(i))); rs.sort((a, b) => a - b); const rIn = rs[Math.floor(rs.length * .06)] * k, rOut = rs[Math.floor(rs.length * .97)] * k;
       const m = new THREE.Mesh(e.geo, b1RingMat(e.map));
-      m.scale.setScalar(k); m.position.set(Rg.at[0], B1.top + .6 * Rg.pad + rIn - .1, Rg.at[1]); m.rotation.set(Rg.lean, Math.atan2(B1.land[0] - Rg.at[0], B1.land[1] - Rg.at[1]), Rg.tilt, 'YXZ'); m.castShadow = m.receiveShadow = true; b1Add(m); B1.ringM = m;
+      m.scale.setScalar(k); m.position.set(Rg.at[0], B1.top + 1 + rIn - .1, Rg.at[1]); m.rotation.set(Rg.lean, Math.atan2(B1.land[0] - Rg.at[0], B1.land[1] - Rg.at[1]), Rg.tilt, 'YXZ'); m.castShadow = m.receiveShadow = true; b1Add(m); B1.ringM = m;
       const disc = new THREE.Mesh(new THREE.CircleGeometry(rIn * 1.02, 48), b1VortexMat()); disc.position.copy(m.position); disc.rotation.copy(m.rotation); disc.renderOrder = 2; b1Add(disc); B1.disc = disc;
       for (const [o, c] of [[1.2, 0x40e8ff], [-1.2, 0xff4fd8]]) { const v = new THREE.Vector3(0, 0, o).applyEuler(m.rotation).add(m.position); LAMPS.push({ g: null, pos: v, col: c, k: NL.lampI * 1.1, ph: o * 3, b1: 1 }); }
       try { b1Vines(m, rIn, rOut, e.size.z * k); } catch (er) { B1.err = 'vines: ' + er.message; }
