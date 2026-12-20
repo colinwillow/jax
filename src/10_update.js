@@ -311,7 +311,7 @@ function update(dt) {
   if (P.grounded) { if (!wasGrounded && P.air > .25) P.landT = 0; P.air = 0; P.jumps = 0; P.dashes = 0; P.jumpSide = null; P.flipPop = false; } else P.air += dt;
   flipStep(dt);
   P.jumpT += dt; P.flipT += dt; P.landT += dt;
-  if (P.pos.y < -20 && !(typeof W1 !== 'undefined' && W1 && W1.on && !W1.kit && W1.layout === 'ARCH')) {   /* (12s) not in World 1's archipelago: its own fall rule */ P.pos.set(SLICE.spawn[0], 4, SLICE.spawn[2]); P.vel.set(0, 0, 0); GF.tpTag = 'fall rescue'; }
+  if (P.pos.y < -20 && !(typeof W1 !== 'undefined' && W1 && W1.on && !W1.kit && W1.ownFall)) {   /* (12s) not in World 1's archipelago / voxel network: their own fall rule */ P.pos.set(SLICE.spawn[0], 4, SLICE.spawn[2]); P.vel.set(0, 0, 0); GF.tpTag = 'fall rescue'; }
   // (build 613) an aimed pad's second half: near the top of the throw, the push ACROSS that lands her on its target (air drag MV.airDrag accounted)
   if (P.padTo) { if (P.grounded) P.padTo = null; else if (P.vel.y < 1.5) { const T = P.padTo, t = Math.sqrt(2 * Math.max(.2, P.pos.y - T[1]) / (GRAV * MV.fallK)) + .05, k = MV.airDrag, f = k / (1 - Math.exp(-k * t));
       P.vel.x = (T[0] - P.pos.x) * f; P.vel.z = (T[2] - P.pos.z) * f; P.padTo = null; } }

@@ -1384,7 +1384,7 @@ function longGunUpdate() { // in the right hand (as he aligned it) while a rifle
 const ASSIST = { below: .9 /* (build 742) was .3: standing on a pile above a generator; the line-of-sight cast (cube bodies included) already drops the far side of a cube */, belowAir: 1.3, step: .35, near: .8, over: .12 }; /* over: (build 6xx) above this climb (rad) a target is judged by its own line of sight, not by where the LEVEL shot stops */
 function wSolid(p) { const l = GF.local; GF.local = false; try {
   if (GF.orb) { for (const b of GF.orb.bodies) if (orbDist(b, p) < 0) return true; } /* (build 6xx) the orbit cubes: their real ROUNDED shape (their STATIC boxes are skipped below) */
-  else if (GF.kind === 'cube') { const c = GF.cube.c, h = GF.cube.h; if (Math.abs(p.x - c.x) < h && Math.abs(p.y - c.y) < h && Math.abs(p.z - c.z) < h) return true; }
+  else if (GF.kind === 'cube') { if (gfInBody(p)) return true; }
   if ((GF.kind === 'flat' || (GF.orb && GF.orb.own === 'world')) && p.y <= 0 && !ugAir(p.x, p.y, p.z)) return true; if (cellAt(p.x, p.y, p.z)) return true; if (typeof FRX !== 'undefined' && FRX.on && frxAt(p)) return true;
   for (const b of STATIC) if (!(GF.orb && b.czI !== undefined) && p.x > b.min.x && p.x < b.max.x && p.y > b.min.y && p.y < b.max.y && p.z > b.min.z && p.z < b.max.z) return true; return false; } finally { GF.local = l; } }
 const _ls = new THREE.Vector3();
@@ -2572,7 +2572,7 @@ function bulletHit(p, dir, dmg = PISTOL.dmg) {
   { const R = propAt(p, 0, BHN.pr || PROPS); if (R) { hurtProp(R, dmg, dir, p.clone()); return R.kind === 'set' ? 'stone' : 'block_wood'; } }
   { const vh = voxShot(p, dir); if (vh) return vh; } /* (build 250) the voxel sandbox (02b) */
   if (p.y <= 0 && !ugAir(p.x, p.y, p.z)) return 'ground';
-  if (GF.kind === 'cube') { const c = GF.cube.c, h = GF.cube.h; if (Math.abs(p.x - c.x) < h && Math.abs(p.y - c.y) < h && Math.abs(p.z - c.z) < h && !cells.get(key(Math.floor(p.x / CELL), Math.floor(p.y / CELL), Math.floor(p.z / CELL)))) return 'stone'; } /* the cube's body takes the shot (an impact you see); (build 334) it is painted STONE: it sounds like it */
+  if (GF.kind === 'cube') { if (gfInBody(p) && !cells.get(key(Math.floor(p.x / CELL), Math.floor(p.y / CELL), Math.floor(p.z / CELL)))) return 'stone'; } /* the cube's body takes the shot (an impact you see); (build 334) it is painted STONE: it sounds like it */
   const cl = cells.get(key(Math.floor(p.x / CELL), Math.floor(p.y / CELL), Math.floor(p.z / CELL)));
   if (cl) {
     const col = cl.color;

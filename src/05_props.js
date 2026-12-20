@@ -297,7 +297,7 @@ function solidAt(p) {
   if (GF.local) { GF.local = false; const r = solidAt(gfW(p, new THREE.Vector3())); GF.local = true; return r || p.y <= 0; } // (build 238) a point in a gravity frame: asked in the world
   for (const G of golems) if (G.alive && G.drop <= 0 && Math.hypot(p.x - G.pos.x, p.z - G.pos.z) < (G.r || .55) && p.y > G.pos.y && p.y < G.pos.y + (G.h || 1.4)) return true;
   if (p.y <= 0 && !ugAir(p.x, p.y, p.z)) return true; /* (958) the street plane is solid -- but not inside a tunnel / a manhole column (01b) */
-  if (GF.kind === 'cube') { const c = GF.cube.c, h = GF.cube.h; if (Math.abs(p.x - c.x) < h && Math.abs(p.y - c.y) < h && Math.abs(p.z - c.z) < h) return true; } /* the cube planet's BODY stops rockets / grenades */
+  if (GF.kind === 'cube' && gfInBody(p)) return true; /* the cube planet's BODY stops rockets / grenades */
   if (cellAt(p.x, p.y, p.z)) return true;
   if (typeof arnSolid === 'function' && arnSolid(p)) return true; /* (05y) the arena ball: rockets burst on it, grenades bounce off it */
   if (typeof conSolid === 'function' && conSolid(p)) return true; /* (05za) the Construct's loose cubes */
@@ -433,7 +433,7 @@ function drawGuide(from, vel, T, dt) {
     const P0 = gfW(from, _cgPts[0] = _cgPts[0] || new THREE.Vector3()); const v = _cgV.copy(vel).applyQuaternion(GF.Qd), h = 1 / 60, L = []; const p = P0.clone(); let t = 0;
     for (; t < 3.5; t += h) { L.push(p.clone()); gravUp(p, CUBEG.up); v.addScaledVector(CUBEG.up, -NADE_G * h); p.addScaledVector(v, h); if (cubeGIn(p)) { L.push(p.clone()); break; } }
     for (let i = 0; i < n; i++) { const k = Math.min(L.length - 1, Math.round(i / (n - 1) * (L.length - 1))); (_rp[i] = _rp[i] || new THREE.Vector3()).copy(L[k]); gravUp(L[k], CUBEG.up);
-      const c = GF.cube.c, hh = GF.cube.h, r = GF.cube.r || 0, hi = hh - r, q = _cgD.set(Math.max(-hi, Math.min(hi, L[k].x - c.x)), Math.max(-hi, Math.min(hi, L[k].y - c.y)), Math.max(-hi, Math.min(hi, L[k].z - c.z)));
+      const c = GF.cube.c, H = gfHv(), r = GF.cube.r || 0, q = _cgD.set(Math.max(r - H.x, Math.min(H.x - r, L[k].x - c.x)), Math.max(r - H.y, Math.min(H.y - r, L[k].y - c.y)), Math.max(r - H.z, Math.min(H.z - r, L[k].z - c.z)));
       (_rpS[i] = _rpS[i] || new THREE.Vector3()).copy(c).add(q).addScaledVector(CUBEG.up, r + .08); }   /* its shadow: on the cube's surface under each point */
     drawGuide.sim = 1; drawGuide.land = L[L.length - 1]; drawGuide.T = Math.max(h, (L.length - 1) * h); /* the sim's own flight time (the points are even in time) */ }
   else { drawGuide.sim = 0; tarcSet(from, vel, NADE_G, T); for (let i = 0; i < n; i++) { const t = T * i / (n - 1); tarcAdd((_rp[i] = _rp[i] || new THREE.Vector3()).set(from.x + vel.x * t, from.y + vel.y * t - .5 * NADE_G * t * t, from.z + vel.z * t), t); } /* THROW ARC FROM: the shown start moved */
@@ -489,8 +489,8 @@ function nadeReframe(G, p) { if (!G.Q) return; if (!G.Qown) { G.Q = G.Q.clone();
   G.v.applyQuaternion(G.Q).applyQuaternion(_cgI.copy(CUBEG.q).invert()); G.Q.copy(CUBEG.q); }
 const _cgI = new THREE.Quaternion(), _cgP = new THREE.Vector3(), _cgV = new THREE.Vector3(), _cgD = new THREE.Vector3(), _cgPts = [];
 // inside the cube's rounded body? (the bare paint cube: its body is the only solid)
-function cubeGIn(p) { const c = GF.cube.c, h = GF.cube.h, r = GF.cube.r || 0, hi = h - r; _cgD.set(Math.max(-hi, Math.min(hi, p.x - c.x)), Math.max(-hi, Math.min(hi, p.y - c.y)), Math.max(-hi, Math.min(hi, p.z - c.z)));
-  return _cgP.set(p.x - c.x, p.y - c.y, p.z - c.z).distanceTo(_cgD) < r + .05 || (Math.abs(p.x - c.x) < h && Math.abs(p.y - c.y) < h && Math.abs(p.z - c.z) < h && r === 0); }
+function cubeGIn(p) { const c = GF.cube.c, H = gfHv(), r = GF.cube.r || 0; _cgD.set(Math.max(r - H.x, Math.min(H.x - r, p.x - c.x)), Math.max(r - H.y, Math.min(H.y - r, p.y - c.y)), Math.max(r - H.z, Math.min(H.z - r, p.z - c.z))); /* (World 1 voxnet) per-axis: a beam's hv */
+  return _cgP.set(p.x - c.x, p.y - c.y, p.z - c.z).distanceTo(_cgD) < r + .05 || (r === 0 && gfInBody(p)); }
 function grenadeAim(dt, aimNow) {
   nadeCd -= dt;
   // (build 118, his: "back to equipping a bomb and throwing it with the right stick how it was -- I'm not feeling the down thing") the slingshot is gone:

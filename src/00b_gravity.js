@@ -13,8 +13,12 @@
 // an edge and the camera rolls with her instead of snapping. GF.q = that frame's rotation, GF.frame = a basis with Y = the smoothed up.
 // (Step 1 of the plan: the module + the FLAT no-op. Next the player / camera work in this local up frame, then the CUBE ZONE.)
 const GF = { kind: 'flat', g: 1, rate: 9, inv: false,
-  cube: { c: new THREE.Vector3(0, 0, 0), h: 20, r: 0 }, hs: 20, sphere: { c: new THREE.Vector3(0, 0, 0) }, planes: { axis: 1, a: 0, b: 40 },
+  cube: { c: new THREE.Vector3(0, 0, 0), _h: 20, hv: null, get h() { return this._h; }, set h(v) { this._h = v; this.hv = null; }, r: 0 }, hs: 20, /* (World 1 voxnet) a BEAM body carries hv (per-axis half sizes); writing h (every cube / ball piece does) clears it, so they are exactly as before */ sphere: { c: new THREE.Vector3(0, 0, 0) }, planes: { axis: 1, a: 0, b: 40 },
   up: new THREE.Vector3(0, 1, 0), want: new THREE.Vector3(0, 1, 0), q: new THREE.Quaternion(), frame: new THREE.Quaternion(), carry: [] };
+// (World 1 voxnet) per-axis half sizes of a body: a beam's hv, else its cube h on all three. gfInBody: p inside the body's box (+ m)
+const _ghv = new THREE.Vector3();
+function gfHv(B = GF.cube) { return B.hv || _ghv.set(B.h, B.h, B.h); }
+function gfInBody(p, m = 0, B = GF.cube) { const H = gfHv(B), c = B.c; return Math.abs(p.x - c.x) < H.x + m && Math.abs(p.y - c.y) < H.y + m && Math.abs(p.z - c.z) < H.z + m; }
 const GRAVKINDS = ['flat', 'cube', 'sphere', 'planes', 'invert'];
 const _gv = new THREE.Vector3(), _gq = new THREE.Quaternion(), _gm = new THREE.Matrix4(), _gx = new THREE.Vector3(), _gz = new THREE.Vector3();
 // the field's own up at pos (unsmoothed)
@@ -40,14 +44,14 @@ const _grc = new THREE.Vector3();
 GF.turn = null; const _grt = new THREE.Vector3();
 function gravRC(pos, up) { const T = GF.turn; if (T && T.on) { const d = _grt.subVectors(pos, T.c); if (T.L * d.getComponent(T.ax) > T.lim) { d.applyQuaternion(T.qi).add(T.c); const s = gravRC0(d, up); up.applyQuaternion(T.q); return s; } }
   return gravRC0(pos, up); }
-function gravRC0(pos, up) { const c = GF.cube.c, hi = GF.cube.h - GF.cube.r, d = _grc.subVectors(pos, c);
-  const qx = Math.max(-hi, Math.min(hi, d.x)), qy = Math.max(-hi, Math.min(hi, d.y)), qz = Math.max(-hi, Math.min(hi, d.z));
+function gravRC0(pos, up) { const c = GF.cube.c, H = gfHv(), r = GF.cube.r, hx = H.x - r, hy = H.y - r, hz = H.z - r, d = _grc.subVectors(pos, c);
+  const qx = Math.max(-hx, Math.min(hx, d.x)), qy = Math.max(-hy, Math.min(hy, d.y)), qz = Math.max(-hz, Math.min(hz, d.z));
   up.set(d.x - qx, d.y - qy, d.z - qz); const L = up.length();
-  if (L < 1e-6) { const ax = Math.abs(d.x), ay = Math.abs(d.y), az = Math.abs(d.z); /* deep inside the inner box: the nearest face */
+  if (L < 1e-6) { const ax = Math.abs(d.x) - H.x, ay = Math.abs(d.y) - H.y, az = Math.abs(d.z) - H.z; /* deep inside the inner box: the nearest face */
     if (ax >= ay && ax >= az) up.set(Math.sign(d.x) || 1, 0, 0); else if (ay >= az) up.set(0, Math.sign(d.y) || 1, 0); else up.set(0, 0, Math.sign(d.z) || 1); }
   else up.divideScalar(L);
   GF.rcH = L - GF.cube.r; return up.x * qx + up.y * qy + up.z * qz + GF.cube.r; }
-function gravUpAxis(pos, out = new THREE.Vector3()) { if (GF.kind !== 'cube') return gravUp(pos, out); const d = _gv.subVectors(pos, GF.cube.c), ax = Math.abs(d.x), ay = Math.abs(d.y), az = Math.abs(d.z);
+function gravUpAxis(pos, out = new THREE.Vector3()) { if (GF.kind !== 'cube') return gravUp(pos, out); const d = _gv.subVectors(pos, GF.cube.c), H = gfHv(), ax = Math.abs(d.x) - H.x, ay = Math.abs(d.y) - H.y, az = Math.abs(d.z) - H.z;
   if (ax >= ay && ax >= az) return out.set(Math.sign(d.x) || 1, 0, 0); if (ay >= az) return out.set(0, Math.sign(d.y) || 1, 0); return out.set(0, 0, Math.sign(d.z) || 1); }
 const gravRound = () => GF.kind === 'cube' && GF.cube.r > 0;
 // which CUBE face pos is over: 0 +x, 1 -x, 2 +y, 3 -y, 4 +z, 5 -z (the BoxGeometry material order)
@@ -152,7 +156,7 @@ GF.rc = { body: 14, cam: 5, vmax: 26, lift: 0, liftMin: 3, edgeIn: 1.5 };
 // her speed as a push out along UP; all her tangential speed is kept (the curving field turns it into the arc). Set by the CUBE FLOAT switch (05e).
 function gravEdgeLift(P) { const was = GF.wasG; GF.wasG = P.grounded; if (P.grounded) { GF.liftUsed = false; return; }
   if (!was || GF.liftUsed || !(GF.rc.lift > 0)) return; GF.liftUsed = true;
-  const d = _gw.subVectors(P.pos, GF.cube.c), lim = GF.cube.h - GF.cube.r - GF.rc.edgeIn; let n = 0; for (const k of ['x', 'y', 'z']) if (Math.abs(d[k]) > lim) n++;
+  const d = _gw.subVectors(P.pos, GF.cube.c), H = gfHv(), lim = GF.cube.r + GF.rc.edgeIn; let n = 0; for (const k of ['x', 'y', 'z']) if (Math.abs(d[k]) > H[k] - lim) n++;
   const sp = P.vel.length(); if (n >= 2 && sp > GF.rc.liftMin) { gravRC(P.pos, _gw2); P.vel.addScaledVector(_gw2, GF.rc.lift * sp); /* (build 315) gravRC RETURNS the plane offset and writes UP into its 2nd arg: 301 added the number as a vector -> NaN (the wasp NaN, the white screen) */ GF.liftN = (GF.liftN || 0) + 1; } }
 const _gtq = new THREE.Quaternion(), _gtx = new THREE.Vector3(), _gta = new THREE.Vector3();
 function gravTickRound(dt, P) {
@@ -197,7 +201,7 @@ const GIFE = { on: (() => { try { return localStorage.getItem('jax.gife') !== '0
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'GRAVITY HANDOFF: ' + (GIFE.on ? 'IF-ELSE (always exactly one body, full pull)' : 'OLD (faded at the edge, weak drift between)'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); GIFE.on = !GIFE.on; try { localStorage.setItem('jax.gife', GIFE.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
 // (step 2) O.bodies = the cubes ({ c, h, r }); an owner is 'world' or a body's index. GF.cube is always the cube she is (or was last) in the frame of.
-function orbDist(B, p, up) { const hi = B.h - B.r, d = _gpD.subVectors(p, B.c), qx = Math.max(-hi, Math.min(hi, d.x)), qy = Math.max(-hi, Math.min(hi, d.y)), qz = Math.max(-hi, Math.min(hi, d.z));
+function orbDist(B, p, up) { const H = gfHv(B), hx = H.x - B.r, hy = H.y - B.r, hz = H.z - B.r, d = _gpD.subVectors(p, B.c), qx = Math.max(-hx, Math.min(hx, d.x)), qy = Math.max(-hy, Math.min(hy, d.y)), qz = Math.max(-hz, Math.min(hz, d.z));
   const v = (up || _gpV).set(d.x - qx, d.y - qy, d.z - qz), L = v.length(); if (L > 1e-6) v.divideScalar(L); else v.set(0, 1, 0); return L - B.r; }
 function orbW(p, who) { const O = GF.orb; if (who === 'world') { const y = p.y - O.y0; return y <= O.ceil ? 1 : y >= O.ceil + O.band ? 0 : 1 - gravSS((y - O.ceil) / O.band); }
   const Bd = O.bodies[who], R = Bd.R || O.R, BB = Bd.B || O.B, d = orbDist(Bd, p); return O.gC * (d <= R - BB ? 1 : d >= R ? 0 : 1 - gravSS((d - (R - BB)) / BB)); } /* (World 1 sphere) a body may carry its own reach R / blend B (the 40 m ball: 24 / 8) */
@@ -217,7 +221,7 @@ function gravOrbit(dt, P) { const O = GF.orb, bad = v => !isFinite(v.x + v.y + v
     if (a(GF.Qd) < .01 && a(GF.Qv) < .01 && a(GF.Qc) < .01) orbFlat(false); } }
 function orbTake(who, P) { const O = GF.orb, from = O.own; O.own = who; O.switches = (O.switches || 0) + 1;
   O.log.push((who === 'world' ? 'ESCAPE' : from === 'world' ? 'CAPTURE ' + who : 'HOP ' + from + '->' + who) + ' at ' + P.pos.toArray().map(v => v.toFixed(1)).join(',')); if (O.log.length > 12) O.log.shift();
-  if (who !== 'world') { const B = O.bodies[who]; GF.cube.c.copy(B.c); GF.cube.h = B.h; GF.cube.r = B.r; }   /* a cube -> cube HOP: her frame carries on, gravTickRound re-expresses her (+ the camera) in the new cube's coords */
+  if (who !== 'world') { const B = O.bodies[who]; GF.cube.c.copy(B.c); GF.cube.h = B.h; GF.cube.hv = B.hv || null; GF.cube.r = B.r; }   /* a cube -> cube HOP: her frame carries on, gravTickRound re-expresses her (+ the camera) in the new cube's coords */
   if (who !== 'world' && GF.kind === 'flat') { GF.kind = 'cube'; GF.Qd.identity(); GF.Qv.identity(); GF.Qc.identity(); GF.hs = gravPlane(P.pos);   /* her frame still upright */
     const t = _gw.set(0, -GF.hs, 0).sub(GF.cube.c);                       /* flat world coords -> this frame: a pure translation (Qd = I) */
     for (const v of [camLook, camPos, TPS.look, typeof WRC !== 'undefined' && WRC.look, typeof WRC !== 'undefined' && WRC.pos]) if (v && v.isVector3) v.add(t);
@@ -283,9 +287,10 @@ const _gwS = new THREE.Vector3();
 function gravPoseIn() { if (GF.kind === 'flat') return; GF.pose = true; GFROOT.matrix.identity(); GFROOT.updateMatrixWorld(true); }
 // (build 243, his: "they would fly through the cube -- they didn't think it was a barrier") a HARD PUSH-OUT for anything that flies near the planet:
 // a point inside the cube's body (+ m) goes out along its shallowest axis to the surface + m. Returns true when it moved the point.
-function gravPushOut(p, m = .5) { if (GF.kind !== 'cube') return false; const c = GF.cube.c, h = GF.cube.h + m, d = _gw.subVectors(p, c), ax = Math.abs(d.x), ay = Math.abs(d.y), az = Math.abs(d.z);
-  if (ax >= h || ay >= h || az >= h) return false;
-  if (ax >= ay && ax >= az) p.x = c.x + Math.sign(d.x || 1) * h; else if (ay >= az) p.y = c.y + Math.sign(d.y || 1) * h; else p.z = c.z + Math.sign(d.z || 1) * h; return true; }
+function gravPushOut(p, m = .5) { if (GF.kind !== 'cube') return false; const c = GF.cube.c, H = gfHv(), hx = H.x + m, hy = H.y + m, hz = H.z + m, d = _gw.subVectors(p, c), ax = Math.abs(d.x), ay = Math.abs(d.y), az = Math.abs(d.z);
+  if (ax >= hx || ay >= hy || az >= hz) return false;
+  const ex = hx - ax, ey = hy - ay, ez = hz - az; /* the shallowest way out */
+  if (ex <= ey && ex <= ez) p.x = c.x + Math.sign(d.x || 1) * hx; else if (ey <= ez) p.y = c.y + Math.sign(d.y || 1) * hy; else p.z = c.z + Math.sign(d.z || 1) * hz; return true; }
 // (build 244, his ROBITS: "a low-gravity thing where you'd run and jump off the side of the cube, and because you had a bit of a trajectory outward which
 // became upward, it would go really high up in the air -- it was really fun to run off the edge of a cube") GRAVITY PER WORLD + THE EDGE LAUNCH:
 // GF.g scales her gravity off the flat world (the CUBE ZONE sets .6), GF.fallK her extra weight falling (the flat world's MV.fallK 1.35 is snappy;
@@ -329,7 +334,7 @@ const _glp = new THREE.Vector3(), _glv = new THREE.Vector3(), _glu = new THREE.V
 function gravLand(P, out) { // her ballistic flight (world), stepped .05 s through the field, until it meets the cube's body or a block; out = local point
   gfW(P.pos, _glp); _glv.copy(P.vel).applyQuaternion(GF.Qd); const c = GF.cube.c, h = GF.cube.h;
   for (let t = 0; t < GF.cc.landT; t += .05) { gravUp(_glp, _glu); _glv.addScaledVector(_glu, -GRAV * GF.g * .05); _glp.addScaledVector(_glv, .05);
-    _glo.subVectors(_glp, c); const inBody = Math.abs(_glo.x) < h && Math.abs(_glo.y) < h && Math.abs(_glo.z) < h;
+    const inBody = gfInBody(_glp);
     if (inBody || cells.has(key(Math.floor(_glp.x / CELL), Math.floor(_glp.y / CELL), Math.floor(_glp.z / CELL)))) { gfL(_glp, out); return true; } }
   return false; }
 function gravCam(camPos, look, dt, P) {

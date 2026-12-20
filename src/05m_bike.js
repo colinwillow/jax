@@ -921,7 +921,7 @@ function jkStrip(w, h, d, x, y, z, rx) { const g = new THREE.BoxGeometry(w, h, d
 function jkSolidFn(lx, hx, lz, hz) { if (GF.local) return p => solidAt(p); const m = 1.2, S = STATIC.filter(b => b.max.x > lx - .01 && b.min.x < hx + .01 && b.max.z > lz - .01 && b.min.z < hz + .01),
     G = golems.filter(g => g.alive && g.pos.x > lx - m - (g.r || .55) && g.pos.x < hx + m + (g.r || .55) && g.pos.z > lz - m - (g.r || .55) && g.pos.z < hz + m + (g.r || .55)), B = barrels.filter(b => b.alive && b.pos.x > lx - .6 && b.pos.x < hx + .6 && b.pos.z > lz - .6 && b.pos.z < hz + .6);
   return p => { for (const g of G) if (g.alive && g.drop <= 0 && Math.hypot(p.x - g.pos.x, p.z - g.pos.z) < (g.r || .55) && p.y > g.pos.y && p.y < g.pos.y + (g.h || 1.4)) return true;
-    if (p.y <= 0 && !ugAir(p.x, p.y, p.z)) return true; if (GF.kind === 'cube') { const c = GF.cube.c, h = GF.cube.h; if (Math.abs(p.x - c.x) < h && Math.abs(p.y - c.y) < h && Math.abs(p.z - c.z) < h) return true; }
+    if (p.y <= 0 && !ugAir(p.x, p.y, p.z)) return true; if (GF.kind === 'cube' && gfInBody(p)) return true;
     if (cellAt(p.x, p.y, p.z)) return true; if (typeof arnSolid === 'function' && arnSolid(p)) return true; if (typeof conSolid === 'function' && conSolid(p)) return true; if (craneAt(p)) return true;
     if (typeof FRX !== 'undefined' && FRX.on && frxAt(p)) return true; if (hiveSolid(p)) return true;
     for (const b of S) if (p.x > b.min.x && p.x < b.max.x && p.y > b.min.y && p.y < b.max.y && p.z > b.min.z && p.z < b.max.z) return true;
