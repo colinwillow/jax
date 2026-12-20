@@ -12,15 +12,16 @@ OUT = sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith('--') else
 JS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'src', '12s_w1propdata.js')
 HUB = (0, 60, 0); HH = 24            # the gravity cube: 48 m, its faces at +-24
 S, T, U, CH = 64, 6, 18, 8           # (the channel 8 m: blade, hub and blade read in one view) a blade 64 x 64 m (8 x 8 m cells: ~6 s across at a sprint -- Colin: variety + pace, no long spans), 6 m thick; its channel 18 m off the face centre, 16 m long
+FY = HUB[1]   # the FLAT blades' top = the hub's centre line: on a hub face she walks the channel arm at v = 0 (head clear of the quadrant blocks either side; the route run: at v 3 her head met them)
 BL = {   # id: colour, axis it runs out along, its normal, the box (min, max), what
-  'purple': {'col': (170, 90, 230), 'n': 'y', 'min': (U - S / 2, HUB[1] - T / 2, -HH - CH - S), 'max': (U + S / 2, HUB[1] + T / 2, -HH - CH), 'out': '-z'},
+  'purple': {'col': (170, 90, 230), 'n': 'y', 'min': (U - S / 2, FY - T, -HH - CH - S), 'max': (U + S / 2, FY, -HH - CH), 'out': '-z'},
   'green':  {'col': (80, 220, 110), 'n': 'z', 'min': (-HH - CH - S, HUB[1] - S / 2, -U - T / 2), 'max': (-HH - CH, HUB[1] + S / 2, -U + T / 2), 'out': '-x'},
   'orange': {'col': (250, 140, 50), 'n': 'x', 'min': (-U - T / 2, HUB[1] - S / 2, HH + CH), 'max': (-U + T / 2, HUB[1] + S / 2, HH + CH + S), 'out': '+z'},
-  'yellow': {'col': (245, 215, 60), 'n': 'y', 'min': (HH + CH, HUB[1] - T / 2, U - S / 2), 'max': (HH + CH + S, HUB[1] + T / 2, U + S / 2), 'out': '+x'},
+  'yellow': {'col': (245, 215, 60), 'n': 'y', 'min': (HH + CH, FY - T, U - S / 2), 'max': (HH + CH + S, FY, U + S / 2), 'out': '+x'},
 }
 # the CHANNELS: blade inner edge -> hub face (8 m wide beams; the slab's thickness across), one removed 8 m cell where the channel is long enough (not here: 16 m)
-CHAN = {'purple': ((U - 4, HUB[1] - T / 2, -HH - CH), (U + 4, HUB[1] + T / 2, -HH)), 'green': ((-HH - CH, HUB[1] - 4, -U - T / 2), (-HH, HUB[1] + 4, -U + T / 2)),
-        'orange': ((-U - T / 2, HUB[1] - 4, HH), (-U + T / 2, HUB[1] + 4, HH + CH)), 'yellow': ((HH, HUB[1] - T / 2, U - 4), (HH + CH, HUB[1] + T / 2, U + 4))}
+CHAN = {'purple': ((U - 4, FY - T, -HH - CH), (U + 4, FY, -HH)), 'green': ((-HH - CH, HUB[1] - 4, -U - T / 2), (-HH, HUB[1] + 4, -U + T / 2)),
+        'orange': ((-U - T / 2, HUB[1] - 4, HH), (-U + T / 2, HUB[1] + 4, HH + CH)), 'yellow': ((HH, FY - T, U - 4), (HH + CH, FY, U + 4))}
 # each channel runs 2 m INTO its blade: two rounded edges meeting end to end made a V-groove she stuck in (the route run, purple's channel); overlapped, the top is one plane
 _ov = {'purple': (2, -2), 'green': (0, -2), 'orange': (2, 2), 'yellow': (0, 2)}
 for _k, (_ax, _d) in _ov.items():
@@ -29,7 +30,7 @@ for _k, (_ax, _d) in _ov.items():
     else: _b[_ax] += _d
     CHAN[_k] = (tuple(_a), tuple(_b))
 FINAL = {'min': (-32, 196, -92), 'max': (32, 200, -28)}         # the final stage: 64 m deck, 116 m over the hub's top and OFF its axis (the launch rises clear of it, then lands on its north edge)
-PIECES = {'start': {'at': (U, HUB[1] + T / 2, -HH - CH - S - 14), 'bridge': None}, 'cube': {'c': HUB}, 'sphere': {'c': (-44, 60, 72)},
+PIECES = {'start': {'at': (U, FY, -HH - CH - S - 14), 'bridge': None}, 'cube': {'c': HUB}, 'sphere': {'c': (-44, 60, 72)},
           'core': {'at': (0, 200, -64)}, 'exit': {'at': (0, 200, -106)}}
 # per blade: its landmark (identity from the air), its generator (on which face), its fight, its puzzle -- local (a, b) on the face = metres from the blade centre
 GEN = {'purple': {'face': '+y', 'at': (0, 30), 'landmark': 'a tall pink-lit tower (building kit) on the crossroads', 'fight': 'fight1: 6 spiders out of the drain (ENC)',
@@ -41,12 +42,12 @@ GEN = {'purple': {'face': '+y', 'at': (0, 30), 'landmark': 'a tall pink-lit towe
        'yellow': {'face': '+y', 'at': (10, 0), 'landmark': 'a stepped yellow ZIGGURAT (stacked blocks)', 'fight': 'two waves: spiders, then flyers + spiders',
                   'puzzle': 'THREE PLATES: two on the top, one on the UNDERSIDE (round the blade\'s edge: it is double-sided) -> all lit -> the generator'}}
 FLIP = {'blade': 'green', 'at': (-88, 60, -U), 'size': 8}       # the flip door: an 8 x 8 m patch of breakable blocks through the green slab
-ROUTE = [((U, 63, -118), 'START pad'), ((U, 63, -84), 'PURPLE: fight1, the grenade'), ((U, 63, -60), 'blow the seal, GEN 1'), ((U, 63, -32), 'the channel'),
+ROUTE = [((U, 60, -118), 'START pad'), ((U, 60, -84), 'PURPLE: fight1, the grenade'), ((U, 60, -60), 'blow the seal, GEN 1'), ((U, 60, -32), 'the channel'),
          ((U, 60, -24), 'HUB -z face'), ((-24, 60, -U), 'round the hub to its -x face'), ((-60, 60, -21), 'GREEN front (sideways gravity)'),
          ((-88, 60, -21), 'SLAM: the flip door'), ((-94, 46, -15), 'the far-face rooms: the cell'), ((-70, 60, -21), 'slam back, GEN 2'),
          ((-24, 60, -U), 'HUB'), ((-U, 60, 24), 'round to its +z face'), ((-15, 60, 60), 'ORANGE front: the gears'), ((-21, 60, 92), 'its back: the launcher'),
          ((-36, 66, 64), 'the SPHERE'), ((-15, 60, 50), 'back, GEN 3'), ((-U, 60, 24), 'HUB'), ((24, 60, U), 'round to its +x face'),
-         ((70, 63, 10), 'YELLOW: waves, plates'), ((90, 57, -6), 'the underside plate'), ((60, 63, U), 'GEN 4: 4/4'), ((0, 84, 0), 'HUB top: the launcher'),
+         ((70, 60, 10), 'YELLOW: waves, plates'), ((90, 54, -6), 'the underside plate'), ((60, 60, U), 'GEN 4: 4/4'), ((0, 84, 0), 'HUB top: the launcher'),
          ((0, 200, -36), 'FINAL: the core\'s puzzle + the BOSS'), ((0, 200, -106), 'EXIT pad')]
 # ---- every solid box: [x0, y0, z0, x1, y1, z1, mat, body] (body: the gravity body's id or '')
 boxes = []
@@ -55,7 +56,7 @@ for k, (a, b) in CHAN.items(): boxes.append(list(a) + list(b) + ['chan', 'ch_' +
 boxes.append(list(FINAL['min']) + list(FINAL['max']) + ['final', ''])
 # ---- the BLOCKOUT extras (all axis-aligned boxes: every blade face is an axis face) -- landmarks, the purple seal, the green rooms, the flip door's frame
 def bx(c, h, mat, body=''): return [c[0] - h[0], c[1] - h[1], c[2] - h[2], c[0] + h[0], c[1] + h[1], c[2] + h[2], mat, body]
-TOP = HUB[1] + T / 2; UND = HUB[1] - T / 2; GZF, GZB = -U - T / 2, -U + T / 2; OXB, OXF = -U - T / 2, -U + T / 2   # green front / back face z; orange back / front face x
+TOP = FY; UND = FY - T; GZF, GZB = -U - T / 2, -U + T / 2; OXB, OXF = -U - T / 2, -U + T / 2   # green front / back face z; orange back / front face x
 extra = [bx((40, TOP + 20, -92), (5, 20, 5), 'lm_purple'), bx((40, TOP + 41, -92), (2, 1, 2), 'trim')]                      # PURPLE: the tall tower (+ its pink cap)
 for i, (w, h) in enumerate([(14, 3), (10, 3), (6, 3), (3, 2)]): extra.append(bx((88, TOP + 3 + i * 6, 20), (w, h, w), 'lm_yellow'))  # YELLOW: the ziggurat
 for i, r in enumerate([14, 10, 7]): extra.append(bx((OXF + 1.5 + i * 2, 76 - i * 8, 82 + i * 5), (1.5 + i, r, r), 'lm_orange'))  # ORANGE: the gear discs (front face)
