@@ -1095,11 +1095,11 @@ function cellFaces(c) { if (c.idx < 0 || !c.fs) return; const S = BSEAL.on && BS
    re-faces its cells at once (BSEAL.lastMs), so a hole shows the inside exactly as before. Perf PERFORMANCE: BLOCK FACES: SKIP SEALED INSIDES (jax.bfseal). */
 const BSEAL = { on: (() => { try { return localStorage.getItem('jax.bfseal') !== '0'; } catch (e) { return true; } })(), m: new Map(), n: 0, cells: 0, skipped: 0, unsealed: 0, lastMs: 0, maxMs: 0, sealMs: 0 };
 function bsealIn(S, i, j, k) { const x = i - S.i0, y = j - S.j0, z = k - S.k0; if (x < 0 || y < 0 || z < 0 || x >= S.W || y >= S.H || z >= S.D) return false; const n = (y * S.D + z) * S.W + x; return (S.bits[n >> 3] >> (n & 7) & 1) === 1; }
-function bfSeal(sid, o = {}) { if (!BSEAL.on || !BFACE.on) return 0; const ks = structs.get(sid); if (!ks || !ks.size) return 0; const t0 = performance.now();
+function bfSeal(sid, o = {}) {   /* o.ground: the bottom border is solid (default: it sits at j 0); o.plug: keys of covered openings, solid for the fill */ if (!BSEAL.on || !BFACE.on) return 0; const ks = structs.get(sid); if (!ks || !ks.size) return 0; const t0 = performance.now();
   let i0 = 1e9, j0 = 1e9, k0 = 1e9, i1 = -1e9, j1 = -1e9, k1 = -1e9; for (const K of ks) { const c = cells.get(K); if (!c) continue; if (c.i < i0) i0 = c.i; if (c.i > i1) i1 = c.i; if (c.j < j0) j0 = c.j; if (c.j > j1) j1 = c.j; if (c.k < k0) k0 = c.k; if (c.k > k1) k1 = c.k; }
   const W = i1 - i0 + 1, H = j1 - j0 + 1, D = k1 - k0 + 1, N = W * H * D; if (W < 3 || H < 2 || D < 3 || N > 4e6) return 0;
   const out = new Uint8Array(N), q = new Int32Array(N); let qh = 0, qt = 0; const ground = o.ground !== undefined ? !!o.ground : j0 === 0;
-  const idx = (x, y, z) => (y * D + z) * W + x, solid = (x, y, z) => cells.has(key(i0 + x, j0 + y, k0 + z));
+  const PL = o.plug ? (o.plug instanceof Set ? o.plug : new Set(o.plug)) : null, idx = (x, y, z) => (y * D + z) * W + x, solid = (x, y, z) => { const K = key(i0 + x, j0 + y, k0 + z); return cells.has(K) || (PL !== null && PL.has(K)); };   /* plug: cell keys (01 key) counted SOLID for the fill only -- a builder's openings that are covered (window panels, door glass): the fill stops there, no cell is made */
   const seed = (x, y, z) => { const n = idx(x, y, z); if (out[n] || solid(x, y, z)) return; out[n] = 1; q[qt++] = n; };
   for (let y = 0; y < H; y++) for (let z = 0; z < D; z++) { seed(0, y, z); seed(W - 1, y, z); } for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { seed(x, y, 0); seed(x, y, D - 1); }
   for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) { seed(x, H - 1, z); if (!ground) seed(x, 0, z); }
