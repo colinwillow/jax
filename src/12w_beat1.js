@@ -148,12 +148,12 @@ function b1Sky() { const G = new THREE.Group(), L = [], lt = []; let sd = 9; con
     vertexShader: 'varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: 'uniform float uT; varying vec2 vU; void main() { float b = .6 + .4 * pow(.5 + .5 * sin(vU.x * 6.2832 * 5. - uT * .9), 4.); gl_FragColor = vec4(vec3(.25, 1.6, 2.) * b, 1.); }' }));
   halo.position.set(x, H * .62, z); halo.rotation.x = Math.PI / 2 - .12; halo.frustumCulled = false; halo.renderOrder = -3; G.add(halo);
-  const mb = bear + .2, md = 330, moon = new THREE.Mesh(new THREE.CircleGeometry(30, 48), new THREE.ShaderMaterial({ fog: false, transparent: true, depthWrite: false,
+  const mb = bear + .2, md = 285, moon = new THREE.Mesh(new THREE.CircleGeometry(34, 48), new THREE.ShaderMaterial({ fog: false, depthWrite: true,   /* writes depth: the backdrop's far cards (drawn after) stay behind it */
     vertexShader: 'varying vec2 vU; void main() { vU = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: `varying vec2 vU; float h(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
       void main() { float r = length(vU); if (r > 1.) discard; float n = 0.; for (int i = 0; i < 9; i++) { vec2 c = vec2(h(vec2(float(i), 1.)), h(vec2(float(i), 2.))) * 1.4 - .7; n += smoothstep(.22, .0, length(vU - c) - h(vec2(float(i), 3.)) * .12) * .25; }
         vec3 col = mix(vec3(1.25, .45, .85), vec3(.85, .25, .6), n + r * r * .35); gl_FragColor = vec4(col * (1. - .25 * pow(r, 6.)), 1.); }` }));
-  moon.position.set(Math.sin(mb) * md, 98, Math.cos(mb) * md); moon.lookAt(0, 20, 0); moon.frustumCulled = false; moon.renderOrder = -4; G.add(moon);
+  moon.position.set(Math.sin(mb) * md, 84, Math.cos(mb) * md); moon.lookAt(0, 20, 0); moon.frustumCulled = false; moon.renderOrder = -4; G.add(moon);
   /* (match pass 7) the ref's PINK SKY: a soft pink glow band low round the horizon (additive) + pink CLOUD BANKS behind the city (cards from the backdrop's own
      cloud atlas, images/sky/clouds_magenta.webp, its CLD rects), unfogged, in the same follow-the-camera group */
   const glow = new THREE.Mesh(new THREE.CylinderGeometry(345, 345, 190, 48, 1, true), new THREE.ShaderMaterial({ uniforms: { uNight: MTNU.uNight }, transparent: true, depthWrite: false, fog: false, side: THREE.BackSide, blending: THREE.AdditiveBlending,
@@ -169,6 +169,15 @@ function b1Sky() { const G = new THREE.Group(), L = [], lt = []; let sd = 9; con
       for (let i = 0; i < uv.count; i++) uv.setXY(i, (R[0] + uv.getX(i) * (R[2] - R[0])) / W, 1 - (R[1] + (1 - uv.getY(i)) * (R[3] - R[1])) / Hh);
       const m = new THREE.Mesh(g, M); m.position.set(Math.sin(bear) * dist, y, Math.cos(bear) * dist); m.lookAt(0, y, 0); m.frustumCulled = false; m.renderOrder = -3; G.add(m); CL.push(m); }
     B1.clouds = CL; });
+  /* (match pass 8) glowing SIGNS on the far towers (the ref's cyan 'H-07' boards + the sigil sign): canvas text cards, unfogged, flickering a touch */
+  { const C = document.createElement('canvas'); C.width = 512; C.height = 256; const g = C.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 512, 256); g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = 'bold 92px monospace'; g.fillStyle = '#7ff4ff'; g.shadowColor = '#3fe8ff'; g.shadowBlur = 18; g.fillText('H-07', 128, 70); g.fillText('K-12', 384, 70);
+    g.lineWidth = 12; g.strokeStyle = '#7ff4ff'; g.beginPath(); g.moveTo(70, 150); g.lineTo(186, 150); g.lineTo(128, 245); g.closePath(); g.stroke(); g.strokeStyle = '#ff6ae0'; g.shadowColor = '#ff3ad2'; g.beginPath(); g.moveTo(326, 150); g.lineTo(442, 150); g.lineTo(384, 245); g.closePath(); g.stroke();
+    const T = new THREE.CanvasTexture(C), M = new THREE.ShaderMaterial({ uniforms: { uMap: { value: T }, uT: CYBU.uT }, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending,
+      vertexShader: 'varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      fragmentShader: 'uniform sampler2D uMap; uniform float uT; varying vec2 vU; void main() { vec3 c = texture2D(uMap, vU).rgb; gl_FragColor = vec4(c * 1.6 * (.9 + .1 * step(.5, fract(uT * 1.7 + vU.x))), 1.); }' });
+    for (const [u0, v0, bear2, dist2, y, w] of [[0, .5, .02, 250, 62, 26], [.5, .5, .22, 262, 48, 22], [0, 0, -.05, 245, 34, 16], [.5, 0, .3, 270, 70, 14]]) { const q = new THREE.PlaneGeometry(w, w * .5), uv = q.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, u0 + uv.getX(i) * .5, v0 + uv.getY(i) * .5); const m = new THREE.Mesh(q, M); m.position.set(Math.sin(bear2) * dist2, y, Math.cos(bear2) * dist2); m.lookAt(0, y, 0); m.frustumCulled = false; m.renderOrder = -2; G.add(m); } }
   scene.add(G); B1.sky = G;
   /* the MIST over the void round the terrace (the ref's pink haze below the bridge): one big soft plane at 7 m, drifting noise, pink-violet, thinning at the terrace's foot */
   const mist = new THREE.Mesh(new THREE.PlaneGeometry(420, 420).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: { uT: B1.vU.uT, uNight: MTNU.uNight }, transparent: true, depthWrite: false, fog: false,
