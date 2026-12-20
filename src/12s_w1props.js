@@ -378,7 +378,8 @@ if (W1BP.s01 && !W1BPT_S01.hold && /[?&]sb=world1\b/.test(location.search) && !n
 const W1BPT_PROP = {
   purple: { face: '+y', lamps: [[-7, -29, 'cyan'], [7, -29, 'pink'], [-7, -20, 'pink'], [7, -20, 'cyan']], bollards: [[-6, -18], [6, -18], [-6, -6], [6, -6], [-8.5, -12], [8.5, -12]],
     crates: [[-10.5, -8, 0, 'cyan'], [10, -16.5, Math.PI / 2, 'pink']], shell: { a0: -6, a1: 6, b0: 6, b1: 18, h: 7.5 }, barrels: [[-2.2, 4.6], [2.8, 4.8]], puddles: [[3.5, -25, 1, .3], [-4, -16.5, 3, -.6]], kiosk: [-20, 10, Math.PI / 2] },
-  yellow: { face: '+y', lamps: [[-28, -28, 'cyan'], [28, -30, 'pink'], [-28, 28, 'pink'], [30, 6, 'cyan']], stack: [-24, 14, 0], puddles: [[6, -14, 0, .8]] } };
+  yellow: { face: '+y', lamps: [[-28, -28, 'cyan'], [28, -30, 'pink'], [-28, 28, 'pink'], [30, 6, 'cyan']], stack: [-24, 14, 0], puddles: [[6, -14, 0, .8]],
+    holos: [[-28, 6, Math.PI / 2, 2], [-6, -29, 0, 0]], edge: { inset: 1.2, cols: ['amber', 'cyan'] } } };   /* + accent glows: two holo signs, a lit kerb line round the deck's edge (amber / cyan, broken into dashes) */
 function w1bpProp(S) { const T = W1BPT_PROP, out = { recs: [], blades: {} }, B = id => typeof w1Blade === 'function' ? w1Blade(id, T[id].face) : null;
   for (const id of ['purple', 'yellow']) { const F = B(id); if (!F) { out.blades[id] = 'no frame'; continue; } const O = new THREE.Vector3(...F.origin), U = new THREE.Vector3(...F.u), V = new THREE.Vector3(...F.v);
     const W = (a, b) => O.clone().addScaledVector(U, a).addScaledVector(V, b), ryOf = (a, b) => Math.atan2(-a * U.x - b * V.x, -a * U.z - b * V.z);   /* a head turned to the blade's centre */
@@ -393,7 +394,12 @@ function w1bpProp(S) { const T = W1BPT_PROP, out = { recs: [], blades: {} }, B =
         for (const [a, b] of D.barrels) { const w = W(a, b); addBarrel(w.x, w.z, w.y); } }
       for (const [a, b, seed, ry] of D.puddles) put('puddle', a, b, ry, { seed }); { const [a, b, ry] = D.kiosk, w = W(a, b); out.kiosk = w1bpKiosk(w.x, w.z, ry, { face: 0, y: w.y }); } }
     if (id === 'yellow') { const [a, b, ry] = D.stack, w = W(a, b); out.stack = w1bpCrateStack(w.x, w.z, ry); for (const R of out.stack) { R.p.y += w.y; if (R.st) { R.st.min.y += w.y; R.st.max.y += w.y; } w1bpPose(R); if (R.lid) w1bpLid(R, 0); }
-      for (const [a, b, seed, ry] of D.puddles) put('puddle', a, b, ry, { seed }); } }
+      for (const [a, b, seed, ry] of D.puddles) put('puddle', a, b, ry, { seed });
+      for (const [a, b, ry, face] of D.holos) put('holo', a, b, ry, { face });
+      { const K = w1bpKit(), hu = F.half[0] - D.edge.inset, hv = F.half[1] - D.edge.inset, M = w1bpMats(); let k = 0;   /* the lit kerb: dashes 3 m long, 1 m gaps, the deck's own frame */
+        for (const [len, along] of [[hu, 'u'], [hv, 'v']]) for (const s of [-1, 1]) for (let t = -len + 1.5; t < len - 1.5; t += 4) { const C = W1BPC[D.edge.cols[k++ % 2]], a = along === 'u' ? t : s * hu, b = along === 'u' ? s * hv : t, w = W(a, b);
+          const g = new THREE.BoxGeometry(along === 'u' ? 3 : .12, .05, along === 'u' ? .12 : 3); g.translate(w.x - O.x, .03, w.z - O.z); K.glow.push(w1bpPrep(g, -1, C)); g.dispose(); }
+        const G = K.done(); if (G.glow) { const m = new THREE.InstancedMesh(G.glow, M.glow, 1); m.setMatrixAt(0, new THREE.Matrix4().makeTranslation(O.x, O.y, O.z)); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3).fill(1), 3); m.name = 'w1bp yellow edge'; m.userData.w1bp = 1; scene.add(m); out.edge = m; } } } }
   W1BP.PROP = out; return out; }
 /* the shell's state after a blast: a hole in its lower 2.5 m (a cell of the first 5 courses gone) = OPEN, emitted once */
 function w1bpShellCheck() { const sh = W1BP.shell; if (!sh || sh.open) return; const set = structs.get(sh.sid); if (!set || set.size >= sh.n0) return; let low = 0; for (const K of set) { const c = cells.get(K); if (c && c.j < sh.base + 5) low++; }

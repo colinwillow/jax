@@ -51,7 +51,9 @@ Rows are (a, b) m from a blade face's centre along its u / v (12s_world1 `w1Blad
   GENERATOR'S BRICK SHELL round the layout's seal (a 12 x 12 m, 7.5 m tall box of breakable bricks, 1 m walls + a roof, only its bottom course holds: the deck is a
   gravity body, no STATIC under it) + 2 barrels at its south face, 2 puddles, a holo kiosk. A hole in the shell's lower 2.5 m emits `secEmit(S, 'w1bpSeal', { open: true })`
   once (the layout's own seal opens on a blast within R + 6 m, so they agree).
-- YELLOW (+y): 4 lamps at the deck corners (heads to the centre), a crate stack with the loot crate, a puddle; clear of the plates, the ziggurat, the generator.
+- YELLOW (+y): 4 lamps at the deck corners (heads to the centre), a crate stack with the loot crate, a puddle, 2 holo signs, and a LIT KERB round the deck's edge
+  (amber / cyan dashes, 1 instanced draw); clear of the plates, the ziggurat, the generator.
+- Tested: a ROCKET fired while a blade's body owns her carves the shell (rockets fly in the world after gravOut, so the carve point is already world).
 - Shots in her local frame (a body owns her) are matched in the world too (gfW).
 
 ## SECTOR 01 PLACEMENTS -- ON HOLD (W1BPT_S01.hold; Dec 20: Sector 01 becomes an archipelago of floating platforms, docs/WORLD1_ARCHIPELAGO.md; new spots come in the platform frame)
