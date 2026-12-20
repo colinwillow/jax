@@ -33,7 +33,7 @@ function w1skTex() { if (W1SK.tex.stone) return W1SK.tex;
     x.strokeStyle = 'rgba(15,8,22,.5)'; x.lineWidth = 1.5; for (let k = 0; k < 5; k++) { x.beginPath(); let px = r() * N, py = r() * N; x.moveTo(px, py); for (let s = 0; s < 4; s++) { px += (r() - .5) * 40; py += (r() - .5) * 40; x.lineTo(px, py); } x.stroke(); } });   /* hairline cracks */
   /* ASPHALT: dark blue-violet, aggregate speckle, two patched squares, a crack, oil -- and the PAINT BAND (the top 1/16: worn white) */
   W1SK.tex.asphalt = w1skCanvas(512, (x, N) => { const r = w1skRng(11);
-    x.fillStyle = '#1c1925'; x.fillRect(0, 0, N, N); speck(x, N, r, 9000, ['#2c2838', '#121018', '#3a3448', '#26222f'], .7);
+    x.fillStyle = '#2c2838'; x.fillRect(0, 0, N, N); speck(x, N, r, 9000, ['#3c374a', '#1a1722', '#4a4458', '#332e3f'], .7);   /* (lifted off the display shelf's value) */
     for (let k = 0; k < 2; k++) { x.fillStyle = 'rgba(40,36,52,.55)'; const w = 60 + r() * 90; x.fillRect(r() * (N - w), 60 + r() * (N - w - 60), w, w * (.6 + r() * .5)); }
     x.fillStyle = 'rgba(6,4,10,.35)'; x.beginPath(); x.ellipse(N * .7, N * .6, 50, 24, .4, 0, 6.3); x.fill();
     x.strokeStyle = 'rgba(4,3,8,.8)'; x.lineWidth = 2; x.beginPath(); let px = 0, py = N * .45; x.moveTo(px, py); while (px < N) { px += 20 + r() * 30; py += (r() - .5) * 26; x.lineTo(px, py); } x.stroke();
@@ -76,7 +76,7 @@ function w1skG(g, fam, tint, at = [0, 0, 0], rotY = 0, uvOff) { g = w1skPlain(g)
 /* a strip whose u runs ALONG it (for the neon chase): w long (x), t thick (y), d deep (z) */
 function w1skStrip(w, t, d, at, rotY, col, uPerM = .125) { const g = new THREE.BoxGeometry(w, t, d); const n = w1skPlain(g), p = n.attributes.position, uv = new Float32Array(p.count * 2);
   for (let i = 0; i < p.count; i++) { uv[i * 2] = (p.getX(i) + w / 2) * uPerM; uv[i * 2 + 1] = .5; } n.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); w1skTint(n, col); if (rotY) n.rotateY(rotY); n.translate(...at); return n; }
-const W1SKC = { stone: 0xffffff, stoneDk: 0xc2b8dc, stoneLt: 0xffffff, kerb: 0xf0eaff, asphalt: 0xffffff, paint: 0xffffff, metal: 0xb4b2c4, metalDk: 0x7c7a8c, cyan: new THREE.Color(.35, 1.6, 2.0), pink: new THREE.Color(2.0, .45, 1.45), hot: new THREE.Color(2.2, 2.0, 2.4), plumeC: new THREE.Color(.5, 1.4, 2.2) };
+const W1SKC = { stone: 0xffffff, stoneDk: 0xc2b8dc, stoneLt: 0xffffff, kerb: 0xf0eaff, asphalt: 0xffffff, paint: 0xffffff, metal: 0xb4b2c4, metalDk: 0x7c7a8c, cyan: new THREE.Color(.5, 2.3, 2.9), pink: new THREE.Color(2.6, .55, 1.9),   /* (brighter neon) */ hot: new THREE.Color(2.2, 2.0, 2.4), plumeC: new THREE.Color(.5, 1.4, 2.2) };
 // ---- THE PARTS (sizes on the 2 m / 0.5 m grid; from the move table where it matters: a kerb is a step (STEP .55), a sidewalk is 3 m, a lane 3.5 m)
 function w1skPart(id, o = {}) { const G = { stone: [], asphalt: [], metal: [], neon: [], glow: [] }, C = W1SKC, lod = o.lod || 0, P = { id, geos: G, size: [2, .2, 2], sockets: {}, anim: [] };
   const add = (fam, g, tint, at, rotY, uvOff) => { G[fam].push(w1skG(g, fam, tint, at, rotY, uvOff)); };
@@ -85,7 +85,7 @@ function w1skPart(id, o = {}) { const G = { stone: [], asphalt: [], metal: [], n
   else if (id === 'laneDash') {   /* a worn white dash, 3 m x .15, a hair proud of the road; uv into the paint band */
     const g = new THREE.BoxGeometry(.15, .01, 3); add('asphalt', g, C.paint, [0, .005, 0], 0); const uv = G.asphalt[0].attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (i % 7) / 7 * .9 + .05, .975); P.size = [.15, .01, 3]; }
   else if (id === 'laneNeon') {   /* the NEON lane edge: a recessed metal channel + the lit strip (8 m, the chase runs along it) */
-    add('metal', w1skBev(.34, .05, 8, .015), C.metalDk, [0, -.03, 0]); G.neon.push(w1skStrip(8, .05, .12, [0, .005, 0], Math.PI / 2, C.cyan)); P.size = [.34, .05, 8]; P.anim.push('chase'); }
+    add('metal', w1skBev(.34, .05, 8, .015), C.metalDk, [0, -.03, 0]); G.neon.push(w1skStrip(8, .06, .22, [0, .01, 0], Math.PI / 2, C.cyan));   /* (thicker: the reference's lines read from far) */ P.size = [.34, .05, 8]; P.anim.push('chase'); }
   else if (id === 'crossBar') {   /* one crosswalk bar: 3 m x .6 m of paint (a crossing = bars every 1.2 m) */
     const g = new THREE.BoxGeometry(.6, .012, 3); add('asphalt', g, C.paint, [0, .006, 0]); const uv = G.asphalt[0].attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (i % 5) / 5 * .8 + .1, .972); P.size = [.6, .012, 3]; }
   else if (id === 'paver') {   /* a 2 x 2 m sidewalk slab of four 1 m pavers, 0.2 m (the kerb step), bevelled; one paver of four a shade off */
@@ -112,8 +112,8 @@ function w1skPart(id, o = {}) { const G = { stone: [], asphalt: [], metal: [], n
     add('stone', w1skBev(8, 2, 8, .08), C.stoneDk, [0, -2, 0]); add('stone', w1skBev(6.4, 2, 6.4, .08), C.stoneDk, [0, -4, 0], 0, [.3, .3]); add('stone', w1skBev(4.4, 1.8, 4.4, .08), C.stoneDk, [0, -5.8, 0], 0, [.6, .1]);
     add('metal', w1skBev(1.6, .4, 1.6, .03), C.metalDk, [0, -6.2, 0]); P.size = [8, 6.2, 8]; P.sockets = { light: [0, -6.2, 0] }; }
   else if (id === 'strut') {   /* a diagonal TRUSS from the slab's belly out to a tier: two box chords + 4 cross braces, 6 m */
-    const L = 6, a = .6; for (const s of [-.35, .35]) add('metal', w1skBev(.22, .22, L, .03), C.metal, [s, 0, 0]);
-    for (let i = 0; i < 4; i++) add('metal', w1skBev(.7, .12, .12, .02), C.metalDk, [0, .04, -L / 2 + .8 + i * 1.45]);
+    const L = 6, a = .6; for (const s of [-.4, .4]) add('metal', w1skBev(.36, .36, L, .04), C.metal, [s, 0, 0]);   /* (thicker chords: it read as a ladder) */
+    for (let i = 0; i < 4; i++) add('metal', w1skBev(.85, .2, .2, .03), C.metalDk, [0, .06, -L / 2 + .8 + i * 1.45]);
     for (const g of G.metal) { g.rotateX(a); g.translate(0, -L / 2 * Math.sin(a) - .3, 0); } P.size = [.9, L * Math.sin(a), L * Math.cos(a)]; }
   else if (id === 'underLight') {   /* a belly LIGHT: a metal housing + a lit panel facing down (pink), two cyan side ticks */
     add('metal', w1skBev(1.4, .3, .8, .04), C.metalDk, [0, -.3, 0]); const g = new THREE.BoxGeometry(1.1, .04, .5); G.neon.push(w1skG(g, 'neon', C.pink, [0, -.32, 0]));
@@ -122,7 +122,7 @@ function w1skPart(id, o = {}) { const G = { stone: [], asphalt: [], metal: [], n
     const prof = [[0, 0], [.55, 0], [.62, -.2], [.5, -.35], [.62, -.6], [.9, -1.5], [.82, -1.55], [.45, -.75], [0, -.7]].map(([r, y]) => new THREE.Vector2(r, y));
     add('metal', new THREE.LatheGeometry(prof, lod ? 10 : 18), C.metal, [0, 0, 0]); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; add('metal', w1skBev(.08, .6, .5, .02), C.metalDk, [Math.sin(a) * .55, -.6, Math.cos(a) * .55], a); }   /* the 4 vanes round the collar */
     const ring = new THREE.TorusGeometry(.62, .05, 4, lod ? 10 : 20); ring.rotateX(Math.PI / 2); G.neon.push(w1skG(ring, 'neon', C.cyan, [0, -1.4, 0]));
-    for (let i = 0; i < 2; i++) { const pl = new THREE.PlaneGeometry(1.9, 3.2, 1, 1); pl.translate(0, -1.6, 0); const n = w1skPlain(pl), p = n.attributes.position, uv = new Float32Array(p.count * 2); for (let k = 0; k < p.count; k++) { uv[k * 2] = p.getX(k) / 1.9 + .5; uv[k * 2 + 1] = -p.getY(k) / 3.2; } n.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); w1skTint(n, C.plumeC); n.rotateY(i * Math.PI / 2); n.translate(0, -1.5, 0); G.glow.push(n); }
+    for (let i = 0; i < 2; i++) { const pl = new THREE.PlaneGeometry(2.7, 3.6, 1, 1); pl.translate(0, -1.6, 0); const n = w1skPlain(pl), p = n.attributes.position, uv = new Float32Array(p.count * 2); for (let k = 0; k < p.count; k++) { uv[k * 2] = p.getX(k) / 2.7 + .5; uv[k * 2 + 1] = -p.getY(k) / 3.6; } n.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); w1skTint(n, C.plumeC); n.rotateY(i * Math.PI / 2); n.translate(0, -1.5, 0); G.glow.push(n); }
     P.size = [1.8, 6, 1.8]; P.anim.push('plume'); }
   return P; }
 /* merge a part's (or many parts') geometries per family -> one mesh per family; returns { group, meshes, draws, tris } */
@@ -146,9 +146,9 @@ function w1skSub(id, o = {}) { const G = { stone: [], asphalt: [], metal: [], ne
       for (const x of [-2, 2]) put('road', [x * 1.5, 0, z]);   /* 12 m of carriageway as 8 m tiles: x -6..6 (the tiles overlap 2 m, so no seam shows) */
       put('laneDash', [0, 0, z]); for (const s of [-1, 1]) put('laneNeon', [s * 5.4, 0, z]);
       for (const s of [-1, 1]) for (const dz of [-3, -1, 1, 3]) { put('kerb', [s * 6.17, 0, z + dz], s < 0 ? Math.PI : 0);   /* the reflector studs face the road */ }
-      for (const s of [-1, 1]) for (const px of [7.4, 9.0]) for (const dz of [-3, -1, 1, 3]) put('paver', [s * (px + .1), .2, z + dz]);
+      const W = o.w || 18, nP = Math.max(1, Math.round((W / 2 - 6.35) / 2)); for (const s of [-1, 1]) for (let k = 0; k < nP; k++) for (const dz of [-3, -1, 1, 3]) put('paver', [s * (7.35 + k * 2), .2, z + dz]);   /* the sidewalk: (w - 12) / 2 of pavers each side (18 m -> 3 m, the 24 m boulevard -> 6 m) */
       if (i % 2 === 0) put('grate', [(i % 4 ? 1 : -1) * 4.7, .005, z], Math.PI / 2); }
-    S.size = [18, .32, L]; }
+    S.size = [o.w || 18, .32, L]; }
   else if (id === 'crossing') { for (const x of [-4, 4]) for (const z of [-4, 4]) put('road', [x * 1.25, 0, z * 1.25]);   /* the 12 x 12 box of carriageway (tiles overlap) */
     for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2, c = Math.cos(a), sn = Math.sin(a); for (let b = -2; b <= 2; b++) { const along = b * 1.2; put('crossBar', [sn * 7.2 + c * along, 0, c * 7.2 - sn * along], a); }   /* a zebra on each arm (just outside the box) */
       }   /* (no neon lines inside the junction: the streets bring theirs up to its edge) */

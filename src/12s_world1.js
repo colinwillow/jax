@@ -13,7 +13,7 @@
 var W1 = { on: neon01 || /[?&]sb=(world1|w1street)\b/.test(location.search), kit: /[?&]sb=w1street\b/.test(location.search) /* a KIT sheet sandbox (12s_w1street): the void + the space look, no sector */, O: [0, 0, 1600], rot: 0, inst: null, placed: false, err: null, fall: -15,   /* (above the game's own fall rescue at y -20, 10: that one sends her to the city spawn) */
   story: neon01 || (() => { try { return localStorage.getItem('jax.w1story') !== 'OFF'; } catch (e) { return true; } })(),
   look: neon01 || (() => { try { return localStorage.getItem('jax.w1look') !== 'OFF'; } catch (e) { return true; } })(),
-  cullOn: (() => { try { return localStorage.getItem('jax.w1cull') !== 'OFF'; } catch (e) { return true; } })(), cull: 340, fogNear: 140, fogFar: 560, beats: [], n: 0 };
+  cullOn: (() => { try { return localStorage.getItem('jax.w1cull') !== 'OFF'; } catch (e) { return true; } })(), dress: (() => { try { return localStorage.getItem('jax.w1dress') === 'ON'; } catch (e) { return false; } })() /* (parked, default OFF: the sector is being re-laid as floating platforms -- Colin, b2327) */, cull: 340, fogNear: 140, fogFar: 560, beats: [], n: 0 };
 // ---- THE PLACEMENT TABLE (sector frame). Street centrelines every 114 m (a 96 m block + an 18 m street); the BOULEVARD (24 m) is x -114 from the south
 // edge to the crossroads at z -114. floors: [x0, z0, x1, z1, top] rects (+ hex pads); boxes: [x0, z0, x1, z1, y0, y1, mat] (solid); plates: visual only.
 const W1Base = (() => { const H = 240, L = [-228, -114, 0, 114, 228], SW = 18, BW = 24, plates = [], boxes = [], floors = [];
@@ -98,9 +98,12 @@ function secBuild(T, o = {}) { const S = { id: o.id || 'sec' + (++W1.n), O: o.or
   for (const P of T.pads) { const [x, z] = secTf(S, P.c[0], P.c[1]); S.floors.push({ c: [x, z], r: P.r * .93, top: Y0 }); const g = new THREE.CylinderGeometry(P.r, P.r * .8, 3, 6); g.translate(x, Y0 - 1.5, z); add('pads', 'pad', g);
     const tg = new THREE.TorusGeometry(P.r * .72, .18, 4, 6); tg.rotateX(Math.PI / 2); tg.rotateY(Math.PI / 6); tg.translate(x, Y0 + .06, z); add('pads', 'trim', tg); }   /* the pad's pink ring (her side) */
   S.group = new THREE.Group(); S.group.name = 'world1 ' + S.id;
-  for (const G of geo.values()) { const g = mergeGeometries(G.list); G.list.forEach(q => q.dispose()); const col = W1MAT[G.mat] ?? 0x888888;
+  const dress = W1.dress && !neon01 && typeof w1skSub === 'function';
+  for (const G of geo.values()) { if (dress && (G.mat === 'road' || G.mat === 'kerb')) { G.list.forEach(q => q.dispose()); continue; }   /* the street kit dresses them (w1Dress) */
+    const g = mergeGeometries(G.list); G.list.forEach(q => q.dispose()); const col = W1MAT[G.mat] ?? 0x888888;
     const mat = W1.mats && W1.mats[G.mat] || ((W1.mats = W1.mats || {})[G.mat] = G.mat === 'trim' ? new THREE.MeshBasicMaterial({ color: col }) : new THREE.MeshStandardMaterial({ color: col, roughness: .9, metalness: .02 }));
     const m = new THREE.Mesh(g, mat); m.castShadow = G.mat.startsWith('bld') || G.mat === 'wall'; m.receiveShadow = true; m.userData.cell = G.key; g.computeBoundingSphere(); S.group.add(m); S.cells.push(m); }
+  if (dress) try { w1Dress(S); } catch (e) { console.warn('world1 dress', e); S.dressErr = String(e && e.message); }
   if (T.decorate) T.decorate(S);
   scene.add(S.group);
   /* the ENC rows, in the world frame; each clear = a BEAT */
@@ -135,6 +138,46 @@ function w1Pieces(S) { const T = S.T.pieces, P = S.P = { log: [] }, O = new THRE
     return I; });
   try { if (P.core && P.core.hiveAt) { const E = S.enc.find(E => E.id === S.id + ':hive'); if (E) { E.c = [P.core.hiveAt.x, P.core.hiveAt.z]; secSpotSet(S, 'hive', P.core.hiveAt.toArray()); if (E.ring) E.ring.position.set(E.c[0], E.ring.position.y, E.c[1]); } } } catch (e) {}
   return P; }
+// ---- THE STREET KIT DRESSING (KIT #1 composed into the sector; src/12s_w1street.js parts / materials). ?sb=world1 only (never Colin's neon01, which has its
+// own layout). The blockout road / kerb plates give way to: every street as LONG runs (one road box, two sidewalks, two kerbs, two neon edge lines per segment,
+// dashes every 6 m, a grate every 16 m -- the box-projected textures tile, so a 96 m run costs what one 8 m tile would x a few), the crossings (zebras on every
+// arm, a manhole), the block tops in painted stone, the slab's RIM as a long edge run (two block courses, a cyan inset line, the coping, recessed panels every
+// 8 m, struts every 24 m), and the BELLY: 4 x 4 underside bays (tiers, struts, belly lights, thrusters) scaled to 120 m each. Merged per material per 240 m
+// QUADRANT (+ the rim), so the whole kit is a few dozen draws and its quadrants cull with the camera. Perf MISC: WORLD 1 STREET KIT ON / OFF (reload).
+function w1Dress(S) { if (typeof w1skSub !== 'function' || neon01) return null; const T = S.T, H = T.H, L = [-228, -114, 0, 114, 228], BW = 24, SW = 18, wOf = c => c === -114 ? BW : SW;
+  const C = W1SKC, Q = new Map(), key = (x, z) => Math.min(2, Math.max(0, Math.floor((x + H) / 240))) + ',' + Math.min(2, Math.max(0, Math.floor((z + H) / 240))), O = S.O, rotS = -S.rot * Math.PI / 2;
+  const add = (fam, g) => { g.computeBoundingBox(); const b = g.boundingBox, cx = (b.min.x + b.max.x) / 2, cz = (b.min.z + b.max.z) / 2, k = key(cx, cz); if (!Q.has(k)) Q.set(k, { stone: [], asphalt: [], metal: [], neon: [], glow: [] }); Q.get(k)[fam].push(g); };
+  const box = (fam, w, h, d, at, tint, rotY = 0, bev = .04, uvOff) => add(fam, w1skG(w1skBev(w, h, d, bev), fam, tint, at, rotY, uvOff));
+  const strip = (w, t, d, at, rotY, col) => add('neon', w1skStrip(w, t, d, at, rotY, col));
+  /* one street RUN: centre (cx, cz), length len along its axis (ns: along z), width w */
+  const run = (cx, cz, len, w, ns) => { const r = ns ? 0 : Math.PI / 2, P = (a, y, b) => ns ? [cx + a, y, cz + b] : [cx + b, y, cz - a], sw = (w - 12) / 2;
+    box('asphalt', ns ? 12 : len, .12, ns ? len : 12, P(0, -.12, 0), C.asphalt, 0, .02);
+    for (const sd of [-1, 1]) { box('stone', ns ? sw : len, .2, ns ? len : sw, P(sd * (6 + sw / 2 + .17), 0, 0), C.stone, 0, .03); box('stone', ns ? .35 : len, .32, ns ? len : .35, P(sd * 6.17, -.12, 0), C.kerb, 0, .05);
+      add('metal', w1skG(w1skBev(ns ? .34 : len, .05, ns ? len : .34, .015), 'metal', C.metalDk, P(sd * 5.4, -.03, 0))); strip(len, .06, .22, P(sd * 5.4, .01, 0), ns ? Math.PI / 2 : 0, C.cyan); }
+    for (let t = -len / 2 + 3; t < len / 2 - 1; t += 6) { const g = new THREE.BoxGeometry(.15, .01, 3); const m = w1skG(g, 'asphalt', C.paint, P(0, .005, t), r); const uv = m.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (i % 7) / 7 * .9 + .05, .975); add('asphalt', m); }
+    for (let t = -len / 2 + 8; t < len / 2 - 4; t += 16) { const gp = w1skPart('grate'); for (const g of gp.geos.metal) { const c = g.clone(); c.rotateY(r + Math.PI / 2); const p = P(4.7 * (Math.round(t / 16) % 2 ? 1 : -1), .005, t); c.translate(p[0], p[1], p[2]); add('metal', c); } } };
+  /* the runs between crossings, both directions */
+  for (const x of L) { const w = wOf(x); let a = -H; for (const z of L) { const b = z - SW / 2; if (b - a > 6) run(x, (a + b) / 2, b - a, w, true); a = z + SW / 2; } if (H - a > 6) run(x, (a + H) / 2, H - a, w, true); }
+  for (const z of L) { let a = -H; for (const x of L) { const b = x - wOf(x) / 2; if (b - a > 6) run((a + b) / 2, z, b - a, SW, false); a = x + wOf(x) / 2; } if (H - a > 6) run((a + H) / 2, z, H - a, SW, false); }
+  /* the crossings: the carriageway box + a zebra on each arm + a manhole */
+  for (const x of L) for (const z of L) { const wx = wOf(x); box('asphalt', wx, .12, SW, [x, -.12, z], C.asphalt, 0, .02);
+    for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2, cs = Math.cos(a), sn = Math.sin(a), off = (k % 2 ? wx : SW) / 2 - 1.6; for (let bb = -2; bb <= 2; bb++) { const al = bb * 1.2, g = new THREE.BoxGeometry(.6, .012, 3), m = w1skG(g, 'asphalt', C.paint, [x + sn * off + cs * al, .006, z + cs * off - sn * al], a); const uv = m.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (i % 5) / 5 * .8 + .1, .972); add('asphalt', m); } }
+    const mh = w1skPart('manhole'); for (const f of ['metal', 'neon']) for (const g of mh.geos[f]) { const c = g.clone(); c.translate(x + 3, .005, z - 3); add(f, c); } }
+  /* the block tops (the kerbed plinths) in painted stone */
+  for (const [x0, z0, x1, z1, y0, y1, mat] of T.boxes) if (mat === 'kerb') box('stone', x1 - x0, y1 - y0, z1 - z0, [(x0 + x1) / 2, y0, (z0 + z1) / 2], C.stone, 0, .06);
+  /* the RIM: per side, long courses + coping + the cyan line, panels every 8 m, struts every 24 m (face outward) */
+  for (const [ox, oz, r] of [[0, -H, Math.PI], [H, 0, Math.PI / 2], [0, H, 0], [-H, 0, -Math.PI / 2]]) { const P = (a, y, b) => { const c = Math.cos(r), sn = Math.sin(r); return [ox + a * c + b * sn, y, oz - a * sn + b * c]; }, len = 2 * H;
+    add('stone', w1skG(w1skBev(len, 1.4, 1.2, .06), 'stone', C.stone, P(0, -1.4, -.6), r)); add('stone', w1skG(w1skBev(len, 1.5, 1.0, .06), 'stone', C.stoneDk, P(0, -2.95, -.7), r, [.5, .25]));
+    add('stone', w1skG(w1skBev(len, .25, .7, .06), 'stone', C.stoneLt, P(0, 0, -.35), r)); add('metal', w1skG(w1skBev(len, .16, .14, .02), 'metal', C.metalDk, P(0, -1.58, -.05), r));
+    strip(len, .07, .06, P(0, -1.5, .03), r, C.cyan);
+    for (let t = -H + 4; t < H; t += 8) add('stone', w1skG(w1skBev(1.6, .9, .1, .03), 'stone', C.stoneDk, P(t, -2.65, -.15), r));
+    for (let t = -H + 12; t < H; t += 24) { const sp = w1skPart('strut'); for (const g of sp.geos.metal) { const c = g.clone(); c.scale(1.6, 1.6, 1.6); c.rotateY(r + Math.PI); const p = P(t, -3.4, -4); c.translate(p[0], p[1], p[2]); add('metal', c); } } }
+  /* the BELLY: 4 x 4 underside bays, each 16 m scaled to 120 m, hung under the slab (12 m thick) */
+  const bay = w1skSub('bay'), sc = 7.5; for (const bx of [-180, -60, 60, 180]) for (const bz of [-180, -60, 60, 180]) for (const f of Object.keys(bay.geos)) for (const g of bay.geos[f]) { const c = g.clone(); c.scale(sc, sc, sc); c.translate(bx, -T.thick, bz); add(f, c); }
+  /* merged per quadrant, into the world */
+  const out = []; for (const [k, G] of Q) { for (const f of Object.keys(G)) for (const g of G[f]) { if (rotS) g.rotateY(rotS); g.translate(O[0], O[1], O[2]); }
+    const mk = w1skMesh(G, 'w1 dress ' + k); S.group.add(mk.group); for (const m of Object.values(mk.meshes)) { S.cells.push(m); out.push(m); } }
+  S.dressStat = { quads: Q.size, meshes: out.length, tris: out.reduce((a, m) => a + m.geometry.attributes.position.count / 3, 0) | 0 }; try { warmObj(S.group); } catch (e) {} return S.dressStat; }
 // ---- the floor: only the sector's own (off it = the void). Under the slab (more than 3 m below a top) is the void too, so a fall never snaps back up
 function w1Floor(x, z, y) { if (typeof W1 === 'undefined' || !W1 || !W1.on || !W1.inst) return null; if (typeof GF !== 'undefined' && GF.local) return null;   /* on a gravity body (the cube / the sphere) her floor is that body's own (her local frame): never the slab's (the sphere worker's find, 2299: -500 here = no floor on the ball) */   /* (a hoisted var: earlier parts can ask before it is set) */ let best = -500; for (const F of W1.inst.floors) { let top, inside;
     if (Array.isArray(F)) { inside = x >= F[0] && x <= F[2] && z >= F[1] && z <= F[3]; top = F[4]; } else { inside = Math.hypot(x - F.c[0], z - F.c[1]) <= F.r; top = F.top; }
@@ -168,5 +211,6 @@ setTimeout(() => { if (window.JAX) window.JAX.w1 = { W1, T: W1T, get inst() { re
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); W1[k] = !W1[k]; try { localStorage.setItem(key, W1[k] ? 'ON' : 'OFF'); } catch (er) {} l(); }); perfRow('MISC', b); };
   row('WORLD 1 DROP-IN', 'story', 'jax.w1story', 'ON (the story layer: she skydives onto the start pad; reload)', 'OFF (world filler: she starts on the pad)');
   row('WORLD 1 SPACE LOOK', 'look', 'jax.w1look', 'ON (void + nebula dark, the fog out to ' + W1.fogFar + ' m)', 'OFF (the game\'s own sky + fog)');
+  row('WORLD 1 STREET KIT', 'dress', 'jax.w1dress', 'ON (the slab + street kit dresses the sector; reload)', 'OFF (the blockout plates)');
   row('WORLD 1 FAR CULL', 'cullOn', 'jax.w1cull', 'ON (block cells past ' + W1.cull + ' m hidden)', 'OFF (all drawn)');
   const b = document.createElement('button'); b.textContent = 'WORLD 1: BACK TO THE START PAD'; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (W1.inst) w1Place(player, false); }); perfRow('MISC', b); }, 0);
