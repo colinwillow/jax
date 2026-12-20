@@ -147,7 +147,7 @@ const W1PKP = {
   // the ring beam: the column of light up from the well (additive, widening upward)
   ringBeam: (o = {}) => { const P = w1pkPart(), H = o.H || 26, R0 = o.R0 || 3.2; const g = new THREE.CylinderGeometry(R0 * 2.1, R0, H, 24, 1, true).translate(0, H / 2, 0); P.put('add', g, W1PKCELL.plume, W1PKC.cyan.map(x => x * .45)); return P; },
   // a beam ring: one of the rings floating up the beam (dashed, pink): it spins up as the segments light
-  beamRing: (o = {}) => { const P = w1pkPart(), R = o.R || 5; P.put('add', new THREE.TorusGeometry(R, .14, 4, 48).rotateX(Math.PI / 2), W1PKCELL.ringDash, W1PKC.pink, 1); P.put('glow', new THREE.TorusGeometry(R, .05, 3, 48).rotateX(Math.PI / 2), W1PKCELL.light, W1PKC.pink.map(x => x * .8)); return P; },
+  beamRing: (o = {}) => { const P = w1pkPart(), R = o.R || 5, sg = o.seg || 48; P.put('add', new THREE.TorusGeometry(R, .14, o.seg ? 3 : 4, sg).rotateX(Math.PI / 2), W1PKCELL.ringDash, W1PKC.pink, 1); P.put('glow', new THREE.TorusGeometry(R, .05, 3, sg).rotateX(Math.PI / 2), W1PKCELL.light, W1PKC.pink.map(x => x * .8)); return P; },
   // a fin: the tall docking arm / pylon (an extruded curved outline), its pink strip + a lit panel
   fin: (o = {}) => { const P = w1pkPart(), H = o.H || 9; P.put('body', w1pkFin([[-1.3, 0], [1.4, 0], [1.6, H * .55], [1.0, H * .9], [.2, H], [-.9, H * .95], [-1.2, H * .6]], 1.4, .14), W1PKCELL.stoneDark, W1PKC.stone);
     P.put('glow', new THREE.BoxGeometry(.18, H * .55, .08).translate(-.55, H * .4, .72), W1PKCELL.light, W1PKC.pink); P.put('glow', new THREE.PlaneGeometry(1.0, 1.4).translate(.45, H * .62, .72), W1PKCELL.windows, W1PKC.cyan); return P; },
@@ -309,3 +309,92 @@ function w1pkStart(row, X, I) { const c = X.p(row.at), q = X.q.clone().multiply(
   try { warmObj(g); } catch (e) {} return S; }
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'W1 START PAD: ' + (W1PK.kitOn ? 'KIT (the finished pad)' : 'BLOCKOUT (2285)') + ' -- next build of the sector'; l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); W1PK.kitOn = !W1PK.kitOn; try { localStorage.setItem('jax.w1pkStart', W1PK.kitOn ? 'KIT' : 'BLOCKOUT'); } catch (er) {} l(); }); perfRow('LOOK', b); }, 0);
+// ================================================================ STEP 3b: THE FINISHED EXIT SAUCER (structure #9). w1pkExit(row, X, I) -> the 12s_w1pads exit object (same API: light /
+// reset / next / live / L / steps / cols), used when W1PK.exitOn (perf LOOK: W1 EXIT SAUCER). A floating saucer of three stepped tiers ringed with chunky lit
+// blocks (pink neon bands, window slabs), the LAUNCH CORE at its centre (a segmented collar with an entry gap, the well + its grate, the ring beam and its 4
+// rings), the 5 POWER SEGMENTS round the collar (one per beat: dead -> pink), 2 tall DOCKING FINS at its back, the gangway + the 3 floating steps 9 m apart on
+// its -Z side, the finished underside (thruster units + block pods, their light down). The beat CABLES run to each segment.
+// DEAD on arrival: the neon a dim ember, the rings slow, the fins leaning out. Each lit segment powers it up a step (glow, plumes, ring spin); all 5 = padLive:
+// everything lights pink + cyan, the BEAM rises, the rings spin up, the FINS swing in and lock -- and the launch itself is a mechanical moment (a flash, the
+// rings whip, a shake). The moving parts are vertex RANGES of the 3 shared meshes, turned on the CPU (half rate): 3 draws + the cables (2, same materials).
+W1PK.exitOn = (() => { try { return localStorage.getItem('jax.w1pkExit') !== 'BLOCKOUT'; } catch (e) { return true; } })();
+const W1PKEX = { R: 14, segRi: 6.4, segRo: 9.2, finR: 11.6, finA: .72, ringH: [9, 14, 19, 24], ringR: [4.6, 5.4, 6.2, 7.0], beamH: 30 };
+function w1pkExitAsm(row) { const A = w1pkAsm(), T = W1PKEX, S = A.stat, put = (kind, g, cell, col, rep) => S.put(kind, g, cell, col, rep), range = (key, kinds, fn) => { const r0 = {}; for (const k of kinds) r0[k] = A.mark('_', k); fn(); A.ranges[key] = Object.fromEntries(kinds.map(k => [k, [r0[k], A.mark('_', k)]])); };
+  range('hull', ['body', 'glow'], () => {
+    // the tiers (top deck at y 0) + their block rings: the top one a low wall (open toward the gangway), the lower one a band of lit windows
+    A.add('tier', { R: T.R, h: 1.6 }, w1pkTRS(0, -1.6, 0)); A.add('tier', { R: T.R - 2.8, h: 1.6 }, w1pkTRS(0, -3.2, 0)); A.add('tier', { R: T.R - 6, h: 1.6 }, w1pkTRS(0, -4.8, 0));
+    for (let k = 0; k < 20; k++) { const a = k / 20 * Math.PI * 2; if (Math.abs(Math.atan2(Math.sin(a - Math.PI), Math.cos(a - Math.PI))) < .3) continue; A.add('tierBlock', { w: 2 * Math.PI * (T.R - .5) / 20 - .25, h: 1.25 + (k % 3) * .25, d: 1.3, win: k % 3 === 0 }, w1pkTRS(Math.sin(a) * (T.R - .5), -.25, Math.cos(a) * (T.R - .5), a)); }
+    for (let k = 0; k < 16; k++) { const a = (k + .5) / 16 * Math.PI * 2; A.add('tierBlock', { w: 2 * Math.PI * (T.R - 3.2) / 16 - .3, h: 1.3, d: 1.2, win: k % 2 === 0 }, w1pkTRS(Math.sin(a) * (T.R - 3.2), -3.0, Math.cos(a) * (T.R - 3.2), a)); }
+    // the launch core: the collar (an entry gap toward the gangway), the well + its grate
+    for (let k = 0; k < 16; k++) { if (k === 7 || k === 8) continue; const a = (k + .5) / 16 * Math.PI * 2; put('body', w1pkBlock(1.75, 1.0 + (k % 2) * .3, 1.1, .12).applyMatrix4(w1pkTRS(Math.sin(a) * 5.3, 0, Math.cos(a) * 5.3, a)), W1PKCELL.stoneDark); }
+    put('glow', w1pkLathe([[4.7, 1.0], [4.7, 1.1]], 32), W1PKCELL.light, W1PKC.pink); A.add('well', { R: 4.6 }); put('body', w1pkFlat(0, 3.5, 16, 0, Math.PI * 2, -.04), W1PKCELL.deck, [.7, .7, .8]);
+    // the gangway (a docking lip) toward the steps, and the 3 floating steps
+    A.add('walkway', { L: 3.2, w: 4.6 }, w1pkTRS(0, 0, -(T.R + 1.4)));
+    for (let k = 0; k < 3; k++) { const z = -19.49 - 9 * k; put('body', w1pkLathe([[1.9, 0], [1.9, -.3], [1.5, -.6], [.6, -1.8], [0, -2]], 8, Math.PI / 8).translate(0, 0, z), W1PKCELL.stoneDark); put('body', w1pkFlat(0, 1.9, 8, Math.PI / 8, Math.PI * 2, 0).translate(0, 0, z), W1PKCELL.deck); put('glow', w1pkLathe([[1.93, -.1], [1.93, -.22]], 8, Math.PI / 8).translate(0, 0, z), W1PKCELL.light, W1PKC.pink); }
+    // the fin pedestals (the fins themselves are movers, below)
+    for (const sd of [-1, 1]) { const a = sd * T.finA, x = Math.sin(a) * T.finR, z = Math.cos(a) * T.finR; put('body', w1pkLathe([[1.9, 0], [1.9, .9], [1.6, 1.2], [0, 1.2]], 8, Math.PI / 8).translate(x, 0, z), W1PKCELL.stoneDark); put('body', new THREE.CylinderGeometry(.35, .35, 2.4, 10).rotateZ(Math.PI / 2).rotateY(a).translate(x, 1.4, z), W1PKCELL.metal); } });
+  // the 5 power segments (each its own glow range)
+  for (let i = 0; i < 5; i++) range('seg' + i, ['body', 'glow'], () => A.add('segment', { ri: T.segRi, ro: T.segRo, da: Math.PI * 2 / 5 * .78 }, w1pkTRS(0, 0, 0, i / 5 * Math.PI * 2)));
+  // the fins (movers: they swing about their hinge)
+  for (const sd of [-1, 1]) range('fin' + (sd < 0 ? 'L' : 'R'), ['body', 'glow'], () => { const a = sd * T.finA; S.merge(W1PKP.fin({ H: 10 }), w1pkTRS(Math.sin(a) * T.finR, 1.2, Math.cos(a) * T.finR, a + Math.PI)); });
+  // the underside: 6 thruster units + 3 pods under the bottom tier (their light = the 'plume' add range)
+  range('under', ['body', 'glow', 'add'], () => { for (let k = 0; k < 6; k++) { const a = (k + .5) / 6 * Math.PI * 2; S.merge(W1PKA.thrusterUnit({ L: 12 }).stat, w1pkTRS(Math.sin(a) * 7.4, -4.4, Math.cos(a) * 7.4, a, -.18)); }
+    for (const [x, z] of [[-2.6, 1.5], [2.6, 1.5], [0, -2.8]]) A.add('pod', {}, w1pkTRS(x, -6.2, z)); });
+  // the beam + its rings (the rings a mover: they spin)
+  range('beam', ['add'], () => A.add('ringBeam', { H: T.beamH, R0: 3.4 }));
+  range('rings', ['glow', 'add'], () => T.ringH.forEach((h, i) => S.merge(W1PKP.beamRing({ R: T.ringR[i], seg: 32 }), w1pkTRS(0, h, 0))));
+  return A; }
+function w1pkExitLod() { const P = w1pkPart(), T = W1PKEX; P.put('body', w1pkLathe([[T.R, 1.2], [T.R, -1.6], [T.R - 2.8, -1.8], [T.R - 2.8, -3.2], [T.R - 6, -3.4], [T.R - 6, -4.8], [2, -6.6], [0, -6.8]], 12), W1PKCELL.stoneDark); P.put('body', w1pkFlat(0, T.R, 12, 0, Math.PI * 2, 1.2), W1PKCELL.deck);
+  P.put('glow', w1pkLathe([[T.R + .05, -.6], [T.R + .05, -.4]], 12), W1PKCELL.light, W1PKC.pink); return P; }
+// a CPU-turned vertex range: base positions (+ normals) kept; rot(angle) turns them about axis through pivot
+function w1pkRot(mesh, r, pivot, axis) { if (!mesh || !r) return null; const pa = mesh.geometry.attributes.position, na = mesh.geometry.attributes.normal, [a, b] = r, P0 = pa.array.slice(a * 3, b * 3), N0 = na ? na.array.slice(a * 3, b * 3) : null, q = new THREE.Quaternion(), v = new THREE.Vector3();
+  return ang => { q.setFromAxisAngle(axis, ang); for (let i = 0; i < b - a; i++) { v.set(P0[i * 3] - pivot.x, P0[i * 3 + 1] - pivot.y, P0[i * 3 + 2] - pivot.z).applyQuaternion(q).add(pivot); pa.setXYZ(a + i, v.x, v.y, v.z);
+    if (N0) { v.set(N0[i * 3], N0[i * 3 + 1], N0[i * 3 + 2]).applyQuaternion(q); na.setXYZ(a + i, v.x, v.y, v.z); } } pa.needsUpdate = true; if (N0) na.needsUpdate = true; }; }
+function w1pkExit(row, X, I) { const T = W1PKEX, c = X.p(row.at), q = X.q.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), row.rotY || 0)), g = new THREE.Group(); g.position.copy(c); g.quaternion.copy(q); I.root.add(g); g.name = 'w1 exit saucer (kit)';
+  const A = w1pkExitAsm(row), near = new THREE.Group(), far = new THREE.Group(); g.add(near, far); const meshes = w1pkMeshes(A.stat, near), lod = w1pkMeshes(w1pkExitLod(), far); far.visible = false;
+  for (const m of meshes) { m.frustumCulled = true; m.geometry.computeBoundingSphere(); }
+  const M = W1PK.M, mk = k => meshes.find(m => m.material === M[k]), body = mk('body'), glow = mk('glow'), add = mk('add'), R = A.ranges, ids = W1P.beats, n = ids.length;
+  // the movers
+  const rings = [w1pkRot(glow, R.rings.glow, new THREE.Vector3(), new THREE.Vector3(0, 1, 0)), w1pkRot(add, R.rings.add, new THREE.Vector3(), new THREE.Vector3(0, 1, 0))];
+  const fins = ['finL', 'finR'].map((k, j) => { const a = (j ? 1 : -1) * T.finA, piv = new THREE.Vector3(Math.sin(a) * T.finR, 1.4, Math.cos(a) * T.finR), ax = new THREE.Vector3(Math.cos(a), 0, -Math.sin(a)); return [w1pkRot(body, R[k].body, piv, ax), w1pkRot(glow, R[k].glow, piv, ax)]; });
+  // colliders: the deck (octagon strips), the rim blocks + the collar (the gaps open), the gangway, the steps
+  const cols = [], box = (x0, y0, z0, x1, y1, z1) => { const a = new THREE.Vector3(x0, 0, z0).applyQuaternion(q), b = new THREE.Vector3(x1, 0, z1).applyQuaternion(q); const st = { min: new THREE.Vector3(Math.min(a.x, b.x) + c.x, c.y + y0, Math.min(a.z, b.z) + c.z), max: new THREE.Vector3(Math.max(a.x, b.x) + c.x, c.y + y1, Math.max(a.z, b.z) + c.z), m: null, surf: 'metal' }; STATIC.push(st); cols.push(st); };
+  { const ap = T.R * Math.cos(Math.PI / 8), nS = 12; for (let i = 0; i < nS; i++) { const x0 = -ap + 2 * ap * i / nS, x1 = x0 + 2 * ap / nS, xm = Math.min(Math.abs(x0), Math.abs(x1)), hz = Math.min(ap, ap * Math.SQRT2 - xm); box(x0, -1.6, -hz, x1, 0, hz); } }
+  for (let k = 0; k < 20; k++) { const a = k / 20 * Math.PI * 2; if (Math.abs(Math.atan2(Math.sin(a - Math.PI), Math.cos(a - Math.PI))) < .3) continue; const x = Math.sin(a) * (T.R - .5), z = Math.cos(a) * (T.R - .5); box(x - 1.1, 0, z - 1.1, x + 1.1, 1.05, z + 1.1); }
+  for (let k = 0; k < 16; k++) { if (k === 7 || k === 8) continue; const a = (k + .5) / 16 * Math.PI * 2, x = Math.sin(a) * 5.3, z = Math.cos(a) * 5.3; box(x - .75, 0, z - .75, x + .75, 1.0, z + .75); }
+  box(-2.3, -.5, -(T.R + 3), 2.3, 0, -(T.R - .5)); const steps = []; if (row.steps !== false) for (let k = 0; k < 3; k++) { const z = -19.49 - 9 * k; box(-1.6, -.6, z - 1.6, 1.6, 0, z + 1.6); steps.push(new THREE.Vector3(0, 0, z).applyQuaternion(q).add(c)); }
+  // the cables (kit materials: a dark cable body until lit, then a pink beam in the additive mesh)
+  const segPt = i => { const a = i / n * Math.PI * 2; return new THREE.Vector3(Math.sin(a) * (T.segRo + .3), .35, Math.cos(a) * (T.segRo + .3)).applyQuaternion(q).add(c); };
+  const spots = ids.map(id => row.beats && row.beats[id] ? X.p(row.beats[id]) : null), noCable = row.noCable || ['core'];
+  const prism = (a, b, r) => { const d = new THREE.Vector3().subVectors(b, a), L = d.length(), gq = new THREE.CylinderGeometry(r, r, L, 5, 1, true); gq.translate(0, L / 2, 0); gq.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())); gq.translate(a.x - c.x, a.y - c.y, a.z - c.z); gq.applyQuaternion(q.clone().invert()); return gq; };
+  const E = { id: I.sec + ':exit', kit: true, c, q, g, cols, steps, meshes: meshes.concat(lod), near, far, A, lit: ids.map(() => false), live: false, spots, segPt, ids, cab: [], t: 0, f: 0, spin: 0, finK: 0, fireT: -9, tickN: 0,
+    cost: () => ({ near: w1pkCost(meshes.concat(E.cab)), far: w1pkCost(lod) }) };
+  E.spotsFill = () => ids.forEach((id, i) => { if (!spots[i] && typeof secSpotGet === 'function') { const p = secSpotGet(I.sec, id); if (p) spots[i] = new THREE.Vector3(p[0], p[1], p[2]); } });
+  E.rebuild = () => { E.spotsFill(); for (const m of E.cab) { near.remove(m); m.geometry.dispose(); } const P = w1pkPart();
+    ids.forEach((id, i) => { if (!spots[i] || noCable.includes(id)) return; if (E.lit[i]) P.put('add', prism(spots[i], segPt(i), .24), W1PKCELL.plume, W1PKC.pink.map(x => x * .7)); else P.put('body', prism(spots[i], segPt(i), .1), W1PKCELL.cable); });
+    E.cab = w1pkMeshes(P, near); for (const m of E.cab) m.castShadow = false; };
+  E.rebuild();
+  E.light = id => { const i = ids.indexOf(id); if (i < 0 || E.lit[i]) return false; E.lit[i] = true; E.rebuild(); E.pop = { i, t: 0 }; const p = segPt(i);
+    for (let k = 0; k < 18; k++) try { spark(p.clone(), new THREE.Vector3(rand(-3, 3), rand(1, 5), rand(-3, 3)), rand(.3, .5), rand(.25, .4), 8 + (k % 4), W1PKC.pink, { drag: 2 }); } catch (e) {} try { sfxSet('imp_metal', .45, 1.3, 1.5); sfxSet('clang', .3, 1.5, 1.7); } catch (e) {}
+    if (E.lit.every(Boolean) && !E.live) { E.live = true; E.liveT = E.t; if (E.L) lchLive(E.L, I.story !== false); w1pEmit(I.sec, 'padLive', 'exit'); try { if (!sfxSet('powerup', .6, .7, .75)) sfxPickup(); shk('misc', .15); } catch (e) {} }
+    E.paint(); return true; };
+  E.reset = () => { E.lit = ids.map(() => false); E.live = false; E.rebuild(); if (E.L) lchLive(E.L, false); E.paint(); };
+  E.next = () => { const i = E.lit.indexOf(false); return i < 0 ? null : (spots[i] || segPt(i)).toArray(); };
+  // the paint of its power state: segments pink when lit; the rest's neon / windows / plumes by the lit fraction (full when live); the beam only live
+  E.paint = () => { const f = E.lit.filter(Boolean).length / n, live = E.live, t = E.t, fl = Math.max(0, 1 - (t - E.fireT) / 1.2);
+    const kG = (live ? .92 + .08 * Math.sin(t * 2.2) : .1 + .55 * f) + fl * 1.2, kP = (live ? .85 + .15 * Math.sin(t * 6) : .03 + .55 * f) + fl;   /* (dead: the thrusters barely idle -- additive over the dark sky + bloom reads strong) */
+    if (glow) { w1pkTint(glow, kG, R.hull.glow[0], R.hull.glow[1]); for (const k of ['finL', 'finR']) w1pkTint(glow, kG, ...R[k].glow); w1pkTint(glow, kG, ...R.under.glow); w1pkTint(glow, live ? 1 + fl : .25 + .6 * f, ...R.rings.glow);
+      for (let i = 0; i < n; i++) w1pkTint(glow, 1, ...R['seg' + i].glow, E.lit[i] ? W1PKC.pink : W1PKC.dead); }
+    if (add) { w1pkTint(add, kP, ...R.under.add); w1pkTint(add, live ? (.8 + .2 * Math.sin(t * 5)) * (1 + fl) : 0, ...R.beam.add); w1pkTint(add, live ? 1 + fl : .2 + .6 * f, ...R.rings.add); } };
+  E.tick = dt => { E.t += dt; const cd = camera.position.distanceTo(c), farOn = cd > W1PK.lodD; near.visible = !farOn; far.visible = farOn; if (farOn) return;
+    if (typeof LCH !== 'undefined' && LCH.F && LCH.F.L === E.L && LCH.F.t < dt * 1.5 && E.fireT < E.t - 2) { E.fireT = E.t; try { shk('misc', .35); sfxSet('clang', .5, .6, .7); } catch (e) {} }   /* THE LAUNCH: a flash, the rings whip, a shake */
+    const f = E.lit.filter(Boolean).length / n, fl = Math.max(0, 1 - (E.t - E.fireT) / 1.2); E.spin += dt * (.15 + 2.2 * f + (E.live ? 2.5 : 0) + fl * 9); E.finK += ((E.live ? 1 : 0) - E.finK) * (1 - Math.exp(-1.6 * dt));
+    if (++E.tickN % 2) return; for (const r of rings) if (r) r(E.spin); const fa = -.55 * (1 - E.finK * E.finK * (3 - 2 * E.finK)); fins.forEach(([b, gl], j) => { const s2 = j ? -1 : 1; if (b) b(fa * s2 * 0 + fa); if (gl) gl(fa); });
+    E.paint(); };
+  // its LAUNCHER: the well is its look (no geometry of its own); dead until padLive; the story layer's 245 m lift
+  const to = row.to ? X.p(row.to) : X.p([row.at[0] - 115, row.at[1] + 232, row.at[2]]);
+  E.L = lchMake({ id: I.sec + ':exitLaunch', p: c.clone(), up: new THREE.Vector3(0, 1, 0), to: { p: to }, path: 'lift', H: 245, T: 7.5, steerR: 2, live: false, parent: I.root, r: 2.4, look: false });
+  E.unsub = w1pOn(I.sec, 'beat', d => E.light(d.id)); if (typeof secNextFn === 'function') secNextFn(I.sec, () => E.next());
+  E.paint(); try { warmObj(g); } catch (e) {} return E; }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'W1 EXIT SAUCER: ' + (W1PK.exitOn ? 'KIT (the finished saucer)' : 'BLOCKOUT (2285)') + ' -- next build of the sector'; l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); W1PK.exitOn = !W1PK.exitOn; try { localStorage.setItem('jax.w1pkExit', W1PK.exitOn ? 'KIT' : 'BLOCKOUT'); } catch (er) {} l(); }); perfRow('LOOK', b); }, 0);

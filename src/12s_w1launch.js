@@ -47,12 +47,13 @@ function lchMake(o) { const M = lchMats(), L = Object.assign({ apex: 16, path: '
   put(new THREE.TorusGeometry(1.7, .09, 6, 18).rotateX(Math.PI / 2).translate(0, .95, 0), Lt, m.copy(bar));
   for (const s of [-1, 1]) { put(new THREE.BoxGeometry(.3, 1.7, 1.5).translate(s * 1.95, 1.2, 0), B, m.copy(R)); put(new THREE.BoxGeometry(.32, .08, 1.2).translate(s * 1.95, 2.08, 0), Lt, m.copy(R)); }
   for (const k of [0, 1, 2]) for (const s of [-1, 1]) { const c = new THREE.BoxGeometry(.85, .05, .18); c.translate(s * .32, 0, 0); c.rotateY(-s * .62); c.translate(0, .66, 2.6 + k * .55); put(c, Lt, m.copy(R)); }
+  if (o.look === false) { B.forEach(q => q.dispose()); Lt.forEach(q => q.dispose()); L.tris = 0; L.mBody = L.mLit = null; LCH.list.push(L); return L; }   /* (a host draws the launcher itself: the exit saucer's well) */
   L.mBody = new THREE.Mesh(mergeGeometries(B), M.body); L.mLit = new THREE.Mesh(mergeGeometries(Lt), L.live ? M.lit : M.dead); L.mBody.castShadow = true; g.add(L.mBody, L.mLit);
   L.mBody.name = 'launcher ' + (L.id || ''); L.mLit.name = 'launcher lit ' + (L.id || '');
   L.tris = (B.concat(Lt)).reduce((s, q) => s + (q.index ? q.index.count : q.attributes.position.count) / 3, 0);
   try { warmObj(g); } catch (e) {} LCH.list.push(L); return L; }
-function lchLive(L, on) { L.live = !!on; L.mLit.material = on ? lchMats().lit : lchMats().dead; }
-function lchDispose(L) { const i = LCH.list.indexOf(L); if (i >= 0) LCH.list.splice(i, 1); if (L.g.parent) L.g.parent.remove(L.g); L.mBody.geometry.dispose(); L.mLit.geometry.dispose(); }
+function lchLive(L, on) { L.live = !!on; if (L.mLit) L.mLit.material = on ? lchMats().lit : lchMats().dead; }
+function lchDispose(L) { const i = LCH.list.indexOf(L); if (i >= 0) LCH.list.splice(i, 1); if (L.g.parent) L.g.parent.remove(L.g); if (L.mBody) { L.mBody.geometry.dispose(); L.mLit.geometry.dispose(); } }
 // ---- THE PATH
 function lchBez(F, s, out) { const u = 1 - s; return out.set(0, 0, 0).addScaledVector(F.P0, u * u * u).addScaledVector(F.P1, 3 * u * u * s).addScaledVector(F.P2, 3 * u * s * s).addScaledVector(F.P3, s * s * s); }
 function lchBezD(F, s, out) { const u = 1 - s; return out.set(0, 0, 0).addScaledVector(_lnchD.subVectors(F.P1, F.P0), 3 * u * u).addScaledVector(_lnchD.subVectors(F.P2, F.P1), 6 * u * s).addScaledVector(_lnchD.subVectors(F.P3, F.P2), 3 * s * s); }

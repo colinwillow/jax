@@ -25,6 +25,14 @@ const srv = spawn('python3', ['-m', 'http.server', String(PORT)], { cwd: ROOT, s
     const stat = async tag => console.log(JSON.stringify({ tag, ...(await p.evaluate(() => { const r = JAX.renderer.info.render; return { cost: JAX.w1p.cost(), calls: r.calls, tris: r.triangles, last: JAX.lch.last(), err: JAX.w1p.err(), lerr: JAX.lch.LCH.err, pos: JAX.player.pos.toArray().map(v => +v.toFixed(1)), own: window.GF && GF.orb ? GF.orb.own : null, grounded: JAX.player.grounded }; })) }));
     const want = k => !ONLY.length || ONLY.includes(k);
     await W(3000); await stat('boot');
+    if (want('kitexit')) { const cost = () => p.evaluate(() => { const E = JAX.w1p.sb().I.exit; return { kit: !!E.kit, ...(E.cost ? E.cost() : {}) }; }); console.log(JSON.stringify({ tag: 'saucer cost dead', cost: await cost() }));
+      await p.evaluate(() => { JAX.w1p.sb().I.exit.reset(); JAX.player.pos.set(70, 240.1, 470); JAX.player.vel.set(0, 0, 0); });
+      const hero = () => cam([158, 256, 432], [123, 244, 460]); await hero(); await shot('kx_dead', 1500); await cam([168, 221, 432], [123, 230, 460]); await shot('kx_under', 1200); await cam([123, 300, 460.1], [123, 240, 460]); await shot('kx_top', 1200);
+      await cam([90, 246, 470], [123, 244, 460]); await shot('kx_fromsteps', 1200); await cam([123 + 150, 330, 460 + 140], [123, 240, 460]); await shot('kx_far', 1200); await hero();
+      for (const [k, id] of [[1, 'fight1'], [2, 'cube'], [3, 'sphere'], [4, 'core']]) { await p.evaluate(id => JAX.w1p.beat(id), id); await shot('kx_lit' + k, 1600); }
+      await cam([200, 300, 360], [90, 270, 470]); await shot('kx_cables', 1200); await hero(); await p.evaluate(() => JAX.w1p.beat('hive')); await shot('kx_live_0', 400); await shot('kx_live_1', 1500); await shot('kx_live_2', 3000);
+      console.log(JSON.stringify({ tag: 'saucer cost live', cost: await cost() })); await p.evaluate(() => { JAX.player.pos.set(123, 240.2, 460); JAX.player.vel.set(0, 0, 0); JAX.player.grounded = true; });
+      await cam([150, 250, 432], [123, 246, 460]); for (let i = 0; i < 60; i++) { if (await p.evaluate(() => !!JAX.lch.F())) break; await W(100); } for (const [n, ms] of [['kx_fire_0', 100], ['kx_fire_1', 500], ['kx_fire_2', 1200]]) await shot(n, ms); await cam(null); await done(); await stat('saucer launch'); }
     if (want('kitstart')) { const cost = await p.evaluate(() => { const S = JAX.w1p.sb().I.start; return { kit: !!S.kit, ...(S.cost ? S.cost() : {}) }; }); console.log(JSON.stringify({ tag: 'start pad cost', cost }));
       await p.evaluate(() => { JAX.player.pos.set(-30, 240.1, 345); JAX.player.vel.set(0, 0, 0); });   /* (her off the pad: the holos asleep) */
       await cam([-10, 256, 290], [-50, 238, 326]); await shot('kit_hero', 1500); await cam([-6, 230, 300], [-50, 233, 326]); await shot('kit_under', 1200);

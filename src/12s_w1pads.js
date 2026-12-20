@@ -63,7 +63,9 @@ function w1pStartBlock(row, X, I) { const M = w1pMats(), c = X.p(row.at), q = X.
     dropIn: (alt = 60) => typeof conSkyDive === 'function' ? conSkyDive({ x: c.x, z: c.z, alt }) : (player.pos.set(c.x, c.y + .2, c.z), player.vel.set(0, 0, 0), false) };
   return S; }
 // ---- EXIT
-function w1pExit(row, X, I) { const M = w1pMats(), c = X.p(row.at), q = X.q.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), row.rotY || 0)), g = new THREE.Group(); g.position.copy(c); g.quaternion.copy(q); I.root.add(g);
+function w1pExit(row, X, I) { if (typeof W1PK !== 'undefined' && W1PK.exitOn && typeof w1pkExit === 'function') return w1pkExit(row, X, I);   /* (the finished saucer: 12s_w1padkit) */
+  return w1pExitBlock(row, X, I); }
+function w1pExitBlock(row, X, I) { const M = w1pMats(), c = X.p(row.at), q = X.q.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), row.rotY || 0)), g = new THREE.Group(); g.position.copy(c); g.quaternion.copy(q); I.root.add(g);
   const R = 15, th = 2.4, G = { deck: [], hull: [], trim: [], lit: [] }; w1pHex(G, R, th); w1pMarks(G.trim, R, 0);
   // THE 5 POWER SEGMENTS: wedge blocks in a ring (r 5.2 .. 8.6) round the launcher, each with a lit face strip (vertex colours: dark -> pink when lit)
   const ids = W1P.beats, n = ids.length, segG = [], segRange = [];
@@ -115,8 +117,8 @@ function w1padsBuild(rows, o = {}) { const I = { sec: o.sec || 'sec01', story: o
   for (const r of rows) { if (r.kind === 'w1start') I.start = w1pStart(r, X, I); else if (r.kind === 'w1exit') I.exit = w1pExit(r, X, I);
     else if (r.kind === 'w1launch') I.launchers.push(lchMake({ id: I.sec + ':' + r.id, p: X.p(r.at), up: X.d(r.up || [0, 1, 0]).normalize(), to: { p: X.p(r.to), orb: r.orb ?? null }, apex: r.apex ?? 16, steerR: r.steerR ?? 8, vLand: r.vLand ?? (r.orb != null ? 16 : 22), skin: r.skin ?? 3, parent: I.root })); }   /* (a gravity body: a softer arrival, let go 3 m off its skin) */
   I.next = () => I.exit ? I.exit.next() : null;
-  I.tick = dt => { if (I.start && I.start.tick) I.start.tick(dt); const E = I.exit; if (!E) return; if (E.pop) { E.pop.t += dt; if (E.pop.t > .6) E.pop = null; }
-    if (E.live && E.beamM) { const k = .6 + .4 * Math.sin(performance.now() / 260); E.beamM.material.opacity = .55 + .3 * k; } };
+  I.tick = dt => { if (I.start && I.start.tick) I.start.tick(dt); const E = I.exit; if (!E) return; if (E.tick) E.tick(dt); if (E.pop) { E.pop.t += dt; if (E.pop.t > .6) E.pop = null; }
+    if (E.live && E.beamM && !E.kit) { const k = .6 + .4 * Math.sin(performance.now() / 260); E.beamM.material.opacity = .55 + .3 * k; } };
   I.dispose = () => { for (const P of [I.start, I.exit]) if (P) { for (const st of P.cols) { const i = STATIC.indexOf(st); if (i >= 0) STATIC.splice(i, 1); } } if (I.exit && I.exit.unsub) I.exit.unsub();
     for (const L of I.launchers.concat(I.exit && I.exit.L ? [I.exit.L] : [])) lchDispose(L); scene.remove(I.root); I.root.traverse(m => { if (m.geometry) m.geometry.dispose(); }); W1P.list.splice(W1P.list.indexOf(I), 1); };
   try { warmObj(I.root); } catch (e) {} W1P.list.push(I); return I; }
