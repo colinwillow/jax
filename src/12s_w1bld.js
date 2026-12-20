@@ -268,18 +268,7 @@ W1BPART.shop = { w: 3.4, h: 3.2, d: 2.6, build(X, o = {}) { const w = 3.4, h = 3
     w1bBox(X, 'metal', .3, .5, -1, 1.6, 1, .5, W1BC.metD, .03); w1bGlow(X, 'glow', .3, .75, -.745, 1.4, .3, W1BT.text, W1BC.cyan);
     w1bBox(X, 'metal', 0, oh + .2, .14, ow + .2, .4, .32, W1BC.metD, .04); w1bGlow(X, 'neon', 0, oh + .2, .302, ow, .06, W1BT.tube, W1BC.pink); w1bSpill(X, 0, oh + .17, .304, ow, .35, W1BC.pink, 0, .4); for (const sx of [-1, 1]) w1bBox(X, 'metal', sx * (ow / 2 + .03), oh / 2, .06, .08, oh, .1, W1BC.met);
     X.anim.shutter.push({ m: new THREE.Matrix4().copy(X.M).multiply(w1bM(0, oh, .06)), h: oh, w: ow, k: 0 }); } };
-/* BROKEN CORNER (3 x 6 m, the two faces): the stone eaten in a jagged stair (voxel bites), the floor slab edges + the dark rooms exposed (finished: floor, back
-   wall, a hanging lamp), rebar poking out, rubble at the foot. Its SOCKET (the breakables worker's blocks fill it) is listed in X.sockets */
-W1BPART.broken = { w: 3.4, h: 6, d: 3.4, build(X, o = {}) { const S = 3, H = 6, t = .5, prof = [0, 0, 0, .5, .5, 1, 1.5, 1.5, 2, 2.5, 2.5, 3];   /* how far the bite eats in at each 0.5 m row (bottom -> top: the top corner is gone) */
-    for (let i = 0; i < 12; i++) { const y = i * .5 + .25, e = Math.max(.01, S - prof[i] - (X.rng() < .3 ? .5 : 0));
-      w1bBox(X, 'stone', -S / 2 + e / 2, y, -t / 2, e, .5, t, W1BC.st, i % 3 ? 0 : .03, 16); w1bBox(X, 'stone', S / 2 - t / 2, y, -S + e / 2, t, .5, e, W1BC.st, i % 3 ? 0 : .03, 1);
-      if (X.rng() < .5 && e < S) w1bBox(X, 'stone', -S / 2 + e + .08, y + .05, -.2, .25, .3, .3, W1BC.stD, .05); }
-    for (const fy of [3]) { w1bBox(X, 'stone', 0, fy, -S / 2, S, .3, S, W1BC.stD, .03); for (let k = 0; k < 4; k++) w1bBar(X, 'metal', [-.3 + k * .4, fy, -.2], [-.3 + k * .4 + (X.rng() - .5) * .3, fy + .1 + X.rng() * .3, .4 + X.rng() * .3], .03, W1BC.rust); }
-    w1bBox(X, 'stone', -S / 2 + .02, H / 2, -S / 2, .04, H, S, W1BC.stD, 0, 1); w1bBox(X, 'stone', 0, H / 2, -S + .02, S, H, .04, W1BC.stD, 0, 16); w1bBox(X, 'stone', 0, .02, -S / 2, S, .04, S, W1BC.stD, 0, 4);
-    w1bGlow(X, 'glow', 0, 1.4, -S + .05, 2.6, 2.6, W1BT.hall, W1BC.dim); w1bGlow(X, 'flick', -.3, 4.2, -S + .05, 2, 2, W1BT.stair, W1BC.dim);
-    w1bBar(X, 'metal', [-.4, 6, -1.4], [-.4, 5.1, -1.4], .02, W1BC.metD); w1bBox(X, 'metal', -.4, 5.05, -1.4, .3, .1, .3, W1BC.metD); w1bT(X, w1bM(-.4, 4.99, -1.4, Math.PI / 2, 0, 0), () => w1bGlow(X, 'flick', 0, 0, 0, .26, .26, W1BT.lamp, W1BC.warm));
-    for (let k = 0; k < 7; k++) w1bBox(X, 'stone', .6 + X.rng() * 1.6, .12 + X.rng() * .1, .3 + X.rng() * 1.2, .22 + X.rng() * .3, .2 + X.rng() * .2, .22 + X.rng() * .3, k % 2 ? W1BC.st : W1BC.stD, .05);
-    X.sockets.push({ kind: 'breakable', at: new THREE.Vector3(S / 2 - 1, 3, -.5).applyMatrix4(X.M).toArray(), size: [2, 6, 2] }); } };
+/* (the BROKEN CORNER part is gone: a broken corner is now a real blast on the cell walls -- STEP 2 below) */
 /* DRAINPIPE (o.h tall): a faceted pipe, brackets every 1.5 m, an elbow + a hopper head at the top, a shoe at the foot */
 W1BPART.pipe = { w: .5, h: 6, d: .5, build(X, o = {}) { const H = o.h || 6; w1bCyl(X, 'metal', 0, .15, .16, .07, .07, H - .5, 6, W1BC.metD); w1bCyl(X, 'metal', 0, H - .45, .16, .07, .12, .2, 6, W1BC.met); w1bBox(X, 'metal', 0, H - .15, .14, .34, .3, .3, W1BC.met, .03);
     for (let y = 1; y < H - .5; y += 1.5) w1bBox(X, 'metal', 0, y, .08, .22, .06, .18, W1BC.met); w1bT(X, w1bM(0, .15, .16, Math.PI / 2, 0, 0), () => w1bCyl(X, 'metal', 0, 0, 0, .08, .08, .25, 6, W1BC.metD)); } };
@@ -319,7 +308,7 @@ const W1BSHELF = [
   ['ENTRANCES', [['door', {}, 'DOOR'], ['shop', {}, 'SHOP + SHUTTER'], ['balcony', {}, 'BALCONY'], ['awning', {}, 'AWNING pink'], ['awning', { col: 'cyanM' }, 'AWNING cyan']]],
   ['TRIM', [['quoin', { h: 6 }, 'QUOIN COLUMN'], ['coping', { L: 6 }, 'COPING stone'], ['coping', { L: 6, gold: true }, 'COPING gold'], ['ledge', { L: 6 }, 'LEDGE (10 m)'], ['pipe', { h: 6 }, 'DRAINPIPE']]],
   ['NEON + SIGNS', [['neon', { L: 5, col: 'pink' }, 'NEON pink'], ['neon', { L: 5, col: 'cyan' }, 'NEON cyan'], ['neon', { L: 4, col: 'pink', v: true }, 'NEON vertical'], ['blade', { t: 0, col: 'pink' }, 'BLADE SIGN'], ['blade', { t: 1, col: 'cyan', key: 'glow' }, 'BLADE SIGN 2'], ['boxsign', { t: 0, col: 'cyan' }, 'BOX SIGN'], ['boxsign', { t: 1, col: 'pink', key: 'flick' }, 'BOX SIGN 2']]],
-  ['BIG', [['fire', { n: 3 }, 'FIRE ESCAPE'], ['broken', {}, 'BROKEN CORNER']]],
+  ['BIG', [['fire', { n: 3 }, 'FIRE ESCAPE']]],
   ['ROOF', [['ac', {}, 'AC UNIT (fan)'], ['tank', {}, 'WATER TANK'], ['antenna', {}, 'ANTENNA'], ['dish', {}, 'DISH (sweeps)'], ['vents', {}, 'VENT STACK'], ['hut', {}, 'ROOF HUT']]] ];
 const W1B_ROWZ = 16;   /* shelf rows every 16 m (each its own batch: the shots isolate a row) */
 function w1bSheet(c, Y) { const parts = W1B.parts = [], labels = [], rows = W1B.rows = [];
@@ -346,22 +335,220 @@ function w1bSheet(c, Y) { const parts = W1B.parts = [], labels = [], rows = W1B.
   return rows; }
 W1B.showRow = i => { for (const [k, R] of (W1B.rows || []).entries()) R.root.visible = i === undefined || i < 0 || k === i;
   if (W1B.labels) { const g = W1B.labels.geometry, all = i === undefined || i < 0, r = W1B.labelRows || [], a = all ? 0 : r.indexOf(i), b = all ? r.length : r.lastIndexOf(i) + 1; g.setDrawRange(a * 6, Math.max(0, b - a) * 6); } };
-function w1bSbBuild() { W1B.built = true; const P = player, Y = groundUnder(P.pos.x, P.pos.z, P.pos.y + 1) + W1B.padY, c = new THREE.Vector3(P.pos.x, Y, P.pos.z), S = 110, Th = 2;
+function w1bSbBuild() { W1B.built = true; const P = player, Y = Math.round((groundUnder(P.pos.x, P.pos.z, P.pos.y + 1) + W1B.padY) / CELL) * CELL,   /* on the cell grid: the block's base cells anchor on the deck top */ c = new THREE.Vector3(P.pos.x, Y, P.pos.z), S = 110, Th = 2;
   const T = w1bTex();
   const dm = new THREE.MeshStandardMaterial({ color: 0x4a4a5e, map: T.metal, roughness: 1, metalness: 0 }); dm.userData.noAccent = 1; const deck = new THREE.Mesh(new THREE.BoxGeometry(S, Th, S), dm); deck.position.set(c.x, Y - Th / 2, c.z + 40); deck.receiveShadow = true; scene.add(deck);
   STATIC.push({ min: new THREE.Vector3(c.x - S / 2, Y - Th, c.z + 40 - S / 2), max: new THREE.Vector3(c.x + S / 2, Y, c.z + 40 + S / 2), m: deck, surf: 'metal' });
   W1B.sheet = w1bSheet(c, Y); W1B.deck = { c, Y, S };
+  /* the BLOCK deck (east of the shelves): 90 x 80 m, the breakable block on it */
+  { const bc = new THREE.Vector3(c.x + 100, Y, c.z + 30), BW = 90, BD = 80, d2 = new THREE.Mesh(new THREE.BoxGeometry(BW, Th, BD), dm); d2.position.set(bc.x, Y - Th / 2, bc.z); d2.receiveShadow = true; scene.add(d2);
+    STATIC.push({ min: new THREE.Vector3(bc.x - BW / 2, Y - Th, bc.z - BD / 2), max: new THREE.Vector3(bc.x + BW / 2, Y, bc.z + BD / 2), m: d2, surf: 'metal' });
+    const rd = new THREE.Mesh(new THREE.BoxGeometry(BW, .04, 10), new THREE.MeshStandardMaterial({ color: 0x17141d, roughness: .9 })); rd.position.set(bc.x, Y + .02, bc.z); scene.add(rd);   /* the street */
+    try { W1B.blk = w1bBlockBuild(bc); } catch (e) { W1B.err = 'block ' + e.message; console.warn('w1b block', e); } W1B.bc = bc; }
   P.pos.set(c.x, Y + .2, c.z - 6); P.vel.set(0, 0, 0); P.yaw = camYaw = 0; P.safe = P.pos.clone(); P.grounded = true; W1B.home = { p: P.pos.clone(), Y, hold: 3 };
   if (typeof sbReveal === 'function') sbReveal(new THREE.Vector3(c.x, Y + 4, c.z + 20)); }
 function w1bSbTick(dt) { const P = player, D = W1B.home; if (!D) return; D.hold -= dt;
   if ((D.hold > 0 && P.pos.y < D.Y - 1.5) || P.pos.y < D.Y - 30) { P.pos.copy(D.p); P.vel.set(0, 0, 0); P.yaw = 0; P.safe = D.p.clone(); P.grounded = true; if (typeof GF !== 'undefined') GF.tpTag = 'w1bld deck'; } }
+// ================================================================ STEP 2: THE BREAKABLE BUILDING (Colin, Dec 20: "this whole game needs to be more or less made
+// of BREAKABLE stuff, so if it's made of actual voxels it can be breakable"). A building's SHELL is real game cells (0.5 m, 01 addCell, the kit's 'stone' family:
+// the same block system as the w1brk bricks -- shots / melee / blasts carve it, collapse drops what lost its support, the game's debris), 1 cell thick + a roof
+// slab + a parapet course; its openings (windows, doors, shop fronts, balcony doors) are left out of the cells. The voxel ARCHITECTURE is in the cell tints:
+// a dark plinth, quoins alternating at the corners, a light storey course, lighter sills / lintels round every opening, a gold or stone coping.
+// Everything else is DRESSING hung on the cells (glass + room, sills, mullions, doors, shutters, balconies, signs, neon, fire escape, roof units, interior
+// floors): each piece knows the cells it hangs on (its SUPPORTS); when enough of them are carved (removeCell, wrapped below) the piece DETACHES -- its
+// triangles are blanked in the block's merged buffers, a copy falls and tumbles off (pooled count, the shared materials: no new program), glass shatters into
+// chips, neon sparks, its colliders go. Runtime cells (not recorded): a blasted building stays blasted.
+const W1BD = { pieces: [], byK: new Map(), fall: [], maxFall: 40, blk: null, ms: {}, det: 0 };
+const W1BCOL = { wall: [0x6e5e92, 0x675888, 0x74669a, 0x6a5a8c], plinth: 0x4c4264, course: 0x9080b4, quoin: 0x9288b0, quoinB: 0x5c5080, frame: 0x8a7cac, gold: 0xd0a058, cope: 0xa092c2 };
+const W1BV = new THREE.Vector3();
+/* DRESSING-ONLY variants of the facade parts (the cells are the wall): local frame = the opening's bottom centre on the wall's OUTER plane, +Z out, the wall
+   0.5 m deep into -Z */
+W1BPART.win = { build(X, o = {}) { const w = o.w || 2, h = o.h || 1.5, lit = o.lit || 'cyan', key = lit === 'flick' ? 'flick' : 'glow', pt = o.part || 'all';
+    if (pt !== 'glass') { w1bBox(X, 'stone', 0, -.07, .1, w + .34, .14, .34, W1BC.stL, 0, 16); w1bBox(X, 'stone', 0, h + .1, .05, w + .24, .2, .12, W1BC.stD, 0, 16);
+      w1bBox(X, 'metal', 0, h / 2, -.42, .06, h, .06, W1BC.metD, 0, 16); w1bBox(X, 'metal', 0, h * .66, -.42, w, .05, .06, W1BC.metD, 0, 16 | 1 | 2); }
+    if (pt === 'frame') { if (o.ac) { const ay = -.62; w1bBox(X, 'metal', .3, ay, .26, .95, .52, .5, W1BC.metL, .04); w1bGlow(X, 'glow', .3, ay, .512, .42, .42, W1BT.fan, W1BC.dim); } return; }
+    const gc = lit === 'dark' ? W1BC.dark : lit === 'flick' ? W1BC.cyan : W1BC[lit] || W1BC.cyan, tile = lit === 'dark' ? W1BT.dark : W1BT.win[(o.tile !== undefined ? o.tile : X.rng() * 99 | 0) % W1BT.win.length];
+    w1bGlow(X, key, 0, h / 2, -.45, w, h, tile, gc); w1bBox(X, 'stone', 0, h / 2, -.49, w, h, .04, W1BC.stD, 0, 31);
+    if (lit !== 'dark') w1bSpill(X, 0, -.01, .012, w + .3, .9, gc, 0, .26);
+    if (o.ac && pt === 'all') { const ay = -.62; w1bBox(X, 'metal', .3, ay, .26, .95, .52, .5, W1BC.metL, .04); w1bGlow(X, 'glow', .3, ay, .512, .42, .42, W1BT.fan, W1BC.dim); w1bBar(X, 'metal', [-.1, ay - .2, .1], [-.25, ay - .45, .02], .025, W1BC.metD); w1bBar(X, 'metal', [.7, ay - .2, .1], [.85, ay - .45, .02], .025, W1BC.metD); } } };
+W1BPART.doorD = { build(X, o = {}) { const w = o.w || 2, h = o.h || 2.5, dw = w - .3;
+    w1bBox(X, 'metal', 0, h / 2, -.25, dw, h - .05, .08, W1BC.met, .02); for (const y of [.4, 1.25, 2.05]) w1bBox(X, 'metal', 0, y, -.205, dw - .3, .55, .02, W1BC.metD, .005); w1bBox(X, 'metal', dw / 2 - .2, 1.1, -.19, .05, .26, .06, W1BC.metL);
+    for (const sx of [-1, 1]) w1bBox(X, 'metal', sx * (w / 2 - .06), h / 2, -.2, .12, h, .3, W1BC.metD);
+    w1bGlow(X, 'glow', w / 2 + .35, 1.25, .002, .2, .28, W1BT.keypad, W1BC.cyan); w1bGlow(X, 'neon', 0, h + .35, .002, w + .3, .07, W1BT.tube, W1BC.cyan); w1bSpill(X, 0, h + .31, .004, w + .5, 1.3, W1BC.cyan, 0, .35);
+    w1bBox(X, 'stone', 0, .08, .25, w + .5, .16, .5, W1BC.stL, .04); } };
+W1BPART.shopD = { build(X, o = {}) { const ow = o.w || 2.5, oh = o.h || 2.5, D = 2.2;
+    if (o.part === 'front') { W1BPART.shopD.front(X, ow, oh); return; }
+    w1bBox(X, 'stone', 0, .02, -.5 - D / 2, ow, .04, D, W1BC.stD, 0, 4); w1bGlow(X, 'glow', 0, oh / 2, -.5 - D + .02, ow, oh, W1BT.shop, W1BC[o.col || 'warm']); w1bBox(X, 'stone', 0, oh / 2, -.5 - D, ow, oh, .04, W1BC.stD, 0, 31);
+    for (const sx of [-1, 1]) w1bBox(X, 'stone', sx * (ow / 2 - .02), oh / 2, -.5 - D / 2, .04, oh, D, W1BC.stD, 0, sx > 0 ? 2 : 1); w1bBox(X, 'stone', 0, oh - .02, -.5 - D / 2, ow, .04, D, W1BC.stD, 0, 8);
+    w1bT(X, w1bM(0, oh - .045, -.5 - D / 2, Math.PI / 2, 0, 0), () => w1bGlow(X, 'glow', 0, 0, 0, 1.4, .3, W1BT.lamp, W1BC.white)); w1bBox(X, 'metal', .3, .5, -.5 - 1, 1.5, 1, .5, W1BC.metD, .03); w1bGlow(X, 'glow', .3, .75, -.5 - .745, 1.3, .3, W1BT.text, W1BC.cyan);
+    w1bT(X, w1bM(0, .012, .01, -Math.PI / 2, 0, 0), () => w1bSpill(X, 0, 0, 0, ow, 2.4, W1BC.warm, Math.PI, .4)); if (o.part === 'inside') return; W1BPART.shopD.front(X, ow, oh); },
+  front(X, ow, oh) { w1bBox(X, 'metal', 0, oh + .2, .14, ow + .2, .4, .3, W1BC.metD, .04); w1bGlow(X, 'neon', 0, oh + .2, .292, ow, .06, W1BT.tube, W1BC.pink); w1bSpill(X, 0, oh + .17, .3, ow, .35, W1BC.pink, 0, .4);
+    for (const sx of [-1, 1]) w1bBox(X, 'metal', sx * (ow / 2 + .03), oh / 2, .06, .08, oh, .1, W1BC.met);
+    X.anim.shutter.push({ m: new THREE.Matrix4().copy(X.M).multiply(w1bM(0, oh, .06)), h: oh, w: ow, k: 0 }); } };
+W1BPART.balD = { build(X, o = {}) { const w = o.w || 2, h = o.h || 2.5, D = 1.3, bw = w + 1;
+    w1bGlow(X, 'glow', 0, h / 2, -.45, w, h, W1BT.doorG, o.lit === 'pink' ? W1BC.pink : W1BC.warm); w1bBox(X, 'stone', 0, h / 2, -.49, w, h, .04, W1BC.stD, 0, 31); w1bBox(X, 'metal', 0, h / 2, -.42, .05, h, .05, W1BC.metD);
+    w1bBox(X, 'stone', 0, -.1, D / 2, bw, .2, D, W1BC.stL, .05); for (const sx of [-1, 1]) { w1bBox(X, 'stone', sx * (bw / 2 - .35), -.38, .35, .32, .36, .7, W1BC.st, .04); w1bBox(X, 'stone', sx * (bw / 2 - .35), -.66, .18, .24, .22, .36, W1BC.stD, .03); }
+    w1bGlow(X, 'neon', 0, -.12, D + .003, bw - .2, .06, W1BT.tube, W1BC.pink); w1bSpill(X, 0, -.2, .02, bw - .4, .8, W1BC.pink, 0, .3);
+    for (let x = -bw / 2 + .08; x <= bw / 2 - .07; x += .36) w1bBox(X, 'metal', x, .5, D - .08, .045, 1, .045, W1BC.met);
+    for (const z of [.2, .6, 1]) for (const sx of [-1, 1]) w1bBox(X, 'metal', sx * (bw / 2 - .08), .5, z, .045, 1, .045, W1BC.met);
+    w1bBox(X, 'metal', 0, 1.02, D - .08, bw, .07, .08, W1BC.metL, .015); w1bBox(X, 'metal', 0, .55, D - .08, bw, .035, .035, W1BC.met);
+    for (const sx of [-1, 1]) w1bBox(X, 'metal', sx * (bw / 2 - .08), 1.02, D / 2 - .04, .07, .07, D - .08, W1BC.metL, .015);
+    w1bCyl(X, 'stone', bw / 2 - .45, 0, .45, .2, .26, .34, 8, W1BC.pot); for (let i = 0; i < 5; i++) w1bBox(X, 'metal', bw / 2 - .45 + (X.rng() - .5) * .3, .42 + X.rng() * .3, .45 + (X.rng() - .5) * .3, .16, .16 + X.rng() * .2, .16, W1BC.leaf, .03); } };
+/* a PIECE: everything fn() writes into the context (its vertex ranges per bucket, its instances) + the cells it hangs on; it detaches when `need` of them are gone */
+function w1bPiece(X, kind, sup, need, fn, o = {}) { const r0 = {}, a0 = {}; for (const k of W1BKEYS) r0[k] = X.B[k].p.length / 3; for (const a in X.anim) a0[a] = X.anim[a].length;
+  fn(); const p = { id: W1BD.pieces.length, kind, sup: sup.filter(K => cells.has(K)), need: 1, gone: 0, dead: false, r: {}, inst: [], st: o.st || [], nofall: !!o.nofall, c: new THREE.Vector3(), n: o.n || new THREE.Vector3(0, 0, 1), X };
+  const c = new THREE.Vector3(); let nv = 0;
+  for (const k of W1BKEYS) { const v1 = X.B[k].p.length / 3; if (v1 > r0[k]) { p.r[k] = [r0[k], v1]; for (let v = r0[k]; v < v1; v += 3) { c.x += X.B[k].p[v * 3]; c.y += X.B[k].p[v * 3 + 1]; c.z += X.B[k].p[v * 3 + 2]; nv++; } } }
+  for (const a in X.anim) for (let i = a0[a]; i < X.anim[a].length; i++) p.inst.push([a, i]);
+  if (nv) p.c.copy(c.multiplyScalar(1 / nv)); p.need = Math.max(1, Math.min(p.sup.length, Math.ceil(p.sup.length * need)));
+  if (!p.sup.length) return p; W1BD.pieces.push(p); for (const K of p.sup) { let L = W1BD.byK.get(K); if (!L) W1BD.byK.set(K, L = []); L.push(p.id); } return p; }
+/* the BUILDING: b = { x, z (block metres, the footprint's -x -z corner), w, d, h (metres; h = the roof top, the parapet adds 0.5), type, street (face 0 -z,
+   1 +x, 2 +z, 3 -x), gold, pod (tall: the podium roof height), set (tall: the tower's setback from the street face), seed, carve (a pre-carved blast wedge) } */
+function w1bHouse(B, b, X) { const sid = nextSid++, r = w1bRng(b.seed || 1), I = B.I0 + Math.round(b.x / CELL), K = B.K0 + Math.round(b.z / CELL), J = B.J0, W = Math.round(b.w / CELL), D = Math.round(b.d / CELL), H = Math.round(b.h / CELL);
+  const out = { sid, n: 0, b, keys: [] }, open = new Set(), frame = new Set(), ok = (i, j, k) => i + ',' + j + ',' + k, hsh = (a, c, d) => { const v = Math.sin(a * 127.1 + c * 311.7 + d * 74.7 + (b.seed || 1) * 19.3) * 43758.5453; return v - Math.floor(v); };
+  const st = b.street === undefined ? 0 : b.street, glowC = b.neon || (r() < .5 ? 'pink' : 'cyan');
+  const shells = b.pod ? [[0, 0, W, D, 0, Math.round(b.pod / CELL), { roof: true, parapet: false, ledge: true }], (() => { const s = Math.round((b.set || 2.5) / CELL), q = [0, 0, W, D];
+      if (st === 0) { q[1] = s; q[3] = D - s; } else if (st === 2) q[3] = D - s; else if (st === 1) q[2] = W - s; else { q[0] = s; q[2] = W - s; } return [q[0], q[1], q[2], q[3], Math.round(b.pod / CELL), H, { roof: true, parapet: true }]; })()]
+    : [[0, 0, W, D, 0, H, { roof: true, parapet: true }]];
+  /* a face's ring cell: (li, lk) for along-face u */
+  const fc = (S, f, u) => { const [i0, k0, w, d] = S; return f === 0 ? [i0 + u, k0] : f === 2 ? [i0 + w - 1 - u, k0 + d - 1] : f === 1 ? [i0 + w - 1, k0 + u] : [i0, k0 + d - 1 - u]; };
+  /* a face's outer plane: the world point at along-face u (cells, may be fractional), height y (m); ry turns the dressing frame (+Z out) onto it */
+  const fp = (S, f, u, y) => { const [i0, k0, w, d] = S, wx = n => (I + n) * CELL, wz = n => (K + n) * CELL; const Y = (J * CELL) + y;
+    return f === 0 ? [wx(i0 + u), Y, wz(k0), Math.PI] : f === 2 ? [wx(i0 + w - u), Y, wz(k0 + d), 0] : f === 1 ? [wx(i0 + w), Y, wz(k0 + u), Math.PI / 2] : [wx(i0), Y, wz(k0 + d - u), -Math.PI / 2]; };
+  const NRM = [[0, 0, -1], [1, 0, 0], [0, 0, 1], [-1, 0, 0]], ops = [];
+  /* 1. the OPENINGS (bays of 3 m: a 2 m opening + 1 m of pier), per shell, per face, per storey (3 m) */
+  for (const S of shells) { const [i0, k0, w, d, j0, j1, so] = S;
+    for (let f = 0; f < 4; f++) { const n = f % 2 ? d : w, nb = Math.floor((n - 2) / 6), s0 = Math.floor((n - nb * 6) / 2), street = f === st;
+      if (so.ledge && b.pod && f === st) continue;   /* (the podium's street face is all ledge wall: windows from the tower above it) */
+      for (let s = 0; j0 + s * 6 + 5 <= j1 - 1; s++) { const js = j0 + s * 6;
+        for (let q = 0; q < nb; q++) { const u0 = s0 + q * 6 + 1; let kind = 'win', jo0 = js + 2, jo1 = js + 5, uw = 4;
+          if (js === 0 && street) { if (b.type === 'shop') { kind = 'shop'; jo0 = 0; jo1 = 5; uw = 5; } else if (q === Math.floor(nb / 2)) { kind = 'door'; jo0 = 0; jo1 = 5; } }
+          else if (b.type === 'mid' && street && (s === 1 || s === 2) && q === 1 && nb > 2) { kind = 'bal'; jo0 = js; jo1 = js + 5; }
+          if (js === 0 && !street && b.type === 'shop' && q % 2) continue;
+          ops.push({ S, f, u0, u1: u0 + uw, j0: jo0, j1: jo1, kind, s, q });
+          for (let u = u0; u < u0 + uw; u++) for (let j = jo0; j < jo1; j++) { const [li, lk] = fc(S, f, u); open.add(ok(li, j, lk)); }
+          for (let u = u0 - (kind === 'win' ? 0 : 0); u < u0 + uw; u++) { const [li, lk] = fc(S, f, u); frame.add(ok(li, jo1, lk)); if (jo0 > 0) frame.add(ok(li, jo0 - 1, lk)); } } } } }
+  /* a pre-carved BLAST wedge (b.carve: the corner at face f, widening upward) */
+  const carved = (li, lj, lk) => { if (!b.carve) return false; const C = b.carve, ci = C.cx ? W - 1 - li : li, ck = C.cz ? D - 1 - lk : lk, top = H - lj, wd = Math.max(0, (C.w || 6) - top * .45 + (hsh(li, lj, lk) - .5) * 2.2); return lj > (C.y0 || 6) && ci < wd && ck < wd; };
+  /* 2. the CELLS (tinted: plinth, quoins, storey course, opening frames, wall variants, coping) */
+  const add = (i, j, k, col) => { addCell(I + i, J + j, K + k, col, sid, 'stone'); out.n++; out.keys.push(key(I + i, J + j, K + k)); };
+  for (const S of shells) { const [i0, k0, w, d, j0, j1, so] = S;
+    for (let li = i0; li < i0 + w; li++) for (let lk = k0; lk < k0 + d; lk++) { const ring = li === i0 || li === i0 + w - 1 || lk === k0 || lk === k0 + d - 1;
+      const cornr = (li === i0 || li === i0 + w - 1) && (lk === k0 || lk === k0 + d - 1), nearC = ring && (Math.min(li - i0, i0 + w - 1 - li) < 2 && Math.min(lk - k0, k0 + d - 1 - lk) < 2);
+      for (let lj = j0; lj < j1; lj++) { if (!ring && lj !== j1 - 1) continue; if (open.has(ok(li, lj, lk)) || carved(li, lj, lk)) continue;
+        let col = W1BCOL.wall[(hsh(li, lj, lk) * 4) | 0];
+        if (!ring) col = W1BCOL.plinth; else if (lj < 2) col = W1BCOL.plinth; else if (nearC && (cornr || ((lj >> 1) % 2 === 0))) col = (lj >> 1) % 2 ? W1BCOL.quoin : W1BCOL.quoinB;
+        else if (lj % 6 === 0 || lj === j1 - 1) col = W1BCOL.course; else if (frame.has(ok(li, lj, lk))) col = W1BCOL.frame;
+        add(li, lj, lk, col); } }
+    if (so.parapet) for (let li = i0; li < i0 + w; li++) for (let lk = k0; lk < k0 + d; lk++) { const ring = li === i0 || li === i0 + w - 1 || lk === k0 || lk === k0 + d - 1; if (ring && !carved(li, j1, lk)) add(li, j1, lk, b.gold ? W1BCOL.gold : W1BCOL.cope); } }
+  /* 2b. SEAL the shell (01 bfSeal, the perf worker's SKIP SEALED INSIDES: a sealed struct draws no faces into its inside until its first carve -- ~half
+     the shell's tris). Its openings would let the seal's flood fill in, so they are PLUGGED with cells of this struct for the seal, then the plugs are lifted
+     out quietly (removeCell's own steps minus its unseal: the opening was never a carve) -- their neighbours re-face toward the opening, not the inside */
+  out.sealed = 0; if (typeof bfSeal === 'function' && !b.carve) { const plugs = [];
+    for (const q of open) { const [li, lj, lk] = q.split(',').map(Number), K2 = key(I + li, J + lj, K + lk); if (!cells.has(K2)) { addCell(I + li, J + lj, K + lk, W1BCOL.wall[0], sid, 'stone'); const c = cells.get(K2); if (c) plugs.push(c); } }
+    try { out.sealed = bfSeal(sid, { ground: true }) || 0; } catch (e) { W1B.err = 'seal ' + e.message; }
+    for (const c of plugs) { hideCell(c); cells.delete(c.K); structs.get(c.sid)?.delete(c.K); for (const [a, b2, d] of NB6) { const n = cells.get(key(c.i + a, c.j + b2, c.k + d)); if (n) cellUncover(n); } } }
+  /* 3. the DRESSING, piece by piece (each hung on the cells round it) */
+  const kc = (S, f, u, j) => { const [li, lk] = fc(S, f, u); return key(I + li, J + j, K + lk); };
+  for (const O of ops) { const { S, f, u0, u1, j0, j1, kind } = O, [x, y, z, ry] = fp(S, f, (u0 + u1) / 2, j0 * CELL), sup = [], nrm = new THREE.Vector3(...NRM[f]);
+    for (let u = u0 - 1; u <= u1; u++) { sup.push(kc(S, f, u, j1)); if (j0 > 0) sup.push(kc(S, f, u, j0 - 1)); } for (let j = j0; j < j1; j++) { sup.push(kc(S, f, u0 - 1, j)); sup.push(kc(S, f, u1, j)); }
+    const wl = (u1 - u0) * CELL, hl = (j1 - j0) * CELL, lit = r() < .18 ? 'dark' : r() < .1 ? 'flick' : ['cyan', 'cyan', 'pink', 'warm'][r() * 4 | 0];
+    if (kind === 'win') { const ac = r() < .15 && O.s > 0; w1bPiece(X, 'win', sup, .2, () => w1bT(X, w1bM(x, y, z, 0, ry, 0), () => W1BPART.win.build(X, { w: wl, h: hl, lit, ac, part: 'frame' })), { n: nrm });
+      w1bPiece(X, 'glass', sup, .2, () => w1bT(X, w1bM(x, y, z, 0, ry, 0), () => W1BPART.win.build(X, { w: wl, h: hl, lit, part: 'glass' })), { n: nrm, nofall: true }); }
+    else if (kind === 'door') w1bPiece(X, 'door', sup, .25, () => w1bT(X, w1bM(x, y, z, 0, ry, 0), () => { W1BPART.doorD.build(X, { w: wl, h: hl }); if (b.awn) w1bT(X, w1bM(0, hl + .75, 0), () => W1BPART.awning.build(X, { w: wl + 1.2, col: b.awn })); }), { n: nrm });
+    else if (kind === 'shop') { w1bT(X, w1bM(x, y, z, 0, ry, 0), () => W1BPART.shopD.build(X, { w: wl, h: hl, col: r() < .5 ? 'warm' : 'cyan', part: 'inside' }));   /* the shop's inside stays (it stands on the street) */
+      w1bPiece(X, 'shop', sup, .25, () => w1bT(X, w1bM(x, y, z, 0, ry, 0), () => W1BPART.shopD.build(X, { w: wl, h: hl, part: 'front' })), { n: nrm }); }
+    else if (kind === 'bal') { const p = w1bPiece(X, 'bal', sup, .25, () => w1bT(X, w1bM(x, y, z, 0, ry, 0), () => W1BPART.balD.build(X, { w: wl, h: hl, lit: r() < .5 ? 'pink' : 'warm' })), { n: nrm });
+      const bw = wl + 1, o2 = [x + nrm.x * .65, z + nrm.z * .65], hx = (f % 2 ? 1.3 : bw) / 2, hz = (f % 2 ? bw : 1.3) / 2, sb = { min: new THREE.Vector3(o2[0] - hx, y - .2, o2[1] - hz), max: new THREE.Vector3(o2[0] + hx, y, o2[1] + hz), m: null, surf: 'stone', w1b: 1 }; STATIC.push(sb); p.st.push(sb); } }
+  /* neon under the parapet (a strip per bay: each its own piece), the tall's LEDGE lip, a drainpipe, a blade sign, a fire escape on the mid's alley side */
+  const top = shells[shells.length - 1];
+  for (let f = 0; f < 4; f++) { const S = top, n = f % 2 ? S[3] : S[2], jr = S[5] - 2; if (f !== st && f !== (st + 2) % 4 && r() < .4) continue;
+    for (let u = 1; u + 6 <= n - 1; u += 6) { const [x, y, z, ry] = fp(S, f, u + 3, jr * CELL + .05), sup = []; for (let q = u; q < u + 6; q++) sup.push(kc(S, f, q, jr), kc(S, f, q, jr + 1));
+      w1bPiece(X, 'neon', sup, .3, () => w1bT(X, w1bM(x, y, z, 0, ry, 0), () => W1BPART.neon.build(X, { L: 2.9, col: glowC })), { n: new THREE.Vector3(...NRM[f]) }); } }
+  if (b.pod) { const S = shells[0], n = st % 2 ? S[3] : S[2], jr = S[5] - 1; for (let u = 0; u + 6 <= n; u += 6) { const [x, y, z, ry] = fp(S, st, u + 3, (jr + 1) * CELL), sup = []; for (let q = u; q < u + 6; q++) sup.push(kc(S, st, q, jr), kc(S, st, q, jr - 1));
+      w1bPiece(X, 'ledge', sup, .3, () => w1bT(X, w1bM(x, y, z, 0, ry, 0), () => { w1bBox(X, 'metal', 0, .03, -.06, 2.9, .06, .1, W1BC.metD); w1bGlow(X, 'glow', 0, .062, -.06, 2.8, .05, W1BT.flat, W1BC.pink, 0); w1bT(X, w1bM(0, .063, -.06, -Math.PI / 2, 0, 0), () => w1bGlow(X, 'glow', 0, 0, 0, 2.8, .05, W1BT.flat, W1BC.pink));
+        w1bGlow(X, 'neon', 0, -.25, .004, 2.8, .07, W1BT.tube, W1BC.pink); w1bSpill(X, 0, -.29, .006, 2.8, .9, W1BC.pink, 0, .45); for (const sx of [-1, 1]) { w1bBox(X, 'stone', sx * .9, -.55, .2, .4, .4, .4, W1BC.stL, .04); w1bBox(X, 'stone', sx * .9, -.85, .1, .3, .3, .2, W1BC.stD, .03); } }), { n: new THREE.Vector3(...NRM[st]) }); } }
+  { const S = shells[0], f = (st + 1) % 4, [x, y, z, ry] = fp(S, f, 1.2, 0), sup = []; for (let j = 0; j < S[5]; j += 3) sup.push(kc(S, f, 1, j)); w1bPiece(X, 'pipe', sup, .3, () => w1bT(X, w1bM(x, y, z, 0, ry, 0), () => W1BPART.pipe.build(X, { h: S[5] * CELL - .2 }))); }
+  if (b.type === 'shop' || b.blade) { const S = shells[0], [x, y, z, ry] = fp(S, st, .6, 3.3), sup = [kc(S, st, 0, 7), kc(S, st, 1, 7), kc(S, st, 0, 12), kc(S, st, 1, 12)]; w1bPiece(X, 'sign', sup, .5, () => w1bT(X, w1bM(x, y, z, 0, ry - Math.PI / 2, 0), () => W1BPART.blade.build(X, { h: 3.2, t: r() * 2 | 0, col: glowC === 'pink' ? 'cyan' : 'pink' }))); }
+  if (b.fire) { const S = shells[0], f = b.fire, n = f % 2 ? S[3] : S[2], u = Math.floor(n / 2), [x, y, z, ry] = fp(S, f, u, 0), sup = []; for (let j = 6; j < S[5]; j += 6) for (const du of [-4, 4]) sup.push(kc(S, f, u + du, j - 1));
+    w1bPiece(X, 'fire', sup, .5, () => w1bT(X, w1bM(x, y, z, 0, ry, 0), () => W1BPART.fire.build(X, { n: Math.max(2, Math.floor(S[5] / 6) - (S[5] % 6 < 3 ? 1 : 0)) }))); }
+  /* the ROOF UNITS (on the top shell's slab, each hung on the slab cells under it) */
+  { const S = top, [i0, k0, w, d, , j1] = S, ry0 = (J + j1) * CELL, kinds = b.roof || ['ac', 'vents', 'antenna', 'tank', 'dish', 'hut'].filter(() => r() < .55); const slots = [[.25, .3], [.7, .3], [.3, .72], [.72, .7], [.5, .5]];
+    kinds.slice(0, 5).forEach((kd, n) => { const [fx, fz] = slots[n], li = i0 + Math.round(fx * (w - 1)), lk = k0 + Math.round(fz * (d - 1)), x = (I + li + .5) * CELL, z = (K + lk + .5) * CELL, sup = [];
+      for (let a = -2; a <= 2; a++) for (let c = -2; c <= 2; c++) sup.push(key(I + li + a, J + j1 - 1, K + lk + c));
+      w1bPiece(X, 'roof', sup, .4, () => w1bT(X, w1bM(x, ry0, z, 0, (r() * 4 | 0) * Math.PI / 2, 0), () => W1BPART[kd].build(X, {})), { n: new THREE.Vector3(0, 1, 0) }); }); }
+  /* the INTERIOR FLOORS (dressing slabs + their colliders, hung on the wall ring at their level) */
+  for (const S of shells) { const [i0, k0, w, d, j0, j1] = S; for (let js = j0 + 6; js < j1 - 2; js += 6) { const sup = []; for (let li = i0; li < i0 + w; li++) sup.push(key(I + li, J + js - 1, K + k0), key(I + li, J + js - 1, K + k0 + d - 1)); for (let lk = k0; lk < k0 + d; lk++) sup.push(key(I + i0, J + js - 1, K + lk), key(I + i0 + w - 1, J + js - 1, K + lk));
+      const x0 = (I + i0 + 1) * CELL, x1 = (I + i0 + w - 1) * CELL, z0 = (K + k0 + 1) * CELL, z1 = (K + k0 + d - 1) * CELL, y = (J + js) * CELL, sb = { min: new THREE.Vector3(x0, y - .3, z0), max: new THREE.Vector3(x1, y, z1), m: null, surf: 'stone', w1b: 1 }; STATIC.push(sb);
+      w1bPiece(X, 'floor', sup, .35, () => { w1bBox(X, 'stone', (x0 + x1) / 2, y - .15, (z0 + z1) / 2, x1 - x0, .3, z1 - z0, W1BC.stD, .02); w1bT(X, w1bM((x0 + x1) / 2, y - .31, (z0 + z1) / 2, Math.PI / 2, 0, 0), () => w1bGlow(X, 'glow', 0, 0, 0, Math.min(3, x1 - x0 - 1), .5, W1BT.lamp, W1BC.dim)); }, { st: [sb], n: new THREE.Vector3(0, -1, 0) }); } }
+  return out; }
+/* the moving parts of a piece hide by a zero matrix (the batch tick multiplies it: stays zero) */
+const W1B_Z = new THREE.Matrix4().makeScale(0, 0, 0);
+function w1bDetach(p) { if (p.dead) return; p.dead = true; W1BD.det++; const Bt = p.X.bt; if (!Bt) return; const t0 = performance.now();
+  for (const st of p.st) { const i = STATIC.indexOf(st); if (i >= 0) STATIC.splice(i, 1); }
+  for (const [a, i] of p.inst) { const I = Bt.inst[a]; if (!I) continue; const e = I.list[i]; if (e.m) e.m = W1B_Z.clone(); else I.list[i] = W1B_Z.clone(); }
+  /* the falling copy: its own small meshes (the shared materials) from the piece's vertex ranges, re-centred */
+  const fallOK = !p.nofall && (W1BD.fall.length < W1BD.maxFall && p.kind !== 'floor' || (p.kind === 'floor' && W1BD.fall.length < W1BD.maxFall - 10)), G = fallOK ? new THREE.Group() : null, c = p.c;
+  for (const [k, [v0, v1]] of Object.entries(p.r)) { const m = Bt.byKey[k]; if (!m) continue; const P = m.geometry.getAttribute('position'), A = P.array;
+    if (G) { const g = new THREE.BufferGeometry(), n = v1 - v0, pa = new Float32Array(n * 3); for (let v = 0; v < n; v++) { pa[v * 3] = A[(v0 + v) * 3] - c.x; pa[v * 3 + 1] = A[(v0 + v) * 3 + 1] - c.y; pa[v * 3 + 2] = A[(v0 + v) * 3 + 2] - c.z; }
+      g.setAttribute('position', new THREE.BufferAttribute(pa, 3)); for (const nm of ['normal', 'uv', 'color']) { const S = m.geometry.getAttribute(nm); g.setAttribute(nm, new THREE.BufferAttribute(S.array.slice(v0 * S.itemSize, v1 * S.itemSize), S.itemSize)); }
+      g.computeBoundingSphere(); const fm = new THREE.Mesh(g, m.material); fm.castShadow = m.castShadow; G.add(fm); }
+    for (let v = v0; v < v1; v++) { A[v * 3] = A[v0 * 3]; A[v * 3 + 1] = A[v0 * 3 + 1]; A[v * 3 + 2] = A[v0 * 3 + 2]; } P.addUpdateRange(v0 * 3, (v1 - v0) * 3); P.needsUpdate = true; }
+  /* the break FX: glass chips, neon sparks, stone dust */
+  try { const n = p.n, glassy = p.kind === 'glass' || p.kind === 'shop' || p.kind === 'bal'; if (p.kind === 'glass') for (let q = 0; q < 14; q++) spawnDebris(c.x + rand(-.9, .9), c.y + rand(-.6, .6), c.z + rand(-.9, .9), n.x * rand(2, 6) + rand(-1.5, 1.5), rand(.5, 3.5), n.z * rand(2, 6) + rand(-1.5, 1.5), q % 3 ? 0xbff4ff : 0xff9ad8, rand(.05, .12), rand(.7, 1.4), 10);
+    if (glassy) for (let q = 0; q < 10; q++) spawnDebris(c.x + rand(-.8, .8), c.y + rand(0, 1.4), c.z + rand(-.8, .8), n.x * rand(2, 5) + rand(-1.5, 1.5), rand(1, 4), n.z * rand(2, 5) + rand(-1.5, 1.5), q % 2 ? 0x7fe8ff : 0xffb0e0, rand(.06, .14), rand(.8, 1.6), 9);
+    if (p.r.neon || p.kind === 'neon' || p.kind === 'sign' || p.kind === 'ledge') for (let q = 0; q < 8; q++) spawnDebris(c.x, c.y, c.z, n.x * rand(1, 3) + rand(-2, 2), rand(1, 5), n.z * rand(1, 3) + rand(-2, 2), 0xff8ad8, rand(.04, .08), rand(.3, .7), 12);
+    for (let q = 0; q < 4; q++) puff(c.clone().add(W1BV.set(rand(-1, 1), rand(-.5, .5), rand(-1, 1))), W1BV.set(n.x * rand(.5, 1.5), rand(.2, 1), n.z * rand(.5, 1.5)).clone(), rand(.9, 1.6), .3, rand(1, 1.8), 0xd8d0e8, 0x7a7090, false, .45, 1.8, .8); } catch (e) {}
+  if (G) { G.position.copy(c); scene.add(G); const n = p.n, big = p.kind === 'floor' || p.kind === 'fire'; W1BD.fall.push({ G, v: new THREE.Vector3(n.x * rand(1.5, 3.5) + rand(-.8, .8), big ? rand(-1, .5) : rand(1, 3.5), n.z * rand(1.5, 3.5) + rand(-.8, .8)), w: new THREE.Vector3(rand(-3, 3), rand(-2, 2), rand(-3, 3)).multiplyScalar(big ? .25 : 1), t: 0, rest: 0 }); }
+  W1BD.ms.detLast = +(performance.now() - t0).toFixed(2); }
+function w1bFallTick(dt) { for (let i = W1BD.fall.length - 1; i >= 0; i--) { const F = W1BD.fall[i], G = F.G; F.t += dt;
+    if (!F.rest) { F.v.y -= 18 * dt; G.position.addScaledVector(F.v, dt); G.rotation.x += F.w.x * dt; G.rotation.y += F.w.y * dt; G.rotation.z += F.w.z * dt;
+      const gy = groundUnder(G.position.x, G.position.z, G.position.y + .5); if (G.position.y < gy + .25) { G.position.y = gy + .25; if (Math.abs(F.v.y) > 3) { F.v.y *= -.3; F.v.x *= .5; F.v.z *= .5; F.w.multiplyScalar(.4); } else F.rest = F.t; } }
+    if (F.rest && F.t - F.rest > 4) { G.position.y -= dt * .5; if (F.t - F.rest > 6.5) { scene.remove(G); for (const m of G.children) m.geometry.dispose(); W1BD.fall.splice(i, 1); } }
+    if (F.t > 14) { scene.remove(G); for (const m of G.children) m.geometry.dispose(); W1BD.fall.splice(i, 1); } } }
+/* the carve hook: every cell that goes (shot, melee, blast, collapse) tells the pieces hung on it */
+removeCell = (rc => function (c) { const r = rc.apply(this, arguments); try { if (c && W1BD.byK.size) { const L = W1BD.byK.get(c.K); if (L) { W1BD.byK.delete(c.K); for (const id of L) { const p = W1BD.pieces[id]; if (p && !p.dead && ++p.gone >= p.need) w1bDetach(p); } } } } catch (e) { if (!W1B.err) W1B.err = 'detach ' + e.message; } return r; })(removeCell);
+/* THE BLOCK: 6 buildings round a 10 m street, alleys 5 m (a running jump) and 9 m (a double jump) -- block metres, the street along x at z 0 */
+const W1BBLOCK = [
+  { type: 'low', x: -30, z: -17, w: 12, d: 12, h: 8, street: 2, gold: true, seed: 3, awn: 'pinkM', roof: ['ac', 'vents', 'antenna'] },
+  { type: 'mid', x: -13, z: -19, w: 14, d: 14, h: 11.5, street: 2, seed: 5, fire: 1, roof: ['tank', 'ac', 'dish'] },
+  { type: 'tall', x: 10, z: -21, w: 16, d: 16, h: 20.5, pod: 10, set: 2.5, street: 2, seed: 7, blade: true, roof: ['antenna', 'dish', 'ac', 'hut'] },
+  { type: 'shop', x: -28, z: 5, w: 12, d: 10, h: 8, street: 0, gold: true, seed: 11, roof: ['vents', 'ac'] },
+  { type: 'mid', x: -7, z: 5, w: 14, d: 12, h: 11.5, street: 0, seed: 13, carve: { cx: 1, cz: 0, w: 7, y0: 7 }, roof: ['tank', 'antenna'] },
+  { type: 'low', x: 12, z: 5, w: 10, d: 14, h: 8, street: 0, seed: 17, awn: 'cyanM', roof: ['hut', 'ac'] } ];
+function w1bBlockBuild(O, list) { try { if (window.gc) window.gc(); } catch (e) {} const t0 = performance.now(), heap0 = performance.memory ? performance.memory.usedJSHeapSize : 0, B = { I0: Math.round(O.x / CELL), J0: Math.round(O.y / CELL), K0: Math.round(O.z / CELL) };
+  const X = w1bX(77); X.y0 = B.J0 * CELL; const houses = [], wasRec = recording; recording = false;
+  for (const b of list || W1BBLOCK) houses.push(w1bHouse(B, b, X)); const sealed = houses.filter(h => BSEAL && BSEAL.m.has(h.sid)).length;
+  const tc = performance.now(); try { cellsDirty(); } catch (e) {}
+  const Bt = w1bBatch(X, 'block'); Bt.city = true; Bt.byKey = {}; for (const m of Bt.meshes) if (!m.isInstancedMesh) Bt.byKey[m.name.slice(4)] = m; X.bt = Bt; scene.add(Bt.root); recording = wasRec; for (const k of W1BKEYS) X.B[k] = null; X.anim = null;   /* the build arrays go (the meshes hold the data; the pieces keep ranges only) */
+  const t1 = performance.now(); try { if (window.gc) window.gc(); } catch (e) {} const heap1 = performance.memory ? performance.memory.usedJSHeapSize : 0;   /* (heap: precise only with the tool's --expose-gc + precise-memory flags) */
+  const blk = W1BD.blk = { O: O.clone(), B, houses, Bt, X, cells: houses.reduce((s, h) => s + h.n, 0), pieces: W1BD.pieces.filter(p => p.X === X).length, pieceKinds: W1BD.pieces.reduce((a, p) => (a[p.kind] = (a[p.kind] || 0) + 1, a), {}), buildMs: +(t1 - t0).toFixed(1), cellsMs: +(tc - t0).toFixed(1), sealed, heapMB: +((heap1 - heap0) / 1048576).toFixed(1) };
+  return blk; }
+/* the block's cost now: its cells' drawn faces (the stone shards over its footprint) + its dressing meshes */
+function w1bBlockCost() { const k = W1BD.blk; if (!k) return null; let faces = 0, shards = 0, cellsLive = 0; const x0 = k.O.x - 50, x1 = k.O.x + 50, z0 = k.O.z - 40, z1 = k.O.z + 40;
+  for (const M of SHARDS.values()) { if (!M.visible || !M.count || !M.userData.box) continue; const bx = M.userData.box; if (bx.max.x < x0 || bx.min.x > x1 || bx.max.z < z0 || bx.min.z > z1 || bx.max.y < k.O.y - 5) continue; shards++; faces += M.count; }
+  for (const h of k.houses) for (const K of h.keys) if (cells.has(K)) cellsLive++;
+  const d = w1bStat(k.Bt); return { cells: cellsLive, shards, cellTris: faces * 2, dressDraws: d.draws, dressTris: d.tris, draws: shards + d.draws, tris: faces * 2 + d.tris, falling: W1BD.fall.length, detached: W1BD.det }; }
+/* a measured BLAST (the game's own explode: carve + collapse + debris) */
+function w1bBlast(x, y, z, R) { const n0 = W1BD.det, c0 = cells.size, t0 = performance.now(); explode(new THREE.Vector3(x, y, z), R || 3, 1.4); const ms = performance.now() - t0; const r = { ms: +ms.toFixed(1), cellsGone: c0 - cells.size, detached: W1BD.det - n0, at: [x, y, z].map(v => +v.toFixed(1)) }; (W1BD.ms.blasts = W1BD.ms.blasts || []).push(r); return r; }
+/* the loader WARM-UP group: one draw of every variant the kit uses (stone / metal mesh + their shadow depth, metal instanced, the glow family incl. the additive
+   spill, the stone cell family instanced + its instance colour), hidden under the world from load -- 0 programs compiled in play */
+setTimeout(() => { try { const M = w1bMats(), X = w1bX(1); w1bBox(X, 'stone', 0, 0, 0, .1, .1, .1, W1BC.st); w1bBox(X, 'metal', 0, 0, 0, .1, .1, .1, W1BC.met); for (const k of ['glow', 'spill']) w1bGlow(X, k, 0, 0, 0, .1, .1, W1BT.flat, W1BC.white);
+    const wg = new THREE.Group(); wg.name = 'w1b warm'; wg.position.set(0, -60, 0); wg.visible = false;
+    for (const k of ['stone', 'metal', 'glow', 'spill']) { const m = new THREE.Mesh(w1bGeom(X.B[k]), M[k]); m.castShadow = m.receiveShadow = k === 'stone' || k === 'metal'; wg.add(m); }
+    const G = w1bAnimGeo(), im = new THREE.InstancedMesh(G.fan, M.metal, 1); im.setMatrixAt(0, new THREE.Matrix4()); im.castShadow = true; wg.add(im);
+    const S = famMesh('stone'), w = new THREE.InstancedMesh(S.geometry, S.material, 1); w.setMatrixAt(0, new THREE.Matrix4()); w.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3).fill(1), 3); w.castShadow = true; wg.add(w);
+    scene.add(wg); W1B.warm = wg; } catch (e) { W1B.err = 'warm ' + e.message; console.warn('w1b warm', e); } }, 0);
 update = (up => function (dt) { const r = up.apply(this, arguments); try { if (W1B.sb && !W1B.built && model && !selecting) w1bSbBuild();
     if (W1B.sb && W1B.fog && scene.fog && !selecting) { scene.fog.near = Math.max(scene.fog.near, 120); scene.fog.far = Math.max(scene.fog.far, 600); }
-    if (W1B.home && !selecting) w1bSbTick(dt); if (W1B.batches.length) w1bTick(dt); } catch (e) { if (!W1B.err) { W1B.err = String(e && e.message || e); console.warn('w1bld', e); } } return r; })(update);
-setTimeout(() => { if (window.JAX) window.JAX.w1bld = { W1B, W1BPART, W1BC, parts: () => W1B.parts, stat: () => W1B.rows ? W1B.rows.reduce((a, R) => { const q = w1bStat(R.Bt); a.draws += q.draws; a.tris += q.tris; return a; }, { draws: 0, tris: 0 }) : null, rows: () => W1B.rows && W1B.rows.map(R => ({ name: R.name, z: R.z, w: R.w, ...w1bStat(R.Bt) })), showRow: i => W1B.showRow(i), batch: w1bBatch, x: w1bX };
+    if (W1B.home && !selecting) w1bSbTick(dt); if (W1B.batches.length) w1bTick(dt); if (W1BD.fall.length) w1bFallTick(dt); } catch (e) { if (!W1B.err) { W1B.err = String(e && e.message || e); console.warn('w1bld', e); } } return r; })(update);
+setTimeout(() => { if (window.JAX) window.JAX.w1bld = { W1B, W1BPART, W1BC, parts: () => W1B.parts, stat: () => W1B.rows ? W1B.rows.reduce((a, R) => { const q = w1bStat(R.Bt); a.draws += q.draws; a.tris += q.tris; return a; }, { draws: 0, tris: 0 }) : null, rows: () => W1B.rows && W1B.rows.map(R => ({ name: R.name, z: R.z, w: R.w, ...w1bStat(R.Bt) })), showRow: i => W1B.showRow(i), W1BD, block: () => W1BD.blk && Object.assign({}, W1BD.blk, { X: undefined, Bt: undefined, houses: W1BD.blk.houses.map(h => ({ type: h.b.type, cells: h.n })) }), cost: w1bBlockCost, blast: w1bBlast, batch: w1bBatch, x: w1bX };
   if (!W1B.sb || typeof perfRow !== 'function') return;
   const btn = (lab, fn) => { const b = document.createElement('button'), l = () => b.textContent = typeof lab === 'function' ? lab() : lab; l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); fn(); l(); }); perfRow('DEBUG', b); return l; };
   btn(() => 'W1 BLD LABELS: ' + (W1B.labels && W1B.labels.visible === false ? 'OFF' : 'ON'), () => { if (W1B.labels) W1B.labels.visible = !W1B.labels.visible; });
   btn(() => 'W1 BLD FOG: ' + (W1B.fog ? 'SPACE (pushed out to 600 m)' : 'GAME (the live fog)'), () => { W1B.fog = !W1B.fog; });
   btn(() => 'W1 BLD MOTION: ' + (W1B.still ? 'FROZEN' : 'ON'), () => { W1B.still = !W1B.still; });
+  btn('W1 BLD: GO TO THE BREAKABLE BLOCK', () => { if (!W1B.bc) return; player.pos.set(W1B.bc.x, W1B.bc.y + .2, W1B.bc.z); player.vel.set(0, 0, 0); W1B.home.p.copy(player.pos); });
+  btn('W1 BLD: BLAST the block (the mid on the street, its corner)', () => { const B = W1B.bc; if (B) w1bBlast(B.x + .5, B.y + 4, B.z - 5.4, 3.2); });
+  const bl = btn(() => { const q = w1bBlockCost(), k = W1BD.blk; return q ? 'W1 BLD BLOCK: ' + q.cells + ' cells · ' + q.draws + ' draws (' + q.shards + ' cell shards + ' + q.dressDraws + ' dressing) · ' + (q.tris / 1000).toFixed(1) + 'k tris (cells ' + (q.cellTris / 1000).toFixed(1) + 'k) · build ' + k.buildMs + ' ms · +' + k.heapMB + ' MB · ' + q.detached + ' pieces off' : 'W1 BLD BLOCK: -'; }, () => {}); setInterval(bl, 1000);
   const st = btn(() => { const s = window.JAX.w1bld.stat(); return 'W1 BLD (parts sheet): ' + (s ? W1B.parts.length + ' parts · ' + s.draws + ' draws · ' + (s.tris / 1000).toFixed(1) + 'k tris' : 'not built') + (W1B.err ? ' · ERR ' + W1B.err : ''); }, () => {}); setInterval(st, 1000); }, 0);

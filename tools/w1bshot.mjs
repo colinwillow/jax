@@ -5,9 +5,9 @@
 import { createRequire } from 'module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 import { spawn } from 'child_process'; import path from 'path'; import fs from 'fs';
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..'), out = path.resolve(process.argv[2] || '.'), shots = !process.argv.includes('--noshots'); fs.mkdirSync(out, { recursive: true });
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..'), out = path.resolve(process.argv[2] || '.'), shots = !process.argv.includes('--noshots'), blockM = process.argv.includes('--block'); fs.mkdirSync(out, { recursive: true });
 const port = 9700 + Math.floor(Math.random() * 90), srv = spawn('python3', ['-m', 'http.server', String(port)], { cwd: root, stdio: 'ignore' }); await new Promise(r => setTimeout(r, 800));
-const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-precise-memory-info', '--js-flags=--expose-gc'] });
 try { const p = await b.newPage({ viewport: { width: 1280, height: 720 } }); const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { const t = m.text(); if (/Shader Error|ERROR: 0:|w1bld/.test(t)) errs.push(t.slice(0, 300)); });
   await p.addInitScript(() => { try { localStorage.setItem('jax.alive', 'ok'); localStorage.setItem('jax.crashes', '0'); } catch (e) {} });
   await p.route(/src\/12s_w1bld\.js/, async r => { const res = await r.fetch(), t = await res.text(); await r.fulfill({ response: res, body: t + '\n;window.__ev = s => eval(s);\n' }); });
@@ -16,7 +16,28 @@ try { const p = await b.newPage({ viewport: { width: 1280, height: 720 } }); con
   const log = s => console.log('STEP ' + s + ' ' + new Date().toISOString().slice(11, 19)); log('booted'); await p.waitForTimeout(4000);
   const R = { stat: await p.evaluate(() => JAX.w1bld.stat()), parts: await p.evaluate(() => JAX.w1bld.parts().map(q => q.label + ": " + q.draws + " draws alone, " + q.tris + " tris " + JSON.stringify(q.buckets))), progs0: await p.evaluate(() => JAX.renderer.info.programs.length) };
   const C = await p.evaluate(() => { const c = JAX.w1bld.W1B.deck.c; return [c.x, c.y, c.z]; });
-  if (shots) {
+  if (blockM) { R.cprog0 = await p.evaluate(() => JAX.CPROG ? JAX.CPROG.n : null); R.block = await p.evaluate(() => JAX.w1bld.block()); R.cost0 = await p.evaluate(() => JAX.w1bld.cost());
+    await p.evaluate(() => { const st = document.createElement('style'); st.textContent = 'body > *:not(canvas) { visibility: hidden !important; }'; document.head.appendChild(st);
+      const J = window.JAX, Rr = J.renderer, r0 = Rr.render.bind(Rr); window.__cam = null;
+      Rr.render = (sc, cam) => { if (cam === J.camera && window.__cam) { const [q, l, f] = window.__cam; cam.position.set(...q); cam.lookAt(...l); cam.fov = f; cam.far = 3000; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); }
+        const o = r0(sc, cam); if (cam === J.camera) window.__info = { calls: Rr.info.render.calls, tris: Rr.info.render.triangles }; return o; };
+      __ev(`player.pos.set(W1B.deck.c.x, W1B.deck.Y + .2, W1B.deck.c.z - 6); W1B.home.p.copy(player.pos);`); });
+    const B = await p.evaluate(() => { const b = JAX.w1bld.W1B.bc; return [b.x, b.y, b.z]; });
+    const cams = { street: [[-44, 5, 1], [0, 7, -1], 55], aerial: [[-38, 34, -44], [-2, 4, -2], 52], rowA: [[-10, 4.5, 2.5], [-6, 5.5, -8], 62], tall: [[34, 8, 9], [16, 10, -10], 58], rowB: [[-20, 5, -2.5], [-10, 5, 8], 62] };
+    const shoot = async (name, k, wait = 2200) => { const [q, l, f] = cams[k]; await p.evaluate(([q, l, f, B]) => { window.__cam = [[q[0] + B[0], q[1] + B[1], q[2] + B[2]], [l[0] + B[0], l[1] + B[1], l[2] + B[2]], f]; }, [q, l, f, B]); await p.waitForTimeout(wait);
+      await p.screenshot({ path: path.join(out, 'w1blk_' + name + '.jpg'), quality: 88 }); R[name] = await p.evaluate(() => ({ ...window.__info })); log(name); };
+    for (const night of [false, true]) { const tag = night ? '_night' : '_day'; await p.evaluate(n => { __ev(`TIME.mode = '${n ? 'NIGHT' : 'DAY'}'`); }, night); await p.waitForTimeout(3500);
+      for (const k of ['street', 'aerial', 'rowA', 'tall', 'rowB']) await shoot('intact_' + k + tag, k); }
+    await p.evaluate(() => { __ev(`TIME.mode = 'DAY'`); }); await p.waitForTimeout(2500);
+    const blasts = [['rowA', [.6, 4, -5.3]], ['tall', [17, 6, -5.3]], ['rowB', [-22, 2.2, 5.3]]]; R.blasts = [];
+    for (const [k, [x, y, z]] of blasts) { const [q, l, f] = cams[k]; await p.evaluate(([q, l, f, B]) => { window.__cam = [[q[0] + B[0], q[1] + B[1], q[2] + B[2]], [l[0] + B[0], l[1] + B[1], l[2] + B[2]], f]; }, [q, l, f, B]); await p.waitForTimeout(1500);
+      R.blasts.push(await p.evaluate(([x, y, z, B]) => JAX.w1bld.blast(B[0] + x, B[1] + y, B[2] + z, 3.2), [x, y, z, B]));
+      await p.waitForTimeout(250); await p.screenshot({ path: path.join(out, 'w1blk_blast_' + k + '_a.jpg'), quality: 88 }); await p.waitForTimeout(700); await p.screenshot({ path: path.join(out, 'w1blk_blast_' + k + '_b.jpg'), quality: 88 }); log('blast ' + k); }
+    await p.waitForTimeout(6000); for (const k of ['street', 'aerial', 'rowA', 'tall', 'rowB']) await shoot('after_' + k + '_day', k);
+    await p.evaluate(() => { __ev(`TIME.mode = 'NIGHT'`); }); await p.waitForTimeout(3500); await shoot('after_aerial_night', 'aerial'); await shoot('after_rowA_night', 'rowA');
+    R.cost1 = await p.evaluate(() => JAX.w1bld.cost()); R.ms = await p.evaluate(() => JAX.w1bld.W1BD.ms);
+    R.progsEnd = await p.evaluate(() => JAX.renderer.info.programs.length); R.cprog = await p.evaluate(() => JAX.CPROG ? { n: JAX.CPROG.n, log: [...new Set((JAX.CPROG.log || []).map(e => Array.isArray(e) ? e[0] + ' ' + e[1] + ' ' + e[2] : String(e).slice(0, 120)))] } : null); }
+  if (shots && !blockM) {
     await p.evaluate(() => { const st = document.createElement('style'); st.textContent = 'body > *:not(canvas) { visibility: hidden !important; }'; document.head.appendChild(st);
       const J = window.JAX, Rr = J.renderer, r0 = Rr.render.bind(Rr); window.__cam = null;
       Rr.render = (sc, cam) => { if (cam === J.camera && window.__cam) { const [q, l, f] = window.__cam; cam.position.set(...q); cam.lookAt(...l); cam.fov = f; cam.far = 3000; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); }
