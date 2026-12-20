@@ -68,8 +68,9 @@ fpsChip = (fc => function (fps, worst, more) { let x = ''; try { const i = rende
   /* (1271, his chip showed none of these: the chip is 'white-space: pre' + max-width 46vw, so one long 2nd line was clipped) -- the diagnostics go on lines
      of their own, the texture verdicts first (the line he needs to screenshot), and the chip wraps */
   try { if (typeof PLOAD !== 'undefined' && PLOAD.fade) x += ' · warm ' + PLOAD.fade + ' progs (' + ((WARMUP.ms || 0) / 1000).toFixed(1) + ' s), +' + (renderer.info.programs.length - PLOAD.fade) + ' in play'; } catch (e) {}
+  try { if (typeof LDGUARD !== 'undefined' && LDGUARD.hit) x += ' · LOAD GUARD ' + LDGUARD.hit; } catch (e) {}   /* (2444) */
   try { if (CPROG.n) x += ' · compiles in play ' + CPROG.n + ', last ' + CPROG.ms.toFixed(0) + ' ms gl / ' + CPROG.fr.toFixed(0) + ' ms frame (' + CPROG.nm + ', ' + CPROG.ago() + ' s ago)'; } catch (e) {}   /* (2291) FIRST-USE COMPILE COUNTER */   /* (1272) first-use compiles after the loader: should stay ~0 */
-  const parts = x.split(' · ').filter(Boolean), diag = parts.filter(q => /hero tex|CTX|net fail|fx blank|tex miss|canvas blank/.test(q)), mem = parts.filter(q => !diag.includes(q));
+  const parts = x.split(' · ').filter(Boolean), diag = parts.filter(q => /hero tex|CTX|net fail|fx blank|tex miss|canvas blank|LOAD GUARD/.test(q)), mem = parts.filter(q => !diag.includes(q));
   const r = fc.call(this, fps, worst, (more || '') + (diag.length ? '\n' + diag.join(' · ') : '') + (mem.length ? '\n' + mem.join(' · ') : '')); try { if (typeof FPSC !== 'undefined' && FPSC.el.style.whiteSpace === 'pre') FPSC.el.style.whiteSpace = 'pre-wrap'; } catch (e) {} return r; })(fpsChip);
 setTimeout(() => { if (window.JAX) { window.JAX.TEXFIX = TEXFIX; window.JAX.HEROMAP = HEROMAP; window.JAX.CTXL = CTXL; window.JAX.ctxReload = ctxReload; } }, 0);
 // FX TEST (1271 barrel + slam freeze): JAX.fxTest.boom() blows the nearest barrel (or a barrel-sized blast 3 m ahead when none is loaded), .slam(h) lands a

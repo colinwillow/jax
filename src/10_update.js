@@ -880,6 +880,27 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
 /* (1736) the LOADER BUDGET in LOW: after COMPILE SCENE, programs over LDB.progs or GPU textures over LDB.texMB go to the black box's events ('OVER BUDGET ...'), so
    a death record says it */
 const LDB = { progs: 250, texMB: 80 };
+/* (2444, Colin's 2440 crash: 366 programs / 159 MB textures, died 84 s in) LOAD GUARD: on LOW, right after COMPILE SCENE the load is measured; well over budget
+   (LDGUARD.progs programs or LDGUARD.texMB MB -- above LDB's warning line, which a normal phone load already reaches: ~250 / ~90 MB there) the rest of this
+   load runs LIGHT: no PLAY REHEARSAL 2 (12h WU2.skip) and no PROGRAM KEEP holds (12h PKEEP.off: programs of things that leave are let go, a later first
+   use compiles again). The chip says LOAD GUARD. Perf PERFORMANCE: LOAD GUARD (jax.ldguard). */
+const LDGUARD = { on: (() => { try { return localStorage.getItem('jax.ldguard') !== '0'; } catch (e) { return true; } })(), progs: 300, texMB: 120, hit: '' };
+function ldGuard() { if (!LDGUARD.on || !MEMSAFE.low || LDGUARD.hit) return; const p = renderer.info.programs.length; let t = 0; try { t = Math.round(JAX.mem(1).mb); } catch (e) {}
+  if (p <= LDGUARD.progs && t <= LDGUARD.texMB) return; LDGUARD.hit = 'progs ' + p + '/' + LDGUARD.progs + ' tex ' + t + '/' + LDGUARD.texMB + ' MB at compile scene: no rehearsal 2, no program keep';
+  try { WU2.skip = true; } catch (e) {} try { PKEEP.off = true; } catch (e) {} console.warn('[ldguard] ' + LDGUARD.hit); try { if (typeof bbEv === 'function') bbEv('LOAD GUARD ' + LDGUARD.hit); } catch (e) {} }
+setTimeout(() => { if (window.JAX) window.JAX.LDGUARD = LDGUARD; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'LOAD GUARD (LOW: a load over ' + LDGUARD.progs + ' programs / ' + LDGUARD.texMB + ' MB at compile scene skips rehearsal 2 + program keep): ' + (LDGUARD.on ? 'ON' + (LDGUARD.hit ? ' -- FIRED: ' + LDGUARD.hit : '') : 'OFF'); l(); setInterval(l, 3000);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); LDGUARD.on = !LDGUARD.on; l(); try { localStorage.setItem('jax.ldguard', LDGUARD.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
+/* (2444, Colin: 'free the title stage's programs once play starts') TITLE RELEASE: at the play loader's fade, on LOW, every program only the TITLE STAGE's materials
+   hold (none of the play scene's materials has it) is let go -- the title compiles them again if he goes back to it. Programs both use stay. Perf PERFORMANCE:
+   TITLE RELEASE (jax.stgrel). */
+const STGREL = { on: (() => { try { const v = localStorage.getItem('jax.stgrel'); if (v) return v !== '0'; } catch (e) {} return true; })(), n: 0, freed: 0, before: 0, after: 0 };
+function stageRelease() { if (!STGREL.on || !MEMSAFE.low || typeof spdRel !== 'function') return; const R = renderer, P = R.properties, live = new Set(), seen = new Set(); STGREL.before = R.info.programs.length;
+  scene.traverse(o => { for (const m of o.material ? [].concat(o.material) : []) { const p = m && P.get(m); if (p && p.programs) for (const q of p.programs.values()) live.add(q); } });
+  stage.traverse(o => { for (const m of o.material ? [].concat(o.material) : []) { if (!m || seen.has(m)) continue; seen.add(m); const p = P.get(m); if (!p || !p.programs) continue;
+    for (const [k, q] of [...p.programs]) { if (live.has(q)) continue; p.programs.delete(k); if (p.currentProgram === q) p.currentProgram = undefined; STGREL.n++; STGREL.freed += spdRel(q); } } });
+  STGREL.after = R.info.programs.length; console.log('[stgrel] title-only programs released ' + STGREL.n + ' (' + STGREL.freed + ' destroyed): ' + STGREL.before + ' -> ' + STGREL.after); }
+setTimeout(() => { if (window.JAX) window.JAX.STGREL = STGREL; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'TITLE RELEASE (LOW: the title stage\'s own programs let go at jack-in): ' + (STGREL.on ? 'ON' + (STGREL.n ? ' (' + STGREL.freed + ' freed, ' + STGREL.before + ' -> ' + STGREL.after + ')' : '') : 'OFF') + ' -- next load'; l(); setInterval(l, 3000);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); STGREL.on = !STGREL.on; l(); try { localStorage.setItem('jax.stgrel', STGREL.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
 function ldBudget(step) { try { if (!MEMSAFE.low) return; const p = renderer.info.programs.length, t = Math.round(JAX.mem ? JAX.mem(1).mb : 0); if (p > LDB.progs || t > LDB.texMB) { const m = 'OVER BUDGET ' + step + ': progs ' + p + '/' + LDB.progs + ' tex ' + t + '/' + LDB.texMB + ' MB'; console.warn('[budget]', m); if (typeof bbEv === 'function') bbEv(m); if (typeof BB !== 'undefined') BB.ovb = m; } } catch (e) {} }
 async function wuCompile(sc, safe) { if (renderer.extensions.has('KHR_parallel_shader_compile')) { const ex = sc === scene ? placeDetach() : []; let pr; try { pr = safe(sc); } finally { placeAttach(ex); } return pr; } const skip = new Set(sc === scene ? placeEx() : []), kids = [...sc.children].filter(o => !skip.has(o)), p0 = renderer.info.programs.length;
   if (LDSTG.last) { /* staged: mesh by mesh (one per material + kind), a slice ends at LDSTG.prog new programs */ const seen = new Set(), L = [];
@@ -1031,7 +1052,7 @@ function playLoad() { if (PLOAD.on) { try { ldlog('PLAY LOADER asked again while
       const compileSafe = async (sc) => { let set; try { set = wuPathCompile(sc, sc); } catch (e) { console.warn('[pload] compile', e); return; }
         const P = renderer.properties, t0 = performance.now();
         while (set.size && performance.now() - t0 < 6000) { await wait(10); for (const m of set) { let pr = null; try { pr = P.get(m).currentProgram; } catch (e) {} if (!pr || !pr.isReady || pr.isReady()) set.delete(m); } } };
-      if (WU) { WARMUP.noDraw = true; try { await wuTextures(); setP(.45); bbStep('compile scene'); await wuCompile(scene, compileSafe); setP(.6); bbStep('compile stage'); ldBudget('compile scene'); if (!(LOADLEAN.on && MEMSAFE.low)) await wuCompile(stage, compileSafe); } finally { WARMUP.noDraw = false; } }
+      if (WU) { WARMUP.noDraw = true; try { await wuTextures(); setP(.45); bbStep('compile scene'); await wuCompile(scene, compileSafe); setP(.6); bbStep('compile stage'); ldBudget('compile scene'); try { ldGuard(); } catch (e) { console.warn('[ldguard]', e); } if (!(LOADLEAN.on && MEMSAFE.low)) await wuCompile(stage, compileSafe); } finally { WARMUP.noDraw = false; } }
       else { await compileSafe(scene); setP(.6); await compileSafe(stage); }
       for (const [o, p] of offL) p.add(o);
       for (const o of culled.splice(0)) o.frustumCulled = true; for (const o of shown.splice(0)) o.visible = false;
@@ -1098,6 +1119,7 @@ function playLoad() { if (PLOAD.on) { try { ldlog('PLAY LOADER asked again while
       /* whatever threw, the warm state never outlives the loader: everything put back, the zoo gone, and play fades in */
       for (const o of culled) o.frustumCulled = true; for (const o of shown) o.visible = false; if (PLOAD.zoo) { scene.remove(PLOAD.zoo); ploadZooFree(PLOAD.zoo); PLOAD.zoo = null; } }
     setP(1); want = 1; p = 1; fill.style.width = '58.2%'; clearInterval(iv);
+    try { stageRelease(); } catch (e) { console.warn('[stgrel]', e); }   /* (2444) before PROGRAM KEEP starts holding (from the fade) */
     const p1 = renderer.info.programs.length; console.log('[pload] programs', p0, '->', p1, Math.round(performance.now() - t0) + ' ms'); PLOAD.fade = p1; PLOAD.ms = Math.round(performance.now() - t0);
     setTimeout(() => { PLOAD.after20 = renderer.info.programs.length; console.log('[pload] programs 20 s after the fade', PLOAD.after20, '(+' + (PLOAD.after20 - p1) + ')'); }, 20000);
     WARMUP.ms = Math.round(performance.now() - t0);
