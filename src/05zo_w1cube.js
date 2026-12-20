@@ -70,8 +70,15 @@ function w1CubeLight(I, how) { if (I.lit) return; I.lit = true; I.litT = 0; I.li
   W1C.log.push('nodeLit ' + I.T.id + ' (' + how + ') sec ' + I.sec); }
 function w1CubeUnlight(I) { I.lit = false; I.litT = 0; }   /* (sandbox) the node closes again */
 function w1CubeShot(p) { for (const I of W1C.insts) if (!I.lit && p.distanceTo(I.nodePos) < 2.6) { w1CubeLight(I, 'shot'); return true; } return false; }
+// HIT REACTIONS (the kit's bar: hits / blasts reach it): a shot or a blast on the cube's parts throws pink-white sparks + stone chips and flicks its neon brighter;
+// a blast near the node lights it too. Nothing on the cube breaks (it shouldn't). The game's own impact (decal, sound) still runs after this.
+function w1CubeHit(p, kind) { for (const I of W1C.insts) { if (I.isFar || orbDist(I.body, p) > (kind === 'blast' ? 9 : 6.5)) continue;
+    if (kind === 'blast' && !I.lit && p.distanceTo(I.nodePos) < 5) w1CubeLight(I, 'blast');
+    const n = kind === 'blast' ? 14 : 5; try { for (let k = 0; k < n; k++) puff(p.clone(), new THREE.Vector3().randomDirection().multiplyScalar(rand(2, kind === 'blast' ? 9 : 5)), rand(.12, .3), .05, .015, 0xffffff, k % 2 ? 0xff4fc0 : 0xb79cff, true, 1, 2.5); } catch (e) {}
+    I.flash = Math.min(1, (I.flash || 0) + (kind === 'blast' ? .9 : .35)); return true; } return false; }
 function w1CubeTick(I, dt) { const P = player, t = clock, nf = typeof TIME !== 'undefined' ? TIME.f || 0 : 0;
-  w1ckMats().master.emissiveIntensity = .85 + 1.1 * nf;   /* the self-lit atlas (screens, vents, lamps, the stone's faint violet) brighter at night */
+  const KM = w1ckMats(); KM.master.emissiveIntensity = .85 + 1.1 * nf;
+  if (I.flash > 0) { I.flash = Math.max(0, I.flash - dt * 3); } const fk = 1 + .8 * (I.flash || 0); KM.pink.color.setRGB(2.7 * fk, .5 * fk, 1.85 * fk);   /* a hit flicks the neon */   /* the self-lit atlas (screens, vents, lamps, the stone's faint violet) brighter at night */
   // the far LOD: past T.lod m from the camera the detail sleeps and the LOD draws (camera.position is world here)
   const far = (I.camD !== undefined ? I.camD : camera.position.distanceTo(I.c)) > I.T.lod && !W1C.noLod; if (far !== I.isFar) { I.isFar = far; for (const m of I.detail) m.visible = !far && W1C.dress !== false; I.lodG.visible = far; if (I.node) I.node.g.visible = !far; }
   if (far) return;
@@ -80,7 +87,8 @@ function w1CubeTick(I, dt) { const P = player, t = clock, nf = typeof TIME !== '
   for (const m of I.insets) { const u = Math.max(0, Math.sin(t * .7 + (m.userData.key === 'insetB' ? 2.4 : 0))); m.scale.setScalar(1 + .32 / I.h * u); }
   I.open += ((I.lit ? 1 : 0) - I.open) * Math.min(1, dt * 1.6); if (I.node) { I.node.open = I.open; w1ckAnim(I.node, dt, t); if (I.node.core) I.node.core.emissiveIntensity = .12 + I.open * (1.6 + .3 * Math.sin(t * 5)); }
   if (I.lit) I.litT += dt; else if (P.pos.distanceTo(I.nodePos) < 3.4) w1CubeLight(I, 'touch'); }   /* TOUCH: she walks up to it */
-bulletHit = (f => function (p) { if (W1C.insts.length && w1CubeShot(p)) return 'block_metal'; return f.apply(this, arguments); })(bulletHit);
+bulletHit = (f => function (p) { if (W1C.insts.length) { if (w1CubeShot(p)) return 'block_metal'; w1CubeHit(p, 'shot'); } return f.apply(this, arguments); })(bulletHit);
+explode = (f => function (p) { try { if (W1C.insts.length && p) w1CubeHit(p, 'blast'); } catch (e) {} return f.apply(this, arguments); })(explode);
 setTimeout(() => aimRegister(2, 'w1cubenode', add => { for (const I of W1C.insts) if (!I.lit) add(() => I.nodePos.clone(), 1, null); }), 0);
 
 // ---------------------------------------------------------------- THE SANDBOX ?sb=w1cube

@@ -36,6 +36,26 @@ const EXP = [
     I.lit = false; ev = []; await M.dropOn('-x', 12, 4); const far = I.lit; const sh = bulletHit(I.nodePos.clone().add(new THREE.Vector3(.3, .2, 0)), new THREE.Vector3(1, 0, 0), 1); await M.run(2);
     const shot = { lit: I.lit, how: I.litHow, ev: ev.slice(), surf: sh }; bulletHit(I.nodePos.clone(), new THREE.Vector3(1, 0, 0), 1); const twice = ev.length; const beats = secOf('sb').done.has('cube') ? 1 : 0; const spot = typeof secSpotGet === 'function' ? secSpotGet('sb', 'cube') : null;
     window.removeEventListener('sec:nodeLit', L); return { touch, untouchedFar: far, shot, eventsAfterSecondShot: twice, secBeats: beats, spot: typeof spot === 'function' ? spot() : spot }; })()`],
+  ['edges', `(async () => { const M = __w1, I = W1C.inst, R = {}, P = player;
+    for (const [f, du, dv, to] of [['+y', 1, 0, '+x'], ['+x', 0, -1, '-y'], ['-x', 0, -1, '-y'], ['+z', 1, 0, '+x'], ['-z', -1, 0, '-x'], ['-x', 0, 1, '+y']]) { const F = W1CFACE[f];
+      await M.dropOn(f, du * 13, dv * 13); const s0 = M.snap(); const w = new THREE.Vector3(...F[1]).multiplyScalar(du).addScaledVector(new THREE.Vector3(...F[2]), dv).applyQuaternion(I.g.quaternion);
+      const l = w.clone().applyQuaternion(GF.Qd.clone().invert()); P.yaw = camYaw = Math.atan2(l.x, l.z); const N1 = new THREE.Vector3(...W1CFACE[to][0]).applyQuaternion(I.g.quaternion).round();
+      let prev = GF.up.clone(), mx = 0, air = 0, lost = false, stall = 0, slow = 0, p0 = P.pos.clone(), dist = 0, last = P.pos.clone();
+      await M.run(150, (i, P) => { keys.KeyW = true; const a = GF.up.angleTo(prev); prev.copy(GF.up); mx = Math.max(mx, a); if (!P.grounded) air++; if (GF.orb.own === 'world') lost = true; dist += P.pos.distanceTo(last); last.copy(P.pos); if (i > 15) { if (P.vel.length() < 1) slow++; else slow = 0; stall = Math.max(stall, slow); } });
+      keys.KeyW = false; const e = M.snap(); R[f + '->' + to] = { start: s0.g && s0.own !== 'world', walked: +dist.toFixed(1), airFrames: air, lostOwner: lost, maxUpTurnDeg: +(mx * 180 / Math.PI).toFixed(2), longestStallFrames: stall, endUp: e.up, onNextFace: GF.up.dot(N1) > .99, grounded: e.g === 1 }; }
+    return R; })()`],
+  ['edgedbg', `(async () => { const M = __w1, I = W1C.inst, P = player, out = {};
+    for (const [f, du, dv] of [['-y', -1, 0], ['+y', 1, 0]]) { const F = W1CFACE[f]; await M.dropOn(f, du * 13, dv * 13); const w = new THREE.Vector3(...F[1]).multiplyScalar(du).addScaledVector(new THREE.Vector3(...F[2]), dv).applyQuaternion(I.g.quaternion);
+      const l = w.clone().applyQuaternion(GF.Qd.clone().invert()); P.yaw = camYaw = Math.atan2(l.x, l.z); const tr = [];
+      await M.run(60, (i, P) => { keys.KeyW = true; if (i % 4 === 0) { const d = P.pos.clone().sub(I.c); tr.push([i, +d.dot(w).toFixed(1), +d.dot(new THREE.Vector3(...F[0])).toFixed(1), +P.vel.length().toFixed(1), P.grounded ? 1 : 0, +P.yaw.toFixed(2)]); } });
+      keys.KeyW = false; out[f] = { w: w.toArray(), l: l.toArray().map(v => +v.toFixed(2)), tr }; } return out; })()`],
+  ['hits', `(async () => { const M = __w1, I = W1C.inst; w1CubeUnlight(I); await M.run(3); const R = {};
+    const pm = new THREE.Vector3(...W1CFACE['+y'][0]).multiplyScalar(I.h + 1).add(new THREE.Vector3(12, 0, 12)).applyQuaternion(I.g.quaternion).add(I.c);   /* a mass top on the top face */
+    I.flash = 0; const surf = bulletHit(pm, new THREE.Vector3(0, -1, 0), 1); R.shotOnMass = { flash: +I.flash.toFixed(2), lit: I.lit, surf };
+    await M.run(12); R.flashAfter12f = +(I.flash || 0).toFixed(2);
+    let ev = 0; const L = () => ev++; window.addEventListener('sec:nodeLit', L); explode(I.nodePos.clone().addScaledVector(I.nodeUp, 2.5), 2.3, 1); await M.run(3); window.removeEventListener('sec:nodeLit', L);
+    R.blastAtNode = { lit: I.lit, how: I.litHow, events: ev, flash: +I.flash.toFixed(2) }; w1CubeUnlight(I);
+    explode(I.c.clone().add(new THREE.Vector3(0, 200, 0)), 2.3, 1); R.blastFarAway = { lit: I.lit }; return R; })()`],
   ['fall', `(async () => { const M = __w1, P = player; const D0 = await M.dropOn('-y', 4, 4); const s0 = M.snap(); const dtr = D0.tr.filter((f, i) => i < 8 || i % 10 === 0); P.hp = HP.max; const hp0 = P.hp; W1C.lastFall = null; JET.fuel = JET.max;
     let esc = null, t = 0; const tr = await M.run(30 * 14, (i, P) => { if (i === 1) { input.jump = true; input.jumpSide = 'K'; } keys.Space = i > 2 && i < 90; if (!esc && GF.orb.own === 'world') esc = { i, skin: +orbDist(W1C.inst.body, P.pos).toFixed(2), hAboveSlab: +(P.pos.y - W1C.origin[1]).toFixed(1) }; if (W1C.lastFall) return false; });
     keys.Space = false; const slab = M.snap(); await M.run(20); return { dtr, onBottom: s0, escape: esc, fall: W1C.lastFall, hp0, hpEnd: P.hp, down: !!P.down, end: M.snap(), upEnd: GF.up.toArray(), kind: GF.kind }; })()`],
