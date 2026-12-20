@@ -99,7 +99,7 @@ CK = [CK[0]] + [(c[0],) + tuple(sh(c[0].lower(), c[1:4])) + (c[4],) if c[0].lowe
 for E in ENC: E['c'] = [E['c'][0] - D, E['c'][1]]
 PIECES['sphere']['c'] = tuple(sh('orange', PIECES['sphere']['c']))
 W1PROP = {'B': 8, 'boxes': out, 'bodies': bodies, 'r': 1.5, 'R': 6, 'Bl': 3, 'pieces': PIECES, 'ckpt': CK, 'dieY': -60, 'fight1': [U, -84 + D], 'fight1Y': TOP,
-          'gens': GENS, 'plates': PLATES, 'cell': CELL, 'flip': FLIPD, 'seal': SEAL[:6], 'hub': HUB, 'hubLand': [0, 200.3, -36], 'enc': ENC,
+          'gens': GENS, 'plates': PLATES, 'cell': CELL, 'flip': FLIPD, 'seal': SEAL[:6], 'hub': HUB, 'hubLand': [0, 200.3, -44], 'enc': ENC,
           'orangeLaunch': {'at': sh('orange', [OXB, 60, 92]), 'up': [-1, 0, 0]}, 'sphereBack': sh('orange', [OXB - .3, 60, 64]),
           'segs': ['gen1', 'gen2', 'gen3', 'gen4', 'boss'], 'genSeg': {'purple': 'gen1', 'green': 'gen2', 'orange': 'gen3', 'yellow': 'gen4'}}
 with open(JS, 'w') as f:
