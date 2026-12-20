@@ -31,7 +31,7 @@ function lchMats() { if (LCH.M) return LCH.M;
   LCH.M.body.name = 'launcher body'; LCH.M.lit.name = 'launcher lit'; return LCH.M; }
 // ---- THE PIECE: o = { id, p: Vector3 (the pad centre, world), up: Vector3 (the surface normal it sits on), to: { p: Vector3, orb?: body index }, apex (m),
 //   path: 'arc' | 'lift', H (lift: its top over the pad), T (lift: s), steerR (m), r (trigger radius), live (false = dead until lchLive), parent (Object3D) }
-function lchMake(o) { const M = lchMats(), L = Object.assign({ apex: 16, path: 'arc', steerR: 8, r: 1.9, live: true, cd: 0, n: 0, vGlide: 30, vLand: 22, vCap: 48 }, o);
+function lchMake(o) { const M = lchMats(), L = Object.assign({ apex: 16, path: 'arc', steerR: 6, steerV: 5.5, landR: 4, r: 1.9, live: true, cd: 0, n: 0, vGlide: 30, vLand: 22, vCap: 48 }, o);
   L.up = (o.up || _lnchY).clone().normalize(); L.p = o.p.clone(); L.to = { p: o.to.p.clone(), orb: o.to.orb ?? null };
   const g = new THREE.Group(); g.position.copy(L.p); g.quaternion.setFromUnitVectors(_lnchY, L.up); (o.parent || scene).add(g); L.g = g;
   // the aim, in the pad's own frame (y = up): the throw's first heading across the surface
@@ -99,17 +99,19 @@ function lchPost(P, dt) { const F = LCH.F; if (!F) return;
   // to L.vGlide (the suit), easing to L.vLand over the last 15 % (a landing she can take); the lift's whole climb is held to L.vCap (spec 4: ~45 m/s)
   let rate = F.kind === 'arc' ? 1 / F.T : Math.max(0, (lchS(F, F.t)[0] - F.sp) / dt); lchBezD(F, F.sp, _lnchB); const bl = _lnchB.length() || 1;
   let cap = F.kind === 'arc' ? (_lnchB.y < 0 ? L.vGlide : 1e9) : L.vCap; if (F.sp > .85) cap = Math.min(cap, L.vLand + (cap === 1e9 ? 80 : cap - L.vLand) * (1 - (F.sp - .85) / .15));
+  /* (2343, Colin: 'steers the trajectory a LITTLE, like a wing suit') stick FORWARD = a dive (a touch faster along the same arc), BACK = a flare (floatier): +-12 %, eased */
+  F.myS = (F.myS || 0) + ((LCH.sw.steer ? F.my : 0) - (F.myS || 0)) * (1 - Math.exp(-3 * dt)); if (F.kind === 'arc' && F.sp > .12) rate *= 1 + .12 * F.myS;
   rate = Math.max(Math.min(rate, cap / bl), 1.5 / bl); F.sp = Math.min(1, F.sp + rate * dt); const s = F.sp, ds = rate, u = s;
   lchBez(F, s, _lnchA); lchBezD(F, s, _lnchB).multiplyScalar(ds);   /* the path's point + velocity (world) */
   // STEER: across the path (+ a little along it), eased in, capped
   const hx = _lnchB.x, hz = _lnchB.z, hl = Math.hypot(hx, hz) || 1, fx = hx / hl, fz = hz / hl, rx = -fz, rz = fx;
-  const on = LCH.sw.steer && L.steerR > 0, sx = on ? (rx * F.mx + fx * F.my * .45) * (L.steerV || 7) : 0, sz = on ? (rz * F.mx + fz * F.my * .45) * (L.steerV || 7) : 0;
+  const on = LCH.sw.steer && L.steerR > 0, sx = on ? (rx * F.mx + fx * F.my * .2) * (L.steerV || 5.5) : 0, sz = on ? (rz * F.mx + fz * F.my * .2) * (L.steerV || 5.5) : 0;   /* (mostly sideways: the forward nudge is the dive / flare above) */
   F.sv.x += (sx - F.sv.x) * (1 - Math.exp(-4 * dt)); F.sv.z += (sz - F.sv.z) * (1 - Math.exp(-4 * dt)); F.s.addScaledVector(F.sv, dt); if (F.s.length() > L.steerR) F.s.setLength(L.steerR);
-  const ss = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x), keep = L.to.orb != null ? 1 : 0, w = ss(u / .3) * (1 - (1 - keep) * ss((u - .7) / .3));   /* eased in; a POINT target pulls it back in over the last 30 % (she still lands on it), a gravity body keeps it */ _lnchA.addScaledVector(F.s, w); _lnchB.addScaledVector(F.sv, w);
+  const ss = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x), keep = L.to.orb != null ? 1 : Math.min(1, (L.landR || 4) / Math.max(.01, F.s.length())), w = ss(u / .3) * (1 - (1 - keep) * ss((u - .7) / .3));   /* (2343) a pad keeps up to landR m of her steer: she lands where she steered, always ON it */   /* eased in; a POINT target pulls it back in over the last 30 % (she still lands on it), a gravity body keeps it */ _lnchA.addScaledVector(F.s, w); _lnchB.addScaledVector(F.sv, w);
   // SPIN: a jump tap = a barrel roll (.6 s); the stick's side picks the way. BANK: the stick sideways
   if (F.tap) { F.tap = false; if (F.spinT < 0 || F.spinT > .45) { F.spinT = 0; F.spins = (F.spins || 0) + 1; F.spinDir = F.mx < -.2 ? -1 : 1; F.spin0 = F.spin; try { sfxSet('whoosh', .5, 1.15, 1.35); } catch (e) {} } }
   if (F.spinT >= 0) { F.spinT += dt; const k = Math.min(1, F.spinT / .6), e = k * k * (3 - 2 * k); F.spin = F.spin0 + F.spinDir * Math.PI * 2 * e; if (k >= 1) { F.spinT = -1; F.spin = 0; } }
-  F.bank += (-F.mx * .55 - F.bank) * (1 - Math.exp(-5 * dt));
+  F.bank += (-F.mx * .62 - F.bank) * (1 - Math.exp(-4 * dt));   /* the wing-suit BANK into the turn */
   // the end: the target body captured her / the end of the path / something solid ahead
   /* (2291 fix, the cube -> sphere hop: captured at the edge of the sphere's 24 m reach at 29 m/s, she flew back out of it) a gravity-body target keeps the
      FLIGHT going through the capture (written in the body's frame while it turns her) and lets go only within L.skin m of its skin, or at the path's end */
@@ -166,7 +168,7 @@ function lchCam(F, dt) { const P = player, W = P.pos /* (world at render) */, v 
   const cl = _lnchC.copy(W).addScaledVector(d, 7).addScaledVector(up, 1); cl.lerp(_lnchD.copy(F.P3).add(F.s), late * .7);
   cp.sub(W); cl.sub(W); if (!LCH.hasC) { LCH.cp.subVectors(camera.position, W); camera.getWorldDirection(_lnchE); LCH.cl.copy(LCH.cp).addScaledVector(_lnchE, 12); LCH.hasC = true; }   /* (offsets from her, smoothed) */
   LCH.cp.lerp(cp, 1 - Math.exp(-4 * dt)); LCH.cl.lerp(cl, 1 - Math.exp(-5 * dt));
-  camera.getWorldDirection(_lnchE); const gl = _lnchE.multiplyScalar(12).add(camera.position); camera.position.lerp(_lnchD.addVectors(W, LCH.cp), cw); gl.lerp(_lnchF.addVectors(W, LCH.cl), cw); camera.lookAt(gl);
+  camera.getWorldDirection(_lnchE); const gl = _lnchE.multiplyScalar(12).add(camera.position); camera.position.lerp(_lnchD.addVectors(W, LCH.cp), cw); gl.lerp(_lnchF.addVectors(W, LCH.cl), cw); camera.lookAt(gl); if (F.ph === 'fly') camera.rotateZ(F.bank * .3 * cw);   /* (2343) the camera leans into her bank */
   const fv = camera.fov + cw * Math.min(14, sp * .3);   /* (the game sets its lens again every frame) */ if (Math.abs(camera.fov - fv) > .01) { camera.fov = fv; camera.updateProjectionMatrix(); } camera.updateMatrixWorld(); }
 // SPEED LINES: one mesh, 44 thin streaks on a cylinder round her flight axis, moved by the vertex shader (uT); faded by speed + the flight weight
 function lchLinesMake() { const N = 44, pos = [], sd = [], cr = [], idx = [];

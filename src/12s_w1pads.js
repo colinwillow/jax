@@ -115,7 +115,7 @@ const _w1A = new THREE.Vector3();
 function w1padsBuild(rows, o = {}) { const I = { sec: o.sec || 'sec01', story: o.story, root: new THREE.Group(), launchers: [], start: null, exit: null }; I.root.name = 'w1 pads ' + I.sec; scene.add(I.root);
   const X = w1pXf({ origin: o.origin || new THREE.Vector3(), rotY: o.rotY || 0 });
   for (const r of rows) { if (r.kind === 'w1start') I.start = w1pStart(r, X, I); else if (r.kind === 'w1exit') I.exit = w1pExit(r, X, I);
-    else if (r.kind === 'w1launch') I.launchers.push(lchMake({ id: I.sec + ':' + r.id, p: X.p(r.at), up: X.d(r.up || [0, 1, 0]).normalize(), to: { p: X.p(r.to), orb: r.orb ?? null }, apex: r.apex ?? 16, steerR: r.steerR ?? 8, vLand: r.vLand ?? (r.orb != null ? 16 : 22), skin: r.skin ?? 3, parent: I.root })); }   /* (a gravity body: a softer arrival, let go 3 m off its skin) */
+    else if (r.kind === 'w1launch') I.launchers.push(lchMake({ id: I.sec + ':' + r.id, p: X.p(r.at), up: X.d(r.up || [0, 1, 0]).normalize(), to: { p: X.p(r.to), orb: r.orb ?? null }, apex: r.apex ?? 16, steerR: r.steerR ?? 6, vLand: r.vLand ?? (r.orb != null ? 16 : 22), skin: r.skin ?? 3, parent: I.root })); }   /* (a gravity body: a softer arrival, let go 3 m off its skin) */
   I.next = () => I.exit ? I.exit.next() : null;
   I.tick = dt => { if (I.start && I.start.tick) I.start.tick(dt); const E = I.exit; if (!E) return; if (E.tick) E.tick(dt); if (E.pop) { E.pop.t += dt; if (E.pop.t > .6) E.pop = null; }
     if (E.live && E.beamM && !E.kit) { const k = .6 + .4 * Math.sin(performance.now() / 260); E.beamM.material.opacity = .55 + .3 * k; } };
