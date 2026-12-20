@@ -39,7 +39,7 @@ try { const dev = { ...devices['iPhone 13'] }; delete dev.defaultBrowserType; co
     scan(scene); try { if (typeof stage !== 'undefined' && stage && stage !== scene) scan(stage, '(title stage)'); } catch (e) {}
     return JSON.stringify({ n: progs.length, low: !!(MEMSAFE && MEMSAFE.low), mode: MEMSAFE && (MEMSAFE.mode || MEMSAFE.label), build: BUILD,
       texMB: (() => { try { return Math.round(JAX.mem(1).mb); } catch (e) { return null; } })(), geos: renderer.info.memory.geometries,
-      list: progs.map((p, i) => ({ name: p.name, used: p.usedTimes, feats: [...use[i]], objs: objs[i], born: (window.__born && window.__born.get(p)) || '(before the hook)' })) }); })()`)));
+      list: progs.map((p, i) => ({ name: p.name, used: p.usedTimes, feats: [...use[i]], objs: objs[i], born: (window.__born && window.__born.get(p)) || '(before the hook)', kh: (p.cacheKey || '').split(',').map(x => { let h = 5381; for (let i = 0; i < x.length; i++) h = (h * 33 ^ x.charCodeAt(i)) >>> 0; return h.toString(36); }), kv: (p.cacheKey || '').split(',').map(x => x.length > 40 ? '<' + x.length + ' ch>' : x) })) }); })()`)));
   const X = new Map(), S = new Map(), U = new Map(), byPart = new Map(); let shared = 0, uncl = 0;
   for (const p of R.list) { const F = p.feats.map(where);
     if (!F.length) { uncl++; U.set(p.name, (U.get(p.name) || 0) + 1); continue; }
@@ -48,7 +48,13 @@ try { const dev = { ...devices['iPhone 13'] }; delete dev.defaultBrowserType; co
   const srt = m => [...m].sort((a, b) => b[1] - a[1]);
   const born = new Map(), bornUn = new Map(), bornPart = new Map(); for (const p of R.list) { const b = p.born.replace(/(warm |draw |shadow )(.*)/, (m, a, c) => a + where(c)); born.set(b, (born.get(b) || 0) + 1); if (!p.feats.length) bornUn.set(b, (bornUn.get(b) || 0) + 1);
     const f = b.replace(/^(warm|draw|shadow) /, ''), pt = part(f) || f; bornPart.set(pt, (bornPart.get(pt) || 0) + 1); }
-  const out = { label, build: R.build, low: R.low, jackInS: jackS, programsAtJackIn: atJack, programsAfter: R.n, afterSecs: secs, budget: LDB, texMB: R.texMB, geos: R.geos, createdBy: srt(born), createdByFeature: srt(bornPart), unclaimedCreatedBy: srt(bornUn), exclusive: srt(X), exclusiveByPart: srt(byPart), sharedPrograms: shared, sharedBy: srt(S).slice(0, 40), unclaimed: uncl, unclaimedByShader: srt(U), errs };
+  /* NEAR-DUPLICATES (the perf worker's ask: the cheapest merges): programs whose cache keys (three's key, split at commas, each piece hashed) differ in
+     exactly ONE piece. Grouped by the key with that piece masked; the LAST piece is the material's customProgramCacheKey, the others a define / a parameter. */
+  const ND = new Map(); R.list.forEach((p, i) => { const F = p.kh.length; for (let k = 0; k < F; k++) { const m = F + '|' + k + '|' + p.kh.slice(0, k).join(',') + '|' + p.kh.slice(k + 1).join(','); let g = ND.get(m); if (!g) ND.set(m, g = { k, F, ids: [] }); g.ids.push(i); } });
+  const nearDup = [...ND.values()].filter(g => g.ids.length > 1).sort((a, b) => b.ids.length - a.ids.length).map(g => { const P = g.ids.map(i => R.list[i]); return { programs: g.ids.length, saves: g.ids.length - 1, piece: g.k === g.F - 1 ? 'custom key (last)' : 'piece ' + g.k + ' of ' + g.F,
+    shader: [...new Set(P.map(p => p.name || '?'))].slice(0, 3).join(' / '), values: [...new Set(P.map(p => p.kv[g.k]))].slice(0, 8), around: P[0].kv.slice(Math.max(0, g.k - 2), g.k).join(','), creators: [...new Set(P.map(p => p.born.replace(/(warm |draw |shadow )(.*)/, (m, a, c) => a + where(c))))].slice(0, 6) }; });
+  const ndProgs = new Set(); for (const g of ND.values()) if (g.ids.length > 1) for (const i of g.ids) ndProgs.add(i);
+  const out = { label, build: R.build, low: R.low, jackInS: jackS, programsAtJackIn: atJack, programsAfter: R.n, afterSecs: secs, budget: LDB, texMB: R.texMB, geos: R.geos, createdBy: srt(born), createdByFeature: srt(bornPart), unclaimedCreatedBy: srt(bornUn), exclusive: srt(X), exclusiveByPart: srt(byPart), sharedPrograms: shared, sharedBy: srt(S).slice(0, 40), unclaimed: uncl, unclaimedByShader: srt(U), nearDupPrograms: ndProgs.size, nearDup, errs };
   writeFileSync(path.join(root, 'tools', 'progfeat_' + label + '.json'), JSON.stringify(out, null, 1));
   console.log(`b${R.build} ${R.low ? 'LOW' : 'NOT LOW (!)'} -- jack-in after ${jackS} s: ${atJack} programs; +${secs} s: ${R.n} (budget ${LDB}) · tex ${R.texMB} MB · geos ${R.geos}`);
   console.log(`  exclusive to one feature: ${R.n - shared - uncl} · shared by several: ${shared} · unclaimed (no scene object uses it): ${uncl}`);
@@ -59,6 +65,8 @@ try { const dev = { ...devices['iPhone 13'] }; delete dev.defaultBrowserType; co
   console.log('  by part file:', srt(byPart).slice(0, 25).map(([k, v]) => k + ' ' + v).join(' · '));
   console.log('  UNCLAIMED by shader:', srt(U).map(([k, v]) => k + ' ' + v).join(' · '));
   console.log('  features using SHARED programs:', srt(S).slice(0, 15).map(([k, v]) => k + ' ' + v).join(' · '));
+  console.log(`  NEAR-DUPLICATES: ${ndProgs.size} programs are in a family whose keys differ in ONE piece (${nearDup.length} families; a merge saves size - 1 each):`);
+  for (const g of nearDup.slice(0, 30)) console.log('   ' + String(g.programs).padStart(3) + ' (saves ' + g.saves + ')  ' + g.piece.padEnd(18) + ' ' + g.shader.slice(0, 26).padEnd(27) + ' after [' + g.around.slice(0, 40) + '] = ' + JSON.stringify(g.values).slice(0, 70) + '  by ' + g.creators.join(', ').slice(0, 110));
   if (errs.length) console.log('  page errors:', JSON.stringify(errs.slice(0, 5)));
   if (gate) { const n = Math.max(atJack, R.n); if (!R.low) { console.log('progs gate FAIL: the run was not LOW (phone default) -- can\'t judge'); code = 1; } else if (n > LDB) { console.log(`progs gate FAIL: ${n} programs at jack-in > LOW budget ${LDB} (10_update LDB.progs). tools/progfeat_${label}.json names who.`); code = 1; } else console.log(`progs gate ok: ${n} <= ${LDB}`); }
 } catch (e) { console.error('progfeat:', e.message); code = 1; } finally { await browser.close(); srv.kill(); }
