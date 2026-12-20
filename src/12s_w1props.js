@@ -345,7 +345,7 @@ function w1bpCost() { const out = {}; for (const Kd of Object.values(W1BP.K)) { 
 // frame (12s_world1 W1Base: +Z north, the BOULEVARD x -114 +- 12, the crossroads at (-114, -114), the cross street z -114 +- 9); placed through secTf / S.O / S.rot from a
 // chain on the table's T.decorate (never replacing it). Kept clear: the start bridge (z < -234), the 9 m teaching wall (z -184..-176), 6 m round the fight1 drain.
 // Perf MISC: W1 STREET PROPS ON / OFF (reload).
-const W1BPT_S01 = {
+const W1BPT_S01 = { hold: true,   /* (Dec 20, the layout worker) ON HOLD: Sector 01 becomes an archipelago of floating platforms (docs/WORLD1_ARCHIPELAGO.md); the streets go, so nothing is placed until the new table */
   lamps: { xs: [[-127, Math.PI / 2], [-101, -Math.PI / 2]], zs: [-232, -216, -200, -168, -152, -136], cols: ['cyan', 'pink'], gap: [-184, -176] },   /* (a) both frontages, heads over the street */
   fight1: { bollards: [[-125.5, -122], [-102.5, -122], [-125.5, -106], [-102.5, -106], [-124, -122], [-104, -106]], crates: [[-106, -120.5, 0], [-122, -107.5, Math.PI / 2]] },   /* (b) the crossroads corners + 2 covers, the drain clear */
   barrier: { x: -155, z0: -123, z1: -105, barrel: [-153.6, -110] },   /* (c) the OPTIONAL shortcut, full width across the street west of the crossroads */
@@ -365,7 +365,7 @@ function w1bpS01(S) { const T = W1BPT_S01, Y = S.O[1], rot = -S.rot * Math.PI / 
   { const [x, z, ry] = T.kiosk, [wx, wz] = at(x, z); out.kiosk = w1bpKiosk(wx, wz, ry + rot, { face: 1, y: seat(wx, wz) }); }
   for (const [x, z, seed, ry] of T.puddles) put('puddle', x, z, ry, { seed });
   W1BP.S01 = out; return out; }
-if (W1BP.s01 && /[?&]sb=world1\b/.test(location.search) && !neon01 && typeof W1T !== 'undefined') { const prev = W1T.decorate;
+if (W1BP.s01 && !W1BPT_S01.hold && /[?&]sb=world1\b/.test(location.search) && !neon01 && typeof W1T !== 'undefined') { const prev = W1T.decorate;
   W1T.decorate = function (S) { const r = prev ? prev.apply(this, arguments) : undefined; try { w1bpS01(S); } catch (e) { W1BP.err = 's01 ' + (e && e.message); console.warn('w1bp s01', e); } return r; }; }
 // ================================================================ THE PARTS SHEET (?sb=w1props): a shelf of plinths in the void (the city's chunks skipped), labels with each part's cost
 if (W1BP.on) { try { QUIET.r = 1e9; } catch (e) {} try { HIVE.built = 1; } catch (e) {} try { SKYLIFE.on = false; } catch (e) {} try { WXC.mode = 'CLEAR'; } catch (e) {}
@@ -428,7 +428,7 @@ setTimeout(() => { if (window.JAX) window.JAX.w1bp = { W1BP, place: w1bpPlace, w
   if (!W1BP.act || typeof perfRow !== 'function') return;
   const row = (label, k, key, on, off) => { const b = document.createElement('button'), l = () => b.textContent = label + ': ' + (W1BP[k] ? on : off); l();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); W1BP[k] = !W1BP[k]; try { localStorage.setItem(key, W1BP[k] ? 'ON' : 'OFF'); } catch (er) {} l(); }); perfRow('MISC', b); };
-  row('W1 STREET PROPS', 's01', 'jax.w1bpS01', 'ON (Sector 01: lamps, fight1 covers, the west barrier shortcut, kiosk, puddles; reload)', 'OFF (no props placed in Sector 01; reload)');
+  row('W1 STREET PROPS', 's01', 'jax.w1bpS01', W1BPT_S01.hold ? 'ON, but ON HOLD (the archipelago layout is coming: nothing placed)' : 'ON (Sector 01: lamps, fight1 covers, the west barrier shortcut, kiosk, puddles; reload)', 'OFF (no props placed in Sector 01; reload)');
   row('W1 PROPS FLICKER', 'flick', 'jax.w1bpFlick', 'ON (lamps stutter now and then, holo signs glitch)', 'OFF (steady glows)');
   row('W1 PROPS HIT REACTIONS', 'react', 'jax.w1bpReact', 'ON (shots / blasts: sparks, flicker, jolt, glitch)', 'OFF (sparks only)');
   row('W1 PROPS FAR LOD', 'lodOn', 'jax.w1bpLod', 'ON (lamps + holo signs past ' + W1BPS.lodD + ' m: the light far part)', 'OFF (always the full part)');
