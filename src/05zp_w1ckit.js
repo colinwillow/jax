@@ -111,11 +111,11 @@ function w1ckBox(G, lo, hi, reg) { for (let k = 0; k < 3; k++) for (const s of [
 // a region picker: the up axis (k 1, sign +1 by default) gets 'top', the down face 'dark', the rest 'side'
 const w1ckRegs = (top, side, bot, upK = 1, upS = 1) => (k, s) => k === upK ? (s === upS ? top : bot) : side;
 // a hex-profile TUBE from a to b (the neon), radius r
-function w1ckTube(G, a, b, r, sides = 6) { const d = new THREE.Vector3().subVectors(b, a), L = d.length(); if (L < 1e-4) return; d.divideScalar(L);
+function w1ckTube(G, a, b, r, sides = 6, caps = true) { const d = new THREE.Vector3().subVectors(b, a), L = d.length(); if (L < 1e-4) return; d.divideScalar(L);
   const t1 = Math.abs(d.y) < .9 ? new THREE.Vector3(0, 1, 0).cross(d).normalize() : new THREE.Vector3(1, 0, 0).cross(d).normalize(), t2 = d.clone().cross(t1);
   const ring = (o, k) => o.clone().addScaledVector(t1, Math.cos(k / sides * Math.PI * 2) * r).addScaledVector(t2, Math.sin(k / sides * Math.PI * 2) * r);
   for (let k = 0; k < sides; k++) { const n = t1.clone().multiplyScalar(Math.cos((k + .5) / sides * Math.PI * 2)).addScaledVector(t2, Math.sin((k + .5) / sides * Math.PI * 2)); w1ckQuad(G, ring(a, k), ring(a, k + 1), ring(b, k + 1), ring(b, k), n, W1CK.reg.glow); }
-  for (const [o, s] of [[a, -1], [b, 1]]) for (let k = 0; k < sides; k++) w1ckTri(G, o, ring(o, k), ring(o, k + 1), d.clone().multiplyScalar(s), [0, 0], [0, 0], [0, 0]); }
+  if (caps) for (const [o, s] of [[a, -1], [b, 1]]) for (let k = 0; k < sides; k++) w1ckTri(G, o, ring(o, k), ring(o, k + 1), d.clone().multiplyScalar(s), [0, 0], [0, 0], [0, 0]); }
 // a THREE geometry with its uvs squeezed into one region, non-indexed, transformed
 function w1ckThree(geo, reg, M) { let g = geo.index ? geo.toNonIndexed() : geo; if (M) g.applyMatrix4(M); const uv = g.attributes.uv; if (uv && reg !== undefined) for (let i = 0; i < uv.count; i++) { const q = w1ckUV(reg, Math.min(1, Math.max(0, uv.getX(i))), Math.min(1, Math.max(0, uv.getY(i)))); uv.setXY(i, q[0], q[1]); } return g; }
 function w1ckMerge(list) { list = list.filter(Boolean).map(x => x.isBufferGeometry ? x : w1ckGeo(x)).filter(g => g.attributes.position.count); if (!list.length) return null;
@@ -136,12 +136,12 @@ const W1CKP = {
     return { master: w1ckMerge([G, ...rub]), cyan: w1ckMerge([C]) }; },
   // INSET: the shifting panel (2 x 2 m carved plate; it slides out / back, the 'panels shift' motion)
   inset(o) { const { s = 2.4 } = o, R = W1CK.reg, G = w1ckG(); w1ckBev(G, W1CV3(-s / 2, 0, -s / 2), W1CV3(s / 2, .3, s / 2), .06, w1ckRegs(R.insetP, R.trim, R.dark), 9);
-    const Gm = w1ckG(); w1ckBox(Gm, W1CV3(-s / 2 - .25, -.02, -s / 2 - .25), W1CV3(s / 2 + .25, .12, s / 2 + .25), R.metal);   // its frame (fixed)
+    const Gm = w1ckG(); if (!o.bare) w1ckBox(Gm, W1CV3(-s / 2 - .25, -.02, -s / 2 - .25), W1CV3(s / 2 + .25, .12, s / 2 + .25), R.metal);   // its frame (fixed)
     return { master: w1ckMerge([Gm]), moving: [{ geo: w1ckGeo(G), mat: 'master', name: 'plate', anim: 'slide' }] }; },
   // KERB: the channel's edge -- a bevelled kerb with the pink neon tube on its lip + a cyan line on the floor, metal clips every 2 m
   kerb(o) { const { L = 8 } = o, R = W1CK.reg, G = w1ckG(), P = w1ckG(), C = w1ckG(); w1ckBev(G, W1CV3(-L / 2, 0, -.35), W1CV3(L / 2, .45, .35), .12, w1ckRegs(R.trim, R.side, R.dark), 7);
-    w1ckTube(P, W1CV3(-L / 2, .5, -.22), W1CV3(L / 2, .5, -.22), .09); w1ckStrip(C, -L / 2, -.9, L / 2, -.78, .03, R.glow);
-    for (let x = -L / 2 + 2.5; x < L / 2; x += 5) w1ckBox(G, W1CV3(x - .08, .42, -.34), W1CV3(x + .08, .58, -.1), R.metal);
+    w1ckTube(P, W1CV3(-L / 2, .5, -.22), W1CV3(L / 2, .5, -.22), .09, 6, false); w1ckStrip(C, -L / 2, -.9, L / 2, -.78, .03, R.glow);
+    for (let x = -L / 2 + 3.5; x < L / 2; x += 7) w1ckBox(G, W1CV3(x - .08, .42, -.34), W1CV3(x + .08, .58, -.1), R.metal);
     return { master: w1ckMerge([G]), pink: w1ckMerge([P]), cyan: w1ckMerge([C]) }; },
   // NEON TUBE: the bare part, pink + cyan, with its clips (shown 4 m)
   tube(o) { const { L = 4 } = o, R = W1CK.reg, P = w1ckG(), C = w1ckG(), G = w1ckG(); w1ckTube(P, W1CV3(-L / 2, .3, 0), W1CV3(L / 2, .3, 0), .09); w1ckTube(C, W1CV3(-L / 2, .3, .6), W1CV3(L / 2, .3, .6), .06);
@@ -149,8 +149,8 @@ const W1CKP = {
     return { master: w1ckMerge([G]), pink: w1ckMerge([P]), cyan: w1ckMerge([C]) }; },
   // FRAME: the stepped square round each face's centre (two lipped steps; s = the outer size)
   frame(o) { const { s = 12, w = 1.4 } = o, R = W1CK.reg, G = w1ckG(), P = w1ckG(), regs = w1ckRegs(R.trim, R.side, R.dark);
-    for (const [k, hh, ww] of [[0, .6, w], [1, 1.1, w * .55]]) { const a = s / 2 - k * w * .6, i0 = a - ww; for (const [x0, z0, x1, z1] of [[-a, -a, a, -i0], [-a, i0, a, a], [-a, -i0, -i0, i0], [i0, -i0, a, i0]]) w1ckBev(G, W1CV3(x0, 0, z0), W1CV3(x1, hh, z1), .1, regs, 3); }
-    const r = s / 2 - w - .15; for (const [a, b] of [[[-r, -r], [r, -r]], [[r, -r], [r, r]], [[r, r], [-r, r]], [[-r, r], [-r, -r]]]) w1ckTube(P, W1CV3(a[0], .65, a[1]), W1CV3(b[0], .65, b[1]), .08);
+    for (const [k, hh, ww] of [[0, .6, w], [1, 1.1, w * .55]]) { const a = s / 2 - k * w * .6, i0 = a - ww; for (const [x0, z0, x1, z1] of [[-a, -a, a, -i0], [-a, i0, a, a], [-a, -i0, -i0, i0], [i0, -i0, a, i0]]) w1ckBev(G, W1CV3(x0, 0, z0), W1CV3(x1, hh, z1), .1, regs, 7); }
+    const r = s / 2 - w - .15; for (const [a, b] of [[[-r, -r], [r, -r]], [[r, -r], [r, r]], [[r, r], [-r, r]], [[-r, r], [-r, -r]]]) w1ckTube(P, W1CV3(a[0], .65, a[1]), W1CV3(b[0], .65, b[1]), .08, 6, false);
     return { master: w1ckMerge([G]), pink: w1ckMerge([P]) }; },
   // NODE DEVICE: a housing (metal + gold trim + a screen + 4 cyan corner lamps), two SHUTTERS over a well, a CRYSTAL in it; open t: shutters slide out, crystal rises + spins
   node(o) { const R = W1CK.reg, G = w1ckG(), K = w1ckG(), P = w1ckG();
@@ -170,7 +170,7 @@ const W1CKP = {
     w1ckBox(G, W1CV3(-2, 0, 1), W1CV3(-.6, .1, 2), R.gold); w1ckBev(G, W1CV3(-2.2, 0, -1.8), W1CV3(.4, .14, -.9), .03, w1ckRegs(R.vent, R.metal, R.dark), 9);
     return { master: w1ckMerge([G]) }; },
   // HALO: a double ring with 4 clamps (it spins; set over a face centre)
-  halo(o) { const { r = 4.5 } = o, R = W1CK.reg, P = []; for (const [rr, t] of [[r, .12], [r * .78, .08]]) P.push(w1ckThree(new THREE.TorusGeometry(rr, t, 4, 48), undefined, new THREE.Matrix4().makeRotationX(Math.PI / 2)));
+  halo(o) { const { r = 4.5 } = o, R = W1CK.reg, P = []; for (const [rr, t] of [[r, .12], [r * .78, .08]]) P.push(w1ckThree(new THREE.TorusGeometry(rr, t, 3, 32), undefined, new THREE.Matrix4().makeRotationX(Math.PI / 2)));
     const G = w1ckG(); for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2, c = W1CV3(Math.cos(a) * r * .89, 0, Math.sin(a) * r * .89); w1ckBev(G, c.clone().add(W1CV3(-.25, -.15, -.25)), c.clone().add(W1CV3(.25, .15, .25)), .05, () => R.metal, 9); }
     return { moving: [{ geo: w1ckMerge(P), mat: 'pink', name: 'rings', anim: 'spin' }, { geo: w1ckGeo(G), mat: 'master', name: 'clamps', anim: 'spin' }] }; },
   // SOCKET: the launcher's stepped plinth on the top face, a lit square on its top, a pink neon edge
@@ -183,7 +183,7 @@ const W1CKP = {
   // EDGE TRIM: a length of the cube's rounded edge (radius r, the skin's own shape) with carved bands every 4 m (metal band lips)
   edge(o) { const { L = 8, r = 2.5 } = o, R = W1CK.reg, G = w1ckG(), K = 6; const arc = (t, rr) => W1CV3(0, Math.sin(t * Math.PI / 2) * rr, Math.cos(t * Math.PI / 2) * rr);
     for (let i = 0; i < K; i++) { const a0 = arc(i / K, r), a1 = arc((i + 1) / K, r), n = arc((i + .5) / K, 1).normalize(); w1ckQuad(G, a0.clone().setX(-L / 2), a1.clone().setX(-L / 2), a1.clone().setX(L / 2), a0.clone().setX(L / 2), n, R.edge, Math.max(1, Math.round(L / 6)), 1); }
-    for (let x = -L / 2 + 4; x < L / 2; x += 8) for (let i = 0; i < K; i++) { const a0 = arc(i / K, r + .14), a1 = arc((i + 1) / K, r + .14), n = arc((i + .5) / K, 1).normalize(); w1ckQuad(G, a0.clone().setX(x - .2), a1.clone().setX(x - .2), a1.clone().setX(x + .2), a0.clone().setX(x + .2), n, R.metal);
+    for (let x = -L / 2 + L / 6; x < L / 2; x += L / 3) for (let i = 0; i < K; i++) { const a0 = arc(i / K, r + .14), a1 = arc((i + 1) / K, r + .14), n = arc((i + .5) / K, 1).normalize(); w1ckQuad(G, a0.clone().setX(x - .2), a1.clone().setX(x - .2), a1.clone().setX(x + .2), a0.clone().setX(x + .2), n, R.metal);
       for (const s of [-1, 1]) w1ckQuad(G, arc(i / K, r).setX(x + s * .2), arc((i + 1) / K, r).setX(x + s * .2), a1.clone().setX(x + s * .2), a0.clone().setX(x + s * .2), W1CV3(s, 0, 0), R.metal); }
     return { master: w1ckMerge([G]) }; },
 };
@@ -235,14 +235,15 @@ function w1ckCols(kind, o = {}) { const B = (a, b) => [a, b];
 // keep their own group. extra.rx / rz tilt a row (visual only: no colliders). Colliders: axis-aligned boxes in the assembly frame (rows turn by quarter turns about Y).
 function w1ckRowM(pos, q, ex) { const m = new THREE.Matrix4().makeRotationY((q || 0) * Math.PI / 2); if (ex && (ex.rx || ex.rz)) m.multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(ex.rx || 0, 0, ex.rz || 0)));
   return new THREE.Matrix4().makeTranslation(pos[0], pos[1], pos[2]).multiply(m); }
-function w1ckAsm(rows, opt = {}) { const M = w1ckMats(), lists = { master: [], pink: [], cyan: [] }, keyed = {}, g = new THREE.Group(), meshes = [], groups = [], cols = [];
-  for (const [kind, o = {}, pos = [0, 0, 0], q = 0, ex = {}] of rows) { const D = W1CKP[kind](o), Mx = w1ckRowM(pos, q, ex);
+function w1ckAsm(rows, opt = {}) { const M = w1ckMats(), lists = { master: [...(opt.extra && opt.extra.master || [])], pink: [...(opt.extra && opt.extra.pink || [])], cyan: [...(opt.extra && opt.extra.cyan || [])] }, keyed = {}, g = new THREE.Group(), meshes = [], groups = [], cols = [];
+  for (const [kind, o = {}, pos = [0, 0, 0], q = 0, ex = {}] of rows) { const D = W1CKP[kind](o), Mx = ex.base ? ex.base.clone().multiply(w1ckRowM(pos, q, ex)) : w1ckRowM(pos, q, ex);
     for (const k of ['master', 'pink', 'cyan']) if (D[k]) lists[k].push(D[k].clone().applyMatrix4(Mx));
-    if (D.moving && ex.key) for (const mv of D.moving) { const K = ex.key + ':' + mv.mat; (keyed[K] = keyed[K] || { mat: mv.mat, anim: mv.anim, key: ex.key, geos: [] }).geos.push(mv.geo.clone().applyMatrix4(Mx)); }
-    else if (D.moving) { const G2 = new THREE.Group(); G2.matrixAutoUpdate = false; G2.matrix.copy(Mx); g.add(G2); const B = { kind, moving: {}, open: 0, ph: pos[0] * .3 + pos[2] * .2, g: G2, o };
+    if (D.moving && ex.key) for (const mv of D.moving) { if (ex.noClamps && mv.name === 'clamps') continue; const K = ex.key + ':' + mv.mat; (keyed[K] = keyed[K] || { mat: mv.mat, anim: mv.anim, key: ex.key, geos: [] }).geos.push(mv.geo.clone().applyMatrix4(Mx)); }
+    else if (D.moving) { const G2 = new THREE.Group(); G2.matrixAutoUpdate = false; G2.matrix.copy(Mx); g.add(G2); const B = { kind, moving: {}, open: 0, ph: pos[0] * .3 + pos[2] * .2, g: G2, o, M: Mx };
       for (const mv of D.moving) { const mat = mv.mat === 'core' ? (B.core = M.core.clone()) : M[mv.mat], m = new THREE.Mesh(mv.geo, mat); m.castShadow = mv.mat === 'master'; m.receiveShadow = true; m.userData.anim = mv.anim; G2.add(m); meshes.push(m); B.moving[mv.name] = m; }
       groups.push(B); }
     if (!(ex.rx || ex.rz)) for (const [a, b] of w1ckCols(kind, o)) { const A = new THREE.Vector3(...a).applyMatrix4(Mx), Bv = new THREE.Vector3(...b).applyMatrix4(Mx); cols.push({ lo: A.clone().min(Bv), hi: A.max(Bv), kind }); } }
+  // (the face's edge neon halves into the next face: N steps to the edge's middle)
   const add = (geo, mat) => { if (!geo) return null; const m = new THREE.Mesh(geo, mat); m.castShadow = mat === M.master; m.receiveShadow = true; g.add(m); meshes.push(m); return m; };
   const S = { master: add(w1ckMerge(lists.master), M.master), pink: add(w1ckMerge(lists.pink), M.pink), cyan: add(w1ckMerge(lists.cyan), M.cyan) };
   const movers = Object.values(keyed).map(K => { const m = add(w1ckMerge(K.geos), M[K.mat]); m.userData.anim = K.anim; m.userData.key = K.key; return m; });
@@ -274,9 +275,9 @@ function w1ckCentreRows(dev) { const r = [['frame', { s: 13 }, [0, 0, 0]]]; if (
 function w1ckFaceRows(spec = {}) { const vs = spec.quads || ['A', 'B', 'C', 'D']; let rows = []; for (let k = 0; k < 4; k++) rows = rows.concat(w1ckQuadRows(vs[k % vs.length], k));
   for (let k = 0; k < 4; k++) rows = rows.concat(w1ckArmRows(k)); return rows.concat(w1ckCentreRows(spec.dev)); }
 // the EDGE NEON: where an arm's channel crosses the rounded edge, its two neon lines bend round the radius (pink) + the cyan floor line, in the face frame
-function w1ckEdgeNeon(Gp, Gc, k, r = 2.5, hi = 21.5) { const cs = Math.round(Math.cos(k * Math.PI / 2)), sn = Math.round(Math.sin(k * Math.PI / 2)), N = 6;
+function w1ckEdgeNeon(Gp, Gc, k, r = 2.5, hi = 21.5, span = 1) { const cs = Math.round(Math.cos(k * Math.PI / 2)), sn = Math.round(Math.sin(k * Math.PI / 2)), N = Math.max(2, Math.round(6 * span));
   const at = (th, off, lift) => { const a = hi + (r + lift) * Math.sin(th), y = (r + lift) * Math.cos(th) - r; return W1CV3(cs * a - sn * off, y, sn * a + cs * off); };
-  for (let i = 0; i < N; i++) { const t0 = i / N * Math.PI / 2, t1 = (i + 1) / N * Math.PI / 2; for (const s of [-1, 1]) w1ckTube(Gp, at(t0, 4.13 * s, .5), at(t1, 4.13 * s, .5), .09); w1ckTube(Gc, at(t0, 0, .02), at(t1, 0, .02), .05); } }
+  for (let i = 0; i < N; i++) { const t0 = i / N * Math.PI / 2 * span, t1 = (i + 1) / N * Math.PI / 2 * span; for (const s of [-1, 1]) w1ckTube(Gp, at(t0, 4.13 * s, .5), at(t1, 4.13 * s, .5), .09, 4, false); w1ckTube(Gc, at(t0, 0, .02), at(t1, 0, .02), .05, 3, false); } }
 // the FACE MOCK for the sheet: the face laid flat on the slab -- a stone skin plate (|u|,|v| < 21.5) + the rounded EDGE TRIM round it + corner caps, collider under it
 function w1ckFaceMock(rows) { const R = W1CK.reg, G = w1ckG(), hi = 21.5, r = 2.5; for (let i = -4; i < 4; i++) for (let j = -4; j < 4; j++) { const a = -hi + (i + 4) * hi / 4, b = -hi + (j + 4) * hi / 4; w1ckQuad(G, W1CV3(a, 0, b), W1CV3(a + hi / 4, 0, b), W1CV3(a + hi / 4, 0, b + hi / 4), W1CV3(a, 0, b + hi / 4), W1CV3(0, 1, 0), R.floor, 1, 1); }
   for (let k = 0; k < 4; k++) rows.push(['edge', { L: 2 * hi, r }, [Math.round(Math.cos(k * Math.PI / 2)) * hi, -r, Math.round(Math.sin(k * Math.PI / 2)) * hi], (1 - k + 8) % 4]);
@@ -303,3 +304,36 @@ function w1ckSubDrop() { const S = W1CKSUB.sheet; if (!S) return; scene.remove(S
 function w1ckSubTick(dt) { const S = W1CKSUB.sheet; if (!S) return; const clk = clock, nf = typeof TIME !== 'undefined' ? TIME.f || 0 : 0; w1ckMats().master.emissiveIntensity = .85 + 1.1 * nf;
   for (const A of S.asm) { for (const B of A.groups) B.open = Math.max(0, Math.min(1, 1.6 * Math.sin(clk * .45) + .2)); w1ckAsmAnim(A, dt, clk); } }
 update = (up => function (dt) { const r = up.apply(this, arguments); try { if (W1CKSUB.sheet && !selecting) w1ckSubTick(dt); } catch (e) { if (!W1CK.err2) { W1CK.err2 = 1; console.warn('w1ckit sub', e); } } return r; })(update);
+
+// a geometry through ANY matrix (a mirror too: the winding is put back), non-indexed
+function w1ckApplyM(geo, M) { const g = (geo.index ? geo.toNonIndexed() : geo.clone()); g.applyMatrix4(M); if (M.determinant() < 0) for (const k of Object.keys(g.attributes)) { const A = g.attributes[k], n = A.itemSize;
+    for (let t = 0; t < A.count; t += 3) for (let c = 0; c < n; c++) { const a = A.array[(t + 1) * n + c]; A.array[(t + 1) * n + c] = A.array[(t + 2) * n + c]; A.array[(t + 2) * n + c] = a; } A.needsUpdate = true; } return g; }
+// ---- THE STRUCTURE'S SKIN: the cube's own rounded shape (the gravity body's: flat |u|,|v| <= h - r, edges of radius r) as kit pieces -- 6 flagstone plates,
+// 12 carved EDGE TRIMS, 8 corner caps -> master geometry in the cube frame. lod: a coarser plate.
+function w1ckSkin(h, r, lod) { const R = W1CK.reg, hi = h - r, out = [], ax = [W1CV3(1, 0, 0), W1CV3(0, 1, 0), W1CV3(0, 0, 1)];
+  for (let i = 0; i < 3; i++) for (const s of [-1, 1]) { const n = ax[i].clone().multiplyScalar(s), t1 = ax[(i + 1) % 3], t2 = ax[(i + 2) % 3], G = w1ckG(), N = lod ? 2 : 6, st = 2 * hi / N;
+    for (let a = 0; a < N; a++) for (let b = 0; b < N; b++) { const P = (u, v) => n.clone().multiplyScalar(h).addScaledVector(t1, -hi + u * st).addScaledVector(t2, -hi + v * st); w1ckQuad(G, P(a, b), P(a + 1, b), P(a + 1, b + 1), P(a, b + 1), n, R.top, lod ? 4 : 1, lod ? 4 : 1); }   /* the skin: the carved purple slabs (the light flagstones read white by day) */
+    out.push(w1ckGeo(G)); }
+  const E = W1CKP.edge({ L: 2 * hi, r }).master;
+  for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) for (const si of [-1, 1]) for (const sj of [-1, 1]) { const a = ax[3 - i - j], n1 = ax[i].clone().multiplyScalar(si), n2 = ax[j].clone().multiplyScalar(sj);
+    const M = new THREE.Matrix4().makeBasis(a, n1, n2).setPosition(n1.clone().add(n2).multiplyScalar(hi)); out.push(w1ckApplyM(E, M)); }
+  const cap = w1ckThree(new THREE.SphereGeometry(r, lod ? 3 : 5, lod ? 2 : 4, Math.PI / 2, Math.PI / 2, 0, Math.PI / 2), R.edge);
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) out.push(w1ckApplyM(cap, new THREE.Matrix4().makeScale(sx, sy, sz).setPosition(sx * hi, sy * hi, sz * hi)));
+  return out; }
+// a FACE FRAME in the cube frame: +Y = the face's out, x / z its tangents (a proper turn), origin on the skin at the face centre
+function w1ckFaceM(F, h) { const n = W1CV3(...F[0]), t1 = W1CV3(...F[1]); let t2 = W1CV3(...F[2]); const M = new THREE.Matrix4().makeBasis(t1, n, t2); if (M.determinant() < 0) { t2.negate(); M.makeBasis(t1, n, t2); } return M.setPosition(n.clone().multiplyScalar(h)); }
+// ---- THE STRUCTURE: the finished cube from its 6 faces (each a face sub-assembly in its frame), the skin, the edge neon, the halo sets on 3 axes. One w1ckAsm:
+// 1 master + 1 pink + 1 cyan mesh, 2 inset sets, 3 halo meshes, the node's group. Returns the asm + the face frames + the LOD (skin + neon + mass blocks).
+function w1ckCube(T, faceB) { const h = T.h, r = T.r, rows = [], extra = { master: w1ckSkin(h, r), pink: [], cyan: [] }, frames = {};
+  for (const [fk, F] of Object.entries(faceB)) { const spec = T.faces[fk] || {}, M = w1ckFaceM(F, h); frames[fk] = M;
+    for (const row of w1ckFaceRows({ dev: spec.dev, quads: (spec.quads || 'ABCD').split('') })) { const ex = Object.assign({}, row[4] || {}, { base: M }); rows.push([row[0], row[1], row[2], row[3], ex]); }
+    const Gp = w1ckG(), Gc = w1ckG(); for (let k = 0; k < 4; k++) w1ckEdgeNeon(Gp, Gc, k, r, h - r, .5); extra.pink.push(w1ckApplyM(w1ckGeo(Gp), M)); extra.cyan.push(w1ckApplyM(w1ckGeo(Gc), M)); }
+  for (const [axis, H] of Object.entries(T.halos || {})) { const base = axis === 'x' ? new THREE.Matrix4().makeRotationZ(-Math.PI / 2) : axis === 'z' ? new THREE.Matrix4().makeRotationX(Math.PI / 2) : new THREE.Matrix4();
+    for (const s of [-1, 1]) rows.push(['halo', { r: H[1] }, [0, s * H[2], 0], 0, { key: 'halo' + axis.toUpperCase(), base, noClamps: true }]); }   /* the halo part is two rings itself (r, .78 r) */
+  const A = w1ckAsm(rows, { extra }); A.frames = frames;
+  // the far LOD: the skin (coarse) + every mass as a plain block + the neon cross as flat strips
+  const G = w1ckG(); for (const c of A.cols) if (c.kind === 'mass') w1ckBox(G, c.lo, c.hi, W1CK.reg.top);
+  const P = w1ckG(); for (const [fk, F] of Object.entries(faceB)) { const M = frames[fk], Q = w1ckG(); for (const s of [-1, 1]) { w1ckStrip(Q, -21.5, s * 4.13 - .12, 21.5, s * 4.13 + .12, .5, W1CK.reg.glow); w1ckStrip(Q, s * 4.13 - .12, -21.5, s * 4.13 + .12, 21.5, .5, W1CK.reg.glow); } P.p.push(...w1ckApplyM(w1ckGeo(Q), M).attributes.position.array); }
+  const Pg = new THREE.BufferGeometry(); Pg.setAttribute('position', new THREE.Float32BufferAttribute(P.p, 3));
+  A.lod = { master: w1ckMerge([...w1ckSkin(h, r, true), w1ckGeo(G)]), pink: Pg };
+  return A; }

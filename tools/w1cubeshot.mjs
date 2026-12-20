@@ -2,10 +2,10 @@
 // sandbox (?sb=w1cube): the stand-in pad's flight -> CAPTURE -> landing on the near face (her up's turn per frame: no snap / flip), a jump + double jump on
 // every face (she stays owned), the node by touch and by shot (nodeLit fires once), and the ESCAPE + 95 m fall to the slab (landing speed, hp before / after).
 // The piece's own draws / tris (its meshes) + the whole frame's renderer.info. --frames: day + night frames to images/feedback/w1cube_*.jpg (dsf 2).
-import { createRequire } from 'module'; import { spawn } from 'child_process'; import { join, dirname } from 'path'; import { fileURLToPath } from 'url';
+import { createRequire } from 'module'; import { spawn, execFileSync } from 'child_process'; import { writeFileSync } from 'fs'; import { join, dirname } from 'path'; import { fileURLToPath } from 'url';
 const require = createRequire(import.meta.url); const pw = require('playwright');
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..'), PORT = 7700 + Math.floor(Math.random() * 90), W = ms => new Promise(r => setTimeout(r, ms));
-const FR = process.argv.includes('--frames'), only = ((process.argv.find(a => a.startsWith('--only=')) || '').split('=')[1] || '').split(',').filter(Boolean);
+const SH = { parts: [], shots: {}, prefix: 'w1cube_structure' }, FR = process.argv.includes('--frames'), only = ((process.argv.find(a => a.startsWith('--only=')) || '').split('=')[1] || '').split(',').filter(Boolean);
 const LIB = `(() => { JAX.dt = 1 / 30; const fr = () => new Promise(r => requestAnimationFrame(() => r()));
 window.__w1 = { fr, I: () => W1C.inst,
   async run(n, fn) { const out = []; for (let i = 0; i < n; i++) { if (fn && fn(i, player) === false) break; await fr(); out.push(this.snap()); } return out; },
@@ -45,6 +45,10 @@ const SHOTS = [ // [name, setup js] -- camHook views (fixed cameras) + her own c
   ['tower', `(() => { JAX.w1c.home(); const P = player, c = W1C.inst.c; DBG.camHook = cam => { const d = new THREE.Vector3(c.x - P.pos.x, 0, c.z - P.pos.z).normalize(); cam.position.copy(P.pos).addScaledVector(d, -5).add(new THREE.Vector3(1.5, 1.6, 0)); cam.lookAt(c.x + 10, c.y - 14, c.z); }; })()`],
   ['nodeface', `(() => { const I = W1C.inst, p = I.nodePos, n = I.nodeUp; DBG.camHook = cam => { cam.position.copy(p).addScaledVector(n, 26).add(new THREE.Vector3(0, 9, -14)); cam.lookAt(p); }; })()`],
   ['under', `(() => { const I = W1C.inst, c = I.c; DBG.camHook = cam => { cam.position.set(c.x + 40, c.y - 75, c.z + 50); cam.lookAt(c.x, c.y - 10, c.z); }; })()`],
+  ['onface', `(async () => { DBG.camHook = null; await __w1.dropOn('+y', 2, -15); player.yaw = camYaw = Math.PI; for (let i = 0; i < 40; i++) await __w1.fr(); })()`],
+  ['edge', `(() => { const I = W1C.inst, c = I.c; DBG.camHook = cam => { cam.position.set(c.x + 34, c.y + 30, c.z - 14); cam.lookAt(c.x + 18, c.y + 22, c.z - 2); }; })()`],
+  ['nodelit', `(() => { const I = W1C.inst; JAX.w1c.light(I, 'frame'); const p = I.nodePos, n = I.nodeUp; DBG.camHook = cam => { cam.position.copy(p).addScaledVector(n, 9).add(new THREE.Vector3(0, 4, -6)); cam.lookAt(p); }; })()`],
+  ['far', `(() => { const I = W1C.inst, c = I.c; DBG.camHook = cam => { cam.position.set(c.x + 190, c.y + 40, c.z - 150); cam.lookAt(c.x, c.y, c.z); }; })()`],
 ];
 const srv = spawn('python3', ['-m', 'http.server', String(PORT)], { cwd: ROOT, stdio: 'ignore' });
 (async () => { await W(800); const b = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -61,7 +65,10 @@ const srv = spawn('python3', ['-m', 'http.server', String(PORT)], { cwd: ROOT, s
           const off = await p.evaluate(() => window.__ev(`(() => { const a = [renderer.info.render.calls, renderer.info.render.triangles]; W1C.inst.g.visible = true; return a; })()`)); await W(1200);
           await p.evaluate(() => { const cv = document.querySelector('canvas.maincv') || document.querySelector('canvas'); for (const e of document.querySelectorAll('body *')) if (e !== cv && !e.contains(cv)) e.style.setProperty('visibility', 'hidden', 'important'); });
           const f = `images/feedback/w1cube_${name}_${night ? 'night' : 'day'}.jpg`; await p.screenshot({ path: join(ROOT, f), type: 'jpeg', quality: 82 });
-          console.log(JSON.stringify({ shot: f, frame: { draws: info[0], tris: info[1] }, pieceOff: { draws: off[0], tris: off[1] }, piece: { draws: info[0] - off[0], tris: info[1] - off[1] } })); } }
+          console.log(JSON.stringify({ shot: f, frame: { draws: info[0], tris: info[1] }, pieceOff: { draws: off[0], tris: off[1] }, piece: { draws: info[0] - off[0], tris: info[1] - off[1] } }));
+          const k = SHOTS.findIndex(x => x[0] === name); SH.parts[k] = { label: name.toUpperCase() + (name === 'far' ? ' (the far LOD)' : ''), draws: info[0] - off[0], tris: info[1] - off[1] }; (SH.shots[k] = SH.shots[k] || {})[night ? 'n' : 'd'] = join(ROOT, f); }
+        await p.evaluate(() => window.__ev(`(() => { const I = W1C.inst; if (I && I.lit) w1CubeUnlight(I); })()`)); }
+      writeFileSync(process.env.W1CK_TMP ? process.env.W1CK_TMP + '/w1cube_sheet.json' : '/tmp/w1cube_sheet.json', JSON.stringify(SH)); execFileSync('python3', [join(ROOT, 'tools/w1ck_sheet.py'), process.env.W1CK_TMP ? process.env.W1CK_TMP + '/w1cube_sheet.json' : '/tmp/w1cube_sheet.json', ROOT], { stdio: 'inherit' });
       await p.evaluate(() => window.__ev('DBG.camHook = null; W1C.night = false; TIME.mode = "DAY"; 0')); }
     for (const [name, src] of EXP) { if (FR && !only.includes(name)) continue; if (!FR && only.length && !only.includes(name)) continue; const t = Date.now();
       const r = await p.evaluate(s => window.__ev(s).then(v => JSON.stringify(v)), src).catch(e => JSON.stringify({ error: e.message.slice(0, 300) }));
