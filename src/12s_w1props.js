@@ -348,7 +348,7 @@ function w1bpCost() { const out = {}; for (const Kd of Object.values(W1BP.K)) { 
 const W1BPT_S01 = {
   lamps: { xs: [[-127, Math.PI / 2], [-101, -Math.PI / 2]], zs: [-232, -216, -200, -168, -152, -136], cols: ['cyan', 'pink'], gap: [-184, -176] },   /* (a) both frontages, heads over the street */
   fight1: { bollards: [[-125.5, -122], [-102.5, -122], [-125.5, -106], [-102.5, -106], [-124, -122], [-104, -106]], crates: [[-106, -120.5, 0], [-122, -107.5, Math.PI / 2]] },   /* (b) the crossroads corners + 2 covers, the drain clear */
-  barrier: { x: -155, z0: -123, z1: -105, barrel: [-152, -109] },   /* (c) the OPTIONAL shortcut, full width across the street west of the crossroads */
+  barrier: { x: -155, z0: -123, z1: -105, barrel: [-153.6, -110] },   /* (c) the OPTIONAL shortcut, full width across the street west of the crossroads */
   kiosk: [-100, -126, 0],   /* (d) the SE corner, off her line north */
   puddles: [[-110, -210, 0, .4], [-118.5, -160, 2, -.3], [-108, -141, 1, 1.2], [-116, -101, 3, .2]] };   /* (e) sparse */
 W1BP.s01 = (() => { try { return localStorage.getItem('jax.w1bpS01') !== 'OFF'; } catch (e) { return true; } })();
