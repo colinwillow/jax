@@ -65,7 +65,7 @@ function w1kBuild(sec, o = {}) { const T = W1KT, origin = new THREE.Vector3(...(
   const wt = T.tiers[T.tiers.length - 1], sock = new THREE.Vector2(dC.x, dC.y).multiplyScalar(T.socket.off), sockYaw = Math.atan2(lc.x - sock.x, lc.z - sock.y);
   // THE FINISHED TOWER (12s_w1kparts w1kTower): full detail near, the far LOD past W1K.lodD m (a THREE.LOD: one set drawn at a time); one material set per instance
   const mats = w1kMats(); mats.U.uTop.value = top; const tw = { T, dC, dS, lc: new THREE.Vector3(lc.x, lc.y, lc.z), ls: new THREE.Vector3(ls.x, ls.y, ls.z), sock: [sock.x, sock.y], sockYaw };
-  let emit = null; const nearG = w1kBuildMeshes((S, G) => { emit = w1kTower(S, G, Object.assign({}, tw, { lod: 0 })); }, {}, mats), farG = w1kBuildMeshes((S, G) => w1kTower(S, G, Object.assign({}, tw, { lod: 1 })), {}, mats);
+  let emit = null; const uN = [], uF = [], nearG = w1kBuildMeshes((S, G) => { emit = w1kTower(S, G, Object.assign({}, tw, { lod: 0, units: uN })); }, {}, mats), farG = w1kBuildMeshes((S, G) => w1kTower(S, G, Object.assign({}, tw, { lod: 1, units: uF })), {}, mats);
   const lod = new THREE.LOD(); lod.addLevel(nearG, 0); lod.addLevel(farG, W1K.lodD); root.add(lod); for (const c of colliders) c.m = nearG.children[0];
   // the door's collider while shut (the leaves themselves slide in the shaders: motion channel 3)
   const dw = T.door.w / 2, dz = -T.tiers[0] + T.wall / 2, dp = toW(-dw, 0, dz - T.door.t / 2), dq = toW(dw, T.door.h, dz + T.door.t / 2), doorBox = { min: dp.clone().min(dq), max: dp.clone().max(dq), m: nearG.children[0], surf: 'metal', w1core: sec };
@@ -77,7 +77,11 @@ function w1kBuild(sec, o = {}) { const T = W1KT, origin = new THREE.Vector3(...(
   // the launcher socket (piece 4 mounts its launcher here): +Z aimed (in yaw) at the cube node
   const socket = new THREE.Object3D(); socket.name = 'w1core:' + sec + ':launchSocket'; socket.position.set(sock.x, top + .35, sock.y); socket.rotation.y = sockYaw; root.add(socket); socket.userData.aim = nCube.clone();
   for (const c of colliders) STATIC.push(c); STATIC.push(doorBox);
-  const I = { sec, root, lod, nearG, farG, mats, D: {}, beams: [bA, bB, bC], UA, UB, UC, colliders, doorBox, socket, top, nodes: { cube: nCube, sphere: nSph }, exitSeg, lit: { cube: false, sphere: false }, open: false, openT: -1, kA: 0, kB: 0, kO: 0,
+  // the BREAKABLE UNITS (his rule: the OUTER pieces break -- face-bay panels, corner buttresses, ledge lips; the core, doors, shutters, screens, crown,
+  // emitters, spire, socket and the hive room stay solid): drawn by the kit until a shot / blast / melee reaches one, then CELLIFIED (w1kBreakUnit)
+  root.updateMatrixWorld(true); const units = uN.map((u, i) => { const b = u.box.clone().applyMatrix4(root.matrixWorld); return { kind: u.kind, n: u, f: uF[i], box: b, broken: false }; });
+  const bb = new THREE.Box3(); for (const u of units) bb.union(u.box); bb.expandByScalar(1);
+  const I = { sec, root, lod, nearG, farG, mats, D: {}, units, bb, brokenN: 0, beams: [bA, bB, bC], UA, UB, UC, colliders, doorBox, socket, top, nodes: { cube: nCube, sphere: nSph }, exitSeg, lit: { cube: false, sphere: false }, open: false, openT: -1, kA: 0, kB: 0, kO: 0,
     hiveAt: toW(0, 0, 0), topAt: toW(0, top, 0), doorAt: toW(0, 0, -T.tiers[0] - 4) };
   secListen(sec, 'nodeLit', d => { if (!I.gone) w1kNode(I, d.id); }); secSpotSet(sec, 'core', () => I.topAt.toArray());   /* the core beat's spot: the top deck (the layout's call: a cable from 60 m reads over the roofs); the hive spot (the layout's) = hiveAt */
   W1K.list.push(I); return { root, launchSocket: socket, colliders, hiveAt: I.hiveAt, doorAt: I.doorAt, state: () => w1kState(I), light: id => w1kNode(I, id), reset: () => w1kReset(I), dispose: () => w1kDispose(I), I }; }
@@ -99,6 +103,27 @@ function w1kTick(I, dt) { const e = (k, on, r) => on ? Math.min(1, k + dt / r) :
   w1kDrive(I.mats.U, { a: I.kA >= 1, b: I.kB >= 1, open: I.open }, I.D, dt);   /* the bolts retract, then the leaves part (3 s): 12s_w1kparts */
   I.kO = I.mats.U.uO.value; I.UC.uOn.value = I.kO; for (const U of [I.UA, I.UB, I.UC]) U.uT.value = clock; }
 W1K.stat = () => { let draws = 0, tris = 0, far = 0; for (const I of W1K.list) { for (const m of [...I.nearG.children, ...I.beams]) { draws++; tris += (m.geometry.index ? m.geometry.index.count : m.geometry.getAttribute('position').count) / 3; } for (const m of I.farG.children) far += m.geometry.index.count / 3; } return { n: W1K.list.length, draws, tris: Math.round(tris), far: Math.round(far), perInstance: W1K.list.length ? { draws: draws / W1K.list.length, tris: Math.round(tris / W1K.list.length) } : null }; };
+// ---- BREAKING (the cube piece's pattern, on the game's own block system: 01 addCell / the carve of 03 explode, 09 bulletHit, melSweep). A unit is drawn by the
+// tower's merged kit meshes (0 cells) until something reaches it; then its kit vertex ranges (near AND far LOD, stone + glow: whatever sits on it goes with it)
+// collapse, and its volume is laid as .5 m cells of the cube's shared purple stone family ('w1cube', 05zo w1cFam: no new program, warmed in World 1's
+// sandboxes), ANCHORED (ANCHSID: a blown-out panel never drags the tower down); then the game's own carve takes the hit. The tier colliders stay: what she
+// stands on never goes. Nothing rebuilds itself (RESET in the sandbox rebuilds the instance). Switch: perf DEBUG W1 CORE BREAKABLE (jax.w1kbrk).
+W1K.brk = (() => { try { return localStorage.getItem('jax.w1kbrk') !== '0'; } catch (e) { return true; } })(); W1K.cellsN = 0; W1K.cellMs = 0;
+function w1kBlank(m, a, b) { if (!m || b <= a) return; const P = m.geometry.attributes.position, A = P.array, x = A[a * 3], y = A[a * 3 + 1], z = A[a * 3 + 2]; for (let i = a; i < b; i++) { A[i * 3] = x; A[i * 3 + 1] = y; A[i * 3 + 2] = z; } P.needsUpdate = true; }
+function w1kBreakUnit(I, U) { if (U.broken || typeof addCell !== 'function') return 0; const t0 = performance.now(); U.broken = true; I.brokenN++;
+  for (const [G, r] of [[I.nearG, U.n], [I.farG, U.f]]) { if (!r) continue; const M = G.userData.meshes; w1kBlank(M.S, r.s0, r.s1); w1kBlank(M.G, r.g0, r.g1); }
+  const fam = typeof w1cFam === 'function' ? (w1cFam(), 'w1cube') : 'base', sid = nextSid++; ANCHSID.add(sid); U.sid = sid; let n = 0; const b = U.box;
+  const i0 = Math.round(b.min.x / CELL), i1 = Math.round(b.max.x / CELL), j0 = Math.round(b.min.y / CELL), j1 = Math.round(b.max.y / CELL), k0 = Math.round(b.min.z / CELL), k1 = Math.round(b.max.z / CELL);
+  for (let j = j0; j < Math.max(j1, j0 + 1); j++) for (let i = i0; i < Math.max(i1, i0 + 1); i++) for (let k = k0; k < Math.max(k1, k0 + 1); k++) { const K = key(i, j, k); if (!cells.has(K)) { addCell(i, j, k, 0x8a72b8, sid, fam); if (cells.has(K)) n++; } }
+  try { cellsDirty(); } catch (e) {} U.cells = n; W1K.cellsN += n; const ms = performance.now() - t0; W1K.cellMs = Math.max(W1K.cellMs, ms); W1K.lastBreak = { kind: U.kind, cells: n, ms: +ms.toFixed(1) }; return n; }
+function w1kBreakAt(p, R) { if (!W1K.brk) return 0; let n = 0; for (const I of W1K.list) { if (!I.units || I.bb.distanceToPoint(p) > R) continue; for (const U of I.units) if (!U.broken && U.box.distanceToPoint(p) <= R) n += w1kBreakUnit(I, U); } return n; }
+const w1kNearUnit = (p, R) => { for (const I of W1K.list) { if (!I.units || I.bb.distanceToPoint(p) > R) continue; for (const U of I.units) if (U.box.distanceToPoint(p) <= R) return U; } return null; };
+/* a round reaching the shell: the unit turns to cells, and the round is carried .5 m on (the panels stand .3 m inside the tier's collider face) so the carve takes it */
+bulletHit = (f => function (p, dir) { try { if (W1K.brk && W1K.list.length && p) { w1kBreakAt(p, .6); if (dir && w1kNearUnit(p, .6)) arguments[0] = p.clone().addScaledVector(dir, .5); } } catch (e) {} return f.apply(this, arguments); })(bulletHit);
+explode = (f => function (p, R = 2.3) { try { if (W1K.brk && W1K.list.length && p) w1kBreakAt(p, R + .5); } catch (e) {} return f.apply(this, arguments); })(explode);
+melSweep = (f => function (m) { try { if (W1K.brk && W1K.list.length) { const P = player, w = GF.local ? gfW(P.pos, new THREE.Vector3()) : P.pos; w1kBreakAt(w, 2.2); } } catch (e) {} return f.apply(this, arguments); })(melSweep);
+function w1kSbRebuild() { const I = W1K.inst && W1K.inst.I; if (!I) return; for (const U of I.units) if (U.sid) { for (const K of [...(structs.get(U.sid) || [])]) { const c = cells.get(K); if (c) removeCell(c); } ANCHSID.delete(U.sid); }
+  try { cellsDirty(); } catch (e) {} W1K.cellsN = 0; w1kDispose(I); W1K.inst = w1kBuild('w1sb', W1K.sbArgs); }
 // ---------------------------------------------------------------- THE SANDBOX (?sb=w1core): a deck in the sky, one instance, mock neighbours, two node plates
 function w1kSbBuild() { W1K.built = true; const P = player, Y = groundUnder(P.pos.x, P.pos.z, P.pos.y + 1) + W1K.padY, c = new THREE.Vector3(P.pos.x, Y, P.pos.z), S = 140, Th = 2;
   const tex = typeof GTEX !== 'undefined' && GTEX.plate ? GTEX.plate.clone() : null; if (tex) { tex.needsUpdate = true; tex.repeat.set(S / 4, S / 4); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; }
@@ -111,7 +136,7 @@ function w1kSbBuild() { W1K.built = true; const P = player, Y = groundUnder(P.po
   const nf = (cc, R, box) => { const v = new THREE.Vector3(c.x, Y + 60, c.z).sub(cc); if (box) { const a = Math.abs(v.x) > Math.abs(v.z) ? new THREE.Vector3(Math.sign(v.x) * R, 0, 0) : new THREE.Vector3(0, 0, Math.sign(v.z) * R); return cc.clone().add(a); } return cc.clone().addScaledVector(v.normalize(), R); };
   const nCube = nf(cube.position, 24, true), nSph = nf(sph.position, 40, false), seg = new THREE.Vector3(...w(48, 0, 64));
   const segM = new THREE.Mesh(new THREE.BoxGeometry(6, 1.2, 3), new THREE.MeshStandardMaterial({ color: 0x4a4258, roughness: .7 })); segM.position.copy(seg).setY(Y + .6); scene.add(segM);
-  W1K.inst = w1kBuild('w1sb', { origin: [c.x, Y, c.z], rotY: 0, nodes: { cube: nCube.toArray(), sphere: nSph.toArray() }, exitSeg: seg.clone().setY(Y + 1.2).toArray() });
+  W1K.sbArgs = { origin: [c.x, Y, c.z], rotY: 0, nodes: { cube: nCube.toArray(), sphere: nSph.toArray() }, exitSeg: seg.clone().setY(Y + 1.2).toArray() }; W1K.inst = w1kBuild('w1sb', W1K.sbArgs);
   // the node plates: step on one = nodeLit as the cube / sphere piece will send it (pink frame, square: no disc)
   W1K.plates = [['cube', -14, -38], ['sphere', 14, -38]].map(([id, x, z]) => { const g = new THREE.Group(); g.position.set(...w(x, 0, z)); scene.add(g);
     const fr = new THREE.Mesh(new THREE.BoxGeometry(3.2, .18, 3.2), new THREE.MeshStandardMaterial({ color: 0x2a2434, roughness: .6 })); fr.position.y = .09; g.add(fr);
@@ -130,7 +155,9 @@ setTimeout(() => { if (window.JAX) window.JAX.w1core = { W1K, W1KT, build: w1kBu
   const btn = (lab, fn) => { const b = document.createElement('button'), l = () => b.textContent = typeof lab === 'function' ? lab() : lab; l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); fn(); l(); }); perfRow('DEBUG', b); return l; };
   btn('W1 CORE: LIGHT THE CUBE NODE', () => w1kEmit('nodeLit', 'w1sb', 'cube')); btn('W1 CORE: LIGHT THE SPHERE NODE', () => w1kEmit('nodeLit', 'w1sb', 'sphere')); btn('W1 CORE: RESET (dead, door shut)', () => W1K.inst && W1K.inst.reset());
   btn(() => 'W1 CORE FOG: ' + (W1K.fog ? 'SPACE (pushed out to 700 m)' : 'GAME (the live fog)'), () => { W1K.fog = !W1K.fog; });
-  const st = btn(() => { const s = W1K.stat(); return 'W1 CORE: ' + (W1K.inst ? W1K.inst.state().toUpperCase() : '-') + ' · ' + s.draws + ' draws · ' + (s.tris / 1000).toFixed(1) + 'k tris' + (W1K.err ? ' · ERR ' + W1K.err : ''); }, () => {}); setInterval(st, 1000); }, 0);
+  btn(() => 'W1 CORE BREAKABLE: ' + (W1K.brk ? 'ON (the outer panels, corners, lips break into cells)' : 'OFF (all solid)'), () => { W1K.brk = !W1K.brk; try { localStorage.setItem('jax.w1kbrk', W1K.brk ? '1' : '0'); } catch (e) {} });
+  btn('W1 CORE: REBUILD (the broken blocks back)', () => w1kSbRebuild());
+  const st = btn(() => { const s = W1K.stat(); return 'W1 CORE: ' + (W1K.inst ? W1K.inst.state().toUpperCase() : '-') + ' · ' + s.draws + ' draws · ' + (s.tris / 1000).toFixed(1) + 'k tris' + (W1K.inst && W1K.inst.I.brokenN ? ' · broken ' + W1K.inst.I.brokenN + ' (' + W1K.cellsN + ' cells, worst ' + W1K.cellMs.toFixed(1) + ' ms)' : '') + (W1K.err ? ' · ERR ' + W1K.err : ''); }, () => {}); setInterval(st, 1000); }, 0);
 // ---- the BEAM's warm-up: one tiny beam drawn under the loader (with the kit's warm group, 12s_w1kparts): its program exists before play
 const W1KBWARM = { g: null }; try { const U = { uOn: { value: 0 }, uT: { value: 0 }, uLen: { value: 1 } }, m = w1kBeam(new THREE.Vector3(0, -4100, 0), new THREE.Vector3(0, -4099, 0), 0, U, Object.assign({}, W1KT, { beam: Object.assign({}, W1KT.beam, { segs: 2 }) }));
   m.frustumCulled = false; scene.add(m); W1KBWARM.g = m; setTimeout(function drop() { if (typeof WARMUP !== 'undefined' && (WARMUP.hold || selecting)) { setTimeout(drop, 2000); return; } setTimeout(() => scene.remove(m), 4000); }, 6000); } catch (e) { W1K.err = 'beam warm ' + e.message; }

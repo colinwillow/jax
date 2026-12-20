@@ -183,7 +183,7 @@ const W1KSUBS = {
   // A FACE BAY (w x h of a tier face; origin = its base centre on the face plane, +Z out): stone panels across, the pink band under the ledge, and (screen)
   // a glyph screen behind two ARMOUR SHUTTERS that slide apart as its side powers (motion channel side + 1)
   bay(S, G, o = {}) { const w = o.w ?? 12, h = o.h ?? 10, side = o.side ?? 0, L = o.lod | 0, n = Math.max(1, Math.round(w / 5)), pw = w / n;
-    for (let i = 0; i < n; i++) { S.at(-w / 2 + pw * (i + .5), 0, 0); W1KPARTS.panel(S, G, { w: pw, h: h - 1.25, d: 1, lod: L, seed: (o.seed || 0) + i * 7 }); S.pop(); }
+    for (let i = 0; i < n; i++) { const u = o.units ? w1kUnit(S, G, 'panel') : null; S.at(-w / 2 + pw * (i + .5), 0, 0); W1KPARTS.panel(S, G, { w: pw, h: h - 1.25, d: 1, lod: L, seed: (o.seed || 0) + i * 7 }); S.pop(); if (u) o.units.push(u.end()); }   /* each panel: a BREAKABLE unit */
     S.at(0, h - .85, 0); G.at(0, h - .85, 0); W1KPARTS.band(S, G, { len: w, side, lod: L }); S.pop(); G.pop();
     if (o.screen) { const sw = 3.2, y = h * .45; S.at(0, y, .25); G.at(0, y, .25); W1KPARTS.screen(S, G, { w: sw, side, round: o.round, lod: L, seed: (o.seed || 0) + 3 }); S.pop(); G.pop();
       for (const sx of [-1, 1]) { S.at(sx * .82, y, .45); S.move(sx * 1.75, 0, 0, side + 1); W1KPARTS.shutter(S, G, { w: 1.62, h: 3.3, lod: L, seed: 5 + sx }); S.still(); S.pop(); } } },
@@ -230,16 +230,16 @@ function w1kTower(S, G, o) { const T = o.T, H = T.tierH, n = T.tiers.length, top
   const FACES = [[0, 1], [1, 0], [0, -1], [-1, 0]];
   for (let k = 0; k < n; k++) { const w = T.tiers[k], y0 = k * H, Lf = 2 * (w - 2.3);
     // CORNERS
-    for (const [sx, sz, yw] of [[1, 1, 0], [-1, 1, -Math.PI / 2], [-1, -1, Math.PI], [1, -1, Math.PI / 2]]) { S.at(sx * (w - 1.1), y0, sz * (w - 1.1), yw); G.at(sx * (w - 1.1), y0, sz * (w - 1.1), yw); W1KSUBS.corner(S, G, { h: H, lod: L, seed: k * 4 + sx + sz }); S.pop(); G.pop(); }
+    for (const [sx, sz, yw] of [[1, 1, 0], [-1, 1, -Math.PI / 2], [-1, -1, Math.PI], [1, -1, Math.PI / 2]]) { const u = o.units ? w1kUnit(S, G, 'corner') : null; S.at(sx * (w - 1.1), y0, sz * (w - 1.1), yw); G.at(sx * (w - 1.1), y0, sz * (w - 1.1), yw); W1KSUBS.corner(S, G, { h: H, lod: L, seed: k * 4 + sx + sz }); S.pop(); G.pop(); if (u) o.units.push(u.end()); }
     // FACES: the door set on the base's -Z face; bays of <= 12 m elsewhere, the middle bay of tiers 1 / 3 / 5 carrying a screen (round up top)
     for (const [nx, nz] of FACES) { const yw = Math.atan2(nx, nz), fx = nx * (w - .3), fz = nz * (w - .3); S.at(fx, y0, fz, yw); G.at(fx, y0, fz, yw);
       if (k === 0 && nz === -1) W1KSUBS.doorSet(S, G, { w: T.door.w, h: T.door.h, lod: L });
       else { const nb = Math.max(1, Math.ceil(Lf / 12)), bw = Lf / nb, mid = (nb - 1) / 2, scr = k === 1 || k === 3 || k === 5;
         for (let i = 0; i < nb; i++) { const bx = -Lf / 2 + bw * (i + .5), wx = fx + Math.cos(yw) * bx, wz = fz - Math.sin(yw) * bx;
-          S.at(bx, 0, 0); G.at(bx, 0, 0); W1KSUBS.bay(S, G, { w: bw, h: H, side: sideAt(wx, wz), screen: scr && Math.abs(i - mid) < .6, round: k === n - 1, lod: L, seed: k * 31 + i * 7 + nx * 3 + nz }); S.pop(); G.pop(); } }
+          S.at(bx, 0, 0); G.at(bx, 0, 0); W1KSUBS.bay(S, G, { w: bw, h: H, side: sideAt(wx, wz), screen: scr && Math.abs(i - mid) < .6, round: k === n - 1, lod: L, seed: k * 31 + i * 7 + nx * 3 + nz, units: o.units }); S.pop(); G.pop(); } }
       S.pop(); G.pop();
       // the LEDGE EDGE on this tier's top (the top deck's too)
-      S.at(nx * w, y0 + H, nz * w, yw); G.at(nx * w, y0 + H, nz * w, yw); W1KSUBS.ledge(S, G, { len: 2 * w + .4, side: sideAt(nx, nz), lod: L, hh: y0 + H }); S.pop(); G.pop(); } }
+      { const u = o.units ? w1kUnit(S, G, 'lip') : null; S.at(nx * w, y0 + H, nz * w, yw); G.at(nx * w, y0 + H, nz * w, yw); W1KSUBS.ledge(S, G, { len: 2 * w + .4, side: sideAt(nx, nz), lod: L, hh: y0 + H }); S.pop(); G.pop(); if (u) o.units.push(u.end()); } } }
   // THE CROWN on the top deck: emitters on the pylons nearest each node, aimed at it; the spire set back from the launcher; the socket
   const s = T.tiers[n - 1], ps = 1.4, near = d => { let b = null, bd = -9; for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const q = new THREE.Vector2(sx, sz).normalize().dot(d); if (q > bd) { bd = q; b = [sx, sz]; } } return b; };
   const used = { A: near(dC), B: near(dS) }; if (used.A[0] === used.B[0] && used.A[1] === used.B[1]) used.B = [used.A[0], -used.A[1]];
@@ -249,11 +249,13 @@ function w1kTower(S, G, o) { const T = o.T, H = T.tierH, n = T.tiers.length, top
   // THE HIVE ROOM inside the base (finished)
   W1KSUBS.room(S, G, { r: T.tiers[0] - T.wall, h: inH, lod: L });
   return out; }
+// a BREAKABLE UNIT's vertex ranges (stone + glow, contiguous: everything built between start and end -- what sits on it goes with it), and its local box
+function w1kUnit(S, G, kind) { const s0 = S.nv(), g0 = G.nv(); return { end() { const s1 = S.nv(), g1 = G.nv(), P = S.P, b = new THREE.Box3(), v = new THREE.Vector3(); for (let i = s0; i < s1; i++) b.expandByPoint(v.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2])); return { kind, s0, s1, g0, g1, box: b }; } }; }
 // build a sub-assembly (or a part) into its meshes: STONE (static, casts shadows), MOVING stone (no shadow: its shadow would stay shut), GLOW; the bounce baked
 function w1kBuildMeshes(fn, o, mats) { const S = w1kAcc(false), Mv = w1kAcc(false), G = w1kAcc(true);
   const S2 = new Proxy(S, { get: (t, k) => k === 'poly' ? (pts, uvs, e) => (t.mo[3] ? Mv : t).poly.call(t.mo[3] ? Mv : t, pts, uvs, e) : k === 'push' || k === 'pop' || k === 'at' ? (...a) => { Mv[k](...a); return t[k](...a), S2; } : k === 'move' ? (...a) => { Mv.move(...a); t.move(...a); return S2; } : k === 'still' ? () => { Mv.still(); t.still(); return S2; } : t[k] });
   fn(S2, G, o); w1kBounce(S, G.lights); w1kBounce(Mv, G.lights); const out = new THREE.Group(); let tris = 0, draws = 0;
-  for (const [A, mat, sh] of [[S, mats.stone, 1], [Mv, mats.stone, 0], [G, mats.glow, 0]]) { const g = A.done(); if (!g) continue; const m = new THREE.Mesh(g, mat); m.castShadow = !!sh; m.receiveShadow = mat === mats.stone; out.add(m); tris += g.index.count / 3; draws++; }
+  out.userData.meshes = {}; for (const [A, mat, sh, nm] of [[S, mats.stone, 1, 'S'], [Mv, mats.stone, 0, 'M'], [G, mats.glow, 0, 'G']]) { const g = A.done(); if (!g) continue; const m = new THREE.Mesh(g, mat); m.castShadow = !!sh; m.receiveShadow = mat === mats.stone; out.add(m); out.userData.meshes[nm] = m; tris += g.index.count / 3; draws++; }
   out.userData.cost = { draws, tris: Math.round(tris) }; return out; }
 // ---- THE TWO MASTERS (per tower instance a clone: one program each, its own 4 state floats)
 function w1kU() { return { uA: { value: 0 }, uB: { value: 0 }, uO: { value: 0 }, uT: { value: 0 }, uTop: { value: 60 }, uSA: { value: 0 }, uSB: { value: 0 }, uDo: { value: 0 }, uBo: { value: 0 }, uPr: { value: 0 }, uPr2: { value: 0 } }; }

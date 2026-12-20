@@ -5,7 +5,7 @@
 import { createRequire } from 'module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 import { spawn } from 'child_process'; import path from 'path'; import fs from 'fs';
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..'), out = path.resolve(process.argv[2] || '.'), climb = process.argv.includes('--climb'), shots = !process.argv.includes('--noshots'); fs.mkdirSync(out, { recursive: true });
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..'), out = path.resolve(process.argv[2] || '.'), climb = process.argv.includes('--climb'), brk = process.argv.includes('--break'), shots = !process.argv.includes('--noshots'); fs.mkdirSync(out, { recursive: true });
 const port = 9600 + Math.floor(Math.random() * 90), srv = spawn('python3', ['-m', 'http.server', String(port)], { cwd: root, stdio: 'ignore' }); await new Promise(r => setTimeout(r, 800));
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 try { const p = await b.newPage({ viewport: { width: 960, height: 600 } }); const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { const t = m.text(); if (/Shader Error|ERROR: 0:|w1core/.test(t)) errs.push(t.slice(0, 300)); });
@@ -32,6 +32,16 @@ try { const p = await b.newPage({ viewport: { width: 960, height: 600 } }); cons
       await p.waitForFunction(() => { const I = JAX.w1core.W1K.inst.I; return I.open && I.kO >= 1; }, null, { timeout: 120000, polling: 500 }); await shoot('open_far' + tag, 'far'); await shoot('open_base' + tag, 'base'); await shoot('open_arc' + tag, 'arc');
       if (!night) R.beamC = await p.evaluate(() => { const m = JAX.w1core.W1K.inst.I.beams[2], U = JAX.w1core.W1K.inst.I.UC; return { vis: m.visible, inScene: !!m.parent, on: U.uOn.value, len: U.uLen.value, bs: m.geometry.boundingSphere && [m.geometry.boundingSphere.center.toArray().map(v => +v.toFixed(1)), +m.geometry.boundingSphere.radius.toFixed(1)], deck: JAX.w1core.W1K.deck.c.toArray().map(v => +v.toFixed(1)) }; }); }
     await p.evaluate(() => { window.__cam = null; JAX.w1core.reset(); __ev(`TIME.mode = 'DAY'`); }); }
+  if (brk) { // BREAKABLES: blasts at a face-bay panel (tier 1), a corner buttress (the base) and a ledge lip (20 m), frames before / after, cells + ms, compiles
+    if (!shots) await p.evaluate(() => { const st = document.createElement('style'); st.textContent = 'body > *:not(canvas) { visibility: hidden !important; }'; document.head.appendChild(st);
+      const J = window.JAX, Rr = J.renderer, r0 = Rr.render.bind(Rr); Rr.render = (sc, cam) => { if (cam === J.camera && window.__cam) { const [q, l, f] = window.__cam; cam.position.set(...q); cam.lookAt(...l); cam.fov = f; cam.far = 3000; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); } return r0(sc, cam); }; });
+    const cam = [[C[0] - 22, C[1] + 14, C[2] - 52], [C[0] - 4, C[1] + 11, C[2]], 55];
+    await p.evaluate(c => { window.__cam = c; __ev(`TIME.mode = 'DAY'`); }, cam); await p.waitForTimeout(3000); await p.screenshot({ path: path.join(out, 'w1core_break_before.png') });
+    R.brk = await p.evaluate(async C => { const c0 = __ev('CPROG.n'), out = []; for (const [x, y, z] of [[-6, 14, -13.4 - .5], [13.6, 5, -14.6], [-4, 19.8, -15.2], [6, 13, -13.9]]) { const P = new JAX.THREE.Vector3(C[0] + x, C[1] + y, C[2] + z); __ev('explode')(P, 2.3, 1); for (let i = 0; i < 3; i++) await new Promise(r => requestAnimationFrame(r)); out.push(__ev('JSON.stringify(W1K.lastBreak || null)')); }
+      for (let i = 0; i < 30; i++) await new Promise(r => requestAnimationFrame(r)); return { blasts: out, broken: __ev('W1K.inst.I.brokenN'), units: __ev('W1K.inst.I.units.length'), cells: __ev('W1K.cellsN'), worstMs: __ev('W1K.cellMs'), cprog: [c0, __ev('CPROG.n')], stat: JAX.w1core.stat() }; }, C);
+    await p.waitForTimeout(2500); await p.screenshot({ path: path.join(out, 'w1core_break_after.png') });
+    await p.evaluate(c => { window.__cam = [[c[0] + 14, c[1] + 9, c[2] - 30], [c[0] + 4, c[1] + 9, c[2] - 14], 50]; }, C); await p.waitForTimeout(2500); await p.screenshot({ path: path.join(out, 'w1core_break_close.png') });
+    await p.evaluate(() => { window.__cam = null; }); log('break'); }
   if (climb) { // the climb: south face, x = -10 (off the door), from 8 m back
     R.climb = await p.evaluate(() => __ev(`(async () => { const P = player, c = W1K.deck.c, Y = W1K.deck.Y; JAX.dt = 1 / 30; for (const k in keys) keys[k] = false; let evOpen = 0; window.addEventListener('sec:coreOpen', e => { if (e.detail.sec === 'w1sb') evOpen++; });
       P.pos.set(c.x - 10, Y + .01, c.z - 23); P.vel.set(0, 0, 0); P.yaw = camYaw = 0; P.grounded = true; P.wr = null; JET.fuel = 0; W1K.home.hold = 0;
