@@ -53,7 +53,7 @@ function slFx(P, up) { try { sfxSet('whoosh', .55, 1.1, 1.3); sfxSet('ping', .25
   const G = new THREE.Group(), cy = new THREE.MeshBasicMaterial({ color: new THREE.Color(.4, 2.4, 3), toneMapped: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), pk = cy.clone(); pk.color.setRGB(3, .6, 1.8);
   const hs = Math.hypot(P.vel.x, P.vel.z) || 1, fx = P.vel.x / hs, fz = P.vel.z / hs; let sd = SLAUNCH.n * 7;
   for (let i = 0; i < 14; i++) { sd = (sd * 16807) % 2147483647; const r1 = sd / 2147483647; sd = (sd * 16807) % 2147483647; const r2 = sd / 2147483647; const m = new THREE.Mesh(_slLine, i % 3 ? cy : pk); m.position.set((r1 - .5) * 1.1, .2 + r2 * 1.5, -.6 - r1 * .8); m.scale.set(1, 1, 1.2 + r2 * 2.2); G.add(m); }
-  const ring = new THREE.Mesh(_slRing, cy.clone()); ring.position.set(0, .7, .2); G.add(ring);
+  const ring = new THREE.Mesh(_slRing, cy.clone()); ring.position.set(0, .7, .2); G.add(ring); if (typeof SHKFX !== 'undefined' && SHKFX.mode === 'NEW') { ring.visible = false; try { shockNew(P.pos.clone().setY(P.pos.y + .4), { kind: 'shock', r: 1.2, normal: up ? new THREE.Vector3(fx, 0, fz) : null, tint: [.6, 1.6, 2] }); } catch (e) {} }   /* (03c SHOCKWAVE FX: NEW) no flat ring: the dust + ripple burst */
   G.position.copy(P.pos); G.rotation.y = Math.atan2(fx, fz); if (up) { G.rotation.x = -Math.PI / 2; } scene.add(G); SLAUNCH.fx.push({ G, t: 0, ring, mats: [cy, pk, ring.material] }); }
 const _slLine = new THREE.BoxGeometry(.035, .035, 1), _slRing = new THREE.TorusGeometry(.7, .05, 6, 28);
 function slaunchTick(P, dt) { for (let i = SLAUNCH.fx.length - 1; i >= 0; i--) { const F = SLAUNCH.fx[i]; F.t += dt; const k = F.t / .55;

@@ -59,7 +59,29 @@ RFX.single = (kind = 'mark', o = {}) => { const g = rfxGeo(1, !!o.ground), m = n
 const _rfQ = new THREE.Quaternion(), _rfZ = new THREE.Vector3(0, 0, 1), _rfM = new THREE.Matrix4(), _rfS = new THREE.Vector3();
 // a one-shot ring at p: kind 'shock' | 'impact' | 'pulse'; r = final radius (m); T = life (s); normal = the ring's axis (null: faces the camera);
 // tint = [r, g, b] multiplier; sparks = how many shaped sparks it throws off as it dissolves
-function ringFx(p, o = {}) { if (RFX.live.length >= RFX.N - 1) RFX.live.shift();
+/* (Colin, game-wide: 'NO FLAT 2-D RINGS -- whether it's a smash down or a shockwave, we always put this 2-D ring in and I hate it. It should be a sprite, a particle
+   effect, a ripple, a deformation ... just not a 2-D ring') SHOCKWAVE FX: NEW (default) -- every ONE-SHOT ring (ringFx: the shock / impact / pulse rings of blasts,
+   landings, slams, launchers, drops, pickups, enemies, the bike, the slide launch, the styled bursts) becomes shockNew: pooled dust thrown OUT along the ring's plane
+   (the ground for a ground ring), a few sparks, and a short screen-space ripple (03b's warp rings: a deformation, not a disc) -- the same budget (pooled puffs /
+   sparks, no meshes). Persistent rings (RFX.single: reticles, beacons, pad markers) are telegraphs, untouched. OLD RINGS = as before. */
+var SHKFX = { mode: (() => { try { return localStorage.getItem('jax.shkfx') === 'OLD' ? 'OLD' : 'NEW'; } catch (e) { return 'NEW'; } })(), n: 0 };
+const _shkN = new THREE.Vector3(), _shkA = new THREE.Vector3(), _shkB = new THREE.Vector3(), _shkV = new THREE.Vector3();
+function shockNew(p, o = {}) { SHKFX.n++; const kind = o.kind || 'shock', imp = kind === 'impact', r = Math.max(.3, o.r || (imp ? .6 : 2)), tint = o.tint || [1, 1, 1];
+  const n = _shkN.copy(o.normal || (typeof gravDir === 'function' ? gravDir(new THREE.Vector3(0, 1, 0)) : new THREE.Vector3(0, 1, 0))).normalize();
+  _shkA.set(Math.abs(n.y) < .9 ? 0 : 1, Math.abs(n.y) < .9 ? 1 : 0, 0).cross(n).normalize(); _shkB.crossVectors(n, _shkA).normalize();
+  const cnt = Math.round(Math.min(imp ? 8 : 16, (imp ? 4 : 7) + r * 3)), sp = (imp ? 2.5 : 3.2) * Math.sqrt(r) + 1.5, hot = c => Math.min(1, c);
+  const c0 = new THREE.Color(.55 * hot(tint[0]), .5 * hot(tint[1]), .45 * hot(tint[2])), dust = c0.getHex(), dust2 = new THREE.Color(.22, .2, .24).getHex();
+  for (let i = 0; i < cnt; i++) { const a = (i / cnt) * 6.2832 + Math.random() * .4, ca = Math.cos(a), sa = Math.sin(a), s = sp * (.75 + Math.random() * .5);
+    _shkV.copy(_shkA).multiplyScalar(ca * s).addScaledVector(_shkB, sa * s).addScaledVector(n, .4 + Math.random() * .9);   /* OUT along the plane, a little lift */
+    try { puff(p.clone().addScaledVector(_shkA, ca * .15).addScaledVector(_shkB, sa * .15), _shkV.clone(), (imp ? .35 : .55) + Math.random() * .3, .25 + r * .08, .7 + r * .35, dust, dust2, false, .55, 2.6, .4); } catch (e) {} }
+  const ns = o.sparks != null ? Math.min(o.sparks, 10) : (imp ? 4 : 6); for (let i = 0; i < ns; i++) { const a = Math.random() * 6.2832, s = sp * (1.2 + Math.random());
+    _shkV.copy(_shkA).multiplyScalar(Math.cos(a) * s).addScaledVector(_shkB, Math.sin(a) * s).addScaledVector(n, 1 + Math.random() * 2);
+    try { spark(p.clone(), _shkV.clone(), .25 + Math.random() * .25, .1 + Math.random() * .08, 0, [Math.min(2.6, tint[0] * 2), Math.min(2.6, tint[1] * 2), Math.min(2.6, tint[2] * 2)]); } catch (e) {} }
+  try { if (typeof WRINGS !== 'undefined' && !imp) { WRINGS.push({ p: p.clone(), t: 0, life: .35, str: Math.min(1.4, .45 + r * .25), v: 6 + r * 2, w: .35 + r * .05 }); if (WRINGS.length > 16) WRINGS.shift(); } } catch (e) {}   /* the ripple: a screen-space deformation */
+  return null; }
+setTimeout(() => { if (window.JAX) window.JAX.shkfx = SHKFX; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'SHOCKWAVE FX: ' + (SHKFX.mode === 'NEW' ? 'NEW (dust + sparks + a ripple, no flat rings)' : 'OLD RINGS'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SHKFX.mode = SHKFX.mode === 'NEW' ? 'OLD' : 'NEW'; try { localStorage.setItem('jax.shkfx', SHKFX.mode); } catch (er) {} l(); }); perfRow('LOOK', b); }, 0);
+function ringFx(p, o = {}) { if (SHKFX.mode === 'NEW') return shockNew(p, o); if (RFX.live.length >= RFX.N - 1) RFX.live.shift();
   const kind = o.kind || 'shock', R = { p: p.clone(), kind: RFX.kinds[kind] ?? 0, r: o.r || 1, T: o.T || (kind === 'impact' ? .22 : kind === 'pulse' ? 1.2 : .45), t: 0, n: o.normal ? o.normal.clone().normalize() : null,
     tint: o.tint || [1, 1, 1], seed: Math.random(), sp: o.sparks ?? (kind === 'shock' ? 10 : 0), a: o.a ?? 1 }; RFX.live.push(R); return R; }
 function ringTick(dt) { RFX.mat.uniforms.uT.value = clock; const P = RFX.pool, A = P.geometry.attributes; let n = 0;

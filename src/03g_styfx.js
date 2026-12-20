@@ -19,12 +19,12 @@ const STY = { on: (() => { try { return localStorage.getItem('jax.nadefx') !== '
   const crown = up(new THREE.CylinderGeometry(1, 1, 1, 28, 3, true).translate(0, .5, 0), 2);
   const G = mergeGeometries([dome, ring, crown]); G.computeBoundingSphere();
   G.setAttribute('aAge', new THREE.InstancedBufferAttribute(new Float32Array(STY.N), 1)); G.setAttribute('aSeed', new THREE.InstancedBufferAttribute(new Float32Array(STY.N), 1)); G.setAttribute('aCut', new THREE.InstancedBufferAttribute(new Float32Array(STY.N).fill(-9), 1));
-  STY.mat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, toneMapped: false, fog: false,
-    vertexShader: `attribute float aL; attribute float aAge; attribute float aSeed; attribute float aCut; varying vec3 vO; varying float vL, vT, vS, vY, vC;
+  STY.mat = new THREE.ShaderMaterial({ uniforms: { uNoRing: { value: 0 } }, side: THREE.DoubleSide, toneMapped: false, fog: false,
+    vertexShader: `uniform float uNoRing; attribute float aL; attribute float aAge; attribute float aSeed; attribute float aCut; varying vec3 vO; varying float vL, vT, vS, vY, vC;
       float eo(float x) { x = clamp(x, 0., 1.); return 1. - (1. - x) * (1. - x) * (1. - x); }
       void main() { vO = position; vL = aL; vT = aAge; vS = aSeed; vC = aCut; vec3 p = position; float t = aAge;
         if (aL < .5) { float s = eo(t / .16) * mix(1., .15, smoothstep(.5, 1., t)); p *= vec3(s, s * mix(1.05, .75, t), s); }       /* DOME: swell, hold, shrink to a point */
-        else if (aL < 1.5) { p.xz *= .25 + 1.75 * eo(t / .6); }                                                                       /* RING: races out */
+        else if (aL < 1.5) { p.xz *= (.25 + 1.75 * eo(t / .6)) * (1. - uNoRing); }   /* (03c SHOCKWAVE FX: NEW) no flat ring: collapsed away */                                                                       /* RING: races out */
         else { float r = .9 + .55 * eo(t / .4), h = 1.35 * eo(t / .25) * (1. - .4 * smoothstep(.5, 1., t)); p.xz *= r; p.y *= h; }  /* CROWN: shoots up round the dome, widens */
         if (aL > .5 && aCut > -5.) p.y += aCut;   /* the ring + crown stand ON the surface plane (aCut below the burst's centre); (his, on 1753) an AIR burst keeps them, through its centre */
         vY = p.y;
@@ -66,7 +66,7 @@ const STY = { on: (() => { try { return localStorage.getItem('jax.nadefx') !== '
   STY.tris = G.attributes.position.count / 3; }
 const _syQ = new THREE.Quaternion(), _syM = new THREE.Matrix4(), _syS = new THREE.Vector3(), _syP = new THREE.Vector3(), _syY = new THREE.Vector3(0, 1, 0);
 // a grenade went off at p (n: the surface normal it sits on, default up); R its blast radius. false = STYLIZED is off (the caller does the old fx)
-function styNade(p, n, R = 3) { if (!STY.on) return false; if (STY.live.length >= STY.N) STY.live.shift();
+function styNade(p, n, R = 3) { if (!STY.on) return false; try { const nw = typeof SHKFX !== 'undefined' && SHKFX.mode === 'NEW'; STY.mat.uniforms.uNoRing.value = nw ? 1 : 0; if (nw) shockNew(p.clone(), { kind: 'shock', r: R * 1.1, normal: n && n.isVector3 ? n : null }); } catch (e) {} if (STY.live.length >= STY.N) STY.live.shift();
   /* (Dec 12, his: an air burst showed its bottom cut off as if on the ground) h = the REAL distance from the burst to the surface under it: a stuck grenade
      (n given) sits on its surface (.2 m, as before); otherwise the floor straight down (09 floorBelow: the street, boxes, roofs, blocks, the arena pitch). The
      dome is a full sphere clipped at that plane; past its reach (h > its radius) it is WHOLE, its ring + crown through its centre. */
