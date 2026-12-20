@@ -28,6 +28,8 @@ for _k, (_ax, _d) in _ov.items():
     _a, _b = list(CHAN[_k][0]), list(CHAN[_k][1])
     if _d < 0: _a[_ax] += _d
     else: _b[_ax] += _d
+    if _d < 0: _b[_ax] += 2   # ... and 2 m INTO THE HUB too: ending flush on the cube's skin, she could never step 'into' a channel off a hub face (her feet never got inside it)
+    else: _a[_ax] -= 2
     CHAN[_k] = (tuple(_a), tuple(_b))
 FINAL = {'min': (-32, 196, -92), 'max': (32, 200, -28)}         # the final stage: 64 m deck, 116 m over the hub's top and OFF its axis (the launch rises clear of it, then lands on its north edge)
 PIECES = {'start': {'at': (U, FY, -HH - CH - S - 14), 'bridge': None}, 'cube': {'c': HUB}, 'sphere': {'c': (-44, 60, 72)},
