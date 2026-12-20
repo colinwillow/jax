@@ -564,7 +564,7 @@ const VO = { on: (() => { try { return localStorage.getItem('jax.vo') !== 'old';
   hero: { kill: 5, death: 3, spawn: 3, taunt: 3, hurt: 3, revive: 1, pickup: 1, effort: 3 },
   ann: { first: 1, double: 1, triple: 1, multi: 1, spree: 1, shatter: 1, revenge: 1, ready: 1, go: 1, fight: 1, win: 2, lose: 2, last: 2, rb_start: 1, rb_wave: 2, rb_clear: 2,
     rb_boss: 2, rb_over: 1, rar_common: 1, rar_rare: 1, rar_vrare: 1, rar_import: 1, rar_exotic: 1, rar_bm: 1, lvlup: 2, choose: 3, hub: 2 } };
-const VO_HERO = { cyanb: 'cy', cyanrobe: 'cy', cyan: 'cy', cyber: 'cy', cyber2: 'cy', cyber3: 'cy', cyberx: 'cy', cyanmin: 'cy', cyber4: 'ye', peaches: 'pe', pink: 'pk', pink2: 'pk',
+const VO_HERO = { cyanb: 'cy', cyanrobe: 'cy', cyan: 'cy', cyber: 'cy', cyber2: 'cy', cyber3: 'cy', cyberx: 'cy', cyanmin: 'cy', cyan3: 'cy', cyber4: 'ye', peaches: 'pe', pink: 'pk', pink2: 'pk',
   hero_new: 'gr', moussa: 'mo', relic: 're', r0h4: 'r0', robot: 'rh', roach: 'ro', stretch: 'st', rodeo: 'rd', havoc: 'hv', bug: 'bg', mammoth: 'mm', kilo: 'kl' };
 /* a hero's VO code whose lines don't exist yet: no fetches (no 404s), voicePlay falls back to his VOICES set (STRETCH: 'male'). Drop it from here when his files land. */
 const VO_PENDING = new Set(['st', 'mm', 'kl']); /* (Dec 10) MAMMOTH: no lines yet -> the brute set */ /* (1483) RODEO / HAVOC / BUG voiced (docs/VOICE_LINES.md 2.11-2.13) */ /* (Dec 10) RODEO, HAVOC, BUG: no lines yet -> their VOICES sets (peaches, yellow, cute) */

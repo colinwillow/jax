@@ -179,6 +179,9 @@ const CHARS_ALL = [ /* (1371) the FULL list: a hidden hero can still lend its cl
   // come off in battle, so her rig stays the stock mixamorig skeleton of the other Cyan skins. Her weapon joints baked in (tools/addweapjoints.py, weighted to nothing,
   // on the hands) and re-seated at load as on every borrowed-clip hero; CYANIDE CLASSIC's clips + stance poses retargeted, a Cyan skin (HVAR) right after the SUIT
   { id: 'cyanmin', name: 'MINIMAL', lampMount: 'head', longPitch: 6, /* (09 LONG PITCH: her borrowed clips held every long gun 9.8 deg down vs CYANIDE's 3.7 -- tools/holdshot.mjs) */ file: './models/characters/cyan_minimal_01.glb?v=' + BUILD, clipsFrom: 'cyber', poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.517, titleLift: 30, leanFix: 10, voice: 'cyanide', ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
+  // (CYAN 03) his cyan_skin_03 ('the full monty'): a Mixamo rig (full fingers, no clips, 1 skin / mesh / 2K WebP texture) like MINIMAL -- weapon joints baked in
+  // (tools/addweapjoints.py, weighted to nothing; re-seated at load on the fist axis), CYANIDE CLASSIC's clips + stance poses retargeted, a Cyan skin (HVAR) after MINIMAL
+  { id: 'cyan3', name: 'CYAN 03', lampMount: 'head', armOut: [3, 8], /* (measured, every clip: armAuto stalled at 0 on the right -- the rifle-stance idle she never plays stays -0.8 cm at any spread -- so her standing / run / hit clips held the right arm ~2 cm closer than ULTRA's) */ danceArm: [18, 14], /* (the title dance: her left hand cleared her bulky hip plate, groove -2.8 cm) */ file: './models/characters/cyan_skin_03.glb?v=' + BUILD, clipsFrom: 'cyber', poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.517, titleLift: 30, leanFix: 10, voice: 'cyanide', ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
   // (build 303) THE NEW HERO (his cyber_girl_outfit_03 -> tools/mixamo/pack.sh): his mixamorig rig scaled to CYANIDE's height with the scale APPLIED,
   // every clip + his three stance poses baked on (for now retargeted from CYANIDE -- the Mixamo set fitted to HER body replaces them: mixamo_set.js
   // then pack.sh), her weapon joints set to the original's hold in the file itself (measured 14.6 deg / ~8 cm off as authored; tools/mixamo/weaponframe.mjs)
@@ -287,7 +290,7 @@ const CHARS_ALL = [ /* (1371) the FULL list: a hidden hero can still lend its cl
    flip through the lead's texture skins + every variant model (08 hvarList / hvarPick). The chosen variant (jax.var.<lead>) is what is shown + loads into play.
    Perf PLAYER & MOVES: HERO VARIANTS ON / OFF (jax.hvar, a reload; OFF = the old roster, each a hero of its own) */
 const HVAR = { on: (() => { try { return localStorage.getItem('jax.hvar') !== '0'; } catch (e) { return true; } })(),
-  g: { cyanb: ['cyanb', 'cyanrobe', 'cyber2', 'cyberx', 'cyanmin', 'cyber', 'cyber3', 'cyan'], bunny: ['bunny', 'bunnybase', 'bunnymix'], pink: ['pink', 'pink2'] }, lead: {} };
+  g: { cyanb: ['cyanb', 'cyanrobe', 'cyber2', 'cyberx', 'cyanmin', 'cyan3', 'cyber', 'cyber3', 'cyan'], bunny: ['bunny', 'bunnybase', 'bunnymix'], pink: ['pink', 'pink2'] }, lead: {} };
 if (HVAR.on) for (const L in HVAR.g) for (const v of HVAR.g[L]) HVAR.lead[v] = L;
 function hvarDefs(lead) { return (HVAR.on && HVAR.g[lead] || [lead]).map(id => CHARS_ALL.find(c => c.id === id)).filter(c => c && (!c.dev || ROSTERF.dev)); } /* a dev variant (BUNNY MIX): only with DEV UNLOCK ALL */
 function hvarCur(lead) { if (lead && lead.id) lead = lead.id; const L = hvarDefs(lead); let v = null; try { v = localStorage.getItem('jax.var.' + lead); } catch (e) {} return L.find(c => c.id === v) || L[0] || CHARS_ALL.find(c => c.id === lead); }
@@ -1520,6 +1523,11 @@ const HERO_GLOW = {
   cyan: [     // (build 738) the new CYANIDE: her cyan lights (boots, helmet discs, arm slits; her teal hair stays below the floors) + her brightest magenta armour lights
     { hue: [165, 172, 198, 206], sat: [.55, .66], val: [.7, .8], k: 2.6, pulse: .3 },
     { hue: [300, 308, 335, 342], sat: [.45, .6], val: [.88, .95], k: .9, pulse: .25 },
+    HAIRKEY() ],
+  cyan3: [    // (CYAN 03) her HAIR + cyan light slits through HAIRKEY alone (on her atlas the hair and the slits are the same cyan -- hue 185-205, sat .4-.8, val .5-.9 --
+              // so the 2.6x light key blew her hair out white; measured off cyan_skin_03's 2K atlas) + only her BRIGHTEST pink (her armour is that pink all over:
+              // the stock magenta floor lit 6.4 % of the atlas, this one ~1.4 %)
+    { hue: [300, 308, 335, 342], sat: [.66, .74], val: [.95, .975], k: .9, pulse: .25 },
     HAIRKEY() ],
   cyberx: [   // (build 714) CYANIDE X: her small cyan lights (chest gem, thigh / shin slits -- her teal HAIR sits below these sat / val floors) + her brightest magenta lights
     { hue: [165, 172, 198, 206], sat: [.55, .66], val: [.7, .8], k: 2.6, pulse: .3 },
