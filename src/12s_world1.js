@@ -90,7 +90,7 @@ function w1VoxTable(Bs, V = W1VOX) { const T = Object.assign({}, Bs), P = V.piec
   T.plates = [[V.fight1[0] - 2, V.fight1[1] - 2, V.fight1[0] + 2, V.fight1[1] + 2, 'drain']]; T.floors = []; T.noSlab = true; T.vox = V; T.home = P.start.at;
   T.enc = Bs.enc.map(R => R.id === 'fight1' ? Object.assign({}, R, { c: V.fight1, drainAt: V.fight1 }) : R.id === 'hive' && V.segs ? Object.assign({}, R, { beat: 'boss' }) : R).concat(V.enc || []);   /* (propeller) the hive in the core's base = the BOSS */
   const sb = P.start.bridge || [P.start.at[2] + 14, P.start.at[2] + 16];
-  T.pieces = { core: { at: P.core.at, beamC: true }, cube: { c: P.cube.c }, sphere: { c: P.sphere.c },
+  T.pieces = { core: { at: P.core.at, beamC: true }, cube: Object.assign({ c: P.cube.c }, V.gens ? { facesDark: ['+x', '-x', '+z', '-z'] } : {}), sphere: { c: P.sphere.c },
     pads: [{ kind: 'w1start', at: P.start.at, rotY: 0, bridge: sb, bridgeW: 8 }, Object.assign({ kind: 'w1exit', at: P.exit.at, rotY: 0, steps: true, to: Bs.s02 }, V.segs ? { segs: V.segs } : {})] };   /* (propeller) the exit's 5 power segments = gen1-4 + the boss (piece 4's row.segs, 2351) */
   if (V.gens) T.pieces.launch = w1PropLaunch; if (V.gens) T.prop = V;
   T.story = { drop: { at: [P.start.at[0], P.start.at[2]], alt: 90, y: P.start.at[1] } }; return T; }
@@ -163,7 +163,8 @@ function w1PropTick(S, P, dt) { const st = S.prop; if (!st) return; const p = P.
   if (!st.cell && near(st.cellP, 3)) { st.cell = true; st.cellM.material = st.mats.green.lit; w1PropLog(S, 'cell'); }
   for (const id in st.gens) { const R = st.gens[id]; if (R.on) continue; const ready = R.G.need.every(k => w1PropNeed(S, k)); if (ready !== R.ready) { R.ready = ready; R.m.material.emissiveIntensity = ready ? .9 : .12; }
     if (ready && near(R.sw, 4.5)) { R.on = true; R.m.material = st.mats[id].lit; R.beam.visible = true; st.lit++; w1PropLog(S, 'GEN ' + id + ' ' + st.lit + '/4'); secBeat(S, (S.T.prop.genSeg || {})[id] || 'gen_' + id);
-      if (st.lit === 4) { if (st.hubL) lchLive(st.hubL, true); secBeat(S, 'gen4of4'); w1PropLog(S, 'HUB LAUNCHER LIVE'); } } } }
+      try { if (typeof w1CubeFace === 'function' && S.P.cube) w1CubeFace(S.P.cube, { purple: '-z', green: '-x', orange: '+z', yellow: '+x' }[id], true); } catch (e) {}   /* its beam arrives: that hub face lights (piece 2, 2372) */
+      if (st.lit === 4) { if (st.hubL) lchLive(st.hubL, true); try { if (typeof w1CubeFace === 'function' && S.P.cube) w1CubeFace(S.P.cube, '+y', true); } catch (e) {} secBeat(S, 'gen4of4'); w1PropLog(S, 'HUB LAUNCHER LIVE'); } } } }
 /* the FLIP DOOR (a GF.pre hook: top of gravTick, her position in the world): owned by the green blade, SLAMMING, over the door within 3.5 m of its face -> it
    breaks open (GF.holeOn: no floor at the face) -- she drops into the slab, its field's up flips at the mid-plane (her frame turns at the orbit rate, the camera
    with it), she comes out of the far face; the moment she is clear of it the door REPAIRS behind her (she lands on the far face). 4 s with no pass: it repairs. */
@@ -286,7 +287,7 @@ function secBuild(T, o = {}) { const S = { id: o.id || 'sec' + (++W1.n), O: o.or
 function w1Pieces(S) { const T = S.T.pieces, P = S.P = { log: [] }, O = new THREE.Vector3(...S.O), rotY = -S.rot * Math.PI / 2, q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rotY);
   const W = a => new THREE.Vector3(...a).applyQuaternion(q).add(O), L = v => v.clone().sub(O).applyQuaternion(q.clone().invert()).toArray().map(x => +x.toFixed(2)), home = W(S.T.home || [-114, 0, -275]);
   const tryB = (k, fn) => { try { P[k] = fn(); P.log.push(k + ' ok'); } catch (e) { P.log.push(k + ' FAILED ' + (e && e.message)); console.warn('world1 piece ' + k, e); } };
-  if (typeof w1CubeBuild === 'function') tryB('cube', () => { const I = w1CubeBuild(T.cube && T.cube.c ? Object.assign({}, W1CUBE, { c: T.cube.c }) : W1CUBE, { origin: O.clone(), rotY, sec: S.id, home }); I.orbI = GF.orb ? GF.orb.bodies.indexOf(I.body) : -1; return I; });
+  if (typeof w1CubeBuild === 'function') tryB('cube', () => { const I = w1CubeBuild(T.cube && T.cube.c ? Object.assign({}, W1CUBE, { c: T.cube.c }) : W1CUBE, Object.assign({ origin: O.clone(), rotY, sec: S.id, home }, T.cube && T.cube.facesDark ? { facesDark: T.cube.facesDark } : {})); I.orbI = GF.orb ? GF.orb.bodies.indexOf(I.body) : -1; return I; });
   if (typeof w1sBuild === 'function') tryB('sphere', () => { const I = w1sBuild(W1S_T, { origin: W(T.sphere.c), rotY, sec: S.id }); w1sOrbJoin(I, S.O[1], home); if (!(I.orbI >= 0) && GF.orb) I.orbI = GF.orb.bodies.indexOf(I.body); return I; });
   /* the exit pad's 'core' segment (beam C's end): the pads' own segPt rule (5 round the launcher, r 8.7, .4 up; the order fight1 cube sphere core hive) -- checked against the built pad below */
   const ex = T.pads.find(r => r.kind === 'w1exit'), segCore = W([ex.at[0] + Math.sin(3 / 5 * Math.PI * 2) * 8.7, ex.at[1] + .4, ex.at[2] + Math.cos(3 / 5 * Math.PI * 2) * 8.7]);
