@@ -5,7 +5,7 @@
 import { createRequire } from 'module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 import { spawn } from 'child_process'; import path from 'path'; import fs from 'fs';
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..'), out = path.resolve(process.argv[2] || '.'), shots = !process.argv.includes('--noshots'), blockM = process.argv.includes('--block'); fs.mkdirSync(out, { recursive: true });
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..'), out = path.resolve(process.argv[2] || '.'), shots = !process.argv.includes('--noshots'), blockM = process.argv.includes('--block'), fast = process.argv.includes('--fast'); fs.mkdirSync(out, { recursive: true });
 const port = 9700 + Math.floor(Math.random() * 90), srv = spawn('python3', ['-m', 'http.server', String(port)], { cwd: root, stdio: 'ignore' }); await new Promise(r => setTimeout(r, 800));
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-precise-memory-info', '--js-flags=--expose-gc'] });
 try { const p = await b.newPage({ viewport: { width: 1280, height: 720 } }); const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { const t = m.text(); if (/Shader Error|ERROR: 0:|w1bld/.test(t)) errs.push(t.slice(0, 300)); });
@@ -23,15 +23,15 @@ try { const p = await b.newPage({ viewport: { width: 1280, height: 720 } }); con
         const o = r0(sc, cam); if (cam === J.camera) window.__info = { calls: Rr.info.render.calls, tris: Rr.info.render.triangles }; return o; };
       __ev(`player.pos.set(W1B.deck.c.x, W1B.deck.Y + .2, W1B.deck.c.z - 6); W1B.home.p.copy(player.pos);`); });
     const B = await p.evaluate(() => { const b = JAX.w1bld.W1B.bc; return [b.x, b.y, b.z]; });
-    const cams = { street: [[-44, 5, 1], [0, 7, -1], 55], aerial: [[-38, 34, -44], [-2, 4, -2], 52], rowA: [[-10, 4.5, 2.5], [-6, 5.5, -8], 62], tall: [[34, 8, 9], [16, 10, -10], 58], rowB: [[-20, 5, -2.5], [-10, 5, 8], 62] };
+    const cams = { street: [[-44, 5, 1], [0, 7, -1], 55], aerial: [[-38, 34, -44], [-2, 4, -2], 52], rowA: [[-10, 4.5, 2.5], [-6, 5.5, -8], 62], tall: [[34, 8, 9], [16, 10, -10], 58], rowB: [[-20, 5, -2.5], [-10, 5, 8], 62], backA: [[-8, 7, -36], [-6, 6, -19], 58], backB: [[0, 7, 34], [0, 6, 17], 58] };
     const shoot = async (name, k, wait = 2200) => { const [q, l, f] = cams[k]; await p.evaluate(([q, l, f, B]) => { window.__cam = [[q[0] + B[0], q[1] + B[1], q[2] + B[2]], [l[0] + B[0], l[1] + B[1], l[2] + B[2]], f]; }, [q, l, f, B]); await p.waitForTimeout(wait);
       await p.screenshot({ path: path.join(out, 'w1blk_' + name + '.jpg'), quality: 88 }); R[name] = await p.evaluate(() => ({ ...window.__info })); log(name); };
     for (const night of [false, true]) { const tag = night ? '_night' : '_day'; await p.evaluate(n => { __ev(`TIME.mode = '${n ? 'NIGHT' : 'DAY'}'`); }, night); await p.waitForTimeout(3500);
-      for (const k of ['street', 'aerial', 'rowA', 'tall', 'rowB']) await shoot('intact_' + k + tag, k); }
+      for (const k of ['street', 'aerial', 'rowA', 'tall', 'rowB', 'backA', 'backB']) await shoot('intact_' + k + tag, k); }
     /* WALL RUNS on the cell walls (his phone's 1/30 s step): she starts 9 m off a street face, runs at it holding forward, jumps within 1 m of the face
        ahead (w1coreshot's climb rule), and the chain keeps going face to face (the tall: the 10 m ledge, then the tower). Each test: the grounded heights she
        stood on, her peak, the face tops. */
-    R.climb = await p.evaluate(() => __ev(`(async () => { const H = W1BD.blk.houses, out = [], sleep = () => new Promise(r => requestAnimationFrame(() => r())), P = player; JAX.dt = 1 / 30;
+    if (!fast) R.climb = await p.evaluate(() => __ev(`(async () => { const H = W1BD.blk.houses, out = [], sleep = () => new Promise(r => requestAnimationFrame(() => r())), P = player; JAX.dt = 1 / 30;
       if (!window.__sprP) { const _sh = sprintHeld; sprintHeld = (Q, w) => window.__spr ? (Q.grounded && !Q.kd && !(Q.slideT > 0) && w.length() > .3) : _sh(Q, w); window.__sprP = 1; }   /* (tools/movetable's sprint hook) */
       const tests = [['low 8.5 m (run)', 0, 0, 0], ['low 8.5 m (run)', 5, 0, 0], ['mid 12 m (run)', 1, 0, 0], ['mid 12 m (sprint + lip tap)', 1, 1, 1], ['corner mid 12 m (sprint + lip tap)', 4, 1, 1], ['tall 20 m: ledge 10 + tower 9.5 (run)', 2, 0, 0], ['tall 20 m (sprint + lip tap)', 2, 1, 1]];
       for (const [name, hi, spr, tap] of tests) { const h = H[hi], Sx = h.stripes; if (!Sx || !Sx.length) { out.push({ name, err: 'no stripe' }); continue; } const s0 = Sx[0], n = s0.n, Y = W1BD.blk.O.y, back = 9;
@@ -49,7 +49,7 @@ try { const p = await b.newPage({ viewport: { width: 1280, height: 720 } }); con
     { const sp = await p.evaluate(() => { const s = JAX.w1bld.W1BD.blk.houses[2].stripes[0], O = JAX.w1bld.W1B.bc; return [s.x - O.x, s.z - O.z, s.n]; });
       cams.stripe = [[sp[0] + sp[2][0] * 4.5 - 6, 3, sp[1] + sp[2][2] * 4.5], [sp[0], 9, sp[1]], 64]; await shoot('stripe_tall_night', 'stripe'); }
     await p.evaluate(() => { __ev(`TIME.mode = 'DAY'`); }); await p.waitForTimeout(2500);
-    const blasts = [['rowA', [.6, 4, -5.3]], ['tall', [17, 6, -5.3]], ['rowB', [-22, 2.2, 5.3]]]; R.blasts = [];
+    const blasts = fast ? [] : [['rowA', [.6, 4, -5.3]], ['tall', [17, 6, -5.3]], ['rowB', [-22, 2.2, 5.3]]]; R.blasts = [];
     for (const [k, [x, y, z]] of blasts) { const [q, l, f] = cams[k]; await p.evaluate(([q, l, f, B]) => { window.__cam = [[q[0] + B[0], q[1] + B[1], q[2] + B[2]], [l[0] + B[0], l[1] + B[1], l[2] + B[2]], f]; }, [q, l, f, B]); await p.waitForTimeout(1500);
       R.blasts.push(await p.evaluate(([x, y, z, B]) => JAX.w1bld.blast(B[0] + x, B[1] + y, B[2] + z, 3.2), [x, y, z, B]));
       await p.waitForTimeout(250); await p.screenshot({ path: path.join(out, 'w1blk_blast_' + k + '_a.jpg'), quality: 88 }); await p.waitForTimeout(700); await p.screenshot({ path: path.join(out, 'w1blk_blast_' + k + '_b.jpg'), quality: 88 }); log('blast ' + k); }
