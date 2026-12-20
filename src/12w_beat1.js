@@ -154,6 +154,21 @@ function b1Sky() { const G = new THREE.Group(), L = [], lt = []; let sd = 9; con
       void main() { float r = length(vU); if (r > 1.) discard; float n = 0.; for (int i = 0; i < 9; i++) { vec2 c = vec2(h(vec2(float(i), 1.)), h(vec2(float(i), 2.))) * 1.4 - .7; n += smoothstep(.22, .0, length(vU - c) - h(vec2(float(i), 3.)) * .12) * .25; }
         vec3 col = mix(vec3(1.25, .45, .85), vec3(.85, .25, .6), n + r * r * .35); gl_FragColor = vec4(col * (1. - .25 * pow(r, 6.)), 1.); }` }));
   moon.position.set(Math.sin(mb) * md, 98, Math.cos(mb) * md); moon.lookAt(0, 20, 0); moon.frustumCulled = false; moon.renderOrder = -4; G.add(moon);
+  /* (match pass 7) the ref's PINK SKY: a soft pink glow band low round the horizon (additive) + pink CLOUD BANKS behind the city (cards from the backdrop's own
+     cloud atlas, images/sky/clouds_magenta.webp, its CLD rects), unfogged, in the same follow-the-camera group */
+  const glow = new THREE.Mesh(new THREE.CylinderGeometry(345, 345, 190, 48, 1, true), new THREE.ShaderMaterial({ uniforms: { uNight: MTNU.uNight }, transparent: true, depthWrite: false, fog: false, side: THREE.BackSide, blending: THREE.AdditiveBlending,
+    vertexShader: 'varying float vY; void main() { vY = position.y / 190. + .5; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: 'uniform float uNight; varying float vY; void main() { float a = pow(1. - smoothstep(.05, .85, vY), 1.6) * smoothstep(0., .08, vY); gl_FragColor = vec4(mix(vec3(.35, .2, .4), vec3(.62, .12, .5), uNight) * a, 1.); }' }));
+  glow.position.y = 70; glow.frustumCulled = false; glow.renderOrder = -4; G.add(glow);
+  new THREE.TextureLoader().load('./images/sky/clouds_magenta.webp?v=' + BUILD, t => { t.colorSpace = THREE.SRGBColorSpace; const CL = [];
+    const M = new THREE.ShaderMaterial({ uniforms: { uMap: { value: t }, uNight: MTNU.uNight }, transparent: true, premultipliedAlpha: true, depthWrite: false, fog: false,
+      vertexShader: 'varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      fragmentShader: 'uniform sampler2D uMap; uniform float uNight; varying vec2 vU; void main() { vec4 c = texture2D(uMap, vU); gl_FragColor = vec4(c.rgb * mix(vec3(1.1, .9, 1.1), vec3(1.25, .6, 1.05), uNight) * .92, c.a * .92); }' });
+    for (const [rect, bear, dist, y, w] of [['B1', .45, 300, 75, 150], ['B2', -.15, 310, 60, 170], ['B3', .9, 290, 90, 130], ['M2', .2, 280, 125, 70], ['M1', -.45, 290, 110, 60], ['B1', 1.4, 300, 70, 140], ['B2', -.8, 300, 65, 150]]) {
+      const R = CLD.R[rect], W = CLD.W, Hh = CLD.H, g = new THREE.PlaneGeometry(w, w * (R[3] - R[1]) / (R[2] - R[0])), uv = g.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, (R[0] + uv.getX(i) * (R[2] - R[0])) / W, 1 - (R[1] + (1 - uv.getY(i)) * (R[3] - R[1])) / Hh);
+      const m = new THREE.Mesh(g, M); m.position.set(Math.sin(bear) * dist, y, Math.cos(bear) * dist); m.lookAt(0, y, 0); m.frustumCulled = false; m.renderOrder = -3; G.add(m); CL.push(m); }
+    B1.clouds = CL; });
   scene.add(G); B1.sky = G;
   /* the MIST over the void round the terrace (the ref's pink haze below the bridge): one big soft plane at 7 m, drifting noise, pink-violet, thinning at the terrace's foot */
   const mist = new THREE.Mesh(new THREE.PlaneGeometry(420, 420).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: { uT: B1.vU.uT, uNight: MTNU.uNight }, transparent: true, depthWrite: false, fog: false,
@@ -207,10 +222,10 @@ function b1Kit() { const top = B1.top, [rx, rz] = B1.ring.at, s = B1.ring.pad, L
         for (let q = 0; q <= Math.floor(len / 2); q++) for (let h = 0; h < 5; h++) conBlk(L, { x, y: top + .5, z: za + q * 2, ry: 0 }, .12, .2, .12, 0, .1 + h * .2, 0, h % 2 ? 0x1a1820 : 0xe0a81e, { ch: .01 }); }
       for (let z = Bd.z0 + 3; z < Bd.gap[0] - 1; z += 6) { const c = ((z | 0) & 2) ? CYc : PKc, F = { x: Bd.x + sx * (Bd.w / 2 - .25), y: top + .5, z, ry: 0 }; conGlow(L, F, .4, .4, .4, 0, .2, 0, c, 2.4); LAMPS.push({ g: null, pos: new THREE.Vector3(F.x, top + 1, z), col: c === PKc ? 0xff4fd8 : 0x40e8ff, k: NL.lampI * .6, ph: z, b1: 1 }); } } }
   /* TECH CASES: dark cases, yellow lid edges, a CYAN glow panel + status lights on the front (a collider each) */
-  for (const [x, z, ry] of [[-16.6, -153.6, 1.4], [12.3, -142.6, 2.6], [-4, -169.2, .1], [15.1, -160, -1.6], [-13.8, -166.5, .5]]) { const F = { x, y: top, z, ry };
+  for (const [x, z, ry, yo = 0] of [[-16.6, -153.6, 1.4], [12.3, -142.6, 2.6], [-4, -169.2, .1], [15.1, -160, -1.6], [-13.8, -166.5, .5], [5.9, -160.6, -2.6], [5.7, -160.5, -2.75, .94], [7.4, -159.4, -2.2]]) { const F = { x, y: top + yo, z, ry };   /* (match pass 7) + a stack in her left foreground, like the ref's */
     conBlk(L, F, 1.2, .78, .8, 0, .39, 0, 0x2c3646, { ch: .05 }); conBlk(L, F, 1.24, .07, .84, 0, .8, 0, 0xd9a01e, { ch: .02 }); conBlk(L, F, .9, .1, .6, 0, .87, 0, 0x3a4658, { ch: .03 });
     conGlow(L, F, .62, .3, .03, 0, .42, .41, CYc, 2.2); conGlow(L, F, .07, .07, .03, .48, .62, .41, PKc, 2.4); conGlow(L, F, .07, .07, .03, -.48, .62, .41, CYc, 2.4);
-    b1Solid([x - .6, top, z - .6, x + .6, top + .9, z + .6], 'metal'); }
+    b1Solid([x - .6, top + yo, z - .6, x + .6, top + yo + .9, z + .6], 'metal'); }
   /* CABLES snaking across the floor: from the crates + cases to the pad's rim (a fat dark cable, a thin pink-lit one beside it, clamps) */
   for (const [x, z] of [[3.6, -157.6], [14.5, -152.5], [12, -143.4], [-3.6, -168.4]]) { const dx = rx - x, dz = rz - z, D = Math.hypot(dx, dz), ux = dx / D, uz = dz / D, L2 = D - 9.2 * s - .2, pts = [], pts2 = [];
     for (let q = 0; q <= 14; q++) { const t = q / 14, w = Math.sin(t * Math.PI * 2.2 + x) * .55 * Math.sin(t * Math.PI); pts.push(new THREE.Vector3(x + ux * L2 * t - uz * w, top + .1, z + uz * L2 * t + ux * w)); pts2.push(new THREE.Vector3(x + ux * L2 * t - uz * (w + .28), top + .05, z + uz * L2 * t + ux * (w + .28))); }
