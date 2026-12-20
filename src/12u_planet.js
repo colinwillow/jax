@@ -89,7 +89,7 @@ function plnLook() { try { for (const gg of mtnL) gg.visible = false; } catch (e
     return r; };
   const prevA = scene.onAfterRender; scene.onAfterRender = function (...a) { if (PLN.camMask !== null && PLN.camR) { PLN.camR.layers.mask = PLN.camMask; PLN.camMask = null; } return prevA ? prevA.apply(this, a) : undefined; }; }
 // ---- BUILD (once the city grid has its plan): the ground plane gets enough vertices to bend, the stand-in goes under it
-function plnBuild() { PLN.built = true; const g = PLN.g = new THREE.Group(); g.name = 'planet'; scene.add(g); g.add(PLN.stand = plnStandIn()); if (PLN.city) { PLN.stand.material = ground.material; PLN.sMat = null; PLN.stand.position.y = PLN.Y - .25; }   /* (the story city: the stand-in IS the city ground -- its own material + world-placed pattern, continued past the ground plane; no new program) */ if (PLN.on) g.add(PLN.face = plnFace());
+function plnBuild() { PLN.built = true; const g = PLN.g = new THREE.Group(); g.name = 'planet'; scene.add(g); g.add(PLN.stand = plnStandIn()); if (PLN.city) { PLN.paintMat = PLN.stand.material; PLN.stand.position.y = PLN.Y - .25; PLN.paintWarm = 3; }   /* (the story city: the stand-in IS the city ground -- its own material + world-placed pattern, continued past the ground plane; no new program) */ if (PLN.on) g.add(PLN.face = plnFace());
   try { ground.geometry.dispose(); ground.geometry = new THREE.PlaneGeometry(WORLD * 4, WORLD * 4, 160, 160); } catch (e) { PLN.err++; console.warn('planet ground', e); }   /* (the ground follows her; 3.5 m steps so it curves) */ }
 function plnHome() { const F = PLN.fly; PLN.fly = null; DBG.camHook = null; camera.up.set(0, 1, 0); if (PLN.on) { try { cgPlace(player); } catch (e) {} } else if (F) player.pos.copy(F.from); player.vel.set(0, 0, 0); }   /* (the story city: back where she flew from) */
 // ---- FLY OUT: up ~560 m over 5 s (her own flat world: she just rises), the camera above her looking down at the whole ball; COME BACK = her start
@@ -110,6 +110,9 @@ function plnTick(dt) { const P = player; if (!PLN.built) { if (PLN.city ? typeof
   plnWrap(P);
   if (PLN.stand) { const T = PLN.tile; PLN.stand.position.x = Math.round(camera.position.x / T) * T; PLN.stand.position.z = Math.round(camera.position.z / T) * T; }
   plnFlyTick(dt); PLN.space = camera.position.y - PLN.Y > 90;
+  /* PLANET CITY: near her the stand-in IS the city ground (its material, its pattern); up high it wears the painted far skin (roof tiles, lit lines + windows), so
+     the ball reads from orbit by day and night. The paint is drawn for its first frames after the build (it compiles at load, not at FLY OUT) */
+  if (PLN.city && PLN.stand && PLN.paintMat) { const far = PLN.space || (PLN.paintWarm > 0 && PLN.paintWarm--); PLN.stand.material = far ? PLN.paintMat : ground.material; }
   if (PLN.space) try { KL.afu.uAfMode.value = 0; } catch (e) {}   /* (space: the look's atmos fog -- up to 80 % violet by depth -- would swallow the ball from 1 km; set after 05zj's tick, a uniform: no compile) */
   { const n = TIME.f || 0; if (PLN.sMat) PLN.sMat.emissiveIntensity = (PLN.space ? 1.2 : .35) + 1.2 * n; if (PLN.fMat) PLN.fMat.emissiveIntensity = (PLN.space ? 1.1 : .2) + 1.3 * n; }
   { const C = CGR.C, near = PLN.city || Math.max(Math.abs(P.pos.x - C[0]), Math.abs(P.pos.z - C[1])) < CGR.half + 120; PLN.nearCity = near; try { ground.visible = !PLN.space && near; } catch (e) {} }   /* (the city's ground plane only round the city face: out on the stand-in its own world-placed pattern would jump at the wrap) */   /* (up high the face's painted plan reads instead of the ground plane) */
