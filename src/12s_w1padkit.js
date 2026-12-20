@@ -263,3 +263,49 @@ update = (up => function (dt) { const r = up.apply(this, arguments); try { if (W
   catch (e) { if (!W1PK.err) { W1PK.err = String(e && e.stack || e).slice(0, 300); console.warn('w1 pad kit', e); } } return r; })(update);
 setTimeout(() => { if (window.JAX) window.JAX.w1pk = { W1PK, P: W1PKP, part: (id, o) => W1PKP[id](o || {}), sheet: () => W1PK.shelf.map(S => ({ row: S.row, id: S.id, ...S.cost, at: [S.x, S.z] })), asm: () => W1PK.asm.map(S => ({ row: S.row, id: S.id, ...S.cost, at: [S.x, S.z], up: S.up, movers: Object.keys(S.A.movers) })), warmOn: () => W1PK.warmOn, err: () => W1PK.err, time: m => { try { setTime(m); } catch (e) {} return TIME.mode; } };
   if (typeof perfRow !== 'function' || !W1PK.on) return; const d = document.createElement('div'), l = () => { const s = W1PK.shelf, tot = w1pkCost(s.flatMap(S => S.meshes)); d.textContent = 'W1 PADS PARTS SHEET: ' + s.length + ' parts, ' + tot.draws + ' draws / ' + tot.tris + ' tris on the shelf (3 shared materials)' + (W1PK.err ? ' | ERR ' + W1PK.err : ''); }; l(); setInterval(l, 2000); perfRow('MISC', d); }, 0);
+// ================================================================ STEP 3: THE FINISHED START PAD (structure #5). w1pkStart(row, X, I) -> the 12s_w1pads start-pad object (it
+// replaces the blockout's w1pStart when W1PK.kitOn, perf LOOK: W1 START PAD). An OCTAGON 30 m across its flats (a flat faces +Z, where the bridge leaves):
+// 7 rim sides of chunky blocks (the bridge side open), 8 corner piers, 6 holo mounts on the corners (each panel faces the deck), the inner ring + its neon,
+// the deck with the landing circle, the finished underside (the stepped keel, its ribs) with 4 thruster units angled out, the bridge run with its gap.
+// Alive: the holos FLICKER ON one by one when she lands on it (and fade when she has gone), the rim's light slots breathe, the thrusters' light pulses,
+// the landing circle flares on her landing. All by vertex colour on 3 shared meshes (body / glow / add) = 3 draws; a FAR LOD (2 draws) past W1PK.lodD m.
+W1PK.kitOn = (() => { try { return localStorage.getItem('jax.w1pkStart') !== 'BLOCKOUT'; } catch (e) { return true; } })(); W1PK.lodD = 170;
+const W1PKSP = { ap: 15.3, deckR: 12.2, rimAp: 14.55, cornerR: 15.6, holo: [1, 2, 3, 5, 6, 7], thr: [Math.PI / 4, 3 * Math.PI / 4, 5 * Math.PI / 4, 7 * Math.PI / 4] };
+function w1pkStartAsm(row) { const A = w1pkAsm(), T = W1PKSP, oct = k => k * Math.PI / 4;   /* side k faces angle k * 45 deg (0 = +Z, the bridge) */
+  A.add('deck', { R: T.deckR }); A.add('innerRing', { R: T.deckR });
+  for (let k = 1; k < 8; k++) { const a = oct(k), L = 2 * T.rimAp * Math.tan(Math.PI / 8) - 2.3; A.stat.merge(W1PKA.rimSide({ L }).stat, w1pkTRS(Math.sin(a) * T.rimAp, 0, Math.cos(a) * T.rimAp, a)); }   /* (its light slots face OUT) */
+  const holoR = {}; for (let k = 0; k < 8; k++) { const a = oct(k) + Math.PI / 8, x = Math.sin(a) * T.cornerR, z = Math.cos(a) * T.cornerR;
+    if (T.holo.includes(k)) { const n0 = A.mark('_', 'add'); A.stat.merge(W1PKA.cornerHolo({ h: 2.6 + (k % 3) * .7, w: 3.8 + (k % 2) * 1.0, ph: 2.3 + (k % 2) * .6, cell: [W1PKCELL.holoA, W1PKCELL.holoB, W1PKCELL.holoC][k % 3] }).stat, w1pkTRS(x, 0, z, a + Math.PI)); holoR[k] = [n0, A.mark('_', 'add')]; }
+    else A.add('rimCorner', {}, w1pkTRS(x, 0, z, a)); }
+  A.add('keel', { R: T.ap - 1.4 });
+  const thrA = A.mark('_', 'add'); for (const a of T.thr) { const r = T.ap * .62, m = w1pkTRS(Math.sin(a) * r, -3.0, Math.cos(a) * r, a, -.32); A.stat.merge(W1PKA.thrusterUnit({ L: 11 }).stat, m); } const thrR = [thrA, A.mark('_', 'add')];   /* (angled out, the reference's beams) */
+  const zc = row.at[2], br = row.bridge || [zc + T.ap, zc + T.ap + 20], gp = row.gap || null, b0 = T.ap - .6 - (br[0] - zc - T.ap), L = br[1] - zc - (T.ap - .6);
+  if (L > .5) A.stat.merge(W1PKA.bridgeRun({ L, w: row.bridgeW || 8, g0: gp ? gp[0] - zc - (T.ap - .6) : L + 1, g1: gp ? gp[1] - zc - (T.ap - .6) : L + 2 }).stat, w1pkTRS(0, 0, T.ap - .6)); void b0;
+  A.ranges.holo = holoR; A.ranges.thr = thrR; return A; }
+// the far LOD: the octagon slab + its neon ring (2 draws)
+function w1pkStartLod() { const P = w1pkPart(), T = W1PKSP; P.put('body', w1pkLathe([[T.cornerR, .9], [T.cornerR, -1.6], [T.ap * .55, -4.4], [T.ap * .2, -7.4], [0, -7.6]], 8, Math.PI / 8), W1PKCELL.stoneDark); P.put('body', w1pkFlat(0, T.cornerR, 8, Math.PI / 8, Math.PI * 2, .9), W1PKCELL.deck);
+  P.put('glow', w1pkLathe([[T.cornerR + .05, -.3], [T.cornerR + .05, -.05]], 8, Math.PI / 8), W1PKCELL.light, W1PKC.cyan); return P; }
+// colliders: the deck (octagon strips), the rim walls (strips along each side; the bridge side open), the bridge spans
+function w1pkStartCols(c, q, row) { const T = W1PKSP, out = [], box = (x0, y0, z0, x1, y1, z1) => { const a = new THREE.Vector3(x0, 0, z0).applyQuaternion(q), b = new THREE.Vector3(x1, 0, z1).applyQuaternion(q);
+    const st = { min: new THREE.Vector3(Math.min(a.x, b.x) + c.x, c.y + y0, Math.min(a.z, b.z) + c.z), max: new THREE.Vector3(Math.max(a.x, b.x) + c.x, c.y + y1, Math.max(a.z, b.z) + c.z), m: null, surf: 'metal' }; STATIC.push(st); out.push(st); };
+  const ap = T.rimAp + .8, n = 12; for (let i = 0; i < n; i++) { const x0 = -ap + 2 * ap * i / n, x1 = x0 + 2 * ap / n, xm = Math.min(Math.abs(x0), Math.abs(x1)), hz = Math.min(ap, ap * Math.SQRT2 - xm); box(x0, -2.2, -hz, x1, 0, hz); }
+  for (let k = 1; k < 8; k++) { const a = k * Math.PI / 4, L = 2 * T.rimAp * Math.tan(Math.PI / 8); for (let j = 0; j < 5; j++) { const u = -L / 2 + L * (j + .5) / 5, px = Math.sin(a) * T.rimAp + Math.cos(a) * u, pz = Math.cos(a) * T.rimAp - Math.sin(a) * u; box(px - 1.1, 0, pz - 1.1, px + 1.1, .87, pz + 1.1); } }
+  const zc = row.at[2], br = row.bridge || [zc + T.ap, zc + T.ap + 20], gp = row.gap, z0 = T.ap - .8, z1 = br[1] - zc, w = (row.bridgeW || 8) / 2, sp = gp ? [[z0, gp[0] - zc], [gp[1] - zc, z1]] : [[z0, z1]];
+  for (const [a, b] of sp) if (b - a > .05) box(-w, -.45, a, w, 0, b); return out; }
+function w1pkStart(row, X, I) { const c = X.p(row.at), q = X.q.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), row.rotY || 0)), g = new THREE.Group(); g.position.copy(c); g.quaternion.copy(q); I.root.add(g); g.name = 'w1 start pad (kit)';
+  const A = w1pkStartAsm(row), near = new THREE.Group(), far = new THREE.Group(); g.add(near, far); const meshes = w1pkMeshes(A.stat, near), lod = w1pkMeshes(w1pkStartLod(), far); far.visible = false;
+  const cols = w1pkStartCols(c, q, row), M = W1PK.M, add = meshes.find(m => m.material === M.add), glow = meshes.find(m => m.material === M.glow);
+  const S = { id: I.sec + ':start', c, g, cols, meshes: meshes.concat(lod), near, far, A, kit: true, on: 0, landT: -9, t: 0, holoK: A.ranges.holo, wasAir: false, tickN: 0,
+    dropIn: (alt = 60) => typeof conSkyDive === 'function' ? conSkyDive({ x: c.x, z: c.z, alt }) : (player.pos.set(c.x, c.y + .2, c.z), player.vel.set(0, 0, 0), false),
+    cost: () => ({ near: w1pkCost(meshes), far: w1pkCost(lod) }) };
+  if (add) w1pkTint(add, 0, A.ranges.thr[1]);   /* the holos start dark (she has not landed); the thruster light stays */
+  S.tick = dt => { S.t += dt; const P = player, W = typeof lchWorldPos === 'function' ? lchWorldPos(P, _w1pkV) : P.pos, dx = W.x - c.x, dz = W.z - c.z, d = Math.hypot(dx, dz), on = d < W1PKSP.ap + .5 && Math.abs(W.y - c.y) < 2;
+    if (on && P.grounded && S.wasAir) { S.landT = S.t; } S.wasAir = !P.grounded; S.on = on ? Math.min(1, S.on + dt / 4) : d > 60 ? Math.max(0, S.on - dt / 3) : S.on;
+    const cd = camera.position.distanceTo(c), farOn = cd > W1PK.lodD; near.visible = !farOn; far.visible = farOn; if (farOn || (++S.tickN % 2)) return;   /* (the vertex tints at half rate) */
+    const lt = S.t - S.landT; if (lt < 6 && S.on < .05) S.on = .05; const want = lt < 6 ? 1 : S.on;   /* a landing wakes them at once */
+    if (add) { Object.entries(S.holoK).forEach(([k, [a, b]], i) => { const st = i * .22, u = lt - st, k2 = lt < 6 ? (u < 0 ? 0 : u < .5 ? (Math.random() < u / .5 ? 1 : .08) : .82 + .18 * Math.sin(S.t * 9 + i)) : want * (.82 + .18 * Math.sin(S.t * 7 + i)); w1pkTint(add, k2, a, b); });
+      const [ta, tb] = A.ranges.thr; w1pkTint(add, .75 + .25 * Math.sin(S.t * 5.5) + .06 * Math.sin(S.t * 19), ta, tb); }
+    if (glow) w1pkTint(glow, .85 + .15 * Math.sin(S.t * 1.6) + (lt < 1.2 ? .8 * (1 - lt / 1.2) : 0)); };   /* the neon breathes; it flares on her landing */
+  try { warmObj(g); } catch (e) {} return S; }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'W1 START PAD: ' + (W1PK.kitOn ? 'KIT (the finished pad)' : 'BLOCKOUT (2285)') + ' -- next build of the sector'; l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); W1PK.kitOn = !W1PK.kitOn; try { localStorage.setItem('jax.w1pkStart', W1PK.kitOn ? 'KIT' : 'BLOCKOUT'); } catch (er) {} l(); }); perfRow('LOOK', b); }, 0);

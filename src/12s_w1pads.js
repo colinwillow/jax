@@ -44,7 +44,9 @@ function w1pMarks(list, R, y) { for (let k = 0; k < 6; k++) { const a0 = k * Mat
       const g = new THREE.BoxGeometry(w, .06, L); g.rotateY(Math.atan2(p1[0] - p0[0], p1[1] - p0[1])); g.translate((p0[0] + p1[0]) / 2, y + .03, (p0[1] + p1[1]) / 2); list.push(g); }
     const t = new THREE.BoxGeometry(.3, .06, 1.6); t.translate(0, y + .03, R * .38 + 1.6); t.rotateY(a0); list.push(t); } }
 // ---- START
-function w1pStart(row, X, I) { const M = w1pMats(), c = X.p(row.at), q = X.q.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), row.rotY || 0)), g = new THREE.Group(); g.position.copy(c); g.quaternion.copy(q); I.root.add(g);
+function w1pStart(row, X, I) { if (typeof W1PK !== 'undefined' && W1PK.kitOn && typeof w1pkStart === 'function') return w1pkStart(row, X, I);   /* (the finished pad: 12s_w1padkit) */
+  return w1pStartBlock(row, X, I); }
+function w1pStartBlock(row, X, I) { const M = w1pMats(), c = X.p(row.at), q = X.q.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), row.rotY || 0)), g = new THREE.Group(); g.position.copy(c); g.quaternion.copy(q); I.root.add(g);
   const R = 15, th = 2.2, G = { deck: [], hull: [], trim: [] }; w1pHex(G, R, th); w1pMarks(G.trim, R, 0);
   const fl = R * Math.sqrt(3) / 2, zc = row.at[2], br = row.bridge || [zc + R, zc + R + 20], bw = row.bridgeW || 8, cols = [];   /* the bridge leaves the +Z corner */
   const gp = row.gap ? [row.gap[0] - zc, row.gap[1] - zc] : null, b0 = Math.min(R - 1.2, br[0] - zc), b1 = br[1] - zc, spans = gp ? [[b0, gp[0]], [gp[1], b1]] : [[b0, b1]];
@@ -113,7 +115,7 @@ function w1padsBuild(rows, o = {}) { const I = { sec: o.sec || 'sec01', story: o
   for (const r of rows) { if (r.kind === 'w1start') I.start = w1pStart(r, X, I); else if (r.kind === 'w1exit') I.exit = w1pExit(r, X, I);
     else if (r.kind === 'w1launch') I.launchers.push(lchMake({ id: I.sec + ':' + r.id, p: X.p(r.at), up: X.d(r.up || [0, 1, 0]).normalize(), to: { p: X.p(r.to), orb: r.orb ?? null }, apex: r.apex ?? 16, steerR: r.steerR ?? 8, vLand: r.vLand ?? (r.orb != null ? 16 : 22), skin: r.skin ?? 3, parent: I.root })); }   /* (a gravity body: a softer arrival, let go 3 m off its skin) */
   I.next = () => I.exit ? I.exit.next() : null;
-  I.tick = dt => { const E = I.exit; if (!E) return; if (E.pop) { E.pop.t += dt; if (E.pop.t > .6) E.pop = null; }
+  I.tick = dt => { if (I.start && I.start.tick) I.start.tick(dt); const E = I.exit; if (!E) return; if (E.pop) { E.pop.t += dt; if (E.pop.t > .6) E.pop = null; }
     if (E.live && E.beamM) { const k = .6 + .4 * Math.sin(performance.now() / 260); E.beamM.material.opacity = .55 + .3 * k; } };
   I.dispose = () => { for (const P of [I.start, I.exit]) if (P) { for (const st of P.cols) { const i = STATIC.indexOf(st); if (i >= 0) STATIC.splice(i, 1); } } if (I.exit && I.exit.unsub) I.exit.unsub();
     for (const L of I.launchers.concat(I.exit && I.exit.L ? [I.exit.L] : [])) lchDispose(L); scene.remove(I.root); I.root.traverse(m => { if (m.geometry) m.geometry.dispose(); }); W1P.list.splice(W1P.list.indexOf(I), 1); };

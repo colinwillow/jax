@@ -9,6 +9,7 @@ const srv = spawn('python3', ['-m', 'http.server', String(PORT)], { cwd: ROOT, s
 (async () => { await W(800); const b = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   try { const c = await b.newContext({ viewport: { width: 420, height: 760 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 }), p = await c.newPage();
     p.on('pageerror', e => console.error('pageerror', e.message.slice(0, 200))); p.on('console', m => { const t = m.text(); if (/launcher|w1pads|TypeError|ReferenceError/.test(t)) console.error('console', t.slice(0, 300)); });
+    await p.addInitScript(() => { try { localStorage.setItem('jax.minimap', '0'); } catch (e) {} });
     await p.goto(`http://localhost:${PORT}/index.html?sb=w1pads&go=1&noacct`); const t0 = Date.now();
     for (let i = 0; i < 600; i++) { if (await p.evaluate(() => !!(window.JAX && JAX.w1p && JAX.w1p.sb() && JAX.sess && !JAX.sess.sel() && !(JAX.WARMUP && JAX.WARMUP.hold))).catch(() => false)) break; await W(1000); }
     console.error('w1pshot: in play after', Math.round((Date.now() - t0) / 1000), 's');
@@ -24,6 +25,13 @@ const srv = spawn('python3', ['-m', 'http.server', String(PORT)], { cwd: ROOT, s
     const stat = async tag => console.log(JSON.stringify({ tag, ...(await p.evaluate(() => { const r = JAX.renderer.info.render; return { cost: JAX.w1p.cost(), calls: r.calls, tris: r.triangles, last: JAX.lch.last(), err: JAX.w1p.err(), lerr: JAX.lch.LCH.err, pos: JAX.player.pos.toArray().map(v => +v.toFixed(1)), own: window.GF && GF.orb ? GF.orb.own : null, grounded: JAX.player.grounded }; })) }));
     const want = k => !ONLY.length || ONLY.includes(k);
     await W(3000); await stat('boot');
+    if (want('kitstart')) { const cost = await p.evaluate(() => { const S = JAX.w1p.sb().I.start; return { kit: !!S.kit, ...(S.cost ? S.cost() : {}) }; }); console.log(JSON.stringify({ tag: 'start pad cost', cost }));
+      await p.evaluate(() => { JAX.player.pos.set(-30, 240.1, 345); JAX.player.vel.set(0, 0, 0); });   /* (her off the pad: the holos asleep) */
+      await cam([-10, 256, 290], [-50, 238, 326]); await shot('kit_hero', 1500); await cam([-6, 230, 300], [-50, 233, 326]); await shot('kit_under', 1200);
+      await cam([-38, 252, 352], [-50, 239, 322]); await shot('kit_frombridge', 1200); await cam([-50, 290, 326.1], [-50, 240, 326]); await shot('kit_top', 1200);
+      await cam([-50 - 150, 320, 325 - 100], [-50, 240, 325]); await shot('kit_far', 1200);
+      await cam([-24, 250, 300], [-50, 240.5, 326]); await p.evaluate(() => { JAX.player.pos.set(-50, 246, 322); JAX.player.vel.set(0, 0, 0); JAX.player.grounded = false; });
+      for (let i = 0; i < 60; i++) { if (await p.evaluate(() => JAX.player.grounded)) break; await W(100); } for (const [n, ms] of [['land_0', 250], ['land_1', 700], ['land_2', 1500], ['land_3', 3000]]) await shot('kit_' + n, ms); await stat('kit start'); }
     if (want('start')) { await cam([150, 335, 245], [-10, 300, 470]); await shot('overview', 1500); await cam([-14, 254, 296], [-50, 240, 332]); await shot('start', 1200); await cam(null); await shot('start_play', 1200); await stat('start'); }
     const fly = async (id, tag, us) => { await p.evaluate(id => JAX.lch.fire(id), id); for (const u of us) { await at(u); await shot(tag + '_' + Math.round(u * 100), 0); } await done(); await W(1500); await shot(tag + '_land', 0); await stat(tag + ' done'); };
     if (want('A')) await fly('sb01:A', 'A', [.12, .45, .8]);
