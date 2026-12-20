@@ -12,7 +12,8 @@
 //                 reads from the streets.
 //   every other district: today's city (the districts come one a build: docs/CITY_METRO.md "Later builds").
 // Perf MISC: METRO rows. Debug: JAX.metro (M, the launcher, the route numbers).
-const METRO = { on: /[?&]sb=metro\b/.test(location.search), centreR: 5, hubR: 3.5, tower: { cx: 1, cz: 4, H: 40 }, lch: null, fogDone: false, before: null, err: null,
+const METRO = { on: /[?&]sb=metro\b/.test(location.search), fogMode: (() => { try { return localStorage.getItem('jax.metroLook') === 'OLD' ? 'OLD' : 'CLEAR'; } catch (e) { return 'CLEAR'; } })(),
+  look: { afK: .15, afCol: [.05, .035, .12], near: 80, far: 260, dayCol: [.17, .13, .32], nightCol: [.035, .025, .085], dark: .6 },   /* the CLEAR look's numbers (Colin, Dec 20) */ centreR: 5, hubR: 3.5, tower: { cx: 1, cz: 4, H: 40 }, lch: null, fogDone: false, before: null, err: null,
   pool: ['OUTPOST', 'TOWER'], lodR: 240, det: null, imp: null, far: null, start: [0, .1, -36], placed: false, n: { centre: 0, tiles: 0, tower: 0 }, sectionFog: (() => { try { return localStorage.getItem('jax.metroFog') !== 'ON'; } catch (e) { return true; } })() };
 function mtCentre(cx, cz) { return Math.abs(cx) <= METRO.centreR && Math.abs(cz) <= METRO.centreR; }
 // the LAUNCH TOWER (a lot builder in CITY 2's tile frame: P(u, v) -> world, u / v 0..32 across the chunk)
@@ -60,7 +61,17 @@ function mtLaunch() { const ch = METRO.towerCh, live = ch && chunks.get(ch.cx + 
   if (METRO.lch || !live || !W1.inst || typeof lchMake !== 'function') return;
   const S = W1.inst, st = W1T.home || (W1T.vox && W1T.vox.pieces.start.at) || [18, 63, -110], [X, Z] = secTf(S, st[0], st[2]), to = new THREE.Vector3(X, S.O[1] + st[1] + .1, Z);
   METRO.to = to.toArray().map(v => +v.toFixed(1)); METRO.lch = lchMake({ id: 'metro:tower', p: new THREE.Vector3(...METRO.roof).add(new THREE.Vector3(0, .02, 0)), up: new THREE.Vector3(0, 1, 0), to: { p: to, orb: null }, apex: 18, vLand: 18 }); }
-function mtTick(dt) { if (!METRO.on) return; try { if (W1.inst) mtLod(); mtLaunch();
+// THE CLEAR LOOK (Colin, Dec 20, on his phone: "everything is washed out grey-purple, as if there's fog but you don't see the fog, you see its effect"). Measured
+// (images/feedback/metro_look_*.jpg): most of the milk is the ATMOS FOG (05zj: a 4 m height fog at ~0.05 / m, its colour lifted toward the lavender scene fog by
+// day -- ~60 % at 20 m along the street), then the close camera's scene fog (22 -> 72 m, the light sky colour). CLEAR (default): the atmos thinned to 15 %
+// and deep violet (not lifted), the scene fog pushed out to 80 -> 260 m (110 -> 380 cost ~70 more draws for little) and darkened toward navy by day / near-black violet by night. OLD: as it was.
+function mtLookTick() { if (METRO.fogMode !== 'CLEAR') return; const L = METRO.look, U = KL.afu;
+  if (U && U.uAfMode && U.uAfMode.value) { U.uAfK.value *= L.afK; if (L.afCol) U.uAfCol.value.setRGB(...L.afCol); }
+  if (!mtLookTick.hook) { mtLookTick.hook = true; const prev = scene.onBeforeRender; scene.onBeforeRender = function (...a) { const r = prev ? prev.apply(this, a) : undefined;   /* AT RENDER: after the time / weather / camera set theirs */
+      if (METRO.fogMode === 'CLEAR' && scene.fog && !selecting) { const L = METRO.look; let n = .6; try { n = TIME.f != null ? TIME.f : .6; } catch (e) {} const c = scene.fog.color, d = METRO._fc || (METRO._fc = new THREE.Color()), e2 = METRO._fn || (METRO._fn = new THREE.Color());
+        d.setRGB(...L.dayCol); e2.setRGB(...L.nightCol); d.lerp(e2, n); c.lerp(d, L.dark + (1 - L.dark) * n); scene.fog.near = Math.max(scene.fog.near, L.near); scene.fog.far = Math.max(scene.fog.far, L.far); }
+      return r; }; } }
+function mtTick(dt) { if (!METRO.on) return; try { mtLookTick(); if (W1.inst) mtLod(); mtLaunch();
     if (!METRO.placed && !selecting && model && player) { METRO.placed = true; const P = player; if (Math.hypot(P.pos.x - SLICE.spawn[0], P.pos.z - SLICE.spawn[2]) < 6) { P.pos.set(...METRO.start); P.vel.set(0, 0, 0); P.yaw = 0; try { camYaw = 0; } catch (e) {} } }   /* (b2377) the jack-in SOUTH of the story gate (its arch + walls blocked the low view of the section), facing it */ if (typeof c2Tick === 'function') c2Tick(dt); }
   catch (e) { if (!METRO.err) { METRO.err = String(e && e.message || e); console.warn('metro', e); } } }
 if (METRO.on) { genChunkG = c2GenChunkG; c2Pick = mtPick;
@@ -70,5 +81,7 @@ if (METRO.on) { genChunkG = c2GenChunkG; c2Pick = mtPick;
   update = (up => function (dt) { const r = up.apply(this, arguments); mtTick(dt); return r; })(update); }
 setTimeout(() => { if (window.JAX) window.JAX.metro = { M: METRO, get lch() { return METRO.lch; }, fire: () => { if (METRO.lch && player) { player.pos.set(...METRO.roof); player.pos.y += .05; player.vel.set(0, 0, 0); player.grounded = true; } return METRO.to; }, exit: () => { const L = (LCH.list || []).find(q => /exit/.test(q.id)); if (!L || !player) return null; player.pos.copy(L.p); player.pos.y += .1; player.vel.set(0, 0, 0); player.grounded = true; lchFire(L, player); return { id: L.id, path: L.path, to: L.to.p.toArray().map(v => +v.toFixed(1)) }; } };   /* (debug) ride the section's EXIT lift now (it is normally live once all 5 segments are lit) */
   if (!METRO.on || typeof perfRow !== 'function') return; const d = document.createElement('div'), l = () => { d.textContent = 'METRO: centre ' + (METRO.n.tiles) + ' tile lots, section ' + (METRO.far ? 'FAR (impostor)' : 'NEAR (detail)') + ', tower ' + (METRO.n.tower ? 'built' : 'not yet') + ', launcher ' + (METRO.lch ? 'live -> ' + (METRO.to || []).join(', ') : 'off') + ', section ' + (W1.inst ? 'up (' + (METRO.fogMats || 0) + ' unfogged mats)' : 'not yet') + (METRO.err ? ' -- ' + METRO.err : ''); }; l(); setInterval(l, 1000); perfRow('MISC', d);
+  { const f = document.createElement('button'), fl = () => f.textContent = 'METRO FOG: ' + (METRO.fogMode === 'CLEAR' ? 'CLEAR (near + mid clear and contrasty; the fog far, deep navy / violet)' : 'OLD (the city haze: atmos fog + the close fog, lavender)'); fl();
+    f.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); METRO.fogMode = METRO.fogMode === 'CLEAR' ? 'OLD' : 'CLEAR'; try { localStorage.setItem('jax.metroLook', METRO.fogMode); } catch (er) {} fl(); }); perfRow('MISC', f); }
   const b = document.createElement('button'), bl = () => b.textContent = 'METRO SECTION LOOK: ' + (METRO.sectionFog ? 'NO CITY FOG (reads from the streets)' : 'CITY FOG (hidden past ~110 m)') + ' -- reload'; bl();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); METRO.sectionFog = !METRO.sectionFog; try { localStorage.setItem('jax.metroFog', METRO.sectionFog ? 'OFF' : 'ON'); } catch (er) {} bl(); }); perfRow('MISC', b); }, 0);

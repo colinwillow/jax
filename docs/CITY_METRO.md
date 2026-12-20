@@ -116,3 +116,30 @@ first, one over the skate yard).
 - **The jack-in** in metro is south of the story gate at (0, 0, -36), facing the section down the avenue. The gate's arch and walls blocked the low
   view, and the start view went from ~420 draws to ~260.
 - Frame: `images/feedback/metro_section_lod.jpg`.
+
+## The CLEAR look (b2378+, Colin: "everything is washed out grey-purple, as if there's fog but you don't see the fog, you see its effect")
+
+Measured at the jack-in (his settings: TOON+CRT, curve off; the phone's CHEAP atmos fog), 5th-percentile luminance (the darks) / contrast (std) /
+saturation:
+
+| variant | darks p5 | contrast | saturation |
+|---|---|---|---|
+| OLD (his) | 0.088 | 0.172 | 0.493 |
+| OLD, atmos fog OFF | **0.043** | **0.198** | **0.554** |
+| OLD, scene fog pushed far only | 0.087 | 0.172 | 0.488 (the street is the same; the mid-distance buildings clear) |
+| OLD, filter OFF | 0.132 | 0.154 | 0.479 (the TOON+CRT filter *adds* contrast; it isn't the cause) |
+| **CLEAR** | **0.042** | **0.219** | **0.557** |
+
+- Most of the milk is the **ATMOS FOG** (05zj): a 4 m-deep height fog at ~0.05 / m, its colour lifted toward the lavender scene fog by day. That's
+  ~60 % at 20 m along the street.
+- Next is the close camera's scene fog: 22 → 72 m in the light sky colour, which turns the buildings 30-60 m out milky.
+- **CLEAR** (default in metro):
+  - the atmos thinned to 15 % and deep violet, not lifted;
+  - the scene fog from 80 → 260 m (110 → 380 cost ~70 more draws for little), darkened toward deep navy-violet by day and near-black violet by night.
+- **Perf MISC: METRO FOG: CLEAR / OLD.** Metro only; the story city's look is unchanged.
+- Draws / tris at his three spots (day, OLD → CLEAR):
+  - A, the jack-in avenue: 245 → 294 (235k → 248k tris);
+  - B, by the tower: 203 → 228;
+  - C, a curved street: 222 → 223 (184k → 175k).
+  - At night: A 232 → 335 (it sees more of the centre), B 230 → 228, C 214 → 238.
+- Frames: `images/feedback/metro_look_clear_vs_old.jpg` (3 spots × day / night, OLD | CLEAR).
